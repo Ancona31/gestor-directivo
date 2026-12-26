@@ -6,6 +6,8 @@ import {
   type IntentoPin,
   type LargoPinJefe,
 } from "@/lib/acceso/pin-jefe";
+import { comprobar, SIN_COMPROBAR } from "@/lib/acceso/sin-comprobar";
+import { identidadLeida } from "@/lib/datos/acceso";
 import { clienteServidor } from "@/lib/datos/servidor";
 import { huellaEquipo } from "@/lib/servidor/equipo";
 import { clientePrivilegiado } from "./cliente";
@@ -25,12 +27,14 @@ interface Cuenta {
   sesionAuth: string;
 }
 
-/** La cuenta de ESTA sesión, solo si entró con contraseña; null en cualquier otro caso. */
+/**
+ * La cuenta de ESTA sesión, solo si entró con contraseña; null en cualquier otro caso. Lanza si no se
+ * pudo leer.
+ */
 async function cuentaConContrasena(): Promise<Cuenta | null> {
   const cliente = await clienteServidor();
-  const { data } = await cliente.auth.getClaims().catch(() => ({ data: null }));
-  const c = data?.claims;
-  if (!c?.sub || c.is_anonymous) return null;
+  const c = await identidadLeida(cliente);
+  if (!c || c.is_anonymous) return null;
   const sesion = (c as { session_id?: unknown }).session_id;
   if (typeof sesion !== "string" || !/^[0-9a-f-]{36}$/i.test(sesion)) return null;
   if (!entroConContrasena((c as { amr?: unknown }).amr)) return null;
@@ -99,8 +103,11 @@ export type ResultadoVerificarPin =
   | { resultado: "sin_cuenta" };
 
 /** Comprueba el PIN; si es correcto, ESTA sesión de Auth queda con su segundo factor (12 h). */
-export async function verificarPinCuenta(pin: string): Promise<ResultadoVerificarPin> {
-  const cuenta = await cuentaConContrasena();
+export async function verificarPinCuenta(
+  pin: string,
+): Promise<ResultadoVerificarPin | typeof SIN_COMPROBAR> {
+  const cuenta = await comprobar(cuentaConContrasena());
+  if (cuenta === SIN_COMPROBAR) return cuenta;
   if (!cuenta) return { resultado: "sin_cuenta" };
   const equipo = await huellaEquipo(true);
   const { data, error } = await clientePrivilegiado()
@@ -134,8 +141,9 @@ export async function verificarPinCuenta(pin: string): Promise<ResultadoVerifica
 /** Lo que exige la sesión verificada con passkey. false: no lo es (la base dijo 42501). */
 async function conPasskey(
   funcion: "pin_cuenta_quitar" | "pin_cuenta_desbloquear" | "pin_cuenta_visto",
-): Promise<boolean> {
-  const cuenta = await cuentaConContrasena();
+): Promise<boolean | typeof SIN_COMPROBAR> {
+  const cuenta = await comprobar(cuentaConContrasena());
+  if (cuenta === SIN_COMPROBAR) return cuenta;
   if (!cuenta) return false;
   const { error } = await clientePrivilegiado()
     .schema("app")
@@ -149,8 +157,11 @@ async function conPasskey(
  * Crear o cambiar el PIN (solo con la sesión verificada con passkey). «obvio»: la base lo
  * rechazó por fácil de adivinar (0603, app.pin_es_obvio).
  */
-export async function definirPinCuenta(pin: string): Promise<"ok" | "sin_passkey" | "obvio"> {
-  const cuenta = await cuentaConContrasena();
+export async function definirPinCuenta(
+  pin: string,
+): Promise<"ok" | "sin_passkey" | "obvio" | typeof SIN_COMPROBAR> {
+  const cuenta = await comprobar(cuentaConContrasena());
+  if (cuenta === SIN_COMPROBAR) return cuenta;
   if (!cuenta) return "sin_passkey";
   const { error } = await clientePrivilegiado()
     .schema("app")

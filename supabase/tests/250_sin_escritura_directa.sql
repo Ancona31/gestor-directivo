@@ -7,7 +7,7 @@
 --   pasa: la cama sigue apartada.
 -- · Los flujos siguen funcionando por sus funciones (ingreso, cama, estado, grave, traslado,
 --   fuera de la unidad, espera, egreso y deshacer) y lo que la jefatura escribe directo
---   (lista blanca de la guarda 21) sigue sirviendo.
+--   (lista blanca de la guarda 21) sigue sirviendo, y también la función de la ficha (1336).
 -- · Dos unidades: nada de B cambia (huella antes y después) y A no escribe en B ni lo permitido.
 begin;
 set constraints all immediate;
@@ -266,6 +266,13 @@ begin
     where personal_id = '00000000-0000-0000-0000-0000000250c2'$q$) = 1;
   assert pg_temp.filas($q$update public.medicos_base set turno = 'matutino'
     where personal_id = '00000000-0000-0000-0000-0000000250c1'$q$) = 1;
+  -- Los datos de las personas, también por su función (1336).
+  perform app.fn_editar_persona('00000000-0000-0000-0000-0000000250c2', 'nombre_completo', 'Residente Prueba A..');
+  perform app.fn_editar_persona('00000000-0000-0000-0000-0000000250c2', 'grado', 'R4');
+  perform app.fn_editar_persona('00000000-0000-0000-0000-0000000250c1', 'turno', 'vespertino');
+  assert (select nombre_completo from public.personal where id = '00000000-0000-0000-0000-0000000250c2') = 'Residente Prueba A..'
+     and (select grado from public.residentes where personal_id = '00000000-0000-0000-0000-0000000250c2') = 'R4'
+     and (select turno from public.medicos_base where personal_id = '00000000-0000-0000-0000-0000000250c1') = 'vespertino';
   -- Lo permitido no alcanza a B.
   assert pg_temp.filas($q$update public.configuracion_servicio set camas_censables = 1
     where servicio_id = '00000000-0000-0000-0000-0000000250b2'$q$) = 0;
@@ -273,6 +280,10 @@ begin
     where id = '00000000-0000-0000-0000-0000000250c3'$q$) = 0;
   assert pg_temp.filas($q$update public.residentes set grado = 'R1'
     where personal_id = '00000000-0000-0000-0000-0000000250c3'$q$) = 0;
+  assert pg_temp.error_de($q$select app.fn_editar_persona('00000000-0000-0000-0000-0000000250c3',
+    'nombre_completo', 'Tomado')$q$) like 'P0002:%';
+  assert pg_temp.error_de($q$select app.fn_editar_persona('00000000-0000-0000-0000-0000000250c3', 'grado', 'R1')$q$)
+    like 'P0002:%';
 end $$;
 -- Médico de base y residente: ni lo de la jefatura.
 select pg_temp.como('00000000-0000-0000-0000-0000000250d1');
@@ -280,6 +291,8 @@ do $$
 begin
   assert pg_temp.filas($q$update public.configuracion_servicio set camas_censables = 9$q$) = 0;
   assert pg_temp.filas($q$update public.personal set nombre_completo = 'Yo mismo'$q$) = 0;
+  assert pg_temp.error_de($q$select app.fn_editar_persona('00000000-0000-0000-0000-0000000250c1',
+    'nombre_completo', 'Yo mismo')$q$) like '42501:%';
 end $$;
 
 -- ── 5. La vecina, intacta ──────────────────────────────────────────────────────

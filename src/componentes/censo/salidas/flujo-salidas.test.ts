@@ -34,6 +34,7 @@ import {
   motivoHoraEgreso,
   textoHoraEgreso,
   pasosSalida,
+  pasosTercerNivel,
   planEgreso,
   planSalida,
   planTercerNivel,
@@ -42,6 +43,8 @@ import {
   valor,
   type ContextoEgreso,
   type ContextoSalida,
+  type PasoSalida,
+  type Respuestas,
 } from "./flujo-salidas";
 
 const ahora = new Date("2026-11-29T19:40:00Z"); // 13:40 en Mérida
@@ -683,5 +686,88 @@ describe("prioritarios del jefe al egreso (0593; Ángel, 5 dic)", () => {
       tipo: "defuncion",
       hora: AHORA_EGRESO,
     });
+  });
+});
+
+describe("«Con foto» al egreso (1315; 26 dic)", () => {
+  const c = (sinSuFoto: boolean): ContextoEgreso => ({
+    estado: "en_evolucion",
+    ambulanciaSugerida: false,
+    diagnostico: "Fractura",
+    pendientes: [
+      { id: "p1", texto: "Cambiar férula", sinSuFoto },
+      { id: "p2", texto: "Curación" },
+    ],
+  });
+  it("«Ya se resolvieron» dice cuáles quedarán sin su foto, sin otra pregunta", () => {
+    const a = { tipo: "alta", medio: "propios_medios", hora: AHORA_EGRESO };
+    const con = pasosEgreso(a, c(true), {});
+    const pend = con.find((p) => p.id === "pend");
+    expect(pend?.opciones?.[0].descripcion).toBe("Quedará «sin la foto que pedía»: Cambiar férula");
+    const sin = pasosEgreso(a, c(false), {});
+    expect(sin.find((p) => p.id === "pend")?.opciones?.[0].descripcion).toBeUndefined();
+    expect(con).toHaveLength(sin.length);
+    const uno = pasosEgreso({ ...a, pend: "uno_por_uno" }, c(true), {});
+    const hecho = (id: string) => uno.find((p) => p.id === id)?.opciones?.[0].descripcion;
+    expect(hecho("pi_p1")).toBe("Quedará «sin la foto que pedía»");
+    expect(hecho("pi_p2")).toBeUndefined();
+  });
+});
+
+describe("al pasar la medianoche con el embudo abierto", () => {
+  const ZONA = "America/Mexico_City"; // UTC−6
+  const ANTES = new Date("2026-12-26T05:50:00Z"); // 23:50 del vie 25
+  const DESPUES_DE_LAS_12 = new Date("2026-12-26T06:10:00Z"); // 00:10 del sáb 26
+  const paso = (pasos: readonly PasoSalida[], id: string) => pasos.find((p) => p.id === id)!;
+
+  it("traslado: el resumen dice el día en palabras, no «2026-12-25»", () => {
+    const tf = (a: Respuestas, ahora: Date) =>
+      textoRespuesta(paso(pasosTercerNivel(a, ahora, "", undefined, [], ZONA), "tf"), a);
+    const hoy = { tf: "2026-12-25" };
+    expect(tf(hoy, ANTES)).toMatch(/^Hoy · vie/);
+    expect(tf(hoy, DESPUES_DE_LAS_12)).toBe("Ayer");
+    expect(tf(hoy, new Date("2026-12-27T07:00:00Z"))).toBe("Antier");
+    expect(tf(hoy, new Date("2026-12-28T07:00:00Z"))).toMatch(/^vie\b.*\b25\b.*dic/);
+    // «Otra fecha» también.
+    expect(tf({ tf: OTRA, tf_txt: "2027-01-08" }, ANTES)).toMatch(/^vie\b.*\b8\b.*ene/);
+  });
+
+  it("traslado: el mismo día se dice en la zona del hospital", () => {
+    const a = { tf: "2026-12-26" };
+    const en = (zona: string) =>
+      textoRespuesta(paso(pasosTercerNivel(a, ANTES, "", undefined, [], zona), "tf"), a);
+    expect(en("America/Mexico_City")).toMatch(/^Mañana · /);
+    expect(en("Asia/Tokyo")).toMatch(/^Hoy · /);
+  });
+
+  // Ingresó ese día: solo podía ser hoy, no se preguntó el día.
+  const c = {
+    estado: "en_evolucion",
+    pendientes: [],
+    ingresoEn: "2026-12-25T15:00:00Z", // 09:00
+    zona: ZONA,
+  } as unknown as ContextoEgreso;
+  const base = { tipo: "alta", medio: "propios", hora: OTRA } as Respuestas;
+  const pasosA = (a: Respuestas, ahora: Date) => pasosEgreso(a, { ...c, ahora }, {});
+
+  it("egreso: la hora ya escrita se queda, con su día", () => {
+    const a = { ...base, hora_txt: "12:00" };
+    expect(pasosA(a, ANTES).some((p) => p.id === "hora_dia")).toBe(false);
+    const despues = pasosA(a, DESPUES_DE_LAS_12);
+    expect(despues.some((p) => p.id === "hora_dia")).toBe(false);
+    expect(paso(despues, "hora_txt").entrada!.validar!("12:00", a)).toBeNull();
+    expect(paso(despues, "hora_txt").ayuda).toMatch(/^Ayer, viernes/);
+    expect(textoRespuesta(paso(despues, "hora"), a)).toBe("ayer 12:00");
+    expect(planEgreso(a, { ...c, ahora: DESPUES_DE_LAS_12 }).egresoEn).toBe(
+      "2026-12-25T18:00:00.000Z",
+    );
+  });
+
+  it("egreso: si la hora sirve para dos días, se pregunta cuál y la hora se conserva", () => {
+    const ingreso = { ...c, ingresoEn: "2026-12-25T06:01:00Z" }; // 00:01 del 25
+    const a = { ...base, hora_txt: "00:05" };
+    const pasos = pasosEgreso(a, { ...ingreso, ahora: DESPUES_DE_LAS_12 }, {});
+    expect(faltaContestar(pasos, a)?.id).toBe("hora_dia");
+    expect(paso(pasos, "hora_txt").conserva).toBe("hora_dia");
   });
 });

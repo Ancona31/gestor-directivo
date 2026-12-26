@@ -2,6 +2,7 @@
 
 import { esPinValido, problemaPinNuevo } from "@/lib/acceso/pin";
 import { NO_SE_PUDO_COMPROBAR, SIN_COMPROBAR } from "@/lib/acceso/sin-comprobar";
+import { codigoDeSqlstate } from "@/lib/datos/errores";
 import { clienteServidor } from "@/lib/datos/servidor";
 import { PIN_NO_DISPONIBLE } from "@/lib/acceso/configuracion-acceso";
 import { prehashPropio, SIN_CLAVE } from "@/lib/servidor/privilegiado/pimienta";
@@ -105,7 +106,14 @@ export async function recordarEsteEquipo(): Promise<
 > {
   const cliente = await clienteServidor();
   const { data, error } = await cliente.schema("app").rpc("fn_recordar_este_equipo");
-  if (error) return { ok: false, error: SIN_SESION };
+  if (error)
+    return {
+      ok: false,
+      error:
+        codigoDeSqlstate(error.code) === "sin_permiso"
+          ? SIN_SESION
+          : "No se pudo recordar este equipo. Vuelve a intentarlo.",
+    };
   return { ok: true, recordado: data === true };
 }
 

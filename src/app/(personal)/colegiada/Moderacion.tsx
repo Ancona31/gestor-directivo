@@ -1,6 +1,5 @@
 "use client";
 
-import { unstable_rethrow } from "next/navigation";
 import { useEffect, useMemo, useState, useTransition, type ReactNode } from "react";
 import {
   Alerta,
@@ -17,6 +16,7 @@ import {
   Modal,
   Notificacion,
   Pantalla,
+  useVisto,
   type ElementoMenu,
 } from "@/componentes/ui";
 import { textoEnvio } from "@/lib/acceso/accesos-jefatura";
@@ -28,10 +28,19 @@ import {
   type GrupoColegiada,
 } from "@/lib/acceso/colegiada";
 import type { TipoCodigo } from "@/lib/acceso/codigos";
+import {
+  escribirTexto,
+  loDeAhora,
+  textosDelChoque,
+  type DatosDeColegiadaVistos,
+} from "@/lib/acceso/guardado-datos";
+import type { Resultado } from "@/lib/datos/jefatura/comun";
+import { vistoTrasChoque, type Visto } from "@/lib/dominio/guardado";
 import { noSabemosSi } from "@/lib/dominio/quirofano/mesa/textos";
 import { iniciales } from "@/lib/dominio/plantilla";
 import { cuandoCorto } from "@/lib/dominio/tablero";
 import type { Moderador, PersonaColegiada } from "@/lib/datos/colegiada/moderacion";
+import { salirConCuidado } from "@/lib/navegacion/antes-de-salir";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import {
   bajaColegiada,
@@ -39,10 +48,11 @@ import {
   cerrarEquiposColegiada,
   quitarEsperaColegiada,
 } from "@/lib/servidor/colegiada";
-import { salirJefe } from "@/lib/servidor/jefatura";
+import { salirDeLaCuenta } from "@/app/(personal)/_acceso/salir-de-la-cuenta";
 import { CambiarTelefono } from "../_acceso/CambiarTelefono";
 import { ImprimirHojaCodigos, type TiraCodigo } from "../_acceso/HojaCodigos";
 import { MandarCodigo } from "../_acceso/MandarCodigo";
+import { useTarjetaDeChoque } from "../jefatura/_componentes/useTarjetaDeChoque";
 import { GrupoAjustes, RenglonCampo, RenglonSegmentos } from "../_piso/AjustesDelPendiente";
 import { AgregarPersonas } from "./AgregarPersonas";
 import { Moderadores } from "./Moderadores";
@@ -226,14 +236,14 @@ export function Moderacion({
   }
 
   const salir = () =>
-    iniciar(async () => {
-      setError(null);
-      await salirJefe().catch((e: unknown) => {
-        // Salir bien llega como una redirección: esa sigue su camino.
-        unstable_rethrow(e);
-        siFallaLaAccion(() => setError(noSabemosSi("se cerró tu sesión")))(e);
-      });
-    });
+    salirConCuidado(() =>
+      iniciar(async () => {
+        setError(null);
+        await salirDeLaCuenta().catch(
+          siFallaLaAccion(() => setError(noSabemosSi("se cerró tu sesión"))),
+        );
+      }),
+    );
 
   const botonAgregar = (
     <Boton icono="mas" tamano="compacto" onClick={() => setAgregar(true)}>
@@ -504,6 +514,14 @@ function CambiarDatos({
   );
 }
 
+const NOMBRES_DE_DATOS = {
+  nombre: { nombre: "Nombre", cambio: "El nombre ya cambió" },
+  grupo: { nombre: "Grupo", cambio: "El grupo ya cambió" },
+  servicio_origen: { nombre: "Servicio de origen", cambio: "El servicio de origen ya cambió" },
+};
+
+const enUnRenglon = (texto: string) => texto.replace(/\s+/g, " ").trim();
+
 function FormularioDatos({
   persona,
   alCerrar,
@@ -518,24 +536,77 @@ function FormularioDatos({
   const [origen, setOrigen] = useState(persona.servicioOrigen ?? "");
   const [error, setError] = useState<string | null>(null);
   const [ocupado, iniciar] = useTransition();
+  const { visto, clave, guardado } = useVisto<DatosDeColegiadaVistos>(persona.id, {
+    nombre: persona.nombre,
+    grupo: persona.grupo,
+    servicio_origen: persona.servicioOrigen,
+  });
+  const { abrir, tarjeta } = useTarjetaDeChoque();
+
+  /** Manda solo lo que cambió, comparado con lo que se vio. */
+  function guardar(v: Visto<DatosDeColegiadaVistos>) {
+    setError(null);
+    const mio = {
+      nombre: enUnRenglon(nombre),
+      grupo,
+      servicio_origen: enUnRenglon(origen) || null,
+    };
+    const cambios = {
+      ...(mio.nombre !== enUnRenglon(v.nombre) ? { nombre: mio.nombre } : {}),
+      ...(grupo !== v.grupo ? { grupo } : {}),
+      ...(mio.servicio_origen !== (enUnRenglon(v.servicio_origen ?? "") || null)
+        ? { servicioOrigen: origen }
+        : {}),
+    };
+    if (!Object.keys(cambios).length) {
+      alCerrar();
+      return alGuardar("Datos guardados.");
+    }
+    iniciar(async () => {
+      const r: Resultado = await cambiarDatosColegiada(persona.id, cambios, {
+        visto: v,
+        clave: clave([cambios, v]),
+      }).catch(siFallaLaAccion(() => ({ ok: false as const, error: noSabemosSi() })));
+      if (r.ok) {
+        alCerrar();
+        return alGuardar("Datos guardados.");
+      }
+      const choque = r.choque;
+      if (!choque) return setError(r.error);
+      abrir(choque, {
+        modo: "elegir",
+        descripcion: persona.nombre,
+        ...textosDelChoque(choque, {
+          nombres: NOMBRES_DE_DATOS,
+          escribir: (dato, valor) =>
+            dato === "grupo"
+              ? (GRUPOS.find((g) => g.valor === valor)?.titulo ?? "")
+              : escribirTexto(valor),
+          mio,
+          visto: v,
+        }),
+        alPoner: () => guardar(guardado(vistoTrasChoque(v, choque))),
+        alDejar: () => {
+          const ahora = vistoTrasChoque(v, choque);
+          guardado(ahora);
+          const datos = loDeAhora(choque);
+          if ("nombre" in datos) setNombre(ahora.nombre);
+          if ("grupo" in datos) setGrupo(ahora.grupo);
+          if ("servicio_origen" in datos) setOrigen(ahora.servicio_origen ?? "");
+        },
+      });
+    });
+  }
+
   return (
     <form
       className="flex flex-col gap-4 pb-4"
       onSubmit={(e) => {
         e.preventDefault();
-        setError(null);
-        iniciar(async () => {
-          const r = await cambiarDatosColegiada(persona.id, {
-            nombre,
-            grupo,
-            servicioOrigen: origen,
-          }).catch(siFallaLaAccion(() => ({ ok: false as const, error: noSabemosSi() })));
-          if (!r.ok) return setError(r.error);
-          alCerrar();
-          alGuardar("Datos guardados.");
-        });
+        guardar(visto);
       }}
     >
+      {tarjeta}
       <GrupoAjustes>
         <RenglonCampo
           etiqueta="Nombre"

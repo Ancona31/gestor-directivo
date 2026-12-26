@@ -80,8 +80,8 @@ declare
 begin
   assert has_function_privilege('service_role', 'app.servicios_de_registro(text)', 'EXECUTE');
   assert not has_function_privilege('authenticated', 'app.servicios_de_registro(text)', 'EXECUTE');
-  foreach f in array array['app.solicitudes_de_mi_colegiada()', 'app.fn_autorizar_solicitudes_colegiada(uuid[])',
-                           'app.fn_rechazar_solicitudes_colegiada(uuid[])'] loop
+  foreach f in array array['app.solicitudes_de_mi_colegiada()', 'app.fn_autorizar_solicitudes_colegiada(uuid[], jsonb)',
+                           'app.fn_rechazar_solicitudes_colegiada(uuid[], jsonb)'] loop
     assert has_function_privilege('authenticated', f, 'EXECUTE'), f;
     assert not has_function_privilege('service_role', f, 'EXECUTE'), f;
     assert not has_function_privilege('anon', f, 'EXECUTE'), f;

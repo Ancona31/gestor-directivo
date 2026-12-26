@@ -22,11 +22,17 @@ import {
   type Grado,
   type TurnoLaboral,
 } from "@/lib/dominio/plantilla";
-import { altaMedicoBase, altaResidente, cambiarActivo, crearEnlacePersona } from "../../acciones";
+import {
+  altaMedicoBase,
+  altaResidente,
+  crearEnlacePersona,
+  darDeBajaOReactivar,
+} from "../../acciones";
 import { EnlaceNuevo } from "../../_componentes/EnlaceNuevo";
 import type { GuardiaCatalogo } from "../../datos";
 import type { ClasePlantilla } from "../Plantilla";
 import { noSabemos } from "@/lib/navegacion/acciones";
+import { useVisto } from "@/componentes/ui/useVisto";
 
 /** Turnos del médico de base (la jornada acumulada sigue en el catálogo para los que ya la tienen). */
 const TURNOS_ALTA: TurnoLaboral[] = ["matutino", "vespertino", "nocturno"];
@@ -137,6 +143,8 @@ export function AltaPersonal({
   guardias?: GuardiaCatalogo[];
 }) {
   const navegar = useNavegar();
+  // La misma clave mientras se reintente la misma alta; otra al terminar.
+  const { clave, guardado } = useVisto(clase, {});
   const [listo, setListo] = useState<{ id: string; nombre: string } | null>(null);
   const [deshecho, setDeshecho] = useState(false);
   const [errorDeshacer, setErrorDeshacer] = useState<string | null>(null);
@@ -241,7 +249,11 @@ export function AltaPersonal({
               onClick={() =>
                 iniciar(async () => {
                   setErrorDeshacer(null);
-                  const r = await cambiarActivo(listo.id, 1, false).catch(noSabemos);
+                  const r = await darDeBajaOReactivar(
+                    listo.id,
+                    false,
+                    clave({ baja: listo.id }),
+                  ).catch(noSabemos);
                   if (r.ok) setDeshecho(true);
                   else setErrorDeshacer(r.error);
                 })
@@ -271,27 +283,31 @@ export function AltaPersonal({
         const matricula = typeof r.matricula === "string" ? r.matricula.trim() : "";
         if ((clase === "base" || matricula) && !matriculaValida(matricula))
           throw new Error("La matrícula lleva de 5 a 12 dígitos (toca Cambiar).");
-        const resultado =
-          clase === "base"
-            ? await altaMedicoBase({
-                nombre,
-                matricula,
-                turno:
-                  typeof r.turno === "string" && r.turno ? (r.turno as TurnoLaboral) : undefined,
-                entraAlRol: r.rol === "si",
-              }).catch(noSabemos)
-            : await altaResidente({
-                nombre,
-                grado: String(r.grado) as Grado,
-                guardiaId: String(r.guardia ?? ""),
-                matricula: matricula || undefined,
-                rotante: esRotante(r),
-                finRotacion:
-                  esRotante(r) && typeof r.fin_rotacion === "string" && r.fin_rotacion
-                    ? r.fin_rotacion
-                    : undefined,
-              }).catch(noSabemos);
+        let resultado;
+        if (clase === "base") {
+          const datos = {
+            nombre,
+            matricula,
+            turno: typeof r.turno === "string" && r.turno ? (r.turno as TurnoLaboral) : undefined,
+            entraAlRol: r.rol === "si",
+          };
+          resultado = await altaMedicoBase(datos, clave(datos)).catch(noSabemos);
+        } else {
+          const datos = {
+            nombre,
+            grado: String(r.grado) as Grado,
+            guardiaId: String(r.guardia ?? ""),
+            matricula: matricula || undefined,
+            rotante: esRotante(r),
+            finRotacion:
+              esRotante(r) && typeof r.fin_rotacion === "string" && r.fin_rotacion
+                ? r.fin_rotacion
+                : undefined,
+          };
+          resultado = await altaResidente(datos, clave(datos)).catch(noSabemos);
+        }
         if (!resultado.ok) throw new Error(resultado.error);
+        guardado({});
         setListo({ id: resultado.valor.id, nombre });
       }}
     />

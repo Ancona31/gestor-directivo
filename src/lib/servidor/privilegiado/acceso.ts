@@ -66,7 +66,7 @@ export async function canjearEnlace(entrada: {
  * Transición (0808): si el token es de un enlace personal cuyo servicio ya apagó sus enlaces, el día
  * en que se apagaron y el código del hospital (para mandar a su dirección). null en cualquier otro
  * caso (token inventado, enlace del piso, transición aún vigente). El token es la credencial: la
- * base saca de él el servicio y la unidad.
+ * base saca de él el servicio y la unidad. Lanza si no se pudo leer.
  */
 export async function enlaceApagado(
   token: string,
@@ -75,7 +75,8 @@ export async function enlaceApagado(
     .schema("app")
     .rpc("enlace_apagado", { p_token: token });
   const fila = data?.[0];
-  if (error || !fila?.enlaces_hasta) return null;
+  if (error) throw new Error(`enlace_apagado falló: ${error.message}`);
+  if (!fila?.enlaces_hasta) return null;
   return { hasta: fila.enlaces_hasta, hospital: fila.hospital ?? null };
 }
 

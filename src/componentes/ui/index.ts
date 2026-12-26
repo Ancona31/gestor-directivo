@@ -52,6 +52,9 @@ export { sinPrefijoFalta } from "./burbuja-logica";
 export { Tarjeta, type PropsTarjeta } from "./Tarjeta";
 export { Hoja, type PropsHoja, type Detente } from "./Hoja";
 export { Modal, type PropsModal } from "./Modal";
+export { ChoqueDeGuardado, type PropsChoqueDeGuardado } from "./ChoqueDeGuardado";
+export { useVisto } from "./useVisto";
+export { useZona, ZonaDeLaUnidad } from "./ZonaDeLaUnidad";
 export { TarjetaModal, type PropsTarjetaModal } from "./TarjetaModal";
 export { Popover, type PropsPopover } from "./Popover";
 export { Alerta, type PropsAlerta, type AccionAlerta } from "./Alerta";
@@ -144,7 +147,6 @@ export {
   guardarBorrador,
   leerBorradores,
   quitarBorrador,
-  type Almacen,
   type Borrador,
 } from "./borradores";
 export {

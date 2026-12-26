@@ -47,14 +47,14 @@ export interface PersonaAcceso {
   equipos: number;
   /** Residente sin foto vigente (0809). */
   faltaFoto: boolean;
-  /** Versión de su fila de personal (dar de baja). Nula en la colegiada (solo se lista). */
-  version: number | null;
   /** «···· 0177», o null sin teléfono (0816). El completo solo en la ficha (leerTelefono). */
   telefonoTapado: string | null;
   /** Último envío de su código vigente, o null. */
   envio: EnvioDeCodigo | null;
   /** Solo proveedores: su cuenta está ligada con una empresa de Material. */
   ligada?: boolean;
+  /** Solo proveedores: el id de esa empresa, la tenga o no activa Material. */
+  referencia?: string | null;
 }
 
 /** Estado y su tono, como la maqueta (Activo, Falta crear PIN, Código vencido…). */

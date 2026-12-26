@@ -27,11 +27,12 @@ import {
   type PreferenciaFicha,
   type SeccionFicha,
 } from "@/lib/dominio/secciones-ficha";
+import { casilla } from "@/lib/navegacion/pestana";
 
 /**
  * Secciones plegables de la ficha (Ángel, 11 dic): «Protocolo prequirúrgico», «Pendientes» y
  * «Más», con el mismo gesto (tocar el encabezado), la misma flecha y el mismo resorte. Lo plegado
- * se recuerda en ESTE aparato para todos los pacientes (`localStorage`, con try/catch: sin
+ * se recuerda en ESTE aparato para todos los pacientes (`localStorage`: sin
  * almacenamiento se pliega igual y solo no se recuerda). Las reglas, en
  * `lib/dominio/secciones-ficha.ts`.
  */
@@ -40,13 +41,8 @@ const EVENTO = "gd:ficha-secciones";
 /** Lo despacha quien necesita ver algo de adentro (enlace a un pendiente, «Resolver»). */
 const EVENTO_ABRIR = "gd:abrir-seccion-ficha";
 
-function leerCrudo(): string | null {
-  try {
-    return window.localStorage.getItem(CLAVE_ALMACEN_FICHA);
-  } catch {
-    return null;
-  }
-}
+const CASILLA = casilla(CLAVE_ALMACEN_FICHA);
+const leerCrudo = () => CASILLA.leer();
 
 function suscribir(avisar: () => void) {
   window.addEventListener("storage", avisar);
@@ -58,13 +54,10 @@ function suscribir(avisar: () => void) {
 }
 
 function guardar(p: PreferenciaFicha) {
-  try {
-    const valor = escribirPreferenciaFicha(p);
-    if (valor) window.localStorage.setItem(CLAVE_ALMACEN_FICHA, valor);
-    else window.localStorage.removeItem(CLAVE_ALMACEN_FICHA);
-  } catch {
-    // Navegación privada o almacenamiento lleno: se pliega igual, solo no se recuerda.
-  }
+  const valor = escribirPreferenciaFicha(p);
+  // Navegación privada o almacenamiento lleno: se pliega igual, solo no se recuerda.
+  if (valor) CASILLA.poner(valor);
+  else CASILLA.quitar();
   window.dispatchEvent(new Event(EVENTO));
 }
 
@@ -238,7 +231,7 @@ export function SeccionPlegableFicha({
   etiqueta: string;
   /** Lo que dice debajo del título (abierta o plegada, según quien llama). */
   resumen: ReactNode;
-  /** El resumen en texto, para el `title` (cuando no cabe a lo ancho). */
+  /** El resumen en texto, para el `title`. */
   textoResumen?: string;
   icono?: NombreIcono;
   color?: ColorSistema;
@@ -283,7 +276,7 @@ export function SeccionPlegableFicha({
           {icono ? (
             <IconoRecuadro icono={icono} color={color} className="size-[1.875rem]!" />
           ) : null}
-          {/* El resumen va debajo del título: en el teléfono cabe entero (qué falta no se corta). */}
+          {/* El resumen va debajo del título y baja de renglón si no cabe: qué falta no se corta. */}
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="text-encabezado font-semibold text-texto">{titulo}</span>
             {resumen ? (
@@ -292,7 +285,7 @@ export function SeccionPlegableFicha({
                 aria-hidden="true"
                 data-resumen-seccion={seccion}
                 title={textoResumen}
-                className="truncate text-pie text-texto-secundario"
+                className="text-pie [overflow-wrap:anywhere] text-texto-secundario"
               >
                 {resumen}
               </span>

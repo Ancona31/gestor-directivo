@@ -35,7 +35,14 @@ function clienteFalso(
   const cliente = { from, schema: vi.fn(() => ({ rpc })) } as unknown as ClienteSupabase;
   const s: SesionJefe = {
     cliente,
-    jefe: { id: "j1", nombre: "Jefa Prueba", servicioId: "s1", unidadId: "u1", titular: true },
+    jefe: {
+      id: "j1",
+      nombre: "Jefa Prueba",
+      servicioId: "s1",
+      unidadId: "u1",
+      titular: true,
+      zonaHoraria: "America/Tijuana",
+    },
   };
   return { cliente, s, llamadas, rpc };
 }

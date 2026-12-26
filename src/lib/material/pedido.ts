@@ -88,6 +88,9 @@ export const TEXTO_NO_CAMBIA: Record<MotivoNoCambia, string> = {
   externa: "Ya se envió: el material solo lo cambia la jefatura.",
   urgencia: "Ya se pidió: solo lo cambia la jefatura.",
 };
+/** Por qué no se elige material desde Piso a quien ya se operó, y qué hacer si va a otra cirugía. */
+export const YA_SE_OPERO =
+  "Ya se operó. Si va a otra cirugía, inicia su protocolo o agrega su pendiente de material.";
 const motivoDe = (v: unknown): MotivoNoCambia | null =>
   typeof v === "string" && Object.hasOwn(TEXTO_NO_CAMBIA, v) ? (v as MotivoNoCambia) : null;
 
@@ -97,6 +100,8 @@ export interface PedidoMaterial {
   esJefe: boolean;
   /** La cirugía sigue viva (o el paciente, internado). */
   abierto: boolean;
+  /** Es el de una cirugía ya hecha: solo se ve (1318). */
+  operada: boolean;
   /** Quien mira puede pedirlo, si no hay pedido, o cambiarlo, si ya lo hay (1293). Lo decide la base. */
   puedeCambiar: boolean;
   /** Por qué no; null si puede. */
@@ -118,10 +123,28 @@ export interface PedidoMaterial {
   /** Cambió de hora, turno o sala el mismo día. */
   cambioDeHora: boolean;
   sinConfirmar: boolean;
+  /** Su cirugía es hoy (o todavía sin día); false si es otro día. Solo cuenta con `sinConfirmar` (1344). */
+  paraHoy: boolean;
   reconfirmar: boolean;
   masDeUnMes: boolean;
   opciones: OpcionPedida[];
+  /** Los demás pedidos vivos del paciente, para otra cirugía (1344). Solo se ven. */
+  otros: OtroPedido[];
 }
+
+/** Otro pedido vivo del mismo paciente, aparte del principal. */
+export type OtroPedido = Pick<
+  PedidoMaterial,
+  | "estado"
+  | "nombre"
+  | "opcionConfirmada"
+  | "solicitadaPor"
+  | "folio"
+  | "impreso"
+  | "observaciones"
+  | "dia"
+  | "opciones"
+> & { solicitudId: string };
 
 const texto = (v: unknown): string => (typeof v === "string" ? v : "");
 const textoONulo = (v: unknown): string | null => (typeof v === "string" && v ? v : null);
@@ -139,6 +162,9 @@ const ESTADOS: readonly EstadoPedido[] = [
   "no_requiere",
   "sin_contestar",
 ];
+/** Lo que la ficha dice de «¿Requiere material?»: lo que se manda como visto al contestar (1341). */
+export const requiereSegun = (estado: EstadoPedido): boolean | null =>
+  estado === "sin_contestar" ? null : estado !== "no_requiere";
 export const estadoDe = (v: unknown): EstadoPedido =>
   ESTADOS.find((e) => e === v) ?? "sin_contestar";
 const estadoOpcionDe = (v: unknown): EstadoOpcion =>
@@ -157,12 +183,31 @@ export function renglonesPedidosDe(v: unknown): RenglonPedido[] {
   }));
 }
 
+const opcionesDe = (v: unknown): OpcionPedida[] =>
+  objetos(v).map((o) => ({
+    id: texto(o.id),
+    orden: numeroONulo(o.orden) ?? 1,
+    sistemaId: textoONulo(o.sistema_id),
+    nombre: texto(o.nombre),
+    estado: estadoOpcionDe(o.estado),
+    aMano: textoONulo(o.a_mano),
+    renglones: renglonesPedidosDe(o.renglones),
+    respuestas: objetos(o.respuestas).map((r) => ({
+      empresa: textoONulo(r.empresa),
+      estado: estadoOpcionDe(r.estado),
+      nota: textoONulo(r.nota),
+      sinNada: r.completa === true,
+      faltan: Array.isArray(r.faltan) ? r.faltan.map(texto).filter(Boolean) : [],
+    })),
+  }));
+
 export function pedidoDe(v: unknown): PedidoMaterial {
   const p = (typeof v === "object" && v !== null ? v : {}) as Record<string, unknown>;
   return {
     estado: estadoDe(p.estado),
     esJefe: p.es_jefe === true,
     abierto: p.abierto === true,
+    operada: p.operada === true,
     puedeCambiar: p.puede_cambiar === true,
     motivoNoCambia: motivoDe(p.motivo_no_cambia),
     solicitudId: textoONulo(p.solicitud_id),
@@ -179,23 +224,21 @@ export function pedidoDe(v: unknown): PedidoMaterial {
     diaAntes: textoONulo(p.dia_antes),
     cambioDeHora: textoONulo(p.inicio_antes) !== null,
     sinConfirmar: p.sin_confirmar === true,
+    paraHoy: p.para_hoy !== false,
     reconfirmar: p.reconfirmar === true,
     masDeUnMes: p.mas_de_un_mes === true,
-    opciones: objetos(p.opciones).map((o) => ({
-      id: texto(o.id),
-      orden: numeroONulo(o.orden) ?? 1,
-      sistemaId: textoONulo(o.sistema_id),
-      nombre: texto(o.nombre),
-      estado: estadoOpcionDe(o.estado),
-      aMano: textoONulo(o.a_mano),
-      renglones: renglonesPedidosDe(o.renglones),
-      respuestas: objetos(o.respuestas).map((r) => ({
-        empresa: textoONulo(r.empresa),
-        estado: estadoOpcionDe(r.estado),
-        nota: textoONulo(r.nota),
-        sinNada: r.completa === true,
-        faltan: Array.isArray(r.faltan) ? r.faltan.map(texto).filter(Boolean) : [],
-      })),
+    opciones: opcionesDe(p.opciones),
+    otros: objetos(p.otros).map((o) => ({
+      solicitudId: texto(o.solicitud_id),
+      estado: estadoDe(o.estado),
+      nombre: textoONulo(o.nombre),
+      opcionConfirmada: numeroONulo(o.opcion_confirmada),
+      solicitadaPor: textoONulo(o.solicitada_por),
+      folio: numeroONulo(o.folio),
+      impreso: textoONulo(o.impreso_en) !== null,
+      observaciones: textoONulo(o.observaciones),
+      dia: textoONulo(o.dia),
+      opciones: opcionesDe(o.opciones),
     })),
   };
 }
@@ -220,18 +263,22 @@ export function textoDeEstado(
   return `Confirmado · opción ${opcion}${nombre ? `: ${nombre}` : ""}`;
 }
 
-export function textoDePedido(p: PedidoMaterial): string {
+export function textoDePedido(
+  p: Pick<PedidoMaterial, "estado" | "opcionConfirmada" | "opciones">,
+): string {
   const o = p.opciones.find((x) => x.orden === p.opcionConfirmada);
   return textoDeEstado(p.estado, p.opcionConfirmada, o?.nombre ?? null);
 }
 
 /** Lo que conviene saber del momento del pedido (o null). `aviso` va en naranja. */
 export function notaDePedido(p: PedidoMaterial): { texto: string; aviso: boolean } | null {
+  // Ya se operó: nadie tiene nada que confirmar.
+  if (p.operada) return null;
+  // Si su día ya pasó tampoco hay nada que confirmar, y no se dice que es hoy.
   if (p.estado === "solicitado" && p.sinConfirmar)
-    return {
-      texto: "Es para hoy: no se pide confirmación. Vale el papel.",
-      aviso: false,
-    };
+    return p.paraHoy
+      ? { texto: "Es para hoy: no se pide confirmación. Vale el papel.", aviso: false }
+      : null;
   if (p.reconfirmar && p.diaAntes)
     return p.dia
       ? {

@@ -8,6 +8,7 @@
  * paciente. Aquí solo se lee: etiquetas, leyendas («ya tiene · ayer 21:52»), si la acción se llama
  * «Iniciar» o «Volver a pedir» y qué decir al terminar. Puro.
  */
+import { instanteDePared } from "../corte-guardia";
 import { diaYHora } from "./egresos-hoy";
 import { ETIQUETA_RESULTADO_VALORACION } from "./etiquetas";
 import type { EstadoEstancia, ResultadoValoracion } from "./tipos";
@@ -114,18 +115,19 @@ export function iniciarProtocoloALaVista(f: {
 }
 
 /** «hoy 07:10», «ayer 21:52», «03/12» (la valoración trae solo fecha). */
-export function cuandoRenglon(desde: string, ahora: Date): string {
+export function cuandoRenglon(desde: string, ahora: Date, zona?: string | null): string {
   if (/^\d{4}-\d{2}-\d{2}$/.test(desde)) {
-    const hoy = diaYHora(ahora.toISOString(), ahora).split(" ")[0];
-    const d = diaYHora(`${desde}T18:00:00Z`, ahora).split(" ")[0];
-    return d === hoy ? "hoy" : d;
+    // Solo fecha: ya es el día de la unidad.
+    const hoy = diaYHora(ahora.toISOString(), ahora, zona).split(" ")[0];
+    const d = diaYHora(instanteDePared(desde, "12:00", zona).toISOString(), ahora, zona);
+    return d.split(" ")[0] === hoy ? "hoy" : d.split(" ")[0];
   }
-  return diaYHora(desde, ahora);
+  return diaYHora(desde, ahora, zona);
 }
 
 /** La leyenda bajo cada renglón: qué tiene y desde cuándo, o por qué está (des)marcado. */
-export function leyendaRenglon(r: RenglonProtocolo, ahora: Date): string {
-  const cuando = r.desde ? ` · ${cuandoRenglon(r.desde, ahora)}` : "";
+export function leyendaRenglon(r: RenglonProtocolo, ahora: Date, zona?: string | null): string {
+  const cuando = r.desde ? ` · ${cuandoRenglon(r.desde, ahora, zona)}` : "";
   switch (r.estado) {
     case "abierto":
       return `Ya pedido${cuando} · no se duplica`;
@@ -139,7 +141,7 @@ export function leyendaRenglon(r: RenglonProtocolo, ahora: Date): string {
       return "Falta";
     case "no_la_pide":
       return r.edadRegla
-        ? `La regla no la pide (${r.edadRegla} años o menos, sin crónicas)`
+        ? `La regla no la pide (${r.edadRegla} años o menos, sin crónicas anotadas)`
         : "La regla no la pide";
     case "opcional":
       return "Opcional · se elige en su pendiente";

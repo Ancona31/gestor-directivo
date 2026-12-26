@@ -52,6 +52,7 @@ import {
 import { complementoDeCodigoValido, complementoValido } from "@/lib/dominio/censo/diagnostico";
 import { edadAproximada, validarAgregado } from "@/lib/dominio/agregado";
 import { fechaMerida } from "@/lib/dominio/fechas";
+import { ahoraDelServidor } from "@/lib/dominio/reloj";
 import { nivelGlucosa } from "@/lib/dominio/glucosa";
 import { nssParaGuardar, validarNssCaptura } from "@/lib/dominio/nss";
 
@@ -640,7 +641,7 @@ export const tratanteOk = (
 export function datosEnBlanco(
   via: ViaIngreso,
   ctx: { siguienteRol: Persona | null; yo: (Persona & { esMedico: boolean }) | null },
-  ahora = new Date(),
+  ahora = ahoraDelServidor(),
 ): DatosEmbudoIngreso {
   const medico =
     via === "consulta_externa"
@@ -825,7 +826,7 @@ export const diabetes = (d: DatosEmbudoIngreso) => !!d.cronicas?.includes("diabe
 /** Edad: la exacta si el paciente conocido tiene fecha de nacimiento; si no, la del agregado. */
 export function edadDe(
   d: Pick<DatosEmbudoIngreso, "agregado" | "conocido">,
-  ahora = new Date(),
+  ahora = ahoraDelServidor(),
 ): number | null {
   const nacio = d.conocido?.fechaNacimiento;
   if (nacio && /^\d{4}-\d{2}-\d{2}$/.test(nacio)) {
@@ -1076,8 +1077,12 @@ export const renglonesIngreso = (d: DatosEmbudoIngreso): FijoBateria[] =>
   d.via === "posquirurgico" ? ["hb"] : labsDelIngreso(d);
 
 /** Lo que la base rechazaría de la batería del ingreso (null si está bien o no hay batería). */
-export function problemaBateriaIngreso(d: DatosEmbudoIngreso, ahora = new Date()): string | null {
-  return problemaBateria(d.bateria, new Date(d.ingresoEn), ahora, renglonesIngreso(d));
+export function problemaBateriaIngreso(
+  d: DatosEmbudoIngreso,
+  ahora = ahoraDelServidor(),
+  zona?: string | null,
+): string | null {
+  return problemaBateria(d.bateria, new Date(d.ingresoEn), ahora, renglonesIngreso(d), zona);
 }
 
 /** Cirugía mayor por la regla (procedimiento o diagnóstico): la sugerencia del Sí/No del médico. */
@@ -1569,7 +1574,12 @@ const LADOS: Record<string, LadoDiagnostico> = {
 };
 
 /** Lo capturado → DatosIngreso (app.fn_ingresar_paciente + fn_completar_ingreso) y lo que sigue. */
-export function planDeIngreso(d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA): PlanIngreso {
+export function planDeIngreso(
+  d: DatosEmbudoIngreso,
+  cfg = CONFIG_CENSO_FABRICA,
+  /** Zona de la unidad: en ella cae el día de los laboratorios. */
+  zona?: string | null,
+): PlanIngreso {
   const nss = nssParaGuardar(d.nss);
   const agr = validarAgregado(d.agregado);
   const posqx = d.via === "posquirurgico";
@@ -1581,9 +1591,10 @@ export function planDeIngreso(d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA)
     ((proto && d.labsModo === "capt") ||
       (posqx && hbPosqxSugerida(d, cfg) && conValor(hbpqDe(d)))) &&
     !!d.bateria &&
-    problemaBateria(d.bateria, new Date(d.ingresoEn), new Date(), renglonesIngreso(d)) === null;
+    problemaBateriaIngreso(d, undefined, zona) === null;
   const bateria: EntradaBateria | null = conBateria
     ? entradaDeBateria(d.bateria, {
+        zona,
         soloFijos: renglonesIngreso(d),
         contexto: posqx ? "posquirurgico" : "prequirurgico",
       })
@@ -1815,6 +1826,10 @@ export function planDeIngreso(d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA)
     [d.estudioLesion, "lesion"],
   ];
   if (posqx) estudios.push([d.estudioResultado, "resultado"]);
+  // De consulta externa ya operado y sin cirugía ligada (con ella nace al ligarla): no se le pregunta
+  // (ni un toque más), pero su control queda por contestar en la ficha, con foto o «No aplica» (1314).
+  else if (posoperadoDeExterna(d) && !cirugiaALigar(d))
+    estudios.push([{ decision: "en_espera" }, "resultado"]);
   for (const [e, momento] of estudios) {
     if (!e || !estudioContestado(e)) continue;
     despues.push({

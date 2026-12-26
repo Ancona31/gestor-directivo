@@ -1,4 +1,4 @@
-# Base · actualizado 24-dic-2026
+# Base · actualizado 26-dic-2026
 
 Comprobado leyendo `develop` (98b1aea) y con dos personas a la vez en una base local con las 405 migraciones. No se abrió la app ni se corrieron sus pruebas. Lo marcado **[doc]** solo lo dicen documentos.
 
@@ -7,24 +7,38 @@ Comprobado leyendo `develop` (98b1aea) y con dos personas a la vez en una base l
 - **Bitácora** (`auditoria.cambios`): guarda qué cambió, quién y cuándo, encadenada por servicio. Cubre todas las tablas revisadas para la fase 1.
 - **En vivo** (`src/lib/en-vivo`): cada cambio avisa a las pantallas del servicio, y estas releen.
 - **Guardado sin respuesta** (`src/lib/navegacion/acciones.ts`): si se perdió la respuesta, lo dice y deja reintentar.
-- **Revisiones automáticas del CI:** aislamiento, capas, frontera, secretos y migraciones.
+- **La pestaña es de su persona** (`src/lib/navegacion/pestana.ts`): al salir o cambiar de persona se borra lo guardado y se carga completo. Si se bloquea o la sesión termina sola, se queda para esa persona y nada lo lee hasta que vuelva; si entra otra, se borra. Salir en una pestaña borra lo a medias de las otras y ellas lo dicen (`escrito` en `llaves.ts`). Lo que se guarde en el navegador va por `casilla()` y se anota en `llaves.ts` (de la persona o del equipo); salir es `dejarPestana()`; terminó sola, `soltarPestana()`.
+- **Choque de versión:** 52 funciones lo avisan con `PT409` (1307). Nunca con `40001`: PostgREST anterior a la 16 lo repite sin fin. Lo cuida la prueba 1307.
+- **Revisiones automáticas del CI:** aislamiento, capas, frontera, secretos, migraciones y guardados.
+
+## Cómo usa la regla cada módulo
+1. **Pantalla:** `const { visto, clave, trasChoque } = useVisto(abierta ? id : null, { cama })`. Manda solo lo que se toca: `{ nuevo, visto, clave: clave(nuevo) }`. Muestra: `/muestra/guardados`.
+2. **`src/lib/datos`:** si la base falla, `choqueDeError(error)` (`dominio/guardado.ts`) dice qué hay, quién y cuándo; pásalo a la pantalla. Si es null, es un error común.
+3. **Tarjeta:** `<ChoqueDeGuardado>`. «Poner lo mío» vuelve a guardar con `trasChoque(choque)`. «Guardar los dos» (`alJuntar`, `juntarTextos`), solo en textos. «Dejar…» (`alDejar`) quita de la ficha lo que no se guardó; la X solo cierra la tarjeta.
+4. **Función de la base,** con parámetros nuevos opcionales al final (`p_visto jsonb`, `p_clave uuid`) y el renglón ya apartado con `for update`:
+   - `r := app.guardado_repetido(p_clave, 'cama', datos)`; si no es nulo, contesta `r`. Al final, `app.guardado_listo(p_clave, resultado)`, solo con ids.
+   - Un dato: `app.revisar_guardado('piso', 'public.estancias', id, p_visto, ahora, nuevo)`; si contesta «igual», no escribas.
+   - Una lista: `app.lista_protegida(…)`. Si quitar exige confirmar (alergias): `app.lista_por_confirmar(…)`.
+   - El paciente egresó: `app.avisar_egreso(id)`.
+   - Las cuatro son internas y toman unidad, servicio y persona de la sesión. **Antes** de llamarlas, comprueba que el renglón es de quien guarda.
+5. **Deshacer** es lo mismo: lo visto es lo que la persona dejó. Regresa a lo que ese guardado reemplazó, en su lugar, y no se ofrece si ya estaba igual.
+6. En el mismo PR, quita la función de `scripts/guardados-permitidos.json` y el caso de `lib/guardados_pendientes.txt`. Si no puede chocar: `comment on function … is 'guardado: solo agrega un renglón'`.
+7. **Encender o apagar:** `select app.proteger_guardados(<servicio>, 'piso', true)`, solo quien opera la base. Quirófano, en todos los servicios del hospital a la vez.
 
 ## Qué falta o falla
-- **Se pierden guardados** cuando dos personas cambian lo mismo, y varios «Deshacer» borran lo de otra. Lista completa y plan en `docs/propuestas/fase-1-guardados.md`. Sin construir.
+- **Se pierden guardados** cuando dos personas cambian lo mismo, y varios «Deshacer» borran lo de otra. La regla común ya existe, apagada; falta que cada módulo la use. Plan: `docs/propuestas/fase-1-guardados.md`. Lo que hoy se pierde: `supabase/tests/lib/guardados_pendientes.txt`.
 - **Rechazos falsos:** la versión es de la fila entera; cambiar la cama hace fallar «grave» y el diagnóstico.
-- **`40001` en 52 funciones:** PostgREST anterior a la 16 repite el guardado sin fin. Falta saber la versión del ambiente de pruebas.
-- **Hora fija de Mérida** en pantallas, funciones y tareas: las listas están en los cinco documentos de `docs/estado/modulos/`. Fase 2.
-- **Con 50 personas no aguanta:** cada guardado hace que todas las pantallas relean casi todo (`rendimiento.md`). Fase 3.
+- **Fase 2:** hora fija de Mérida en pantallas, funciones y tareas; las listas están en los documentos de cada módulo. **Fase 3:** con 50 personas no aguanta, porque cada guardado hace que todas las pantallas relean casi todo (`rendimiento.md`).
 - **Solo se da de alta un hospital desde la app** y no existe la cuenta del dueño. Fase 6; manda `DECISIONES.md` (rama `mando`), no `docs/propuestas/multiunidad-auditoria-app.md`.
 - **Renombrar una cama le borra su orden** en el catálogo (`P/jefatura/servicio/censo-acciones.ts:75`); reproducido en la base. Es de Piso.
 
 ## Archivos y tablas que son suyos
-Propuesta de reparto; la confirma el Project Manager. `P` = `src/app/(personal)`, `D` = `src/lib/datos`.
-- **Código de Base:** `src/lib/en-vivo`, `src/lib/navegacion`, `src/lib/archivos`, `D/{errores,cookies,entorno,navegador,servidor,en-vivo,lecturas-fallidas}.ts`, `src/lib/dominio/{fechas,pistas}.ts`, `src/lib/servidor/privilegiado/cliente.ts`, `src/tipos/bd.ts`, `src/app/api/{salud,version,actividad}`, `scripts/verificar-*` y `scripts/bd-*`.
-- **Tablas de Base:** `unidades`, `servicios`, `configuracion_servicio`, `configuracion_historial`, `archivos`, `notificaciones`, `mensajes_salientes`, `telegram_*`, `metas_tiempo`, `preferencias_apariencia` y los esquemas `auditoria` y `privado` (en `privado`, lo de entrada es de Acceso). Los avisos y Telegram pasan a la sesión Telegram en la fase 15; `metas_tiempo`, a Indicadores.
+Reparto confirmado por el Project Manager el 24-dic. `P` = `src/app/(personal)`, `D` = `src/lib/datos`.
+- **Código de Base:** `src/lib/en-vivo`, `src/lib/navegacion`, `src/lib/archivos`, `D/{errores,cookies,entorno,navegador,servidor,en-vivo,lecturas-fallidas}.ts`, `src/lib/dominio/{fechas,pistas}.ts`, `src/lib/servidor/privilegiado/cliente.ts`, `src/tipos/bd.ts`, `src/app/api/{salud,version,actividad}`, `src/lib/dominio/guardado.ts`, `src/componentes/ui/{ChoqueDeGuardado.tsx,useVisto.ts}`, `scripts/verificar-*` y `scripts/bd-*`.
+- **Tablas de Base:** `proteccion_guardados`, `privado.guardados_recibidos`, `unidades`, `servicios`, `configuracion_servicio`, `configuracion_historial`, `archivos`, `notificaciones`, `mensajes_salientes`, `telegram_*`, `metas_tiempo`, `preferencias_apariencia` y los esquemas `auditoria` y `privado` (en `privado`, lo de entrada es de Acceso). Los avisos y Telegram pasan a la sesión Telegram en la fase 15; `metas_tiempo`, a Indicadores.
 
-### Lo que los módulos dejaron por confirmar
-| Qué | Dueña propuesta | Por qué |
+### Lo que los módulos habían dejado por confirmar
+| Qué | Dueña | Por qué |
 |---|---|---|
 | Lo que cada módulo listó como suyo | Ese módulo | Se confirma tal cual, con los cambios de abajo |
 | `P/_piso/MarcoPiso.tsx` y `P/_piso/datos.ts` | Base | Los usan todos los módulos. Moverlos a un lugar común, en otro pedido |
@@ -40,13 +54,12 @@ Propuesta de reparto; la confirma el Project Manager. `P` = `src/app/(personal)`
 | `P/jefatura/servicio` | Piso, salvo `TipoHospital.tsx` y `Servicio.tsx`, de Acceso | Ajustes del censo |
 | `cat_diagnosticos`, `cat_procedimientos`, `cat_servicios_interconsulta` | Quirófano los dos primeros; Piso el tercero | Quien los busca y mantiene |
 | `turnos`, `turnos_jornadas`, `incapacidades`, `P/jefatura/turnos` | Acceso, hasta que abra Administrativo (fase 12) | Hoy cuelgan de Jefatura |
-| Tablero de Jefatura (`P/jefatura/_tablero`) | Quirófano, por confirmar con el PM | Hoy junta datos de todos; no se revisó a fondo |
-
-- **Migraciones:** apartadas 1307 a 1326 para la fase 1. La 1302 no se usa.
+| Tablero de Jefatura (`P/jefatura/_tablero`) | Quirófano, provisional | Hoy junta datos de todos; no se revisó a fondo |
 
 ## Reglas que no se ven en el código y por qué
 - **El candado no basta.** `for update` solo pone en fila: el segundo espera y luego borra lo del primero.
 - **Tener versión no es estar protegido:** hay que ver de qué fila es, si la pantalla la manda y si es la de cuando se abrió.
+- **El detalle del choque lleva el valor de ahora** y queda en el registro de errores de Postgres, como los mensajes de hoy.
 - **Las migraciones se unen en orden de número**, aunque se construyan a la vez: el ambiente de pruebas rechaza un número menor al último.
 - **Cuenta del dueño** (Ángel, 24-dic): ve y corrige todo, un hospital a la vez; el historial dice «Admin»; al jefe no le llega aviso.
 
@@ -58,8 +71,10 @@ Propuesta de reparto; la confirma el Project Manager. `P` = `src/app/(personal)`
 ## Qué usa de otros módulos y qué usan de él
 - **Usa:** la sesión y `app.contexto_acceso()` de Acceso. **Lo usan todos:** separación, en vivo, bitácora, errores y, cuando exista, la protección de guardados.
 
-## RELEVO 24-dic-2026
-- **Pedido en curso y en qué paso va:** 2026-12-24-10, solo el plan. Falta la revisión del Project Manager.
-- **Rama y PR, y qué falta subir:** `base/fase-1-guardados`. Los guiones que reproducen las pérdidas no están en el repositorio: se pierden con el contenedor. Los pasos sí están en el plan.
-- **Preguntas abiertas:** a Ángel, por el PM: la maqueta, crónicas y el pendiente nuevo al egresar. Al PM: el alcance y este reparto.
-- **Primer paso de la siguiente sesión:** con el plan aprobado, averiguar la versión de PostgREST del ambiente de pruebas.
+## RELEVO 26-dic-2026, 05:20 UTC
+- **Esperan al PM, que es quien une:** 249 (migración 1317, tras el 238; Rendimiento ya lo revisó), 258 (`alDejar` en la tarjeta; avisar en verde), 259 (zona del hospital, 1480 a 1484: **las migraciones van antes que la app**), 260 (candados, 1485 a 1489, después del 249) y el de la pestaña (`base/pestana-de-su-persona`, este). El 250 espera las dos respuestas de Ángel (§7); hasta entonces no se construyen el bloqueo de la zona ni el pie de los PDF.
+- **252:** no se une solo. Rendimiento lo mete en otro PR (pedido 2026-12-26-37); al unirse ese, cerrar el 252 y revisarlo. Mientras, `ci.yml` es de Rendimiento.
+- **Sigue:** vigilar el CI de esos PR, corregir y avisar al PM los que queden en verde. El 251 de Acceso ya pasó mi revisión.
+- **Pregunta abierta:** si en la base de la nube hay un dispositivo vivo con ámbito `quirofano`; si lo hay, se corrige en el 249.
+- **Decidido:** el tablero del jefe es de Quirófano hasta que abra Indicadores. «Cerrar sesión» y «Terminar» borran la pestaña; bloquear, no. Lo reservado está con el PM, nunca en GitHub; en PR, commits y pruebas va solo la regla.
+- **Trampas:** `next build` no acepta `node_modules` como enlace: `cp -al`. Dos pruebas SQL a la vez en la misma base se bloquean entre sí: `createdb -T` por prueba. Tipos sin Supabase local: `supabase gen types --db-url`, solo la diferencia contra `develop`. Postgres y Docker se apagan si el contenedor descansa. Ramas `-avance`: respaldos, se pueden borrar al unirse sus PR.

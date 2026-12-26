@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
+import { congelar } from "@/lib/dominio/guardado";
+import type { LoQueVio } from "@/lib/material/proveedor";
 import type { ClienteSupabase } from "./comun";
 import { empresasDeCuentas, ligarPersona } from "./contratos";
 import { leerPaginaDelProveedor, responderMaterial } from "./proveedor";
@@ -14,7 +16,17 @@ function clienteDe(respuestas: Record<string, { data?: unknown; error?: unknown 
 }
 const ID = "11111111-1111-4111-8111-111111111111";
 const OTRO = "22222222-2222-4222-8222-222222222222";
-const respuesta = { solicitudId: ID, fecha: "2026-06-17", tengo: [ID], noTengo: [], nota: " " };
+const CLAVE = "33333333-3333-4333-8333-333333333333";
+const vista = (empresa: string | null) => ({ visto: congelar({ empresa }), clave: CLAVE });
+const respuesta = {
+  solicitudId: ID,
+  fecha: "2026-06-17",
+  tengo: [ID],
+  noTengo: [],
+  nota: " ",
+  visto: congelar<LoQueVio>({ [ID]: "pendiente", nota: null }),
+  clave: OTRO,
+};
 
 describe("contestar", () => {
   it("manda las dos listas y el día a la vista; sin nota, nada", async () => {
@@ -31,6 +43,8 @@ describe("contestar", () => {
       p_tengo: [ID],
       p_no_tengo: [],
       p_nota: undefined,
+      p_visto: { [ID]: "pendiente", nota: null },
+      p_clave: OTRO,
     });
   });
   it.each([
@@ -45,10 +59,31 @@ describe("contestar", () => {
     const r = await responderMaterial(cliente, respuesta);
     expect(r).toMatchObject({ resultado: { ok: false, codigo }, refrescar });
   });
+  it("su compañero contestó antes: el choque llega entero y no se refresca", async () => {
+    const datos = [
+      {
+        dato: ID,
+        ahora: "sin_existencia",
+        por: { nombre: "Proveedora Uno", tipo: "proveedor", grado: null, tu: false },
+        en: "2026-06-16T15:00:00Z",
+      },
+    ];
+    const { cliente } = clienteDe({
+      fn_responder_material: {
+        error: { code: "PT409", hint: "dato_cambio", details: JSON.stringify({ datos }) },
+      },
+    });
+    expect(await responderMaterial(cliente, respuesta)).toMatchObject({
+      resultado: { ok: false, codigo: "choque", choque: { tipo: "cambio", datos } },
+      refrescar: false,
+    });
+  });
   it("lo que no tiene forma no llega a la base", async () => {
     const { cliente, rpc } = clienteDe({});
     await responderMaterial(cliente, { ...respuesta, tengo: ["x"] });
     await responderMaterial(cliente, { ...respuesta, nota: "x".repeat(301) });
+    await responderMaterial(cliente, { ...respuesta, clave: "x" });
+    await responderMaterial(cliente, { ...respuesta, visto: [] as never });
     expect(rpc).not.toHaveBeenCalled();
   });
 });
@@ -104,25 +139,27 @@ describe("la página", () => {
 
 describe("ligar una cuenta con su empresa", () => {
   const empresa = { data: [{ id: ID, nombre: "Ficticia", activo: true, contratos: [] }] };
-  it("solo cambia la referencia, nunca su nombre ni la empresa escrita", async () => {
+  it("manda a qué empresa la vio ligada y la clave contra repetidos", async () => {
     const { cliente, rpc } = clienteDe({ empresa_proveedora: empresa });
-    expect((await ligarPersona(cliente, ID, OTRO, true)).resultado.ok).toBe(true);
-    expect(rpc).toHaveBeenCalledWith("fn_cambiar_datos_proveedor", {
+    expect((await ligarPersona(cliente, ID, OTRO, true, vista(null))).resultado.ok).toBe(true);
+    expect(rpc).toHaveBeenCalledWith("fn_ligar_proveedor_material", {
       p_persona: OTRO,
-      p_nombre: null,
-      p_empresa_nombre: null,
-      p_referencia: ID,
+      p_empresa: ID,
+      p_visto: { empresa: null },
+      p_clave: CLAVE,
     });
   });
   it("una empresa que no es de este servicio, o quitar a quien está en otra: no se toca nada", async () => {
     const ajena = clienteDe({ empresa_proveedora: { data: [] } });
-    expect((await ligarPersona(ajena.cliente, ID, OTRO, true)).resultado.ok).toBe(false);
+    expect((await ligarPersona(ajena.cliente, ID, OTRO, true, vista(null))).resultado.ok).toBe(
+      false,
+    );
     const enOtra = clienteDe({
       empresa_proveedora: empresa,
       proveedores_del_servicio: { data: [{ personal_id: OTRO, nombre: "X", referencia: OTRO }] },
     });
-    await ligarPersona(enOtra.cliente, ID, OTRO, false);
+    await ligarPersona(enOtra.cliente, ID, OTRO, false, vista(ID));
     for (const c of [ajena, enOtra])
-      expect(c.rpc.mock.calls.map((x) => x[0])).not.toContain("fn_cambiar_datos_proveedor");
+      expect(c.rpc.mock.calls.map((x) => x[0])).not.toContain("fn_ligar_proveedor_material");
   });
 });

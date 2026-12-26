@@ -2,6 +2,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import ts from "typescript";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { congelar } from "@/lib/dominio/guardado";
 
 /**
  * «No se pudo comprobar» no es «tu sesión terminó». Abajo, dos partes: la guarda que recorre todos
@@ -264,7 +265,11 @@ const acciones: [string, () => Promise<unknown>][] = [
   ],
   [
     "el jefe: iniciar guardias",
-    async () => (await import("@/app/(personal)/jefatura/acciones")).iniciarGuardias(3),
+    async () =>
+      (await import("@/app/(personal)/jefatura/acciones")).iniciarGuardias(3, {
+        visto: congelar({ guardias: [] }),
+        clave: ID,
+      }),
   ],
   [
     "el jefe: espera por cama",
@@ -353,7 +358,7 @@ function soloSeLeyoLaSesion() {
   const c = mock.cliente as ReturnType<typeof clienteDe>;
   expect(c.from).not.toHaveBeenCalled();
   for (const [nombre] of c.rpc.mock.calls)
-    expect(["sesion", "jefe", "fn_identidad"]).toContain(nombre);
+    expect(["sesion_con_zona", "jefe_con_zona", "fn_identidad"]).toContain(nombre);
   expect(mock.refresh).not.toHaveBeenCalled();
 }
 
@@ -413,7 +418,7 @@ describe("la sesión es buena", () => {
   it("la captura trae cliente y quién es", async () => {
     const c = clienteDe(null);
     const sesion = { id: ID, ambito: "personal", servicio_id: "s", personal_declarado_id: "r" };
-    c.rpc.mockResolvedValue({ data: sesion, error: null } as never);
+    c.rpc.mockResolvedValue({ data: [{ sesion }], error: null } as never);
     mock.cliente = c;
     expect(await capturaVigente()).toMatchObject({ cliente: c, captura: { personalId: "r" } });
     expect(await capturaConNombre()).toMatchObject({ captura: { tipo: "dispositivo" } });

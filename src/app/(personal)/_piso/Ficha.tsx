@@ -1,5 +1,6 @@
 "use client";
 
+import { useReloj, useUltimo, type Reloj } from "@/componentes/RelojDelHospital";
 import { BurbujaReprogramar, LetreroLabsAlterados } from "@/componentes/censo/MarcaReprogramar";
 import { MarcaPorCompletar } from "@/componentes/censo/MarcaPorCompletar";
 import { MarcaRecienIngresado } from "@/componentes/censo/MarcaRecienIngresado";
@@ -38,10 +39,17 @@ import {
   cirugiaPorCerrar,
   destinoDePendiente,
   ofreceNoAplica,
+  ANTECEDENTES,
+  ANTICOAGULANTE_SIN_ESPECIFICAR,
+  antecedenteDe,
   PREGUNTA_DE_PENDIENTE,
+  PREGUNTAS_ANTECEDENTE,
+  resumenAntecedentes,
+  type PreguntaAntecedente,
   ETIQUETA_VIA,
   camaAjena,
   esDeProtocolo,
+  imagenesDelOperado,
   estadoProgramar,
   lineaProgramar,
   recomendacionesDeFila,
@@ -70,11 +78,16 @@ import {
   accionProtocolo,
   iniciarProtocoloALaVista,
   TITULO_ACCION_PROTOCOLO,
+  textoPendiente,
   type RenglonHistorial,
+  type TipoPendiente,
   type AlertaLab,
   type EstudioLab,
   type PedidoPendiente,
   textoManejoConjunto,
+  conPendientesAbiertos,
+  enOtraSeccion,
+  firmaDeAntecedentes,
   deAlta,
 } from "@/lib/dominio/censo";
 import { huecoDeLesion } from "@/lib/dominio/censo/estudios-de-imagen";
@@ -93,6 +106,7 @@ import { SeccionAdjuntos } from "./Adjuntos";
 import {
   ESCRITO_INICIAL,
   hayPedidoEscrito,
+  RenglonConFoto,
   pedidoEscrito,
   TipoDelPendiente,
   useServicios,
@@ -100,11 +114,13 @@ import {
 } from "./PedidoConPreguntas";
 import { useEnCaminoDe } from "./en-camino";
 import { envioDe, useRegreso, type EnvioDePendiente } from "./mandar-pendiente";
+import { RenglonAntecedente } from "./RenglonAntecedente";
 import { RenglonGuardando } from "./RenglonGuardando";
 import { ResultadoCirugia } from "./ResultadoCirugia";
 import { QuirofanoEnFicha } from "./QuirofanoEnFicha";
 import { textoEstadoProgramado } from "@/lib/dominio/censo/quirofano-en-piso";
 import {
+  BotonEvidencia,
   DetallePendiente,
   ErrorDeLectura,
   FilaHecha,
@@ -136,17 +152,22 @@ import { HojaPrioritario, QuitarPrioridad, type ObjetivoPrioritario } from "./Ma
 import type { Prioritario } from "@/lib/dominio/prioritarios";
 import { leyendaDeQuienPide, RenglonPara, usePedidoMedicoBase } from "./PedirPendiente";
 import { RenglonPrioritario, usePedidoDelJefe } from "./PedirDelJefe";
-import { PieSeRepite, RenglonesSeRepite, SeccionSeries, useSerieNueva } from "./Series";
+import {
+  PieSeRepite,
+  RenglonesSeRepite,
+  SeccionSeries,
+  useSerieNueva,
+  type SerieEscrita,
+} from "./Series";
 import { GrupoAjustes, useRenglonAbierto } from "./AjustesDelPendiente";
 import {
   marcaDeSerie,
+  pideFoto,
   textoSeRepite,
-  type OpcionesSerie,
   type MarcaDeSerie,
 } from "@/lib/dominio/pendientes-recurrentes";
 import { useDetallesPersonal } from "./detalles-personal";
 import { pedirRevaloracionAccion, deshacerPedirRevaloracionAccion } from "./acciones-ciclo";
-import { paredEnZona } from "@/lib/dominio/fechas";
 import { registrarPaso } from "./barra-sigue";
 import { LabsPorBateria } from "./LabsPorBateria";
 import { useParteDeFicha } from "./LecturaDeFicha";
@@ -213,7 +234,7 @@ export function textoDiagnostico(p: PacienteDelCenso): string {
 }
 
 /** Línea gris de identidad: "58 años · Hombre · 12 días · En evolución". */
-export function lineaIdentidad(p: PacienteDelCenso): string {
+export function lineaIdentidad(p: PacienteDelCenso, reloj: Pick<Reloj, "ahora" | "zona">): string {
   return [
     `${p.paciente.edad} años`,
     textoSexo(p.paciente.sexo, true),
@@ -223,7 +244,9 @@ export function lineaIdentidad(p: PacienteDelCenso): string {
       ETIQUETA_ESTADO[p.estadoEfectivo],
       p.estadoEfectivo,
       p.cirugia?.fecha_programada,
-      new Date(),
+      reloj.ahora(),
+      true,
+      reloj.zona,
     ),
   ]
     .filter(Boolean)
@@ -283,11 +306,12 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
   const nuevos = p.pendientes.filter((x) => sigueNuevo(x, vistos)).map((x) => x.id);
   const [nuevosAlAbrir, setNuevosAlAbrir] = useState<ReadonlySet<string>>(() => new Set(nuevos));
   const idPendientes = useId();
-  const pendientes = p.pendientes.filter((x) => !piso.oculto(x.id));
+  const { pendientes } = conPendientesAbiertos(p, piso.oculto);
   // Los recién agregados que la base aún no confirma: se pintan aparte y no cuentan.
   const guardandose = useEnCaminoDe(p);
+  const reloj = useReloj();
   // Hora en que se abrió la ficha: «desde hace…» y el siguiente paso con lo palomeado aquí.
-  const [abiertaEn] = useState(() => new Date());
+  const [abiertaEn] = useState(() => reloj.ahora());
 
   // Al pasar a otro paciente sin cerrar la tarjeta: lo nuevo es lo de ese paciente.
   const [visto, setVisto] = useState(p.estancia_id);
@@ -321,15 +345,34 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
     historial,
     error: errorHistorial,
     recargar: recargarHistorial,
-  } = useHistorialPendientes(p.estancia_id, p.pendientes.map((x) => x.id).join(","));
+  } = useHistorialPendientes(
+    p.estancia_id,
+    `${p.pendientes.map((x) => x.id).join(",")}|${firmaDeAntecedentes(p)}`,
+  );
   type RenglonProtocolo =
     | { tipo: "abierto"; p: (typeof pendientes)[number] }
     | { tipo: "hecho" | "optimista"; r: RenglonHistorial };
-  const abiertosProtocolo = pendientes.filter((x) => esDeProtocolo(x.tipo));
-  // La Rx de control es el resultado de la cirugía: va en su propio bloque, siempre a la vista
-  // (abierta o hecha), y no se va a "Otros pendientes completados".
-  const abiertosOtros = pendientes.filter((x) => !esDeProtocolo(x.tipo) && x.tipo !== "rx_control");
-  const otrosCompletados = (historial?.otros ?? []).filter((r) => r.tipo !== "rx_control");
+  // Las dos imágenes del operado (Ángel, 25 dic): «Lesión, antes» y «Control, después» van en su
+  // propio bloque, siempre a la vista, y no se repiten en el protocolo ni en ninguna otra lista.
+  const lecturaFotos = useFotosDePendientes(p.estancia_id);
+  const { lista: fotosPendientes, error: errorFotos, recargar: recargarFotos } = lecturaFotos;
+  const contestados = [...(historial?.protocolo ?? []), ...(historial?.otros ?? [])];
+  const imagenes = imagenesDelOperado({
+    operado: p.operado,
+    pendientes: p.pendientes,
+    historial: contestados,
+    fotos: fotosPendientes ?? [],
+  });
+  const enImagenes = (id: string) => imagenes?.ids.has(id) ?? false;
+  const esDelProtocolo = (t: TipoPendiente) => esDeProtocolo(t) && !(imagenes && t === "rx_lesion");
+  const abiertosProtocolo = pendientes.filter((x) => esDelProtocolo(x.tipo));
+  // Alergias, crónicas y anticoagulante se contestan en su renglón, en «Antecedentes» (26-dic).
+  const abiertosOtros = pendientes.filter(
+    (x) => !esDelProtocolo(x.tipo) && !enImagenes(x.id) && !PREGUNTA_DE_PENDIENTE[x.tipo],
+  );
+  const otrosCompletados = contestados.filter(
+    (r) => r.estado !== "abierto" && !esDelProtocolo(r.tipo) && !enImagenes(r.id),
+  );
   // Evolución de fotos (f1, 0660): cada serie con foto es UN renglón en completados y abre su
   // evolución; en la ficha, la vuelta abierta dice cuántas fotos lleva y si falta la de hoy.
   const {
@@ -375,7 +418,7 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
       const boton = [
         // Botón, o enlace si el pendiente se resuelve en su embudo ("Programar cirugía").
         ...document.querySelectorAll<HTMLElement>(
-          `[id="pendiente-${id}"] > button, [id="pendiente-${id}"] > a`,
+          `[id="pendiente-${id}"] > button, [id="pendiente-${id}"] > a, [id="pendiente-${id}"] [data-antecedente-foco]`,
         ),
       ].find((x) => x.getClientRects().length > 0);
       if (boton && document.activeElement === boton) estable++;
@@ -388,40 +431,12 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
     }, 100);
     return soltar;
   }, [p.pendientes]);
-  const lecturaFotos = useFotosDePendientes(p.estancia_id);
-  const { lista: fotosPendientes, error: errorFotos, recargar: recargarFotos } = lecturaFotos;
   const lecturaLabs = useParteDeFicha(p.estancia_id, "laboratorios", `${piso.versionFotos}`);
-  const rxControl: RenglonProtocolo[] = [
-    ...(historial?.otros ?? [])
-      .filter((r) => r.tipo === "rx_control")
-      .map((r) => ({ tipo: "hecho" as const, r })),
-    ...p.pendientes
-      .filter((x) => x.tipo === "rx_control")
-      .map((x): RenglonProtocolo =>
-        piso.oculto(x.id)
-          ? {
-              tipo: "optimista",
-              r: {
-                id: x.id,
-                tipo: x.tipo,
-                descripcion: x.descripcion ?? null,
-                estado: "resuelto",
-                origen: x.origen,
-                cierre_decision: "hecho",
-                cierre_nota: null,
-                creado_en: x.creado_en,
-                cerrado_en: new Date().toISOString(),
-                cerrado_por: null,
-                fotos: [],
-              },
-            }
-          : { tipo: "abierto", p: x },
-      ),
-  ];
   const protocolo: RenglonProtocolo[] = (() => {
     const abiertos = new Map(abiertosProtocolo.map((x) => [x.id, x]));
     const filas: RenglonProtocolo[] = [];
     for (const r of historial?.protocolo ?? []) {
+      if (!esDelProtocolo(r.tipo)) continue;
       if (r.estado === "abierto") {
         const a = abiertos.get(r.id);
         if (a) {
@@ -461,15 +476,23 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
     hechos: historial?.otros ?? [],
     enProtocolo: p.requiere_protocolo === true,
     operado: p.operado === true,
+    paciente: p,
   });
   const [materialVisto, setMaterialVisto] = useState<string | null>(null);
   if (conMaterial && materialVisto !== p.estancia_id) setMaterialVisto(p.estancia_id);
   const porElegir = pendientes.filter(abreMaterial);
   const loEscrito = materialEscrito(porElegir);
+  // La cuenta es la del censo: todos los abiertos. Los que se enseñan en su propia sección se dicen aparte.
   const resumenDePendientes = resumenPendientes(
-    abiertosOtros.length,
-    abiertosOtros.filter((x) => x.prioritario).length,
+    pendientes.length,
+    pendientes.filter((x) => x.prioritario).length,
   );
+  const deAntecedentes = pendientes.filter((x) => PREGUNTA_DE_PENDIENTE[x.tipo]).length;
+  const enSuSeccion = enOtraSeccion({
+    protocolo: abiertosProtocolo.length,
+    antecedentes: deAntecedentes,
+    imagenes: pendientes.length - abiertosProtocolo.length - deAntecedentes - abiertosOtros.length,
+  });
   // Sin foto de la lesión (1129): «No aplica» (lesiones que no requieren estudio) o «Ingresó sin
   // estudio · motivo» (su radiografía sigue abierta con el motivo que se dio al ingresar).
   const huecoLesion = huecoDeLesion(p.pendientes, historial?.protocolo ?? []);
@@ -480,38 +503,168 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
           (r) => r.id === detalle,
         ) ?? null);
 
+  /** Foto (o nota) sin completar; el simple, en «¿Quedó hecho?», como en Pendientes. */
+  function agregarEvidencia(x: (typeof pendientes)[number], texto: string) {
+    if (x.tipo === "otro") {
+      piso.resolver(x.id, texto, contextoPendiente(p, x, true), {
+        conEvidencia: true,
+        comoResidente: true,
+      });
+      return;
+    }
+    piso.evidencia({
+      pendienteId: x.id,
+      estanciaId: p.estancia_id,
+      tipo: x.tipo,
+      texto,
+      paciente: p.paciente.nombre,
+    });
+  }
+  const evidenciaDeHecho = (r: RenglonHistorial) =>
+    piso.evidencia({
+      pendienteId: r.id,
+      estanciaId: p.estancia_id,
+      tipo: r.tipo,
+      texto: textoPendiente(r),
+      paciente: p.paciente.nombre,
+      conNota: piso.completa,
+    });
+
+  /** La segunda línea de un pendiente abierto: en qué va, sus marcas y desde cuándo. */
+  function detalleAbierto(x: (typeof pendientes)[number]) {
+    const nacio = nacimiento(x);
+    const lineaCiclo =
+      x.tipo === "programar_cirugia" && p.programar
+        ? lineaProgramar(p.programar, abiertaEn, p.avisosProtocolo)
+        : (lineaDelHilo(x.hilo) ?? lineaDelTiempo(x));
+    return detallePendiente({
+      ciclo: lineaCiclo,
+      nuevo: nuevosAlAbrir.has(x.id),
+      prioritario: x.prioritario ?? null,
+      delJefe: Boolean(x.del_jefe),
+      // Un reabierto (deshacer, valoración anulada) es el mismo pendiente: no es eslabón.
+      encadenado: x.origen === "cadena" && !x.nacio_de,
+      hace: (
+        <TextoAntiguedad
+          nacio={nacio}
+          umbral={piso.umbralAntiguedad}
+          // «Completar protocolo» no alerta por sí mismo: alerta lo que falta (dueño, 30 nov).
+          sinAlerta={x.tipo === "programar_cirugia" && programarLeFalta(p)}
+        />
+      ),
+      enProceso: textoEnProceso(nacio, x.proceso_desde),
+      serie: marcaDeSerie(x.datos),
+      conFoto: pideFoto(x.datos),
+    });
+  }
+
+  /** Los botones de un pendiente abierto: clip, asignar aparte, prioritario y «⋯». */
+  function extremoAbierto(x: (typeof pendientes)[number], texto: string) {
+    const embudo = destinoDePendiente(x, p.estancia_id);
+    const elige = abreMaterial(x);
+    // «Cerrar la cirugía»: tocarlo abre el cierre (cualquiera); el jefe o el médico de base además
+    // lo asignan con su botón aparte (p2). Nunca «No aplica»: sale de Quirófano (0971).
+    // El material, igual: tocarlo abre su panel, a quien sea. Y los antecedentes: se contestan ahí.
+    const asignaAparte =
+      (piso.rol === "jefe" || piso.rol === "medico_base") &&
+      (elige || Boolean(cirugiaPorCerrar(x)) || Boolean(PREGUNTA_DE_PENDIENTE[x.tipo]));
+    const noAplica = ofreceNoAplica(x);
+    // El clip, fijo (Ángel, 25 dic), como en Pendientes: lo que se cumple en otra pantalla no lo lleva.
+    const conEvidencia = !embudo && !elige;
+    return (
+      // «⋯» (0640): anular lo escrito a mano por error; «No aplica» con motivo lo que nació
+      // por regla (cualquiera que completa) o lo escrito (quien lo escribió o el jefe).
+      // El jefe además lo marca como prioritario (0380) con la bandera.
+      (x.puede_anular && !x.nace_solo) ||
+        noAplica ||
+        asignaAparte ||
+        conEvidencia ||
+        (piso.esJefe && !x.prioritario) ? (
+        <span className="flex items-center gap-0.5">
+          {conEvidencia ? (
+            <BotonEvidencia texto={texto} alTocar={() => agregarEvidencia(x, texto)} />
+          ) : null}
+          {asignaAparte ? (
+            <button
+              type="button"
+              aria-label={`Asignar: ${texto}`}
+              title="Asignar"
+              data-asignar-pendiente={x.id}
+              onClick={() => piso.asignar(x.id, texto, contextoPendiente(p, x, true))}
+              className="boton-resorte relative inline-flex size-9 items-center justify-center rounded-full text-acento after:absolute after:-inset-1 after:content-[''] active:bg-relleno"
+            >
+              <Icono nombre="persona" tamano={17} grosor={2.2} />
+            </button>
+          ) : null}
+          {piso.esJefe && !x.prioritario ? (
+            <button
+              type="button"
+              aria-label={`Marcar como prioritario: ${texto}`}
+              title="Marcar como prioritario"
+              data-marcar-prioritario={x.id}
+              onClick={() => setHojaPrioritario({ tipo: "marcar", pendienteId: x.id, texto })}
+              className="boton-resorte relative inline-flex size-9 items-center justify-center rounded-full text-texto-terciario after:absolute after:-inset-1 after:content-[''] active:bg-relleno"
+            >
+              <Icono nombre="bandera" tamano={17} grosor={2.2} />
+            </button>
+          ) : null}
+          {(x.puede_anular && !x.nace_solo) || noAplica ? (
+            <OpcionesPendiente p={x} texto={texto} paciente={p.paciente.nombre} />
+          ) : null}
+        </span>
+      ) : undefined
+    );
+  }
+
+  /** Alergias, crónicas o anticoagulante en su renglón; con su pregunta abierta, también es ese pendiente. */
+  function filaAntecedente(pregunta: PreguntaAntecedente) {
+    const { anotado, pendienteId } = antecedenteDe(p, pregunta);
+    const x = pendientes.find((y) => y.id === pendienteId);
+    const titulo = ANTECEDENTES[pregunta].titulo;
+    return (
+      <li
+        key={`${p.estancia_id}:${pregunta}`}
+        id={x ? `pendiente-${x.id}` : undefined}
+        className="relative flex min-w-0 scroll-mt-4 px-4 py-3 after:absolute after:right-0 after:bottom-0 after:left-4 after:h-px after:bg-separador after:content-[''] last:after:hidden"
+      >
+        <RenglonAntecedente
+          estanciaId={p.estancia_id}
+          pregunta={pregunta}
+          paciente={p.paciente.nombre}
+          pendienteId={pendienteId}
+          anotado={anotado}
+          otra={p.comorbilidad_otra}
+          titulo={titulo}
+          aLaVista={secciones.abierta("antecedentes")}
+          detalle={x ? detalleAbierto(x) : undefined}
+          extremo={
+            x ? extremoAbierto(x, p.pendientesTexto[p.pendientes.indexOf(x)] ?? titulo) : undefined
+          }
+        />
+      </li>
+    );
+  }
+
   /** Renglón de un pendiente abierto: casilla vacía; un toque lo resuelve (o corrige el dx). */
   function filaAbierta(x: (typeof pendientes)[number], className?: string) {
     const texto = p.pendientesTexto[p.pendientes.indexOf(x)] ?? ETIQUETA_PENDIENTE[x.tipo];
     const g = iconoDePendiente(x.tipo);
-    const nacio = nacimiento(x);
     // Programar, "¿Va a requerir cirugía?" y "Anotar la cama" se resuelven en su embudo; «Cerrar
     // la cirugía», en el cierre de Quirófano (p1: se cierra haciendo, no palomeando).
     const embudo = destinoDePendiente(x, p.estancia_id);
-    // Las preguntas del ingreso se contestan en su hoja de opciones (D1).
-    const pregunta = PREGUNTA_DE_PENDIENTE[x.tipo];
     // Pendientes de solicitud (0401): «pedir» se imprime; «recabar» se cierra con el resultado.
     // La VPO/VPA viva en espera o en la jefatura no se imprime ni se palomea (0462).
     const tiempo = pasoDe(x);
     // El jefe y el médico de base asignan primero; completar es secundario (decisión 3 del 3 dic;
     // 1000: los tres completan).
     const asigna = piso.rol === "jefe" || piso.rol === "medico_base";
-    // «Cerrar la cirugía»: tocarlo abre el cierre (cualquiera); el jefe o el médico de base además
-    // lo asignan con su botón aparte (p2). Nunca «No aplica»: sale de Quirófano (0971).
-    // El material, igual: tocarlo abre su panel, a quien sea.
     const elige = abreMaterial(x);
-    const asignaAparte = asigna && (elige || Boolean(cirugiaPorCerrar(x)));
-    const noAplica = ofreceNoAplica(x);
-    const lineaCiclo =
-      x.tipo === "programar_cirugia" && p.programar
-        ? lineaProgramar(p.programar, abiertaEn, p.avisosProtocolo)
-        : (lineaDelHilo(x.hilo) ?? lineaDelTiempo(x));
     return (
       <FilaLista
         key={x.id}
         id={`pendiente-${x.id}`}
         className={className}
-        chevron={Boolean(embudo || pregunta || elige)}
+        chevron={Boolean(embudo || elige)}
         href={embudo?.href}
         transicion="presentar"
         etiqueta={
@@ -525,51 +678,11 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
                   ? `Imprimir solicitud: ${texto}`
                   : tiempo === "recabar"
                     ? `Cerrar: ${texto}`
-                    : pregunta
-                      ? `Contestar: ${texto}`
-                      : esPendienteDeDiagnostico(x.tipo)
-                        ? `Corregir: ${texto}`
-                        : `Resolver: ${texto}`
+                    : esPendienteDeDiagnostico(x.tipo)
+                      ? `Corregir: ${texto}`
+                      : `Resolver: ${texto}`
         }
-        extremo={
-          // «⋯» (0640): anular lo escrito a mano por error; «No aplica» con motivo lo que nació
-          // por regla (cualquiera que completa) o lo escrito (quien lo escribió o el jefe).
-          // El jefe además lo marca como prioritario (0380) con la bandera.
-          (x.puede_anular && !x.nace_solo) ||
-          noAplica ||
-          asignaAparte ||
-          (piso.esJefe && !x.prioritario) ? (
-            <span className="flex items-center gap-0.5">
-              {asignaAparte ? (
-                <button
-                  type="button"
-                  aria-label={`Asignar: ${texto}`}
-                  title="Asignar"
-                  data-asignar-pendiente={x.id}
-                  onClick={() => piso.asignar(x.id, texto, contextoPendiente(p, x, true))}
-                  className="boton-resorte relative inline-flex size-9 items-center justify-center rounded-full text-acento after:absolute after:-inset-1 after:content-[''] active:bg-relleno"
-                >
-                  <Icono nombre="persona" tamano={17} grosor={2.2} />
-                </button>
-              ) : null}
-              {piso.esJefe && !x.prioritario ? (
-                <button
-                  type="button"
-                  aria-label={`Marcar como prioritario: ${texto}`}
-                  title="Marcar como prioritario"
-                  data-marcar-prioritario={x.id}
-                  onClick={() => setHojaPrioritario({ tipo: "marcar", pendienteId: x.id, texto })}
-                  className="boton-resorte relative inline-flex size-9 items-center justify-center rounded-full text-texto-terciario after:absolute after:-inset-1 after:content-[''] active:bg-relleno"
-                >
-                  <Icono nombre="bandera" tamano={17} grosor={2.2} />
-                </button>
-              ) : null}
-              {(x.puede_anular && !x.nace_solo) || noAplica ? (
-                <OpcionesPendiente p={x} texto={texto} paciente={p.paciente.nombre} />
-              ) : null}
-            </span>
-          ) : undefined
-        }
+        extremo={extremoAbierto(x, texto)}
         onClick={
           embudo
             ? undefined
@@ -603,24 +716,7 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
           </span>
         }
         titulo={texto}
-        detalle={detallePendiente({
-          ciclo: lineaCiclo,
-          nuevo: nuevosAlAbrir.has(x.id),
-          prioritario: x.prioritario ?? null,
-          delJefe: Boolean(x.del_jefe),
-          // Un reabierto (deshacer, valoración anulada) es el mismo pendiente: no es eslabón.
-          encadenado: x.origen === "cadena" && !x.nacio_de,
-          hace: (
-            <TextoAntiguedad
-              nacio={nacio}
-              umbral={piso.umbralAntiguedad}
-              // «Completar protocolo» no alerta por sí mismo: alerta lo que falta (dueño, 30 nov).
-              sinAlerta={x.tipo === "programar_cirugia" && programarLeFalta(p)}
-            />
-          ),
-          enProceso: textoEnProceso(nacio, x.proceso_desde),
-          serie: marcaDeSerie(x.datos),
-        })}
+        detalle={detalleAbierto(x)}
       />
     );
   }
@@ -674,7 +770,7 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
     const ir = () => {
       lista?.scrollIntoView({ behavior: "smooth", block: "center" });
       fila
-        ?.querySelector<HTMLElement>(":scope > button, :scope > a")
+        ?.querySelector<HTMLElement>(":scope > button, :scope > a, [data-antecedente-foco]")
         ?.focus({ preventScroll: true });
     };
     if (abrio) requestAnimationFrame(() => requestAnimationFrame(ir));
@@ -730,18 +826,27 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
     if (await copiarTexto(texto)) piso.avisar({ titulo: mensaje, icono: "copiar", tono: "verde" });
   }
 
+  // Lo mismo que dice su renglón: lo que contestó la base manda aunque el censo se haya leído antes.
+  const anotadoYa = (q: PreguntaAntecedente) =>
+    piso.antecedentes.vigente(p.estancia_id, q, antecedenteDe(p, q).anotado);
+  const alergias = anotadoYa("alergias");
+  const anticoagulante = anotadoYa("anticoagulante");
   const alergiasLinea =
-    p.paciente.alergias.length > 0 || p.anticoagulante ? (
+    alergias?.length || anticoagulante?.length ? (
       <AlertasEnLinea
-        alergias={p.paciente.alergias}
-        anticoagulante={p.anticoagulante}
-        anticoagulanteDetalle={p.anticoagulante_detalle}
+        alergias={alergias ?? []}
+        anticoagulante={Boolean(anticoagulante?.length)}
+        anticoagulanteDetalle={
+          anticoagulante?.[0] === ANTICOAGULANTE_SIN_ESPECIFICAR
+            ? null
+            : (anticoagulante?.[0] ?? null)
+        }
         tamano="normal"
         completas
       />
     ) : (
       <span className="text-pie text-texto-secundario">
-        {p.paciente.sin_alergias_conocidas ? (
+        {alergias ? (
           "Sin alergias conocidas"
         ) : (
           // Sin contestar (o cerrada sin respuesta antes de D1): se contesta aquí mismo.
@@ -761,10 +866,7 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
             Alergias sin preguntar
           </button>
         )}{" "}
-        ·{" "}
-        {pendientes.some((x) => x.tipo === "preguntar_anticoagulante")
-          ? "anticoagulante sin preguntar"
-          : "sin anticoagulante"}
+        · {anticoagulante ? "sin anticoagulante" : "anticoagulante sin preguntar"}
       </span>
     );
 
@@ -777,7 +879,7 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
   // Entrega 7: la valoración no caduca; a los 30 días avisa y deja «Pedir revaloración».
   const antiguas = urgencia
     ? []
-    : valoracionesAntiguas(p.valoraciones, paredEnZona(abiertaEn).slice(0, 10), {
+    : valoracionesAntiguas(p.valoraciones, reloj.hoy, {
         vpo: p.pendientes.some((x) => x.tipo === "vpo"),
         vpa: p.pendientes.some((x) => x.tipo === "vpa"),
       });
@@ -902,9 +1004,9 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
           // Abierta, la cuenta en el título y cómo se usa; plegada, cuántos y cuántos
           // prioritarios (en rojo, como su marca), sin repetir la cuenta.
           titulo={
-            secciones.abierta("pendientes") ? `Pendientes · ${abiertosOtros.length}` : "Pendientes"
+            secciones.abierta("pendientes") ? `Pendientes · ${pendientes.length}` : "Pendientes"
           }
-          etiqueta={`Pendientes · ${abiertosOtros.length}`}
+          etiqueta={`Pendientes · ${pendientes.length}`}
           resumen={
             !secciones.abierta("pendientes") ? (
               <>
@@ -927,7 +1029,9 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
           textoResumen={lineaPendientes(resumenDePendientes)}
         >
           {abiertosOtros.length === 0 && guardandose.length === 0 ? (
-            <FilaLista titulo={<span className="text-texto-secundario">Sin pendientes</span>} />
+            enSuSeccion ? null : (
+              <FilaLista titulo={<span className="text-texto-secundario">Sin pendientes</span>} />
+            )
           ) : (
             abiertosOtros.map((x) => {
               const s = serieDePendiente(evolucion, x.id);
@@ -946,6 +1050,18 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
           {guardandose.map((x) => (
             <RenglonGuardando key={x.id} x={x} className="min-h-fila gap-3 px-4" columna="size-6" />
           ))}
+          {enSuSeccion ? (
+            <FilaLista
+              titulo={
+                <span
+                  data-en-su-seccion=""
+                  className="text-subencabezado whitespace-normal text-texto-secundario"
+                >
+                  {enSuSeccion}
+                </span>
+              }
+            />
+          ) : null}
           <FilaDesdeElPase
             historial={historial}
             alAbrir={() => setVerOtros(true)}
@@ -972,18 +1088,66 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
         </SeccionPlegableFicha>
       ),
     },
-    ...(rxControl.length > 0
+    {
+      clave: "antecedentes",
+      nodo: (
+        <SeccionPlegableFicha
+          seccion="antecedentes"
+          icono="atencion"
+          color="rojo"
+          secciones={secciones}
+          titulo="Antecedentes"
+          etiqueta="Antecedentes"
+          resumen={secciones.abierta("antecedentes") ? null : resumenAntecedentes(p, anotadoYa)}
+        >
+          {PREGUNTAS_ANTECEDENTE.map(filaAntecedente)}
+        </SeccionPlegableFicha>
+      ),
+    },
+    ...(imagenes
       ? [
           {
             clave: "resultado",
             nodo: (
               <ResultadoCirugia
+                key={p.estancia_id}
                 secciones={secciones}
                 alComparar={(id) => setPedidoComparar((x) => ({ control: id, n: (x?.n ?? 0) + 1 }))}
-                filas={rxControl}
-                fotos={fotosPendientes ?? []}
-                filaAbierta={filaAbierta}
+                imagenes={imagenes}
+                cargando={!historial && !errorHistorial}
+                lecturaHistorial={historial}
+                detalleAbierto={detalleAbierto}
+                alAsignar={
+                  piso.rol === "jefe" || piso.rol === "medico_base"
+                    ? (x) =>
+                        piso.asignar(x.id, p.pendientesTexto[p.pendientes.indexOf(x)], {
+                          ...contextoPendiente(p, x, true),
+                        })
+                    : null
+                }
+                alResolver={(x) =>
+                  piso.resolver(
+                    x.id,
+                    p.pendientesTexto[p.pendientes.indexOf(x)],
+                    contextoPendiente(p, x, true),
+                    { comoResidente: true },
+                  )
+                }
+                alPrioritario={
+                  piso.esJefe
+                    ? (x) =>
+                        setHojaPrioritario({
+                          tipo: "marcar",
+                          pendienteId: x.id,
+                          texto: p.pendientesTexto[p.pendientes.indexOf(x)],
+                        })
+                    : null
+                }
                 alAbrir={setDetalle}
+                alCambiar={() => {
+                  recargarHistorial();
+                  recargarFotos();
+                }}
                 estanciaId={p.estancia_id}
                 paciente={p.paciente.nombre}
               />
@@ -1022,6 +1186,7 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
                       r={x.r}
                       optimista={x.tipo === "optimista"}
                       alAbrir={() => setDetalle(x.r.id)}
+                      alAgregarEvidencia={() => evidenciaDeHecho(x.r)}
                     />
                   ),
                 )}
@@ -1109,6 +1274,7 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
             estanciaId={p.estancia_id}
             paciente={p.paciente.nombre}
             fotos={lecturaFotos}
+            aparte={imagenes?.ids}
           />
           <SeccionAdjuntos p={p} />
         </SeccionPlegableFicha>
@@ -1293,7 +1459,7 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
                   {p.relojMeta.detenido
                     ? "Hasta la entrada a quirófano"
                     : inicioRelojMeta(p) !== p.ingreso_en
-                      ? `Desde la llegada a urgencias (${horaCorta(inicioRelojMeta(p))})`
+                      ? `Desde la llegada a urgencias (${horaCorta(inicioRelojMeta(p), reloj.ahora(), reloj.zona)})`
                       : p.llegada_aproximada
                         ? "Desde el ingreso (no se supo la llegada a urgencias)"
                         : "Desde el ingreso"}{" "}
@@ -1393,12 +1559,6 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
                   .join(" · ") || undefined
               }
             />
-            {p.comorbilidades.length > 0 ? (
-              <FilaLista
-                titulo="Crónicas"
-                valor={[...p.comorbilidades, p.comorbilidad_otra].filter(Boolean).join(", ")}
-              />
-            ) : null}
             {p.estudios_imagen.length > 0 ? (
               <FilaLista titulo="Imagen" valor={p.estudios_imagen.join(", ")} />
             ) : null}
@@ -1421,7 +1581,7 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
                   colorIcono="gris"
                   titulo={queYDonde(x)}
                   detalle={[
-                    textoHistorialSalida(x),
+                    textoHistorialSalida(x, reloj.ahora(), reloj.zona),
                     x.creado_por?.nombre ? `salida: ${x.creado_por.nombre}` : null,
                     x.cierre === "regreso" && x.cerrada_por?.nombre
                       ? `regreso: ${x.cerrada_por.nombre}`
@@ -1477,7 +1637,9 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
                 <h2 className="text-titulo-2 leading-tight font-bold text-texto select-text">
                   {p.paciente.nombre}
                 </h2>
-                <p className="text-subencabezado text-texto-secundario">{lineaIdentidad(p)}</p>
+                <p className="text-subencabezado text-texto-secundario">
+                  {lineaIdentidad(p, reloj)}
+                </p>
               </div>
             </div>
             <button
@@ -1662,6 +1824,7 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
               error={errorFotos}
               alReintentar={recargarFotos}
               huecoLesion={huecoLesion}
+              controlNoAplica={imagenes?.control.noAplica ?? false}
               alIrAEstudios={() => abrirBloque("estudios")}
               pedidoComparar={pedidoComparar}
             />
@@ -1849,6 +2012,7 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
           alCerrar={() => setVerOtros(false)}
           otros={otrosCompletados}
           alElegir={(r) => setDetalle(r.id)}
+          alAgregarEvidencia={evidenciaDeHecho}
           paciente={p.paciente.nombre}
           historial={historial}
           evolucion={evolucion}
@@ -1877,6 +2041,7 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
             abrirBloque("estudios");
           }}
           reloj={evolucion}
+          alAgregarEvidencia={evidenciaDeHecho}
         />
         <HojaEvolucion
           serie={evolucion?.series.find((s) => s.id === serieAbierta) ?? null}
@@ -2040,7 +2205,7 @@ interface Borrador {
   escrito: EstadoEscrito;
   para: string | null;
   prioritario: boolean;
-  serie: { activa: boolean; opciones: OpcionesSerie };
+  serie: SerieEscrita;
 }
 
 /** El pendiente de siempre, sin asignar ni repetir: también el del renglón de agregar del pase. */
@@ -2164,7 +2329,7 @@ export function AgregarPendiente({
       escrito,
       para: piso.esJefe ? delJefe.para : pedido.para,
       prioritario: delJefe.prioritario,
-      serie: { activa: serie.activa, opciones: serie.opciones },
+      serie: serie.escrita,
     };
     const noSalio = envio.alMomento({
       estanciaId: p.estancia_id,
@@ -2177,17 +2342,24 @@ export function AgregarPendiente({
     cerrar();
   }
   const tipoSangreExpediente = p.paciente.tipo_sangre;
+  // Con «Se repite», la foto la pide cada vuelta (0599), no el pedido.
+  const soloSinSerie = serie.activa ? { ...escrito, conFoto: false } : escrito;
   const serieTipos = {
     activa: serie.activa,
-    exigeFoto: serie.opciones.exigeFoto,
     admite: serie.admite,
+    conFoto: escrito.conFoto,
   };
   // El tipo elegido no se puede pedir con «Se repite» (la serie no lo admite). Varios abiertos del
   // mismo tipo sí valen (q1).
   const noVa = porQueNoSePide(escrito.categoria, serieTipos, p);
-  const porBoton = noVa ? null : pedidoEscrito(texto, escrito, !tipoSangreExpediente);
-  function guardar() {
+  const porBoton = noVa ? null : pedidoEscrito(texto, soloSinSerie, !tipoSangreExpediente);
+  const enviarLoDeAhora = useUltimo(() => {
     if (porBoton) enviar(porBoton);
+  });
+  function guardar() {
+    if (serie.confirmando) return;
+    setError(null);
+    serie.cuidar(enviarLoDeAhora, setError);
   }
   const descripcion = piso.esJefe
     ? `${p.paciente.nombre} · al equipo le aparece como nuevo, marcado como del jefe`
@@ -2197,7 +2369,9 @@ export function AgregarPendiente({
   return (
     <Modal
       abierto={abierta}
-      alCerrar={cerrar}
+      alCerrar={() => {
+        if (!serie.confirmando) cerrar();
+      }}
       titulo="Agregar pendiente"
       descripcion={descripcion}
       tamano="chico"
@@ -2206,14 +2380,14 @@ export function AgregarPendiente({
         <>
           <Boton
             onClick={guardar}
-            cargando={ocupado}
+            cargando={ocupado || serie.confirmando}
             textoCargando="Guardando…"
             disabled={!porBoton || Boolean(serie.falta)}
             data-agregar-pendiente=""
           >
             Agregar
           </Boton>
-          <Boton variante="gris" onClick={cerrar}>
+          <Boton variante="gris" onClick={cerrar} disabled={serie.confirmando}>
             Cancelar
           </Boton>
         </>
@@ -2272,6 +2446,9 @@ export function AgregarPendiente({
             />
           ) : null}
           {piso.esJefe ? <RenglonPrioritario pedido={delJefe} deshabilitado={ocupado} /> : null}
+          {serie.activa ? null : (
+            <RenglonConFoto valor={escrito} alCambiar={setEscrito} deshabilitado={ocupado} />
+          )}
           <RenglonesSeRepite serie={serie} renglones={renglones} deshabilitado={ocupado} />
         </GrupoAjustes>
         <PieSeRepite serie={serie} />
@@ -2480,6 +2657,7 @@ function detallePendiente({
   hace,
   enProceso,
   serie = null,
+  conFoto = false,
 }: {
   /**
    * El tiempo de una solicitud (0401): «Falta pedir» o «Solicitud impresa · folio 000012 · R2 Tun
@@ -2500,6 +2678,8 @@ function detallePendiente({
   enProceso?: string | null;
   /** Vuelta de una serie (0599): «se repite · diario», y si pide foto. */
   serie?: MarcaDeSerie | null;
+  /** No queda hecho sin su foto (0599, 1315). */
+  conFoto?: boolean;
 }) {
   const partes = [
     prioritario ? <MarcaPrioritario key="pr" p={prioritario} breve /> : null,
@@ -2527,6 +2707,7 @@ function detallePendiente({
         {serie.exige_foto ? " · con foto" : ""}
       </span>
     ) : null,
+    conFoto && !serie?.exige_foto ? <span key="f">Con foto</span> : null,
     <span key="h">{hace}</span>,
     enProceso ? (
       <span key="p" suppressHydrationWarning>

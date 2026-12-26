@@ -7,6 +7,7 @@ import {
   TEXTO_SIN_COMPROBAR,
 } from "@/lib/acceso/sin-comprobar";
 import { clienteServidor } from "@/lib/datos/servidor";
+import { resumenDePersona } from "@/lib/servidor/persona-pestana";
 import { PIN_NO_DISPONIBLE } from "@/lib/acceso/configuracion-acceso";
 import { prehashEnPiso, prehashPropio, SIN_CLAVE } from "@/lib/servidor/privilegiado/pimienta";
 
@@ -27,6 +28,8 @@ export interface RespuestaPin {
   resultado: ResultadoPin;
   /** Texto para la persona (nulo con «ok»). */
   mensaje: string | null;
+  /** Computadora del piso, con «ok»: de quién es ahora la pestaña (lib/navegacion/pestana.ts). */
+  pestana?: string;
 }
 
 /** Minutos que faltan, redondeados hacia arriba (nunca «0 min» mientras siga en pausa). */
@@ -76,28 +79,28 @@ function respuesta(donde: "piso" | "propio", data: unknown, error: unknown): Res
   return { resultado, mensaje: mensaje(resultado, donde, hasta) };
 }
 
-/** Crear o cambiar el PIN personal (solo desde el dispositivo propio desbloqueado). */
+/**
+ * Crear o cambiar el PIN personal (solo desde el dispositivo propio desbloqueado). `sinSesion`: este
+ * equipo ya no tiene una sesión propia y abierta.
+ */
 export async function definirPin(
   pin: string,
-): Promise<{ ok: true } | { ok: false; error: string }> {
+): Promise<{ ok: true } | { ok: false; error: string; sinSesion?: true }> {
+  const SIN_SESION = {
+    ok: false,
+    error: "El PIN se crea desde tu propio teléfono, desbloqueado.",
+    sinSesion: true,
+  } as const;
   const problema = problemaPinNuevo(pin);
   if (problema) return { ok: false, error: problema };
   const cliente = await clienteServidor();
   const prehash = await prehashPropio(cliente, pin);
   if (prehash === SIN_CLAVE) return { ok: false, error: PIN_NO_DISPONIBLE };
   if (prehash === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
-  if (!prehash)
-    return { ok: false, error: "El PIN se crea desde tu propio teléfono, desbloqueado." };
+  if (!prehash) return SIN_SESION;
   const { error } = await cliente.schema("app").rpc("fn_definir_pin", { prehash });
-  if (error) {
-    return {
-      ok: false,
-      error:
-        error.code === "42501"
-          ? "El PIN se crea desde tu propio teléfono, desbloqueado."
-          : "No se pudo guardar. Vuelve a intentarlo.",
-    };
-  }
+  if (error?.code === "42501") return SIN_SESION;
+  if (error) return { ok: false, error: "No se pudo guardar. Vuelve a intentarlo." };
   return { ok: true };
 }
 
@@ -124,6 +127,11 @@ export async function desbloquearConPin(pin: string): Promise<RespuestaPin> {
 
 /** Computadora del piso: la persona elegida en la búsqueda + su PIN. */
 export async function desbloquearPiso(personaId: string, pin: string): Promise<RespuestaPin> {
+  const r = await probarEnPiso(personaId, pin);
+  return r.resultado === "ok" ? { ...r, pestana: resumenDePersona(personaId) } : r;
+}
+
+async function probarEnPiso(personaId: string, pin: string): Promise<RespuestaPin> {
   const cliente = await clienteServidor();
   if (esPinAnterior(pin)) {
     const { data, error } = await cliente
@@ -147,6 +155,8 @@ export interface CoincidenciaPiso {
   nombre: string;
   grupo: string;
   detalle: string | null;
+  /** De quién sería la pestaña si entra (lib/navegacion/pestana.ts). */
+  pestana: string;
 }
 
 /**
@@ -176,14 +186,19 @@ export async function buscarEnPiso(
       nombre: p.nombre,
       grupo: p.grupo,
       detalle: p.detalle,
+      pestana: resumenDePersona(p.ref),
     })),
   };
 }
 
-/** "Bloquear" en el teléfono y "Terminar" en la computadora del piso. */
+/**
+ * "Bloquear" en el teléfono y "Terminar" en la computadora del piso. Si no se pudo, falla: quien
+ * llama lo dice y se queda en su sitio, con lo suyo.
+ */
 export async function bloquearAhora(): Promise<void> {
   const cliente = await clienteServidor();
-  await cliente.schema("app").rpc("fn_bloquear_ahora");
+  const { error } = await cliente.schema("app").rpc("fn_bloquear_ahora");
+  if (error) throw new Error("No se pudo bloquear", { cause: error });
 }
 
 /** "¿No fuiste tú? Cerrar ese dispositivo" (solo uno de los propios). */

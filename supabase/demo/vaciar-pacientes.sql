@@ -161,6 +161,7 @@ insert into vaciar_clase (tabla, clase, motivo) values
   ('public.mesa_prestamos', 'vaciar', 'espacios de salas propias prestados a la mesa, con la programación que los toma: cirugías (Quirófano, 1200)'),
   ('public.mesa_registro', 'vaciar', 'registro de la mesa (acta y programación oficial): cirugías (Quirófano, 1150)'),
   ('public.mesa_liberaciones', 'vaciar', 'programación oficial liberada: la copia de cada día lleva pacientes (1245)'),
+  ('privado.oficial_enlaces', 'vaciar', 'enlaces públicos de la programación oficial del día: abren pacientes (1334)'),
   ('public.mesa_anestesiologos', 'vaciar', 'anestesiólogo por sala y turno o de una cirugía de la programación (1245)'),
   ('public.cirugias_otros_servicios', 'vaciar', 'cirugías de otros servicios del hospital: pacientes (Quirófano, 0900)'),
   ('public.solicitudes_externa', 'vaciar', 'solicitudes de cirugía de consulta externa con su protocolo (Quirófano, 0890)'),
@@ -255,6 +256,8 @@ insert into vaciar_clase (tabla, clase, motivo) values
   ('public.colegiada_miembros', 'conservar', 'personas de la colegiada y su referencia de Quirófano (0810)'),
   ('public.moderadores_colegiada', 'conservar', 'moderadores de la colegiada (0810)'),
   -- 0816 · Acceso: códigos por Telegram.
+  ('privado.guardados_recibidos', 'vaciar', 'claves de guardados recibidos: apuntan a lo borrado (1308)'),
+  ('public.proteccion_guardados', 'conservar', 'interruptor de la protección de guardados (1308)'),
   ('privado.codigo_fallos', 'conservar', 'fallos de código por persona (0816)'),
   ('privado.telefonos_personal', 'conservar', 'teléfono de cada persona para mandarle sus códigos (0816)'),
   ('public.envios_codigo', 'conservar', 'bitácora de envíos de códigos, sin el código ni el teléfono (0816)'),

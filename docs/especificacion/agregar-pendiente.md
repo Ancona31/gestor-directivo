@@ -119,6 +119,19 @@ compuesto en `pendientes.descripcion`, así que el impreso y la base leen lo mis
   quirófano, laboratorios por captura, protocolo, hoja quirúrgica y consentimiento con
   «Programar cirugía».
 
+
+### «Con foto» (Ángel, 25-dic; 1315)
+
+Un interruptor más en las opciones, apagado de inicio, también en «Agregar pendiente prioritario». Con «Se repite» encendido su lugar lo toma «Foto en cada vuelta».
+
+- **Con eso marcado el pendiente no queda hecho sin su foto.** La regla está en la base; la pantalla solo lo dice antes. En los que tienen etapas se exige en la última: imprimir la solicitud no la pide. «No aplica» y anular tampoco.
+- **Todos los tipos de la lista menos el material de osteosíntesis**, que se cumple al elegirlo en su panel: con «Con foto» encendido se ve apagado, «No lleva foto». «Foto en cada vuelta» vale para todos los que se repiten.
+- **Laboratorios:** primero la foto del reporte y, al guardarla, sigue sola la captura de los números. Si alguien los capturó por otro camino, se guardan y el pendiente espera su foto: capturar nunca se detiene.
+- **Estudio de imagen:** su foto lo cierra, como siempre.
+- **Al egresar** nadie se detiene: lo que pedía foto y no la tuvo queda «Al egreso: sin la foto que pedía», no como hecho. La hoja lo dice en «Ya se resolvieron», con cuáles, sin otra pregunta.
+- **Un prioritario del jefe pedido «Con foto» sí detiene el alta** y el cambio de servicio hasta tener su foto, marcarse «No aplica» o que el jefe le quite la prioridad. La hoja del alta dice cuál falta y por qué. La defunción, el alta voluntaria y el traslado no esperan.
+- **Lo que se cierra solo** (la captura de laboratorios y el egreso) se reconoce por una marca de la operación, nunca por el texto de la nota que escriba una persona.
+
 ## Otros cambios de n1
 
 - **Iconos**: Transfundir lleva la gota de su grupo y Donadores, personas

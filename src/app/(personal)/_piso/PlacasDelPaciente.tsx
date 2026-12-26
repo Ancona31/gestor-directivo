@@ -54,6 +54,8 @@ export function PlacasDelPaciente(props: {
   alReintentar: () => void;
   /** Sin foto de la lesión: «No aplica» o «Ingresó sin estudio · motivo» (1129). */
   huecoLesion: HuecoDeLesion;
+  /** El control se contestó «No aplica» (1314). */
+  controlNoAplica?: boolean;
   /** Sin pendiente de la lesión: lleva a «Estudios y documentos». */
   alIrAEstudios: () => void;
   /** «Comparar» desde «Resultado de la cirugía»: ese control, y la comparativa abierta. */
@@ -73,6 +75,7 @@ function Placas({
   error,
   alReintentar,
   huecoLesion,
+  controlNoAplica = false,
   alIrAEstudios,
   pedidoComparar = null,
 }: Parameters<typeof PlacasDelPaciente>[0]) {
@@ -237,13 +240,15 @@ function Placas({
             />
           ) : (
             <Hueco
-              datos="sin-control"
+              datos={controlNoAplica ? "control-no-aplica" : "sin-control"}
               icono="radiografia"
-              titulo="Después de la cirugía"
+              titulo={controlNoAplica ? "No aplica" : "Después de la cirugía"}
               texto={
-                p.operado
-                  ? "Aquí aparece la radiografía de control cuando se suba."
-                  : "Aquí aparece el resultado posquirúrgico."
+                controlNoAplica
+                  ? "Se marcó que no requiere radiografía de control."
+                  : p.operado
+                    ? "Aquí aparece la radiografía de control cuando se suba."
+                    : "Aquí aparece el resultado posquirúrgico."
               }
             />
           )}

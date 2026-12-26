@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import {
   Boton,
   EstadoVacio,
@@ -11,6 +11,7 @@ import {
   Pantalla,
   clases,
   useNavegar,
+  useVisto,
 } from "@/componentes/ui";
 import {
   detalleResidente,
@@ -23,24 +24,37 @@ import {
 import {
   fechaCorta,
   moverEnRol,
+  ordenConLoDeOtros,
   periodo,
   textoAusencia,
   TIPOS_AUSENCIA,
 } from "@/lib/dominio/plantilla";
+import { congelar, vistoTrasChoque, type Visto } from "@/lib/dominio/guardado";
+import type { ArranqueVisto } from "@/lib/datos/jefatura/operaciones";
 import {
-  activarGuardia,
   crearGuardia,
   fijarRotacion,
   iniciarGuardias,
   ordenarRotacion,
+  ponerGuardiaActiva,
   renombrarGuardia,
 } from "../acciones";
 import type { DiaDeGuardia, Guardias as DatosGuardias, PersonaFicha } from "../datos";
 import { Pregunta, type DefinicionPregunta } from "../_componentes/Pregunta";
 import { useCambios } from "../_componentes/useCambios";
+import { useChoqueDeCambios } from "../_componentes/useChoqueDeCambios";
 
 const DIAS = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
 const diaSemana = (fecha: string) => new Date(`${fecha}T12:00:00Z`).getUTCDay();
+
+/**
+ * La rotación que se ve, empezando por la elegida. Si esa ya salió, se manda con las demás y la base
+ * contesta que solo entran guardias activas.
+ */
+function ordenConLa(id: string, vista: ArranqueVisto | null): string[] {
+  const orden = vista?.orden ?? [];
+  return orden.includes(id) ? ordenQueEmpiezaEn(orden, id) : [id, ...orden];
+}
 
 interface EdicionAbierta {
   titulo: string;
@@ -54,6 +68,9 @@ interface EdicionAbierta {
  * saltar. El arranque es un ancla (0186): «Las guardias en Argus arrancan el 1 dic con la
  * Guardia B» fija la fase del ciclo, que se calcula hacia adelante y hacia atrás. Sin ajustes a
  * mano por fecha (decisión del dueño, 30 nov); las ausencias sí cuentan: quien falta se ve.
+ *
+ * Cada cambio se guarda con lo que se vio: si otra persona cambió lo mismo, se enseñan los dos
+ * (1325 y 1326); la guardia que alguien acaba de crear nunca queda fuera de la rotación.
  */
 export function Guardias({
   datos,
@@ -64,7 +81,6 @@ export function Guardias({
   residentes: PersonaFicha[];
   hoy: string;
 }) {
-  const { guardar, ocupado, avisos, error } = useCambios();
   const navegar = useNavegar();
   const [edicion, setEdicion] = useState<EdicionAbierta | null>(null);
   const [orden, setOrden] = useState<string[] | null>(null);
@@ -74,19 +90,44 @@ export function Guardias({
   // El orden guardado empieza en el ancla (orden[0] cubre ese día).
   const ordenActual = datos.rotacion?.orden ?? [];
   const ancla = datos.rotacion ? (datos.rotacion.ancla ?? datos.rotacion.desde) : null;
+  const rotacion: ArranqueVisto | null = ancla ? { ancla, orden: ordenActual } : null;
   const hoyCubre = datos.calendario[0];
   const manana = datos.calendario[1];
   const nombre = (id: string | null | undefined) => (id ? (porId.get(id)?.nombre ?? "?") : "—");
+  const enFila = (ids: readonly string[]) => ids.map(nombre).join(" → ");
+  const { guardar, ocupado, avisos, error, limpiar } = useCambios();
+  const { pedido, deshacer, tarjeta } = useChoqueDeCambios({
+    ocupado,
+    limpiar,
+    escribir: (dato, valor) => {
+      if (dato === "orden") return enFila(valor as string[]);
+      if (dato === "guardias") return (valor as string[]).join(" → ");
+      if (dato === "nombre") return `Guardia ${String(valor)}`;
+      const r = valor as ArranqueVisto | null;
+      return r ? `Arranca el ${fechaCorta(r.ancla, anio)}: ${enFila(r.orden)}` : "";
+    },
+  });
+  // Al tocar la primera flecha se congela el orden que se veía.
+  const { visto: vistoAlOrdenar } = useVisto(orden ? "orden" : null, { orden: ordenActual });
+  // Un guardado termina con la pantalla ya refrescada: sus mensajes usan los nombres de ahora.
+  const nombreAlDia = useRef(nombre);
+  useEffect(() => {
+    nombreAlDia.current = nombre;
+  });
   /** «Hoy cubre la Guardia B; mañana a las 07:00 entrega a la Guardia C». */
   const resumenDelCiclo = (orden: readonly string[], dia: string) =>
     orden.length
-      ? `Hoy cubre la Guardia ${nombre(guardiaPorAncla(orden, dia, datos.hoy))}; mañana a las 07:00 entrega a la Guardia ${nombre(guardiaPorAncla(orden, dia, sumarDias(datos.hoy, 1)))}`
+      ? `Hoy cubre la Guardia ${nombreAlDia.current(guardiaPorAncla(orden, dia, datos.hoy))}; mañana a las 07:00 entrega a la Guardia ${nombreAlDia.current(guardiaPorAncla(orden, dia, sumarDias(datos.hoy, 1)))}`
       : "";
   const miembros = (id: string) => residentes.filter((r) => r.guardia?.id === id).length;
   const sinGuardia = residentes.filter((r) => !r.guardia);
   const ausencias = residentes
     .flatMap((r) => r.ausencias.map((a) => ({ ...a, persona: r })))
     .sort((a, b) => (a.desde < b.desde ? -1 : 1));
+
+  // La misma en las dos pantallas de abajo: al llegar las guardias de otra persona, la tarjeta abierta no se rehace ni
+  // pierde el foco.
+  const tarjetaDeChoque = <Fragment key="choque">{tarjeta}</Fragment>;
 
   // ── Primera configuración: un toque ───────────────────────────────────────
   if (datos.catalogo.length === 0) {
@@ -105,25 +146,70 @@ export function Guardias({
                 key={n}
                 variante={n === 4 ? "relleno" : "gris"}
                 cargando={ocupado}
-                onClick={() =>
-                  guardar(
-                    () => iniciarGuardias(n),
-                    () => ({
-                      mensaje: `Listas ${n} guardias; hoy cubre la A. Si el hospital ya va a media rotación, indica el arranque.`,
-                    }),
-                  )
-                }
+                onClick={() => iniciar(n, congelar({ guardias: [] }))}
               >
                 {`${n} guardias (A–${String.fromCharCode(64 + n)})`}
               </Boton>
             ))}
           </div>
         </div>
+        {tarjetaDeChoque}
       </Pantalla>
     );
   }
 
+  function iniciar(n: number, visto: Visto<{ guardias: string[] }>) {
+    guardar(
+      ...pedido({
+        envio: { n, visto },
+        accion: (clave) => iniciarGuardias(n, { visto, clave }),
+        alChocar: (choque) => ({
+          titulo: "Las guardias ya cambiaron",
+          tuyo: Array.from({ length: n }, (_, i) => String.fromCharCode(65 + i)),
+          textoDejar: "Dejar las de ahora",
+          textoPoner: "Poner las mías",
+          poner: () => iniciar(n, vistoTrasChoque(visto, choque)),
+        }),
+        alGuardar: () => ({
+          mensaje: `Listas ${n} guardias; hoy cubre la A. Si el hospital ya va a media rotación, indica el arranque.`,
+        }),
+      }),
+    );
+  }
+
+  /**
+   * Fija la rotación. `armar` la calcula sobre la que se vio: si otra persona la cambió, se vuelve a
+   * calcular sobre la suya, para que «hoy cubre la B» siga siendo la B con una guardia más.
+   */
+  function fijar(
+    visto: Visto<{ rotacion: ArranqueVisto | null }>,
+    armar: (vista: ArranqueVisto | null) => ArranqueVisto,
+    mensaje: (nueva: ArranqueVisto) => string,
+  ) {
+    const nueva = armar(visto.rotacion);
+    guardar(
+      ...pedido({
+        envio: { nueva, visto },
+        accion: (clave) => fijarRotacion(nueva.ancla, nueva.orden, { visto, clave }),
+        alChocar: (choque) => {
+          const otra = vistoTrasChoque(visto, choque);
+          return {
+            titulo: "La rotación ya cambió",
+            tuyo: armar(otra.rotacion),
+            textoDejar: "Dejar la de ahora",
+            textoPoner: "Poner la mía",
+            poner: () => fijar(otra, armar, mensaje),
+            dejar: () => setEdicion(null),
+          };
+        },
+        alGuardar: () => ({ mensaje: mensaje(nueva) }),
+        alTerminar: (ok) => ok && setEdicion(null),
+      }),
+    );
+  }
+
   function hoyCubreLa() {
+    const visto = congelar({ rotacion });
     setEdicion({
       titulo: "¿Qué guardia cubre hoy?",
       descripcion: "El orden se conserva; mañana sigue la siguiente.",
@@ -137,12 +223,14 @@ export function Guardias({
       guardar: (valor) => {
         if (typeof valor !== "string") return;
         // Mismo ancla (su fecha no cambia), con la fase que pone a la elegida hoy.
-        const fecha = ancla ?? datos.hoy;
-        const nuevo = ordenDesdeAncla(ordenQueEmpiezaEn(ordenActual, valor), datos.hoy, fecha);
-        guardar(
-          () => fijarRotacion(fecha, nuevo),
-          () => ({ mensaje: `${resumenDelCiclo(nuevo, fecha)}.` }),
-          (ok) => ok && setEdicion(null),
+        fijar(
+          visto,
+          (vista) => {
+            const fecha = vista?.ancla ?? datos.hoy;
+            const suyo = ordenConLa(valor, vista);
+            return { ancla: fecha, orden: ordenDesdeAncla(suyo, datos.hoy, fecha) };
+          },
+          (nueva) => `${resumenDelCiclo(nueva.orden, nueva.ancla)}.`,
         );
       },
     });
@@ -151,6 +239,7 @@ export function Guardias({
   // «Las guardias en Argus arrancan el [fecha] con la [guardia]»: dos toques (la fecha, por
   // omisión hoy, y la guardia). La fecha es solo un ancla: el ciclo sigue hacia atrás y adelante.
   function arranque() {
+    const visto = congelar({ rotacion });
     const activasEnOrden = ordenActual.filter((id) => porId.get(id)?.activa);
     setEdicion({
       titulo: "¿Qué día arrancan las guardias en Argus?",
@@ -176,13 +265,11 @@ export function Guardias({
           },
           guardar: (valor) => {
             if (typeof valor !== "string") return;
-            const nuevo = ordenQueEmpiezaEn(activasEnOrden, valor);
-            guardar(
-              () => fijarRotacion(fecha, nuevo),
-              () => ({
-                mensaje: `Las guardias en Argus arrancan el ${fechaCorta(fecha, anio)} con la Guardia ${nombre(valor)}. ${resumenDelCiclo(nuevo, fecha)}.`,
-              }),
-              (ok) => ok && setEdicion(null),
+            fijar(
+              visto,
+              (vista) => ({ ancla: fecha, orden: ordenConLa(valor, vista) }),
+              (nueva) =>
+                `Las guardias en Argus arrancan el ${fechaCorta(fecha, anio)} con la Guardia ${nombre(valor)}. ${resumenDelCiclo(nueva.orden, fecha)}.`,
             );
           },
         });
@@ -190,43 +277,98 @@ export function Guardias({
     });
   }
 
-  function guardarOrden(nuevo: string[]) {
+  function guardarOrden(nuevo: string[], visto: Visto<{ orden: string[] }>) {
     // Hoy no cambia: la de hoy sigue cubriendo y desde mañana sigue el orden nuevo (0186).
     guardar(
-      () => ordenarRotacion(nuevo),
-      () => ({
-        mensaje: `Orden guardado: ${nuevo.map((id) => porId.get(id)?.nombre).join(" → ")}.`,
+      ...pedido({
+        envio: { nuevo, visto },
+        accion: (clave) => ordenarRotacion(nuevo, { visto, clave }),
+        alChocar: (choque) => {
+          const otro = vistoTrasChoque(visto, choque);
+          const mio = ordenConLoDeOtros(visto.orden, otro.orden, nuevo);
+          return {
+            titulo: "El orden ya cambió",
+            tuyo: mio,
+            textoDejar: "Dejar el de ahora",
+            textoPoner: "Poner el mío",
+            poner: () => guardarOrden(mio, otro),
+            dejar: () => setOrden(null),
+          };
+        },
+        alGuardar: (r) => {
+          const quedo = r.orden.map((id) => nombreAlDia.current(id));
+          // Con una guardia que otra persona acaba de crear, su nombre puede no haber llegado aún.
+          return {
+            mensaje: quedo.includes("?")
+              ? "Orden guardado."
+              : `Orden guardado: ${quedo.join(" → ")}.`,
+          };
+        },
+        alTerminar: (ok) => ok && setOrden(null),
       }),
-      (ok) => ok && setOrden(null),
+    );
+  }
+
+  function ponerNombre(id: string, nuevo: string, visto: Visto<{ nombre: string }>) {
+    guardar(
+      ...pedido({
+        envio: { id, nuevo, visto },
+        accion: (clave) => renombrarGuardia(id, nuevo, { visto, clave }),
+        alChocar: (choque) => {
+          const otro = vistoTrasChoque(visto, choque);
+          return {
+            titulo: "El nombre ya cambió",
+            tuyo: nuevo,
+            textoDejar: `Dejar ${otro.nombre}`,
+            textoPoner: `Poner ${nuevo}`,
+            poner: () => ponerNombre(id, nuevo, otro),
+            dejar: () => setEdicion(null),
+          };
+        },
+        alGuardar: () => ({
+          mensaje: `La guardia ${visto.nombre} ahora se llama ${nuevo}.`,
+          deshacer: deshacer(
+            (clave) =>
+              renombrarGuardia(id, visto.nombre, { visto: congelar({ nombre: nuevo }), clave }),
+            nuevo,
+          ),
+        }),
+        alTerminar: (ok) => ok && setEdicion(null),
+      }),
     );
   }
 
   function renombrar(id: string) {
     const g = porId.get(id);
+    const visto = congelar({ nombre: g?.nombre ?? "" });
     setEdicion({
       titulo: "Nombre de la guardia",
       definicion: { tipo: "texto", valor: g?.nombre ?? "", marcador: "A", autocompletar: "off" },
-      guardar: (valor) =>
-        guardar(
-          () => renombrarGuardia(id, String(valor ?? "")),
-          () => ({
-            mensaje: `La guardia ${g?.nombre} ahora se llama ${String(valor).trim()}.`,
-            deshacer: () => renombrarGuardia(id, g?.nombre ?? ""),
-          }),
-          (ok) => ok && setEdicion(null),
-        ),
+      guardar: (valor) => ponerNombre(id, String(valor ?? "").trim(), visto),
     });
   }
 
   function alternar(id: string, activa: boolean) {
     const g = porId.get(id);
+    const visto = congelar({ activa: !activa });
     guardar(
-      () => activarGuardia(id, activa),
-      () => ({
-        mensaje: activa
-          ? `La guardia ${g?.nombre} vuelve a la rotación desde mañana.`
-          : `La guardia ${g?.nombre} sale de la rotación desde mañana. Sus residentes la conservan hasta que los cambies.`,
-        deshacer: () => activarGuardia(id, !activa),
+      ...pedido({
+        envio: { id, activa },
+        accion: (clave) => ponerGuardiaActiva(id, activa, { visto, clave }),
+        alGuardar: (r) => ({
+          mensaje: activa
+            ? `La guardia ${g?.nombre} vuelve a la rotación desde mañana.`
+            : `La guardia ${g?.nombre} sale de la rotación desde mañana. Sus residentes la conservan hasta que los cambies.`,
+          // Si otra persona ya la había dejado así, no hay nada propio que deshacer.
+          deshacer: r.cambio
+            ? deshacer(
+                (clave) =>
+                  // Al deshacer «Desactivar» vuelve a su lugar; «Reactivar» la pone al final.
+                  ponerGuardiaActiva(id, !activa, { visto: congelar({ activa }), clave }, !activa),
+                activa,
+              )
+            : undefined,
+        }),
       }),
     );
   }
@@ -234,10 +376,17 @@ export function Guardias({
   function agregar() {
     const nombre = siguienteNombreGuardia(datos.catalogo.map((g) => g.nombre));
     guardar(
-      () => crearGuardia(nombre),
-      (r) => ({
-        mensaje: `Guardia ${nombre} creada; entra al final de la rotación desde mañana.`,
-        deshacer: () => activarGuardia(r.id, false),
+      ...pedido({
+        envio: { nombre },
+        accion: (clave) => crearGuardia(nombre, clave),
+        alGuardar: (r) => ({
+          mensaje: `Guardia ${nombre} creada; entra al final de la rotación desde mañana.`,
+          deshacer: deshacer(
+            (clave) =>
+              ponerGuardiaActiva(r.id, false, { visto: congelar({ activa: true }), clave }),
+            true,
+          ),
+        }),
       }),
     );
   }
@@ -377,7 +526,7 @@ export function Guardias({
               accion
               titulo={ocupado ? "Guardando…" : "Guardar este orden"}
               deshabilitada={ocupado}
-              onClick={() => guardarOrden(orden)}
+              onClick={() => guardarOrden(orden, vistoAlOrdenar)}
             />
           ) : null}
         </Lista>
@@ -473,6 +622,7 @@ export function Guardias({
         guardando={ocupado}
         error={error}
       />
+      {tarjetaDeChoque}
     </Pantalla>
   );
 }
