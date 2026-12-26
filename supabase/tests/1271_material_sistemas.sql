@@ -5,7 +5,7 @@
 -- 1. Quién lee: jefa, suplente, médico de base y residente (sus teléfonos), quirófano; el
 --    proveedor, la colegiada, el kiosko y una cuenta sin jefatura reciben 42501 y ven 0 filas.
 -- 2. Lecturas: la forma del jsonb de renglones, búsqueda, región, juegos.
--- 3. Escrituras: solo jefa o suplente vigente; validaciones (22023), choque de versión (40001),
+-- 3. Escrituras: solo jefa o suplente vigente; validaciones (22023), choque de versión (PT409),
 --    ids de la vecina (42501); quitar un renglón no lo borra; desactivar y reactivar; juegos.
 -- 4. Volver a sembrar no duplica ni pisa lo que la jefatura cambió; sembrar o editar A no toca B;
 --    un servicio nuevo recibe sus sistemas.
@@ -479,7 +479,7 @@ begin
   -- nada: el renglón quitado queda inactivo. Guardarlo lo da por revisado.
   n := (select count(*) from public.sistema_renglones where sistema_id = (select dhs from ids));
   assert pg_temp.error_de(format($q$select app.fn_guardar_sistema_material(%L, 'DHS de A', 'cadera', null,
-      '[{"tipo":"pieza","clave":"060.725.5338"}]', '{}', 7)$q$, (select dhs from ids))) = '40001', 'choque de versión';
+      '[{"tipo":"pieza","clave":"060.725.5338"}]', '{}', 7)$q$, (select dhs from ids))) = 'PT409', 'choque de versión';
   perform app.fn_guardar_sistema_material((select dhs from ids), 'DHS de A', 'cadera y fémur proximal', null,
     '[{"tipo":"pieza","clave":"060.899.1428"},{"tipo":"pieza","clave":"060.725.5338"}]',
     '{79.15}', 1);
@@ -509,7 +509,7 @@ begin
   assert pg_temp.error_de(format('select app.fn_guardar_juego_material(%L, ''Juego ajeno'', array[''060.899.0305''], 1)', (select t35_b from ids))) = '42501';
 
   -- Desactivar y reactivar.
-  assert pg_temp.error_de(format('select app.fn_activar_sistema_material(%L, false, 7)', (select gancho from ids))) = '40001';
+  assert pg_temp.error_de(format('select app.fn_activar_sistema_material(%L, false, 7)', (select gancho from ids))) = 'PT409';
   assert app.fn_activar_sistema_material((select gancho from ids), false, 1) = 2;
   assert not (select activo from app.sistema_material((select gancho from ids)));
   assert (select count(*) from app.sistemas_material()) = 142, 'la jefa ve el inactivo';
@@ -555,7 +555,7 @@ begin
   assert f.nombre = 'Minifragmentos completos' and f.sistemas = 0 and f.version = 1
      and (select array_agg(c ->> 'clave' order by o) from jsonb_array_elements(f.claves) with ordinality x (c, o))
          = array['060.899.0495', '060.899.0321'], f::text;
-  assert pg_temp.error_de(format('select app.fn_guardar_juego_material(%L, ''Minifragmentos'', array[''060.899.0321''], 9)', v_id)) = '40001';
+  assert pg_temp.error_de(format('select app.fn_guardar_juego_material(%L, ''Minifragmentos'', array[''060.899.0321''], 9)', v_id)) = 'PT409';
   perform app.fn_guardar_juego_material(v_id, 'Minifragmentos 2.0 y 2.7', array['060.899.0321'], 1);
   select * into f from app.juegos_material() where id = v_id;
   assert f.nombre = 'Minifragmentos 2.0 y 2.7' and f.version = 2 and jsonb_array_length(f.claves) = 1, f::text;

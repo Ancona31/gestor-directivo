@@ -135,7 +135,7 @@ describe("operaciones de la mesa", () => {
     expect(await autorizar(permiso.cliente, { solicitudId: ID, autorizar: true })).toMatchObject({
       codigo: "sin_permiso",
     });
-    const vieja = clienteFalso({ error: { code: "40001", message: "x" } });
+    const vieja = clienteFalso({ error: { code: "PT409", message: "x" } });
     expect(await liberar(vieja.cliente, { programacionId: ID, version: 1 })).toMatchObject({
       codigo: "conflicto",
     });

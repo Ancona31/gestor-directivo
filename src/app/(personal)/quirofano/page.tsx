@@ -9,6 +9,7 @@ import {
   RUTA_SOLICITAR_EXTERNA,
 } from "@/lib/navegacion/bloques";
 import { grupoQuirofano } from "@/lib/navegacion/configuracion";
+import { leerOficial } from "@/lib/datos/quirofano/mesa/oficial";
 import { cargarMiServicio } from "@/lib/datos/quirofano/mi-servicio/carga";
 import type { UrgenciasDeLaGuardia as DatosUrgencias } from "@/lib/datos/quirofano/urgencias";
 import { capturaDeLaPeticion, leerQuien } from "../_piso/datos";
@@ -63,15 +64,24 @@ async function Contenido({
     typeof busqueda.programar === "string" && UUID.test(busqueda.programar)
       ? busqueda.programar.toLowerCase()
       : null;
-  const carga = await cargarMiServicio(cliente, { vista, fecha });
+  const [carga, oficial] = await Promise.all([
+    cargarMiServicio(cliente, { vista, fecha }),
+    // La franja «Liberar la de mañana»: la base solo se la da a quien modera la colegiada.
+    quien.esJefe ? leerOficial(cliente).catch(() => null) : null,
+  ]);
   // Las urgencias no dependen de las salas: se ven aunque el quirófano aún no esté listo.
   if (!carga.lectura) return <SinQuirofano quien={quien} urgencias={carga.urgencias} />;
   const urgencias = carga.urgencias;
   return (
-    <MarcoPiso activo={RUTA_QUIROFANO} quien={quien} enVivo={{ enQuirofano: carga }}>
+    <MarcoPiso
+      activo={RUTA_QUIROFANO}
+      quien={quien}
+      enVivo={{ enQuirofano: { ...carga, oficial } }}
+    >
       <div className="qy-pantalla" data-ms-pantalla="">
         <MiServicioConectado
           carga={carga}
+          oficial={oficial}
           yo={captura.personalId}
           solicitaExterna={puedeSolicitarExterna(quien.tipo)}
           programarInicial={programar}

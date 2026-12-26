@@ -1,4 +1,4 @@
-# Rendimiento · actualizado 24-dic-2026
+# Rendimiento · actualizado 25-dic-2026
 
 Rendimiento mide y dice qué está lento; lo corrige la sesión dueña. Metas (`docs/mando/PLAN.md`, rama `mando`): respuesta al toque en 0.1 s; lo ya visto en 0.3 s; lo nuevo en 1 s; 95 % de los cambios en el otro equipo en 2 s o menos; sin peticiones fallidas. Todo se midió en una copia local, con datos ficticios y equipos simulados en Chromium. **Los conteos son firmes; los segundos son orden de magnitud.** Nada en teléfonos reales, en Safari ni en la nube.
 
@@ -43,7 +43,7 @@ Medidos sin renglón en el 23-dic: palomear, 0.04 s; que otra persona vea lo gua
 | Alergias («sin alergias» o una marcada) | 0.20 s | 0.34 s | 41 (85) |
 | Cama | 0.14 s | 0.33 s | 90 (92) |
 | Estado: «Alta demorada» / «Empeoró» | 0.28 / 0.27 s | 0.47 / 0.47 s | 92 (136) |
-| Egreso por sus medios | 0.28 s | 0.47 s | 75 (114) |
+| Egreso por sus medios (repetido el 25-dic, 3 corridas) | 0.27 s | 0.47 s | 75 (115) |
 | Cirujano, sangre y notas (se guardan juntos) | 0.28 s | 0.66 s | 34 (92) |
 | Respuesta del proveedor | 0.15 s | 0.55 s | 10 (14) |
 
@@ -60,7 +60,7 @@ Supabase local con 2 núcleos y 1 GB para la base, parecido a Micro. Cada person
 
 ## Qué falta o falla
 - **No aguanta 50 personas.** Cada guardado hace que todas las pantallas del servicio relean casi todo (unas 40 consultas), incluido el censo completo. Es la fase 3 (Base) y la 4 (Piso).
-- Volver a Quirófano, y una radiografía en Android básico, no cumplen la meta (arriba). Guardar un estudio ocupa la pantalla 0.4 s en computadora, 1.5 en iPhone, 1.6 en Android medio y 5.6 en Android básico, si la persona no cierra la hoja.
+- Volver a Quirófano, y una radiografía en Android básico, no cumplen la meta (arriba). Guardar un estudio ocupa la pantalla 0.4 s en computadora, 1.5 en iPhone, 1.6 en Android medio y 5.6 en Android básico, si la persona no cierra la hoja. **Falla de la app, sin corregir (Piso):** si hay un prioritario del jefe sin «Enterado», su aviso se abre 0.8 a 1.7 s después de egresar, tapa «Deshacer» y la barra se va sola a los 10 s.
 - No se midió cuánto tarda la miniatura suelta de una radiografía. Falta probar con proveedores, colegiada y dos equipos por persona, con dos o más hospitales, en la nube y en teléfonos reales.
 
 ## Archivos y tablas que son suyos

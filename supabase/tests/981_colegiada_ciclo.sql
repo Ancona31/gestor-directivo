@@ -327,9 +327,9 @@ begin
 
   perform pg_temp.cuenta(pg_temp.u('f1'));
   v := (select version from public.colegiada_juntas where id = pg_temp.id('ja'));
-  -- Cambiar el rango a lunes a viernes; versión vieja = 40001.
+  -- Cambiar el rango a lunes a viernes; versión vieja = PT409.
   assert app.fn_guardar_junta(pg_temp.id('ja'), '{"rango": [0, 1, 2, 3, 4]}', v) = pg_temp.id('ja');
-  assert pg_temp.error_de(format($q$select app.fn_guardar_junta(%L, '{"hora": "11:00"}', %s)$q$, pg_temp.id('ja'), v)) = '40001';
+  assert pg_temp.error_de(format($q$select app.fn_guardar_junta(%L, '{"hora": "11:00"}', %s)$q$, pg_temp.id('ja'), v)) = 'PT409';
   -- Otra junta: nace con los días libres (sábado y domingo), lunes 12:00.
   j2 := app.fn_guardar_junta(null, '{}', null);
   insert into ids values ('j2', j2);
@@ -559,7 +559,7 @@ begin
      and (c ->> 'junta_movida')::boolean and c ->> 'fase' = 'carga', c::text;
   -- Iniciar ahora: «En sesión»; el suplente ya no carga.
   v := (c ->> 'version')::int;
-  assert pg_temp.error_de(format('select app.fn_iniciar_junta(%L, %s)', pg_temp.id('c2'), v - 1)) = '40001';
+  assert pg_temp.error_de(format('select app.fn_iniciar_junta(%L, %s)', pg_temp.id('c2'), v - 1)) = 'PT409';
   c := app.fn_iniciar_junta(pg_temp.id('c2'), v);
   assert c ->> 'fase' = 'en_sesion', c::text;
   assert pg_temp.error_de(format('select app.fn_iniciar_junta(%L, null)', pg_temp.id('c2'))) = 'P0001';

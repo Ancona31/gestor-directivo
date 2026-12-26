@@ -165,7 +165,7 @@ begin
   -- Sin cambios: nada
   assert (app.fn_corregir_laboratorio_personalizado(pg_temp.k('bnp'), 'NT-proBNP', '1500', 'pg/mL')).version = 2;
   assert pg_temp.error_de(format($q$select app.fn_corregir_laboratorio_personalizado('%s', 'NT-proBNP', '1', p_version_leida => 1)$q$,
-                                 pg_temp.k('bnp'))) like '40001:%', 'versión vieja';
+                                 pg_temp.k('bnp'))) like 'PT409:%', 'versión vieja';
   assert pg_temp.error_de(format($q$select app.fn_corregir_laboratorio_personalizado('%s', 'TSH', '1')$q$,
                                  pg_temp.k('bnp'))) like '22023:%';
   -- Anular: con motivo, definitivo
@@ -347,7 +347,7 @@ begin
   -- Editar los datos (no el contenido)
   assert (app.fn_editar_adjunto(pg_temp.k('rx_adj'), 'rx', 'Cadera derecha AP y lateral', p_version_leida => 1)).version = 2;
   assert pg_temp.error_de(format($q$select app.fn_editar_adjunto('%s', 'rx', 'X', p_version_leida => 1)$q$, pg_temp.k('rx_adj')))
-         like '40001:%';
+         like 'PT409:%';
   assert pg_temp.error_de(format($q$select app.fn_editar_adjunto('%s', null, 'X')$q$, pg_temp.k('rx_adj'))) like '22023:%';
   assert pg_temp.error_de(format($q$select app.fn_editar_adjunto('%s', p_titulo => ' ')$q$, pg_temp.k('doc_adj'))) like '22023:%';
   -- Sin escritura directa ni delete

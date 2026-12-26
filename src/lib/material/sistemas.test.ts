@@ -377,7 +377,7 @@ describe("vista previa", () => {
 describe("errores de la base", () => {
   it("en llano", () => {
     expect(mensajeDeErrorSistemas({ code: "42501" })).toMatch(/jefe del servicio/);
-    expect(mensajeDeErrorSistemas({ code: "40001" }, "juego")).toMatch(/este juego/);
+    expect(mensajeDeErrorSistemas({ code: "PT409" }, "juego")).toMatch(/este juego/);
     expect(
       mensajeDeErrorSistemas({
         code: "22023",

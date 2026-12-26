@@ -3,6 +3,7 @@ import { mkdirSync } from "node:fs";
 import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
 import { colisiones } from "./apoyo/colisiones";
 import { recortes } from "./apoyo/recortes";
+import { conRelojDeLaOficial, ponerHora, quitarHora } from "./apoyo/reloj-oficial";
 import { abrirHospital, elegirNombre, escribirPin, sembrarHospital } from "./apoyo/entrada";
 import {
   ampliarDispositivos,
@@ -416,6 +417,7 @@ async function dedo(page: Page) {
 const copia = (page: Page) => page.locator("[data-ms-fantasma]");
 
 test.beforeAll(async () => {
+  conRelojDeLaOficial();
   e = await sembrar();
 });
 
@@ -638,6 +640,38 @@ test("con el dedo: otra sala, otro día, desde la cola; cerrada la junta, por au
   await ctx.close();
 });
 
+/**
+ * A las 14:05 de la víspera la franja de arriba de la mesa pide liberar la programación. La cifra de
+ * «Autorizar» no lo cuenta: dice las solicitudes que enseña su hoja, ni una más.
+ */
+async function autorizarConElAviso(browser: Browser, solicitudes: 0 | 1) {
+  ponerHora(e.unidadId, diaMas(1), "14:05");
+  try {
+    const { ctx, page } = await entrarModerador(browser);
+    await page.goto(`/quirofano/colegiada?vista=dia&dia=${diaMas(2)}`);
+    await expect(page.locator("[data-franja-oficial='lista']")).toContainText(
+      "Falta liberar la de mañana",
+    );
+    const boton = page.locator("[data-abrir-pendientes]");
+    await expect(boton).toContainText(`Autorizar ${solicitudes}`);
+    await boton.click();
+    const porAutorizar = hoja(page, "Por autorizar");
+    await expect(porAutorizar.locator("[data-solicitud]")).toHaveCount(solicitudes);
+    if (!solicitudes) await expect(porAutorizar).toContainText("Nada por autorizar.");
+    await expect(porAutorizar).not.toContainText(/liberar? la/i);
+    // Abrir la hoja vuelve a leer los avisos: la cifra no se mueve.
+    await cerrar(porAutorizar);
+    await expect(boton).toContainText(`Autorizar ${solicitudes}`);
+    await ctx.close();
+  } finally {
+    quitarHora(e.unidadId);
+  }
+}
+
+test("moderador: con la franja de liberar arriba, «Autorizar 1» si hay una solicitud", async ({
+  browser,
+}) => autorizarConElAviso(browser, 1));
+
 test("moderador: autoriza lo que quedó pendiente", async ({ browser }) => {
   const { ctx, page } = await entrarModerador(browser);
   await page.goto(`/quirofano/colegiada?vista=dia&dia=${diaMas(2)}`);
@@ -665,6 +699,10 @@ test("moderador: autoriza lo que quedó pendiente", async ({ browser }) => {
   await medir(page, "mod-mas");
   await ctx.close();
 });
+
+test("moderador: con la franja de liberar arriba y nada que autorizar, «Autorizar 0»", async ({
+  browser,
+}) => autorizarConElAviso(browser, 0));
 
 test("me piden: aceptar o no con un toque", async ({ browser }) => {
   // Otro hospital, con su junta en la carga (la anterior ya se cerró).
