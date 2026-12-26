@@ -55,7 +55,7 @@ W.__servidor = { archivosDeSolicitudAccion: async (id: string) => { const x = A.
 const comunes = { hoy: HOY, espera: 20, prolongada: 100, vigencias: VIG, zona: ZONA };
 const jefe = que === "jefe" || que === "aviso";
 const cuerpo = jefe ? <><Concentrado inicial={{ desde: "2026-09-26", meses: 3, anteriores: 0, solicitudes: A.map((x, k) => serv(x, k % 2 === 0, k)) }} hoy={HOY} zona={ZONA} umbralEspera={20} vigencias={VIG} yo={{ id: "m1", nombre: "Dr. Iván Prueba Solís" }} />
-    <Notificacion visible={que === "aviso"} alCerrar={() => {}} duracion={0} titulo="Consuelo Ejemplo Tamay: ya no falta nada" mensaje="Ya está su valoración preanestésica. Se puede reprogramar." icono="calendario" tono="acento" accion={{ etiqueta: "Reprogramar", alElegir: () => {} }} /></>
+    <Notificacion visible={que === "aviso"} alCerrar={() => {}} duracion={0} titulo="Ya no falta nada" mensaje="Consuelo Ejemplo Tamay" icono="calendario" tono="acento" accion={{ etiqueta: "Reprogramar", alElegir: () => {} }} /></>
   : prop ? <MisSolicitudesNueva solicitudes={L} {...comunes} />
   : <Pantalla titulo="Mis solicitudes" subtitulo="Los pacientes que mandaste a programar" acciones={<a href="#" onClick={(e) => e.preventDefault()} className={clasesBoton({ variante: "tintado", tamano: "compacto" }) + " gap-1 px-3.5"}><Icono nombre="mas" tamano={17} /><span>Nueva<span className="max-md:sr-only"> solicitud</span></span></a>}><MisSolicitudes solicitudes={L} {...comunes} /></Pantalla>;
 const ruta = jefe ? "/quirofano/solicitudes" : "/quirofano/mis-solicitudes"; W.__ruta = ruta;
