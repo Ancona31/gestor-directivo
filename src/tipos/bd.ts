@@ -2058,7 +2058,7 @@ export type Database = {
 { Args: { "p_vista": Json }; Returns: Json
                            },
 "fn_guardia_activa":
-{ Args: { "p_activa": boolean,"p_clave"?: string,"p_guardia": string,"p_visto"?: Json }; Returns: undefined
+{ Args: { "p_activa": boolean,"p_antes"?: (string)[],"p_clave"?: string,"p_guardia": string,"p_visto"?: Json }; Returns: Json
                            },
 "fn_guardia_crear":
 { Args: { "p_clave"?: string,"p_nombre": string }; Returns: string
@@ -4192,6 +4192,9 @@ export type Database = {
                            },
 "orden_comun":
 { Args: { "p_ciclo"?: boolean,"p_de": (string)[],"p_lista": (string)[] }; Returns: (string)[]
+                           },
+"orden_con_su_lugar":
+{ Args: { "p_antes": (string)[],"p_guardia": string,"p_orden": (string)[] }; Returns: (string)[]
                            },
 "orden_rol":
 { Args: { "persona": string }; Returns: number

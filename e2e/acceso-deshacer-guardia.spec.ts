@@ -152,5 +152,42 @@ for (const [equipo, viewport] of [
       await expect(datos.getByText("Guardia C", { exact: true })).toBeVisible();
       await expect.poll(e.enLaBase).toBe("C");
     });
+
+    test("«Deshacer» una guardia desactivada la regresa a su lugar; «Reactivar», al final", async ({
+      page,
+    }) => {
+      const { j } = await preparar();
+      const orden = () =>
+        psql(`select string_agg(g.nombre, '' order by o.i)
+                from unnest(app.orden_vigente('${j.servicioId}')) with ordinality o(id, i)
+                join public.guardias g on g.id = o.id`);
+      // La rotación es un ciclo: la lista puede empezar en cualquiera.
+      const quedo = (como: RegExp) => expect.poll(orden).toMatch(como);
+      await quedo(/^(ABC|BCA|CAB)$/);
+      await page.goto("/entrar");
+      await page.getByLabel("Correo").fill(j.correo);
+      await page.getByLabel("Contraseña").fill(j.contrasena);
+      await page.getByRole("button", { name: "Entrar" }).click();
+      await expect(page).toHaveURL(/\/jefatura$/);
+      await page.goto("/jefatura/guardias");
+      const elegir = async (opcion: string) => {
+        await page.getByRole("button", { name: "Opciones de la guardia B" }).click();
+        await page.getByRole("menuitem", { name: opcion }).click();
+      };
+
+      await elegir("Desactivar");
+      await expect(page.getByText("La guardia B sale de la rotación desde mañana.")).toBeVisible();
+      await quedo(/^(AC|CA)$/);
+      await page.getByRole("button", { name: "Deshacer" }).click();
+      await expect(page.getByText("Se deshizo el cambio.")).toBeVisible();
+      await quedo(/^(ABC|BCA|CAB)$/);
+
+      await elegir("Desactivar");
+      await quedo(/^(AC|CA)$/);
+      await expect(page.getByText("La guardia B sale de la rotación desde mañana.")).toBeVisible();
+      await elegir("Reactivar");
+      await expect(page.getByText("La guardia B vuelve a la rotación desde mañana.")).toBeVisible();
+      await expect.poll(orden).toMatch(/^(ACB|CBA|BAC)$/);
+    });
   });
 }

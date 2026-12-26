@@ -90,21 +90,26 @@ export async function renombrarGuardia(
   return bien(undefined);
 }
 
-/** Desactiva (sale de la rotación desde mañana) o reactiva (vuelve al final). Nada se borra. */
+/**
+ * Desactiva (sale de la rotación desde mañana) o reactiva (vuelve al final). Nada se borra. Contesta la
+ * rotación que había antes; con ella, «Deshacer» regresa la guardia a su lugar (1350).
+ */
 export async function activarGuardia(
   s: SesionJefe,
   id: string,
   activa: boolean,
   { visto, clave }: ConLoVisto<{ activa: boolean }>,
-): Promise<SalidaConChoque> {
-  const { error } = await s.cliente.schema("app").rpc("fn_guardia_activa", {
+  antes?: string[],
+): Promise<SalidaConChoque<{ antes: string[] }>> {
+  const { data, error } = await s.cliente.schema("app").rpc("fn_guardia_activa", {
     p_guardia: id,
     p_activa: activa,
     p_visto: visto,
     p_clave: clave,
+    ...(antes ? { p_antes: antes } : {}),
   });
   if (error) return malGuardia(error);
-  return bien(undefined);
+  return bien({ antes: (data as { antes?: string[] } | null)?.antes ?? [] });
 }
 
 /**

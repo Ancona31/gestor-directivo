@@ -32,11 +32,11 @@ import {
 import { congelar, vistoTrasChoque, type Visto } from "@/lib/dominio/guardado";
 import type { ArranqueVisto } from "@/lib/datos/jefatura/operaciones";
 import {
-  activarGuardia,
   crearGuardia,
   fijarRotacion,
   iniciarGuardias,
   ordenarRotacion,
+  ponerGuardiaActiva,
   renombrarGuardia,
 } from "../acciones";
 import type { DiaDeGuardia, Guardias as DatosGuardias, PersonaFicha } from "../datos";
@@ -350,13 +350,15 @@ export function Guardias({
     guardar(
       ...pedido({
         envio: { id, activa },
-        accion: (clave) => activarGuardia(id, activa, { visto, clave }),
-        alGuardar: () => ({
+        accion: (clave) => ponerGuardiaActiva(id, activa, { visto, clave }),
+        alGuardar: (r) => ({
           mensaje: activa
             ? `La guardia ${g?.nombre} vuelve a la rotación desde mañana.`
             : `La guardia ${g?.nombre} sale de la rotación desde mañana. Sus residentes la conservan hasta que los cambies.`,
           deshacer: deshacer(
-            (clave) => activarGuardia(id, !activa, { visto: congelar({ activa }), clave }),
+            (clave) =>
+              // Al deshacer «Desactivar» vuelve a su lugar; «Reactivar» la pone al final.
+              ponerGuardiaActiva(id, !activa, { visto: congelar({ activa }), clave }, r.antes),
             activa,
           ),
         }),
@@ -373,7 +375,8 @@ export function Guardias({
         alGuardar: (r) => ({
           mensaje: `Guardia ${nombre} creada; entra al final de la rotación desde mañana.`,
           deshacer: deshacer(
-            (clave) => activarGuardia(r.id, false, { visto: congelar({ activa: true }), clave }),
+            (clave) =>
+              ponerGuardiaActiva(r.id, false, { visto: congelar({ activa: true }), clave }),
             true,
           ),
         }),

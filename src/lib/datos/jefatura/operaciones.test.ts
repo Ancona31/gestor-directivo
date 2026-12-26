@@ -245,6 +245,7 @@ describe("casos de uso de la jefatura", () => {
     await iniciarGuardias(s, 2, con({ guardias: [] }));
     await renombrarGuardia(s, "g", " B ", con({ nombre: "A" }));
     await activarGuardia(s, "g", false, con({ activa: true }));
+    await activarGuardia(s, "g", true, con({ activa: false }), ["g", "h"]);
     await fijarRotacion(s, "2026-12-02", ["b", "a"], con({ rotacion }));
     await fijarRotacion(s, "2026-12-02", ["b", "a"], con({ rotacion: null }));
     await ordenarRotacion(s, ["b", "a"], con({ orden: ["a", "b"] }));
@@ -258,6 +259,16 @@ describe("casos de uso de la jefatura", () => {
       [
         "fn_guardia_activa",
         { p_guardia: "g", p_activa: false, p_visto: { activa: true }, p_clave: CLAVE },
+      ],
+      [
+        "fn_guardia_activa",
+        {
+          p_guardia: "g",
+          p_activa: true,
+          p_visto: { activa: false },
+          p_clave: CLAVE,
+          p_antes: ["g", "h"],
+        },
       ],
       ["fn_fijar_rotacion", { ...fija, p_visto: { rotacion } }],
       ["fn_fijar_rotacion", { ...fija, p_visto: { rotacion: null } }],

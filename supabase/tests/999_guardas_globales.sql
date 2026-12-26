@@ -408,6 +408,7 @@ begin
     -- Jefatura (0030–0031)
     ('app.fn_ordenar_rol(uuid[], jsonb, uuid)', '{authenticated}'),
     ('app.orden_comun(uuid[], uuid[], boolean)', '{}'),
+    ('app.orden_con_su_lugar(uuid[], uuid, uuid[])', '{}'),
     ('app.mezclar_orden(uuid[], uuid[], uuid[], boolean)', '{}'),
     ('app.rol_del_servicio(date)', '{authenticated}'),
     ('app.turnos_atencion_validos(jsonb)', '{authenticated,service_role}'),
@@ -580,7 +581,7 @@ begin
     ('app.fn_guardias_iniciar(text[], jsonb, uuid)', '{authenticated}'),
     ('app.fn_guardia_crear(text, uuid)', '{authenticated}'),
     ('app.fn_guardia_renombrar(uuid, text, jsonb, uuid)', '{authenticated}'),
-    ('app.fn_guardia_activa(uuid, boolean, jsonb, uuid)', '{authenticated}'),
+    ('app.fn_guardia_activa(uuid, boolean, jsonb, uuid, uuid[])', '{authenticated}'),
     ('app.fn_fijar_rotacion(date, uuid[], jsonb, uuid)', '{authenticated}'),
     ('app.apartar_guardias()', '{}'),
     ('app.rotacion_vigente(uuid)', '{}'),
