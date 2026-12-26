@@ -78,4 +78,3 @@ Reparto confirmado por el Project Manager el 24-dic. `P` = `src/app/(personal)`,
 - **Pregunta abierta:** si en la base de la nube hay un dispositivo vivo con ámbito `quirofano`; si lo hay, se corrige en el 249.
 - **Decidido:** el tablero del jefe es de Quirófano hasta que abra Indicadores. «Cerrar sesión» y «Terminar» borran la pestaña; bloquear, no. Lo reservado está con el PM, nunca en GitHub; en PR, commits y pruebas va solo la regla.
 - **Trampas:** `next build` no acepta `node_modules` como enlace: `cp -al`. Dos pruebas SQL a la vez en la misma base se bloquean entre sí: `createdb -T` por prueba. Tipos sin Supabase local: `supabase gen types --db-url`, solo la diferencia contra `develop`. Postgres y Docker se apagan si el contenedor descansa. Ramas `-avance`: respaldos, se pueden borrar al unirse sus PR.
-- **Regla de Ángel:** buscar, probar y construir lo hacen ayudantes; al PM se le escribe solo al terminar, al detenerse o para decidir.
