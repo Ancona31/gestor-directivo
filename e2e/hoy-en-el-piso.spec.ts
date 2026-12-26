@@ -66,3 +66,28 @@ test("tarjeta «Ahora», tipos en cero ocultos, listos vacío y buscador", async
   await expect(page).toHaveURL(/\/pendientes\?vista=modo$/);
   await expect(page.locator("[data-propuesta]:visible").first()).toContainText(titulo);
 });
+
+test("a 320 px ningún texto del tablero se recorta: el título que no cabe baja de renglón", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  const s = await sembrarCensoIngreso();
+  await prepararRecienIngresado(s);
+  await entrarComoResidente(page, s);
+  await page.goto("/hoy");
+  await expect(page.locator("[data-mosaico]").first()).toBeVisible();
+  // Los botones de arriba caben completos.
+  for (const b of ["[data-acceso-pase]", "[data-acceso-entrega]"]) {
+    const caja = await page.locator(b).first().boundingBox();
+    expect(caja!.x + caja!.width).toBeLessThanOrEqual(320);
+  }
+  const recortados = await page
+    .locator("[data-mosaico], [data-renglon-antiguos], [data-cirugias-guardia]")
+    .evaluateAll((cajas) =>
+      cajas
+        .flatMap((c) => [c, ...c.querySelectorAll("*")])
+        .filter((x) => x.clientWidth > 0 && x.scrollWidth > x.clientWidth + 1)
+        .map((x) => x.textContent),
+    );
+  expect(recortados).toEqual([]);
+});

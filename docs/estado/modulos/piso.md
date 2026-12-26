@@ -51,8 +51,10 @@ Buscado en todo `src/` y en las funciones vigentes de una base local con las 405
 - **Las columnas colapsadas del censo no se imprimen:** sale lo que está abierto en pantalla.
 - **El reporte del piso va sin nombres**, solo camas, porque llega a juntas directivas **[doc]**.
 - **VPO y VPA en espera de sus estudios no salen en «uno por uno»** (Ángel, 24-dic; `pendientera/modo.ts:171`). Se proponen sus estudios; ella vuelve cuando toca pedirla, revalorarla o decidir.
+- **«Cómo va la guardia» cuenta un solo conjunto de cirugías** (Ángel, 25-dic; 1313): total = realizadas + por operar; suspendidas aparte. Detalle en `docs/especificacion/censo.md`, 13 bis.
 
 ## Trampas conocidas
+- Las cirugías por guardia salen solo de `app.cirugias_de_la_guardia`; no volver a contarlas por `cirugia_preparacion` (no tiene externas) ni por `actualizado_en`.
 - El paso de un pendiente se calcula en un solo lugar, `pasoDe` (`dominio/censo/hilo.ts`). Tarjeta, lista, PDF y repaso deben decir lo mismo: lo cuida `pendientes-dicen-lo-mismo.test.tsx`.
 - Un pendiente puede tener varias solicitudes: una consulta que esperaba una sola tiró la lista de todo el servicio (1296).
 - Lo que pidieron VPO y VPA llega dos veces con el mismo id.

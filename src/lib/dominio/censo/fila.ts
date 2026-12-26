@@ -530,11 +530,17 @@ export interface IngresosDeGuardia {
     ingreso_en: string;
     pendientes: number;
     egresado: boolean;
+    /** Espera cama ahora: la misma cuenta que `sin_cama` (1313). Sin la migración, ausente. */
+    sin_cama?: boolean;
   })[];
 }
 
-/** Las cirugías de un día de guardia. */
+/**
+ * Las cirugías de un día de guardia, de 07:00 a 07:00 (app.cirugias_de_la_guardia, 1313): cada una en
+ * una sola guardia. `lista` trae el total y, aparte, las suspendidas. El total es `totalDeCirugias`.
+ */
 export interface CirugiasDeGuardia {
+  /** El total, con su nombre de antes. */
   programadas: number;
   realizadas: number;
   suspendidas: number;

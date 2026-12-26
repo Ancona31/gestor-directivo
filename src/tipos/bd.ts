@@ -456,6 +456,9 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
+"cirugias_de_la_guardia":
+{ Args: { "p_dia": string }; Returns: Json
+                           },
 "cirugias_futuras_en_sala":
 { Args: { "p_sala": string }; Returns: number
                            },

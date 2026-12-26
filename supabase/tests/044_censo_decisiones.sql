@@ -468,7 +468,8 @@ begin
                     'preparar_manana', 'ocupacion'], h::text;
   assert ((h #>> '{guardia,desde}')::timestamptz at time zone 'America/Merida')::time = time '07:00';
   assert (h #>> '{ingresos,total}')::int >= 9 and (h #>> '{ingresos,sin_cama}')::int >= 1, h -> 'ingresos';
-  assert (h #>> '{cirugias_hoy,realizadas}')::int = 2 and (h #>> '{cirugias_hoy,programadas}')::int = 0, h -> 'cirugias_hoy';
+  assert (h #>> '{cirugias_hoy,realizadas}')::int = 2 and (h #>> '{cirugias_hoy,total}')::int = 2
+     and (h #>> '{cirugias_hoy,por_operar}')::int = 0, h -> 'cirugias_hoy';  -- 1313: 2 de 2
   grupos := array(select x ->> 'grupo' from jsonb_array_elements(h -> 'pendientes_por_tipo') x);
   assert grupos @> array['laboratorios', 'rayos_x', 'ecg', 'preguntas'], grupos::text;
   assert (select (x ->> 'conteo')::int = jsonb_array_length(x -> 'pacientes')

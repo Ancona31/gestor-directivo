@@ -24,7 +24,9 @@ import {
   renglonesDeAtencion,
   renglonesLesFalta,
   resumenAtencion,
+  ingresoSinCama,
   resumenGuardia,
+  totalDeCirugias,
   resumenLesFalta,
   resumenListos,
   resumenManana,
@@ -698,10 +700,26 @@ describe("Pendientes del piso", () => {
 // ── Cómo va la guardia ────────────────────────────────────────────────────────
 
 describe("Cómo va la guardia", () => {
+  it("el total es realizadas más por operar; las suspendidas no entran (1313)", () => {
+    // El caso del 23 dic: una hecha que no estaba programada para ese día.
+    const c = { programadas: 0, realizadas: 1, suspendidas: 2, por_operar: 0 };
+    expect(totalDeCirugias(c)).toBe(1);
+    const cirugias = { total: totalDeCirugias(c), realizadas: 1, porOperar: 0 };
+    expect(resumenGuardia({ letra: "B", ingresos: 0, cirugias, noSeEntrego: null }).partes).toEqual(
+      ["sin ingresos", "1 de 1 cirugía realizada"],
+    );
+  });
+  it("«sin cama» es lo que dice la base; sin el dato, como antes", () => {
+    const i = { cama: null, cama_ajena: false, egresado: false };
+    expect(ingresoSinCama({ ...i, sin_cama: false })).toBe(false); // fuera de la unidad
+    expect(ingresoSinCama({ ...i, sin_cama: true })).toBe(true);
+    expect(ingresoSinCama(i)).toBe(true);
+    expect(ingresoSinCama({ ...i, cama: "301" })).toBe(false);
+  });
   const g = {
     letra: "B",
     ingresos: 3,
-    cirugias: { programadas: 5, realizadas: 2, porOperar: 3 },
+    cirugias: { total: 5, realizadas: 2, porOperar: 3 },
     noSeEntrego: null,
   };
   it("la cuenta es la letra; ingresos y cirugías como adentro", () => {
@@ -717,12 +735,12 @@ describe("Cómo va la guardia", () => {
         ...g,
         letra: null,
         ingresos: 0,
-        cirugias: { programadas: 0, realizadas: 0, porOperar: 0 },
+        cirugias: { total: 0, realizadas: 0, porOperar: 0 },
       }).partes,
     ).toEqual(["sin ingresos", "sin cirugías hoy"]);
   });
   it("los egresos de la guardia (0969) entran después de las cirugías; sin egresos, nada", () => {
-    const sinCirugias = { programadas: 0, realizadas: 0, porOperar: 0 };
+    const sinCirugias = { total: 0, realizadas: 0, porOperar: 0 };
     expect(resumenGuardia({ ...g, cirugias: sinCirugias, egresos: 1 }).partes).toEqual([
       "3 ingresos",
       "sin cirugías hoy",
@@ -750,7 +768,7 @@ describe("Cómo va la guardia", () => {
     expect(r.partes[0]).toBe("no se ha entregado la guardia A");
     const sinCx = resumenGuardia({
       ...g,
-      cirugias: { programadas: 0, realizadas: 0, porOperar: 0 },
+      cirugias: { total: 0, realizadas: 0, porOperar: 0 },
       sinEntregar: { guardia: null },
       pase: { vistos: 1, total: 4 },
     });
