@@ -12,7 +12,7 @@ Lo que solo estaba en la conversación. El estado de cada pedido y los números 
 
 | PR | Migración | Falta |
 |---|---|---|
-| 281 Piso, completar con un toque | 1386 | Ángel preguntó por él. Subido (1cd127e0), archivos vistos; Acceso comprueba (65), y rápidas |
+| 281 Piso, completar con un toque | 1386 | Ángel preguntó por él. Pasa (Acceso), 1cd127e0; archivos vistos; solo falta `base-de-datos (pruebas)`, y Piso avisa. Unir enseguida |
 | 296 Acceso, sus pantallas en la hora de cada hospital | — | Archivos vistos; revisa Rendimiento (93); rápidas. Entra antes que el 88 |
 | Material, pedido (4 de 4) | 1387 | Por abrir; después del 281; revisa Quirófano (94); ver archivos |
 | Acceso, cuatro menores del 295 | 1393 | Por abrir. Antes de encender Acceso, corregir la lista vacía que da un choque falso |
