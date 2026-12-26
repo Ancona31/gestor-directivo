@@ -12,7 +12,7 @@
  * Nada de fecha por omisión: sin elegirla, la pantalla no deja guardar.
  */
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { useReloj, type Reloj } from "@/componentes/censo/RelojDelHospital";
+import { useCuidarDia, useReloj, type Reloj } from "@/componentes/RelojDelHospital";
 import { Icono, clases } from "@/componentes/ui";
 import { fechaEnZona } from "@/lib/dominio/fechas";
 import {
@@ -396,7 +396,14 @@ export function AtajosFecha({
   etiquetadoPor?: string;
   etiqueta?: string;
 }) {
-  return (
+  const { cuidar } = useCuidarDia();
+  const [falla, setFalla] = useState<string | null>(null);
+  const elegir = (a: AtajoFecha) => {
+    setFalla(null);
+    if (a === "otra") alElegir(a);
+    else cuidar(() => alElegir(a), setFalla);
+  };
+  const opciones = (
     <div
       role="radiogroup"
       aria-labelledby={etiquetadoPor}
@@ -412,7 +419,7 @@ export function AtajosFecha({
             role="radio"
             aria-checked={sel}
             data-atajo={a}
-            onClick={() => alElegir(a)}
+            onClick={() => elegir(a)}
             className={clases(
               "boton-resorte esquina-continua min-h-11 rounded-[12px] px-1 text-subencabezado font-semibold transition-[background-color,color] duration-150",
               sel
@@ -425,6 +432,16 @@ export function AtajosFecha({
         );
       })}
     </div>
+  );
+  return (
+    <>
+      {opciones}
+      {falla ? (
+        <p role="alert" className="mt-1.5 px-1 text-pie text-rojo-texto">
+          {falla}
+        </p>
+      ) : null}
+    </>
   );
 }
 

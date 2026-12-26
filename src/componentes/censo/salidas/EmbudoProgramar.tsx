@@ -17,7 +17,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
-import { useReloj } from "@/componentes/censo/RelojDelHospital";
+import { useReloj } from "@/componentes/RelojDelHospital";
 import {
   Aviso,
   Boton,

@@ -10,7 +10,13 @@ import {
 import { diasDelEgreso, egresoDeclarado, fechasProximas, OTRA } from "./censo/salidas";
 import { diaDeGuardiaEn } from "./corte-guardia";
 import { fechaEnZona, ZONA_HORARIA } from "./fechas";
-import { ahoraDelServidor, olvidarHoraDelServidor, ponerHoraDelServidor } from "./reloj";
+import {
+  ahoraDelServidor,
+  empezarPregunta,
+  horaEnDuda,
+  olvidarHoraDelServidor,
+  ponerHoraDelServidor,
+} from "./reloj";
 
 const MIN = 60_000;
 const HORA = 60 * MIN;
@@ -142,11 +148,43 @@ describe("la hora que se lleva", () => {
     aparato -= DIA;
     expect(lleva()).toBe(5 * MIN);
   });
-  it("si le adelantan la hora, la siguiente lectura la corrige", () => {
-    pasa(5 * MIN);
-    aparato += DIA;
-    ponerHoraDelServidor(new Date(Date.parse(SERVIDOR) + 5 * MIN).toISOString());
-    expect(lleva()).toBe(5 * MIN);
+  for (const [caso, mueve] of [
+    ["adelantan", DIA],
+    ["atrasan", -DIA],
+  ] as const)
+    it(`si le ${caso} la hora, queda en duda hasta que el servidor la confirma`, () => {
+      pasa(5 * MIN);
+      expect(horaEnDuda()).toBe(false);
+      aparato += mueve;
+      expect(horaEnDuda()).toBe(true);
+      const recibir = empezarPregunta();
+      expect(recibir(new Date(Date.parse(SERVIDOR) + 5 * MIN).toISOString())).toBe(true);
+      expect(horaEnDuda()).toBe(false);
+      expect(lleva()).toBe(5 * MIN);
+    });
+  it("tras dormir, la pantalla que venía en camino no quita la duda", () => {
+    aparato += 3 * HORA;
+    ponerHoraDelServidor(new Date(Date.parse(SERVIDOR) + MIN).toISOString());
+    expect(horaEnDuda()).toBe(true);
+    expect(lleva()).toBe(3 * HORA);
+  });
+  it("si el aparato salta a media pregunta, esa respuesta no vale", () => {
+    aparato += HORA;
+    const recibir = empezarPregunta();
+    aparato += HORA;
+    expect(recibir(new Date(Date.parse(SERVIDOR) + MIN).toISOString())).toBe(false);
+    expect(horaEnDuda()).toBe(true);
+  });
+  it("dormido y con la hora atrasada lo mismo: no se nota, y al volver la pregunta lo corrige", () => {
+    expect(horaEnDuda()).toBe(false);
+    const real = Date.parse(SERVIDOR) + 2 * HORA;
+    expect(empezarPregunta()(new Date(real).toISOString())).toBe(true);
+    expect(lleva()).toBe(2 * HORA);
+  });
+  it("una respuesta sin hora no confirma nada", () => {
+    aparato += HORA;
+    for (const x of [undefined, null, "", "ayer", 5]) expect(empezarPregunta()(x)).toBe(false);
+    expect(horaEnDuda()).toBe(true);
   });
   it("una hora ilegible no cambia nada", () => {
     ponerHoraDelServidor("");

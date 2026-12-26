@@ -57,6 +57,7 @@ function pasosHora(
         },
         { valor: OTRA, titulo: "Otra hora", icono: "lapiz", color: "gris" },
       ],
+      dia: true,
       formato: (v) => (v === AHORA ? "Ahora" : v),
     },
   ];
@@ -66,6 +67,7 @@ function pasosHora(
       pregunta,
       ayuda: "Si es de antes de la medianoche, se toma la de ayer.",
       entrada: { tipo: "hora", etiqueta: "Hora" },
+      dia: true,
       resumen,
       depende: id,
     });

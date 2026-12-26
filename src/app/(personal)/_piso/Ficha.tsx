@@ -1,6 +1,6 @@
 "use client";
 
-import { useReloj, type Reloj } from "@/componentes/censo/RelojDelHospital";
+import { useReloj, type Reloj } from "@/componentes/RelojDelHospital";
 import { BurbujaReprogramar, LetreroLabsAlterados } from "@/componentes/censo/MarcaReprogramar";
 import { MarcaPorCompletar } from "@/componentes/censo/MarcaPorCompletar";
 import { MarcaRecienIngresado } from "@/componentes/censo/MarcaRecienIngresado";

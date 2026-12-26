@@ -17,7 +17,7 @@
  */
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { useReloj } from "@/componentes/censo/RelojDelHospital";
+import { useCuidarDia, useReloj } from "@/componentes/RelojDelHospital";
 import {
   Boton,
   Campo,
@@ -31,6 +31,7 @@ import {
 import type { PacienteDelCenso } from "@/lib/datos/censo";
 import {
   alCorriente,
+  altaAlDia,
   ambulanciaPedida,
   avisoAlta,
   esDemoraGuardada,
@@ -82,7 +83,7 @@ export function HojaParaCuando({
   abierto,
   alCerrar,
   p,
-  alta,
+  alta: leida,
 }: {
   abierto: boolean;
   alCerrar: () => void;
@@ -97,6 +98,8 @@ export function HojaParaCuando({
   const [error, setError] = useState<string | null>(null);
   // Solo para leer las fechas en pantalla; el día lo calcula la base con el calendario de la unidad.
   const { hoy } = useReloj();
+  const { cuidar, confirmando } = useCuidarDia();
+  const alta = leida ? altaAlDia(leida, hoy) : null;
   const nombre = p.paciente.nombre;
   // Pendientes que se repiten (0599): no impiden el alta; terminan solos al egreso. Se dice.
   const series = useSeriesDe(p.estancia_id);
@@ -113,6 +116,10 @@ export function HojaParaCuando({
       const m = motivoFechaAlta(dia.fecha, hoy);
       if (m) return setError(m);
     }
+    cuidar(() => enviar(dia), setError);
+  }
+
+  function enviar(dia: Dia) {
     guardarAccion(
       iniciar,
       {
@@ -182,7 +189,9 @@ export function HojaParaCuando({
   return (
     <Modal
       abierto={abierto}
-      alCerrar={cerrar}
+      alCerrar={() => {
+        if (!confirmando) cerrar();
+      }}
       titulo="¿Para cuándo?"
       descripcion={alta ? `${nombre} · ahora: ${tituloAltaIniciada(alta).toLowerCase()}` : nombre}
       tamano="chico"
@@ -191,7 +200,7 @@ export function HojaParaCuando({
           <>
             <Boton
               onClick={() => guardar({ fecha })}
-              cargando={guardando}
+              cargando={guardando || confirmando}
               textoCargando="Guardando…"
               disabled={!fecha}
               data-guardar-fecha-alta=""
@@ -244,7 +253,7 @@ export function HojaParaCuando({
                 titulo={o.titulo}
                 detalle={detalleParaCuando(o.dias, sumarDias(hoy, o.dias))}
                 actual={alta?.dias === o.dias}
-                deshabilitada={guardando}
+                deshabilitada={guardando || confirmando}
                 alElegir={() => guardar({ dias: o.dias })}
                 dato={String(o.dias)}
               />
@@ -398,8 +407,11 @@ export interface PreguntaDiferir {
 }
 
 /** «Listo para alta», «Alta para mañana»…: cómo está de alta, en una línea. */
-function comoEstaDeAlta(p: PacienteParaDiferir): string {
-  return p.alta_iniciada ? tituloAltaIniciada(p.alta_iniciada) : tituloDeAlta(p.estado);
+function ComoEstaDeAlta({ p }: { p: PacienteParaDiferir }) {
+  const { hoy } = useReloj();
+  return p.alta_iniciada
+    ? tituloAltaIniciada(altaAlDia(p.alta_iniciada, hoy))
+    : tituloDeAlta(p.estado);
 }
 
 /**
@@ -505,7 +517,13 @@ export function HojaDiferirAlta({
         ? "¿Está grave?"
         : "¿Por qué está grave?";
   const descripcion =
-    paso === "difiere" ? `${nombre} · ${comoEstaDeAlta(p)}` : `${nombre} · pasa a en evolución`;
+    paso === "difiere" ? (
+      <>
+        {nombre} · <ComoEstaDeAlta p={p} />
+      </>
+    ) : (
+      `${nombre} · pasa a en evolución`
+    );
   const errorVisible = error ? (
     <p role="alert" className="px-1 text-pie text-rojo-texto">
       {error}
@@ -634,10 +652,10 @@ export function HojaDiferirAlta({
 export function TarjetaDeAlta({ p }: { p: PacienteDelCenso }) {
   const piso = usePiso();
   const [cambiando, setCambiando] = useState(false);
-  const alta = p.alta_iniciada ?? null;
+  const reloj = useReloj();
+  const alta = p.alta_iniciada ? altaAlDia(p.alta_iniciada, reloj.hoy) : null;
   // Alta demorada guardada (p20): causa, quién y cuándo, y un solo «Ya se fue» al egreso.
   const detenida = esDemoraGuardada(p);
-  const reloj = useReloj();
   const ahora = reloj.ahora();
   const pedida = detenida && p.demora ? ambulanciaPedida(p.demora, ahora) : null;
   return (
@@ -651,7 +669,9 @@ export function TarjetaDeAlta({ p }: { p: PacienteDelCenso }) {
       <div className="flex items-start gap-3">
         <Icono nombre="sello" tamano={20} grosor={2.2} className="mt-0.5 text-verde-texto" />
         <div className="min-w-0 flex-1">
-          <b className="block text-cuerpo font-semibold text-texto">{comoEstaDeAlta(p)}</b>
+          <b className="block text-cuerpo font-semibold text-texto">
+            <ComoEstaDeAlta p={p} />
+          </b>
           <small className="block text-pie text-texto-secundario" suppressHydrationWarning>
             {detenida
               ? lineaDeDemora(p.demora?.motivo ?? p.estado_motivo, p.demora, ahora)

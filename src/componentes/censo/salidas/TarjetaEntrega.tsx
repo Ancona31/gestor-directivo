@@ -1,7 +1,7 @@
 "use client";
 
 import type { CSSProperties, ReactNode } from "react";
-import { useReloj } from "@/componentes/censo/RelojDelHospital";
+import { useReloj } from "@/componentes/RelojDelHospital";
 import { AlertaEnLinea, clases, Icono, type NombreIcono } from "@/componentes/ui";
 import {
   camaAjena,

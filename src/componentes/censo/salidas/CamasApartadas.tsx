@@ -7,7 +7,7 @@
  * navegador): quien está fuera sigue en el censo, sin cama, y queda registrado quién la liberó.
  */
 import { useState } from "react";
-import { useReloj } from "@/componentes/censo/RelojDelHospital";
+import { useReloj } from "@/componentes/RelojDelHospital";
 import { Aviso, Boton, EncabezadoGrupo, clases } from "@/componentes/ui";
 import { horaCorta, queYDonde } from "@/lib/dominio/censo";
 import type { CamaApartada } from "./camas-apartadas";

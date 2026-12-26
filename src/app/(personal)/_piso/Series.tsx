@@ -25,7 +25,7 @@ import {
   type ReactNode,
 } from "react";
 import { useRouter } from "next/navigation";
-import { useReloj } from "@/componentes/censo/RelojDelHospital";
+import { useReloj } from "@/componentes/RelojDelHospital";
 import { Boton, clases, Icono, Lista, Modal, Stepper } from "@/componentes/ui";
 import type { PedidoPendiente, TipoPendiente } from "@/lib/dominio/censo";
 import { sumarDias } from "@/lib/dominio/censo/alta";

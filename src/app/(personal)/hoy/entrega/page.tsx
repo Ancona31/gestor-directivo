@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { leerZonaDeLaUnidad } from "@/lib/datos/censo/zona";
-import { ProveedorReloj } from "@/componentes/censo/RelojDelHospital";
+import { ProveedorReloj } from "@/componentes/RelojDelHospital";
 import { CargandoEmbudo, ErrorAlCargar } from "@/componentes/censo/ingreso/Estados";
 import { Reiniciable } from "@/componentes/censo/salidas/EmbudosSalida";
 import { EntregaGuardia } from "@/componentes/censo/salidas/EntregaGuardia";
@@ -43,7 +43,7 @@ async function Contenido() {
     leerUltimaEntrega(cliente).catch(() => null),
     // Prioritarios del jefe abiertos (0380): encabezan la entrega.
     cargarPrioritarios(),
-    // Solo para leer «ayer 23:40» en la tarjeta; aquí no se guarda ningún día.
+    // Para leer «ayer 23:40» en la tarjeta: sin ella, las horas serían las de otro hospital.
     leerZonaDeLaUnidad(cliente).catch(() => null),
   ]);
   // Fotos de perfil de quien entrega y quien recibe, en un solo lote (0809); sin foto, iniciales.
@@ -56,7 +56,7 @@ async function Contenido() {
         ),
       )
     : {};
-  if (!entrega)
+  if (!entrega || !zona)
     return (
       <main data-ambiente="clinico" className="lienzo-ambiente flex min-h-dvh flex-col">
         <ErrorAlCargar mensaje="No se pudo cargar la entrega. Revisa la conexión e intenta de nuevo." />

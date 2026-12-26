@@ -15,7 +15,7 @@ import type {
 import { instanteDePared } from "../corte-guardia";
 import { fechaEnZona, paredEnZona } from "../fechas";
 import { ahoraDelServidor } from "../reloj";
-import { sumarDias } from "./alta";
+import { diasHasta, sumarDias } from "./alta";
 import { ETIQUETA_EGRESO, ETIQUETA_MEDIO_EGRESO, textoPendiente, ETIQUETA_VIA } from "./etiquetas";
 import type { MotivoDetencion, FilaCenso, SeccionEntrega } from "./fila";
 import { type SalidaDeUnidad, horaCorta, queYDonde, fueraSinCama } from "./fuera";
@@ -93,6 +93,28 @@ export function fechasProximas(
     });
     return { valor, titulo: `${n === 0 ? "Hoy · " : n === 1 ? "Mañana · " : ""}${bonita}` };
   });
+}
+
+const NOMBRE_DIA: Readonly<Record<number, string>> = {
+  [-1]: "Mañana",
+  0: "Hoy",
+  1: "Ayer",
+  2: "Antier",
+};
+
+/** Un día (AAAA-MM-DD) en palabras: «Mañana», «Hoy», «Ayer», «Antier» o «vie 25 de dic». */
+export function diaEnPalabras(dia: string, ahora: Date, zona?: string | null): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dia)) return dia;
+  const hace = diasHasta(dia, fechaEnZona(ahora, zona));
+  return (
+    NOMBRE_DIA[hace] ??
+    new Date(`${dia}T12:00:00Z`).toLocaleDateString("es-MX", {
+      weekday: "short",
+      day: "numeric",
+      month: "short",
+      timeZone: "UTC",
+    })
+  );
 }
 
 export const HORAS_TERCER_NIVEL = ["07:00", "08:00", "09:00", "10:00", "12:00"] as const;
@@ -381,8 +403,6 @@ function diasHaciaAtras(ahora: Date, zona?: string | null): [string, string, str
   return [hoy, menos(1), menos(2)];
 }
 
-const NOMBRE_DIA = ["Hoy", "Ayer", "Antier"] as const;
-
 /**
  * Días que ofrece «Otra hora» (hasta 72 h atrás, decisión del dueño): hoy, ayer y antier, sin los
  * que terminaron antes del ingreso. Con uno solo (ingresó hoy) no se pregunta el día.
@@ -407,9 +427,23 @@ export function diasDelEgreso(
     .filter((d) => d.valor >= ingreso);
 }
 
-/** El día elegido en «Otra hora» (hoy si no se preguntó). */
-export function diaElegido(a: Respuestas, ahora: Date, zona?: string | null): string {
-  return a.hora_dia ?? fechaEnZona(ahora, zona);
+/**
+ * El día de «Otra hora». Si no se preguntó (solo podía ser hoy) y con la hora ya escrita pasó la
+ * medianoche, es el único día en que esa hora sirve; `null` si hay que preguntarlo.
+ */
+export function diaElegido(
+  a: Respuestas,
+  ahora: Date,
+  zona?: string | null,
+  ingresoEn?: string,
+): string | null {
+  if (a.hora_dia) return a.hora_dia;
+  const dias = diasDelEgreso(ahora, ingresoEn, zona);
+  if (dias.length <= 1) return fechaEnZona(ahora, zona);
+  const sirven = dias.filter(
+    (d) => !motivoHoraEgreso(horaDelDia(d.valor, a.hora_txt ?? "", zona), ahora, ingresoEn, zona),
+  );
+  return sirven.length === 1 ? sirven[0].valor : null;
 }
 
 /** «Otra hora»: el día elegido + "HH:MM" escrita (zona de la unidad) → instante; null si no es válida. */
@@ -439,10 +473,17 @@ export function motivoHoraEgreso(
 }
 
 /** Instante declarado (ISO) o null si es «Ahora» (la base pone la hora del servidor). */
-export function egresoDeclarado(a: Respuestas, ahora: Date, zona?: string | null): string | null {
+export function egresoDeclarado(
+  a: Respuestas,
+  ahora: Date,
+  zona?: string | null,
+  ingresoEn?: string,
+): string | null {
   if (!a.hora || a.hora === AHORA_EGRESO) return null;
-  if (a.hora === OTRA)
-    return horaDelDia(diaElegido(a, ahora, zona), a.hora_txt ?? "", zona)?.toISOString() ?? null;
+  if (a.hora === OTRA) {
+    const dia = diaElegido(a, ahora, zona, ingresoEn);
+    return dia ? (horaDelDia(dia, a.hora_txt ?? "", zona)?.toISOString() ?? null) : null;
+  }
   return a.hora;
 }
 
@@ -511,7 +552,7 @@ export function planEgreso(a: Respuestas, c: ContextoEgreso): PlanEgreso {
           ? valor(a, "cs")
           : undefined,
     cama: tipo === "cambio_servicio" ? camaDestinoElegida(a, c) : undefined,
-    egresoEn: egresoDeclarado(a, c.ahora ?? ahoraDelServidor(), c.zona) ?? undefined,
+    egresoEn: egresoDeclarado(a, c.ahora ?? ahoraDelServidor(), c.zona, c.ingresoEn) ?? undefined,
   };
 }
 

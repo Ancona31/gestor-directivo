@@ -9,7 +9,7 @@ import { useRouter } from "next/navigation";
 import { pantallaComentario } from "./ComentarioValoracion";
 import { SESION_VENCIDA, sesionVencida } from "./Estados";
 import { useEffect, useMemo, useReducer, useRef, useState } from "react";
-import { useReloj } from "@/componentes/censo/RelojDelHospital";
+import { useCuidarDia, useReloj } from "@/componentes/RelojDelHospital";
 import {
   AlertaEnLinea,
   Aviso,
@@ -198,6 +198,7 @@ export function EmbudoProtocolo({
     }
   }
   const reloj = useReloj();
+  const { cuidar, confirmando } = useCuidarDia();
   const [e, enviar] = useReducer(reductor, null, () => ({
     p: protocoloEnBlanco(),
     flujo: iniciarFlujo(primero),
@@ -209,7 +210,7 @@ export function EmbudoProtocolo({
   }));
   const { p, flujo } = e;
   const paso = flujo.actual;
-  const ocupado = e.ocupado || enviando;
+  const ocupado = e.ocupado || enviando || confirmando;
 
   // Borrador: uno por paciente; se retoma solo al volver a abrir su protocolo.
   useEffect(() => {
@@ -296,7 +297,14 @@ export function EmbudoProtocolo({
     enviar({ tipo: "responder", paso });
   }
 
-  async function confirmar() {
+  function confirmar() {
+    cuidar(
+      () => void mandar(),
+      (texto) => setError({ codigo: "dato", texto }),
+    );
+  }
+
+  async function mandar() {
     if (enviandoRef.current) return;
     enviandoRef.current = true;
     setEnviando(true);
@@ -814,8 +822,8 @@ export function EmbudoProtocolo({
             <BotonPie
               id="f-confirm"
               icono="cheque"
-              cargando={enviando}
-              onClick={() => void confirmar()}
+              cargando={enviando || confirmando}
+              onClick={confirmar}
             >
               {enviando ? "Guardando…" : "Guardar protocolo"}
             </BotonPie>
@@ -849,7 +857,7 @@ export function EmbudoProtocolo({
         if (flujo.historial.length === 0) setAbierto(false);
         else enviar({ tipo: "atras" });
       }}
-      alCerrar={() => !enviando && setAbierto(false)}
+      alCerrar={() => !enviando && !confirmando && setAbierto(false)}
       alCerrado={() => {
         if (window.history.length > 1 && document.referrer.startsWith(window.location.origin))
           router.back();

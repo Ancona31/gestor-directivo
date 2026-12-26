@@ -10,7 +10,7 @@ import { useRouter } from "next/navigation";
 import { SESION_VENCIDA, sesionVencida } from "./Estados";
 import { useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
 import { fechaEnZona, paredEnZona } from "@/lib/dominio/fechas";
-import { useReloj, type Reloj } from "@/componentes/censo/RelojDelHospital";
+import { useCuidarDia, useReloj, type Reloj } from "@/componentes/RelojDelHospital";
 import {
   AlertaEnLinea,
   Aviso,
@@ -353,6 +353,8 @@ export function EmbudoIngreso(props: PropsEmbudoIngreso) {
 
 function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: PropsEmbudoIngreso) {
   const reloj = useReloj();
+  const { cuidar, confirmando } = useCuidarDia();
+  const [errorHora, setErrorHora] = useState<string | null>(null);
   const router = useRouter();
   const cfg = datos.config;
   const def = useMemo(() => definicionIngreso(cfg), [cfg]);
@@ -708,7 +710,7 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
   const lectura = useLecturaDeCartilla(leer, alLeer);
 
   // ── Acciones de los pasos ──
-  const ocupado = e.ocupado || enviando;
+  const ocupado = e.ocupado || enviando || confirmando;
   /** Un toque: queda marcado, y a los 170 ms avanza solo (como iOS). */
   function elegir(
     cambio: (d: DatosEmbudoIngreso) => DatosEmbudoIngreso,
@@ -813,7 +815,7 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
 
   /** ✕, Escape o Atrás en el primer paso: se guarda el borrador (ya va guardándose) y se cierra. */
   function cerrar() {
-    if (enviando) return;
+    if (enviando || confirmando) return;
     guardarAhora();
     setAbierto(false);
   }
@@ -830,7 +832,14 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
     setTarjeta(true);
   }
 
-  async function confirmar() {
+  function confirmar() {
+    cuidar(
+      () => void mandar(),
+      (texto) => setErrorEnvio({ codigo: "dato", texto }),
+    );
+  }
+
+  async function mandar() {
     if (enviandoRef.current || !obligatoriosOk(d)) return;
     const conLabs =
       (conProtocolo(d) && d.via !== "posquirurgico" && d.labsModo === "capt") ||
@@ -942,6 +951,12 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
       setEnviando(false);
     }
   }
+
+  const avisoDeHora = errorHora ? (
+    <p role="alert" className="mx-1.5 text-pie text-rojo-texto">
+      {errorHora}
+    </p>
+  ) : null;
 
   // ── Batería de laboratorios ──
   const cambiarBateria = (c: (b: BorradorBateria) => BorradorBateria) => {
@@ -2332,6 +2347,7 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
                       </>
                     }
                   />
+                  {avisoDeHora}
                   <button
                     type="button"
                     id="o-llegada-aprox"
@@ -2367,13 +2383,18 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
             <BotonPie
               id="f-ok"
               disabled={!horaValida || faltaLugar}
-              onClick={() =>
-                listo((x) => ({
-                  ...x,
-                  esperaLlego: instanteDeHoraPasada(horaLlego, reloj.ahora(), reloj.zona),
-                  esperaAproximada: false,
-                }))
-              }
+              onClick={() => {
+                setErrorHora(null);
+                cuidar(
+                  () =>
+                    listo((x) => ({
+                      ...x,
+                      esperaLlego: instanteDeHoraPasada(horaLlego, reloj.ahora(), reloj.zona),
+                      esperaAproximada: false,
+                    })),
+                  setErrorHora,
+                );
+              }}
             >
               Continuar
             </BotonPie>
@@ -2937,10 +2958,14 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
                     descripcion={hora(iso, reloj.zona)}
                     icono="reloj"
                     color="gris"
-                    onClick={() => elegir((x) => ({ ...x, ingresoEn: iso }))}
+                    onClick={() => {
+                      setErrorHora(null);
+                      cuidar(() => elegir((x) => ({ ...x, ingresoEn: iso })), setErrorHora);
+                    }}
                   />
                 );
               })}
+              {avisoDeHora}
             </GrupoOpcionesEmbudo>
           ),
         };
@@ -3005,8 +3030,8 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
               id="f-confirm"
               icono="cheque"
               disabled={!obligatoriosOk(d)}
-              cargando={enviando}
-              onClick={() => void confirmar()}
+              cargando={enviando || confirmando}
+              onClick={confirmar}
             >
               {enviando
                 ? "Ingresando…"

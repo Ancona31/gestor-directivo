@@ -6,7 +6,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { ProveedorReloj } from "@/componentes/censo/RelojDelHospital";
+import { ProveedorReloj } from "@/componentes/RelojDelHospital";
 import { marcaDeSerie } from "@/lib/dominio/pendientes-recurrentes";
 import { formatoProcedimiento } from "@/lib/dominio/censo/diagnostico";
 import { CargandoEmbudo, ErrorAlCargar } from "@/componentes/censo/ingreso/Estados";

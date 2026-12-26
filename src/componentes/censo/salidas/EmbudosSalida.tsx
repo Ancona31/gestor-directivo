@@ -10,7 +10,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { useReloj } from "@/componentes/censo/RelojDelHospital";
+import { useReloj } from "@/componentes/RelojDelHospital";
 import { CampoEmbudo, EstadoResumen, PendientesResumen, TarjetaNota } from "@/componentes/ui";
 import {
   ETIQUETA_ESTADO,
@@ -83,6 +83,7 @@ import {
   textoConfirmarEgreso,
   textoGuardarSalida,
   textoHoraEgreso,
+  textoRespuesta,
   valor,
   type MotivoSinCirugia,
   type ContextoEgreso,
@@ -884,11 +885,12 @@ export function EmbudoTercerNivel({
                 detalle: [
                   p.nombre,
                   destinoElegido(a),
-                  `${
-                    pasosTercerNivel(a, ahora)
-                      .find((x) => x.id === "tf")
-                      ?.formato?.(a.tf ?? "", a) ?? ""
-                  } ${valor(a, "th") ?? ""}`.trim(),
+                  [
+                    ...pasos(a)
+                      .filter((x) => x.id === "tf")
+                      .map((x) => textoRespuesta(x, a)),
+                    valor(a, "th"),
+                  ].join(" "),
                 ]
                   .filter(Boolean)
                   .join(" · "),

@@ -12,7 +12,7 @@
  *   la espera).
  */
 import { useState, useTransition } from "react";
-import { useReloj } from "@/componentes/censo/RelojDelHospital";
+import { useReloj } from "@/componentes/RelojDelHospital";
 import { Boton, CampoEmbudo, EnlaceTransicion, Icono, clases } from "@/componentes/ui";
 import { DetalleEspera, SelectorLugarEspera } from "@/componentes/censo/LugarEspera";
 import {

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { ahoraDelServidor } from "@/lib/dominio/reloj";
-import { ProveedorReloj } from "@/componentes/censo/RelojDelHospital";
+import { ProveedorReloj } from "@/componentes/RelojDelHospital";
 import { Pantalla } from "@/componentes/ui";
 import { RUTA_MODO_PENDIENTES } from "@/lib/navegacion/bloques";
 import {
@@ -117,6 +117,17 @@ async function Hoy({
       .catch(() => null),
     cargarMisAsignados(),
   ]);
+  const zona = censo.ok ? censo.datos.zonaHoraria : (lectura?.zona ?? null);
+  const lista = (
+    <PendientesDeHoy
+      lectura={lectura}
+      censo={censo.ok ? censo.datos : null}
+      rol={quien.tipo ?? (quien.esJefe ? "jefe" : null)}
+      esJefe={quien.esJefe}
+      filtroPedido={filtro}
+      conModo={quien.tipo === "residente"}
+    />
+  );
   return (
     <MarcoPiso
       activo={RUTA_MODO_PENDIENTES}
@@ -127,19 +138,17 @@ async function Hoy({
         lectura?.servicio?.nombre ?? (censo.ok ? (censo.datos.servicio?.nombre ?? null) : null)
       }
     >
-      <ProveedorReloj
-        instante={censo.ok ? censo.datos.generadoEn : ahoraDelServidor().toISOString()}
-        zona={censo.ok ? censo.datos.zonaHoraria : (lectura?.zona ?? null)}
-      >
-        <PendientesDeHoy
-          lectura={lectura}
-          censo={censo.ok ? censo.datos : null}
-          rol={quien.tipo ?? (quien.esJefe ? "jefe" : null)}
-          esJefe={quien.esJefe}
-          filtroPedido={filtro}
-          conModo={quien.tipo === "residente"}
-        />
-      </ProveedorReloj>
+      {/* Si no se pudo leer nada, solo se ve el error: no hay días que decir ni que guardar. */}
+      {censo.ok || lectura ? (
+        <ProveedorReloj
+          instante={censo.ok ? censo.datos.generadoEn : ahoraDelServidor().toISOString()}
+          zona={zona}
+        >
+          {lista}
+        </ProveedorReloj>
+      ) : (
+        lista
+      )}
     </MarcoPiso>
   );
 }

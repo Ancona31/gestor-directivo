@@ -37,7 +37,7 @@ import {
   type CamaDeRegreso,
 } from "./flujo-fuera";
 import { OTRA, type Respuestas } from "./flujo-salidas";
-import { useReloj } from "@/componentes/censo/RelojDelHospital";
+import { useReloj } from "@/componentes/RelojDelHospital";
 import { noSabemos } from "@/lib/navegacion/acciones";
 
 const nuevaClave = () => crypto.randomUUID();

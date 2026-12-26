@@ -14,7 +14,7 @@
 import { useState } from "react";
 import { fechaEnZona } from "@/lib/dominio/fechas";
 import { horaEnZona } from "@/lib/dominio/pendientes-de-hoy";
-import { useReloj, type Reloj } from "@/componentes/censo/RelojDelHospital";
+import { useCuidarDia, useReloj, type Reloj } from "@/componentes/RelojDelHospital";
 import { Aviso, Boton, Esqueleto, FilaLista, Icono, Lista, Modal } from "@/componentes/ui";
 import { VisorAdjuntos } from "@/componentes/censo/VisorAdjuntos";
 import { CapturaBateria } from "@/componentes/censo/bateria/CapturaBateria";
@@ -443,6 +443,7 @@ export function CapturarLabs({
   const ampliados = estudios?.length ? [] : RENGLONES_AMPLIADOS;
   const cfg = piso.configLabs;
   const reloj = useReloj();
+  const { cuidar, confirmando } = useCuidarDia();
   const [b, setB] = useState<BorradorBateria>(bateriaEnBlanco);
   const [clave, setClave] = useState(() => crypto.randomUUID());
   const [error, setError] = useState<string | null>(null);
@@ -481,9 +482,15 @@ export function CapturarLabs({
     return ok;
   }
 
-  async function guardar() {
+  function guardar() {
     if (ocupado) return;
     setError(null);
+    // La foto que faltaba no lleva día.
+    if (guardada) void enviar();
+    else cuidar(() => void enviar(), setError);
+  }
+
+  async function enviar() {
     if (guardada) {
       setOcupado(true);
       const ok = await subirHoja(guardada, true);
@@ -573,7 +580,7 @@ export function CapturarLabs({
       <Modal
         abierto={abierto}
         alCerrar={() => {
-          if (!ocupado) alCerrar();
+          if (!ocupado && !confirmando) alCerrar();
         }}
         titulo="Capturar laboratorios"
         descripcion={
@@ -588,15 +595,15 @@ export function CapturarLabs({
         acciones={
           <>
             <Boton
-              onClick={() => void guardar()}
-              cargando={ocupado || subiendo}
+              onClick={guardar}
+              cargando={ocupado || subiendo || confirmando}
               textoCargando="Guardando…"
             >
               {guardada ? "Reintentar la foto" : "Guardar"}
             </Boton>
             <Boton
               variante="gris"
-              disabled={ocupado}
+              disabled={ocupado || confirmando}
               onClick={() => {
                 if (guardada) limpiar();
                 alCerrar();
@@ -645,7 +652,7 @@ export function CapturarLabs({
             }}
             sugerencias={sugerencias}
             ingresoEn={p.ingreso_en}
-            alTerminar={() => void guardar()}
+            alTerminar={guardar}
             error={error}
             pie={
               <FotoHoja

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { ProveedorReloj } from "@/componentes/censo/RelojDelHospital";
+import { ProveedorReloj } from "@/componentes/RelojDelHospital";
 import { Pantalla } from "@/componentes/ui";
 import { leerPendientesAntiguos, leerSuspendidasDelPiso } from "@/lib/datos/censo";
 import { armarAntiguos } from "@/lib/dominio/censo";

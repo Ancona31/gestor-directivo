@@ -13,7 +13,7 @@
  */
 import { useRouter } from "next/navigation";
 import { useCallback, useState, useTransition } from "react";
-import { useReloj } from "@/componentes/censo/RelojDelHospital";
+import { useReloj } from "@/componentes/RelojDelHospital";
 import { Boton, EnlaceTransicion, Icono, clases } from "@/componentes/ui";
 import {
   duracionCorta,

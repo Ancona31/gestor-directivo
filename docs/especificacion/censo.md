@@ -76,7 +76,12 @@ Todos opcionales, capturables al ingreso y después desde el censo, siempre con 
 | Glucosa | > 190 («descontrol metabólico, no operable»: aviso, no bloquea; 0640; corte 200 → 190 por Ángel el 9 dic, 0711). 126–190 alerta amarilla sin efecto; < 60 hipoglucemia en rojo, sin efecto en el semáforo |
 | TSH | Solo si hay enfermedad tiroidea; sin corte |
 
-**Qué día es «Hoy»** (dic 2026; vale también para egreso, salida de la unidad, espera de cama, alta y traslado): «Hoy», «Ayer», «Antier» y «Mañana» son los del hospital, con la hora del servidor y la zona de la unidad; nunca el reloj del aparato. Cambian solos a la medianoche con la pantalla abierta, y un día ya elegido no se mueve. El día de guardia sigue cambiando a las 07:00. En código: `useReloj`.
+**Qué día es «Hoy»** (dic 2026; vale también para egreso, salida de la unidad, espera de cama, alta y traslado): «Hoy», «Ayer», «Antier» y «Mañana» son los del hospital, con la hora del servidor y la zona de la unidad; nunca el reloj del aparato. Cambian solos a la medianoche con la pantalla abierta, y un día ya elegido no se mueve. El día de guardia sigue cambiando a las 07:00. En código: `useReloj` (`src/componentes/RelojDelHospital.tsx`).
+
+- **Si la hora del aparato salta** (se la mueven, o durmió) con la pantalla abierta, la app confirma la hora con el servidor antes de dejar elegir o guardar un día; también la pregunta al volver a la app. Es el mismo toque: corre solo en cuanto responde. Si al confirmar resulta que ya es otro día, no guarda y pide revisar la fecha. Cuando nada saltó no se nota.
+- **Sin conexión y con la hora en duda** no se elige ni se guarda ningún día: se dice «No se pudo confirmar la hora del hospital» y lo escrito sigue ahí. Al volver la red se confirma sola.
+- **Al pasar la medianoche con un embudo abierto**, el resumen dice el día en palabras («Ayer», «Antier» o la fecha escrita), la hora ya escrita del egreso se queda con su día (si serviría para dos días, se pregunta cuál) y «Alta para mañana» pasa a «Alta para hoy».
+- **Una pantalla sin la zona del hospital** falla a la vista en desarrollo y en pruebas. En producción se puede leer, pero no deja guardar ningún día.
 
 No se capturan INR ni TTPa. Hb posquirúrgica: < 10 solo rojo y una notificación breve; < 8 alerta "valorar transfusión". Se sugiere Hb posquirúrgica cuando el sangrado transquirúrgico fue > 100 ml.
 

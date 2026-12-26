@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { fechaEnZona } from "@/lib/dominio/fechas";
 import { horaEnZona } from "@/lib/dominio/pendientes-de-hoy";
-import { useReloj } from "@/componentes/censo/RelojDelHospital";
+import { useCuidarDia, useReloj } from "@/componentes/RelojDelHospital";
 import { Boton, Campo, clases, FilaCampos, Modal } from "@/componentes/ui";
 import type { PacienteDelCenso } from "@/lib/datos/censo";
 import {
@@ -40,6 +40,7 @@ export function EditarLab({
 }) {
   const piso = usePiso();
   const reloj = useReloj();
+  const { cuidar, confirmando } = useCuidarDia();
   const [nombre, setNombre] = useState("");
   const [valor, setValor] = useState("");
   const [unidad, setUnidad] = useState("");
@@ -83,6 +84,10 @@ export function EditarLab({
       setError("Elige la fecha de la toma");
       return;
     }
+    cuidar(enviar, setError);
+  }
+
+  function enviar() {
     const datos = {
       nombre,
       valor,
@@ -167,7 +172,9 @@ export function EditarLab({
   return (
     <Modal
       abierto={abierto}
-      alCerrar={alCerrar}
+      alCerrar={() => {
+        if (!confirmando) alCerrar();
+      }}
       titulo={
         anulando ? "Anular laboratorio" : lab ? "Corregir laboratorio" : "Agregar laboratorio"
       }
@@ -190,7 +197,11 @@ export function EditarLab({
           </>
         ) : (
           <>
-            <Boton onClick={guardar} cargando={ocupado} disabled={!nombre.trim() || !valor.trim()}>
+            <Boton
+              onClick={guardar}
+              cargando={ocupado || confirmando}
+              disabled={!nombre.trim() || !valor.trim()}
+            >
               {lab ? "Guardar corrección" : "Guardar"}
             </Boton>
             {lab ? (

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { ProveedorReloj } from "@/componentes/censo/RelojDelHospital";
+import { ProveedorReloj } from "@/componentes/RelojDelHospital";
 import { EmbudoIngreso } from "@/componentes/censo/ingreso/EmbudoIngreso";
 import { CargandoEmbudo, ErrorAlCargar } from "@/componentes/censo/ingreso/Estados";
 import { espacioIngreso } from "@/componentes/censo/ingreso/borrador-ingreso";

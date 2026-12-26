@@ -89,6 +89,17 @@ export function paredEnZona(instante: Date, zona?: string | null): string {
   return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}:${p.second}`;
 }
 
+/** ¿Es una zona IANA que este aparato conoce? (`paredEnZona`, sin ella, usa la de fábrica). */
+export function conoceZona(zona: string | null | undefined): zona is string {
+  if (!zona) return false;
+  try {
+    new Intl.DateTimeFormat("en-CA", { timeZone: zona });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Fecha de calendario (AAAA-MM-DD) de un instante en la zona de la unidad. */
 export function fechaEnZona(instante: Date, zona?: string | null): string {
   return paredEnZona(instante, zona).slice(0, 10);
