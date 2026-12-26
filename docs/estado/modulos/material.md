@@ -279,3 +279,4 @@ Palabras de Ángel, en `docs/especificacion/origen/material-de-osteosintesis.md`
 
 **Trampas:** el e2e no corre en los PR (solo de noche): probar aquí lo tocado. La 1487 lleva un conteo exacto que varios PR bajan a la vez. Revisión programada del 311 a las 23:52 UTC.
 - **PR 311 en verde y REPORTE del 106 enviado (23:14 UTC).** Falta la REVISIÓN de Quirófano.
+- **Cierre de fase 1 listo sin migración en `afcb90a7`** (43 de 43 de navegador antes del 260). Se le agrega la **1396**: `app.contrato_sigue_con` no mira `pasa_en` (repetir da por puesta una clave o grupo quitado con fecha, en `agregarGrupos` y `agregarContrato`) y el comentario de `fn_marcar_vale_impreso`. Mismo ayudante en `m2`. A Quirófano se le pidió, opcional, título y botón cuando el error trae `viejo: true` en `FormularioUrgencia` y `FormularioSolicitud`.
