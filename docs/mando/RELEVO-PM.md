@@ -10,7 +10,7 @@ Lo que solo estaba en la conversación. El estado de cada pedido está en `TABLE
 
 | PR | Migración | Falta |
 |---|---|---|
-| 263 Piso, junta el 240, 241, 242 y 248 | 1312 a 1315 | Pruebas (08bd8e15) y la comprobación corta de Quirófano (41). Archivos ya vistos. Si falla `imagenes-del-operado.spec.ts:141`, Piso repite esa parte una vez |
+| 263 Piso, junta el 240, 241, 242 y 248 | 1312 a 1315 | Solo pruebas (08bd8e15). Ya revisado; archivos vistos. Si falla `imagenes-del-operado.spec.ts:141`, Piso repite esa parte una vez |
 | 249 Base, ajuste corto | 1317 | Rendimiento comprueba el último commit (8c416468). Pruebas. Nada del detalle en GitHub |
 | 238 Material | 1318 | Rendimiento comprueba 4466d0a0: cirugía retrasada, vueltas anteriores y que conserve la regla del 249. Pruebas |
 | 244 Quirófano, enlace del día | 1319 | Rendimiento comprueba el último commit: nombres tapados a los 2 min sin red y tres detalles. Pruebas |
