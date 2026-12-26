@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Guardados de Material cuando dos personas cambian lo mismo: respuesta sí o no, pedido, respuesta del proveedor, material
 # usado, claves, empresas, sistemas, juegos, precios y contratos. Incluye reintentos y rechazos de más. En empresas y
-# contratos (1445) también: quién y cuándo, el hospital vecino y lo mismo con el interruptor apagado.
+# contratos (1344) también: quién y cuándo, el hospital vecino y lo mismo con el interruptor apagado.
 # Uso: BD_LOCAL=<base> supabase/tests/guardados_material.sh   (la base ya con migraciones)
 # Ana y Beto son residentes; hay dos cuentas de jefatura y dos personas de la misma empresa. Cada guardado es otra
 # conexión, como `authenticated` y con los argumentos que manda la pantalla. Dos unidades propias de ids al azar, que se borran

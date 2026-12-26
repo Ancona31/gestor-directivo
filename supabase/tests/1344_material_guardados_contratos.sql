@@ -1,8 +1,8 @@
--- 1445 · Los guardados de proveedores y contratos, dato por dato, con dos hospitales. Lo de dos personas a la vez está en
+-- 1344 · Los guardados de proveedores y contratos, dato por dato, con dos hospitales. Lo de dos personas a la vez está en
 -- guardados_material.sh; aquí: una sola firma, lo que no se escribe, mezclas inválidas, claves y el vecino.
 begin;
 
-create function pg_temp.k(n text) returns uuid language sql immutable as $$ select md5('1445-' || n)::uuid $$;
+create function pg_temp.k(n text) returns uuid language sql immutable as $$ select md5('1344-' || n)::uuid $$;
 create function pg_temp.soy(n text) returns void language sql as $$
   select set_config('request.jwt.claim.sub', pg_temp.k(n)::text, true),
          set_config('request.jwt.claims', format('{"session_id": "%s"}', pg_temp.k('sesion-' || n)), true) $$;

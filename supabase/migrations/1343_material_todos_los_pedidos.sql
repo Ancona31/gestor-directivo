@@ -1,4 +1,4 @@
--- 1443 · Material: ningún pedido vivo se queda sin verse, y lo elegido desde una cirugía es de ella.
+-- 1343 · Material: ningún pedido vivo se queda sin verse, y lo elegido desde una cirugía es de ella.
 --
 -- Desde la 1318 un paciente puede tener más de un pedido vivo: el de su cirugía y otro aparte, o varios que esperan.
 -- La ficha y la siguiente cirugía escogían uno (el último) y los demás no se veían en ningún lado: al cerrar la nota
@@ -12,7 +12,7 @@
 --     al cerrar, aunque se haya elegido después de salir.
 --  4. Desde una cirugía con hora de quirófano ya pasada no se resuelve el pendiente que se agregó después de esa hora:
 --     es de la siguiente (la misma regla del caso b de la 1318). Sin hora de quirófano (una urgencia) no se sabe de cuál
---     es: se resuelve como siempre y, si al cerrar resulta que se agregó después de salir, regresa (como en la 1442).
+--     es: se resuelve como siempre y, si al cerrar resulta que se agregó después de salir, regresa (como en la 1342).
 --
 -- Internas nuevas: app.material_esperan y app.material_otros. Varias unidades: todo se busca con el servicio de la fila
 -- que se procesa, que sale de la sesión. Los candados de la 1318 (app.material_tomar_paciente) no cambian.
@@ -24,7 +24,7 @@ alter table public.solicitudes_material
 create index solicitudes_material_elegida_en on public.solicitudes_material (servicio_id, elegida_en_cirugia)
   where elegida_en_cirugia is not null;
 comment on column public.solicitudes_material.elegida_en_cirugia is
-  'La cirugía desde la que se eligió o se cambió: el pedido es de ella (1443).';
+  'La cirugía desde la que se eligió o se cambió: el pedido es de ella (1343).';
 
 -- ── 1. Los que esperan a la siguiente cirugía ───────────────────────────────────────────────────
 -- Todos. No cuenta el que era para una ya hecha: se pidió antes de que saliera de quirófano y ella no tenía otro (1318).
@@ -96,7 +96,7 @@ begin
     ('app.material_destino(uuid, uuid, uuid, uuid)',
      $v$         and x.creado_en > app.material_ya_le_tocaba(c)
        order by x.creado_en desc, x.id limit 1;$v$,
-     $v$         and x.creado_en > app.material_ya_le_tocaba(c) and x.elegida_en_cirugia is distinct from c.id  -- 1443
+     $v$         and x.creado_en > app.material_ya_le_tocaba(c) and x.elegida_en_cirugia is distinct from c.id  -- 1343
        order by x.creado_en, x.id limit 1;$v$),
     ('app.material_destino(uuid, uuid, uuid, uuid)',
      $v$         and x.creado_en <= app.material_salida(c)
@@ -115,7 +115,7 @@ begin
   loop
     def := pg_get_functiondef(x.funcion::regprocedure);
     if (length(def) - length(replace(def, x.viejo, ''))) / length(x.viejo) <> 1 then
-      raise exception '% cambió: revisa 1443', x.funcion;
+      raise exception '% cambió: revisa 1343', x.funcion;
     end if;
     execute replace(def, x.viejo, x.nuevo);
   end loop;
@@ -154,9 +154,9 @@ declare
 $v$;
 begin
   if (length(def) - length(replace(def, viejo, ''))) / length(viejo) <> 1 then
-    raise exception 'app.pedido_material cambió: revisa 1443';
+    raise exception 'app.pedido_material cambió: revisa 1343';
   end if;
-  execute replace(def, viejo, viejo || $v$    -- 1443: los demás pedidos vivos del paciente. Desde una cirugía ya hecha, o a la que
+  execute replace(def, viejo, viejo || $v$    -- 1343: los demás pedidos vivos del paciente. Desde una cirugía ya hecha, o a la que
     -- ya le tocaba y tiene el suyo, no: son de otra y se ven en la ficha.
     'otros', case when p_cirugia is not null and ((d.c).estado = 'realizada' or app.material_ya_es_de_otra(d.c, d.e)) then '[]'::jsonb
                   else app.material_otros(d.c, d.e, m.id) end,
@@ -177,7 +177,7 @@ $v$, $v$  v_conservadas integer;
   v_suyo uuid;
 $v$],
     [$v$  -- La respuesta de Piso queda en «Sí» y su pendiente$v$,
-     $v$  -- 1443: desde una cirugía a la que ya le tocaba, lo agregado después de su hora es de la siguiente.
+     $v$  -- 1343: desde una cirugía a la que ya le tocaba, lo agregado después de su hora es de la siguiente.
   if p_cirugia is not null and app.material_ya_le_tocaba(d.c) is not null then
     v_corte := coalesce((app.programacion_viva_de(d.c)).inicio, v_corte);
   end if;
@@ -207,7 +207,7 @@ $v$],
        order by x.creado_en desc, x.id for update$v$]
   ] loop
     if (length(def) - length(replace(def, cambio[1], ''))) / length(cambio[1]) <> 1 then
-      raise exception 'app.fn_pedir_material cambió: revisa 1443 (%)', left(cambio[1], 60);
+      raise exception 'app.fn_pedir_material cambió: revisa 1343 (%)', left(cambio[1], 60);
     end if;
     def := replace(def, cambio[1], cambio[2]);
   end loop;
@@ -219,7 +219,7 @@ do $$
 declare
   f regprocedure := 'app.material_al_operar(public.cirugias, uuid)'::regprocedure;
   def text := pg_get_functiondef(f);
-  -- Ligarlo ya con el día de su cirugía (1441), para el que esperaba y para el que se eligió desde ella.
+  -- Ligarlo ya con el día de su cirugía (1341), para el que esperaba y para el que se eligió desde ella.
   ligar constant text := $v$      m.cirugia_id := c.id;
       q := app.material_cuando(m);
       update public.solicitud_material_pedidos x
@@ -233,11 +233,11 @@ begin
     [$v$         and p.creado_en > v_salida and p.creado_en < x.creado_en
          for update of x$v$,
      $v$         and p.creado_en > v_salida and p.creado_en < x.creado_en
-         and x.elegida_en_cirugia is distinct from c.id  -- 1443: el que se eligió desde ella no se mueve
+         and x.elegida_en_cirugia is distinct from c.id  -- 1343: el que se eligió desde ella no se mueve
          for update of x$v$],
     [$v$  if c.estado is distinct from 'realizada' or c.estancia_id is null
      or exists ($v$,
-     $v$  -- 1443: el que se eligió desde esta cirugía y seguía sin ligar es suyo, a cualquier hora y aunque le quede otra.
+     $v$  -- 1343: el que se eligió desde esta cirugía y seguía sin ligar es suyo, a cualquier hora y aunque le quede otra.
   if c.estado = 'realizada' and c.estancia_id is not null
      and not exists (select from public.solicitudes_material x
                       where x.servicio_id = c.servicio_id and x.cirugia_id = c.id and x.anulada_en is null) then
@@ -252,18 +252,18 @@ $v$ || ligar || $v$    end if;
      or exists ($v$]
   ] loop
     if (length(def) - length(replace(def, cambio[1], ''))) / length(cambio[1]) <> 1 then
-      raise exception 'app.material_al_operar cambió: revisa 1443 (%)', left(cambio[1], 60);
+      raise exception 'app.material_al_operar cambió: revisa 1343 (%)', left(cambio[1], 60);
     end if;
     def := replace(def, cambio[1], cambio[2]);
   end loop;
   if position(ligar in pg_get_functiondef(f)) = 0 then
-    raise exception 'app.material_al_operar cambió cómo liga: revisa 1443';
+    raise exception 'app.material_al_operar cambió cómo liga: revisa 1343';
   end if;
   execute def;
 end $$;
 
 -- Regresa también el que resolvió un pedido elegido desde esta cirugía, si se agregó después de que saliera: era de la
--- siguiente. Va antes que lo de la 1442 y con su propia regla: aquí nadie lo canceló, así que no importa si hay otros.
+-- siguiente. Va antes que lo de la 1342 y con su propia regla: aquí nadie lo canceló, así que no importa si hay otros.
 do $$
 declare
   f regprocedure := 'app.material_revivir(public.cirugias)'::regprocedure;
@@ -276,7 +276,7 @@ begin
 $v$, $v$  n integer;
   v_regresan uuid[];
 begin
-  if c.estado = 'realizada' and c.estancia_id is not null then  -- 1443
+  if c.estado = 'realizada' and c.estancia_id is not null then  -- 1343
     with nuevos as (
     insert into public.pendientes (unidad_id, servicio_id, estancia_id, tipo, descripcion, origen, anterior_id, datos,
                                    creado_por, del_jefe, creado_en)
@@ -305,7 +305,7 @@ begin
 $v$]
   ] loop
     if (length(def) - length(replace(def, cambio[1], ''))) / length(cambio[1]) <> 1 then
-      raise exception 'app.material_revivir cambió: revisa 1443';
+      raise exception 'app.material_revivir cambió: revisa 1343';
     end if;
     def := replace(def, cambio[1], cambio[2]);
   end loop;

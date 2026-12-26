@@ -157,6 +157,22 @@ export function CasillaHecha({ noAplica = false }: { noAplica?: boolean }) {
   );
 }
 
+/** El clip de «Agregar evidencia», igual en lo abierto y en lo hecho. */
+export function BotonEvidencia({ texto, alTocar }: { texto: string; alTocar: () => void }) {
+  return (
+    <button
+      type="button"
+      data-evidencia-ficha=""
+      aria-label={`Agregar evidencia: ${texto}`}
+      title="Agregar evidencia"
+      onClick={alTocar}
+      className="boton-resorte relative inline-flex size-9 shrink-0 items-center justify-center rounded-full text-texto-secundario after:absolute after:-inset-1 after:content-[''] active:bg-relleno"
+    >
+      <Icono nombre="clip" tamano={17} grosor={2.2} />
+    </button>
+  );
+}
+
 /** Renglón hecho (o no aplica): apagado; tocar abre su detalle. */
 export function FilaHecha({
   r,
@@ -164,9 +180,12 @@ export function FilaHecha({
   optimista = false,
   conDuracion = false,
   conMiniatura = false,
+  alAgregarEvidencia,
 }: {
   r: RenglonHistorial;
   alAbrir: () => void;
+  /** El clip, fijo: foto o nota a lo ya hecho (Ángel, 25 dic). */
+  alAgregarEvidencia?: () => void;
   /** Recién palomeado aquí: el servidor aún no responde. */
   optimista?: boolean;
   /** Muestra cuánto tardó (historial de "Otros"). */
@@ -180,6 +199,11 @@ export function FilaHecha({
     <FilaLista
       etiqueta={`Ver: ${texto}`}
       onClick={alAbrir}
+      extremo={
+        alAgregarEvidencia && !optimista && estadoRenglon(r) === "hecho" ? (
+          <BotonEvidencia texto={texto} alTocar={alAgregarEvidencia} />
+        ) : undefined
+      }
       inicio={
         <span
           className="flex items-center gap-3"
@@ -498,6 +522,7 @@ export function OtrosCompletados({
   alCerrar,
   otros,
   alElegir,
+  alAgregarEvidencia,
   paciente,
   titulo = "Otros pendientes completados",
   historial = null,
@@ -508,6 +533,8 @@ export function OtrosCompletados({
   alCerrar: () => void;
   otros: RenglonHistorial[];
   alElegir: (r: RenglonHistorial) => void;
+  /** El clip de cada renglón hecho. */
+  alAgregarEvidencia?: (r: RenglonHistorial) => void;
   paciente: string;
   titulo?: string;
   /** Con él, arriba: «Desde el último pase» (t1), con el protocolo y los demás. */
@@ -530,7 +557,14 @@ export function OtrosCompletados({
         alAbrir={() => alVerSerie(s.id)}
       />
     ) : (
-      <FilaHecha key={r.id} r={r} alAbrir={alAbrir} conDuracion conMiniatura />
+      <FilaHecha
+        key={r.id}
+        r={r}
+        alAbrir={alAbrir}
+        conDuracion
+        conMiniatura
+        alAgregarEvidencia={alAgregarEvidencia ? () => alAgregarEvidencia(r) : undefined}
+      />
     );
   };
   return (
