@@ -6,7 +6,7 @@ import { Aviso, Boton } from "@/componentes/ui";
 import { CampoPin } from "@/app/(personal)/_acceso/CampoPin";
 import { registrarPasskey, usarPasskey } from "@/lib/acceso/passkey-cliente";
 import { mensajeBloqueoPin, type BloqueoPin, type PinDeLaCuenta } from "@/lib/acceso/pin-jefe";
-import { salirJefe } from "@/lib/servidor/jefatura";
+import { salirDeLaCuenta } from "@/app/(personal)/_acceso/salir-de-la-cuenta";
 import {
   opcionesRegistroCuenta,
   opcionesVerificacionCuenta,
@@ -126,7 +126,7 @@ export function ConfirmarCuenta({
           iniciar,
           {
             nombre: "Cerrar sesión",
-            accion: salirJefe,
+            accion: salirDeLaCuenta,
             args: () => [],
             repetible: true,
             sinValor: true,
