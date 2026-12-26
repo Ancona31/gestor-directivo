@@ -152,6 +152,7 @@ export function SubirExcel({
   const [version, setVersion] = useState(contrato.version);
   const { antesDeAplicar, revisando, dialogo } = useAntesDeAplicar();
   // La misma mientras se mande lo mismo sobre lo mismo: cambiar una decisión o ver otro precio ya es otro envío.
+  // Sin el choque: elegir «Poner los del Excel» ya cambia los precios vistos, y repetir desde «Aplicar» debe ser el mismo.
   const envioHecho = useRef<ClaveDeGuardado | null>(null);
   const [resultado, setResultado] = useState<ResumenCarga | null>(null);
   const [cambios, setCambios] = useState<CambioProveedor[]>([]);
@@ -305,12 +306,11 @@ export function SubirExcel({
   function aplicarDeVerdad(
     carga: readonly [unknown, unknown, Record<string, Decision>],
     visto = precios,
-    tras: Choque | null = null,
   ) {
     iniciar(async () => {
       envioHecho.current = claveDe(
         envioHecho.current,
-        loQueSeManda([version, ...carga], visto, tras),
+        loQueSeManda([version, ...carga], visto),
         nuevaClave,
       );
       const r = await acciones
@@ -388,7 +388,7 @@ export function SubirExcel({
           if (!choco) return;
           const visto = vistoTrasChoque(precios, choco.choque);
           setPrecios(visto);
-          aplicarDeVerdad(choco.carga, visto, choco.choque);
+          aplicarDeVerdad(choco.carga, visto);
         }}
         // «No aplicar todavía» es lo mismo que la X: el cotejo y sus decisiones siguen, sin aplicar.
         alDejar={() => setChoco((x) => x && { ...x, abierto: false })}

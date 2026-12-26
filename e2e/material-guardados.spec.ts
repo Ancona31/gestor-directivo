@@ -369,11 +369,12 @@ test("pedido: la opción de una y las observaciones de otra quedan; la misma opc
 });
 
 /** El siguiente guardado llega a la base, pero su respuesta se pierde. */
-async function pierdeLaRespuesta(page: Page) {
+async function pierdeLaRespuesta(page: Page, cual?: RegExp) {
   let ya = false;
   await page.route("**/*", async (ruta) => {
     const r = ruta.request();
     if (ya || r.method() !== "POST" || !r.headers()["next-action"]) return ruta.continue();
+    if (cual && !cual.test(r.postData() ?? "")) return ruta.continue();
     ya = true;
     await ruta.fetch();
     return ruta.abort();
@@ -395,7 +396,7 @@ for (const encendida of [true, false]) {
     // Nadie lo cambió: repetir termina bien y no lo guarda dos veces.
     await abrir(canul);
     await unaMas(canul, TORNILLO);
-    await pierdeLaRespuesta(canul);
+    await pierdeLaRespuesta(canul, /renglones/);
     await guardar(canul);
     await sinConexion(canul);
     expect(pedido()).toBe("1|4|Lo primero");
@@ -405,7 +406,7 @@ for (const encendida of [true, false]) {
 
     await abrir(canul);
     await unaMas(canul, TORNILLO);
-    await pierdeLaRespuesta(canul);
+    await pierdeLaRespuesta(canul, /renglones/);
     await guardar(canul);
     await sinConexion(canul);
     expect(pedido()).toBe("1|5|Lo primero");
@@ -548,3 +549,262 @@ test("sistemas: cada quien agrega una pieza y quedan las dos; la misma pieza avi
   await guardado(otra);
   expect(piezas()).toBe(`${DCP} opcional,${CORTICAL} opcional`);
 });
+
+test("juego: el nombre que cambió otra persona avisa; la pieza que agregó una se queda", async ({
+  browser,
+}) => {
+  const { e, canul, otra } = await dosJefes(browser);
+  const DCP = "060.725.1642";
+  const [id, nombre] = psql(`select concat_ws('~', id, nombre) from public.juegos_material
+                              where servicio_id = '${uuid(e.servicioId)}' and activo order by nombre limit 1`).split(
+    "~",
+  );
+  const juego = () =>
+    psql(`select j.nombre || '|' || (exists (select from public.juego_claves k
+                                              where k.juego_id = j.id and k.clave = '${DCP}' and k.activo))
+            from public.juegos_material j where j.id = '${uuid(id)}'`);
+  const abrir = async (page: Page) => {
+    await page.goto("/configuracion/material/sistemas");
+    const juegos = page.getByRole("list", { name: "Juegos completos" });
+    const region = juegos.getByRole("button", { name: /^Juegos completos/ });
+    await esperarHidratacion(region);
+    await region.click();
+    await juegos.getByRole("button", { name: nombre }).click();
+    await expect(page.getByLabel("Nombre del juego")).toHaveValue(nombre, { timeout: 20_000 });
+  };
+  const guardar = (page: Page) =>
+    page.getByRole("button", { name: "Guardar", exact: true }).click();
+  await abrir(canul);
+  await abrir(otra);
+  await canul.getByLabel("Nombre del juego").fill("Tornillos de Canul");
+  await guardar(canul);
+  await expect(canul.getByText("«Tornillos de Canul» quedó guardado.")).toBeVisible({
+    timeout: 20_000,
+  });
+  await otra.getByLabel("Nombre del juego").fill("Tornillos de la otra");
+  await otra.getByLabel("Buscar una pieza para el juego").fill(DCP);
+  await otra
+    .getByRole("listitem")
+    .filter({ hasText: DCP })
+    .last()
+    .getByRole("button", { name: /^Agregar / })
+    .click({ timeout: 20_000 });
+  await guardar(otra);
+  await avisa(otra, "El nombre ya cambió", "Canul");
+  expect(juego()).toBe("Tornillos de Canul|false");
+  await elegir(otra, "Dejar Tornillos de Canul");
+  await expect(aviso(otra)).toHaveCount(0);
+  await expect(otra.getByLabel("Nombre del juego")).toHaveValue("Tornillos de Canul");
+  await guardar(otra);
+  await expect(otra.getByText("«Tornillos de Canul» quedó guardado.")).toBeVisible({
+    timeout: 20_000,
+  });
+  expect(juego()).toBe("Tornillos de Canul|true");
+});
+
+test("clave: el nombre corto y «es la misma pieza» que ya decidió otra persona avisan", async ({
+  browser,
+}) => {
+  const { e, canul, otra } = await dosJefes(browser);
+  const [UNA, DOS] = ["060.725.1642", "060.899.0305"];
+  const nombre = () =>
+    psql(`select nombre_corto from public.claves_material
+           where servicio_id = '${uuid(e.servicioId)}' and clave = '${UNA}'`);
+  const veredicto = () =>
+    psql(`select coalesce(string_agg(veredicto::text, ','), '-') from public.claves_equivalentes
+           where servicio_id = '${uuid(e.servicioId)}'`);
+  const campo = (page: Page) => page.getByRole("textbox", { name: "Nombre corto", exact: true });
+  const abrir = async (page: Page) => {
+    await page.goto(`/configuracion/material/claves?clave=${UNA}`);
+    await expect(campo(page)).toBeVisible({ timeout: 20_000 });
+    await esperarHidratacion(campo(page));
+  };
+  const nombrar = async (page: Page, como: string) => {
+    await campo(page).fill(como);
+    await campo(page).press("Enter");
+  };
+  const igualar = async (page: Page) => {
+    await page.getByRole("button", { name: "Agregar una clave que es la misma pieza" }).click();
+    await page.getByLabel("Buscar la otra clave").fill(DOS);
+    await page
+      .getByRole("button", { name: new RegExp(`${DOS}: es la misma pieza`) })
+      .click({ timeout: 20_000 });
+  };
+  const antes = veredicto();
+  await abrir(canul);
+  await abrir(otra);
+  await nombrar(canul, "Placa de Canul");
+  await expect(canul.getByText("Nombre corto guardado: «Placa de Canul».")).toBeVisible({
+    timeout: 20_000,
+  });
+  await nombrar(otra, "Placa de la otra");
+  await avisa(otra, "El nombre corto ya cambió", "Canul");
+  expect(nombre()).toBe("Placa de Canul");
+  await elegir(otra, "Dejar Placa de Canul");
+  await expect(aviso(otra)).toHaveCount(0);
+  await expect(campo(otra)).toHaveValue("Placa de Canul");
+
+  await abrir(otra);
+  await igualar(canul);
+  await expect(canul.getByText(/^Es la misma pieza que «/)).toBeVisible({ timeout: 20_000 });
+  const juntas = veredicto();
+  expect(juntas).not.toBe(antes);
+  await canul.getByRole("button", { name: /^Quitar: .* no es la misma pieza$/ }).click();
+  await expect(canul.getByText(/^Ya no se toma como la misma pieza/)).toBeVisible({
+    timeout: 20_000,
+  });
+  const separadas = veredicto();
+  await igualar(otra);
+  await avisa(otra, "Alguien ya lo decidió", "Canul");
+  expect(veredicto()).toBe(separadas);
+  await elegir(otra, "Dejarlo así");
+  await expect(aviso(otra)).toHaveCount(0);
+  expect(veredicto()).toBe(separadas);
+});
+
+/** La respuesta de «Aplicar» se pierde; antes, el ensayo de los pedidos que cambian sí contesta. */
+const pierdeAlAplicar = (page: Page) =>
+  pierdeLaRespuesta(page, new RegExp(`"${PLACA}\\":\\d+|"${PLACA}":\\d+`));
+
+for (const encendida of [true, false]) {
+  const caso = encendida ? "encendida" : "apagada";
+  test(`Excel, ${caso}: no pisa en silencio un precio puesto después, ni al repetir`, async ({
+    browser,
+  }) => {
+    const { e, canul } = await dosJefes(browser);
+    interruptor(e.servicioId, encendida);
+    const jefe = await clienteJefe(e.j);
+    await sembrarContratoDhs(e, jefe);
+    const fila = () =>
+      psql(`select concat_ws('|', id, version, coalesce(precio_unitario::float::text, '-')) from public.contrato_claves
+             where servicio_id = '${uuid(e.servicioId)}' and clave = '${PLACA}' and activo`).split(
+        "|",
+      );
+    const poner = async (precio: number) => {
+      const [id, version] = fila();
+      const { error } = await jefe.schema("app").rpc("fn_poner_precio_contrato", {
+        p_fila: id,
+        p_precio: precio,
+        p_version: Number(version),
+      } as never);
+      expect(error).toBeNull();
+    };
+    const cargas = () =>
+      psql(
+        `select count(*) from public.importaciones_contrato where servicio_id = '${uuid(e.servicioId)}'`,
+      );
+    await poner(100);
+    const descripcion = psql(
+      `select descripcion_completa from public.claves_material_nacional where clave = '${PLACA}'`,
+    );
+    // El lector de Excel se baja de su CDN: aquí, uno que contesta este libro.
+    await canul.addInitScript(
+      ([clave, texto]) => {
+        const celdas = [
+          ["SISTEMA", "CLAVE", "DESCRIPCIÓN", "PRECIO UNITARIO"],
+          ["Cadera", clave, texto, 180],
+        ];
+        const hoja: Record<string, unknown> = { "!ref": "A1:D2" };
+        celdas.forEach((f, r) => f.forEach((v, c) => (hoja["ABCD"[c] + (r + 1)] = { v })));
+        Object.assign(window, {
+          XLSX: { read: () => ({ SheetNames: ["Anexo"], Sheets: { Anexo: hoja } }) },
+        });
+      },
+      [PLACA, descripcion] as const,
+    );
+    await canul.goto("/configuracion/material/proveedores");
+    const empresa = canul
+      .getByRole("list", { name: "Proveedores" })
+      .getByRole("button", { name: /Ortopédica Ejemplo del Norte/ });
+    await esperarHidratacion(empresa);
+    await empresa.click();
+    await canul.getByRole("button", { name: "Subir su Excel" }).first().click({ timeout: 20_000 });
+    await canul.getByLabel("Excel del contrato").setInputFiles({
+      name: "precios.xlsx",
+      mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      buffer: Buffer.from("de prueba"),
+    });
+    await canul.getByRole("button", { name: "Siguiente" }).click();
+    await canul.getByRole("button", { name: "Así está bien" }).click();
+    const aplicar = canul.getByRole("button", { name: "Aplicar", exact: true });
+    await expect(aplicar).toBeEnabled({ timeout: 20_000 });
+
+    if (encendida) {
+      await poner(250);
+      await aplicar.click();
+      await expect(aviso(canul).getByRole("heading", { name: "Cambiaron un precio" })).toBeVisible({
+        timeout: 20_000,
+      });
+      await expect(renglon(canul, "ahora")).toContainText("250");
+      await expect(renglon(canul, "tuyo")).toContainText("180");
+      expect(fila()[2]).toBe("250");
+      await elegir(canul, "No aplicar todavía");
+      await expect(aviso(canul)).toHaveCount(0);
+      expect(cargas()).toBe("0");
+      await aplicar.click();
+      await expect(aviso(canul)).toBeVisible({ timeout: 20_000 });
+      await pierdeAlAplicar(canul);
+      await elegir(canul, "Poner los del Excel");
+    } else {
+      await pierdeAlAplicar(canul);
+      await aplicar.click();
+    }
+    // Se aplicó, pero la respuesta se perdió; otra persona cambia el precio y se repite.
+    await expect.poll(cargas, { timeout: 20_000 }).toBe("1");
+    expect(fila()[2]).toBe("180");
+    await expect(canul.getByText("No se aplicó").first()).toBeVisible({ timeout: 20_000 });
+    await poner(320);
+    await expect(aviso(canul)).toHaveCount(0);
+    await aplicar.click();
+    await expect(canul.getByText(/Este contrato cambió después de que se aplicó/)).toBeVisible({
+      timeout: 20_000,
+    });
+    expect(fila()[2]).toBe("320");
+    expect(cargas()).toBe("1");
+  });
+
+  test(`pedido en texto, ${caso}: lo que otra persona ya completó no se pisa`, async ({
+    browser,
+  }) => {
+    const { e, canul, otra } = await dosJefes(browser);
+    interruptor(e.servicioId, encendida);
+    psql(`insert into public.solicitudes_material (unidad_id, servicio_id, origen, cirugia_id, nombre)
+          values ('${uuid(e.unidadId)}', '${uuid(e.servicioId)}', 'externa', '${uuid(e.cx.ana)}', 'DHS escrito')`);
+    const { pedido, unaMas } = delPedido(e);
+    const abrir = async (page: Page) => {
+      await page.goto(`/quirofano?vista=dia&fecha=${e.dia(0)}`);
+      const chip = page.locator(`[data-ms-chip="${e.prog.ana}"]`).filter({ visible: true }).first();
+      await esperarHidratacion(chip);
+      await chip.click();
+      await page.getByRole("button", { name: "Completar pedido" }).click({ timeout: 20_000 });
+      const panel = panelDeMaterial(page);
+      await panel.getByLabel("Buscar sistema").fill("DHS");
+      await panel.locator('[data-sistema="DHS"]').first().click();
+      await expect(panel.locator("[data-editor-opcion]")).toBeVisible();
+    };
+    const guardar = (page: Page) =>
+      panelDeMaterial(page).getByRole("button", { name: "Guardar material", exact: true }).click();
+    await abrir(canul);
+    await abrir(otra);
+    await unaMas(canul, PLACA);
+    await panelDeMaterial(canul).getByLabel("Observaciones").fill("De Canul");
+    await guardar(canul);
+    await terminarSinImprimir(canul);
+    const deCanul = pedido();
+    expect(deCanul).toContain("De Canul");
+    await unaMas(otra, PLACA);
+    await unaMas(otra, PLACA);
+    await guardar(otra);
+    if (encendida) {
+      await avisa(otra, "El pedido ya cambió", "Canul");
+      expect(pedido()).toBe(deCanul);
+      await elegir(otra, "Dejar el de ahora");
+      await expect(aviso(otra)).toHaveCount(0);
+    } else
+      await expect(panelDeMaterial(otra).getByRole("alert")).toContainText(
+        "Alguien cambió este pedido",
+        { timeout: 20_000 },
+      );
+    expect(pedido()).toBe(deCanul);
+  });
+}
