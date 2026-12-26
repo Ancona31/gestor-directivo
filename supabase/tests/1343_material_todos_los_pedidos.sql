@@ -181,6 +181,14 @@ language sql security definer as $$
     from public.cirugias c join public.servicios_hospital x on x.servicio_argus_id = c.servicio_id and x.quitado_en is null
    where c.id = pg_temp.k(cx)
 $$;
+-- Su día, tantos antes de hoy en la hora de su hospital.
+create or replace function pg_temp.otro_dia(cx text, p_hace integer) returns void
+language plpgsql security definer as $$
+begin
+  set local session_replication_role = replica;
+  update public.programaciones_quirofano set fecha = app.hoy_del_servicio(servicio_id) - p_hace, espacio = null where cirugia_id = pg_temp.k(cx);
+  set local session_replication_role = origin;
+end $$;
 create or replace function pg_temp.poner_estado(cx text, p_estado text) returns void
 language sql security definer as $$ update public.cirugias set estado = p_estado::public.estado_cirugia where id = pg_temp.k(cx) $$;
 create or replace function pg_temp.reprogramar(cx text) returns void
@@ -639,6 +647,20 @@ begin
         perform pg_temp.revisa(pg_temp.lo_pedido(pg_temp.k('m2_' || n)) = 'confirmado confirmada pendiente - sin_dia suelto', 'aparte: ' || pg_temp.lo_pedido(pg_temp.k('m2_' || n)));
         perform pg_temp.leen(n, 'confirmado', 'aparte');
       end if;
+    end loop;
+
+    -- «Es para hoy» solo si es hoy: ayer y anteayer ya no, aunque siga sin pedirse confirmación.
+    perform pg_temp.como(r);
+    perform pg_temp.ingresar('dia' || u, '9100000' || u || '60');
+    perform pg_temp.programar('dia' || u, 'cx_dia' || u);
+    perform pg_temp.con_hora('cx_dia' || u, interval '1 minute');
+    perform pg_temp.pedir('dia' || u);
+    foreach v_minuto in array array[0, 1, 2, -1] loop
+      perform pg_temp.otro_dia('cx_dia' || u, v_minuto);
+      foreach v_ve in array array[pg_temp.ver('dia' || u), app.pedido_material(pg_temp.k('cx_dia' || u), null)] loop
+        perform pg_temp.revisa((v_ve ->> 'para_hoy')::boolean = (v_minuto = 0) and (v_ve ->> 'sin_confirmar')::boolean = (v_minuto >= 0),
+          format('hace %s días: para_hoy %s, sin_confirmar %s', v_minuto, v_ve ->> 'para_hoy', v_ve ->> 'sin_confirmar'));
+      end loop;
     end loop;
 
     -- La vecina no ve ni toca nada.

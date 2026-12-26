@@ -13,6 +13,7 @@
 --  4. Desde una cirugía con hora de quirófano ya pasada no se resuelve el pendiente que se agregó después de esa hora:
 --     es de la siguiente (la misma regla del caso b de la 1318). Sin hora de quirófano (una urgencia) no se sabe de cuál
 --     es: se resuelve como siempre y, si al cerrar resulta que se agregó después de salir, regresa (como en la 1342).
+--  5. app.pedido_material trae `para_hoy`: si la cirugía es hoy, y no un día que ya pasó.
 --
 -- Internas nuevas: app.material_esperan y app.material_otros. Varias unidades: todo se busca con el servicio de la fila
 -- que se procesa, que sale de la sesión. Los candados de la 1318 (app.material_tomar_paciente) no cambian.
@@ -160,6 +161,9 @@ begin
     -- ya le tocaba y tiene el suyo, no: son de otra y se ven en la ficha.
     'otros', case when p_cirugia is not null and ((d.c).estado = 'realizada' or app.material_ya_es_de_otra(d.c, d.e)) then '[]'::jsonb
                   else app.material_otros(d.c, d.e, m.id) end,
+    -- 1343: «sin_confirmar» también vale si su día ya pasó; así la tarjeta solo dice «Es para hoy» cuando es hoy.
+    'para_hoy', coalesce((app.programacion_viva_de(d.c)).fecha, (app.cirugia_urgencia_de(d.c)).guardia,
+                         app.hoy_del_servicio(v_servicio)) = app.hoy_del_servicio(v_servicio),
 $v$);
 end $$;
 
