@@ -14,6 +14,7 @@ import { codigoDeSqlstate } from "@/lib/datos/errores";
 import { congelar, type Choque, type Visto } from "@/lib/dominio/guardado";
 import { comparable, limpiarTexto } from "./claves";
 import { medidaConUnidad } from "./rangos";
+import { conLoDeAhora, conLoVistoAntes } from "./tras-rechazo";
 
 export const NOMBRE_SISTEMA_MIN = 2;
 export const NOMBRE_SISTEMA_MAX = 40;
@@ -394,6 +395,8 @@ export interface BorradorSistema {
   renglones: RenglonBorrador[];
   /** El sistema como estaba al empezar a editarlo; sin él, es nuevo. */
   visto?: Visto<VistoSistema>;
+  /** Lo que se mandó y se rechazó sin decir qué cambió: al llegar lo de ahora se junta (sistemaTrasRechazo). */
+  mandado?: BorradorSistema;
 }
 
 /** Un renglón como lo guarda la base (p_renglones de app.fn_guardar_sistema_material). */
@@ -762,6 +765,121 @@ export function dejarEnSistema(b: BorradorSistema, choque: Choque): BorradorSist
     else if (dato === "cie9") s.cie9 = lista(ahora);
   }
   return s;
+}
+
+/**
+ * Se rechazó sin decir qué cambió (protección apagada): queda lo que hay ahora, más lo que se agregó y menos lo que se quitó aquí.
+ * Donde los dos tocaron el mismo dato o la misma pieza se enseña lo de ahora, salvo que se haya escrito después de mandarlo: eso
+ * se queda, con lo que se vio entonces, y al guardarlo no pisa lo que no se ha visto.
+ */
+export function sistemaTrasRechazo(b: BorradorSistema, ahora: DetalleSistema): BorradorSistema {
+  const { mandado = b, ...mio } = b;
+  if (!b.visto) return mio;
+  const visto = b.visto;
+  const hay = vistoDeSistema(ahora);
+  const textos = (x: { nombre: string; region: string; para: string | null }) => ({
+    nombre: x.nombre,
+    region: x.region,
+    para: x.para ?? "",
+  });
+  const t = conLoDeAhora(textos(b), textos(visto), textos(hay), textos(mandado));
+
+  // Cada pieza es un dato; si va en varias medidas, cada medida.
+  const suyas = renglonesParaGuardar(b);
+  const mandadas = renglonesParaGuardar(mandado);
+  const varias = new Set(
+    [visto.renglones, hay.renglones, suyas, mandadas].flatMap((l) => {
+      const bases = l.map((r) => deBase(r).base);
+      return bases.filter((x, i) => bases.indexOf(x) !== i);
+    }),
+  );
+  const dato = (p: { base: string; medida: string | null }) =>
+    varias.has(p.base) ? `${p.base}|${medidaComparable(p.medida)}` : p.base;
+  const porDato = (l: readonly RenglonDeBase[]) => new Map(l.map((r) => [dato(deBase(r)), r]));
+  const [vistas, deAhora, encendidas, enviadas] = [
+    porDato(visto.renglones),
+    porDato(hay.renglones),
+    porDato(suyas),
+    porDato(mandadas),
+  ];
+  const firma = (r: RenglonDeBase | undefined) => (r ? JSON.stringify(r) : "");
+  /** ¿Queda como está aquí? Lo visto, entonces, sigue siendo lo de antes si lo de ahora no se ha enseñado. */
+  const seQueda = (k: string): "igual" | "despues" | null => {
+    const [v, a, m] = [vistas, deAhora, encendidas].map((x) => firma(x.get(k)));
+    if (a === v || a === m) return "igual";
+    return m !== v && m !== firma(enviadas.get(k)) ? "despues" : null;
+  };
+  const suyo = (k: string) => {
+    const iguales = b.renglones.filter((r) => dato(deBorrador(r)) === k);
+    return iguales.find((r) => r.encendido) ?? iguales[0];
+  };
+
+  const s: BorradorSistema = {
+    ...mio,
+    ...t.datos,
+    version: ahora.version,
+    cie9: [
+      ...hay.cie9.filter((x) => b.cie9.includes(x) || !visto.cie9.includes(x)),
+      ...b.cie9.filter((x) => !visto.cie9.includes(x) && !hay.cie9.includes(x)),
+    ],
+    renglones: [],
+  };
+  const vistos: RenglonDeBase[] = [];
+  ahora.renglones.forEach((r, i) => {
+    const k = dato(deBase(hay.renglones[i]));
+    const m = suyo(k);
+    const queda = seQueda(k);
+    if (queda && m) s.renglones.push({ ...m, agregado: false });
+    if (!queda)
+      s.renglones.push({
+        ...r,
+        uid: m?.uid ?? uidNuevo({ ...b, renglones: [...b.renglones, ...s.renglones] }),
+        encendido: true,
+      });
+    const loVisto = queda === "despues" ? vistas.get(k) : hay.renglones[i];
+    if (loVisto) vistos.push(loVisto);
+  });
+  // Lo que ya no está ahora: lo que se agregó aquí se queda en su lugar; lo que quitó la otra persona se va.
+  b.renglones.forEach((r, i) => {
+    const k = dato(deBorrador(r));
+    if (deAhora.has(k)) return;
+    const v = vistas.get(k);
+    if (v && seQueda(k) !== "despues") return;
+    if (v) vistos.push(v);
+    const alFinal = b.renglones.slice(i).every((x) => !deAhora.has(dato(deBorrador(x))));
+    const antes = s.renglones.findIndex((x) => x.uid === b.renglones[i - 1]?.uid);
+    s.renglones.splice(alFinal ? s.renglones.length : antes + 1, 0, r);
+  });
+  s.visto = congelar({
+    ...conLoVistoAntes<VistoSistema>(hay, visto as VistoSistema, t.despues),
+    renglones: vistos,
+  });
+  return s;
+}
+
+/** Igual, en un juego: su nombre y sus piezas. */
+export function juegoTrasRechazo(
+  mio: { nombre: string; claves: readonly ClaveDeJuego[] },
+  visto: VistoJuego,
+  ahora: JuegoMaterial,
+  mandado: string = mio.nombre,
+): { nombre: string; claves: ClaveDeJuego[]; visto: VistoJuego } {
+  const hay = vistoDeJuego(ahora);
+  const n = conLoDeAhora(
+    { nombre: mio.nombre },
+    { nombre: visto.nombre },
+    { nombre: hay.nombre },
+    { nombre: mandado },
+  );
+  const puesta = (c: string) => mio.claves.some((x) => x.clave === c);
+  return {
+    nombre: n.datos.nombre,
+    claves: [
+      ...ahora.claves.filter((c) => puesta(c.clave) || !visto.claves.includes(c.clave)),
+      ...mio.claves.filter((c) => !visto.claves.includes(c.clave) && !hay.claves.includes(c.clave)),
+    ],
+    visto: conLoVistoAntes(hay, visto, n.despues),
+  };
 }
 
 /** Tras el choque en un juego: el nombre y el orden de sus piezas. */

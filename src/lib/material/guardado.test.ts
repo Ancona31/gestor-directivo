@@ -45,9 +45,9 @@ describe("se rechazó sin decir qué cambió (protección apagada)", () => {
   it("se enseña lo que cambió otra persona, aunque se haya escrito ahí; lo demás escrito se queda", () => {
     const vio = { nombre: "Ficticia", contacto: null, telefono: null, correo: null };
     const escrito = { nombre: "Ficticia", contacto: "Mío", telefono: "333", correo: "" };
-    expect(empresaTrasRechazo(escrito, vio, { ...vio, telefono: "444", correo: "a@b.mx" })).toEqual(
-      { nombre: "Ficticia", contacto: "Mío", telefono: "444", correo: "a@b.mx" },
-    );
+    expect(
+      empresaTrasRechazo(escrito, vio, { ...vio, telefono: "444", correo: "a@b.mx" }).datos,
+    ).toEqual({ nombre: "Ficticia", contacto: "Mío", telefono: "444", correo: "a@b.mx" });
     const contrato = {
       numero: "LP-1",
       anio: 2026,
@@ -62,7 +62,7 @@ describe("se rechazó sin decir qué cambió (protección apagada)", () => {
         { ...formaDeContrato(contrato), partida: "Mía", montoMaximo: "5" },
         contrato,
         { ...contrato, partida: "Partida 9" },
-      ),
+      ).datos,
     ).toEqual({ ...formaDeContrato(contrato), partida: "Partida 9", montoMaximo: "5" });
   });
 });

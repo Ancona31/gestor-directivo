@@ -11,15 +11,27 @@ import {
   Insignia,
   Selector,
 } from "@/componentes/ui";
+import { ChoqueDeMaterial } from "@/componentes/material";
+import {
+  claveDe,
+  congelar,
+  vistoTrasChoque,
+  type Choque,
+  type ClaveDeGuardado,
+  type Visto,
+} from "@/lib/dominio/guardado";
+import type { ChoqueEscrito } from "@/lib/material/pedido";
 import type { CambioProveedor } from "@/lib/material/cambios";
 import { formatoPesos, plural } from "@/lib/material/contratos";
 import {
   cajaSiguiente,
+  choqueDePrecios,
   corta,
   decisionesParaEnviar,
   pendientes,
   type Decision,
   type ElementoCotejo,
+  type PreciosVistos,
   type ResumenCarga,
   type TipoCotejo,
 } from "@/lib/material/cotejo";
@@ -41,6 +53,7 @@ import {
   type Lectura,
   type LibroLeido,
 } from "@/lib/material/excel";
+import { loQueSeManda } from "@/lib/material/repetir";
 import { leerArchivoExcel } from "@/lib/material/sheetjs";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { fichaDeClave } from "../acciones";
@@ -138,13 +151,23 @@ export function SubirExcel({
   const [aviso, setAviso] = useState<string | null>(null);
   const [version, setVersion] = useState(contrato.version);
   const { antesDeAplicar, revisando, dialogo } = useAntesDeAplicar();
-  const [idempotencia, setIdempotencia] = useState(nuevaClave);
+  // La misma mientras se mande lo mismo sobre lo mismo: cambiar una decisión o ver otro precio ya es otro envío.
+  // Sin el choque: elegir «Poner los del Excel» ya cambia los precios vistos, y repetir desde «Aplicar» debe ser el mismo.
+  const envioHecho = useRef<ClaveDeGuardado | null>(null);
   const [resultado, setResultado] = useState<ResumenCarga | null>(null);
   const [cambios, setCambios] = useState<CambioProveedor[]>([]);
   const [cambio, setCambio] = useState(false);
   const [ocupado, iniciar] = useTransition();
   const [actualizando, iniciarActualizar] = useTransition();
   const turno = useRef(0);
+  // Los precios al cotejar: aunque cada decisión vuelva a cotejar, estos no cambian hasta que se avise.
+  const [precios, setPrecios] = useState<Visto<PreciosVistos>>(() => congelar({}));
+  const [choco, setChoco] = useState<{
+    choque: Choque;
+    escrito: ChoqueEscrito;
+    carga: readonly [unknown, unknown, Record<string, Decision>];
+    abierto: boolean;
+  } | null>(null);
 
   useEffect(() => {
     let vigente = true;
@@ -201,7 +224,10 @@ export function SubirExcel({
   }
 
   /** Coteja en la base con las decisiones dadas; reemplaza la lista. */
-  function cotejar(dec: Record<string, Decision>, alListo?: (l: ElementoCotejo[]) => void) {
+  function cotejar(
+    dec: Record<string, Decision>,
+    alListo?: (l: ElementoCotejo[], precios: PreciosVistos) => void,
+  ) {
     const n = ++turno.current;
     return acciones
       .cotejarExcel(contrato.id, envio, dec)
@@ -209,8 +235,8 @@ export function SubirExcel({
       .then((r) => {
         if (n !== turno.current) return;
         if (!r.ok) return setError(r.error);
-        setElementos(r.valor);
-        alListo?.(r.valor);
+        setElementos(r.valor.elementos);
+        alListo?.(r.valor.elementos, r.valor.precios);
       });
   }
 
@@ -228,9 +254,9 @@ export function SubirExcel({
       return setError("El Excel es demasiado grande para mandarlo de una vez; súbelo por partes.");
     setError(null);
     iniciar(async () => {
-      await cotejar(decisiones, (l) => {
+      await cotejar(decisiones, (l, vistos) => {
+        setPrecios(congelar(vistos));
         setCaja(cajaSiguiente(l, null));
-        setIdempotencia(nuevaClave());
         irA("cotejo");
       });
     });
@@ -277,11 +303,25 @@ export function SubirExcel({
     );
   }
 
-  function aplicarDeVerdad(carga: readonly [unknown, unknown, Record<string, Decision>]) {
+  function aplicarDeVerdad(
+    carga: readonly [unknown, unknown, Record<string, Decision>],
+    visto = precios,
+  ) {
     iniciar(async () => {
+      envioHecho.current = claveDe(
+        envioHecho.current,
+        loQueSeManda([version, ...carga], visto),
+        nuevaClave,
+      );
       const r = await acciones
-        .aplicarExcel(contrato.id, version, idempotencia, ...carga)
+        .aplicarExcel(contrato.id, version, envioHecho.current.clave, ...carga, visto)
         .catch(siFallaLaAccion(SIN_CONEXION));
+      const choque = !r.ok && "choque" in r && r.choque;
+      if (choque) {
+        const escrito = choqueDePrecios(elementos ?? [], choque);
+        return setChoco({ choque, escrito, carga, abierto: true });
+      }
+      setChoco((x) => x && { ...x, abierto: false });
       if (!r.ok) {
         setError(r.error);
         await cotejar(carga[2]);
@@ -303,11 +343,13 @@ export function SubirExcel({
         .catch(siFallaLaAccion(SIN_CONEXION));
       if (!r.ok) return setError(r.error);
       setVersion(r.valor);
-      setIdempotencia(nuevaClave());
+      envioHecho.current = null;
       setResultado(null);
       setCambios([]);
       setAviso("Se deshizo: el contrato quedó como antes.");
-      await cotejar(decisionesParaEnviar(decisiones, elementos ?? []));
+      await cotejar(decisionesParaEnviar(decisiones, elementos ?? []), (_, vistos) =>
+        setPrecios(congelar(vistos)),
+      );
       irA("cotejo");
     });
   }
@@ -337,6 +379,21 @@ export function SubirExcel({
       </button>
       <h2 className="sr-only">Subir su Excel</h2>
       {dialogo}
+      <ChoqueDeMaterial
+        escrito={choco?.escrito ?? null}
+        abierto={choco?.abierto ?? false}
+        descripcion={`Contrato ${contrato.numero} · ${empresa}`}
+        guardando={ocupado}
+        alPoner={() => {
+          if (!choco) return;
+          const visto = vistoTrasChoque(precios, choco.choque);
+          setPrecios(visto);
+          aplicarDeVerdad(choco.carga, visto);
+        }}
+        // «No aplicar todavía» es lo mismo que la X: el cotejo y sus decisiones siguen, sin aplicar.
+        alDejar={() => setChoco((x) => x && { ...x, abierto: false })}
+        alCerrar={() => setChoco((x) => x && { ...x, abierto: false })}
+      />
       <p className="-mt-2 px-1 text-subencabezado text-texto-secundario [overflow-wrap:anywhere]">
         Contrato {contrato.anio} · {contrato.numero}
       </p>
@@ -903,7 +960,7 @@ function proponerEnHoja(libro: LibroLeido, hoja: number): Lectura {
 // ── 4. Listo ─────────────────────────────────────────────────────────────────────────────────────
 const SISTEMAS_A_LA_VISTA = 6;
 
-function PasoListo({
+export function PasoListo({
   r,
   cambios,
   hoy,
@@ -939,17 +996,21 @@ function PasoListo({
             · {plural(r.discrepancias, "discrepancia resuelta", "discrepancias resueltas")}
           </span>
           <br />
-          <span className="text-texto-secundario">Se puede deshacer.</span>
+          <span className="text-texto-secundario">
+            {r.cambio ? "Se puede deshacer." : "El contrato ya estaba así."}
+          </span>
         </span>
-        <Boton
-          variante="gris"
-          icono="deshacer"
-          onClick={alDeshacer}
-          cargando={ocupado}
-          textoCargando="Deshaciendo…"
-        >
-          Deshacer
-        </Boton>
+        {r.cambio ? (
+          <Boton
+            variante="gris"
+            icono="deshacer"
+            onClick={alDeshacer}
+            cargando={ocupado}
+            textoCargando="Deshaciendo…"
+          >
+            Deshacer
+          </Boton>
+        ) : null}
       </div>
       {error ? (
         <Aviso tono="error" titulo="No se deshizo" anunciar="urgente">
