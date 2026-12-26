@@ -53,6 +53,17 @@ describe("el choque que contesta la base", () => {
     ).toEqual({ tipo: "cambio", datos: [{ dato: "cama", ahora: null, por: null, en: null }] });
   });
 
+  it("de otro servicio llega solo el nombre: se dice sin tipo ni grado", () => {
+    const choque = choqueDeError(
+      error("dato_cambio", {
+        datos: [{ dato: "sala", ahora: "2", por: { nombre: "Ana Luna", tu: false }, en: null }],
+      }),
+    );
+    const dato = choque?.tipo === "cambio" ? choque.datos[0] : null;
+    expect(dato?.por).toEqual({ nombre: "Ana Luna", tipo: null, grado: null, tu: false });
+    expect(dato && quienYCuando(dato)).toBe("Luna");
+  });
+
   it("lee el egreso", () => {
     expect(
       choqueDeError(error("egresado", { egreso: { tipo: "alta", por: LUNA, en: EN } })),

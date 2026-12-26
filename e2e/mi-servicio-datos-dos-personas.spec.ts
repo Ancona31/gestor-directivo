@@ -5,7 +5,7 @@ import { esperarHidratacion } from "./apoyo/reposo";
 import { haySupabase, motivoSinSupabase, psql } from "./apoyo/supabase";
 
 /**
- * Cirujano, sangre y notas de la misma cirugía entre dos personas (1347): la jefa y su suplente, cada quien en su
+ * Cirujano, sangre y notas de la misma cirugía entre dos personas (1361): la jefa y su suplente, cada quien en su
  * navegador, en computadora y a 390 px. Con el interruptor encendido solo en el hospital de la prueba:
  *  1. Datos distintos a la vez: se guardan los dos.  2. Las mismas notas a la vez: a quien llega después se le dice qué
  *  hay y no pierde lo que escribió.  3. El cirujano: «Poner» el suyo.  4. Que le cambien el tiempo de sala mientras escribe

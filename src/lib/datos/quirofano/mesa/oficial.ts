@@ -71,7 +71,7 @@ export async function sacarVersionOficial(
 }
 
 /**
- * Lo que se veía al abrir (1348). A todo el turno se le quita el de cada cirugía: `filas`, el nombre de cada una. A una
+ * Lo que se veía al abrir (1362). A todo el turno se le quita el de cada cirugía: `filas`, el nombre de cada una. A una
  * sola cirugía, o tras enseñar lo que hay: `nombre`.
  */
 export interface VistoAnestesiologo {

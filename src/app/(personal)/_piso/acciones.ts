@@ -2,10 +2,13 @@
 
 import { refresh } from "next/cache";
 import { NO_SE_PUDO_COMPROBAR, SIN_COMPROBAR } from "@/lib/acceso/sin-comprobar";
+import type { Choque, Visto } from "@/lib/dominio/guardado";
 import {
   anularPendiente,
   completarDatoDelIngreso,
   contestarAntecedente,
+  deshacerAntecedente,
+  type AntecedenteGuardado,
   corregirDiagnostico,
   crearPendiente,
   leerServiciosInterconsulta,
@@ -44,6 +47,7 @@ import {
   PREGUNTAS_ANTECEDENTE,
   complementoValido,
   leerRespuestaIngreso,
+  type AntecedenteVisto,
   type PreguntaAntecedente,
   type LadoDiagnostico,
   type MotivoAnulacion,
@@ -65,6 +69,8 @@ export type Resultado<T = undefined> =
       sesionVencida?: boolean;
       /** Otra persona ya lo cerró o ya lo avanzó (0591): aviso amable y datos frescos, no error. */
       yaHecho?: YaHecho;
+      /** Alguien cambió antes el dato, o hay que confirmar lo que se quita: qué hay, quién y cuándo. */
+      choque?: Choque;
     };
 
 const SESION_VENCIDA = "Tu sesión terminó. Vuelve a entrar para seguir.";
@@ -82,7 +88,8 @@ async function conCaptura<T>(
     return { ok: true, valor };
   } catch (e) {
     if (e instanceof ErrorCenso) {
-      if (e.codigo === "conflicto_version" || e.codigo === "ya_hecho") refresh();
+      // Con `choque`, la pantalla enseña qué hay y pide ella los datos frescos: no se le mueve lo que tiene abierto.
+      if (!e.choque && (e.codigo === "conflicto_version" || e.codigo === "ya_hecho")) refresh();
       return fallaCenso(e);
     }
     return { ok: false, error: "No se pudo guardar. Revisa la conexión y vuelve a intentarlo." };
@@ -120,24 +127,46 @@ export async function resolverPendienteAccion(
   });
 }
 
+const esLista = (x: unknown): x is string[] =>
+  Array.isArray(x) && x.every((y) => typeof y === "string");
+
 /**
- * Contestar una pregunta del ingreso desde la ficha o las listas (defecto D1): guarda la respuesta
- * donde la guarda el ingreso y cierra su pendiente. Sin respuesta no hay cierre (0310).
+ * Contestar alergias, crónicas o anticoagulante desde la ficha o las listas: guarda la respuesta donde la guarda el
+ * ingreso y cierra su pregunta (0310). Va con lo que se veía: agregar suma y quitar se confirma. Vacía es «Ninguna» solo
+ * con `ninguna`; sin ella se quitó lo último y la pregunta se abre otra vez (1345).
+ * El nombre es nuevo a propósito: la pantalla de la versión anterior (`contestarPreguntaAccion`) no manda lo que veía, y
+ * al no encontrar su acción dice «Hay una versión nueva de la app» y se recarga.
  */
-export async function contestarPreguntaAccion(
+export async function guardarAntecedenteAccion(
   estanciaId: string,
   pregunta: PreguntaAntecedente,
   respuesta: string[],
-): Promise<Resultado<{ nota: string }>> {
+  con: {
+    visto: Visto<AntecedenteVisto>;
+    ninguna: boolean;
+    clave: string;
+    confirmado?: string[];
+  },
+): Promise<Resultado<AntecedenteGuardado>> {
   if (
     !PREGUNTAS_ANTECEDENTE.includes(pregunta) ||
-    !Array.isArray(respuesta) ||
-    respuesta.some((x) => typeof x !== "string")
+    !esLista(respuesta) ||
+    !con?.visto ||
+    typeof con.ninguna !== "boolean"
   )
     return { ok: false, error: "Elige una respuesta." };
-  return conCaptura(async (c) => ({
-    nota: (await contestarAntecedente(c, estanciaId, pregunta, respuesta)).nota,
-  }));
+  return conCaptura((c) => contestarAntecedente(c, estanciaId, pregunta, respuesta, con));
+}
+
+/** «Deshacer» de lo que se acaba de anotar; conserva lo que otra persona anotó en medio (1345). */
+export async function deshacerPreguntaAccion(
+  estanciaId: string,
+  pregunta: PreguntaAntecedente,
+  x: { deshace: string; clave: string },
+): Promise<Resultado<{ quedo: string[] | null; abierta: boolean; leidoEn: string }>> {
+  if (!PREGUNTAS_ANTECEDENTE.includes(pregunta) || !x?.deshace)
+    return { ok: false, error: "Ese cambio no se puede deshacer." };
+  return conCaptura((c) => deshacerAntecedente(c, estanciaId, pregunta, x));
 }
 
 /**

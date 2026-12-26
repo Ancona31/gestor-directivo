@@ -352,6 +352,21 @@ export function psql(consulta: string): string {
 }
 
 /**
+ * Pone la unidad en una zona fija (`Etc/GMT±N`). No es de las de México: quita la regla (1352) de
+ * la base local, que solo usan las pruebas.
+ */
+export function ponerZonaFija(unidadId: string, zona: string) {
+  psql(
+    `do $$ begin
+       if exists (select from pg_trigger where tgname = 'zona_de_mexico' and tgrelid = 'public.unidades'::regclass) then
+         drop trigger if exists zona_de_mexico on public.unidades;
+       end if;
+     end $$;
+     update public.unidades set zona_horaria = '${zona}' where id = '${uuid(unidadId)}'`,
+  );
+}
+
+/**
  * Pone la unidad del servicio en una zona fija (`Etc/GMT±N`) en la que ahora es la hora local
  * `hora` (±1 h, por los minutos): pruebas que dependen de la guardia (07:00–07:00) o del relevo
  * (19:00) sin depender de la hora real. No toca el reloj de nadie.
@@ -365,9 +380,9 @@ export function horaLocalDelServicio(servicioId: string, hora: number, despuesDe
     despuesDe === undefined ? desfaseDe(hora) : desfaseDe(despuesDe) + (hora - despuesDe); // ≤ +14
   // Etc/GMT va al revés: UTC+5 es «Etc/GMT-5».
   const zona = desfase === 0 ? "Etc/GMT" : `Etc/GMT${desfase > 0 ? "-" : "+"}${Math.abs(desfase)}`;
-  psql(
-    `update public.unidades set zona_horaria = '${zona}'
-      where id = (select unidad_id from public.servicios where id = '${uuid(servicioId)}')`,
+  ponerZonaFija(
+    psql(`select unidad_id from public.servicios where id = '${uuid(servicioId)}'`),
+    zona,
   );
 }
 

@@ -1,4 +1,4 @@
--- 1347 · Quirófano: cirujano, sangre y notas ya no se pisan (fase 1 de guardados; docs/propuestas/fase-1-guardados.md).
+-- 1361 · Quirófano: cirujano, sangre y notas ya no se pisan (fase 1 de guardados; docs/propuestas/fase-1-guardados.md).
 --
 -- Antes: Ana pone cirujano y nota; Beto, con la ficha abierta desde antes, pone sangre, y se borra lo de Ana. La
 -- pantalla mandaba los tres datos y la versión que mandaba es de otra tabla (la programación).
@@ -29,6 +29,7 @@ declare
   v_protegido boolean;
   v_toca text[] := '{cirujano,sangre,notas}';
   v_nuevo jsonb;
+  v_ahora jsonb;
   v_repetido jsonb;
   p public.programaciones_quirofano;
   x public.cirugias;
@@ -40,14 +41,11 @@ begin
   v_repetido := app.guardado_repetido(p_clave, 'ms_datos', jsonb_build_object(
     'programacion', p_programacion, 'cirujano', p_cirujano, 'sangre', p_sangre, 'notas', v_notas,
     'toca', case when p_visto is not null then (select jsonb_agg(k order by k) from jsonb_object_keys(p_visto) k) end));
-  if v_repetido is not null then
-    return v_repetido || '{"repetido": true}';
-  end if;
   v_protegido := p_visto is not null and app.guardados_protegidos('quirofano');
   if v_protegido then
     v_toca := array(select jsonb_object_keys(p_visto));
   end if;
-  p := app.ms_tomar(c, p_programacion, case when not v_protegido then p_version end);
+  p := app.ms_tomar(c, p_programacion, case when not v_protegido and v_repetido is null then p_version end);
   if p.fecha < app.hoy_de_la_unidad(p.unidad_id) then
     raise exception 'Esa cirugía ya pasó' using errcode = 'P0001', hint = 'pasado';
   end if;
@@ -70,21 +68,33 @@ begin
       raise exception 'Revisa los paquetes de sangre (1 a 10) y el tipo' using errcode = '22023', hint = 'sangre';
     end if;
   end if;
-  if v_protegido then
+  if v_protegido or v_repetido is not null then
     select coalesce(jsonb_object_agg(k.key, k.value), '{}') into v_nuevo
       from jsonb_each(jsonb_build_object(
              'cirujano', p_cirujano, 'notas', v_notas,
              'sangre', case when v_paquetes is not null
                             then jsonb_build_object('paquetes', v_paquetes, 'tipo', v_tipo) end)) k
      where k.key = any (v_toca);
-    if app.revisar_guardado('quirofano', 'public.cirugias', x.id, p_visto,
-         jsonb_build_object('cirujano', x.cirujano_id, 'notas', x.notas,
-           'sangre', case when x.sangre_paquetes is not null
-                          then jsonb_build_object('paquetes', x.sangre_paquetes, 'tipo', x.sangre_tipo) end),
-         v_nuevo,
+    v_ahora := jsonb_build_object('cirujano', x.cirujano_id, 'notas', x.notas,
+      'sangre', case when x.sangre_paquetes is not null
+                     then jsonb_build_object('paquetes', x.sangre_paquetes, 'tipo', x.sangre_tipo) end);
+  end if;
+  if v_repetido is not null and not v_protegido then
+    if not v_ahora @> v_nuevo then
+      raise exception 'La cirugía cambió mientras la movías; vuelve a cargar' using errcode = '40001', hint = 'conflicto_version';
+    end if;
+    return v_repetido || '{"repetido": true}';
+  end if;
+  if v_protegido then
+    -- Al repetir, lo visto es lo que dejó la primera vez: si otra persona lo cambió, choca.
+    if app.revisar_guardado('quirofano', 'public.cirugias', x.id,
+         case when v_repetido is null then p_visto else v_nuevo end, v_ahora, v_nuevo,
          '{"cirujano": ["cirujano_id"], "sangre": ["sangre_paquetes", "sangre_tipo"]}') = 'igual' then
       v_toca := '{}';
     end if;
+  end if;
+  if v_repetido is not null then
+    return v_repetido || '{"repetido": true}';
   end if;
   if cardinality(v_toca) > 0 then
     update public.cirugias k

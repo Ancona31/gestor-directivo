@@ -1,6 +1,6 @@
 # Quirófano · orden de trabajo de la fase 1 (pedido 2026-12-26-22)
 
-Sobre las 116 funciones de Quirófano de `scripts/guardados-permitidos.json` (115 después del PR 1). **14 PR.** Migraciones 1347 a 1349 (ya con su número final) y provisionales hasta 1479, una por PR.
+Sobre las 116 funciones de Quirófano de `scripts/guardados-permitidos.json` (115 después del PR 1). **14 PR.** Migraciones 1361 a 1363 (ya con su número final) y provisionales hasta 1479, una por PR.
 Orden: lo que pierde información, «Deshacer» que pisa, lo que rechaza de más, y al final lo de poco efecto o que solo pide un comentario.
 **R** = reproducido en `guardados_quirofano.sh`; **L** = leído en el código. M = Mi servicio, C = Colegiada, A = Ajustes. «Comparte»: con qué otro módulo.
 En cada PR: lo visto y la clave desde la pantalla, tarjeta de choque, dos personas a la vez, vecina, y quitar función y caso de las listas. Todo apagado.
@@ -10,14 +10,14 @@ A. Ficha, códigos y cola: piezas 1, 2 y 3 (PR 257). B. Ajustes: 4, 5, 11 y fest
 **Decidido:** a las 20 funciones sin pantalla se les quita el permiso de la app, sin borrarlas, tras comprobar que no las usan una pantalla, una tarea programada, el sembrado ni una prueba de navegador. «Dejar…» aparte de la X lo agrega Base; no se espera.
 
 ## 1. Hoy se pierde información
-**PR 1 · Datos de la ficha (1347) · hecho en `qx-fase1-datos-ficha`** · R
+**PR 1 · Datos de la ficha (1361) · hecho en `qx-fase1-datos-ficha`** · R
 - `fn_ms_datos`. M: ficha en computadora y teléfono. Comparte: nada; `cirugias` la escriben también Piso y el cierre. Riesgo bajo.
 
-**PR 2 · Códigos y datos de la cirugía (1348)** · R; que al segundo se le diga «guardado», R
+**PR 2 · Códigos y datos de la cirugía (1362)** · R; que al segundo se le diga «guardado», R
 - `fn_completar_codigo`, `fn_mesa_completar_codigo`, `fn_mesa_requisitos` (donadores), `fn_mesa_poner_anestesiologo`, `fn_mesa_poner_procedencia`.
 - M, C, programación oficial, ficha de la mesa. Comparte: ninguna función; Piso lee el código en sus pantallas. Riesgo medio: diagnóstico y operación son clínicos.
 
-**PR 3 · Orden de la cola (1349)** · R
+**PR 3 · Orden de la cola (1363)** · R
 - `fn_ordenar_cola`. M, computadora y teléfono. Comparte: nada. Riesgo bajo: el orden es un solo dato; si otro lo movió, choca.
 
 **PR 4 · Horario, reglas y nombre de la sala (1463)** · R (6 casos)
