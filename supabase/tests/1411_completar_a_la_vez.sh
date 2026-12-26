@@ -458,6 +458,16 @@ SQL
   dice "deshacer el egreso" "$(pide "$BETO" "app.fn_deshacer_egreso('$E', null)")" "$E"
   es "y reabre el laboratorio a medias, con su Hb" "$(cadena) $(capturados "$(vigente)")" "cancelado Beto, abierto hb"
   es "de quien lo pidió y asignado a quien estaba" "$(lo_mismo "$(vigente)")" "$ANTES"
+  # Reingreso: lo del internamiento anterior ya no se deshace, y el nuevo no recibe nada suyo.
+  nuevo
+  guarda "$ANA" "$(hecho)" >/dev/null
+  guarda "$BETO" "app.fn_egresar_censo('$E', 'alta', 'propios_medios', p_pendientes => 'no_aplican')" >/dev/null
+  ANTERIOR="$E"
+  ingresa "$BETO" "$PACIENTE"
+  dice "reingresó: Ana ya no deshace lo de antes" "$(pide "$ANA" "$(deshaz)")" 'ya egresó'
+  es "y el reingreso es otro internamiento del mismo paciente, sin sus números" "$(q -c "select (e.paciente_id = a.paciente_id)
+     || ' ' || (select count(*) from public.laboratorios l where l.estancia_id = e.id)
+    from public.estancias e, public.estancias a where e.id = '$E' and a.id = '$ANTERIOR' and e.id <> a.id")" "true 0"
   E="$DE_ANA"
 done
 

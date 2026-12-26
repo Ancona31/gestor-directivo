@@ -296,6 +296,7 @@ export function RenglonPendiente({
   return (
     <li
       ref={refRenglon}
+      data-quieto={quieto ? "" : undefined}
       data-pedido-hoy={p.pedidoId}
       data-vigente={p.id}
       data-situacion={s}

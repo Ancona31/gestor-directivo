@@ -90,9 +90,12 @@ export function Tablero({
         const xs = filas();
         if (!xs.length) return;
         e.preventDefault();
+        const paso = e.key === "ArrowDown" ? 1 : -1;
         const i = actual ? xs.indexOf(actual) : -1;
-        const n =
-          i < 0 ? 0 : Math.max(0, Math.min(xs.length - 1, i + (e.key === "ArrowDown" ? 1 : -1)));
+        // Lo recién hecho sigue ahí un momento, pero ya no se elige.
+        let n = i < 0 ? 0 : i + paso;
+        while (xs[n]?.hasAttribute("data-quieto")) n += i < 0 ? 1 : paso;
+        if (!xs[n]) return;
         marcar(xs[n], true);
         return;
       }

@@ -630,12 +630,18 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
     // Pendientes de solicitud (0401): «pedir» se imprime; «recabar» se cierra con el resultado.
     // La VPO/VPA viva en espera o en la jefatura no se imprime ni se palomea (0462).
     const tiempo = pasoDe(x);
+    const asigna = piso.rol === "jefe" || piso.rol === "medico_base";
     const elige = abreMaterial(x);
     return (
       <FilaLista
         key={x.id}
         id={`pendiente-${x.id}`}
-        className={className}
+        // Con «Asignar» a la mano son más botones: si no caben junto al texto, bajan a su propia línea.
+        className={clases(
+          asigna &&
+            "flex-wrap [&>:is(a,button)]:basis-56! [&>span:last-child]:ml-auto [&>span:last-child]:py-0.5",
+          className,
+        )}
         chevron={Boolean(embudo || elige)}
         href={embudo?.href}
         transicion="presentar"

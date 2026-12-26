@@ -147,7 +147,7 @@ test("el jefe asigna un pendiente libre desde la tabla; al equipo le llega nuevo
   const fichaJefe = await abrirFicha(page, "Paciente Prueba R2 Uno");
   // Para el jefe el toque del renglón es lo que sigue, como para los demás (26 dic).
   const filaJefe = fichaJefe.getByRole("button", {
-    name: "Imprimir solicitud: Solicitar interconsulta a Hematología",
+    name: "Resolver: Solicitar interconsulta a Hematología",
   });
   await expect(filaJefe).toBeVisible();
   await expect(filaJefe).not.toContainText("Nuevo");
