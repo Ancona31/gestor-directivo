@@ -7,13 +7,12 @@ Comprobado leyendo el código de `develop` (a99701e); no se corrió la app ni su
 - **Pedir material:** de 1 a 3 opciones, observaciones y vale PDF con folio. Se pide en la ficha y el pendiente de Piso, Mi servicio, la mesa, la solicitud externa y la urgencia.
 - **Quién lo cambia** (lo decide la base, 1293): internado sin fecha, cualquiera del servicio; ya pedido y con fecha, externa enviada o urgencia ya pedida, solo jefatura.
 - **Jefatura** ve quién trae cada opción y confirma a mano. Los demás no ven empresa ni precio. «Sin contrato» solo sale en Configuración › Material (Ángel, 25-dic); la base lo sigue mandando a la jefatura en `pedido_material`, sin pantalla que lo use.
-- **Ya operado** (1312): su material se ve en solo lectura y no se pide elegir. Otra cirugía por hacer pide el suyo, sin heredar el de la anterior.
+- **Ya operado** (1312): su material se ve en solo lectura y no se pide elegir. Otra cirugía por hacer pide el suyo, sin heredar el de la anterior. El cierre cancela el pendiente de material de esa cirugía («Ya se operó») y le liga a la urgencia el pedido que esperaba en Piso (`app.material_al_operar`).
 - **Proveedor** (`/proveedor`): cirugías de hoy a un mes, concentrado y próximos sin fecha. Contesta hasta el día anterior; lo de hoy y las urgencias solo los ve. La base filtra por su empresa.
 - **Material usado:** se anota al cerrar la cirugía o después: opción usada o «No se usó», longitudes y cuántas. No detiene el cierre. El precio del día queda guardado, solo para jefatura.
 
 ## Qué falta o falla
 - **Hoja de consumo de enfermería** (fase 13): no existe. Faltan la hoja, su impresión, su foto (hay tipo de archivo `hoja_consumo`, sin pantalla) y el cotejo con lo que anotó el médico. El formato oficial no está en el repositorio.
-- **Al cerrar la cirugía queda abierto su pendiente de material** si nadie lo eligió; comprobado en la base. Falta que el cierre (Quirófano) llame a `app.material_al_operar(c, v_quien)`, ya lista en la 1312: cierra ese pendiente y liga a la urgencia el pedido que esperaba en Piso.
 - **Avance de los contratos** (fase 13): el costo se guarda en `material_usado_costos`, pero ninguna pantalla lo lee.
 - **Falla al corregir lo usado:** si se anula el cierre, jefatura cambia el pedido y se vuelve a cerrar, el borrador conserva la opción anulada (`L/material/usado.ts:148`) y la base la rechaza (1288:289). Se sale eligiendo otra opción. Hallada por lectura, sin reproducir.
 - **`/proveedor` no se actualiza en vivo**, solo al volver a la app (`VistaProveedor.tsx:41`). Fue a propósito, para no impedir el bloqueo de la sesión **[doc]**; la fase 9 pide «ve su pedido al momento».
@@ -49,7 +48,7 @@ Palabras de Ángel, en `docs/especificacion/origen/material-de-osteosintesis.md`
 - **Primero «Guardar» y luego «Imprimir»**, en toda la app (23-dic). La maqueta autorizada aún dice «Pedir e imprimir vale».
 
 ## Trampas conocidas
-- Lo de una cirugía y lo de la siguiente se separa por la hora en que se cerró la primera (`app.material_desde`): lo pedido antes es de la hecha.
+- Lo de una cirugía y lo de la siguiente se separa por la salida de quirófano (`app.material_desde`), no por cuándo se cerró la nota: lo agregado entre una y otra ya es de la siguiente.
 - 1290, 1293, 1294, 1295 y 1312 cambian funciones reemplazando su texto: la versión vigente se lee en una base migrada, no en un archivo.
 - Al guardar, la base cierra el pendiente: el panel no puede vivir dentro de ese renglón, o se pierde «Imprimir».
 - `material_usado` (nueva) y `cirugia_material_usado` (0940) conviven; anular un cierre conserva la nueva. Cambiar el día borra confirmaciones; cambiar hora o sala, no.
@@ -61,11 +60,11 @@ Palabras de Ángel, en `docs/especificacion/origen/material-de-osteosintesis.md`
 
 ## RELEVO 26-dic-2026
 La sesión llegó a su límite: termina el pedido en curso y no toma otro.
-- **Pedido en curso y en qué paso va:** 2026-12-26-4. PR A (236, «sin contrato») unido. PR B (238, a un operado no se le pide material) construido y probado en local; faltan sus pruebas de GitHub y la revisión del Project Manager.
+- **Pedido en curso y en qué paso va:** 2026-12-26-4. PR A (236, «sin contrato») unido. PR B (238, a un operado no se le pide material) construido y probado en local; la primera revisión pidió tres correcciones, ya hechas; faltan sus pruebas de GitHub y que Rendimiento las compruebe.
 - **Rama y PR, y qué falta subir:** todo está en `material-operado-solo-lectura` (PR 238). Su migración es la 1312 (número final); se une después de los PR 234, 231 y 232, que llevan de la 1308 a la 1311. `src/tipos/bd.ts` se editó a mano; el CI lo comprueba.
-- **Lo que otros tienen que hacer:** Quirófano, en `app.fn_cerrar_cirugia`, después de `quirofano_cumplir_pendiente_cierre`: `perform app.material_al_operar(c, v_quien);`. Probado en una copia de la base con las 11 pruebas SQL que cierran cirugías. Los pendientes que ya quedaron abiertos no se cierran solos. Piso no necesita cambiar `Ficha.tsx`.
+- **De otros módulos, tocado con permiso del Project Manager:** una línea en `app.fn_cerrar_cirugia` (Quirófano) y, en Piso, `llevaMaterial`, una línea de `Ficha.tsx` y una columna más en `quirofano-en-piso.ts`: la ficha enseña la sección también a quien pidió su material en consulta externa, y no a quien se operó sin requerirlo. Los pendientes de material de cirugías cerradas antes de la 1312 no se cancelan solos: siguen dejando elegir o decir «No requiere».
 - **Decisiones de Ángel aún no escritas en otro lado:** el alambre del cerclaje obenque no se le vuelve a preguntar: «es para que te des una idea de a que es a lo que me refiero» (23-dic; `origen` aún lo da por preguntado).
 - **Decisiones de los agentes que no consta que Ángel conozca:** en el 238, «Se operó sin pedido de material» y «Ya se operó. Si va a otra cirugía, inicia su protocolo o agrega su pendiente de material.»; en el 236, quitar «Sin proveedor» de la tarjeta de la jefatura. De antes **[doc]**: el médico ve la nota del proveedor solo si explica un «no tengo»; «Guardar como sistema» borra la respuesta de esa opción; sin conexión al revisar un Excel se ofrece «Aplicar sin revisar»; «Falta material usado» también cuenta lo pedido solo en texto.
-- **Lo que se intentó y no sirvió:** separar una cirugía de la siguiente por la hora del último cierre: al anular y volver a cerrar se llevaba lo de la reintervención; por eso cuenta el primer cierre. En las pruebas SQL todo pasa en una transacción y `now()` no avanza: usar `pg_temp.pasa_una_hora()`. `origin/q5a-pedido-material` es un avance viejo: no se une.
+- **Lo que se intentó y no sirvió:** separar una cirugía de la siguiente por la hora en que se cerró la nota: cancelaba lo que se agregó para la reintervención antes de cerrarla. En las pruebas SQL todo pasa en una transacción y `now()` no avanza: usar `pg_temp.pasa_una_hora()`. `origin/q5a-pedido-material` es un avance viejo: no se une.
 - **Preguntas abiertas, se espera a Ángel (las lleva el Project Manager):** 1) entregar el formato oficial de la hoja de consumo; 2) revisar nombres cortos, piezas de los 141 sistemas y los 20 con CIE-9 dudoso; 3) subir su Excel real e imprimir un vale; 4) si a un juego completo le falta una pieza, ¿cuenta como que el proveedor no lo tiene? Hoy sí **[doc]**.
 - **Primer paso de la siguiente sesión:** comprobar si el 238 ya se unió. Luego esperar pedido; tiene apartadas las migraciones 1321 a 1323 para la fase 1. Lo más corto sin decisión de Ángel es la falla al corregir lo usado.

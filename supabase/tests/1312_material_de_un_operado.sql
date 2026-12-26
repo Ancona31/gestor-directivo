@@ -59,11 +59,12 @@ begin
   end if;
   insert into k values (cx, c.id);
 end $$;
-create or replace function pg_temp.cerrar(cx text) returns void
+-- p_salio: hace cuánto salió de quirófano.
+create or replace function pg_temp.cerrar(cx text, p_salio interval default '1 hour') returns void
 language sql as $$
   select app.fn_cerrar_cirugia(pg_temp.k(cx), jsonb_build_object(
-    'fue_la_planeada', true, 'complicaciones', false, 'sangrado_ml', 50, 'entrada', now() - interval '2 hours',
-    'salida', now() - interval '1 hour', 'mayor', true, 'herida', 'limpia', 'sale', 'en_evolucion', 'razon', 'se_agravo'),
+    'fue_la_planeada', true, 'complicaciones', false, 'sangrado_ml', 50, 'entrada', now() - p_salio - interval '1 hour',
+    'salida', now() - p_salio, 'mayor', true, 'herida', 'limpia', 'sale', 'en_evolucion', 'razon', 'se_agravo'),
     'mano', gen_random_uuid())
 $$;
 -- Lo guardado hasta aquí pasó hace una hora más.
@@ -92,6 +93,12 @@ language sql as $$ select app.pedido_material(null, pg_temp.k(n)) ->> 'estado' $
 -- Lo que lee la programación de Quirófano, sin RLS.
 create or replace function pg_temp.para_programar(n text) returns jsonb
 language sql security definer as $$ select app.material_de_estancia(e) from public.estancias e where e.id = pg_temp.k(n) $$;
+-- «estado:nota» de sus pendientes de material, en orden, sin RLS.
+create or replace function pg_temp.pendientes(n text) returns text[]
+language sql security definer as $$
+  select array_agg(p.estado || ':' || coalesce(p.cierre_nota, '') order by p.creado_en, p.id)
+    from public.pendientes p where p.estancia_id = pg_temp.k(n) and p.tipo = 'material_osteosintesis'
+$$;
 create or replace function pg_temp.sol(cx text) returns uuid
 language sql security definer as $$
   select id from public.solicitudes_material where cirugia_id = pg_temp.k(cx) and anulada_en is null
@@ -129,7 +136,7 @@ select pg_temp.programar('vecino', 'cx_vecina');
 select pg_temp.como('d6');
 select pg_temp.ingresar(x.n, x.nss) from (values ('operado', '9000000011'), ('urgencia', '9000000029'), ('electiva', '9000000037'),
   ('sin_pedido', '9000000045'), ('externa', '9000000052'), ('cancelada', '9000000060'), ('suspendida', '9000000078'),
-  ('anulado', '9000000086')) x (n, nss);
+  ('anulado', '9000000086'), ('tarde', '9000000128'), ('tarde_sin', '9000000136')) x (n, nss);
 
 -- ── 1. Se eligió, se operó: solo lectura, y nadie lo vuelve a pedir ─────────────────────────────
 do $$
@@ -247,6 +254,36 @@ begin
   j := pg_temp.ver('sin_pedido');
   assert j ->> 'estado' = 'no_requiere' and (j ->> 'operada')::boolean and not (j ->> 'abierto')::boolean, j::text;
   assert app.pedido_material(pg_temp.k('cx_sin'), null) ->> 'estado' = 'no_requiere';
+  assert pg_temp.pendientes('sin_pedido') = array['cancelado:Ya se operó'], 'el cierre cierra su pendiente';
+end $$;
+
+-- ── 5 bis. La nota se cierra tarde: lo agregado después de salir de quirófano es de la siguiente ─
+do $$
+declare
+  s uuid := pg_temp.pedir('tarde');
+  j jsonb;
+begin
+  perform pg_temp.programar('tarde', 'cx_tar', 'urgencia');
+  perform pg_temp.programar('tarde_sin', 'cx_tar_sin', 'urgencia');
+  perform app.fn_contestar_material(pg_temp.k('tarde_sin'), true);
+  perform pg_temp.pasa_una_hora();
+  perform pg_temp.pasa_una_hora();
+  perform pg_temp.pasa_una_hora();
+  -- Salió de quirófano hace una hora; hace un momento se agregó lo de la reintervención, y la nota sigue abierta.
+  perform app.fn_crear_pendiente(pg_temp.k('tarde'), 'material_osteosintesis', 'Placa para la reintervención', '{"escrito": true}', gen_random_uuid());
+  perform app.fn_crear_pendiente(pg_temp.k('tarde_sin'), 'material_osteosintesis', 'Placa para la reintervención', '{"escrito": true}', gen_random_uuid());
+  perform pg_temp.cerrar('cx_tar');
+  perform pg_temp.cerrar('cx_tar_sin');
+  perform pg_temp.pasa_una_hora();
+  assert pg_temp.pendientes('tarde') @> array['abierto:'], 'no se cancela solo: ' || pg_temp.pendientes('tarde')::text;
+  j := pg_temp.ver('tarde');
+  assert j ->> 'estado' = 'falta_pedir' and (j ->> 'puede_cambiar')::boolean and not (j ->> 'operada')::boolean, j::text;
+  assert (pg_temp.para_programar('tarde') ->> 'requiere')::boolean and not (pg_temp.para_programar('tarde') ->> 'solicitado')::boolean;
+  assert (app.pedido_material(pg_temp.k('cx_tar'), null) ->> 'solicitud_id')::uuid = s, 'la hecha conserva el suyo';
+  assert pg_temp.pedir('tarde', '060.899.0305') <> s;
+  -- Con los dos: se cierra el de la cirugía hecha y queda el de la siguiente.
+  assert pg_temp.pendientes('tarde_sin') = array['cancelado:Ya se operó', 'abierto:'], pg_temp.pendientes('tarde_sin')::text;
+  assert pg_temp.estado('tarde_sin') = 'falta_pedir';
 end $$;
 
 -- ── 6. Externa que pidió su material antes de internarse ────────────────────────────────────────
@@ -316,7 +353,7 @@ begin
   assert (pg_temp.ver('anulado') ->> 'cirugia_id')::uuid = pg_temp.k('cx_anu') and (pg_temp.ver('anulado') ->> 'abierto')::boolean,
          'reabierta, vuelve a ser la que está por hacer';
   perform pg_temp.pasa_una_hora();
-  perform pg_temp.cerrar('cx_anu');
+  perform pg_temp.cerrar('cx_anu', '4 hours');  -- la misma salida de antes
   perform pg_temp.pasa_una_hora();
   assert pg_temp.estado('anulado') = 'falta_pedir', 'la reintervención sigue pidiendo el suyo: ' || pg_temp.ver('anulado')::text;
   perform pg_temp.como('d6');
@@ -374,6 +411,17 @@ begin
   perform pg_temp.pasa_una_hora();
   j := pg_temp.ver('vecino');
   assert j ->> 'estado' = 'solicitado' and (j ->> 'operada')::boolean, j::text;
+  assert not (j ->> 'puede_cambiar')::boolean;
+  -- Sus pendientes los cierra su cierre; los de la vecina siguen como estaban.
+  perform pg_temp.ingresar('vecino_sin', '9000000144');
+  perform app.fn_contestar_material(pg_temp.k('vecino_sin'), true);
+  perform pg_temp.programar('vecino_sin', 'cx_vecina_sin', 'urgencia');
+  perform pg_temp.pasa_una_hora();
+  perform pg_temp.pasa_una_hora();
+  perform app.fn_crear_pendiente(pg_temp.k('vecino_sin'), 'material_osteosintesis', 'Placa vecina', '{"escrito": true}', gen_random_uuid());
+  perform pg_temp.cerrar('cx_vecina_sin');
+  assert pg_temp.pendientes('vecino_sin') = array['cancelado:Ya se operó', 'abierto:'], pg_temp.pendientes('vecino_sin')::text;
+  assert pg_temp.pendientes('tarde_sin') = array['cancelado:Ya se operó', 'abierto:'], 'la vecina no se toca';
   perform pg_temp.como('d6');
   assert pg_temp.pista_de($q$select pg_temp.ver('vecino')$q$) like 'P0002:%';
 end $$;

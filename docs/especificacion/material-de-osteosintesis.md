@@ -142,7 +142,8 @@ excluye queda marcada «excluida» y un contrato vivo puede seguir usándola.
 - **Ya operado** (Ángel, 25-dic): no se le pide elegir material. Se ve el de esa cirugía en solo lectura (piezas
   y vale); si se operó sin pedido, se dice. Si va a otra cirugía (tiene otra por hacer, volvió al protocolo o
   se le agregó un pendiente de material), esa pide el suyo y no hereda ni el pedido ni la respuesta de la
-  anterior. Anular el cierre lo devuelve a «por hacer».
+  anterior. Lo que se agrega después de salir de quirófano ya es de la siguiente, aunque la nota se cierre más
+  tarde. Al cerrar se cancela el pendiente de material de esa cirugía. Anular el cierre lo devuelve a «por hacer».
 - **Lo que jefatura marca a mano** manda sobre lo anterior; una respuesta del proveedor posterior y
   contraria la quita. También caduca si cambia el día o el proveedor.
 - **Cambiar el pedido:** la opción que queda igual conserva su respuesta; la que cambia en piezas,

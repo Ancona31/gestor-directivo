@@ -10,25 +10,31 @@
 --    operó sin pedido, tampoco se pide.
 --  · Ya operado y de regreso a otra (se inició otra vez el protocolo, se agregó un pendiente de material o ya
 --    se eligió el nuevo): esa pide el suyo y no hereda ni la respuesta ni el pedido de la anterior.
--- Lo de una y otra se separa por el momento en que se cerró la cirugía hecha: la primera vez, para que anular
--- un cierre y volver a cerrarlo no se lleve lo que ya era de la siguiente.
+-- Lo de una y otra se separa por la salida de quirófano, no por cuándo se cerró la nota: la nota puede cerrarse
+-- horas después (o anularse y volverse a cerrar), y lo que se agregó en ese rato ya es de la siguiente.
 --
 -- También: al que pidió como consulta externa y luego se internó, app.material_de_estancia le reconoce su
 -- pedido (antes contestaba «Falta elegir el material» y no dejaba programarlo desde Piso).
 --
--- Internas nuevas: app.material_desde, app.material_va_a_otra, app.material_al_operar. Esta última la llama
--- el cierre de la cirugía (Quirófano): liga el pedido que esperaba y cierra el pendiente de material.
+-- Internas nuevas: app.material_salida, app.material_desde, app.material_va_a_otra y app.material_al_operar.
+-- Esta última la llama el cierre de la cirugía (app.fn_cerrar_cirugia, de Quirófano; aquí solo se le agrega esa
+-- línea): liga el pedido que esperaba y cierra el pendiente de material de esa cirugía.
 -- Varias unidades: todo se busca con el servicio de la fila que se procesa, que sale de la sesión.
 
 -- ── 1. Desde cuándo cuenta lo de la siguiente cirugía ───────────────────────────────────────────
--- El cierre de la última cirugía hecha (la primera vez que se cerró); '-infinity' si no se ha operado o si
--- la que está por hacer ya existía desde antes: lo pedido antes puede ser suyo.
+-- Cuándo salió de quirófano una cirugía hecha.
+create or replace function app.material_salida(c public.cirugias) returns timestamptz
+language sql immutable set search_path = pg_catalog, public, pg_temp as $$
+  select coalesce(c.salida_quirofano, c.entrada_quirofano, c.cerrada_en, c.creado_en)
+$$;
+revoke all on function app.material_salida(public.cirugias) from public, anon, authenticated, service_role;
+
+-- La salida de la última cirugía hecha; '-infinity' si no se ha operado o si la que está por hacer ya existía
+-- desde antes: lo pedido antes puede ser suyo.
 create or replace function app.material_desde(e public.estancias) returns timestamptz
 language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
   with hechas as (
-    select max(least(coalesce(c.cerrada_en, c.salida_quirofano, c.creado_en),
-                     (select min((a.cierre ->> 'cerrada_en')::timestamptz) from public.cirugia_cierres_anulados a
-                       where a.cirugia_id = c.id and a.servicio_id = c.servicio_id))) as corte
+    select max(app.material_salida(c)) as corte
       from public.cirugias c
      where c.estancia_id = e.id and c.servicio_id = e.servicio_id and c.estado = 'realizada')
   select case when h.corte is null
@@ -40,8 +46,8 @@ language sql stable security definer set search_path = pg_catalog, public, pg_te
 $$;
 revoke all on function app.material_desde(public.estancias) from public, anon, authenticated, service_role;
 
--- Ya operado y sin otra cirugía creada: ¿va a otra? Volvió al protocolo o tiene un pendiente de material
--- abierto después de operarse.
+-- Ya operado y sin otra cirugía creada: ¿va a otra? Volvió al protocolo o tiene abierto un pendiente de
+-- material (el de la cirugía hecha lo cerró su cierre).
 create or replace function app.material_va_a_otra(e public.estancias, p_desde timestamptz) returns boolean
 language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
   select (e.requiere_protocolo
@@ -50,7 +56,7 @@ language sql stable security definer set search_path = pg_catalog, public, pg_te
                          and i.iniciado_en > p_desde))
       or exists (select from public.pendientes p
                   where p.estancia_id = e.id and p.servicio_id = e.servicio_id
-                    and p.tipo = 'material_osteosintesis' and p.estado = 'abierto' and p.creado_en > p_desde)
+                    and p.tipo = 'material_osteosintesis' and p.estado = 'abierto')
 $$;
 revoke all on function app.material_va_a_otra(public.estancias, timestamptz) from public, anon, authenticated, service_role;
 
@@ -98,7 +104,7 @@ begin
                         and x.anulada_en is null and x.creado_en > v_desde) then
     select * into c from public.cirugias x
      where x.estancia_id = e.id and x.servicio_id = p_servicio and x.estado = 'realizada'
-     order by coalesce(x.salida_quirofano, x.entrada_quirofano, x.cerrada_en, x.solicitada_en) desc, x.cerrada_en desc, x.id limit 1;
+     order by app.material_salida(x) desc, x.cerrada_en desc, x.id limit 1;
   end if;
   if c.id is not null then
     select * into m from public.solicitudes_material x
@@ -115,7 +121,7 @@ begin
     elsif c.estado = 'realizada' and v_desde > '-infinity' then
       select * into m from public.solicitudes_material x
        where x.servicio_id = p_servicio and x.estancia_id = e.id and x.cirugia_id is null and x.anulada_en is null
-         and x.creado_en <= least(v_desde, c.cerrada_en)
+         and x.creado_en <= app.material_salida(c)
        order by x.creado_en desc, x.id limit 1;
     end if;
   end if;
@@ -202,8 +208,7 @@ begin
   end if;
   v_abierto := exists (select from public.pendientes p
                         where p.estancia_id = e.id and p.servicio_id = e.servicio_id
-                          and p.tipo = 'material_osteosintesis' and p.estado = 'abierto')
-                and (v_desde = '-infinity' or app.material_va_a_otra(e, v_desde));
+                          and p.tipo = 'material_osteosintesis' and p.estado = 'abierto');
   v_en_cirugia := exists (select from public.cirugias c
                            where c.estancia_id = e.id and c.servicio_id = e.servicio_id
                              and c.estado in ('en_cola', 'programada') and c.requiere_material);
@@ -281,13 +286,12 @@ begin
 end $$;
 
 -- ── 5. Lo que el cierre le pide a Material ──────────────────────────────────────────────────────
--- Con la cirugía ya «realizada» y dentro de su misma transacción. Si al paciente le queda otra por hacer, no
+-- Con la cirugía ya «realizada» y dentro de su misma transacción. Solo lo de antes de su salida de quirófano. Si al paciente le queda otra por hacer, no
 -- toca nada: lo que espera es de esa. Devuelve cuántos pendientes cerró; repetirlo no hace nada.
 create or replace function app.material_al_operar(c public.cirugias, p_quien uuid) returns integer
 language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
 declare
   n integer;
-  v_corte timestamptz;
 begin
   if c.estado is distinct from 'realizada' or c.estancia_id is null
      or exists (select from public.cirugias x
@@ -295,24 +299,35 @@ begin
                    and x.estado in ('en_cola', 'programada', 'suspendida')) then
     return 0;
   end if;
-  -- La primera vez que se cerró: volver a cerrarla no se lleva lo de la siguiente.
-  select app.material_desde(e) into v_corte from public.estancias e
-   where e.id = c.estancia_id and e.servicio_id = c.servicio_id;
   -- El que esperaba en Piso era para esta (urgencia): así su material usado también lo encuentra.
   if not exists (select from public.solicitudes_material x
                   where x.servicio_id = c.servicio_id and x.cirugia_id = c.id and x.anulada_en is null) then
     update public.solicitudes_material set cirugia_id = c.id
      where id = (select x.id from public.solicitudes_material x
                   where x.servicio_id = c.servicio_id and x.estancia_id = c.estancia_id and x.cirugia_id is null
-                    and x.anulada_en is null and x.creado_en <= v_corte
+                    and x.anulada_en is null and x.creado_en <= app.material_salida(c)
                   order by x.creado_en desc, x.id limit 1 for update);
   end if;
   update public.pendientes
      set estado = 'cancelado', cerrado_en = now(), cerrado_por = p_quien, cierre_decision = 'no_aplica',
          cierre_nota = 'Ya se operó'
    where servicio_id = c.servicio_id and estancia_id = c.estancia_id and tipo = 'material_osteosintesis'
-     and estado = 'abierto' and creado_en <= v_corte;
+     and estado = 'abierto' and creado_en <= app.material_salida(c);
   get diagnostics n = row_count;
   return n;
 end $$;
 revoke all on function app.material_al_operar(public.cirugias, uuid) from public, anon, authenticated, service_role;
+
+do $$
+declare
+  f regprocedure := 'app.fn_cerrar_cirugia(uuid, jsonb, text, uuid)'::regprocedure;
+  def text := pg_get_functiondef(f);
+  viejo constant text := $v$  perform app.quirofano_cumplir_pendiente_cierre(c, v_quien, 'Cirugía cerrada en Quirófano');$v$;
+begin
+  if (length(def) - length(replace(def, viejo, ''))) / length(viejo) <> 1 then
+    raise exception 'app.fn_cerrar_cirugia cambió: revisa 1312';
+  end if;
+  execute replace(def, viejo, viejo || $v$
+  -- 1312: su pendiente de material ya no se pide.
+  perform app.material_al_operar(c, v_quien);$v$);
+end $$;

@@ -461,6 +461,7 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
     hechos: historial?.otros ?? [],
     enProtocolo: p.requiere_protocolo === true,
     operado: p.operado === true,
+    paciente: p,
   });
   const [materialVisto, setMaterialVisto] = useState<string | null>(null);
   if (conMaterial && materialVisto !== p.estancia_id) setMaterialVisto(p.estancia_id);

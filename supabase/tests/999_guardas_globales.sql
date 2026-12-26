@@ -1246,6 +1246,7 @@ begin
     -- lo del proveedor, su sesión).
     ('app.material_destino(uuid, uuid, uuid, uuid)', '{}'),
     -- 1312: a un operado no se le pide elegir material (internas).
+    ('app.material_salida(public.cirugias)', '{}'),
     ('app.material_desde(public.estancias)', '{}'),
     ('app.material_va_a_otra(public.estancias, timestamptz)', '{}'),
     ('app.material_al_operar(public.cirugias, uuid)', '{}'),
