@@ -379,3 +379,47 @@ test("médico de base y jefe ven la misma lista en /pendientes; vacía dice «No
   await foto(jefe, "1280-3-imprimir");
   await jefe.context().close();
 });
+
+test("celular: al pasar de cama no regresa a la de antes, y dos toques seguidos avanzan dos", async ({
+  browser,
+}) => {
+  const p = await piso(["301", "302", "303"]);
+  for (const cama of ["301", "302", "303"]) await pedir(p, cama, "Revisar férula");
+  const page = await entrar(browser, p, p.j.residente);
+  await page.goto("/pendientes");
+  const donde = page.locator("[data-donde]");
+  await expect(donde).toContainText("1 de 3");
+  const siguiente = page.locator("[data-cama-siguiente]");
+  await esperarHidratacion(siguiente);
+  const pasos = await siguiente.evaluate(async (boton) => {
+    const lugar = document.querySelector("[data-donde]")!;
+    const leer = () => /(\d) de 3/.exec(lugar.textContent ?? "")?.[1];
+    const pasos = [leer()];
+    const ojo = new MutationObserver(() => {
+      if (pasos.at(-1) !== leer()) pasos.push(leer());
+    });
+    ojo.observe(lugar, { subtree: true, childList: true, characterData: true });
+    (boton as HTMLButtonElement).click();
+    await new Promise((ok) => setTimeout(ok, 90));
+    (boton as HTMLButtonElement).click();
+    await new Promise((ok) => setTimeout(ok, 1500));
+    ojo.disconnect();
+    return pasos;
+  });
+  expect(pasos).toEqual(["1", "2", "3"]);
+  await expect(page.locator(`[data-grupo-hoy="${p.estancias["303"]}"]`)).toBeInViewport();
+
+  // Girarlo en el camino: la cama que dice es la que se ve.
+  const tamano = page.viewportSize()!;
+  await page
+    .getByRole("button", { name: "Cama anterior" })
+    .evaluate((x) => (x as HTMLButtonElement).click());
+  await page.setViewportSize({ width: tamano.width + 120, height: tamano.height });
+  await expect(donde).toContainText("2 de 3");
+  await page.waitForTimeout(800);
+  await expect(donde).toContainText("2 de 3");
+  await expect(page.locator(`[data-grupo-hoy="${p.estancias["302"]}"]`)).toBeInViewport({
+    ratio: 0.7,
+  });
+  await page.context().close();
+});
