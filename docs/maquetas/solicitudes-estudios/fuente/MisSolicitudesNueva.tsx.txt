@@ -59,7 +59,7 @@ import { Pantalla, clasesBoton } from "@/componentes/ui";
 import { SelectorPatologia } from "@/app/(personal)/quirofano/_solicitudes/Concentrado";
 import { FILTROS_VACIOS, OPCIONES_ESTADO, OPCIONES_ORDEN, catalogoPatologias, claveDeOrden, filtrosActivos, nombrePatologia, ordenDeClave, ordenar, pasaFiltros, type FiltroEstado, type Filtros, type Orden, type SolicitudServicio } from "@/lib/dominio/quirofano/concentrado";
 import { BarraGuardar, Estudios, nombres, useEstudios, type Estudio } from "./Estudios";
-type S = MiSolicitud & { maq: { faltan: PuntoProtocolo[]; suspendidaEl?: string; causa?: string; estudios: Estudio[]; cama?: string; servicio: SolicitudServicio } };
+export type S = MiSolicitud & { maq: { faltan: PuntoProtocolo[]; suspendidaEl?: string; causa?: string; estudios: Estudio[]; cama?: string; servicio: SolicitudServicio } };
 
 const necesitaDe = (s0: unknown, hoy: string, v: VigenciasMeses): string[] => {
   const s = s0 as S;
@@ -417,7 +417,7 @@ function GruposTelefono({
   );
 }
 
-function HojaDetalle({ s, hoy, vigencias, espera, zona, alCerrar, alCambiar, alRetirar }: { s: S; hoy: string; vigencias: VigenciasMeses; espera: number; zona: string; alCerrar: () => void; alCambiar: (s: S) => void; alRetirar: () => void }) {
+export function HojaDetalle({ s, hoy, vigencias, espera, zona, alCerrar, alCambiar, alRetirar }: { s: S; hoy: string; vigencias: VigenciasMeses; espera: number; zona: string; alCerrar: () => void; alCambiar: (s: S) => void; alRetirar: () => void }) {
   const [retirando, setRetirando] = useState(false);
   const cama = s.maq.cama;
   const pide = cama ? [] : s.maq.faltan.length ? s.maq.faltan : estudiosPorRenovar(s, hoy, vigencias).map((x) => x.punto);

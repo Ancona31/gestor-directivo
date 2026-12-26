@@ -5,11 +5,13 @@ import { Icono, Notificacion, Pantalla, clasesBoton } from "@/componentes/ui";
 import { MisSolicitudes } from "@/app/(personal)/quirofano/_externa/MisSolicitudes";
 import { Concentrado } from "@/app/(personal)/quirofano/_solicitudes/Concentrado";
 import { MisSolicitudesNueva } from "@/maqueta/MisSolicitudesNueva";
+import { useState, useSyncExternalStore } from "react";
+import { EstadoVacio } from "@/componentes/ui";
 import { fijarTransporteEnVivo, fijarTransporteQuirofano, transporteSoloSondeo } from "@/lib/en-vivo/conexion";
 import { VIGENCIAS_DE_FABRICA as VIG, venceEl, type PuntoProtocolo } from "@/lib/dominio/quirofano/vigencias";
 
 const P = new URLSearchParams(location.hash.slice(1)), W = window as any;
-const que = P.get("p") ?? "mis", prop = P.get("prop") !== "0";
+const que = P.get("p") ?? "mis", caso = P.get("caso") ?? "", prop = P.get("prop") !== "0";
 fijarTransporteEnVivo(() => transporteSoloSondeo as any); fijarTransporteQuirofano(() => transporteSoloSondeo as any);
 for (const m of ["replaceState", "pushState"] as const) history[m] = () => {};
 window.fetch = () => Promise.reject(new Error("maqueta"));
@@ -18,8 +20,8 @@ const HOY = "2026-12-26", ZONA = "America/Mexico_City";
 W.__prop = prop; W.__caso = P.get("caso") ?? ""; W.__hoja = P.get("hoja"); W.__orden = P.get("orden") ?? "";
 W.__filtros = { ...(P.get("estado") ? { estado: P.get("estado") } : {}), ...(P.get("q") ? { q: P.get("q") } : {}), ...(P.get("vence") ? { vence: true } : {}), ...(P.get("rt") ? { rt: true } : {}), ...(P.get("pat") ? { patologia: P.get("pat") } : {}) };
 type X = { id: string; n: string; e: number; ag: string; dx: [string, string]; cx: [string, string]; est: string; env: string; esp: number; f: [string, string, string]; arch?: [number, number, number]; inc?: ["RT" | "EG", string, number]; prog?: [string, string, string]; falta?: PuntoProtocolo[]; cama?: string; prior?: boolean };
-const A: X[] = [
-  { id: "leticia", n: "Leticia Prueba Moo", e: 63, ag: "1F1963OR", dx: ["M17.1", "Gonartrosis derecha"], cx: ["81.54", "Prótesis total de rodilla derecha"], est: "en_cola", env: "2026-12-01", esp: 17, f: ["2026-09-08", "2026-09-08", "2026-09-10"], arch: [1, 1, 1] },
+const A0: X[] = [
+  { id: "leticia", n: "Leticia Prueba Moo", e: 63, ag: "1F1963OR", dx: ["M17.1", "Gonartrosis derecha"], cx: ["81.54", "Prótesis total de rodilla derecha"], est: "en_cola", env: "2026-12-02", esp: 17, f: ["2026-09-08", "2026-09-08", "2026-09-10"], arch: [1, 1, 1] },
   { id: "consuelo", n: "Consuelo Ejemplo Tamay", e: 58, ag: "1F1968OR", dx: ["M16.1", "Coxartrosis izquierda"], cx: ["81.51", "Prótesis total de cadera izquierda"], est: "suspendida", env: "2026-11-18", esp: 12, f: ["2026-12-02", "2026-11-10", "2026-11-12"], arch: [1, 1, 0], falta: ["vpa"] },
   { id: "efrain", n: "Efraín Modelo Cetina", e: 69, ag: "1M1957OR", dx: ["M75.1", "Lesión del manguito rotador derecho"], cx: ["83.63", "Reparación del manguito rotador"], est: "programada", env: "2026-11-09", esp: 22, f: ["2026-09-30", "2026-10-20", "2026-10-22"], prog: ["2026-12-31", "matutino", "14:00"] },
   { id: "rodolfo", n: "Rodolfo Muestra Uitz", e: 34, ag: "1M1992OR", dx: ["M23.2", "Lesión de menisco izquierdo"], cx: ["80.6", "Meniscectomía artroscópica"], est: "en_cola", env: "2026-12-08", esp: 13, f: ["2026-09-12", "2026-11-28", "2026-12-01"], arch: [3, 1, 0], inc: ["EG", "2026-11-20", 36] },
@@ -30,16 +32,24 @@ const A: X[] = [
   { id: "marcelino", n: "Marcelino Modelo Dzib", e: 57, ag: "1M1969OR", dx: ["M17.1", "Gonartrosis izquierda"], cx: ["81.54", "Prótesis total de rodilla izquierda"], est: "operada", env: "2026-10-12", esp: 20, f: ["2026-10-01", "2026-10-01", "2026-10-02"] },
   { id: "patricia", n: "Patricia Ejemplo Ek", e: 51, ag: "1F1975OR", dx: ["M75.1", "Lesión del manguito rotador"], cx: ["83.63", "Reparación del manguito rotador"], est: "retirada", env: "2026-10-28", esp: 8, f: ["2026-10-10", "2026-10-11", "2026-10-12"] },
 ];
+const NOM = ["Ana", "Beto", "Clara", "David", "Elena", "Felipe", "Gloria", "Hugo", "Inés", "Joel", "Karla", "Luis", "Marta", "Nora", "Óscar", "Pilar"], AP = ["Prueba", "Muestra", "Ejemplo", "Modelo", "Ficticio", "Ensayo"], AP2 = ["Canul", "Uc", "Pech", "Dzul", "Balam", "Couoh", "Tun"];
+const haceHabiles = (n: number) => { const d = new Date(`${HOY}T12:00:00Z`); do { d.setUTCDate(d.getUTCDate() - 1); if (d.getUTCDay() % 6) n--; } while (n >= 0 || !(d.getUTCDay() % 6)); return d.toISOString().slice(0, 10); };
+const otra = (i: number, pre: string): X => { const m = A0[(i * 7 + 3) % 10]; const est = ["en_cola", "en_cola", "programada", "en_cola", "operada"][i % 5]; const dd = (n: number) => String(1 + (i * n) % 28).padStart(2, "0");
+  return { ...m, id: pre + i, n: `${NOM[i % 16]} ${AP[(i * 5) % 6]} ${AP2[(i * 3) % 7]}${i % 9 === 0 ? " de la Cruz Villanueva" : ""}`, e: 20 + (i * 11) % 60, est, env: haceHabiles(pre === "o" ? 1 + i % 5 : (i * 5) % 19), esp: pre === "o" ? 1 + i % 5 : (i * 5) % 19, f: [i % 6 === 0 ? "2026-09-10" : `2026-12-${dd(3)}`.slice(0, 8) + String(1 + (i * 3) % 20).padStart(2, "0"), `2026-11-${dd(5)}`, `2026-11-${dd(7)}`], arch: undefined, falta: undefined, cama: undefined, inc: i % 4 === 1 ? ["EG", "2026-12-01", 25] : undefined, prog: est === "programada" ? [`2027-01-${String(4 + i % 20).padStart(2, "0")}`, "matutino", "14:00"] : undefined }; };
+const A: X[] = caso === "ninguna" ? [] : caso === "pocas" ? A0.slice(0, 3) : caso === "muchas" ? [...A0, ...Array.from({ length: 50 }, (_, i) => otra(i, "m"))] : A0;
+const DE_OTROS: X[] = caso === "pocas" || caso === "ninguna" ? [] : Array.from({ length: caso === "muchas" ? 30 : 6 }, (_, i) => otra(i, "o"));
+if (A.length) {
 if (W.__caso === "dos") Object.assign(A[0], { f: ["2026-09-08", "2026-11-08", "2026-09-10"] }); else if (W.__caso !== "jefe") A[0].f = ["2026-09-08", "2026-11-08", W.__caso === "un" || W.__caso === "choque" ? "2026-11-20" : "2026-09-10"];
 if (W.__caso === "suspdos") A[1].falta = ["laboratorios", "vpa"];
+}
 const PT = ["laboratorios", "vpo", "vpa"] as const, INC = { RT: 1, EG: 1 };
 const ini = (p: X["prog"]) => (p ? `${p[0]}T${p[2]}:00Z` : null);
 const NOMFALTA: Record<string, string> = { laboratorios: "laboratorios nuevos", vpo: "valoración preoperatoria nueva", vpa: "valoración preanestésica nueva" };
 const serv = (x: X, otro = false, k = 0): any => ({ solicitudId: x.id, cirugiaId: x.id, version: 1, pacienteId: x.id, paciente: x.n, edad: x.e, nss: `99000000${10 + k}`, agregado: x.ag, estado: x.est, cerradaPor: x.est === "retirada" ? "medico" : null, motivo: x.falta ? "Valoración · protocolo administrativo incompleto" : null, queFalta: x.falta ? x.falta.map((p) => NOMFALTA[p]).join(" y ") : null,
-  medicoId: otro ? "m2" : "m1", medico: otro ? "Dra. Paula Ficticia Mora" : "Dr. Iván Prueba Solís", mia: !otro, cirujano: null, enviadaEl: x.env, enviadaEn: x.env + "T15:00:00Z", programadaEl: null, fechaCirugia: x.prog?.[0] ?? null, turno: x.prog?.[1] ?? null, inicio: ini(x.prog), propuesta: false, sala: x.prog ? "Sala 1" : null, operadaEl: x.est === "operada" ? "2026-12-10" : null, suspendidaEl: x.falta ? "2026-12-22" : null, cerradaEl: x.est === "retirada" ? "2026-11-12" : null,
+  medicoId: otro ? (k % 2 ? "m2" : "m3") : "m1", medico: otro ? (k % 2 ? "Dra. Paula Ficticia Mora" : "Dr. Saúl Ejemplo Rivas") : "Dr. Iván Prueba Solís", mia: false, cirujano: null, enviadaEl: x.env, enviadaEn: x.env + "T15:00:00Z", programadaEl: null, fechaCirugia: x.prog?.[0] ?? null, turno: x.prog?.[1] ?? null, inicio: ini(x.prog), propuesta: false, sala: x.prog ? "Sala 1" : null, operadaEl: x.est === "operada" ? "2026-12-10" : null, suspendidaEl: x.falta ? "2026-12-22" : null, cerradaEl: x.est === "retirada" ? "2026-11-12" : null,
   espera: x.esp, esperaCorre: ["en_cola", "suspendida"].includes(x.est), semaforo: x.esp > 17 ? "rojo" : x.esp > 11 ? "naranja" : "verde", incapacidad: x.inc ? { tipo: x.inc[0], inicio: x.inc[1], dias: x.inc[2], prolongada: x.inc[2] > 100 } : null,
   diagnosticoCie10: x.dx[0], diagnostico: x.dx[1], diagnosticoComplemento: x.dx[1], diagnosticoCatalogo: x.dx[1], diagnosticoGrupo: x.dx[0].slice(0, 3), diagnosticoGrupoTexto: "", procedimientoCie9: x.cx[0], procedimiento: x.cx[1], procedimientoComplemento: x.cx[1], procedimientoCatalogo: x.cx[1], prioritaria: !!x.prior, ruta: "con_ingreso",
-  protocolo: Object.fromEntries(PT.map((p, i) => [p, { fecha: x.f[i], vence: venceEl(x.f[i], VIG[p]) }])), archivos: 0, requiereMaterial: false, material: null, sangre: null, vecesSuspendida: x.falta ? 1 : 0, historial: [{ en: x.env + "T15:00:00Z", tipo: "solicitada", texto: null, por: otro ? "Dra. Paula Ficticia Mora" : "Dr. Iván Prueba Solís" }] });
+  protocolo: Object.fromEntries(PT.map((p, i) => [p, { fecha: x.f[i], vence: venceEl(x.f[i], VIG[p]) }])), archivos: 0, requiereMaterial: false, material: null, sangre: null, vecesSuspendida: x.falta ? 1 : 0, historial: [{ en: x.env + "T15:00:00Z", tipo: "solicitada", texto: null, por: otro ? "Dra. Paula Ficticia Mora" : W.__caso !== "jefe" && P.get("rol") !== null || que === "jefe" && W.__caso !== "jefe" ? "Dra. Rosa Modelo Arce" : "Dr. Iván Prueba Solís" }] });
 const mia = (x: X, k: number): any => ({ solicitudId: x.id, cirugiaId: x.id, paciente: x.n, edad: x.e, nss: `99000000${10 + k}`, agregado: x.ag, diagnostico: x.dx[1], diagnosticoCie10: x.dx[0], procedimiento: x.cx[1], procedimientoCie9: x.cx[0], estado: x.est === "operada" ? "realizada" : x.est === "retirada" ? "en_cola" : x.est, enviadaEl: x.env, esperaDiasHabiles: x.esp,
   incapacidad: x.inc && INC[x.inc[0]] ? { tipo: x.inc[0], inicio: x.inc[1] } : null, prolongada: false, prioritaria: !!x.prior, ruta: "con_ingreso", programada: x.prog ? { fecha: x.prog[0], turno: x.prog[1], inicio: ini(x.prog) } : null, archivos: (x.arch ?? [0, 0, 0]).reduce((a, b) => a + b, 0),
   retiro: x.est === "retirada" ? { en: "2026-11-12T15:00:00Z", motivo: "Se operó en otra unidad", porMi: true } : null, suspension: x.falta ? { tipo: "suspendida", causa: "Valoración · protocolo administrativo incompleto", queFalta: x.falta.map((p) => NOMFALTA[p]).join(" y ") } : null,
@@ -48,15 +58,31 @@ const mia = (x: X, k: number): any => ({ solicitudId: x.id, cirugiaId: x.id, pac
     estudios: PT.map((punto, i) => ({ punto, fecha: x.f[i], archivos: x.arch?.[i] ?? 0,
       piso: x.cama ? ["Del 18 de diciembre · vence el 17 de enero", "Apto con recomendaciones · 19 de diciembre", "Apto · 20 de diciembre"][i] : undefined,
       por: W.__caso === "jefe" && x.id === "gaspar" && punto === "vpa" ? "Dra. Rosa Modelo Arce (jefatura) · 8 de diciembre, 10:40" : undefined })) } });
-const L = A.map(mia);
+const L = A.map(mia); for (const m of L) m.maq.servicio.maq = m.maq;
 // Propuesta: la del internado se mide con lo de Piso, no con lo que mandó.
 if (prop) for (const m of L) if (m.maq.cama) { m.protocolo = null; m.maq.servicio.protocolo = { laboratorios: { fecha: "2026-12-18", vence: "2027-02-17" }, vpo: { fecha: "2026-12-19", vence: "2027-06-19" }, vpa: { fecha: "2026-12-20", vence: "2027-03-20" } }; } W.__abierta = P.get("ver") ?? undefined;
 W.__servidor = { archivosDeSolicitudAccion: async (id: string) => { const x = A.find((y) => y.id === id)!; return { ok: true, valor: PT.flatMap((punto, i) => Array.from({ length: x.arch?.[i] ?? 0 }, (_, n) => ({ archivoId: `${punto}${n}`, punto, bytes: 9, subidoEn: x.env, anulado: false }))) }; } };
 const comunes = { hoy: HOY, espera: 20, prolongada: 100, vigencias: VIG, zona: ZONA };
+const DUENO = caso === "jefe" ? ["m1", "Dr. Iván Prueba Solís"] : ["m0", "Dra. Rosa Modelo Arce"], rolJefe = que === "jefe" || que === "aviso" || P.get("rol") === "jefe";
 const jefe = que === "jefe" || que === "aviso";
-const cuerpo = jefe ? <><Concentrado inicial={{ desde: "2026-09-26", meses: 3, anteriores: 0, solicitudes: A.map((x, k) => serv(x, k % 2 === 0, k)) }} hoy={HOY} zona={ZONA} umbralEspera={20} vigencias={VIG} yo={{ id: "m1", nombre: "Dr. Iván Prueba Solís" }} />
+const MEDICOS = [["m0", "Dra. Rosa Modelo Arce"], ["m1", "Dr. Iván Prueba Solís"], ["m2", "Dra. Paula Ficticia Mora"], ["m3", "Dr. Saúl Ejemplo Rivas"], ["m4", "Dra. Alma Ensayo Ruz"]].map(([id, nombre], i) => ({ id, nombre, matricula: `9980000${i}`, activo: true }));
+const tramo = (solicitudes: any[]) => ({ desde: "2026-09-26", meses: 3, anteriores: 0, solicitudes });
+const nueva = <a href="#" onClick={(e) => e.preventDefault()} className={clasesBoton({ variante: "tintado", tamano: "compacto" }) + " gap-1 px-3.5"}><Icono nombre="mas" tamano={17} /><span>Nueva solicitud</span></a>;
+const vacia = <EstadoVacio icono="bandeja" titulo="Aún no mandas pacientes" descripcion="Usa «Solicitar cirugía» para mandar a un paciente de la consulta a la cola." />;
+const mq = matchMedia("(max-width: 639px)");
+/** Compacta o tabla: el mismo corte que Jefatura (639 | 640). */
+function Mias() {
+  const angosto = useSyncExternalStore((f) => { mq.addEventListener("change", f); return () => mq.removeEventListener("change", f); }, () => mq.matches);
+  const [lista, setLista] = useState<any[]>(() => L.map((m) => m.maq.servicio));
+  const [inicial, setInicial] = useState(() => tramo(lista));
+  const poner = (l: any[]) => { setLista(l); setInicial(tramo(l)); };
+  if (angosto) return L.length ? <MisSolicitudesNueva solicitudes={L} {...comunes} /> : <Pantalla titulo="Mis solicitudes" acciones={nueva}>{vacia}</Pantalla>;
+  return <Concentrado inicial={inicial} hoy={HOY} zona={ZONA} umbralEspera={20} vigencias={VIG} medicos={null} yo={{ id: "m1" }}
+    mias={{ nueva, vacia, alCambiar: (s) => poner(lista.map((x) => (x.solicitudId === s.solicitudId ? s : x))), alRetirar: (s) => poner(lista.map((x) => (x.solicitudId === s.solicitudId ? { ...x, estado: "retirada", cerradaPor: "medico", cerradaEl: HOY } : x))) }} />;
+}
+const cuerpo = jefe ? <><Concentrado inicial={tramo([...A.map((x, k) => ({ ...serv(x, false, k), medicoId: DUENO[0], medico: DUENO[1], mia: DUENO[0] === "m0" })), ...DE_OTROS.map((x, k) => serv(x, true, k + 10))]) as any} hoy={HOY} zona={ZONA} umbralEspera={20} vigencias={VIG} medicos={MEDICOS} yo={{ id: "m0" }} />
     <Notificacion visible={que === "aviso"} alCerrar={() => {}} duracion={0} titulo="Ya no falta nada" mensaje="Consuelo Ejemplo Tamay" icono="calendario" tono="acento" accion={{ etiqueta: "Reprogramar", alElegir: () => {} }} /></>
-  : prop ? <MisSolicitudesNueva solicitudes={L} {...comunes} />
-  : <Pantalla titulo="Mis solicitudes" subtitulo="Los pacientes que mandaste a programar" acciones={<a href="#" onClick={(e) => e.preventDefault()} className={clasesBoton({ variante: "tintado", tamano: "compacto" }) + " gap-1 px-3.5"}><Icono nombre="mas" tamano={17} /><span>Nueva<span className="max-md:sr-only"> solicitud</span></span></a>}><MisSolicitudes solicitudes={L} {...comunes} /></Pantalla>;
+  : prop ? <Mias />
+  : <Pantalla titulo="Mis solicitudes" subtitulo="Los pacientes que mandaste a programar" acciones={nueva}><MisSolicitudes solicitudes={L} {...comunes} /></Pantalla>;
 const ruta = jefe ? "/quirofano/solicitudes" : "/quirofano/mis-solicitudes"; W.__ruta = ruta;
-createRoot(document.getElementById("r")!).render(<MarcoBloques activo={ruta} persona={jefe ? { nombre: "Dr. Iván Prueba Solís", rol: "Jefe de servicio", esJefe: true, miAcceso: true, tipo: "jefe" } : { nombre: "Dr. Iván Prueba Solís", rol: "Médico de base", esJefe: false, miAcceso: true, tipo: "medico_base" } as any} servicio="Traumatología y Ortopedia" fecha="Sábado 26 dic · 13:20" rutaMiAcceso="#">{cuerpo}</MarcoBloques>);
+createRoot(document.getElementById("r")!).render(<MarcoBloques activo={ruta} persona={rolJefe ? { nombre: "Dra. Rosa Modelo Arce", rol: "Jefa de servicio", esJefe: true, miAcceso: true, tipo: "jefe" } : { nombre: "Dr. Iván Prueba Solís", rol: "Médico de base", esJefe: false, miAcceso: true, tipo: "medico_base" } as any} servicio="Traumatología y Ortopedia" fecha="Sábado 26 dic · 13:20" rutaMiAcceso="#">{cuerpo}</MarcoBloques>);

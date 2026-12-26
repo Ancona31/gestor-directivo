@@ -28,7 +28,7 @@ export const nombres = (p: PuntoProtocolo[]) => enLista(p.map((x) => minus(NOMBR
 
 export function estudiosDeServicio(s: SolicitudServicio): Estudio[] {
   const W = window as any;
-  return (["laboratorios", "vpo", "vpa"] as const).map((punto) => ({ punto, fecha: s.protocolo[punto].fecha, archivos: 1, por: W.__caso === "jefe" && punto === "vpo" ? "Dra. Rosa Modelo Arce (jefatura) · 20 de diciembre, 10:40" : undefined }));
+  return (["laboratorios", "vpo", "vpa"] as const).map((punto) => ({ punto, fecha: s.protocolo[punto].fecha, archivos: 1, por: W.__caso === "jefe" && punto === "vpo" ? "Dr. Saúl Ejemplo Rivas (suplente) · 20 de diciembre, 10:40" : undefined }));
 }
 
 export function useEstudios(

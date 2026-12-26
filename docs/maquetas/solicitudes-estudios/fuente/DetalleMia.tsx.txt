@@ -1,0 +1,42 @@
+"use client";
+import { useState } from "react";
+import { Aviso, Boton } from "@/componentes/ui";
+import { RetirarSolicitud } from "@/componentes/quirofano/RetirarSolicitud";
+import { Detalle } from "@/app/(personal)/quirofano/_solicitudes/Concentrado";
+import { protocoloDe, type SolicitudServicio } from "@/lib/dominio/quirofano/concentrado";
+import { venceEl, type PuntoProtocolo, type VigenciasMeses } from "@/lib/dominio/quirofano/vigencias";
+import { BarraGuardar, Estudios, nombres, useEstudios, type Estudio } from "./Estudios";
+
+/** El detalle de Jefatura con lo propio: los estudios arriba al final Retirar y, abajo, Guardar. */
+export function DetalleMia({ s, hoy, zona, vigencias, alCerrar, alCambiar, alRetirar }: { s: SolicitudServicio; hoy: string; zona: string; vigencias: VigenciasMeses; alCerrar: () => void; alCambiar: (s: SolicitudServicio) => void; alRetirar: () => void }) {
+  const maq = (s as any).maq as { faltan: PuntoProtocolo[]; cama?: string; estudios: Estudio[] };
+  const [retirando, setRetirando] = useState(false);
+  const activa = ["en_cola", "programada", "suspendida"].includes(s.estado);
+  const pide = maq.cama ? [] : maq.faltan.length ? maq.faltan : protocoloDe(s, hoy).puntos.filter((x) => x.estado === "vencido").map((x) => x.punto);
+  const e = useEstudios(maq.estudios, {
+    hoy, vigencias, cirugia: s.fechaCirugia && s.estado === "programada" ? s.fechaCirugia : undefined, abiertos: pide, faltan: maq.faltan,
+    alGuardar: (l) => alCambiar({ ...s, protocolo: Object.fromEntries(l.map((x) => [x.punto, { fecha: x.fecha, vence: venceEl(x.fecha, vigencias[x.punto]) }])) as SolicitudServicio["protocolo"],
+      ...({ maq: { ...maq, estudios: l, faltan: maq.faltan.filter((x) => !l.find((y) => y.punto === x)?.nuevo) } } as object) }),
+  });
+  const necesita = pide.length > 0;
+  const suspendida = s.estado === "suspendida";
+  const t = nombres(e.listo);
+  const arriba = !activa ? null : (
+    <section className="me-panel" aria-label="Estudios" data-detalle-solicitud="">
+      {!e.listo.length ? null : suspendida && !pide.length ? <Aviso tono="exito" titulo="Ya no falta nada" anunciar="cortes">Se avisó a la jefatura para que la reprograme.</Aviso>
+        : suspendida ? <Aviso tono="atencion" titulo={`Todavía falta ${nombres(pide)}`} anunciar="cortes">Se avisará a la jefatura cuando esté todo.</Aviso>
+        : <Aviso tono="exito" titulo={`${t.charAt(0).toUpperCase()}${t.slice(1)}: ${e.listo.length > 1 || e.listo[0] === "laboratorios" ? "actualizados" : "actualizada"}`} anunciar="cortes">{s.estado === "programada" ? "Conserva su fecha de cirugía." : "Sigue en el mismo lugar de la cola."}</Aviso>}
+      <div>
+        <h3 className="me-h">{necesita ? "Necesita algo de ti" : "Estudios"}</h3>
+        {maq.cama ? <p className="me-sub2">Está en la cama {maq.cama}. Se leen de Piso: aquí no captures nada.</p> : necesita ? <p className="me-sub2">{suspendida ? "La suspendieron porque falta esto." : "Pon la fecha nueva y guarda."}</p> : null}
+      </div>
+      <Estudios e={e} />
+    </section>
+  );
+  const pie = e.hayAlgo ? <BarraGuardar e={e} /> : null;
+  // Al final del panel y siempre, también con estudios vencidos: igual que en el teléfono.
+  const final = s.estado !== "en_cola" ? null
+    : retirando ? <div ref={(n) => n?.scrollIntoView({ block: "end" })}><RetirarSolicitud paciente={s.paciente} quien="medico" alCancelar={() => setRetirando(false)} alRetirar={async () => { alRetirar(); return null; }} /></div>
+    : <Boton variante="peligro-tintado" ancho="completo" forma="redondeada" onClick={() => setRetirando(true)} data-retirar-solicitud="">Retirar solicitud</Boton>;
+  return <Detalle s={s} hoy={hoy} zona={zona} vigencias={vigencias} alCerrar={alCerrar} alQuitar={() => {}} mia={{ arriba, final, pie }} />;
+}
