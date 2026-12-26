@@ -15,7 +15,9 @@
 --     filas antes de comprobarlo, para que tampoco se le escape un precio que se está guardando a la vez.
 --  6. app.fn_agregar_contrato_material y app.fn_agregar_grupos_contrato: clave contra repetidos.
 --  2 a 6, al repetir por mala señal con la misma clave: la clave incluye lo visto y contesta lo mismo solo si sigue lo que
---     esta persona dejó; si alguien lo cambió, choca (como 1341 y 1357).
+--     esta persona dejó; si alguien lo cambió, choca. El pedido, la marca y lo usado lo comparan con app.revisar_repetido
+--     (1367); el Excel, el contrato y los grupos no tienen un dato que elegir: se rechazan (conflicto_version) y se releen.
+--     Apagado, esas funciones exigen la versión: también se rechaza, sin tarjeta.
 --  7. app.pedido_material dice por qué en dos casos: `vuelve_por` (lo confirmado a mano se borró al pasar a la
 --     siguiente cirugía, 1342 y 1344, o al cambiar de día, 1284) y `sin_hora` (urgencia abierta sin hora de quirófano, con otro material de por medio).
 --     El pedido en texto confirmado sin fecha también vuelve a «Solicitado» cuando la tiene. Y al cerrar tarde una nota no se
@@ -41,7 +43,8 @@ end $$;
 
 -- ── 1. La regla, con cada dato en su fila ───────────────────────────────────────────────────────
 -- p_de: {dato: {"tabla", "registro", "columnas"}}. Interna: quien la llama ya apartó las filas y comprobó que son suyas.
-create function app.material_revisar(p_visto jsonb, p_ahora jsonb, p_nuevo jsonb, p_de jsonb) returns text
+-- p_repetida: ya se guardó y se perdió la respuesta; compara app.revisar_repetido (1367) lo que hay con lo que dejó.
+create function app.material_revisar(p_visto jsonb, p_ahora jsonb, p_nuevo jsonb, p_de jsonb, p_repetida boolean default false) returns text
 language plpgsql stable security definer set search_path = pg_catalog, public, pg_temp as $$
 declare
   v_detalle text;
@@ -49,6 +52,10 @@ declare
   v_datos jsonb := '[]';
   x jsonb;
 begin
+  if p_repetida then
+    perform app.revisar_repetido('public.solicitudes_material', null, p_ahora, p_nuevo);
+    return 'igual';
+  end if;
   return app.revisar_guardado('material', 'public.solicitudes_material', null, p_visto, p_ahora, p_nuevo);
 exception when sqlstate 'PT409' then
   get stacked diagnostics v_detalle = pg_exception_detail, v_mensaje = message_text;
@@ -65,7 +72,7 @@ exception when sqlstate 'PT409' then
   raise exception '%', v_mensaje
     using errcode = 'PT409', hint = 'dato_cambio', detail = jsonb_build_object('datos', v_datos)::text;
 end $$;
-revoke all on function app.material_revisar(jsonb, jsonb, jsonb, jsonb) from public, anon, authenticated, service_role;
+revoke all on function app.material_revisar(jsonb, jsonb, jsonb, jsonb, boolean) from public, anon, authenticated, service_role;
 
 -- ── 2. El pedido por opciones ───────────────────────────────────────────────────────────────────
 -- p_visto: {"opciones": [{"id"}], "observaciones": texto o null, "confirmadas": [{"id"}]}. Una opción nunca cambia por
@@ -129,12 +136,12 @@ begin
   if p_obs is distinct from v_visto ->> 'observaciones' then
     v_nuevo := v_nuevo || jsonb_build_object('observaciones', p_obs);
   end if;
-  perform app.material_revisar(v_visto || case when p_repetida then v_nuevo else '{}' end,
+  perform app.material_revisar(v_visto,
     jsonb_build_object('opciones', v_vivas, 'observaciones', p.observaciones, 'confirmadas', v_pierde), v_nuevo,
     jsonb_build_object(
       'opciones', jsonb_build_object('tabla', 'public.solicitudes_material', 'registro', m.id, 'columnas', '["solicitada_en"]'::jsonb),
       'observaciones', jsonb_build_object('tabla', 'public.solicitud_material_pedidos', 'registro', p.id, 'columnas', '["observaciones"]'::jsonb),
-      'confirmadas', jsonb_build_object('tabla', 'public.solicitud_material_opciones', 'registro', v_pierde -> 0 -> 'id', 'columnas', '["estado"]'::jsonb)));
+      'confirmadas', jsonb_build_object('tabla', 'public.solicitud_material_opciones', 'registro', v_pierde -> 0 -> 'id', 'columnas', '["estado"]'::jsonb)), p_repetida);
   toca_opciones := v_nuevo ? 'opciones' and v_nuevas <> v_ahora;
   observaciones := case when v_nuevo ? 'observaciones' then p_obs else p.observaciones end;
 end $$;
@@ -260,8 +267,8 @@ begin
                || jsonb_build_object(o.id, nullif(p_estado, 'pendiente'));
     -- Al repetir, lo que debe seguir es lo que esta persona marcó.
     perform app.material_revisar(
-      (select jsonb_object_agg(k, null::text) from jsonb_object_keys(v_ahora) k) || p_visto
-      || case when v_ya is not null then v_nuevo else '{}' end, v_ahora, v_nuevo, v_de);
+      (select jsonb_object_agg(k, null::text) from jsonb_object_keys(v_ahora) k) || p_visto,
+      v_ahora, v_nuevo, v_de, v_ya is not null);
     if v_ya is not null then
       return v_ya || jsonb_build_object('version', m.version, 'estado', m.estado, 'opcion_confirmada', m.opcion_confirmada);
     end if;
@@ -342,9 +349,9 @@ begin
     from (select distinct on (1) r.clave || '|' || app.medida_material_comparable(r.medida) as llave, r.id
             from public.material_usado_renglones r where r.registro_id = u.id and r.servicio_id = p_servicio
            order by 1, greatest(r.creado_en, r.anulado_en) desc, r.anulado_en desc nulls first, r.id) x;
-  perform app.material_revisar(v_visto || case when p_repetida then v_nuevo else '{}' end, v_ahora, v_nuevo, v_de || jsonb_build_object(
+  perform app.material_revisar(v_visto, v_ahora, v_nuevo, v_de || jsonb_build_object(
     'opcion', jsonb_build_object('tabla', 'public.material_usado', 'registro', u.id, 'columnas', '["opcion_id"]'::jsonb),
-    'no_se_uso', jsonb_build_object('tabla', 'public.material_usado', 'registro', u.id, 'columnas', '["no_se_uso"]'::jsonb)));
+    'no_se_uso', jsonb_build_object('tabla', 'public.material_usado', 'registro', u.id, 'columnas', '["no_se_uso"]'::jsonb)), p_repetida);
   opcion := case when v_nuevo ? 'opcion' then p_opcion else u.opcion_id end;
   no_se_uso := p_no;
   llaves := array(select k from unnest(v_todas) k where v_nuevo ? k and v_nuevo -> k <> v_ahora -> k);
