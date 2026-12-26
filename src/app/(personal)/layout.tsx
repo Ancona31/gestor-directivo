@@ -1,5 +1,6 @@
 import { headers } from "next/headers";
 import { Suspense, type ReactNode } from "react";
+import { CuidaPestana } from "../CuidaPestana";
 import { ZonaDeLaUnidad } from "@/componentes/ui";
 import { CABECERA_ZONA } from "@/lib/datos/sesion";
 import { VigiladorSesion } from "./_acceso/VigiladorSesion";
@@ -22,6 +23,10 @@ export default function LayoutPersonal({ children }: { children: ReactNode }) {
   const zona = headers().then((h) => h.get(CABECERA_ZONA));
   return (
     <ZonaDeLaUnidad zona={zona}>
+      {/* La pestaña es de quien está: lo de otra persona no se queda. */}
+      <Suspense fallback={null}>
+        <CuidaPestana />
+      </Suspense>
       {children}
       <Suspense fallback={null}>
         <VigiladorSesion />

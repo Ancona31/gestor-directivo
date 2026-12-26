@@ -7,6 +7,8 @@ import { CABECERA_ZONA, type EstadoCuenta, type EstadoDispositivo } from "@/lib/
 const base = vi.hoisted(() => ({
   dispositivo: null as EstadoDispositivo | null,
   jefe: null as { id: string; zonaHoraria?: string } | null,
+  /** El jefe confirma su PIN justo al leer su cuenta. */
+  confirmaAlLeer: null as { id: string } | null,
   cuenta: null as EstadoCuenta | null,
   /** Qué lectura falla (null: ninguna). */
   falla: null as "dispositivo" | "jefe" | "cuenta" | null,
@@ -29,6 +31,7 @@ vi.mock("@/lib/datos/sesion", async (original) => ({
   },
   estadoCuenta: async () => {
     if (base.falla === "cuenta") throw new Error("sin respuesta");
+    if (base.confirmaAlLeer) base.jefe = base.confirmaAlLeer;
     return base.cuenta;
   },
   usoSegundoFactor: async () => {
@@ -48,6 +51,9 @@ vi.mock("@/lib/servidor/primer-arranque-disponible", () => ({
 }));
 
 const { proxy } = await import("./proxy");
+const { COOKIE_PERSONA, SIN_NOMBRE } = await import("@/lib/navegacion/pestana");
+/** Sin ninguna sesión: la dirección lo dice para que se vuelva a cargar lo que ya enseñó algo. */
+const SIN_SESION = "/sin-acceso?sin-sesion=1";
 
 function proveedor(cambios: Partial<EstadoDispositivo> = {}): EstadoDispositivo {
   return {
@@ -83,6 +89,7 @@ beforeEach(() => {
   vi.stubEnv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "clave-de-prueba");
   base.dispositivo = null;
   base.jefe = null;
+  base.confirmaAlLeer = null;
   base.cuenta = null;
   base.falla = null;
   base.marcas = [];
@@ -152,6 +159,7 @@ describe("proxy: la zona de la unidad sigue a la pantalla", () => {
       expect(await zonaDe(ruta)).toBe("America/Cancun");
     base.jefe = null;
     base.cuenta = {
+      personaId: "m",
       grupo: "moderador",
       requiereSegundoFactor: false,
       verificada: true,
@@ -182,13 +190,14 @@ describe("proxy: nadie más entra a /proveedor (0819)", () => {
     expect(await abrir("/proveedor")).toBe("/jefatura");
     base.jefe = null;
     base.cuenta = {
+      personaId: "m",
       grupo: "moderador",
       requiereSegundoFactor: false,
       verificada: true,
     } as unknown as EstadoCuenta;
     expect(await abrir("/proveedor")).toBe("/colegiada");
     base.cuenta = null;
-    expect(await abrir("/proveedor")).toBe("/sin-acceso");
+    expect(await abrir("/proveedor")).toBe(SIN_SESION);
   });
 });
 
@@ -230,6 +239,7 @@ function pedir(ruta: string, clase: Clase = "documento") {
 
 const cuentaDe = (grupo: string) =>
   ({
+    personaId: "c",
     grupo,
     titular: grupo === "jefe",
     requiereSegundoFactor: false,
@@ -383,9 +393,9 @@ describe("proxy: «no hay sesión» no es «no pude leerla»", () => {
   });
 
   it("sin sesión de verdad, como siempre: a /sin-acceso o a la entrada del jefe", async () => {
-    expect(await abrir("/hoy")).toBe("/sin-acceso");
-    expect(await abrir("/desbloquear")).toBe("/sin-acceso");
-    expect(await abrir("/jefatura")).toBe("/entrar?siguiente=%2Fjefatura");
+    expect(await abrir("/hoy")).toBe(SIN_SESION);
+    expect(await abrir("/desbloquear")).toBe(SIN_SESION);
+    expect(await abrir("/jefatura")).toBe("/entrar?siguiente=%2Fjefatura&sin-sesion=1");
     expect((await pedir("/hoy", "accion")).headers.get("x-middleware-next")).toBe("1");
   });
 
@@ -398,5 +408,98 @@ describe("proxy: «no hay sesión» no es «no pude leerla»", () => {
         expect(r.headers.get("x-middleware-next")).toBe("1");
       }
     }
+  });
+});
+
+describe("proxy: de quién es la pestaña", () => {
+  /** Lo que la respuesta anota, o undefined si no toca la cookie. */
+  async function anota(ruta: string, cabeceras: Record<string, string> = {}, traia?: string) {
+    const r = await proxy(
+      new NextRequest(`http://localhost:3100${ruta}`, {
+        headers: {
+          accept: "text/html",
+          host: "localhost:3100",
+          ...(traia ? { cookie: `${COOKIE_PERSONA}=${traia}` } : {}),
+          ...cabeceras,
+        },
+      }),
+    );
+    return r.cookies.get(COOKIE_PERSONA)?.value;
+  }
+  const residente = (cambios: Partial<EstadoDispositivo> = {}) =>
+    proveedor({ ambito: "personal", personaId: "ana", ...cambios });
+
+  it("cada persona la suya, sin decir su id, también bloqueada o con su cuenta", async () => {
+    base.dispositivo = residente();
+    const ana = await anota("/hoy");
+    expect(ana).toMatch(/^[\w-]{22}$/);
+    expect(await anota("/censo")).toBe(ana);
+    base.dispositivo = residente({ estado: "bloqueada" });
+    expect(await anota("/desbloquear")).toBe(ana);
+    base.dispositivo = residente({ personaId: "beto" });
+    expect(await anota("/hoy")).not.toBe(ana);
+    base.dispositivo = null;
+    base.jefe = { id: "ana" };
+    expect(await anota("/jefatura")).toBe(ana);
+    expect(await anota("/hoy")).toBe(ana);
+  });
+
+  it("el jefe que confirma su PIN mientras se le lee sigue siendo él", async () => {
+    base.jefe = { id: "ana" };
+    const ana = await anota("/hoy");
+    for (const cabeceras of [{}, { rsc: "1" }] as Record<string, string>[]) {
+      base.jefe = null;
+      base.cuenta = { ...cuentaDe("jefe"), titular: true };
+      base.confirmaAlLeer = { id: "ana" };
+      expect(await anota("/hoy", cabeceras, "otra")).toBe(ana);
+      base.jefe = null;
+      expect(await abrir("/hoy")).toBeNull();
+    }
+  });
+
+  it("al navegar sin recargar, solo si cambió; una precarga nunca la toca", async () => {
+    base.dispositivo = residente();
+    const ana = (await anota("/hoy"))!;
+    expect(await anota("/hoy", { rsc: "1" }, ana)).toBeUndefined();
+    expect(await anota("/hoy", { rsc: "1" }, "otra")).toBe(ana);
+    expect(await anota("/hoy", { rsc: "1", "next-router-prefetch": "1" }, "otra")).toBeUndefined();
+  });
+
+  it("la computadora del piso no pisa lo que anotó el PIN", async () => {
+    base.dispositivo = residente({ compartida: true, nombreFijo: false, personaId: null });
+    expect(await anota("/hoy", {}, "ana")).toBeUndefined();
+    expect(await anota("/hoy")).toBe(SIN_NOMBRE);
+    base.dispositivo = residente({ nombreFijo: false, personaId: null });
+    expect(await anota("/hoy", {}, "ana")).toBe(SIN_NOMBRE);
+  });
+
+  it("la computadora del piso: bloqueada no es de nadie; abierta sin respuesta, de quien puso el PIN", async () => {
+    base.dispositivo = residente({ compartida: true, nombreFijo: false, personaId: null });
+    expect(await anota("/hoy", {}, "por-saberse.ana")).toBe("ana");
+    expect(await anota("/hoy", { rsc: "1" }, "por-saberse.ana")).toBe("ana");
+    expect(await anota("/hoy", {}, "por-saberse")).toBe(SIN_NOMBRE);
+    base.dispositivo = { ...base.dispositivo, estado: "bloqueada" };
+    expect(await anota("/desbloquear", {}, "por-saberse.ana")).toBeUndefined();
+    expect(await anota("/desbloquear")).toBeUndefined();
+  });
+
+  it("al terminar la sesión deja de haber alguien; no con una precarga ni en una entrada pública", async () => {
+    for (const ruta of ["/", "/hoy", "/jefatura", "/proveedor", "/desbloquear"]) {
+      expect(await anota(ruta, {}, "ana"), ruta).toBe("");
+      expect(await anota(ruta, { "next-router-prefetch": "1" }, "ana"), ruta).toBeUndefined();
+      expect(await anota(ruta), ruta).toBeUndefined();
+    }
+    for (const ruta of ["/sin-acceso?sin-sesion=1", "/entrar"])
+      expect(await anota(ruta, {}, "ana"), ruta).toBeUndefined();
+    base.dispositivo = residente({ estado: "bloqueada" });
+    expect(await anota("/", {}, "ana")).toBeUndefined();
+  });
+
+  it("solo quien no trae sesión llega a la entrada con el aviso", async () => {
+    expect(await abrir("/jefatura")).toMatch(/sin-sesion=1$/);
+    base.dispositivo = residente({ estado: "cerrada" });
+    expect(await abrir("/hoy")).toBe(SIN_SESION);
+    base.dispositivo = residente({ estado: "bloqueada" });
+    expect(await abrir("/hoy")).toBe("/desbloquear?siguiente=%2Fhoy");
   });
 });
