@@ -6,11 +6,10 @@ Lo que solo estaba en la conversación. El estado de cada pedido y los números 
 
 1. **Preguntas a Ángel:** preguntado ahora, si aprueba cómo quedó la entrega de guardia (75): https://claude.ai/artifact/WwTijiKWHgxii5BsnH82mi; al aprobar, Piso abre el PR y pide número. La primera maqueta de alergias en Quirófano (76) le pareció muy grande; Quirófano hace otra, con una burbuja pequeña. Al llegar, enseñársela. Luego, de una en una, las dudas de alergias (en «Esperando a Ángel» del tablero) y las demás, sin prisa.
 2. **Pruebas que se le pidieron y no ha contestado:** Acceso, con una persona ficticia (nombre, turno, baja y reactivar), y abrir el enlace del día desde su WhatsApp, la primera en un teléfono real. Ya sabe que puede probar alergias, Material y el primer bloque de Quirófano.
-3. **Unir, de uno en uno y en orden de número.** Regla en `PROJECT-MANAGER.md`: rápidas en verde sobre el `sha`, revisión y archivos vistos. `mergeable_state` puede salir `unstable` si solo faltan las largas; `mergeable` debe ser `true`. Unidos hoy con esta regla: 273, 259, 276, 286, 257, 284, 291, 288 y 250. Última en `develop`: 1366 (comprobar que llegó al ambiente de pruebas).
+3. **Unir, de uno en uno y en orden de número.** Regla en `PROJECT-MANAGER.md`: rápidas en verde sobre el `sha`, revisión y archivos vistos. `mergeable_state` puede salir `unstable` si solo faltan las largas; `mergeable` debe ser `true`. Unidos hoy con esta regla: 273, 259, 276, 286, 257, 284, 291, 288, 250 y 290. Última en `develop`: 1367 (comprobar que llegó al ambiente de pruebas; la 1366 ya llegó).
 
 | PR | Migración | Falta |
 |---|---|---|
-| 290 Base, repetir un guardado | 1367 | Pasa (Material, 71), b96bbfa9; archivos vistos; rápidas. Al unirse, avisar a Quirófano (la usa en Ajustes) y a Acceso y Piso (su lista del pedido 60) |
 | 283 Piso, camas y egresos | 1368 | Pasa (Material, 61); Piso sube el número; archivos vistos; rápidas |
 | 289 Acceso, fase 2 | 1372 a 1375 | Pasa (Base, 79); archivos vistos; rápidas. Después de los dos de arriba |
 | 292 Quirófano, salida repetida tras el cierre | 1381 | Rápidas en verde (86901553); archivos vistos; revisa Material |
