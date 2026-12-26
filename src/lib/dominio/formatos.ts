@@ -1252,3 +1252,13 @@ export function resumenContenido(formato: Formato, c: unknown): string {
 export function folioImpreso(folio: number | null | undefined): string {
   return folio && folio > 0 ? String(folio).padStart(6, "0") : "";
 }
+
+/** Cuántas solicitudes caben en un solo PDF de «Imprimir todas»; con más, salen por tandas. */
+export const MAX_SOLICITUDES_JUNTAS = 40;
+
+/** Las solicitudes repartidas en tandas, en su orden: ninguna se queda fuera. */
+export function tandasDeSolicitudes<T>(todas: readonly T[], max = MAX_SOLICITUDES_JUNTAS): T[][] {
+  const tandas: T[][] = [];
+  for (let i = 0; i < todas.length; i += max) tandas.push(todas.slice(i, i + max));
+  return tandas;
+}

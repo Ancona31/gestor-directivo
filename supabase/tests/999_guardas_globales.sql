@@ -268,7 +268,7 @@ begin
     ('app.censo_labs_vigentes(uuid)', '{authenticated,service_role}'),
     ('app.censo_valoracion_vigente(uuid, public.tipo_valoracion)', '{authenticated,service_role}'),
     ('app.semaforo_prequirurgico(public.estancias)', '{authenticated,service_role}'),
-    ('app.estado_derivado(public.estancias)', '{authenticated,service_role}'),
+    ('app.estado_derivado(public.estancias)', '{authenticated}'),
     ('app.personal_actual()', '{}'),
     ('app.recalcular_estado(uuid)', '{}'),
     ('app.asegurar_pendientes_regla(public.estancias, boolean)', '{}'),
@@ -501,9 +501,9 @@ begin
     ('app.protocolo_avisos(jsonb)', '{authenticated,service_role}'),
     ('app.protocolo_detalle(public.estancias, jsonb, text[])', '{authenticated,service_role}'),
     ('app.protocolo_detenciones(public.estancias)', '{authenticated,service_role}'),
-    ('app.protocolo_juicio(public.estancias, jsonb)', '{authenticated,service_role}'),
+    ('app.protocolo_juicio(public.estancias, jsonb)', '{authenticated}'),
     ('app.motivo_sin_protocolo_texto(text)', '{authenticated,service_role}'),
-    ('app.protocolo_excepcion_vigente(public.estancias)', '{authenticated,service_role}'),
+    ('app.protocolo_excepcion_vigente(public.estancias)', '{authenticated}'),
     ('app.protocolo_faltas_de(jsonb)', '{authenticated,service_role}'),
     ('app.protocolo_excepcion_terminar(uuid)', '{}'),
     ('app.fn_programar_sin_protocolo(uuid, text, text, uuid)', '{authenticated}'),
@@ -514,8 +514,10 @@ begin
     ('app.labs_graves_motivos(jsonb, jsonb)', '{authenticated,service_role}'),
     ('app.protocolo_es_grave(text)', '{authenticated,service_role}'),
     ('app.protocolo_graves(jsonb)', '{authenticated,service_role}'),
-    ('app.labs_excepcion_vigente(public.estancias)', '{authenticated,service_role}'),
-    ('app.protocolo_graves_de(public.estancias, jsonb)', '{authenticated,service_role}'),
+    ('app.nombre_del_servicio(uuid)', '{authenticated}'),  -- 1317
+    ('app.suyo_o_del_jefe(uuid)', '{authenticated}'),  -- 1317
+    ('app.labs_excepcion_vigente(public.estancias)', '{authenticated}'),
+    ('app.protocolo_graves_de(public.estancias, jsonb)', '{authenticated}'),
     ('app.labs_alterados_con(public.estancias)', '{authenticated,service_role}'),
     ('app.labs_excepcion_terminar(uuid)', '{}'),
     ('app.fn_programar_con_labs_alterados(uuid, text, text, uuid)', '{authenticated}'),
@@ -527,7 +529,7 @@ begin
     ('app.estudio_valor(public.laboratorios, text)', '{authenticated,service_role}'),
     ('app.estudios_faltantes(jsonb)', '{authenticated,service_role}'),
     ('app.estudios_resumen(jsonb)', '{authenticated,service_role}'),
-    ('app.material_solicitado_de(public.estancias)', '{authenticated,service_role}'),
+    ('app.material_solicitado_de(public.estancias)', '{}'),
     ('app.fn_capturar_bateria(uuid, timestamptz, uuid, jsonb, jsonb, boolean, public.contexto_laboratorio, uuid, uuid)', '{authenticated}'),
     ('app.fn_reservar_hoja_laboratorio(uuid, bigint, integer)', '{authenticated}'),
     ('app.baterias_de(uuid)', '{authenticated}'),
@@ -653,6 +655,7 @@ begin
     ('app.inicio_de_guardia(uuid, date)', '{}'),
     ('app.recien_ingresado_hasta(uuid, timestamptz)', '{}'),
     ('app.guardia_anterior_del_piso()', '{authenticated}'),
+    ('app.cirugias_de_la_guardia(date)', '{authenticated}'),  -- 1312
     ('app.relevo_con_residentes(uuid, date, uuid, uuid)', '{}'),
     ('app.fn_dar_por_entregada(uuid)', '{authenticated}'),
     ('app.fn_pedir_entrega(text, uuid)', '{authenticated}'),
@@ -783,6 +786,7 @@ begin
     ('app.series_de_estancia(uuid)', '{authenticated}'),
     ('app.tipos_que_se_repiten()', '{}'),
     ('app.tipos_con_foto_de_vuelta()', '{}'),
+    ('app.le_falta_su_foto(public.pendientes)', '{}'),
     ('app.periodo_de_serie(uuid, public.frecuencia_serie, date, timestamptz)', '{}'),
     ('app.serie_nombre(public.tipo_pendiente, text)', '{}'),
     ('app.serie_motivo_omision(public.estancias, timestamptz, timestamptz)', '{}'),
@@ -814,6 +818,8 @@ begin
     ('app.serie_cadena_de_pendiente(uuid, uuid)', '{}'),
     -- Decisiones del piso (0602): las series vuelven al deshacer el egreso; «visto» del asignado.
     ('app.series_vuelven_al_deshacer(public.estancias, timestamptz)', '{}'),
+    -- 1313: lo cerró el egreso (su marca, no el texto de la nota).
+    ('app.lo_cerro_el_egreso(public.pendientes, timestamptz)', '{}'),
     ('app.fn_asignados_vistos(uuid[])', '{authenticated}'),
     -- Resultados en completados (0630, t1): lecturas invoker del historial y su enlace.
     ('app.resultados_ligados_desde()', '{authenticated}'),
@@ -1260,6 +1266,16 @@ begin
     -- conceder; pedir, leer y registrar, el servicio; marcar a mano y ensayar un contrato, la jefatura;
     -- lo del proveedor, su sesión).
     ('app.material_destino(uuid, uuid, uuid, uuid)', '{}'),
+    -- 1318: a un operado no se le pide elegir material (internas).
+    ('app.material_salida(public.cirugias)', '{}'),
+    ('app.material_desde(public.estancias)', '{}'),
+    ('app.material_va_a_otra(public.estancias, timestamptz)', '{}'),
+    ('app.material_espera(public.estancias)', '{}'),
+    ('app.material_ya_le_tocaba(public.cirugias)', '{}'),
+    ('app.material_tomar_paciente(uuid, uuid, uuid)', '{}'),
+    ('app.material_espera_a(public.cirugias, public.estancias)', '{}'),
+    ('app.material_ya_es_de_otra(public.cirugias, public.estancias)', '{}'),
+    ('app.material_al_operar(public.cirugias, uuid)', '{}'),
     ('app.material_pedido_de(uuid, uuid)', '{}'),
     ('app.material_cuando(public.solicitudes_material)', '{}'),
     ('app.material_dia_sin_fecha(uuid)', '{}'),
@@ -1581,7 +1597,7 @@ begin
     -- 0967–0968 · Piso: ingreso posquirúrgico con su urgencia y material Sí/No.
     ('app.fn_urgencia_del_ingreso(uuid, jsonb, uuid)', '{authenticated}'),
     ('app.fn_contestar_material(uuid, boolean, text)', '{authenticated}'),
-    ('app.material_contestado_de(public.estancias)', '{authenticated,service_role}'),
+    ('app.material_contestado_de(public.estancias)', '{}'),
     -- 0970 · Piso: lo que tiene su pantalla no se da por hecho con un toque (interna, sin grant).
     ('app.pendiente_se_cierra_haciendo(public.pendientes)', '{}'),
     -- 0971 · Piso: «Cerrar la cirugía» solo sale de Quirófano (la leen las funciones de pantalla).
@@ -1744,6 +1760,12 @@ begin
     -- 1129 · Fotos del estudio de imagen con su vista: el pendiente al que se ligan y cómo queda.
     ('app.momento_de_estudio(public.pendientes)', '{authenticated}'),
     ('app.fn_preparar_estudio_de_imagen(public.tipo_pendiente, uuid, uuid)', '{authenticated}'),
+    ('app.fn_deshacer_respuesta_de_imagen(uuid)', '{authenticated}'),
+    ('app.fn_responder_estudio_de_imagen(uuid, public.tipo_pendiente, boolean, uuid, public.estado_pendiente)', '{authenticated}'),
+    ('app.cadena_de_estudio(public.pendientes)', '{authenticated}'),
+    ('app.estudio_vigente(public.pendientes)', '{}'),
+    ('app.nota_de_estudio(public.pendientes)', '{}'),
+    ('app.fotos_guardadas(uuid)', '{authenticated}'),
     ('app.fn_cerrar_estudio_de_imagen(uuid, text, text, text)', '{authenticated}'),
     -- 1133 · Piso pinta el procedimiento y el diagnóstico de la cirugía desde el catálogo.
     ('app.procedimiento_de_cirugia(text, uuid, text)', '{authenticated}'),

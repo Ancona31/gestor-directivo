@@ -349,6 +349,15 @@ y §5; aquí no se repiten. Etiquetas: **[Ángel]** · **[Aceptada]** (propuesta
 - [Ángel] Subida a pruebas: Quirófano avisa cuándo, integra `material` con lo suyo y sube todo el
   módulo junto; Material avisa a Quirófano cuando termine.
 
+## A un operado no se le pide material (25 de diciembre)
+
+- [Ángel, por el Project Manager: «Confirmar y repartir»] Un paciente ya operado, con su material elegido, decía
+  «Falta elegir el material». A un operado no se le pide elegirlo: se enseña en solo lectura el de esa cirugía. Si
+  tiene otra por hacer, esa sí pide el suyo.
+- [Claude] «Va a otra cirugía» es: tiene otra en cola, programada o suspendida; se inició otra vez su protocolo;
+  se le agregó un pendiente de material; o ya se eligió el nuevo. Si vuelve al protocolo sin marcar material, se
+  le pregunta otra vez si requiere.
+
 ## Material de punta a punta: respuestas antes de la maqueta (22-dic, modo entrevista)
 
 Encargo de Ángel, transmitido por la sesión de Quirófano: material completo lo lleva Material; primero
