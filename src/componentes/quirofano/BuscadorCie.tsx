@@ -183,6 +183,11 @@ export function BuscadorCie({
       campo.focus();
       const fin = campo.value.length;
       campo.setSelectionRange(fin, fin);
+      // Que también se lean las notas de abajo (el lado puesto solo, el aviso con sus botones).
+      campo
+        .closest("[data-buscador-cie]")
+        ?.querySelector("[data-notas-complemento]")
+        ?.scrollIntoView?.({ block: "nearest" });
     }
     setEnfocarTexto(false); // eslint-disable-line react-hooks/set-state-in-effect -- una sola vez
   }, [enfocarTexto, buscando, idTexto]);

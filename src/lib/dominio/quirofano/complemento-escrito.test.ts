@@ -194,6 +194,11 @@ describe("el lado", () => {
   it("los botones lo ponen al final, concordando con lo que se opera", () => {
     expect(conLadoAlFinal("ATC no cementada ", "derecho")).toBe("ATC no cementada derecha");
     expect(conLadoAlFinal("RAFI de fémur", "izquierdo")).toBe("RAFI de fémur izquierdo");
+    // Sin parte del cuerpo manda la cosa; con ella, la parte.
+    expect(conLadoAlFinal("Fijador externo", "derecho")).toBe("Fijador externo derecho");
+    expect(conLadoAlFinal("Fijador externo de tibia", "derecho")).toBe(
+      "Fijador externo de tibia derecha",
+    );
     expect(conLadoAlFinal("ATR", "bilateral")).toBe("ATR bilateral");
     expect(conLadoAlFinal("x".repeat(300), "derecho")).toHaveLength(300);
     expect(conLadoAlFinal("x".repeat(300), "derecho")).toMatch(/ derecha$/);

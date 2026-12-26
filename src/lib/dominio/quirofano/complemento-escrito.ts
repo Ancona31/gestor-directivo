@@ -121,18 +121,20 @@ const ladoDelDiagnostico = (d: DiagnosticoDeLaOperacion): LadoDiagnostico | null
   d.lado ?? ladoDeTexto(d.texto);
 
 const MASCULINAS =
-  /^(femur|radio|humero|cubito|tobillo|codo|hombro|pie|menisco|tendon|dedo|pulgar|antebrazo|muslo|acetabulo|olecranon|perone|ojo|rinon|testiculo)$/;
+  /^(femur|radio|humero|cubito|tobillo|codo|hombro|pie|menisco|tendon|dedo|pulgar|antebrazo|muslo|acetabulo|olecranon|perone|ojo|rinon|testiculo|ureter|oido|parpado|pulmon|hemitorax)$/;
 const FEMENINAS =
   /^(cadera|rodilla|tibia|mano|muneca|pierna|clavicula|escapula|rotula|hernia|inguinal|catarata|coxartrosis|gonartrosis|atc|atr|ptc|ptr|rtc|rtr|pth)$/;
+/** Si no se nombra ninguna parte: «fijador externo derecho», «catéter doble J izquierdo». */
+const COSAS_MASCULINAS =
+  /^(fijador|clavo|cateter|implante|injerto|calculo|lito|hidrocele|varicocele)$/;
 
 /** «derecho» o «derecha», según la última parte del cuerpo que nombra el texto. */
 export function ladoEnPalabra(lado: LadoDiagnostico, texto: string): string {
   if (lado === "bilateral") return "bilateral";
-  const parte = textoComparable(texto)
-    .split(" ")
-    .reverse()
-    .find((x) => MASCULINAS.test(x) || FEMENINAS.test(x));
-  const o = parte && MASCULINAS.test(parte) ? "o" : "a";
+  const palabras = textoComparable(texto).split(" ").reverse();
+  const parte = palabras.find((x) => MASCULINAS.test(x) || FEMENINAS.test(x));
+  const masculina = parte ? MASCULINAS.test(parte) : palabras.some((x) => COSAS_MASCULINAS.test(x));
+  const o = masculina ? "o" : "a";
   return `${lado === "derecho" ? "derech" : "izquierd"}${o}`;
 }
 
