@@ -8,6 +8,7 @@ let reemplazos: string[] = [];
 let ventana: EventTarget & { fetch: typeof fetch; location: URL; history: unknown };
 let m: typeof import("./sin-red");
 let quitar: () => void;
+let releer: () => void;
 
 beforeEach(async () => {
   vi.useFakeTimers();
@@ -28,7 +29,8 @@ beforeEach(async () => {
   vi.stubGlobal("window", ventana);
   vi.stubGlobal("fetch", red);
   m = await import("./sin-red");
-  quitar = m.cuidarLecturas();
+  releer = vi.fn();
+  quitar = m.cuidarLecturas(releer);
 });
 afterEach(() => {
   quitar();
@@ -51,24 +53,35 @@ describe("sin red no se sale de la pantalla", () => {
     expect(reemplazos).toEqual([]);
   });
 
-  it("un corte a media respuesta tampoco llega a Next: se vuelve a leer", async () => {
-    let cortar = true;
+  it("un corte a media respuesta no llega a Next: se pide otra al volver la red", async () => {
     quitar();
-    ventana.fetch = async () =>
-      new Response(
+    let cortar: () => void = () => {};
+    const respuesta = ventana.fetch;
+    ventana.fetch = async (x, i) => {
+      if (String(x) !== AQUI) return respuesta(x, i);
+      return new Response(
         new ReadableStream({
           start(c) {
             c.enqueue(new TextEncoder().encode("media"));
-            if (cortar) c.error(new TypeError("network error"));
-            else c.close();
-            cortar = false;
+            cortar = () => c.error(new TypeError("network error"));
           },
         }),
       );
-    quitar = m.cuidarLecturas();
+    };
+    quitar = m.cuidarLecturas(releer);
+    const lector = (await ventana.fetch(AQUI, RSC)).body!.getReader();
+    // Lo que va llegando no espera al resto.
+    expect(new TextDecoder().decode((await lector.read()).value)).toBe("media");
+    let sigue = true;
+    void lector.read().finally(() => (sigue = false));
+    cortar();
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(sigue).toBe(true);
+    expect(releer).not.toHaveBeenCalled();
     hayRed = true;
-    const r = await ventana.fetch(AQUI, RSC);
-    expect(await r.text()).toBe("media");
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(releer).toHaveBeenCalledOnce();
+    expect(sigue).toBe(true);
   });
 
   it("ir a otra pantalla se cancela: no se abre sola al volver la red", async () => {

@@ -57,10 +57,39 @@ function paginaPedida(entrada: RequestInfo | URL, init?: RequestInit): URL | nul
   return url;
 }
 
-const nunca = () => new Promise<Response>(() => {});
+const nunca = () => new Promise<never>(() => {});
 
-/** Envuelve `fetch` para las lecturas de página. Devuelve cómo quitarlo. */
-export function cuidarLecturas(): () => void {
+/**
+ * La misma respuesta, sin retrasarla. Si se corta a la mitad, Next no se entera (también sacaría):
+ * se queda como si siguiera llegando y `alCortarse` pide otra.
+ */
+function sinCortes(r: Response, alCortarse: () => void): Response {
+  const lector = r.body?.getReader();
+  if (!lector) return r;
+  const cuerpo = new ReadableStream<Uint8Array>({
+    async pull(c) {
+      const parte = await lector.read().catch(() => null);
+      if (!parte) {
+        alCortarse();
+        return nunca();
+      }
+      if (parte.done) c.close();
+      else c.enqueue(parte.value);
+    },
+    cancel: (motivo) => lector.cancel(motivo),
+  });
+  const { status, statusText, headers, url, redirected } = r;
+  return Object.defineProperties(new Response(cuerpo, { status, statusText, headers }), {
+    url: { value: url },
+    redirected: { value: redirected },
+  });
+}
+
+/**
+ * Envuelve `fetch` para las lecturas de página. `releer` vuelve a pedir la pantalla que se ve.
+ * Devuelve cómo quitarlo.
+ */
+export function cuidarLecturas(releer: () => void): () => void {
   const original = window.fetch;
   const cuidado: typeof fetch = async (entrada, init) => {
     const pagina = paginaPedida(entrada, init);
@@ -72,9 +101,7 @@ export function cuidarLecturas(): () => void {
     for (;;)
       try {
         const r = await original(entrada, init);
-        // Un corte a media respuesta también sacaría: se entrega cuando ya llegó completa.
-        if (releyendo) await r.clone().arrayBuffer();
-        return r;
+        return releyendo ? sinCortes(r, () => void esperarRed().then(releer)) : r;
       } catch (error) {
         if (init?.signal?.aborted) throw error;
         const red = esperarRed();

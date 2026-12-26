@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useSyncExternalStore } from "react";
+import { useRouter } from "next/navigation";
+import { startTransition, useEffect, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { useLugarArriba } from "@/componentes/ui/useLugarArriba";
 import { alCambiarLaRed, cuidarLecturas, sinRed } from "@/lib/navegacion/sin-red";
@@ -12,7 +13,8 @@ import { alCambiarLaRed, cuidarLecturas, sinRed } from "@/lib/navegacion/sin-red
 export function AvisoSinRed() {
   const visible = useSyncExternalStore(alCambiarLaRed, sinRed, () => false);
   const lugar = useLugarArriba(visible);
-  useEffect(cuidarLecturas, []);
+  const router = useRouter();
+  useEffect(() => cuidarLecturas(() => startTransition(() => router.refresh())), [router]);
   // La cubierta de la sesión lo dice con sus palabras.
   if (!lugar || lugar.matches("[data-cubierta-sesion]")) return null;
   return createPortal(
