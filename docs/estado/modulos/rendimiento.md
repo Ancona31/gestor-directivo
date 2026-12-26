@@ -80,12 +80,15 @@ Ninguna tabla. `scripts/rendimiento/`: los guiones para repetir todo esto; cómo
 Usa la app completa y los datos de demostración. Todos los módulos usan sus metas y mediciones para cerrar una fase.
 
 ## Relevo
-RELEVO 26-dic-2026 (15:55 UTC)
-- **Pedido 70, en curso, PR 284** (`ci-pruebas-en-develop`, borrador; lo revisa Base): en cada PR solo `cambios`, `guardas`, `verificar` y, si toca SQL, `base-de-datos`; la corrida completa, cada noche a la 01:30 de Mérida sobre `develop` (la rama por omisión: no toca `main`) o a mano (etiqueta `pruebas-completas`). `resultado` dice qué PR entraron desde la última en verde y anota las inestables en un issue. El 280 se cerró: lo útil pasó al 284; fuera los 3 trabajadores de e2e.
-- **Falta del 70:** ver su corrida rápida, probar la etiqueta, y contestar al Project Manager: minutos por PR antes y después, y qué fallas reales hallaron e2e y `supabase` el 26-dic (las reúne un ayudante).
-- **Aviso diario a las 03:30 de Mérida**, ya programado: leer la corrida de la noche, cada falla real a su dueño, y al Project Manager solo si quedó en rojo.
-- **Pedido 62, en curso, PR 267:** antes y después en teléfono lento, dato viejo y guardados en camino (sobre todo `/hoy/pase`). Entre 974697b4 y 50b02b2c solo cambiaron pruebas.
-- **Pedido 67, entregado:** el 259 pasa, con un arreglo antes del primer PR que use `useZona`: `/pendientes` no está en `RUTAS_PERSONAL` y se queda sin zona.
+RELEVO 26-dic-2026 (16:55 UTC)
+- **Pedido 70, PR 284** (`ci-pruebas-en-develop`, e472c5f5, listo para revisión): en cada PR, y al unirlo a `develop` sin cancelarse, solo `cambios`, `guardas`, `verificar` y, si toca SQL, `base-de-datos` (en dos máquinas). La corrida completa, cada noche a la 01:30 de Mérida sobre `develop` (es la rama por omisión: no toca `main`) o a mano con «Run workflow». Ángel ya dijo que sí al cambio. El Project Manager aceptó el reporte; Base pidió tres correcciones y ya están subidas. El 280 se cerró: lo útil pasó al 284; fuera los 3 trabajadores de e2e.
+- **Falta del 70:** su corrida en GitHub y el visto de Base. **En cuanto se una:** correr la grande a mano sobre `develop` (`gh api -X POST repos/…/actions/workflows/ci.yml/dispatches -f ref=develop`), ver que salgan `resultado` y el issue «Pruebas inestables», y repartir solo lo que salga en rojo. Lo que hallaron hoy e2e y `supabase` ya se reportó: 6 fallas reales; sin unir, 247, 267 y 281; por comprobar, `campos-fecha-hora:130` (281).
+- **Aviso diario a las 03:30 de Mérida**, ya programado: leer la corrida de la noche, cada falla real a su dueño, y al Project Manager solo si hubo rojo o si no corrió.
+- **Pedido 62, PR 267:** la revisión salió «no pasa» (50b02b2c). Con «atrás» queda dato viejo en pantallas sin en vivo: `/censo/<id>/egreso` → `/hoy` → otra persona cambia la cama → esperar 3.5 s → «atrás», 3 de 3 contra 0 de 3 en `develop`. Base lo corrige y manda el commit; **volver a medir eso** y, de paso, los 45 s en Hoy (sin mejora) y el orden de guardados en `/hoy/pase`. Un ayudante comprueba si la base rechaza el segundo egreso y repite las e2e (`al-instante` 286, 137 y 316): mandar el resultado al Project Manager y a Base.
+- **Después del 267, pedido del Project Manager:** por qué `supabase/tests/1344_material_todos_los_pedidos.sql` tarda 11 a 17 s, pero una vez 65 s y otra 806 s (trabajo 160688535511). Hipótesis sin comprobar: plan malo de la consulta por estadísticas sin actualizar. La causa va a Material.
+- **Pedido 67, entregado:** el 259 pasó y ya está unido; falta que Base agregue `/pendientes` a `RUTAS_PERSONAL` antes del primer PR que use `useZona`.
+- **Trampa:** no correr la suite completa de Vitest aquí mientras un ayudante mide; ensucia los tiempos.
+- **`main`:** sin candado en GitHub y sin historia común con `develop`; lo primero se lo lleva el Project Manager a Ángel.
 - **Entregadas también:** 272, 275 (pedido 56), ya unidos.
 - **Entregadas:** 268 pasa (pedido 51); 270 pasa y sustituyó al 271, ya cerrado.
 - **Medido, parte 3:** 10 vueltas con 3 trabajadores, mediana 881 s; 2 vueltas con 2, 1185 y 1201 s. Ninguna falla nueva. Aparte: a 430 px, «dic–3» se parte en dos renglones en la mesa de Quirófano, con 2 y con 3.
@@ -98,4 +101,4 @@ RELEVO 26-dic-2026 (15:55 UTC)
 - **Cómo se resumen las sesiones:** en 0.8 × (`autoCompactWindow` − 20 mil), porque la nube trae `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=80`. La clave se lee al arrancar o reanudar; los ganchos, en vivo.
 - **Trampas al revisar:** hay una sola base local: una revisión o medición a la vez, y se reinicia con las migraciones de la rama. Aquí no hay WebKit: para imitarlo, Chromium sin la animación por CSS y con el procesador frenado. Con una hoja abierta la app aplaza el refresco en vivo, y lo propio no se relee: probar con dos personas y la hoja cerrada. Un enlace nuevo de la misma persona deja sin efecto su sesión. Al detener a un ayudante mueren también los procesos que él inició, incluido Docker. La aplicación niega cancelar corridas en GitHub: no insistir.
 - **Preguntas abiertas:** ninguna.
-- **Primer paso:** REVISIÓN del 267; luego el CI del 284 y el reporte del 70.
+- **Primer paso:** resultado del ayudante del 267 y el estado del 284.
