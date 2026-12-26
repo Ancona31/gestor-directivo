@@ -32,6 +32,7 @@ const deEmpresa = (abierto: boolean, notaJunta: string | null = null) =>
       guardando={false}
       alPoner={nada}
       alJuntar={nada}
+      alDejar={nada}
       alCerrar={nada}
     />,
   );
