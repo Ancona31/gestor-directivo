@@ -8,7 +8,7 @@
  * página si un día la base los mandara.
  */
 import { diasEntre, fechaLarga, mayuscula, sumarDias } from "../dia";
-import { contar, momentoOficial, turnoOficial } from "./oficial";
+import { contar, turnoOficial } from "./oficial";
 import type { Turno } from "./tipos";
 
 export const RUTA_DIA_PUBLICO = "/dia";
@@ -178,10 +178,6 @@ export const etiquetaDia = (fecha: string, hoy: string): { cual: string; dia: st
         : mayuscula(fechaLarga(fecha).split(" ")[0]),
   dia: `${Number(fecha.slice(8))} ${mesDe(fecha).slice(0, 3)}`,
 });
-
-/** «Versión 1 · liberada mié 13 ene, 14:06». */
-export const versionPublica = (d: DiaPublico, zona: string | null): string =>
-  `Versión ${d.version} · liberada ${momentoOficial(d.liberadaEn, zona)}`;
 
 /* ── Las cirugías de un día ───────────────────────────────────────────────── */
 

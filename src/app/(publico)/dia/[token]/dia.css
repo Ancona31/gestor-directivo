@@ -204,7 +204,7 @@
   z-index: 6;
 }
 .dp-nuevo:empty {
-  margin-bottom: -14px;
+  position: absolute;
 }
 .dp-av {
   display: flex;
@@ -255,6 +255,9 @@
   line-height: 1.15;
   letter-spacing: -0.03em;
 }
+.dp-dia p b {
+  font-weight: 600;
+}
 .dp-dia p {
   margin-top: 2px;
   color: var(--color-texto-secundario);
@@ -277,6 +280,12 @@
   color: var(--color-texto);
   font-size: 1rem;
   text-overflow: ellipsis;
+}
+/* En teléfono ya están los botones para ir a cada sala. */
+@media (max-width: 767.98px) {
+  .dp-fil [data-filtro="sala"] {
+    display: none;
+  }
 }
 .dp-fil option {
   background: var(--color-superficie-elevada);
@@ -568,7 +577,7 @@
   .dp-c-cama {
     width: 4.6rem;
   }
-  .dp-tb .dp-cama {
+  .dp-tb :is(.dp-c-cama, .dp-cama) {
     padding-inline: 5px;
   }
   .dp-cama [data-larga] {

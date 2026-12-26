@@ -14,7 +14,6 @@ import {
   rangoPublico,
   salasPublicas,
   SIN_FILTRO,
-  versionPublica,
   type ProgramacionDelDia,
 } from "./enlace-dia";
 
@@ -175,11 +174,8 @@ describe("programación pública", () => {
     expect(avisoDeNovedades([], "2027-01-18")).toBeNull();
   });
 
-  it("dice la versión y resume lo que cambió", () => {
+  it("resume lo que cambió", () => {
     const de = (filas: object[], version = 2) => dia(programacionDelDia(base(filas, { version })));
-    expect(versionPublica(de([fila()], 1), "America/Mexico_City")).toBe(
-      "Versión 1 · liberada mié 13 ene, 14:06",
-    );
     expect(cambiosPublicos(de([fila()]))).toBeNull();
     const marca = (tipo: string, antes?: string) => fila({ marca: { tipo, antes } });
     expect(

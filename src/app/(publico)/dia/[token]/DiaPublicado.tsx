@@ -11,14 +11,13 @@ import {
   rangoPublico,
   salasPublicas,
   SIN_FILTRO,
-  versionPublica,
   type DiaPublico,
   type FilaPublica,
   type FiltroPublico,
   type ProgramacionPublicada,
   type SalaPublica,
 } from "@/lib/dominio/quirofano/mesa/enlace-dia";
-import { contar, diaLargo } from "@/lib/dominio/quirofano/mesa/oficial";
+import { contar, diaLargo, momentoOficial } from "@/lib/dominio/quirofano/mesa/oficial";
 import { RUTA_ADELANTO } from "./adelanto";
 
 /** Lo que se eligió: el día y sus filtros. */
@@ -240,9 +239,8 @@ function UnDia({
         <div>
           <h2>{diaLargo(d.fecha)}</h2>
           <p>
-            {[d.festivo, van ? contar(van, "cirugía") : null, versionPublica(d, datos.zona)]
-              .filter(Boolean)
-              .join(" · ")}
+            {[d.festivo, van ? contar(van, "cirugía") : null].map((x) => (x ? `${x} · ` : null))}
+            <b>Versión {d.version}</b> · liberada {momentoOficial(d.liberadaEn, datos.zona)}
           </p>
         </div>
         {d.filas.length > 1 ? (

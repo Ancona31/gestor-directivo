@@ -110,6 +110,7 @@ function Hoja({
   children: React.ReactNode;
 }) {
   const cambios = cambiosPublicos(d);
+  const van = lasQueVan(d.filas).length;
   return (
     <section className="dp-h" data-hoja={d.fecha}>
       <header className="dp-h-cab">
@@ -127,7 +128,7 @@ function Hoja({
         <b>
           {diaLargo(d.fecha)} de {d.fecha.slice(0, 4)}
         </b>
-        {[d.festivo, contar(lasQueVan(d.filas).length, "cirugía"), cambios?.titulo]
+        {[d.festivo, van ? contar(van, "cirugía") : null, cambios?.titulo]
           .filter(Boolean)
           .join(" · ")}
       </p>
@@ -197,7 +198,11 @@ function Trozos({ d, trozos }: { d: DiaPublico; trozos: TrozoDeHoja[] }) {
 const Nombre = ({ sala, sigue }: { sala: string; sigue?: boolean }) => (
   <b data-nombre="" data-larga={esLarga(sala)}>
     {sala}
-    {sigue ? <small>, continúa</small> : null}
+    {sigue ? (
+      <>
+        , <small>continúa</small>
+      </>
+    ) : null}
   </b>
 );
 
