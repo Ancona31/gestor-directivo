@@ -66,11 +66,14 @@ const mayuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 export function CicloColegiada({
   inicial,
   plegable = false,
+  enVivo = false,
 }: {
   inicial: EstadoColegiada;
+  /** La página ya se pide sola cuando otra persona cambia algo (`EnVivoConfiguracion`). */
+  enVivo?: boolean;
   plegable?: boolean;
 }) {
-  const { estado, recargar } = useEstadoColegiada(inicial);
+  const { estado, recargar } = useEstadoColegiada(inicial, !enVivo);
   const [abiertos, setAbiertos] = useState(!plegable);
   const { avisar, aviso } = useAviso();
   const [guardando, setGuardando] = useState<string | null>(null);

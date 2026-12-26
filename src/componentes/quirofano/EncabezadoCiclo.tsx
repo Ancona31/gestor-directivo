@@ -34,21 +34,26 @@ const TOPE_ESPERA_MS = 6 * 3_600_000;
  * El estado de la colegiada que se ve: el que pintó el servidor, puesto al día después de cada
  * control propio, de los cambios de otra sesión (canal `quirofano:<unidad>`) y a la hora en que la
  * fase cambia sola (`siguienteCambioEn`: la carga abre, empieza la junta, pasa la hora límite).
+ * `oye`: false si la página ya se vuelve a pedir sola con esos cambios (`EnVivoConfiguracion`).
  */
-export function useEstadoColegiada(inicial: EstadoColegiada) {
+export function useEstadoColegiada(inicial: EstadoColegiada, oye = true) {
   const [estado, setEstado] = useState(inicial);
-  const [previo, setPrevio] = useState(inicial);
-  if (inicial !== previo) {
-    setPrevio(inicial);
-    setEstado(inicial);
-  }
   const turno = useRef(0);
   const recargar = useCallback(async () => {
     const mio = ++turno.current;
     const e = await leerEstadoColegiadaAccion().catch(fallaDeAccionCallada);
     if (e && mio === turno.current) setEstado(e);
   }, []);
-  useEnVivoQuirofano(() => void recargar());
+  // Lo que pintó el servidor pudo leerse antes del último cambio de aquí y llegar después: se relee.
+  const pintado = useRef(inicial);
+  useEffect(() => {
+    if (pintado.current === inicial) return;
+    pintado.current = inicial;
+    void recargar();
+  }, [inicial, recargar]);
+  useEnVivoQuirofano(() => {
+    if (oye) void recargar();
+  });
   const siguiente = estado.siguienteCambioEn;
   useEffect(() => {
     if (!siguiente) return;

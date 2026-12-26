@@ -419,7 +419,8 @@ begin
     perform app.quirofano_revisar(v_repetido, 'public.sala_excepciones', coalesce(x.id, (v_repetido ->> 'excepcion_id')::uuid), p_visto,
       jsonb_build_object('cierre', case when x.id is not null then jsonb_build_object('motivo', x.motivo) end),
       jsonb_build_object('cierre', jsonb_build_object('motivo', coalesce(v_motivo, x.motivo))), '{"cierre": ["motivo", "fecha", "anulada_en"]}',
-      'El cierre cambió; vuelve a cargar');
+      -- Apagado, el motivo de otra persona no se cambia desde aquí; una fecha que ya abrió sí se puede cerrar otra vez.
+      case when x.id is not null then 'El cierre cambió; vuelve a cargar' end);
     return v_repetido;
   end if;
   select count(*) into n from public.programaciones_quirofano p

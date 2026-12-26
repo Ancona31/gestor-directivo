@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { ProveedorReloj } from "@/componentes/RelojDelHospital";
 import { Pantalla } from "@/componentes/ui";
 import { leerNovedadesDelPase, leerPaseDeVisita } from "@/lib/datos/pase";
 import { capturaDeLaPeticion, cargarCenso, cargarMisAsignados, leerQuien } from "../../_piso/datos";
@@ -61,16 +62,18 @@ async function Pase({ searchParams }: Pick<PageProps<"/hoy/pase">, "searchParams
       servicio={censo.ok ? (censo.datos.servicio?.nombre ?? null) : null}
     >
       {censo.ok ? (
-        <PaseDeVisita
-          censo={censo.datos}
-          lectura={lectura}
-          novedades={novedades}
-          rol={quien.tipo ?? (quien.esJefe ? "jefe" : null)}
-          esJefe={quien.esJefe}
-          yo={yo}
-          pacienteInicial={paciente}
-          filtroPedido={filtro}
-        />
+        <ProveedorReloj instante={censo.datos.generadoEn} zona={censo.datos.zonaHoraria}>
+          <PaseDeVisita
+            censo={censo.datos}
+            lectura={lectura}
+            novedades={novedades}
+            rol={quien.tipo ?? (quien.esJefe ? "jefe" : null)}
+            esJefe={quien.esJefe}
+            yo={yo}
+            pacienteInicial={paciente}
+            filtroPedido={filtro}
+          />
+        </ProveedorReloj>
       ) : (
         <Pantalla titulo="Pase de visita">
           <ErrorCarga mensaje={censo.error} />

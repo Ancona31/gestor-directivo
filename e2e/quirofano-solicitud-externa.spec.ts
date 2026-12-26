@@ -412,6 +412,8 @@ test("si el material no se guarda, no se pierde lo elegido ni se duplica la ciru
     psql(`update public.sistemas_material set activo = ${v}
            where servicio_id = '${j.servicioId}' and nombre = '${SISTEMA}'`);
   activo(false);
+  // Si a la captura le faltó algo, se dice aquí qué y no treinta segundos después.
+  await expect(page.locator("[data-formulario-externa]")).toContainText("Todo completo y vigente");
   await page.locator("[data-enviar]").click();
   const enviada = page.locator("[data-solicitud-enviada]");
   await expect(enviada).toContainText("Falta completar el material", { timeout: 30_000 });

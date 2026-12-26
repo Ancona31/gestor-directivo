@@ -122,6 +122,8 @@ export function RequisitosCirugia({
         // Si mientras tanto se leyó la mesa, lo que se leyó manda.
         setP((x) => (x === pintado ? antes : x));
         setError(r.mensaje);
+        // Otra persona lo cambió: se vuelve a leer, para que se vea lo de ahora.
+        if (r.codigo === "conflicto") alCambiar?.(antes);
         return;
       }
       setP(r.protocolo);

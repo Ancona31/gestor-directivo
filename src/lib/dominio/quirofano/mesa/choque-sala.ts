@@ -1,5 +1,6 @@
 /** Días, servicios y cierres de una sala que otra persona ya cambió (1465): qué se vio, qué se deshace y cómo se dice. Puro. */
 import { congelar, type DatoCambiado } from "@/lib/dominio/guardado";
+import { mayuscula } from "../dia";
 import { conLoMio } from "../lista-a-medias";
 import type { CeldaSala, CierreSala, SalaConfigurada } from "./configuracion";
 import type { Turno } from "./tipos";
@@ -37,7 +38,7 @@ export const textosDeTurno = (abrir: boolean, turno: string, sala: string) => ({
   tuyo: abrir ? "Abrirlo" : "Cerrarlo",
   textoDejar: abrir ? "Dejarlo cerrado" : "Dejarlo abierto",
   textoPoner: abrir ? "Abrirlo" : "Cerrarlo",
-  descripcion: `${turno} · ${sala}`,
+  descripcion: `${mayuscula(turno)} · ${sala}`,
 });
 
 // ── Quitar la sala y ofrecer sus espacios ──

@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { FilaLista, Lista } from "@/componentes/ui";
 import { pestanaPersonas } from "@/lib/navegacion/configuracion";
 import { Accesos } from "../../../jefatura/accesos/Accesos";
 import { leerAccesos } from "../../../jefatura/accesos/datos";
@@ -12,7 +11,7 @@ export const metadata: Metadata = { title: `${PESTANA.etiqueta} · Configuració
 /**
  * Personas y acceso › Proveedores (entrega 2A): la lista de proveedores de Accesos, tal cual (su
  * «⋯», su ficha, «Agregar proveedores» y la baja; los dan de alta y de baja el jefe y su
- * suplente). Contratos y precios siguen en Material.
+ * suplente). Contratos y precios, en Configuración › Material.
  */
 export default function Pagina() {
   return (
@@ -30,15 +29,6 @@ async function Contenido() {
       esperan={lectura.solicitudes.filter((s) => s.estado === "pendiente").length}
     >
       <Accesos lectura={lectura} vista="proveedores" />
-      <Lista>
-        <FilaLista
-          icono="capas"
-          colorIcono="naranja"
-          titulo="Contratos y precios"
-          detalle="En Material"
-          valor="Pronto"
-        />
-      </Lista>
     </PantallaPersonas>
   );
 }

@@ -779,9 +779,11 @@ test("servicio de apoyo: sus compromisos y la mesa sin «+»", async ({ browser 
 test("moderador: iniciar la junta pide confirmación; mueve lo de otro servicio y cierra con el acta", async ({
   browser,
 }) => {
-  const [, s2, s3] = e.salas;
+  const s3 = e.salas[2];
   const viernes = diaMas(4);
-  const cg = await puesta(e.cg, "Hernioplastia inguinal", 60, s2, 4, "vespertino");
+  // Una sala que ese día no usan las demás pruebas, con otra ya puesta en el turno de destino.
+  await puesta(e.uro, "Cistoscopia", 60, s3, 4, "matutino");
+  const cg = await puesta(e.cg, "Hernioplastia inguinal", 60, s3, 4, "vespertino");
   const { ctx, page } = await entrarModerador(browser);
   await page.goto(`/quirofano/colegiada?vista=dia&dia=${viernes}`);
   await page.locator('[data-momento="carga"]').click();
@@ -807,13 +809,12 @@ test("moderador: iniciar la junta pide confirmación; mueve lo de otro servicio 
   const d = await dedo(page);
   await chip(page, cg).scrollIntoViewIfNeeded();
   await d.levantar(chip(page, cg));
-  await d.a(turno(page, s2, viernes, "matutino"));
+  await d.a(turno(page, s3, viernes, "matutino"));
   await expect(copia(page)).toContainText("Cabe");
   await d.soltar();
-  await expect.poll(() => dondeEsta(cg)).toBe(`${s2}|${viernes}|matutino|2`);
+  await expect.poll(() => dondeEsta(cg)).toBe(`${s3}|${viernes}|matutino|2`);
   await page.locator("[data-deshacer]").click();
-  await expect.poll(() => dondeEsta(cg)).toBe(`${s2}|${viernes}|vespertino|1`);
-  void s3;
+  await expect.poll(() => dondeEsta(cg)).toBe(`${s3}|${viernes}|vespertino|1`);
 
   await page.locator("[data-momento]").click();
   await page.locator("[data-ver-acta-y-cerrar]").click();

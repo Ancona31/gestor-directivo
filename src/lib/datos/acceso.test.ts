@@ -39,6 +39,7 @@ describe("contrato de Acceso: el proveedor (0819)", () => {
         es_moderador: false,
         referencia: "00000000-0000-0000-0000-000000000071",
         empresa: "Implantes del Sur",
+        zona_horaria: "America/Tijuana",
       }),
     );
     expect(c).toEqual({
@@ -53,6 +54,7 @@ describe("contrato de Acceso: el proveedor (0819)", () => {
       esModerador: false,
       referencia: "00000000-0000-0000-0000-000000000071",
       empresa: "Implantes del Sur",
+      zonaHoraria: "America/Tijuana",
     });
   });
 

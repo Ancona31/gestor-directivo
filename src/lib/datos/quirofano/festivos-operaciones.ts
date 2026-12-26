@@ -16,7 +16,7 @@ import { vistoYClaveValidos } from "./mesa/comun";
 export type Hecho =
   | { ok: true; id?: string }
   /** `choque`: otra persona ya cambió ese día; qué hay, quién y cuándo (1465). */
-  | { ok: false; error: string; choque?: Choque };
+  | { ok: false; error: string; codigo?: "conflicto"; choque?: Choque };
 
 /** Cómo se veía ese día y la clave contra repetidos. */
 export interface SinPisar {
@@ -40,7 +40,13 @@ function fallo(
   error: { code?: string; message?: string; hint?: string; details?: string } | null,
 ): Hecho {
   const choque = error && choqueDeError(error);
-  return { ok: false, error: mensaje(error), ...(choque ? { choque } : {}) };
+  const conflicto = codigoDeSqlstate(error?.code) === "conflicto_version";
+  return {
+    ok: false,
+    error: mensaje(error),
+    ...(conflicto ? { codigo: "conflicto" as const } : {}),
+    ...(choque ? { choque } : {}),
+  };
 }
 
 const REVISA = { ok: false as const, error: "Revisa la fecha y el nombre." };

@@ -2177,7 +2177,7 @@ export type Database = {
 { Args: { "p_vista": Json }; Returns: Json
                            },
 "fn_guardia_activa":
-{ Args: { "p_activa": boolean,"p_clave"?: string,"p_guardia": string,"p_visto"?: Json }; Returns: undefined
+{ Args: { "p_a_su_lugar"?: boolean,"p_activa": boolean,"p_clave"?: string,"p_guardia": string,"p_visto"?: Json }; Returns: Json
                            },
 "fn_guardia_crear":
 { Args: { "p_clave"?: string,"p_nombre": string }; Returns: string
@@ -4384,6 +4384,12 @@ export type Database = {
                            },
 "orden_comun":
 { Args: { "p_ciclo"?: boolean,"p_de": (string)[],"p_lista": (string)[] }; Returns: (string)[]
+                           },
+"orden_con_las_de_fuera":
+{ Args: { "p_orden": (string)[],"p_servicio": string }; Returns: (string)[]
+                           },
+"orden_con_su_lugar":
+{ Args: { "p_guardia": string,"p_orden": (string)[],"p_salio_de": (string)[] }; Returns: (string)[]
                            },
 "orden_rol":
 { Args: { "persona": string }; Returns: number
@@ -8991,14 +8997,14 @@ isOneToOne: false
                   ]
                 },"guardias": {
                   Row: {
-                    "activa": boolean,"actualizado_en": string,"creado_en": string,"id": string,"nombre": string,"servicio_id": string,"unidad_id": string,"version": number
+                    "activa": boolean,"actualizado_en": string,"creado_en": string,"id": string,"nombre": string,"salio_de": (string)[] | null,"servicio_id": string,"unidad_id": string,"version": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "activa"?: boolean,"actualizado_en"?: string,"creado_en"?: string,"id"?: string,"nombre": string,"servicio_id": string,"unidad_id": string,"version"?: number
+                    "activa"?: boolean,"actualizado_en"?: string,"creado_en"?: string,"id"?: string,"nombre": string,"salio_de"?: (string)[] | null,"servicio_id": string,"unidad_id": string,"version"?: number
                   }
                   Update: {
-                    "activa"?: boolean,"actualizado_en"?: string,"creado_en"?: string,"id"?: string,"nombre"?: string,"servicio_id"?: string,"unidad_id"?: string,"version"?: number
+                    "activa"?: boolean,"actualizado_en"?: string,"creado_en"?: string,"id"?: string,"nombre"?: string,"salio_de"?: (string)[] | null,"servicio_id"?: string,"unidad_id"?: string,"version"?: number
                   }
                   Relationships: [
                     {

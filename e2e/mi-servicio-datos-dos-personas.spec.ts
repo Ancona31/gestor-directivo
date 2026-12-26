@@ -219,5 +219,11 @@ for (const [nombre, viewport] of [
       await expect(ana.notas).toHaveValue("Nota de Ana");
       await expect(ana.page.getByText(/guardad/i).filter({ visible: true })).toHaveCount(0);
       expect(hay(e)).toBe("-|-|Nota de Beto");
+      // Ya se le dijo que cambió: volver a tocar guarda lo suyo sobre lo de ahora.
+      if (!activo) {
+        await ana.guardar.click();
+        await listo(ana);
+        expect(hay(e)).toBe("-|-|Nota de Ana");
+      }
       await cerrar();
     });

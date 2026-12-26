@@ -83,7 +83,7 @@ export function CapturaCodigo({
     });
     setGuardando(false);
     if (r.fin === "listo") return alListo(r.dejado);
-    if (r.fin !== "error" || r.dejado) alCambiar?.();
+    if (r.fin !== "error" || r.dejado || r.cambio) alCambiar?.();
     if (r.fin === "no_se_sabe") setError(SE_CORTO);
     if (r.fin === "cerro") setAhora((x) => ({ ...x, ...r.ahora }));
     if (r.fin === "error") setError(r.mensaje);

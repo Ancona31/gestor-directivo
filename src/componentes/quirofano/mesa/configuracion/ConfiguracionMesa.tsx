@@ -5,6 +5,7 @@ import { Boton, Campo, EnlaceTransicion, EstadoVacio, Hoja, Icono } from "@/comp
 import { congelar, type DatoCambiado, type Visto } from "@/lib/dominio/guardado";
 import { textosDeServicio, type ServicioVisto } from "@/lib/dominio/quirofano/choque-servicio";
 import type { ServicioMesa } from "@/lib/dominio/quirofano/mesa/tipos";
+import { SE_CORTO } from "@/lib/dominio/quirofano/sin-respuesta";
 import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
 import {
   agregarApoyoAccion,
@@ -141,7 +142,11 @@ function Apoyo({ config, editable, alGuardar, avisar, sinPisar }: PropsSeccion) 
   async function responde(s: ServicioMesa, si: boolean) {
     const { r } = await guardarServicio(sinPisar, s, { responde_compromisos: si });
     if (!r) return;
-    if (!r.ok) return avisar("No se guardó", "rojo", r.mensaje);
+    if (!r.ok) {
+      if (!r.choque) avisar("No se guardó", "rojo", r.mensaje);
+      if (r.choque || r.codigo === "conflicto") await alGuardar();
+      return;
+    }
     await alGuardar();
     avisar(
       si ? `${s.nombre} responde compromisos` : `${s.nombre} ya no responde compromisos`,
@@ -327,6 +332,7 @@ function Apoyo({ config, editable, alGuardar, avisar, sinPisar }: PropsSeccion) 
       <IconoYSiglas
         abierto={icono}
         alCambiar={setIcono}
+        servicios={config.servicios}
         alGuardar={alGuardar}
         avisar={avisar}
         sinPisar={sinPisar}
@@ -341,6 +347,8 @@ interface IconoAbierto {
   siglas?: string;
 }
 type PropsIconoYSiglas = Pick<PropsSeccion, "alGuardar" | "avisar" | "sinPisar"> & {
+  /** Como están ahora. */
+  servicios: readonly ServicioMesa[];
   alCambiar(abierto: IconoAbierto | null): void;
 };
 
@@ -364,12 +372,16 @@ function IconoYSiglas({
 }
 
 function HojaDeIcono({
-  abierto: { servicio: s, siglas: escritas },
+  abierto: { servicio: alAbrir, siglas: escritas },
+  servicios,
   alCambiar,
   alGuardar,
   avisar,
   sinPisar,
 }: PropsIconoYSiglas & { abierto: IconoAbierto }) {
+  // Tras un rechazo por versión (interruptor apagado), se sigue con el servicio como está ahora.
+  const [releido, setReleido] = useState(false);
+  const s = (releido && servicios.find((x) => x.id === alAbrir.id)) || alAbrir;
   const [siglas, setSiglas] = useState(escritas ?? s.abreviatura);
 
   async function elegir(icono: string | null) {
@@ -383,9 +395,11 @@ function HojaDeIcono({
     const { r, guardado } = await guardarServicio(sinPisar, s, nuevo);
     if (!r?.ok) {
       // No se guardaron: la hoja vuelve con las siglas escritas.
-      if (guardado.abreviatura) alCambiar({ servicio: s, siglas });
+      // Rechazado por versión: ya se dijo, y el siguiente intento va sin ella.
+      const servicio = r?.codigo === "conflicto" ? { ...s, version: undefined } : s;
+      if (guardado.abreviatura) alCambiar({ servicio, siglas });
       if (r && !r.choque) avisar("No se guardó", "rojo", r.mensaje);
-      if (r?.choque) await alGuardar();
+      if (r?.choque || r?.codigo === "conflicto") await alGuardar();
       return;
     }
     await alGuardar();
@@ -409,6 +423,10 @@ function HojaDeIcono({
           servicio={s}
           siglas={siglas}
           setSiglas={setSiglas}
+          alRechazar={async () => {
+            await alGuardar();
+            setReleido(true);
+          }}
           alGuardado={async (abreviatura) => {
             alCambiar({ servicio: { ...s, abreviatura, version: (s.version ?? 0) + 1 } });
             await alGuardar();
@@ -430,6 +448,7 @@ function CampoSiglas({
   siglas,
   setSiglas,
   alGuardado,
+  alRechazar,
   avisar,
   sinPisar,
 }: {
@@ -438,19 +457,27 @@ function CampoSiglas({
   setSiglas(siglas: string): void;
   /** Las que quedaron: las suyas o, si las dejó, las que puso otra persona. */
   alGuardado(abreviatura: string): Promise<void>;
+  /** Rechazadas por versión (interruptor apagado): se vuelve a leer. */
+  alRechazar(): Promise<void>;
   avisar: PropsSeccion["avisar"];
   sinPisar: SinPisar;
 }) {
   const [error, setError] = useState<string | null>(null);
+  const [rechazadas, setRechazadas] = useState(false);
   const [guardando, setGuardando] = useState(false);
   const nuevas = siglasValidas(siglas);
   const guardar = async () => {
     if (!nuevas || siglas.trim() === s.abreviatura) return;
     setGuardando(true);
     setError(null);
+    setRechazadas(false);
     const { r } = await guardarServicio(sinPisar, s, { abreviatura: nuevas });
+    if (r && !r.ok && !r.choque && r.codigo === "conflicto") {
+      await alRechazar();
+      setRechazadas(true);
+    }
     setGuardando(false);
-    if (!r) return setError("No se pudo. Vuelve a intentarlo.");
+    if (!r) return setError(SE_CORTO);
     if (!r.ok && r.choque && r.choque.tipo !== "egresado") {
       if (!r.dejo) return;
       const ahora = String(r.choque.datos[0].ahora ?? "");
@@ -467,12 +494,13 @@ function CampoSiglas({
       <div className="cm-siglas">
         <Campo
           etiqueta="Siglas"
-          error={error ?? undefined}
+          error={(rechazadas ? `Ya cambiaron: ahora dice ${s.abreviatura}.` : error) ?? undefined}
           value={siglas}
           maxLength={4}
           autoCapitalize="off"
           spellCheck={false}
           onChange={(e) => {
+            setRechazadas(false);
             setError(null);
             setSiglas(e.target.value);
           }}
@@ -527,6 +555,7 @@ function IconosQuirurgicos({ config, editable, alGuardar, avisar, sinPisar }: Pr
       <IconoYSiglas
         abierto={icono}
         alCambiar={setIcono}
+        servicios={config.servicios}
         alGuardar={alGuardar}
         avisar={avisar}
         sinPisar={sinPisar}
