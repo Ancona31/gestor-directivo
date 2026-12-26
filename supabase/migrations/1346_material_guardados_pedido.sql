@@ -1,4 +1,4 @@
--- 1455 · Material: el pedido, la marca a mano, el material usado y el Excel usan la regla de Base (1308 y 1309).
+-- 1346 · Material: el pedido, la marca a mano, el material usado y el Excel usan la regla de Base (1308 y 1309).
 -- Con el módulo «material» apagado, o sin `p_visto`, todo se guarda como antes.
 --
 --  1. app.material_revisar: app.revisar_guardado cuando cada dato vive en su propia fila. Dice quién y cuándo de cada
@@ -24,7 +24,7 @@ declare
 begin
   foreach cambio slice 1 in array p_cambios loop
     if (length(def) - length(replace(def, cambio[1], ''))) / length(cambio[1]) <> 1 then
-      raise exception '% cambió: revisa 1455 (%)', p_funcion, cambio[1];
+      raise exception '% cambió: revisa 1346 (%)', p_funcion, cambio[1];
     end if;
     def := replace(def, cambio[1], cambio[2]);
   end loop;
@@ -141,7 +141,7 @@ $v$, $v$  v_conservadas integer;
   v_protegido boolean := p_visto is not null and app.guardados_protegidos('material');
   v_toca boolean := true;
 $v$],
-    -- 1455: con lo visto, la versión (que sube con cada respuesta del proveedor) solo cuenta si no hay pedido por opciones.
+    -- 1346: con lo visto, la versión (que sube con cada respuesta del proveedor) solo cuenta si no hay pedido por opciones.
     [$v$and (p.id is not null or p_version is not null) then$v$,
      $v$and (p.id is null and p_version is not null or p.id is not null and not v_protegido) then$v$],
     [$v$  -- La respuesta de Piso queda en «Sí» y su pendiente$v$,
@@ -170,7 +170,7 @@ end $$;
 revoke all on function app.fn_pedir_material(uuid, uuid, jsonb, text, integer, uuid, jsonb) from public, anon, service_role;
 grant execute on function app.fn_pedir_material(uuid, uuid, jsonb, text, integer, uuid, jsonb) to authenticated;
 comment on function app.fn_pedir_material(uuid, uuid, jsonb, text, integer, uuid, jsonb) is
-  'Pide el material o cambia el pedido. guardado: revisa opciones y observaciones en app.material_pedido_protegido (1455).';
+  'Pide el material o cambia el pedido. guardado: revisa opciones y observaciones en app.material_pedido_protegido (1346).';
 
 -- ── 3. La marca a mano ──────────────────────────────────────────────────────────────────────────
 -- p_visto: {"<id de la opción>": "confirmada|sin_existencia" o null}: lo marcado a mano en cada una.
@@ -243,7 +243,7 @@ end $$;
 revoke all on function app.fn_marcar_opcion_material(uuid, text, integer, jsonb, uuid) from public, anon, service_role;
 grant execute on function app.fn_marcar_opcion_material(uuid, text, integer, jsonb, uuid) to authenticated;
 comment on function app.fn_marcar_opcion_material(uuid, text, integer, jsonb, uuid) is
-  'La jefatura marca una opción a mano. guardado: revisa lo marcado en cada opción con app.material_revisar (1455).';
+  'La jefatura marca una opción a mano. guardado: revisa lo marcado en cada opción con app.material_revisar (1346).';
 
 -- ── 4. El material usado ────────────────────────────────────────────────────────────────────────
 -- Una pieza se reconoce por su clave y su medida fija; lo que se compara es cuántas, o cuántas de cada medida.
@@ -330,7 +330,7 @@ $v$],
      $v$  if u.id is not null and u.version is distinct from p_version and not v_protegido then$v$],
     [$v$  if u.id is null then
     insert into public.material_usado ($v$,
-     $v$  -- 1455: pieza por pieza; lo que esta persona no tocó se queda como esté.
+     $v$  -- 1346: pieza por pieza; lo que esta persona no tocó se queda como esté.
   if v_protegido and u.id is not null then
     select * into s from app.material_usado_protegido(v_servicio, u, v_opcion, v_no, v_filas, p_visto);
     if not s.escribe then
@@ -359,7 +359,7 @@ end $$;
 revoke all on function app.fn_guardar_material_usado(uuid, jsonb, integer, uuid, jsonb) from public, anon, service_role;
 grant execute on function app.fn_guardar_material_usado(uuid, jsonb, integer, uuid, jsonb) to authenticated;
 comment on function app.fn_guardar_material_usado(uuid, jsonb, integer, uuid, jsonb) is
-  'El material usado en una cirugía. guardado: revisa pieza por pieza en app.material_usado_protegido (1455).';
+  'El material usado en una cirugía. guardado: revisa pieza por pieza en app.material_usado_protegido (1346).';
 
 -- ── 5. El Excel del contrato ────────────────────────────────────────────────────────────────────
 -- Los precios de hoy, para mandarlos como vistos al aplicar: {clave: precio o null}.
@@ -379,7 +379,7 @@ declare
   aplicar text := pg_temp.parchar('app.fn_aplicar_excel_material(uuid, integer, uuid, jsonb, jsonb, jsonb)', array[
     ['p_decisiones jsonb)', 'p_decisiones jsonb, p_visto jsonb DEFAULT NULL::jsonb)'],
     [$v$  -- Foto para deshacer: $v$,
-     $v$  -- 1455: el precio que alguien puso después del cotejo no se pisa sin verlo.
+     $v$  -- 1346: el precio que alguien puso después del cotejo no se pisa sin verlo.
   if p_visto is not null then
     perform 1 from public.contrato_claves k where k.contrato_id = c.id and k.servicio_id = j.servicio_id order by k.id for update;
     perform app.material_revisar(
@@ -399,7 +399,7 @@ declare
   ]);
   deshacer text := pg_temp.parchar('app.fn_deshacer_excel_material(uuid, integer)', array[
     [$v$  -- Nada de lo que tocó cambió después.
-$v$, $v$  -- 1455: primero se apartan sus filas; un precio que se guarda a la vez se espera y se ve abajo.
+$v$, $v$  -- 1346: primero se apartan sus filas; un precio que se guarda a la vez se espera y se ve abajo.
   perform 1 from public.contrato_claves k
     where k.servicio_id = j.servicio_id and (k.contrato_id = c.id or imp.despues ? k.id::text) order by k.id for update;
   perform 1 from public.contrato_grupos g
@@ -415,12 +415,12 @@ end $$;
 revoke all on function app.fn_aplicar_excel_material(uuid, integer, uuid, jsonb, jsonb, jsonb, jsonb) from public, anon, service_role;
 grant execute on function app.fn_aplicar_excel_material(uuid, integer, uuid, jsonb, jsonb, jsonb, jsonb) to authenticated;
 comment on function app.fn_aplicar_excel_material(uuid, integer, uuid, jsonb, jsonb, jsonb, jsonb) is
-  'Aplica el Excel de un contrato, todo o nada. guardado: exige la versión del contrato y revisa cada precio con app.material_revisar (1455).';
+  'Aplica el Excel de un contrato, todo o nada. guardado: exige la versión del contrato y revisa cada precio con app.material_revisar (1346).';
 comment on function app.fn_deshacer_excel_material(uuid, integer) is
   'Regresa un contrato a como estaba antes de su Excel. guardado: exige que nada de lo que tocó haya cambiado, fila por fila.';
 
 -- ¿La carga cambió algo? Subir el mismo Excel no escribe nada en el contrato: no hay qué deshacer. Las cargas de antes de
--- 1455 no guardaron la versión en su foto: cuentan como que sí.
+-- 1346 no guardaron la versión en su foto: cuentan como que sí.
 create function app.carga_excel_cambio(p_antes jsonb, p_despues jsonb) returns boolean
 language sql immutable set search_path = pg_catalog, pg_temp as $$
   select exists (select from jsonb_each_text(p_despues) d
@@ -484,7 +484,7 @@ begin
   if v_ya is not null then
     return (v_ya ->> 'version')::integer;
   end if;
-  -- 1450: encendido, agregar no exige la versión de la fila.
+  -- 1345: encendido, agregar no exige la versión de la fila.
   c := app.contrato_apartado(j, p_contrato, p_version, app.guardados_protegidos('material'));
 $v$],
     [$v$  return v_version;$v$, $v$  perform app.guardado_listo(p_clave, jsonb_build_object('version', v_version));
@@ -501,9 +501,9 @@ revoke all on function app.fn_agregar_contrato_material(uuid, jsonb, jsonb, json
 grant execute on function app.fn_agregar_contrato_material(uuid, jsonb, jsonb, jsonb, uuid),
   app.fn_agregar_grupos_contrato(uuid, jsonb, integer, uuid) to authenticated;
 comment on function app.fn_agregar_contrato_material(uuid, jsonb, jsonb, jsonb, uuid) is
-  'guardado: solo agrega un contrato nuevo; repetirlo con la misma clave contesta el mismo (1455).';
+  'guardado: solo agrega un contrato nuevo; repetirlo con la misma clave contesta el mismo (1346).';
 comment on function app.fn_agregar_grupos_contrato(uuid, jsonb, integer, uuid) is
-  'guardado: solo agrega, y lo que ya está en el contrato se queda como está; repetirlo con la misma clave contesta lo mismo (1455).';
+  'guardado: solo agrega, y lo que ya está en el contrato se queda como está; repetirlo con la misma clave contesta lo mismo (1346).';
 
 -- ── 7. Las que ninguna pantalla usa ─────────────────────────────────────────────────────────────
 comment on function app.fn_marcar_material(uuid, uuid, public.estado_material) is

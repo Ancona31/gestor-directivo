@@ -364,7 +364,7 @@ intenta "$JEFA" "$(marcar pendiente)"
 caso apagado-marca "Apagado, manda la versión, como antes de la fase 1" "$([[ "$(ultimo)" == *conflicto_version* && "$(mano)" == confirmada ]] && echo t)"
 interruptor true
 
-# 1443: lo elegido desde una cirugía es de ella. Ni un choque, ni quien lo cambia después desde la ficha, ni la marca a mano se lo quitan.
+# 1343: lo elegido desde una cirugía es de ella. Ni un choque, ni quien lo cambia después desde la ficha, ni la marca a mano se lo quitan.
 desde() { echo "app.fn_pedir_material('$CIRUGIA', null, '[{\"renglones\": [{\"tipo\": \"pieza\", \"clave\": \"$1\"}]}]', null, null, null, $2)"; } # clave visto
 de_su_cirugia() { si "select elegida_en_cirugia = '$CIRUGIA' and cirugia_id = '$CIRUGIA' from public.solicitudes_material where id = '$SOLICITUD'"; }
 DE_ANTES=("$E" "$CIRUGIA" "$SOLICITUD")

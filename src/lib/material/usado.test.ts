@@ -117,7 +117,7 @@ describe("medidas del catálogo en la base (1287)", () => {
   });
 });
 
-describe("dos personas anotan lo usado (1455)", () => {
+describe("dos personas anotan lo usado (1346)", () => {
   const registrada = materialUsadoDe({
     cirugia_id: "c",
     version: 2,

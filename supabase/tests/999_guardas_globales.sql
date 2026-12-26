@@ -1231,9 +1231,9 @@ begin
     ('app.fn_ligar_proveedor_material(uuid, uuid, jsonb, uuid)', '{authenticated}'),
     ('app.datos_tocados(jsonb, jsonb)', '{}'),
     ('app.contrato_apartado(public.personal, uuid, integer, boolean)', '{}'),
-    -- 1455 · Material: si una carga de Excel cambió algo.
+    -- 1346 · Material: si una carga de Excel cambió algo.
     ('app.carga_excel_cambio(jsonb, jsonb)', '{}'),
-    -- 1450 · Material: sistemas, juegos y claves; lo de escribir queda interno.
+    -- 1345 · Material: sistemas, juegos y claves; lo de escribir queda interno.
     ('app.guardar_sistema_material(uuid, text, text, text, jsonb, text[], integer)', '{}'),
     ('app.guardar_juego_material(uuid, text, text[], integer)', '{}'),
     ('app.guardar_clave_material(text, text, text[], boolean, integer)', '{}'),
@@ -1290,16 +1290,16 @@ begin
     ('app.material_espera_a(public.cirugias, public.estancias)', '{}'),
     ('app.material_ya_es_de_otra(public.cirugias, public.estancias)', '{}'),
     ('app.material_al_operar(public.cirugias, uuid)', '{}'),
-    ('app.material_cerrar_de_operados(uuid)', '{}'),  -- 1441
-    ('app.material_revivir(public.cirugias)', '{}'),  -- 1442
-    -- 1455: el pedido, la marca, lo usado y el Excel, con la regla de los guardados (internas; los precios, la jefatura).
+    ('app.material_cerrar_de_operados(uuid)', '{}'),  -- 1341
+    ('app.material_revivir(public.cirugias)', '{}'),  -- 1342
+    -- 1346: el pedido, la marca, lo usado y el Excel, con la regla de los guardados (internas; los precios, la jefatura).
     ('app.material_revisar(jsonb, jsonb, jsonb, jsonb)', '{}'),
     ('app.material_pedido_protegido(uuid, public.solicitudes_material, public.solicitud_material_pedidos, jsonb, text, jsonb)', '{}'),
     ('app.material_usado_valores(jsonb)', '{}'),
     ('app.material_usado_protegido(uuid, public.material_usado, uuid, boolean, jsonb, jsonb)', '{}'),
     ('app.precios_contrato_material(uuid)', '{authenticated}'),
-    ('app.material_esperan(public.estancias)', '{}'),  -- 1443
-    ('app.material_otros(public.cirugias, public.estancias, uuid)', '{}'),  -- 1443
+    ('app.material_esperan(public.estancias)', '{}'),  -- 1343
+    ('app.material_otros(public.cirugias, public.estancias, uuid)', '{}'),  -- 1343
     ('app.material_pedido_de(uuid, uuid)', '{}'),
     ('app.material_cuando(public.solicitudes_material)', '{}'),
     ('app.material_dia_sin_fecha(uuid)', '{}'),

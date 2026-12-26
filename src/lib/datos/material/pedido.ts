@@ -160,7 +160,7 @@ export interface MaterialPedido {
 /**
  * Pide el material o cambia el pedido. `version`: la del pedido que se tenía a la vista (null si no
  * había). `clave`: la misma por intento; un doble toque no pide dos veces. `visto`: el pedido como se
- * abrió; con él, solo choca si alguien cambió lo mismo, no si contestó el proveedor (1455).
+ * abrió; con él, solo choca si alguien cambió lo mismo, no si contestó el proveedor (1346).
  */
 export async function pedirMaterial(
   cliente: ClienteSupabase,

@@ -268,7 +268,7 @@ function datosDeContrato(
 /**
  * El embudo completo, todo o nada: proveedor nuevo (empresaId null) o uno que ya existe, su
  * contrato y los grupos a mano. Devuelve la ficha del proveedor como quedó. `clave`: una por intento;
- * repetirlo por mala señal no lo agrega dos veces (1455).
+ * repetirlo por mala señal no lo agrega dos veces (1346).
  */
 export async function agregarContrato(
   cliente: ClienteSupabase,

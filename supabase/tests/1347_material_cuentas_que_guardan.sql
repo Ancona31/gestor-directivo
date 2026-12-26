@@ -1,8 +1,8 @@
--- Qué cuentas guardan en Material, función por función (1440–1455). app.guardado_ambito dice de quién es el guardado, y la
+-- Qué cuentas guardan en Material, función por función (1340–1346). app.guardado_ambito dice de quién es el guardado, y la
 -- llaman las piezas de protección aun con el interruptor apagado: si no reconoce una cuenta que sí tiene permiso, esa cuenta
 -- deja de guardar. Aquí, cada cuenta × cada función:
 --  1. Como llama la app de antes de la fase 1, apagado: qué guarda y qué pasa si otro guardó primero. Es el mismo resultado
---     que en develop sin la 1440: este tramo corre igual ahí (hasta la línea «-- Solo con la fase 1»).
+--     que en develop sin la 1340: este tramo corre igual ahí (hasta la línea «-- Solo con la fase 1»).
 --  2. Como llama la app de ahora, apagado: guarda lo mismo, y con la clave repetida contesta lo mismo sin guardar otra vez.
 --  3. Encendido: guarda, repite, y con PT409 no pisa lo de otro (o lo suma, si la función solo agrega o quita).
 --  4. Sin permiso: el mismo rechazo de siempre, con y sin protección, y nada cambia.
@@ -14,7 +14,7 @@ set constraints all immediate;
 set constraints public.datos_propios deferred;
 set constraints public.avisar_cambio_proveedor deferred;
 
-create function pg_temp.u(n text) returns uuid language sql immutable as $$ select md5('1444-' || n)::uuid $$;
+create function pg_temp.u(n text) returns uuid language sql immutable as $$ select md5('1347-' || n)::uuid $$;
 create temp table k (nombre text primary key, id uuid);
 create function pg_temp.k(n text) returns uuid language sql stable security definer as $$ select id from k where nombre = n $$;
 create function pg_temp.hoy() returns date language sql stable security definer as $$ select app.hoy_del_servicio(pg_temp.u('sa')) $$;
@@ -31,8 +31,8 @@ create function pg_temp.soy(cuenta text) returns void language sql as $$
          set_config('request.jwt.claims', format('{"session_id": "%s"}', pg_temp.u('sesion-' || cuenta)), true)
 $$;
 create function pg_temp.entra(persona text, equipo text) returns void language sql security definer as $$
-  select app.canjear_boleto(app.emitir_boleto(pg_temp.u('p-' || persona), 'pin', sha256(convert_to('1444-' || equipo, 'UTF8')),
-                                              'Teléfono ' || equipo, null), pg_temp.u(equipo), true, sha256(convert_to('1444-' || equipo, 'UTF8')))
+  select app.canjear_boleto(app.emitir_boleto(pg_temp.u('p-' || persona), 'pin', sha256(convert_to('1347-' || equipo, 'UTF8')),
+                                              'Teléfono ' || equipo, null), pg_temp.u(equipo), true, sha256(convert_to('1347-' || equipo, 'UTF8')))
 $$;
 
 -- ── Personas y sesiones ─────────────────────────────────────────────────────────────────────────
@@ -64,7 +64,7 @@ insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, 
                  ('proveedor_b', 'b', 'proveedor', 'Proveedor Vecino', false)) x (n, h, tipo, nombre, cuenta);
 update public.personal set requiere_segundo_factor = true where id = pg_temp.u('p-jefe_sin_2fa');
 insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula)
-  select p.id, p.unidad_id, p.servicio_id, '1444' || lpad(row_number() over (order by p.id)::text, 4, '0')
+  select p.id, p.unidad_id, p.servicio_id, '1347' || lpad(row_number() over (order by p.id)::text, 4, '0')
     from public.personal p where p.unidad_id = pg_temp.u('ua') and p.tipo = 'medico_base';
 insert into public.residentes (personal_id, unidad_id, servicio_id, grado)
   select p.id, p.unidad_id, p.servicio_id, 'R2' from public.personal p where p.unidad_id in (pg_temp.u('ua'), pg_temp.u('ub')) and p.tipo = 'residente';
@@ -241,7 +241,7 @@ insert into casos values
   $q$app.fn_guardar_empresa_proveedora(pg_temp.k('empresa'), 'Primera Ficticia', 'Mío', null, null, {version:empresas_proveedoras:empresa}, '{"nombre": "Primera Ficticia", "contacto": null, "telefono": null, "correo": null}', {clave})$q$,
   $q$app.fn_guardar_empresa_proveedora(pg_temp.k('empresa'), 'Primera Ficticia', 'Del otro', null, null, {version:empresas_proveedoras:empresa})$q$,
   $q$select contacto from public.empresas_proveedoras where id = pg_temp.k('empresa')$q$, 'Mío', 'PT409:conflicto_version', 'PT409:dato_cambio', null),
--- Nueva en 1445: antes se llamaba directo a la de Acceso.
+-- Nueva en 1344: antes se llamaba directo a la de Acceso.
 ('fn_ligar_proveedor_material', 'jefatura', $q$app.fn_cambiar_datos_proveedor(pg_temp.u('p-proveedor_sin_empresa'), null, null, pg_temp.k('empresa')::text)$q$,
   $q$app.fn_ligar_proveedor_material(pg_temp.u('p-proveedor_sin_empresa'), pg_temp.k('empresa'), '{"empresa": null}', {clave})$q$,
   $q$app.fn_cambiar_datos_proveedor(pg_temp.u('p-proveedor_sin_empresa'), null, null, pg_temp.k('empresa2')::text)$q$,
@@ -440,7 +440,7 @@ begin
 end $$;
 select app.proteger_guardados(pg_temp.u('sa'), 'material', false), app.proteger_guardados(pg_temp.u('sb'), 'material', true);
 select pg_temp.exigir('Apagado, como llamaba la app de antes', pg_temp.revisar('antes', false));
--- Solo con la fase 1 (arriba de aquí, la prueba corre igual en develop sin la 1440).
+-- Solo con la fase 1 (arriba de aquí, la prueba corre igual en develop sin la 1340).
 
 -- Ninguna función de Material con protección se queda sin probar.
 do $$

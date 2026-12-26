@@ -481,7 +481,7 @@ export function decisionesValidas(v: unknown): Record<string, Decision> | null {
   return salida;
 }
 
-// ── Alguien puso un precio después del cotejo (1455) ─────────────────────────────────────────────
+// ── Alguien puso un precio después del cotejo (1346) ─────────────────────────────────────────────
 /** clave → su precio en el contrato al cotejar. */
 export type PreciosVistos = Record<string, number | null>;
 /** Cuántos precios se escriben uno por uno. */

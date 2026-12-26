@@ -284,7 +284,7 @@ describe("elegir sistema", () => {
   });
 });
 
-describe("dos personas cambian el pedido (1455)", () => {
+describe("dos personas cambian el pedido (1346)", () => {
   const pieza = (nombre: string, cantidad: number | null = 1) => ({
     tipo: "pieza",
     clave: "060.725.1642",

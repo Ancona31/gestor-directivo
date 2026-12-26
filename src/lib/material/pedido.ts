@@ -783,7 +783,7 @@ export function pedidosQueCambianDe(v: unknown): PedidoQueCambia[] {
   }));
 }
 
-// ── Dos personas a la vez (1455) ─────────────────────────────────────────────────────────────────
+// ── Dos personas a la vez (1346) ─────────────────────────────────────────────────────────────────
 /** El pedido como se veía al abrirlo. Una opción no cambia por dentro: basta su id. */
 export interface PedidoVisto {
   opciones: { id: string }[];

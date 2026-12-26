@@ -60,7 +60,7 @@ export async function cotejarExcel(
   const dec = decisionesValidas(decisiones);
   if (!esId(contratoId) || !lista || !dec) return mal(DATOS);
   const app = cliente.schema("app");
-  // Los precios de hoy: al aplicar, el Excel no pisa el que alguien ponga después de esto (1455).
+  // Los precios de hoy: al aplicar, el Excel no pisa el que alguien ponga después de esto (1346).
   const [precios, cotejo] = await Promise.all([
     app.rpc("precios_contrato_material", { p_contrato: contratoId }),
     app.rpc("cotejo_excel_material", {
