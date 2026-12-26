@@ -413,7 +413,8 @@ export function HojaMaterialUsado({
         descripcion={`Material usado · ${vista.paciente}`}
         guardando={guardando}
         alPoner={() => choco && void guardar(trasChoque(choco.choque))}
-        alCerrar={() => {
+        alCerrar={() => setChoco((x) => x && { ...x, abierto: false })}
+        alDejar={() => {
           if (!choco) return;
           // Lo demás que se escribió sigue aquí, listo para «Guardar».
           setB(dejarLoDeAhora(vista, b, choco.choque));

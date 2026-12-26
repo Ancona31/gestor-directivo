@@ -259,6 +259,7 @@ it("la tarjeta de choque: lo de ahora, lo suyo y las salidas; juntar, solo texto
         guardando={false}
         alPoner={nada}
         alJuntar={nada}
+        alDejar={nada}
         alCerrar={nada}
       />,
     );

@@ -505,7 +505,9 @@ function MarcarAMano({
           descripcion={`Material · ${paciente}`}
           guardando={ocupado}
           alPoner={() => choco && void marcar(choco.opcion, choco.estado, trasChoque(choco.choque))}
-          alCerrar={() => {
+          // No hay nada escrito: con la X se vuelve a la lista, y marcar otra vez vuelve a chocar.
+          alCerrar={() => setChoco((x) => x && { ...x, abierto: false })}
+          alDejar={() => {
             setChoco((x) => x && { ...x, abierto: false });
             alCerrar();
           }}

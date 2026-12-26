@@ -311,7 +311,8 @@ function Contenido({
           setB(lo);
           void guardar(trasChoque(choco.choque), lo);
         }}
-        alCerrar={() => choco && void dejar(choco.choque)}
+        alDejar={() => choco && void dejar(choco.choque)}
+        alCerrar={() => setChoco((x) => x && { ...x, abierto: false })}
       />
       {pedido?.enTexto && pedido.nombre ? (
         <p className="mto-nota mt-0! mb-2.5">

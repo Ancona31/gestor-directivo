@@ -376,6 +376,8 @@ export function SubirExcel({
           setPrecios(visto);
           aplicarDeVerdad(choco.carga, visto);
         }}
+        // «No aplicar todavía» es lo mismo que la X: el cotejo y sus decisiones siguen, sin aplicar.
+        alDejar={() => setChoco((x) => x && { ...x, abierto: false })}
         alCerrar={() => setChoco((x) => x && { ...x, abierto: false })}
       />
       <p className="-mt-2 px-1 text-subencabezado text-texto-secundario [overflow-wrap:anywhere]">

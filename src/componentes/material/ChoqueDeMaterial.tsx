@@ -11,6 +11,7 @@ export function ChoqueDeMaterial({
   guardando,
   alPoner,
   alJuntar,
+  alDejar,
   alCerrar,
 }: {
   /** Se conserva mientras la tarjeta sale. */
@@ -20,7 +21,9 @@ export function ChoqueDeMaterial({
   guardando: boolean;
   alPoner: () => void;
   alJuntar?: (texto: string) => void;
-  /** Se queda lo que ya está. */
+  /** Se queda lo que ya está: suelta lo que chocó y cierra. */
+  alDejar: () => void;
+  /** La X, Escape o tocar afuera: solo cierra. Lo escrito y lo visto siguen: guardar otra vez vuelve a chocar. */
   alCerrar: () => void;
 }) {
   if (!escrito) return null;
@@ -37,6 +40,7 @@ export function ChoqueDeMaterial({
       guardando={guardando}
       alPoner={alPoner}
       alJuntar={junto !== null && alJuntar ? () => alJuntar(junto) : undefined}
+      alDejar={alDejar}
       alCerrar={() => {
         if (!guardando) alCerrar();
       }}
