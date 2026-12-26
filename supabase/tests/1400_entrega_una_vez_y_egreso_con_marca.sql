@@ -2,6 +2,8 @@
 -- 1. Entrega de guardia: cada cirugía sale una sola vez, en la guardia en que entró a quirófano. Dos entregas
 --    seguidas («primera» y «segunda», con las 07:00 de en medio) de dos hospitales: A (Mérida) y B (Tijuana).
 -- 2. «Deshacer egreso» reabre lo que cerró el egreso y nada de lo que cerró una persona, escriba lo que escriba.
+-- 3. Con cientos de cirugías de casos mezclados, la entrega y app.cirugias_de_la_guardia (1313) ponen cada una en la
+--    misma guardia.
 -- C es otro servicio del hospital de A: no ve ni cuenta nada de A.
 -- Vale a cualquier hora y cualquier día: las 07:00 de en medio son las de ayer (de guardia) de cada unidad, así que las
 -- dos guardias ya pasaron completas. Para leer las dos entregas se fija cuál relevo toca (lo demás es lo de verdad).
@@ -137,6 +139,17 @@ begin
     c := pg_temp.urgencia(s, pg_temp.fuera(s, 5, 'misma'), '-5 hours');
     perform pg_temp.cerrar(s, c, '-5 hours', '-4 hours');
     perform pg_temp.ingresar(s, 5, 'misma', '-3 hours', 'posquirurgico', c);
+    -- Registrada 06:30, ingresa posquirúrgico 06:50 con ella abierta, se liga y se cierra con entrada 07:30.
+    c := pg_temp.urgencia(s, pg_temp.fuera(s, 15, 'ligada'), '-30 minutes');
+    perform app.fn_ligar_cirugia(pg_temp.ingresar(s, 15, 'ligada', '-10 minutes', 'posquirurgico'), c);
+    perform pg_temp.espera(s, 'ligada', 'ingresos,posoperados', '');  -- a las 06:55, abierta
+    perform pg_temp.cerrar(s, c, '30 minutes', '90 minutes');
+    -- La que registra el propio embudo del ingreso, con su hora corregida al cerrar.
+    c := (app.fn_urgencia_del_ingreso(pg_temp.ingresar(s, 16, 'del embudo', '-10 minutes', 'posquirurgico'),
+      jsonb_build_object('diagnostico_cie10', 'S82.2', 'diagnostico_texto', 'Fractura expuesta de tibia', 'procedimiento_cie9', '78.17',
+        'procedimiento_texto', 'Lavado y fijación externa de tibia', 'motivo', 'fractura_expuesta',
+        'cirujano_id', pg_temp.u('c' || right(s, 1))), gen_random_uuid()) ->> 'cirugia_id')::uuid;
+    perform pg_temp.cerrar(s, c, '30 minutes', '90 minutes');
     -- Posquirúrgico sin cirugía registrada (la operaron en otra parte): por su ingreso, como hoy.
     perform pg_temp.ingresar(s, 6, 'sin registro', '-2 hours', 'posquirurgico');
     -- Sin cerrar, que entró a las 05:00; una que cruza las 07:00 y una que entra a las 07:00 en punto.
@@ -161,6 +174,14 @@ begin
   end loop;
 end $$;
 reset role;
+
+-- En la vida real el ingreso se captura a su hora, y la urgencia a la suya; en esta transacción todo es del mismo instante.
+set local session_replication_role = replica;
+-- «antes» ingresó a las 06:00, pero se capturó al salir de quirófano.
+update public.estancias e set creado_en = e.ingreso_en + case k.nombre when 'antes' then interval '3 hours' else interval '0' end
+  from k where k.id = e.id;
+update public.cirugia_urgencias set solicitada_en = entrada_en where servicio_id in (pg_temp.u('b1'), pg_temp.u('b2'));
+set local session_replication_role = origin;
 
 -- Lo que ninguna función deja hacer en el pasado, puesto como queda: reprogramada (sin operar), cerrada sin su hora de
 -- entrada (registro viejo), desprogramada con su fecha guardada, y la cirugía de una externa ya realizada.
@@ -205,6 +226,8 @@ begin
      and pg_temp.fila(1, s, 'grave', 'graves') -> 'cirugia_guardia' is null, format('grave: %s', pg_temp.fila(1, s, 'grave', 'graves') -> 'tambien');
   perform pg_temp.espera(s, 'misma', 'ingresos,posoperados', '');
   perform pg_temp.espera(s, 'sin registro', 'ingresos,posoperados', '');
+  perform pg_temp.espera(s, 'ligada', 'ingresos', 'posoperados');
+  perform pg_temp.espera(s, 'del embudo', 'ingresos', 'posoperados');
   perform pg_temp.espera(s, 'abierta', 'posoperados', '');
   perform pg_temp.espera(s, 'cruza', 'posoperados', '');
   perform pg_temp.espera(s, 'en punto', '', 'posoperados');
@@ -239,12 +262,6 @@ begin
     perform pg_temp.cerrar(s, c, '5 hours', '6 hours');
   end loop;
 end $$;
-reset role;
--- En la vida real el cierre es posterior al ingreso; en esta transacción todo es del mismo instante.
-set local session_replication_role = replica;
-update public.estancias set creado_en = creado_en - interval '1 hour' where id in (select id from k where nombre = 'sin registro');
-set local session_replication_role = origin;
-set local role authenticated;
 do $$
 declare s text;
 begin
@@ -290,6 +307,7 @@ begin
     perform app.fn_prioridad_marcar(p);
     perform pg_temp.guardar(s, 'serie', (app.fn_serie_crear(e, 'otro', 'Vigilar drenaje') ->> 'serie_id')::uuid);
     perform pg_temp.guardar(s, 'vuelta', (select v.pendiente_id from public.pendiente_serie_vueltas v where v.serie_id = pg_temp.k(s, 'serie')));
+    perform pg_temp.guardar(s, 'ambulancia', (app.fn_crear_pendiente(e, 'solicitar_ambulancia')).id);
     perform pg_temp.guardar(s, 'normal', (app.fn_crear_pendiente(e, 'otro', 'Llamar al familiar')).id);
   end loop;
 end $$;
@@ -311,7 +329,7 @@ language plpgsql as $$
 declare n text;
 begin
   perform app.fn_deshacer_egreso(pg_temp.k(s, 'egreso'), 'Se egresó por error');
-  foreach n in array array['prioritario', 'vuelta', 'normal'] loop
+  foreach n in array array['prioritario', 'vuelta', 'normal', 'ambulancia'] loop
     assert pg_temp.reabierto(s, n), s || ' · lo cerró el egreso y no volvió: ' || n;
   end loop;
   foreach n in array array['persona', 'vuelta persona'] loop
@@ -327,7 +345,7 @@ declare s text; r jsonb;
 begin
   foreach s in array array['b1', 'b2'] loop
     perform pg_temp.cuenta(pg_temp.u('f' || right(s, 1)));
-    r := app.fn_egresar_censo(pg_temp.k(s, 'egreso'), 'alta_voluntaria', 'propios_medios', p_pendientes => 'no_aplican');
+    r := app.fn_egresar_censo(pg_temp.k(s, 'egreso'), 'alta_voluntaria', 'ambulancia', 'disponible', p_pendientes => 'no_aplican');
     assert (r ->> 'egresado')::boolean, r::text;
     assert (pg_temp.pendiente(s, 'vuelta')).cierre_nota = 'Al egreso: la serie termina'
        and (pg_temp.pendiente(s, 'prioritario')).cierre_nota = 'Al egreso: no se completó (alta voluntaria)', 'las notas no cambian';
@@ -339,7 +357,7 @@ reset role;
 do $$
 declare n text;
 begin
-  foreach n in array array['prioritario', 'vuelta', 'normal'] loop
+  foreach n in array array['prioritario', 'vuelta', 'normal', 'ambulancia'] loop
     assert (pg_temp.pendiente('b1', n)).cerrado_al_egreso, 'con su marca: ' || n;
   end loop;
   foreach n in array array['persona', 'vuelta persona'] loop
@@ -379,4 +397,84 @@ begin
   end;
   assert v_estado = 'P0001', 'no se pone a un pendiente ya cerrado';
 end $$;
+
+-- ── 3. Muchas a la vez: la entrega y «Cómo va la guardia» ponen cada cirugía en la misma guardia ───────────
+-- Un paciente por cirugía. Diferencias aceptadas: la entrega solo trae las ligadas a un internamiento (todas estas lo
+-- están), una por paciente, y no las realizadas sin ninguna hora (caso 8).
+create temp table muchas as
+select s, n, clase, via, gen_random_uuid() as id, gen_random_uuid() as est, gen_random_uuid() as pac,
+       pg_temp.t(s, o) as hora,  -- con que se registró la urgencia o, sin ella, la de entrada o salida
+       pg_temp.t(s, o) + case n % 5 when 0 then '-90 minutes' when 1 then '0' when 2 then '45 minutes' when 3 then '10 hours'
+                                    else '25 hours' end::interval as otra  -- la que dice el cierre
+  from (select s, clase, via, o, row_number() over (partition by s order by clase, via, o)::int as n
+          from unnest(array['b1', 'b2']) s, generate_series(1, 13) clase,
+               unnest(array['urgencias', 'posquirurgico', 'consulta_externa']) via,
+               unnest(array['-26 hours', '-20 hours', '-30 minutes', '-1 second', '0', '30 minutes', '5 hours', '23 hours',
+                            '26 hours']::interval[]) o
+         -- El posquirúrgico cuya cirugía no tiene hora de entrada posible sale por su ingreso: se prueba arriba.
+         where via <> 'posquirurgico' or clase not in (8, 9, 11)) x;
+-- clase: 1 realizada con entrada; 2 urgencia cerrada con otra entrada; 3 urgencia abierta; 4 suspendida; 5 suspendida y
+-- reprogramada; 6 suspendida, reprogramada y operada; 7 realizada solo con salida; 8 realizada sin ninguna hora;
+-- 9 programada sin operar; 10 urgencia cerrada solo con salida; 11 urgencia cancelada; 12 suspendida y desprogramada;
+-- 13 suspendida y operada, solo con salida.
+set local session_replication_role = replica;
+insert into public.pacientes (id, unidad_id, servicio_id, nss, agregado, nombre_completo, sexo)
+select m.pac, v.unidad_id, v.id, '15' || right(m.s, 1) || lpad(m.n::text, 7, '0'), '1M1980OR', 'Ficticio ' || m.n, 'M'
+  from muchas m join public.servicios v on v.id = pg_temp.u(m.s);
+insert into public.estancias (id, unidad_id, servicio_id, paciente_id, clave_idempotencia, via_ingreso, ingreso_en, creado_en, edad_al_ingreso,
+                              diagnostico_cie10, diagnostico_texto, requiere_protocolo, estado, estado_manual, estado_motivo, ingresado_por)
+select m.est, v.unidad_id, v.id, m.pac, gen_random_uuid(), m.via::public.via_ingreso, i.en, i.en, 46, 'T14.2', 'Fractura de prueba', false,
+       'en_evolucion', true, 'Vigilancia posquirúrgica', pg_temp.u('e' || right(m.s, 1))
+  from muchas m join public.servicios v on v.id = pg_temp.u(m.s)
+ cross join lateral (select m.hora + case m.via when 'posquirurgico' then interval '20 minutes' else interval '-48 hours' end as en) i;
+insert into public.cirugias (id, unidad_id, servicio_id, paciente_id, estancia_id, origen, estado, procedimiento_planeado_texto,
+                             entrada_quirofano, salida_quirofano, cerrada_en)
+select m.id, v.unidad_id, v.id, m.pac, m.est,
+       case when clase in (1, 7, 8, 9) then 'piso' else 'urgencia' end::public.origen_cirugia,
+       case when clase in (1, 2, 6, 7, 8, 10, 13) then 'realizada' when clase in (3, 5, 9) then 'programada'
+            when clase = 4 then 'suspendida' when clase = 11 then 'cancelada' else 'en_cola' end::public.estado_cirugia,
+       'Osteosíntesis de prueba',
+       case clase when 1 then hora when 2 then otra when 6 then otra end,
+       case clase when 1 then hora when 2 then otra when 6 then otra when 7 then hora - interval '40 minutes' when 10 then otra when 13 then otra end + interval '40 minutes',
+       case when clase in (1, 2, 6, 7, 8, 10, 13) then greatest(hora, otra) + interval '2 hours' end
+  from muchas m join public.servicios v on v.id = pg_temp.u(m.s);
+insert into public.cirugia_urgencias (unidad_id, servicio_id, cirugia_id, motivo, entrada_en, guardia, solicitada_por, solicitada_en,
+                                      folio_texto, clave_idempotencia)
+select v.unidad_id, v.id, m.id, 'fractura_expuesta', m.hora, app.dia_de_guardia_de(v.id, m.hora), pg_temp.u('e' || right(m.s, 1)),
+       m.hora, 'UR-000000-' || m.n, gen_random_uuid()
+  from muchas m join public.servicios v on v.id = pg_temp.u(m.s) where clase not in (1, 7, 8, 9);
+insert into public.cirugia_suspensiones (unidad_id, servicio_id, cirugia_id, tipo, grupo, causa, registrada_por, registrada_en, via, resuelta_en)
+select v.unidad_id, v.id, m.id, 'suspendida', app.causa_grupo('falta_personal'), 'falta_personal', pg_temp.u('e' || right(m.s, 1)),
+       m.hora + interval '10 minutes', 'mano', case when clase <> 4 then m.hora + interval '15 minutes' end
+  from muchas m join public.servicios v on v.id = pg_temp.u(m.s) where clase in (4, 5, 6, 12, 13);
+set local session_replication_role = origin;
+grant select on muchas to authenticated;
+set local role authenticated;
+do $$
+declare s text; r integer; entrega uuid[]; va uuid[]; antes uuid[]; total integer; dif text;
+begin
+  foreach s in array array['b1', 'b2'] loop
+    perform pg_temp.cuenta(pg_temp.u('f' || right(s, 1)));
+    antes := '{}'; total := 0;
+    for r in 0..1 loop
+      perform set_config('prueba.relevo', r::text, true);
+      select coalesce(array_agg(m.id), '{}') into entrega
+        from jsonb_array_elements(app.entrega_de_guardia() -> 'secciones') x, jsonb_array_elements(x -> 'pacientes') p
+        join muchas m on m.est = (p ->> 'estancia_id')::uuid
+       where x ->> 'clave' = 'posoperados';
+      -- Lo operado (o en quirófano sin cerrar) según «Cómo va la guardia»; lo programado y lo suspendido no es posoperado.
+      select coalesce(array_agg(m.id), '{}') into va
+        from jsonb_array_elements(app.cirugias_de_la_guardia(pg_temp.dia(s) - 1 + r) -> 'lista') c
+        join muchas m on m.id = (c ->> 'cirugia_id')::uuid
+       where m.clase <> 8 and (c ->> 'estado' = 'realizada' or (c ->> 'estado' = 'programada' and m.clase = 3));
+      select string_agg(format('clase %s, %s, %s → %s', m.clase, m.via, m.hora, m.otra), E'\n') into dif
+        from muchas m where (m.id = any (entrega)) <> (m.id = any (va));
+      assert dif is null, format(E'%s, entrega %s: no coincide con «Cómo va la guardia»\n%s', s, r + 1, dif);
+      assert cardinality(entrega) = (select count(distinct y) from unnest(entrega) y) and not entrega && antes, 'una sola vez';
+      antes := entrega; total := total + cardinality(entrega);
+    end loop;
+    assert total > 100, format('la siembra cubre: %s', total);
+  end loop;
+end $$;
+
 rollback;

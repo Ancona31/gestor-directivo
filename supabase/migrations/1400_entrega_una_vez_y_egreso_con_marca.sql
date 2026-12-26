@@ -14,7 +14,8 @@
 --
 -- Lo que fallaba en «Deshacer egreso»: reabría lo cerrado desde un minuto antes si la nota empezaba con «Al egreso:»,
 -- aunque la hubiera escrito una persona. Ahora el cierre del egreso deja su marca en la fila
--- (pendientes.cerrado_al_egreso), que ninguna función pone por una persona. La marca de operación
+-- (pendientes.cerrado_al_egreso), que ninguna función pone por una persona. También «Solicitar ambulancia», que el
+-- egreso cierra con otra nota y no se reabría. La marca de operación
 -- argus.cierre_al_egreso (0670) no cambia: sirve a los disparadores durante el egreso.
 --
 -- Varias unidades: la entrega lee con la sesión (políticas y app.servicio_id()); las 07:00 son las de cada unidad.
@@ -83,9 +84,14 @@ with s as (
        where e.via_ingreso = 'posquirurgico'
          and e.ingreso_en >= (select desde from g) and e.ingreso_en < (select hasta from g)
          -- 1400 · Si la cirugía por la que ingresó está registrada, sale en la guardia en que entró, no en la del ingreso.
+         -- Es la que ya había entrado al capturar el ingreso…
          and not exists (select from operadas c
-                          where c.estancia_id = e.id
-                            and (c.entro < (select desde from g) or c.cerrada_en <= e.creado_en))
+                          where c.estancia_id = e.id and (c.entro < (select desde from g) or c.entro <= e.creado_en))
+         -- …o la urgencia registrada antes de ingresar, aunque su cierre diga después otra entrada o se haya suspendido.
+         and not exists (select from public.cirugias c
+                           join public.cirugia_urgencias u on u.cirugia_id = c.id and u.servicio_id = c.servicio_id
+                          where c.estancia_id = e.id and c.servicio_id = e.servicio_id and c.estado <> 'cancelada'
+                            and u.anulada_en is null and (u.entrada_en <= e.ingreso_en or u.solicitada_en <= e.creado_en))
     ) x
    order by x.id, x.prioridad, x.entrada_quirofano desc nulls last
 ), altas as materialized (
@@ -223,7 +229,8 @@ language sql immutable set search_path = pg_catalog, public, pg_temp as $$
      and case when p.cerrado_al_egreso then p.cerrado_en >= p_captura - interval '1 minute'
               -- Los egresos de antes de 1400 no dejaron marca: cerraron en su misma transacción, así que la hora es
               -- idéntica a la de la captura. Lo que cerró una persona es de otra transacción, con otra hora.
-              else p.cierre_nota like 'Al egreso:%' and p.cerrado_en = p_captura end
+              else (p.cierre_nota like 'Al egreso:%' or p.cierre_nota = 'Ambulancia disponible al egreso')
+                   and p.cerrado_en = p_captura end
 $$;
 revoke all on function app.lo_cerro_el_egreso(public.pendientes, timestamptz) from public, anon, authenticated, service_role;
 
@@ -435,7 +442,7 @@ begin
   if p_medio = 'ambulancia' then
     update public.pendientes
        set estado = 'resuelto', cerrado_en = now(), cerrado_por = app.personal_actual(), cierre_decision = 'hecho',
-           cierre_nota = 'Ambulancia disponible al egreso'
+           cierre_nota = 'Ambulancia disponible al egreso', cerrado_al_egreso = true
      where estancia_id = e.id and tipo = 'solicitar_ambulancia' and estado = 'abierto';
   end if;
   -- 0670 · El egreso cierra todo, también la VPA sin resultado (app.vpa_pide_resultado).
