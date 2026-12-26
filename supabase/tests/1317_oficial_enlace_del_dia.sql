@@ -284,7 +284,7 @@ language sql stable security definer as $$ select count(*)::integer from privado
 create or replace function pg_temp.lecturas(id text) returns integer
 language sql stable security definer as $$
   select count(*)::integer from auditoria.lecturas l
-   where l.objeto_tipo = 'oficial_enlace' and l.objeto_id = pg_temp.u(id) and l.unidad_id = pg_temp.u('a1')
+   where l.objeto_tipo = 'oficial_enlace' and l.objeto_id = pg_temp.u(lecturas.id) and l.unidad_id = pg_temp.u('a1')
 $$;
 -- Ni un dato de más: las únicas llaves permitidas, y ningún valor de los que no deben salir.
 create or replace function pg_temp.limpio(r jsonb) returns void
