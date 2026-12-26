@@ -184,6 +184,35 @@ begin
   perform pg_temp.con_hora(cx, interval '-50 hours');
   perform app.quirofano_material_de_cirugia(c, true);
 end $$;
+create or replace function pg_temp.cambiar_dia(cx text) returns void
+language sql security definer as $$
+  update public.programaciones_quirofano set fecha = fecha + 1, inicio = inicio + interval '1 day', fin = fin + interval '1 day'
+   where cirugia_id = pg_temp.k(cx) and liberada_en is null
+$$;
+create or replace function pg_temp.a_la_misma_hora(n text) returns void
+language plpgsql security definer as $$
+begin
+  set local session_replication_role = replica;
+  update public.solicitudes_material set creado_en = now() where estancia_id = pg_temp.k(n) and cirugia_id is null;
+  set local session_replication_role = origin;
+end $$;
+-- Lo que contestó el proveedor.
+create or replace function pg_temp.contesta(n text, quien text) returns void
+language plpgsql security definer as $$
+begin
+  set local session_replication_role = replica;
+  update public.solicitud_material_claves k set estado = 'confirmada', respondida_en = now(), respondida_por = pg_temp.u(quien)
+    from public.solicitudes_material m where m.id = k.solicitud_id and m.estancia_id = pg_temp.k(n);
+  set local session_replication_role = origin;
+end $$;
+create or replace function pg_temp.lo_pedido(n text) returns text
+language sql security definer as $$
+  select concat_ws(' ', m.estado, coalesce(o.mano, '-'), k.estado, coalesce(k.estado_anterior, '-'))
+    from public.solicitudes_material m
+    join public.solicitud_material_opciones o on o.solicitud_id = m.id and o.anulada_en is null
+    join public.solicitud_material_claves k on k.opcion_id = o.id
+   where m.estancia_id = pg_temp.k(n) and m.anulada_en is null
+$$;
 -- Los pedidos vivos de quien no se ha operado con ellos.
 create or replace function pg_temp.vivos(n text) returns uuid[]
 language sql security definer as $$
@@ -246,6 +275,9 @@ declare
   u text;
   r text;
   v_vecina text;
+  v_primero uuid;
+  x text;
+  n text;
 begin
   foreach u in array array['1', '2'] loop
     r := case u when '1' then 'd6' else 'd8' end;
@@ -266,12 +298,14 @@ begin
     perform pg_temp.cerrar('cx_uno' || u, '2 hours');
     set constraints all immediate;
     perform pg_temp.todos('uno' || u, 2, '1 ya cerrada');
-    -- La siguiente toma uno; el otro se sigue viendo, en la ficha y en ella.
+    perform pg_temp.revisa(pg_temp.principal('uno' || u) = pg_temp.k('m_uno' || u), '1 ya cerrada: el principal es el primero');
+    -- La siguiente toma el primero; el otro se sigue viendo, en la ficha y en ella.
     perform pg_temp.programar('uno' || u, 'cx_sigue' || u);
-    perform pg_temp.revisa(pg_temp.sol('cx_sigue' || u) is not null, 'la siguiente trae su pedido');
+    perform pg_temp.revisa(pg_temp.sol('cx_sigue' || u) = pg_temp.k('m_uno' || u), 'la siguiente toma el primero que se pidió');
     perform pg_temp.todos('uno' || u, 2, '1 con la siguiente programada');
     perform pg_temp.revisa(pg_temp.a_la_vista(app.pedido_material(pg_temp.k('cx_sigue' || u), null)) = pg_temp.vivos('uno' || u), '1 desde la siguiente cirugía');
     -- Tres vivos: a la siguiente ya le tocaba y se agrega para otra más.
+    perform pg_temp.pasa_una_hora();
     perform pg_temp.poner_estado('cx_sigue' || u, 'programada');
     perform pg_temp.con_hora('cx_sigue' || u, interval '30 seconds');
     perform app.fn_crear_pendiente(pg_temp.k('uno' || u), 'material_osteosintesis', 'Tres', '{"escrito": true}', gen_random_uuid());
@@ -380,6 +414,63 @@ begin
     set constraints all immediate;
     perform pg_temp.revisa(pg_temp.sol('cx_inv' || u) = pg_temp.k('m_inv' || u), 'inverso: es de la hecha');
     perform pg_temp.revisa(pg_temp.cadena('inv' || u) like '%:abierto*', 'inverso: ' || pg_temp.cadena('inv' || u));
+
+    -- Dos que esperan, pedidos a la misma hora: siempre el mismo, en la ficha, desde la urgencia, al programar y al cerrar.
+    foreach x in array array['emp', 'emu'] loop
+      n := x || u;
+      perform pg_temp.ingresar(n, '9100000' || u || case x when 'emp' then '07' else '08' end);
+      perform pg_temp.programar(n, 'cx1_' || n, 'urgencia');
+      for i in 1..3 loop perform pg_temp.pasa_una_hora(); end loop;
+      perform pg_temp.agregar(n, 'Uno');
+      perform pg_temp.guardar('a_' || n, pg_temp.pedir(n));
+      perform pg_temp.pasa_una_hora();
+      perform pg_temp.agregar(n, 'Dos');
+      perform pg_temp.guardar('b_' || n, pg_temp.pedir(n, '060.725.1212'));
+      perform pg_temp.cerrar('cx1_' || n, '2 hours');
+      set constraints all immediate;
+      perform pg_temp.a_la_misma_hora(n);
+      v_primero := least(pg_temp.k('a_' || n), pg_temp.k('b_' || n));
+      perform pg_temp.revisa(pg_temp.principal(n) = v_primero, 'misma hora, en la ficha');
+      if x = 'emp' then
+        perform pg_temp.programar(n, 'cx2_' || n);
+      else
+        perform pg_temp.pasa_una_hora();
+        perform pg_temp.programar(n, 'cx2_' || n, 'urgencia');
+        perform pg_temp.revisa((app.pedido_material(pg_temp.k('cx2_' || n), null) ->> 'solicitud_id')::uuid = v_primero, 'misma hora, desde la urgencia');
+        for i in 1..2 loop perform pg_temp.pasa_una_hora(); end loop;
+        perform pg_temp.cerrar('cx2_' || n, '1 hour');
+      end if;
+      perform pg_temp.revisa(pg_temp.sol('cx2_' || n) = v_primero, 'misma hora, ' || x);
+      perform pg_temp.todos(n, case x when 'emp' then 2 else 1 end, 'misma hora, ' || x);
+    end loop;
+
+    -- Lo marcado a mano sigue cuando la siguiente ya tiene día, y el proveedor contesta otra vez; otro cambio de día, sí la borra.
+    perform pg_temp.como('f' || u);
+    perform app.fn_agregar_contrato_material(null, '{"nombre": "Ortomédica Ficticia"}', jsonb_build_object('numero', 'LP-1443',
+      'anio', extract(year from now())::integer, 'vigente_desde', now()::date - 60, 'vigente_hasta', now()::date + 300),
+      '[{"nombre": "Grupo uno", "claves": ["060.725.1642"]}]');
+    perform pg_temp.como(r);
+    perform pg_temp.ingresar('mano' || u, '9100000' || u || '09');
+    perform pg_temp.programar('mano' || u, 'cx_mano' || u, 'urgencia');
+    for i in 1..3 loop perform pg_temp.pasa_una_hora(); end loop;
+    perform pg_temp.agregar('mano' || u, 'Para la siguiente');
+    perform pg_temp.pedir('mano' || u);
+    perform pg_temp.como('f' || u);
+    perform app.fn_marcar_opcion_material((pg_temp.ver('mano' || u) -> 'opciones' -> 0 ->> 'id')::uuid, 'confirmada', (pg_temp.ver('mano' || u) ->> 'version')::integer);
+    perform pg_temp.contesta('mano' || u, 'e' || u);
+    perform pg_temp.como(r);
+    perform pg_temp.pasa_una_hora();
+    perform pg_temp.cerrar('cx_mano' || u, '2 hours');
+    set constraints all immediate;
+    perform pg_temp.revisa(pg_temp.lo_pedido('mano' || u) = 'confirmado confirmada pendiente confirmada', 'a mano, al pasar: ' || pg_temp.lo_pedido('mano' || u));
+    perform pg_temp.programar('mano' || u, 'cx_mano_s' || u);
+    perform pg_temp.con_hora('cx_mano_s' || u, interval '-72 hours');
+    set constraints all immediate;
+    perform pg_temp.revisa(pg_temp.ver('mano' || u) -> 'dia' <> 'null', 'a mano: ya tiene día');
+    perform pg_temp.revisa(pg_temp.lo_pedido('mano' || u) = 'confirmado confirmada pendiente confirmada', 'a mano, ya con día: ' || pg_temp.lo_pedido('mano' || u));
+    perform pg_temp.cambiar_dia('cx_mano_s' || u);
+    set constraints all immediate;
+    perform pg_temp.revisa(pg_temp.lo_pedido('mano' || u) = 'solicitado - pendiente confirmada', 'a mano, otro día: ' || pg_temp.lo_pedido('mano' || u));
 
     -- La vecina no ve ni toca nada.
     perform pg_temp.como(case u when '1' then 'd8' else 'd6' end);
