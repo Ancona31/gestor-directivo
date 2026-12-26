@@ -6,8 +6,9 @@
  * pastilla: «Pase de visita» sigue en el menú.
  */
 import { useSyncExternalStore } from "react";
+import { casilla } from "@/lib/navegacion/pestana";
 
-const CLAVE = "argus.pase.retorno";
+const CASILLA = casilla("argus.pase.retorno");
 const VIGENCIA_MS = 3 * 60 * 60 * 1000;
 
 export interface Retorno {
@@ -20,12 +21,7 @@ const oyentes = new Set<() => void>();
 let cache: { crudo: string | null; valor: Retorno | null } = { crudo: null, valor: null };
 
 function leer(): Retorno | null {
-  let crudo: string | null = null;
-  try {
-    crudo = window.sessionStorage.getItem(CLAVE);
-  } catch {
-    return null;
-  }
+  const crudo = CASILLA.leer();
   if (crudo === cache.crudo) return cache.valor;
   let valor: Retorno | null = null;
   try {
@@ -47,20 +43,12 @@ function leer(): Retorno | null {
 }
 
 export function guardarRetorno(r: Omit<Retorno, "en">) {
-  try {
-    window.sessionStorage.setItem(CLAVE, JSON.stringify({ ...r, en: Date.now() }));
-  } catch {
-    return;
-  }
+  CASILLA.poner(JSON.stringify({ ...r, en: Date.now() }));
   oyentes.forEach((f) => f());
 }
 
 export function olvidarRetorno() {
-  try {
-    window.sessionStorage.removeItem(CLAVE);
-  } catch {
-    return;
-  }
+  CASILLA.quitar();
   oyentes.forEach((f) => f());
 }
 
