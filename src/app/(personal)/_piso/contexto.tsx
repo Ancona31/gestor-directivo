@@ -102,6 +102,7 @@ import { CONFIG_LABS_FABRICA, type ConfigLabs } from "@/lib/dominio/historico-la
 import { CapturarLabs } from "./LabsPorBateria";
 import { HojaDiferirAlta, type PacienteParaDiferir, type PreguntaDiferir } from "./DarDeAlta";
 import {
+  decirDeQuien,
   enSegundoPlano,
   enviarAccion,
   guardarAccion,
@@ -419,6 +420,16 @@ export function ProveedorPiso({
   const [sesionVencida, setSesionVencida] = useState(false);
   const ultimaCarga = useRef(0);
   /** Cuándo llegaron los datos que se ven (cada lectura del servidor trae su lista). */
+  useEffect(
+    () =>
+      decirDeQuien(() =>
+        (pacientes ?? []).map((p) => ({
+          ids: [p.estancia_id, ...p.pendientes.map((x) => x.id)],
+          nombre: p.paciente.nombre,
+        })),
+      ),
+    [pacientes],
+  );
   const pintado = useRef<{ de: typeof pacientes | null; en: number }>({ de: null, en: 0 });
   useEffect(() => {
     if (pintado.current.de !== pacientes) pintado.current = { de: pacientes, en: Date.now() };

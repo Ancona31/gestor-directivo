@@ -4,7 +4,7 @@ import { mkdirSync, readFileSync } from "node:fs";
 import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
 import { colisiones } from "./apoyo/colisiones";
 import { esAccion, perderLaSiguienteRespuesta } from "./apoyo/red";
-import { esperarHidratacion } from "./apoyo/reposo";
+import { esperarHidratacion, esperarTarjetaVisible } from "./apoyo/reposo";
 import { abrirSeccion } from "./apoyo/secciones";
 import {
   crearEnlacePersona,
@@ -1435,26 +1435,76 @@ for (const quien of ["jefe", "residente"] as const)
         await mide("contestada");
       });
 
+/** Otro internado del mismo piso. */
+async function vecinoDe(c: Caso) {
+  const d = await dispositivoDe(c.j.servicioId, c.beto);
+  const otro = `Paciente Vecino ${c.nombre.split(" ").at(-1)}`;
+  const { error } = await d.schema("app").rpc("fn_ingresar_paciente", {
+    p_diagnostico_cie10: "T14.2",
+    p_clave_idempotencia: randomUUID(),
+    p_nombre_completo: otro,
+    p_via_ingreso: "urgencias",
+    p_nss: String(1_000_000_000 + Math.floor(Math.random() * 8_999_999_999)).slice(0, 10),
+    p_agregado: "1M2000OR",
+    p_diagnostico_texto: "Fractura de prueba",
+    p_cama: "302",
+    p_requiere_protocolo: false,
+    p_sin_contestar: ["alergias"],
+  });
+  if (error) throw new Error(error.message);
+  return otro;
+}
+
+/** Cierra la ficha `f` y abre la de `otro` sin recargar; contesta cuando terminó de abrirse. */
+async function pasarA(page: Page, f: Locator, otro: string) {
+  await page.keyboard.press("Escape");
+  await expect(f).toHaveCount(0);
+  const suya = page
+    .getByText(new RegExp(`^${otro}`))
+    .filter({ visible: true })
+    .first();
+  // Aunque un aviso quede sobre la lista, hay lugar para sacar de debajo al que se busca.
+  const arriba = page.viewportSize()!.width >= 1000 ? 300 : 150;
+  await suya.evaluate(
+    (x, y) => window.scrollBy({ top: x.getBoundingClientRect().top - y, behavior: "instant" }),
+    arriba,
+  );
+  await suya.click();
+  const g = page.getByRole("dialog", { name: otro, exact: true });
+  await expect(g).toBeVisible({ timeout: 20_000 });
+  await esperarTarjetaVisible(page);
+  return g;
+}
+
+/** Todo el nombre se ve: en cada una de sus letras, lo de arriba no es un aviso. */
+async function nadaTapaElNombre(g: Locator, otro: string) {
+  const nombres = g.getByText(otro, { exact: true }).filter({ visible: true });
+  await expect(nombres.first()).toBeInViewport();
+  const tapado = await nombres.evaluateAll((xs) =>
+    xs.flatMap((x) => {
+      const rango = document.createRange();
+      rango.selectNodeContents(x);
+      return [...rango.getClientRects()].flatMap((c) =>
+        [0.05, 0.5, 0.95].flatMap((q) => {
+          const arriba = document.elementFromPoint(c.left + c.width * q, c.top + c.height / 2);
+          return arriba?.closest(
+            "[data-antecedente-por-guardar], [data-subidas], [data-sin-respuesta]",
+          )
+            ? ["tapado"]
+            : [];
+        }),
+      );
+    }),
+  );
+  expect(tapado).toEqual([]);
+}
+
 for (const viewport of [CHICO, CELULAR, ESCRITORIO])
   test(`«Falta guardar» de un paciente no tapa el nombre de otro, ${viewport.width} px`, async ({
     browser,
   }) => {
     const c = await sembrar(true);
-    const d = await dispositivoDe(c.j.servicioId, c.beto);
-    const otro = `Paciente Vecino ${c.nombre.split(" ").at(-1)}`;
-    const { error } = await d.schema("app").rpc("fn_ingresar_paciente", {
-      p_diagnostico_cie10: "T14.2",
-      p_clave_idempotencia: randomUUID(),
-      p_nombre_completo: otro,
-      p_via_ingreso: "urgencias",
-      p_nss: String(1_000_000_000 + Math.floor(Math.random() * 8_999_999_999)).slice(0, 10),
-      p_agregado: "1M2000OR",
-      p_diagnostico_texto: "Fractura de prueba",
-      p_cama: "302",
-      p_requiere_protocolo: false,
-      p_sin_contestar: ["alergias"],
-    });
-    if (error) throw new Error(error.message);
+    const otro = await vecinoDe(c);
     const page = await entrar(browser, c, c.j.residente, { viewport });
     const f = await enFicha(page, c);
     const alergias = renglon(f, "alergias");
@@ -1464,47 +1514,64 @@ for (const viewport of [CHICO, CELULAR, ESCRITORIO])
     await boton(page.locator("[data-sin-respuesta]"), "Cerrar").click();
     await expect(alergias).toContainText("Falta guardar: Penicilina");
     // La ficha de otro paciente sin recargar: lo que falta sigue a la vista.
-    await page.keyboard.press("Escape");
-    await expect(f).toHaveCount(0);
-    const suya = page
-      .getByText(new RegExp(`^${otro}`))
-      .filter({ visible: true })
-      .first();
-    // Aunque el aviso quede sobre la lista, hay lugar para sacar de debajo al que se busca.
-    await suya.evaluate((x) =>
-      window.scrollBy({ top: x.getBoundingClientRect().top - 150, behavior: "instant" }),
-    );
-    await suya.click();
-    const g = page.getByRole("dialog", { name: otro, exact: true });
-    await expect(g).toBeVisible({ timeout: 20_000 });
+    const g = await pasarA(page, f, otro);
     const falta = page.locator("[data-antecedente-por-guardar]").filter({ visible: true });
     await expect(falta).toContainText(`Alergias · ${c.nombre}`);
-    await falta.evaluate(async (x) => {
-      for (let y: Element | null = x; y; y = y.parentElement)
-        await Promise.all(y.getAnimations().map((a) => a.finished.catch(() => null)));
-    });
     await foto(page, `${viewport.width}-falta-guardar-con-otro-paciente`);
-    // Todo el nombre se ve: en cada una de sus letras, lo de arriba es el nombre.
-    const tapado = await g.getByText(otro, { exact: true }).evaluateAll((xs) =>
-      xs.flatMap((x) => {
-        const rango = document.createRange();
-        rango.selectNodeContents(x);
-        return [...rango.getClientRects()].flatMap((c) =>
-          [0.05, 0.5, 0.95].flatMap((q) => {
-            const arriba = document.elementFromPoint(c.left + c.width * q, c.top + c.height / 2);
-            return arriba?.closest("[data-antecedente-por-guardar], [data-subidas]")
-              ? ["tapado"]
-              : [];
-          }),
-        );
-      }),
-    );
-    expect(tapado).toEqual([]);
+    await nadaTapaElNombre(g, otro);
     await expect(boton(falta, /^Guardar otra vez/)).toBeInViewport({ ratio: 1 });
     await boton(falta, /^Guardar otra vez/).click();
     await expect.poll(() => enBase(c)).toBe("Penicilina|false||-");
     await expect(falta).toHaveCount(0);
   });
+
+for (const viewport of [CHICO, CELULAR, ESCRITORIO])
+  for (const letra of [100, 150])
+    test(`«No sabemos si se guardó» de un paciente no tapa el nombre de otro ni «Falta guardar», ${viewport.width} px, letra al ${letra} %`, async ({
+      browser,
+    }) => {
+      const c = await sembrar(true);
+      const otro = await vecinoDe(c);
+      const page = await entrar(browser, c, c.j.residente, { viewport });
+      const f = await enFicha(page, c);
+      await page.addStyleTag({ content: `:root { font-size: ${letra}% !important; }` });
+      // Dos cosas del mismo paciente: de una se cierra el aviso («Falta guardar») y la otra sigue sin saberse.
+      const alergias = renglon(f, "alergias");
+      await boton(alergias, "Sí: alergias").click();
+      await estorbar(page, "Penicilina", 0, true);
+      await boton(alergias, "Penicilina").click();
+      await boton(page.locator("[data-sin-respuesta]"), "Cerrar").click();
+      await expect(alergias).toContainText("Falta guardar: Penicilina");
+      const anti = renglon(f, "anticoagulante");
+      await estorbar(page, "anticoagulante", 0, true);
+      await boton(anti, "No: anticoagulante").click();
+      const aviso = page.locator("[data-sin-respuesta]").filter({ visible: true });
+      await expect(aviso).toContainText(c.nombre);
+
+      const g = await pasarA(page, f, otro);
+      const falta = page.locator("[data-antecedente-por-guardar]").filter({ visible: true });
+      await expect(aviso).toContainText("No sabemos si se guardó");
+      await expect(aviso).toContainText(c.nombre);
+      await expect(falta).toContainText(`Alergias · ${c.nombre}`);
+      await foto(page, `${viewport.width}-${letra}-sin-respuesta-con-otro-paciente`);
+      await nadaTapaElNombre(g, otro);
+      // Uno encima del otro, sin taparse, y lo que está debajo se puede sacar desplazando.
+      const [a, b] = [(await falta.boundingBox())!, (await aviso.boundingBox())!];
+      expect(a.y).toBeLessThan(b.y);
+      for (const [l, nombre] of [
+        [falta, /^Guardar otra vez/],
+        [falta, /^Descartar/],
+        [aviso, "Reintentar"],
+        [aviso, "Cerrar"],
+      ] as const) {
+        const q = boton(l, nombre);
+        await q.scrollIntoViewIfNeeded();
+        await q.click({ trial: true });
+      }
+      await boton(aviso, "Cerrar").click();
+      await expect(aviso).toHaveCount(0);
+      await nadaTapaElNombre(g, otro);
+    });
 
 test("la ficha y el censo cuentan los mismos pendientes del mismo paciente", async ({
   browser,

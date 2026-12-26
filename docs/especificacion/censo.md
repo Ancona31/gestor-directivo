@@ -115,6 +115,7 @@ Igual para el residente, el jefe y el médico de base.
 - **Lo deshecho ya no se dice como hecho en ningún lado:** ni en completados, «N hechos», «Lo último», novedades, el avance del riel, el registro de la ficha, sus fotos ni «Iniciar protocolo», ni en lo que se imprime. En el historial del pase queda **«Se hizo y se deshizo»**, con quién y cuándo, sin su nota, su número ni «Deshacer».
 - **«Corregir Hb…» nació de un número:** si ese número se deshace, se cierra como **anulado** y dice por qué («Se deshizo la captura: ese número ya no vale»), a la vista de quien lo tenía asignado; también si era prioritario o alguien dijo «Voy yo». Si alguien ya lo atendió o le puso algo (foto, solicitud, por qué no se pudo, que por eso no se programe), **los números se quedan** y se dice quién: se corrigen en Laboratorios. Los avisos con ese número se retiran.
 - **El aviso siempre dice de qué paciente es**, en su propio renglón y completo, también con letra grande; el texto del pendiente es el que cede. Con dos botones van abajo.
+- **«No sabemos si se guardó» va abajo**, sobre las pestañas, como «Falta guardar» (que queda encima), y dice de qué paciente es: no tapa el nombre de otro al abrir su ficha. Dentro de una hoja va arriba, porque sus botones están abajo.
 - **Un PDF abierto (censo o pendientes) se vuelve a generar** si alguien completa, deshace o captura algo.
 
 **Decisiones de Ángel, 26-dic-2026:**
