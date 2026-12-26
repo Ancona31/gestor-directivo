@@ -21,7 +21,7 @@ Un paciente «Listo para programar» con Hb 13. Se le pidió una Hb nueva con el
   laboratorios». **Ángel lo cambió el 11 dic** para los estudios que tienen renglón numérico (Hb, TP,
   plaquetas, glucosa, creatinina, TSH, INR, TTPa, PCR, procalcitonina): sus números entran a
   `laboratorios` con todos sus efectos. El estudio raro escrito a mano sigue como 0650/0671 (texto o
-  foto del reporte).
+  foto del reporte). **Desde el 26 dic, también el raro y lo que pide quien valora** (sección C).
 - **0640 (6 dic):** «toda analítica fuera de rango avisa y no bloquea». **Ángel lo cambió el 11 dic**
   para dos valores graves (Hb menor de 10 y glucosa mayor del corte de descontrol), que ahora sacan
   del «listo». Lo demás sigue como aviso, como lo dejó el 6 dic.
@@ -44,11 +44,12 @@ Un paciente «Listo para programar» con Hb 13. Se le pidió una Hb nueva con el
 5. [Ángel] Si lo escrito nombra un estudio que tiene botón («hb y glucosa»), se sugiere el botón:
    «"hb y glucosa" ya tiene botón: marcar Hb, Glucosa». Un toque los marca.
 6. [Ángel] Los automáticos («Actualizar labs», «Hb posquirúrgica», «Tomar TSH», los del protocolo) no
-   cambian. Los pendientes de antes, de solo texto, tampoco.
+   cambian. Los pendientes de antes, de solo texto, tampoco (cambió el 26 dic: sección C).
 7. [t1] Cuenta lo capturado desde el pendiente y también cualquier toma hecha después de que se
    pidió (si el residente lo captura desde la ficha no tiene que repetirlo). Una toma anterior al
    pedido no cuenta.
-8. [t1] Con estudio raro, los números no lo cierran: falta su resultado o foto (hoja de 0650).
+8. [t1] Con estudio raro, los números no lo cierran: falta su resultado o foto (cambió el 26 dic: el
+   raro también se captura como laboratorio; sección C).
 9. [t1] En la nota de cierre solo Hb (g/dL) y glucosa (mg/dL) llevan unidad; los demás, el número.
 10. [t1] En la solicitud 4-30-200 cada estudio marcado va en su renglón del catálogo; lo demás en
     «Otros».
@@ -83,8 +84,44 @@ Un paciente «Listo para programar» con Hb 13. Se le pidió una Hb nueva con el
 10. [t1] La sugerencia «Se sugiere reprogramar» del programado ya no incluye la glucosa (ahora tiene
     su propio aviso).
 
+## C. Lo que pide quien valora y lo escrito a mano (Ángel, 26 dic; pedido 98; 1395)
+
+**Lo que se encontró.** Una glucosa de 260 mg/dL pedida al aceptar la VPO se registraba como texto:
+no llegaba a Laboratorios, el Censo decía «En rango», el paciente quedaba «Listo para programar» y el
+jefe lo programaba sin aviso. La misma cifra capturada en Laboratorios sí lo detenía.
+
+**Lo que dijo Ángel.** Se le enseñaron tres propuestas; contestó **«Sí, propuesta 3»** (26 dic, por la
+sesión Project Manager). **Cambia lo del 6 dic** («no entra a la pestaña de laboratorios», 0671) y
+completa lo del 11 dic.
+
+1. [Aceptada] Todo resultado pedido al aceptar la VPO o la VPA, y el laboratorio escrito en «Agregar
+   pendiente», se guarda como laboratorio: se ve en Laboratorios y su histórico, en la tarjeta del
+   pase y sus Resultados, en el Censo y su hoja, en el protocolo y en la revaloración, y detiene igual
+   que uno capturado en Laboratorios.
+2. [Aceptada] El día de la toma se elige siempre, sin «Hoy» puesto: tres toques (abrir el pendiente, el
+   día, «Guardar») más escribir el número.
+3. [Aceptada] Un estudio fuera del catálogo también se ve; sin rango, nunca dice «En rango».
+4. [Aceptada] Lo escrito a mano nunca se convierte solo si el número o la unidad no están claros: se
+   pregunta. «Hb pre» → «¿Qué resultado es?»; un número sin unidad → «¿En qué unidad?».
+5. [Aceptada] Con pura foto se dice que ese resultado no cuenta para los avisos.
+6. [Aceptada] «Sin laboratorios» del Censo deja de salir cuando solo hay estudios no básicos.
+7. [Aceptada] Los pendientes que ya estaban abiertos también se cierran como laboratorio. Lo ya cerrado
+   como texto se verá en Laboratorios con «Pasar a laboratorios», uno por uno; nada de conversión en
+   masa (otro cambio, después de este).
+8. [Piso] Ya no se cierra solo con texto. Un resultado en palabras («Negativo») sí se captura, con su
+   día; va hasta 40 caracteres, como los demás de Laboratorios (la nota admitía 300).
+9. [Piso] Lo marcado con botón sigue pidiendo su número, con foto o sin ella (11 dic). «Solo tengo la
+   foto» sale solo en lo que se pidió con texto.
+10. [Piso] Si dos personas lo registran a la vez, no se pierde ningún número: quedan los dos en
+    Laboratorios y a la segunda se le dice quién lo cerró.
+11. [Piso] En la columna Laboratorios del Censo, con los básicos bien y otros estudios capturados, dice
+    «Básicos en rango» y debajo los demás.
+
 ## Lo descartado o no hablado
 
+- [Descartadas, 26 dic] Del pedido 98: la propuesta 1 (solo lo nuevo; lo ya cerrado como texto seguiría sin
+  verse) y la 2 (solo enseñar el texto en Laboratorios: una glucosa de 260 se vería, pero no detendría).
+  También dejar «Hoy» puesto en el día de la toma.
 - [No se habló] Que el residente pueda pedir al jefe «Programar de todos modos» desde la app: no se
   construyó; lo ve con candado y «Solo el jefe y los médicos de base».
 - [No se habló] Cambiar los cortes por paciente: siguen siendo del servicio (los edita el jefe).

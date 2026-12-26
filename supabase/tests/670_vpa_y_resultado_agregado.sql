@@ -259,7 +259,7 @@ declare
 begin
   l := pg_temp.guardar('lab_p', (app.fn_crear_pendiente(e, 'lab_especial', 'Procalcitonina', '{"escrito": true}',
                                                        gen_random_uuid())).id);
-  perform app.fn_decidir_pendiente(l, 'hecho', 'Se envió al laboratorio externo');
+  perform app.fn_capturar_bateria(e, now(), gen_random_uuid(), '{"procalcitonina": 0.8}', p_con_hora => true, p_pendiente => l);
   antes := pg_temp.p(l);
   r := app.fn_agregar_resultado_pendiente(l, '  Procalcitonina   0.8 ng/mL ', clave);
   assert (r ->> 'repetido')::boolean = false and r -> 'agregado' ->> 'texto' = 'Procalcitonina 0.8 ng/mL', r::text;
@@ -273,7 +273,7 @@ begin
      and (pg_temp.p(l)).cerrado_por = antes.cerrado_por and (pg_temp.p(l)).estado = 'resuelto';
   -- Sale con el resto del resultado, con quién y cuándo.
   r := pg_temp.res(l);
-  assert r ->> 'nota' = 'Se envió al laboratorio externo', r::text;
+  assert r ->> 'nota' = 'procalcitonina 0.8', r::text;
   assert r -> 'agregados' -> 0 ->> 'texto' = 'Procalcitonina 0.8 ng/mL', r::text;
   assert r -> 'agregados' -> 0 -> 'por' ->> 'nombre' = 'Res Uno Prueba', r::text;
   assert (r -> 'agregados' -> 0 ->> 'en') is not null;
@@ -357,7 +357,8 @@ begin
   assert pg_temp.error_de(format('select app.fn_resolver_pendiente(%L)', v)) like 'P0001:%';
   perform app.fn_capturar_valoracion(b, 'vpa', 'apto', p_clave_idempotencia => gen_random_uuid(), p_pendiente => v);
   l := (app.fn_crear_pendiente(b, 'lab_especial', 'Ferritina sérica', '{"escrito": true}', gen_random_uuid())).id;
-  perform app.fn_decidir_pendiente(l, 'hecho', 'Ferritina 90 ng/mL');
+  perform app.fn_capturar_bateria(b, now(), gen_random_uuid(), '{}',
+                                   '[{"nombre": "Ferritina sérica", "valor": "90", "unidad": "ng/mL"}]', p_con_hora => true, p_pendiente => l);
   perform app.fn_agregar_resultado_pendiente(l, 'Ferritina 92 ng/mL (repetida)', null);
   assert (select count(*) from public.pendiente_resultados_agregados) = 1;
 end $$;

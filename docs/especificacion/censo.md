@@ -97,6 +97,16 @@ Todos opcionales, capturables al ingreso y después desde el censo, siempre con 
 
 No se capturan INR ni TTPa. Hb posquirúrgica: < 10 solo rojo y una notificación breve; < 8 alerta "valorar transfusión". Se sugiere Hb posquirúrgica cuando el sangrado transquirúrgico fue > 100 ml.
 
+### Lo que pide quien valora y lo escrito a mano (Ángel, 26-dic: «Sí, propuesta 3»; 1395)
+
+- **Es un laboratorio, no un texto.** Lo que pide la VPO o la VPA y el «Laboratorio» escrito en «Agregar pendiente» se capturan en «Capturar laboratorios», con lo que falta ya puesto. Se ve en Laboratorios, histórico, pase, Censo y su hoja, protocolo y revaloración, y **detiene igual** (Hb y glucosa con los cortes del servicio). Cambia lo del 6-dic.
+- **Tres toques:** abrir el pendiente, elegir el día y «Guardar». El día nunca viene puesto. La unidad, solo si no hay duda.
+- **Lo que no está claro se pregunta:** «Hb pre» → ¿es la hemoglobina u otro estudio?; un número sin unidad → «¿En qué unidad?», con «Sin unidad».
+- **Fuera del catálogo** (proBNP) también se ve y cierra su pendiente; sin rango, no se juzga: el Censo nunca dice «En rango» por él. «Sin laboratorios» solo sale si no hay ninguno.
+- **Solo la foto:** «Solo tengo la foto» lo cierra y dice «Solo foto: no cuenta para los avisos». Lo marcado con botón sigue pidiendo su número.
+- **Un solo guardado** cierra el pendiente y crea el laboratorio; «Deshacer» regresa las dos cosas y el «Corregir…» que nació.
+- **Los que ya estaban abiertos** se cierran igual. Lo cerrado antes como texto no se tocó.
+
 ## 7. Pendientes
 
 - **Automáticos al ingresar:** laboratorios prequirúrgicos, electrocardiograma, tele de tórax. Si tiene más de 45 años o alguna comorbilidad: valoraciones.

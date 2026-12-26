@@ -77,6 +77,12 @@ create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-000000
                                 app.crear_enlace('00000000-0000-0000-0000-0000000650b2', 'personal') as b;
 select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-0000000650d1', null, null)).id;
 select (app.canjear_enlace((select b from tok), '00000000-0000-0000-0000-0000000650d9', null, null)).id;
+-- 1395: su resultado entra a Laboratorios con el día de la toma.
+create or replace function pg_temp.ferritina(p uuid, v text) returns void language sql as $$
+  select app.fn_capturar_bateria(x.estancia_id, now(), gen_random_uuid(), '{}',
+           jsonb_build_array(jsonb_build_object('nombre', 'Ferritina sérica', 'valor', v, 'unidad', 'ng/mL')), true, null, null, p)
+    from public.pendientes x where x.id = p
+$$;
 grant execute on all functions in schema pg_temp to public;
 grant select, insert, update on k to authenticated;
 
@@ -108,7 +114,7 @@ begin
   perform app.fn_pendiente_solicitar(a, gen_random_uuid());
   perform app.fn_pendiente_solicitar(b, gen_random_uuid());
   assert pg_temp.error_de(format('select app.fn_decidir_pendiente(%L, %L, null)', a, 'hecho'))
-         like 'P0001: Escribe el resultado o toma foto del reporte%';
+         like 'P0001: Captura el resultado con el día de la toma, o toma foto del reporte%';
   -- Ni con espacios ni con el «Hecho» de un toque.
   assert pg_temp.error_de(format('select app.fn_decidir_pendiente(%L, %L, %L)', a, 'hecho', '   '))
          like 'P0001:%';
@@ -116,24 +122,26 @@ begin
   assert (pg_temp.p(a)).estado = 'abierto' and (pg_temp.p(b)).estado = 'abierto';
 end $$;
 
--- ── 1b. Con texto: queda en SU pendiente, con dos abiertos ─────────────────────
+-- ── 1b. Con su resultado: queda en SU pendiente, con dos abiertos ─────────────────────
 do $$
 declare a uuid := pg_temp.k('ferritina'); b uuid := pg_temp.k('procalcitonina'); r jsonb; h jsonb; x jsonb;
 begin
-  perform app.fn_decidir_pendiente(a, 'hecho', 'Ferritina 480 ng/mL');
+  -- Solo con texto ya no (1395): sin día de la toma no llegaba a Laboratorios.
+  assert pg_temp.error_de(format('select app.fn_decidir_pendiente(%L, %L, %L)', a, 'hecho', 'Ferritina 480 ng/mL')) like 'P0001:%';
+  perform pg_temp.ferritina(a, '480');
   assert (pg_temp.p(a)).estado = 'resuelto' and (pg_temp.p(a)).cierre_decision = 'hecho';
-  assert (pg_temp.p(a)).cierre_nota = 'Ferritina 480 ng/mL';
+  assert (pg_temp.p(a)).cierre_nota = 'Ferritina sérica 480 ng/mL';
   assert (pg_temp.p(b)).estado = 'abierto' and (pg_temp.p(b)).cierre_nota is null, 'la otra sigue abierta, sin nada';
   r := pg_temp.res(a);
-  assert r ->> 'nota' = 'Ferritina 480 ng/mL', r::text;
+  assert r ->> 'nota' = 'Ferritina sérica 480 ng/mL', r::text;
   assert pg_temp.res(b) is null;
   -- El historial de la ficha lo trae en su renglón (y su «resultado»).
   h := app.historial_pendientes(pg_temp.k('e'));
   select o into x from jsonb_array_elements(h -> 'otros') o where o ->> 'id' = a::text;
-  assert x ->> 'cierre_nota' = 'Ferritina 480 ng/mL' and x -> 'resultado' ->> 'nota' = 'Ferritina 480 ng/mL', x::text;
+  assert x ->> 'cierre_nota' = 'Ferritina sérica 480 ng/mL' and x -> 'resultado' ->> 'nota' = 'Ferritina sérica 480 ng/mL', x::text;
   -- «Pendientes de hoy» también.
   select o into x from jsonb_array_elements(app.pendientes_de_hoy() -> 'pedidos') o where o ->> 'id' = a::text;
-  assert x -> 'resultado' ->> 'nota' = 'Ferritina 480 ng/mL', x::text;
+  assert x -> 'resultado' ->> 'nota' = 'Ferritina sérica 480 ng/mL', x::text;
 end $$;
 
 -- ── 1c. Con solo la foto del reporte (ya subida); una a medio subir no cuenta ──
@@ -145,7 +153,7 @@ begin
          'reservada pero sin subir: todavía no hay foto';
   perform pg_temp.confirmar_foto(archivo);
   perform app.fn_decidir_pendiente(b, 'hecho', null);
-  assert (pg_temp.p(b)).estado = 'resuelto' and (pg_temp.p(b)).cierre_nota is null;
+  assert (pg_temp.p(b)).estado = 'resuelto' and (pg_temp.p(b)).cierre_nota = 'Solo foto: no cuenta para los avisos';
   r := pg_temp.res(b);
   assert (r ->> 'fotos')::int = 1, r::text;
   assert pg_temp.fotos(pg_temp.k('ferritina')) = 0, 'la foto no se fue al otro';
@@ -163,8 +171,8 @@ begin
   nuevo := (d -> 'pendiente' ->> 'id')::uuid;
   assert (pg_temp.p(nuevo)).estado = 'abierto' and (pg_temp.p(nuevo)).tipo = 'lab_especial', d::text;
   assert pg_temp.error_de(format('select app.fn_decidir_pendiente(%L, %L, null)', nuevo, 'hecho')) like 'P0001:%';
-  perform app.fn_decidir_pendiente(nuevo, 'hecho', 'Ferritina 510 ng/mL');
-  assert (pg_temp.p(pg_temp.k('ferritina'))).cierre_nota = 'Ferritina 480 ng/mL', 'lo cerrado no se toca';
+  perform pg_temp.ferritina(nuevo, '510');
+  assert (pg_temp.p(pg_temp.k('ferritina'))).cierre_nota = 'Ferritina sérica 480 ng/mL', 'lo cerrado no se toca';
 end $$;
 
 -- ── 2. Curación suelta: con y sin foto ─────────────────────────────────────────
@@ -213,15 +221,15 @@ begin
   eb := pg_temp.ingresar('Vecino', '6500000009');
   lb := (app.fn_crear_pendiente(eb, 'lab_especial', 'Ferritina sérica', '{"escrito": true}', gen_random_uuid())).id;
   assert pg_temp.error_de(format('select app.fn_decidir_pendiente(%L, %L, null)', lb, 'hecho')) like 'P0001:%';
-  perform app.fn_decidir_pendiente(lb, 'hecho', 'Ferritina 90 ng/mL');
+  perform pg_temp.ferritina(lb, '90');
 end $$;
 -- Y en A nada cambió por la vecina.
 reset role;
 do $$
 begin
-  assert (pg_temp.p(pg_temp.k('procalcitonina'))).cierre_nota is null;
+  assert (pg_temp.p(pg_temp.k('procalcitonina'))).cierre_nota = 'Solo foto: no cuenta para los avisos';
   assert pg_temp.fotos(pg_temp.k('curacion_con')) = 1;
-  assert (pg_temp.p(pg_temp.k('ferritina'))).cierre_nota = 'Ferritina 480 ng/mL';
+  assert (pg_temp.p(pg_temp.k('ferritina'))).cierre_nota = 'Ferritina sérica 480 ng/mL';
 end $$;
 
 rollback;

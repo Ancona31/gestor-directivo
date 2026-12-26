@@ -98,6 +98,16 @@ insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, g
   ('00000000-0000-0000-0000-0000000460c2', '00000000-0000-0000-0000-0000000460a1', '00000000-0000-0000-0000-0000000460b1', null, 'R3');
 create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-0000000460b1', 'personal') as a;
 select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-0000000460d1', null, null)).id;
+-- 1395: el laboratorio que pidió quien valora se cumple con su resultado y su día, no con «Hecho».
+create or replace function pg_temp.cumplir_lab(p uuid) returns void language sql as $$
+  select app.fn_capturar_bateria(x.estancia_id, now(), gen_random_uuid(),
+           coalesce((select jsonb_object_agg(k, case k when 'hb' then 13 when 'plaquetas' then 250000 when 'glucosa' then 100
+                                                     when 'tp' then 12 else 1 end)
+                       from unnest(app.estudios_faltantes(x.datos)) k), '{}'),
+           case when x.datos ? 'raro' then jsonb_build_array(jsonb_build_object(
+             'nombre', x.datos ->> 'raro', 'valor', 'Normal', 'de', x.datos ->> 'raro')) else '[]' end, true, null, null, p)
+    from public.pendientes x where x.id = p
+$$;
 grant execute on all functions in schema pg_temp to public;
 grant select, insert, update on k to authenticated, service_role;
 
@@ -186,7 +196,7 @@ begin
   r := app.fn_agregar_pedido(m, '[{"que":"esperar"}]');
   assert r ->> 'fase' = 'espera' and r -> 'hijos' -> 0 ->> 'tipo' = 'en_condiciones', r;
   perform app.fn_resolver_pendiente(pg_temp.hijo(m, 'en_condiciones'), 'Hecho');
-  perform app.fn_resolver_pendiente(h, 'Hecho');
+  perform pg_temp.cumplir_lab(h);
   -- Con todo cumplido vuelve sola a «Solicitar revaloración».
   assert pg_temp.fase(m) = 'revalorar' and pg_temp.nodo(pg_temp.k('a'), m) #>> '{pelota,pelota}' = 'residente';
   perform app.fn_pendiente_solicitar(m);
@@ -227,7 +237,7 @@ begin
   assert (select datos ->> 'formato' from public.pendientes where id = (r -> 'hijos' -> 0 ->> 'id')::uuid) = 'referencia';
   -- Cumplido, la revaloración la da Cardiología.
   perform app.fn_resolver_pendiente(eco, 'Hecho');
-  perform app.fn_resolver_pendiente(pg_temp.hijo(m, 'lab_especial'), 'Hecho');
+  perform pg_temp.cumplir_lab(pg_temp.hijo(m, 'lab_especial'));
   perform app.fn_resolver_pendiente((r -> 'hijos' -> 0 ->> 'id')::uuid, 'Hecho');
   assert pg_temp.fase(m) = 'revalorar', pg_temp.nodo(pg_temp.k('b'), m);
   perform app.fn_pendiente_solicitar(m);
@@ -277,7 +287,7 @@ begin
   g := (r -> 'hijos' -> 0 ->> 'id')::uuid;
   assert pg_temp.fase(i) = 'espera' and pg_temp.fase(m) = 'espera';
   assert (pg_temp.nodo(pg_temp.k('d'), g) ->> 'nivel')::int = 2 and pg_temp.nodo(pg_temp.k('d'), g) ->> 'pedido_por' = 'Neumología';
-  perform app.fn_resolver_pendiente(g, 'Hecho');
+  perform pg_temp.cumplir_lab(g);
   assert pg_temp.fase(i) = 'revalorar' and pg_temp.fase(m) = 'espera';
   perform app.fn_pendiente_solicitar(i);
   r := app.fn_contestar_interconsulta(i, 'sin_pendientes', 'Nebulizaciones con salbutamol cada 8 h');

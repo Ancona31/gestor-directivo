@@ -14,6 +14,7 @@ import {
   formatoDiagnostico,
   avisosDelProtocolo,
   leyendaAvisos,
+  labsNoBasicos,
   motivosDelProtocolo,
   motivosFueraDelEmbudo,
   accionSinProtocolo,
@@ -88,6 +89,14 @@ async function Contenido({
     glucosa: f.labs.glucosa,
     tsh: f.labs.tsh,
   };
+  const fecha = (iso: string) =>
+    new Date(iso).toLocaleDateString("es-MX", {
+      day: "numeric",
+      month: "short",
+      timeZone: censo.zonaHoraria ?? ZONA_HORARIA,
+    });
+  // Lo capturado que no es de los cinco básicos (proBNP): no detiene, pero se ve (1395).
+  const demas = labsNoBasicos(f, censo.configLabs);
   const motivos = motivosDelProtocolo(f.protocolo, f.estancia_id, labs, censo.config);
   // Analíticas presentes pero fuera de rango: avisan, no bloquean (Ángel, 6 dic).
   const avisos = avisosDelProtocolo(f.protocolo, labs, censo.config, f.estancia_id);
@@ -198,6 +207,18 @@ async function Contenido({
           )}
         </Lista>
         {listaAvisos}
+        {demas.length ? (
+          <Lista titulo="Otros laboratorios">
+            {demas.map((x) => (
+              <FilaLista
+                key={x.texto}
+                titulo={x.nombre}
+                detalle={fecha(x.tomadoEn)}
+                valor={x.valor}
+              />
+            ))}
+          </Lista>
+        ) : null}
         {/* Camino 2 (0641): la única salida, discreta, para jefe y médicos de base. */}
         {ofrecerSinProtocolo(f.protocolo, rol) ? (
           <Link
@@ -211,12 +232,6 @@ async function Contenido({
       </div>
     );
   }
-  const fecha = (iso: string) =>
-    new Date(iso).toLocaleDateString("es-MX", {
-      day: "numeric",
-      month: "short",
-      timeZone: censo.zonaHoraria ?? ZONA_HORARIA,
-    });
   return (
     <ProveedorReloj instante={censo.generadoEn} zona={censo.zonaHoraria}>
       <EmbudoProtocolo
@@ -236,6 +251,7 @@ async function Contenido({
           alergias: f.paciente.alergias,
           anticoagulante: f.anticoagulante ? (f.anticoagulante_detalle ?? "Anticoagulante") : null,
           comorbilidades: f.comorbilidades,
+          demasLabs: demas.map((x) => ({ ...x, fecha: fecha(x.tomadoEn) })),
           labs: Object.fromEntries(
             Object.entries(labs).map(([k, m]) => [
               k,

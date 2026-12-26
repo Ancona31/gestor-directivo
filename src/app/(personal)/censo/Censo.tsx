@@ -27,6 +27,7 @@ import {
 } from "@/componentes/ui";
 import type { CensoDelDia, PacienteDelCenso } from "@/lib/datos/censo";
 import type { EgresosDeHoy } from "@/lib/dominio/censo";
+import type { ConfigLabs } from "@/lib/dominio/historico-labs";
 import {
   ETIQUETA_ESTADO,
   camaAjena,
@@ -49,6 +50,7 @@ import {
   sonApagadasDeFabrica,
   type EstadoVisible,
   conPendientesAbiertos,
+  labsNoBasicos,
 } from "@/lib/dominio/censo";
 import {
   COLUMNA_TAREA,
@@ -167,7 +169,11 @@ const TAMANOS_CELDA_CAMA: TamanosCama = {
  * se ocultan. El orden del resto es el del servicio (lo dicta el jefe, 0206): aquí van en el de
  * fábrica y `ordenarSegun` las acomoda.
  */
-function crearColumnas(ctx: ContextoVista, zona: string | null): ColumnaDatos<PacienteDelCenso>[] {
+function crearColumnas(
+  ctx: ContextoVista,
+  zona: string | null,
+  configLabs: ConfigLabs,
+): ColumnaDatos<PacienteDelCenso>[] {
   const medicos = ctx.medicos;
   const lista: ColumnaDatos<PacienteDelCenso>[] = [
     {
@@ -405,21 +411,38 @@ function crearColumnas(ctx: ContextoVista, zona: string | null): ColumnaDatos<Pa
       valor: (p) => p.alertasLab.map((a) => a.texto).join(" · "),
       celda: (p) => {
         const otros = p.alertasLab.filter((a) => a.estudio !== "hb");
-        if (otros.length === 0)
-          return (
-            <span className="text-texto-secundario">
-              {Object.values(p.labs).some(Boolean) ? "En rango" : "Sin laboratorios"}
-            </span>
-          );
         const rojo = otros.some((a) => a.nivel !== "amarillo");
+        const basicos = Object.values(p.labs).some(Boolean);
+        // Lo que no es de los cinco básicos (proBNP, creatinina): se ve, y no se dice «En rango» (1395).
+        const demas = labsNoBasicos(p, configLabs);
         return (
-          <span
-            className={clases(
-              "block max-w-[10rem] truncate font-semibold",
-              rojo ? "text-rojo-texto" : "text-amarillo-texto",
-            )}
-          >
-            {otros.map((a) => a.texto).join(" · ")}
+          <span className="flex max-w-[10rem] flex-col">
+            {otros.length ? (
+              <span
+                className={clases(
+                  "truncate font-semibold",
+                  rojo ? "text-rojo-texto" : "text-amarillo-texto",
+                )}
+              >
+                {otros.map((a) => a.texto).join(" · ")}
+              </span>
+            ) : basicos || !demas.length ? (
+              <span className="text-texto-secundario">
+                {!basicos ? "Sin laboratorios" : demas.length ? "Básicos en rango" : "En rango"}
+              </span>
+            ) : null}
+            {demas.length ? (
+              <span className="truncate" title={demas.map((x) => x.texto).join(" · ")}>
+                {demas.map((x, i) => (
+                  <span key={x.texto}>
+                    {i ? " · " : null}
+                    <span className={x.fuera ? "font-semibold text-rojo-texto" : undefined}>
+                      {x.texto}
+                    </span>
+                  </span>
+                ))}
+              </span>
+            ) : null}
           </span>
         );
       },
@@ -604,7 +627,10 @@ function Contenido({
   // Nombre corto de cada médico del censo («Dra. Cámara»), el mismo que en el impreso.
   const ctx = useMemo(() => contextoVista(censo.pacientes, yo), [censo.pacientes, yo]);
   const zona = censo.zonaHoraria;
-  const columnas = useMemo(() => crearColumnas(ctx, zona), [ctx, zona]);
+  const columnas = useMemo(
+    () => crearColumnas(ctx, zona, censo.configLabs),
+    [ctx, zona, censo.configLabs],
+  );
   const columnaTarea = useMemo(
     () => columnaTareaJefe((p) => setAgregarA({ id: p.estancia_id, abierto: true })),
     [],

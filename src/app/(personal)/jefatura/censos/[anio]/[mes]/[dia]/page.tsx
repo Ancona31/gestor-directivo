@@ -93,7 +93,9 @@ async function Contenido({
   const { copia, censo, guardia } = congelado;
   const ahora = new Date(copia.tomadoEn);
   const medicos = nombresCortosMedicos(censo.pacientes.map((x) => x.medico_tratante?.nombre));
-  const pacientes = ordenarPorCama(censo.pacientes).map((x) => pacienteImpreso(x, ahora, medicos));
+  const pacientes = ordenarPorCama(censo.pacientes).map((x) =>
+    pacienteImpreso(x, ahora, medicos, censo.configLabs),
+  );
   const grupos = agrupar(pacientes);
   const c = censo.contadores;
   const { anterior, siguiente } = vecinos(copias, fecha);

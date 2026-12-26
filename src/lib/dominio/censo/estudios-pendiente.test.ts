@@ -4,9 +4,13 @@ import {
   ESTUDIOS_DEL_PENDIENTE,
   ESTUDIOS_PRIMEROS,
   capturadoDelLaboratorio,
+  cierraConFoto,
+  estudioSeguro,
   estudiosDePendiente,
   estudiosEnTexto,
   faltaDelLaboratorio,
+  leerPieza,
+  piezasDelPedido,
   sugerirEstudios,
   textoSoloEstudios,
   tituloLabs,
@@ -86,6 +90,9 @@ describe("«Laboratorio» con estudios marcados (0962; Ángel, 11 dic)", () => {
       raro: "Ferritina",
       capturados: { hb: 8 },
       faltan: ["glucosa"],
+      rarosFaltan: ["Ferritina"],
+      rarosCapturados: [],
+      delTexto: false,
     });
     expect(faltaDelLaboratorio(e!)).toBe("falta glucosa, Ferritina");
     expect(capturadoDelLaboratorio(e!)).toBe("Hb 8");
@@ -95,5 +102,69 @@ describe("«Laboratorio» con estudios marcados (0962; Ángel, 11 dic)", () => {
   it("los viejos de solo texto no cambian", () => {
     expect(estudiosDePendiente({ tipo: "lab_especial", datos: { escrito: true } })).toBeNull();
     expect(estudiosDePendiente({ tipo: "otro", datos: { estudios: ["hb"] } })).toBeNull();
+  });
+});
+
+// Pedido 98 (1395): lo que pide quien valora y lo escrito a mano entra a laboratorios. Las mismas
+// tablas se comprueban en la base (supabase/tests/1395_resultado_del_valorador.sql).
+describe("lo pedido con texto", () => {
+  it("solo reconoce el estudio cuando no hay duda", () => {
+    for (const [texto, clave] of [
+      ["Glucosa central", "glucosa"],
+      ["Hemoglobina", "hb"],
+      ["Biometría hemática", "hb"],
+      ["creatinina sérica", "creatinina"],
+      ["INR", "inr"],
+      ["Proteína C", null],
+      ["Hemoglobina glucosilada", null],
+      ["proBNP", null],
+      ["PCR de tuberculosis", null],
+      ["Hb pre", null],
+    ] as const)
+      expect(estudioSeguro(texto), texto).toBe(clave);
+  });
+
+  it("parte lo escrito sin romper los decimales ni repetir", () => {
+    expect(piezasDelPedido("Labs: proBNP, ferritina; sodio, ProBNP")).toEqual([
+      "proBNP",
+      "ferritina",
+      "sodio",
+    ]);
+    expect(piezasDelPedido("Vitamina 1,25")).toEqual(["Vitamina 1,25"]);
+    expect(piezasDelPedido(null)).toEqual([]);
+  });
+
+  it("pone la unidad solo si no hay duda", () => {
+    const de = (t: string) => {
+      const p = leerPieza(t);
+      return p.clase === "renglones" ? p.renglones : p.clase;
+    };
+    expect(de("Solicitar proBNP urgente")).toEqual([{ nombre: "proBNP", unidad: "pg/mL" }]);
+    expect(de("Ferritina sérica")).toEqual([{ nombre: "Ferritina sérica", unidad: "ng/mL" }]);
+    expect(de("Troponina I")).toEqual([{ nombre: "Troponina I", unidad: "" }]);
+    expect(de("Anticuerpos raros")).toEqual([{ nombre: "Anticuerpos raros", unidad: "" }]);
+    expect(de("Electrolitos séricos")).toEqual([
+      { nombre: "Sodio", unidad: "mEq/L" },
+      { nombre: "Potasio", unidad: "mEq/L" },
+      { nombre: "Cloro", unidad: "mEq/L" },
+    ]);
+    expect(de("Hb pre")).toBe("duda");
+    expect(de("Laboratorios de control")).toBe("abierta");
+  });
+
+  it("dice lo que falta y lo capturado sin renglón propio", () => {
+    const e = estudiosDePendiente({
+      tipo: "lab_especial",
+      datos: {
+        estudios: ["glucosa"],
+        raro: "proBNP, Ferritina",
+        del_texto: true,
+        raro_capturados: { proBNP: [{ nombre: "proBNP", valor: "1450", unidad: "pg/mL" }] },
+      },
+    })!;
+    expect(faltaDelLaboratorio(e)).toBe("falta glucosa, Ferritina");
+    expect(capturadoDelLaboratorio(e)).toBe("proBNP 1450 pg/mL");
+    expect(cierraConFoto(e)).toBe(true);
+    expect(cierraConFoto({ ...e, delTexto: false })).toBe(false);
   });
 });

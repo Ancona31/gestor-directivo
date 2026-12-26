@@ -114,7 +114,8 @@ begin
   -- Primer tiempo de una solicitud («Ya la entregué sin imprimir»).
   assert (app.fn_pendiente_solicitar(pg_temp.k('ecg')) #>> '{solicitud,modo}') = 'sin_imprimir';
   -- Laboratorio especial con su resultado, y la nota agregada después.
-  perform app.fn_decidir_pendiente(pg_temp.k('lab'), 'hecho', 'Procalcitonina 0.2 ng/mL');
+  perform app.fn_capturar_bateria(pg_temp.k('e'), now(), gen_random_uuid(), '{"procalcitonina": 0.2}', p_con_hora => true,
+                                   p_pendiente => pg_temp.k('lab'));
   r := app.fn_agregar_resultado_pendiente(pg_temp.k('lab'), 'Control en 48 h', null);
   assert r -> 'agregado' ->> 'texto' = 'Control en 48 h', r::text;
   -- La pantalla le ofrece «No aplica» como a quien completa (censo_filas lee la misma regla).

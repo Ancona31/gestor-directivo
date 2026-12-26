@@ -191,6 +191,8 @@ export interface PacienteCenso {
    */
   prioritarios?: string[];
   laboratorios: LaboratoriosCenso;
+  /** Los que no son de los cinco básicos (proBNP, creatinina…), con su unidad (1395). */
+  otrosLaboratorios?: { texto: string; fecha: string; fuera: boolean }[];
   /** null = aún no se registra nada de esa valoración. */
   vpo: ValoracionCenso | null;
   vpa: ValoracionCenso | null;

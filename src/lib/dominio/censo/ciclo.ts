@@ -239,7 +239,7 @@ export function textoRecabar(p: {
   const verbo = RECABAR_ESCRITO[p.tipo];
   // «Laboratorio» con estudios marcados (0962): por partes, dice lo que falta y lo ya capturado.
   const est = estudiosDePendiente(p);
-  if (desc && est && Object.keys(est.capturados).length) {
+  if (desc && est && capturadoDelLaboratorio(est)) {
     return [desc, faltaDelLaboratorio(est), capturadoDelLaboratorio(est)]
       .filter(Boolean)
       .join(" · ");

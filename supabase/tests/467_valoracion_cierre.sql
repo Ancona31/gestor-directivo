@@ -102,6 +102,16 @@ insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, g
   ('00000000-0000-0000-0000-0000000467c2', '00000000-0000-0000-0000-0000000467a1', '00000000-0000-0000-0000-0000000467b1', null, 'R3');
 create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-0000000467b1', 'personal') as a;
 select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-0000000467d1', null, null)).id;
+-- 1395: el laboratorio que pidió quien valora se cumple con su resultado y su día, no con «Hecho».
+create or replace function pg_temp.cumplir_lab(p uuid) returns void language sql as $$
+  select app.fn_capturar_bateria(x.estancia_id, now(), gen_random_uuid(),
+           coalesce((select jsonb_object_agg(k, case k when 'hb' then 13 when 'plaquetas' then 250000 when 'glucosa' then 100
+                                                     when 'tp' then 12 else 1 end)
+                       from unnest(app.estudios_faltantes(x.datos)) k), '{}'),
+           case when x.datos ? 'raro' then jsonb_build_array(jsonb_build_object(
+             'nombre', x.datos ->> 'raro', 'valor', 'Normal', 'de', x.datos ->> 'raro')) else '[]' end, true, null, null, p)
+    from public.pendientes x where x.id = p
+$$;
 grant execute on all functions in schema pg_temp to public;
 grant select, insert, update on k to authenticated, service_role;
 
@@ -246,7 +256,7 @@ begin
   perform app.fn_valoracion_no_apta(m, 'Soplo', 'revalora', null,
             '[{"que":"estudio","estudio":"eco"},{"que":"laboratorios","texto":"Biometría hemática"}]');
   eco := pg_temp.hijo(m, 'estudio_gabinete');
-  perform app.fn_resolver_pendiente(pg_temp.hijo(m, 'lab_especial'), 'Hecho');
+  perform pg_temp.cumplir_lab(pg_temp.hijo(m, 'lab_especial'));
   -- No hay ecocardiograma en la unidad: «Ya no aplica».
   perform app.fn_decidir_pendiente(eco, 'no_aplica', 'No hay ecocardiograma en la unidad');
   n := pg_temp.nodo(m);
@@ -290,7 +300,7 @@ begin
   assert pg_temp.nodo(m) #>> '{pelota,pelota}' = 'residente';
   perform app.fn_pendiente_solicitar(pg_temp.hijo(m, 'lab_especial'));
   assert pg_temp.nodo(m) #>> '{pelota,pelota}' = 'estudio', pg_temp.nodo(m);
-  perform app.fn_resolver_pendiente(pg_temp.hijo(m, 'lab_especial'), 'Hecho');
+  perform pg_temp.cumplir_lab(pg_temp.hijo(m, 'lab_especial'));
   assert pg_temp.nodo(m) #>> '{pelota,pelota}' = 'paciente', pg_temp.nodo(m);
 end $$;
 
@@ -355,7 +365,7 @@ begin
   assert pg_temp.error_de(format($q$select app.fn_agregar_pedido('%s', '[{"que":"existente","pendiente":"%s"}]')$q$, ma, mo))
          like 'P0001:%';
   -- Al cumplirse, las dos regresan a «Solicitar revaloración».
-  perform app.fn_resolver_pendiente(lab, 'Hecho');
+  perform pg_temp.cumplir_lab(lab);
   assert pg_temp.fase(mo) = 'revalorar' and pg_temp.fase(ma) = 'revalorar';
 end $$;
 

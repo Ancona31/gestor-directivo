@@ -309,15 +309,18 @@ test.describe("se cierran con «Ya está»", () => {
       await expect(mio.locator("[data-hacer]")).toHaveCount(0);
     });
 
-  // u1 (0650; Ángel, 6 dic): «Sí, laboratorio especial debe pedir resultado».
-  test("lab_especial: «Capturar resultado» con lo que dice el reporte", async ({ browser }) => {
+  // u1 (0650; Ángel, 6 dic): «Sí, laboratorio especial debe pedir resultado»; desde 1395 (26 dic), como
+  // laboratorio y con el día de la toma.
+  test("lab_especial: «Capturar resultado» lo guarda como laboratorio", async ({ browser }) => {
     const c = await caso("lab_especial", { descripcion: "Ferritina" });
     const page = await entrar(browser, c);
     const mio = await abrirDesdeElModo(page, "Capturar resultado");
-    const hoja = page.getByRole("dialog");
-    await expect(hoja.locator("[data-cerrar-especial]")).toBeDisabled();
-    await hoja.getByLabel("Resultado").fill("Ferritina 480 ng/mL");
-    await hoja.locator("[data-cerrar-especial]").click();
+    const hoja = page.getByRole("dialog", { name: "Capturar laboratorios" });
+    const suyo = hoja.getByRole("group", { name: "Resultado de Ferritina" });
+    await expect(suyo.getByLabel("Unidad")).toHaveValue("ng/mL");
+    await suyo.getByLabel("Valor").fill("480");
+    await hoja.getByRole("radio", { name: "Hoy", exact: true }).click();
+    await hoja.getByRole("button", { name: "Guardar", exact: true }).click();
     await expect(hoja).toBeHidden({ timeout: 20_000 });
     await seCerro(page, mio, c, "Ferritina");
   });

@@ -43,6 +43,7 @@ import {
   textoEsperaCama,
   textoManejoConjunto,
   textoVigencia,
+  labsNoBasicos,
 } from "@/lib/dominio/censo";
 import {
   cuandoCorto,
@@ -148,6 +149,8 @@ export function TarjetaPase({
   const conFranja = !(sinActualizar && p.siguientePaso.accion === "actualizar_hoy" && !p.grave);
   const labs = labsClave(p, piso.configLabs);
   const toma = ultimaTomaLabs(p, piso.configLabs);
+  // Los que no están entre los de la tarjeta (proBNP…): también se ven (1395).
+  const demasLabs = labsNoBasicos(p, piso.configLabs, piso.configLabs.pase);
   const vigencia = p.vigencia_labs;
   // El visto propio: el de aquí (recién marcado o anulado) manda sobre el de la lectura.
   const mio =
@@ -452,8 +455,29 @@ export function TarjetaPase({
             ]
               .filter(Boolean)
               .join(" · ")
-          : "Sin laboratorios en esta estancia"}
+          : demasLabs.length
+            ? cuandoCorto(demasLabs[0].tomadoEn, ahora, zona)
+            : "Sin laboratorios en esta estancia"}
       </p>
+      {demasLabs.length ? (
+        <button
+          type="button"
+          tabIndex={actual ? 0 : -1}
+          data-demas-labs=""
+          onClick={() => setHistorico(null)}
+          aria-label={`${demasLabs.map((x) => x.texto).join(", ")}. Ver el histórico`}
+          className="boton-resorte -mt-1 min-h-8 truncate text-left text-pie text-texto"
+        >
+          {demasLabs.map((x, i) => (
+            <span key={x.texto}>
+              {i ? " · " : null}
+              <span className={x.fuera ? "font-semibold text-rojo-texto" : undefined}>
+                {x.texto}
+              </span>
+            </span>
+          ))}
+        </button>
+      ) : null}
     </div>
   );
 

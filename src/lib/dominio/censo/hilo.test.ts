@@ -122,6 +122,10 @@ describe("hilo de la valoración (entregas 3 y 4)", () => {
     expect(redaccionRevaloracion(r).motivo).toBe(
       "Revaloración preoperatoria. En VPO previa se consideró no apto por: Glucosa descontrolada. Se cumplió con lo solicitado.",
     );
+    // 1395: lleva los resultados que se pidieron, no solo «se cumplió».
+    expect(
+      redaccionRevaloracion({ ...r, resultados: ["glucosa 140 mg/dL", "proBNP 90 pg/mL"] }).motivo,
+    ).toMatch(/Se cumplió con lo solicitado: glucosa 140 mg\/dL; proBNP 90 pg\/mL\.$/);
     expect(redaccionDelHilo({ tipo: "vpo", descripcion: null }, r)?.para).toBe(
       "Medicina Interna · revaloración preoperatoria",
     );

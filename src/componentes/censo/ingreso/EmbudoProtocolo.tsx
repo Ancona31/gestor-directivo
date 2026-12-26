@@ -94,6 +94,8 @@ export interface PacienteProtocolo {
   anticoagulante: string | null;
   comorbilidades: string[];
   labs: Partial<Record<ClaveLab, { valor: number; fecha: string } | null>>;
+  /** Lo capturado que no es de los cinco básicos (proBNP, creatinina): solo se enseña (1395). */
+  demasLabs?: { nombre: string; valor: string; fecha: string; fuera: boolean }[];
   valoraciones: { vpo: ResultadoValoracion | null; vpa: ResultadoValoracion | null };
   pendientes: TipoPendiente[];
   grave: boolean;
@@ -728,6 +730,16 @@ export function EmbudoProtocolo({
                       />
                     );
                   })}
+                {(paciente.demasLabs ?? []).map((x) => (
+                  <FilaResumen
+                    key={x.nombre}
+                    clave={x.nombre}
+                    valor={x.valor}
+                    detalle={`${x.fecha} · ya estaba`}
+                    tono={x.fuera ? "rojo" : undefined}
+                    disabled
+                  />
+                ))}
                 {falta.ecg ? (
                   <FilaResumen
                     id="s-ecg"

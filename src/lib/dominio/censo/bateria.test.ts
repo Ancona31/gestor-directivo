@@ -268,3 +268,53 @@ describe("lo que dice la pantalla al guardar (0593)", () => {
     expect(listaY(["Hb", "TP", "plaquetas"])).toBe("Hb, TP y plaquetas");
   });
 });
+
+// Pedido 98 (1395): lo que se pidió con su texto se captura en la misma hoja.
+describe("lo pedido con texto", () => {
+  const ingreso = merida("2026-11-29 10:00");
+  const ahora = merida("2026-11-30 12:00");
+  const con = (otro: object) => ({
+    ...bateriaEnBlanco(),
+    fecha: "2026-11-30",
+    otros: [{ id: "1", nombre: "Troponina", valor: "0.4", unidad: "", de: "Troponina", ...otro }],
+  });
+
+  it("un número sin unidad se pregunta; «Sin unidad» y un resultado en palabras, no", () => {
+    expect(problemaBateria(con({}), ingreso, ahora)).toBe(
+      "¿En qué unidad viene Troponina? Escríbela o toca «Sin unidad»",
+    );
+    expect(problemaBateria(con({ sinUnidad: true }), ingreso, ahora)).toBeNull();
+    expect(problemaBateria(con({ unidad: "ng/mL" }), ingreso, ahora)).toBeNull();
+    expect(problemaBateria(con({ valor: "Negativo" }), ingreso, ahora)).toBeNull();
+  });
+
+  it("el día nunca viene puesto", () => {
+    expect(problemaBateria({ ...con({ unidad: "ng/mL" }), fecha: null }, ingreso, ahora)).toBe(
+      "Elige la fecha de la toma",
+    );
+  });
+
+  it("el renglón de lo pedido que se deja vacío no estorba, salvo que se pidiera por su nombre", () => {
+    const b = { ...con({ valor: "" }), valores: { glucosa: "260" } };
+    expect(problemaBateria(b, ingreso, ahora)).toBeNull();
+    expect(entradaDeBateria(b, { ahora }).otros).toEqual([]);
+    expect(
+      problemaBateria(
+        { ...con({ valor: "", sinSaltar: true }), valores: { hb: "9" } },
+        ingreso,
+        ahora,
+      ),
+    ).toMatch(/Falta el valor de Troponina/);
+  });
+
+  it("cada renglón dice a qué parte contesta", () => {
+    const e = entradaDeBateria(
+      { ...con({ unidad: "ng/mL" }), valores: { hb: "8.5", glucosa: "100" } },
+      { ahora, de: { hb: "Hb pre" } },
+    );
+    expect(e.fijos).toEqual({ hb: 8.5, glucosa: 100, de: { hb: "Hb pre" } });
+    expect(e.otros).toEqual([
+      { nombre: "Troponina", valor: "0.4", unidad: "ng/mL", de: "Troponina" },
+    ]);
+  });
+});

@@ -22,8 +22,8 @@ import {
  *   - una curación se cierra con un toque, sin hoja de por medio (igual que antes);
  *   - otra se cierra con un toque y se le toma la foto desde «Foto» de la barra «Sigue»: miniatura
  *     en «Otros pendientes completados» y foto grande en el detalle;
- *   - dos laboratorios especiales abiertos: «Guardar resultado» no se activa sin texto ni foto; uno
- *     se cierra con el texto («Ferritina 480 ng/mL»), el otro con solo la foto del reporte; el texto
+ *   - dos laboratorios especiales abiertos: uno se captura como laboratorio (1395: «Ferritina sérica 480
+ *     ng/mL»), el otro se cierra con solo la foto del reporte y lo dice; el resultado
  *     sale en su renglón, en «Desde el último pase» y en «Pendientes de hoy».
  * Capturas a 390 px y escritorio, claro y oscuro, en docs/estado/reportes/u1-capturas/. Nada depende
  * de la hora del día.
@@ -220,7 +220,20 @@ test("la curación suelta se cierra con un toque, con o sin foto, y la foto sale
   await page.context().close();
 });
 
-test("el laboratorio especial pide su resultado: texto o foto del reporte, y sale en los completados", async ({
+/** «Capturar laboratorios» con lo que se pidió ya puesto: el valor, el día y «Guardar» (1395). */
+async function capturarFerritina(page: Page, antes?: () => Promise<void>) {
+  const hoja = page.getByRole("dialog", { name: "Capturar laboratorios" });
+  await hoja
+    .getByRole("group", { name: "Resultado de Ferritina sérica" })
+    .getByLabel("Valor")
+    .fill("480");
+  await hoja.getByRole("radio", { name: "Hoy", exact: true }).click();
+  await antes?.();
+  await hoja.getByRole("button", { name: "Guardar", exact: true }).click();
+  await expect(hoja).toBeHidden({ timeout: 20_000 });
+}
+
+test("el laboratorio especial pide su resultado: como laboratorio o con la foto del reporte, y sale en los completados", async ({
   browser,
 }) => {
   const e = await escena();
@@ -229,28 +242,20 @@ test("el laboratorio especial pide su resultado: texto o foto del reporte, y sal
   const page = await entrar(browser, e.j, { ancho: 1280, alto: 900 });
   let f = await ficha(page, e);
 
-  // Con texto.
+  // Como laboratorio.
   await renglon(f, /Ferritina sérica/).click();
-  let hoja = page
-    .locator("dialog[open]:not([data-tarjeta-paciente])")
-    .filter({ has: page.locator("[data-hoja-especial]") });
-  await expect(hoja).toBeVisible();
-  await expect(hoja.locator("[data-cerrar-especial]")).toBeDisabled();
-  await expect(hoja.locator("[data-falta-resultado]")).toBeVisible();
-  await hoja.getByLabel("Resultado").fill("Ferritina 480 ng/mL");
-  await expect(hoja.locator("[data-cerrar-especial]")).toBeEnabled();
-  await hoja.locator("[data-cerrar-especial]").click();
-  await expect(hoja).toBeHidden({ timeout: 20_000 });
+  await capturarFerritina(page);
   await expect
     .poll(() => estado(ferritina), { timeout: 15_000 })
-    .toBe("resuelto|Ferritina 480 ng/mL");
+    .toBe("resuelto|Ferritina sérica 480 ng/mL");
   // La otra sigue abierta, sin nada.
   expect(estado(procalcitonina)).toBe("abierto|");
 
   // Con solo la foto del reporte.
   f = await ficha(page, e);
   await renglon(f, /Procalcitonina/).click();
-  hoja = page
+  await page.getByRole("button", { name: "Solo tengo la foto" }).click();
+  const hoja = page
     .locator("dialog[open]:not([data-tarjeta-paciente])")
     .filter({ has: page.locator("[data-hoja-especial]") });
   await expect(hoja.locator("[data-cerrar-especial]")).toBeDisabled();
@@ -260,7 +265,9 @@ test("el laboratorio especial pide su resultado: texto o foto del reporte, y sal
   });
   await hoja.locator("[data-cerrar-especial]").click();
   await expect(hoja).toBeHidden({ timeout: 20_000 });
-  await expect.poll(() => estado(procalcitonina), { timeout: 15_000 }).toBe("resuelto|");
+  await expect
+    .poll(() => estado(procalcitonina), { timeout: 15_000 })
+    .toBe("resuelto|Solo foto: no cuenta para los avisos");
   expect(fotos(procalcitonina)).toBe("1");
   expect(fotos(ferritina)).toBe("0");
 
@@ -268,9 +275,9 @@ test("el laboratorio especial pide su resultado: texto o foto del reporte, y sal
   f = await ficha(page, e);
   await f.getByRole("button", { name: /^Otros pendientes completados/ }).click();
   const lista = page.getByRole("dialog", { name: "Otros pendientes completados" });
-  await expect(lista.locator("[data-desde-el-pase]")).toContainText("Ferritina 480 ng/mL");
+  await expect(lista.locator("[data-desde-el-pase]")).toContainText("Ferritina sérica 480 ng/mL");
   const conTexto = lista.getByRole("button", { name: /^Ver: .*Ferritina sérica/ }).last();
-  await expect(conTexto).toContainText("Ferritina 480 ng/mL");
+  await expect(conTexto).toContainText("Ferritina sérica 480 ng/mL");
   await expect(conTexto.locator("[data-sin-resultado]")).toHaveCount(0);
   const conFoto = lista.getByRole("button", { name: /^Ver: .*Procalcitonina/ }).last();
   await expect(conFoto.locator("[data-miniatura='lista']")).toBeVisible({ timeout: 20_000 });
@@ -286,7 +293,7 @@ test("el laboratorio especial pide su resultado: texto o foto del reporte, y sal
   await expect(hoy.locator("[data-plegados]").first()).toBeVisible({ timeout: 20_000 });
   for (const b of await hoy.locator("[data-plegados]").all()) await b.click();
   const pedido = hoy.locator("[data-pedido-hoy]").filter({ hasText: "Ferritina sérica" });
-  await expect(pedido).toContainText("Ferritina 480 ng/mL", { timeout: 20_000 });
+  await expect(pedido).toContainText("Ferritina sérica 480 ng/mL", { timeout: 20_000 });
   await hoy.context().close();
 });
 
@@ -303,18 +310,11 @@ for (const { nombre, ancho, alto } of [
       const sufijo = `${nombre}-${oscuro ? "oscuro" : "claro"}`;
       let f = await ficha(page, e);
 
-      // La hoja del laboratorio especial: vacía (botón apagado) y con el resultado escrito.
+      // La captura del laboratorio especial: su renglón ya puesto y sin día elegido.
       await renglon(f, /Ferritina sérica/).click();
-      const hoja = page
-        .locator("dialog[open]:not([data-tarjeta-paciente])")
-        .filter({ has: page.locator("[data-hoja-especial]") });
-      await expect(hoja.locator("[data-cerrar-especial]")).toBeDisabled();
+      await expect(page.getByRole("dialog", { name: "Capturar laboratorios" })).toBeVisible();
       await captura(page, `01-especial-vacia-${sufijo}`);
-      await hoja.getByLabel("Resultado").fill("Ferritina 480 ng/mL");
-      await hoja.getByLabel("Resultado").blur();
-      await captura(page, `02-especial-con-resultado-${sufijo}`);
-      await hoja.locator("[data-cerrar-especial]").click();
-      await expect(hoja).toBeHidden({ timeout: 20_000 });
+      await capturarFerritina(page, () => captura(page, `02-especial-con-resultado-${sufijo}`));
 
       // La curación con un toque: la barra ofrece «Foto»; se toma.
       f = await ficha(page, e);
@@ -332,7 +332,7 @@ for (const { nombre, ancho, alto } of [
       await expect(lista.locator("[data-miniatura='lista']").first()).toBeVisible({
         timeout: 20_000,
       });
-      await expect(lista).toContainText("Ferritina 480 ng/mL");
+      await expect(lista).toContainText("Ferritina sérica 480 ng/mL");
       await captura(page, `04-completados-${sufijo}`);
       await page.context().close();
     });

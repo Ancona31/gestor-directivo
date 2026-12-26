@@ -29,7 +29,7 @@ import { abreviaturaEspera, detalleEspera, lugarDe } from "@/lib/dominio/censo/e
 import { fueraSinCama, textoFuera } from "@/lib/dominio/censo/fuera";
 import { camaAjena } from "@/lib/dominio/censo/reglas";
 import { medicoCorto, nombresCortosMedicos } from "@/lib/dominio/censo/medicos";
-import { fechaMerida } from "@/lib/dominio/fechas";
+import { fechaEnZona, fechaMerida } from "@/lib/dominio/fechas";
 import { MEMBRETE_CENSO_FABRICA, type MembreteCenso } from "@/lib/pdf/membrete-censo";
 import type {
   CirugiaDiaPrevio,
@@ -42,6 +42,8 @@ import type {
   ValoracionCenso,
 } from "@/lib/pdf/plantillas/censo-datos";
 import type { GuardiaEn } from "@/lib/datos/guardias";
+import { labsNoBasicos } from "@/lib/dominio/censo";
+import type { ConfigLabs } from "@/lib/dominio/historico-labs";
 import type { MedicionLab as MedicionVigente, ValoracionVigente } from "@/lib/dominio/censo";
 
 export interface ContextoImpreso {
@@ -113,16 +115,16 @@ export function diaDe(valor: string | null | undefined): string | null {
   return Number.isNaN(t.getTime()) ? null : fechaMerida(t);
 }
 
-function lab(m: MedicionVigente | null | undefined): MedicionLab | null {
-  return m ? { valor: m.valor, fecha: fechaMerida(new Date(m.tomado_en)) } : null;
+function lab(m: MedicionVigente | null | undefined, zona?: string | null): MedicionLab | null {
+  return m ? { valor: m.valor, fecha: fechaEnZona(new Date(m.tomado_en), zona) } : null;
 }
 
 /**
  * La glucosa con su banda (0711), con la configuración del servicio: la misma alerta que pinta la
  * pantalla (`alertasLab`). Solo la glucosa lleva nivel; los demás siguen con sus cortes de siempre.
  */
-function glucosa(p: PacienteDelCenso): MedicionLab | null {
-  const m = lab(p.labs.glucosa);
+function glucosa(p: PacienteDelCenso, zona?: string | null): MedicionLab | null {
+  const m = lab(p.labs.glucosa, zona);
   if (!m) return null;
   const a = p.alertasLab.find((x) => x.estudio === "glucosa");
   const nivel = !a
@@ -225,6 +227,9 @@ export function pacienteImpreso(
   p: PacienteDelCenso,
   ahora: Date,
   medicos: ReadonlyMap<string, string> = new Map(),
+  configLabs?: ConfigLabs,
+  /** La de la unidad: el día de cada toma. */
+  zona?: string | null,
 ): PacienteCenso {
   const ajena = camaAjena(p);
   return {
@@ -290,12 +295,17 @@ export function pacienteImpreso(
     pendientes: pendientes(p, ahora),
     prioritarios: pendientes(p, ahora, true),
     laboratorios: {
-      hb: lab(p.labs.hb),
-      tp: lab(p.labs.tp),
-      plaquetas: lab(p.labs.plaquetas),
-      glucosa: glucosa(p),
-      tsh: lab(p.labs.tsh),
+      hb: lab(p.labs.hb, zona),
+      tp: lab(p.labs.tp, zona),
+      plaquetas: lab(p.labs.plaquetas, zona),
+      glucosa: glucosa(p, zona),
+      tsh: lab(p.labs.tsh, zona),
     },
+    otrosLaboratorios: labsNoBasicos(p, configLabs).map((x) => ({
+      texto: x.texto,
+      fecha: fechaEnZona(new Date(x.tomadoEn), zona),
+      fuera: x.fuera,
+    })),
     vpo: valoracion(p.valoraciones.vpo),
     vpa: valoracion(p.valoraciones.vpa),
     tercerNivel: p.envio_tercer_nivel
@@ -371,7 +381,9 @@ export function datosDelImpreso(censo: CensoDelDia, ctx: ContextoImpreso): Datos
       camas: c.ocupacion.camas,
       camasPropiasOcupadas: c.ocupacion.ocupadas,
     },
-    pacientes: lista.map((p) => pacienteImpreso(p, ctx.ahora, medicos)),
+    pacientes: lista.map((p) =>
+      pacienteImpreso(p, ctx.ahora, medicos, censo.configLabs, censo.zonaHoraria),
+    ),
     cirugiasDiaPrevio: censo.cirugiasDiaPrevio.map(cirugiaPrevia),
     recomendaciones: lista
       .map(recomendacionImpresa)

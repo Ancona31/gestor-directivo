@@ -12,6 +12,7 @@ import { instanteDePared } from "../corte-guardia";
 import { fechaEnZona } from "../fechas";
 import { claveDeNombre } from "../historico-labs";
 import { ahoraDelServidor } from "../reloj";
+import { estudioSeguro } from "./estudios-pendiente";
 
 export interface LabPersonalizado {
   id: string;
@@ -90,7 +91,8 @@ export function esLaboratorioClasico(nombre: string): boolean {
  */
 export function esLaboratorioFijo(nombre: string, valor?: string | null): boolean {
   if (esLaboratorioClasico(nombre)) return true;
-  if (claveDeNombre(nombre) === null) return false;
+  // También los clásicos con otro nombre («Glucosa central»): fuera de su renglón no avisan (1395).
+  if (estudioSeguro(nombre) === null && claveDeNombre(nombre) === null) return false;
   const v = textoCorto(valor ?? "");
   return valor === undefined || valor === null || !v || valorNumerico(v) !== null;
 }

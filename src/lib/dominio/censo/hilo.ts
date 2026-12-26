@@ -140,6 +140,8 @@ export interface NodoHilo {
   revaloracion?: RevaloracionPedida | null;
   /** Solo la madre (0469): lo que ya pidió la otra valoración. */
   compartibles?: Compartible[];
+  /** Solo la madre (1395): los laboratorios que pidió y ya están («glucosa 260 mg/dL»). */
+  resultados?: string[];
 }
 
 export interface RecomendacionServicio {
@@ -367,6 +369,9 @@ export function nodoDesdeBase(x: unknown): NodoHilo | null {
     decision: decisionHilo(n.decision),
     revaloracion: revaloracionPedida(n.revaloracion),
     compartibles: compartibles(n.compartibles),
+    resultados: Array.isArray(n.resultados)
+      ? n.resultados.map(texto).filter((t): t is string => t !== null)
+      : [],
   };
 }
 
@@ -629,7 +634,8 @@ export function puedeDeshacerVuelta(
  * hizo de lo que pidió. Lo arma Argus; el residente solo la revisa.
  */
 export function redaccionRevaloracion(
-  n: Pick<NodoHilo, "madreTipo" | "quien" | "vueltas"> & Partial<Pick<NodoHilo, "revaloracion">>,
+  n: Pick<NodoHilo, "madreTipo" | "quien" | "vueltas"> &
+    Partial<Pick<NodoHilo, "revaloracion" | "resultados">>,
 ): {
   para: string;
   motivo: string;
@@ -655,7 +661,9 @@ export function redaccionRevaloracion(
     ultimaNoApto
       ? `En ${sig} previa se consideró no apto${ultimaNoApto.motivo ? ` por: ${ultimaNoApto.motivo.replace(/\.$/, "")}` : ""}.`
       : null,
-    "Se cumplió con lo solicitado.",
+    n.resultados?.length
+      ? `Se cumplió con lo solicitado: ${n.resultados.join("; ")}.`
+      : "Se cumplió con lo solicitado.",
   ]
     .filter(Boolean)
     .join(" ");

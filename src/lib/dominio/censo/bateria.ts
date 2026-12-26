@@ -17,9 +17,11 @@ import {
   DIAS_MAXIMOS_TOMA,
   textoCorto,
   TOMA_DEMASIADO_VIEJA,
+  valorNumerico,
   type LabPersonalizado,
 } from "./laboratorios";
 import { claveDeNombre } from "../historico-labs";
+import { estudioSeguro } from "./estudios-pendiente";
 import { fechaEnZona } from "../fechas";
 import { ahoraDelServidor } from "../reloj";
 import type { Adjunto } from "./laboratorios";
@@ -64,6 +66,12 @@ export interface OtroBateria {
   nombre: string;
   valor: string;
   unidad: string;
+  /** La parte de lo pedido a la que contesta (1395); con ella, el renglón vacío no estorba. */
+  de?: string;
+  /** Se pidió junto con otro («proBNP y troponina»): no se salta sin quitarlo. */
+  sinSaltar?: boolean;
+  /** La persona dijo que no lleva unidad. */
+  sinUnidad?: boolean;
 }
 
 /** Lo que se va llenando en pantalla (serializable: va en el borrador del embudo). */
@@ -323,7 +331,7 @@ export function valoresBateria(b: BorradorBateria): Partial<Record<FijoBateria, 
 
 /** Renglones agregados con algo escrito (los vacíos no se guardan). */
 export const otrosConValor = (b: BorradorBateria) =>
-  b.otros.filter((o) => textoCorto(o.nombre) || textoCorto(o.valor));
+  b.otros.filter((o) => textoCorto(o.valor) || (textoCorto(o.nombre) && (!o.de || o.sinSaltar)));
 
 /** ¿Hay al menos un valor que guardar? */
 export const bateriaTieneValores = (b: BorradorBateria) =>
@@ -345,8 +353,10 @@ export interface EntradaBateria {
     creatinina?: number;
     pcr?: number;
     procalcitonina?: number;
+    /** Qué parte de lo pedido contesta un renglón fijo: «Hb pre» era la Hb (1395). */
+    de?: Partial<Record<FijoBateria, string>>;
   };
-  otros: { nombre: string; valor: string; unidad: string | null }[];
+  otros: { nombre: string; valor: string; unidad: string | null; de?: string }[];
   contexto?: "prequirurgico" | "posquirurgico" | "control";
 }
 
@@ -394,7 +404,10 @@ export function problemaBateria(
     const nombre = textoCorto(o.nombre);
     const valor = textoCorto(o.valor);
     if (!nombre) return "Falta el nombre de un laboratorio agregado";
-    if (!valor) return `Falta el valor de ${nombre}`;
+    if (!valor)
+      return o.sinSaltar
+        ? `Falta el valor de ${nombre}: escríbelo o quita su renglón`
+        : `Falta el valor de ${nombre}`;
     if (nombre.length > LARGO_NOMBRE_LAB) return "El nombre va hasta 60 caracteres";
     if (valor.length > LARGO_VALOR_LAB) return "El valor va hasta 40 caracteres";
     if ((textoCorto(o.unidad) ?? "").length > LARGO_UNIDAD_LAB)
@@ -402,16 +415,15 @@ export function problemaBateria(
     if (esLaboratorioFijo(nombre, valor)) {
       // Los opcionales de 0710 (INR, PCR…) solo salen en «Capturar laboratorios» de la ficha; en el
       // ingreso y el protocolo se dice dónde capturarlos.
-      const k = claveDeNombre(nombre);
-      const enLista =
-        !k ||
-        !esRenglonAmpliado(k as FijoBateria) ||
-        !soloFijos ||
-        soloFijos.includes(k as FijoBateria);
+      const k = estudioSeguro(nombre) ?? (claveDeNombre(nombre) as FijoBateria | null);
+      const enLista = !k || !soloFijos || soloFijos.includes(k);
       return enLista
         ? `${nombre} ya está en la lista: escríbelo en su renglón`
         : `${nombre} tiene su renglón en la ficha del paciente: captúralo ahí, en «Capturar laboratorios»`;
     }
+    // Lo que se pidió con su texto: un número sin unidad no se da por entendido (1395).
+    if (o.de && !textoCorto(o.unidad) && !o.sinUnidad && valorNumerico(valor) !== null)
+      return `¿En qué unidad viene ${nombre}? Escríbela o toca «Sin unidad»`;
     if (vistos.has(nombre.toLowerCase())) return `${nombre} está dos veces`;
     vistos.add(nombre.toLowerCase());
   }
@@ -432,6 +444,12 @@ export function entradaDeBateria(
     zona?: string | null;
     soloFijos?: readonly FijoBateria[];
     contexto?: EntradaBateria["contexto"];
+    /** Renglones fijos que contestan una parte de lo pedido (1395). */
+    de?: Partial<Record<FijoBateria, string>>;
+    /** Lo pedido sin decir qué estudio: lo contesta lo que no diga otra cosa (1395). */
+    abierta?: string;
+    /** Los que se pidieron por su nombre: contestan lo suyo, no lo abierto. */
+    pedidos?: readonly FijoBateria[];
   } = {},
 ): EntradaBateria {
   const ahora = opciones.ahora ?? ahoraDelServidor();
@@ -452,6 +470,12 @@ export function entradaDeBateria(
   if (usa("creatinina") !== undefined) fijos.creatinina = usa("creatinina");
   if (usa("pcr") !== undefined) fijos.pcr = usa("pcr");
   if (usa("procalcitonina") !== undefined) fijos.procalcitonina = usa("procalcitonina");
+  const deFijos: Partial<Record<FijoBateria, string>> = {};
+  for (const k of Object.keys(v) as FijoBateria[]) {
+    const de = opciones.de?.[k] ?? (opciones.pedidos?.includes(k) ? undefined : opciones.abierta);
+    if (de && usa(k) !== undefined) deFijos[k] = de;
+  }
+  if (Object.keys(deFijos).length) fijos.de = deFijos;
   return {
     tomadoEn: (tomaDeBateria(b, ahora, opciones.zona) as Date).toISOString(),
     conHora: !!b.hora,
@@ -460,6 +484,7 @@ export function entradaDeBateria(
       nombre: textoCorto(o.nombre) as string,
       valor: textoCorto(o.valor) as string,
       unidad: textoCorto(o.unidad),
+      ...((o.de ?? opciones.abierta) ? { de: o.de ?? opciones.abierta } : {}),
     })),
     ...(opciones.contexto ? { contexto: opciones.contexto } : {}),
   };

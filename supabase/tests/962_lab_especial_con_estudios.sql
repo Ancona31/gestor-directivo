@@ -187,12 +187,12 @@ begin
   x := pg_temp.p(p);
   assert x.estado = 'abierto' and (x.datos #>> '{capturados,pcr,valor}')::numeric = 12;
   assert pg_temp.error_de(format($q$select app.fn_resolver_pendiente(%L, null)$q$, p)) like 'P0001:%resultado%';
-  perform app.fn_resolver_pendiente(p, 'Ferritina 300');
+  perform app.fn_capturar_bateria(e, now(), gen_random_uuid(), '{}', '[{"nombre": "Ferritina", "valor": "300"}]', true, null, null, p);
   x := pg_temp.p(p);
   assert x.estado = 'resuelto' and x.cierre_nota = 'PCR 12 · Ferritina 300', x.cierre_nota;
 end $$;
 
--- ── 4. Los viejos de solo texto siguen igual ────────────────────────────────────
+-- ── 4. El de solo texto se cierra con su laboratorio, no con texto (1395) ─────────
 do $$
 declare
   p uuid := (app.fn_crear_pendiente(pg_temp.k('a'), 'lab_especial', 'Ferritina', '{"escrito": true}',
@@ -201,7 +201,8 @@ begin
   perform pg_temp.bateria(pg_temp.k('a'), '{"hb": 12}', null, '1 minute');
   assert (pg_temp.p(p)).estado = 'abierto' and not (pg_temp.p(p)).datos ? 'capturados';
   assert pg_temp.error_de(format($q$select app.fn_resolver_pendiente(%L, null)$q$, p)) like 'P0001:%resultado%';
-  perform app.fn_resolver_pendiente(p, 'Ferritina 120');
+  assert pg_temp.error_de(format($q$select app.fn_resolver_pendiente(%L, 'Ferritina 120')$q$, p)) like 'P0001:%día de la toma%';
+  perform app.fn_capturar_bateria(pg_temp.k('a'), now(), gen_random_uuid(), '{}', '[{"nombre": "Ferritina", "valor": "120"}]', true, null, null, p);
   assert (pg_temp.p(p)).cierre_nota = 'Ferritina 120';
 end $$;
 
