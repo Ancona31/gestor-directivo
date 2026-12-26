@@ -17,7 +17,7 @@ Lo que solo estaba en la conversación. El estado de cada pedido y los números 
 | 293 Rendimiento, prueba lenta en GitHub | — | En borrador: tardó más, no menos. Rendimiento busca la causa; no unir |
 | 267 Base, tocar otro módulo responde | — | No pasa (62): no unir aunque esté en verde. Base corrige, Rendimiento comprueba |
 | 247 Configuración en vivo | — | Quirófano corrige, Material comprueba |
-| 260 Base, candados entre hospitales | Por dar | Base lo corrige; lleva también el bloqueo de la hora del hospital. Ya no va hasta el final: es lo que Ángel espera |
+| 260 Base, candados entre hospitales | 1387 y 1388 | Terminado, sin subir hasta que entren el 295 y el 281; lo revisa Rendimiento. La hora del hospital solo se corrige sin pacientes ni cirugías; una cita con la jefatura no cuenta (PM). **Al unirlo, avisar a todas:** cada PR con SQL trae `develop` y vuelve a correr la 1486 y la 1487 antes de unirse; la 1487 guarda un conteo exacto |
 
    Si uno se atora y el siguiente está listo, se une y se cambian los números de los que falten. Unir uno puede hacer chocar a los siguientes: ver su estado y pedir el arreglo de inmediato.
 4. **Por abrir:** Piso, en alta y salidas (61): que no queden dos respuestas de cómo sale el paciente si Piso guarda desde una pantalla vieja. Quirófano, Ajustes (número por dar; con los dos detalles del enlace del día, «Dejar…» en sus tarjetas y las pruebas inestables, 63); los revisa Material. Material: pedido (número por dar), con dos detalles del catálogo. Egreso de un programado, en orden: Material (74), Quirófano (73) y Piso (72). Piso, además, la cama que se pisa (82, después del 283), la entrega de guardia (75) y luego estado, alta y traslado.
