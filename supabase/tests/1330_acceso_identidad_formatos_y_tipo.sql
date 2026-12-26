@@ -83,11 +83,11 @@ begin
          ->> 'pista' = 'dato_cambio';
   -- Lo demás del membrete (los logos) no se toca.
   assert pg_temp.conf('sa') -> 'membrete' ? 'delegacion' and not pg_temp.conf('sa') -> 'membrete' ? 'ciudad';
-  -- La clave.
+  -- La clave: si ya no está lo suyo, choca (1385).
   perform app.fn_configurar_identidad(pg_temp.i('', 'Uno', '', ''), pg_temp.i('', 'Hospital Uno', '', ''), c);
   perform app.fn_configurar_identidad(pg_temp.i('', 'Dos', '', ''), pg_temp.i('', 'Uno', '', ''));
-  r := app.fn_configurar_identidad(pg_temp.i('', 'Uno', '', ''), pg_temp.i('', 'Hospital Uno', '', ''), c);
-  assert r ->> 'unidad' = 'Dos', 'contesta cómo está, sin guardar otra vez';
+  f := pg_temp.falla(format('select app.fn_configurar_identidad(%L, %L, %L)', pg_temp.i('', 'Uno', '', ''), pg_temp.i('', 'Hospital Uno', '', ''), c));
+  assert f #>> '{detalle,datos,0,ahora}' = 'Dos' and pg_temp.queda() ->> 'unidad' = 'Dos', f::text;
   -- El suplente, no.
   perform pg_temp.soy('beto');
   assert pg_temp.falla(format('select app.fn_configurar_identidad(%L, %L)', pg_temp.i('', 'X', '', ''), pg_temp.i('', 'Dos', '', '')))
@@ -157,7 +157,8 @@ begin
   assert (pg_temp.conf('sa') ->> 'version')::integer = v;
   perform app.fn_configurar_formatos(t0 || '{"beneficios": "B1"}', t0, c);
   perform app.fn_configurar_formatos(t0 || '{"beneficios": "B2"}', t0 || '{"beneficios": "B1"}');
-  assert app.fn_configurar_formatos(t0 || '{"beneficios": "B1"}', t0, c) ->> 'beneficios' = 'B2';
+  f := pg_temp.falla(format('select app.fn_configurar_formatos(%L, %L, %L)', t0 || '{"beneficios": "B1"}', t0, c));
+  assert f #>> '{detalle,datos,0,ahora}' = 'B2', f::text;
   perform pg_temp.soy('caro');
   assert pg_temp.falla(format('select app.fn_configurar_formatos(null, %L)', t0)) ->> 'codigo' = '42501';
 end $$;

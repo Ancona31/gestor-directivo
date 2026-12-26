@@ -867,6 +867,8 @@ begin
     ('app.revisar_repetido(text,uuid,jsonb,jsonb,jsonb)', '{}'),
     ('app.datos_que_ya_no(jsonb,jsonb)', '{}'),
     ('app.lista_sigue(text[],text[],text[])', '{}'),
+    ('app.lista_como_quedo(text[],text[],text[],text[])', '{}'),
+    ('app.repetido_se_retiro(boolean,text,uuid,text[])', '{}'),
     ('app.repetido_ya_no(boolean,uuid,timestamptz)', '{}'),
     ('app.serie_de_pendiente(uuid, uuid)', '{}'),
     ('app.serie_resumen(public.pendiente_series)', '{}'),

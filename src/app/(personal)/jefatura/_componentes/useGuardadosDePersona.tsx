@@ -94,6 +94,14 @@ export function useGuardadosDePersona({
       }
       return r;
     };
+  /** Si la base contesta que otra persona ya lo cambió, sin un dato que enseñar, volver a guardar es otro guardado. */
+  const soltando =
+    <T,>(soltar: () => void, accion: () => Promise<Resultado<T>>) =>
+    async (): Promise<Resultado<T>> => {
+      const r = await accion();
+      if (!r.ok && r.viejo) soltar();
+      return r;
+    };
   const alTerminar = (ok: boolean) => {
     if (ok) cerrarPregunta();
   };
@@ -303,11 +311,13 @@ export function useGuardadosDePersona({
 
   /** Una lista: se suma lo de los dos, así que no choca; el mensaje dice los que quedaron. */
   function dias(p: PersonaFicha, actividad: ActividadSemanal) {
-    const { clave } = clavesDeGuardado();
+    const { clave, soltar } = clavesDeGuardado();
     const visto = congelar<DiasVistos>({ dias: p.dias[actividad] });
     return (nuevos: number[]) =>
       guardarCambio(
-        () => guardarDias(p.id, actividad, nuevos, { visto, clave: clave(nuevos) }),
+        soltando(soltar, () =>
+          guardarDias(p.id, actividad, nuevos, { visto, clave: clave(nuevos) }),
+        ),
         (r) => {
           const claveDeshacer = crypto.randomUUID();
           return {
@@ -331,18 +341,18 @@ export function useGuardadosDePersona({
    * texto común: la ficha ya enseña la suplencia que hay.
    */
   function suplencia(p: PersonaFicha) {
-    const { clave } = clavesDeGuardado();
+    const { clave, soltar } = clavesDeGuardado();
     const visto = congelar<SuplenciasVistas>({ suplencias: p.suplencias.map((x) => x.id) });
     return (desde: string, hasta: string) =>
       guardarCambio(
-        async () => {
+        soltando(soltar, async () => {
           const r = await nombrarSuplente(p.id, desde, hasta, {
             visto,
             clave: clave([desde, hasta]),
           });
           if (!r.ok && r.choque) cerrarPregunta();
           return r;
-        },
+        }),
         (r) => ({
           mensaje: `${p.nombre} es jefe suplente: ${periodo(desde, hasta, anio)}.`,
           // Si ya lo era, no hay nada suyo que deshacer.
