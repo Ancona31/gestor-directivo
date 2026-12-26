@@ -11,9 +11,10 @@ import {
   LIMITE_POR_IP,
   problemaPrimerArranque,
 } from "@/lib/acceso/primer-arranque";
-import { leer, TEXTO_SIN_COMPROBAR } from "@/lib/acceso/sin-comprobar";
+import { leer, SIN_LEER, TEXTO_SIN_COMPROBAR } from "@/lib/acceso/sin-comprobar";
 import { pasoPendiente } from "@/lib/datos/acceso";
 import { clienteServidor } from "@/lib/datos/servidor";
+import { estadoCuenta } from "@/lib/datos/sesion";
 import { claveDeIntento, registrarIntento } from "@/lib/servidor/privilegiado/acceso";
 import { crearPrimerArranque, hayCuentaLigada } from "@/lib/servidor/privilegiado/primer-arranque";
 
@@ -77,11 +78,12 @@ export async function instalarPrimerArranque(
   if (problema) return { error: problema };
   const limpio = limpiarPrimerArranque(formulario);
 
+  let sinRespuesta = false;
   try {
     const r = await crearPrimerArranque(limpio);
     if (r !== "ok") return { error: r === "saturado" ? DEMASIADOS : NO_SE_PUDO };
   } catch {
-    return { error: NO_SE_TERMINO };
+    sinRespuesta = true;
   }
 
   // Entra con lo que acaba de teclear; el siguiente paso es registrar su huella o cara.
@@ -90,6 +92,13 @@ export async function instalarPrimerArranque(
     email: limpio.correo,
     password: limpio.contrasena,
   });
-  if (error) redirect("/entrar");
+  if (sinRespuesta) {
+    // Pudo quedar instalado aunque no llegara la respuesta: lo dice la cuenta, si entra y ya es el jefe.
+    const cuenta = error ? null : await leer(estadoCuenta(cliente));
+    if (!cuenta || cuenta === SIN_LEER || !cuenta.titular) {
+      if (!error) await cliente.auth.signOut({ scope: "local" }).catch(() => undefined);
+      return { error: NO_SE_TERMINO };
+    }
+  } else if (error) redirect("/entrar");
   redirect((await pasoPendiente(cliente)) ?? "/jefatura");
 }

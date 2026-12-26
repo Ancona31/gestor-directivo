@@ -42,10 +42,12 @@ begin
   -- Pantalla vieja (sin lo visto): como antes.
   perform pg_temp.pone('caro', '{4}');
   assert pg_temp.dias('caro') = '4';
-  -- La clave no guarda dos veces.
+  -- La clave no guarda dos veces; si le quitaron lo suyo, choca (1385).
   v := pg_temp.pone('caro', '{4,6}', '{4}', c);
+  assert pg_temp.pone('caro', '{4,6}', '{4}', c) = v, 'repetida';
   perform pg_temp.pone('caro', '{4}', '{4,6}');
-  assert pg_temp.pone('caro', '{4,6}', '{4}', c) = v and pg_temp.dias('caro') = '4', 'repetida';
+  assert pg_temp.falla(format('select pg_temp.pone(%L, %L, %L, %L)', 'caro', '{4,6}', '{4}', c)) ->> 'pista' = 'conflicto_version'
+     and pg_temp.dias('caro') = '4';
   -- Días que no existen, o lo visto a medias: nada se guarda.
   assert pg_temp.falla($q$select pg_temp.pone('caro', '{1,8}')$q$) ->> 'codigo' = '22023';
   assert pg_temp.falla($q$select pg_temp.pone('caro', '{1,null}')$q$) ->> 'codigo' = '22023';

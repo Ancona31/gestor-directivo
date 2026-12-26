@@ -169,11 +169,11 @@ declare
   f text;
   t text;
 begin
-  foreach f in array array['app.fn_activar_empresa_proveedora(uuid, boolean, integer)',
-                           'app.fn_activar_contrato_material(uuid, boolean, integer)',
-                           'app.fn_quitar_clave_contrato(uuid, integer)',
-                           'app.fn_reponer_clave_contrato(uuid, integer)',
-                           'app.fn_activar_juego_material(uuid, boolean, integer)',
+  foreach f in array array['app.fn_activar_empresa_proveedora(uuid, boolean, integer, jsonb, uuid)',
+                           'app.fn_activar_contrato_material(uuid, boolean, integer, jsonb, uuid)',
+                           'app.fn_quitar_clave_contrato(uuid, integer, jsonb, uuid)',
+                           'app.fn_reponer_clave_contrato(uuid, integer, jsonb, uuid)',
+                           'app.fn_activar_juego_material(uuid, boolean, integer, jsonb, uuid)',
                            'app.cambios_proveedor_material(uuid)'] loop
     assert has_function_privilege('authenticated', f, 'EXECUTE'), f;
     assert not has_function_privilege('anon', f, 'EXECUTE'), f;

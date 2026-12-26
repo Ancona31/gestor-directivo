@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { FilaLista, Lista } from "@/componentes/ui";
-import { cuandoCorto } from "@/lib/dominio/tablero";
-import { hora, plural } from "../../_piso/formato";
+import { cuandoPaso, horaDe } from "@/lib/acceso/cuando";
+import { plural } from "../../_piso/formato";
 import { AvisosAcceso } from "../_componentes/AvisosAcceso";
 import { CargandoPantalla, MarcoJefatura } from "../_componentes/MarcoJefatura";
-import { leerAvisosAcceso, leerDispositivos, RUTA_DISPOSITIVOS } from "../datos";
+import { jefeDeLaPeticion, leerAvisosAcceso, leerDispositivos, RUTA_DISPOSITIVOS } from "../datos";
 import { Accesos } from "./Accesos";
 import { leerAccesos } from "./datos";
 
@@ -28,17 +28,19 @@ export default function PaginaAccesos() {
 }
 
 async function Contenido() {
-  const [lectura, dispositivos, accesos] = await Promise.all([
+  const [lectura, dispositivos, accesos, { jefe }] = await Promise.all([
     leerAccesos(),
     leerDispositivos(),
     leerAvisosAcceso(),
+    jefeDeLaPeticion(),
   ]);
+  const zona = jefe.zonaHoraria;
   const ahora = new Date();
   const cuando: Record<string, string> = {};
   // Solo avisos de acceso: las altas de pacientes (accesos.otros) van en el tablero (/jefatura).
-  for (const a of accesos.avisos) cuando[a.id] = cuandoCorto(a.creado, ahora);
+  for (const a of accesos.avisos) cuando[a.id] = cuandoPaso(a.creado, ahora, zona);
   for (const p of accesos.pinesSinAviso)
-    cuando[`pin-${p.personaId}`] = `hasta las ${hora(p.hasta)}`;
+    cuando[`pin-${p.personaId}`] = `hasta las ${horaDe(p.hasta, zona)}`;
 
   return (
     <Accesos

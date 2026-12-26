@@ -14,6 +14,12 @@ const mock = vi.hoisted(() => ({
   cliente: {} as unknown,
   privilegiado: {} as unknown,
   cookies: new Map<string, string>(),
+  /** Lo que se hace después de contestar (`after`). */
+  despues: [] as (() => Promise<void>)[],
+}));
+vi.mock("next/server", async (original) => ({
+  ...(await original<typeof import("next/server")>()),
+  after: (f: () => Promise<void>) => void mock.despues.push(f),
 }));
 vi.mock("next/cache", () => ({ refresh: vi.fn(), revalidatePath: vi.fn() }));
 vi.mock("next/headers", () => ({
@@ -106,6 +112,7 @@ const motivoDe = (r: Response) => r.headers.get("location");
 beforeEach(() => {
   vi.clearAllMocks();
   mock.cookies.clear();
+  mock.despues.length = 0;
   vi.stubEnv("ACCESO_PIMIENTA", randomBytes(32).toString("base64"));
   vi.stubEnv("INSTALACION_CODIGO", CODIGO);
   vi.stubEnv("RECUPERACION_CODIGO", CODIGO);
@@ -312,6 +319,45 @@ describe("abrir un enlace personal (/e/…)", () => {
     const b = base({ canjear_enlace: da(nueva), revocar_sesion: RED }, admin);
     expect(motivoDe(await abrir())).not.toContain("/sin-acceso");
     expect(b.hechas().filter((n) => n === "revocar_sesion")).toHaveLength(2);
+    // Y queda registrado cuál siguió abierta, sin el enlace.
+    const dicho = vi.mocked(console.error).mock.calls.flat().join(" ");
+    expect(dicho).toContain(`sigue abierta (${antes.id})`);
+    expect(dicho).not.toContain(TOKEN);
+  });
+  it("si no se sabe si se terminó, la sesión que quedó se cierra; si nunca se hizo, se borra su usuario", async () => {
+    vi.useFakeTimers();
+    const claims = { sub: ID, session_id: ID, is_anonymous: true };
+    const tras = async (
+      cerrar: Respuesta | ((n: number) => Respuesta),
+      borrar = admin.deleteUser,
+    ) => {
+      base({ canjear_enlace: RED }, { ...admin, deleteUser: borrar });
+      const n = navegador(
+        { sesion_con_zona: RED, fn_cerrar_mi_dispositivo: cerrar },
+        anonima,
+        claims,
+      );
+      expect(motivoDe(await abrir())).toBe("/sin-acceso?motivo=sin_saber");
+      const [f] = mock.despues.splice(0);
+      const hecho = f();
+      await vi.runAllTimersAsync();
+      await hecho;
+      return n.hechas().filter((x) => x === "fn_cerrar_mi_dispositivo").length;
+    };
+    const ligada = vi.fn(async () => ({ error: { message: "ligada" } }) as never);
+    // La base no contesta y luego sí: la cierra. Mientras, su usuario no se puede borrar.
+    expect(await tras((n) => (n < 3 ? RED : da(true)), ligada)).toBe(3);
+    admin.deleteUser.mockClear();
+    expect(await tras(da(true))).toBe(1);
+    expect(admin.deleteUser).not.toHaveBeenCalled();
+    expect(await tras(PROHIBIDO)).toBe(1);
+    expect(admin.deleteUser).toHaveBeenCalledWith(ID);
+    vi.mocked(console.error).mockClear();
+    expect(await tras(RED, ligada)).toBe(3);
+    expect(vi.mocked(console.error).mock.calls.flat().join(" ")).toContain(
+      `puede seguir abierta (${ID})`,
+    );
+    vi.useRealTimers();
   });
   it("de verdad no sirve, o demasiados intentos: la página de siempre", async () => {
     navegador({}, anonima);
@@ -513,6 +559,13 @@ describe("primer arranque", () => {
       )
     ).error;
   };
+  // Si no quedó instalado, la cuenta no existe y no entra.
+  beforeEach(() => {
+    navegador(
+      {},
+      { signInWithPassword: async () => ({ data: {}, error: { status: 400, message: "x" } }) },
+    );
+  });
   const REVISA = "No se pudo instalar. Revisa el código y los datos, y vuelve a intentarlo.";
   it("si el servicio de cuentas falló, no culpa a los datos", async () => {
     const texto = "No se pudo instalar. Vuelve a intentarlo.";
@@ -535,6 +588,31 @@ describe("primer arranque", () => {
     };
     expect(await conBase("22023")).toBe(REVISA);
     expect(await conBase("57014")).toBe("No se pudo instalar. Vuelve a intentarlo.");
+  });
+  it("se perdió la respuesta: si ya quedó instalado, entra; si no se sabe, lo dice y no deja sesión", async () => {
+    const conCuenta = async (estado: Respuesta, entra = true) => {
+      const { signOut } = navegador(
+        { fn_estado_cuenta: estado },
+        {
+          signInWithPassword: async () => ({
+            data: {},
+            error: entra ? null : { status: 400, message: "x" },
+          }),
+        },
+        { sub: ID, session_id: ID },
+      );
+      const borrar = async () => ({ error: { message: "ligada" } });
+      const texto = await instalar(CODIGO, null, { code: "", borrar }).catch(
+        (e: Error) => e.message,
+      );
+      return { texto, salio: signOut.mock.calls.length };
+    };
+    const jefe = da([{ personal_id: ID, titular: true, grupo: "jefe" }]);
+    expect((await conCuenta(jefe)).texto).toMatch(/^redirect \//);
+    const texto = "No se pudo instalar. Vuelve a intentarlo.";
+    expect(await conCuenta(jefe, false)).toEqual({ texto, salio: 0 });
+    expect(await conCuenta(RED)).toEqual({ texto, salio: 1 });
+    expect(await conCuenta(da([]))).toEqual({ texto, salio: 1 });
   });
   it("con el código equivocado: lo de siempre", async () => {
     expect(await instalar("otro", null)).toBe(
