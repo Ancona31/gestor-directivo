@@ -252,3 +252,4 @@ Palabras de Ángel, en `docs/especificacion/origen/material-de-osteosintesis.md`
 - **108 terminado: el PR 304 pasa en `7181bb4f`,** con cuatro menores enviadas a Acceso y al Project Manager. `v238` libre.
 - **PR 300 corregido, `16c08a687` (migración 1394):** comprobación en marcha en `v238` (22:43 UTC); solo la corrección. Resultado al Project Manager y, si falla, a Quirófano.
 - **PR 306 no pasa en `c40473c53`:** en computadora la elección de médico se pierde si se toca apenas carga (tumba `quirofano-solicitudes-concentrado.spec.ts:595`); dos menores. Enviado a Quirófano y al Project Manager. Con el sha nuevo, comprobar solo la corrección; guiones en el scratchpad `r306/`. `vdev` libre.
+- **El 260 ya está en `develop` (1391 y 1392; 22:49 UTC).** La 1396 y la 1397 nacen de ahí y corren las pruebas 1486 y 1487 (conteo exacto). Lo revisado del 300 y del 304 vale para un sha nuevo si solo trae `develop`.
