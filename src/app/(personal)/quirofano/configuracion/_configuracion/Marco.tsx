@@ -6,7 +6,7 @@ import {
   type ConfiguracionQuirofano,
 } from "@/lib/datos/quirofano/configuracion";
 import { leerVersionQuirofano } from "@/lib/datos/quirofano/en-vivo";
-import { DIA_SIN_AGENDA } from "@/lib/en-vivo/huella";
+import { DIA_SIN_AGENDA } from "@/lib/dominio/quirofano/huella-configuracion";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import { RUTA_QUIROFANO, RUTA_QUIROFANO_CONFIGURACION } from "@/lib/navegacion/bloques";
 import { capturaDeLaPeticion, leerQuien, type Quien } from "../../../_piso/datos";

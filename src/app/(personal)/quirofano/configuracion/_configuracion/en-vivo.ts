@@ -7,7 +7,7 @@ import {
   transporteSoloSondeo,
   type TransporteQuirofano,
 } from "@/lib/en-vivo/conexion";
-import { DIA_SIN_AGENDA } from "@/lib/en-vivo/huella";
+import { DIA_SIN_AGENDA } from "@/lib/dominio/quirofano/huella-configuracion";
 import { sinConexionCallada } from "@/lib/navegacion/acciones";
 import { esMomentoSeguro, leerSenales, OPCIONES_EN_VIVO } from "@/lib/navegacion/momento-seguro";
 import { canalQuirofanoAccion, versionQuirofanoAccion } from "@/lib/servidor/quirofano/en-vivo";
