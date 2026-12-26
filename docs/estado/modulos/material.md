@@ -255,3 +255,4 @@ Palabras de Ángel, en `docs/especificacion/origen/material-de-osteosintesis.md`
 - **El 260 ya está en `develop` (1391 y 1392; 22:49 UTC).** La 1396 y la 1397 nacen de ahí y corren las pruebas 1486 y 1487 (conteo exacto). Lo revisado del 300 y del 304 vale para un sha nuevo si solo trae `develop`.
 - **PR 311 abierto (pedido 106), `c2b83337`, sin SQL:** lo revisa Quirófano (avisado 22:57 UTC). Probado en pantalla local de principio a fin. Con las rápidas en verde, REPORTE al Project Manager con cuántos se leyeron (en el chat, no aquí) y la captura del botón (libro inventado; scratchpad `capturas106/`). Aparte, un ayudante mide si las de «descripción de otra pieza» son falsas alarmas; solo medir.
 - **87: el PR 300 pasa en `16c08a687`,** con una menor de texto. Avisados el Project Manager y Quirófano. `v238` libre.
+- **Capturas del 106:** https://claude.ai/artifact/RVMjpATDrmzNDpjVrRsuAR (privadas, libro inventado).
