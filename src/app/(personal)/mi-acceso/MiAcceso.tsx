@@ -36,6 +36,7 @@ import { CasillasPin } from "../_acceso/CasillasPin";
 import { FlujoCrearPin } from "../_acceso/FlujoCrearPin";
 import { PasoFoto } from "../_acceso/PasoFoto";
 import { noHuboRespuesta, guardarAccion, noSabemos } from "@/lib/navegacion/acciones";
+import { dejarPestana } from "@/lib/navegacion/pestana";
 
 /**
  * Vistas de «Mi acceso» (maqueta H1): la lista de ajustes y, empujadas encima como en Ajustes, «Cambiar
@@ -510,7 +511,7 @@ export function MiAcceso({
                 },
                 (r) => {
                   if (!r.ok) return setError(r.error);
-                  window.location.replace(RUTA_ENTRADA);
+                  dejarPestana(RUTA_ENTRADA);
                 },
               );
             },

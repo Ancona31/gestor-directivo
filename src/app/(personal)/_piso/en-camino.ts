@@ -3,6 +3,7 @@
 import { useMemo, useSyncExternalStore } from "react";
 import type { PacienteDelCenso } from "@/lib/datos/censo";
 import { enSegundoPlano, enviosSinRespuesta, olvidarSinRespuesta } from "@/lib/navegacion/acciones";
+import { casilla } from "@/lib/navegacion/pestana";
 import { protegerSubida } from "@/lib/navegacion/proteger-subida";
 import { crearEnCamino, enCaminoDe, type PendienteEnCamino } from "./pendientes-en-camino";
 
@@ -12,15 +13,12 @@ import { crearEnCamino, enCaminoDe, type PendienteEnCamino } from "./pendientes-
  */
 
 /** Solo dice que algo quedó pendiente: ni de quién ni qué. */
-const MARCA = "gd_sin_terminar";
+const MARCA = casilla("gd_sin_terminar");
 
 function marcar(hay: boolean) {
-  try {
-    if (hay) sessionStorage.setItem(MARCA, "1");
-    else sessionStorage.removeItem(MARCA);
-  } catch {
-    /* Sin almacenamiento: no se podrá decir tras recargar. */
-  }
+  // Sin almacenamiento: no se podrá decir tras recargar.
+  if (hay) MARCA.poner("1");
+  else MARCA.quitar();
 }
 
 let soltarProteccion: (() => void) | null = null;
@@ -37,11 +35,7 @@ export const enCamino = crearEnCamino({
 
 /** Recién cargada la página: ¿quedó algo sin terminar de guardar? */
 export function quedoSinTerminar(): boolean {
-  try {
-    return sessionStorage.getItem(MARCA) !== null && enCamino.lista().length === 0;
-  } catch {
-    return false;
-  }
+  return MARCA.leer() !== null && enCamino.lista().length === 0;
 }
 
 /**

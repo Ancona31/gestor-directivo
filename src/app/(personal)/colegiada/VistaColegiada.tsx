@@ -27,6 +27,7 @@ import type { AvisoColegiada, Equipo } from "@/lib/datos/colegiada-acceso";
 import { noSabemosSi } from "@/lib/dominio/quirofano/mesa/textos";
 import { iniciales } from "@/lib/dominio/plantilla";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
+import { dejarPestana } from "@/lib/navegacion/pestana";
 import { bloquearAhora, cerrarMiDispositivo, definirPin } from "@/lib/servidor/acceso-personal";
 import { cerrarEquipoDelAviso, marcarAvisoColegiada } from "@/lib/servidor/colegiada";
 import { cerrarTodosMisAccesos } from "@/lib/servidor/mi-acceso";
@@ -377,7 +378,7 @@ export function VistaColegiada({
                   })),
                 );
                 if (!r.ok) return setError(r.error);
-                window.location.replace(RUTA_ENTRADA);
+                dejarPestana(RUTA_ENTRADA);
               });
             },
           },

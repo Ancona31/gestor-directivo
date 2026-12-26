@@ -1,11 +1,10 @@
 "use client";
 
-import { unstable_rethrow } from "next/navigation";
 import { useState, useTransition, type ReactNode } from "react";
 import { Aviso, Boton, Pantalla } from "@/componentes/ui";
 import { noSabemosSi } from "@/lib/dominio/quirofano/mesa/textos";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
-import { salirJefe } from "@/lib/servidor/jefatura";
+import { salirDeLaCuenta } from "@/app/(personal)/_acceso/salir-de-la-cuenta";
 import type { Moderador } from "../Moderacion";
 import { Moderadores } from "../Moderadores";
 
@@ -42,11 +41,9 @@ export function ModeradorConPersonas({
   const salir = () =>
     iniciar(async () => {
       setError(null);
-      await salirJefe().catch((e: unknown) => {
-        // Salir bien llega como una redirección: esa sigue su camino.
-        unstable_rethrow(e);
-        siFallaLaAccion(() => setError(noSabemosSi("se cerró tu sesión")))(e);
-      });
+      await salirDeLaCuenta().catch(
+        siFallaLaAccion(() => setError(noSabemosSi("se cerró tu sesión"))),
+      );
     });
   return (
     <Pantalla

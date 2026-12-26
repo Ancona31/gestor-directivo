@@ -8,6 +8,7 @@ import { RUTA_DESBLOQUEAR, rutaDeAcceso } from "@/lib/acceso/rutas-acceso";
 import { crearSalida } from "@/lib/acceso/salida-por-sesion";
 import { crearVigilante, esUsoReal, EVENTOS_DE_USO } from "@/lib/acceso/vigilante-inactividad";
 import { guardarAccion } from "@/lib/navegacion/acciones";
+import { dejarPestana } from "@/lib/navegacion/pestana";
 import {
   alPedirRevisarSesion,
   alVencerLaSesion,
@@ -94,8 +95,7 @@ function Vigilador() {
       desbloquear: () => irADesbloquear(rutaActual.current),
       // La misma dirección, con carga completa: el servidor manda a la entrada que le toca.
       entrar: () => {
-        anunciarSesionCerrada();
-        window.location.replace(window.location.pathname + window.location.search);
+        dejarPestana(window.location.pathname + window.location.search);
       },
       alSaberDeLaCuenta: setEstado,
     });
@@ -246,11 +246,8 @@ function Vigilador() {
               repetible: true,
               sinValor: true,
             },
-            // Navegación completa: quien sigue no hereda nada de la pantalla ni del nombre elegido.
-            () => {
-              anunciarSesionCerrada();
-              window.location.replace(RUTA_DESBLOQUEAR);
-            },
+            // Quien sigue no hereda nada de la pantalla ni del nombre elegido.
+            () => dejarPestana(RUTA_DESBLOQUEAR),
           )
         }
       >

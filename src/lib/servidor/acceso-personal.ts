@@ -7,6 +7,7 @@ import {
   TEXTO_SIN_COMPROBAR,
 } from "@/lib/acceso/sin-comprobar";
 import { clienteServidor } from "@/lib/datos/servidor";
+import { resumenDePersona } from "@/lib/servidor/persona-pestana";
 import { PIN_NO_DISPONIBLE } from "@/lib/acceso/configuracion-acceso";
 import { prehashEnPiso, prehashPropio, SIN_CLAVE } from "@/lib/servidor/privilegiado/pimienta";
 
@@ -27,6 +28,8 @@ export interface RespuestaPin {
   resultado: ResultadoPin;
   /** Texto para la persona (nulo con «ok»). */
   mensaje: string | null;
+  /** Computadora del piso, con «ok»: de quién es ahora la pestaña (lib/navegacion/pestana.ts). */
+  pestana?: string;
 }
 
 /** Minutos que faltan, redondeados hacia arriba (nunca «0 min» mientras siga en pausa). */
@@ -124,6 +127,11 @@ export async function desbloquearConPin(pin: string): Promise<RespuestaPin> {
 
 /** Computadora del piso: la persona elegida en la búsqueda + su PIN. */
 export async function desbloquearPiso(personaId: string, pin: string): Promise<RespuestaPin> {
+  const r = await probarEnPiso(personaId, pin);
+  return r.resultado === "ok" ? { ...r, pestana: resumenDePersona(personaId) } : r;
+}
+
+async function probarEnPiso(personaId: string, pin: string): Promise<RespuestaPin> {
   const cliente = await clienteServidor();
   if (esPinAnterior(pin)) {
     const { data, error } = await cliente

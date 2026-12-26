@@ -19,6 +19,7 @@ import {
   type ModoNavegacion,
 } from "./navegacion-modo";
 import type { TipoTransicion } from "@/lib/navegacion/destino";
+import { casilla } from "@/lib/navegacion/pestana";
 
 /**
  * Transiciones de navegación. Regla (docs/estado/reportes/f1-navegacion-webkit.md): NADA en el
@@ -106,19 +107,12 @@ function silenciarSaltos(t: TransicionDeVista | undefined) {
 }
 
 function leerCapturaLenta(): boolean {
-  try {
-    return window.localStorage.getItem(CLAVE_CAPTURA_LENTA) === "1";
-  } catch {
-    return false;
-  }
+  return casilla(CLAVE_CAPTURA_LENTA).leer() === "1";
 }
 
 function recordarCapturaLenta() {
-  try {
-    window.localStorage.setItem(CLAVE_CAPTURA_LENTA, "1");
-  } catch {
-    // Sin almacenamiento (ventana privada): se decide de nuevo en cada carga.
-  }
+  // Sin almacenamiento (ventana privada): se decide de nuevo en cada carga.
+  casilla(CLAVE_CAPTURA_LENTA).poner("1");
 }
 
 function modoActual(): ModoNavegacion {

@@ -1,6 +1,5 @@
 "use client";
 
-import { unstable_rethrow } from "next/navigation";
 import { useEffect, useMemo, useState, useTransition, type ReactNode } from "react";
 import {
   Alerta,
@@ -39,7 +38,7 @@ import {
   cerrarEquiposColegiada,
   quitarEsperaColegiada,
 } from "@/lib/servidor/colegiada";
-import { salirJefe } from "@/lib/servidor/jefatura";
+import { salirDeLaCuenta } from "@/app/(personal)/_acceso/salir-de-la-cuenta";
 import { CambiarTelefono } from "../_acceso/CambiarTelefono";
 import { ImprimirHojaCodigos, type TiraCodigo } from "../_acceso/HojaCodigos";
 import { MandarCodigo } from "../_acceso/MandarCodigo";
@@ -228,11 +227,9 @@ export function Moderacion({
   const salir = () =>
     iniciar(async () => {
       setError(null);
-      await salirJefe().catch((e: unknown) => {
-        // Salir bien llega como una redirección: esa sigue su camino.
-        unstable_rethrow(e);
-        siFallaLaAccion(() => setError(noSabemosSi("se cerró tu sesión")))(e);
-      });
+      await salirDeLaCuenta().catch(
+        siFallaLaAccion(() => setError(noSabemosSi("se cerró tu sesión"))),
+      );
     });
 
   const botonAgregar = (

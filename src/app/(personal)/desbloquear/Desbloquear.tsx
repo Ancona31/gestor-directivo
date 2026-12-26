@@ -26,6 +26,7 @@ import { FlujoCrearPin } from "../_acceso/FlujoCrearPin";
 import { usarPasskey } from "@/lib/acceso/passkey-cliente";
 import { SESION_SIN_HUELLA } from "@/lib/acceso/mensajes-passkey";
 import { noHuboRespuesta } from "@/lib/navegacion/acciones";
+import { porEntrar } from "@/lib/navegacion/pestana";
 import { soloSeVioElDesbloqueo } from "../_piso/barra-sigue";
 
 type Modo = "passkey" | "pin" | "piso" | "sin_proteccion";
@@ -50,6 +51,15 @@ export function Desbloquear(props: PropsDesbloquear) {
   const [vez, setVez] = useState(0);
   useLayoutEffect(() => () => setVez((v) => v + 1), []);
   return <EstaVez key={vez} {...props} />;
+}
+
+/** Entra quien puso su PIN: si no es quien estaba, lo que dejó la otra persona se borra. */
+async function enElPiso(ref: string, pin: string): Promise<RespuestaPin> {
+  const entro = porEntrar();
+  const r = await desbloquearPiso(ref, pin).catch(noHuboRespuesta);
+  // Con una falla pudo haber entrado: no se dice que no.
+  if (r.resultado !== "error") entro(r.pestana ?? null);
+  return r;
 }
 
 /**
@@ -109,9 +119,9 @@ function EstaVez({
     setError(null);
     iniciar(async () => {
       try {
-        const r: RespuestaPin =
+        const r =
           modo === "piso" && persona
-            ? await desbloquearPiso(persona.ref, valor).catch(noHuboRespuesta)
+            ? await enElPiso(persona.ref, valor)
             : await desbloquearConPin(valor).catch(noHuboRespuesta);
         if (r.resultado === "ok") return seguir();
         setPin("");

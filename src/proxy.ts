@@ -17,10 +17,13 @@ import {
 } from "@/lib/acceso/canje";
 import { PAGINA_SIN_COMPROBAR, TEXTO_SIN_COMPROBAR } from "@/lib/acceso/sin-comprobar";
 import { COOKIE_HOSPITAL, esRutaSinRastro } from "@/lib/acceso/rutas-acceso";
+import { porSinSesion } from "@/lib/acceso/sin-sesion";
 import { destinoDeLaColegiada, esRutaColegiada, RUTA_COLEGIADA } from "@/lib/acceso/colegiada";
 import { esRutaProgramacionPublica } from "@/lib/dominio/quirofano/acta-colegiada";
 import { destinoDelProveedor, esRutaProveedor } from "@/lib/acceso/proveedor";
 import { clienteConCookies, type CookieAEscribir } from "@/lib/datos/cookies";
+import { COOKIE_PERSONA, OPCIONES_COOKIE_PERSONA, SIN_NOMBRE } from "@/lib/navegacion/pestana";
+import { resumenDePersona } from "@/lib/servidor/persona-pestana";
 import { demostracionesDisponibles, esRutaDeDemostracion } from "@/lib/demostraciones";
 import { RUTA_PRIMER_ARRANQUE, RUTA_RECUPERAR_JEFE } from "@/lib/acceso/reglas-primer-arranque";
 import {
@@ -33,6 +36,7 @@ import {
   jefeVigente,
   pasoDeCuenta,
   usoSegundoFactor,
+  type EstadoDispositivo,
 } from "@/lib/datos/sesion";
 import {
   COOKIE_APARIENCIA,
@@ -167,9 +171,12 @@ async function decidir(request: NextRequest): Promise<NextResponse> {
     fuera.headers.set("Cache-Control", "private, no-store");
     return fuera;
   };
-  /** Pantalla con sesión usable que se va a mostrar: sesión renovada y apariencia al día. */
-  const listo = async (fuera: NextResponse) =>
-    conSesion(await conApariencia(request, cliente, fuera));
+  /**
+   * Pantalla con sesión usable que se va a mostrar: sesión renovada, apariencia al día y de quién es
+   * la pestaña (`dispositivo` o el id de la persona de la cuenta).
+   */
+  const listo = async (fuera: NextResponse, quien: EstadoDispositivo | string) =>
+    conSesion(conPersona(request, await conApariencia(request, cliente, fuera), quien));
 
   // Acciones del servidor (POST con la cabecera Next-Action): NUNCA se redirigen. El navegador
   // sigue la redirección y la acción recibe la página de destino en vez de su respuesta: la
@@ -224,14 +231,16 @@ async function decidir(request: NextRequest): Promise<NextResponse> {
     const jefe = await leer(jefeVigente(cliente));
     if (jefe) {
       await marcarUsoJefe();
-      return listo(respuesta);
+      return listo(respuesta, jefe.id);
     }
     const cuenta = await leer(estadoCuenta(cliente));
     const paso = cuenta ? pasoDeCuenta(cuenta) : null;
     // Colegiada (0810): el moderador sin jefatura no tiene jefatura; a su pantalla.
     if (cuenta?.grupo === "moderador" && !paso)
       return conSesion(redirigir(request, RUTA_COLEGIADA));
-    const fuera = redirigir(request, `${paso ?? RUTA_ENTRAR_JEFE}?siguiente=${aqui}`);
+    const entrada = `${paso ?? RUTA_ENTRAR_JEFE}?siguiente=${aqui}`;
+    const sinNadie = !cuenta && !(await cliente.auth.getClaims()).data?.claims;
+    const fuera = redirigir(request, sinNadie ? porSinSesion(entrada) : entrada);
     // Una cuenta con contraseña (aún sin segundo factor) sí conserva su sesión renovada.
     return cuenta ? conSesion(fuera) : sinTocarSesion(fuera);
   }
@@ -276,7 +285,7 @@ async function decidir(request: NextRequest): Promise<NextResponse> {
   if (dispositivo?.ambito === "colegiada" && dispositivo.estado !== "cerrada") {
     if (esAccion) return conSesion(respuesta);
     const destino = destinoDeLaColegiada(ruta, dispositivo);
-    return destino ? conSesion(redirigir(request, destino)) : listo(respuesta);
+    return destino ? conSesion(redirigir(request, destino)) : listo(respuesta, dispositivo);
   }
   // ── Proveedor de material (0819; plan técnico de Acceso §9.2): bloque aislado ──────────────────
   // Una sesión de proveedor (ámbito 'proveedor') solo abre /proveedor, /mi-acceso, /bienvenida (su
@@ -286,7 +295,7 @@ async function decidir(request: NextRequest): Promise<NextResponse> {
   if (dispositivo?.ambito === "proveedor" && dispositivo.estado !== "cerrada") {
     if (esAccion) return conSesion(respuesta);
     const destino = destinoDelProveedor(ruta, dispositivo);
-    return destino ? conSesion(redirigir(request, destino)) : listo(respuesta);
+    return destino ? conSesion(redirigir(request, destino)) : listo(respuesta, dispositivo);
   }
   if (esRutaProveedor(ruta) && !esAccion) {
     if (dispositivo && dispositivo.estado !== "cerrada")
@@ -302,7 +311,7 @@ async function decidir(request: NextRequest): Promise<NextResponse> {
         redirigir(request, paso ? `${paso}?siguiente=${encodeURIComponent(suya)}` : suya),
       );
     }
-    return sinTocarSesion(redirigir(request, RUTA_SIN_ACCESO));
+    return sinTocarSesion(redirigir(request, porSinSesion(RUTA_SIN_ACCESO)));
   }
   if (!dispositivo && !esAccion && esRutaColegiada(ruta)) {
     const jefe = await leer(jefeVigente(cliente));
@@ -311,14 +320,15 @@ async function decidir(request: NextRequest): Promise<NextResponse> {
       const paso = pasoDeCuenta(cuenta);
       if (paso) return conSesion(redirigir(request, `${paso}?siguiente=${aqui}`));
       await marcarUsoJefe();
-      return listo(respuesta);
+      return listo(respuesta, cuenta.personaId);
     }
   }
   if (!dispositivo && !rutaDeAcceso(ruta)) {
     // El jefe con su cuenta también usa las pantallas del personal (censo).
-    if (await leer(jefeVigente(cliente))) {
+    const jefe = await leer(jefeVigente(cliente));
+    if (jefe) {
       if (!esAccion) await marcarUsoJefe();
-      return listo(respuesta);
+      return listo(respuesta, jefe.id);
     }
     // Su cuenta con contraseña cuya confirmación venció (12 h sin uso o el tope de 7 días): a
     // confirmar y de vuelta aquí, como en la jefatura (antes caía en «sin acceso», que habla del
@@ -340,13 +350,13 @@ async function decidir(request: NextRequest): Promise<NextResponse> {
     // Revocada, vencida, reemplazada al reabrir el enlace o inexistente. NO se borran las cookies:
     // si esta petición es una precarga tardía con la sesión anterior, borrarlas (o reescribirlas)
     // pisaría la sesión nueva que el navegador ya tiene. Las cookies viejas no sirven de nada.
-    return sinTocarSesion(redirigir(request, RUTA_SIN_ACCESO));
+    return sinTocarSesion(redirigir(request, porSinSesion(RUTA_SIN_ACCESO)));
   }
   const conNombre = dispositivo.ambito === "personal" || dispositivo.ambito === "quirofano";
   if (conNombre && (dispositivo.estado === "bloqueada" || dispositivo.estado === "requiere_pin")) {
     // Bloqueado de verdad en la base (o, tras 30 días sin entrar, solo con su PIN: 0803): solo la
     // pantalla de desbloqueo.
-    if (ruta === RUTA_DESBLOQUEAR) return listo(respuesta);
+    if (ruta === RUTA_DESBLOQUEAR) return listo(respuesta, dispositivo);
     return conSesion(
       redirigir(request, `${RUTA_DESBLOQUEAR}?siguiente=${encodeURIComponent(ruta)}`),
     );
@@ -354,7 +364,7 @@ async function decidir(request: NextRequest): Promise<NextResponse> {
   if (dispositivo.porPersona && !dispositivo.tienePin6) {
     // Acceso nuevo (0803–0811) sin PIN de 6 todavía (primer ingreso con el código de su hoja, o
     // su PIN se apagó): primero lo crea.
-    if (ruta === RUTA_BIENVENIDA) return listo(respuesta);
+    if (ruta === RUTA_BIENVENIDA) return listo(respuesta, dispositivo);
     return conSesion(redirigir(request, RUTA_BIENVENIDA));
   }
   // ── Acceso, foto y transición (0808, 0809) ──
@@ -371,7 +381,7 @@ async function decidir(request: NextRequest): Promise<NextResponse> {
   // El teléfono que abrió su enlace de antes crea ahí su PIN (antes que /proteger); la página
   // decide si le toca y, si no, lo manda a su pantalla.
   if (ruta === RUTA_BIENVENIDA && dispositivo.nombreFijo && !dispositivo.compartida)
-    return listo(respuesta);
+    return listo(respuesta, dispositivo);
   // ── Fin del bloque de foto y transición ──
   if (
     dispositivo.nombreFijo &&
@@ -383,7 +393,7 @@ async function decidir(request: NextRequest): Promise<NextResponse> {
     // Dispositivo personal recién dado de alta: primero su huella, cara o PIN.
     return conSesion(redirigir(request, RUTA_PROTEGER));
   }
-  return listo(respuesta);
+  return listo(respuesta, dispositivo);
 }
 
 /**
@@ -414,6 +424,27 @@ async function conApariencia(
   if (!actual || serializarApariencia(leerApariencia(actual)) !== valor) {
     fuera.cookies.set(COOKIE_APARIENCIA, valor, OPCIONES_COOKIE_APARIENCIA);
   }
+  return fuera;
+}
+
+/**
+ * De quién es la pestaña (lib/navegacion/pestana.ts), con lo que ya se leyó. La computadora del piso
+ * no dice aquí quién la abrió: lo anota el PIN, y no se le pisa. Una precarga pudo salir antes de que
+ * cambiara la persona: no lo dice.
+ */
+function conPersona(
+  request: NextRequest,
+  fuera: NextResponse,
+  quien: EstadoDispositivo | string,
+): NextResponse {
+  if (request.headers.has("next-router-prefetch")) return fuera;
+  const actual = request.cookies.get(COOKIE_PERSONA)?.value;
+  const id = typeof quien === "string" ? quien : quien.personaId;
+  if (!id && actual && typeof quien !== "string" && quien.compartida) return fuera;
+  const valor = id ? resumenDePersona(id) : SIN_NOMBRE;
+  // En cada carga de página se renueva su plazo.
+  if (esDocumento(request) || actual !== valor)
+    fuera.cookies.set(COOKIE_PERSONA, valor, OPCIONES_COOKIE_PERSONA);
   return fuera;
 }
 

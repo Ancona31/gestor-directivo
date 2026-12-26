@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
 import { clasesBoton, Esqueleto, IconoRecuadro, MarcaAutoria, Tarjeta } from "@/componentes/ui";
+import { PestanaSinSesion } from "@/app/CuidaPestana";
 import { FormularioEntrar } from "./FormularioEntrar";
 
 export const metadata: Metadata = {
@@ -43,6 +44,7 @@ export default function Entrar() {
           </Link>
         </div>
       </main>
+      <PestanaSinSesion />
       <MarcaAutoria lugar="entrada" />
     </div>
   );

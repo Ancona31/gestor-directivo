@@ -48,6 +48,9 @@ vi.mock("@/lib/servidor/primer-arranque-disponible", () => ({
 }));
 
 const { proxy } = await import("./proxy");
+const { COOKIE_PERSONA, SIN_NOMBRE } = await import("@/lib/navegacion/pestana");
+/** Sin ninguna sesión: la dirección lo dice para que la pestaña se vacíe. */
+const SIN_SESION = "/sin-acceso?sin-sesion=1";
 
 function proveedor(cambios: Partial<EstadoDispositivo> = {}): EstadoDispositivo {
   return {
@@ -131,13 +134,14 @@ describe("proxy: nadie más entra a /proveedor (0819)", () => {
     expect(await abrir("/proveedor")).toBe("/jefatura");
     base.jefe = null;
     base.cuenta = {
+      personaId: "m",
       grupo: "moderador",
       requiereSegundoFactor: false,
       verificada: true,
     } as unknown as EstadoCuenta;
     expect(await abrir("/proveedor")).toBe("/colegiada");
     base.cuenta = null;
-    expect(await abrir("/proveedor")).toBe("/sin-acceso");
+    expect(await abrir("/proveedor")).toBe(SIN_SESION);
   });
 });
 
@@ -179,6 +183,7 @@ function pedir(ruta: string, clase: Clase = "documento") {
 
 const cuentaDe = (grupo: string) =>
   ({
+    personaId: "c",
     grupo,
     titular: grupo === "jefe",
     requiereSegundoFactor: false,
@@ -332,9 +337,9 @@ describe("proxy: «no hay sesión» no es «no pude leerla»", () => {
   });
 
   it("sin sesión de verdad, como siempre: a /sin-acceso o a la entrada del jefe", async () => {
-    expect(await abrir("/hoy")).toBe("/sin-acceso");
-    expect(await abrir("/desbloquear")).toBe("/sin-acceso");
-    expect(await abrir("/jefatura")).toBe("/entrar?siguiente=%2Fjefatura");
+    expect(await abrir("/hoy")).toBe(SIN_SESION);
+    expect(await abrir("/desbloquear")).toBe(SIN_SESION);
+    expect(await abrir("/jefatura")).toBe("/entrar?siguiente=%2Fjefatura&sin-sesion=1");
     expect((await pedir("/hoy", "accion")).headers.get("x-middleware-next")).toBe("1");
   });
 
@@ -347,5 +352,63 @@ describe("proxy: «no hay sesión» no es «no pude leerla»", () => {
         expect(r.headers.get("x-middleware-next")).toBe("1");
       }
     }
+  });
+});
+
+describe("proxy: de quién es la pestaña", () => {
+  /** Lo que la respuesta anota, o undefined si no toca la cookie. */
+  async function anota(ruta: string, cabeceras: Record<string, string> = {}, traia?: string) {
+    const r = await proxy(
+      new NextRequest(`http://localhost:3100${ruta}`, {
+        headers: {
+          accept: "text/html",
+          host: "localhost:3100",
+          ...(traia ? { cookie: `${COOKIE_PERSONA}=${traia}` } : {}),
+          ...cabeceras,
+        },
+      }),
+    );
+    return r.cookies.get(COOKIE_PERSONA)?.value;
+  }
+  const residente = (cambios: Partial<EstadoDispositivo> = {}) =>
+    proveedor({ ambito: "personal", personaId: "ana", ...cambios });
+
+  it("cada persona la suya, sin decir su id, también bloqueada o con su cuenta", async () => {
+    base.dispositivo = residente();
+    const ana = await anota("/hoy");
+    expect(ana).toMatch(/^[\w-]{22}$/);
+    expect(await anota("/censo")).toBe(ana);
+    base.dispositivo = residente({ estado: "bloqueada" });
+    expect(await anota("/desbloquear")).toBe(ana);
+    base.dispositivo = residente({ personaId: "beto" });
+    expect(await anota("/hoy")).not.toBe(ana);
+    base.dispositivo = null;
+    base.jefe = { id: "ana" };
+    expect(await anota("/jefatura")).toBe(ana);
+    expect(await anota("/hoy")).toBe(ana);
+  });
+
+  it("al navegar sin recargar, solo si cambió; una precarga nunca la toca", async () => {
+    base.dispositivo = residente();
+    const ana = (await anota("/hoy"))!;
+    expect(await anota("/hoy", { rsc: "1" }, ana)).toBeUndefined();
+    expect(await anota("/hoy", { rsc: "1" }, "otra")).toBe(ana);
+    expect(await anota("/hoy", { rsc: "1", "next-router-prefetch": "1" }, "otra")).toBeUndefined();
+  });
+
+  it("la computadora del piso no pisa lo que anotó el PIN", async () => {
+    base.dispositivo = residente({ compartida: true, nombreFijo: false, personaId: null });
+    expect(await anota("/hoy", {}, "ana")).toBeUndefined();
+    expect(await anota("/hoy")).toBe(SIN_NOMBRE);
+    base.dispositivo = residente({ nombreFijo: false, personaId: null });
+    expect(await anota("/hoy", {}, "ana")).toBe(SIN_NOMBRE);
+  });
+
+  it("solo quien no trae sesión llega a la entrada con el aviso de vaciar", async () => {
+    expect(await abrir("/jefatura")).toMatch(/sin-sesion=1$/);
+    base.dispositivo = residente({ estado: "cerrada" });
+    expect(await abrir("/hoy")).toBe(SIN_SESION);
+    base.dispositivo = residente({ estado: "bloqueada" });
+    expect(await abrir("/hoy")).toBe("/desbloquear?siguiente=%2Fhoy");
   });
 });

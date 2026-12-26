@@ -2,7 +2,7 @@
 
 import { useTransition } from "react";
 import { FilaLista, Lista } from "@/componentes/ui";
-import { salirJefe } from "@/lib/servidor/jefatura";
+import { salirDeLaCuenta } from "@/app/(personal)/_acceso/salir-de-la-cuenta";
 import { guardarAccion } from "@/lib/navegacion/acciones";
 
 /** Cierra la sesión del jefe en este navegador. */
@@ -20,7 +20,7 @@ export function Salir() {
             iniciar,
             {
               nombre: "Cerrar sesión",
-              accion: salirJefe,
+              accion: salirDeLaCuenta,
               args: () => [],
               repetible: true,
               sinValor: true,

@@ -14,7 +14,7 @@ import {
   type IntentoPin,
   type MotivoSinPin,
 } from "@/lib/acceso/pin-jefe";
-import { salirJefe } from "@/lib/servidor/jefatura";
+import { salirDeLaCuenta } from "@/app/(personal)/_acceso/salir-de-la-cuenta";
 import { opcionesVerificacionCuenta, verificarCuenta } from "@/lib/servidor/passkeys";
 import {
   definirPinJefe,
@@ -116,7 +116,7 @@ export function MiPin({
                     iniciar,
                     {
                       nombre: "Cerrar sesión",
-                      accion: salirJefe,
+                      accion: salirDeLaCuenta,
                       args: () => [],
                       repetible: true,
                       sinValor: true,
