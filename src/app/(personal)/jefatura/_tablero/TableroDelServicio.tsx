@@ -152,8 +152,8 @@ function Cifras({ d }: { d: Omit<DatosTableroServicio, "huellaEnVivo"> }) {
         naranja={Boolean(cx?.suspendidas)}
         detalle={
           !cx
-            ? "Quirófano sin configurar"
-            : cx.total
+            ? "No se pudo leer"
+            : cx.total || cx.suspendidas
               ? [
                   cx.realizadas
                     ? plural(cx.realizadas, "realizada", "realizadas")

@@ -17,7 +17,13 @@ import { fechaEnZona, paredEnZona } from "../fechas";
 import { ahoraDelServidor } from "../reloj";
 import { diasHasta, sumarDias } from "./alta";
 import { ETIQUETA_EGRESO, ETIQUETA_MEDIO_EGRESO, textoPendiente, ETIQUETA_VIA } from "./etiquetas";
-import type { MotivoDetencion, FilaCenso, SeccionEntrega } from "./fila";
+import type {
+  CirugiaAparte,
+  CirugiaDeLaEntrega,
+  FilaCenso,
+  MotivoDetencion,
+  SeccionEntrega,
+} from "./fila";
 import { type SalidaDeUnidad, horaCorta, queYDonde, fueraSinCama } from "./fuera";
 import { formatoDiagnostico, formatoProcedimiento } from "./diagnostico";
 import { avisosDelIngreso, faltanDelIngreso } from "./por-completar";
@@ -656,14 +662,8 @@ export function camaElegida(a: Respuestas): string | null {
 type FilaEntrega = FilaCenso & {
   salidas_guardia?: SalidaDeUnidad[];
   laboratorios_guardia?: { nombre: string; valor: string; unidad: string | null }[];
-  cirugia_guardia?: {
-    procedimiento: string | null;
-    procedimiento_cie9?: string | null;
-    fue_la_planeada: boolean | null;
-    sangrado_ml: number | null;
-    paciente_estable: boolean | null;
-    cirujano: string | null;
-  };
+  cirugias_guardia?: CirugiaDeLaEntrega[];
+  cirugia_guardia?: CirugiaDeLaEntrega;
   /** Sección «graves» (0330): las otras secciones donde estaría. */
   tambien?: SeccionEntrega[];
   /** Ya egresó (0969): sigue en la entrega de su guardia. */
@@ -822,21 +822,11 @@ export function parrafosEntrega(
     else if (f.requiere_protocolo === false) p.push("No requiere protocolo prequirúrgico.");
     if (otros.length) p.push(`Pendiente: ${otros.join(", ")}.`);
   } else if (seccion === "posoperados") {
-    const c = f.cirugia_guardia;
-    // El procedimiento con su código (1137), como el diagnóstico.
-    const proc = c?.procedimiento
-      ? formatoProcedimiento({ cie9: c.procedimiento_cie9, texto: c.procedimiento })
-      : f.cirugia?.procedimiento
-        ? formatoProcedimiento({
-            cie9: f.cirugia.procedimiento_cie9,
-            texto: f.cirugia.procedimiento,
-          })
-        : "cirugía";
-    p.push(`Se operó ayer: ${minusculaInicial(proc)}${c?.cirujano ? ` (${c.cirujano})` : ""}.`);
-    const sangro = c?.sangrado_ml ?? f.cirugia?.sangrado_ml;
-    p.push(
-      `${c?.paciente_estable === false ? "Salió inestable" : "Sin complicaciones"}${sangro !== null && sangro !== undefined ? `; sangró ${sangro} ml` : ""}.`,
-    );
+    // Todas las de la guardia, en orden de entrada (Ángel, 26 dic; 1371): cada una con lo suyo. Sin
+    // ninguna, ingresó ya operado y su cirugía no está registrada: lo que diga el censo.
+    const cirugias = f.cirugias_guardia ?? (f.cirugia_guardia ? [f.cirugia_guardia] : []);
+    if (!cirugias.length) p.push(...parrafosCirugia(null, f.cirugia, reloj));
+    for (const c of cirugias) p.push(...parrafosCirugia(c, f.cirugia, reloj));
     const s = f.cirugia?.salida;
     if (s || !egreso)
       p.push(
@@ -905,6 +895,72 @@ export function parrafosEntrega(
   return p;
 }
 
+/** «ayer a las 14:20 en la sala 3»: cuándo entró y dónde. "" si no se sabe. */
+function cuandoYDonde(c: CirugiaDeLaEntrega, { ahora, zona }: RelojEntrega): string {
+  const en = c.entrada_quirofano;
+  const ayer = en && sumarDias(fechaEnZona(new Date(en), zona), 1) === fechaEnZona(ahora, zona);
+  return [
+    en ? (ayer ? `ayer a las ${hora(en, zona)}` : cuando(en, ahora, zona)) : null,
+    c.sala ? `en ${/sala|quir/i.test(c.sala) ? "" : "la sala "}${c.sala}` : null,
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
+/** Cómo salió: «Sin complicaciones; sangró 50 ml», la complicación escrita, o que sigue sin cierre. */
+function comoSalio(c: CirugiaDeLaEntrega | null, sangro: number | null | undefined): string {
+  if (c?.sin_cerrar) return "Falta registrar cómo terminó";
+  const partes = [
+    c?.paciente_estable === false ? "salió inestable" : null,
+    c?.complicaciones
+      ? `con complicaciones${c.complicaciones_texto ? `: ${minusculaInicial(c.complicaciones_texto.trim().replace(/\.$/, ""))}` : ""}`
+      : null,
+  ].filter((x) => x !== null);
+  if (!partes.length) partes.push("sin complicaciones");
+  if (sangro !== null && sangro !== undefined) partes.push(`sangró ${sangro} ml`);
+  const t = partes.join("; ");
+  return t[0].toUpperCase() + t.slice(1);
+}
+
+/** Una cirugía en la tarjeta de su paciente: cuándo, dónde, cuál, quién y cómo salió. */
+function parrafosCirugia(
+  c: CirugiaDeLaEntrega | null,
+  delCenso: FilaCenso["cirugia"],
+  reloj: RelojEntrega,
+): string[] {
+  // El procedimiento con su código (1137), como el diagnóstico.
+  const proc = c?.procedimiento
+    ? formatoProcedimiento({ cie9: c.procedimiento_cie9, texto: c.procedimiento })
+    : delCenso?.procedimiento
+      ? formatoProcedimiento({ cie9: delCenso.procedimiento_cie9, texto: delCenso.procedimiento })
+      : "cirugía";
+  return [
+    `${c?.sin_cerrar ? "Entró a quirófano" : "Se operó"} ${(c && cuandoYDonde(c, reloj)) || "ayer"}: ${minusculaInicial(proc)}${c?.cirujano ? ` (${c.cirujano})` : ""}.`,
+    // Una cirugía dice su sangrado, nunca el de otra del mismo paciente.
+    `${comoSalio(c, c ? c.sangrado_ml : delCenso?.sangrado_ml)}.`,
+  ];
+}
+
+/** El renglón de una cirugía que no va en una tarjeta (1371): qué se operó y su detalle. */
+export function renglonCirugiaAparte(
+  c: CirugiaAparte,
+  reloj: RelojEntrega,
+): { procedimiento: string; detalle: string } {
+  const cuandoFue = cuandoYDonde(c, reloj);
+  return {
+    procedimiento: c.procedimiento
+      ? formatoProcedimiento({ cie9: c.procedimiento_cie9, texto: c.procedimiento })
+      : "Cirugía",
+    detalle: [
+      cuandoFue && cuandoFue[0].toUpperCase() + cuandoFue.slice(1),
+      c.cirujano,
+      comoSalio(c, c.sangrado_ml),
+    ]
+      .filter(Boolean)
+      .join(" · "),
+  };
+}
+
 /**
  * Un grave (0330): sale una sola vez, en «Graves». Lo de cada sección donde también estaría
  * (ingreso, cirugía de la guardia, alta…), sin repetir renglones; si no cae en ninguna, su
@@ -931,14 +987,18 @@ function parrafosGrave(f: FilaEntrega, reloj: RelojEntrega): string[] {
   }
   const dx = diagnosticoDe(f).toLowerCase();
   const vistos = new Set(p);
-  for (const s of tambien)
+  for (const s of tambien) {
+    // Contra lo que ya dijeron las otras secciones: dos cirugías que salieron igual se dicen las dos.
+    const deEsta: string[] = [];
     for (const t of parrafosEntrega(f, s, reloj).slice(1)) {
       // El diagnóstico solo, si otro renglón ya lo dijo (p. ej. «Ingresó … con S72.3 - …»).
       const soloDx = t.toLowerCase() === `${dx}.`;
       if (vistos.has(t) || (soloDx && p.some((x) => x.toLowerCase().includes(dx)))) continue;
-      vistos.add(t);
+      deEsta.push(t);
       p.push(t);
     }
+    deEsta.forEach((t) => vistos.add(t));
+  }
   return p;
 }
 

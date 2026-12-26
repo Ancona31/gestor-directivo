@@ -163,6 +163,7 @@ export function resumenPiso(e: EntradaPiso): ResumenSeccion {
 
 export type ClaveAtencion =
   | "entrega"
+  | "por-recibir"
   | "graves"
   | "caderas"
   | "espera"
@@ -177,6 +178,8 @@ export type ClaveAtencion =
 export interface EntradaAtencion {
   /** «Toca entregar la guardia» (a quien le toca cerrarla, en la ventana); vencida = ya pasó el límite. */
   entrega: { vencida: boolean } | null;
+  /** La otra entrega que le hicieron a su guardia, si la tarjeta «Ahora» no la trae ya (1371). */
+  porRecibir?: boolean;
   graves: number;
   caderas: number;
   /** Caderas que pasaron la meta (renglón en rojo). */
@@ -224,6 +227,13 @@ export function renglonesDeAtencion(e: EntradaAtencion): RenglonDeAtencion[] {
       renglones: 1,
       parte: e.entrega.vencida ? "entrega de guardia vencida" : "toca entregar la guardia",
       rojo: e.entrega.vencida,
+    });
+  if (e.porRecibir)
+    r.push({
+      clave: "por-recibir",
+      renglones: 1,
+      parte: "1 entrega por recibir",
+      rojo: false,
     });
   if (e.graves > 0)
     r.push({

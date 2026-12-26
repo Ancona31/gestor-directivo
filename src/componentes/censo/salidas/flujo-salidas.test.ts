@@ -1,3 +1,5 @@
+import { ZONA_HORARIA } from "@/lib/dominio/fechas";
+import { renglonCirugiaAparte } from "@/lib/dominio/censo/salidas";
 import { describe, expect, it } from "vitest";
 import {
   DESPUES,
@@ -513,6 +515,97 @@ describe("clave CIE-10 dentro de una frase (D2)", () => {
     expect(p.join(" ")).not.toContain("probablemente se va");
     const pos = parrafosEntrega(fila, "posoperados");
     expect(pos.join(" ")).not.toContain("Falta marcar su salida");
+  });
+});
+
+describe("todo lo que se operó en la guardia (Ángel, 26 dic; 1371)", () => {
+  type Fila = Parameters<typeof parrafosEntrega>[0];
+  const cirugia = (cambios: object) => ({
+    cirugia_id: "c1",
+    procedimiento: "Lavado de tibia",
+    procedimiento_cie9: null,
+    fue_la_planeada: true,
+    sangrado_ml: 50,
+    paciente_estable: null,
+    cirujano: "Dra. Prueba Uno",
+    entrada_quirofano: "2026-12-25T20:20:00Z",
+    salida_quirofano: "2026-12-25T21:20:00Z",
+    sala: "Sala 3",
+    complicaciones: false,
+    complicaciones_texto: null,
+    sin_cerrar: false,
+    ...cambios,
+  });
+  const fila = (cirugias: object[], mas: object = {}) =>
+    ({
+      paciente: { sexo: "F", edad: 61 },
+      diagnostico: { cie10: "S82.2", descripcion: null, texto: "Fractura de tibia", lado: null },
+      cirugia: { sangrado_ml: 999, procedimiento: "La última del censo", salida: null },
+      cirugias_guardia: cirugias,
+      pendientes: [],
+      ...mas,
+    }) as unknown as Fila;
+  // 06:30 del 26 en el primer hospital; en Tijuana, dos horas menos.
+  const reloj = { ahora: new Date("2026-12-26T12:30:00Z"), zona: ZONA_HORARIA };
+
+  it("dos del mismo paciente: las dos, en orden, cada una con su hora, sala, cirujano y sangrado", () => {
+    const f = fila([
+      cirugia({}),
+      cirugia({
+        cirugia_id: "c2",
+        procedimiento: "Fijación de tibia",
+        cirujano: "Dr. Prueba Dos",
+        entrada_quirofano: "2026-12-26T08:00:00Z",
+        sala: null,
+        sangrado_ml: null,
+        complicaciones: true,
+        complicaciones_texto: "Sangrado del trayecto.",
+      }),
+    ]);
+    const dichas = [
+      "Se operó ayer a las 14:20 en Sala 3: lavado de tibia (Dra. Prueba Uno).",
+      "Sin complicaciones; sangró 50 ml.",
+      "Se operó hoy a las 02:00: fijación de tibia (Dr. Prueba Dos).",
+      "Con complicaciones: sangrado del trayecto.",
+      "Falta marcar su salida.",
+    ];
+    expect(parrafosEntrega(f, "posoperados", reloj).slice(1)).toEqual(dichas);
+    // Con la hora de su hospital.
+    expect(
+      parrafosEntrega(f, "posoperados", { ...reloj, zona: "America/Tijuana" }).join(" "),
+    ).toContain("Se operó hoy a las 00:00: fijación");
+  });
+
+  it("un grave con dos que salieron igual: no se pierde ninguna", () => {
+    const f = fila([cirugia({}), cirugia({ entrada_quirofano: "2026-12-26T08:00:00Z" })], {
+      tambien: ["posoperados"],
+    });
+    const p = parrafosEntrega(f, "graves", reloj);
+    expect(p.filter((t) => t.startsWith("Se operó"))).toHaveLength(2);
+    expect(p.filter((t) => t === "Sin complicaciones; sangró 50 ml.")).toHaveLength(2);
+  });
+
+  it("la urgencia sin cerrar no dice cómo salió", () => {
+    const p = parrafosEntrega(
+      fila([cirugia({ sin_cerrar: true, sangrado_ml: null })]),
+      "posoperados",
+      reloj,
+    );
+    expect(p.slice(1, 3)).toEqual([
+      "Entró a quirófano ayer a las 14:20 en Sala 3: lavado de tibia (Dra. Prueba Uno).",
+      "Falta registrar cómo terminó.",
+    ]);
+  });
+
+  it("la que no va en una tarjeta: su renglón, con la hora de su hospital", () => {
+    const c = { ...cirugia({}), nombre: "Ficticio", cama: null, guardia: null };
+    expect(renglonCirugiaAparte(c, reloj)).toEqual({
+      procedimiento: "Lavado de tibia",
+      detalle: "Ayer a las 14:20 en Sala 3 · Dra. Prueba Uno · Sin complicaciones; sangró 50 ml",
+    });
+    expect(
+      renglonCirugiaAparte({ ...c, entrada_quirofano: "2026-12-24T12:30:00Z" }, reloj).detalle,
+    ).toMatch(/^El 24 dic a las 06:30 en Sala 3/);
   });
 });
 

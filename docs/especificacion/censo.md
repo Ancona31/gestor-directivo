@@ -169,6 +169,19 @@ Una guardia va de 07:00 a 07:00, en la hora de la unidad. Mientras la pasada no 
 - **Pase de hoy:** vistos hoy, de los internados ahora; «pendientes nuevos» son los agregados a mano hoy, sin los anulados.
 - **De este momento, y así se rotulan:** Ocupación, Salidas y Pendientes.
 
+### 13 ter. La entrega enseña todo lo que se operó (Ángel, 26-dic; 1371)
+
+«debe mostrar todo, a final de cuentas es una cirugía. No es como que esté limitado a un paciente. Te tiene que mostrar todo lo que se hizo pues en la guardia.»
+
+- **Un solo conjunto:** el de 13 bis. La entrega toma de ahí lo que ya entró a quirófano: lo realizado y la urgencia sin cerrar. La cuenta sale en la revisión final («Cirugías · 3 operadas») y es la misma de «Cómo va la guardia» y de «Cirugías hoy» del tablero del jefe. La realizada sin ninguna hora no sale en la entrega.
+- **En la tarjeta del paciente**, todas sus cirugías de la guardia, en orden de entrada. Cada una dice cuándo entró, la sala si tuvo, cuál fue, quién operó, si hubo complicaciones (y cuál) y cuánto sangró. Si la urgencia no se ha cerrado, lo dice. La que nunca se ligó a su ingreso sale en la tarjeta de ese paciente.
+- **En la revisión final, sin agregar toques:**
+  - «Operados sin internarse»: con los mismos datos de su cirugía.
+  - «De guardias anteriores»: la que entró antes de las 07:00 y se cerró después de la última entrega; dice de qué guardia es. No cuenta otra vez. Mientras esa guardia no haya entregado y todavía pueda, la enseña ella. Si ya no entregó, o el jefe la dio por entregada, pasa a la siguiente lo que se cerró después de las 07:00.
+- **Ingreso posquirúrgico sin su cirugía registrada:** sale operado en la guardia en que ingresó, aunque se capture cuando el paciente ya entró a otra cirugía.
+- **Las horas** son las del hospital. Los datos del paciente son los de ahora. De una entrega ya cerrada se guarda lo de siempre (cuántos pacientes, cuántos por sección y los pendientes que quedaron) y no cambia.
+- **«Cirugías hoy» del jefe:** las de la guardia en curso, de 07:00 a 07:00. Las suspendidas se dicen aparte y no suman. El calendario de abajo sigue siendo la programación del día.
+
 ## 14. Encabezado y estadística del día
 
 Ingresos, egresos, cirugías realizadas, altas pendientes, estancia prolongada (número y %), ocupación; y lo urgente: cirugías de hoy, cuántas listas y cuántas en riesgo.

@@ -526,6 +526,28 @@ describe("escalera de la tarjeta «Ahora»", () => {
     const r = tarjetaAhora(entrada({ entrega: { ...enVentana, meToca: "recibir" } }));
     expect(r.boton?.texto).toBe("Ver la entrega");
   });
+  it("3 · la tardía de la guardia anterior (1371): no quita «Entregar guardia»; sin nada que entregar, «Recibido»", () => {
+    const otraPorRecibir = {
+      entregaId: "ent-9",
+      titulo: "La Guardia C entregó tarde, a las 05:30",
+      detalle: "Guardia C → Guardia A · guardia del 25 dic 07:00 al 26 dic 07:00",
+    };
+    expect(tarjetaAhora(entrada({ entrega: enVentana, otraPorRecibir })).boton?.texto).toBe(
+      "Entregar guardia",
+    );
+    for (const g of [
+      { ...enVentana, meToca: "recibir" as const },
+      { ...enVentana, meToca: null },
+      { ...enVentana, cerrada: true },
+      null,
+    ])
+      expect(tarjetaAhora(entrada({ entrega: g, otraPorRecibir }))).toMatchObject({
+        escalon: "entrega",
+        titulo: otraPorRecibir.titulo,
+        detalle: otraPorRecibir.detalle,
+        boton: { texto: "Recibido", destino: { tipo: "recibir", entregaId: "ent-9" } },
+      });
+  });
   it("3 · «Recibido» de la guardia que entra cuando la base lo permite (0330), aun fuera de la ventana", () => {
     const porRecibir = { entregaId: "ent1", hora: "07:42" };
     const t = tarjetaAhora(
