@@ -72,7 +72,7 @@ Una conexión por pestaña con uno a tres canales; hoy Quirófano abre dos conex
 ### Al perder el acceso
 - La libreta y los datos revisan la sesión en **cada** pregunta. Sin permiso contestan «sin acceso», la pantalla suelta el cursor y los canales, y pasa a la revisión de sesión que ya existe (`src/lib/navegacion/sesion-cerrada.ts`).
 - Quitar un acceso anota la clase `acceso` con el id de la persona: su pantalla pregunta al momento. La fase 5 decide qué se ve al cerrarse.
-- Realtime revisa el permiso al unirse y al recibir un token nuevo, no en cada aviso (D, [3]). Por eso el aviso nunca lleva nada que no pueda leerse, y nunca autoriza nada.
+- El aviso nunca lleva datos ni autoriza nada: solo dice «pregunta». El permiso se revisa siempre en la pregunta ([3]).
 
 ### Reconexión
 Se pregunta «¿qué cambió desde X?» al conectar, al volver a la pestaña o a la red, al desbloquear y **cada 60 s aunque el canal parezca vivo** (cada 6 s sin canal, como hoy). Si la pregunta falla, se repite; el cursor solo avanza cuando los datos nuevos ya se pintaron.
@@ -95,6 +95,11 @@ Va por `GET /api/cambios` y no por una acción: Next manda las acciones de una e
 | A quien sí | Huella y unas 40 consultas | Una pregunta y la lectura de lo suyo |
 | Entregas de Realtime | Una por aviso y por pantalla conectada | Una por guardado, grupo y pantalla |
 
+**Cuánto puede costar de más cada guardado, y cuándo se detiene.** En una tabla de juguete local, con la máquina ocupada, anotar un renglón sumó unos 0.03 ms de mediana (de 0.054 a 0.077–0.086 ms) y hasta 0.3 ms en 95 de cada 100. No incluye el aviso ni buscar la cirugía, y no es la nube: solo dice que cabe. Por eso se mide de verdad en el PR 1, antes de anotar en todas las tablas:
+- **Qué se mide:** alergias, cama, egreso, mover cirugía y pedido de material, con disparador y sin él. Una persona, y luego 20 guardando a la vez en el mismo servicio.
+- **Límite, por guardado completo en la base:** 5 ms más de mediana, o 10 ms más en 95 de cada 100. Y ninguna espera entre dos guardados distintos.
+- **Si se pasa, se detiene ahí:** el PR 2 no empieza, se corrige el diseño y se vuelve a medir. Al cerrar el 2 y el 3 se repite con el mismo límite.
+
 El límite de Realtime es de 100 mensajes por segundo en el plan gratuito y 2,500 en Pro; al pasarse, desconecta (D, [4]). Con 50 pantallas, dos avisos en el mismo segundo ya llegan a 100. No se sabe qué plan tiene la nube.
 
 ### Alternativas descartadas
@@ -109,7 +114,7 @@ El número de cada migración lo da el PM al unir. Los PR 5 y 6 esperan a que se
 
 | # | PR | Migración | Archivos | Prueba |
 |---|---|---|---|---|
-| 1 | Libreta y pregunta | Sí | `privado.registro_cambios`, su época y límite, `app.cambios_desde(cursor)`, limpieza, freno. Sin disparadores todavía | Dos conexiones que confirman al revés, y también con punto de regreso; cursor viejo, inventado y de otra época |
+| 1 | Libreta, pregunta y medición | Sí | `privado.registro_cambios`, su época y límite, `app.cambios_desde(cursor)`, limpieza, freno. Sin disparadores todavía | Dos conexiones que confirman al revés, y también con punto de regreso; cursor viejo, inventado y de otra época. **Medir el costo** con un disparador de ensayo que solo existe en la prueba: si pasa el límite de la sección 2, no sigue |
 | 2 | Anotar cada cambio | Sí | `app.anotar_cambio()` y un disparador en cada tabla, con su clase. Incluye borrar y cambiar de servicio o de día (anota lo de antes y lo de ahora) | Toda tabla de `public` anota o declara por qué no; una nueva sin declarar pone el CI en rojo. Guardar, antes y después |
 | 3 | Grupos y avisos | Sí | `app.temas_de_la_sesion()`, política de `realtime.messages`, aviso al confirmar, `lectura_por_cambios` | Cada papel contra los temas de los cuatro servicios, en SQL y con Realtime de verdad |
 | 4 | Cursor en la app | No | `D/cambios.ts`, `src/app/api/cambios/route.ts`, `V/{cursor,desde,conexion}.ts` | Unitarias: aviso repetido, perdido, en desorden y pregunta que falla |
@@ -180,14 +185,19 @@ Retirar los disparadores, canales y huellas de antes es de Base, en la fase 10.
 | Dos refrescos a la vez recargan la página (ya pasó en Quirófano) | Una sola pieza decide cuándo se relee |
 
 ### Para Ángel
-1. **Si le quitas el acceso a alguien que está escribiendo, ¿se le cierra la pantalla en ese momento?** Recomiendo que sí, aunque pierda lo que no había guardado.
-2. **El enlace público de la programación puede tardar hasta 20 segundos en enseñar un cambio. ¿Lo dejamos así?** Recomiendo que sí: hacerlo inmediato obliga a mantener conectado a cualquiera que tenga el enlace, sin que haga falta para operar.
+**Si le quitas el acceso a alguien que está escribiendo, ¿se le cierra la pantalla en ese momento?** Pendiente: la pregunta el PM. Base recomienda que sí, aunque pierda lo que no había guardado. Hasta que conteste, no se construye de ninguna de las dos formas.
+
+**Ya decidido:** el enlace público de la programación puede tardar hasta 20 segundos en enseñar un cambio.
 
 **Decide Base:** un día de retención, 60 s de revisión, 200 cambios y 50 por aviso: se ajustan con la medición. Una libreta para todos, no una por módulo; la clase es una lista corta y cambiarla lleva migración.
 
-**Para el PM:** permiso de Piso y Quirófano para los PR 5, 6 y 7, y que nadie más toque esos archivos mientras tanto. Y qué plan de Supabase tiene la nube, por el límite de mensajes. Si es el gratuito, la prueba de 50 personas en la nube no sirve.
+**Archivos de otros módulos:** los PR 5, 6 y 7 tocan archivos de Piso y Quirófano. A cada dueña se le avisa antes de empezar, y el PR entra cuando ella no tenga abierto otro que los toque.
 
-**Sin comprobar.** Nada se midió ni se construyó. Falta ver el costo real de anotar, el comportamiento en la nube, en teléfonos reales y en Safari, y cuánto dura ahí el token de la sesión. La documentación de Realtime que se leyó no promete que todo aviso llegue ni su orden; el diseño no depende de eso.
+**Pendiente:** qué plan de Supabase tiene la nube, por el límite de mensajes. Si fuera el gratuito, la prueba de 50 personas en la nube no serviría.
+
+**No se empieza** hasta que Rendimiento acepte este plan y estén cerradas las fases 1 y 2.
+
+**Sin comprobar.** Nada se construyó, y solo se midió la tabla de juguete de la sección 2. Falta ver el costo real de anotar, el comportamiento en la nube, en teléfonos reales y en Safari, y cuánto dura ahí el token de la sesión. La documentación de Realtime que se leyó no promete que todo aviso llegue ni su orden; el diseño no depende de eso.
 
 [1]: https://supabase.com/docs/guides/realtime/broadcast
 [2]: https://www.postgresql.org/docs/17/functions-info.html
