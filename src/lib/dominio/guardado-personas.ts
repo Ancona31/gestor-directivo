@@ -1,6 +1,6 @@
 /**
  * Lo que la persona ve al abrir cada dato de una ficha y cómo se escribe en la tarjeta de choque (la regla común está en
- * `guardado.ts`; en la base, 1320 a 1323, 1331 y 1335). Puro.
+ * `guardado.ts`; en la base, 1320 a 1323, 1331 y 1336). Puro.
  */
 import type { Visto } from "@/lib/dominio/guardado";
 import {
@@ -34,7 +34,7 @@ export type CampoPersona = "nombre_completo" | "matricula" | "grado" | "turno" |
 /** El dato que se cambia, como se veía al abrir. */
 export type CampoVisto = Partial<Record<CampoPersona, string | null>>;
 
-/** Si ese dato puede quedar vacío; la regla es la de app.fn_editar_persona (1335). */
+/** Si ese dato puede quedar vacío; la regla es la de app.fn_editar_persona (1336). */
 export function aceptaVacio(campo: CampoPersona, tipo: TipoPersonal): boolean {
   return campo !== "nombre_completo" && !(campo === "matricula" && tipo === "medico_base");
 }

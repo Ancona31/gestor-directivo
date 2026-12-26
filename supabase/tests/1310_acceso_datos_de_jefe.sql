@@ -35,7 +35,7 @@ begin
 exception when others then
   return sqlstate;
 end $$;
--- Lo que hace la app (1335 y 1336): «sí» si cambió, o el SQLSTATE si la base lo negó.
+-- Lo que hace la app (1336 y 1337): «sí» si cambió, o el SQLSTATE si la base lo negó.
 create or replace function pg_temp.cambia(persona text, campo text, valor text) returns text
 language plpgsql as $$
 declare

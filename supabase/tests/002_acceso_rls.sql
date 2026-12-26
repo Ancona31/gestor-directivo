@@ -437,7 +437,7 @@ begin
     where personal_id = '00000000-0000-0000-0000-0000000000e1'$q$) = 1, 'jefe edita su residente';
   assert pg_temp.filas($q$update public.residentes set grado = 'R3'
     where personal_id = '00000000-0000-0000-0000-0000000000e4'$q$) = 0, 'jefe A edita residente B';
-  -- Lo mismo, por la función de la ficha (1335).
+  -- Lo mismo, por la función de la ficha (1336).
   perform app.fn_editar_persona('00000000-0000-0000-0000-0000000000e1', 'nombre_completo', 'Residente Activo A..');
   assert (select nombre_completo from public.personal where id = '00000000-0000-0000-0000-0000000000e1')
        = 'Residente Activo A..', 'jefe edita su personal por la función';
@@ -665,7 +665,7 @@ do $$
 begin
   assert pg_temp.filas($q$update public.personal set activo = true
     where id = '00000000-0000-0000-0000-0000000000c3'$q$) = 1;
-  -- Lo mismo, por las funciones (1336).
+  -- Lo mismo, por las funciones (1337).
   assert app.fn_baja_persona('00000000-0000-0000-0000-0000000000c3') -> 'igual' = 'false', 'con dos jefes se desactiva uno';
   assert app.fn_reactivar_persona('00000000-0000-0000-0000-0000000000c3') -> 'igual' = 'false';
   assert pg_temp.filas($q$update public.personal set activo = false

@@ -1,4 +1,4 @@
--- 1337 · Acceso: por qué estas funciones no necesitan la regla «esto es lo que vi» (docs/propuestas/fase-1-guardados.md
+-- 1338 · Acceso: por qué estas funciones no necesitan la regla «esto es lo que vi» (docs/propuestas/fase-1-guardados.md
 -- §3). Solo comentarios: ninguna cambia. Los lee scripts/verificar-guardados.mjs --bd.
 
 -- Altas en bloque: en fila por servicio.

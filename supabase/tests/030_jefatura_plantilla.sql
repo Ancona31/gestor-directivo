@@ -232,7 +232,7 @@ begin
   assert (select orden_rol from public.medicos_base
            where personal_id = '00000000-0000-0000-0000-000000000102') is null, 'la baja lo saca del rol';
   assert not exists (select from app.rol_del_servicio() where nombre_completo = 'Dr. Prueba 2');
-  -- Por las funciones (1336): contestan el lugar que tenía, y la reactivación se lo regresa si sigue libre.
+  -- Por las funciones (1337): contestan el lugar que tenía, y la reactivación se lo regresa si sigue libre.
   assert app.fn_reactivar_persona('00000000-0000-0000-0000-000000000102', 3::smallint) - 'cambio'
          = '{"igual": false, "lugar": 3}', 'reactivar lo regresa a su lugar';
   assert exists (select from app.rol_del_servicio() where nombre_completo = 'Dr. Prueba 2' and orden_rol = 3);

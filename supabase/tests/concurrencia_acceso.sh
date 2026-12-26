@@ -264,7 +264,7 @@ grep -q 'Enlace no válido' "$TMP/f2_canje.out" && bien "f2: el canje tardío re
 [[ "$(sin_persona_correcta)" == 0 ]] && bien "toda sesión de enlace personal es de su persona y con nombre fijo" || falla "sesiones con persona equivocada"
 
 echo "g) canje del enlace de una persona mientras se le da de baja"
-# Las dos formas de dar de baja: directo en la tabla y por su función (1336).
+# Las dos formas de dar de baja: directo en la tabla y por su función (1337).
 for VIA in directo función; do
 BAJA="update public.personal set activo = false where id = '$R2'"; EQUIPOS=("${D[6]}" "${D[7]}")
 [[ "$VIA" == directo ]] || { BAJA="select app.fn_baja_persona('$R2')"; EQUIPOS=("${D[40]}" "${D[41]}"); }

@@ -1,4 +1,4 @@
--- 1336 · Dar de baja y reactivar en un solo paso: el lugar del rol va y vuelve, si está ocupado entra al final, lo que ya
+-- 1337 · Dar de baja y reactivar en un solo paso: el lugar del rol va y vuelve, si está ocupado entra al final, lo que ya
 -- está así no se escribe, un error no deja nada a medias y repetir con la misma clave contesta lo mismo. Titular y
 -- suplente vigente; a un jefe, solo un titular, y el servicio no se queda sin jefe. Ni la vecina ni otro
 -- servicio del mismo hospital ven ni tocan.

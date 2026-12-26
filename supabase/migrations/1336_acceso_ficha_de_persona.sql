@@ -1,4 +1,4 @@
--- 1335 · Acceso: cambiar un dato de la ficha (nombre, Telegram, matrícula, turno o grado) sigue la regla «esto es lo que
+-- 1336 · Acceso: cambiar un dato de la ficha (nombre, Telegram, matrícula, turno o grado) sigue la regla «esto es lo que
 -- vi». Origen: docs/propuestas/fase-1-guardados.md §3. Sustituye la escritura directa de 0250.
 --
 -- app.fn_editar_persona cambia un solo dato y compara solo ese: lo que otra persona haya cambiado en lo demás no estorba.
@@ -14,7 +14,7 @@
 -- datos de un jefe, solo un titular.
 -- Varias unidades: la unidad y el servicio salen de la sesión.
 
--- La persona, apartada, si quien guarda puede cambiarla. La usan también la baja y reactivar (1336).
+-- La persona, apartada, si quien guarda puede cambiarla. La usan también la baja y reactivar (1337).
 create function app.persona_de_la_jefatura(j public.personal, p_persona uuid) returns public.personal
 language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
 declare

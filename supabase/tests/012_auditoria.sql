@@ -241,7 +241,7 @@ select app.declarar_personal('00000000-0000-0000-0000-0000000000c1');
 -- El jefe no tiene sesión de dispositivo: solo le quedan las cabeceras genéricas
 select pg_temp.como('00000000-0000-0000-0000-0000000000f1');
 select set_config('request.headers', '{"user-agent": "Navegador del jefe", "x-forwarded-for": "192.0.2.44"}', true);
--- Por la función de la ficha (1335) queda igual que directo.
+-- Por la función de la ficha (1336) queda igual que directo.
 select app.fn_editar_persona('00000000-0000-0000-0000-0000000000e1', 'nombre_completo', 'Residente Uno A Vesp');
 select set_config('request.headers', '', true);
 reset role;

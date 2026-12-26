@@ -1,4 +1,4 @@
--- 1335 · Un dato de la ficha con la regla común. Encendida: choca solo el mismo dato, con quién y cuándo; lo que otra
+-- 1336 · Un dato de la ficha con la regla común. Encendida: choca solo el mismo dato, con quién y cuándo; lo que otra
 -- persona cambió en otro dato no estorba; «Deshacer» respeta lo de otra persona y la clave no guarda dos veces. Apagada:
 -- tampoco se pisa el mismo dato ni se rechaza por otro. Titular y suplente vigente, sí; los datos de un jefe, solo el
 -- titular; nadie más, y ni la vecina ni otro servicio del mismo hospital ven ni tocan.
