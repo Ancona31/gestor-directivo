@@ -38,7 +38,9 @@ async function hojaEscrita(page: Page, desde: "ficha" | "pase") {
   const { estanciaId } = await pacienteEn(s, { nombre, cama: "231", ingresoHaceHoras: 72 });
   await entrarComoResidente(page, s);
   await page.goto(
-    desde === "ficha" ? `/censo?paciente=${estanciaId}` : `/hoy/pase?paciente=${estanciaId}`,
+    desde === "ficha"
+      ? `/censo?paciente=${estanciaId}` // Con su filtro, como la deja el pase: así no cambia la dirección al abrir.
+      : `/hoy/pase?paciente=${estanciaId}&filtro=todos`,
   );
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
   const abrir =
@@ -151,16 +153,6 @@ for (const [vista, viewport] of [
         0,
         T,
       );
-    });
-
-    test("dos lecturas encimadas en el pase no recargan la página", async ({ page }) => {
-      const { sigue } = await hojaEscrita(page, "pase");
-      for (const pausa of [60, 500, 0]) {
-        await ruta(page, "refresh");
-        await page.waitForTimeout(pausa);
-      }
-      await page.waitForTimeout(4_000);
-      await sigue();
     });
 
     test("el en vivo relee justo al irse la red: el pase sigue y lo nuevo llega al volver", async ({

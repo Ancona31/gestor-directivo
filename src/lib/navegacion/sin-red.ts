@@ -47,23 +47,14 @@ export function esperarRed(): Promise<void> {
   return esperando;
 }
 
-/** Lo que pide una lectura de página de Next, o null si es otra cosa. */
-function paginaPedida(entrada: RequestInfo | URL, init?: RequestInit) {
+/** La dirección que pide una lectura de página de Next, o null si es otra cosa. */
+function paginaPedida(entrada: RequestInfo | URL, init?: RequestInit): URL | null {
   if (entrada instanceof Request || (init?.method ?? "GET") !== "GET") return null;
   const h = new Headers(init?.headers);
   if (!h.has("rsc") || h.has("next-router-prefetch")) return null;
   const url = new URL(entrada, window.location.href);
   url.searchParams.delete("_rsc");
-  return { url, entera: pideTodo(h.get("next-router-state-tree")) };
-}
-
-/** ¿Vuelve a pedir la pantalla entera, desde la raíz? Next marca con «refetch» de dónde hacia abajo. */
-function pideTodo(arbol: string | null): boolean {
-  try {
-    return JSON.parse(decodeURIComponent(arbol ?? ""))[3] === "refetch";
-  } catch {
-    return false;
-  }
+  return url;
 }
 
 const nunca = () => new Promise<Response>(() => {});
@@ -71,25 +62,19 @@ const nunca = () => new Promise<Response>(() => {});
 /** Envuelve `fetch` para las lecturas de página. Devuelve cómo quitarlo. */
 export function cuidarLecturas(): () => void {
   const original = window.fetch;
-  let ultima = 0;
   const cuidado: typeof fetch = async (entrada, init) => {
     const pagina = paginaPedida(entrada, init);
     if (!pagina) return original(entrada, init);
-    const { pathname, search } = pagina.url;
+    const { pathname, search } = pagina;
     const esEsta = () => pathname + search === window.location.pathname + window.location.search;
     const releyendo = esEsta();
     const antes = { estado: window.history.state, direccion: window.location.href };
-    if (releyendo && pagina.entera) ultima++;
-    const turno = ultima;
     for (;;)
       try {
         const r = await original(entrada, init);
-        if (!releyendo) return r;
         // Un corte a media respuesta también sacaría: se entrega cuando ya llegó completa.
-        await r.clone().arrayBuffer();
-        // Ya se pidió otra vez la pantalla entera: vale esa. Con las dos, si la dirección cambió sin
-        // navegar (el pase, al pasar de paciente), Next hace una carga completa.
-        return turno === ultima ? r : nunca();
+        if (releyendo) await r.clone().arrayBuffer();
+        return r;
       } catch (error) {
         if (init?.signal?.aborted) throw error;
         const red = esperarRed();
@@ -101,7 +86,7 @@ export function cuidarLecturas(): () => void {
           return nunca();
         }
         await red;
-        if (turno !== ultima || pathname !== window.location.pathname) return nunca();
+        if (pathname !== window.location.pathname) return nunca();
       }
   };
   window.fetch = cuidado;
