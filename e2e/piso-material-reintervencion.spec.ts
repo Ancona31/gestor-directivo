@@ -16,7 +16,7 @@ import {
 import { abrirBloque, tarjetaPaciente } from "./apoyo/tarjeta";
 
 /**
- * A un operado no se le pide material (1316, Ángel 25-dic). Y si la cirugía ya empezó y se agrega material
+ * A un operado no se le pide material (1318, Ángel 25-dic). Y si la cirugía ya empezó y se agrega material
  * para la reintervención, con la nota todavía abierta, es un pedido nuevo: el de la primera no cambia.
  * Datos ficticios.
  */
