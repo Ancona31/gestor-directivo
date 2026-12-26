@@ -7,7 +7,7 @@ import {
   calcularOcupacion,
   DURACION_POR_COMPLEJIDAD,
   haciaCalendario,
-  instanteMerida,
+  instanteDeParedEn,
   RejillaQuirofano,
   TURNOS_PREDETERMINADOS,
   type CirugiaRejilla,
@@ -24,6 +24,7 @@ import {
   EVENTOS_SERVICIO,
   QUIROFANOS,
   SEMANA,
+  ZONA_DE_MUESTRA,
 } from "./datos";
 
 function sumarMinutos(hhmm: string, minutos: number) {
@@ -48,10 +49,11 @@ function aEventos(cirugias: CirugiaRejilla[]): EventoCirugia[] {
         titulo: c.paciente,
         // La rejilla trabaja con fecha y hora de Mérida; al calendario se le
         // entregan instantes con zona, como los dará la base.
-        inicio: instanteMerida(c.fecha, hora),
-        fin: instanteMerida(
+        inicio: instanteDeParedEn(c.fecha, hora, ZONA_DE_MUESTRA),
+        fin: instanteDeParedEn(
           c.fecha,
           sumarMinutos(hora, c.duracionMin ?? DURACION_POR_COMPLEJIDAD[c.complejidad]),
+          ZONA_DE_MUESTRA,
         ),
         estado: c.estado,
         paciente: c.paciente,
@@ -80,7 +82,7 @@ export function Demostracion() {
     // Una cirugía siempre tiene hora: soltarla en "todo el día" se revierte.
     if (evento.tipo !== "cirugia" || todoElDia) return false;
     // `inicio` llega como instante UTC; la rejilla quiere fecha y hora de Mérida.
-    const [fecha, hora = "08:00"] = haciaCalendario(inicio, false).split("T");
+    const [fecha, hora = "08:00"] = haciaCalendario(inicio, false, ZONA_DE_MUESTRA).split("T");
     const turno = hora < "14:00" ? "matutino" : "vespertino";
     setCirugias((previas) => {
       const ultimo = Math.max(...previas.map((c) => c.orden));
