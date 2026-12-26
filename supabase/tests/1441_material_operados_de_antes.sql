@@ -1,4 +1,4 @@
--- Pruebas de 1441 (cierra los pendientes de material de cirugías cerradas antes de la 1316). Dos unidades: A (a1/b1), con jefa f1 y
+-- Pruebas de 1441 (cierra los pendientes de material de cirugías cerradas antes de la 1318). Dos unidades: A (a1/b1), con jefa f1 y
 -- residente d6; B (a2/b2), la vecina, con jefe f2 y residente d8. Todo inventado.
 -- Todo corre en una transacción (now() no avanza): pg_temp.pasa_una_hora() atrasa lo ya guardado.
 begin;
@@ -128,7 +128,7 @@ insert into public.sesiones_dispositivo (id, servicio_id, unidad_id, ambito, per
 grant execute on all functions in schema pg_temp to public;
 grant select, insert on k to authenticated;
 
--- Como quedaba al cerrar una cirugía antes de la 1316: hecha, con su pendiente abierto y su pedido sin ligar.
+-- Como quedaba al cerrar una cirugía antes de la 1318: hecha, con su pendiente abierto y su pedido sin ligar.
 create or replace function pg_temp.cerrada_antes(n text, cx text, p_origen text default 'urgencia') returns void
 language plpgsql security definer as $$
 begin
@@ -228,5 +228,78 @@ begin
   assert app.material_cerrar_de_operados(pg_temp.u('b2')) = 2 and pg_temp.pendientes('viejod8') = array['cancelado:Ya se operó']
          and to_jsonb(pg_temp.foto('a1')) = j, 'y la vecina, cuando le toca';
   assert not has_function_privilege('authenticated', 'app.material_cerrar_de_operados(uuid)', 'EXECUTE');
+end $$;
+
+-- Se agregó material después de salir y, con la nota abierta, se pidió: al cerrar pasa a la siguiente cirugía. Conserva
+-- lo que la jefatura marcó a mano; el proveedor contesta otra vez, porque lo suyo era para el día de la anterior.
+create or replace function pg_temp.lo_pedido(n text) returns text
+language sql security definer as $$
+  select concat_ws(' ', case when m.cirugia_id is null then 'suelto' else 'ligado' end, coalesce(o.mano, 'sin_marca'),
+                   k.estado, coalesce(k.estado_anterior, '-'), case when p.dia is null then 'sin_dia' else 'con_dia' end)
+    from public.solicitudes_material m
+    join public.solicitud_material_pedidos p on p.solicitud_id = m.id
+    join public.solicitud_material_opciones o on o.solicitud_id = m.id and o.anulada_en is null
+    join public.solicitud_material_claves k on k.opcion_id = o.id
+   where m.estancia_id = pg_temp.k(n) and m.anulada_en is null
+$$;
+grant execute on all functions in schema pg_temp to public;
+set local role authenticated;
+do $$
+declare
+  i integer;
+  n text;
+begin
+  for i in 1..2 loop
+    n := 'pasa' || i;
+    perform pg_temp.como(case i when 1 then 'd6' else 'd8' end);
+    perform pg_temp.ingresar(n, '900000020' || i);
+    perform pg_temp.programar(n, 'cx_' || n, 'urgencia');
+  end loop;
+end $$;
+reset role;
+insert into public.programaciones_quirofano (unidad_id, servicio_id, servicio_hospital_id, cirugia_id, sala_id, fecha, turno,
+                                             inicio, fin, estado, programada_por)
+  select c.unidad_id, c.servicio_id, x.id, c.id, pg_temp.k('sala'), ((now() - interval '3 hours') at time zone 'America/Mexico_City')::date, 'matutino',
+         now() - interval '3 hours', now() - interval '2 hours', 'programada', pg_temp.u('e1')
+    from public.cirugias c join public.servicios_hospital x on x.servicio_argus_id = c.servicio_id and x.quitado_en is null
+   where c.id = pg_temp.k('cx_pasa1');
+set local role authenticated;
+do $$
+declare
+  i integer;
+begin
+  for i in 1..2 loop
+    perform pg_temp.como('f' || i);
+    perform app.fn_agregar_contrato_material(null, '{"nombre": "Ortomédica Ficticia"}', jsonb_build_object('numero', 'LP-1441',
+      'anio', extract(year from now())::integer, 'vigente_desde', now()::date - 60, 'vigente_hasta', now()::date + 300),
+      '[{"nombre": "Grupo uno", "claves": ["060.725.1642"]}]');
+    perform pg_temp.como(case i when 1 then 'd6' else 'd8' end);
+    perform pg_temp.escrito('pasa' || i);
+    perform pg_temp.pedir('pasa' || i);
+    perform pg_temp.como('f' || i);
+    perform app.fn_marcar_opcion_material((pg_temp.ver('pasa' || i) -> 'opciones' -> 0 ->> 'id')::uuid, 'confirmada',
+                                          (pg_temp.ver('pasa' || i) ->> 'version')::integer);
+  end loop;
+end $$;
+reset role;
+-- El reloj no avanza en la prueba: el pendiente, un minuto antes que su pedido. Y lo que ya había contestado el proveedor.
+set local session_replication_role = replica;
+update public.pendientes set creado_en = creado_en - interval '1 minute', nacio_en = nacio_en - interval '1 minute', proceso_desde = proceso_desde - interval '1 minute' where estancia_id in (pg_temp.k('pasa1'), pg_temp.k('pasa2'));
+update public.solicitud_material_claves k set estado = 'confirmada', respondida_en = now(), respondida_por = case m.unidad_id when pg_temp.u('a1') then pg_temp.u('e1') else pg_temp.u('e2') end
+  from public.solicitudes_material m where m.id = k.solicitud_id and m.estancia_id in (pg_temp.k('pasa1'), pg_temp.k('pasa2'));
+set local session_replication_role = origin;
+do $$
+declare
+  v_vecina text := pg_temp.foto('a2');
+begin
+  assert pg_temp.lo_pedido('pasa1') = 'ligado confirmada confirmada - con_dia', pg_temp.lo_pedido('pasa1');
+  perform pg_temp.como('d6');
+  perform pg_temp.cerrar('cx_pasa1');
+  set constraints all immediate;
+  assert pg_temp.lo_pedido('pasa1') = 'suelto confirmada pendiente confirmada sin_dia', pg_temp.lo_pedido('pasa1');
+  assert pg_temp.foto('a2') = v_vecina, 'la vecina, intacta';
+  perform pg_temp.como('d8');
+  perform pg_temp.cerrar('cx_pasa2');
+  assert pg_temp.lo_pedido('pasa2') = 'suelto confirmada pendiente confirmada sin_dia', pg_temp.lo_pedido('pasa2');
 end $$;
 rollback;

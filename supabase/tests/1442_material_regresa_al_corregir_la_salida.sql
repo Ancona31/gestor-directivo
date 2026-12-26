@@ -139,6 +139,14 @@ create or replace function pg_temp.agregar(n text, texto text) returns void
 language sql as $$
   select app.fn_crear_pendiente(pg_temp.k(n), 'material_osteosintesis', texto, '{"escrito": true}', gen_random_uuid())
 $$;
+-- El reloj no avanza dentro de la prueba: lo agregado queda un minuto antes de lo que sigue.
+create or replace function pg_temp.un_minuto_antes(n text, texto text) returns void
+language plpgsql security definer as $$
+begin
+  set local session_replication_role = replica;
+  update public.pendientes set creado_en = creado_en - interval '1 minute', nacio_en = nacio_en - interval '1 minute', proceso_desde = proceso_desde - interval '1 minute' where estancia_id = pg_temp.k(n) and descripcion = texto;
+  set local session_replication_role = origin;
+end $$;
 -- Anula el cierre (la jefatura) y vuelve a cerrar con otra salida.
 create or replace function pg_temp.recerrar(cx text, p_salio interval, p_jefe text, p_residente text) returns void
 language plpgsql as $$
@@ -214,6 +222,7 @@ begin
   perform app.fn_anular_cierre(pg_temp.k('cx_ya_pedidod6'), 'Se capturó mal la hora');
   perform pg_temp.como('d6');
   perform pg_temp.agregar('ya_pedidod6', 'C');
+  perform pg_temp.un_minuto_antes('ya_pedidod6', 'C');  -- se agrega y luego se pide
   perform pg_temp.pedir('ya_pedidod6');
   perform pg_temp.cerrar('cx_ya_pedidod6', '3 hours');
   assert pg_temp.cadena('ya_pedidod6') !~ 'abierto', pg_temp.cadena('ya_pedidod6');

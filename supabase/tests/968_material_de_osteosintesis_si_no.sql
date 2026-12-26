@@ -73,10 +73,15 @@ do $$
 begin
   assert has_function_privilege('authenticated', 'app.fn_contestar_material(uuid, boolean, text, jsonb, uuid)', 'EXECUTE');
   assert not has_function_privilege('anon', 'app.fn_contestar_material(uuid, boolean, text, jsonb, uuid)', 'EXECUTE');
-  assert has_function_privilege('authenticated', 'app.material_contestado_de(public.estancias)', 'EXECUTE');
+  assert not has_function_privilege('authenticated', 'app.material_contestado_de(public.estancias)', 'EXECUTE'), 'es interna';
   assert not has_column_privilege('authenticated', 'public.estancias', 'requiere_material', 'UPDATE'),
     'solo la función la escribe';
 end $$;
+
+-- La función es interna (1317): se lee como la llamaría otra función.
+create function pg_temp.contestado(e public.estancias) returns jsonb language sql security definer
+  as $$ select app.material_contestado_de(e) $$;
+grant execute on function pg_temp.contestado(public.estancias) to authenticated;
 
 set local role authenticated;
 -- ── 1. Sin contestar, No y Sí ───────────────────────────────────────────────────────────────────
@@ -92,7 +97,7 @@ begin
   -- Sin contestar: null (Quirófano lo distingue de «No»).
   select * into e from public.estancias where id = pg_temp.k('e3');
   assert e.requiere_material is null and e.requiere_material_en is null;
-  r := app.material_contestado_de(e);
+  r := pg_temp.contestado(e);
   assert not (r ->> 'contestado')::boolean and r -> 'requiere' = 'null'::jsonb, r::text;
 
   -- No: queda false, sin pendiente.
@@ -100,7 +105,7 @@ begin
   assert r -> 'requiere' = 'false'::jsonb and r -> 'pendiente_id' = 'null'::jsonb, r::text;
   select * into e from public.estancias where id = pg_temp.k('e1');
   assert e.requiere_material = false and e.requiere_material_por = pg_temp.u('c6') and e.requiere_material_en is not null;
-  r := app.material_contestado_de(e);
+  r := pg_temp.contestado(e);
   assert (r ->> 'contestado')::boolean and r -> 'requiere' = 'false'::jsonb and r ->> 'por' = 'Residente Seis', r::text;
   assert pg_temp.materiales(pg_temp.k('e1')) = 0;
 

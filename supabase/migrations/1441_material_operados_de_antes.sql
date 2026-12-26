@@ -1,12 +1,14 @@
--- 1441 · Material: cierra los pendientes de material que quedaron abiertos en cirugías cerradas antes de la 1316.
+-- 1441 · Material: cierra los pendientes de material que quedaron abiertos en cirugías cerradas antes de la 1318.
 --
--- La misma regla que usa el cierre desde la 1316 (app.material_al_operar): solo lo creado antes de la salida de
+-- La misma regla que usa el cierre desde la 1318 (app.material_al_operar): solo lo creado antes de la salida de
 -- quirófano; si al paciente le queda otra cirugía por hacer, no se toca nada; lo agregado después sigue abierto. No
 -- borra: cancela con «Ya se operó», sin persona, porque nadie lo cerró a mano. Repetirla no hace nada.
 --
 -- Antes se corrige app.material_al_operar: al ligar a su cirugía el pedido que esperaba en Piso, el día pasaba de
 -- «sin fecha» al de la cirugía y app.material_al_dia lo tomaba como cambio de fecha: borraba lo confirmado y volvía a
 -- buscar proveedor, ya operado el paciente. Ahora el pedido toma ese día antes de ligarse.
+-- Igual cuando el pedido pasa a la siguiente cirugía (1318): se queda sin día y el proveedor contesta otra vez, porque lo
+-- suyo era para ese día; lo que la jefatura confirmó a mano se conserva, salvo que cambie quién lo trae.
 --
 -- Varias unidades: la función recibe el servicio y solo recorre lo suyo; se corre servicio por servicio.
 
@@ -22,15 +24,44 @@ $v$, $v$  n integer;
   m public.solicitudes_material;
   q record;
 $v$],
+    [$v$    update public.solicitudes_material m set cirugia_id = null
+      from public.pendientes p
+     where m.servicio_id = c.servicio_id and m.cirugia_id = c.id and m.anulada_en is null and m.estancia_id = c.estancia_id
+       and p.id = m.pendiente_id and p.servicio_id = m.servicio_id
+       and p.creado_en > v_salida and p.creado_en < m.creado_en;
+$v$, $v$    for m in
+      select x.* from public.solicitudes_material x
+        join public.pendientes p on p.id = x.pendiente_id and p.servicio_id = x.servicio_id
+       where x.servicio_id = c.servicio_id and x.cirugia_id = c.id and x.anulada_en is null and x.estancia_id = c.estancia_id
+         and p.creado_en > v_salida and p.creado_en < x.creado_en
+         for update of x
+    loop
+      -- 1441: sin día antes de soltarlo, para que no cuente como cambio de fecha y borre lo marcado a mano.
+      update public.solicitud_material_pedidos x
+         set dia = null, inicio = null, turno = null, sala_id = null, dia_antes = coalesce(x.dia, x.dia_antes),
+             inicio_antes = null, turno_antes = null, sala_antes = null, hora_cambio_en = null
+       where x.id = (app.material_pedido_de(m.id, m.servicio_id)).id and x.dia is not null;
+      update public.solicitud_material_claves k
+         set estado = 'pendiente', estado_anterior = k.estado, nota_anterior = k.nota, nota = null,
+             respondida_por = null, respondida_en = null
+       where k.solicitud_id = m.id and k.servicio_id = m.servicio_id and k.estado <> 'pendiente';
+      update public.solicitudes_material set cirugia_id = null where id = m.id;
+      perform app.material_resolver(m.id);
+    end loop;
+$v$],
     [$v$    update public.solicitudes_material set cirugia_id = c.id
      where id = (select x.id from public.solicitudes_material x
                   where x.servicio_id = c.servicio_id and x.estancia_id = c.estancia_id and x.cirugia_id is null
-                    and x.anulada_en is null and x.creado_en <= app.material_salida(c)
-                  order by x.creado_en desc, x.id limit 1 for update);
+                    and x.anulada_en is null and x.creado_en <= v_salida
+                    and not exists (select from public.pendientes p
+                                     where p.id = x.pendiente_id and p.servicio_id = x.servicio_id and p.creado_en > v_salida)
+                  order by x.creado_en, x.id limit 1 for update);
 $v$, $v$    select * into m from public.solicitudes_material x
      where x.servicio_id = c.servicio_id and x.estancia_id = c.estancia_id and x.cirugia_id is null
-       and x.anulada_en is null and x.creado_en <= app.material_salida(c)
-     order by x.creado_en desc, x.id limit 1 for update;
+       and x.anulada_en is null and x.creado_en <= v_salida
+       and not exists (select from public.pendientes p
+                        where p.id = x.pendiente_id and p.servicio_id = x.servicio_id and p.creado_en > v_salida)
+     order by x.creado_en, x.id limit 1 for update;
     if m.id is not null then
       -- 1441: ya con el día de su cirugía, para que ligarlo no cuente como cambio de fecha ni borre lo confirmado.
       m.cirugia_id := c.id;
