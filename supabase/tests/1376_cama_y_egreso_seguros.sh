@@ -476,7 +476,8 @@ insert into public.pendiente_envios (unidad_id, servicio_id, estancia_id, pendie
 insert into public.pendiente_actualizaciones (unidad_id, servicio_id, pendiente_id, estancia_id, fecha_bitacora, texto, creado_en, creado_por)
   overriding user value select :'u', :'s', a.id, '$E', current_date, 'Sin cambios', a.en, '$P_ANA' from a where a.tipo = 'interconsulta';
 insert into public.formatos_emitidos (unidad_id, servicio_id, estancia_id, pendiente_id, formato, folio, contenido, clave_idempotencia, emitido_por, emitido_en)
-  select :'u', :'s', '$E', a.id, 'servicios', 900000 + n, '{}', gen_random_uuid(), '$P_ANA', a.en from a where a.tipo = 'interconsulta';
+  select :'u', :'s', '$E', a.id, 'servicios', (select coalesce(max(folio), 900000) from public.formatos_emitidos where servicio_id = :'s') + n, '{}', gen_random_uuid(), '$P_ANA', a.en
+    from a where a.tipo = 'interconsulta';
 insert into public.pendiente_solicitudes (unidad_id, servicio_id, pendiente_id, estancia_id, modo, formato_emitido_id, folio, desde, registrada_por, clave_idempotencia, creado_en)
   select :'u', :'s', a.id, '$E', case when f.id is null then 'sin_imprimir' else 'impresa' end, f.id, f.folio, a.en, '$P_ANA', gen_random_uuid(), a.en
     from a left join public.formatos_emitidos f on f.pendiente_id = a.id join public.pendientes p on p.id = a.id
