@@ -12,6 +12,7 @@ import {
   cambiarUsada,
   cargaDeUsado,
   choqueDeUsado,
+  conOpcionVigente,
   dejarLoDeAhora,
   elegirOpcion,
   faltaDeUsado,
@@ -288,7 +289,7 @@ function Usada({
 export function HojaMaterialUsado({
   abierto,
   alCerrar,
-  vista,
+  vista: leida,
   fuentes,
   alGuardado,
   pedidoEscrito,
@@ -300,11 +301,15 @@ export function HojaMaterialUsado({
   alGuardado: (v: MaterialUsadoVista) => void;
   pedidoEscrito?: string | null;
 }) {
+  // El pedido cambió con la hoja abierta: lo que se volvió a leer.
+  const [releida, setReleida] = useState<MaterialUsadoVista | null>(null);
+  const vista = releida ?? leida;
+  const [aviso, setAviso] = useState<string | null>(null);
   const [b, setB] = useState(() => borradorDeUsado(vista));
-  const [antes, setAntes] = useState({ abierto, version: vista.version });
-  const { visto, clave, trasChoque } = useVisto(
-    abierto ? `${vista.cirugiaId}:${vista.version}` : null,
-    usadoVisto(vista),
+  const [antes, setAntes] = useState({ abierto, version: leida.version });
+  const { visto, clave, trasChoque, guardado } = useVisto(
+    abierto ? `${leida.cirugiaId}:${leida.version}` : null,
+    usadoVisto(leida),
   );
   const [choco, setChoco] = useState<{
     choque: Choque;
@@ -313,24 +318,47 @@ export function HojaMaterialUsado({
   } | null>(null);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  if (abierto !== antes.abierto || vista.version !== antes.version) {
-    setAntes({ abierto, version: vista.version });
+  if (abierto !== antes.abierto || leida.version !== antes.version) {
+    setAntes({ abierto, version: leida.version });
     if (abierto) {
-      setB(borradorDeUsado(vista));
+      setB(borradorDeUsado(leida));
+      setReleida(null);
+      setAviso(null);
       setError(null);
     }
   }
   const falta = seDijo(b) ? faltaDeUsado(b) : [];
 
+  /** La opción elegida pudo salir del pedido con la hoja abierta: se relee y se propone la de ahora. */
+  async function proponerOpcionVigente(loVisto: Visto<UsadoVisto>): Promise<boolean> {
+    if (b.opcionId === null) return false;
+    const r = await fuentes.leer().catch(siFallaLaAccion(SIN_CONEXION));
+    const vigente = r.ok && conOpcionVigente(r.valor, b);
+    if (!vigente) return false;
+    setReleida(r.valor);
+    setB(vigente.borrador);
+    guardado({ ...loVisto, opcion: r.valor.opcionId });
+    setChoco((x) => x && { ...x, abierto: false });
+    setAviso(
+      vigente.opcion
+        ? `El pedido cambió: ahora es ${vigente.opcion.nombre}. Revisa y guarda.`
+        : "El pedido cambió y esa opción ya no está. Revisa y guarda.",
+    );
+    return true;
+  }
+
   async function guardar(loVisto: Visto<UsadoVisto> = visto) {
     setGuardando(true);
     setError(null);
+    setAviso(null);
     const carga = cargaDeUsado(b);
     const r = await fuentes
-      .guardar(carga, vista.version, clave(carga), loVisto)
+      .guardar(carga, leida.version, clave(carga), loVisto)
       .catch(siFallaLaAccion(SIN_CONEXION));
-    setGuardando(false);
     const choque = !r.ok && "choque" in r && r.choque;
+    const propuesta = !r.ok && !choque && (await proponerOpcionVigente(loVisto));
+    setGuardando(false);
+    if (propuesta) return;
     if (choque)
       return setChoco({ choque, escrito: choqueDeUsado(vista, b, choque), abierto: true });
     setChoco((x) => x && { ...x, abierto: false });
@@ -350,6 +378,10 @@ export function HojaMaterialUsado({
           {error ? (
             <p className="mto-error text-center" role="alert">
               {error}
+            </p>
+          ) : aviso ? (
+            <p className="mto-mini text-center" role="status">
+              {aviso}
             </p>
           ) : falta.length ? (
             <p className="mto-falta text-center" role="status">

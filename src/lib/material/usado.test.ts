@@ -15,6 +15,7 @@ import {
   seDijo,
   sumarMedidas,
   choqueDeUsado,
+  conOpcionVigente,
   dejarLoDeAhora,
   usadoVisto,
 } from "./usado";
@@ -146,6 +147,27 @@ describe("dos personas anotan lo usado (1455)", () => {
     });
     const sin = { ...registrada, opcionId: "anulada", opciones: [] };
     expect(borradorDeUsado(sin).opcionId).toBeNull();
+  });
+
+  it("con la hoja abierta, si su opción sale del pedido propone la vigente con todas sus piezas", () => {
+    const b = cambiarUsada(borradorDeUsado(registrada), T, {
+      usada: true,
+      medidas: [{ valor: 36, cantidad: 2 }],
+    });
+    expect(conOpcionVigente(registrada, b)).toBeNull();
+    const [, vigente] = registrada.opciones;
+    const r = conOpcionVigente({ ...registrada, opciones: [vigente] }, b);
+    expect(r?.opcion?.nombre).toBe("B");
+    expect(r?.borrador.opcionId).toBe("o2");
+    expect(
+      cargaDeUsado(r!.borrador)
+        .renglones.map((x) => x.clave)
+        .sort(),
+    ).toEqual([placa.clave, rondana.clave, tornillo.clave].sort());
+    // Sin ninguna que proponer, las piezas siguen, sin opción.
+    const sin = conOpcionVigente({ ...registrada, opciones: [] }, b);
+    expect(sin).toMatchObject({ opcion: null, borrador: { opcionId: null } });
+    expect(cargaDeUsado(sin!.borrador).renglones).toHaveLength(3);
   });
 
   it("lo visto, pieza por pieza; sin registro, nada", () => {

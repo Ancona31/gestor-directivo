@@ -161,6 +161,7 @@ test("proveedor: lo contrario de la misma pieza avisa; piezas distintas se guard
   await guardar(pech, "Confirmar");
   await listo(pech);
   await tocar(tun, tornillo);
+  await tun.getByLabel(/^Nota/).fill("Llega el lunes");
   await guardar(tun, "Confirmar");
   await avisa(tun, "Tu empresa ya contestó", "Pech");
   await expect(renglon(tun, "ahora")).toContainText("Tenemos: Placa DHS");
@@ -169,6 +170,16 @@ test("proveedor: lo contrario de la misma pieza avisa; piezas distintas se guard
   await expect(aviso(tun)).toHaveCount(0);
   await expect(tun.getByRole("checkbox", { name: placa })).toBeChecked();
   expect(estado()).toBe("confirmada,confirmada");
+  // La nota no chocaba: sigue escrita, y se guarda sin tocar las piezas.
+  await expect(tun.getByLabel(/^Nota/)).toHaveValue("Llega el lunes");
+  await expect(tun.getByText("Lo demás que cambiaste sigue aquí")).toBeVisible();
+  await guardar(tun, "Guardar cambio");
+  await listo(tun);
+  expect(estado()).toBe("confirmada,confirmada");
+  expect(
+    psql(`select string_agg(distinct nota, ',') from public.solicitud_material_claves
+           where solicitud_id = '${solicitud}'`),
+  ).toBe("Llega el lunes");
 
   // Cada quien quita una pieza distinta: quedan las dos, sin aviso.
   await abrir(pech);
@@ -301,6 +312,27 @@ test("pedido: la opción de una y las observaciones de otra quedan; la misma opc
   await elegir(otra, "Poner el mío");
   await terminarSinImprimir(otra);
   expect(pedido()).toBe("1|5|Traer dos motores");
+
+  // «Dejar el de ahora»: el panel sigue abierto con el pedido de ahora y lo suyo que no chocó.
+  await abrir(canul);
+  await abrir(otra);
+  await unaMas(canul, PLACA);
+  await guardar(canul);
+  await terminarSinImprimir(canul);
+  await unaMas(otra, TORNILLO);
+  await observaciones(otra).fill("Traer tres motores");
+  await guardar(otra);
+  await avisa(otra, "El pedido ya cambió", "Canul");
+  await elegir(otra, "Dejar el de ahora");
+  await expect(aviso(otra)).toHaveCount(0);
+  await expect(panelDeMaterial(otra).getByText("falta guardarlo")).toBeVisible({
+    timeout: 20_000,
+  });
+  await expect(observaciones(otra)).toHaveValue("Traer tres motores");
+  expect(pedido()).toBe("2|5|Traer dos motores");
+  await guardar(otra);
+  await terminarSinImprimir(otra);
+  expect(pedido()).toBe("2|5|Traer tres motores");
 });
 
 test("sistemas: cada quien agrega una pieza y quedan las dos; la misma pieza avisa", async ({
