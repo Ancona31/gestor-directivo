@@ -1,7 +1,7 @@
 // Qué corre el CI (trabajo «cambios» de ci.yml).
 //   solo_texto: solo .md                          → nada más «guardas»; con otra cosa, también «verificar»
 //   sql:        supabase/, worker/, los guiones .sh o el propio CI → además «base-de-datos»
-//   completa:   la de cada noche, una a mano, un push a main o un PR con la etiqueta «pruebas-completas» recién puesta
+//   completa:   la de cada noche, una a mano o un push a main
 //               → todo: además e2e, «supabase» y «base-de-datos-horas»
 // Un .md que lee la app o una prueba cuenta como código (RE_MD_LEIDO).
 // Si no se puede saber qué cambió, corre también «base-de-datos».
@@ -10,10 +10,10 @@ import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { git } from "./lib/git.mjs";
 
-export const ETIQUETA_COMPLETA = "pruebas-completas";
-
-/** Lo que usa «base-de-datos»: la base, el worker y los guiones que los prueban. */
-export const RE_SQL = /^supabase\/|^worker\/|^scripts\/[^/]+\.sh$|^\.github\/workflows\/ci\.yml$/;
+/** Lo que usa «base-de-datos»: la base, el worker y los guiones que los prueban (verificar-guardados y lo
+ *  que importa, por supabase/tests/1309_guardados_revisados.sh). */
+export const RE_SQL =
+  /^supabase\/|^worker\/|^scripts\/([^/]+\.sh|lib\/.*|verificar-(guardados|capas)\.mjs|guardados-permitidos\.json)$|^\.github\/workflows\/ci\.yml$/;
 
 /** AVISOS-DE-TERCEROS.md se publica con la app (scripts/copiar-ocr.mjs) y los .md dentro del código son
  *  casos de prueba, salvo los que solo explican la carpeta. */
@@ -31,9 +31,9 @@ export function clasificar(archivos, { completa = false } = {}) {
   };
 }
 
-/** Un PR, solo cuando se le pone la etiqueta; un push, solo a main; de noche y a mano, siempre. */
-export function esCompleta({ GITHUB_EVENT_NAME, GITHUB_REF_NAME, ETIQUETA }) {
-  if (GITHUB_EVENT_NAME === "pull_request") return ETIQUETA === ETIQUETA_COMPLETA;
+/** De noche y a mano, siempre; un push, solo a main; un PR, nunca. */
+export function esCompleta({ GITHUB_EVENT_NAME, GITHUB_REF_NAME }) {
+  if (GITHUB_EVENT_NAME === "pull_request") return false;
   return GITHUB_EVENT_NAME !== "push" || GITHUB_REF_NAME === "main";
 }
 

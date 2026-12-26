@@ -189,12 +189,11 @@ Variables `PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD` (por defecto `localhost:543
 - **Cada noche**, a la 01:30 de Mérida, la corrida completa sobre `develop`: además `e2e`, `supabase` y
   `base-de-datos-horas`. Toma todo lo unido en el día, va una a la vez y unir otro PR no la cancela. Un
   push a `main` también corre la completa.
-- **Completa a mano:** en un PR, ponle la etiqueta `pruebas-completas` (para repetirla, quítala y vuelve a
-  ponerla; un commit nuevo la cancela). En una rama, Actions → CI → «Run workflow».
+- **Completa a mano**, en cualquier rama: Actions → CI → «Run workflow».
 - **En rojo**, el trabajo `resultado` dice qué PR entraron desde la última completa en verde. No detiene los
   PR de nadie.
 - **Inestables:** la prueba que falla y pasa al repetirse queda anotada en el issue «Pruebas inestables», un
-  comentario por corrida; en un PR, solo en el resumen de su corrida. Nunca se quita ni se salta.
+  comentario por corrida. Nunca se quita ni se salta.
 - **A `main`** solo entra un commit que ya tiene su corrida completa en verde, y sin que `main` le sume nada
   (`main-con-verde`). Si `develop` avanzó desde la noche, pide la corrida a mano.
 

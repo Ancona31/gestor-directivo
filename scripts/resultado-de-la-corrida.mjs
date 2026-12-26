@@ -52,13 +52,13 @@ export function trabajosInestables(intentos) {
   const fallaron = intentos
     .slice(0, -1)
     .flat()
-    .filter((t) => t.conclusion === "failure");
+    .filter((t) => !["success", "skipped"].includes(t.conclusion));
   return [...new Set(fallaron.map((t) => t.name))]
     .filter((n) => nombreBase(n) !== "e2e" && ultimo.get(n) === "success")
     .map((n) => {
       const paso = fallaron
         .find((t) => t.name === n)
-        .steps?.find((p) => p.conclusion === "failure");
+        .steps?.find((p) => ["failure", "cancelled"].includes(p.conclusion));
       return paso ? `${n} › ${paso.name}` : n;
     })
     .sort();
@@ -78,6 +78,14 @@ export function leerReportes(carpeta) {
       return [];
     }
   });
+}
+
+/** Los trabajos que no acabaron bien (`needs` del flujo). Uno que rebasa su límite de tiempo sale
+ *  «cancelled» y uno que no corrió, «skipped»: en la corrida completa ninguno cuenta como verde. */
+export function trabajosEnRojo(trabajos) {
+  return Object.entries(trabajos)
+    .filter(([, t]) => t.result !== "success")
+    .map(([nombre, t]) => (t.result === "failure" ? nombre : `${nombre} (${t.result})`));
 }
 
 /** Lo unido a la rama entre dos commits: un renglón por PR o por commit suelto, del más nuevo al más viejo. */
@@ -131,27 +139,20 @@ async function principal(carpeta) {
   const corrida = Number(e.GITHUB_RUN_ID);
   const intento = Number(e.GITHUB_RUN_ATTEMPT);
   const enlace = `${e.GITHUB_SERVER_URL}/${e.GITHUB_REPOSITORY}/actions/runs/${corrida}`;
-  const esPR = e.GITHUB_EVENT_NAME === "pull_request";
   const resumen = [];
 
-  const rojos = Object.entries(JSON.parse(e.TRABAJOS))
-    .filter(([, t]) => t.result === "failure")
-    .map(([nombre]) => nombre);
+  const rojos = trabajosEnRojo(JSON.parse(e.TRABAJOS));
   if (rojos.length) {
     resumen.push(`## En rojo: ${rojos.join(", ")}`, "");
-    if (!esPR) {
-      const verde = await ultimaEnVerde(api, e.GITHUB_REF_NAME, corrida);
-      if (verde) {
-        const entraron = entroDesde(verde.head_sha, e.GITHUB_SHA);
-        const titulo = `Entraron desde la última corrida en verde (${verde.head_sha.slice(0, 8)})`;
-        resumen.push(`${titulo}: ${verde.html_url}`, "", ...entraron.map((r) => `- ${r}`), "");
-        console.log(
-          `::error title=${titulo}::${entraron.join("%0A") || "nada: es el mismo commit"}`,
-        );
-      } else {
-        resumen.push("No hay una corrida completa en verde con la cual comparar.", "");
-        console.log("::error::No hay una corrida completa en verde con la cual comparar.");
-      }
+    const verde = await ultimaEnVerde(api, e.GITHUB_REF_NAME, corrida);
+    if (verde) {
+      const entraron = entroDesde(verde.head_sha, e.GITHUB_SHA);
+      const titulo = `Entraron desde la última corrida en verde (${verde.head_sha.slice(0, 8)})`;
+      resumen.push(`${titulo}: ${verde.html_url}`, "", ...entraron.map((r) => `- ${r}`), "");
+      console.log(`::error title=${titulo}::${entraron.join("%0A") || "nada: es el mismo commit"}`);
+    } else {
+      resumen.push("No hay una corrida completa en verde con la cual comparar.", "");
+      console.log("::error::No hay una corrida completa en verde con la cual comparar.");
     }
   }
 
@@ -162,10 +163,8 @@ async function principal(carpeta) {
   if (inestables.length) {
     const lista = inestables.map((n) => `- \`${n.replaceAll("`", "'")}\``);
     resumen.push("## Inestables: fallaron y pasaron al repetirse", "", ...lista, "");
-    if (!esPR) {
-      const texto = [`${e.GITHUB_REF_NAME} ${e.GITHUB_SHA.slice(0, 8)} · ${enlace}`, "", ...lista];
-      await anotarInestables(api, { corrida, texto: texto.join("\n") });
-    }
+    const texto = [`${e.GITHUB_REF_NAME} ${e.GITHUB_SHA.slice(0, 8)} · ${enlace}`, "", ...lista];
+    await anotarInestables(api, { corrida, texto: texto.join("\n") });
   }
 
   const salida = (resumen.length ? resumen : ["Todo en verde y nada inestable."]).join("\n");

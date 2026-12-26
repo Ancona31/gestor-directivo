@@ -10,6 +10,7 @@ import {
   entroDesde,
   leerReportes,
   pruebasInestables,
+  trabajosEnRojo,
   trabajosInestables,
   ultimaEnVerde,
 } from "../resultado-de-la-corrida.mjs";
@@ -87,10 +88,16 @@ describe("inestables", () => {
     const pasa = (name) => ({ name, conclusion: "success" });
     expect(
       trabajosInestables([
-        [falla("supabase"), falla("e2e (1 de 4)"), falla("base-de-datos"), pasa("guardas")],
-        [pasa("supabase"), pasa("e2e (1 de 4)"), falla("base-de-datos")],
+        [
+          falla("supabase"),
+          falla("e2e (1 de 4)"),
+          falla("base-de-datos"),
+          pasa("guardas"),
+          { name: "horas", conclusion: "cancelled" },
+        ],
+        [pasa("supabase"), pasa("e2e (1 de 4)"), falla("base-de-datos"), pasa("horas")],
       ]),
-    ).toEqual(["supabase › Pruebas SQL"]);
+    ).toEqual(["horas", "supabase › Pruebas SQL"]);
   });
 });
 
@@ -121,6 +128,16 @@ describe("anotar", () => {
     await anotarInestables(api, { corrida: 5, texto: "- a" });
     expect(hechas).toEqual([["PATCH", "issues/comments/2", "<!-- corrida:5 -->\n- a"]]);
   });
+});
+
+it("en rojo: todo lo que no acabó bien, también lo que se pasó de tiempo o no corrió", () => {
+  const trabajos = Object.entries({ e2e: "failure", horas: "cancelled", supabase: "skipped" });
+  expect(
+    trabajosEnRojo({
+      guardas: { result: "success" },
+      ...Object.fromEntries(trabajos.map(([n, result]) => [n, { result }])),
+    }),
+  ).toEqual(["e2e", "horas (cancelled)", "supabase (skipped)"]);
 });
 
 it("lista cada PR que entró desde la última en verde, y los commits sueltos", () =>
