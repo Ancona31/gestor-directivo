@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { entrarComoResidente, sembrarCensoIngreso } from "./apoyo/censo";
+import { entrarJefe } from "./apoyo/mi-servicio-bloques";
 import { esperarHidratacion } from "./apoyo/reposo";
 import { pacienteEn } from "./apoyo/salidas";
 import {
@@ -8,6 +9,7 @@ import {
   haySupabase,
   ipDePrueba,
   motivoSinSupabase,
+  sembrarJefatura,
   sesionesDe,
 } from "./apoyo/supabase";
 
@@ -344,3 +346,43 @@ for (const [vista, viewport] of [
       await expect(otra).toHaveTitle(/^Sin conexión/);
     });
   });
+
+// Médicos de base: en el teléfono no tiene buscador donde escribir.
+test("«atrás» con algo escrito, y la red falla justo al releer: lo escrito sigue y se vuelve a leer", async ({
+  page,
+}) => {
+  const j = await sembrarJefatura();
+  await entrarJefe(page, j);
+  const donde = "/configuracion/personas/medicos";
+  await page.goto(donde);
+  const campo = page.getByRole("searchbox").locator("visible=true").first();
+  await esperarHidratacion(campo);
+  await campo.fill(ESCRITO);
+  await ruta(page, "push", "/mas");
+  await expect(page).toHaveURL(/\/mas$/, T);
+  await page.waitForTimeout(1_500);
+  const documento = await page.evaluate(() => performance.timeOrigin);
+  // El servidor contesta /api/version: solo falla la lectura, las dos primeras veces.
+  let falladas = 0;
+  let leidas = 0;
+  await page.route(
+    (u) => u.pathname === donde,
+    (r) => {
+      const h = r.request().headers();
+      if (!h["rsc"] || h["next-router-prefetch"]) return r.continue();
+      if (falladas < 2) {
+        falladas += 1;
+        return r.abort();
+      }
+      leidas += 1;
+      return r.continue();
+    },
+  );
+  await page.goBack();
+  await expect.poll(() => leidas, T).toBe(1);
+  expect(falladas).toBe(2);
+  await expect(page.locator("[data-actualizando]:visible")).toHaveCount(0, T);
+  await expect(aviso(page)).toHaveCount(0, T);
+  await expect(campo).toHaveValue(ESCRITO);
+  expect(await page.evaluate(() => performance.timeOrigin)).toBe(documento);
+});
