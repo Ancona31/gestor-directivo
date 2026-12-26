@@ -1,4 +1,4 @@
-# Base · actualizado 25-dic-2026
+# Base · actualizado 26-dic-2026
 
 Comprobado leyendo `develop` (98b1aea) y con dos personas a la vez en una base local con las 405 migraciones. No se abrió la app ni se corrieron sus pruebas. Lo marcado **[doc]** solo lo dicen documentos.
 
@@ -21,7 +21,7 @@ Comprobado leyendo `develop` (98b1aea) y con dos personas a la vez en una base l
    - Una lista: `app.lista_protegida(…)`. Si quitar exige confirmar (alergias): `app.lista_por_confirmar(…)`.
    - El paciente egresó: `app.avisar_egreso(id)`.
    - Las cuatro son internas y toman unidad, servicio y persona de la sesión. **Antes** de llamarlas, comprueba que el renglón es de quien guarda.
-5. **Deshacer** es lo mismo: lo visto es lo que la persona dejó.
+5. **Deshacer** es lo mismo: lo visto es lo que la persona dejó. Regresa a lo que ese guardado reemplazó, en su lugar, y no se ofrece si ya estaba igual.
 6. En el mismo PR, quita la función de `scripts/guardados-permitidos.json` y el caso de `lib/guardados_pendientes.txt`. Si no puede chocar: `comment on function … is 'guardado: solo agrega un renglón'`.
 7. **Encender o apagar:** `select app.proteger_guardados(<servicio>, 'piso', true)`, solo quien opera la base. Quirófano, en todos los servicios del hospital a la vez.
 
@@ -56,7 +56,6 @@ Reparto confirmado por el Project Manager el 24-dic. `P` = `src/app/(personal)`,
 | `turnos`, `turnos_jornadas`, `incapacidades`, `P/jefatura/turnos` | Acceso, hasta que abra Administrativo (fase 12) | Hoy cuelgan de Jefatura |
 | Tablero de Jefatura (`P/jefatura/_tablero`) | Quirófano, provisional | Hoy junta datos de todos; no se revisó a fondo |
 
-
 ## Reglas que no se ven en el código y por qué
 - **El candado no basta.** `for update` solo pone en fila: el segundo espera y luego borra lo del primero.
 - **Tener versión no es estar protegido:** hay que ver de qué fila es, si la pantalla la manda y si es la de cuando se abrió.
@@ -72,10 +71,11 @@ Reparto confirmado por el Project Manager el 24-dic. `P` = `src/app/(personal)`,
 ## Qué usa de otros módulos y qué usan de él
 - **Usa:** la sesión y `app.contexto_acceso()` de Acceso. **Lo usan todos:** separación, en vivo, bitácora, errores y, cuando exista, la protección de guardados.
 
-## RELEVO 26-dic-2026, 04:20 UTC
-- **Pedidos en curso, en el orden del PM:** (1) partir `base-de-datos-horas`, PR 252; (2) 2026-12-26-30, al salir o cambiar de persona la pestaña no conserva nada de la cuenta anterior; (3) 2026-12-26-27, los dos primeros PR de la fase 2. Aparte, PR 249 (migración 1317): se une después de la 1316 y lo comprueba Rendimiento por mensaje. PR 250, plan de la fase 2: se une al poner las dos respuestas de Ángel (§7). **Unidos:** 228, 233, 234 y 245.
-- **Ayudantes en marcha,** cada uno en su carpeta de `/tmp/claude-0/s/689251250387/scratchpad`, sin permiso de subir ni de abrir PR: `f2zona` (rama `base/f2-zona`, migraciones 1480 a 1484): zona válida, zona en la misma lectura de la sesión, `fechas.ts` y `useZona()`. `f2candados` (`base/f2-candados`, 1485 a 1489, parte del 249): siembra de dos hospitales, prueba cruzada y listas que solo bajan. `pest` (`base/pestana-de-su-persona`, sin migración): limpieza de la pestaña; Acceso cedió la salida del jefe solo para esto. Instrucciones en `construir.md`.
-- **Falta al recibirlos:** revisar, correr `npm run tipos:bd` si agregan funciones (con Supabase local), subir, abrir el PR y vigilarlo. En el 252, anotar cuánto tarda cada parte.
-- **Decisiones que no están en otro lado:** el bloqueo de la zona con datos y el pie de los PDF esperan a Ángel; no se construyen. El tablero del jefe es de Quirófano hasta que abra Indicadores. Lo reservado está en `f2/` de esa carpeta y con el PM, nunca en GitHub; en PR, commits y pruebas va solo la regla.
-- **Lo que no sirvió:** correr las tres horas en una máquina. En local, Postgres se apaga si el contenedor descansa (`service postgresql start`); Docker, igual.
+## RELEVO 26-dic-2026, 05:20 UTC
+- **Esperan al PM, que es quien une:** 249 (migración 1317, tras el 238; Rendimiento ya lo revisó), 258 (`alDejar` en la tarjeta; avisar en verde), 259 (zona del hospital, 1480 a 1484: **las migraciones van antes que la app**), 260 (candados, 1485 a 1489, después del 249) y el de la pestaña (`base/pestana-de-su-persona`, este). El 250 espera las dos respuestas de Ángel (§7); hasta entonces no se construyen el bloqueo de la zona ni el pie de los PDF.
+- **252:** no se une solo. Rendimiento lo mete en otro PR (pedido 2026-12-26-37); al unirse ese, cerrar el 252 y revisarlo. Mientras, `ci.yml` es de Rendimiento.
+- **Sigue:** vigilar el CI de esos PR, corregir y avisar al PM los que queden en verde. El 251 de Acceso ya pasó mi revisión.
+- **Pregunta abierta:** si en la base de la nube hay un dispositivo vivo con ámbito `quirofano`; si lo hay, se corrige en el 249.
+- **Decidido:** el tablero del jefe es de Quirófano hasta que abra Indicadores. «Cerrar sesión» y «Terminar» borran la pestaña; bloquear, no. Lo reservado está con el PM, nunca en GitHub; en PR, commits y pruebas va solo la regla.
+- **Trampas:** `next build` no acepta `node_modules` como enlace: `cp -al`. Dos pruebas SQL a la vez en la misma base se bloquean entre sí: `createdb -T` por prueba. Tipos sin Supabase local: `supabase gen types --db-url`, solo la diferencia contra `develop`. Postgres y Docker se apagan si el contenedor descansa. Ramas `-avance`: respaldos, se pueden borrar al unirse sus PR.
 - **Regla de Ángel:** buscar, probar y construir lo hacen ayudantes; al PM se le escribe solo al terminar, al detenerse o para decidir.
