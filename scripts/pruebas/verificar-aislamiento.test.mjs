@@ -150,7 +150,8 @@ describe("revisarRaiz", () => {
   it("la lista congelada y el corte de migraciones son los del 2026-12-01", () => {
     // 20 al congelar; 19 desde f1-entrega-por-guardia; 18 desde m1 (EmbudoIngreso.tsx usa ZONA_HORARIA);
     // 16 desde r1 (la página de protocolo ya no escribe la zona a mano); 17 desde v1 (EmbudoProgramar).
-    expect(Object.values(ZONA_PERMITIDA_SRC).reduce((a, b) => a + b, 0)).toBe(16);
+    // 9 desde que el día es el del hospital (EmbudoIngreso.tsx y salidas.ts reciben la zona).
+    expect(Object.values(ZONA_PERMITIDA_SRC).reduce((a, b) => a + b, 0)).toBe(9);
     expect(ULTIMA_MIGRACION).toBe(168);
     expect([...MIGRACIONES_ANTERIORES_A_LA_REGLA].every((m) => /^017[1-9]_/.test(m))).toBe(true);
   });

@@ -3,6 +3,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   alCorriente,
+  altaAlDia,
   altasDesdeBase,
   avisoAlta,
   bloqueosDelAlta,
@@ -153,4 +154,17 @@ describe("la lectura de las altas iniciadas", () => {
     });
     expect(altasDesdeBase(null).size).toBe(0);
   });
+});
+
+it("«Alta para mañana» pasa a «Alta para hoy» al cambiar el día, sin otra lectura", () => {
+  const leida = {
+    altaId: "a",
+    estanciaId: "e",
+    fecha: "2026-12-26",
+    dias: 1,
+    iniciadaEn: "2026-12-25T18:00:00Z",
+    por: null,
+  };
+  expect(tituloAltaIniciada(altaAlDia(leida, "2026-12-25"))).toBe("Alta para mañana");
+  expect(tituloAltaIniciada(altaAlDia(leida, "2026-12-26"))).toBe("Alta para hoy");
 });
