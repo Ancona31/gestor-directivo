@@ -828,7 +828,7 @@ test("Rx de control desde Hoy en el piso: la cámara del renglón guarda la foto
     })
     .click();
   // Con su vista (1314): AP y lateral, o cortes.
-  const hoja = page.getByRole("dialog", { name: "Fotos del control" });
+  const hoja = page.getByRole("dialog", { name: "Estudio de imagen", exact: true });
   const espera = page.waitForEvent("filechooser");
   await hoja.locator("#tarjeta-ap").click();
   await (await espera).setFiles({ name: "rx.jpg", mimeType: "image/jpeg", buffer: foto });

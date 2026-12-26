@@ -149,7 +149,13 @@ export function useFotosDeEstudio({
     setError(null);
   }, []);
 
+  /** Los archivos ya guardados, para poder deshacerlos. Se vacía con `reiniciar`. */
+  const guardados = useCallback(
+    () => [...avance.current.values()].flatMap((a) => (a.confirmada ? [a.archivoId!] : [])),
+    [],
+  );
+
   const ultimoError = useCallback(() => ultimo.current, []);
 
-  return { fase, progreso, error, subir, reiniciar, ultimoError };
+  return { fase, progreso, error, subir, reiniciar, guardados, ultimoError };
 }

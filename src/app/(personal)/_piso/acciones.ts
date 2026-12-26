@@ -41,6 +41,7 @@ import {
   type AltaGuardada,
   type DiaAlta,
 } from "@/lib/datos/censo";
+import { deshacerHechoConFotos } from "@/lib/datos/censo/estudios-de-imagen";
 import { capturaConNombre, type ClienteDeCaptura } from "@/lib/datos/censo/exigir-captura";
 import { detalleResidente } from "@/lib/dominio/guardias";
 import {
@@ -202,6 +203,18 @@ export async function deshacerPendienteAccion(
 export async function deshacerHechoAccion(pendienteId: string, clave?: string): Promise<Resultado> {
   return conCaptura(async (c) => {
     await deshacerHecho(c, pendienteId, clave);
+    return undefined;
+  });
+}
+
+/** «Deshacer» de lo que quedó hecho con su foto: regresan los dos, la foto y el pendiente. */
+export async function deshacerHechoConFotosAccion(
+  pendienteId: string,
+  fotos: Parameters<typeof deshacerHechoConFotos>[2],
+  clave?: string,
+): Promise<Resultado> {
+  return conCaptura(async (c) => {
+    await deshacerHechoConFotos(c, pendienteId, fotos, clave);
     return undefined;
   });
 }

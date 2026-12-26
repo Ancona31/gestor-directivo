@@ -16,6 +16,7 @@ import { RanurasDeEstudio, type FotoTomada } from "@/componentes/fotos/RanurasDe
 import { useFotosDeEstudio } from "@/componentes/fotos/useFotosDeEstudio";
 import { ETIQUETA_VISTA, resumenDeVistas } from "@/lib/dominio/censo/estudios-de-imagen";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
+import { PIDE_FOTO, SalidasDeLaFoto, type SalidasDeLaHoja } from "./HojaFotoAlRecabar";
 import {
   cerrarEstudioConFotosAccion,
   prepararEstudioAccion,
@@ -29,14 +30,19 @@ export interface DestinoDeEstudio {
   /** Por omisión, la lesión. */
   tipo?: "rx_lesion" | "rx_control";
   falta?: "ap" | "lateral" | null;
+  /** Cómo se llama el pendiente («TAC de tobillo»); sin él, «Fotos del control». */
+  nombre?: string;
 }
 
 export function HojaEstudioDeImagen({
   destino,
   paciente,
+  salidas,
   alCerrar,
   alGuardar,
 }: {
+  /** Se abrió al recabarlo: además de la foto, «Ya está, sin foto» y «No aplica…». */
+  salidas?: SalidasDeLaHoja | null;
   /** El pendiente al que se ligan las fotos (null: cerrada). */
   destino: DestinoDeEstudio | null;
   paciente: string;
@@ -45,9 +51,14 @@ export function HojaEstudioDeImagen({
   /**
    * Ya subidas y confirmadas: «Rx AP y lateral», y el pendiente que quedó contestado. `cerro`: el que ya
    * existía y quedó hecho con ellas (para «Deshacer»); null si otra persona ya lo había cerrado o nació
-   * con las fotos.
+   * con las fotos. `archivos`: las que se guardaron, para «Deshacer».
    */
-  alGuardar: (resumen: string, pendienteId: string, cerro: string | null) => void;
+  alGuardar: (
+    resumen: string,
+    pendienteId: string,
+    cerro: string | null,
+    archivos: string[],
+  ) => void;
 }) {
   const [fotos, setFotos] = useState<FotoTomada[]>([]);
   const subida = useFotosDeEstudio();
@@ -105,8 +116,9 @@ export function HojaEstudioDeImagen({
     if (!ok) return;
     const resumen = resumenDeVistas(fotos);
     if (manda) return setNoAplica({ pendienteId: manda, resumen });
+    const archivos = subida.guardados();
     soltar();
-    alGuardar(resumen, pendienteId, cerro);
+    alGuardar(resumen, pendienteId, cerro, archivos);
   }
 
   /** «Dejarla»: la imagen sí aplica y queda hecha con la foto recién guardada. */
@@ -124,14 +136,13 @@ export function HojaEstudioDeImagen({
     if (!r.ok) return setErrorAlPreparar(r.error);
     const { resumen } = noAplica;
     soltar();
-    alGuardar(resumen, r.valor.pendienteId, null);
+    alGuardar(resumen, r.valor.pendienteId, null, []);
   }
 
   const titulo = destino?.falta
     ? `Agregar ${ETIQUETA_VISTA[destino.falta]}`
-    : tipo === "rx_control"
-      ? "Fotos del control"
-      : "Fotos del estudio de la lesión";
+    : (destino?.nombre ??
+      (tipo === "rx_control" ? "Fotos del control" : "Fotos del estudio de la lesión"));
 
   return (
     <Hoja
@@ -151,20 +162,29 @@ export function HojaEstudioDeImagen({
             </Boton>
           </>
         ) : (
-          <Boton
-            ancho="completo"
-            disabled={!fotos.length || ocupado}
-            onClick={() => void guardar()}
-            data-guardar-estudio=""
-          >
-            {preparando
-              ? "Subiendo…"
-              : ocupado
-                ? `Subiendo… ${Math.round(subida.progreso * 100)} %`
-                : subida.error?.reintentable
-                  ? "Reintentar"
-                  : "Guardar"}
-          </Boton>
+          <div className="flex w-full flex-col gap-1">
+            <Boton
+              ancho="completo"
+              disabled={!fotos.length || ocupado}
+              onClick={() => void guardar()}
+              data-guardar-estudio=""
+            >
+              {preparando
+                ? "Subiendo…"
+                : ocupado
+                  ? `Subiendo… ${Math.round(subida.progreso * 100)} %`
+                  : subida.error?.reintentable
+                    ? "Reintentar"
+                    : "Guardar"}
+            </Boton>
+            {salidas ? (
+              <SalidasDeLaFoto
+                key={salidas.p.pendienteId}
+                {...salidas}
+                deshabilitado={fotos.length > 0 || ocupado}
+              />
+            ) : null}
+          </div>
         )
       }
     >
@@ -182,7 +202,7 @@ export function HojaEstudioDeImagen({
           <>
             <p className="text-pie text-texto-secundario">
               Una sola proyección es válida; la otra se puede agregar después sin que quede
-              pendiente.
+              pendiente.{salidas?.p.exigeFoto ? ` ${PIDE_FOTO}` : ""}
             </p>
             {destino ? (
               <RanurasDeEstudio prefijo="tarjeta" fotos={fotos} alCambiar={setFotos} />

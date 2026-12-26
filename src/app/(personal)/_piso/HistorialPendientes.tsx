@@ -42,12 +42,13 @@ import {
   nacimiento,
   fotoEsEstudio,
   resumenResultado,
+  seCerroConSuFoto,
   textoAdjunto,
   textoPendiente,
   type HistorialPendientes as Historial,
   type RenglonHistorial,
 } from "@/lib/dominio/censo";
-import { deshacerHechoAccion } from "./acciones";
+import { deshacerHechoAccion, deshacerHechoConFotosAccion } from "./acciones";
 import { usePiso } from "./contexto";
 import { useParteDeFicha } from "./LecturaDeFicha";
 import {
@@ -309,13 +310,24 @@ export function DetallePendiente({
   function deshacer() {
     if (!r) return;
     setError(null);
+    // Lo que se cerró con su foto regresa con ella.
+    const cierre = {
+      pendienteId: r.id,
+      tipo: r.tipo,
+      cerradoEn: r.cerrado_en,
+      por: r.cerrado_por?.id ?? null,
+      nota: r.cierre_nota,
+    };
     guardarAccion(
       iniciar,
       {
         nombre: "Deshacer el pendiente",
         sobre: `pendiente:${r.id}`,
-        accion: deshacerHechoAccion,
-        args: (clave) => [r.id, clave],
+        accion: (clave: string) =>
+          seCerroConSuFoto(cierre)
+            ? deshacerHechoConFotosAccion(r.id, cierre, clave)
+            : deshacerHechoAccion(r.id, clave),
+        args: (clave) => [clave],
         repetible: true,
       },
       (d) => {

@@ -12,10 +12,12 @@ import type {
   MomentoEstudio,
   MotivoSinEstudio,
 } from "@/lib/dominio/censo/estudios-de-imagen";
-import type { Adjunto } from "@/lib/dominio/censo";
+import { fotosDeEseCierre, type Adjunto, type CierreDePendiente } from "@/lib/dominio/censo";
+import { PARA_DESHACER_MS } from "@/lib/dominio/pendientes-de-hoy";
 import { pideFoto } from "@/lib/dominio/pendientes-recurrentes";
 import { conUnReintento } from "@/lib/datos/errores";
-import { errorCenso } from "./errores";
+import { ErrorCenso, errorCenso } from "./errores";
+import { deshacerFoto, deshacerHecho } from "./operaciones";
 
 type FuncionesApp = Database["app"]["Functions"];
 
@@ -173,6 +175,34 @@ export async function fotosDelPendiente(
   pendienteId: string,
 ): Promise<Adjunto[]> {
   return (await llamar(cliente, "fotos_del_pendiente", { p_pendiente: pendienteId })) as Adjunto[];
+}
+
+/** Lo que tardan las llamadas: que el tiempo no se acabe entre deshacer el pendiente y quitar su foto. */
+const MARGEN_MS = 15_000;
+
+/**
+ * «Deshacer» de lo que se cerró con su foto (Ángel, 26 dic): regresa el pendiente y quita las fotos de ese guardado
+ * (`fotos`: los archivos, o el cierre como lo trae la lista). La base no quita la foto con que algo sigue hecho: primero
+ * el pendiente. Por eso, antes de tocar nada, se comprueba que esas fotos sigan ahí y a tiempo; lo demás que haya
+ * cambiado lo dice la base (`app.rechazar_si_cambio`) antes de reabrir.
+ */
+export async function deshacerHechoConFotos(
+  cliente: ClienteSupabase,
+  pendienteId: string,
+  fotos: readonly string[] | CierreDePendiente,
+  clave?: string,
+): Promise<void> {
+  const vivas = await fotosDelPendiente(cliente, pendienteId);
+  const suyas = "tipo" in fotos ? fotosDeEseCierre(vivas, fotos) : fotos;
+  for (const id of suyas) {
+    const viva = vivas.find((f) => f.archivo_id === id);
+    // Ya no está: si la anuló otra persona, la base dice quién; si la quitó este mismo «Deshacer», sigue.
+    if (!viva) await deshacerFoto(cliente, id);
+    else if (Date.now() - Date.parse(viva.subido_en) > PARA_DESHACER_MS - MARGEN_MS)
+      throw new ErrorCenso("regla", "Ya pasó el tiempo para deshacer");
+  }
+  await deshacerHecho(cliente, pendienteId, clave);
+  for (const id of suyas) await deshacerFoto(cliente, id);
 }
 
 /** De estos pendientes, los que se pidieron «Con foto» y aún no la tienen (1315). */
