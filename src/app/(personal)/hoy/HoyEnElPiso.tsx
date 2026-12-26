@@ -3386,214 +3386,213 @@ function ListaModal({
   if (filas.length === 0) {
     return <EstadoVacio icono="cheque" titulo="Listo" descripcion={def.vacio} className="py-8" />;
   }
-  return (
-    <>
-      <ul
-        role="list"
-        className="esquina-continua flex list-none flex-col overflow-hidden rounded-grupo bg-superficie pl-0"
-      >
-        {filas.map((f) => {
-          const p = f.estanciaId ? porId.get(f.estanciaId) : undefined;
-          return (
-            <li
-              key={f.clave}
-              className="relative flex min-h-fila items-center gap-3 px-3 py-2.5 after:absolute after:right-0 after:bottom-0 after:left-[3.9rem] after:h-px after:bg-separador after:content-[''] last:after:hidden"
+  const lista = (
+    <ul
+      role="list"
+      className="esquina-continua flex list-none flex-col overflow-hidden rounded-grupo bg-superficie pl-0"
+    >
+      {filas.map((f) => {
+        const p = f.estanciaId ? porId.get(f.estanciaId) : undefined;
+        return (
+          <li
+            key={f.clave}
+            className="relative flex min-h-fila items-center gap-3 px-3 py-2.5 after:absolute after:right-0 after:bottom-0 after:left-[3.9rem] after:h-px after:bg-separador after:content-[''] last:after:hidden"
+          >
+            <CajaCama
+              cama={f.cama}
+              ajena={p ? camaAjena(p) : false}
+              fuera={!!p?.fuera}
+              espera={!!p?.espera_cama}
+              tamano="chico"
+            />
+            <button
+              type="button"
+              disabled={!f.estanciaId}
+              onClick={() =>
+                alAbrir(f.estanciaId, f.pendiente?.id, {
+                  titulo: def.titulo,
+                  ids: filas.map((x) => x.estanciaId),
+                })
+              }
+              className="flex min-w-0 flex-1 flex-col text-left disabled:cursor-default"
             >
-              <CajaCama
-                cama={f.cama}
-                ajena={p ? camaAjena(p) : false}
-                fuera={!!p?.fuera}
-                espera={!!p?.espera_cama}
-                tamano="chico"
-              />
+              {/* El nombre no compite con la alergia por el ancho (6 dic): si no caben juntos,
+                  la alergia baja a su renglón y el nombre conserva todo el ancho. */}
+              <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
+                <NombrePaciente
+                  nombre={f.nombre}
+                  className="text-encabezado font-semibold text-texto"
+                />
+                {p ? (
+                  <AlertasEnLinea
+                    alergias={p.paciente.alergias}
+                    anticoagulante={p.anticoagulante}
+                    anticoagulanteDetalle={p.anticoagulante_detalle}
+                  />
+                ) : null}
+              </span>
+              <span className="line-clamp-2 text-subencabezado text-texto-secundario">
+                {f.detalle}
+              </span>
+              {f.fuera ? (
+                <span className="text-pie text-texto-secundario">
+                  <HaceFuera f={f.fuera} umbral={piso.umbralFuera} />
+                </span>
+              ) : null}
+              {f.espera ? (
+                <span className="text-pie text-texto-secundario">
+                  Esperando <TiempoEspera e={f.espera} umbral={piso.umbralEspera} />
+                </span>
+              ) : null}
+              {f.nuevo || f.delJefe || f.desde || f.prioritario ? (
+                <span className="flex flex-wrap items-center gap-1.5 text-pie">
+                  {f.prioritario ? <MarcaPrioritario p={f.prioritario} breve /> : null}
+                  {f.nuevo ? (
+                    <span className="inline-flex items-center gap-1 font-semibold text-acento">
+                      <span aria-hidden="true" className="size-1.5 rounded-full bg-acento-solido" />
+                      Nuevo
+                    </span>
+                  ) : null}
+                  {f.nuevo && f.delJefe ? <span aria-hidden="true">·</span> : null}
+                  {f.delJefe ? <span className="text-texto-secundario">Del jefe</span> : null}
+                  {(f.nuevo || f.delJefe) && f.desde ? <span aria-hidden="true">·</span> : null}
+                  {f.desde ? (
+                    <span className="text-texto-secundario">
+                      <TextoAntiguedad
+                        nacio={f.desde}
+                        umbral={piso.umbralAntiguedad}
+                        sinAlerta={f.sinAlerta}
+                      />
+                    </span>
+                  ) : null}
+                </span>
+              ) : null}
+            </button>
+            {f.pendiente && f.estanciaId && pendienteConFoto(f.pendiente.tipo) ? (
+              // Lugar fijo de la foto (VPO, VPA, ECG, tele, Rx de control): discreto, en gris.
               <button
                 type="button"
-                disabled={!f.estanciaId}
+                aria-label={`Tomar foto: ${f.pendiente.texto} de ${f.nombre}`}
                 onClick={() =>
-                  alAbrir(f.estanciaId, f.pendiente?.id, {
-                    titulo: def.titulo,
-                    ids: filas.map((x) => x.estanciaId),
+                  piso.tomarFoto({
+                    pendienteId: f.pendiente!.id,
+                    estanciaId: f.estanciaId!,
+                    tipo: f.pendiente!.tipo as TipoPendienteConFoto,
+                    paciente: f.nombre,
                   })
                 }
-                className="flex min-w-0 flex-1 flex-col text-left disabled:cursor-default"
+                className="boton-resorte relative inline-flex size-9 shrink-0 items-center justify-center rounded-full text-texto-secundario after:absolute after:-inset-1 after:content-[''] hover:bg-relleno"
               >
-                {/* El nombre no compite con la alergia por el ancho (6 dic): si no caben juntos,
-                  la alergia baja a su renglón y el nombre conserva todo el ancho. */}
-                <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
-                  <NombrePaciente
-                    nombre={f.nombre}
-                    className="text-encabezado font-semibold text-texto"
-                  />
-                  {p ? (
-                    <AlertasEnLinea
-                      alergias={p.paciente.alergias}
-                      anticoagulante={p.anticoagulante}
-                      anticoagulanteDetalle={p.anticoagulante_detalle}
-                    />
-                  ) : null}
-                </span>
-                <span className="line-clamp-2 text-subencabezado text-texto-secundario">
-                  {f.detalle}
-                </span>
-                {f.fuera ? (
-                  <span className="text-pie text-texto-secundario">
-                    <HaceFuera f={f.fuera} umbral={piso.umbralFuera} />
-                  </span>
-                ) : null}
-                {f.espera ? (
-                  <span className="text-pie text-texto-secundario">
-                    Esperando <TiempoEspera e={f.espera} umbral={piso.umbralEspera} />
-                  </span>
-                ) : null}
-                {f.nuevo || f.delJefe || f.desde || f.prioritario ? (
-                  <span className="flex flex-wrap items-center gap-1.5 text-pie">
-                    {f.prioritario ? <MarcaPrioritario p={f.prioritario} breve /> : null}
-                    {f.nuevo ? (
-                      <span className="inline-flex items-center gap-1 font-semibold text-acento">
-                        <span
-                          aria-hidden="true"
-                          className="size-1.5 rounded-full bg-acento-solido"
-                        />
-                        Nuevo
-                      </span>
-                    ) : null}
-                    {f.nuevo && f.delJefe ? <span aria-hidden="true">·</span> : null}
-                    {f.delJefe ? <span className="text-texto-secundario">Del jefe</span> : null}
-                    {(f.nuevo || f.delJefe) && f.desde ? <span aria-hidden="true">·</span> : null}
-                    {f.desde ? (
-                      <span className="text-texto-secundario">
-                        <TextoAntiguedad
-                          nacio={f.desde}
-                          umbral={piso.umbralAntiguedad}
-                          sinAlerta={f.sinAlerta}
-                        />
-                      </span>
-                    ) : null}
-                  </span>
-                ) : null}
+                <Icono nombre="camara" tamano={18} grosor={2.1} />
               </button>
-              {f.pendiente && f.estanciaId && pendienteConFoto(f.pendiente.tipo) ? (
-                // Lugar fijo de la foto (VPO, VPA, ECG, tele, Rx de control): discreto, en gris.
-                <button
-                  type="button"
-                  aria-label={`Tomar foto: ${f.pendiente.texto} de ${f.nombre}`}
-                  onClick={() =>
-                    piso.tomarFoto({
-                      pendienteId: f.pendiente!.id,
-                      estanciaId: f.estanciaId!,
-                      tipo: f.pendiente!.tipo as TipoPendienteConFoto,
-                      paciente: f.nombre,
-                    })
+            ) : null}
+            {f.pendiente ? (
+              <button
+                type="button"
+                // Las preguntas del ingreso se contestan en su hoja (D1), no se palomean. Una
+                // solicitud en su primer tiempo se imprime (0401); el jefe y el médico de base
+                // asignan primero (completar es su acción secundaria, 1000).
+                aria-label={`${accionDeRenglon(piso.rol, f.pendiente.tipo, delCenso(p, f.pendiente.id))}: ${f.pendiente.texto} de ${f.nombre}`}
+                data-accion-renglon={accionDeRenglon(
+                  piso.rol,
+                  f.pendiente.tipo,
+                  delCenso(p, f.pendiente.id),
+                )}
+                onClick={() =>
+                  // «Cerrar la cirugía» se asigna aparte: tocar el renglón abre su cierre (p2).
+                  (cirugiaPorCerrar(
+                    p?.pendientes.find((y) => y.id === f.pendiente!.id) ?? f.pendiente!,
+                  )
+                    ? piso.asignar
+                    : piso.resolver)(
+                    f.pendiente!.id,
+                    `${f.pendiente!.texto} · ${f.nombre}`,
+                    f.estanciaId
+                      ? { estanciaId: f.estanciaId, tipo: f.pendiente!.tipo, paciente: f.nombre }
+                      : undefined,
+                  )
+                }
+                className={clases(
+                  "boton-resorte relative inline-flex size-11 shrink-0 items-center justify-center rounded-full after:absolute after:-inset-0.5 after:content-['']",
+                  piso.rol === "jefe" || piso.rol === "medico_base"
+                    ? "bg-acento-suave text-acento"
+                    : "bg-verde-suave text-verde-texto",
+                )}
+              >
+                <Icono
+                  nombre={
+                    {
+                      Elegir: "clip",
+                      Asignar: "persona",
+                      "Imprimir solicitud": "imprimir",
+                      Cerrar: "cheque",
+                      Contestar: "cheque",
+                      Resolver: "cheque",
+                    }[
+                      accionDeRenglon(piso.rol, f.pendiente.tipo, delCenso(p, f.pendiente.id))
+                    ] as NombreIcono
                   }
-                  className="boton-resorte relative inline-flex size-9 shrink-0 items-center justify-center rounded-full text-texto-secundario after:absolute after:-inset-1 after:content-[''] hover:bg-relleno"
-                >
-                  <Icono nombre="camara" tamano={18} grosor={2.1} />
-                </button>
-              ) : null}
-              {f.pendiente ? (
-                <button
-                  type="button"
-                  // Las preguntas del ingreso se contestan en su hoja (D1), no se palomean. Una
-                  // solicitud en su primer tiempo se imprime (0401); el jefe y el médico de base
-                  // asignan primero (completar es su acción secundaria, 1000).
-                  aria-label={`${accionDeRenglon(piso.rol, f.pendiente.tipo, delCenso(p, f.pendiente.id))}: ${f.pendiente.texto} de ${f.nombre}`}
-                  data-accion-renglon={accionDeRenglon(
-                    piso.rol,
-                    f.pendiente.tipo,
-                    delCenso(p, f.pendiente.id),
-                  )}
-                  onClick={() =>
-                    // «Cerrar la cirugía» se asigna aparte: tocar el renglón abre su cierre (p2).
-                    (cirugiaPorCerrar(
-                      p?.pendientes.find((y) => y.id === f.pendiente!.id) ?? f.pendiente!,
-                    )
-                      ? piso.asignar
-                      : piso.resolver)(
-                      f.pendiente!.id,
-                      `${f.pendiente!.texto} · ${f.nombre}`,
-                      f.estanciaId
-                        ? { estanciaId: f.estanciaId, tipo: f.pendiente!.tipo, paciente: f.nombre }
-                        : undefined,
-                    )
-                  }
-                  className={clases(
-                    "boton-resorte relative inline-flex size-11 shrink-0 items-center justify-center rounded-full after:absolute after:-inset-0.5 after:content-['']",
-                    piso.rol === "jefe" || piso.rol === "medico_base"
-                      ? "bg-acento-suave text-acento"
-                      : "bg-verde-suave text-verde-texto",
-                  )}
-                >
-                  <Icono
-                    nombre={
-                      {
-                        Elegir: "clip",
-                        Asignar: "persona",
-                        "Imprimir solicitud": "imprimir",
-                        Cerrar: "cheque",
-                        Contestar: "cheque",
-                        Resolver: "cheque",
-                      }[
-                        accionDeRenglon(piso.rol, f.pendiente.tipo, delCenso(p, f.pendiente.id))
-                      ] as NombreIcono
-                    }
-                    tamano={20}
-                    grosor={2.6}
-                  />
-                </button>
-              ) : f.fuera && f.estanciaId ? (
-                <span className="flex shrink-0 items-center gap-1.5">
-                  {/* «Liberar su cama» también desde aquí (decisión del dueño, 1 dic): un toque,
+                  tamano={20}
+                  grosor={2.6}
+                />
+              </button>
+            ) : f.fuera && f.estanciaId ? (
+              <span className="flex shrink-0 items-center gap-1.5">
+                {/* «Liberar su cama» también desde aquí (decisión del dueño, 1 dic): un toque,
                     con aviso y Deshacer, mientras su cama siga apartada. */}
-                  {f.cama && !f.fuera.cama_liberada_en ? (
-                    <button
-                      type="button"
-                      disabled={liberarCama.ocupado}
-                      aria-label={`Liberar su cama: ${f.nombre}`}
-                      onClick={() =>
-                        liberarCama.liberar(
-                          { estanciaId: f.estanciaId!, nombre: f.nombre, cama: f.cama! },
-                          () => {},
-                        )
-                      }
-                      className="boton-resorte inline-flex h-9 shrink-0 items-center rounded-full px-2.5 text-pie font-semibold text-acento disabled:opacity-50"
-                    >
-                      Liberar cama
-                    </button>
-                  ) : null}
+                {f.cama && !f.fuera.cama_liberada_en ? (
                   <button
                     type="button"
-                    disabled={ocupado}
-                    aria-label={`Regresó: ${f.nombre}`}
+                    disabled={liberarCama.ocupado}
+                    aria-label={`Liberar su cama: ${f.nombre}`}
                     onClick={() =>
-                      regresar({
-                        estanciaId: f.estanciaId!,
-                        nombre: f.nombre,
-                        cama: f.cama,
-                        camaLiberada:
-                          p && fueraSinCama(p) ? (p.fuera?.cama_liberada ?? null) : null,
-                      })
+                      liberarCama.liberar(
+                        { estanciaId: f.estanciaId!, nombre: f.nombre, cama: f.cama! },
+                        () => {},
+                      )
                     }
-                    className="boton-resorte inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-acento-suave px-3.5 text-subencabezado font-semibold text-acento disabled:opacity-50"
+                    className="boton-resorte inline-flex h-9 shrink-0 items-center rounded-full px-2.5 text-pie font-semibold text-acento disabled:opacity-50"
                   >
-                    <Icono nombre="entrar" tamano={16} grosor={2.2} />
-                    Regresó
+                    Liberar cama
                   </button>
-                </span>
-              ) : f.sigueIgual && f.estanciaId ? (
-                <BotonSigueIgual estanciaId={f.estanciaId} nombre={f.nombre} />
-              ) : f.enlace ? (
-                <EnlaceTransicion
-                  href={f.enlace.href}
-                  transicion="presentar"
-                  className="boton-resorte inline-flex h-9 shrink-0 items-center rounded-full bg-acento-suave px-3.5 text-subencabezado font-semibold text-acento"
+                ) : null}
+                <button
+                  type="button"
+                  disabled={ocupado}
+                  aria-label={`Regresó: ${f.nombre}`}
+                  onClick={() =>
+                    regresar({
+                      estanciaId: f.estanciaId!,
+                      nombre: f.nombre,
+                      cama: f.cama,
+                      camaLiberada: p && fueraSinCama(p) ? (p.fuera?.cama_liberada ?? null) : null,
+                    })
+                  }
+                  className="boton-resorte inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-acento-suave px-3.5 text-subencabezado font-semibold text-acento disabled:opacity-50"
                 >
-                  {f.enlace.etiqueta}
-                </EnlaceTransicion>
-              ) : null}
-            </li>
-          );
-        })}
-      </ul>
+                  <Icono nombre="entrar" tamano={16} grosor={2.2} />
+                  Regresó
+                </button>
+              </span>
+            ) : f.sigueIgual && f.estanciaId ? (
+              <BotonSigueIgual estanciaId={f.estanciaId} nombre={f.nombre} />
+            ) : f.enlace ? (
+              <EnlaceTransicion
+                href={f.enlace.href}
+                transicion="presentar"
+                className="boton-resorte inline-flex h-9 shrink-0 items-center rounded-full bg-acento-suave px-3.5 text-subencabezado font-semibold text-acento"
+              >
+                {f.enlace.etiqueta}
+              </EnlaceTransicion>
+            ) : null}
+          </li>
+        );
+      })}
+    </ul>
+  );
+  return (
+    <>
+      {lista}
       {liberarCama.tarjeta}
     </>
   );

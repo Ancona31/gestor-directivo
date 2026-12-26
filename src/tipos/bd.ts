@@ -444,7 +444,7 @@ export type Database = {
 { Args: { "estancia": string }; Returns: Json
                            },
 "censo_apartar":
-{ Args: { "p_estancia": string }; Returns: Database["public"]['Tables']["estancias"]['Row']
+{ Args: { "p_estancia": string,"p_version"?: number }; Returns: Database["public"]['Tables']["estancias"]['Row']
                           SetofOptions: {
         from: "*"
         to: "estancias"
