@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Guardados de Material cuando dos personas cambian lo mismo: respuesta sí o no, pedido, respuesta del proveedor, material
-# usado, claves, empresas, sistemas, juegos, precios y contratos. Incluye reintentos y rechazos de más.
+# usado, claves, empresas, sistemas, juegos, precios y contratos. Incluye reintentos y rechazos de más. En empresas y
+# contratos (1445) también: quién y cuándo, el hospital vecino y lo mismo con el interruptor apagado.
 # Uso: BD_LOCAL=<base> supabase/tests/guardados_material.sh   (la base ya con migraciones)
 # Ana y Beto son residentes; hay dos cuentas de jefatura y dos personas de la misma empresa. Cada guardado es otra
 # conexión, como `authenticated` y con los argumentos que manda la pantalla. Unidad propia de ids al azar, que se borra al
@@ -14,21 +15,22 @@ export PGUSER="${PGUSER:-postgres}" PGPASSWORD="${PGPASSWORD:-postgres}" PGDATAB
 
 q() { psql -X -q -At -v ON_ERROR_STOP=1 -v VERBOSITY=verbose "$@"; }
 TMP="$(mktemp -d)"
-read -r UNIDAD SERVICIO ANA BETO JEFA JEFE PROV_1 PROV_2 R_ANA R_BETO P_JEFA P_JEFE P_PROV_1 P_PROV_2 <<<"$(q -c \
-  "select string_agg(gen_random_uuid()::text, ' ') from generate_series(1, 14)")"
+read -r UNIDAD SERVICIO ANA BETO JEFA JEFE PROV_1 PROV_2 R_ANA R_BETO P_JEFA P_JEFE P_PROV_1 P_PROV_2 UNIDAD_B SERVICIO_B \
+  VECINA P_VECINA <<<"$(q -c \
+  "select string_agg(gen_random_uuid()::text, ' ') from generate_series(1, 18)")"
 
 limpiar() {
   local salida=$?
   q <<SQL >/dev/null 2>&1 || true
 set session_replication_role = replica;
-delete from auditoria.cambios where cadena_id = '$SERVICIO';
-delete from auditoria.cadenas where cadena_id = '$SERVICIO';
+delete from auditoria.cambios where cadena_id in ('$SERVICIO', '$SERVICIO_B');
+delete from auditoria.cadenas where cadena_id in ('$SERVICIO', '$SERVICIO_B');
 SQL
-  if ! q -v unidades="$UNIDAD" -f "$(dirname "$0")/lib/barrer_unidades.sql" >/dev/null 2>"$TMP/barrido"; then
+  if ! q -v unidades="$UNIDAD,$UNIDAD_B" -f "$(dirname "$0")/lib/barrer_unidades.sql" >/dev/null 2>"$TMP/barrido"; then
     echo "  ✗ limpieza: $(grep -m1 -oE 'Quedaron.*|ERROR.*' "$TMP/barrido")"
     salida=1
   fi
-  q -c "delete from auth.users where id in ('$ANA', '$BETO', '$JEFA', '$JEFE', '$PROV_1', '$PROV_2')" >/dev/null || salida=1
+  q -c "delete from auth.users where id in ('$ANA', '$BETO', '$JEFA', '$JEFE', '$PROV_1', '$PROV_2', '$VECINA')" >/dev/null || salida=1
   rm -rf "$TMP"
   exit "$salida"
 }
@@ -59,6 +61,14 @@ insert into public.sesiones_dispositivo
   ('$PROV_1', '$SERVICIO', '$UNIDAD', 'proveedor', '$P_PROV_1', true, false, 'pin', true),
   ('$PROV_2', '$SERVICIO', '$UNIDAD', 'proveedor', '$P_PROV_2', true, false, 'pin', true);
 select app.proteger_guardados('$SERVICIO', 'material', true);
+-- El hospital vecino, también con la regla encendida.
+insert into public.unidades (id, nombre, zona_horaria) values ('$UNIDAD_B', 'Hospital vecino material', 'America/Tijuana');
+insert into public.servicios (id, unidad_id, nombre, clave) values ('$SERVICIO_B', '$UNIDAD_B', 'Ortopedia', 'ortopedia');
+insert into public.configuracion_servicio (servicio_id, unidad_id, camas_censables, banderas) values ('$SERVICIO_B', '$UNIDAD_B', 40, '{}');
+insert into auth.users (id, is_anonymous) values ('$VECINA', false);
+insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, auth_user_id) values
+  ('$P_VECINA', '$UNIDAD_B', '$SERVICIO_B', 'jefe', 'Vecina Ficticia', '$VECINA');
+select app.proteger_guardados('$SERVICIO_B', 'material', true);
 commit;
 SQL
 
@@ -217,46 +227,139 @@ caso juego "El jefe agrega una pieza al juego; la jefa le cambia el nombre: se q
   "$(si "select count(*) = 1 from public.juego_claves where juego_id = '$JUEGO' and clave = '$K2' and activo")"
 
 echo "Empresas y contratos"
-empresa() { echo "app.fn_guardar_empresa_proveedora('$EMPRESA', 'Primera', $1, $2, null, $(version_de empresas_proveedoras "$EMPRESA"))"; }
-guarda "$JEFE" "$(empresa null "'999 111 2222'")" >/dev/null
-intenta "$JEFA" "$(empresa "'Contacto de la jefa'" null)"
+nueva() { uno "gen_random_uuid()"; }                                                     # otra clave contra repetidos
+rechazo() { { { como "$1"; echo "select $2;"; } | q 2>&1 || true; } | tee -a "$TMP/intentos"; } # lo que contesta la base
+choque_de() { # quién, respuesta: ¿dice que cambió y que fue esa persona?
+  [[ "$2" == *"ERROR:  PT409"* && "$2" == *"HINT:  dato_cambio"* && "$2" == *"\"nombre\": \"$1\""* ]] && echo t
+}
+vistos_empresa() { echo "jsonb_build_object('nombre', 'Primera', 'contacto', $1::text, 'telefono', $2::text, 'correo', null)"; }
+empresa() { # contacto teléfono visto [clave]: la versión, siempre la recién leída (lo que hoy borra lo de otro)
+  echo "app.fn_guardar_empresa_proveedora('$EMPRESA', 'Primera', $1, $2, null, $(version_de empresas_proveedoras "$EMPRESA"), $3, ${4:-null})"
+}
+contacto_y_telefono() { uno "concat_ws('|', coalesce(contacto, '-'), coalesce(telefono, '-')) from public.empresas_proveedoras where id = '$EMPRESA'"; }
+VACIA="$(vistos_empresa null null)"
+a_la_vez "$JEFE" "$(empresa null "'999 111 2222'" "$VACIA")" "$JEFA" "$(empresa "'Contacto de la jefa'" null "$VACIA")"
 caso empresa "El jefe pone el teléfono y la jefa el contacto: se borra el teléfono" \
-  "$(si "select telefono is not null and contacto = 'Contacto de la jefa' from public.empresas_proveedoras where id = '$EMPRESA'")"
+  "$([[ "$(contacto_y_telefono)" == "Contacto de la jefa|999 111 2222" ]] && echo t)"
+R="$(rechazo "$JEFA" "$(empresa "'Contacto de la jefa'" "'999 000 0000'" "$(vistos_empresa "'Contacto de la jefa'" null)")")"
+caso empresa-mismo-dato "La jefa, que lo vio vacío, pone otro teléfono: se borra el del jefe o no se le dice quién fue" \
+  "$([[ "$(contacto_y_telefono)" == "Contacto de la jefa|999 111 2222" ]] && choque_de "Jefe Ficticio" "$R")"
 SEGUNDA="$(contrato Segunda "[{\"nombre\": \"Grupo tres\", \"claves\": [\"$K3\", \"$K4\"]}, {\"nombre\": \"Grupo dos\", \"claves\": []}]")"
 TERCERA="$(contrato Tercera '[]')"
 intenta "$JEFA" "app.fn_agregar_contrato_material(null, '{\"nombre\": \"Tercera\"}', jsonb_build_object('numero', 'LP-Tercera',
   'anio', extract(year from $HOY)::int, 'vigente_desde', $HOY - 100, 'vigente_hasta', $HOY + 100), '[]')"
 caso contrato-reintento "La jefa repite el contrato por mala señal: queda dos veces" \
   "$(si "select count(*) = 1 from public.contratos_material where servicio_id = '$SERVICIO' and numero = 'LP-Tercera'")"
-ligar() { echo "app.fn_cambiar_datos_proveedor('$P_PROV_2', null, null, '$(empresa_de "$1")')"; }
-guarda "$JEFA" "$(ligar "$SEGUNDA")" >/dev/null
-intenta "$JEFE" "$(ligar "$TERCERA")"
+ligada() { uno "referencia_externa from public.proveedores_miembros where personal_id = '$P_PROV_2'"; }
+ligar() { # contrato visto: la empresa de cada uno
+  echo "app.fn_ligar_proveedor_material('$P_PROV_2', '$(empresa_de "$1")', jsonb_build_object('empresa', '$(empresa_de "$2")'::uuid), '$(nueva)')"
+}
+a_la_vez "$JEFA" "$(ligar "$SEGUNDA" "$PRIMERA")" "$JEFE" "$(ligar "$TERCERA" "$PRIMERA")"
 caso ligar-persona "Los dos ven Primera; la jefa la liga a Segunda y el jefe a Tercera: queda Tercera" \
-  "$(si "select referencia_externa = '$(empresa_de "$SEGUNDA")' from public.proveedores_miembros where personal_id = '$P_PROV_2'")"
+  "$([[ "$(ligada)" == "$(empresa_de "$SEGUNDA")" ]] && choque_de "Jefa Ficticia" "$(rechazo "$JEFE" "$(ligar "$TERCERA" "$PRIMERA")")")"
 renglon() { uno "id from public.contrato_claves where contrato_id = '$SEGUNDA' and clave = '$1'"; }
-precio() { echo "app.fn_poner_precio_contrato('$RENGLON', $1, ${2:-$(version_de contrato_claves "$RENGLON")})"; }
+precio() { # nuevo visto [clave] [versión]
+  echo "app.fn_poner_precio_contrato('$RENGLON', $1, ${4:-$(version_de contrato_claves "$RENGLON")}, jsonb_build_object('precio', $2::numeric), ${3:-null})"
+}
+precio_de() { uno "precio_unitario from public.contrato_claves where id = '$RENGLON'"; }
 RENGLON="$(renglon "$K3")"
-guarda "$JEFA" "$(precio 100)" >/dev/null
-guarda "$JEFE" "$(precio 250)" >/dev/null
-intenta "$JEFA" "$(precio 100)"
+guarda "$JEFA" "$(precio 100 null)" >/dev/null
+a_la_vez "$JEFE" "$(precio 250 100)" "$JEFA" "$(precio 100 100)"
 caso precio "El jefe pone 250; la jefa solo pasa por el campo, que aún dice 100: vuelve a 100" \
-  "$(si "select precio_unitario = 250 from public.contrato_claves where id = '$RENGLON'")"
+  "$([[ "$(precio_de)" == 250.00 ]] && echo t)"
+R="$(rechazo "$JEFA" "$(precio 300 100)")"
+caso precio-mismo-dato "La jefa, que vio 100, pone 300: se borra el 250 del jefe o no se le dice quién fue" \
+  "$([[ "$(precio_de)" == 250.00 ]] && choque_de "Jefe Ficticio" "$R")"
+CLAVE="$(nueva)"
+REPETIDO="$(precio 260 250 "'$CLAVE'")"
+guarda "$JEFE" "$REPETIDO" >/dev/null
+guarda "$JEFA" "$(precio 270 260)" >/dev/null
+intenta "$JEFE" "$REPETIDO"
+caso precio-reintento "El jefe repite su 260 por mala señal cuando la jefa ya puso 270: vuelve a 260" \
+  "$([[ "$(precio_de)" == 270.00 ]] && echo t)"
 RENGLON="$(renglon "$K4")"
 GRUPO="$(uno "id from public.contrato_grupos where contrato_id = '$SEGUNDA' and nombre = 'Grupo dos'")"
+ORIGEN="$(uno "grupo_id from public.contrato_claves where id = '$RENGLON'")"
 V="$(version_de contrato_claves "$RENGLON")"
 V_CONTRATO="$(version_de contratos_material "$SEGUNDA")"
-guarda "$JEFE" "app.fn_mover_clave_contrato('$RENGLON', '$GRUPO', $V_CONTRATO)" >/dev/null
-intenta "$JEFA" "$(precio 300 "$V")"
+mover() { # destino visto [versión]
+  echo "app.fn_mover_clave_contrato('$RENGLON', '$1', ${3:-$V_CONTRATO}, jsonb_build_object('grupo', '$2'::uuid), '$(nueva)')"
+}
+grupo_de() { uno "grupo_id from public.contrato_claves where id = '$RENGLON'"; }
+a_la_vez "$JEFE" "$(mover "$GRUPO" "$ORIGEN")" "$JEFA" "$(precio 300 null null "$V")"
 caso precio-tras-mover "El jefe mueve la pieza de grupo; a la jefa se le rechaza el precio" \
   "$(si "select grupo_id = '$GRUPO' and precio_unitario = 300 from public.contrato_claves where id = '$RENGLON'")"
-intenta "$JEFA" "app.fn_guardar_contrato_material(id, numero, anio, vigente_desde, vigente_hasta, 'Partida 3', null, null, $V_CONTRATO)
-  from public.contratos_material where id = '$SEGUNDA'"
+datos_contrato() { # partida, máximo y partida vista: lo demás, como se vio al abrir
+  echo "app.fn_guardar_contrato_material(id, numero, anio, vigente_desde, vigente_hasta, $1, null, $2, ${4:-$V_CONTRATO},
+    jsonb_build_object('numero', numero, 'anio', anio, 'vigente_desde', vigente_desde, 'vigente_hasta', vigente_hasta,
+      'partida', $3::text, 'monto_minimo', null, 'monto_maximo', null), null)
+    from public.contratos_material where id = '$SEGUNDA'"
+}
+contrato_dice() { uno "concat_ws('|', coalesce(partida, '-'), coalesce(monto_maximo::text, '-')) from public.contratos_material where id = '$SEGUNDA'"; }
+intenta "$JEFA" "$(datos_contrato "'Partida 3'" null null)"
 caso contrato-tras-mover "El jefe mueve una pieza; a la jefa se le rechaza cambiar la partida" \
-  "$(si "select c.partida = 'Partida 3' and k.grupo_id = '$GRUPO' from public.contratos_material c
-           join public.contrato_claves k on k.id = '$RENGLON' where c.id = '$SEGUNDA'")"
-for _ in 1 2; do intenta "$JEFA" "app.fn_anotar_extension_contrato('$PRIMERA', $HOY, 400000, 'Oficio 1')"; done
-caso extension-reintento "La jefa repite la extensión por mala señal: suma el dinero dos veces" \
-  "$(si "select sum(monto) = 400000 from public.contrato_extensiones where contrato_id = '$PRIMERA' and activo")"
+  "$([[ "$(contrato_dice)" == "Partida 3|-" && "$(grupo_de)" == "$GRUPO" ]] && echo t)"
+intenta "$JEFE" "$(datos_contrato null 900000 null)"
+caso contrato-datos-distintos "La jefa puso la partida; el jefe, sin verla, el monto: se borra la partida o se rechaza el monto" \
+  "$([[ "$(contrato_dice)" == "Partida 3|900000.00" ]] && echo t)"
+R="$(rechazo "$JEFE" "$(datos_contrato "'Partida 9'" null null)")"
+caso contrato-mismo-dato "El jefe, que vio la partida vacía, pone otra: se borra la de la jefa o no se le dice quién fue" \
+  "$([[ "$(contrato_dice)" == "Partida 3|900000.00" ]] && choque_de "Jefa Ficticia" "$R")"
+TERCER_GRUPO="$(uno "gen_random_uuid()")"
+q -c "insert into public.contrato_grupos (id, unidad_id, servicio_id, contrato_id, nombre, orden, vigente_desde, vigente_hasta, creado_por, actualizado_por)
+  select '$TERCER_GRUPO', unidad_id, servicio_id, contrato_id, 'Grupo cuatro', 9, vigente_desde, vigente_hasta, creado_por, creado_por
+    from public.contrato_grupos where id = '$GRUPO'"
+R="$(rechazo "$JEFA" "$(mover "$TERCER_GRUPO" "$ORIGEN")")"
+caso mover-mismo-dato "La jefa mueve la pieza que el jefe ya movió: se borra lo del jefe o no se le dice quién fue" \
+  "$([[ "$(grupo_de)" == "$GRUPO" ]] && choque_de "Jefe Ficticio" "$R")"
+extension() { echo "app.fn_anotar_extension_contrato('$PRIMERA', $HOY, 400000, 'Oficio 1', '$1')"; }
+suma() { uno "coalesce(sum(monto), 0)::int from public.contrato_extensiones where contrato_id = '$PRIMERA' and activo"; }
+CLAVE="$(nueva)"
+a_la_vez "$JEFA" "$(extension "$CLAVE")" "$JEFA" "$(extension "$CLAVE")"
+intenta "$JEFA" "$(extension "$CLAVE")"
+caso extension-reintento "La jefa repite la extensión por mala señal: suma el dinero dos veces" "$([[ "$(suma)" == 400000 ]] && echo t)"
+guarda "$JEFE" "$(extension "$(nueva)")" >/dev/null
+caso extension-de-otro "El jefe anota otra igual a propósito: no se guarda" "$([[ "$(suma)" == 800000 ]] && echo t)"
+
+echo "El hospital vecino"
+foto() { uno "md5(concat((select string_agg(x::text, ',' order by x.id) from public.empresas_proveedoras x where x.servicio_id = '$SERVICIO'),
+  (select string_agg(x::text, ',' order by x.id) from public.contratos_material x where x.servicio_id = '$SERVICIO'),
+  (select string_agg(x::text, ',' order by x.id) from public.contrato_claves x where x.servicio_id = '$SERVICIO'),
+  (select string_agg(x::text, ',' order by x.id) from public.contrato_extensiones x where x.servicio_id = '$SERVICIO'),
+  (select string_agg(x::text, ',' order by x.personal_id) from public.proveedores_miembros x where x.servicio_id = '$SERVICIO')))"; }
+ANTES="$(foto)"
+AJENO=t
+# Los contratos se nombran por su id: el vecino no puede ni leerlos para armar la llamada.
+for guardado in "$(empresa "'X'" null "$VACIA")" "$(ligar "$TERCERA" "$PRIMERA")" "$(precio 1 2)" "$(mover "$ORIGEN" "$ORIGEN")" \
+  "$(extension "$(nueva)")" "app.fn_guardar_contrato_material('$SEGUNDA', 'X', 2026, '2026-01-01', '2026-12-31', null, null, null, 1,
+     '{\"numero\": \"Y\", \"anio\": 1, \"vigente_desde\": null, \"vigente_hasta\": null, \"partida\": null, \"monto_minimo\": null, \"monto_maximo\": null}', null)"; do
+  R="$(rechazo "$VECINA" "$guardado")"
+  [[ "$R" == *"ERROR:  42501"* && "$R" != *Fictici[oa]* && "$R" != *Primera* && "$R" != *DETAIL* ]] || AJENO="$R"
+done
+caso vecino "La jefa de otro hospital guarda con los ids de este: cambia algo o se entera de quién" \
+  "$([[ "$AJENO" == t && "$(foto)" == "$ANTES" ]] && echo t)"
+
+echo "Con el interruptor apagado, como antes"
+q -c "select app.proteger_guardados('$SERVICIO', 'material', false)" >/dev/null
+RENGLON="$(renglon "$K3")"
+R="$(rechazo "$JEFA" "$(precio 5 270 null 1)")"
+caso apagado-version "Con la versión de antes se rechaza, sin decir quién" \
+  "$([[ "$R" == *"HINT:  conflicto_version"* && "$R" != *DETAIL* && "$(precio_de)" == 270.00 ]] && echo t)"
+guarda "$JEFA" "$(precio 100 100)" >/dev/null
+guarda "$JEFE" "$(empresa null "'1'" "$(vistos_empresa null "'1'")")" >/dev/null
+guarda "$JEFE" "$(ligar "$TERCERA" "$PRIMERA")" >/dev/null
+R="$(rechazo "$JEFA" "$(datos_contrato "'Partida 5'" null null)")$(rechazo "$JEFA" "$(mover "$ORIGEN" "$GRUPO")")"
+RENGLON_4="$(renglon "$K4")"
+caso apagado-gana-el-ultimo "Con la versión recién leída gana el último, y la fila entera choca" \
+  "$([[ "$(precio_de)" == 100.00 && "$(contacto_y_telefono)" == "-|1" && "$(ligada)" == "$(empresa_de "$TERCERA")" \
+     && "$(contrato_dice)" == "Partida 3|900000.00" && "$(grep -c 'HINT:  conflicto_version' <<<"$R")" -ge 1 \
+     && "$(uno "grupo_id from public.contrato_claves where id = '$RENGLON_4'")" == "$GRUPO" ]] && echo t)"
+guarda "$JEFA" "$(datos_contrato null null null "$(version_de contratos_material "$SEGUNDA")")" >/dev/null
+caso apagado-contrato "Con la versión recién leída, los datos del contrato se reemplazan todos" \
+  "$([[ "$(contrato_dice)" == "-|-" ]] && echo t)"
+CLAVE="$(nueva)"
+for _ in 1 2; do intenta "$JEFA" "$(extension "$CLAVE")"; done
+caso apagado-reintento "Aun apagado, repetir con la misma clave suma dos veces" "$([[ "$(suma)" == 1200000 ]] && echo t)"
 
 # Una llamada mal escrita no es un rechazo: el caso no estaría probando nada.
 if grep -E 'ERROR:  42[0-9A-Z]{3}' "$TMP/intentos" | grep -v 'ERROR:  42501'; then exit 1; fi

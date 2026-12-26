@@ -38,11 +38,14 @@ export function Proveedores({
   empresas,
   cambios,
   hoy,
+  zona,
 }: {
   empresas: FilaEmpresa[];
   /** El aviso «N claves cambian de proveedor» (1282), neto. */
   cambios: CambioProveedor[];
   hoy: string;
+  /** La del hospital, para decir a qué hora cambió alguien un dato. */
+  zona?: string | null;
 }) {
   const escritorio = useEsEscritorio();
   const [vista, setVista] = useState<Vista>({ tipo: "nada" });
@@ -237,6 +240,7 @@ export function Proveedores({
         resumen={empresas.find((e) => e.id === f.id) ?? null}
         empresas={empresas}
         hoy={hoy}
+        zona={zona}
         aviso={avisoHecho}
         alCambiar={fichaLista}
         alAbrirGrupo={(id) => irA({ tipo: "grupo", id, empresaId: f.id })}
@@ -280,6 +284,7 @@ export function Proveedores({
         empresa={f?.nombre ?? ""}
         escritorio={escritorio}
         hoy={hoy}
+        zona={zona}
         soloLectura={Boolean(
           f?.contratos.find((c) => c.grupos.some((g) => g.id === efectiva.id))?.desactivadoEn,
         )}

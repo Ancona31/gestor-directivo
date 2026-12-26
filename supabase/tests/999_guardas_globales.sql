@@ -1214,13 +1214,17 @@ begin
     ('app.claves_contratadas_material(date)', '{authenticated}'),
     ('app.reparto_sistemas_material(date)', '{authenticated}'),
     ('app.fn_agregar_contrato_material(uuid, jsonb, jsonb, jsonb)', '{authenticated}'),
-    ('app.fn_guardar_empresa_proveedora(uuid, text, text, text, text, integer)', '{authenticated}'),
-    ('app.fn_guardar_contrato_material(uuid, text, integer, date, date, text, numeric, numeric, integer)', '{authenticated}'),
+    ('app.fn_guardar_empresa_proveedora(uuid, text, text, text, text, integer, jsonb, uuid)', '{authenticated}'),
+    ('app.fn_guardar_contrato_material(uuid, text, integer, date, date, text, numeric, numeric, integer, jsonb, uuid)', '{authenticated}'),
     ('app.fn_agregar_grupos_contrato(uuid, jsonb, integer)', '{authenticated}'),
     ('app.fn_quitar_grupo_contrato(uuid, integer)', '{authenticated}'),
-    ('app.fn_mover_clave_contrato(uuid, uuid, integer)', '{authenticated}'),
-    ('app.fn_poner_precio_contrato(uuid, numeric, integer)', '{authenticated}'),
-    ('app.fn_anotar_extension_contrato(uuid, date, numeric, text)', '{authenticated}'),
+    ('app.fn_mover_clave_contrato(uuid, uuid, integer, jsonb, uuid)', '{authenticated}'),
+    ('app.fn_poner_precio_contrato(uuid, numeric, integer, jsonb, uuid)', '{authenticated}'),
+    ('app.fn_anotar_extension_contrato(uuid, date, numeric, text, uuid)', '{authenticated}'),
+    -- 1445 · Material: los guardados de contratos revisan dato por dato.
+    ('app.fn_ligar_proveedor_material(uuid, uuid, jsonb, uuid)', '{authenticated}'),
+    ('app.datos_tocados(jsonb, jsonb)', '{}'),
+    ('app.contrato_apartado(public.personal, uuid, integer, boolean)', '{}'),
     ('app.fn_anular_extension_contrato(uuid, integer)', '{authenticated}'),
     -- 1280–1281 · Material: resolver el proveedor y aviso de cambio de proveedor (internas: las
     -- llaman las funciones security definer de Quirófano y los disparadores; nadie de la app).

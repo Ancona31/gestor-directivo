@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { fechaMerida } from "@/lib/dominio/fechas";
-import { leerCambiosProveedor, leerEmpresas } from "@/lib/datos/material/lecturas";
+import { leerCambiosProveedor, leerEmpresas, leerZona } from "@/lib/datos/material/lecturas";
 import { Proveedores } from "./Proveedores";
 import { grupoMaterial, RUTA_PARTE } from "@/lib/navegacion/configuracion";
 import { jefeDeLaPeticion } from "../../../jefatura/datos";
@@ -24,11 +24,14 @@ export default function PaginaProveedores() {
 
 async function Contenido() {
   const { cliente } = await jefeDeLaPeticion();
-  const [empresas, cambios] = await Promise.all([
+  const [empresas, cambios, zona] = await Promise.all([
     leerEmpresas(cliente),
     leerCambiosProveedor(cliente),
+    leerZona(cliente),
   ]);
   // Solo para proponer fechas en el alta y decir «desde hoy»; la vigencia y el «hoy» que valen
   // los decide la base.
-  return <Proveedores empresas={empresas} cambios={cambios} hoy={fechaMerida(new Date())} />;
+  return (
+    <Proveedores empresas={empresas} cambios={cambios} hoy={fechaMerida(new Date())} zona={zona} />
+  );
 }

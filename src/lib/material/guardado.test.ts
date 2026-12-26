@@ -1,0 +1,121 @@
+import { describe, expect, it } from "vitest";
+import { congelar, vistoTrasChoque, type Choque } from "@/lib/dominio/guardado";
+import {
+  dejarEnContrato,
+  dejarEnEmpresa,
+  empresaAlDia,
+  formaDeContrato,
+  formaDeEmpresa,
+  precioPorGuardar,
+} from "./contratos";
+import { apartarChoque, textosDeChoque } from "./guardado";
+
+const choque = (datos: Record<string, unknown>): Choque => ({
+  tipo: "cambio",
+  datos: Object.entries(datos).map(([dato, ahora]) => ({ dato, ahora, por: null, en: null })),
+});
+
+describe("el precio al salir del campo", () => {
+  it("pasar por él sin cambiarlo no guarda nada", () => {
+    expect(precioPorGuardar("100.00", 100)).toEqual({ que: "nada" });
+    expect(precioPorGuardar("", null)).toEqual({ que: "nada" });
+  });
+  it("cambiado se guarda; mal escrito, no", () => {
+    expect(precioPorGuardar("1,180.5", 100)).toEqual({ que: "guardar", precio: 1180.5 });
+    expect(precioPorGuardar("", 100)).toEqual({ que: "guardar", precio: null });
+    expect(precioPorGuardar("caro", 100)).toEqual({ que: "invalido" });
+  });
+});
+
+describe("textos de la tarjeta", () => {
+  it("un dato: qué hay, lo mío y qué decía al abrir", () => {
+    expect(textosDeChoque(choque({ precio: 250 }), { precio: 300 }, { precio: 100 })).toMatchObject(
+      {
+        titulo: "El precio ya cambió",
+        tuyo: "$300.00",
+        alAbrir: "Al abrir decía $100.00",
+        textoDejar: "Dejar $250.00",
+        textoPoner: "Poner $300.00",
+      },
+    );
+  });
+  it("vacío o muy largo, botones que no dependen del valor", () => {
+    const t = textosDeChoque(
+      choque({ partida: null }),
+      { partida: "Partida 3 · Placas y tornillos de osteosíntesis" },
+      { partida: null },
+    );
+    expect(t).toMatchObject({
+      alAbrir: "Al abrir estaba vacío",
+      textoDejar: "Dejar lo de ahora",
+      textoPoner: "Poner lo mío",
+    });
+  });
+  it("varios datos: cada renglón dice cuál es", () => {
+    const t = textosDeChoque(
+      choque({ telefono: "999", vigente_hasta: "2026-12-31" }),
+      { telefono: "888", vigente_hasta: null },
+      {},
+    );
+    expect(t.titulo).toBe("Ya cambiaron 2 datos");
+    expect(t.escribir("vigente_hasta", "2026-12-31")).toBe("Fin de la vigencia: 31 dic 2026");
+    expect(t.tuyo).toBe("Teléfono: 888\nFin de la vigencia: sin dato");
+  });
+  it("el choque no llega como error; un error común, sí", () => {
+    const c = choque({ precio: 1 });
+    expect(apartarChoque({ ok: false, error: "x", choque: c })).toEqual({
+      ok: true,
+      valor: { choque: c },
+    });
+    expect(apartarChoque({ ok: false, error: "x" })).toEqual({ ok: false, error: "x" });
+    expect(apartarChoque({ ok: true, valor: 7 })).toEqual({
+      ok: true,
+      valor: { choque: null, valor: 7 },
+    });
+  });
+});
+
+describe("lo escrito después del choque", () => {
+  const visto = congelar({ nombre: "Ficticia", contacto: null, telefono: null, correo: null });
+  const escrito = { ...formaDeEmpresa(visto), contacto: "Persona", telefono: "888" };
+
+  it("«Dejar» toma lo de ahora solo en ese dato", () => {
+    const c = choque({ telefono: "999" });
+    expect(dejarEnEmpresa(escrito, vistoTrasChoque(visto, c), c)).toEqual({
+      nombre: "Ficticia",
+      contacto: "Persona",
+      telefono: "999",
+      correo: "",
+    });
+  });
+  it("en el contrato, igual", () => {
+    const v = congelar({
+      numero: "LP-1",
+      anio: 2026,
+      vigente_desde: "2026-01-01",
+      vigente_hasta: "2026-12-31",
+      partida: null as string | null,
+      monto_minimo: null,
+      monto_maximo: null as number | null,
+    });
+    const c = choque({ monto_maximo: 900000 });
+    expect(
+      dejarEnContrato(
+        { ...formaDeContrato(v), partida: "P3", montoMaximo: "5" },
+        vistoTrasChoque(v, c),
+        c,
+      ),
+    ).toMatchObject({ partida: "P3", montoMaximo: "900,000.00", hasta: "2026-12-31" });
+  });
+  it("llega una ficha más nueva: lo no tocado se pone al día; lo escrito conserva lo que se vio", () => {
+    const nuevo = { nombre: "Ficticia SA", contacto: null, telefono: "999", correo: null };
+    const r = empresaAlDia({ ...formaDeEmpresa(visto), telefono: "888" }, visto, nuevo);
+    expect(r.datos).toEqual({ nombre: "Ficticia SA", contacto: "", telefono: "888", correo: "" });
+    expect(r.visto).toEqual({
+      nombre: "Ficticia SA",
+      contacto: null,
+      telefono: null,
+      correo: null,
+    });
+  });
+});

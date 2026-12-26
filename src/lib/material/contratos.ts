@@ -5,6 +5,7 @@
  * red, sin React. Solo la jefatura ve esto (hay precios).
  */
 import { codigoDeSqlstate } from "@/lib/datos/errores";
+import type { Choque } from "@/lib/dominio/guardado";
 import { comparable } from "./claves";
 import type { CambioProveedor } from "./cambios";
 import type { CargaExcel } from "./cotejo";
@@ -497,6 +498,121 @@ export interface DatosContrato {
   partida: string;
   montoMinimo: string;
   montoMaximo: string;
+}
+
+/** Lo que se vio al abrir, con los nombres de la base (1445). */
+export type VistoEmpresa = Pick<FichaEmpresa, "nombre" | "contacto" | "telefono" | "correo">;
+export type VistoContrato = ReturnType<typeof contratoParaGuardar>;
+
+export const vistoDeEmpresa = (f: VistoEmpresa): VistoEmpresa => ({
+  nombre: f.nombre,
+  contacto: f.contacto,
+  telefono: f.telefono,
+  correo: f.correo,
+});
+/** Lo visto, como se escribe en el formulario. */
+export const formaDeEmpresa = (v: VistoEmpresa): DatosProveedor => ({
+  nombre: v.nombre,
+  contacto: v.contacto ?? "",
+  telefono: v.telefono ?? "",
+  correo: v.correo ?? "",
+});
+export const vistoDeContrato = (c: ContratoDeEmpresa): VistoContrato => ({
+  numero: c.numero,
+  anio: c.anio,
+  vigente_desde: c.desde,
+  vigente_hasta: c.hasta,
+  partida: c.partida,
+  monto_minimo: c.montoMinimo,
+  monto_maximo: c.montoMaximo,
+});
+export const formaDeContrato = (v: VistoContrato): DatosContrato => ({
+  numero: v.numero,
+  anio: String(v.anio),
+  desde: v.vigente_desde,
+  hasta: v.vigente_hasta,
+  partida: v.partida ?? "",
+  montoMinimo: formatoPrecio(v.monto_minimo),
+  montoMaximo: formatoPrecio(v.monto_maximo),
+});
+
+/**
+ * Al salir del campo del precio: pasar por él sin cambiarlo no guarda nada, aunque otra persona ya haya
+ * puesto otro. `visto`: el que había al empezar a escribir.
+ */
+export function precioPorGuardar(
+  escrito: string,
+  visto: number | null,
+): { que: "invalido" | "nada" } | { que: "guardar"; precio: number | null } {
+  const v = leerPesos(escrito);
+  if (!v.ok) return { que: "invalido" };
+  return v.valor === visto ? { que: "nada" } : { que: "guardar", precio: v.valor };
+}
+
+const CAMPO_DE_CONTRATO: Record<keyof VistoContrato, keyof DatosContrato> = {
+  numero: "numero",
+  anio: "anio",
+  vigente_desde: "desde",
+  vigente_hasta: "hasta",
+  partida: "partida",
+  monto_minimo: "montoMinimo",
+  monto_maximo: "montoMaximo",
+};
+const datosDelChoque = (c: Choque): string[] =>
+  c.tipo === "egresado" ? [] : c.datos.map((d) => d.dato);
+
+/** «Dejar lo de ahora»: el dato que chocó toma lo que hay; lo demás que se escribió se queda. */
+export function dejarEnEmpresa(
+  escrito: DatosProveedor,
+  visto: VistoEmpresa,
+  choque: Choque,
+): DatosProveedor {
+  const ahora = formaDeEmpresa(visto);
+  const suyos = datosDelChoque(choque);
+  return Object.fromEntries(
+    Object.entries(escrito).map(([k, v]) => [
+      k,
+      suyos.includes(k) ? ahora[k as keyof DatosProveedor] : v,
+    ]),
+  ) as unknown as DatosProveedor;
+}
+/** Igual, en los datos del contrato. `visto`: el de después del choque. */
+export function dejarEnContrato(
+  escrito: DatosContrato,
+  visto: VistoContrato,
+  choque: Choque,
+): DatosContrato {
+  const ahora = formaDeContrato(visto);
+  const salida = { ...escrito };
+  for (const d of datosDelChoque(choque)) {
+    const campo = CAMPO_DE_CONTRATO[d as keyof VistoContrato];
+    if (campo) salida[campo] = ahora[campo];
+  }
+  return salida;
+}
+
+/**
+ * Llega una ficha más nueva con el formulario abierto: lo que no se ha tocado se pone al día; lo escrito se
+ * queda, con lo que se vio al escribirlo.
+ */
+export function empresaAlDia(
+  escrito: DatosProveedor,
+  visto: VistoEmpresa,
+  nuevo: VistoEmpresa,
+): { datos: DatosProveedor; visto: VistoEmpresa } {
+  const antes = formaDeEmpresa(visto);
+  const datos = formaDeEmpresa(nuevo);
+  const queda = vistoDeEmpresa(nuevo);
+  if (escrito.nombre !== antes.nombre) {
+    datos.nombre = escrito.nombre;
+    queda.nombre = visto.nombre;
+  }
+  for (const k of ["contacto", "telefono", "correo"] as const)
+    if (escrito[k] !== antes[k]) {
+      datos[k] = escrito[k];
+      queda[k] = visto[k];
+    }
+  return { datos, visto: queda };
 }
 
 const limpio = (t: string) => t.replace(/\s+/g, " ").trim();

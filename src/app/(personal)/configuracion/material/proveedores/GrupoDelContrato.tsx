@@ -1,17 +1,29 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
-import { Alerta, Aviso, Boton, Esqueleto, Hoja, HojaAcciones, Icono } from "@/componentes/ui";
+import {
+  Alerta,
+  Aviso,
+  Boton,
+  Esqueleto,
+  Hoja,
+  HojaAcciones,
+  Icono,
+  useVisto,
+} from "@/componentes/ui";
+import type { Choque } from "@/lib/dominio/guardado";
 import type { CambioProveedor } from "@/lib/material/cambios";
 import {
   fechaCorta,
   formatoPrecio,
   leerPesos,
   plural,
+  precioPorGuardar,
   type ClaveDeGrupo,
   type FichaEmpresa,
   type GrupoContrato,
 } from "@/lib/material/contratos";
+import { apartarChoque, type ConChoque } from "@/lib/material/guardado";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { useCambios } from "../../../jefatura/_componentes/useCambios";
 import { BuscadorDePiezas, CampoBusqueda } from "../sistemas/piezas";
@@ -25,6 +37,7 @@ import {
 } from "./acciones";
 import { AvisoCambios } from "./AvisoCambios";
 import { BotonIcono, ConfirmarAjuste, Grupo } from "./piezas";
+import { TarjetaDeChoque } from "./TarjetaDeChoque";
 
 const SIN_CONEXION = () => ({
   ok: false as const,
@@ -42,6 +55,7 @@ export function GrupoDelContrato({
   empresa,
   escritorio,
   hoy,
+  zona,
   soloLectura = false,
   inicial,
   alVolver,
@@ -52,6 +66,7 @@ export function GrupoDelContrato({
   empresa: string;
   escritorio: boolean;
   hoy: string;
+  zona?: string | null;
   /** Su contrato está desactivado: se ve, pero no se cambia (hay que reactivarlo). */
   soloLectura?: boolean;
   /** El grupo ya leído (una demostración o una prueba): no se pide a la base al abrir. */
@@ -63,7 +78,10 @@ export function GrupoDelContrato({
   const [g, setG] = useState<GrupoContrato | null | undefined>(inicial);
   const [error, setError] = useState<string | null>(null);
   const [cambio, setCambio] = useState(false);
-  const [mover, setMover] = useState<ClaveDeGrupo | null>(null);
+  /** La clave que se mueve; con destino, ya se eligió a dónde. */
+  const [mover, setMover] = useState<{ k: ClaveDeGrupo; destino: string | null } | null>(null);
+  const [choque, setChoque] = useState<Choque | null>(null);
+  const deMover = useVisto(mover?.k.id ?? null, { grupo: id });
   const [opciones, setOpciones] = useState<ClaveDeGrupo | null>(null);
   const [quitarK, setQuitarK] = useState<ClaveDeGrupo | null>(null);
   const [cambiosHechos, setCambiosHechos] = useState<CambioProveedor[]>([]);
@@ -141,22 +159,44 @@ export function GrupoDelContrato({
     );
   }
 
-  function moverA(destino: string) {
-    const k = mover;
-    setMover(null);
-    if (!k) return;
-    guardar(
+  function moverA(k: ClaveDeGrupo, destino: string, desde = deMover.visto) {
+    setMover({ k, destino });
+    guardar<ConChoque<GrupoContrato | null>>(
       () =>
-        moverClave(k.id, destino, grupo.id, grupo.contratoVersion).catch(
-          siFallaLaAccion(SIN_CONEXION),
-        ),
-      (nuevo) => {
+        moverClave(k.id, destino, grupo.id, grupo.contratoVersion, {
+          visto: desde,
+          clave: deMover.clave({ destino, desde }),
+        })
+          .catch(siFallaLaAccion(SIN_CONEXION))
+          .then((r) => apartarChoque(r)),
+      (r) => {
+        setChoque(r.choque);
+        if (r.choque) return null;
+        setMover(null);
         setCambio(true);
-        setG(nuevo);
+        setG(r.valor);
         return { mensaje: `${k.nombreCorto} pasó a otro grupo del contrato.` };
+      },
+      (ok) => {
+        if (ok) return;
+        setChoque(null);
+        setMover(null);
       },
     );
   }
+  /** Tras «Dejar lo de ahora»: el grupo como quedó. Si no se pudo leer, sigue el que hay. */
+  function releer() {
+    setCambio(true);
+    void leerGrupo(id)
+      .catch(siFallaLaAccion(SIN_CONEXION))
+      .then((r) => {
+        if (r.ok) setG(r.valor);
+      });
+  }
+  const nombreDeGrupo = (_: string, de: unknown) =>
+    de === grupo.id
+      ? grupo.nombre
+      : (grupo.otrosGrupos.find((o) => o.id === de)?.nombre ?? "Otro grupo");
 
   function quitarOReponer(k: ClaveDeGrupo, quitar: boolean) {
     setQuitarK(null);
@@ -232,7 +272,9 @@ export function GrupoDelContrato({
             <FilaPrecio
               key={k.id}
               k={k}
+              zona={zona}
               alOpciones={soloLectura ? null : () => setOpciones(k)}
+              alReleer={releer}
               alGuardado={(version, precio) => {
                 setCambio(true);
                 setG((x) =>
@@ -313,7 +355,7 @@ export function GrupoDelContrato({
                         alElegir: () => {
                           const k = opciones;
                           setOpciones(null);
-                          setMover(k);
+                          setMover({ k, destino: null });
                         },
                       },
                     ]
@@ -373,7 +415,7 @@ export function GrupoDelContrato({
       />
 
       <Hoja
-        abierto={mover !== null}
+        abierto={mover !== null && mover.destino === null}
         alCerrar={() => setMover(null)}
         titulo="Mover a otro grupo"
         tamano="chico"
@@ -386,7 +428,7 @@ export function GrupoDelContrato({
         <div className="flex flex-col gap-3">
           {mover ? (
             <p className="text-subencabezado text-texto-secundario">
-              <b className="text-texto">{mover.nombreCorto}</b> · {mover.clave}
+              <b className="text-texto">{mover.k.nombreCorto}</b> · {mover.k.clave}
             </p>
           ) : null}
           <Grupo>
@@ -395,7 +437,7 @@ export function GrupoDelContrato({
                 <li key={o.id} className="border-t border-separador first:border-t-0">
                   <button
                     type="button"
-                    onClick={() => moverA(o.id)}
+                    onClick={() => mover && moverA(mover.k, o.id)}
                     className="flex min-h-[3.25rem] w-full items-center gap-2 px-4 text-left text-cuerpo font-semibold text-texto focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-foco active:bg-resaltado"
                   >
                     <span className="flex-1 [overflow-wrap:anywhere]">{o.nombre}</span>
@@ -415,6 +457,29 @@ export function GrupoDelContrato({
           </p>
         </div>
       </Hoja>
+      <TarjetaDeChoque
+        choque={choque}
+        mio={{ grupo: mover?.destino }}
+        visto={{ ...deMover.visto }}
+        escribir={nombreDeGrupo}
+        textos={{
+          titulo: "Ya está en otro grupo",
+          alAbrir: `Al abrir estaba en ${grupo.nombre}`,
+          textoDejar: "Dejarla donde está",
+          textoPoner: "Moverla al mío",
+        }}
+        descripcion={mover ? `${mover.k.nombreCorto} · ${mover.k.clave}` : undefined}
+        zona={zona}
+        guardando={ocupado}
+        alDejar={() => {
+          setChoque(null);
+          setMover(null);
+          releer();
+        }}
+        alPoner={() =>
+          choque && mover?.destino && moverA(mover.k, mover.destino, deMover.trasChoque(choque))
+        }
+      />
       <Alerta
         abierto={quitando}
         alCerrar={() => setQuitando(false)}
@@ -429,39 +494,60 @@ export function GrupoDelContrato({
   );
 }
 
+const precioDe = (texto: string | null): number | null => {
+  const v = leerPesos(texto ?? "");
+  return v.ok ? v.valor : null;
+};
+
 function FilaPrecio({
   k,
+  zona,
   alOpciones,
+  alReleer,
   alGuardado,
 }: {
   k: ClaveDeGrupo;
+  zona?: string | null;
   /** Mover a otro grupo, quitar o volver a poner (null: solo lectura). */
   alOpciones: (() => void) | null;
+  alReleer: () => void;
   alGuardado: (version: number, precio: number | null) => void;
 }) {
-  const [texto, setTexto] = useState(() => formatoPrecio(k.precio));
+  // Solo mientras se escribe manda el campo; si no, enseña el precio que hay.
+  const [texto, setTexto] = useState<string | null>(null);
+  const { visto, clave, trasChoque, guardado } = useVisto(texto !== null ? k.id : null, {
+    precio: k.precio,
+  });
+  const [choque, setChoque] = useState<Choque | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [listo, setListo] = useState(false);
   const [ocupado, iniciar] = useTransition();
 
-  function guardar() {
-    const v = leerPesos(texto);
-    if (!v.ok) {
-      setError("Precio no válido");
-      return;
-    }
-    setError(null);
-    if (v.valor === k.precio) {
-      setTexto(formatoPrecio(k.precio));
-      return;
-    }
+  function guardar(desde = visto) {
+    if (texto === null) return;
+    const x = precioPorGuardar(texto, desde.precio);
+    setError(x.que === "invalido" ? "Precio no válido" : null);
+    if (x.que === "nada") setTexto(null);
+    if (x.que !== "guardar") return;
+    const mio = x.precio;
     iniciar(async () => {
-      const r = await ponerPrecio(k.id, v.valor, k.version).catch(siFallaLaAccion(SIN_CONEXION));
-      if (r.ok) {
-        setTexto(formatoPrecio(v.valor));
-        setListo(true);
-        alGuardado(r.valor, v.valor);
-      } else setError(r.error);
+      const r = await ponerPrecio(k.id, mio, k.version, {
+        visto: desde,
+        clave: clave({ mio, desde }),
+      })
+        .catch(siFallaLaAccion(SIN_CONEXION))
+        .then((r) => apartarChoque(r));
+      if (!r.ok) {
+        setChoque(null);
+        setError(r.error);
+        return;
+      }
+      setChoque(r.valor.choque);
+      if (r.valor.choque) return;
+      guardado({ precio: mio });
+      setTexto(null);
+      setListo(true);
+      alGuardado(r.valor.valor, mio);
     });
   }
 
@@ -494,12 +580,13 @@ function FilaPrecio({
           $
         </span>
         <input
-          value={texto}
+          value={texto ?? formatoPrecio(k.precio)}
+          onFocus={() => setTexto((t) => t ?? formatoPrecio(k.precio))}
           onChange={(e) => {
             setTexto(e.currentTarget.value);
             setListo(false);
           }}
-          onBlur={guardar}
+          onBlur={() => guardar()}
           onKeyDown={(e) => {
             if (e.key === "Enter") {
               e.preventDefault();
@@ -528,6 +615,21 @@ function FilaPrecio({
       ) : (
         <span className="w-11 shrink-0" aria-hidden="true" />
       )}
+      <TarjetaDeChoque
+        choque={choque}
+        mio={{ precio: precioDe(texto) }}
+        visto={{ ...visto }}
+        descripcion={`${k.nombreCorto} · ${k.clave}`}
+        zona={zona}
+        guardando={ocupado}
+        alDejar={() => {
+          setChoque(null);
+          if (choque) alGuardado(k.version, trasChoque(choque).precio);
+          setTexto(null);
+          alReleer();
+        }}
+        alPoner={() => choque && guardar(trasChoque(choque))}
+      />
     </li>
   );
 }
