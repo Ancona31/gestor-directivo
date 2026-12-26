@@ -406,7 +406,9 @@ begin
     -- Pantallas del censo (0070)
     ('app.fn_deshacer_pendiente(uuid)', '{authenticated}'),
     -- Jefatura (0030–0031)
-    ('app.fn_ordenar_rol(uuid[])', '{authenticated}'),
+    ('app.fn_ordenar_rol(uuid[], jsonb, uuid)', '{authenticated}'),
+    ('app.orden_comun(uuid[], uuid[], boolean)', '{}'),
+    ('app.mezclar_orden(uuid[], uuid[], uuid[], boolean)', '{}'),
     ('app.rol_del_servicio(date)', '{authenticated}'),
     ('app.turnos_atencion_validos(jsonb)', '{authenticated,service_role}'),
     ('app.tomar_turno(uuid, text, text, text, public.motivo_turno, public.canal_turno, boolean)', '{}'),
@@ -573,11 +575,13 @@ begin
     ('app.guardar_rotacion(uuid, date, uuid[], date)', '{}'),
     ('app.continuar_rotacion(uuid, uuid[])', '{}'),
     ('app.orden_vigente(uuid)', '{}'),
-    ('app.fn_guardias_iniciar(text[])', '{authenticated}'),
-    ('app.fn_guardia_crear(text)', '{authenticated}'),
-    ('app.fn_guardia_renombrar(uuid, text)', '{authenticated}'),
-    ('app.fn_guardia_activa(uuid, boolean)', '{authenticated}'),
-    ('app.fn_fijar_rotacion(date, uuid[])', '{authenticated}'),
+    ('app.fn_guardias_iniciar(text[], jsonb, uuid)', '{authenticated}'),
+    ('app.fn_guardia_crear(text, uuid)', '{authenticated}'),
+    ('app.fn_guardia_renombrar(uuid, text, jsonb, uuid)', '{authenticated}'),
+    ('app.fn_guardia_activa(uuid, boolean, jsonb, uuid)', '{authenticated}'),
+    ('app.fn_fijar_rotacion(date, uuid[], jsonb, uuid)', '{authenticated}'),
+    ('app.apartar_guardias()', '{}'),
+    ('app.rotacion_vigente(uuid)', '{}'),
     ('app.fn_asignar_guardia(uuid, uuid, date)', '{authenticated}'),
     ('app.pines_bloqueados()', '{authenticated}'),
     ('app.fn_desbloquear_pin(uuid)', '{authenticated}'),
@@ -664,7 +668,7 @@ begin
     ('app.relevo_para(uuid, uuid, timestamptz)', '{}'),
     ('app.abre_el_relevo_siguiente(uuid, date)', '{}'),
     ('app.rotar_orden(uuid[], integer)', '{}'),
-    ('app.fn_ordenar_rotacion(uuid[])', '{authenticated}'),
+    ('app.fn_ordenar_rotacion(uuid[], jsonb, uuid)', '{authenticated}'),
     ('app.relevo_de_entrega(uuid, timestamptz)', '{}'),
     ('app.entrega_guardia_json(public.entregas_guardia)', '{}'),
     ('app.puede_anular_ingreso(public.estancias)', '{authenticated}'),
@@ -2399,7 +2403,7 @@ begin
   select t, p, c, por_que from (values
     -- Plantilla (jefe): nombre, Telegram y baja/alta de la persona; datos propios de cada tipo.
     ('personal', 'UPDATE', '{nombre_completo,telegram_usuario,activo}', 'editarPersona / cambiarActivo'),
-    ('medicos_base', 'UPDATE', '{matricula,turno,orden_rol}', 'editarPersona; orden_rol: ordenarRol (app.fn_ordenar_rol, invoker)'),
+    ('medicos_base', 'UPDATE', '{matricula,turno,orden_rol}', 'editarPersona; orden_rol: cambiarActivo (reingreso)'),
     ('residentes', 'UPDATE', '{grado,matricula,rotante,fin_rotacion}', 'editarPersona / cambiarRotacion'),
     -- Días quirúrgicos y de consulta (jefe): alta y anulación.
     ('asignaciones_semanales', 'INSERT', '{unidad_id,servicio_id,personal_id,dia_semana,actividad}', 'guardarDias'),

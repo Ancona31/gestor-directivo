@@ -96,18 +96,36 @@ huella_vecina() {
 VECINA="$(huella_vecina)"
 
 echo "Rol y días del médico"
-ordenar() { echo "select app.fn_ordenar_rol(array[$1]::uuid[])"; }
+# ordenar <orden> [<lo que se veía>]
+ordenar() { echo "select app.fn_ordenar_rol(array[$1]::uuid[]${2:+, jsonb_build_object('orden', array[$2]::uuid[])})"; }
+a_la_vez() { # sql de Ana, que tarda en confirmar; luego sql de Beto en otra conexión. Deja ambas respuestas.
+  PGAPPNAME="gua-${S:0:8}" ana "begin; $1; select pg_sleep(1); commit;" >"$TMP/ana" &
+  for _ in $(seq 100); do
+    [[ "$(q -c "select count(*) from pg_stat_activity where application_name = 'gua-${S:0:8}' and query ~ 'pg_sleep'")" == 1 ]] && break
+    sleep 0.05
+  done
+  beto "$2" >"$TMP/beto"
+  wait
+  [[ "$(<"$TMP/ana")" != RECHAZO* ]] || { echo "  ✗ preparación: a la vez → $(<"$TMP/ana")"; exit 1; }
+}
 UNO="'${D[0]}'"; DOS="'${D[1]}'"; TRES="'${D[2]}'"; CUATRO="'${D[3]}'"
 lugar() { echo "(select orden_rol from public.medicos_base where personal_id = $1)"; }
 primero ana "$(ordenar "$UNO, $DOS, $TRES, $CUATRO")"
-beto "$(ordenar "$DOS, $UNO, $TRES")" >/dev/null
-caso rol-orden "Ana agrega a Cuatro; Beto, que no lo veía, sube a Dos y Cuatro sale del rol" "$(quedo "select $(lugar "$CUATRO") is not null")"
+beto "$(ordenar "$DOS, $UNO, $TRES" "$UNO, $DOS, $TRES")" >/dev/null
+caso rol-orden "Ana agrega a Cuatro; Beto, que no lo veía, sube a Dos y Cuatro sale del rol" \
+  "$(quedo "select $(lugar "$CUATRO") = 4 and $(lugar "$DOS") = 1")"
+
+primero ana "$(ordenar "$UNO, $DOS, $TRES")"
+a_la_vez "$(ordenar "$TRES, $UNO, $DOS" "$UNO, $DOS, $TRES")" "$(ordenar "$DOS, $UNO, $TRES" "$UNO, $DOS, $TRES")"
+caso rol-a-la-vez "los dos mueven el orden en el mismo momento y a Beto no se le dice que Ana lo cambió" \
+  "$([[ "$(<"$TMP/beto")" == "RECHAZO PT409"* && "$(quedo "select $(lugar "$TRES") = 1 and $(lugar "$UNO") = 2")" == t ]] && echo t || echo f)"
 
 primero ana "$(ordenar "$UNO, $DOS, $TRES")"
 primero ana "$(ordenar "$UNO, $DOS, $TRES, $CUATRO")"
 primero beto "$(ordenar "$DOS, $UNO, $TRES, $CUATRO")"
-ana "$(ordenar "$UNO, $DOS, $TRES")" >/dev/null
-caso rol-deshacer "Beto sube a Dos; Ana deshace su cambio y Dos regresa a su lugar" "$(quedo "select $(lugar "$DOS") < $(lugar "$UNO")")"
+ana "$(ordenar "$UNO, $DOS, $TRES" "$UNO, $DOS, $TRES, $CUATRO")" >/dev/null
+caso rol-deshacer "Beto sube a Dos; Ana deshace su cambio y Dos regresa a su lugar" \
+  "$(quedo "select $(lugar "$DOS") < $(lugar "$UNO") and $(lugar "$CUATRO") is null")"
 
 # Los pasos de guardarDias (plantilla.ts): leer, anular los que sobran y dar de alta los que faltan.
 dias() { q -c "select string_agg(dia_semana::text, ',' order by dia_semana) from public.asignaciones_semanales
@@ -243,19 +261,37 @@ en_rotacion() { quedo "select '$(guardia "$1")'::uuid = any (app.orden_vigente('
 primero ana "select app.fn_guardias_iniciar(array['A', 'B', 'C'])"
 VISTO="$(q -c "select app.orden_vigente('$S')")"
 primero beto "select app.fn_guardia_crear('X')"
-ana "select app.fn_ordenar_rotacion('$VISTO')" >/dev/null
+ana "select app.fn_ordenar_rotacion('$VISTO', jsonb_build_object('orden', '$VISTO'::uuid[]))" >/dev/null
 caso guardias-orden "Beto crea una guardia; Ana guarda el orden que veía y la nueva queda activa fuera de la rotación" "$(en_rotacion X)"
 
-PGAPPNAME="gua-${S:0:8}" ana "begin; select app.fn_guardia_crear('P'); select pg_sleep(1); commit;" >"$TMP/ana" &
-for _ in $(seq 100); do
-  [[ "$(q -c "select count(*) from pg_stat_activity where application_name = 'gua-${S:0:8}' and query ~ 'pg_sleep'")" == 1 ]] && break
-  sleep 0.05
-done
-primero beto "select app.fn_guardia_crear('Q')"
-wait
-[[ "$(<"$TMP/ana")" != RECHAZO* ]] || { echo "  ✗ preparación: guardias a la vez → $(<"$TMP/ana")"; exit 1; }
+a_la_vez "select app.fn_guardia_crear('P')" "select app.fn_guardia_crear('Q')"
 caso guardias-a-la-vez "los dos crean una guardia en el mismo momento y una queda fuera de la rotación" \
   "$([[ "$(en_rotacion P)$(en_rotacion Q)" == tt ]] && echo t || echo f)"
+
+guardias_son() { q -c "select app.orden_vigente('$S')"; }
+VISTO="$(guardias_son)"
+invertido() { echo "(select array_agg(x order by i desc) from unnest('$VISTO'::uuid[]) with ordinality l(x, i))"; }
+trocado() { echo "(select array_agg(x order by case i when 1 then 2 when 2 then 1 else i end) from unnest('$VISTO'::uuid[]) with ordinality l(x, i))"; }
+ordenar_guardias() { echo "select app.fn_ordenar_rotacion($1, jsonb_build_object('orden', '$VISTO'::uuid[]))"; }
+a_la_vez "$(ordenar_guardias "$(invertido)")" "$(ordenar_guardias "$(trocado)")"
+caso guardias-orden-a-la-vez "los dos mueven el orden de las guardias en el mismo momento y a Beto no se le dice" \
+  "$([[ "$(<"$TMP/beto")" == "RECHAZO PT409"* && "$(guardias_son)" != "$VISTO" ]] && echo t || echo f)"
+
+VISTO="$(guardias_son)"
+fijar() { echo "select app.fn_fijar_rotacion(app.dia_de_guardia(now()), $1, jsonb_build_object('rotacion', (select
+  jsonb_build_object('ancla', coalesce(r.ancla, r.desde), 'orden', r.orden) from public.guardia_rotaciones r
+  where r.anulado_en is null and r.orden = '$VISTO'::uuid[] limit 1)))"; }
+a_la_vez "select app.fn_guardia_crear('N')" "$(fijar "'$VISTO'::uuid[]")"
+caso guardias-arranque-a-la-vez "Ana crea una guardia mientras Beto cambia el arranque y la nueva queda fuera de la rotación" \
+  "$([[ "$(<"$TMP/beto")" == "RECHAZO PT409"* && "$(en_rotacion N)" == t ]] && echo t || echo f)"
+
+CLAVE="$(uuid)"
+PGAPPNAME="gua-${S:0:8}" ana "begin; select app.fn_guardia_crear('M', '$CLAVE'); select pg_sleep(1); commit;" >/dev/null &
+sleep 0.3
+X="$(ana "select app.fn_guardia_crear('M', '$CLAVE')")"
+wait
+caso repetir-guardia "repetir la misma guardia por mala señal contesta que ya existe en vez de darla por guardada" \
+  "$([[ -n "$X" && "$X" == "$(guardia M)" ]] && echo t || echo f)"
 
 asignar() { echo "select app.fn_asignar_guardia('${R[2]}', '$(guardia "$1")')"; }
 primero ana "$(asignar A)"

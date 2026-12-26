@@ -78,8 +78,6 @@ acceso formatos
 acceso formatos-deshacer
 acceso grado-y-rotacion
 acceso guardia-residente
-acceso guardias-a-la-vez
-acceso guardias-orden
 acceso horario-jefatura
 acceso identidad
 acceso identidad-deshacer
@@ -89,7 +87,5 @@ acceso proveedor-empresa
 acceso repetir-alta-moderador
 acceso repetir-alta-residente
 acceso repetir-suplencia
-acceso rol-deshacer
-acceso rol-orden
 acceso rotacion
 acceso tipo-hospital-deshacer
