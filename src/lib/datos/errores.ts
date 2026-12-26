@@ -91,9 +91,13 @@ export const PISTAS_DE_REGLA: ReadonlySet<string> = new Set([
 /**
  * Solo el SQLSTATE, sin pista:
  *   22023 dato inválido · 23514 restricción · 22P02 formato · 42501 sin permiso · P0002 no
- *   encontrado · P0001 regla · 40001 conflicto de versión · 23505 repetido · 23P01 traslape · lo
- *   demás (o sin código) desconocido. Cada SQLSTATE da un código distinto: decidir por el código
- *   común es lo mismo que decidir por el SQLSTATE.
+ *   encontrado · P0001 regla · PT409 conflicto de versión · 23505 repetido · 23P01 traslape · lo
+ *   demás (o sin código) desconocido. Cada SQLSTATE da un código distinto (salvo 40001, abajo):
+ *   decidir por el código común es lo mismo que decidir por el SQLSTATE.
+ *
+ * PT409 (1307) es el choque que avisan nuestras funciones; PostgREST lo contesta como 409. Antes era
+ * 40001, que PostgREST anterior a la 16 repite sin fin. 40001 sigue aquí por el que lanza Postgres
+ * solo (dos transacciones serializables que chocan): para la persona es lo mismo. En SQL nuevo, PT409.
  */
 export function codigoDeSqlstate(code: string | null | undefined): CodigoError {
   switch (code) {
@@ -109,6 +113,7 @@ export function codigoDeSqlstate(code: string | null | undefined): CodigoError {
       return "no_encontrado";
     case "P0001":
       return "regla";
+    case "PT409":
     case "40001":
       return "conflicto_version";
     case "23505":
@@ -123,14 +128,15 @@ export function codigoDeSqlstate(code: string | null | undefined): CodigoError {
 /**
  * Pista primero, luego SQLSTATE (el orden importa):
  *   ya_cerrado / ya_avanzado → ya_hecho (0591) · cama_ocupada → cama_ocupada ·
- *   conflicto_version o 40001 → conflicto_version · cuota_adjuntos → cuota_adjuntos (ronda 3) ·
+ *   conflicto_version, PT409 o 40001 → conflicto_version · cuota_adjuntos → cuota_adjuntos (ronda 3) ·
  *   `PISTAS_DE_REGLA` → regla · y si no, `codigoDeSqlstate`.
  */
 export function clasificarError(error: ErrorDeBase): CodigoError {
   const pista = error.hint;
   if (pista === PISTA_YA_CERRADO || pista === PISTA_YA_AVANZADO) return "ya_hecho";
   if (pista === "cama_ocupada") return "cama_ocupada";
-  if (pista === "conflicto_version" || error.code === "40001") return "conflicto_version";
+  if (pista === "conflicto_version" || error.code === "PT409" || error.code === "40001")
+    return "conflicto_version";
   if (pista === "cuota_adjuntos") return "cuota_adjuntos";
   if (pista != null && PISTAS_DE_REGLA.has(pista)) return "regla";
   return codigoDeSqlstate(error.code);

@@ -27,6 +27,7 @@ type ErrorPrueba = { code?: string | null; message: string };
 /** Los SQLSTATE que contesta la base, uno desconocido, sin código y código nulo. */
 const CODIGOS: (string | null | undefined)[] = [
   "42501",
+  "PT409",
   "40001",
   "P0002",
   "22023",

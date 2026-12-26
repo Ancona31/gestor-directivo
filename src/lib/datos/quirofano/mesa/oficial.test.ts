@@ -44,7 +44,7 @@ describe("programación oficial: casos de uso", () => {
       ok: false,
       mensaje: "Todavía no es hora de liberar ese día.",
     });
-    rpc.mockResolvedValueOnce({ data: null, error: { code: "40001", message: "x" } });
+    rpc.mockResolvedValueOnce({ data: null, error: { code: "PT409", message: "x" } });
     expect(await sacarVersionOficial(cliente, { dia: "2027-01-14", version: 1 })).toMatchObject({
       codigo: "conflicto",
     });

@@ -379,7 +379,7 @@ begin
   assert pg_temp.error_de(format($q$select * from app.fn_aplicar_excel_material(%L, %s, gen_random_uuid(), '{"nombre":"x.xlsx"}', (select renglones from excel), (select decisiones from decisiones))$q$,
       c, pg_temp.version_contrato(c))) = '22023', 'archivo sin hoja ni acomodo';
   assert pg_temp.error_de(format('select * from app.fn_aplicar_excel_material(%L, %s, gen_random_uuid(), (select archivo from archivo), (select renglones from excel), (select decisiones from decisiones))',
-      c, pg_temp.version_contrato(c) + 3)) = '40001', 'versión vieja';
+      c, pg_temp.version_contrato(c) + 3)) = 'PT409', 'versión vieja';
   assert (select count(*) from public.importaciones_contrato) = 0 and (select count(*) from public.contrato_claves where contrato_id = c) = 0;
 
   -- Todo decidido: se aplica.
@@ -469,7 +469,7 @@ declare
   r record;
 begin
   select * into i from public.importaciones_contrato where contrato_id = c;
-  assert pg_temp.error_de(format('select app.fn_deshacer_excel_material(%L, 99)', i.id)) = '40001';
+  assert pg_temp.error_de(format('select app.fn_deshacer_excel_material(%L, 99)', i.id)) = 'PT409';
   assert pg_temp.error_de(format('select app.fn_deshacer_excel_material(%L, 1)', gen_random_uuid())) = '42501';
   v := app.fn_deshacer_excel_material(i.id, i.version);
   assert v = pg_temp.version_contrato(c);
@@ -496,7 +496,7 @@ begin
   -- Si algo cambió después (un precio a mano), ya no se deshace de un golpe.
   perform app.fn_poner_precio_contrato((pg_temp.fila(c, '060.725.1642')).id, 1150, (pg_temp.fila(c, '060.725.1642')).version);
   select * into i from public.importaciones_contrato where id = r.importacion_id;
-  assert pg_temp.pista_de(format('select app.fn_deshacer_excel_material(%L, %s)', i.id, i.version)) = '40001:conflicto_version';
+  assert pg_temp.pista_de(format('select app.fn_deshacer_excel_material(%L, %s)', i.id, i.version)) = 'PT409:conflicto_version';
   assert (select estado from public.importaciones_contrato where id = i.id) = 'aplicada';
 end $$;
 

@@ -37,7 +37,7 @@ describe("las acciones de Material confirman en cuanto escribe la base", () => {
   });
 
   it.each(escrituras)("%s: si alguien lo cambió antes, trae lo vigente", async (_, escribir) => {
-    rpc.mockResolvedValue({ data: null, error: { code: "40001", message: "conflicto" } });
+    rpc.mockResolvedValue({ data: null, error: { code: "PT409", message: "conflicto" } });
     expect(await escribir()).toEqual({
       ok: false,
       error: "Alguien cambió este pedido. Vuelve a abrirlo.",
