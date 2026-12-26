@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { entrarComoResidente, sembrarCensoIngreso, type ServicioCenso } from "./apoyo/censo";
+import { agregarPendiente } from "./apoyo/agregar-pendiente";
 import { estancia, pacienteEn } from "./apoyo/salidas";
 import {
   clienteDePruebas,
@@ -218,6 +219,21 @@ for (const [caso, corre, zonaDelAparato] of [
     });
   });
 
+/** «Completar protocolo» después de los laboratorios: a todo «Aún no», hasta el resumen. */
+async function sinEstudiosTodavia(page: Page) {
+  const pregunta = actual(page).locator("[data-pregunta]");
+  for (const q of [
+    "¿Ya tiene electrocardiograma?",
+    "¿Ya tiene radiografía de la lesión?",
+    "¿Ya tiene tele de tórax?",
+    "Valoración preoperatoria (VPO)",
+    "Valoración preanestésica (VPA)",
+  ]) {
+    await expect(pregunta).toHaveText(q);
+    await opcion(page, /^Aún no/).click();
+  }
+}
+
 test("«Completar protocolo»: «Antier» de los laboratorios, con el aparato atrasado", async ({
   page,
 }) => {
@@ -241,17 +257,7 @@ test("«Completar protocolo»: «Antier» de los laboratorios, con el aparato at
   }
   await page.keyboard.type("190");
   await opcion(page, "Siguiente").click();
-  const pregunta = actual(page).locator("[data-pregunta]");
-  for (const q of [
-    "¿Ya tiene electrocardiograma?",
-    "¿Ya tiene radiografía de la lesión?",
-    "¿Ya tiene tele de tórax?",
-    "Valoración preoperatoria (VPO)",
-    "Valoración preanestésica (VPA)",
-  ]) {
-    await expect(pregunta).toHaveText(q);
-    await opcion(page, /^Aún no/).click();
-  }
+  await sinEstudiosTodavia(page);
   await expect(page.locator("#s-hb")).toContainText("Antier");
   await opcion(page, "Guardar protocolo").click();
   await expect.poll(async () => (await tomasDe(p.estanciaId)).length).toBe(1);
@@ -497,4 +503,219 @@ test("medianoche con la ficha abierta: «Alta para mañana» pasa sola a «Alta 
   await expect(tarjeta).toContainText("Alta para mañana");
   await page.clock.fastForward("01:01:00");
   await expect(tarjeta).toContainText("Alta para hoy");
+});
+
+// ── Elegir el día y guardar enseguida, con el servidor lento ────────────────────
+
+/** La hora tarda en confirmarse (o, sin `llega`, tarda y falla). */
+const horaLenta = (page: Page, llega = true) =>
+  page.route("**/api/version", async (r) => {
+    await new Promise((listo) => setTimeout(listo, 1_500));
+    await (llega ? r.continue() : r.abort());
+  });
+const guardarLabs = (page: Page) =>
+  hojaDeLabs(page).getByRole("button", { name: "Guardar", exact: true });
+
+/** Laboratorios con «Hoy» y una Hb; luego salta la hora y el servidor contesta lento. */
+async function labsDeHoyYSalto(page: Page, que: string, llega = true) {
+  const x = await pacienteConLabs(page, 12, que);
+  await page.getByRole("button", { name: "Capturar laboratorios" }).click();
+  await atajo(page, "Hoy").click();
+  await hojaDeLabs(page).getByLabel("Hemoglobina").fill("10.9");
+  await horaLenta(page, llega);
+  await saltar(page, 2 * DIA);
+  return x;
+}
+
+test("laboratorios: «Ayer» y enseguida «Guardar», con el servidor lento, guarda ayer", async ({
+  page,
+}) => {
+  const { s, p } = await labsDeHoyYSalto(page, "Enseguida");
+  await atajo(page, "Ayer").click();
+  await guardarLabs(page).click();
+  await expect.poll(async () => (await tomasDe(p.estanciaId)).length).toBe(1);
+  await expect(hojaDeLabs(page)).toHaveCount(0);
+  expect(paredEn(s, (await tomasDe(p.estanciaId))[0]).slice(0, 10)).toBe(diaEn(s, 1));
+});
+
+test("laboratorios: «Ayer» y enseguida «Guardar» sin confirmar la hora: no guarda y lo dice", async ({
+  page,
+}) => {
+  const { p } = await labsDeHoyYSalto(page, "Enseguida Sin Red", false);
+  await atajo(page, "Ayer").click();
+  await guardarLabs(page).click();
+  await expect(hojaDeLabs(page).getByText(/No se pudo confirmar la hora/)).toHaveCount(2);
+  await expect(atajo(page, "Ayer")).not.toBeChecked();
+  await expect(hojaDeLabs(page).getByLabel("Hemoglobina")).toHaveValue("10.9");
+  expect(await tomasDe(p.estanciaId)).toEqual([]);
+});
+
+test("laboratorios: mientras se confirma la hora vale el último día que se tocó", async ({
+  page,
+}) => {
+  const { s, p } = await labsDeHoyYSalto(page, "Ultimo");
+  // «Otra fecha» no lleva día que confirmar: «Ayer» ya no llega después a quitarla.
+  const contesto = page.waitForResponse("**/api/version");
+  await atajo(page, "Ayer").click();
+  await atajo(page, "Otra fecha").click();
+  await contesto;
+  await page.waitForTimeout(300);
+  await expect(atajo(page, "Otra fecha")).toBeChecked();
+  await saltar(page, 5 * DIA);
+  await atajo(page, "Ayer").click();
+  await atajo(page, "Antier").click();
+  await guardarLabs(page).click();
+  await expect.poll(async () => (await tomasDe(p.estanciaId)).length).toBe(1);
+  expect(paredEn(s, (await tomasDe(p.estanciaId))[0]).slice(0, 10)).toBe(diaEn(s, 2));
+});
+
+test("«Completar protocolo»: cambiar a «Ayer» y enseguida «Siguiente», con el servidor lento", async ({
+  page,
+}) => {
+  const s = await sembrarCensoIngreso();
+  horaLocalDelServicio(s.servicioId, 12);
+  const p = await pacienteEn(s, {
+    nombre: `Paciente Prueba Siguiente ${s.sufijo}`,
+    cama: "114",
+    protocolo: true,
+    ingresoHaceHoras: 80,
+  });
+  await correrReloj(page, 0);
+  await entrarComoResidente(page, s);
+  await page.goto(`/censo/${p.estanciaId}/protocolo`);
+  await actual(page).getByRole("radio", { name: "Hoy", exact: true }).click();
+  for (const [campo, v] of [
+    ["hb", "11"],
+    ["tp", "12"],
+    ["plaquetas", "190"],
+  ])
+    await actual(page).locator(`input[data-bateria-campo="${campo}"]`).fill(v);
+  await horaLenta(page);
+  await saltar(page, 2 * DIA);
+  await opcion(page, "Cambiar fecha").click();
+  await actual(page).getByRole("radio", { name: "Ayer", exact: true }).click();
+  await opcion(page, "Siguiente").click();
+  await sinEstudiosTodavia(page);
+  await expect(page.locator("#s-hb")).toContainText("Ayer");
+  await opcion(page, "Guardar protocolo").click();
+  await expect.poll(async () => (await tomasDe(p.estanciaId)).length).toBe(1);
+  expect(paredEn(s, (await tomasDe(p.estanciaId))[0]).slice(0, 10)).toBe(diaEn(s, 1));
+});
+
+// ── «Se repite… hasta una fecha» ───────────────────────────────────────────────
+
+const hojaDePendiente = (page: Page) => page.getByRole("dialog", { name: "Agregar pendiente" });
+const fechaFin = (page: Page) => hojaDePendiente(page).locator("[data-hasta-fecha]");
+const seriesDe = (estanciaId: string) =>
+  psql(
+    `select coalesce(string_agg(hasta || ' ' || coalesce(hasta_fecha::text, '-'), ','), '')
+       from public.pendiente_series where estancia_id = '${estanciaId}'`,
+  );
+
+/** «Agregar pendiente» con una curación que se repite y «Hasta cuándo» abierto. */
+async function curacionQueSeRepite(page: Page, hora: number, que: string) {
+  const s = await sembrarCensoIngreso();
+  horaLocalDelServicio(s.servicioId, hora);
+  const nombre = `Paciente Prueba ${que} ${s.sufijo}`;
+  const p = await pacienteEn(s, { nombre, cama: "115", ingresoHaceHoras: 80 });
+  await correrReloj(page, 0);
+  await entrarComoResidente(page, s);
+  const ficha = await abrirFicha(page, p.estanciaId, nombre);
+  await ficha.getByRole("button", { name: "Agregar pendiente" }).click();
+  const hoja = hojaDePendiente(page);
+  await agregarPendiente(hoja, { texto: "Curación", tipo: "curacion", agregar: false });
+  await hoja.getByRole("switch", { name: "Se repite" }).check();
+  await hoja.locator('[data-renglon="hasta"] > button').click();
+  const hasta = (v: string) => hoja.locator(`[data-hasta="${v}"]`).click();
+  const agregar = () => hoja.locator("[data-agregar-pendiente]").click();
+  return { s, p, hoja, hasta, agregar };
+}
+
+test("«Se repite… hasta una fecha» y enseguida «Agregar», con el servidor lento: confirma y guarda", async ({
+  page,
+}) => {
+  const { s, p, hoja, hasta, agregar } = await curacionQueSeRepite(page, 12, "Serie");
+  await horaLenta(page);
+  await saltar(page, 2 * DIA);
+  let preguntas = 0;
+  page.on("request", (r) => (preguntas += r.url().includes("/api/version") ? 1 : 0));
+  await hasta("fecha");
+  await agregar();
+  await expect(hoja).toHaveCount(0);
+  expect(preguntas).toBeGreaterThan(0);
+  await expect.poll(() => seriesDe(p.estanciaId)).toBe(`fecha ${diaEn(s, -1)}`);
+});
+
+test("«Se repite… hasta una fecha» sin confirmar la hora: no se elige, no se guarda y lo dice", async ({
+  page,
+}) => {
+  const { p, hoja, hasta, agregar } = await curacionQueSeRepite(page, 12, "Serie Sin Red");
+  await horaLenta(page, false);
+  await saltar(page, 2 * DIA);
+  await hasta("fecha");
+  await agregar();
+  await expect(hoja.getByText(/No se pudo confirmar la hora/)).toHaveCount(2);
+  await expect(hoja.locator('[data-hasta="alta"]')).toHaveAttribute("aria-checked", "true");
+  await expect(hoja).toBeVisible();
+  expect(seriesDe(p.estanciaId)).toBe("");
+  // Lo que no lleva fecha no espera a nadie.
+  await hasta("veces");
+  await agregar();
+  await expect(hoja).toHaveCount(0);
+  await expect.poll(() => seriesDe(p.estanciaId)).toBe("veces -");
+});
+
+test("medianoche con «Hasta una fecha» propuesta: se corrige a mañana; la elegida no se mueve", async ({
+  page,
+}) => {
+  const { s, hasta } = await curacionQueSeRepite(page, 23, "Serie Noche");
+  await hasta("fecha");
+  await expect(fechaFin(page)).toHaveValue(diaEn(s, -1));
+  await page.clock.fastForward("01:01:00");
+  await expect(fechaFin(page)).toHaveValue(diaEn(s, -2));
+  await fechaFin(page).fill(diaEn(s, -5));
+  await page.clock.fastForward("24:00:00");
+  await expect(page.getByRole("radio", { name: "Hasta una fecha" })).toBeChecked();
+  await expect(fechaFin(page)).toHaveValue(diaEn(s, -5));
+});
+
+// ── La hora de «Espera cama» ───────────────────────────────────────────────────
+
+const esperaDesde = (estanciaId: string) =>
+  psql(
+    `select desde from public.esperas_de_cama where estancia_id = '${estanciaId}' and hasta is null`,
+  );
+
+/** Sin cama; la hora del aparato se adelanta 3 h (de las 12 a las 15) y se escribe «14:00». */
+async function esperaALas14(page: Page, que: string, llega: boolean) {
+  const s = await sembrarCensoIngreso();
+  horaLocalDelServicio(s.servicioId, 12);
+  const nombre = `Paciente Prueba ${que} ${s.sufijo}`;
+  const p = await pacienteEn(s, { nombre, ingresoHaceHoras: 80 });
+  const antes = esperaDesde(p.estanciaId);
+  await correrReloj(page, 0);
+  await entrarComoResidente(page, s);
+  const ficha = await abrirFicha(page, p.estanciaId, nombre);
+  const tarjeta = ficha.locator("[data-tarjeta-espera]");
+  await tarjeta.getByRole("button", { name: "Cambiar dónde espera" }).click();
+  await horaLenta(page, llega);
+  await saltar(page, 3 * HORA);
+  await tarjeta.locator('input[type="time"]').fill("14:00");
+  await tarjeta.getByRole("button", { name: "Guardar", exact: true }).click();
+  return { s, p, tarjeta, antes };
+}
+
+test("«Espera cama»: con la hora adelantada, las 14:00 son las de ayer según el servidor", async ({
+  page,
+}) => {
+  const { s, p, tarjeta } = await esperaALas14(page, "Espera", true);
+  await expect(tarjeta.locator("[data-editar-espera]")).toHaveCount(0);
+  expect(paredEn(s, esperaDesde(p.estanciaId))).toBe(`${diaEn(s, 1)} 14:00`);
+});
+
+test("«Espera cama» sin confirmar la hora: no guarda y lo dice", async ({ page }) => {
+  const { p, tarjeta, antes } = await esperaALas14(page, "Espera Sin Red", false);
+  await expect(tarjeta.getByText(/No se pudo confirmar la hora/)).toBeVisible();
+  await expect(tarjeta.locator('input[type="time"]')).toHaveValue("14:00");
+  expect(esperaDesde(p.estanciaId)).toBe(antes);
 });

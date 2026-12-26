@@ -1,6 +1,6 @@
 "use client";
 
-import { useReloj, type Reloj } from "@/componentes/RelojDelHospital";
+import { useReloj, useUltimo, type Reloj } from "@/componentes/RelojDelHospital";
 import { BurbujaReprogramar, LetreroLabsAlterados } from "@/componentes/censo/MarcaReprogramar";
 import { MarcaPorCompletar } from "@/componentes/censo/MarcaPorCompletar";
 import { MarcaRecienIngresado } from "@/componentes/censo/MarcaRecienIngresado";
@@ -152,13 +152,18 @@ import { HojaPrioritario, QuitarPrioridad, type ObjetivoPrioritario } from "./Ma
 import type { Prioritario } from "@/lib/dominio/prioritarios";
 import { leyendaDeQuienPide, RenglonPara, usePedidoMedicoBase } from "./PedirPendiente";
 import { RenglonPrioritario, usePedidoDelJefe } from "./PedirDelJefe";
-import { PieSeRepite, RenglonesSeRepite, SeccionSeries, useSerieNueva } from "./Series";
+import {
+  PieSeRepite,
+  RenglonesSeRepite,
+  SeccionSeries,
+  useSerieNueva,
+  type SerieEscrita,
+} from "./Series";
 import { GrupoAjustes, useRenglonAbierto } from "./AjustesDelPendiente";
 import {
   marcaDeSerie,
   pideFoto,
   textoSeRepite,
-  type OpcionesSerie,
   type MarcaDeSerie,
 } from "@/lib/dominio/pendientes-recurrentes";
 import { useDetallesPersonal } from "./detalles-personal";
@@ -2200,7 +2205,7 @@ interface Borrador {
   escrito: EstadoEscrito;
   para: string | null;
   prioritario: boolean;
-  serie: { activa: boolean; opciones: OpcionesSerie };
+  serie: SerieEscrita;
 }
 
 /** El pendiente de siempre, sin asignar ni repetir: también el del renglón de agregar del pase. */
@@ -2324,7 +2329,7 @@ export function AgregarPendiente({
       escrito,
       para: piso.esJefe ? delJefe.para : pedido.para,
       prioritario: delJefe.prioritario,
-      serie: { activa: serie.activa, opciones: serie.opciones },
+      serie: serie.escrita,
     };
     const noSalio = envio.alMomento({
       estanciaId: p.estancia_id,
@@ -2348,8 +2353,13 @@ export function AgregarPendiente({
   // mismo tipo sí valen (q1).
   const noVa = porQueNoSePide(escrito.categoria, serieTipos, p);
   const porBoton = noVa ? null : pedidoEscrito(texto, soloSinSerie, !tipoSangreExpediente);
-  function guardar() {
+  const enviarLoDeAhora = useUltimo(() => {
     if (porBoton) enviar(porBoton);
+  });
+  function guardar() {
+    if (serie.confirmando) return;
+    setError(null);
+    serie.cuidar(enviarLoDeAhora, setError);
   }
   const descripcion = piso.esJefe
     ? `${p.paciente.nombre} · al equipo le aparece como nuevo, marcado como del jefe`
@@ -2359,7 +2369,9 @@ export function AgregarPendiente({
   return (
     <Modal
       abierto={abierta}
-      alCerrar={cerrar}
+      alCerrar={() => {
+        if (!serie.confirmando) cerrar();
+      }}
       titulo="Agregar pendiente"
       descripcion={descripcion}
       tamano="chico"
@@ -2368,14 +2380,14 @@ export function AgregarPendiente({
         <>
           <Boton
             onClick={guardar}
-            cargando={ocupado}
+            cargando={ocupado || serie.confirmando}
             textoCargando="Guardando…"
             disabled={!porBoton || Boolean(serie.falta)}
             data-agregar-pendiente=""
           >
             Agregar
           </Boton>
-          <Boton variante="gris" onClick={cerrar}>
+          <Boton variante="gris" onClick={cerrar} disabled={serie.confirmando}>
             Cancelar
           </Boton>
         </>

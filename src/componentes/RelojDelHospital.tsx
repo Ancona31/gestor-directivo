@@ -5,12 +5,14 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
   useSyncExternalStore,
   type ReactNode,
 } from "react";
+import { flushSync } from "react-dom";
 import { conoceZona, fechaEnZona } from "@/lib/dominio/fechas";
 import {
   ahoraDelServidor,
@@ -134,19 +136,65 @@ export function useReloj(): Reloj {
   }, [c]);
 }
 
+/** Un toque (elegir o guardar un día) que espera a que el servidor confirme la hora. */
+interface Turno {
+  hacer: () => void;
+  alFallar: (texto: string) => void;
+  zona: string;
+  /** El día que se veía al tocar. */
+  hoy: string;
+  /** Deja de esperar; `false` si su pantalla ya se fue. */
+  soltar: () => boolean;
+}
+
+/** UNA espera para toda la pantalla, en el orden en que se tocó: elegir «Ayer» va antes que guardar. */
+const turnos = new Map<object, Turno>();
+
+async function atender() {
+  const ok = await confirmar();
+  const lote = [...turnos.values()];
+  turnos.clear();
+  // Si lo que se eligió no se pudo confirmar, lo que se tocó después (guardar) tampoco se hace.
+  let falla: string | null = null;
+  for (const t of lote) {
+    if (!flushSync(t.soltar)) continue;
+    if (!ok) falla ??= SIN_HORA;
+    else if (fechaEnZona(ahoraDelServidor(), t.zona) !== t.hoy) falla ??= CAMBIO_EL_DIA;
+    // Se pinta antes de seguir: quien guarda ya ve el día recién elegido (`useUltimo`).
+    if (falla) t.alFallar(falla);
+    else flushSync(t.hacer);
+  }
+}
+
+/**
+ * La versión de ahora de `hacer`, aunque se haya pedido antes. Va con `cuidar` cuando lo que se
+ * guarda está en la pantalla: mientras se espera la hora, el día elegido puede cambiar.
+ */
+export function useUltimo<A extends unknown[]>(hacer: (...a: A) => void): (...a: A) => void {
+  const ultimo = useRef(hacer);
+  useLayoutEffect(() => {
+    ultimo.current = hacer;
+  });
+  return useCallback((...a: A) => ultimo.current(...a), []);
+}
+
 /**
  * Para elegir o guardar un día. Con la hora en orden, `hacer` corre en el mismo toque. Si el aparato
  * saltó (durmió o le movieron la hora), primero la confirma el servidor y luego corre solo; si no
- * hay conexión, o el día ya no es el que se veía, no hace nada y `alFallar` recibe qué decir.
+ * hay conexión, o el día ya no es el que se veía, no hace nada y `alFallar` recibe qué decir. La
+ * espera es una para toda la pantalla: guardar enseguida de elegir espera a que se elija.
  */
 export function useCuidarDia(): {
+  /** Tocar otra vez en la misma pieza reemplaza lo que esperaba (vale lo último). */
   cuidar: (hacer: () => void, alFallar: (texto: string) => void) => void;
+  /** Ya no hace falta lo que esperaba: se tocó algo que no lleva día. */
+  olvidar: () => void;
   /** Esperando la hora del servidor. */
   confirmando: boolean;
 } {
   const { zona, hoy } = useReloj();
   const [confirmando, setConfirmando] = useState(false);
-  const enEspera = useRef(false);
+  const [pieza] = useState(() => ({}));
   // Si la pantalla se fue mientras contestaba el servidor, ya no se guarda nada.
   const aLaVista = useRef(false);
   useEffect(() => {
@@ -158,20 +206,20 @@ export function useCuidarDia(): {
   const cuidar = useCallback(
     (hacer: () => void, alFallar: (texto: string) => void) => {
       if (!zona) return alFallar(SIN_ZONA);
-      if (enEspera.current) return;
-      if (!horaEnDuda()) return hacer();
-      enEspera.current = true;
-      setConfirmando(true);
-      void confirmar().then((ok) => {
-        enEspera.current = false;
+      if (!horaEnDuda() && turnos.size === 0) return hacer();
+      const primero = turnos.size === 0;
+      const soltar = () => {
         setConfirmando(false);
-        if (!aLaVista.current) return;
-        if (!ok) alFallar(SIN_HORA);
-        else if (fechaEnZona(ahoraDelServidor(), zona) !== hoy) alFallar(CAMBIO_EL_DIA);
-        else hacer();
-      });
+        return aLaVista.current;
+      };
+      turnos.set(pieza, { hacer, alFallar, zona, hoy, soltar });
+      setConfirmando(true);
+      if (primero) void atender();
     },
-    [zona, hoy],
+    [zona, hoy, pieza],
   );
-  return { cuidar, confirmando };
+  const olvidar = useCallback(() => {
+    if (turnos.delete(pieza)) setConfirmando(false);
+  }, [pieza]);
+  return { cuidar, olvidar, confirmando };
 }

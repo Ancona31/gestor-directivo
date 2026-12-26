@@ -9,7 +9,7 @@ import { useRouter } from "next/navigation";
 import { pantallaComentario } from "./ComentarioValoracion";
 import { SESION_VENCIDA, sesionVencida } from "./Estados";
 import { useEffect, useMemo, useReducer, useRef, useState } from "react";
-import { useCuidarDia, useReloj } from "@/componentes/RelojDelHospital";
+import { useCuidarDia, useReloj, useUltimo } from "@/componentes/RelojDelHospital";
 import {
   AlertaEnLinea,
   Aviso,
@@ -281,7 +281,11 @@ export function EmbudoProtocolo({
     setErrorBateria(null);
     enviar({ tipo: "cambiar", cambio: (x) => ({ ...x, bateria: c(x.bateria) }) });
   };
+  /** Si se acaba de elegir el día y la hora se está confirmando, espera y sigue con ese día. */
   function terminarBateria() {
+    if (!ocupado) cuidar(seguirConLaBateria, setErrorBateria);
+  }
+  const seguirConLaBateria = useUltimo(() => {
     if (ocupado) return;
     const problema = problemaBateria(
       p.bateria,
@@ -295,7 +299,7 @@ export function EmbudoProtocolo({
       return;
     }
     enviar({ tipo: "responder", paso });
-  }
+  });
 
   function confirmar() {
     cuidar(
@@ -509,7 +513,7 @@ export function EmbudoProtocolo({
               >
                 Sin resultados · pedirlos
               </BotonPie>
-              <BotonPie id="f-ok" onClick={terminarBateria}>
+              <BotonPie id="f-ok" cargando={confirmando} onClick={terminarBateria}>
                 Siguiente
               </BotonPie>
             </>

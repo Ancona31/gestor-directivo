@@ -10,7 +10,7 @@ import { useRouter } from "next/navigation";
 import { SESION_VENCIDA, sesionVencida } from "./Estados";
 import { useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
 import { fechaEnZona, paredEnZona } from "@/lib/dominio/fechas";
-import { useCuidarDia, useReloj, type Reloj } from "@/componentes/RelojDelHospital";
+import { useCuidarDia, useReloj, useUltimo, type Reloj } from "@/componentes/RelojDelHospital";
 import {
   AlertaEnLinea,
   Aviso,
@@ -490,6 +490,7 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
   const paso = flujo.actual;
   const posicion = posicionEnFlujo(def, d, flujo);
 
+  const retomarAlAbrir = useUltimo(retomarBorrador);
   // ── Borradores: se leen al montar y se guardan en cada cambio ──
   useEffect(() => {
     const lista = borradoresVisibles(espacio);
@@ -501,7 +502,7 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
     const id = retomar ?? reanudar;
     if (id) {
       const b = lista.find((x) => x.id === id);
-      if (b) retomarBorrador(b);
+      if (b) retomarAlAbrir(b);
       else setTarjeta(true);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -963,8 +964,14 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
     setErrorBateria(null);
     cambiar((x) => ({ ...x, bateria: c(x.bateria) }));
   };
-  /** Continuar desde la batería: con fecha y valores que la base acepte. */
+  /**
+   * Continuar desde la batería: con fecha y valores que la base acepte. Si se acaba de elegir el día
+   * y la hora se está confirmando, espera y sigue con ese día.
+   */
   function terminarBateria(extra?: (x: DatosEmbudoIngreso) => DatosEmbudoIngreso) {
+    if (!ocupado) cuidar(() => seguirConLaBateria(extra), setErrorBateria);
+  }
+  function pasarDeLaBateria(extra?: (x: DatosEmbudoIngreso) => DatosEmbudoIngreso) {
     if (ocupado) return;
     const problema = problemaBateriaIngreso(d, reloj.ahora(), reloj.zona);
     if (problema) {
@@ -974,6 +981,7 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
     setErrorBateria(null);
     listo(extra);
   }
+  const seguirConLaBateria = useUltimo(pasarDeLaBateria);
 
   // ── Pistas en vivo de identidad ──
   const agrPartes = partesAgregado(d.agregado);
@@ -2677,6 +2685,7 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
                 variante="despues"
                 id="f-nolab"
                 onClick={() => {
+                  if (ocupado) return;
                   setErrorBateria(null);
                   if (posqx) {
                     // De vuelta a «Pedir Hb posquirúrgica» (la lista), sin lo tecleado.
@@ -2689,7 +2698,7 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
               >
                 {posqx ? "Mejor pedirla" : "Sin resultados · pedirlos"}
               </BotonPie>
-              <BotonPie id="f-ok" onClick={continuar}>
+              <BotonPie id="f-ok" cargando={confirmando} onClick={continuar}>
                 Siguiente
               </BotonPie>
             </>

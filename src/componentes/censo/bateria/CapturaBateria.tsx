@@ -12,7 +12,7 @@
  * Nada de fecha por omisión: sin elegirla, la pantalla no deja guardar.
  */
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { useCuidarDia, useReloj, type Reloj } from "@/componentes/RelojDelHospital";
+import { useCuidarDia, useReloj, useUltimo, type Reloj } from "@/componentes/RelojDelHospital";
 import { Icono, clases } from "@/componentes/ui";
 import { fechaEnZona } from "@/lib/dominio/fechas";
 import {
@@ -396,12 +396,15 @@ export function AtajosFecha({
   etiquetadoPor?: string;
   etiqueta?: string;
 }) {
-  const { cuidar } = useCuidarDia();
+  const { cuidar, olvidar } = useCuidarDia();
+  const elegirAhora = useUltimo(alElegir);
   const [falla, setFalla] = useState<string | null>(null);
   const elegir = (a: AtajoFecha) => {
     setFalla(null);
-    if (a === "otra") alElegir(a);
-    else cuidar(() => alElegir(a), setFalla);
+    if (a === "otra") {
+      olvidar();
+      alElegir(a);
+    } else cuidar(() => elegirAhora(a), setFalla);
   };
   const opciones = (
     <div

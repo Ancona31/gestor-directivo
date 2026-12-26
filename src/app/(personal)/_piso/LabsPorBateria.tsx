@@ -14,7 +14,7 @@
 import { useState } from "react";
 import { fechaEnZona } from "@/lib/dominio/fechas";
 import { horaEnZona } from "@/lib/dominio/pendientes-de-hoy";
-import { useCuidarDia, useReloj, type Reloj } from "@/componentes/RelojDelHospital";
+import { useCuidarDia, useReloj, useUltimo, type Reloj } from "@/componentes/RelojDelHospital";
 import { Aviso, Boton, Esqueleto, FilaLista, Icono, Lista, Modal } from "@/componentes/ui";
 import { VisorAdjuntos } from "@/componentes/censo/VisorAdjuntos";
 import { CapturaBateria } from "@/componentes/censo/bateria/CapturaBateria";
@@ -482,14 +482,6 @@ export function CapturarLabs({
     return ok;
   }
 
-  function guardar() {
-    if (ocupado) return;
-    setError(null);
-    // La foto que faltaba no lleva día.
-    if (guardada) void enviar();
-    else cuidar(() => void enviar(), setError);
-  }
-
   async function enviar() {
     if (guardada) {
       setOcupado(true);
@@ -547,6 +539,17 @@ export function CapturarLabs({
     } finally {
       setOcupado(false);
     }
+  }
+
+  // Con el día que se haya elegido mientras se confirmaba la hora.
+  const enviarLoDeAhora = useUltimo(() => void enviar());
+
+  function guardar() {
+    if (ocupado) return;
+    setError(null);
+    // La foto que faltaba no lleva día.
+    if (guardada) void enviar();
+    else cuidar(enviarLoDeAhora, setError);
   }
   function resumenGuardado() {
     const n =

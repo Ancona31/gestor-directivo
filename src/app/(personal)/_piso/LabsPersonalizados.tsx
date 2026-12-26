@@ -205,11 +205,15 @@ export function EditarLab({
               {lab ? "Guardar corrección" : "Guardar"}
             </Boton>
             {lab ? (
-              <Boton variante="peligro-tintado" onClick={() => setAnulando(true)}>
+              <Boton
+                variante="peligro-tintado"
+                disabled={confirmando}
+                onClick={() => setAnulando(true)}
+              >
                 Anular…
               </Boton>
             ) : (
-              <Boton variante="gris" onClick={alCerrar}>
+              <Boton variante="gris" disabled={confirmando} onClick={alCerrar}>
                 Cancelar
               </Boton>
             )}

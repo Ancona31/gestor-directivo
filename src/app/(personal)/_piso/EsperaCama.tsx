@@ -12,7 +12,7 @@
  *   la espera).
  */
 import { useState, useTransition } from "react";
-import { useReloj } from "@/componentes/RelojDelHospital";
+import { useCuidarDia, useReloj, useUltimo } from "@/componentes/RelojDelHospital";
 import { Boton, CampoEmbudo, EnlaceTransicion, Icono, clases } from "@/componentes/ui";
 import { DetalleEspera, SelectorLugarEspera } from "@/componentes/censo/LugarEspera";
 import {
@@ -120,15 +120,25 @@ export function TarjetaEspera({
   const [lugar, setLugar] = useState<LugarEspera>(lugarDe(e));
   const [detalle, setDetalle] = useState("");
   const [hora, setHora] = useState("");
+  const [error, setError] = useState<string | null>(null);
   const [ocupado, iniciar] = useTransition();
+  const { cuidar, confirmando } = useCuidarDia();
   const cambiaDeLugar = lugar !== lugarDe(e);
   const abrir = () => {
     setLugar(lugarDe(e));
     setDetalle(detalleEspera(e));
     setHora("");
+    setError(null);
     setEditando(true);
   };
   const guardar = () => {
+    if (ocupado || confirmando) return;
+    setError(null);
+    // Sin hora escrita, la pone la base: no hay nada que confirmar.
+    if (hora) cuidar(enviarLoDeAhora, setError);
+    else enviar();
+  };
+  const enviar = () => {
     const desde = hora ? instanteDeHoraPasada(hora, ahora(), zona) : null;
     if (hora && !desde) {
       piso.avisar({ titulo: "Revisa la hora", icono: "atencion", tono: "naranja" });
@@ -160,6 +170,7 @@ export function TarjetaEspera({
       },
     );
   };
+  const enviarLoDeAhora = useUltimo(enviar);
   return (
     <section
       aria-label="Espera cama"
@@ -254,12 +265,17 @@ export function TarjetaEspera({
             type="time"
             alCambiar={setHora}
           />
+          {error ? (
+            <p role="alert" className="px-1 text-pie text-rojo-texto">
+              {error}
+            </p>
+          ) : null}
           <div className="flex gap-2">
             <Boton
               variante="gris"
               tamano="compacto"
               className="flex-1"
-              disabled={ocupado}
+              disabled={ocupado || confirmando}
               onClick={() => setEditando(false)}
             >
               Cancelar
@@ -268,7 +284,7 @@ export function TarjetaEspera({
               variante="relleno"
               tamano="compacto"
               className="flex-1"
-              cargando={ocupado}
+              cargando={ocupado || confirmando}
               textoCargando="Guardando…"
               onClick={guardar}
             >
