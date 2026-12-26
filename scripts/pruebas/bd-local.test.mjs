@@ -17,11 +17,11 @@ done
 exit 3
 `;
 
-describe("bd-local.sh probar", () => {
+describe("bd-local.sh", () => {
   let raiz;
   const escribir = (nombre, texto) => writeFileSync(join(raiz, "supabase/tests", nombre), texto);
-  const probar = (entorno) => {
-    const { status, stdout } = spawnSync("bash", [join(raiz, "scripts/bd-local.sh"), "probar"], {
+  const probar = (entorno, accion = "probar") => {
+    const { status, stdout } = spawnSync("bash", [join(raiz, "scripts/bd-local.sh"), accion], {
       env: { ...process.env, PATH: `${raiz}/bin:${process.env.PATH}`, BD_APARTE: "1", ...entorno },
       encoding: "utf8",
     });
@@ -30,7 +30,7 @@ describe("bd-local.sh probar", () => {
 
   beforeEach(() => {
     raiz = mkdtempSync(join(tmpdir(), "bd-local-"));
-    for (const c of ["bin", "scripts", "supabase/tests"])
+    for (const c of ["bin", "scripts", "supabase/tests", "supabase/migrations"])
       mkdirSync(join(raiz, c), { recursive: true });
     cpSync(
       fileURLToPath(new URL("../bd-local.sh", import.meta.url)),
@@ -39,6 +39,8 @@ describe("bd-local.sh probar", () => {
     writeFileSync(join(raiz, "bin/psql"), PSQL, { mode: 0o755 });
     for (const n of ["1.sql", "2.sql", "lenta.sql"]) escribir(n, "select 1;");
     escribir("a.sh", "exit ${ROMPE_SH:-0}");
+    for (const n of ["0001_a.sql", "0002_b.sql", "0003_c.sql"])
+      writeFileSync(join(raiz, "supabase/migrations", n), "select 1;");
     escribir("aparte.txt", "# lentas\nlenta.sql\n");
   });
   afterEach(() => rmSync(raiz, { recursive: true, force: true }));
@@ -70,5 +72,27 @@ describe("bd-local.sh probar", () => {
   ])("sale en rojo si la lista %s", (_, lista) => {
     escribir("aparte.txt", lista);
     expect(probar({}).estado).toBe(1);
+  });
+
+  it("todo: aplica las migraciones y corre las pruebas", () => {
+    const { estado, salida } = probar({}, "todo");
+    expect(estado).toBe(0);
+    expect(salida).toContain("→ 0003_c.sql");
+    expect(salida).toContain("Pruebas de base: 4 de 4 (1 aparte).");
+  });
+
+  it.each(["reiniciar", "todo"])(
+    "%s: con una migración rota sale en rojo, sin seguir con las demás ni con las pruebas",
+    (accion) => {
+      const { estado, salida } = probar({ ROMPE: "0002_b.sql" }, accion);
+      expect(estado).not.toBe(0);
+      expect(salida).toContain("→ 0002_b.sql");
+      expect(salida).not.toContain("→ 0003_c.sql");
+      expect(salida).not.toContain("✓");
+    },
+  );
+
+  it("todo: si una prueba falla, sale en rojo", () => {
+    expect(probar({ ROMPE: "2.sql" }, "todo").estado).toBe(1);
   });
 });
