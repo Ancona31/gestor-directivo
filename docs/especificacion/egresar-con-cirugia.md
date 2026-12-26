@@ -1,6 +1,6 @@
 # Egresar a un paciente con cirugía programada
 
-Pedido 2026-12-26-72. Maqueta aprobada por Ángel el 26-dic-2026: `docs/maquetas/egresar-con-cirugia/`. **Aún no construido.** Migraciones, en orden de unión: Material 1368, Quirófano 1369 y Piso 1370.
+Pedido 2026-12-26-72. Maqueta aprobada por Ángel el 26-dic-2026: `docs/maquetas/egresar-con-cirugia/`. **Aún no construido.** Migraciones, en orden de unión: Material, Quirófano y Piso; los números los da el Project Manager al abrir cada PR.
 
 ## Palabras de Ángel (26-dic-2026)
 
