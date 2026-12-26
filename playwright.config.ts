@@ -33,6 +33,8 @@ export default defineConfig({
   testIgnore: process.env.CI ? archivosOmitidos("e2e").map((a) => `**/e2e/${a}`) : [],
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
+  // La máquina del CI tiene 4 núcleos; Playwright usaría la mitad.
+  workers: process.env.CI ? 3 : undefined,
   reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
   use: {
     baseURL: URL_BASE,
