@@ -1,7 +1,16 @@
 import { existsSync } from "node:fs";
-import { devices, expect, test, webkit, type Browser, type Page } from "@playwright/test";
+import {
+  devices,
+  expect,
+  test,
+  webkit,
+  type Browser,
+  type Locator,
+  type Page,
+} from "@playwright/test";
 import { crearEnlacePersona, haySupabase, ipDePrueba, motivoSinSupabase } from "./apoyo/supabase";
 import { sembrarCensoIngreso } from "./apoyo/censo";
+import { esperarHidratacion } from "./apoyo/reposo";
 import { pacienteEn } from "./apoyo/salidas";
 
 /**
@@ -22,8 +31,11 @@ async function navegadorDe(nombre: "webkit" | "chromium", browser: Browser) {
     : browser;
 }
 
-/** Cajas de la barra: el aviso, el título colapsado y los botones de la derecha. */
-async function cajas(page: Page) {
+const opacidad = (pieza: Locator) =>
+  pieza.evaluate((el) => Number(getComputedStyle(el).opacity)).catch(() => 0);
+
+/** Lo que se mide de la barra: el aviso, el título colapsado y su material. */
+function piezas(page: Page) {
   const barra = page
     .locator("header")
     .filter({ has: page.locator(".titulo-barra") })
@@ -31,13 +43,7 @@ async function cajas(page: Page) {
   // Solo el ícono en el teléfono (decisión del 1 dic): se busca por su nombre accesible.
   const aviso = barra.getByRole("button", { name: "Datos de prueba" });
   const titulo = barra.locator(".titulo-barra");
-  return {
-    aviso: await aviso.boundingBox(),
-    titulo: await titulo.boundingBox(),
-    material: await barra
-      .locator(".borde-desplazamiento")
-      .evaluate((el) => Number(getComputedStyle(el).opacity)),
-  };
+  return { barra, aviso, titulo, material: barra.locator(".borde-desplazamiento") };
 }
 
 for (const motor of ["webkit", "chromium"] as const) {
@@ -61,22 +67,28 @@ for (const motor of ["webkit", "chromium"] as const) {
       for (const ruta of ["/hoy", "/censo"]) {
         await page.goto(ruta);
         await page.waitForLoadState("networkidle");
+        const { barra, aviso, titulo, material } = piezas(page);
+        // En WebKit la barra la pinta React (sin animación ligada al desplazamiento): con la máquina
+        // cargada, la red se calma antes de que React tome la página.
+        await esperarHidratacion(barra);
         // A media desplazada: el título grande pasa bajo la barra, que ya tiene su material.
         await page.evaluate(() => window.scrollTo(0, 24));
-        await page.waitForTimeout(700);
-        const medio = await cajas(page);
-        expect(medio.material, `${ruta} ${nivel}: material de la barra a 24 px`).toBeGreaterThan(
-          0.95,
-        );
+        await expect
+          .poll(() => opacidad(material), {
+            message: `${ruta} ${nivel}: material de la barra a 24 px`,
+          })
+          .toBeGreaterThan(0.95);
         // Ya colapsado: el título de la barra queda entre el aviso y los botones, sin encimarse.
         await page.evaluate(() => window.scrollTo(0, 120));
-        await page.waitForTimeout(700);
-        const { aviso, titulo } = await cajas(page);
-        expect(aviso && titulo, `${ruta} ${nivel}: cajas`).toBeTruthy();
+        await expect
+          .poll(() => opacidad(titulo), { message: `${ruta} ${nivel}: título en la barra` })
+          .toBeGreaterThan(0.95);
+        const [cajaAviso, cajaTitulo] = [await aviso.boundingBox(), await titulo.boundingBox()];
+        expect(cajaAviso && cajaTitulo, `${ruta} ${nivel}: cajas`).toBeTruthy();
         expect(
-          titulo!.x,
+          cajaTitulo!.x,
           `${ruta} ${nivel}: el título empieza después del aviso`,
-        ).toBeGreaterThanOrEqual(aviso!.x + aviso!.width - 0.5);
+        ).toBeGreaterThanOrEqual(cajaAviso!.x + cajaAviso!.width - 0.5);
       }
       // El ícono no lleva texto; al tocarlo dice «Datos de prueba».
       const icono = page.locator("[data-aviso-prueba]").first();
