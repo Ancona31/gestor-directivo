@@ -187,3 +187,4 @@ Buscado en todo `src/` y en las 1,687 funciones vigentes de la base local. Ni un
   - Egreso: `wt-egreso`, `qx-egreso-programado` (1485 provisional); `pr-egreso.md`; unión local con `material-egreso-programado` (c8be2d7a). Su PR va después del de Material, con número del Project Manager.
 - **En pausa:** Ajustes (`wt-ajustes`, 57b5068ae; le tocan además lo visto del material usado en el cierre y el vale «No se imprimió»), Mover (`wt-mover`, un cambio sin guardar) y Colegiada.
 - **Trampas:** no correr e2e y build a la vez con varios ayudantes. Tras un reinicio: `dockerd`, `pg_ctlcluster 16 main start` y `docker start` de los contenedores `qx-…`. Hay un recordatorio para revisar el PR 300 a las 22:26 UTC.
+- **101 en marcha:** PR 305 de Piso, aa82f7e7 (1389). Fallas a Piso, resultado al Project Manager con el sha. Si llega antes el 103 (1395), ese va primero.
