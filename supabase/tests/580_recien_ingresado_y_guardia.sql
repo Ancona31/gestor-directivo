@@ -7,7 +7,8 @@
 -- Sin depender de la hora del día: la unidad A usa una zona fija (Etc/GMT±N) en la que ahora son
 -- las 12:00 (la guardia pasada terminó a las 07:00) y su jefe eligió la hora de corte 19:00; la
 -- vecina B, una en la que ahora son las 03:00 (la guardia de ayer se sigue debiendo). Las fechas
--- fijas usan una tercera unidad C en Mérida (hora de corte de fábrica, 09:00).
+-- fijas usan una tercera unidad C en Mérida (hora de corte de fábrica, 09:00). En la D ahora son las 12:00, como en A,
+-- pero con el corte a las 09:00: con pacientes, la zona de una unidad ya no se cambia (1392).
 begin;
 -- Las unidades de esta prueba viven en zonas fijas, fuera de las de México (1352).
 drop trigger if exists zona_de_mexico on public.unidades;
@@ -48,19 +49,22 @@ $$;
 insert into public.unidades (id, nombre, zona_horaria) values
   ('00000000-0000-0000-0000-0000000580a1', 'Hospital corte A', pg_temp.zona_a_las(12)),
   ('00000000-0000-0000-0000-0000000580a2', 'Hospital corte B', pg_temp.zona_a_las(3)),
-  ('00000000-0000-0000-0000-0000000580a3', 'Hospital corte C', 'America/Merida');
+  ('00000000-0000-0000-0000-0000000580a3', 'Hospital corte C', 'America/Merida'),
+  ('00000000-0000-0000-0000-0000000580a4', 'Hospital corte D', pg_temp.zona_a_las(12));
 insert into public.servicios (id, unidad_id, nombre, clave) values
   ('00000000-0000-0000-0000-0000000580b1', '00000000-0000-0000-0000-0000000580a1', 'Ortopedia corte A', 'ortopedia'),
   ('00000000-0000-0000-0000-0000000580b2', '00000000-0000-0000-0000-0000000580a2', 'Ortopedia corte B', 'ortopedia'),
-  ('00000000-0000-0000-0000-0000000580b3', '00000000-0000-0000-0000-0000000580a3', 'Ortopedia corte C', 'ortopedia');
+  ('00000000-0000-0000-0000-0000000580b3', '00000000-0000-0000-0000-0000000580a3', 'Ortopedia corte C', 'ortopedia'),
+  ('00000000-0000-0000-0000-0000000580b4', '00000000-0000-0000-0000-0000000580a4', 'Ortopedia corte D', 'ortopedia');
 insert into public.configuracion_servicio (servicio_id, unidad_id, banderas)
 select id, unidad_id,
        case when id = '00000000-0000-0000-0000-0000000580b1' then '{"censo": {"entrega_hora_corte": "19:00"}}'::jsonb
+            when id = '00000000-0000-0000-0000-0000000580b4' then '{"censo": {"entrega_hora_corte": "09:00"}}'::jsonb
             else '{}'::jsonb end
   from public.servicios where id::text like '00000000-0000-0000-0000-0000000580b%';
 insert into auth.users (id, is_anonymous) values
   ('00000000-0000-0000-0000-0000000580f1', false), ('00000000-0000-0000-0000-0000000580f2', false),
-  ('00000000-0000-0000-0000-0000000580f3', false),
+  ('00000000-0000-0000-0000-0000000580f3', false), ('00000000-0000-0000-0000-0000000580f4', false),
   ('00000000-0000-0000-0000-0000000580d1', true), ('00000000-0000-0000-0000-0000000580d2', true),
   ('00000000-0000-0000-0000-0000000580d3', true);
 insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, auth_user_id) values
@@ -69,25 +73,27 @@ insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, 
   ('00000000-0000-0000-0000-0000000580c2', '00000000-0000-0000-0000-0000000580a2',
    '00000000-0000-0000-0000-0000000580b2', 'jefe', 'Jefe Corte B', '00000000-0000-0000-0000-0000000580f2'),
   ('00000000-0000-0000-0000-0000000580c3', '00000000-0000-0000-0000-0000000580a3',
-   '00000000-0000-0000-0000-0000000580b3', 'jefe', 'Jefe Corte C', '00000000-0000-0000-0000-0000000580f3');
+   '00000000-0000-0000-0000-0000000580b3', 'jefe', 'Jefe Corte C', '00000000-0000-0000-0000-0000000580f3'),
+  ('00000000-0000-0000-0000-0000000580c4', '00000000-0000-0000-0000-0000000580a4',
+   '00000000-0000-0000-0000-0000000580b4', 'jefe', 'Jefe Corte D', '00000000-0000-0000-0000-0000000580f4');
 insert into public.guardias (unidad_id, servicio_id, nombre)
 select s.unidad_id, s.id, n
   from public.servicios s, unnest(array['A', 'B', 'C', 'D']) n
- where s.id in ('00000000-0000-0000-0000-0000000580b1', '00000000-0000-0000-0000-0000000580b2');
+ where s.id in ('00000000-0000-0000-0000-0000000580b1', '00000000-0000-0000-0000-0000000580b2', '00000000-0000-0000-0000-0000000580b4');
 insert into public.guardia_rotaciones (unidad_id, servicio_id, desde, ancla, orden)
 select s.unidad_id, s.id, app.dia_de_guardia_de(s.id, now()) - 30, app.dia_de_guardia_de(s.id, now()) - 20,
        array(select pg_temp.g(s.id, n) from unnest(array['A', 'B', 'C', 'D']) n)
   from public.servicios s
- where s.id in ('00000000-0000-0000-0000-0000000580b1', '00000000-0000-0000-0000-0000000580b2');
+ where s.id in ('00000000-0000-0000-0000-0000000580b1', '00000000-0000-0000-0000-0000000580b2', '00000000-0000-0000-0000-0000000580b4');
 create temp table relevos as
   select s.id as servicio, r.* from public.servicios s, app.relevo_de_entrega(s.id, now()) r
-   where s.id in ('00000000-0000-0000-0000-0000000580b1', '00000000-0000-0000-0000-0000000580b2');
--- Un residente en la guardia que entrega de cada servicio (A y B).
+   where s.id in ('00000000-0000-0000-0000-0000000580b1', '00000000-0000-0000-0000-0000000580b2', '00000000-0000-0000-0000-0000000580b4');
+-- Un residente en la guardia que entrega de cada servicio (A, B y D).
 insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo)
 select ('00000000-0000-0000-0000-0000000580e' || right(s.id::text, 1))::uuid, s.unidad_id, s.id, 'residente',
        'Res Corte ' || right(s.id::text, 1)
   from public.servicios s
- where s.id in ('00000000-0000-0000-0000-0000000580b1', '00000000-0000-0000-0000-0000000580b2');
+ where s.id in ('00000000-0000-0000-0000-0000000580b1', '00000000-0000-0000-0000-0000000580b2', '00000000-0000-0000-0000-0000000580b4');
 insert into public.residentes (personal_id, unidad_id, servicio_id, grado)
 select p.id, p.unidad_id, p.servicio_id, 'R2' from public.personal p
  where p.id::text like '00000000-0000-0000-0000-0000000580e%';
@@ -344,13 +350,8 @@ begin
 end $$;
 -- La regla de los residentes sigue igual y la cuenta del mes la anota como no entregada.
 -- Pasada la hora de corte (09:00) ya no se cierra sola (0592): sigue roja, tardía, y el jefe la
--- puede cerrar hasta las 07:00 siguientes.
-reset role;
-update public.configuracion_servicio set banderas = '{"censo": {"entrega_hora_corte": "09:00"}}'
- where servicio_id = '00000000-0000-0000-0000-0000000580b2';
-update public.unidades set zona_horaria = pg_temp.zona_a_las(12) where id = '00000000-0000-0000-0000-0000000580a2';
-set local role authenticated;
-select pg_temp.como('00000000-0000-0000-0000-0000000580f2');
+-- puede cerrar hasta las 07:00 siguientes. Es el caso de D: las 12:00, con el corte a las 09:00.
+select pg_temp.como('00000000-0000-0000-0000-0000000580f4');
 do $$
 declare e jsonb := app.estado_entrega();
 begin
