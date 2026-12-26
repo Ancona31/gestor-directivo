@@ -1,5 +1,5 @@
 -- 1346 · Material: el pedido, la marca a mano, el material usado y el Excel usan la regla de Base (1308 y 1309).
--- Con el módulo «material» apagado, o sin `p_visto`, todo se guarda como antes.
+-- Con el módulo «material» apagado, o sin `p_visto`, todo se guarda como antes. Lo del punto 7 no depende del interruptor.
 --
 --  1. app.material_revisar: app.revisar_guardado cuando cada dato vive en su propia fila. Dice quién y cuándo de cada
 --     uno, y no enseña el nombre de un proveedor a quien no es la jefatura.
@@ -13,6 +13,8 @@
 --     ya lo cuida su versión). app.fn_deshacer_excel_material ya no se deshacía si algo cambió después; ahora aparta las
 --     filas antes de comprobarlo, para que tampoco se le escape un precio que se está guardando a la vez.
 --  6. app.fn_agregar_contrato_material y app.fn_agregar_grupos_contrato: clave contra repetidos.
+--  7. app.pedido_material dice por qué en dos casos: `cambio_de_cirugia` (lo confirmado a mano se borró al pasar a la
+--     siguiente cirugía, 1341 y 1343) y `sin_hora` (urgencia abierta sin hora de quirófano, con otro material de por medio).
 --
 -- Varias unidades: todo sale de la sesión y cada fila se busca dentro de su servicio antes de llamar a la regla.
 
@@ -505,7 +507,66 @@ comment on function app.fn_agregar_contrato_material(uuid, jsonb, jsonb, jsonb, 
 comment on function app.fn_agregar_grupos_contrato(uuid, jsonb, integer, uuid) is
   'guardado: solo agrega, y lo que ya está en el contrato se queda como está; repetirlo con la misma clave contesta lo mismo (1346).';
 
--- ── 7. Las que ninguna pantalla usa ─────────────────────────────────────────────────────────────
+-- ── 7. Por qué está así el pedido ───────────────────────────────────────────────────────────────
+alter table public.solicitudes_material add column desconfirmada_en timestamptz;
+comment on column public.solicitudes_material.desconfirmada_en is
+  'Cuándo se borró lo que la jefatura confirmó a mano, porque el pedido pasó a la siguiente cirugía. Se vacía al confirmar, contestar o cambiar el pedido, o si regresa a la cirugía de la que salió (1346).';
+
+do $$
+declare
+  f regprocedure := 'app.material_al_operar(public.cirugias, uuid)'::regprocedure;
+  -- `m` es el pedido como estaba antes de borrarle nada.
+  def text := pg_temp.parchar(f, array[
+    [$v$update public.solicitudes_material set cirugia_id = null where id = m.id;$v$,
+     $v$update public.solicitudes_material
+         set cirugia_id = null,  -- 1346: y si estaba confirmado a mano, se recuerda
+             desconfirmada_en = case when m.estado = 'confirmado' and m.confirmada_via = 'jefe' then now() else desconfirmada_en end
+       where id = m.id;$v$]
+  ]);
+  ligar constant text := 'update public.solicitudes_material set cirugia_id = c.id where id = m.id;';
+begin
+  if (length(def) - length(replace(def, ligar, ''))) / length(ligar) <> 2 then
+    raise exception 'app.material_al_operar cambió cómo liga: revisa 1346';
+  end if;
+  execute replace(def, ligar, 'update public.solicitudes_material set cirugia_id = c.id, desconfirmada_en = null where id = m.id;');
+
+  -- Por aquí pasa todo lo que se marca a mano, contesta el proveedor o cambia en las opciones.
+  execute pg_temp.parchar('app.material_recalcular(uuid)', array[
+    [$v$confirmada_via = v_via, confirmada_por = v_por, confirmada_en = v_en
+$v$, $v$confirmada_via = v_via, confirmada_por = v_por, confirmada_en = v_en,
+         desconfirmada_en = case when not exists (  -- 1346
+           select from public.solicitud_material_opciones x
+            where x.solicitud_id = m.id and x.servicio_id = m.servicio_id
+              and (greatest(x.creado_en, x.anulada_en) > m.desconfirmada_en
+                   or x.anulada_en is null
+                      and (x.mano is not null
+                           or exists (select from public.solicitud_material_claves k
+                                       where k.opcion_id = x.id and k.servicio_id = x.servicio_id and k.estado <> 'pendiente'))))
+           then m.desconfirmada_en end
+$v$]
+  ]);
+
+  execute pg_temp.parchar('app.material_otros(public.cirugias, public.estancias, uuid)', array[
+    [$v$'estado', m.estado, 'opcion_confirmada', m.opcion_confirmada,$v$,
+     $v$'estado', m.estado, 'opcion_confirmada', m.opcion_confirmada,
+           'cambio_de_cirugia', m.estado = 'solicitado' and m.desconfirmada_en is not null,  -- 1346$v$]
+  ]);
+
+  execute pg_temp.parchar('app.pedido_material(uuid, uuid)', array[
+    [$v$    'solicitud_id', m.id, 'version', m.version,
+$v$, $v$    'solicitud_id', m.id, 'version', m.version,
+    'cambio_de_cirugia', coalesce(m.estado = 'solicitado' and m.desconfirmada_en is not null, false),  -- 1346
+    -- 1346: en la ficha, la urgencia abierta que ya tiene su pedido y a la que después se le agregó otro material
+    -- (material_destino la deja aparte). Sin hora de quirófano se cuenta desde que se pidió: puede ser de cualquiera.
+    'sin_hora', p_estancia is not null and (d.c).id is null and exists (
+        select from public.cirugias x
+         where x.estancia_id = (d.e).id and x.servicio_id = v_servicio and x.unidad_id = v_unidad and x.origen = 'urgencia'
+           and (app.programacion_viva_de(x)).inicio is null and app.material_ya_es_de_otra(x, d.e)),
+$v$]
+  ]);
+end $$;
+
+-- ── 8. Las que ninguna pantalla usa ─────────────────────────────────────────────────────────────
 comment on function app.fn_marcar_material(uuid, uuid, public.estado_material) is
   'guardado: ninguna pantalla la llama; la reemplazó app.fn_marcar_opcion_material (1284). Si vuelve a usarse, necesita la regla.';
 comment on function app.fn_pedir_material_simple(uuid, text, uuid) is

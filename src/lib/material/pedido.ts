@@ -128,6 +128,10 @@ export interface PedidoMaterial {
   paraHoy: boolean;
   reconfirmar: boolean;
   masDeUnMes: boolean;
+  /** Se borró lo confirmado a mano al pasar a la siguiente cirugía, y nadie lo ha vuelto a confirmar (1346). */
+  cambioDeCirugia: boolean;
+  /** Urgencia sin hora de quirófano con otro material agregado: puede ser de ella o de la siguiente (1346). */
+  sinHora: boolean;
   opciones: OpcionPedida[];
   /** Los demás pedidos vivos del paciente, para otra cirugía (1343). Solo se ven. */
   otros: OtroPedido[];
@@ -144,6 +148,7 @@ export type OtroPedido = Pick<
   | "impreso"
   | "observaciones"
   | "dia"
+  | "cambioDeCirugia"
   | "opciones"
 > & { solicitudId: string };
 
@@ -228,6 +233,8 @@ export function pedidoDe(v: unknown): PedidoMaterial {
     paraHoy: p.para_hoy !== false,
     reconfirmar: p.reconfirmar === true,
     masDeUnMes: p.mas_de_un_mes === true,
+    cambioDeCirugia: p.cambio_de_cirugia === true,
+    sinHora: p.sin_hora === true,
     opciones: opcionesDe(p.opciones),
     otros: objetos(p.otros).map((o) => ({
       solicitudId: texto(o.solicitud_id),
@@ -239,6 +246,7 @@ export function pedidoDe(v: unknown): PedidoMaterial {
       impreso: textoONulo(o.impreso_en) !== null,
       observaciones: textoONulo(o.observaciones),
       dia: textoONulo(o.dia),
+      cambioDeCirugia: o.cambio_de_cirugia === true,
       opciones: opcionesDe(o.opciones),
     })),
   };
@@ -293,6 +301,22 @@ export function notaDePedido(p: PedidoMaterial): { texto: string; aviso: boolean
     return { texto: "Le aparece al proveedor cuando falte un mes.", aviso: false };
   return null;
 }
+
+/** Por qué está así el pedido, en pocas palabras. Lo decide la base (1346). */
+export const POR_QUE = {
+  cambioDeCirugia: "Vuelve a Solicitado: cambió de cirugía.",
+  sinHora: "Falta la hora de quirófano: no se sabe de cuál cirugía es.",
+} as const;
+
+export const porQueDe = (
+  p: Pick<PedidoMaterial, "cambioDeCirugia"> & Partial<Pick<PedidoMaterial, "sinHora" | "operada">>,
+): (keyof typeof POR_QUE)[] =>
+  p.operada
+    ? []
+    : [
+        ...(p.sinHora ? (["sinHora"] as const) : []),
+        ...(p.cambioDeCirugia ? (["cambioDeCirugia"] as const) : []),
+      ];
 
 // ── El borrador del panel ────────────────────────────────────────────────────────────────────────
 export interface PiezaBorrador {

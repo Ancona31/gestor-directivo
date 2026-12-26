@@ -8,6 +8,8 @@ import {
   folioDeVale,
   marcasVistas,
   notaDePedido,
+  POR_QUE,
+  porQueDe,
   TEXTO_NO_CAMBIA,
   textoDePedido,
   type ChoqueEscrito,
@@ -176,6 +178,7 @@ export function TarjetaMaterial({
             {p.solicitadaPor ? <small>Lo pidió {p.solicitadaPor}</small> : null}
           </p>
         ) : null}
+        <PorQue p={p} />
         {nota ? (
           <p className="mto-nota" data-aviso={nota.aviso || undefined}>
             <Icono nombre={nota.aviso ? "atencion" : "info"} tamano={15} />
@@ -232,6 +235,15 @@ export function TarjetaMaterial({
   );
 }
 
+/** Por qué volvió a «Solicitado» o no se sabe de cuál cirugía es. */
+const PorQue = ({ p }: { p: Parameters<typeof porQueDe>[0] }) =>
+  porQueDe(p).map((x) => (
+    <p key={x} className="mto-nota" data-por-que={x}>
+      <Icono nombre="info" tamano={15} />
+      <span>{POR_QUE[x]}</span>
+    </p>
+  ));
+
 /** «M-000002», siempre en un renglón: el guion lo partía. */
 const Folio = ({ n }: { n: number }) => <span className="whitespace-nowrap">{folioDeVale(n)}</span>;
 
@@ -277,6 +289,7 @@ function Otro({ o, paciente }: { o: OtroPedido; paciente: string }) {
           ) : null}
         </small>
       </p>
+      <PorQue p={o} />
       <VerPedido
         abierto={viendo}
         alCerrar={() => setViendo(false)}

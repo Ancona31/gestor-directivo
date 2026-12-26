@@ -11,6 +11,8 @@ import {
   completarConSistema,
   faltaParaPedir,
   notaDePedido,
+  POR_QUE,
+  porQueDe,
   opcionAMedida,
   opcionDeSistema,
   otraMedida,
@@ -195,6 +197,20 @@ const PEDIDO = pedidoDe({
 describe("el pedido guardado", () => {
   it("dice la opción confirmada", () => {
     expect(textoDePedido(PEDIDO)).toBe("Confirmado · opción 2: DCS");
+  });
+
+  it("dice por qué volvió a «Solicitado» o no se sabe de cuál cirugía es, solo si la base lo dice", () => {
+    const de = (x: object) => porQueDe(pedidoDe(x)).map((c) => POR_QUE[c]);
+    expect(de({})).toEqual([]);
+    expect(de({ estado: "solicitado", reconfirmar: true, dia_antes: "2026-12-27" })).toEqual([]);
+    expect(de({ cambio_de_cirugia: true })).toEqual(["Vuelve a Solicitado: cambió de cirugía."]);
+    expect(de({ sin_hora: true })).toEqual([
+      "Falta la hora de quirófano: no se sabe de cuál cirugía es.",
+    ]);
+    // Ya se operó: solo se ve.
+    expect(de({ cambio_de_cirugia: true, operada: true })).toEqual([]);
+    const [otro] = pedidoDe({ otros: [{ solicitud_id: "m2", cambio_de_cirugia: true }] }).otros;
+    expect(porQueDe(otro)).toEqual(["cambioDeCirugia"]);
   });
 
   it("explica el momento del pedido", () => {

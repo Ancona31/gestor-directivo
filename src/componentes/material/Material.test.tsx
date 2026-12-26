@@ -131,6 +131,21 @@ describe("tarjeta de material", () => {
       "Placa bloqueada",
     );
   });
+  it("el por qué sale en la tarjeta que le toca, también a quien no es jefatura", () => {
+    expect(tarjeta({})).not.toContain("data-por-que");
+    for (const es_jefe of [true, false])
+      expect(tarjeta({ es_jefe, estado: "solicitado", cambio_de_cirugia: true })).toContain(
+        "Vuelve a Solicitado: cambió de cirugía.",
+      );
+    const html = tarjeta({
+      sin_hora: true,
+      otros: [
+        { solicitud_id: "m2", nombre: "Clavo", estado: "solicitado", cambio_de_cirugia: true },
+      ],
+    });
+    expect(html).toMatch(/data-por-que="sinHora".*data-otro-pedido="m2".*"cambioDeCirugia"/);
+    expect(html.match(/data-por-que=/g)).toHaveLength(2);
+  });
   it("cada vale es de su cirugía o de su estancia", () => {
     expect(rutaDelVale({ cirugiaId: "a" })).toBe("/api/material/vale?cirugia=a");
     expect(rutaDelVale({ estanciaId: "b" })).toBe("/api/material/vale?estancia=b");
