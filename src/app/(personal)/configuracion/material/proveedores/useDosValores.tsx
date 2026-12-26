@@ -16,7 +16,7 @@ import type { useCambios } from "../../../jefatura/_componentes/useCambios";
 import { TarjetaDeChoque } from "./TarjetaDeChoque";
 
 /**
- * Lo que solo está o no está: activar o desactivar, quitar o reponer una clave (1364). Lo que se vio es siempre lo
+ * Lo que solo está o no está: activar o desactivar, quitar o reponer una clave (1382). Lo que se vio es siempre lo
  * contrario de lo que se manda. Si se perdió la respuesta, tocar otra vez manda la misma clave: contesta lo mismo, o abre
  * la tarjeta si otra persona lo regresó (con la protección apagada, solo se dice que cambió). `alDejar`: para volver a
  * leer; no hay nada escrito que conservar. `accion` llega con su falla de conexión ya atrapada.

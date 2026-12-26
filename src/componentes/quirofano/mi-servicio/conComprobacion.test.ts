@@ -109,4 +109,16 @@ describe("conComprobacion: no afirma lo que no sabe", () => {
     expect(r).toMatchObject({ ok: false, pista: CAMBIO, codigo: "conflicto" });
     expect(!r.ok && r.mensaje).toContain("Revisa si ya quedó");
   });
+
+  it("otra persona cambió el mismo dato: lo dice tal cual, sin volver a leer", async () => {
+    const choque = {
+      tipo: "cambio" as const,
+      datos: [{ dato: "notas", ahora: "Torre", por: null, en: null }],
+    };
+    const r = await correr(async () => ({ ok: false, mensaje: "x", codigo: "conflicto", choque }), {
+      dudas: new Set(["a"]),
+    });
+    expect(r).toMatchObject({ ok: false, choque });
+    expect(leerSemana).not.toHaveBeenCalled();
+  });
 });

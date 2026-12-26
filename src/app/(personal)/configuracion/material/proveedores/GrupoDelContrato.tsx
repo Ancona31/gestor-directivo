@@ -227,7 +227,7 @@ export function GrupoDelContrato({
     deQuitar.guardado({ claves: grupo.claves.map((k) => k.clave) });
     releer();
   }
-  // Quitarlo se repitió por mala señal y ya estaba otra vez en el contrato (1364).
+  // Quitarlo se repitió por mala señal y ya estaba otra vez en el contrato (1382).
   const volvioElGrupo =
     choqueAlQuitar?.tipo === "cambio" && choqueAlQuitar.datos[0]?.dato === "grupo";
   const nombreDeGrupo = (_: string, de: unknown) =>

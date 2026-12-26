@@ -480,12 +480,19 @@ test("en teléfono, el aviso se ve sin bajar aunque la lista sea más larga que 
   await ana.reload();
   const empresa = ana.getByRole("button", { name: /Ortopédica Ficticia/ });
 
+  /** Sin ficha entrando ni hoja abierta: si una tapa lo tocado, Playwright desplaza la lista para alcanzarlo. */
+  const quieta = async () => {
+    await expect(ana.locator("dialog[open]")).toHaveCount(0);
+    await expect(ana.locator("[data-moviendo]")).toHaveCount(0);
+  };
   /** Hace el cambio y mira que el aviso se vea entero, sin que lo tocado cambie de lugar. */
   const seVe = async (tocado: Locator, texto: string, hacer: () => Promise<void>) => {
+    await quieta();
     const antes = (await tocado.boundingBox())?.y;
     await hacer();
     const aviso = ana.getByRole("alert").filter({ hasText: texto });
     await expect(aviso).toBeInViewport({ ratio: 1 });
+    await quieta();
     expect((await tocado.boundingBox())?.y).toBe(antes);
   };
   const boton = (nombre: string) => ana.getByRole("button", { name: nombre, exact: true }).last();
@@ -496,8 +503,6 @@ test("en teléfono, el aviso se ve sin bajar aunque la lista sea más larga que 
     await ana.getByRole("button", { name: /^Grupo largo/ }).click();
     const opciones = ana.getByRole("button", { name: /^Opciones de/ }).first();
     await expect(opciones).toBeInViewport();
-    // La ficha entra empujando: se mide ya quieta.
-    await ana.waitForTimeout(800);
     const quitar = async () => {
       await opciones.click();
       await boton("Quitar del contrato").click();
@@ -540,7 +545,6 @@ test("en teléfono, el aviso se ve sin bajar aunque la lista sea más larga que 
     await empresa.click();
     const quitar = ana.getByRole("button", { name: /^Quitar la extensión/ });
     await expect(quitar).toBeInViewport();
-    await ana.waitForTimeout(800);
     await cortarRespuesta(ana, id);
     await seVe(quitar, SIN_RESPUESTA, async () => {
       await quitar.click();

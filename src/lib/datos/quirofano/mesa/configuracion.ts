@@ -4,6 +4,8 @@
  * servicios de apoyo nuevos (1180), y los requisitos devolviendo el protocolo recalculado. Funciones
  * `(cliente, datos)` sin Next; quién puede qué lo decide la base con la sesión.
  */
+import type { Json } from "@/tipos/bd";
+import type { Visto } from "@/lib/dominio/guardado";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import type { SalaConfigurada } from "@/lib/dominio/quirofano/mesa/configuracion";
 import type {
@@ -197,19 +199,36 @@ export async function agregarApoyo(
   return { ok: true, avisos: [], id: String((data as { id?: string } | null)?.id ?? "") };
 }
 
+export type DatosRequisito = {
+  vpo?: boolean;
+  vpa?: boolean;
+  labs?: boolean;
+  donadores?: number;
+};
+
 /**
  * Palomitas de una cirugía (VPO/VPA/labs de las pendientes sin Piso; donadores 0–2 de cualquiera).
- * Devuelve el protocolo ya recalculado por la base. Sin versión: cada palomita es independiente y la
- * versión que traen la cola y la ficha es la de la cirugía, no la de sus requisitos.
+ * Devuelve el protocolo ya recalculado por la base. Sin versión: cada palomita es independiente (`visto` es de
+ * lo que se toca) y la versión que traen la cola y la ficha es la de la cirugía, no la de sus requisitos.
  */
 export async function palomearRequisitos(
   cliente: ClienteSupabase,
   d: {
     ref: RefCirugia;
-    datos: { vpo?: boolean; vpa?: boolean; labs?: boolean; donadores?: number };
+    datos: DatosRequisito;
+    /** Cómo se veía cada uno al tocarlo (1362). */
+    visto?: Visto<DatosRequisito>;
+    clave?: string;
   },
 ): Promise<ResultadoMesa<{ protocolo: ProtocoloMesa }>> {
-  if (!esRef(d?.ref) || !d.datos || typeof d.datos !== "object") return DATOS;
+  if (
+    !esRef(d?.ref) ||
+    !d.datos ||
+    typeof d.datos !== "object" ||
+    (d.visto !== undefined && (!d.visto || typeof d.visto !== "object")) ||
+    (d.clave !== undefined && !esId(d.clave))
+  )
+    return DATOS;
   const p: Record<string, unknown> = {};
   for (const k of ["vpo", "vpa", "labs"] as const) {
     if (d.datos[k] !== undefined) {
@@ -226,6 +245,8 @@ export async function palomearRequisitos(
     p_ref_tipo: d.ref.tipo,
     p_ref_id: d.ref.id,
     p_datos: p as never,
+    p_visto: d.visto as Json | undefined,
+    p_clave: d.clave,
   });
   if (error) return fallo(error);
   const protocolo = (data as { protocolo?: ProtocoloMesa } | null)?.protocolo;

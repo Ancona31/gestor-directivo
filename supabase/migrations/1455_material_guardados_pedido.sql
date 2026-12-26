@@ -585,7 +585,7 @@ begin
     end if;
     return (v_ya ->> 'version')::integer;
   end if;
-  -- 1364: encendido, agregar no exige la versión de la fila.
+  -- 1382: encendido, agregar no exige la versión de la fila.
   c := app.contrato_apartado(j, p_contrato, p_version, app.guardados_protegidos('material'));
 $v$],
     [$v$  return v_version;$v$, $v$  perform app.guardado_listo(p_clave, jsonb_build_object('version', v_version));

@@ -5,6 +5,7 @@ import {
   type CapturaCodigos,
   type FaltaCodigo,
 } from "@/lib/dominio/quirofano/codigo-al-programar";
+import type { CodigosDejados } from "@/lib/dominio/quirofano/choque-codigo";
 import {
   buscarDiagnosticoAlProgramarAccion,
   buscarOperacionAlProgramarAccion,
@@ -21,6 +22,8 @@ import { BuscadorProcedimiento } from "./BuscadorProcedimiento";
  */
 export function PedirCodigo({
   falta,
+  dejados = {},
+  ahora = {},
   textoOperacion,
   textoDiagnostico,
   valor,
@@ -28,6 +31,10 @@ export function PedirCodigo({
   alCompletar = false,
 }: {
   falta: FaltaCodigo;
+  /** Lo que otra persona puso mientras tanto y se dejó: se ve en su lugar. */
+  dejados?: CodigosDejados;
+  /** El que otra persona ya puso, si lo escrito aquí sigue sin guardar. */
+  ahora?: CodigosDejados;
   /** Lo que se ve hoy de la operación (el texto de Piso): búsqueda inicial. */
   textoOperacion: string;
   textoDiagnostico: string;
@@ -45,7 +52,9 @@ export function PedirCodigo({
           <div className="qx-grp">
             <div className="qx-set" data-columna="" data-codigo-operacion="">
               <p className="w-full text-pie break-words text-texto-secundario">
-                Todavía no tiene su código CIE-9: elígelo{para}.
+                {ahora.operacion
+                  ? `Ya tiene ${ahora.operacion}. Lo tuyo no se ha guardado.`
+                  : `Todavía no tiene su código CIE-9: elígelo${para}.`}
               </p>
               <div className="w-full min-w-0">
                 <BuscadorProcedimiento
@@ -61,6 +70,8 @@ export function PedirCodigo({
             </div>
           </div>
         </>
+      ) : dejados.operacion ? (
+        <CodigoDejado titulo="Operación" texto={dejados.operacion} />
       ) : null}
       {falta.diagnostico ? (
         <>
@@ -68,7 +79,9 @@ export function PedirCodigo({
           <div className="qx-grp">
             <div className="qx-set" data-columna="" data-codigo-diagnostico="">
               <p className="w-full text-pie break-words text-texto-secundario">
-                Su diagnóstico no tiene código CIE-10: elígelo{para}.
+                {ahora.diagnostico
+                  ? `Ya tiene ${ahora.diagnostico}. Lo tuyo no se ha guardado.`
+                  : `Su diagnóstico no tiene código CIE-10: elígelo${para}.`}
               </p>
               <div className="w-full min-w-0">
                 <BuscadorCie
@@ -84,7 +97,22 @@ export function PedirCodigo({
             </div>
           </div>
         </>
+      ) : dejados.diagnostico ? (
+        <CodigoDejado titulo="Diagnóstico" texto={dejados.diagnostico} />
       ) : null}
     </div>
+  );
+}
+
+function CodigoDejado({ titulo, texto }: { titulo: string; texto: string }) {
+  return (
+    <>
+      <div className="qx-gt">{titulo}</div>
+      <div className="qx-grp">
+        <div className="qx-set" data-codigo-dejado="">
+          <span className="min-w-0 break-words text-texto">{texto}</span>
+        </div>
+      </div>
+    </>
   );
 }
