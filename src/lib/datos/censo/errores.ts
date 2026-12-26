@@ -2,7 +2,7 @@
  * Errores de las operaciones del censo con un código estable para la interfaz. Las funciones
  * de 0042 responden con SQLSTATE y mensaje ya en español:
  *   22023 dato inválido · 42501 sin permiso · P0002 no encontrado · P0001 regla de negocio ·
- *   23505 + hint cama_ocupada · 40001 + hint conflicto_version · 22023 + hint cuota_adjuntos
+ *   23505 + hint cama_ocupada · PT409 + hint conflicto_version · 22023 + hint cuota_adjuntos
  *   (ronda 3: el internamiento llegó al límite de adjuntos) · 42501 + hint solo_residentes (0185:
  *   la entrega la cierran residentes) u otra_guardia (0187: la cierra la guardia que entrega); es
  *   regla, la sesión sigue sirviendo · 42501 + hint sin_nombre (0252: el dispositivo no eligió su

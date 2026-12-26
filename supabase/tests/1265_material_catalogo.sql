@@ -8,7 +8,7 @@
 -- 2. Búsqueda en lenguaje del médico: «tornillo cortical», «cortical 4.5», clave con y sin puntos y
 --    parcial, un error de dedo, sin acentos, por categoría, límites.
 -- 3. Editar nombre corto y otros nombres: solo jefe o suplente; médico y residente 42501; choque de
---    versión (40001); lo de A no cambia lo que ve B; lo igual a fábrica queda nulo; un nombre, una
+--    versión (PT409); lo de A no cambia lo que ve B; lo igual a fábrica queda nulo; un nombre, una
 --    clave.
 -- 4. Equivalencias: par ordenado, veredicto, no consigo misma, no cruza unidades.
 -- 5. Nada se borra.
@@ -349,8 +349,8 @@ begin
   assert (pg_temp.nombres('cortical grande'))[1] = 'Cortical grande';
   assert not ('060.899.1808' = any (pg_temp.claves('fragmentos grandes'))), 'el otro nombre de fábrica quedó fuera';
   -- Choque de versión.
-  assert pg_temp.error_de('select app.fn_editar_clave_material(''060.899.1808'', ''Otro nombre'', null, false, 0)') = '40001';
-  assert pg_temp.error_de('select app.fn_editar_clave_material(''060.899.0305'', ''Otro nombre'', null, false, 3)') = '40001', 'sin fila';
+  assert pg_temp.error_de('select app.fn_editar_clave_material(''060.899.1808'', ''Otro nombre'', null, false, 0)') = 'PT409';
+  assert pg_temp.error_de('select app.fn_editar_clave_material(''060.899.0305'', ''Otro nombre'', null, false, 3)') = 'PT409', 'sin fila';
   -- Sin cambios: la misma versión.
   assert app.fn_editar_clave_material('060.899.1808', 'Cortical grande', array['tornillo 4.5', 'el gordo'], false, 1) = 1;
   -- Volver a lo de fábrica: se guarda nulo.

@@ -41,6 +41,7 @@ type ErrorPrueba = { code?: string; message?: string; hint?: string };
 /** Los SQLSTATE que contesta la base, uno desconocido, sin código y código nulo. */
 const CODIGOS: (string | null | undefined)[] = [
   "42501",
+  "PT409",
   "40001",
   "P0002",
   "22023",
@@ -107,6 +108,7 @@ function falloProgramarAntes(error: { code?: string; message?: string; hint?: st
           : "Solo el jefe del servicio y su suplente programan y mueven cirugías.",
         codigo: "sin_permiso",
       };
+    case "PT409":
     case "40001":
       return {
         ok: false,
@@ -137,6 +139,7 @@ function falloCierreAntes(
   switch (error?.code) {
     case "42501":
       return { ok: false, mensaje: campo === "sin_nombre" ? m : sinPermiso, campo };
+    case "PT409":
     case "40001":
       return { ok: false, mensaje: "Alguien la cambió mientras tanto. Vuelve a cargar.", campo };
     case "P0002":
@@ -155,6 +158,7 @@ function falloColegiadaAntes(error: { code?: string; message?: string } | null) 
   switch (error?.code) {
     case "42501":
       return { ok: false, error: "Solo el moderador de la colegiada.", codigo: "sin_permiso" };
+    case "PT409":
     case "40001":
       return {
         ok: false,
@@ -181,6 +185,7 @@ function falloConfiguracionAntes(error: { code?: string; message?: string } | nu
         error: "Solo el jefe del servicio y su suplente configuran el quirófano.",
         codigo: "sin_permiso",
       };
+    case "PT409":
     case "40001":
       return {
         ok: false,
@@ -207,6 +212,7 @@ function falloTableroAntes(error: { code?: string; message?: string; hint?: stri
   switch (error?.code) {
     case "42501":
       return { ok: false, mensaje: conPunto, codigo: "sin_permiso", pista };
+    case "PT409":
     case "40001":
       return {
         ok: false,
@@ -230,6 +236,7 @@ function falloPersonasAntes(error: { code?: string; message?: string } | null) {
   switch (error?.code) {
     case "42501":
       return { ok: false, error: SIN_MODERADOR };
+    case "PT409":
     case "40001":
       return {
         ok: false,
@@ -253,7 +260,8 @@ function falloPersonasAntes(error: { code?: string; message?: string } | null) {
 function mensajeFestivosAntes(error: { code?: string; message?: string } | null): string {
   if (!error) return NO_SE_PUDO;
   if (error.code === "42501") return "Solo el jefe del servicio anfitrión o su suplente.";
-  if (error.code === "40001") return "Alguien más lo cambió. Vuelve a cargar.";
+  if (error.code === "PT409" || error.code === "40001")
+    return "Alguien más lo cambió. Vuelve a cargar.";
   if (error.code === "P0002") return "Ese cambio ya no está. Vuelve a cargar.";
   if (error.code === "22023") return "Revisa la fecha y el nombre.";
   return NO_SE_PUDO;
@@ -274,7 +282,8 @@ function mensajeExternaAntes(
   if (error.code === "42501")
     return { error: "Solo los médicos de base y la jefatura mandan pacientes de la consulta." };
   if (error.code === "P0002") return { error: "Esa solicitud ya no está. Vuelve a cargar." };
-  if (error.code === "40001") return { error: "Alguien más lo cambió. Vuelve a cargar." };
+  if (error.code === "PT409" || error.code === "40001")
+    return { error: "Alguien más lo cambió. Vuelve a cargar." };
   if ((error.code === "22023" || error.code === "P0001") && error.message) {
     if (error.hint === "protocolo") {
       const cuerpo = error.message.replace(/^Todavía no se puede enviar\.\s*/, "");

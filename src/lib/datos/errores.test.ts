@@ -42,6 +42,12 @@ const CASOS: { caso: string; error: ErrorDeBase & { message: string }; codigo: C
   },
   { caso: "P0002", error: { code: "P0002", message: "No existe" }, codigo: "no_encontrado" },
   { caso: "P0001", error: { code: "P0001", message: "Regla" }, codigo: "regla" },
+  { caso: "PT409", error: { code: "PT409", message: "cambió" }, codigo: "conflicto_version" },
+  {
+    caso: "PT409 gana a cuota_adjuntos",
+    error: { code: "PT409", message: "Cambió", hint: "cuota_adjuntos" },
+    codigo: "conflicto_version",
+  },
   { caso: "40001", error: { code: "40001", message: "cambió" }, codigo: "conflicto_version" },
   { caso: "23505 sin pista", error: { code: "23505", message: "duplicada" }, codigo: "repetido" },
   { caso: "23P01", error: { code: "23P01", message: "traslape" }, codigo: "traslape" },
@@ -130,7 +136,7 @@ function errorCensoAntes(error: {
   const codigo: CodigoErrorCenso =
     error.hint === "cama_ocupada"
       ? "cama_ocupada"
-      : error.hint === "conflicto_version" || code === "40001"
+      : error.hint === "conflicto_version" || code === "PT409" || code === "40001"
         ? "conflicto_version"
         : error.hint === "cuota_adjuntos"
           ? "cuota_adjuntos"
@@ -178,6 +184,7 @@ describe("clasificarError (pieza común)", () => {
 
   it("codigoDeSqlstate no mira la pista", () => {
     expect(codigoDeSqlstate("42501")).toBe("sin_permiso");
+    expect(codigoDeSqlstate("PT409")).toBe("conflicto_version");
     expect(codigoDeSqlstate("40001")).toBe("conflicto_version");
     expect(codigoDeSqlstate("23505")).toBe("repetido");
     expect(codigoDeSqlstate("22023")).toBe("dato_invalido");

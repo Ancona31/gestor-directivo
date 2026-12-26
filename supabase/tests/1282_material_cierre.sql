@@ -305,7 +305,7 @@ begin
   n := (select count(*) from public.contrato_claves where contrato_id = orto);
   -- Versión vieja: nada.
   assert pg_temp.pista_de(format('select app.fn_activar_contrato_material(%L, false, %s)', orto, pg_temp.version_contrato(orto) + 5))
-       = '40001:conflicto_version';
+       = 'PT409:conflicto_version';
   ver := app.fn_activar_contrato_material(orto, false, pg_temp.version_contrato(orto));
   assert ver = pg_temp.version_contrato(orto);
   v := pg_temp.nuevos(a);
@@ -387,7 +387,7 @@ declare
   v text[];
 begin
   assert pg_temp.pista_de(format('select app.fn_quitar_clave_contrato(%L, %s)', k.id, pg_temp.version_contrato(orto) + 9))
-       = '40001:conflicto_version';
+       = 'PT409:conflicto_version';
   ver := app.fn_quitar_clave_contrato(k.id, pg_temp.version_contrato(orto));
   assert ver = pg_temp.version_contrato(orto);
   v := pg_temp.nuevos(a);
@@ -427,7 +427,7 @@ begin
                                            pg_temp.version_contrato(pg_temp.contrato(a, 'LP-OST-1332-001')));
   perform pg_temp.nuevos(a);
   assert pg_temp.pista_de(format('select app.fn_activar_empresa_proveedora(%L, false, %s)', e, pg_temp.version_empresa(e) + 1))
-       = '40001:conflicto_version';
+       = 'PT409:conflicto_version';
   ver := app.fn_activar_empresa_proveedora(e, false, pg_temp.version_empresa(e));
   assert not (select activo from app.empresas_proveedoras() where id = e);
   assert pg_temp.nuevos(a) = '{}', 'desactivar al proveedor no cambia quién trae nada';
@@ -468,7 +468,7 @@ begin
   -- Uno nuevo no lo puede agregar.
   assert pg_temp.error_de(format($q$select app.fn_guardar_sistema_material(null, 'Nuevo 1332', 'mano', null,
       '[{"tipo":"pieza","clave":"060.725.1642"},{"tipo":"juego","juego_id":"%s"}]', '{}', 0)$q$, j)) = '22023';
-  assert pg_temp.error_de(format('select app.fn_activar_juego_material(%L, true, %s)', j, ver + 3)) = '40001';
+  assert pg_temp.error_de(format('select app.fn_activar_juego_material(%L, true, %s)', j, ver + 3)) = 'PT409';
 end $$;
 -- El médico: el juego ya no se le ofrece, pero el sistema lo sigue trayendo.
 select pg_temp.como(pg_temp.u('d4'));

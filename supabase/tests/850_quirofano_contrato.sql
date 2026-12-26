@@ -313,7 +313,7 @@ begin
   assert c.id = pg_temp.u('11') and c.servicio_id = pg_temp.u('b3');
   assert pg_temp.error_de(format('select app.cirugia_tomar(%L)', pg_temp.u('12'))) = 'P0002';
   assert pg_temp.error_de(format('select app.cirugia_tomar(%L)', pg_temp.u('13'))) = 'P0002', 'la vecina no';
-  assert pg_temp.error_de(format('select app.cirugia_tomar(%L, 99)', pg_temp.u('11'))) = '40001', 'versión';
+  assert pg_temp.error_de(format('select app.cirugia_tomar(%L, 99)', pg_temp.u('11'))) = 'PT409', 'versión';
   assert (app.cirugia_tomar(pg_temp.u('11'), 1)).id = pg_temp.u('11');
   -- El residente en su equipo: las de su servicio.
   perform pg_temp.como(pg_temp.u('d6'));

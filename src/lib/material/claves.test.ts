@@ -112,7 +112,7 @@ describe("categorías y textos", () => {
 
   it("traduce los errores de la base a mensajes llanos", () => {
     expect(mensajeDeErrorMaterial({ code: "42501" })).toContain("jefe del servicio");
-    expect(mensajeDeErrorMaterial({ code: "40001" })).toContain("al mismo tiempo");
+    expect(mensajeDeErrorMaterial({ code: "PT409" })).toContain("al mismo tiempo");
     expect(
       mensajeDeErrorMaterial({
         code: "22023",

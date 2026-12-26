@@ -456,7 +456,7 @@ begin
   -- La versión 2: marcada, con lo quitado; la 1 se reimprime igual.
   r := app.fn_mesa_version_oficial(pg_temp.d(1), 1);
   assert r ->> 'version' = '2' and (r ->> 'nueva')::boolean;
-  assert pg_temp.error_de(format('select app.fn_mesa_version_oficial(%L, 1)', pg_temp.d(1))) = '40001: Otro moderador ya sacó la versión 2';
+  assert pg_temp.error_de(format('select app.fn_mesa_version_oficial(%L, 1)', pg_temp.d(1))) = 'PT409: Otro moderador ya sacó la versión 2';
   r := pg_temp.papel(1);
   assert (r ->> 'cambios')::integer = 4 and jsonb_array_length(r -> 'filas') = 4, r::text;
   assert pg_temp.fila(r -> 'filas', 'Paciente p1') -> 'marca' ->> 'tipo' = 'cambio';

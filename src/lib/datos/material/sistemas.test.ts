@@ -65,7 +65,7 @@ describe("guardar un sistema", () => {
   });
 
   it("un choque de versión además recarga lo vigente", async () => {
-    const { cliente } = clienteDe({ fn_guardar_sistema_material: { error: { code: "40001" } } });
+    const { cliente } = clienteDe({ fn_guardar_sistema_material: { error: { code: "PT409" } } });
     const r = await guardarSistema(
       cliente,
       ID,

@@ -9,7 +9,7 @@
 -- 3. Exclusividad: grupo o clave de otro proveedor → 22023 (exclusividad); «Pasarlo a este
 --    proveedor» lo corta desde el inicio del contrato nuevo; quién trae cada clave en cada fecha.
 -- 4. Precios, mover, quitar grupo, editar proveedor y contrato (choque de vigencia), extensiones,
---    versiones (40001).
+--    versiones (PT409).
 -- 5. Extensión: un contrato vencido sin contrato nuevo sigue solo; cede la clave a quien la tome.
 -- 6. Reparto de un sistema entre proveedores; personas con acceso (solo lectura).
 -- 7. La vecina B: no ve ni toca nada de A; lo suyo no choca con A.
@@ -371,7 +371,7 @@ declare
 begin
   -- Precio unitario sin IVA: $1.00 vale; negativo no; versión de la fila.
   assert pg_temp.error_de(format('select app.fn_poner_precio_contrato(%L, -1, %s)', k.id, k.version)) = '22023';
-  assert pg_temp.error_de(format('select app.fn_poner_precio_contrato(%L, 10, %s)', k.id, k.version + 5)) = '40001';
+  assert pg_temp.error_de(format('select app.fn_poner_precio_contrato(%L, 10, %s)', k.id, k.version + 5)) = 'PT409';
   v := app.fn_poner_precio_contrato(k.id, 1180.004, k.version);
   assert (pg_temp.fila(ip, '060.725.1642')).precio_unitario = 1180.00 and v = k.version + 1;
   assert app.fn_poner_precio_contrato(k.id, 1180, v) = v, 'sin cambios, misma versión';
@@ -384,7 +384,7 @@ begin
     pg_temp.version_contrato(ip));
   assert (pg_temp.fila(ip, '060.725.1873')).precio_unitario is null;
   assert (pg_temp.fila(ip, '060.725.1642')).precio_unitario = 1180, 'la que ya estaba conserva su precio';
-  assert pg_temp.error_de(format($q$select app.fn_agregar_grupos_contrato(%L, '[{"nombre":"Grupo X","claves":[]}]', %s)$q$, ip, v - 1)) = '40001';
+  assert pg_temp.error_de(format($q$select app.fn_agregar_grupos_contrato(%L, '[{"nombre":"Grupo X","claves":[]}]', %s)$q$, ip, v - 1)) = 'PT409';
   assert pg_temp.error_de(format($q$select app.fn_agregar_grupos_contrato(%L, '[]', %s)$q$, ip, v)) = '22023';
 
   -- Grupo nuevo y mover una pieza a él.
@@ -409,7 +409,7 @@ begin
   -- Editar proveedor (nombre, contacto) con versión.
   x := (select id from app.empresas_proveedoras() where nombre = 'Implantes Ficticios');
   assert pg_temp.error_de(format($q$select app.fn_guardar_empresa_proveedora(%L, 'Ortomédica ficticia', null, null, null, 1)$q$, x)) = '22023';
-  assert pg_temp.error_de(format($q$select app.fn_guardar_empresa_proveedora(%L, 'Implantes', null, null, null, 9)$q$, x)) = '40001';
+  assert pg_temp.error_de(format($q$select app.fn_guardar_empresa_proveedora(%L, 'Implantes', null, null, null, 9)$q$, x)) = 'PT409';
   assert app.fn_guardar_empresa_proveedora(x, 'Implantes Ficticios del Sur', 'Luis Prueba', null, null, 1) = 2;
 
   -- Editar contrato: ampliar la vigencia hacia atrás chocaría con el de antes (que aún trae Grupo 6
@@ -431,7 +431,7 @@ begin
             (select id from app.empresas_proveedoras() where nombre = 'Ortomédica Ficticia'))) = 1;
   assert pg_temp.error_de(format('select app.fn_anotar_extension_contrato(%L, %L, 0, null)', a, pg_temp.h(101))) = '22023';
   assert pg_temp.error_de(format('select app.fn_anotar_extension_contrato(%L, %L, null, null)', a, pg_temp.h(-200))) = '22023';
-  assert pg_temp.error_de(format('select app.fn_anular_extension_contrato(%L, 9)', x)) = '40001';
+  assert pg_temp.error_de(format('select app.fn_anular_extension_contrato(%L, 9)', x)) = 'PT409';
   perform app.fn_anular_extension_contrato(x, 1);
   assert (select count(*) from public.contrato_extensiones where id = x and not activo) = 1;
 end $$;

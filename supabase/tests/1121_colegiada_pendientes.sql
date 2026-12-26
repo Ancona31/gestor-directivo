@@ -256,7 +256,7 @@ begin
   assert (pg_temp.pend(pg_temp.k('p2'))).anotada_por = pg_temp.u('ca'), 'no cambia quién la anotó';
   -- Versión vieja: conflicto.
   assert pg_temp.error_de(format('select app.fn_editar_pendiente(%L, %L, 1)', pg_temp.k('p2'),
-           pg_temp.corta('Paciente Dos', 75))) like '40001:%';
+           pg_temp.corta('Paciente Dos', 75))) like 'PT409:%';
   -- Cirugía general no las ve ni las toca.
   perform pg_temp.como(pg_temp.u('d3'));
   r := app.colegiada_mis_pendientes();

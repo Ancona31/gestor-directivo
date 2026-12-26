@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { Icono } from "@/componentes/ui";
-import type { QuienTrae } from "@/lib/datos/material/pedido";
 import {
   agregarPieza,
   ajustada,
@@ -24,13 +23,11 @@ export function EditorOpcion({
   opcion,
   alCambiar,
   piezas,
-  quienTrae,
   alGuardarSistema,
 }: {
   opcion: OpcionBorrador;
   alCambiar: (o: OpcionBorrador) => void;
   piezas: FuentesDePedir["piezas"];
-  quienTrae: QuienTrae | null;
   /** «Guardar como sistema» (solo jefatura). */
   alGuardarSistema?: () => void;
 }) {
@@ -46,10 +43,6 @@ export function EditorOpcion({
       key={p.uid}
       p={p}
       activa={activa === p.uid}
-      sinContrato={
-        quienTrae !== null &&
-        (p.clave ? [p.clave] : p.claves.map((c) => c.clave)).every((c) => !quienTrae.claves[c])
-      }
       alActivar={() => setActiva(p.uid)}
       alCambiar={(c) => alCambiar(cambiarPieza(opcion, p.uid, c))}
       alOtra={() => {
@@ -105,14 +98,12 @@ export function EditorOpcion({
 function Pieza({
   p,
   activa,
-  sinContrato,
   alActivar,
   alCambiar,
   alOtra,
 }: {
   p: PiezaBorrador;
   activa: boolean;
-  sinContrato: boolean;
   alActivar: () => void;
   alCambiar: (c: Partial<Pick<PiezaBorrador, "puesta" | "cantidad" | "complemento">>) => void;
   alOtra: () => void;
@@ -141,10 +132,7 @@ function Pieza({
         </i>
         <span className="mto-cr">
           <b>{p.nombre}</b>
-          <small>
-            {p.tipo === "juego" ? "Juego completo, todas las medidas" : p.clave}
-            {sinContrato ? " · sin contrato" : ""}
-          </small>
+          <small>{p.tipo === "juego" ? "Juego completo, todas las medidas" : p.clave}</small>
         </span>
       </button>
       {p.tipo === "juego" && p.puesta && p.claves.length ? (

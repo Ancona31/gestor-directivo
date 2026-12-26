@@ -37,7 +37,7 @@ describe("casos de uso de configuración y festivos (sin Next)", () => {
   });
 
   it("traducen el error de la base", async () => {
-    rpc.mockResolvedValueOnce({ data: null, error: { code: "40001", message: "x" } });
+    rpc.mockResolvedValueOnce({ data: null, error: { code: "PT409", message: "x" } });
     expect(await quitarServicioHospital(cliente, ID)).toEqual({
       ok: false,
       error: "Alguien cambió esto mientras lo editabas. Vuelve a cargar.",
