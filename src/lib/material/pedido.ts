@@ -124,16 +124,16 @@ export interface PedidoMaterial {
   /** Cambió de hora, turno o sala el mismo día. */
   cambioDeHora: boolean;
   sinConfirmar: boolean;
-  /** Su cirugía es hoy (o todavía sin día); false si es otro día. Solo cuenta con `sinConfirmar` (1343). */
+  /** Su cirugía es hoy (o todavía sin día); false si es otro día. Solo cuenta con `sinConfirmar` (1344). */
   paraHoy: boolean;
   reconfirmar: boolean;
   masDeUnMes: boolean;
-  /** Se borró sola la confirmación a mano, y nadie ha vuelto a confirmar: pasó a la siguiente cirugía o cambió su día (1346). */
+  /** Se borró sola la confirmación a mano, y nadie ha vuelto a confirmar: pasó a la siguiente cirugía o cambió su día (1455). */
   vuelvePor: "cirugia" | "fecha" | null;
-  /** Urgencia sin hora de quirófano con otro material agregado: puede ser de ella o de la siguiente (1346). */
+  /** Urgencia sin hora de quirófano con otro material agregado: puede ser de ella o de la siguiente (1455). */
   sinHora: boolean;
   opciones: OpcionPedida[];
-  /** Los demás pedidos vivos del paciente, para otra cirugía (1343). Solo se ven. */
+  /** Los demás pedidos vivos del paciente, para otra cirugía (1344). Solo se ven. */
   otros: OtroPedido[];
 }
 
@@ -169,7 +169,7 @@ const ESTADOS: readonly EstadoPedido[] = [
   "no_requiere",
   "sin_contestar",
 ];
-/** Lo que la ficha dice de «¿Requiere material?»: lo que se manda como visto al contestar (1340). */
+/** Lo que la ficha dice de «¿Requiere material?»: lo que se manda como visto al contestar (1341). */
 export const requiereSegun = (estado: EstadoPedido): boolean | null =>
   estado === "sin_contestar" ? null : estado !== "no_requiere";
 export const estadoDe = (v: unknown): EstadoPedido =>
@@ -309,7 +309,7 @@ export function notaDePedido(p: PedidoMaterial): { texto: string; aviso: boolean
   return null;
 }
 
-/** Por qué está así el pedido, en pocas palabras. Lo decide la base (1346). */
+/** Por qué está así el pedido, en pocas palabras. Lo decide la base (1455). */
 export function porQueDe(
   p: Pick<PedidoMaterial, "vuelvePor" | "dia" | "diaAntes"> &
     Partial<Pick<PedidoMaterial, "sinHora" | "operada">>,
@@ -816,7 +816,7 @@ export function pedidosQueCambianDe(v: unknown): PedidoQueCambia[] {
   }));
 }
 
-// ── Dos personas a la vez (1346) ─────────────────────────────────────────────────────────────────
+// ── Dos personas a la vez (1455) ─────────────────────────────────────────────────────────────────
 /** El pedido como se veía al abrirlo. Una opción no cambia por dentro: basta su id. */
 export interface PedidoVisto {
   opciones: { id: string }[];

@@ -310,7 +310,7 @@ export function cargaDeUsado(b: BorradorUsado) {
 }
 export type CargaUsado = ReturnType<typeof cargaDeUsado>;
 
-// ── Dos personas a la vez (1346) ─────────────────────────────────────────────────────────────────
+// ── Dos personas a la vez (1455) ─────────────────────────────────────────────────────────────────
 /** Lo anotado al abrir: la opción, «No se usó» (null: nada todavía) y cada pieza por su clave y medida. */
 export type UsadoVisto = Record<string, unknown> & {
   opcion: string | null;

@@ -99,7 +99,7 @@ export interface EquivalenciaGuardada {
 
 /**
  * Nombre corto y otros nombres del servicio para una clave: solo cambia lo que se tocó, y los otros nombres
- * se suman (1345). Devuelve la ficha nueva y lo que reemplazó.
+ * se suman (1450). Devuelve la ficha nueva y lo que reemplazó.
  */
 export async function guardarClave(
   cliente: ClienteSupabase,

@@ -79,7 +79,7 @@ async function ficha(cliente: ClienteSupabase, id: string): Promise<Resultado<Fi
 /**
  * Liga una cuenta de proveedor (ya dada de alta en Accesos) con esta empresa, o la quita: de ahí sale
  * qué ve en su página. Es la `referencia` de Acceso, que solo la jefatura cambia y solo en personas de
- * su servicio; no toca su nombre, su PIN ni sus equipos. app.fn_ligar_proveedor_material (1344) revisa
+ * su servicio; no toca su nombre, su PIN ni sus equipos. app.fn_ligar_proveedor_material (1445) revisa
  * que siga ligada a la empresa que se vio y se lo pide a la función de Acceso.
  */
 export async function ligarPersona(
@@ -268,7 +268,7 @@ function datosDeContrato(
 /**
  * El embudo completo, todo o nada: proveedor nuevo (empresaId null) o uno que ya existe, su
  * contrato y los grupos a mano. Devuelve la ficha del proveedor como quedó. `clave`: una por intento;
- * repetirlo por mala señal no lo agrega dos veces (1346).
+ * repetirlo por mala señal no lo agrega dos veces (1455).
  */
 export async function agregarContrato(
   cliente: ClienteSupabase,
@@ -310,7 +310,7 @@ export async function ensayarContrato(
   return lectura({ ok: true, valor: r.pedidos });
 }
 
-/** Nombre y contacto del proveedor. La base guarda solo lo que cambió respecto a lo visto (1344). */
+/** Nombre y contacto del proveedor. La base guarda solo lo que cambió respecto a lo visto (1445). */
 export async function guardarEmpresa(
   cliente: ClienteSupabase,
   id: unknown,
@@ -499,7 +499,7 @@ export async function ponerPrecio(
 
 /**
  * Anotar una extensión (desde, dinero autorizado sin IVA, nota). `clave`: la de useVisto; repetirla por
- * mala señal no suma el dinero dos veces (1344).
+ * mala señal no suma el dinero dos veces (1445).
  */
 export async function anotarExtension(
   cliente: ClienteSupabase,

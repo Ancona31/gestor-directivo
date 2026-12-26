@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Guardados de Material cuando dos personas cambian lo mismo: respuesta sí o no, pedido, respuesta del proveedor, material
 # usado, claves, empresas, sistemas, juegos, precios y contratos. Incluye reintentos y rechazos de más. En empresas y
-# contratos (1344) también: quién y cuándo, el hospital vecino y lo mismo con el interruptor apagado.
+# contratos (1445) también: quién y cuándo, el hospital vecino y lo mismo con el interruptor apagado.
 # Uso: BD_LOCAL=<base> supabase/tests/guardados_material.sh   (la base ya con migraciones)
 # Ana y Beto son residentes; hay dos cuentas de jefatura y dos personas de la misma empresa. Cada guardado es otra
 # conexión, como `authenticated` y con los argumentos que manda la pantalla. Dos unidades propias de ids al azar, que se borran
@@ -188,17 +188,37 @@ a_la_vez "$ANA" "$(contesta true null)" "$BETO" "$(contesta true null)"
 caso los-dos-si "Los dos contestan sí: nace el pendiente dos veces" "$([[ "$(abiertos)" == 1 ]] && queda "requiere_material")"
 nuevo
 CLAVE="$(llave)"
-guarda "$ANA" "$(contesta true null "'$CLAVE'")" >/dev/null
+PRIMERA_VEZ="$(guarda "$ANA" "$(contesta true null "'$CLAVE'")")"
+OTRA_VEZ="$(guarda "$ANA" "$(contesta true null "'$CLAVE'")")"
+caso respuesta-repetida "Ana repite su sí por mala señal, sin cambios de nadie: no contesta lo mismo, o nace otro pendiente" \
+  "$([[ -n "$PRIMERA_VEZ" && "$PRIMERA_VEZ" == "$OTRA_VEZ" && "$(abiertos)" == 1 ]] && queda "requiere_material")"
 guarda "$BETO" "$(contesta false true)" >/dev/null
-guarda "$ANA" "$(contesta true null "'$CLAVE'")" >/dev/null
-caso respuesta-reintento "Ana repite su sí por mala señal, después del no de Beto: vuelve a sí" \
-  "$([[ "$(abiertos)" == 0 ]] && queda "not requiere_material")"
-CLAVE="$(llave)"
+intenta "$ANA" "$(contesta true null "'$CLAVE'")"
+caso respuesta-reintento "Ana repite su sí por mala señal, después del no de Beto: vuelve a sí, o se le dice que se guardó" \
+  "$([[ "$(ultimo)" == *PT409*'Beto Ficticio'*'"ahora": false'*dato_cambio* && "$(abiertos)" == 0 ]] && queda "not requiere_material")"
+caso respuesta-otro-visto "La misma clave con otro visto pasa como repetida" \
+  "$(intenta "$ANA" "$(contesta true false "'$CLAVE'")"; [[ "$(ultimo)" == *clave_usada* ]] && queda "not requiere_material")"
+guarda "$ANA" "$(contesta true false "'$(llave)'")" >/dev/null
+caso respuesta-tras-choque "Ana ya vio el no y pone lo suyo: no se guarda" "$([[ "$(abiertos)" == 1 ]] && queda "requiere_material")"
 nuevo
-guarda "$ANA" "$(no_requiere null "'$CLAVE'")" >/dev/null
-guarda "$BETO" "$(contesta true false)" >/dev/null
-guarda "$ANA" "$(no_requiere null "'$CLAVE'")" >/dev/null
-caso no-requiere-reintento "Ana repite «No requiere» por mala señal, después del sí de Beto: vuelve a no" "$(queda "requiere_material")"
+CLAVE="$(llave)"
+guarda "$ANA" "$(contesta false null "'$CLAVE'")" >/dev/null
+guarda "$ANA" "$(contesta false null "'$CLAVE'")" >/dev/null
+guarda "$BETO" "app.fn_crear_pendiente('$E', 'material_osteosintesis', 'Placa de prueba', '{\"escrito\": true}', gen_random_uuid())" >/dev/null
+intenta "$ANA" "$(contesta false null "'$CLAVE'")"
+caso no-reintento "Ana repite su no por mala señal, después del pendiente de Beto: se le dice que se guardó" \
+  "$([[ "$(ultimo)" == *PT409*'Beto Ficticio'*dato_cambio* && "$(abiertos)" == 1 ]] && echo t)"
+for i in no-requiere contestar-no; do
+  nuevo
+  CLAVE="$(llave)"
+  repite() { if [[ $i == no-requiere ]]; then no_requiere null "'$CLAVE'"; else contesta false null "'$CLAVE'"; fi; }
+  PRIMERA_VEZ="$(guarda "$ANA" "$(repite)")"
+  OTRA_VEZ="$(guarda "$ANA" "$(repite)")"
+  guarda "$BETO" "$(contesta true false)" >/dev/null
+  intenta "$ANA" "$(repite)"
+  caso "$i-reintento" "Ana repite su «No» por mala señal, después del sí de Beto: vuelve a no, o se le dice que se guardó" \
+    "$([[ "$PRIMERA_VEZ" == "$OTRA_VEZ" && "$(ultimo)" == *PT409*'Beto Ficticio'*'"ahora": true'*dato_cambio* && "$(abiertos)" == 1 ]] && queda "requiere_material")"
+done
 nuevo
 a_la_vez "$ANA" "$(pedir "$K1")" "$BETO" "$(contesta false null)"
 intenta "$BETO" "$(contesta false true)"
@@ -298,11 +318,15 @@ caso respuesta-y-nota "Una cambia la nota; su compañero, una pieza: se borra la
   "$([[ "$(respuestas)" == "$K1:confirmada:Llega el lunes $K2:sin_existencia:Llega el lunes" ]] && echo t)"
 VE="$(lo_que_ve)"
 CLAVE="$(llave)"
-guarda "$PROV_1" "$(responder "$P1,$P2" "" "'Llega el lunes'" "$VE" "'$CLAVE'")" >/dev/null
+PRIMERA_VEZ="$(guarda "$PROV_1" "$(responder "$P1,$P2" "" "'Llega el lunes'" "$VE" "'$CLAVE'")")"
+V="$(version_de solicitudes_material "$SOLICITUD")"
+OTRA_VEZ="$(guarda "$PROV_1" "$(responder "$P1,$P2" "" "'Llega el lunes'" "$VE" "'$CLAVE'")")"
+caso proveedor-repetida "Una repite su respuesta por mala señal, sin cambios de nadie: no contesta lo mismo, o se escribe otra vez" \
+  "$([[ -n "$PRIMERA_VEZ" && "$PRIMERA_VEZ" == "$OTRA_VEZ" && "$(version_de solicitudes_material "$SOLICITUD")" == "$V" ]] && echo t)"
 guarda "$PROV_2" "$(responder "$P1" "$P2" "'Llega el lunes'" "$(lo_que_ve)")" >/dev/null
-guarda "$PROV_1" "$(responder "$P1,$P2" "" "'Llega el lunes'" "$VE" "'$CLAVE'")" >/dev/null
-caso proveedor-reintento "Una repite su respuesta por mala señal, después de su compañero: la pisa" \
-  "$([[ "$(respuestas)" == "$K1:confirmada:Llega el lunes $K2:sin_existencia:Llega el lunes" ]] && echo t)"
+intenta "$PROV_1" "$(responder "$P1,$P2" "" "'Llega el lunes'" "$VE" "'$CLAVE'")"
+caso proveedor-reintento "Una repite su respuesta por mala señal, después de su compañero: la pisa, o se le dice que se guardó" \
+  "$([[ "$(ultimo)" == *PT409*'Proveedor Dos'*"$P2"*'"ahora": "sin_existencia"'*dato_cambio* && "$(respuestas)" == "$K1:confirmada:Llega el lunes $K2:sin_existencia:Llega el lunes" ]] && echo t)"
 V="$(version_de solicitudes_material "$SOLICITUD")"
 guarda "$PROV_2" "$(responder "$P1" "$P2" "'Llega el lunes'" "$VE")" >/dev/null
 caso respuesta-igual "Repetir lo que ya está cambia la versión del pedido" "$([[ "$(version_de solicitudes_material "$SOLICITUD")" == "$V" ]] && echo t)"
@@ -313,7 +337,20 @@ con_fecha "$K1" 720
 PIEZA="$(clave_pedida)"
 VE="$(lo_que_ve)"
 guarda "$PROV_1" "$(responder "$PIEZA" "" null "$VE")" >/dev/null
+CLAVE="$(llave)"
+guarda "$PROV_1" "$(responder "$PIEZA" "" "'Llega temprano'" "$(lo_que_ve)" "'$CLAVE'")" >/dev/null
+VE_ANTES="'{\"$PIEZA\": \"confirmada\", \"nota\": null}'"
+guarda "$PROV_2" "$(responder "$PIEZA" "" "'Llega tarde'" "$(lo_que_ve)")" >/dev/null
+intenta "$PROV_1" "$(responder "$PIEZA" "" "'Llega temprano'" "$VE_ANTES" "'$CLAVE'")"
+caso proveedor-reintento-nota "Una repite su nota por mala señal, después de la de su compañero: se le dice que se guardó" \
+  "$([[ "$(ultimo)" == *PT409*'Proveedor Dos'*'"ahora": "Llega tarde"'*dato_cambio* && "$(respuestas)" == "$K1:confirmada:Llega tarde" ]] && echo t)"
+CLAVE="$(llave)"
+VE="$(lo_que_ve)"
+guarda "$PROV_1" "$(responder "" "$PIEZA" null "$VE" "'$CLAVE'")" >/dev/null
 q -c "select app.material_reconfirmar('$SOLICITUD', '$SERVICIO')" >/dev/null
+intenta "$PROV_1" "$(responder "" "$PIEZA" null "$VE" "'$CLAVE'")"
+caso proveedor-reintento-otra-vez "Se volvió a pedir la confirmación y se repite la respuesta de antes: se le dice que se guardó" \
+  "$([[ "$(ultimo)" == *conflicto_version* && "$(respuestas)" == "$K1:pendiente:" ]] && echo t)"
 VE_ANTES="'{\"$PIEZA\": \"confirmada\", \"nota\": null}'"
 intenta "$PROV_2" "$(responder "$PIEZA" "" null "$VE_ANTES")"
 caso confirmar-otra-vez "Se volvió a pedir la confirmación; con la pantalla de antes se da por confirmado" \
@@ -364,7 +401,7 @@ intenta "$JEFA" "$(marcar pendiente)"
 caso apagado-marca "Apagado, manda la versión, como antes de la fase 1" "$([[ "$(ultimo)" == *conflicto_version* && "$(mano)" == confirmada ]] && echo t)"
 interruptor true
 
-# 1343: lo elegido desde una cirugía es de ella. Ni un choque, ni quien lo cambia después desde la ficha, ni la marca a mano se lo quitan.
+# 1344: lo elegido desde una cirugía es de ella. Ni un choque, ni quien lo cambia después desde la ficha, ni la marca a mano se lo quitan.
 desde() { echo "app.fn_pedir_material('$CIRUGIA', null, '[{\"renglones\": [{\"tipo\": \"pieza\", \"clave\": \"$1\"}]}]', null, null, null, $2)"; } # clave visto
 de_su_cirugia() { si "select elegida_en_cirugia = '$CIRUGIA' and cirugia_id = '$CIRUGIA' from public.solicitudes_material where id = '$SOLICITUD'"; }
 DE_ANTES=("$E" "$CIRUGIA" "$SOLICITUD")
@@ -592,8 +629,8 @@ REPETIDO="$(precio 260 250 "'$CLAVE'")"
 guarda "$JEFE" "$REPETIDO" >/dev/null
 guarda "$JEFA" "$(precio 270 260)" >/dev/null
 intenta "$JEFE" "$REPETIDO"
-caso precio-reintento "El jefe repite su 260 por mala señal cuando la jefa ya puso 270: vuelve a 260" \
-  "$([[ "$(precio_de)" == 270.00 ]] && echo t)"
+caso precio-reintento "El jefe repite su 260 por mala señal cuando la jefa ya puso 270: vuelve a 260, o se le dice que se guardó" \
+  "$([[ "$(precio_de)" == 270.00 && "$(ultimo)" == *PT409*'"ahora": 270'*dato_cambio* ]] && echo t)"
 RENGLON="$(renglon "$K4")"
 GRUPO="$(uno "id from public.contrato_grupos where contrato_id = '$SEGUNDA' and nombre = 'Grupo dos'")"
 ORIGEN="$(uno "grupo_id from public.contrato_claves where id = '$RENGLON'")"

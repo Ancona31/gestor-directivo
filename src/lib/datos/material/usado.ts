@@ -59,7 +59,7 @@ export async function leerMaterialUsado(
 
 /**
  * Guarda lo usado, completo o no. `version`: la leída (null la primera vez). `visto`: lo anotado al abrir;
- * con él se guarda pieza por pieza y solo choca la misma pieza (1346).
+ * con él se guarda pieza por pieza y solo choca la misma pieza (1455).
  */
 export async function guardarMaterialUsado(
   cliente: ClienteSupabase,

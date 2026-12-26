@@ -33,6 +33,7 @@ import {
   type RenglonDelProveedor,
   type SolicitudDelProveedor,
 } from "@/lib/material/proveedor";
+import { loQueSeManda } from "@/lib/material/repetir";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { ChoqueDeRespuesta } from "./ChoqueDeRespuesta";
 import type { Confirmar } from "./Cirugias";
@@ -99,14 +100,16 @@ export function DetalleCirugia({
 
   const cerrarChoque = () => setSuyo((x) => x && { ...x, abierto: false });
 
-  function enviar(envio: Envio, loVisto = visto) {
+  function enviar(envio: Envio, loVisto = visto, tras: Choque | null = null) {
     // Un doble toque no manda dos veces.
     if (enviando.current) return;
     enviando.current = true;
     iniciar(async () => {
-      const r = await confirmar({ ...envio, visto: loVisto, clave: clave(envio) }).catch(
-        siFallaLaAccion(SIN_RED),
-      );
+      const r = await confirmar({
+        ...envio,
+        visto: loVisto,
+        clave: clave(loQueSeManda(envio, loVisto, tras)),
+      }).catch(siFallaLaAccion(SIN_RED));
       enviando.current = false;
       const choque = !r.ok && r.choque;
       iniciar(() => {
@@ -250,8 +253,8 @@ export function DetalleCirugia({
           paciente={s.paciente}
           zona={dia.zona}
           guardando={ocupado}
-          alPoner={() => enviar(suyo.envio, trasChoque(suyo.choque))}
-          alJuntar={(nota) => enviar({ ...suyo.envio, nota }, trasChoque(suyo.choque))}
+          alPoner={() => enviar(suyo.envio, trasChoque(suyo.choque), suyo.choque)}
+          alJuntar={(nota) => enviar({ ...suyo.envio, nota }, trasChoque(suyo.choque), suyo.choque)}
           alCerrar={() => {
             if (!ocupado) cerrarChoque();
           }}

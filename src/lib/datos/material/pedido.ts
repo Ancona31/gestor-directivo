@@ -160,7 +160,7 @@ export interface MaterialPedido {
 /**
  * Pide el material o cambia el pedido. `version`: la del pedido que se tenía a la vista (null si no
  * había). `clave`: la misma por intento; un doble toque no pide dos veces. `visto`: el pedido como se
- * abrió; con él, solo choca si alguien cambió lo mismo, no si contestó el proveedor (1346).
+ * abrió; con él, solo choca si alguien cambió lo mismo, no si contestó el proveedor (1455).
  */
 export async function pedirMaterial(
   cliente: ClienteSupabase,
@@ -214,7 +214,7 @@ export interface RequiereVisto {
 
 /**
  * «No requiere material», de un paciente de Piso sin pedido; aunque antes se dijera «Sí» (1292). `visto`: lo que la ficha
- * enseñaba; si otra persona contestó después, no se guarda y se dice quién (1340). `clave`: una por intento.
+ * enseñaba; si otra persona contestó después, no se guarda y se dice quién (1341). `clave`: una por intento.
  */
 export async function noRequiere(
   cliente: ClienteSupabase,

@@ -31,7 +31,7 @@ import { abrirBloque, tarjetaPaciente } from "./apoyo/tarjeta";
 /**
  * Fase 1 de guardados en Material, con el interruptor encendido solo en el servicio de cada prueba: dos
  * personas a la vez. Lo distinto se queda de las dos; lo mismo enseña la tarjeta con quién y cuándo, y no se
- * guarda nada hasta elegir. Datos ficticios. La regla de la base se prueba en supabase/tests/1340 a 1346.
+ * guarda nada hasta elegir. Datos ficticios. La regla de la base se prueba en supabase/tests/1341 a 1455.
  */
 test.skip(!haySupabase, motivoSinSupabase);
 test.setTimeout(180_000);

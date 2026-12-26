@@ -500,7 +500,7 @@ export interface DatosContrato {
   montoMaximo: string;
 }
 
-/** Lo que se vio al abrir, con los nombres de la base (1344). */
+/** Lo que se vio al abrir, con los nombres de la base (1445). */
 export type VistoEmpresa = Pick<FichaEmpresa, "nombre" | "contacto" | "telefono" | "correo">;
 export type VistoContrato = ReturnType<typeof contratoParaGuardar>;
 

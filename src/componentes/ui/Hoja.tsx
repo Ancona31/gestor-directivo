@@ -43,6 +43,8 @@ export interface PropsHoja {
   accionDerecha?: ReactNode;
   /** Detentes en el teléfono. El primero es donde abre. Por omisión, solo "completa". */
   detentes?: Detente[];
+  /** En el teléfono mide lo que su contenido, hasta el alto de la pantalla (con el detente «completa»). */
+  justa?: boolean;
   /** Ancho de la ventana en tableta y escritorio («amplio»: vista previa de un documento). */
   tamano?: "chico" | "mediano" | "grande" | "amplio";
   /** Si es false, ni el velo ni arrastrar cierran (formularios con cambios). */
@@ -86,6 +88,7 @@ export function Hoja({
   accionIzquierda,
   accionDerecha,
   detentes = ["completa"],
+  justa = false,
   tamano = "mediano",
   cerrarConGesto = true,
   estiloTitulo = "barra",
@@ -446,9 +449,11 @@ export function Hoja({
     const v = velocidadDeMuestras(g.muestras, performance.now());
     const { abiertas, cerrada } = posiciones();
     const proyectado = pos.current + proyectar(v);
-    const candidatos = cerrarConGesto ? [...abiertas, cerrada] : abiertas;
+    // La justa sale con arrastrar la mitad de lo que mide, no de la pantalla.
+    const salida = justa ? (panel.current?.offsetHeight ?? cerrada) : cerrada;
+    const candidatos = cerrarConGesto ? [...abiertas, salida] : abiertas;
     const destino = masCercano(proyectado, candidatos);
-    if (destino === cerrada) pedirCierre(v);
+    if (destino === salida) pedirCierre(v);
     else animarA(destino, v);
   }
 
@@ -507,7 +512,10 @@ export function Hoja({
         className={clases(
           "material-hoja absolute flex flex-col shadow-modal will-change-transform",
           // Teléfono: hoja desde abajo, esquinas superiores grandes.
-          "inset-x-0 bottom-0 top-[max(var(--zona-superior),0.625rem)] rounded-t-hoja",
+          "inset-x-0 bottom-0 rounded-t-hoja",
+          justa
+            ? "max-h-[calc(100%-max(var(--zona-superior),0.625rem))]"
+            : "top-[max(var(--zona-superior),0.625rem)]",
           // Tableta y escritorio: ventana centrada.
           "sm:inset-auto sm:top-1/2 sm:left-1/2 sm:max-h-[min(86dvh,52rem)] sm:w-[min(calc(100vw-3rem),var(--ancho-hoja))] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-hoja",
           "esquina-continua",

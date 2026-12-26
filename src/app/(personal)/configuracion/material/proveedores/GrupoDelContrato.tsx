@@ -24,6 +24,7 @@ import {
   type GrupoContrato,
 } from "@/lib/material/contratos";
 import { apartarChoque, type ConChoque } from "@/lib/material/guardado";
+import { loQueSeManda } from "@/lib/material/repetir";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { useCambios } from "../../../jefatura/_componentes/useCambios";
 import { BuscadorDePiezas, CampoBusqueda } from "../sistemas/piezas";
@@ -152,7 +153,7 @@ export function GrupoDelContrato({
       () =>
         quitarGrupo(grupo.id, empresaId, grupo.contratoVersion, {
           visto,
-          clave: deQuitar.clave(visto),
+          clave: deQuitar.clave(loQueSeManda(grupo.id, visto)),
         })
           .catch(siFallaLaAccion(SIN_CONEXION))
           .then((r) => apartarChoque(r)),
@@ -169,13 +170,18 @@ export function GrupoDelContrato({
     );
   }
 
-  function moverA(k: ClaveDeGrupo, destino: string, desde = deMover.visto) {
+  function moverA(
+    k: ClaveDeGrupo,
+    destino: string,
+    desde = deMover.visto,
+    tras: Choque | null = null,
+  ) {
     setMover({ k, destino });
     guardar<ConChoque<GrupoContrato | null>>(
       () =>
         moverClave(k.id, destino, grupo.id, grupo.contratoVersion, {
           visto: desde,
-          clave: deMover.clave({ destino, desde }),
+          clave: deMover.clave(loQueSeManda(destino, desde, tras)),
         })
           .catch(siFallaLaAccion(SIN_CONEXION))
           .then((r) => apartarChoque(r)),
@@ -490,7 +496,9 @@ export function GrupoDelContrato({
           releer();
         }}
         alPoner={() =>
-          choque && mover?.destino && moverA(mover.k, mover.destino, deMover.trasChoque(choque))
+          choque &&
+          mover?.destino &&
+          moverA(mover.k, mover.destino, deMover.trasChoque(choque), choque)
         }
       />
       <TarjetaDeChoque
@@ -562,7 +570,7 @@ function FilaPrecio({
   const [sinGuardar, setSinGuardar] = useState(false);
   const [ocupado, iniciar] = useTransition();
 
-  function guardar(desde = visto) {
+  function guardar(desde = visto, tras: Choque | null = null) {
     if (texto === null) return;
     setSinGuardar(false);
     const x = precioPorGuardar(texto, desde.precio);
@@ -573,7 +581,7 @@ function FilaPrecio({
     iniciar(async () => {
       const r = await ponerPrecio(k.id, mio, k.version, {
         visto: desde,
-        clave: clave({ mio, desde }),
+        clave: clave(loQueSeManda(mio, desde, tras)),
       })
         .catch(siFallaLaAccion(SIN_CONEXION))
         .then((r) => apartarChoque(r));
@@ -673,7 +681,7 @@ function FilaPrecio({
           setTexto(null);
           alReleer();
         }}
-        alPoner={() => choque && guardar(trasChoque(choque))}
+        alPoner={() => choque && guardar(trasChoque(choque), choque)}
       />
     </li>
   );

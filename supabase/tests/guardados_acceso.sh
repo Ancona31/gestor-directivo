@@ -96,64 +96,76 @@ huella_vecina() {
 VECINA="$(huella_vecina)"
 
 echo "Rol y días del médico"
-ordenar() { echo "select app.fn_ordenar_rol(array[$1]::uuid[])"; }
+# ordenar <orden> [<lo que se veía>]
+ordenar() { echo "select app.fn_ordenar_rol(array[$1]::uuid[]${2:+, jsonb_build_object('orden', array[$2]::uuid[])})"; }
+a_la_vez() { # sql de Ana, que tarda en confirmar; luego sql de Beto en otra conexión. Deja ambas respuestas.
+  PGAPPNAME="gua-${S:0:8}" ana "begin; $1; select pg_sleep(1); commit;" >"$TMP/ana" &
+  for _ in $(seq 100); do
+    [[ "$(q -c "select count(*) from pg_stat_activity where application_name = 'gua-${S:0:8}' and query ~ 'pg_sleep'")" == 1 ]] && break
+    sleep 0.05
+  done
+  beto "$2" >"$TMP/beto"
+  wait
+  [[ "$(<"$TMP/ana")" != RECHAZO* ]] || { echo "  ✗ preparación: a la vez → $(<"$TMP/ana")"; exit 1; }
+}
 UNO="'${D[0]}'"; DOS="'${D[1]}'"; TRES="'${D[2]}'"; CUATRO="'${D[3]}'"
 lugar() { echo "(select orden_rol from public.medicos_base where personal_id = $1)"; }
 primero ana "$(ordenar "$UNO, $DOS, $TRES, $CUATRO")"
-beto "$(ordenar "$DOS, $UNO, $TRES")" >/dev/null
-caso rol-orden "Ana agrega a Cuatro; Beto, que no lo veía, sube a Dos y Cuatro sale del rol" "$(quedo "select $(lugar "$CUATRO") is not null")"
+beto "$(ordenar "$DOS, $UNO, $TRES" "$UNO, $DOS, $TRES")" >/dev/null
+caso rol-orden "Ana agrega a Cuatro; Beto, que no lo veía, sube a Dos y Cuatro sale del rol" \
+  "$(quedo "select $(lugar "$CUATRO") = 4 and $(lugar "$DOS") = 1")"
+
+primero ana "$(ordenar "$UNO, $DOS, $TRES")"
+a_la_vez "$(ordenar "$TRES, $UNO, $DOS" "$UNO, $DOS, $TRES")" "$(ordenar "$DOS, $UNO, $TRES" "$UNO, $DOS, $TRES")"
+caso rol-a-la-vez "los dos mueven el orden en el mismo momento y a Beto no se le dice que Ana lo cambió" \
+  "$([[ "$(<"$TMP/beto")" == "RECHAZO PT409"* && "$(quedo "select $(lugar "$TRES") = 1 and $(lugar "$UNO") = 2")" == t ]] && echo t || echo f)"
 
 primero ana "$(ordenar "$UNO, $DOS, $TRES")"
 primero ana "$(ordenar "$UNO, $DOS, $TRES, $CUATRO")"
 primero beto "$(ordenar "$DOS, $UNO, $TRES, $CUATRO")"
-ana "$(ordenar "$UNO, $DOS, $TRES")" >/dev/null
-caso rol-deshacer "Beto sube a Dos; Ana deshace su cambio y Dos regresa a su lugar" "$(quedo "select $(lugar "$DOS") < $(lugar "$UNO")")"
+ana "$(ordenar "$UNO, $DOS, $TRES" "$UNO, $DOS, $TRES, $CUATRO")" >/dev/null
+caso rol-deshacer "Beto sube a Dos; Ana deshace su cambio y Dos regresa a su lugar" \
+  "$(quedo "select $(lugar "$DOS") < $(lugar "$UNO") and $(lugar "$CUATRO") is null")"
 
-# Los pasos de guardarDias (plantilla.ts): leer, anular los que sobran y dar de alta los que faltan.
 dias() { q -c "select string_agg(dia_semana::text, ',' order by dia_semana) from public.asignaciones_semanales
   where personal_id = '$1' and actividad = 'quirofano' and anulado_en is null"; }
-quitar_dias() { # cuenta, médico, días que se quedan
-  como "$1" "update public.asignaciones_semanales set anulado_en = now()
-    where personal_id = '$2' and actividad = 'quirofano' and anulado_en is null and dia_semana <> all (array[$3])"
+guardar_dias() { # cuenta, médico, días nuevos, días que veía
+  como "$1" "select app.fn_guardar_dias('$2', 'quirofano', '{$3}', jsonb_build_object('dias', '{$4}'::integer[]))"
 }
-poner_dias() { # cuenta, médico, días nuevos, días que ya veía
-  como "$1" "insert into public.asignaciones_semanales (unidad_id, servicio_id, personal_id, dia_semana, actividad)
-    select '$U', '$S', '$2', d, 'quirofano' from unnest(array[$3]) d where d <> all (array[$4]::int[])"
-}
-guardar_dias() { local ya; ya="$(dias "$2")"; quitar_dias "$1" "$2" "$3" >/dev/null; poner_dias "$1" "$2" "$3" "$ya"; }
-primero guardar_dias "$CA" "${D[0]}" 1,3
-primero guardar_dias "$CA" "${D[0]}" 1,3,5
-guardar_dias "$CB" "${D[0]}" 1,2,3 >/dev/null
+primero guardar_dias "$CA" "${D[0]}" 1,3 ""
+primero guardar_dias "$CA" "${D[0]}" 1,3,5 1,3
+guardar_dias "$CB" "${D[0]}" 1,2,3 1,3 >/dev/null
 caso dias-medico "Ana agrega el viernes; Beto, el martes: se pierde el viernes" "$([[ "$(dias "${D[0]}")" == 1,2,3,5 ]] && echo t || echo f)"
 
-primero guardar_dias "$CA" "${D[1]}" 1,3
-primero guardar_dias "$CA" "${D[1]}" 1,3,5
-primero guardar_dias "$CB" "${D[1]}" 1,2,3,5
-guardar_dias "$CA" "${D[1]}" 1,3 >/dev/null
-caso dias-medico-deshacer "Ana deshace su viernes y se pierde el martes de Beto" "$([[ ",$(dias "${D[1]}")," == *,2,* ]] && echo t || echo f)"
+primero guardar_dias "$CA" "${D[1]}" 1,3 ""
+primero guardar_dias "$CA" "${D[1]}" 1,3,5 1,3
+primero guardar_dias "$CB" "${D[1]}" 1,2,3,5 1,3,5
+guardar_dias "$CA" "${D[1]}" 1,3 1,3,5 >/dev/null
+caso dias-medico-deshacer "Ana deshace su viernes y se pierde el martes de Beto" "$([[ "$(dias "${D[1]}")" == 1,2,3 ]] && echo t || echo f)"
 
-primero guardar_dias "$CA" "${D[2]}" 1,2,3
-primero quitar_dias "$CB" "${D[2]}" 2,3,4
-primero guardar_dias "$CA" "${D[2]}" 2,3,4
-X="$(poner_dias "$CB" "${D[2]}" 2,3,4 1,2,3)"
-caso dias-medico-a-medias "Beto cambia dos días, Ana pone uno a la mitad: a Beto se le dice que no se guardó, pero uno ya se quitó" \
-  "$([[ "$X" != RECHAZO* || ",$(dias "${D[2]}")," == *,1,* ]] && echo t || echo f)"
+primero guardar_dias "$CA" "${D[2]}" 1,2,3 ""
+primero guardar_dias "$CA" "${D[2]}" 1,2,3,4 1,2,3
+X="$(guardar_dias "$CB" "${D[2]}" 2,3,4 1,2,3)"
+caso dias-medico-a-medias "Beto cambia dos días y Ana ya puso uno: a Beto se le dice que no se guardó, pero uno ya se quitó" \
+  "$([[ "$X" != RECHAZO* && "$(dias "${D[2]}")" == 2,3,4 ]] && echo t || echo f)"
 
 echo "Datos de personas"
 version() { beto "select version from public.$1 where $2"; }
 con_version() { echo "update public.$1 set $3 where $2 and version = $4 returning version"; }
 MATRICULA="7$(q -c "select lpad(floor(random() * 1e8)::bigint::text, 8, '0')")"
 primero ana "$(ordenar "$UNO, $DOS, $TRES")"
-V="$(version medicos_base "personal_id = $DOS")"
+# Lo que manda la pantalla: persona, dato, valor y lo que se veía (cada uno ya entre comillas, o null).
+ficha() { echo "select app.fn_editar_persona($1, '$2', $3, jsonb_build_object('$2', $4), '$(uuid)')"; }
+ANTES_DOS="$(q -c "select quote_literal(matricula) from public.medicos_base where personal_id = $DOS")"
 primero ana "$(ordenar "$DOS, $UNO, $TRES")"
-beto "$(con_version medicos_base "personal_id = $DOS" "matricula = '$MATRICULA'" "$V")" >/dev/null
+beto "$(ficha "$DOS" matricula "'$MATRICULA'" "$ANTES_DOS")" >/dev/null
 caso matricula-y-rol "Ana mueve el rol y a Beto se le rechaza corregir la matrícula" \
   "$(quedo "select matricula = '$MATRICULA' and orden_rol = 1 from public.medicos_base where personal_id = $DOS")"
 
-rotacion() { echo "update public.residentes set rotante = $2, fin_rotacion = $3 where personal_id = '$1'"; }
-V="$(version residentes "personal_id = '${R[0]}'")"
+DE_PLANTA='{"rotacion": {"rotante": false, "fin": null}}'
+rotacion() { echo "select app.fn_cambiar_rotacion('$1', $2, $3, '${4:-$DE_PLANTA}')"; }  # residente, rotante, fin, lo que veía
 primero ana "$(rotacion "${R[0]}" true "current_date + 30")"
-beto "$(con_version residentes "personal_id = '${R[0]}'" "grado = 'R2'" "$V")" >/dev/null
+beto "$(ficha "'${R[0]}'" grado "'R2'" "'R1'")" >/dev/null
 caso grado-y-rotacion "Ana pone la rotación y a Beto se le rechaza el grado" \
   "$(quedo "select grado = 'R2' and rotante and fin_rotacion = current_date + 30 from public.residentes where personal_id = '${R[0]}'")"
 
@@ -162,25 +174,31 @@ beto "$(rotacion "${R[1]}" false null)" >/dev/null
 caso rotacion "Ana pone el fin de la rotación; Beto, que no lo vio, la deja de planta" \
   "$(quedo "select rotante and fin_rotacion = current_date + 60 from public.residentes where personal_id = '${R[1]}'")"
 
-V="$(version personal "id = $TRES")"
-primero ana "$(con_version personal "id = $TRES" "telegram_usuario = '@ficticio'" "$V")"
-beto "$(con_version personal "id = $TRES" "nombre_completo = 'Doctor Tres Bis'" "$V")" >/dev/null
+primero ana "$(ficha "$TRES" telegram_usuario "'@ficticio'" null)"
+beto "$(ficha "$TRES" nombre_completo "'Doctor Tres Bis'" "'Doctor Tres'")" >/dev/null
 caso nombre-y-telegram "Ana pone el Telegram y a Beto se le rechaza corregir el nombre" \
   "$(quedo "select nombre_completo = 'Doctor Tres Bis' and telegram_usuario = '@ficticio' from public.personal where id = $TRES")"
 
-primero moderadora "select app.fn_cambiar_datos_colegiada('$COL', 'Eva Pérez Ficticia', 'colegiada_medico', 'Urología')"
-ana "select app.fn_cambiar_datos_colegiada('$COL', 'Eva Peres Ficticia', 'colegiada_medico', 'Anestesiología')" >/dev/null
+# Lo que la pantalla enseñaba y solo lo que se cambia: nombre, servicio de origen (null: no se tocó), lo que se veía.
+de_colegiada() { echo "select app.fn_cambiar_datos_colegiada('$COL', $1, null, $2, '$3')"; }
+VISTO='{"nombre": "Eva Peres Ficticia", "grupo": "colegiada_medico", "servicio_origen": "Urología"}'
+primero moderadora "$(de_colegiada "'Eva Pérez Ficticia'" null "$VISTO")"
+ana "$(de_colegiada null "'Anestesiología'" "$VISTO")" >/dev/null
 caso colegiada-datos "la moderadora corrige el nombre; Ana cambia el servicio y vuelve el nombre mal escrito" \
   "$(quedo "select p.nombre_completo = 'Eva Pérez Ficticia' and c.servicio_origen_nombre = 'Anestesiología'
      from public.personal p join public.colegiada_miembros c on c.personal_id = p.id where p.id = '$COL'")"
 
 empresa() { echo "(select empresa_nombre from public.proveedores_miembros where personal_id = '$PROV')"; }
-primero ana "select app.fn_cambiar_datos_proveedor('$PROV', null, 'Empresa Nueva', '')"
-beto "select app.fn_cambiar_datos_proveedor('$PROV', 'Luis Provi Ficticio', null, null)" >/dev/null
+de_proveedor() { # nombre, empresa (null: no se tocó), la empresa que se veía
+  echo "select app.fn_cambiar_datos_proveedor('$PROV', $1, $2, case when $2 is not null then '' end,
+    '{\"nombre\": \"Luis Prov Ficticio\", \"empresa\": {\"nombre\": \"$3\", \"referencia\": null}}')"
+}
+primero ana "$(de_proveedor null "'Empresa Nueva'" "Empresa Vieja")"
+beto "$(de_proveedor "'Luis Provi Ficticio'" null "Empresa Vieja")" >/dev/null
 caso proveedor-distintos "Ana cambia la empresa y Beto el nombre: se pierde uno" \
   "$(quedo "select nombre_completo = 'Luis Provi Ficticio' and $(empresa) = 'Empresa Nueva' from public.personal where id = '$PROV'")"
-primero ana "select app.fn_cambiar_datos_proveedor('$PROV', null, 'Empresa de Ana', '')"
-beto "select app.fn_cambiar_datos_proveedor('$PROV', null, 'Empresa de Beto', '')" >/dev/null
+primero ana "$(de_proveedor null "'Empresa de Ana'" "Empresa Nueva")"
+beto "$(de_proveedor null "'Empresa de Beto'" "Empresa Nueva")" >/dev/null
 caso proveedor-empresa "los dos cambian la empresa: queda la segunda" "$(quedo "select $(empresa) = 'Empresa de Ana'")"
 
 echo "Configuración general"
@@ -203,39 +221,45 @@ caso horario-jefatura "Ana cambia la espera de cama y a Beto se le rechaza el ho
 TIPO="$(q -c "select (enum_range(null::public.tipo_hospital))[1]")"
 primero ana "select app.fn_elegir_tipo_hospital(null)"
 primero beto "$(espera 7)"
-primero ana "select app.fn_elegir_tipo_hospital('$TIPO')"
-primero ana "select app.fn_elegir_tipo_hospital(null)"
+RETIRADA="$(entra ana "select app.fn_elegir_tipo_hospital('$TIPO', '{\"tipo\": null, \"espera\": 7}') ->> 'espera_antes'")"
+primero ana "select app.fn_elegir_tipo_hospital(null, '{\"tipo\": \"$TIPO\", \"espera\": null}', p_espera => $RETIRADA)"
 caso tipo-hospital-deshacer "Ana elige el tipo de hospital y lo deshace: no regresa la espera de cama que puso Beto" \
   "$(quedo "select app.umbral_espera_cama('$S') = 7")"
 
-identidad() { echo "select app.fn_configurar_identidad('{\"instituciones\":[\"Institución\"],\"unidad\":\"Hospital Uno\"$1}')"; }
-CIUDAD=',"ciudad":"Ciudad de Ana"'; DELEGACION=',"delegacion":"Delegación de Luz"'
-primero ana "$(identidad "$CIUDAD")"
-luz "$(identidad "$DELEGACION")" >/dev/null
+formulario() { echo "'{\"instituciones\":[\"Institución\"],\"unidad\":\"Hospital Uno\",\"ciudad\":null,\"delegacion\":null}'::jsonb || '{$1}'"; }
+# identidad <lo que cambia> [<lo que se veía>]
+identidad() { echo "select app.fn_configurar_identidad($(formulario "$1")${2+, $(formulario "$2")})"; }
+CIUDAD='"ciudad":"Ciudad de Ana"'; DELEGACION='"delegacion":"Delegación de Luz"'
+primero ana "$(identidad "")"
+primero ana "$(identidad "$CIUDAD" "")"
+luz "$(identidad "$DELEGACION" "")" >/dev/null
 caso identidad "Ana pone la ciudad; Luz, la delegación: se borra la ciudad" \
   "$(conf "membrete ->> 'ciudad' = 'Ciudad de Ana' and membrete ->> 'delegacion' = 'Delegación de Luz'")"
 primero ana "$(identidad "")"
-primero ana "$(identidad "$CIUDAD")"
-primero luz "$(identidad "$CIUDAD$DELEGACION")"
-ana "$(identidad "")" >/dev/null
-caso identidad-deshacer "Ana deshace su ciudad y se borra la delegación que puso Luz" "$(conf "membrete ->> 'delegacion' = 'Delegación de Luz'")"
+primero ana "$(identidad "$CIUDAD" "")"
+primero luz "$(identidad "$CIUDAD,$DELEGACION" "$CIUDAD")"
+ana "$(identidad "" "$CIUDAD")" >/dev/null
+caso identidad-deshacer "Ana deshace su ciudad y se borra la delegación que puso Luz" \
+  "$(conf "membrete ->> 'delegacion' = 'Delegación de Luz' and not membrete ? 'ciudad'")"
 
 FABRICA="$(q -c "select app.formatos_config_fabrica()")"
 ESTUDIO="$(q -c "select '$FABRICA'::jsonb -> 'laboratorio' ->> -1")"
-formatos() { # riesgos de Ana (t/f), sin el estudio (t/f)
-  q -c "select 'select app.fn_configurar_formatos(' || quote_literal(f || case when $1 then '{\"riesgos\":\"Riesgos de Ana\"}'::jsonb else '{}' end
+catalogo() { # riesgos de Ana (t/f), sin el estudio (t/f)
+  q -c "select quote_literal(f || case when $1 then '{\"riesgos\":\"Riesgos de Ana\"}'::jsonb else '{}' end
       || case when $2 then jsonb_build_object('laboratorio', (f -> 'laboratorio') - '$ESTUDIO', 'prequirurgicos', (f -> 'prequirurgicos') - '$ESTUDIO')
-           else '{}' end) || ')' from (select '$FABRICA'::jsonb f) x"
+           else '{}' end) from (select '$FABRICA'::jsonb f) x"
 }
+# formatos <riesgos> <sin el estudio> [<los que se veían>]
+formatos() { echo "select app.fn_configurar_formatos($(catalogo "$1" "$2")${3:+, $(catalogo "$3" "$4")})"; }
 RIESGOS="banderas -> 'formatos' ->> 'riesgos' = 'Riesgos de Ana'"; SIN_ESTUDIO="not (banderas -> 'formatos' -> 'laboratorio' ? '$ESTUDIO')"
 primero ana "$(formatos true false)"
-beto "$(formatos false true)" >/dev/null
+beto "$(formatos false true false false)" >/dev/null
 caso formatos "Ana cambia los riesgos; Beto quita un estudio y vuelven los riesgos de antes" "$(conf "$RIESGOS and $SIN_ESTUDIO")"
 primero ana "$(formatos false false)"
-primero ana "$(formatos true false)"
-primero beto "$(formatos true true)"
-ana "$(formatos false false)" >/dev/null
-caso formatos-deshacer "Ana deshace sus riesgos y vuelve el estudio que quitó Beto" "$(conf "$SIN_ESTUDIO")"
+primero ana "$(formatos true false false false)"
+primero beto "$(formatos true true true false)"
+ana "$(formatos false false true false)" >/dev/null
+caso formatos-deshacer "Ana deshace sus riesgos y vuelve el estudio que quitó Beto" "$(conf "$SIN_ESTUDIO and ($RIESGOS) is not true")"
 
 echo "Guardias"
 guardia() { q -c "select id from public.guardias where $DE_S and nombre = '$1'"; }
@@ -243,41 +267,217 @@ en_rotacion() { quedo "select '$(guardia "$1")'::uuid = any (app.orden_vigente('
 primero ana "select app.fn_guardias_iniciar(array['A', 'B', 'C'])"
 VISTO="$(q -c "select app.orden_vigente('$S')")"
 primero beto "select app.fn_guardia_crear('X')"
-ana "select app.fn_ordenar_rotacion('$VISTO')" >/dev/null
+ana "select app.fn_ordenar_rotacion('$VISTO', jsonb_build_object('orden', '$VISTO'::uuid[]))" >/dev/null
 caso guardias-orden "Beto crea una guardia; Ana guarda el orden que veía y la nueva queda activa fuera de la rotación" "$(en_rotacion X)"
 
-PGAPPNAME="gua-${S:0:8}" ana "begin; select app.fn_guardia_crear('P'); select pg_sleep(1); commit;" >"$TMP/ana" &
-for _ in $(seq 100); do
-  [[ "$(q -c "select count(*) from pg_stat_activity where application_name = 'gua-${S:0:8}' and query ~ 'pg_sleep'")" == 1 ]] && break
-  sleep 0.05
-done
-primero beto "select app.fn_guardia_crear('Q')"
-wait
-[[ "$(<"$TMP/ana")" != RECHAZO* ]] || { echo "  ✗ preparación: guardias a la vez → $(<"$TMP/ana")"; exit 1; }
+a_la_vez "select app.fn_guardia_crear('P')" "select app.fn_guardia_crear('Q')"
 caso guardias-a-la-vez "los dos crean una guardia en el mismo momento y una queda fuera de la rotación" \
   "$([[ "$(en_rotacion P)$(en_rotacion Q)" == tt ]] && echo t || echo f)"
 
-asignar() { echo "select app.fn_asignar_guardia('${R[2]}', '$(guardia "$1")')"; }
-primero ana "$(asignar A)"
-primero ana "$(asignar B)"
-beto "$(asignar C)" >/dev/null
-caso guardia-residente "Ana lo pasa a la B; Beto, que lo veía en la A, lo pasa a la C" \
-  "$(quedo "select g.nombre = 'B' from public.guardia_asignaciones a join public.guardias g on g.id = a.guardia_id
-     where a.residente_id = '${R[2]}' and a.anulado_en is null order by a.desde desc limit 1")"
+guardias_son() { q -c "select app.orden_vigente('$S')"; }
+VISTO="$(guardias_son)"
+invertido() { echo "(select array_agg(x order by i desc) from unnest('$VISTO'::uuid[]) with ordinality l(x, i))"; }
+trocado() { echo "(select array_agg(x order by case i when 1 then 2 when 2 then 1 else i end) from unnest('$VISTO'::uuid[]) with ordinality l(x, i))"; }
+ordenar_guardias() { echo "select app.fn_ordenar_rotacion($1, jsonb_build_object('orden', '$VISTO'::uuid[]))"; }
+a_la_vez "$(ordenar_guardias "$(invertido)")" "$(ordenar_guardias "$(trocado)")"
+caso guardias-orden-a-la-vez "los dos mueven el orden de las guardias en el mismo momento y a Beto no se le dice" \
+  "$([[ "$(<"$TMP/beto")" == "RECHAZO PT409"* && "$(guardias_son)" != "$VISTO" ]] && echo t || echo f)"
+
+VISTO="$(guardias_son)"
+fijar() { echo "select app.fn_fijar_rotacion(app.dia_de_guardia(now()), $1, jsonb_build_object('rotacion', (select
+  jsonb_build_object('ancla', coalesce(r.ancla, r.desde), 'orden', r.orden) from public.guardia_rotaciones r
+  where r.anulado_en is null and r.orden = '$VISTO'::uuid[] limit 1)))"; }
+a_la_vez "select app.fn_guardia_crear('N')" "$(fijar "'$VISTO'::uuid[]")"
+caso guardias-arranque-a-la-vez "Ana crea una guardia mientras Beto cambia el arranque y la nueva queda fuera de la rotación" \
+  "$([[ "$(<"$TMP/beto")" == "RECHAZO PT409"* && "$(en_rotacion N)" == t ]] && echo t || echo f)"
+
+CLAVE="$(uuid)"
+PGAPPNAME="gua-${S:0:8}" ana "begin; select app.fn_guardia_crear('M', '$CLAVE'); select pg_sleep(1); commit;" >/dev/null &
+sleep 0.3
+X="$(ana "select app.fn_guardia_crear('M', '$CLAVE')")"
+wait
+caso repetir-guardia "repetir la misma guardia por mala señal contesta que ya existe en vez de darla por guardada" \
+  "$([[ -n "$X" && "$X" == "$(guardia M)" ]] && echo t || echo f)"
+
+visto_en() { [[ -z "$1" ]] && echo '{"guardia": null}' || echo "{\"guardia\": \"$(guardia "$1")\"}"; }
+asignar() { echo "select app.fn_asignar_guardia('$1', '$(guardia "$2")', p_visto => '$(visto_en "$3")')"; }  # quién, guardia, la que veía
+en_guardia() { quedo "select g.nombre = '$2' from public.guardia_asignaciones a join public.guardias g on g.id = a.guardia_id
+  where a.residente_id = '$1' and a.anulado_en is null and a.hasta is null"; }
+primero ana "$(asignar "${R[2]}" A "")"
+primero ana "$(asignar "${R[2]}" B A)"
+beto "$(asignar "${R[2]}" C A)" >/dev/null
+caso guardia-residente "Ana lo pasa a la B; Beto, que lo veía en la A, lo pasa a la C" "$(en_guardia "${R[2]}" B)"
+
+echo "En el mismo momento"
+# Ana guarda y tarda un segundo en terminar; Beto guarda mientras tanto, con lo que los dos veían.
+# Deja en X lo que se le contestó a Beto. ANTES y CON: otra persona en el lugar de Ana y de Beto.
+a_la_vez() {
+  PGAPPNAME="gua-${S:0:8}" "${ANTES:-ana}" "begin; $1; select pg_sleep(1); commit;" >"$TMP/ana" &
+  for _ in $(seq 100); do
+    [[ "$(q -c "select count(*) from pg_stat_activity where application_name = 'gua-${S:0:8}' and query ~ 'pg_sleep'")" == 1 ]] && break
+    sleep 0.05
+  done
+  X="$("${CON:-beto}" "$2")"
+  wait
+  [[ "$(<"$TMP/ana")" != RECHAZO* ]] || { echo "  ✗ preparación: a la vez → $(<"$TMP/ana")"; exit 1; }
+}
+choca() { [[ "$X" == "RECHAZO PT409"* && "$1" == t ]] && echo t || echo f; }
+a_la_vez "$(rotacion "${R[2]}" true "current_date + 40")" "$(rotacion "${R[2]}" true "current_date + 50")"
+caso a-la-vez-rotacion "los dos ponen el fin de la rotación y queda el segundo" \
+  "$(choca "$(quedo "select fin_rotacion = current_date + 40 from public.residentes where personal_id = '${R[2]}'")")"
+a_la_vez "$(asignar "${R[1]}" A "")" "$(asignar "${R[1]}" B "")"
+caso a-la-vez-guardia "los dos le ponen guardia y queda la segunda" "$(choca "$(en_guardia "${R[1]}" A)")"
+dia() { echo "select app.fn_guardar_dias('${D[3]}', 'quirofano', '{$1}', '{\"dias\": []}')"; }
+a_la_vez "$(dia 1)" "$(dia 2)"
+caso a-la-vez-dias "cada quien agrega un día y queda uno" "$([[ "$X" != RECHAZO* && "$(dias "${D[3]}")" == 1,2 ]] && echo t || echo f)"
+SOL=("$(uuid)" "$(uuid)")
+q -c "insert into privado.solicitudes_acceso (id, unidad_id, servicio_id, invitacion_id, nombre, nombre_buscable, categoria, equipo)
+  select x, i.unidad_id, i.servicio_id, i.id, 'Solicita Ficticia', 'solicita ficticia', 'medico_base', sha256(convert_to(x::text, 'UTF8'))
+    from privado.invitaciones_registro i, unnest(array['${SOL[0]}', '${SOL[1]}']::uuid[]) x where i.$DE_S and i.revocado_en is null"
+resolver() { echo "select app.fn_$1_solicitudes(array['$2']::uuid[], '{\"$2\": \"pendiente\"}')"; }
+solicitud() { quedo "select estado = '$2' from privado.solicitudes_acceso where id = '$1'"; }
+a_la_vez "$(resolver rechazar "${SOL[0]}")" "$(resolver autorizar "${SOL[0]}")"
+caso a-la-vez-no-autorizar "no autorizar y autorizar a la vez: vale la primera respuesta y se avisa" "$(choca "$(solicitud "${SOL[0]}" rechazada)")"
+a_la_vez "$(resolver autorizar "${SOL[1]}")" "$(resolver rechazar "${SOL[1]}")"
+caso a-la-vez-autorizar "autorizar y no autorizar a la vez: vale la primera respuesta y se avisa" "$(choca "$(solicitud "${SOL[1]}" autorizada)")"
+
+VISTO='{"nombre": "Eva Pérez Ficticia", "grupo": "colegiada_medico", "servicio_origen": "Anestesiología"}'
+CON=moderadora a_la_vez "$(de_colegiada "'Eva de Ana'" null "$VISTO")" "$(de_colegiada "'Eva de Mode'" null "$VISTO")"
+caso a-la-vez-colegiada "los dos corrigen el nombre y queda el segundo" \
+  "$(choca "$(quedo "select nombre_completo = 'Eva de Ana' from public.personal where id = '$COL'")")"
+a_la_vez "$(de_proveedor null "'Empresa Uno'" "Empresa de Ana")" "$(de_proveedor null "'Empresa Dos'" "Empresa de Ana")"
+caso a-la-vez-proveedor "los dos cambian la empresa y queda la segunda" "$(choca "$(quedo "select $(empresa) = 'Empresa Uno'")")"
+telefono() { echo "select app.fn_poner_telefono('${R[0]}', '$1', '{\"telefono\": $2}')"; }  # el nuevo, el que se veía
+tiene_telefono() { quedo "select telefono = '$1' from privado.telefonos_personal where personal_id = '${R[0]}'"; }
+a_la_vez "$(telefono 9995550101 null)" "$(telefono 9995550102 null)"
+caso a-la-vez-telefono "los dos le ponen teléfono y queda el segundo" "$(choca "$(tiene_telefono 9995550101)")"
+a_la_vez "$(telefono "" '"9995550101"')" "$(telefono 9995550103 '"9995550101"')"
+caso a-la-vez-telefono-quitar "Ana lo quita mientras Beto lo cambia y a Beto no se le dice" \
+  "$(choca "$(quedo "select not exists (select from privado.telefonos_personal where personal_id = '${R[0]}')")")"
+primero ana "$(identidad "")"
+CON=luz a_la_vez "$(identidad "$CIUDAD" "")" "$(identidad "$DELEGACION" "")"
+caso a-la-vez-identidad "cada quien pone un renglón y queda uno" "$([[ "$X" != RECHAZO* ]] && conf \
+  "membrete ->> 'ciudad' = 'Ciudad de Ana' and membrete ->> 'delegacion' = 'Delegación de Luz'" || echo f)"
+primero ana "$(formatos false false)"
+a_la_vez "$(formatos true false false false)" "$(formatos false true false false)"
+caso a-la-vez-formatos "cada quien cambia un catálogo y queda uno" "$([[ "$X" != RECHAZO* ]] && conf "$RIESGOS and $SIN_ESTUDIO" || echo f)"
+OTRO="$(q -c "select (enum_range(null::public.tipo_hospital))[2]")"
+tipo_es() { echo "(select tipo_hospital = '$1' from public.unidades where id = '$U')"; }
+primero ana "select app.fn_elegir_tipo_hospital(null)"
+CON=luz a_la_vez "select app.fn_elegir_tipo_hospital('$TIPO', '{\"tipo\": null}')" "select app.fn_elegir_tipo_hospital('$OTRO', '{\"tipo\": null}')"
+caso a-la-vez-tipo "las dos eligen el tipo de hospital y queda el segundo" "$(choca "$(quedo "select $(tipo_es "$TIPO")")")"
+a_la_vez "select app.fn_elegir_tipo_hospital('$OTRO', '{\"tipo\": \"$TIPO\"}')" "$(espera 9)"
+caso a-la-vez-tipo-y-espera "Beto ajusta la espera mientras Ana elige el tipo y se pierde" \
+  "$(quedo "select app.umbral_espera_cama('$S') = 9 and $(tipo_es "$OTRO")")"
+ANTES=beto CON=ana a_la_vez "$(espera 4)" "select app.fn_elegir_tipo_hospital('$TIPO', '{\"tipo\": \"$OTRO\", \"espera\": 9}')"
+caso a-la-vez-espera-y-tipo "Ana elige el tipo mientras Beto ajusta la espera y se quita la de Beto" \
+  "$(choca "$(quedo "select app.umbral_espera_cama('$S') = 4 and $(tipo_es "$OTRO")")")"
+CON_CLAVE="select app.fn_cambiar_datos_proveedor('$PROV', 'Luis Clave', null, null, '{\"nombre\": \"Luis Provi Ficticio\"}', '$(uuid)')"
+anotados() { q -c "select count(*) from public.eventos_acceso where personal_id = '$PROV' and tipo = 'proveedor_cambio'"; }
+N="$(anotados)"
+ANTES=beto a_la_vez "$CON_CLAVE" "$CON_CLAVE"
+caso repetir-datos "repetir el mismo guardado por mala señal se rechaza o se anota dos veces" \
+  "$([[ "$X" != RECHAZO* && "$(anotados)" == $((N + 1)) ]] && echo t || echo f)"
 
 echo "Repetir por mala señal"
+# repetido <quién> <sql>: el primer envío tarda en confirmar, el mismo llega otra vez a la mitad y otra más al final.
+# Contesta «t» si las tres respuestas son la misma.
+repetido() {
+  local a b
+  PGAPPNAME="gua-${S:0:8}" "$1" "begin; $2; select pg_sleep(1); commit;" >/dev/null &
+  sleep 0.3
+  a="$("$1" "$2")"
+  wait
+  b="$("$1" "$2")"
+  [[ -n "$a" && "$a" != RECHAZO* && "$a" == "$b" ]] && echo t || echo f
+}
 una_persona() { quedo "select count(*) = 1 from public.personal where $DE_S and nombre_completo = '$1'"; }
-ALTA="select app.fn_alta_residente('Residente Repetido', 'R1', '$(guardia A)')"
-primero ana "$ALTA"; ana "$ALTA" >/dev/null
-caso repetir-alta-residente "repetir el alta sin matrícula crea dos veces al residente" "$(una_persona 'Residente Repetido')"
-ALTA="select app.fn_alta_moderador('Moderador Repetido')"
-primero moderadora "$ALTA"; moderadora "$ALTA" >/dev/null
-caso repetir-alta-moderador "repetir el alta crea dos veces al moderador" "$(una_persona 'Moderador Repetido')"
-ALTA="insert into public.suplencias_jefatura (unidad_id, servicio_id, personal_id, desde, hasta)
-  values ('$U', '$S', $UNO, current_date + 10, current_date + 12)"
-primero ana "$ALTA"; ana "$ALTA" >/dev/null
+ALTA="select app.fn_alta_residente('Residente Repetido', 'R1', '$(guardia A)', p_clave => '$(uuid)')"
+caso repetir-alta-residente "repetir el alta sin matrícula crea dos veces al residente" \
+  "$([[ "$(repetido ana "$ALTA")$(una_persona 'Residente Repetido')" == tt ]] && echo t || echo f)"
+ALTA="select app.fn_alta_medico_base('Doctor Repetido', '6${MATRICULA:1}', null, true, '$(uuid)')"
+caso repetir-alta-medico "repetir el alta del médico contesta que la matrícula ya existe en vez de darla por guardada" \
+  "$([[ "$(repetido ana "$ALTA")$(una_persona 'Doctor Repetido')" == tt ]] && echo t || echo f)"
+ALTA="select app.fn_alta_moderador('Moderador Repetido', '$(uuid)')"
+caso repetir-alta-moderador "repetir el alta crea dos veces al moderador" \
+  "$([[ "$(repetido moderadora "$ALTA")$(una_persona 'Moderador Repetido')" == tt ]] && echo t || echo f)"
+suplente() { # médico, desde, hasta, clave
+  echo "select app.fn_nombrar_suplente($1, current_date + $2, current_date + $3, '{\"suplencias\": []}', '$4')"
+}
+suplencias() { q -c "select string_agg((desde - current_date) || '-' || (hasta - current_date), ',' order by desde)
+  from public.suplencias_jefatura where personal_id = $1 and anulado_en is null"; }
 caso repetir-suplencia "repetir la suplencia la registra dos veces" \
-  "$(quedo "select count(*) = 1 from public.suplencias_jefatura where personal_id = $UNO and anulado_en is null")"
+  "$([[ "$(repetido ana "$(suplente "$UNO" 10 12 "$(uuid)")")$(suplencias "$UNO")" == t10-12 ]] && echo t || echo f)"
+# a_la_vez_luz <sql de Ana> <sql de Luz>: como a_la_vez, con la otra titular. Deja en X lo que se le contestó a Luz.
+a_la_vez_luz() {
+  PGAPPNAME="gua-${S:0:8}" ana "begin; $1; select pg_sleep(1); commit;" >/dev/null &
+  sleep 0.3
+  X="$(luz "$2")"
+  wait
+}
+a_la_vez_luz "$(suplente "$DOS" 10 20 "$(uuid)")" "$(suplente "$DOS" 12 15 "$(uuid)")"
+caso suplencia-a-la-vez-dentro "las dos titulares lo nombran a la vez, una dentro de la otra, y quedan dos suplencias" \
+  "$([[ "$X" == *'"igual": true'* && "$(suplencias "$DOS")" == 10-20 ]] && echo t || echo f)"
+a_la_vez_luz "$(suplente "$TRES" 10 20 "$(uuid)")" "$(suplente "$TRES" 15 25 "$(uuid)")"
+caso suplencia-a-la-vez-encimada "las dos titulares lo nombran a la vez con días encimados y a Luz no se le avisa" \
+  "$([[ "$X" == "RECHAZO PT409"* && "$(suplencias "$TRES")" == 10-20 ]] && echo t || echo f)"
+
+echo "Baja y reactivar"
+sin() { q -c "select app.proteger_guardados('$S', 'acceso', $1)" >/dev/null; }
+baja() { echo "select app.fn_baja_persona($1, '$(uuid)')"; }
+vuelve() { echo "select app.fn_reactivar_persona($1, $2::smallint, '$(uuid)')"; }  # quién, lugar del rol
+en_plantilla() { quedo "select activo = $2 from public.personal where id = $1"; }
+nombre_es() { quedo "select nombre_completo = '$2' from public.personal where id = $1"; }
+primero ana "$(ordenar "$UNO, $DOS, $TRES")"
+a_la_vez "$(ficha "$DOS" nombre_completo "'Doctor de Ana'" "'Doctor Dos'")" "$(ficha "$DOS" nombre_completo "'Doctor de Beto'" "'Doctor Dos'")"
+caso a-la-vez-nombre "los dos corrigen el nombre y queda el segundo" "$(choca "$(nombre_es "$DOS" 'Doctor de Ana')")"
+a_la_vez "$(ficha "$DOS" telegram_usuario "'@de_ana'" null)" "$(ficha "$DOS" telegram_usuario "'@de_beto'" null)"
+caso a-la-vez-telegram "los dos ponen el Telegram y queda el segundo" \
+  "$(choca "$(quedo "select telegram_usuario = '@de_ana' from public.personal where id = $DOS")")"
+a_la_vez "$(ficha "'${R[0]}'" grado "'R4'" "'R2'")" "$(ficha "'${R[0]}'" matricula "'5${MATRICULA:1}'" null)"
+caso a-la-vez-grado-y-matricula "uno cambia el grado y otro la matrícula, y a uno se le rechaza" "$([[ "$X" != RECHAZO* ]] && quedo \
+  "select grado = 'R4' and matricula = '5${MATRICULA:1}' from public.residentes where personal_id = '${R[0]}'" || echo f)"
+
+a_la_vez "$(baja "$DOS")" "$(ficha "$DOS" nombre_completo "'Doctor Dos Bis'" "'Doctor de Ana'")"
+caso a-la-vez-baja-y-nombre "Ana lo da de baja mientras Beto corrige el nombre y se pierde uno" \
+  "$([[ "$X" != RECHAZO* && "$(en_plantilla "$DOS" false)$(nombre_es "$DOS" 'Doctor Dos Bis')" == tt ]] && echo t || echo f)"
+a_la_vez "$(vuelve "$DOS" 2)" "$(ficha "$DOS" turno "'matutino'" null)"
+caso a-la-vez-reactivar-y-turno "Ana lo reactiva mientras Beto le pone turno y se pierde uno" "$([[ "$X" != RECHAZO* ]] && quedo \
+  "select p.activo and m.turno = 'matutino' and m.orden_rol = 2 from public.personal p join public.medicos_base m on m.personal_id = p.id where p.id = $DOS" || echo f)"
+a_la_vez "$(ficha "$DOS" matricula "'4${MATRICULA:1}'" "'$MATRICULA'")" "$(baja "$DOS")"
+caso a-la-vez-matricula-y-baja "Ana cambia la matrícula mientras Beto lo da de baja y se pierde uno" "$([[ "$X" != RECHAZO* && "$(en_plantilla "$DOS" false)" == t ]] && quedo \
+  "select matricula = '4${MATRICULA:1}' and orden_rol is null from public.medicos_base where personal_id = $DOS" || echo f)"
+primero ana "$(vuelve "$DOS" 2)"
+a_la_vez "$(baja "$DOS")" "$(baja "$DOS")"
+caso a-la-vez-dos-bajas "los dos lo dan de baja y al segundo se le rechaza" \
+  "$([[ "$X" == *'"igual": true'* && "$(en_plantilla "$DOS" false)" == t ]] && echo t || echo f)"
+primero ana "$(baja "$TRES")"
+a_la_vez "$(vuelve "$DOS" 2)" "$(vuelve "$TRES" 2)"
+caso a-la-vez-mismo-lugar "reactivan a dos médicos al mismo lugar del rol y uno se queda sin lugar" \
+  "$([[ "$X" != RECHAZO* && "$(quedo "select $(lugar "$DOS") = 2 and $(lugar "$TRES") = 3")" == t ]] && echo t || echo f)"
+a_la_vez "$(baja "$UNO")" "$(ordenar "$TRES, $UNO, $DOS" "$UNO, $DOS, $TRES")"
+caso a-la-vez-baja-y-rol "Ana lo da de baja mientras Beto ordena el rol: vuelve al rol estando de baja o se pierde el orden" \
+  "$([[ "$X" != RECHAZO* && "$(quedo "select $(lugar "$UNO") is null and $(lugar "$TRES") = 1 and $(lugar "$DOS") = 2")" == t ]] && echo t || echo f)"
+a_la_vez "$(ordenar "$DOS, $TRES" "$TRES, $DOS")" "$(vuelve "$UNO" 1)"
+caso a-la-vez-rol-y-reactivar "Ana ordena el rol mientras Beto lo reactiva en un lugar ocupado" \
+  "$([[ "$X" != RECHAZO* && "$(quedo "select $(lugar "$UNO") = 3 and $(lugar "$DOS") = 1 and $(lugar "$TRES") = 2")" == t ]] && echo t || echo f)"
+ANTES=ana CON=luz a_la_vez "$(baja "'$LUZ'")" "$(baja "'$ANA'")"
+caso a-la-vez-dos-jefas "las dos titulares se dan de baja entre sí y el servicio se queda sin jefe" \
+  "$([[ "$X" == RECHAZO* && "$(en_plantilla "'$ANA'" true)$(en_plantilla "'$LUZ'" false)" == tt ]] && echo t || echo f)"
+primero ana "$(vuelve "'$LUZ'" null)"
+LA_BAJA="$(baja "$UNO")"
+caso repetir-baja "repetir la baja por mala señal pierde el lugar del rol que tenía" \
+  "$([[ "$(repetido ana "$LA_BAJA")" == t && "$(ana "$LA_BAJA")" == *'"lugar": 3'* ]] && echo t || echo f)"
+LA_VUELTA="$(vuelve "$UNO" 3)"
+caso repetir-reactivar "repetir la reactivación por mala señal contesta otra cosa" \
+  "$([[ "$(repetido ana "$LA_VUELTA")$(quedo "select $(lugar "$UNO") = 3")" == tt ]] && echo t || echo f)"
+sin false
+a_la_vez "$(ficha "$DOS" nombre_completo "'Doctor Apagado'" "'Doctor Dos Bis'")" "$(ficha "$DOS" nombre_completo "'Doctor Pisado'" "'Doctor Dos Bis'")"
+caso apagado-mismo-dato "con la protección apagada, los dos corrigen el nombre y queda el segundo" "$(choca "$(nombre_es "$DOS" 'Doctor Apagado')")"
+a_la_vez "$(baja "$DOS")" "$(ficha "$DOS" nombre_completo "'Doctor Dos'" "'Doctor Apagado'")"
+caso apagado-baja-y-nombre "con la protección apagada, la baja y el nombre a la vez pierden uno" \
+  "$([[ "$X" != RECHAZO* && "$(en_plantilla "$DOS" false)$(nombre_es "$DOS" 'Doctor Dos')" == tt ]] && echo t || echo f)"
+sin true
 
 caso vecina-intacta "los guardados tocaron al hospital vecino" "$([[ "$(huella_vecina)" == "$VECINA" ]] && echo t || echo f)"
 

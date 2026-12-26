@@ -15,6 +15,7 @@ import {
   type JuegoMaterial,
 } from "@/lib/material/sistemas";
 import { apartarChoque, type ConChoque } from "@/lib/material/guardado";
+import { loQueSeManda } from "@/lib/material/repetir";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { useCambios } from "../../../jefatura/_componentes/useCambios";
 import { ConfirmarAjuste, FilaAjuste, Grupo } from "../proveedores/piezas";
@@ -76,7 +77,7 @@ export function EditorJuego({
     guardado(vistoDeJuego(j));
   }
 
-  function guardarlo(desde = visto) {
+  function guardarlo(desde = visto, tras: Choque | null = null) {
     const n = limpiarTexto(nombre);
     if (n.length < 2) return setError("Ponle nombre al juego, p. ej. «Tornillería 3.5 completa».");
     // El aviso del nombre repetido ya está a la vista, junto al nombre.
@@ -89,7 +90,7 @@ export function EditorJuego({
       () =>
         guardarJuego(juego?.id ?? null, n, lista, juego?.version ?? 0, {
           visto: juego ? desde : null,
-          clave: clave({ n, lista, desde }),
+          clave: clave(loQueSeManda({ n, lista }, juego ? desde : null, tras)),
         })
           .catch(siFallaLaAccion(SIN_CONEXION))
           .then((r) => apartarChoque(r)),
@@ -108,6 +109,11 @@ export function EditorJuego({
   }
   function dejarLoDeAhora() {
     if (!choque) return;
+    // Solo al repetir por mala señal: no hay nada más por guardar.
+    if (juego && choque.tipo !== "egresado" && choque.datos.some((d) => d.dato === "claves")) {
+      setChoque(null);
+      return ponerGuardado(juego);
+    }
     const queda = dejarEnJuego({ nombre, claves }, choque);
     const ahora = vistoTrasChoqueDeJuego(visto, choque);
     setChoque(null);
@@ -122,7 +128,7 @@ export function EditorJuego({
   }
   function ponerLoMio() {
     if (!choque) return;
-    guardarlo(guardado(vistoTrasChoqueDeJuego(visto, choque)));
+    guardarlo(guardado(vistoTrasChoqueDeJuego(visto, choque)), choque);
   }
 
   function activarlo() {
@@ -145,8 +151,12 @@ export function EditorJuego({
     <div className="flex flex-col gap-5">
       <TarjetaDeChoque
         choque={choque}
-        mio={{ nombre: limpiarTexto(nombre), orden: claves.map((c) => c.clave) }}
-        visto={{ nombre: visto.nombre, orden: visto.claves }}
+        mio={{
+          nombre: limpiarTexto(nombre),
+          orden: claves.map((c) => c.clave),
+          claves: claves.map((c) => c.clave),
+        }}
+        visto={{ nombre: visto.nombre, orden: visto.claves, claves: visto.claves }}
         escribir={(_, v) => (Array.isArray(v) ? v.map(nombreDe).join(", ") : String(v ?? ""))}
         descripcion={juego?.nombre}
         guardando={ocupado}

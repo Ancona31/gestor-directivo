@@ -25,7 +25,7 @@ import { esId, textoDe, type ClienteSupabase } from "./comun";
 export type FalloProveedor =
   /** El pedido o el día cambiaron: se recarga y se revisa. */
   | "cambio"
-  /** Otra persona de su empresa contestó antes lo mismo (1340): se elige cuál queda. */
+  /** Otra persona de su empresa contestó antes lo mismo (1341): se elige cuál queda. */
   | "choque"
   /** Ya es para hoy, o dejó de tener fecha. */
   | "plazo"

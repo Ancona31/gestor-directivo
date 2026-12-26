@@ -1,5 +1,5 @@
 /**
- * Cómo se dice en Material que otra persona ya cambió el mismo dato (1344). La regla y la tarjeta son
+ * Cómo se dice en Material que otra persona ya cambió el mismo dato (1445). La regla y la tarjeta son
  * comunes (`@/lib/dominio/guardado`, `ChoqueDeGuardado`); aquí, los textos de proveedores y contratos.
  * Puro.
  */
@@ -56,6 +56,8 @@ export const NOMBRE_DE_DATO: Record<string, string> = {
   para: "Para qué se usa",
   nombre_corto: "El nombre corto",
   orden: "El orden",
+  claves: "Lo que incluye",
+  cie9: "El CIE-9",
 };
 
 /** Un valor de la base como se lee en la tarjeta. */
@@ -63,6 +65,7 @@ export function escribirDato(dato: string, valor: unknown): string {
   if (valor === null || valor === undefined || valor === "") return "";
   if (/^(precio|monto_)/.test(dato) && typeof valor === "number") return formatoPesos(valor);
   if (dato.startsWith("vigente_")) return fechaCorta(String(valor));
+  if (Array.isArray(valor)) return valor.join(", ");
   return String(valor);
 }
 
@@ -153,7 +156,7 @@ export function textosDeChoqueDeSistema(choque: Choque, b: BorradorSistema): Tex
   const visto = de(b.visto?.renglones ?? [], { ...b.visto });
   const t = textosDeChoque(
     choque,
-    de(mios, { nombre: b.nombre, region: b.region, para: b.para }),
+    de(mios, { nombre: b.nombre, region: b.region, para: b.para, cie9: b.cie9 }),
     visto,
     escribir,
     (d) => {

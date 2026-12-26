@@ -32,6 +32,7 @@ import {
   type FilaEmpresa,
 } from "@/lib/material/contratos";
 import { apartarChoque, type ConChoque } from "@/lib/material/guardado";
+import { loQueSeManda } from "@/lib/material/repetir";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { useCambios } from "../../../jefatura/_componentes/useCambios";
 import type { CargaExcel } from "@/lib/material/cotejo";
@@ -178,7 +179,7 @@ export function FichaDeEmpresa({
     );
   }
 
-  function guardarDatos(desde = visto) {
+  function guardarDatos(desde = visto, tras: Choque | null = null) {
     if (error) {
       setMostrarError(true);
       return;
@@ -187,7 +188,7 @@ export function FichaDeEmpresa({
       () =>
         guardarEmpresa(ficha.id, datos, ficha.version, {
           visto: desde,
-          clave: clave({ datos, desde }),
+          clave: clave(loQueSeManda(datos, desde, tras)),
         })
           .catch(siFallaLaAccion(SIN_CONEXION))
           .then((r) => apartarChoque(r)),
@@ -378,7 +379,7 @@ export function FichaDeEmpresa({
         guardando={ocupado}
         alCerrar={() => setChoque(null)}
         alDejar={dejarLoDeAhora}
-        alPoner={() => choque && guardarDatos(trasChoque(choque))}
+        alPoner={() => choque && guardarDatos(trasChoque(choque), choque)}
       />
 
       <PersonasConAcceso
@@ -865,7 +866,7 @@ function EditarContrato({
       setChoque(null);
     }
   }
-  function guardarlo(desde = visto) {
+  function guardarlo(desde = visto, tras: Choque | null = null) {
     const e = errorDeContrato(datos);
     if (e) {
       setError(e);
@@ -876,7 +877,7 @@ function EditarContrato({
       () =>
         guardarContrato(c.id, empresaId, datos, c.version, {
           visto: desde,
-          clave: clave({ datos, desde }),
+          clave: clave(loQueSeManda(datos, desde, tras)),
         })
           .catch(siFallaLaAccion(SIN_CONEXION))
           .then((r) => apartarChoque(r)),
@@ -939,7 +940,7 @@ function EditarContrato({
         guardando={ocupado}
         alCerrar={() => setChoque(null)}
         alDejar={dejarLoDeAhora}
-        alPoner={() => choque && guardarlo(trasChoque(choque))}
+        alPoner={() => choque && guardarlo(trasChoque(choque), choque)}
       />
     </Hoja>
   );
@@ -984,7 +985,7 @@ function AnotarExtension({
     if (!m.ok || (m.valor !== null && m.valor <= 0))
       return setError("El dinero autorizado no es válido.");
     setError(null);
-    guardar(
+    guardar<ConChoque<FichaEmpresa>>(
       () =>
         anotarExtension(
           c.id,
@@ -993,10 +994,17 @@ function AnotarExtension({
           m.valor,
           nota,
           clave({ desde, monto: m.valor, nota }),
-        ).catch(siFallaLaAccion(SIN_CONEXION)),
-      (f) => {
+        )
+          .catch(siFallaLaAccion(SIN_CONEXION))
+          .then((r) => apartarChoque(r)),
+      (r) => {
+        // Sí se había anotado y alguien la quitó: volver a tocar «Anotar» ya es otra.
         guardado({});
-        alGuardado(f);
+        if (r.choque) {
+          setError("Otra persona quitó esta extensión. Para anotarla otra vez, toca «Anotar».");
+          return null;
+        }
+        alGuardado(r.valor);
         return null;
       },
     );

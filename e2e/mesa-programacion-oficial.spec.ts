@@ -201,6 +201,13 @@ const cerrarHoja = async (page: Page) => {
   await expect(page.locator("dialog[open]")).toHaveCount(0);
 };
 
+/** El papel de lo recién liberado y, al cerrarlo, la hoja del enlace del día. */
+const cerrarPapelYEnlace = async (page: Page) => {
+  await page.keyboard.press("Escape");
+  await expect(page.locator("[data-compartir-dia]")).toBeVisible();
+  await cerrarHoja(page);
+};
+
 test.describe("programación oficial (1366)", () => {
   test.use({ viewport: { width: 1366, height: 768 } });
 
@@ -266,7 +273,7 @@ test.describe("programación oficial (1366)", () => {
     await expect(papel).toHaveAttribute("data-papel-oficial", martes);
     await expect(papel.locator("[data-hojas-previa]")).toBeVisible({ timeout: 30_000 });
     expect(versiones(e)).toBe("1:1");
-    await cerrarHoja(page);
+    await cerrarPapelYEnlace(page);
     await expect(po.locator("[data-version-oficial='1']")).toBeVisible();
     await expect(po.locator("[data-imprimir='liberada']:visible")).toBeVisible();
     await sinEncimados(page, "5-liberada");
@@ -312,7 +319,7 @@ test.describe("programación oficial (1366)", () => {
     for (const x of ["Versión 2", "CAMBIÓ", "Dra. Nueva Ficticia", "1 cambio contra la versión 1"])
       expect(v2).toContain(x);
     expect(await pdfDe(page, `dias=${martes}&version=1`)).toBe(v1ConCama);
-    await cerrarHoja(page);
+    await cerrarPapelYEnlace(page);
     await po.locator("[data-version-oficial='2']").click();
     await expect(page.getByRole("dialog")).toContainText("Versión 1");
     await sinEncimados(page, "8-versiones");
@@ -348,6 +355,18 @@ test.describe("viernes con lunes festivo (390)", () => {
     const t = await pdfDe(page, `dias=${[5, 6, 7, 8].map((n) => dia(e, n)).join(",")}`, "jornada");
     for (const x of ["Jornada acumulada", "Día festivo", "Sin cirugías programadas", "Hoja 4 de 4"])
       expect(t).toContain(x);
+    await page.keyboard.press("Escape");
+    // Un solo enlace para los cuatro días; quien lo abre los ve juntos, cada uno con su versión.
+    const hoja = page.getByRole("dialog", { name: "Compartir sábado a martes" });
+    await expect(hoja).toBeVisible();
+    await expect(hoja).toContainText("Cada día deja de verse cuando termina");
+    const publica = await page.context().newPage();
+    await publica.goto(
+      new URL((await page.locator("[data-ver-publica]").getAttribute("href"))!).pathname,
+    );
+    await expect(publica.locator("[data-dia-publico]")).toHaveCount(4);
+    await sinEncimados(publica, "12-enlace-jornada");
+    await publica.close();
     await cerrarHoja(page);
 
     // Imprimir: jornada o semana; lo que no se liberó avisa que sale como borrador.
@@ -408,7 +427,7 @@ test("el moderador sin jefatura llega desde su mesa, libera y vuelve a ella", as
     timeout: 30_000,
   });
   expect(versiones(e)).toBe("1:1");
-  await cerrarHoja(pm);
+  await cerrarPapelYEnlace(pm);
   // …y directo por su dirección; «Mesa» vuelve a la suya.
   await pm.goto("/colegiada/tablero/oficial");
   await expect(po.locator("[data-version-oficial='1']")).toBeVisible();
