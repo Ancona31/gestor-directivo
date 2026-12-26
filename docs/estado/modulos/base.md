@@ -10,6 +10,9 @@ Comprobado leyendo `develop` (98b1aea) y con dos personas a la vez en una base l
 - **La pestaña es de su persona** (`src/lib/navegacion/pestana.ts`): al salir o cambiar de persona se borra lo guardado y se carga completo. Si se bloquea o la sesión termina sola, se queda para esa persona y nada lo lee hasta que vuelva; si entra otra, se borra. Salir en una pestaña borra lo a medias de las otras y ellas lo dicen (`escrito` en `llaves.ts`). Lo que se guarde en el navegador va por `casilla()` y se anota en `llaves.ts` (de la persona o del equipo); salir es `dejarPestana()`; terminó sola, `soltarPestana()`.
 - **Choque de versión:** 52 funciones lo avisan con `PT409` (1307). Nunca con `40001`: PostgREST anterior a la 16 lo repite sin fin. Lo cuida la prueba 1307.
 - **Revisiones automáticas del CI:** aislamiento, capas, frontera, secretos, migraciones y guardados.
+- **La hora de un hospital no se cambia con pacientes** (1392): solo se corrige mientras la unidad no tenga ningún paciente ni cirugía, en ninguno de sus servicios; después la base lo impide a todos (`23514`, `unidades_zona_fija`, pista `zona_fija`). En una prueba, pon la zona antes del primer paciente.
+- **Separación entre hospitales, revisada sola** (1486 a 1488, en `supabase/tests`): toda función que recibe un id se llama con los de otro hospital y los de otro servicio del mismo, y todas se comparan con el vecino presente y sin él. La 1487 lee el código de cada función: cada tabla que lee o cambia compara su servicio. Lo pendiente va contado, sin nombres; el número solo baja. Si tu función falla ahí, el mensaje dice qué hacer.
+- **Dos hospitales para cualquier prueba SQL:** `\ir lib/dos_hospitales.sql`, `pg_temp.entrar('b', 'residente')`, `pg_temp.agregar(…)`. Cada uno trae dos servicios con los mismos textos y claves. Una tabla nueva entra sola.
 
 ## Cómo usa la regla cada módulo
 1. **Pantalla:** `const { visto, clave, trasChoque } = useVisto(abierta ? id : null, { cama })`. Manda solo lo que se toca: `{ nuevo, visto, clave: clave(nuevo) }`. Muestra: `/muestra/guardados`.
@@ -73,7 +76,7 @@ Reparto confirmado por el Project Manager el 24-dic. `P` = `src/app/(personal)`,
 - **Usa:** la sesión y `app.contexto_acceso()` de Acceso. **Lo usan todos:** separación, en vivo, bitácora, errores y, cuando exista, la protección de guardados.
 
 ## RELEVO 26-dic-2026, 05:20 UTC
-- **Esperan al PM, que es quien une:** 249 (migración 1317, tras el 238; Rendimiento ya lo revisó), 258 (`alDejar` en la tarjeta; avisar en verde), 259 (zona del hospital, 1480 a 1484: **las migraciones van antes que la app**), 260 (candados, 1485 a 1489, después del 249) y el de la pestaña (`base/pestana-de-su-persona`, este). El 250 espera las dos respuestas de Ángel (§7); hasta entonces no se construyen el bloqueo de la zona ni el pie de los PDF.
+- **Esperan al PM, que es quien une:** 249 (migración 1317, tras el 238; Rendimiento ya lo revisó), 258 (`alDejar` en la tarjeta; avisar en verde), 259 (zona del hospital, 1480 a 1484: **las migraciones van antes que la app**), 260 (candados, 1391 a 1392, después del 249) y el de la pestaña (`base/pestana-de-su-persona`, este). El 250 ya está unido con las respuestas de Ángel (§7): el bloqueo de la zona va en el 260 (1392) y el pie de los PDF, cada dueña en su PR.
 - **252:** no se une solo. Rendimiento lo mete en otro PR (pedido 2026-12-26-37); al unirse ese, cerrar el 252 y revisarlo. Mientras, `ci.yml` es de Rendimiento.
 - **Sigue:** vigilar el CI de esos PR, corregir y avisar al PM los que queden en verde. El 251 de Acceso ya pasó mi revisión.
 - **Pregunta abierta:** si en la base de la nube hay un dispositivo vivo con ámbito `quirofano`; si lo hay, se corrige en el 249.
