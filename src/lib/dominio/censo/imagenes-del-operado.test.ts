@@ -37,8 +37,9 @@ const armar = (o: Partial<Parameters<typeof imagenesDelOperado>[0]>) =>
   imagenesDelOperado({ operado: true, pendientes: [], historial: [], fotos: [], ...o });
 
 describe("las dos imágenes del operado (Ángel, 25 dic)", () => {
-  it("sin operar y sin control no hay renglones: la lesión sigue en el protocolo", () => {
-    expect(armar({ operado: false, pendientes: [abierto("l", "rx_lesion")] })).toBeNull();
+  it("sin operar no hay renglones: la lesión es del protocolo y el estudio pedido, un pendiente más", () => {
+    const pendientes = [abierto("l", "rx_lesion"), abierto("e", "rx_control")];
+    expect(armar({ operado: false, pendientes })).toBeNull();
     expect(esPiezaDelProtocolo("rx_lesion", false)).toBe(true);
   });
 

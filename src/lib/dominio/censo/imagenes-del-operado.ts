@@ -29,8 +29,7 @@ export interface ImagenDelOperado<A extends Abierto = PendienteAbierto> {
 }
 
 export interface ImagenesDelOperado<A extends Abierto = PendienteAbierto> {
-  /** Solo en un operado: sin operar, la lesión es del protocolo. */
-  lesion: ImagenDelOperado<A> | null;
+  lesion: ImagenDelOperado<A>;
   control: ImagenDelOperado<A>;
   /** Los pendientes de estos renglones: no se repiten en ninguna otra lista de la ficha. */
   ids: ReadonlySet<string>;
@@ -41,7 +40,8 @@ const deLaCirugia = (x: Abierto) =>
   typeof x.datos?.cirugia_id === "string" || x.datos?.resultado === true;
 
 /**
- * Null si no toca enseñarlas: ni está operado ni tiene un estudio de control. Quien subió operado de
+ * Null si no está operado: su lesión es del protocolo y un estudio de imagen que se le pida, un
+ * pendiente como los demás. Quien subió operado de
  * consulta externa sin cirugía ligada no cuenta como operado en la base, pero su control sí es de
  * resultado: basta para tener los dos renglones.
  */
@@ -74,7 +74,7 @@ export function imagenesDelOperado<A extends Abierto>(o: {
   ];
   const controles = candidatos("rx_control");
   const operado = o.operado === true || controles.some((c) => c.rango === 2);
-  if (!operado && controles.length === 0) return null;
+  if (!operado) return null;
 
   /** El del resultado de la cirugía; si no hay, el que no pide nada en particular; el más nuevo. */
   const elegir = (tipo: TipoImagenDelOperado, lista: Candidato[]): ImagenDelOperado<A> => {
@@ -94,12 +94,9 @@ export function imagenesDelOperado<A extends Abierto>(o: {
         );
     return { tipo, abierto: c?.abierto ?? null, hecho: c?.hecho ?? null, noAplica, fotos };
   };
-  const lesion = operado ? elegir("rx_lesion", candidatos("rx_lesion")) : null;
+  const lesion = elegir("rx_lesion", candidatos("rx_lesion"));
   const control = elegir("rx_control", controles);
-  const ids = new Set(
-    [lesion, control].flatMap((i) => (i ? [i.abierto?.id ?? i.hecho?.id ?? ""] : [])),
-  );
-  ids.delete("");
+  const ids = new Set([lesion, control].flatMap((i) => i.abierto?.id ?? i.hecho?.id ?? []));
   return { lesion, control, ids };
 }
 
@@ -109,8 +106,8 @@ type Contestada = { abierto: unknown; fotos: readonly unknown[] };
 export const faltaImagen = (i: Contestada) => Boolean(i.abierto) && i.fotos.length === 0;
 
 /** El encabezado plegado: «Falta la foto de control», «Faltan 2 fotos» o «Completo». */
-export function resumenImagenes(i: { lesion: Contestada | null; control: Contestada }): string {
-  const lesion = i.lesion !== null && faltaImagen(i.lesion);
+export function resumenImagenes(i: { lesion: Contestada; control: Contestada }): string {
+  const lesion = faltaImagen(i.lesion);
   const control = faltaImagen(i.control);
   if (lesion && control) return "Faltan 2 fotos";
   if (lesion) return "Falta la foto de la lesión";

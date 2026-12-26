@@ -341,9 +341,7 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
     fotos: fotosPendientes ?? [],
   });
   const enImagenes = (id: string) => imagenes?.ids.has(id) ?? false;
-  const lesionAparte = Boolean(imagenes?.lesion);
-  const esDelProtocolo = (t: TipoPendiente) =>
-    esDeProtocolo(t) && !(lesionAparte && t === "rx_lesion");
+  const esDelProtocolo = (t: TipoPendiente) => esDeProtocolo(t) && !(imagenes && t === "rx_lesion");
   const abiertosProtocolo = pendientes.filter((x) => esDelProtocolo(x.tipo));
   const abiertosOtros = pendientes.filter((x) => !esDelProtocolo(x.tipo) && !enImagenes(x.id));
   const otrosCompletados = contestados.filter(

@@ -79,7 +79,7 @@ export function ResultadoCirugia({
     tipo: Imagen["tipo"];
     id: string;
   } | null>(null);
-  const filas = [imagenes.lesion, imagenes.control].filter((i): i is Imagen => i !== null);
+  const filas: Imagen[] = [imagenes.lesion, imagenes.control];
   const enVisor = filas.find((i) => i.tipo === visor?.tipo)?.fotos ?? [];
 
   function responder(
