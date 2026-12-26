@@ -80,7 +80,15 @@ function Mias() {
   return <Concentrado inicial={inicial} hoy={HOY} zona={ZONA} umbralEspera={20} vigencias={VIG} medicos={null} yo={{ id: "m1" }}
     mias={{ nueva, vacia, alCambiar: (s) => poner(lista.map((x) => (x.solicitudId === s.solicitudId ? s : x))), alRetirar: (s) => poner(lista.map((x) => (x.solicitudId === s.solicitudId ? { ...x, estado: "retirada", cerradaPor: "medico", cerradaEl: HOY } : x))) }} />;
 }
-const cuerpo = jefe ? <><Concentrado inicial={tramo([...A.map((x, k) => ({ ...serv(x, false, k), medicoId: DUENO[0], medico: DUENO[1], mia: DUENO[0] === "m0" })), ...DE_OTROS.map((x, k) => serv(x, true, k + 10))]) as any} hoy={HOY} zona={ZONA} umbralEspera={20} vigencias={VIG} medicos={MEDICOS} yo={{ id: "m0" }} />
+// Jefatura: al internado se le lee de Piso y a la suspendida le falta lo que dice el motivo; lo demás, como lo mandó.
+if (jefe && W.__caso !== "jefe") W.__estudios = Object.fromEntries(L.filter((m) => m.maq.cama || m.maq.faltan.length).map((m) => [m.solicitudId, { faltan: m.maq.faltan, estudios: m.maq.estudios }]));
+const DE_JEFE = [...A.map((x, k) => ({ ...serv(x, false, k), medicoId: DUENO[0], medico: DUENO[1], mia: DUENO[0] === "m0" })), ...DE_OTROS.map((x, k) => serv(x, true, k + 10))] as any[];
+function Jefa() {
+  const [lista, setLista] = useState(DE_JEFE), [inicial, setInicial] = useState(() => tramo(DE_JEFE));
+  return <Concentrado inicial={inicial as any} hoy={HOY} zona={ZONA} umbralEspera={20} vigencias={VIG} medicos={MEDICOS} yo={{ id: "m0" }}
+    alEstudios={(s) => { const l = lista.map((x) => (x.solicitudId === s.solicitudId ? s : x)); setLista(l); setInicial(tramo(l)); }} />;
+}
+const cuerpo = jefe ? <><Jefa />
     <Notificacion visible={que === "aviso"} alCerrar={() => {}} duracion={0} titulo="Ya no falta nada" mensaje="Consuelo Ejemplo Tamay" icono="calendario" tono="acento" accion={{ etiqueta: "Reprogramar", alElegir: () => {} }} /></>
   : prop ? <Mias />
   : <Pantalla titulo="Mis solicitudes" subtitulo="Los pacientes que mandaste a programar" acciones={nueva}><MisSolicitudes solicitudes={L} {...comunes} /></Pantalla>;

@@ -19,7 +19,7 @@ import "@/componentes/quirofano/quirofano.css";
 import { PieCerradas, recordarLugar, restaurarLugar, useCerradas, type Lugar } from "./cerradas";
 import "./solicitudes.css";
 import { DetalleMia } from "@/maqueta/DetalleMia";
-import { useEstudios, Estudios, BarraGuardar, estudiosDeServicio } from "@/maqueta/Estudios";
+import { useEstudios, Estudios, BarraGuardar, estudiosDeServicio, faltanDeServicio, guardarDeServicio } from "@/maqueta/Estudios";
 import type { ArchivoDeSolicitud } from "@/lib/datos/quirofano/solicitud-externa";
 import {
   CORTO_PUNTO,
@@ -96,6 +96,8 @@ export interface PropsConcentrado {
   medicos: readonly MedicoDeBase[] | null;
   yo: { id: string | null };
   /** «Mis solicitudes»: la misma tabla con lo propio (sin médico, con «Actualizar» y su detalle). */
+  /** Jefe y suplente también actualizan los estudios de la solicitud de otro médico (decidido por Ángel). */
+  alEstudios?: (s: SolicitudServicio) => void;
   mias?: { alCambiar: (s: SolicitudServicio) => void; alRetirar: (s: SolicitudServicio) => void; nueva: ReactNode; vacia: ReactNode };
 }
 
@@ -188,6 +190,7 @@ export function Concentrado({
   vigencias,
   medicos,
   yo,
+  alEstudios,
   mias,
 }: PropsConcentrado) {
   useBarrasAlDesplazar();
@@ -558,6 +561,7 @@ export function Concentrado({
             zona={zona}
             vigencias={vigencias}
             alCerrar={() => setAbierta(null)}
+            alEstudios={alEstudios}
             alQuitar={(motivo) => setAviso(`${seleccion.paciente} salió de la cola: ${motivo}.`)}
           />
         ) : null}
@@ -1248,7 +1252,9 @@ export function Detalle({
   vigencias,
   alCerrar,
   alQuitar,
+  alEstudios,
 }: {
+  alEstudios?: (s: SolicitudServicio) => void;
   /** «Mis solicitudes»: los estudios van arriba y el pie es el suyo. */
   mia?: { arriba: ReactNode; final: ReactNode; pie: ReactNode };
   s: SolicitudServicio;
@@ -1287,8 +1293,12 @@ export function Detalle({
   // Código con su nombre del catálogo y, aparte, el complemento del médico (si escribió).
   const catalogoCx = s.procedimientoCatalogo ? enOracion(s.procedimientoCatalogo) : s.procedimiento;
   const catalogoDx = s.diagnosticoCatalogo ? enOracion(s.diagnosticoCatalogo) : s.diagnostico;
-  const prop = (window as any).__caso === "jefe" && !mia && esActiva(s);
-  const est = useEstudios(estudiosDeServicio(s), { hoy, vigencias, abiertos: [], quien: "tu" });
+  const prop = !mia && esActiva(s);
+  const est = useEstudios(estudiosDeServicio(s), {
+    hoy, vigencias, abiertos: [], faltan: faltanDeServicio(s), quien: "Dra. Rosa Modelo Arce (jefatura)",
+    cirugia: s.fechaCirugia && s.estado === "programada" ? s.fechaCirugia : undefined,
+    alGuardar: (l) => alEstudios?.(guardarDeServicio(s, l, vigencias)),
+  });
   const sinFecha = s.estado === "en_cola" || s.estado === "suspendida";
 
   return (
@@ -1465,7 +1475,7 @@ export function Detalle({
             </dd>
           </dl>
         </div>
-        {mia ? null : (
+        {mia || prop ? null : (
         <div className="cs-sec">
           <h3>Archivos</h3>
           <Archivos solicitudId={s.solicitudId} hay={s.archivos} />

@@ -26,14 +26,22 @@ const minus = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
 export const enLista = (x: string[]) => (x.length > 1 ? `${x.slice(0, -1).join(", ")} y ${x.at(-1)}` : (x[0] ?? ""));
 export const nombres = (p: PuntoProtocolo[]) => enLista(p.map((x) => minus(NOMBRE_PUNTO[x])));
 
+/** Lo que la maqueta sabe de cada solicitud y lo que ya se guardó en la vista de Jefatura. */
+const datos = (id: string): { faltan: PuntoProtocolo[]; estudios?: Estudio[] } => ((window as any).__estudios ?? {})[id] ?? { faltan: [] };
+export const faltanDeServicio = (s: SolicitudServicio) => datos(s.solicitudId).faltan;
 export function estudiosDeServicio(s: SolicitudServicio): Estudio[] {
   const W = window as any;
-  return (["laboratorios", "vpo", "vpa"] as const).map((punto) => ({ punto, fecha: s.protocolo[punto].fecha, archivos: 1, por: W.__caso === "jefe" && punto === "vpo" ? "Dr. Saúl Ejemplo Rivas (suplente) · 20 de diciembre, 10:40" : undefined }));
+  return datos(s.solicitudId).estudios ?? (["laboratorios", "vpo", "vpa"] as const).map((punto) => ({ punto, fecha: s.protocolo[punto].fecha, archivos: 1, por: W.__caso === "jefe" && punto === "vpo" ? "Dr. Saúl Ejemplo Rivas (suplente) · 20 de diciembre, 10:40" : undefined }));
+}
+export function guardarDeServicio(s: SolicitudServicio, estudios: Estudio[], vigencias: VigenciasMeses): SolicitudServicio {
+  const W = window as any;
+  W.__estudios = { ...W.__estudios, [s.solicitudId]: { faltan: faltanDeServicio(s).filter((p) => !estudios.find((x) => x.punto === p)?.nuevo), estudios } };
+  return { ...s, protocolo: Object.fromEntries(estudios.map((x) => [x.punto, { fecha: x.fecha, vence: venceEl(x.fecha, vigencias[x.punto]) }])) as SolicitudServicio["protocolo"] };
 }
 
 export function useEstudios(
   inicial: Estudio[],
-  o: { hoy: string; vigencias: VigenciasMeses; cirugia?: string; abiertos: PuntoProtocolo[]; faltan?: PuntoProtocolo[]; quien?: "tu"; alGuardar?: (l: Estudio[]) => void },
+  o: { hoy: string; vigencias: VigenciasMeses; cirugia?: string; abiertos: PuntoProtocolo[]; faltan?: PuntoProtocolo[]; /** Si guarda alguien que no la mandó: su nombre. */ quien?: string; alGuardar?: (l: Estudio[]) => void },
 ) {
   const caso = (window as any).__caso as string;
   const [lista, setLista] = useState(inicial);
@@ -69,7 +77,7 @@ export function useEstudios(
       if (!y?.fecha) return x;
       const mismo = y.fecha === x.fecha;
       const suma = y.archivo && !falla.some((f) => f.punto === x.punto) ? 1 : 0;
-      return { ...x, fecha: y.fecha, archivos: (mismo ? x.archivos : 0) + suma, por: o.quien ? "Tú · hoy, 13:20" : undefined, nuevo: true,
+      return { ...x, fecha: y.fecha, archivos: (mismo ? x.archivos : 0) + suma, por: o.quien ? `${o.quien} · hoy, 13:20` : undefined, nuevo: true,
         anteriores: !mismo && x.archivos ? { fecha: x.fecha, archivos: x.archivos } : x.anteriores };
     });
     setLista(nueva);
@@ -194,7 +202,7 @@ function Abierto({ e, x }: { e: E; x: Estudio }) {
           <b>{nombre}</b>
           <span className="me-est" data-tono={vale ? "ok" : s.tono}>{vale ? `Vigente hasta el ${fechaDiaMes(venceEl(v.fecha, e.vigencias[x.punto]))}` : s.texto}</span>
         </span>
-        {urge ? null : (
+        {urge && !e.quien ? null : (
           <button type="button" className="me-x" aria-label={`No actualizar ${minus(nombre)}`} onClick={() => { e.setAbiertos((a) => a.filter((p) => p !== x.punto)); e.setB(({ [x.punto]: _, ...r }) => r as typeof e.b); }}><Icono nombre="cruz" tamano={13} grosor={2.6} /></button>
         )}
       </div>
