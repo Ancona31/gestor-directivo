@@ -450,9 +450,11 @@ function Renglones({ f, children }: { f: FilaPublica; children: ReactNode }) {
       </tr>
       {f.marca ? (
         <tr className="dp-tr-mk">
-          <td colSpan={7}>
+          <td colSpan={5}>
             <Marca f={f} />
           </td>
+          {/* Las dos columnas que solo hay en ancho: contadas de más, la tabla angosta se descuadra. */}
+          <td colSpan={2} className="dp-x" />
         </tr>
       ) : null}
     </>

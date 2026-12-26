@@ -57,11 +57,16 @@ async function delAdelanto(): Promise<ProgramacionDelDia | undefined> {
     : r;
 }
 
+/** Lo que tapa el encabezado de la tabla al desplazar. */
+const BAJO_EL_ENCABEZADO = 56;
 /** Dónde están en la pantalla las cirugías que se están leyendo. */
 function queSeLee(): { lugar: string; arriba: number }[] {
   return [...document.querySelectorAll<HTMLElement>("[data-lugar]")]
     .map((e) => ({ lugar: e.dataset.lugar!, caja: e.getBoundingClientRect() }))
-    .filter(({ caja }) => caja.height > 0 && caja.top >= 0 && caja.top < window.innerHeight)
+    .filter(
+      ({ caja }) =>
+        caja.height > 0 && caja.top >= BAJO_EL_ENCABEZADO && caja.top < window.innerHeight,
+    )
     .map(({ lugar, caja }) => ({ lugar, arriba: caja.top }));
 }
 /** Deja en el mismo lugar la primera que siga ahí: lo que entró o salió arriba no la mueve. */
@@ -232,6 +237,10 @@ export function Vigente({ token }: { token: string }) {
       window.removeEventListener("afterprint", despues);
     };
   }, [seVe, fechas, tapar]);
+  const entendido = () => {
+    leyendo.current = queSeLee();
+    setNuevas([]);
+  };
   const imprimir = async (cuales: string[]) => {
     flushSync(() => setPapel(cuales));
     const logos = [...document.querySelectorAll<HTMLImageElement>(".dp-hojas img")];
@@ -252,7 +261,7 @@ export function Vigente({ token }: { token: string }) {
   useLayoutEffect(() => {
     if (leyendo.current && lugar.current === null) noMover(leyendo.current);
     leyendo.current = null;
-  }, [leida]);
+  }, [leida, nuevas]);
   useLayoutEffect(() => {
     if (!seVe || lugar.current === null) return;
     window.scrollTo({ top: lugar.current, behavior: "instant" });
@@ -275,7 +284,7 @@ export function Vigente({ token }: { token: string }) {
                   <b>{aviso.titulo}</b>
                   {aviso.detalle}
                 </p>
-                <button type="button" className="dp-boton" onClick={() => setNuevas([])}>
+                <button type="button" className="dp-boton" onClick={entendido}>
                   Entendido
                 </button>
               </div>
