@@ -583,6 +583,7 @@ begin
     ('app.mis_dispositivos()', '{authenticated}'),
     ('app.fn_cerrar_mi_dispositivo(uuid)', '{authenticated}'),
     ('app.mantener_accesos()', '{service_role}'),
+    ('app.mantener_accesos_de_la_hora(timestamptz)', '{}'),  -- 1373: solo la tarea programada
     ('app.fn_definir_pin(text)', '{authenticated}'),
     ('app.verificar_pin(uuid, uuid, text)', '{}'),  -- 0802: en desuso (pin_intentos)
     ('app.personal_para_piso()', '{}'),  -- 0802: retirada (la sustituye app.buscar_en_piso)
@@ -833,7 +834,7 @@ begin
     ('app.series_al_dia_todas()', '{}'),
     -- 1308–1309: la regla de los guardados; internas, las llaman las funciones de cada módulo.
     ('app.avisar_egreso(uuid)', '{}'),
-    -- Una cama, un paciente, y el egreso que se nombró (1359).
+    -- Una cama, un paciente, y el egreso que se nombró (1376).
     ('app.avisar_ya_egresado(uuid)', '{}'),
     ('app.texto_del_egreso(uuid)', '{}'),
     ('app.texto_quien_y_cuando(jsonb, text, text)', '{}'),
@@ -845,6 +846,9 @@ begin
     ('app.avisar_egreso_regresado(uuid, uuid, timestamptz)', '{}'),
     ('app.pendientes_vuelven_al_deshacer(public.estancias, timestamptz)', '{}'),
     ('app.pendientes_siguen_al_reabierto(public.estancias, jsonb, timestamptz)', '{}'),
+    ('app.pendiente_reabrir_del_egreso(public.pendientes)', '{}'),
+    ('app.pendiente_pedido_de_nuevo(public.pendientes)', '{authenticated}'),
+    ('app.solo_sigue_al_reabierto(jsonb, jsonb)', '{authenticated,service_role}'),
     -- La cama, dónde espera y salir de la unidad con lo que se veía; «Deshacer» solo lo propio (1431).
     ('app.fn_usar_cama_apartada(uuid, uuid, text, jsonb, uuid)', '{authenticated}'),
     ('app.fn_deshacer_en_censo(uuid, uuid, uuid)', '{authenticated}'),

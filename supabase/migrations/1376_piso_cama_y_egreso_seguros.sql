@@ -1,4 +1,4 @@
--- 1359 · Piso: una cama, un paciente; y cada egreso, cada «Deshacer» y cada cama liberada son los que la persona nombró.
+-- 1376 · Piso: una cama, un paciente; y cada egreso, cada «Deshacer» y cada cama liberada son los que la persona nombró.
 --
 -- Vale siempre, también con la protección de guardados apagada y con pantallas de la versión anterior:
 --  1. A quien está en otro servicio no se le pone una cama de este: para eso está «Regresa a Ortopedia». La cama que le
@@ -13,6 +13,7 @@
 --     al paciente no lo vuelve a sacar; dice quién lo regresó y cuándo.
 --  6. «Deshacer» un egreso regresa todo lo que cambió ese toque, también el protocolo de quien se va sin operarse
 --     (p_sin_cirugia: se cierra en el mismo guardado) y quién tenía, pidió o detenía cada pendiente.
+--     Cada pendiente es el mismo en un renglón nuevo: conserva sus horas, su origen y su regla, y lo que colgaba de él lo sigue.
 --  7. Ningún «Deshacer» deja a dos en una cama: si la suya ya es de otro, a ese no se le mueve y el que regresa espera cama.
 --  8. «S 6» y «S6» son la misma cama, salvo que el catálogo tenga las dos (app.clave_de_cama).
 --  9. «Egresos de hoy» va desde el último corte de las 07:00; al jefe le trae aparte la guardia anterior.
@@ -34,7 +35,7 @@ create table public.camas_por_aclarar (
   foreign key (estancia_id, servicio_id) references public.estancias (id, servicio_id)
 );
 comment on table public.camas_por_aclarar is
-  'Camas de este servicio que al llegar 1359 estaban anotadas en alguien que está en otro servicio. Deja de contar en cuanto cambia de cama, regresa o egresa.';
+  'Camas de este servicio que al llegar 1376 estaban anotadas en alguien que está en otro servicio. Deja de contar en cuanto cambia de cama, regresa o egresa.';
 create index camas_por_aclarar_servicio on public.camas_por_aclarar (servicio_id);
 alter table public.camas_por_aclarar enable row level security;
 alter table public.camas_por_aclarar force row level security;
@@ -320,7 +321,7 @@ select jsonb_build_object(
   'config', (select conf from cfg), 'config_labs', app.config_labs((select id from s)),
   'ocupacion', (select to_jsonb(o) from app.ocupacion_servicio((select id from s)) o),
   'camas_libres', app.camas_libres((select id from s)),
-  -- 1359 · Quien está en otro servicio con una cama de aquí anotada y con quién la comparte: {estancia: [las otras]}.
+  -- 1376 · Quien está en otro servicio con una cama de aquí anotada y con quién la comparte: {estancia: [las otras]}.
   'camas_por_aclarar', coalesce((
     select jsonb_object_agg(e.id, coalesce((
              select jsonb_agg(x.id order by x.id) from public.estancias x
@@ -950,12 +951,20 @@ begin
        and app.clave_de_cama(v_servicio, x.cama) = app.clave_de_cama(v_servicio, v_cama) and x.id <> p_estancia
      limit 1;
   end if;
-  if v_otra is not null then
-    perform from public.estancias x where x.id in (p_estancia, v_otra) and x.servicio_id = v_servicio
-     order by x.id for update;
+  -- 1376 · Como app.censo_tomar_estancia, pero con el candado débil: mientras espera la cama no detiene a quien, ya con ella,
+  -- solo apunta a uno de estos internamientos (el reingreso apunta al anterior).
+  perform from public.estancias x where x.id in (p_estancia, v_otra) and x.servicio_id = v_servicio
+   order by x.id for no key update;
+  select * into e from public.estancias x where x.id = p_estancia and x.servicio_id = v_servicio;
+  if e.id is null then
+    raise exception 'Paciente no encontrado en el censo' using errcode = 'P0002';
+  elsif e.egreso_en is not null then
+    raise exception 'El paciente ya egresó del censo' using errcode = 'P0001';
+  elsif p_version <> e.version then
+    raise exception 'El paciente cambió mientras lo editabas; vuelve a cargar el censo'
+      using errcode = 'PT409', hint = 'conflicto_version';
   end if;
-  e := app.censo_tomar_estancia(p_estancia, p_version);
-  -- 1359 · A quien está en otro servicio no se le pone cama de aquí, y al que ya regresó no se le anota una de allá.
+  -- 1376 · A quien está en otro servicio no se le pone cama de aquí, y al que ya regresó no se le anota una de allá.
   -- Sin saber qué veía la pantalla (versión anterior), basta que la cama sea de este servicio.
   if coalesce(p_de_otro_servicio <> e.cama_ajena,
               e.cama_ajena and v_cama is not null
@@ -977,6 +986,10 @@ begin
   if v_otra is not null and not e.cama_ajena then
     select * into o from public.estancias where id = v_otra and servicio_id = v_servicio;
     if o.egreso_en is null and app.clave_de_cama(v_servicio, o.cama) = app.clave_de_cama(v_servicio, v_cama) then
+      -- El turno del rol va antes que las dos camas.
+      if e.tratante_temporal then
+        perform from public.rol_tratante x where x.servicio_id = v_servicio for update;
+      end if;
       update public.estancias set cama = null where id = e.id and servicio_id = v_servicio;
       update public.estancias set cama = v_anterior where id = o.id and servicio_id = v_servicio;
     else
@@ -1017,7 +1030,7 @@ begin
   if p_conserva is null then
     raise exception 'Indica si conserva su cama o pasa a una cama del otro servicio' using errcode = '22023';
   end if;
-  -- 1359 · Su cama de aquí no pasa a contarse como del otro servicio: si se queda en ella, la conserva.
+  -- 1376 · Su cama de aquí no pasa a contarse como del otro servicio: si se queda en ella, la conserva.
   if not p_conserva and not e.cama_ajena
      and app.clave_de_cama(e.servicio_id, v_cama) = app.clave_de_cama(e.servicio_id, e.cama) then
     raise exception 'La % es su cama de este servicio: elige que se queda en ella, o escribe la del otro servicio.', e.cama
@@ -1130,7 +1143,7 @@ begin
              and (e.cama_ajena, app.clave_de_cama(v_servicio, e.cama))
                  is distinct from (c.cama_ajena_nueva, app.clave_de_cama(v_servicio, c.cama_nueva));
   if not v_queda then
-    -- 1359 · La que tenía por aclarar vuelve a estarlo: también la ocupa.
+    -- 1376 · La que tenía por aclarar vuelve a estarlo: también la ocupa.
     update public.camas_por_aclarar q set aclarada_en = null
      where q.estancia_id = e.id and q.servicio_id = v_servicio and q.aclarada_en = c.creado_en and c.cama_ajena_anterior
        and app.clave_de_cama(v_servicio, q.cama) = app.clave_de_cama(v_servicio, c.cama_anterior);
@@ -1142,7 +1155,7 @@ begin
       if v_pista is distinct from 'cama_ocupada' then
         raise;
       end if;
-      -- 1359 · Ya es de otro paciente: a ese no se le mueve; el que regresa queda en espera de cama.
+      -- 1376 · Ya es de otro paciente: a ese no se le mueve; el que regresa queda en espera de cama.
       update public.estancias set cama_ajena = false, cama = null where id = e.id and servicio_id = v_servicio;
       update public.camas_por_aclarar set aclarada_en = now()
        where estancia_id = e.id and servicio_id = v_servicio and aclarada_en is null;
@@ -1164,7 +1177,7 @@ end $function$;
 -- La clave del egreso se queda aunque se deshaga: con ella se sabe que ese envío ya se guardó una vez.
 alter table public.estancias add column egreso_clave uuid;
 create unique index estancias_egreso_clave on public.estancias (servicio_id, egreso_clave) where egreso_clave is not null;
-comment on column public.estancias.egreso_clave is 'Clave contra repetidos del último egreso, también si ya se deshizo (1359).';
+comment on column public.estancias.egreso_clave is 'Clave contra repetidos del último egreso, también si ya se deshizo (1376).';
 alter table public.estancia_egresos_deshechos
   add column egreso_clave uuid,
   add column egreso_capturado_en timestamptz,
@@ -1218,12 +1231,12 @@ begin
   if p_tipo = 'registro_invalido' then
     raise exception 'Un registro inválido se retira o se anula, no se egresa' using errcode = '22023';
   end if;
-  -- 1359 · Con el renglón apartado: dos a la vez se contestan uno tras otro.
+  -- 1376 · Con el renglón apartado: dos a la vez se contestan uno tras otro.
   select * into e from public.estancias where id = p_estancia and servicio_id = v_servicio for update;
   if e.id is null then
     raise exception 'Paciente no encontrado en el censo' using errcode = 'P0002';
   end if;
-  -- 1359 · Solo es «repetido» el mismo egreso de la misma persona, y contesta la hora que quedó. Lo demás no se guardó:
+  -- 1376 · Solo es «repetido» el mismo egreso de la misma persona, y contesta la hora que quedó. Lo demás no se guardó:
   -- dice quién, cuándo y qué quedó.
   if e.egreso_en is not null then
     if e.egreso_registrado_por is distinct from app.personal_actual() or e.egreso_tipo <> p_tipo
@@ -1236,7 +1249,7 @@ begin
                               'egreso_capturado_en', e.egreso_capturado_en,
                               'registrado_despues', e.egreso_registrado_despues, 'destino', e.egreso_destino);
   end if;
-  -- 1359 · Lo mismo que ya se guardó y alguien deshizo. Con clave, la misma; sin clave (versión anterior), el último egreso
+  -- 1376 · Lo mismo que ya se guardó y alguien deshizo. Con clave, la misma; sin clave (versión anterior), el último egreso
   -- deshecho por otra persona, si era de quien lo repite, con los mismos datos y hace menos de 10 minutos.
   if p_clave is not null and exists (select from public.estancias x
                                       where x.servicio_id = v_servicio and x.egreso_clave = p_clave and x.id <> e.id) then
@@ -1289,7 +1302,7 @@ begin
 
   -- Necesita ambulancia y no está: alta demorada "Sin ambulancia", sin egresar.
   if p_medio = 'ambulancia' and v_ambulancia <> 'disponible' then
-    -- 1359 · Se queda en el censo: el protocolo se cierra como en «Alta demorada», en este mismo guardado.
+    -- 1376 · Se queda en el censo: el protocolo se cierra como en «Alta demorada», en este mismo guardado.
     if v_sin_cirugia is not null then
       perform app.fn_se_va_sin_operarse(e.id, p_sin_cirugia);
       select * into e from public.estancias x where x.id = e.id and x.servicio_id = v_servicio;
@@ -1331,7 +1344,7 @@ begin
 
   -- 0670 · El egreso cierra todo, también la VPA sin resultado (app.vpa_pide_resultado).
   perform set_config('argus.cierre_al_egreso', e.id::text || '@' || statement_timestamp()::text, true);
-  -- 1359 · Se va sin operarse: el protocolo se cierra aquí, con su motivo y con la marca del egreso, y vuelve con él al
+  -- 1376 · Se va sin operarse: el protocolo se cierra aquí, con su motivo y con la marca del egreso, y vuelve con él al
   -- deshacer. Su estado y «requiere protocolo» quedan como estaban al salir.
   if v_sin_cirugia is not null and app.protocolo_pendiente(e) then
     update public.pendientes
@@ -1444,7 +1457,7 @@ begin
   r := app.fn_egresar_censo(p_estancia, 'cambio_servicio', null, null, p_pendientes, p_decisiones, v_destino,
                             p_egreso_en, p_clave => p_clave);
   if coalesce((r ->> 'repetido')::boolean, false) then
-    -- 1359 · Con otra cama de destino no es el mismo egreso.
+    -- 1376 · Con otra cama de destino no es el mismo egreso.
     if exists (select from public.estancias e where e.id = p_estancia and e.servicio_id = v_servicio
                   and e.egreso_cama_destino is distinct from v_cama) then
       perform app.avisar_ya_egresado(p_estancia);
@@ -1482,8 +1495,14 @@ begin
       new.nacio_en := a.nacio_en;
       new.nacio_de := coalesce(a.nacio_de, a.id);
       new.proceso_desde := a.proceso_desde;
+      -- Deshacer no es pedirlo de nuevo: sigue siendo de quien lo pidió, cuando lo pidió. Quién deshizo queda en la fila.
       if new.datos ->> 'reabre' in ('egreso_deshecho', 'ingreso_restituido', 'sin_cirugia_deshecho') then
+        new.datos := new.datos || jsonb_build_object('deshecho', jsonb_build_object('por', new.creado_por, 'en', now()));
         new.creado_por := a.creado_por;
+        new.creado_en := a.creado_en;
+        new.del_jefe := a.del_jefe;
+        new.guardia_dia := a.guardia_dia;
+        new.guardia_id := a.guardia_id;
       end if;
     elsif a.id is not null then
       -- 2. Eslabón: nacimiento propio; el proceso viene de antes.
@@ -1509,9 +1528,117 @@ begin
   return new;
 end $function$;
 
--- Lo que cerró ese egreso vuelve abierto, con su nacimiento (reapertura, 0141): el mismo pendiente en un renglón nuevo, con
--- quién lo pidió, a quién se asignó, quién lo tenía, qué detiene y qué se pidió en su hilo. Se cerró al capturar el egreso, no
--- a la hora declarada. Los prioritarios y lo ya solicitado siguen al renglón nuevo solos (disparadores de pendientes).
+-- Un pendiente que cerró un egreso y se reabre al deshacerlo es el mismo, en un renglón nuevo que sigue al cerrado:
+--  · conserva su origen y la clave de su regla (de eso depende si es «nuevo», quién lo quita y quién lo cumple);
+--  · lo que apuntaba al cerrado y sigue vigente, o ya era historia, apunta al nuevo, con su id y sus horas;
+--  · lo que terminó el egreso se queda como terminó y se repite, vigente, como estaba.
+-- datos.del_egreso es el id del que sigue: así se distingue de cualquier otra reapertura.
+alter table public.pendientes drop constraint pendientes_check3;
+alter table public.pendientes add constraint pendientes_check3 check (
+  case when anterior_id is not null and coalesce(datos ->> 'del_egreso' = anterior_id::text, false) then true
+       else (origen = 'cadena') = (anterior_id is not null) end);
+drop index public.pendientes_regla;
+create unique index pendientes_regla on public.pendientes (estancia_id, regla_clave)
+  where regla_clave is not null and not cerrado_al_egreso;
+
+-- ¿Lo único que cambia es que apunta al pendiente reabierto en vez del que cerró el egreso?
+create function app.solo_sigue_al_reabierto(antes jsonb, despues jsonb) returns boolean
+language sql stable set search_path = pg_catalog, public, pg_temp as $$
+  select coalesce(bool_and(k.key in ('pendiente_id', 'madre_id', 'padre_id', 'hijo_id', 'nodo_id', 'pendiente_origen_id')
+                           and exists (select from public.pendientes n
+                                        where n.id::text = despues ->> k.key and n.anterior_id::text = k.value #>> '{}'
+                                          and n.datos ->> 'del_egreso' = n.anterior_id::text
+                                          and n.servicio_id = (antes ->> 'servicio_id')::uuid
+                                          and n.estancia_id = (antes ->> 'estancia_id')::uuid)), false)
+    from jsonb_each(antes) k
+   where k.key not in ('version', 'actualizado_en') and k.value is distinct from despues -> k.key
+$$;
+revoke all on function app.solo_sigue_al_reabierto(jsonb, jsonb) from public, anon;
+grant execute on function app.solo_sigue_al_reabierto(jsonb, jsonb) to authenticated, service_role;
+
+-- Lo que no se edita sigue sin editarse, salvo eso.
+do $$
+declare
+  t record;
+  v text;
+  c constant text := ' WHEN (not app.solo_sigue_al_reabierto(to_jsonb(old), to_jsonb(new))) EXECUTE ';
+begin
+  for t in select g.oid, g.tgname, x.tabla from unnest(array['pendiente_asignaciones', 'pendiente_tomas', 'pendiente_solicitudes',
+                'pendiente_aplazamientos', 'pendiente_envios', 'pendiente_actualizaciones', 'valoracion_vueltas', 'valoracion_pedidos',
+                'valoracion_decisiones', 'valoracion_pelotas', 'programar_detenciones', 'programar_eventos', 'adjuntos',
+                'formatos_emitidos', 'altas_diferidas', 'manejos_conjuntos', 'cambios_de_servicio']) x (tabla)
+             join pg_trigger g on g.tgrelid = ('public.' || x.tabla)::regclass
+                              and g.tgname in ('fija', 'fijo', 'inmutable', 'solo_terminar', 'adjunto_antes') loop
+    v := pg_get_triggerdef(t.oid);
+    execute format('drop trigger %I on public.%I', t.tgname, t.tabla);
+    if v like '%BEFORE DELETE OR UPDATE%' then
+      execute replace(replace(v, 'BEFORE DELETE OR UPDATE', 'BEFORE DELETE'), 'TRIGGER ' || t.tgname, 'TRIGGER ' || t.tgname || '_al_borrar');
+      v := replace(v, 'BEFORE DELETE OR UPDATE', 'BEFORE UPDATE');
+    end if;
+    execute replace(v, ' EXECUTE ', c);
+  end loop;
+  -- Al reabrirlo no corre lo que valida o copia para las otras reaperturas: aquí pasa todo, y ya se había validado.
+  for t in select g.oid, g.tgname from pg_trigger g
+            where g.tgrelid = 'public.pendientes'::regclass
+              and g.tgname in ('datos_pedido', 'prioridad_sigue', 'solicitud_sigue', 'detencion_material_reabierta', 'hilo_pelota',
+                               'posquirurgica_solo_operado') loop
+    v := pg_get_triggerdef(t.oid);
+    execute format('drop trigger %I on public.pendientes', t.tgname);
+    if t.tgname = 'hilo_pelota' then
+      execute replace(replace(v, 'AFTER INSERT OR UPDATE', 'AFTER UPDATE'), 'TRIGGER hilo_pelota', 'TRIGGER hilo_pelota_al_cambiar');
+      v := replace(v, 'AFTER INSERT OR UPDATE OF estado', 'AFTER INSERT');
+    end if;
+    execute case when v like '% WHEN (%' then replace(v, ' WHEN (', ' WHEN (new.datos ->> ''del_egreso'' is distinct from new.anterior_id::text and ')
+                 else replace(v, ' EXECUTE ', ' WHEN (new.anterior_id is null or new.datos ->> ''del_egreso'' is distinct from new.anterior_id::text) EXECUTE ') end;
+  end loop;
+end $$;
+
+-- El renglón que sigue al que cerró el egreso; vacío si ya hay otro igual abierto. Los egresos de antes de 1313 no dejaron marca:
+-- la clave de su regla se queda en el cerrado.
+create function app.pendiente_reabrir_del_egreso(x public.pendientes) returns uuid
+language sql security definer set search_path = pg_catalog, public, pg_temp as $$
+  insert into public.pendientes (unidad_id, servicio_id, estancia_id, tipo, descripcion, origen, regla_clave, anterior_id, datos, creado_por,
+                                 visto_en, visto_por)
+  values (x.unidad_id, x.servicio_id, x.estancia_id, x.tipo, x.descripcion,
+          case when x.origen = 'regla' and not x.cerrado_al_egreso then 'cadena' else x.origen end,
+          case when x.cerrado_al_egreso then x.regla_clave end, x.id,
+          (x.datos - 'sin_cirugia') || jsonb_build_object('reabre', 'egreso_deshecho', 'del_egreso', x.id)
+            || case when coalesce(x.datos ->> 'reabre', 'egreso_deshecho') = 'egreso_deshecho' then '{}'
+                    else jsonb_build_object('reabria', x.datos -> 'reabre') end,
+          app.personal_actual(), x.visto_en, x.visto_por)
+  on conflict do nothing
+  returning id
+$$;
+
+-- ¿Se volvió a pedir? Haber vuelto de un egreso no cuenta: quien lo escribió lo puede quitar igual que antes.
+create function app.pendiente_pedido_de_nuevo(p public.pendientes) returns boolean
+language sql stable set search_path = pg_catalog, public, pg_temp as $$
+  with recursive l (id, anterior_id, nacio_de, vuelve) as (
+    select p.id, p.anterior_id, p.nacio_de, coalesce(p.datos ->> 'del_egreso' = p.anterior_id::text, false)
+    union all
+    select a.id, a.anterior_id, a.nacio_de, coalesce(a.datos ->> 'del_egreso' = a.anterior_id::text, false)
+      from l join public.pendientes a on a.id = l.anterior_id and a.servicio_id = p.servicio_id
+     where l.vuelve)
+  select coalesce(bool_or(l.nacio_de is not null) filter (where not l.vuelve), false) from l
+$$;
+revoke all on function app.pendiente_pedido_de_nuevo(public.pendientes) from public, anon, service_role;
+grant execute on function app.pendiente_pedido_de_nuevo(public.pendientes) to authenticated;
+do $$
+declare
+  f record;
+  v text;
+begin
+  for f in select * from (values ('app.puede_anular_pendiente_de(public.pendientes, boolean, uuid)'::regprocedure, 'x.nacio_de is null', 'not app.pendiente_pedido_de_nuevo(x)'),
+                                 ('app.fn_anular_pendiente(uuid, text, text)', 'p.nacio_de is not null', 'app.pendiente_pedido_de_nuevo(p)')) z (fn, antes, ahora) loop
+    v := pg_get_functiondef(f.fn);
+    if position(f.antes in v) = 0 then
+      raise exception 'La función % ya no es la que se esperaba', f.fn;
+    end if;
+    execute replace(v, f.antes, f.ahora);
+  end loop;
+end $$;
+
+-- Lo que cerró ese egreso vuelve abierto. Se cerró al capturar el egreso, no a la hora declarada.
 create function app.pendientes_vuelven_al_deshacer(e public.estancias, p_captura timestamptz) returns integer
 language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
 declare
@@ -1527,16 +1654,8 @@ begin
               and not exists (select from public.pendientes s where s.anterior_id = p.id and s.servicio_id = e.servicio_id and s.tipo = p.tipo)
               and not exists (select from public.pendiente_serie_vueltas v where v.servicio_id = e.servicio_id and v.pendiente_id = p.id)
             order by p.nacio_en, p.id loop
-    v_nuevo := null;
-    insert into public.pendientes (unidad_id, servicio_id, estancia_id, tipo, descripcion, origen, anterior_id, datos, creado_por,
-                                   del_jefe, visto_en, visto_por)
-    values (x.unidad_id, x.servicio_id, x.estancia_id, x.tipo, x.descripcion, 'cadena', x.id,
-            (x.datos - 'sin_cirugia') || jsonb_build_object('reabre', 'egreso_deshecho'), app.personal_actual(), x.del_jefe, x.visto_en, x.visto_por)
-    on conflict do nothing
-    returning id into v_nuevo;
-    if v_nuevo is null then
-      continue;
-    end if;
+    v_nuevo := app.pendiente_reabrir_del_egreso(x);
+    continue when v_nuevo is null;
     n := n + 1;
     v_ids := v_ids || jsonb_build_object(x.id::text, v_nuevo);
     -- Lo que detenía «Programar» y terminó porque el egreso cerró su pendiente.
@@ -1560,111 +1679,128 @@ begin
   return n;
 end $$;
 
--- A quién se asignó, quién lo tenía y qué se pidió en su hilo pasan del renglón cerrado al reabierto (p_ids: {cerrado: nuevo}).
+-- Todo lo que cuelga del renglón cerrado pasa al reabierto (p_ids: {cerrado: nuevo}).
 create function app.pendientes_siguen_al_reabierto(e public.estancias, p_ids jsonb, p_captura timestamptz) returns void
 language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
-declare
-  v_yo uuid := app.personal_actual();
-  a public.pendiente_asignaciones;
-  h public.valoracion_pedidos;
-  m uuid;
 begin
-  for a in select x.* from public.pendiente_asignaciones x
-            where x.servicio_id = e.servicio_id and x.estancia_id = e.id and x.retirada_en is null and p_ids ? x.pendiente_id::text loop
-    update public.pendiente_asignaciones set retirada_en = now(), retirada_por = v_yo where id = a.id and servicio_id = e.servicio_id;
-    insert into public.pendiente_asignaciones (unidad_id, servicio_id, pendiente_id, estancia_id, asignada_a, asignada_por, origen, asignada_en, vista_en)
-    values (a.unidad_id, a.servicio_id, (p_ids ->> a.pendiente_id::text)::uuid, a.estancia_id, a.asignada_a, a.asignada_por, a.origen,
-            a.asignada_en, a.vista_en);
-  end loop;
+  update public.pendiente_asignaciones t set pendiente_id = (p_ids ->> t.pendiente_id::text)::uuid
+   where t.servicio_id = e.servicio_id and t.estancia_id = e.id and p_ids ? t.pendiente_id::text;
+  update public.pendiente_prioridades t set pendiente_id = (p_ids ->> t.pendiente_id::text)::uuid
+   where t.servicio_id = e.servicio_id and t.estancia_id = e.id and p_ids ? t.pendiente_id::text;
+  update public.pendiente_aplazamientos t set pendiente_id = (p_ids ->> t.pendiente_id::text)::uuid
+   where t.servicio_id = e.servicio_id and t.estancia_id = e.id and p_ids ? t.pendiente_id::text;
+  update public.pendiente_envios t set pendiente_id = (p_ids ->> t.pendiente_id::text)::uuid
+   where t.servicio_id = e.servicio_id and t.estancia_id = e.id and p_ids ? t.pendiente_id::text;
+  update public.pendiente_actualizaciones t set pendiente_id = (p_ids ->> t.pendiente_id::text)::uuid
+   where t.servicio_id = e.servicio_id and t.estancia_id = e.id and p_ids ? t.pendiente_id::text;
+  update public.programar_eventos t set pendiente_id = (p_ids ->> t.pendiente_id::text)::uuid
+   where t.servicio_id = e.servicio_id and t.estancia_id = e.id and p_ids ? t.pendiente_id::text;
+  update public.adjuntos t set pendiente_id = (p_ids ->> t.pendiente_id::text)::uuid
+   where t.servicio_id = e.servicio_id and t.estancia_id = e.id and p_ids ? t.pendiente_id::text;
+  update public.formatos_emitidos t set pendiente_id = (p_ids ->> t.pendiente_id::text)::uuid
+   where t.servicio_id = e.servicio_id and t.estancia_id = e.id and p_ids ? t.pendiente_id::text;
+  update public.altas_diferidas t set pendiente_id = (p_ids ->> t.pendiente_id::text)::uuid
+   where t.servicio_id = e.servicio_id and t.estancia_id = e.id and p_ids ? t.pendiente_id::text;
+  update public.cambios_de_servicio t set pendiente_id = (p_ids ->> t.pendiente_id::text)::uuid
+   where t.servicio_id = e.servicio_id and t.estancia_id = e.id and p_ids ? t.pendiente_id::text;
+  update public.pendientes_vistos t set pendiente_id = (p_ids ->> t.pendiente_id::text)::uuid
+   where t.servicio_id = e.servicio_id and p_ids ? t.pendiente_id::text;
+  update public.programar_detenciones t set pendiente_id = (p_ids ->> t.pendiente_id::text)::uuid
+   where t.servicio_id = e.servicio_id and t.estancia_id = e.id and p_ids ? t.pendiente_id::text and t.terminada_en is distinct from p_captura;
+  update public.manejos_conjuntos t set pendiente_origen_id = (p_ids ->> t.pendiente_origen_id::text)::uuid
+   where t.servicio_id = e.servicio_id and t.estancia_id = e.id and p_ids ? t.pendiente_origen_id::text;
+  update public.solicitudes_material t set pendiente_id = (p_ids ->> t.pendiente_id::text)::uuid
+   where t.servicio_id = e.servicio_id and t.estancia_id = e.id and p_ids ? t.pendiente_id::text and t.anulada_en is null;
+
   -- Quien lo tenía cuando se cerró, si no tomó otra cosa mientras tanto.
-  with suyas as (
-    update public.pendiente_tomas t set soltada_en = now(), soltada_motivo = 'retirada'
-     where t.servicio_id = e.servicio_id and t.estancia_id = e.id and t.soltada_en is null and p_ids ? t.pendiente_id::text
-    returning t.*)
-  insert into public.pendiente_tomas (unidad_id, servicio_id, pendiente_id, estancia_id, persona_id, origen, tomada_en, tanda_clave, ultimo_avance_en)
+  update public.pendiente_tomas t set pendiente_id = (p_ids ->> t.pendiente_id::text)::uuid
+   where t.servicio_id = e.servicio_id and t.estancia_id = e.id and p_ids ? t.pendiente_id::text and t.soltada_en is distinct from p_captura;
+  insert into public.pendiente_tomas (unidad_id, servicio_id, pendiente_id, estancia_id, persona_id, origen, tomada_en, tanda_clave, ultimo_avance_en,
+                                      creado_en)
   select t.unidad_id, t.servicio_id, (p_ids ->> t.pendiente_id::text)::uuid, t.estancia_id, t.persona_id, t.origen, t.tomada_en, t.tanda_clave,
-         t.ultimo_avance_en
-    from (select * from suyas
-          union all
-          select y.* from public.pendiente_tomas y
-           where y.servicio_id = e.servicio_id and y.estancia_id = e.id and y.soltada_en = p_captura and p_ids ? y.pendiente_id::text) t
-   where t.origen <> 'modo' or not exists (select from public.pendiente_tomas o
-                                            where o.servicio_id = e.servicio_id and o.persona_id = t.persona_id and o.soltada_en is null
-                                              and o.origen = 'modo' and o.tanda_clave is distinct from t.tanda_clave)
+         t.ultimo_avance_en, t.creado_en
+    from public.pendiente_tomas t
+   where t.servicio_id = e.servicio_id and t.estancia_id = e.id and t.soltada_en = p_captura and p_ids ? t.pendiente_id::text
+     and (t.origen <> 'modo' or not exists (select from public.pendiente_tomas o
+                                             where o.servicio_id = e.servicio_id and o.persona_id = t.persona_id and o.soltada_en is null
+                                               and o.origen = 'modo' and o.tanda_clave is distinct from t.tanda_clave))
   on conflict do nothing;
   -- Quien dijo «No se pudo» de un prioritario, sin que el jefe contestara: el egreso lo dio por visto.
-  insert into public.prioridad_no_se_pudo (unidad_id, servicio_id, prioridad_id, persona_id, motivo, nota, registrado_en)
-  select y.unidad_id, y.servicio_id, y.prioridad_id, y.persona_id, y.motivo, y.nota, y.registrado_en
+  insert into public.prioridad_no_se_pudo (unidad_id, servicio_id, prioridad_id, persona_id, motivo, nota, registrado_en, creado_en)
+  select y.unidad_id, y.servicio_id, y.prioridad_id, y.persona_id, y.motivo, y.nota, y.registrado_en, y.creado_en
     from public.prioridad_no_se_pudo y
     join public.pendiente_prioridades q on q.id = y.prioridad_id and q.servicio_id = y.servicio_id and q.retirada_en is null
    where y.servicio_id = e.servicio_id and y.atendido_en = p_captura and y.decision = 'quitar'
      and exists (select from jsonb_each_text(p_ids) i where i.value = q.pendiente_id::text)
   on conflict do nothing;
-  for h in select x.* from public.valoracion_pedidos x
-            where x.servicio_id = e.servicio_id and x.estancia_id = e.id and x.retirado_en is null
-              and (p_ids ? x.madre_id::text or p_ids ? x.padre_id::text or p_ids ? x.hijo_id::text)
-            order by x.creado_en, x.id loop
-    update public.valoracion_pedidos set retirado_en = now(), retirado_por = v_yo where id = h.id and servicio_id = e.servicio_id;
-    insert into public.valoracion_pedidos (unidad_id, servicio_id, estancia_id, tipo, madre_id, padre_id, hijo_id, vuelta_id, pedido_por, creado_en, creado_por)
-    values (h.unidad_id, h.servicio_id, h.estancia_id, h.tipo, coalesce((p_ids ->> h.madre_id::text)::uuid, h.madre_id),
-            coalesce((p_ids ->> h.padre_id::text)::uuid, h.padre_id), coalesce((p_ids ->> h.hijo_id::text)::uuid, h.hijo_id),
-            h.vuelta_id, h.pedido_por, h.creado_en, h.creado_por);
-  end loop;
+
+  -- El hilo de la valoración: qué contestaron, qué pidieron y qué se decidió. Lo que el egreso preguntó al cerrar («no se pudo,
+  -- ¿qué sigue?») se retira.
+  update public.valoracion_decisiones t set anulada_en = now(), anulada_por = app.personal_actual(), anulada_motivo = 'Se deshizo el egreso'
+   where t.servicio_id = e.servicio_id and t.estancia_id = e.id and t.sobre = 'no_se_pudo' and t.creado_en = p_captura
+     and t.anulada_en is null and p_ids ? t.hijo_id::text;
+  update public.valoracion_decisiones t set madre_id = coalesce((p_ids ->> t.madre_id::text)::uuid, t.madre_id),
+                                            hijo_id = coalesce((p_ids ->> t.hijo_id::text)::uuid, t.hijo_id)
+   where t.servicio_id = e.servicio_id and t.estancia_id = e.id and (p_ids ? t.madre_id::text or p_ids ? t.hijo_id::text)
+     and t.creado_en <> p_captura;
+  update public.valoracion_vueltas t set madre_id = coalesce((p_ids ->> t.madre_id::text)::uuid, t.madre_id),
+                                         nodo_id = coalesce((p_ids ->> t.nodo_id::text)::uuid, t.nodo_id)
+   where t.servicio_id = e.servicio_id and t.estancia_id = e.id and (p_ids ? t.madre_id::text or p_ids ? t.nodo_id::text);
+  update public.valoracion_pedidos t set madre_id = coalesce((p_ids ->> t.madre_id::text)::uuid, t.madre_id),
+                                         padre_id = coalesce((p_ids ->> t.padre_id::text)::uuid, t.padre_id),
+                                         hijo_id = coalesce((p_ids ->> t.hijo_id::text)::uuid, t.hijo_id)
+   where t.servicio_id = e.servicio_id and t.estancia_id = e.id
+     and (p_ids ? t.madre_id::text or p_ids ? t.padre_id::text or p_ids ? t.hijo_id::text);
+  -- Quién tenía la pelota: la que cerró el egreso vuelve, desde entonces; las de antes son historia del mismo.
+  insert into public.valoracion_pelotas (unidad_id, servicio_id, estancia_id, tipo, madre_id, pelota, quien, desde, creado_en)
+  select distinct on (t.madre_id) t.unidad_id, t.servicio_id, t.estancia_id, t.tipo, (p_ids ->> t.madre_id::text)::uuid, t.pelota, t.quien,
+         t.desde, t.creado_en
+    from public.valoracion_pelotas t
+   where t.servicio_id = e.servicio_id and t.estancia_id = e.id and p_ids ? t.madre_id::text and t.hasta >= p_captura
+     and t.creado_en < p_captura
+   order by t.madre_id, t.desde desc, t.creado_en desc
+  on conflict do nothing;
+  update public.valoracion_pelotas t set madre_id = (p_ids ->> t.madre_id::text)::uuid
+   where t.servicio_id = e.servicio_id and t.estancia_id = e.id and p_ids ? t.madre_id::text and t.hasta < p_captura;
+  -- Al final: con cada solicitud se vuelve a ver quién tiene la pelota, y para eso ya debe estar todo.
+  update public.pendiente_solicitudes t set pendiente_id = (p_ids ->> t.pendiente_id::text)::uuid
+   where t.servicio_id = e.servicio_id and t.estancia_id = e.id and p_ids ? t.pendiente_id::text;
+  perform app.hilo_anotar_pelota(i.value::uuid) from jsonb_each_text(p_ids) i;
 end $$;
-revoke all on function app.pendientes_vuelven_al_deshacer(public.estancias, timestamptz), app.pendientes_siguen_al_reabierto(public.estancias, jsonb, timestamptz)
+revoke all on function app.pendientes_vuelven_al_deshacer(public.estancias, timestamptz), app.pendientes_siguen_al_reabierto(public.estancias, jsonb, timestamptz),
+  app.pendiente_reabrir_del_egreso(public.pendientes)
   from public, anon, authenticated, service_role;
 
-CREATE OR REPLACE FUNCTION app.hilo_anotar_pelota(p_madre uuid)
- RETURNS void
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'pg_catalog', 'public', 'pg_temp'
-AS $function$
+-- Cerrar un pendiente cuenta como avance de la tanda de quien lo llevaba. El egreso cierra todos los del paciente: eso no es avance
+-- en los demás de ese mismo paciente, que se sueltan ahí mismo y vuelven tal cual si se deshace.
+create or replace function app.modo_toma_al_cerrar() returns trigger
+language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
 declare
-  m public.pendientes;
-  t public.valoracion_pelotas;
-  a public.valoracion_pelotas;
-  n jsonb;
+  v_tandas uuid[];
+  v_egreso constant boolean := current_setting('argus.cierre_al_egreso', true)
+    is not distinct from new.estancia_id::text || '@' || statement_timestamp()::text;
 begin
-  select * into m from public.pendientes where id = p_madre;
-  if m.id is null or m.tipo not in ('vpo', 'vpa') then
-    return;
+  if old.estado <> 'abierto' or new.estado = 'abierto' then
+    return null;
   end if;
-  select * into t from public.valoracion_pelotas x where x.madre_id = m.id and x.servicio_id = m.servicio_id and x.hasta is null;
-  if m.estado <> 'abierto' then
-    if t.id is not null then
-      update public.valoracion_pelotas set hasta = greatest(coalesce(m.cerrado_en, now()), t.desde) where id = t.id;
-    end if;
-    return;
+  with selladas as (
+    update public.pendiente_tomas t
+       set soltada_en = now(),
+           soltada_motivo = case when new.estado = 'resuelto' and t.persona_id = new.cerrado_por
+                                 then 'hecho' else 'otro_lo_hizo' end
+     where t.servicio_id = new.servicio_id and t.pendiente_id = new.id and t.soltada_en is null
+       and t.origen = 'modo'
+    returning t.tanda_clave)
+  select array_agg(distinct tanda_clave) into v_tandas from selladas;
+  if v_tandas is not null and v_egreso then
+    update public.pendiente_tomas o set ultimo_avance_en = now()
+     where o.servicio_id = new.servicio_id and o.tanda_clave = any (v_tandas) and o.soltada_en is null
+       and o.ultimo_avance_en < now() and o.estancia_id <> new.estancia_id;
+  elsif v_tandas is not null then
+    perform app.modo_avanzar_tandas(new.servicio_id, v_tandas);
   end if;
-  if t.id is null and m.datos ->> 'reabre' = 'egreso_deshecho' then
-    -- 1359 · Se deshizo el egreso: la tenía quien la tenía, desde entonces.
-    select x.* into a from public.valoracion_pelotas x
-      join public.pendientes y on y.id = x.madre_id and y.servicio_id = x.servicio_id
-     where x.madre_id = m.anterior_id and x.servicio_id = m.servicio_id and x.hasta >= y.cerrado_en
-       and not exists (select from public.valoracion_pelotas z where z.madre_id = m.id and z.servicio_id = m.servicio_id)
-     order by x.desde desc, x.creado_en desc limit 1;
-    if a.id is not null then
-      insert into public.valoracion_pelotas (unidad_id, servicio_id, estancia_id, tipo, madre_id, pelota, quien, desde)
-      values (a.unidad_id, a.servicio_id, a.estancia_id, a.tipo, m.id, a.pelota, a.quien, a.desde);
-      return;
-    end if;
-  end if;
-  n := app.hilo_pelota(m);
-  if n is null then
-    return;
-  end if;
-  if t.id is not null and t.pelota = n ->> 'pelota' and t.quien is not distinct from n ->> 'quien' then
-    return;
-  end if;
-  if t.id is not null then
-    update public.valoracion_pelotas set hasta = greatest(now(), t.desde) where id = t.id;
-  end if;
-  insert into public.valoracion_pelotas (unidad_id, servicio_id, estancia_id, tipo, madre_id, pelota, quien, desde)
-  values (m.unidad_id, m.servicio_id, m.estancia_id, m.tipo::text::public.tipo_valoracion, m.id, n ->> 'pelota',
-          n ->> 'quien',
-          case when t.id is null then least(coalesce((n ->> 'desde')::timestamptz, now()), now()) else now() end);
-end $function$;
+  return null;
+end $$;
 
 -- La vuelta de una serie, igual: con quién la pidió, a quién se asignó y quién la tenía.
 CREATE OR REPLACE FUNCTION app.series_vuelven_al_deshacer(e estancias, p_captura timestamp with time zone)
@@ -1678,7 +1814,7 @@ declare
   s public.pendiente_series;
   ult public.pendiente_serie_vueltas;
   p public.pendientes;
-  nuevo public.pendientes;
+  v_nuevo uuid;
   v_estado text;
   n integer := 0;
 begin
@@ -1721,17 +1857,11 @@ begin
        where x.id = ult.pendiente_id and x.servicio_id = e.servicio_id and x.estado <> 'abierto'
          and app.lo_cerro_el_egreso(x, p_captura);
       if p.id is not null then
-        insert into public.pendientes (unidad_id, servicio_id, estancia_id, tipo, descripcion, origen, anterior_id,
-                                       datos, creado_por, del_jefe, visto_en, visto_por)
-        values (p.unidad_id, p.servicio_id, p.estancia_id, p.tipo, p.descripcion, 'cadena', p.id,
-                p.datos || jsonb_build_object('reabre', 'egreso_deshecho'), v_yo, p.del_jefe, p.visto_en,
-                p.visto_por)
-        on conflict do nothing
-        returning * into nuevo;
-        if nuevo.id is not null then
-          perform app.pendientes_siguen_al_reabierto(e, jsonb_build_object(p.id::text, nuevo.id), p_captura);
+        v_nuevo := app.pendiente_reabrir_del_egreso(p);
+        if v_nuevo is not null then
+          perform app.pendientes_siguen_al_reabierto(e, jsonb_build_object(p.id::text, v_nuevo), p_captura);
           update public.pendiente_serie_vueltas
-             set pendiente_id = nuevo.id, resultado = null, motivo = null, cerrada_en = null
+             set pendiente_id = v_nuevo, resultado = null, motivo = null, cerrada_en = null
            where id = ult.id and servicio_id = e.servicio_id and resultado is not null;
         end if;
       end if;
@@ -1769,7 +1899,7 @@ begin
   end if;
   perform from public.pacientes p where p.id = v_e.paciente_id and p.unidad_id = v_e.unidad_id for no key update;
   if v_e.egreso_en is null then
-    -- 1359 · Repetir el propio «Deshacer», porque no llegó la respuesta: sí regresó.
+    -- 1376 · Repetir el propio «Deshacer», porque no llegó la respuesta: sí regresó.
     if exists (select from public.estancia_egresos_deshechos d
                 where d.estancia_id = v_e.id and d.servicio_id = v_servicio and d.egreso_capturado_en = p_egreso
                   and d.personal_declarado_id = app.personal_actual()) then
@@ -1794,14 +1924,14 @@ begin
     raise exception 'Ya pasó el corte de las 07:00: solo el jefe puede regresarlo al censo.'
       using errcode = '42501', hint = 'pasado_el_corte';
   end if;
-  -- 1359 · Solo se deshace ese egreso: el que nombra la pantalla.
+  -- 1376 · Solo se deshace ese egreso: el que nombra la pantalla.
   if p_egreso <> v_captura then
     raise exception 'Ahora hay otro egreso, que no se tocó: %', app.texto_del_egreso(v_e.id) using errcode = 'P0001', hint = 'otro_egreso';
   end if;
   if v_despues and length(trim(coalesce(p_motivo, ''))) = 0 then
     raise exception 'Deshacer un egreso después del corte requiere motivo' using errcode = '22023';
   end if;
-  -- 1359 · El que registró otra persona: a propósito, diciendo cuál.
+  -- 1376 · El que registró otra persona: a propósito, diciendo cuál.
   if v_e.egreso_registrado_por is distinct from app.personal_actual()
      and not (coalesce(p_de_otra_persona, false) and p_egreso is not null) then
     raise exception 'Este egreso lo registró otra persona y no se tocó: % Se regresa desde «Egresos de hoy», confirmándolo.',
@@ -1823,12 +1953,14 @@ begin
           nullif(trim(p_motivo), ''), auth.uid(), app.personal_actual(), v_e.egreso_clave, v_captura, v_e.egreso_registrado_por,
           v_e.egreso_medio, v_e.egreso_destino);
 
-  -- Egresos guardados antes de 1359: el protocolo se cerraba en otro guardado, un momento antes.
-  v_sin_cirugia := v_e.estado = 'en_evolucion' and exists (
+  -- El egreso con clave cierra el protocolo él mismo y lo deja marcado: lo que se cerró antes, aunque sea un momento antes, no es
+  -- suyo. La versión anterior no manda clave y lo cerraba en otro guardado, un momento antes.
+  v_sin_cirugia := v_e.egreso_clave is null and exists (
     select from public.pendientes x
      where x.estancia_id = v_e.id and x.servicio_id = v_servicio and x.estado = 'cancelado' and not x.cerrado_al_egreso
-       and x.cerrado_por = v_e.egreso_registrado_por and x.cerrado_en between v_captura - interval '1 minute' and v_captura
-       and v_e.estado_motivo = app.texto_sin_cirugia(x.datos ->> 'sin_cirugia'));
+       and x.datos ? 'sin_cirugia' and x.cerrado_por = v_e.egreso_registrado_por
+       and x.cerrado_en between v_captura - interval '1 minute' and v_captura
+       and not exists (select from public.pendientes y where y.anterior_id = x.id and y.servicio_id = v_servicio and y.tipo = x.tipo));
 
   update public.estancias set egreso_en = null, egreso_tipo = null
    where id = p_estancia and servicio_id = v_servicio returning * into v_e;
@@ -1877,7 +2009,7 @@ begin
     raise exception 'Sin sesión del servicio' using errcode = '42501';
   end if;
   v_zona := coalesce(app.zona_horaria_servicio(v_servicio), app.zona_horaria_de_fabrica());
-  -- 1359 · El día de guardia: de las 07:00 a las 07:00 del día siguiente, en la hora del hospital.
+  -- 1376 · El día de guardia: de las 07:00 a las 07:00 del día siguiente, en la hora del hospital.
   v_dia := app.dia_de_guardia_de(v_servicio, now());
   v_desde := (v_dia + time '07:00') at time zone v_zona;
   v_hasta := (v_dia + 1 + time '07:00') at time zone v_zona;
@@ -1979,7 +2111,7 @@ begin
   if e.cama_ajena or e.cama is null then
     raise exception 'No tiene cama apartada: ya está sin cama' using errcode = 'P0001';
   end if;
-  -- 1359 · Solo se libera la cama que se nombró. Sin nombre (versión anterior), la que tenía al salir o puso esta persona.
+  -- 1376 · Solo se libera la cama que se nombró. Sin nombre (versión anterior), la que tenía al salir o puso esta persona.
   v_cambio := app.guardado_ultimo_cambio('public.estancias', e.id, array['cama']);
   if coalesce(app.clave_de_cama(v_servicio, p_cama) <> app.clave_de_cama(v_servicio, e.cama),
               (v_cambio ->> 'en')::timestamptz > s.creado_en and not coalesce((v_cambio #>> '{por,tu}')::boolean, false)) then
@@ -2060,7 +2192,7 @@ begin
   if v_salio < now() - interval '48 hours' then
     raise exception 'La hora de salida es de hace más de 48 horas' using errcode = '22023';
   end if;
-  -- 1359 · Solo se libera la cama que se nombró.
+  -- 1376 · Solo se libera la cama que se nombró.
   if p_cama is not null and not coalesce(p_guarda_cama, true)
      and app.clave_de_cama(v_servicio, p_cama) is distinct from app.clave_de_cama(v_servicio, e.cama) then
     raise exception 'No se anotó la salida ni se liberó cama: el paciente ya %.%',

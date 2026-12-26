@@ -329,7 +329,7 @@ export async function egresarCaso(
   cliente: ClienteSupabase,
   estanciaId: string,
   plan: PlanEgreso,
-  /** Una por envío, la misma al reintentar (1359). */
+  /** Una por envío, la misma al reintentar (1376). */
   clave: string,
   opciones?: OpcionesSalida,
 ): Promise<
@@ -395,7 +395,7 @@ export interface EgresoQueSeDeshace {
   motivo?: string;
 }
 
-/** «Deshacer» un egreso (1359). Contesta la cama con la que volvió: null si la suya ya la ocupa otro o no tenía. */
+/** «Deshacer» un egreso (1376). Contesta la cama con la que volvió: null si la suya ya la ocupa otro o no tenía. */
 export async function deshacerEgresoCaso(
   cliente: ClienteSupabase,
   estanciaId: string,
@@ -656,7 +656,7 @@ export async function regresaCaso(
   });
 }
 
-/** Deshace "Pasa a otro servicio" o "Regresa a Ortopedia" en su plazo. `camaPerdida`: la suya, si ya la ocupa otro (1359). */
+/** Deshace "Pasa a otro servicio" o "Regresa a Ortopedia" en su plazo. `camaPerdida`: la suya, si ya la ocupa otro (1376). */
 export async function deshacerCambioServicioCaso(
   cliente: ClienteSupabase,
   estanciaId: string,
@@ -943,7 +943,7 @@ export async function saleDeUnidadCaso(
     motivoTexto?: string;
     salioEn: string | null;
     guardaCama: boolean | null;
-    /** La cama al abrir: solo se libera esa (1359) y, si otra persona la cambió, se pregunta (1431). */
+    /** La cama al abrir: solo se libera esa (1376) y, si otra persona la cambió, se pregunta (1431). */
     visto: LoVistoDeCama;
   },
   clave: string,

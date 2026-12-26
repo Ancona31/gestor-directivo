@@ -92,7 +92,7 @@ describe("egresos de hoy (0221)", () => {
     }
   });
 
-  it("regresar uno (1359): cuál se vio, quién y a qué hora se registró, y la cama que ya no está", () => {
+  it("regresar uno (1376): cuál se vio, quién y a qué hora se registró, y la cama que ya no está", () => {
     const e = {
       egreso_en: "2026-12-01T12:09:00Z",
       egreso_capturado_en: "2026-12-01T14:30:00.123456Z",

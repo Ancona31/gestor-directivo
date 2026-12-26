@@ -127,7 +127,7 @@ export interface PacienteSalida {
   cama: string | null;
   /** La cama es de otro servicio (0151). */
   camaAjena: boolean;
-  /** Con quién tiene anotada la misma cama (1359): se corrige cambiando de cama a uno. */
+  /** Con quién tiene anotada la misma cama (1376): se corrige cambiando de cama a uno. */
   comparteCama?: string | null;
   /** Fuera de la unidad sin cama (0191): la cama que se liberó, o "" si no tenía. */
   fueraSinCama?: string | null;
@@ -354,7 +354,7 @@ async function regresarEstado(
 
 /**
  * Candado de alta (0421) · «Alta voluntaria» o «Traslado» como motivo de irse sin operarse: sigue al embudo de egreso con ese
- * tipo ya elegido. El protocolo se cierra al egresar, en el mismo guardado; si no egresa, no cambia nada (1359).
+ * tipo ya elegido. El protocolo se cierra al egresar, en el mismo guardado; si no egresa, no cambia nada (1376).
  */
 function alEgresoSinOperarse(
   p: PacienteSalida,
@@ -365,7 +365,7 @@ function alEgresoSinOperarse(
   return { ok: true };
 }
 
-/** Tras deshacer un cambio de servicio o un egreso: si su cama ya es de otro, queda en espera y se dice (1359). */
+/** Tras deshacer un cambio de servicio o un egreso: si su cama ya es de otro, queda en espera y se dice (1376). */
 const textoSinSuCama = (perdida: string) =>
   `Sigue en el censo, sin cama: la ${perdida} ya la ocupa otro paciente`;
 
@@ -540,7 +540,7 @@ export function EmbudoSalida({
 export function EmbudoEgreso({ p, contexto }: { p: PacienteSalida; contexto: ContextoEgreso }) {
   const borrador = useBorradorSalida(p, "egreso", "Egreso");
   const router = useRouter();
-  // La misma al reintentar: si otra persona ya lo regresó, no lo vuelve a sacar (1359).
+  // La misma al reintentar: si otra persona ya lo regresó, no lo vuelve a sacar (1376).
   const clave = useRef(nuevaClave());
   const conPrioritario = contexto.pendientes.some((x) => x.prioritario);
   // Reloj del embudo: «Ahora» y «Hace 1 h» se cuentan desde que se abrió.

@@ -1208,7 +1208,7 @@ export async function marcarSalidaOperado(
 // ── Cama ───────────────────────────────────────────────────────────────────────
 /**
  * cama null o "" = en espera. Ocupada: lanza cama_ocupada, salvo `intercambiar`. `deOtroServicio`: si la pantalla lo veía
- * en una cama de otro servicio; si ya no es así, la base no la cambia y dice dónde está (1359). `visto`: la cama que se
+ * en una cama de otro servicio; si ya no es así, la base no la cambia y dice dónde está (1376). `visto`: la cama que se
  * veía al abrir (1431). `cambio`: false si ya estaba así.
  */
 export async function cambiarCama(
@@ -1289,7 +1289,7 @@ export async function deshacerEnCenso(
 }
 
 // ── Egreso ─────────────────────────────────────────────────────────────────────
-/** Alta, defunción, traslado o alta voluntaria. Repetir la misma persona lo mismo no hace nada (1359). */
+/** Alta, defunción, traslado o alta voluntaria. Repetir la misma persona lo mismo no hace nada (1376). */
 export interface DatosEgreso {
   tipo: TipoEgreso;
   /** Obligatorio salvo defunción (no aplica). Sugerido: `ambulanciaSugerida(cie10)`. */
@@ -1312,9 +1312,9 @@ export interface DatosEgreso {
    * rechaza si es futura o anterior al ingreso y sella aparte la hora de captura (0215).
    */
   egresoEn?: string;
-  /** Se va sin operarse (0421): cierra el protocolo con ese motivo en el mismo guardado (1359). */
+  /** Se va sin operarse (0421): cierra el protocolo con ese motivo en el mismo guardado (1376). */
   sinCirugia?: "manejo_conservador" | "alta_voluntaria" | "traslado";
-  /** La misma al repetir el envío: si otra persona ya lo regresó, no lo vuelve a sacar (1359). */
+  /** La misma al repetir el envío: si otra persona ya lo regresó, no lo vuelve a sacar (1376). */
   clave?: string;
 }
 
@@ -1323,7 +1323,7 @@ export interface DatosEgreso {
  * nunca bloquea. Con ambulancia que aún no está: NO egresa, queda "alta demorada · Sin
  * ambulancia" (y el pendiente "Solicitar ambulancia" si no se ha pedido). Repetir lo mismo no hace
  * nada; si ya lo egresó otra persona, o ya se guardó y alguien lo
- * regresó, lanza y dice quién, cuándo y qué quedó (1359).
+ * regresó, lanza y dice quién, cuándo y qué quedó (1376).
  */
 export async function egresar(
   cliente: ClienteSupabase,
@@ -1454,7 +1454,7 @@ export async function marcarPreparacion(
 }
 
 /**
- * Deshace ese egreso (`egreso`: cuándo se registró; 1359), cualquiera hasta el siguiente corte de las 07:00; después solo
+ * Deshace ese egreso (`egreso`: cuándo se registró; 1376), cualquiera hasta el siguiente corte de las 07:00; después solo
  * el jefe y con motivo. El que registró otra persona, solo con `deOtraPersona` (se enseñó quién y cuándo, y se confirmó).
  * Si ya se deshizo o hay otro, no cambia nada y lo dice.
  */
@@ -1962,7 +1962,7 @@ export interface ResultadoCambioServicio {
   camaAjena: boolean;
   /** "Pasa" a una cama del otro servicio: la cama de Ortopedia que quedó libre. */
   camaLiberada: string | null;
-  /** Al deshacer: la cama a la que volvía y ya es de otro paciente; queda en espera (1359). */
+  /** Al deshacer: la cama a la que volvía y ya es de otro paciente; queda en espera (1376). */
   camaPerdida: string | null;
 }
 

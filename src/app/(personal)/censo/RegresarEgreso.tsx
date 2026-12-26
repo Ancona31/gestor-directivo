@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * «Deshacer» un egreso desde «Egresos de hoy» (1359). Quién puede y cómo lo dice la base en cada renglón (`deshacer`):
+ * «Deshacer» un egreso desde «Egresos de hoy» (1376). Quién puede y cómo lo dice la base en cada renglón (`deshacer`):
  * el propio, de un toque; el que registró otra persona, enseñando quién y a qué hora, con un toque más; pasado el corte,
  * solo el jefe y con motivo. Va el egreso que se veía al tocar: si ya es otro, no se toca y se enseña lo que hay.
  */

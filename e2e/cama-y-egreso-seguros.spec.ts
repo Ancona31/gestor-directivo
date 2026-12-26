@@ -13,7 +13,7 @@ import { entrarComoResidente, sembrarCensoIngreso, type ServicioCenso } from "./
 import { camasDelCatalogo, estancia, pacienteEn } from "./apoyo/salidas";
 
 /**
- * Dos personas con el mismo paciente (1359): la que llega después con la pantalla de antes no pisa nada y se le dice quién,
+ * Dos personas con el mismo paciente (1376): la que llega después con la pantalla de antes no pisa nada y se le dice quién,
  * cuándo y qué quedó. La otra persona guarda desde su equipo, sin pantalla. La protección de guardados queda apagada, como
  * nace: estas reglas valen siempre.
  */
@@ -221,7 +221,7 @@ test("dos pacientes que ya estaban en la misma cama: se ven los dos y se corrige
     p_conserva: false,
     p_cama: "MI-4",
   });
-  // Como quedaba antes de 1359, y lo que apunta la migración.
+  // Como quedaba antes de 1376, y lo que apunta la migración.
   psql(`update public.estancias set cama = '401' where id = '${b.estanciaId}'`);
   psql("select app.apuntar_camas_por_aclarar()");
   await entrarComoResidente(page, s);
@@ -681,14 +681,46 @@ for (const ancho of [320, 1280])
     await expect(residente.getByText(nombre).locator("visible=true")).toHaveCount(0);
     await ctx.close();
 
-    // Al jefe le sale aparte: solo él puede regresarlo.
+    // Al jefe le sale aparte, bajo su título: solo él puede regresarlo.
+    const deHoy = `Paciente Prueba Hoy ${s.sufijo}`;
+    const hoy = await pacienteEn(s, { nombre: deHoy, cama: "702", quien: s.medicos[0].nombre });
+    await otra("fn_egresar_censo", { p_estancia: hoy.estanciaId, ...ALTA });
     await abrirEgresos(page, ancho);
-    await expect(
-      page
-        .getByText(/^Antes del corte de las 07:00/)
+    // Medidos: el texto que solo oye un lector de pantalla mide 1 px y toBeVisible lo da por bueno.
+    const cajas = [];
+    for (const titulo of ["Egresos de hoy · 1", "Antes del corte de las 07:00 · 1"]) {
+      const t = page.getByRole("heading", { name: titulo }).locator("visible=true");
+      await expect(t).toHaveCount(1, { timeout: 20_000 });
+      const caja = (await t.boundingBox())!;
+      expect(caja.height).toBeGreaterThan(12);
+      expect(caja.width).toBeGreaterThan(100);
+      cajas.push(caja);
+    }
+    // Cada paciente bajo el suyo, y su hora dentro de la pantalla sin desplazar.
+    const y = async (quien: string) =>
+      (await page.getByText(quien, { exact: true }).locator("visible=true").first().boundingBox())!
+        .y;
+    expect(cajas[0].y).toBeLessThan(await y(deHoy));
+    expect(await y(deHoy)).toBeLessThan(cajas[1].y);
+    expect(cajas[1].y).toBeLessThan(await y(nombre));
+    for (const quien of [deHoy, nombre]) {
+      const fila = page
+        .locator(ancho < 1024 ? "li" : "tr")
+        .filter({ hasText: quien })
         .locator("visible=true")
-        .first(),
-    ).toBeVisible({ timeout: 20_000 });
+        .first();
+      const hora = fila.getByText(/^(ayer )?\d\d:\d\d$/).first();
+      // Solo hacia abajo: a los lados no hay que mover nada.
+      await page.mouse.move(ancho / 2, 300);
+      await expect(async () => {
+        const c = (await hora.boundingBox())!;
+        if (c.y + c.height > tamano.height) await page.mouse.wheel(0, 200);
+        await expect(hora).toBeInViewport({ ratio: 1, timeout: 500 });
+      }).toPass({ timeout: 10_000 });
+      const caja = (await hora.boundingBox())!;
+      expect(caja.x + caja.width).toBeLessThanOrEqual(ancho);
+    }
+    await foto(page, `dos-guardias-${ancho}`);
     await deshacerA(page, nombre).click();
     const hoja = page.getByRole("dialog", { name: `¿Regresar a ${nombre} al censo?` });
     await expect(hoja).toContainText(
