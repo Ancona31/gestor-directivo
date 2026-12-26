@@ -132,16 +132,18 @@ function CopiarEscrito({ texto }: { texto: string }) {
  * Gana lo que ya está: es el botón principal. La X no guarda nada y deja lo escrito en la ficha; «Dejar…» también lo
  * quita de ahí, si la pantalla pasa `alDejar`. «Guardar los dos» es solo para textos.
  */
-export function ChoqueDeGuardado(props: PropsChoqueDeGuardado) {
-  const { choque, alCerrar, descripcion, zona, escribir = escribirSimple } = props;
-  // La última se conserva mientras la tarjeta sale (su animación de cierre).
-  const [ultima, setUltima] = useState(choque);
-  if (choque && choque !== ultima) setUltima(choque);
-  const c = choque ?? ultima;
+export function ChoqueDeGuardado(actuales: PropsChoqueDeGuardado) {
+  // Mientras la tarjeta sale (su animación de cierre) conserva todo lo que decía, no solo el choque: la pantalla ya
+  // quitó lo suyo y, si no, se alcanzaría a leer «Sin dato».
+  const [ultimas, setUltimas] = useState(actuales);
+  if (actuales.choque && actuales !== ultimas) setUltimas(actuales);
+  const abierta = actuales.choque !== null;
+  const props = abierta ? actuales : ultimas;
+  const { choque: c, descripcion, zona, escribir = escribirSimple } = props;
+  const { alCerrar } = actuales;
 
   // «hace 2 min» sigue corriendo si la tarjeta se queda abierta.
   const [ahora, setAhora] = useState(() => Date.now());
-  const abierta = choque !== null;
   useEffect(() => {
     if (!abierta) return;
     const alDia = () => setAhora(Date.now());
@@ -162,6 +164,10 @@ export function ChoqueDeGuardado(props: PropsChoqueDeGuardado) {
   const quitar = c?.tipo === "confirmar";
   const guardando = props.modo === "elegir" && props.guardando === true;
   const alDejar = (props.modo === "elegir" && props.alDejar) || alCerrar;
+  // Ya saliendo, un segundo toque no repite nada: lo que se ve es de antes.
+  const siAbierta = (hacer: () => void) => () => {
+    if (abierta) hacer();
+  };
 
   return (
     <Modal
@@ -180,24 +186,28 @@ export function ChoqueDeGuardado(props: PropsChoqueDeGuardado) {
           <Boton onClick={alCerrar}>Entendido</Boton>
         ) : props.alJuntar ? (
           <>
-            <Boton onClick={props.alJuntar} cargando={guardando} textoCargando="Guardando…">
+            <Boton
+              onClick={siAbierta(props.alJuntar)}
+              cargando={guardando}
+              textoCargando="Guardando…"
+            >
               Guardar los dos
             </Boton>
-            <Boton variante="tintado" onClick={alDejar} disabled={guardando}>
+            <Boton variante="tintado" onClick={siAbierta(alDejar)} disabled={guardando}>
               {props.textoDejar}
             </Boton>
-            <Boton variante="plano" onClick={props.alPoner} disabled={guardando}>
+            <Boton variante="plano" onClick={siAbierta(props.alPoner)} disabled={guardando}>
               {props.textoPoner}
             </Boton>
           </>
         ) : (
           <>
-            <Boton onClick={alDejar} disabled={guardando}>
+            <Boton onClick={siAbierta(alDejar)} disabled={guardando}>
               {props.textoDejar}
             </Boton>
             <Boton
               variante={quitar ? "peligro-tintado" : "tintado"}
-              onClick={props.alPoner}
+              onClick={siAbierta(props.alPoner)}
               cargando={guardando}
               textoCargando="Guardando…"
             >

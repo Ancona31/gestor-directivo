@@ -35,7 +35,9 @@ import {
 import { CasillasPin } from "../_acceso/CasillasPin";
 import { FlujoCrearPin } from "../_acceso/FlujoCrearPin";
 import { PasoFoto } from "../_acceso/PasoFoto";
+import { salirConCuidado } from "@/lib/navegacion/antes-de-salir";
 import { noHuboRespuesta, guardarAccion, noSabemos } from "@/lib/navegacion/acciones";
+import { dejarPestana } from "@/lib/navegacion/pestana";
 
 /**
  * Vistas de «Mi acceso» (maqueta H1): la lista de ajustes y, empujadas encima como en Ajustes, «Cambiar
@@ -500,18 +502,20 @@ export function MiAcceso({
             estilo: "destructiva",
             alElegir: () => {
               setCerrarTodo(false);
-              guardarAccion(
-                iniciar,
-                {
-                  nombre: "Cerrar todos tus accesos",
-                  accion: cerrarTodosMisAccesos,
-                  args: () => [],
-                  repetible: false,
-                },
-                (r) => {
-                  if (!r.ok) return setError(r.error);
-                  window.location.replace(RUTA_ENTRADA);
-                },
+              salirConCuidado(() =>
+                guardarAccion(
+                  iniciar,
+                  {
+                    nombre: "Cerrar todos tus accesos",
+                    accion: cerrarTodosMisAccesos,
+                    args: () => [],
+                    repetible: false,
+                  },
+                  (r) => {
+                    if (!r.ok) return setError(r.error);
+                    dejarPestana(RUTA_ENTRADA);
+                  },
+                ),
               );
             },
           },
