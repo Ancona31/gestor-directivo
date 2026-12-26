@@ -82,9 +82,7 @@ export function ElegirSistema({
         <span className="mto-cr">
           <b>{s.nombre}</b>
           {s.para ? <small>{s.para[0].toLocaleUpperCase("es-MX") + s.para.slice(1)}</small> : null}
-          {quienTrae ? (
-            <small className="mto-prov">{empresas?.join(" y ") || "Sin proveedor este año"}</small>
-          ) : null}
+          {empresas?.length ? <small className="mto-prov">{empresas.join(" y ")}</small> : null}
         </span>
         <Icono nombre="chevron-derecha" tamano={15} />
       </button>
