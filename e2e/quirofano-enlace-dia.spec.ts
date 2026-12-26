@@ -1,7 +1,9 @@
 import { mkdirSync } from "node:fs";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { colisiones } from "./apoyo/colisiones";
+import { entrarModerador } from "./apoyo/dos-personas";
 import { entrarJefe, sembrarMiServicio, type Escenario } from "./apoyo/mi-servicio-bloques";
+import { perderLaSiguienteRespuesta } from "./apoyo/red";
 import { conRelojDeLaOficial, ponerHora } from "./apoyo/reloj-oficial";
 import {
   clienteDePruebas,
@@ -12,7 +14,7 @@ import {
 } from "./apoyo/supabase";
 
 /**
- * La dirección pública de la programación (1486; maqueta aprobada por Ángel el 26-dic), siempre la misma:
+ * La dirección pública de la programación (1394; maqueta aprobada por Ángel el 26-dic), siempre la misma:
  *  1. Quien la abre, en un celular y sin sesión, ve lo de la maqueta. NSS, agregado, diagnóstico y códigos
  *     no llegan: se revisa todo lo que manda el servidor, no solo lo que se pinta.
  *  2. Avisa que hay cambios sin decir cuáles; con la versión 2, los marca en la misma dirección.
@@ -412,35 +414,115 @@ test("celular: se libera, se comparte y quien lo abre ve solo lo de la maqueta",
   await otro.cerrar();
 });
 
-test("dos moderadores a la vez: nadie apaga ni cambia el que otro acaba de poner", async ({
+test("dos moderadores a la vez: repetir sin respuesta no deshace lo del otro, y se dice quién fue", async ({
   page,
+  browser,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await sinHojaDeCompartir(page);
   await entrarJefe(page, e.j);
   ponerHora(e.unidadId, e.dia(1), "08:00");
+  const b = await entrarModerador(browser, { width: 390, height: 844 }, e);
+  await sinHojaDeCompartir(b.page);
+  // La hoja de cada quien, recién abierta: enseña lo de ahora.
   const abrir = async (p: Page) => {
-    await p.goto(`/quirofano/colegiada/oficial?dia=${e.dia(1)}`);
+    const base = p === page ? "/quirofano/colegiada/oficial" : "/colegiada/tablero/oficial";
+    await p.goto(`${base}?dia=${e.dia(1)}`);
     await p.locator("[data-abrir-compartir]:visible").click();
-    await expect(p.locator("[data-copiar-dia]")).toBeVisible();
+    await expect(p.locator("[data-cambiar-dia]")).toBeVisible();
   };
-  const otra = await page.context().newPage();
-  await otra.setViewportSize({ width: 390, height: 844 });
+  const hoja = (p: Page) => p.locator("[data-hoja-compartir]");
+  const encender = (p: Page) => p.locator("[data-encender-dia]");
+  const apagar = (p: Page) => p.locator("[data-apagar-dia]");
+  const cambiar = async (p: Page) => {
+    await p.locator("[data-cambiar-dia]").click();
+    await p.getByRole("button", { name: "Cambiar", exact: true }).click();
+  };
+  /** Llega y se cumple, pero la respuesta se pierde: la hoja sigue enseñando lo de antes. */
+  const sinRespuesta = async (p: Page, accion: string, tocar: () => Promise<void>) => {
+    const perdida = await perderLaSiguienteRespuesta(p, `"accion":"${accion}"`);
+    await tocar();
+    await perdida.ocurrio;
+    await expect(hoja(p).getByRole("status")).toBeVisible();
+    await p.unrouteAll({ behavior: "ignoreErrors" });
+  };
+  const enlaces = () =>
+    psql(`select count(*), count(*) filter (where cambiado_en is null and apagado_en is null)
+            from privado.programacion_enlaces where unidad_id = '${e.unidadId}'`);
+  const publica = await anonimo(browser);
+  const ve = publica.page.locator("[data-programacion-del-dia]");
+
   await abrir(page);
-  await abrir(otra);
-  await page.locator("[data-cambiar-dia]").click();
-  await page.getByRole("button", { name: "Cambiar", exact: true }).click();
-  await expect(page.locator("[data-hoja-compartir]")).toContainText("Enlace nuevo");
   await page.locator("[data-copiar-dia]").click();
-  await expect(page.locator("[data-hoja-compartir]")).toContainText("Enlace copiado");
-  const nueva = await copiado(page);
-  await otra.locator("[data-apagar-dia]").click();
-  await expect(otra.locator("[data-hoja-compartir]")).toContainText(
-    "Otra persona ya lo había cambiado",
+  await expect(hoja(page)).toContainText("Enlace copiado");
+  const primera = new URL(await copiado(page)).pathname;
+  const antes = Number(enlaces().split("|")[0]);
+
+  // 1. Apagado. El jefe lo enciende y se pierde la respuesta; la otra persona lo apaga; el jefe repite: sigue apagado.
+  await apagar(page).click();
+  await expect(encender(page)).toBeVisible();
+  await sinRespuesta(page, "encender", () => encender(page).click());
+  await abrir(b.page);
+  await apagar(b.page).click();
+  await expect(encender(b.page)).toBeVisible();
+  await encender(page).click();
+  await expect(hoja(page).getByRole("status")).toHaveText(
+    /^Lo apagó .+ · \d\d:\d\d, hace .+\. Así está ahora\.$/,
   );
-  await expect(otra.locator("[data-hoja-compartir]")).toContainText(corta(nueva));
-  await otra.goto(new URL(nueva).pathname);
-  await expect(otra.locator("[data-programacion-del-dia]")).toContainText("Rosa May");
+  await expect(encender(page)).toBeVisible();
+  await revisar(page, "390-11-lo-apago-otra-persona");
+  await publica.page.goto(primera);
+  await expect(inactivo(publica.page)).toBeVisible();
+
+  // 2. Al revés: encendido, la otra persona lo apaga sin recibir respuesta; el jefe lo enciende; ella repite: sigue encendido.
+  await encender(page).click();
+  await expect(hoja(page)).toContainText("Es el mismo de siempre");
+  await abrir(b.page);
+  await sinRespuesta(b.page, "apagar", () => apagar(b.page).click());
+  await abrir(page);
+  await encender(page).click();
+  await expect(hoja(page)).toContainText("Es el mismo de siempre");
+  await apagar(b.page).click();
+  await expect(hoja(b.page).getByRole("status")).toHaveText(
+    /^Lo encendió .+ · \d\d:\d\d, hace .+\. Así está ahora\.$/,
+  );
+  await expect(apagar(b.page)).toBeVisible();
+  await publica.page.goto(primera);
+  await expect(ve).toContainText("Rosa May");
+
+  // 3. Si lo suyo sigue, repetir contesta como la primera vez: no fue otra persona.
+  await sinRespuesta(page, "apagar", () => apagar(page).click());
+  await apagar(page).click();
+  await expect(hoja(page).getByRole("status")).toHaveText("Enlace apagado");
+
+  // 4. Apagado se puede cambiar sin reabrirlo; perdida la respuesta, repetir da el mismo nuevo y no crea un tercero.
+  await page.locator("[data-cambiar-dia]").click();
+  await expect(page.getByText("El apagado y su código QR no vuelven a abrir")).toBeVisible();
+  if (CAPTURAS) await page.screenshot({ path: `${CAPTURAS}/base-390-12-cambiar-apagado.png` });
+  await page.getByRole("button", { name: "Cancelar", exact: true }).click();
+  await sinRespuesta(page, "cambiar", () => cambiar(page));
+  await cambiar(page);
+  await expect(hoja(page).getByRole("status")).toContainText("Enlace nuevo");
+  expect(enlaces()).toBe(`${antes + 1}|1`);
+  await page.locator("[data-copiar-dia]").click();
+  await expect(hoja(page)).toContainText("Enlace copiado");
+  const segunda = new URL(await copiado(page)).pathname;
+  expect(segunda).not.toBe(primera);
+  await publica.page.goto(primera);
+  await expect(inactivo(publica.page)).toBeVisible();
+  await publica.page.goto(segunda);
+  await expect(ve).toContainText("Rosa May");
+
+  // 5. La otra persona, con el de antes a la vista, no apaga el nuevo: se le enseña, con quién lo cambió.
+  await apagar(b.page).click();
+  await expect(hoja(b.page).getByRole("status")).toHaveText(
+    /^Lo cambió por otro .+Así está ahora\.$/,
+  );
+  await expect(hoja(b.page)).toContainText(segunda.slice(0, 9));
+  await publica.page.reload();
+  await expect(ve).toContainText("Rosa May");
+  await publica.cerrar();
+  await b.page.context().close();
 });
 
 test("computadora: con código QR; el del hospital de al lado enseña solo lo suyo", async ({

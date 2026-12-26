@@ -242,17 +242,22 @@ Aprobada por Ángel sobre la maqueta «Programación oficial» (22-dic). Pantall
   hoja. No tiene «×». Mientras se arrastra una cirugía no cambia y, en el
   celular, mientras se coloca o se mueve una por toques, se quita para dejar ver el calendario. Qué falta liberar es la misma cuenta
   del tablero del jefe (`porLiberarOficial`); las palabras, en `mesa/franja.ts`.
-- **La dirección pública de la programación** (1486, sobre 1334; maqueta aprobada por Ángel el 26-dic: «la
+- **La dirección pública de la programación** (1394, sobre 1334; maqueta aprobada por Ángel el 26-dic: «la
   misma dirección de siempre»). En `/dia/<token>`, sin cuenta, sin clave y solo lectura. No es el enlace
   semanal de la colegiada, que no cambia.
-  - **Siempre la misma.** Una por servicio que libera, con las cirugías de todos los servicios. Enseña lo
+  - **Siempre la misma.** Una por hospital (la de quien libera), con las cirugías de todos los servicios. Enseña lo
     último liberado, de hoy en adelante en la hora de la unidad; no caduca y no guarda historial: un día que
     terminó no se vuelve a ver. Sin nada liberado abre y lo dice. Nace la primera vez que un moderador abre
     «Compartir»; antes de la primera liberación no existe.
   - **El moderador** la comparte (con su QR en computadora), la apaga y la enciende: vuelve la misma. Solo
-    «Cambiarlo por otro» da otra, y avisa que la dirección guardada y el QR anterior dejan de servir. Si otra
-    persona ya la cambió o la apagó, no se toca la de ahora y se dice. La app no la manda a nadie.
-  - **Los enlaces de un día repartidos antes de 1486** siguen abriendo lo suyo hasta que terminan y dicen que
+    «Cambiarlo por otro» da otra, y avisa que la dirección guardada y el QR anterior dejan de servir. También
+    se cambia estando apagada: sale una nueva, ya encendida, y la apagada no vuelve a abrir. La app no la manda
+    a nadie.
+  - **Varios moderadores.** Si alguien la apagó, la encendió o la cambió después de lo que se tenía a la vista
+    (aunque haya quedado igual), no se toca nada: la hoja enseña cómo quedó, quién lo hizo y a qué hora del
+    hospital. Si se perdió la respuesta y se repite, y lo propio sigue, contesta como la primera vez, sin crear
+    otra.
+  - **Los enlaces de un día repartidos antes de 1394** siguen abriendo lo suyo hasta que terminan y dicen que
     se pida el nuevo; ya no nacen más. Con la dirección apagada tampoco abren; al cambiarla se apagan.
   - **Qué enseña y nada más:** logo y nombre del hospital, de qué día a qué día, versión y hora en que se
     liberó; de cada cirugía, sala, turno y su horario, hora, nombre completo, cama, cirugía, servicio,

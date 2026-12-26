@@ -4,12 +4,14 @@ import { esModerador } from "@/lib/datos/acceso";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import { fallo } from "@/lib/datos/quirofano/mesa/comun";
 import { enlaceDelDiaEnLaBase } from "@/lib/datos/quirofano/mesa/enlace-dia";
+import { leerQuienYCuando } from "@/lib/dominio/guardado";
 import { TOKEN_ENLACE } from "@/lib/dominio/quirofano/acta-colegiada";
 import {
   programacionDelDia,
   RUTA_DIA_PUBLICO,
   type AccionEnlaceDia,
   type EnlaceDia,
+  type EnlaceVisto,
   type ProgramacionDelDia,
 } from "@/lib/dominio/quirofano/mesa/enlace-dia";
 import type { ResultadoMesa } from "@/lib/dominio/quirofano/mesa/tipos";
@@ -18,7 +20,7 @@ import { hashDeToken } from "./enlace-colegiada";
 import { comoBytea, esFaltaDePimienta, pimientas } from "./pimienta";
 
 /**
- * La dirección pública de la programación, siempre la misma (1486). Mismo trato que el enlace de la
+ * La dirección pública de la programación, siempre la misma (1394). Mismo trato que el enlace de la
  * colegiada (enlace-colegiada.ts), con su propio prefijo: el token es HMAC-SHA256(pimienta del servidor,
  * «argus:enlace-del-dia:<id>»), la base guarda SOLO su sha256 y un token de uno nunca abre el otro. Como
  * sale del id, el mismo enlace se puede volver a copiar cuando sea, también después de apagarlo y encenderlo.
@@ -44,13 +46,13 @@ const urlDelDia = (origen: string, token: string) =>
   `${origen.replace(/\/+$/, "")}${RUTA_DIA_PUBLICO}/${token}`;
 
 interface FilaEnlace {
-  enlace: { id: string; version_clave: number; apagado: boolean } | null;
-  choque?: boolean;
+  enlace: { id: string; version_clave: number; apagado: boolean; movimiento: number } | null;
+  choque?: unknown;
 }
 
 export async function enlaceDelDia(
   cliente: ClienteSupabase,
-  d: { accion: AccionEnlaceDia; visto: string | null },
+  d: { accion: AccionEnlaceDia; visto: EnlaceVisto | null },
   origen: string,
 ): Promise<ResultadoMesa<{ enlace: EnlaceDia }>> {
   const modera = await comprobar(esModerador(cliente));
@@ -89,11 +91,11 @@ export async function enlaceDelDia(
     ok: true,
     avisos: [],
     enlace: {
-      id: enlace?.id ?? null,
+      visto: enlace ? { id: enlace.id, movimiento: enlace.movimiento } : null,
       apagado: enlace?.apagado === true,
       url: abierto && clave ? urlDelDia(origen, tokenDelDia(enlace.id, clave.bytes)) : null,
       sinCopia: Boolean(abierto && !clave),
-      choque: choque === true,
+      choque: choque ? leerQuienYCuando(choque) : null,
     },
   };
 }

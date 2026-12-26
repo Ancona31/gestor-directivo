@@ -1,9 +1,14 @@
--- 1486 · Quirófano: la dirección pública de la programación es siempre la misma (maqueta aprobada por Ángel el 26-dic;
+-- 1394 · Quirófano: la dirección pública de la programación es siempre la misma (maqueta aprobada por Ángel el 26-dic;
 -- docs/especificacion/quirofano-colegiada-mesa.md §11). Sustituye al enlace por liberación de 1334.
 --
---  · Una sola por servicio que libera (el anfitrión del Quirófano), con las cirugías de todos los servicios. Enseña lo
+--  · Una sola por hospital (la del servicio que libera, el anfitrión del Quirófano), con las cirugías de todos los servicios. Enseña lo
 --    último liberado de hoy en adelante, en la hora de la unidad; no caduca. Sin nada liberado abre y lo dice.
---  · Apagar y encender conserva la misma. Solo «cambiar» da otra, y la de antes no vuelve a abrir. No se borra nada.
+--  · Apagar y encender conserva la misma. Solo «cambiar» da otra, ya encendida, y la de antes no vuelve a abrir; también
+--    estando apagada, sin tener que reabrirla. No se borra nada.
+--  · Varios moderadores: lo visto es el enlace y su `movimiento`, que sube cada vez que se apaga o se enciende. Si no es lo
+--    que hay, no se toca nada y se contesta el de ahora, con quién lo movió y cuándo. Si se repite porque se perdió la
+--    respuesta y lo suyo sigue, se contesta como la primera vez, sin escribir (la regla de 1367; sus funciones rechazan con
+--    PT409 y aquí la hoja necesita recibir el enlace de ahora, por eso se compara en esta).
 --  · Como en 1334, la base guarda SOLO el sha256 del token: el servidor lo deriva del id con su secreto y por eso el
 --    moderador puede volver a copiar la misma dirección.
 --  · Los enlaces de un día que ya se repartieron siguen abriendo lo suyo hasta que terminan; ya no nacen más. Mientras el
@@ -12,10 +17,10 @@
 --    dirección fija.
 --
 -- Firmas:
---   app.fn_programacion_enlace(p_accion text, p_id uuid, p_hash bytea, p_version integer, p_visto uuid) → jsonb  [moderador]
---     {enlace: {id, version_clave, apagado} | null, choque?}
---     'compartir' (el que hay, como esté; si nunca hubo, lo crea), 'encender', 'cambiar' y 'apagar'. p_visto: el enlace que
---     se tenía a la vista. Si ya es otro (o al cambiarlo ya estaba apagado) no se toca nada y contesta el de ahora con `choque`.
+--   app.fn_programacion_enlace(p_accion text, p_id uuid, p_hash bytea, p_version integer, p_visto uuid, p_movimiento integer)
+--     → jsonb  [moderador]   {enlace: {id, version_clave, apagado, movimiento} | null, choque?: {por, en}}
+--     'compartir' (el que hay, como esté; si nunca hubo, lo crea), 'encender', 'cambiar' y 'apagar'. p_visto y
+--     p_movimiento: el enlace que se tenía a la vista. Si ya no es ese, no se toca nada y contesta el de ahora con `choque`.
 --   app.programacion_del_dia, app.programacion_del_dia_huella y app.programacion_del_dia_logo (p_hash bytea, p_ip text)
 --     [SOLO service_role]: lo que se ve, su huella y la ruta del logo. Inexistente, apagado y cambiado contestan igual.
 
@@ -28,6 +33,8 @@ create table privado.programacion_enlaces (
   version_clave integer not null check (version_clave between 1 and 32767),
   creado_por uuid not null references public.personal (id),
   creado_en timestamptz not null default now(),
+  -- Sube cada vez que se apaga o se enciende: así se nota aunque haya vuelto a quedar igual.
+  movimiento integer not null default 0 check (movimiento >= 0),
   -- Apagado: no abre, pero se puede volver a encender.
   apagado_en timestamptz,
   apagado_por uuid references public.personal (id),
@@ -47,7 +54,7 @@ alter table privado.programacion_enlaces enable row level security;
 alter table privado.programacion_enlaces force row level security;
 revoke all on privado.programacion_enlaces from public, anon, authenticated, service_role;
 comment on table privado.programacion_enlaces is
-  'La dirección pública de la programación, una vigente por servicio que libera. Solo la huella del token (1486).';
+  'La dirección pública de la programación, una vigente por hospital (la del servicio que libera). Solo la huella del token (1394).';
 
 -- ── Del moderador ───────────────────────────────────────────────────────────────────────────────
 drop function app.oficial_enlace_de(date);
@@ -56,14 +63,20 @@ drop function app.oficial_enlace_json(uuid, date[]);
 drop function app.oficial_liberados_juntos(uuid, date);
 
 create function app.fn_programacion_enlace(p_accion text, p_id uuid default null, p_hash bytea default null,
-                                           p_version integer default null, p_visto uuid default null)
+                                           p_version integer default null, p_visto uuid default null,
+                                           p_movimiento integer default null)
 returns jsonb
 language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
 declare
   m public.personal := app.exigir_moderador();
   v_servicio uuid := app.anfitrion_de(m.unidad_id);
   e privado.programacion_enlaces;
-  v_choque boolean := false;
+  v_por uuid;
+  v_en timestamptz;
+  -- Lo que hay es lo que se tenía a la vista.
+  v_igual boolean;
+  -- No lo es, pero porque esto mismo ya lo hizo quien repite y nadie lo ha movido después.
+  v_mio boolean := false;
 begin
   if p_accion is null or p_accion not in ('compartir', 'encender', 'cambiar', 'apagar') then
     raise exception 'Acción inválida' using errcode = '22023';
@@ -72,16 +85,26 @@ begin
   perform pg_advisory_xact_lock(hashtextextended('programacion_enlace:' || v_servicio, 0));
   select * into e from privado.programacion_enlaces x
    where x.unidad_id = m.unidad_id and x.servicio_id = v_servicio and x.cambiado_en is null for update;
-  if p_accion <> 'compartir' then
-    v_choque := e.id is distinct from p_visto or (p_accion = 'cambiar' and e.apagado_en is not null);
-  end if;
-  if not v_choque then
+  v_igual := p_accion = 'compartir' or (e.id is not distinct from p_visto and e.movimiento is not distinct from p_movimiento);
+  if not v_igual then
+    -- El último que lo movió: quien lo apagó, quien lo encendió o quien lo puso.
+    v_por := coalesce(e.apagado_por, e.encendido_por, e.creado_por);
+    v_en := coalesce(e.apagado_en, e.encendido_en, e.creado_en);
+    v_mio := coalesce(v_por = m.id and case p_accion
+      when 'apagar' then e.id = p_visto and e.apagado_en is not null
+      when 'encender' then e.id = p_visto and e.apagado_en is null
+      -- El que hay es justo el que quien repite puso en lugar del que veía.
+      else e.apagado_en is null and exists (select from privado.programacion_enlaces x
+                    where x.id = p_visto and x.unidad_id = m.unidad_id and x.servicio_id = v_servicio
+                      and x.cambiado_por = m.id and x.cambiado_en = e.creado_en) end, false);
+  else
     if p_accion = 'apagar' and e.apagado_en is null then
-      update privado.programacion_enlaces x set apagado_en = now(), apagado_por = m.id
+      update privado.programacion_enlaces x set apagado_en = now(), apagado_por = m.id, movimiento = x.movimiento + 1
        where x.id = e.id and x.servicio_id = v_servicio returning * into e;
     elsif p_accion = 'encender' and e.apagado_en is not null then
       update privado.programacion_enlaces x
-         set apagado_en = null, apagado_por = null, encendido_en = now(), encendido_por = m.id
+         set apagado_en = null, apagado_por = null, encendido_en = now(), encendido_por = m.id,
+             movimiento = x.movimiento + 1
        where x.id = e.id and x.servicio_id = v_servicio returning * into e;
     elsif p_accion = 'cambiar' or (p_accion = 'compartir' and e.id is null) then
       if p_id is null or p_hash is null or length(p_hash) <> 32 or p_version is null
@@ -103,16 +126,18 @@ begin
     end if;
   end if;
   return jsonb_build_object('enlace', case when e.id is not null then
-           jsonb_build_object('id', e.id, 'version_clave', e.version_clave, 'apagado', e.apagado_en is not null) end)
-         || case when v_choque then '{"choque": true}'::jsonb else '{}'::jsonb end;
+           jsonb_build_object('id', e.id, 'version_clave', e.version_clave, 'apagado', e.apagado_en is not null,
+                              'movimiento', e.movimiento) end)
+         || case when v_igual or v_mio then '{}'::jsonb
+                 else jsonb_build_object('choque', jsonb_build_object('por', app.guardado_quien(v_por), 'en', v_en)) end;
 end $$;
-revoke all on function app.fn_programacion_enlace(text, uuid, bytea, integer, uuid) from public, anon, authenticated, service_role;
-grant execute on function app.fn_programacion_enlace(text, uuid, bytea, integer, uuid) to authenticated;
-comment on function app.fn_programacion_enlace(text, uuid, bytea, integer, uuid) is
-  'guardado: encender, cambiar y apagar comparan el enlace visto (p_visto) con el vigente y, si es otro, no tocan nada.';
+revoke all on function app.fn_programacion_enlace(text, uuid, bytea, integer, uuid, integer) from public, anon, authenticated, service_role;
+grant execute on function app.fn_programacion_enlace(text, uuid, bytea, integer, uuid, integer) to authenticated;
+comment on function app.fn_programacion_enlace(text, uuid, bytea, integer, uuid, integer) is
+  'guardado: encender, cambiar y apagar comparan lo visto (p_visto y p_movimiento) con lo vigente y, si ya no es eso, no tocan nada.';
 
 -- ── La página pública ───────────────────────────────────────────────────────────────────────────
--- El enlace de esa huella y si hoy abre: el fijo o uno de un día repartido antes de 1486. Sin renglón: nunca existió. Interna.
+-- El enlace de esa huella y si hoy abre: el fijo o uno de un día repartido antes de 1394. Sin renglón: nunca existió. Interna.
 create function app.programacion_enlace_de(p_hash bytea)
 returns table (id uuid, unidad_id uuid, servicio_id uuid, dias date[], hoy date, abre boolean)
 language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$

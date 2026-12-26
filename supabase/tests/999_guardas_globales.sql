@@ -2118,8 +2118,8 @@ begin
     ('app.oficial_habil_junto(uuid,date,integer)', '{}'),
     ('app.oficial_paquete(uuid,date)', '{}'),
     ('app.oficial_momento(uuid)', '{}'),
-    -- La dirección pública de la programación (1334 y 1486).
-    ('app.fn_programacion_enlace(text, uuid, bytea, integer, uuid)', '{authenticated}'),
+    -- La dirección pública de la programación (1334 y 1394).
+    ('app.fn_programacion_enlace(text, uuid, bytea, integer, uuid, integer)', '{authenticated}'),
     ('app.programacion_enlace_de(bytea)', '{}'),
     ('app.programacion_enlace_vigentes(uuid, date[], date)', '{}'),
     ('app.programacion_enlace_huella(uuid, uuid, date[], date)', '{}'),

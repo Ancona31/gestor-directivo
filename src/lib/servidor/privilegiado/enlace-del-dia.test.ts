@@ -17,7 +17,7 @@ const { versionDePimienta } = await import("./pimienta");
 const ID = "11111111-1111-4111-8111-111111111111";
 const BYTES = Buffer.alloc(32, 7);
 
-describe("la dirección pública de la programación (1486)", () => {
+describe("la dirección pública de la programación (1394)", () => {
   beforeEach(() => {
     vi.stubEnv("ACCESO_PIMIENTA", BYTES.toString("base64"));
     vi.stubEnv("ACCESO_PIMIENTA_ANTERIOR", "");
@@ -39,7 +39,7 @@ describe("la dirección pública de la programación (1486)", () => {
     return { cliente, rpc };
   }
   const pedir = (c: ClienteSupabase, accion: "compartir" | "encender" | "apagar" | "cambiar") =>
-    enlaceDelDia(c, { accion, visto: ID }, "https://ejemplo.mx/");
+    enlaceDelDia(c, { accion, visto: { id: ID, movimiento: 3 } }, "https://ejemplo.mx/");
 
   it("el token tiene forma fija y no sirve para el enlace semanal", () => {
     expect(tokenDelDia(ID, BYTES)).toMatch(TOKEN_ENLACE);
@@ -57,21 +57,37 @@ describe("la dirección pública de la programación (1486)", () => {
     const [, args] = c.rpc.mock.calls[1];
     const nuevo = tokenDelDia(String(args?.p_id), BYTES);
     expect(JSON.stringify(args)).not.toContain(nuevo);
-    expect(args).toMatchObject({ p_visto: ID, p_version: version_clave });
+    expect(args).toMatchObject({ p_visto: ID, p_movimiento: 3, p_version: version_clave });
   });
 
   it("encenderla da la misma dirección; apagada no se enseña", async () => {
     const version_clave = versionDePimienta(BYTES);
-    const apagada = clienteDe(true, { id: ID, version_clave, apagado: true }, { choque: true });
+    const en = "2026-12-26T16:42:00+00:00";
+    const choque = { por: { nombre: "Ana Cámara Ficticia", tu: false }, en };
+    const apagada = clienteDe(
+      true,
+      { id: ID, version_clave, apagado: true, movimiento: 4 },
+      { choque },
+    );
     expect(await pedir(apagada.cliente, "apagar")).toMatchObject({
-      enlace: { id: ID, apagado: true, url: null, sinCopia: false, choque: true },
+      enlace: {
+        visto: { id: ID, movimiento: 4 },
+        apagado: true,
+        url: null,
+        sinCopia: false,
+        choque: { por: { nombre: "Ana Cámara Ficticia", tu: false }, en },
+      },
     });
     const c = clienteDe(true, { id: ID, version_clave, apagado: false });
     expect(await pedir(c.cliente, "encender")).toMatchObject({
-      enlace: { url: `https://ejemplo.mx/dia/${tokenDelDia(ID, BYTES)}`, choque: false },
+      enlace: { url: `https://ejemplo.mx/dia/${tokenDelDia(ID, BYTES)}`, choque: null },
     });
     // Ni siquiera manda una nueva a la base.
-    expect(c.rpc.mock.calls[1][1]).toEqual({ p_accion: "encender", p_visto: ID });
+    expect(c.rpc.mock.calls[1][1]).toEqual({
+      p_accion: "encender",
+      p_visto: ID,
+      p_movimiento: 3,
+    });
   });
 
   it("con otra clave del servidor sigue encendido, sin poder copiarse", async () => {
@@ -81,7 +97,7 @@ describe("la dirección pública de la programación (1486)", () => {
       apagado: false,
     });
     expect(await pedir(c.cliente, "compartir")).toMatchObject({
-      enlace: { id: ID, url: null, sinCopia: true },
+      enlace: { visto: { id: ID }, url: null, sinCopia: true },
     });
   });
 

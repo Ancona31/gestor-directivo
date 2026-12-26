@@ -16,7 +16,7 @@ export const metadata: Metadata = {
 };
 
 /**
- * La programación quirúrgica del hospital, en una dirección que es siempre la misma (1486; maqueta aprobada
+ * La programación quirúrgica del hospital, en una dirección que es siempre la misma (1394; maqueta aprobada
  * por Ángel el 26-dic; docs/especificacion/quirofano-colegiada-mesa.md §11): sin cuenta ni clave, solo
  * lectura. Enseña lo último liberado, de hoy en adelante. Apagada, cambiada o inventada se ven igual y no
  * enseñan nada. Sin caché, sin Referer y fuera de buscadores (lo pone el proxy).

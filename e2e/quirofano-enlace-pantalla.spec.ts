@@ -3,7 +3,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { colisiones } from "./apoyo/colisiones";
 
 /**
- * La página pública de la programación (1486; maqueta aprobada por Ángel el 26-dic), con los mismos datos
+ * La página pública de la programación (1394; maqueta aprobada por Ángel el 26-dic), con los mismos datos
  * ficticios de la maqueta y sin base: cómo se ve en teléfono, tableta y computadora, los días, los filtros, los
  * cambios, la versión que sale mientras se mira, nada liberado y las hojas que se imprimen. Lo que manda la base y
  * quién puede compartirla: quirofano-enlace-dia.spec.ts.

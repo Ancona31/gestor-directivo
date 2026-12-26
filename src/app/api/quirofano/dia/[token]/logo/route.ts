@@ -3,7 +3,7 @@ import { ipDelCliente } from "@/lib/servidor/origen";
 import { logoDelEnlace } from "@/lib/servidor/quirofano/programacion-publica";
 import { CABECERAS, esRobot } from "../../leer";
 
-/** El logo del hospital en la programación pública (1486), solo mientras su enlace abre. A un robot, nada. */
+/** El logo del hospital en la programación pública (1394), solo mientras su enlace abre. A un robot, nada. */
 export async function GET(
   peticion: NextRequest,
   { params }: RouteContext<"/api/quirofano/dia/[token]/logo">,

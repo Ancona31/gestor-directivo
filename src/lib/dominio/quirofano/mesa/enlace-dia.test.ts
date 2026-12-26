@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  avisoDeChoque,
   avisoDeNovedades,
   camaPublica,
   cambiosPublicos,
@@ -14,6 +15,7 @@ import {
   rangoPublico,
   salasPublicas,
   SIN_FILTRO,
+  type EnlaceDia,
   type ProgramacionDelDia,
 } from "./enlace-dia";
 
@@ -242,5 +244,39 @@ describe("programación pública", () => {
       false,
       false,
     ]);
+  });
+});
+
+describe("aviso cuando otro moderador movió el enlace", () => {
+  const ahora = Date.parse("2026-12-26T16:44:00Z");
+  const visto = { id: "a", movimiento: 1 };
+  const enlace = (x: Partial<EnlaceDia>, tu = false): EnlaceDia => ({
+    visto: { id: "a", movimiento: 3 },
+    apagado: false,
+    url: null,
+    sinCopia: false,
+    choque: {
+      por: { nombre: "Dra. Ana Cámara", tipo: null, grado: null, tu },
+      en: "2026-12-26T16:42:00Z",
+    },
+    ...x,
+  });
+  const aviso = (e: EnlaceDia) => avisoDeChoque(e, visto, "America/Tijuana", ahora);
+
+  it("dice qué hizo, quién y a qué hora del hospital", () => {
+    expect(aviso(enlace({ apagado: true }))).toMatch(
+      /^Lo apagó .*Cámara · 08:42, hace 2 min\. Así está ahora\.$/,
+    );
+    expect(aviso(enlace({}))).toMatch(/^Lo encendió .*Cámara · /);
+    expect(aviso(enlace({ visto: { id: "b", movimiento: 0 } }))).toMatch(/^Lo cambió por otro /);
+  });
+
+  it("si fue uno mismo no culpa a otra persona; sin nombre no lo inventa", () => {
+    expect(aviso(enlace({ apagado: true }, true))).toBe(
+      "Ya lo apagaste tú · 08:42, hace 2 min. Así está ahora.",
+    );
+    expect(aviso(enlace({ choque: { por: null, en: null } }))).toBe(
+      "Alguien lo cambió mientras lo veías. Así está ahora.",
+    );
   });
 });

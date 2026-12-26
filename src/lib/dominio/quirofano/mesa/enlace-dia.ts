@@ -1,5 +1,5 @@
 /**
- * La página pública de la programación quirúrgica (1486; maqueta aprobada por Ángel el 26-dic): lo que ve
+ * La página pública de la programación quirúrgica (1394; maqueta aprobada por Ángel el 26-dic): lo que ve
  * quien abre la dirección, que es siempre la misma, y cómo va para el moderador. No es el enlace semanal de
  * la colegiada. Sin Next ni React.
  *
@@ -7,6 +7,8 @@
  * diagnóstico ni códigos; `programacionDelDia` copia campo por campo, así que tampoco pasarían a la
  * página si un día la base los mandara.
  */
+import { quienCorto } from "@/lib/dominio/censo/ya-hecho";
+import { quienYCuando, type QuienCambio } from "@/lib/dominio/guardado";
 import { diasEntre, fechaLarga, mayuscula, sumarDias } from "../dia";
 import { contar, turnoOficial } from "./oficial";
 import type { Turno } from "./tipos";
@@ -25,16 +27,42 @@ export const ACCIONES_ENLACE_DIA: readonly AccionEnlaceDia[] = [
   "apagar",
 ];
 
+/** El enlace que se tenía a la vista. `movimiento` sube cada vez que se apaga o se enciende. */
+export interface EnlaceVisto {
+  id: string;
+  movimiento: number;
+}
+
 export interface EnlaceDia {
   /** El vigente, encendido o apagado: con él se enciende, se cambia o se apaga justo ese. */
-  id: string | null;
+  visto: EnlaceVisto | null;
   apagado: boolean;
   /** Apagado no se enseña: nadie puede abrirlo. */
   url: string | null;
   /** Está encendido, pero la clave del servidor cambió y ya no se puede volver a copiar. */
   sinCopia: boolean;
-  /** Otra persona ya lo había cambiado o apagado: no se tocó nada y este es el de ahora. */
-  choque: boolean;
+  /** Ya no era el que se tenía a la vista: no se tocó nada y este es el de ahora. Quién lo movió y cuándo. */
+  choque: { por: QuienCambio | null; en: string | null } | null;
+}
+
+/** «Lo apagó Dra. Cámara · 10:42, hace 2 min. Así está ahora.» `antes`: el que se tenía a la vista. */
+export function avisoDeChoque(
+  e: EnlaceDia,
+  antes: EnlaceVisto | null,
+  zona: string,
+  ahora: number = Date.now(),
+): string {
+  if (!e.choque?.por) return "Alguien lo cambió mientras lo veías. Así está ahora.";
+  const { por } = e.choque;
+  const otro = e.visto?.id !== antes?.id;
+  const [tu, el] = e.apagado
+    ? ["lo apagaste", "Lo apagó"]
+    : otro
+      ? ["lo cambiaste por otro", "Lo cambió por otro"]
+      : ["lo encendiste", "Lo encendió"];
+  const cuando = quienYCuando({ por: null, en: e.choque.en }, zona, ahora);
+  const quien = por.tu ? `Ya ${tu} tú` : `${el} ${quienCorto(por)}`;
+  return `${[quien, cuando].filter(Boolean).join(" · ")}. Así está ahora.`;
 }
 
 /** «argus.ejemplo/dia/k7Qm…»: para reconocerlo; se copia entero. */

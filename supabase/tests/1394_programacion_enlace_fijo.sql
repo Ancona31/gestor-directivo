@@ -1,8 +1,8 @@
--- Prueba de 1486 (la dirección pública de la programación es siempre la misma; sigue a 1334): antes de liberar no
--- existe; una por servicio que libera; igual tras apagar y encender, tras liberar otro día y otra versión; cambia solo al
+-- Prueba de 1394 (la dirección pública de la programación es siempre la misma; sigue a 1334): antes de liberar no
+-- existe; una por hospital (la de quien libera); igual tras apagar y encender, tras liberar otro día y otra versión; cambia solo al
 -- «cambiar», y la de antes no vuelve; lo que sale y, sobre todo, lo que NO sale (afiliación, agregado, edad, sexo,
 -- diagnóstico y códigos); lo último liberado de hoy en adelante, nunca un día pasado; nada liberado; el logo; los enlaces de
--- un día repartidos antes; permisos, choque entre dos moderadores, freno y registro. Dos unidades en zonas distintas (el
+-- un día repartidos antes; permisos, dos moderadores a la vez y repetir sin respuesta, freno y registro. Dos unidades en zonas distintas (el
 -- escenario de 1245), y otro servicio en la primera: la vecina no ve ni toca nada. El reloj es app.oficial_ahora, que aquí
 -- lee un ajuste de la prueba (se deshace con ella).
 begin;
@@ -20,7 +20,7 @@ begin
   raise exception 'Debió fallar: %', consulta;
 end $$;
 create or replace function pg_temp.u(n text) returns uuid
-language sql immutable as $$ select ('00000000-0000-0000-0000-0000001486' || n)::uuid $$;
+language sql immutable as $$ select ('00000000-0000-0000-0000-0000001394' || n)::uuid $$;
 create or replace function pg_temp.como(usuario uuid) returns void
 language sql as $$
   select set_config('request.jwt.claim.sub', coalesce(usuario::text, ''), true),
@@ -111,8 +111,8 @@ end $$;
 
 -- ── Datos ──────────────────────────────────────────────────────────────────────────────────────
 insert into public.unidades (id, nombre, zona_horaria) values
-  (pg_temp.u('a1'), 'Hospital de prueba A 1486', 'America/Mexico_City'),
-  (pg_temp.u('a2'), 'Hospital de prueba B 1486', 'America/Tijuana');
+  (pg_temp.u('a1'), 'Hospital de prueba A 1394', 'America/Mexico_City'),
+  (pg_temp.u('a2'), 'Hospital de prueba B 1394', 'America/Tijuana');
 insert into dias select x, app.lunes_de(app.hoy_de_la_unidad(pg_temp.u(x))) from unnest(array['a1', 'a2']) x;
 insert into public.servicios (id, unidad_id, nombre, clave) values
   (pg_temp.u('b1'), pg_temp.u('a1'), 'Ortopedia A', 'ortopedia'),
@@ -120,7 +120,7 @@ insert into public.servicios (id, unidad_id, nombre, clave) values
   (pg_temp.u('b2'), pg_temp.u('a2'), 'Ortopedia B', 'ortopedia');
 insert into public.configuracion_servicio (servicio_id, unidad_id, camas_censables, banderas)
   select id, unidad_id, 20, '{}' from public.servicios where id in (pg_temp.u('b1'), pg_temp.u('b2'), pg_temp.u('b3'));
-insert into auth.users (id, is_anonymous) select pg_temp.u(x), false from unnest(array['f1', 'f2', 'f3']) x;
+insert into auth.users (id, is_anonymous) select pg_temp.u(x), false from unnest(array['f1', 'f2', 'f3', 'f5']) x;
 insert into auth.users (id, is_anonymous)
   select pg_temp.u(x), true from unnest(array['da', 'd2', 'd3', 'de', 'd5', 'df']) x;
 insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, auth_user_id) values
@@ -131,7 +131,7 @@ insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, 
   (pg_temp.u('c2'), pg_temp.u('a1'), pg_temp.u('b1'), 'colegiada_medico', 'Urología Dos', null),
   (pg_temp.u('c3'), pg_temp.u('a1'), pg_temp.u('b1'), 'colegiada_medico', 'Cirugía General Uno', null),
   (pg_temp.u('ce'), pg_temp.u('a1'), pg_temp.u('b1'), 'colegiada_asistente', 'Asistente Almacén', null),
-  (pg_temp.u('c5'), pg_temp.u('a1'), pg_temp.u('b1'), 'medico_base', 'Base Cinco', null),
+  (pg_temp.u('c5'), pg_temp.u('a1'), pg_temp.u('b1'), 'medico_base', 'Base Cinco', pg_temp.u('f5')),
   (pg_temp.u('cf'), pg_temp.u('a2'), pg_temp.u('b2'), 'colegiada_medico', 'Urología Vecina', null);
 insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula) values
   (pg_temp.u('c5'), pg_temp.u('a1'), pg_temp.u('b1'), '98125305');
@@ -151,6 +151,9 @@ insert into public.sesiones_dispositivo (id, servicio_id, unidad_id, ambito, per
   (pg_temp.u('df'), pg_temp.u('b2'), pg_temp.u('a2'), 'colegiada', pg_temp.u('cf'), true, false, 'pin', true);
 insert into privado.colegiada_anfitrion (unidad_id, servicio_id) values
   (pg_temp.u('a1'), pg_temp.u('b1')), (pg_temp.u('a2'), pg_temp.u('b2'));
+-- El segundo moderador del hospital A: un médico de base con su cuenta.
+insert into public.moderadores_colegiada (unidad_id, servicio_id, personal_id, personal_servicio_id)
+values (pg_temp.u('a1'), pg_temp.u('b1'), pg_temp.u('c5'), pg_temp.u('b1'));
 -- Una cirugía de consulta externa de Cirugía general A, con su protocolo vigente (ficticia).
 insert into public.pacientes (id, unidad_id, servicio_id, nss, agregado, nombre_completo) values
   (pg_temp.u('71'), pg_temp.u('a1'), pg_temp.u('b3'), app.normalizar_nss('9800125313'), '1M1990OR', 'Externa Ficticia Uno');
@@ -289,8 +292,25 @@ language sql stable security definer as $$
    where e.cambiado_en is null
      and e.unidad_id = (select p.unidad_id from public.personal p where p.auth_user_id = auth.uid())
 $$;
+create or replace function pg_temp.movimiento() returns integer
+language sql stable security definer as $$
+  select e.movimiento from privado.programacion_enlaces e where e.id = pg_temp.visto()
+$$;
+-- Con lo que hay ahora a la vista; sin el movimiento, que se revisa aparte (5b).
 create or replace function pg_temp.enlace(accion text, id text default null, t text default null) returns jsonb
-language sql as $$ select app.fn_programacion_enlace(accion, pg_temp.u(id), pg_temp.hash(t), 7, pg_temp.visto()) $$;
+language sql as $$
+  select app.fn_programacion_enlace(accion, pg_temp.u(id), pg_temp.hash(t), 7, pg_temp.visto(), pg_temp.movimiento())
+         #- '{enlace,movimiento}'
+$$;
+-- Con lo que esa pantalla tenía a la vista.
+create or replace function pg_temp.con(accion text, visto text, mov integer, id text default null, t text default null) returns jsonb
+language sql as $$ select app.fn_programacion_enlace(accion, pg_temp.u(id), pg_temp.hash(t), 7, pg_temp.u(visto), mov) $$;
+-- Cómo queda: enlace, apagado, movimiento y, si chocó, quién.
+create or replace function pg_temp.corto(r jsonb) returns text
+language sql immutable as $$
+  select concat_ws(' ', right(r #>> '{enlace,id}', 2), case when (r #>> '{enlace,apagado}')::boolean then 'apagado' else 'encendido' end,
+                   r #>> '{enlace,movimiento}', r #>> '{choque,por,nombre}')
+$$;
 create or replace function pg_temp.json_de(id text, apagado boolean default false) returns jsonb
 language sql immutable as $$
   select jsonb_build_object('enlace', jsonb_build_object('id', pg_temp.u(json_de.id), 'version_clave', 7, 'apagado', apagado))
@@ -399,7 +419,7 @@ begin
 
   r := pg_temp.abrir('uno');
   perform pg_temp.limpio(r);
-  assert r ->> 'estado' = 'publicada' and r ->> 'hospital' = 'Hospital de prueba A 1486' and (r ->> 'fijo')::boolean
+  assert r ->> 'estado' = 'publicada' and r ->> 'hospital' = 'Hospital de prueba A 1394' and (r ->> 'fijo')::boolean
          and r ->> 'hoy' = pg_temp.d(0)::text and not (r ->> 'logo')::boolean, r::text;
   r := r -> 'dias' -> 0;
   assert r ->> 'fecha' = pg_temp.d(1)::text and r ->> 'version' = '1' and not (r ->> 'por_liberar')::boolean, r::text;
@@ -490,17 +510,78 @@ begin
   assert pg_temp.enlace('cambiar', '93', 'tres') = pg_temp.json_de('93');
   assert pg_temp.abrir('uno') = no and pg_temp.huella('uno') is null and pg_temp.abrir('tres') ->> 'estado' = 'publicada';
   -- Otra persona, con la pantalla de antes: ni apaga ni cambia ni enciende la nueva; se entera de cuál es la de ahora.
-  r := pg_temp.json_de('93') || '{"choque": true}';
-  assert app.fn_programacion_enlace('apagar', null, null, null, pg_temp.u('91')) = r;
-  assert app.fn_programacion_enlace('encender', null, null, null, pg_temp.u('91')) = r;
-  assert app.fn_programacion_enlace('cambiar', pg_temp.u('95'), pg_temp.hash('cinco'), 7, pg_temp.u('91')) = r;
-  assert app.fn_programacion_enlace('apagar') = r, 'sin decir cuál se veía, tampoco';
+  perform pg_temp.cuenta(pg_temp.u('f5'));
+  r := pg_temp.con('apagar', '91', 2);
+  assert pg_temp.corto(r) = '93 encendido 0 Jefe Ortopedia A' and r #>> '{choque,en}' is not null
+         and not (r #>> '{choque,por,tu}')::boolean, r::text;
+  assert pg_temp.con('encender', '91', 2) = r and pg_temp.con('cambiar', '91', 2, '95', 'cinco') = r;
+  assert app.fn_programacion_enlace('apagar') = r and app.fn_programacion_enlace('apagar', null, null, null, pg_temp.u('93')) = r,
+         'sin decir qué se veía, tampoco';
   assert pg_temp.abrir('uno') = no and pg_temp.abrir('tres') ->> 'estado' = 'publicada' and pg_temp.enlaces() = 2;
-  -- Una la apagó y la otra, que la veía encendida, la cambia: seguiría encendida sin querer. No se toca.
-  perform pg_temp.enlace('apagar');
-  assert pg_temp.enlace('cambiar', '95', 'cinco') = pg_temp.json_de('93', true) || '{"choque": true}';
+end $$;
+
+-- ── 5b. Dos moderadores y respuestas perdidas. A: el jefe (f1); B: el médico de base que modera (f5) ─────────
+-- Al final se deshace: las secciones que siguen usan el enlace de la 5.
+do $$
+declare
+  a constant uuid := pg_temp.u('f1');
+  b constant uuid := pg_temp.u('f5');
+  no constant jsonb := '{"estado": "no_disponible"}';
+  r jsonb;
+begin
+ begin
+  perform pg_temp.cuenta(a);
+  assert pg_temp.corto(pg_temp.con('apagar', '93', 0)) = '93 apagado 1';
+  -- A enciende y se pierde la respuesta; repetir con lo que veía contesta igual, sin volver a escribir.
+  r := pg_temp.con('encender', '93', 1);
+  assert pg_temp.corto(r) = '93 encendido 2' and pg_temp.con('encender', '93', 1) = r, r::text;
+  -- B la apaga; A repite: sigue apagada y se le dice quién.
+  perform pg_temp.cuenta(b);
+  assert pg_temp.corto(pg_temp.con('apagar', '93', 2)) = '93 apagado 3';
+  perform pg_temp.cuenta(a);
+  assert pg_temp.corto(pg_temp.con('encender', '93', 1)) = '93 apagado 3 Base Cinco';
+  assert pg_temp.abrir('tres') = no;
+  -- Al revés: B, que la apagó sin recibir respuesta, repite después de que A la encendió.
+  assert pg_temp.corto(pg_temp.con('encender', '93', 3)) = '93 encendido 4';
+  perform pg_temp.cuenta(b);
+  assert pg_temp.corto(pg_temp.con('apagar', '93', 2)) = '93 encendido 4 Jefe Ortopedia A';
+  assert pg_temp.abrir('tres') ->> 'estado' = 'publicada';
+  -- Apagada y encendida: quedó igual que como A la veía, pero se movió. Ni se apaga ni se cambia.
+  perform pg_temp.con('apagar', '93', 4);
+  assert pg_temp.corto(pg_temp.con('encender', '93', 5)) = '93 encendido 6';
+  perform pg_temp.cuenta(a);
+  assert pg_temp.corto(pg_temp.con('apagar', '93', 4)) = '93 encendido 6 Base Cinco';
+  assert pg_temp.corto(pg_temp.con('cambiar', '93', 4, '95', 'cinco')) = '93 encendido 6 Base Cinco';
+  -- Como A la quería, pero por B: se dice quién, no «listo».
+  assert pg_temp.corto(pg_temp.con('encender', '93', 3)) = '93 encendido 6 Base Cinco';
+  -- La misma persona con una pantalla vieja: tampoco se toca, y se dice que fue ella.
+  perform pg_temp.con('apagar', '93', 6);
+  r := pg_temp.con('encender', '93', 4);
+  assert pg_temp.corto(r) = '93 apagado 7 Jefe Ortopedia A' and (r #>> '{choque,por,tu}')::boolean, r::text;
+  -- Una la apagó y la otra, que la veía encendida, la cambia: no se toca.
+  perform pg_temp.cuenta(b);
+  assert pg_temp.corto(pg_temp.con('cambiar', '93', 6, '95', 'cinco')) = '93 apagado 7 Jefe Ortopedia A';
   assert pg_temp.enlaces() = 2 and pg_temp.abrir('cinco') = no;
-  perform pg_temp.enlace('encender');
+
+  -- Viéndola apagada sí se cambia, sin reabrirla: nace otra encendida y la de antes no abre nunca.
+  r := pg_temp.con('cambiar', '93', 7, '95', 'cinco');
+  assert pg_temp.corto(r) = '95 encendido 0' and pg_temp.enlaces() = 3, r::text;
+  assert pg_temp.abrir('tres') = no and pg_temp.abrir('cinco') ->> 'estado' = 'publicada';
+  -- Se perdió la respuesta de «cambiar»: repetir contesta la misma nueva, sin decir que fue otra persona ni crear otra.
+  assert pg_temp.con('cambiar', '93', 7, '96', 'seis') = r and pg_temp.enlaces() = 3 and pg_temp.abrir('seis') = no;
+  -- Para A, que no la cambió, sí es otra. Ni encender la de antes la revive.
+  perform pg_temp.cuenta(a);
+  assert pg_temp.corto(pg_temp.con('cambiar', '93', 7, '96', 'seis')) = '95 encendido 0 Base Cinco';
+  assert pg_temp.corto(pg_temp.con('encender', '93', 7)) = '95 encendido 0 Base Cinco' and pg_temp.abrir('tres') = no;
+  -- A apaga la nueva; B repite su «cambiar»: apagada se queda.
+  perform pg_temp.con('apagar', '95', 0);
+  perform pg_temp.cuenta(b);
+  assert pg_temp.corto(pg_temp.con('cambiar', '93', 7, '96', 'seis')) = '95 apagado 1 Jefe Ortopedia A';
+  assert pg_temp.enlaces() = 3 and pg_temp.abrir('cinco') = no;
+  raise exception using errcode = 'ZZ139', message = 'se deshace';
+ exception when sqlstate 'ZZ139' then null;
+ end;
+ assert pg_temp.enlaces() = 2 and pg_temp.abrir('tres') ->> 'estado' = 'publicada';
 end $$;
 
 -- ── 6. Lo último liberado, de hoy en adelante; no caduca; sin nada liberado lo dice ─────────────
@@ -592,8 +673,8 @@ begin
   assert pg_temp.error_de('select pg_temp.enlace(''compartir'', ''97'', ''siete'')') = 'P0001: Todavía no se libera ninguna programación',
          'lo liberado aquí no cuenta allá';
   -- Ni diciendo que ve el de aquí.
-  assert app.fn_programacion_enlace('apagar', null, null, null, pg_temp.u('9a')) = '{"enlace": null, "choque": true}';
-  assert app.fn_programacion_enlace('cambiar', pg_temp.u('97'), pg_temp.hash('siete'), 7, pg_temp.u('9a')) = '{"enlace": null, "choque": true}';
+  assert pg_temp.con('apagar', '9a', 0) = '{"enlace": null, "choque": {"en": null, "por": null}}', 'ni quién es la de aquí';
+  assert pg_temp.con('cambiar', '9a', 0, '97', 'siete') = '{"enlace": null, "choque": {"en": null, "por": null}}';
   assert pg_temp.abrir('diez', '198.51.100.9') ->> 'estado' = 'publicada', 'el de aquí sigue abierto';
 end $$;
 reset role;
@@ -613,7 +694,7 @@ begin
   perform pg_temp.cuenta(pg_temp.u('f2'));
   assert pg_temp.enlace('compartir', '98', 'ocho') = pg_temp.json_de('98');
   r := pg_temp.abrir('ocho', '198.51.100.9');
-  assert r ->> 'hospital' = 'Hospital de prueba B 1486' and r ->> 'zona' = 'America/Tijuana' and pg_temp.fechas(r) = pg_temp.dias(5)
+  assert r ->> 'hospital' = 'Hospital de prueba B 1394' and r ->> 'zona' = 'America/Tijuana' and pg_temp.fechas(r) = pg_temp.dias(5)
          and r -> 'dias' -> 0 -> 'filas' = '[]'::jsonb, r::text;
   perform pg_temp.enlace('apagar');
   assert pg_temp.abrir('ocho', '198.51.100.9') = '{"estado": "no_disponible"}';
