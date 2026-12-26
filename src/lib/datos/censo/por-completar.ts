@@ -168,6 +168,8 @@ export async function completarDatoDelIngreso(
       try {
         await contestarAntecedente(cliente, estanciaId, r.dato, r.respuesta, {
           visto: congelar({ [r.dato]: null }),
+          // Con clave queda recordado: el «Deshacer» de otra persona no borra lo que aquí se confirmó (1410).
+          clave: crypto.randomUUID(),
         });
         return listo;
       } catch (e) {

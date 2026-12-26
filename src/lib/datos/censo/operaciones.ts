@@ -831,8 +831,10 @@ export interface AntecedenteGuardado {
   nota: string | null;
   /** La lista que quedó, con lo que otra persona haya anotado antes. */
   quedo: string[] | null;
-  /** Otra persona ya lo había anotado: no hay nada propio que deshacer. */
-  yaEstaba: boolean;
+  /** false: ya estaba igual y no se cambió nada; no hay nada propio que deshacer. */
+  cambio: boolean;
+  /** Cuándo la base leyó `quedo`: una lectura del censo anterior ya no dice lo de ahora. */
+  leidoEn: string;
 }
 
 /**
@@ -853,29 +855,37 @@ export async function contestarAntecedente(
     p_respuesta: respuesta,
     p_visto: con.visto,
     ...sinVacios({ p_clave: con.clave, p_confirmado: con.confirmado }),
-  })) as { nota: string | null; respuesta: string[] | null; ya_estaba?: boolean };
-  return { nota: r.nota, quedo: r.respuesta, yaEstaba: r.ya_estaba === true };
+  })) as {
+    nota: string | null;
+    respuesta: string[] | null;
+    cambio: boolean;
+    leido_en: string;
+  };
+  return {
+    nota: r.nota,
+    quedo: r.respuesta,
+    cambio: r.cambio,
+    leidoEn: r.leido_en,
+  };
 }
 
 /**
- * «Deshacer» de lo que se acaba de anotar: `deshace` es la clave de ese guardado; `quedo` y `antes`, lo que la persona
- * dejó y lo que veía. Conserva lo que otra persona haya anotado en medio; si ya no se puede, lanza con su `choque`.
+ * «Deshacer» de lo que se acaba de anotar: `deshace` es la clave de ese guardado. La base regresa lo que ese guardado
+ * reemplazó, en su lugar, y conserva lo que otra persona haya anotado en medio; si ya no se puede, lanza con su `choque`.
  */
 export async function deshacerAntecedente(
   cliente: ClienteSupabase,
   estanciaId: string,
   pregunta: PreguntaAntecedente,
-  x: { deshace: string; quedo: string[]; antes: string[]; clave: string },
-): Promise<{ quedo: string[] | null }> {
+  x: { deshace: string; clave: string },
+): Promise<{ quedo: string[] | null; leidoEn: string }> {
   const r = (await llamar(cliente, "fn_deshacer_antecedente", {
     p_estancia: estanciaId,
     p_pregunta: pregunta,
     p_deshace: x.deshace,
-    p_quedo: x.quedo,
-    p_antes: x.antes,
     p_clave: x.clave,
-  })) as { respuesta: string[] | null };
-  return { quedo: r.respuesta };
+  })) as { respuesta: string[] | null; leido_en: string };
+  return { quedo: r.respuesta, leidoEn: r.leido_en };
 }
 
 /** Resolver con un toque; devuelve el encadenado ("¿ya se tomaron?") si se abrió o sigue abierto. */

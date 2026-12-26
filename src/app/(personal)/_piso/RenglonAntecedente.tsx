@@ -12,6 +12,7 @@ import {
 } from "@/lib/dominio/censo";
 import { quienYCuando } from "@/lib/dominio/guardado";
 import { useAntecedente, type Confirmacion } from "./antecedentes";
+import { Quieto } from "./Quieto";
 
 export interface PropsRenglonAntecedente {
   estanciaId: string;
@@ -84,7 +85,10 @@ export function RenglonAntecedente({
               )}
             >
               {porConfirmar ? "Por confirmar: " : ""}
-              {textoAnotado(pregunta, a.hay, otra)}
+              {/* Su pregunta se cerró con «No aplica»: nadie la contestó, y no se dice que no. */}
+              {a.hay === null && !a.preguntaAbierta
+                ? "Sin contestar"
+                : textoAnotado(pregunta, a.hay, otra)}
             </span>
             {detalle ? <div className="text-pie text-texto-secundario">{detalle}</div> : null}
           </div>
@@ -129,38 +133,51 @@ export function RenglonAntecedente({
         </div>
       </div>
       {a.abierta ? (
-        <div
-          role="group"
-          aria-label={`Opciones: ${nombre}`}
-          data-antecedente-opciones=""
-          className={clases(
-            "flex animate-[aparecer_var(--duracion-media)_var(--ease-resorte)] flex-wrap gap-2 pt-2.5 pb-1 motion-reduce:animate-none",
-            conInicio && "pl-11",
-          )}
-        >
-          {fichasDe(pregunta, a.hay).map((f) => (
-            <button
-              key={f.valor ?? "ninguna"}
-              type="button"
-              aria-pressed={f.marcada}
-              onClick={() => {
-                if (f.valor === null) {
-                  if (!f.marcada || a.preguntaAbierta) a.hacer({ tipo: "ninguna" });
-                } else if (!f.marcada) a.hacer({ tipo: "agregar", valor: f.valor });
-                // El anticoagulante se cambia por otro o por «No»: tocar el que toma no lo quita.
-                else if (pregunta !== "anticoagulante") a.hacer({ tipo: "quitar", valor: f.valor });
-              }}
-              className={clases(
-                "boton-resorte inline-flex max-w-full items-center rounded-full border-[1.5px] px-3.5 text-subencabezado font-semibold wrap-anywhere",
-                compacto ? "min-h-9 pointer-coarse:min-h-11" : "min-h-11",
-                f.marcada
-                  ? "border-acento bg-acento-suave text-acento"
-                  : "border-transparent bg-relleno text-texto",
-              )}
-            >
-              {f.titulo}
-            </button>
-          ))}
+        <Quieto>
+          <div
+            role="group"
+            aria-label={`Opciones: ${nombre}`}
+            data-antecedente-opciones=""
+            className={clases(
+              "flex animate-[aparecer_var(--duracion-media)_var(--ease-resorte)] flex-wrap gap-2 pt-2.5 pb-1 motion-reduce:animate-none",
+              conInicio && "pl-11",
+            )}
+          >
+            {fichasDe(pregunta, a.hay).map((f) => (
+              <button
+                key={f.valor ?? "ninguna"}
+                type="button"
+                aria-pressed={f.marcada}
+                onClick={() => {
+                  if (f.valor === null) {
+                    if (!f.marcada || a.preguntaAbierta) a.hacer({ tipo: "ninguna" });
+                  } else if (!f.marcada) a.hacer({ tipo: "agregar", valor: f.valor });
+                  // El anticoagulante se cambia por otro o por «No»: tocar el que toma no lo quita.
+                  else if (pregunta !== "anticoagulante")
+                    a.hacer({ tipo: "quitar", valor: f.valor });
+                }}
+                className={clases(
+                  "boton-resorte inline-flex max-w-full items-center rounded-full border-[1.5px] px-3.5 text-subencabezado font-semibold wrap-anywhere",
+                  compacto ? "min-h-9 pointer-coarse:min-h-11" : "min-h-11",
+                  f.marcada
+                    ? "border-acento bg-acento-suave text-acento"
+                    : "border-transparent bg-relleno text-texto",
+                )}
+              >
+                {f.titulo}
+              </button>
+            ))}
+          </div>
+        </Quieto>
+      ) : null}
+      {a.sinGuardar ? (
+        <div className={clases("pt-1.5 pb-1", conInicio && "pl-11")}>
+          <SinGuardar
+            que={a.sinGuardar}
+            pregunta={pregunta}
+            alReintentar={a.reintentar}
+            alDescartar={a.descartar}
+          />
         </div>
       ) : null}
       {a.confirma ? (
@@ -173,6 +190,45 @@ export function RenglonAntecedente({
           />
         </div>
       ) : null}
+    </div>
+  );
+}
+
+/** Lo que se tocó y no se ha podido guardar, por su nombre, hasta que se guarde o se descarte. */
+export function SinGuardar({
+  que,
+  pregunta,
+  alReintentar,
+  alDescartar,
+}: {
+  que: string;
+  pregunta: PreguntaAntecedente;
+  alReintentar: () => void;
+  alDescartar: () => void;
+}) {
+  const nombre = ANTECEDENTES[pregunta].titulo.toLowerCase();
+  return (
+    <div
+      role="status"
+      data-sin-guardar=""
+      className="esquina-continua flex flex-col gap-2.5 rounded-2xl bg-naranja-suave px-3.5 py-3"
+    >
+      <p className="text-subencabezado wrap-anywhere text-texto">
+        <b className="font-semibold">Falta guardar: {que}</b>
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <Boton aria-label={`Guardar otra vez: ${nombre}`} onClick={alReintentar}>
+          Guardar otra vez
+        </Boton>
+        <Boton
+          variante="tintado"
+          className="bg-superficie!"
+          aria-label={`Descartar lo que falta: ${nombre}`}
+          onClick={alDescartar}
+        >
+          Descartar
+        </Boton>
+      </div>
     </div>
   );
 }
@@ -192,10 +248,16 @@ export function ConfirmarQuitar({
   const t = textoConfirmar(pregunta, confirma.hay, confirma.cambio);
   const de = confirma.de ? quienYCuando(confirma.de) : "";
   const ref = useRef<HTMLDivElement>(null);
+  // Se acerca a la vista un momento después: un segundo toque rápido no debe caer en otra opción.
   useEffect(() => {
     ref.current?.querySelector<HTMLElement>("[data-dejar]")?.focus({ preventScroll: true });
-    ref.current?.scrollIntoView({ block: "nearest" });
-  }, [confirma]);
+    const quieto = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const reloj = setTimeout(
+      () => ref.current?.scrollIntoView({ block: "nearest", behavior: quieto ? "auto" : "smooth" }),
+      400,
+    );
+    return () => clearTimeout(reloj);
+  }, [confirma.cambio]);
   return (
     <div
       ref={ref}

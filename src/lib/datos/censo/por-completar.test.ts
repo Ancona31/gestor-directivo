@@ -175,6 +175,8 @@ describe("guardar cada dato", () => {
       p_respuesta: [],
       // Va con lo que se veía («Sin preguntar»): la base suma y no borra lo que otra persona anotó en medio (1410).
       p_visto: { cronicas: null },
+      // Y con clave: el «Deshacer» de otra persona ve que aquí también se contestó.
+      p_clave: expect.stringMatching(/^[0-9a-f-]{36}$/),
     });
   });
 

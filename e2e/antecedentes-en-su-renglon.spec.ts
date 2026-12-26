@@ -1,6 +1,7 @@
+import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
-import { perderLaSiguienteRespuesta } from "./apoyo/red";
+import { esAccion, perderLaSiguienteRespuesta } from "./apoyo/red";
 import { esperarHidratacion } from "./apoyo/reposo";
 import {
   crearEnlacePersona,
@@ -110,6 +111,84 @@ const abiertas = (c: Caso) =>
   psql(`select count(*) from public.pendientes
          where estancia_id = '${c.estancia}' and estado = 'abierto' and tipo::text like 'preguntar_%'`);
 
+/** La siguiente acción que lleve `con` tarda `ms`; con `cortar`, ni siquiera llega al servidor. */
+async function estorbar(page: Page, con: string, ms: number, cortar = false) {
+  let hecha = false;
+  await page.route("**/*", async (ruta) => {
+    const q = ruta.request();
+    if (hecha || !esAccion(q) || !q.postData()?.includes(con)) return ruta.fallback();
+    hecha = true;
+    await new Promise((ok) => setTimeout(ok, ms));
+    return cortar ? ruta.abort("connectionreset") : ruta.fallback();
+  });
+}
+
+/** Red lenta de verdad: entre lo que contesta la acción y la pantalla releída pasan varios cuadros. */
+async function redLenta(page: Page) {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Network.enable");
+  await cdp.send("Network.emulateNetworkConditions", {
+    offline: false,
+    latency: 300,
+    downloadThroughput: 50 * 1024,
+    uploadThroughput: 50 * 1024,
+  });
+}
+
+/** Todo lo que dijo el renglón, cuadro por cuadro, desde ahora hasta que se llame lo que devuelve. */
+async function apuntarLoQueDice(r: Locator): Promise<() => Promise<string[]>> {
+  const h = await r.evaluateHandle((el) => {
+    const dichos: string[] = [];
+    let sigue = true;
+    const mirar = () => {
+      const t = el.querySelector("[data-antecedente-anotado]")?.textContent ?? "";
+      if (dichos.at(-1) !== t) dichos.push(t);
+      if (sigue) requestAnimationFrame(mirar);
+    };
+    mirar();
+    return { dichos, parar: () => (sigue = false) };
+  });
+  return () =>
+    h.evaluate((x) => {
+      x.parar();
+      return x.dichos;
+    });
+}
+
+/** Cuánto se movió cada opción, en vertical y horizontal, cuadro por cuadro, hasta que se llame lo que devuelve. */
+async function vigilarLugares(opciones: Locator): Promise<() => Promise<number>> {
+  const h = await opciones.first().evaluateHandle((uno) => {
+    const grupo = uno.closest("[data-antecedente-opciones], [data-hoja-pregunta]")!;
+    const cajas = () =>
+      [...grupo.querySelectorAll("button")].slice(0, 6).map((b) => b.getBoundingClientRect());
+    const antes = cajas();
+    const x = { mayor: 0, sigue: true };
+    const mirar = () => {
+      cajas().forEach((c, i) => {
+        x.mayor = Math.max(
+          x.mayor,
+          Math.abs(c.left - antes[i].left),
+          Math.abs(c.top - antes[i].top),
+        );
+      });
+      if (x.sigue) requestAnimationFrame(mirar);
+    };
+    mirar();
+    return x;
+  });
+  return () =>
+    h.evaluate((x) => {
+      x.sigue = false;
+      return Math.round(x.mayor);
+    });
+}
+
+/** El centro de una opción, para tocar en ese punto aunque la pantalla cambie después. */
+async function centroDe(l: Locator) {
+  const c = (await l.boundingBox())!;
+  return { x: c.x + c.width / 2, y: c.y + c.height / 2 };
+}
+
 /** Ningún texto del renglón se corta ni se sale de la pantalla. */
 async function nadaSeCorta(page: Page, r: Locator) {
   const mal = await r.evaluate((el) => {
@@ -175,8 +254,9 @@ test("en la ficha: «Ninguna» con un toque, «Sí» suma sin confirmar, quitar 
   await boton(confirma, "Quitar").click();
   await expect(dice(alergias)).toHaveText("Látex");
   await expect.poll(() => enBase(c)).toBe("Látex|false||-");
+  // Vuelve a su mismo lugar de la lista.
   await page.getByRole("button", { name: "Deshacer" }).click();
-  await expect.poll(() => enBase(c)).toBe("Látex,Penicilina|false||-");
+  await expect.poll(() => enBase(c)).toBe("Penicilina,Látex|false||-");
   await boton(alergias, "Listo: alergias").click();
   await expect(boton(alergias, "Cambiar: alergias")).toBeVisible();
 
@@ -186,7 +266,7 @@ test("en la ficha: «Ninguna» con un toque, «Sí» suma sin confirmar, quitar 
   await boton(anti, "Apixabán").click();
   await expect(dice(anti)).toHaveText("Apixabán");
   await expect(anti.locator("[data-antecedente-opciones]")).toHaveCount(0);
-  await expect.poll(() => enBase(c)).toBe("Látex,Penicilina|false||Apixabán");
+  await expect.poll(() => enBase(c)).toBe("Penicilina,Látex|false||Apixabán");
 });
 
 test("en Pendientes: un toque cierra la pregunta; con «Sí», el renglón se queda hasta «Listo»", async ({
@@ -300,6 +380,274 @@ test("se cae la señal al guardar: «Reintentar» no duplica ni pisa, y «Deshac
   await expect(dice(alergias)).toHaveText("Otra, Mariscos");
 });
 
+test("falla la red en la primera de dos seguidas: las dos se nombran y «Reintentar» guarda las dos", async ({
+  browser,
+}) => {
+  const c = await sembrar();
+  const page = await entrar(browser, c, c.j.residente);
+  const alergias = renglon(await enFicha(page, c), "alergias");
+  for (const boton_ of ["Reintentar", "Guardar otra vez: alergias"]) {
+    await boton(alergias, /^(Sí|Cambiar): alergias/).click();
+    const [una, otra] = boton_ === "Reintentar" ? ["Penicilina", "Látex"] : ["Sulfas", "AINE"];
+    const antes = enBase(c);
+    const decia = await dice(alergias).textContent();
+    await estorbar(page, una, 700, true);
+    await boton(alergias, una).click();
+    await boton(alergias, otra).click();
+    const falta = alergias.locator("[data-sin-guardar]");
+    await expect(falta).toContainText(`Falta guardar: ${una}, ${otra}`);
+    // No se enseña como anotado lo que no se sabe si se guardó; el aviso de arriba nombra las dos.
+    await expect(dice(alergias)).toHaveText(decia!);
+    await expect(page.locator("[data-sin-respuesta]")).toContainText(
+      `Tampoco se ha guardado: ${otra}`,
+    );
+    expect(enBase(c)).toBe(antes);
+    await foto(page, `390-falta-guardar-${una}`);
+    await page.getByRole("button", { name: boton_ }).click();
+    await expect.poll(() => enBase(c)).toContain(una);
+    await expect.poll(() => enBase(c)).toContain(otra);
+    await expect(falta).toHaveCount(0);
+    await expect(dice(alergias)).toContainText(una);
+    await expect(dice(alergias)).toContainText(otra);
+    await boton(alergias, "Listo: alergias").click();
+  }
+});
+
+test("la primera pide confirmar: lo tocado después también se guarda", async ({ browser }) => {
+  const c = await sembrar();
+  const beto = await entrar(browser, c, c.beto, { enVivo: false });
+  const cronicas = renglon(await enPendientes(beto), "cronicas");
+  await boton(cronicas, "Sí: enfermedades crónicas").click();
+  const ana = await entrar(browser, c, c.j.residente);
+  const deAna = renglon(await enFicha(ana, c), "cronicas");
+  await boton(deAna, "Sí: enfermedades crónicas").click();
+  await boton(deAna, "Diabetes").click();
+  await expect.poll(() => enBase(c)).toContain("|diabetes|");
+  // Con la pantalla de antes: «Ninguna» tarda, y mientras tanto Beto marca otra.
+  await estorbar(beto, "cronicas", 1_500);
+  await boton(cronicas, "Ninguna").click();
+  await boton(cronicas, "Cambiar: enfermedades crónicas").click();
+  await boton(cronicas, "Tiroides").click();
+  const confirma = cronicas.getByRole("alertdialog");
+  await expect(confirma).toContainText("Ya tiene: Diabetes, Tiroides.");
+  await expect.poll(() => enBase(c)).toContain("|diabetes,tiroides|");
+  await boton(confirma, "Dejarlas").click();
+  await expect(dice(cronicas)).toHaveText("Diabetes, Tiroides");
+});
+
+test("nunca dice «Ninguna» ni «No toma» mientras se guarda otra cosa", async ({ browser }) => {
+  const c = await sembrar();
+  const page = await entrar(browser, c, c.j.residente);
+  const f = await enFicha(page, c);
+  await redLenta(page);
+  for (const [cual, opcion, no] of [
+    ["cronicas", "Hipertensión", "Ninguna"],
+    ["anticoagulante", "Apixabán", "No toma"],
+    ["alergias", "Penicilina", "Sin alergias conocidas"],
+  ] as const) {
+    const r = renglon(f, cual);
+    await boton(r, /^Sí: /).click();
+    const loQueDijo = await apuntarLoQueDice(r);
+    await boton(r, opcion).click();
+    await expect
+      .poll(() => abiertas(c), { timeout: 15_000 })
+      .toBe({ cronicas: "2", anticoagulante: "1", alergias: "0" }[cual]);
+    await page.waitForTimeout(4_000); // la pantalla releída ya llegó
+    const dichos = await loQueDijo();
+    expect(dichos.at(-1)).toBe(opcion);
+    expect(dichos.join(" / ")).not.toContain(no);
+    // Desde el primer cuadro en que se ve la elección, no se vuelve atrás.
+    expect(dichos.slice(dichos.indexOf(opcion))).toEqual([opcion]);
+  }
+});
+
+test("otra persona la regresa antes de que la pantalla se lea otra vez: se ve la de la base", async ({
+  browser,
+}) => {
+  const c = await sembrar();
+  const page = await entrar(browser, c, c.j.residente, { enVivo: false });
+  const alergias = renglon(await enFicha(page, c), "alergias");
+  await boton(alergias, "Sí: alergias").click();
+  await boton(alergias, "Penicilina").click();
+  await expect.poll(() => enBase(c)).toBe("Penicilina|false||-");
+  await expect(alergias).not.toHaveAttribute("aria-busy", "true");
+  await page.waitForTimeout(1_500);
+  // En cuanto Ana la quita, la otra persona la vuelve a poner.
+  const otra = spawn("psql", [
+    `postgres://postgres:postgres@127.0.0.1:${process.env.SUPABASE_BD_PUERTO ?? "54322"}/postgres`,
+    "-c",
+    `do $$ begin for i in 1..20000 loop
+       update public.pacientes set alergias = '{Penicilina}', sin_alergias_conocidas = false
+        where id = (select paciente_id from public.estancias where id = '${c.estancia}') and alergias = '{}';
+       exit when found; perform pg_sleep(0.001); end loop; end $$`,
+  ]);
+  const regresada = new Promise((ok) => otra.on("exit", ok));
+  await page.waitForTimeout(300);
+  await boton(alergias, "Penicilina").click();
+  await boton(alergias, "Quitar").click();
+  await regresada;
+  await expect(alergias).not.toHaveAttribute("aria-busy", "true");
+  expect(enBase(c)).toBe("Penicilina|false||-");
+  await page.waitForTimeout(3_000);
+  await expect(dice(alergias)).toHaveText("Penicilina");
+});
+
+test("«No aplica» no es «Ninguna» ni «No toma»: dice «Sin contestar» y se puede contestar", async ({
+  browser,
+}) => {
+  const c = await sembrar();
+  const d = await dispositivoDe(c.j.servicioId, c.beto);
+  for (const cual of ["cronicas", "anticoagulante"]) {
+    const { error } = await d.schema("app").rpc("fn_decidir_pendiente", {
+      p_pendiente: psql(`select id from public.pendientes
+                          where estancia_id = '${c.estancia}' and tipo = 'preguntar_${cual}'`),
+      p_decision: "no_aplica",
+      p_nota: "No coopera",
+    });
+    if (error) throw new Error(error.message);
+  }
+  const page = await entrar(browser, c, c.j.residente);
+  let f = await enFicha(page, c);
+  await expect(dice(renglon(f, "cronicas"))).toHaveText("Sin contestar");
+  await expect(dice(renglon(f, "anticoagulante"))).toHaveText("Sin contestar");
+  await renglon(f, "cronicas").scrollIntoViewIfNeeded();
+  await foto(page, "390-ficha-no-aplica");
+  await boton(renglon(f, "anticoagulante"), "No: anticoagulante").click();
+  await expect(dice(renglon(f, "anticoagulante"))).toHaveText("No toma");
+  await boton(renglon(f, "cronicas"), "Sí: enfermedades crónicas").click();
+  await boton(renglon(f, "cronicas"), "Diabetes").click();
+  await expect.poll(() => enBase(c)).toBe("|false|diabetes|-");
+  f = await enFicha(page, c);
+  await expect(dice(renglon(f, "anticoagulante"))).toHaveText("No toma");
+  await expect(dice(renglon(f, "cronicas"))).toHaveText("Diabetes");
+});
+
+test("al reintentar, el aviso dice lo que hay: otra persona ya la había quitado", async ({
+  browser,
+}) => {
+  const c = await sembrar();
+  const page = await entrar(browser, c, c.j.residente, { enVivo: false });
+  const alergias = renglon(await enFicha(page, c), "alergias");
+  await boton(alergias, "Sí: alergias").click();
+  const { ocurrio } = await perderLaSiguienteRespuesta(page, "Penicilina");
+  await boton(alergias, "Penicilina").click();
+  await ocurrio;
+  expect(enBase(c)).toBe("Penicilina|false||-");
+  psql(`update public.pacientes set alergias = '{}', sin_alergias_conocidas = true
+         where id = (select paciente_id from public.estancias where id = '${c.estancia}')`);
+  await page.getByRole("button", { name: "Reintentar" }).click();
+  await expect(page.getByText("Ya cambió. Alergias: Sin alergias conocidas")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Deshacer" })).toHaveCount(0);
+  await expect(dice(alergias)).toHaveText("Sin alergias conocidas");
+});
+
+test("«Deshacer» regresa lo que había en la base, en su lugar, y no se ofrece si ya estaba igual", async ({
+  browser,
+}) => {
+  const c = await sembrar();
+  const page = await entrar(browser, c, c.j.residente, { enVivo: false });
+  const f = await enFicha(page, c);
+  const alergias = renglon(f, "alergias");
+  await boton(alergias, "Sí: alergias").click();
+  await boton(alergias, "Penicilina").click();
+  await boton(alergias, "AINE").click();
+  await expect.poll(() => enBase(c)).toBe("Penicilina,AINE|false||-");
+  await expect(alergias).not.toHaveAttribute("aria-busy", "true");
+  await page.waitForTimeout(1_500);
+  // Beto, en otro equipo: agrega Látex, y contesta diabetes y Apixabán. A Ana no le llega.
+  const beto = await dispositivoDe(c.j.servicioId, c.beto);
+  for (const [pregunta, respuesta, visto] of [
+    ["alergias", ["Penicilina", "AINE", "Látex"], ["Penicilina", "AINE"]],
+    ["cronicas", ["diabetes"], null],
+    ["anticoagulante", ["Apixabán"], null],
+  ] as const) {
+    const { error } = await beto.schema("app").rpc("fn_contestar_antecedente", {
+      p_estancia: c.estancia,
+      p_pregunta: pregunta,
+      p_respuesta: [...respuesta],
+      p_visto: { [pregunta]: visto && [...visto] },
+      p_clave: crypto.randomUUID(),
+    });
+    if (error) throw new Error(error.message);
+  }
+  // (1) Ana quita Penicilina: se le enseña también Látex. Al deshacer, Penicilina vuelve primero y Látex sigue.
+  await boton(alergias, "Penicilina").click();
+  await boton(alergias, "Quitar").click();
+  const confirma = alergias.getByRole("alertdialog");
+  await expect(confirma).toContainText("Ya tiene: Penicilina, AINE, Látex.");
+  await boton(confirma, "Quitar").click();
+  await expect.poll(() => enBase(c)).toBe("AINE,Látex|false|diabetes|Apixabán");
+  await page.getByRole("button", { name: "Deshacer" }).click();
+  await expect.poll(() => enBase(c)).toBe("Penicilina,AINE,Látex|false|diabetes|Apixabán");
+  await expect(dice(alergias)).toHaveText("Penicilina, AINE, Látex");
+  await expect(page.getByText("Se deshizo")).toBeVisible();
+});
+
+for (const [cual, opcion, enLaBase, queda] of [
+  ["cronicas", "Diabetes", "diabetes", "|false|diabetes|-"],
+  ["anticoagulante", "Apixabán", "Apixabán", "|false||Apixabán"],
+] as const)
+  test(`${cual}: si otra persona ya guardó lo mismo, no se ofrece «Deshacer»`, async ({
+    browser,
+  }) => {
+    const c = await sembrar();
+    const page = await entrar(browser, c, c.j.residente, { enVivo: false });
+    const r = renglon(await enFicha(page, c), cual);
+    await boton(r, /^Sí: /).click();
+    const beto = await dispositivoDe(c.j.servicioId, c.beto);
+    const { error } = await beto.schema("app").rpc("fn_contestar_antecedente", {
+      p_estancia: c.estancia,
+      p_pregunta: cual,
+      p_respuesta: [enLaBase],
+      p_visto: { [cual]: null },
+      p_clave: crypto.randomUUID(),
+    });
+    if (error) throw new Error(error.message);
+    await boton(r, opcion).click();
+    await expect(
+      page.locator("[data-aviso-piso], [role=status]").filter({ hasText: opcion }).first(),
+    ).toBeVisible();
+    await expect(page.getByRole("button", { name: "Deshacer" })).toHaveCount(0);
+    await expect(dice(r)).toHaveText(opcion);
+    expect(enBase(c)).toBe(queda);
+  });
+
+test("la hoja de Hoy y la del pase: las opciones no se mueven y nada tocado se pierde", async ({
+  browser,
+}) => {
+  const c = await sembrar();
+  const page = await entrar(browser, c, c.j.residente, { viewport: CHICO });
+  await page.goto(`/hoy/pase?paciente=${c.estancia}&filtro=todos`);
+  const tarjeta = page.locator("[data-tarjeta-pase][data-actual]:visible");
+  const abrir = tarjeta
+    .getByRole("button", { name: /^(?!Ver detalle|Agregar).*: Preguntar alergias/ })
+    .first();
+  await esperarHidratacion(abrir);
+  await abrir.click();
+  const hoja = page.locator("[data-hoja-pregunta='alergias']");
+  const opciones = hoja.locator("button");
+  await expect(opciones.first()).toBeVisible();
+  await page.waitForTimeout(900); // la hoja termina de subir
+  const [uno, otro] = [
+    await centroDe(boton(hoja, "Penicilina")),
+    await centroDe(boton(hoja, "Látex")),
+  ];
+  const cuantoSeMovio = await vigilarLugares(opciones);
+  await estorbar(page, "Penicilina", 700, true);
+  await page.mouse.click(uno.x, uno.y);
+  await page.mouse.click(otro.x, otro.y);
+  await expect(hoja.locator("[data-hoja-anotado]")).toContainText("Penicilina, Látex");
+  expect(await cuantoSeMovio()).toBeLessThanOrEqual(1);
+  await expect(hoja.locator("[data-sin-guardar]")).toContainText(
+    "Falta guardar: Penicilina, Látex",
+  );
+  await expect(hoja.locator("[data-hoja-anotado]")).toHaveText("Sin contestar");
+  await foto(page, "320-hoja-falta-guardar");
+  await boton(hoja, /^Guardar otra vez/).click();
+  await expect(hoja.locator("[data-hoja-anotado]")).toHaveText("Anotado: Penicilina, Látex");
+  await expect.poll(() => enBase(c)).toBe("Penicilina,Látex|false||-");
+});
+
 test("el jefe contesta en el renglón y conserva «Asignar»", async ({ browser }) => {
   const c = await sembrar();
   const ctx = await browser.newContext({
@@ -344,12 +692,31 @@ for (const tema of ["light", "dark"] as const)
         await boton(r, /^Sí: /).click();
         const opciones = r.locator("[data-antecedente-opciones] button");
         const lugares = async () =>
-          Promise.all((await opciones.all()).map(async (b) => (await b.boundingBox())!.x));
+          Promise.all(
+            (await opciones.all()).map(async (b) => {
+              const { x, y } = (await b.boundingBox())!;
+              return [Math.round(x), Math.round(y)];
+            }),
+          );
+        // Al centro: abajo las taparía la barra de la app.
+        await opciones.nth(2).evaluate((x) => x.scrollIntoView({ block: "center" }));
+        await page.waitForTimeout(500); // las opciones terminan de aparecer
         const antes = await lugares();
-        await opciones.nth(1).click();
-        await opciones.nth(4).click();
+        const [uno, otro] = [await centroDe(opciones.nth(1)), await centroDe(opciones.nth(4))];
+        const cuantoSeMovio = await vigilarLugares(opciones);
+        // Dos toques seguidos en su punto de la pantalla, sin esperar: cada uno cae donde se apuntó.
+        await page.mouse.click(uno.x, uno.y);
+        await page.mouse.click(otro.x, otro.y);
+        await expect(opciones.nth(1)).toHaveAttribute("aria-pressed", "true");
+        await expect(opciones.nth(4)).toHaveAttribute("aria-pressed", "true");
         await expect(r.locator("[data-antecedente-opciones] [aria-pressed=true]")).toHaveCount(2);
-        // Nada se mueve bajo el dedo al marcar.
+        // Nada se mueve bajo el dedo: ni de lado ni de arriba abajo, tampoco al guardarse y releerse.
+        await expect
+          .poll(() => enBase(c))
+          .toContain(cual === "cronicas" ? "|hipertension,cardiopatia|" : "Penicilina,Látex|");
+        await expect(r).not.toHaveAttribute("aria-busy", "true");
+        await page.waitForTimeout(800);
+        expect(await cuantoSeMovio()).toBeLessThanOrEqual(1);
         expect(await lugares()).toEqual(antes);
         await opciones.nth(1).click();
         await expect(r.getByRole("alertdialog")).toBeVisible();

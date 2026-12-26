@@ -8,7 +8,7 @@ import {
 } from "@/componentes/censo/ingreso/OpcionesAntecedente";
 import { textoAnotado, type Anotado, type PreguntaAntecedente } from "@/lib/dominio/censo";
 import { useAntecedente } from "./antecedentes";
-import { ConfirmarQuitar } from "./RenglonAntecedente";
+import { ConfirmarQuitar, SinGuardar } from "./RenglonAntecedente";
 
 export interface PreguntaAbierta {
   estanciaId: string;
@@ -32,7 +32,7 @@ export function HojaPregunta({
   abierta: PreguntaAbierta | null;
   /** Lo que el paciente tiene anotado ahora. */
   anotadoDe: (p: PreguntaAbierta) => Anotado;
-  alCerrar: () => void;
+  alCerrar: (de: PreguntaAbierta) => void;
 }) {
   // La última abierta se conserva mientras la hoja sale (su animación de cierre).
   const [ultima, setUltima] = useState<PreguntaAbierta | null>(abierta);
@@ -45,7 +45,7 @@ export function HojaPregunta({
       p={p}
       abierta={abierta !== null}
       anotado={anotadoDe(p)}
-      alCerrar={alCerrar}
+      alCerrar={() => alCerrar(p)}
     />
   );
 }
@@ -66,8 +66,9 @@ function Contenido({
     a.soltar();
     alCerrar();
   };
-  // Sin contestar todavía, marcar algo o «Listo» es lo que la contesta; cerrar con la cruz, no.
-  const conListo = p.pregunta !== "anticoagulante" && a.hay !== null;
+  // Sin contestar todavía, marcar algo o «Listo» es lo que la contesta; cerrar con la cruz, no. El botón y el renglón
+  // de lo anotado están desde el principio: al guardarse la primera, las opciones no se mueven bajo el dedo.
+  const conListo = p.pregunta !== "anticoagulante";
   return (
     <Modal
       abierto={abierta}
@@ -78,6 +79,7 @@ function Contenido({
       acciones={
         conListo ? (
           <Boton
+            disabled={a.hay === null}
             onClick={() => {
               a.cerrar();
               alCerrar();
@@ -89,20 +91,19 @@ function Contenido({
       }
     >
       <div className="flex flex-col gap-1 pb-2" data-hoja-pregunta={p.pregunta}>
-        {a.hay !== null ? (
-          <p className="px-1 pb-1 text-subencabezado text-texto-secundario" data-hoja-anotado="">
-            {a.preguntaAbierta && !a.guardando ? "Por confirmar: " : "Anotado: "}
-            <b className="font-semibold text-texto">{textoAnotado(p.pregunta, a.hay)}</b>
-          </p>
-        ) : null}
-        {a.confirma ? (
-          <ConfirmarQuitar
-            pregunta={p.pregunta}
-            confirma={a.confirma}
-            alQuitar={a.confirmar}
-            alDejar={a.dejar}
-          />
-        ) : null}
+        <p
+          className="min-h-[2lh] px-1 pb-1 text-subencabezado text-texto-secundario"
+          data-hoja-anotado=""
+        >
+          {a.hay === null ? (
+            "Sin contestar"
+          ) : (
+            <>
+              {a.preguntaAbierta && !a.guardando ? "Por confirmar: " : "Anotado: "}
+              <b className="font-semibold text-texto">{textoAnotado(p.pregunta, a.hay)}</b>
+            </>
+          )}
+        </p>
         {p.pregunta === "anticoagulante" ? (
           <OpcionesAntecedente
             pregunta="anticoagulante"
@@ -124,6 +125,22 @@ function Contenido({
             }}
           />
         )}
+        {a.sinGuardar ? (
+          <SinGuardar
+            que={a.sinGuardar}
+            pregunta={p.pregunta}
+            alReintentar={a.reintentar}
+            alDescartar={a.descartar}
+          />
+        ) : null}
+        {a.confirma ? (
+          <ConfirmarQuitar
+            pregunta={p.pregunta}
+            confirma={a.confirma}
+            alQuitar={a.confirmar}
+            alDejar={a.dejar}
+          />
+        ) : null}
       </div>
     </Modal>
   );

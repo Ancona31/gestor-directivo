@@ -106,6 +106,9 @@ export type Database = {
 "antecedente_anotado":
 { Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']>,"p_pregunta": string }; Returns: Json
                            },
+"antecedente_en_bitacora":
+{ Args: { "p_lado": Json,"p_pregunta": string }; Returns: (string)[]
+                           },
 "antecedente_escribir":
 { Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']>,"p_contestada"?: boolean,"p_lista": (string)[],"p_pregunta": string }; Returns: string
                            },
@@ -115,6 +118,9 @@ export type Database = {
 "antecedente_respuesta":
 { Args: { "p_respuesta": (string)[] }; Returns: (string)[]
                            },
+"antecedente_sin_contestar":
+{ Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']>,"p_pregunta": string }; Returns: string
+                           },
 "antecedente_tomar":
 { Args: { "p_estancia": string,"p_pregunta": string }; Returns: Database["public"]['Tables']["estancias"]['Row']
                           SetofOptions: {
@@ -123,8 +129,14 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
+"antecedente_ultimo_cambio":
+{ Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']>,"p_desde"?: number,"p_pregunta": string }; Returns: number
+                           },
 "antecedente_volver_a_pedir":
 { Args: { "p_estancia": string }; Returns: undefined
+                           },
+"antecedentes_sin_contestar":
+{ Args: Record<PropertyKey, never>; Returns: Json
                            },
 "archivos_de_solicitud_externa":
 { Args: { "p_solicitud": string }; Returns: {
@@ -1791,7 +1803,7 @@ export type Database = {
 { Args: { "persona": string,"pin_v1"?: string,"prehash"?: string }; Returns: Record<string, unknown>
                            },
 "fn_deshacer_antecedente":
-{ Args: { "p_antes": (string)[],"p_clave"?: string,"p_deshace": string,"p_estancia": string,"p_pregunta": string,"p_quedo": (string)[] }; Returns: Json
+{ Args: { "p_clave"?: string,"p_deshace": string,"p_estancia": string,"p_pregunta": string }; Returns: Json
                            },
 "fn_deshacer_cambio":
 { Args: { "p_lote": string }; Returns: Json

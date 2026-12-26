@@ -608,6 +608,7 @@ describe("generar el censo impreso (servidor)", () => {
 
     expect(rpcs.map((x) => x.nombre).sort()).toEqual([
       "altas_iniciadas_vigentes",
+      "antecedentes_sin_contestar",
       "asignaciones_de_pendientes",
       "censo_del_dia",
       "demoras_de_alta",

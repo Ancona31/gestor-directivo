@@ -104,6 +104,7 @@ export function PaseDeVisita(props: PropsPase) {
       esJefe={props.esJefe}
       rol={props.rol}
       pacientes={censo.pacientes}
+      versionCenso={censo.generadoEn}
       versionDatos={censo.generadoEn}
       cuotaAdjuntos={{
         archivos: censo.config.adjuntos_max_por_estancia,

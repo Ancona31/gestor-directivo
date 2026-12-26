@@ -149,9 +149,9 @@ export async function contestarPreguntaAccion(
 export async function deshacerPreguntaAccion(
   estanciaId: string,
   pregunta: PreguntaAntecedente,
-  x: { deshace: string; quedo: string[]; antes: string[]; clave: string },
-): Promise<Resultado<{ quedo: string[] | null }>> {
-  if (!PREGUNTAS_ANTECEDENTE.includes(pregunta) || !esLista(x?.quedo) || !esLista(x?.antes))
+  x: { deshace: string; clave: string },
+): Promise<Resultado<{ quedo: string[] | null; leidoEn: string }>> {
+  if (!PREGUNTAS_ANTECEDENTE.includes(pregunta) || !x?.deshace)
     return { ok: false, error: "Ese cambio no se puede deshacer." };
   return conCaptura((c) => deshacerAntecedente(c, estanciaId, pregunta, x));
 }

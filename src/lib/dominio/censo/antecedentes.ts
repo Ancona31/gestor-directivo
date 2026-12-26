@@ -5,7 +5,7 @@
  */
 import type { TipoPendiente } from "./tipos";
 import { ALERGIAS, ANTICOAGULANTES, CRONICAS } from "./ingreso";
-import type { PreguntaAntecedente } from "./siguiente-paso";
+import { PREGUNTAS_ANTECEDENTE, type PreguntaAntecedente } from "./siguiente-paso";
 
 /** null: sin preguntar. []: contestó que no. Con algo: lo anotado (el anticoagulante, uno solo). */
 export type Anotado = readonly string[] | null;
@@ -58,6 +58,23 @@ interface ConAntecedentes {
   anticoagulante: boolean;
   anticoagulante_detalle: string | null;
   pendientes: readonly { id: string; tipo: TipoPendiente }[];
+  /** Las que nadie ha contestado según la lectura (`sinContestarDe`). Sin este dato, un vacío no se lee como «no». */
+  antecedentes_sin_contestar?: readonly PreguntaAntecedente[];
+}
+
+/**
+ * Lo que nadie ha contestado, visto en la lectura completa: su pregunta sigue abierta, o se cerró con «No aplica»
+ * (`cerradas`, de `app.antecedentes_sin_contestar`; undefined: no se pudo leer). Se calcula una vez al leer: quitar
+ * después de `pendientes` una pregunta recién contestada no la vuelve un «no».
+ */
+export function sinContestarDe(
+  pendientes: readonly { tipo: TipoPendiente }[],
+  cerradas: readonly PreguntaAntecedente[] | undefined,
+): PreguntaAntecedente[] | undefined {
+  if (!cerradas) return undefined;
+  return PREGUNTAS_ANTECEDENTE.filter(
+    (q) => cerradas.includes(q) || pendientes.some((x) => x.tipo === `preguntar_${q}`),
+  );
 }
 
 /** Lo anotado y su pregunta abierta, igual que lo lee la base (`app.antecedente_anotado`). */
@@ -66,7 +83,8 @@ export function antecedenteDe(
   pregunta: PreguntaAntecedente,
 ): { anotado: Anotado; pendienteId: string | null } {
   const pendienteId = p.pendientes.find((x) => x.tipo === `preguntar_${pregunta}`)?.id ?? null;
-  const vacio = pendienteId ? null : [];
+  const contestada = !pendienteId && p.antecedentes_sin_contestar?.includes(pregunta) === false;
+  const vacio = contestada ? [] : null;
   switch (pregunta) {
     case "alergias":
       return {
@@ -98,6 +116,12 @@ export function aplicarCambio(
   if (c.tipo === "quitar") return lista.filter((x) => x !== c.valor);
   if (pregunta === "anticoagulante") return [c.valor];
   return lista.includes(c.valor) ? lista : [...lista, c.valor];
+}
+
+/** ¿Dicen lo mismo, sin importar el orden? «Sin preguntar» (null) no es lo mismo que «ninguna». */
+export function mismaLista(a: Anotado | undefined, b: Anotado | undefined): boolean {
+  if (!a || !b) return a === b;
+  return a.length === b.length && a.every((x) => b.includes(x));
 }
 
 /** Quitar una alergia o una crónica, o decir «ninguna» cuando ya hay algo, se confirma (Ángel, 25-dic). */
@@ -170,14 +194,30 @@ export function textoConfirmar(
   };
 }
 
-/** El aviso de lo que se guardó: «Alergias: Penicilina anotada», «Se quitó Penicilina». */
+/** ¿Lo que quedó en la base trae este cambio? Al repetir un envío, otra persona pudo deshacerlo ya. */
+export function sigueComoLoPuse(quedo: Anotado, c: CambioAntecedente): boolean {
+  if (quedo === null) return false;
+  if (c.tipo === "agregar") return quedo.includes(c.valor);
+  if (c.tipo === "quitar") return !quedo.includes(c.valor);
+  return c.tipo === "confirmar" || quedo.length === 0;
+}
+
+/** Un cambio en pocas palabras, para nombrar lo que no se ha guardado: «Penicilina», «quitar Látex», «Ninguna». */
+export function textoCambio(pregunta: PreguntaAntecedente, c: CambioAntecedente): string {
+  if (c.tipo === "agregar") return tituloDe(pregunta, c.valor);
+  if (c.tipo === "quitar") return `quitar ${tituloDe(pregunta, c.valor)}`;
+  return c.tipo === "ninguna" ? ANTECEDENTES[pregunta].vacio : "lo que ya tenía";
+}
+
+/** El aviso de lo que se guardó, con lo que devolvió la base: «Alergias: Penicilina», «Se quitó Penicilina». */
 export function avisoAnotado(
   pregunta: PreguntaAntecedente,
   quedo: Anotado,
   c: CambioAntecedente,
 ): string {
-  if (c.tipo === "quitar") return `Se quitó ${tituloDe(pregunta, c.valor)}`;
   const t = ANTECEDENTES[pregunta].titulo;
+  if (!sigueComoLoPuse(quedo, c)) return `Ya cambió. ${t}: ${textoAnotado(pregunta, quedo)}`;
+  if (c.tipo === "quitar") return `Se quitó ${tituloDe(pregunta, c.valor)}`;
   if (c.tipo === "agregar") return `${t}: ${tituloDe(pregunta, c.valor)}`;
   const texto = textoAnotado(pregunta, quedo);
   return c.tipo === "ninguna" && texto.startsWith("Sin ") ? texto : `${t}: ${texto}`;
@@ -185,12 +225,10 @@ export function avisoAnotado(
 
 /** El resumen de la sección plegada: qué falta preguntar, o lo que hay. */
 export function resumenAntecedentes(p: ConAntecedentes): string {
-  const falta = (["alergias", "cronicas", "anticoagulante"] as const).filter(
-    (q) => antecedenteDe(p, q).anotado === null,
-  );
+  const falta = PREGUNTAS_ANTECEDENTE.filter((q) => antecedenteDe(p, q).anotado === null);
   if (falta.length)
     return `Sin preguntar: ${falta.map((q) => ANTECEDENTES[q].titulo.toLowerCase()).join(", ")}`;
-  const hay = (["alergias", "cronicas", "anticoagulante"] as const).flatMap((q) => {
+  const hay = PREGUNTAS_ANTECEDENTE.flatMap((q) => {
     const { anotado } = antecedenteDe(p, q);
     return anotado?.length ? [textoAnotado(q, anotado)] : [];
   });

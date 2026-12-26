@@ -85,6 +85,7 @@ export function PendientesDeHoy(props: PropsPendientesDeHoy) {
       esJefe={props.esJefe}
       rol={props.rol}
       pacientes={censo?.pacientes ?? []}
+      versionCenso={censo?.generadoEn}
       versionDatos={props.lectura?.generadoEn ?? censo?.generadoEn}
       cuotaAdjuntos={
         censo

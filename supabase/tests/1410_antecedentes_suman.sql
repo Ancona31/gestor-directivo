@@ -120,9 +120,9 @@ begin
 end $$;
 
 -- «Deshacer».
-create function pg_temp.deshaz(p text, preg text, de text, quedo text[], antes text[], clave text default null)
+create function pg_temp.deshaz(p text, preg text, de text, clave text default null)
 returns jsonb language sql as $$
-  select app.fn_deshacer_antecedente(pg_temp.e(p), preg, pg_temp.k(de), quedo, antes,
+  select app.fn_deshacer_antecedente(pg_temp.e(p), preg, pg_temp.k(de),
     case when clave is not null then pg_temp.k(clave) end) $$;
 do $$
 declare r jsonb; v jsonb; q text;
@@ -132,8 +132,8 @@ begin
   foreach q in array array['alergias', 'cronicas', 'anticoagulante'] loop
     perform pg_temp.pon('p4', q, '{}', 'null', 'u-' || q);
     assert pg_temp.hay('p4', q) = '[]' and not pg_temp.abierta('p4', 'preguntar_' || q);
-    r := pg_temp.deshaz('p4', q, 'u-' || q, '{}', '{}', 'd-' || q);
-    r := pg_temp.deshaz('p4', q, 'u-' || q, '{}', '{}', 'd-' || q);
+    r := pg_temp.deshaz('p4', q, 'u-' || q, 'd-' || q);
+    r := pg_temp.deshaz('p4', q, 'u-' || q, 'd-' || q);
     assert (r ->> 'repetido')::boolean and pg_temp.hay('p4', q) is null and pg_temp.abierta('p4', 'preguntar_' || q), q;
   end loop;
   -- Otra persona agregó en medio: se quita solo lo propio.
@@ -142,10 +142,10 @@ begin
                   and x.descripcion = 'Especificar la alergia «otra»');
   perform pg_temp.soy('beto');
   perform pg_temp.pon('p5', 'alergias', '{Látex}', 'null', 'b5');
-  assert pg_temp.falla($q$select pg_temp.deshaz('p5', 'alergias', 'a5', '{Penicilina,Otra}', '{}')$q$) ->> 'codigo' = 'P0002',
+  assert pg_temp.falla($q$select pg_temp.deshaz('p5', 'alergias', 'a5')$q$) ->> 'codigo' = 'P0002',
          'solo deshace quien lo guardó';
   perform pg_temp.soy('ana');
-  perform pg_temp.deshaz('p5', 'alergias', 'a5', '{Penicilina,Otra}', '{}');
+  perform pg_temp.deshaz('p5', 'alergias', 'a5');
   assert pg_temp.hay('p5', 'alergias') = '["Látex"]' and not pg_temp.abierta('p5', 'preguntar_alergias');
   assert not exists (select from public.pendientes x where x.estancia_id = pg_temp.e('p5') and x.estado = 'abierto'
                       and x.descripcion = 'Especificar la alergia «otra»'), 'su pendiente se va con ella';
@@ -153,28 +153,94 @@ begin
   perform pg_temp.pon('p6', 'alergias', '{Penicilina}', 'null', 'a6');
   perform pg_temp.soy('beto');
   perform pg_temp.pon('p6', 'alergias', '{Penicilina}', 'null', 'b6');
-  assert pg_temp.falla($q$select pg_temp.deshaz('p6', 'alergias', 'b6', '{Penicilina}', '{}')$q$) ->> 'mensaje' ~ 'también lo anotó';
+  assert pg_temp.falla($q$select pg_temp.deshaz('p6', 'alergias', 'b6')$q$) ->> 'mensaje' ~ 'también lo anotó';
   perform pg_temp.soy('ana');
-  assert pg_temp.falla($q$select pg_temp.deshaz('p6', 'alergias', 'a6', '{Penicilina}', '{}')$q$) ->> 'mensaje' ~ 'también lo anotó';
+  assert pg_temp.falla($q$select pg_temp.deshaz('p6', 'alergias', 'a6')$q$) ->> 'mensaje' ~ 'también lo anotó';
   assert pg_temp.hay('p6', 'alergias') = '["Penicilina"]';
   -- «Ninguna» y otra agrega: deshacer no borra lo agregado.
   perform pg_temp.pon('p7', 'alergias', '{}', 'null', 'a7');
   perform pg_temp.soy('beto');
   perform pg_temp.pon('p7', 'alergias', '{Sulfas}', '[]', 'b7');
   perform pg_temp.soy('ana');
-  v := pg_temp.falla($q$select pg_temp.deshaz('p7', 'alergias', 'a7', '{}', '{}')$q$);
+  v := pg_temp.falla($q$select pg_temp.deshaz('p7', 'alergias', 'a7')$q$);
   assert v ->> 'pista' = 'dato_cambio' and v #> '{detalle,datos,0,ahora}' = '["Sulfas"]' and pg_temp.hay('p7', 'alergias') = '["Sulfas"]';
   -- Quitar y deshacer: vuelve.
   perform pg_temp.pon('p7', 'alergias', '{}', '["Sulfas"]', 'q7', '{Sulfas}');
-  perform pg_temp.deshaz('p7', 'alergias', 'q7', '{}', '{Sulfas}');
+  perform pg_temp.deshaz('p7', 'alergias', 'q7');
   assert pg_temp.hay('p7', 'alergias') = '["Sulfas"]';
   -- Anticoagulante: si otra persona lo cambió, no se toca.
   perform pg_temp.pon('p7', 'anticoagulante', '{Apixabán}', 'null', 'c7');
   perform pg_temp.soy('beto');
   perform pg_temp.pon('p7', 'anticoagulante', '{Warfarina}', '["Apixabán"]', 'd7');
   perform pg_temp.soy('ana');
-  assert pg_temp.falla($q$select pg_temp.deshaz('p7', 'anticoagulante', 'c7', '{Apixabán}', '{}')$q$) ->> 'pista' = 'dato_cambio';
+  assert pg_temp.falla($q$select pg_temp.deshaz('p7', 'anticoagulante', 'c7')$q$) ->> 'pista' = 'dato_cambio';
   assert pg_temp.hay('p7', 'anticoagulante') = '["Warfarina"]';
+end $$;
+
+-- «Deshacer» regresa lo que ese guardado reemplazó en la base, no lo que se veía, y en su mismo lugar.
+do $$
+declare r jsonb; v_protegido boolean;
+begin
+  assert app.lista_regresar('{A,B,C}', '{A,C}', '{A,C}') = '{A,B,C}';
+  assert app.lista_regresar('{A,B,C}', '{A,C}', '{A,C,X}') = '{A,B,C,X}';
+  assert app.lista_regresar('{A,B}', '{B}', '{X,B}') = '{A,X,B}', 'la primera vuelve a ser la primera';
+  assert app.lista_regresar('{A,B,C}', '{C}', '{C,X}') = '{A,B,C,X}';
+  assert app.lista_regresar('{A}', '{A,B}', '{A,B,X}') = '{A,X}';
+  assert app.lista_regresar('{A,B}', '{}', '{X}') = '{A,B,X}';
+  foreach v_protegido in array array[true, false] loop
+    perform app.proteger_guardados(pg_temp.k('sa'), 'piso', v_protegido);
+    perform pg_temp.soy('ana');
+    perform pg_temp.ingresa('q' || v_protegido, case when v_protegido then 21 else 22 end);
+    perform pg_temp.pon('q' || v_protegido, 'alergias', '{Penicilina}', 'null');
+    perform pg_temp.pon('q' || v_protegido, 'alergias', '{Penicilina,AINE}', '["Penicilina"]');
+    -- Ana la tiene abierta con las dos; Beto agrega Látex; Ana quita Penicilina y deshace.
+    perform pg_temp.soy('beto');
+    perform pg_temp.pon('q' || v_protegido, 'alergias', '{Penicilina,AINE,Látex}', '["Penicilina", "AINE"]');
+    perform pg_temp.soy('ana');
+    if v_protegido then
+      assert pg_temp.falla($q$select pg_temp.pon('qtrue', 'alergias', '{AINE}', '["Penicilina", "AINE"]')$q$) ->> 'pista' = 'confirmar_quitar';
+    end if;
+    r := pg_temp.pon('q' || v_protegido, 'alergias', '{AINE,Látex}', '["Penicilina", "AINE", "Látex"]', 'x' || v_protegido,
+                     '{Penicilina,AINE,Látex}');
+    assert (r ->> 'cambio')::boolean and not r -> 'respuesta' ? 'Penicilina';
+    perform pg_temp.deshaz('q' || v_protegido, 'alergias', 'x' || v_protegido);
+    assert pg_temp.hay('q' || v_protegido, 'alergias') = '["Penicilina", "AINE", "Látex"]', pg_temp.hay('q' || v_protegido, 'alergias')::text;
+    -- Beto agrega después de quitar y antes de deshacer: Penicilina vuelve a su lugar y lo de Beto sigue.
+    perform pg_temp.pon('q' || v_protegido, 'alergias', '{}', '["Penicilina", "AINE", "Látex"]', 'y' || v_protegido,
+                        '{Penicilina,AINE,Látex}');
+    perform pg_temp.soy('beto');
+    perform pg_temp.pon('q' || v_protegido, 'alergias', '{Sulfas}', '[]');
+    perform pg_temp.soy('ana');
+    perform pg_temp.deshaz('q' || v_protegido, 'alergias', 'y' || v_protegido);
+    assert pg_temp.hay('q' || v_protegido, 'alergias') = '["Penicilina", "AINE", "Látex", "Sulfas"]';
+    -- Lo mismo que ya guardó Beto: no cambió nada, no hay qué deshacer.
+    perform pg_temp.soy('beto');
+    perform pg_temp.pon('q' || v_protegido, 'cronicas', '{diabetes}', 'null');
+    perform pg_temp.pon('q' || v_protegido, 'anticoagulante', '{Apixabán}', 'null');
+    perform pg_temp.soy('ana');
+    r := pg_temp.pon('q' || v_protegido, 'cronicas', '{diabetes}', 'null', 'z' || v_protegido);
+    assert not (r ->> 'cambio')::boolean;
+    assert pg_temp.falla(format('select pg_temp.deshaz(%L, ''cronicas'', %L)', 'q' || v_protegido, 'z' || v_protegido)) ->> 'codigo' = 'P0001';
+    r := pg_temp.pon('q' || v_protegido, 'anticoagulante', '{Apixabán}', 'null', 'w' || v_protegido);
+    assert not (r ->> 'cambio')::boolean;
+    assert pg_temp.falla(format('select pg_temp.deshaz(%L, ''anticoagulante'', %L)', 'q' || v_protegido, 'w' || v_protegido)) ->> 'codigo' = 'P0001';
+    assert pg_temp.hay('q' || v_protegido, 'cronicas') = '["diabetes"]' and pg_temp.hay('q' || v_protegido, 'anticoagulante') = '["Apixabán"]';
+    -- Crónicas y anticoagulante: vuelve lo que había en la base.
+    r := pg_temp.pon('q' || v_protegido, 'cronicas', '{diabetes,tiroides}', '["diabetes"]', 'c' || v_protegido);
+    perform pg_temp.deshaz('q' || v_protegido, 'cronicas', 'c' || v_protegido);
+    assert pg_temp.hay('q' || v_protegido, 'cronicas') = '["diabetes"]';
+    r := pg_temp.pon('q' || v_protegido, 'anticoagulante', '{}', '["Apixabán"]', 'n' || v_protegido);
+    perform pg_temp.deshaz('q' || v_protegido, 'anticoagulante', 'n' || v_protegido);
+    assert pg_temp.hay('q' || v_protegido, 'anticoagulante') = '["Apixabán"]';
+  end loop;
+  -- Apagado, Ana pisa sin verlo lo de Beto: «Deshacer» lo regresa.
+  r := pg_temp.pon('qfalse', 'anticoagulante', '{Warfarina}', 'null', 'wa');
+  perform pg_temp.deshaz('qfalse', 'anticoagulante', 'wa');
+  assert pg_temp.hay('qfalse', 'anticoagulante') = '["Apixabán"]';
+  r := pg_temp.pon('qfalse', 'cronicas', '{}', 'null', 'cr');
+  perform pg_temp.deshaz('qfalse', 'cronicas', 'cr');
+  assert pg_temp.hay('qfalse', 'cronicas') = '["diabetes"]';
+  perform app.proteger_guardados(pg_temp.k('sa'), 'piso', true);
 end $$;
 
 -- Paciente conocido con alergias y la pregunta abierta: confirmar la misma lista la cierra; deshacer la abre.
@@ -184,29 +250,90 @@ begin
   update public.pacientes set alergias = '{AINE}' where id = (select paciente_id from public.estancias where id = pg_temp.e('p8'));
   perform pg_temp.pon('p8', 'alergias', '{AINE}', '["AINE"]', 'a8');
   assert not pg_temp.abierta('p8', 'preguntar_alergias') and pg_temp.hay('p8', 'alergias') = '["AINE"]';
-  perform pg_temp.deshaz('p8', 'alergias', 'a8', '{AINE}', '{AINE}');
+  perform pg_temp.deshaz('p8', 'alergias', 'a8');
   assert pg_temp.abierta('p8', 'preguntar_alergias') and pg_temp.hay('p8', 'alergias') = '["AINE"]';
   -- «Otra» con su detalle escrito: quitarla no truena y deshacer lo regresa.
   perform pg_temp.pon('p8', 'cronicas', '{otra}', 'null');
   update public.estancias set comorbilidad_otra = 'EPOC' where id = pg_temp.e('p8');
   perform pg_temp.pon('p8', 'cronicas', '{}', '["otra"]', 'o8', '{otra}');
   assert (select comorbilidad_otra is null and comorbilidades = '{}' from public.estancias where id = pg_temp.e('p8'));
-  perform pg_temp.deshaz('p8', 'cronicas', 'o8', '{}', '{otra}');
+  perform pg_temp.deshaz('p8', 'cronicas', 'o8');
   assert (select comorbilidad_otra = 'EPOC' and comorbilidades = '{otra}' from public.estancias where id = pg_temp.e('p8'));
 end $$;
 
--- Apagado: guarda como antes de la fase 1 (la última lista queda). «Deshacer» protege igual.
+-- «No aplica» (o anulada): nadie contestó. No se lee como «Ninguna» ni «No toma», y se puede contestar.
 do $$
+declare q text; r jsonb;
+begin
+  perform pg_temp.soy('ana');
+  perform pg_temp.ingresa('p10', 10);
+  assert app.antecedentes_sin_contestar() = '{}', 'abierta no cuenta: ya viene en sus pendientes';
+  foreach q in array array['cronicas', 'anticoagulante', 'alergias'] loop
+    perform app.fn_decidir_pendiente((select id from public.pendientes where estancia_id = pg_temp.e('p10')
+      and tipo::text = 'preguntar_' || q and estado = 'abierto'), 'no_aplica', 'No coopera');
+    assert pg_temp.hay('p10', q) is null, q || ' con «No aplica» no es «no»: ' || pg_temp.hay('p10', q)::text;
+  end loop;
+  assert app.antecedentes_sin_contestar()
+         = jsonb_build_object(pg_temp.e('p10'), '["anticoagulante", "cronicas"]'::jsonb), app.antecedentes_sin_contestar()::text;
+  perform pg_temp.soy('dora');
+  assert app.antecedentes_sin_contestar() = '{}', 'otro servicio no lo ve';
+  perform pg_temp.soy('carla');
+  assert app.antecedentes_sin_contestar() = '{}', 'otro hospital tampoco';
+  perform pg_temp.soy('ana');
+  foreach q in array array['cronicas', 'anticoagulante', 'alergias'] loop
+    r := pg_temp.pon('p10', q, '{}', 'null', 'n-' || q);
+    assert pg_temp.hay('p10', q) = '[]' and not pg_temp.abierta('p10', 'preguntar_' || q), q || ' ya contestada';
+    perform pg_temp.deshaz('p10', q, 'n-' || q);
+    assert pg_temp.hay('p10', q) is null, q || ' deshecha: otra vez sin contestar';
+  end loop;
+  perform pg_temp.pon('p10', 'cronicas', '{diabetes}', 'null');
+  perform pg_temp.pon('p10', 'cronicas', '{}', '["diabetes"]', null, '{diabetes}');
+  assert pg_temp.hay('p10', 'cronicas') = '[]', 'quitada con su confirmación: ninguna';
+end $$;
+
+-- Sin clave (pantalla vieja) también se recuerda: «Deshacer» no borra lo que otra persona confirmó.
+do $$
+begin
+  perform pg_temp.soy('ana');
+  perform pg_temp.ingresa('p11', 11);
+  perform pg_temp.pon('p11', 'alergias', '{Penicilina}', 'null', 'a11');
+  perform pg_temp.soy('beto');
+  perform pg_temp.pon('p11', 'alergias', '{Penicilina}', 'null');
+  perform pg_temp.soy('ana');
+  assert pg_temp.falla($q$select pg_temp.deshaz('p11', 'alergias', 'a11')$q$) ->> 'mensaje' ~ 'también lo anotó';
+  assert pg_temp.hay('p11', 'alergias') = '["Penicilina"]';
+end $$;
+
+-- Apagado: agregar suma igual; quitar, «Ninguna» y el anticoagulante guardan como antes de la fase 1. «Deshacer» protege.
+do $$
+declare r jsonb;
 begin
   perform app.proteger_guardados(pg_temp.k('sa'), 'piso', false);
   perform pg_temp.soy('ana');
   perform pg_temp.pon('p9', 'alergias', '{Penicilina}', 'null', 'a9');
   perform pg_temp.soy('beto');
   perform pg_temp.pon('p9', 'alergias', '{Látex}', 'null', 'b9');
-  assert pg_temp.hay('p9', 'alergias') = '["Látex"]', 'apagado: como antes';
+  assert pg_temp.hay('p9', 'alergias') = '["Penicilina", "Látex"]', 'apagado: agregar suma';
+  -- La misma clave otra vez contesta lo de ahora y no repite.
+  r := pg_temp.pon('p9', 'alergias', '{Látex}', 'null', 'b9');
+  assert (r ->> 'repetido')::boolean and r -> 'respuesta' = '["Penicilina", "Látex"]';
   perform pg_temp.soy('ana');
-  assert pg_temp.falla($q$select pg_temp.deshaz('p9', 'alergias', 'a9', '{Penicilina}', '{}')$q$) ->> 'pista' = 'dato_cambio';
-  assert pg_temp.hay('p9', 'alergias') = '["Látex"]', 'deshacer no borra lo de Beto';
+  perform pg_temp.deshaz('p9', 'alergias', 'a9');
+  assert pg_temp.hay('p9', 'alergias') = '["Látex"]', 'deshacer quita lo suyo y no lo de Beto';
+  perform pg_temp.pon('p9', 'cronicas', '{diabetes}', 'null');
+  perform pg_temp.soy('beto');
+  perform pg_temp.pon('p9', 'cronicas', '{tiroides}', 'null');
+  assert pg_temp.hay('p9', 'cronicas') = '["diabetes", "tiroides"]';
+  -- Quitar y «Ninguna» no confirman en la base: guardan la lista de quien toca.
+  perform pg_temp.pon('p9', 'cronicas', '{diabetes}', '["diabetes", "tiroides"]');
+  assert pg_temp.hay('p9', 'cronicas') = '["diabetes"]';
+  perform pg_temp.pon('p9', 'alergias', '{}', 'null', 'n9');
+  assert pg_temp.hay('p9', 'alergias') = '[]', 'apagado: como antes';
+  -- Sin lo visto (versión vieja), la última lista queda, como antes.
+  perform app.fn_contestar_antecedente(pg_temp.e('p9'), 'alergias', '{AINE}');
+  perform app.fn_contestar_antecedente(pg_temp.e('p9'), 'alergias', '{Sulfas}');
+  assert pg_temp.hay('p9', 'alergias') = '["Sulfas"]';
+  perform pg_temp.soy('ana');
   perform pg_temp.pon('p9', 'anticoagulante', '{Apixabán}', 'null', 'c9');
   perform pg_temp.soy('beto');
   perform pg_temp.pon('p9', 'anticoagulante', '{}', 'null', 'd9');
@@ -225,13 +352,13 @@ begin
     foreach q in array array['alergias', 'cronicas', 'anticoagulante'] loop
       v := pg_temp.falla(format('select pg_temp.pon(''p5'', %L, ''{}'', ''null'')', q));
       assert v ->> 'codigo' = 'P0002' and v ->> 'detalle' is null, n || v::text;
-      v := pg_temp.falla(format('select pg_temp.deshaz(''p7'', %L, ''q7'', ''{}'', ''{}'')', q));
+      v := pg_temp.falla(format('select pg_temp.deshaz(''p7'', %L, ''q7'')', q));
       assert v ->> 'codigo' = 'P0002' and v ->> 'detalle' is null, n || v::text;
     end loop;
     -- La misma clave en otro servicio es otra: no choca ni contesta lo de Ana.
     perform pg_temp.ingresa(n, 50);
     assert not (pg_temp.pon(n, 'alergias', '{Penicilina}', 'null', 'a1') ? 'repetido');
-    assert pg_temp.falla(format('select pg_temp.deshaz(%L, ''alergias'', ''a5'', ''{Penicilina}'', ''{}'')', n)) ->> 'codigo' = 'P0002';
+    assert pg_temp.falla(format('select pg_temp.deshaz(%L, ''alergias'', ''a5'')', n)) ->> 'codigo' = 'P0002';
   end loop;
   assert foto = (select jsonb_agg(to_jsonb(x) order by x.id) from (select s.*, p.alergias, p.sin_alergias_conocidas
     from public.estancias s join public.pacientes p on p.id = s.paciente_id where s.servicio_id = pg_temp.k('sa')) x), 'nada cambió';

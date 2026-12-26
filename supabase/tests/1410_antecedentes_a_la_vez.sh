@@ -80,7 +80,7 @@ clave() { q -c "select gen_random_uuid()"; }
 pon() { # pregunta respuesta [visto] [clave] [confirmado]
   echo "app.fn_contestar_antecedente('$E', '$1', '$2', '{\"$1\": ${3:-null}}', '${4:-$(clave)}', ${5:-null})"
 }
-deshaz() { echo "app.fn_deshacer_antecedente('$E', '$1', '$2', '$3', '$4', gen_random_uuid())"; } # pregunta clave quedó antes
+deshaz() { echo "app.fn_deshacer_antecedente('$E', '$1', '$2', gen_random_uuid())"; } # pregunta clave
 hay() { q -c "select coalesce(app.antecedente_anotado(x, '$1')::text, 'sin preguntar') from public.estancias x where x.id = '$E'"; }
 abiertos() { q -c "select count(*) from public.pendientes where estancia_id = '$E' and tipo::text = '$1' and estado = 'abierto'"; }
 es() { # qué, lo que hay, lo esperado
@@ -129,13 +129,13 @@ es "y «Especificar la otra» nace una vez" \
 nuevo
 K="$(clave)"
 guarda "$ANA" "$(pon alergias '{Penicilina}' null "$K")" >/dev/null
-a_la_vez "$BETO" "$(pon alergias '{Látex}')" "$ANA" "$(deshaz alergias "$K" '{Penicilina}' '{}')"
+a_la_vez "$BETO" "$(pon alergias '{Látex}')" "$ANA" "$(deshaz alergias "$K")"
 es "Ana deshace mientras Beto agrega Látex: solo se va Penicilina" "$(hay alergias)" '["Látex"]'
 
 nuevo
 K="$(clave)"
 guarda "$ANA" "$(pon alergias '{Penicilina}' null "$K")" >/dev/null
-a_la_vez "$BETO" "$(pon alergias '{Penicilina}')" "$ANA" "$(deshaz alergias "$K" '{Penicilina}' '{}')"
+a_la_vez "$BETO" "$(pon alergias '{Penicilina}')" "$ANA" "$(deshaz alergias "$K")"
 dice "Ana deshace mientras Beto anota lo mismo: se le dice" "$SEGUNDA" 'también lo anotó'
 es "y se queda" "$(hay alergias)" '["Penicilina"]'
 
@@ -144,11 +144,72 @@ K="$(clave)"
 guarda "$ANA" "$(pon cronicas '{tiroides}' null "$K")" >/dev/null
 es "tiroides pide VPO y TSH" "$(abiertos vpo)$(abiertos tomar_tsh)" 11
 VPA="$(abiertos vpa)"
-guarda "$ANA" "$(deshaz cronicas "$K" '{tiroides}' '{}')" >/dev/null
+guarda "$ANA" "$(deshaz cronicas "$K")" >/dev/null
 es "deshacer regresa a «Sin preguntar» y quita lo que nació con ella" \
   "$(hay cronicas)·$(abiertos vpo)$(abiertos tomar_tsh)·$(abiertos preguntar_cronicas)·$(abiertos vpa)" "sin preguntar·00·1·$VPA"
 guarda "$ANA" "$(pon cronicas '{tiroides}')" >/dev/null
 es "volver a anotarla vuelve a pedir VPO y TSH" "$(abiertos vpo)$(abiertos tomar_tsh)" 11
+
+# El interruptor apagado: agregar suma igual.
+q -c "select app.proteger_guardados('$SA', 'piso', false)" >/dev/null
+nuevo
+K="$(clave)"
+a_la_vez "$ANA" "$(pon alergias '{Penicilina}' null "$K")" "$BETO" "$(pon alergias '{Látex}')"
+es "apagado, Penicilina y Látex a la vez: quedan las dos" "$(hay alergias)" '["Penicilina", "Látex"]'
+a_la_vez "$BETO" "$(pon alergias '{Látex,Sulfas}' '["Látex"]')" "$ANA" "$(deshaz alergias "$K")"
+es "apagado, Ana deshace mientras Beto agrega Sulfas: solo se va Penicilina" "$(hay alergias)" '["Látex", "Sulfas"]'
+a_la_vez "$ANA" "$(pon cronicas '{diabetes}')" "$BETO" "$(pon cronicas '{hipertension}')"
+es "apagado, diabetes e hipertensión a la vez: quedan las dos" "$(hay cronicas)" '["diabetes", "hipertension"]'
+K="$(clave)"
+a_la_vez "$ANA" "$(pon cronicas '{tiroides}' null "$K")" "$ANA" "$(pon cronicas '{tiroides}' null "$K")"
+dice "apagado, doble toque a la vez: contesta lo mismo" "$SEGUNDA" '"repetido": true'
+nuevo
+a_la_vez "$ANA" "$(pon alergias '{}')" "$BETO" "$(pon alergias '{Látex}')"
+es "apagado, «Sin alergias» primero y Látex después: queda Látex" "$(hay alergias)" '["Látex"]'
+q -c "select app.proteger_guardados('$SA', 'piso', true)" >/dev/null
+
+# Beto lo confirma con una pantalla vieja, sin clave: «Deshacer» de Ana también lo ve.
+nuevo
+K="$(clave)"
+guarda "$ANA" "$(pon alergias '{Penicilina}' null "$K")" >/dev/null
+a_la_vez "$BETO" "app.fn_contestar_antecedente('$E', 'alergias', '{Penicilina}', '{\"alergias\": null}')" \
+  "$ANA" "$(deshaz alergias "$K")"
+dice "Ana deshace mientras Beto anota lo mismo sin clave: se le dice" "$SEGUNDA" 'también lo anotó'
+es "y se queda" "$(hay alergias)" '["Penicilina"]'
+
+# «Deshacer» regresa lo que ese guardado reemplazó en la base, en su lugar, con el interruptor encendido y apagado.
+for protegido in true false; do
+  q -c "select app.proteger_guardados('$SA', 'piso', $protegido)" >/dev/null
+  echo "  interruptor: $protegido"
+  nuevo
+  guarda "$ANA" "$(pon alergias '{AINE,Penicilina}')" >/dev/null
+  guarda "$ANA" "$(pon alergias '{AINE,Penicilina,Sulfas}' '["AINE", "Penicilina"]')" >/dev/null
+  K="$(clave)"
+  # Ana la abrió con tres; Beto agrega Látex; Ana confirma la lista de cuatro, quita Penicilina y deshace.
+  guarda "$BETO" "$(pon alergias '{AINE,Penicilina,Sulfas,Látex}' '["AINE", "Penicilina", "Sulfas"]')" >/dev/null
+  VISTO='["AINE", "Penicilina", "Sulfas", "Látex"]'
+  guarda "$ANA" "$(pon alergias '{AINE,Látex,Sulfas}' "$VISTO" "$K" "'{AINE,Penicilina,Sulfas,Látex}'")" >/dev/null
+  a_la_vez "$BETO" "$(pon alergias '{AINE,Sulfas,Látex,Otra}' '["AINE", "Sulfas", "Látex"]')" "$ANA" "$(deshaz alergias "$K")"
+  es "Ana quita Penicilina y deshace mientras Beto agrega Otra: vuelve a su lugar y lo de Beto sigue" \
+    "$(hay alergias)" '["AINE", "Penicilina", "Sulfas", "Látex", "Otra"]'
+  K="$(clave)"
+  a_la_vez "$BETO" "$(pon cronicas '{diabetes}')" "$ANA" "$(pon cronicas '{diabetes}' null "$K")"
+  dice "las dos anotan diabetes a la vez: a la segunda no se le ofrece deshacer" "$SEGUNDA" '"cambio": false'
+  dice "ni la base se lo deja" "$(pide "$ANA" "$(deshaz cronicas "$K")")" 'también lo anotó'
+  es "y diabetes se queda" "$(hay cronicas)" '["diabetes"]'
+  K="$(clave)"
+  a_la_vez "$BETO" "$(pon anticoagulante '{Apixabán}')" "$ANA" "$(pon anticoagulante '{Apixabán}' null "$K")"
+  dice "las dos ponen Apixabán a la vez: tampoco" "$SEGUNDA" '"cambio": false'
+  es "y se queda" "$(hay anticoagulante)" '["Apixabán"]'
+done
+# Apagado, Ana pisa sin verlo el Apixabán de Beto: «Deshacer» lo regresa, no «No toma» ni «Sin preguntar».
+nuevo
+K="$(clave)"
+a_la_vez "$BETO" "$(pon anticoagulante '{Apixabán}')" "$ANA" "$(pon anticoagulante '{Warfarina}' null "$K")"
+es "apagado, el anticoagulante de la última persona" "$(hay anticoagulante)" '["Warfarina"]'
+guarda "$ANA" "$(deshaz anticoagulante "$K")" >/dev/null
+es "y al deshacer vuelve el de Beto" "$(hay anticoagulante)" '["Apixabán"]'
+q -c "select app.proteger_guardados('$SA', 'piso', true)" >/dev/null
 
 nuevo
 DE_ANA="$E"
@@ -161,5 +222,11 @@ a_la_vez "$ANA" "$PRIMERO" "$CARLA" "$SEGUNDO"
 E="$DE_ANA"; es "dos hospitales a la vez con la misma clave: el de Ana" "$(hay alergias)" '["Penicilina"]'
 dice "Carla no toca al paciente de Ana" "$(pide "$CARLA" "$(pon alergias '{Sulfas}')")" 'P0002'
 E="$DE_CARLA"; es "y el de Carla" "$(hay alergias)" '["Látex"]'
+q -c "select app.proteger_guardados('$SA', 'piso', false)" >/dev/null
+E="$DE_ANA"; PRIMERO="$(pon alergias '{Sulfas}')"
+E="$DE_CARLA"; SEGUNDO="$(pon alergias '{AINE}')"
+a_la_vez "$ANA" "$PRIMERO" "$CARLA" "$SEGUNDO"
+E="$DE_ANA"; es "apagado en uno y encendido en otro, a la vez: el de Ana suma lo suyo" "$(hay alergias)" '["Penicilina", "Sulfas"]'
+E="$DE_CARLA"; es "y el de Carla lo suyo" "$(hay alergias)" '["Látex", "AINE"]'
 
 exit $fallas

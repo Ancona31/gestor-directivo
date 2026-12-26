@@ -338,6 +338,7 @@ export function ProveedorPiso({
   umbralFuera = UMBRAL_FUERA_FABRICA,
   umbralEspera = UMBRAL_ESPERA_FABRICA,
   versionDatos,
+  versionCenso,
   rol = null,
   pacientes,
   configLabs = CONFIG_LABS_FABRICA,
@@ -363,6 +364,8 @@ export function ProveedorPiso({
    * «Preparar para mañana» ya confirmadas, que a partir de ahí vienen en los datos.
    */
   versionDatos?: string;
+  /** Cuándo se leyeron `pacientes` (`censo.generadoEn`): dice si traen ya lo que contestó la base (antecedentes). */
+  versionCenso: string | undefined;
   esJefe?: boolean;
   cuotaAdjuntos?: { archivos: number; mb: number };
   umbralAntiguedad?: number;
@@ -552,8 +555,14 @@ export function ProveedorPiso({
   // Pregunta del ingreso que se está contestando (D1: sin respuesta no se cierra).
   const [pregunta, setPregunta] = useState<PreguntaAbierta | null>(null);
   const contestar = useCallback((p: PreguntaAbierta) => setPregunta(p), []);
+  // Solo la que se cerró: un guardado que termina tarde no cierra la hoja del siguiente paciente.
+  const cerrarPregunta = useCallback(
+    (de: PreguntaAbierta) => setPregunta((p) => (p === de ? null : p)),
+    [],
+  );
   const ocultar = useCallback((id: string) => setOcultos((s) => new Set(s).add(id)), []);
   const { valor: antecedentes, tarjeta: choqueDeAntecedente } = useAntecedentesDelPiso({
+    versionCenso,
     avisar: mostrar,
     revisar,
     ocultar,
@@ -1169,7 +1178,7 @@ export function ProveedorPiso({
             ? createPortal(n, document.body)
             : n;
       })()}
-      <HojaPregunta abierta={pregunta} anotadoDe={anotadoDe} alCerrar={() => setPregunta(null)} />
+      <HojaPregunta abierta={pregunta} anotadoDe={anotadoDe} alCerrar={cerrarPregunta} />
       {choqueDeAntecedente}
       <HojaFormatos
         abierta={formatosDe}

@@ -5,8 +5,12 @@ import {
   avisoAnotado,
   fichasDe,
   pideConfirmar,
+  mismaLista,
   resumenAntecedentes,
+  sigueComoLoPuse,
+  sinContestarDe,
   textoAnotado,
+  textoCambio,
   textoConfirmar,
 } from "./antecedentes";
 import type { TipoPendiente } from "./tipos";
@@ -17,6 +21,10 @@ const p = (extra: object = {}, abiertas: TipoPendiente[] = []) => ({
   anticoagulante: false,
   anticoagulante_detalle: null,
   pendientes: abiertas.map((tipo) => ({ id: tipo, tipo })),
+  antecedentes_sin_contestar: sinContestarDe(
+    abiertas.map((tipo) => ({ tipo })),
+    [],
+  ),
   ...extra,
 });
 
@@ -37,6 +45,33 @@ describe("lo anotado, como lo lee la base", () => {
     expect(antecedenteDe(p(), "anticoagulante").anotado).toEqual([]);
     expect(antecedenteDe(p({ anticoagulante: true }), "anticoagulante").anotado).toEqual([
       "Sin especificar",
+    ]);
+  });
+
+  it("una pregunta oculta nunca se lee como «no»", () => {
+    // La lectura traía la pregunta abierta y la pantalla la escondió al contestarse.
+    const leido = p({}, ["preguntar_cronicas", "preguntar_anticoagulante"]);
+    const oculta = { ...leido, pendientes: [] };
+    for (const q of ["cronicas", "anticoagulante"] as const) {
+      expect(antecedenteDe(oculta, q)).toEqual({ anotado: null, pendienteId: null });
+      // Si no se sabe qué falta por contestar, tampoco.
+      expect(
+        antecedenteDe({ ...p(), antecedentes_sin_contestar: undefined }, q).anotado,
+      ).toBeNull();
+    }
+  });
+
+  it("cerrada con «No aplica»: nadie contestó, y lo anotado se sigue viendo", () => {
+    expect(sinContestarDe([{ tipo: "preguntar_alergias" }], ["cronicas"])).toEqual([
+      "alergias",
+      "cronicas",
+    ]);
+    expect(sinContestarDe([], undefined)).toBeUndefined();
+    const x = p({ antecedentes_sin_contestar: ["cronicas", "anticoagulante"] });
+    expect(antecedenteDe(x, "cronicas").anotado).toBeNull();
+    expect(antecedenteDe(x, "anticoagulante").anotado).toBeNull();
+    expect(antecedenteDe({ ...x, comorbilidades: ["diabetes"] }, "cronicas").anotado).toEqual([
+      "diabetes",
     ]);
   });
 });
@@ -98,12 +133,33 @@ describe("cómo se dice", () => {
     );
     expect(avisoAnotado("alergias", [], { tipo: "ninguna" })).toBe("Sin alergias conocidas");
     expect(avisoAnotado("anticoagulante", [], { tipo: "ninguna" })).toBe("Anticoagulante: No toma");
+    // Al reintentar, dice lo que devolvió la base: otra persona ya la había quitado, o la regresó.
+    const penicilina = { tipo: "agregar", valor: "Penicilina" } as const;
+    expect(avisoAnotado("alergias", [], penicilina)).toBe(
+      "Ya cambió. Alergias: Sin alergias conocidas",
+    );
+    expect(avisoAnotado("alergias", null, penicilina)).toBe("Ya cambió. Alergias: Sin preguntar");
+    expect(avisoAnotado("alergias", ["Penicilina"], { tipo: "quitar", valor: "Penicilina" })).toBe(
+      "Ya cambió. Alergias: Penicilina",
+    );
+    expect(sigueComoLoPuse(["Látex"], { tipo: "ninguna" })).toBe(false);
+    expect(sigueComoLoPuse(["Látex"], { tipo: "confirmar" })).toBe(true);
     // Las mismas y en el mismo orden antes y después de marcar.
     const titulos = (h: string[] | null) => fichasDe("alergias", h).map((x) => x.titulo);
     expect(titulos(["Látex"])).toEqual(titulos(null));
     const f = fichasDe("alergias", ["Mariscos"]);
     expect(f[0]).toEqual({ valor: null, titulo: "Ninguna", marcada: false });
     expect(f.at(-1)).toEqual({ valor: "Mariscos", titulo: "Mariscos", marcada: true });
+  });
+
+  it("lo que falta por guardar se dice por su nombre", () => {
+    expect(textoCambio("cronicas", { tipo: "agregar", valor: "hipertension" })).toBe(
+      "Hipertensión",
+    );
+    expect(textoCambio("alergias", { tipo: "quitar", valor: "Látex" })).toBe("quitar Látex");
+    expect(textoCambio("anticoagulante", { tipo: "ninguna" })).toBe("No toma");
+    expect(mismaLista(["a", "b"], ["b", "a"])).toBe(true);
+    expect(mismaLista(null, [])).toBe(false);
   });
 
   it("la sección plegada dice qué falta, o lo que hay", () => {

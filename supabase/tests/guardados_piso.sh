@@ -128,8 +128,9 @@ guarda "$ANA" "$(antecedente cronicas '{diabetes}')" >/dev/null
 intenta "$BETO" "$(antecedente cronicas '{hipertension}')"
 caso cronicas "Ana anota diabetes; Beto, hipertensión: se borra diabetes" \
   "$(queda "comorbilidades @> '{diabetes,hipertension}'")"
-guarda "$ANA" "$(antecedente anticoagulante '{Apixabán}' '[]')" >/dev/null
-intenta "$BETO" "$(antecedente anticoagulante '{}' '[]')"
+# `nuevo` canceló las preguntas: nadie las contestó, así que las dos ven «Sin contestar» (1410).
+guarda "$ANA" "$(antecedente anticoagulante '{Apixabán}')" >/dev/null
+intenta "$BETO" "$(antecedente anticoagulante '{}')"
 caso anticoagulante "Ana anota apixabán; Beto, «No toma»: se borra" "$(queda "anticoagulante and anticoagulante_detalle ~* 'apixab'")"
 
 echo "Cama y servicio"

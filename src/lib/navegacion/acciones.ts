@@ -197,6 +197,8 @@ export interface PedidoDeAccion<A extends unknown[], R> {
    * ella contestaría el resultado viejo) y su aviso (reintentarlo pisaría lo nuevo).
    */
   sobre?: string;
+  /** Lo que espera detrás de este envío y se manda al reintentarlo: el aviso lo nombra. */
+  detras?: () => string | null;
   /** La acción no devuelve nada (cerrar sesión): una respuesta vacía es que sí terminó. */
   sinValor?: boolean;
 }
@@ -205,6 +207,8 @@ export interface PedidoDeAccion<A extends unknown[], R> {
 export interface EnvioSinRespuesta {
   id: string;
   nombre: string;
+  /** Lo que tampoco se ha guardado porque iba detrás. */
+  detras: string | null;
   /** Cerrar sesión y parecidos: no se guarda nada, se hace. */
   sinValor: boolean;
   /** Lo vuelve a mandar igual; null si repetirlo no es seguro. */
@@ -280,7 +284,9 @@ function clasificar<R>(respuesta: R, sinValor: boolean): Desenlace<R> {
 }
 
 /** Lo que distingue un envío de otro: la acción y sus datos, sin la clave. */
-export function identidad<A extends unknown[], R>(p: PedidoDeAccion<A, R>): string {
+export function identidad<A extends unknown[], R>(
+  p: Pick<PedidoDeAccion<A, R>, "nombre" | "args" | "datos">,
+): string {
   return `${p.nombre}\n${JSON.stringify([p.args(""), p.datos ?? null])}`;
 }
 
@@ -335,6 +341,7 @@ export async function desenlaceDe<A extends unknown[], R>(
     const envio: EnvioSinRespuesta = {
       id,
       nombre: p.nombre,
+      detras: p.detras?.() ?? null,
       sinValor: p.sinValor ?? false,
       reintentar: p.repetible ? (reintentar ?? null) : null,
       enviando: false,

@@ -31,8 +31,12 @@ Obligatorios para guardar: **nombre, diagnóstico, NSS y agregado**. Todo lo dem
 6. ¿Enfermedades crónicas? No / Sí → opciones rápidas: hipertenso, diabético, tiroides, cardiaca (y otra). Concatenado: diabético → última glucosa; tiroides → última TSH (sin dato → pendiente "tomar TSH").
 7. Alergias: opciones rápidas (penicilina, sulfas, AINE, látex, otra) o "sin alergias conocidas". ¿Anticoagulante?
    - **Después del ingreso** (Ángel, 25 y 26-dic; 1410), alergias, crónicas y anticoagulante se contestan en su renglón, en la ficha («Antecedentes») y en Pendientes: «Ninguna» o «No» con un toque; «Sí» abre las opciones y cada una se guarda al tocarla. En Hoy, el pase y «uno por uno», la hoja de siempre, que ya abre con lo anotado.
-   - **Agregar suma** y no pide confirmar. **Quitar** una alergia o una crónica, o decir «Ninguna» cuando ya hay algo, confirma y enseña lo que hay; si otra persona lo cambió, se pregunta otra vez con la lista nueva. El anticoagulante es uno: si otra persona ya contestó otra cosa, se dice quién y se elige.
-   - **«Deshacer»** regresa solo lo propio y conserva lo que otra persona anotó en medio.
+     - Lo elegido se ve desde el primer momento y las opciones no se mueven al guardarse. Mientras se guarda, nunca dice «Ninguna» ni «No toma» si no es la respuesta.
+     - Si algo no se pudo guardar, se detiene y lo dice por su nombre: «Falta guardar: Penicilina, Látex», con «Guardar otra vez» y «Descartar». Mientras tanto no se enseña como anotado.
+     - Si al reintentar otra persona ya lo cambió, el aviso dice qué quedó: «Ya cambió. Alergias: Sin alergias conocidas».
+     - Una pregunta cerrada con «No aplica» dice **«Sin contestar»**, no «Ninguna» ni «No toma», y se puede contestar ahí mismo.
+   - **Agregar suma** siempre a lo que haya anotado otra persona y no pide confirmar. **Quitar** una alergia o una crónica, o decir «Ninguna» cuando ya hay algo, confirma y enseña lo que hay; si otra persona lo cambió, se pregunta otra vez con la lista nueva. El anticoagulante es uno: si otra persona ya contestó otra cosa, se dice quién y se elige.
+   - **«Deshacer»** regresa lo que ese guardado reemplazó, en su mismo lugar de la lista, y conserva lo que otra persona anotó en medio. No se ofrece si ya estaba igual y no se cambió nada.
 8. Laboratorios si ya los tiene (ver §6). Hemoglobina actual opcional.
 9. Estudios de imagen de la lesión que ya tiene: radiografía, TAC, RM.
 10. Lo que ya tiene o le falta del protocolo (labs, ECG, tele de tórax).
