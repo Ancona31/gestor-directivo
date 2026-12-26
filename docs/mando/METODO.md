@@ -51,8 +51,11 @@ Quien construye no aprueba lo suyo. El revisor le reporta al PM, no a quien cons
 
 ## Para que las sesiones no se llenen
 
+Vale para todas las sesiones, las de hoy y las que se creen. Lo pidió el dueño el 26-dic-2026.
+
 - **Lectura fija corta:** `INDICE.md`, el estado de su módulo y el pedido. Lo demás se abre solo si el pedido lo toca.
-- **Lo pesado lo hacen ayudantes:** construir, buscar, probar y leer archivos largos. A la sesión le regresa un resumen.
+- **Lo pesado lo hacen ayudantes:** construir, buscar, probar y leer archivos largos. A la sesión le regresa un resumen de 15 renglones o menos. La sesión reparte, decide y comprueba.
+- **Se guarda sobre la marcha:** lo decidido y lo que falta se anota en el estado del módulo al momento, no cuando ya está llena.
 - **Los reportes son cortos.** Los registros largos se guardan en un archivo y se manda la ruta.
 - **Al PM se le escribe solo por tres motivos:** terminé, me detuve o necesito una decisión. Los avances («abrí el PR», «corren las pruebas») no se mandan. Terminado quiere decir con sus pruebas en verde.
 - **El PM no lee código, cambios de código ni maquetas, y no lanza ayudantes.** Lo investiga la sesión que cuida esa parte y le manda la conclusión. Un programa del repositorio se lo impide.
