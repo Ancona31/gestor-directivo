@@ -37,7 +37,8 @@ export function ChoqueDeMaterial({
       tuyo={escrito.tuyo}
       textoDejar={escrito.textoDejar}
       textoPoner={escrito.textoPoner}
-      guardando={guardando}
+      // Al soltar lo que chocó se relee lo de ahora: eso no es «Guardando…» en la tarjeta que sale.
+      guardando={guardando && abierto}
       alPoner={alPoner}
       alJuntar={junto !== null && alJuntar ? () => alJuntar(junto) : undefined}
       alDejar={alDejar}

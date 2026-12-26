@@ -70,6 +70,11 @@ async function avisa(page: Page, titulo: string, quien: string) {
 }
 const elegir = (page: Page, boton: string) =>
   aviso(page).getByRole("button", { name: boton, exact: true }).click();
+/** La X solo cierra la tarjeta: lo escrito sigue en la pantalla. */
+async function conLaX(page: Page) {
+  await elegir(page, "Cerrar");
+  await expect(aviso(page)).toHaveCount(0);
+}
 
 /** El servicio con dos personas en la jefatura, cada una en su teléfono. */
 async function dosJefes(browser: Browser) {
@@ -166,6 +171,14 @@ test("proveedor: lo contrario de la misma pieza avisa; piezas distintas se guard
   await avisa(tun, "Tu empresa ya contestó", "Pech");
   await expect(renglon(tun, "ahora")).toContainText("Tenemos: Placa DHS");
   await expect(renglon(tun, "tuyo")).toContainText("No tenemos: Placa DHS");
+  // Con la X todo sigue como lo marcó, y confirmar otra vez vuelve a avisar: nunca pisa en silencio.
+  await conLaX(tun);
+  await expect(tun.getByRole("checkbox", { name: placa })).not.toBeChecked();
+  await expect(tun.getByRole("checkbox", { name: tornillo })).toBeChecked();
+  await expect(tun.getByLabel(/^Nota/)).toHaveValue("Llega el lunes");
+  await guardar(tun, "Confirmar");
+  await avisa(tun, "Tu empresa ya contestó", "Pech");
+  expect(estado()).toBe("confirmada,confirmada");
   await elegir(tun, "Dejar lo de ahora");
   await expect(aviso(tun)).toHaveCount(0);
   await expect(tun.getByRole("checkbox", { name: placa })).toBeChecked();
@@ -283,6 +296,8 @@ test("pedido: la opción de una y las observaciones de otra quedan; la misma opc
       .locator(`[data-pieza="${clave}"]`)
       .getByRole("button", { name: "Una más" })
       .click();
+  const cuantas = (page: Page, clave: string) =>
+    panelDeMaterial(page).locator(`[data-pieza="${clave}"] output`).first();
   const observaciones = (page: Page) => panelDeMaterial(page).getByLabel("Observaciones");
   const guardar = (page: Page) =>
     panelDeMaterial(page).getByRole("button", { name: "Guardar material", exact: true }).click();
@@ -309,6 +324,13 @@ test("pedido: la opción de una y las observaciones de otra quedan; la misma opc
   // Nada se guardó, y lo escrito sigue en el panel.
   expect(pedido()).toBe("2|4|Traer motor");
   await expect(observaciones(otra)).toHaveValue("Traer dos motores");
+  // La X tampoco lo suelta, y guardar otra vez vuelve a avisar.
+  await conLaX(otra);
+  await expect(observaciones(otra)).toHaveValue("Traer dos motores");
+  await expect(cuantas(otra, TORNILLO)).toHaveText("5");
+  await guardar(otra);
+  await avisa(otra, "El pedido ya cambió", "Canul");
+  expect(pedido()).toBe("2|4|Traer motor");
   await elegir(otra, "Poner el mío");
   await terminarSinImprimir(otra);
   expect(pedido()).toBe("1|5|Traer dos motores");
@@ -329,10 +351,59 @@ test("pedido: la opción de una y las observaciones de otra quedan; la misma opc
     timeout: 20_000,
   });
   await expect(observaciones(otra)).toHaveValue("Traer tres motores");
+  await expect(cuantas(otra, PLACA)).toHaveText("2");
+  await expect(cuantas(otra, TORNILLO)).toHaveText("5");
   expect(pedido()).toBe("2|5|Traer dos motores");
   await guardar(otra);
   await terminarSinImprimir(otra);
   expect(pedido()).toBe("2|5|Traer tres motores");
+});
+
+test("ficha del proveedor: la X conserva lo escrito y «Dejar» suelta solo lo que chocó", async ({
+  browser,
+}) => {
+  const { e, canul, otra } = await dosJefes(browser);
+  const empresa = await sembrarContratoDhs(e, await clienteJefe(e.j));
+  const datos = () =>
+    psql(`select concat_ws('|', contacto, telefono, correo) from public.empresas_proveedoras
+           where id = '${empresa}'`);
+  const abrir = async (page: Page) => {
+    await page.goto("/configuracion/material/proveedores");
+    const fila = page
+      .getByRole("list", { name: "Proveedores" })
+      .getByRole("button", { name: /Ortopédica Ejemplo del Norte/ });
+    await esperarHidratacion(fila);
+    await fila.click();
+    await expect(page.getByLabel("Teléfono")).toBeVisible({ timeout: 20_000 });
+  };
+  const guardar = (page: Page) =>
+    page.getByRole("button", { name: "Guardar", exact: true }).click();
+  const guardado = (page: Page) =>
+    expect(page.getByText("Datos del proveedor guardados.")).toBeVisible({ timeout: 20_000 });
+
+  await abrir(canul);
+  await abrir(otra);
+  await canul.getByLabel("Teléfono").fill("999 000 0001");
+  await guardar(canul);
+  await guardado(canul);
+  await otra.getByLabel("Teléfono").fill("999 000 0002");
+  await otra.getByLabel("Correo").fill("ventas@ejemplo.test");
+  await guardar(otra);
+  await avisa(otra, "El teléfono ya cambió", "Canul");
+  await conLaX(otra);
+  await expect(otra.getByLabel("Teléfono")).toHaveValue("999 000 0002");
+  await expect(otra.getByLabel("Correo")).toHaveValue("ventas@ejemplo.test");
+  await guardar(otra);
+  await avisa(otra, "El teléfono ya cambió", "Canul");
+  expect(datos()).toBe("999 000 0001");
+  await elegir(otra, "Dejar 999 000 0001");
+  await expect(aviso(otra)).toHaveCount(0);
+  await expect(otra.getByLabel("Teléfono")).toHaveValue("999 000 0001");
+  await expect(otra.getByLabel("Correo")).toHaveValue("ventas@ejemplo.test");
+  expect(datos()).toBe("999 000 0001");
+  await guardar(otra);
+  await guardado(otra);
+  expect(datos()).toBe("999 000 0001|ventas@ejemplo.test");
 });
 
 test("sistemas: cada quien agrega una pieza y quedan las dos; la misma pieza avisa", async ({
