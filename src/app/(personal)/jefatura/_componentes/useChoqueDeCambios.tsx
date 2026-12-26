@@ -83,6 +83,8 @@ export function useChoqueDeCambios({
     return [
       async () => {
         const r = await p.accion(clave(p.envio));
+        // Ya no hay un dato que enseñar: se dice el error y volver a tocar es otro guardado.
+        if (!r.ok && r.viejo) soltarClave();
         if (r.ok || !r.choque) return r;
         const choque = r.choque;
         // Sin tarjeta se dice el error; volver a tocar, ya sabiéndolo, es otro guardado.
