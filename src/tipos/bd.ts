@@ -1448,7 +1448,7 @@ export type Database = {
 { Args: { "p_persona": string }; Returns: number
                            },
 "fn_anular_compromiso":
-{ Args: { "p_compromiso": string,"p_version"?: number }; Returns: undefined
+{ Args: { "p_clave"?: string,"p_compromiso": string,"p_version"?: number,"p_visto"?: Json }; Returns: undefined
                            },
 "fn_anular_excepcion":
 { Args: { "p_excepcion": string }; Returns: undefined
@@ -1940,7 +1940,7 @@ export type Database = {
             }[]
                            },
 "fn_guardar_compromiso":
-{ Args: { "p_clave"?: string,"p_compromiso": string,"p_datos": Json,"p_version"?: number }; Returns: Json
+{ Args: { "p_clave"?: string,"p_compromiso": string,"p_datos": Json,"p_version"?: number,"p_visto"?: Json }; Returns: Json
                            },
 "fn_guardar_contrato_material":
 { Args: { "p_anio": number,"p_desde": string,"p_hasta": string,"p_id": string,"p_monto_maximo": number,"p_monto_minimo": number,"p_numero": string,"p_partida": string,"p_version": number }; Returns: number
@@ -2143,7 +2143,7 @@ export type Database = {
 { Args: { "p_duracion_min": number,"p_forzar"?: boolean,"p_programacion": string,"p_version": number }; Returns: Json
                            },
 "fn_mesa_guardar_compromiso":
-{ Args: { "p_clave"?: string,"p_compromiso": string,"p_datos": Json,"p_version"?: number }; Returns: Json
+{ Args: { "p_clave"?: string,"p_compromiso": string,"p_datos": Json,"p_version"?: number,"p_visto"?: Json }; Returns: Json
                            },
 "fn_mesa_guardar_dias_sala":
 { Args: { "p_abiertos": Json,"p_clave"?: string,"p_sala": string,"p_version"?: number,"p_visto"?: Json }; Returns: Json
@@ -2616,7 +2616,7 @@ export type Database = {
 { Args: { "p_codigo": string,"p_equipo": string }; Returns: boolean
                            },
 "fn_revisar_compromiso":
-{ Args: { "p_compromiso": string,"p_estado": string,"p_version"?: number }; Returns: Json
+{ Args: { "p_clave"?: string,"p_compromiso": string,"p_estado": string,"p_version"?: number,"p_visto"?: Json }; Returns: Json
                            },
 "fn_revocar_enlace_persona":
 { Args: { "persona": string }; Returns: number

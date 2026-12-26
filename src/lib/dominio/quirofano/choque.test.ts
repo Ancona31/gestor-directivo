@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { DatoCambiado } from "@/lib/dominio/guardado";
 import { codigosVistosValidos, textosDeCodigo, vistoSinCodigo } from "./choque-codigo";
+import { textosDeRevision } from "./mesa/choque-compromiso";
 import { textosDeAnestesiologo, textosDeProcedencia } from "./mesa/choque-oficial";
 import { textosDeRequisito, vistoAlPalomear } from "./mesa/choque-requisito";
 import type { ProtocoloMesa } from "./mesa/tipos";
@@ -30,6 +31,22 @@ describe("lo que se manda como visto", () => {
 });
 
 describe("lo que dice la tarjeta", () => {
+  it("compromiso ya revisado", () => {
+    expect(
+      textosDeRevision(cambio("estado", "cumplido"), "no_cumplido", "pendiente", "Sangre"),
+    ).toEqual({
+      titulo: "Ese compromiso ya se revisó",
+      ahora: "Cumplido",
+      tuyo: "No cumplido",
+      alAbrir: "Al abrir decía por revisar",
+      textoDejar: "Dejar cumplido",
+      textoPoner: "Poner no cumplido",
+      descripcion: "Sangre",
+    });
+    expect(
+      textosDeRevision(cambio("estado", "pendiente"), "cumplido", "no_cumplido", "x"),
+    ).toMatchObject({ ahora: "Por revisar", textoDejar: "Dejar por revisar" });
+  });
   it("código, con su complemento", () => {
     const mio = { operacion: { codigo: "47.09", complemento: "Abierta" } };
     expect(

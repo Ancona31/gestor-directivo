@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Aviso, Boton, Hoja, Icono, clases } from "@/componentes/ui";
 import { fechaMerida } from "@/lib/dominio/fechas";
+import { claveDe, type ClaveDeGuardado } from "@/lib/dominio/guardado";
 import type { PersonaColegiada } from "@/lib/dominio/quirofano/colegiada-personas";
 import {
   RAPIDOS_COMPROMISO,
@@ -59,7 +60,8 @@ export function HojaCompromiso({ cirugia, lectura, alCerrar }: PropsHojaCompromi
   const [texto, setTexto] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [guardando, setGuardando] = useState<string | null>(null);
-  const [clave] = useState(() => crypto.randomUUID());
+  // La misma mientras se reintente lo mismo; si cambia lo escrito, es otro compromiso.
+  const clave = useRef<ClaveDeGuardado | null>(null);
   const [personas, setPersonas] = useState<PersonaColegiada[] | null>(null);
 
   useEffect(() => {
@@ -84,18 +86,20 @@ export function HojaCompromiso({ cirugia, lectura, alCerrar }: PropsHojaCompromi
     if (!cicloId) return setError("No hay una junta abierta.");
     setError(null);
     setGuardando(limpio);
+    const datos = {
+      cicloId,
+      general: !cirugia,
+      programacionId: cirugia?.programacionId ?? null,
+      responsableServicioHospitalId: resp,
+      responsablePersonalId: persona,
+      texto: limpio.slice(0, TEXTO_MAX_COMPROMISO),
+      paraFecha: para,
+    };
+    clave.current = claveDe(clave.current, datos, () => crypto.randomUUID());
     const r = await guardarCompromisoAccion({
       id: null,
-      datos: {
-        cicloId,
-        general: !cirugia,
-        programacionId: cirugia?.programacionId ?? null,
-        responsableServicioHospitalId: resp,
-        responsablePersonalId: persona,
-        texto: limpio.slice(0, TEXTO_MAX_COMPROMISO),
-        paraFecha: para,
-      },
-      clave,
+      datos,
+      clave: clave.current.clave,
     }).catch(fallaDeAccionCallada);
     setGuardando(null);
     if (!r) return setError("No se pudo. Vuelve a intentarlo.");

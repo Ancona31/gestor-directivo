@@ -381,10 +381,16 @@ insert into public.colegiada_compromisos (id, unidad_id, servicio_id, ciclo_id, 
   select '$K', '$U', '$S', id, '$URO', 'Traer sangre', current_date, true, '$ANA'
     from public.colegiada_ciclos where unidad_id = '$U' and cerrada_en is not null;
 SQL
-primero ana "app.fn_revisar_compromiso('$K', 'cumplido')"
-beto "app.fn_revisar_compromiso('$K', 'no_cumplido')" >/dev/null
+primero ana "app.fn_revisar_compromiso('$K', 'cumplido', null, '{\"estado\":\"pendiente\"}')"
+beto "app.fn_revisar_compromiso('$K', 'no_cumplido', null, '{\"estado\":\"pendiente\"}')" >"$TMP/beto"
+caso compromiso-avisa "a Beto se le dice que lo marcó" "$([[ "$(<"$TMP/beto")" == "RECHAZO PT409"* ]] && echo t || echo f)"
 caso compromiso "Ana lo marca cumplido y Beto no cumplido: queda lo de Beto" \
   "$(quedo "select estado = 'cumplido' and revisado_por = '$ANA' from public.colegiada_compromisos where id = '$K'")"
+primero ana "app.fn_revisar_compromiso('$K', 'pendiente', null, '{\"estado\":\"cumplido\"}')"
+a_la_vez "app.fn_revisar_compromiso('$K', 'no_cumplido', null, '{\"estado\":\"pendiente\"}')" \
+  "app.fn_revisar_compromiso('$K', 'cumplido', null, '{\"estado\":\"pendiente\"}')"
+caso compromiso-a-la-vez "los dos lo marcan en el mismo momento, distinto: queda el segundo" \
+  "$([[ "$(<"$TMP/beto")" == "RECHAZO PT409"* ]] && quedo "select estado = 'no_cumplido' from public.colegiada_compromisos where id = '$K'" || echo f)"
 
 caso vecina-intacta "los guardados tocaron al hospital vecino" "$([[ "$(huella_vecina)" == "$VECINA" ]] && echo t || echo f)"
 

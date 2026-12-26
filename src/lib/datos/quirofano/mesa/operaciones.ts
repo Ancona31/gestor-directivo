@@ -14,6 +14,10 @@ import type { Visto } from "@/lib/dominio/guardado";
 import { nombresDelChoque } from "@/lib/datos/quirofano/choque-codigo";
 import { codigosVistosValidos, type CodigosVistos } from "@/lib/dominio/quirofano/choque-codigo";
 import type { ServicioVisto } from "@/lib/dominio/quirofano/choque-servicio";
+import type {
+  CompromisoVisto,
+  EstadoCompromiso,
+} from "@/lib/dominio/quirofano/mesa/choque-compromiso";
 import type { HorarioVisto, ReglasVistas } from "@/lib/dominio/quirofano/mesa/choque-horario";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import type {
@@ -503,7 +507,14 @@ export interface DatosCompromiso {
 
 export async function guardarCompromiso(
   cliente: ClienteSupabase,
-  d: { id: string | null; datos: DatosCompromiso; version?: number; clave?: string },
+  d: {
+    id: string | null;
+    datos: DatosCompromiso;
+    version?: number;
+    clave?: string;
+    /** Al corregir uno ya anotado: lo que se toca, como se veía (1466). */
+    visto?: Visto<CompromisoVisto>;
+  },
 ): Promise<ResultadoMesa<{ id: string }>> {
   if (d?.id !== null && !esId(d?.id)) return DATOS;
   const x = d.datos ?? {};
@@ -530,12 +541,13 @@ export async function guardarCompromiso(
     if (!esFecha(x.paraFecha)) return DATOS;
     p.para_fecha = x.paraFecha;
   }
-  if (d.clave !== undefined && !esId(d.clave)) return DATOS;
+  if (!vistoYClaveValidos(d)) return DATOS;
   const { data, error } = await cliente.schema("app").rpc("fn_mesa_guardar_compromiso", {
     p_compromiso: d.id as string,
     p_datos: p as never,
     p_version: version(d.version),
     p_clave: d.clave,
+    p_visto: d.visto as Json | undefined,
   });
   if (error) return fallo(error);
   return { ok: true, avisos: [], id: String((data as { id?: string } | null)?.id ?? "") };
@@ -543,13 +555,27 @@ export async function guardarCompromiso(
 
 export async function revisarCompromiso(
   cliente: ClienteSupabase,
-  d: { id: string; estado: "cumplido" | "no_cumplido" | "pendiente"; version?: number },
+  d: {
+    id: string;
+    estado: EstadoCompromiso;
+    version?: number;
+    /** Cómo se veía al tocar (1466). */
+    visto?: Visto<{ estado: EstadoCompromiso }>;
+    clave?: string;
+  },
 ): Promise<ResultadoMesa> {
-  if (!esId(d?.id) || !["cumplido", "no_cumplido", "pendiente"].includes(d.estado)) return DATOS;
+  if (
+    !esId(d?.id) ||
+    !["cumplido", "no_cumplido", "pendiente"].includes(d.estado) ||
+    !vistoYClaveValidos(d)
+  )
+    return DATOS;
   const { error } = await cliente.schema("app").rpc("fn_revisar_compromiso", {
     p_compromiso: d.id,
     p_estado: d.estado,
     p_version: version(d.version),
+    p_visto: d.visto as Json | undefined,
+    p_clave: d.clave,
   });
   if (error) return fallo(error);
   return { ok: true, avisos: [] };

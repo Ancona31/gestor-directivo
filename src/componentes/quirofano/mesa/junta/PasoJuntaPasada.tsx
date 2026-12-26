@@ -9,19 +9,24 @@ import {
   type CompromisoJunta,
   type JuntaPasada,
 } from "@/lib/dominio/quirofano/mesa/junta";
+import { textosDeRevision } from "@/lib/dominio/quirofano/mesa/choque-compromiso";
 import { diaCorto } from "@/lib/dominio/quirofano/mesa/textos";
 import type { LecturaMesa } from "@/lib/dominio/quirofano/mesa/tipos";
+import { congelar } from "@/lib/dominio/guardado";
 import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
 import {
   leerJuntaPasadaAccion,
   revisarCompromisoAccion,
 } from "@/lib/servidor/quirofano/mesa/junta";
+import { useChoque } from "../../useChoque";
 import { ChipServicio } from "../ChipServicio";
 import { useCompromisosMesa } from "../compromisos/contexto";
 import { FilaCompromiso, GrupoTarjeta, ServicioApoyo } from "../compromisos/piezas";
 
 export interface PropsPasoJuntaPasada {
   lectura: LecturaMesa;
+  /** Para la hora de «quién y cuándo», si otra persona ya lo revisó. */
+  zona?: string | null;
 }
 
 type Estado = CompromisoJunta["estado"];
@@ -42,9 +47,10 @@ function rango(desde: string, hasta: string): string {
  * toque (solo el moderador; tocar otra vez lo regresa a «por revisar»), y lo que quedó fuera de esa
  * junta (sigue en la cola). Sin operadas ni suspendidas.
  */
-export function PasoJuntaPasada({ lectura }: PropsPasoJuntaPasada) {
+export function PasoJuntaPasada({ lectura, zona }: PropsPasoJuntaPasada) {
   const router = useRouter();
   const compromisos = useCompromisosMesa(lectura);
+  const choque = useChoque(zona);
   const mod = lectura.rol === "moderador";
   const [pasada, setPasada] = useState<JuntaPasada | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -78,10 +84,17 @@ export function PasoJuntaPasada({ lectura }: PropsPasoJuntaPasada) {
     const nuevo: Estado = k.estado === estado ? "pendiente" : estado;
     setError(null);
     setOptimista((o) => ({ ...o, [k.id]: nuevo }));
-    const r = await revisarCompromisoAccion({ id: k.id, estado: nuevo }).catch(
-      fallaDeAccionCallada,
-    );
-    if (!r || !r.ok) setError(r?.mensaje ?? "No se pudo. Vuelve a intentarlo.");
+    const r = await choque.guardar({
+      envio: [k.id, nuevo],
+      visto: congelar({ estado: k.estado }),
+      lanzar: (visto, clave) =>
+        revisarCompromisoAccion({ id: k.id, estado: nuevo, visto, clave }).catch(
+          fallaDeAccionCallada,
+        ),
+      textos: (c, visto) => textosDeRevision(c, nuevo, visto.estado, k.texto),
+    });
+    // Si se dejó lo de la otra persona, no hay error que decir: se enseña lo suyo.
+    if (!r?.ok && !r?.choque) setError(r?.mensaje ?? "No se pudo. Vuelve a intentarlo.");
     await compromisos.recargar();
     setOptimista((o) => {
       const { [k.id]: _, ...resto } = o;
@@ -200,6 +213,7 @@ export function PasoJuntaPasada({ lectura }: PropsPasoJuntaPasada) {
           )}
         </section>
       ) : null}
+      {choque.tarjeta}
     </div>
   );
 }

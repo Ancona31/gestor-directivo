@@ -3,10 +3,13 @@
  * hospital al dar de alta a una persona en la junta y quitar un compromiso anotado por error. Las
  * demás (presentes, compromisos, revisar) están en `operaciones.ts` y `lecturas.ts`. Sin Next.
  */
+import type { Json } from "@/tipos/bd";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
+import type { Visto } from "@/lib/dominio/guardado";
+import type { CompromisoVisto } from "@/lib/dominio/quirofano/mesa/choque-compromiso";
 import type { CompromisoJunta, JuntaPasada } from "@/lib/dominio/quirofano/mesa/junta";
 import type { ResultadoMesa } from "@/lib/dominio/quirofano/mesa/tipos";
-import { DATOS, esId, fallo, version } from "./comun";
+import { DATOS, esId, fallo, version, vistoYClaveValidos } from "./comun";
 import { leerCompromisosMesa } from "./lecturas";
 
 const VACIA: JuntaPasada = { cicloId: null, anterior: null, fuera: [] };
@@ -62,12 +65,21 @@ export async function servicioOtro(
 /** Quita un compromiso anotado por error (se anula, no se borra). Solo si sigue por revisar. */
 export async function anularCompromiso(
   cliente: ClienteSupabase,
-  d: { id: string; version?: number },
+  d: {
+    id: string;
+    version?: number;
+    /** El compromiso entero, como se veía (1466). */
+    visto?: Visto<{ compromiso: Omit<CompromisoVisto, "general" | "programacion_id"> }>;
+    clave?: string;
+  },
 ): Promise<ResultadoMesa> {
-  if (!esId(d?.id)) return DATOS;
-  const { error } = await cliente
-    .schema("app")
-    .rpc("fn_anular_compromiso", { p_compromiso: d.id, p_version: version(d.version) });
+  if (!esId(d?.id) || !vistoYClaveValidos(d)) return DATOS;
+  const { error } = await cliente.schema("app").rpc("fn_anular_compromiso", {
+    p_compromiso: d.id,
+    p_version: version(d.version),
+    p_visto: d.visto as Json | undefined,
+    p_clave: d.clave,
+  });
   if (error) return fallo(error);
   return { ok: true, avisos: [] };
 }
