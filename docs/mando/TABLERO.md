@@ -67,6 +67,7 @@ Cada módulo tiene una sola sesión hasta terminar la aplicación: al llenarse g
 | 2026-12-26-36 · Revisar el PR 256 de Rendimiento, ajuste del control de sesiones | Acceso | 26-dic-2026 | Terminado: pasa, y el 256 ya está unido | — |
 | 2026-12-26-49 · Una prueba del encabezado en teléfono (`encabezado-telefono.spec.ts:44`) falla en `develop` y detiene a todos los PR | Base | 26-dic-2026 | Terminado, revisado por Rendimiento y unido (PR 270). Era la prueba, no la app | — |
 | Pase en teléfono: al pasar de paciente con el botón regresaba un instante al anterior (no era un dato viejo) | Base | 26-dic-2026 | PR 282, con que un doble toque en «Visto» no marque a dos pacientes (decidido por el PM); lo revisa Piso (2026-12-26-68) | Base |
+| 2026-12-26-70 · «es inaceptable el tiempo que están tardando»: en cada PR solo las pruebas rápidas; las lentas, sobre `develop` | Rendimiento | 26-dic-2026 | Prepara el PR sin unirlo; falta el sí de Ángel al cambio de regla | Ángel |
 | 2026-12-26-66 · Sin red, la app pasa a «Sin conexión» y se pierde la hoja abierta. Visto por Piso, sin confirmar | Base | 26-dic-2026 | Mandado, después del pase que no se actualiza | Base |
 | 2026-12-26-62 · 267: tocar otro módulo no respondía mientras la pantalla recibía lo de otra persona | Base | 26-dic-2026 | Arreglado; lo sube al unirse el 278 y lo revisa Rendimiento | Base |
 | 2026-12-26-63 · Tres pruebas de Quirófano que fallan a ratos | Quirófano | 26-dic-2026 | Mandado; van en Ajustes | Quirófano |
@@ -113,6 +114,7 @@ Las preguntas sin prisa de cada módulo están en su relevo, en `docs/estado/mod
 
 | Qué | De quién | Desde |
 |---|---|---|
+| Si un cambio entra a `develop` con las pruebas rápidas y la revisión, y las lentas corren después, sobre `develop`. `main` sigue exigiendo todo en verde. Hoy, 22 de 38 corridas de PR salieron en rojo al primer intento, y cada una tarda de 35 a 90 minutos. Se recomienda que sí. Preguntado | PM y Rendimiento | 26-dic-2026 |
 | Egreso por accidente de un paciente programado. Ya decidido: todo egreso cancela su cirugía. Falta: cómo se protege el error. Se recomienda que al egresar se vea qué cirugía se cancela; que su lugar y su material queden apartados hasta el siguiente corte de las 07:00, con la cirugía a la vista como «Egresó» en la mesa; que deshacer el egreso la regrese igual; y que quien programa pueda liberar el lugar antes con un toque. Preguntado. Se reparte a Piso, Quirófano y Material cuando conteste | Quirófano | 26-dic-2026 |
 | Si la entrega de guardia enseña las dos cirugías de un paciente operado dos veces en la misma guardia. Hoy solo la última. Se recomienda que sí. Preguntado | Piso | 26-dic-2026 |
 | Si la entrega de guardia incluye a un operado que nunca se interna («Cómo va la guardia» sí lo cuenta), y si la siguiente avisa de una cirugía que entró antes de las 07:00 y se cerró después, que hoy nadie ve. Se recomienda sí en las dos. Falta preguntarle | Piso | 26-dic-2026 |
