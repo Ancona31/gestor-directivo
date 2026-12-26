@@ -71,7 +71,7 @@ Reparto confirmado por el Project Manager el 24-dic. `P` = `src/app/(personal)`,
 ## Qué usa de otros módulos y qué usan de él
 - **Usa:** la sesión y `app.contexto_acceso()` de Acceso. **Lo usan todos:** separación, en vivo, bitácora, errores y, cuando exista, la protección de guardados.
 
-## RELEVO 26-dic-2026, 23:20 UTC
+## RELEVO 26-dic-2026, 23:30 UTC
 - **Regla de Ángel:** para unir bastan `cambios`, `guardas`, `verificar` y, con SQL, `base-de-datos` en verde, más la revisión. Las grandes corren de noche: no esperarlas; las de navegador de lo tocado, en local.
 - **Unidos:** 250, 282, 284, 288, 290 (1367), 291 (1366), 293, 295 (1385), 281 (1386), 296, 297 (1387), 298, 301 (1388), 260 (1391 y 1392) y los de antes. A los cuatro módulos ya se les avisó de `useZona`.
 - **Orden del PM:** 88, 89, 260 y 66. No pedir cuentas ni secretos. Una falla ajena se le avisa antes de corregirla. Los números de migración los da el PM al ir a unir.
@@ -80,7 +80,8 @@ Reparto confirmado por el Project Manager el 24-dic. `P` = `src/app/(personal)`,
 - **89:** un ayudante (carpeta `direccion`, rama `base/direccion-sin-recargar`, sobre el 267) comprueba en cada pantalla la recarga entera por `history.replaceState(null, …)` y la corrige con una sola pieza. PR después del 267. Falta avisar a los dueños de lo que toque; revisa Rendimiento. Sigue en marcha; su cuerpo queda en `cuerpo89.md`. Dueñas a avisar: personas, Acceso; quirófano, Quirófano; proveedor, Material. Desde el 66 se sabe que mesa, Mi servicio, personas y proveedor le dan a Next una dirección cambiada por su cuenta: probar juntos el 66 y el 89.
 - **267** (976ae9b6 = ea93b026 más `develop`; la revisión de ea93b026 vale): subido; suma que el toque que cae justo cuando entra alguien a la lista del pase no se pierda (`useLugarEnLista`). Lo comprueba Rendimiento: no cambiarle el sha salvo que choque. Rápidas en verde.
 - **260:** unido. Todo PR con SQL trae `develop` y corre la 1486 y la 1487. El 304 de Acceso esperaba a este.
-- **Fase 3:** plan en el PR 308 (rama `base/plan-fase-3`), solo texto; lo revisa Rendimiento. No se construye hasta que lo acepte y cierren las fases 1 y 2. El PM le pregunta a Ángel si al quitar un acceso se cierra la pantalla, y qué plan de Supabase hay. Decidido: el enlace público puede tardar 20 s.
+- **Fase 3:** plan en el PR 308 (124d736b, rama `base/plan-fase-3`), solo texto, ya con los cambios de Rendimiento. Cuando Rendimiento los vea bien puestos, mandar el sha al PM. No se construye hasta que cierren las fases 1 y 2; avisar la fecha a Rendimiento, que cambia `gentio.mjs` antes del PR 4. Los PR 5, 6 y 7 se avisan antes a Piso y Quirófano. El PM le pregunta a Ángel si al quitar un acceso se cierra la pantalla. Decidido: el enlace público puede tardar 20 s. La nube de pruebas es de pago, tamaño Micro.
+- **Menores del 260:** PR chico después del 88, el 66 y el 89; el número se pide al PM. La lista la tiene Rendimiento, por mensaje, y está en `menores260.md` de la carpeta temporal.
 - **Por venir:** el PM pidió revisar un PR reservado de Acceso (pedido 110, 1399) cuando mande el sha; en GitHub, solo la regla.
 - **66** (carpeta `sinred`, rama `base/sin-red-no-pierde`, 8d338d08, en origin y sin PR): terminado y revisado; lo revisa Acceso. Cuando se una el 267: traer `develop`, repetir `sin-red-no-pierde` y abrir el PR con `cuerpo66.md`. Decisión para Ángel: si la sesión sí se bloqueó, se pide el PIN y lo escrito se pierde, como hoy.
 - **293, de Rendimiento:** unido. Falta ver la primera corrida completa de la noche.
