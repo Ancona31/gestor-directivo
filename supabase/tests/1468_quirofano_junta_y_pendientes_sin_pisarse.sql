@@ -1,6 +1,6 @@
 -- 1468 · Juntas de la semana y cirugías pendientes de la colegiada sin pisarse, con dos hospitales
 -- (lib/quirofano_dos_personas.sql). Datos distintos se guardan los dos; el mismo choca y dice qué hay y quién; «Deshacer»
--- solo deshace lo propio; apagado o sin lo visto, como antes; la vecina no las encuentra; quien modera sin ser jefe, igual.
+-- solo deshace lo propio; apagado o sin lo visto, como antes; la vecina no las encuentra; quien modera sin ser jefe, la misma regla.
 begin;
 \ir lib/quirofano_dos_personas.sql
 
@@ -239,29 +239,39 @@ begin
 end $$;
 reset role;
 
--- 7. Dora modera con su cuenta, sin ser jefa ni suplente: guarda igual que antes, apagado y encendido.
+-- 7. Dora modera con su cuenta, sin ser jefa ni suplente: apagado, como antes; encendido, la misma regla (1339).
 \ir lib/quirofano_dora.sql
-create function pg_temp.guarda_dora(n integer) returns void language plpgsql as $$
+create function pg_temp.guarda_dora() returns void language plpgsql as $$
 declare
   h constant timestamptz := pg_temp.hora();
   a uuid;
 begin
   perform pg_temp.soy('dora');
-  perform app.fn_guardar_junta(pg_temp.t('junta-a'), jsonb_build_object('hora', '09:0' || n), null, '{"hora": "07:00"}', pg_temp.k('dora-j' || n));
-  perform app.fn_mover_junta(pg_temp.k('ciclo-a'), h + interval '5 minutes', null, '{"junta_en": "2026-01-01T00:00:00Z"}', pg_temp.k('dora-m' || n));
-  a := app.fn_guardar_junta(null, '{}', null, null, pg_temp.k('dora-n' || n));
-  perform app.fn_quitar_junta(a, null, '{"junta": null}', pg_temp.k('dora-q' || n));
+  perform app.fn_guardar_junta(pg_temp.t('junta-a'), '{"hora": "09:01"}', null, '{"hora": "07:00"}', pg_temp.k('dora-j'));
+  perform app.fn_mover_junta(pg_temp.k('ciclo-a'), h + interval '5 minutes', null, '{"junta_en": "2026-01-01T00:00:00Z"}', pg_temp.k('dora-m'));
+  a := app.fn_guardar_junta(null, '{}', null, null, pg_temp.k('dora-n'));
+  perform app.fn_quitar_junta(a, null, '{"junta": null}', pg_temp.k('dora-q'));
   assert (app.fn_pausar_colegiada(true) ->> 'pausada')::boolean and not (app.fn_pausar_colegiada(false) ->> 'pausada')::boolean;
-  assert pg_temp.junta() like '%|09:0' || n || '|%' and pg_temp.hora() = h + interval '5 minutes', pg_temp.junta();
+  assert pg_temp.junta() like '%|09:01|%' and pg_temp.hora() = h + interval '5 minutes', pg_temp.junta();
 end $$;
-grant execute on function pg_temp.guarda_dora(integer) to public;
+grant execute on all functions in schema pg_temp to public;
 select app.proteger_guardados(pg_temp.k('sa'), 'quirofano', false);
 set local role authenticated;
-select pg_temp.guarda_dora(1);
+select pg_temp.guarda_dora();
 reset role;
 select app.proteger_guardados(pg_temp.k('sa'), 'quirofano', true);
 set local role authenticated;
-select pg_temp.guarda_dora(2);
+do $$
+begin
+  perform pg_temp.soy('ana');
+  assert pg_temp.choque(format('select app.fn_guardar_junta(%L, ''{"hora": "08:00"}'', null, ''{"hora": "10:00"}'')', pg_temp.t('junta-a')))
+         = 'hora|09:01|Dora';
+  perform pg_temp.soy('dora');
+  assert pg_temp.choque(format('select app.fn_mover_junta(%L, %L, null, ''{"junta_en": "2026-01-01T00:00:00Z"}'')', pg_temp.k('ciclo-a'),
+           pg_temp.hora() + interval '1 hour')) like 'junta_en|%|Dora';
+  perform app.fn_guardar_junta(pg_temp.t('junta-a'), '{"hora": "08:00"}', null, '{"hora": "09:01"}', pg_temp.k('dora-j2'));
+  assert pg_temp.junta() like '%|08:00|%', pg_temp.junta();
+end $$;
 reset role;
 
 rollback;

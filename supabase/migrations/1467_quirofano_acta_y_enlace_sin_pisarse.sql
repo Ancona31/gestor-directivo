@@ -51,7 +51,7 @@ declare
   v_visto jsonb := app.colegiada_foto_del_visto(p_visto);
   v_repetido jsonb;
 begin
-  v_repetido := app.quirofano_repetido(p_clave, 'poner_foto_acta', jsonb_build_array(p_acta, p_archivo));
+  v_repetido := app.guardado_repetido(p_clave, 'poner_foto_acta', jsonb_build_array(p_acta, p_archivo));
   if v_repetido is not null then
     return v_repetido || jsonb_build_object('por', (q.m).nombre_completo);
   end if;
@@ -63,14 +63,14 @@ begin
     raise exception 'La foto no se subió' using errcode = 'P0002';
   end if;
   -- La misma foto otra vez no choca con ella misma.
-  if v_visto is not null and app.quirofano_protegido() and (q.a).foto_archivo_id is distinct from f.id then
+  if v_visto is not null and app.guardados_protegidos('quirofano') and (q.a).foto_archivo_id is distinct from f.id then
     perform app.revisar_guardado('quirofano', 'public.colegiada_actas', (q.a).id, v_visto,
       jsonb_build_object('foto', app.colegiada_foto_vista(q.a)), jsonb_build_object('foto', jsonb_build_object('archivo', f.id)),
       '{"foto": ["foto_archivo_id"]}');
   end if;
   update public.colegiada_actas set foto_archivo_id = f.id, foto_subida_por = (q.m).id, foto_subida_en = now()
    where id = (q.a).id and unidad_id = (q.a).unidad_id;
-  perform app.quirofano_listo(p_clave, jsonb_build_object('subida_en', now()));
+  perform app.guardado_listo(p_clave, jsonb_build_object('subida_en', now()));
   return jsonb_build_object('subida_en', now(), 'por', (q.m).nombre_completo);
 end $$;
 revoke all on function app.fn_poner_foto_acta(uuid, uuid, jsonb, uuid) from public, anon, service_role;
@@ -84,17 +84,17 @@ declare
   q record := app.colegiada_acta_del_moderador(p_acta);
   v_visto jsonb := app.colegiada_foto_del_visto(p_visto);
 begin
-  if app.quirofano_repetido(p_clave, 'quitar_foto_acta', to_jsonb(p_acta)) is not null then
+  if app.guardado_repetido(p_clave, 'quitar_foto_acta', to_jsonb(p_acta)) is not null then
     return;
   end if;
-  if v_visto is not null and app.quirofano_protegido() then
+  if v_visto is not null and app.guardados_protegidos('quirofano') then
     perform app.revisar_guardado('quirofano', 'public.colegiada_actas', (q.a).id, v_visto,
       jsonb_build_object('foto', app.colegiada_foto_vista(q.a)), '{"foto": null}', '{"foto": ["foto_archivo_id"]}');
   end if;
   -- El archivo se queda (nada se borra); solo deja de ser la foto del acta.
   update public.colegiada_actas set foto_archivo_id = null, foto_subida_por = null, foto_subida_en = null
    where id = (q.a).id and unidad_id = (q.a).unidad_id and foto_archivo_id is not null;
-  perform app.quirofano_listo(p_clave, '{}');
+  perform app.guardado_listo(p_clave, '{}');
 end $$;
 revoke all on function app.fn_quitar_foto_acta(uuid, jsonb, uuid) from public, anon, service_role;
 grant execute on function app.fn_quitar_foto_acta(uuid, jsonb, uuid) to authenticated;
@@ -126,14 +126,14 @@ begin
   if c.id is null then
     raise exception 'Esa colegiada no existe' using errcode = 'P0002';
   end if;
-  if app.quirofano_repetido(p_clave, 'enlace_publico', jsonb_build_array(p_accion, p_ciclo)) is not null then
+  if app.guardado_repetido(p_clave, 'enlace_publico', jsonb_build_array(p_accion, p_ciclo)) is not null then
     return app.colegiada_enlace_json(m.unidad_id, c);
   end if;
   select e.id into v_vigente from privado.colegiada_enlaces e
    where e.unidad_id = m.unidad_id and e.ciclo_id = c.id and e.apagado_en is null
      for update;
   -- Cambiar o apagar es solo para el enlace que la persona tenía a la vista.
-  if p_accion in ('cambiar', 'apagar') and p_visto is not null and app.quirofano_protegido() then
+  if p_accion in ('cambiar', 'apagar') and p_visto is not null and app.guardados_protegidos('quirofano') then
     select e.id into v_ahora from privado.colegiada_enlaces e where e.id = v_vigente and e.caduca_en > now();
     if v_ahora::text is distinct from p_visto ->> 'enlace' and not (p_accion = 'apagar' and v_ahora is null) then
       select * into u from privado.colegiada_enlaces e
@@ -171,7 +171,7 @@ begin
                                            creado_por, caduca_en)
     values (p_id, m.unidad_id, c.servicio_id, c.id, p_hash, p_version, m.id, app.colegiada_enlace_caduca(c));
   end if;
-  perform app.quirofano_listo(p_clave, '{}');
+  perform app.guardado_listo(p_clave, '{}');
   return app.colegiada_enlace_json(m.unidad_id, c);
 end $$;
 revoke all on function app.fn_enlace_publico(text, uuid, uuid, bytea, integer, jsonb, uuid) from public, anon, service_role;

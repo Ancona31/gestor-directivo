@@ -25,7 +25,7 @@ declare
   k public.colegiada_compromisos;
   c public.colegiada_ciclos;
   v_ahora public.colegiada_ciclos;
-  v_protegido boolean := p_visto is not null and app.quirofano_protegido();
+  v_protegido boolean := p_visto is not null and app.guardados_protegidos('quirofano');
   v_repetido jsonb;
 begin
   perform app.colegiada_exigir(v_unidad);
@@ -35,7 +35,7 @@ begin
   if p_visto is not null and (jsonb_typeof(p_visto) <> 'object' or p_visto - '{estado}'::text[] <> '{}') then
     raise exception 'Revisa los datos' using errcode = '22023', hint = 'visto';
   end if;
-  v_repetido := app.quirofano_repetido(p_clave, 'revisar_compromiso', jsonb_build_array(p_compromiso, p_estado));
+  v_repetido := app.guardado_repetido(p_clave, 'revisar_compromiso', jsonb_build_array(p_compromiso, p_estado));
   if v_repetido is not null then
     return v_repetido;
   end if;
@@ -54,7 +54,7 @@ begin
   end if;
   if v_protegido and app.revisar_guardado('quirofano', 'public.colegiada_compromisos', k.id, p_visto,
        jsonb_build_object('estado', k.estado), jsonb_build_object('estado', p_estado)) = 'igual' then
-    return app.quirofano_listo(p_clave, jsonb_build_object('id', k.id, 'version', k.version, 'estado', k.estado));
+    return app.guardado_listo(p_clave, jsonb_build_object('id', k.id, 'version', k.version, 'estado', k.estado));
   end if;
   update public.colegiada_compromisos
      set estado = p_estado,
@@ -63,7 +63,7 @@ begin
          revisado_en = case when p_estado = 'pendiente' then null else now() end
    where id = k.id and unidad_id = v_unidad
   returning * into k;
-  return app.quirofano_listo(p_clave, jsonb_build_object('id', k.id, 'version', k.version, 'estado', k.estado));
+  return app.guardado_listo(p_clave, jsonb_build_object('id', k.id, 'version', k.version, 'estado', k.estado));
 end $$;
 revoke all on function app.fn_revisar_compromiso(uuid, text, integer, jsonb, uuid) from public, anon, service_role;
 grant execute on function app.fn_revisar_compromiso(uuid, text, integer, jsonb, uuid) to authenticated;
@@ -82,7 +82,7 @@ declare
   c public.colegiada_ciclos;
   p public.programaciones_quirofano;
   v_datos constant text[] := '{responsable_personal_id,responsable_servicio_hospital_id,texto,para_fecha,programacion_id}';
-  v_protegido boolean := p_compromiso is not null and p_visto is not null and app.quirofano_protegido();
+  v_protegido boolean := p_compromiso is not null and p_visto is not null and app.guardados_protegidos('quirofano');
   v_ahora jsonb;
   v_repetido jsonb;
 begin
@@ -106,7 +106,7 @@ begin
     end;
     k.ciclo_id := c.id;
   else
-    v_repetido := app.quirofano_repetido(p_clave, 'guardar_compromiso', jsonb_build_array(p_compromiso, p_datos));
+    v_repetido := app.guardado_repetido(p_clave, 'guardar_compromiso', jsonb_build_array(p_compromiso, p_datos));
     if v_repetido is not null then
       return v_repetido || '{"repetido": true}';
     end if;
@@ -166,7 +166,7 @@ begin
   if v_protegido and app.revisar_guardado('quirofano', 'public.colegiada_compromisos', k.id, p_visto, v_ahora,
        (select coalesce(jsonb_object_agg(x.key, x.value), '{}') from jsonb_each(to_jsonb(k)) x
          where x.key = any (v_datos) and p_datos ? x.key)) = 'igual' then
-    return app.quirofano_listo(p_clave, jsonb_build_object('id', k.id, 'version', k.version, 'repetido', false));
+    return app.guardado_listo(p_clave, jsonb_build_object('id', k.id, 'version', k.version, 'repetido', false));
   end if;
   update public.colegiada_compromisos
      set responsable_personal_id = k.responsable_personal_id,
@@ -174,7 +174,7 @@ begin
          texto = k.texto, para_fecha = k.para_fecha, programacion_id = k.programacion_id
    where id = k.id and unidad_id = v_unidad
   returning * into k;
-  return app.quirofano_listo(p_clave, jsonb_build_object('id', k.id, 'version', k.version, 'repetido', false));
+  return app.guardado_listo(p_clave, jsonb_build_object('id', k.id, 'version', k.version, 'repetido', false));
 end $$;
 revoke all on function app.fn_guardar_compromiso(uuid, jsonb, integer, uuid, jsonb) from public, anon, service_role;
 grant execute on function app.fn_guardar_compromiso(uuid, jsonb, integer, uuid, jsonb) to authenticated;
@@ -193,7 +193,7 @@ declare
   v_prog uuid;
   v_resp uuid;
   r jsonb;
-  v_protegido boolean := p_compromiso is not null and p_visto is not null and app.quirofano_protegido();
+  v_protegido boolean := p_compromiso is not null and p_visto is not null and app.guardados_protegidos('quirofano');
   v_repetido jsonb;
 begin
   if p_datos is null or jsonb_typeof(p_datos) <> 'object' then
@@ -203,7 +203,7 @@ begin
     raise exception 'Revisa los datos' using errcode = '22023', hint = 'visto';
   end if;
   if p_compromiso is not null then
-    v_repetido := app.quirofano_repetido(p_clave, 'mesa_guardar_compromiso', jsonb_build_array(p_compromiso, p_datos));
+    v_repetido := app.guardado_repetido(p_clave, 'mesa_guardar_compromiso', jsonb_build_array(p_compromiso, p_datos));
     if v_repetido is not null then
       return v_repetido || '{"repetido": true}';
     end if;
@@ -242,7 +242,7 @@ begin
     r := r || jsonb_build_object('version', k.version);
   end if;
   if p_compromiso is not null then
-    r := app.quirofano_listo(p_clave, r);
+    r := app.guardado_listo(p_clave, r);
   end if;
   return r;
 end $$;
@@ -258,13 +258,13 @@ declare
   m public.personal := app.exigir_moderador();
   v_unidad uuid := m.unidad_id;
   k public.colegiada_compromisos;
-  v_protegido boolean := p_visto is not null and app.quirofano_protegido();
+  v_protegido boolean := p_visto is not null and app.guardados_protegidos('quirofano');
 begin
   perform app.colegiada_exigir(v_unidad);
   if p_visto is not null and (jsonb_typeof(p_visto) <> 'object' or p_visto - '{compromiso}'::text[] <> '{}') then
     raise exception 'Revisa los datos' using errcode = '22023', hint = 'visto';
   end if;
-  if app.quirofano_repetido(p_clave, 'anular_compromiso', to_jsonb(p_compromiso)) is not null then
+  if app.guardado_repetido(p_clave, 'anular_compromiso', to_jsonb(p_compromiso)) is not null then
     return;
   end if;
   k := app.colegiada_compromiso_tomar(v_unidad, p_compromiso, case when not v_protegido then p_version end);
@@ -281,7 +281,7 @@ begin
   end if;
   update public.colegiada_compromisos set anulado_en = now(), anulado_por = m.id
    where id = k.id and unidad_id = v_unidad;
-  perform app.quirofano_listo(p_clave, '{}');
+  perform app.guardado_listo(p_clave, '{}');
 end $$;
 revoke all on function app.fn_anular_compromiso(uuid, integer, jsonb, uuid) from public, anon, service_role;
 grant execute on function app.fn_anular_compromiso(uuid, integer, jsonb, uuid) to authenticated;

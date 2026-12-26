@@ -1,6 +1,6 @@
 -- 1470 · Personas de la colegiada sin pisarse, con dos hospitales (lib/quirofano_dos_personas.sql). El mismo dato choca y
 -- dice qué hay y quién, aunque viva en dos tablas; lo distinto se queda de los dos; si uno choca no se guarda ninguno;
--- apagado o sin lo visto, como antes; la vecina no la encuentra; quien modera sin ser jefe guarda como antes.
+-- apagado o sin lo visto, como antes; la vecina no la encuentra; quien modera sin ser jefe, la misma regla.
 begin;
 \ir lib/quirofano_dos_personas.sql
 
@@ -90,23 +90,33 @@ begin
 end $$;
 reset role;
 
--- Dora modera con su cuenta, sin ser jefa ni suplente: guarda igual que antes, apagado y encendido.
+-- Dora modera con su cuenta, sin ser jefa ni suplente: apagado, como antes; encendido, la misma regla (1339).
 \ir lib/quirofano_dora.sql
-create function pg_temp.guarda_dora(n text) returns void language plpgsql as $$
+create function pg_temp.guarda_dora() returns void language plpgsql as $$
 begin
   perform pg_temp.soy('dora');
-  perform app.fn_guardar_persona_colegiada(pg_temp.k('per-a'), jsonb_build_object('nombre', 'De Dora ' || n, 'cargo', n), null,
-    '{"nombre": "x", "cargo": "x"}', pg_temp.k('dora-p' || n));
-  assert pg_temp.p() like format('De Dora %s|%%|%s|%%', n, n), pg_temp.p();
+  perform app.fn_guardar_persona_colegiada(pg_temp.k('per-a'), '{"nombre": "De Dora", "cargo": "Uno"}', null,
+    '{"nombre": "x", "cargo": "x"}', pg_temp.k('dora-p'));
+  assert pg_temp.p() like 'De Dora|%|Uno|%', pg_temp.p();
 end $$;
-grant execute on function pg_temp.guarda_dora(text) to public;
+grant execute on all functions in schema pg_temp to public;
 select app.proteger_guardados(pg_temp.k('sa'), 'quirofano', false);
 set local role authenticated;
-select pg_temp.guarda_dora('uno');
+select pg_temp.guarda_dora();
 reset role;
 select app.proteger_guardados(pg_temp.k('sa'), 'quirofano', true);
 set local role authenticated;
-select pg_temp.guarda_dora('dos');
+do $$
+declare
+  q constant text := format('select app.fn_guardar_persona_colegiada(%L, %%L, null, %%L)', pg_temp.k('per-a'));
+begin
+  perform pg_temp.soy('ana');
+  assert pg_temp.choque(format(q, '{"nombre": "De Ana"}', '{"nombre": "Último Nombre"}')) = 'nombre|De Dora|Dora';
+  perform pg_temp.soy('dora');
+  assert pg_temp.choque(format(q, '{"cargo": "Dos"}', '{"cargo": "Última"}')) = 'cargo|Uno|Dora';
+  execute format(q, '{"cargo": "Dos"}', '{"cargo": "Uno"}');
+  assert pg_temp.p() like 'De Dora|%|Dos|%', pg_temp.p();
+end $$;
 reset role;
 
 rollback;

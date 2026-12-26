@@ -1,6 +1,6 @@
 -- 1466 · Compromisos de la junta sin pisarse, con dos hospitales (lib/quirofano_dos_personas.sql). El mismo dato choca y
 -- dice qué hay y quién; «poner lo mío» entra; repetir la clave no guarda otra vez; apagado o sin lo visto, como antes; la
--- vecina no lo encuentra y el aviso no le dice nada; quien modera sin ser jefe guarda como antes.
+-- vecina no lo encuentra y el aviso no le dice nada; quien modera sin ser jefe, la misma regla.
 begin;
 \ir lib/quirofano_dos_personas.sql
 
@@ -125,26 +125,34 @@ begin
 end $$;
 reset role;
 
--- 5. Dora modera con su cuenta, sin ser jefa ni suplente: guarda igual que antes, apagado y encendido.
+-- 5. Dora modera con su cuenta, sin ser jefa ni suplente: apagado, como antes; encendido, la misma regla (1339).
 \ir lib/quirofano_dora.sql
-create function pg_temp.guarda_dora(n text) returns void language plpgsql as $$
+create function pg_temp.guarda_dora() returns void language plpgsql as $$
 begin
   perform pg_temp.soy('dora');
-  perform app.fn_revisar_compromiso(pg_temp.k('k1a'), 'no_cumplido', null, '{"estado": "pendiente"}', pg_temp.k('dora-r' || n));
-  perform app.fn_mesa_guardar_compromiso(pg_temp.k('k4a'), jsonb_build_object('texto', 'De Dora ' || n), null, pg_temp.k('dora-g' || n),
-    '{"texto": "otro"}');
-  assert pg_temp.kk('k1a') = 'Sangre disponible|1|no_cumplido|Dora' and pg_temp.kk('k4a') = format('De Dora %s|1|pendiente', n), pg_temp.kk('k4a');
-  perform app.fn_revisar_compromiso(pg_temp.k('k1a'), 'pendiente', null, '{"estado": "cumplido"}');
+  perform app.fn_revisar_compromiso(pg_temp.k('k1a'), 'no_cumplido', null, '{"estado": "pendiente"}', pg_temp.k('dora-r'));
+  perform app.fn_mesa_guardar_compromiso(pg_temp.k('k4a'), '{"texto": "De Dora"}', null, pg_temp.k('dora-g'), '{"texto": "otro"}');
+  assert pg_temp.kk('k1a') = 'Sangre disponible|1|no_cumplido|Dora' and pg_temp.kk('k4a') = 'De Dora|1|pendiente', pg_temp.kk('k4a');
 end $$;
-grant execute on function pg_temp.guarda_dora(text) to public;
+grant execute on all functions in schema pg_temp to public;
 select app.proteger_guardados(pg_temp.k('sa'), 'quirofano', false);
 set local role authenticated;
-select pg_temp.guarda_dora('1');
+select pg_temp.guarda_dora();
 reset role;
 select app.proteger_guardados(pg_temp.k('sa'), 'quirofano', true);
 set local role authenticated;
-select pg_temp.guarda_dora('2');
-select app.fn_anular_compromiso(pg_temp.k('k4a'), null, '{"compromiso": null}', pg_temp.k('dora-q'));
+do $$
+begin
+  perform pg_temp.soy('ana');
+  assert pg_temp.choque(format('select app.fn_revisar_compromiso(%L, ''cumplido'', null, ''{"estado": "pendiente"}'')', pg_temp.k('k1a')))
+         = 'estado|no_cumplido|Dora';
+  perform pg_temp.soy('dora');
+  assert pg_temp.choque(format('select app.fn_mesa_guardar_compromiso(%L, ''{"texto": "Otra"}'', null, null, ''{"texto": "Sangre disponible"}'')', pg_temp.k('k4a')))
+         = 'texto|De Dora|Dora';
+  perform app.fn_mesa_guardar_compromiso(pg_temp.k('k4a'), '{"texto": "Dos"}', null, pg_temp.k('dora-g2'), '{"texto": "De Dora"}');
+  perform app.fn_mesa_guardar_compromiso(pg_temp.k('k4a'), '{"texto": "Dos"}', null, pg_temp.k('dora-g2'), '{"texto": "De Dora"}');
+  assert pg_temp.kk('k4a') = 'Dos|1|pendiente', pg_temp.kk('k4a');
+end $$;
 reset role;
 
 rollback;

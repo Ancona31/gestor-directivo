@@ -46,7 +46,7 @@ declare
   v_cargo text;
   v_envio text;
   v_acceso jsonb;
-  v_protegido boolean := p_visto is not null and app.quirofano_protegido();
+  v_protegido boolean := p_visto is not null and app.guardados_protegidos('quirofano');
   v_ahora jsonb;
   v_nuevo jsonb;
 begin
@@ -64,7 +64,7 @@ begin
   -- Dos guardados de la misma persona a la vez se forman en fila.
   perform pg_advisory_xact_lock(hashtextextended('colegiada_persona:' || ctx.unidad::text || ':' || p_personal::text, 0));
   -- Repetido por mala señal: no cambia nada y contesta cómo está.
-  if app.quirofano_repetido(p_clave, 'guardar_persona_colegiada', jsonb_build_array(p_personal, d)) is not null then
+  if app.guardado_repetido(p_clave, 'guardar_persona_colegiada', jsonb_build_array(p_personal, d)) is not null then
     d := '{}';
     v_protegido := false;
     p_version := null;
@@ -168,7 +168,7 @@ begin
            is distinct from (v_cargo, h.id, v_correo, v_tg, v_envio, null::timestamptz);
   end if;
 
-  perform app.quirofano_listo(p_clave, '{}');
+  perform app.guardado_listo(p_clave, '{}');
   if q.papel <> 'moderador' then
     select jsonb_build_object('estado', a.estado, 'tiene_pin', a.tiene_pin, 'codigo_tipo', a.codigo_tipo,
                               'codigo_vence_en', a.codigo_vence_en, 'ultimo_ingreso', a.ultimo_ingreso,

@@ -1,6 +1,6 @@
 -- 1467 · Foto del acta y enlace de la semana sin pisarse, con dos hospitales (lib/quirofano_dos_personas.sql). Quitar o
 -- reemplazar la foto, y cambiar o apagar el enlace, solo afecta a lo que se tenía a la vista; si ya es otro, se dice
--- quién y cuándo. Apagado o sin lo visto, como antes; la vecina no lo encuentra; quien modera sin ser jefe, como antes.
+-- quién y cuándo. Apagado o sin lo visto, como antes; la vecina no lo encuentra; quien modera sin ser jefe, la misma regla.
 begin;
 \ir lib/quirofano_dos_personas.sql
 
@@ -160,27 +160,36 @@ begin
 end $$;
 reset role;
 
--- 4. Dora modera con su cuenta, sin ser jefa ni suplente: guarda igual que antes, apagado y encendido.
+-- 4. Dora modera con su cuenta, sin ser jefa ni suplente: apagado, como antes; encendido, la misma regla (1339).
 \ir lib/quirofano_dora.sql
-create function pg_temp.guarda_dora(n text) returns void language plpgsql as $$
+create function pg_temp.guarda_dora() returns void language plpgsql as $$
 declare
   a constant text := pg_temp.enlace();
 begin
   perform pg_temp.soy('dora');
-  perform app.fn_poner_foto_acta(pg_temp.k('acta-a'), pg_temp.k('f4a'), '{"foto": null}', pg_temp.k('dora-f' || n));
-  assert pg_temp.foto() = '4|Dora', pg_temp.foto();
-  perform app.fn_quitar_foto_acta(pg_temp.k('acta-a'), '{"foto": null}', pg_temp.k('dora-q' || n));
-  execute pg_temp.e('cambiar', 'apagado', 'dora-e' || n);
-  assert pg_temp.foto() = '' and pg_temp.enlace() is distinct from a, n;
+  perform app.fn_quitar_foto_acta(pg_temp.k('acta-a'), '{"foto": null}', pg_temp.k('dora-q'));
+  perform app.fn_poner_foto_acta(pg_temp.k('acta-a'), pg_temp.k('f4a'), '{"foto": null}', pg_temp.k('dora-f'));
+  execute pg_temp.e('cambiar', 'apagado', 'dora-e');
+  assert pg_temp.foto() = '4|Dora' and pg_temp.enlace() is distinct from a, pg_temp.foto();
 end $$;
-grant execute on function pg_temp.guarda_dora(text) to public;
+grant execute on all functions in schema pg_temp to public;
 select app.proteger_guardados(pg_temp.k('sa'), 'quirofano', false);
 set local role authenticated;
-select pg_temp.guarda_dora('1');
+select pg_temp.guarda_dora();
 reset role;
 select app.proteger_guardados(pg_temp.k('sa'), 'quirofano', true);
 set local role authenticated;
-select pg_temp.guarda_dora('2');
+do $$
+begin
+  perform pg_temp.soy('ana');
+  assert pg_temp.choque(format('select app.fn_poner_foto_acta(%L, %L, ''{"foto": null}'')', pg_temp.k('acta-a'), pg_temp.k('f1a'))) like 'foto|%|Dora';
+  assert pg_temp.choque(pg_temp.e('apagar', 'e0000000-0000-4000-8000-000000000000')) = 'enlace|' || pg_temp.enlace() || '|Dora';
+  perform pg_temp.soy('dora');
+  assert pg_temp.choque(pg_temp.e('cambiar', 'apagado')) like 'enlace|%|Dora';
+  execute pg_temp.e('apagar', pg_temp.enlace());
+  perform app.fn_quitar_foto_acta(pg_temp.k('acta-a'), pg_temp.vista());
+  assert pg_temp.foto() = '' and pg_temp.enlace() is null, pg_temp.foto();
+end $$;
 reset role;
 
 rollback;
