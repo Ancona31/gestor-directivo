@@ -57,7 +57,7 @@ Vale para todas las sesiones, las de hoy y las que se creen. Lo pidió el dueño
 - **Lo pesado lo hacen ayudantes:** construir, buscar, probar y leer archivos largos. A la sesión le regresa un resumen de 15 renglones o menos. La sesión reparte, decide y comprueba.
 - **Se guarda sobre la marcha:** lo decidido y lo que falta se anota en el estado del módulo al momento, no cuando ya está llena.
 - **Los reportes son cortos.** Los registros largos se guardan en un archivo y se manda la ruta.
-- **Al PM se le escribe solo por tres motivos:** terminé, me detuve o necesito una decisión. Los avances («abrí el PR», «corren las pruebas») no se mandan. Terminado quiere decir con sus pruebas en verde.
+- **Al PM se le escribe solo por tres motivos:** terminé, me detuve o necesito una decisión. Los avances («abrí el PR», «corren las pruebas») no se mandan. Terminado quiere decir con sus pruebas rápidas en verde y, en tu máquina, las de navegador de lo que tocaste. Las largas corren de noche sobre `develop`: no se esperan.
 - **El PM no lee código, cambios de código ni maquetas, y no lanza ayudantes.** Lo investiga la sesión que cuida esa parte y le manda la conclusión. Un programa del repositorio se lo impide.
 - **Una sola sesión por módulo, la misma hasta terminar la aplicación.** Llenarse no es motivo para abrir otra ni para dejar de tomar pedidos.
 - **Cada sesión se limpia sola:** antes de llenarse guarda su relevo (formato en `FORMATOS.md`) en `docs/estado/modulos/`, la aplicación le resume la conversación, relee su índice, su estado y su pedido, y sigue. Su memoria es ese archivo, no su conversación.
