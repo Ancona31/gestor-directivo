@@ -35,8 +35,10 @@ begin
   if c.estancia_id is distinct from v_estancia then
     raise exception 'La cirugía cambió mientras tanto; vuelve a cargar' using errcode = 'PT409', hint = 'conflicto_version';
   end if;
+  -- Solo la de este internamiento, como la pantalla (app.cierre_de_cirugia, 1263): la de un ingreso retirado no cuenta.
   select * into s from public.salidas_operado x
-   where x.cirugia_id = c.id and x.servicio_id = v_servicio order by x.secuencia desc limit 1;
+   where x.cirugia_id = c.id and x.estancia_id = c.estancia_id and x.servicio_id = v_servicio
+   order by x.secuencia desc limit 1;
   if s.id is null then
     perform app.fn_salida_operado(c.estancia_id, p_salida, v_motivo, c.id);
     return jsonb_build_object('salida', p_salida, 'motivo', v_motivo, 'repetido', false, 'otra', null);

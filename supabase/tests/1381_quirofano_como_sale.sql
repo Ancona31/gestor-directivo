@@ -3,6 +3,7 @@
 -- 2. Repetir no duplica, y Piso puede marcar otra después, a propósito.
 -- 3. Puede quien puede con app.fn_salida_operado: ni más ni menos.
 -- 4. La vecina no la ve ni la toca. 5. Lo que no espera cómo sale se rechaza.
+-- 6. La salida de un ingreso retirado no cuenta: se dice la del internamiento de ahora.
 -- La protección de guardados está apagada (de fábrica): vale igual. La carrera de verdad: concurrencia_como_sale.sh.
 begin;
 create function pg_temp.u(n text) returns uuid language sql immutable as $$
@@ -83,11 +84,11 @@ begin
 
   perform pg_temp.como('d2');
   r := app.fn_como_sale(pg_temp.u('31'), 'alta');
-  assert (r ->> 'repetido')::boolean and r ->> 'salida' = 'alta' and r -> 'otra' = 'null', 'lo mismo: ' || r;
+  assert (r ->> 'repetido')::boolean and r ->> 'salida' = 'alta' and r -> 'otra' = 'null', 'lo mismo: ' || r::text;
   r := app.fn_como_sale(pg_temp.u('31'), 'prealta');
-  assert r ->> 'salida' = 'alta' and not (r ->> 'repetido')::boolean, 'dice lo que quedó: ' || r;
-  assert r #> '{otra,por}' = '{"nombre": "Ana Ficticia", "tipo": "medico_base", "grado": null, "tu": false}', 'de quién: ' || r;
-  assert (r #>> '{otra,en}')::timestamptz = now(), 'y cuándo: ' || r;
+  assert r ->> 'salida' = 'alta' and not (r ->> 'repetido')::boolean, 'dice lo que quedó: ' || r::text;
+  assert r #> '{otra,por}' = '{"nombre": "Ana Ficticia", "tipo": "medico_base", "grado": null, "tu": false}', 'de quién: ' || r::text;
+  assert (r #>> '{otra,en}')::timestamptz = now(), 'y cuándo: ' || r::text;
   assert pg_temp.quedo('31') = 'alta/-' and pg_temp.estancia('21') = 'listo_para_alta', 'la segunda no se guarda';
 
   -- En evolución, la razón cuenta; «Complicación» es la misma con o sin su detalle.
@@ -118,7 +119,7 @@ begin
   assert pg_temp.quedo('34') = 'en_evolucion/Se agravó, alta/-' and pg_temp.estancia('24') = 'listo_para_alta', 'Piso sí la cambia';
   perform pg_temp.como('d1');
   r := app.fn_como_sale(pg_temp.u('34'), 'en_evolucion', 'Se agravó');
-  assert r ->> 'salida' = 'alta' and r #>> '{otra,por,nombre}' = 'Beto Ficticio', 'vale la última: ' || r;
+  assert r ->> 'salida' = 'alta' and r #>> '{otra,por,nombre}' = 'Beto Ficticio', 'vale la última: ' || r::text;
 end $$;
 
 -- ── 3. Los mismos permisos ───────────────────────────────────────────────────────────────────
@@ -163,5 +164,26 @@ begin
   assert (app.fn_como_sale(pg_temp.u('31'), 'alta') ->> 'repetido')::boolean, 'egresado con ella ya dicha: listo, como antes';
   assert pg_temp.error_de(format('select app.fn_como_sale(%L, ''en_evolucion'')', pg_temp.u('36'))) like '22023: En evolución requiere motivo%', 'sin motivo';
   assert pg_temp.error_de(format('select app.fn_como_sale(%L, null)', pg_temp.u('36'))) like '22023:%', 'sin salida';
+end $$;
+
+-- ── 6. La de un ingreso retirado no cuenta ───────────────────────────────────────────────────
+reset role;
+insert into public.estancias (id, unidad_id, servicio_id, paciente_id, via_ingreso, diagnostico_texto, ingreso_en, edad_al_ingreso,
+                              clave_idempotencia, egreso_en, egreso_tipo, invalidada_en, invalidada_tipo, invalidada_por, invalidada_motivo)
+  values (pg_temp.u('51'), pg_temp.u('a1'), pg_temp.u('b1'), pg_temp.u('16'), 'urgencias', 'Fractura', now() - interval '3 days', 36,
+          gen_random_uuid(), now() - interval '1 hour', 'registro_invalido', now() - interval '1 hour', 'anulado', pg_temp.u('e1'), 'Se anuló el cierre');
+insert into public.salidas_operado (unidad_id, servicio_id, estancia_id, cirugia_id, salida, creado_por)
+  values (pg_temp.u('a1'), pg_temp.u('b1'), pg_temp.u('51'), pg_temp.u('36'), 'alta', pg_temp.u('c2'));
+set local role authenticated;
+do $$
+declare
+  r jsonb;
+begin
+  perform pg_temp.como('d1');
+  r := app.fn_como_sale(pg_temp.u('36'), 'prealta');
+  assert r = '{"salida": "prealta", "motivo": null, "repetido": false, "otra": null}', 'se guarda la de ahora: ' || r::text;
+  r := app.fn_como_sale(pg_temp.u('36'), 'prealta');
+  assert (r ->> 'repetido')::boolean, 'y repetir ya la encuentra: ' || r::text;
+  assert pg_temp.quedo('36') = 'alta/-, prealta/-' and pg_temp.estancia('26') = 'prealta', 'en el internamiento de ahora';
 end $$;
 rollback;
