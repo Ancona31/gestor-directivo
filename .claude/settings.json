@@ -2,7 +2,7 @@
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": "Read|Grep|Agent|Task|Edit|Write|NotebookEdit|Bash|Artifact|mcp__.*__(publish_files|publish_version|edit_version|create_from_type|list_sessions|read_artifact|read_shared_artifact|read_file)",
+        "matcher": "^(Read|Grep|Agent|Task|Edit|Write|NotebookEdit|Bash|Artifact|mcp__.*__(publish_files|publish_version|edit_version|create_from_type|list_sessions|read_artifact|read_shared_artifact|read_file))$",
         "hooks": [
           {
             "type": "command",

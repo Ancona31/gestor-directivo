@@ -240,7 +240,13 @@ try {
   else if (/__list_sessions$/.test(herramienta))
     reescribir("no abras la lista de sesiones; el id de cada una está en docs/mando/TABLERO.md.");
   else if (/__read_(artifact|shared_artifact|file)$/.test(herramienta)) detener(CONCLUSION);
-  else detener("no publicas páginas ni maquetas.");
+  else if (
+    /^(Artifact|mcp__.*__(publish_files|publish_version|edit_version|create_from_type))$/.test(
+      herramienta,
+    )
+  )
+    detener("no publicas páginas ni maquetas.");
+  // Cualquier otra herramienta pasa: el filtro de settings.json puede coincidir con nombres parecidos.
 } catch (error) {
   detener(`no pude revisar la acción (${error.message}).`);
 }
