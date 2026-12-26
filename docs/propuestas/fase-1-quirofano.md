@@ -40,12 +40,12 @@ A. Ficha, códigos y cola: piezas 1, 2 y 3 (PR 257). B. Ajustes: 4, 5, 11 y fest
 - C: Enlace y actas. Riesgo medio: cambiar el enlace deja sin entrar a quien tenía el anterior. Depende de la 1334, que cambia el enlace.
 
 ## 2. «Deshacer» que pisa
-**PR 9 · Mover en Mi servicio (1468)** · R mover y tiempo; L quitar la fecha y ordenar
+**PR 9 · Mover en Mi servicio (1472)** · R todas, también que dos personas a la vez se esperen entre sí y una falle · base hecha en `qx-fase1-mover`; faltan las pantallas
 - `fn_ms_mover`, `fn_ms_desprogramar`, `fn_ms_ordenar_turno`, `fn_ms_duracion`, `fn_ms_programar`, `fn_ms_reprogramar`, `fn_ms_prestar`, `fn_ms_recuperar`.
 - M completo. Riesgo alto: una cirugía recorre a las demás y sube su versión; lo visto es el lugar, no la versión. También quita el rechazo de más «tiempo y mover».
 - Comparte: nada; Piso solo lleva a Mi servicio para programar, pero la cama y el estado del paciente cambian con esto. Partirlo en dos si pasa de lo revisable: mover/tiempo y prestar/ordenar.
 
-**PR 10 · Mover en la mesa (1469)** · L: primero reproducirlo
+**PR 10 · Mover en la mesa (1473)** · R mover, tiempo y regresar a la cola; subir y adelantar no pierden nada · base hecha en `qx-fase1-mover`; faltan las pantallas
 - `fn_mesa_mover`, `fn_mesa_liberar`, `fn_mesa_duracion`, `fn_mesa_apartar`, `fn_mesa_apartar_lote`, `fn_mesa_subir`, `fn_mesa_adelantar`.
 - C, computadora y teléfono. Entre servicios distintos. Riesgo alto, igual que el 9.
 

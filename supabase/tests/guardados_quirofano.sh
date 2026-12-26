@@ -543,6 +543,48 @@ caso enlace-cambiar "Ana cambió el enlace y ya compartió el nuevo; Beto cambia
 beto "$(enlace apagar "'$E0'")" >/dev/null
 caso enlace-apagar "Beto apaga el enlace que veía y se apaga el nuevo de Ana" "$([[ "$(vigente)" == "$E1" ]] && echo t || echo f)"
 
+# La mesa: dos moderadores mueven las mismas, en otra semana que ya se reparte.
+DM="$(q -c "select app.lunes_de(app.hoy_de_la_unidad('$U')) + 51")"
+q >/dev/null <<SQL
+insert into public.colegiada_ciclos (unidad_id, servicio_id, junta_id, semana, rango, carga_desde, junta_en, limite_en)
+  select '$U', '$S', '$J', l, daterange(l, l + 7), now() - interval '1 hour', now() + interval '2 days', now() + interval '3 days'
+    from (select app.lunes_de('$DM')) x (l);
+SQL
+dm() { q -c "select '$DM'::date + $1"; }
+primero ana "app.fn_mesa_guardar_permitidos('$SALA', true, null)"
+MX=(); for n in 0 1 2; do MX+=("$(externa "$((n + 20))" "'47.09'" "'Operación ficticia de la mesa $n'")"); done
+apartar() { # cirugía, espacio → programación
+  entra ana "app.fn_mesa_apartar('cirugia', '$1', '$SALA', '$DM', 'matutino', $2::smallint, false, 60, p_visto => '{\"lugar\":null}') ->> 'programacion_id'"
+}
+P="$(apartar "${MX[0]}" 1)"; P2="$(apartar "${MX[1]}" 2)"
+V="$(version programaciones_quirofano "$P")"; V2="$(version programaciones_quirofano "$P2")"; VISTO="$(visto_lugar "$P2")"
+primero ana "app.fn_mesa_duracion('$P', $V, 90, p_visto => '$(vtiempo "$P")')"
+beto "app.fn_mesa_mover('$P2', $V2, '$SALA', '$DM', 'vespertino', 1::smallint, p_visto => '$VISTO')" >/dev/null
+caso mesa-tiempo-y-mover "Ana cambia el tiempo de la 1.ª y a Beto se le rechaza mover la 2.ª" \
+  "$([[ "$(esta "$P" "duracion_min = 90")" == t ]] && esta "$P2" "turno = 'vespertino'" || echo f)"
+V="$(version programaciones_quirofano "$P")"; VISTO="$(visto_lugar "$P")"
+primero ana "app.fn_mesa_duracion('$P', $V, 75, p_visto => '$(vtiempo "$P")')"
+beto "app.fn_mesa_liberar('$P', $V, p_visto => '$VISTO')" >/dev/null
+caso mesa-tiempo-y-liberar "Ana cambia el tiempo y a Beto se le rechaza regresarla a la cola" "$(esta "$P" "liberada_en is not null")"
+
+VISTO="$(visto_lugar "$P2")"
+primero ana "app.fn_mesa_mover('$P2', null, '$SALA', '$(dm 1)', 'matutino', 1::smallint, p_visto => '$VISTO')"
+DEJO="$(visto_lugar "$P2")"
+primero beto "app.fn_mesa_mover('$P2', null, '$SALA', '$(dm 1)', 'vespertino', 1::smallint, p_visto => '$DEJO')"
+ana "app.fn_mesa_mover('$P2', null, '$SALA', '$DM', 'vespertino', 1::smallint, p_visto => '$DEJO')" >"$TMP/ana"
+caso mesa-mover-deshacer "Beto ya la movió; Ana deshace su cambio y la regresa" \
+  "$([[ "$(<"$TMP/ana")" == "RECHAZO PT409: Alguien lo cambió"* ]] && esta "$P2" "fecha = '$(dm 1)' and turno = 'vespertino'" || echo f)"
+primero ana "app.fn_mesa_duracion('$P2', null, 90, p_visto => '$(vtiempo "$P2")')"
+primero beto "app.fn_mesa_duracion('$P2', null, 75, p_visto => '{\"tiempo\":90}')"
+ana "app.fn_mesa_duracion('$P2', null, 60, p_visto => '{\"tiempo\":90}')" >/dev/null
+caso mesa-tiempo-deshacer "Beto le puso otro tiempo; Ana deshace el suyo y vuelve al primero" "$(esta "$P2" "duracion_min = 75")"
+ana "app.fn_mesa_liberar('$P2', null, p_visto => '$DEJO')" >/dev/null
+caso mesa-apartar-deshacer "Beto ya la movió; Ana deshace haberla apartado y se quita" "$(esta "$P2" "liberada_en is null")"
+CLAVE="$(uuid)"
+otra_vez() { echo "app.fn_mesa_apartar('cirugia', '${MX[2]}', '$SALA', '$(dm 2)', '$1', 1::smallint, false, 60, p_clave => '$CLAVE', p_visto => '{\"lugar\":null}')"; }
+primero ana "$(otra_vez matutino)"
+caso mesa-apartar-clave "la clave de un envío con otro lugar contesta «guardado» sin moverla" "$([[ "$(ana "$(otra_vez vespertino)")" == RECHAZO* ]] && echo t || echo f)"
+
 caso vecina-intacta "los guardados tocaron al hospital vecino" "$([[ "$(huella_vecina)" == "$VECINA" ]] && echo t || echo f)"
 
 cierre_de_casos
