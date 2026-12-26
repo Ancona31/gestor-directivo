@@ -4,6 +4,7 @@
 --  1. Permisos y forma. 2. Leer. 3. Cada motivo. 4. Quitar y que otra persona programe ahí: nunca se quita a la otra.
 --  5. Regresar: libre, recorrido, ocupado, cerrado, prestado, ya pasó, otra persona. 6. Hoy, hora pasada, urgencia, externa,
 --  realizada y dos cirugías. 7. Colegiada: por autorizar y heredada. 8. Ya liberada: oficial, versión y enlace del día.
+--  6 bis. La que ya estaba suspendida.
 --  9. El aviso. 10. Vecinos. 11. Todo o nada. 12. Material: cuándo se llama a sus piezas.
 begin;
 \ir lib/quirofano_dos_personas.sql
@@ -181,7 +182,7 @@ begin
       r := pg_temp.deshace(e);
       assert pg_temp.resultado(r) = 'en_su_lugar|Regresó a su lugar', r::text;
       assert pg_temp.esta(n) = antes and pg_temp.paciente(n) = 'programado|0', pg_temp.esta(n) || pg_temp.paciente(n);
-      assert app.egreso_regresar_cirugias(e) = '{"cirugias": []}', 'nada más que regresar';
+      assert app.egreso_regresar_cirugias(e) = '{"cirugias": [], "ya_suspendidas": []}', 'nada más que regresar';
       assert pg_temp.aviso(n) = '-', pg_temp.aviso(n);
       perform pg_temp.egresa(e, m.motivo, m.detalle);
       assert pg_temp.esta(n) like 'libre|%' and pg_temp.aviso(n) like '%Quedó libre: %', pg_temp.aviso(n);
@@ -199,8 +200,8 @@ begin
   -- Sin cirugía: no hay alerta ni nada que quitar.
   e := pg_temp.interna('nada');
   assert app.egreso_cirugias(e) = '{"cirugias": [], "por_cerrar": false}';
-  assert pg_temp.egresa(e, 'no_necesita') = '{"quitadas": [], "repetido": false}' and pg_temp.aviso('nada') = '-';
-  assert pg_temp.deshace(e) = '{"cirugias": []}';
+  assert pg_temp.egresa(e, 'no_necesita') = '{"quitadas": [], "repetido": false, "ya_suspendidas": []}' and pg_temp.aviso('nada') = '-';
+  assert pg_temp.deshace(e) = '{"cirugias": [], "ya_suspendidas": []}';
 end $$;
 
 -- ── 4 y 5. Otra persona programa ahí; regresar nunca encima de otra ──────────────────────────────
@@ -345,6 +346,101 @@ begin
   assert (select x.abierta from app.solicitudes_servicio_cierres() x join public.solicitudes_externa y on y.id = x.solicitud_id where y.cirugia_id = c);
 end $$;
 
+-- ── 6 bis. Ya estaba suspendida: sale de la lista con el egreso, contada una vez, y vuelve al deshacer ─
+create function pg_temp.en_lista(n text) returns boolean language sql as $$
+  select app.cola_suspendidas() @> jsonb_build_array(jsonb_build_object('cirugia_id', pg_temp.t('c-' || n))) $$;
+create function pg_temp.registro(n text) returns jsonb language sql as $$
+  select jsonb_agg(to_jsonb(s) - '{salida_estancia_id,version,actualizado_en}'::text[] order by s.registrada_en) from public.cirugia_suspensiones s
+   where s.cirugia_id = pg_temp.t('c-' || n) $$;
+do $$
+declare e uuid; r jsonb; antes jsonb; m text; c uuid;
+begin
+  -- Con cada tipo de motivo, defunción incluida; y sin motivo, porque no hubo alerta.
+  foreach m in array array['alta_voluntaria', 'defuncion', null] loop
+    e := pg_temp.programado('S' || coalesce(m, ''), 'propia-a', 19, 'matutino', 1);
+    perform pg_temp.soy('beto');
+    perform app.fn_suspender(pg_temp.t('c-S' || coalesce(m, '')), 'suspendida', 'falta_insumos', 'Nota ficticia', 'Clavos');
+    m := coalesce(m, '');
+    antes := pg_temp.registro('S' || m);
+    perform pg_temp.soy('ana');
+    assert pg_temp.en_lista('S' || m) and app.egreso_cirugias(e) = '{"cirugias": [], "por_cerrar": false}', 'no enseña alerta';
+    for i in 1..2 loop
+      r := pg_temp.egresa(e, nullif(m, ''));
+      assert r = jsonb_build_object('quitadas', '[]'::jsonb, 'repetido', false, 'ya_suspendidas', jsonb_build_array(jsonb_build_object(
+        'cirugia_id', pg_temp.t('c-S' || m), 'que', 'Clavo S' || m, 'motivo', 'Material · falta de insumos', 'resultado', 'fuera'))), r::text;
+      assert not pg_temp.en_lista('S' || m) and pg_temp.registro('S' || m) = antes and jsonb_array_length(antes) = 1
+         and pg_temp.esta('S' || m) = 'libre|suspendida|1', pg_temp.esta('S' || m);
+      assert app.cierre_de_cirugia(pg_temp.t('c-S' || m)) #>> '{suspension,salio_en}' is not null
+         and app.cierre_de_cirugia(pg_temp.t('c-S' || m)) #>> '{suspension,causa_texto}' = 'Material · falta de insumos';
+      -- Repetir: lo mismo. Sin lugar que liberar, no se avisa a nadie.
+      assert app.egreso_quitar_cirugias(e, null) = r and not exists (select from public.notificaciones x where x.recurso_id = e and x.tipo = 'cirugia_egreso');
+      r := pg_temp.deshace(e);
+      assert r -> 'cirugias' = '[]' and r #>> '{ya_suspendidas,0,resultado}' = 'en_suspendidas', r::text;
+      assert pg_temp.en_lista('S' || m) and pg_temp.registro('S' || m) = antes and pg_temp.esta('S' || m) = 'libre|suspendida|1';
+      assert app.egreso_regresar_cirugias(e) = '{"cirugias": [], "ya_suspendidas": []}'
+         and app.cierre_de_cirugia(pg_temp.t('c-S' || m)) #> '{suspension,salio_en}' = 'null'
+         and not exists (select from public.notificaciones x where x.recurso_id = e and x.tipo = 'cirugia_egreso');
+    end loop;
+  end loop;
+
+  -- Junto con otra programada: cada una en su lista; el aviso habla solo de la que tenía lugar.
+  e := pg_temp.t('e-S');
+  perform pg_temp.cirugia('S2', e, 'propia-a', 19, 'matutino', 1);
+  assert pg_temp.falla(format('select pg_temp.egresa(%L, null)', e)) ->> 'pista' = 'motivo', 'con una programada sí se pide';
+  r := pg_temp.egresa(e, 'no_necesita');
+  assert jsonb_array_length(r -> 'quitadas') = 1 and r #>> '{quitadas,0,que}' = 'Clavo S2' and jsonb_array_length(r -> 'ya_suspendidas') = 1
+     and r #>> '{ya_suspendidas,0,que}' = 'Clavo S', r::text;
+  assert pg_temp.aviso('S') like 'Cirugía suspendida: Paciente S / Clavo S2. Egresó: ya no necesita cirugía. Quedó libre: %'
+     and pg_temp.aviso('S') not like '%Clavo S.%', pg_temp.aviso('S');
+  r := pg_temp.deshace(e);
+  assert pg_temp.resultado(r) like 'en_su_lugar|%' and jsonb_array_length(r -> 'ya_suspendidas') = 1 and pg_temp.en_lista('S'), r::text;
+
+  -- Después de egresar, otra persona la canceló, la anuló o la resolvió: no se pisa.
+  perform pg_temp.egresa(e, 'no_necesita');
+  update public.cirugias set estado = 'cancelada' where id = pg_temp.t('c-S');
+  r := pg_temp.deshace(e);
+  assert r #>> '{ya_suspendidas,0,resultado}' = 'sin_cambio' and pg_temp.esta('S') = 'libre|cancelada|1' and not pg_temp.en_lista('S'), r::text;
+  e := pg_temp.t('e-Sdefuncion');
+  perform pg_temp.egresa(e, 'traslado');
+  update public.cirugia_suspensiones set resuelta_en = now() where cirugia_id = pg_temp.t('c-Sdefuncion');
+  assert pg_temp.deshace(e) = '{"cirugias": [], "ya_suspendidas": []}' and not pg_temp.en_lista('Sdefuncion');
+  e := pg_temp.t('e-Salta_voluntaria');
+  perform pg_temp.egresa(e, 'traslado');
+  update public.cirugia_suspensiones set anulada_en = now(), anulada_motivo = 'Ficticio' where cirugia_id = pg_temp.t('c-Salta_voluntaria');
+  assert pg_temp.deshace(e) = '{"cirugias": [], "ya_suspendidas": []}';
+
+  -- Una urgencia que perdió su fecha tampoco tiene lugar: se quita sin avisar, ni al deshacer.
+  e := pg_temp.interna('SU');
+  insert into public.cirugias (unidad_id, servicio_id, paciente_id, estancia_id, origen, estado)
+    select unidad_id, servicio_id, paciente_id, id, 'urgencia', 'en_cola' from public.estancias where id = e returning id into c;
+  assert jsonb_array_length(pg_temp.egresa(e, 'traslado') -> 'quitadas') = 1;
+  assert pg_temp.deshace(e) #>> '{cirugias,0,motivo}' = 'sin_lugar'
+     and not exists (select from public.notificaciones x where x.recurso_id = e and x.tipo = 'cirugia_egreso');
+
+  -- De consulta externa: su solicitud se cierra el día del egreso, y la historia dice las dos cosas.
+  e := pg_temp.interna('SX');
+  insert into t values ('c-SX', pg_temp.externa('a', 8, '47.09', 'De prueba'));
+  set local session_replication_role = replica;
+  update public.cirugias set paciente_id = (select paciente_id from public.estancias where id = e), estancia_id = e, estado = 'suspendida',
+         veces_suspendida = 1 where id = pg_temp.t('c-SX');
+  insert into public.cirugia_suspensiones (unidad_id, servicio_id, cirugia_id, tipo, grupo, causa, registrada_por, via, registrada_en)
+    values (pg_temp.k('ua'), pg_temp.k('sa'), pg_temp.t('c-SX'), 'suspendida', 'material', 'falta_insumos', pg_temp.k('p-beto'), 'mano', now() - interval '9 days');
+  set local session_replication_role = origin;
+  perform pg_temp.soy('ana');
+  assert (select x.estado = 'suspendida' from app.mis_solicitudes() x where x.cirugia_id = pg_temp.t('c-SX')) and pg_temp.en_lista('SX');
+  perform pg_temp.egresa(e, null);
+  assert (select x.estado || '|' || x.motivo || '|' || x.espera_corre || '|' || (x.cerrada_el = app.hoy_de_la_unidad(pg_temp.k('ua'))) || '|' || x.veces_suspendida
+            from app.solicitudes_servicio_detalle(null, null, array(select id from public.solicitudes_externa where cirugia_id = pg_temp.t('c-SX'))) x)
+         = 'cancelada|Material · falta de insumos|false|true|1';
+  assert (select x.historial::text like '%Material · falta de insumos. Dejó de esperar fecha: el paciente egresó%'
+            from app.solicitudes_servicio_detalle(null, null, array(select id from public.solicitudes_externa where cirugia_id = pg_temp.t('c-SX'))) x);
+  assert (select not x.abierta and x.cerrada_el = app.hoy_de_la_unidad(pg_temp.k('ua')) from app.solicitudes_servicio_cierres() x
+           join public.solicitudes_externa y on y.id = x.solicitud_id where y.cirugia_id = pg_temp.t('c-SX'));
+  assert (select x.estado = 'cancelada' and x.suspension ->> 'causa' = 'falta_insumos' from app.mis_solicitudes() x where x.cirugia_id = pg_temp.t('c-SX'));
+  perform pg_temp.deshace(e);
+  assert pg_temp.en_lista('SX') and (select x.estado = 'suspendida' from app.mis_solicitudes() x where x.cirugia_id = pg_temp.t('c-SX'));
+end $$;
+
 -- ── 7. Colegiada: lo que esperaba autorización y lo heredado en la sala de otro servicio ─────────
 insert into public.colegiada_ciclos (id, unidad_id, servicio_id, junta_id, semana, rango, carga_desde, junta_en, limite_en)
   select pg_temp.k('ciclo'), pg_temp.k('ua'), pg_temp.k('sa'),
@@ -452,8 +548,20 @@ end $$;
 
 -- ── 9 y 10. El aviso es del jefe y su suplente; el hospital y el servicio vecinos no ven ni tocan ─
 do $$
-declare e uuid := pg_temp.programado('V', 'propia-a', 15, 'matutino', 1); q text;
+declare e uuid := pg_temp.programado('V', 'propia-a', 15, 'matutino', 1); q text; v uuid; r jsonb;
 begin
+  -- La suspendida del hospital vecino no se mueve con lo de aquí, y la suya funciona igual.
+  v := pg_temp.programado('W', 'propia-b', 1, 'matutino', 1, 'b');
+  perform app.fn_suspender(pg_temp.t('c-W'), 'suspendida', 'falta_insumos');
+  perform pg_temp.soy('ana');
+  assert pg_temp.no_la_ve(format('select app.egreso_quitar_cirugias(%L, null)', v));
+  perform pg_temp.soy('carla');
+  assert pg_temp.en_lista('W');
+  r := pg_temp.egresa(v, null);
+  assert jsonb_array_length(r -> 'ya_suspendidas') = 1 and not pg_temp.en_lista('W'), r::text;
+  r := pg_temp.deshace(v);
+  assert r #>> '{ya_suspendidas,0,resultado}' = 'en_suspendidas' and pg_temp.en_lista('W'), r::text;
+  perform pg_temp.soy('ana');
   perform pg_temp.egresa(e, 'traslado');
   foreach q in array array['dani', 'carla'] loop
     perform pg_temp.soy(q);

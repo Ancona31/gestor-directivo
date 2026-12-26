@@ -1618,6 +1618,8 @@ begin
     ('app.egreso_por_cerrar(public.cirugias, public.programaciones_quirofano)', '{}'),
     ('app.egreso_material(public.cirugias)', '{}'),
     ('app.egreso_aviso_texto(uuid)', '{}'),
+    ('app.egreso_ya_suspendidas(uuid, uuid, text)', '{}'),
+    ('app.suspension_salio_en(public.cirugia_suspensiones)', '{}'),
     ('app.egreso_aviso_al_dia()', '{}'),
     ('app.egreso_cirugias(uuid)', '{}'),
     ('app.egreso_quitar_cirugias(uuid, text, text)', '{}'),

@@ -95,6 +95,11 @@ Después: agenda del servicio con ausencias y guardias, estadística por cirujan
   causa oficial. No sale en «Suspendidas», no se ofrece reprogramarla y su solicitud de consulta externa se cierra.
 - **Su hora ya pasó y nadie la cerró:** no se quita sola, porque pudo operarse. Se detiene todo el egreso, aunque
   tenga otras, y primero se cierra. Una realizada no se toca.
+- **La que ya estaba suspendida y sin resolver** también deja de esperar: sale de «Suspendidas», no se ofrece
+  reprogramarla ni cuenta como pendiente. En el historial sigue contada una sola vez, con su causa, fecha y autor de
+  origen, y dice además que dejó de esperar porque el paciente egresó. Vale igual para defunción. Al deshacer regresa
+  a «Suspendidas» tal como estaba; si alguien ya la resolvió o la anuló, no se toca. Como no libera ningún lugar, no
+  avisa al jefe.
 - **Al deshacer el egreso** vuelve a su mismo lugar (sala, día, turno, espacio y hora fija) solo si sigue libre. Nunca
   encima de otra: si se ocupó, ya no cabe, el turno se cerró, la sala ya no la usa su servicio, su hora pasó o su lugar
   esperaba autorización, queda por programar y dice por qué. Si otra persona ya la cambió, se queda como está.
@@ -106,6 +111,8 @@ Después: agenda del servicio con ausencias y guardias, estadística por cirujan
 - **Construcción (1369):** `app.egreso_cirugias`, `app.egreso_quitar_cirugias` y `app.egreso_regresar_cirugias`, internas:
   las llama solo la función de egreso de Piso dentro de su guardado. El pedido lo apartan y lo regresan las piezas de
   Material (1368). Orden de candados: internamiento, turno, cirugía.
+  Las que ya estaban suspendidas vienen aparte, en `ya_suspendidas`. Se llaman en todo egreso y al deshacerlo,
+  aunque la lectura no traiga ninguna viva.
 
 ## Código y complemento (decisión de Ángel, 18-dic)
 
