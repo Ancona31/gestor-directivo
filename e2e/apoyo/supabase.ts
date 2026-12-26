@@ -354,7 +354,7 @@ export function psql(consulta: string): string {
 /**
  * Pone la unidad en una zona fija (`Etc/GMT±N`), que aquí hace de reloj: no es de las de México y
  * también se adelanta con pacientes ya puestos. Por eso quita de la base local, que solo usan las
- * pruebas, las reglas de la zona (1352 y 1385). Esas las cuidan las pruebas de `supabase/tests`.
+ * pruebas, las reglas de la zona (1352 y 1388). Esas las cuidan las pruebas de `supabase/tests`.
  */
 export function ponerZonaFija(unidadId: string, zona: string) {
   psql(

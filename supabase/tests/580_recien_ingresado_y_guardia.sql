@@ -8,7 +8,7 @@
 -- las 12:00 (la guardia pasada terminó a las 07:00) y su jefe eligió la hora de corte 19:00; la
 -- vecina B, una en la que ahora son las 03:00 (la guardia de ayer se sigue debiendo). Las fechas
 -- fijas usan una tercera unidad C en Mérida (hora de corte de fábrica, 09:00). En la D ahora son las 12:00, como en A,
--- pero con el corte a las 09:00: con pacientes, la zona de una unidad ya no se cambia (1385).
+-- pero con el corte a las 09:00: con pacientes, la zona de una unidad ya no se cambia (1388).
 begin;
 -- Las unidades de esta prueba viven en zonas fijas, fuera de las de México (1352).
 drop trigger if exists zona_de_mexico on public.unidades;

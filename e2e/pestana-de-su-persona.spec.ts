@@ -39,7 +39,7 @@ interface Hospital {
   marcas: string[];
 }
 
-/** Con `zona`, el hospital nace con ella: con pacientes ya no se cambia (1385). */
+/** Con `zona`, el hospital nace con ella: con pacientes ya no se cambia (1388). */
 async function hospital(cama: string, apellido: string, zona?: string): Promise<Hospital> {
   const j = await sembrarJefatura();
   if (zona)

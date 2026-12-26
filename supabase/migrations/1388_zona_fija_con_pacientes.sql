@@ -1,4 +1,4 @@
--- 1385 · Base: la hora de un hospital ya no se cambia cuando tiene un paciente o una cirugía.
+-- 1388 · Base: la hora de un hospital ya no se cambia cuando tiene un paciente o una cirugía.
 -- Origen: docs/propuestas/fase-2-hospitales-y-hora.md §7 (Ángel, 26-dic-2026).
 --
 -- El hospital nace con su hora y solo se corrige mientras esté vacío, en todos sus servicios. Después lo impide la base,
@@ -41,4 +41,4 @@ create trigger zona_fija before update on public.unidades
   execute function app.unidad_zona_fija();
 
 comment on column public.unidades.zona_horaria is
-  'Zona IANA de la unidad, una de app.es_zona_de_mexico. No se cambia si la unidad ya tiene pacientes o cirugías (1385). El valor por omisión es provisional: se quita en la fase 6, cuando se elija al dar de alta la unidad.';
+  'Zona IANA de la unidad, una de app.es_zona_de_mexico. No se cambia si la unidad ya tiene pacientes o cirugías (1388). El valor por omisión es provisional: se quita en la fase 6, cuando se elija al dar de alta la unidad.';

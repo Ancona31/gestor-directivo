@@ -1,4 +1,4 @@
--- 1384 · Base (función de Acceso, cedida para esto): anotar cómo va el envío de un código.
+-- 1387 · Base (función de Acceso, cedida para esto): anotar cómo va el envío de un código.
 -- Regla: busca dentro del servicio de la sesión y contesta igual exista o no el id.
 --
 -- Quien modera la colegiada también anota los envíos de su colegiada, que cuelgan del servicio anfitrión de su hospital.

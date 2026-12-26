@@ -104,10 +104,10 @@ declare v text;
 begin
   select string_agg(format('[%s] eran %s y son %s: %s', e.regla, e.veces, c.veces, e.dice), E'\n  ' order by e.regla) into v
     from esperado e join pg_temp.contar() c using (regla) where c.veces > e.veces;
-  assert v is null, E'Algo nuevo no cumple una regla de separación. Corrígelo; si es de todo el hospital o solo del servidor, sube el número y dilo en tu PR. Cómo ver cuál es, arriba en este archivo:\n  ' || v;
+  assert v is null, E'Algo nuevo no cumple una regla de separación:\n  ' || v || E'\nQué hacer: 1) trae develop. 2) En tu máquina, compara la lista con tu migración y sin ella: PRUEBAS_LISTA=1 psql -d <tu base> -f supabase/tests/1487_separacion_reglas.sql (no la copies a GitHub). 3) Si a tu función le falta comparar el servicio, corrígela. Si es de todo el hospital, solo del servidor, o busca por un id ya comprobado del servicio, sube el número en `esperado` y dilo en tu PR.';
   select string_agg(format('[%s] eran %s y son %s', e.regla, e.veces, c.veces), E'\n  ' order by e.regla) into v
     from esperado e join pg_temp.contar() c using (regla) where c.veces < e.veces;
-  assert v is null, E'Hay menos por corregir: baja el número en `esperado` para que no vuelva a subir:\n  ' || v;
+  assert v is null, E'Hay menos por corregir:\n  ' || v || E'\nQué hacer: trae develop y pon el número nuevo en `esperado`, en supabase/tests/1487_separacion_reglas.sql, para que no vuelva a subir.';
 end $$;
 
 -- ───────────── Las reglas siguen detectando ─────────────
