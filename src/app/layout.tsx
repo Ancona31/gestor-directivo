@@ -6,7 +6,7 @@ import { guionEfectos } from "@/lib/apariencia/efectos";
 import { guionBarraLateral } from "@/lib/navegacion/barra-lateral";
 import { AplicadorApariencia } from "./AplicadorApariencia";
 import { AplicadorEfectos } from "./AplicadorEfectos";
-import { AvisoSinRed } from "./AvisoSinRed";
+import { AvisoSinRed, LecturasSinRed } from "./AvisoSinRed";
 import { AvisoSinRespuesta } from "./AvisoSinRespuesta";
 import { AvisoVersionNueva, VigiaRuta } from "./AvisoVersionNueva";
 import { RegistroServicio } from "./RegistroServicio";
@@ -73,6 +73,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <RastreadorRuta />
           <AplicadorApariencia />
           <VigiaRuta />
+          <LecturasSinRed />
         </Suspense>
       </body>
     </html>

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ocupar } from "./momento-seguro";
 import {
+  anotarCancelacion,
   anotarNavegacion,
   anotarLlegada,
   mismaDireccion,
@@ -95,6 +96,22 @@ describe("la dirección con que se armó la pantalla", () => {
       expect(anotarLlegada()).toBe(true);
       vi.advanceTimersByTime(60_000);
       expect(pedidas()).toEqual([0, 0]);
+    });
+
+    it("si se cancela, se relee ya y otra vez es la de la barra", () => {
+      anotarCancelacion();
+      expect(pedidas()).toEqual([1, 0]);
+      expect(mismaDireccion()).toBe(true);
+      expect(releer(router)).toBe(true);
+      expect(pedidas()).toEqual([1, 1]);
+      vi.advanceTimersByTime(60_000);
+      expect(pedidas()).toEqual([1, 1]);
+    });
+
+    it("tras dos toques cancelados, la dirección es la de la pantalla que se ve", () => {
+      anotarNavegacion("/pendientes", "push");
+      anotarCancelacion();
+      expect(mismaDireccion()).toBe(true);
     });
 
     it("si nunca llega, se relee donde se quedó", () => {

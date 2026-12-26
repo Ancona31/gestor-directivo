@@ -39,8 +39,9 @@ async function hojaEscrita(page: Page, desde: "ficha" | "pase") {
   await entrarComoResidente(page, s);
   await page.goto(
     desde === "ficha"
-      ? `/censo?paciente=${estanciaId}` // Con su filtro, como la deja el pase: así no cambia la dirección al abrir.
-      : `/hoy/pase?paciente=${estanciaId}&filtro=todos`,
+      ? `/censo?paciente=${estanciaId}`
+      : // Sin su filtro: el pase lo agrega en la barra y Next sigue teniendo por suya esta otra.
+        `/hoy/pase?paciente=${estanciaId}`,
   );
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
   const abrir =
@@ -178,6 +179,89 @@ for (const [vista, viewport] of [
       await expect(aviso(page)).toHaveCount(0);
       await sigue();
     });
+
+    test("en el pase, un toque cancelado no deja a Next con otra dirección: dos lecturas encimadas no recargan", async ({
+      page,
+    }) => {
+      const { red, sigue } = await hojaEscrita(page, "pase");
+      expect(page.url()).toContain("filtro=");
+      await red(false);
+      await ruta(page, "push", "/quirofano");
+      await expect(aviso(page)).toContainText("Sin conexión");
+      await page.waitForTimeout(500);
+      await sigue();
+      await red(true);
+      await expect(aviso(page)).toHaveCount(0, T);
+      const pedidas: string[] = [];
+      await page.route("**/*", async (r) => {
+        const h = r.request().headers();
+        if (h["rsc"] && !h["next-router-prefetch"]) {
+          pedidas.push(new URL(r.request().url()).search);
+          await new Promise((ok) => setTimeout(ok, 700));
+        }
+        await r.fallback();
+      });
+      for (let i = 0; i < 3; i++) {
+        await ruta(page, "refresh");
+        await page.waitForTimeout(200);
+      }
+      await page.waitForTimeout(3_500);
+      await sigue();
+      // Con la dirección que Next armó, que no lleva el filtro; y sin reintentos.
+      expect(pedidas).toHaveLength(3);
+      expect(pedidas.filter((x) => x.includes("filtro="))).toEqual([]);
+    });
+
+    test("un toque cancelado no detiene el en vivo", async ({ page }) => {
+      const { agregarAjeno } = await hojaEscrita(page, "ficha");
+      await page.goto("/hoy");
+      const abiertos = (n: number) =>
+        page.getByRole("button", { name: `Pendientes abiertos: ${n}` }).locator("visible=true");
+      await expect(abiertos(0).first()).toBeVisible(T);
+      await page.waitForTimeout(3_000);
+      await page.route(/\/quirofano/, (r) => r.abort());
+      await ruta(page, "push", "/quirofano");
+      await page.waitForTimeout(300);
+      await expect(page).toHaveURL(/\/hoy$/);
+      await agregarAjeno("Avisar al familiar");
+      await expect(abiertos(1).first()).toBeVisible({ timeout: 5_000 });
+    });
+
+    for (const guardada of [true, false])
+      test(`«atrás» sin red a una pantalla que Next ${guardada ? "tiene" : "ya no tiene"} guardada: un aviso y una lectura`, async ({
+        page,
+      }) => {
+        const { red, estanciaId } = await hojaEscrita(page, "ficha");
+        const donde = `/censo/${estanciaId}/grave`;
+        await page.goto(donde);
+        const pantalla = page.locator("main").locator("visible=true").first();
+        await esperarHidratacion(pantalla.getByRole("button").first());
+        await ruta(page, "push", "/mas");
+        await expect(page).toHaveURL(/\/mas$/, T);
+        // `refresh` olvida lo que Next guarda para «atrás».
+        if (!guardada) await ruta(page, "refresh");
+        await page.waitForTimeout(1_500);
+        const documento = await page.evaluate(() => performance.timeOrigin);
+        await red(false);
+        await page.goBack();
+        const actualizando = page.locator("[data-actualizando]:visible");
+        await expect(guardada ? actualizando : aviso(page)).toBeVisible(T);
+        await page.waitForTimeout(4_000);
+        expect((await actualizando.count()) + (await aviso(page).count())).toBe(1);
+        let leidas = 0;
+        page.on("response", (r) => {
+          const h = r.request().headers();
+          if (!h["rsc"] || h["next-router-prefetch"]) return;
+          if (new URL(r.url()).pathname === donde) leidas += 1;
+        });
+        await red(true);
+        await expect(aviso(page)).toHaveCount(0, T);
+        await expect(actualizando).toHaveCount(0, T);
+        await expect(pantalla).toContainText("231", T);
+        await page.waitForTimeout(3_000);
+        expect(leidas).toBe(1);
+        expect(await page.evaluate(() => performance.timeOrigin)).toBe(documento);
+      });
 
     test("la red se corta a media lectura de la pantalla: se vuelve a leer", async ({ page }) => {
       await page.addInitScript(() => {

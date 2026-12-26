@@ -1,3 +1,4 @@
+import { anotarCancelacion } from "./direccion-de-la-pantalla";
 import { RUTA_VERSION } from "./version-nueva";
 
 /**
@@ -61,14 +62,22 @@ const nunca = () => new Promise<never>(() => {});
 
 /**
  * La misma respuesta, sin retrasarla. Si se corta a la mitad, Next no se entera (también sacaría):
- * se queda como si siguiera llegando y `alCortarse` pide otra.
+ * se queda como si siguiera llegando y `alCortarse` pide otra. Si fue Next quien la canceló, no es un
+ * corte: se lo dice tal cual.
  */
-function sinCortes(r: Response, alCortarse: () => void): Response {
+function sinCortes(
+  r: Response,
+  signal: AbortSignal | null | undefined,
+  alCortarse: () => void,
+): Response {
   const lector = r.body?.getReader();
   if (!lector) return r;
   const cuerpo = new ReadableStream<Uint8Array>({
     async pull(c) {
-      const parte = await lector.read().catch(() => null);
+      const parte = await lector.read().catch((error: unknown) => {
+        if (signal?.aborted) throw error;
+        return null;
+      });
       if (!parte) {
         alCortarse();
         return nunca();
@@ -85,35 +94,65 @@ function sinCortes(r: Response, alCortarse: () => void): Response {
   });
 }
 
+/** Ruta y consulta, escritas como las da `useSearchParams`. */
+const comoNext = (u: URL) => `${u.pathname}?${u.searchParams}`;
+
+/** La de la barra, si al cancelar un toque hay que volver a ponerla cuando Next ponga la suya. */
+let barraPorPoner: string | null = null;
+export function reponerBarra(deNext: string) {
+  const barra = barraPorPoner;
+  barraPorPoner = null;
+  // El pase vuelve a poner la suya, y para entonces puede ir en otro paciente: no se le quita.
+  if (barra && comoNext(new URL(window.location.href)) === deNext)
+    window.history.replaceState(window.history.state, "", barra);
+}
+
 /**
- * Envuelve `fetch` para las lecturas de página. `releer` vuelve a pedir la pantalla que se ve.
+ * Descarta en Next la navegación que iba en camino. Restaurar una dirección es lo único que la
+ * descarta, y tiene que ser la que Next ya tiene: el pase enseña otra en la barra, y si Next la toma
+ * con la pantalla armada para la suya, en la siguiente lectura no la reconoce y puede recargar todo.
+ */
+function cancelarToque(deNext: string) {
+  const barra = window.location.href;
+  const igual = comoNext(new URL(barra)) === deNext;
+  window.history.replaceState(null, "", igual ? barra : deNext);
+  if (!igual) {
+    window.history.replaceState(window.history.state, "", barra);
+    barraPorPoner = barra;
+  }
+  anotarCancelacion();
+}
+
+/**
+ * Envuelve `fetch` para las lecturas de página. `releer` vuelve a pedir la pantalla que se ve y
+ * `laDeNext` da la dirección que Next tiene por suya (`usePathname` y `useSearchParams`).
  * Devuelve cómo quitarlo.
  */
-export function cuidarLecturas(releer: () => void): () => void {
+export function cuidarLecturas(releer: () => void, laDeNext: () => string): () => void {
   const original = window.fetch;
   const cuidado: typeof fetch = async (entrada, init) => {
     const pagina = paginaPedida(entrada, init);
     if (!pagina) return original(entrada, init);
-    const { pathname, search } = pagina;
-    const esEsta = () => pathname + search === window.location.pathname + window.location.search;
-    const releyendo = esEsta();
+    const pedida = comoNext(pagina);
+    const esEsta = () => pedida === comoNext(new URL(window.location.href));
+    const deNext = laDeNext();
+    const releyendo = esEsta() || pedida === deNext;
     const antes = { estado: window.history.state, direccion: window.location.href };
     for (;;)
       try {
         const r = await original(entrada, init);
-        return releyendo ? sinCortes(r, () => void esperarRed().then(releer)) : r;
+        return releyendo ? sinCortes(r, init?.signal, () => void esperarRed().then(releer)) : r;
       } catch (error) {
         if (init?.signal?.aborted) throw error;
         const red = esperarRed();
         if (!releyendo) {
           // Si el corte tardó, la otra pantalla ya se puso (con «Cargando…»): se regresa a esta.
           if (esEsta()) window.history.replaceState(antes.estado, "", antes.direccion);
-          // Volver a poner la dirección de aquí descarta en Next la navegación que iba en camino.
-          window.history.replaceState(null, "", window.location.href);
+          cancelarToque(deNext);
           return nunca();
         }
         await red;
-        if (pathname !== window.location.pathname) return nunca();
+        if (pagina.pathname !== window.location.pathname) return nunca();
       }
   };
   window.fetch = cuidado;
