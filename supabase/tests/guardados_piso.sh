@@ -188,22 +188,26 @@ intenta "$ANA" "app.fn_deshacer_cambio_servicio('$CAMBIO')"
 caso otro-servicio-deshacer "Ana lo pasa a MI-5, Beto corrige a MI-9 y Ana deshace: se borra lo de Beto" "$(queda "cama = 'MI-9'")"
 
 echo "Estado y gravedad"
+estado() { # estado motivo, y lo que se veía: estado motivo [deshace]
+  echo "app.fn_cambiar_estado('$E', '$1', '$2', p_visto => '{\"estado\": {\"estado\": \"$3\", \"motivo\": \"$4\"}, \"deshace\": ${5:-false}}')"
+}
 nuevo C1
 guarda "$ANA" "app.fn_actualizacion_diaria('$E', 'puede_irse')" >/dev/null
+VIO="$(q -c "select estado_motivo from public.estancias where id = '$E'")"
 guarda "$ANA" "app.fn_actualizacion_diaria('$E', 'empeoro', 'Fiebre')" >/dev/null
-intenta "$BETO" "app.fn_cambiar_estado('$E', 'alta_demorada', 'Papeleo')"
+intenta "$BETO" "$(estado alta_demorada Papeleo listo_para_alta "$VIO")"
 caso estado "Ana: «Empeoró»; Beto, con el alta lista en pantalla: «Alta demorada»" "$(queda "estado = 'en_evolucion'")"
 nuevo C2
-guarda "$ANA" "app.fn_cambiar_estado('$E', 'alta_demorada', 'Papeleo')" >/dev/null
-guarda "$BETO" "app.fn_cambiar_estado('$E', 'alta_demorada', 'Sin ambulancia')" >/dev/null
-intenta "$ANA" "app.fn_cambiar_estado('$E', 'en_evolucion', 'Manejo médico')"
+guarda "$ANA" "$(estado alta_demorada Papeleo en_evolucion 'Manejo médico')" >/dev/null
+guarda "$BETO" "$(estado alta_demorada 'Sin ambulancia' alta_demorada Papeleo)" >/dev/null
+intenta "$ANA" "$(estado en_evolucion 'Manejo médico' alta_demorada Papeleo true)"
 caso estado-deshacer "Ana: alta demorada; Beto corrige la causa y Ana deshace: se borra la causa de Beto" \
   "$(queda "estado = 'alta_demorada' and estado_motivo = 'Sin ambulancia'")"
 nuevo C3
 con_cirugia >/dev/null
 guarda "$ANA" "app.fn_marcar_grave('$E', true, 'Choque séptico', $(version))" >/dev/null
 guarda "$BETO" "app.fn_salida_operado('$E', 'en_evolucion', 'Se agravó')" >/dev/null
-intenta "$BETO" "app.fn_marcar_grave('$E', true, 'Sangrado')"
+intenta "$BETO" "app.fn_marcar_grave('$E', true, 'Sangrado', p_visto => '{\"grave\": {\"grave\": false, \"motivo\": null}}')"
 caso grave-desde-salida "Ana: grave por «Choque séptico»; Beto, en la salida del operado, «Sangrado»: cambia el motivo" \
   "$(queda "grave and grave_motivo ~ 'Choque séptico'")"
 nuevo C4

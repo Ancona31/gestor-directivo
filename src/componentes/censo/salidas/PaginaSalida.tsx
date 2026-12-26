@@ -358,6 +358,8 @@ async function pantallaDelEmbudo(
     ...identidad(f),
     estado: f.estadoEfectivo,
     estadoMotivo: f.estado_motivo,
+    estadoVisto: { estado: f.estado, motivo: f.estado_motivo ?? null },
+    graveVisto: { grave: f.grave === true, motivo: f.grave_motivo ?? null },
     comparteCama: f.comparteCama,
     espacio: `salidas:${captura.personalId ?? "jefe"}`,
     protocoloPendiente: protocoloPendiente(f),

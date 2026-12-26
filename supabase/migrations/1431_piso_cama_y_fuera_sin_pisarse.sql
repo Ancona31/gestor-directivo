@@ -1,10 +1,10 @@
 -- 1431 · Piso: la cama, dónde espera y salir de la unidad dicen qué se veía al abrir; «Deshacer» regresa solo lo suyo.
 -- Origen: docs/propuestas/fase-1-guardados.md §3.
 --
---  · fn_cambiar_cama, fn_liberar_cama_fuera, fn_sale_de_unidad, fn_regreso_a_unidad y fn_espera_cama reciben lo VISTO (p_visto).
---    Con el interruptor «piso» encendido, si otra persona cambió ese dato, no se guarda y se contesta qué hay, quién y cuándo.
---    Lo que cambió la misma persona no se le pregunta. Apagado, o sin lo visto (versión anterior), se guarda como antes, con lo
---    que 1359 impide siempre.
+--  · fn_cambiar_cama, fn_liberar_cama_fuera, fn_sale_de_unidad, fn_regreso_a_unidad, fn_espera_cama, fn_cambiar_estado y
+--    fn_marcar_grave reciben lo VISTO (p_visto). Si otra persona cambió ese dato, no se guarda y se contesta qué hay, quién y
+--    cuándo, con el interruptor «piso» encendido o apagado (pedido 2026-12-26-82). Lo que cambió la misma persona no se le
+--    pregunta. Sin lo visto (versión anterior) se guarda como antes, con lo que 1359 impide siempre.
 --  · La cama viaja como un solo dato, {cama, ajena}; dónde espera, {lugar, detalle}: un detalle no vale en otro lugar.
 --  · fn_usar_cama_apartada (nueva): «Liberar y usar» en una sola operación: cambian los dos pacientes o ninguno.
 --  · fn_deshacer_en_censo (nueva): regresa lo que ESE guardado reemplazó (lo dice la bitácora, no la pantalla), con su médico
@@ -32,14 +32,14 @@ language sql immutable set search_path = pg_catalog, pg_temp as $$
 $$;
 
 -- Lo visto, sin lo que cambió la misma persona que guarda: su pantalla puede ir atrás de lo que ella acaba de hacer. Solo
--- busca en la bitácora si algo difiere y la protección está encendida.
+-- busca en la bitácora si algo difiere.
 create function app.visto_sin_lo_mio(p_tabla text, p_registro uuid, p_visto jsonb, p_ahora jsonb, p_columnas jsonb) returns jsonb
 language plpgsql stable security definer set search_path = pg_catalog, public, pg_temp as $$
 declare
   k text;
   v jsonb := p_visto;
 begin
-  if p_visto is null or p_visto @> p_ahora or not app.guardados_protegidos('piso') then
+  if p_visto is null or p_visto @> p_ahora then
     return p_visto;
   end if;
   for k in select jsonb_object_keys(p_ahora) loop
@@ -52,14 +52,38 @@ begin
   return v;
 end $$;
 
--- La regla común para la cama de un paciente ya apartado: «guardar» o «igual», o rechaza con lo que hay.
+-- app.revisar_guardado (1309) sin mirar el interruptor: avisa siempre que la pantalla manda lo visto.
+create function app.revisar_siempre(
+  p_tabla text, p_registro uuid, p_visto jsonb, p_ahora jsonb, p_nuevo jsonb, p_columnas jsonb) returns text
+language plpgsql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+declare
+  v_choque text[];
+  v_falta text;
+begin
+  if p_visto is null then
+    return 'guardar';
+  end if;
+  select string_agg(k, ', ' order by k) into v_falta
+    from jsonb_object_keys(p_nuevo) k where not (p_visto ? k and p_ahora ? k);
+  if v_falta is not null then
+    raise exception 'Falta lo que se vio de: %', v_falta using errcode = '22023', hint = 'falta_visto';
+  end if;
+  select array_agg(k order by k) into v_choque
+    from jsonb_object_keys(p_nuevo) k where p_ahora -> k <> p_visto -> k and p_ahora -> k <> p_nuevo -> k;
+  if v_choque is not null then
+    perform app.guardado_choque('dato_cambio', p_tabla, p_registro, v_choque, p_ahora, p_columnas);
+  end if;
+  return case when p_ahora @> p_nuevo then 'igual' else 'guardar' end;
+end $$;
+
+-- La regla para la cama de un paciente ya apartado: «guardar» o «igual», o rechaza con lo que hay.
 create function app.revisar_cama(e public.estancias, p_visto jsonb, p_cama text, p_ajena boolean) returns text
 language plpgsql stable security definer set search_path = pg_catalog, public, pg_temp as $$
 declare
   c constant jsonb := '{"cama": ["cama", "cama_ajena"]}';
   v_ahora jsonb := app.cama_como_dato(e.cama, e.cama_ajena);
 begin
-  return app.revisar_guardado('piso', 'public.estancias', e.id,
+  return app.revisar_siempre('public.estancias', e.id,
     app.visto_sin_lo_mio('public.estancias', e.id, p_visto, v_ahora, c), v_ahora,
     -- «b 2» y «B2» son la misma (1359).
     app.cama_como_dato(case when app.clave_de_cama(e.servicio_id, p_cama) = app.clave_de_cama(e.servicio_id, e.cama) then e.cama else p_cama end, p_ajena), c);
@@ -76,7 +100,7 @@ $$;
 
 revoke all on function app.censo_apartar(uuid), app.cama_como_dato(text, boolean),
   app.visto_sin_lo_mio(text, uuid, jsonb, jsonb, jsonb), app.revisar_cama(public.estancias, jsonb, text, boolean),
-  app.cama_ultimo_cambio(public.estancias)
+  app.revisar_siempre(text, uuid, jsonb, jsonb, jsonb, jsonb), app.cama_ultimo_cambio(public.estancias)
   from public, anon, authenticated, service_role;
 
 -- ── Cambio de cama ───────────────────────────────────────────────────────────────────────────────
@@ -124,7 +148,7 @@ begin
               e.cama_ajena and v_cama is not null
                 and app.clave_de_cama(v_servicio, v_cama) is distinct from app.clave_de_cama(v_servicio, e.cama)
                 and app.cama_del_servicio(v_servicio, v_cama)) then
-    if e.cama_ajena and p_visto is not null and app.guardados_protegidos('piso') then
+    if e.cama_ajena and p_visto is not null then
       perform app.guardado_choque('dato_cambio', 'public.estancias', e.id, array['cama'],
         jsonb_build_object('cama', jsonb_build_object('cama', e.cama, 'ajena', true, 'servicio', (
           select m.servicio_conjunto from public.manejos_conjuntos m
@@ -712,7 +736,7 @@ comment on function app.fn_deshacer_liberar_cama(uuid) is
   'guardado: devuelve solo la cama que esa salida liberó; si ya tiene otra o la ocupa alguien, no escribe y dice quién y cuándo';
 
 -- ── Dónde espera cama ────────────────────────────────────────────────────────────────────────────
--- p_visto: {donde: {lugar, detalle}, desde}, como se veía al abrir. Con la protección encendida, lo que la persona no cambió no
+-- p_visto: {donde: {lugar, detalle}, desde}, como se veía al abrir. Lo que la persona no cambió no
 -- se escribe: se queda como está ahora.
 drop function app.fn_espera_cama(uuid, text, timestamptz, boolean, text);
 CREATE OR REPLACE FUNCTION app.fn_espera_cama(p_estancia uuid, p_detalle text DEFAULT NULL::text, p_desde timestamp with time zone DEFAULT NULL::timestamp with time zone, p_aproximada boolean DEFAULT false, p_lugar text DEFAULT NULL::text, p_visto jsonb DEFAULT NULL::jsonb, p_clave uuid DEFAULT NULL::uuid)
@@ -770,7 +794,7 @@ begin
     raise exception 'La hora de llegada es de hace más de 72 horas' using errcode = '22023';
   end if;
 
-  if p_visto is not null and app.guardados_protegidos('piso') then
+  if p_visto is not null then
     r := app.espera_inicio(a);
     v_visto := p_visto || jsonb_build_object('desde', (p_visto ->> 'desde')::timestamptz);
     v_ahora := jsonb_build_object('donde', jsonb_build_object('lugar', a.lugar, 'detalle', a.detalle), 'desde', r.desde);
@@ -781,12 +805,12 @@ begin
       v_nuevo := '{}';
     else
       v_visto := app.visto_sin_lo_mio('public.esperas_de_cama', a.id, v_visto, v_ahora - 'desde', c);
-      perform app.revisar_guardado('piso', 'public.esperas_de_cama', a.id, v_visto, v_ahora, v_nuevo, c);
+      perform app.revisar_siempre('public.esperas_de_cama', a.id, v_visto, v_ahora, v_nuevo, c);
     end if;
     -- La hora solo se compara si corrige la de ahora: al cambiar de lugar es la del cambio.
     if p_desde is not null and v_lugar = a.lugar then
       v_visto := app.visto_sin_lo_mio('public.esperas_de_cama', r.id, v_visto, v_ahora - 'donde', c);
-      perform app.revisar_guardado('piso', 'public.esperas_de_cama', r.id, v_visto, v_ahora, jsonb_build_object('desde', least(p_desde, now())), c);
+      perform app.revisar_siempre('public.esperas_de_cama', r.id, v_visto, v_ahora, jsonb_build_object('desde', least(p_desde, now())), c);
       v_nuevo := v_nuevo || jsonb_build_object('desde', least(p_desde, now()));
     end if;
     if v_ahora @> v_nuevo and p_aproximada is not true then
@@ -879,4 +903,164 @@ begin
 end $function$;
 revoke all on function app.fn_espera_cama(uuid, text, timestamptz, boolean, text, jsonb, uuid) from public, anon, service_role;
 grant execute on function app.fn_espera_cama(uuid, text, timestamptz, boolean, text, jsonb, uuid) to authenticated;
+comment on function app.fn_espera_cama(uuid, text, timestamptz, boolean, text, jsonb, uuid) is
+  'guardado: compara dónde espera y desde cuándo con lo que se veía (app.revisar_siempre); lo que no se tocó no se escribe';
 
+-- ── Estado y grave ───────────────────────────────────────────────────────────────────────────────
+-- ¿El estado sigue como lo decidió quien lo vio? No cuenta lo que se mueve solo: el protocolo (recién ingresado, listo para
+-- programar) y la prealta que cumple su hora. p_visto: {estado: {estado, motivo}}. Con «deshace», además, lo último tiene que ser
+-- de quien deshace.
+create function app.revisar_estado(e public.estancias, p_visto jsonb, p_estado text, p_motivo text) returns text
+language plpgsql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+declare
+  c constant jsonb := '{"estado": ["estado", "estado_motivo"]}';
+  v jsonb := p_visto -> 'estado';
+  v_sigue boolean;
+  v_igual boolean := e.estado::text = p_estado and e.estado_motivo is not distinct from p_motivo;
+  v_mio boolean;
+  v_solo constant text[] := '{recien_ingresado,listo_para_programar}';
+begin
+  if v ->> 'estado' is null then
+    raise exception 'Falta lo que se vio de: estado' using errcode = '22023', hint = 'falta_visto';
+  end if;
+  v_sigue := v ->> 'estado' = any (v_solo) and e.estado::text = any (v_solo)
+             or v ->> 'estado' = e.estado::text and v ->> 'motivo' is not distinct from e.estado_motivo
+             or v ->> 'estado' = 'prealta' and e.estado = 'listo_para_alta'
+                and (e.estado_motivo = 'Prealta cumplida (24 h)' or v ->> 'motivo' is not distinct from e.estado_motivo);
+  if not v_sigue or (p_visto ->> 'deshace')::boolean then
+    v_mio := coalesce((app.guardado_ultimo_cambio('public.estancias', e.id, '{estado,estado_motivo}') #>> '{por,tu}')::boolean, false);
+    if not v_mio and (not v_igual or (p_visto ->> 'deshace')::boolean) or not v_sigue and (p_visto ->> 'deshace')::boolean then
+      perform app.guardado_choque('dato_cambio', 'public.estancias', e.id, array['estado'],
+        jsonb_build_object('estado', jsonb_build_object('estado', e.estado, 'motivo', e.estado_motivo)), c);
+    end if;
+  end if;
+  return case when v_igual then 'igual' else 'guardar' end;
+end $$;
+revoke all on function app.revisar_estado(public.estancias, jsonb, text, text) from public, anon, authenticated, service_role;
+
+-- p_sin_cirugia: «se va sin operarse» en el mismo guardado (como el egreso, 1359): todo o nada.
+drop function app.fn_cambiar_estado(uuid, public.estado_estancia, text, integer);
+CREATE OR REPLACE FUNCTION app.fn_cambiar_estado(p_estancia uuid, p_estado estado_estancia, p_motivo text DEFAULT NULL::text, p_version integer DEFAULT NULL::integer, p_visto jsonb DEFAULT NULL::jsonb, p_sin_cirugia text DEFAULT NULL::text)
+ RETURNS estancias
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+AS $function$
+declare
+  v_servicio uuid := app.exigir_captura();
+  e public.estancias;
+  v_motivo text := left(nullif(trim(p_motivo), ''), 300);
+  v_manual boolean;
+  v_actual public.estancia_estados;
+  v_previo public.estancia_estados;
+begin
+  select * into e from public.estancias where id = p_estancia and servicio_id = v_servicio;
+  if e.id is null then
+    raise exception 'Paciente no encontrado en el censo' using errcode = 'P0002';
+  end if;
+  e := app.censo_apartar(e.id);
+  e := app.censo_tomar_estancia(e.id, p_version);
+  if p_estado is null then
+    raise exception 'Falta el estado' using errcode = '22023';
+  end if;
+  if p_estado = 'alta_demorada' and v_motivo is null then
+    raise exception 'El alta demorada requiere la causa (p. ej. sin ambulancia, papeleo)' using errcode = '22023';
+  end if;
+  if p_estado = 'en_evolucion' and v_motivo is null then
+    raise exception 'En evolución requiere motivo (p. ej. manejo médico, complicación)' using errcode = '22023';
+  end if;
+  if p_visto is not null and app.revisar_estado(e, p_visto, p_estado::text, v_motivo) = 'igual' and p_sin_cirugia is null then
+    return e;
+  end if;
+  if p_sin_cirugia is not null then
+    perform app.fn_se_va_sin_operarse(e.id, p_sin_cirugia);
+    select * into e from public.estancias x where x.id = p_estancia and x.servicio_id = v_servicio;
+  end if;
+  if p_estado = 'programado' and not exists (
+       select from public.cirugias c where c.estancia_id = e.id and c.servicio_id = v_servicio and c.estado = 'programada') then
+    raise exception 'Programado se marca al asignar fecha en el calendario de quirófano' using errcode = '22023';
+  end if;
+  if p_estado = 'listo_para_programar' then
+    raise exception 'Listo para programar lo decide el protocolo (elige «según su protocolo»)' using errcode = '22023';
+  end if;
+  -- Listo para alta y prealta nacen de sus acciones; aquí solo el ingreso posquirúrgico (sale de
+  -- quirófano al llegar) o deshacer en 10 minutos lo que se acaba de hacer.
+  if p_estado in ('prealta', 'listo_para_alta') and e.estado is distinct from p_estado
+     and e.via_ingreso <> 'posquirurgico' then
+    select * into v_actual from public.estancia_estados
+     where estancia_id = e.id and servicio_id = v_servicio and hasta is null
+     order by secuencia desc limit 1;
+    select * into v_previo from public.estancia_estados
+     where estancia_id = e.id and servicio_id = v_servicio and secuencia < v_actual.secuencia
+     order by secuencia desc limit 1;
+    if v_actual.id is null or v_actual.desde < now() - interval '10 minutes'
+       or v_previo.estado is distinct from p_estado then
+      raise exception 'El estado ya no se cambia a mano: «listo para alta» nace de «Actualizar hoy · Ya puede irse» o de la salida del operado'
+        using errcode = 'P0001', hint = 'estado_automatico';
+    end if;
+  end if;
+  v_manual := p_estado in ('en_evolucion', 'prealta', 'listo_para_alta', 'alta_demorada');
+  e.estado := p_estado;
+  e.estado_manual := v_manual;
+  update public.estancias
+     set estado = app.estado_derivado(e), estado_manual = v_manual,
+         estado_motivo = case when v_manual then v_motivo end
+   where id = e.id and servicio_id = v_servicio
+  returning * into e;
+  -- 0640: «Programar» y el estado, juntos (laboratorios vencidos, VPA, detenciones).
+  perform app.recalcular_estado(e.id);
+  select * into e from public.estancias x where x.id = p_estancia and x.servicio_id = v_servicio;
+  return e;
+end $function$;
+revoke all on function app.fn_cambiar_estado(uuid, public.estado_estancia, text, integer, jsonb, text) from public, anon, service_role;
+grant execute on function app.fn_cambiar_estado(uuid, public.estado_estancia, text, integer, jsonb, text) to authenticated;
+comment on function app.fn_cambiar_estado(uuid, public.estado_estancia, text, integer, jsonb, text) is
+  'guardado: compara el estado y su motivo con lo que se veía (app.revisar_estado); al deshacer, solo si lo último es de quien deshace';
+
+-- p_visto: {grave: {grave, motivo}}. Compara solo eso, no la versión del renglón entero.
+drop function app.fn_marcar_grave(uuid, boolean, text, integer);
+CREATE OR REPLACE FUNCTION app.fn_marcar_grave(p_estancia uuid, p_grave boolean, p_motivo text DEFAULT NULL::text, p_version integer DEFAULT NULL::integer, p_visto jsonb DEFAULT NULL::jsonb)
+ RETURNS estancias
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+AS $function$
+declare
+  v_servicio uuid := app.exigir_captura();
+  e public.estancias := app.censo_apartar(p_estancia);
+  v_ahora jsonb := jsonb_build_object('grave', jsonb_build_object('grave', e.grave, 'motivo', e.grave_motivo));
+  c constant jsonb := '{"grave": ["grave", "grave_motivo"]}';
+  v_motivo text := left(nullif(trim(p_motivo), ''), 200);
+begin
+  if p_grave is null then
+    raise exception 'Falta indicar si está grave' using errcode = '22023';
+  end if;
+  if app.revisar_siempre('public.estancias', e.id, app.visto_sin_lo_mio('public.estancias', e.id, p_visto, v_ahora, c), v_ahora,
+       jsonb_build_object('grave', jsonb_build_object('grave', p_grave, 'motivo', case when p_grave then coalesce(v_motivo, e.grave_motivo) end)),
+       c) = 'igual' then
+    return e;
+  end if;
+  if p_visto is null and p_version is not null and e.version <> p_version then
+    if e.grave = p_grave and (not p_grave or v_motivo is null or v_motivo is not distinct from e.grave_motivo) then
+      return e;
+    end if;
+    raise exception 'Este paciente cambió mientras lo veías. Ahora %. Revísalo antes de cambiarlo',
+      case when e.grave then 'está grave' || coalesce(': ' || nullif(trim(e.grave_motivo), ''), '')
+           else 'no está grave' end
+      using errcode = 'PT409', hint = 'conflicto_version';
+  end if;
+  if p_grave and v_motivo is null and nullif(trim(e.grave_motivo), '') is null then
+    raise exception 'Un paciente grave requiere motivo' using errcode = '22023';
+  end if;
+  update public.estancias
+     set grave = p_grave,
+         grave_motivo = case when p_grave then coalesce(v_motivo, e.grave_motivo) end
+   where id = e.id and servicio_id = v_servicio;
+  perform app.recalcular_estado(e.id);
+  select * into e from public.estancias x where x.id = p_estancia and x.servicio_id = v_servicio;
+  return e;
+end $function$;
+revoke all on function app.fn_marcar_grave(uuid, boolean, text, integer, jsonb) from public, anon, service_role;
+grant execute on function app.fn_marcar_grave(uuid, boolean, text, integer, jsonb) to authenticated;
+comment on function app.fn_marcar_grave(uuid, boolean, text, integer, jsonb) is
+  'guardado: compara si está grave y por qué con lo que se veía (app.revisar_siempre); sin lo visto, la versión (1297)';

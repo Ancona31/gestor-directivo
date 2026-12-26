@@ -13,8 +13,8 @@ import { entrarComoResidente, sembrarCensoIngreso } from "./apoyo/censo";
 import { camasDelCatalogo, estancia, pacienteEn } from "./apoyo/salidas";
 
 /**
- * Dos personas y la cama de un paciente, con la protección de guardados encendida (1431): la que llega después ve qué hay,
- * quién lo puso y elige. Una persona sola no ve nada nuevo ni da un toque más. «Deshacer» regresa solo lo suyo. La otra
+ * Dos personas y la cama de un paciente, con la protección de guardados encendida o apagada (1431): la que llega después ve
+ * qué hay, quién lo puso y elige. Una persona sola no ve nada nuevo ni da un toque más. «Deshacer» regresa solo lo suyo. La otra
  * persona guarda desde su equipo, sin pantalla.
  */
 test.skip(!haySupabase, motivoSinSupabase);
@@ -55,10 +55,10 @@ const salidos = (t: Locator) =>
       .filter(Boolean),
   );
 
-async function conProteccion(camas: string[]) {
+async function conProteccion(camas: string[], encendida = true) {
   const s = await sembrarCensoIngreso();
   await camasDelCatalogo(s, camas);
-  psql(`select app.proteger_guardados('${s.servicioId}', 'piso', true)`);
+  psql(`select app.proteger_guardados('${s.servicioId}', 'piso', ${encendida})`);
   const c = await dispositivoDe(s.servicioId, s.medicos[1].nombre);
   const otra = async (fn: string, args: Record<string, unknown>) => {
     const { error } = await c.schema("app").rpc(fn as never, args as never);
@@ -118,6 +118,29 @@ for (const ancho of [320, 1280]) {
     await page.waitForURL(/\/censo(\?|$)/);
     expect(await estancia(estanciaId)).toMatchObject({ cama: "104" });
   });
+
+  for (const encendida of [false, true])
+    test(`301 → 377 → 355, ${ancho} px, protección ${encendida ? "encendida" : "apagada"}: no se guarda sin avisar`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      const { s, otra } = await conProteccion(["301", "355", "377"], encendida);
+      const { estanciaId } = await pacienteEn(s, {
+        nombre: `Paciente Prueba Pasos ${s.sufijo}`,
+        cama: "301",
+      });
+      await entrarComoResidente(page, s);
+      await abrirCama(page, estanciaId);
+      await otra("fn_cambiar_cama", { p_estancia: estanciaId, p_cama: "377" });
+      await opcion(page, "355").click();
+      const t = tarjeta(page, "Ya lo cambiaron de cama");
+      await expect(renglon(t, "ahora")).toContainText("377", { timeout: 20_000 });
+      await expect(renglon(t, "ahora")).toContainText(/Dos · \d\d:\d\d/);
+      expect(await estancia(estanciaId)).toMatchObject({ cama: "377" });
+      await t.getByRole("button", { name: "Poner la 355" }).click();
+      await expect(resultado(page)).toHaveText("Cama 355", { timeout: 20_000 });
+      expect(await estancia(estanciaId)).toMatchObject({ cama: "355" });
+    });
 
   test(`«Deshacer», ${ancho} px: si ya la cambió otra persona, no toca nada y lo enseña`, async ({
     page,
@@ -448,3 +471,128 @@ test("«Sale de la unidad», una persona sola: los mismos toques y ningún aviso
   expect(await estancia(estanciaId)).toMatchObject({ cama: "961" });
   await expect(page.locator("[data-prueba=choque-de-guardado]")).toHaveCount(0);
 });
+
+// ── Estado y grave: la base ya aceptaba la versión y la pantalla no la mandaba (2026-12-26-82) ─────
+
+const causa = (page: Page, n: RegExp) => opcion(page, n).click();
+
+for (const encendida of [false, true]) {
+  const modo = encendida ? "encendida" : "apagada";
+
+  test(`alta demorada, protección ${modo}: si otra persona cambió el estado se elige, y «Deshacer» es solo de lo suyo`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: encendida ? 1280 : 320, height: 700 });
+    const { s, otra } = await conProteccion(["101"], encendida);
+    const { estanciaId } = await pacienteEn(s, {
+      nombre: `Paciente Prueba Demora ${s.sufijo}`,
+      cama: "101",
+      estado: "listo_para_alta",
+    });
+    await entrarComoResidente(page, s);
+    await page.goto(`/censo/${estanciaId}/alta-demorada`);
+    await expect(pregunta(page)).toBeVisible({ timeout: 20_000 });
+    await otra("fn_actualizacion_diaria", {
+      p_estancia: estanciaId,
+      p_valor: "empeoro",
+      p_nota: "Fiebre",
+    });
+    await causa(page, /papeleo/i);
+    const t = tarjeta(page, "Ya cambió su estado");
+    await expect(renglon(t, "ahora")).toContainText("En evolución", { timeout: 20_000 });
+    await expect(renglon(t, "ahora")).toContainText(/Dos · \d\d:\d\d/);
+    await page.waitForTimeout(500);
+    expect(await salidos(t)).toEqual([]);
+    await foto(page, `estado-${modo}`);
+    expect(await estancia(estanciaId)).toMatchObject({ estado: "en_evolucion" });
+    await t.getByRole("button", { name: "Poner Alta demorada" }).click();
+    await expect(resultado(page)).toHaveText("Alta demorada", { timeout: 20_000 });
+
+    await otra("fn_cambiar_estado", {
+      p_estancia: estanciaId,
+      p_estado: "alta_demorada",
+      p_motivo: "Sin ambulancia",
+    });
+    await deshacer(page).click();
+    const no = tarjeta(page, "Ya no se puede deshacer");
+    await expect(renglon(no, "ahora")).toContainText("Alta demorada · Sin ambulancia");
+    expect(await estancia(estanciaId)).toMatchObject({ estado_motivo: "Sin ambulancia" });
+  });
+
+  test(`traslado, protección ${modo}: se registra sin tocar el estado que puso otra persona`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const { s, otra } = await conProteccion(["111"], encendida);
+    const { estanciaId } = await pacienteEn(s, {
+      nombre: `Paciente Prueba Traslado ${s.sufijo}`,
+      cama: "111",
+      estado: "listo_para_alta",
+    });
+    await entrarComoResidente(page, s);
+    await page.goto(`/censo/${estanciaId}/tercer-nivel`);
+    await expect(pregunta(page)).toBeVisible({ timeout: 20_000 });
+    await actual(page).locator("input").fill("Hospital Dos");
+    await opcion(page, "Continuar").click();
+    await opcion(page, /^Hoy/).click();
+    await opcion(page, "08:00").click();
+    await opcion(page, "Después").click();
+    await expect(opcion(page, "Registrar traslado")).toBeVisible();
+    await otra("fn_cambiar_estado", {
+      p_estancia: estanciaId,
+      p_estado: "alta_demorada",
+      p_motivo: "Papeleo",
+    });
+    await page.locator("#f-confirm").click();
+    const t = tarjeta(page, "Ya cambió su estado");
+    await expect(renglon(t, "ahora")).toContainText("Alta demorada · Papeleo", { timeout: 20_000 });
+    expect(await estancia(estanciaId)).toMatchObject({ envio_tercer_nivel: false });
+    await t.getByRole("button", { name: "Registrar sin tocar su estado" }).click();
+    await expect(resultado(page)).toHaveText("Traslado a otra unidad", { timeout: 20_000 });
+    expect(await estancia(estanciaId)).toMatchObject({
+      estado: "alta_demorada",
+      estado_motivo: "Papeleo",
+      envio_tercer_nivel: true,
+    });
+  });
+}
+
+for (const encendida of [false, true])
+  test(`salida del operado, protección ${encendida ? "encendida" : "apagada"}: grave no cambia el motivo que puso otra persona`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: encendida ? 320 : 1280, height: 700 });
+    const { s, otra } = await conProteccion(["121"], encendida);
+    const { estanciaId } = await pacienteEn(s, {
+      nombre: `Paciente Prueba Operado ${s.sufijo}`,
+      cama: "121",
+      operado: { sangradoMl: 80 },
+    });
+    await entrarComoResidente(page, s);
+    await page.goto(`/censo/${estanciaId}/salida`);
+    await expect(pregunta(page)).toHaveText("¿Cómo sale?", { timeout: 20_000 });
+    await otra("fn_marcar_grave", {
+      p_estancia: estanciaId,
+      p_grave: true,
+      p_motivo: "Choque séptico",
+    });
+    await opcion(page, /^En evolución/).click();
+    for (let i = 0; i < 8; i++) {
+      const p = (await pregunta(page).textContent()) ?? "";
+      if (p === "Revisa y confirma") break;
+      await opcion(page, /^(Se agravó|Sí, marcar grave|Derrame pleural|No)/).click();
+      await expect(pregunta(page)).not.toHaveText(p);
+    }
+    await opcion(page, "Guardar · En evolución").click();
+    const t = tarjeta(page, "Ya cambiaron si está grave");
+    await expect(renglon(t, "ahora")).toContainText("Grave: Choque séptico", { timeout: 20_000 });
+    expect(
+      psql(`select count(*) from public.salidas_operado where estancia_id = '${estanciaId}'`),
+    ).toBe("0");
+    await t.getByRole("button", { name: "Dejar lo que ya dice" }).click();
+    await expect(resultado(page)).toHaveText("En evolución", { timeout: 20_000 });
+    expect(await estancia(estanciaId)).toMatchObject({ grave_motivo: "Choque séptico" });
+    expect(
+      psql(`select count(*) from public.salidas_operado where estancia_id = '${estanciaId}'`),
+    ).toBe("1");
+  });

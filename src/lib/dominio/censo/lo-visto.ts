@@ -3,8 +3,10 @@
  * cambió, y cómo se dice cada valor en la tarjeta de choque. Puro.
  */
 import type { Choque, Visto } from "@/lib/dominio/guardado";
+import { ETIQUETA_ESTADO } from "./etiquetas";
 import { textoEsperaCama } from "./espera";
 import type { LugarEspera } from "./espera";
+import type { EstadoEstancia } from "./tipos";
 
 /** La cama es un solo dato: cuál, y si es de otro servicio. */
 export interface CamaVista {
@@ -19,6 +21,19 @@ export interface EsperaVista {
   desde: string;
 }
 export type LoVistoDeEspera = Visto<EsperaVista>;
+
+/** El estado que guarda la base (no el que se ve) con su motivo: un solo dato. */
+export interface EstadoVisto {
+  estado: EstadoEstancia;
+  motivo: string | null;
+}
+export type LoVistoDeEstado = Visto<{ estado: EstadoVisto }>;
+
+export interface GraveVisto {
+  grave: boolean;
+  motivo: string | null;
+}
+export type LoVistoDeGrave = Visto<{ grave: GraveVisto }>;
 
 type Objeto = Record<string, unknown>;
 const objeto = (x: unknown): Objeto => (x && typeof x === "object" ? (x as Objeto) : {});
@@ -44,6 +59,17 @@ export function escribirDatoDeCama(dato: string, valor: unknown): string {
       detalle: texto(v.detalle),
     });
   }
+  if (dato === "estado") {
+    const v = objeto(valor);
+    const estado = ETIQUETA_ESTADO[texto(v.estado) as EstadoEstancia] ?? "Otro estado";
+    return [estado, texto(v.motivo)].filter(Boolean).join(" · ");
+  }
+  if (dato === "grave") {
+    const v = objeto(valor);
+    return v.grave === true
+      ? ["Grave", texto(v.motivo)].filter(Boolean).join(": ")
+      : "No está grave";
+  }
   if (dato === "tratante") return `Médico tratante: ${texto(valor) ?? "sin asignar"}`;
   return texto(valor) ?? "";
 }
@@ -63,6 +89,22 @@ export function camaVistaValida(x: unknown): { cama: CamaVista } | null {
   if (typeof v.ajena !== "boolean") return null;
   if (v.cama !== null && (typeof v.cama !== "string" || v.cama.length > 20)) return null;
   return { cama: { cama: v.cama, ajena: v.ajena } };
+}
+
+const motivoValido = (x: unknown): x is string | null =>
+  x === null || (typeof x === "string" && x.length <= 300);
+
+export function estadoVistoValido(x: unknown): { estado: EstadoVisto } | null {
+  const v = objeto(objeto(x).estado);
+  if (typeof v.estado !== "string" || !(v.estado in ETIQUETA_ESTADO) || !motivoValido(v.motivo))
+    return null;
+  return { estado: { estado: v.estado as EstadoEstancia, motivo: v.motivo } };
+}
+
+export function graveVistoValido(x: unknown): { grave: GraveVisto } | null {
+  const v = objeto(objeto(x).grave);
+  if (typeof v.grave !== "boolean" || !motivoValido(v.motivo)) return null;
+  return { grave: { grave: v.grave, motivo: v.motivo } };
 }
 
 export function esperaVistaValida(x: unknown): EsperaVista | null {

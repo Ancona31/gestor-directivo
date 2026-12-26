@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# La cama, «Liberar y usar», dónde espera cama y salir de la unidad, con lo que se veía al abrir (1431): encendida, si otra
-# persona cambió lo mismo se dice qué hay, quién y cuándo; apagada se guarda como antes; «Deshacer» regresa solo lo suyo.
+# La cama, «Liberar y usar», dónde espera cama, salir de la unidad, el estado y grave, con lo que se veía al abrir (1431): encendida, si otra
+# persona cambió lo mismo se dice qué hay, quién y cuándo, igual que apagada; «Deshacer» regresa solo lo suyo.
 # Dos conexiones de verdad, como `authenticated`; dos hospitales con las mismas camas y la misma clave; y las llamadas de la
 # versión anterior, con sus argumentos exactos.
 # Uso: BD_LOCAL=<base> supabase/tests/1431_cama_y_fuera_sin_pisarse.sh   (la base ya con migraciones)
@@ -114,6 +114,9 @@ espera() { # lugar detalle desde, y lo que se veía: lugar detalle desde
   echo "app.fn_espera_cama('$E', nullif('$2', ''), $3, false, '$1', '{\"donde\": {\"lugar\": \"$4\", \"detalle\": $([[ -n "$5" ]] && echo "\"$5\"" || echo null)}, \"desde\": \"$6\"}', '${7:-$(uuid)}')"
 }
 donde() { q -c "select lugar || ' ' || coalesce(detalle, '-') from public.esperas_de_cama where estancia_id = '$E' and hasta is null"; }
+estado() { # estado motivo, y lo que se veía: estado motivo [deshace]
+  echo "app.fn_cambiar_estado('$E', '$1', '$2', p_visto => '{\"estado\": {\"estado\": \"$3\", \"motivo\": $([[ -n "$4" ]] && echo "\"$4\"" || echo null)}, \"deshace\": ${5:-false}}')"
+}
 foto() { # el paciente, sus salidas, sus esperas y el turno del rol, sin versiones ni horas de guardado
   q -c "select md5((to_jsonb(e) - '{version,actualizado_en}'::text[])::text) ||
           md5((select coalesce(jsonb_agg(to_jsonb(s) order by s.id), '[]') from public.salidas_de_unidad s where s.estancia_id = e.id)::text) ||
@@ -173,14 +176,10 @@ for protegida in false true; do
   nuevo "$ANA" S6
   KA="$(uuid)"; pide "$ANA" "$(cama S7 S6 "$KA")" >/dev/null
   R="$(pide "$BETO" "$(cama S8 S6)")"
-  if $protegida; then
-    dice "no se guarda: dice qué hay y quién" "$R" 'PT409'
-    dice "la S7, de Ana" "$R" '"cama": "S7".*Ana Ficticia|Ana Ficticia.*"cama": "S7"'
-    es "sigue la de Ana" "$(de cama)" S7
-    dice "si elige la suya, con lo que se le enseñó, se guarda" "$(pide "$BETO" "$(cama S8 S7)")" '"cama": "S8"'
-  else
-    dice "se guarda como hoy" "$R" '"cama": "S8"'
-  fi
+  dice "no se guarda: dice qué hay y quién" "$R" 'PT409'
+  dice "la S7, de Ana" "$R" '"cama": "S7".*Ana Ficticia|Ana Ficticia.*"cama": "S7"'
+  es "sigue la de Ana" "$(de cama)" S7
+  dice "si elige la suya, con lo que se le enseñó, se guarda" "$(pide "$BETO" "$(cama S8 S7)")" '"cama": "S8"'
   ANTES="$(foto)"
   R="$(pide "$ANA" "$(deshaz "$KA")")"
   dice "«Deshacer» de Ana, después de Beto: dice que está en la S8 y quién" "$R" '"cama": "S8".*Beto Ficticio|Beto Ficticio.*"cama": "S8"'
@@ -202,8 +201,8 @@ for protegida in false true; do
 
   nuevo "$ANA" S10
   a_la_vez "$ANA" "$(cama S11 S10)" "$BETO" "$(cama S12 S10)"
-  $protegida && es "a la vez: queda la primera" "$(de cama)" S11 || es "a la vez, como hoy" "$(de cama)" S12
-  $protegida && dice "y a la segunda se le dice" "$SEGUNDA" 'PT409.*'
+  es "a la vez: queda la primera" "$(de cama)" S11
+  dice "y a la segunda se le dice" "$SEGUNDA" 'PT409.*'
 
   nuevo "$ANA" S13
   pide "$ANA" "$(cama S14 S13)" >/dev/null
@@ -237,14 +236,12 @@ for protegida in false true; do
   dice "y dice qué anotó" "$R" 'Pasillo 2'
   es "sigue" "$(donde)" "recuperacion Pasillo 2"
 
-  if $protegida; then
-    nuevo "$ANA" S23
-    pide "$ANA" "$(pasa MI-4)" >/dev/null
-    R="$(pide "$BETO" "$(cama S24 S23)")"
-    dice "ya pasó a otro servicio: la tarjeta dice con quién y en qué cama" "$R" 'PT409'
-    dice "Medicina interna, MI-4" "$R" '"cama": "MI-4".*Medicina interna|Medicina interna.*"cama": "MI-4"'
-    es "y no se le pone" "$(de cama)" MI-4
-  fi
+  nuevo "$ANA" S23
+  pide "$ANA" "$(pasa MI-4)" >/dev/null
+  R="$(pide "$BETO" "$(cama S24 S23)")"
+  dice "ya pasó a otro servicio: la tarjeta dice con quién y en qué cama" "$R" 'PT409'
+  dice "Medicina interna, MI-4" "$R" '"cama": "MI-4".*Medicina interna|Medicina interna.*"cama": "MI-4"'
+  es "y no se le pone" "$(de cama)" MI-4
 
   echo " Liberar y usar"
   nuevo "$ANA" S30; F="$E"; pide "$ANA" "$(sale true S30)" >/dev/null
@@ -268,12 +265,10 @@ for protegida in false true; do
   R="$(pide "$ANA" "$(usa "$E" "$F" S33 S35)")"
   dice "ya no estaba apartada: dice dónde está y quién" "$R" 'P0001.*ya está en la S34.*R3 Beto Ficticio'
   es "y nadie se movió" "$(foto) $(foto "$F")" "$ANTES"
-  if $protegida; then
-    pide "$BETO" "$(cama S36 S35)" >/dev/null
-    ANTES="$(foto) $(foto "$F")"
-    dice "al que la usa ya lo movió Beto: se le dice" "$(pide "$ANA" "$(usa "$E" "$F" S34 S35)")" 'PT409'
-    es "y la apartada sigue apartada" "$(foto) $(foto "$F")" "$ANTES"
-  fi
+  pide "$BETO" "$(cama S36 S35)" >/dev/null
+  ANTES="$(foto) $(foto "$F")"
+  dice "al que la usa ya lo movió Beto: se le dice" "$(pide "$ANA" "$(usa "$E" "$F" S34 S35)")" 'PT409'
+  es "y la apartada sigue apartada" "$(foto) $(foto "$F")" "$ANTES"
   nuevo "$ANA" S37; F="$E"; pide "$ANA" "$(sale true S37)" >/dev/null
   nuevo "$ANA" S38; G="$E"; nuevo "$ANA" S39
   a_la_vez "$ANA" "$(usa "$E" "$F" S37 S39)" "$BETO" "$(usa "$G" "$F" S37 S38)"
@@ -286,27 +281,26 @@ for protegida in false true; do
   pide "$BETO" "$(cama S41 S40)" >/dev/null
   ANTES="$(foto)"
   R="$(pide "$ANA" "$(libera S40)")"
-  $protegida && dice "liberar la S40 si Beto ya lo pasó a la S41: pregunta" "$R" 'PT409.*' || dice "liberar otra cama: no se hace, y dice quién" "$R" 'P0001.*ya está en la S41.*Beto Ficticio'
+  dice "liberar la S40 si Beto ya lo pasó a la S41: pregunta" "$R" 'PT409.*'
   es "sin cambios" "$(foto)" "$ANTES"
   R="$(pide "$ANA" "$(libera S41)")"
   dice "si elige liberar la S41, se libera" "$R" '"cama_liberada": "S41"'
   SALIDA="$(q -c "select id from public.salidas_de_unidad where estancia_id = '$E' and cierre is null")"
   R="$(pide "$BETO" "$(libera S41)")"
-  $protegida && dice "ya la habían liberado: es lo mismo, no pregunta" "$R" '"cambio": false' || dice "ya la habían liberado: como hoy" "$R" 'P0001.*ya está sin cama'
+  dice "ya la habían liberado: es lo mismo, no pregunta" "$R" '"cambio": false'
   pide "$BETO" "$(cama S42 '')" >/dev/null
   ANTES="$(foto)"
   dice "deshacer la liberación si Beto ya le dio la S42: no, y dice quién" "$(pide "$ANA" "app.fn_deshacer_liberar_cama('$SALIDA')")" 'P0001.*la S42.*Beto Ficticio'
   es "nada cambió" "$(foto)" "$ANTES"
   R="$(pide "$ANA" "$(regresa S43)")"
-  $protegida && dice "regresa a la S43, pero ya le dieron la S42: pregunta" "$R" 'PT409' || dice "como hoy: su cama sigue apartada" "$R" '22023.*S42 sigue apartada'
-  dice "regresa a la que tiene, sin preguntar" "$(pide "$ANA" "$(regresa S42)")" "$($protegida && echo '"cierre": "regreso"' || echo '22023')"
-  $protegida || pide "$ANA" "app.fn_regreso_a_unidad('$E')" >/dev/null
+  dice "regresa a la S43, pero ya le dieron la S42: pregunta" "$R" 'PT409'
+  dice "regresa a la que tiene, sin preguntar" "$(pide "$ANA" "$(regresa S42)")" '"cierre": "regreso"'
   dice "segundo regreso: dice quién lo registró" "$(pide "$BETO" "app.fn_regreso_a_unidad('$E')")" 'P0001.*No está fuera.*R2 Ana Ficticia'
 
   nuevo "$ANA" S44; pide "$BETO" "$(cama S45 S44)" >/dev/null
   ANTES="$(foto)"
   R="$(pide "$ANA" "$(sale false S44)")"
-  $protegida && dice "sale y se libera la S44, que ya no es la suya: pregunta" "$R" 'PT409' || dice "sale y se libera otra cama: no, y dice quién" "$R" 'P0001.*Beto Ficticio'
+  dice "sale y se libera la S44, que ya no es la suya: pregunta" "$R" 'PT409'
   es "ni la salida se anotó" "$(foto)" "$ANTES"
   dice "sale y se guarda: no compara la cama" "$(pide "$ANA" "$(sale true S44)")" '"cama": "S45"'
 
@@ -320,20 +314,16 @@ for protegida in false true; do
   nuevo "$ANA"; T="$(abierta)"
   dice "Ana: recuperación" "$(pide "$ANA" "$(espera recuperacion '' null urgencias '' "$T")")" '"lugar": "recuperacion"'
   R="$(pide "$BETO" "$(espera urgencias 'Pasillo 3' null urgencias '' "$T")")"
-  if $protegida; then
-    dice "Beto, «Pasillo 3» de Urgencias: pregunta y dice dónde y quién" "$R" 'recuperacion.*Ana Ficticia|Ana Ficticia.*recuperacion'
-    es "sigue lo de Ana" "$(donde)" "recuperacion -"
-    T="$(abierta)"
-    pide "$ANA" "$(espera recuperacion 'Cama 4' null recuperacion '' "$T")" >/dev/null
-    R="$(pide "$BETO" "$(espera recuperacion '' "now() - interval '1 minute'" recuperacion '' "$T")")"
-    dice "Beto solo anota la hora: se guarda" "$R" '"detalle": "Cama 4"'
-    es "sin borrar el detalle de Ana" "$(donde)" "recuperacion Cama 4"
-    dice "abrir y guardar sin tocar nada: no escribe" "$(pide "$BETO" "$(espera recuperacion 'Cama 4' null recuperacion 'Cama 4' "$(abierta)")")" '"cambio": false'
-    R="$(pide "$ANA" "$(espera recuperacion 'Cama 4' "now() - interval '3 minutes'" recuperacion 'Cama 4' "$T")")"
-    dice "la hora que ya corrigió Beto: pregunta" "$R" '"desde".*Beto Ficticio|Beto Ficticio.*"desde"'
-  else
-    es "como hoy" "$(donde)" "urgencias Pasillo 3"
-  fi
+  dice "Beto, «Pasillo 3» de Urgencias: pregunta y dice dónde y quién" "$R" 'recuperacion.*Ana Ficticia|Ana Ficticia.*recuperacion'
+  es "sigue lo de Ana" "$(donde)" "recuperacion -"
+  T="$(abierta)"
+  pide "$ANA" "$(espera recuperacion 'Cama 4' null recuperacion '' "$T")" >/dev/null
+  R="$(pide "$BETO" "$(espera recuperacion '' "now() - interval '1 minute'" recuperacion '' "$T")")"
+  dice "Beto solo anota la hora: se guarda" "$R" '"detalle": "Cama 4"'
+  es "sin borrar el detalle de Ana" "$(donde)" "recuperacion Cama 4"
+  dice "abrir y guardar sin tocar nada: no escribe" "$(pide "$BETO" "$(espera recuperacion 'Cama 4' null recuperacion 'Cama 4' "$(abierta)")")" '"cambio": false'
+  R="$(pide "$ANA" "$(espera recuperacion 'Cama 4' "now() - interval '3 minutes'" recuperacion 'Cama 4' "$T")")"
+  dice "la hora que ya corrigió Beto: pregunta" "$R" '"desde".*Beto Ficticio|Beto Ficticio.*"desde"'
   K="$(uuid)"; T="$(abierta)"; L="$(donde | cut -d' ' -f1)"; Q="$(donde | cut -d' ' -f2-)"
   pide "$ANA" "$(espera otro 'Consultorio' null "$L" "$Q" "$T" "$K")" >/dev/null
   es "se cambia" "$(donde)" "otro Consultorio"
@@ -341,6 +331,46 @@ for protegida in false true; do
   dice "la versión anterior guarda como hoy" "$(pide "$BETO" "app.fn_espera_cama('$E', 'Pasillo 9', null, false, 'urgencias')")" 'Pasillo 9'
   pide "$BETO" "$(cama S50 '')" >/dev/null
   dice "ya tiene cama: dice cuál y quién" "$(pide "$ANA" "$(espera urgencias 'Pasillo 1' null urgencias 'Pasillo 9' "$T")")" 'P0001.*ya está en la S50.*Beto Ficticio'
+
+  echo " Estado y grave"
+  nuevo "$ANA" S60
+  pide "$ANA" "$(estado alta_demorada Papeleo en_evolucion 'Manejo médico')" >/dev/null
+  R="$(pide "$BETO" "$(estado alta_demorada 'Sin ambulancia' en_evolucion 'Manejo médico')")"
+  dice "Ana, alta demorada; Beto, otra causa con la pantalla de antes: se le dice cuál y quién" "$R" 'Papeleo.*Ana Ficticia|Ana Ficticia.*Papeleo'
+  es "sigue lo de Ana" "$(de "estado || ' ' || estado_motivo")" "alta_demorada Papeleo"
+  dice "Ana corrige su propia causa con la pantalla de antes: sin aviso" "$(pide "$ANA" "$(estado alta_demorada 'Falta receta' en_evolucion 'Manejo médico')")" 'Falta receta'
+  pide "$BETO" "$(estado alta_demorada 'Sin ambulancia' alta_demorada 'Falta receta')" >/dev/null
+  ANTES="$(foto)"
+  dice "«Deshacer» de Ana: ya es de Beto" "$(pide "$ANA" "$(estado en_evolucion 'Manejo médico' alta_demorada 'Falta receta' true)")" 'Sin ambulancia.*Beto Ficticio|Beto Ficticio.*Sin ambulancia'
+  es "y no toca nada" "$(foto)" "$ANTES"
+  pide "$BETO" "$(estado en_evolucion 'Manejo médico' alta_demorada 'Sin ambulancia' true)" >/dev/null
+  es "el de Beto sí" "$(de "estado || ' ' || estado_motivo")" "en_evolucion Manejo médico"
+  dice "la versión anterior guarda como hoy" "$(pide "$ANA" "app.fn_cambiar_estado('$E', 'alta_demorada', 'Papeleo')")" 'Papeleo'
+  q -c "select set_config('app.prealta_hasta', (now() - interval '1 minute')::text, true);
+        update public.estancias set estado = 'prealta', estado_motivo = null where id = '$E'; select app.avanzar_prealtas()" >/dev/null
+  dice "la prealta cumplió su hora sola: sin aviso" "$(pide "$ANA" "$(estado alta_demorada Papeleo prealta '')")" 'Papeleo'
+  R="$(pide "$BETO" "app.fn_marcar_grave('$E', true, 'Sangrado', p_visto => '{\"grave\": {\"grave\": false, \"motivo\": null}}')")"
+  dice "Beto lo marca grave, aunque cambió el estado: se guarda" "$R" 'Sangrado'
+  R="$(pide "$ANA" "app.fn_marcar_grave('$E', true, 'Choque', p_visto => '{\"grave\": {\"grave\": false, \"motivo\": null}}')")"
+  dice "Ana, con otro motivo: se le dice cuál y quién" "$R" 'Sangrado.*Beto Ficticio|Beto Ficticio.*Sangrado'
+  es "sigue el de Beto" "$(de grave_motivo)" Sangrado
+  dice "el vecino no lo cambia" "$(pide "$CARLA" "$(estado alta_demorada Papeleo alta_demorada Papeleo)")" 'P0002'
+
+  # Se va sin operarse y alta demorada: los dos o ninguno.
+  nuevo "$ANA" S61
+  pide "$ANA" "app.fn_iniciar_protocolo('$E', array['tomar_labs', 'ekg'], p_clave => gen_random_uuid())" >"$TMP/protocolo" 2>&1
+  VIO="$(de estado)"
+  pide "$BETO" "app.fn_marcar_grave('$E', false)" >/dev/null
+  ABIERTOS="$(q -c "select count(*) from public.pendientes where estancia_id = '$E' and estado = 'abierto'")"
+  es "con su protocolo abierto" "$((ABIERTOS > 0))" 1
+  q -c "update public.estancias set estado = 'en_evolucion', estado_manual = true, estado_motivo = 'Fiebre' where id = '$E'"
+  R="$(pide "$ANA" "app.fn_cambiar_estado('$E', 'alta_demorada', 'Papeleo', p_sin_cirugia => 'manejo_conservador',
+    p_visto => '{\"estado\": {\"estado\": \"$VIO\", \"motivo\": null}}')")"
+  dice "si el estado cambió, no se cierra el protocolo" "$R" 'PT409'
+  es "sus pendientes siguen abiertos" "$(q -c "select count(*) from public.pendientes where estancia_id = '$E' and estado = 'abierto'")" "$ABIERTOS"
+  pide "$ANA" "app.fn_cambiar_estado('$E', 'alta_demorada', 'Papeleo', p_sin_cirugia => 'manejo_conservador',
+    p_visto => '{\"estado\": {\"estado\": \"en_evolucion\", \"motivo\": \"Fiebre\"}}')" >"$TMP/sin" 2>&1
+  es "con lo de ahora, los dos juntos" "$(de "estado || ' ' || requiere_protocolo")" "alta_demorada false"
 
   echo " El hospital vecino"
   nuevo "$ANA" S51; X="$E"; K="$(uuid)"

@@ -30,13 +30,20 @@ import {
   textoEgresoCambioServicio,
   textoCamaVista,
   type CamaVista,
+  type EstadoVisto,
+  type GraveVisto,
   type LoVistoDeCama,
+  type LoVistoDeEstado,
+  type LoVistoDeGrave,
+  escribirDatoDeCama,
+  estadoVistoValido,
+  graveVistoValido,
   type EstadoVisible,
   type ValorActualizacion,
 } from "@/lib/dominio/censo";
 import {
   actualizarHoyAccion,
-  altaDemoradaAccion,
+  dejarEnAltaDemoradaAccion,
   anularActualizacionAccion,
   deshacerCamaAccion,
   ponerCamaAccion,
@@ -45,14 +52,14 @@ import {
   deshacerSinOperarseAccion,
   deshacerEseEgresoAccion,
   egresarAccion,
-  guardarSalidaAccion,
+  registrarSalidaDelOperadoAccion,
   marcarGraveSalidaAccion,
   deshacerCambioServicioAccion,
   otroServicioAccion,
   regresaAccion,
   responderCirugiaAccion,
-  tercerNivelAccion,
-  volverAEstadoAccion,
+  registrarTrasladoAccion,
+  regresarEstadoAccion,
   type RespuestaSalida,
 } from "@/app/(personal)/censo/[estancia]/acciones-salidas";
 import { CamasApartadas, type FalloDeCama } from "./CamasApartadas";
@@ -60,7 +67,7 @@ import {
   deshacerEnCondicionesAccion,
   yaEnCondicionesAccion,
 } from "@/app/(personal)/_piso/acciones-ciclo";
-import { YA_ESTABA_EGRESADO } from "@/lib/dominio/censo/salidas";
+import { ESPERA_TRASLADO, YA_ESTABA_EGRESADO } from "@/lib/dominio/censo/salidas";
 import type { CamaApartada } from "./camas-apartadas";
 import {
   EmbudoPasos,
@@ -130,6 +137,9 @@ export interface PacienteSalida {
   /** El que se ve (puede ser «Completar protocolo»). */
   estado: EstadoVisible;
   estadoMotivo: string | null;
+  /** Los que guarda la base, no los que se ven: con ellos se compara al guardar (1431). */
+  estadoVisto: EstadoVisto;
+  graveVisto: GraveVisto;
   /** Espacio de borradores de quien captura (`salidas:<persona>`). */
   espacio: string;
   /**
@@ -255,16 +265,19 @@ export const alDeshacer = (
       : r.error;
 
 /**
- * La cama como se veía al abrir el embudo (1431). `alDia()`: tras un rechazo que no se elige en la tarjeta, la hoja sigue a
- * la pantalla, para volver a elegir con lo que hay.
+ * Un dato como se veía al abrir el embudo (1431); va también en el borrador. `alDia()`: tras un rechazo que no se elige en la
+ * tarjeta, la hoja sigue a la pantalla, para volver a elegir con lo que hay.
  */
-export function useCamaVista(p: PacienteSalida) {
+function useVistoDelEmbudo<T extends object>(
+  estanciaId: string,
+  ahora: T,
+  valido: (x: unknown) => T | null,
+) {
   const router = useRouter();
   const [sigue, setSigue] = useState(false);
-  const ahora: CamaVista = { cama: p.cama, ajena: p.camaAjena };
-  const { visto, clave, guardado } = useVisto<{ cama: CamaVista }>(
-    sigue ? `${p.estanciaId}:${JSON.stringify(ahora)}` : p.estanciaId,
-    { cama: ahora },
+  const { visto, clave, guardado } = useVisto<T>(
+    sigue ? `${estanciaId}:${JSON.stringify(ahora)}` : estanciaId,
+    ahora,
   );
   return {
     visto,
@@ -272,7 +285,7 @@ export function useCamaVista(p: PacienteSalida) {
     enBorrador: {
       valor: visto,
       retomar: (x: unknown) => {
-        const v = camaVistaValida(x);
+        const v = valido(x);
         if (v) guardado(v);
       },
     },
@@ -281,6 +294,63 @@ export function useCamaVista(p: PacienteSalida) {
       router.refresh();
     },
   };
+}
+
+export const useCamaVista = (p: PacienteSalida) =>
+  useVistoDelEmbudo<{ cama: CamaVista }>(
+    p.estanciaId,
+    { cama: { cama: p.cama, ajena: p.camaAjena } },
+    camaVistaValida,
+  );
+
+const useEstadoVisto = (p: PacienteSalida) =>
+  useVistoDelEmbudo<{ estado: EstadoVisto }>(
+    p.estanciaId,
+    { estado: p.estadoVisto },
+    estadoVistoValido,
+  );
+
+/** Otra persona ya le cambió el estado: se deja o se pone el que se eligió. */
+function preguntarEstado(
+  p: PacienteSalida,
+  zona: string | null,
+  choque: Choque,
+  visto: LoVistoDeEstado,
+  tuyo: string,
+  textoPoner: string,
+  poner: (nuevo: LoVistoDeEstado) => Promise<ResultadoGuardado>,
+  dejar?: { texto: string; hacer: () => Promise<ResultadoGuardado> },
+): ChoqueDelEmbudo {
+  const comun = { choque, paciente: p.nombre, zona, tuyo };
+  if (choque.tipo === "egresado") return { ...comun, elegir: null };
+  return {
+    ...comun,
+    elegir: {
+      titulo: "Ya cambió su estado",
+      alAbrir: `Al abrir decía ${escribirDatoDeCama("estado", visto.estado)}`,
+      textoDejar: dejar?.texto ?? "Dejarlo como está",
+      dejar: dejar?.hacer,
+      textoPoner,
+      poner: () => poner(vistoTrasChoque(visto, choque)),
+    },
+  };
+}
+
+/** «Deshacer» un cambio de estado: solo si sigue como lo dejó quien lo puso. */
+async function regresarEstado(
+  p: PacienteSalida,
+  zona: string | null,
+  dejo: EstadoVisto,
+): Promise<string | null | PreguntaDeChoque> {
+  return alDeshacer(
+    await regresarEstadoAccion(p.estanciaId, {
+      a: { estado: estadoGuardado(p.estado), motivo: p.estadoMotivo },
+      dejo,
+    }).catch(noSabemos),
+    p.nombre,
+    escribirDatoDeCama("estado", dejo),
+    zona,
+  );
 }
 
 /**
@@ -307,8 +377,8 @@ const textoSinSuCama = (perdida: string) =>
 async function deshacerConSinCirugia(
   p: PacienteSalida,
   sinCirugia: MotivoSinCirugia | null,
-  deshacerAccion: () => Promise<string | null>,
-): Promise<string | null> {
+  deshacerAccion: () => Promise<string | null | PreguntaDeChoque>,
+): Promise<string | null | PreguntaDeChoque> {
   const e = await deshacerAccion();
   if (e || !sinCirugia) return e;
   return errorDe(await deshacerSinOperarseAccion(p.estanciaId).catch(noSabemos));
@@ -363,6 +433,11 @@ export function EmbudoSalida({
 }) {
   const borrador = useBorradorSalida(p, "salida", "Salida del operado");
   const reloj = useReloj();
+  const v = useVistoDelEmbudo<{ grave: GraveVisto }>(
+    p.estanciaId,
+    { grave: p.graveVisto },
+    graveVistoValido,
+  );
   const ctx = useMemo(
     () => ({ ...contexto, ahora: reloj.ahora(), zona: reloj.zona }),
     [contexto, reloj],
@@ -374,6 +449,7 @@ export function EmbudoSalida({
       render={(listo, salir) => (
         <EmbudoPasos
           borrador={borrador}
+          visto={v.enBorrador}
           titulo={() => "Salida del operado"}
           resuelto={<Resuelto p={p} />}
           pasos={pasos}
@@ -402,10 +478,40 @@ export function EmbudoSalida({
             />
           )}
           alGuardar={async (a) => {
-            const r = await guardarSalidaAccion(p.estanciaId, cirugiaId, planSalida(a, ctx)).catch(
-              noSabemos,
-            );
-            if (r.ok)
+            const guardar = async (
+              ops: ReturnType<typeof planSalida>,
+              visto: LoVistoDeGrave,
+            ): Promise<ResultadoGuardado> => {
+              const r = await registrarSalidaDelOperadoAccion(p.estanciaId, cirugiaId, ops, {
+                visto,
+                clave: v.clave(ops),
+              }).catch(noSabemos);
+              if (!r.ok)
+                return conChoque(r, (choque) => {
+                  const grave = ops.find((o) => o.tipo === "grave");
+                  const comun = {
+                    choque,
+                    paciente: p.nombre,
+                    zona: reloj.zona,
+                    tuyo: `Grave: ${grave?.motivo ?? ""}`,
+                  };
+                  if (choque.tipo === "egresado") return { ...comun, elegir: null };
+                  return {
+                    ...comun,
+                    elegir: {
+                      titulo: "Ya cambiaron si está grave",
+                      alAbrir: `Al abrir decía ${escribirDatoDeCama("grave", visto.grave)}`,
+                      textoDejar: "Dejar lo que ya dice",
+                      dejar: () =>
+                        guardar(
+                          ops.filter((o) => o !== grave),
+                          visto,
+                        ),
+                      textoPoner: `Poner «${grave?.motivo ?? "Grave"}»`,
+                      poner: () => guardar(ops, vistoTrasChoque(visto, choque)),
+                    },
+                  };
+                });
               listo({
                 titulo:
                   a.salida === "alta"
@@ -421,7 +527,9 @@ export function EmbudoSalida({
                     ? { texto: "Sigue: Egresar", ruta: `/censo/${p.estanciaId}/egreso` }
                     : null,
               });
-            return aGuardado(r);
+              return { ok: true };
+            };
+            return guardar(planSalida(a, ctx), v.visto);
           }}
           alSalir={salir}
         />
@@ -515,14 +623,11 @@ export function EmbudoEgreso({ p, contexto }: { p: PacienteSalida; contexto: Con
                     contexto.estado !== "alta_demorada"
                       ? {
                           hacer: () =>
-                            deshacerConSinCirugia(p, plan.sinCirugia ?? null, async () =>
-                              errorDe(
-                                await volverAEstadoAccion(
-                                  p.estanciaId,
-                                  estadoGuardado(contexto.estado),
-                                  p.estadoMotivo,
-                                ).catch(noSabemos),
-                              ),
+                            deshacerConSinCirugia(p, plan.sinCirugia ?? null, () =>
+                              regresarEstado(p, reloj.zona, {
+                                estado: "alta_demorada",
+                                motivo: "Sin ambulancia",
+                              }),
                             ),
                         }
                       : null,
@@ -581,6 +686,8 @@ export function EmbudoEgreso({ p, contexto }: { p: PacienteSalida; contexto: Con
 export function EmbudoAltaDemorada({ p }: { p: PacienteSalida }) {
   const borrador = useBorradorSalida(p, "alta-demorada", "Alta demorada");
   const router = useRouter();
+  const { zona } = useReloj();
+  const v = useEstadoVisto(p);
   const pasos = useCallback(
     (a: Respuestas) => pasosAltaDemorada(a, p.protocoloPendiente),
     [p.protocoloPendiente],
@@ -591,6 +698,7 @@ export function EmbudoAltaDemorada({ p }: { p: PacienteSalida }) {
       render={(listo, salir) => (
         <EmbudoPasos
           borrador={borrador}
+          visto={v.enBorrador}
           titulo={() => "Alta demorada"}
           resuelto={<Resuelto p={p} />}
           pasos={pasos}
@@ -599,9 +707,25 @@ export function EmbudoAltaDemorada({ p }: { p: PacienteSalida }) {
             const irse = egresoPorMotivo(a.sin_cirugia);
             if (irse) return alEgresoSinOperarse(p, irse, router.replace);
             const sinCirugia = (a.sin_cirugia as MotivoSinCirugia | undefined) ?? null;
-            const causa = valor(a, "causa") ?? "";
-            const r = await altaDemoradaAccion(p.estanciaId, causa, sinCirugia).catch(noSabemos);
-            if (r.ok)
+            const causa = (valor(a, "causa") ?? "").trim();
+            const dejar = async (visto: LoVistoDeEstado): Promise<ResultadoGuardado> => {
+              const r = await dejarEnAltaDemoradaAccion(p.estanciaId, {
+                causa,
+                sinCirugia,
+                visto,
+              }).catch(noSabemos);
+              if (!r.ok)
+                return conChoque(r, (c) =>
+                  preguntarEstado(
+                    p,
+                    zona,
+                    c,
+                    visto,
+                    `Alta demorada · ${causa}`,
+                    "Poner Alta demorada",
+                    dejar,
+                  ),
+                );
               listo({
                 titulo: "Alta demorada",
                 detalle: `${p.nombre} · ${causa.toLowerCase()}`,
@@ -611,20 +735,16 @@ export function EmbudoAltaDemorada({ p }: { p: PacienteSalida }) {
                   p.estado !== "alta_demorada"
                     ? {
                         hacer: () =>
-                          deshacerConSinCirugia(p, sinCirugia, async () =>
-                            errorDe(
-                              await volverAEstadoAccion(
-                                p.estanciaId,
-                                estadoGuardado(p.estado),
-                                p.estadoMotivo,
-                              ).catch(noSabemos),
-                            ),
+                          deshacerConSinCirugia(p, sinCirugia, () =>
+                            regresarEstado(p, zona, { estado: "alta_demorada", motivo: causa }),
                           ),
                       }
                     : null,
                 textoDeshecho: `Sigue en ${ETIQUETA_ESTADO[p.estado].toLowerCase()}`,
               });
-            return aGuardado(r);
+              return { ok: true };
+            };
+            return dejar(v.visto);
           }}
           alSalir={salir}
         />
@@ -1068,6 +1188,7 @@ export function EmbudoTercerNivel({
 }) {
   const borrador = useBorradorSalida(p, "tercer-nivel", "Traslado a otra unidad");
   const reloj = useReloj();
+  const v = useEstadoVisto(p);
   const ahora = useMemo(() => reloj.ahora(), [reloj]);
   const pasos = useCallback(
     (a: Respuestas) => pasosTercerNivel(a, ahora, "", undefined, unidades, reloj.zona),
@@ -1079,6 +1200,7 @@ export function EmbudoTercerNivel({
       render={(listo, salir) => (
         <EmbudoPasos
           borrador={borrador}
+          visto={v.enBorrador}
           titulo={() => "Traslado a otra unidad"}
           resuelto={<Resuelto p={p} />}
           iconoResuelto="ambulancia"
@@ -1097,12 +1219,36 @@ export function EmbudoTercerNivel({
             </>
           )}
           alGuardar={async (a) => {
-            const r = await tercerNivelAccion(
-              p.estanciaId,
-              planTercerNivel(a, "", reloj.zona),
-              p.estado !== "en_evolucion",
-            ).catch(noSabemos);
-            if (r.ok)
+            const registrar = async (
+              /** Con qué estado pasa a «en evolución»; null: el estado no se toca. */
+              visto: LoVistoDeEstado | null,
+            ): Promise<ResultadoGuardado> => {
+              const r = await registrarTrasladoAccion(
+                p.estanciaId,
+                planTercerNivel(a, "", reloj.zona),
+                visto,
+              ).catch(noSabemos);
+              if (!r.ok)
+                return conChoque(r, (c) =>
+                  visto
+                    ? preguntarEstado(
+                        p,
+                        reloj.zona,
+                        c,
+                        visto,
+                        `Traslado · En evolución · ${ESPERA_TRASLADO}`,
+                        "Registrar y pasar a evolución",
+                        registrar,
+                        { texto: "Registrar sin tocar su estado", hacer: () => registrar(null) },
+                      )
+                    : {
+                        choque: c,
+                        paciente: p.nombre,
+                        zona: reloj.zona,
+                        tuyo: "Traslado a otra unidad",
+                        elegir: null,
+                      },
+                );
               listo({
                 titulo: "Traslado a otra unidad",
                 detalle: [
@@ -1122,22 +1268,23 @@ export function EmbudoTercerNivel({
                 deshacer: {
                   etiqueta: "Cancelar el traslado",
                   hacer: async () => {
-                    const e = errorDe(
-                      await cancelarTercerNivelAccion(p.estanciaId).catch(noSabemos),
-                    );
-                    if (e || p.estado === "en_evolucion") return e;
-                    return errorDe(
-                      await volverAEstadoAccion(
-                        p.estanciaId,
-                        estadoGuardado(p.estado),
-                        p.estadoMotivo,
-                      ).catch(noSabemos),
+                    // El estado primero: si otra persona ya lo cambió, no se cancela a medias.
+                    const e = visto
+                      ? await regresarEstado(p, reloj.zona, {
+                          estado: "en_evolucion",
+                          motivo: ESPERA_TRASLADO,
+                        })
+                      : null;
+                    return (
+                      e ?? errorDe(await cancelarTercerNivelAccion(p.estanciaId).catch(noSabemos))
                     );
                   },
                 },
                 textoDeshecho: "Traslado cancelado",
               });
-            return aGuardado(r);
+              return { ok: true };
+            };
+            return registrar(p.estado !== "en_evolucion" ? v.visto : null);
           }}
           alSalir={salir}
         />

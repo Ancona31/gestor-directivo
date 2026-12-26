@@ -8,6 +8,7 @@
  * una `clave` (UUID que la pantalla genera al abrir el formulario y conserva hasta guardar).
  */
 import type { MotivoSinProtocolo } from "@/lib/dominio/censo/sin-protocolo";
+import type { MotivoSinCirugia } from "@/lib/dominio/censo/salidas";
 import type { Database, Json } from "@/tipos/bd";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import type { Visto } from "@/lib/dominio/guardado";
@@ -30,7 +31,13 @@ import type {
   TareaPreparacion,
   VigilarEntrega,
 } from "@/lib/dominio/censo";
-import type { CamaVista, MotivoDetencion, MotivoSemaforo } from "@/lib/dominio/censo";
+import type {
+  CamaVista,
+  EstadoVisto,
+  GraveVisto,
+  MotivoDetencion,
+  MotivoSemaforo,
+} from "@/lib/dominio/censo";
 import {
   propuestaDesdeBase,
   type ProtocoloPropuesto,
@@ -338,11 +345,19 @@ export async function reasignarTratante(
  * programar" los decide el semáforo. "Alta demorada" exige la causa. `version`: la leída
  * (falla con conflicto_version si alguien cambió al paciente).
  */
+export interface OpcionesDeEstado {
+  motivo?: string;
+  version?: number;
+  /** El estado como se veía al abrir (1431). `deshace`: es lo que dejó quien deshace; solo se regresa si lo último es suyo. */
+  visto?: { estado: EstadoVisto; deshace?: true };
+  /** «Se va sin operarse» en el mismo guardado: cierra su protocolo con este motivo, o no cambia nada (1431). */
+  sinCirugia?: MotivoSinCirugia;
+}
 export async function cambiarEstado(
   cliente: ClienteSupabase,
   estanciaId: string,
   estado: EstadoEstancia,
-  opciones: { motivo?: string; version?: number } = {},
+  opciones: OpcionesDeEstado = {},
 ): Promise<Estancia> {
   return llamar(
     cliente,
@@ -352,6 +367,8 @@ export async function cambiarEstado(
       p_estado: estado,
       p_motivo: opciones.motivo,
       p_version: opciones.version,
+      p_visto: opciones.visto as unknown as Json | undefined,
+      p_sin_cirugia: opciones.sinCirugia,
     }),
   );
 }
@@ -388,23 +405,33 @@ export async function marcarAltaDemorada(
   cliente: ClienteSupabase,
   estanciaId: string,
   causa: string,
-  version?: number,
+  opciones: Omit<OpcionesDeEstado, "motivo"> = {},
 ): Promise<Estancia> {
-  return cambiarEstado(cliente, estanciaId, "alta_demorada", { motivo: causa, version });
+  return cambiarEstado(cliente, estanciaId, "alta_demorada", { ...opciones, motivo: causa });
 }
 
-/** `version`: la del paciente que vio quien toca; si otra persona lo cambió, no se pisa (1297). */
+/**
+ * `version`: la del paciente que vio quien toca; si otra persona lo cambió, no se pisa (1297). `visto`: si estaba grave y por
+ * qué; compara solo eso, y manda sobre la versión (1431).
+ */
 export async function marcarGrave(
   cliente: ClienteSupabase,
   estanciaId: string,
   grave: boolean,
   motivo?: string,
   version?: number,
+  visto?: { grave: GraveVisto },
 ): Promise<Estancia> {
   return llamar(
     cliente,
     "fn_marcar_grave",
-    sinVacios({ p_estancia: estanciaId, p_grave: grave, p_motivo: motivo, p_version: version }),
+    sinVacios({
+      p_estancia: estanciaId,
+      p_grave: grave,
+      p_motivo: motivo,
+      p_version: version,
+      p_visto: visto as unknown as Json | undefined,
+    }),
   );
 }
 
@@ -1454,8 +1481,9 @@ export async function crearPendienteLibre(
   cliente: ClienteSupabase,
   estanciaId: string,
   texto: string,
+  clave?: string,
 ): Promise<Pendiente> {
-  return crearPendiente(cliente, estanciaId, "otro", { descripcion: texto });
+  return crearPendiente(cliente, estanciaId, "otro", { descripcion: texto, clave });
 }
 
 /**

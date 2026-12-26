@@ -1703,7 +1703,7 @@ export type Database = {
 { Args: Record<PropertyKey, never>; Returns: string
                            },
 "fn_cambiar_estado":
-{ Args: { "p_estado": Database["public"]['Enums']["estado_estancia"],"p_estancia": string,"p_motivo"?: string,"p_version"?: number }; Returns: Database["public"]['Tables']["estancias"]['Row']
+{ Args: { "p_estado": Database["public"]['Enums']["estado_estancia"],"p_estancia": string,"p_motivo"?: string,"p_sin_cirugia"?: string,"p_version"?: number,"p_visto"?: Json }; Returns: Database["public"]['Tables']["estancias"]['Row']
                           SetofOptions: {
         from: "*"
         to: "estancias"
@@ -2247,7 +2247,7 @@ export type Database = {
 { Args: { "p_clave_a": string,"p_clave_b": string,"p_veredicto": string }; Returns: undefined
                            },
 "fn_marcar_grave":
-{ Args: { "p_estancia": string,"p_grave": boolean,"p_motivo"?: string,"p_version"?: number }; Returns: Database["public"]['Tables']["estancias"]['Row']
+{ Args: { "p_estancia": string,"p_grave": boolean,"p_motivo"?: string,"p_version"?: number,"p_visto"?: Json }; Returns: Database["public"]['Tables']["estancias"]['Row']
                           SetofOptions: {
         from: "*"
         to: "estancias"
@@ -5223,6 +5223,9 @@ export type Database = {
 "revisar_codigo":
 { Args: { "p_equipo": string,"p_hospital": string,"p_huella": string,"p_persona": string }; Returns: Record<string, unknown>
                            },
+"revisar_estado":
+{ Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']>,"p_estado": string,"p_motivo": string,"p_visto": Json }; Returns: string
+                           },
 "revisar_guardado":
 { Args: { "p_ahora": Json,"p_columnas"?: Json,"p_modulo": string,"p_nuevo": Json,"p_registro": string,"p_tabla": string,"p_visto": Json }; Returns: string
                            },
@@ -5230,6 +5233,9 @@ export type Database = {
 { Args: { "p_nombres": (string)[] }; Returns: {
               "nombre": string,"orden": number,"persona": string
             }[]
+                           },
+"revisar_siempre":
+{ Args: { "p_ahora": Json,"p_columnas": Json,"p_nuevo": Json,"p_registro": string,"p_tabla": string,"p_visto": Json }; Returns: string
                            },
 "revocar_sesion":
 { Args: { "nueva": string,"sesion": string }; Returns: undefined

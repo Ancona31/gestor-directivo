@@ -18,11 +18,16 @@ import {
   type RenglonTipo,
   camaVistaValida,
   esperaVistaValida,
+  estadoVistoValido,
+  graveVistoValido,
 } from "@/lib/dominio/censo";
 import type {
   EsperaCama,
   LoVistoDeCama,
   LoVistoDeEspera,
+  LoVistoDeEstado,
+  LoVistoDeGrave,
+  EstadoVisto,
   LugarEspera,
   MotivoSalidaUnidad,
   DecisionPendiente,
@@ -90,6 +95,7 @@ import {
   deshacerSinOperarse,
 } from "./operaciones";
 import { sesionDeCaptura, type SesionDeCaptura } from "./sesion";
+import { ESPERA_TRASLADO } from "@/lib/dominio/censo/salidas";
 
 export type { CodigoFalla };
 /**
@@ -217,6 +223,8 @@ async function aplicarOperacion(
   estanciaId: string,
   op: OperacionSalida,
   cirugiaId?: string,
+  /** La del guardado: cada pendiente lleva la suya, para no repetirlo si se reintenta (1431). */
+  clave?: string,
 ) {
   switch (op.tipo) {
     case "salida":
@@ -226,10 +234,10 @@ async function aplicarOperacion(
       });
     case "pendiente":
       if (op.pendiente !== "hb_posquirurgica") throw new Error("pendiente no previsto");
-      return crearPendiente(c, estanciaId, op.pendiente);
+      return crearPendiente(c, estanciaId, op.pendiente, { clave });
     case "pendiente_libre": {
       const t = texto(op.texto, 200);
-      if (t) await crearPendienteLibre(c, estanciaId, t);
+      if (t) await crearPendienteLibre(c, estanciaId, t, clave);
       return;
     }
     case "grave": {
@@ -264,12 +272,20 @@ async function aplicarOperacion(
 
 const SALIDAS: readonly SalidaOperado[] = ["alta", "prealta", "en_evolucion"];
 
+const NO_SE_RECONOCE = "Vuelve a abrir la hoja: no se reconoce lo que se veía.";
+
+/** Una clave por paso, siempre la misma para el mismo guardado. */
+const clavePaso = (clave: string, paso: number) =>
+  clave.slice(0, -2) + (paso & 0xff).toString(16).padStart(2, "0");
+
 /** Salida del operado: primero la salida (con su motivo) y luego lo que trae consigo. */
 export async function guardarSalidaCaso(
   cliente: ClienteSupabase,
   estanciaId: string,
   cirugiaId: string | null,
   ops: OperacionSalida[],
+  /** `grave`: si estaba grave y por qué, al abrir. */
+  d: { visto: LoVistoDeGrave; clave: string },
   opciones?: OpcionesSalida,
 ): Promise<ResultadoSalida<{ estado: EstadoEstancia; prealtaHasta: string | null }>> {
   const primera = ops[0];
@@ -277,13 +293,21 @@ export async function guardarSalidaCaso(
     return falla("Falta la salida.");
   if (primera.salida === "en_evolucion" && !texto(primera.motivo))
     return falla("En evolución exige el motivo.");
+  const visto = graveVistoValido(d.visto);
+  if (!visto || !UUID.test(d.clave)) return falla(NO_SE_RECONOCE);
+  const grave = ops.find((o) => o.tipo === "grave");
+  const porque = grave ? texto(grave.motivo) : undefined;
+  if (grave && !porque) return falla("Escribe por qué está grave.");
   return conCaptura(cliente, opciones, estanciaId, async (c) => {
+    // Grave va primero: si otra persona ya lo marcó, se pregunta antes de guardar nada (1431).
+    if (porque) await marcarGrave(c, estanciaId, true, porque, undefined, visto);
     const r = await marcarSalidaOperado(c, estanciaId, primera.salida, {
       motivo: texto(primera.motivo),
       cirugiaId: cirugiaId && UUID.test(cirugiaId) ? cirugiaId : undefined,
     });
-    for (const op of ops.slice(1))
-      await aplicarOperacion(c, estanciaId, op, cirugiaId ?? undefined);
+    for (const [i, op] of ops.entries())
+      if (i > 0 && op !== grave)
+        await aplicarOperacion(c, estanciaId, op, cirugiaId ?? undefined, clavePaso(d.clave, i));
     return { estado: r.estado, prealtaHasta: r.prealtaHasta };
   });
 }
@@ -395,31 +419,41 @@ export async function deshacerEgresoCaso(
 export async function altaDemoradaCaso(
   cliente: ClienteSupabase,
   estanciaId: string,
-  causa: string,
-  sinCirugia: MotivoSinCirugia | null = null,
+  d: { causa: string; sinCirugia: MotivoSinCirugia | null; visto: LoVistoDeEstado },
   opciones?: OpcionesSalida,
 ): Promise<ResultadoSalida> {
-  const t = texto(causa);
+  const t = texto(d.causa);
   if (!t) return falla("Falta la causa.");
+  const visto = estadoVistoValido(d.visto);
+  if (!visto) return falla(NO_SE_RECONOCE);
   return conCaptura(cliente, opciones, estanciaId, async (c) => {
-    await conSinCirugia(c, estanciaId, sinCirugia, () => marcarAltaDemorada(c, estanciaId, t));
+    await marcarAltaDemorada(c, estanciaId, t, {
+      visto,
+      sinCirugia: d.sinCirugia && esMotivoSinCirugia(d.sinCirugia) ? d.sinCirugia : undefined,
+    });
     return undefined;
   });
 }
 
 /**
  * Deshacer un cambio de estado de un toque (alta demorada, traslado): vuelve al anterior. La base
- * solo deja regresar a «listo para alta» o «prealta» en los 10 minutos siguientes (0422).
+ * solo deja regresar a «listo para alta» o «prealta» en los 10 minutos siguientes (0422), y solo si sigue como lo dejó
+ * quien deshace (`dejo`, 1431).
  */
 export async function volverAEstadoCaso(
   cliente: ClienteSupabase,
   estanciaId: string,
-  estado: EstadoEstancia,
-  motivo: string | null,
+  d: { a: EstadoVisto; dejo: EstadoVisto },
   opciones?: OpcionesSalida,
 ): Promise<ResultadoSalida> {
+  const a = estadoVistoValido({ estado: d.a });
+  const dejo = estadoVistoValido({ estado: d.dejo });
+  if (!a || !dejo) return falla("Nada que deshacer.");
   return conCaptura(cliente, opciones, estanciaId, async (c) => {
-    await cambiarEstado(c, estanciaId, estado, { motivo: texto(motivo) });
+    await cambiarEstado(c, estanciaId, a.estado.estado, {
+      motivo: texto(a.estado.motivo),
+      visto: { ...dejo, deshace: true },
+    });
     return undefined;
   });
 }
@@ -562,16 +596,27 @@ export async function tercerNivelCaso(
   cliente: ClienteSupabase,
   estanciaId: string,
   ops: OperacionSalida[],
-  pasarAEvolucion: boolean,
+  /** El estado que se veía, para pasarlo a «en evolución»; null: no se toca. */
+  pasarAEvolucion: LoVistoDeEstado | null,
   opciones?: OpcionesSalida,
 ): Promise<ResultadoSalida> {
   if (!ops.some((o) => o.tipo === "tercer_nivel")) return falla("Falta la fecha del traslado.");
+  const visto = pasarAEvolucion ? estadoVistoValido(pasarAEvolucion) : null;
+  if (pasarAEvolucion && !visto) return falla(NO_SE_RECONOCE);
   return conCaptura(cliente, opciones, estanciaId, async (c) => {
-    for (const op of ops) await aplicarOperacion(c, estanciaId, op);
-    if (pasarAEvolucion)
-      await cambiarEstado(c, estanciaId, "en_evolucion", {
-        motivo: "Espera de traslado a otra unidad",
-      });
+    // El estado va primero: si otra persona lo cambió, se pregunta antes de guardar nada (1431).
+    const dejo = { estado: "en_evolucion", motivo: ESPERA_TRASLADO } as const;
+    if (visto) await cambiarEstado(c, estanciaId, dejo.estado, { motivo: dejo.motivo, visto });
+    try {
+      for (const op of ops) await aplicarOperacion(c, estanciaId, op);
+    } catch (e) {
+      if (visto)
+        await cambiarEstado(c, estanciaId, visto.estado.estado, {
+          motivo: visto.estado.motivo ?? undefined,
+          visto: { estado: dejo, deshace: true },
+        }).catch(() => undefined);
+      throw e;
+    }
     return undefined;
   });
 }

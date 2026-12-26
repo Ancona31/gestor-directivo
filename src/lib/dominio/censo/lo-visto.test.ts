@@ -25,6 +25,13 @@ describe("la cama en la tarjeta de choque", () => {
     );
     expect(escribirDatoDeCama("tratante", "Dra. Ficticia")).toBe("Médico tratante: Dra. Ficticia");
   });
+  it("escribe el estado y si está grave", () => {
+    expect(escribirDatoDeCama("estado", { estado: "alta_demorada", motivo: "Papeleo" })).toBe(
+      "Alta demorada · Papeleo",
+    );
+    expect(escribirDatoDeCama("grave", { grave: true, motivo: "Choque" })).toBe("Grave: Choque");
+    expect(escribirDatoDeCama("grave", { grave: false, motivo: null })).toBe("No está grave");
+  });
   it("lee la cama de ahora", () => {
     const de = (ahora: unknown) =>
       camaDelChoque({ tipo: "cambio", datos: [{ dato: "cama", ahora, por: null, en: null }] });

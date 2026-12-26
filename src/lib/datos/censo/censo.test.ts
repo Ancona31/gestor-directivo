@@ -249,7 +249,7 @@ describe("operaciones: arman la llamada a app.fn_*", () => {
               : {},
     }));
     await capturarLaboratorios(cliente, "e", { hb: 7.5, clave: "k" });
-    await marcarAltaDemorada(cliente, "e", "Sin ambulancia", 4);
+    await marcarAltaDemorada(cliente, "e", "Sin ambulancia", { version: 4 });
     await cambiarCama(cliente, "e", null);
     await registrarEnvioTercerNivel(cliente, "e", null);
     await resolverPendiente(cliente, "p");

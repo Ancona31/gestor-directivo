@@ -57,6 +57,9 @@ import type {
   EsperaCama,
   LoVistoDeCama,
   LoVistoDeEspera,
+  LoVistoDeEstado,
+  LoVistoDeGrave,
+  EstadoVisto,
   LugarEspera,
   MotivoSalidaUnidad,
   EstadoEstancia,
@@ -110,13 +113,14 @@ async function conCaptura<T>(
 }
 
 /** Salida del operado: primero la salida (con su motivo) y luego lo que trae consigo. */
-export async function guardarSalidaAccion(
+export async function registrarSalidaDelOperadoAccion(
   estanciaId: string,
   cirugiaId: string | null,
   ops: OperacionSalida[],
+  d: { visto: LoVistoDeGrave; clave: string },
 ): Promise<RespuestaSalida<{ estado: EstadoEstancia; prealtaHasta: string | null }>> {
   return entregar(
-    await guardarSalidaCaso(await clienteServidor(), estanciaId, cirugiaId, ops, AL_CAPTURAR),
+    await guardarSalidaCaso(await clienteServidor(), estanciaId, cirugiaId, ops, d, AL_CAPTURAR),
   );
 }
 
@@ -148,28 +152,23 @@ export async function deshacerEseEgresoAccion(
   return entregar(await deshacerEgresoCaso(await clienteServidor(), estanciaId, d, AL_CAPTURAR));
 }
 
-export async function altaDemoradaAccion(
+/** Alta demorada, con el estado que se veía al abrir (1431). */
+export async function dejarEnAltaDemoradaAccion(
   estanciaId: string,
-  causa: string,
-  sinCirugia: MotivoSinCirugia | null = null,
+  d: { causa: string; sinCirugia: MotivoSinCirugia | null; visto: LoVistoDeEstado },
 ): Promise<RespuestaSalida> {
-  return entregar(
-    await altaDemoradaCaso(await clienteServidor(), estanciaId, causa, sinCirugia, AL_CAPTURAR),
-  );
+  return entregar(await altaDemoradaCaso(await clienteServidor(), estanciaId, d, AL_CAPTURAR));
 }
 
 /**
  * Deshacer un cambio de estado de un toque (alta demorada, traslado): vuelve al anterior. La base
  * solo deja regresar a «listo para alta» o «prealta» en los 10 minutos siguientes (0422).
  */
-export async function volverAEstadoAccion(
+export async function regresarEstadoAccion(
   estanciaId: string,
-  estado: EstadoEstancia,
-  motivo: string | null,
+  d: { a: EstadoVisto; dejo: EstadoVisto },
 ): Promise<RespuestaSalida> {
-  return entregar(
-    await volverAEstadoCaso(await clienteServidor(), estanciaId, estado, motivo, AL_CAPTURAR),
-  );
+  return entregar(await volverAEstadoCaso(await clienteServidor(), estanciaId, d, AL_CAPTURAR));
 }
 
 /** «Deshacer» de «se va sin operarse» (0421): reabre el protocolo y vuelve a «recién ingresado». */
@@ -273,10 +272,10 @@ export async function deshacerCamaAccion(
 }
 
 /** Traslado a otra unidad; si no estaba en evolución, queda "en evolución" con ese motivo. */
-export async function tercerNivelAccion(
+export async function registrarTrasladoAccion(
   estanciaId: string,
   ops: OperacionSalida[],
-  pasarAEvolucion: boolean,
+  pasarAEvolucion: LoVistoDeEstado | null,
 ): Promise<RespuestaSalida> {
   return entregar(
     await tercerNivelCaso(await clienteServidor(), estanciaId, ops, pasarAEvolucion, AL_CAPTURAR),

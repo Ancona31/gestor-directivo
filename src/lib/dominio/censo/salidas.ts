@@ -160,6 +160,9 @@ export interface ContextoSalida {
   otroServicio?: ContextoOtroServicio;
 }
 
+/** El motivo de «en evolución» al registrar un traslado a otra unidad. */
+export const ESPERA_TRASLADO = "Espera de traslado a otra unidad";
+
 /** Operaciones de la salida, en orden. La primera es siempre la salida (con su motivo). */
 export type OperacionSalida =
   | { tipo: "salida"; salida: SalidaOperado; motivo?: string }
