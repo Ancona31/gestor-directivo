@@ -1,6 +1,6 @@
 import { codigoDeSqlstate, type ErrorDeBase } from "@/lib/datos/errores";
 import { consultaSuficiente, normalizarConsulta } from "@/lib/material/claves";
-import { claveContratadaDe, repartosDe } from "@/lib/material/contratos";
+import { repartosDe } from "@/lib/material/contratos";
 import {
   estadoDe,
   OPCIONES_MAX,
@@ -41,7 +41,7 @@ import {
  * El pedido de material de osteosíntesis (1284): leerlo, pedir, marcar a mano y el vale; y lo que el
  * panel necesita del catálogo. Lo usan médicos, residentes y la jefatura, cada quien con su sesión: la
  * base saca de ahí el servicio y la unidad, busca cada id dentro de ellos y decide qué puede ver
- * (proveedores y «sin contrato», solo la jefatura).
+ * (los proveedores, solo la jefatura).
  */
 
 /** Una de las dos: la cirugía o el paciente internado. */
@@ -345,33 +345,24 @@ export async function buscarPiezas(
 }
 
 export interface QuienTrae {
-  /** clave → empresa. La que no está, nadie la trae por contrato. */
-  claves: Record<string, string>;
   /** sistema → empresas que traen algo de él. */
   sistemas: Record<string, string[]>;
 }
 
-/** Quién trae cada clave y cada sistema el día de la cirugía. Solo la jefatura. */
+/** Quién trae cada sistema el día de la cirugía. Solo la jefatura. */
 export async function leerQuienTrae(
   cliente: ClienteSupabase,
   dia: string | null,
 ): Promise<Salida<QuienTrae>> {
-  const app = cliente.schema("app");
-  const args = dia ? { p_fecha: dia } : {};
-  const [claves, sistemas] = await Promise.all([
-    app.rpc("claves_contratadas_material", args),
-    app.rpc("reparto_sistemas_material", args),
-  ]);
-  const error = claves.error ?? sistemas.error;
+  const { data, error } = await cliente
+    .schema("app")
+    .rpc("reparto_sistemas_material", dia ? { p_fecha: dia } : {});
   if (error) return fallo(error, mensaje(error, NO_LEYO));
   return lectura({
     ok: true,
     valor: {
-      claves: Object.fromEntries(
-        (claves.data ?? []).map((f) => claveContratadaDe(f)).map((f) => [f.clave, f.empresa]),
-      ),
       sistemas: Object.fromEntries(
-        Object.entries(repartosDe(sistemas.data ?? [])).map(([id, r]) => [
+        Object.entries(repartosDe(data ?? [])).map(([id, r]) => [
           id,
           r.empresas.map((e) => e.empresa),
         ]),

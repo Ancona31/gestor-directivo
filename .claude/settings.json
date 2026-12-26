@@ -2,7 +2,7 @@
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": "Edit|Write|NotebookEdit|Bash|Artifact|mcp__.*__(publish_files|publish_version|edit_version|create_from_type)",
+        "matcher": "^(Read|Grep|Agent|Task|Edit|Write|NotebookEdit|Bash|Artifact|mcp__.*__(publish_files|publish_version|edit_version|create_from_type|list_sessions|read_artifact|read_shared_artifact|read_file))$",
         "hooks": [
           {
             "type": "command",
@@ -17,7 +17,17 @@
         "hooks": [
           {
             "type": "command",
-            "command": "echo 'Antes de seguir, lee docs/mando/INDICE.md de la rama mando (git fetch origin mando && git show origin/mando:docs/mando/INDICE.md) y el estado de tu módulo. Si tu conversación se acaba de resumir y el índice ya nombra al Project Manager, escribe tu relevo y avísale.'"
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/al-arrancar.mjs\""
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/limite-sesion.mjs\""
           }
         ]
       }

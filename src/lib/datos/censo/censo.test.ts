@@ -65,7 +65,7 @@ describe("errores de la base", () => {
         hint: "cama_ocupada",
       }),
     ).toMatchObject({ codigo: "cama_ocupada", message: "La cama 1 ya está ocupada por X" });
-    expect(errorCenso({ code: "40001", message: "cambió" }).codigo).toBe("conflicto_version");
+    expect(errorCenso({ code: "PT409", message: "cambió" }).codigo).toBe("conflicto_version");
     expect(errorCenso({ code: "22023", message: "Falta el diagnóstico" }).codigo).toBe(
       "dato_invalido",
     );

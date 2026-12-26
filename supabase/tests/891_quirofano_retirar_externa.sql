@@ -2,7 +2,7 @@
 -- (Ortopedia A) y B (Ortopedia B), la vecina.
 -- 1. Forma: columnas del retiro, función con permisos de la sesión.
 -- 2. La vecina (su jefe y su médico) no ve ni retira lo de A (P0002); otro médico de A no retira lo
---    ajeno (42501); sin motivo (22023) y con versión vieja (40001) no se retira.
+--    ajeno (42501); sin motivo (22023) y con versión vieja (PT409) no se retira.
 -- 3. El médico retira la suya sin fecha: sale de la cola externa, «Mis solicitudes» la ve cancelada,
 --    queda quién, cuándo y por qué; el material se anula, la incapacidad se cierra, el acomodo a
 --    mano se anula; la huella de A se mueve (y avisa a su tema sin datos del paciente); la de B no.
@@ -192,7 +192,7 @@ begin
   assert pg_temp.error_de(format($q$select app.fn_retirar_externa(%L, null)$q$, pg_temp.k('ca'))) = '22023';
   assert pg_temp.error_de(format($q$select app.fn_retirar_externa(%L, %L)$q$, pg_temp.k('ca'),
                                  repeat('x', 301))) = '22023';
-  assert pg_temp.error_de(format($q$select app.fn_retirar_externa(%L, 'Viejo', 999)$q$, pg_temp.k('ca'))) = '40001';
+  assert pg_temp.error_de(format($q$select app.fn_retirar_externa(%L, 'Viejo', 999)$q$, pg_temp.k('ca'))) = 'PT409';
   -- Nada cambió.
   assert exists (select from app.cola_externa() c where c.id = pg_temp.k('ca'));
 end $$;

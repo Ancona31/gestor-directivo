@@ -394,7 +394,7 @@ begin
   v := e.version;
   perform app.fn_cambiar_estado(pg_temp.k('mayor'), 'en_evolucion', 'Vigilancia', p_version => v);
   assert pg_temp.error_de(format($q$select app.fn_cambiar_estado(%L, 'en_evolucion', p_version => %s)$q$,
-    pg_temp.k('mayor'), v)) like '40001:%';
+    pg_temp.k('mayor'), v)) like 'PT409:%';
   e := app.fn_cambiar_estado(pg_temp.k('mayor'), 'recien_ingresado');
   assert e.estado = 'listo_para_programar';
 end $$;
@@ -526,7 +526,7 @@ begin
   r := app.fn_cambiar_cama(pg_temp.k('joven'), '  ');
   assert r ->> 'cama' is null, 'en espera de asignación';
   assert pg_temp.error_de(format($q$select app.fn_cambiar_cama(%L, '9', p_version => 1)$q$, pg_temp.k('joven')))
-    like '40001:%';
+    like 'PT409:%';
 end $$;
 
 -- ── Médico tratante por rol para quien quedó sin médico ────────────────────────

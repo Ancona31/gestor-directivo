@@ -256,10 +256,10 @@ begin
   assert pg_temp.error_de($q$select app.fn_guardar_festivo('2027-01-07', 'X', 'otro')$q$) = '22023';
   assert pg_temp.error_de($q$select app.fn_guardar_festivo(null, 'X', 'agregado')$q$) = '22023';
   assert pg_temp.error_de($q$select app.fn_guardar_festivo('1999-12-31', 'X', 'agregado')$q$) = '22023';
-  -- Cambiar el que ya hay: sin su versión, 40001; con ella, sí.
+  -- Cambiar el que ya hay: sin su versión, PT409; con ella, sí.
   perform pg_temp.cuenta(pg_temp.u('f1'));
-  assert pg_temp.error_de($q$select app.fn_guardar_festivo('2027-01-06', 'Mantenimiento', 'agregado')$q$) = '40001';
-  assert pg_temp.error_de($q$select app.fn_guardar_festivo('2027-01-06', 'Mantenimiento', 'agregado', 7)$q$) = '40001';
+  assert pg_temp.error_de($q$select app.fn_guardar_festivo('2027-01-06', 'Mantenimiento', 'agregado')$q$) = 'PT409';
+  assert pg_temp.error_de($q$select app.fn_guardar_festivo('2027-01-06', 'Mantenimiento', 'agregado', 7)$q$) = 'PT409';
   assert app.fn_guardar_festivo('2027-01-06', 'Mantenimiento', 'agregado', 1) = v;
   update ids set version = 2 where clave = 'fumigacion';
   -- Renombrar uno de fábrica (agregado en su fecha).
@@ -332,14 +332,14 @@ begin
   assert (select count(*) from public.festivos where unidad_id = pg_temp.u('a1') and anulado_en is null) = 4;
 end $$;
 
--- Anular: vuelve lo de fábrica; versión vieja, 40001; ya anulado, P0002; se puede volver a quitar.
+-- Anular: vuelve lo de fábrica; versión vieja, PT409; ya anulado, P0002; se puede volver a quitar.
 set local role authenticated;
 do $$
 declare
   v uuid := (select id from ids where clave = 'madres');
 begin
   perform pg_temp.cuenta(pg_temp.u('f1'));
-  assert pg_temp.error_de(format('select app.fn_anular_festivo(%L, 9)', v)) = '40001';
+  assert pg_temp.error_de(format('select app.fn_anular_festivo(%L, 9)', v)) = 'PT409';
   perform app.fn_anular_festivo(v, 1);
   assert pg_temp.festivos('2027-05-01', '2027-05-31') = '2027-05-01 Día del Trabajo, 2027-05-10 Día de las Madres';
   assert app.dias_habiles_entre('2027-05-07', '2027-05-10') = 0;

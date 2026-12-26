@@ -294,7 +294,7 @@ begin
   assert (pg_temp.prog(pg_temp.k('q1'))).colocada_en < now() - interval '23 hours';
   -- El orden debe traer todas las del turno.
   assert pg_temp.error_de(format($q$select app.fn_ms_ordenar_turno(%L, %L, 'matutino', %L)$q$, pg_temp.k('s1'),
-           pg_temp.d('A'), jsonb_build_array(pg_temp.k('q1')))) like '40001:%';
+           pg_temp.d('A'), jsonb_build_array(pg_temp.k('q1')))) like 'PT409:%';
   -- M5: la de e1 (150) de S4 al martes de S2, e1 vacío: S4 e2 queda 10:00–11:29; S2 08:00–10:29.
   r := app.fn_ms_mover(pg_temp.k('q3'), null, pg_temp.k('s2'), pg_temp.d('B'), 'matutino', 1::smallint);
   assert pg_temp.horas(pg_temp.k('q4')) = '10:00–11:29' and pg_temp.horas(pg_temp.k('q3')) = '08:00–10:29',
