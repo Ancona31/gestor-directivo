@@ -1,6 +1,6 @@
 import { mkdirSync } from "node:fs";
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { entrarDosPersonas, tarjetaDeChoque, TAMANOS } from "./apoyo/dos-personas";
+import { cerrarTarjeta, entrarDosPersonas, tarjetaDeChoque, TAMANOS } from "./apoyo/dos-personas";
 import { uuid, type Escenario } from "./apoyo/mi-servicio-bloques";
 import { elegirCon } from "./apoyo/recorte-quirofano";
 import { abrirHospital, elegirNombre, escribirPin, sembrarHospital } from "./apoyo/entrada";
@@ -100,9 +100,20 @@ test("computadora: un compromiso que otra persona ya revisó", async ({ browser 
   await expect(renglon(beto, "tuyo")).toContainText("No cumplido");
   await expect(renglon(beto, "tuyo")).toContainText("Al abrir decía por revisar");
   await capturar(beto, "choque-compromiso-computadora");
-  await t.getByRole("button", { name: "Dejar cumplido" }).click();
+  // La X tampoco guarda nada: se enseña cómo está ahora.
+  await cerrarTarjeta(beto);
   await expect(boton(beto, "si")).toHaveAttribute("aria-pressed", "true");
   expect(estado()).toBe("cumplido|true");
+  // Mientras tanto, Ana lo regresa a «por revisar» y lo vuelve a marcar.
+  await boton(ana, "si").click();
+  await expect.poll(estado).toBe("pendiente|-");
+  await boton(beto, "no").click();
+  await expect(renglon(beto, "ahora")).toContainText("Por revisar");
+  await t.getByRole("button", { name: "Dejar por revisar" }).click();
+  // Ya releyó: ninguno de los dos queda marcado.
+  await expect(boton(beto, "no")).toHaveAttribute("aria-pressed", "false");
+  await expect(boton(beto, "si")).toHaveAttribute("aria-pressed", "false");
+  expect(estado()).toBe("pendiente|-");
   // Ya lo vio: ahora sí, lo suyo.
   await boton(beto, "no").click();
   await expect.poll(estado).toBe("no_cumplido|false");
@@ -157,10 +168,17 @@ for (const [nombre, viewport] of TAMANOS) {
     await expect(renglon(beto, "ahora")).toContainText(/hace un momento|min/);
     await expect(renglon(beto, "tuyo")).toContainText("Cambiar el enlace");
     await capturar(beto, `choque-enlace-${nombre}`);
+    await cerrarTarjeta(beto);
+    await expect.poll(() => url(beto)).toBe(await url(ana));
+    expect(vigente()).toBe(deAna);
+    await cambiar(ana);
+    await expect.poll(vigente).not.toBe(deAna);
+    const otroDeAna = vigente();
+    await cambiar(beto);
     await t.getByRole("button", { name: "Dejar el de ahora" }).click();
     // Se enseña el de Ana, listo para copiarse.
     await expect.poll(() => url(beto)).toBe(await url(ana));
-    expect(vigente()).toBe(deAna);
+    expect(vigente()).toBe(otroDeAna);
     // Ya lo ve: lo apaga. Ana, que lo veía encendido, no crea otro sin saberlo.
     await activo(beto).click();
     await expect.poll(vigente).toBe("");
@@ -277,9 +295,15 @@ for (const [nombre, viewport] of TAMANOS) {
     await expect(renglon(beto, "tuyo")).toContainText("10:00");
     await expect(renglon(beto, "tuyo")).toContainText("Al abrir decía 13:00");
     await capturar(beto, `choque-junta-${nombre}`);
-    await t.getByRole("button", { name: "Dejar lo de ahora" }).click();
+    await cerrarTarjeta(beto);
     await expect(campo(beto, "Hora de la junta")).toHaveValue("11:00");
-    expect(junta()).toBe("11:00|16:00");
+    await campo(ana, "Hora de la junta").selectOption("09:00");
+    await expect.poll(junta).toBe("09:00|16:00");
+    await campo(beto, "Hora de la junta").selectOption("10:00");
+    await expect(renglon(beto, "ahora")).toContainText("09:00");
+    await t.getByRole("button", { name: "Dejar lo de ahora" }).click();
+    await expect(campo(beto, "Hora de la junta")).toHaveValue("09:00");
+    expect(junta()).toBe("09:00|16:00");
 
     // Mover la de esta semana: Beto tiene abierta la hoja con la hora de antes.
     const en = () =>
@@ -303,6 +327,18 @@ for (const [nombre, viewport] of TAMANOS) {
     await expect(renglon(beto, "ahora")).toContainText("Mañana a las 09:15");
     await expect(renglon(beto, "tuyo")).toContainText("Mañana a las 10:15");
     await capturar(beto, `choque-mover-junta-${nombre}`);
+    // La X conserva lo elegido en la hoja; «Dejar…» la cierra.
+    await cerrarTarjeta(beto);
+    await expect(hoja.getByLabel("Hora")).toHaveValue("10:15");
+    await hoja.getByRole("button", { name: "Mover", exact: true }).click();
+    await t.getByRole("button", { name: "Dejar la de ahora" }).click();
+    await expect(hoja).toBeHidden();
+    expect(en()).toBe("09:15");
+    // Con la hoja abierta otra vez, Ana la mueve de nuevo y Beto pone la suya.
+    await mover(beto, "10:15");
+    await (await mover(ana, "08:15")).getByRole("button", { name: "Mover", exact: true }).click();
+    await expect.poll(en).toBe("08:15");
+    await hoja.getByRole("button", { name: "Mover", exact: true }).click();
     await t.getByRole("button", { name: "Poner la mía" }).click();
     await expect.poll(en).toBe("10:15");
     await expect(hoja).toBeHidden();
@@ -358,6 +394,10 @@ for (const [nombre, viewport] of TAMANOS) {
     await expect(renglon(fer.page, "ahora")).toContainText("Dra. Eva");
     await expect(renglon(fer.page, "tuyo")).toContainText("Dr. Fer");
     await capturar(fer.page, `choque-pendiente-${nombre}`);
+    // La X conserva lo escrito; «Dejar…» quita solo ese dato.
+    await cerrarTarjeta(fer.page);
+    await expect(deFer.getByRole("textbox", { name: "Cirujano" })).toHaveValue("Dr. Fer");
+    await guardar(deFer);
     await t.getByRole("button", { name: "Dejar lo de ahora" }).click();
     await expect(deFer.getByRole("textbox", { name: "Cirujano" })).toHaveValue("Dra. Eva");
     expect(quedo()).toBe("Dra. Eva|60|pendiente");
@@ -396,6 +436,16 @@ for (const [nombre, viewport] of TAMANOS) {
     await expect(q.getByRole("heading", { name: "Esa cirugía ya cambió" })).toBeVisible();
     await expect(renglon(eva.page, "ahora")).toContainText("Tiempo de sala: 2 h");
     await capturar(eva.page, `choque-quitar-pendiente-${nombre}`);
+    await cerrarTarjeta(eva.page);
+    expect(quedo()).toBe("Dra. Eva|120|pendiente");
+    psql(`update public.colegiada_pendientes set duracion_min = 150 where id = '${id}'`);
+    await quitar(eva.page);
+    await expect(renglon(eva.page, "ahora")).toContainText("Tiempo de sala: 2 h 30 min");
+    await q.getByRole("button", { name: "Dejar la cirugía" }).click();
+    await expect(q).toBeHidden();
+    expect(quedo()).toBe("Dra. Eva|150|pendiente");
+    psql(`update public.colegiada_pendientes set duracion_min = 120 where id = '${id}'`);
+    await quitar(eva.page);
     await q.getByRole("button", { name: "Quitarla", exact: true }).click();
     await expect.poll(quedo).toBe("Dra. Eva|120|quitada");
     // Otra persona la regresa y la vuelve a quitar: Eva ya no deshace lo que no es suyo.

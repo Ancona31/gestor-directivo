@@ -323,8 +323,8 @@ export function EmbudoPendiente({
       },
       textos: (c, v, nombres) => textosDePendiente(c, mio, v, p.paciente, nombres),
     });
-    if (r && !r.ok && r.choque && r.choque.tipo !== "egresado") {
-      // Se dejó ese dato como está ahora; lo demás sigue escrito, por guardar.
+    if (r && !r.ok && r.dejo && r.choque && r.choque.tipo !== "egresado") {
+      // «Dejar…»: ese dato queda como está ahora; lo demás sigue escrito, por guardar. Con la X, sigue escrito todo.
       const { dato, ahora } = r.choque.datos[0];
       setVisto({ ...alAbrir, ...loVisto, [dato]: ahora });
       cambiar(loDeAhora(dato as keyof PendienteVista, ahora, r.nombres));

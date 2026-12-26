@@ -264,7 +264,8 @@ export function EncabezadoCiclo({
           estado={estado}
           alCerrar={() => setMover(false)}
           alGuardar={async (instante, alAbrir) => {
-            const ok = await hacer(async () => {
+            let cerrar = false;
+            await hacer(async () => {
               const r = await choque.guardar({
                 envio: [c.id, instante],
                 visto: alAbrir,
@@ -272,10 +273,11 @@ export function EncabezadoCiclo({
                   moverJuntaAccion(c.id, instante, c.version, { visto, clave }),
                 textos: (d, visto) => textosAlMover(d, instante, visto, estado.zona, estado.hoy),
               });
-              // Se dejó la hora de la otra persona: se cierra y el encabezado la enseña.
+              // «Dejar…»: se cierra y el encabezado enseña la de ahora. Con la X, lo elegido sigue en la hoja.
+              cerrar = r.ok || r.dejo === true;
               return !r.ok && r.choque ? { ok: true } : r;
             });
-            if (ok) setMover(false);
+            if (cerrar) setMover(false);
           }}
           ocupado={ocupado}
           error={error}
