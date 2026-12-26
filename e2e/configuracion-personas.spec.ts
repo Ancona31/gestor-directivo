@@ -155,7 +155,7 @@ test.describe("escritorio 1280", () => {
       .click();
     await expect(page.getByText("Aún no hay proveedores con acceso.")).toBeVisible();
     await expect(page.getByRole("button", { name: "Agregar proveedores" })).toBeVisible();
-    await expect(page.getByText("Contratos y precios")).toBeVisible();
+    await expect(page.getByText("Contratos y precios")).toHaveCount(0);
     await pestanas(page)
       .getByRole("link", { name: /^Equipos/ })
       .click();

@@ -7,6 +7,7 @@
  * navegador): quien está fuera sigue en el censo, sin cama, y queda registrado quién la liberó.
  */
 import { useState } from "react";
+import { useReloj } from "@/componentes/RelojDelHospital";
 import { Aviso, Boton, EncabezadoGrupo, clases } from "@/componentes/ui";
 import { horaCorta, queYDonde } from "@/lib/dominio/censo";
 import type { CamaApartada } from "./camas-apartadas";
@@ -19,6 +20,7 @@ export function CamasApartadas({
   /** Libera la cama y la usa; devuelve el error (o null si salió bien). */
   alUsar: (c: CamaApartada) => Promise<string | null>;
 }) {
+  const reloj = useReloj();
   const [abierta, setAbierta] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -47,7 +49,7 @@ export function CamasApartadas({
                     className="block truncate text-pie leading-[17px] text-texto-secundario"
                     suppressHydrationWarning
                   >
-                    Fuera desde {horaCorta(c.salioEn)} ·{" "}
+                    Fuera desde {horaCorta(c.salioEn, reloj.ahora(), reloj.zona)} ·{" "}
                     {queYDonde({ ...c, motivo_texto: c.motivoTexto })}
                   </small>
                 </span>

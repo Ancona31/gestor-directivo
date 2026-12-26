@@ -1,21 +1,31 @@
 "use client";
 
-import { useId, useState, type ReactNode } from "react";
-import { Alerta, Boton, Campo, clases, Hoja, Icono, Insignia } from "@/componentes/ui";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { Alerta, Boton, Campo, clases, Hoja, Icono, Insignia, useVisto } from "@/componentes/ui";
+import type { Choque } from "@/lib/dominio/guardado";
 import {
+  contratoParaGuardar,
+  contratoTrasRechazo,
   contratoVivo,
+  dejarEnContrato,
+  dejarEnEmpresa,
   diaSiguiente,
+  empresaAlDia,
+  empresaTrasRechazo,
   errorDeContrato,
   errorDeProveedor,
   ETIQUETA_ESTADO,
   fechaCorta,
   fechaLarga,
+  formaDeContrato,
+  formaDeEmpresa,
   formatoPesos,
-  formatoPrecio,
   leerPesos,
   NOTA_EXTENSION_MAX,
   plural,
   resumenEmpresa,
+  vistoDeContrato,
+  vistoDeEmpresa,
   type ContratoDeEmpresa,
   type DatosContrato,
   type DatosProveedor,
@@ -23,6 +33,8 @@ import {
   type FichaEmpresa,
   type FilaEmpresa,
 } from "@/lib/material/contratos";
+import { apartarChoque, esViejo, type ConChoque } from "@/lib/material/guardado";
+import { loQueSeManda } from "@/lib/material/repetir";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { useCambios } from "../../../jefatura/_componentes/useCambios";
 import type { CargaExcel } from "@/lib/material/cotejo";
@@ -33,6 +45,7 @@ import {
   anularExtension,
   guardarContrato,
   guardarEmpresa,
+  leerFichaEmpresa,
 } from "./acciones";
 import { DiscrepanciasResueltas, discrepanciasDe } from "./DiscrepanciasResueltas";
 import { PersonasConAcceso } from "./PersonasConAcceso";
@@ -46,6 +59,7 @@ import {
   type Consecuencia,
 } from "./piezas";
 import type { ContratoParaExcel } from "./SubirExcel";
+import { TarjetaDeChoque } from "./TarjetaDeChoque";
 
 const SIN_CONEXION = () => ({
   ok: false as const,
@@ -60,12 +74,17 @@ export interface ContratoParaGrupos {
   hasta: string;
 }
 
-const datosDe = (f: FichaEmpresa): DatosProveedor => ({
-  nombre: f.nombre,
-  contacto: f.contacto ?? "",
-  telefono: f.telefono ?? "",
-  correo: f.correo ?? "",
-});
+/**
+ * Se guardaron los datos: su aviso es el de la ficha, como los del contrato, para que solo quede el del
+ * último guardado. Aquí no deja otro.
+ */
+export function avisarDatosGuardados(
+  f: FichaEmpresa,
+  alCambiar: (f: FichaEmpresa, mensaje?: string) => void,
+): null {
+  alCambiar(f, "Datos del proveedor guardados.");
+  return null;
+}
 
 /**
  * La ficha de un proveedor (maqueta material-configuracion.html): nombre, su contrato vigente
@@ -78,7 +97,7 @@ export function FichaDeEmpresa({
   empresas = [],
   hoy,
   aviso,
-  alCambiar,
+  alCambiar: alCambiarFicha,
   alAbrirGrupo,
   alAgregarContrato,
   alAgregarGrupos,
@@ -96,10 +115,12 @@ export function FichaDeEmpresa({
   alAgregarGrupos: (c: ContratoParaGrupos) => void;
   alSubirExcel: (c: ContratoParaExcel) => void;
 }) {
-  const { guardar, ocupado, avisos } = useCambios();
-  const [datos, setDatos] = useState<DatosProveedor>(() => datosDe(ficha));
+  const { guardar, ocupado, avisos, limpiar } = useCambios();
+  const [datos, setDatos] = useState<DatosProveedor>(() => formaDeEmpresa(ficha));
+  const { visto, clave, trasChoque, guardado } = useVisto(ficha.id, vistoDeEmpresa(ficha));
+  const [choque, setChoque] = useState<Choque | null>(null);
   const [mostrarError, setMostrarError] = useState(false);
-  const original = datosDe(ficha);
+  const original = formaDeEmpresa(visto);
   const sucio = JSON.stringify(datos) !== JSON.stringify(original);
   const error = errorDeProveedor(datos);
   const anteriores = ficha.contratos.filter(
@@ -110,7 +131,54 @@ export function FichaDeEmpresa({
   );
   const [ajustar, setAjustar] = useState(false);
   const cambiosEmpresa = useCambios();
+  // Junto a qué se guardó por última vez: ahí sale el aviso. Lo que viene de otra pantalla, arriba.
+  const [donde, setDonde] = useState<string>("arriba");
+  const avisoEn = (lugar: string) => (donde === lugar ? (aviso ?? null) : null);
+  // Con algo escrito sin guardar (p. ej. tras cerrar la tarjeta de choque) ya no se dice «guardados».
+  const avisoDatos = sucio ? null : avisoEn("datos");
   const vivo = ficha.contratos.find(contratoVivo);
+
+  // Lo que hay en pantalla cuando llega la respuesta, no cuando se pidió.
+  const enPantalla = useRef({ datos, visto });
+  useEffect(() => {
+    enPantalla.current = { datos, visto };
+  }, [datos, visto]);
+
+  /** Una ficha más nueva (se cambió un contrato, una persona…): lo escrito sin guardar se queda. */
+  function alCambiar(f: FichaEmpresa, mensaje?: string, lugar = "arriba") {
+    const alDia = empresaAlDia(
+      enPantalla.current.datos,
+      enPantalla.current.visto,
+      vistoDeEmpresa(f),
+    );
+    setDatos(alDia.datos);
+    guardado(alDia.visto);
+    // Se guardó otra cosa: su aviso no se queda detrás de un error de antes.
+    if (mensaje) {
+      limpiar();
+      setDonde(lugar);
+    }
+    alCambiarFicha(f, mensaje);
+  }
+  /** Tras «Dejar lo de ahora» o un rechazo: la ficha como quedó. Si no se pudo leer, sigue la que hay (null). */
+  function releer(): Promise<FichaEmpresa | null> {
+    return leerFichaEmpresa(ficha.id)
+      .catch(siFallaLaAccion(SIN_CONEXION))
+      .then((r) => {
+        if (!r.ok) return null;
+        alCambiar(r.valor);
+        return r.valor;
+      });
+  }
+  /** Otra persona lo cambió y no se sabe qué (protección apagada): se enseña, y volver a guardar es otro guardado. */
+  function alDiaTrasRechazo() {
+    guardado(visto);
+    void releer().then((f) => {
+      if (!f) return;
+      setDatos(empresaTrasRechazo(datos, visto, vistoDeEmpresa(f)));
+      guardado(vistoDeEmpresa(f));
+    });
+  }
 
   function activarla() {
     setAjustar(false);
@@ -118,26 +186,47 @@ export function FichaDeEmpresa({
       () =>
         activarEmpresa(ficha.id, !ficha.activo, ficha.version).catch(siFallaLaAccion(SIN_CONEXION)),
       (f) => {
-        alCambiar(f, f.activo ? "Proveedor reactivado." : "Proveedor desactivado.");
+        alCambiar(f, f.activo ? "Proveedor reactivado." : "Proveedor desactivado.", "ajuste");
         return null;
       },
     );
   }
 
-  function guardarDatos() {
+  function guardarDatos(desde = visto, tras: Choque | null = null) {
     if (error) {
       setMostrarError(true);
       return;
     }
-    guardar(
-      () => guardarEmpresa(ficha.id, datos, ficha.version).catch(siFallaLaAccion(SIN_CONEXION)),
-      (f) => {
+    guardar<ConChoque<FichaEmpresa>>(
+      () =>
+        guardarEmpresa(ficha.id, datos, ficha.version, {
+          visto: desde,
+          clave: clave(loQueSeManda(datos, desde, tras)),
+        })
+          .catch(siFallaLaAccion(SIN_CONEXION))
+          .then((r) => {
+            if (esViejo(r)) alDiaTrasRechazo();
+            return apartarChoque(r);
+          }),
+      (r) => {
+        setChoque(r.choque);
+        if (r.choque) return null;
         setMostrarError(false);
-        setDatos(datosDe(f));
-        alCambiar(f);
-        return { mensaje: "Datos del proveedor guardados." };
+        setDatos(formaDeEmpresa(r.valor));
+        guardado(vistoDeEmpresa(r.valor));
+        setDonde("datos");
+        return avisarDatosGuardados(r.valor, alCambiarFicha);
+      },
+      (ok) => {
+        if (!ok) setChoque(null);
       },
     );
+  }
+  function dejarLoDeAhora() {
+    if (!choque) return;
+    setDatos(dejarEnEmpresa(datos, trasChoque(choque), choque));
+    setChoque(null);
+    void releer();
   }
 
   const campo = (etiqueta: string, clave: keyof DatosProveedor, tipo: "text" | "tel" | "email") => (
@@ -180,7 +269,7 @@ export function FichaDeEmpresa({
         </p>
       </Grupo>
 
-      {(avisos ?? aviso) ? <div className="pt-2.5">{avisos ?? aviso}</div> : null}
+      {avisoEn("arriba") ? <div className="pt-2.5">{avisoEn("arriba")}</div> : null}
       <Apartado>Contratos</Apartado>
       {vivos.length === 0 ? (
         <Grupo>
@@ -197,8 +286,10 @@ export function FichaDeEmpresa({
               empresaId={ficha.id}
               abiertoDeInicio={c.estado !== "proximo" || i === 0}
               hoy={hoy}
+              alReleer={releer}
+              aviso={avisoEn(c.id)}
               cargas={(ficha.cargas ?? []).filter((x) => x.contratoId === c.id)}
-              alCambiar={alCambiar}
+              alCambiar={(f, m) => alCambiar(f, m, c.id)}
               alAbrirGrupo={alAbrirGrupo}
               alSubirExcel={() =>
                 alSubirExcel({ id: c.id, version: c.version, numero: c.numero, anio: c.anio })
@@ -227,8 +318,10 @@ export function FichaDeEmpresa({
                 empresaId={ficha.id}
                 abiertoDeInicio={vivos.length === 0 && c === anteriores[0]}
                 hoy={hoy}
+                alReleer={releer}
+                aviso={avisoEn(c.id)}
                 cargas={(ficha.cargas ?? []).filter((x) => x.contratoId === c.id)}
-                alCambiar={alCambiar}
+                alCambiar={(f, m) => alCambiar(f, m, c.id)}
                 alAbrirGrupo={alAbrirGrupo}
                 alSubirExcel={() =>
                   alSubirExcel({ id: c.id, version: c.version, numero: c.numero, anio: c.anio })
@@ -283,7 +376,7 @@ export function FichaDeEmpresa({
           </Boton>
           <Boton
             variante="primario"
-            onClick={guardarDatos}
+            onClick={() => guardarDatos()}
             cargando={ocupado}
             textoCargando="Guardando…"
           >
@@ -292,7 +385,25 @@ export function FichaDeEmpresa({
         </div>
       ) : null}
 
-      <PersonasConAcceso ficha={ficha} empresas={empresas} alCambiar={alCambiar} />
+      {(avisos ?? avisoDatos) ? <div className="pt-2">{avisos ?? avisoDatos}</div> : null}
+
+      <TarjetaDeChoque
+        choque={choque}
+        mio={{ ...datos }}
+        visto={{ ...visto }}
+        descripcion={ficha.nombre}
+        guardando={ocupado}
+        alCerrar={() => setChoque(null)}
+        alDejar={dejarLoDeAhora}
+        alPoner={() => choque && guardarDatos(trasChoque(choque), choque)}
+      />
+
+      <PersonasConAcceso
+        ficha={ficha}
+        empresas={empresas}
+        alCambiar={alCambiar}
+        alReleer={() => void releer()}
+      />
 
       <div className="pt-4">
         <Grupo>
@@ -304,7 +415,9 @@ export function FichaDeEmpresa({
           />
         </Grupo>
         <p className="px-4 pt-1.5 text-pie text-texto-secundario">Nada se borra.</p>
-        {cambiosEmpresa.avisos ? <div className="pt-2">{cambiosEmpresa.avisos}</div> : null}
+        {(cambiosEmpresa.avisos ?? avisoEn("ajuste")) ? (
+          <div className="pt-2">{cambiosEmpresa.avisos ?? avisoEn("ajuste")}</div>
+        ) : null}
       </div>
       <ConfirmarAjuste
         abierto={ajustar}
@@ -358,8 +471,10 @@ function TarjetaContrato({
   empresaId,
   abiertoDeInicio,
   hoy,
+  aviso,
   cargas,
   alCambiar,
+  alReleer,
   alAbrirGrupo,
   alAgregarGrupos,
   alSubirExcel,
@@ -368,8 +483,12 @@ function TarjetaContrato({
   empresaId: string;
   abiertoDeInicio: boolean;
   hoy: string;
+  /** Lo último que se guardó de este contrato. */
+  aviso: ReactNode;
   cargas: CargaExcel[];
   alCambiar: (f: FichaEmpresa, mensaje?: string) => void;
+  /** Volver a leer la ficha (alguien más la cambió). */
+  alReleer: () => Promise<FichaEmpresa | null>;
   alAbrirGrupo: (id: string) => void;
   alAgregarGrupos: () => void;
   alSubirExcel: () => void;
@@ -446,274 +565,278 @@ function TarjetaContrato({
   }
 
   return (
-    <Grupo>
-      <button
-        type="button"
-        aria-expanded={abierto}
-        aria-controls={`${id}-cuerpo`}
-        onClick={() => setAbierto((v) => !v)}
-        className="flex min-h-[3.75rem] w-full items-center gap-3 px-4 py-2 text-left focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-foco active:bg-resaltado [@media(hover:hover)]:hover:bg-superficie-presionada/60"
-      >
-        <Icono nombre="documento" tamano={20} grosor={2.1} className="shrink-0 text-acento" />
-        <span className="flex min-w-0 flex-1 flex-col">
-          <span className="text-cuerpo font-semibold text-texto">Contrato {c.anio}</span>
-          <span className="truncate text-pie text-texto-secundario">{c.numero}</span>
-        </span>
-        <Insignia tono={etiqueta.tono} className="shrink-0">
-          {etiqueta.texto}
-        </Insignia>
-        <Icono
-          nombre="chevron-derecha"
-          tamano={16}
-          grosor={2.6}
-          className={clases(
-            "shrink-0 text-texto-cuaternario transition-transform duration-(--duracion-media) ease-resorte motion-reduce:transition-none",
-            abierto && "rotate-90",
-          )}
-        />
-      </button>
-      <div id={`${id}-cuerpo`} hidden={!abierto}>
-        <div className="relative grid grid-cols-2 border-t border-separador">
-          <div className="flex min-w-0 flex-col gap-0.5 px-4 py-3">
-            <span className="text-pie text-texto-secundario">Vigencia</span>
-            <span className="text-subencabezado font-semibold text-texto">
-              {fechaCorta(c.desde)} – {fechaCorta(c.hasta)}
-            </span>
+    <>
+      {aviso}
+      <Grupo>
+        <button
+          type="button"
+          aria-expanded={abierto}
+          aria-controls={`${id}-cuerpo`}
+          onClick={() => setAbierto((v) => !v)}
+          className="flex min-h-[3.75rem] w-full items-center gap-3 px-4 py-2 text-left focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-foco active:bg-resaltado [@media(hover:hover)]:hover:bg-superficie-presionada/60"
+        >
+          <Icono nombre="documento" tamano={20} grosor={2.1} className="shrink-0 text-acento" />
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="text-cuerpo font-semibold text-texto">Contrato {c.anio}</span>
+            <span className="truncate text-pie text-texto-secundario">{c.numero}</span>
+          </span>
+          <Insignia tono={etiqueta.tono} className="shrink-0">
+            {etiqueta.texto}
+          </Insignia>
+          <Icono
+            nombre="chevron-derecha"
+            tamano={16}
+            grosor={2.6}
+            className={clases(
+              "shrink-0 text-texto-cuaternario transition-transform duration-(--duracion-media) ease-resorte motion-reduce:transition-none",
+              abierto && "rotate-90",
+            )}
+          />
+        </button>
+        <div id={`${id}-cuerpo`} hidden={!abierto}>
+          <div className="relative grid grid-cols-2 border-t border-separador">
+            <div className="flex min-w-0 flex-col gap-0.5 px-4 py-3">
+              <span className="text-pie text-texto-secundario">Vigencia</span>
+              <span className="text-subencabezado font-semibold text-texto">
+                {fechaCorta(c.desde)} – {fechaCorta(c.hasta)}
+              </span>
+            </div>
+            <div className="flex min-w-0 flex-col gap-0.5 border-l border-separador py-3 pr-12 pl-4">
+              <span className="text-pie text-texto-secundario">Partida</span>
+              <span
+                className={clases(
+                  "text-subencabezado [overflow-wrap:anywhere]",
+                  c.partida ? "font-semibold text-texto" : "text-texto-secundario",
+                )}
+              >
+                {c.partida ?? "Sin partida"}
+              </span>
+            </div>
+            {c.montoMinimo !== null || c.montoMaximo !== null ? (
+              <div className="col-span-2 flex flex-wrap gap-x-4 border-t border-separador px-4 py-2 text-pie text-texto-secundario">
+                {c.montoMinimo !== null ? <span>Mínimo {formatoPesos(c.montoMinimo)}</span> : null}
+                {c.montoMaximo !== null ? <span>Máximo {formatoPesos(c.montoMaximo)}</span> : null}
+              </div>
+            ) : null}
+            {desactivado ? null : (
+              <div className="absolute top-1 right-1">
+                <BotonIcono
+                  icono="lapiz"
+                  etiqueta={`Editar datos del contrato ${c.numero}`}
+                  ayuda="Editar número, vigencia, partida y montos"
+                  alTocar={() => setEditando(true)}
+                />
+              </div>
+            )}
           </div>
-          <div className="flex min-w-0 flex-col gap-0.5 border-l border-separador py-3 pr-12 pl-4">
-            <span className="text-pie text-texto-secundario">Partida</span>
-            <span
-              className={clases(
-                "text-subencabezado [overflow-wrap:anywhere]",
-                c.partida ? "font-semibold text-texto" : "text-texto-secundario",
-              )}
-            >
-              {c.partida ?? "Sin partida"}
-            </span>
-          </div>
-          {c.montoMinimo !== null || c.montoMaximo !== null ? (
-            <div className="col-span-2 flex flex-wrap gap-x-4 border-t border-separador px-4 py-2 text-pie text-texto-secundario">
-              {c.montoMinimo !== null ? <span>Mínimo {formatoPesos(c.montoMinimo)}</span> : null}
-              {c.montoMaximo !== null ? <span>Máximo {formatoPesos(c.montoMaximo)}</span> : null}
+
+          {desactivado && c.desactivadoEn ? (
+            <p className="border-t border-separador px-4 py-2.5 text-subencabezado text-texto-secundario">
+              Desactivado desde el {fechaLarga(c.desactivadoEn)}
+            </p>
+          ) : null}
+
+          {c.estado === "extension" && c.extensionDesde ? (
+            <div className="px-3 pb-1">
+              <div className="flex flex-wrap items-center gap-3 rounded-[14px] bg-naranja-suave px-3.5 py-3">
+                <Icono
+                  nombre="reloj"
+                  tamano={18}
+                  grosor={2.3}
+                  className="shrink-0 text-naranja-texto"
+                />
+                <span className="min-w-[12rem] flex-1 text-subencabezado">
+                  <b className="text-texto">En extensión desde el {fechaLarga(c.extensionDesde)}</b>
+                  <br />
+                  <span className="text-texto-secundario">
+                    Mismo proveedor y mismos precios. Pedir material nunca se bloquea.
+                  </span>
+                </span>
+                <Boton variante="gris" onClick={() => setExtension(true)}>
+                  Anotar extensión
+                </Boton>
+              </div>
             </div>
           ) : null}
-          {desactivado ? null : (
-            <div className="absolute top-1 right-1">
-              <BotonIcono
-                icono="lapiz"
-                etiqueta={`Editar datos del contrato ${c.numero}`}
-                ayuda="Editar número, vigencia, partida y montos"
-                alTocar={() => setEditando(true)}
-              />
-            </div>
-          )}
-        </div>
 
-        {desactivado && c.desactivadoEn ? (
-          <p className="border-t border-separador px-4 py-2.5 text-subencabezado text-texto-secundario">
-            Desactivado desde el {fechaLarga(c.desactivadoEn)}
-          </p>
-        ) : null}
-
-        {c.estado === "extension" && c.extensionDesde ? (
-          <div className="px-3 pb-1">
-            <div className="flex flex-wrap items-center gap-3 rounded-[14px] bg-naranja-suave px-3.5 py-3">
-              <Icono
-                nombre="reloj"
-                tamano={18}
-                grosor={2.3}
-                className="shrink-0 text-naranja-texto"
-              />
-              <span className="min-w-[12rem] flex-1 text-subencabezado">
-                <b className="text-texto">En extensión desde el {fechaLarga(c.extensionDesde)}</b>
-                <br />
-                <span className="text-texto-secundario">
-                  Mismo proveedor y mismos precios. Pedir material nunca se bloquea.
-                </span>
-              </span>
-              <Boton variante="gris" onClick={() => setExtension(true)}>
-                Anotar extensión
-              </Boton>
-            </div>
-          </div>
-        ) : null}
-
-        {c.extensiones.length ? (
-          <>
-            <Encabezado izquierda="Extensiones anotadas" />
-            <ul role="list" className="flex list-none flex-col pl-0">
-              {c.extensiones.map((x) => (
-                <li
-                  key={x.id}
-                  className="flex min-h-[3.25rem] items-center gap-2 border-t border-separador pr-1 pl-4"
-                >
-                  <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="text-subencabezado font-semibold text-texto">
-                      Desde {fechaCorta(x.desde)}
-                    </span>
-                    {x.nota ? (
-                      <span className="text-pie text-texto-secundario [overflow-wrap:anywhere]">
-                        {x.nota}
+          {c.extensiones.length ? (
+            <>
+              <Encabezado izquierda="Extensiones anotadas" />
+              <ul role="list" className="flex list-none flex-col pl-0">
+                {c.extensiones.map((x) => (
+                  <li
+                    key={x.id}
+                    className="flex min-h-[3.25rem] items-center gap-2 border-t border-separador pr-1 pl-4"
+                  >
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <span className="text-subencabezado font-semibold text-texto">
+                        Desde {fechaCorta(x.desde)}
                       </span>
-                    ) : null}
-                  </span>
-                  <span className="text-subencabezado text-texto tabular-nums">
-                    {x.monto !== null ? formatoPesos(x.monto) : "—"}
-                  </span>
-                  <BotonIcono
-                    icono="cruz"
-                    tono="neutro"
-                    etiqueta={`Quitar la extensión desde ${fechaCorta(x.desde)}`}
-                    ayuda="Quitar esta extensión (se anotó por error)"
-                    alTocar={() => setQuitar(x)}
-                    deshabilitado={ocupado}
-                  />
+                      {x.nota ? (
+                        <span className="text-pie text-texto-secundario [overflow-wrap:anywhere]">
+                          {x.nota}
+                        </span>
+                      ) : null}
+                    </span>
+                    <span className="text-subencabezado text-texto tabular-nums">
+                      {x.monto !== null ? formatoPesos(x.monto) : "—"}
+                    </span>
+                    <BotonIcono
+                      icono="cruz"
+                      tono="neutro"
+                      etiqueta={`Quitar la extensión desde ${fechaCorta(x.desde)}`}
+                      ayuda="Quitar esta extensión (se anotó por error)"
+                      alTocar={() => setQuitar(x)}
+                      deshabilitado={ocupado}
+                    />
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : null}
+
+          <Encabezado izquierda="Qué trae" derecha={plural(c.grupos.length, "grupo", "grupos")} />
+          {c.grupos.length === 0 ? (
+            <p className="border-t border-separador px-4 py-3 text-subencabezado text-texto-secundario">
+              Todavía no trae ningún grupo
+            </p>
+          ) : (
+            <ul role="list" className="flex list-none flex-col pl-0">
+              {c.grupos.map((g) => (
+                <li key={g.id} className="border-t border-separador">
+                  <button
+                    type="button"
+                    onClick={() => alAbrirGrupo(g.id)}
+                    className="flex min-h-[3.25rem] w-full items-center gap-2 py-2 pr-3 pl-4 text-left focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-foco active:bg-resaltado [@media(hover:hover)]:hover:bg-superficie-presionada/60"
+                  >
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <span className="text-subencabezado font-semibold text-texto [overflow-wrap:anywhere]">
+                        {g.nombre}
+                      </span>
+                      <span className="text-pie text-texto-secundario">
+                        {plural(g.claves, "clave", "claves")}
+                        {g.sinPrecio ? (
+                          <span className="text-naranja-texto"> · {g.sinPrecio} sin precio</span>
+                        ) : null}
+                        {g.pasaEn ? ` · pasó a otro proveedor el ${fechaCorta(g.pasaEn)}` : ""}
+                      </span>
+                    </span>
+                    <Icono
+                      nombre="chevron-derecha"
+                      tamano={15}
+                      grosor={2.6}
+                      className="shrink-0 text-texto-cuaternario"
+                    />
+                  </button>
                 </li>
               ))}
             </ul>
-          </>
-        ) : null}
-
-        <Encabezado izquierda="Qué trae" derecha={plural(c.grupos.length, "grupo", "grupos")} />
-        {c.grupos.length === 0 ? (
-          <p className="border-t border-separador px-4 py-3 text-subencabezado text-texto-secundario">
-            Todavía no trae ningún grupo
-          </p>
-        ) : (
-          <ul role="list" className="flex list-none flex-col pl-0">
-            {c.grupos.map((g) => (
-              <li key={g.id} className="border-t border-separador">
-                <button
-                  type="button"
-                  onClick={() => alAbrirGrupo(g.id)}
-                  className="flex min-h-[3.25rem] w-full items-center gap-2 py-2 pr-3 pl-4 text-left focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-foco active:bg-resaltado [@media(hover:hover)]:hover:bg-superficie-presionada/60"
-                >
-                  <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="text-subencabezado font-semibold text-texto [overflow-wrap:anywhere]">
-                      {g.nombre}
-                    </span>
-                    <span className="text-pie text-texto-secundario">
-                      {plural(g.claves, "clave", "claves")}
-                      {g.sinPrecio ? (
-                        <span className="text-naranja-texto"> · {g.sinPrecio} sin precio</span>
-                      ) : null}
-                      {g.pasaEn ? ` · pasó a otro proveedor el ${fechaCorta(g.pasaEn)}` : ""}
-                    </span>
-                  </span>
-                  <Icono
-                    nombre="chevron-derecha"
-                    tamano={15}
-                    grosor={2.6}
-                    className="shrink-0 text-texto-cuaternario"
-                  />
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-        {desactivado ? null : (
-          <div className="grid grid-cols-1 gap-2 border-t border-separador p-3 sm:grid-cols-2">
-            <Boton
-              variante="tintado"
-              icono="subir"
-              ancho="completo"
-              onClick={alSubirExcel}
-              title="La app lee grupos, claves y precios, y los compara con el catálogo nacional"
+          )}
+          {desactivado ? null : (
+            <div className="grid grid-cols-1 gap-2 border-t border-separador p-3 sm:grid-cols-2">
+              <Boton
+                variante="tintado"
+                icono="subir"
+                ancho="completo"
+                onClick={alSubirExcel}
+                title="La app lee grupos, claves y precios, y los compara con el catálogo nacional"
+              >
+                Subir su Excel
+              </Boton>
+              <Boton variante="gris" icono="mas" ancho="completo" onClick={alAgregarGrupos}>
+                Agregar grupos a mano
+              </Boton>
+            </div>
+          )}
+          {cargas.length ? (
+            <button
+              type="button"
+              onClick={() => setVerDiscrepancias(true)}
+              className="flex min-h-[3.25rem] w-full items-center gap-2 border-t border-separador py-2 pr-3 pl-4 text-left focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-foco active:bg-resaltado [@media(hover:hover)]:hover:bg-superficie-presionada/60"
             >
-              Subir su Excel
-            </Boton>
-            <Boton variante="gris" icono="mas" ancho="completo" onClick={alAgregarGrupos}>
-              Agregar grupos a mano
-            </Boton>
-          </div>
-        )}
-        {cargas.length ? (
-          <button
-            type="button"
-            onClick={() => setVerDiscrepancias(true)}
-            className="flex min-h-[3.25rem] w-full items-center gap-2 border-t border-separador py-2 pr-3 pl-4 text-left focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-foco active:bg-resaltado [@media(hover:hover)]:hover:bg-superficie-presionada/60"
-          >
-            <span className="flex min-w-0 flex-1 flex-col">
-              <span className="text-subencabezado font-semibold text-texto">
-                Discrepancias resueltas: {resueltas}
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="text-subencabezado font-semibold text-texto">
+                  Discrepancias resueltas: {resueltas}
+                </span>
+                <span className="text-pie text-texto-secundario">
+                  Registro de respaldo: qué se decidió, quién y cuándo
+                </span>
               </span>
-              <span className="text-pie text-texto-secundario">
-                Registro de respaldo: qué se decidió, quién y cuándo
-              </span>
-            </span>
-            <Icono
-              nombre="chevron-derecha"
-              tamano={15}
-              grosor={2.6}
-              className="shrink-0 text-texto-cuaternario"
-            />
-          </button>
-        ) : null}
-        <FilaAjuste
-          texto={desactivado ? "Reactivar contrato" : "Desactivar contrato"}
+              <Icono
+                nombre="chevron-derecha"
+                tamano={15}
+                grosor={2.6}
+                className="shrink-0 text-texto-cuaternario"
+              />
+            </button>
+          ) : null}
+          <FilaAjuste
+            texto={desactivado ? "Reactivar contrato" : "Desactivar contrato"}
+            destructiva={!desactivado}
+            alTocar={() => setAjustar(true)}
+            deshabilitada={ocupado}
+          />
+          {avisos ? <div className="px-3 pb-3">{avisos}</div> : null}
+        </div>
+        <ConfirmarAjuste
+          abierto={ajustar}
+          titulo={
+            desactivado ? `¿Reactivar el contrato ${c.anio}?` : `¿Desactivar el contrato ${c.anio}?`
+          }
+          accion={desactivado ? "Reactivar" : "Desactivar"}
           destructiva={!desactivado}
-          alTocar={() => setAjustar(true)}
-          deshabilitada={ocupado}
+          ocupado={ocupado}
+          consecuencias={consecuencias}
+          alConfirmar={activarlo}
+          alCerrar={() => setAjustar(false)}
         />
-        {avisos ? <div className="px-3 pb-3">{avisos}</div> : null}
-      </div>
-      <ConfirmarAjuste
-        abierto={ajustar}
-        titulo={
-          desactivado ? `¿Reactivar el contrato ${c.anio}?` : `¿Desactivar el contrato ${c.anio}?`
-        }
-        accion={desactivado ? "Reactivar" : "Desactivar"}
-        destructiva={!desactivado}
-        ocupado={ocupado}
-        consecuencias={consecuencias}
-        alConfirmar={activarlo}
-        alCerrar={() => setAjustar(false)}
-      />
 
-      <DiscrepanciasResueltas
-        abierto={verDiscrepancias}
-        numero={c.numero}
-        anio={c.anio}
-        cargas={cargas}
-        empresaId={empresaId}
-        alCerrar={() => setVerDiscrepancias(false)}
-        alCambiar={(f, m) => {
-          setVerDiscrepancias(false);
-          alCambiar(f, m);
-        }}
-      />
-      <EditarContrato
-        abierto={editando}
-        c={c}
-        empresaId={empresaId}
-        alCerrar={() => setEditando(false)}
-        alGuardado={(f) => {
-          setEditando(false);
-          alCambiar(f, "Contrato guardado.");
-        }}
-      />
-      <AnotarExtension
-        abierto={extension}
-        c={c}
-        empresaId={empresaId}
-        hoy={hoy}
-        alCerrar={() => setExtension(false)}
-        alGuardado={(f) => {
-          setExtension(false);
-          alCambiar(f, "Extensión anotada.");
-        }}
-      />
-      <Alerta
-        abierto={quitar !== null}
-        alCerrar={() => setQuitar(null)}
-        titulo="¿Quitar esta extensión?"
-        mensaje="Queda en el registro como anulada. La vigencia del contrato no cambia."
-        acciones={[
-          { etiqueta: "Cancelar", estilo: "cancelar", alElegir: () => setQuitar(null) },
-          { etiqueta: "Quitar", estilo: "destructiva", alElegir: () => quitar && anular(quitar) },
-        ]}
-      />
-    </Grupo>
+        <DiscrepanciasResueltas
+          abierto={verDiscrepancias}
+          numero={c.numero}
+          anio={c.anio}
+          cargas={cargas}
+          empresaId={empresaId}
+          alCerrar={() => setVerDiscrepancias(false)}
+          alCambiar={(f, m) => {
+            setVerDiscrepancias(false);
+            alCambiar(f, m);
+          }}
+        />
+        <EditarContrato
+          abierto={editando}
+          c={c}
+          empresaId={empresaId}
+          alReleer={alReleer}
+          alCerrar={() => setEditando(false)}
+          alGuardado={(f) => {
+            setEditando(false);
+            alCambiar(f, "Contrato guardado.");
+          }}
+        />
+        <AnotarExtension
+          abierto={extension}
+          c={c}
+          empresaId={empresaId}
+          hoy={hoy}
+          alCerrar={() => setExtension(false)}
+          alGuardado={(f) => {
+            setExtension(false);
+            alCambiar(f, "Extensión anotada.");
+          }}
+        />
+        <Alerta
+          abierto={quitar !== null}
+          alCerrar={() => setQuitar(null)}
+          titulo="¿Quitar esta extensión?"
+          mensaje="Queda en el registro como anulada. La vigencia del contrato no cambia."
+          acciones={[
+            { etiqueta: "Cancelar", estilo: "cancelar", alElegir: () => setQuitar(null) },
+            { etiqueta: "Quitar", estilo: "destructiva", alElegir: () => quitar && anular(quitar) },
+          ]}
+        />
+      </Grupo>
+    </>
   );
 }
 
@@ -726,54 +849,88 @@ function Encabezado({ izquierda, derecha }: { izquierda: string; derecha?: strin
   );
 }
 
-const datosDeContrato = (c: ContratoDeEmpresa): DatosContrato => ({
-  numero: c.numero,
-  anio: String(c.anio),
-  desde: c.desde,
-  hasta: c.hasta,
-  partida: c.partida ?? "",
-  montoMinimo: c.montoMinimo === null ? "" : formatoPrecio(c.montoMinimo),
-  montoMaximo: c.montoMaximo === null ? "" : formatoPrecio(c.montoMaximo),
-});
-
 function EditarContrato({
   abierto,
   c,
   empresaId,
+  alReleer,
   alCerrar,
   alGuardado,
 }: {
   abierto: boolean;
   c: ContratoDeEmpresa;
   empresaId: string;
+  alReleer: () => Promise<FichaEmpresa | null>;
   alCerrar: () => void;
   alGuardado: (f: FichaEmpresa) => void;
 }) {
-  const [datos, setDatos] = useState<DatosContrato>(() => datosDeContrato(c));
+  const [datos, setDatos] = useState<DatosContrato>(() => formaDeContrato(vistoDeContrato(c)));
+  // El contrato como estaba al abrir la hoja, aunque la ficha se vuelva a leer.
+  const { visto, clave, trasChoque, guardado } = useVisto(
+    abierto ? c.id : null,
+    vistoDeContrato(c),
+  );
+  const [choque, setChoque] = useState<Choque | null>(null);
   const [error, setError] = useState<string | null>(null);
   const { guardar, ocupado, avisos } = useCambios();
   const [abiertoAntes, setAbiertoAntes] = useState(abierto);
   if (abierto !== abiertoAntes) {
     setAbiertoAntes(abierto);
     if (abierto) {
-      setDatos(datosDeContrato(c));
+      setDatos(formaDeContrato(vistoDeContrato(c)));
       setError(null);
+      setChoque(null);
     }
   }
-  function guardarlo() {
+  /** Como en la ficha: el formulario enseña lo que cambió otra persona, y volver a guardar es otro guardado. */
+  function alDiaTrasRechazo() {
+    guardado(visto);
+    void alReleer().then((f) => {
+      const ahora = f?.contratos.find((x) => x.id === c.id);
+      if (!ahora) return;
+      setDatos(contratoTrasRechazo(datos, visto, vistoDeContrato(ahora)));
+      guardado(vistoDeContrato(ahora));
+    });
+  }
+  function guardarlo(desde = visto, tras: Choque | null = null) {
     const e = errorDeContrato(datos);
     if (e) {
       setError(e);
       return;
     }
     setError(null);
-    guardar(
-      () => guardarContrato(c.id, empresaId, datos, c.version).catch(siFallaLaAccion(SIN_CONEXION)),
-      (f) => {
-        alGuardado(f);
+    guardar<ConChoque<FichaEmpresa>>(
+      () =>
+        guardarContrato(c.id, empresaId, datos, c.version, {
+          visto: desde,
+          clave: clave(loQueSeManda(datos, desde, tras)),
+        })
+          .catch(siFallaLaAccion(SIN_CONEXION))
+          .then((r) => {
+            if (esViejo(r)) alDiaTrasRechazo();
+            return apartarChoque(r);
+          }),
+      (r) => {
+        setChoque(r.choque);
+        if (r.choque) return null;
+        guardado(desde);
+        alGuardado(r.valor);
         return null;
       },
+      (ok) => {
+        if (!ok) setChoque(null);
+      },
     );
+  }
+  function dejarLoDeAhora() {
+    if (!choque) return;
+    const ahora = trasChoque(choque);
+    const quedan = dejarEnContrato(datos, ahora, choque);
+    setDatos(quedan);
+    setChoque(null);
+    void alReleer();
+    // Sin nada más escrito, no queda qué guardar.
+    if (JSON.stringify(quedan) === JSON.stringify(formaDeContrato(ahora))) alCerrar();
   }
   return (
     <Hoja
@@ -786,7 +943,12 @@ function EditarContrato({
         </Boton>
       }
       accionDerecha={
-        <Boton variante="plano" onClick={guardarlo} cargando={ocupado} className="font-semibold">
+        <Boton
+          variante="plano"
+          onClick={() => guardarlo()}
+          cargando={ocupado}
+          className="font-semibold"
+        >
           Guardar
         </Boton>
       }
@@ -799,6 +961,16 @@ function EditarContrato({
         </p>
         {avisos}
       </div>
+      <TarjetaDeChoque
+        choque={choque}
+        mio={{ ...(errorDeContrato(datos) ? {} : contratoParaGuardar(datos)) }}
+        visto={{ ...visto }}
+        descripcion={`Contrato ${c.numero}`}
+        guardando={ocupado}
+        alCerrar={() => setChoque(null)}
+        alDejar={dejarLoDeAhora}
+        alPoner={() => choque && guardarlo(trasChoque(choque), choque)}
+      />
     </Hoja>
   );
 }
@@ -822,6 +994,8 @@ function AnotarExtension({
   const [desde, setDesde] = useState(propuesta);
   const [monto, setMonto] = useState("");
   const [nota, setNota] = useState("");
+  // Repetirla por mala señal lleva la misma clave: el dinero no se suma dos veces.
+  const { clave, guardado } = useVisto(abierto ? c.id : null, {});
   const [error, setError] = useState<string | null>(null);
   const { guardar, ocupado, avisos } = useCambios();
   const [abiertoAntes, setAbiertoAntes] = useState(abierto);
@@ -840,10 +1014,25 @@ function AnotarExtension({
     if (!m.ok || (m.valor !== null && m.valor <= 0))
       return setError("El dinero autorizado no es válido.");
     setError(null);
-    guardar(
+    guardar<FichaEmpresa>(
       () =>
-        anotarExtension(c.id, empresaId, desde, m.valor, nota).catch(siFallaLaAccion(SIN_CONEXION)),
+        anotarExtension(
+          c.id,
+          empresaId,
+          desde,
+          m.valor,
+          nota,
+          clave({ desde, monto: m.valor, nota }),
+        )
+          .catch(siFallaLaAccion(SIN_CONEXION))
+          .then((r) => {
+            // Sí se había anotado y alguien la quitó: volver a tocar «Anotar» ya es otra.
+            const d = apartarChoque(r);
+            if (esViejo(r) || (d.ok && d.valor.choque)) guardado({});
+            return r;
+          }),
       (f) => {
+        guardado({});
         alGuardado(f);
         return null;
       },

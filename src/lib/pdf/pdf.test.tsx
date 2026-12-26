@@ -3,6 +3,7 @@ import { validarAgregado } from "@/lib/dominio/agregado";
 import { validarNss } from "@/lib/dominio/nss";
 import { trazoCode128 } from "./CodigoBarras";
 import { trazoQR } from "./CodigoQR";
+import { DocumentoPDF } from "./DocumentoPDF";
 import { logoDePrueba } from "./logoDePrueba";
 import { MEMBRETE_DE_FABRICA, aclarar, colorSeguro, textoSobre } from "./membrete";
 import { MEMBRETE_CENSO_FABRICA } from "./membrete-censo";
@@ -24,6 +25,17 @@ const cajas = (pdf: Buffer) =>
 
 const GENERADO = new Date("2026-11-28T16:30:00Z");
 const FECHA = "2026-11-28";
+
+describe("pie del documento", () => {
+  it("la hora de generación, en la zona que se le dé; sin ella, como siempre", () => {
+    const pie = (zona?: string) =>
+      JSON.stringify(
+        DocumentoPDF({ titulo: "Prueba", generadoEn: GENERADO, zona, children: null }),
+      );
+    expect(pie()).toContain("Generado el 28/11/2026 10:30");
+    expect(pie("America/Tijuana")).toContain("Generado el 28/11/2026 08:30");
+  });
+});
 
 describe("membrete", () => {
   it("el de fábrica es neutro: sin logo ni institución", () => {

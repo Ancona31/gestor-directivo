@@ -8,7 +8,10 @@
  * ("negativo", "1:160", "< 0.01"). Cuando el texto es un número simple, la base deriva
  * `valor_numero` (columna generada) para ordenar o graficar; aquí, `valorNumerico`.
  */
+import { instanteDePared } from "../corte-guardia";
+import { fechaEnZona } from "../fechas";
 import { claveDeNombre } from "../historico-labs";
+import { ahoraDelServidor } from "../reloj";
 
 export interface LabPersonalizado {
   id: string;
@@ -106,7 +109,7 @@ export function problemaLaboratorio(
     corrige?: boolean;
   },
   ingresoEn: Date,
-  ahora: Date = new Date(),
+  ahora: Date = ahoraDelServidor(),
 ): string | null {
   const nombre = textoCorto(entrada.nombre);
   const valor = textoCorto(entrada.valor);
@@ -125,9 +128,6 @@ export function problemaLaboratorio(
   return null;
 }
 
-/** Mérida no cambia de horario: UTC−6 todo el año. */
-const DESFASE_MERIDA = "-06:00";
-
 /** AAAA-MM-DD de un instante, en Mérida. */
 export function fechaMerida(instante: Date = new Date()): string {
   return instante.toLocaleDateString("en-CA", { timeZone: "America/Merida" });
@@ -145,18 +145,19 @@ export function horaMerida(instante: Date): string {
 
 /**
  * Instante de toma de un laboratorio personalizado (lote 4): la fecha es obligatoria y la hora
- * opcional. Con hora, se guarda esa hora real (de Mérida). Sin hora: hoy = ahora; otro día =
+ * opcional. Con hora, se guarda esa hora real (de la zona de la unidad). Sin hora: hoy = ahora; otro día =
  * 08:00 de ese día, como antes.
  */
 export function instanteDeToma(
   fecha: string,
   hora: string | null | undefined,
-  ahora: Date = new Date(),
+  ahora: Date = ahoraDelServidor(),
+  zona?: string | null,
 ): Date {
   const h = hora?.trim();
-  if (h && /^\d{2}:\d{2}$/.test(h)) return new Date(`${fecha}T${h}:00${DESFASE_MERIDA}`);
-  if (fecha === fechaMerida(ahora)) return ahora;
-  return new Date(`${fecha}T08:00:00${DESFASE_MERIDA}`);
+  if (h && /^\d{2}:\d{2}$/.test(h)) return instanteDePared(fecha, h, zona);
+  if (fecha === fechaEnZona(ahora, zona)) return ahora;
+  return instanteDePared(fecha, "08:00", zona);
 }
 
 /** Texto de una línea para el censo: "NT-proBNP 1450 pg/mL". */

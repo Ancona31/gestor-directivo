@@ -13,6 +13,7 @@
  */
 import { useRouter } from "next/navigation";
 import { useCallback, useState, useTransition } from "react";
+import { useReloj } from "@/componentes/RelojDelHospital";
 import { Boton, EnlaceTransicion, Icono, clases } from "@/componentes/ui";
 import {
   duracionCorta,
@@ -71,6 +72,7 @@ export function MarcaFuera({
   sinCama?: boolean;
   className?: string;
 }) {
+  const reloj = useReloj();
   return (
     <span
       data-fuera=""
@@ -87,7 +89,7 @@ export function MarcaFuera({
         className={clases("shrink-0", envolver && "mt-px")}
       />
       <span className={envolver ? "min-w-0" : "min-w-0 truncate"} suppressHydrationWarning>
-        Fuera · {queYDonde(f)} · desde {horaCorta(f.salio_en)}
+        Fuera · {queYDonde(f)} · desde {horaCorta(f.salio_en, reloj.ahora(), reloj.zona)}
         {sinCama ? <span data-fuera-sin-cama=""> · sin cama</span> : null}
         {conHace ? (
           <>
@@ -260,6 +262,7 @@ export function TarjetaFuera({
   const piso = usePiso();
   const { regresar, ocupado } = useRegresar();
   const lib = useLiberarCama();
+  const reloj = useReloj();
   const [confirmando, setConfirmando] = useState(false);
   const alerta = fueraPasaDelUmbral(f, piso.umbralFuera);
   // Sin cama: si se liberó la suya, "Regresó" pide cama.
@@ -280,7 +283,7 @@ export function TarjetaFuera({
         <div className="flex min-w-0 flex-1 flex-col">
           <p className="text-subencabezado font-semibold text-texto">Fuera de la unidad</p>
           <p className="text-pie text-texto-secundario" suppressHydrationWarning>
-            {queYDonde(f)} · desde {horaCorta(f.salio_en)} ·{" "}
+            {queYDonde(f)} · desde {horaCorta(f.salio_en, reloj.ahora(), reloj.zona)} ·{" "}
             <HaceFuera f={f} umbral={piso.umbralFuera} />
             {/* Con la alerta, la línea se corta: la cama la dice la línea de abajo si no tiene. */}
             {alerta && cama ? null : <span data-cama-fuera=""> · {textoCamaFuera(f, cama)}</span>}

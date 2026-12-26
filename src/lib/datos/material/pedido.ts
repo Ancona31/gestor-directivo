@@ -1,5 +1,5 @@
 import { codigoDeSqlstate, type ErrorDeBase } from "@/lib/datos/errores";
-import { choqueDeError, type Visto } from "@/lib/dominio/guardado";
+import type { Visto } from "@/lib/dominio/guardado";
 import { consultaSuficiente, normalizarConsulta } from "@/lib/material/claves";
 import { repartosDe } from "@/lib/material/contratos";
 import {
@@ -30,12 +30,12 @@ import {
   esId,
   esVersion,
   fallo,
+  falloConChoque,
   lectura,
   mal,
   nulo,
   type ClienteSupabase,
   type Resultado,
-  type ResultadoConChoque,
   type Salida,
 } from "./comun";
 
@@ -214,7 +214,7 @@ export async function noRequiere(
   estanciaId: string,
   visto: Visto<RequiereVisto>,
   clave: string,
-): Promise<{ resultado: ResultadoConChoque; refrescar: boolean }> {
+): Promise<Salida<undefined>> {
   const requiere = visto?.requiere_material;
   if (!esId(estanciaId) || !esId(clave) || (requiere !== null && typeof requiere !== "boolean"))
     return mal(DATOS);
@@ -223,16 +223,12 @@ export async function noRequiere(
     p_visto: { requiere_material: requiere },
     p_clave: clave,
   });
-  if (error) {
-    // Sin refrescar: primero elige cuál queda.
-    const choque = choqueDeError(error);
-    if (choque)
-      return {
-        resultado: { ok: false, error: "Alguien ya contestó que sí requiere.", choque },
-        refrescar: false,
-      };
-    return fallo(error, mensaje(error, NO_SE_PUDO));
-  }
+  if (error)
+    return falloConChoque(
+      error,
+      "Alguien ya contestó que sí requiere.",
+      mensaje(error, NO_SE_PUDO),
+    );
   return escrito({ ok: true, valor: undefined });
 }
 
