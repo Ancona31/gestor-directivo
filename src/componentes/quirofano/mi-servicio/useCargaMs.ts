@@ -54,6 +54,8 @@ export function useCargaMs(carga: CargaMiServicio, alFallar: (mensaje: string) =
   const [memoria, setMemoria] = useState<SemanaMs | null>(null);
   /** Una carga de otra dirección trajo un cambio: lo que se ve pudo quedarse viejo. */
   const [atrasado, setAtrasado] = useState(false);
+  /** Cuántas veces se volvió a leer tras guardar (pasar de semana no cuenta). */
+  const [vueltas, setVueltas] = useState(0);
 
   if (carga !== cargaVista) {
     setCargaVista(carga);
@@ -173,6 +175,7 @@ export function useCargaMs(carga: CargaMiServicio, alFallar: (mensaje: string) =
           ahora.current.alFallar("No se pudo poner al día la pantalla. Vuelve a cargarla.");
           continue;
         }
+        setVueltas((n) => n + 1);
         setGeneral((g) => ({ ...g, cola: r.cola, ...r.avisos, lectura: r.semana.lectura }));
         const { lugar: esta, vigilado: vigila } = ahora.current;
         // Si mientras tanto se pasó a otro lado, su lectura ya salió después de guardar.
@@ -245,5 +248,5 @@ export function useCargaMs(carga: CargaMiServicio, alFallar: (mensaje: string) =
     sinIngresar: aLaVista.sinIngresar,
     hojasImpresas: aLaVista.hojasImpresas,
   };
-  return { carga: junta, vigilado, camino, deMemoria, ir, releer };
+  return { carga: junta, vigilado, camino, deMemoria, ir, releer, vueltas };
 }
