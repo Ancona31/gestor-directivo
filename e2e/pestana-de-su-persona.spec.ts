@@ -341,6 +341,47 @@ test("dos pestañas: si en una entra otra persona, la otra deja de ser de la ant
   await nadaDe(otra, a);
 });
 
+for (const ruta of ["/censo", "/pendientes"])
+  test(`${ruta} abierta directo lleva la zona de su hospital, y la nueva si en otra pestaña entra alguien de otro`, async ({
+    browser,
+  }) => {
+    const [a, b] = [await hospital("977", "Muestrauno"), await hospital("302", "Muestrados")];
+    const zonas = { a: "America/Tijuana", b: "America/Cancun" };
+    for (const [h, zona] of [
+      [a, zonas.a],
+      [b, zonas.b],
+    ] as const)
+      psql(`update public.unidades set zona_horaria = '${zona}'
+             where id = (select unidad_id from public.servicios where id = '${h.j.servicioId}')`);
+    const una = await telefono(browser);
+    await entrarConEnlace(una, a.j, a.j.residente);
+    // La que mande el navegador no cuenta.
+    await una.setExtraHTTPHeaders({ "x-zona-de-la-unidad": "Europe/Madrid" });
+    /** La zona que el servidor puso en el marco de este documento. */
+    const zona = () =>
+      una.evaluate(
+        () =>
+          document.documentElement.innerHTML.match(
+            /America\/(?:Tijuana|Cancun)|Europe\/Madrid/,
+          )?.[0],
+      );
+    await una.goto(`${ruta}/a.b`);
+    expect(await zona()).not.toBe("Europe/Madrid");
+    await una.goto(ruta);
+    await expect.poll(zona).toBe(zonas.a);
+    await una.evaluate(() => {
+      (window as unknown as { __deAntes?: boolean }).__deAntes = true;
+    });
+
+    const otra = await una.context().newPage();
+    await entrarConEnlace(otra, b.j, b.j.residente);
+    await expect.poll(() => esDeAntes(una), { timeout: 20_000 }).toBe(false);
+    await expect(una).toHaveURL(/\/(hoy|inicio)$/, { timeout: 20_000 });
+    await ir(una, ruta);
+    await expect.poll(zona).toBe(zonas.b);
+    await nadaALaVistaDe(una, a);
+  });
+
 test("sesión revocada: la entrada llega sola, sin nada de antes a la vista; si entra otra persona, se borra", async ({
   browser,
 }) => {
