@@ -15,7 +15,7 @@ Lo que solo estaba en la conversación. El estado de cada pedido y los números 
 | 292 Quirófano, salida repetida tras el cierre | 1381 | Pasa (Material); Quirófano corrige una media, sin otra revisión; archivos vistos; rápidas. Dos respuestas de salida, con Piso guardando desde una pantalla vieja: lo cierra Piso en alta y salidas (61) |
 | 287 Material, catálogo | 1382 | Revisa Quirófano (69); archivos vistos |
 | 281 Piso, completar con un toque | Por dar | Piso termina las correcciones; Acceso comprueba (65); ver archivos |
-| 282 Base, pase en teléfono | — | Todo en verde; falta la revisión de Acceso (68); archivos vistos |
+| 282 Base, pase en teléfono | — | No pasa (68): no unir aunque esté en verde. Base corrige, Acceso comprueba; volver a ver archivos |
 | 293 Rendimiento, prueba lenta en GitHub | — | Revisa Base (83); rápidas |
 | 267 Base, tocar otro módulo responde | — | No pasa (62): no unir aunque esté en verde. Base corrige, Rendimiento comprueba |
 | 247 Configuración en vivo | — | Quirófano corrige, Material comprueba |
