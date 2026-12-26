@@ -226,7 +226,7 @@ end $$;
 -- ── Baja lógica: sale de la lista de nombres y del rol ─────────────────────────
 do $$
 begin
-  assert app.fn_baja_persona('00000000-0000-0000-0000-000000000102') = '{"igual": false, "lugar": 3}',
+  assert app.fn_baja_persona('00000000-0000-0000-0000-000000000102') - 'cambio' = '{"igual": false, "lugar": 3}',
     'la baja contesta el lugar que tenía';
   assert (select orden_rol from public.medicos_base
            where personal_id = '00000000-0000-0000-0000-000000000102') is null, 'la baja lo saca del rol';
