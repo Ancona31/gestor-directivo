@@ -1,17 +1,16 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Boton, clases } from "@/componentes/ui";
 import {
   ANTECEDENTES,
   fichasDe,
   textoAnotado,
-  textoConfirmar,
   type Anotado,
   type PreguntaAntecedente,
 } from "@/lib/dominio/censo";
-import { quienYCuando } from "@/lib/dominio/guardado";
-import { useAntecedente, type Confirmacion } from "./antecedentes";
+import { useAntecedente } from "./antecedentes";
+import { ConfirmarQuitar, SinGuardar } from "./AntecedenteSinGuardar";
 import { Quieto } from "./Quieto";
 
 export interface PropsRenglonAntecedente {
@@ -33,6 +32,8 @@ export interface PropsRenglonAntecedente {
   extremo?: ReactNode;
   /** Pendientes en computadora: letra y altos de su lista. */
   compacto?: boolean;
+  /** Falso si su sección está plegada. */
+  aLaVista?: boolean;
 }
 
 /**
@@ -51,8 +52,9 @@ export function RenglonAntecedente({
   inicio,
   extremo,
   compacto = false,
+  aLaVista,
 }: PropsRenglonAntecedente) {
-  const a = useAntecedente({ estanciaId, pregunta, paciente, pendienteId, anotado });
+  const a = useAntecedente({ estanciaId, pregunta, paciente, pendienteId, anotado, aLaVista });
   const t = ANTECEDENTES[pregunta];
   const porConfirmar = a.preguntaAbierta && a.hay !== null && !a.guardando;
   const porContestar = a.hay === null || porConfirmar;
@@ -85,10 +87,7 @@ export function RenglonAntecedente({
               )}
             >
               {porConfirmar ? "Por confirmar: " : ""}
-              {/* Su pregunta se cerró con «No aplica»: nadie la contestó, y no se dice que no. */}
-              {a.hay === null && !a.preguntaAbierta
-                ? "Sin contestar"
-                : textoAnotado(pregunta, a.hay, otra)}
+              {a.sinContestar ? "Sin contestar" : textoAnotado(pregunta, a.hay, otra)}
             </span>
             {detalle ? <div className="text-pie text-texto-secundario">{detalle}</div> : null}
           </div>
@@ -174,6 +173,7 @@ export function RenglonAntecedente({
         <div className={clases("pt-1.5 pb-1", conInicio && "pl-11")}>
           <SinGuardar
             que={a.sinGuardar}
+            motivo={a.motivo}
             pregunta={pregunta}
             alReintentar={a.reintentar}
             alDescartar={a.descartar}
@@ -190,96 +190,6 @@ export function RenglonAntecedente({
           />
         </div>
       ) : null}
-    </div>
-  );
-}
-
-/** Lo que se tocó y no se ha podido guardar, por su nombre, hasta que se guarde o se descarte. */
-export function SinGuardar({
-  que,
-  pregunta,
-  alReintentar,
-  alDescartar,
-}: {
-  que: string;
-  pregunta: PreguntaAntecedente;
-  alReintentar: () => void;
-  alDescartar: () => void;
-}) {
-  const nombre = ANTECEDENTES[pregunta].titulo.toLowerCase();
-  return (
-    <div
-      role="status"
-      data-sin-guardar=""
-      className="esquina-continua flex flex-col gap-2.5 rounded-2xl bg-naranja-suave px-3.5 py-3"
-    >
-      <p className="text-subencabezado wrap-anywhere text-texto">
-        <b className="font-semibold">Falta guardar: {que}</b>
-      </p>
-      <div className="flex flex-wrap gap-2">
-        <Boton aria-label={`Guardar otra vez: ${nombre}`} onClick={alReintentar}>
-          Guardar otra vez
-        </Boton>
-        <Boton
-          variante="tintado"
-          className="bg-superficie!"
-          aria-label={`Descartar lo que falta: ${nombre}`}
-          onClick={alDescartar}
-        >
-          Descartar
-        </Boton>
-      </div>
-    </div>
-  );
-}
-
-/** «¿Quitar «Penicilina»?», con lo que ya tiene. El foco va a «Dejarla»: nada se quita sin querer. */
-export function ConfirmarQuitar({
-  pregunta,
-  confirma,
-  alQuitar,
-  alDejar,
-}: {
-  pregunta: PreguntaAntecedente;
-  confirma: Confirmacion;
-  alQuitar: () => void;
-  alDejar: () => void;
-}) {
-  const t = textoConfirmar(pregunta, confirma.hay, confirma.cambio);
-  const de = confirma.de ? quienYCuando(confirma.de) : "";
-  const ref = useRef<HTMLDivElement>(null);
-  // Se acerca a la vista un momento después: un segundo toque rápido no debe caer en otra opción.
-  useEffect(() => {
-    ref.current?.querySelector<HTMLElement>("[data-dejar]")?.focus({ preventScroll: true });
-    const quieto = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const reloj = setTimeout(
-      () => ref.current?.scrollIntoView({ block: "nearest", behavior: quieto ? "auto" : "smooth" }),
-      400,
-    );
-    return () => clearTimeout(reloj);
-  }, [confirma.cambio]);
-  return (
-    <div
-      ref={ref}
-      role="alertdialog"
-      aria-label={t.pregunta}
-      data-confirmar-quitar=""
-      className="esquina-continua flex animate-[aparecer_var(--duracion-media)_var(--ease-resorte)] flex-col gap-2.5 rounded-2xl bg-rojo-suave px-3.5 py-3 motion-reduce:animate-none"
-    >
-      <p className="text-subencabezado wrap-anywhere text-texto">
-        <b className="font-semibold">{t.pregunta}</b>
-        <br />
-        {t.yaTiene}
-        {de ? <span className="block text-pie text-texto-secundario">{de}</span> : null}
-      </p>
-      <div className="flex flex-wrap gap-2">
-        <Boton variante="peligro" onClick={alQuitar}>
-          {t.quitar}
-        </Boton>
-        <Boton variante="tintado" className="bg-superficie!" data-dejar="" onClick={alDejar}>
-          {t.dejar}
-        </Boton>
-      </div>
     </div>
   );
 }

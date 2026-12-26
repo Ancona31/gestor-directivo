@@ -132,25 +132,31 @@ const esLista = (x: unknown): x is string[] =>
 
 /**
  * Contestar alergias, crónicas o anticoagulante desde la ficha o las listas: guarda la respuesta donde la guarda el
- * ingreso y cierra su pregunta (0310). Va con lo que se veía: agregar suma y quitar se confirma (1410).
+ * ingreso y cierra su pregunta (0310). Va con lo que se veía: agregar suma y quitar se confirma. Vacía es «Ninguna» solo
+ * con `ninguna`; sin ella se quitó lo último y la pregunta se abre otra vez (1338).
  */
 export async function contestarPreguntaAccion(
   estanciaId: string,
   pregunta: PreguntaAntecedente,
   respuesta: string[],
-  con: { visto: Visto<AntecedenteVisto>; clave: string; confirmado?: string[] },
+  con: {
+    visto: Visto<AntecedenteVisto>;
+    ninguna: boolean;
+    clave: string;
+    confirmado?: string[];
+  },
 ): Promise<Resultado<AntecedenteGuardado>> {
-  if (!PREGUNTAS_ANTECEDENTE.includes(pregunta) || !esLista(respuesta) || !con?.visto)
+  if (!PREGUNTAS_ANTECEDENTE.includes(pregunta) || !esLista(respuesta) || !con?.visto || typeof con.ninguna !== "boolean")
     return { ok: false, error: "Elige una respuesta." };
   return conCaptura((c) => contestarAntecedente(c, estanciaId, pregunta, respuesta, con));
 }
 
-/** «Deshacer» de lo que se acaba de anotar; conserva lo que otra persona anotó en medio (1410). */
+/** «Deshacer» de lo que se acaba de anotar; conserva lo que otra persona anotó en medio (1338). */
 export async function deshacerPreguntaAccion(
   estanciaId: string,
   pregunta: PreguntaAntecedente,
   x: { deshace: string; clave: string },
-): Promise<Resultado<{ quedo: string[] | null; leidoEn: string }>> {
+): Promise<Resultado<{ quedo: string[] | null; abierta: boolean; leidoEn: string }>> {
   if (!PREGUNTAS_ANTECEDENTE.includes(pregunta) || !x?.deshace)
     return { ok: false, error: "Ese cambio no se puede deshacer." };
   return conCaptura((c) => deshacerAntecedente(c, estanciaId, pregunta, x));

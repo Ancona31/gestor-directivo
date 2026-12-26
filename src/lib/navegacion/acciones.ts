@@ -241,8 +241,12 @@ export function descartarSinRespuesta(id: string) {
     ponerSinRespuesta(sinRespuesta.filter((x) => x.id !== id));
 }
 
+/** Cambia con la persona: lo que se quede sin respuesta después de eso ya no es de quien mira. */
+let persona = 0;
+
 /** Cambió la persona: lo que mandó la anterior no se reintenta ni se le enseña a quien sigue. */
 export function olvidarSinRespuesta() {
+  persona += 1;
   claves.clear();
   dudosos.clear();
   if (sinRespuesta.length) ponerSinRespuesta(NINGUNO);
@@ -310,6 +314,7 @@ export async function desenlaceDe<A extends unknown[], R>(
   reintentar?: () => void,
 ): Promise<Desenlace<R>> {
   const id = identidad(p);
+  const suya = persona;
   const clave = claves.get(id)?.clave ?? crypto.randomUUID();
   claves.set(id, { clave, sobre: p.sobre ?? null });
   if (sinRespuesta.some((x) => x.id === id))
@@ -336,6 +341,7 @@ export async function desenlaceDe<A extends unknown[], R>(
     soltar();
     if (!p.sinValor) ponerEnCamino(enCamino.filter((x) => x !== este));
   }
+  if (suya !== persona) return d;
   if (d.estado === "no-sabemos") {
     dudosos.add(id);
     const envio: EnvioSinRespuesta = {

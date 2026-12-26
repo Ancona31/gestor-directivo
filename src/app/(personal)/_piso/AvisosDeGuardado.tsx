@@ -6,6 +6,7 @@
  *    su renglón). Solo si tarda: con buena red no parpadea. No estorba: los toques lo atraviesan.
  *  - «Actualizando»: se ve lo último de este módulo mientras llega lo de ahora.
  *  - «No se guardó», con lo escrito: no se quita solo. «Reintentar» manda lo mismo con la misma clave.
+ *  - «Falta guardar: Penicilina», con su paciente: alergias, crónicas y anticoagulante cuyo renglón no está a la vista.
  *  - Algo no terminó de guardarse porque la página se cerró o cambió la sesión: sin decir qué.
  */
 import { usePathname } from "next/navigation";
@@ -15,6 +16,7 @@ import { IndicadorActividad } from "@/componentes/ui/Boton";
 import { alCambiarEnviosEnCamino, hayEnviosEnCamino } from "@/lib/navegacion/acciones";
 import { alCerrarseLaSesion } from "@/lib/navegacion/sesion-cerrada";
 import { useActualizando } from "./actualizando";
+import { AntecedenteSinRenglon, useAntecedentesSinRenglon } from "./AntecedenteSinGuardar";
 import {
   enCamino,
   olvidarSinTerminar,
@@ -68,6 +70,7 @@ export function useAvisosDeGuardado(entrando: boolean): ReactNode {
   const seDice = useYaSeDice(tarda);
   const actualizando = useTras(ACTUALIZANDO_TRAS_MS, useActualizando());
   const fallidos = useEnCamino().filter((x) => x.estado === "no-guardado" && !x.enHoja);
+  const porGuardar = useAntecedentesSinRenglon();
   const [sinTerminar, setSinTerminar] = useState(false);
 
   useEffect(() => {
@@ -85,7 +88,14 @@ export function useAvisosDeGuardado(entrando: boolean): ReactNode {
   );
 
   const guardando = tarda && !seDice;
-  if (!guardando && !actualizando && fallidos.length === 0 && !sinTerminar) return null;
+  if (
+    !guardando &&
+    !actualizando &&
+    fallidos.length === 0 &&
+    porGuardar.length === 0 &&
+    !sinTerminar
+  )
+    return null;
   return (
     <>
       {guardando || actualizando ? (
@@ -137,6 +147,15 @@ export function useAvisosDeGuardado(entrando: boolean): ReactNode {
           </Aviso>
         </div>
       ))}
+      {porGuardar.map((x) => (
+        <div
+          key={x.llave}
+          data-antecedente-por-guardar=""
+          className="pointer-events-auto w-full max-w-sm rounded-2xl bg-superficie shadow-lg"
+        >
+          <AntecedenteSinRenglon {...x} />
+        </div>
+      ))}
       {sinTerminar ? (
         <div
           data-sin-terminar=""
@@ -159,8 +178,8 @@ export function useAvisosDeGuardado(entrando: boolean): ReactNode {
               </Boton>
             }
           >
-            La página se cerró o cambió la sesión mientras se guardaba un pendiente. Revísalo antes
-            de agregarlo otra vez.
+            La página se cerró o cambió la sesión mientras se guardaba. Revisa en el paciente qué
+            quedó antes de repetirlo.
           </Aviso>
         </div>
       ) : null}

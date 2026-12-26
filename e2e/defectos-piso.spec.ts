@@ -77,6 +77,8 @@ async function ingresoConPreguntas(
   nombre: string,
   extra: Record<string, unknown> = {},
 ): Promise<string> {
+  // Nace apagada: las respuestas se prueban con ella encendida.
+  psql(`select app.proteger_guardados('${uuid(s.servicioId)}', 'piso', true)`);
   const d = await dispositivoDe(s.servicioId, s.residente);
   const { data, error } = await d.schema("app").rpc("fn_ingresar_paciente", {
     p_clave_idempotencia: randomUUID(),

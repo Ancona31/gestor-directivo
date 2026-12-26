@@ -131,7 +131,7 @@ function Vista({ lectura, censo, rol, filtroPedido, conModo }: PropsPendientesDe
       (lectura?.pedidos ?? []).map((p) => {
         // Una pregunta con sus opciones abiertas se queda en su lugar, aunque ya se haya contestado.
         const pregunta = PREGUNTA_DE_PENDIENTE[p.tipo];
-        if (pregunta && piso.antecedentes.estado(p.estanciaId, pregunta).abierta)
+        if (pregunta && piso.antecedentes.abierta(p.estanciaId, pregunta))
           return p.estado === "resuelto" ? { ...p, estado: "abierto" } : p;
         return p.estado === "abierto" && piso.oculto(p.id)
           ? { ...p, estado: "resuelto", decision: "hecho", cerradoEn: lectura!.generadoEn }

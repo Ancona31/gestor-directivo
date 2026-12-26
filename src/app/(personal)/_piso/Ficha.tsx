@@ -39,6 +39,7 @@ import {
   destinoDePendiente,
   ofreceNoAplica,
   ANTECEDENTES,
+  ANTICOAGULANTE_SIN_ESPECIFICAR,
   antecedenteDe,
   PREGUNTA_DE_PENDIENTE,
   PREGUNTAS_ANTECEDENTE,
@@ -612,6 +613,7 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
           anotado={anotado}
           otra={p.comorbilidad_otra}
           titulo={titulo}
+          aLaVista={secciones.abierta("antecedentes")}
           detalle={x ? detalleAbierto(x) : undefined}
           extremo={
             x ? extremoAbierto(x, p.pendientesTexto[p.pendientes.indexOf(x)] ?? titulo) : undefined
@@ -802,18 +804,27 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
     if (await copiarTexto(texto)) piso.avisar({ titulo: mensaje, icono: "copiar", tono: "verde" });
   }
 
+  // Lo mismo que dice su renglón: lo que contestó la base manda aunque el censo se haya leído antes.
+  const anotadoYa = (q: PreguntaAntecedente) =>
+    piso.antecedentes.vigente(p.estancia_id, q, antecedenteDe(p, q).anotado);
+  const alergias = anotadoYa("alergias");
+  const anticoagulante = anotadoYa("anticoagulante");
   const alergiasLinea =
-    p.paciente.alergias.length > 0 || p.anticoagulante ? (
+    alergias?.length || anticoagulante?.length ? (
       <AlertasEnLinea
-        alergias={p.paciente.alergias}
-        anticoagulante={p.anticoagulante}
-        anticoagulanteDetalle={p.anticoagulante_detalle}
+        alergias={alergias ?? []}
+        anticoagulante={Boolean(anticoagulante?.length)}
+        anticoagulanteDetalle={
+          anticoagulante?.[0] === ANTICOAGULANTE_SIN_ESPECIFICAR
+            ? null
+            : (anticoagulante?.[0] ?? null)
+        }
         tamano="normal"
         completas
       />
     ) : (
       <span className="text-pie text-texto-secundario">
-        {p.paciente.sin_alergias_conocidas ? (
+        {alergias ? (
           "Sin alergias conocidas"
         ) : (
           // Sin contestar (o cerrada sin respuesta antes de D1): se contesta aquí mismo.
@@ -833,10 +844,7 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
             Alergias sin preguntar
           </button>
         )}{" "}
-        ·{" "}
-        {pendientes.some((x) => x.tipo === "preguntar_anticoagulante")
-          ? "anticoagulante sin preguntar"
-          : "sin anticoagulante"}
+        · {anticoagulante ? "sin anticoagulante" : "anticoagulante sin preguntar"}
       </span>
     );
 
@@ -1062,7 +1070,7 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
           secciones={secciones}
           titulo="Antecedentes"
           etiqueta="Antecedentes"
-          resumen={secciones.abierta("antecedentes") ? null : resumenAntecedentes(p)}
+          resumen={secciones.abierta("antecedentes") ? null : resumenAntecedentes(p, anotadoYa)}
         >
           {PREGUNTAS_ANTECEDENTE.map(filaAntecedente)}
         </SeccionPlegableFicha>

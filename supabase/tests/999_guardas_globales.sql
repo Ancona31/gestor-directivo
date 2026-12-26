@@ -382,11 +382,14 @@ begin
     ('app.fn_requiere_protocolo(uuid, boolean)', '{authenticated}'),
     ('app.fn_decidir_pendiente(uuid, public.decision_pendiente, text)', '{authenticated}'),
     -- Preguntas del ingreso contestadas al cerrarlas (0310, defecto D1 de la mesa de Piso)
-    ('app.fn_contestar_antecedente(uuid, text, text[], jsonb, uuid, text[])', '{authenticated}'),
-    -- 1410: sumar sin pisar a otra persona, y deshacer solo lo propio.
+    ('app.fn_contestar_antecedente(uuid, text, text[], jsonb, uuid, text[], boolean)', '{authenticated}'),
+    -- 1338: sumar sin pisar a otra persona, y deshacer solo lo propio.
     ('app.fn_deshacer_antecedente(uuid, text, uuid, uuid)', '{authenticated}'),
     ('app.antecedente_ultimo_cambio(public.estancias, text, bigint)', '{}'),
     ('app.antecedente_en_bitacora(text, jsonb)', '{}'),
+    ('app.antecedente_abierto(public.estancias, text)', '{}'),
+    ('app.antecedente_preguntar(public.estancias, text)', '{}'),
+    ('app.antecedente_tocado(public.estancias, text, bigint, text[], text[])', '{}'),
     ('app.lista_regresar(text[], text[], text[])', '{}'),
     ('app.antecedentes_sin_contestar()', '{authenticated}'),
     ('app.antecedente_sin_contestar(public.estancias, text)', '{}'),

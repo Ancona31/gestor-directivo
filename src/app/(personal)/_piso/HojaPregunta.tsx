@@ -8,7 +8,7 @@ import {
 } from "@/componentes/censo/ingreso/OpcionesAntecedente";
 import { textoAnotado, type Anotado, type PreguntaAntecedente } from "@/lib/dominio/censo";
 import { useAntecedente } from "./antecedentes";
-import { ConfirmarQuitar, SinGuardar } from "./RenglonAntecedente";
+import { ConfirmarQuitar, SinGuardar } from "./AntecedenteSinGuardar";
 
 export interface PreguntaAbierta {
   estanciaId: string;
@@ -61,7 +61,7 @@ function Contenido({
   anotado: Anotado;
   alCerrar: () => void;
 }) {
-  const a = useAntecedente({ ...p, anotado, alTerminar: alCerrar });
+  const a = useAntecedente({ ...p, anotado, aLaVista: abierta, alTerminar: alCerrar });
   const cerrar = () => {
     a.soltar();
     alCerrar();
@@ -128,6 +128,7 @@ function Contenido({
         {a.sinGuardar ? (
           <SinGuardar
             que={a.sinGuardar}
+            motivo={a.motivo}
             pregunta={p.pregunta}
             alReintentar={a.reintentar}
             alDescartar={a.descartar}

@@ -1,9 +1,9 @@
--- 1410 · Alergias, crónicas y anticoagulante no se pisan: agregar suma, quitar confirma la lista que hay, y «Deshacer»
+-- 1338 · Alergias, crónicas y anticoagulante no se pisan: agregar suma, quitar confirma la lista que hay, y «Deshacer»
 -- regresa solo lo propio. Con el interruptor encendido y apagado. Dos hospitales y otro servicio del mismo hospital: la
--- vecina no ve ni toca nada. La concurrencia real está en 1410_antecedentes_a_la_vez.sh. Todo inventado.
+-- vecina no ve ni toca nada. La concurrencia real está en 1338_antecedentes_a_la_vez.sh. Todo inventado.
 begin;
 
-create function pg_temp.k(n text) returns uuid language sql immutable as $$ select md5('1410-' || n)::uuid $$;
+create function pg_temp.k(n text) returns uuid language sql immutable as $$ select md5('1338-' || n)::uuid $$;
 create function pg_temp.soy(n text) returns void language sql as
   $$ select set_config('request.jwt.claim.sub', pg_temp.k(n)::text, true) $$;
 create function pg_temp.falla(q text) returns jsonb language plpgsql as $$
@@ -19,10 +19,10 @@ end $$;
 -- ua: Ortopedia (Ana y Beto) y Cirugía (Dora). ub: Ortopedia (Carla).
 insert into public.unidades (id, nombre) values (pg_temp.k('ua'), 'Hospital A'), (pg_temp.k('ub'), 'Hospital B');
 insert into public.servicios (id, unidad_id, nombre, clave) values
-  (pg_temp.k('sa'), pg_temp.k('ua'), 'Ortopedia', 'g1410-a'), (pg_temp.k('sd'), pg_temp.k('ua'), 'Cirugía', 'g1410-d'),
-  (pg_temp.k('sb'), pg_temp.k('ub'), 'Ortopedia', 'g1410-b');
+  (pg_temp.k('sa'), pg_temp.k('ua'), 'Ortopedia', 'g1338-a'), (pg_temp.k('sd'), pg_temp.k('ua'), 'Cirugía', 'g1338-d'),
+  (pg_temp.k('sb'), pg_temp.k('ub'), 'Ortopedia', 'g1338-b');
 insert into public.configuracion_servicio (servicio_id, unidad_id)
-  select id, unidad_id from public.servicios where clave like 'g1410-%';
+  select id, unidad_id from public.servicios where clave like 'g1338-%';
 create temp table gente (n text, u text, s text);
 insert into gente values ('ana', 'ua', 'sa'), ('beto', 'ua', 'sa'), ('dora', 'ua', 'sd'), ('carla', 'ub', 'sb');
 insert into auth.users (id, is_anonymous) select pg_temp.k(n), true from gente;
@@ -51,10 +51,15 @@ create function pg_temp.ingresa(p text, i int) returns void language sql as $$
     p_nss => '94100000' || to_char(i, 'FM00'), p_agregado => '1M2000OR', p_diagnostico_cie10 => 'T14.2',
     p_diagnostico_texto => 'Fractura de prueba',
     p_sin_contestar => array['cronicas', 'alergias', 'anticoagulante']) ->> 'estancia_id')::uuid $$;
+-- Vacía es «Ninguna» tocada; quitar lo último va con «quita».
 create function pg_temp.pon(p text, preg text, r text[], visto text, clave text default null, conf text[] default null)
 returns jsonb language sql as $$
   select app.fn_contestar_antecedente(pg_temp.e(p), preg, r, jsonb_build_object(preg, visto::jsonb),
-    case when clave is not null then pg_temp.k(clave) end, conf) $$;
+    case when clave is not null then pg_temp.k(clave) end, conf, p_ninguna => cardinality(r) = 0) $$;
+create function pg_temp.quita(p text, preg text, x text, visto text[], clave text default null, conf boolean default true)
+returns jsonb language sql as $$
+  select app.fn_contestar_antecedente(pg_temp.e(p), preg, array_remove(visto, x), jsonb_build_object(preg, visto),
+    case when clave is not null then pg_temp.k(clave) end, case when conf then visto end) $$;
 create function pg_temp.hay(p text, preg text) returns jsonb language sql as
   $$ select app.antecedente_anotado(x, preg) from public.estancias x where x.id = pg_temp.e(p) $$;
 create function pg_temp.abierta(p text, t text) returns boolean language sql as $$
@@ -267,14 +272,14 @@ declare q text; r jsonb;
 begin
   perform pg_temp.soy('ana');
   perform pg_temp.ingresa('p10', 10);
-  assert app.antecedentes_sin_contestar() = '{}', 'abierta no cuenta: ya viene en sus pendientes';
+  assert app.antecedentes_sin_contestar() -> pg_temp.e('p10')::text = '["anticoagulante", "cronicas"]', 'también abierta';
   foreach q in array array['cronicas', 'anticoagulante', 'alergias'] loop
     perform app.fn_decidir_pendiente((select id from public.pendientes where estancia_id = pg_temp.e('p10')
       and tipo::text = 'preguntar_' || q and estado = 'abierto'), 'no_aplica', 'No coopera');
     assert pg_temp.hay('p10', q) is null, q || ' con «No aplica» no es «no»: ' || pg_temp.hay('p10', q)::text;
   end loop;
-  assert app.antecedentes_sin_contestar()
-         = jsonb_build_object(pg_temp.e('p10'), '["anticoagulante", "cronicas"]'::jsonb), app.antecedentes_sin_contestar()::text;
+  assert app.antecedentes_sin_contestar() -> pg_temp.e('p10')::text = '["anticoagulante", "cronicas"]',
+         app.antecedentes_sin_contestar()::text;
   perform pg_temp.soy('dora');
   assert app.antecedentes_sin_contestar() = '{}', 'otro servicio no lo ve';
   perform pg_temp.soy('carla');
@@ -284,11 +289,146 @@ begin
     r := pg_temp.pon('p10', q, '{}', 'null', 'n-' || q);
     assert pg_temp.hay('p10', q) = '[]' and not pg_temp.abierta('p10', 'preguntar_' || q), q || ' ya contestada';
     perform pg_temp.deshaz('p10', q, 'n-' || q);
-    assert pg_temp.hay('p10', q) is null, q || ' deshecha: otra vez sin contestar';
+    assert pg_temp.hay('p10', q) is null and not pg_temp.abierta('p10', 'preguntar_' || q),
+           q || ' deshecha: regresa a «No aplica», sin pregunta abierta';
   end loop;
   perform pg_temp.pon('p10', 'cronicas', '{diabetes}', 'null');
   perform pg_temp.pon('p10', 'cronicas', '{}', '["diabetes"]', null, '{diabetes}');
-  assert pg_temp.hay('p10', 'cronicas') = '[]', 'quitada con su confirmación: ninguna';
+  assert pg_temp.hay('p10', 'cronicas') = '[]', '«Ninguna», confirmada: ninguna';
+  assert app.antecedentes_sin_contestar() -> pg_temp.e('p10')::text = '["anticoagulante"]', 'ya contestada';
+end $$;
+
+-- «Deshacer» con la pantalla de Ana sin leer: alguien tocó después lo que ella puso, así que no se toca y se dice.
+do $$
+declare v_protegido boolean; p text; v jsonb;
+begin
+  foreach v_protegido in array array[true, false] loop
+    perform app.proteger_guardados(pg_temp.k('sa'), 'piso', v_protegido);
+    p := 'r' || v_protegido;
+    perform pg_temp.soy('ana');
+    perform pg_temp.ingresa(p, case when v_protegido then 31 else 32 end);
+    perform pg_temp.pon(p, 'alergias', '{AINE}', 'null');
+    perform pg_temp.pon(p, 'cronicas', '{tiroides}', 'null');
+    perform pg_temp.pon(p, 'anticoagulante', '{}', 'null');
+    -- Beto quita la Penicilina de Ana y la vuelve a poner: ya es de Beto.
+    perform pg_temp.pon(p, 'alergias', '{AINE,Penicilina}', '["AINE"]', p || 'a1');
+    perform pg_temp.soy('beto');
+    perform pg_temp.quita(p, 'alergias', 'Penicilina', '{AINE,Penicilina}');
+    perform pg_temp.pon(p, 'alergias', '{AINE,Penicilina}', '["AINE"]');
+    perform pg_temp.soy('ana');
+    v := pg_temp.falla(format('select pg_temp.deshaz(%L, ''alergias'', %L)', p, p || 'a1'));
+    assert v ->> 'pista' = 'dato_cambio' and v #>> '{detalle,datos,0,por,nombre}' = 'Beto Ficticia', p || coalesce(v::text, ' deshizo');
+    assert pg_temp.hay(p, 'alergias') = '["AINE", "Penicilina"]', p || ': la de Beto se queda';
+  end loop;
+  -- El anticoagulante, igual: nunca «No toma».
+  foreach v_protegido in array array[true, false] loop
+    perform app.proteger_guardados(pg_temp.k('sa'), 'piso', v_protegido);
+    p := 'r' || v_protegido;
+    perform pg_temp.pon(p, 'anticoagulante', '{Apixabán}', '[]', p || 'c1');
+    perform pg_temp.soy('beto');
+    perform pg_temp.pon(p, 'anticoagulante', '{}', '["Apixabán"]');
+    perform pg_temp.pon(p, 'anticoagulante', '{Apixabán}', '[]');
+    perform pg_temp.soy('ana');
+    v := pg_temp.falla(format('select pg_temp.deshaz(%L, ''anticoagulante'', %L)', p, p || 'c1'));
+    assert v ->> 'pista' = 'dato_cambio' and pg_temp.hay(p, 'anticoagulante') = '["Apixabán"]', p || coalesce(v::text, ' deshizo');
+    -- Ana deshace dos veces con otra clave; en medio, Beto puso lo mismo.
+    perform pg_temp.pon(p, 'cronicas', '{tiroides,diabetes}', '["tiroides"]', p || 'k1');
+    perform pg_temp.deshaz(p, 'cronicas', p || 'k1', p || 'd1');
+    perform pg_temp.soy('beto');
+    perform pg_temp.pon(p, 'cronicas', '{tiroides,diabetes}', '["tiroides"]');
+    perform pg_temp.soy('ana');
+    v := pg_temp.falla(format('select pg_temp.deshaz(%L, ''cronicas'', %L, %L)', p, p || 'k1', p || 'd2'));
+    assert v ->> 'pista' = 'dato_cambio' and pg_temp.hay(p, 'cronicas') = '["tiroides", "diabetes"]', p || coalesce(v::text, ' deshizo');
+    -- Dos veces «Deshacer» de «Ninguna», con otra «Ninguna» de Ana en medio: esa se queda.
+    perform pg_temp.ingresa(p || 'x', case when v_protegido then 33 else 34 end);
+    perform pg_temp.pon(p || 'x', 'cronicas', '{}', 'null', p || 'k2');
+    perform pg_temp.deshaz(p || 'x', 'cronicas', p || 'k2', p || 'd3');
+    v := pg_temp.falla(format('select pg_temp.deshaz(%L, ''cronicas'', %L, %L)', p || 'x', p || 'k2', p || 'd4'));
+    assert v is not null and pg_temp.hay(p || 'x', 'cronicas') is null, p || ' deshecha dos veces';
+    perform pg_temp.pon(p || 'x', 'cronicas', '{}', 'null');
+    v := pg_temp.falla(format('select pg_temp.deshaz(%L, ''cronicas'', %L, %L)', p || 'x', p || 'k2', p || 'd5'));
+    assert v is not null and pg_temp.hay(p || 'x', 'cronicas') = '[]', p || coalesce(v::text, ' deshizo');
+  end loop;
+  perform app.proteger_guardados(pg_temp.k('sa'), 'piso', true);
+end $$;
+
+-- Quitar la última: «Sin preguntar» y su pregunta abierta otra vez. «Ninguna» solo si se toca.
+do $$
+declare v_protegido boolean; p text; q text; x text; v jsonb; r jsonb;
+begin
+  foreach v_protegido in array array[true, false] loop
+    perform app.proteger_guardados(pg_temp.k('sa'), 'piso', v_protegido);
+    p := 's' || v_protegido;
+    perform pg_temp.soy('ana');
+    perform pg_temp.ingresa(p, case when v_protegido then 41 else 42 end);
+    foreach q in array array['alergias', 'cronicas'] loop
+      x := case q when 'alergias' then 'Látex' else 'diabetes' end;
+      perform pg_temp.pon(p, q, array[x], 'null');
+      assert not pg_temp.abierta(p, 'preguntar_' || q);
+      if v_protegido then
+        assert pg_temp.falla(format('select pg_temp.quita(%L, %L, %L, array[%3$L], null, false)', p, q, x)) ->> 'pista' = 'confirmar_quitar';
+      end if;
+      r := pg_temp.quita(p, q, x, array[x], p || q);
+      assert r -> 'respuesta' = 'null' and (r ->> 'cambio')::boolean and r ->> 'nota' is null and (r ->> 'abierta')::boolean, r::text;
+      assert pg_temp.hay(p, q) is null and pg_temp.abierta(p, 'preguntar_' || q), p || q || ': sin preguntar';
+      -- Repetido, contesta lo mismo y no abre otra.
+      r := pg_temp.quita(p, q, x, array[x], p || q);
+      assert (r ->> 'repetido')::boolean and r -> 'respuesta' = 'null' and (r ->> 'abierta')::boolean;
+      -- «Deshacer»: vuelve y su pregunta se cierra.
+      r := pg_temp.deshaz(p, q, p || q);
+      assert pg_temp.hay(p, q) = jsonb_build_array(x) and not pg_temp.abierta(p, 'preguntar_' || q) and not (r ->> 'abierta')::boolean, r::text;
+      -- Ya sin preguntar, «Ninguna» de Beto: «Deshacer» de Ana no la pisa.
+      perform pg_temp.quita(p, q, x, array[x], p || q || '2');
+      perform pg_temp.soy('beto');
+      perform pg_temp.pon(p, q, '{}', 'null');
+      assert pg_temp.hay(p, q) = '[]' and not pg_temp.abierta(p, 'preguntar_' || q);
+      perform pg_temp.soy('ana');
+      v := pg_temp.falla(format('select pg_temp.deshaz(%L, %L, %L)', p, q, p || q || '2'));
+      assert v ->> 'pista' = 'dato_cambio' and pg_temp.hay(p, q) = '[]', coalesce(v::text, 'deshizo');
+      -- Quitar algo que otra persona ya quitó diciendo «Ninguna»: se queda «Ninguna».
+      r := pg_temp.quita(p, q, x, array[x], null, true);
+      assert r -> 'respuesta' = '[]' and pg_temp.hay(p, q) = '[]' and not pg_temp.abierta(p, 'preguntar_' || q);
+      -- Agregar una sobre «Ninguna» y deshacer: «Ninguna», que sí se dijo.
+      perform pg_temp.pon(p, q, array[x], '[]', p || q || '3');
+      perform pg_temp.deshaz(p, q, p || q || '3');
+      assert pg_temp.hay(p, q) = '[]' and not pg_temp.abierta(p, 'preguntar_' || q);
+    end loop;
+    -- Contestadas en el ingreso (nunca hubo pregunta): al quitar la última, nace. Y no se confunde con «Ninguna».
+    insert into e select p || 'i', (app.fn_ingresar_paciente(gen_random_uuid(), 'Paciente Ficticio ' || p, 'urgencias',
+      p_nss => case when v_protegido then '9410000043' else '9410000044' end, p_agregado => '1M2000OR',
+      p_diagnostico_cie10 => 'T14.2', p_diagnostico_texto => 'Fractura de prueba', p_comorbilidades => '{diabetes}',
+      p_alergias => '{AINE}') ->> 'estancia_id')::uuid;
+    perform pg_temp.quita(p || 'i', 'cronicas', 'diabetes', '{diabetes}');
+    perform pg_temp.quita(p || 'i', 'alergias', 'AINE', '{AINE}');
+    assert pg_temp.abierta(p || 'i', 'preguntar_cronicas') and pg_temp.abierta(p || 'i', 'preguntar_alergias')
+       and pg_temp.hay(p || 'i', 'cronicas') is null and pg_temp.hay(p || 'i', 'alergias') is null;
+    -- Deshacer lo agregado cuando lo de antes ya no está: sin preguntar, no «Sin alergias».
+    perform pg_temp.pon(p || 'i', 'alergias', '{Penicilina}', 'null');
+    perform pg_temp.pon(p || 'i', 'alergias', '{Penicilina,Látex}', '["Penicilina"]', p || 'l');
+    perform pg_temp.quita(p || 'i', 'alergias', 'Penicilina', '{Penicilina,Látex}');
+    perform pg_temp.deshaz(p || 'i', 'alergias', p || 'l');
+    assert pg_temp.hay(p || 'i', 'alergias') is null and pg_temp.abierta(p || 'i', 'preguntar_alergias'), 'nadie dijo que ninguna';
+  end loop;
+  perform app.proteger_guardados(pg_temp.k('sa'), 'piso', true);
+end $$;
+
+-- El ingreso tras cirugía trae los antecedentes del internamiento anterior: lo que nadie contestó llega null.
+do $$
+declare v jsonb;
+begin
+  perform pg_temp.soy('ana');
+  perform pg_temp.ingresa('p12', 12);
+  perform pg_temp.pon('p12', 'cronicas', '{diabetes}', 'null');
+  perform pg_temp.quita('p12', 'cronicas', 'diabetes', '{diabetes}');
+  perform pg_temp.pon('p12', 'anticoagulante', '{}', 'null');
+  update public.pendientes set estado = 'cancelado', cerrado_en = now(), cerrado_por = pg_temp.k('p-ana'), cierre_nota = 'prueba'
+   where estancia_id = pg_temp.e('p12') and estado = 'abierto';
+  perform app.fn_egresar_censo(pg_temp.e('p12'), 'alta_voluntaria', 'propios_medios', null, 'resueltos');
+  insert into public.cirugias (unidad_id, servicio_id, paciente_id, origen, estado, entrada_quirofano, salida_quirofano)
+    select unidad_id, servicio_id, paciente_id, 'urgencia', 'realizada', now() - interval '3 hours', now() - interval '2 hours'
+      from public.estancias where id = pg_temp.e('p12');
+  v := app.datos_para_ingreso() #> '{cirugias,0,antecedentes}';
+  assert v -> 'comorbilidades' = 'null' and v -> 'anticoagulante' = 'false', v::text;
 end $$;
 
 -- Sin clave (pantalla vieja) también se recuerda: «Deshacer» no borra lo que otra persona confirmó.
@@ -324,9 +464,16 @@ begin
   perform pg_temp.soy('beto');
   perform pg_temp.pon('p9', 'cronicas', '{tiroides}', 'null');
   assert pg_temp.hay('p9', 'cronicas') = '["diabetes", "tiroides"]';
-  -- Quitar y «Ninguna» no confirman en la base: guardan la lista de quien toca.
+  -- Quitar no confirma en la base, pero se lleva solo lo quitado: la que otra persona agregó sin que se viera se queda.
   perform pg_temp.pon('p9', 'cronicas', '{diabetes}', '["diabetes", "tiroides"]');
   assert pg_temp.hay('p9', 'cronicas') = '["diabetes"]';
+  perform pg_temp.pon('p9', 'cronicas', '{diabetes,cardiopatia}', '["diabetes"]');
+  perform pg_temp.quita('p9', 'cronicas', 'diabetes', '{diabetes}', null, false);
+  assert pg_temp.hay('p9', 'cronicas') = '["cardiopatia"]', 'apagado, quitar: ' || pg_temp.hay('p9', 'cronicas')::text;
+  perform pg_temp.pon('p9', 'cronicas', '{cardiopatia,hipertension}', '["cardiopatia"]');
+  perform pg_temp.pon('p9', 'cronicas', '{tiroides}', '["cardiopatia"]');  -- quita una y agrega otra a la vez
+  assert pg_temp.hay('p9', 'cronicas') = '["hipertension", "tiroides"]', 'apagado, mezclar: ' || pg_temp.hay('p9', 'cronicas')::text;
+  -- «Ninguna» sí guarda la lista de quien toca, como antes.
   perform pg_temp.pon('p9', 'alergias', '{}', 'null', 'n9');
   assert pg_temp.hay('p9', 'alergias') = '[]', 'apagado: como antes';
   -- Sin lo visto (versión vieja), la última lista queda, como antes.

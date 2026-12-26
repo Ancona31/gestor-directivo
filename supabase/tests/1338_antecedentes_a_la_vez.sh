@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Alergias, crónicas y anticoagulante con dos personas A LA VEZ: dos conexiones de verdad, como `authenticated`; la
 # primera tarda en confirmar y la segunda espera el renglón. También doble toque, reintento, «Deshacer» y dos hospitales.
-# Uso: BD_LOCAL=<base> supabase/tests/1410_antecedentes_a_la_vez.sh   (la base ya con migraciones)
+# Uso: BD_LOCAL=<base> supabase/tests/1338_antecedentes_a_la_vez.sh   (la base ya con migraciones)
 # Unidades propias de ids al azar, que se borran al terminar. Todo inventado.
 set -euo pipefail
 export PGHOST="${PGHOST:-localhost}" PGPORT="${PGPORT:-5432}"
@@ -77,8 +77,13 @@ nuevo() { # [persona] [años] → E
     p_sin_contestar => array['alergias', 'cronicas', 'anticoagulante']) ->> 'estancia_id'")"
 }
 clave() { q -c "select gen_random_uuid()"; }
-pon() { # pregunta respuesta [visto] [clave] [confirmado]
-  echo "app.fn_contestar_antecedente('$E', '$1', '$2', '{\"$1\": ${3:-null}}', '${4:-$(clave)}', ${5:-null})"
+pon() { # pregunta respuesta [visto] [clave] [confirmado] · vacía es «Ninguna» o «No» tocados
+  local ninguna=false
+  [[ "$2" == '{}' ]] && ninguna=true
+  echo "app.fn_contestar_antecedente('$E', '$1', '$2', '{\"$1\": ${3:-null}}', '${4:-$(clave)}', ${5:-null}, $ninguna)"
+}
+quita_todo() { # pregunta visto [clave] [confirmado] · se quita lo último: vacía, sin «Ninguna»
+  echo "app.fn_contestar_antecedente('$E', '$1', '{}', '{\"$1\": $2}', '${3:-$(clave)}', ${4:-null})"
 }
 deshaz() { echo "app.fn_deshacer_antecedente('$E', '$1', '$2', gen_random_uuid())"; } # pregunta clave
 hay() { q -c "select coalesce(app.antecedente_anotado(x, '$1')::text, 'sin preguntar') from public.estancias x where x.id = '$E'"; }
@@ -138,6 +143,33 @@ guarda "$ANA" "$(pon alergias '{Penicilina}' null "$K")" >/dev/null
 a_la_vez "$BETO" "$(pon alergias '{Penicilina}')" "$ANA" "$(deshaz alergias "$K")"
 dice "Ana deshace mientras Beto anota lo mismo: se le dice" "$SEGUNDA" 'también lo anotó'
 es "y se queda" "$(hay alergias)" '["Penicilina"]'
+
+# Beto quita la última mientras Ana agrega otra: la de Ana se queda. Y si nadie agrega, sin preguntar.
+nuevo
+guarda "$ANA" "$(pon alergias '{Penicilina}')" >/dev/null
+a_la_vez "$ANA" "$(pon alergias '{Penicilina,Sulfas}' '["Penicilina"]')" \
+  "$BETO" "$(quita_todo alergias '["Penicilina"]' '' "'{Penicilina}'")"
+dice "Beto quita la última que ve mientras Ana agrega Sulfas: se le pregunta otra vez" "$SEGUNDA" 'Sulfas'
+K="$(clave)"
+a_la_vez "$BETO" "$(quita_todo alergias '["Penicilina", "Sulfas"]' '' "'{Penicilina,Sulfas}'")" \
+  "$ANA" "$(pon alergias '{}' '["Penicilina", "Sulfas"]' "$K")"
+es "Beto las quita y Ana toca «Ninguna» a la vez: «Ninguna», y una sola pregunta, cerrada" \
+  "$(hay alergias)·$(abiertos preguntar_alergias)" '[]·0'
+a_la_vez "$BETO" "$(pon alergias '{AINE}' '[]')" "$ANA" "$(quita_todo alergias '["AINE"]' "$K" "'{AINE}'")"
+dice "la clave de «Ninguna» no sirve para quitar" "$SEGUNDA" 'clave_usada'
+a_la_vez "$BETO" "$(quita_todo alergias '["AINE"]' '' "'{AINE}'")" "$ANA" "$(quita_todo alergias '["AINE"]' '' "'{AINE}'")"
+es "las dos quitan la última a la vez: sin preguntar, con una pregunta abierta" \
+  "$(hay alergias)·$(abiertos preguntar_alergias)" 'sin preguntar·1'
+
+# Beto quita la de Ana y la repone; Ana deshace la suya mientras tanto: se queda la de Beto.
+nuevo
+guarda "$ANA" "$(pon alergias '{AINE}')" >/dev/null
+K="$(clave)"
+guarda "$ANA" "$(pon alergias '{AINE,Penicilina}' '["AINE"]' "$K")" >/dev/null
+guarda "$BETO" "$(pon alergias '{AINE}' '["AINE", "Penicilina"]' '' "'{AINE,Penicilina}'")" >/dev/null
+a_la_vez "$BETO" "$(pon alergias '{AINE,Penicilina}' '["AINE"]')" "$ANA" "$(deshaz alergias "$K")"
+dice "Ana deshace mientras Beto repone Penicilina: se le dice" "$SEGUNDA" 'dato_cambio'
+es "y se queda" "$(hay alergias)" '["AINE", "Penicilina"]'
 
 nuevo
 K="$(clave)"

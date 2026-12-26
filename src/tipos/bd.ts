@@ -103,6 +103,9 @@ export type Database = {
 "anfitrion_quirofano":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
+"antecedente_abierto":
+{ Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']>,"p_pregunta": string }; Returns: string
+                           },
 "antecedente_anotado":
 { Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']>,"p_pregunta": string }; Returns: Json
                            },
@@ -115,11 +118,17 @@ export type Database = {
 "antecedente_nota_al_dia":
 { Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']>,"p_nota": string,"p_pregunta": string }; Returns: undefined
                            },
+"antecedente_preguntar":
+{ Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']>,"p_pregunta": string }; Returns: string
+                           },
 "antecedente_respuesta":
 { Args: { "p_respuesta": (string)[] }; Returns: (string)[]
                            },
 "antecedente_sin_contestar":
 { Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']>,"p_pregunta": string }; Returns: string
+                           },
+"antecedente_tocado":
+{ Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']>,"p_antes": (string)[],"p_desde": number,"p_pregunta": string,"p_quedo": (string)[] }; Returns: boolean
                            },
 "antecedente_tomar":
 { Args: { "p_estancia": string,"p_pregunta": string }; Returns: Database["public"]['Tables']["estancias"]['Row']
@@ -1728,7 +1737,7 @@ export type Database = {
 { Args: { "p_foto": string }; Returns: string
                            },
 "fn_contestar_antecedente":
-{ Args: { "p_clave"?: string,"p_confirmado"?: (string)[],"p_estancia": string,"p_pregunta": string,"p_respuesta": (string)[],"p_visto"?: Json }; Returns: Json
+{ Args: { "p_clave"?: string,"p_confirmado"?: (string)[],"p_estancia": string,"p_ninguna"?: boolean,"p_pregunta": string,"p_respuesta": (string)[],"p_visto"?: Json }; Returns: Json
                            },
 "fn_contestar_interconsulta":
 { Args: { "p_clave"?: string,"p_pedidos"?: Json,"p_pendiente": string,"p_respuesta": string,"p_texto"?: string }; Returns: Json

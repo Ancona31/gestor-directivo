@@ -89,6 +89,21 @@ describe("cada toque", () => {
     expect(pideConfirmar("alergias", [], { tipo: "ninguna" })).toBe(false);
   });
 
+  it("quitar lo último queda sin preguntar; «ninguna» solo si se toca", () => {
+    const quitar = { tipo: "quitar", valor: "Penicilina" } as const;
+    expect(aplicarCambio("alergias", ["Penicilina"], quitar)).toBeNull();
+    expect(aplicarCambio("alergias", ["Penicilina", "Látex"], quitar)).toEqual(["Látex"]);
+    expect(aplicarCambio("alergias", null, quitar)).toBeNull();
+    expect(aplicarCambio("alergias", [], quitar)).toEqual([]);
+    expect(aplicarCambio("alergias", ["Penicilina"], { tipo: "ninguna" })).toEqual([]);
+    expect(aplicarCambio("alergias", null, { tipo: "confirmar" })).toBeNull();
+    expect(sigueComoLoPuse(null, quitar)).toBe(true);
+    expect(sigueComoLoPuse(null, { tipo: "ninguna" })).toBe(false);
+    expect(avisoAnotado("alergias", null, quitar)).toBe(
+      "Se quitó Penicilina. Alergias: Sin preguntar",
+    );
+  });
+
   it("el anticoagulante es uno: elegir otro lo cambia, sin confirmar", () => {
     expect(
       aplicarCambio("anticoagulante", ["Apixabán"], { tipo: "agregar", valor: "Warfarina" }),
@@ -118,7 +133,7 @@ describe("cómo se dice", () => {
     });
     expect(
       textoConfirmar("alergias", ["Penicilina"], { tipo: "quitar", valor: "Penicilina" }).yaTiene,
-    ).toBe("Ya tiene: Penicilina. Quedará «Sin alergias conocidas».");
+    ).toBe("Ya tiene: Penicilina. Quedará «Sin preguntar» y su pregunta se abre otra vez.");
     expect(textoConfirmar("cronicas", ["diabetes", "tiroides"], { tipo: "ninguna" })).toEqual({
       pregunta: "¿Poner «Sin enfermedades crónicas»?",
       yaTiene: "Ya tiene: Diabetes, Tiroides.",

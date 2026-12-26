@@ -1,6 +1,6 @@
 /**
  * Alergias, enfermedades crónicas y anticoagulante en su renglón (maqueta aprobada por Ángel el 26-dic-2026): qué hay
- * anotado, cómo se dice y qué pide confirmar. La regla que manda es la de la base (1410): agregar suma, quitar confirma.
+ * anotado, cómo se dice y qué pide confirmar. La regla que manda es la de la base (1338): agregar suma, quitar confirma.
  * Puro.
  */
 import type { TipoPendiente } from "./tipos";
@@ -18,6 +18,9 @@ export type CambioAntecedente =
   | { tipo: "ninguna" }
   /** El paciente ya lo tenía y su pregunta sigue abierta: se confirma tal cual. */
   | { tipo: "confirmar" };
+
+/** Toma, pero no se anotó cuál. */
+export const ANTICOAGULANTE_SIN_ESPECIFICAR = "Sin especificar";
 
 interface TextosAntecedente {
   titulo: string;
@@ -98,22 +101,30 @@ export function antecedenteDe(
       return { anotado: p.comorbilidades.length ? p.comorbilidades : vacio, pendienteId };
     case "anticoagulante":
       return {
-        anotado: p.anticoagulante ? [p.anticoagulante_detalle ?? "Sin especificar"] : vacio,
+        anotado: p.anticoagulante
+          ? [p.anticoagulante_detalle ?? ANTICOAGULANTE_SIN_ESPECIFICAR]
+          : vacio,
         pendienteId,
       };
   }
 }
 
-/** La lista que queda para la persona. El anticoagulante es uno: elegir otro lo cambia. */
+/**
+ * Lo que queda para la persona. El anticoagulante es uno: elegir otro lo cambia. Quitar lo último no es decir «ninguna»:
+ * queda sin preguntar (Ángel, 26-dic).
+ */
 export function aplicarCambio(
   pregunta: PreguntaAntecedente,
   hay: Anotado,
   c: CambioAntecedente,
-): string[] {
-  const lista = [...(hay ?? [])];
+): string[] | null {
   if (c.tipo === "ninguna") return [];
-  if (c.tipo === "confirmar") return lista;
-  if (c.tipo === "quitar") return lista.filter((x) => x !== c.valor);
+  const lista = [...(hay ?? [])];
+  if (c.tipo === "confirmar") return hay && lista;
+  if (c.tipo === "quitar") {
+    const quedan = lista.filter((x) => x !== c.valor);
+    return quedan.length || hay?.length === 0 ? quedan : null;
+  }
   if (pregunta === "anticoagulante") return [c.valor];
   return lista.includes(c.valor) ? lista : [...lista, c.valor];
 }
@@ -188,7 +199,7 @@ export function textoConfirmar(
   return {
     pregunta:
       c.tipo === "quitar" ? `¿Quitar «${tituloDe(pregunta, c.valor)}»?` : `¿Poner «${vacio}»?`,
-    yaTiene: `Ya tiene: ${textoAnotado(pregunta, hay)}.${quedaVacia ? ` Quedará «${vacio}».` : ""}`,
+    yaTiene: `Ya tiene: ${textoAnotado(pregunta, hay)}.${quedaVacia ? " Quedará «Sin preguntar» y su pregunta se abre otra vez." : ""}`,
     quitar: varias ? "Quitarlas" : c.tipo === "ninguna" ? "Quitarla" : "Quitar",
     dejar: varias ? "Dejarlas" : "Dejarla",
   };
@@ -196,9 +207,9 @@ export function textoConfirmar(
 
 /** ¿Lo que quedó en la base trae este cambio? Al repetir un envío, otra persona pudo deshacerlo ya. */
 export function sigueComoLoPuse(quedo: Anotado, c: CambioAntecedente): boolean {
+  if (c.tipo === "quitar") return !quedo?.includes(c.valor);
   if (quedo === null) return false;
   if (c.tipo === "agregar") return quedo.includes(c.valor);
-  if (c.tipo === "quitar") return !quedo.includes(c.valor);
   return c.tipo === "confirmar" || quedo.length === 0;
 }
 
@@ -217,19 +228,23 @@ export function avisoAnotado(
 ): string {
   const t = ANTECEDENTES[pregunta].titulo;
   if (!sigueComoLoPuse(quedo, c)) return `Ya cambió. ${t}: ${textoAnotado(pregunta, quedo)}`;
-  if (c.tipo === "quitar") return `Se quitó ${tituloDe(pregunta, c.valor)}`;
+  if (c.tipo === "quitar")
+    return `Se quitó ${tituloDe(pregunta, c.valor)}${quedo === null ? `. ${t}: ${textoAnotado(pregunta, quedo)}` : ""}`;
   if (c.tipo === "agregar") return `${t}: ${tituloDe(pregunta, c.valor)}`;
   const texto = textoAnotado(pregunta, quedo);
   return c.tipo === "ninguna" && texto.startsWith("Sin ") ? texto : `${t}: ${texto}`;
 }
 
 /** El resumen de la sección plegada: qué falta preguntar, o lo que hay. */
-export function resumenAntecedentes(p: ConAntecedentes): string {
-  const falta = PREGUNTAS_ANTECEDENTE.filter((q) => antecedenteDe(p, q).anotado === null);
+export function resumenAntecedentes(
+  p: ConAntecedentes,
+  leer: (q: PreguntaAntecedente) => Anotado = (q) => antecedenteDe(p, q).anotado,
+): string {
+  const falta = PREGUNTAS_ANTECEDENTE.filter((q) => leer(q) === null);
   if (falta.length)
     return `Sin preguntar: ${falta.map((q) => ANTECEDENTES[q].titulo.toLowerCase()).join(", ")}`;
   const hay = PREGUNTAS_ANTECEDENTE.flatMap((q) => {
-    const { anotado } = antecedenteDe(p, q);
+    const anotado = leer(q);
     return anotado?.length ? [textoAnotado(q, anotado)] : [];
   });
   return hay.length ? hay.join(" · ") : "Sin antecedentes";
