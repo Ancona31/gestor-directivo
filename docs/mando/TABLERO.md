@@ -56,7 +56,7 @@ Cada módulo tiene una sola sesión hasta terminar la aplicación: al llenarse g
 | 2026-12-26-38 · Juntar en un solo PR el 240, 241, 242 y 248, ya revisados, porque chocan con `develop` uno tras otro | Piso | 26-dic-2026 | Abierto, PR 263 (08bd8e15); en pruebas. Quirófano comprobó que juntar no cambió nada (2026-12-26-41): pasa | Pruebas automáticas |
 | 2026-12-26-18 · Fase 1 en Piso: alergias, crónicas y anticoagulante, con los antecedentes en su renglón. Provisionales 1400 a 1419 | Piso | 26-dic-2026 | Mandado; parte del PR 242, sin esperar a que se una | Piso |
 | 2026-12-26-19 · Completar pendientes, opción A | Piso | 26-dic-2026 | Mandado; después del 18 | Piso |
-| 2026-12-26-20 · Fase 1 en Acceso. Provisionales 1420 a 1439 | Acceso | 26-dic-2026 | En curso, en dos PR. El primero es el 251, con lo de la colegiada que espera Quirófano: pasa la segunda revisión de Base (2026-12-26-33, 7342d7f); se une en su turno, en verde. El segundo y último, PR 262, construido: lo revisa Base (2026-12-26-39) y corre sus pruebas al unirse el 251. Logo y foto cambiados por dos personas a la vez se quedan como hoy. La regla de «Deshacer» ya se avisó a todos los módulos | Base |
+| 2026-12-26-20 · Fase 1 en Acceso. Provisionales 1420 a 1439 | Acceso | 26-dic-2026 | En curso, en dos PR. El primero es el 251, con lo de la colegiada que espera Quirófano: pasa la segunda revisión de Base (2026-12-26-33, 7342d7f); se une en su turno, en verde. El segundo, PR 262: Base (2026-12-26-39) pidió avisar a quien tenga abierta la versión anterior y tres detalles; Acceso corrige, Base comprueba solo eso y corre sus pruebas al unirse el 251. Quitar la escritura directa va en un PR aparte, días después de publicarse el 262. Logo y foto cambiados por dos personas a la vez se quedan como hoy. La regla de «Deshacer» ya se avisó a todos los módulos | Base |
 | 2026-12-26-40 · Mensajes de Acceso que culpan a lo que no es, «Contratos y precios · Pronto» y su PR de la fase 2. Provisionales 1500 a 1519 | Acceso | 26-dic-2026 | En curso. Aprobados los textos, menos el del freno del PIN; lo de Contratos, hecho. El de la fase 2 va después del 259 de Base y del 262 | Acceso |
 | 2026-12-26-21 · Fase 1 en Material. Provisionales 1440 a 1459 | Material | 26-dic-2026 | Mandado, mientras corre el PR 238 | Material |
 | 2026-12-26-22 · Fase 1 en Quirófano. Provisionales 1460 a 1479 | Quirófano | 26-dic-2026 | En curso; el primer PR (cirujano, sangre y notas) ya está abierto. Las 20 funciones que ninguna pantalla usa pierden el permiso, sin borrarse. Las personas de la colegiada esperan a Acceso | Quirófano |
@@ -123,6 +123,6 @@ La última en `develop` es la 1311.
 | 1318 | 1318 | Material | PR 238 |
 | 1319 | 1319 | Quirófano | PR 244 |
 | 1320 | 1333 | Acceso | PR 251 |
-| 1334 | 1337 | Acceso | PR 262 |
+| 1334 | 1336 | Acceso | PR 262 |
 
-El 1316 no se usa. Del 1338 en adelante está libre: el número se da al ir a unir, en el orden en que cada PR quede listo.
+El 1316 no se usa. Del 1337 en adelante está libre: el número se da al ir a unir, en el orden en que cada PR quede listo.
