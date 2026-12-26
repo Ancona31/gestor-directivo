@@ -5,6 +5,7 @@ import { activarJuego, activarSistema } from "./sistemas";
 import {
   activarContrato,
   activarEmpresa,
+  agregarClavesAGrupo,
   anotarExtension,
   guardarContrato,
   guardarEmpresa,
@@ -214,5 +215,43 @@ describe("activar, quitar y reponer mandan lo visto y su clave (1382)", () => {
       resultado: { ok: false },
     });
     expect(otro.rpc).not.toHaveBeenCalled();
+  });
+});
+
+describe("agregar una clave a un grupo", () => {
+  const PIEZA = "060.725.1642";
+  const grupo = (claves: object[]) => ({
+    data: [{ id: ID, nombre: "Cadera", contrato_id: OTRO, contrato_version: 4, claves }],
+  });
+  const agregar = (c: ClienteSupabase, clave: unknown = CLAVE) =>
+    agregarClavesAGrupo(c, ID, [PIEZA], clave);
+
+  it("manda su clave contra repetidos, y sin ella no llega a la base", async () => {
+    const c = clienteDe({ grupo_contrato_material: grupo([{ clave: PIEZA }]) });
+    expect((await agregar(c.cliente)).resultado).toMatchObject({ ok: true, valor: { id: ID } });
+    expect(c.de("fn_agregar_grupos_contrato")).toEqual({
+      p_contrato: OTRO,
+      p_grupos: [{ nombre: "Cadera", claves: [PIEZA], pasar: false }],
+      p_version: 4,
+      p_clave: CLAVE,
+    });
+    const sin = clienteDe();
+    expect((await agregar(sin.cliente, undefined)).resultado.ok).toBe(false);
+    expect(sin.rpc).not.toHaveBeenCalled();
+  });
+
+  it("si se repite y otra persona ya la quitó, no dice que quedó y pide releer", async () => {
+    const rechazada = clienteDe({
+      grupo_contrato_material: grupo([]),
+      fn_agregar_grupos_contrato: {
+        error: { code: "PT409", message: "x", hint: "conflicto_version" },
+      },
+    });
+    expect((await agregar(rechazada.cliente)).resultado).toMatchObject({ ok: false, viejo: true });
+    // La base la da por puesta si solo se quitó con fecha, o si la movieron a otro grupo.
+    for (const claves of [[{ clave: PIEZA, quitada: true }], []]) {
+      const c = clienteDe({ grupo_contrato_material: grupo(claves) });
+      expect((await agregar(c.cliente)).resultado).toMatchObject({ ok: false, viejo: true });
+    }
   });
 });
