@@ -14,8 +14,9 @@ import {
   Lista,
   Modal,
   Pantalla,
+  useZona,
 } from "@/componentes/ui";
-import { paredMerida } from "@/lib/dominio/fechas";
+import { horaDe } from "@/lib/acceso/cuando";
 import { DIAS_SEMANA } from "@/lib/dominio/plantilla";
 import {
   describirDias,
@@ -59,6 +60,7 @@ export function Turnos({
   config: ConfigTurnos | null;
   turnos: TurnoDelDia[];
 }) {
+  const zona = useZona();
   const [edicion, setEdicion] = useState<Edicion | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const [apagar, setApagar] = useState(false);
@@ -216,7 +218,7 @@ export function Turnos({
                     {t.fueraDeCupo ? <Insignia tono="naranja">Fuera de cupo</Insignia> : null}
                   </span>
                 }
-                detalle={`${MOTIVOS[t.motivo as MotivoTurno] ?? t.motivo} · ${paredMerida(new Date(t.tomado)).slice(11, 16)}`}
+                detalle={`${MOTIVOS[t.motivo as MotivoTurno] ?? t.motivo} · ${horaDe(t.tomado, zona)}`}
               />
             ))
           )}
