@@ -47,14 +47,14 @@ export { RUTA_DISPOSITIVOS } from "@/lib/datos/jefatura/lecturas";
  * Accesos y el resumen de Configuración.
  */
 export const leerPlantilla = cache(async (): Promise<{ personas: PersonaFicha[]; hoy: string }> => {
-  const { cliente } = await jefeDeLaPeticion();
-  return lecturas.leerPlantilla(cliente);
+  const { cliente, jefe } = await jefeDeLaPeticion();
+  return lecturas.leerPlantilla(cliente, jefe.zonaHoraria);
 });
 
 /** Catálogo, rotación y calendario de `dias` días desde hoy (app.calendario_guardias). */
 export async function leerGuardias(dias = 28): Promise<Guardias> {
-  const { cliente } = await jefeDeLaPeticion();
-  return lecturas.leerGuardias(cliente, dias);
+  const { cliente, jefe } = await jefeDeLaPeticion();
+  return lecturas.leerGuardias(cliente, jefe.zonaHoraria, dias);
 }
 
 /** Médicos de base activos con su lugar en el rol (app.rol_del_servicio). */
@@ -82,7 +82,7 @@ export async function leerDispositivos(): Promise<Dispositivo[]> {
   return lecturas.leerDispositivos(cliente);
 }
 
-/** Turnos de atención de hoy (Mérida). */
+/** Turnos de atención de hoy, en la zona de la unidad. */
 export async function leerTurnosDeHoy(): Promise<TurnoDelDia[]> {
   return lecturas.leerTurnosDeHoy(await jefeDeLaPeticion());
 }
