@@ -921,7 +921,7 @@ export async function resolverPendiente(
  * "Deshacer" tras resolver con un toque (0070): abre uno nuevo igual, encadenado al que se cerró
  * (lo cerrado no se reabre), y cancela el "¿ya se tomaron?" que haya abierto ese cierre. Solo
  * quien lo cerró y dentro de 10 minutos. Repetirlo devuelve el mismo; si otra persona ya lo volvió a
- * cerrar, lo dice y no lo reabre (1384). `clave`: la del toque, para reintentar sin deshacer de más.
+ * cerrar, lo dice y no lo reabre (1390). `clave`: la del toque, para reintentar sin deshacer de más.
  */
 export async function deshacerPendiente(
   cliente: ClienteSupabase,
@@ -936,7 +936,7 @@ export async function deshacerPendiente(
 }
 
 /**
- * «Deshacer» de un hecho de la lista (1384): lo que lo cerró, sea el toque, la captura o la valoración. La base elige.
+ * «Deshacer» de un hecho de la lista (1390): lo que lo cerró, sea el toque, la captura o la valoración. La base elige.
  */
 export async function deshacerHecho(
   cliente: ClienteSupabase,
@@ -950,7 +950,7 @@ export async function deshacerHecho(
   );
 }
 
-/** «Deshacer» de asignar (1384): regresa a quien lo tenía, si nadie lo cambió después de `quedo`. */
+/** «Deshacer» de asignar (1390): regresa a quien lo tenía, si nadie lo cambió después de `quedo`. */
 export async function deshacerAsignacion(
   cliente: ClienteSupabase,
   pendienteId: string,
@@ -964,13 +964,13 @@ export async function deshacerAsignacion(
   );
 }
 
-/** «Deshacer» de una foto recién guardada en un pendiente (1384): se anula, no se borra. */
+/** «Deshacer» de una foto recién guardada en un pendiente (1390): se anula, no se borra. */
 export async function deshacerFoto(cliente: ClienteSupabase, archivoId: string): Promise<void> {
   await llamar(cliente, "fn_deshacer_foto", { p_archivo: archivoId });
 }
 
 /**
- * «Deshacer» de una captura de laboratorios (1384): anula sus números y su hoja, y lo que cerró vuelve a
+ * «Deshacer» de una captura de laboratorios (1390): anula sus números y su hoja, y lo que cerró vuelve a
  * quedar pendiente. Solo quien la capturó y dentro de 10 minutos.
  */
 export async function deshacerBateria(cliente: ClienteSupabase, bateriaId: string): Promise<void> {

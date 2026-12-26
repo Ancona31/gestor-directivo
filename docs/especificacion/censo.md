@@ -106,7 +106,7 @@ No se capturan INR ni TTPa. Hb posquirúrgica: < 10 solo rojo y una notificació
 - **Burbuja** con número sobre cada paciente; al tocarla se resuelven con un toque.
 - **A cargo de otro servicio / fuera de la unidad:** pendiente con motivo obligatorio; queda en evolución y exige **actualización diaria**.
 
-### Completar en Pendientes: el círculo (Ángel, 26-dic, opción A; 1384)
+### Completar en Pendientes: el círculo (Ángel, 26-dic, opción A; 1390)
 
 Igual para el residente, el jefe y el médico de base.
 
@@ -122,7 +122,7 @@ Igual para el residente, el jefe y el médico de base.
   - cambió a quién le toca, dijo «Voy yo» o «No se pudo» por esa asignación;
   - lo volvió a detener para programar, siguió con la cirugía, decidió en Jefatura o cambió cómo se repite;
   - hizo o le puso algo a lo que pidió una respuesta de valoración.
-- **Vale igual en todas las formas:** el pendiente, la captura, la foto, pedir, asignar, anular, la valoración y su respuesta, la decisión de Jefatura, «ya está en condiciones» y «se va sin operarse». Lo comprueba una tabla de cada guardado contra cada forma y lo que pudo pasar en medio (`supabase/tests/1384_tabla_de_deshacer.sh`).
+- **Vale igual en todas las formas:** el pendiente, la captura, la foto, pedir, asignar, anular, la valoración y su respuesta, la decisión de Jefatura, «ya está en condiciones» y «se va sin operarse». Lo comprueba una tabla de cada guardado contra cada forma y lo que pudo pasar en medio (`supabase/tests/1390_tabla_de_deshacer.sh`).
 - **Es el mismo pendiente:** la fila nueva conserva quién lo pidió, cuándo, si es del jefe, su guardia, la foto que exige, a quién está asignado, su prioridad, su solicitud, y quién dijo «Voy yo» o «No se pudo» (también en el modo pendientes). Quien lo escribió lo puede anular igual que antes, y quien lo asignó puede deshacer su asignación. Quién deshizo y cuándo queda en su historial («Se deshizo»). Vale también al deshacer una valoración o un egreso.
 - **Un equipo con la lista vieja** que completa, pide, captura, asigna o anula lo que ya se deshizo lo hace en el que sigue abierto. A quien lo había completado, el reintento de aquel toque no se lo cierra otra vez: se le dice que se deshizo y sigue abierto.
 - **Dos personas a la vez:** queda una vez; a la segunda se le dice quién y cuándo. «Deshacer» nunca reabre lo que otra persona volvió a completar ni esconde lo que ya le puso.

@@ -2,7 +2,7 @@
 # «Deshacer» regresa TODO lo que ese guardado cambió, no toca lo de otra persona, y después nada dice lo que ya no es
 # cierto: ni historial, ni conteos, ni avisos, ni lo que se propone. Cada guardado en su propia conexión, porque la base
 # reconoce lo que un guardado cambió por su hora. Dos hospitales: el de Carla no ve ni cambia nada.
-# Uso: BD_LOCAL=<base> supabase/tests/1384_deshacer_regresa_todo.sh   (la base ya con migraciones)
+# Uso: BD_LOCAL=<base> supabase/tests/1390_deshacer_regresa_todo.sh   (la base ya con migraciones)
 set -euo pipefail
 source "$(dirname "$0")/lib/completar.sh"
 
@@ -315,7 +315,7 @@ P="$LABS"
 es "sigue programado, con sus laboratorios pendientes y sin números" "$(estado) / $(cadena) / $(q -c "select app.censo_labs_vigentes('$E') ->> 'hb' is null")" "programado / resuelto Ana, abierto / t"
 
 # ── Si algo cambió después, no se toca nada y se dice quién ──────────────────────────────────────────────────────
-# (Todas las combinaciones, en 1384_tabla_de_deshacer.sh. Aquí, cada caso con su nombre, y dos personas a la vez.)
+# (Todas las combinaciones, en 1390_tabla_de_deshacer.sh. Aquí, cada caso con su nombre, y dos personas a la vez.)
 se_ve() { guarda "$ANA" "(select concat_ws(' ', x ->> 'estado', x ->> 'fotos' || ' foto', x #>> '{solicitud,por,nombre}') from jsonb_array_elements(app.pendientes_del_servicio() -> 'pedidos') x where x ->> 'id' = '$1')"; }
 en_historial() { guarda "$ANA" "(select count(*) from jsonb_each(app.historial_pendientes('$E')) k, jsonb_array_elements(case when jsonb_typeof(k.value) = 'array' then k.value else '[]' end) x where x ->> 'id' = '$1')"; }
 for PROTEGE in true false; do
