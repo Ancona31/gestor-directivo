@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page, type Route } from "@playwright/test";
 import {
   cerrarTarjeta,
   entrarDosPersonas,
@@ -293,3 +293,63 @@ for (const [nombre, viewport] of TAMANOS) {
     await cerrar();
   });
 }
+
+for (const [nombre, viewport] of [
+  ["1280", { width: 1280, height: 800 }],
+  ["390", { width: 390, height: 844 }],
+] as const)
+  test(`${nombre}: donadores, apagado: se pierde la respuesta, otra persona los cambia y se repite`, async ({
+    browser,
+  }) => {
+    const { e, paginas, cerrar } = await entrarDosPersonas(browser, viewport, false);
+    const suplente = uuid(await idDe(e.servicioId, e.j.medicos[0]));
+    psql(`insert into public.moderadores_colegiada (unidad_id, servicio_id, personal_id, personal_servicio_id)
+          select '${e.unidadId}', '${e.servicioId}', x, '${e.servicioId}'
+            from unnest(array['${suplente}', '${e.jefePersonal}']::uuid[]) x on conflict do nothing`);
+    const hay = () =>
+      psql(
+        `select coalesce(max(donadores), 0) from public.mesa_cirugia_datos where ref_id = '${uuid(e.cx.rosa)}'`,
+      );
+    const [ana, beto] = paginas;
+    await sinEnVivo(ana);
+    const abrir = async (page: Page) => {
+      await page.goto(`/quirofano/colegiada?semana=${e.lunes}&vista=dia&dia=${e.dia(1)}`);
+      const suya = page.getByRole("button", { name: /R\.M\.K\./ }).first();
+      await expect(suya).toBeVisible({ timeout: 30_000 });
+      await esperarHidratacion(suya);
+      await suya.click();
+      const req = page.getByRole("dialog").locator("[data-requisitos]");
+      await expect(req.getByRole("radio", { name: "0 donadores" })).toBeVisible();
+      return req;
+    };
+    const da = await abrir(ana);
+    const dos = da.getByRole("radio", { name: "2 donadores" });
+    // La base guarda lo de Ana, pero la respuesta no llega.
+    const perder = async (ruta: Route) => {
+      if (!ruta.request().headers()["next-action"]) return ruta.fallback();
+      await ruta.fetch();
+      return ruta.abort("connectionreset");
+    };
+    await ana.route("**/*", perder);
+    await dos.click();
+    await expect.poll(hay).toBe("2");
+    await expect(da.getByRole("alert")).toBeVisible();
+    await ana.unroute("**/*", perder);
+    const db = await abrir(beto);
+    await db.getByRole("radio", { name: "1 donador" }).click();
+    await expect.poll(hay).toBe("1");
+
+    // Repite sin haberlo visto: no se guarda, y ya se ve lo de ahora.
+    await dos.click();
+    await expect(da.getByRole("alert")).toBeVisible();
+    await expect(da.getByRole("radio", { name: "1 donador" })).toHaveAttribute(
+      "aria-checked",
+      "true",
+    );
+    expect(hay()).toBe("1");
+    // Volver a tocar guarda sobre lo de ahora.
+    await dos.click();
+    await expect.poll(hay).toBe("2");
+    await expect(dos).toHaveAttribute("aria-checked", "true");
+    await cerrar();
+  });

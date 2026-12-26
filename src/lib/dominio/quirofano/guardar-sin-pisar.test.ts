@@ -76,6 +76,27 @@ describe("la clave de cada guardado", () => {
     expect(b.hay.donadores).toBe("2");
     expect(new Set(b.usadas).size).toBe(2);
   });
+  it("la base dijo «conflicto» sin decir qué (apagado): volver a poner lo mismo es otro guardado", async () => {
+    const clave: { current: ClaveDeGuardado | null } = { current: null };
+    const usadas: string[] = [];
+    const intento = (r: Resultado) =>
+      guardarSinPisar<Codigos, Resultado, string>({
+        clave,
+        visto: congelar({ donadores: "0" } as Codigos),
+        envio: { donadores: "2" },
+        lanzar: async (_v, k) => {
+          usadas.push(k);
+          return r;
+        },
+        textos: (x) => x.dato,
+        preguntar: async () => "cerrar",
+      });
+    await intento(null);
+    await intento({ ok: false, codigo: "conflicto" });
+    await intento({ ok: true });
+    expect(usadas[1]).toBe(usadas[0]);
+    expect(usadas[2]).not.toBe(usadas[1]);
+  });
 });
 
 describe("lo que se elige en la tarjeta", () => {
