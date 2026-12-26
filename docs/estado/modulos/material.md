@@ -278,3 +278,4 @@ Palabras de Ángel, en `docs/especificacion/origen/material-de-osteosintesis.md`
 **Con Ángel en el chat:** desde las 22:25 UTC escribe aquí; se le contesta en español simple. Decidió conservar el Excel solo si no era muy complejo; el Project Manager mandó arreglarlo. Las 31 de descripción distinta se decidieron solo para probar: él las decide al subir el archivo de verdad. El archivo es un contrato real: nada de él en GitHub, pruebas, maquetas ni aquí (ni nombre, claves, precios, empresa).
 
 **Trampas:** el e2e no corre en los PR (solo de noche): probar aquí lo tocado. La 1487 lleva un conteo exacto que varios PR bajan a la vez. Revisión programada del 311 a las 23:52 UTC.
+- **PR 311 en verde y REPORTE del 106 enviado (23:14 UTC).** Falta la REVISIÓN de Quirófano.
