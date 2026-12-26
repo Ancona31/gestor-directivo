@@ -6,12 +6,12 @@ Lo que solo estaba en la conversación. El estado de cada pedido está en `TABLE
 
 1. **Pregunta abierta a Ángel:** ¿con qué forma de completar pendientes nos quedamos? Maqueta: https://claude.ai/artifact/Fmn6ZE4cNkHdENBJ2sA8yR. Recomendada: A (el círculo completa; tocar la tarjeta abre Completar, Foto y Asignar). B es una hoja con botones grandes; C, deslizar. Las tres quitan que al jefe le salga primero asignar, como pidió el 3-dic: ya lo sabe. No ha contestado.
 2. **Después, sola:** si aprueba contestar anticoagulante, crónicas y alergias en su mismo renglón («Ninguna» o «No» con un toque). Está en la misma maqueta. Quitar una sigue pidiendo confirmar.
-3. **Unir en este orden de números:** 233 (1307) → 234 (1308 y 1309) → 231 (1310) → 232 (1311) → 240 → 241 → 242. El 235 y el 238 no dependen de ese orden, salvo que el 238 traiga migración.
+3. **Unir en este orden de números:** 233 (1307) → 234 (1308 y 1309) → 231 (1310) → 232 (1311) → 240 → 241 → 242. El 235 no depende de ese orden. El 233 ya se unió. El 238 de Material lleva el 1312 y va después del 232; los demás toman el siguiente número libre cuando estén listos.
    - Base pone al día el 233 y el 234, y avisa en verde. El 234 trae los textos corregidos y su relevo.
    - Unidos esos dos, **avisar a Acceso** que ponga al día el 231 y el 232 con 1310 y 1311; deben pasar `verificar:guardados`. Está esperando ese aviso.
    - Los de Piso traen números provisionales 1380, 1390 y 1395, y el enlace del día 1317. El final se da al unir. Los de Piso deben adaptarse a `verificar:guardados`.
 4. **Revisiones que faltan:** lo corregido del 240 y del 242 lo comprueba Rendimiento; lo corregido del 241, Quirófano; el 238 de Material, una sesión que no lo construyó (Rendimiento es la más libre); la franja y el enlace del día de Quirófano, también. El enlace necesita revisión de privacidad con cuidado: los datos que no se enseñan no deben llegar a la página.
-5. **Relevos, uno a la vez y con el sí de Ángel:** Base, al unir 233 y 234; Acceso, al unir 231 y 232; Piso, al unir 240 a 242; Quirófano, al terminar la franja, el enlace y sus revisiones. A las cuatro se les dijo, o se les dirá, que no tomen nada más.
+5. **Relevos, uno a la vez y con el sí de Ángel:** Base, al unir 233 y 234; Acceso, al unir 231 y 232; Material, al unir el 238; Piso, al unir 240 a 242; Quirófano, al terminar la franja, el enlace y sus revisiones. A las cuatro se les dijo, o se les dirá, que no tomen nada más.
 6. **Para el relevo de Piso:** Alergias de la fase 1 (con «Pedir confirmación» y «Preguntar por el nuevo»); la entrega de guardia, donde una cirugía podría salir dos veces (visto leyendo, falta reproducir); «Cirugías hoy» del tablero del jefe, con el mismo conjunto que «Cómo va la guardia»; y construir la maqueta de pendientes cuando Ángel la apruebe.
 
 ## Decidido por el PM y ya contado a Ángel (puede cambiarlo)

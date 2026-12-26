@@ -49,7 +49,7 @@ Las que hoy existen se cambian por una nueva cuando entregan su relevo (pasos en
 | 2026-12-26-3 · Maqueta: liberar la programación y enlace público del día | Quirófano | 25-dic-2026 | Terminado. Aprobadas la franja y el enlace con nombre completo: https://claude.ai/artifact/52y6N2hFPSDWMpsV8sEnv3 | — |
 | 2026-12-26-7 · Construir el enlace público del día | Quirófano | 25-dic-2026 | En construcción. Decidido por el PM: también se comparte y se apaga desde Programación oficial, y la hoja de compartir sale al cerrar la de impresión. Al terminar toca su relevo: ya se resumió | Quirófano |
 | 2026-12-26-6 · Construir la franja para liberar la programación | Quirófano | 25-dic-2026 | Mandado; va después del 2026-12-26-5 | Quirófano |
-| 2026-12-26-4 · «Sin contrato» solo en gestión, y no pedir material a un operado (dos PR) | Material | 25-dic-2026 | PR 236 («sin contrato») revisado y unido. PR 238 (operado) en pruebas; falta su revisión | Material |
+| 2026-12-26-4 · «Sin contrato» solo en gestión, y no pedir material a un operado (dos PR) | Material | 25-dic-2026 | PR 236 («sin contrato») revisado y unido. PR 238 (operado), migración final 1312, en pruebas; lo revisa Rendimiento (2026-12-26-12) y se une después del 232. Luego, relevo de Material: llegó a su límite | Material y Rendimiento |
 | Control para que las sesiones no se llenen (PR 239). Al unirlo, cada sesión lo recibe con su siguiente pedido | Rendimiento anterior, por encargo directo de Ángel | 26-dic-2026 | Terminado y unido | — |
 | Relevo de Base, Acceso, Piso y Quirófano: pasaron su límite de 400 mil o ya se resumieron | PM | 26-dic-2026 | Proponérselo a Ángel, una a la vez, cuando terminen lo que traen | Base y Acceso |
 | 2026-12-26-5 · (PR 237) En celular, el botón «Autorizar» de la mesa cuenta uno de más; su prueba detiene los PR 231 a 235 | Quirófano | 25-dic-2026 | Terminado y unido. Avisado a todos para poner al día sus PR | — |
@@ -95,8 +95,6 @@ La última en `develop` es la 1307.
 |---|---|---|---|
 | 1307 | 1309 | Base | PR 233 y 234 |
 | 1310 | 1311 | Acceso | PR 231 y 232 |
-| 1312 | 1316 | Piso | Fase 1, construcción |
-| 1317 | 1320 | Quirófano | Fase 1, construcción |
-| 1321 | 1323 | Material | Fase 1, construcción |
+| 1312 | 1312 | Material | PR 238 |
 
-Del 1324 en adelante está libre. Los PR 231 y 232 todavía dicen 1324 y 1325: cambian a 1310 y 1311 al ponerse al día.
+Del 1313 en adelante está libre: el número se da al ir a unir, en el orden en que cada PR quede listo. Los PR 231 y 232 todavía dicen 1324 y 1325: cambian a 1310 y 1311 al ponerse al día.
