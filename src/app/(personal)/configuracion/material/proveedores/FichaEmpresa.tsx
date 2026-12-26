@@ -131,6 +131,8 @@ export function FichaDeEmpresa({
   // Junto a qué se guardó por última vez: ahí sale el aviso. Lo que viene de otra pantalla, arriba.
   const [donde, setDonde] = useState<string>("arriba");
   const avisoEn = (lugar: string) => (donde === lugar ? (aviso ?? null) : null);
+  // Con algo escrito sin guardar (p. ej. tras cerrar la tarjeta de choque) ya no se dice «guardados».
+  const avisoDatos = sucio ? null : avisoEn("datos");
   const vivo = ficha.contratos.find(contratoVivo);
 
   // Lo que hay en pantalla cuando llega la respuesta, no cuando se pidió.
@@ -366,9 +368,7 @@ export function FichaDeEmpresa({
         </div>
       ) : null}
 
-      {(avisos ?? avisoEn("datos")) ? (
-        <div className="pt-2">{avisos ?? avisoEn("datos")}</div>
-      ) : null}
+      {(avisos ?? avisoDatos) ? <div className="pt-2">{avisos ?? avisoDatos}</div> : null}
 
       <TarjetaDeChoque
         choque={choque}
