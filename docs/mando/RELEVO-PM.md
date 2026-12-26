@@ -15,14 +15,14 @@ Lo que solo estaba en la conversación. El estado de cada pedido y los números 
 | 287 Material, catálogo | 1382 | Revisa Quirófano (69); archivos vistos |
 | 281 Piso, completar con un toque | 1377 | Ángel preguntó por él: va antes que el 82 y el 75. Los cuatro casos ya están corregidos, sin subir; Acceso comprueba (65); ver archivos |
 | 282 Base, pase en teléfono | — | No pasa (68): no unir aunque esté en verde. Base corrige, Acceso comprueba; volver a ver archivos |
-| 293 Rendimiento, prueba lenta en GitHub | — | Revisa Base (83); rápidas |
+| 293 Rendimiento, prueba lenta en GitHub | — | En borrador: tardó más, no menos. Rendimiento busca la causa; no unir |
 | 267 Base, tocar otro módulo responde | — | No pasa (62): no unir aunque esté en verde. Base corrige, Rendimiento comprueba |
 | 247 Configuración en vivo | — | Quirófano corrige, Material comprueba |
 | 260 Base, candados entre hospitales | Por dar | Base lo corrige; lleva también el bloqueo de la hora del hospital. Ya no va hasta el final: es lo que Ángel espera |
 
    Si uno se atora y el siguiente está listo, se une y se cambian los números de los que falten. Unir uno puede hacer chocar a los siguientes: ver su estado y pedir el arreglo de inmediato.
 4. **Por abrir:** Quirófano, salida repetida tras el cierre (1381) y Ajustes (número por dar; con los dos detalles del enlace del día, «Dejar…» en sus tarjetas y las pruebas inestables, 63); los revisa Material. Material: catálogo, ya abierto (PR 287, 1382; archivos vistos; revisa Quirófano, 69), y pedido (1383). Egreso de un programado, en orden: Material (74), Quirófano (73) y Piso (72). Piso, además, la cama que se pisa (82, después del 283), la entrega de guardia (75) y luego estado, alta y traslado.
-5. **Pruebas de noche:** Rendimiento corre una completa a mano sobre `develop` y manda un solo mensaje con el resultado. La primera de noche es a la 01:30 de Mérida del 27-dic; la lee a las 03:30 y reparte lo que falle. Avisar a Ángel cuando se compruebe que corrió, y de lo que esté en rojo solo si es grave.
+5. **Pruebas de noche:** la completa a mano sobre `develop` (56fb7a56) salió toda en verde, en 35 minutos. La primera de noche es a la 01:30 de Mérida del 27-dic; la lee a las 03:30 y reparte lo que falle. Avisar a Ángel cuando se compruebe que corrió, y de lo que esté en rojo solo si es grave.
 6. **Encender la protección de Acceso en pruebas:** hasta que Acceso una lo del pedido 60. Lo hace Ángel en el editor SQL del proyecto de pruebas en Supabase: `select app.proteger_guardados(id, 'acceso', true) from public.servicios;` (se apaga con `false`; no cambia datos). Días después, el PR que quita la escritura directa. Piso se enciende cuando estén cama, estado, alta y traslado, en todos los servicios del hospital a la vez. Ningún módulo antes de su parte del 60.
 7. Después de unir uno con migraciones, comprobar que «Migraciones a staging» terminó bien antes de decirle a Ángel que ya puede probar.
 8. Ningún hospital con otra hora entra hasta que guardar, pantallas, PDF y base usen la suya. Nadie usa `useZona` hasta unir el 288.
