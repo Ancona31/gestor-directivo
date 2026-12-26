@@ -4,6 +4,7 @@ La más nueva arriba. Solo escribe el PM. Si una cambia, no se borra: se marca �
 
 | Fecha | Decisión | A qué afecta |
 |---|---|---|
+| 26-dic-2026 | «el jefe sí, al proveedor, pues solamente un aviso discreto, que tal cirugía se canceló. Y ya»: avisos cuando una cirugía se cancela por un egreso | Quirófano y Material |
 | 26-dic-2026 | «Sí, está bien como lo dices tú»: al egresar a un programado, «Ya no se quiere operar» es alta normal con ese motivo anotado; la voluntaria es solo para quien se va contra la indicación médica | Piso |
 | 26-dic-2026 | «Sí, apruebo la maqueta» del egreso de un paciente programado (https://claude.ai/artifact/CxT3FboNmbbz9UCFVkcN9s). «Está bien que cuente esa como suspendida, pero el espacio del quirófano se tiene que liberar para poder usarlo otra vez» | Piso, Quirófano y Material |
 | 26-dic-2026 | «hay que hacer las pruebas rápidas de GitHub, pero hay que programar las pruebas grandes pues para la noche»: cada cambio entra a `develop` con las pruebas rápidas y la revisión de otra sesión; las largas corren solas cada noche. `main` sigue exigiendo todo en verde y su sí | Todas las sesiones |
