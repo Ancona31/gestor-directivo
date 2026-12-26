@@ -96,7 +96,7 @@ describe("candado de alta: se va sin operarse y luego la salida", () => {
     });
   });
 
-  it("si ya estaba egresado al cerrar el protocolo, contesta el egreso: repetido, o quién lo hizo (1358)", async () => {
+  it("si ya estaba egresado al cerrar el protocolo, contesta el egreso: repetido, o quién lo hizo (1359)", async () => {
     const YA = {
       data: null,
       error: { code: "P0001", message: "El paciente ya egresó del censo" },
@@ -107,7 +107,7 @@ describe("candado de alta: se va sin operarse y luego la salida", () => {
     expect(r.respuesta.ok).toBe(true);
   });
 
-  it("si otra persona ya lo egresó no se vuelve a leer: el aviso se queda en la hoja (1358)", async () => {
+  it("si otra persona ya lo egresó no se vuelve a leer: el aviso se queda en la hoja (1359)", async () => {
     const error = { code: "P0001", message: "Ya estaba egresado: alta a su casa." };
     const f = clienteFalso({ fn_egresar_censo: { data: null, error } });
     const r = await egresarCaso(f.cliente, ESTANCIA, { tipo: "alta", medio: "propios_medios" });

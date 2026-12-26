@@ -65,7 +65,7 @@ export function textoCama(
 }
 
 /**
- * Dos pacientes con la misma cama anotada (1358): uno sigue aquí y el otro está en otro servicio con una cama de aquí. La base
+ * Dos pacientes con la misma cama anotada (1359): uno sigue aquí y el otro está en otro servicio con una cama de aquí. La base
  * ya no deja que pase; lo de antes se ve así hasta que alguien cambie de cama a uno. Una cama prestada por otro servicio que
  * solo se llama igual no cuenta: la base no la trae en `porAclarar`. Devuelve, por estancia, los nombres con quien la comparte.
  */

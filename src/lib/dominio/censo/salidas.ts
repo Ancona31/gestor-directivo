@@ -25,7 +25,7 @@ import { duracionCorta } from "./antiguedad";
 import { textoLaboratorio } from "./laboratorios";
 import { CAUSA_SIN_AMBULANCIA } from "./demora";
 
-/** Así empieza lo que contesta la base si otro egreso llegó antes (1358): quién, cuándo y qué quedó. */
+/** Así empieza lo que contesta la base si otro egreso llegó antes (1359): quién, cuándo y qué quedó. */
 export const YA_ESTABA_EGRESADO = "Ya estaba egresado";
 
 export const OTRA = "__otra";

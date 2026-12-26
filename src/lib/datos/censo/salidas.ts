@@ -330,7 +330,7 @@ export async function egresarCaso(
         egresoEn: egresoEn === undefined ? undefined : new Date(egresoEn).toISOString(),
       });
     const r = await conSinCirugia(c, estanciaId, sinCirugia, egresarlo).catch((e: unknown) => {
-      // Ya estaba egresado al cerrar el protocolo: el egreso dice si es el mismo que se repite, o quién y cuándo (1358).
+      // Ya estaba egresado al cerrar el protocolo: el egreso dice si es el mismo que se repite, o quién y cuándo (1359).
       if (e instanceof ErrorCenso && sinCirugia && e.message === YA_EGRESO) return egresarlo();
       throw e;
     });
@@ -478,7 +478,7 @@ export async function marcarGraveSalidaCaso(
   });
 }
 
-/** `deOtroServicio`: si la pantalla lo veía en una cama de otro servicio (1358). */
+/** `deOtroServicio`: si la pantalla lo veía en una cama de otro servicio (1359). */
 export async function cambiarCamaCaso(
   cliente: ClienteSupabase,
   estanciaId: string,
@@ -838,7 +838,7 @@ export async function saleDeUnidadCaso(
     motivoTexto?: string;
     salioEn: string | null;
     guardaCama: boolean | null;
-    /** La que se veía: solo se libera esa (1358). */
+    /** La que se veía: solo se libera esa (1359). */
     cama: string | null;
   },
   clave: string,

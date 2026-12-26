@@ -255,7 +255,7 @@ export async function marcarGraveSalidaAccion(
   );
 }
 
-/** `deOtroServicio`: si la pantalla lo veía en una cama de otro servicio (1358). */
+/** `deOtroServicio`: si la pantalla lo veía en una cama de otro servicio (1359). */
 export async function cambiarDeCamaAccion(
   estanciaId: string,
   cama: string | null,

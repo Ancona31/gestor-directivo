@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Una cama, un paciente; el egreso, el «Deshacer» y la cama liberada son los que la persona nombró (1358).
+# Una cama, un paciente; el egreso, el «Deshacer» y la cama liberada son los que la persona nombró (1359).
 # Dos conexiones de verdad, como `authenticated`; dos hospitales con las mismas camas; todo se corre con la protección de
 # guardados apagada y encendida, y con las llamadas de la versión anterior (sin los datos nuevos).
-# Uso: BD_LOCAL=<base> supabase/tests/1358_cama_y_egreso_seguros.sh   (la base ya con migraciones)
+# Uso: BD_LOCAL=<base> supabase/tests/1359_cama_y_egreso_seguros.sh   (la base ya con migraciones)
 # Unidades propias de ids al azar, que se borran al terminar. Todo inventado.
 set -euo pipefail
 export PGHOST="${PGHOST:-localhost}" PGPORT="${PGPORT:-5432}"

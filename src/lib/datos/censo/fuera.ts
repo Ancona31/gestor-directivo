@@ -37,7 +37,7 @@ export type ResultadoSalidaUnidad = SalidaDeUnidad & {
 
 /**
  * Sale de la unidad. `salioEn` omitido = ahora (lo pone la base). `guardaCama`: con cama propia es
- * obligatorio (true = apartada, false = se libera). `cama`: la que se veía; solo se libera esa (1358). Idempotente por `clave`.
+ * obligatorio (true = apartada, false = se libera). `cama`: la que se veía; solo se libera esa (1359). Idempotente por `clave`.
  */
 export async function salirDeUnidad(
   cliente: ClienteSupabase,
@@ -84,7 +84,7 @@ export async function regresarAUnidad(
 
 /**
  * Libera esa cama, apartada de quien sigue fuera (ficha o "Liberar y usar"). Si ya está en otra, no cambia nada y lo dice
- * (1358). Idempotente por clave.
+ * (1359). Idempotente por clave.
  */
 export async function liberarCamaFuera(
   cliente: ClienteSupabase,

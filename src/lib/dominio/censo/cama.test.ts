@@ -28,7 +28,7 @@ describe("cama de hasta 8 caracteres (0500)", () => {
   });
 });
 
-describe("dos pacientes con la misma cama anotada (1358)", () => {
+describe("dos pacientes con la misma cama anotada (1359)", () => {
   const p = (estancia_id: string, cama: string | null, cama_ajena = false) => ({
     estancia_id,
     cama,

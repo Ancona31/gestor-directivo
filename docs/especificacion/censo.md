@@ -119,8 +119,8 @@ Registro para control y estadística (la solicitud oficial sigue en PHEDS): espe
 
 Botón de egreso con tipo: alta, defunción, traslado a otra unidad, alta voluntaria. Sale del censo y cuenta como egreso. Deshacer: quien lo egresó, hasta el siguiente corte; después solo el jefe.
 
-- **El egreso dice lo que quedó** (1358): si otra persona ya lo egresó, no contesta «Egresado»; dice quién, cuándo y qué quedó. Repetir la misma persona lo mismo sigue contestando bien.
-- **«Deshacer» un egreso deshace solo ese egreso** (1358): si ya volvió al censo o hay uno nuevo, no toca nada y lo dice.
+- **El egreso dice lo que quedó** (1359): si otra persona ya lo egresó, no contesta «Egresado»; dice quién, cuándo y qué quedó. Repetir la misma persona lo mismo sigue contestando bien.
+- **«Deshacer» un egreso deshace solo ese egreso** (1359): si ya volvió al censo o hay uno nuevo, no toca nada y lo dice.
 
 ## 11. Columnas
 
@@ -177,8 +177,8 @@ El censo impreso va en **carta horizontal** y en **densidad compacta de fábrica
 
 El número de camas censables del servicio lo captura el jefe en la configuración del servicio (cada servicio y hospital tiene las suyas; la plataforma está pensada para varias especialidades). Ocupación = pacientes internados del servicio ÷ camas censables. Los pacientes a cargo que están en cama de otro servicio se cuentan aparte y no suman a la ocupación.
 
-- **Una cama, un paciente** (1358): a quien está en otro servicio no se le pone una cama de este; para eso está «Regresa a Ortopedia». Si dos ya la tenían anotada, se ven los dos («Comparte la S6 con…») y se corrige cambiando de cama a uno.
-- **«Liberar la S6» solo libera la S6** (1358): si el paciente ya está en otra cama, no cambia nada y lo dice.
+- **Una cama, un paciente** (1359): a quien está en otro servicio no se le pone una cama de este; para eso está «Regresa a Ortopedia». Si dos ya la tenían anotada, se ven los dos («Comparte la S6 con…») y se corrige cambiando de cama a uno.
+- **«Liberar la S6» solo libera la S6** (1359): si el paciente ya está en otra cama, no cambia nada y lo dice.
 
 ### Dirección del censo impreso (28-nov-2026, sustituye las precisiones anteriores de tinta)
 

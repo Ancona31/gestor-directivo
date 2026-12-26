@@ -1,4 +1,4 @@
--- 1358 · Piso: una cama, un paciente; y cada egreso, cada «Deshacer» y cada cama liberada son los que la persona nombró.
+-- 1359 · Piso: una cama, un paciente; y cada egreso, cada «Deshacer» y cada cama liberada son los que la persona nombró.
 --
 -- Vale siempre, también con la protección de guardados apagada y con pantallas de la versión anterior:
 --  1. A quien está en otro servicio no se le pone una cama de este: para eso está «Regresa a Ortopedia». La cama que le
@@ -23,7 +23,7 @@ create table public.camas_por_aclarar (
   foreign key (estancia_id, servicio_id) references public.estancias (id, servicio_id)
 );
 comment on table public.camas_por_aclarar is
-  'Camas de este servicio que al llegar 1358 estaban anotadas en alguien que está en otro servicio. Deja de contar en cuanto cambia de cama.';
+  'Camas de este servicio que al llegar 1359 estaban anotadas en alguien que está en otro servicio. Deja de contar en cuanto cambia de cama.';
 create index camas_por_aclarar_servicio on public.camas_por_aclarar (servicio_id);
 alter table public.camas_por_aclarar enable row level security;
 alter table public.camas_por_aclarar force row level security;
@@ -255,7 +255,7 @@ select jsonb_build_object(
   'config', (select conf from cfg), 'config_labs', app.config_labs((select id from s)),
   'ocupacion', (select to_jsonb(o) from app.ocupacion_servicio((select id from s)) o),
   'camas_libres', app.camas_libres((select id from s)),
-  -- 1358 · Quien está en otro servicio con una cama de aquí anotada, para decir con quién la comparte.
+  -- 1359 · Quien está en otro servicio con una cama de aquí anotada, para decir con quién la comparte.
   'camas_por_aclarar', coalesce((select jsonb_agg(c.estancia_id) from public.camas_por_aclarar c
                                   where c.servicio_id = (select id from s)), '[]'::jsonb),
   'contadores_base', jsonb_build_object(
@@ -309,6 +309,145 @@ select jsonb_build_object(
 )
 $function$;
 
+-- En vivo: la tabla nueva entra a la huella.
+CREATE OR REPLACE FUNCTION app.en_vivo_version()
+ RETURNS text
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+AS $function$
+declare
+  v_servicio uuid := app.servicio_id();
+  v_desde timestamptz := now() - interval '1 day';
+  v_vivas uuid[];
+  v_pacientes uuid[];
+begin
+  if v_servicio is null or coalesce(app.ambito(), '') not in ('jefe', 'personal') then
+    raise exception 'Sin sesión del servicio' using errcode = '42501';
+  end if;
+  -- Los internamientos que las pantallas enseñan: vivos, o que cambiaron (egreso) en el día.
+  select coalesce(array_agg(e.id), '{}'), coalesce(array_agg(distinct e.paciente_id), '{}')
+    into v_vivas, v_pacientes
+    from public.estancias e
+   where e.servicio_id = v_servicio and (e.egreso_en is null or e.actualizado_en > v_desde);
+
+  -- Cada renglón: «conteo.suma del hash del xmin» de una tabla que avisa.
+  return md5(concat_ws('|',
+    -- El paciente y su internamiento.
+    (select count(*) || '.' || coalesce(sum(hashtext(x.xmin::text)::bigint), 0) from public.estancias x
+      where x.servicio_id = v_servicio and x.id = any (v_vivas)),
+    (select count(*) || '.' || coalesce(sum(hashtext(x.xmin::text)::bigint), 0) from public.pacientes x
+      where x.servicio_id = v_servicio and x.id = any (v_pacientes)),
+    -- Pendientes: los de los internamientos a la vista y los abiertos de todo el servicio.
+    (select count(*) || '.' || coalesce(sum(hashtext(x.xmin::text)::bigint), 0) from public.pendientes x
+      where x.servicio_id = v_servicio and (x.estancia_id = any (v_vivas) or x.estado = 'abierto')),
+    -- Lo demás de cada internamiento a la vista (0590, 0599, 0690).
+    (select count(*) || '.' || coalesce(sum(hashtext(x.xmin::text)::bigint), 0) from public.pendiente_asignaciones x
+      where x.servicio_id = v_servicio and x.estancia_id = any (v_vivas)),
+    (select count(*) || '.' || coalesce(sum(hashtext(x.xmin::text)::bigint), 0) from public.pendiente_tomas x
+      where x.servicio_id = v_servicio and x.estancia_id = any (v_vivas)),
+    (select count(*) || '.' || coalesce(sum(hashtext(x.xmin::text)::bigint), 0) from public.pendiente_solicitudes x
+      where x.servicio_id = v_servicio and x.estancia_id = any (v_vivas)),
+    (select count(*) || '.' || coalesce(sum(hashtext(x.xmin::text)::bigint), 0) from public.pendiente_prioridades x
+      where x.servicio_id = v_servicio and x.estancia_id = any (v_vivas)),
+    (select count(*) || '.' || coalesce(sum(hashtext(x.xmin::text)::bigint), 0) from public.pendiente_actualizaciones x
+      where x.servicio_id = v_servicio and x.estancia_id = any (v_vivas)),
+    (select count(*) || '.' || coalesce(sum(hashtext(x.xmin::text)::bigint), 0) from public.pase_vistos x
+      where x.servicio_id = v_servicio and x.estancia_id = any (v_vivas)),
+    (select count(*) || '.' || coalesce(sum(hashtext(x.xmin::text)::bigint), 0) from public.altas_iniciadas x
+      where x.servicio_id = v_servicio and x.estancia_id = any (v_vivas)),
+    (select count(*) || '.' || coalesce(sum(hashtext(x.xmin::text)::bigint), 0) from public.altas_diferidas x
+      where x.servicio_id = v_servicio and x.estancia_id = any (v_vivas)),
+    (select count(*) || '.' || coalesce(sum(hashtext(x.xmin::text)::bigint), 0) from public.protocolo_inicios x
+      where x.servicio_id = v_servicio and x.estancia_id = any (v_vivas)),
+    (select count(*) || '.' || coalesce(sum(hashtext(x.xmin::text)::bigint), 0) from public.laboratorios x
+      where x.servicio_id = v_servicio and x.estancia_id = any (v_vivas)),
+    (select count(*) || '.' || coalesce(sum(hashtext(x.xmin::text)::bigint), 0) from public.laboratorios_personalizados x
+      where x.servicio_id = v_servicio and x.estancia_id = any (v_vivas)),
+    (select count(*) || '.' || coalesce(sum(hashtext(x.xmin::text)::bigint), 0) from public.esperas_de_cama x
+      where x.servicio_id = v_servicio and x.estancia_id = any (v_vivas)),
+    (select count(*) || '.' || coalesce(sum(hashtext(x.xmin::text)::bigint), 0) from public.valoraciones x
+      where x.servicio_id = v_servicio and x.estancia_id = any (v_vivas)),
+    (select count(*) || '.' || coalesce(sum(hashtext(x.xmin::text)::bigint), 0) from public.manejos_conjuntos x
+      where x.servicio_id = v_servicio and x.estancia_id = any (v_vivas)),
+    (select count(*) || '.' || coalesce(sum(hashtext(x.xmin::text)::bigint), 0) from public.pendiente_series x
+      where x.servicio_id = v_servicio and x.estancia_id = any (v_vivas)),
+    (select count(*) || '.' || coalesce(sum(hashtext(x.xmin::text)::bigint), 0) from public.pendiente_serie_vueltas x
+      where x.servicio_id = v_servicio and x.estancia_id = any (v_vivas)),
+    (select count(*) || '.' || coalesce(sum(hashtext(x.xmin::text)::bigint), 0) from public.pendiente_resultados x
+      where x.servicio_id = v_servicio and x.estancia_id = any (v_vivas)),
+    (select count(*) || '.' || coalesce(sum(hashtext(x.xmin::text)::bigint), 0) from public.pendiente_resultados_agregados x
+      where x.servicio_id = v_servicio and x.estancia_id = any (v_vivas)),
+    (select count(*) || '.' || coalesce(sum(hashtext(x.xmin::text)::bigint), 0) from public.pendiente_envios x
+      where x.servicio_id = v_servicio and x.estancia_id = any (v_vivas)),
+    (select count(*) || '.' || coalesce(sum(hashtext(x.xmin::text)::bigint), 0) from public.pendiente_aplazamientos x
+      where x.servicio_id = v_servicio and x.estancia_id = any (v_vivas)),
+    (select count(*) || '.' || coalesce(sum(hashtext(x.xmin::text)::bigint), 0) from public.pendiente_serie_cambios x
+      where x.servicio_id = v_servicio and x.estancia_id = any (v_vivas)),
+    -- Estudios y fotos: el adjunto y su archivo (que queda listo o se anula después; 0700). El
+    -- conteo de archivos listos va aparte del xmin: si la reserva y la confirmación cayeran en la
+    -- misma transacción (solo pasa en las pruebas SQL), el xmin no se movería y el listo sí.
+    (select count(*) || '.' || coalesce(sum(hashtext(x.xmin::text)::bigint), 0)
+            || '.' || coalesce(sum(hashtext(a.xmin::text)::bigint), 0)
+            || '.' || count(a.subido_en)
+       from public.adjuntos x
+       left join public.archivos a on a.id = x.archivo_id and a.servicio_id = x.servicio_id
+      where x.servicio_id = v_servicio and x.estancia_id = any (v_vivas)),
+    (select count(*) || '.' || coalesce(sum(hashtext(x.xmin::text)::bigint), 0) from public.baterias_laboratorio x
+      where x.servicio_id = v_servicio and x.estancia_id = any (v_vivas)),
+    (select count(*) || '.' || coalesce(sum(hashtext(x.xmin::text)::bigint), 0) from public.estancia_estados x
+      where x.servicio_id = v_servicio and x.estancia_id = any (v_vivas)),
+    (select count(*) || '.' || coalesce(sum(hashtext(x.xmin::text)::bigint), 0) from public.estancia_egresos_deshechos x
+      where x.servicio_id = v_servicio and x.estancia_id = any (v_vivas)),
+    (select count(*) || '.' || coalesce(sum(hashtext(x.xmin::text)::bigint), 0) from public.salidas_de_unidad x
+      where x.servicio_id = v_servicio and x.estancia_id = any (v_vivas)),
+    (select count(*) || '.' || coalesce(sum(hashtext(x.xmin::text)::bigint), 0) from public.salidas_operado x
+      where x.servicio_id = v_servicio and x.estancia_id = any (v_vivas)),
+    (select count(*) || '.' || coalesce(sum(hashtext(x.xmin::text)::bigint), 0) from public.cambios_de_servicio x
+      where x.servicio_id = v_servicio and x.estancia_id = any (v_vivas)),
+    (select count(*) || '.' || coalesce(sum(hashtext(x.xmin::text)::bigint), 0) from public.cirugias x
+      where x.servicio_id = v_servicio and x.estancia_id = any (v_vivas)),
+    (select count(*) || '.' || coalesce(sum(hashtext(x.xmin::text)::bigint), 0) from public.cirugia_preparacion x
+      where x.servicio_id = v_servicio and x.estancia_id = any (v_vivas)),
+    (select count(*) || '.' || coalesce(sum(hashtext(x.xmin::text)::bigint), 0) from public.programar_eventos x
+      where x.servicio_id = v_servicio and x.estancia_id = any (v_vivas)),
+    (select count(*) || '.' || coalesce(sum(hashtext(x.xmin::text)::bigint), 0) from public.programar_detenciones x
+      where x.servicio_id = v_servicio and x.estancia_id = any (v_vivas)),
+    (select count(*) || '.' || coalesce(sum(hashtext(x.xmin::text)::bigint), 0) from public.protocolo_excepciones x
+      where x.servicio_id = v_servicio and x.estancia_id = any (v_vivas)),
+    (select count(*) || '.' || coalesce(sum(hashtext(x.xmin::text)::bigint), 0) from public.labs_alterados_excepciones x
+      where x.servicio_id = v_servicio and x.estancia_id = any (v_vivas)),
+    (select count(*) || '.' || coalesce(sum(hashtext(x.xmin::text)::bigint), 0) from public.camas_por_aclarar x
+      where x.servicio_id = v_servicio and x.estancia_id = any (v_vivas)),
+    (select count(*) || '.' || coalesce(sum(hashtext(x.xmin::text)::bigint), 0) from public.formatos_emitidos x
+      where x.servicio_id = v_servicio and x.estancia_id = any (v_vivas)),
+    (select count(*) || '.' || coalesce(sum(hashtext(x.xmin::text)::bigint), 0) from public.entrega_vigilar x
+      where x.servicio_id = v_servicio and x.estancia_id = any (v_vivas)),
+    (select count(*) || '.' || coalesce(sum(hashtext(x.xmin::text)::bigint), 0) from public.valoracion_pedidos x
+      where x.servicio_id = v_servicio and x.estancia_id = any (v_vivas)),
+    (select count(*) || '.' || coalesce(sum(hashtext(x.xmin::text)::bigint), 0) from public.valoracion_vueltas x
+      where x.servicio_id = v_servicio and x.estancia_id = any (v_vivas)),
+    (select count(*) || '.' || coalesce(sum(hashtext(x.xmin::text)::bigint), 0) from public.valoracion_pelotas x
+      where x.servicio_id = v_servicio and x.estancia_id = any (v_vivas)),
+    (select count(*) || '.' || coalesce(sum(hashtext(x.xmin::text)::bigint), 0) from public.valoracion_decisiones x
+      where x.servicio_id = v_servicio and x.estancia_id = any (v_vivas)),
+    -- Lo que no es de un paciente: todo lo del servicio.
+    (select count(*) || '.' || coalesce(sum(hashtext(x.xmin::text)::bigint), 0) from public.camas x
+      where x.servicio_id = v_servicio),
+    (select count(*) || '.' || coalesce(sum(hashtext(x.xmin::text)::bigint), 0) from public.configuracion_servicio x
+      where x.servicio_id = v_servicio),
+    (select count(*) || '.' || coalesce(sum(hashtext(x.xmin::text)::bigint), 0) from public.entregas_guardia x
+      where x.servicio_id = v_servicio),
+    (select count(*) || '.' || coalesce(sum(hashtext(x.xmin::text)::bigint), 0) from public.acuses_entrega x
+      where x.servicio_id = v_servicio),
+    (select count(*) || '.' || coalesce(sum(hashtext(x.xmin::text)::bigint), 0) from public.entregas_pedidas x
+      where x.servicio_id = v_servicio),
+    (select count(*) || '.' || coalesce(sum(hashtext(x.xmin::text)::bigint), 0) from public.guardia_asignaciones x
+      where x.servicio_id = v_servicio),
+    (select count(*) || '.' || coalesce(sum(hashtext(x.xmin::text)::bigint), 0) from public.prioridad_no_se_pudo x
+      where x.servicio_id = v_servicio)));
+end $function$;
+
 drop function app.fn_cambiar_cama(uuid, text, boolean, integer);
 CREATE OR REPLACE FUNCTION app.fn_cambiar_cama(p_estancia uuid, p_cama text, p_intercambiar boolean DEFAULT false, p_version integer DEFAULT NULL::integer, p_de_otro_servicio boolean DEFAULT NULL::boolean)
  RETURNS jsonb
@@ -335,7 +474,7 @@ begin
      order by x.id for update;
   end if;
   e := app.censo_tomar_estancia(p_estancia, p_version);
-  -- 1358 · A quien está en otro servicio no se le pone cama de aquí, y al que ya regresó no se le anota una de allá.
+  -- 1359 · A quien está en otro servicio no se le pone cama de aquí, y al que ya regresó no se le anota una de allá.
   -- Sin saber qué veía la pantalla (versión anterior), basta que la cama sea de este servicio.
   if coalesce(p_de_otro_servicio <> e.cama_ajena,
               e.cama_ajena and v_cama is not null and upper(v_cama) is distinct from upper(trim(e.cama))
@@ -396,7 +535,7 @@ begin
   if p_conserva is null then
     raise exception 'Indica si conserva su cama o pasa a una cama del otro servicio' using errcode = '22023';
   end if;
-  -- 1358 · Su cama de aquí no pasa a contarse como del otro servicio: si se queda en ella, la conserva.
+  -- 1359 · Su cama de aquí no pasa a contarse como del otro servicio: si se queda en ella, la conserva.
   if not p_conserva and not e.cama_ajena and v_cama = upper(trim(e.cama)) then
     raise exception 'La % es su cama de este servicio: elige que se queda en ella, o escribe la del otro servicio.', e.cama
       using errcode = '22023', hint = 'cama_de_aqui';
@@ -447,12 +586,12 @@ begin
   if p_tipo = 'registro_invalido' then
     raise exception 'Un registro inválido se retira o se anula, no se egresa' using errcode = '22023';
   end if;
-  -- 1358 · Con el renglón apartado: dos a la vez se contestan uno tras otro.
+  -- 1359 · Con el renglón apartado: dos a la vez se contestan uno tras otro.
   select * into e from public.estancias where id = p_estancia and servicio_id = v_servicio for update;
   if e.id is null then
     raise exception 'Paciente no encontrado en el censo' using errcode = 'P0002';
   end if;
-  -- 1358 · Solo es «repetido» el mismo egreso de la misma persona, y contesta la hora que quedó. Lo demás no se guardó:
+  -- 1359 · Solo es «repetido» el mismo egreso de la misma persona, y contesta la hora que quedó. Lo demás no se guardó:
   -- dice quién, cuándo y qué quedó.
   if e.egreso_en is not null then
     if e.egreso_registrado_por is distinct from app.personal_actual() or e.egreso_tipo <> p_tipo
@@ -633,7 +772,7 @@ begin
   r := app.fn_egresar_censo(p_estancia, 'cambio_servicio', null, null, p_pendientes, p_decisiones, v_destino,
                             p_egreso_en);
   if coalesce((r ->> 'repetido')::boolean, false) then
-    -- 1358 · Con otra cama de destino no es el mismo egreso.
+    -- 1359 · Con otra cama de destino no es el mismo egreso.
     if exists (select from public.estancias e where e.id = p_estancia and e.servicio_id = v_servicio
                   and e.egreso_cama_destino is distinct from v_cama) then
       perform app.avisar_ya_egresado(p_estancia);
@@ -691,7 +830,7 @@ begin
     raise exception 'Pasado el corte de las 07:00 solo el jefe puede deshacer el egreso'
       using errcode = '42501';
   end if;
-  -- 1358 · Solo se deshace ese egreso: el que nombra la pantalla y, si no es el jefe diciendo cuál, el propio.
+  -- 1359 · Solo se deshace ese egreso: el que nombra la pantalla y, si no es el jefe diciendo cuál, el propio.
   if p_egreso <> v_captura
      or (v_e.egreso_registrado_por is distinct from app.personal_actual()
          and not (app.es_jefe() and (v_despues or p_egreso is not null))) then
@@ -773,7 +912,7 @@ begin
   if e.cama_ajena or e.cama is null then
     raise exception 'No tiene cama apartada: ya está sin cama' using errcode = 'P0001';
   end if;
-  -- 1358 · Solo se libera la cama que se nombró. Sin nombre (versión anterior), la que tenía al salir o puso esta persona.
+  -- 1359 · Solo se libera la cama que se nombró. Sin nombre (versión anterior), la que tenía al salir o puso esta persona.
   v_cambio := app.guardado_ultimo_cambio('public.estancias', e.id, array['cama']);
   if coalesce(upper(trim(p_cama)) <> upper(trim(e.cama)),
               (v_cambio ->> 'en')::timestamptz > s.creado_en and not coalesce((v_cambio #>> '{por,tu}')::boolean, false)) then
@@ -854,7 +993,7 @@ begin
   if v_salio < now() - interval '48 hours' then
     raise exception 'La hora de salida es de hace más de 48 horas' using errcode = '22023';
   end if;
-  -- 1358 · Solo se libera la cama que se nombró.
+  -- 1359 · Solo se libera la cama que se nombró.
   if p_cama is not null and not coalesce(p_guarda_cama, true)
      and upper(trim(p_cama)) is distinct from upper(trim(e.cama)) then
     raise exception 'No se anotó la salida ni se liberó cama: el paciente ya %.%',

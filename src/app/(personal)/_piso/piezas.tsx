@@ -42,7 +42,7 @@ export const CLASE_TEXTO_CAMA_AJENA =
 // ── Cama ───────────────────────────────────────────────────────────────────────
 type ConCamaCompartida = { cama: string | null; comparteCama: string | null };
 
-/** «Comparte la S6 con Paciente de ejemplo» (1358): se corrige cambiando de cama a uno. */
+/** «Comparte la S6 con Paciente de ejemplo» (1359): se corrige cambiando de cama a uno. */
 export function MarcaComparteCama({ p }: { p: ConCamaCompartida }) {
   return p.comparteCama ? (
     <span

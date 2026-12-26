@@ -120,7 +120,7 @@ export interface PacienteDelCenso extends FilaCenso {
    * en la zona de la unidad (`esRecienIngresado`). Convive con el estado.
    */
   recienIngresado: boolean;
-  /** Con quién tiene anotada la misma cama (1358): nombres, o null. */
+  /** Con quién tiene anotada la misma cama (1359): nombres, o null. */
   comparteCama: string | null;
 }
 

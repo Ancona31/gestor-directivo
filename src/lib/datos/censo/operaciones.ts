@@ -1122,7 +1122,7 @@ export async function marcarSalidaOperado(
 // ── Cama ───────────────────────────────────────────────────────────────────────
 /**
  * cama null o "" = en espera. Ocupada: lanza cama_ocupada, salvo `intercambiar`. `deOtroServicio`: si la pantalla lo veía
- * en una cama de otro servicio; si ya no es así, la base no la cambia y dice dónde está (1358).
+ * en una cama de otro servicio; si ya no es así, la base no la cambia y dice dónde está (1359).
  */
 export async function cambiarCama(
   cliente: ClienteSupabase,
@@ -1149,7 +1149,7 @@ export async function cambiarCama(
 }
 
 // ── Egreso ─────────────────────────────────────────────────────────────────────
-/** Alta, defunción, traslado o alta voluntaria. Repetir la misma persona lo mismo no hace nada (1358). */
+/** Alta, defunción, traslado o alta voluntaria. Repetir la misma persona lo mismo no hace nada (1359). */
 export interface DatosEgreso {
   tipo: TipoEgreso;
   /** Obligatorio salvo defunción (no aplica). Sugerido: `ambulanciaSugerida(cie10)`. */
@@ -1178,7 +1178,7 @@ export interface DatosEgreso {
  * Egreso (alta, defunción, traslado, alta voluntaria) con medio y decisión sobre los pendientes;
  * nunca bloquea. Con ambulancia que aún no está: NO egresa, queda "alta demorada · Sin
  * ambulancia" (y el pendiente "Solicitar ambulancia" si no se ha pedido). Repetir lo mismo no hace
- * nada; si ya lo egresó otra persona, lanza y dice quién, cuándo y qué quedó (1358).
+ * nada; si ya lo egresó otra persona, lanza y dice quién, cuándo y qué quedó (1359).
  */
 export async function egresar(
   cliente: ClienteSupabase,
@@ -1306,7 +1306,7 @@ export async function marcarPreparacion(
 }
 
 /**
- * Deshace ese egreso (`egreso`, el que contestó `egresar`) y solo el propio (1358), hasta el siguiente corte de las 07:00;
+ * Deshace ese egreso (`egreso`, el que contestó `egresar`) y solo el propio (1359), hasta el siguiente corte de las 07:00;
  * después solo el jefe y con motivo. Si ya se deshizo o hay otro, no cambia nada y lo dice.
  */
 export async function deshacerEgreso(

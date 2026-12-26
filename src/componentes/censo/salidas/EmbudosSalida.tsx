@@ -99,7 +99,7 @@ export interface PacienteSalida {
   cama: string | null;
   /** La cama es de otro servicio (0151). */
   camaAjena: boolean;
-  /** Con quién tiene anotada la misma cama (1358): se corrige cambiando de cama a uno. */
+  /** Con quién tiene anotada la misma cama (1359): se corrige cambiando de cama a uno. */
   comparteCama?: string | null;
   /** Fuera de la unidad sin cama (0191): la cama que se liberó, o "" si no tenía. */
   fueraSinCama?: string | null;
