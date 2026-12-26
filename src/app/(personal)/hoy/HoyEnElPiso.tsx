@@ -1931,13 +1931,13 @@ function Contenido({
           <span
             data-conteo-alerta={antiguos.enAlerta}
             className={clases(
-              "truncate text-pie",
+              "text-pie",
               antiguos.enAlerta ? "font-semibold text-naranja-texto" : "text-texto-secundario",
             )}
           >
             {textoEnAlerta(antiguos)}
           </span>
-          <span className="truncate text-pie text-texto-secundario">
+          <span className="text-pie text-texto-secundario">
             El más viejo, {haceCuanto(masViejo.nacio_en, antiguos.generadoEn)}
           </span>
         </span>
@@ -2855,9 +2855,7 @@ function Contenido({
                 alTocar={() => setLista("ingnsc")}
               />
               <span>ahora</span>
-              <span className="whitespace-nowrap">
-                guardia del {textoDiaDeGuardia(anterior.fecha)}
-              </span>
+              <span>guardia del {textoDiaDeGuardia(anterior.fecha)}</span>
             </span>
           }
         />
@@ -3068,9 +3066,14 @@ function Contenido({
                   data-acceso-entrega=""
                   href="/hoy/entrega"
                   transicion="presentar"
-                  className="vidrio vidrio-barra boton-resorte texto-sobre-vidrio relative inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-subencabezado font-semibold text-acento after:absolute after:-inset-1 after:content-['']"
+                  className="vidrio vidrio-barra boton-resorte texto-sobre-vidrio relative inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 max-[359px]:px-2.5 text-subencabezado font-semibold text-acento after:absolute after:-inset-1 after:content-['']"
                 >
-                  <Icono nombre="documento" tamano={16} grosor={2.2} />
+                  <Icono
+                    nombre="documento"
+                    tamano={16}
+                    grosor={2.2}
+                    className="max-[359px]:hidden"
+                  />
                   {/* Solo la guardia que entrega la cierra (0187); los demás la abren en lectura. */}
                   {guardiaHoy?.entrega?.puedo_cerrar ? (
                     <span className="whitespace-nowrap">
