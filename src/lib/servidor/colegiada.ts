@@ -13,7 +13,11 @@ import {
   SIN_COMPROBAR,
   TEXTO_SIN_COMPROBAR,
 } from "@/lib/acceso/sin-comprobar";
+import type { Resultado } from "@/lib/datos/jefatura/comun";
+import { guardarDatosDeColegiada } from "@/lib/datos/jefatura/datos-personas";
 import { clienteServidor } from "@/lib/datos/servidor";
+import type { DatosDeColegiadaVistos } from "@/lib/acceso/guardado-datos";
+import type { Proteccion } from "@/lib/dominio/guardado-personas";
 import { crearInstalacionSuplente } from "@/lib/servidor/jefatura";
 import { CODIGO_SIN_CLAVE } from "@/lib/acceso/configuracion-acceso";
 import { comprobarCodigosParaModerador } from "@/lib/servidor/privilegiado/codigos-colegiada";
@@ -224,29 +228,19 @@ export async function quitarEsperaColegiada(personaId: string): Promise<Hecho> {
   return { ok: true };
 }
 
-/** «Cambiar datos»: nombre, grupo y servicio de origen, sin código nuevo ni cerrar sus equipos. */
+/**
+ * «Cambiar datos»: nombre, grupo y servicio de origen, sin código nuevo ni cerrar sus equipos. Lo que
+ * no venga no cambia; si otra persona cambió antes el mismo dato, contesta con el choque.
+ */
 export async function cambiarDatosColegiada(
   personaId: string,
-  datos: { nombre: string; grupo: GrupoColegiada; servicioOrigen: string },
-): Promise<Hecho> {
-  const nombre = datos.nombre.replace(/\s+/g, " ").trim();
-  const origen = datos.servicioOrigen.replace(/\s+/g, " ").trim();
-  if (nombre.length < 3 || nombre.length > 200)
-    return { ok: false, error: "El nombre lleva de 3 a 200 letras." };
-  if (origen.length > 120)
-    return { ok: false, error: "El servicio de origen lleva hasta 120 letras." };
-  if (!esDeLaColegiada(datos.grupo)) return { ok: false, error: "Elige el grupo." };
+  datos: { nombre?: string; grupo?: GrupoColegiada; servicioOrigen?: string },
+  proteccion?: Proteccion<DatosDeColegiadaVistos>,
+): Promise<Resultado> {
   const cliente = await clienteServidor();
-  const { error } = await cliente.schema("app").rpc("fn_cambiar_datos_colegiada", {
-    p_persona: personaId,
-    p_nombre: nombre,
-    p_grupo: datos.grupo,
-    // '' = sin servicio de origen.
-    p_servicio_origen_nombre: origen,
-  });
-  if (error) return { ok: false, error: mensaje(error) };
-  refresh();
-  return { ok: true };
+  const r = await guardarDatosDeColegiada(cliente, personaId, datos, proteccion);
+  if (r.refrescar) refresh();
+  return r.resultado;
 }
 
 /** «Dar de baja»: deja de entrar en todos sus equipos; sus códigos dejan de servir. */
@@ -315,10 +309,12 @@ export async function quitarModerador(membresiaId: string): Promise<Hecho> {
 
 /**
  * Moderador que no usa la app: persona nueva en el anfitrión, ya nombrada, y el enlace de un solo
- * uso para que instale su cuenta (correo, contraseña y huella).
+ * uso para que instale su cuenta (correo, contraseña y huella). `clave`: repetir el mismo envío
+ * contesta la misma persona (app.fn_alta_moderador, 1333) y le da un enlace nuevo.
  */
 export async function altaModerador(
   nombre: string,
+  clave?: string,
 ): Promise<{ ok: true; enlace: string } | { ok: false; error: string }> {
   const limpio = nombre.replace(/\s+/g, " ").trim();
   if (limpio.length < 3 || limpio.length > 200)
@@ -326,7 +322,7 @@ export async function altaModerador(
   const cliente = await clienteServidor();
   const { data, error } = await cliente
     .schema("app")
-    .rpc("fn_alta_moderador", { p_nombre: limpio });
+    .rpc("fn_alta_moderador", { p_nombre: limpio, p_clave: clave });
   if (error || !data) return { ok: false, error: mensaje(error) };
   refresh();
   return enlaceDeCuentaModerador(data);
