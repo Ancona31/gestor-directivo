@@ -3609,6 +3609,9 @@ export type Database = {
 "material_respuesta_protegida":
 { Args: { "p_mias": (string)[],"p_nota": string,"p_repetida": boolean,"p_servicio": string,"p_tengo": (string)[],"p_visto": Json }; Returns: Record<string, unknown>
                            },
+"material_revisar_repetido":
+{ Args: { "p_ahora": Json,"p_columnas"?: Json,"p_nuevo": Json,"p_registro": string,"p_tabla": string,"p_visto": Json }; Returns: undefined
+                           },
 "material_revivir":
 { Args: { "c": Omit<Database["public"]['Tables']["cirugias"]['Row'], Database["public"]['Tables']["cirugias"]['ComputedFields']> }; Returns: number
                            },
@@ -5201,9 +5204,6 @@ export type Database = {
 { Args: { "p_nombres": (string)[] }; Returns: {
               "nombre": string,"orden": number,"persona": string
             }[]
-                           },
-"revisar_repetido":
-{ Args: { "p_ahora": Json,"p_columnas"?: Json,"p_nuevo": Json,"p_registro": string,"p_tabla": string,"p_visto": Json }; Returns: undefined
                            },
 "revocar_sesion":
 { Args: { "nueva": string,"sesion": string }; Returns: undefined

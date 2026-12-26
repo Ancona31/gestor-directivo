@@ -1262,7 +1262,7 @@ begin
     -- 1357 · Material: los guardados de contratos revisan dato por dato.
     ('app.fn_ligar_proveedor_material(uuid, uuid, jsonb, uuid)', '{authenticated}'),
     ('app.datos_tocados(jsonb, jsonb)', '{}'),
-    ('app.revisar_repetido(text, uuid, jsonb, jsonb, jsonb, jsonb)', '{}'),
+    ('app.material_revisar_repetido(text, uuid, jsonb, jsonb, jsonb, jsonb)', '{}'),
     ('app.contrato_apartado(public.personal, uuid, integer, boolean)', '{}'),
     -- 1364 · Material: sistemas, juegos y claves; lo de escribir queda interno.
     ('app.guardar_sistema_material(uuid, text, text, text, jsonb, text[], integer)', '{}'),

@@ -135,8 +135,19 @@ describe("si otra persona ya lo cambió", () => {
     const r = await ponerPrecio(cliente, ID, 300, 1, g);
     expect(r).toEqual({
       refrescar: true,
-      resultado: { ok: false, error: expect.stringContaining("al mismo tiempo") },
+      resultado: { ok: false, error: expect.stringContaining("al mismo tiempo"), viejo: true },
     });
+  });
+  it("la extensión que otra persona quitó: se dice, con la protección encendida o apagada", async () => {
+    const viejo = { error: { code: "PT409", message: "x", hint: "conflicto_version" } };
+    for (const r of [viejo, choca("extension", null)]) {
+      const { cliente } = clienteDe({ fn_anotar_extension_contrato: r });
+      const s = await anotarExtension(cliente, ID, OTRO, "2026-06-01", 400000, "", CLAVE);
+      expect(s).toMatchObject({
+        refrescar: true,
+        resultado: { ok: false, error: expect.stringContaining("quitó esta extensión") },
+      });
+    }
   });
 });
 

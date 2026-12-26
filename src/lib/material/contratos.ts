@@ -615,6 +615,33 @@ export function empresaAlDia(
   return { datos, visto: queda };
 }
 
+/**
+ * Se rechazó porque otra persona ya lo había cambiado, sin decir qué (protección apagada): donde hay algo distinto de lo que se
+ * vio, se enseña lo de ahora; lo demás que se escribió se queda. Lo visto pasa a ser lo de ahora.
+ */
+export function empresaTrasRechazo(
+  escrito: DatosProveedor,
+  visto: VistoEmpresa,
+  nuevo: VistoEmpresa,
+): DatosProveedor {
+  return conLoDeAhora(escrito, formaDeEmpresa(visto), formaDeEmpresa(nuevo));
+}
+/** Igual, en los datos del contrato. */
+export function contratoTrasRechazo(
+  escrito: DatosContrato,
+  visto: VistoContrato,
+  nuevo: VistoContrato,
+): DatosContrato {
+  return conLoDeAhora(escrito, formaDeContrato(visto), formaDeContrato(nuevo));
+}
+const conLoDeAhora = <T extends object>(escrito: T, visto: T, ahora: T): T =>
+  Object.fromEntries(
+    Object.entries(escrito).map(([k, v]) => {
+      const c = k as keyof T;
+      return [k, ahora[c] === visto[c] ? v : ahora[c]];
+    }),
+  ) as T;
+
 const limpio = (t: string) => t.replace(/\s+/g, " ").trim();
 
 export function errorDeProveedor(p: DatosProveedor): string | null {
