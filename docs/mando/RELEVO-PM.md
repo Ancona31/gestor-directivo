@@ -9,13 +9,12 @@ Lo que solo estaba en la conversación. El estado de cada pedido está en `TABLE
 
 | PR | Migración | Falta |
 |---|---|---|
-| 232 Acceso | 1311 | Una prueba (`e2e 2 de 4`). Ya revisado; el 231 ya se unió |
-| 238 Material | 1312 | Corregir un caso (elegir material antes de cerrar la nota); Rendimiento comprueba solo eso |
-| 241 Piso | 1313 | Pruebas. Ya revisado |
+| 241 Piso | 1313 | Una prueba (`base-de-datos-horas`). Ya revisado |
 | 242 Piso (incluye el 240) | 1314 y 1315 | Pruebas. Ya revisado. Al unirlo, Piso cierra el 240 |
-| 244 Quirófano, enlace del día | 1316 | Quirófano corrige tres ajustes de la revisión; Rendimiento comprueba solo eso |
-| Base, ajuste corto (2026-12-26-25) | 1317 | PR 249. Lo comprueba Rendimiento por mensaje, no en GitHub |
+| 238 Material | 1316 | Pasó de 1312 a 1316 para no detener a Piso. Pruebas, y que Rendimiento compruebe un caso |
+| 249 Base, ajuste corto | 1317 | Pruebas. Lo comprueba Rendimiento por mensaje, no en GitHub |
 | 248 Piso, entrega de guardia | 1318 | Pruebas. Ya revisado |
+| 244 Quirófano, enlace del día | 1319 | Pasó de 1316 a 1319. Pruebas, y que Rendimiento compruebe tres ajustes |
 
    El 234 y el 245 ya se unieron. Preguntas a Ángel, de una en una: las dos cirugías en la entrega (ya preguntada), la zona horaria y el pie de los PDF (en `TABLERO.md`).
 
