@@ -60,6 +60,41 @@ function adjunto(cambios: Partial<Adjunto>): Adjunto {
   };
 }
 
+describe("lo que se hizo y se deshizo", () => {
+  const deshecho = (r: Partial<RenglonHistorial>) =>
+    armarHistorialPase(
+      [
+        {
+          clase: "pendiente",
+          clave: "p:r",
+          en: en("2026-12-09", "10:00"),
+          renglon: renglon({
+            se_deshizo: { por: { id: "u1", nombre: "Dra. Prueba" }, en: en("2026-12-09", "10:02") },
+            ...r,
+          }),
+        },
+      ],
+      {
+        ingresoEn: en("2026-12-08", "08:00"),
+        zona: ZONA,
+        hoy: "2026-12-09",
+        ultimoPase: en("2026-12-09", "08:00"),
+      },
+    )[0].entradas[0];
+  it("lo dice, apagado, sin resultado y sin contar como nuevo", () => {
+    expect(deshecho({})).toMatchObject({
+      detalle: "Se hizo y se deshizo",
+      noAplica: true,
+      fuera: false,
+      fotos: 0,
+    });
+    expect(deshecho({}).nuevo).toBeUndefined();
+    expect(deshecho({ estado: "cancelado", cierre_decision: "no_aplica" }).detalle).toBe(
+      "Se marcó «No aplica» y se deshizo",
+    );
+  });
+});
+
 const toma = (id: string, tomado: string, valores: Record<string, number>): EntradaCruda => ({
   clase: "toma",
   clave: `l:${id}`,

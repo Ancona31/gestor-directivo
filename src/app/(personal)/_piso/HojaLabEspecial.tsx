@@ -42,7 +42,7 @@ export function HojaLabEspecial({
   abierta: PendienteDeHoja | null;
   alCerrar: () => void;
   /** Ya se cerró (o, con `agregar`, ya se agregó): el texto para el aviso. */
-  alCerrado: (p: PendienteDeHoja, mensaje: string) => void;
+  alCerrado: (p: PendienteDeHoja, mensaje: string, cambio: boolean) => void;
   alReimprimir?: (p: PendienteDeHoja) => void;
   /** Otra persona ya lo cerró (0591): la hoja se cierra y el piso lo avisa. */
   alYaHecho?: (r: Extract<Resultado, { ok: false }>) => void;
@@ -77,15 +77,18 @@ export function HojaLabEspecial({
   function guardar() {
     if (!abierta || !listo || subiendo) return;
     iniciar(async () => {
-      const r: Resultado<unknown> = agregar
+      const r: Resultado<{ cambio?: boolean; repetido?: boolean } | undefined> = agregar
         ? // Ya cerrado: solo la foto ya quedó ligada; el texto se agrega con quién y cuándo.
           resultado
           ? await agregarResultadoAccion(abierta.pendienteId, resultado, clave).catch(
-              siFallaLaAccion((): Resultado => ({ ok: false, error: SIN_RED })),
+              siFallaLaAccion((): Resultado<{ repetido: boolean }> => ({
+                ok: false,
+                error: SIN_RED,
+              })),
             )
           : { ok: true, valor: undefined }
         : await cerrarPendienteAccion(abierta.pendienteId, resultado || undefined).catch(
-            siFallaLaAccion((): Resultado => ({ ok: false, error: SIN_RED })),
+            siFallaLaAccion((): Resultado<{ cambio: boolean }> => ({ ok: false, error: SIN_RED })),
           );
       if (!r.ok) {
         if (!r.yaHecho || !alYaHecho) return setError(r.error);
@@ -93,7 +96,7 @@ export function HojaLabEspecial({
         return alYaHecho(r);
       }
       foto.reiniciar();
-      alCerrado(abierta, resultado || "Con foto del reporte");
+      alCerrado(abierta, resultado || "Con foto del reporte", r.valor?.cambio !== false);
     });
   }
 

@@ -139,6 +139,19 @@ select format('00000000-0000-0000-0000-0000013719%s', lpad(i::text, 2, '0'))::uu
   from horas where i in (4, 5);
 set local role authenticated;
 
+-- ── 0. Lo que queda abierto en el hospital 1 cuando A entregue: uno sin tocar, otro completado y deshecho, y uno ya hecho ──
+create temp table quedo (n text primary key, id uuid not null);
+create or replace function pg_temp.q(p text) returns uuid language sql as $$ select id from quedo where n = p $$;
+select pg_temp.como_res(1, pg_temp.d(1) - 1);
+insert into quedo select 'paciente', (app.fn_ingresar_paciente(gen_random_uuid(), 'Ficticio De La Entrega', 'urgencias', p_nss => '1432000001',
+  p_agregado => '1M1980OR', p_diagnostico_cie10 => 'T14.2', p_diagnostico_texto => 'Fractura de prueba', p_requiere_protocolo => false,
+  p_comorbilidades => '{}', p_sin_alergias_conocidas => true, p_anticoagulante => false, p_cama => '401') ->> 'estancia_id')::uuid;
+insert into quedo select n, (app.fn_crear_pendiente(pg_temp.q('paciente'), 'otro', n)).id from unnest(array['abierto', 'deshecho', 'hecho']) n;
+select app.fn_resolver_pendiente(id) from quedo where n in ('deshecho', 'hecho');
+select app.fn_deshacer_pendiente(pg_temp.q('deshecho'), gen_random_uuid());
+create or replace function pg_temp.dejados() returns jsonb language sql as $$
+  select pendientes_dejados from public.entregas_guardia where servicio_id = pg_temp.s(1) and relevo = pg_temp.d(1) $$;
+
 -- ── 1. 04:59: todavía ve una sola; al entregarse la atrasada, la recibe ahí mismo ──────────────────
 select pg_temp.como_res(1, pg_temp.d(1));
 do $$
@@ -238,6 +251,25 @@ begin
   assert pg_temp.par(e) = pg_temp.de(6, d - 1) and pg_temp.par(e -> 'por_recibir') = pg_temp.de(6, d), e::text;
   assert app.fn_acusar_entrega((r ->> 'id')::uuid) #>> '{recibida,por,id}' = pg_temp.res(6, d + 1)::text;
   assert app.estado_entrega() -> 'por_recibir' = 'null';
+end $$;
+
+-- ── 4 bis. «Entregas anteriores» conserva lo que estaba abierto al entregar, aunque después se complete o se deshaga (1386) ──
+select pg_temp.como_res(1, pg_temp.d(1) - 1);
+do $$
+declare antes jsonb := pg_temp.dejados(); v uuid;
+begin
+  assert (select array_agg(lower(x ->> 'texto') order by lower(x ->> 'texto')) from jsonb_array_elements(antes) x
+           where lower(x ->> 'texto') in ('abierto', 'deshecho', 'hecho')) = array['abierto', 'deshecho'], antes::text;
+  assert not antes @> jsonb_build_array(jsonb_build_object('pendiente_id', pg_temp.q('deshecho'))), 'el deshecho, una sola vez y el que sigue abierto';
+  perform app.fn_deshacer_pendiente(pg_temp.q('hecho'), gen_random_uuid());
+  perform app.fn_resolver_pendiente(pg_temp.q('abierto'));
+  assert pg_temp.dejados() = antes, 'completar y deshacer después no la cambian';
+  perform app.fn_deshacer_pendiente(pg_temp.q('abierto'), gen_random_uuid());
+  select p.id into strict v from public.pendientes p where p.anterior_id = pg_temp.q('deshecho');
+  perform app.fn_resolver_pendiente(v);
+  assert pg_temp.dejados() = antes, 'ni volver a completar';
+  perform pg_temp.como_res(2, pg_temp.d(2));
+  assert pg_temp.dejados() is null and app.estado_entrega() is not null, 'el otro hospital no la ve';
 end $$;
 
 -- ── 5. Una entrega ya cerrada dice lo mismo que decía ──────────────────────────────────────────────

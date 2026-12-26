@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   cuantoTardo,
   duracionCorta,
+  fechaHoraExactas,
   fechaHoraMerida,
   haceCuanto,
   horasSinResolver,
@@ -44,6 +45,7 @@ describe("antigüedad de los pendientes", () => {
     expect(fechaHoraMerida("2026-11-30T12:00:00Z")).toBe("30 nov 2026, 06:00");
     // Cruce de medianoche: las 03:30 UTC del 1 de diciembre son las 21:30 del 30 de noviembre.
     expect(fechaHoraMerida("2026-12-01T03:30:00Z")).toBe("30 nov 2026, 21:30");
+    expect(fechaHoraExactas("2026-12-01T06:30:00Z", "America/Tijuana")).toBe("30 nov 2026, 22:30");
   });
 });
 
