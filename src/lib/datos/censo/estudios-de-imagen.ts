@@ -12,6 +12,7 @@ import type {
   MomentoEstudio,
   MotivoSinEstudio,
 } from "@/lib/dominio/censo/estudios-de-imagen";
+import { pideFoto } from "@/lib/dominio/pendientes-recurrentes";
 import { errorCenso } from "./errores";
 
 type FuncionesApp = Database["app"]["Functions"];
@@ -107,4 +108,69 @@ export async function cerrarEstudioDeImagen(
     repetido: !!r.repetido,
     nota: r.nota ?? null,
   };
+}
+
+export interface RespuestaDeImagen {
+  pendienteId: string;
+  estado: "abierto" | "resuelto" | "cancelado";
+  /** Ya estaba así (doble toque, o la contestó igual otra persona): no hay nada propio que deshacer. */
+  repetido: boolean;
+}
+interface RespuestaCruda {
+  pendiente_id: string;
+  estado: RespuestaDeImagen["estado"];
+  repetido?: boolean;
+}
+
+/**
+ * «Sí aplica» o «No aplica» de la imagen de la lesión o del control (1314). `visto` es lo que la
+ * persona tenía a la vista (null: ese paciente aún no tenía ese estudio): si alguien más lo cambió, la
+ * base lo dice en lugar de pisarlo. Las fotos no se borran.
+ */
+export async function responderEstudioDeImagen(
+  cliente: ClienteSupabase,
+  d: {
+    estanciaId: string;
+    tipo: "rx_lesion" | "rx_control";
+    aplica: boolean;
+    visto: { pendienteId: string; estado: "abierto" | "resuelto" | "cancelado" } | null;
+  },
+): Promise<RespuestaDeImagen> {
+  const r = (await llamar(cliente, "fn_responder_estudio_de_imagen", {
+    p_estancia: d.estanciaId,
+    p_tipo: d.tipo,
+    p_aplica: d.aplica,
+    ...(d.visto ? { p_pendiente: d.visto.pendienteId, p_estado: d.visto.estado } : {}),
+  })) as RespuestaCruda;
+  return { pendienteId: r.pendiente_id, estado: r.estado, repetido: !!r.repetido };
+}
+
+/** «Deshacer» de esa respuesta: la imagen regresa justo a lo que había (1314). */
+export async function deshacerRespuestaDeImagen(
+  cliente: ClienteSupabase,
+  /** El pendiente que dejó la respuesta. */
+  pendienteId: string,
+): Promise<RespuestaDeImagen> {
+  const r = (await llamar(cliente, "fn_deshacer_respuesta_de_imagen", {
+    p_pendiente: pendienteId,
+  })) as RespuestaCruda;
+  return { pendienteId: r.pendiente_id, estado: r.estado, repetido: !!r.repetido };
+}
+
+/** Cuántas fotos vivas tiene ya un pendiente (1314). */
+export async function fotosGuardadas(
+  cliente: ClienteSupabase,
+  pendienteId: string,
+): Promise<number> {
+  return Number(await llamar(cliente, "fotos_guardadas", { p_pendiente: pendienteId })) || 0;
+}
+
+/** De estos pendientes, los que se pidieron «Con foto» y aún no la tienen (1315). */
+export async function losQueEsperanSuFoto(
+  cliente: ClienteSupabase,
+  pendientes: readonly { id: string; datos?: unknown }[],
+): Promise<ReadonlySet<string>> {
+  const piden = pendientes.filter((p) => pideFoto(p.datos));
+  const fotos = await Promise.all(piden.map((p) => fotosGuardadas(cliente, p.id)));
+  return new Set(piden.filter((_, i) => fotos[i] === 0).map((p) => p.id));
 }

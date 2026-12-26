@@ -22,7 +22,7 @@ import {
   abreMaterial,
   cirugiaPorCerrar,
   destinoDePendiente,
-  PENDIENTES_PROTOCOLO,
+  esPiezaDelProtocolo,
   PREGUNTA_DE_PENDIENTE,
   ETIQUETA_EGRESO,
   ETIQUETA_ESTADO,
@@ -510,7 +510,7 @@ function Contenido({
         tratanteId: p.medico_tratante?.id ?? null,
         siguientePaso: p.siguientePaso,
         faltaProtocolo: p.pendientes
-          .filter((x) => PENDIENTES_PROTOCOLO.includes(x.tipo))
+          .filter((x) => esPiezaDelProtocolo(x.tipo, p.operado))
           .map((x) => enFrase(textoPendiente(x).split(" · ")[0])),
         faltaParaProgramar: (() => {
           const e = p.programar ? estadoProgramar(p.programar) : null;

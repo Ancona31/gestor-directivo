@@ -256,8 +256,6 @@ begin
                                  pg_temp.k('pa2'))) like '42501:%prioritarios%';
   assert pg_temp.error_de(format($q$select app.fn_serie_crear(%L, 'vpa')$q$, pg_temp.k('pa2'))) like '22023:%no se puede repetir%';
   assert pg_temp.error_de(format($q$select app.fn_serie_crear(%L, 'otro')$q$, pg_temp.k('pa2'))) like '22023:%Escribe%';
-  assert pg_temp.error_de(format($q$select app.fn_serie_crear(%L, 'actualizar_labs', p_exige_foto => true)$q$,
-                                 pg_temp.k('pa2'))) like '22023:%foto%';
   assert pg_temp.error_de(format($q$select app.fn_serie_crear(%L, 'curacion', p_hasta => 'veces', p_veces => 0)$q$,
                                  pg_temp.k('pa2'))) like '22023:%veces%';
   assert pg_temp.error_de(format($q$select app.fn_serie_crear(%L, 'curacion', p_hasta => 'fecha', p_hasta_fecha => %L)$q$,
