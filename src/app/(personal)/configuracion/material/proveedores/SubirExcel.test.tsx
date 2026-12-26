@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { fichaEmpresaDe, filaEmpresaDe } from "@/lib/material/contratos";
-import { cargaDe, elementoDe } from "@/lib/material/cotejo";
+import { cargaDe, elementoDe, resumenCargaDe } from "@/lib/material/cotejo";
 
 // Las acciones de servidor no corren aquí: solo se pinta.
 vi.mock("./acciones", () => ({
@@ -22,7 +22,8 @@ vi.mock("../acciones", () => ({
   fichaDeClave: vi.fn(async () => ({ ok: false, error: "no" })),
 }));
 
-const { SubirExcel } = await import("./SubirExcel");
+const { PasoListo, SubirExcel } = await import("./SubirExcel");
+const { DiscrepanciasResueltas } = await import("./DiscrepanciasResueltas");
 const { CotejoExcel } = await import("./CotejoExcel");
 const { FichaDeEmpresa } = await import("./FichaEmpresa");
 const nada = () => {};
@@ -299,5 +300,50 @@ describe("la ficha con su Excel", () => {
     expect(boton).not.toContain(' disabled=""');
     expect(html).not.toContain("Próximamente");
     expect(html).toContain("Discrepancias resueltas: 8");
+  });
+});
+
+describe("«Deshacer» del Excel, solo si cambió algo", () => {
+  const carga = (id: string, cambio: boolean) => ({
+    id,
+    archivo: `${id}.xlsx`,
+    estado: "aplicada",
+    version: 1,
+    cambio,
+  });
+  const listo = (cambio: boolean) =>
+    renderToStaticMarkup(
+      <PasoListo
+        r={resumenCargaDe(carga("i1", cambio))}
+        cambios={[]}
+        hoy="2026-06-15"
+        error={null}
+        ocupado={false}
+        alDeshacer={nada}
+        alTerminar={nada}
+      />,
+    );
+  const registro = (cambios: boolean[]) =>
+    renderToStaticMarkup(
+      <DiscrepanciasResueltas
+        abierto
+        numero="LP-1"
+        anio={2026}
+        cargas={cambios.map((c, i) => cargaDe(carga(`i${i}`, c)))}
+        empresaId="e1"
+        alCerrar={nada}
+        alCambiar={nada}
+      />,
+    );
+  it("al terminar", () => {
+    expect(listo(true)).toContain("Se puede deshacer.");
+    expect(listo(false)).toContain("El contrato ya estaba así.");
+    expect(listo(false)).not.toMatch(/>Deshacer</);
+  });
+  it("en el registro, la última que sí cambió algo", () => {
+    expect(registro([false])).not.toContain("Deshacer esta carga");
+    const html = registro([false, true]);
+    expect(html.split("Deshacer esta carga")).toHaveLength(2);
+    expect(html.indexOf("Deshacer esta carga")).toBeGreaterThan(html.indexOf("i1.xlsx"));
   });
 });

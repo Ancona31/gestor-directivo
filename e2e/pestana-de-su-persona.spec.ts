@@ -39,8 +39,12 @@ interface Hospital {
   marcas: string[];
 }
 
-async function hospital(cama: string, apellido: string): Promise<Hospital> {
+/** Con `zona`, el hospital nace con ella: con pacientes ya no se cambia (1392). */
+async function hospital(cama: string, apellido: string, zona?: string): Promise<Hospital> {
   const j = await sembrarJefatura();
+  if (zona)
+    psql(`update public.unidades set zona_horaria = '${zona}'
+           where id = (select unidad_id from public.servicios where id = '${j.servicioId}')`);
   const d = await dispositivoDe(j.servicioId, j.residente);
   const paciente = `Zenaida ${apellido} Ficticia`;
   const { data, error } = await d.schema("app").rpc("fn_ingresar_paciente", {
@@ -345,14 +349,9 @@ for (const ruta of ["/censo", "/pendientes"])
   test(`${ruta} abierta directo lleva la zona de su hospital, y la nueva si en otra pestaña entra alguien de otro`, async ({
     browser,
   }) => {
-    const [a, b] = [await hospital("977", "Muestrauno"), await hospital("302", "Muestrados")];
     const zonas = { a: "America/Tijuana", b: "America/Cancun" };
-    for (const [h, zona] of [
-      [a, zonas.a],
-      [b, zonas.b],
-    ] as const)
-      psql(`update public.unidades set zona_horaria = '${zona}'
-             where id = (select unidad_id from public.servicios where id = '${h.j.servicioId}')`);
+    const a = await hospital("977", "Muestrauno", zonas.a);
+    const b = await hospital("302", "Muestrados", zonas.b);
     const una = await telefono(browser);
     await entrarConEnlace(una, a.j, a.j.residente);
     // La que mande el navegador no cuenta.

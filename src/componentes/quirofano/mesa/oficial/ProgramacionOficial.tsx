@@ -211,12 +211,12 @@ export function ProgramacionOficial({
         </span>
       ) : null}
       <span className="po-accs">
-        {dia.versiones.length && f >= l.hoy ? (
+        {dia.versiones.length ? (
           <button
             type="button"
             className="po-otra"
-            onClick={() => guardar.abrirCompartir({ dia: f })}
-            aria-label="Compartir el enlace del día"
+            onClick={() => guardar.abrirCompartir({})}
+            aria-label="Compartir la programación"
             data-abrir-compartir=""
           >
             <Icono nombre="compartir" tamano={20} />
@@ -404,9 +404,7 @@ export function ProgramacionOficial({
       ) : null}
       {papel ? <HojaPapel key={`papel-${papel.n}`} pedido={papel} lectura={l} fecha={f} /> : null}
       {choque.tarjeta}
-      {compartir ? (
-        <HojaCompartir key={`enlace-${compartir.n}`} pedido={compartir} hoy={l.hoy} />
-      ) : null}
+      {compartir ? <HojaCompartir key={`enlace-${compartir.n}`} pedido={compartir} /> : null}
       {guardar.notificacion}
     </div>
   );

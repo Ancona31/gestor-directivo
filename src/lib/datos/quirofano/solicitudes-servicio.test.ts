@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
-import { buscarEnAnteriores, leerConcentrado } from "./solicitudes-servicio";
+import { buscarEnAnteriores, leerConcentrado, leerMedicosDeBase } from "./solicitudes-servicio";
 
 const rpc = vi.fn();
 const cliente = { schema: () => ({ rpc }) } as unknown as ClienteSupabase;
@@ -47,5 +47,41 @@ describe("las cerradas por tramos", () => {
     rpc.mockResolvedValue({ data: null, error: { code: "42501", message: "interno" } });
     await expect(leerConcentrado(cliente)).rejects.toThrow();
     await expect(buscarEnAnteriores(cliente, "abc", 3)).rejects.toThrow();
+  });
+});
+
+describe("los médicos de base del servicio", () => {
+  const conRespuesta = (r: unknown) => {
+    const consulta = { select: vi.fn(), eq: vi.fn(), order: vi.fn() };
+    consulta.select.mockReturnValue(consulta);
+    consulta.eq.mockReturnValue(consulta);
+    consulta.order.mockResolvedValue(r);
+    const from = vi.fn(() => consulta);
+    return { cliente: { from } as unknown as ClienteSupabase, consulta, from };
+  };
+
+  it("una sola lectura; la matrícula llega sola o en lista", async () => {
+    const p = { nombre_completo: "Dr. Ficticio", activo: true };
+    const { cliente, consulta, from } = conRespuesta({
+      data: [
+        { ...p, id: "a", medicos_base: { matricula: "71000001" } },
+        { ...p, id: "b", medicos_base: [{ matricula: "71000002" }] },
+        { ...p, id: "c", activo: false, medicos_base: null },
+      ],
+      error: null,
+    });
+    const r = await leerMedicosDeBase(cliente);
+    expect(from).toHaveBeenCalledTimes(1);
+    expect(consulta.eq).toHaveBeenCalledWith("tipo", "medico_base");
+    expect(r.map((m) => [m.id, m.matricula, m.activo])).toEqual([
+      ["a", "71000001", true],
+      ["b", "71000002", true],
+      ["c", null, false],
+    ]);
+  });
+
+  it("si la base falla, avisa", async () => {
+    const { cliente } = conRespuesta({ data: null, error: { code: "42501", message: "interno" } });
+    await expect(leerMedicosDeBase(cliente)).rejects.toThrow();
   });
 });
