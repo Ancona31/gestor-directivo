@@ -489,6 +489,112 @@ for (const { donde, viewport } of [
       await page.context().close();
     });
 
+// En el pase, el siguiente es otro pendiente del mismo paciente (26-dic).
+async function aSuPase(page: Page) {
+  await page.goto("/hoy/pase");
+  const enterado = page.getByRole("button", { name: "Enterado" });
+  if (await enterado.isVisible().catch(() => false)) await enterado.click();
+  const filas = page.locator("[data-tarjeta-pase][data-actual]:visible [data-renglon-pase]");
+  await esperarHidratacion(circulo(filas.first()));
+  return filas;
+}
+for (const { donde, viewport } of [
+  { donde: "teléfono", viewport: TELEFONO },
+  { donde: "escritorio", viewport: ESCRITORIO },
+])
+  for (const reducido of [false, true])
+    test(`pase, ${donde}${reducido ? ", con movimiento reducido" : ""}: el segundo toque en el mismo punto no completa otro del mismo paciente`, async ({
+      browser,
+    }) => {
+      const p = await piso({});
+      const d = await enApp(p.j.servicioId, p.j.residente);
+      const ids: string[] = [];
+      for (let i = 0; i < 6; i++)
+        ids.push(await pedir(d, p.estancia, { tipo: "otro", texto: `Avisar al familiar ${i}` }));
+      // Lo más reciente va primero.
+      ids.reverse();
+      const page = await comoPersona(browser, p, p.j.residente, viewport, reducido);
+      const filas = await aSuPase(page);
+      const tocar = (x: number, y: number) =>
+        viewport === TELEFONO ? page.touchscreen.tap(x, y) : page.mouse.click(x, y);
+      const centro = async () => {
+        const c = (await circulo(filas.first()).boundingBox())!;
+        return [c.x + c.width / 2, c.y + c.height / 2] as const;
+      };
+      const alturas = () =>
+        filas.evaluateAll((rs) => rs.map((r) => Math.round(r.getBoundingClientRect().top)).join());
+      const estados = () => ids.map(cadena).join();
+      for (const [i, ms] of [150, 300, 700].entries()) {
+        await expect(filas).toHaveCount(ids.length - i);
+        await page.waitForTimeout(500);
+        const antes = await alturas();
+        const [x, y] = await centro();
+        await tocar(x, y);
+        await page.waitForTimeout(ms);
+        await tocar(x, y);
+        await expect.poll(() => cadena(ids[i])).toBe("resuelto");
+        // Se ve hecho donde estaba, y nada se movió.
+        expect(await alturas(), `a ${ms} ms`).toBe(antes);
+        await expect(filas.first()).toHaveAttribute("data-quieto", "");
+        expect(
+          estados()
+            .split(",")
+            .filter((e) => e === "resuelto").length,
+        ).toBe(i + 1);
+      }
+      // Ni justo cuando la lista se asienta.
+      await expect(filas).toHaveCount(3);
+      await page.waitForTimeout(500);
+      const [x, y] = await centro();
+      await tocar(x, y);
+      await page.waitForFunction(
+        () =>
+          [
+            ...document.querySelectorAll("[data-tarjeta-pase][data-actual] [data-renglon-pase]"),
+          ].filter((r) => r.getClientRects().length).length < 3,
+        undefined,
+        { polling: "raf" },
+      );
+      await tocar(x, y);
+      await page.waitForTimeout(600);
+      expect(estados()).toBe("resuelto,resuelto,resuelto,resuelto,abierto,abierto");
+      // Dos seguidos en puntos distintos sí; «Deshacer» regresa el último a su lugar.
+      await tocar(...(await centro()));
+      const c = (await circulo(filas.nth(1)).boundingBox())!;
+      await tocar(c.x + c.width / 2, c.y + c.height / 2);
+      await expect.poll(() => cadena(ids[5])).toBe("resuelto");
+      expect(cadena(ids[4])).toBe("resuelto");
+      await expect(page.getByText("Sin pendientes abiertos").locator("visible=true")).toBeVisible();
+      await deshacer(page).last().click();
+      await expect.poll(() => cadena(ids[5])).toBe("resuelto,abierto");
+      await expect(filas).toHaveCount(1);
+      await expect(filas.first()).not.toHaveAttribute("data-quieto", "");
+      await expect(filas.first()).toContainText("Avisar al familiar 0");
+      await page.context().close();
+    });
+
+test("pase: lo que otra persona cierra también espera en su lugar, sin decir «Hecho»", async ({
+  browser,
+}) => {
+  const p = await piso({
+    uno: { tipo: "otro", texto: "Avisar al familiar" },
+    dos: { tipo: "otro", texto: "Hablar con trabajo social" },
+  });
+  const page = await comoPersona(browser, p, p.j.residente);
+  const filas = await aSuPase(page);
+  await expect(filas).toHaveCount(2);
+  const d = await enApp(p.j.servicioId, p.j.medicos[0]);
+  const r = await d.rpc("fn_resolver_pendiente", { p_pendiente: p.ids.dos } as never);
+  expect(r.error).toBeNull();
+  // Lo de otra persona llega al completar algo propio.
+  await circulo(filas.nth(1)).tap();
+  const suyo = filas.filter({ hasText: "Hablar con trabajo social" });
+  await expect(suyo).toHaveAttribute("data-quieto", "");
+  await expect(suyo).toContainText("Ya no está abierto");
+  await expect(filas).toHaveCount(0);
+  await page.context().close();
+});
+
 test("desde la tarjeta abierta: un segundo toque en «Completar» tampoco completa otro", async ({
   browser,
 }) => {

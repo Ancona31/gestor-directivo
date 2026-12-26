@@ -42,11 +42,11 @@ import {
 } from "@/lib/navegacion/bloques";
 import { ProveedorPiso, usePiso } from "../_piso/contexto";
 import { IngresosPorCompletar } from "../_piso/IngresosPorCompletar";
+import { useSeAsienta } from "../_piso/se-asienta";
 import { Carrusel, ListaPorTipo } from "./vista/Celular";
 import { DosPaneles } from "./vista/Ipad";
 import { Tablero } from "./vista/Escritorio";
 import { CabeceraGrupo, CuerpoGrupo } from "./vista/GrupoPendientes";
-import { useSeAsienta } from "./vista/se-asienta";
 import { DocumentosPendientes } from "./vista/DocumentosPendientes";
 import {
   ProveedorVista,

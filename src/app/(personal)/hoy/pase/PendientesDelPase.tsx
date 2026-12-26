@@ -6,7 +6,8 @@
  * tarjeta» y «Jefe, médico de base y residente deben poder completar pendientes desde el pase».
  *
  *  - El pendiente simple se completa con UN toque en su círculo (el mismo de Pendientes, p9): se ve
- *    palomeado y el aviso trae «Deshacer» y «Evidencia» (`piso.resolver`, las reglas de siempre).
+ *    palomeado y el aviso trae «Deshacer» y «Evidencia» (`piso.resolver`, las reglas de siempre). Lo
+ *    hecho espera un momento en su lugar, como en Pendientes: un segundo toque no completa otro.
  *  - Lo que se cumple con un trámite dice su verbo («Abrir», «Contestar», «Capturar», «Imprimir»…)
  *    y abre su hoja o su pantalla; al volver de un embudo, el pase sigue en la misma cama.
  *  - El clip agrega evidencia (cámara o galería) a cualquier pendiente.
@@ -17,7 +18,7 @@
  *  - «Hecho desde el último pase»: lo cerrado desde el pase anterior, con su resultado, para
  *    corroborarlo de un vistazo (la misma definición de la ficha, `desdeElUltimoPase`).
  */
-import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
+import { useRef, useState, useTransition, type ReactNode, type RefObject } from "react";
 import { useRouter } from "next/navigation";
 import { Boton, clases, EnlaceTransicion, FilaLista, Icono, Lista, Modal } from "@/componentes/ui";
 import type { PacienteDelCenso } from "@/lib/datos/censo";
@@ -41,10 +42,49 @@ import { RenglonGuardando } from "../../_piso/RenglonGuardando";
 import { lineaDelTiempo } from "../../_piso/CicloPendiente";
 import { contextoPendiente, usePiso } from "../../_piso/contexto";
 import { DetallePendiente } from "../../_piso/HistorialPendientes";
+import { useSeAsienta } from "../../_piso/se-asienta";
 import { useHistorialPase } from "./datos-historial";
 
 const ROTULO =
   "flex items-baseline justify-between gap-2 text-leyenda-2 font-bold tracking-[0.05em] text-texto-terciario uppercase";
+
+/** Un pendiente con su paciente, como estaban en la última lectura que lo trajo abierto. */
+interface Fila {
+  p: PacienteDelCenso;
+  x: PendienteAbierto;
+}
+
+/** Lo de la lectura en el orden en que ya estaba, y lo que dejó de venir (salvo si volvió: «Deshacer»). */
+function juntar(antes: readonly Fila[], p: PacienteDelCenso): Fila[] {
+  const original = (x: PendienteAbierto) => x.nacio_de ?? x.id;
+  const ahora = new Map(p.pendientes.map((x) => [x.id, x]));
+  const originales = new Set(p.pendientes.map(original));
+  return [
+    ...antes.flatMap((f) => {
+      const x = ahora.get(f.x.id);
+      if (x) return [{ p, x }];
+      return originales.has(original(f.x)) ? [] : [f];
+    }),
+    ...p.pendientes.filter((x) => !antes.some((f) => f.x.id === x.id)).map((x) => ({ p, x })),
+  ];
+}
+
+/** Los abiertos y, por un momento, lo recién hecho en el mismo lugar (`useSeAsienta`). */
+function useFilas(p: PacienteDelCenso, raiz: RefObject<HTMLElement | null>) {
+  const piso = usePiso();
+  const [conocidas, setConocidas] = useState(() => ({ p, filas: juntar([], p) }));
+  if (conocidas.p !== p) setConocidas({ p, filas: juntar(conocidas.filas, p) });
+  const abierto = (x: PendienteAbierto) => p.pendientes.includes(x) && !piso.oculto(x.id);
+  const { enSuLugar, props } = useSeAsienta(
+    raiz,
+    conocidas.filas.map(({ x }) => ({ id: x.id, estado: abierto(x) ? "abierto" : "cerrado" })),
+  );
+  const porId = new Map(conocidas.filas.map((f) => [f.x.id, f]));
+  const filas = ordenarPendientesDelPase(
+    conocidas.filas.map((f) => f.x).filter((x) => abierto(x) || enSuLugar.has(x.id)),
+  ).map((x) => ({ ...porId.get(x.id)!, quieto: !abierto(x) }));
+  return { filas, abiertos: filas.filter((f) => !f.quieto), props };
+}
 
 export function SeccionPendientes({
   p,
@@ -73,12 +113,12 @@ export function SeccionPendientes({
   hoy: string;
   zona: string | null;
 }) {
-  const piso = usePiso();
-  const abiertos = ordenarPendientesDelPase(p.pendientes.filter((x) => !piso.oculto(x.id)));
+  const raiz = useRef<HTMLDivElement>(null);
+  const { filas, abiertos, props: asentada } = useFilas(p, raiz);
   const guardandose = useEnCaminoDe(p);
   const [detalle, setDetalle] = useState<PendienteAbierto | null>(null);
   return (
-    <div data-bloque-pendientes="" className="flex flex-col">
+    <div ref={raiz} data-bloque-pendientes="" className="flex flex-col" {...asentada}>
       {conTitulo ? (
         <div className={clases(ROTULO, "mb-0.5")}>
           <span>Pendientes · {abiertos.length}</span>
@@ -92,7 +132,7 @@ export function SeccionPendientes({
           </button>
         </div>
       ) : null}
-      {abiertos.length === 0 && guardandose.length === 0 ? (
+      {filas.length === 0 && guardandose.length === 0 ? (
         <p
           data-sin-pendientes=""
           className="flex items-center gap-2.5 py-3 text-subencabezado text-texto-secundario"
@@ -102,11 +142,12 @@ export function SeccionPendientes({
         </p>
       ) : (
         <ul data-caja-pendientes="" aria-label={`Pendientes de ${p.paciente.nombre}`}>
-          {abiertos.map((x, i) => (
+          {filas.map(({ p: de, x, quieto }, i) => (
             <RenglonDelPase
               key={x.id}
-              p={p}
+              p={de}
               x={x}
+              quieto={quieto}
               primero={i === 0}
               actual={actual}
               alCorregir={alCorregir}
@@ -128,7 +169,7 @@ export function SeccionPendientes({
       {actual ? <HechoDesdeElPase p={p} ahora={ahora} hoy={hoy} zona={zona} /> : null}
       <HojaPendienteAbierto
         p={p}
-        x={detalle && abiertos.some((y) => y.id === detalle.id) ? detalle : null}
+        x={detalle && abiertos.some((f) => f.x.id === detalle.id) ? detalle : null}
         alCerrar={() => setDetalle(null)}
         alCorregir={alCorregir}
         alAbrirFicha={alAbrirFicha}
@@ -197,6 +238,7 @@ const CLASE_TRAMITE =
 function RenglonDelPase({
   p,
   x,
+  quieto,
   primero,
   actual,
   alCorregir,
@@ -205,37 +247,19 @@ function RenglonDelPase({
 }: {
   p: PacienteDelCenso;
   x: PendienteAbierto;
+  /** Ya no está abierto, pero sigue un momento en su lugar y del mismo alto, sin hacer nada al tocarlo. */
+  quieto: boolean;
   primero: boolean;
   actual: boolean;
   alCorregir: () => void;
   alDetalle: () => void;
   resaltar: boolean;
 }) {
+  const piso = usePiso();
   const r = useRenglon(p, x);
-  const [completando, setCompletando] = useState(false);
-  const temporizador = useRef<number | null>(null);
-  useEffect(
-    () => () => {
-      if (temporizador.current) window.clearTimeout(temporizador.current);
-    },
-    [],
-  );
   const foco = actual ? 0 : -1;
-  const completar = () => {
-    if (!r.directo) {
-      r.resolver();
-      return;
-    }
-    setCompletando(true);
-    const quieto = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    temporizador.current = window.setTimeout(
-      () => {
-        setCompletando(false);
-        r.completar();
-      },
-      quieto ? 0 : 280,
-    );
-  };
+  // Lo cerró quien mira; si no, lo cerró otra persona y aquí solo se sabe que ya no está.
+  const hecho = quieto && piso.oculto(x.id);
   const detalle = [
     x.prioritario ? "Prioritario" : null,
     lineaDelTiempo(x) ?? `Desde ${haceCuanto(x.nacio_en ?? x.creado_en)}`,
@@ -270,7 +294,8 @@ function RenglonDelPase({
     <li
       data-renglon-pase={x.id}
       data-en-vivo={resaltar ? "" : undefined}
-      data-completando={completando ? "" : undefined}
+      data-vigente={x.id}
+      data-quieto={quieto ? "" : undefined}
       className={clases(
         "relative grid min-h-[50px] grid-cols-[44px_minmax(0,1fr)_auto] items-center",
         !primero &&
@@ -281,20 +306,24 @@ function RenglonDelPase({
       {r.circulo ? (
         <button
           type="button"
-          data-completar=""
-          data-renglon-accion="resolver"
-          aria-label={`Marcar hecho: ${r.texto}`}
+          data-circulo=""
+          data-completar={quieto ? undefined : ""}
+          data-renglon-accion={quieto ? undefined : "resolver"}
+          aria-disabled={quieto || undefined}
+          aria-label={`${quieto ? (hecho ? "Hecho" : "Ya no está abierto") : "Marcar hecho"}: ${r.texto}`}
           tabIndex={foco}
-          onClick={completar}
+          onClick={quieto ? undefined : () => (r.directo ? r.completar() : r.resolver())}
           className="group/circ -ml-1.5 inline-flex size-11 items-center justify-center rounded-full"
         >
           <span
             className={clases(
               "inline-flex size-6 items-center justify-center rounded-full border-2 transition-[background-color,border-color,transform] duration-(--duracion-rapida) ease-resorte",
-              completando
+              hecho
                 ? "scale-110 border-verde bg-verde text-white"
                 : clases(
-                    "text-transparent group-hover/circ:border-verde group-active/circ:scale-90 group-active/circ:bg-verde-suave",
+                    "text-transparent",
+                    !quieto &&
+                      "group-hover/circ:border-verde group-active/circ:scale-90 group-active/circ:bg-verde-suave",
                     x.prioritario ? "border-rojo" : "border-borde-control",
                   ),
             )}
@@ -332,12 +361,10 @@ function RenglonDelPase({
       <button
         type="button"
         tabIndex={foco}
-        onClick={alDetalle}
+        onClick={quieto ? undefined : alDetalle}
+        aria-disabled={quieto || undefined}
         aria-label={`Ver detalle: ${r.texto}`}
-        className={clases(
-          "min-w-0 py-1.5 text-left transition-opacity",
-          completando && "opacity-45",
-        )}
+        className={clases("min-w-0 py-1.5 text-left transition-opacity", quieto && "opacity-45")}
       >
         <b className="block text-cuerpo leading-tight font-semibold text-pretty text-texto">
           {r.texto}
@@ -349,10 +376,10 @@ function RenglonDelPase({
             x.prioritario ? "text-rojo-texto" : "text-texto-secundario",
           )}
         >
-          {detalle}
+          {quieto ? (hecho ? "Hecho" : "Ya no está abierto") : detalle}
         </small>
       </button>
-      <span className="flex items-center gap-0.5 pl-1.5">
+      <span className={clases("flex items-center gap-0.5 pl-1.5", quieto && "invisible")}>
         {tramite}
         {!r.destino ? (
           <button

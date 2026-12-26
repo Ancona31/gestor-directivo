@@ -10,7 +10,6 @@ import {
   type MouseEvent,
   type RefObject,
 } from "react";
-import type { PedidoDeHoy } from "@/lib/dominio/pendientes-de-hoy";
 
 /**
  * Lo que un pendiente recién hecho se queda en su lugar, desde el último que se completó. Así un segundo toque en
@@ -25,13 +24,13 @@ const renglones = (raiz: HTMLElement | null) =>
 const VACIO: ReadonlySet<string> = new Set();
 
 /**
- * La lista de Pendientes no se mueve bajo el dedo: lo hecho espera un momento donde estaba y, al irse, lo que
+ * La lista de Pendientes y la del pase no se mueven bajo el dedo: lo hecho espera un momento donde estaba y, al irse, lo que
  * cambió de lugar no se puede tocar enseguida. El foco del teclado nunca se pierde: si se va el renglón o el botón
  * donde estaba (también porque lo cerró otra persona), pasa a ese renglón o al que sigue.
  */
 export function useSeAsienta(
   raiz: RefObject<HTMLElement | null>,
-  pedidos: readonly PedidoDeHoy[],
+  pedidos: readonly { id: string; estado: string }[],
 ): {
   enSuLugar: ReadonlySet<string>;
   /** Van en la raíz de la lista. */
