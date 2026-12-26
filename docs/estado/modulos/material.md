@@ -112,3 +112,5 @@ Palabras de Ángel, en `docs/especificacion/origen/material-de-osteosintesis.md`
   Límites: 1) activar o desactivar, quitar o reponer clave y quitar grupo no llevan clave: repetir tras perder la respuesta los vuelve a aplicar; 2) [leído] con otra cirugía por hacer, volver a cerrar tras anular cancela el pendiente que regresó aunque se haya repetido «Sí»; 3) [leído] mover de día un pedido en texto ya programado no dice por qué (función de Quirófano).
 - **PR 273 en `75c5ec11`: pasa**, con menores; REVISIÓN enviada al Project Manager y a Acceso. Pedido 53 terminado.
 - **Contratos** `21346d83`: cuerpo del PR en el scratchpad `pr2.md`. Se abre al terminar la comprobación del 257.
+- **PR 257 en `c7778cee4`: pasa**, con una menor; REVISIÓN enviada. Pedido 47 terminado.
+- **PR 279 abierto: contratos** (2 de 4, `21346d83`, migración 1357), sobre la rama del 266. Cuando el 266 se una: traer `develop` y cambiar la base del 279 a `develop`. REPORTE al Project Manager cuando esté en verde. Luego, catálogo y pedido, que piden número.
