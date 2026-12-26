@@ -452,7 +452,7 @@ begin
   return jsonb_build_object('pendiente_id', v.id, 'estado', v.estado, 'repetido', false);
 end $$;
 comment on function app.fn_responder_estudio_de_imagen(uuid, public.tipo_pendiente, boolean, uuid, public.estado_pendiente) is
-  'Sí aplica / No aplica de la imagen de la lesión o de control, con cambio de respuesta sin borrar fotos (1314).';
+  'guardado: recibe la fila y el estado que se vieron; si otra persona ya contestó, no guarda y lo dice (ya_cambio). Sí aplica / No aplica de la imagen de la lesión o de control, sin borrar fotos (1314).';
 revoke all on function app.fn_responder_estudio_de_imagen(uuid, public.tipo_pendiente, boolean, uuid, public.estado_pendiente) from public, anon;
 grant execute on function app.fn_responder_estudio_de_imagen(uuid, public.tipo_pendiente, boolean, uuid, public.estado_pendiente) to authenticated;
 
@@ -531,7 +531,7 @@ begin
   return jsonb_build_object('pendiente_id', v.id, 'estado', v.estado, 'repetido', false);
 end $$;
 comment on function app.fn_deshacer_respuesta_de_imagen(uuid) is
-  'Deshace Sí aplica / No aplica de una imagen del operado: vuelve justo a lo que había (1314).';
+  'guardado: solo actúa si su respuesta sigue siendo la última; si otra persona contestó después, no guarda y lo dice (ya_cambio). Deshace Sí aplica / No aplica de una imagen del operado: vuelve justo a lo que había (1314).';
 revoke all on function app.fn_deshacer_respuesta_de_imagen(uuid) from public, anon;
 grant execute on function app.fn_deshacer_respuesta_de_imagen(uuid) to authenticated;
 
