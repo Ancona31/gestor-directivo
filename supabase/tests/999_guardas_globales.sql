@@ -2064,7 +2064,7 @@ begin
     ('app.fn_mesa_liberar_oficial(date[])', '{authenticated}'),
     ('app.fn_mesa_version_oficial(date,integer)', '{authenticated}'),
     ('app.fn_mesa_poner_anestesiologo(date,uuid,turno_quirurgico,uuid,text,jsonb,uuid)', '{authenticated}'),
-    -- 1348 · Quirófano sin pisarse: cómo se compara un código.
+    -- 1362 · Quirófano sin pisarse: cómo se compara un código.
     ('app.codigo_visto(text,text)', '{}'),
     ('app.fn_mesa_papel_oficial(date[],integer,text)', '{authenticated}'),
     ('app.oficial_aviso(jsonb)', '{}'),

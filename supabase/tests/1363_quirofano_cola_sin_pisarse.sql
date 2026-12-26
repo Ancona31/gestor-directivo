@@ -1,4 +1,4 @@
--- 1349 · El orden a mano de «Por programar» sin pisarse, con dos hospitales (lib/quirofano_dos_personas.sql).
+-- 1363 · El orden a mano de «Por programar» sin pisarse, con dos hospitales (lib/quirofano_dos_personas.sql).
 begin;
 \ir lib/quirofano_dos_personas.sql
 

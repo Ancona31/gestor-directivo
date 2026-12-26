@@ -1,4 +1,5 @@
 import { Suspense, type ReactNode } from "react";
+import { CuidaPestana } from "../CuidaPestana";
 import { VigiladorSesion } from "./_acceso/VigiladorSesion";
 import { CuidaMemoria } from "./_piso/AlInstante";
 import { BarraSigue } from "./_piso/BarraSigue";
@@ -15,6 +16,10 @@ import { PastillaPase } from "./hoy/pase/PastillaPase";
 export default function LayoutPersonal({ children }: { children: ReactNode }) {
   return (
     <>
+      {/* La pestaña es de quien está: lo de otra persona no se queda. */}
+      <Suspense fallback={null}>
+        <CuidaPestana />
+      </Suspense>
       {children}
       <Suspense fallback={null}>
         <VigiladorSesion />

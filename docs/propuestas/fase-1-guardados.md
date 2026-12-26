@@ -108,7 +108,7 @@ La pantalla manda lo **nuevo** y lo **visto al abrir**, solo de los datos que to
 - **Listas** (servicios, columnas, destinos, días): la base saca qué se agregó y qué se quitó, y lo aplica a la lista de ahora. No chocan. **El orden** es un solo dato: si otro lo movió, choca.
 - **Alergias:** agregar suma. Quitar una o poner «sin alergias» siempre pide confirmar, y la confirmación lleva la lista que se vio; si cambió, se pregunta otra vez. La hoja abre con lo ya anotado. Crónicas, igual (Ángel, 25-dic).
 - **Elegir «Poner lo mío»** vuelve a guardar con lo que se acaba de enseñar como «visto». Si alguien cambió otra vez, se vuelve a decir.
-- **Deshacer** usa la misma regla: lo visto es lo que la persona dejó.
+- **Deshacer** usa la misma regla: lo visto es lo que la persona dejó. Regresa a lo que ese guardado reemplazó (no a lo que había al abrir), en su mismo lugar si es una lista con orden, y no se ofrece si ya estaba igual. Su prueba: deshacer sin nadie más deja todo como estaba, y deshacer después de «Poner lo mío» regresa lo de la otra persona.
 - **Mala señal:** cada guardado lleva una clave que nace en la pantalla. Si ya se recibió, la base regresa la misma respuesta. Las funciones que ya tienen clave conservan la suya.
 - **Egreso:** la base contesta quién lo egresó y a qué hora; lo escrito queda visible, solo lectura, con «Copiar».
 - **Varios pasos:** una sola función de la base por operación. Van a unirse: salida del operado, ¿requiere cirugía?, estado sin operarse, traslado, «Liberar y usar», completar ingreso, protocolo con material, días del médico, baja y reactivar, TSH y deshacer servicios de la sala.

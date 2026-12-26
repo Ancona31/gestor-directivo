@@ -1,4 +1,4 @@
--- 1347 · Cirujano, sangre y notas de la ficha sin pisarse, con dos hospitales. En A, Ana (jefa) y Beto (suplente)
+-- 1361 · Cirujano, sangre y notas de la ficha sin pisarse, con dos hospitales. En A, Ana (jefa) y Beto (suplente)
 -- cambian la misma cirugía; en B, Carla (jefa), la vecina, no ve ni toca nada, tampoco por el aviso de choque.
 -- 1. Interruptor apagado: como antes (los tres datos se reemplazan y la versión cuenta), con visto o sin él.
 -- 2. Encendido: datos distintos se guardan los dos; el mismo choca y dice qué hay, quién y cuándo, sin guardar nada.
@@ -6,7 +6,7 @@
 -- Ninguna prueba depende de la hora del día.
 begin;
 
-create function pg_temp.k(n text) returns uuid language sql immutable as $$ select md5('1347-' || n)::uuid $$;
+create function pg_temp.k(n text) returns uuid language sql immutable as $$ select md5('1361-' || n)::uuid $$;
 create function pg_temp.soy(n text) returns void language sql as $$
   select set_config('request.jwt.claim.sub', pg_temp.k(n)::text, true),
          set_config('request.jwt.claims', format('{"session_id": "%s"}', gen_random_uuid()), true) $$;
@@ -32,7 +32,7 @@ create function pg_temp.cambios(n text) returns integer language sql security de
   select count(*)::integer from auditoria.cambios b join public.cirugias c on c.id = b.registro_id
    where b.tabla = 'public.cirugias' and c.programacion_actual_id = pg_temp.t(n) $$;
 
-insert into public.unidades (id, nombre) values (pg_temp.k('ua'), 'Hospital A 1347'), (pg_temp.k('ub'), 'Hospital B 1347');
+insert into public.unidades (id, nombre) values (pg_temp.k('ua'), 'Hospital A 1361'), (pg_temp.k('ub'), 'Hospital B 1361');
 insert into public.servicios (id, unidad_id, nombre, clave) values
   (pg_temp.k('sa'), pg_temp.k('ua'), 'Ortopedia', 'q1345-a'), (pg_temp.k('sb'), pg_temp.k('ub'), 'Ortopedia', 'q1345-b');
 insert into public.configuracion_servicio (servicio_id, unidad_id) values
@@ -141,7 +141,8 @@ begin
   assert pg_temp.hay('pa') = 'Beto|-|Vieja', pg_temp.hay('pa');
 end $$;
 
--- 3. La clave: la respuesta se perdió y se repite: contesta lo mismo. Si otro cambió esas notas entretanto, choca (1478).
+-- 3. La clave: la respuesta se perdió y se repite. Si sigue lo que dejó, contesta lo mismo; si otra persona lo cambió,
+-- choca y dice quién: nunca «listo» sin haber guardado.
 do $$
 declare
   q constant text := format($q$select app.fn_ms_datos(%L, null, null, null, %%L, '{"notas": "Vieja"}', %L)$q$, pg_temp.t('pa'), pg_temp.k('clave'));
@@ -151,16 +152,50 @@ begin
   perform pg_temp.soy('ana');
   execute format(q, 'De Ana') into r;
   assert r ->> 'repetido' = 'false' and r ->> 'programacion_id' = pg_temp.t('pa')::text, r::text;
+  -- Otra persona cambia otro dato: repetir sigue bien.
+  perform pg_temp.soy('beto');
+  perform app.fn_ms_datos(pg_temp.t('pa'), null, null, '{"paquetes": 3, "tipo": "A+"}', null, '{"sangre": null}');
+  perform pg_temp.soy('ana');
   execute format(q, 'De Ana') into r;
   assert r ->> 'repetido' = 'true' and r ->> 'programacion_id' = pg_temp.t('pa')::text, r::text;
+  assert pg_temp.hay('pa') = 'Beto|3A+|De Ana', pg_temp.hay('pa');
   perform pg_temp.soy('beto');
-  perform app.fn_ms_datos(pg_temp.t('pa'), null, null, null, 'De Beto', '{"notas": "De Ana"}');
+  perform app.fn_ms_datos(pg_temp.t('pa'), null, null, null, 'De Beto', '{"notas": "De Ana", "sangre": {"paquetes": 3, "tipo": "A+"}}');
   perform pg_temp.soy('ana');
   f := pg_temp.falla(format(q, 'De Ana'));
-  assert f ->> 'codigo' = 'PT409' and f ->> 'detalle' like '%De Beto%', f::text;
+  assert f ->> 'codigo' = 'PT409' and f ->> 'pista' = 'dato_cambio'
+     and (f ->> 'detalle')::jsonb #>> '{datos,0,ahora}' = 'De Beto'
+     and (f ->> 'detalle')::jsonb #>> '{datos,0,por,nombre}' = 'Beto', 'repetida tras otro: ' || f::text;
   assert pg_temp.hay('pa') = 'Beto|-|De Beto', pg_temp.hay('pa');
   assert pg_temp.falla(format(q, 'Otra')) ->> 'pista' = 'clave_usada', 'la clave es de un solo guardado';
 end $$;
+
+-- 3b. Lo mismo apagado: sin cambios de nadie contesta que sí; si otra persona lo cambió, se rechaza como siempre.
+reset role;
+select app.proteger_guardados(pg_temp.k('sa'), 'quirofano', false);
+set local role authenticated;
+do $$
+declare
+  v integer := pg_temp.version('pa');
+  q constant text := format($q$select app.fn_ms_datos(%L, %s, null, null, 'De Ana', '{"notas": "De Beto"}', %L)$q$, pg_temp.t('pa'), v,
+                            pg_temp.k('apagado'));
+  r jsonb;
+begin
+  perform pg_temp.soy('ana');
+  execute q;
+  execute q into r;
+  assert r ->> 'repetido' = 'true' and pg_temp.hay('pa') = '-|-|De Ana', r::text || pg_temp.hay('pa');
+  perform pg_temp.soy('beto');
+  perform app.fn_ms_datos(pg_temp.t('pa'), pg_temp.version('pa'), null, null, 'De Beto', p_clave => pg_temp.k('apagado-beto'));
+  perform pg_temp.soy('ana');
+  assert pg_temp.falla(q) ->> 'pista' = 'conflicto_version', 'apagado: no dice listo';
+  assert pg_temp.hay('pa') = '-|-|De Beto', pg_temp.hay('pa');
+  perform pg_temp.soy('beto');
+  perform app.fn_ms_datos(pg_temp.t('pa'), null, pg_temp.k('p-beto'), null, 'De Beto');
+end $$;
+reset role;
+select app.proteger_guardados(pg_temp.k('sa'), 'quirofano', true);
+set local role authenticated;
 
 -- 4. La vecina: no la encuentra, el aviso no dice nada de A, y lo suyo sigue con su propio interruptor, apagado.
 do $$

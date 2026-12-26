@@ -1,7 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { colaAMano } from "./apoyo/cola-a-mano";
-import { cerrarTarjeta, entrarDosPersonas, tarjetaDeChoque } from "./apoyo/dos-personas";
+import { cerrarTarjeta, entrarDosPersonas, sinEnVivo, tarjetaDeChoque } from "./apoyo/dos-personas";
 import { chip, uuid, type Escenario } from "./apoyo/mi-servicio-bloques";
 import { esperarHidratacion } from "./apoyo/reposo";
 import { haySupabase, motivoSinSupabase, psql } from "./apoyo/supabase";
@@ -18,7 +18,6 @@ test.use({ actionTimeout: 15_000 });
 const SE_CORTO = "Se cortó la conexión. Revisa si ya quedó antes de repetirlo.";
 const deRosa = (e: Escenario, que: string) =>
   psql(`select ${que} from public.cirugias where id = '${uuid(e.cx.rosa)}'`);
-const sinEnVivo = (page: Page) => page.routeWebSocket(/\/realtime\//, () => undefined);
 const renglon = (page: Page, cual: "ahora" | "tuyo") =>
   tarjetaDeChoque(page).locator(`[data-choque-renglon=${cual}]`);
 const elegir = async (page: Page, nombre: string) => {
