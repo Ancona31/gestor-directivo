@@ -1,6 +1,6 @@
 # Relevo del Project Manager · 26-dic-2026, 17:20 UTC
 
-Lo que solo estaba en la conversación. El estado de cada pedido y los números de migración están en `TABLERO.md`; lo decidido, en `DECISIONES.md`. Próximo pedido libre: 2026-12-26-92.
+Lo que solo estaba en la conversación. El estado de cada pedido y los números de migración están en `TABLERO.md`; lo decidido, en `DECISIONES.md`. Próximo pedido libre: 2026-12-26-93.
 
 `1376_cama_y_egreso_seguros.sh`, de Piso, falla a ratos: folio repetido por ids al azar, y al cruzar un cambio de hora. Es la prueba, no la app; Piso la arregla en el 281. Si pone en rojo otro PR, es eso. La 1381 y la 1382 ya llegaron al ambiente de pruebas.
 

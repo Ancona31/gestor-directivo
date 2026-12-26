@@ -4,6 +4,7 @@ La más nueva arriba. Solo escribe el PM. Si una cambia, no se borra: se marca �
 
 | Fecha | Decisión | A qué afecta |
 |---|---|---|
+| 26-dic-2026 | «como la fecha de los labs y la vpo y vpa es obligatoria quiero que al llenarla se palomee dicho estudio»: en el protocolo, al solicitar cirugía | Quirófano |
 | 26-dic-2026 | «Hacer lector de PDF»: sencillo, dentro de la app, sin abrir otra pestaña; después del zoom en fotos y con maqueta antes | Acceso, Piso y Quirófano |
 | 26-dic-2026 | «Aprobar barra lateral»: los módulos se abren y cierran con un toque, recuerda cómo la dejó cada persona y el jefe ve siempre todos; se construye junto con una sola barra flotante fija para toda la app (https://claude.ai/artifact/TRVNaSHYADoahYwjStVBSz) | Todos los módulos |
 | 26-dic-2026 | «Acepto las recomendaciones de Quirófano»: en la colegiada, la burbuja de alergias va en la esquina; en Solicitudes del jefe, un selector «Médico de base» con todos los médicos; «Mis solicitudes» con los filtros y el orden del jefe, y «Actualizar» en cada estudio, también en las suspendidas. Estas dos últimas pasan antes por maqueta | Quirófano |
