@@ -135,7 +135,8 @@ declare
   update pg_temp.cotejo_excel r
      set sugerencia = jsonb_build_object('clave', s.clave, 'nombre_corto', coalesce(m.nombre_corto, x.nombre_corto),
                                          'descripcion', x.descripcion, 'parecido', s.p, 'digito', s.digito,
-                                         'empate', not s.digito and s.corresponde - v_casi <= greatest(s.propia, s.siguiente, 0))
+                                         'empate', not s.digito and s.corresponde - case when s.corresponde = 1 then 0 else v_casi end
+                                                                     <= greatest(s.propia, s.siguiente, 0))
     from (select o.*,
                  lead(case when o.sirve then o.corresponde end)
                    over (partition by o.fila order by o.sirve desc, o.corresponde desc, o.clave) as siguiente,

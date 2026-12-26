@@ -79,19 +79,29 @@ evidencia de que la cirugía hace falta.
    máximos por hospital en otra hoja.
 3. **Cotejo contra el catálogo nacional, por clave y por descripción** (palabras y medidas en
    común). Cajas con conteo:
-   - **Cuadran.**
+   - **Cuadran:** solo si se cumplen las tres (migración 1398):
+     1. El catálogo trae el 75 % de lo que dice el contrato, o el contrato trae el 90 % de lo que dice el
+        catálogo con todos sus números.
+     2. Todos los números del contrato están en el catálogo. «3.5mm» es «3.5 mm».
+     3. Ninguna otra clave del catálogo corresponde mejor, igual o casi igual (a 0.05 o menos, en una escala de
+        0 a 1). No compite una clave a la que le falte un número del contrato. Si el contrato copia palabra por
+        palabra lo que dice la clave, solo cuenta el empate exacto.
    - **La descripción es de otra pieza** (la clave existe, pero el texto es de otra): el caso de
-     «cobran una clave con otra descripción».
+     «cobran una clave con otra descripción». Aquí cae también **todo lo dudoso**: un número que no
+     coincide y los empates. Nunca se acepta solo.
    - **La clave no está en el catálogo** (error de dígito, o clave de una versión anterior).
    - **Precio fuera de lo esperado** (más de 3 veces o menos de un tercio del año anterior).
    - **Clave o grupo que ya trae otro proveedor.**
    Cada diferencia se ve lado a lado, **«El contrato dice» / «El catálogo dice»**, con lo que no
-   coincide marcado y, si aplica, «Esa descripción corresponde a la clave…». Acciones: «Homologar
+   coincide marcado y, si aplica, «Esa descripción corresponde a la clave…» o, si no hay una segura,
+   «También puede ser la clave…». Acciones: «Homologar
    con el catálogo» · «Es otra clave» (con sugerencia) · «Excepción» (con nota; queda quién y
    cuándo) · «Dejar fuera». En precio: solo excepción o dejar fuera.
    Las que **no están en el catálogo** se pueden dejar fuera juntas: un botón enseña cuáles son (y a
    qué clave se parecen), se confirma y queda «Deshacer» a la vista hasta aplicar. Lo demás se decide
    siempre una por una; nada se homologa en bloque.
+   Los porcentajes salieron de un solo contrato: con otro proveedor hay que volver a medir. Cambiar la
+   regla solo afecta los cotejos nuevos; lo aplicado queda como estaba.
 4. **Aplicar**, todo o nada, solo cuando no queda ninguna por decidir. Muestra el resumen, los
    **pedidos abiertos que cambian de proveedor** y qué sistemas quedaron completos o con piezas no
    contratadas. Se puede deshacer. Las decisiones quedan en «Discrepancias resueltas» del contrato,

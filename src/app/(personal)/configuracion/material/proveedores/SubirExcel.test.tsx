@@ -153,10 +153,10 @@ describe("subir su Excel", () => {
 });
 
 describe("cotejo", () => {
-  const pintar = (caja: Parameters<typeof CotejoExcel>[0]["caja"]) =>
+  const pintar = (caja: Parameters<typeof CotejoExcel>[0]["caja"], lista = elementos) =>
     renderToStaticMarkup(
       <CotejoExcel
-        elementos={elementos}
+        elementos={lista}
         caja={caja}
         actualizando={false}
         alElegirCaja={nada}
@@ -191,6 +191,15 @@ describe("cotejo", () => {
     expect(html).toContain("$300.00 con Ortomédica Ficticia");
     for (const t of ["Homologar con el catálogo", "Es otra clave", "Excepción", "Dejar fuera"])
       expect(html).toContain(t);
+  });
+
+  it("si dos claves empatan, no dice cuál es: la elige una persona", () => {
+    const empatados = elementos.map((e) =>
+      e.sugerencia ? { ...e, sugerencia: { ...e.sugerencia, empate: true } } : e,
+    );
+    const html = pintar("otra", empatados);
+    expect(html).toContain("También puede ser la clave");
+    expect(html).not.toContain("Esa descripción corresponde a la clave");
   });
 
   it("clave que no está: error de dígito; sin excepción", () => {

@@ -396,13 +396,14 @@ precio unitario de monto y de monto con IVA, salta títulos dentro de la tabla y
 totales. Si no reconoce clave o descripción, la jefatura señala hoja, fila y columnas.
 
 **Cotejo (en la base, determinista).** Fichas del texto (`app.fichas_material`): sin acentos,
-plural a singular, «3,5» → «3.5», sin palabras vacías. Tipos: `otra` (parecido < 0.75 o una medida
-con punto que el catálogo no trae, o sin descripción), `noesta` (aviso «parece error de un
+plural a singular, «3,5» → «3.5», sin palabras vacías. Tipos: `otra` (el texto no
+coincide, hay un número que el catálogo no trae u otra clave corresponde igual, casi igual o mejor;
+regla completa en la migración 1398), `noesta` (aviso «parece error de un
 dígito» si una clave del catálogo difiere en uno o en dos vecinos cambiados), `precio` (más de 3
 veces o menos de un tercio del contrato anterior más reciente del servicio), `grupo` y `clave`
 (ya los trae otro proveedor en esas fechas: «Pasarlo a este proveedor» / «Dejarlo donde está», con
-la misma exclusividad de la etapa 2) y `repetida`. Sugerencia: la clave cuya descripción se parece
-más (≥ 0.6), primero la de un dígito.
+la misma exclusividad de la etapa 2) y `repetida`. Sugerencia: la clave que mejor
+corresponde, primero la de un dígito; `empate` si no hay una segura.
 
 **Aplicar** vuelve a cotejar en la base, exige todo decidido (22023, hint `faltan_decisiones`) y
 es todo o nada: grupos y claves por `app.poner_grupos_contrato_material` (etapa 2), precio y lo
