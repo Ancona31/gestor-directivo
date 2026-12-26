@@ -12,7 +12,7 @@
  */
 import { esTipoSangre } from "@/lib/dominio/quirofano/sangre";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
-import { choqueDeError, type Choque, type Visto } from "@/lib/dominio/guardado";
+import type { Choque, Visto } from "@/lib/dominio/guardado";
 import { vistoValido, type DatosFicha } from "@/lib/dominio/quirofano/mi-servicio/datos-ficha";
 import type { Json } from "@/tipos/bd";
 import type { Turno } from "@/lib/dominio/quirofano/mesa/tipos";
@@ -56,8 +56,6 @@ export function falloMs(
   choque?: Choque;
 } {
   const f = fallo(error);
-  const choque = error && choqueDeError(error);
-  if (choque) return { ...f, choque };
   const propio = f.pista ? POR_PISTA[f.pista] : undefined;
   return propio ? { ...f, codigo: propio } : f;
 }

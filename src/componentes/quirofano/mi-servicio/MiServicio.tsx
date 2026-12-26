@@ -67,6 +67,8 @@ import {
   reprogramarMsAccion,
 } from "@/lib/servidor/quirofano/mi-servicio/acciones";
 import { useReleerPantalla } from "@/app/(personal)/_material/useReleerPantalla";
+import { textosDeCodigo, vistoSinCodigo } from "@/lib/dominio/quirofano/choque-codigo";
+import { useChoque } from "../useChoque";
 import { completarCodigoAccion } from "@/lib/servidor/quirofano/programar";
 import { adelantoDeMover, adelantoDeProgramar } from "@/lib/dominio/quirofano/mi-servicio/adelanto";
 import { cirugiasDeLectura } from "@/lib/datos/quirofano/mi-servicio/carga";
@@ -284,6 +286,7 @@ function MiServicioEscritorio({
   /** Lo que se mandó y no se supo si quedó. */
   const dudas = useRef(new Set<string>());
   const [confirmar, setConfirmar] = useState<Confirmar | null>(null);
+  const { guardar: guardarSinPisar, tarjeta: tarjetaDeChoque } = useChoque(carga.zona);
   const [pedirCodigo, setPedirCodigo] = useState<PedirCodigoMs | null>(null);
   const [cajon, setCajon] = useState(() => !!programarInicial && !tomada);
   const [reabrir, setReabrir] = useState(false);
@@ -361,12 +364,25 @@ function MiServicioEscritorio({
           ? { codigo: c.diagnosticoCie10, complemento: c.diagnosticoTexto ?? "" }
           : null,
       };
-      const guardar = () =>
-        completarCodigoAccion(cirugiaId, datos).catch(siFallaLaAccion(() => null));
-      // Si se pierde la respuesta, se repite: la base no cambia un código que ya está puesto.
-      const r = (await guardar()) ?? (await guardar());
+      const r = await guardarSinPisar({
+        envio: [cirugiaId, datos],
+        visto: vistoSinCodigo(datos),
+        lanzar: async (visto, clave) => {
+          const guardar = () =>
+            completarCodigoAccion(cirugiaId, { ...datos, visto, clave }).catch(
+              siFallaLaAccion(() => null),
+            );
+          // Si se pierde la respuesta, se repite con la misma clave: la base contesta lo mismo.
+          return (await guardar()) ?? (await guardar());
+        },
+        textos: (d) => textosDeCodigo(d, datos, item.paciente.nombre ?? item.paciente.iniciales),
+      });
       if (!r) return CORTE_AL_PONER_CODIGO;
       if (r.ok) return null;
+      if (r.choque) {
+        refrescar();
+        return "Quedó el código que ya tenía. Vuelve a programarla";
+      }
       if (vuelta || c.diagnosticoCie10 || !/diagn[oó]stico/i.test(r.mensaje)) return r.mensaje;
       const mas = await capturarCodigo(item, { operacion: false, diagnostico: true });
       if (!mas) return "Sin código";
@@ -1279,6 +1295,7 @@ function MiServicioEscritorio({
             },
           ]}
         />
+        {tarjetaDeChoque}
         {pedirCodigo ? (
           <HojaCodigo
             pedir={pedirCodigo}

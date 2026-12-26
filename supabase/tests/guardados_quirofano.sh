@@ -116,8 +116,10 @@ caso cola-orden "Ana sube la 3; Beto, que veía 1-2-3, sube la 2 y se pierde lo 
   "$(quedo "select array_agg(cirugia_id order by posicion) = array['${CX[2]}', '${CX[0]}', '${CX[1]}']::uuid[]
      from public.cola_orden where servicio_id = '$S' and anulado_en is null")"
 
-primero ana "app.fn_completar_codigo('$SIN_CODIGO', '47.01', 'Apéndice por laparoscopia')"
-beto "app.fn_completar_codigo('$SIN_CODIGO', '47.09', 'Apéndice abierta con lavado')" >/dev/null
+primero ana "app.fn_completar_codigo('$SIN_CODIGO', '47.01', 'Apéndice por laparoscopia', p_visto => '{\"operacion\":null}')"
+beto "app.fn_completar_codigo('$SIN_CODIGO', '47.09', 'Apéndice abierta con lavado', p_visto => '{\"operacion\":null}')" >"$TMP/beto"
+caso codigo-avisa "a Beto se le dice que guardó y quedó el código de Ana" \
+  "$([[ "$(<"$TMP/beto")" == "RECHAZO PT409"* ]] && echo t || echo f)"
 caso codigo-primero "Beto pisa el código que Ana ya puso" \
   "$(quedo "select procedimiento_planeado_cie9 = '47.01' and procedimiento_planeado_texto = 'Apéndice por laparoscopia'
      from public.cirugias where id = '$SIN_CODIGO'")"
@@ -183,8 +185,8 @@ caso cerrar-fecha-primero "Beto pisa el motivo de la fecha que Ana ya cerró" \
   "$(quedo "select array_agg(motivo) = array['Fumigación'] from public.sala_excepciones where sala_id = '$SALA' and fecha = '$F' and anulada_en is null")"
 
 echo "Mesa y programación oficial"
-primero ana "app.fn_mesa_poner_anestesiologo('$D', '$SALA', 'matutino', null, 'Dra. Ficticia Uno')"
-beto "app.fn_mesa_poner_anestesiologo('$D', '$SALA', 'matutino', null, 'Dr. Ficticio Dos')" >/dev/null
+primero ana "app.fn_mesa_poner_anestesiologo('$D', '$SALA', 'matutino', null, 'Dra. Ficticia Uno', '{\"filas\":{}}')"
+beto "app.fn_mesa_poner_anestesiologo('$D', '$SALA', 'matutino', null, 'Dr. Ficticio Dos', '{\"nombre\":null}')" >/dev/null
 caso anestesiologo "los dos ponen anestesiólogo al turno: queda el segundo" \
   "$(quedo "select array_agg(nombre) = array['Dra. Ficticia Uno'] from public.mesa_anestesiologos where unidad_id = '$U' and anulado_en is null")"
 
@@ -197,8 +199,8 @@ insert into public.programaciones_quirofano (id, unidad_id, servicio_id, servici
   select '$P', '$U', '$S', '$URO', '$SALA', '$D', 'matutino', ('$D'::date + time '08:00') at time zone z, ('$D'::date + time '09:00') at time zone z,
     '$OTRO', 'propuesta', 1, 'apartado' from app.zona_horaria_unidad('$U') z;
 SQL
-primero ana "app.fn_mesa_poner_procedencia('$P', 'Cama 218')"
-beto "app.fn_mesa_poner_procedencia('$P', 'Externo')" >/dev/null
+primero ana "app.fn_mesa_poner_procedencia('$P', 'Cama 218', '{\"procedencia\":null}')"
+beto "app.fn_mesa_poner_procedencia('$P', 'Externo', '{\"procedencia\":null}')" >/dev/null
 caso procedencia "los dos ponen la procedencia: queda la segunda" \
   "$(quedo "select procedencia = 'Cama 218' from public.cirugias_otros_servicios where id = '$OTRO'")"
 
@@ -206,8 +208,8 @@ requisitos() { quedo "select $2 from public.mesa_cirugia_datos where ref_tipo = 
 primero ana "app.fn_mesa_requisitos('cirugia', '${CX[0]}', '{\"donadores\":2}')"
 beto "app.fn_mesa_requisitos('cirugia', '${CX[0]}', '{\"duracion_min\":70}')" >/dev/null
 caso requisitos-distintos "Ana pone donadores y Beto el tiempo: se pierde uno" "$(requisitos "${CX[0]}" "donadores = 2 and duracion_min = 70")"
-primero ana "app.fn_mesa_requisitos('cirugia', '${CX[1]}', '{\"donadores\":2}')"
-beto "app.fn_mesa_requisitos('cirugia', '${CX[1]}', '{\"donadores\":1}')" >/dev/null
+primero ana "app.fn_mesa_requisitos('cirugia', '${CX[1]}', '{\"donadores\":2}', p_visto => '{\"donadores\":0}')"
+beto "app.fn_mesa_requisitos('cirugia', '${CX[1]}', '{\"donadores\":1}', p_visto => '{\"donadores\":0}')" >/dev/null
 caso donadores "los dos ponen donadores: queda el segundo" "$(requisitos "${CX[1]}" "donadores = 2")"
 
 echo "Servicios del hospital"

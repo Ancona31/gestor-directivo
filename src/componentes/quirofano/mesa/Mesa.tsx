@@ -1189,6 +1189,7 @@ function Hojas({
               item={i}
               falta={faltaCodigoDe(i) ?? { operacion: true, diagnostico: false }}
               textoBoton="Guardar"
+              zona={m.zona}
               alCancelar={alCerrar}
               alListo={() => {
                 m.refrescar();

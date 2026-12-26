@@ -10,9 +10,11 @@ import {
   type FaltaCodigo,
 } from "@/lib/dominio/quirofano/codigo-al-programar";
 import type { ItemCola } from "@/lib/dominio/quirofano/mesa/tipos";
+import { textosDeCodigo, vistoSinCodigo } from "@/lib/dominio/quirofano/choque-codigo";
 import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
 import { completarCodigoAccion } from "@/lib/servidor/quirofano/mesa/mesa";
 import { PedirCodigo } from "../PedirCodigo";
+import { useChoque } from "../useChoque";
 import "../quirofano.css";
 
 /** Lo que le falta a una cirugía de la cola para apartarse (null: nada). */
@@ -33,28 +35,38 @@ export function CapturaCodigo({
   item: i,
   falta,
   textoBoton = "Guardar y apartar",
+  zona,
   alListo,
   alCancelar,
 }: {
   item: ItemCola;
   falta: FaltaCodigo;
   textoBoton?: string;
+  /** Para la hora de «quién y cuándo». */
+  zona?: string | null;
   alListo(): void;
   alCancelar(): void;
 }) {
   const [codigos, setCodigos] = useState<CapturaCodigos>(CAPTURA_VACIA);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { guardar: guardarSinPisar, tarjeta } = useChoque(zona);
   const faltaTexto = faltaParaProgramar(falta, codigos);
   const guardar = async () => {
     setGuardando(true);
     setError(null);
-    const r = await completarCodigoAccion({
-      ref: i.ref,
-      ...codigosParaProgramar(falta, codigos),
-    }).catch(fallaDeAccionCallada);
+    const datos = codigosParaProgramar(falta, codigos);
+    const r = await guardarSinPisar({
+      envio: [i.ref, datos],
+      visto: vistoSinCodigo(datos),
+      lanzar: (visto, clave) =>
+        completarCodigoAccion({ ref: i.ref, ...datos, visto, clave }).catch(fallaDeAccionCallada),
+      textos: (d) => textosDeCodigo(d, datos, i.paciente?.nombre ?? i.paciente?.iniciales),
+    });
     setGuardando(false);
     if (!r) return setError("No se pudo. Vuelve a intentarlo.");
+    // Otra persona ya lo puso y se dejó: lo escrito sigue aquí.
+    if (!r.ok && r.choque) return;
     if (!r.ok) return setError(r.mensaje);
     alListo();
   };
@@ -94,6 +106,7 @@ export function CapturaCodigo({
           {textoBoton}
         </Boton>
       </div>
+      {tarjeta}
     </div>
   );
 }

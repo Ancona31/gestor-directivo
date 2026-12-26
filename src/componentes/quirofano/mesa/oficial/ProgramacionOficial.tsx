@@ -24,6 +24,11 @@ import {
   type LecturaOficial,
 } from "@/lib/dominio/quirofano/mesa/oficial";
 import { sumarDias } from "@/lib/dominio/quirofano/dia";
+import { congelar } from "@/lib/dominio/guardado";
+import {
+  textosDeAnestesiologo,
+  textosDeProcedencia,
+} from "@/lib/dominio/quirofano/mesa/choque-oficial";
 import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
 import {
   ponerAnestesiologoAccion,
@@ -39,6 +44,7 @@ import {
 } from "./Detalles";
 import { HojaPapel } from "./HojaPapel";
 import { HojasEnPantalla } from "./HojasEnPantalla";
+import { useChoque } from "../../useChoque";
 import { useLiberar } from "./usarLiberar";
 import "./oficial.css";
 
@@ -95,6 +101,7 @@ export function ProgramacionOficial({
   }, [l.yaEsHora, l.ahora, l.zona, refrescar]);
 
   const guardar = useLiberar(refrescar);
+  const choque = useChoque(l.zona);
   const { ocupado, papel, abrirPapel, avisar, correr } = guardar;
   const irA = (fecha: string) => {
     setDetalle(null);
@@ -116,13 +123,21 @@ export function ProgramacionOficial({
   };
   async function ponerNombre(d: DestinoAnestesiologo, nombre: string) {
     const listo = await correr(() =>
-      ponerAnestesiologoAccion({
-        fecha: d.fecha,
-        salaId: d.salaId,
-        turno: d.turno,
-        programacionId: d.fila?.programacionId ?? null,
-        nombre,
-      }).catch(fallaDeAccionCallada),
+      choque.guardar({
+        envio: [d.fecha, d.salaId, d.turno, d.fila?.programacionId, nombre],
+        visto: d.visto,
+        lanzar: (visto, clave) =>
+          ponerAnestesiologoAccion({
+            fecha: d.fecha,
+            salaId: d.salaId,
+            turno: d.turno,
+            programacionId: d.fila?.programacionId ?? null,
+            nombre,
+            visto,
+            clave,
+          }).catch(fallaDeAccionCallada),
+        textos: (c) => textosDeAnestesiologo(c, nombre, d.actual, d.fila?.paciente ?? d.sala),
+      }),
     );
     if (!listo) return;
     setDetalle(null);
@@ -141,6 +156,13 @@ export function ProgramacionOficial({
         fila,
         actual: fila ? fila.anestesiologo : (g.filas[0]?.anestesiologo ?? null),
         cirugias: g.filas.length,
+        visto: congelar(
+          fila
+            ? { nombre: fila.anestesiologo }
+            : {
+                filas: Object.fromEntries(g.filas.map((x) => [x.programacionId, x.anestesiologo])),
+              },
+        ),
       },
     });
 
@@ -332,10 +354,18 @@ export function ProgramacionOficial({
               ? null
               : (procedencia) =>
                   void correr(() =>
-                    ponerProcedenciaAccion({
-                      programacionId: ficha.programacionId,
-                      procedencia,
-                    }).catch(fallaDeAccionCallada),
+                    choque.guardar({
+                      envio: [ficha.programacionId, procedencia],
+                      visto: congelar({ procedencia: ficha.procedencia }),
+                      lanzar: (visto, clave) =>
+                        ponerProcedenciaAccion({
+                          programacionId: ficha.programacionId,
+                          procedencia,
+                          visto,
+                          clave,
+                        }).catch(fallaDeAccionCallada),
+                      textos: (c) => textosDeProcedencia(c, procedencia, ficha.paciente),
+                    }),
                   )
           }
           alCerrar={() => setDetalle(null)}
@@ -351,6 +381,7 @@ export function ProgramacionOficial({
         />
       ) : null}
       {papel ? <HojaPapel key={`papel-${papel.n}`} pedido={papel} lectura={l} fecha={f} /> : null}
+      {choque.tarjeta}
       {guardar.notificacion}
     </div>
   );

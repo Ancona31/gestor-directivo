@@ -1901,6 +1901,7 @@ export function MiServicioTelefono({
             }
             falta={pideCodigo.falta}
             textoBoton="Guardar y seguir"
+            zona={lectura?.zona ?? carga.zona}
             alCancelar={() => setPideCodigo(null)}
             alListo={() => {
               const x = pideCodigo;

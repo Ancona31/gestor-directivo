@@ -9,6 +9,9 @@
  * con `codigo` «ocupado», «no_cabe» o «confirmar_forzar» cuando la base lo dice (la pantalla
  * pide confirmar y vuelve a llamar con `forzar`).
  */
+import type { Json } from "@/tipos/bd";
+import type { Visto } from "@/lib/dominio/guardado";
+import { codigosVistosValidos, type CodigosVistos } from "@/lib/dominio/quirofano/choque-codigo";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import type {
   Aceptacion,
@@ -408,9 +411,18 @@ export async function completarCodigo(
     ref: RefCirugia;
     operacion?: { codigo: string; complemento: string };
     diagnostico?: { codigo: string; complemento: string };
+    /** Cómo estaba al abrir lo que se manda (1461). */
+    visto?: Visto<CodigosVistos>;
+    clave?: string;
   },
 ): Promise<ResultadoMesa> {
-  if (!esRef(d?.ref) || d.ref.tipo === "pendiente") return DATOS;
+  if (
+    !esRef(d?.ref) ||
+    d.ref.tipo === "pendiente" ||
+    (d.visto !== undefined && !codigosVistosValidos(d.visto)) ||
+    (d.clave !== undefined && !esId(d.clave))
+  )
+    return DATOS;
   const texto = (x: { codigo: string; complemento: string } | undefined) =>
     !x ||
     (typeof x.codigo === "string" &&
@@ -425,6 +437,8 @@ export async function completarCodigo(
     p_procedimiento_texto: d.operacion?.complemento,
     p_diagnostico_cie10: d.diagnostico?.codigo,
     p_diagnostico_texto: d.diagnostico?.complemento,
+    p_visto: d.visto as Json | undefined,
+    p_clave: d.clave,
   });
   if (error) return fallo(error);
   return { ok: true, avisos: [] };

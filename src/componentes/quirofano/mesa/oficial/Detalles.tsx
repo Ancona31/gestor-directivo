@@ -1,5 +1,7 @@
 "use client";
 
+import type { VistoAnestesiologo } from "@/lib/datos/quirofano/mesa/oficial";
+import type { Visto } from "@/lib/dominio/guardado";
 import { useState } from "react";
 import { Boton, Hoja, Icono } from "@/componentes/ui";
 import {
@@ -25,6 +27,8 @@ export interface DestinoAnestesiologo {
   fila: FilaOficial | null;
   actual: string | null;
   cirugias: number;
+  /** Lo que se veía al abrir. */
+  visto: Visto<VistoAnestesiologo>;
 }
 
 const sinAcentos = (s: string) =>

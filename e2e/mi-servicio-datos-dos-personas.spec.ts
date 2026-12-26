@@ -1,24 +1,8 @@
-import { randomBytes } from "node:crypto";
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import {
-  capturar,
-  chip,
-  clienteJefe,
-  entrarJefe,
-  sembrarMiServicio,
-  uuid,
-  type Escenario,
-} from "./apoyo/mi-servicio-bloques";
+import { entrarDosPersonas, tarjetaDeChoque, TAMANOS } from "./apoyo/dos-personas";
+import { capturar, chip, clienteJefe, uuid, type Escenario } from "./apoyo/mi-servicio-bloques";
 import { esperarHidratacion } from "./apoyo/reposo";
-import {
-  clienteDePruebas,
-  haySupabase,
-  idDe,
-  ipDePrueba,
-  motivoSinSupabase,
-  nombrarSuplenteHoy,
-  psql,
-} from "./apoyo/supabase";
+import { haySupabase, motivoSinSupabase, psql } from "./apoyo/supabase";
 
 /**
  * Cirujano, sangre y notas de la misma cirugía entre dos personas (1460): la jefa y su suplente, cada quien en su
@@ -31,32 +15,6 @@ import {
 test.skip(!haySupabase, motivoSinSupabase);
 test.setTimeout(240_000);
 test.use({ actionTimeout: 15_000 });
-
-const TAMANOS = [
-  ["computadora", { width: 1440, height: 900 }],
-  ["teléfono", { width: 390, height: 844 }],
-] as const;
-
-async function cuentaDelSuplente(e: Escenario) {
-  const id = uuid(await idDe(e.servicioId, e.j.medicos[0]));
-  const correo = `suplente-${randomBytes(4).toString("hex")}@ejemplo.test`;
-  const contrasena = `Prueba-${randomBytes(6).toString("hex")}`;
-  const { data, error } = await clienteDePruebas().auth.admin.createUser({
-    email: correo,
-    password: contrasena,
-    email_confirm: true,
-  });
-  if (error || !data.user) throw new Error(`cuenta del suplente: ${error?.message}`);
-  psql(
-    `update public.personal set auth_user_id = '${uuid(data.user.id)}', requiere_segundo_factor = false where id = '${id}'`,
-  );
-  nombrarSuplenteHoy(id);
-  return { ...e.j, correo, contrasena };
-}
-
-const proteger = (e: Escenario, activo: boolean) =>
-  psql(`select app.proteger_guardados(id, 'quirofano', ${activo}) from public.servicios
-         where unidad_id = '${e.unidadId}'`);
 
 const hay = (e: Escenario) =>
   psql(`select concat_ws('|', coalesce(p.nombre_completo, '-'), coalesce(c.sangre_paquetes || c.sangre_tipo, '-'),
@@ -94,35 +52,17 @@ async function abrirDatos(page: Page, e: Escenario) {
   };
 }
 type Datos = Awaited<ReturnType<typeof abrirDatos>>;
-const tarjeta = (d: Datos) =>
-  d.page
-    .getByRole("dialog")
-    .filter({ has: d.page.getByRole("button", { name: /^Dejar / }) })
-    .last();
+const tarjeta = (d: Datos) => tarjetaDeChoque(d.page);
 const listo = (d: Datos) =>
   expect(d.datos).toHaveAttribute("data-ms-datos", "", { timeout: 20_000 });
 
 for (const [nombre, viewport] of TAMANOS) {
   const dosPersonas = async (browser: Browser, activo: boolean) => {
-    const e = await sembrarMiServicio();
-    proteger(e, activo);
-    const cuentas = [e.j, await cuentaDelSuplente(e)];
-    const paginas: Page[] = [];
-    for (const j of cuentas) {
-      const ctx = await browser.newContext({
-        viewport,
-        hasTouch: viewport.width < 700,
-        extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
-      });
-      ctx.setDefaultTimeout(15_000);
-      const page = await ctx.newPage();
-      await entrarJefe(page, j);
-      paginas.push(page);
-    }
+    const { e, paginas, cerrar } = await entrarDosPersonas(browser, viewport, activo);
     return {
       e,
       abrir: () => Promise.all(paginas.map((p) => abrirDatos(p, e))) as Promise<[Datos, Datos]>,
-      cerrar: () => Promise.all(paginas.map((p) => p.context().close())),
+      cerrar,
     };
   };
 

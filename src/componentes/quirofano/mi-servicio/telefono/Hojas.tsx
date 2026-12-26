@@ -664,6 +664,7 @@ function CuerpoFicha({
       {c.estadoChip === "programada" ? null : material}
       {suya ? (
         <CodigoFichaMs
+          zona={zona}
           cirugia={c}
           puede={lectura.puedeProgramar && c.estadoChip === "programada"}
           alGuardar={acciones.alGuardar}

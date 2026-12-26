@@ -91,14 +91,17 @@ export function FaltaIngresarMs({
 export function CodigoFichaMs({
   cirugia: c,
   puede,
+  zona,
   alGuardar,
 }: {
   cirugia: CirugiaMs;
   puede: boolean;
+  zona: string;
   alGuardar: () => void;
 }) {
   const [abierto, setAbierto] = useState(false);
-  if (!c.sinCodigo) return null;
+  // Abierto se queda aunque otra persona lo ponga mientras tanto: se perdería lo escrito.
+  if (!c.sinCodigo && !abierto) return null;
   if (abierto)
     return (
       <div className="qx" data-ms-poner-codigo="">
@@ -114,6 +117,7 @@ export function CodigoFichaMs({
             diagnostico: c.diagnostico?.texto ?? "",
             diagnosticoCie10: c.diagnostico?.codigo ?? "",
           }}
+          zona={zona}
           alCerrar={() => setAbierto(false)}
           alHecho={alGuardar}
         />

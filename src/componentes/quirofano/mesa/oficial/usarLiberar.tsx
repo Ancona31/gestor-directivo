@@ -34,6 +34,11 @@ export function useLiberar(alCambiar: () => void) {
       alCambiar();
       return true;
     }
+    if (r?.choque) {
+      // Se dejó lo que puso la otra persona: la tarjeta ya lo dijo.
+      alCambiar();
+      return false;
+    }
     avisar(r?.mensaje ?? noSabemosSi(), true);
     if (r?.codigo === "conflicto" || r?.codigo === "no_existe" || r?.codigo === "regla")
       alCambiar();

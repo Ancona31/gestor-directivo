@@ -10,10 +10,12 @@ import {
   type CapturaCodigos,
   type FaltaCodigo,
 } from "@/lib/dominio/quirofano/codigo-al-programar";
+import { textosDeCodigo, vistoSinCodigo } from "@/lib/dominio/quirofano/choque-codigo";
 import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
 import { completarCodigoAccion, type CirugiaSinCodigo } from "@/lib/servidor/quirofano/programar";
 import { CodigoYTexto } from "./CodigoYTexto";
 import { PedirCodigo } from "./PedirCodigo";
+import { useChoque } from "./useChoque";
 import "./quirofano.css";
 
 /**
@@ -52,8 +54,11 @@ export function BotonSinCodigo({ lista }: { lista: readonly CirugiaSinCodigo[] }
   );
 }
 
-export function ListaSinCodigo({ lista }: { lista: readonly CirugiaSinCodigo[] }) {
-  const [abierta, setAbierta] = useState<string | null>(null);
+export function ListaSinCodigo({ lista: hay }: { lista: readonly CirugiaSinCodigo[] }) {
+  const [abierta, setAbierta] = useState<CirugiaSinCodigo | null>(null);
+  // La que se está completando no se quita aunque otra persona le ponga el código: se perdería lo escrito.
+  const lista =
+    abierta && !hay.some((c) => c.cirugiaId === abierta.cirugiaId) ? [abierta, ...hay] : hay;
   if (!lista.length)
     return (
       <p className="mx-1 text-subencabezado text-texto-secundario" role="status">
@@ -63,7 +68,7 @@ export function ListaSinCodigo({ lista }: { lista: readonly CirugiaSinCodigo[] }
   return (
     <div className="qx flex flex-col gap-3 pb-2" data-lista-sin-codigo="">
       {lista.map((c) =>
-        abierta === c.cirugiaId ? (
+        abierta?.cirugiaId === c.cirugiaId ? (
           <CompletarCodigo key={c.cirugiaId} cirugia={c} alCerrar={() => setAbierta(null)} />
         ) : (
           <div className="qx-grp" key={c.cirugiaId}>
@@ -77,7 +82,7 @@ export function ListaSinCodigo({ lista }: { lista: readonly CirugiaSinCodigo[] }
                   <CodigoYTexto codigo={c.procedimientoCie9} texto={c.procedimiento} />
                 </small>
               </span>
-              <Boton variante="tintado" tamano="compacto" onClick={() => setAbierta(c.cirugiaId)}>
+              <Boton variante="tintado" tamano="compacto" onClick={() => setAbierta(c)}>
                 Completar
               </Boton>
             </div>
@@ -91,36 +96,55 @@ export function ListaSinCodigo({ lista }: { lista: readonly CirugiaSinCodigo[] }
 /** Una sola cirugía: lo que le falte (operación o diagnóstico). También la usa la ficha de «Mi servicio». */
 export function CompletarCodigo({
   cirugia: c,
+  zona,
   alCerrar,
   alHecho,
 }: {
   cirugia: CirugiaSinCodigo;
+  /** Para la hora de «quién y cuándo». */
+  zona?: string;
   alCerrar: () => void;
   /** Tras guardar (por omisión, refresca la ruta). */
   alHecho?: () => void;
 }) {
   const router = useRouter();
   const [, iniciar] = useTransition();
-  const falta: FaltaCodigo = {
+  // Lo que faltaba al abrir: si otra persona lo pone mientras tanto, se dice al guardar.
+  const [falta] = useState<FaltaCodigo>({
     operacion: !c.procedimientoCie9,
     diagnostico: !c.diagnosticoCie10,
-  };
+  });
+  const { guardar: guardarSinPisar, tarjeta } = useChoque(zona);
+  const [cambio, setCambio] = useState(false);
   const [codigos, setCodigos] = useState<CapturaCodigos>(CAPTURA_VACIA);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const faltaTexto = faltaParaProgramar(falta, codigos);
+  const refrescar = () => {
+    if (alHecho) alHecho();
+    else iniciar(() => router.refresh());
+  };
+  const cancelar = () => {
+    alCerrar();
+    if (cambio) refrescar();
+  };
   const guardar = async () => {
     setGuardando(true);
     setError(null);
-    const r = await completarCodigoAccion(c.cirugiaId, codigosParaProgramar(falta, codigos)).catch(
-      fallaDeAccionCallada,
-    );
+    const datos = codigosParaProgramar(falta, codigos);
+    const r = await guardarSinPisar({
+      envio: [c.cirugiaId, datos],
+      visto: vistoSinCodigo(datos),
+      lanzar: (visto, clave) =>
+        completarCodigoAccion(c.cirugiaId, { ...datos, visto, clave }).catch(fallaDeAccionCallada),
+      textos: (d) => textosDeCodigo(d, datos, c.paciente),
+    });
     setGuardando(false);
     if (!r) return setError("No se pudo. Vuelve a intentarlo.");
+    if (!r.ok && r.choque) return setCambio(true);
     if (!r.ok) return setError(r.mensaje);
     alCerrar();
-    if (alHecho) alHecho();
-    else iniciar(() => router.refresh());
+    refrescar();
   };
   return (
     <div className="flex flex-col gap-2" data-completar-codigo={c.cirugiaId}>
@@ -146,13 +170,14 @@ export function CompletarCodigo({
         </p>
       ) : null}
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-        <Boton variante="gris" onClick={alCerrar}>
+        <Boton variante="gris" onClick={cancelar}>
           Cancelar
         </Boton>
         <Boton disabled={!!faltaTexto || guardando} onClick={guardar} data-guardar-codigo="">
           Guardar
         </Boton>
       </div>
+      {tarjeta}
     </div>
   );
 }

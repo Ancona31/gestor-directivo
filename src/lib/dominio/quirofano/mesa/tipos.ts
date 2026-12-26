@@ -5,6 +5,7 @@
  *
  * Minutos: desde las 00:00 del día quirúrgico (`fecha`); ≥ 1440 es del día siguiente (nocturno).
  */
+import type { Choque } from "@/lib/dominio/guardado";
 
 export type Turno = "matutino" | "vespertino" | "nocturno";
 export type Jornada = "entre_semana" | "acumulada";
@@ -408,4 +409,11 @@ export type CodigoMesa =
 
 export type ResultadoMesa<T = object> =
   | ({ ok: true; avisos: string[] } & T)
-  | { ok: false; mensaje: string; codigo: CodigoMesa | null; pista?: string | null };
+  | {
+      ok: false;
+      mensaje: string;
+      codigo: CodigoMesa | null;
+      pista?: string | null;
+      /** Otra persona ya cambió ese dato: qué hay, quién y cuándo. */
+      choque?: Choque | null;
+    };
