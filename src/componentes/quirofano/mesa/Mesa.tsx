@@ -42,6 +42,7 @@ import type { LecturaCirugias } from "@/lib/dominio/quirofano/mesa/cirugias";
 import { noSabemosSi } from "@/lib/dominio/quirofano/mesa/textos";
 import type { LecturaOficial } from "@/lib/dominio/quirofano/mesa/oficial";
 import { permisosMesa } from "@/lib/dominio/quirofano/mesa/permisos";
+import { textoDeFalta } from "@/lib/dominio/quirofano/texto-falta";
 import { crearClaves } from "./claves";
 import { CapturaCodigo, faltaCodigoDe } from "./CapturaCodigo";
 import { ChipServicio } from "./ChipServicio";
@@ -1294,7 +1295,7 @@ function HojaDetalle({
             <>
               <dt>Protocolo</dt>
               <dd className="mesa-dd-no">
-                Incompleto: falta {i.protocolo.falta.join(", ")}. No se puede apartar hasta
+                Incompleto: {textoDeFalta(i.protocolo.falta, "sigue")}. No se puede apartar hasta
                 completarlo.
               </dd>
             </>

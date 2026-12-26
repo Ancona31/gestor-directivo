@@ -1,7 +1,8 @@
 import { createElement } from "react";
 import { NextResponse, type NextRequest } from "next/server";
+import { AvisoDelDia } from "@/app/(publico)/dia/[token]/AvisoDelDia";
 import { DiaPublicado } from "@/app/(publico)/dia/[token]/DiaPublicado";
-import { CABECERAS_SIN_RASTRO } from "@/lib/acceso/canje";
+import { CABECERAS_DIA_PUBLICO, CABECERAS_SIN_RASTRO } from "@/lib/acceso/canje";
 import {
   esRobotDeVistaPrevia,
   type ProgramacionDelDia,
@@ -10,14 +11,21 @@ import { ipDelCliente } from "@/lib/servidor/origen";
 import { programacionDelDiaDelEnlace } from "@/lib/servidor/quirofano/programacion-publica";
 
 /** El mismo dibujo de la pantalla, ya hecho, para pintarlo antes de que cargue su programa. */
-async function dibujar(programacion: ProgramacionDelDia): Promise<string | undefined> {
-  if (programacion.estado !== "publicada") return undefined;
+async function dibujar(programacion: ProgramacionDelDia): Promise<string> {
   const { renderToStaticMarkup } = await import("react-dom/server");
-  return renderToStaticMarkup(createElement(DiaPublicado, { datos: programacion, elegido: null }));
+  return renderToStaticMarkup(
+    programacion.estado === "publicada"
+      ? createElement(DiaPublicado, { datos: programacion, elegido: null })
+      : createElement(AvisoDelDia, { estado: programacion.estado }),
+  );
 }
 
+/** Mismas cabeceras que la página, también al fallar. */
 export const responder = (cuerpo: object, status = 200) =>
-  NextResponse.json(cuerpo, { status, headers: CABECERAS_SIN_RASTRO });
+  NextResponse.json(cuerpo, {
+    status,
+    headers: { ...CABECERAS_SIN_RASTRO, ...CABECERAS_DIA_PUBLICO },
+  });
 export const esRobot = (peticion: NextRequest) =>
   esRobotDeVistaPrevia(peticion.headers.get("user-agent"));
 

@@ -227,3 +227,9 @@ export const CABECERAS_SIN_RASTRO: Readonly<Record<string, string>> = {
   Expires: "0",
   "X-Robots-Tag": "noindex, nofollow",
 };
+
+/** Las que además lleva todo lo del enlace del día (/dia): la página y lo que ella pide. */
+export const CABECERAS_DIA_PUBLICO: Readonly<Record<string, string>> = {
+  "Content-Security-Policy": "frame-ancestors 'none'",
+  "X-Frame-Options": "DENY",
+};

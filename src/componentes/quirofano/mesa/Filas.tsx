@@ -10,6 +10,7 @@ import { ChipServicio } from "./ChipServicio";
 import { useMesa } from "./contexto";
 import { diaCortoTitulo, duracionTexto, jornadaDeFecha, momentoCorto, pacienteCorto } from "./util";
 import { AYUDA_TIEMPO_SALA, ETIQUETA_TIEMPO_SALA } from "@/lib/dominio/quirofano/tiempo-sala";
+import { textoDeFalta } from "@/lib/dominio/quirofano/texto-falta";
 
 /**
  * Una cirugía de la cola en un panel: tocarla la toma para ponerla en un «+» resaltado (si puede
@@ -60,7 +61,7 @@ export function FilaCola({
         {listo ? (
           <span>Subida {momentoCorto(i.subidaEn, m.zona)}</span>
         ) : (
-          <span data-falta>Falta: {i.protocolo.falta.join(", ") || "protocolo"}</span>
+          <span data-falta>{textoDeFalta(i.protocolo.falta, "lista", "protocolo")}</span>
         )}
       </span>
     </>

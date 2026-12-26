@@ -85,6 +85,9 @@ export function RequisitosCirugia({
 
   const lista = requisitosDe(cirugia, p);
   const falta = textoFaltaParaApartar(p);
+  const porQueNo = falta?.startsWith("Falta")
+    ? `Para apartar ${falta.replace(/^F/, "f")}`
+    : `Todavía no se puede apartar: ${falta}`;
   const puedeProtocolo = !!edicion?.protocolo && p.editable;
   const puedeDonadores = !!edicion?.donadores;
 
@@ -153,7 +156,7 @@ export function RequisitosCirugia({
       aria-live="polite"
     >
       <Icono nombre={p.completo ? "exito" : "atencion"} tamano={16} grosor={2.2} />
-      <span>{p.completo ? "Lista para apartar" : `Para apartar ${falta?.replace(/^F/, "f")}`}</span>
+      <span>{p.completo ? "Lista para apartar" : porQueNo}</span>
     </p>
   );
 

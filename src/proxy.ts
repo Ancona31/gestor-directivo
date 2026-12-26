@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import {
+  CABECERAS_DIA_PUBLICO,
   CABECERAS_SIN_RASTRO,
   destinoDePortada,
   destinoTrasCanje,
@@ -80,10 +81,9 @@ export async function proxy(request: NextRequest) {
     for (const [nombre, valor] of Object.entries(CABECERAS_SIN_RASTRO))
       respuesta.headers.set(nombre, valor);
   // La del día solo se abre como página, nunca dentro de otra.
-  if (esRutaDiaPublico(request.nextUrl.pathname)) {
-    respuesta.headers.set("Content-Security-Policy", "frame-ancestors 'none'");
-    respuesta.headers.set("X-Frame-Options", "DENY");
-  }
+  if (esRutaDiaPublico(request.nextUrl.pathname))
+    for (const [nombre, valor] of Object.entries(CABECERAS_DIA_PUBLICO))
+      respuesta.headers.set(nombre, valor);
   return respuesta;
 }
 

@@ -23,6 +23,7 @@ import { useMesaOpcional } from "./contexto";
 import { BotonTurnoCompleto, PasoDuracion } from "./TiempoDeSala";
 import { RanuraRequisitos } from "./RanuraRequisitos";
 import { textoMarca } from "@/lib/dominio/quirofano/mi-servicio/fechas";
+import { textoDeFalta } from "@/lib/dominio/quirofano/texto-falta";
 import {
   claveTurno,
   duracionTexto,
@@ -96,7 +97,7 @@ export function FichaCirugia({ cirugia: c, lectura, alCerrar }: PropsFichaCirugi
   if (!c.protocolo.completo)
     avisos.push({
       titulo: "Ya no está lista",
-      texto: `Falta ${c.protocolo.falta.join(", ") || "completar el protocolo"}`,
+      texto: textoDeFalta(c.protocolo.falta),
     });
   if (c.protocolo.material === "sin_confirmar")
     avisos.push({
