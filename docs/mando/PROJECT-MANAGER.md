@@ -38,6 +38,7 @@ Si manda una captura, no viaja en tu mensaje: describe la pantalla, el tamaño y
 - Los números de las migraciones: los apartas en el tablero antes de repartir.
 - Regresar un trabajo incompleto.
 - Unir un PR a `develop` cuando se cumple todo: pedido completo, pruebas automáticas en verde, revisión sin fallas graves, metas de rendimiento cumplidas en lo que tocó (`PLAN.md`) y, si cambia lo que se ve, maqueta aprobada. Ángel ya lo autorizó (`docs/decisiones/2026-11-28-censo.md`, E-04). `main` siempre necesita su sí.
+- Al unir, escribe tú el mensaje del commit (`-f commit_message=…`): si arrastra un `[skip ci]` de los commits, GitHub no corre las pruebas ni instala las migraciones, y la app queda publicada sin su base. Pasó con el PR 262. Después de unir, comprueba que las dos arrancaron.
 
 Lo que sube a Ángel está en `METODO.md`. Si dudas entre preguntar o decidir y se puede deshacer, decide y cuéntalo.
 
