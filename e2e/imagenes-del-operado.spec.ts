@@ -406,8 +406,14 @@ test("«Deshacer» regresa justo a lo que había y la sección plegada nombra la
   await plegar.click();
   await expect(plegar).toContainText("Faltan las fotos de la lesión y de control");
   // Se lee completo (baja de renglón), también en el teléfono más angosto, y así todo lo plegado.
-  for (const width of [320, 390, 1440]) {
+  // La tarjeta se reacomoda en columnas un cuadro después de cambiar de ancho: se mide ya acomodada.
+  for (const [width, columnas] of [
+    [320, "1"],
+    [390, "1"],
+    [1440, "3"],
+  ] as const) {
     await page.setViewportSize({ width, height: 900 });
+    await expect(f.locator("[data-reticula-tarjeta]")).toHaveAttribute("data-columnas", columnas);
     await expect(plegar).toHaveAttribute("aria-expanded", "false");
     await expect(plegar).toBeVisible();
     expect(await recortados(f), `a ${width} px`).toEqual([]);
