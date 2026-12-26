@@ -25,9 +25,9 @@ import { origenPublico } from "@/lib/servidor/origen";
 import { resumenDePersona } from "@/lib/servidor/persona-pestana";
 import { estadoCuenta, pasoDeCuenta } from "@/lib/datos/sesion";
 import {
+  cerrarSesionAnterior,
   claveDeIntento,
   registrarIntento,
-  revocarSesion,
 } from "@/lib/servidor/privilegiado/acceso";
 import {
   crearInstalacionCuenta,
@@ -103,8 +103,7 @@ export async function entrarComoJefe(
     return { error: ERROR_GENERICO, correo };
   }
   // Solo si era del mismo servicio y unidad que la cuenta (app.revocar_sesion, 0801).
-  if (anterior && entrada.user)
-    await revocarSesion(anterior.id, entrada.user.id).catch(() => undefined);
+  if (anterior && entrada.user) await cerrarSesionAnterior(anterior.id, entrada.user.id);
 
   // De quién es la pestaña desde ya: la pantalla que sigue llega con esta misma respuesta.
   (await cookies()).set(

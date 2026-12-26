@@ -192,7 +192,7 @@ export async function leerSinComoSale(
       .is("invalidada_en", null),
     cliente
       .from("salidas_operado")
-      .select("cirugia_id")
+      .select("cirugia_id, estancia_id")
       .in(
         "cirugia_id",
         conEstancia.map((c) => c.cirugia_id),
@@ -200,10 +200,11 @@ export async function leerSinComoSale(
   ]);
   if (vivas.error || salidas.error) return new Set();
   const viva = new Set((vivas.data ?? []).map((x) => x.id));
-  const conSalida = new Set((salidas.data ?? []).map((x) => x.cirugia_id));
+  // Solo la de ese internamiento, como `fn_como_sale`: la de un ingreso retirado no cuenta.
+  const conSalida = new Set((salidas.data ?? []).map((x) => `${x.cirugia_id} ${x.estancia_id}`));
   return new Set(
     conEstancia
-      .filter((c) => viva.has(c.estancia_id) && !conSalida.has(c.cirugia_id))
+      .filter((c) => viva.has(c.estancia_id) && !conSalida.has(`${c.cirugia_id} ${c.estancia_id}`))
       .map((c) => c.cirugia_id),
   );
 }
