@@ -44,6 +44,7 @@ import {
   type TipoPendiente,
 } from "@/lib/dominio/censo";
 import { capturarBateriaAccion } from "./acciones-adjuntos";
+import { deshacerBateriaAccion } from "./acciones";
 import { usePiso } from "./contexto";
 import { abrirCamara, abrirGaleria } from "./FotoDePendiente";
 import { ErrorDeLectura } from "./HistorialPendientes";
@@ -518,7 +519,7 @@ export function CapturarLabs({
           return;
         }
       }
-      terminar(aviso);
+      terminar(aviso, r.valor.bateriaId);
     } catch {
       setError(
         `No hubo respuesta del servidor. Lo capturado sigue aquí; intenta de nuevo. (ref.: laboratorios · ${clave.slice(0, 8)})`,
@@ -540,8 +541,18 @@ export function CapturarLabs({
       pendiente: null,
       labsAbiertos: [],
     }),
+    bateriaId = guardada,
   ) {
     piso.avisar({
+      accion: bateriaId
+        ? piso.conDeshacer({
+            nombre: "Deshacer la captura",
+            accion: deshacerBateriaAccion,
+            args: () => [bateriaId],
+            mensaje: "Los números que capturaste ya no cuentan",
+            pendienteId: pendiente?.id,
+          })
+        : undefined,
       titulo: aviso.titulo,
       mensaje: aviso.mensaje,
       icono: "matraz",

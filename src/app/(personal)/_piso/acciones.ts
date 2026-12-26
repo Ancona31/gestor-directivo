@@ -12,6 +12,9 @@ import {
   corregirDiagnostico,
   crearPendiente,
   leerServiciosInterconsulta,
+  deshacerAsignacion,
+  deshacerBateria,
+  deshacerFoto,
   deshacerPendiente,
   ErrorCenso,
   fallaCenso,
@@ -171,9 +174,40 @@ export async function completarIngresoAccion(
   return conCaptura((c) => completarDatoDelIngreso(c, estanciaId, r), false);
 }
 
-export async function deshacerPendienteAccion(pendienteId: string): Promise<Resultado> {
+export async function deshacerPendienteAccion(
+  pendienteId: string,
+  clave?: string,
+): Promise<Resultado> {
   return conCaptura(async (c) => {
-    await deshacerPendiente(c, pendienteId);
+    await deshacerPendiente(c, pendienteId, clave);
+    return undefined;
+  });
+}
+
+/** «Deshacer» de asignar: `quedo`, a quien se le asignó (null: a quien lo tome) (1411). */
+export async function deshacerAsignacionAccion(
+  pendienteId: string,
+  quedo: string | null,
+  clave?: string,
+): Promise<Resultado> {
+  return conCaptura(async (c) => {
+    await deshacerAsignacion(c, pendienteId, quedo, clave);
+    return undefined;
+  });
+}
+
+/** «Deshacer» de la foto que se acaba de guardar en un pendiente (1411). */
+export async function deshacerFotoAccion(archivoId: string): Promise<Resultado> {
+  return conCaptura(async (c) => {
+    await deshacerFoto(c, archivoId);
+    return undefined;
+  });
+}
+
+/** «Deshacer» de la captura de laboratorios que se acaba de guardar (1411). */
+export async function deshacerBateriaAccion(bateriaId: string): Promise<Resultado> {
+  return conCaptura(async (c) => {
+    await deshacerBateria(c, bateriaId);
     return undefined;
   });
 }

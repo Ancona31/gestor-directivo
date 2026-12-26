@@ -11,8 +11,8 @@ import { CabeceraGrupo, CuerpoGrupo } from "./GrupoPendientes";
  * las demás; con todo plegado queda una lista compacta. Las camas completas se ven discretas en
  * verde. Con una búsqueda, todo se ve desplegado.
  *
- * Teclado (con la leyenda arriba): ↑/↓ se mueve entre renglones, Espacio completa, Intro abre, F
- * agrega evidencia, / busca y Esc suelta.
+ * Teclado (con la leyenda arriba): ↑/↓ se mueve entre renglones, Espacio hace lo del círculo, Intro
+ * abre o cierra la tarjeta, F toma una foto, / busca y Esc suelta.
  */
 export function Tablero({
   grupos,
@@ -96,18 +96,25 @@ export function Tablero({
         marcar(xs[n], true);
         return;
       }
-      if (!actual || (t && t.tagName === "BUTTON") || (t && t.tagName === "A")) return;
-      const tocar = (sel: string) => actual.querySelector<HTMLElement>(sel)?.click();
+      // Con el foco en un botón, Espacio e Intro son suyos.
+      const enBoton = t?.tagName === "BUTTON" || t?.tagName === "A";
+      if (!actual || (enBoton && (e.key === " " || e.key === "Enter"))) return;
+      const tocar = (...sels: string[]) => {
+        const el = sels.map((s) => actual.querySelector<HTMLElement>(s)).find(Boolean);
+        el?.click();
+        return !!el;
+      };
       if (e.key === " ") {
         e.preventDefault();
-        tocar("[data-completar]");
+        tocar("[data-circulo]");
       } else if (e.key === "Enter") {
         e.preventDefault();
-        if (actual.querySelector("[data-accion-hoy]")) tocar("[data-accion-hoy]");
-        else tocar("[data-completar]");
+        tocar("[data-abrir-pendiente]", "[data-accion-hoy]");
       } else if (e.key === "f" || e.key === "F") {
         e.preventDefault();
-        tocar("[data-foto]");
+        // «Foto» vive en la tarjeta abierta: se abre y se toca.
+        if (!tocar("[data-foto]") && tocar("[data-abrir-pendiente]"))
+          requestAnimationFrame(() => tocar("[data-foto]"));
       }
     };
     document.addEventListener("keydown", alTeclear);

@@ -897,15 +897,46 @@ export async function resolverPendiente(
 /**
  * "Deshacer" tras resolver con un toque (0070): abre uno nuevo igual, encadenado al que se cerró
  * (lo cerrado no se reabre), y cancela el "¿ya se tomaron?" que haya abierto ese cierre. Solo
- * quien lo cerró y dentro de 10 minutos. Repetirlo devuelve el mismo.
+ * quien lo cerró y dentro de 10 minutos. Repetirlo devuelve el mismo; si otra persona ya lo volvió a
+ * cerrar, lo dice y no lo reabre (1411). `clave`: la del toque, para reintentar sin deshacer de más.
  */
 export async function deshacerPendiente(
   cliente: ClienteSupabase,
   pendienteId: string,
-): Promise<{ pendiente: Pendiente; cancelado: Pendiente | null }> {
-  return (await llamar(cliente, "fn_deshacer_pendiente", {
-    p_pendiente: pendienteId,
-  })) as unknown as { pendiente: Pendiente; cancelado: Pendiente | null };
+  clave?: string,
+): Promise<void> {
+  await llamar(
+    cliente,
+    "fn_deshacer_pendiente",
+    sinVacios({ p_pendiente: pendienteId, p_clave: clave }),
+  );
+}
+
+/** «Deshacer» de asignar (1411): regresa a quien lo tenía, si nadie lo cambió después de `quedo`. */
+export async function deshacerAsignacion(
+  cliente: ClienteSupabase,
+  pendienteId: string,
+  quedo: string | null,
+  clave?: string,
+): Promise<void> {
+  await llamar(
+    cliente,
+    "fn_deshacer_asignacion",
+    sinVacios({ p_pendiente: pendienteId, p_quedo: quedo ?? undefined, p_clave: clave }),
+  );
+}
+
+/** «Deshacer» de una foto recién guardada en un pendiente (1411): se anula, no se borra. */
+export async function deshacerFoto(cliente: ClienteSupabase, archivoId: string): Promise<void> {
+  await llamar(cliente, "fn_deshacer_foto", { p_archivo: archivoId });
+}
+
+/**
+ * «Deshacer» de una captura de laboratorios (1411): anula sus números y su hoja, y lo que cerró vuelve a
+ * quedar pendiente. Solo quien la capturó y dentro de 10 minutos.
+ */
+export async function deshacerBateria(cliente: ClienteSupabase, bateriaId: string): Promise<void> {
+  await llamar(cliente, "fn_deshacer_bateria", { p_bateria: bateriaId });
 }
 
 /**

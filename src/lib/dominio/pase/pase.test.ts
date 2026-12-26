@@ -192,65 +192,30 @@ describe("pendientes de la tarjeta", () => {
       },
     });
     const recabarRx = { ...recabarLabs, tipo: "rx_torax" as const };
-    expect(accionDeRenglon(pedir, "residente", "e").etiqueta).toBe("Imprimir");
-    expect(accionDeRenglon(recabarLabs, "residente", "e").etiqueta).toBe("Capturar");
-    expect(accionDeRenglon(recabarRx, "residente", "e").etiqueta).toBe("Recabar");
-    expect(accionDeRenglon(pendiente({ id: "c", tipo: "otro" }), "residente", "e").etiqueta).toBe(
-      "Hecho",
+    expect(accionDeRenglon(pedir, "e").etiqueta).toBe("Imprimir");
+    expect(accionDeRenglon(recabarLabs, "e").etiqueta).toBe("Capturar");
+    expect(accionDeRenglon(recabarRx, "e").etiqueta).toBe("Recabar");
+    expect(accionDeRenglon(pendiente({ id: "c", tipo: "otro" }), "e").etiqueta).toBe("Hecho");
+    expect(accionDeRenglon(pendiente({ id: "d", tipo: "preguntar_alergias" }), "e").etiqueta).toBe(
+      "Contestar",
     );
-    expect(
-      accionDeRenglon(pendiente({ id: "d", tipo: "preguntar_alergias" }), "residente", "e")
-        .etiqueta,
-    ).toBe("Contestar");
-    // Fuera del pase, el médico de base y el jefe asignan primero (completar es secundario).
-    expect(accionDeRenglon(pedir, "medico_base", "e")).toEqual({
-      etiqueta: "Asignar",
-      como: "asignar",
-    });
-    expect(accionDeRenglon(pedir, "jefe", "e").como).toBe("asignar");
-    // El material abre su panel, a quien sea; el de antes, ya solicitado, se recaba como siempre.
+    // El material abre su panel; el de antes, ya solicitado, se recaba como siempre.
     const material = pendiente({ id: "m", tipo: "material_osteosintesis" });
-    for (const rol of ["jefe", "medico_base", "residente"] as const)
-      expect(accionDeRenglon(material, rol, "e"), rol).toEqual({
-        etiqueta: "Elegir",
-        como: "resolver",
-      });
+    expect(accionDeRenglon(material, "e")).toEqual({ etiqueta: "Elegir", como: "resolver" });
     const llego = { ...material, solicitud: { ...recabarRx.solicitud! } };
-    expect(accionDeRenglon(llego, "residente", "e").etiqueta).toBe("Ya llegó");
-    for (const rol of ["jefe", "medico_base", "residente"] as const)
-      expect(accionDeRenglon(llego, rol, "e", { enPase: true }).etiqueta, rol).toBe("Ya llegó");
-    // La valoración en espera de su hilo no se imprime: se ve qué falta. Asignar sigue igual.
+    expect(accionDeRenglon(llego, "e").etiqueta).toBe("Ya llegó");
+    // La valoración en espera de su hilo no se imprime: se ve qué falta.
     const enEspera = pendiente({ id: "v", tipo: "vpo", hilo: { fase: "espera" } as NodoHilo });
-    expect(accionDeRenglon(enEspera, "residente", "e")).toEqual({
+    expect(accionDeRenglon(enEspera, "e")).toEqual({
       etiqueta: "Ver",
       como: "resolver",
     });
-    expect(accionDeRenglon(enEspera, "jefe", "e", { enPase: true }).etiqueta).toBe("Ver");
-    expect(accionDeRenglon(enEspera, "jefe", "e").como).toBe("asignar");
-    // Los de embudo van a su pantalla para todos.
-    expect(
-      accionDeRenglon(pendiente({ id: "f", tipo: "programar_cirugia" }), "jefe", "e9"),
-    ).toEqual({
+    // Los de embudo van a su pantalla.
+    expect(accionDeRenglon(pendiente({ id: "f", tipo: "programar_cirugia" }), "e9")).toEqual({
       etiqueta: "Abrir",
       como: "embudo",
       ruta: "/censo/e9/programar",
     });
-  });
-
-  it("en el pase completan el jefe, el médico de base y el residente (p16, 1000)", () => {
-    const simple = pendiente({ id: "s", tipo: "otro" });
-    for (const rol of ["jefe", "medico_base", "residente"] as const)
-      expect(accionDeRenglon(simple, rol, "e", { enPase: true })).toMatchObject({
-        etiqueta: "Hecho",
-        como: "resolver",
-      });
-    expect(
-      accionDeRenglon(pendiente({ id: "p", tipo: "preguntar_alergias" }), "jefe", "e", {
-        enPase: true,
-      }).etiqueta,
-    ).toBe("Contestar");
-    // Fuera del pase no cambia: el jefe sigue asignando desde Pendientes.
-    expect(accionDeRenglon(simple, "jefe", "e").como).toBe("asignar");
   });
 });
 

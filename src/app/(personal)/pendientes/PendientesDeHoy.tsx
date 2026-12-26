@@ -63,8 +63,9 @@ import {
  *  - Celular: tarjetas por cama que se deslizan de izquierda a derecha (por tipo, lista plegable).
  *  - iPad: dos paneles (camas o tipos a la izquierda; lo elegido a la derecha) y buscador.
  *  - Escritorio: tablero de tarjetas de la misma altura, plegar todo y atajos de teclado.
- * Completar, deshacer, asignar y la foto son los del piso (`piso.resolver`, `piso.asignar`,
- * `piso.tomarFoto`); la pantalla se pone al día sola (en vivo del MarcoPiso).
+ * Cada renglón (maqueta aprobada, 26 dic): el círculo completa con un toque, para los tres roles, y
+ * tocar la tarjeta la abre ahí mismo con sus fotos, Foto y Asignar. Completar, deshacer, asignar y la
+ * foto son los del piso (`piso.resolver`, `piso.asignar`, `piso.abrirCamaraDe`); la pantalla se pone al día sola (en vivo del MarcoPiso).
  */
 export interface PropsPendientesDeHoy {
   lectura: LecturaPendientesDeHoy | null;
@@ -116,6 +117,7 @@ function Vista({ lectura, censo, rol, filtroPedido, conModo }: PropsPendientesDe
   const [busqueda, setBusqueda] = useState("");
   const [plegadas, setPlegadas] = useState<ReadonlySet<string>>(() => new Set());
   const [egresadosAbiertos, setEgresadosAbiertos] = useState(false);
+  const [abierta, setAbierta] = useState<string | null>(null);
   const [filtro, setFiltro] = useState<FiltroDeHoy>(() =>
     filtroInicialDeHoy(
       rol,
@@ -172,8 +174,10 @@ function Vista({ lectura, censo, rol, filtroPedido, conModo }: PropsPendientesDe
         return p ? detalleDelCenso(p) : null;
       },
       disposicion,
+      abierta,
+      abrir: setAbierta,
     };
-  }, [lectura, censo, delCenso, disposicion]);
+  }, [lectura, censo, delCenso, disposicion, abierta]);
 
   // Ingresos por completar (lado y tratante no son pendientes): con «Todos» y, los propios, con
   // «Míos». No cuentan en el avance: son del ingreso, no renglones de la lista.
@@ -531,7 +535,7 @@ const ATAJOS: [string[], string][] = [
   [["↑", "↓"], "moverse"],
   [["Espacio"], "completar"],
   [["Intro"], "abrir"],
-  [["F"], "evidencia"],
+  [["F"], "foto"],
   [["/"], "buscar"],
   [["Esc"], "salir"],
 ];

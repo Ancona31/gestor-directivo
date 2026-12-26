@@ -90,6 +90,16 @@ No se capturan INR ni TTPa. Hb posquirúrgica: < 10 solo rojo y una notificació
 - **Burbuja** con número sobre cada paciente; al tocarla se resuelven con un toque.
 - **A cargo de otro servicio / fuera de la unidad:** pendiente con motivo obligatorio; queda en evolución y exige **actualización diaria**.
 
+### Completar en Pendientes: el círculo (Ángel, 26-dic, opción A; 1411)
+
+Igual para el residente, el jefe y el médico de base. Al jefe ya no le sale primero «Asignar».
+
+- **El círculo hace lo que sigue, en un toque:** completa; si pide foto, abre la cámara y al guardarla queda hecho; si falta pedirlo, lleva a Imprimir; si falta su resultado, a Capturar. Lo que tiene su pantalla (programar, cerrar la cirugía) lleva ahí.
+- **Tocar la tarjeta la abre ahí mismo**, una a la vez, con sus fotos y tres botones: **Completar** (o Imprimir, o Capturar) · **Foto** · **Asignar**. Asignar es del jefe y del médico de base. Debajo, discreto: la foto de la galería y la nota.
+- **Todo con «Deshacer», 10 minutos y solo lo propio:** completar, imprimir, capturar (anula esos números y su hoja), asignar (regresa a quien lo tenía) y la foto (se anula). Deshacer lo que se cerró con foto no la borra: el círculo ya no pide otra.
+- **Dos personas a la vez:** queda una vez; a la segunda se le dice quién y cuándo. «Deshacer» nunca reabre lo que otra persona volvió a completar, no esconde la nota que otra persona ya le puso y conserva a quién estaba asignado.
+- Alergias, crónicas y anticoagulante se contestan en su renglón (§1). En la ficha y en Resumen de piso, tocar un pendiente sigue como estaba.
+
 ### Las dos imágenes del operado (Ángel, 25-dic; 1314)
 
 En un paciente ya operado (en Quirófano o ingresado como posquirúrgico, también de consulta externa) la radiografía de la lesión **sale del protocolo prequirúrgico**. En «Resultado de la cirugía» hay solo dos renglones de imagen:

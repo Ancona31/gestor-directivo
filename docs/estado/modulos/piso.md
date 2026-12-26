@@ -54,6 +54,7 @@ Buscado en todo `src/` y en las funciones vigentes de una base local con las 405
 - **«No aplica» se puede cambiar y no borra fotos:** un pendiente cerrado no se reabre; cada cambio es una fila nueva que sigue a la anterior y lee las fotos de toda la cadena. «Deshacer» regresa justo a lo que había (`app.fn_deshacer_respuesta_de_imagen`; la respuesta guarda en `datos.respuesta.antes` qué había).
 - **«Con foto»** (Ángel, 25-dic; 1315): lo exige la base con `app.exige_su_foto`, que también cubre las series. El material queda fuera. La captura de laboratorios no se detiene: deja el pendiente abierto con `resultado_en`.
 - **Alergias, crónicas y anticoagulante** (Ángel, 25 y 26-dic; 1410, número provisional): agregar suma; quitar confirma la lista que hay (`_piso/{RenglonAntecedente,antecedentes,HojaPregunta}.tsx`, `dominio/censo/antecedentes.ts`). **Que dos personas no se pisen depende del interruptor `piso`** (`app.proteger_guardados`), que nace apagado; apagado, la última lista queda, como antes. «Deshacer» (`app.fn_deshacer_antecedente`) protege siempre. Un paciente conocido con alergias y la pregunta abierta dice «Por confirmar»: «Sí» y «Listo» las dan por buenas.
+- **Completar con el círculo** (Ángel, 26-dic; 1411, número provisional), solo en `/pendientes`: el paso lo decide `accionDeRenglon` (la misma del pase, sin rol) y lo hacen el círculo y el primer botón de `vista/PanelDePendiente.tsx`. En la ficha y en Resumen de piso, el jefe y el médico de base siguen viendo primero «Asignar». «Deshacer» no depende del interruptor `piso`: protege siempre (`app.fn_deshacer_pendiente`, `_asignacion`, `_foto`, `_bateria`; prueba con dos conexiones en `1411_completar_a_la_vez.sh`).
 - **«Imprimir todas» avanza cada solicitud, la imprima quien la imprima** (Ángel, 25-dic).
 - **VPO y VPA en espera de sus estudios no salen en «uno por uno»** (Ángel, 24-dic; `pendientera/modo.ts:171`). Se proponen sus estudios; ella vuelve cuando toca pedirla, revalorarla o decidir.
 
@@ -62,6 +63,7 @@ Buscado en todo `src/` y en las funciones vigentes de una base local con las 405
 - Un pendiente puede tener varias solicitudes: una consulta que esperaba una sola tiró la lista de todo el servicio (1296).
 - Una regla del protocolo (VPO, VPA, TSH) nace una sola vez por ingreso: si «Deshacer» de una crónica la cancela, `app.antecedente_volver_a_pedir` la abre de nuevo al volver a anotarla.
 - Lo abierto y lo que se confirma en un renglón de antecedentes vive en `ProveedorPiso`, no en el renglón: al contestarse, cambia de lista en Pendientes y se perdería.
+- Tras un «Deshacer», el pendiente vigente es otra fila: la última de la cadena (`app.pendiente_siguiente`). Lo que cuelga de la fila vieja (asignación, «Voy yo», notas) no se ve si no se pasa a la nueva.
 - Nada debe abrirse encima de un «Deshacer», que se va solo: quien lo pinta lo anuncia con `useAnunciaDeshacer` y el aviso de prioritarios espera (`_piso/deshacer-a-la-vista.ts`).
 - Lo que pidieron VPO y VPA llega dos veces con el mismo id.
 - Una lectura que falla no es «no hay», y sin respuesta no es sesión cerrada. Al reintentar se usa la misma clave **[doc]**.

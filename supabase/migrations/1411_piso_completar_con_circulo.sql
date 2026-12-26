@@ -230,7 +230,7 @@ comment on function app.fn_agregar_resultado_pendiente(uuid, text, uuid) is
   'guardado: agrega un renglón a un pendiente hecho, con quién y cuándo; no reescribe el cierre (0671, 0979, 1411)';
 
 -- «Deshacer» de asignar: regresa a quien lo tenía antes de ese cambio, si nadie lo cambió después.
-create function app.fn_deshacer_asignacion(p_pendiente uuid, p_quedo uuid, p_clave uuid default null) returns jsonb
+create function app.fn_deshacer_asignacion(p_pendiente uuid, p_quedo uuid default null, p_clave uuid default null) returns jsonb
 language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
 declare
   v_servicio uuid := app.exigir_captura();

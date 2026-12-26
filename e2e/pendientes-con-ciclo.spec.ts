@@ -325,11 +325,12 @@ test("pendiente simple: un toque (p9); con evidencia, «¿Quedó hecho?» con no
   await r.click();
   await expect(page.getByRole("dialog", { name: "¿Quedó hecho?" })).toHaveCount(0);
   await expect.poll(() => estadoDe(simple), { timeout: 15_000 }).toMatch(/^resuelto/);
-  // Con evidencia (el clip del renglón en Pendientes): «¿Quedó hecho?» con nota y fotos.
+  // Con evidencia (la tarjeta abierta en Pendientes): «¿Quedó hecho?» con nota y fotos.
   await page.goto("/pendientes");
-  const clip = page.locator(`[data-vigente="${id}"] [data-evidencia="hoja"]`);
-  await esperarHidratacion(clip);
-  await clip.click();
+  const tarjeta = page.locator(`[data-vigente="${id}"]`);
+  await esperarHidratacion(tarjeta.locator("[data-abrir-pendiente]"));
+  await tarjeta.locator("[data-abrir-pendiente]").click();
+  await tarjeta.locator('[data-evidencia="hoja"]').click();
   const hoja = page.getByRole("dialog", { name: "¿Quedó hecho?" });
   await expect(hoja).toBeVisible();
   const hecho = hoja.getByRole("button", { name: "Hecho", exact: true });

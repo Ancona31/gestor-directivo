@@ -158,5 +158,8 @@ export function useFotoComoPdf(estanciaId: string) {
     [estanciaId, fallar],
   );
 
-  return { fase, progreso, error, guardar, reiniciar };
+  /** El archivo de la última que se guardó, para poder deshacerla. */
+  const archivoGuardado = useCallback(() => preparada.current?.archivoId ?? null, []);
+
+  return { fase, progreso, error, guardar, reiniciar, archivoGuardado };
 }

@@ -57,6 +57,9 @@ export interface ValorVista {
   /** «62 a · Fractura de radio distal izquierdo» (del censo), o null. */
   detalleDe: (estanciaId: string) => string | null;
   disposicion: Disposicion;
+  /** El pendiente con su tarjeta abierta: uno a la vez. */
+  abierta: string | null;
+  abrir: (pendienteId: string | null) => void;
 }
 
 const Contexto = createContext<ValorVista | null>(null);

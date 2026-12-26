@@ -20,6 +20,7 @@ import {
 import {
   cerrarEstudioDeImagen,
   deshacerRespuestaDeImagen,
+  fotosDelPendiente,
   fotosGuardadas,
   prepararEstudioDeImagen,
   responderEstudioDeImagen,
@@ -27,6 +28,7 @@ import {
 } from "@/lib/datos/censo/estudios-de-imagen";
 import type { HistoricoCrudo } from "@/lib/dominio/historico-labs";
 import type {
+  Adjunto,
   EntradaBateria,
   LabAbierto,
   LabPersonalizado,
@@ -290,16 +292,21 @@ export async function cerrarEstudioConFotosAccion(
   refrescar = true,
 ): Promise<
   // «cancelado»: mientras se subían, otra persona marcó «No aplica» en ese pendiente (1314).
-  Resultado<{ pendienteId: string; estado: string; nota: string | null }>
+  Resultado<{ pendienteId: string; estado: string; nota: string | null; repetido: boolean }>
 > {
   return conSesion(
     async (c) => {
       const r = await cerrarEstudioDeImagen(c, pendienteId, "fotos");
-      return { pendienteId: r.pendienteId, estado: r.estado, nota: r.nota };
+      return { pendienteId: r.pendienteId, estado: r.estado, nota: r.nota, repetido: r.repetido };
     },
     refrescar !== false,
     "confirmacion",
   );
+}
+
+/** Las fotos de un pendiente, al abrir su tarjeta (1411). */
+export async function fotosDelPendienteAccion(pendienteId: string): Promise<Resultado<Adjunto[]>> {
+  return conSesion((c) => fotosDelPendiente(c, pendienteId));
 }
 
 /** El pendiente al que se ligan las fotos de una imagen del operado que aún no tenía ninguno. */

@@ -299,7 +299,7 @@ export function DetallePendiente({
         nombre: "Deshacer el pendiente",
         sobre: `pendiente:${r.id}`,
         accion: deshacerPendienteAccion,
-        args: () => [r.id],
+        args: (clave) => [r.id, clave],
         repetible: true,
       },
       (d) => {

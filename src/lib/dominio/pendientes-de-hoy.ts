@@ -73,6 +73,8 @@ export interface PedidoDeHoy {
   serie?: { frecuencia: FrecuenciaSerie; numero: number | null } | null;
   /** Lo que se registró al cerrarlo (0630, t1; crudo): valores, valoración, fotos. */
   resultado?: unknown;
+  /** Cuántas fotos vivas tiene, también las de antes de un «Deshacer» (1411). */
+  fotos?: number;
   /** Cómo nació (0976): a mano, por regla (automático) o por cadena. */
   origen?: OrigenPendiente;
   /** Prioridad del jefe vigente (0380). */
@@ -260,6 +262,7 @@ export function leerPendientesDeHoy(crudo: unknown): LecturaPendientesDeHoy {
           dia: texto(p.dia),
           serie: serieDe(p.serie),
           ...(p.resultado !== undefined && p.resultado !== null ? { resultado: p.resultado } : {}),
+          fotos: typeof p.fotos === "number" ? p.fotos : 0,
           origen: ORIGENES.find((x) => x === p.origen) ?? "manual",
           prioritario: p.prioritario === true,
           asignadoA: persona(p.asignado_a),

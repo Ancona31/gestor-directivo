@@ -141,7 +141,7 @@ function useRenglon(p: PacienteDelCenso, x: PendienteAbierto) {
   const piso = usePiso();
   const router = useRouter();
   const texto = p.pendientesTexto[p.pendientes.indexOf(x)] ?? ETIQUETA_PENDIENTE[x.tipo];
-  const accion = accionDeRenglon(x, piso.rol, p.estancia_id, { enPase: true });
+  const accion = accionDeRenglon(x, p.estancia_id);
   const contexto = contextoPendiente(p, x);
   const destino = destinoDePendiente(x, p.estancia_id);
   // El círculo: lo que se da por hecho con un toque (sin trámite de por medio).
@@ -151,7 +151,6 @@ function useRenglon(p: PacienteDelCenso, x: PendienteAbierto) {
     piso.resolver(x.id, texto, contexto, { comoResidente: true, ...opciones });
   const hacer = () => {
     if (accion.como === "embudo" && accion.ruta) router.push(accion.ruta);
-    else if (accion.como === "asignar") piso.asignar(x.id, texto, contexto);
     else resolver({ yaLlego: true });
   };
   const evidencia = () => {
@@ -305,15 +304,13 @@ function RenglonDelPase({
           >
             <Icono
               nombre={
-                r.accion.como === "asignar"
-                  ? "persona-mas"
-                  : r.accion.etiqueta === "Contestar"
-                    ? "pregunta"
-                    : r.accion.etiqueta === "Capturar"
-                      ? "matraz"
-                      : r.destino
-                        ? "flecha-derecha"
-                        : "documento"
+                r.accion.etiqueta === "Contestar"
+                  ? "pregunta"
+                  : r.accion.etiqueta === "Capturar"
+                    ? "matraz"
+                    : r.destino
+                      ? "flecha-derecha"
+                      : "documento"
               }
               tamano={14}
               grosor={2}
@@ -667,7 +664,7 @@ function CuerpoPendienteAbierto({
           <Boton icono="cheque" onClick={despues(() => r.resolver())} data-hecho-detalle="">
             Hecho
           </Boton>
-        ) : r.accion.como === "asignar" ? null : (
+        ) : (
           <Boton
             onClick={despues(() => (r.accion.como === "diagnostico" ? alCorregir() : r.hacer()))}
           >
