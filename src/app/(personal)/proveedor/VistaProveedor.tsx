@@ -100,6 +100,7 @@ export function VistaProveedor({
             <Cirugias
               dia={pagina.valor.dia}
               solicitudes={pagina.valor.solicitudes}
+              canceladas={pagina.valor.canceladas}
               confirmar={confirmar}
               releer={() => router.refresh()}
             />
