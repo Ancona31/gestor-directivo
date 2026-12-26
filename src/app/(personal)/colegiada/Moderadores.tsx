@@ -12,9 +12,10 @@ import {
   Modal,
   Notificacion,
   type ElementoMenu,
+  useZona,
 } from "@/componentes/ui";
 import { useVisto } from "@/componentes/ui/useVisto";
-import { diaCorto } from "@/lib/acceso/colegiada";
+import { diaYMes } from "@/lib/acceso/cuando";
 import { noSabemosSi } from "@/lib/dominio/quirofano/mesa/textos";
 import { iniciales } from "@/lib/dominio/plantilla";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
@@ -64,6 +65,7 @@ async function buscar(
  */
 export function Moderadores({ moderadores }: { moderadores: Moderador[] }) {
   const [ocupado, iniciar] = useTransition();
+  const zona = useZona();
   const [error, setError] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const [nombrar, setNombrar] = useState<"buscar" | "alta" | null>(null);
@@ -129,7 +131,7 @@ export function Moderadores({ moderadores }: { moderadores: Moderador[] }) {
               key={m.id ?? m.personaId}
               inicio={<Avatar texto={iniciales(m.nombre)} semilla={m.personaId} />}
               titulo={m.esYo ? `${m.nombre} (tú)` : m.nombre}
-              detalle={`${m.servicio} · ${m.deFabrica ? "Jefe del servicio · modera por su cargo" : m.desde ? `desde el ${diaCorto(m.desde)}` : "moderador"}`}
+              detalle={`${m.servicio} · ${m.deFabrica ? "Jefe del servicio · modera por su cargo" : m.desde ? `desde el ${diaYMes(m.desde, zona)}` : "moderador"}`}
               extremo={
                 menu.length ? (
                   <Menu etiqueta={`Acciones para ${m.nombre}`} opciones={menu} />

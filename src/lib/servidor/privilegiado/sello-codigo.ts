@@ -126,6 +126,8 @@ interface QuienEnvia {
   moderadorDe: string | null;
   /** No se pudo leer si modera: no abre ni sella como moderador, y se dice aparte. */
   moderadorSinLeer: boolean;
+  /** Zona IANA de la unidad de quien llama; null si no es ninguno de los dos. */
+  zona: string | null;
 }
 
 /**
@@ -150,6 +152,7 @@ async function sesionDeQuienEnvia(
         ? { servicioId: jefe.servicioId, unidadId: jefe.unidadId }
         : null,
     moderadorDe: contexto?.esModerador ? contexto.unidadId : null,
+    zona: jefe?.zonaHoraria ?? contexto?.zonaHoraria ?? null,
   };
 }
 
@@ -174,8 +177,8 @@ export async function duenoDelSello(
  */
 export type AdministraA = (personaId: string) => Promise<boolean>;
 
-/** El contenido, null (no se le abre) o SIN_COMPROBAR (no se pudo leer: tampoco se abre). */
-export type SelloAbierto = ContenidoSello | null | typeof SIN_COMPROBAR;
+/** El contenido con la zona de quien lo abre, null (no se le abre) o SIN_COMPROBAR (no se pudo leer: tampoco se abre). */
+export type SelloAbierto = (ContenidoSello & { zona: string }) | null | typeof SIN_COMPROBAR;
 
 /**
  * Abre el sello solo para la jefatura de su servicio o un moderador de su unidad, vigentes y que
@@ -200,7 +203,7 @@ export async function abrirSellosParaQuienEnvia(
 ): Promise<SelloAbierto[] | typeof SIN_COMPROBAR> {
   const sesion = await sesionDeQuienEnvia(cliente);
   if (sesion === SIN_COMPROBAR) return sesion;
-  const { jefe, moderadorDe, moderadorSinLeer } = sesion;
+  const { jefe, moderadorDe, moderadorSinLeer, zona } = sesion;
   if (!jefe && !moderadorDe && !moderadorSinLeer) return sellos.map(() => null);
   return Promise.all(
     sellos.map(async (sello): Promise<SelloAbierto> => {
@@ -210,7 +213,7 @@ export async function abrirSellosParaQuienEnvia(
         return moderadorSinLeer && contenido.servicioId === null ? SIN_COMPROBAR : null;
       const administra = await comprobar(administraA(contenido.personaId));
       if (administra === SIN_COMPROBAR) return administra;
-      return administra ? contenido : null;
+      return administra && zona ? { ...contenido, zona } : null;
     }),
   );
 }

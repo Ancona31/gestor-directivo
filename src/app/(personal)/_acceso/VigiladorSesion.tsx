@@ -1,9 +1,16 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { useEffect, useLayoutEffect, useRef, useState, useTransition } from "react";
-import { Alerta, Boton } from "@/componentes/ui";
-import { fechaHoraMerida } from "@/lib/dominio/fechas";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useTransition,
+  type ComponentProps,
+} from "react";
+import { Alerta, Boton, useZona } from "@/componentes/ui";
+import { fechaHoraEn } from "@/lib/dominio/fechas";
 import { RUTA_DESBLOQUEAR, rutaDeAcceso } from "@/lib/acceso/rutas-acceso";
 import { crearSalida } from "@/lib/acceso/salida-por-sesion";
 import { crearVigilante, esUsoReal, EVENTOS_DE_USO } from "@/lib/acceso/vigilante-inactividad";
@@ -170,13 +177,9 @@ function Vigilador() {
   }, [vigilar, minutos]);
 
   const alertaDispositivo = aviso ? (
-    <Alerta
-      abierto
+    <AlertaDispositivoNuevo
+      creado={aviso.creado}
       alCerrar={() => setAtendidos((a) => [...a, aviso.id])}
-      icono="telefono"
-      tonoIcono="naranja"
-      titulo="Se registró un dispositivo nuevo con tu enlace"
-      mensaje={`El ${fechaHoraMerida(new Date(aviso.creado))}. ¿No fuiste tú? Ciérralo y avisa a tu jefe.`}
       acciones={[
         {
           etiqueta: "Fui yo",
@@ -257,5 +260,23 @@ function Vigilador() {
         Terminar
       </Boton>
     </div>
+  );
+}
+
+/** Aparte, para que la zona se pida solo al enseñarla: el vigilante no espera por ella. */
+function AlertaDispositivoNuevo({
+  creado,
+  ...resto
+}: { creado: string } & Pick<ComponentProps<typeof Alerta>, "alCerrar" | "acciones">) {
+  const zona = useZona();
+  return (
+    <Alerta
+      abierto
+      icono="telefono"
+      tonoIcono="naranja"
+      titulo="Se registró un dispositivo nuevo con tu enlace"
+      mensaje={`El ${fechaHoraEn(new Date(creado), zona)}. ¿No fuiste tú? Ciérralo y avisa a tu jefe.`}
+      {...resto}
+    />
   );
 }
