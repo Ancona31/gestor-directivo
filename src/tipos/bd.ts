@@ -1536,10 +1536,10 @@ export type Database = {
 { Args: { "p_cama": string,"p_estancia": string,"p_intercambiar"?: boolean,"p_version"?: number }; Returns: Json
                            },
 "fn_cambiar_datos_colegiada":
-{ Args: { "p_grupo": string,"p_nombre": string,"p_persona": string,"p_servicio_origen_nombre": string }; Returns: undefined
+{ Args: { "p_clave"?: string,"p_grupo": string,"p_nombre": string,"p_persona": string,"p_servicio_origen_nombre": string,"p_visto"?: Json }; Returns: undefined
                            },
 "fn_cambiar_datos_proveedor":
-{ Args: { "p_empresa_nombre": string,"p_nombre": string,"p_persona": string,"p_referencia": string }; Returns: undefined
+{ Args: { "p_clave"?: string,"p_empresa_nombre": string,"p_nombre": string,"p_persona": string,"p_referencia": string,"p_visto"?: Json }; Returns: undefined
                            },
 "fn_cambiar_direccion_hospital":
 { Args: Record<PropertyKey, never>; Returns: string
@@ -1644,10 +1644,10 @@ export type Database = {
 { Args: { "p_archivos": number,"p_mb": number }; Returns: Json
                            },
 "fn_configurar_formatos":
-{ Args: { "p_config": Json }; Returns: Json
+{ Args: { "p_clave"?: string,"p_config": Json,"p_visto"?: Json }; Returns: Json
                            },
 "fn_configurar_identidad":
-{ Args: { "p_identidad": Json }; Returns: Json
+{ Args: { "p_clave"?: string,"p_identidad": Json,"p_visto"?: Json }; Returns: Json
                            },
 "fn_configurar_impreso_censo":
 { Args: { "p_impreso": Json }; Returns: Json
@@ -1870,7 +1870,7 @@ export type Database = {
 { Args: { "p_marcados": (string)[] }; Returns: undefined
                            },
 "fn_elegir_tipo_hospital":
-{ Args: { "p_tipo": Database["public"]['Enums']["tipo_hospital"] }; Returns: Json
+{ Args: { "p_clave"?: string,"p_espera"?: number,"p_tipo": Database["public"]['Enums']["tipo_hospital"],"p_visto"?: Json }; Returns: Json
                            },
 "fn_emitir_formato":
 { Args: { "p_clave": string,"p_contenido": Json,"p_estancia": string,"p_formato": string,"p_marcar_solicitud"?: boolean,"p_pendiente": string }; Returns: Database["public"]['Tables']["formatos_emitidos"]['Row']
@@ -2361,7 +2361,7 @@ export type Database = {
 { Args: { "p_fila": string,"p_precio": number,"p_version": number }; Returns: number
                            },
 "fn_poner_telefono":
-{ Args: { "p_persona": string,"p_telefono": string }; Returns: string
+{ Args: { "p_clave"?: string,"p_persona": string,"p_telefono": string,"p_visto"?: Json }; Returns: string
                            },
 "fn_preparar_cirugia":
 { Args: { "p_cirugia": string,"p_fecha": string }; Returns: Database["public"]['Tables']["cirugia_preparacion"]['Row']
