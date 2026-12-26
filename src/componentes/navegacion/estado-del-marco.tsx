@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { ContextoJefatura } from "@/componentes/ui";
+import type { VentanaEntrega } from "@/lib/dominio/entrega";
 import type { PersonaMarco } from "./persona";
 
 /** Lo que las barras del layout saben por las pantallas. */
@@ -18,6 +19,8 @@ export interface LoAnunciado {
   fecha?: ReactNode;
   contador?: ReactNode;
   cuentas?: Partial<Record<string, ReactNode>>;
+  /** La ventana de la entrega de guardia, con la hora en que se leyó: solo la trae el layout. */
+  entrega?: { ventana: VentanaEntrega | null; leida: string };
 }
 
 interface Estado {

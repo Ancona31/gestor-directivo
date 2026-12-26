@@ -57,6 +57,7 @@ export function BarrasDeNavegacion({ datos }: { datos: Promise<LoAnunciado | nul
         persona={persona}
         contador={actual.contador}
         cuentas={actual.cuentas}
+        entrega={inicial?.entrega}
       />
       {persona.esJefe ? <BarraSuperior activo={activo} fecha={actual.fecha} /> : null}
       {conPildora(pildoraDeRuta(activo), persona.esJefe) ? (

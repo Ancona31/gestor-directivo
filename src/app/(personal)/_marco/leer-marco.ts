@@ -1,6 +1,7 @@
 import { headers } from "next/headers";
 import type { LoAnunciado } from "@/componentes/navegacion/estado-del-marco";
 import { fechaDelEncabezado } from "@/lib/acceso/cuando";
+import { leerGuardiaYVentana } from "@/lib/datos/guardias";
 import { leerNombreDelServicio } from "@/lib/datos/jefatura/lecturas";
 import { CABECERA_ZONA } from "@/lib/datos/sesion";
 import { capturaDeLaPeticion, leerQuien } from "../_piso/datos";
@@ -18,14 +19,20 @@ export async function leerMarco(): Promise<LoAnunciado | null> {
   if (!zona) return null;
   try {
     const { cliente, captura } = await capturaDeLaPeticion();
-    const [persona, servicio] = await Promise.all([
+    const [persona, servicio, ventana] = await Promise.all([
       leerQuien(),
       leerNombreDelServicio(cliente, captura.servicioId),
+      // Con la barra, no después: la entrega apareciendo sola movía lo de abajo. Sin ella, la pide la barra.
+      leerGuardiaYVentana(cliente).then(
+        (g) => g?.ventana ?? null,
+        () => undefined,
+      ),
     ]);
     return {
       persona,
       servicio,
       fecha: persona.esJefe ? fechaDelEncabezado(new Date(), zona) : undefined,
+      entrega: ventana === undefined ? undefined : { ventana, leida: new Date().toISOString() },
     };
   } catch {
     return null;

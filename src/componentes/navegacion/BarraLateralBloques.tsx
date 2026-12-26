@@ -43,6 +43,7 @@ import { buscarAjustes, parte, parteDeRuta, PARTES } from "@/lib/navegacion/conf
 import { MARCADOR_BUSCAR } from "./BuscadorConfiguracion";
 import { recordarUbicacion, useUbicacion } from "./ubicacion";
 import { useEntregaAbierta } from "./ventana-entrega";
+import type { LoAnunciado } from "./estado-del-marco";
 import { useModulosCerrados } from "./modulos-cerrados";
 import type { PersonaMarco } from "./persona";
 import { guionModulos } from "@/lib/navegacion/modulos-cerrados";
@@ -57,6 +58,8 @@ export interface PropsBarraLateralBloques {
   contador?: ReactNode;
   /** Valor a la derecha de un destino de Configuración, por href (p. ej. avisos pendientes). */
   cuentas?: Partial<Record<string, ReactNode>>;
+  /** Lo que leyó el layout: la entrega sale o no desde el primer pintado. */
+  entrega?: LoAnunciado["entrega"];
 }
 
 const FILA =
@@ -250,12 +253,15 @@ function PartesConfiguracion({
   marcado,
   cuentas,
   mando,
+  consulta,
+  setConsulta,
 }: {
   marcado: string;
   cuentas?: Partial<Record<string, ReactNode>>;
   mando: string;
+  consulta: string;
+  setConsulta: (texto: string) => void;
 }) {
-  const [consulta, setConsulta] = useState("");
   const hallados = buscarAjustes(consulta, 10);
   const actual = parteDeRuta(marcado);
   const rotulos: Partial<Record<string, ReactNode>> = { ...cuentas };
@@ -357,6 +363,7 @@ export function BarraLateralBloques({
   persona,
   contador,
   cuentas,
+  entrega,
 }: PropsBarraLateralBloques) {
   const navegar = useNavegar();
   const mando = useTeclaMando();
@@ -370,13 +377,18 @@ export function BarraLateralBloques({
   const pendiente = useDestinoPendiente();
   const marcado = pendiente ?? activo;
   // Fuera de la ventana de la entrega (05:00 a la hora de corte) su destino no se ve (punto 3).
-  const entregaAbierta = useEntregaAbierta();
+  const entregaAbierta = useEntregaAbierta(undefined, entrega?.leida, {
+    ventana: entrega?.ventana,
+    ruta,
+  });
   const delPiso = (ds: DestinoNavegacion[]) =>
     destinosDe(ds, persona.tipo, esJefe).filter(
       (d) => entregaAbierta || d.href !== RUTA_ENTREGA_GUARDIA,
     );
 
   const { cerrados, alternar } = useModulosCerrados(persona.id);
+  // Lo escrito en «Buscar en configuración» sigue ahí al salir y volver con «atrás».
+  const [consulta, setConsulta] = useState("");
 
   // Recuerda la pantalla de trabajo para "Volver a …" desde Configuración.
   useEffect(() => {
@@ -478,7 +490,13 @@ export function BarraLateralBloques({
           <Icono nombre="chevron-derecha" tamano={15} grosor={2.4} className="rotate-180" />
           <span className={OCULTO_PLEGADA}>Volver a {volver.etiqueta}</span>
         </EnlaceTransicion>
-        <PartesConfiguracion marcado={marcado} cuentas={cuentas} mando={mando} />
+        <PartesConfiguracion
+          marcado={marcado}
+          cuentas={cuentas}
+          mando={mando}
+          consulta={consulta}
+          setConsulta={setConsulta}
+        />
       </>
     );
   } else {
