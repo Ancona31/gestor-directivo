@@ -278,6 +278,8 @@ create or replace function pg_temp.hash(t text) returns bytea language sql immut
 create or replace function pg_temp.abrir(t text, ip text default '198.51.100.7') returns jsonb
 language sql security definer as $$ select app.programacion_del_dia(pg_temp.hash(t), ip) $$;
 -- El enlace que tiene a la vista quien lo cambia o lo apaga: el vigente de ese día en la unidad de la sesión.
+create or replace function pg_temp.huella(t text) returns text
+language sql security definer as $$ select app.programacion_del_dia_huella(pg_temp.hash(t)) $$;
 create or replace function pg_temp.visto(n integer) returns uuid
 language sql stable security definer as $$
   select e.id from privado.oficial_enlaces e
@@ -300,7 +302,7 @@ declare
   x text;
 begin
   assert (select array_agg(distinct k order by k) from jsonb_object_keys(r) k)
-         = array['caduca_en', 'dias', 'estado', 'hospital', 'zona'], r::text;
+         = array['caduca_en', 'dias', 'estado', 'faltan_ms', 'hospital', 'huella', 'zona'], r::text;
   assert not exists (select from jsonb_array_elements(r -> 'dias') d, jsonb_object_keys(d) k
                       where k not in ('fecha', 'festivo', 'version', 'liberada_en', 'por_liberar', 'filas')), r::text;
   assert not exists (select from jsonb_array_elements(r -> 'dias') d, jsonb_array_elements(d -> 'filas') f, jsonb_object_keys(f) k
@@ -465,6 +467,9 @@ begin
   assert pg_temp.enlace('compartir', 1, '92', 'dos') = r;
   assert pg_temp.enlace('encender', 1, '92', 'dos') -> 'enlace' ->> 'id' = pg_temp.u('92')::text;
   assert pg_temp.abrir('uno') = '{"estado": "no_disponible"}' and pg_temp.abrir('dos') ->> 'estado' = 'publicada';
+  -- La huella que pregunta la página abierta: la misma que recibió al abrir; del apagado y del inventado, nada.
+  assert pg_temp.abrir('dos') ->> 'huella' = pg_temp.huella('dos') and pg_temp.huella('uno') is null
+     and pg_temp.huella('no existe') is null;
   -- Cambiar: el de antes deja de abrir.
   assert pg_temp.enlace('cambiar', 1, '93', 'tres') -> 'enlace' ->> 'id' = pg_temp.u('93')::text;
   assert pg_temp.abrir('dos') = '{"estado": "no_disponible"}' and pg_temp.abrir('tres') ->> 'estado' = 'publicada';
@@ -477,7 +482,9 @@ begin
   -- 23:59 de ese día, todavía; a la medianoche de la unidad, ya no.
   perform pg_temp.son(1, '23:59');
   assert pg_temp.abrir('tres') ->> 'estado' = 'publicada';
+  assert (pg_temp.abrir('tres') ->> 'faltan_ms')::bigint = 60000, 'un minuto para vaciarse';
   perform pg_temp.son(2, '00:00');
+  assert pg_temp.huella('tres') is null;
   assert pg_temp.abrir('tres') = '{"estado": "no_disponible"}';
   r := app.oficial_enlace_de(pg_temp.d(1));
   assert (r ->> 'caducado')::boolean and r -> 'enlace' = 'null'::jsonb, r::text;
@@ -554,8 +561,18 @@ begin
   for i in 1..20 loop
     assert pg_temp.abrir('inventado ' || i, '203.0.113.5') = '{"estado": "no_disponible"}', i::text;
   end loop;
-  assert pg_temp.abrir('cinco', '203.0.113.5') = '{"estado": "espera"}', 'quien prueba enlaces espera';
+  assert pg_temp.abrir('uno más', '203.0.113.5') = '{"estado": "espera"}', 'quien prueba enlaces espera';
+  assert pg_temp.abrir('cinco', '203.0.113.5') ->> 'estado' = 'publicada', 'el vigente pasa siempre';
   assert pg_temp.abrir('cinco', '203.0.113.77') ->> 'estado' = 'publicada', 'los demás no';
+  -- Uno que sí existió y se apagó no cuenta, por más veces que se abra; el bueno sigue abriendo.
+  for i in 1..25 loop
+    assert pg_temp.abrir('dos', '203.0.113.9') = '{"estado": "no_disponible"}', i::text;
+  end loop;
+  assert pg_temp.abrir('inventado', '203.0.113.9') = '{"estado": "no_disponible"}', 'los apagados no contaron';
+  for i in 1..150 loop
+    perform pg_temp.abrir('cinco', '203.0.113.9');
+  end loop;
+  assert pg_temp.abrir('cinco', '203.0.113.9') ->> 'estado' = 'publicada', 'muchos desde la misma red';
   -- Direcciones raras no rompen nada.
   assert pg_temp.abrir('cinco', 'basura') ->> 'estado' = 'publicada' and pg_temp.abrir('cinco', null) ->> 'estado' = 'publicada';
 end $$;

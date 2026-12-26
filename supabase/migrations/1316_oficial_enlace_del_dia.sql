@@ -22,6 +22,9 @@
 --     p_visto: el id del enlace que se tenía a la vista. Si ya es otro, «cambiar» y «apagar» no tocan nada
 --     y contestan el de ahora con `choque`: nadie apaga sin querer el que otra persona acaba de compartir.
 --   app.programacion_del_dia(p_hash bytea, p_ip text) → jsonb                    [SOLO service_role]
+--     Con «publicada», `huella` y `faltan_ms` (hasta la medianoche de la unidad).
+--   app.programacion_del_dia_huella(p_hash bytea) → text                        [SOLO service_role]
+--     Lo mismo que `huella`; nulo si ya no abre. Es lo que pregunta la página abierta.
 --     {estado: 'espera' | 'no_disponible' | 'publicada', …}. Inexistente, apagado y caducado son iguales.
 
 create table privado.oficial_enlaces (
@@ -166,6 +169,19 @@ language sql immutable set search_path = pg_catalog, public, pg_temp as $$
 $$;
 revoke all on function app.oficial_fila_publica(jsonb, jsonb, date) from public, anon, authenticated, service_role;
 
+-- Para la página abierta, cada pocos segundos: ¿sigue vigente y es lo que ya enseña? Una búsqueda por la
+-- huella del token y las versiones de sus días; sin datos, sin escribir. Nulo: ya no abre (o nunca existió).
+create or replace function app.programacion_del_dia_huella(p_hash bytea) returns text
+language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+  select md5(e.id::text) || ':' || coalesce((select string_agg(l.fecha || 'v' || l.version, ',' order by l.fecha)
+                                    from (select x.fecha, max(x.version) as version from public.mesa_liberaciones x
+                                           where x.unidad_id = e.unidad_id and x.fecha = any (e.dias) group by x.fecha) l), '')
+    from privado.oficial_enlaces e
+   where e.token_hash = p_hash and e.apagado_en is null and e.caduca_en > app.oficial_ahora(e.unidad_id)
+$$;
+revoke all on function app.programacion_del_dia_huella(bytea) from public, anon, authenticated, service_role;
+grant execute on function app.programacion_del_dia_huella(bytea) to service_role;
+
 create or replace function app.programacion_del_dia(p_hash bytea, p_ip text) returns jsonb
 language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
 declare
@@ -175,17 +191,20 @@ declare
   v_ahora timestamptz;
   v_dias jsonb;
 begin
-  -- Primero el freno: lecturas por origen, y los que prueban enlaces que no existen.
-  if not app.registrar_intento('programacion_del_dia:' || v_origen, 120, interval '1 minute')
-     or app.cuenta_reciente('programacion_del_dia_fallo:' || v_origen, interval '10 minutes') >= 20 then
-    return jsonb_build_object('estado', 'espera');
-  end if;
+  -- Primero el enlace: el vigente pasa siempre (en el hospital muchos salen por la misma dirección). El
+  -- freno es para quien prueba enlaces que nunca existieron; uno apagado o caducado no cuenta.
   if p_hash is not null and length(p_hash) = 32 then
     select * into e from privado.oficial_enlaces x where x.token_hash = p_hash;
   end if;
-  v_ahora := app.oficial_ahora(e.unidad_id);
-  if e.id is null or e.apagado_en is not null or e.caduca_en <= v_ahora then
+  if e.id is null then
+    if app.cuenta_reciente('programacion_del_dia_fallo:' || v_origen, interval '10 minutes') >= 20 then
+      return jsonb_build_object('estado', 'espera');
+    end if;
     perform app.sumar_al_minuto('programacion_del_dia_fallo:' || v_origen);
+    return jsonb_build_object('estado', 'no_disponible');
+  end if;
+  v_ahora := app.oficial_ahora(e.unidad_id);
+  if e.apagado_en is not null or e.caduca_en <= v_ahora then
     return jsonb_build_object('estado', 'no_disponible');
   end if;
   -- Cada día, hasta que termina, con la última versión liberada (cama y anestesiólogo, los de ahora).
@@ -210,7 +229,11 @@ begin
   values (e.unidad_id, e.servicio_id, 'oficial_enlace', e.id, 'ver', 'enlace_publico', v_ip, 'programacion_del_dia');
   return jsonb_build_object(
     'estado', 'publicada', 'hospital', (select u.nombre from public.unidades u where u.id = e.unidad_id),
-    'zona', app.zona_horaria_unidad(e.unidad_id), 'caduca_en', e.caduca_en, 'dias', coalesce(v_dias, '[]'::jsonb));
+    'zona', app.zona_horaria_unidad(e.unidad_id), 'caduca_en', e.caduca_en, 'dias', coalesce(v_dias, '[]'::jsonb),
+    'huella', app.programacion_del_dia_huella(p_hash),
+    -- A la medianoche de la unidad termina un día (o el enlace): la página se vacía sola a esa hora.
+    'faltan_ms', ceil(1000 * extract(epoch from app.instante_en_unidad(e.unidad_id,
+                   (v_ahora at time zone app.zona_horaria_unidad(e.unidad_id))::date + 1, 0) - v_ahora))::bigint);
 end $$;
 revoke all on function app.programacion_del_dia(bytea, text) from public, anon, authenticated, service_role;
 grant execute on function app.programacion_del_dia(bytea, text) to service_role;

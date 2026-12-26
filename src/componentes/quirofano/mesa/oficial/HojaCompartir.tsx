@@ -189,7 +189,7 @@ export function HojaCompartir({ pedido, hoy }: { pedido: PedidoCompartir; hoy: s
                 >
                   <span>
                     Cambiarlo por otro
-                    <small>El que ya compartiste deja de abrir</small>
+                    <small>El que ya compartiste deja de abrir, para todos</small>
                   </span>
                   <Icono nombre="repetir" tamano={18} />
                 </button>
@@ -201,7 +201,9 @@ export function HojaCompartir({ pedido, hoy }: { pedido: PedidoCompartir; hoy: s
                 >
                   <span>
                     Apagar el enlace
-                    <small>Deja de abrir en ese momento, para todos</small>
+                    <small>
+                      Ya no abre; a quien lo esté viendo se le quita en 30 segundos o menos
+                    </small>
                   </span>
                   <Icono nombre="candado" tamano={18} />
                 </button>

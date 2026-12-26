@@ -1955,6 +1955,7 @@ begin
     ('app.fn_oficial_enlace(text, date, uuid, bytea, integer, uuid)', '{authenticated}'),
     ('app.oficial_fila_publica(jsonb, jsonb, date)', '{}'),
     ('app.programacion_del_dia(bytea, text)', '{service_role}'),
+    ('app.programacion_del_dia_huella(bytea)', '{service_role}'),
     ('app.mesa_anestesiologo_de(uuid,date,uuid,turno_quirurgico,uuid,timestamp with time zone)', '{}'),
     ('app.oficial_filas(uuid,date)', '{}'),
     ('app.oficial_lugar(jsonb,date)', '{}'),

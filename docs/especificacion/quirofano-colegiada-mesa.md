@@ -254,13 +254,20 @@ Aprobada por Ángel sobre la maqueta «Programación oficial» (22-dic). Pantall
     hora de la unidad; cada día se quita al terminar.
   - **La última versión liberada**, siempre en el mismo enlace. Si hay cambios sin liberar lo avisa sin
     decir cuáles; con la versión nueva, los marca («CAMBIÓ», «NUEVA», «YA NO VA»). Si lo que cambió no se
-    enseña ahí (el diagnóstico, por ejemplo), no lo marca ni lo menciona. Se relee sola cada 2 minutos.
+    enseña ahí (el diagnóstico, por ejemplo), no lo marca ni lo menciona. Se actualiza sola: una versión nueva, en segundos; el aviso de cambios sin liberar, cada
+    2 minutos.
   - **El moderador** lo comparte, lo cambia por otro o lo apaga desde la franja, desde la programación
     oficial (cualquier día liberado que no ha terminado) o al cerrar la hoja de impresión de lo recién
     liberado. Encenderlo otra vez da uno nuevo: el anterior no vuelve. Si otra persona ya lo cambió,
     «Cambiar» y «Apagar» no tocan el nuevo y lo dicen. La app no lo manda a nadie ni lo promete.
-  - **Protección:** la base guarda solo la huella del token (tabla `privado.oficial_enlaces`), freno por
-    origen y registro de cada lectura; sin caché, sin Referer, fuera de buscadores y la vista previa de los
+  - **Al apagarse o terminar, deja de verse:** a la medianoche de la unidad la página se vacía sola, aunque
+    no haya red. A la vista, pregunta cada 20 segundos si sigue vigente (`programacion_del_dia_huella`, sin
+    datos) y, si se apagó o se cambió, se vacía. Al salir de ella se vacía y al volver comprueba antes de
+    enseñar nada. Sin red y a la vista, conserva lo que ya enseñaba hasta su hora de terminar.
+  - **Protección:** la base guarda solo la huella del token (tabla `privado.oficial_enlaces`). El vigente
+    abre siempre; el freno por origen es para quien prueba enlaces que nunca existieron, y los apagados o
+    caducados no cuentan. Cada lectura con datos queda registrada. Al robot que arma la vista previa de un
+    mensaje se le entrega solo el título. Sin caché, sin Referer, fuera de buscadores y la vista previa de los
     mensajes sin hospital, día ni pacientes. Apagado, caducado e inexistente se ven igual.
 - **Cuándo se libera.** De lunes a jueves, a las 14:00, el día siguiente; el viernes a las 14:00, el
   sábado, el domingo y el lunes en un paquete (jornada acumulada). Con festivos (los de la unidad), el

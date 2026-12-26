@@ -85,6 +85,10 @@ export type ProgramacionDelDia =
       hospital: string;
       zona: string | null;
       dias: DiaPublico[];
+      /** Con qué se compara lo que se enseña: cambia con la versión; deja de haber al apagarlo. */
+      huella: string;
+      /** Hasta la medianoche de la unidad: ahí termina un día, o el enlace. */
+      faltanMs: number;
     };
 
 type Objeto = Record<string, unknown>;
@@ -124,6 +128,8 @@ export function programacionDelDia(datos: unknown): ProgramacionDelDia {
     estado: "publicada",
     hospital: txt(d.hospital) ?? "",
     zona: txt(d.zona),
+    huella: txt(d.huella) ?? "",
+    faltanMs: Math.max(0, Number(d.faltan_ms) || 0),
     dias: lista(d.dias).map((x) => {
       const y = obj(x);
       return {
@@ -190,3 +196,12 @@ export function cambiosPublicos(d: DiaPublico): { titulo: string; detalle: strin
     detalle: `${frase.charAt(0).toUpperCase()}${frase.slice(1)}.`,
   };
 }
+
+/**
+ * El robot que arma la vista previa de un mensaje (WhatsApp, Facebook, Telegram, iMessage…) o un
+ * buscador: recibe solo el título. «CUBOT» es una marca de teléfonos, no un robot.
+ */
+const ROBOT =
+  /^whatsapp\/|facebookexternalhit|facebookcatalog|meta-external|(?<!cu)bot\b|bot[/;)]|crawler|spider|slurp|preview|embedly|^viber|^line-|skypeuri/i;
+export const esRobotDeVistaPrevia = (agente: string | null): boolean =>
+  !agente || ROBOT.test(agente);

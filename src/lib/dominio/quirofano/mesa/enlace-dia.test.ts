@@ -3,6 +3,7 @@ import {
   cambiosPublicos,
   cuandoCaduca,
   direccionCorta,
+  esRobotDeVistaPrevia,
   esRutaDiaPublico,
   gruposPublicos,
   programacionDelDia,
@@ -120,6 +121,30 @@ describe("programación pública del día", () => {
     expect(direccionCorta(`https://ejemplo.mx/dia/k7Qm${"a".repeat(39)}`)).toBe(
       "ejemplo.mx/dia/k7Qm…",
     );
+  });
+
+  it("al robot de la vista previa se le reconoce; a un celular, no", () => {
+    for (const robot of [
+      "WhatsApp/2.24.6.77 A",
+      "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)",
+      "meta-externalagent/1.1",
+      "Mozilla/5.0 (Macintosh) AppleWebKit/601 Safari/601 facebookexternalhit/1.1 Facebot Twitterbot/1.0",
+      "TelegramBot (like TwitterBot)",
+      "Slackbot-LinkExpanding 1.0 (+https://api.slack.com/robots)",
+      "Mozilla/5.0 (compatible; Discordbot/2.0; +https://discordapp.com)",
+      "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
+      "Mozilla/5.0 (Windows NT 6.1) SkypeUriPreview Preview/0.5",
+      "",
+      null,
+    ])
+      expect(esRobotDeVistaPrevia(robot), String(robot)).toBe(true);
+    for (const persona of [
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1",
+      "Mozilla/5.0 (Linux; Android 13; CUBOT P80) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36",
+      "Mozilla/5.0 (Linux; Android 14; SM-A546E) AppleWebKit/537.36 Chrome/130.0.0.0 Mobile Safari/537.36 [FB_IAB/FB4A;FBAV/480.0.0.0;]",
+      "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36",
+    ])
+      expect(esRobotDeVistaPrevia(persona), persona).toBe(false);
   });
 
   it("cuándo caduca y qué ruta es", () => {

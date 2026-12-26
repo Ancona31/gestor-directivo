@@ -4408,6 +4408,9 @@ export type Database = {
 "programacion_del_dia":
 { Args: { "p_hash": string,"p_ip": string }; Returns: Json
                            },
+"programacion_del_dia_huella":
+{ Args: { "p_hash": string }; Returns: string
+                           },
 "programacion_foto":
 { Args: { "p": Omit<Database["public"]['Tables']["programaciones_quirofano"]['Row'], Database["public"]['Tables']["programaciones_quirofano"]['ComputedFields']> }; Returns: Json
                            },

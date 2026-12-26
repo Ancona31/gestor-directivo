@@ -27,7 +27,8 @@ import { comoBytea, esFaltaDePimienta, pimientas } from "./pimienta";
  *    vuelve a comprobar y toma la unidad de esa sesión. Aquí no se usa la clave de servicio.
  *  - Página pública (`leerProgramacionDelDia`): la «sesión» es el token. PRIMERO su forma y solo
  *    entonces, con la clave de servicio, app.programacion_del_dia, que busca por la huella, frena por
- *    origen y contesta lo mismo si no existe, se apagó o caducó.
+ *    origen a quien prueba enlaces y contesta lo mismo si no existe, se apagó o caducó.
+ *  - Página abierta (`huellaDelDia`): igual, app.programacion_del_dia_huella; no trae datos.
  */
 
 const PREFIJO = "argus:enlace-del-dia:";
@@ -113,4 +114,14 @@ export async function leerProgramacionDelDia(
     .rpc("programacion_del_dia", { p_hash: comoBytea(hashDeToken(token)), p_ip: ip ?? "" });
   if (error) throw new Error("No se pudo leer la programación.");
   return programacionDelDia(data);
+}
+
+/** ¿Sigue abriendo, y con qué huella? Null: ya no. La página abierta la pregunta cada pocos segundos. */
+export async function huellaDelDia(token: string): Promise<string | null> {
+  if (!TOKEN_ENLACE.test(token)) return null;
+  const { data, error } = await clientePrivilegiado()
+    .schema("app")
+    .rpc("programacion_del_dia_huella", { p_hash: comoBytea(hashDeToken(token)) });
+  if (error) throw new Error("No se pudo comprobar el enlace.");
+  return typeof data === "string" ? data : null;
 }
