@@ -60,6 +60,8 @@ export interface ValorVista {
   /** El pendiente con su tarjeta abierta: uno a la vez. */
   abierta: string | null;
   abrir: (pendienteId: string | null) => void;
+  /** Recién hechos que siguen un momento donde estaban (`useSeAsienta`). */
+  enSuLugar: ReadonlySet<string>;
 }
 
 const Contexto = createContext<ValorVista | null>(null);

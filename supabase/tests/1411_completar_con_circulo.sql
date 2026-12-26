@@ -24,13 +24,17 @@ insert into public.servicios (id, unidad_id, nombre, clave) values
   (pg_temp.k('sb'), pg_temp.k('ub'), 'Ortopedia', 'g1411-b');
 insert into public.configuracion_servicio (servicio_id, unidad_id)
   select id, unidad_id from public.servicios where clave like 'g1411-%';
-create temp table gente (n text, u text, s text);
+create temp table gente (n text, u text, s text, t text default 'residente');
 insert into gente values ('ana', 'ua', 'sa'), ('beto', 'ua', 'sa'), ('dora', 'ua', 'sd'), ('carla', 'ub', 'sb');
+insert into gente values ('dina', 'ua', 'sd', 'medico_base'), ('ciro', 'ub', 'sb', 'medico_base');
 insert into auth.users (id, is_anonymous) select pg_temp.k(n), true from gente;
 insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo)
-  select pg_temp.k('p-' || n), pg_temp.k(u), pg_temp.k(s), 'residente', initcap(n) || ' Ficticia' from gente;
+  select pg_temp.k('p-' || n), pg_temp.k(u), pg_temp.k(s), t::public.tipo_personal, initcap(n) || ' Ficticia' from gente;
 insert into public.residentes (personal_id, unidad_id, servicio_id, grado)
-  select pg_temp.k('p-' || n), pg_temp.k(u), pg_temp.k(s), 'R2' from gente;
+  select pg_temp.k('p-' || n), pg_temp.k(u), pg_temp.k(s), 'R2' from gente where t = 'residente';
+insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula, turno, orden_rol)
+  select pg_temp.k('p-' || n), pg_temp.k(u), pg_temp.k(s), '9914110' || row_number() over (order by n), 'matutino', 1
+    from gente where t = 'medico_base';
 do $$
 declare x record; v text; s text := '';
 begin
@@ -119,19 +123,34 @@ begin
   perform pg_temp.soy('beto');
   r := pg_temp.falla(format('select app.fn_deshacer_foto(%L)', f));
   assert r ->> 'codigo' = '42501', 'la foto de Ana no la deshace Beto';
-  foreach quien in array array['dora', 'carla'] loop
+  foreach quien in array array['dora', 'dina', 'carla', 'ciro'] loop
     perform pg_temp.soy(quien);
     assert app.fotos_del_pendiente(v) = '[]', quien || ' no ve las fotos de otro servicio';
     assert pg_temp.falla(format('select app.fn_deshacer_foto(%L)', f)) ->> 'codigo' = 'P0002', quien;
     assert pg_temp.falla(format('select app.fn_deshacer_pendiente(%L)', v)) ->> 'codigo' = 'P0002', quien;
-    assert pg_temp.falla(format('select app.fn_deshacer_asignacion(%L, null)', v)) ->> 'codigo' = 'P0002', quien;
+    assert pg_temp.falla(format('select app.fn_deshacer_asignacion(%L, null)', v)) ->> 'codigo'
+             = case when quien in ('dina', 'ciro') then 'P0002' else '42501' end, quien;
   end loop;
   perform pg_temp.soy('ana');
   perform app.fn_deshacer_foto(f);
   assert (select anulado_en is not null and anulado_motivo = 'Se deshizo al guardarla' from public.archivos where id = f),
     'se anula, no se borra';
+  assert (select count(*) from auditoria.cambios where registro_id = f and operacion = 'U' and 'anulado_en' = any (campos)
+             and personal_declarado_id = pg_temp.k('p-ana') and ocurrido_en is not null) = 1, 'queda quién la deshizo y cuándo';
   assert (app.fn_deshacer_foto(f) ->> 'repetido')::boolean, 'repetirlo contesta lo mismo';
   assert (pg_temp.en_lista(v) ->> 'fotos')::int = 0;
+  f := pg_temp.foto('uno', v);
+  perform pg_temp.soy('beto');
+  perform app.fn_decidir_pendiente(v, 'hecho');
+  perform pg_temp.soy('ana');
+  assert pg_temp.falla(format('select app.fn_deshacer_foto(%L)', f)) ->> 'mensaje' like '%ya quedó hecho con esta foto%',
+    'tampoco si lo cerró otra persona con ella';
+  perform pg_temp.soy('beto');
+  perform app.fn_deshacer_pendiente(v);
+  perform pg_temp.soy('ana');
+  assert not (app.fn_deshacer_foto(f) ->> 'repetido')::boolean, 'reabierto, quien la tomó sí la deshace';
+  v := (pg_temp.sigue(v)).id;
+  assert pg_temp.falla(format('select app.fn_resolver_pendiente(%L)', v)) ->> 'pista' = 'falta_foto', 'y la vuelve a pedir';
   f := pg_temp.foto('uno', v);
   perform app.fn_decidir_pendiente(v, 'hecho');
   r := pg_temp.falla(format('select app.fn_deshacer_foto(%L)', f));

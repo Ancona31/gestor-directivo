@@ -28,6 +28,7 @@ import {
   ETIQUETA_PENDIENTE,
   haceCuanto,
   sePalomea,
+  seRecabaConUnToque,
   textoPendiente,
   textoResultado,
   type PendienteAbierto,
@@ -144,11 +145,19 @@ function useRenglon(p: PacienteDelCenso, x: PendienteAbierto) {
   const accion = accionDeRenglon(x, p.estancia_id);
   const contexto = contextoPendiente(p, x);
   const destino = destinoDePendiente(x, p.estancia_id);
-  // El círculo: lo que se da por hecho con un toque (sin trámite de por medio).
-  const circulo = accion.como === "resolver" && accion.etiqueta === "Hecho" && sePalomea(x);
+  // El círculo: lo que se da por hecho con un toque (sin trámite de por medio); también recabar algo
+  // sin números ni foto (la placa, la firma), como en Pendientes (Ángel, 26 dic).
+  const recaba =
+    accion.como === "resolver" &&
+    sePalomea(x) &&
+    !contexto.hilo &&
+    seRecabaConUnToque({ ...x, exigeFoto: contexto.exigeFoto });
+  const circulo =
+    recaba || (accion.como === "resolver" && accion.etiqueta === "Hecho" && sePalomea(x));
   const directo = circulo && !contexto.exigeFoto && !contexto.hilo;
-  const resolver = (opciones?: { conEvidencia?: boolean; yaLlego?: boolean }) =>
-    piso.resolver(x.id, texto, contexto, { comoResidente: true, ...opciones });
+  const resolver = (opciones?: { conEvidencia?: boolean; yaLlego?: boolean; directo?: boolean }) =>
+    piso.resolver(x.id, texto, contexto, opciones);
+  const completar = () => resolver({ directo: recaba });
   const hacer = () => {
     if (accion.como === "embudo" && accion.ruta) router.push(accion.ruta);
     else resolver({ yaLlego: true });
@@ -173,7 +182,9 @@ function useRenglon(p: PacienteDelCenso, x: PendienteAbierto) {
     contexto,
     destino,
     circulo,
+    recaba,
     directo,
+    completar,
     resolver,
     hacer,
     evidencia,
@@ -220,7 +231,7 @@ function RenglonDelPase({
     temporizador.current = window.setTimeout(
       () => {
         setCompletando(false);
-        r.resolver();
+        r.completar();
       },
       quieto ? 0 : 280,
     );
@@ -661,7 +672,7 @@ function CuerpoPendienteAbierto({
       </Lista>
       <div className="grid grid-cols-2 gap-2">
         {r.circulo ? (
-          <Boton icono="cheque" onClick={despues(() => r.resolver())} data-hecho-detalle="">
+          <Boton icono="cheque" onClick={despues(r.completar)} data-hecho-detalle="">
             Hecho
           </Boton>
         ) : (
@@ -671,6 +682,11 @@ function CuerpoPendienteAbierto({
             {r.accion.etiqueta}
           </Boton>
         )}
+        {r.recaba ? (
+          <Boton variante="gris" onClick={despues(() => r.resolver())} data-nota-detalle="">
+            Con nota…
+          </Boton>
+        ) : null}
         {!r.destino ? (
           <Boton variante="tintado" icono="clip" onClick={despues(r.evidencia)}>
             Evidencia

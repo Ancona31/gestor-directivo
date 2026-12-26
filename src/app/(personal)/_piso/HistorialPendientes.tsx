@@ -38,7 +38,7 @@ import {
   type HistorialPendientes as Historial,
   type RenglonHistorial,
 } from "@/lib/dominio/censo";
-import { deshacerPendienteAccion } from "./acciones";
+import { deshacerHechoAccion } from "./acciones";
 import { usePiso } from "./contexto";
 import { useParteDeFicha } from "./LecturaDeFicha";
 import {
@@ -298,7 +298,7 @@ export function DetallePendiente({
       {
         nombre: "Deshacer el pendiente",
         sobre: `pendiente:${r.id}`,
-        accion: deshacerPendienteAccion,
+        accion: deshacerHechoAccion,
         args: (clave) => [r.id, clave],
         repetible: true,
       },
@@ -421,6 +421,13 @@ export function DetallePendiente({
                   titulo={e === "anulado" ? "Lo anuló" : e === "hecho" ? "Lo hizo" : "Quién"}
                   valor={r.cerrado_por.nombre}
                   detalle={detalles[r.cerrado_por.id]}
+                />
+              ) : null}
+              {r.deshecho ? (
+                <FilaLista
+                  titulo="Se deshizo"
+                  valor={r.deshecho.por?.nombre ?? undefined}
+                  detalle={fechaHoraMerida(r.deshecho.en)}
                 />
               ) : null}
               {nota ? (

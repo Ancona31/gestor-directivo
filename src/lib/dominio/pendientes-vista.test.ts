@@ -193,3 +193,24 @@ describe("etiquetaDeGrupo", () => {
     ).toBe("Laboratorios, 2 de 5 hechos");
   });
 });
+
+describe("lo recién hecho se queda en su lugar (1411)", () => {
+  it("sigue entre los abiertos, en su orden, y ya cuenta como hecho", () => {
+    const [a, b, c] = [
+      pedido({ pedidoEn: "2026-12-15T08:00:00Z" }),
+      hecho({ pedidoEn: "2026-12-15T09:00:00Z", cerradoEn: "2026-12-15T15:00:00Z" }),
+      pedido({ pedidoEn: "2026-12-15T10:00:00Z" }),
+    ];
+    const lectura = { pacientes: [paciente("301")], pedidos: [c, b, a], yo: null };
+    for (const vista of ["cama", "tipo"] as const) {
+      const quieta = armarVistaPendientes(lectura, { vista, enSuLugar: new Set([b.id]) });
+      expect(quieta.grupos[0].abiertos.map((p) => p.id)).toEqual([a.id, b.id, c.id]);
+      expect(quieta.grupos[0].cerrados).toEqual([]);
+      expect(quieta.avance).toMatchObject({ hechos: 1, total: 3 });
+      expect(quieta.porFiltro.todos).toBe(2);
+      const asentada = armarVistaPendientes(lectura, { vista });
+      expect(asentada.grupos[0].abiertos.map((p) => p.id)).toEqual([a.id, c.id]);
+      expect(asentada.grupos[0].cerrados.map((p) => p.id)).toEqual([b.id]);
+    }
+  });
+});

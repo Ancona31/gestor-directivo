@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ZONA_HORARIA } from "./fechas";
 import {
+  quedaParaDeshacer,
   armarPendientesDeHoy,
   compararPacientes,
   diaAnterior,
@@ -438,5 +439,46 @@ describe("lectura de la base", () => {
       pedidoPor: { nombre: "Dra. Ana Cámara Ruiz", tipo: "medico_base", grado: null },
       solicitud: { modo: "sin_imprimir", por: null },
     });
+  });
+});
+
+describe("«Deshacer» en cada hecho de la lista (1411)", () => {
+  const yo = { id: "r1", nombre: "Luis Tun", tipo: "residente" as const, grado: "R2" };
+  const mio = {
+    estado: "resuelto" as const,
+    decision: "hecho" as const,
+    cerradoPor: yo,
+    cerradoEn: "2026-12-04T15:00:00Z",
+  };
+  it("lo mío, 10 minutos", () => {
+    expect(quedaParaDeshacer(pedido(mio), "r1", "2026-12-04T15:04:00Z")).toBe(6 * 60_000);
+    // La captura de laboratorios lo cierra sin decisión.
+    expect(
+      quedaParaDeshacer(
+        pedido({ ...mio, tipo: "actualizar_labs", decision: null }),
+        "r1",
+        "2026-12-04T15:00:00Z",
+      ),
+    ).toBe(600_000);
+    expect(quedaParaDeshacer(pedido(mio), "r1", "2026-12-04T15:10:00Z")).toBeNull();
+  });
+  it("ni lo de otra persona, ni lo abierto, ni lo que se corrige donde se hizo", () => {
+    const ahora = "2026-12-04T15:01:00Z";
+    expect(quedaParaDeshacer(pedido(mio), "r2", ahora)).toBeNull();
+    expect(quedaParaDeshacer(pedido(mio), null, ahora)).toBeNull();
+    expect(quedaParaDeshacer(pedido(), "r1", ahora)).toBeNull();
+    expect(
+      quedaParaDeshacer(
+        pedido({ ...mio, estado: "cancelado", decision: "no_aplica" }),
+        "r1",
+        ahora,
+      ),
+    ).toBeNull();
+    for (const tipo of [
+      "programar_cirugia",
+      "material_osteosintesis",
+      "preguntar_alergias",
+    ] as const)
+      expect(quedaParaDeshacer(pedido({ ...mio, tipo }), "r1", ahora), tipo).toBeNull();
   });
 });

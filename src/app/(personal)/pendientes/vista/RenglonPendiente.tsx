@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type MouseEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
 import { clases, EnlaceTransicion, Icono, type NombreIcono } from "@/componentes/ui";
 import { textoSeRepite } from "@/lib/dominio/pendientes-recurrentes";
 import {
@@ -11,10 +11,12 @@ import {
   enEsperaDelHilo,
   rutaFichaPendiente,
   sePalomea,
+  seRecabaConUnToque,
 } from "@/lib/dominio/censo";
 import { accionDeRenglon } from "@/lib/dominio/pase/pase";
 import {
   lugarDelPaciente,
+  quedaParaDeshacer,
   quienCorto,
   situacionDe,
   textoCierre,
@@ -72,20 +74,12 @@ export function RenglonPendiente({
   const grande = v.disposicion === "ipad";
   const pregunta = PREGUNTA_DE_PENDIENTE[p.tipo];
   const contestando = !!pregunta && piso.antecedentes.estado(p.estanciaId, pregunta).abierta;
-  const optimista = p.estado === "abierto" && piso.oculto(p.id) && !contestando;
-  const [completando, setCompletando] = useState(false);
-  // El toque ya dado que espera su palomita: si el renglón se va antes (otra persona lo cerró, cambió el
-  // filtro), se manda en ese momento; nunca se pierde.
-  const porMandar = useRef<{ reloj: number; mandar: () => void } | null>(null);
-  useEffect(
-    () => () => {
-      if (!porMandar.current) return;
-      window.clearTimeout(porMandar.current.reloj);
-      porMandar.current.mandar();
-    },
-    [],
-  );
-  const s: Situacion = optimista || completando ? "hecho" : situacionDe(p);
+  // Palomeado aquí y todavía sin la respuesta de la base.
+  const optimista = piso.oculto(p.id) && !p.cerradoPor && !contestando;
+  // Recién hecho: se queda donde estaba y del mismo alto, para que nada se mueva bajo el dedo.
+  const quieto = v.enSuLugar.has(p.id) && p.estado !== "abierto";
+  const refRenglon = useMismoAlto(quieto);
+  const s: Situacion = optimista ? "hecho" : situacionDe(p);
   const vigente = v.delCenso.get(p.id) ?? null;
   const paciente = v.pacienteDe(p.estanciaId);
   const texto = textoPedido(p);
@@ -103,6 +97,9 @@ export function RenglonPendiente({
     sePalomea(vigente.x) &&
     !enEsperaDelHilo(vigente.x.hilo);
   const simple = palomeable && accion?.etiqueta === "Hecho";
+  // Recabar algo sin números ni foto (la placa, la firma): un toque; su hoja, con la nota, en la tarjeta.
+  const recaba =
+    palomeable && !contexto?.hilo && seRecabaConUnToque({ ...contexto!, tipo: p.tipo });
   const fotos = p.fotos ?? 0;
   // Un toque y ya: se ve palomeado antes de irse a «hechos». Si pide foto y no la tiene, la cámara.
   const directo = simple && !contexto?.hilo && (!contexto?.exigeFoto || fotos > 0);
@@ -116,23 +113,10 @@ export function RenglonPendiente({
   };
   const resolver = (o: Parameters<typeof piso.resolver>[3] = {}) => {
     cerrarTarjeta();
-    piso.resolver(vigente!.x.id, texto, contexto!, { comoResidente: true, ...o });
+    piso.resolver(vigente!.x.id, texto, contexto!, o);
   };
-  const completar = () => {
-    if (!directo) return resolver({ conCamara: { yaTiene: false } });
-    cerrarTarjeta();
-    setCompletando(true);
-    const quieto = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const mandar = () => {
-      porMandar.current = null;
-      setCompletando(false);
-      piso.resolver(vigente!.x.id, texto, contexto!, {
-        comoResidente: true,
-        conCamara: { yaTiene: true },
-      });
-    };
-    porMandar.current = { mandar, reloj: window.setTimeout(mandar, quieto ? 0 : 280) };
-  };
+  const completar = () =>
+    resolver(recaba ? { directo: true } : { conCamara: { yaTiene: directo } });
   const deFoto = {
     pendienteId: p.id,
     estanciaId: p.estanciaId,
@@ -162,7 +146,7 @@ export function RenglonPendiente({
       }
     : !accion || !contexto
       ? null
-      : simple
+      : simple || recaba
         ? { verbo: "Completar", marca: "completar", alTocar: completar }
         : {
             verbo: accion.etiqueta,
@@ -174,7 +158,8 @@ export function RenglonPendiente({
 
   const guardia = textoGuardia(p.guardia, v.fecha);
   const tiempo = abierto ? tiempoDelPedido(p, v.zona, v.generadoEn) : null;
-  const cierre = optimista || completando ? "Hecho · ahora" : textoCierre(p, v.zona, v.fecha);
+  const cierre = optimista ? "Hecho · ahora" : textoCierre(p, v.zona, v.fecha);
+  const queda = quieto || paciente?.egresado ? null : quedaParaDeshacer(p, v.yo, v.generadoEn);
   const nota = notaDelCierre(p.nota, p.resultado);
   const cancelado = s === "no_aplica" || s === "anulado";
   const tuyo = !!v.yo && p.asignadoA?.id === v.yo;
@@ -262,6 +247,7 @@ export function RenglonPendiente({
     ) : null;
     return (
       <li
+        ref={refRenglon}
         data-pedido-hoy={p.pedidoId}
         data-vigente={p.id}
         data-situacion={s}
@@ -306,9 +292,10 @@ export function RenglonPendiente({
   }
 
   const puedeAbrirse = !!paso || conFoto || !!alAsignar || fotos > 0;
-  const desplegada = puedeAbrirse && v.abierta === p.id;
+  const desplegada = puedeAbrirse && !quieto && v.abierta === p.id;
   return (
     <li
+      ref={refRenglon}
       data-pedido-hoy={p.pedidoId}
       data-vigente={p.id}
       data-situacion={s}
@@ -322,7 +309,14 @@ export function RenglonPendiente({
           : "py-0.5 pr-3 pl-0.5",
       )}
     >
-      <Marca s={s} paso={paso} compacto={compacto} grande={grande} texto={texto} />
+      <Marca
+        s={s}
+        paso={paso}
+        enSuLugar={quieto}
+        compacto={compacto}
+        grande={grande}
+        texto={texto}
+      />
       <div className="min-w-0 flex-1">
         <div className={clases("relative flex gap-2", compacto ? "py-1.5" : "py-2.5")}>
           <div className="min-w-0 flex-1">
@@ -345,6 +339,7 @@ export function RenglonPendiente({
                   aria-expanded={desplegada}
                   aria-controls={desplegada ? idPanel : undefined}
                   onClick={() => {
+                    if (quieto) return;
                     alElegir?.(p.id);
                     v.abrir(desplegada ? null : p.id);
                   }}
@@ -387,7 +382,7 @@ export function RenglonPendiente({
                 ) : null}
               </p>
             ) : null}
-            {s === "hecho" && !optimista && !completando ? (
+            {s === "hecho" && !optimista && !quieto ? (
               <LineaResultado
                 tipo={p.tipo}
                 decision={p.decision}
@@ -397,6 +392,14 @@ export function RenglonPendiente({
               />
             ) : null}
           </div>
+          {queda ? (
+            <BotonDeshacer
+              key={p.cerradoEn}
+              texto={texto}
+              queda={queda}
+              alDeshacer={() => piso.deshacerHecho(p.id, texto)}
+            />
+          ) : null}
           {fotos ? (
             <span
               data-cuantas-fotos={fotos}
@@ -417,19 +420,24 @@ export function RenglonPendiente({
             paso={paso}
             alFoto={conFoto ? () => piso.abrirCamaraDe(deFoto) : undefined}
             alAsignar={alAsignar}
-            mas={
-              conFoto
-                ? {
-                    etiqueta: conHoja
-                      ? "Con nota o de la galería"
-                      : s === "hecho"
-                        ? "Nota o foto de la galería"
-                        : "Foto de la galería",
-                    marca: conHoja ? "hoja" : s === "hecho" ? "hecho" : "abierto",
-                    alTocar: agregarEvidencia,
-                  }
-                : undefined
-            }
+            mas={[
+              ...(recaba
+                ? [{ etiqueta: "Con nota", marca: "recabar", alTocar: () => resolver() }]
+                : []),
+              ...(conFoto
+                ? [
+                    {
+                      etiqueta: conHoja
+                        ? "Con nota o de la galería"
+                        : s === "hecho"
+                          ? "Nota o foto de la galería"
+                          : "Foto de la galería",
+                      marca: conHoja ? "hoja" : s === "hecho" ? "hecho" : "abierto",
+                      alTocar: agregarEvidencia,
+                    },
+                  ]
+                : []),
+            ]}
           />
         ) : null}
       </div>
@@ -437,9 +445,65 @@ export function RenglonPendiente({
   );
 }
 
+/**
+ * Mientras `quieto`, el renglón conserva el alto que tenía (con su tarjeta, si estaba abierta): lo de abajo no sube
+ * ni baja hasta que la lista se asienta, y el hueco no hace nada al tocarlo.
+ */
+function useMismoAlto(quieto: boolean) {
+  const ref = useRef<HTMLLIElement>(null);
+  const alto = useRef(0);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    if (quieto) {
+      if (!alto.current) return;
+      el.style.height = `${alto.current}px`;
+      el.style.overflow = "hidden";
+      return () => {
+        el.style.height = "";
+        el.style.overflow = "";
+      };
+    }
+    const o = new ResizeObserver(() => (alto.current = el.getBoundingClientRect().height));
+    o.observe(el);
+    return () => o.disconnect();
+  }, [quieto]);
+  return ref;
+}
+
+/** «Deshacer» de un hecho reciente: se va solo a los 10 minutos. No estorba al resto de la tarjeta. */
+function BotonDeshacer({
+  texto,
+  queda,
+  alDeshacer,
+}: {
+  texto: string;
+  queda: number;
+  alDeshacer: () => void;
+}) {
+  const [vence, setVence] = useState(false);
+  useEffect(() => {
+    const reloj = window.setTimeout(() => setVence(true), queda);
+    return () => window.clearTimeout(reloj);
+  }, [queda]);
+  if (vence) return null;
+  return (
+    <button
+      type="button"
+      data-deshacer-hecho=""
+      aria-label={`Deshacer: ${texto}`}
+      onClick={alDeshacer}
+      className="boton-resorte relative z-1 -my-1.5 inline-flex min-h-toque shrink-0 items-center self-start rounded-full px-2 text-pie font-semibold text-acento"
+    >
+      Deshacer
+    </button>
+  );
+}
+
 function Marca({
   s,
   paso,
+  enSuLugar = false,
   compacto,
   grande,
   texto,
@@ -447,6 +511,8 @@ function Marca({
   s: Situacion;
   /** Lo que hace el círculo al tocarlo; sin él, solo se ve. */
   paso: PasoDePendiente | null;
+  /** Recién hecho y todavía donde estaba: sigue siendo el mismo botón (con su foco), ya sin efecto. */
+  enSuLugar?: boolean;
   compacto: boolean;
   grande: boolean;
   texto: string;
@@ -459,6 +525,20 @@ function Marca({
     "inline-flex items-center justify-center rounded-full transition-[background-color,border-color,transform] duration-(--duracion-rapida) ease-resorte",
     compacto ? "size-5" : grande ? "size-[30px]" : "size-[26px]",
   );
+  if (s === "hecho" && enSuLugar)
+    return (
+      <button
+        type="button"
+        data-circulo=""
+        aria-disabled="true"
+        aria-label={`Hecho: ${texto}`}
+        className={clases(caja, "cursor-default rounded-full")}
+      >
+        <span className={clases(anillo, "bg-verde text-white")}>
+          <Icono nombre="cheque" tamano={compacto ? 12 : 15} grosor={3.2} />
+        </span>
+      </button>
+    );
   if (s === "hecho")
     return (
       <span aria-hidden="true" className={caja}>

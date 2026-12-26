@@ -418,6 +418,12 @@ begin
     ('app.fn_deshacer_asignacion(uuid, uuid, uuid)', '{authenticated}'),
     ('app.fn_deshacer_foto(uuid)', '{authenticated}'),
     ('app.fn_deshacer_bateria(uuid)', '{authenticated}'),
+    ('app.fn_deshacer_hecho(uuid, uuid)', '{authenticated}'),
+    ('app.pendiente_deshecho(public.pendientes)', '{}'),
+    ('app.pendiente_pasar_quien_lo_tiene(uuid, uuid, uuid)', '{}'),
+    ('app.pendiente_usa_captura(public.pendientes, timestamptz, text[])', '{}'),
+    ('app.labs_prequirurgicos_completos(uuid)', '{}'),
+    ('app.rechazar_captura_usada(public.pendientes)', '{}'),
     ('app.fotos_del_pendiente(uuid)', '{authenticated}'),
     -- Jefatura (0030–0031)
     ('app.fn_ordenar_rol(uuid[])', '{authenticated}'),

@@ -21,6 +21,7 @@ import {
   lineaProgramar,
   nombreCorto,
   pasoDe,
+  sePalomea,
   textoSinQuien,
   type DecisionPendiente,
   type EstadoPendiente,
@@ -432,6 +433,27 @@ export function textoCierre(
       : horaEnZona(p.cerradoEn, zona)
     : null;
   return [que, quienCorto(p.cerradoPor), cuando].filter(Boolean).join(" · ");
+}
+
+/** Lo que dura «Deshacer» (el mismo límite lo pone la base). */
+export const PARA_DESHACER_MS = 10 * 60_000;
+
+/**
+ * Cuánto queda para deshacer un hecho de la lista (1411): solo lo que marcó quien mira y que se palomea o se captura
+ * aquí. Lo que se cumple en su pantalla (programar, elegir material, las preguntas del ingreso) se corrige ahí.
+ * Decide la base (app.fn_deshacer_hecho); esto solo dice si se ofrece. null: no se ofrece.
+ */
+export function quedaParaDeshacer(
+  p: PedidoDeHoy,
+  yo: string | null | undefined,
+  ahora: string | undefined,
+): number | null {
+  if (situacionDe(p) !== "hecho" || !p.cerradoEn || !yo || p.cerradoPor?.id !== yo) return null;
+  if (p.decision && p.decision !== "hecho") return null;
+  if (!sePalomea(p) || p.tipo === "en_condiciones" || p.tipo === "material_osteosintesis")
+    return null;
+  const queda = PARA_DESHACER_MS - (Date.parse(ahora ?? "") - Date.parse(p.cerradoEn));
+  return queda > 0 ? queda : null;
 }
 
 /** «Pidió Dra. Cámara · 08:12» (o «Pidió el jefe»). */

@@ -218,7 +218,7 @@ function HojaSolicitudes({
                     alCerrar();
                     // También a quien asigna: aquí se vino a imprimir (Ángel, 25 dic) y, al salir la
                     // hoja, el pendiente pasa a «recabar».
-                    piso.resolver(vigente.x.id, texto, contexto, { comoResidente: true });
+                    piso.resolver(vigente.x.id, texto, contexto);
                   }}
                 >
                   Imprimir

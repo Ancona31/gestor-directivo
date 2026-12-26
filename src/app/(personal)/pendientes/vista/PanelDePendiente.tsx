@@ -53,7 +53,7 @@ export function PanelDePendiente({
   /** Solo a quien asigna: el jefe y el médico de base. */
   alAsignar?: () => void;
   /** Lo menos común, discreto: la galería y la nota. */
-  mas?: { etiqueta: string; marca: string; alTocar: () => void };
+  mas: { etiqueta: string; marca: string; alTocar: () => void }[];
 }) {
   const ref = useRef<HTMLDivElement>(null);
   // En una tarjeta que se desplaza por dentro, lo recién abierto podía quedar debajo de la orilla.
@@ -125,16 +125,21 @@ export function PanelDePendiente({
           ) : null}
         </div>
       ) : null}
-      {mas ? (
-        <button
-          type="button"
-          data-evidencia={mas.marca}
-          aria-label={`${mas.etiqueta}: ${texto}`}
-          onClick={mas.alTocar}
-          className="boton-resorte -my-1.5 min-h-toque self-start rounded-full pr-2 text-left text-pie font-semibold text-acento"
-        >
-          {mas.etiqueta}
-        </button>
+      {mas.length ? (
+        <div className="-my-1.5 flex flex-wrap gap-x-4">
+          {mas.map((m) => (
+            <button
+              key={m.marca}
+              type="button"
+              data-evidencia={m.marca}
+              aria-label={`${m.etiqueta}: ${texto}`}
+              onClick={m.alTocar}
+              className="boton-resorte min-h-toque rounded-full pr-2 text-left text-pie font-semibold text-acento"
+            >
+              {m.etiqueta}
+            </button>
+          ))}
+        </div>
       ) : null}
     </div>
   );

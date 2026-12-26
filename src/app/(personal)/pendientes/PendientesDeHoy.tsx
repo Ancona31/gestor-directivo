@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import {
   BarraBusqueda,
   clases,
@@ -46,6 +46,7 @@ import { Carrusel, ListaPorTipo } from "./vista/Celular";
 import { DosPaneles } from "./vista/Ipad";
 import { Tablero } from "./vista/Escritorio";
 import { CabeceraGrupo, CuerpoGrupo } from "./vista/GrupoPendientes";
+import { useSeAsienta } from "./vista/se-asienta";
 import { DocumentosPendientes } from "./vista/DocumentosPendientes";
 import {
   ProveedorVista,
@@ -140,6 +141,8 @@ function Vista({ lectura, censo, rol, filtroPedido, conModo }: PropsPendientesDe
       }),
     [lectura, piso],
   );
+  const raiz = useRef<HTMLDivElement>(null);
+  const { enSuLugar, props: asentada } = useSeAsienta(raiz, pedidos);
   const disposicion: Disposicion = disp?.disposicion ?? "celular";
   const conBusqueda = disposicion !== "celular";
   const armada = useMemo(
@@ -147,10 +150,10 @@ function Vista({ lectura, censo, rol, filtroPedido, conModo }: PropsPendientesDe
       lectura
         ? armarVistaPendientes(
             { pacientes: lectura.pacientes, pedidos, yo: lectura.yo },
-            { vista, filtro, busqueda: conBusqueda ? busqueda : "" },
+            { vista, filtro, busqueda: conBusqueda ? busqueda : "", enSuLugar },
           )
         : null,
-    [lectura, pedidos, vista, filtro, busqueda, conBusqueda],
+    [lectura, pedidos, vista, filtro, busqueda, conBusqueda, enSuLugar],
   );
 
   const delCenso = useMemo<DelCenso>(() => {
@@ -176,8 +179,9 @@ function Vista({ lectura, censo, rol, filtroPedido, conModo }: PropsPendientesDe
       disposicion,
       abierta,
       abrir: setAbierta,
+      enSuLugar,
     };
-  }, [lectura, censo, delCenso, disposicion, abierta]);
+  }, [lectura, censo, delCenso, disposicion, abierta, enSuLugar]);
 
   // Ingresos por completar (lado y tratante no son pendientes): con «Todos» y, los propios, con
   // «Míos». No cuentan en el avance: son del ingreso, no renglones de la lista.
@@ -278,7 +282,12 @@ function Vista({ lectura, censo, rol, filtroPedido, conModo }: PropsPendientesDe
           </>
         }
       >
-        <div className="@container flex flex-col gap-3 pb-8" data-pendientes-de-hoy="">
+        <div
+          ref={raiz}
+          {...asentada}
+          className="@container flex flex-col gap-3 pb-8"
+          data-pendientes-de-hoy=""
+        >
           {porCompletar.length ? (
             <section
               aria-label="Ingresos por completar"

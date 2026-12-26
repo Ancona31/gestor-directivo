@@ -17,7 +17,6 @@ import { Notificacion, type NombreIcono } from "@/componentes/ui";
 import {
   abreMaterial,
   esperaQueLlegue,
-  YA_LLEGO_MATERIAL,
   CICLO_DE_SOLICITUD,
   cierreDe,
   deAlta,
@@ -31,6 +30,7 @@ import {
   antecedenteDe,
   PREGUNTA_DE_PENDIENTE,
   residenteCorto,
+  seRecabaConUnToque,
   tiempoDe,
   type AsignacionPendiente,
   type EstudiosDelPendiente,
@@ -60,6 +60,7 @@ import { useAntecedentesDelPiso, type AntecedentesDelPiso } from "./antecedentes
 import {
   deshacerAsignacionAccion,
   deshacerFotoAccion,
+  deshacerHechoAccion,
   deshacerPendienteAccion,
   marcarPreparacionAccion,
   resolverPendienteAccion,
@@ -196,7 +197,6 @@ interface ValorPiso {
     texto: string,
     de?: ContextoPendiente,
     opciones?: {
-      comoResidente?: boolean;
       /**
        * Completar dejando evidencia (p9): el pendiente simple abre «¿Quedó hecho?» con su nota y
        * sus fotos en vez de cerrarse con el toque.
@@ -209,12 +209,13 @@ interface ValorPiso {
        * cámara en ese toque y al guardarla queda hecho; si ya la tiene, queda hecho.
        */
       conCamara?: { yaTiene: boolean };
+      /** El círculo, al recabar algo sin números ni foto (`seRecabaConUnToque`): en ese toque, sin hoja. */
+      directo?: boolean;
     },
   ) => void;
   /**
-   * Abrir la hoja de asignar (jefe o médico de base) aunque tocar el renglón lleve a otra pantalla:
-   * «Cerrar la cirugía» se abre en Quirófano y el material en su panel. Para quien no asigna, lo
-   * mismo que `resolver`. `alElegir`: elegir a quién ya lo asigna (la tarjeta de Pendientes).
+   * Abrir la hoja de asignar (jefe o médico de base). Va siempre aparte: tocar un pendiente hace lo que
+   * sigue, también para ellos (Ángel, 26 dic). `alElegir`: elegir a quién ya lo asigna (la tarjeta de Pendientes).
    */
   asignar: (
     pendienteId: string,
@@ -222,7 +223,7 @@ interface ValorPiso {
     de?: ContextoPendiente,
     opciones?: { alElegir?: boolean },
   ) => void;
-  /** Rol de quien mira (0401): el jefe y el médico de base asignan primero fuera del pase. */
+  /** Rol de quien mira (0401): el jefe y el médico de base además asignan. */
   rol: RolPiso;
   /** Quien mira completa pendientes (1000: el jefe, el médico de base y el residente). */
   completa: boolean;
@@ -240,6 +241,8 @@ interface ValorPiso {
   avisar: (a: AvisoPiso) => void;
   /** El botón «Deshacer» de un aviso: lo deshace, regresa el pendiente a la lista y lo dice. */
   conDeshacer: <A extends unknown[]>(p: LoQueSeDeshace<A>) => NonNullable<AvisoPiso["accion"]>;
+  /** «Deshacer» de un hecho reciente de la lista (1411): al completar varios, cada uno trae el suyo. */
+  deshacerHecho: (pendienteId: string, texto: string) => void;
   /** Manejo común del resultado de una acción: error o sesión vencida. */
   revisar: <T>(r: Resultado<T>) => r is { ok: true; valor: T };
   sesionVencida: boolean;
@@ -704,6 +707,18 @@ export function ProveedorPiso({
       }),
     [conDeshacer],
   );
+  const deshacerHecho = useCallback<ValorPiso["deshacerHecho"]>(
+    (pendienteId, texto) =>
+      conDeshacer({
+        nombre: "Deshacer el pendiente",
+        sobre: `pendiente:${pendienteId}`,
+        accion: deshacerHechoAccion,
+        args: (clave) => [pendienteId, clave],
+        mensaje: texto,
+        pendienteId,
+      }).alElegir(),
+    [conDeshacer],
+  );
   const avisarConDeshacer = useCallback(
     (
       titulo: string,
@@ -731,12 +746,12 @@ export function ProveedorPiso({
       texto: string,
       deLlamada?: ContextoPendiente,
       opciones?: {
-        comoResidente?: boolean;
         asignar?: boolean;
         alElegir?: boolean;
         conEvidencia?: boolean;
         yaLlego?: boolean;
         conCamara?: { yaTiene: boolean };
+        directo?: boolean;
         /** Ya tiene la foto que pedía: sigue la captura. */
         conSuFoto?: boolean;
       },
@@ -745,16 +760,24 @@ export function ProveedorPiso({
       const delCenso = registro.get(pendienteId);
       if (deLlamada && delCenso) deLlamada = { ...delCenso, ...deLlamada };
       const de = deLlamada;
-      // «Cerrar la cirugía» (p1): se cumple en el cierre de Quirófano, no con una palomita. Asignarlo
-      // (p2) es la acción aparte del jefe o el médico de base.
-      const asigna = rolEfectivo === "jefe" || rolEfectivo === "medico_base";
-      if (de?.destino && !(opciones?.asignar && asigna)) {
+      // Asignar va aparte (jefe o médico de base); tocar el pendiente hace lo que sigue, a los tres (26 dic).
+      if (opciones?.asignar) {
+        if (de && (rolEfectivo === "jefe" || rolEfectivo === "medico_base"))
+          setAsignar({
+            p: hojaDe(pendienteId, texto, de),
+            de,
+            alElegir: Boolean(opciones.alElegir),
+          });
+        return;
+      }
+      // «Cerrar la cirugía» (p1): se cumple en el cierre de Quirófano, no con una palomita.
+      if (de?.destino) {
         router.push(de.destino);
         return;
       }
       // El material (Ángel, 23 dic): «ahí se tiene que abrir directamente la petición… para elegirlo»,
-      // a quien lo toque. Asignarlo es la acción aparte del jefe o el médico de base.
-      if (de && abreMaterial(de) && !(opciones?.asignar && asigna)) {
+      // a quien lo toque.
+      if (de && abreMaterial(de)) {
         elegirMaterial({
           estanciaId: de.estanciaId,
           paciente: de.paciente,
@@ -780,20 +803,6 @@ export function ProveedorPiso({
       }
       if (de && h && (h.fase === "espera" || h.fase === "jefatura" || h.fase === "no_se_pudo")) {
         setHiloAbierto({ pendienteId, estanciaId: de.estanciaId, paciente: de.paciente, hilo: h });
-        return;
-      }
-      // Fuera del pase, el jefe y el médico de base asignan y dirigen primero; completar es su
-      // acción secundaria («Completarlo yo»; decisión 3 del 3 dic y 1000: los tres completan).
-      if (
-        de &&
-        !opciones?.comoResidente &&
-        (rolEfectivo === "medico_base" || rolEfectivo === "jefe")
-      ) {
-        setAsignar({
-          p: hojaDe(pendienteId, texto, de),
-          de,
-          alElegir: Boolean(opciones?.alElegir),
-        });
         return;
       }
       // «¿Qué contestó Neumología?»: la interconsulta del hilo se contesta en su embudo.
@@ -851,22 +860,29 @@ export function ProveedorPiso({
         return;
       }
       if (de && tiempo === "recabar") {
-        if (opciones?.yaLlego && esperaQueLlegue(de)) {
+        if (
+          (opciones?.yaLlego && esperaQueLlegue(de)) ||
+          (opciones?.directo && seRecabaConUnToque(de))
+        ) {
+          // Lo que confirma («Ya llegó el material», «Ya están los donadores») queda como nota, igual que en su hoja.
+          const confirma = CICLO_DE_SOLICITUD[de.tipo]?.confirmar;
           setOcultos((s) => new Set(s).add(pendienteId));
           guardarAccion(
             enSegundoPlano,
             {
-              nombre: YA_LLEGO_MATERIAL,
+              nombre: confirma ?? "Marcar hecho",
               sobre: `pendiente:${pendienteId}`,
               accion: cerrarPendienteAccion,
-              args: () => [pendienteId, YA_LLEGO_MATERIAL],
+              args: () => [pendienteId, confirma],
               repetible: true,
             },
             (r) => {
               if (!revisar(r)) return quitar(pendienteId);
               avisarConDeshacer(
-                YA_LLEGO_MATERIAL,
-                de.paciente ?? texto,
+                confirma ?? "Hecho",
+                confirma && de.paciente
+                  ? de.paciente
+                  : [texto, de.paciente].filter(Boolean).join(" · "),
                 pendienteId,
                 "cheque",
                 r.valor.cambio,
@@ -1133,6 +1149,7 @@ export function ProveedorPiso({
       marcarTarea,
       avisar,
       conDeshacer,
+      deshacerHecho,
       revisar,
       sesionVencida,
       esJefe,
@@ -1164,6 +1181,7 @@ export function ProveedorPiso({
       marcarTarea,
       avisar,
       conDeshacer,
+      deshacerHecho,
       revisar,
       sesionVencida,
       esJefe,
@@ -1506,7 +1524,7 @@ export function ProveedorPiso({
         alCompletar={(p) => {
           const de = asignar?.de;
           setAsignar(null);
-          if (de) resolver(p.pendienteId, p.texto, de, { comoResidente: true });
+          if (de) resolver(p.pendienteId, p.texto, de);
         }}
       />
       {quitarAbierto ? (
@@ -1538,7 +1556,7 @@ export function ProveedorPiso({
         alSeguir={(h) => {
           const de = primeroFoto?.de;
           setPrimeroFoto(null);
-          if (de) resolver(h.pendienteId, h.texto, de, { comoResidente: true, conSuFoto: true });
+          if (de) resolver(h.pendienteId, h.texto, de, { conSuFoto: true });
         }}
       />
       <HojaDiferirAlta pregunta={diferir} alCerrar={() => setDiferir(null)} />

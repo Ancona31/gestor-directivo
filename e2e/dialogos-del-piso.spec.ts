@@ -222,7 +222,7 @@ test("«Asignar» del jefe: el interruptor «Prioritario» marca para quien diga
   const f = await ficha(page, e);
   const r = renglon(f, id);
   await esperarHidratacion(r);
-  await r.click();
+  await f.locator(`[data-asignar-pendiente="${id}"]`).click();
   const hoja = page.getByRole("dialog", { name: /Tele de tórax/ });
   await expect(hoja.locator("[data-hoja-asignar]")).toBeVisible();
   // «Para» abre solo: elegir sigue siendo de un toque.

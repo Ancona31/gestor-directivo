@@ -145,9 +145,9 @@ test("el jefe asigna un pendiente libre desde la tabla; al equipo le llega nuevo
 
   // El jefe lo creó: para él nunca fue nuevo.
   const fichaJefe = await abrirFicha(page, "Paciente Prueba R2 Uno");
-  // Para el jefe el toque del renglón es «Asignar» (0401).
+  // Para el jefe el toque del renglón es lo que sigue, como para los demás (26 dic).
   const filaJefe = fichaJefe.getByRole("button", {
-    name: "Asignar: Solicitar interconsulta a Hematología",
+    name: "Imprimir solicitud: Solicitar interconsulta a Hematología",
   });
   await expect(filaJefe).toBeVisible();
   await expect(filaJefe).not.toContainText("Nuevo");

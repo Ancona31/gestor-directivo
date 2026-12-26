@@ -15,6 +15,7 @@ import {
   deshacerAsignacion,
   deshacerBateria,
   deshacerFoto,
+  deshacerHecho,
   deshacerPendiente,
   ErrorCenso,
   fallaCenso,
@@ -180,6 +181,14 @@ export async function deshacerPendienteAccion(
 ): Promise<Resultado> {
   return conCaptura(async (c) => {
     await deshacerPendiente(c, pendienteId, clave);
+    return undefined;
+  });
+}
+
+/** «Deshacer» de cada hecho reciente de la lista de Pendientes (1411). */
+export async function deshacerHechoAccion(pendienteId: string, clave?: string): Promise<Resultado> {
+  return conCaptura(async (c) => {
+    await deshacerHecho(c, pendienteId, clave);
     return undefined;
   });
 }

@@ -913,6 +913,21 @@ export async function deshacerPendiente(
   );
 }
 
+/**
+ * «Deshacer» de un hecho de la lista (1411): lo que lo cerró, sea el toque, la captura o la valoración. La base elige.
+ */
+export async function deshacerHecho(
+  cliente: ClienteSupabase,
+  pendienteId: string,
+  clave?: string,
+): Promise<void> {
+  await llamar(
+    cliente,
+    "fn_deshacer_hecho",
+    sinVacios({ p_pendiente: pendienteId, p_clave: clave }),
+  );
+}
+
 /** «Deshacer» de asignar (1411): regresa a quien lo tenía, si nadie lo cambió después de `quedo`. */
 export async function deshacerAsignacion(
   cliente: ClienteSupabase,

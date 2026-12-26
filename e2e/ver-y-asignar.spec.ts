@@ -203,8 +203,11 @@ for (const telefono of [true, false]) {
     const lista = page.getByRole("dialog", { name: /Lo atorado/ });
     await expect(lista).toBeVisible({ timeout: 10_000 });
     await expect(lista).toContainText("3 pendientes de 2 pacientes");
-    const asignar = lista.locator('[data-accion-renglon="Asignar"]');
+    const asignar = lista.locator("[data-asignar-renglon]");
     await expect(asignar).toHaveCount(3);
+    // Lo primero de cada renglón es lo que toca hacer; asignar va aparte (Ángel, 26 dic).
+    await expect(lista.locator("[data-accion-renglon]")).toHaveCount(3);
+    await expect(lista.getByRole("button", { name: /^Cerrar: Transfundir/ })).toBeVisible();
     await expect(lista.getByRole("listitem").first()).toContainText("Interconsulta a Hematología");
     await expect(lista).toContainText(/Sin recabar hace 14 h · Transfundir/);
     await expect(lista).toContainText(/Sin recabar hace 14 h · Recabar tele de tórax/);
@@ -229,9 +232,12 @@ for (const telefono of [true, false]) {
     await expect(lista).toBeHidden();
     const ficha = fichaDe(page, e.a.nombre);
     await expect(ficha).toBeVisible({ timeout: 10_000 });
-    const enFicha = ficha.locator(`[id="pendiente-${e.tele}"] > button`);
+    const enFicha = ficha.locator(`[data-asignar-pendiente="${e.tele}"]`);
     await expect(enFicha).toBeInViewport({ timeout: 10_000 });
     await expect(enFicha).toHaveAccessibleName(/^Asignar: /);
+    await expect(ficha.locator(`[id="pendiente-${e.tele}"] > button`)).toHaveAccessibleName(
+      /^Cerrar: /,
+    );
     await foto(page, `${ancho}${sufijo}-4-ficha-en-el-pendiente`);
     await tocar(page, enFicha, telefono);
     const hoja2 = page.getByRole("dialog", { name: /tele de tórax/i });

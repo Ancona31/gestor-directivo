@@ -9,6 +9,10 @@
 --    foto y de una captura de laboratorios. Solo lo propio, 10 minutos, y nada si otra persona ya siguió.
 --    Regresan a lo que ese guardado reemplazó en la base, no a lo que la persona veía al abrir. Si no cambió nada
 --    (app.fn_asignar_pendiente contesta «cambio»), la pantalla no ofrece «Deshacer».
+--    Lo que otra persona ya terminó con esos números se queda, y el rechazo dice quién.
+--  · Lo que se reabre es el mismo pendiente: quién lo pidió, cuándo, si es del jefe, su guardia, su foto exigida, a
+--    quién está asignado y si es prioritario (app.pendiente_nacimiento). Quién deshizo queda en datos.deshecho.
+--  · app.fn_deshacer_hecho (nueva): el «Deshacer» de cada pendiente hecho en la lista.
 --  · app.pendientes_del_servicio dice cuántas fotos tiene cada pendiente; app.fotos_del_pendiente las da.
 --
 -- Nada de esto depende del interruptor de «piso»: protege igual encendido o apagado.
@@ -24,11 +28,262 @@ begin
   for i in 1..50 loop
     select * into x from public.pendientes y
      where y.anterior_id = coalesce(n.id, p.id) and y.tipo = p.tipo and y.servicio_id = p.servicio_id
-     order by y.creado_en desc, y.id limit 1;
+     order by (y.estado = 'abierto') desc, y.creado_en desc, y.id limit 1;
     exit when x.id is null;
     n := x;
   end loop;
   return n;
+end $$;
+
+-- ¿Esta fila reabre a la anterior porque se deshizo algo? (No: un pendiente que se vuelve a pedir o una revaloración.)
+create function app.pendiente_deshecho(p public.pendientes) returns boolean
+language sql immutable set search_path = pg_catalog, public, pg_temp as $$
+  select p.anterior_id is not null
+     and coalesce(p.datos ->> 'deshace' = p.anterior_id::text
+                  or p.datos ->> 'reabre' in ('egreso_deshecho', 'ingreso_restituido', 'valoracion_anulada',
+                                              'urgencia_deshecha', 'protocolo_deshecho', 'sin_cirugia_deshecho'), false)
+$$;
+
+create or replace function app.pendiente_nacimiento()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+as $function$
+declare
+  a public.pendientes;
+  r public.pendientes;
+begin
+  -- Lo que llegue en estas columnas no cuenta.
+  new.nacio_de := null;
+  new.nacio_en := new.creado_en;
+  new.proceso_desde := new.creado_en;
+  if new.anterior_id is not null then
+    select * into a from public.pendientes x where x.id = new.anterior_id;
+    if a.tipo = new.tipo then
+      -- 1. Reapertura: el mismo pendiente sigue sin hacerse.
+      new.nacio_en := a.nacio_en;
+      new.nacio_de := coalesce(a.nacio_de, a.id);
+      new.proceso_desde := a.proceso_desde;
+      -- 1411: «Deshacer» no es pedirlo de nuevo: sigue siendo de quien lo pidió, cuando lo pidió. Quién deshizo
+      -- queda en la fila nueva.
+      if app.pendiente_deshecho(new) then
+        new.datos := new.datos || jsonb_build_object('deshecho', jsonb_build_object('por', new.creado_por, 'en', now()));
+        new.creado_por := a.creado_por;
+        new.creado_en := a.creado_en;
+        new.del_jefe := a.del_jefe;
+        new.guardia_dia := a.guardia_dia;
+        new.guardia_id := a.guardia_id;
+      end if;
+    elsif a.id is not null then
+      -- 2. Eslabón: nacimiento propio; el proceso viene de antes.
+      new.proceso_desde := least(a.proceso_desde, new.creado_en);
+    end if;
+  elsif new.origen = 'manual' and not (new.datos ? 'serie') then
+    -- 3. Se vuelve a pedir: manda el último cierre del mismo pendiente (sin reabrir).
+    select * into r from public.pendientes x
+     where x.estancia_id = new.estancia_id and x.tipo = new.tipo and x.estado <> 'abierto'
+       and (not (new.tipo = any (app.tipos_por_texto()) or new.datos ? 'escrito')
+            or app.texto_pendiente_normalizado(x.descripcion) = app.texto_pendiente_normalizado(new.descripcion))
+       and not exists (select from public.pendientes s where s.anterior_id = x.id and s.tipo = x.tipo)
+     order by x.cerrado_en desc, x.id
+     limit 1;
+    if r.id is not null
+       and ((r.estado = 'cancelado' and r.cierre_decision is distinct from 'anulado')
+            or r.cerrado_en >= new.creado_en - interval '10 minutes') then
+      new.nacio_en := r.nacio_en;
+      new.nacio_de := coalesce(r.nacio_de, r.id);
+      new.proceso_desde := r.proceso_desde;
+    end if;
+  end if;
+  return new;
+end $function$;
+
+create or replace function app.pendiente_datos_pedido()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+as $function$
+declare
+  v_servicio text;
+  v_ambito text;
+  v_n numeric;
+  v_raro text;
+begin
+  if jsonb_typeof(new.datos) <> 'object' then
+    return new;
+  end if;
+  -- Interconsulta con su servicio y su ámbito (rápida o escrita).
+  -- («servicio» sin ámbito es lo que ya escribía el hilo de valoración, 0468: no cambia.)
+  if new.datos ? 'ambito' then
+    if new.tipo <> 'interconsulta' then
+      raise exception 'Solo la interconsulta lleva servicio y ámbito' using errcode = '22023';
+    end if;
+    v_ambito := new.datos ->> 'ambito';
+    v_servicio := left(nullif(regexp_replace(trim(coalesce(new.datos ->> 'servicio', '')), '\s+', ' ', 'g'), ''), 120);
+    if v_ambito is null or v_ambito not in ('dentro', 'fuera') then
+      raise exception 'Elige si es dentro o fuera de la unidad' using errcode = '22023';
+    end if;
+    if v_servicio is null then
+      raise exception 'Elige a qué servicio' using errcode = '22023';
+    end if;
+    if new.descripcion is null then
+      raise exception 'La interconsulta lleva su texto' using errcode = '22023';
+    end if;
+    new.datos := new.datos || jsonb_build_object(
+      'servicio', v_servicio, 'ambito', v_ambito,
+      'formato', case v_ambito when 'fuera' then 'referencia' else 'servicios' end);
+  end if;
+  -- Escrito a mano con su tipo: el texto es su nombre (0565; n1: los 10 tipos de la lista; q1: varios
+  -- abiertos del mismo tipo, cada uno el suyo).
+  if new.datos ? 'escrito' then
+    if new.datos -> 'escrito' is distinct from 'true'::jsonb then
+      raise exception 'Marca de pendiente escrito inválida' using errcode = '22023';
+    end if;
+    if new.tipo not in ('otro', 'lab_especial', 'rx_control', 'interconsulta', 'otra_unidad',
+                        'hb_posquirurgica', 'transfundir', 'curacion', 'material_osteosintesis', 'donadores') then
+      raise exception 'Ese tipo de pendiente no existe' using errcode = '22023';
+    end if;
+    if new.descripcion is null or trim(new.descripcion) = '' then
+      raise exception 'Escribe el pendiente' using errcode = '22023';
+    end if;
+    if new.tipo = 'interconsulta' and not new.datos ? 'ambito' then
+      raise exception 'Elige a qué servicio' using errcode = '22023';
+    end if;
+    if new.tipo = 'donadores' and not new.datos ? 'paquetes' then
+      raise exception 'Elige cuántos paquetes' using errcode = '22023';
+    end if;
+  end if;
+  -- 0962: el laboratorio con sus estudios marcados (Ángel, 11 dic).
+  -- 1315: «Con foto», en lo escrito a mano. «resultado_en» lo pone la base al capturar.
+  if new.datos ? 'exige_foto' then
+    if new.datos -> 'exige_foto' is distinct from 'true'::jsonb or not new.datos ? 'escrito' then
+      raise exception 'Marca de foto inválida' using errcode = '22023';
+    end if;
+    if new.tipo = 'material_osteosintesis' then
+      raise exception 'El material se cumple al elegirlo: no lleva foto' using errcode = '22023';
+    end if;
+  end if;
+  if new.datos ? 'resultado_en' and new.anterior_id is null then
+    raise exception 'Lo capturado lo anota la base' using errcode = '22023';
+  end if;
+  -- 1411: al deshacer, lo ya capturado sigue con el pendiente.
+  if new.datos ? 'capturados'
+     and not exists (select from public.pendientes x
+                      where x.id = new.anterior_id and x.servicio_id = new.servicio_id and x.tipo = new.tipo
+                        and x.datos -> 'capturados' = new.datos -> 'capturados') then
+    raise exception 'Lo capturado lo anota la base' using errcode = '22023';
+  end if;
+  if new.datos ? 'estudios' or new.datos ? 'raro' then
+    if new.tipo <> 'lab_especial' or not new.datos ? 'escrito' then
+      raise exception 'Solo el laboratorio escrito lleva estudios' using errcode = '22023';
+    end if;
+    if jsonb_typeof(new.datos -> 'estudios') is distinct from 'array'
+       or jsonb_array_length(new.datos -> 'estudios') = 0 then
+      raise exception 'Marca al menos un estudio' using errcode = '22023';
+    end if;
+    if exists (select from jsonb_array_elements(new.datos -> 'estudios') k
+                where jsonb_typeof(k) <> 'string' or not (k #>> '{}') = any (app.estudios_de_pendiente()))
+       or (select count(*) <> count(distinct k) from jsonb_array_elements_text(new.datos -> 'estudios') k) then
+      raise exception 'Estudio desconocido o repetido' using errcode = '22023';
+    end if;
+    if new.datos ? 'raro' then
+      v_raro := left(nullif(regexp_replace(trim(coalesce(new.datos ->> 'raro', '')), '\s+', ' ', 'g'), ''), 120);
+      if jsonb_typeof(new.datos -> 'raro') <> 'string' or v_raro is null then
+        raise exception 'Escribe el estudio' using errcode = '22023';
+      end if;
+      new.datos := new.datos || jsonb_build_object('raro', v_raro);
+    end if;
+  end if;
+  -- Donadores: cuántos paquetes y, si se dijo, el tipo de sangre (0566).
+  if new.datos ? 'paquetes' or new.datos ? 'tipo_sangre' then
+    if new.tipo <> 'donadores' then
+      raise exception 'Solo los donadores llevan paquetes' using errcode = '22023';
+    end if;
+    if jsonb_typeof(new.datos -> 'paquetes') is distinct from 'number' then
+      raise exception 'Elige cuántos paquetes' using errcode = '22023';
+    end if;
+    v_n := (new.datos ->> 'paquetes')::numeric;
+    if v_n <> trunc(v_n) or v_n < 1 or v_n > 10 then
+      raise exception 'Elige cuántos paquetes (1 a 10)' using errcode = '22023';
+    end if;
+    if new.datos ? 'tipo_sangre'
+       and not coalesce((new.datos ->> 'tipo_sangre') = any (array['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-']), false) then
+      raise exception 'Tipo de sangre no válido' using errcode = '22023';
+    end if;
+  end if;
+  return new;
+end $function$;
+
+create or replace function app.pendiente_historial_json(p pendientes)
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+as $function$
+  select jsonb_build_object(
+    'id', p.id, 'tipo', p.tipo, 'descripcion', p.descripcion, 'estado', p.estado, 'origen', p.origen,
+    'cierre_decision', p.cierre_decision, 'cierre_nota', p.cierre_nota,
+    'creado_en', p.creado_en, 'cerrado_en', p.cerrado_en,
+    'nacio_en', p.nacio_en, 'nacio_de', p.nacio_de, 'proceso_desde', p.proceso_desde,
+    'creado_por', case when p.creado_por is not null then jsonb_build_object(
+      'id', p.creado_por,
+      'nombre', (select m.nombre_completo from public.personal m where m.id = p.creado_por)) end,
+    'cerrado_por', case when p.cerrado_por is not null then jsonb_build_object(
+      'id', p.cerrado_por,
+      'nombre', (select m.nombre_completo from public.personal m where m.id = p.cerrado_por)) end,
+    'resultado', app.resultado_de_pendiente(p),
+    'fotos', (select coalesce(jsonb_agg(app.adjunto_json(j, a) order by j.creado_en desc), '[]'::jsonb)
+                from public.adjuntos j join public.archivos a on a.id = j.archivo_id
+               where j.pendiente_id = any (case when p.tipo in ('rx_lesion', 'rx_control')
+                                                then app.cadena_de_estudio(p) else array[p.id] end)
+                 and a.subido_en is not null))
+    || case when p.tipo in ('rx_lesion', 'rx_control')
+            then jsonb_build_object('momento', app.momento_de_estudio(p)) else '{}'::jsonb end
+    -- 1411: la última vez que se deshizo, quién y cuándo.
+    || case when p.datos ? 'deshecho'
+            then jsonb_build_object('deshecho', jsonb_build_object(
+              'por', (select jsonb_build_object('id', m.id, 'nombre', m.nombre_completo) from public.personal m
+                       where m.id = (p.datos #>> '{deshecho,por}')::uuid and m.servicio_id = p.servicio_id),
+              'en', p.datos #> '{deshecho,en}')) else '{}'::jsonb end
+$function$;
+
+-- A quién estaba asignado y quién dijo «Voy yo» pasan a la fila que sigue: eso lo puso otra persona. Lo que ya
+-- tenga la nueva se queda.
+create function app.pendiente_pasar_quien_lo_tiene(p_de uuid, p_a uuid, p_servicio uuid) returns void
+language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
+begin
+  with t as (
+    update public.pendiente_asignaciones x set retirada_en = now(), retirada_por = x.asignada_por
+     where x.servicio_id = p_servicio and x.pendiente_id = p_de and x.retirada_en is null
+       and not exists (select from public.pendiente_asignaciones y
+                        where y.servicio_id = p_servicio and y.pendiente_id = p_a and y.retirada_en is null)
+    returning x.*)
+  insert into public.pendiente_asignaciones
+    (unidad_id, servicio_id, pendiente_id, estancia_id, asignada_a, asignada_por, origen, asignada_en, vista_en)
+  select t.unidad_id, t.servicio_id, p_a, t.estancia_id, t.asignada_a, t.asignada_por, t.origen, t.asignada_en, t.vista_en
+    from t;
+  with t as (
+    update public.pendiente_tomas x set soltada_en = now(), soltada_motivo = 'reasignada'
+     where x.servicio_id = p_servicio and x.pendiente_id = p_de and x.soltada_en is null and x.origen = 'prioritario'
+       and not exists (select from public.pendiente_tomas y
+                        where y.servicio_id = p_servicio and y.pendiente_id = p_a and y.soltada_en is null)
+    returning x.*)
+  insert into public.pendiente_tomas
+    (unidad_id, servicio_id, pendiente_id, estancia_id, persona_id, origen, tomada_en, ultimo_avance_en)
+  select t.unidad_id, t.servicio_id, p_a, t.estancia_id, t.persona_id, t.origen, t.tomada_en, t.ultimo_avance_en from t;
+end $$;
+
+-- 0380, 1411: lo reabierto al deshacer sigue prioritario y con quien lo tenía.
+create or replace function app.prioridad_sigue_al_reabierto() returns trigger
+language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
+begin
+  if new.estado = 'abierto' and app.pendiente_deshecho(new) then
+    update public.pendiente_prioridades r set pendiente_id = new.id
+     where r.servicio_id = new.servicio_id and r.pendiente_id = new.anterior_id and r.retirada_en is null;
+    perform app.pendiente_pasar_quien_lo_tiene(new.anterior_id, new.id, new.servicio_id);
+  end if;
+  return null;
 end $$;
 
 drop function app.fn_deshacer_pendiente(uuid);
@@ -46,8 +301,6 @@ declare
   n public.pendientes;
   c public.pendientes;
   s public.pendiente_solicitudes;
-  t public.pendiente_asignaciones;
-  m public.pendiente_tomas;
   v_yo uuid := app.personal_actual();
   r jsonb;
   v_quien text;
@@ -148,33 +401,10 @@ begin
        and not (x.datos ? 'escrito')
        and (not (p.tipo = any (app.tipos_por_texto()))
             or coalesce(lower(trim(x.descripcion)), '') = coalesce(lower(trim(p.descripcion)), ''));
+    if n.id is not null then
+      perform app.pendiente_pasar_quien_lo_tiene(p.id, n.id, v_servicio);
+    end if;
   end if;
-  -- 1411: sigue asignado a quien lo tenía, y sigue siendo de quien dijo «Voy yo»: eso lo puso otra persona.
-  for t in
-    update public.pendiente_asignaciones x set retirada_en = now(), retirada_por = x.asignada_por
-     where x.servicio_id = v_servicio and x.pendiente_id = p.id and x.retirada_en is null
-       and n.id is not null
-       and not exists (select from public.pendiente_asignaciones y
-                        where y.servicio_id = v_servicio and y.pendiente_id = n.id and y.retirada_en is null)
-    returning x.*
-  loop
-    insert into public.pendiente_asignaciones
-      (unidad_id, servicio_id, pendiente_id, estancia_id, asignada_a, asignada_por, origen, asignada_en, vista_en)
-    values (t.unidad_id, t.servicio_id, n.id, t.estancia_id, t.asignada_a, t.asignada_por, t.origen, t.asignada_en,
-            t.vista_en);
-  end loop;
-  for m in
-    update public.pendiente_tomas x set soltada_en = now(), soltada_motivo = 'reasignada'
-     where x.servicio_id = v_servicio and x.pendiente_id = p.id and x.soltada_en is null and x.origen = 'prioritario'
-       and n.id is not null
-       and not exists (select from public.pendiente_tomas y
-                        where y.servicio_id = v_servicio and y.pendiente_id = n.id and y.soltada_en is null)
-    returning x.*
-  loop
-    insert into public.pendiente_tomas
-      (unidad_id, servicio_id, pendiente_id, estancia_id, persona_id, origen, tomada_en, ultimo_avance_en)
-    values (m.unidad_id, m.servicio_id, n.id, m.estancia_id, m.persona_id, m.origen, m.tomada_en, m.ultimo_avance_en);
-  end loop;
   perform app.recalcular_estado(e.id);
   perform app.guardado_listo(p_clave, jsonb_build_object('pendiente_id', n.id));
   return jsonb_build_object('pendiente', to_jsonb(n),
@@ -331,6 +561,12 @@ declare
   r jsonb;
   v_en timestamptz;
 begin
+  -- Quién puede, lo mismo que al asignar.
+  if not app.es_jefe() and not exists (select from public.personal x
+                                        where x.id = v_yo and x.servicio_id = v_servicio and x.activo
+                                          and x.tipo = 'medico_base') then
+    raise exception 'Solo el jefe o un médico de base asigna pendientes' using errcode = '42501';
+  end if;
   select * into p from public.pendientes x where x.id = p_pendiente and x.servicio_id = v_servicio;
   if p.id is null then
     raise exception 'Pendiente no encontrado' using errcode = 'P0002';
@@ -346,6 +582,10 @@ begin
     perform app.rechazar_ya_hecho(
       case when p.cierre_decision = 'anulado' then 'anulado' when p.estado = 'cancelado' then 'no_aplica'
            else 'cerrado' end, p.cerrado_por, p.cerrado_en, v_servicio);
+  end if;
+  if not app.es_jefe() and exists (select from public.pendiente_prioridades x
+                                    where x.servicio_id = v_servicio and x.pendiente_id = p.id and x.retirada_en is null) then
+    raise exception 'Es prioritario del jefe: lo dirige el jefe' using errcode = '42501';
   end if;
   select * into a from public.pendiente_asignaciones x
    where x.servicio_id = v_servicio and x.pendiente_id = p.id and x.retirada_en is null for update;
@@ -439,6 +679,30 @@ end $$;
 comment on function app.fn_deshacer_foto(uuid) is
   'guardado: solo anula la foto que esa persona acaba de guardar; si el pendiente ya quedó hecho con ella, no';
 
+-- ¿Este pendiente quedó hecho con algún número de esa captura? (los que pedía, o la que solo esperaba su foto).
+create function app.pendiente_usa_captura(p public.pendientes, p_capturada_en timestamptz, p_labs text[]) returns boolean
+language sql stable set search_path = pg_catalog, public, pg_temp as $$
+  select coalesce((p.datos ->> 'resultado_en')::timestamptz = p_capturada_en, false)
+      or exists (select from jsonb_each(coalesce(p.datos -> 'capturados', '{}')) k
+                  where k.value ->> 'laboratorio_id' = any (p_labs))
+$$;
+
+-- Hb, TP y plaquetas vigentes: lo que cierra «Laboratorios prequirúrgicos» (app.censo_capturar_fijos).
+create function app.labs_prequirurgicos_completos(p_estancia uuid) returns boolean
+language sql stable set search_path = pg_catalog, public, pg_temp as $$
+  select v -> 'hb' <> 'null' and v -> 'tp' <> 'null' and v -> 'plaquetas' <> 'null'
+    from app.censo_labs_vigentes(p_estancia) v
+$$;
+
+create function app.rechazar_captura_usada(p public.pendientes) returns void
+language plpgsql stable set search_path = pg_catalog, public, pg_temp as $$
+declare q jsonb := app.persona_breve(p.cerrado_por, p.servicio_id);
+begin
+  raise exception '% ya terminó % con estos números: se quedan',
+    coalesce(nullif(concat_ws(' ', q ->> 'grado', q ->> 'nombre'), ''), 'Otra persona'),
+    '«' || app.texto_breve_pendiente(p) || '»' using errcode = 'P0001';
+end $$;
+
 -- «Deshacer» de una captura de laboratorios: anula esos números y su hoja, y regresa los pendientes a como estaban.
 create function app.fn_deshacer_bateria(p_bateria uuid) returns jsonb
 language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
@@ -449,6 +713,7 @@ declare
   b public.baterias_laboratorio;
   x public.pendientes;
   v_labs text[];
+  v_completos boolean;
   v_reabiertos uuid[] := '{}';
 begin
   select * into b from public.baterias_laboratorio y where y.id = p_bateria and y.servicio_id = v_servicio;
@@ -468,6 +733,19 @@ begin
   if b.creado_en < now() - interval '10 minutes' then
     raise exception 'Ya pasó el tiempo para deshacer; corrígelos en Laboratorios' using errcode = 'P0001';
   end if;
+  select coalesce(array_agg(l.id::text), '{}') into v_labs
+    from public.laboratorios l where l.bateria_id = b.id and l.servicio_id = v_servicio;
+  -- 1411: lo que otra persona ya terminó con estos números (los que faltaban, su foto o atender el valor) se queda, y
+  -- con él los números.
+  for x in select * from public.pendientes y
+            where y.servicio_id = v_servicio and y.estancia_id = b.estancia_id and y.estado = 'resuelto'
+              and y.cerrado_por <> v_yo
+              and (y.datos ->> 'laboratorio_id' = any (v_labs) or app.pendiente_usa_captura(y, b.creado_en, v_labs))
+              and (app.pendiente_siguiente(y)).id is null
+            order by y.cerrado_en, y.id limit 1
+  loop
+    perform app.rechazar_captura_usada(x);
+  end loop;
   if exists (select from public.laboratorios_personalizados l
               where l.bateria_id = b.id and l.servicio_id = v_servicio and l.corregido_por is distinct from v_yo
                 and l.corregido_en is not null) then
@@ -480,8 +758,7 @@ begin
       using errcode = 'P0001';
   end if;
 
-  select array_agg(l.id::text) into v_labs
-    from public.laboratorios l where l.bateria_id = b.id and l.servicio_id = v_servicio;
+  v_completos := app.labs_prequirurgicos_completos(b.estancia_id);
   update public.laboratorios set anulado_en = now(), anulado_motivo = v_motivo
    where bateria_id = b.id and servicio_id = v_servicio and anulado_en is null;
   update public.laboratorios_personalizados set anulado_en = now(), anulado_motivo = v_motivo, anulado_por = v_yo
@@ -489,17 +766,26 @@ begin
   update public.archivos a set anulado_en = now(), anulado_motivo = v_motivo
     from public.adjuntos j
    where j.bateria_id = b.id and j.servicio_id = v_servicio and a.id = j.archivo_id and a.servicio_id = v_servicio
-     and a.anulado_en is null;
+     -- La hoja que subió otra persona se queda.
+     and j.creado_por = v_yo and a.anulado_en is null;
   perform app.censo_actualizar_hb(b.estancia_id);
 
-  -- Lo que cerró esa captura (mismo instante) vuelve a quedar abierto, si nadie siguió con él.
+  v_completos := v_completos and not app.labs_prequirurgicos_completos(b.estancia_id);
+
+  -- Lo que se cerró con estos números vuelve a quedar abierto, si nadie siguió con él.
   for x in select * from public.pendientes y
             where y.servicio_id = v_servicio and y.estancia_id = b.estancia_id and y.estado = 'resuelto'
-              and y.cerrado_por = v_yo and y.cerrado_en = b.creado_en
-              and y.tipo = any (app.tipos_que_cierra_la_bateria() || 'lab_especial'::public.tipo_pendiente)
+              and (y.cerrado_por = v_yo and y.cerrado_en = b.creado_en
+                     and y.tipo = any (app.tipos_que_cierra_la_bateria() || 'lab_especial'::public.tipo_pendiente)
+                   or y.cerrado_por = v_yo and app.pendiente_usa_captura(y, b.creado_en, v_labs)
+                   -- Los prequirúrgicos los cierra la captura que los completa: sin estos números ya no lo están.
+                   or v_completos and y.tipo = 'labs_prequirurgicos' and y.cerrado_en >= b.creado_en)
               and (app.pendiente_siguiente(y)).id is null
             order by y.creado_en, y.id
   loop
+    if x.cerrado_por is distinct from v_yo then
+      perform app.rechazar_captura_usada(x);
+    end if;
     v_reabiertos := v_reabiertos || (app.fn_deshacer_pendiente(x.id) -> 'pendiente' ->> 'id')::uuid;
   end loop;
   -- Los números que ya no valen dejan de contar en lo que sigue abierto.
@@ -510,7 +796,7 @@ begin
                  || case when y.datos ? 'resultado_en' and (y.datos ->> 'resultado_en')::timestamptz <> b.creado_en
                          then jsonb_build_object('resultado_en', y.datos -> 'resultado_en') else '{}' end
     from (select z.id, coalesce(jsonb_object_agg(k.key, k.value)
-                                  filter (where not k.value ->> 'laboratorio_id' = any (coalesce(v_labs, '{}'))), '{}') as quedan
+                                  filter (where not k.value ->> 'laboratorio_id' = any (v_labs)), '{}') as quedan
             from public.pendientes z
             left join lateral jsonb_each(coalesce(z.datos -> 'capturados', '{}')) k on true
            where z.servicio_id = v_servicio and z.estancia_id = b.estancia_id and z.estado = 'abierto'
@@ -520,7 +806,7 @@ begin
   update public.pendientes y
      set estado = 'cancelado', cerrado_en = now(), cerrado_por = v_yo, cierre_decision = 'no_aplica', cierre_nota = v_motivo
    where y.servicio_id = v_servicio and y.estancia_id = b.estancia_id and y.estado = 'abierto' and y.datos ? 'lab_grave'
-     and y.datos ->> 'laboratorio_id' = any (coalesce(v_labs, '{}'))
+     and y.datos ->> 'laboratorio_id' = any (v_labs)
      and not exists (select from public.pendiente_asignaciones s where s.servicio_id = v_servicio and s.pendiente_id = y.id)
      and not exists (select from public.pendiente_prioridades s where s.servicio_id = v_servicio and s.pendiente_id = y.id);
   insert into public.pendientes (unidad_id, servicio_id, estancia_id, tipo, descripcion, origen, anterior_id, datos, creado_por)
@@ -529,12 +815,115 @@ begin
     from public.pendientes y
    where y.servicio_id = v_servicio and y.estancia_id = b.estancia_id and y.estado = 'cancelado' and y.datos ? 'lab_grave'
      and y.cerrado_por is null and y.cerrado_en = b.creado_en and (app.pendiente_siguiente(y)).id is null
+     -- Solo si el valor vigente sigue siendo grave: otra captura pudo corregirlo.
+     and exists (select from jsonb_array_elements(app.labs_graves(app.config_censo(v_servicio),
+                                                                  app.censo_labs_vigentes(b.estancia_id))) g
+                  where g ->> 'clave' = y.datos ->> 'lab_grave')
+     and not exists (select from public.pendientes z
+                      where z.servicio_id = v_servicio and z.estancia_id = b.estancia_id and z.estado = 'abierto'
+                        and z.datos ->> 'lab_grave' = y.datos ->> 'lab_grave')
   on conflict do nothing;
   perform app.recalcular_estado(b.estancia_id);
   return jsonb_build_object('bateria_id', b.id, 'repetido', false, 'reabiertos', to_jsonb(v_reabiertos));
 end $$;
 comment on function app.fn_deshacer_bateria(uuid) is
   'guardado: solo anula los números que esa persona acaba de capturar; si otra los corrigió, no escribe y lo dice';
+
+-- «Deshacer» de una valoración: además de anularla, el pendiente vuelve con lo suyo y su solicitud sigue esperando
+-- respuesta (una copia: la contestada no se toca), sin imprimirla otra vez.
+create or replace function app.fn_deshacer_valoracion(p_valoracion uuid) returns public.valoraciones
+language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
+declare
+  v_servicio uuid := app.exigir_captura();
+  v public.valoraciones;
+  n public.pendientes;
+begin
+  select * into v from public.valoraciones where id = p_valoracion and servicio_id = v_servicio;
+  if not found then
+    raise exception 'Valoración no encontrada' using errcode = 'P0002';
+  end if;
+  perform app.censo_tomar_estancia(v.estancia_id);
+  select * into v from public.valoraciones where id = v.id;
+  if v.anulado_en is not null then
+    return v;
+  end if;
+  if v.capturado_por is distinct from app.personal_actual() and not app.es_jefe() then
+    raise exception 'Solo quien la capturó (o el jefe) puede deshacerla' using errcode = '42501';
+  end if;
+  if v.creado_en < now() - interval '10 minutes' then
+    raise exception 'Ya pasó el tiempo para deshacer; corrígela desde la ficha' using errcode = 'P0001';
+  end if;
+  v := app.fn_anular_valoracion(v.id, 'Se deshizo');
+  select * into n from public.pendientes x
+   where x.servicio_id = v_servicio and x.estancia_id = v.estancia_id and x.tipo::text = v.tipo::text and x.estado = 'abierto'
+   order by x.creado_en desc, x.id limit 1;
+  if n.id is not null then
+    update public.pendientes x set datos = a.datos || x.datos
+      from public.pendientes a
+     where x.id = n.id and x.datos ->> 'valoracion_id' = v.id::text and a.id = x.anterior_id;
+    insert into public.pendiente_solicitudes
+      (unidad_id, servicio_id, pendiente_id, estancia_id, modo, formato_emitido_id, folio, desde, heredada_de, registrada_por)
+    select s.unidad_id, s.servicio_id, n.id, s.estancia_id, s.modo, s.formato_emitido_id, s.folio, s.desde, s.id,
+           s.registrada_por
+      from public.pendiente_solicitudes s
+     where s.servicio_id = v_servicio and s.pendiente_id in (n.id, n.anterior_id) and s.contestada_en = v.creado_en
+       and s.deshecha_en is null and (app.solicitud_vigente(n.id)).id is null
+     order by s.desde desc, s.id limit 1;
+    perform app.hilo_anotar_pelota(n.id);
+  end if;
+  return v;
+end $$;
+
+-- «Deshacer» desde un pendiente ya hecho de la lista (al completar varios seguidos, cada uno el suyo): deshace lo que
+-- lo cerró. Si fue una captura, la captura; si fue una respuesta o una valoración, esa; si no, el pendiente.
+create function app.fn_deshacer_hecho(p_pendiente uuid, p_clave uuid default null) returns jsonb
+language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
+declare
+  v_servicio uuid := app.exigir_captura();
+  v_yo uuid := app.personal_actual();
+  p public.pendientes;
+  v_id uuid;
+begin
+  select * into p from public.pendientes x where x.id = p_pendiente and x.servicio_id = v_servicio;
+  if p.id is null then
+    raise exception 'Pendiente no encontrado' using errcode = 'P0002';
+  end if;
+  perform app.censo_tomar_estancia(p.estancia_id);
+  select * into p from public.pendientes where id = p.id for update;
+  if app.pendiente_se_cierra_haciendo(p) is not null or p.tipo = 'en_condiciones'
+     or p.tipo = 'material_osteosintesis' and not app.material_es_llegada(p) then
+    raise exception 'Se corrige donde se hizo' using errcode = 'P0001';
+  end if;
+  if p.estado = 'resuelto' and p.cerrado_por = v_yo and (app.pendiente_siguiente(p)).id is null then
+    select b.id into v_id from public.baterias_laboratorio b
+     where b.servicio_id = v_servicio and b.estancia_id = p.estancia_id and b.capturado_por = v_yo
+       and b.creado_en = p.cerrado_en
+       and p.tipo = any (app.tipos_que_cierra_la_bateria() || 'lab_especial'::public.tipo_pendiente)
+     order by b.secuencia desc limit 1;
+    if v_id is not null then
+      return app.fn_deshacer_bateria(v_id);
+    end if;
+    select u.id into v_id from public.valoracion_vueltas u
+     where u.servicio_id = v_servicio and u.nodo_id = p.id and u.anulada_en is null and u.creado_en = p.cerrado_en
+     order by u.id limit 1;
+    if v_id is not null then
+      return app.fn_deshacer_vuelta(v_id);
+    end if;
+    if p.tipo in ('vpo', 'vpa') then
+      select v.id into v_id from public.valoraciones v
+       where v.servicio_id = v_servicio and v.estancia_id = p.estancia_id and v.tipo::text = p.tipo::text
+         and v.anulado_en is null and v.creado_en = p.cerrado_en
+       order by v.secuencia desc limit 1;
+      if v_id is null then
+        raise exception 'Se corrige en la ficha, en su valoración' using errcode = 'P0001';
+      end if;
+      return to_jsonb(app.fn_deshacer_valoracion(v_id));
+    end if;
+  end if;
+  return app.fn_deshacer_pendiente(p.id, p_clave);
+end $$;
+comment on function app.fn_deshacer_hecho(uuid, uuid) is
+  'guardado: deshace lo que cerró ese pendiente (la captura, la respuesta o el pendiente), solo si lo hizo esa persona';
 
 -- Las fotos vivas de un pendiente, de la primera a la última; también las de antes de un «Deshacer».
 create function app.fotos_del_pendiente(p_pendiente uuid) returns jsonb
@@ -689,9 +1078,11 @@ begin
   return v_resultado;
 end $function$;
 
-revoke all on function app.pendiente_siguiente(public.pendientes), app.fn_deshacer_pendiente(uuid, uuid),
-  app.fn_deshacer_asignacion(uuid, uuid, uuid), app.fn_deshacer_foto(uuid), app.fn_deshacer_bateria(uuid),
+revoke all on function app.pendiente_siguiente(public.pendientes), app.pendiente_deshecho(public.pendientes),
+  app.pendiente_pasar_quien_lo_tiene(uuid, uuid, uuid), app.pendiente_usa_captura(public.pendientes, timestamptz, text[]),
+  app.labs_prequirurgicos_completos(uuid), app.rechazar_captura_usada(public.pendientes), app.fn_deshacer_pendiente(uuid, uuid),
+  app.fn_deshacer_asignacion(uuid, uuid, uuid), app.fn_deshacer_foto(uuid), app.fn_deshacer_bateria(uuid), app.fn_deshacer_hecho(uuid, uuid),
   app.fotos_del_pendiente(uuid)
   from public, anon, authenticated, service_role;
 grant execute on function app.fn_deshacer_pendiente(uuid, uuid), app.fn_deshacer_asignacion(uuid, uuid, uuid),
-  app.fn_deshacer_foto(uuid), app.fn_deshacer_bateria(uuid), app.fotos_del_pendiente(uuid) to authenticated;
+  app.fn_deshacer_foto(uuid), app.fn_deshacer_bateria(uuid), app.fn_deshacer_hecho(uuid, uuid), app.fotos_del_pendiente(uuid) to authenticated;

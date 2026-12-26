@@ -1,0 +1,135 @@
+"use client";
+
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type FocusEvent,
+  type MouseEvent,
+  type RefObject,
+} from "react";
+import type { PedidoDeHoy } from "@/lib/dominio/pendientes-de-hoy";
+
+/**
+ * Lo que un pendiente recién hecho se queda en su lugar, desde el último que se completó. Así un segundo toque en
+ * el mismo punto cae en el que ya está hecho, y quien completa varios seguidos los encuentra donde los vio.
+ */
+export const EN_SU_LUGAR_MS = 1_600;
+/** Al asentarse la lista, lo que se movió no recibe toques: el dedo iba a lo que estaba ahí antes. */
+export const RECIEN_MOVIDO_MS = 450;
+
+const renglones = (raiz: HTMLElement | null) =>
+  Array.from(raiz?.querySelectorAll<HTMLElement>("[data-vigente]") ?? []);
+const VACIO: ReadonlySet<string> = new Set();
+
+/**
+ * La lista de Pendientes no se mueve bajo el dedo: lo hecho espera un momento donde estaba y, al irse, lo que
+ * cambió de lugar no se puede tocar enseguida. El foco del teclado nunca se pierde: si se va el renglón o el botón
+ * donde estaba (también porque lo cerró otra persona), pasa a ese renglón o al que sigue.
+ */
+export function useSeAsienta(
+  raiz: RefObject<HTMLElement | null>,
+  pedidos: readonly PedidoDeHoy[],
+): {
+  enSuLugar: ReadonlySet<string>;
+  /** Van en la raíz de la lista. */
+  props: {
+    onClickCapture: (e: MouseEvent) => void;
+    onFocusCapture: (e: FocusEvent) => void;
+    onKeyDownCapture: () => void;
+  };
+} {
+  const [enSuLugar, setEnSuLugar] = useState<ReadonlySet<string>>(VACIO);
+  const abiertos = pedidos.filter((p) => p.estado === "abierto").map((p) => p.id);
+  const clave = abiertos.join();
+  const [antes, setAntes] = useState({ clave, abiertos });
+  if (antes.clave !== clave) {
+    setAntes({ clave, abiertos });
+    const recien = pedidos.filter((p) => p.estado !== "abierto" && antes.abiertos.includes(p.id));
+    if (recien.length) setEnSuLugar(new Set([...enSuLugar, ...recien.map((p) => p.id)]));
+  }
+
+  const alturas = useRef<Map<string, number> | null>(null);
+  const movidos = useRef<{ ids: Set<string>; hasta: number }>({ ids: new Set(), hasta: 0 });
+  useEffect(() => {
+    if (!enSuLugar.size) return;
+    const reloj = window.setTimeout(() => {
+      alturas.current = new Map(
+        renglones(raiz.current).map((r) => [r.dataset.vigente!, r.getBoundingClientRect().top]),
+      );
+      setEnSuLugar(VACIO);
+    }, EN_SU_LUGAR_MS);
+    return () => window.clearTimeout(reloj);
+  }, [enSuLugar, raiz]);
+
+  // Solo el del teclado: tras un toque o un clic, mover el foco haría que Espacio completara al siguiente.
+  const foco = useRef<{
+    el: HTMLElement;
+    id: string;
+    orden: string[];
+    teclado: boolean;
+  } | null>(null);
+  useLayoutEffect(() => {
+    const habia = alturas.current;
+    if (habia) {
+      alturas.current = null;
+      movidos.current = {
+        ids: new Set(
+          renglones(raiz.current)
+            .filter((r) => habia.get(r.dataset.vigente!) !== r.getBoundingClientRect().top)
+            .map((r) => r.dataset.vigente!),
+        ),
+        hasta: performance.now() + RECIEN_MOVIDO_MS,
+      };
+    }
+    const f = foco.current;
+    if (
+      !f?.teclado ||
+      f.el.isConnected ||
+      (document.activeElement ?? document.body) !== document.body
+    )
+      return;
+    foco.current = null;
+    const i = f.orden.indexOf(f.id);
+    const ahi = renglones(raiz.current);
+    for (const id of [f.id, ...f.orden.slice(i + 1), ...f.orden.slice(0, i).reverse()]) {
+      const r = ahi.find((x) => x.dataset.vigente === id && !x.closest("[data-cerrados]"));
+      // En el escritorio el foco es del renglón (sus atajos); en lo demás, de su círculo.
+      const a = r?.hasAttribute("tabindex")
+        ? r
+        : r?.querySelector<HTMLElement>("[data-circulo], [data-abrir-pendiente], a, button");
+      if (a) return a.focus({ preventScroll: true });
+    }
+    raiz.current?.querySelector<HTMLElement>("[data-plegados]")?.focus({ preventScroll: true });
+  });
+
+  const onFocusCapture = useCallback(
+    (e: FocusEvent) => {
+      const el = e.target as HTMLElement;
+      const id = el.closest<HTMLElement>("[data-vigente]")?.dataset.vigente;
+      foco.current = id
+        ? {
+            el,
+            id,
+            orden: renglones(raiz.current).map((r) => r.dataset.vigente!),
+            teclado: el.matches(":focus-visible"),
+          }
+        : null;
+    },
+    [raiz],
+  );
+  const onKeyDownCapture = useCallback(() => {
+    if (foco.current) foco.current.teclado = true;
+  }, []);
+  const onClickCapture = useCallback((e: MouseEvent) => {
+    const { ids, hasta } = movidos.current;
+    if (performance.now() > hasta) return;
+    const r = (e.target as HTMLElement).closest<HTMLElement>("[data-vigente]");
+    if (!r || !ids.has(r.dataset.vigente!)) return;
+    e.preventDefault();
+    e.stopPropagation();
+  }, []);
+  return { enSuLugar, props: { onClickCapture, onFocusCapture, onKeyDownCapture } };
+}

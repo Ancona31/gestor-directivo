@@ -124,6 +124,11 @@ export function Tablero({
   return (
     <div
       ref={ref}
+      // El renglón donde está el foco del teclado es el elegido (también cuando pasa solo al que sigue).
+      onFocusCapture={(e) => {
+        const r = e.target.closest<HTMLElement>("[data-vigente]");
+        if (r && e.target.matches(":focus-visible")) setActivo(r.dataset.vigente ?? null);
+      }}
       data-tablero={vista}
       data-compacto={compacto ? "" : undefined}
       className={clases(
