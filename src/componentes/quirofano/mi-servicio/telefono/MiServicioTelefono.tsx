@@ -309,6 +309,7 @@ export function MiServicioTelefono({
     lectura,
     cola,
     acomodar,
+    tarjetaDeCola,
     correr: enFila,
     claveDe,
     soltarClave,
@@ -1883,6 +1884,7 @@ export function MiServicioTelefono({
           />
         ) : null}
       </HojaHojasDelDia>
+      {tarjetaDeCola}
       {pideCodigo ? (
         <Modal
           abierto
@@ -1901,6 +1903,8 @@ export function MiServicioTelefono({
             }
             falta={pideCodigo.falta}
             textoBoton="Guardar y seguir"
+            zona={lectura?.zona ?? carga.zona}
+            alCambiar={() => void datos.recargar()}
             alCancelar={() => setPideCodigo(null)}
             alListo={() => {
               const x = pideCodigo;
