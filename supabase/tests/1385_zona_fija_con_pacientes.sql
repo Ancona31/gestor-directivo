@@ -1,6 +1,6 @@
--- 1490 · La hora de un hospital se corrige solo mientras no tenga ningún paciente ni cirugía, en ninguno de sus servicios.
+-- 1385 · La hora de un hospital se corrige solo mientras no tenga ningún paciente ni cirugía, en ninguno de sus servicios.
 -- «a» se vacía y se prueba con cada cosa que cuenta, sola; la vecina «b» tiene de todo desde el principio y no estorba.
--- Con dos conexiones a la vez: 1490_zona_fija_a_la_vez.sh.
+-- Con dos conexiones a la vez: 1385_zona_fija_a_la_vez.sh.
 begin;
 \ir lib/dos_hospitales.sql
 

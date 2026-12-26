@@ -261,6 +261,8 @@ export interface MiSolicitud {
   rotante: boolean;
   creadaEn: string;
   resueltaEn: string | null;
+  /** Zona IANA del hospital al que la mandó: la saca la base del código del enlace. */
+  zonaHoraria: string;
   /** Autorizada y activa: para entrar con su nombre y su PIN (flujo normal). */
   persona: { ref: string; nombre: string; grupo: string; detalle: string | null } | null;
 }

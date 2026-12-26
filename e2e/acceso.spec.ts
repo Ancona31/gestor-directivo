@@ -92,6 +92,13 @@ test("token inexistente y token revocado dan el mismo error genérico", async ({
   expect(cookies.filter((c) => c.name.startsWith("sb-"))).toHaveLength(0);
 });
 
+test("sin acceso: el jefe que cerró sesión llega a la entrada con cuenta", async ({ page }) => {
+  await page.goto("/sin-acceso");
+  await page.getByRole("link", { name: "Jefatura" }).click();
+  await expect(page).toHaveURL(/\/entrar$/);
+  await expect(page.getByLabel("Correo")).toBeVisible();
+});
+
 test("revocar la sesión desde la base deja fuera en la siguiente navegación", async ({ page }) => {
   const { servicioId, medico } = await sembrarServicio();
   await page.goto(`/e/${await crearEnlacePersona(servicioId, medico)}`);
