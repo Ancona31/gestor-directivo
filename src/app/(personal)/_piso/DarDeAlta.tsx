@@ -17,6 +17,7 @@
  */
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
+import { useReloj } from "@/componentes/censo/RelojDelHospital";
 import {
   Boton,
   Campo,
@@ -41,7 +42,6 @@ import {
   type EstadoEstancia,
   detalleParaCuando,
   diaYHora,
-  hoyEnZona,
   MAX_DIAS_ALTA,
   motivoFechaAlta,
   OPCIONES_PARA_CUANDO,
@@ -96,7 +96,7 @@ export function HojaParaCuando({
   const [fecha, setFecha] = useState("");
   const [error, setError] = useState<string | null>(null);
   // Solo para leer las fechas en pantalla; el día lo calcula la base con el calendario de la unidad.
-  const hoy = hoyEnZona(new Date());
+  const { hoy } = useReloj();
   const nombre = p.paciente.nombre;
   // Pendientes que se repiten (0599): no impiden el alta; terminan solos al egreso. Se dice.
   const series = useSeriesDe(p.estancia_id);
@@ -637,7 +637,8 @@ export function TarjetaDeAlta({ p }: { p: PacienteDelCenso }) {
   const alta = p.alta_iniciada ?? null;
   // Alta demorada guardada (p20): causa, quién y cuándo, y un solo «Ya se fue» al egreso.
   const detenida = esDemoraGuardada(p);
-  const ahora = new Date();
+  const reloj = useReloj();
+  const ahora = reloj.ahora();
   const pedida = detenida && p.demora ? ambulanciaPedida(p.demora, ahora) : null;
   return (
     <section
@@ -658,7 +659,7 @@ export function TarjetaDeAlta({ p }: { p: PacienteDelCenso }) {
                 ? [
                     alta.dias <= 0 ? "Listo para alta" : "Prealta",
                     alta.por ? `la inició ${alta.por}` : null,
-                    alta.iniciadaEn ? diaYHora(alta.iniciadaEn, new Date()) : null,
+                    alta.iniciadaEn ? diaYHora(alta.iniciadaEn, ahora, reloj.zona) : null,
                   ]
                     .filter(Boolean)
                     .join(" · ")

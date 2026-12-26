@@ -31,12 +31,10 @@ export const LITERAL_ZONA = "America/Merida";
 export const ZONA_PERMITIDA_SRC = {
   "src/app/(personal)/_piso/formato.ts": 1,
   "src/componentes/censo/VisorAdjuntos.tsx": 1,
-  "src/componentes/censo/ingreso/EmbudoIngreso.tsx": 2,
   "src/lib/dominio/censo/antiguedad.ts": 1,
   "src/lib/dominio/censo/historial.ts": 1,
   "src/lib/dominio/censo/ingreso.ts": 1,
   "src/lib/dominio/censo/laboratorios.ts": 2,
-  "src/lib/dominio/censo/salidas.ts": 5,
   "src/lib/dominio/censo/vigencia.ts": 1,
   "src/lib/dominio/fechas.ts": 1,
 };

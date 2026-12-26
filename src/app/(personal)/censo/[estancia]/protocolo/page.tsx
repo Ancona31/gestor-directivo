@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { ProveedorReloj } from "@/componentes/censo/RelojDelHospital";
 import { EmbudoProtocolo } from "@/componentes/censo/ingreso/EmbudoProtocolo";
 import { CargandoEmbudo, ErrorAlCargar } from "@/componentes/censo/ingreso/Estados";
 import { faltaDelProtocolo } from "@/componentes/censo/ingreso/flujo-ingreso";
@@ -214,40 +215,42 @@ async function Contenido({
     new Date(iso).toLocaleDateString("es-MX", {
       day: "numeric",
       month: "short",
-      timeZone: ZONA_HORARIA,
+      timeZone: censo.zonaHoraria ?? ZONA_HORARIA,
     });
   return (
-    <EmbudoProtocolo
-      espacio={`protocolo:${captura.personalId ?? "sin-nombre"}`}
-      config={censo.config}
-      falta={falta}
-      otros={motivosFueraDelEmbudo(motivos, falta.labs.length > 0)}
-      paciente={{
-        estanciaId: f.estancia_id,
-        ingresoEn: f.ingreso_en,
-        nombre: f.paciente.nombre,
-        edad: f.paciente.edad,
-        sexo: f.paciente.sexo,
-        nss: f.paciente.nss,
-        agregado: f.paciente.agregado,
-        diagnostico: formatoDiagnostico(f.diagnostico, ""),
-        alergias: f.paciente.alergias,
-        anticoagulante: f.anticoagulante ? (f.anticoagulante_detalle ?? "Anticoagulante") : null,
-        comorbilidades: f.comorbilidades,
-        labs: Object.fromEntries(
-          Object.entries(labs).map(([k, m]) => [
-            k,
-            m ? { valor: m.valor, fecha: fecha(m.tomado_en) } : null,
-          ]),
-        ),
-        valoraciones: {
-          vpo: (f.valoraciones.vpo?.resultado ?? null) as ResultadoValoracion | null,
-          vpa: (f.valoraciones.vpa?.resultado ?? null) as ResultadoValoracion | null,
-        },
-        pendientes: f.pendientes.map((x) => x.tipo),
-        grave: f.grave,
-        impedimentos: f.impedimentos,
-      }}
-    />
+    <ProveedorReloj instante={censo.generadoEn} zona={censo.zonaHoraria}>
+      <EmbudoProtocolo
+        espacio={`protocolo:${captura.personalId ?? "sin-nombre"}`}
+        config={censo.config}
+        falta={falta}
+        otros={motivosFueraDelEmbudo(motivos, falta.labs.length > 0)}
+        paciente={{
+          estanciaId: f.estancia_id,
+          ingresoEn: f.ingreso_en,
+          nombre: f.paciente.nombre,
+          edad: f.paciente.edad,
+          sexo: f.paciente.sexo,
+          nss: f.paciente.nss,
+          agregado: f.paciente.agregado,
+          diagnostico: formatoDiagnostico(f.diagnostico, ""),
+          alergias: f.paciente.alergias,
+          anticoagulante: f.anticoagulante ? (f.anticoagulante_detalle ?? "Anticoagulante") : null,
+          comorbilidades: f.comorbilidades,
+          labs: Object.fromEntries(
+            Object.entries(labs).map(([k, m]) => [
+              k,
+              m ? { valor: m.valor, fecha: fecha(m.tomado_en) } : null,
+            ]),
+          ),
+          valoraciones: {
+            vpo: (f.valoraciones.vpo?.resultado ?? null) as ResultadoValoracion | null,
+            vpa: (f.valoraciones.vpa?.resultado ?? null) as ResultadoValoracion | null,
+          },
+          pendientes: f.pendientes.map((x) => x.tipo),
+          grave: f.grave,
+          impedimentos: f.impedimentos,
+        }}
+      />
+    </ProveedorReloj>
   );
 }

@@ -11,6 +11,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
+import { useReloj } from "@/componentes/censo/RelojDelHospital";
 import { Boton, Icono, clasesBoton } from "@/componentes/ui";
 import type { PacienteDelCenso } from "@/lib/datos/censo";
 import {
@@ -57,6 +58,7 @@ export function TarjetaManejoConjunto({
   conjunto: ManejoConjunto;
 }) {
   const piso = usePiso();
+  const reloj = useReloj();
   const router = useRouter();
   const [guardando, iniciar] = useTransition();
   const [pasa, sinConjunto] = opcionesConcluir(conjunto.servicio);
@@ -119,7 +121,11 @@ export function TarjetaManejoConjunto({
             {textoManejoConjunto(conjunto)}
           </b>
           <small className="block text-pie text-texto-secundario" suppressHydrationWarning>
-            {[motivo, `desde ${diaYHora(conjunto.desde, new Date())}`, conjunto.por ?? null]
+            {[
+              motivo,
+              `desde ${diaYHora(conjunto.desde, reloj.ahora(), reloj.zona)}`,
+              conjunto.por ?? null,
+            ]
               .filter(Boolean)
               .join(" · ")}
           </small>

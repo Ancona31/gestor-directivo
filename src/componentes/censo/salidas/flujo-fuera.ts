@@ -38,6 +38,7 @@ function pasosHora(
   resumen: string,
   ahora: Date,
   inmediata = false,
+  zona?: string | null,
 ): PasoSalida[] {
   const pasos: PasoSalida[] = [
     {
@@ -48,7 +49,7 @@ function pasosHora(
         {
           valor: AHORA,
           titulo: "Ahora",
-          descripcion: horaCorta(ahora, ahora),
+          descripcion: horaCorta(ahora, ahora, zona),
           icono: "reloj",
           color: "azul",
           sugerida: true,
@@ -83,6 +84,7 @@ export function pasosFuera(
   unidades: readonly string[],
   ahora: Date,
   cama: string | null = null,
+  zona?: string | null,
 ): PasoSalida[] {
   // El destino es obligatorio (la marca dice "en <destino>"): sin "Sin anotar".
   const pasos: PasoSalida[] = pasosDestino(a, unidades, "", undefined, "¿A qué unidad va?").map(
@@ -112,7 +114,7 @@ export function pasosFuera(
       resumen: "A qué va",
       depende: "fm",
     });
-  pasos.push(...pasosHora(a, "fh", "¿A qué hora salió?", "Salió", ahora));
+  pasos.push(...pasosHora(a, "fh", "¿A qué hora salió?", "Salió", ahora, false, zona));
   if (cama)
     // Sin opción preseleccionada: hay hospitales donde tarda uno o dos días en volver.
     pasos.push({
@@ -152,18 +154,23 @@ export interface PlanFuera {
 }
 
 /** Hora elegida: null con "Ahora"; la más reciente no futura con otra hora. */
-export function horaElegida(a: Respuestas, id: string, ahora: Date): string | null {
+export function horaElegida(
+  a: Respuestas,
+  id: string,
+  ahora: Date,
+  zona?: string | null,
+): string | null {
   if (a[id] !== OTRA) return null;
-  return instanteDeHoraPasada(a[`${id}_txt`] ?? "", ahora);
+  return instanteDeHoraPasada(a[`${id}_txt`] ?? "", ahora, zona);
 }
 
-export function planFuera(a: Respuestas, ahora: Date): PlanFuera {
+export function planFuera(a: Respuestas, ahora: Date, zona?: string | null): PlanFuera {
   const motivo: MotivoSalidaUnidad = a.fm === OTRA ? "otro" : ((a.fm ?? "") as MotivoSalidaUnidad);
   return {
     destino: valor(a, "ud")?.trim() ?? "",
     motivo,
     motivoTexto: motivo === "otro" ? a.fm_txt?.trim() || undefined : undefined,
-    salioEn: horaElegida(a, "fh", ahora),
+    salioEn: horaElegida(a, "fh", ahora, zona),
     guardaCama: a.fc === GUARDA ? true : a.fc === LIBERA ? false : null,
   };
 }
@@ -201,9 +208,10 @@ export function pasosRegreso(
   ahora: Date,
   salio: string,
   pideCama: CamaDeRegreso | null = null,
+  zona?: string | null,
 ): PasoSalida[] {
-  const pasos = pasosHora(a, "rh", "¿A qué hora regresó?", "Regresó", ahora, !pideCama).map(
-    (p, i) => (i === 0 ? { ...p, ayuda: `Salió ${horaCorta(salio, ahora)}.` } : p),
+  const pasos = pasosHora(a, "rh", "¿A qué hora regresó?", "Regresó", ahora, !pideCama, zona).map(
+    (p, i) => (i === 0 ? { ...p, ayuda: `Salió ${horaCorta(salio, ahora, zona)}.` } : p),
   );
   if (!pideCama) return pasos;
   const suya =

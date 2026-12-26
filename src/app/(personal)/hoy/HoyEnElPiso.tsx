@@ -987,7 +987,7 @@ function Contenido({
           filas: fuera.map((p) => ({
             ...filaCenso(
               p,
-              `${queYDonde(p.fuera!)} · desde ${horaCorta(p.fuera!.salio_en)}${
+              `${queYDonde(p.fuera!)} · desde ${horaCorta(p.fuera!.salio_en, hoy.generado_en, censo.zonaHoraria)}${
                 fueraSinCama(p) ? " · sin cama" : ""
               }`,
             ),
@@ -1437,7 +1437,7 @@ function Contenido({
         detalle={lineas(
           fueraMucho.map(
             (p) =>
-              `${p.cama ?? "Sin cama"} · ${p.paciente.nombre} · ${queYDonde(p.fuera!)} · desde las ${horaCorta(p.fuera!.salio_en)}`,
+              `${p.cama ?? "Sin cama"} · ${p.paciente.nombre} · ${queYDonde(p.fuera!)} · desde las ${horaCorta(p.fuera!.salio_en, hoy.generado_en, censo.zonaHoraria)}`,
           ),
         ).map((t) => (
           <span key={t} className="block">

@@ -12,6 +12,7 @@
  *   la espera).
  */
 import { useState, useTransition } from "react";
+import { useReloj } from "@/componentes/censo/RelojDelHospital";
 import { Boton, CampoEmbudo, EnlaceTransicion, Icono, clases } from "@/componentes/ui";
 import { DetalleEspera, SelectorLugarEspera } from "@/componentes/censo/LugarEspera";
 import {
@@ -114,6 +115,7 @@ export function TarjetaEspera({
   } | null;
 }) {
   const piso = usePiso();
+  const { ahora, zona } = useReloj();
   const [editando, setEditando] = useState(false);
   const [lugar, setLugar] = useState<LugarEspera>(lugarDe(e));
   const [detalle, setDetalle] = useState("");
@@ -127,7 +129,7 @@ export function TarjetaEspera({
     setEditando(true);
   };
   const guardar = () => {
-    const desde = hora ? instanteDeHoraPasada(hora) : null;
+    const desde = hora ? instanteDeHoraPasada(hora, ahora(), zona) : null;
     if (hora && !desde) {
       piso.avisar({ titulo: "Revisa la hora", icono: "atencion", tono: "naranja" });
       return;
@@ -177,7 +179,8 @@ export function TarjetaEspera({
             Espera cama · {lugarDe(e) === "otro" ? lugarEspera(e) : NOMBRE_LUGAR_ESPERA[lugarDe(e)]}
           </p>
           <p className="text-pie text-texto-secundario" suppressHydrationWarning>
-            <span data-lugar-espera="">{lugarEspera(e)}</span> · desde {horaCorta(e.desde)}
+            <span data-lugar-espera="">{lugarEspera(e)}</span> · desde{" "}
+            {horaCorta(e.desde, ahora(), zona)}
             {e.aproximada ? (
               <span data-llegada-aproximada=""> (aprox., hora del ingreso)</span>
             ) : null}{" "}

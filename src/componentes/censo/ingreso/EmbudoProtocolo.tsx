@@ -9,6 +9,7 @@ import { useRouter } from "next/navigation";
 import { pantallaComentario } from "./ComentarioValoracion";
 import { SESION_VENCIDA, sesionVencida } from "./Estados";
 import { useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { useReloj } from "@/componentes/censo/RelojDelHospital";
 import {
   AlertaEnLinea,
   Aviso,
@@ -59,7 +60,12 @@ import {
   type DatosProtocolo,
   type FaltaProtocolo,
 } from "./flujo-ingreso";
-import { AtajosFecha, CapturaBateria, conAtajo } from "@/componentes/censo/bateria/CapturaBateria";
+import {
+  AtajosFecha,
+  CapturaBateria,
+  atajoMarcado,
+  conAtajo,
+} from "@/componentes/censo/bateria/CapturaBateria";
 import {
   bateriaEnBlanco,
   problemaBateria,
@@ -191,6 +197,7 @@ export function EmbudoProtocolo({
         return a.estado;
     }
   }
+  const reloj = useReloj();
   const [e, enviar] = useReducer(reductor, null, () => ({
     p: protocoloEnBlanco(),
     flujo: iniciarFlujo(primero),
@@ -278,8 +285,9 @@ export function EmbudoProtocolo({
     const problema = problemaBateria(
       p.bateria,
       new Date(paciente.ingresoEn),
-      new Date(),
+      reloj.ahora(),
       renglones,
+      reloj.zona,
     );
     if (problema) {
       setErrorBateria(problema);
@@ -400,9 +408,7 @@ export function EmbudoProtocolo({
                   <AtajosFecha
                     etiqueta="Sí, ¿de cuándo son?"
                     marcado={
-                      p.labsModo === "capt" && (p.bateria?.fecha || p.bateria?.atajo === "otra")
-                        ? p.bateria.atajo
-                        : null
+                      p.labsModo === "capt" && p.bateria ? atajoMarcado(p.bateria, reloj) : null
                     }
                     alElegir={(a) => {
                       setErrorBateria(null);
@@ -410,7 +416,7 @@ export function EmbudoProtocolo({
                       elegir((x) => ({
                         ...x,
                         labsModo: "capt",
-                        bateria: conAtajo(x.bateria ?? bateriaEnBlanco(), a),
+                        bateria: conAtajo(x.bateria ?? bateriaEnBlanco(), a, reloj),
                       }));
                     }}
                   />
@@ -687,7 +693,7 @@ export function EmbudoProtocolo({
                         detalle={
                           typeof nuevo === "number"
                             ? p.bateria.fecha
-                              ? textoDia(p.bateria.fecha)
+                              ? textoDia(p.bateria.fecha, reloj.ahora(), reloj.zona)
                               : "Sin fecha"
                             : antes
                               ? `${antes.fecha} · ya estaba`

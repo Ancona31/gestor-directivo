@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { ProveedorReloj } from "@/componentes/censo/RelojDelHospital";
 import { Pantalla } from "@/componentes/ui";
 import { leerPendientesAntiguos, leerSuspendidasDelPiso } from "@/lib/datos/censo";
 import { armarAntiguos } from "@/lib/dominio/censo";
@@ -136,37 +137,42 @@ async function Hoy({ searchParams }: Pick<PageProps<"/hoy">, "searchParams">) {
       servicio={lectura.ok ? (lectura.datos.censo.servicio?.nombre ?? null) : null}
     >
       {lectura.ok ? (
-        <HoyConVistos
-          hoy={lectura.datos.hoy}
-          censo={lectura.datos.censo}
-          esJefe={quien.esJefe}
-          miAcceso={quien.miAcceso}
-          pacienteInicial={paciente}
-          guardia={guardia}
-          ventanaEntrega={ventana}
-          estadoEntrega={estadoEntrega ?? null}
-          rol={quien.tipo ?? (quien.esJefe ? "jefe" : null)}
-          miId={captura.tipo === "jefe" ? null : (captura.personalId ?? null)}
-          listos={listos}
-          lesFalta={lesFalta}
-          antiguos={antiguos}
-          programados={programados}
-          suspendidas={suspendidas}
-          prioritarios={prioritarios}
-          modo={modo}
-          pase={{
-            acceso: (
-              <>
-                <EnlacePase />
-                <EnlacePendientesDeHoy />
-              </>
-            ),
-            continuar: pase ? (
-              <ContinuarPase resumen={resumenPase(pacientes, pase)} lectura={pase} />
-            ) : null,
-            guardiaCifras: cifrasPase,
-          }}
-        />
+        <ProveedorReloj
+          instante={lectura.datos.censo.generadoEn}
+          zona={lectura.datos.censo.zonaHoraria}
+        >
+          <HoyConVistos
+            hoy={lectura.datos.hoy}
+            censo={lectura.datos.censo}
+            esJefe={quien.esJefe}
+            miAcceso={quien.miAcceso}
+            pacienteInicial={paciente}
+            guardia={guardia}
+            ventanaEntrega={ventana}
+            estadoEntrega={estadoEntrega ?? null}
+            rol={quien.tipo ?? (quien.esJefe ? "jefe" : null)}
+            miId={captura.tipo === "jefe" ? null : (captura.personalId ?? null)}
+            listos={listos}
+            lesFalta={lesFalta}
+            antiguos={antiguos}
+            programados={programados}
+            suspendidas={suspendidas}
+            prioritarios={prioritarios}
+            modo={modo}
+            pase={{
+              acceso: (
+                <>
+                  <EnlacePase />
+                  <EnlacePendientesDeHoy />
+                </>
+              ),
+              continuar: pase ? (
+                <ContinuarPase resumen={resumenPase(pacientes, pase)} lectura={pase} />
+              ) : null,
+              guardiaCifras: cifrasPase,
+            }}
+          />
+        </ProveedorReloj>
       ) : (
         <Pantalla titulo="Resumen de piso">
           <ErrorCarga mensaje={lectura.error} />

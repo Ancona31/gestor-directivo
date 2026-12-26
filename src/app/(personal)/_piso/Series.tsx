@@ -25,8 +25,10 @@ import {
   type ReactNode,
 } from "react";
 import { useRouter } from "next/navigation";
+import { useReloj } from "@/componentes/censo/RelojDelHospital";
 import { Boton, clases, Icono, Lista, Modal, Stepper } from "@/componentes/ui";
 import type { PedidoPendiente, TipoPendiente } from "@/lib/dominio/censo";
+import { sumarDias } from "@/lib/dominio/censo/alta";
 import {
   ETIQUETA_FRECUENCIA,
   faltaEnOpciones,
@@ -143,12 +145,6 @@ const HASTA: { valor: HastaSerie; texto: string }[] = [
   { valor: "fecha", texto: "Hasta una fecha" },
 ];
 
-/** Mañana (AAAA-MM-DD) en el reloj del aparato: solo el valor inicial del selector de fecha. */
-function mananaLocal(): string {
-  const d = new Date(Date.now() + 86_400_000);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
-
 /** «Hasta cuándo» en su renglón: «Hasta el alta», «3 veces», «Hasta el 12 dic». */
 function valorHasta(o: OpcionesSerie): string {
   const t = textoHasta({
@@ -175,6 +171,7 @@ export function RenglonesSeRepite({
   renglones: RenglonAbierto;
   deshabilitado?: boolean;
 }) {
+  const { hoy } = useReloj();
   const o = serie.opciones;
   const cambiar = (c: Partial<OpcionesSerie>) => serie.setOpciones({ ...o, ...c });
   return (
@@ -231,7 +228,7 @@ export function RenglonesSeRepite({
                 cambiar({
                   hasta: h,
                   veces: h === "veces" ? (o.veces ?? 3) : o.veces,
-                  hastaFecha: h === "fecha" ? (o.hastaFecha ?? mananaLocal()) : o.hastaFecha,
+                  hastaFecha: h === "fecha" ? (o.hastaFecha ?? sumarDias(hoy, 1)) : o.hastaFecha,
                 });
                 // «Hasta el alta» cierra; «Unas veces» y «Hasta una fecha» piden algo más aquí.
                 if (h === "alta") renglones.cerrar();

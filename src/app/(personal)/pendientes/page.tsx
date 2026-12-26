@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { ahoraDelServidor } from "@/lib/dominio/reloj";
+import { ProveedorReloj } from "@/componentes/censo/RelojDelHospital";
 import { Pantalla } from "@/componentes/ui";
 import { RUTA_MODO_PENDIENTES } from "@/lib/navegacion/bloques";
 import {
@@ -71,13 +73,15 @@ async function Contenido({ searchParams }: Pick<PageProps<"/pendientes">, "searc
       pantallaCompleta
     >
       {censo.ok ? (
-        <ModoPendientes
-          censo={censo.datos}
-          estado={estado}
-          prioritarios={prioritarios}
-          nombre={quien.nombre}
-          version={version}
-        />
+        <ProveedorReloj instante={censo.datos.generadoEn} zona={censo.datos.zonaHoraria}>
+          <ModoPendientes
+            censo={censo.datos}
+            estado={estado}
+            prioritarios={prioritarios}
+            nombre={quien.nombre}
+            version={version}
+          />
+        </ProveedorReloj>
       ) : (
         <Pantalla titulo="Modo pendientes">
           <ErrorCarga mensaje={censo.error} />
@@ -123,14 +127,19 @@ async function Hoy({
         lectura?.servicio?.nombre ?? (censo.ok ? (censo.datos.servicio?.nombre ?? null) : null)
       }
     >
-      <PendientesDeHoy
-        lectura={lectura}
-        censo={censo.ok ? censo.datos : null}
-        rol={quien.tipo ?? (quien.esJefe ? "jefe" : null)}
-        esJefe={quien.esJefe}
-        filtroPedido={filtro}
-        conModo={quien.tipo === "residente"}
-      />
+      <ProveedorReloj
+        instante={censo.ok ? censo.datos.generadoEn : ahoraDelServidor().toISOString()}
+        zona={censo.ok ? censo.datos.zonaHoraria : (lectura?.zona ?? null)}
+      >
+        <PendientesDeHoy
+          lectura={lectura}
+          censo={censo.ok ? censo.datos : null}
+          rol={quien.tipo ?? (quien.esJefe ? "jefe" : null)}
+          esJefe={quien.esJefe}
+          filtroPedido={filtro}
+          conModo={quien.tipo === "residente"}
+        />
+      </ProveedorReloj>
     </MarcoPiso>
   );
 }

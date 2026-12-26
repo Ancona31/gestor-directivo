@@ -89,6 +89,11 @@ export function paredEnZona(instante: Date, zona?: string | null): string {
   return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}:${p.second}`;
 }
 
+/** Fecha de calendario (AAAA-MM-DD) de un instante en la zona de la unidad. */
+export function fechaEnZona(instante: Date, zona?: string | null): string {
+  return paredEnZona(instante, zona).slice(0, 10);
+}
+
 /**
  * Inverso de `paredMerida`: una hora de pared de Mérida ("AAAA-MM-DDTHH:MM",
  * con segundos, o "AAAA-MM-DD" para la medianoche) al instante que le

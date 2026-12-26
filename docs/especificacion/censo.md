@@ -76,6 +76,8 @@ Todos opcionales, capturables al ingreso y después desde el censo, siempre con 
 | Glucosa | > 190 («descontrol metabólico, no operable»: aviso, no bloquea; 0640; corte 200 → 190 por Ángel el 9 dic, 0711). 126–190 alerta amarilla sin efecto; < 60 hipoglucemia en rojo, sin efecto en el semáforo |
 | TSH | Solo si hay enfermedad tiroidea; sin corte |
 
+**Qué día es «Hoy»** (dic 2026; vale también para egreso, salida de la unidad, espera de cama, alta y traslado): «Hoy», «Ayer», «Antier» y «Mañana» son los del hospital, con la hora del servidor y la zona de la unidad; nunca el reloj del aparato. Cambian solos a la medianoche con la pantalla abierta, y un día ya elegido no se mueve. El día de guardia sigue cambiando a las 07:00. En código: `useReloj`.
+
 No se capturan INR ni TTPa. Hb posquirúrgica: < 10 solo rojo y una notificación breve; < 8 alerta "valorar transfusión". Se sugiere Hb posquirúrgica cuando el sangrado transquirúrgico fue > 100 ml.
 
 ## 7. Pendientes

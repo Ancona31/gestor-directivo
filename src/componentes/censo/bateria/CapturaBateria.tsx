@@ -12,14 +12,15 @@
  * Nada de fecha por omisión: sin elegirla, la pantalla no deja guardar.
  */
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useReloj, type Reloj } from "@/componentes/censo/RelojDelHospital";
 import { Icono, clases } from "@/componentes/ui";
+import { fechaEnZona } from "@/lib/dominio/fechas";
 import {
   ETIQUETA_ATAJO,
   RENGLONES_FIJOS,
   atajoDeFecha,
   fechaDeAtajo,
   DIAS_MAXIMOS_TOMA,
-  fechaMerida,
   filtrarSugerencias,
   limpiarNumero,
   numeroDeTexto,
@@ -126,14 +127,15 @@ export function CapturaBateria({
   // D9: con la fecha elegida antes, los atajos solo vuelven a la vista con «Cambiar».
   const [cambiarFecha, setCambiarFecha] = useState(false);
   const fechaOculta = fechaYaElegida && (!!b.fecha || b.atajo === "otra") && !cambiarFecha;
-  const hoy = fechaMerida();
+  const reloj = useReloj();
+  const hoy = reloj.hoy;
   const minimo = ingresoEn
-    ? restarDias(fechaMerida(new Date(ingresoEn)), DIAS_MAXIMOS_TOMA)
+    ? restarDias(fechaEnZona(new Date(ingresoEn), reloj.zona), DIAS_MAXIMOS_TOMA)
     : undefined;
   const atajo: AtajoFecha | null = b.fecha
     ? b.atajo === "otra"
       ? "otra"
-      : atajoDeFecha(b.fecha)
+      : atajoDeFecha(b.fecha, reloj.ahora(), reloj.zona)
     : b.atajo;
 
   /** Enter: al siguiente campo de la lista; en el último, termina. Los opcionales, entre ellos. */
@@ -154,7 +156,7 @@ export function CapturaBateria({
   };
 
   function elegir(a: AtajoFecha) {
-    alCambiar((x) => conAtajo(x, a));
+    alCambiar((x) => conAtajo(x, a, reloj));
     // La fecha ya está: al primer renglón vacío.
     if (a !== "otra") setEnfocar("vacio");
   }
@@ -426,11 +428,27 @@ export function AtajosFecha({
   );
 }
 
-/** Cambio de fecha por atajo sobre un borrador ("otra" conserva el día si ya era otra). */
-export function conAtajo(x: BorradorBateria, a: AtajoFecha): BorradorBateria {
+/**
+ * El atajo que se ve marcado: el del día guardado, no el que se tocó (a la medianoche, lo de «Hoy»
+ * pasa a «Ayer»). Null sin día.
+ */
+export function atajoMarcado(b: BorradorBateria, reloj: Reloj): AtajoFecha | null {
+  if (b.atajo === "otra") return "otra";
+  return b.fecha ? atajoDeFecha(b.fecha, reloj.ahora(), reloj.zona) : null;
+}
+
+/**
+ * Cambio de fecha por atajo sobre un borrador ("otra" conserva el día si ya era otra). El día es el
+ * del hospital según el servidor, en el momento del toque.
+ */
+export function conAtajo(
+  x: BorradorBateria,
+  a: AtajoFecha,
+  reloj: Pick<Reloj, "ahora" | "zona">,
+): BorradorBateria {
   return a === "otra"
     ? { ...x, atajo: "otra", fecha: x.atajo === "otra" ? x.fecha : null }
-    : { ...x, atajo: a, fecha: fechaDeAtajo(a) };
+    : { ...x, atajo: a, fecha: fechaDeAtajo(a, reloj.ahora(), reloj.zona) };
 }
 
 function OtroRenglon({
