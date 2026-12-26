@@ -71,7 +71,7 @@ Reparto confirmado por el Project Manager el 24-dic. `P` = `src/app/(personal)`,
 ## Qué usa de otros módulos y qué usan de él
 - **Usa:** la sesión y `app.contexto_acceso()` de Acceso. **Lo usan todos:** separación, en vivo, bitácora, errores y, cuando exista, la protección de guardados.
 
-## RELEVO 26-dic-2026, 19:35 UTC
+## RELEVO 26-dic-2026, 18:46 UTC
 - **Regla de Ángel:** para unir bastan `cambios`, `guardas`, `verificar` y, con SQL, `base-de-datos` en verde, más la revisión. Las grandes corren de noche: no esperarlas; las de navegador de lo tocado, en local.
 - **Unidos:** 250, 284, 288, 290 (1367), 291 (1366) y los de antes. A los cuatro módulos ya se les avisó de `useZona`.
 - **Orden del PM:** 282 (va primero) → 267 → 260 con el bloqueo de la hora → 66. No pedir cuentas ni secretos. Una falla ajena se le avisa antes de corregirla. Los números de migración los da el PM al ir a unir (libres del 1384 en adelante).
