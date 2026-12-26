@@ -2,6 +2,13 @@
 
 import { refresh } from "next/cache";
 import { NO_SE_PUDO_COMPROBAR, SIN_COMPROBAR } from "@/lib/acceso/sin-comprobar";
+import type {
+  DiasVistos,
+  GuardiaVista,
+  Proteccion,
+  Rotacion,
+  RotacionVista,
+} from "@/lib/dominio/guardado-personas";
 import type { ActividadSemanal } from "@/lib/dominio/plantilla";
 import * as casos from "@/lib/datos/jefatura/operaciones";
 import type {
@@ -132,10 +139,11 @@ export async function guardarDias(
   personaId: string,
   actividad: ActividadSemanal,
   dias: number[],
-): Promise<Resultado<{ anteriores: number[] }>> {
+  proteccion?: Proteccion<DiasVistos>,
+): Promise<Resultado<{ anteriores: number[]; quedaron: number[] }>> {
   const s = await jefe();
   if ("ok" in s) return s;
-  return entregar(await casos.guardarDias(s, personaId, actividad, dias));
+  return entregar(await casos.guardarDias(s, personaId, actividad, dias, proteccion));
 }
 
 export async function registrarAusencia(d: DatosAusencia): Promise<Resultado<{ id: string }>> {
@@ -189,10 +197,11 @@ export async function cambiarRotacion(
   personaId: string,
   rotante: boolean,
   fin: string | null,
-): Promise<Resultado<{ rotante: boolean; fin: string | null }>> {
+  proteccion?: Proteccion<RotacionVista>,
+): Promise<Resultado<Rotacion & { igual: boolean }>> {
   const s = await jefe();
   if ("ok" in s) return s;
-  return entregar(await casos.cambiarRotacion(s, personaId, rotante, fin));
+  return entregar(await casos.cambiarRotacion(s, personaId, rotante, fin, proteccion));
 }
 
 // ── Guardias (0172–0174) ─────────────────────────────────────────────────────
@@ -239,10 +248,11 @@ export async function ordenarRotacion(orden: string[]): Promise<Resultado> {
 export async function asignarGuardia(
   residenteId: string,
   guardiaId: string,
+  proteccion?: Proteccion<GuardiaVista>,
 ): Promise<Resultado<{ id: string }>> {
   const s = await jefe();
   if ("ok" in s) return s;
-  return entregar(await casos.asignarGuardia(s, residenteId, guardiaId));
+  return entregar(await casos.asignarGuardia(s, residenteId, guardiaId, proteccion));
 }
 
 export async function desbloquearPin(personaId: string): Promise<Resultado> {

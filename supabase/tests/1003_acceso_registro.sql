@@ -124,7 +124,7 @@ begin
   end loop;
   foreach f in array array['app.invitacion_de_mi_servicio()', 'app.fn_invitacion_recibir(boolean)',
                            'app.fn_cambiar_invitacion()', 'app.solicitudes_de_mi_servicio()',
-                           'app.fn_autorizar_solicitudes(uuid[])', 'app.fn_rechazar_solicitudes(uuid[])'] loop
+                           'app.fn_autorizar_solicitudes(uuid[], jsonb)', 'app.fn_rechazar_solicitudes(uuid[], jsonb)'] loop
     assert has_function_privilege('authenticated', f, 'EXECUTE'), f;
     assert not has_function_privilege('service_role', f, 'EXECUTE'), f;
     assert not has_function_privilege('anon', f, 'EXECUTE'), f;

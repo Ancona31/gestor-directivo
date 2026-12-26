@@ -1,5 +1,14 @@
 import { codigoDeSqlstate } from "@/lib/datos/errores";
-import { bien, FECHA, mal, mensajeDeBase, type Salida, type SesionJefe } from "./comun";
+import type { GuardiaVista, Proteccion } from "@/lib/dominio/guardado-personas";
+import {
+  bien,
+  FECHA,
+  mal,
+  malPorChoque,
+  mensajeDeBase,
+  type Salida,
+  type SesionJefe,
+} from "./comun";
 
 /**
  * Casos de uso de las guardias de residentes y su rotación (0172–0174, 0186). Cada uno es una
@@ -89,10 +98,15 @@ export async function asignarGuardia(
   s: SesionJefe,
   residenteId: string,
   guardiaId: string,
+  proteccion?: Proteccion<GuardiaVista>,
 ): Promise<Salida<{ id: string }>> {
-  const { data, error } = await s.cliente
-    .schema("app")
-    .rpc("fn_asignar_guardia", { p_residente: residenteId, p_guardia: guardiaId });
-  if (error || !data) return error ? malGuardia(error) : mal("No se pudo guardar.");
+  const { data, error } = await s.cliente.schema("app").rpc("fn_asignar_guardia", {
+    p_residente: residenteId,
+    p_guardia: guardiaId,
+    p_visto: proteccion?.visto,
+    p_clave: proteccion?.clave,
+  });
+  if (error || !data)
+    return error ? (malPorChoque(error) ?? malGuardia(error)) : mal("No se pudo guardar.");
   return bien({ id: data });
 }

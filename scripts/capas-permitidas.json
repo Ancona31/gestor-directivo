@@ -8,7 +8,7 @@
     "src/app/(personal)/_piso/formatos/acciones.ts": 1,
     "src/app/(personal)/_piso/residentes-para-asignar.ts": 1,
     "src/app/(personal)/elige-nombre/acciones.ts": 1,
-    "src/app/(personal)/jefatura/accesos/acciones-registro.ts": 6,
+    "src/app/(personal)/jefatura/accesos/acciones-registro.ts": 2,
     "src/app/(personal)/jefatura/accesos/acciones.ts": 4,
     "src/app/(personal)/jefatura/censos/acciones.ts": 1,
     "src/app/(personal)/jefatura/identidad/acciones.ts": 1,

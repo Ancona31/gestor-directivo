@@ -1,5 +1,14 @@
 import { codigoDeSqlstate } from "@/lib/datos/errores";
-import { bien, FECHA, mal, mensajeDeBase, type Salida, type SesionJefe } from "./comun";
+import type { Proteccion, Rotacion, RotacionVista } from "@/lib/dominio/guardado-personas";
+import {
+  bien,
+  FECHA,
+  mal,
+  malPorChoque,
+  mensajeDeBase,
+  type Salida,
+  type SesionJefe,
+} from "./comun";
 
 /**
  * Casos de uso del acceso (0080–0082): equipos y enlaces de las personas, rotantes, PIN,
@@ -59,27 +68,36 @@ export async function revocarDispositivo(s: SesionJefe, sesionId: string): Promi
 
 /**
  * Residente rotante y su fecha de fin: desde el día siguiente su acceso se apaga solo. Sin fecha
- * sigue siendo rotante si `rotante` es true (fin opcional).
+ * sigue siendo rotante si `rotante` es true (fin opcional). Devuelve lo que había (deshacer) y si
+ * ya estaba así (app.fn_cambiar_rotacion, 1420).
  */
 export async function cambiarRotacion(
   s: SesionJefe,
   personaId: string,
   rotante: boolean,
   fin: string | null,
-): Promise<Salida<{ rotante: boolean; fin: string | null }>> {
+  proteccion?: Proteccion<RotacionVista>,
+): Promise<Salida<Rotacion & { igual: boolean }>> {
   if (fin !== null && !FECHA.test(fin)) return mal("Elige una fecha.");
-  const { data: antes } = await s.cliente
-    .from("residentes")
-    .select("rotante, fin_rotacion")
-    .eq("personal_id", personaId)
-    .maybeSingle();
-  if (!antes) return mal("No se encontró al residente.");
-  const { error } = await s.cliente
-    .from("residentes")
-    .update({ rotante: rotante || fin !== null, fin_rotacion: fin })
-    .eq("personal_id", personaId);
-  if (error) return mal(mensajeDeBase(error));
-  return bien({ rotante: antes.rotante, fin: antes.fin_rotacion });
+  const { data, error } = await s.cliente.schema("app").rpc("fn_cambiar_rotacion", {
+    p_residente: personaId,
+    p_rotante: rotante,
+    // La base acepta null (sin fecha); el tipo generado no lo dice.
+    p_fin: fin as string,
+    p_visto: proteccion?.visto,
+    p_clave: proteccion?.clave,
+  });
+  if (error)
+    return (
+      malPorChoque(error) ??
+      mal(
+        codigoDeSqlstate(error.code) === "no_encontrado"
+          ? "No se encontró al residente."
+          : mensajeDeBase(error),
+      )
+    );
+  const antes = data as unknown as Rotacion & { igual: boolean };
+  return bien({ rotante: antes.rotante, fin: antes.fin, igual: antes.igual });
 }
 
 /** Quita el bloqueo del PIN de alguien (5 intentos fallidos) al instante. */

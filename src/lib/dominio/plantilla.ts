@@ -156,16 +156,3 @@ export function listaDias(dias: readonly number[]): string {
   if (nombres.length === 1) return nombres[0];
   return `${nombres.slice(0, -1).join(", ")} y ${nombres[nombres.length - 1]}`;
 }
-
-/** Diferencia entre los días marcados y los vigentes: qué dar de alta y qué anular. */
-export function diferenciaDias(
-  vigentes: readonly number[],
-  marcados: readonly number[],
-): { agregar: number[]; quitar: number[] } {
-  const a = new Set(vigentes);
-  const b = new Set(marcados);
-  return {
-    agregar: [...b].filter((d) => !a.has(d)).sort((x, y) => x - y),
-    quitar: [...a].filter((d) => !b.has(d)).sort((x, y) => x - y),
-  };
-}
