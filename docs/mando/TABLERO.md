@@ -59,8 +59,9 @@ Cada módulo tiene una sola sesión hasta terminar la aplicación: al llenarse g
 | 2026-12-26-21 · Fase 1 en Material. Provisionales 1440 a 1459 | Material | 26-dic-2026 | Mandado, mientras corre el PR 238 | Material |
 | 2026-12-26-22 · Fase 1 en Quirófano. Provisionales 1460 a 1479 | Quirófano | 26-dic-2026 | En curso; el primer PR (cirujano, sangre y notas) ya está abierto. Las 20 funciones que ninguna pantalla usa pierden el permiso, sin borrarse. Las personas de la colegiada esperan a Acceso | Quirófano |
 | Tres pruebas inestables y el hueco en vivo de Configuración (PR 247) | Quirófano | 26-dic-2026 | Construido y en verde (76497ee1); lo revisa Material (2026-12-26-34) | Material |
-| 2026-12-26-32 · Revisar el PR 252 de Base, que reparte `base-de-datos-horas` en varias máquinas | Rendimiento | 26-dic-2026 | Pasa, sin fallas. Se une al quedar en verde | Pruebas automáticas |
-| 2026-12-26-35 · Proponer cómo acortar la cola de pruebas, sin quitar ninguna y sin costo | Rendimiento | 26-dic-2026 | Mandado; después del 28 | Rendimiento |
+| 2026-12-26-32 · Revisar el PR 252 de Base, que reparte `base-de-datos-horas` en varias máquinas | Rendimiento | 26-dic-2026 | Pasa, pero solo alarga la cola: se une dentro del 37 | — |
+| 2026-12-26-35 · Proponer cómo acortar la cola de pruebas, sin quitar ninguna y sin costo | Rendimiento | 26-dic-2026 | Terminado y aceptado | — |
+| 2026-12-26-37 · Acortar la cola (A, E, F y C de su propuesta), con el PR 252 incluido. Aparte y después: e2e con tres trabajadores, y no cancelar las pruebas de `develop` | Rendimiento | 26-dic-2026 | Mandado; lo revisa Base | Rendimiento |
 | 2026-12-26-36 · Revisar el PR 256 de Rendimiento, ajuste del control de sesiones | Acceso | 26-dic-2026 | Pasa (03360929). Se une al quedar en verde | Pruebas automáticas |
 | 2026-12-26-31 · «Dejar…» en la tarjeta de choque quita lo que no se guardó | Base | 26-dic-2026 | Mandado; antes que la fase 2 | Base |
 | 2026-12-26-17 · Plan de la fase 2 (candados entre hospitales y hora propia), sin construir | Base | 26-dic-2026 | Entregado, PR 250: 11 PR (Base 3, Piso 3, Acceso 2, Quirófano 2, Material 1). Se une con las dos respuestas de Ángel | Ángel |
