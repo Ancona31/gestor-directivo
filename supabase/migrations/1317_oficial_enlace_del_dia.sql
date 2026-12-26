@@ -15,9 +15,12 @@
 -- Firmas:
 --   app.oficial_enlace_de(p_dia date) → jsonb                                    [moderador]
 --     {dias, liberada, caducado, caduca_en, apagado, enlace: {id, version_clave} | null}
---   app.fn_oficial_enlace(p_accion text, p_dia date, p_id uuid, p_hash bytea, p_version integer) → jsonb
+--   app.fn_oficial_enlace(p_accion text, p_dia date, p_id uuid, p_hash bytea, p_version integer,
+--                         p_visto uuid) → jsonb
 --     'compartir' (el vigente; si nunca hubo, lo crea; si se apagó, sigue apagado), 'encender' (crea si
 --     no hay), 'cambiar' (apaga el vigente y crea otro) y 'apagar'.                [moderador]
+--     p_visto: el id del enlace que se tenía a la vista. Si ya es otro, «cambiar» y «apagar» no tocan nada
+--     y contestan el de ahora con `choque`: nadie apaga sin querer el que otra persona acaba de compartir.
 --   app.programacion_del_dia(p_hash bytea, p_ip text) → jsonb                    [SOLO service_role]
 --     {estado: 'espera' | 'no_disponible' | 'publicada', …}. Inexistente, apagado y caducado son iguales.
 
@@ -86,7 +89,8 @@ revoke all on function app.oficial_enlace_de(date) from public, anon, authentica
 grant execute on function app.oficial_enlace_de(date) to authenticated;
 
 create or replace function app.fn_oficial_enlace(p_accion text, p_dia date, p_id uuid default null,
-                                                 p_hash bytea default null, p_version integer default null)
+                                                 p_hash bytea default null, p_version integer default null,
+                                                 p_visto uuid default null)
 returns jsonb
 language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
 declare
@@ -108,6 +112,9 @@ begin
   select e.id into v_vigente from privado.oficial_enlaces e
    where e.unidad_id = m.unidad_id and e.dias[1] = v_dias[1] and e.apagado_en is null for update;
   v_hubo := exists (select from privado.oficial_enlaces e where e.unidad_id = m.unidad_id and e.dias[1] = v_dias[1]);
+  if p_accion in ('apagar', 'cambiar') and v_vigente is distinct from p_visto then
+    return app.oficial_enlace_json(m.unidad_id, v_dias) || jsonb_build_object('choque', true);
+  end if;
   if p_accion in ('apagar', 'cambiar') and v_vigente is not null then
     update privado.oficial_enlaces set apagado_en = now(), apagado_por = m.id
      where id = v_vigente and unidad_id = m.unidad_id;
@@ -126,8 +133,10 @@ begin
   end if;
   return app.oficial_enlace_json(m.unidad_id, v_dias);
 end $$;
-revoke all on function app.fn_oficial_enlace(text, date, uuid, bytea, integer) from public, anon, authenticated, service_role;
-grant execute on function app.fn_oficial_enlace(text, date, uuid, bytea, integer) to authenticated;
+revoke all on function app.fn_oficial_enlace(text, date, uuid, bytea, integer, uuid) from public, anon, authenticated, service_role;
+grant execute on function app.fn_oficial_enlace(text, date, uuid, bytea, integer, uuid) to authenticated;
+comment on function app.fn_oficial_enlace(text, date, uuid, bytea, integer, uuid) is
+  'guardado: cambiar y apagar comparan el enlace visto (p_visto) con el vigente y, si es otro, no tocan nada.';
 
 -- ── La página pública ───────────────────────────────────────────────────────────────────────────
 -- Una fila como sale al público: campo por campo, nunca la fila entera. `p_antes`: la misma cirugía en la

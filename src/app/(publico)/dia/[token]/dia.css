@@ -1,0 +1,304 @@
+/*
+ * Enlace público de la programación oficial del día (1317; maqueta aprobada por Ángel el 25-dic).
+ * Hecha para el celular: una cirugía por renglón, nada se corta y no se desliza de lado. Desde 1000 px
+ * de ancho del contenido, los mismos renglones se acomodan en columnas. Claro y oscuro con los tokens.
+ */
+.dp {
+  container: dp / inline-size;
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: calc(env(safe-area-inset-top) + 14px) max(14px, env(safe-area-inset-right))
+    calc(env(safe-area-inset-bottom) + 28px) max(14px, env(safe-area-inset-left));
+  color: var(--color-texto);
+}
+.dp-cab {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.dp-cab > * {
+  min-width: 0;
+}
+.dp-cab h1 {
+  margin: 0 0 3px;
+  font-size: 1.6875rem;
+  font-weight: 700;
+  line-height: 1.12;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+.dp-cab p,
+.dp-dia p {
+  color: var(--color-texto-secundario);
+  font-size: 0.9375rem;
+  line-height: 1.35;
+}
+.dp-fil {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.dp-fil button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 15px;
+  border-radius: 22px;
+  background: var(--color-superficie);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  transition: transform var(--duracion-instante) ease-out;
+  -webkit-tap-highlight-color: transparent;
+}
+.dp-fil button:active {
+  transform: scale(0.96);
+}
+.dp-fil button:focus-visible {
+  outline: 2px solid var(--color-foco);
+  outline-offset: 2px;
+}
+.dp-fil [aria-pressed="true"] {
+  background: var(--color-texto);
+  color: var(--color-fondo);
+}
+.dp-dia {
+  margin: 22px 0 10px;
+}
+.dp-dia h2 {
+  font-size: 1.3125rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+}
+.dp-av {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 12px;
+  padding: 12px 14px;
+  border-radius: 18px;
+  background: var(--color-naranja-suave);
+  font-size: 0.9375rem;
+  line-height: 1.35;
+}
+.dp-av svg {
+  flex: none;
+  margin-top: 1px;
+  color: var(--color-naranja-texto);
+}
+.dp-av b {
+  display: block;
+  font-weight: 600;
+}
+.dp-gr {
+  margin-bottom: 12px;
+  overflow: hidden;
+  border-radius: 20px;
+  background: var(--color-superficie);
+}
+.dp-gr h3 {
+  padding: 12px 14px 9px;
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.dp-cols {
+  display: none;
+}
+.dp-f {
+  display: grid;
+  grid-template-columns: 3.25rem minmax(0, 1fr);
+  gap: 3px 10px;
+  padding: 11px 14px;
+  border-top: 0.5px solid var(--color-separador);
+  font-size: 0.9375rem;
+  line-height: 1.34;
+  overflow-wrap: break-word;
+}
+.dp-f > * {
+  grid-column: 2;
+  min-width: 0;
+}
+.dp-h {
+  grid-column: 1;
+  grid-row: 1 / span 5;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.dp-h small {
+  display: block;
+  color: var(--color-texto-secundario);
+  font-size: 0.8125rem;
+  font-weight: 400;
+}
+.dp-n {
+  font-size: 1rem;
+  font-weight: 600;
+}
+.dp-mas,
+.dp-an {
+  color: var(--color-texto-secundario);
+  font-size: 0.875rem;
+}
+.dp-an i {
+  font-style: normal;
+}
+.dp-an[data-vacio],
+.dp-mas > [data-vacio] {
+  display: none;
+}
+.dp-mas > span:not(:first-child)::before {
+  content: " · ";
+}
+.dp-mk {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  color: var(--color-naranja-texto);
+  font-size: 0.875rem;
+}
+.dp-mk b {
+  padding: 1px 8px;
+  border-radius: 8px;
+  background: var(--color-naranja-suave);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.dp-mk b[data-tono="verde"] {
+  background: var(--color-verde-suave);
+  color: var(--color-verde-texto);
+}
+.dp-mk b[data-tono="rojo"] {
+  background: var(--color-rojo-suave);
+  color: var(--color-rojo-texto);
+}
+.dp-f[data-quitada] :is(.dp-n, .dp-px) {
+  color: var(--color-texto-secundario);
+  text-decoration: line-through;
+}
+.dp-nada {
+  padding: 24px 14px;
+  border-radius: 20px;
+  background: var(--color-superficie);
+  color: var(--color-texto-secundario);
+  text-align: center;
+}
+.dp-fin {
+  padding: 8px 10px;
+  color: var(--color-texto-secundario);
+  font-size: 0.8125rem;
+  text-align: center;
+}
+.dp-vacio {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 9px;
+  min-height: 70dvh;
+  padding: 0 22px;
+  text-align: center;
+}
+.dp-vacio svg {
+  color: var(--color-texto-terciario);
+}
+.dp-vacio h1 {
+  font-size: 1.375rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+.dp-vacio p {
+  max-width: 32ch;
+  color: var(--color-texto-secundario);
+}
+
+/* Computadora: los mismos renglones, en columnas. */
+@container dp (min-width: 1000px) {
+  .dp-cab {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    gap: 24px;
+  }
+  .dp-fil {
+    justify-content: flex-end;
+    max-width: 560px;
+  }
+  .dp-cols,
+  .dp-f {
+    display: grid;
+    grid-template-columns: 6.25rem 11rem 5.5rem minmax(0, 1fr) 3.5rem 9rem 9rem;
+    gap: 3px 16px;
+    padding: 9px 14px;
+  }
+  .dp-cols {
+    padding-top: 0;
+    color: var(--color-texto-secundario);
+    font-size: 0.8125rem;
+    font-weight: 600;
+  }
+  .dp-f > *,
+  .dp-mas > span {
+    grid-row: 1;
+    grid-column: auto;
+    min-width: 0;
+  }
+  .dp-f .dp-h {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .dp-h small {
+    display: inline;
+    color: inherit;
+    font-size: inherit;
+    font-weight: inherit;
+  }
+  .dp-h small::before {
+    content: "–";
+  }
+  .dp-f .dp-n {
+    grid-column: 2;
+    font-size: inherit;
+  }
+  .dp-mas {
+    display: contents;
+  }
+  .dp-mas > span,
+  .dp-an {
+    color: var(--color-texto);
+    font-size: 0.9375rem;
+  }
+  .dp-mas > span:not(:first-child)::before {
+    content: none;
+  }
+  .dp-f .dp-pr {
+    grid-column: 3;
+  }
+  .dp-f .dp-px {
+    grid-column: 4;
+  }
+  .dp-f .dp-mk {
+    grid-column: 4;
+    grid-row: 2;
+  }
+  .dp-f .dp-sv {
+    grid-column: 5;
+  }
+  .dp-f .dp-ci {
+    grid-column: 6;
+  }
+  .dp-f .dp-an {
+    grid-column: 7;
+  }
+  .dp-an i {
+    display: none;
+  }
+  .dp-an[data-vacio],
+  .dp-mas > [data-vacio] {
+    display: block;
+  }
+  .dp-an[data-vacio]::before,
+  .dp-mas > span[data-vacio]::before {
+    content: "—";
+    color: var(--color-texto-secundario);
+  }
+}

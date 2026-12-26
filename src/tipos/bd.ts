@@ -2285,6 +2285,9 @@ export type Database = {
 "fn_nuevo_codigo_alta":
 { Args: { "p_huella": string,"p_persona": string }; Returns: string
                            },
+"fn_oficial_enlace":
+{ Args: { "p_accion": string,"p_dia": string,"p_hash"?: string,"p_id"?: string,"p_version"?: number,"p_visto"?: string }; Returns: Json
+                           },
 "fn_olvide_con_passkey":
 { Args: { "prehash": string }; Returns: undefined
                            },
@@ -3959,6 +3962,15 @@ export type Database = {
 "oficial_cambios":
 { Args: { "p_antes": Json,"p_fecha": string,"p_hoy": Json }; Returns: Json
                            },
+"oficial_enlace_de":
+{ Args: { "p_dia": string }; Returns: Json
+                           },
+"oficial_enlace_json":
+{ Args: { "p_dias": (string)[],"p_unidad": string }; Returns: Json
+                           },
+"oficial_fila_publica":
+{ Args: { "f": Json,"p_antes": Json,"p_fecha": string }; Returns: Json
+                           },
 "oficial_filas":
 { Args: { "p_fecha": string,"p_unidad": string }; Returns: Json
                            },
@@ -3975,6 +3987,9 @@ export type Database = {
                            },
 "oficial_habil_junto":
 { Args: { "p_fecha": string,"p_paso": number,"p_unidad": string }; Returns: string
+                           },
+"oficial_liberados_juntos":
+{ Args: { "p_dia": string,"p_unidad": string }; Returns: (string)[]
                            },
 "oficial_lugar":
 { Args: { "f": Json,"p_fecha": string }; Returns: string
@@ -4353,6 +4368,9 @@ export type Database = {
                            },
 "procedimiento_de_cirugia":
 { Args: { "p_cie9": string,"p_procedimiento_id": string,"p_texto": string }; Returns: string
+                           },
+"programacion_del_dia":
+{ Args: { "p_hash": string,"p_ip": string }; Returns: Json
                            },
 "programacion_foto":
 { Args: { "p": Omit<Database["public"]['Tables']["programaciones_quirofano"]['Row'], Database["public"]['Tables']["programaciones_quirofano"]['ComputedFields']> }; Returns: Json

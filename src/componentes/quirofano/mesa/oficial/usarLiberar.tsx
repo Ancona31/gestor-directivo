@@ -10,20 +10,25 @@ import {
   liberarOficialAccion,
   sacarVersionOficialAccion,
 } from "@/lib/servidor/quirofano/mesa/oficial";
+import type { PedidoCompartir } from "./HojaCompartir";
 import type { PedidoPapel } from "./HojaPapel";
 
 /**
  * Liberar y sacar versión, igual desde la pantalla de la programación oficial y desde la franja: de uno
- * en uno, con su papel al terminar y, si algo falla, lo que pasó y otra lectura (`alCambiar`).
+ * en uno, con su papel al terminar, al cerrarlo la hoja del enlace del día y, si algo falla, lo que pasó y otra lectura (`alCambiar`).
  */
 export function useLiberar(alCambiar: () => void) {
   const [ocupado, setOcupado] = useState(false);
   const [papel, setPapel] = useState<(PedidoPapel & { n: number }) | null>(null);
+  const [compartir, setCompartir] = useState<(PedidoCompartir & { n: number }) | null>(null);
   const [aviso, setAviso] = useState<{ texto: string; mal?: boolean; n: number } | null>(null);
 
   const avisar = (texto: string, mal = false) =>
     setAviso((a) => ({ texto, mal, n: (a?.n ?? 0) + 1 }));
   const abrirPapel = (p: PedidoPapel) => setPapel((a) => ({ ...p, n: (a?.n ?? 0) + 1 }));
+
+  const abrirCompartir = (p: PedidoCompartir) =>
+    setCompartir((a) => ({ ...p, n: (a?.n ?? 0) + 1 }));
 
   async function correr(accion: () => Promise<ResultadoMesa<object> | null>): Promise<boolean> {
     if (ocupado) return false;
@@ -47,6 +52,7 @@ export function useLiberar(alCambiar: () => void) {
       titulo: dias.length > 1 ? "Jornada acumulada" : diaLargo(dias[0]),
       dias,
       solo: true,
+      alCerrar: () => abrirCompartir({ dia: dias[0], recien: "Programación liberada" }),
     });
     return true;
   }
@@ -63,6 +69,11 @@ export function useLiberar(alCambiar: () => void) {
       titulo: dias.length > 1 ? "Versiones nuevas" : `${diaLargo(dias[0].fecha)} · Versión ${v}`,
       dias: dias.map((d) => d.fecha),
       solo: true,
+      alCerrar: () =>
+        abrirCompartir({
+          dia: dias[0].fecha,
+          recien: dias.length > 1 ? "Versiones nuevas liberadas" : `Versión ${v} liberada`,
+        }),
     });
     return true;
   }
@@ -79,5 +90,16 @@ export function useLiberar(alCambiar: () => void) {
     />
   ) : null;
 
-  return { ocupado, papel, abrirPapel, avisar, correr, liberar, sacarVersion, notificacion };
+  return {
+    ocupado,
+    papel,
+    abrirPapel,
+    compartir,
+    abrirCompartir,
+    avisar,
+    correr,
+    liberar,
+    sacarVersion,
+    notificacion,
+  };
 }

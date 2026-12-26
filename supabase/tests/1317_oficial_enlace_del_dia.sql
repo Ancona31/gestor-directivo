@@ -277,8 +277,15 @@ end $$;
 create or replace function pg_temp.hash(t text) returns bytea language sql immutable as $$ select sha256(t::bytea) $$;
 create or replace function pg_temp.abrir(t text, ip text default '198.51.100.7') returns jsonb
 language sql security definer as $$ select app.programacion_del_dia(pg_temp.hash(t), ip) $$;
+-- El enlace que tiene a la vista quien lo cambia o lo apaga: el vigente de ese día en la unidad de la sesión.
+create or replace function pg_temp.visto(n integer) returns uuid
+language sql stable security definer as $$
+  select e.id from privado.oficial_enlaces e
+   where e.apagado_en is null and pg_temp.d(n) = any (e.dias)
+     and e.unidad_id = (select p.unidad_id from public.personal p where p.auth_user_id = auth.uid())
+$$;
 create or replace function pg_temp.enlace(accion text, n integer, id text default null, t text default null) returns jsonb
-language sql as $$ select app.fn_oficial_enlace(accion, pg_temp.d(n), pg_temp.u(id), pg_temp.hash(t), 7) $$;
+language sql as $$ select app.fn_oficial_enlace(accion, pg_temp.d(n), pg_temp.u(id), pg_temp.hash(t), 7, pg_temp.visto(n)) $$;
 create or replace function pg_temp.enlaces() returns integer
 language sql stable security definer as $$ select count(*)::integer from privado.oficial_enlaces $$;
 create or replace function pg_temp.lecturas(id text) returns integer
@@ -461,6 +468,12 @@ begin
   -- Cambiar: el de antes deja de abrir.
   assert pg_temp.enlace('cambiar', 1, '93', 'tres') -> 'enlace' ->> 'id' = pg_temp.u('93')::text;
   assert pg_temp.abrir('dos') = '{"estado": "no_disponible"}' and pg_temp.abrir('tres') ->> 'estado' = 'publicada';
+  -- Otra persona, con la pantalla de antes: no apaga ni cambia el nuevo; se entera de cuál es el de ahora.
+  r := app.fn_oficial_enlace('apagar', pg_temp.d(1), null, null, null, pg_temp.u('92'));
+  assert (r ->> 'choque')::boolean and r -> 'enlace' ->> 'id' = pg_temp.u('93')::text, r::text;
+  r := app.fn_oficial_enlace('cambiar', pg_temp.d(1), pg_temp.u('95'), pg_temp.hash('cinco'), 7, pg_temp.u('92'));
+  assert (r ->> 'choque')::boolean and r -> 'enlace' ->> 'id' = pg_temp.u('93')::text, r::text;
+  assert pg_temp.abrir('tres') ->> 'estado' = 'publicada' and pg_temp.enlaces() = 3;
   -- 23:59 de ese día, todavía; a la medianoche de la unidad, ya no.
   perform pg_temp.son(1, '23:59');
   assert pg_temp.abrir('tres') ->> 'estado' = 'publicada';
