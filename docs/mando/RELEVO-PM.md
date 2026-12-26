@@ -12,7 +12,7 @@ Lo que solo estaba en la conversación. El estado de cada pedido y los números 
 
 | PR | Migración | Falta |
 |---|---|---|
-| 281 Piso, completar con un toque | 1390 | Ángel preguntó por él. Subido (4d1f2f16); Acceso comprueba (65), y rápidas |
+| 281 Piso, completar con un toque | 1386 | Ángel preguntó por él. Subido (1cd127e0), archivos vistos; Acceso comprueba (65), y rápidas |
 | 296 Acceso, sus pantallas en la hora de cada hospital | — | Archivos vistos; revisa Rendimiento (93); rápidas. Entra antes que el 88 |
 | Acceso, cuatro menores del 295 | 1393 | Por abrir. Antes de encender Acceso, corregir la lista vacía que da un choque falso |
 | 293 Rendimiento, prueba lenta en GitHub | — | En borrador: tardó más, no menos. Rendimiento busca la causa; no unir |
