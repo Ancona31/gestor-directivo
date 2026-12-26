@@ -1,0 +1,21 @@
+Argus en pantalla sin Docker: app compilada + Auth (GoTrue 2.189) + API (PostgREST 16.8) + Postgres 16.
+
+  montar.sh arriba <árbol> <bd> [n]     p. ej.: montar.sh arriba /home/user/wt/mio mifase1 1      (1 a 2 min)
+  montar.sh probar <árbol> <bd> <spec> [opciones de Playwright]                                  p. ej.: … piso-elegir-material -g "vale"
+  montar.sh abajo  <árbol> <bd>         siempre al terminar
+
+- Usa un árbol propio (git worktree), nunca el de otro: escribe .env.local y .next, y mientras dura cambia el
+  enlace node_modules por una copia con enlaces duros (no hagas npm install ahí). «abajo» lo regresa.
+- <bd>: nombre nuevo en minúsculas. Sale de mat_base (hasta 1306) y se le aplican las migraciones del árbol que
+  sigan. Si mat_base cambia: MAT_BASE_HASTA=NNNN. Si cambias una migración o la app: «abajo» y «arriba».
+- n separa a dos ayudantes a la vez (0, 1, 2…): app 3100+10n, puerta 54321+10n, API 9999-10n, Auth 9998-10n.
+  Solo hay 4 núcleos: no compilen dos a la vez.
+- Capturas: en una copia temporal del spec, page.setViewportSize + page.screenshot; bórrala al terminar.
+- Falta: Storage (fotos y archivos), tiempo real y pg_cron. Por eso /api/salud da 503 y lo que sube fotos falla.
+  Tampoco levanta las copias sin Telegram ni sin pimienta: sus specs no sirven aquí.
+- La API entra a Postgres como superusuario y cambia de rol: la RLS sí aplica, pero no reemplaza al CI (Postgres 17).
+- Crea en el servidor los roles pruebas_e2e y authenticator; «abajo» los quita si nadie más los usa.
+- Si «arriba» falla a medias: «abajo» y otra vez. Los registros están en estado/<bd>/.
+- Los binarios salieron de las imágenes oficiales con jala.py (public.ecr.aws/supabase).
+
+En un contenedor nuevo faltan bin/ (gotrue y postgrest 16.8, con jala.py) y migraciones-auth/ (las de GoTrue): no se guardan aquí por su tamaño.
