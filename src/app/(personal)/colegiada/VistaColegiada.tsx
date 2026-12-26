@@ -26,6 +26,7 @@ import { RUTA_DESBLOQUEAR, RUTA_ENTRADA } from "@/lib/acceso/rutas-acceso";
 import type { AvisoColegiada, Equipo } from "@/lib/datos/colegiada-acceso";
 import { noSabemosSi } from "@/lib/dominio/quirofano/mesa/textos";
 import { iniciales } from "@/lib/dominio/plantilla";
+import { salirConCuidado } from "@/lib/navegacion/antes-de-salir";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { dejarPestana } from "@/lib/navegacion/pestana";
 import { bloquearAhora, cerrarMiDispositivo, definirPin } from "@/lib/servidor/acceso-personal";
@@ -369,17 +370,19 @@ export function VistaColegiada({
             estilo: "destructiva",
             alElegir: () => {
               setCerrarTodo(false);
-              iniciar(async () => {
-                setError(null);
-                const r = await cerrarTodosMisAccesos().catch(
-                  siFallaLaAccion(() => ({
-                    ok: false as const,
-                    error: noSabemosSi("se cerraron tus accesos"),
-                  })),
-                );
-                if (!r.ok) return setError(r.error);
-                dejarPestana(RUTA_ENTRADA);
-              });
+              salirConCuidado(() =>
+                iniciar(async () => {
+                  setError(null);
+                  const r = await cerrarTodosMisAccesos().catch(
+                    siFallaLaAccion(() => ({
+                      ok: false as const,
+                      error: noSabemosSi("se cerraron tus accesos"),
+                    })),
+                  );
+                  if (!r.ok) return setError(r.error);
+                  dejarPestana(RUTA_ENTRADA);
+                }),
+              );
             },
           },
         ]}

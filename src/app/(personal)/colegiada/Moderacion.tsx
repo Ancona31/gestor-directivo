@@ -31,6 +31,7 @@ import { noSabemosSi } from "@/lib/dominio/quirofano/mesa/textos";
 import { iniciales } from "@/lib/dominio/plantilla";
 import { cuandoCorto } from "@/lib/dominio/tablero";
 import type { Moderador, PersonaColegiada } from "@/lib/datos/colegiada/moderacion";
+import { salirConCuidado } from "@/lib/navegacion/antes-de-salir";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import {
   bajaColegiada,
@@ -225,12 +226,14 @@ export function Moderacion({
   }
 
   const salir = () =>
-    iniciar(async () => {
-      setError(null);
-      await salirDeLaCuenta().catch(
-        siFallaLaAccion(() => setError(noSabemosSi("se cerró tu sesión"))),
-      );
-    });
+    salirConCuidado(() =>
+      iniciar(async () => {
+        setError(null);
+        await salirDeLaCuenta().catch(
+          siFallaLaAccion(() => setError(noSabemosSi("se cerró tu sesión"))),
+        );
+      }),
+    );
 
   const botonAgregar = (
     <Boton icono="mas" tamano="compacto" onClick={() => setAgregar(true)}>

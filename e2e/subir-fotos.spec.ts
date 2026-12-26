@@ -338,3 +338,49 @@ test("si la página se va a media subida, lo dice al volver sin nombrar al pacie
   await expect(dicho).toHaveCount(0);
   await ctx.close();
 });
+
+test.describe("cerrar sesión con una foto a medio subir", () => {
+  async function conFotoSubiendo(browser: Browser) {
+    const { j, a } = await servicio();
+    const { ctx, page } = await entrar(browser, j);
+    const hoja = await elegirFoto(page, await abrirFicha(page, A), await fotoDeHoja(page));
+    const soltar = await detenerSubida(page);
+    await hoja.getByRole("button", { name: "Guardar estudio" }).click();
+    await expect(hoja.getByText(/Subiendo… sin guardar aún/)).toBeVisible();
+    // Sin recargar: la subida vive en esta página.
+    await page.evaluate(() =>
+      (window as unknown as { next: { router: { push(a: string): void } } }).next.router.push(
+        "/mas",
+      ),
+    );
+    const cerrar = page.getByRole("button", { name: /^Cerrar sesión/ });
+    await cerrar.click();
+    await expect(page.getByRole("alertdialog", { name: "Hay fotos subiendo" })).toBeVisible();
+    return { ctx, page, a, soltar, cerrar };
+  }
+
+  test("pregunta antes; si se espera, la foto se guarda y ya se puede salir", async ({
+    browser,
+  }) => {
+    const { ctx, page, a, soltar, cerrar } = await conFotoSubiendo(browser);
+    await page.getByRole("button", { name: "Esperar" }).click();
+    await expect(page.getByRole("alertdialog", { name: "Hay fotos subiendo" })).toBeHidden();
+    await expect(aviso(page, "subiendo")).toContainText(A);
+    await cerrar.click();
+    soltar();
+    const yaEsta = page.getByRole("alertdialog", { name: "Ya se guardó todo" });
+    await expect(yaEsta).toBeVisible({ timeout: 20_000 });
+    expect(await guardados(a)).toHaveLength(1);
+    await yaEsta.getByRole("button", { name: "Salir" }).click();
+    await expect(page).toHaveURL(/\/desbloquear/);
+    await ctx.close();
+  });
+
+  test("si aun así se sale, sale sin otra pregunta y la foto no se guarda", async ({ browser }) => {
+    const { ctx, page, a } = await conFotoSubiendo(browser);
+    await page.getByRole("button", { name: "Salir", exact: true }).click();
+    await expect(page).toHaveURL(/\/desbloquear/);
+    expect(await guardados(a)).toHaveLength(0);
+    await ctx.close();
+  });
+});

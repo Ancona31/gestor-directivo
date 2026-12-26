@@ -23,6 +23,7 @@ import {
   verAvisoPinJefe,
 } from "@/lib/servidor/pin-jefe";
 import { CampoPin } from "../../_acceso/CampoPin";
+import { salirConCuidado } from "@/lib/navegacion/antes-de-salir";
 import { RUTA_PARTE } from "@/lib/navegacion/configuracion";
 import { noHuboRespuesta, fallaDeAccionCallada, guardarAccion } from "@/lib/navegacion/acciones";
 
@@ -112,16 +113,18 @@ export function MiPin({
                 ancho="completo"
                 cargando={ocupado}
                 onClick={() =>
-                  guardarAccion(
-                    iniciar,
-                    {
-                      nombre: "Cerrar sesión",
-                      accion: salirDeLaCuenta,
-                      args: () => [],
-                      repetible: true,
-                      sinValor: true,
-                    },
-                    () => undefined,
+                  salirConCuidado(() =>
+                    guardarAccion(
+                      iniciar,
+                      {
+                        nombre: "Cerrar sesión",
+                        accion: salirDeLaCuenta,
+                        args: () => [],
+                        repetible: true,
+                        sinValor: true,
+                      },
+                      () => undefined,
+                    ),
                   )
                 }
               >

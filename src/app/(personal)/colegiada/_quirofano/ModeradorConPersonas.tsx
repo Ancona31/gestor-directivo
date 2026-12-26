@@ -3,6 +3,7 @@
 import { useState, useTransition, type ReactNode } from "react";
 import { Aviso, Boton, Pantalla } from "@/componentes/ui";
 import { noSabemosSi } from "@/lib/dominio/quirofano/mesa/textos";
+import { salirConCuidado } from "@/lib/navegacion/antes-de-salir";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { salirDeLaCuenta } from "@/app/(personal)/_acceso/salir-de-la-cuenta";
 import type { Moderador } from "../Moderacion";
@@ -39,12 +40,14 @@ export function ModeradorConPersonas({
   const [saliendo, iniciar] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const salir = () =>
-    iniciar(async () => {
-      setError(null);
-      await salirDeLaCuenta().catch(
-        siFallaLaAccion(() => setError(noSabemosSi("se cerró tu sesión"))),
-      );
-    });
+    salirConCuidado(() =>
+      iniciar(async () => {
+        setError(null);
+        await salirDeLaCuenta().catch(
+          siFallaLaAccion(() => setError(noSabemosSi("se cerró tu sesión"))),
+        );
+      }),
+    );
   return (
     <Pantalla
       titulo="Colegiada"

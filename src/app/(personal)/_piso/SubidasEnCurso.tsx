@@ -18,6 +18,7 @@ import { createPortal } from "react-dom";
 import { Aviso, Boton, Icono } from "@/componentes/ui";
 import { useLugarArriba } from "@/componentes/ui/useLugarArriba";
 import { rutaDeAcceso } from "@/lib/acceso/rutas-acceso";
+import { AntesDeSalir } from "./AntesDeSalir";
 import { AvisoDeSubida } from "./AvisoDeSubida";
 import { PILDORA, useAvisosDeGuardado } from "./AvisosDeGuardado";
 import type { Subida } from "./cola-de-subidas";
@@ -30,6 +31,15 @@ const GUARDADO_MS = 4_000;
 const cambiaLaPersona = (ruta: string) => rutaDeAcceso(ruta) || ruta === "/elige-nombre";
 
 export function SubidasEnCurso() {
+  return (
+    <>
+      <Subidas />
+      <AntesDeSalir />
+    </>
+  );
+}
+
+function Subidas() {
   const entrando = cambiaLaPersona(usePathname());
   const sinHoja = useSubidas().filter((s) => !s.enHoja);
   const [sinTerminar, setSinTerminar] = useState(false);
