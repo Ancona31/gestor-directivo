@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Boton, Icono } from "@/componentes/ui";
+import { avisosEnLista } from "@/lib/dominio/quirofano/mesa/extemporanea";
 import type { AvisoMesa, LecturaMesa } from "@/lib/dominio/quirofano/mesa/tipos";
 import { fallaDeAccion } from "@/lib/navegacion/acciones";
 import { marcarAvisosMesaAccion } from "@/lib/servidor/quirofano/mesa/extemporanea";
@@ -30,10 +31,7 @@ export function AvisosMesa({ lectura, alAbrirBandeja, inicial, quieto }: PropsAv
     `${lectura.generadoEn}|${lectura.porAutorizar}`,
     quieto,
   );
-  const avisos: AvisoMesa[] = leidos.filter(
-    // El de las 14:00 tiene su lugar propio, arriba de la mesa (AvisoOficial).
-    (a) => a.tipo !== "mesa_oficial" && !quitados.includes(a.id),
-  );
+  const avisos = avisosEnLista(leidos).filter((a) => !quitados.includes(a.id));
 
   async function listo(ids: string[]) {
     setQuitados((l) => [...l, ...ids]);
