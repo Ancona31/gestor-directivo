@@ -1,0 +1,206 @@
+"use client";
+
+import { useCallback, useEffect, useRef, type RefObject } from "react";
+
+/** Sin moverse este rato, el carril ya se detuvo. */
+const QUIETO_MS = 160;
+
+/** Dónde queda el carril con esa tarjeta en su lugar (la última puede topar antes con la orilla). */
+function lugarDe(c: HTMLElement, n: number, alinear: "centro" | "inicio"): number | null {
+  const el = c.children[n] as HTMLElement | undefined;
+  if (!el) return null;
+  const x =
+    alinear === "centro"
+      ? el.offsetLeft - (c.clientWidth - el.clientWidth) / 2
+      : el.offsetLeft - (c.children[0] as HTMLElement).offsetLeft;
+  return Math.max(0, Math.min(x, c.scrollWidth - c.clientWidth));
+}
+
+function masCercana(c: HTMLElement, alinear: "centro" | "inicio"): number {
+  let mejor = 0;
+  let distancia = Number.POSITIVE_INFINITY;
+  for (let n = 0; n < c.children.length; n++) {
+    const d = Math.abs(lugarDe(c, n, alinear)! - c.scrollLeft);
+    if (d < distancia) {
+      distancia = d;
+      mejor = n;
+    }
+  }
+  return mejor;
+}
+
+/**
+ * Un carril de tarjetas que se desliza (scroll-snap): el índice sale de la posición del carril y los
+ * botones o el teclado lo llevan con `irA`. Detenido, el índice es siempre el de la tarjeta a la vista.
+ *
+ *  · Camino a un destino, la tarjeta más cercana todavía es la de antes: no se mide hasta llegar.
+ *  · Si algo lo detiene antes (el impulso del dedo, un giro), se le vuelve a llevar dos veces; si aun
+ *    así no llega, manda lo que se ve.
+ *  · Si cambia la lista o el ancho, se queda en su tarjeta, sin animar y nunca con el dedo encima.
+ *
+ * `lista` es una clave que cambia cuando cambia quién está en el carril; quien llama ajusta `indice`.
+ * `aLaVista()` dice qué tarjeta se está viendo, o null si el carril no está en pantalla.
+ */
+export function useCarril({
+  activo,
+  lista,
+  indice,
+  alinear,
+  reducido,
+  setIndice,
+  alTocar,
+}: {
+  activo: boolean;
+  lista: string;
+  indice: number;
+  alinear: "centro" | "inicio";
+  reducido: boolean;
+  setIndice: (n: number) => void;
+  /** Alguien puso el dedo en el carril. */
+  alTocar?: () => void;
+}): {
+  carril: RefObject<HTMLDivElement | null>;
+  irA: (n: number, instantaneo?: boolean) => void;
+  aLaVista: () => number | null;
+} {
+  const carril = useRef<HTMLDivElement>(null);
+  // Dónde está (o va) el carril, al instante: no espera a que React pinte el índice nuevo. Una lectura
+  // fresca que llega entre el deslizamiento y ese pintado lo recolocaba en la tarjeta de antes.
+  const donde = useRef(indice);
+  const yendoA = useRef<number | null>(null);
+  const intentos = useRef(0);
+  const tocando = useRef(false);
+  const esperarQuieto = useRef<() => void>(() => {});
+  const avisarToque = useRef(alTocar);
+  useEffect(() => {
+    donde.current = indice;
+  }, [indice]);
+  useEffect(() => {
+    avisarToque.current = alTocar;
+  }, [alTocar]);
+
+  const llevar = useCallback(
+    (n: number, behavior: ScrollBehavior) => {
+      const c = carril.current;
+      const left = c && c.getClientRects().length > 0 ? lugarDe(c, n, alinear) : null;
+      if (left !== null) c!.scrollTo({ left, behavior });
+      return left !== null;
+    },
+    [alinear],
+  );
+
+  const irA = useCallback(
+    (n: number, instantaneo = false) => {
+      donde.current = n;
+      setIndice(n);
+      if (!llevar(n, reducido || instantaneo ? "instant" : "smooth")) return;
+      yendoA.current = n;
+      intentos.current = 0;
+      esperarQuieto.current();
+    },
+    [llevar, reducido, setIndice],
+  );
+
+  const aLaVista = useCallback(() => {
+    const c = carril.current;
+    return c && c.getClientRects().length > 0 ? masCercana(c, alinear) : null;
+  }, [alinear]);
+
+  useEffect(() => {
+    const c = carril.current;
+    if (!c || !activo) return;
+    let cuadro = 0;
+    let quieto = 0;
+    const medir = () => {
+      cuadro = 0;
+      const mejor = masCercana(c, alinear);
+      if (yendoA.current !== null && yendoA.current !== mejor) return;
+      yendoA.current = null;
+      if (donde.current === mejor) return;
+      donde.current = mejor;
+      setIndice(mejor);
+    };
+    const alDetenerse = () => {
+      clearTimeout(quieto);
+      if (tocando.current) return;
+      const destino = yendoA.current;
+      if (destino !== null && destino !== masCercana(c, alinear) && intentos.current < 2) {
+        intentos.current += 1;
+        if (llevar(destino, intentos.current === 1 && !reducido ? "smooth" : "instant")) {
+          esperar();
+          return;
+        }
+      }
+      yendoA.current = null;
+      medir();
+    };
+    // Safari de antes de la 26 no tiene «scrollend»: cuenta un rato sin moverse.
+    const esperar = () => {
+      clearTimeout(quieto);
+      quieto = window.setTimeout(alDetenerse, QUIETO_MS);
+    };
+    esperarQuieto.current = esperar;
+    const colocar = () => {
+      yendoA.current = null;
+      if (tocando.current || !llevar(donde.current, "instant")) return;
+      yendoA.current = donde.current;
+      intentos.current = 0;
+      esperar();
+    };
+    colocar();
+
+    const alDesplazar = () => {
+      esperar();
+      if (!cuadro) cuadro = requestAnimationFrame(medir);
+    };
+    // El dedo manda.
+    const alPoner = () => {
+      tocando.current = true;
+      yendoA.current = null;
+      avisarToque.current?.();
+    };
+    const alRodar = () => {
+      yendoA.current = null;
+    };
+    const alSoltar = () => {
+      tocando.current = false;
+      esperar();
+    };
+    // Solo el ancho: el teclado del teléfono cambia el alto y no mueve las tarjetas.
+    let ancho = c.clientWidth;
+    const alCambiarTamano = new ResizeObserver(() => {
+      if (c.clientWidth === ancho) return;
+      ancho = c.clientWidth;
+      colocar();
+    });
+    alCambiarTamano.observe(c);
+    c.addEventListener("scroll", alDesplazar, { passive: true });
+    c.addEventListener("scrollend", alDetenerse);
+    c.addEventListener("touchstart", alPoner, { passive: true });
+    c.addEventListener("wheel", alRodar, { passive: true });
+    c.addEventListener("touchend", alSoltar, { passive: true });
+    c.addEventListener("touchcancel", alSoltar, { passive: true });
+    return () => {
+      clearTimeout(quieto);
+      cancelAnimationFrame(cuadro);
+      esperarQuieto.current = () => {};
+      alCambiarTamano.disconnect();
+      c.removeEventListener("scroll", alDesplazar);
+      c.removeEventListener("scrollend", alDetenerse);
+      c.removeEventListener("touchstart", alPoner);
+      c.removeEventListener("wheel", alRodar);
+      c.removeEventListener("touchend", alSoltar);
+      c.removeEventListener("touchcancel", alSoltar);
+    };
+  }, [activo, lista, alinear, reducido, llevar, setIndice]);
+
+  // El dedo sigue puesto aunque cambie la lista; al dejar el carril, ya no.
+  useEffect(
+    () => () => {
+      tocando.current = false;
+    },
+    [activo],
+  );
+
+  return { carril, irA, aLaVista };
+}

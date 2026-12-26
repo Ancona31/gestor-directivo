@@ -3445,6 +3445,9 @@ export type Database = {
 "limpiar_guardados_recibidos":
 { Args: Record<PropertyKey, never>; Returns: number
                            },
+"lista_como_quedo":
+{ Args: { "p_ahora": (string)[],"p_dejo": (string)[],"p_nueva": (string)[],"p_visto": (string)[] }; Returns: boolean
+                           },
 "lista_diagnosticos_frecuentes":
 { Args: { "p_servicio": string }; Returns: {
               "cie10": string,"orden": number
@@ -5301,6 +5304,9 @@ export type Database = {
 { Args: { "p_fecha"?: string }; Returns: {
               "empresas": Json,"sin_contrato": number,"sistema_id": string
             }[]
+                           },
+"repetido_se_retiro":
+{ Args: { "p_columnas": (string)[],"p_registro": string,"p_tabla": string,"p_ya_no": boolean }; Returns: undefined
                            },
 "repetido_ya_no":
 { Args: { "p_en"?: string,"p_por"?: string,"p_ya_no": boolean }; Returns: undefined

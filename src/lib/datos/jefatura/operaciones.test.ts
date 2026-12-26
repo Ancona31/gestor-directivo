@@ -142,6 +142,7 @@ describe("casos de uso de la jefatura", () => {
         resultado: {
           ok: false,
           error: "Alguien cambió esto al mismo tiempo. Se recargó: revisa y vuelve a intentarlo.",
+          viejo: true,
         },
         refrescar: true,
       });
