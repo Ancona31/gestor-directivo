@@ -124,7 +124,7 @@ test("protocolo siempre a la vista: palomear lo deja hecho con fecha y quién; f
     protocolo.getByRole("button", { name: "Imprimir solicitud: Electrocardiograma" }),
   ).toBeVisible();
 
-  // Se pide (sin hoja de Argus) y se recaba con «Ya está» (0401): queda en su lugar, hecho,
+  // Se pide (sin hoja de Argus) y se recaba con «Ya está, sin foto» (0401): queda en su lugar, hecho,
   // apagado y con palomita.
   await protocolo.getByRole("button", { name: "Imprimir solicitud: Electrocardiograma" }).click();
   const hoja = page.getByRole("dialog", { name: /Imprimir solicitud · 4-30-200/ });
@@ -134,8 +134,8 @@ test("protocolo siempre a la vista: palomear lo deja hecho con fecha y quién; f
     .getByRole("button", { name: "Cerrar: Recabar electrocardiograma" })
     .click({ timeout: 15_000 });
   await page
-    .getByRole("dialog", { name: "Recabar electrocardiograma" })
-    .getByRole("button", { name: "Ya está" })
+    .getByRole("dialog", { name: "Electrocardiograma", exact: true })
+    .getByRole("button", { name: "Ya está, sin foto" })
     .click();
   const hecho = protocolo.getByRole("button", { name: "Ver: Electrocardiograma" });
   await expect(hecho).toBeVisible();

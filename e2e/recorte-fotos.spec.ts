@@ -600,7 +600,7 @@ test("ECG desde Hoy en el piso (lista en diálogo): si la subida falla lo dice c
   const nombre = "Paciente Prueba Recorte ECG";
   const { j, dispositivo, estanciaId } = await servicio(nombre);
   const ecg = await pendiente(dispositivo, estanciaId, "ecg");
-  // Ya se pidió (0401): en «recabar», se cierra con «Ya está» y el aviso ofrece la foto.
+  // Ya se pidió (0401): en «recabar», abre su hoja de fotos.
   await dispositivo.schema("app").rpc("fn_pendiente_solicitar", { p_pendiente: ecg });
   const ctx = await browser.newContext({
     viewport: { width: 1440, height: 900 },
@@ -611,19 +611,13 @@ test("ECG desde Hoy en el piso (lista en diálogo): si la subida falla lo dice c
   await page.getByRole("button", { name: /^Electrocardiograma: 1/ }).click();
   const lista = page.getByRole("dialog", { name: /Electrocardiograma pendientes/ });
   await lista.getByRole("button", { name: new RegExp(`^Cerrar: .* de ${nombre}$`) }).click();
-  await page
-    .getByRole("dialog", { name: /Recabar electrocardiograma/ })
-    .getByRole("button", { name: "Ya está" })
-    .click();
-  const aviso = page.getByRole("status").filter({ hasText: "Listo" });
-  await expect(aviso).toBeVisible();
   const foto = await fotoDeHoja(page);
   const [selector] = await Promise.all([
     page.waitForEvent("filechooser"),
-    aviso
-      .getByRole("button", { name: "Tomar foto: Electrocardiograma" })
-      .click()
-      .then(() => elegirCamara(page)),
+    page
+      .getByRole("dialog", { name: "Electrocardiograma", exact: true })
+      .getByRole("button", { name: "Tomar foto" })
+      .click(),
   ]);
   // La primera subida se corta.
   let cortes = 0;
@@ -639,7 +633,7 @@ test("ECG desde Hoy en el piso (lista en diálogo): si la subida falla lo dice c
   await expect(fallo.getByText(/ref\.: subida · red/)).toBeInViewport();
   await fallo.getByRole("button", { name: "Reintentar" }).click();
   await expect(fallo).toBeHidden({ timeout: 20_000 });
-  await expect(page.getByRole("status").filter({ hasText: "Foto guardada" })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "Hecho con foto" })).toBeVisible();
   await page.unroute("**/storage/v1/object/upload/sign/**");
   await expect.poll(async () => (await adjuntosDe(estanciaId)).length).toBe(1);
   const adj = (await adjuntosDe(estanciaId))[0];
