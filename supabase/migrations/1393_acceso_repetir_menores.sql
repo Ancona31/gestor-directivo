@@ -2,7 +2,9 @@
 --
 --  · Una lista que se dejó vacía (días, rol, instituciones, prequirúrgicos): si al guardarla se quedó lo que otra persona
 --    había sumado, eso no es un choque al repetir. Lo es si después aparece algo más.
---  · Guardias, primera vez: si lo que cambió es el nombre de una, «quién» es quien se lo cambió.
+--  · Días: si alguno de los que mandó ya no está, choca, aunque ya estuviera antes de que ella guardara.
+--  · Guardias, primera vez: si lo que cambió es el nombre de una, «quién» es quien se lo cambió. Si además cambió la
+--    rotación, se enseñan los dos cambios, cada uno con su persona.
 --  · Suplencia: si a la persona ya la dieron de baja, se dice.
 --  · Alta de moderador: el nombramiento también se aparta, así que quien lo quita a la vez va antes o después.
 --
@@ -55,8 +57,8 @@ begin
                     order by a.dia_semana);
   if v_previo is not null then
     -- Cada día es un renglón: «quién» es quien movió el último.
-    if not app.lista_como_quedo(v_visto, v_antes::text[], v_dias::text[],
-         array(select jsonb_array_elements_text(v_previo -> 'quedaron'))) then
+    if not (v_dias <@ v_antes and app.lista_como_quedo(v_visto, v_antes::text[], v_dias::text[],
+         array(select jsonb_array_elements_text(v_previo -> 'quedaron')))) then
       select c.registro_id into v_registro
         from auditoria.cambios c
         join public.asignaciones_semanales a on a.id = c.registro_id
@@ -88,7 +90,6 @@ declare
   v_nuevas text[];
   v_orden uuid[] := '{}';
   v_id uuid;
-  v_cual integer;
   v_nombre text;
   v_hoy date := app.dia_de_guardia(now());
 begin
@@ -105,19 +106,27 @@ begin
   if v_repetido is not null then
     -- Las que ya existían conservan sus mayúsculas.
     if lower(v_ahora::text) <> lower(v_nuevas::text) then
-      -- Son las mismas y en su orden: lo que cambió es un nombre, y «quién» es quien cambió el último.
-      if to_jsonb(v_rot.orden) = v_repetido -> 'ids' then
-        select o.id, o.i into v_id, v_cual
-          from unnest(v_rot.orden) with ordinality o(id, i)
-         where lower(v_ahora[o.i]) <> lower(v_nuevas[o.i])
-         order by (select max(c.id) from auditoria.cambios c
-                    where c.tabla = 'public.guardias' and c.registro_id = o.id and c.unidad_id = app.unidad_id()
-                      and c.campos && '{nombre}') desc nulls last, o.i
-         limit 1;
-        if v_cual is not null then
-          perform app.revisar_repetido('public.guardias', v_id, jsonb_build_object('guardias', v_ahora),
-            jsonb_build_object('guardias', v_nuevas), '{"guardias": ["nombre"]}');
-        end if;
+      -- La última a la que le cambiaron el nombre, de las que ella puso.
+      select g.id, g.nombre into v_id, v_nombre
+        from jsonb_array_elements_text(v_repetido -> 'ids') with ordinality o(id, i)
+        join public.guardias g on g.id = o.id::uuid and g.servicio_id = v_servicio
+       where lower(g.nombre) <> lower(v_nuevas[o.i])
+       order by (select max(c.id) from auditoria.cambios c
+                  where c.tabla = 'public.guardias' and c.registro_id = g.id and c.unidad_id = app.unidad_id()
+                    and c.campos && '{nombre}') desc nulls last, o.i
+       limit 1;
+      if v_id is not null and to_jsonb(v_rot.orden) = v_repetido -> 'ids' then
+        -- Son las mismas y en su orden: «quién» es quien le cambió el nombre.
+        perform app.revisar_repetido('public.guardias', v_id, jsonb_build_object('guardias', v_ahora),
+          jsonb_build_object('guardias', v_nuevas), '{"guardias": ["nombre"]}');
+      elsif v_id is not null then
+        -- También cambió la rotación, y pudo ser otra persona: cada cambio con quien lo hizo.
+        raise exception 'Alguien lo cambió mientras lo veías. Revísalo antes de guardar'
+          using errcode = 'PT409', hint = 'dato_cambio', detail = jsonb_build_object('datos', jsonb_build_array(
+            jsonb_build_object('dato', 'guardias', 'ahora', v_ahora)
+              || app.guardado_ultimo_cambio('public.guardia_rotaciones', v_rot.id, '{orden}'),
+            jsonb_build_object('dato', 'nombre', 'ahora', v_nombre)
+              || app.guardado_ultimo_cambio('public.guardias', v_id, '{nombre}')))::text;
       end if;
       perform app.revisar_repetido('public.guardia_rotaciones', v_rot.id, jsonb_build_object('guardias', v_ahora),
         jsonb_build_object('guardias', v_nuevas), '{"guardias": ["orden"]}');
