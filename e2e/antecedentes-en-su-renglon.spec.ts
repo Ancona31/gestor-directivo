@@ -17,7 +17,7 @@ import {
   type Jefatura,
 } from "./apoyo/supabase";
 
-// Alergias, crónicas y anticoagulante en su renglón (Ángel, 26-dic-2026; 1338): «Ninguna» con un toque, agregar suma,
+// Alergias, crónicas y anticoagulante en su renglón (Ángel, 26-dic-2026; 1339): «Ninguna» con un toque, agregar suma,
 // quitar se confirma, «Deshacer», y dos personas a la vez no pierden nada. Datos ficticios.
 test.skip(!haySupabase, motivoSinSupabase);
 test.describe.configure({ timeout: 180_000 });

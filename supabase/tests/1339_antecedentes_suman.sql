@@ -1,9 +1,9 @@
--- 1338 · Alergias, crónicas y anticoagulante no se pisan: agregar suma, quitar confirma la lista que hay, y «Deshacer»
+-- 1339 · Alergias, crónicas y anticoagulante no se pisan: agregar suma, quitar confirma la lista que hay, y «Deshacer»
 -- regresa solo lo propio. Con el interruptor encendido y apagado. Dos hospitales y otro servicio del mismo hospital: la
--- vecina no ve ni toca nada. La concurrencia real está en 1338_antecedentes_a_la_vez.sh. Todo inventado.
+-- vecina no ve ni toca nada. La concurrencia real está en 1339_antecedentes_a_la_vez.sh. Todo inventado.
 begin;
 
-create function pg_temp.k(n text) returns uuid language sql immutable as $$ select md5('1338-' || n)::uuid $$;
+create function pg_temp.k(n text) returns uuid language sql immutable as $$ select md5('1339-' || n)::uuid $$;
 create function pg_temp.soy(n text) returns void language sql as
   $$ select set_config('request.jwt.claim.sub', pg_temp.k(n)::text, true) $$;
 create function pg_temp.falla(q text) returns jsonb language plpgsql as $$
@@ -19,10 +19,10 @@ end $$;
 -- ua: Ortopedia (Ana y Beto) y Cirugía (Dora). ub: Ortopedia (Carla).
 insert into public.unidades (id, nombre) values (pg_temp.k('ua'), 'Hospital A'), (pg_temp.k('ub'), 'Hospital B');
 insert into public.servicios (id, unidad_id, nombre, clave) values
-  (pg_temp.k('sa'), pg_temp.k('ua'), 'Ortopedia', 'g1338-a'), (pg_temp.k('sd'), pg_temp.k('ua'), 'Cirugía', 'g1338-d'),
-  (pg_temp.k('sb'), pg_temp.k('ub'), 'Ortopedia', 'g1338-b');
+  (pg_temp.k('sa'), pg_temp.k('ua'), 'Ortopedia', 'g1339-a'), (pg_temp.k('sd'), pg_temp.k('ua'), 'Cirugía', 'g1339-d'),
+  (pg_temp.k('sb'), pg_temp.k('ub'), 'Ortopedia', 'g1339-b');
 insert into public.configuracion_servicio (servicio_id, unidad_id)
-  select id, unidad_id from public.servicios where clave like 'g1338-%';
+  select id, unidad_id from public.servicios where clave like 'g1339-%';
 create temp table gente (n text, u text, s text);
 insert into gente values ('ana', 'ua', 'sa'), ('beto', 'ua', 'sa'), ('dora', 'ua', 'sd'), ('carla', 'ub', 'sb');
 insert into auth.users (id, is_anonymous) select pg_temp.k(n), true from gente;

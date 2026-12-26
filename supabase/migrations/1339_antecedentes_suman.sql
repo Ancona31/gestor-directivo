@@ -1,4 +1,4 @@
--- 1338 · Piso: alergias, enfermedades crónicas y anticoagulante no se pisan entre dos personas (pedido 2026-12-26-18).
+-- 1339 · Piso: alergias, enfermedades crónicas y anticoagulante no se pisan entre dos personas (pedido 2026-12-26-18).
 -- Origen: docs/propuestas/fase-1-guardados.md § Alergias; Ángel, 25 y 26-dic.
 --
 --  · app.fn_contestar_antecedente recibe lo VISTO, lo CONFIRMADO y una clave (1308 y 1309). Agregar suma a lo que haya y

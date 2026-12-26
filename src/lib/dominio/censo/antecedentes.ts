@@ -1,6 +1,6 @@
 /**
  * Alergias, enfermedades crónicas y anticoagulante en su renglón (maqueta aprobada por Ángel el 26-dic-2026): qué hay
- * anotado, cómo se dice y qué pide confirmar. La regla que manda es la de la base (1338): agregar suma, quitar confirma.
+ * anotado, cómo se dice y qué pide confirmar. La regla que manda es la de la base (1339): agregar suma, quitar confirma.
  * Puro.
  */
 import type { TipoPendiente } from "./tipos";

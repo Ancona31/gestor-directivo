@@ -181,7 +181,7 @@ export function armarDatosParaIngreso(
       cirujano: x.cirujano,
       antecedentes: x.antecedentes
         ? {
-            // null: en el internamiento anterior nadie lo contestó (1338). No es «ninguna»: se pregunta.
+            // null: en el internamiento anterior nadie lo contestó (1339). No es «ninguna»: se pregunta.
             comorbilidades: x.antecedentes.comorbilidades,
             anticoagulante: x.antecedentes.anticoagulante,
             anticoagulanteDetalle: x.antecedentes.anticoagulante_detalle,

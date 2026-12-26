@@ -24,7 +24,7 @@ import { contestarPreguntaAccion, deshacerPreguntaAccion, type Resultado } from 
 /**
  * Lo tocado en alergias, crónicas y anticoagulante, fuera de la pantalla donde se tocó (como cola-de-subidas.ts): si no
  * se pudo guardar, sigue a la vista y se puede reintentar aunque se cambie de paciente o de módulo, siempre en SU paciente
- * y con la misma clave. La regla que manda es la de la base (1338).
+ * y con la misma clave. La regla que manda es la de la base (1339).
  *
  *  · Nada tocado se pierde callado. Los toques de cada pregunta van en una cola, de uno en uno y en orden. Si uno no se
  *    guarda, la cola se detiene entera y se dice qué falta: en su renglón o, si no está a la vista, en un aviso de toda

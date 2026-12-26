@@ -383,7 +383,7 @@ begin
     ('app.fn_decidir_pendiente(uuid, public.decision_pendiente, text)', '{authenticated}'),
     -- Preguntas del ingreso contestadas al cerrarlas (0310, defecto D1 de la mesa de Piso)
     ('app.fn_contestar_antecedente(uuid, text, text[], jsonb, uuid, text[], boolean)', '{authenticated}'),
-    -- 1338: sumar sin pisar a otra persona, y deshacer solo lo propio.
+    -- 1339: sumar sin pisar a otra persona, y deshacer solo lo propio.
     ('app.fn_deshacer_antecedente(uuid, text, uuid, uuid)', '{authenticated}'),
     ('app.antecedente_ultimo_cambio(public.estancias, text, bigint)', '{}'),
     ('app.antecedente_en_bitacora(text, jsonb)', '{}'),
