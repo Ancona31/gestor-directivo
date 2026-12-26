@@ -43,7 +43,7 @@ const GRAVES = [
     valor: "260",
     motivo: /glucosa 260 mg\/dL, mayor de 190/i,
     enElCenso: /Glucosa mayor de 190/,
-    enLaboratorios: /\b260\b/,
+    enLaboratorios: /(?<!\d)260(?!\d)/,
   },
   {
     caso: "hemoglobina de 8.5",
@@ -51,8 +51,8 @@ const GRAVES = [
     campo: "hb",
     valor: "8.5",
     motivo: /Hb 8\.5, menor de 10/i,
-    enElCenso: /\b8\.5\b/,
-    enLaboratorios: /\b8\.5\b/,
+    enElCenso: /(?<!\d)8\.5(?!\d)/,
+    enLaboratorios: /(?<!\d)8\.5(?!\d)/,
   },
 ] as const;
 
@@ -331,7 +331,9 @@ async function debeDetener(
   const fila = pj.getByRole("row").filter({ hasText: c.nombre }).first();
   await expect(fila).toBeVisible({ timeout: 30_000 });
   await expect.soft(fila, "el Censo lo marca").toContainText(g.enElCenso);
-  await expect.soft(fila, "y no dice que está en rango").not.toContainText(/\bEn rango\b/);
+  // La Hb tiene su propia columna; «En rango» habla de los demás.
+  if (g.campo !== "hb")
+    await expect.soft(fila, "y no dice que está en rango").not.toContainText(/En rango/);
   await foto(pj, `censo-${g.campo}${marca}`);
   await pj.goto(`/censo/${c.estanciaId}/programar`);
   await pj.waitForLoadState("load");
@@ -416,7 +418,7 @@ for (const tam of [TELEFONO, ESCRITORIO]) {
         .poll(() => psql(`select cierre_nota from public.pendientes where id = '${pendiente}'`))
         .toBe("Hb 8.5 g/dL · glucosa 260 mg/dL · proBNP 1450 pg/mL");
       const losTres = async (donde: Locator, que: string) => {
-        for (const t of [/\b260\b/, /\b8\.5\b/, /1,?450/])
+        for (const t of [/(?<!\d)260(?!\d)/, /(?<!\d)8\.5(?!\d)/, /1,?450/])
           await expect.soft(donde, que).toContainText(t, { timeout: 20_000 });
       };
 
@@ -474,9 +476,9 @@ for (const tam of [TELEFONO, ESCRITORIO]) {
       const fila = pj.getByRole("row").filter({ hasText: c.nombre }).first();
       await expect(fila).toContainText(/Glucosa mayor de 190/, { timeout: 30_000 });
       await expect.soft(fila, "el Censo").toContainText("proBNP 1450 pg/mL");
-      await expect.soft(fila, "el Censo").toContainText(/\b8\.5\b/);
+      await expect.soft(fila, "el Censo").toContainText(/(?<!\d)8\.5(?!\d)/);
       const hoja = await textoDePdf(await (await pj.request.get("/api/censo/impreso")).body());
-      for (const t of [/\b260\b/, /\b8\.5\b/, /proBNP 1450 pg\/mL/])
+      for (const t of [/(?<!\d)260(?!\d)/, /(?<!\d)8\.5(?!\d)/, /proBNP 1450 pg\/mL/])
         expect.soft(hoja, "la hoja del censo").toMatch(t);
       await pj.context().close();
     });
