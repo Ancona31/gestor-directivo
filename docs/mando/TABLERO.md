@@ -43,7 +43,7 @@ Las que hoy existen se cambian por una nueva cuando entregan su relevo (pasos en
 | 2026-12-25-2 · Fase 1: construir las piezas comunes, con el interruptor apagado (dos PR) | Base | 25-dic-2026 | Construido y revisado (PR 233 y 234). Faltan sus pruebas automáticas; se unen en ese orden. Después sigue Piso con alergias | Pruebas automáticas |
 | 2026-12-25-3 · Ajuste de permisos entre jefes. Migración final: 1310 | Acceso | 25-dic-2026 | Construido y revisado (PR 231). Falta ponerlo al día, con su número final | Base, por el orden de números |
 | 2026-12-25-4 · Regla del código de Telegram de un jefe titular. Migración final: 1311 | Acceso | 25-dic-2026 | Construido y revisado (PR 232). Falta ponerlo al día, con su número final | Base, por el orden de números |
-| 2026-12-25-5 · El guion que mide los guardados se atora en el egreso | Rendimiento | 25-dic-2026 | Mandado | Rendimiento |
+| 2026-12-25-5 · El guion que mide los guardados se atora en el egreso | Rendimiento | 25-dic-2026 | Guion corregido (PR 235); egreso medido en 0.27 s, 0.47 s con la base lejos. Halló que un aviso tapa «Deshacer» al egresar: va en el primer PR de Piso | Pruebas automáticas |
 | 2026-12-26-1 · Correcciones de Piso: radiografías, evidencia e impresión; «Cómo va la guardia»; foto obligatoria (tres PR) | Piso | 25-dic-2026 | Mandado. Alergias, de la fase 1, tiene prioridad cuando Base una sus piezas | Piso |
 | 2026-12-26-2 · Maqueta: completar pendientes con menos toques y antecedentes en un toque | Piso | 25-dic-2026 | Mandado; va después del primer PR | Piso; luego la aprueba Ángel |
 | 2026-12-26-3 · Maqueta: liberar la programación y enlace público del día | Quirófano | 25-dic-2026 | Mandado | Quirófano; luego la aprueba Ángel |
