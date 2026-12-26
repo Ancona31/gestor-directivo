@@ -4,6 +4,7 @@ La más nueva arriba. Solo escribe el PM. Si una cambia, no se borra: se marca �
 
 | Fecha | Decisión | A qué afecta |
 |---|---|---|
+| 26-dic-2026 | «Aprobar antecedentes»: alergias, enfermedades crónicas y anticoagulante se contestan en su mismo renglón, en la ficha y en Pendientes; «Ninguna» o «No» con un toque, y si sí tiene, ahí se elige cuál. Quitar una sigue pidiendo confirmar (https://claude.ai/artifact/Fmn6ZE4cNkHdENBJ2sA8yR) | Piso |
 | 26-dic-2026 | «Opción A con círculo»: para completar pendientes, el círculo completa con un toque para todos, con «Deshacer»; tocar la tarjeta abre ahí mismo Completar, Foto y Asignar, y enseña las fotos ya agregadas (https://claude.ai/artifact/Fmn6ZE4cNkHdENBJ2sA8yR). Cambia el punto 3 del 3-dic: al jefe ya no le sale primero asignar | Piso |
 | 26-dic-2026 | «Haz los 4 cambios y no quiero que abras una sesión de Project Manager nueva»: el PM no lee código ni maquetas ni lanza ayudantes; las sesiones le escriben solo si terminaron, se detuvieron o necesitan una decisión; no abre la lista de sesiones; su límite es 300 mil y sigue en la misma sesión. Lo dijo en la sesión anterior de Rendimiento, que hizo el cambio | PM y todas las sesiones |
 | 25-dic-2026 | «Con nombre completo»: el enlace público de la programación del día enseña el nombre completo. Sin clave; no lleva NSS, edad, agregado ni diagnóstico; caduca al terminar el día y enseña la última versión liberada | Quirófano |

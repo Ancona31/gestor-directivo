@@ -5,7 +5,7 @@ Lo que solo estaba en la conversación. El estado de cada pedido está en `TABLE
 ## Qué sigue
 
 1. Completar pendientes: Ángel aprobó la opción A. La construye el relevo de Piso.
-2. **Pregunta abierta a Ángel:** si aprueba contestar anticoagulante, crónicas y alergias en su mismo renglón («Ninguna» o «No» con un toque). Está en la misma maqueta. Quitar una sigue pidiendo confirmar.
+2. Aprobado por Ángel, lo construye el relevo de Piso junto con alergias: contestar anticoagulante, crónicas y alergias en su mismo renglón («Ninguna» o «No» con un toque). Está en la misma maqueta. Quitar una sigue pidiendo confirmar.
 3. **Unir en este orden de números:** 233 (1307) → 234 (1308 y 1309) → 231 (1310) → 232 (1311) → 240 → 241 → 242. El 235 no depende de ese orden. El 233 ya se unió. El 238 de Material lleva el 1312 y va después del 232; los demás toman el siguiente número libre cuando estén listos.
    - Base pone al día el 233 y el 234, y avisa en verde. El 234 trae los textos corregidos y su relevo.
    - Unidos esos dos, **avisar a Acceso** que ponga al día el 231 y el 232 con 1310 y 1311; deben pasar `verificar:guardados`. Está esperando ese aviso.
