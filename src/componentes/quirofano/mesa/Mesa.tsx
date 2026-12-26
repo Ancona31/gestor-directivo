@@ -367,7 +367,7 @@ function MesaEscritorio({
         if (textos.length) avisar(textos.join(" · "));
         return true;
       }
-      avisar(r.mensaje);
+      (op.alFallar ?? avisar)(r.mensaje);
       if (r.codigo === "conflicto" || r.codigo === "ocupado" || r.codigo === "no_existe")
         refrescar();
       return false;

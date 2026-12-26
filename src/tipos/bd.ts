@@ -705,6 +705,9 @@ export type Database = {
 "colegiada_numero_acta":
 { Args: { "p_junta_en": string,"p_unidad": string }; Returns: string
                            },
+"colegiada_otro_servicio":
+{ Args: { "p": Omit<Database["public"]['Tables']["programaciones_quirofano"]['Row'], Database["public"]['Tables']["programaciones_quirofano"]['ComputedFields']> }; Returns: undefined
+                           },
 "colegiada_pausada":
 { Args: { "p_unidad": string }; Returns: boolean
                            },

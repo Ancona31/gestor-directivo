@@ -1661,6 +1661,7 @@ begin
     ('app.colegiada_permisos_de(public.fase_ciclo, boolean, text, uuid)', '{}'),
     ('app.colegiada_regla_carga(uuid, date, boolean)', '{}'),
     ('app.colegiada_ciclo_json(public.colegiada_ciclos, boolean, timestamptz, boolean, text, uuid)', '{}'),
+    ('app.colegiada_otro_servicio(public.programaciones_quirofano)', '{}'),
     ('app.colegiada_junta_vista(public.colegiada_juntas)', '{}'),
     ('app.colegiada_pendiente_vista(public.colegiada_pendientes)', '{}'),
     ('app.fn_guardar_junta(uuid, jsonb, integer, jsonb, uuid)', '{authenticated}'),
