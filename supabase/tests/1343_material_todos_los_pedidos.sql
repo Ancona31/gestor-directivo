@@ -189,6 +189,17 @@ begin
   update public.programaciones_quirofano set fecha = app.hoy_del_servicio(servicio_id) - p_hace, espacio = null where cirugia_id = pg_temp.k(cx);
   set local session_replication_role = origin;
 end $$;
+-- La urgencia, de la guardia en curso (0) o de hace tantas.
+create or replace function pg_temp.de_la_guardia(cx text, p_hace integer) returns void
+language plpgsql security definer as $$
+begin
+  set local session_replication_role = replica;
+  insert into public.cirugia_urgencias (cirugia_id, unidad_id, servicio_id, guardia, entrada_en, motivo, solicitada_por, folio_texto, clave_idempotencia)
+  select c.id, c.unidad_id, c.servicio_id, app.dia_de_guardia_de(c.servicio_id, now()) - p_hace, now(), 'fractura_expuesta', c.cirujano_id, 'UR-261226-901', gen_random_uuid()
+    from public.cirugias c where c.id = pg_temp.k(cx)
+  on conflict (cirugia_id) do update set guardia = excluded.guardia;
+  set local session_replication_role = origin;
+end $$;
 create or replace function pg_temp.poner_estado(cx text, p_estado text) returns void
 language sql security definer as $$ update public.cirugias set estado = p_estado::public.estado_cirugia where id = pg_temp.k(cx) $$;
 create or replace function pg_temp.reprogramar(cx text) returns void
@@ -661,6 +672,17 @@ begin
         perform pg_temp.revisa((v_ve ->> 'para_hoy')::boolean = (v_minuto = 0) and (v_ve ->> 'sin_confirmar')::boolean = (v_minuto >= 0),
           format('hace %s días: para_hoy %s, sin_confirmar %s', v_minuto, v_ve ->> 'para_hoy', v_ve ->> 'sin_confirmar'));
       end loop;
+    end loop;
+
+    -- Una urgencia abierta es de hoy toda su guardia, también de madrugada (la guardia empezó ayer); la de antes, no.
+    perform pg_temp.ingresar('guar' || u, '9100000' || u || '61');
+    perform pg_temp.programar('guar' || u, 'cx_guar' || u, 'urgencia');
+    perform pg_temp.pedir_de('cx_guar' || u);
+    foreach v_minuto in array array[0, 1, 2] loop
+      perform pg_temp.de_la_guardia('cx_guar' || u, v_minuto);
+      v_ve := app.pedido_material(pg_temp.k('cx_guar' || u), null);
+      perform pg_temp.revisa((v_ve ->> 'para_hoy')::boolean = (v_minuto = 0) and (v_ve ->> 'sin_confirmar')::boolean,
+        format('urgencia de hace %s guardias: para_hoy %s, sin_confirmar %s', v_minuto, v_ve ->> 'para_hoy', v_ve ->> 'sin_confirmar'));
     end loop;
 
     -- La vecina no ve ni toca nada.
