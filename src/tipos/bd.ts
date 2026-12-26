@@ -125,6 +125,9 @@ export type Database = {
 "avanzar_prealtas":
 { Args: Record<PropertyKey, never>; Returns: number
                            },
+"avisar_egreso":
+{ Args: { "p_estancia": string }; Returns: undefined
+                           },
 "avisos_de":
 { Args: { "cfg": Json,"labs": Json,"p_vpa": Json,"p_vpo": Json }; Returns: Json
                            },
@@ -2755,6 +2758,27 @@ export type Database = {
               "claves": Json,"de_empresa": string,"duenos": Json,"en_contrato": boolean,"nombre": string
             }[]
                            },
+"guardado_ambito":
+{ Args: Record<PropertyKey, never>; Returns: Record<string, unknown>
+                           },
+"guardado_choque":
+{ Args: { "p_ahora": Json,"p_columnas": Json,"p_datos": (string)[],"p_pista": string,"p_registro": string,"p_tabla": string }; Returns: undefined
+                           },
+"guardado_listo":
+{ Args: { "p_clave": string,"p_resultado": Json }; Returns: Json
+                           },
+"guardado_quien":
+{ Args: { "p_personal": string }; Returns: Json
+                           },
+"guardado_repetido":
+{ Args: { "p_clave": string,"p_datos": Json,"p_operacion": string }; Returns: Json
+                           },
+"guardado_ultimo_cambio":
+{ Args: { "p_columnas": (string)[],"p_registro": string,"p_tabla": string }; Returns: Json
+                           },
+"guardados_protegidos":
+{ Args: { "p_modulo": string }; Returns: boolean
+                           },
 "guardar_codigo":
 { Args: { "p": Omit<Database["public"]['Tables']["personal"]['Row'], Database["public"]['Tables']["personal"]['ComputedFields']>,"p_creado_por": string,"p_huella": string,"p_tipo": string }; Returns: string
                            },
@@ -3176,6 +3200,9 @@ export type Database = {
 "limite_entrega":
 { Args: { "p_corte": string,"p_servicio": string }; Returns: string
                            },
+"limpiar_guardados_recibidos":
+{ Args: Record<PropertyKey, never>; Returns: number
+                           },
 "lista_diagnosticos_frecuentes":
 { Args: { "p_servicio": string }; Returns: {
               "cie10": string,"orden": number
@@ -3183,6 +3210,12 @@ export type Database = {
                            },
 "lista_en_llano":
 { Args: { "p_partes": (string)[] }; Returns: string
+                           },
+"lista_por_confirmar":
+{ Args: { "p_ahora": (string)[],"p_columnas"?: Json,"p_confirmado"?: (string)[],"p_dato": string,"p_modulo": string,"p_nueva": (string)[],"p_registro": string,"p_tabla": string,"p_visto": (string)[] }; Returns: (string)[]
+                           },
+"lista_protegida":
+{ Args: { "p_ahora": (string)[],"p_modulo": string,"p_nueva": (string)[],"p_visto": (string)[] }; Returns: (string)[]
                            },
 "llaves_contenido_formato":
 { Args: { "p_formato": string }; Returns: (string)[]
@@ -3671,6 +3704,9 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
+"mezclar_lista":
+{ Args: { "p_ahora": (string)[],"p_nueva": (string)[],"p_visto": (string)[] }; Returns: (string)[]
+                           },
 "mi_foto":
 { Args: Record<PropertyKey, never>; Returns: {
               "obligatoria": boolean,"personal_id": string,"ruta": string
@@ -4419,6 +4455,9 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
+"proteger_guardados":
+{ Args: { "p_activo": boolean,"p_modulo": string,"p_servicio": string }; Returns: undefined
+                           },
 "protocolo_avisos":
 { Args: { "p_semaforo": Json }; Returns: Json
                            },
@@ -4826,6 +4865,9 @@ export type Database = {
                            },
 "revisar_codigo":
 { Args: { "p_equipo": string,"p_hospital": string,"p_huella": string,"p_persona": string }; Returns: Record<string, unknown>
+                           },
+"revisar_guardado":
+{ Args: { "p_ahora": Json,"p_columnas"?: Json,"p_modulo": string,"p_nuevo": Json,"p_registro": string,"p_tabla": string,"p_visto": Json }; Returns: string
                            },
 "revisar_personas_nuevas":
 { Args: { "p_nombres": (string)[] }; Returns: {
@@ -11401,6 +11443,26 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "unidades"
       referencedColumns: ["id"]
+    }
+                  ]
+                },"proteccion_guardados": {
+                  Row: {
+                    "activo": boolean,"actualizado_en": string,"creado_en": string,"modulo": string,"servicio_id": string,"unidad_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "activo"?: boolean,"actualizado_en"?: string,"creado_en"?: string,"modulo": string,"servicio_id": string,"unidad_id": string
+                  }
+                  Update: {
+                    "activo"?: boolean,"actualizado_en"?: string,"creado_en"?: string,"modulo"?: string,"servicio_id"?: string,"unidad_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "proteccion_guardados_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
     }
                   ]
                 },"protocolo_excepciones": {
