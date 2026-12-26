@@ -514,6 +514,8 @@ begin
     ('app.labs_graves_motivos(jsonb, jsonb)', '{authenticated,service_role}'),
     ('app.protocolo_es_grave(text)', '{authenticated,service_role}'),
     ('app.protocolo_graves(jsonb)', '{authenticated,service_role}'),
+    ('app.nombre_del_servicio(uuid)', '{authenticated,service_role}'),  -- 1317
+    ('app.suyo_o_del_jefe(uuid)', '{authenticated,service_role}'),  -- 1317
     ('app.labs_excepcion_vigente(public.estancias)', '{authenticated,service_role}'),
     ('app.protocolo_graves_de(public.estancias, jsonb)', '{authenticated,service_role}'),
     ('app.labs_alterados_con(public.estancias)', '{authenticated,service_role}'),
@@ -527,7 +529,7 @@ begin
     ('app.estudio_valor(public.laboratorios, text)', '{authenticated,service_role}'),
     ('app.estudios_faltantes(jsonb)', '{authenticated,service_role}'),
     ('app.estudios_resumen(jsonb)', '{authenticated,service_role}'),
-    ('app.material_solicitado_de(public.estancias)', '{authenticated,service_role}'),
+    ('app.material_solicitado_de(public.estancias)', '{}'),
     ('app.fn_capturar_bateria(uuid, timestamptz, uuid, jsonb, jsonb, boolean, public.contexto_laboratorio, uuid, uuid)', '{authenticated}'),
     ('app.fn_reservar_hoja_laboratorio(uuid, bigint, integer)', '{authenticated}'),
     ('app.baterias_de(uuid)', '{authenticated}'),
@@ -1566,7 +1568,7 @@ begin
     -- 0967–0968 · Piso: ingreso posquirúrgico con su urgencia y material Sí/No.
     ('app.fn_urgencia_del_ingreso(uuid, jsonb, uuid)', '{authenticated}'),
     ('app.fn_contestar_material(uuid, boolean, text)', '{authenticated}'),
-    ('app.material_contestado_de(public.estancias)', '{authenticated,service_role}'),
+    ('app.material_contestado_de(public.estancias)', '{}'),
     -- 0970 · Piso: lo que tiene su pantalla no se da por hecho con un toque (interna, sin grant).
     ('app.pendiente_se_cierra_haciendo(public.pendientes)', '{}'),
     -- 0971 · Piso: «Cerrar la cirugía» solo sale de Quirófano (la leen las funciones de pantalla).
