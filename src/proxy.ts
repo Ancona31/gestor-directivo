@@ -41,6 +41,7 @@ import {
   estadoDispositivo,
   jefeVigente,
   pasoDeCuenta,
+  sesionVigente,
   usoSegundoFactor,
   type EstadoDispositivo,
 } from "@/lib/datos/sesion";
@@ -194,7 +195,19 @@ async function decidir(request: NextRequest): Promise<NextResponse> {
    * la pestaña (`dispositivo` o el id de la persona de la cuenta).
    */
   const listo = async (fuera: NextResponse, quien: EstadoDispositivo | string) =>
-    conSesion(conPersona(request, await conApariencia(request, cliente, fuera), quien));
+    conSesion(
+      conPersona(
+        request,
+        await conApariencia(request, cliente, fuera),
+        typeof quien !== "string" &&
+          !quien.nombreFijo &&
+          !quien.compartida &&
+          !request.headers.has("next-router-prefetch")
+          ? // Equipo donde se elige el nombre, sin PIN: su estado no dice quién lo eligió.
+            ((await leer(sesionVigente(cliente)))?.personal_declarado_id ?? quien)
+          : quien,
+      ),
+    );
 
   // Acciones del servidor (POST con la cabecera Next-Action): NUNCA se redirigen. El navegador
   // sigue la redirección y la acción recibe la página de destino en vez de su respuesta: la
