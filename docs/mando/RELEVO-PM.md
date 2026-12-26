@@ -1,6 +1,6 @@
 # Relevo del Project Manager · 26-dic-2026, 17:20 UTC
 
-Lo que solo estaba en la conversación. El estado de cada pedido y los números de migración están en `TABLERO.md`; lo decidido, en `DECISIONES.md`. Próximo pedido libre: 2026-12-26-108. Por llegar de Administrativo: preguntas para Ángel y luego la maqueta de la agenda. Orden de Piso: 98, 84, 99, 97, 82 con el 102, 72.
+Lo que solo estaba en la conversación. El estado de cada pedido y los números de migración están en `TABLERO.md`; lo decidido, en `DECISIONES.md`. Próximo pedido libre: 2026-12-26-109. Por llegar de Administrativo: preguntas para Ángel y luego la maqueta de la agenda. Orden de Piso: 98, 84, 99, 97, 82 con el 102, 72.
 `1376_cama_y_egreso_seguros.sh`, de Piso, falla a ratos: folio repetido por ids al azar, y al cruzar un cambio de hora. Es la prueba, no la app; Piso la arregla en el 281. Si pone en rojo otro PR, es eso. La 1381 y la 1382 ya llegaron al ambiente de pruebas.
 
 ## Qué sigue
@@ -16,7 +16,8 @@ Lo que solo estaba en la conversación. El estado de cada pedido y los números 
 | Material, PR chico para encender (21) y luego egreso (74) | 1396 y 1397 | Por abrir; los revisa Quirófano. El Excel (301) ya se unió: avisar a Ángel cuando la 1388 llegue al ambiente de pruebas. Con la protección apagada, el Excel aún pisa un precio cambiado después de cotejar; se quita al encender Material |
 | 302 Piso, hoja de fotos (84) | 1398 | Rápidas en verde (435de784), capturas aprobadas y archivos vistos; no pasa la revisión de Material (104): seis fallas, casi todas en «Deshacer»; Piso corrige y Material comprueba solo eso |
 | 305 Piso, entrega de guardia (75) | 1389 | No pasa todavía (aa82f7e7): Piso corrige y Quirófano comprueba solo eso; ver archivos |
-| Acceso, cuatro menores del 295 | 1393 | Por abrir; revisa Material. Detrás va el lector de PDF, ya construido. Antes de encender Acceso, corregir la lista vacía que da un choque falso |
+| 304 Acceso, menores del 295 | 1393 | Rápidas en verde (7181bb4f) y archivos vistos; revisa Material (108). Trae lo obligatorio para encender Acceso. Si entra antes que el 260, el 260 cambia sus números |
+| 303 Acceso, lector de PDF (91) | — | Encima del 299. Rápidas en verde (e32f9ba1) y archivos vistos; falta que Ángel lo pruebe en su teléfono (https://claude.ai/artifact/VBb2LstspxkggunvCa2GgH), la revisión de Rendimiento y que imprimir se registre como «impreso» |
 | 267 Base, tocar otro módulo responde | — | Corregido (ea93b026); Base trae `develop`, y la revisión de Rendimiento sobre ea93b026 vale para el sha nuevo si solo cambia eso. No unir hasta que diga que pasa. Unirlo antes de la 01:30 de Mérida: corrige una prueba del 282 que falla a ratos y tumbaría la corrida de noche |
 | 247 Configuración en vivo | — | Quirófano corrige, Material comprueba |
 | 260 Base, candados entre hospitales | 1391 y 1392 | Terminado; Base lo sube ya; lo revisa Rendimiento, después del 267. La hora del hospital solo se corrige sin pacientes ni cirugías; una cita con la jefatura no cuenta (PM). **Al unirlo, avisar a todas:** cada PR con SQL trae `develop` y vuelve a correr la 1486 y la 1487 antes de unirse; la 1487 guarda un conteo exacto |
