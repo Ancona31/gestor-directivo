@@ -20,7 +20,8 @@ Lo que solo estaba en la conversación. El estado de cada pedido y los números 
 | 306 Quirófano, selector «Médico de base» y palomear al poner la fecha (86 y 92) | — | No pasa la revisión de Material (c40473c53): elegir médico apenas abre la lista a veces se pierde, y dos menores; Quirófano ya tiene los pasos y corrige. Faltan rápidas y ver archivos |
 | 303 Acceso, lector de PDF (91) | — | Encima del 299. Rápidas en verde (e32f9ba1) y archivos vistos; Ángel lo probó en iPhone: «Se lee bien»; sin probar en Android de verdad; falta la revisión de Rendimiento |
 | 267 Base, tocar otro módulo responde | — | Corregido (ea93b026); Base trae `develop`, y la revisión de Rendimiento sobre ea93b026 vale para el sha nuevo si solo cambia eso. No unir hasta que diga que pasa. Unirlo antes de la 01:30 de Mérida: corrige una prueba del 282 que falla a ratos y tumbaría la corrida de noche |
-| 308 Base, plan de la fase 3 (solo texto) | — | Rendimiento lo pasa con cuatro cambios al texto; Base los pone y avisa con el sha; ver archivos |
+| 308 Base, plan de la fase 3 (solo texto) | — | Aceptado por Rendimiento y archivos vistos; se une c1d05433 en cuanto terminen sus rápidas, que estaban en cola |
+| 309 Base, barra lateral y flotante fija (88) | — | a180eced, archivos vistos; toca pantallas de Piso y Quirófano; revisa Acceso (109); entra después del 267 |
 | Piso, acortar la prueba 1386 | — | Por abrir. Tarda de 9 a 15 minutos y alarga a todos los PR con SQL; sin quitar casos; revisa Rendimiento antes del 299 |
 | 247 Configuración en vivo | — | Quirófano corrige, Material comprueba |
 | 260 Base, candados entre hospitales | 1391 y 1392 | **Unido** (1cb5c934); ya se avisó a todas. La hora del hospital solo se corrige sin pacientes ni cirugías; una cita con la jefatura no cuenta (PM). Regla que queda: cada PR con SQL trae `develop` y vuelve a correr la 1486 y la 1487 antes de unirse; la 1487 guarda un conteo exacto |
