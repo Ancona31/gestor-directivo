@@ -1,7 +1,8 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Boton, Icono, Interruptor } from "@/componentes/ui";
+import { Boton, ChoqueDeGuardado, Icono, Interruptor, useVisto } from "@/componentes/ui";
+import type { Choque } from "@/lib/dominio/guardado";
 import {
   esTipoSangre,
   textoSangre,
@@ -9,6 +10,17 @@ import {
   tipoVisible,
   type TipoSangre,
 } from "@/lib/dominio/quirofano/sangre";
+import {
+  datosDeFicha,
+  escribirDato,
+  MAX_NOTAS,
+  textosDelChoque,
+  unDato,
+  vistoDeLoTocado,
+  type DatoFicha,
+  type DatosFicha,
+  type TextosDelChoque,
+} from "@/lib/dominio/quirofano/mi-servicio/datos-ficha";
 import type { CirugiaMs, ItemColaMs } from "@/lib/dominio/quirofano/mi-servicio/tipos";
 import { MaterialDeFicha } from "@/app/(personal)/_material/MaterialDeFicha";
 import { MaterialEnCola } from "@/app/(personal)/_material/MaterialEnCola";
@@ -203,11 +215,13 @@ export function DatosFichaMs({
   cirugia: c,
   cirujanos,
   editable,
+  zona,
   alGuardar,
 }: {
   cirugia: CirugiaMs;
   cirujanos: readonly { id: string; nombre: string }[];
   editable: boolean;
+  zona: string;
   alGuardar: () => void;
 }) {
   const [editando, setEditando] = useState(false);
@@ -221,8 +235,10 @@ export function DatosFichaMs({
   if (editando)
     return (
       <EditarDatos
+        key={c.programacionId}
         cirugia={c}
         cirujanos={cirujanos}
+        zona={zona}
         alCerrar={() => setEditando(false)}
         alGuardar={alGuardar}
       />
@@ -252,17 +268,29 @@ export function DatosFichaMs({
   );
 }
 
+/** Otra persona cambió antes un dato: se congela al recibirlo, para que no cambie mientras se elige. */
+interface Tarjeta {
+  choque: Choque;
+  dato: string;
+  textos: Omit<TextosDelChoque, "juntas">;
+  juntas: string | null;
+}
+
 function EditarDatos({
   cirugia: c,
   cirujanos,
+  zona,
   alCerrar,
   alGuardar,
 }: {
   cirugia: CirugiaMs;
   cirujanos: readonly { id: string; nombre: string }[];
+  zona: string;
   alCerrar: () => void;
   alGuardar: () => void;
 }) {
+  // Lo que se tenía enfrente al tocar «Cambiar»: no se mueve aunque la ficha se refresque sola.
+  const { visto, clave, trasChoque } = useVisto(c.programacionId, datosDeFicha(c));
   const conocido = (t: string | null | undefined): TipoSangre | null =>
     t && esTipoSangre(t) ? t : null;
   const [cirujano, setCirujano] = useState(c.cirujanoId ?? "");
@@ -274,26 +302,52 @@ function EditarDatos({
   const [notas, setNotas] = useState(c.notas ?? "");
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState<{ texto: string; pista?: string | null } | null>(null);
+  const [tarjeta, setTarjeta] = useState<Tarjeta | null>(null);
+  const huboChoque = useRef(false);
   const dudas = useRef(new Set<string>());
+  const nombreDe = (id: string) =>
+    cirujanos.find((x) => x.id === id)?.nombre ??
+    (id === c.cirujanoId && c.cirujano ? c.cirujano : "Otro cirujano");
+  const mio: DatosFicha = {
+    cirujano: cirujano || null,
+    sangre: conSangre ? { paquetes, tipo } : null,
+    notas,
+  };
   // Lo escrito sigue aquí: si no se sabe si quedó, se mira (o se guarda otra vez, que deja lo mismo).
-  const guardar = async (soloRevisar = false) => {
+  const guardar = async ({ soloRevisar = false, loVisto = visto, nuevo = mio } = {}) => {
     setOcupado(true);
     setError(null);
     const datos = {
       programacionId: c.programacionId,
-      cirujanoId: cirujano || null,
-      sangre: conSangre ? { paquetes, tipo } : null,
-      notas,
+      cirujanoId: nuevo.cirujano,
+      sangre: nuevo.sangre,
+      notas: nuevo.notas ?? "",
     };
+    const tocado = vistoDeLoTocado(loVisto, nuevo);
+    const tocados = Object.keys(tocado) as DatoFicha[];
+    const llave = clave({ ...datos, tocados });
     const r = await conComprobacion({
-      op: { op: "datos", ...datos },
-      lanzar: () => guardarDatosMsAccion({ ...datos, version: c.version }).catch(sinRespuesta),
+      op: { op: "datos", ...datos, tocados },
+      lanzar: () =>
+        guardarDatosMsAccion({
+          ...datos,
+          version: c.version,
+          visto: tocado,
+          clave: llave,
+        }).catch(sinRespuesta),
       antes: null,
       pista: { fecha: c.fecha },
       dudas: dudas.current,
       soloRevisar,
     });
     setOcupado(false);
+    const suyo = !r.ok && r.choque ? unDato(r.choque) : null;
+    if (suyo) {
+      const { juntas, ...textos } = textosDelChoque(suyo.cambiado, nuevo, loVisto, nombreDe);
+      huboChoque.current = true;
+      return setTarjeta({ choque: suyo.choque, dato: suyo.cambiado.dato, textos, juntas });
+    }
+    setTarjeta(null);
     if (!r.ok) return setError({ texto: r.mensaje, pista: r.pista });
     alCerrar();
     alGuardar();
@@ -301,8 +355,12 @@ function EditarDatos({
   const cancelar = () => {
     alCerrar();
     // Otro la cambió: al volver a abrir, con lo suyo a la vista.
-    if (error?.pista === CAMBIO) alGuardar();
+    if (error?.pista === CAMBIO || huboChoque.current) alGuardar();
   };
+  // La última se conserva mientras la tarjeta sale.
+  const [ultima, setUltima] = useState(tarjeta);
+  if (tarjeta && tarjeta !== ultima) setUltima(tarjeta);
+  const vista = tarjeta ?? ultima;
   const fuera = c.cirujanoId && !cirujanos.some((x) => x.id === c.cirujanoId);
   return (
     <section className="msd" data-ms-datos="editar" aria-label="Cambiar los datos de la cirugía">
@@ -355,7 +413,7 @@ function EditarDatos({
         className="msd-campo"
         aria-label="Notas"
         placeholder="Notas. Por ejemplo: torre de artroscopia"
-        maxLength={500}
+        maxLength={MAX_NOTAS}
         rows={3}
         value={notas}
         onChange={(e) => setNotas(e.target.value)}
@@ -367,7 +425,11 @@ function EditarDatos({
       ) : null}
       <span className="msd-pie">
         {error?.pista === SIN_SABER ? (
-          <Boton variante="gris" disabled={ocupado} onClick={() => void guardar(true)}>
+          <Boton
+            variante="gris"
+            disabled={ocupado}
+            onClick={() => void guardar({ soloRevisar: true })}
+          >
             Revisar
           </Boton>
         ) : null}
@@ -378,6 +440,36 @@ function EditarDatos({
           Guardar
         </Boton>
       </span>
+      {vista ? (
+        // Tocarla o arrastrarla no mueve la ficha que está debajo.
+        <div className="contents" onPointerDown={(e) => e.stopPropagation()}>
+          <ChoqueDeGuardado
+            {...vista.textos}
+            modo="elegir"
+            choque={tarjeta?.choque ?? null}
+            alCerrar={() => setTarjeta(null)}
+            descripcion={`${vista.dato === "notas" ? "Notas · " : ""}${c.paciente.nombre ?? c.paciente.iniciales}`}
+            zona={zona}
+            escribir={(dato, valor) => escribirDato(dato, valor, nombreDe) || "Sin notas"}
+            guardando={ocupado}
+            alPoner={() => {
+              if (tarjeta) void guardar({ loVisto: trasChoque(tarjeta.choque) });
+            }}
+            alJuntar={
+              vista.juntas
+                ? () => {
+                    if (!tarjeta?.juntas) return;
+                    setNotas(tarjeta.juntas);
+                    void guardar({
+                      loVisto: trasChoque(tarjeta.choque),
+                      nuevo: { ...mio, notas: tarjeta.juntas },
+                    });
+                  }
+                : undefined
+            }
+          />
+        </div>
+      ) : null}
     </section>
   );
 }

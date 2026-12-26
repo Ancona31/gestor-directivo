@@ -122,12 +122,37 @@ caso codigo-primero "Beto pisa el código que Ana ya puso" \
   "$(quedo "select procedimiento_planeado_cie9 = '47.01' and procedimiento_planeado_texto = 'Apéndice por laparoscopia'
      from public.cirugias where id = '$SIN_CODIGO'")"
 
+# datos <campo de la cirugía 3>
+datos() { quedo "select $1 from public.cirugias where id = '${CX[3]}'"; }
 P="$(programar "${CX[3]}" "$D" 1)"; V="$(version programaciones_quirofano "$P")"
-primero ana "app.fn_ms_datos('$P', $V, '$ANA', null, 'Torre de artroscopia')"
-beto "app.fn_ms_datos('$P', $V, null, '{\"paquetes\":2,\"tipo\":\"O+\"}', '')" >/dev/null
+primero ana "app.fn_ms_datos('$P', $V, '$ANA', null, 'Torre de artroscopia', '{\"cirujano\":null,\"notas\":null}', gen_random_uuid())"
+beto "app.fn_ms_datos('$P', $V, null, '{\"paquetes\":2,\"tipo\":\"O+\"}', '', '{\"sangre\":null}', gen_random_uuid())" >/dev/null
 caso datos-cirujano-sangre-notas "Ana pone cirujano y nota; Beto pone sangre: queda sin cirujano ni nota" \
-  "$(quedo "select cirujano_id = '$ANA' and notas = 'Torre de artroscopia' and sangre_paquetes = 2
-     from public.cirugias where id = '${CX[3]}'")"
+  "$(datos "cirujano_id = '$ANA' and notas = 'Torre de artroscopia' and sangre_paquetes = 2")"
+beto "app.fn_ms_datos('$P', $V, null, null, 'Arco en C', '{\"notas\":null}', gen_random_uuid())" >"$TMP/beto"
+caso datos-mismas-notas "Beto pisa la nota que Ana ya puso, sin que se le avise" \
+  "$([[ "$(<"$TMP/beto")" == "RECHAZO PT409"* ]] && datos "notas = 'Torre de artroscopia'" || echo f)"
+
+# En el mismo momento: Ana aún no termina de guardar cuando Beto guarda.
+a_la_vez() { # sql de Ana, sql de Beto → deja lo que se le contestó a Beto en $TMP/beto
+  PGAPPNAME="gua-${S:0:8}" como "$CA" "begin; select $1; select pg_sleep(1); commit;" >"$TMP/ana" &
+  for _ in $(seq 100); do
+    [[ "$(q -c "select count(*) from pg_stat_activity where application_name = 'gua-${S:0:8}' and query ~ 'pg_sleep'")" == 1 ]] && break
+    sleep 0.05
+  done
+  beto "$2" >"$TMP/beto"
+  wait
+  [[ "$(<"$TMP/ana")" != RECHAZO* ]] || { echo "  ✗ preparación: a la vez → $(<"$TMP/ana")"; exit 1; }
+}
+NOTA='{"notas":"Torre de artroscopia"}'
+a_la_vez "app.fn_ms_datos('$P', $V, '$BETO', null, '', '{\"cirujano\":\"$ANA\"}')" \
+  "app.fn_ms_datos('$P', $V, null, null, 'Con intensificador', '$NOTA')"
+caso datos-a-la-vez-distintos "Ana cambia el cirujano y Beto la nota en el mismo momento: se pierde uno" \
+  "$(datos "cirujano_id = '$BETO' and notas = 'Con intensificador' and sangre_paquetes = 2")"
+NOTA="${NOTA/Torre de artroscopia/Con intensificador}"
+a_la_vez "app.fn_ms_datos('$P', $V, null, null, 'De Ana', '$NOTA')" "app.fn_ms_datos('$P', $V, null, null, 'De Beto', '$NOTA')"
+caso datos-a-la-vez-mismo "los dos cambian la nota en el mismo momento: queda la segunda" \
+  "$([[ "$(<"$TMP/beto")" == "RECHAZO PT409"* ]] && datos "notas = 'De Ana'" || echo f)"
 
 P2="$(programar "${CX[4]}" "$D" 2)"; V="$(version programaciones_quirofano "$P")"; V2="$(version programaciones_quirofano "$P2")"
 primero ana "app.fn_ms_duracion('$P', $V, 90)"
@@ -264,14 +289,7 @@ beto "app.fn_mesa_guardar_horario(null, '$VES', $V)" >/dev/null
 caso horario-turnos-distintos "Ana cambia el matutino y a Beto se le rechaza el vespertino" "$(los_dos_turnos null)"
 
 sin_horario; primero ana "app.fn_mesa_guardar_horario(null, '$IGUAL', null)"; V="$(version_horario)"
-PGAPPNAME="gua-${S:0:8}" como "$CA" "begin; select app.fn_mesa_guardar_horario(null, '$MAT', $V); select pg_sleep(1); commit;" >"$TMP/ana" &
-for _ in $(seq 100); do
-  [[ "$(q -c "select count(*) from pg_stat_activity where application_name = 'gua-${S:0:8}' and query ~ 'pg_sleep'")" == 1 ]] && break
-  sleep 0.05
-done
-beto "app.fn_mesa_guardar_horario(null, '$VES', $V)" >/dev/null
-wait
-[[ "$(<"$TMP/ana")" != RECHAZO* ]] || { echo "  ✗ preparación: horario a la vez → $(<"$TMP/ana")"; exit 1; }
+a_la_vez "app.fn_mesa_guardar_horario(null, '$MAT', $V)" "app.fn_mesa_guardar_horario(null, '$VES', $V)"
 caso horario-a-la-vez "los dos guardan en el mismo momento con la misma versión y se pierde lo de uno" "$(los_dos_turnos null)"
 
 sin_horario

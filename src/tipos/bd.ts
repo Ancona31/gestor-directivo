@@ -2244,7 +2244,7 @@ export type Database = {
 { Args: { "p_fecha": string,"p_motivo"?: string,"p_sala": string,"p_turno"?: Database["public"]['Enums']["turno_quirurgico"] }; Returns: Json
                            },
 "fn_ms_datos":
-{ Args: { "p_cirujano"?: string,"p_notas"?: string,"p_programacion": string,"p_sangre"?: Json,"p_version": number }; Returns: Json
+{ Args: { "p_cirujano"?: string,"p_clave"?: string,"p_notas"?: string,"p_programacion": string,"p_sangre"?: Json,"p_version": number,"p_visto"?: Json }; Returns: Json
                            },
 "fn_ms_desprogramar":
 { Args: { "p_programacion": string,"p_version"?: number }; Returns: Json

@@ -259,6 +259,7 @@ export function FichaMs({ cirugia: c, alCerrar }: { cirugia: CirugiaMs; alCerrar
             cirugia={c}
             cirujanos={m.carga.cirujanos}
             editable={editable}
+            zona={m.zona}
             alGuardar={alGuardar}
           />
         ) : null}

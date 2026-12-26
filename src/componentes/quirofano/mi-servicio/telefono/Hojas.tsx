@@ -817,6 +817,7 @@ function CuerpoFicha({
               cirugia={c}
               cirujanos={cirujanos}
               editable={puede}
+              zona={zona}
               alGuardar={acciones.alGuardar}
             />
           ) : null}

@@ -129,6 +129,11 @@ export async function conComprobacion<T extends object>({
       dudas.delete(clave);
       return r;
     }
+    // La base ya comparó con lo que hay (y una clave repetida la contesta como guardada).
+    if (r.choque) {
+      dudas.delete(clave);
+      return r;
+    }
     if (r.codigo !== "conflicto" && !dudas.has(clave)) return r;
     const c = await mirar();
     if (c.quedo === "si") return quedo(c.datos);

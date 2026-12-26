@@ -34,7 +34,6 @@ quirofano cola-orden
 quirofano colegiada-cargo-correo
 quirofano colegiada-nombre
 quirofano compromiso
-quirofano datos-cirujano-sangre-notas
 quirofano donadores
 quirofano horario-a-la-vez
 quirofano horario-de-sala
