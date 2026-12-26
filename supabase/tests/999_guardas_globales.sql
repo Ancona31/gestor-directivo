@@ -1271,7 +1271,7 @@ begin
     ('app.datos_tocados(jsonb, jsonb)', '{}'),
     ('app.material_revisar_repetido(text, uuid, jsonb, jsonb, jsonb, jsonb)', '{}'),
     ('app.contrato_apartado(public.personal, uuid, integer, boolean)', '{}'),
-    -- 1455 · Material: si una carga de Excel cambió algo.
+    -- 1383 · Material: si una carga de Excel cambió algo.
     ('app.carga_excel_cambio(jsonb, jsonb)', '{}'),
     -- 1382 · Material: sistemas, juegos y claves; lo de escribir queda interno.
     ('app.guardar_sistema_material(uuid, text, text, text, jsonb, text[], integer)', '{}'),
@@ -1339,7 +1339,7 @@ begin
     ('app.material_apartados(public.cirugias, public.estancias)', '{}'),  -- 1344
     ('app.material_esperan(public.estancias)', '{}'),  -- 1344
     ('app.material_otros(public.cirugias, public.estancias, uuid)', '{}'),  -- 1344
-    -- 1455: el pedido, la marca, lo usado y el Excel, con la regla de los guardados (internas; los precios, la jefatura).
+    -- 1383: el pedido, la marca, lo usado y el Excel, con la regla de los guardados (internas; los precios, la jefatura).
     ('app.material_revisar(jsonb, jsonb, jsonb, jsonb)', '{}'),
     ('app.material_pedido_protegido(uuid, public.solicitudes_material, public.solicitud_material_pedidos, jsonb, text, jsonb, boolean)', '{}'),
     ('app.material_usado_valores(jsonb)', '{}'),
