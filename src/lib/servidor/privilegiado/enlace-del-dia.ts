@@ -18,7 +18,7 @@ import { hashDeToken } from "./enlace-colegiada";
 import { comoBytea, esFaltaDePimienta, pimientas } from "./pimienta";
 
 /**
- * Enlace público de la programación oficial del día (1319). Mismo trato que el de la colegiada
+ * Enlace público de la programación oficial del día (1334). Mismo trato que el de la colegiada
  * (enlace-colegiada.ts), con su propio prefijo: el token es HMAC-SHA256(pimienta del servidor,
  * «argus:enlace-del-dia:<id>»), la base guarda SOLO su sha256 y un token de uno nunca abre el otro.
  *
@@ -117,11 +117,11 @@ export async function leerProgramacionDelDia(
 }
 
 /** ¿Sigue abriendo, y con qué huella? Null: ya no. La página abierta la pregunta cada pocos segundos. */
-export async function huellaDelDia(token: string): Promise<string | null> {
+export async function huellaDelDia(token: string, ip: string | null): Promise<string | null> {
   if (!TOKEN_ENLACE.test(token)) return null;
   const { data, error } = await clientePrivilegiado()
     .schema("app")
-    .rpc("programacion_del_dia_huella", { p_hash: comoBytea(hashDeToken(token)) });
+    .rpc("programacion_del_dia_huella", { p_hash: comoBytea(hashDeToken(token)), p_ip: ip ?? "" });
   if (error) throw new Error("No se pudo comprobar el enlace.");
   return typeof data === "string" ? data : null;
 }

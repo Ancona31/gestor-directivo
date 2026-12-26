@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Boton, Esqueleto, Icono, type NombreIcono } from "@/componentes/ui";
 import type { ProgramacionDelDia } from "@/lib/dominio/quirofano/mesa/enlace-dia";
+import { ID_ADELANTO } from "./adelanto";
 import { DiaPublicado } from "./DiaPublicado";
 
 /** Con la pantalla a la vista: apagado el enlace, en menos de 30 segundos deja de verse. */
@@ -32,6 +33,17 @@ async function pedir<T>(token: string, que: "huella" | "programacion"): Promise<
   } catch {
     return undefined;
   }
+}
+
+/** La primera lectura ya viene en camino (`adelanto.ts`), salvo que se haya salido de la página. */
+async function delAdelanto(): Promise<ProgramacionDelDia | undefined> {
+  const a = window.adelantoDelDia;
+  if (!a || a.listo || a.tapado) return undefined;
+  const r = (await a.peticion)?.programacion as ProgramacionDelDia | undefined;
+  if (a.tapado || !r) return undefined;
+  return r.estado === "publicada"
+    ? { ...r, faltanMs: Math.max(0, r.faltanMs - (Date.now() - a.en)) }
+    : r;
 }
 
 /**
@@ -68,7 +80,7 @@ export function Vigente({ token }: { token: string }) {
 
   const leer = useCallback(async () => {
     const mio = ++turno.current;
-    const r = await pedir<ProgramacionDelDia>(token, "programacion");
+    const r = (await delAdelanto()) ?? (await pedir<ProgramacionDelDia>(token, "programacion"));
     if (mio !== turno.current) return;
     if (!r) return setSinRed(true);
     const ahora = Date.now();
@@ -136,6 +148,12 @@ export function Vigente({ token }: { token: string }) {
   }, [publicada, leer, tapar]);
 
   const seVe = publicada !== null && !tapada;
+  // Antes de que se vea este cuadro: el adelanto sale justo cuando entra lo mismo, sin parpadeo.
+  useLayoutEffect(() => {
+    if (!leida && !sinRed) return;
+    if (window.adelantoDelDia) window.adelantoDelDia.listo = true;
+    document.getElementById(ID_ADELANTO)?.replaceChildren();
+  }, [leida, sinRed]);
   useLayoutEffect(() => {
     if (!seVe || lugar.current === null) return;
     window.scrollTo({ top: lugar.current, behavior: "instant" });

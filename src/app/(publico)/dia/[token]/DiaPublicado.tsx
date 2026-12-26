@@ -1,6 +1,4 @@
-"use client";
-
-import { Icono } from "@/componentes/ui";
+import { Icono } from "@/componentes/ui/Icono";
 import { mayuscula } from "@/lib/dominio/quirofano/dia";
 import {
   cambiosPublicos,
@@ -21,7 +19,10 @@ const MARCA = {
   quitada: { texto: "YA NO VA", tono: "rojo" },
 } as const;
 
-/** La programación como sale en la maqueta: por sala y turno; en el celular, una cirugía por renglón. */
+/**
+ * La programación como sale en la maqueta: por sala y turno; en el celular, una cirugía por renglón. Sin
+ * estado propio: la dibujan igual el servidor (el adelanto) y la pantalla.
+ */
 export function DiaPublicado({
   datos,
   elegido,
@@ -30,7 +31,7 @@ export function DiaPublicado({
   datos: Publicada;
   /** El servicio elegido vive afuera: sigue ahí al volver a la página. */
   elegido: string | null;
-  alElegir: (servicio: string | null) => void;
+  alElegir?: (servicio: string | null) => void;
 }) {
   const { dias } = datos;
   const servicios = serviciosPublicos(dias);
@@ -61,7 +62,7 @@ export function DiaPublicado({
                 key={s ?? "todas"}
                 type="button"
                 aria-pressed={s === servicio}
-                onClick={() => alElegir(s)}
+                onClick={alElegir ? () => alElegir(s) : undefined}
               >
                 {s ?? "Todas"}
               </button>

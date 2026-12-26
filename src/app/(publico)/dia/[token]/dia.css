@@ -1,5 +1,5 @@
 /*
- * Enlace público de la programación oficial del día (1319; maqueta aprobada por Ángel el 25-dic).
+ * Enlace público de la programación oficial del día (1334; maqueta aprobada por Ángel el 25-dic).
  * Hecha para el celular: una cirugía por renglón, nada se corta y no se desliza de lado. Desde 1000 px
  * de ancho del contenido, los mismos renglones se acomodan en columnas. Claro y oscuro con los tokens.
  */
@@ -11,6 +11,10 @@
   padding: calc(env(safe-area-inset-top) + 14px) max(14px, env(safe-area-inset-right))
     calc(env(safe-area-inset-bottom) + 28px) max(14px, env(safe-area-inset-left));
   color: var(--color-texto);
+}
+/* Mientras se ve el adelanto, el bloque de espera no. */
+.dp > #dia-adelanto:not(:empty) ~ * {
+  display: none;
 }
 .dp-cab {
   display: grid;

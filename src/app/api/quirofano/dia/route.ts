@@ -1,15 +1,11 @@
-import { NextResponse, type NextRequest } from "next/server";
-import { CABECERAS_SIN_RASTRO } from "@/lib/acceso/canje";
-import { esRobotDeVistaPrevia } from "@/lib/dominio/quirofano/mesa/enlace-dia";
+import type { NextRequest } from "next/server";
 import { ipDelCliente } from "@/lib/servidor/origen";
-import {
-  huellaDelDiaDelEnlace,
-  programacionDelDiaDelEnlace,
-} from "@/lib/servidor/quirofano/programacion-publica";
+import { huellaDelDiaDelEnlace } from "@/lib/servidor/quirofano/programacion-publica";
+import { esRobot, leerElDia, responder } from "./leer";
 
 /**
- * Lo que pide la página pública del día (1319), sin sesión: la llave es el token, que va en el cuerpo para
- * que no quede en los registros.
+ * Lo que pide la página pública del día (1334) mientras está abierta, sin sesión: la llave es el token, en el
+ * cuerpo para que no quede en los registros en cada pregunta.
  *  - `programacion`: lo que ve quien abre el enlace, solo mientras abre;
  *  - `huella`: ¿sigue abriendo, y es lo que ya se enseña? Sin ningún dato; se pregunta cada pocos segundos.
  */
@@ -19,18 +15,13 @@ export async function POST(peticion: NextRequest) {
     que?: unknown;
   };
   const token = typeof cuerpo.token === "string" ? cuerpo.token : "";
-  const robot = esRobotDeVistaPrevia(peticion.headers.get("user-agent"));
+  if (cuerpo.que === "programacion") return leerElDia(peticion, token, false);
+  if (esRobot(peticion)) return responder({ huella: null });
   try {
-    const respuesta =
-      cuerpo.que === "programacion"
-        ? {
-            programacion: robot
-              ? { estado: "no_disponible" }
-              : await programacionDelDiaDelEnlace(token, ipDelCliente(peticion.headers)),
-          }
-        : { huella: robot ? null : await huellaDelDiaDelEnlace(token) };
-    return NextResponse.json(respuesta, { headers: CABECERAS_SIN_RASTRO });
+    return responder({
+      huella: await huellaDelDiaDelEnlace(token, ipDelCliente(peticion.headers)),
+    });
   } catch {
-    return NextResponse.json({ error: true }, { status: 503, headers: CABECERAS_SIN_RASTRO });
+    return responder({ error: true }, 503);
   }
 }

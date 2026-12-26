@@ -37,7 +37,7 @@ A. Ficha, códigos y cola: piezas 1, 2 y 3 (PR 257). B. Ajustes: 4, 5, 11 y fest
 
 **PR 8 · Acta y enlace público (1467)** · L: primero reproducirlo
 - `fn_poner_foto_acta`, `fn_quitar_foto_acta`, `fn_reservar_foto_acta`, `fn_enlace_publico`, `fn_enlace_envio_automatico`.
-- C: Enlace y actas. Riesgo medio: cambiar el enlace deja sin entrar a quien tenía el anterior. Depende de la 1319, que cambia el enlace.
+- C: Enlace y actas. Riesgo medio: cambiar el enlace deja sin entrar a quien tenía el anterior. Depende de la 1334, que cambia el enlace.
 
 ## 2. «Deshacer» que pisa
 **PR 9 · Mover en Mi servicio (1468)** · R mover y tiempo; L quitar la fecha y ordenar
