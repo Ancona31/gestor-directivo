@@ -3304,7 +3304,7 @@ export type Database = {
 "material_espera":
 { Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: Database["public"]['Tables']["solicitudes_material"]['Row']
                           SetofOptions: {
-        from: "*"
+        from: "estancias"
         to: "solicitudes_material"
         isOneToOne: true
         isSetofReturn: false
