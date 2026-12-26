@@ -13,7 +13,7 @@ begin;
 
 -- ───────────── Lo que hay que enseñarle ─────────────
 -- «$1» es el id que se prueba; «$5», el 5 del mismo hospital. '*' vale para toda función. null: ese parámetro va vacío.
--- Sin anotarlos: un uuid lleva «$1»; una clave contra repetidos, una nueva; lo que la pantalla enseñaba (`p_visto`), vacío;
+-- Sin anotarlos: un uuid lleva «$1»; una clave contra repetidos (`p_clave`, `p_guardado`), una nueva; lo que la pantalla enseñaba (`p_visto`), vacío;
 -- un jsonb, «$1» en cada llave que lee la función; lo demás, un valor cualquiera de su tipo.
 create temp table valores (funcion text primary key, datos jsonb) on commit drop;
 insert into valores values
@@ -235,7 +235,7 @@ create temp table funciones on commit drop as
          p.proargnames[1:p.pronargs] as params, coalesce(p.prosrc, '') as cuerpo,
          array(select format_type(t, null) from unnest(p.proargtypes) with ordinality u (t, o) order by o) as tipos,
          array(select o::int from unnest(p.proargtypes) with ordinality u (t, o)
-                where format_type(t, null) in ('uuid', 'uuid[]', 'jsonb') and coalesce(p.proargnames[o], '') !~ '(clave|visto)' order by o) as con_id
+                where format_type(t, null) in ('uuid', 'uuid[]', 'jsonb') and coalesce(p.proargnames[o], '') !~ '(clave|visto|guardado)' order by o) as con_id
     from pg_proc p
    where p.pronamespace = 'app'::regnamespace and p.prokind = 'f' and has_function_privilege('authenticated', p.oid, 'execute');
 create temp table todas_las_funciones on commit drop as select * from funciones;
@@ -251,7 +251,7 @@ begin
     from valores x where x.funcion in (f.nombre, '*') and x.datos ? p order by x.funcion = '*' limit 1;
   if v is null then
     if t in ('uuid', 'uuid[]') then
-      v := quote_literal(case when p ~ 'clave' then current_setting('pruebas.clave') when t = 'uuid' then id::text else '{' || id || '}' end);
+      v := quote_literal(case when p ~ '(clave|guardado)' then current_setting('pruebas.clave') when t = 'uuid' then id::text else '{' || id || '}' end);
     elsif t = 'jsonb' then
       select quote_literal(coalesce(jsonb_object_agg(m[1], id), '{}')) into v from regexp_matches(f.cuerpo, '->>?\s*''(\w+)''', 'g') m;
     elsif i > f.obligatorios then
