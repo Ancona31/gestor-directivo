@@ -72,6 +72,18 @@ export interface ContratoParaGrupos {
 }
 
 /**
+ * Se guardó el contacto: su aviso sale en el mismo lugar que los del contrato (el de la ficha), para que
+ * siempre se vea el del último guardado. Aquí no deja otro.
+ */
+export function avisarDatosGuardados(
+  f: FichaEmpresa,
+  alCambiar: (f: FichaEmpresa, mensaje?: string) => void,
+): null {
+  alCambiar(f, "Datos del proveedor guardados.");
+  return null;
+}
+
+/**
  * La ficha de un proveedor (maqueta material-configuracion.html): nombre, su contrato vigente
  * abierto y los anteriores plegados, cada uno con su vigencia, partida, extensión y los grupos
  * que trae; «Agregar contrato»; contacto; y qué personas entran a su página.
@@ -100,7 +112,7 @@ export function FichaDeEmpresa({
   alAgregarGrupos: (c: ContratoParaGrupos) => void;
   alSubirExcel: (c: ContratoParaExcel) => void;
 }) {
-  const { guardar, ocupado, avisos } = useCambios();
+  const { guardar, ocupado, avisos, limpiar } = useCambios();
   const [datos, setDatos] = useState<DatosProveedor>(() => formaDeEmpresa(ficha));
   const { visto, clave, trasChoque, guardado } = useVisto(ficha.id, vistoDeEmpresa(ficha));
   const [choque, setChoque] = useState<Choque | null>(null);
@@ -133,6 +145,8 @@ export function FichaDeEmpresa({
     );
     setDatos(alDia.datos);
     guardado(alDia.visto);
+    // Se guardó otra cosa: su aviso no se queda detrás de un error de antes.
+    if (mensaje) limpiar();
     alCambiarFicha(f, mensaje);
   }
   /** Tras «Dejar lo de ahora»: la ficha como quedó. Si no se pudo leer, sigue la que hay. */
@@ -175,8 +189,7 @@ export function FichaDeEmpresa({
         setMostrarError(false);
         setDatos(formaDeEmpresa(r.valor));
         guardado(vistoDeEmpresa(r.valor));
-        alCambiarFicha(r.valor);
-        return { mensaje: "Datos del proveedor guardados." };
+        return avisarDatosGuardados(r.valor, alCambiarFicha);
       },
       (ok) => {
         if (!ok) setChoque(null);
