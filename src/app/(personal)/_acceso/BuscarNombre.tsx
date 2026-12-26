@@ -34,17 +34,15 @@ export function describirGrupo(p: Pick<PersonaBuscada, "grupo" | "detalle">): st
  * coincidencias con iniciales (nunca fotos ni la lista completa). Si lo nuevo solo alarga un texto
  * cuya respuesta trajo menos de 6, no se vuelve a preguntar: se filtra lo ya recibido.
  */
-export function BuscarNombre({
+export function BuscarNombre<P extends PersonaBuscada>({
   buscar,
   alElegir,
   autoFocus = true,
   deOtro = false,
   etiqueta,
 }: {
-  buscar: (
-    texto: string,
-  ) => Promise<{ ok: true; personas: PersonaBuscada[] } | { ok: false; error: string }>;
-  alElegir: (p: PersonaBuscada) => void;
+  buscar: (texto: string) => Promise<{ ok: true; personas: P[] } | { ok: false; error: string }>;
+  alElegir: (p: P) => void;
   autoFocus?: boolean;
   /** Buscar a otra persona (moderador de la colegiada, 0810): «Escribe su nombre». */
   deOtro?: boolean;
@@ -53,7 +51,7 @@ export function BuscarNombre({
 }) {
   const [texto, setTexto] = useState("");
   // Última respuesta de la base (con el texto que se buscó) o su error.
-  const [respuesta, setRespuesta] = useState<RespuestaPrevia<PersonaBuscada> | null>(null);
+  const [respuesta, setRespuesta] = useState<RespuestaPrevia<P> | null>(null);
   const [error, setError] = useState<string | null>(null);
   const turno = useRef(0);
   const suficiente = letrasDe(texto) >= MINIMO_LETRAS;

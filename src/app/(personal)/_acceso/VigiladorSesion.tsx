@@ -7,8 +7,10 @@ import { fechaHoraMerida } from "@/lib/dominio/fechas";
 import { RUTA_DESBLOQUEAR, rutaDeAcceso } from "@/lib/acceso/rutas-acceso";
 import { crearSalida } from "@/lib/acceso/salida-por-sesion";
 import { crearVigilante, esUsoReal, EVENTOS_DE_USO } from "@/lib/acceso/vigilante-inactividad";
+import { salirConCuidado } from "@/lib/navegacion/antes-de-salir";
 import { guardarAccion } from "@/lib/navegacion/acciones";
 import { esperarRed } from "@/lib/navegacion/sin-red";
+import { dejarPestana, soltarPestana } from "@/lib/navegacion/pestana";
 import {
   alPedirRevisarSesion,
   alVencerLaSesion,
@@ -97,8 +99,7 @@ function Vigilador() {
       desbloquear: () => irADesbloquear(rutaActual.current),
       // La misma dirección, con carga completa: el servidor manda a la entrada que le toca.
       entrar: () => {
-        anunciarSesionCerrada();
-        window.location.replace(window.location.pathname + window.location.search);
+        soltarPestana(window.location.pathname + window.location.search);
       },
       alSaberDeLaCuenta: setEstado,
     });
@@ -241,20 +242,19 @@ function Vigilador() {
         textoCargando="Terminando…"
         onClick={() =>
           // Sin respuesta, se avisa y se queda aquí: irse haría creer que ya terminó.
-          guardarAccion(
-            iniciar,
-            {
-              nombre: "Terminar",
-              accion: bloquearAhora,
-              args: () => [],
-              repetible: true,
-              sinValor: true,
-            },
-            // Navegación completa: quien sigue no hereda nada de la pantalla ni del nombre elegido.
-            () => {
-              anunciarSesionCerrada();
-              window.location.replace(RUTA_DESBLOQUEAR);
-            },
+          salirConCuidado(() =>
+            guardarAccion(
+              iniciar,
+              {
+                nombre: "Terminar",
+                accion: bloquearAhora,
+                args: () => [],
+                repetible: true,
+                sinValor: true,
+              },
+              // Quien sigue no hereda nada de la pantalla ni del nombre elegido.
+              () => dejarPestana(RUTA_DESBLOQUEAR),
+            ),
           )
         }
       >

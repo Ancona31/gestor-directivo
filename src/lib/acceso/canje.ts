@@ -203,7 +203,12 @@ export function destinoDePortada(sesion: {
   pasoCuenta: string | null;
   /** Cuenta del moderador de la colegiada sin jefatura (0810), ya confirmada: a /colegiada. */
   moderador?: boolean;
-  dispositivo: { estado: string; ambito: string; personaId: string | null } | null;
+  dispositivo: {
+    estado: string;
+    ambito: string;
+    personaId: string | null;
+    compartida?: boolean;
+  } | null;
   /** Este equipo ya abrió la dirección de su hospital: sin sesión, a /entrada. */
   hospitalRecordado?: boolean;
 }): string {
@@ -212,6 +217,8 @@ export function destinoDePortada(sesion: {
     return `${sesion.pasoCuenta}?siguiente=${encodeURIComponent(sesion.moderador ? RUTA_COLEGIADA : RUTA_JEFATURA)}`;
   if (sesion.moderador) return RUTA_COLEGIADA;
   const d = sesion.dispositivo;
+  // La computadora del piso no elige nombre: quién es lo dice su PIN.
+  if (d?.compartida && d.ambito === "personal" && d.estado !== "cerrada") return "/hoy";
   if (d && d.estado !== "cerrada") return destinoTrasCanje(d.ambito, d.personaId);
   return sesion.hospitalRecordado ? RUTA_ENTRADA : RUTA_ENTRAR_JEFE;
 }
