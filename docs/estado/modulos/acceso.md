@@ -53,38 +53,28 @@ Toda la lista de Acceso ya usa la zona del hospital en la rama `acceso-mensajes-
 - **Lo usan todos:** sesión, `src/proxy.ts`, bloqueo y `app.contexto_acceso()` (persona, unidad y grupo).
 
 ## RELEVO 26-dic-2026
-**Primer paso al retomar:** leer el índice de `mando` y seguir en «Falta», en orden.
-
-**Terminado y unido:** 2026-12-25-3 y -4 (PR 231 y 232); 2026-12-26-20, primera parte (PR 251, migraciones 1320–1333). **Revisiones entregadas:** 2026-12-26-29, 2026-12-26-36 y, del 2026-12-26-44, los PR 265 (pasa) y 261 (no pasa; el detalle lo tienen el Project Manager y Base).
-
-**Falta**
-1. **PR 262, cierre de la fase 1** (`acceso-guardados-cierre`). Migraciones 1336 `fn_editar_persona`, 1337 baja y reactivar, 1338 comentarios «guardado». Ya trae `develop` con el 251 y el 244, y «Dejar…». Avisar al Project Manager en verde; se une después del 265. Base revisa solo las cuatro correcciones y «Dejar…». La protección de Acceso no se enciende sin él.
-2. **PR 261:** cuando Base mande el commit con las correcciones, comprobar solo eso.
-3. **Alergias de Piso:** revisar cuando Piso abra su PR, con la protección apagada y encendida.
-4. **PR de mensajes** (2026-12-26-40, `acceso-mensajes`, construido): se abre al unirse el 262.
-5. **PR de la hora propia** (`acceso-mensajes-y-fase-2`, provisionales 1500–1503, construido sobre `base/f2-zona`, PR 259): se une después del 259 y del 262. Al abrirlo: traer `develop`, renumerar y regenerar `bd.ts`. Sus migraciones van antes que la app: sin la 1502, `/registro` falla a quien ya tiene solicitud. La 1503 repone una nota que la 1484 de Base borra al recrear `fn_estado_sesion`: avisarle. Faltó probar pantallas en Tijuana y `bd-reloj.sh`.
-6. **Quitar la escritura directa** en `personal`, `medicos_base`, `residentes` y `asignaciones_semanales` (`acceso-sin-escritura-directa`, construida, sin PR): se une cuando el 262 lleve un tiempo publicado; su número lo da el Project Manager.
-
-**Cómo funciona «Dejar…» en la tarjeta de choque** (PR 258 de Base): la X o Escape conservan lo escrito; «Dejar…» quita solo el dato que chocó y cierra la pregunta; la pregunta sigue abierta detrás de la tarjeta. Prueba: `e2e/choque-dejar-y-conservar.spec.ts`. Con la protección apagada la tarjeta no sale.
-
-**Decidido al construir** (por la sesión, no por Ángel)
-- En el rol y la rotación, lo que otro agregó se suma y solo choca el orden. Al autorizar varias solicitudes se hacen las que siguen como se vieron, se dice cuántas, y solo choca si no queda ninguna.
-- Con la protección apagada se ve distinto: la bandeja dice si una solicitud no se resolvió, «Deshacer» en el rol enseña el orden que quedó, deshacer el tipo de hospital regresa la espera de cama, y quitar todas las marcas de prequirúrgicos ya se guarda.
-- Si los datos del primer arranque se rechazan, el texto es el de siempre, sin decir la causa; si falló el sistema, solo «Vuelve a intentarlo».
-
-**Decidido por el Project Manager, 26-dic:** logo y foto (`fn_registrar_logo`, `fn_quitar_logo`, `fn_quitar_foto`) se quedan como están si dos personas los cambian a la vez; dos suplencias de la misma persona pueden encimarse a sabiendas; `fn_guardar_apariencia` es de Base; la lista de mensajes se aprobó menos el «Demasiados intentos. Entra con tu teléfono.» del PIN del jefe, que toca un freno en pausa. Quedan en la lista congelada `fn_actualizar_envio` (Base), `fn_turno_jefe` y las de PIN, en pausa desde el 11-dic.
-
-**Trampas**
-- `revisar_guardado` va sola en su paso: dentro de un `and` el planificador puede quitarla. «Admin» de la fase 6 tendrá que ponerse también en `app.solicitud_como_esta`.
-- Si cambian los argumentos de una acción del servidor, cambia su nombre, para que la versión anterior pida recargar. Tras agregar funciones, regenerar `src/tipos/bd.ts` (`npm run tipos:bd`, necesita Docker).
-- `develop` une en un solo commit: al traerlo a una rama que nació de otra ya unida salen choques falsos. Se junta con `git merge-tree --merge-base=<commit del PR unido>`.
-- No se tocan `datos/jefatura/configuracion.ts`, `useCambios`, `Pregunta`, la salida del jefe ni la limpieza de la pestaña (de Base).
-- En este contenedor: `service postgresql start`; Docker se puede encender y no se apaga (lo usan otros ayudantes); falta WebKit.
-
-**Dudas para el Project Manager, en el reporte de la fase 1:** (a) si dos inician las guardias por primera vez con distinto número, «Poner las mías» desactiva las que sobran, sin borrar nada: ¿está bien?; (b) deshacer «Desactivar» regresa la guardia al final de la rotación, como hoy; (c) en proveedor, si chocan nombre y empresa salen dos tarjetas seguidas. **En el reporte del PR de mensajes:** `/instalar` y `/recuperar-jefe` siguen diciendo «no está disponible» si falla su lectura previa; la recuperación por correo dice «enviado» si falla su freno; `contextoAcceso` no distingue la caída del servicio de cuentas (lo comparte con Quirófano).
-
-**Preguntas abiertas, se espera a Ángel** (las lleva el Project Manager; ninguna urge): (1) ¿el no autorizado sigue a la vista 30 días en la bandeja?; (2) ¿el jefe que también modera ve en su bandeja las solicitudes de otros servicios, o solo en la colegiada, como hoy?; (3) ¿el registro de la colegiada pide el cargo? Hoy no. Hay además puntos reservados que lleva el Project Manager; no se escriben aquí.
-
-**Decisiones que no están escritas en otro lado:** «Sí, lo del catálogo de procedimientos lo decidí yo» (17-dic: la colegiada puede leerlo); «Si está bien» (17-dic: «Mi acceso» en una sola fila). Las demás, en `docs/especificacion/origen/acceso.md` y en `docs/mando/DECISIONES.md`.
-
-**Cómo se trabaja** (Ángel, 26-dic): una sola sesión hasta terminar la aplicación; lo pesado lo hacen ayudantes que regresan 15 renglones o menos; lo decidido se anota al momento aquí. Al Project Manager se le escribe solo al terminar en verde, al detenerse o si hace falta una decisión.
+- **Primer paso al retomar:** leer el índice de `mando` y seguir en «Falta», en orden.
+- **Terminado y unido:** 2026-12-25-3 y -4 (PR 231 y 232); 2026-12-26-20, primera parte (PR 251, migraciones 1320–1333). **Revisiones entregadas:** 2026-12-26-29, 2026-12-26-36 y, del 2026-12-26-44, los PR 265 (pasa) y 261 (no pasa; el detalle lo tienen el Project Manager y Base).
+- **Falta**
+  1. **PR 262, cierre de la fase 1** (`acceso-guardados-cierre`). Migraciones 1336 `fn_editar_persona`, 1337 baja y reactivar, 1338 comentarios «guardado». Ya trae `develop` con el 251 y el 244, y «Dejar…». Avisar al Project Manager en verde; se une después del 265. Base revisa solo las cuatro correcciones y «Dejar…». La protección de Acceso no se enciende sin él.
+  2. **PR 261:** cuando Base mande el commit con las correcciones, comprobar solo eso.
+  3. **Alergias de Piso:** revisar cuando Piso abra su PR, con la protección apagada y encendida.
+  4. **PR de mensajes** (2026-12-26-40, `acceso-mensajes`, construido): se abre al unirse el 262.
+  5. **PR de la hora propia** (`acceso-mensajes-y-fase-2`, provisionales 1500–1503, construido sobre `base/f2-zona`, PR 259): se une después del 259 y del 262. Al abrirlo: traer `develop`, renumerar y regenerar `bd.ts`. Sus migraciones van antes que la app: sin la 1502, `/registro` falla a quien ya tiene solicitud. La 1503 repone una nota que la 1484 de Base borra al recrear `fn_estado_sesion`: avisarle. Faltó probar pantallas en Tijuana y `bd-reloj.sh`.
+  6. **Quitar la escritura directa** en `personal`, `medicos_base`, `residentes` y `asignaciones_semanales` (`acceso-sin-escritura-directa`, construida, sin PR): se une cuando el 262 lleve un tiempo publicado; su número lo da el Project Manager.
+- **Cómo funciona «Dejar…» en la tarjeta de choque** (PR 258 de Base): la X o Escape conservan lo escrito; «Dejar…» quita solo el dato que chocó y cierra la pregunta; la pregunta sigue abierta detrás de la tarjeta. Prueba: `e2e/choque-dejar-y-conservar.spec.ts`. Con la protección apagada la tarjeta no sale.
+- **Decidido al construir** (por la sesión, no por Ángel):
+  - En el rol y la rotación, lo que otro agregó se suma y solo choca el orden. Al autorizar varias solicitudes se hacen las que siguen como se vieron, se dice cuántas, y solo choca si no queda ninguna.
+  - Con la protección apagada se ve distinto: la bandeja dice si una solicitud no se resolvió, «Deshacer» en el rol enseña el orden que quedó, deshacer el tipo de hospital regresa la espera de cama, y quitar todas las marcas de prequirúrgicos ya se guarda.
+  - Si los datos del primer arranque se rechazan, el texto es el de siempre, sin decir la causa; si falló el sistema, solo «Vuelve a intentarlo».
+- **Decidido por el Project Manager, 26-dic:** logo y foto (`fn_registrar_logo`, `fn_quitar_logo`, `fn_quitar_foto`) se quedan como están si dos personas los cambian a la vez; dos suplencias de la misma persona pueden encimarse a sabiendas; `fn_guardar_apariencia` es de Base; la lista de mensajes se aprobó menos el «Demasiados intentos. Entra con tu teléfono.» del PIN del jefe, que toca un freno en pausa. Quedan en la lista congelada `fn_actualizar_envio` (Base), `fn_turno_jefe` y las de PIN, en pausa desde el 11-dic.
+- **Trampas:**
+  - `revisar_guardado` va sola en su paso: dentro de un `and` el planificador puede quitarla. «Admin» de la fase 6 tendrá que ponerse también en `app.solicitud_como_esta`.
+  - Si cambian los argumentos de una acción del servidor, cambia su nombre, para que la versión anterior pida recargar. Tras agregar funciones, regenerar `src/tipos/bd.ts` (`npm run tipos:bd`, necesita Docker).
+  - `develop` une en un solo commit: al traerlo a una rama que nació de otra ya unida salen choques falsos. Se junta con `git merge-tree --merge-base=<commit del PR unido>`.
+  - No se tocan `datos/jefatura/configuracion.ts`, `useCambios`, `Pregunta`, la salida del jefe ni la limpieza de la pestaña (de Base).
+  - En este contenedor: `service postgresql start`; Docker se puede encender y no se apaga (lo usan otros ayudantes); falta WebKit.
+- **Dudas para el Project Manager, en el reporte de la fase 1:** (a) si dos inician las guardias por primera vez con distinto número, «Poner las mías» desactiva las que sobran, sin borrar nada: ¿está bien?; (b) deshacer «Desactivar» regresa la guardia al final de la rotación, como hoy; (c) en proveedor, si chocan nombre y empresa salen dos tarjetas seguidas. **En el reporte del PR de mensajes:** `/instalar` y `/recuperar-jefe` siguen diciendo «no está disponible» si falla su lectura previa; la recuperación por correo dice «enviado» si falla su freno; `contextoAcceso` no distingue la caída del servicio de cuentas (lo comparte con Quirófano).
+- **Preguntas abiertas, se espera a Ángel** (las lleva el Project Manager; ninguna urge): (1) ¿el no autorizado sigue a la vista 30 días en la bandeja?; (2) ¿el jefe que también modera ve en su bandeja las solicitudes de otros servicios, o solo en la colegiada, como hoy?; (3) ¿el registro de la colegiada pide el cargo? Hoy no. Hay además puntos reservados que lleva el Project Manager; no se escriben aquí.
+- **Decisiones que no están escritas en otro lado:** «Sí, lo del catálogo de procedimientos lo decidí yo» (17-dic: la colegiada puede leerlo); «Si está bien» (17-dic: «Mi acceso» en una sola fila). Las demás, en `docs/especificacion/origen/acceso.md` y en `docs/mando/DECISIONES.md`.
+- **Cómo se trabaja** (Ángel, 26-dic): una sola sesión hasta terminar la aplicación; lo pesado lo hacen ayudantes que regresan 15 renglones o menos; lo decidido se anota al momento aquí. Al Project Manager se le escribe solo al terminar en verde, al detenerse o si hace falta una decisión.
