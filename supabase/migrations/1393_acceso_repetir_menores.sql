@@ -2,7 +2,7 @@
 --
 --  · Una lista que se dejó vacía (días, rol, instituciones, prequirúrgicos): si al guardarla se quedó lo que otra persona
 --    había sumado, eso no es un choque al repetir. Lo es si después aparece algo más.
---  · Días: si alguno de los que mandó ya no está, choca, aunque ya estuviera antes de que ella guardara.
+--  · Días: si alguno de los que mandó y quedaron ya no está, choca, aunque ya estuviera antes de que ella guardara.
 --  · Guardias, primera vez: si lo que cambió es el nombre de una, «quién» es quien se lo cambió. Si además cambió la
 --    rotación, se enseñan los dos cambios, cada uno con su persona.
 --  · Suplencia: si a la persona ya la dieron de baja, se dice.
@@ -58,7 +58,9 @@ begin
                     order by a.dia_semana);
   if v_previo is not null then
     -- Cada día es un renglón: «quién» es quien movió el último.
-    if not (v_dias <@ v_antes and app.lista_como_quedo(v_visto, v_antes::text[], v_dias::text[],
+    -- De lo que mandó cuenta lo que sí quedó: un día que otra persona ya había quitado no se perdió después.
+    if not (array(select d from unnest(v_dias) d where v_previo -> 'quedaron' @> to_jsonb(d)) <@ v_antes
+         and app.lista_como_quedo(v_visto, v_antes::text[], v_dias::text[],
          array(select jsonb_array_elements_text(v_previo -> 'quedaron')))) then
       select c.registro_id into v_registro
         from auditoria.cambios c

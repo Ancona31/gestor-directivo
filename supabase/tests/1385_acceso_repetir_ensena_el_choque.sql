@@ -229,6 +229,15 @@ insert into casos (caso, quien, antes, suma, suyo, otra, cambia, choca, dato, ah
  $$select app.fn_configurar_formatos(pg_temp.marcados(2))$$,
  $$select app.fn_configurar_formatos(pg_temp.marcados(0), pg_temp.marcados(1), :c)$$,
  'beto', $$select app.fn_configurar_formatos(pg_temp.marcados(2))$$, 'dato_cambio', 'prequirurgicos', (pg_temp.marcados(2) -> 'prequirurgicos')::text),
+-- Mandó uno que otra persona ya había quitado: al repetir no choca con ella misma (1393). Si después quitan otro, sí.
+('días, mandó uno que ya habían quitado', 'ana', $$select app.fn_guardar_dias(pg_temp.k('caro'), 'quirofano', '{1,2}')$$,
+ $$select app.fn_guardar_dias(pg_temp.k('caro'), 'quirofano', '{2}')$$,
+ $$select app.fn_guardar_dias(pg_temp.k('caro'), 'quirofano', '{1,2,3}', '{"dias": [1, 2]}', :c)$$,
+ 'beto', $$select app.fn_guardar_dias(pg_temp.k('caro'), 'consulta', '{4}')$$, null, null, null),
+('días, mandó uno que ya habían quitado y le quitan otro', 'ana', $$select app.fn_guardar_dias(pg_temp.k('caro'), 'quirofano', '{1,2}')$$,
+ $$select app.fn_guardar_dias(pg_temp.k('caro'), 'quirofano', '{2}')$$,
+ $$select app.fn_guardar_dias(pg_temp.k('caro'), 'quirofano', '{1,2,3}', '{"dias": [1, 2]}', :c)$$,
+ 'beto', $$select app.fn_guardar_dias(pg_temp.k('caro'), 'quirofano', '{2}')$$, 'conflicto_version', null, null),
 -- De los días que mandó, uno que ya estaba y otra persona quitó: choca (1393).
 ('días, le quitan uno que ya estaba', 'ana', $$select app.fn_guardar_dias(pg_temp.k('caro'), 'quirofano', '{1,2}')$$, null,
  $$select app.fn_guardar_dias(pg_temp.k('caro'), 'quirofano', '{1}', '{"dias": [1, 2]}', :c)$$,
