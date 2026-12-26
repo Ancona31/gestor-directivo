@@ -11,6 +11,7 @@ import {
 } from "@playwright/test";
 import { oirAvisos } from "./apoyo/avisos-del-canal";
 import { nssFicticio } from "./apoyo/censo";
+import { esAccion } from "./apoyo/red";
 import { esperarHidratacion } from "./apoyo/reposo";
 import {
   crearEnlacePersona,
@@ -378,4 +379,51 @@ test("la misma persona en dos equipos: lo que guarda en uno le aparece en el otr
   expect(await sinRecargar(dos)).toBe(true);
   await ctx1.close();
   await ctx2.close();
+});
+
+test("dos guardados seguidos con lo de otra persona en medio: llegan en el orden en que se tocaron", async ({
+  browser,
+}) => {
+  const e = await escenario();
+  const [, b] = e.pacientes;
+  const ctx = await contexto(browser, false);
+  const page = await entrarPersona(ctx, e.j, e.j.residente);
+  const avisos = oirAvisos(page);
+  // Con la dirección completa el pase no la cambia al abrir: el en vivo relee yendo a la misma.
+  await page.goto(`/hoy/pase?paciente=${b.estanciaId}&filtro=todos`);
+  await expect(tarjetaActual(page)).toHaveAttribute("data-tarjeta-pase", b.estanciaId);
+  await esperarHidratacion(page.locator("[data-visto]:visible"));
+  await page.waitForTimeout(3_000); // el canal ya escucha
+
+  // El primer guardado tarda 4 s en llegar a la base.
+  let salio = () => {};
+  const primero = new Promise<void>((r) => (salio = r));
+  await page.route("**/*", async (ruta) => {
+    const r = ruta.request();
+    if (esAccion(r) && r.postData()?.includes(e.curacion)) {
+      salio();
+      await new Promise((ok) => setTimeout(ok, 4_000));
+    }
+    await ruta.fallback();
+  });
+  await tocar(renglon(page, "Curación"), false);
+  await primero;
+  const otro = await dispositivoDe(e.j.servicioId, e.otro);
+  const { error } = await otro.schema("app").rpc("fn_crear_pendiente", {
+    p_estancia: b.estanciaId,
+    p_tipo: "otro",
+    p_descripcion: "Lo de otra persona",
+  } as never);
+  expect(error).toBeNull();
+  await expect.poll(() => avisos.length, EN_VIVO).toBeGreaterThan(0);
+  await page.waitForTimeout(1_000); // la ráfaga ya se aplicó
+  await tocar(renglon(page, "Hablar con el familiar"), false);
+  const enLaBase = () =>
+    psql(`select string_agg(id::text, ',' order by cerrado_en) from public.pendientes
+           where id in ('${e.curacion}', '${e.familiar}') and cerrado_en is not null`);
+  await expect.poll(enLaBase, { timeout: 20_000 }).toContain(",");
+  expect(enLaBase()).toBe(`${e.curacion},${e.familiar}`);
+  // Y lo de la otra persona llega en cuanto se guarda lo propio.
+  await expect(tarjetaActual(page)).toContainText("Lo de otra persona", { timeout: 15_000 });
+  await ctx.close();
 });

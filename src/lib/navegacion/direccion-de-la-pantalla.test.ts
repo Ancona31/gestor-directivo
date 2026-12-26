@@ -1,5 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { anotarNavegacion, mismaDireccion } from "./direccion-de-la-pantalla";
+import { ocupar } from "./momento-seguro";
+import {
+  anotarNavegacion,
+  anotarLlegada,
+  mismaDireccion,
+  releer,
+} from "./direccion-de-la-pantalla";
 
 describe("la dirección con que se armó la pantalla", () => {
   const estarEn = (ruta: string) =>
@@ -41,5 +47,75 @@ describe("la dirección con que se armó la pantalla", () => {
   it("con «atrás» no se sabe", () => {
     anotarNavegacion("/hoy", "traverse");
     expect(mismaDireccion()).toBe(false);
+  });
+
+  it("al llegar con «atrás» a una que se armó así, sí; si la pantalla la cambió, no", () => {
+    anotarNavegacion("/personas?de=1", "push");
+    estarEn("/personas?de=1");
+    expect(anotarLlegada()).toBe(false);
+    estarEn("/personas?de=2"); // sin navegar
+    expect(anotarLlegada()).toBe(false);
+    for (const [ruta, tal] of [
+      ["/personas?de=1", true],
+      ["/personas?de=2", false],
+      ["/nunca-vista", false],
+    ] as const) {
+      estarEn(ruta);
+      anotarNavegacion(ruta, "traverse");
+      expect(mismaDireccion()).toBe(false);
+      expect(anotarLlegada()).toBe(true);
+      expect(mismaDireccion()).toBe(tal);
+    }
+  });
+
+  it("el regreso se contesta una vez, y otra navegación lo olvida", () => {
+    anotarNavegacion("/hoy", "traverse");
+    expect([anotarLlegada(), anotarLlegada()]).toEqual([true, false]);
+    anotarNavegacion("/hoy", "traverse");
+    anotarNavegacion("/censo", "push");
+    expect(anotarLlegada()).toBe(false);
+  });
+
+  describe("con un toque en camino", () => {
+    const router = { refresh: vi.fn(), replace: vi.fn() };
+    beforeEach(() => {
+      vi.useFakeTimers();
+      vi.clearAllMocks();
+      vi.stubGlobal("document", { querySelectorAll: () => [], activeElement: null });
+      anotarLlegada();
+      anotarNavegacion("/censo", "push");
+      expect(releer(router)).toBe(false);
+    });
+    afterEach(() => vi.useRealTimers());
+    const pedidas = () => [router.refresh.mock.calls.length, router.replace.mock.calls.length];
+
+    it("no se pide nada y se relee al llegar", () => {
+      expect(pedidas()).toEqual([0, 0]);
+      estarEn("/censo");
+      expect(anotarLlegada()).toBe(true);
+      vi.advanceTimersByTime(60_000);
+      expect(pedidas()).toEqual([0, 0]);
+    });
+
+    it("si nunca llega, se relee donde se quedó", () => {
+      vi.advanceTimersByTime(60_000);
+      expect(pedidas()).toEqual([1, 0]);
+      expect(releer(router)).toBe(true);
+      expect(pedidas()).toEqual([2, 0]);
+    });
+  });
+
+  it("con un envío en curso relee haciendo fila, sin navegar", () => {
+    vi.stubGlobal("document", { querySelectorAll: () => [], activeElement: null });
+    const router = { refresh: vi.fn(), replace: vi.fn() };
+    releer(router);
+    expect(router.replace).toHaveBeenCalledTimes(1);
+    const soltar = ocupar("envio");
+    releer(router);
+    expect(router.replace).toHaveBeenCalledTimes(1);
+    expect(router.refresh).toHaveBeenCalledTimes(1);
+    soltar();
+    releer(router);
+    expect(router.replace).toHaveBeenCalledTimes(2);
   });
 });

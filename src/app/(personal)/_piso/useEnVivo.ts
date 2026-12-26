@@ -38,7 +38,7 @@ import {
   type TransporteEnVivo,
 } from "@/lib/en-vivo/conexion";
 import { subirVersiones, VERSIONES_INICIALES, type VersionesEnVivo } from "@/lib/en-vivo/aplicador";
-import { mismaDireccion } from "@/lib/navegacion/direccion-de-la-pantalla";
+import { releer } from "@/lib/navegacion/direccion-de-la-pantalla";
 import { pedirRevisarSesion } from "@/lib/navegacion/sesion-cerrada";
 import { crearPuestaAlDia, type Comparacion } from "@/lib/en-vivo/al-dia";
 import { crearFiltroQuirofano, seguirIds } from "@/lib/en-vivo/filtro-quirofano";
@@ -70,17 +70,9 @@ export function transporteDeSiempre(): TransporteEnVivo {
     : transporteSupabase(canalEnVivoAccion);
 }
 
-/**
- * Relee la página sin detener a quien ya va a otra. `router.refresh` vuelve a pedir también los marcos
- * comunes (`layout.tsx`, sin datos): tocar otro módulo mientras tanto no respondía hasta que contestara
- * esa lectura. Ir a la misma dirección relee solo la página, pero únicamente si la pantalla se armó con
- * ella: con un toque en camino lo cancelaría, y si la pantalla cambió la consulta por su cuenta, Next
- * podría dar por buena la lectura de antes. En esos casos, `refresh`.
- */
-function releer(router: ReturnType<typeof useRouter>) {
-  if (mismaDireccion()) router.replace(window.location.href, { scroll: false });
-  else router.refresh();
-}
+/** Pantallas a la vista que se ponen al día solas (al ocultarse, sus efectos se quitan). */
+let enVivoALaVista = 0;
+export const hayEnVivo = () => enVivoALaVista > 0;
 
 /** «cuidadoso»: espera el momento seguro. «directo»: aplica aunque haya una hoja abierta. */
 export type ModoEnVivo = "cuidadoso" | "directo";
@@ -159,6 +151,11 @@ export function useEnVivo({
     if (!llegando) alDiaRef.current?.revisar();
   }, [llegando]);
 
+  useEffect(() => {
+    enVivoALaVista += 1;
+    return () => void (enVivoALaVista -= 1);
+  }, []);
+
   // Canal y huella → una lectura fresca cuando haga falta y sea buen momento.
   useEffect(() => {
     const toques = vigilarToques();
@@ -174,8 +171,9 @@ export function useEnVivo({
       },
       aplicar: (lote) => {
         pidio.current = true;
-        vieneRefrescoAjeno();
-        iniciar(() => releer(router));
+        iniciar(() => {
+          if (releer(router)) vieneRefrescoAjeno();
+        });
         setVersiones((v) => ({ versiones: subirVersiones(v.versiones, lote), leidoCon: null }));
       },
       // Lo propio ya está leído, salvo lo que la ficha lee aparte y aún no lo traiga.
