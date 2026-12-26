@@ -404,7 +404,7 @@ for (const tamano of [
       }
       // La píldora RT sale en rojo (más de 100 días).
       if (tamano.telefono)
-        await expect(lista.locator('[data-incapacidad="RT"]')).toHaveAttribute(
+        await expect(lista.locator('[data-grupo] [data-incapacidad="RT"]')).toHaveAttribute(
           "data-tono",
           "prolongada",
         );

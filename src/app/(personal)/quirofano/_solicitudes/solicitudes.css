@@ -1404,3 +1404,9 @@
     display: none;
   }
 }
+/* Al desplazar, el título no cabe entre «Mi servicio», los filtros y «Nueva»: no se deja en «Mis s…». */
+@media (max-width: 460px) {
+  [data-mis-solicitudes] .titulo-barra {
+    visibility: hidden;
+  }
+}

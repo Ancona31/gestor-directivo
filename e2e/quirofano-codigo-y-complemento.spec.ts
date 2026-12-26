@@ -488,7 +488,7 @@ test.describe("Mis solicitudes (1280)", () => {
       /^(CIE-9 )?81\.08\s*Artrodesis L4-L5 con TLIF$/,
     );
     await foto(page, "07-mis-solicitudes-detalle-con-complemento");
-    await sinColisiones(page, "mis solicitudes · detalle con complemento");
+    await sinColisiones(page, "mis solicitudes · detalle con complemento", "[data-detalle]");
     await cerrar();
 
     // ── Sin complemento (elegido de la lista del servicio): el nombre OFICIAL, nunca el de la lista ─
@@ -506,10 +506,10 @@ test.describe("Mis solicitudes (1280)", () => {
     );
     await expect(detalle).not.toContainText(propio);
     await foto(page, "08-mis-solicitudes-detalle-sin-complemento");
-    await sinColisiones(page, "mis solicitudes · detalle sin complemento");
+    await sinColisiones(page, "mis solicitudes · detalle sin complemento", "[data-detalle]");
     await cerrar();
     await foto(page, "09-mis-solicitudes");
-    await sinColisiones(page, "mis solicitudes · lista");
+    await sinColisiones(page, "mis solicitudes · lista", "[data-concentrado]");
   });
 });
 
