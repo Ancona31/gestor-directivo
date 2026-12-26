@@ -22,6 +22,7 @@ import {
   type Salida,
   type SesionJefe,
 } from "./comun";
+import { malPorChoque, type ConLoVisto, type SalidaConChoque } from "./choque";
 
 /**
  * Casos de uso de la plantilla y del rol: altas, ficha, bajas lógicas, días de la semana,
@@ -337,18 +338,26 @@ export async function anularAusencia(s: SesionJefe, id: string): Promise<Salida>
   return bien(undefined);
 }
 
-/** Fija el orden completo del rol. Devuelve el orden anterior (deshacer). */
+/**
+ * Fija el orden completo del rol (1424). Los que otra persona agregó mientras se veía siguen en el
+ * rol; si las dos movieron el orden, choca. Devuelve el orden anterior (deshacer).
+ */
 export async function ordenarRol(
   s: SesionJefe,
   orden: string[],
-  anterior: string[],
-): Promise<Salida<{ anterior: string[] }>> {
-  const { error } = await s.cliente.schema("app").rpc("fn_ordenar_rol", { orden });
+  { visto, clave }: ConLoVisto<{ orden: string[] }>,
+): Promise<SalidaConChoque<{ anterior: string[] }>> {
+  const { error } = await s.cliente
+    .schema("app")
+    .rpc("fn_ordenar_rol", { orden, p_visto: visto, p_clave: clave });
   if (error)
-    return malRefrescando(
-      codigoDeSqlstate(error.code) === "dato_invalido"
-        ? "El rol cambió mientras lo editabas. Se recargó: vuelve a intentarlo."
-        : mensajeDeBase(error),
+    return (
+      malPorChoque(error) ??
+      malRefrescando(
+        codigoDeSqlstate(error.code) === "dato_invalido"
+          ? "El rol cambió mientras lo editabas. Se recargó: vuelve a intentarlo."
+          : mensajeDeBase(error),
+      )
     );
-  return bien({ anterior });
+  return bien({ anterior: visto.orden });
 }

@@ -18,17 +18,19 @@ import {
   fechaCorta,
   iniciales,
   moverEnRol,
+  ordenConLoDeOtros,
   quitarDelRol,
 } from "@/lib/dominio/plantilla";
+import { congelar, vistoTrasChoque, type Visto } from "@/lib/dominio/guardado";
 import { ordenarRol } from "../acciones";
 import type { LugarRol } from "../datos";
-import { useCambios } from "../_componentes/useCambios";
+import { useGuardadoConVisto } from "../_componentes/useGuardadoConVisto";
 
 /**
  * Rol de médico tratante (reglas confirmadas del 28-nov-2026): un solo rol para el servicio; los
  * ingresos se reparten en orden entre los médicos de base activos del rol; el ausente se salta
  * mientras dure su ausencia y al volver retoma su lugar. Cada movimiento se guarda al instante y
- * se puede deshacer.
+ * se puede deshacer. Si otra persona movió el orden mientras tanto, se enseñan los dos (1424).
  */
 export function Rol({
   lugares,
@@ -45,21 +47,43 @@ export function Rol({
   const [optimista, setOptimista] = useState<{ base: string; orden: string[] } | null>(null);
   const llave = servidor.join(",");
   const orden = optimista && optimista.base === llave ? optimista.orden : servidor;
-  const { guardar, ocupado, avisos } = useCambios();
   const anio = Number(hoy.slice(0, 4));
   const porId = new Map(lugares.map((l) => [l.id, l]));
+  const { guardar, deshacer, ocupado, avisos, tarjeta } = useGuardadoConVisto((_dato, ids) =>
+    (ids as string[]).map((id) => porId.get(id)?.nombre ?? "?").join(" → "),
+  );
   const enRol = orden.map((id) => porId.get(id)).filter((l): l is LugarRol => Boolean(l));
   const fuera = lugares.filter((l) => !orden.includes(l.id));
   const sigue = lugares.find((l) => l.siguiente);
 
-  function aplicar(nuevo: string[], mensaje: string) {
-    const anterior = orden;
+  // Se guarda en el mismo toque: lo visto es el orden que está pintado.
+  const aplicar = (nuevo: string[], mensaje: string) => poner(nuevo, congelar({ orden }), mensaje);
+
+  function poner(nuevo: string[], visto: Visto<{ orden: string[] }>, mensaje: string) {
     setOptimista({ base: llave, orden: nuevo });
-    guardar(
-      () => ordenarRol(nuevo, anterior),
-      (r) => ({ mensaje, deshacer: () => ordenarRol(r.anterior, nuevo) }),
-      (ok) => !ok && setOptimista(null),
-    );
+    guardar({
+      envio: { nuevo, visto },
+      accion: (clave) => ordenarRol(nuevo, { visto, clave }),
+      alChocar: (choque) => {
+        const otro = vistoTrasChoque(visto, choque);
+        const mio = ordenConLoDeOtros(visto.orden, otro.orden, nuevo);
+        return {
+          titulo: "El rol ya cambió",
+          tuyo: mio,
+          textoDejar: "Dejar el de ahora",
+          textoPoner: "Poner el mío",
+          poner: () => poner(mio, otro, mensaje),
+        };
+      },
+      alGuardar: (r) => ({
+        mensaje,
+        deshacer: deshacer((clave) => {
+          setOptimista(null);
+          return ordenarRol(r.anterior, { visto: congelar({ orden: nuevo }), clave });
+        }, nuevo),
+      }),
+      alTerminar: (ok) => !ok && setOptimista(null),
+    });
   }
 
   return (
@@ -217,6 +241,7 @@ export function Rol({
           />
         </Lista>
       </div>
+      {tarjeta}
     </Pantalla>
   );
 }

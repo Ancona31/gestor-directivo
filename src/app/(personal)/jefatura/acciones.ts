@@ -7,12 +7,14 @@ import * as casos from "@/lib/datos/jefatura/operaciones";
 import type {
   CambioConfig,
   CampoPersona,
+  ConLoVisto,
   DatosAltaBase,
   DatosAltaResidente,
   DatosAusencia,
   MotivoTurno,
   Resultado,
-  Salida,
+  ResultadoConChoque,
+  RotacionVista,
 } from "@/lib/datos/jefatura/operaciones";
 import { clienteServidor } from "@/lib/datos/servidor";
 import { crearEnlaceDePersona, urlDelEnlace } from "@/lib/servidor/enlaces";
@@ -50,7 +52,7 @@ function mal(error: string): Resultado<never> {
 }
 
 /** Refresca si el caso de uso lo pide y entrega el resultado tal cual. */
-function entregar<T>(r: Salida<T>): Resultado<T> {
+function entregar<R>(r: { resultado: R; refrescar: boolean }): R {
   if (r.refrescar) refresh();
   return r.resultado;
 }
@@ -154,11 +156,11 @@ export async function anularAusencia(id: string): Promise<Resultado> {
 
 export async function ordenarRol(
   orden: string[],
-  anterior: string[],
-): Promise<Resultado<{ anterior: string[] }>> {
+  lo: ConLoVisto<{ orden: string[] }>,
+): Promise<ResultadoConChoque<{ anterior: string[] }>> {
   const s = await jefe();
   if ("ok" in s) return s;
-  return entregar(await casos.ordenarRol(s, orden, anterior));
+  return entregar(await casos.ordenarRol(s, orden, lo));
 }
 
 // ── Configuración del servicio ───────────────────────────────────────────────
@@ -197,43 +199,61 @@ export async function cambiarRotacion(
 
 // ── Guardias (0172–0174) ─────────────────────────────────────────────────────
 
-export async function iniciarGuardias(cuantas: number): Promise<Resultado<{ ids: string[] }>> {
+export async function iniciarGuardias(
+  cuantas: number,
+  lo: ConLoVisto<{ guardias: string[] }>,
+): Promise<ResultadoConChoque<{ ids: string[] }>> {
   const s = await jefe();
   if ("ok" in s) return s;
-  return entregar(await casos.iniciarGuardias(s, cuantas));
+  return entregar(await casos.iniciarGuardias(s, cuantas, lo));
 }
 
-export async function crearGuardia(nombre: string): Promise<Resultado<{ id: string }>> {
+export async function crearGuardia(
+  nombre: string,
+  clave: string,
+): Promise<ResultadoConChoque<{ id: string }>> {
   const s = await jefe();
   if ("ok" in s) return s;
-  return entregar(await casos.crearGuardia(s, nombre));
+  return entregar(await casos.crearGuardia(s, nombre, clave));
 }
 
-export async function renombrarGuardia(id: string, nombre: string): Promise<Resultado> {
+export async function renombrarGuardia(
+  id: string,
+  nombre: string,
+  lo: ConLoVisto<{ nombre: string }>,
+): Promise<ResultadoConChoque> {
   const s = await jefe();
   if ("ok" in s) return s;
-  return entregar(await casos.renombrarGuardia(s, id, nombre));
+  return entregar(await casos.renombrarGuardia(s, id, nombre, lo));
 }
 
-export async function activarGuardia(id: string, activa: boolean): Promise<Resultado> {
+export async function activarGuardia(
+  id: string,
+  activa: boolean,
+  lo: ConLoVisto<{ activa: boolean }>,
+): Promise<ResultadoConChoque> {
   const s = await jefe();
   if ("ok" in s) return s;
-  return entregar(await casos.activarGuardia(s, id, activa));
+  return entregar(await casos.activarGuardia(s, id, activa, lo));
 }
 
 export async function fijarRotacion(
   desde: string,
   orden: string[],
-): Promise<Resultado<{ id: string }>> {
+  lo: ConLoVisto<{ rotacion: RotacionVista | null }>,
+): Promise<ResultadoConChoque<{ id: string }>> {
   const s = await jefe();
   if ("ok" in s) return s;
-  return entregar(await casos.fijarRotacion(s, desde, orden));
+  return entregar(await casos.fijarRotacion(s, desde, orden, lo));
 }
 
-export async function ordenarRotacion(orden: string[]): Promise<Resultado> {
+export async function ordenarRotacion(
+  orden: string[],
+  lo: ConLoVisto<{ orden: string[] }>,
+): Promise<ResultadoConChoque> {
   const s = await jefe();
   if ("ok" in s) return s;
-  return entregar(await casos.ordenarRotacion(s, orden));
+  return entregar(await casos.ordenarRotacion(s, orden, lo));
 }
 
 export async function asignarGuardia(
