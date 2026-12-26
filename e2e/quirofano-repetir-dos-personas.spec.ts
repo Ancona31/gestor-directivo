@@ -1,5 +1,5 @@
 import { mkdirSync } from "node:fs";
-import { expect, test, type Page, type Route } from "@playwright/test";
+import { expect as esperar, test, type Page, type Route } from "@playwright/test";
 import { colaAMano } from "./apoyo/cola-a-mano";
 import { cerrarTarjeta, entrarDosPersonas, sinEnVivo, tarjetaDeChoque } from "./apoyo/dos-personas";
 import { chip, uuid, type Escenario } from "./apoyo/mi-servicio-bloques";
@@ -14,6 +14,9 @@ import { haySupabase, motivoSinSupabase, psql } from "./apoyo/supabase";
 test.skip(!haySupabase, motivoSinSupabase);
 test.setTimeout(240_000);
 test.use({ actionTimeout: 15_000 });
+
+/** Cada guardado va a la base y vuelve: con la máquina cargada, 5 s no alcanzan. */
+const expect = esperar.configure({ timeout: 15_000 });
 
 const SE_CORTO = "Se cortó la conexión. Revisa si ya quedó antes de repetirlo.";
 const deRosa = (e: Escenario, que: string) =>
