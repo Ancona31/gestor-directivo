@@ -69,7 +69,7 @@ export async function puedoProgramarAccion(): Promise<boolean | null> {
  */
 export async function completarCodigoAccion(
   cirugiaId: string,
-  d: { operacion?: casos.CodigoCapturado | null; diagnostico?: casos.CodigoCapturado | null },
+  d: Parameters<typeof casos.completarCodigo>[2],
 ): Promise<Resultado<{ cambio: boolean }>> {
   return conSesion((cliente) => casos.completarCodigo(cliente, cirugiaId, d));
 }

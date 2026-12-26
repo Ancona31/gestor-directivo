@@ -12,6 +12,10 @@
  */
 import { esTipoSangre } from "@/lib/dominio/quirofano/sangre";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
+import type { Choque, Visto } from "@/lib/dominio/guardado";
+import { vistoValido, type DatosFicha } from "@/lib/dominio/quirofano/mi-servicio/datos-ficha";
+import { ordenVistoValido, type OrdenVisto } from "@/lib/dominio/quirofano/mi-servicio/cola";
+import type { Json } from "@/tipos/bd";
 import type { Turno } from "@/lib/dominio/quirofano/mesa/tipos";
 import type { CodigoMs, LugarMs, ResultadoMs } from "@/lib/dominio/quirofano/mi-servicio/tipos";
 import {
@@ -43,11 +47,14 @@ const POR_PISTA: Partial<Record<string, CodigoMs>> = {
   diagnostico: "diagnostico",
 };
 
-export function falloMs(error: { code?: string; message?: string; hint?: string } | null): {
+export function falloMs(
+  error: { code?: string; message?: string; hint?: string; details?: string } | null,
+): {
   ok: false;
   mensaje: string;
   codigo: CodigoMs | null;
   pista: string | null;
+  choque?: Choque;
 } {
   const f = fallo(error);
   const propio = f.pista ? POR_PISTA[f.pista] : undefined;
@@ -285,7 +292,10 @@ export async function cambiarDuracion(
   return { ok: true, avisos: avisosDe(data), ...colocada(data) };
 }
 
-/** Cirujano, sangre y notas de una programada (todo el juego: lo vacío se quita). */
+/**
+ * Cirujano, sangre y notas de una programada. Van los tres (lo vacío se quita) y, en `visto`, cómo estaban al abrir
+ * los que la persona tocó: con el módulo protegido solo se guardan esos, y si otra ya cambió uno, `choque` lo dice.
+ */
 export async function guardarDatos(
   cliente: ClienteSupabase,
   d: {
@@ -294,11 +304,15 @@ export async function guardarDatos(
     cirujanoId: string | null;
     sangre: { paquetes: number; tipo: string } | null;
     notas: string;
+    visto?: Visto<Partial<DatosFicha>>;
+    clave?: string;
   },
 ): Promise<ResultadoMs<ColocadaMs>> {
   if (
     !d ||
     !esId(d.programacionId) ||
+    (d.visto !== undefined && !vistoValido(d.visto)) ||
+    (d.clave !== undefined && !esId(d.clave)) ||
     (d.cirujanoId !== null && !esId(d.cirujanoId)) ||
     (d.sangre !== null &&
       (!enteroEntre(d.sangre?.paquetes, 1, 10) || !esTipoSangre(String(d.sangre?.tipo)))) ||
@@ -311,6 +325,8 @@ export async function guardarDatos(
     p_cirujano: d.cirujanoId ?? undefined,
     p_sangre: d.sangre ? { paquetes: d.sangre.paquetes, tipo: d.sangre.tipo } : undefined,
     p_notas: d.notas,
+    p_visto: d.visto as Json | undefined,
+    p_clave: d.clave,
   });
   if (error) return falloMs(error);
   return { ok: true, avisos: avisosDe(data), ...colocada(data) };
@@ -486,7 +502,13 @@ export async function quitarCierre(
 /** El acomodo a mano de una cola (ids en su orden; vacío = volver al sugerido). */
 export async function ordenarCola(
   cliente: ClienteSupabase,
-  d: { cola: "piso" | "externa"; ids: string[] },
+  d: {
+    cola: "piso" | "externa";
+    ids: string[];
+    /** Cómo se veía al moverla (1363). */
+    visto?: Visto<OrdenVisto>;
+    clave?: string;
+  },
 ): Promise<ResultadoMs> {
   const ids = d?.ids;
   if (
@@ -494,11 +516,16 @@ export async function ordenarCola(
     !Array.isArray(ids) ||
     ids.length > 500 ||
     !ids.every(esId) ||
-    new Set(ids).size !== ids.length
+    new Set(ids).size !== ids.length ||
+    (d.visto !== undefined && !ordenVistoValido(d.visto)) ||
+    (d.clave !== undefined && !esId(d.clave))
   )
     return DATOS;
-  const { error } = await cliente
-    .schema("app")
-    .rpc("fn_ordenar_cola", { p_cola: d.cola, p_ids: ids });
+  const { error } = await cliente.schema("app").rpc("fn_ordenar_cola", {
+    p_cola: d.cola,
+    p_ids: ids,
+    p_visto: d.visto as Json | undefined,
+    p_clave: d.clave,
+  });
   return error ? falloMs(error) : { ok: true, avisos: [] };
 }

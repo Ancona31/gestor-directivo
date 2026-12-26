@@ -71,6 +71,7 @@ function Accion({
 export function FichaTelefono({
   cirugia,
   lectura,
+  zona,
   hoy,
   ocupado,
   error,
@@ -79,6 +80,7 @@ export function FichaTelefono({
 }: {
   cirugia: CirugiaMesa | null;
   lectura: LecturaMesa;
+  zona: string | null;
   hoy: string;
   ocupado: boolean;
   error: string | null;
@@ -343,6 +345,7 @@ export function FichaTelefono({
               cirugia={c.ref}
               protocolo={c.protocolo}
               version={c.version}
+              zona={zona}
               compacto
               edicion={
                 lectura.rol === "apoyo" || lectura.rol === "lector"
