@@ -106,3 +106,16 @@ describe("juego", () => {
     });
   });
 });
+
+it("al repetir por mala señal, si otra persona cambió el CIE-9: se elige cuál queda", () => {
+  const mio = { ...b, cie9: ["79.3"] };
+  const otro = choque("cie9", ["80"]);
+  expect(vistoTrasChoqueDeSistema(mio.visto!, otro).cie9).toEqual(["80"]);
+  expect(dejarEnSistema(mio, otro).cie9).toEqual(["80"]);
+  const t = textosDeChoqueDeSistema(otro, mio);
+  expect([t.titulo, t.tuyo, t.escribir("cie9", ["80"])]).toEqual([
+    "El CIE-9 ya cambió",
+    "79.3",
+    "80",
+  ]);
+});

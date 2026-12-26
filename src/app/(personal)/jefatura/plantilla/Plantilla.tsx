@@ -41,15 +41,9 @@ import {
 import {
   anularAusencia,
   anularSuplencia,
-  asignarGuardia,
-  cambiarActivo,
-  cambiarRotacion,
   cerrarDispositivosDe,
   crearEnlacePersona,
   desbloquearPin,
-  editarPersona,
-  guardarDias,
-  nombrarSuplente,
   registrarAusencia,
   revocarEnlacePersona,
   type CampoPersona,
@@ -60,6 +54,7 @@ import type { AusenciaFicha, GuardiaCatalogo, PersonaFicha } from "../datos";
 import { EnlaceNuevo } from "../_componentes/EnlaceNuevo";
 import { Pregunta, type DefinicionPregunta } from "../_componentes/Pregunta";
 import { useCambios } from "../_componentes/useCambios";
+import { useGuardadosDePersona } from "../_componentes/useGuardadosDePersona";
 
 type Filtro = "activos" | "inactivos";
 const ANCHO_INSPECTOR = 384;
@@ -258,8 +253,14 @@ export function Plantilla({
   } | null>(null);
   const [copiado, setCopiado] = useState<string | null>(null);
   const [arribaInspector, setArribaInspector] = useState(68);
-  const { guardar, ocupado, avisos, error } = useCambios();
+  const { guardar, ocupado, avisos, error, limpiar } = useCambios();
   const anio = Number(hoy.slice(0, 4));
+  const protegidos = useGuardadosDePersona({
+    cambios: { guardar, limpiar },
+    guardias,
+    anio,
+    cerrarPregunta: () => setEdicion(null),
+  });
 
   const visibles = useMemo(() => {
     const q = busqueda.trim().toLowerCase();
@@ -335,46 +336,21 @@ export function Plantilla({
             : campo === "telegram_usuario"
               ? { tipo: "texto", valor: p.telegram ?? "", marcador: "@usuario o teléfono" }
               : { tipo: "texto", valor: p.nombre, autocompletar: "off" };
+    const guardarDato = protegidos.dato(p, campo, titulos[campo]);
     setEdicion({
       titulo: titulos[campo],
       definicion,
       vaciable: campo === "telegram_usuario" || (campo === "matricula" && p.tipo !== "medico_base"),
-      guardar: (valor) =>
-        guardar(
-          () =>
-            editarPersona(
-              p.id,
-              // Nombre y Telegram viven en personal; matrícula, turno y grado en su tabla propia.
-              campo === "nombre_completo" || campo === "telegram_usuario"
-                ? p.version
-                : (p.versionPropia ?? 1),
-              campo,
-              valor === null ? null : String(valor),
-            ),
-          (r) => ({
-            mensaje: `${titulos[campo]} de ${p.nombre} guardado.`,
-            deshacer: () => editarPersona(p.id, r.version, campo, r.anterior),
-          }),
-          (ok) => ok && setEdicion(null),
-        ),
+      guardar: (valor) => guardarDato(valor === null ? null : String(valor)),
     });
   }
 
   function editarDias(p: PersonaFicha, actividad: ActividadSemanal) {
+    const guardarDias = protegidos.dias(p, actividad);
     setEdicion({
       titulo: actividad === "quirofano" ? "Días de quirófano" : "Días de consulta",
       definicion: { tipo: "varias", valor: p.dias[actividad].map(String), opciones: OPCIONES_DIAS },
-      guardar: (valor) => {
-        const dias = (Array.isArray(valor) ? valor : []).map(Number);
-        guardar(
-          () => guardarDias(p.id, actividad, dias),
-          (r) => ({
-            mensaje: `Días de ${actividad === "quirofano" ? "quirófano" : "consulta"}: ${listaDias(dias)}.`,
-            deshacer: () => guardarDias(p.id, actividad, r.anteriores),
-          }),
-          (ok) => ok && setEdicion(null),
-        );
-      },
+      guardar: (valor) => guardarDias((Array.isArray(valor) ? valor : []).map(Number)),
     });
   }
 
@@ -390,15 +366,7 @@ export function Plantilla({
   }
 
   function alternarActivo(p: PersonaFicha) {
-    const activo = !p.activo;
-    guardar(
-      () => cambiarActivo(p.id, p.version, activo),
-      (r) => ({
-        mensaje: activo ? `${p.nombre} vuelve a la plantilla.` : `${p.nombre} quedó inactivo.`,
-        deshacer: () => cambiarActivo(p.id, r.version, !activo, r.lugarPrevio),
-      }),
-      () => setConfirmar(null),
-    );
+    protegidos.cambiarA(p, !p.activo, () => setConfirmar(null));
   }
 
   function cerrarDispositivos(p: PersonaFicha) {
@@ -436,19 +404,7 @@ export function Plantilla({
 
   /** Rotación: de planta o rotante; si es rotante, su fecha de fin (opcional). */
   function editarRotacion(p: PersonaFicha) {
-    const guardarRotacion = (rotante: boolean, fin: string | null) =>
-      guardar(
-        () => cambiarRotacion(p.id, rotante, fin),
-        (r) => ({
-          mensaje: !rotante
-            ? `${p.nombre} es de planta.`
-            : fin
-              ? `${p.nombre} rota hasta el ${fechaCorta(fin, anio)}: ese día termina su acceso.`
-              : `${p.nombre} es rotante, sin fecha de fin.`,
-          deshacer: () => cambiarRotacion(p.id, r.rotante, r.fin),
-        }),
-        (ok) => ok && setEdicion(null),
-      );
+    const guardarRotacion = protegidos.rotacion(p);
     setEdicion({
       titulo: "Rotación",
       definicion: {
@@ -474,6 +430,7 @@ export function Plantilla({
 
   /** Cambia la guardia desde hoy (la anterior queda en la historia). */
   function editarGuardia(p: PersonaFicha) {
+    const guardarGuardia = protegidos.guardia(p);
     setEdicion({
       titulo: "Guardia",
       definicion: {
@@ -485,16 +442,7 @@ export function Plantilla({
       },
       guardar: (valor) => {
         if (typeof valor !== "string" || valor === p.guardia?.id) return setEdicion(null);
-        const nueva = guardias.find((g) => g.id === valor);
-        const anterior = p.guardia;
-        guardar(
-          () => asignarGuardia(p.id, valor),
-          () => ({
-            mensaje: `${p.nombre} pasa a la guardia ${nueva?.nombre ?? ""} desde hoy.`,
-            deshacer: anterior?.activa ? () => asignarGuardia(p.id, anterior.id) : undefined,
-          }),
-          (ok) => ok && setEdicion(null),
-        );
+        guardarGuardia(valor);
       },
     });
   }
@@ -507,6 +455,7 @@ export function Plantilla({
   }
 
   function pedirSuplencia(p: PersonaFicha) {
+    const guardarSuplencia = protegidos.suplencia(p);
     setEdicion({
       titulo: "Suplente desde",
       definicion: { tipo: "fecha", valor: hoy, minimo: hoy },
@@ -517,14 +466,7 @@ export function Plantilla({
           definicion: { tipo: "fecha", valor: desde, minimo: desde },
           guardar: (hasta) => {
             if (typeof hasta !== "string") return;
-            guardar(
-              () => nombrarSuplente(p.id, desde, hasta),
-              (r) => ({
-                mensaje: `${p.nombre} es jefe suplente: ${periodo(desde, hasta, anio)}.`,
-                deshacer: () => anularSuplencia(r.id),
-              }),
-              (ok) => ok && setEdicion(null),
-            );
+            guardarSuplencia(desde, hasta);
           },
         });
       },
@@ -1110,6 +1052,7 @@ export function Plantilla({
         guardando={ocupado}
         error={error}
       />
+      {protegidos.tarjeta}
 
       <Alerta
         abierto={confirmar === "baja" && elegida !== null}

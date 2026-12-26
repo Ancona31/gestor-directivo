@@ -46,6 +46,7 @@ import {
   type RenglonBorrador,
 } from "@/lib/material/sistemas";
 import { apartarChoque, textosDeChoqueDeSistema, type ConChoque } from "@/lib/material/guardado";
+import { loQueSeManda } from "@/lib/material/repetir";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { useCambios } from "../../../jefatura/_componentes/useCambios";
 import { TarjetaDeChoque } from "../proveedores/TarjetaDeChoque";
@@ -140,7 +141,7 @@ export function EditorSistema({
   );
   const cambiar = (b: Partial<BorradorSistema>) => alCambiar({ ...borrador, ...b });
 
-  function guardarlo(b = borrador) {
+  function guardarlo(b = borrador, tras: Choque | null = null) {
     if (!sinErrores(errores)) {
       setMostrarErrores(true);
       if (errores.region || errores.para) setMasAbierto(true);
@@ -156,7 +157,10 @@ export function EditorSistema({
     const visto = b.visto ?? null;
     guardar<ConChoque<DetalleSistema>>(
       () =>
-        guardarSistema(b.id, cambio, b.version, { visto, clave: clave({ cambio, visto }) })
+        guardarSistema(b.id, cambio, b.version, {
+          visto,
+          clave: clave(loQueSeManda(cambio, visto, tras)),
+        })
           .catch(siFallaLaAccion(SIN_CONEXION))
           .then((r) => apartarChoque(r)),
       (r) => {
@@ -186,7 +190,7 @@ export function EditorSistema({
     if (!choque || !borrador.visto) return;
     const b = { ...borrador, visto: vistoTrasChoqueDeSistema(borrador.visto, choque) };
     alCambiar(b);
-    guardarlo(b);
+    guardarlo(b, choque);
   }
 
   function activar(activo: boolean) {

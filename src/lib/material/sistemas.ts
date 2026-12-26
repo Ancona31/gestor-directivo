@@ -401,7 +401,7 @@ export type RenglonDeBase =
   | { tipo: "pieza"; clave: string; medida: string | null; opcional: boolean; nota: string | null }
   | { tipo: "juego"; juego_id: string; opcional: boolean; nota: string | null };
 
-/** Lo que se vio de un sistema y de un juego, con los nombres de la base (1345). */
+/** Lo que se vio de un sistema y de un juego, con los nombres de la base (1450). */
 export interface VistoSistema {
   nombre: string;
   region: string;
@@ -729,6 +729,7 @@ export function vistoTrasChoqueDeSistema(
     } else if (dato === "orden") v.renglones = enElOrdenDe(v.renglones, ahora, deBase);
     else if (dato === "nombre" || dato === "region") v[dato] = texto(ahora);
     else if (dato === "para") v.para = textoONulo(ahora);
+    else if (dato === "cie9") v.cie9 = lista(ahora);
   }
   return congelar(v);
 }
@@ -758,6 +759,7 @@ export function dejarEnSistema(b: BorradorSistema, choque: Choque): BorradorSist
         : s.renglones.filter((x) => x.uid !== mio?.uid);
     } else if (dato === "orden") s.renglones = enElOrdenDe(s.renglones, ahora, deBorrador);
     else if (dato === "nombre" || dato === "region" || dato === "para") s[dato] = texto(ahora);
+    else if (dato === "cie9") s.cie9 = lista(ahora);
   }
   return s;
 }

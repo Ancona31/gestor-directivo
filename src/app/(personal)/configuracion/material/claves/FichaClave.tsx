@@ -16,6 +16,7 @@ import {
 import { congelar, vistoTrasChoque, type Choque, type Visto } from "@/lib/dominio/guardado";
 import { agregarOtroNombre, quitarOtroNombre, validarNombreCorto } from "@/lib/material/claves";
 import type { FichaClave as Ficha } from "@/lib/material/lectura";
+import { loQueSeManda } from "@/lib/material/repetir";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { apartarChoque, conDeshacer, type ConChoque } from "@/lib/material/guardado";
 import type { Resultado } from "@/lib/datos/material/comun";
@@ -176,6 +177,7 @@ export function FichaClave({
     mensaje: string,
     alTerminar?: (ok: boolean) => void,
     loVisto?: Visto<VistoClave>,
+    tras: Choque | null = null,
   ) {
     const guardada = vistoDe(estadoGuardado(ficha));
     const delNombre = cambio.nombreCorto !== guardada.nombre_corto;
@@ -185,7 +187,7 @@ export function FichaClave({
       () =>
         guardarClave(ficha.clave, cambio, ficha.version, {
           visto,
-          clave: claveDe({ cambio, visto }),
+          clave: claveDe(loQueSeManda(cambio, visto, tras)),
         })
           .catch(siFallaLaAccion(SIN_CONEXION))
           .then((r) => apartarChoque(r)),
@@ -198,7 +200,8 @@ export function FichaClave({
             visto: { ...visto },
             descripcion: ficha.clave,
             nombreVisto: { nombre_corto: visto.nombre_corto },
-            poner: () => cambiar(cambio, mensaje, alTerminar, vistoTrasChoque(visto, choque)),
+            poner: () =>
+              cambiar(cambio, mensaje, alTerminar, vistoTrasChoque(visto, choque), choque),
           });
           return null;
         }
@@ -299,12 +302,13 @@ export function FichaClave({
     visto: Visto<{ veredicto: Veredicto | null }> = congelar({
       veredicto: veredictoVisto(otra.clave),
     }),
+    tras: Choque | null = null,
   ) {
     guardar<ConChoque<EquivalenciaGuardada>>(
       () =>
         marcarEquivalencia(ficha.clave, otra.clave, veredicto, {
           visto,
-          clave: claveDe({ otra: otra.clave, veredicto, visto }),
+          clave: claveDe(loQueSeManda({ otra: otra.clave, veredicto }, visto, tras)),
         })
           .catch(siFallaLaAccion(SIN_CONEXION))
           .then((r) => apartarChoque(r)),
@@ -317,7 +321,7 @@ export function FichaClave({
             visto: { ...visto },
             titulo: "Alguien ya lo decidió",
             descripcion: `${ficha.nombreCorto} y ${otra.nombreCorto}`,
-            poner: () => equivalencia(otra, veredicto, vistoTrasChoque(visto, choque)),
+            poner: () => equivalencia(otra, veredicto, vistoTrasChoque(visto, choque), choque),
           });
           return null;
         }

@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
+import type { Choque } from "@/lib/dominio/guardado";
 import {
+  avisoAlResolver,
   avisoDeSolicitudes,
   codigoDeInvitacion,
   esDeColegiada,
@@ -8,6 +10,7 @@ import {
   mensajeAlAutorizar,
   mensajeRegistro,
   nombreBuscable,
+  ofreceAutorizar,
   primerNombre,
   problemaSolicitud,
   serviciosPara,
@@ -232,5 +235,54 @@ describe("colegiada (segunda entrega)", () => {
     });
     expect(s.categoria).toBe("colegiada_asistente");
     expect(s.servicioHospital).toBe("CEyE");
+  });
+});
+
+describe("lo que se dice al resolver solicitudes", () => {
+  const p = (accion: "autorizar" | "rechazar", n = 1) => ({
+    accion,
+    ids: Array.from({ length: n }, (_, i) => `s${i}`),
+    nombre: "Mariana Euán Pech",
+  });
+  const ahora = Date.parse("2026-12-26T16:44:00Z");
+  const choque = (estado: string): Choque => ({
+    tipo: "cambio",
+    datos: [
+      {
+        dato: "s0",
+        ahora: estado,
+        por: { nombre: "Ana Luna Ficticia", tipo: "residente", grado: "R3", tu: false },
+        en: "2026-12-26T16:42:00Z",
+      },
+    ],
+  });
+  const mal = (estado: string) => ({ ok: false as const, error: "x", choque: choque(estado) });
+
+  it("si todo quedó como se pidió, nada", () => {
+    expect(avisoAlResolver(p("autorizar"), { ok: true, valor: 1 })).toBeNull();
+    expect(avisoAlResolver(p("autorizar", 8), { ok: true, valor: 8 })).toBeNull();
+  });
+  it("si no se hizo nada, o solo una parte, lo dice", () => {
+    expect(avisoAlResolver(p("rechazar"), { ok: true, valor: 0 })).toBe(
+      "No se guardó: la solicitud de Mariana Euán Pech ya estaba resuelta. Revisa la lista.",
+    );
+    expect(avisoAlResolver(p("autorizar", 8), { ok: true, valor: 6 })).toBe(
+      "Se autorizó a 6 de 8. Las demás ya estaban resueltas: revisa la lista.",
+    );
+    expect(avisoAlResolver(p("autorizar", 8), { ok: true, valor: 0 })).toMatch(/^No se guardó/);
+  });
+  it("no autorizada por otra persona: la tarjeta deja autorizar; de regreso, solo se avisa", () => {
+    expect(ofreceAutorizar(p("autorizar"), choque("rechazada"))).toBe(true);
+    expect(avisoAlResolver(p("autorizar"), mal("rechazada"))).toBeNull();
+    expect(ofreceAutorizar(p("rechazar"), choque("autorizada"))).toBe(false);
+    expect(avisoAlResolver(p("rechazar"), mal("autorizada"), null, ahora)).toMatch(
+      /^No se guardó\. La solicitud de Mariana Euán Pech ya cambió: autorizada \(R3 .+ · hace 2 min\)\.$/,
+    );
+    expect(ofreceAutorizar(p("autorizar"), choque("retirada"))).toBe(false);
+  });
+  it("otro error se dice tal cual", () => {
+    expect(avisoAlResolver(p("autorizar"), { ok: false, error: "Sin permiso" })).toBe(
+      "Sin permiso",
+    );
   });
 });

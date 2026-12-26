@@ -32,6 +32,7 @@ import {
   type JuegoMaterial,
   type RenglonBorrador,
 } from "@/lib/material/sistemas";
+import { loQueSeManda } from "@/lib/material/repetir";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { useCambios } from "../../../jefatura/_componentes/useCambios";
 import { useBusquedaClaves } from "../claves/useBusquedaClaves";
@@ -585,7 +586,7 @@ function PuestasYGuardar({
                     renglones: renglonesParaGuardar(b),
                   },
                   0,
-                  { visto: null, clave: clave(firmaBorrador(b)) },
+                  { visto: null, clave: clave(loQueSeManda(firmaBorrador(b), null)) },
                 ).catch(
                   siFallaLaAccion(() => ({
                     ok: false as const,

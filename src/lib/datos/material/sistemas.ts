@@ -93,7 +93,7 @@ export interface GuardadoDe<T extends object> {
 
 /**
  * Crea (id null) o guarda un sistema. Lo que cada quien agregó, quitó o cambió se aplica a lo de ahora; solo
- * choca el mismo dato o la misma pieza (1345). Devuelve el sistema como quedó.
+ * choca el mismo dato o la misma pieza (1450). Devuelve el sistema como quedó.
  */
 export async function guardarSistema(
   cliente: ClienteSupabase,
