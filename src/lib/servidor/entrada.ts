@@ -216,7 +216,8 @@ export type RespuestaEntradaCodigo =
 /**
  * Tras «Hola» (código de alta) o con el PIN nuevo ya escrito dos veces (código de PIN): gasta el
  * código de esa persona, crea la sesión de este navegador y, con el de PIN, guarda el PIN nuevo en
- * esa misma sesión. Sin PIN nuevo, el proxy lleva a /bienvenida a crearlo.
+ * esa misma sesión. Sin PIN nuevo, el proxy lleva a /bienvenida a crearlo. `pinGuardado` false: entró,
+ * pero el PIN no quedó; el código ya se gastó y la pantalla lo repite con la sesión recién hecha.
  */
 export async function entrarConCodigoEscrito(
   ref: string,

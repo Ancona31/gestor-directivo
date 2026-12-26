@@ -37,6 +37,7 @@ import {
   recuperacionJefeDisponible,
 } from "@/lib/servidor/primer-arranque-disponible";
 import {
+  CABECERA_ZONA,
   estadoCuenta,
   estadoDispositivo,
   jefeVigente,
@@ -70,6 +71,8 @@ import {
  * misma petición, que esa sesión sigue siendo usable (dispositivo vigente o bloqueado, o cuenta
  * del jefe). Una petición tardía con la sesión anterior (ya cerrada por el canje) se responde sin
  * tocar cookies, así no puede pisar la sesión nueva. Ver docs/estado/reportes/f1-arreglo-acceso.md.
+ *
+ * La zona horaria de la unidad viene en esas mismas lecturas y sigue a la pantalla en CABECERA_ZONA.
  *
  * Las pantallas de acceso (esRutaSinRastro) salen siempre sin caché compartida y sin Referer
  * (CABECERAS_SIN_RASTRO): ni la dirección del hospital ni un código viajan a otro sitio.
@@ -130,6 +133,7 @@ function sinComprobar(request: NextRequest): NextResponse {
 }
 
 async function decidir(request: NextRequest): Promise<NextResponse> {
+  request.headers.delete(CABECERA_ZONA);
   let respuesta = NextResponse.next({ request });
 
   const ruta = request.nextUrl.pathname;
@@ -167,6 +171,16 @@ async function decidir(request: NextRequest): Promise<NextResponse> {
     },
     request.headers,
   );
+
+  /** Lee quién es y deja la zona de su unidad en la petición, para las pantallas. */
+  const leerConZona = async <T extends { zonaHoraria: string }>(lectura: Promise<T | null>) => {
+    const quien = await leer(lectura);
+    if (quien) {
+      request.headers.set(CABECERA_ZONA, quien.zonaHoraria);
+      respuesta = NextResponse.next({ request });
+    }
+    return quien;
+  };
 
   /** La sesión de esta petición sigue siendo la del navegador: se devuelven sus cookies. */
   const conSesion = (fuera: NextResponse) => {
@@ -221,10 +235,10 @@ async function decidir(request: NextRequest): Promise<NextResponse> {
   // Portada (y start_url de la app instalada): sin contenido propio; cada quien a su pantalla
   // (punto 36 del 2-dic). Solo lee: no marca actividad del dispositivo.
   if (ruta === RUTA_PORTADA && !esAccion) {
-    const jefe = await leer(jefeVigente(cliente));
-    const cuenta = jefe ? null : await leer(estadoCuenta(cliente));
+    const jefe = await leerConZona(jefeVigente(cliente));
+    const cuenta = jefe ? null : await leerConZona(estadoCuenta(cliente));
     const pasoCuenta = cuenta ? pasoDeCuenta(cuenta) : null;
-    const dispositivo = jefe || pasoCuenta ? null : await leer(estadoDispositivo(cliente));
+    const dispositivo = jefe || pasoCuenta ? null : await leerConZona(estadoDispositivo(cliente));
     const destino = destinoDePortada({
       jefe: Boolean(jefe),
       pasoCuenta,
@@ -240,18 +254,18 @@ async function decidir(request: NextRequest): Promise<NextResponse> {
 
   if (esRutaJefatura(ruta)) {
     if (esAccion) {
-      const jefe = await leer(jefeVigente(cliente));
-      const cuenta = jefe ? null : await leer(estadoCuenta(cliente));
+      const jefe = await leerConZona(jefeVigente(cliente));
+      const cuenta = jefe ? null : await leerConZona(estadoCuenta(cliente));
       return jefe || cuenta ? conSesion(respuesta) : sinTocarSesion(respuesta);
     }
     // Sin cuenta de jefe: a la entrada, sin cerrar la sesión del dispositivo que hubiera. Una
     // cuenta que entró con contraseña pero aún no pasa su huella o cara: a su segundo factor.
-    const jefe = await leer(jefeVigente(cliente));
+    const jefe = await leerConZona(jefeVigente(cliente));
     if (jefe) {
       await marcarUsoJefe();
       return listo(respuesta, jefe.id);
     }
-    const cuenta = await leer(estadoCuenta(cliente));
+    const cuenta = await leerConZona(estadoCuenta(cliente));
     const paso = cuenta ? pasoDeCuenta(cuenta) : null;
     // Colegiada (0810): el moderador sin jefatura no tiene jefatura; a su pantalla.
     if (cuenta?.grupo === "moderador" && !paso)
@@ -295,7 +309,7 @@ async function decidir(request: NextRequest): Promise<NextResponse> {
   // el desplazamiento que hubo detrás ya los avisó el latido (POST /api/actividad). Las pantallas de
   // acceso (desbloquear, proteger, bienvenida) tampoco cuentan por abrirse.
   const marcar = esDocumento(request) && !precarga && !rutaDeAcceso(ruta);
-  const dispositivo = await leer(estadoDispositivo(cliente, { marcar }));
+  const dispositivo = await leerConZona(estadoDispositivo(cliente, { marcar }));
 
   // ── Colegiada (0810; plan técnico de Acceso §8): bloque aislado ──────────────────────────────
   // Una sesión de la colegiada (ámbito 'colegiada') solo abre /colegiada, /bienvenida (su PIN) y
@@ -323,8 +337,9 @@ async function decidir(request: NextRequest): Promise<NextResponse> {
       return conSesion(
         redirigir(request, destinoTrasCanje(dispositivo.ambito, dispositivo.personaId)),
       );
-    if (await leer(jefeVigente(cliente))) return conSesion(redirigir(request, RUTA_JEFATURA));
-    const cuenta = await leer(estadoCuenta(cliente));
+    if (await leerConZona(jefeVigente(cliente)))
+      return conSesion(redirigir(request, RUTA_JEFATURA));
+    const cuenta = await leerConZona(estadoCuenta(cliente));
     if (cuenta) {
       const suya = cuenta.grupo === "moderador" ? RUTA_COLEGIADA : RUTA_JEFATURA;
       const paso = pasoDeCuenta(cuenta);
@@ -335,8 +350,8 @@ async function decidir(request: NextRequest): Promise<NextResponse> {
     return sinNadie(redirigir(request, porSinSesion(RUTA_SIN_ACCESO)));
   }
   if (!dispositivo && !esAccion && esRutaColegiada(ruta)) {
-    const jefe = await leer(jefeVigente(cliente));
-    const cuenta = jefe ? null : await leer(estadoCuenta(cliente));
+    const jefe = await leerConZona(jefeVigente(cliente));
+    const cuenta = jefe ? null : await leerConZona(estadoCuenta(cliente));
     if (cuenta?.grupo === "moderador") {
       const paso = pasoDeCuenta(cuenta);
       if (paso) return conSesion(redirigir(request, `${paso}?siguiente=${aqui}`));
@@ -346,7 +361,7 @@ async function decidir(request: NextRequest): Promise<NextResponse> {
   }
   if (!dispositivo && !rutaDeAcceso(ruta)) {
     // El jefe con su cuenta también usa las pantallas del personal (censo).
-    const jefe = await leer(jefeVigente(cliente));
+    const jefe = await leerConZona(jefeVigente(cliente));
     if (jefe) {
       if (!esAccion) await marcarUsoJefe();
       return listo(respuesta, jefe.id);
@@ -355,7 +370,7 @@ async function decidir(request: NextRequest): Promise<NextResponse> {
     // confirmar y de vuelta aquí, como en la jefatura (antes caía en «sin acceso», que habla del
     // enlace del servicio). Una acción en vuelo no se redirige: conserva su sesión y la propia
     // acción falla por permisos; la pantalla ya lo previó (VigiladorCuenta).
-    const cuenta = await leer(estadoCuenta(cliente));
+    const cuenta = await leerConZona(estadoCuenta(cliente));
     if (cuenta && esAccion) return conSesion(respuesta);
     const paso = cuenta ? pasoDeCuenta(cuenta) : null;
     if (paso) return conSesion(redirigir(request, `${paso}?siguiente=${aqui}`));
@@ -371,7 +386,9 @@ async function decidir(request: NextRequest): Promise<NextResponse> {
   if (esAccion) {
     // Sin redirigir (ver arriba); las cookies solo si la sesión sigue siendo usable.
     if (dispositivo && dispositivo.estado !== "cerrada") return conSesion(respuesta);
-    return (await leer(jefeVigente(cliente))) ? conSesion(respuesta) : sinTocarSesion(respuesta);
+    return (await leerConZona(jefeVigente(cliente)))
+      ? conSesion(respuesta)
+      : sinTocarSesion(respuesta);
   }
   if (!dispositivo || dispositivo.estado === "cerrada") {
     // Revocada, vencida, reemplazada al reabrir el enlace o inexistente. NO se borran las cookies:

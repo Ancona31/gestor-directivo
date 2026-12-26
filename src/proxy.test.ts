@@ -1,12 +1,12 @@
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { EstadoCuenta, EstadoDispositivo } from "@/lib/datos/sesion";
+import { CABECERA_ZONA, type EstadoCuenta, type EstadoDispositivo } from "@/lib/datos/sesion";
 
 // El proxy con la base de mentira: lo que dirían app.fn_estado_sesion, app.jefe() y
 // app.fn_estado_cuenta. Aquí solo se prueba a dónde manda a cada quien (proveedor, 0819).
 const base = vi.hoisted(() => ({
   dispositivo: null as EstadoDispositivo | null,
-  jefe: null as { id: string } | null,
+  jefe: null as { id: string; zonaHoraria?: string } | null,
   /** El jefe confirma su PIN justo al leer su cuenta. */
   confirmaAlLeer: null as { id: string } | null,
   cuenta: null as EstadoCuenta | null,
@@ -69,6 +69,7 @@ function proveedor(cambios: Partial<EstadoDispositivo> = {}): EstadoDispositivo 
     porPersona: true,
     recordado: true,
     tienePin6: true,
+    zonaHoraria: "America/Tijuana",
     ...cambios,
   };
 }
@@ -122,6 +123,57 @@ describe("proxy: sesión de proveedor (0819)", () => {
   it("la entrada del hospital en su teléfono lo regresa a /proveedor", async () => {
     base.dispositivo = proveedor();
     expect(await abrir("/entrada")).toBe("/proveedor");
+  });
+});
+
+describe("proxy: la zona de la unidad sigue a la pantalla", () => {
+  const zonaDe = async (ruta: string, cabeceras: Record<string, string> = {}, method = "GET") => {
+    const r = await proxy(
+      new NextRequest(`http://localhost:3100${ruta}`, {
+        method,
+        headers: { accept: "text/html", host: "localhost:3100", ...cabeceras },
+      }),
+    );
+    // Así entrega Next al servidor las cabeceras que cambió el proxy.
+    const cambiadas = r.headers.get("x-middleware-override-headers")?.split(",") ?? [];
+    return cambiadas.includes(CABECERA_ZONA)
+      ? r.headers.get(`x-middleware-request-${CABECERA_ZONA}`)
+      : null;
+  };
+
+  it("personal, colegiada y proveedor: la de su equipo, también en una acción", async () => {
+    for (const [ambito, ruta] of [
+      ["personal", "/hoy"],
+      ["colegiada", "/colegiada"],
+      ["proveedor", "/proveedor"],
+    ]) {
+      base.dispositivo = proveedor({ ambito });
+      expect(await zonaDe(ruta)).toBe("America/Tijuana");
+      expect(await zonaDe(ruta, { "next-action": "x" }, "POST")).toBe("America/Tijuana");
+    }
+  });
+
+  it("jefe con su cuenta y moderador: la de su cuenta", async () => {
+    base.jefe = { id: "j", zonaHoraria: "America/Cancun" };
+    for (const ruta of ["/jefatura", "/censo", "/colegiada"])
+      expect(await zonaDe(ruta)).toBe("America/Cancun");
+    base.jefe = null;
+    base.cuenta = {
+      personaId: "m",
+      grupo: "moderador",
+      requiereSegundoFactor: false,
+      verificada: true,
+      zonaHoraria: "America/Hermosillo",
+    } as unknown as EstadoCuenta;
+    expect(await zonaDe("/colegiada")).toBe("America/Hermosillo");
+  });
+
+  it("la que mande el navegador no cuenta", async () => {
+    const suya = { [CABECERA_ZONA]: "America/Cancun" };
+    base.dispositivo = proveedor();
+    expect(await zonaDe("/proveedor", suya)).toBe("America/Tijuana");
+    base.dispositivo = null;
+    expect(await zonaDe("/entrar", suya)).toBeNull();
   });
 });
 

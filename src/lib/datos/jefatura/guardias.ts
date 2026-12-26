@@ -23,17 +23,18 @@ export interface ArranqueVisto {
   orden: string[];
 }
 
-function malGuardia(error: {
-  code?: string;
-  message: string;
-  hint?: string | null;
-  details?: string | null;
-}): SalidaConChoque<never> {
+/** Al reactivar no hay nombre que revisar: la regla que falta es el tope de la rotación (0172). */
+const MUCHAS_GUARDIAS = "La rotación lleva hasta 12 guardias.";
+
+function malGuardia(
+  error: { code?: string; message: string; hint?: string | null; details?: string | null },
+  siRestriccion = "El nombre lleva de 1 a 20 caracteres.",
+): SalidaConChoque<never> {
   const choque = malPorChoque(error);
   if (choque) return choque;
   const codigo = codigoDeSqlstate(error.code);
   if (codigo === "repetido") return mal("Ya hay una guardia con ese nombre.");
-  if (codigo === "restriccion") return mal("El nombre lleva de 1 a 20 caracteres.");
+  if (codigo === "restriccion") return mal(siRestriccion);
   if (codigo === "dato_invalido") return mal(error.message);
   return mal(mensajeDeBase(error));
 }
@@ -90,21 +91,26 @@ export async function renombrarGuardia(
   return bien(undefined);
 }
 
-/** Desactiva (sale de la rotación desde mañana) o reactiva (vuelve al final). Nada se borra. */
+/**
+ * Desactiva (sale de la rotación desde mañana) o reactiva (vuelve al final; con `aSuLugar`, que es
+ * «Deshacer», al que tenía: 1358). Nada se borra. `cambio` false: ya estaba así.
+ */
 export async function activarGuardia(
   s: SesionJefe,
   id: string,
   activa: boolean,
   { visto, clave }: ConLoVisto<{ activa: boolean }>,
-): Promise<SalidaConChoque> {
-  const { error } = await s.cliente.schema("app").rpc("fn_guardia_activa", {
+  aSuLugar = false,
+): Promise<SalidaConChoque<{ cambio: boolean }>> {
+  const { data, error } = await s.cliente.schema("app").rpc("fn_guardia_activa", {
     p_guardia: id,
     p_activa: activa,
     p_visto: visto,
     p_clave: clave,
+    ...(aSuLugar ? { p_a_su_lugar: true } : {}),
   });
-  if (error) return malGuardia(error);
-  return bien(undefined);
+  if (error) return malGuardia(error, MUCHAS_GUARDIAS);
+  return bien({ cambio: (data as { cambio?: boolean } | null)?.cambio !== false });
 }
 
 /**
