@@ -59,6 +59,9 @@ const CLAVE = "clave-larga-de-prueba";
 const RED: Respuesta = { data: null, error: { message: "fetch failed", code: "" } };
 const PROHIBIDO: Respuesta = { data: null, error: { message: "No", code: "42501" } };
 const da = (data: unknown): Respuesta => ({ data, error: null });
+/** Lo que contestan `sesion_con_zona` y `jefe_con_zona`: la fila de siempre y la zona, en un solo renglón. */
+const conZona = (cual: "sesion" | "jefe", fila: object) =>
+  da([{ [cual]: fila, zona_horaria: "America/Tijuana" }]);
 
 function rpcDe(base: Base) {
   const veces: Record<string, number> = {};
@@ -291,17 +294,17 @@ describe("abrir un enlace personal (/e/…)", () => {
   it("se perdió la respuesta: si el enlace quedó usado, entra; si no se sabe, no invita a repetir sin más", async () => {
     const claims = { sub: ID, session_id: ID, is_anonymous: true };
     base({ canjear_enlace: RED }, admin);
-    navegador({ sesion: da(nueva) }, anonima, claims);
+    navegador({ sesion_con_zona: conZona("sesion", nueva) }, anonima, claims);
     expect(motivoDe(await abrir())).not.toContain("/sin-acceso");
-    navegador({ sesion: RED }, anonima, claims);
+    navegador({ sesion_con_zona: RED }, anonima, claims);
     expect(motivoDe(await abrir())).toBe("/sin-acceso?motivo=sin_saber");
     // La que contesta es otra (la de antes): este enlace no se usó.
-    navegador({ sesion: da({ ...nueva, id: "otra" }) }, anonima, claims);
+    navegador({ sesion_con_zona: conZona("sesion", { ...nueva, id: "otra" }) }, anonima, claims);
     expect(motivoDe(await abrir())).toBe(FALLA);
   });
   it("si no se puede cerrar la sesión anterior, entra: el enlace ya se usó", async () => {
     const antes = { ...nueva, id: "00000000-0000-4000-8000-0000000000aa" };
-    navegador({ sesion: da(antes) }, anonima, {
+    navegador({ sesion_con_zona: conZona("sesion", antes) }, anonima, {
       sub: antes.id,
       session_id: antes.id,
       is_anonymous: true,
@@ -556,7 +559,7 @@ describe("recordar este equipo", () => {
 });
 
 describe("el teléfono al mandar un código", () => {
-  const jefe = da({
+  const jefe = conZona("jefe", {
     id: ID,
     nombre_completo: "Jefa de Prueba",
     servicio_id: ID,
@@ -567,7 +570,7 @@ describe("el teléfono al mandar un código", () => {
   const con = (telefono: Base[string]) =>
     navegador(
       {
-        jefe,
+        jefe_con_zona: jefe,
         fn_nuevo_codigo_alta: da(vence),
         accesos_del_servicio: da([{ personal_id: ID, nombre: "Ana Ruiz", estado: "falta_pin" }]),
         telefono_de: telefono,
