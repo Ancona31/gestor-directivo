@@ -1,6 +1,6 @@
-# Relevo del Project Manager · 26-dic-2026, 17:20 UTC
+# Relevo del Project Manager · 26-dic-2026, 23:15 UTC
 
-Lo que solo estaba en la conversación. El estado de cada pedido y los números de migración están en `TABLERO.md`; lo decidido, en `DECISIONES.md`. Próximo pedido libre: 2026-12-26-114. Ángel reclamó que Administrativo solo iba en la agenda: el 112 prepara todo el módulo. **En pausa:** a Ángel le molestó que empezaran las preguntas de turnos sin orden; pidió antes la lista concreta de todo lo que construirá Administrativo, con COCOIT y devengo. Se le dio. No hacerle preguntas de turnos ni seguir esa maqueta hasta que diga que la lista está bien; la de la agenda sigue. El PM le propuso que el devengo se vea en Administrativo, aunque lo construya Material (fase 13). Las siete preguntas de Administrativo están contestadas; falta su maqueta. El enlace semanal de la colegiada será fijo, con QR fijo y opción de regenerar (Ángel, 111). Es solo de lectura y abre sin PIN, ya decidido: no volver a preguntarlo. No es el de meter cirugías, que entra con nombre y PIN y no cambia. El 110 es de Acceso y se trata solo por mensaje; revisa Base. El 307 es solo texto: antes de unirlo, Administrativo quita lo que se le pidió por mensaje. La barra (88) y «Sin conexión» (66), ya construidos, los revisa Acceso (109). Orden de Rendimiento: 267, la prueba 1386, 299 y 303. El plan de la fase 3 (8 PR) está aceptado y unido (308). No se construye hasta cerrar las fases 1 y 2. Decidido por el PM: el enlace público puede tardar hasta 20 s en enseñar un cambio. Por llegar de Administrativo: preguntas para Ángel y luego la maqueta de la agenda. Orden de Piso: 98, 84, 99, 97, 82 con el 102, 72.
+Lo que solo estaba en la conversación. El estado de cada pedido y los números de migración están en `TABLERO.md`; lo decidido, en `DECISIONES.md`. Próximo pedido libre: 2026-12-26-114. Ángel reclamó que Administrativo solo iba en la agenda: el 112 prepara todo el módulo. **En pausa:** a Ángel le molestó que empezaran las preguntas de turnos sin orden; pidió antes la lista concreta de todo lo que construirá Administrativo, con COCOIT y devengo. Se le dio. Luego pidió que aquí se comente, se analice y se decida antes de decirle nada al módulo: ver «Administrativo, en conversación con Ángel». La maqueta de la agenda sigue; la de turnos está detenida. Las siete preguntas de Administrativo están contestadas; falta su maqueta. El enlace semanal de la colegiada será fijo, con QR fijo y opción de regenerar (Ángel, 111). Es solo de lectura y abre sin PIN, ya decidido: no volver a preguntarlo. No es el de meter cirugías, que entra con nombre y PIN y no cambia. El 110 es de Acceso y se trata solo por mensaje; revisa Base. El 307 es solo texto: antes de unirlo, Administrativo quita lo que se le pidió por mensaje. La barra (88) y «Sin conexión» (66), ya construidos, los revisa Acceso (109). Orden de Rendimiento: 267, la prueba 1386, 299 y 303. El plan de la fase 3 (8 PR) está aceptado y unido (308). No se construye hasta cerrar las fases 1 y 2. Decidido por el PM: el enlace público puede tardar hasta 20 s en enseñar un cambio. Por llegar de Administrativo: preguntas para Ángel y luego la maqueta de la agenda. Orden de Piso: 98, 84, 99, 97, 82 con el 102, 72.
 `1376_cama_y_egreso_seguros.sh`, de Piso, falla a ratos: folio repetido por ids al azar, y al cruzar un cambio de hora. Es la prueba, no la app; Piso la arregla en el 281. Si pone en rojo otro PR, es eso. La 1381 y la 1382 ya llegaron al ambiente de pruebas.
 
 ## Qué sigue
@@ -33,6 +33,16 @@ Lo que solo estaba en la conversación. El estado de cada pedido y los números 
 7. Después de unir uno con migraciones, comprobar que «Migraciones a staging» terminó bien antes de decirle a Ángel que ya puede probar.
 8. Ningún hospital con otra hora entra hasta que guardar, pantallas, PDF y base usen la suya. Nadie usa `useZona` hasta unir el 288.
 
+## Administrativo, en conversación con Ángel
+
+Nada de esto se le manda al módulo hasta que Ángel lo decida. Va un bloque a la vez.
+
+- **Lista completa que ya se le dio:** agenda; plantilla y expediente del médico; turnos de jefatura; canal con pacientes; conflictos con su documento; incapacidades y COCOIT; contratos y devengo; reportes para la autoridad; carpeta de respaldo, entrega de jefatura y junta rápida. No ha dicho si está completa.
+- **Análisis que se le dio, en tres bloques:** 1) quitarle gente de la puerta (turnos, canal, conflictos), en un solo recorrido, al principio sin mensajes libres del paciente, y el conteo por médico solo lo ve el jefe; 2) que nada lo agarre desprevenido (agenda, plantilla, incapacidades y COCOIT), con el COCOIT chico: cuenta de días, avisos y acuerdos; 3) con qué responder (devengo, reportes, respaldo), con el devengo diciendo cuántas cirugías faltan por registrar y los reportes solo con los formatos oficiales.
+- **Propuesto, sin respuesta:** que el devengo, la hoja de enfermería, la estadística del médico y la junta rápida se vean en Administrativo, aunque los construyan Material e Indicadores.
+- **Preguntado, sin respuesta:** si está de acuerdo con el orden: agenda; turnos, canal y conflictos; incapacidades y COCOIT; devengo; reportes; respaldo y entrega.
+- Las preguntas de detalle que mandó Administrativo están en el tablero (112). Usarlas solo cuando se hable de ese bloque, filtradas: primero el análisis y la recomendación.
+
 ## Decidido por el PM y ya contado a Ángel (puede cambiarlo)
 
 - La franja sustituye al aviso de las 14:00 y no se cierra con «×». Si faltan la de hoy y la de mañana, deja liberar las dos. En celular se quita mientras se coloca o mueve una cirugía.
@@ -55,6 +65,8 @@ Lo que solo estaba en la conversación. El estado de cada pedido y los números 
 
 ## Pendiente de contarle
 
+- Avisarle cuando entre el enlace fijo de la programación (300), para abrirlo en su iPhone, y el Excel (311), para probarlo otra vez; luego, con el contrato de otra delegación.
+- El 26-dic a las 22:55 UTC se le dio la lista de lo que ya puede probar; lo primero que se le recomendó fue completar pendientes en su iPhone. No ha contestado.
 - Cuando se una cada cosa de su lista de 14, decirle que ya la puede probar. Completar con un toque ya se le avisó.
 - De las seis fallas reales que hallaron hoy las pruebas largas, tres ya entraron; las otras van en el 247, el 267 y el 281.
 
