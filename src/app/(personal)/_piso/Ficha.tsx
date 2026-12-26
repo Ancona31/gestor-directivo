@@ -198,6 +198,7 @@ import {
   AlertasEnLinea,
   BotonSiguientePaso,
   CajaCama,
+  MarcaComparteCama,
   fechaCorta,
   hora,
   iconoDePendiente,
@@ -1640,6 +1641,7 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
                 <p className="text-subencabezado text-texto-secundario">
                   {lineaIdentidad(p, reloj)}
                 </p>
+                <MarcaComparteCama p={p} />
               </div>
             </div>
             <button

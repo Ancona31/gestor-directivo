@@ -28,7 +28,7 @@ import {
 import {
   deshacerFueraAccion,
   deshacerLiberarCamaAccion,
-  liberarCamaFueraAccion,
+  liberarEsaCamaAccion,
   regresoAUnidadAccion,
   type RespuestaSalida,
 } from "@/app/(personal)/censo/[estancia]/acciones-salidas";
@@ -221,8 +221,8 @@ export function useLiberarCama() {
         {
           nombre: "Liberar su cama",
           sobre: `fuera:${p.estanciaId}`,
-          accion: liberarCamaFueraAccion,
-          args: (clave) => [p.estanciaId, clave],
+          accion: liberarEsaCamaAccion,
+          args: (clave) => [p.estanciaId, p.cama, clave],
           repetible: true,
         },
         (cruda) => {

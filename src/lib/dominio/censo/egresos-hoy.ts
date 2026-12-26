@@ -1,11 +1,11 @@
 /**
- * «Egresos de hoy» del censo (app.egresos_de_hoy, 0221): los egresos del día natural (00:00–24:00
- * en la zona de la unidad), con la hora REAL del egreso, la marca «registrado después» (0215) y
- * quién lo registró; y, marcados aparte, los REGISTRADOS hoy con hora real de un día anterior
+ * «Egresos de hoy» del censo (app.egresos_de_hoy, 0221): los egresos desde el último corte (de 07:00 a
+ * 07:00 en la zona de la unidad; 1359), con la hora REAL del egreso, la marca «registrado después» (0215) y
+ * quién lo registró; y, marcados aparte, los REGISTRADOS después del corte con hora real de antes
  * («registrado hoy · salió ayer 23:10»): un egreso registrado tarde nunca queda invisible
  * (auditoría de cierre de Piso, hallazgo 7). Excluye el registro inválido. Solo lectura. El conteo
- * «Egresos» del pie del censo es el largo de esta lista (el impreso sigue con la bitácora de las
- * 07:00). La entrega de guardia lee lo mismo para su guardia (app.egresos_de_la_guardia).
+ * «Egresos» del pie del censo es el largo de esta lista (el impreso va con la bitácora, también de
+ * las 07:00). La entrega de guardia lee lo mismo para su guardia (app.egresos_de_la_guardia).
  */
 import { paredEnZona } from "../fechas";
 import type { PartesDiagnostico } from "./diagnostico";
@@ -40,10 +40,37 @@ export interface EgresoDeHoy {
   salio_antes?: boolean;
   /** Quién lo registró (null: la computadora del piso sin nombre, o anteriores a 0221). */
   registrado_por: { id: string; nombre: string | null } | null;
+  /**
+   * Cómo lo regresa al censo quien mira (1359, lo decide la base): «directo» el propio, «confirmar» el de otra persona,
+   * «motivo» el jefe pasado el corte; null o ausente, no puede.
+   */
+  deshacer?: "directo" | "confirmar" | "motivo" | null;
 }
 
+/** Motivos de un toque para regresar un egreso pasado el corte; «Otro» pide el texto. */
+export const MOTIVOS_DESHACER_EGRESO = ["Se egresó por error", "No se fue"] as const;
+
+/** Cuándo se registró: con eso la base sabe cuál egreso se vio (como app.fn_deshacer_egreso). */
+export const egresoVisto = (e: Pick<EgresoDeHoy, "egreso_capturado_en" | "egreso_en">): string =>
+  e.egreso_capturado_en ?? e.egreso_en;
+
+/** «Lo egresó Dra. Ficticia a las 13:40.» La hora en que se registró, en la zona de la unidad. */
+export function textoQuienEgreso(
+  e: Pick<EgresoDeHoy, "registrado_por" | "egreso_capturado_en" | "egreso_en">,
+  zona?: string | null,
+): string {
+  const hora = paredEnZona(new Date(egresoVisto(e)), zona).slice(11, 16);
+  return `Lo egresó ${e.registrado_por?.nombre ?? "otra persona"} a las ${hora}.`;
+}
+
+/** Al regresar, la cama que tenía y ya ocupa otro paciente (la base lo deja en espera); null si volvió a la suya o no tenía. */
+export const camaQuePerdio = (
+  antes: { cama: string | null },
+  ahora: string | null,
+): string | null => (antes.cama && !ahora ? antes.cama : null);
+
 export interface EgresosDeHoy {
-  /** Día natural (AAAA-MM-DD) en la zona de la unidad. */
+  /** El día de guardia (AAAA-MM-DD) en la zona de la unidad: antes de las 07:00 es el de ayer (1359). */
   dia: string;
   /**
    * Zona IANA de la unidad con la que la base calculó el periodo (0280). La hora y el «hoy/ayer»
@@ -54,6 +81,8 @@ export interface EgresosDeHoy {
   hasta: string;
   generado_en: string;
   egresos: EgresoDeHoy[];
+  /** Solo al jefe: los registrados en la guardia anterior. Pasado el corte solo él puede regresarlos; no se cuentan (1359). */
+  antes_del_corte?: EgresoDeHoy[];
 }
 
 /**

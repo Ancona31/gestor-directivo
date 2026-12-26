@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import {
   AlertaClinica,
   clases,
@@ -39,6 +40,32 @@ export const CLASE_TEXTO_CAMA_AJENA =
   "text-[color-mix(in_srgb,var(--color-sistema-morado)_85%,var(--color-texto))]";
 
 // ── Cama ───────────────────────────────────────────────────────────────────────
+type ConCamaCompartida = { cama: string | null; comparteCama: string | null };
+
+/** «Comparte la S6 con Paciente de ejemplo» (1359): se corrige cambiando de cama a uno. */
+export function MarcaComparteCama({ p }: { p: ConCamaCompartida }) {
+  return p.comparteCama ? (
+    <span
+      data-comparte-cama=""
+      className="self-start text-pie font-semibold wrap-anywhere text-naranja-texto"
+    >
+      Comparte la {p.cama} con {p.comparteCama}
+    </span>
+  ) : null;
+}
+
+/** La línea de datos de una fila, con el aviso de la cama compartida arriba si lo hay. */
+export function conComparteCama(p: ConCamaCompartida, detalle: ReactNode): ReactNode {
+  return p.comparteCama ? (
+    <span className="flex min-w-0 flex-col items-start gap-0.5">
+      <MarcaComparteCama p={p} />
+      {detalle}
+    </span>
+  ) : (
+    detalle
+  );
+}
+
 /**
  * Recuadro de la cama como en la maqueta: número grande y letra abajo ("305 / B"); reloj de
  * arena si espera cama; en cama de otro servicio, su color propio con el edificio y la cama real

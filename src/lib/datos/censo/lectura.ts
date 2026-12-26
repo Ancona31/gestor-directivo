@@ -39,6 +39,7 @@ import {
   motivoDelEstado,
   SIN_HILOS,
   altasDesdeBase,
+  camasCompartidas,
   demorasDesdeBase,
   type AltaIniciada,
   type DemoraDeAlta,
@@ -122,6 +123,8 @@ export interface PacienteDelCenso extends FilaCenso {
    * en la zona de la unidad (`esRecienIngresado`). Convive con el estado.
    */
   recienIngresado: boolean;
+  /** Con quién tiene anotada la misma cama (1359): nombres, o null. */
+  comparteCama: string | null;
   /** Alergias, crónicas o anticoagulante que nadie ha contestado (`sinContestarDe`); undefined: no se sabe. */
   antecedentes_sin_contestar: PreguntaAntecedente[] | undefined;
 }
@@ -344,6 +347,7 @@ export function armarCenso(
   sinContestar: SinContestar = null,
 ): CensoDelDia {
   const config = normalizarConfig(c.config);
+  const comparten = camasCompartidas(c.pacientes, c.camas_por_aclarar ?? {});
   const pacientes = c.pacientes.map((fila, i): PacienteDelCenso => {
     // Lo que falta de un ingreso que nació al cerrar su cirugía («Por completar», 1263).
     const crudo = conFaltasDelIngreso(fila, porCompletar);
@@ -465,6 +469,7 @@ export function armarCenso(
         sinContestar ? (sinContestar.get(f.estancia_id) ?? []) : undefined,
       ),
       recienIngresado: esRecienIngresado(f.ingreso_en, ahora, c.zona_horaria),
+      comparteCama: comparten.get(f.estancia_id) ?? null,
     };
   });
   const porEstancia = new Map(c.pacientes.map((f) => [f.estancia_id, f]));

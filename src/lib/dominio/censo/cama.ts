@@ -63,3 +63,45 @@ export function textoCama(
   if (espera) return textoEsperaCama(espera);
   return fuera ? "Fuera de la unidad, sin cama" : "Espera cama";
 }
+
+/**
+ * La cama como se compara, igual que app.clave_de_cama (1359): sin mayúsculas ni espacios («S 6» es la «S6»), salvo que el
+ * catálogo tenga las dos («1 A» y «1A»). Solo para avisar antes: la base decide.
+ */
+export function claveDeCama(cama: string, catalogo: readonly string[] = []): string {
+  const junta = (c: string) => c.replace(/[\s\u0085\u200b-\u200f\u2060]+/g, "").toUpperCase();
+  const suelta = (c: string) =>
+    c
+      .replace(/[\s\u0085\u200b-\u200f\u2060]+/g, " ")
+      .trim()
+      .toUpperCase();
+  const iguales = new Set(catalogo.filter((c) => junta(c) === junta(cama)).map(suelta));
+  return iguales.size > 1 ? suelta(cama) : junta(cama);
+}
+
+/**
+ * Dos pacientes con la misma cama anotada (1359): uno sigue aquí y el otro está en otro servicio con una cama de aquí. La base
+ * ya no deja que pase; lo de antes se ve así hasta que alguien cambie de cama a uno. Quién con quién lo dice la base
+ * (`porAclarar`): una cama prestada por otro servicio que solo se llama igual no viene. Devuelve, por estancia, los nombres con
+ * quien la comparte.
+ */
+export function camasCompartidas(
+  pacientes: readonly { estancia_id: string; paciente: { nombre: string } }[],
+  porAclarar: Readonly<Record<string, readonly string[]>>,
+): Map<string, string> {
+  const con = new Map<string, Set<string>>();
+  const anotar = (a: string, b: string) => con.set(a, (con.get(a) ?? new Set()).add(b));
+  for (const [a, otros] of Object.entries(porAclarar))
+    for (const b of otros) {
+      anotar(a, b);
+      anotar(b, a);
+    }
+  const comparten = new Map<string, string>();
+  if (!con.size) return comparten;
+  for (const p of pacientes) {
+    const nombres = pacientes.filter((x) => con.get(p.estancia_id)?.has(x.estancia_id));
+    if (nombres.length)
+      comparten.set(p.estancia_id, nombres.map((x) => x.paciente.nombre).join(" y "));
+  }
+  return comparten;
+}

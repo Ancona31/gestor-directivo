@@ -114,9 +114,17 @@ import { TarjetaPaciente } from "../_piso/TarjetaPaciente";
 import { useLlevarAlPendiente } from "../_piso/llevar-al-pendiente";
 import { FranjaAsignados, MarcaParaTi, useAbrirAsignado, useAsignados } from "../_piso/Asignados";
 import { marcaParaTi } from "@/lib/dominio/asignados";
-import { CajaCama, CLASE_TEXTO_CAMA_AJENA, fechaCorta, plural, textoCama } from "../_piso/piezas";
+import {
+  CajaCama,
+  CLASE_TEXTO_CAMA_AJENA,
+  conComparteCama,
+  fechaCorta,
+  MarcaComparteCama,
+  plural,
+  textoCama,
+} from "../_piso/piezas";
 
-/** «Egresos»: los egresos del día natural, solo lectura (0221), en lugar de los internados. */
+/** «Egresos»: los egresos desde el último corte, las 07:00 (0221, 1359), en lugar de los internados. */
 type Filtro = "todos" | "pendientes" | "estancia" | "sin_actualizar" | "egresos";
 
 /*
@@ -241,6 +249,7 @@ function crearColumnas(ctx: ContextoVista, zona: string | null): ColumnaDatos<Pa
           {p.espera_cama && faltanDelIngreso(p).length ? (
             <span className="text-pie text-texto-secundario">{textoEsperaCama(p.espera_cama)}</span>
           ) : null}
+          <MarcaComparteCama p={p} />
           {/* Manejo conjunto (0556): la marca a la vista, bajo el nombre. */}
           {p.manejo_conjunto ? (
             <MarcaConjunto conjunto={p.manejo_conjunto} className="self-start" />
@@ -1310,7 +1319,7 @@ function Contenido({
               {[
                 ["Hospitalizados", c.hospitalizados],
                 ["Ingresos ayer", c.ingresos],
-                // Los de «Egresos de hoy» (día natural, 0221): el mismo número que la lista.
+                // Los de «Egresos de hoy» (desde el corte de las 07:00, 1359): el mismo número que la lista.
                 ["Egresos", egresos ? egresos.egresos.length : "—"],
                 ["Por egresar", c.pendientesDeEgresar],
                 ["Estancia > 7 d", c.estanciaProlongada.numero],
@@ -1533,7 +1542,8 @@ function FilaPaciente({ p, alAbrir }: { p: PacienteDelCenso; alAbrir: () => void
           </span>
         </span>
       }
-      detalle={
+      detalle={conComparteCama(
+        p,
         // Lo asignado a quien mira (0595) va arriba de la línea de datos: el nombre no se encoge.
         paraTi ? (
           <span className="flex min-w-0 flex-col items-start gap-0.5">
@@ -1565,8 +1575,8 @@ function FilaPaciente({ p, alAbrir }: { p: PacienteDelCenso; alAbrir: () => void
           </span>
         ) : (
           datos
-        )
-      }
+        ),
+      )}
       accesorio={
         p.pendientes.length > 0 || totalAdjuntos(p) > 0 ? (
           <span className="flex items-center gap-2">

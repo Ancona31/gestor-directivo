@@ -3,7 +3,6 @@
 import { revalidatePath } from "next/cache";
 import { NO_SE_PUDO_COMPROBAR, SIN_COMPROBAR, comprobar } from "@/lib/acceso/sin-comprobar";
 import {
-  deshacerEgreso,
   type EntregaCerrada,
   type AcuseRegistrado,
   registrarEnvioTercerNivel,
@@ -15,9 +14,10 @@ import { exigirNombre } from "@/lib/datos/censo/exigir-captura";
 import {
   guardarSalidaCaso,
   egresarCaso,
+  deshacerEgresoCaso,
+  type EgresoQueSeDeshace,
   altaDemoradaCaso,
   volverAEstadoCaso,
-  seVaSinOperarseCaso,
   actualizarHoyCaso,
   sigueIgualCaso,
   anularActualizacionCaso,
@@ -120,23 +120,28 @@ export async function guardarSalidaAccion(
 export async function egresarAccion(
   estanciaId: string,
   plan: PlanEgreso,
+  clave: string,
 ): Promise<
   RespuestaSalida<{
     egresado: boolean;
     estado: EstadoEstancia;
     egresoEn: string | null;
+    egreso: string | null;
     registradoDespues: boolean;
   }>
 > {
-  return entregar(await egresarCaso(await clienteServidor(), estanciaId, plan, AL_CAPTURAR));
+  return entregar(await egresarCaso(await clienteServidor(), estanciaId, plan, clave, AL_CAPTURAR));
 }
 
-/** Deshacer el egreso: cualquiera hasta el corte de las 07:00; después solo el jefe. */
-export async function deshacerEgresoAccion(estanciaId: string): Promise<RespuestaSalida> {
-  return conCaptura(estanciaId, async (c) => {
-    await deshacerEgreso(c, estanciaId, "Deshecho desde el aviso del egreso");
-    return undefined;
-  });
+/**
+ * Deshacer ese egreso: el que contestó `egresarAccion` o el que se ve en «Egresos de hoy». Contesta la cama con la que
+ * volvió (null: en espera). El de otra persona, solo confirmado; pasado el corte de las 07:00, solo el jefe (1359).
+ */
+export async function deshacerEseEgresoAccion(
+  estanciaId: string,
+  d: EgresoQueSeDeshace,
+): Promise<RespuestaSalida<{ cama: string | null }>> {
+  return entregar(await deshacerEgresoCaso(await clienteServidor(), estanciaId, d, AL_CAPTURAR));
 }
 
 export async function altaDemoradaAccion(
@@ -163,20 +168,7 @@ export async function volverAEstadoAccion(
   );
 }
 
-/**
- * «¿Por qué se va sin operarse?» → alta voluntaria o traslado (0421): cierra el protocolo con ese
- * motivo; la pantalla sigue al embudo de egreso con ese tipo.
- */
-export async function seVaSinOperarseAccion(
-  estanciaId: string,
-  motivo: MotivoSinCirugia,
-): Promise<RespuestaSalida<{ cerrados: number }>> {
-  return entregar(
-    await seVaSinOperarseCaso(await clienteServidor(), estanciaId, motivo, AL_CAPTURAR),
-  );
-}
-
-/** «Deshacer» de lo anterior: reabre el protocolo y vuelve a «recién ingresado». */
+/** «Deshacer» de «se va sin operarse» (0421): reabre el protocolo y vuelve a «recién ingresado». */
 export async function deshacerSinOperarseAccion(estanciaId: string): Promise<RespuestaSalida> {
   return conCaptura(estanciaId, async (c) => {
     await deshacerSinOperarse(c, estanciaId);
@@ -249,13 +241,14 @@ export async function marcarGraveSalidaAccion(
   );
 }
 
-export async function cambiarCamaAccion(
+/** `deOtroServicio`: si la pantalla lo veía en una cama de otro servicio (1359). */
+export async function cambiarDeCamaAccion(
   estanciaId: string,
   cama: string | null,
-  intercambiar = false,
-): Promise<RespuestaSalida<{ cama: string | null; intercambiadaCon: string | null }>> {
+  deOtroServicio: boolean,
+): Promise<RespuestaSalida<{ cama: string | null }>> {
   return entregar(
-    await cambiarCamaCaso(await clienteServidor(), estanciaId, cama, intercambiar, AL_CAPTURAR),
+    await cambiarCamaCaso(await clienteServidor(), estanciaId, cama, deOtroServicio, AL_CAPTURAR),
   );
 }
 
@@ -300,7 +293,7 @@ export async function regresaAccion(
 export async function deshacerCambioServicioAccion(
   estanciaId: string,
   cambioId: string,
-): Promise<RespuestaSalida> {
+): Promise<RespuestaSalida<{ camaPerdida: string | null }>> {
   return entregar(
     await deshacerCambioServicioCaso(await clienteServidor(), estanciaId, cambioId, AL_CAPTURAR),
   );
@@ -479,7 +472,7 @@ export async function guardarVigilarAccion(
  * Sale de la unidad: destino, motivo, hora (null = ahora, la pone la base) y si se guarda su cama
  * (null = no tiene cama propia: no se pregunta).
  */
-export async function saleDeUnidadAccion(
+export async function saleDeLaUnidadAccion(
   estanciaId: string,
   d: {
     destino: string;
@@ -487,6 +480,7 @@ export async function saleDeUnidadAccion(
     motivoTexto?: string;
     salioEn: string | null;
     guardaCama: boolean | null;
+    cama: string | null;
   },
   clave: string,
 ): Promise<RespuestaSalida<ResultadoSalidaUnidad>> {
@@ -519,14 +513,15 @@ export async function regresoAUnidadAccion(
 
 /**
  * Libera la cama apartada de quien sigue fuera (su ficha o "Liberar y usar" al elegir cama). Va
- * con la sesión de quien captura: la base comprueba servicio, que esté fuera y con cama.
+ * con la sesión de quien captura: la base comprueba servicio, que esté fuera y que siga en esa cama.
  */
-export async function liberarCamaFueraAccion(
+export async function liberarEsaCamaAccion(
   estanciaId: string,
+  cama: string,
   clave: string,
 ): Promise<RespuestaSalida<ResultadoSalidaUnidad>> {
   return entregar(
-    await liberarCamaFueraCaso(await clienteServidor(), estanciaId, clave, AL_CAPTURAR),
+    await liberarCamaFueraCaso(await clienteServidor(), estanciaId, cama, clave, AL_CAPTURAR),
   );
 }
 

@@ -1,10 +1,10 @@
 -- Pruebas de 0221: «Egresos de hoy» del censo (app.egresos_de_hoy) y quién registró el egreso.
--- Día natural (00:00–24:00) en la zona de la unidad; excluye el registro inválido; hora real y
+-- Desde el último corte (de 07:00 a 07:00, 1359) en la zona de la unidad; excluye el registro inválido; hora real y
 -- marca «registrado después»; quién lo registró lo pone el disparador (el cliente no lo escribe).
 -- Dos unidades: la vecina no ve ni toca nada.
 --
 -- Sin depender de la hora del día: cada unidad de prueba usa una zona fija (Etc/GMT±N) en la que
--- ahora son las 12:00 (±30 min), así el día natural empieza 12 h antes y termina 12 h después, a
+-- ahora son las 12:00 (12:00 a 12:59), así el último corte fue hace 5 h y el que sigue es en 19, a
 -- cualquier hora en que se corra. Todo lo demás es relativo a now() y en el pasado.
 begin;
 -- Las unidades de esta prueba viven en zonas fijas, fuera de las de México (1352).
@@ -112,15 +112,15 @@ begin
 
   r := app.egresos_de_hoy();
   assert jsonb_array_length(r -> 'egresos') = 0, 'nadie ha egresado: ' || r::text;
-  -- El día natural de la zona de la unidad (aquí, mediodía): de 00:00 a 24:00.
+  -- Desde el último corte de la zona de la unidad (aquí, mediodía): de 07:00 a 07:00.
   assert (r ->> 'desde')::timestamptz <= now() and (r ->> 'hasta')::timestamptz > now();
   assert (r ->> 'hasta')::timestamptz - (r ->> 'desde')::timestamptz = interval '24 hours';
   assert (r ->> 'dia')::date = (now() at time zone pg_temp.zona_mediodia())::date;
-  assert ((r ->> 'desde')::timestamptz at time zone pg_temp.zona_mediodia())::time = time '00:00';
+  assert ((r ->> 'desde')::timestamptz at time zone pg_temp.zona_mediodia())::time = time '07:00';
 
   perform app.fn_egresar_censo(pg_temp.k('ahora'), 'alta', 'propios_medios');
   perform app.fn_egresar_censo(pg_temp.k('tarde'), 'defuncion', p_egreso_en => now() - interval '3 hours');
-  -- Hoy con hora real de hace 13 h (antes de la medianoche, ayer): sale, marcado aparte
+  -- Hoy con hora real de hace 13 h (antes del corte, ayer): sale, marcado aparte
   -- («registrado hoy, salió ayer»; auditoría de cierre de Piso, hallazgo 7).
   perform app.fn_egresar_censo(pg_temp.k('ayer'), 'traslado', 'ambulancia', p_destino => 'HGR de prueba',
                                p_egreso_en => now() - interval '13 hours');
@@ -238,6 +238,37 @@ begin
   assert jsonb_array_length(app.egresos_de_hoy() -> 'egresos') = 3;
 end $$;
 
+-- ── 3b. De madrugada: lo de anoche sigue, porque el corte aún no pasa (1359) ─────────────
+-- Con la unidad en una zona donde ahora son las 02:00: lo de hace 5 h (21:00 de ayer) es de esta guardia, sin marca de
+-- «salió antes»; lo de hace 20 h (06:00 de ayer), de la anterior.
+reset role;
+do $$
+declare
+  v_h integer := extract(hour from now() at time zone 'UTC');
+  n integer := case when 2 - v_h < -12 then 26 - v_h else 2 - v_h end;
+  r jsonb;
+  a uuid := pg_temp.k('tarde');
+  b uuid := pg_temp.k('ayer');
+begin
+  update public.unidades set zona_horaria = case when n > 0 then 'Etc/GMT-' || n when n < 0 then 'Etc/GMT+' || -n else 'Etc/GMT' end
+   where id = '00000000-0000-0000-0000-0000000221a1';
+  alter table public.estancias disable trigger estancia_egreso_sello;
+  update public.estancias set egreso_en = now() - interval '5 hours', egreso_capturado_en = now() - interval '5 hours' where id = a;
+  update public.estancias set egreso_en = now() - interval '20 hours', egreso_capturado_en = now() - interval '20 hours' where id = b;
+  perform pg_temp.como('00000000-0000-0000-0000-0000000221d1');
+  set local role authenticated;
+  r := app.egresos_de_hoy();
+  assert (r ->> 'dia')::date = (now() at time zone (r ->> 'zona'))::date - 1, r ->> 'dia';
+  assert exists (select from jsonb_array_elements(r -> 'egresos') x where x ->> 'estancia_id' = a::text and not (x ->> 'salio_antes')::boolean
+                    and x ->> 'deshacer' is not null), 'lo de anoche, y se puede deshacer: ' || r::text;
+  assert not (b = any (pg_temp.ids(r))), 'lo de antes del corte, no';
+  reset role;
+  update public.unidades set zona_horaria = pg_temp.zona_mediodia() where id = '00000000-0000-0000-0000-0000000221a1';
+  update public.estancias set egreso_en = now() - interval '14 hours', egreso_capturado_en = now() - interval '13 hours' where id = a;
+  update public.estancias set egreso_en = now() - interval '13 hours', egreso_capturado_en = now() where id = b;
+  alter table public.estancias enable trigger estancia_egreso_sello;
+end $$;
+
 -- ── 4. Como dueño: el disparador manda; una persona de otro servicio no se anota ─
 reset role;
 do $$
@@ -275,8 +306,9 @@ begin
   r := app.egresos_de_hoy();
   g := app.egresos_de_la_guardia();
   assert r ->> 'zona' = 'America/Tijuana' and g ->> 'zona' = 'America/Tijuana', r::text || g::text;
-  assert (r ->> 'dia')::date = (now() at time zone 'America/Tijuana')::date;
-  assert ((r ->> 'desde')::timestamptz at time zone 'America/Tijuana')::time = time '00:00';
+  assert (r ->> 'dia')::date = ((now() at time zone 'America/Tijuana') - interval '7 hours')::date;
+  assert ((r ->> 'desde')::timestamptz at time zone 'America/Tijuana')::time = time '07:00';
+  assert (r ->> 'desde')::timestamptz <= now() and (r ->> 'hasta')::timestamptz > now();
   assert ((g ->> 'desde')::timestamptz at time zone 'America/Tijuana')::time = time '07:00';
   assert not (pg_temp.k('tarde') = any (pg_temp.ids(r))), 'B no ve a A';
 end $$;
