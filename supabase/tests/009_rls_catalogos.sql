@@ -245,6 +245,8 @@ begin
   assert (app.jefe()).id = '00000000-0000-0000-0000-0000000000c1', 'el jefe se reconoce';
   assert pg_temp.filas($q$update public.personal set nombre_completo = 'Jefe Prueba A'
     where id = '00000000-0000-0000-0000-0000000000c1'$q$) = 1, 'el jefe sigue editando personal';
+  assert app.fn_editar_persona('00000000-0000-0000-0000-0000000000c1', 'nombre_completo', 'Jefe Prueba A2') = '{"igual": false}',
+    'también por la función';
   perform app.fn_guardias_iniciar(array['A']);
   perform app.fn_alta_residente('Residente Nuevo', 'R1', (select id from public.guardias where nombre = 'A'));
   assert (select count(*) from public.personal) = 2;
