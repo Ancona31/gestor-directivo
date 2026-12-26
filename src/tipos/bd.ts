@@ -3387,6 +3387,9 @@ export type Database = {
 "material_respuesta_protegida":
 { Args: { "p_mias": (string)[],"p_nota": string,"p_servicio": string,"p_tengo": (string)[],"p_visto": Json }; Returns: Record<string, unknown>
                            },
+"material_revivir":
+{ Args: { "c": Omit<Database["public"]['Tables']["cirugias"]['Row'], Database["public"]['Tables']["cirugias"]['ComputedFields']> }; Returns: number
+                           },
 "material_salida":
 { Args: { "c": Omit<Database["public"]['Tables']["cirugias"]['Row'], Database["public"]['Tables']["cirugias"]['ComputedFields']> }; Returns: string
                            },
