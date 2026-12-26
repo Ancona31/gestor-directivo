@@ -89,4 +89,15 @@ describe("«Enviados» (maqueta 1A y 1B)", () => {
     expect(porQueSeMuestra("fallo")).toBe("No se pudo entregar por Telegram.");
     expect(porQueSeMuestra("sin_telefono")).toBe("No tiene teléfono guardado.");
   });
+
+  it("no se pudo leer su teléfono: se dice y se puede reintentar; no es «sin teléfono»", () => {
+    const texto = "No se pudo leer su teléfono. Vuelve a intentarlo.";
+    expect(detalleDeEntrega({ estado: "telefono_sin_leer", telefono: null }, "10:42")).toBe(texto);
+    expect(porQueSeMuestra("telefono_sin_leer")).toBe(texto);
+    expect(resumenEntregas(de("telefono_sin_leer"))).toMatchObject({
+      tono: "verde",
+      reintentar: true,
+    });
+    expect(resumenEntregas(de("sin_telefono")).reintentar).toBe(false);
+  });
 });

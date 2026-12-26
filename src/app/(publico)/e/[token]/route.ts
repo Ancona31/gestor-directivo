@@ -11,6 +11,7 @@ import {
   tokenConFormaValida,
 } from "@/lib/acceso/canje";
 import { RUTA_ENLACE_APAGADO } from "@/lib/acceso/rutas-acceso";
+import { leer, SIN_LEER } from "@/lib/acceso/sin-comprobar";
 import { clienteConCookies, type CookieAEscribir } from "@/lib/datos/cookies";
 import { sesionAnterior } from "@/lib/datos/acceso";
 import { huellaEquipo } from "@/lib/servidor/equipo";
@@ -28,6 +29,9 @@ import {
   cookiesDelHospital,
   esRespuestaDeLimite,
 } from "@/lib/servidor/privilegiado/entrada";
+
+/** No se pudo comprobar: se dice, sin decir si el enlace existe. */
+const RUTA_FALLA = `${RUTA_SIN_ACCESO}?motivo=${SIN_LEER}`;
 
 /**
  * Canje del enlace secreto (AUDITORIA §5.2): el enlace no es la llave, es el boleto para
@@ -102,7 +106,8 @@ export async function GET(request: NextRequest, contexto: RouteContext<"/e/[toke
       await descartarUsuarioAnonimo(alta.user.id).catch(() => undefined);
       // Transición (0808): un enlace personal de un servicio que ya apagó sus enlaces lleva a
       // «Este enlace ya no sirve», y este equipo queda recordando la dirección de su hospital.
-      const apagado = await enlaceApagado(token).catch(() => null);
+      const apagado = await leer(enlaceApagado(token));
+      if (apagado === SIN_LEER) return conCookies(redirigir(RUTA_FALLA), refrescoAnterior);
       if (apagado) {
         const fuera = conCookies(
           redirigir(`${RUTA_ENLACE_APAGADO}?hasta=${encodeURIComponent(apagado.hasta)}`),
@@ -152,7 +157,7 @@ export async function GET(request: NextRequest, contexto: RouteContext<"/e/[toke
   } catch (error) {
     // Nunca se registra el token: solo el motivo.
     console.error("Canje de enlace fallido:", error instanceof Error ? error.message : error);
-    return redirigir(RUTA_SIN_ACCESO);
+    return redirigir(RUTA_FALLA);
   }
 }
 

@@ -41,6 +41,7 @@ import {
   webauthnDisponible,
 } from "@/lib/acceso/passkey-cliente";
 import { RUTA_ENTRAR_JEFE } from "@/lib/acceso/rutas-acceso";
+import { TEXTO_HOSPITAL_SIN_LEER } from "@/lib/acceso/sin-comprobar";
 import { iniciales } from "@/lib/dominio/plantilla";
 import {
   buscarNombres,
@@ -182,11 +183,14 @@ function EncabezadoPersona({
 
 export function Entrada({
   hospital,
+  hospitalSinLeer = false,
   inicial,
   autorizada,
 }: {
   /** Nombre del hospital que este equipo recuerda (null: aún no abre su dirección). */
   hospital: string | null;
+  /** No se pudo leer el hospital que recuerda, o el de la dirección que se acaba de abrir. */
+  hospitalSinLeer?: boolean;
   inicial: VistaInicial;
   /**
    * Quien pidió acceso con el enlace de su servicio y Jefatura ya autorizó (/registro, 1003): la
@@ -202,7 +206,9 @@ export function Entrada({
   const [atras, setAtras] = useState(false);
   const [pin, setPin] = useState("");
   const [codigo, setCodigo] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(
+    hospital && hospitalSinLeer ? TEXTO_HOSPITAL_SIN_LEER : null,
+  );
   const [noLlego, setNoLlego] = useState(false);
   const [ocupado, iniciar] = useTransition();
   const conHuella = useSyncExternalStore(sinSuscripcion, webauthnDisponible, () => false);
@@ -258,7 +264,9 @@ export function Entrada({
       setError(
         r.resultado === "configuracion"
           ? r.mensaje
-          : "El código del QR no sirve. Escribe tu nombre y el código.",
+          : hospitalSinLeer
+            ? TEXTO_HOSPITAL_SIN_LEER
+            : "El código del QR no sirve. Escribe tu nombre y el código.",
       );
       return;
     }
@@ -273,12 +281,12 @@ export function Entrada({
     if (leidoQr.current) return;
     leidoQr.current = true;
     const datos = leerFragmentoDelQr(window.location.hash);
-    if (window.location.hash)
-      window.history.replaceState(
-        window.history.state,
-        "",
-        window.location.pathname + window.location.search,
-      );
+    // El motivo de la falla también se quita: al recargar se vuelve a leer.
+    const direccion = new URL(window.location.href);
+    direccion.hash = "";
+    direccion.searchParams.delete("motivo");
+    if (window.location.hash || direccion.search !== window.location.search)
+      window.history.replaceState(window.history.state, "", direccion.pathname + direccion.search);
     if (!datos || !hospital) return;
     const persona: Persona = { ref: datos.personaId, nombre: "", detalle: null };
     iniciar(async () => {
@@ -410,7 +418,7 @@ export function Entrada({
         <>
           <Encabezado
             icono="edificio"
-            titulo="Abre la dirección de tu hospital"
+            titulo={hospitalSinLeer ? TEXTO_HOSPITAL_SIN_LEER : "Abre la dirección de tu hospital"}
             detalle="Escanea el QR de tu servicio o abre la dirección que te dio la jefatura. Este equipo la recordará."
           />
           <Link
