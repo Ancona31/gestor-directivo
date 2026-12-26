@@ -483,4 +483,26 @@ dice "Carla no deshace lo de Ana" "$(pide "$CARLA" "$(deshaz)")" 'P0002'
 dice "tampoco desde la lista" "$(pide "$CARLA" "app.fn_deshacer_hecho('$P')")" 'P0002'
 dice "ni lo completa" "$(pide "$CARLA" "$(hecho)")" 'P0002'
 
+# ── La clave de una actualización diaria vale dentro de su servicio ──────────────────────────────────────────────
+sigue() { echo "app.fn_actualizacion_diaria('$1', 'mejoro', 'De prueba', '$2') ->> 'repetida'"; }
+regresa() { echo "app.fn_regresa_ortopedia('$1', '$2', false, 'Ya estable', '$3') ->> 'repetida'"; }
+cuantas() { q -c "select count(*) || ' en ' || count(distinct servicio_id) from public.pendiente_actualizaciones where clave_idempotencia = '$1'"; }
+ingresa "$ANA" 90
+DE_ANA="$E"
+ingresa "$CARLA" 91
+DE_CARLA="$E"
+guarda "$ANA" "app.fn_manejo_conjunto('$DE_ANA', 'Cardiología', 'Arritmia')" >/dev/null
+guarda "$CARLA" "app.fn_manejo_conjunto('$DE_CARLA', 'Cardiología', 'Arritmia')" >/dev/null
+for que in sigue regresa; do
+  C="$(clave)"
+  de() { if [[ $que == sigue ]]; then sigue "$1" "$C"; else regresa "$1" 490 "$C"; fi; }
+  a_la_vez "$ANA" "$(de "$DE_ANA")" "$ANA2" "$(de "$DE_ANA")"
+  es "$que, dos equipos con la misma clave: el segundo recibe lo ya guardado" "$SEGUNDA $(cuantas "$C")" "true 1 en 1"
+  es "$que, otro hospital con esa clave guarda lo suyo" "$(pide "$CARLA" "$(de "$DE_CARLA")") $(cuantas "$C")" "false 2 en 2"
+  [[ $que == regresa ]] && break
+  C="$(clave)"
+  a_la_vez "$ANA" "$(de "$DE_ANA")" "$CARLA" "$(de "$DE_CARLA")"
+  es "$que, dos hospitales a la vez con la misma clave" "$SEGUNDA $(cuantas "$C")" "false 2 en 2"
+done
+
 exit $fallas

@@ -12,6 +12,7 @@
 --  · Lo que se reabre es el mismo pendiente: quién lo pidió, cuándo, si es del jefe, su guardia, su foto exigida, a
 --    quién está asignado y si es prioritario (app.pendiente_nacimiento). Quién deshizo queda en datos.deshecho.
 --  · app.fn_deshacer_hecho (nueva): el «Deshacer» de cada pendiente hecho en la lista.
+--  · app.fn_actualizacion_diaria y app.fn_regresa_ortopedia: la clave vale dentro de su servicio.
 --  · app.pendientes_del_servicio dice cuántas fotos tiene cada pendiente; app.fotos_del_pendiente las da.
 --
 -- Nada de esto depende del interruptor de «piso»: protege igual encendido o apagado.
@@ -58,7 +59,7 @@ begin
   new.nacio_en := new.creado_en;
   new.proceso_desde := new.creado_en;
   if new.anterior_id is not null then
-    select * into a from public.pendientes x where x.id = new.anterior_id;
+    select * into a from public.pendientes x where x.id = new.anterior_id and x.servicio_id = new.servicio_id;
     if a.tipo = new.tipo then
       -- 1. Reapertura: el mismo pendiente sigue sin hacerse.
       new.nacio_en := a.nacio_en;
@@ -81,10 +82,10 @@ begin
   elsif new.origen = 'manual' and not (new.datos ? 'serie') then
     -- 3. Se vuelve a pedir: manda el último cierre del mismo pendiente (sin reabrir).
     select * into r from public.pendientes x
-     where x.estancia_id = new.estancia_id and x.tipo = new.tipo and x.estado <> 'abierto'
+     where x.estancia_id = new.estancia_id and x.servicio_id = new.servicio_id and x.tipo = new.tipo and x.estado <> 'abierto'
        and (not (new.tipo = any (app.tipos_por_texto()) or new.datos ? 'escrito')
             or app.texto_pendiente_normalizado(x.descripcion) = app.texto_pendiente_normalizado(new.descripcion))
-       and not exists (select from public.pendientes s where s.anterior_id = x.id and s.tipo = x.tipo)
+       and not exists (select from public.pendientes s where s.anterior_id = x.id and s.servicio_id = x.servicio_id and s.tipo = x.tipo)
      order by x.cerrado_en desc, x.id
      limit 1;
     if r.id is not null
@@ -227,14 +228,14 @@ as $function$
     'nacio_en', p.nacio_en, 'nacio_de', p.nacio_de, 'proceso_desde', p.proceso_desde,
     'creado_por', case when p.creado_por is not null then jsonb_build_object(
       'id', p.creado_por,
-      'nombre', (select m.nombre_completo from public.personal m where m.id = p.creado_por)) end,
+      'nombre', (select m.nombre_completo from public.personal m where m.id = p.creado_por and m.servicio_id = p.servicio_id)) end,
     'cerrado_por', case when p.cerrado_por is not null then jsonb_build_object(
       'id', p.cerrado_por,
-      'nombre', (select m.nombre_completo from public.personal m where m.id = p.cerrado_por)) end,
+      'nombre', (select m.nombre_completo from public.personal m where m.id = p.cerrado_por and m.servicio_id = p.servicio_id)) end,
     'resultado', app.resultado_de_pendiente(p),
     'fotos', (select coalesce(jsonb_agg(app.adjunto_json(j, a) order by j.creado_en desc), '[]'::jsonb)
-                from public.adjuntos j join public.archivos a on a.id = j.archivo_id
-               where j.pendiente_id = any (case when p.tipo in ('rx_lesion', 'rx_control')
+                from public.adjuntos j join public.archivos a on a.id = j.archivo_id and a.servicio_id = j.servicio_id
+               where j.servicio_id = p.servicio_id and j.pendiente_id = any (case when p.tipo in ('rx_lesion', 'rx_control')
                                                 then app.cadena_de_estudio(p) else array[p.id] end)
                  and a.subido_en is not null))
     || case when p.tipo in ('rx_lesion', 'rx_control')
@@ -311,7 +312,7 @@ begin
   end if;
   -- Mismo orden de candados que las demás operaciones: estancia y luego sus filas hijas.
   e := app.censo_tomar_estancia(v_estancia);
-  select * into p from public.pendientes where id = p_pendiente for update;
+  select * into p from public.pendientes x where x.id = p_pendiente and x.servicio_id = v_servicio for update;
   -- 1344: el reintento de un «Deshacer» sin respuesta contesta lo mismo; no vuelve a deshacer lo que siguió.
   r := app.guardado_repetido(p_clave, 'deshacer_pendiente', jsonb_build_object('pendiente', p_pendiente));
   if r is not null then
@@ -343,7 +344,7 @@ begin
       raise exception 'Ya pasó el tiempo para deshacer' using errcode = 'P0001';
     end if;
     update public.pendiente_solicitudes set deshecha_en = now(), deshecha_por = app.personal_actual()
-     where id = s.id returning * into s;
+     where id = s.id and servicio_id = v_servicio returning * into s;
     perform app.guardado_listo(p_clave, jsonb_build_object('pendiente_id', p.id));
     return jsonb_build_object('pendiente', to_jsonb(p), 'cancelado', null, 'solicitud_deshecha', to_jsonb(s));
   end if;
@@ -371,7 +372,7 @@ begin
   end if;
   -- 1344: otra persona ya le anotó algo a lo hecho. Reabrirlo escondería su nota.
   select x.nombre_completo into v_quien
-    from public.pendiente_resultados_agregados g join public.personal x on x.id = g.creado_por
+    from public.pendiente_resultados_agregados g join public.personal x on x.id = g.creado_por and x.servicio_id = g.servicio_id
    where g.servicio_id = v_servicio and g.pendiente_id = p.id and g.creado_por is distinct from v_yo
    order by g.creado_en limit 1;
   if v_quien is not null then
@@ -382,9 +383,10 @@ begin
   update public.pendientes x
      set estado = 'cancelado', cerrado_en = now(), cerrado_por = app.personal_actual(),
          cierre_decision = 'no_aplica', cierre_nota = 'Se deshizo el pendiente anterior'
-   where x.estancia_id = p.estancia_id and x.estado = 'abierto' and x.tipo = 'labs_tomados'
+   where x.estancia_id = p.estancia_id and x.servicio_id = v_servicio and x.estado = 'abierto' and x.tipo = 'labs_tomados'
      and (x.anterior_id = p.id
-          or x.nacio_de in (select y.id from public.pendientes y where y.anterior_id = p.id and y.tipo = 'labs_tomados'))
+          or x.nacio_de in (select y.id from public.pendientes y
+                         where y.anterior_id = p.id and y.servicio_id = v_servicio and y.tipo = 'labs_tomados'))
   returning * into c;
 
   insert into public.pendientes (unidad_id, servicio_id, estancia_id, tipo, descripcion, origen,
@@ -396,7 +398,7 @@ begin
   if n.id is null then
     -- Ya hay otro abierto del mismo tipo (lo agregó alguien más): ese es el vigente.
     select * into n from public.pendientes x
-     where x.estancia_id = p.estancia_id and x.tipo = p.tipo and x.estado = 'abierto'
+     where x.estancia_id = p.estancia_id and x.servicio_id = v_servicio and x.tipo = p.tipo and x.estado = 'abierto'
        and not (x.datos ? 'escrito')
        and (not (p.tipo = any (app.tipos_por_texto()))
             or coalesce(lower(trim(x.descripcion)), '') = coalesce(lower(trim(p.descripcion)), ''));
@@ -504,7 +506,7 @@ begin
     raise exception 'Pendiente no encontrado' using errcode = 'P0002';
   end if;
   perform app.censo_tomar_estancia(p.estancia_id);
-  select * into p from public.pendientes x where x.id = p_pendiente for update;
+  select * into p from public.pendientes x where x.id = p_pendiente and x.servicio_id = v_servicio for update;
   if p.estado <> 'abierto' then
     -- Asignar algo ya cerrado no tiene «lo mismo que había»: siempre se dice quién lo cerró.
     perform app.rechazar_ya_hecho(
@@ -536,7 +538,7 @@ begin
   end if;
   if v_previa.id is not null then
     update public.pendiente_asignaciones set retirada_en = now(), retirada_por = v_yo.id
-     where id = v_previa.id;
+     where id = v_previa.id and servicio_id = v_servicio;
   end if;
   if p_para is not null then
     insert into public.pendiente_asignaciones
@@ -571,7 +573,7 @@ begin
     raise exception 'Pendiente no encontrado' using errcode = 'P0002';
   end if;
   perform app.censo_tomar_estancia(p.estancia_id);
-  select * into p from public.pendientes x where x.id = p_pendiente for update;
+  select * into p from public.pendientes x where x.id = p_pendiente and x.servicio_id = v_servicio for update;
   r := app.guardado_repetido(p_clave, 'deshacer_asignacion',
     jsonb_build_object('pendiente', p_pendiente, 'quedo', p_quedo));
   if r is not null then
@@ -612,7 +614,7 @@ begin
     antes := null;
   end if;
   if a.id is not null then
-    update public.pendiente_asignaciones set retirada_en = now(), retirada_por = v_yo where id = a.id;
+    update public.pendiente_asignaciones set retirada_en = now(), retirada_por = v_yo where id = a.id and servicio_id = v_servicio;
   end if;
   if antes.id is not null then
     insert into public.pendiente_asignaciones
@@ -672,7 +674,7 @@ begin
   if p.estado = 'resuelto' and p.cerrado_en >= a.subido_en then
     raise exception 'El pendiente ya quedó hecho con esta foto: se queda' using errcode = 'P0001';
   end if;
-  update public.archivos set anulado_en = now(), anulado_motivo = v_motivo where id = a.id;
+  update public.archivos set anulado_en = now(), anulado_motivo = v_motivo where id = a.id and servicio_id = v_servicio;
   return jsonb_build_object('archivo_id', a.id, 'repetido', false);
 end $$;
 comment on function app.fn_deshacer_foto(uuid) is
@@ -800,7 +802,7 @@ begin
             left join lateral jsonb_each(coalesce(z.datos -> 'capturados', '{}')) k on true
            where z.servicio_id = v_servicio and z.estancia_id = b.estancia_id and z.estado = 'abierto'
            group by z.id) q
-   where y.id = q.id and (y.datos ? 'capturados' or y.datos ? 'resultado_en');
+   where y.id = q.id and y.servicio_id = v_servicio and (y.datos ? 'capturados' or y.datos ? 'resultado_en');
   -- «Corregir …»: se retira el que nació con esos números, si nadie lo tocó, y vuelve el que ellos habían retirado.
   update public.pendientes y
      set estado = 'cancelado', cerrado_en = now(), cerrado_por = v_yo, cierre_decision = 'no_aplica', cierre_nota = v_motivo
@@ -842,7 +844,7 @@ begin
     raise exception 'Valoración no encontrada' using errcode = 'P0002';
   end if;
   perform app.censo_tomar_estancia(v.estancia_id);
-  select * into v from public.valoraciones where id = v.id;
+  select * into v from public.valoraciones where id = v.id and servicio_id = v_servicio;
   if v.anulado_en is not null then
     return v;
   end if;
@@ -859,7 +861,8 @@ begin
   if n.id is not null then
     update public.pendientes x set datos = a.datos || x.datos
       from public.pendientes a
-     where x.id = n.id and x.datos ->> 'valoracion_id' = v.id::text and a.id = x.anterior_id;
+     where x.id = n.id and x.servicio_id = v_servicio and x.datos ->> 'valoracion_id' = v.id::text
+       and a.id = x.anterior_id and a.servicio_id = v_servicio;
     insert into public.pendiente_solicitudes
       (unidad_id, servicio_id, pendiente_id, estancia_id, modo, formato_emitido_id, folio, desde, heredada_de, registrada_por)
     select s.unidad_id, s.servicio_id, n.id, s.estancia_id, s.modo, s.formato_emitido_id, s.folio, s.desde, s.id,
@@ -888,7 +891,7 @@ begin
     raise exception 'Pendiente no encontrado' using errcode = 'P0002';
   end if;
   perform app.censo_tomar_estancia(p.estancia_id);
-  select * into p from public.pendientes where id = p.id for update;
+  select * into p from public.pendientes x where x.id = p_pendiente and x.servicio_id = v_servicio for update;
   if app.pendiente_se_cierra_haciendo(p) is not null or p.tipo = 'en_condiciones'
      or p.tipo = 'material_osteosintesis' and not app.material_es_llegada(p) then
     raise exception 'Se corrige donde se hizo' using errcode = 'P0001';
@@ -934,7 +937,7 @@ begin
     raise exception 'Sin sesión del servicio' using errcode = '42501';
   end if;
   return (select coalesce(jsonb_agg(app.adjunto_json(j, a) order by j.creado_en, j.id), '[]'::jsonb)
-            from public.adjuntos j join public.archivos a on a.id = j.archivo_id
+            from public.adjuntos j join public.archivos a on a.id = j.archivo_id and a.servicio_id = j.servicio_id
            where j.servicio_id = v_servicio
              and j.pendiente_id = any (app.serie_cadena_de_pendiente(p_pendiente, v_servicio))
              and a.subido_en is not null and a.anulado_en is null);
@@ -963,7 +966,7 @@ begin
   with lista as materialized (
     select x.*,
            coalesce(x.guardia_dia, app.fecha_local(x.creado_en - interval '7 hours', v_zona)) as dia_guardia,
-           exists (select from public.pendientes a where a.id = x.anterior_id and a.tipo = x.tipo) as reabierto
+           exists (select from public.pendientes a where a.id = x.anterior_id and a.servicio_id = v_servicio and a.tipo = x.tipo) as reabierto
       from public.pendientes x
       join public.estancias e on e.id = x.estancia_id and e.servicio_id = v_servicio and e.invalidada_en is null
      where x.servicio_id = v_servicio
@@ -1017,7 +1020,7 @@ begin
                'egresado', e.egreso_en is not null)
              order by e.cama nulls last, e.ingreso_en)
         from public.estancias e
-        join public.pacientes pa on pa.id = e.paciente_id
+        join public.pacientes pa on pa.id = e.paciente_id and pa.unidad_id = e.unidad_id
        where e.servicio_id = v_servicio and e.id in (select l.estancia_id from lista l)), '[]'::jsonb),
     'pedidos', coalesce((
       select jsonb_agg(jsonb_build_object(
@@ -1048,7 +1051,8 @@ begin
                'serie', app.serie_de_pendiente(l.id, v_servicio),
                'resultado', case when l.estado <> 'abierto' then app.resultado_de_pendiente_id(l.id, v_servicio) end,
                -- 1344: fotos vivas, también las de antes de un «Deshacer».
-               'fotos', (select count(*) from public.adjuntos j join public.archivos a on a.id = j.archivo_id
+               'fotos', (select count(*) from public.adjuntos j
+                           join public.archivos a on a.id = j.archivo_id and a.servicio_id = j.servicio_id
                           where j.servicio_id = v_servicio and a.subido_en is not null and a.anulado_en is null
                             and j.pendiente_id = any (case when l.anterior_id is null then array[l.id]
                                                            else app.serie_cadena_de_pendiente(l.id, v_servicio) end)),
@@ -1076,6 +1080,177 @@ begin
   ) into v_resultado;
   return v_resultado;
 end $function$;
+
+-- La clave de una actualización diaria vale dentro de su servicio.
+alter table public.pendiente_actualizaciones
+  drop constraint pendiente_actualizaciones_clave_idempotencia_key,
+  add constraint pendiente_actualizaciones_clave_idempotencia_key unique (servicio_id, clave_idempotencia);
+
+CREATE OR REPLACE FUNCTION app.fn_actualizacion_diaria(p_estancia uuid, p_valor valor_actualizacion, p_nota text DEFAULT NULL::text, p_clave_idempotencia uuid DEFAULT NULL::uuid, p_origen text DEFAULT 'embudo'::text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+AS $function$
+declare
+  v_servicio uuid := app.exigir_captura();
+  e public.estancias := app.censo_tomar_estancia(p_estancia);
+  v_nota text := left(nullif(trim(p_nota), ''), 1000);
+  v_origen text := coalesce(p_origen, 'embudo');
+  -- Día de guardia (corte de las 07:00) en la zona de la unidad del servicio.
+  v_hoy date := app.fecha_local(now() - interval '7 hours', app.zona_horaria_servicio(v_servicio));
+  p public.pendientes;
+  a public.pendiente_actualizaciones;
+begin
+  if p_valor is null then
+    raise exception 'Indica cómo sigue el paciente' using errcode = '22023';
+  end if;
+  if v_origen not in ('embudo', 'un_toque') then
+    raise exception 'Origen desconocido (embudo, un_toque)' using errcode = '22023';
+  end if;
+  if v_origen = 'un_toque' and p_valor <> 'sigue_igual' then
+    raise exception 'De un toque solo se marca «Sigue igual»' using errcode = '22023';
+  end if;
+  if p_clave_idempotencia is not null then
+    select * into a from public.pendiente_actualizaciones
+     where clave_idempotencia = p_clave_idempotencia and servicio_id = v_servicio;
+    if found then
+      return jsonb_build_object('actualizacion', to_jsonb(a), 'estado', e.estado, 'repetida', true);
+    end if;
+  end if;
+  select * into p from public.pendientes x
+   where x.estancia_id = e.id and x.servicio_id = v_servicio and x.tipo = 'a_cargo_otro_servicio'
+     and x.estado = 'abierto' for update;
+  if p.id is null and e.estado not in ('en_evolucion', 'prealta', 'listo_para_alta', 'alta_demorada')
+     and not exists (select from public.manejos_conjuntos mc
+                      where mc.estancia_id = e.id and mc.servicio_id = v_servicio and mc.concluido_en is null)
+     and not app.no_apto_vigente(e) then
+    raise exception 'La actualización diaria es para pacientes en evolución o a cargo de otro servicio'
+      using errcode = 'P0001';
+  end if;
+  if p_valor = 'regresa_ortopedia' then
+    raise exception 'Para regresar a Ortopedia indica la cama («Regresa a Ortopedia»)' using errcode = '22023';
+  end if;
+  -- De un toque: si ya está actualizado hoy (y no se deshizo), no se duplica.
+  if v_origen = 'un_toque' then
+    select * into a from public.pendiente_actualizaciones u
+     where u.estancia_id = e.id and u.servicio_id = v_servicio and u.anulada_en is null
+       and u.fecha_bitacora = v_hoy
+     order by u.secuencia desc limit 1;
+    if found then
+      return jsonb_build_object('actualizacion', to_jsonb(a), 'estado', e.estado, 'repetida', true);
+    end if;
+  end if;
+  insert into public.pendiente_actualizaciones
+    (unidad_id, servicio_id, pendiente_id, estancia_id, fecha_bitacora, valor, texto, clave_idempotencia,
+     creado_por, origen)
+  values (e.unidad_id, e.servicio_id, p.id, e.id, v_hoy, p_valor, v_nota,
+          p_clave_idempotencia, app.personal_actual(), v_origen)
+  returning * into a;
+  if p_valor = 'puede_irse' and p.id is not null then
+    update public.pendientes
+       set estado = 'resuelto', cerrado_en = now(), cerrado_por = app.personal_actual(), cierre_decision = 'hecho',
+           cierre_nota = 'Ya puede irse'
+     where id = p.id and servicio_id = v_servicio;
+  end if;
+  -- 0422: «Empeoró» regresa a en evolución a quien ya podía irse.
+  if p_valor = 'empeoro' and e.estado in ('prealta', 'listo_para_alta', 'alta_demorada') then
+    update public.estancias
+       set estado = 'en_evolucion', estado_manual = true, estado_motivo = 'Empeoró (actualización diaria)'
+     where id = e.id and servicio_id = v_servicio returning * into e;
+  end if;
+  if p_valor = 'puede_irse' and e.estado not in ('listo_para_alta', 'alta_demorada') then
+    update public.estancias
+       set estado = 'listo_para_alta', estado_manual = true, estado_motivo = 'Ya puede irse (actualización diaria)'
+     where id = e.id and servicio_id = v_servicio returning * into e;
+  end if;
+  return jsonb_build_object('actualizacion', to_jsonb(a), 'estado', e.estado, 'repetida', false);
+end $function$
+;
+
+CREATE OR REPLACE FUNCTION app.fn_regresa_ortopedia(p_estancia uuid, p_cama text DEFAULT NULL::text, p_misma boolean DEFAULT false, p_nota text DEFAULT NULL::text, p_clave_idempotencia uuid DEFAULT NULL::uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+AS $function$
+declare
+  v_servicio uuid := app.exigir_captura();
+  e public.estancias := app.censo_tomar_estancia(p_estancia);
+  v_cama text := upper(nullif(trim(p_cama), ''));
+  p public.pendientes;
+  m public.manejos_conjuntos;
+  c public.cambios_de_servicio;
+  v_actualizacion uuid;
+  antes public.estancias := e;
+begin
+  if p_clave_idempotencia is not null then
+    select x.* into c from public.cambios_de_servicio x
+      join public.pendiente_actualizaciones u on u.id = x.actualizacion_id and u.servicio_id = x.servicio_id
+     where u.clave_idempotencia = p_clave_idempotencia and x.servicio_id = v_servicio and x.estancia_id = e.id;
+    if c.id is not null then
+      return jsonb_build_object('cambio_id', c.id, 'estancia_id', e.id, 'estado', e.estado, 'cama', e.cama,
+                                'cama_ajena', e.cama_ajena, 'repetida', true);
+    end if;
+  end if;
+  select * into p from public.pendientes x
+   where x.estancia_id = e.id and x.servicio_id = v_servicio and x.tipo = 'a_cargo_otro_servicio' and x.estado = 'abierto' for update;
+  select * into m from public.manejos_conjuntos x
+   where x.estancia_id = e.id and x.servicio_id = v_servicio and x.concluido_en is null for update;
+  if p.id is null and m.id is null and not e.cama_ajena then
+    raise exception 'Ya está a cargo de Ortopedia en su cama' using errcode = 'P0001';
+  end if;
+  if coalesce(p_misma, false) then
+    if e.cama_ajena then
+      raise exception 'Su cama es de otro servicio: elige una cama de Ortopedia' using errcode = '22023';
+    end if;
+  else
+    -- Cama de Ortopedia: el disparador censo_cama valida que esté libre (cama única).
+    update public.estancias set cama_ajena = false, cama = v_cama where id = e.id and servicio_id = v_servicio;
+  end if;
+  -- La actualización del día (bitácora), como siempre: «Regresa a Ortopedia» (con el pendiente de
+  -- antes de 0556 o con la marca; el check que exigía el pendiente se relaja arriba).
+  if p.id is not null or m.id is not null then
+    insert into public.pendiente_actualizaciones
+      (unidad_id, servicio_id, pendiente_id, estancia_id, fecha_bitacora, valor, texto, clave_idempotencia, creado_por)
+    values (e.unidad_id, e.servicio_id, p.id, e.id,
+            -- Día de guardia (corte de las 07:00) en la zona de la unidad del servicio.
+            app.fecha_local(now() - interval '7 hours', app.zona_horaria_servicio(e.servicio_id)),
+            'regresa_ortopedia',
+            left(nullif(trim(p_nota), ''), 1000), p_clave_idempotencia, app.personal_actual())
+    returning id into v_actualizacion;
+  end if;
+  if p.id is not null then
+    update public.pendientes
+       set estado = 'resuelto', cerrado_en = now(), cerrado_por = app.personal_actual(), cierre_decision = 'hecho',
+           cierre_nota = 'Regresa a Ortopedia'
+     where id = p.id and servicio_id = v_servicio;
+  end if;
+  if m.id is not null then
+    update public.manejos_conjuntos
+       set concluido_en = now(), concluido_por = app.personal_actual(), conclusion = 'regresa'
+     where id = m.id and servicio_id = v_servicio;
+  end if;
+  if p.id is not null or m.id is not null then
+    update public.estancias set estado_motivo = 'Regresó a Ortopedia'
+     where id = e.id and servicio_id = v_servicio and estado = 'en_evolucion';
+  end if;
+  select * into e from public.estancias x where x.id = p_estancia and x.servicio_id = v_servicio;
+  insert into public.cambios_de_servicio
+    (unidad_id, servicio_id, estancia_id, sentido, servicio_destino, cama_anterior, cama_ajena_anterior,
+     cama_nueva, cama_ajena_nueva, estado_anterior, estado_motivo_anterior, estado_manual_anterior,
+     pendiente_id, manejo_id, actualizacion_id, creado_por)
+  values (e.unidad_id, e.servicio_id, e.id, 'regresa',
+          coalesce(m.servicio_conjunto, left(nullif(trim(p.datos ->> 'servicio'), ''), 100),
+                   case when e.via_ingreso = 'otro_servicio' then left(e.via_ingreso_detalle, 100) end),
+          antes.cama, antes.cama_ajena, e.cama, e.cama_ajena,
+          antes.estado, antes.estado_motivo, antes.estado_manual, p.id, m.id,
+          v_actualizacion, app.personal_actual())
+  returning * into c;
+  return jsonb_build_object('cambio_id', c.id, 'estancia_id', e.id, 'estado', e.estado, 'cama', e.cama,
+                            'cama_ajena', e.cama_ajena, 'repetida', false, 'version', e.version);
+end $function$
+;
 
 revoke all on function app.pendiente_siguiente(public.pendientes), app.pendiente_deshecho(public.pendientes),
   app.pendiente_pasar_quien_lo_tiene(uuid, uuid, uuid), app.pendiente_usa_captura(public.pendientes, timestamptz, text[]),

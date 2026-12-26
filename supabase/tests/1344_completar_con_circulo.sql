@@ -202,4 +202,36 @@ begin
   assert pg_temp.falla(format('select app.fn_deshacer_foto(%L)', f)) ->> 'mensaje' like 'Ya pasó el tiempo%';
 end $$;
 
+-- ── La clave de una actualización diaria vale dentro de su servicio ──────────────────────────────────────────────
+do $$
+declare
+  r jsonb;
+  n text;
+  v_dia jsonb;
+  v_regreso jsonb;
+begin
+  foreach n in array array['ana', 'dora', 'carla'] loop
+    perform pg_temp.soy(n);
+    perform pg_temp.ingresa('sigue ' || n, 40 + length(n));
+    perform app.fn_manejo_conjunto(pg_temp.e('sigue ' || n), 'Cardiología', 'Arritmia');
+    -- La misma clave en cada servicio: cada quien guarda lo suyo.
+    r := app.fn_actualizacion_diaria(pg_temp.e('sigue ' || n), 'mejoro', 'De ' || n, pg_temp.k('dia'));
+    assert not (r ->> 'repetida')::boolean and r #>> '{actualizacion,texto}' = 'De ' || n, n || r::text;
+    -- Repetirla en el mismo servicio devuelve lo ya guardado.
+    v_dia := app.fn_actualizacion_diaria(pg_temp.e('sigue ' || n), 'mejoro', 'De ' || n, pg_temp.k('dia'));
+    assert (v_dia ->> 'repetida')::boolean and v_dia -> 'actualizacion' = r -> 'actualizacion', n || v_dia::text;
+    r := app.fn_regresa_ortopedia(pg_temp.e('sigue ' || n), '40' || length(n), false, 'Ya estable', pg_temp.k('regreso'));
+    assert not (r ->> 'repetida')::boolean, n || r::text;
+    v_regreso := app.fn_regresa_ortopedia(pg_temp.e('sigue ' || n), '40' || length(n), false, 'Ya estable', pg_temp.k('regreso'));
+    assert (v_regreso ->> 'repetida')::boolean and v_regreso ->> 'cambio_id' = r ->> 'cambio_id', n || v_regreso::text;
+  end loop;
+  assert (select count(*) = 6 and count(distinct u.servicio_id) = 3 from public.pendiente_actualizaciones u
+           where u.clave_idempotencia in (pg_temp.k('dia'), pg_temp.k('regreso'))), 'una de cada una por servicio';
+  -- La vecina no llega a lo de Ana con su clave.
+  assert pg_temp.falla(format('select app.fn_actualizacion_diaria(%L, ''mejoro'', null, %L)', pg_temp.e('sigue ana'), pg_temp.k('dia')))
+    ->> 'codigo' = 'P0002';
+  assert pg_temp.falla(format('select app.fn_regresa_ortopedia(%L, null, true, null, %L)', pg_temp.e('sigue ana'), pg_temp.k('regreso')))
+    ->> 'codigo' = 'P0002';
+end $$;
+
 rollback;
