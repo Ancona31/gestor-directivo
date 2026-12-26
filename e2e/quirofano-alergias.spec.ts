@@ -411,9 +411,13 @@ test("otro servicio y las tarjetas de quien modera: sin burbuja, y el dato ajeno
          where unidad_id = '${e.unidadId}' and sala_id = '${e.sala3}' and liberada_en is null`);
   await page.goto(`/quirofano/colegiada/oficial?dia=${e.dia(1)}`);
   const deOficial = page.locator("[data-fila-oficial]");
+  // Por su identificador: otra prueba le cambia el nombre.
+  const deLaColegiada = uuid(
+    psql(`select programacion_actual_id from public.cirugias where id = '${e.cx.colegiada}'`),
+  );
   await expect(deOficial.filter({ hasText: "Vecino Ajeno" })).toHaveCount(1);
   await expect(marca(deOficial.filter({ hasText: "Vecino Ajeno" }))).toHaveCount(0);
-  await expect(marca(deOficial.filter({ hasText: "Damaris Uc" }))).toHaveAttribute(
+  await expect(marca(page.locator(`[data-fila-oficial='${deLaColegiada}']`))).toHaveAttribute(
     "data-alergias",
     "sin-dato",
   );
