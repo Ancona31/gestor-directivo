@@ -246,6 +246,9 @@ export type Database = {
 "camas_libres":
 { Args: { "servicio": string }; Returns: Json
                            },
+"cambio_de_activo":
+{ Args: { "p_persona": string }; Returns: number
+                           },
 "cambios_de_reparto_material":
 { Args: { "p_antes": Json,"p_despues": Json }; Returns: {
               "claves": (string)[],"empresa_anterior": string,"empresa_nueva": string,"vigente_desde": string,"vigente_hasta": string
@@ -4254,6 +4257,14 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
+"persona_de_la_jefatura":
+{ Args: { "j": Omit<Database["public"]['Tables']["personal"]['Row'], Database["public"]['Tables']["personal"]['ComputedFields']>,"p_persona": string }; Returns: Database["public"]['Tables']["personal"]['Row']
+                          SetofOptions: {
+        from: "*"
+        to: "personal"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "persona_de_mi_foto":
 { Args: Record<PropertyKey, never>; Returns: Database["public"]['Tables']["personal"]['Row']
                           SetofOptions: {
@@ -4918,6 +4929,9 @@ export type Database = {
                            },
 "reto_crear":
 { Args: { "proposito": string,"reto": string,"sujeto": string }; Returns: string
+                           },
+"revisar_cambio_de_activo":
+{ Args: { "p_cambio": number,"p_persona": string }; Returns: undefined
                            },
 "revisar_codigo":
 { Args: { "p_equipo": string,"p_hospital": string,"p_huella": string,"p_persona": string }; Returns: Record<string, unknown>
