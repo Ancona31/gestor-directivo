@@ -66,6 +66,7 @@ Cada módulo tiene una sola sesión hasta terminar la aplicación: al llenarse g
 | 2026-12-26-37 · Acortar la cola (A, E, F y C de su propuesta), con el PR 252 incluido. Aparte y después: e2e con tres trabajadores, y no cancelar las pruebas de `develop` | Rendimiento | 26-dic-2026 | Terminado, revisado por Base (42) y unido (PR 264). Sigue: un PR de Rendimiento con e2e en tres trabajadores. En pruebas, la app puede publicarse minutos antes que su base: el PM avisa a Ángel cuando ya entró. Para la fase 17: en producción la app nunca se publica antes que su base; y Base corrige que `bd:todo` no marque error con una migración rota | Rendimiento y Base |
 | 2026-12-26-36 · Revisar el PR 256 de Rendimiento, ajuste del control de sesiones | Acceso | 26-dic-2026 | Terminado: pasa, y el 256 ya está unido | — |
 | 2026-12-26-49 · Una prueba del encabezado en teléfono (`encabezado-telefono.spec.ts:44`) falla en `develop` y detiene a todos los PR | Base | 26-dic-2026 | Terminado, revisado por Rendimiento y unido (PR 270). Era la prueba, no la app | — |
+| 2026-12-26-61 · Fase 1 en Piso: cama, estado, alta y traslado, en cuatro PR. El primero impide, también con la protección apagada, cuatro fallas graves que ya están en `develop`: dos pacientes en una cama, dos egresos a la vez, «Deshacer» que toca otro egreso y liberar otra cama | Piso | 26-dic-2026 | En construcción (1358); lo revisa Material. Decidido por el PM, por parecido con «Preguntar por el nuevo»: si marcaron grave o «Empeoró» después de abrir el egreso, se pregunta, sin impedir el alta. «Deshacer» nunca toca lo de otra persona, ni apagada. Quirófano corrige que su cierre repita una salida ya marcada | Piso |
 | 2026-12-26-60 · Repetir un guardado sin haber visto el cambio de otra persona enseña el choque, nunca «listo» sin guardar. Necesario antes de encender cada módulo | Base | 26-dic-2026 | Mandado. Hecho en Material (266); Quirófano lo lleva en Ajustes; Base ve Piso y Acceso | Base |
 | 2026-12-26-58 · «Hoy», «Ayer» y «Antier» de Piso con la hora del servidor (rama `piso/dia-del-servidor`, sin migración) | Piso | 26-dic-2026 | Construido; abre su PR y lo revisa Quirófano. Quirófano, Acceso y Base usan la misma pieza en lo suyo | Quirófano |
 | 2026-12-26-59 · Cinco pruebas de `residentes-guardias.spec.ts` fallan de 05:00 a 07:00 de Mérida y detienen PR ajenos (e2e 4) | Piso | 26-dic-2026 | Base lo arregló en el PR 277, solo pruebas; pasa la revisión de Piso y entra primero. Lo de «Recibido» espera a Ángel | Pruebas automáticas |
@@ -135,5 +136,6 @@ La última en `develop` es la 1340.
 | 1351 | 1351 | Base | Nombre de quien modera |
 | 1352 | 1356 | Base | Base del 259, hora del hospital; la comprueba Rendimiento (2026-12-26-56) |
 | 1357 | 1357 | Material | Contratos, fase 1 (2 de 4) |
+| 1358 | 1358 | Piso | Camas y egresos (61) |
 
-El 1316, el 1319 y el 1335 no se usan. Del 1358 en adelante está libre: el número se da al ir a unir, en el orden en que cada PR quede listo.
+El 1316, el 1319 y el 1335 no se usan. Del 1359 en adelante está libre: el número se da al ir a unir, en el orden en que cada PR quede listo.
