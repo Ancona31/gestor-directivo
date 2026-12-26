@@ -1,19 +1,33 @@
 "use client";
 
 import { useId, useLayoutEffect, useRef, useState, useTransition } from "react";
-import { Avatar, Aviso, Boton } from "@/componentes/ui";
+import { Avatar, Aviso, Boton, useVisto } from "@/componentes/ui";
 import { nombreParaTitulo } from "@/lib/acceso/accesos-jefatura";
+import {
+  escribirEmpresa,
+  escribirTexto,
+  loDeAhora,
+  textosDelChoque,
+  type DatosDeProveedorVistos,
+} from "@/lib/acceso/guardado-datos";
 import {
   AVISO_SIN_LIGAR,
   empresaElegida,
   MAXIMO_EMPRESA,
   type EmpresaProveedora,
 } from "@/lib/acceso/proveedor";
+import { vistoTrasChoque, type Visto } from "@/lib/dominio/guardado";
 import { iniciales } from "@/lib/dominio/plantilla";
 import { cambiarDatosProveedor } from "@/lib/servidor/proveedores";
 import { Encabezado } from "../../_acceso/PiezasEnvio";
+import { useTarjetaDeChoque } from "../_componentes/useTarjetaDeChoque";
 import { CampoEmpresa } from "./CampoEmpresa";
 import { guardarAccion } from "@/lib/navegacion/acciones";
+
+const NOMBRES_DE_DATOS = {
+  nombre: { nombre: "Nombre", cambio: "El nombre ya cambió" },
+  empresa: { nombre: "Empresa", cambio: "La empresa ya cambió" },
+};
 
 function limpio(texto: string): string {
   return texto.replace(/\s+/g, " ").trim();
@@ -28,7 +42,8 @@ function limpio(texto: string): string {
 export function CambiarDatosProveedor({
   persona,
   empresa: empresaActual,
-  ligada,
+  ligada: ligadaAlAbrir,
+  referencia,
   empresas,
   alCancelar,
   alGuardado,
@@ -38,6 +53,8 @@ export function CambiarDatosProveedor({
   empresa: string;
   /** ¿Su cuenta ya está ligada con una empresa de Material? */
   ligada: boolean;
+  /** El id de esa empresa, o null sin ligar. */
+  referencia: string | null;
   empresas: readonly EmpresaProveedora[];
   alCancelar: () => void;
   alGuardado: () => void;
@@ -48,6 +65,11 @@ export function CambiarDatosProveedor({
   const [empresa, setEmpresa] = useState(empresaActual);
   const [error, setError] = useState<string | null>(null);
   const [ocupado, iniciar] = useTransition();
+  const { visto, clave, guardado } = useVisto<DatosDeProveedorVistos>(persona.id, {
+    nombre: persona.nombre,
+    empresa: { nombre: empresaActual, referencia },
+  });
+  const { abrir, tarjeta } = useTarjetaDeChoque();
   const caja = useRef<HTMLTextAreaElement>(null);
 
   // El nombre crece con lo escrito (los nombres largos dan vuelta, no se recortan).
@@ -60,34 +82,56 @@ export function CambiarDatosProveedor({
 
   const nombreNuevo = limpio(nombre);
   const elegida = empresaElegida(empresas, empresa);
-  const cambioNombre = nombreNuevo !== limpio(persona.nombre);
+  const ligada =
+    visto.empresa.referencia === referencia ? ligadaAlAbrir : Boolean(visto.empresa.referencia);
   // Se compara lo escrito, no la elegida: si solo cambia el nombre, la liga no se mueve.
-  const tocoEmpresa = limpio(empresa) !== limpio(empresaActual);
-  const cambioEmpresa = tocoEmpresa || (!ligada && Boolean(elegida.referencia));
+  const tocoEmpresa = limpio(empresa) !== limpio(visto.empresa.nombre);
   const sinLigar = Boolean(elegida.nombre) && !elegida.referencia && (tocoEmpresa || !ligada);
   const valido = nombreNuevo.length >= 3 && Boolean(elegida.nombre);
 
-  function guardar() {
+  function guardar(v: Visto<DatosDeProveedorVistos>, ponerEmpresa = false) {
     setError(null);
+    const cambioNombre = nombreNuevo !== limpio(v.nombre);
+    const cambioEmpresa = ponerEmpresa || tocoEmpresa || (!ligada && Boolean(elegida.referencia));
     if (!cambioNombre && !cambioEmpresa) return alGuardado();
+    const cambios = {
+      ...(cambioNombre ? { nombre: nombreNuevo } : {}),
+      ...(cambioEmpresa ? { empresa: elegida } : {}),
+    };
     guardarAccion(
       iniciar,
       {
         nombre: "Cambiar sus datos",
         accion: cambiarDatosProveedor,
-        args: () => [
-          persona.id,
-          {
-            ...(cambioNombre ? { nombre: nombreNuevo } : {}),
-            ...(cambioEmpresa ? { empresa: elegida } : {}),
-          },
-        ],
+        args: () => [persona.id, cambios, { visto: v, clave: clave([cambios, v]) }],
         repetible: false,
       },
       (r) => {
-        if (!r.ok) return setError(r.error);
-        alAviso("Datos guardados.");
-        alGuardado();
+        if (r.ok) {
+          alAviso("Datos guardados.");
+          return alGuardado();
+        }
+        const choque = r.choque;
+        if (!choque) return setError(r.error);
+        abrir(choque, {
+          modo: "elegir",
+          descripcion: persona.nombre,
+          ...textosDelChoque(choque, {
+            nombres: NOMBRES_DE_DATOS,
+            escribir: (dato, valor) =>
+              dato === "empresa" ? escribirEmpresa(valor, empresas) : escribirTexto(valor),
+            mio: { nombre: nombreNuevo, empresa: elegida },
+            visto: v,
+          }),
+          alPoner: () => guardar(guardado(vistoTrasChoque(v, choque)), cambioEmpresa),
+          alDejar: () => {
+            const ahora = vistoTrasChoque(v, choque);
+            guardado(ahora);
+            const datos = loDeAhora(choque);
+            if ("nombre" in datos) setNombre(ahora.nombre);
+            if ("empresa" in datos) setEmpresa(ahora.empresa.nombre);
+          },
+        });
       },
     );
   }
@@ -98,9 +142,10 @@ export function CambiarDatosProveedor({
       data-vista-datos=""
       onSubmit={(e) => {
         e.preventDefault();
-        if (valido) guardar();
+        if (valido) guardar(visto);
       }}
     >
+      {tarjeta}
       <Encabezado
         arriba={<Avatar texto={iniciales(persona.nombre)} semilla={persona.id} tamano="grande" />}
         titulo={`Datos de ${nombreParaTitulo(persona.nombre)}`}

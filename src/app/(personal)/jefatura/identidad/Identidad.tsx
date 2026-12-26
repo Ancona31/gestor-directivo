@@ -2,15 +2,20 @@
 
 import { useRef, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { Aviso, Boton, Campo, FilaLista, Icono, Lista, Pantalla } from "@/componentes/ui";
+import { Aviso, Boton, Campo, FilaLista, Icono, Lista, Pantalla, useVisto } from "@/componentes/ui";
+import { escribirTexto, loDeAhora, textosDelChoque } from "@/lib/acceso/guardado-datos";
+import { congelar, vistoTrasChoque, type Visto } from "@/lib/dominio/guardado";
 import {
   LIMITES_IDENTIDAD,
+  textosDeIdentidad,
   unidadImpresa,
   type Identidad as DatosIdentidad,
   type RanuraLogo,
+  type TextosIdentidad,
 } from "@/lib/dominio/identidad";
 import { CandadoTitular } from "../../configuracion/_comun/candado";
 import { useCambios } from "../_componentes/useCambios";
+import { loPusisteALas, useTarjetaDeChoque } from "../_componentes/useTarjetaDeChoque";
 import { guardarIdentidadAccion, quitarLogoAccion } from "./acciones";
 import { noSabemos } from "@/lib/navegacion/acciones";
 
@@ -21,7 +26,8 @@ interface Textos {
   ciudad: string;
 }
 
-function textosDe(i: DatosIdentidad): Textos {
+/** Los textos de la base puestos en los campos: tres renglones y, sin dato, vacío. */
+function textosDe(i: TextosIdentidad): Textos {
   return {
     instituciones: [i.instituciones[0] ?? "", i.instituciones[1] ?? "", i.instituciones[2] ?? ""],
     unidad: i.unidad ?? "",
@@ -29,6 +35,15 @@ function textosDe(i: DatosIdentidad): Textos {
     ciudad: i.ciudad ?? "",
   };
 }
+
+const NOMBRES_DE_DATOS = {
+  instituciones: { nombre: "Institución", cambio: "La institución ya cambió" },
+  unidad: { nombre: "Unidad", cambio: "El nombre de la unidad ya cambió" },
+  delegacion: { nombre: "Delegación", cambio: "La delegación ya cambió" },
+  ciudad: { nombre: "Ciudad", cambio: "La ciudad ya cambió" },
+};
+const escribir = (_: string, valor: unknown) =>
+  Array.isArray(valor) ? valor.join("\n") : escribirTexto(valor);
 
 const igual = (a: Textos, b: Textos) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -52,8 +67,10 @@ export function Identidad({
   catalogos?: ReactNode;
 }) {
   const router = useRouter();
-  const { guardar, ocupado, avisos } = useCambios();
-  const [guardados, setGuardados] = useState<Textos>(() => textosDe(identidad));
+  const { guardar, ocupado, avisos, limpiar } = useCambios();
+  // Lo guardado como se vio al abrir (o al guardar): no se mueve solo mientras se escribe.
+  const { visto: guardados, clave, guardado } = useVisto<Textos>("identidad", textosDe(identidad));
+  const { abrir, tarjeta } = useTarjetaDeChoque(limpiar);
   const [t, setT] = useState<Textos>(() => textosDe(identidad));
   const [logos, setLogos] = useState({
     principal: identidad.logo,
@@ -66,22 +83,54 @@ export function Identidad({
   const ranuraElegida = useRef<RanuraLogo>("principal");
   const cambiado = !igual(t, guardados);
 
-  const guardarTextos = () => {
-    const previos = guardados;
+  const quedo = (v: TextosIdentidad) => {
+    const nuevos = textosDe(v);
+    setT(nuevos);
+    return guardado(nuevos);
+  };
+
+  /** Va el formulario y lo que se vio: la base guarda solo la diferencia. */
+  const guardarTextos = (previos: Visto<Textos>) => {
+    const mio = textosDeIdentidad(t);
+    const visto = congelar(textosDeIdentidad(previos));
     guardar(
-      () => guardarIdentidadAccion(t),
+      async () => {
+        const r = await guardarIdentidadAccion(mio, { visto, clave: clave([mio, visto]) });
+        if (r.ok || !r.choque) return r;
+        const choque = r.choque;
+        const ahora = vistoTrasChoque(visto, choque);
+        abrir(choque, {
+          modo: "elegir",
+          descripcion: "Identidad de la unidad",
+          ...textosDelChoque(choque, { nombres: NOMBRES_DE_DATOS, escribir, mio, visto }),
+          alPoner: () => guardarTextos(guardado(textosDe(ahora))),
+          alDejar: () => {
+            guardado(textosDe(ahora));
+            setT(textosDe({ ...mio, ...loDeAhora(choque) }));
+          },
+        });
+        return r;
+      },
       (v) => {
-        const nuevos = textosDe(v);
-        setGuardados(nuevos);
-        setT(nuevos);
+        quedo(v);
+        const claveDeshacer = crypto.randomUUID();
+        const cuandoTuyo = loPusisteALas();
         return {
           mensaje: "Identidad guardada. Sale así en el censo y en los formatos.",
+          // Lo visto es lo que se dejó: se regresa lo propio y lo de otra persona se queda.
           deshacer: async () => {
-            const r = await guardarIdentidadAccion(previos).catch(noSabemos);
-            if (r.ok) {
-              setGuardados(previos);
-              setT(previos);
-            }
+            const r = await guardarIdentidadAccion(visto, {
+              visto: congelar(mio),
+              clave: claveDeshacer,
+            }).catch(noSabemos);
+            if (r.ok) quedo(r.valor);
+            else if ("choque" in r && r.choque)
+              abrir(r.choque, {
+                modo: "deshacer",
+                descripcion: "Identidad de la unidad",
+                ...textosDelChoque(r.choque, { nombres: NOMBRES_DE_DATOS, escribir, mio, visto }),
+                cuandoTuyo,
+              });
             return r;
           },
         };
@@ -155,6 +204,7 @@ export function Identidad({
     <Pantalla titulo="Identidad de la unidad" subtitulo="Censo impreso y formatos">
       <div className="flex flex-col gap-8 pb-8" data-identidad="">
         {avisos}
+        {tarjeta}
         <section aria-label="Vista previa de la cabecera" className="flex flex-col gap-2">
           <h2 className="mx-4 text-[0.75rem] font-semibold tracking-[0.04em] text-texto-secundario uppercase">
             Así sale en el papel
@@ -345,7 +395,7 @@ export function Identidad({
             <Boton
               variante="relleno"
               ancho="movil"
-              onClick={guardarTextos}
+              onClick={() => guardarTextos(guardados)}
               disabled={!cambiado}
               cargando={ocupado}
               data-guardar-identidad=""

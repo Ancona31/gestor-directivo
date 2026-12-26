@@ -1,0 +1,423 @@
+import { mkdirSync } from "node:fs";
+import { expect, test, type Browser, type Page } from "@playwright/test";
+import { colisiones } from "./apoyo/colisiones";
+import { entrarJefe, sembrarMiServicio, type Escenario } from "./apoyo/mi-servicio-bloques";
+import { conRelojDeLaOficial, ponerHora } from "./apoyo/reloj-oficial";
+import { haySupabase, ipDePrueba, motivoSinSupabase, psql } from "./apoyo/supabase";
+
+/**
+ * El enlace público de la programación oficial del día (1334; maqueta aprobada por Ángel el 25-dic, «Con
+ * nombre completo»):
+ *  1. Quien lo abre, en un celular y sin sesión, ve lo de la maqueta. NSS, agregado, diagnóstico y códigos
+ *     no llegan: se revisa todo lo que manda el servidor, no solo lo que se pinta.
+ *  2. Avisa que hay cambios sin decir cuáles; con la versión 2, los marca en el mismo enlace.
+ *  3. El moderador lo apaga, lo enciende y lo cambia; apagado, caducado e inventado se ven igual.
+ *  4. El del hospital de al lado enseña solo lo suyo.
+ * Datos ficticios. Nada depende del día ni de la hora en que corra.
+ *
+ * CAPTURAS_ENLACE=<carpeta> guarda las pantallas.
+ */
+test.skip(!haySupabase, motivoSinSupabase);
+test.setTimeout(240_000);
+const CAPTURAS = process.env.CAPTURAS_ENLACE ?? "";
+
+let e: Escenario;
+test.beforeAll(async () => {
+  conRelojDeLaOficial();
+  e = await sembrarMiServicio();
+  soloLasDeManana(e);
+});
+test.beforeEach(async ({ context }) => {
+  await context.setExtraHTTPHeaders({ "x-forwarded-for": ipDePrueba() });
+});
+
+/** Las de hoy fuera (si faltaran, la franja las pide primero) y las demás, confirmadas. */
+function soloLasDeManana(x: Escenario) {
+  psql(`update public.programaciones_quirofano set liberada_en = now(), liberada_motivo = 'suspendida'
+         where unidad_id = '${x.unidadId}' and liberada_en is null and fecha = '${x.dia(0)}';
+        update public.programaciones_quirofano set estado = 'programada'
+         where unidad_id = '${x.unidadId}' and liberada_en is null`);
+}
+const franja = (page: Page) => page.locator("[data-franja-oficial]");
+const inactivo = (page: Page) =>
+  page.getByRole("heading", { name: "Este enlace ya no está activo" });
+
+async function revisar(page: Page, nombre: string) {
+  for (const colorScheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme });
+    await page.waitForTimeout(400);
+    if (CAPTURAS) {
+      mkdirSync(CAPTURAS, { recursive: true });
+      await page.screenshot({ path: `${CAPTURAS}/${nombre}-${colorScheme}.png` });
+    }
+    expect(await colisiones(page), `${nombre} · ${colorScheme}`).toEqual([]);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+      `${nombre}: sin desplazamiento lateral`,
+    ).toBe(true);
+  }
+  await page.emulateMedia({ colorScheme: "light" });
+}
+
+/** Otra persona, sin sesión. `recibido()`: todo el texto que mandó el servidor. */
+async function anonimo(browser: Browser, width = 390, height = 844) {
+  const contexto = await browser.newContext({
+    viewport: { width, height },
+    extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
+  });
+  const page = await contexto.newPage();
+  const textos: Promise<string>[] = [];
+  page.on("response", (r) => {
+    if (/html|x-component|json/.test(r.headers()["content-type"] ?? ""))
+      textos.push(r.text().catch(() => ""));
+  });
+  return {
+    page,
+    recibido: async () => (await Promise.all(textos)).join("\n"),
+    cerrar: () => contexto.close(),
+  };
+}
+
+/** Lo liberado que NO debe salir (NSS, agregado, diagnóstico y códigos), como está guardado. */
+const excluidos = (unidad: string) =>
+  psql(`select string_agg(distinct v, '|') from public.mesa_liberaciones l
+          cross join lateral jsonb_array_elements(l.contenido -> 'filas') f
+          cross join lateral unnest(array[f ->> 'nss', f ->> 'agregado', f ->> 'diagnostico', f ->> 'cie10', f ->> 'cie9']) v
+         where l.unidad_id = '${unidad}' and length(v) > 2`)
+    .split("|")
+    .filter(Boolean);
+
+async function sinExcluidos(recibido: string, unidad: string) {
+  const no = excluidos(unidad);
+  expect(no.length, "la prueba tiene qué buscar").toBeGreaterThan(2);
+  for (const v of no) expect(recibido.includes(v), `llegó «${v}»`).toBe(false);
+  for (const campo of ["nss", "agregado", "edad", "sexo", "diagnostico", "cie10", "cie9"])
+    expect(recibido, `llegó el campo ${campo}`).not.toMatch(new RegExp(`\\\\?"${campo}\\\\?":`));
+}
+
+/** El teléfono de la prueba no tiene hoja de compartir: se quita para que copie. */
+async function sinHojaDeCompartir(page: Page) {
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.addInitScript(() =>
+    Object.defineProperty(navigator, "share", { value: undefined, configurable: true }),
+  );
+}
+const corta = (url: string) => new URL(url).pathname.slice(0, 9);
+const copiado = (page: Page) => page.evaluate(() => navigator.clipboard.readText());
+
+test("celular: se libera, se comparte y quien lo abre ve solo lo de la maqueta", async ({
+  page,
+  browser,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await sinHojaDeCompartir(page);
+  await entrarJefe(page, e.j);
+  ponerHora(e.unidadId, e.dia(0), "14:05");
+  const ruta = `/quirofano?vista=semana&fecha=${e.lunes}`;
+  await page.goto(ruta);
+  // Antes de liberar no hay enlace que compartir.
+  await expect(franja(page).getByRole("button")).toHaveText("Liberar");
+  await franja(page).getByRole("button").click();
+  await page.locator("[data-franja-liberar]").click();
+  await expect(page.locator(`[data-papel-oficial='${e.dia(1)}']`)).toBeVisible({ timeout: 30_000 });
+  await page.keyboard.press("Escape");
+  const hoja = page.locator("[data-hoja-compartir]");
+  await expect(hoja).toContainText("Programación liberada");
+  await expect(page.locator("[data-compartir-dia]")).toBeVisible();
+  await revisar(page, "390-1-compartir");
+  const alto = (await page.locator("dialog[open] [data-elevado]").boundingBox())!.height;
+  expect(alto, "la hoja mide lo que su contenido").toBeLessThan(620);
+  await page.locator("[data-compartir-dia]").click();
+  await expect(hoja).toContainText("Enlace copiado");
+  const url = await copiado(page);
+  expect(new URL(url).pathname).toMatch(/^\/dia\/[A-Za-z0-9_-]{43}$/);
+  const ruta1 = new URL(url).pathname;
+  // La base no guarda el token, solo su huella.
+  expect(
+    psql(`select (token_hash = sha256('${ruta1.slice(5)}'::bytea))::text from privado.oficial_enlaces
+           where unidad_id = '${e.unidadId}'`),
+  ).toBe("true");
+
+  // Quien lo abre: sin cuenta, solo lectura, sin rastro.
+  const otro = await anonimo(browser);
+  const r = await otro.page.goto(ruta1);
+  expect(r!.headers()["cache-control"]).toContain("no-store");
+  expect(r!.headers()["x-robots-tag"]).toContain("noindex");
+  expect(r!.headers()["referrer-policy"]).toBe("no-referrer");
+  // Los datos no vienen en el código de la página: se piden aparte.
+  expect(await r!.text()).not.toContain("Rosa");
+  const publico = otro.page.locator("[data-programacion-del-dia]");
+  await expect(publico).toContainText("Rosa May");
+  await expect(publico).toContainText("Versión 1 · liberada");
+  await expect(publico.locator("[data-por-liberar]")).toHaveCount(0);
+  await revisar(otro.page, "390-2-publica");
+  // La vista previa de los mensajes sale de aquí: ni hospital, ni día, ni pacientes.
+  const cabeza = await otro.page.evaluate(() =>
+    [document.title, ...[...document.querySelectorAll("meta")].map((m) => m.content)].join(" "),
+  );
+  expect(cabeza).toContain("Programación quirúrgica");
+  expect(cabeza).not.toMatch(/Rosa|Hospital|Sala|\d{4}-\d{2}/);
+
+  // Sin esperar al programa de la página: con sus archivos detenidos ya se ven los nombres, con una sola
+  // lectura; y si se sale antes de que cargue, también se quitan.
+  const pronto = await anonimo(browser);
+  let lecturas = 0;
+  pronto.page.on("request", (x) => x.url().includes("/api/quirofano/dia") && lecturas++);
+  await pronto.page.route("**/_next/static/chunks/*.js", () => undefined);
+  await pronto.page.goto(ruta1, { waitUntil: "commit" });
+  const adelanto = pronto.page.locator("#dia-adelanto");
+  await expect(adelanto).toContainText("Rosa May");
+  expect(lecturas).toBe(1);
+  await pronto.page.evaluate(() => {
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await expect(adelanto).toBeEmpty();
+  expect(
+    await pronto.page.evaluate(async () => (await window.adelantoDelDia!.peticion) ?? null),
+    "ni en la memoria de la página",
+  ).toBeNull();
+  await pronto.page.unrouteAll({ behavior: "ignoreErrors" });
+  await pronto.cerrar();
+  // Si el programa no llega a cargar, el adelanto se quita solo y se ofrece reintentar.
+  const sinPrograma = await anonimo(browser);
+  await sinPrograma.page.clock.install();
+  await sinPrograma.page.route("**/_next/static/chunks/*.js", (x) => x.abort());
+  const marco = await sinPrograma.page.goto(ruta1, { waitUntil: "commit" });
+  expect(marco!.headers()["x-frame-options"]).toBe("DENY");
+  expect(marco!.headers()["content-security-policy"]).toContain("frame-ancestors 'none'");
+  const suelto = sinPrograma.page.locator("#dia-adelanto");
+  await expect(suelto).toContainText("Rosa May");
+  await sinPrograma.page.clock.runFor(16_000);
+  await expect(suelto).toContainText("Sin conexión");
+  expect(await sinPrograma.page.content()).not.toMatch(/Rosa|Hombro/);
+  await revisar(sinPrograma.page, "390-9-sin-programa");
+  await sinPrograma.page.unrouteAll({ behavior: "ignoreErrors" });
+  await suelto.getByRole("link", { name: "Reintentar" }).click();
+  await expect(sinPrograma.page.locator("[data-programacion-del-dia]")).toContainText("Rosa May");
+  await sinPrograma.cerrar();
+  // Si se apaga mientras la página carga, se nota en cuanto el programa toma el control.
+  const cargando = await anonimo(browser);
+  let seguir = () => {};
+  const detenida = new Promise<void>((x) => (seguir = x));
+  await cargando.page.route("**/_next/static/chunks/*.js", async (x) => {
+    await detenida;
+    await x.continue();
+  });
+  await cargando.page.goto(ruta1, { waitUntil: "commit" });
+  await expect(cargando.page.locator("#dia-adelanto")).toContainText("Rosa May");
+  const ponerApagado = (valor: string) =>
+    psql(
+      `update privado.oficial_enlaces set apagado_en = ${valor} where unidad_id = '${e.unidadId}'`,
+    );
+  ponerApagado("now()");
+  seguir();
+  await expect(inactivo(cargando.page)).toBeVisible({ timeout: 8_000 });
+  ponerApagado("null");
+  await cargando.page.unrouteAll({ behavior: "ignoreErrors" });
+  await cargando.cerrar();
+  // Sin JavaScript se dice, en vez de un bloque gris.
+  const sinJs = await browser.newContext({ javaScriptEnabled: false });
+  const paginaSinJs = await sinJs.newPage();
+  await paginaSinJs.goto(ruta1);
+  await expect(paginaSinJs.locator("noscript p")).toBeVisible();
+  if (CAPTURAS) await paginaSinJs.screenshot({ path: `${CAPTURAS}/sin-javascript.png` });
+  await sinJs.close();
+
+  // El robot que arma la vista previa se queda con el título: nada de la programación, ni en el código.
+  const robot = await page.request.get(ruta1, {
+    headers: { "user-agent": "WhatsApp/2.24.6.77 A" },
+  });
+  const paraElRobot = await robot.text();
+  expect(paraElRobot).toContain("Programación quirúrgica");
+  for (const v of ["Rosa", "Hombro", "Sala 2", "Hospital E2E"])
+    expect(paraElRobot).not.toContain(v);
+
+  // Cambia una sin liberar: avisa, sin decir cuál ni cómo.
+  const [antes, despues] = psql(
+    `select to_char(inicio at time zone app.zona_horaria_unidad(unidad_id), 'HH24:MI') || '|' ||
+            to_char((inicio + interval '15 minutes') at time zone app.zona_horaria_unidad(unidad_id), 'HH24:MI')
+       from public.programaciones_quirofano where id = '${e.prog.rosa}'`,
+  ).split("|");
+  psql(`update public.programaciones_quirofano set inicio = inicio + interval '15 minutes',
+               fin = fin + interval '15 minutes' where id = '${e.prog.rosa}'`);
+  await otro.page.reload();
+  await expect(publico.locator("[data-por-liberar]")).toContainText(
+    "Hay cambios que aún no se liberan",
+  );
+  await expect(publico).toContainText(antes);
+  await expect(publico).not.toContainText(despues);
+  await revisar(otro.page, "390-3-por-liberar");
+
+  // Sale la versión 2: el mismo enlace la enseña, con la marca.
+  await page.goto(ruta);
+  await franja(page).getByRole("button").click();
+  await page.locator("[data-franja-liberar]").click();
+  await expect(page.locator(`[data-papel-oficial='${e.dia(1)}']`)).toBeVisible({ timeout: 30_000 });
+  await page.keyboard.press("Escape");
+  await expect(hoja).toContainText("Versión 2 liberada");
+  await otro.page.reload();
+  await expect(publico).toContainText("1 cambio contra la versión 1");
+  await expect(publico).toContainText(`Antes: ${antes}`);
+  await expect(publico.locator("[data-por-liberar]")).toHaveCount(0);
+  await revisar(otro.page, "390-4-version-2");
+  await sinExcluidos(await otro.recibido(), e.unidadId);
+
+  // La misma en computadora.
+  const ancha = await anonimo(browser, 1366, 768);
+  await ancha.page.goto(ruta1);
+  await expect(ancha.page.locator(".dp-cols").first()).toBeVisible();
+  await revisar(ancha.page, "1366-5-publica");
+  await sinExcluidos(await ancha.recibido(), e.unidadId);
+  await ancha.cerrar();
+
+  // Al salir de la página se vacía, y al volver comprueba antes de enseñar nada.
+  await otro.page.setViewportSize({ width: 390, height: 300 });
+  await otro.page.evaluate(() => window.scrollTo(0, 120));
+  const lugar = () => otro.page.evaluate(() => window.scrollY);
+  expect(await lugar()).toBe(120);
+  await otro.page.evaluate(() => {
+    const w = window as unknown as { oculta: boolean };
+    w.oculta = true;
+    Object.defineProperty(document, "visibilityState", {
+      configurable: true,
+      get: () => (w.oculta ? "hidden" : "visible"),
+    });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await expect(publico).toHaveCount(0);
+  expect(await otro.page.content(), "ni en el código").not.toMatch(/Rosa|Hombro/);
+  let soltar = () => {};
+  const retenida = new Promise<void>((r) => (soltar = r));
+  await otro.page.route("**/api/quirofano/dia", async (r) => {
+    await retenida;
+    await r.continue();
+  });
+  await otro.page.evaluate(() => {
+    (window as unknown as { oculta: boolean }).oculta = false;
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await expect(otro.page.getByRole("heading", { name: "Comprobando el enlace" })).toBeVisible();
+  await expect(otro.page.locator("main")).not.toContainText("Rosa May");
+  soltar();
+  await expect(publico).toContainText("Rosa May");
+  expect(await lugar(), "donde estaba").toBe(120);
+  await otro.page.setViewportSize({ width: 390, height: 844 });
+  await otro.page.unrouteAll({ behavior: "ignoreErrors" });
+
+  // Con la página abierta y a la vista, apagarlo la vacía en 30 segundos o menos, sin recargar.
+  // Apagar: deja de abrir; encender da otro; cambiar, también. El de antes no vuelve.
+  await page.locator("[data-apagar-dia]").click();
+  await expect(page.locator("[data-enlace-dia-apagado]")).toBeVisible();
+  await expect(otro.page.locator("main")).not.toContainText("Rosa May", { timeout: 30_000 });
+  await expect(inactivo(otro.page)).toBeVisible();
+  expect(await otro.page.content(), "ni en el código").not.toMatch(/Rosa|Hombro/);
+  await revisar(page, "390-6-apagado");
+  await revisar(otro.page, "390-7-inactivo");
+  const apagado = await otro.page.locator("main").innerText();
+  await page.locator("[data-encender-dia]").click();
+  await page.locator("[data-copiar-dia]").click();
+  await expect(hoja).toContainText("Enlace copiado");
+  const ruta2 = new URL(await copiado(page)).pathname;
+  await page.locator("[data-cambiar-dia]").click();
+  await page.getByRole("button", { name: "Cambiar", exact: true }).click();
+  await expect(hoja).toContainText("El anterior ya no abre");
+  await page.locator("[data-copiar-dia]").click();
+  await expect(hoja).toContainText("Enlace copiado");
+  const ruta3 = new URL(await copiado(page)).pathname;
+  expect(new Set([ruta1, ruta2, ruta3]).size).toBe(3);
+  for (const muerta of [ruta1, ruta2, `/dia/${"x".repeat(43)}`, "/dia/corto"]) {
+    await otro.page.goto(muerta);
+    await expect(inactivo(otro.page)).toBeVisible();
+    expect(await otro.page.locator("main").innerText()).toBe(apagado);
+  }
+  await otro.page.goto(ruta3);
+  await expect(publico).toContainText("Rosa May");
+
+  // Sin red y a la vista: a los 2 minutos de no poder comprobar se tapa; al volver la red, regresa sola.
+  const sinRed = await anonimo(browser);
+  await sinRed.page.clock.install();
+  await sinRed.page.goto(ruta3);
+  const enSinRed = sinRed.page.locator("[data-programacion-del-dia]");
+  await expect(enSinRed).toContainText("Rosa May");
+  await sinRed.page.waitForFunction(() => window.adelantoDelDia?.listo);
+  await sinRed.page.route("**/api/quirofano/dia", (x) => x.abort());
+  await sinRed.page.clock.runFor(100_000);
+  await expect(enSinRed).toContainText("Rosa May");
+  await sinRed.page.clock.runFor(25_000);
+  await expect(sinRed.page.getByRole("heading", { name: "Sin conexión" })).toBeVisible();
+  await expect(sinRed.page.getByRole("button", { name: "Reintentar" })).toBeVisible();
+  expect(await sinRed.page.content()).not.toMatch(/Rosa|Hombro/);
+  await revisar(sinRed.page, "390-8-sin-red");
+  await sinRed.page.unrouteAll({ behavior: "ignoreErrors" });
+  await sinRed.page.clock.runFor(21_000);
+  await expect(enSinRed).toContainText("Rosa May");
+  await sinRed.cerrar();
+
+  // 23:59 de ese día, todavía; a la medianoche de la unidad, ya no.
+  ponerHora(e.unidadId, e.dia(1), "23:59");
+  await otro.page.reload();
+  await expect(publico).toContainText("Rosa May");
+  // Abierta a las 23:59, sin red: a la medianoche se vacía sola.
+  await otro.page.clock.install();
+  await otro.page.reload();
+  await expect(publico).toContainText("Rosa May");
+  await otro.page.route("**/api/quirofano/dia", (r) => r.abort());
+  // Se adelanta hasta que la página ya puso su cuenta (puede no haber terminado de cargar).
+  await expect(async () => {
+    await otro.page.clock.runFor(61_000);
+    await expect(otro.page.locator("main")).not.toContainText("Rosa May", { timeout: 500 });
+  }).toPass({ timeout: 20_000 });
+  await expect(otro.page.getByRole("heading", { name: "Sin conexión" })).toBeVisible();
+  await otro.page.unrouteAll({ behavior: "ignoreErrors" });
+  ponerHora(e.unidadId, e.dia(2), "00:00");
+  await otro.page.reload();
+  await expect(inactivo(otro.page)).toBeVisible();
+  await otro.cerrar();
+});
+
+test("computadora: con código QR; el del hospital de al lado enseña solo lo suyo", async ({
+  page,
+  browser,
+}) => {
+  const v = await sembrarMiServicio();
+  soloLasDeManana(v);
+  ponerHora(v.unidadId, v.dia(0), "14:05");
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await entrarJefe(page, v.j);
+  await page.goto(`/quirofano/colegiada?semana=${v.lunes}`);
+  await franja(page).getByRole("button").click();
+  await page.locator("[data-franja-liberar]").click();
+  await expect(page.locator(`[data-papel-oficial='${v.dia(1)}']`)).toBeVisible({ timeout: 30_000 });
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("img", { name: "Código QR del enlace" })).toBeVisible();
+  await revisar(page, "1366-1-compartir");
+  await page.locator("[data-compartir-dia]").click();
+  await expect(page.locator("[data-hoja-compartir]")).toContainText("Enlace copiado");
+  const url = await copiado(page);
+  await page.keyboard.press("Escape");
+  await expect(page.locator("dialog[open]")).toHaveCount(0);
+  // Al volver a abrirla desde la franja es el mismo enlace.
+  await franja(page)
+    .getByRole("button", { name: /Compartir/ })
+    .click();
+  await expect(page.locator("[data-hoja-compartir]")).toContainText(corta(url));
+
+  const otro = await anonimo(browser);
+  await otro.page.goto(new URL(url).pathname);
+  const hospital = (u: string) => psql(`select nombre from public.unidades where id = '${u}'`);
+  await expect(otro.page.locator("main")).toContainText(hospital(v.unidadId));
+  const recibido = await otro.recibido();
+  expect(recibido).not.toContain(e.unidadId);
+  expect(recibido).not.toContain(v.unidadId);
+  if (hospital(e.unidadId) !== hospital(v.unidadId))
+    expect(recibido).not.toContain(hospital(e.unidadId));
+  await otro.cerrar();
+
+  // Y desde la programación oficial, para el día en curso.
+  ponerHora(v.unidadId, v.dia(1), "08:00");
+  await page.goto(`/quirofano/colegiada/oficial?dia=${v.dia(1)}`);
+  await page.locator("[data-abrir-compartir]:visible").click();
+  await expect(page.locator("[data-hoja-compartir]")).toContainText(corta(url));
+});

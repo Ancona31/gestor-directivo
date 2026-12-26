@@ -51,12 +51,9 @@ export interface PersonaFicha {
   tipo: TipoPersonal;
   nombre: string;
   activo: boolean;
-  version: number;
   telegram: string | null;
   /** Datos propios: medicos_base o residentes (0171). Nulos si no aplican a su tipo. */
   matricula: string | null;
-  /** Versión de su fila propia (choques al editar matrícula, turno o grado). */
-  versionPropia: number | null;
   // Médico de base
   turno: TurnoLaboral | null;
   ordenRol: number | null;
@@ -108,12 +105,10 @@ export async function leerPlantilla(
   ] = await Promise.all([
     cliente
       .from("personal")
-      .select("id, tipo, nombre_completo, activo, version, requiere_segundo_factor")
+      .select("id, tipo, nombre_completo, activo, requiere_segundo_factor")
       .order("nombre_completo"),
-    cliente.from("medicos_base").select("personal_id, matricula, turno, orden_rol, version"),
-    cliente
-      .from("residentes")
-      .select("personal_id, matricula, grado, rotante, fin_rotacion, version"),
+    cliente.from("medicos_base").select("personal_id, matricula, turno, orden_rol"),
+    cliente.from("residentes").select("personal_id, matricula, grado, rotante, fin_rotacion"),
     cliente
       .from("guardia_asignaciones")
       .select("residente_id, guardia_id, desde, hasta")
@@ -189,10 +184,8 @@ export async function leerPlantilla(
       tipo: p.tipo,
       nombre: p.nombre_completo,
       activo: p.activo,
-      version: p.version,
       telegram: telegramDe.get(p.id) ?? null,
       matricula: m?.matricula ?? r?.matricula ?? null,
-      versionPropia: m?.version ?? r?.version ?? null,
       turno: m?.turno ?? null,
       ordenRol: m?.orden_rol ?? null,
       grado: (r?.grado as Grado | null | undefined) ?? null,
@@ -789,34 +782,23 @@ function envio(
 export async function leerAccesosDelServicio(
   cliente: ClienteSupabase,
 ): Promise<AccesosDelServicio> {
-  const [
-    filas,
-    resumen,
-    direccion,
-    residentes,
-    personal,
-    colegiada,
-    proveedores,
-    invitacion,
-    material,
-  ] = await Promise.all([
-    cliente.schema("app").rpc("accesos_del_servicio"),
-    cliente.schema("app").rpc("resumen_accesos_del_servicio"),
-    cliente.schema("app").rpc("direccion_del_hospital"),
-    cliente.from("residentes").select("personal_id, grado"),
-    cliente.from("personal").select("id, version").eq("activo", true),
-    cliente.schema("app").rpc("personas_de_la_colegiada"),
-    cliente.schema("app").rpc("proveedores_del_servicio"),
-    cliente.schema("app").rpc("invitacion_de_mi_servicio"),
-    // Si Material no responde, Accesos sigue: quedan las empresas de las cuentas y, al guardar, el
-    // servidor vuelve a buscar la empresa.
-    leerEmpresas(cliente).catch(() => null),
-  ]);
+  const [filas, resumen, direccion, residentes, colegiada, proveedores, invitacion, material] =
+    await Promise.all([
+      cliente.schema("app").rpc("accesos_del_servicio"),
+      cliente.schema("app").rpc("resumen_accesos_del_servicio"),
+      cliente.schema("app").rpc("direccion_del_hospital"),
+      cliente.from("residentes").select("personal_id, grado"),
+      cliente.schema("app").rpc("personas_de_la_colegiada"),
+      cliente.schema("app").rpc("proveedores_del_servicio"),
+      cliente.schema("app").rpc("invitacion_de_mi_servicio"),
+      // Si Material no responde, Accesos sigue: quedan las empresas de las cuentas y, al guardar, el
+      // servidor vuelve a buscar la empresa.
+      leerEmpresas(cliente).catch(() => null),
+    ]);
   if (filas.error || !filas.data) falla("los accesos", filas.error);
   if (resumen.error) falla("el resumen de accesos", resumen.error);
   if (direccion.error) falla("la dirección del hospital", direccion.error);
   const grado = new Map((residentes.data ?? []).map((r) => [r.personal_id, r.grado]));
-  const version = new Map((personal.data ?? []).map((p) => [p.id, p.version]));
 
   const personas = filas.data.map((f): PersonaAcceso => ({
     id: f.personal_id,
@@ -830,7 +812,6 @@ export async function leerAccesosDelServicio(
     ultimoIngreso: f.ultimo_ingreso,
     equipos: f.equipos ?? 0,
     faltaFoto: f.falta_foto === true,
-    version: version.get(f.personal_id) ?? null,
     telefonoTapado: f.telefono_tapado ?? null,
     envio: envio(f.envio_canal, f.envio_estado, f.envio_en),
   }));
@@ -851,7 +832,6 @@ export async function leerAccesosDelServicio(
           ultimoIngreso: c.ultimo_ingreso,
           equipos: c.equipos ?? 0,
           faltaFoto: false,
-          version: null,
           telefonoTapado: c.telefono_tapado ?? null,
           envio: envio(c.envio_canal, c.envio_estado, c.envio_en),
         }));
@@ -877,10 +857,10 @@ export async function leerAccesosDelServicio(
       ultimoIngreso: p.ultimo_ingreso,
       equipos: p.equipos ?? 0,
       faltaFoto: false,
-      version: null,
       telefonoTapado: p.tiene_telefono ? (p.telefono_tapado ?? null) : null,
       envio: envio(p.envio_canal, p.envio_estado, p.envio_en),
       ligada: Boolean(p.referencia && (!deMaterial || deMaterial.has(p.referencia))),
+      referencia: p.referencia ?? null,
     }));
 
   const r = resumen.data?.[0];

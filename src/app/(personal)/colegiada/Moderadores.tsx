@@ -13,6 +13,7 @@ import {
   Notificacion,
   type ElementoMenu,
 } from "@/componentes/ui";
+import { useVisto } from "@/componentes/ui/useVisto";
 import { diaCorto } from "@/lib/acceso/colegiada";
 import { noSabemosSi } from "@/lib/dominio/quirofano/mesa/textos";
 import { iniciales } from "@/lib/dominio/plantilla";
@@ -69,6 +70,8 @@ export function Moderadores({ moderadores }: { moderadores: Moderador[] }) {
   const [elegido, setElegido] = useState<Candidato | null>(null);
   const [quitar, setQuitar] = useState<Moderador | null>(null);
   const [nombreAlta, setNombreAlta] = useState("");
+  // La misma clave mientras se reintente la misma alta: también si la persona quedó y falta su enlace.
+  const { clave, guardado } = useVisto("alta", {});
   const [enlace, setEnlace] = useState<{ url: string; nombre: string } | null>(null);
 
   function pedirEnlace(m: Pick<Moderador, "personaId" | "nombre">) {
@@ -163,7 +166,7 @@ export function Moderadores({ moderadores }: { moderadores: Moderador[] }) {
                   iniciar(async () => {
                     setError(null);
                     const nombre = nombreAlta.trim();
-                    const r = await altaModerador(nombre).catch(
+                    const r = await altaModerador(nombre, clave(nombre)).catch(
                       siFallaLaAccion(() => ({
                         ok: false as const,
                         error: noSabemosSi("se dio de alta"),
@@ -172,6 +175,7 @@ export function Moderadores({ moderadores }: { moderadores: Moderador[] }) {
                     // Si no quedó, el nombre se conserva y el porqué sale aquí mismo.
                     if (!r.ok) return setError(r.error);
                     setNombrar(null);
+                    guardado({});
                     setNombreAlta("");
                     setEnlace({ url: r.enlace, nombre });
                   })
@@ -284,8 +288,10 @@ export function Moderadores({ moderadores }: { moderadores: Moderador[] }) {
                     error: noSabemosSi("dejó de moderar"),
                   })),
                 );
-                if (r.ok) setAviso(`${m.nombre} ya no modera.`);
-                else setError(r.error);
+                if (!r.ok) return setError(r.error);
+                // Volver a dar de alta a quien se quitó es otra alta.
+                guardado({});
+                setAviso(`${m.nombre} ya no modera.`);
               });
             },
           },
