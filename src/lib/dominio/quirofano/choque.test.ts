@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DatoCambiado } from "@/lib/dominio/guardado";
 import { textosDeEnlace, textosDeFoto, vistoDeLaFoto } from "./choque-acta";
-import { codigosVistosValidos, textosDeCodigo, vistoSinCodigo } from "./choque-codigo";
 import {
   textosAlMover,
   textosAlQuitarJunta,
@@ -17,6 +16,13 @@ import {
 } from "./choque-pendiente";
 import { congelar } from "@/lib/dominio/guardado";
 import { textosDeRevision } from "./mesa/choque-compromiso";
+import {
+  codigosVistosValidos,
+  dejarCodigo,
+  faltaTrasDejar,
+  textosDeCodigo,
+  vistoSinCodigo,
+} from "./choque-codigo";
 import { textosDeAnestesiologo, textosDeProcedencia } from "./mesa/choque-oficial";
 import { textosDeRequisito, vistoAlPalomear } from "./mesa/choque-requisito";
 import type { ProtocoloMesa } from "./mesa/tipos";
@@ -42,6 +48,31 @@ describe("lo que se manda como visto", () => {
     const p = { vpo: null, donadores: 2 } as ProtocoloMesa;
     expect(vistoAlPalomear(p, { vpo: true })).toEqual({ vpo: false });
     expect(vistoAlPalomear(p, { donadores: 0 })).toEqual({ donadores: 2 });
+  });
+});
+
+describe("«Dejar el de ahora» en los códigos", () => {
+  const escrito = (texto: string) => ({ codigo: { codigo: "81.52", titulo: "x" } as never, texto });
+  const codigos = { operacion: escrito("Mía"), diagnostico: escrito("Mío") };
+  const falta = { operacion: true, diagnostico: true };
+  it("quita solo ese dato y dice el de ahora", () => {
+    const r = dejarCodigo(
+      { codigos, dejados: {} },
+      cambio("operacion", { codigo: "79.35", texto: "De Ana" }),
+      { "79.35": "Reducción" },
+    );
+    expect(r.codigos).toEqual({
+      operacion: { codigo: null, texto: "" },
+      diagnostico: codigos.diagnostico,
+    });
+    expect(r.dejados).toEqual({ operacion: "79.35 · Reducción · De Ana" });
+    expect(faltaTrasDejar(falta, r.dejados)).toEqual({ operacion: false, diagnostico: true });
+  });
+  it("si ahora no hay ninguno, sigue faltando", () => {
+    const r = dejarCodigo({ codigos, dejados: {} }, cambio("diagnostico", null));
+    expect(r.dejados).toEqual({});
+    expect(r.codigos.operacion).toBe(codigos.operacion);
+    expect(faltaTrasDejar(falta, r.dejados)).toEqual(falta);
   });
 });
 

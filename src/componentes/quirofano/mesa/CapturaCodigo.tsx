@@ -10,7 +10,13 @@ import {
   type FaltaCodigo,
 } from "@/lib/dominio/quirofano/codigo-al-programar";
 import type { ItemCola } from "@/lib/dominio/quirofano/mesa/tipos";
-import { textosDeCodigo, vistoSinCodigo } from "@/lib/dominio/quirofano/choque-codigo";
+import {
+  dejarCodigo,
+  faltaTrasDejar,
+  textosDeCodigo,
+  vistoSinCodigo,
+  type CodigosDejados,
+} from "@/lib/dominio/quirofano/choque-codigo";
 import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
 import { completarCodigoAccion } from "@/lib/servidor/quirofano/mesa/mesa";
 import { PedirCodigo } from "../PedirCodigo";
@@ -29,11 +35,11 @@ export function faltaCodigoDe(i: ItemCola): FaltaCodigo | null {
  * 1185 («El código es obligatorio en todos lados»): antes de apartar a un paciente de Piso (o una
  * cirugía vieja de consulta externa) que no trae código, se pide aquí mismo con la pieza de la hoja
  * de programar (PedirCodigo, 1138): código del catálogo y su complemento. Al guardarlo, sigue lo que
- * se estaba haciendo (apartar, tomarla).
+ * se estaba haciendo (apartar, tomarla). También si otra persona ya lo puso y se deja el suyo.
  */
 export function CapturaCodigo({
   item: i,
-  falta,
+  falta: faltaba,
   textoBoton = "Guardar y apartar",
   zona,
   alListo,
@@ -44,13 +50,16 @@ export function CapturaCodigo({
   textoBoton?: string;
   /** Para la hora de «quién y cuándo». */
   zona?: string | null;
-  alListo(): void;
+  /** `dejado`: con el código que otra persona ya había puesto. */
+  alListo(dejado?: boolean): void;
   alCancelar(): void;
 }) {
   const [codigos, setCodigos] = useState<CapturaCodigos>(CAPTURA_VACIA);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { guardar: guardarSinPisar, tarjeta } = useChoque(zona);
+  const [dejados, setDejados] = useState<CodigosDejados>({});
+  const falta = faltaTrasDejar(faltaba, dejados);
   const faltaTexto = faltaParaProgramar(falta, codigos);
   const guardar = async () => {
     setGuardando(true);
@@ -69,8 +78,14 @@ export function CapturaCodigo({
     });
     setGuardando(false);
     if (!r) return setError("No se pudo. Vuelve a intentarlo.");
-    // Otra persona ya lo puso y se dejó: lo escrito sigue aquí.
-    if (!r.ok && r.choque) return;
+    if (!r.ok && r.choque && r.choque.tipo !== "egresado") {
+      if (!r.dejo) return;
+      const x = dejarCodigo({ codigos, dejados }, r.choque.datos[0], r.nombres);
+      setCodigos(x.codigos);
+      setDejados(x.dejados);
+      const queda = faltaTrasDejar(faltaba, x.dejados);
+      return queda.operacion || queda.diagnostico ? undefined : alListo(true);
+    }
     if (!r.ok) return setError(r.mensaje);
     alListo();
   };
@@ -78,11 +93,12 @@ export function CapturaCodigo({
     <div className="qx mesa-codigo flex flex-col gap-2" data-mesa-codigo="">
       <p className="mesa-nota">
         Antes de apartar:{" "}
-        {falta.operacion ? "esta cirugía no tiene su código" : "falta el código del diagnóstico"}.
+        {faltaba.operacion ? "esta cirugía no tiene su código" : "falta el código del diagnóstico"}.
         Elígelo con su complemento.
       </p>
       <PedirCodigo
         falta={falta}
+        dejados={dejados}
         textoOperacion={i.complemento}
         textoDiagnostico=""
         valor={codigos}

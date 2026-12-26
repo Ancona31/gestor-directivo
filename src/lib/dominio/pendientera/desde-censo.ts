@@ -8,11 +8,7 @@ import { textoBasePendiente } from "../censo/etiquetas";
 import { enLugarEspera, esperaPasaDelUmbral } from "../censo/espera";
 import type { FilaCenso } from "../censo/fila";
 import { camaAjena } from "../censo/reglas";
-import {
-  cirugiaPorCerrar,
-  PENDIENTES_PROTOCOLO,
-  type SiguientePaso,
-} from "../censo/siguiente-paso";
+import { cirugiaPorCerrar, esPiezaDelProtocolo, type SiguientePaso } from "../censo/siguiente-paso";
 import type { TipoPendiente } from "../censo/tipos";
 import type { PacienteDelPiso, PendienteDelPiso } from "./tipos";
 
@@ -69,7 +65,7 @@ export function pacienteParaModo(
   const operado = p.cirugia?.estado === "realizada";
   const piezas = new Set(
     p.pendientes
-      .filter((x) => PENDIENTES_PROTOCOLO.includes(x.tipo))
+      .filter((x) => esPiezaDelProtocolo(x.tipo, p.operado))
       .map((x) => mismaPieza(x.tipo)),
   );
   return {

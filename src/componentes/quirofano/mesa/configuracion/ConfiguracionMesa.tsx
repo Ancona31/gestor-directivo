@@ -327,10 +327,6 @@ function Apoyo({ config, editable, alGuardar, avisar, sinPisar }: PropsSeccion) 
                 setIcono((x) => (x ? { ...x, abreviatura, version: (x.version ?? 0) + 1 } : x));
                 await alGuardar();
               }}
-              alDejar={async () => {
-                setIcono(null);
-                await alGuardar();
-              }}
               avisar={avisar}
               sinPisar={sinPisar}
             />
@@ -364,14 +360,12 @@ async function guardarIcono(
 function CampoSiglas({
   servicio: s,
   alGuardado,
-  alDejar,
   avisar,
   sinPisar,
 }: {
   servicio: ServicioMesa;
+  /** Las que quedaron: las suyas o, si las dejó, las que puso otra persona. */
   alGuardado(abreviatura: string): Promise<void>;
-  /** Otra persona ya las cambió y se dejaron las suyas. */
-  alDejar(): Promise<void>;
   avisar: PropsSeccion["avisar"];
   sinPisar: SinPisar;
 }) {
@@ -388,7 +382,12 @@ function CampoSiglas({
     const r = await guardarServicio(sinPisar, s, { abreviatura: nuevas });
     setGuardando(false);
     if (!r) return setError("No se pudo. Vuelve a intentarlo.");
-    if (!r.ok && r.choque) return alDejar();
+    if (!r.ok && r.choque && r.choque.tipo !== "egresado") {
+      if (!r.dejo) return;
+      const ahora = String(r.choque.datos[0].ahora ?? "");
+      setSiglas(ahora);
+      return alGuardado(ahora);
+    }
     if (!r.ok) return setError(r.mensaje);
     setSiglas(nuevas);
     await alGuardado(nuevas);
@@ -468,10 +467,6 @@ function IconosQuirurgicos({ config, editable, alGuardar, avisar, sinPisar }: Pr
               servicio={icono}
               alGuardado={async (abreviatura) => {
                 setIcono((x) => (x ? { ...x, abreviatura, version: (x.version ?? 0) + 1 } : x));
-                await alGuardar();
-              }}
-              alDejar={async () => {
-                setIcono(null);
                 await alGuardar();
               }}
               avisar={avisar}

@@ -16,7 +16,7 @@ import {
 } from "@/lib/dominio/censo/quirofano-en-piso";
 
 const CAMPOS =
-  "id, estancia_id, estado, origen, entrada_quirofano, salida_quirofano, cerrada_en, " +
+  "id, estancia_id, estado, origen, entrada_quirofano, salida_quirofano, cerrada_en, requiere_material, " +
   "procedimiento_realizado_texto, procedimiento_realizado_cie9, procedimiento_realizado_id, " +
   "procedimiento_planeado_texto, procedimiento_planeado_cie9, procedimiento_planeado_id";
 
@@ -28,6 +28,7 @@ interface FilaCirugia {
   entrada_quirofano: string | null;
   salida_quirofano: string | null;
   cerrada_en: string | null;
+  requiere_material: boolean | null;
   procedimiento_realizado_texto: string | null;
   procedimiento_realizado_cie9: string | null;
   procedimiento_realizado_id: string | null;
@@ -35,7 +36,6 @@ interface FilaCirugia {
   procedimiento_planeado_cie9: string | null;
   procedimiento_planeado_id: string | null;
 }
-
 
 export async function leerQuirofanoEnPiso(
   cliente: ClienteSupabase,
@@ -108,6 +108,7 @@ export async function leerQuirofanoEnPiso(
       entrada_quirofano: f.entrada_quirofano,
       salida_quirofano: f.salida_quirofano,
       cerrada_en: f.cerrada_en,
+      requiere_material: f.requiere_material,
       // Lo realizado (el cierre copia lo planeado si «fue la planeada»); si no hay, lo planeado.
       // Sin complemento, el nombre oficial de su código (1137), nunca la lista del servicio.
       procedimiento: resolver(realizado(f)).nombre || resolver(planeado(f)).nombre || null,

@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { entrarDosPersonas, tarjetaDeChoque, TAMANOS } from "./apoyo/dos-personas";
+import { cerrarTarjeta, entrarDosPersonas, tarjetaDeChoque, TAMANOS } from "./apoyo/dos-personas";
 import { capturar, chip, clienteJefe, uuid, type Escenario } from "./apoyo/mi-servicio-bloques";
 import { esperarHidratacion } from "./apoyo/reposo";
 import { haySupabase, motivoSinSupabase, psql } from "./apoyo/supabase";
@@ -108,9 +108,8 @@ for (const [nombre, viewport] of TAMANOS) {
     await expect(t.locator("[data-choque-renglon=ahora]")).toContainText(/hace/);
     await expect(t.locator("[data-choque-renglon=tuyo]")).toContainText(segunda);
     await capturar(perdio.page, `choque-notas-${nombre}`);
-    // Dejar la de ahora no guarda nada, y lo escrito sigue en la ficha.
-    await t.getByRole("button", { name: "Dejar solo el de ahora" }).click();
-    await expect(t).toBeHidden();
+    // La X no guarda nada, y lo escrito sigue en la ficha.
+    await cerrarTarjeta(perdio.page);
     await expect(perdio.notas).toHaveValue(segunda);
     expect(hay(e)).toBe(`${medico2}|-|${primera}`);
     await perdio.guardar.click();

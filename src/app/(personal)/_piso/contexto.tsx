@@ -50,6 +50,8 @@ import {
   type ControlFotoPendiente,
   type ObjetivoFoto,
 } from "./FotoDePendiente";
+import { HojaPrimeroLaFoto } from "./FotoDelPendiente";
+import { HojaEstudioDeImagen } from "./HojaEstudioDeImagen";
 import { HojaEvidencia, type ObjetivoEvidencia } from "./HojaEvidencia";
 import { HojaPregunta, type PreguntaAbierta } from "./HojaPregunta";
 import {
@@ -69,6 +71,7 @@ import {
   type TareasOptimistas,
 } from "./tareas-optimistas";
 import { mostrarSigue } from "./barra-sigue";
+import { useAnunciaDeshacer } from "./deshacer-a-la-vista";
 import { FICHA_FORMATO, folioImpreso, formatoAlCompletar, seEmite } from "@/lib/dominio/formatos";
 import { HojaSolicitud, type SolicitudAbierta } from "./formatos/HojaSolicitud";
 import { HojaFormatos, type FormatosAbiertos } from "./formatos/HojaFormatos";
@@ -81,7 +84,7 @@ import {
 } from "./CicloPendiente";
 import { ModalQuitar } from "./AnularPendiente";
 import { HojaLabEspecial } from "./HojaLabEspecial";
-import { marcaDeSerie } from "@/lib/dominio/pendientes-recurrentes";
+import { pideFoto } from "@/lib/dominio/pendientes-recurrentes";
 import {
   agregarResultadoAccion,
   cerrarPendienteAccion,
@@ -146,6 +149,8 @@ export interface ContextoPendiente {
   formato?: "servicios" | "referencia";
   /** Vuelta de una serie que pide foto (0599): no se marca hecha sin ella. */
   exigeFoto?: boolean;
+  /** Sus laboratorios ya se capturaron y solo le falta la foto que se pidió (1315). */
+  resultadoCapturado?: boolean;
   /**
    * «Laboratorio» con estudios marcados (0962): los que faltan se capturan como números (entran a
    * laboratorios); el estudio escrito aparte, con su resultado o foto.
@@ -222,6 +227,16 @@ interface ValorPiso {
    * quien mira completa (`conNota`), una nota que se añade al cierre.
    */
   evidencia: (o: ObjetivoEvidencia) => void;
+  /**
+   * Fotos de la lesión o del control, con su vista (1314): al guardarlas, su pendiente queda hecho.
+   * `tomarFoto` y `evidencia` traen aquí las de esos dos tipos.
+   */
+  subirEstudio: (o: {
+    estanciaId: string;
+    pendienteId: string | null;
+    tipo: "rx_lesion" | "rx_control";
+    paciente?: string;
+  }) => void;
   /** Sube cada vez que se guarda una foto de pendiente: las listas de adjuntos se vuelven a leer. */
   versionFotos: number;
   /** Horas a partir de las cuales un pendiente abierto es alerta (banderas.censo, 0142). */
@@ -260,6 +275,10 @@ interface ValorPiso {
 }
 
 const Contexto = createContext<ValorPiso | null>(null);
+
+/** Sus fotos llevan vista (AP, lateral, corte) y cierran su pendiente al guardarse. */
+const esEstudioConVista = (t: TipoPendiente): t is "rx_lesion" | "rx_control" =>
+  t === "rx_lesion" || t === "rx_control";
 
 /** Lo que necesita una hoja del ciclo, del pendiente que se tocó. */
 function hojaDe(pendienteId: string, texto: string, de: ContextoPendiente): PendienteDeHoja {
@@ -349,6 +368,8 @@ export function ProveedorPiso({
   const [tareas, setTareas] = useState<TareasOptimistas>(() => new Map());
   const toques = useRef(0);
   const [aviso, setAviso] = useState<AvisoPiso | null>(null);
+  // Con su botón («Deshacer») a la vista, el aviso de prioritarios no se abre encima.
+  useAnunciaDeshacer(Boolean(aviso?.accion));
   const [sesionVencida, setSesionVencida] = useState(false);
   const ultimaCarga = useRef(0);
   /** Cuándo llegaron los datos que se ven (cada lectura del servidor trae su lista). */
@@ -410,7 +431,14 @@ export function ProveedorPiso({
     o: ObjetivoEvidencia;
     abierto: boolean;
   } | null>(null);
-  const evidencia = useCallback((o: ObjetivoEvidencia) => setEvidenciaDe({ o, abierto: true }), []);
+  const [estudio, setEstudio] = useState<Parameters<ValorPiso["subirEstudio"]>[0] | null>(null);
+  const subirEstudio = useCallback<ValorPiso["subirEstudio"]>((o) => setEstudio(o), []);
+  const evidencia = useCallback((o: ObjetivoEvidencia) => {
+    // La foto de la lesión o del control va con su vista y cierra su pendiente. En lo hecho se ofrece
+    // además la nota: primero la hoja de siempre.
+    if (esEstudioConVista(o.tipo) && !o.conNota) setEstudio({ ...o, tipo: o.tipo });
+    else setEvidenciaDe({ o, abierto: true });
+  }, []);
   const tomarFoto = useCallback((o: ObjetivoFoto) => evidencia(o), [evidencia]);
   const mostrar = useCallback((a: AvisoPiso | null) => {
     // Al cerrarse se queda donde está, para irse con su animación.
@@ -600,6 +628,10 @@ export function ProveedorPiso({
   const [cierre, setCierre] = useState<PendienteDeHoja | null>(null);
   const [hiloAbierto, setHiloAbierto] = useState<HiloAbierto | null>(null);
   const [otro, setOtro] = useState<PendienteDeHoja | null>(null);
+  const [primeroFoto, setPrimeroFoto] = useState<{
+    hoja: PendienteDeHoja;
+    de: ContextoPendiente;
+  } | null>(null);
   const [especial, setEspecial] = useState<PendienteDeHoja | null>(null);
   const [asignar, setAsignar] = useState<{ p: PendienteDeHoja; de: ContextoPendiente } | null>(
     null,
@@ -670,6 +702,8 @@ export function ProveedorPiso({
         asignar?: boolean;
         conEvidencia?: boolean;
         yaLlego?: boolean;
+        /** Ya tiene la foto que pedía: sigue la captura. */
+        conSuFoto?: boolean;
       },
     ) => {
       // Lo que no diga quien llama (tiempo, asignación, ingreso) sale del censo a la vista.
@@ -795,6 +829,19 @@ export function ProveedorPiso({
             },
             () => quitar(pendienteId),
           );
+          return;
+        }
+        // «Con foto» (1315): en un laboratorio va primero la foto y luego sus números, que lo cierran.
+        // Con los números ya capturados, solo falta la foto: «¿Quedó hecho?».
+        const conNumeros =
+          cierreDe(de.tipo) === "laboratorios" ||
+          (de.tipo === "lab_especial" && Boolean(de.estudios?.faltan.length));
+        if (de.exigeFoto && de.resultadoCapturado && !de.estudios?.raro) {
+          setOtro(hojaDe(pendienteId, texto, de));
+          return;
+        }
+        if (de.exigeFoto && conNumeros && !opciones?.conSuFoto) {
+          setPrimeroFoto({ hoja: hojaDe(pendienteId, texto, de), de });
           return;
         }
         if (cierreDe(de.tipo) === "laboratorios") {
@@ -1048,6 +1095,7 @@ export function ProveedorPiso({
       cuotaAdjuntos,
       tomarFoto,
       evidencia,
+      subirEstudio,
       versionFotos,
       umbralAntiguedad,
       umbralFuera,
@@ -1075,6 +1123,7 @@ export function ProveedorPiso({
       cuotaAdjuntos,
       tomarFoto,
       evidencia,
+      subirEstudio,
       versionFotos,
       umbralAntiguedad,
       umbralFuera,
@@ -1418,12 +1467,25 @@ export function ProveedorPiso({
           }}
         />
       ) : null}
+      <HojaPrimeroLaFoto
+        abierta={primeroFoto?.hoja ?? null}
+        alCerrar={() => setPrimeroFoto(null)}
+        alSeguir={(h) => {
+          const de = primeroFoto?.de;
+          setPrimeroFoto(null);
+          if (de) resolver(h.pendienteId, h.texto, de, { comoResidente: true, conSuFoto: true });
+        }}
+      />
       <HojaDiferirAlta pregunta={diferir} alCerrar={() => setDiferir(null)} />
       <HojaEvidencia
         objetivo={evidenciaDe?.o ?? null}
         abierto={evidenciaDe?.abierto ?? false}
         alCerrar={() => setEvidenciaDe((e) => (e ? { ...e, abierto: false } : e))}
-        alTomar={(o, origen) => foto.current?.tomar(o, origen)}
+        alTomar={(o, origen) =>
+          esEstudioConVista(o.tipo)
+            ? setEstudio({ ...o, tipo: o.tipo })
+            : foto.current?.tomar(o, origen)
+        }
         alGuardarNota={async (o, texto, clave) => {
           const r = await agregarResultadoAccion(o.pendienteId, texto, clave).catch(noSabemos);
           if (!r.ok) {
@@ -1438,6 +1500,26 @@ export function ProveedorPiso({
           });
           iniciar(() => router.refresh());
           return null;
+        }}
+      />
+      <HojaEstudioDeImagen
+        destino={estudio}
+        paciente={estudio?.paciente ?? ""}
+        alCerrar={(conFotos) => {
+          setEstudio(null);
+          if (conFotos) setVersionFotos((v) => v + 1);
+        }}
+        alGuardar={(resumen) => {
+          setEstudio(null);
+          mostrar({
+            titulo:
+              estudio?.tipo === "rx_control" ? "Foto de control guardada" : "Estudio guardado",
+            mensaje: [resumen, estudio?.paciente].filter(Boolean).join(" · "),
+            icono: "cheque",
+            tono: "verde",
+          });
+          setVersionFotos((v) => v + 1);
+          iniciar(() => router.refresh());
         }}
       />
       <FotoDePendiente
@@ -1486,7 +1568,8 @@ export function contextoPendiente(
       ? { formato: x.datos.formato }
       : {}),
     ...(enFicha ? { enFicha: true } : {}),
-    ...(marcaDeSerie(x.datos)?.exige_foto ? { exigeFoto: true } : {}),
+    ...(pideFoto(x.datos) ? { exigeFoto: true } : {}),
+    ...(x.datos?.resultado_en ? { resultadoCapturado: true } : {}),
     ...((e) => (e ? { estudios: e } : {}))(estudiosDePendiente(x)),
     ...((c) => (c ? { destino: destinoDePendiente(x, p.estancia_id)!.href } : {}))(
       cirugiaPorCerrar(x),

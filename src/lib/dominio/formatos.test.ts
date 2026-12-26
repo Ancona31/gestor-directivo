@@ -10,6 +10,8 @@ import {
   conCamposFijos,
   contenidoInicial,
   diagnosticoImpreso,
+  MAX_SOLICITUDES_JUNTAS,
+  tandasDeSolicitudes,
   ErrorContenido,
   FORMATOS,
   FORMATOS_DE_PENDIENTE,
@@ -277,5 +279,20 @@ describe("lecturas tolerantes", () => {
     const c = normalizarCatalogos({ laboratorio: [], riesgos: 4 });
     expect(c.laboratorio).toEqual(CATALOGOS_FABRICA.laboratorio);
     expect(c.riesgos).toBe(CATALOGOS_FABRICA.riesgos);
+  });
+});
+
+describe("«Imprimir todas» por tandas (26 dic)", () => {
+  it("reparte todas, en su orden, sin pasar del máximo de un PDF", () => {
+    const todas = Array.from({ length: 2 * MAX_SOLICITUDES_JUNTAS + 5 }, (_, i) => i);
+    const tandas = tandasDeSolicitudes(todas);
+    expect(tandas.map((t) => t.length)).toEqual([
+      MAX_SOLICITUDES_JUNTAS,
+      MAX_SOLICITUDES_JUNTAS,
+      5,
+    ]);
+    expect(tandas.flat()).toEqual(todas);
+    expect(tandasDeSolicitudes(todas.slice(0, MAX_SOLICITUDES_JUNTAS))).toHaveLength(1);
+    expect(tandasDeSolicitudes([])).toEqual([]);
   });
 });

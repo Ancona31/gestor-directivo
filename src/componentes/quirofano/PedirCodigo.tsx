@@ -5,6 +5,7 @@ import {
   type CapturaCodigos,
   type FaltaCodigo,
 } from "@/lib/dominio/quirofano/codigo-al-programar";
+import type { CodigosDejados } from "@/lib/dominio/quirofano/choque-codigo";
 import {
   buscarDiagnosticoAlProgramarAccion,
   buscarOperacionAlProgramarAccion,
@@ -21,6 +22,7 @@ import { BuscadorProcedimiento } from "./BuscadorProcedimiento";
  */
 export function PedirCodigo({
   falta,
+  dejados = {},
   textoOperacion,
   textoDiagnostico,
   valor,
@@ -28,6 +30,8 @@ export function PedirCodigo({
   alCompletar = false,
 }: {
   falta: FaltaCodigo;
+  /** Lo que otra persona puso mientras tanto y se dejó: se ve en su lugar. */
+  dejados?: CodigosDejados;
   /** Lo que se ve hoy de la operación (el texto de Piso): búsqueda inicial. */
   textoOperacion: string;
   textoDiagnostico: string;
@@ -61,6 +65,8 @@ export function PedirCodigo({
             </div>
           </div>
         </>
+      ) : dejados.operacion ? (
+        <CodigoDejado titulo="Operación" texto={dejados.operacion} />
       ) : null}
       {falta.diagnostico ? (
         <>
@@ -84,7 +90,22 @@ export function PedirCodigo({
             </div>
           </div>
         </>
+      ) : dejados.diagnostico ? (
+        <CodigoDejado titulo="Diagnóstico" texto={dejados.diagnostico} />
       ) : null}
     </div>
+  );
+}
+
+function CodigoDejado({ titulo, texto }: { titulo: string; texto: string }) {
+  return (
+    <>
+      <div className="qx-gt">{titulo}</div>
+      <div className="qx-grp">
+        <div className="qx-set" data-codigo-dejado="">
+          <span className="min-w-0 break-words text-texto">{texto}</span>
+        </div>
+      </div>
+    </>
   );
 }

@@ -152,7 +152,6 @@ function HojaSolicitudes({
 }) {
   const piso = usePiso();
   const v = useVista();
-  const asigna = piso.rol === "jefe" || piso.rol === "medico_base";
   const porPedir = useMemo(
     () =>
       pedidos
@@ -182,14 +181,14 @@ function HojaSolicitudes({
       descripcion="Las que faltan por imprimir: todas juntas en un PDF, o una por una con su vista previa. Al imprimirla, el pendiente pasa a «falta recabar»."
       tamano="mediano"
     >
-      {faltan.length > 1 ? (
-        <ImprimirTodas
-          key={faltan.map((f) => f.vigente.x.id).join(",")}
-          pendientes={faltan.map((f) => f.vigente.x.id)}
-          marcar={!asigna}
-          alTerminar={alCerrar}
-        />
-      ) : null}
+      <ImprimirTodas
+        abierta={abierto}
+        pendientes={faltan.map(({ p, vigente }) => ({
+          id: vigente.x.id,
+          nombre: `${textoPedido(p)} · ${v.pacienteDe(p.estanciaId)?.nombre ?? "sin nombre"}`,
+        }))}
+        alTerminar={alCerrar}
+      />
       {faltan.length ? (
         <ul role="list" className="flex list-none flex-col pl-0" data-solicitudes-por-imprimir="">
           {faltan.map(({ p, vigente }) => {
@@ -217,14 +216,9 @@ function HojaSolicitudes({
                   icono="imprimir"
                   onClick={() => {
                     alCerrar();
-                    if (asigna)
-                      piso.imprimirSolicitud({
-                        estanciaId: p.estanciaId,
-                        formato,
-                        pendienteId: vigente.x.id,
-                        paciente: paciente?.nombre,
-                      });
-                    else piso.resolver(vigente.x.id, texto, contexto);
+                    // También a quien asigna: aquí se vino a imprimir (Ángel, 25 dic) y, al salir la
+                    // hoja, el pendiente pasa a «recabar».
+                    piso.resolver(vigente.x.id, texto, contexto, { comoResidente: true });
                   }}
                 >
                   Imprimir

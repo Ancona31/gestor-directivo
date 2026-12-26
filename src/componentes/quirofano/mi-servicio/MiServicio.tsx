@@ -154,7 +154,6 @@ const barraAlAcercarse = (e: PointerEvent<HTMLElement>) => {
   if (b.bottom - e.clientY < 18 || b.right - e.clientX < 18) mostrarBarra(e);
 };
 
-const NO_SE_PUDO = "No se pudo. Vuelve a intentarlo.";
 const CORTE_AL_PONER_CODIGO =
   "Se cortó la conexión al guardar el código: no se programó. Vuelve a intentarlo.";
 
@@ -209,7 +208,21 @@ type Confirmar = { titulo: string; mensaje: string; boton: string; resolver(v: b
 type PedirCodigoMs = {
   item: Pick<ItemColaMs, "paciente" | "complemento">;
   falta: FaltaCodigo;
-  resolver(v: CodigosMs | null): void;
+  /** Lo que ya se había escrito. */
+  inicial?: CapturaCodigos;
+  resolver(v: CapturaCodigos | null): void;
+};
+
+const codigosMs = (falta: FaltaCodigo, x: CapturaCodigos): CodigosMs => {
+  const c = codigosParaProgramar(falta, x);
+  return {
+    ...(c.operacion
+      ? { procedimientoCie9: c.operacion.codigo, procedimientoTexto: c.operacion.complemento }
+      : {}),
+    ...(c.diagnostico
+      ? { diagnosticoCie10: c.diagnostico.codigo, diagnosticoTexto: c.diagnostico.complemento }
+      : {}),
+  };
 };
 
 function MiServicioEscritorio({
@@ -335,8 +348,14 @@ function MiServicioEscritorio({
   const [ordenes, setOrdenes] = useState(ORDENES_INICIALES);
   const preguntar = (c: Omit<Confirmar, "resolver">) =>
     new Promise<boolean>((resolver) => setConfirmar({ ...c, resolver }));
-  const capturarCodigo = (item: PedirCodigoMs["item"], falta: FaltaCodigo) =>
-    new Promise<CodigosMs | null>((resolver) => setPedirCodigo({ item, falta, resolver }));
+  const capturarCodigo = (
+    item: PedirCodigoMs["item"],
+    falta: FaltaCodigo,
+    inicial?: CapturaCodigos,
+  ) =>
+    new Promise<CapturaCodigos | null>((resolver) =>
+      setPedirCodigo({ item, falta, inicial, resolver }),
+    );
 
   const todas = useMemo(() => (lectura ? cirugiasDeLectura(lectura) : []), [lectura]);
   const cirugiaDe = useCallback(
@@ -349,22 +368,20 @@ function MiServicioEscritorio({
     [cola],
   );
 
-  /** Guarda el código de una cirugía sin él; si la base pide también el diagnóstico, lo captura. */
+  /**
+   * Guarda el código de una cirugía sin él; si la base pide también el diagnóstico, lo captura. Si otra persona ya lo
+   * puso: al dejar el suyo se sigue con ese; al cerrar la tarjeta, vuelve la hoja con lo escrito.
+   */
   const guardarCodigo = async (
     cirugiaId: string,
     item: PedirCodigoMs["item"],
-    c0: CodigosMs,
+    faltaba: FaltaCodigo,
+    captura: CapturaCodigos,
   ): Promise<string | null> => {
-    let c = c0;
-    for (let vuelta = 0; vuelta < 2; vuelta++) {
-      const datos = {
-        operacion: c.procedimientoCie9
-          ? { codigo: c.procedimientoCie9, complemento: c.procedimientoTexto ?? "" }
-          : null,
-        diagnostico: c.diagnosticoCie10
-          ? { codigo: c.diagnosticoCie10, complemento: c.diagnosticoTexto ?? "" }
-          : null,
-      };
+    let falta = faltaba;
+    let c = captura;
+    while (falta.operacion || falta.diagnostico) {
+      const datos = codigosParaProgramar(falta, c);
       const r = await guardarSinPisar({
         envio: [cirugiaId, datos],
         visto: vistoSinCodigo(datos),
@@ -384,16 +401,26 @@ function MiServicioEscritorio({
       });
       if (!r) return CORTE_AL_PONER_CODIGO;
       if (r.ok) return null;
-      if (r.choque) {
-        refrescar();
-        return "Quedó el código que ya tenía. Vuelve a programarla";
+      if (r.choque && r.choque.tipo !== "egresado") {
+        if (r.dejo) {
+          falta = { ...falta, [r.choque.datos[0].dato]: false };
+          continue;
+        }
+        const otra = await capturarCodigo(item, falta, c);
+        if (!otra) {
+          refrescar();
+          return "Sin código";
+        }
+        c = otra;
+        continue;
       }
-      if (vuelta || c.diagnosticoCie10 || !/diagn[oó]stico/i.test(r.mensaje)) return r.mensaje;
+      if (falta.diagnostico || !/diagn[oó]stico/i.test(r.mensaje)) return r.mensaje;
       const mas = await capturarCodigo(item, { operacion: false, diagnostico: true });
       if (!mas) return "Sin código";
-      c = { ...c, ...mas };
+      c = { ...c, diagnostico: mas.diagnostico };
+      falta = { ...falta, diagnostico: true };
     }
-    return NO_SE_PUDO;
+    return null;
   };
 
   const ejecutar = async (
@@ -404,19 +431,20 @@ function MiServicioEscritorio({
     // El código que falta se pide en el mismo paso (1138). A una que ya es cirugía (suspendida o de
     // consulta externa) se le guarda antes de darle lugar; a la de Piso lo guarda programar.
     if (op.op === "programar" && op.item?.sinCodigo && !op.codigos && !opciones.soloRevisar) {
-      const codigos = await capturarCodigo(op.item, {
+      const falta = {
         operacion: op.ref.tipo === "estancia" || !op.item.codigo,
         diagnostico: op.ref.tipo === "cirugia" && !!op.item.codigo,
-      });
-      if (!codigos) return { ok: false, mensaje: "Sin código", codigo: null };
+      };
+      const captura = await capturarCodigo(op.item, falta);
+      if (!captura) return { ok: false, mensaje: "Sin código", codigo: null };
       if (op.ref.tipo === "cirugia") {
-        const falta = await guardarCodigo(op.ref.id, op.item, codigos);
-        if (falta) {
-          if (falta === CORTE_AL_PONER_CODIGO) avisarFijo(falta);
-          else avisar(falta);
-          return { ok: false, mensaje: falta, codigo: null };
+        const fallo = await guardarCodigo(op.ref.id, op.item, falta, captura);
+        if (fallo) {
+          if (fallo === CORTE_AL_PONER_CODIGO) avisarFijo(fallo);
+          else avisar(fallo);
+          return { ok: false, mensaje: fallo, codigo: null };
         }
-      } else op = { ...op, codigos };
+      } else op = { ...op, codigos: codigosMs(falta, captura) };
     }
     const clave =
       op.op === "programar" ? claveDe({ ...op, duracionMin: op.duracionMin }) : undefined;
@@ -1393,21 +1421,10 @@ function HojaCodigo({
   alTerminar,
 }: {
   pedir: PedirCodigoMs;
-  alTerminar(v: CodigosMs | null): void;
+  alTerminar(v: CapturaCodigos | null): void;
 }) {
-  const [valor, setValor] = useState<CapturaCodigos>(CAPTURA_VACIA);
+  const [valor, setValor] = useState<CapturaCodigos>(pedir.inicial ?? CAPTURA_VACIA);
   const falta = faltaParaProgramar(pedir.falta, valor);
-  const listo = () => {
-    const c = codigosParaProgramar(pedir.falta, valor);
-    alTerminar({
-      ...(c.operacion
-        ? { procedimientoCie9: c.operacion.codigo, procedimientoTexto: c.operacion.complemento }
-        : {}),
-      ...(c.diagnostico
-        ? { diagnosticoCie10: c.diagnostico.codigo, diagnosticoTexto: c.diagnostico.complemento }
-        : {}),
-    });
-  };
   return (
     <Modal
       abierto
@@ -1419,7 +1436,7 @@ function HojaCodigo({
           <Boton variante="gris" onClick={() => alTerminar(null)}>
             Cancelar
           </Boton>
-          <Boton disabled={!!falta} onClick={listo} data-ms-guardar-codigo="">
+          <Boton disabled={!!falta} onClick={() => alTerminar(valor)} data-ms-guardar-codigo="">
             Programar
           </Boton>
         </div>

@@ -187,9 +187,9 @@ function HorarioHospital({ config, editable, alGuardar, avisar, sinPisar }: Prop
     setGuardando(false);
     if (!r) return;
     if (!r.ok && r.choque && r.choque.tipo !== "egresado") {
-      // Se dejó lo de ahora: esa hora, como está; lo demás que se escribió sigue sin guardar.
+      // Al dejar: esa hora, como está. Lo demás que se escribió sigue sin guardar.
       setError(null);
-      borrador.dejar(r.choque.datos[0]);
+      if (r.dejo) borrador.dejar(r.choque.datos[0]);
       return alGuardar();
     }
     if (!r.ok) {
@@ -290,7 +290,7 @@ function Reglas({ config, editable, alGuardar, avisar, sinPisar }: PropsSeccion)
     setReglas(nuevas);
     // En fila: cada toque del stepper espera al anterior (la versión la pone la base).
     cola.current = cola.current.then(async () => {
-      // Se dejó lo de otra persona: los toques que venían detrás partían de lo que ya no es.
+      // Quedó lo de otra persona: los toques que venían detrás partían de lo que ya no es.
       if (suya !== tanda.current) return;
       const r = await sinPisar.guardar({
         envio: ["regla", visto, nuevas],

@@ -2,6 +2,7 @@
  * El código de la operación o del diagnóstico que otra persona ya puso (1461): qué se vio al abrir y cómo se dice. Puro.
  */
 import { congelar, type DatoCambiado, type Visto } from "@/lib/dominio/guardado";
+import { CAPTURA_VACIA, type CapturaCodigos, type FaltaCodigo } from "./codigo-al-programar";
 
 /** Con los nombres que usa la base. null: al abrir no tenía código. */
 export interface CodigosVistos {
@@ -35,6 +36,29 @@ function escribir(
   const nombre = typeof x?.codigo === "string" ? nombres[x.codigo] : undefined;
   return [x?.codigo, nombre, x?.texto].filter((t) => typeof t === "string" && t).join(" · ");
 }
+
+/** El código que otra persona puso y se dejó, ya escrito. */
+export type CodigosDejados = Partial<Record<keyof FaltaCodigo, string>>;
+
+/** «Dejar el de ahora»: sale lo que se escribió de ese dato y queda dicho el de ahora; lo del otro dato sigue. */
+export function dejarCodigo(
+  x: { codigos: CapturaCodigos; dejados: CodigosDejados },
+  c: DatoCambiado,
+  nombres: Record<string, string> = {},
+) {
+  const dato = c.dato === "operacion" ? "operacion" : "diagnostico";
+  const ahora = escribir(c.ahora as { codigo?: unknown; texto?: unknown } | null, nombres);
+  return {
+    codigos: { ...x.codigos, [dato]: CAPTURA_VACIA[dato] },
+    dejados: ahora ? { ...x.dejados, [dato]: ahora } : x.dejados,
+  };
+}
+
+/** Lo que falta todavía, sin lo que ya tiene. */
+export const faltaTrasDejar = (falta: FaltaCodigo, dejados: CodigosDejados): FaltaCodigo => ({
+  operacion: falta.operacion && !dejados.operacion,
+  diagnostico: falta.diagnostico && !dejados.diagnostico,
+});
 
 export function textosDeCodigo(
   c: DatoCambiado,
