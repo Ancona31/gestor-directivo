@@ -273,13 +273,13 @@ begin
   execute pg_temp.q('procedencia', 'Cama 2', null);
   assert pg_temp.choque(pg_temp.q('procedencia', 'Cama 1', '{"procedencia": null}', pg_temp.k('dora-1'))) = 'procedencia|Cama 2|Dora';
   assert pg_temp.procedencia() = 'Cama 2', 'repetida';
-  -- Donadores, apagado: repetir contesta lo mismo; si otra persona los cambió, se rechaza como siempre.
+  -- Donadores, apagado: repetir contesta lo mismo; si otra persona los cambió, dice qué hay (con la versión, solo se rechaza: 1380).
   execute pg_temp.q('donadores', '1', '{"donadores": 0}', pg_temp.k('apagado-d'));
   execute pg_temp.q('donadores', '1', '{"donadores": 0}', pg_temp.k('apagado-d'));
   perform pg_temp.soy('ana');
   execute pg_temp.q('donadores', '0', '{"donadores": 1}');
   perform pg_temp.soy('dora');
-  assert pg_temp.falla(pg_temp.q('donadores', '1', '{"donadores": 0}', pg_temp.k('apagado-d'))) ->> 'pista' = 'conflicto_version';
+  assert pg_temp.choque(pg_temp.q('donadores', '1', '{"donadores": 0}', pg_temp.k('apagado-d'))) = 'donadores|0|Ana';
   assert pg_temp.donadores('cx4') = 0, 'apagado: no dice listo';
 end $$;
 reset role;

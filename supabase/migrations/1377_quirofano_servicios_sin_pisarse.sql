@@ -109,6 +109,7 @@ declare
   v_porque text;
   v_protegido boolean := p_visto is not null and app.guardados_protegidos('quirofano');
   v_hay text[];
+  v_visto text[];
   v_ultimo uuid;
   v_repetido jsonb;
 begin
@@ -123,26 +124,22 @@ begin
     raise exception 'Servicio no encontrado' using errcode = '22023';
   end if;
   v_repetido := app.guardado_repetido(p_clave, 'elegir_servicios_hospital', to_jsonb(v_marcados));
-  if v_repetido is not null and p_visto is null then
-    return;
-  end if;
-  v_protegido := v_protegido or v_repetido is not null;
   perform 1 from public.servicios_hospital x where x.unidad_id = v_unidad order by x.id for update;
-  if v_protegido then
-    v_hay := array(select x.id::text from public.servicios_hospital x where x.unidad_id = v_unidad and x.quitado_en is null);
-    v_marcados := app.lista_protegida('quirofano', array(select jsonb_array_elements_text(p_visto -> 'marcados')),
-      v_hay, v_marcados::text[])::uuid[];
-  end if;
+  v_hay := array(select x.id::text from public.servicios_hospital x where x.unidad_id = v_unidad and x.quitado_en is null);
+  v_visto := case when p_visto is not null then array(select jsonb_array_elements_text(p_visto -> 'marcados')) end;
   if v_repetido is not null then
-    -- Lo que marcó y desmarcó ya está puesto, o alguien lo regresó: el último de esos dice quién.
-    select x.id into v_ultimo from public.servicios_hospital x
-     where x.unidad_id = v_unidad and (x.quitado_en is null) <> (x.id = any (v_marcados))
-     order by x.actualizado_en desc, x.id limit 1;
-    if v_ultimo is not null then
+    if not app.lista_sigue(v_visto, v_hay, v_marcados::text[]) then
+      -- El último que ya no está como lo dejó dice quién; primero, los que esta persona marcó o desmarcó.
+      select x.id into v_ultimo from public.servicios_hospital x
+       where x.unidad_id = v_unidad and (x.quitado_en is null) <> (x.id = any (v_marcados))
+       order by (x.id::text = any (v_visto)) is distinct from (x.id = any (v_marcados)) desc, x.actualizado_en desc, x.id limit 1;
       perform app.quirofano_revisar(v_repetido, 'public.servicios_hospital', v_ultimo, p_visto,
         jsonb_build_object('marcados', v_hay), jsonb_build_object('marcados', v_marcados), '{"marcados": ["quitado_en"]}');
     end if;
     return;
+  end if;
+  if v_protegido then
+    v_marcados := app.lista_protegida('quirofano', v_visto, v_hay, v_marcados::text[])::uuid[];
   end if;
   -- Primero se quitan (liberan nombres y abreviaturas), luego se marcan.
   for h in select * from public.servicios_hospital x
@@ -245,8 +242,13 @@ begin
     raise exception 'Revisa los datos' using errcode = '22023', hint = 'visto';
   end if;
   v_repetido := app.guardado_repetido(p_clave, 'guardar_servicio_hospital', jsonb_build_array(p_servicio, p_datos));
-  if v_repetido is not null and (p_servicio is null or p_visto is null) then
-    return (v_repetido ->> 'servicio')::uuid;
+  if v_repetido is not null and p_servicio is null then
+    -- Ya lo había agregado: si alguien lo quitó o le cambió algo de eso, se le dice. Poner lo mío sería agregar otro.
+    select * into h from public.servicios_hospital x where x.id = (v_repetido ->> 'servicio')::uuid and x.unidad_id = v_unidad;
+    perform app.repetido_ya_no(h.id is null or h.quitado_en is not null
+      or not to_jsonb(h) @> (p_datos - 'abreviatura' || jsonb_build_object('nombre', btrim(p_datos ->> 'nombre')))
+      or coalesce(upper(h.abreviatura) <> upper(app.sin_acentos(btrim(p_datos ->> 'abreviatura'))), false));
+    return h.id;
   end if;
   v_protegido := v_protegido or v_repetido is not null;
   if p_servicio is not null then
@@ -302,7 +304,7 @@ begin
      where p_datos ? x.key;
     if app.quirofano_revisar(v_repetido, 'public.servicios_hospital', h.id, p_visto,
          jsonb_build_object('nombre', h.nombre, 'abreviatura', h.abreviatura, 'color', h.color, 'opera', h.opera), v_nuevo, '{}',
-         case when p_version is not null then 'El servicio cambió mientras lo editabas; vuelve a cargar' end) = 'igual' then
+         p_version is not null) = 'igual' then
       perform app.guardado_listo(p_clave, jsonb_build_object('servicio', h.id));
       return h.id;
     end if;
@@ -375,9 +377,6 @@ begin
     raise exception 'Revisa los datos' using errcode = '22023', hint = 'visto';
   end if;
   v_repetido := app.guardado_repetido(p_clave, 'mesa_guardar_servicio', jsonb_build_array(p_servicio_hospital, p_datos));
-  if v_repetido is not null and p_visto is null then
-    return v_repetido;
-  end if;
   v_protegido := v_protegido or v_repetido is not null;
   select * into h from public.servicios_hospital x
    where x.id = p_servicio_hospital and x.unidad_id = v_unidad and x.quitado_en is null for update;
@@ -411,7 +410,7 @@ begin
     if v_protegido then
       perform app.quirofano_revisar(v_repetido, 'public.servicios_hospital', h.id, p_visto, v_antes,
         jsonb_build_object('abreviatura', v_abrev), '{}',
-        case when p_version is not null then 'Alguien más cambió el servicio; vuelve a cargar' end);
+        p_version is not null);
     end if;
     select x.nombre into v_otro from public.servicios_hospital x
      where x.unidad_id = v_unidad and x.quitado_en is null and upper(x.abreviatura) = upper(v_abrev) and x.id <> h.id;
@@ -425,7 +424,7 @@ begin
    where p_datos ? x.key;
   if v_protegido then
     perform app.quirofano_revisar(v_repetido, 'public.servicios_hospital', h.id, p_visto, v_antes, v_nuevo, '{}',
-      case when p_version is not null then 'Alguien más cambió el servicio; vuelve a cargar' end);
+      p_version is not null);
   end if;
   if v_repetido is not null then
     return v_repetido;
@@ -452,7 +451,7 @@ declare
   v_protegido boolean := p_visto is not null and app.guardados_protegidos('quirofano');
   v_ahora jsonb;
   v_nuevo jsonb;
-  v_apagado boolean;
+  v_todo boolean;
   v_repetido jsonb;
 begin
   if not app.es_jefe() then
@@ -469,10 +468,7 @@ begin
     raise exception 'Revisa los datos' using errcode = '22023', hint = 'visto';
   end if;
   v_repetido := app.guardado_repetido(p_clave, 'configurar_vigencias_externa', jsonb_build_array(p_vpo, p_vpa, p_laboratorios, p_espera));
-  if v_repetido is not null and p_visto is null then
-    return app.vigencias_externa();
-  end if;
-  v_apagado := v_repetido is not null and not v_protegido;
+  v_todo := v_repetido is not null and not v_protegido;
   v_protegido := v_protegido or v_repetido is not null;
   select * into v_actual from public.configuracion_servicio where servicio_id = v_servicio for update;
   if not found then
@@ -484,11 +480,11 @@ begin
       from app.config_externa(v_servicio) x;
     select coalesce(jsonb_object_agg(x.key, x.value), '{}') into v_nuevo
       from jsonb_each(jsonb_build_object('vpo', p_vpo, 'vpa', p_vpa, 'laboratorios', p_laboratorios, 'espera', p_espera)) x
-     where p_visto ? x.key or v_apagado;
+     where p_visto ? x.key or v_todo;
     perform app.quirofano_revisar(v_repetido, 'public.configuracion_servicio', v_servicio, p_visto, v_ahora, v_nuevo,
       '{"vpo": ["quirofano.vigencia_vpo_meses"], "vpa": ["quirofano.vigencia_vpa_meses"],
         "laboratorios": ["quirofano.vigencia_labs_meses"], "espera": ["quirofano.espera_semaforo_dias_habiles"]}',
-      case when p_version is not null then 'Alguien más cambió la configuración; vuelve a cargar' end);
+      p_version is not null);
     if v_repetido is not null then
       return app.vigencias_externa();
     end if;

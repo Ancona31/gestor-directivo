@@ -186,6 +186,9 @@ export type Database = {
               "desde": string,"hasta": string,"motivo": string,"nombre": string,"personal_id": string,"tipo_personal": string
             }[]
                            },
+"autor_choque":
+{ Args: { "p_ahora": Json,"p_autor": Omit<Database["public"]['Tables']["personal"]['Row'], Database["public"]['Tables']["personal"]['ComputedFields']>,"p_datos": (string)[],"p_donde": Json,"p_mostrar": Json,"p_registro": string }; Returns: undefined
+                           },
 "autor_del_cambio":
 { Args: { "p_cuenta": string,"p_en": string,"p_persona": string,"p_servicio": string,"p_unidad": string }; Returns: {
               "nombre": string,"propio": boolean
@@ -202,6 +205,9 @@ export type Database = {
                            },
 "autor_revisar":
 { Args: { "p_ahora": Json,"p_autor": Omit<Database["public"]['Tables']["personal"]['Row'], Database["public"]['Tables']["personal"]['ComputedFields']>,"p_donde": Json,"p_mostrar"?: Json,"p_nuevo": Json,"p_registro": string,"p_visto": Json }; Returns: string
+                           },
+"autor_revisar_repetido":
+{ Args: { "p_ahora": Json,"p_autor": Omit<Database["public"]['Tables']["personal"]['Row'], Database["public"]['Tables']["personal"]['ComputedFields']>,"p_donde": Json,"p_mostrar"?: Json,"p_nuevo": Json,"p_registro": string }; Returns: undefined
                            },
 "autor_ultimo_cambio":
 { Args: { "p_autor": Omit<Database["public"]['Tables']["personal"]['Row'], Database["public"]['Tables']["personal"]['ComputedFields']>,"p_columnas": (string)[],"p_registro": string,"p_tabla": string }; Returns: Json
@@ -1036,6 +1042,9 @@ export type Database = {
                            },
 "datos_para_ingreso":
 { Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"datos_que_ya_no":
+{ Args: { "p_ahora": Json,"p_nuevo": Json }; Returns: (string)[]
                            },
 "datos_tocados":
 { Args: { "p_datos": Json,"p_visto": Json }; Returns: Json
@@ -3402,6 +3411,9 @@ export type Database = {
 "lista_regresar":
 { Args: { "p_ahora": (string)[],"p_antes": (string)[],"p_quedo": (string)[] }; Returns: (string)[]
                            },
+"lista_sigue":
+{ Args: { "p_ahora": (string)[],"p_nueva": (string)[],"p_visto": (string)[] }; Returns: boolean
+                           },
 "llaves_contenido_formato":
 { Args: { "p_formato": string }; Returns: (string)[]
                            },
@@ -4993,7 +5005,7 @@ export type Database = {
 { Args: { "p_fecha_antes": string,"p_fecha_nueva": string,"p_unidad": string }; Returns: undefined
                            },
 "quirofano_revisar":
-{ Args: { "p_ahora": Json,"p_apagado"?: string,"p_columnas"?: Json,"p_nuevo": Json,"p_registro": string,"p_repetido": Json,"p_tabla": string,"p_visto": Json }; Returns: string
+{ Args: { "p_ahora": Json,"p_columnas"?: Json,"p_con_version"?: boolean,"p_nuevo": Json,"p_registro": string,"p_repetido": Json,"p_tabla": string,"p_visto": Json }; Returns: string
                            },
 "quirofano_sembrar":
 { Args: { "p_anfitrion": string,"p_unidad": string }; Returns: undefined
@@ -5151,6 +5163,9 @@ export type Database = {
               "empresas": Json,"sin_contrato": number,"sistema_id": string
             }[]
                            },
+"repetido_ya_no":
+{ Args: { "p_en"?: string,"p_por"?: string,"p_ya_no": boolean }; Returns: undefined
+                           },
 "reporte_del_piso":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
@@ -5204,6 +5219,9 @@ export type Database = {
 { Args: { "p_nombres": (string)[] }; Returns: {
               "nombre": string,"orden": number,"persona": string
             }[]
+                           },
+"revisar_repetido":
+{ Args: { "p_ahora": Json,"p_columnas"?: Json,"p_nuevo": Json,"p_registro": string,"p_tabla": string }; Returns: undefined
                            },
 "revocar_sesion":
 { Args: { "nueva": string,"sesion": string }; Returns: undefined

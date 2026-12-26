@@ -538,5 +538,8 @@ export const config = {
     // Todo menos estáticos, imágenes, la API, el canje (/e/…, hace su propio manejo) y
     // archivos con extensión.
     "/((?!_next/static|_next/image|api/|e/|favicon.ico|.*\\.[a-zA-Z0-9]+$).*)",
+    // Las pantallas con sesión, siempre, aunque su dirección lleve un punto: una por carpeta de
+    // `(personal)` (lo cuida proxy.test.ts).
+    "/(bienvenida|censo|colegiada|configuracion|desbloquear|elige-nombre|hoy|inicio|jefatura|mas|mi-acceso|pendientes|proteger|proveedor|quirofano|tema)/:path*",
   ],
 };

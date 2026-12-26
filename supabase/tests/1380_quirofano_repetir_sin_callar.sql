@@ -1,9 +1,11 @@
 -- 1380 · Repetir un guardado de Quirófano cuya respuesta se perdió, con dos hospitales (lib/quirofano_dos_personas.sql).
--- Lo mismo para cada función con clave de los códigos, la cola (1380) y los ajustes (1376 a 1378), con Ana y, donde quien modera puede, con Dora:
+-- La regla es la de Base (1367). Lo mismo para cada función con clave de la ficha, los códigos, los requisitos, la cola (1380)
+-- y los ajustes (1376 a 1378), con Ana y, donde quien modera puede, con Dora:
 --  1. Repetir sin que nadie cambie nada contesta lo mismo y no escribe.   2. Tampoco estorba que Beto cambie OTRO dato.
 --  3. Si Beto cambió ESE dato, choca: qué hay y que fue él, sin escribir. 4. Si dejó justo el mismo valor, no choca.
---  5. Con el interruptor apagado, igual: nunca un «listo» que no es cierto. Con la versión de lo que se vio, el rechazo es
---     el de antes de la fase 1 (conflicto_version); sin ella, dice qué hay, igual que encendido.
+--  5. Con el interruptor apagado, igual: nunca un «listo» que no es cierto. Dice qué hay, como encendido, si se puede poner lo
+--     mío encima; con la versión de lo que se vio no se puede sin volver a leer, y solo se rechaza (conflicto_version).
+--     Y aunque no se mande lo visto, encendido o apagado.
 --  6. Carla, la vecina, con la misma clave: no encuentra lo de A, o guarda lo suyo; y a Ana no le choca nada.
 begin;
 \ir lib/quirofano_dos_personas.sql
@@ -79,6 +81,16 @@ create function pg_temp.interruptor(si boolean) returns void language sql securi
   $$ select app.proteger_guardados(pg_temp.k('sa'), 'quirofano', si) $$;
 create function pg_temp.con(q text, clave text default 'null', version text default 'null') returns text language sql as
   $$ select replace(replace(q, '{K}', clave), '{V}', version) $$;
+create function pg_temp.sin_visto(q text) returns text language sql as $$
+  select regexp_replace(q, '(p_visto => |, )(\''[^\'']*\''|pg_temp\.[a-z]+\(\))(, (p_clave => )?\{K\})', '\1null\3') $$;
+-- Lo que contesta, sin lo que dice que es repetido (y en los requisitos, que solo lo dicen, sin la versión).
+create function pg_temp.sin_marca(r text) returns text language sql as $$
+  select case when r not like '{%' then r when r like '%"protocolo"%' then (r::jsonb - '{repetido,version}'::text[])::text
+              else (r::jsonb - 'repetido')::text end $$;
+create function pg_temp.sala_nueva() returns uuid language sql stable security definer as $$
+  select id from public.salas where unidad_id = pg_temp.k('ua') and nombre in ('Nueva', 'De Beto') $$;
+create function pg_temp.servicio_nuevo() returns uuid language sql stable security definer as $$
+  select id from public.servicios_hospital where unidad_id = pg_temp.k('ua') and nombre = 'Servicio nuevo' $$;
 create function pg_temp.contesta(q text) returns text language plpgsql as $$
 declare r text; begin execute q into r; return coalesce(r, 'null'); end $$;
 
@@ -94,7 +106,8 @@ declare
   cod constant text := format('select app.fn_completar_codigo(%L, %%L, %%L, %%L, %%L, %%L, {K})', pg_temp.t('cx1'));
   mesa constant text := 'select app.fn_mesa_completar_codigo(%L, %L, %L, %L, p_visto => %L, p_clave => {K})';
   piso constant text := format('select app.fn_mesa_completar_codigo(''estancia'', %L, ''47.01'', ''De Ana'', %%L, %%L, %%L, {K})', pg_temp.t('estancia'));
-  req constant text := format('select app.fn_mesa_requisitos(''cirugia'', %L, %%L, p_visto => %%L, p_clave => {K})', pg_temp.t('cx3'));
+  req constant text := format('select app.fn_mesa_requisitos(''cirugia'', %L, %%L, {V}, %%L, {K})', pg_temp.t('cx3'));
+  fic constant text := format('select app.fn_ms_datos(%L, {V}, null, %%L, %%L, %%L, {K})', pg_temp.t('p5'));
   ane constant text := 'select app.fn_mesa_poner_anestesiologo(%L, %L, %L, %L, %L, %L, {K})';
   pro constant text := format('select app.fn_mesa_poner_procedencia(%L, %%L, %%L, {K})', pg_temp.t('potro'));
   cola constant text := 'select app.fn_ordenar_cola(%L, %L, %L, {K})';
@@ -140,6 +153,10 @@ begin
     replace(replace(format(req, '{"donadores": 1}', '{"donadores": 0}'), pg_temp.t('cx3')::text, pg_temp.t('estancia')::text), '''cirugia''', '''estancia'''),
     format(piso, 'S42.2', 'De Beto', '{"diagnostico": {"codigo": "S72.0", "texto": "De Ana"}}'),
     format(piso, 'S72.0', 'De Ana', '{"diagnostico": {"codigo": "S42.2", "texto": "De Beto"}}'), 'diagnostico|%De Beto%|Beto', true, 'P0002'),
+  ('ficha', null, format(fic, null, 'De Ana', '{"notas": null}'), format(fic, '{"paquetes": 2, "tipo": "O+"}', null, '{"sangre": null}'),
+    format(fic, null, 'De Beto', '{"notas": "De Ana"}'), format(fic, null, 'De Ana', '{"notas": "De Beto"}'), 'notas|De Beto|Beto', false, 'P0002'),
+  ('requisitos', null, format(req, '{"donadores": 1}', '{"donadores": 0}'), format(req, '{"duracion_min": 90}', '{"duracion_min": null}'),
+    format(req, '{"donadores": 2}', '{"donadores": 1}'), format(req, '{"donadores": 1}', '{"donadores": 2}'), 'donadores|2|Beto', true, 'P0002'),
   -- A todo el turno: Beto le pone otro a una; de vuelta, a todo el turno.
   ('anestesiologo del turno', null, format(ane, d, pg_temp.t('propia-a'), 'matutino', null, 'Dra. Uno', nadie),
     format(ane, d, pg_temp.t('propia-a'), 'vespertino', null, 'Dr. Tarde', '{"filas": {}}'),
@@ -161,6 +178,7 @@ begin
   ('ordenar_cola', null, format(cola, 'externa', o321, orden),
     format('select pg_temp.externa(''a'', 7, ''47.09'', ''Nueva''), app.fn_ms_programar(''cirugia'', %L, %L, %L, ''vespertino'', 1::smallint, false, 60)', pg_temp.t('cx3'), pg_temp.t('propia-a'), d),
     null, null, null, false, 'P0002'),
+  -- Beto las deja en otro orden: son las mismas tres y aun así choca.
   ('ordenar_cola, el mismo', null, format(cola, 'externa', o321, orden), format(cola, 'piso', '{}', '{"orden": []}'),
     format(cola, 'externa', o231, orden || jsonb_build_object('orden', o321)), format(cola, 'externa', o321, orden || jsonb_build_object('orden', o231)),
     'orden|["' || array_to_string(o231, '", "') || '"]|Beto', false, 'P0002'),
@@ -192,6 +210,13 @@ begin
   -- Listas: cuenta solo lo que esa persona puso y quitó.
   ('elegir servicios', null, format(eli, sin_cg, jsonb_build_object('marcados', todos)), format(eli, sin_dos, jsonb_build_object('marcados', sin_cg)),
     format(eli, todos, jsonb_build_object('marcados', sin_cg)), format(eli, sin_cg, jsonb_build_object('marcados', todos)), 'marcados|%|Beto', false, '22023'),
+  -- Las agregó y otra persona las cambió o las quitó: no es un dato que se pueda poner encima.
+  ('agregar una sala', null, 'select app.fn_guardar_sala(null, ''{"nombre": "Nueva"}'', null, null, {K})',
+    format(nom, pg_temp.t('propia-a'), 'Otra', '{"nombre": "Propia"}'), 'select app.fn_sala_renombrar(pg_temp.sala_nueva(), ''De Beto'')',
+    'select app.fn_sala_renombrar(pg_temp.sala_nueva(), ''Nueva'')', 'PT409', false, 'suyo'),
+  ('agregar un servicio', null, 'select app.fn_guardar_servicio_hospital(null, ''{"nombre": "Servicio nuevo", "abreviatura": "Snv"}'', null, null, {K})',
+    format(svc, '{"color": 9}', '{"color": 1}'), 'select app.fn_quitar_servicio_hospital(pg_temp.servicio_nuevo())',
+    'select app.fn_elegir_servicios_hospital(pg_temp.marcados() || pg_temp.servicio_nuevo())', 'PT409', false, 'suyo'),
   ('quitar servicio', null, format(qsv, pg_temp.t('cg')), format(qsv, pg_temp.t('uro')), format(eli, todos, jsonb_build_object('marcados', sin_cg)),
     format(qsv, pg_temp.t('cg')), 'quitado|false|Beto', false, 'P0002'),
   ('servicio del hospital', null, format(svc, '{"nombre": "De Ana"}', '{"nombre": "Cirugía general"}'), format(svc, '{"color": 9}', '{"color": 1}'),
@@ -204,6 +229,11 @@ begin
     format(dias, pg_temp.abiertos('7:vespertino'), jsonb_build_object('abiertos', abrio)),
     format(dias, abrio, jsonb_build_object('abiertos', pg_temp.abiertos('6:vespertino'))),
     format(dias, pg_temp.abiertos('6:vespertino'), jsonb_build_object('abiertos', abrio)), 'abiertos|%{"dia": 6, "turno": "vespertino"}%|Beto', true, 'P0002'),
+  -- La dejó sin ningún turno: también choca uno que ella no veía abierto.
+  ('días de la sala, ninguno', format(dias, '[{"dia": 6, "turno": "vespertino"}]', jsonb_build_object('abiertos', abrio)),
+    format(dias, '[]', '{"abiertos": [{"dia": 6, "turno": "vespertino"}]}'), format(nom, pg_temp.t('propia-a'), 'Otra', '{"nombre": "Propia"}'),
+    format(dias, '[{"dia": 7, "turno": "vespertino"}]', '{"abiertos": []}'), format(dias, '[]', '{"abiertos": [{"dia": 7, "turno": "vespertino"}]}'),
+    'abiertos|[{"dia": 7, "turno": "vespertino"}]|Beto', true, 'P0002'),
   ('servicios de la sala', format(usan, false, pg_temp.lista('cg uro gyo') -> 'servicios', pg_temp.lista('todos')),
     format(usan, false, pg_temp.lista('uro gyo') -> 'servicios', pg_temp.lista('cg uro gyo')),
     format(usan, false, pg_temp.lista('gyo') -> 'servicios', pg_temp.lista('uro gyo')),
@@ -234,9 +264,10 @@ begin
     'select app.fn_anular_festivo(pg_temp.t(''festivo''), 1, ''{"festivo": {"cambio": "agregado", "nombre": "De Ana"}}'', {K})', format(fes, d + 1, 'Otro día', '{"festivo": null}'),
     format(fes, d, 'De Beto', '{"festivo": null}'), format(afe, d, '{"festivo": {"cambio": "agregado", "nombre": "De Beto"}}'),
     'festivo|{"cambio": "agregado", "nombre": "De Beto"}|Beto', false, 'P0002');
-  -- Apagado, estos rechazan con el conflicto_version de siempre: reciben la versión, o ahí no se puede poner lo mío encima.
+  -- Apagado, estos solo rechazan (conflicto_version): reciben la versión, o ahí no se puede poner lo mío encima.
   update casos set con_version = guarda like '%{V}%' and n <> 'volver al horario del hospital'
-    or n like '%completar_codigo%' or n = 'cerrar por fecha' or n like '%festivo%';
+    or n like '%completar_codigo%' or n = 'cerrar por fecha' or n = 'anular festivo';
+  update casos set con_version = false where n = 'festivo, y lo anulan';
 end $$;
 grant select on casos to authenticated;
 grant execute on all functions in schema pg_temp to public;
@@ -250,6 +281,7 @@ declare
   r text;
   n bigint;
   de text;
+  si boolean;
 begin
   for c in select * from casos loop
     foreach quien in array case when c.modera then array['ana', 'dora'] else array['ana'] end loop
@@ -265,7 +297,7 @@ begin
         assert pg_temp.escrito() > n, de || ': la primera vez guarda';
         -- 1. Nadie cambió nada.
         n := pg_temp.escrito();
-        assert replace(pg_temp.contesta(q), '"repetido": true', '"repetido": false') = replace(r, '"repetido": true', '"repetido": false'), de || ': contesta lo mismo: ' || pg_temp.contesta(q);
+        assert pg_temp.sin_marca(pg_temp.contesta(q)) = pg_temp.sin_marca(r), de || ': contesta lo mismo: ' || pg_temp.contesta(q);
         assert pg_temp.escrito() = n, de || ': repetir sin cambios no escribe';
         -- 2. Otro dato.
         perform pg_temp.soy('beto');
@@ -315,7 +347,7 @@ begin
           r := pg_temp.contesta(pg_temp.con(c.guarda, quote_literal(pg_temp.k('apagado'))));
           n := pg_temp.escrito();
           q := pg_temp.con(c.guarda, quote_literal(pg_temp.k('apagado')), '1');
-          assert pg_temp.contesta(q) = r and pg_temp.escrito() = n, de || ': repetir sin cambios: ' || pg_temp.contesta(q);
+          assert pg_temp.sin_marca(pg_temp.contesta(q)) = pg_temp.sin_marca(r) and pg_temp.escrito() = n, de || ': repetir sin cambios: ' || pg_temp.contesta(q);
           perform pg_temp.interruptor(true);
           perform pg_temp.soy('beto');
           perform pg_temp.contesta(pg_temp.con(c.mismo));
@@ -330,6 +362,32 @@ begin
         exception when sqlstate 'QX000' then
           null;
         end;
+        -- Sin lo visto, encendido y apagado.
+        foreach si in array '{t,f}'::boolean[] loop
+          begin
+            de := c.n || ' · sin lo visto · ' || si || ' · ' || quien;
+            perform pg_temp.soy(quien);
+            if c.antes is not null then
+              perform pg_temp.contesta(pg_temp.con(c.antes));
+            end if;
+            perform pg_temp.interruptor(si);
+            q := pg_temp.con(pg_temp.sin_visto(c.guarda), quote_literal(pg_temp.k('sin visto')));
+            r := pg_temp.contesta(q);
+            n := pg_temp.escrito();
+            assert pg_temp.sin_marca(pg_temp.contesta(q)) = pg_temp.sin_marca(r) and pg_temp.escrito() = n, de || ': repetir sin cambios: ' || pg_temp.choque(q);
+            perform pg_temp.interruptor(true);
+            perform pg_temp.soy('beto');
+            perform pg_temp.contesta(pg_temp.con(c.mismo));
+            perform pg_temp.interruptor(si);
+            perform pg_temp.soy(quien);
+            n := pg_temp.escrito();
+            assert pg_temp.choque(q) like c.choque or not si and pg_temp.choque(q) = 'PT409', de || ': ' || pg_temp.choque(q);
+            assert pg_temp.escrito() = n, de || ': no escribe';
+            raise exception 'otro caso' using errcode = 'QX000';
+          exception when sqlstate 'QX000' then
+            null;
+          end;
+        end loop;
       end if;
     end loop;
   end loop;

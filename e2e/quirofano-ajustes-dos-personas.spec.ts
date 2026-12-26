@@ -399,6 +399,8 @@ for (const [nombre, viewport] of TAMANOS) {
     const f = tarjetaDeChoque(beto);
     await expect(f.getByRole("heading", { name: "Ese día ya cambió" })).toBeVisible();
     await expect(renglon(beto, "ahora")).toContainText("Festivo: Fumigación");
+    // Con la hora del hospital.
+    await expect(renglon(beto, "ahora")).toContainText(/\d\d:\d\d, hace/);
     await capturar(beto, `choque-festivo-${nombre}`);
     await cerrarTarjeta(beto);
     await expect(beto.getByLabel("Nombre del festivo")).toHaveValue("Aniversario");

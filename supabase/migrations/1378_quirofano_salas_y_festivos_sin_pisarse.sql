@@ -47,6 +47,7 @@ declare
   v_dias text[] := array['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'];
   v_protegido boolean := p_visto is not null and app.guardados_protegidos('quirofano');
   v_antes text[];
+  v_visto text[];
   v_cambios jsonb;
   v_ultimo uuid;
   v_repetido jsonb;
@@ -58,9 +59,6 @@ begin
   end if;
   s := app.sala_tomar(v_unidad, p_sala);
   v_repetido := app.guardado_repetido(p_clave, 'mesa_guardar_dias_sala', jsonb_build_array(p_sala, p_abiertos));
-  if v_repetido is not null and p_visto is null then
-    return v_repetido;
-  end if;
   v_protegido := v_protegido or v_repetido is not null;
   if not v_protegido then
     s := app.sala_tomar(v_unidad, p_sala, p_version);
@@ -92,10 +90,23 @@ begin
                      left join public.sala_semana_tipo st
                        on st.unidad_id = v_unidad and st.sala_id = s.id and st.dia_semana = d.d and st.turno = t.t
                     where app.mesa_casilla_abierta(s, d.d, t.t, st.asignacion) order by d.d, t.t);
+  v_visto := case when p_visto is not null then
+    array(select (x ->> 'dia') || ':' || (x ->> 'turno') from jsonb_array_elements(p_visto -> 'abiertos') x) end;
+  if v_repetido is not null then
+    if not app.lista_sigue(v_visto, v_antes, v_abre) then
+      -- El último turno que ya no está como lo dejó dice quién; primero, los que esta persona abrió o cerró.
+      select st.id into v_ultimo from public.sala_semana_tipo st, lateral (select st.dia_semana || ':' || st.turno as c) k
+       where st.unidad_id = v_unidad and st.sala_id = s.id and (k.c = any (v_antes)) <> (k.c = any (v_abre))
+       order by (k.c = any (v_visto)) is distinct from (k.c = any (v_abre)) desc, st.actualizado_en desc, st.id limit 1;
+      perform app.quirofano_revisar(v_repetido, 'public.sala_semana_tipo', v_ultimo, p_visto,
+        jsonb_build_object('abiertos', app.casillas_visto(v_antes)), jsonb_build_object('abiertos', app.casillas_visto(v_abre)),
+        '{"abiertos": ["asignacion"]}', p_version is not null);
+    end if;
+    return v_repetido;
+  end if;
   -- Lo que la persona abrió y cerró, sobre los turnos que abren ahora.
   if v_protegido then
-    v_abre := app.lista_protegida('quirofano',
-      array(select (x ->> 'dia') || ':' || (x ->> 'turno') from jsonb_array_elements(p_visto -> 'abiertos') x), v_antes, v_abre);
+    v_abre := app.lista_protegida('quirofano', v_visto, v_antes, v_abre);
   end if;
   -- Qué se cierra, con el servicio que tenía cada turno, para «Deshacer».
   v_cambios := jsonb_build_object(
@@ -108,18 +119,7 @@ begin
                            where not a = any (v_abre)), '[]'),
     'cambio', not (v_antes <@ v_abre and v_abre <@ v_antes));
   if v_protegido and not (v_cambios ->> 'cambio')::boolean then
-    return coalesce(v_repetido, app.guardado_listo(p_clave, v_cambios || jsonb_build_object('version', s.version)));
-  end if;
-  if v_repetido is not null then
-    -- Alguien regresó un turno que esta persona abrió o cerró: el último de esos dice quién.
-    select st.id into v_ultimo from public.sala_semana_tipo st
-     where st.unidad_id = v_unidad and st.sala_id = s.id
-       and ((st.dia_semana || ':' || st.turno) = any (v_antes)) <> ((st.dia_semana || ':' || st.turno) = any (v_abre))
-     order by st.actualizado_en desc, st.id limit 1;
-    perform app.quirofano_revisar(v_repetido, 'public.sala_semana_tipo', v_ultimo, p_visto,
-      jsonb_build_object('abiertos', app.casillas_visto(v_antes)), jsonb_build_object('abiertos', app.casillas_visto(v_abre)),
-      '{"abiertos": ["asignacion"]}',
-      case when p_version is not null then 'La sala cambió mientras la editabas; vuelve a cargar' end);
+    return app.guardado_listo(p_clave, v_cambios || jsonb_build_object('version', s.version));
   end if;
   -- Lo que se cierra no puede tener cirugías vivas de hoy en adelante.
   for r in select d.d, t.t
@@ -219,9 +219,6 @@ begin
   end if;
   s := app.sala_tomar(v_unidad, p_sala);
   v_repetido := app.guardado_repetido(p_clave, 'mesa_guardar_permitidos', jsonb_build_array(p_sala, p_todos, p_servicios, p_devolver));
-  if v_repetido is not null and p_visto is null then
-    return v_repetido;
-  end if;
   v_protegido := v_protegido or v_repetido is not null;
   v_hay := array(select p.servicio_hospital_id::text from public.sala_servicios_permitidos p
                   where p.unidad_id = v_unidad and p.sala_id = s.id and p.anulado_en is null);
@@ -231,17 +228,22 @@ begin
                  array(select jsonb_array_elements_text(coalesce(p_visto -> 'servicios', '[]'))));
     v_lista := array(select jsonb_array_elements_text(coalesce(p_servicios, '[]')));
     v_nuevo := app.sala_servicios_visto(p_todos, v_lista);
-    if not (p_todos or (v_visto ->> 'todos')::boolean or s.admite = 'todos') then
+    if v_repetido is not null then
+      -- «Todos» y una lista no son lo mismo. De «Todos» a una lista no se sabe qué quitó: debe seguir igual.
+      v_cambia := case when p_todos or s.admite = 'todos' then p_todos <> (s.admite = 'todos')
+        else not app.lista_sigue(case when not (v_visto ->> 'todos')::boolean then
+                                   array(select jsonb_array_elements_text(v_visto -> 'servicios')) end, v_hay, v_lista) end;
+      if not v_cambia then
+        return v_repetido;
+      end if;
+    elsif not (p_todos or (v_visto ->> 'todos')::boolean or s.admite = 'todos') then
       v_lista := app.lista_protegida('quirofano', array(select jsonb_array_elements_text(v_visto -> 'servicios')), v_hay, v_lista);
       p_servicios := to_jsonb(v_lista);
       v_cambia := not (v_lista <@ v_hay and v_hay <@ v_lista);
-      if v_repetido is not null and cardinality(v_lista) > 0 then
-        v_nuevo := app.sala_servicios_visto(false, v_lista);  -- de la lista, solo lo que puso y quitó
-      end if;
     end if;
     -- Pasar de «Todos» a una lista, o al revés, es un solo dato. También si entre los dos quitarían todos los servicios.
     if p_todos or (v_visto ->> 'todos')::boolean or s.admite = 'todos' or cardinality(v_lista) = 0
-       or v_repetido is not null and v_cambia then
+       or v_repetido is not null then
       -- Quién: el último cambio, de «Todos» o de la lista. Al repetir, el del servicio que esta persona puso o quitó.
       select * into v_ultimo from public.sala_servicios_permitidos p
        where p.unidad_id = v_unidad and p.sala_id = s.id
@@ -258,10 +260,10 @@ begin
         jsonb_build_object('servicios', v_ahora), jsonb_build_object('servicios', v_nuevo),
         case when v_en_sala then '{"servicios": ["admite"]}'::jsonb
              else '{"servicios": ["anulado_en", "servicio_hospital_id"]}' end,
-        case when p_version is not null then 'La sala cambió mientras la editabas; vuelve a cargar' end) = 'guardar';
+        p_version is not null) = 'guardar';
     end if;
     if not v_cambia then
-      return coalesce(v_repetido, app.guardado_listo(p_clave, jsonb_build_object('version', s.version, 'cambio', false)));
+      return app.guardado_listo(p_clave, jsonb_build_object('version', s.version, 'cambio', false));
     end if;
   end if;
   -- Primero lo de siempre (sus validaciones y lo que suelta); si la sala queda propia con cirugías
@@ -349,9 +351,6 @@ begin
     raise exception 'Revisa los datos' using errcode = '22023', hint = 'visto';
   end if;
   v_repetido := app.guardado_repetido(p_clave, 'ms_restaurar_sala', to_jsonb(p_sala));
-  if v_repetido is not null and p_visto is null then
-    return v_repetido;
-  end if;
   v_protegido := v_protegido or v_repetido is not null;
   select * into s from public.salas x
    where x.id = p_sala and x.unidad_id = v_unidad and (x.quitada_en is not null or v_protegido)
@@ -407,9 +406,6 @@ begin
     raise exception 'Revisa los datos' using errcode = '22023', hint = 'visto';
   end if;
   v_repetido := app.guardado_repetido(p_clave, 'ms_cerrar_fecha', jsonb_build_array(p_sala, p_fecha, p_turno, v_motivo));
-  if v_repetido is not null and p_visto is null then
-    return v_repetido;
-  end if;
   perform app.mesa_bloquear_turno(s.id, p_fecha);
   if v_repetido is not null then
     -- Antes de ver si tiene cirugías: si alguien quitó el cierre, pudo ponerlas. Sin motivo mío, el suyo se queda.
@@ -420,7 +416,7 @@ begin
       jsonb_build_object('cierre', case when x.id is not null then jsonb_build_object('motivo', x.motivo) end),
       jsonb_build_object('cierre', jsonb_build_object('motivo', coalesce(v_motivo, x.motivo))), '{"cierre": ["motivo", "fecha", "anulada_en"]}',
       -- Apagado, el motivo de otra persona no se cambia desde aquí; una fecha que ya abrió sí se puede cerrar otra vez.
-      case when x.id is not null then 'El cierre cambió; vuelve a cargar' end);
+      x.id is not null);
     return v_repetido;
   end if;
   select count(*) into n from public.programaciones_quirofano p
@@ -478,9 +474,6 @@ begin
     raise exception 'Revisa los datos' using errcode = '22023', hint = 'visto';
   end if;
   v_repetido := app.guardado_repetido(p_clave, 'ms_quitar_cierre', to_jsonb(p_excepcion));
-  if v_repetido is not null and p_visto is null then
-    return v_repetido;
-  end if;
   v_protegido := v_protegido or v_repetido is not null;
   select * into x from public.sala_excepciones e
    where e.id = p_excepcion and e.unidad_id = v_unidad and e.asignacion = 'cerrada' and (e.anulada_en is null or v_protegido)
@@ -501,7 +494,7 @@ begin
   if v_protegido and app.quirofano_revisar(v_repetido, 'public.sala_excepciones', x.id, p_visto,
        jsonb_build_object('cierre', case when x.anulada_en is null then jsonb_build_object('motivo', x.motivo) end),
        '{"cierre": null}', '{"cierre": ["motivo", "anulada_en"]}',
-       case when p_version is not null then 'El cierre cambió; vuelve a cargar' end) = 'igual' then
+       p_version is not null) = 'igual' then
     return coalesce(v_repetido, app.guardado_listo(p_clave,
       jsonb_build_object('excepcion_id', x.id, 'version', x.version, 'quitado', true, 'cambio', false)));
   end if;
@@ -534,14 +527,11 @@ begin
     raise exception 'Revisa los datos' using errcode = '22023', hint = 'visto';
   end if;
   v_repetido := app.guardado_repetido(p_clave, 'ms_ofrecer', jsonb_build_array(p_sala, p_ofrecer));
-  if v_repetido is not null and p_visto is null then
-    return v_repetido;
-  end if;
   v_protegido := v_protegido or v_repetido is not null;
   s := app.ms_tomar_sala(p_sala, case when not v_protegido then p_version end, true);
   if v_protegido and app.quirofano_revisar(v_repetido, 'public.salas', s.id, p_visto, jsonb_build_object('ofrece', s.ofrece_libres),
        jsonb_build_object('ofrece', p_ofrecer), '{"ofrece": ["ofrece_libres"]}',
-       case when p_version is not null then 'La sala cambió mientras la editabas; vuelve a cargar' end) = 'igual' then
+       p_version is not null) = 'igual' then
     return coalesce(v_repetido, app.guardado_listo(p_clave,
       jsonb_build_object('salaId', s.id, 'ofreceLibres', s.ofrece_libres, 'version', s.version)));
   end if;
@@ -602,9 +592,6 @@ begin
     raise exception 'Revisa los datos' using errcode = '22023', hint = 'visto';
   end if;
   v_repetido := app.guardado_repetido(p_clave, 'guardar_festivo', jsonb_build_array(p_fecha, v_nombre, p_cambio));
-  if v_repetido is not null and p_visto is null then
-    return (v_repetido ->> 'festivo')::uuid;
-  end if;
   v_protegido := v_protegido or v_repetido is not null;
   perform pg_advisory_xact_lock(hashtextextended('festivos:' || v_unidad::text || ':' || p_fecha::text, 0));
   select * into x from public.festivos f
@@ -616,7 +603,7 @@ begin
     perform app.quirofano_revisar(v_repetido, 'public.festivos', v_ultimo, p_visto, jsonb_build_object('festivo', app.festivo_visto(x)),
       jsonb_build_object('festivo', jsonb_strip_nulls(jsonb_build_object('cambio', p_cambio,
         'nombre', case when p_cambio = 'agregado' then v_nombre end))), '{"festivo": ["cambio", "nombre", "anulado_en"]}',
-      'El festivo cambió mientras lo editabas; vuelve a cargar');
+      x.id is not null);  -- si ya no hay ninguno, el mío sí entra
     if v_repetido is not null then
       return (v_repetido ->> 'festivo')::uuid;
     end if;
@@ -663,9 +650,6 @@ begin
     raise exception 'Revisa los datos' using errcode = '22023', hint = 'visto';
   end if;
   v_repetido := app.guardado_repetido(p_clave, 'anular_festivo', to_jsonb(p_festivo));
-  if v_repetido is not null and p_visto is null then
-    return;
-  end if;
   v_protegido := v_protegido or v_repetido is not null;
   if v_protegido then
     select f.fecha into v_fecha from public.festivos f where f.id = p_festivo and f.unidad_id = v_unidad;
@@ -678,7 +662,7 @@ begin
      where f.unidad_id = v_unidad and f.fecha = v_fecha and f.anulado_en is null for update;
     if app.quirofano_revisar(v_repetido, 'public.festivos', x.id, p_visto, jsonb_build_object('festivo', app.festivo_visto(x)),
          '{"festivo": null}', '{"festivo": ["cambio", "nombre", "anulado_en"]}',
-         'El festivo cambió mientras lo editabas; vuelve a cargar') = 'igual' then
+         true) = 'igual' then
       perform app.guardado_listo(p_clave, '{}');
       return;
     end if;

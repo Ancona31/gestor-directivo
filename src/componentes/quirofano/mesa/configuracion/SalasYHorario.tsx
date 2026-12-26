@@ -83,8 +83,8 @@ export function SalasYHorario({
     setAgregando(false);
     if (!r) return;
     claveNueva.current = null;
+    if (r.ok || r.codigo === "conflicto") await recargar();
     if (!r.ok) return avisar("No se agregó la sala", "naranja", r.mensaje);
-    await recargar();
     avisar("Sala agregada", "verde", "Ponle nombre y elige quién la usa.");
   }
 

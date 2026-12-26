@@ -153,8 +153,9 @@ function AgregarOtro({
       siFallaLaAccion<Awaited<ReturnType<typeof guardarServicioHospitalAccion>>>(sinRespuesta),
     );
     setGuardando(false);
+    // Tras un «conflicto» la base rechaza siempre esa clave.
+    if (r.ok || r.codigo === "conflicto") clave.current = null;
     if (!r.ok) return setError(r.error);
-    clave.current = null;
     alAgregar(r.id, n);
     cerrar();
   }

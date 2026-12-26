@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useChoque } from "@/componentes/quirofano/useChoque";
-import { Boton, Interruptor } from "@/componentes/ui";
+import { Boton, Interruptor, useZona } from "@/componentes/ui";
 import { fechaLarga, mayuscula } from "@/lib/dominio/quirofano/dia";
 import {
   textosDeFestivo,
@@ -49,7 +49,7 @@ export function FestivosHospital({
 }) {
   const router = useRouter();
   const { avisar, aviso } = useAviso();
-  const { guardar: sinPisar, tarjeta } = useChoque();
+  const { guardar: sinPisar, tarjeta } = useChoque(useZona());
   const [pendiente, iniciar] = useTransition();
   const [tocado, setTocado] = useState<string | null>(null);
   const [fecha, setFecha] = useState(() => (hoy.startsWith(`${anio}-`) ? hoy : `${anio}-01-02`));

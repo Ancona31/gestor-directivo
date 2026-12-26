@@ -8,8 +8,8 @@ import { haySupabase, motivoSinSupabase, psql } from "./apoyo/supabase";
 
 /**
  * Ana guarda y se pierde la respuesta; Beto cambia ese mismo dato; Ana, sin haberlo visto, repite lo mismo en la misma
- * hoja (1380). Se le dice qué hay y de quién, y elige: antes se le contestaba «listo». La ficha, un código, la cola y los
- * ajustes de una sala, a 1280 y a 390 px. Datos ficticios.
+ * hoja (1367 y 1380). Se le dice qué hay y de quién, y elige: antes se le contestaba «listo». La ficha, un código, los
+ * requisitos, la cola y los ajustes de una sala, a 1280 y a 390 px; también con el interruptor apagado. Datos ficticios.
  */
 test.skip(!haySupabase, motivoSinSupabase);
 test.setTimeout(240_000);
@@ -61,6 +61,49 @@ for (const [nombre, viewport] of [
     await chip(page, e.prog.rosa).click();
     return page.getByRole("dialog", { name: /Rosa May/ });
   };
+
+  /** Ana pone 2 donadores en la mesa y no le llega la respuesta; alguien los deja en 1; Ana repite y elige. */
+  const donadores = async (ana: Page, e: Escenario, cambiar: () => Promise<void>) => {
+    const hay = () =>
+      psql(
+        `select coalesce(max(donadores), 0) from public.mesa_cirugia_datos where ref_id = '${uuid(e.cx.rosa)}'`,
+      );
+    const dos = (await requisitos(ana, e)).getByRole("radio", { name: "2 donadores" });
+    await sinRespuesta(ana, async () => {
+      await dos.click();
+      await expect(dos).toHaveAttribute("aria-checked", "false", { timeout: 20_000 });
+      await expect.poll(hay).toBe("2");
+    });
+    await cambiar();
+    await expect.poll(hay).toBe("1");
+    await dos.click();
+    await expect(renglon(ana, "ahora")).toContainText("1 donador");
+    await expect(renglon(ana, "ahora")).toContainText(/hace/);
+    expect(hay()).toBe("1");
+    await elegir(ana, "Poner 2 donadores");
+    await expect.poll(hay).toBe("2");
+    await expect(dos).toHaveAttribute("aria-checked", "true");
+  };
+  const requisitos = async (page: Page, e: Escenario) => {
+    await page.goto(`/quirofano/colegiada?semana=${e.lunes}&vista=dia&dia=${e.dia(1)}`);
+    const suya = page.getByRole("button", { name: /R\.M\.K\./ }).first();
+    await expect(suya).toBeVisible({ timeout: 30_000 });
+    await esperarHidratacion(suya);
+    await suya.click();
+    const req = page.getByRole("dialog").locator("[data-requisitos]");
+    await expect(req.getByRole("radio", { name: "0 donadores" })).toBeVisible();
+    return req;
+  };
+
+  test(`${nombre}: los donadores`, async ({ browser }) => {
+    const { e, paginas, cerrar } = await entrarDosPersonas(browser, viewport, true);
+    const [ana, beto] = paginas;
+    await sinEnVivo(ana);
+    await donadores(ana, e, async () =>
+      (await requisitos(beto, e)).getByRole("radio", { name: "1 donador" }).click(),
+    );
+    await cerrar();
+  });
 
   test(`${nombre}: las notas de la ficha`, async ({ browser }) => {
     const { e, paginas, cerrar } = await entrarDosPersonas(browser, viewport, true);
@@ -417,6 +460,34 @@ for (const [nombre, viewport] of [
     expect(dicen()).toBe("CGA");
     await guardarSiglas.click();
     await expect.poll(dicen).toBe("CGB");
+
+    // Los donadores no llevan versión: la tarjeta, como encendido.
+    await donadores(ana, e, async () => {
+      psql(
+        `update public.mesa_cirugia_datos set donadores = 1 where ref_id = '${uuid(e.cx.rosa)}'`,
+      );
+    });
+
+    // La cola: otra persona solo le cambió el orden. También la tarjeta, y «Poner el mío» guarda.
+    const { guardado, abrir, subir } = colaAMano(e, telefono);
+    await abrir(ana);
+    let deAna: string[] = [];
+    await sinRespuesta(ana, async () => {
+      deAna = await subir(ana, 2);
+      await expect(ana.getByText(SE_CORTO).first()).toBeVisible({ timeout: 20_000 });
+    });
+    expect(guardado()).toBe(deAna.join(","));
+    const alReves = [...deAna].reverse();
+    psql(`update public.cola_orden set anulado_en = now() where servicio_id = '${e.servicioId}' and cola = 'externa' and anulado_en is null;
+          insert into public.cola_orden (unidad_id, servicio_id, cola, cirugia_id, posicion, por)
+          select '${e.unidadId}', '${e.servicioId}', 'externa', x, o, '${e.jefePersonal}'
+            from unnest(array['${alReves.join("','")}']::uuid[]) with ordinality u (x, o)`);
+    expect(await subir(ana, 2)).toEqual(deAna);
+    await expect(
+      tarjetaDeChoque(ana).getByRole("heading", { name: "El orden ya cambió" }),
+    ).toBeVisible();
+    await elegir(ana, "Poner el mío");
+    await expect.poll(guardado).toBe(deAna.join(","));
     await cerrar();
   });
 }
