@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
-import { cuandoCorto } from "@/lib/dominio/tablero";
+import { cuandoPaso, horaDe } from "@/lib/acceso/cuando";
 import { RUTA_SOLICITUDES } from "@/lib/navegacion/configuracion";
-import { hora } from "../../_piso/formato";
 import { AvisosAcceso } from "../../jefatura/_componentes/AvisosAcceso";
-import { leerAvisosAcceso } from "../../jefatura/datos";
+import { jefeDeLaPeticion, leerAvisosAcceso } from "../../jefatura/datos";
 import { leerAccesos } from "../../jefatura/accesos/datos";
 import { PaginaDelJefe } from "../_comun/piezas";
 import { PantallaPersonas } from "./_personas/PantallaPersonas";
@@ -27,12 +26,17 @@ export default function PaginaPersonas() {
 }
 
 async function Contenido() {
-  const [lectura, accesos] = await Promise.all([leerAccesos(), leerAvisosAcceso()]);
+  const [lectura, accesos, { jefe }] = await Promise.all([
+    leerAccesos(),
+    leerAvisosAcceso(),
+    jefeDeLaPeticion(),
+  ]);
+  const zona = jefe.zonaHoraria;
   const ahora = new Date();
   const cuando: Record<string, string> = {};
-  for (const a of accesos.avisos) cuando[a.id] = cuandoCorto(a.creado, ahora);
+  for (const a of accesos.avisos) cuando[a.id] = cuandoPaso(a.creado, ahora, zona);
   for (const p of accesos.pinesSinAviso)
-    cuando[`pin-${p.personaId}`] = `hasta las ${hora(p.hasta)}`;
+    cuando[`pin-${p.personaId}`] = `hasta las ${horaDe(p.hasta, zona)}`;
   const esperan = lectura.solicitudes.filter((s) => s.estado === "pendiente").length;
   return (
     <PantallaPersonas actual="solicitudes" esperan={esperan}>
