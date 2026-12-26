@@ -1,4 +1,5 @@
 {
+  "autoCompactWindow": 479000,
   "hooks": {
     "PreToolUse": [
       {
@@ -18,6 +19,16 @@
           {
             "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/al-arrancar.mjs\""
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/limite-sesion.mjs\""
           }
         ]
       }

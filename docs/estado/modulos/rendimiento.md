@@ -1,4 +1,4 @@
-# Rendimiento · actualizado 24-dic-2026
+# Rendimiento · actualizado 26-dic-2026
 
 Rendimiento mide y dice qué está lento; lo corrige la sesión dueña. Metas (`docs/mando/PLAN.md`, rama `mando`): respuesta al toque en 0.1 s; lo ya visto en 0.3 s; lo nuevo en 1 s; 95 % de los cambios en el otro equipo en 2 s o menos; sin peticiones fallidas. Todo se midió en una copia local, con datos ficticios y equipos simulados en Chromium. **Los conteos son firmes; los segundos son orden de magnitud.** Nada en teléfonos reales, en Safari ni en la nube.
 
@@ -43,7 +43,7 @@ Medidos sin renglón en el 23-dic: palomear, 0.04 s; que otra persona vea lo gua
 | Alergias («sin alergias» o una marcada) | 0.20 s | 0.34 s | 41 (85) |
 | Cama | 0.14 s | 0.33 s | 90 (92) |
 | Estado: «Alta demorada» / «Empeoró» | 0.28 / 0.27 s | 0.47 / 0.47 s | 92 (136) |
-| Egreso por sus medios | 0.28 s | 0.47 s | 75 (114) |
+| Egreso por sus medios (repetido el 25-dic, 3 corridas) | 0.27 s | 0.47 s | 75 (115) |
 | Cirujano, sangre y notas (se guardan juntos) | 0.28 s | 0.66 s | 34 (92) |
 | Respuesta del proveedor | 0.15 s | 0.55 s | 10 (14) |
 
@@ -60,7 +60,7 @@ Supabase local con 2 núcleos y 1 GB para la base, parecido a Micro. Cada person
 
 ## Qué falta o falla
 - **No aguanta 50 personas.** Cada guardado hace que todas las pantallas del servicio relean casi todo (unas 40 consultas), incluido el censo completo. Es la fase 3 (Base) y la 4 (Piso).
-- Volver a Quirófano, y una radiografía en Android básico, no cumplen la meta (arriba). Guardar un estudio ocupa la pantalla 0.4 s en computadora, 1.5 en iPhone, 1.6 en Android medio y 5.6 en Android básico, si la persona no cierra la hoja.
+- Volver a Quirófano, y una radiografía en Android básico, no cumplen la meta (arriba). Guardar un estudio ocupa la pantalla 0.4 s en computadora, 1.5 en iPhone, 1.6 en Android medio y 5.6 en Android básico, si la persona no cierra la hoja. El aviso de prioritarios que tapaba «Deshacer» al egresar lo corrige el PR 240 (Piso).
 - No se midió cuánto tarda la miniatura suelta de una radiografía. Falta probar con proveedores, colegiada y dos equipos por persona, con dos o más hospitales, en la nube y en teléfonos reales.
 
 ## Archivos y tablas que son suyos
@@ -78,3 +78,16 @@ Ninguna tabla. `scripts/rendimiento/`: los guiones para repetir todo esto; cómo
 
 ## Qué usa de otros módulos y qué usan de él
 Usa la app completa y los datos de demostración. Todos los módulos usan sus metas y mediciones para cerrar una fase.
+
+## Relevo
+RELEVO 26-dic-2026
+- **Terminado:** pedido 2026-12-26-15 (que las sesiones se resuman solas y sigan), PR 246 en verde; lo revisa Acceso.
+- **Rama y PR:** `rendimiento-autolimpieza`, PR 246, solo `.claude/`. Este relevo, en `rendimiento-relevo`.
+- **Revisiones entregadas:** PR 236 y 243, pasan; PR 240 (`762b8dad`) y 242 (`1ce43ffe`), pasan ya corregidos. PR 238 (`24fe0c88`): pasan sus tres correcciones; quedó una falla media: con la nota abierta, elegir el material de la reintervención cambia el pedido de la cirugía ya hecha, porque `material_desde` solo mira cirugías cerradas. Se corrige en ese mismo PR; cuando Material la tenga, comprobar solo ese caso. La hora de salida mal capturada va en el siguiente PR de Material.
+- **En curso:** pedido 2026-12-26-28, comprobar el PR 249 de Base, con un ayudante. El detalle está en el mensaje del Project Manager; la respuesta va solo por mensaje.
+- **Entregado:** pedido 2026-12-26-24 (PR 244, `3b4cb675`), solo por mensaje. Cuando Quirófano corrija, comprobar solo eso.
+- **Lo que se aprendió del resumen:** en la nube ocurre en 0.8 × (`autoCompactWindow` − 20 mil), porque el equipo trae `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=80`; `/context` no lo refleja. La clave se lee al arrancar o reanudar; los ganchos, en vivo.
+- **Lo que no sirvió:** cambiar la clave a media sesión; avisar solo al cerrar el turno (un turno largo se resume antes).
+- **Para revisar pantallas:** con una hoja abierta la app aplaza el refresco en vivo, y lo propio no se relee: probar con dos personas distintas y la hoja cerrada. Un enlace nuevo de la misma persona deja sin efecto su sesión anterior.
+- **Preguntas abiertas:** ninguna.
+- **Primer paso:** entregar el pedido 28. Cuando se una el PR 246, traer `develop` a la carpeta principal.
