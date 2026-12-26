@@ -17,7 +17,13 @@ const resumen = JSON.stringify({
 });
 const relevo = (t) => writeFileSync(path.join(R, "docs/mando/RELEVO-PM.md"), t);
 let fallas = 0;
-const probar = (nombre, espera, lineas, extra = {}) => {
+const probar = (
+  nombre,
+  espera,
+  lineas,
+  extra = {},
+  entorno = { CLAUDE_CODE_REMOTE_SESSION_ID: "cse_mia" },
+) => {
   writeFileSync(T, lineas.join("\n"));
   const { status, stdout } = spawnSync(
     "node",
@@ -28,7 +34,7 @@ const probar = (nombre, espera, lineas, extra = {}) => {
         PATH: process.env.PATH,
         TMPDIR: R,
         CLAUDE_PROJECT_DIR: R,
-        CLAUDE_CODE_REMOTE_SESSION_ID: "cse_mia",
+        ...entorno,
       },
       encoding: "utf8",
     },
@@ -43,7 +49,9 @@ const FUTURO = new Date(Date.now() + 60000).toISOString();
 const usoEn = (n, t) => uso(n).replace("{", `{"timestamp":"${t}",`);
 probar("PM con espacio", 0, [usoEn(299999, PASADO)]);
 probar("PM en su límite", 2, [usoEn(300000, PASADO)]);
-probar("PM, segunda vuelta del mismo turno", 0, [usoEn(310000, PASADO)], { stop_hook_active: true });
+probar("PM, segunda vuelta del mismo turno", 0, [usoEn(310000, PASADO)], {
+  stop_hook_active: true,
+});
 relevo("x");
 probar("PM que ya guardó", 0, [usoEn(310000, PASADO), usoEn(320000, FUTURO)]);
 probar("PM que guardó antes de este límite", 2, [usoEn(310000, FUTURO)]);
@@ -92,6 +100,26 @@ subir(null, "mia", AHORA);
 probar("relevo sin subir no cuenta", 2, lleno);
 git("update-ref", "refs/remotes/origin/piso", "HEAD");
 probar("relevo subido", 0, lleno);
+git("update-ref", "refs/remotes/github/piso", "HEAD");
+git("update-ref", "-d", "refs/remotes/origin/piso");
+probar("relevo subido a un remoto con otro nombre", 0, lleno);
+git("update-ref", "-d", "refs/remotes/github/piso");
+// Clon de una sola rama: al subir otra, git no guarda aquí la rama remota.
+const REMOTO = path.join(R, "remoto.git");
+git("init", "--bare", REMOTO);
+git("remote", "add", "-t", "develop", "github", REMOTO);
+probar("clon de una sola rama, sin subir", 2, lleno);
+git("push", "github", "HEAD:refs/heads/piso");
+probar("clon de una sola rama, subido", 0, lleno);
+subir(null, "mia", AHORA, "src/b.ts");
+git("push", "github", "HEAD:refs/heads/piso");
+probar("subido, con otro commit encima", 0, lleno);
+git("remote", "set-url", "github", "/no/existe");
+probar("sin conexión con el remoto: se repite", 2, lleno);
+git("remote", "remove", "github");
+git("update-ref", "refs/remotes/origin/piso", "HEAD");
+probar("computadora propia: no se pide", 0, [usoEn(700000, FUTURO)], {}, {});
+probar("computadora propia, entre herramientas", 0, [usoEn(700000, FUTURO)], ENTRE, {});
 probar("relevo subido, entre herramientas", 0, [usoEn(360000, PASADO)], ENTRE);
 probar("muy arriba: el relevo de hace 100 mil no alcanza", 2, [...lleno, usoEn(700000, FUTURO)]);
 probar("resumida, sigue trabajando", 0, [...lleno, resumen, usoEn(130000, FUTURO)]);
