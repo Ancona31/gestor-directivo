@@ -1740,7 +1740,7 @@ export type Database = {
 { Args: { "p_clave"?: string,"p_pedidos"?: Json,"p_pendiente": string,"p_respuesta": string,"p_texto"?: string }; Returns: Json
                            },
 "fn_contestar_material":
-{ Args: { "p_estancia": string,"p_material"?: string,"p_requiere": boolean }; Returns: Json
+{ Args: { "p_clave"?: string,"p_estancia": string,"p_material"?: string,"p_requiere": boolean,"p_visto"?: Json }; Returns: Json
                            },
 "fn_corregir_diagnostico":
 { Args: { "p_complemento": string,"p_diagnostico_cie10": string,"p_estancia": string,"p_lado"?: Database["public"]['Enums']["lado_diagnostico"],"p_version"?: number }; Returns: Json
@@ -2165,7 +2165,7 @@ export type Database = {
 { Args: { "p_cirugia": string,"p_estancia": string }; Returns: Json
                            },
 "fn_material_no_requiere":
-{ Args: { "p_estancia": string }; Returns: Json
+{ Args: { "p_clave"?: string,"p_estancia": string,"p_visto"?: Json }; Returns: Json
                            },
 "fn_mesa_adelantar":
 { Args: { "p_adelantar": boolean,"p_ref_id": string,"p_ref_tipo": string }; Returns: Json
@@ -2652,7 +2652,7 @@ export type Database = {
 { Args: { "p_aplica": boolean,"p_estado"?: Database["public"]['Enums']["estado_pendiente"],"p_estancia": string,"p_pendiente"?: string,"p_tipo": Database["public"]['Enums']["tipo_pendiente"] }; Returns: Json
                            },
 "fn_responder_material":
-{ Args: { "p_fecha": string,"p_no_tengo": (string)[],"p_nota"?: string,"p_solicitud": string,"p_tengo": (string)[] }; Returns: Json
+{ Args: { "p_clave"?: string,"p_fecha": string,"p_no_tengo": (string)[],"p_nota"?: string,"p_solicitud": string,"p_tengo": (string)[],"p_visto"?: Json }; Returns: Json
                            },
 "fn_restablecer_pin":
 { Args: { "persona": string }; Returns: undefined
@@ -3343,11 +3343,20 @@ export type Database = {
 "marcar_segundo_factor":
 { Args: { "sesion_auth": string,"usuario": string }; Returns: undefined
                            },
+"material_al_anular_cierre":
+{ Args: { "p_cirugia": string,"p_estancia": string,"p_servicio": string }; Returns: number
+                           },
 "material_al_dia":
 { Args: { "p_solicitud": string }; Returns: undefined
                            },
 "material_al_operar":
 { Args: { "c": Omit<Database["public"]['Tables']["cirugias"]['Row'], Database["public"]['Tables']["cirugias"]['ComputedFields']>,"p_quien": string }; Returns: number
+                           },
+"material_apartados":
+{ Args: { "c": Omit<Database["public"]['Tables']["cirugias"]['Row'], Database["public"]['Tables']["cirugias"]['ComputedFields']>,"e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: (string)[]
+                           },
+"material_cerrar_de_operados":
+{ Args: { "p_servicio": string }; Returns: number
                            },
 "material_claves_de_empresa":
 { Args: { "p_empresa": string,"p_servicio": string,"p_solicitud": string }; Returns: Database["public"]['Tables']["solicitud_material_claves"]['Row'][]
@@ -3399,6 +3408,14 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
+"material_esperan":
+{ Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: Database["public"]['Tables']["solicitudes_material"]['Row'][]
+                          SetofOptions: {
+        from: "estancias"
+        to: "solicitudes_material"
+        isOneToOne: false
+        isSetofReturn: true
+      } },
 "material_estado_de":
 { Args: { "c": Omit<Database["public"]['Tables']["cirugias"]['Row'], Database["public"]['Tables']["cirugias"]['ComputedFields']>,"e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']>,"m": Omit<Database["public"]['Tables']["solicitudes_material"]['Row'], Database["public"]['Tables']["solicitudes_material"]['ComputedFields']> }; Returns: string
                            },
@@ -3429,6 +3446,9 @@ export type Database = {
 "material_opciones_validas":
 { Args: { "p_opciones": Json,"p_servicio": string,"p_unidad": string }; Returns: Json
                            },
+"material_otros":
+{ Args: { "c": Omit<Database["public"]['Tables']["cirugias"]['Row'], Database["public"]['Tables']["cirugias"]['ComputedFields']>,"e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']>,"p_principal": string }; Returns: Json
+                           },
 "material_paciente_para_proveedor":
 { Args: { "p_servicio": string,"p_solicitud": string }; Returns: Json
                            },
@@ -3446,6 +3466,9 @@ export type Database = {
 "material_poner_opciones":
 { Args: { "m": Omit<Database["public"]['Tables']["solicitudes_material"]['Row'], Database["public"]['Tables']["solicitudes_material"]['ComputedFields']>,"p_opciones": Json,"p_quien": string }; Returns: number
                            },
+"material_quitar_pendientes":
+{ Args: { "p_estancia": string,"p_servicio": string }; Returns: undefined
+                           },
 "material_recalcular":
 { Args: { "p_solicitud": string }; Returns: Database["public"]['Tables']["solicitudes_material"]['Row']
                           SetofOptions: {
@@ -3460,6 +3483,9 @@ export type Database = {
 "material_renglones_de":
 { Args: { "p_opcion": string,"p_servicio": string }; Returns: Json
                            },
+"material_repetir_no":
+{ Args: { "p_estancia": string,"p_servicio": string }; Returns: undefined
+                           },
 "material_resolver":
 { Args: { "p_solicitud": string }; Returns: Database["public"]['Tables']["solicitudes_material"]['Row']
                           SetofOptions: {
@@ -3468,6 +3494,12 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
+"material_respuesta_protegida":
+{ Args: { "p_mias": (string)[],"p_nota": string,"p_repetida": boolean,"p_servicio": string,"p_tengo": (string)[],"p_visto": Json }; Returns: Record<string, unknown>
+                           },
+"material_revivir":
+{ Args: { "c": Omit<Database["public"]['Tables']["cirugias"]['Row'], Database["public"]['Tables']["cirugias"]['ComputedFields']> }; Returns: number
+                           },
 "material_salida":
 { Args: { "c": Omit<Database["public"]['Tables']["cirugias"]['Row'], Database["public"]['Tables']["cirugias"]['ComputedFields']> }; Returns: string
                            },
@@ -3476,6 +3508,9 @@ export type Database = {
                            },
 "material_sin_confirmar":
 { Args: { "c": Omit<Database["public"]['Tables']["cirugias"]['Row'], Database["public"]['Tables']["cirugias"]['ComputedFields']>,"p_dia": string }; Returns: boolean
+                           },
+"material_sin_senas_de_otra":
+{ Args: { "c": Omit<Database["public"]['Tables']["cirugias"]['Row'], Database["public"]['Tables']["cirugias"]['ComputedFields']> }; Returns: boolean
                            },
 "material_solicitado_de":
 { Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: Json
@@ -12733,14 +12768,14 @@ isOneToOne: false
                   ]
                 },"solicitudes_material": {
                   Row: {
-                    "actualizado_en": string,"anulada_en": string | null,"cirugia_id": string | null,"cirugia_otro_id": string | null,"clave_idempotencia": string | null,"confirmada_en": string | null,"confirmada_por": string | null,"confirmada_via": string | null,"creado_en": string,"estado": Database["public"]['Enums']["estado_material"],"estancia_id": string | null,"id": string,"nombre": string,"opcion_confirmada": number | null,"origen": Database["public"]['Enums']["origen_material"],"pendiente_id": string | null,"servicio_id": string,"solicitada_en": string,"solicitada_por": string | null,"unidad_id": string,"version": number
+                    "actualizado_en": string,"anulada_en": string | null,"cirugia_id": string | null,"cirugia_otro_id": string | null,"clave_idempotencia": string | null,"confirmada_en": string | null,"confirmada_por": string | null,"confirmada_via": string | null,"creado_en": string,"elegida_en_cirugia": string | null,"estado": Database["public"]['Enums']["estado_material"],"estancia_id": string | null,"id": string,"nombre": string,"opcion_confirmada": number | null,"origen": Database["public"]['Enums']["origen_material"],"pendiente_id": string | null,"servicio_id": string,"solicitada_en": string,"solicitada_por": string | null,"unidad_id": string,"version": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "actualizado_en"?: string,"anulada_en"?: string | null,"cirugia_id"?: string | null,"cirugia_otro_id"?: string | null,"clave_idempotencia"?: string | null,"confirmada_en"?: string | null,"confirmada_por"?: string | null,"confirmada_via"?: string | null,"creado_en"?: string,"estado"?: Database["public"]['Enums']["estado_material"],"estancia_id"?: string | null,"id"?: string,"nombre": string,"opcion_confirmada"?: number | null,"origen": Database["public"]['Enums']["origen_material"],"pendiente_id"?: string | null,"servicio_id": string,"solicitada_en"?: string,"solicitada_por"?: string | null,"unidad_id": string,"version"?: number
+                    "actualizado_en"?: string,"anulada_en"?: string | null,"cirugia_id"?: string | null,"cirugia_otro_id"?: string | null,"clave_idempotencia"?: string | null,"confirmada_en"?: string | null,"confirmada_por"?: string | null,"confirmada_via"?: string | null,"creado_en"?: string,"elegida_en_cirugia"?: string | null,"estado"?: Database["public"]['Enums']["estado_material"],"estancia_id"?: string | null,"id"?: string,"nombre": string,"opcion_confirmada"?: number | null,"origen": Database["public"]['Enums']["origen_material"],"pendiente_id"?: string | null,"servicio_id": string,"solicitada_en"?: string,"solicitada_por"?: string | null,"unidad_id": string,"version"?: number
                   }
                   Update: {
-                    "actualizado_en"?: string,"anulada_en"?: string | null,"cirugia_id"?: string | null,"cirugia_otro_id"?: string | null,"clave_idempotencia"?: string | null,"confirmada_en"?: string | null,"confirmada_por"?: string | null,"confirmada_via"?: string | null,"creado_en"?: string,"estado"?: Database["public"]['Enums']["estado_material"],"estancia_id"?: string | null,"id"?: string,"nombre"?: string,"opcion_confirmada"?: number | null,"origen"?: Database["public"]['Enums']["origen_material"],"pendiente_id"?: string | null,"servicio_id"?: string,"solicitada_en"?: string,"solicitada_por"?: string | null,"unidad_id"?: string,"version"?: number
+                    "actualizado_en"?: string,"anulada_en"?: string | null,"cirugia_id"?: string | null,"cirugia_otro_id"?: string | null,"clave_idempotencia"?: string | null,"confirmada_en"?: string | null,"confirmada_por"?: string | null,"confirmada_via"?: string | null,"creado_en"?: string,"elegida_en_cirugia"?: string | null,"estado"?: Database["public"]['Enums']["estado_material"],"estancia_id"?: string | null,"id"?: string,"nombre"?: string,"opcion_confirmada"?: number | null,"origen"?: Database["public"]['Enums']["origen_material"],"pendiente_id"?: string | null,"servicio_id"?: string,"solicitada_en"?: string,"solicitada_por"?: string | null,"unidad_id"?: string,"version"?: number
                   }
                   Relationships: [
                     {
@@ -12767,6 +12802,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "personal_lista"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "solicitudes_material_elegida_en_cirugia_fkey"
+      columns: ["elegida_en_cirugia","servicio_id"]
+isOneToOne: false
+      referencedRelation: "cirugias"
+      referencedColumns: ["id","servicio_id"]
     },{
       foreignKeyName: "solicitudes_material_estancia_id_servicio_id_fkey"
       columns: ["estancia_id","servicio_id"]

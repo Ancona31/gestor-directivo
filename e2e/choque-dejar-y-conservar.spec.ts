@@ -351,7 +351,14 @@ test.describe("guardias", () => {
               from public.guardias where ${servicio(j)} group by 1, 2`);
       await page.getByRole("button", { name: "4 guardias (A–D)" }).click();
       await expect(contenido(page)).toContainText("X → Y");
+      const abierta = await contenido(page).elementHandle();
       await encimaYConFoco(page);
+      // Detrás llegan las guardias de la otra persona: la tarjeta es la misma y el foco sigue en su botón.
+      const cerrar = tarjeta(page).getByRole("button", { name: "Cerrar", exact: true });
+      await cerrar.focus();
+      await expect(page.getByText("1. Guardia X", { exact: true })).toBeVisible();
+      expect(await abierta!.evaluate((dl) => dl.isConnected)).toBe(true);
+      await expect(cerrar).toBeFocused();
       await tarjeta(page).getByRole("button", { name: salida, exact: true }).click();
       await expect(contenido(page)).toHaveCount(0);
       await expect(page.getByText("1. Guardia X", { exact: true })).toBeVisible();
