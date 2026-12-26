@@ -10,7 +10,13 @@ import {
   formaDeEmpresa,
   precioPorGuardar,
 } from "./contratos";
-import { apartarChoque, esViejo, textosDeChoque } from "./guardado";
+import {
+  apartarChoque,
+  conDeshacer,
+  esViejo,
+  textosDeChoque,
+  textosDeDosValores,
+} from "./guardado";
 
 const choque = (datos: Record<string, unknown>): Choque => ({
   tipo: "cambio",
@@ -151,5 +157,28 @@ describe("lo escrito después del choque", () => {
       telefono: null,
       correo: null,
     });
+  });
+});
+
+describe("«Deshacer»", () => {
+  it("con lo que se reemplazó; si ya estaba igual, no se ofrece", () => {
+    expect(conDeshacer("Guardado", null, () => 0)).toEqual({ mensaje: "Guardado" });
+    const h = conDeshacer("Guardado", { antes: "B" }, (r) => r.antes);
+    expect(h.deshacer?.()).toBe("B");
+    // Antes no había nada: también es algo a lo que regresar.
+    expect(conDeshacer("Guardado", { antes: null }, (r) => r.antes).deshacer).toBeDefined();
+  });
+});
+
+describe("lo que solo está o no está, si alguien lo regresó", () => {
+  it.each([
+    ["activo", false, "Desactivado", "Dejarlo activo", "Activo"],
+    ["activo", true, "Activo", "Dejarlo desactivado", "Desactivado"],
+    ["en_contrato", false, "Quitada", "Dejarla en el contrato", "En el contrato"],
+    ["en_contrato", true, "En el contrato", "Dejarla quitada", "Quitada"],
+  ] as const)("%s → %s", (dato, nuevo, tuyo, textoDejar, ahora) => {
+    const t = textosDeDosValores(dato, nuevo);
+    expect(t).toMatchObject({ tuyo, textoDejar });
+    expect(t.escribir(dato, !nuevo)).toBe(ahora);
   });
 });

@@ -496,6 +496,9 @@ export type Database = {
 "cerrar_prioritarios_al_salir":
 { Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']>,"p_nota": string }; Returns: number
                            },
+"choque_de_renglones":
+{ Args: { "p_datos": Json,"p_tabla": string }; Returns: undefined
+                           },
 "choques_contrato_material":
 { Args: { "p_claves": (string)[],"p_contrato": string,"p_desde": string,"p_hasta": string,"p_nombres": (string)[],"p_servicio": string,"p_unidad": string }; Returns: {
               "anio": number,"clave": string,"contrato_id": string,"empresa": string,"fila_id": string,"grupo_id": string,"nombre": string,"numero": string,"otro_desde": string,"tipo": string
@@ -585,13 +588,19 @@ export type Database = {
 "clave_de_cama":
 { Args: { "p_cama": string,"p_servicio": string }; Returns: string
                            },
+"clave_de_contrato_repetida":
+{ Args: { "k": Omit<Database["public"]['Tables']["contrato_claves"]['Row'], Database["public"]['Tables']["contrato_claves"]['ComputedFields']>,"p_dejo": Json,"p_en_contrato": boolean,"p_hoy": string,"p_version": number,"p_visto": Json }; Returns: undefined
+                           },
 "clave_material":
 { Args: { "p_clave": string }; Returns: {
-              "categoria": string,"clave": string,"descripcion": string,"descripcion_completa": string,"edicion": string,"equivalentes": Json,"excluida_en": string,"nombre_corto": string,"nombre_corto_fabrica": string,"nombre_propio": boolean,"nota_nombre": string,"oculta": boolean,"otros_nombres": (string)[],"otros_nombres_fabrica": (string)[],"otros_propios": boolean,"pagina": number,"por_revisar": boolean,"region": string,"seccion": string,"subgrupo": string,"tipo": string,"tornilleria": string,"unidad_medida": string,"version": number
+              "categoria": string,"clave": string,"descripcion": string,"descripcion_completa": string,"distintas": (string)[],"edicion": string,"equivalentes": Json,"excluida_en": string,"nombre_corto": string,"nombre_corto_fabrica": string,"nombre_propio": boolean,"nota_nombre": string,"oculta": boolean,"otros_nombres": (string)[],"otros_nombres_fabrica": (string)[],"otros_propios": boolean,"pagina": number,"por_revisar": boolean,"region": string,"seccion": string,"subgrupo": string,"tipo": string,"tornilleria": string,"unidad_medida": string,"version": number
             }[]
                            },
 "clave_material_canonica":
 { Args: { "t": string }; Returns: string
+                           },
+"clave_material_reemplazo":
+{ Args: { "p_antes": Omit<Database["public"]['Tables']["claves_material"]['Row'], Database["public"]['Tables']["claves_material"]['ComputedFields']>,"p_clave": string,"p_servicio": string,"p_version": number }; Returns: Json
                            },
 "claves_contratadas_material":
 { Args: { "p_fecha"?: string }; Returns: {
@@ -1488,16 +1497,16 @@ export type Database = {
         isSetofReturn: false
       } },
 "fn_activar_contrato_material":
-{ Args: { "p_activo": boolean,"p_id": string,"p_version": number }; Returns: number
+{ Args: { "p_activo": boolean,"p_clave"?: string,"p_id": string,"p_version": number,"p_visto"?: Json }; Returns: number
                            },
 "fn_activar_empresa_proveedora":
-{ Args: { "p_activo": boolean,"p_id": string,"p_version": number }; Returns: number
+{ Args: { "p_activo": boolean,"p_clave"?: string,"p_id": string,"p_version": number,"p_visto"?: Json }; Returns: number
                            },
 "fn_activar_juego_material":
-{ Args: { "p_activo": boolean,"p_id": string,"p_version": number }; Returns: number
+{ Args: { "p_activo": boolean,"p_clave"?: string,"p_id": string,"p_version": number,"p_visto"?: Json }; Returns: number
                            },
 "fn_activar_sistema_material":
-{ Args: { "p_activo": boolean,"p_id": string,"p_version": number }; Returns: number
+{ Args: { "p_activo": boolean,"p_clave"?: string,"p_id": string,"p_version": number,"p_visto"?: Json }; Returns: number
                            },
 "fn_actualizacion_diaria":
 { Args: { "p_clave_idempotencia"?: string,"p_estancia": string,"p_nota"?: string,"p_origen"?: string,"p_valor": Database["public"]['Enums']["valor_actualizacion"] }; Returns: Json
@@ -1772,6 +1781,9 @@ export type Database = {
 "fn_cerrar_todos_mis_accesos":
 { Args: Record<PropertyKey, never>; Returns: number
                            },
+"fn_como_sale":
+{ Args: { "p_cirugia": string,"p_motivo"?: string,"p_salida": Database["public"]['Enums']["salida_operado"] }; Returns: Json
+                           },
 "fn_completar_codigo":
 { Args: { "p_cirugia": string,"p_clave"?: string,"p_diagnostico_cie10"?: string,"p_diagnostico_texto"?: string,"p_procedimiento_cie9"?: string,"p_procedimiento_texto"?: string,"p_visto"?: Json }; Returns: Json
                            },
@@ -2029,7 +2041,7 @@ export type Database = {
         isSetofReturn: false
       } },
 "fn_editar_clave_material":
-{ Args: { "p_clave": string,"p_nombre_corto": string,"p_oculta": boolean,"p_otros_nombres": (string)[],"p_version": number }; Returns: number
+{ Args: { "p_clave": string,"p_guardado"?: string,"p_nombre_corto": string,"p_oculta": boolean,"p_otros_nombres": (string)[],"p_version": number,"p_visto"?: Json }; Returns: Json
                            },
 "fn_editar_pendiente":
 { Args: { "p_datos": Json,"p_pendiente": string,"p_version"?: number }; Returns: Json
@@ -2144,7 +2156,7 @@ export type Database = {
 { Args: { "p_impreso": Json }; Returns: Json
                            },
 "fn_guardar_juego_material":
-{ Args: { "p_claves": (string)[],"p_id": string,"p_nombre": string,"p_version": number }; Returns: string
+{ Args: { "p_clave"?: string,"p_claves": (string)[],"p_id": string,"p_nombre": string,"p_version": number,"p_visto"?: Json }; Returns: string
                            },
 "fn_guardar_junta":
 { Args: { "p_datos": Json,"p_junta": string,"p_version"?: number }; Returns: string
@@ -2171,7 +2183,7 @@ export type Database = {
 { Args: { "p_datos": Json,"p_servicio": string,"p_version": number }; Returns: string
                            },
 "fn_guardar_sistema_material":
-{ Args: { "p_cie9_prefijos": (string)[],"p_id": string,"p_nombre": string,"p_para": string,"p_region": string,"p_renglones": Json,"p_version": number }; Returns: string
+{ Args: { "p_cie9_prefijos": (string)[],"p_clave"?: string,"p_id": string,"p_nombre": string,"p_para": string,"p_region": string,"p_renglones": Json,"p_version": number,"p_visto"?: Json }; Returns: string
                            },
 "fn_guardar_turnos":
 { Args: { "p_preparacion": number,"p_turnos": Json,"p_version": number }; Returns: number
@@ -2251,7 +2263,7 @@ export type Database = {
         isSetofReturn: false
       } },
 "fn_marcar_equivalencia":
-{ Args: { "p_clave_a": string,"p_clave_b": string,"p_veredicto": string }; Returns: undefined
+{ Args: { "p_clave"?: string,"p_clave_a": string,"p_clave_b": string,"p_veredicto": string,"p_visto"?: Json }; Returns: Json
                            },
 "fn_marcar_grave":
 { Args: { "p_estancia": string,"p_grave": boolean,"p_motivo"?: string,"p_version"?: number }; Returns: Database["public"]['Tables']["estancias"]['Row']
@@ -2606,7 +2618,7 @@ export type Database = {
 { Args: { "persona": string }; Returns: boolean
                            },
 "fn_quitar_clave_contrato":
-{ Args: { "p_fila": string,"p_version": number }; Returns: number
+{ Args: { "p_clave"?: string,"p_fila": string,"p_version": number,"p_visto"?: Json }; Returns: number
                            },
 "fn_quitar_detencion":
 { Args: { "p_detencion": string }; Returns: Json
@@ -2621,7 +2633,7 @@ export type Database = {
 { Args: { "p_acta": string }; Returns: undefined
                            },
 "fn_quitar_grupo_contrato":
-{ Args: { "p_grupo": string,"p_version": number }; Returns: number
+{ Args: { "p_clave"?: string,"p_grupo": string,"p_version": number,"p_visto"?: Json }; Returns: number
                            },
 "fn_quitar_huella_aqui":
 { Args: Record<PropertyKey, never>; Returns: number
@@ -2721,7 +2733,7 @@ export type Database = {
 { Args: { "p_cirugia": string,"p_fecha": string,"p_punto": string }; Returns: Json
                            },
 "fn_reponer_clave_contrato":
-{ Args: { "p_fila": string,"p_version": number }; Returns: number
+{ Args: { "p_clave"?: string,"p_fila": string,"p_version": number,"p_visto"?: Json }; Returns: number
                            },
 "fn_reprogramar":
 { Args: { "p_cirugia": string,"p_clave"?: string,"p_duracion_min": number,"p_inicio": string,"p_sala": string,"p_sin_protocolo"?: boolean }; Returns: Json
@@ -2986,6 +2998,9 @@ export type Database = {
 "guardados_protegidos":
 { Args: { "p_modulo": string }; Returns: boolean
                            },
+"guardar_clave_material":
+{ Args: { "p_clave": string,"p_nombre_corto": string,"p_oculta": boolean,"p_otros_nombres": (string)[],"p_version": number }; Returns: number
+                           },
 "guardar_codigo":
 { Args: { "p": Omit<Database["public"]['Tables']["personal"]['Row'], Database["public"]['Tables']["personal"]['ComputedFields']>,"p_creado_por": string,"p_huella": string,"p_tipo": string }; Returns: string
                            },
@@ -2995,8 +3010,14 @@ export type Database = {
 "guardar_foto_ocupacion":
 { Args: { "p_fecha": string,"p_reconstruir": boolean,"p_servicio": string }; Returns: boolean
                            },
+"guardar_juego_material":
+{ Args: { "p_claves": (string)[],"p_id": string,"p_nombre": string,"p_version": number }; Returns: string
+                           },
 "guardar_rotacion":
 { Args: { "p_ancla": string,"p_desde": string,"p_orden": (string)[],"servicio": string }; Returns: string
+                           },
+"guardar_sistema_material":
+{ Args: { "p_cie9_prefijos": (string)[],"p_id": string,"p_nombre": string,"p_para": string,"p_region": string,"p_renglones": Json,"p_version": number }; Returns: string
                            },
 "guardar_telefono":
 { Args: { "p": Omit<Database["public"]['Tables']["personal"]['Row'], Database["public"]['Tables']["personal"]['ComputedFields']>,"p_autor": string,"p_telefono": string }; Returns: undefined
@@ -3660,6 +3681,9 @@ export type Database = {
 "material_se_eligio":
 { Args: { "p": Omit<Database["public"]['Tables']["pendientes"]['Row'], Database["public"]['Tables']["pendientes"]['ComputedFields']> }; Returns: boolean
                            },
+"material_sigue_igual":
+{ Args: { "p_dejo": Json,"p_que": string,"p_version": number }; Returns: undefined
+                           },
 "material_sin_confirmar":
 { Args: { "c": Omit<Database["public"]['Tables']["cirugias"]['Row'], Database["public"]['Tables']["cirugias"]['ComputedFields']>,"p_dia": string }; Returns: boolean
                            },
@@ -4021,6 +4045,9 @@ export type Database = {
 "mezclar_renglones":
 { Args: { "p_ahora": (string)[],"p_maximo": number,"p_nuevo": (string)[],"p_visto": (string)[] }; Returns: (string)[]
                            },
+"mezclar_renglones_material":
+{ Args: { "p_ahora": Json,"p_en_su_lugar"?: boolean,"p_nuevo": Json,"p_repetida"?: boolean,"p_visto": Json }; Returns: Record<string, unknown>
+                           },
 "mi_foto":
 { Args: Record<PropertyKey, never>; Returns: {
               "obligatoria": boolean,"personal_id": string,"ruta": string
@@ -4251,6 +4278,9 @@ export type Database = {
                            },
 "nombre_oficial_cie9":
 { Args: { "p_cie9": string }; Returns: string
+                           },
+"nombres_como_renglones":
+{ Args: { "p": (string)[] }; Returns: Json
                            },
 "nombres_de_proveedores_con_equipo":
 { Args: Record<PropertyKey, never>; Returns: {
@@ -6995,14 +7025,14 @@ isOneToOne: false
                   ]
                 },"claves_equivalentes": {
                   Row: {
-                    "actualizado_en": string,"actualizado_por": string,"clave_a": string,"clave_b": string,"creado_en": string,"creado_por": string,"id": string,"servicio_id": string,"unidad_id": string,"veredicto": string,"version": number
+                    "actualizado_en": string,"actualizado_por": string,"clave_a": string,"clave_b": string,"creado_en": string,"creado_por": string,"id": string,"servicio_id": string,"unidad_id": string,"veredicto": string | null,"version": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "actualizado_en"?: string,"actualizado_por": string,"clave_a": string,"clave_b": string,"creado_en"?: string,"creado_por": string,"id"?: string,"servicio_id": string,"unidad_id": string,"veredicto": string,"version"?: number
+                    "actualizado_en"?: string,"actualizado_por": string,"clave_a": string,"clave_b": string,"creado_en"?: string,"creado_por": string,"id"?: string,"servicio_id": string,"unidad_id": string,"veredicto"?: string | null,"version"?: number
                   }
                   Update: {
-                    "actualizado_en"?: string,"actualizado_por"?: string,"clave_a"?: string,"clave_b"?: string,"creado_en"?: string,"creado_por"?: string,"id"?: string,"servicio_id"?: string,"unidad_id"?: string,"veredicto"?: string,"version"?: number
+                    "actualizado_en"?: string,"actualizado_por"?: string,"clave_a"?: string,"clave_b"?: string,"creado_en"?: string,"creado_por"?: string,"id"?: string,"servicio_id"?: string,"unidad_id"?: string,"veredicto"?: string | null,"version"?: number
                   }
                   Relationships: [
                     {
