@@ -16,12 +16,14 @@ import {
   mayuscula,
   rangoDeSemana,
   sumarDias,
+  type CirugiaCancelada,
   type DiaDelProveedor,
   type LoQueNoChoco,
   type Marcas,
   type SolicitudDelProveedor,
 } from "@/lib/material/proveedor";
 import { useOcupacion } from "@/lib/navegacion/useOcupacion";
+import { Canceladas } from "./Canceladas";
 import { DetalleCirugia, type Mensaje } from "./DetalleCirugia";
 import { ir } from "./navegacion";
 import { InsigniaProveedor } from "./piezas";
@@ -56,11 +58,13 @@ const CAMBIO = "El pedido cambió. Ya está al día: revísalo y confirma.";
 export function Cirugias({
   dia,
   solicitudes,
+  canceladas,
   confirmar,
   releer,
 }: {
   dia: DiaDelProveedor;
   solicitudes: SolicitudDelProveedor[];
+  canceladas: CirugiaCancelada[];
   confirmar: Confirmar;
   /** Vuelve a leer la página. */
   releer: () => void;
@@ -163,6 +167,7 @@ export function Cirugias({
             {mensaje.texto}
           </Aviso>
         ) : null}
+        <Canceladas lista={canceladas} />
         <div className="prv-barra">
           <ControlSegmentado
             etiqueta="Vista"
