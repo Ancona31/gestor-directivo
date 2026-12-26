@@ -16,7 +16,7 @@ Lo que solo estaba en la conversación. El estado de cada pedido está en `TABLE
 | 259 y 260 Base, fase 2 | Por dar | 259: revisado; Base lo parte en dos. Unir primero la base y, cuando esté en staging, la app: al revés nadie puede entrar. 260: Base lo corrige y saca una parte a un PR chico, que necesita número pronto; el resto va al final, con `develop` al día |
 | 266 Material, fase 1 (1 de 4) | 1340 a 1343 | Lo revisa Quirófano (50). Archivos vistos |
 
-   **Primero** el PR de Base que arregla `encabezado-telefono.spec.ts:44` (49), que falla a ratos en `develop`; lo revisa Rendimiento. 268: parte que salió del 260, sin número todavía. El 260 va después del 269 y de completar. Al unirlo, cada PR trae `develop` y repite sus pruebas en el orden de la fila, no todos a la vez.
+   **Primero** el PR 270 de Base (solo esa prueba), que arregla `encabezado-telefono.spec.ts:44` (49), que falla a ratos en `develop`; lo revisa Rendimiento. 268: parte que salió del 260, sin número todavía. El 260 va después del 269 y de completar. Al unirlo, cada PR trae `develop` y repite sus pruebas en el orden de la fila, no todos a la vez.
 
    Sin migración: 261 (Base corrige ocho puntos y Acceso los comprueba); 267 (ya revisado: unir en verde). Archivos vistos; 247 (Configuración en vivo: Quirófano corrige y Material comprueba).
 
