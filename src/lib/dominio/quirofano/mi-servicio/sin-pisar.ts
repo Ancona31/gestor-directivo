@@ -132,10 +132,10 @@ export function textosDeOp(
   if (op.op === "prestar" || op.op === "recuperar")
     return {
       titulo: "El préstamo ya cambió",
-      ahora: "Prestado otra vez",
+      ahora: d.ahora ? "Prestado otra vez" : "Recuperado",
       tuyo: op.op === "prestar" ? "Prestarlo" : "Recuperarlo",
       textoDejar: "Dejar lo de ahora",
-      sinPoner: "Recupéralo desde el espacio.",
+      sinPoner: d.ahora ? "Recupéralo desde el espacio." : "Préstalo desde el espacio.",
       descripcion: nombre,
     };
   return textosDeLugar(

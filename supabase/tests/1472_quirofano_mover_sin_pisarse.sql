@@ -1,6 +1,7 @@
 -- 1472 · Mover, quitar la fecha, ordenar, tiempo, programar y prestar en «Mi servicio» sin pisarse, con dos hospitales y dos
 -- servicios (lib/quirofano_mover.sql). Se compara el lugar, no la versión; tiempo y lugar no chocan entre sí; «Deshacer»
--- regresa a lo que ese guardado reemplazó y no pisa a otro; repetir contesta lo mismo; apagado, como antes.
+-- regresa a lo que ese guardado reemplazó y no pisa a otro; repetir contesta lo mismo
+-- si nadie lo cambió (caso por caso, en 1473_quirofano_mover_repetir.sql); apagado, como antes.
 begin;
 \ir lib/quirofano_dos_personas.sql
 \ir lib/quirofano_mover.sql
@@ -21,7 +22,7 @@ set local role authenticated;
 do $$
 declare
   cola constant text := '{"lugar": null}';
-  r jsonb; r2 jsonb; a uuid; b uuid; v0 jsonb; v1 jsonb;
+  r jsonb; r1 jsonb; r2 jsonb; a uuid; b uuid; v0 jsonb; v1 jsonb;
 begin
   -- Programar: contesta lo que reemplazó (nada) y dónde quedó. Repetido, lo mismo y sin otra; la misma clave con otro lugar, no.
   perform pg_temp.soy('ana');
@@ -29,6 +30,7 @@ begin
   a := (r ->> 'programacion_id')::uuid;
   assert (r ->> 'cambio')::boolean and r -> 'antes' = '{"lugar": null}' and r -> 'quedo' = pg_temp.v(a) || '{"tiempo": 60}', r::text;
   execute pg_temp.pon('cx1', 0, 'matutino', 1, cola, 'c1') into r;
+  r1 := r;
   assert r ->> 'programacion_id' = a::text and (r ->> 'repetido')::boolean and (r ->> 'cambio')::boolean and pg_temp.vivas(pg_temp.t('cx1')) = 1, r::text;
   assert pg_temp.choca(pg_temp.pon('cx1', 0, 'vespertino', 1, cola, 'c1')) = '22023|clave_usada';
   -- Beto la veía en la cola: dónde está y quién. En ese mismo lugar, ya estaba.
@@ -41,15 +43,15 @@ begin
   assert r2 ->> 'programacion_id' = a::text, r2::text;
   execute pg_temp.pon('cx1', 1, 'matutino', 1, jsonb_build_object('lugar', r2)::text, 'c4') into r;
   assert pg_temp.esta(a) = '+1 matutino 1' and pg_temp.lugar(r #> '{antes,lugar}') = '+0 matutino 1' and pg_temp.vivas(pg_temp.t('cx1')) = 1, r::text;
-  -- Ana deshace haberla programado (la dejó en +0): no la quita. El «guardado» repetido tampoco la regresa.
+  -- Ana deshace haberla programado (la dejó en +0): no la quita. Repetir aquel guardado también lo dice.
   perform pg_temp.soy('ana');
-  execute pg_temp.pon('cx1', 0, 'matutino', 1, cola, 'c1') into r;
-  assert pg_temp.lugar(r #> '{quedo,lugar}') = '+0 matutino 1' and pg_temp.esta(a) = '+1 matutino 1', r::text;
-  assert pg_temp.choca(format('select app.fn_ms_desprogramar(%L, null, %L)', a, (r -> 'quedo') - 'tiempo')) = '+1 matutino 1|Beto';
+  assert pg_temp.choca(pg_temp.pon('cx1', 0, 'matutino', 1, cola, 'c1')) = '+1 matutino 1|Beto' and pg_temp.esta(a) = '+1 matutino 1';
+  assert pg_temp.choca(format('select app.fn_ms_desprogramar(%L, null, %L)', a, (r1 -> 'quedo') - 'tiempo')) = '+1 matutino 1|Beto';
 
   -- Mover: Ana la mueve; Beto, que la veía donde estaba, choca; y Ana deshace a lo que ella reemplazó.
   v0 := pg_temp.v(a);
   execute pg_temp.mueve(a, 1, 'vespertino', 2, v0, pg_temp.k('m1')) into r;
+  r1 := r;
   assert (r ->> 'cambio')::boolean and pg_temp.lugar(r #> '{antes,lugar}') = '+1 matutino 1' and pg_temp.lugar(r #> '{quedo,lugar}') = '+1 vespertino 2', r::text;
   perform pg_temp.soy('beto');
   assert pg_temp.choca(pg_temp.mueve(a, 2, 'matutino', 1, v0)) = '+1 vespertino 2|Ana';
@@ -57,13 +59,12 @@ begin
   perform pg_temp.soy('ana');
   execute pg_temp.mueve(a, 1, 'matutino', 1, (r -> 'quedo') - 'tiempo', pg_temp.k('m2')) into r;
   assert pg_temp.esta(a) = '+1 matutino 1' and pg_temp.lugar(r #> '{antes,lugar}') = '+1 vespertino 2', r::text;
-  -- Beto la mueve; el movimiento repetido de Ana contesta lo suyo sin tocarla y su «Deshacer» no pisa.
+  -- Beto la mueve; repetir el movimiento de Ana lo dice, y su «Deshacer» no pisa.
   perform pg_temp.soy('beto');
   execute pg_temp.mueve(a, 2, 'matutino', 1, pg_temp.v(a));
   perform pg_temp.soy('ana');
-  execute pg_temp.mueve(a, 1, 'vespertino', 2, v0, pg_temp.k('m1')) into r;
-  assert pg_temp.lugar(r #> '{quedo,lugar}') = '+1 vespertino 2' and pg_temp.esta(a) = '+2 matutino 1', r::text;
-  assert pg_temp.choca(pg_temp.mueve(a, 1, 'matutino', 1, (r -> 'quedo') - 'tiempo')) = '+2 matutino 1|Beto';
+  assert pg_temp.choca(pg_temp.mueve(a, 1, 'vespertino', 2, v0, pg_temp.k('m1'))) = '+2 matutino 1|Beto' and pg_temp.esta(a) = '+2 matutino 1';
+  assert pg_temp.choca(pg_temp.mueve(a, 1, 'matutino', 1, (r1 -> 'quedo') - 'tiempo')) = '+2 matutino 1|Beto';
   assert pg_temp.choca(pg_temp.mueve(a, 2, 'vespertino', 1, v0, pg_temp.k('m1'))) = '22023|clave_usada';
   -- Un lugar que ya no se puede se dice antes que el choque, con su mensaje de hoy.
   execute pg_temp.pon('cx2', 1, 'matutino', 1, cola, 'c5') into r;
@@ -83,7 +84,7 @@ begin
   perform pg_temp.soy('beto');
   execute pg_temp.mueve(a, 1, 'vespertino', 1, v1, null, 1);
   assert pg_temp.esta(a) = '+1 vespertino 1';
-  -- Tiempo: mismo dato, choca con quién; deshacer regresa lo que reemplazó y no pisa; repetido, lo mismo.
+  -- Tiempo: mismo dato, choca con quién; deshacer regresa lo que reemplazó y no pisa; repetir tampoco.
   assert pg_temp.choca(format('select app.fn_ms_duracion(%L, null, 120, ''{"tiempo": 60}'')', b)) = 'tiempo 75|Ana';
   execute format('select app.fn_ms_duracion(%L, null, 75, ''{"tiempo": 60}'')', b) into r;
   assert not (r ->> 'cambio')::boolean, r::text;
@@ -93,7 +94,7 @@ begin
   perform app.fn_ms_duracion(b, null, 110, '{"tiempo": 100}');
   perform pg_temp.soy('beto');
   assert pg_temp.choca(format('select app.fn_ms_duracion(%L, null, 75, ''{"tiempo": 100}'')', b)) = 'tiempo 110|Ana';
-  execute format('select app.fn_ms_duracion(%L, null, 100, ''{"tiempo": 75}'', %L)', b, pg_temp.k('t2'));
+  assert pg_temp.choca(format('select app.fn_ms_duracion(%L, null, 100, ''{"tiempo": 75}'', %L)', b, pg_temp.k('t2'))) = 'tiempo 110|Ana';
   assert pg_temp.min(b) = 110, 'repetido no vuelve a guardar';
   assert pg_temp.choca(format('select app.fn_ms_duracion(%L, null, 700, ''{"tiempo": 1}'')', b)) = 'P0001|no_cabe';
 
@@ -170,8 +171,7 @@ begin
   perform pg_temp.soy('beto');
   execute pg_temp.ordena(pg_temp.ids('5', '4', '3'), pg_temp.ids('4', '3', '5'), '5');
   perform pg_temp.soy('ana');
-  execute pg_temp.ordena(pg_temp.ids('4', '5'), v, '4', pg_temp.k('or2')) into r;
-  assert (r ->> 'cambio')::boolean and pg_temp.turno() = '5@1 4@2 3@3', pg_temp.turno();
+  assert pg_temp.choca(pg_temp.ordena(pg_temp.ids('4', '5'), v, '4', pg_temp.k('or2'))) like 'orden %|Beto' and pg_temp.turno() = '5@1 4@2 3@3', pg_temp.choca(pg_temp.ordena(pg_temp.ids('4', '5'), v, '4', pg_temp.k('or2')));
   assert pg_temp.choca(pg_temp.ordena(r -> 'antes', pg_temp.ids('4', '3', '5'))) like 'orden %|Beto' and pg_temp.turno() = '5@1 4@2 3@3';
   -- Sin lo visto, como antes: un turno que cambió se rechaza y la versión cuenta.
   assert pg_temp.choca(format('select app.fn_ms_ordenar_turno(%L, %L, ''matutino'', %L)', pg_temp.t('propia-a'), pg_temp.dia('ua') + 3, v)) = 'PT409|conflicto_version';

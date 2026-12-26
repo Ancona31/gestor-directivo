@@ -166,10 +166,18 @@ for (const [nombre, viewport] of TAMANOS) {
       await page.getByRole("button", { name: "Agregar 15 minutos" }).click();
     };
     const antes = tiempo(id);
-    // Dos toques seguidos, sin esperar al primero: no chocan con uno mismo.
+    // Dos toques: en la computadora, seguidos y sin esperar al primero (no chocan con uno mismo); en el teléfono, el
+    // segundo cuenta cuando el primero ya quedó, como siempre.
     await sinAviso(ana);
     await chip(ana, id).click();
-    await ana.getByRole("button", { name: "Agregar 15 minutos" }).dblclick();
+    const boton = ana.getByRole("button", { name: "Agregar 15 minutos" });
+    if (esTelefono(ana)) {
+      await boton.click();
+      await expect.poll(() => tiempo(id)).toBe(antes + 15);
+      await expect(ana.getByRole("group", { name: "Tiempo de sala" })).toContainText("2 h 15");
+      await expect(ana.locator("[aria-busy='true']")).toHaveCount(0);
+      await boton.click();
+    } else await boton.dblclick();
     await expect.poll(() => tiempo(id)).toBe(antes + 30);
     await sinTarjeta(ana);
     await mas(beto);

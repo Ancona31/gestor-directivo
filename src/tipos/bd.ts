@@ -4771,6 +4771,14 @@ export type Database = {
 "programacion_publica":
 { Args: { "p_hash": string,"p_ip": string }; Returns: Json
                            },
+"programacion_repetida":
+{ Args: { "p_mas"?: Json,"p_programacion": string,"p_repetido": Json,"p_unidad": string,"p_visto": Json }; Returns: Database["public"]['Tables']["programaciones_quirofano"]['Row']
+                          SetofOptions: {
+        from: "*"
+        to: "programaciones_quirofano"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "programacion_tomar":
 { Args: { "p_programacion": string,"p_version"?: number }; Returns: Database["public"]['Tables']["programaciones_quirofano"]['Row']
                           SetofOptions: {
@@ -4782,6 +4790,14 @@ export type Database = {
 "programacion_vista":
 { Args: { "p": Omit<Database["public"]['Tables']["programaciones_quirofano"]['Row'], Database["public"]['Tables']["programaciones_quirofano"]['ComputedFields']> }; Returns: Json
                            },
+"programacion_viva":
+{ Args: { "p_programacion": string,"p_repetido": Json,"p_unidad": string }; Returns: Database["public"]['Tables']["programaciones_quirofano"]['Row']
+                          SetofOptions: {
+        from: "*"
+        to: "programaciones_quirofano"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "programacion_viva_de":
 { Args: { "c": Omit<Database["public"]['Tables']["cirugias"]['Row'], Database["public"]['Tables']["cirugias"]['ComputedFields']> }; Returns: Database["public"]['Tables']["programaciones_quirofano"]['Row']
                           SetofOptions: {

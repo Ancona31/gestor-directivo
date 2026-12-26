@@ -120,6 +120,9 @@ export const lugarPantalla = (l: LugarBd | null | undefined): LugarPantalla | nu
       }
     : null;
 
+/** Lo que hay ahora es un lugar (en el lote, la que está en la cola trae solo cuál es). */
+export const tieneLugar = (l: unknown): l is LugarBd => typeof objeto(l)?.fecha === "string";
+
 type Salas = (id: string) => string | undefined;
 
 /** «Sala 1 · mar 5 · Vespertino · espacio 2», o «En la cola». */
@@ -151,11 +154,12 @@ export function textosDeLugar(
 ) {
   const estabaEnCola = !visto.lugar;
   return {
-    titulo: estabaEnCola
-      ? "Ya tiene lugar"
-      : d.ahora
-        ? "Ya la cambiaron de lugar"
-        : "Ya la regresaron a la cola",
+    // Al repetir uno cuya respuesta se perdió puede estar en la cola aunque así se viera: la quitaron después.
+    titulo: !tieneLugar(d.ahora)
+      ? "Ya la regresaron a la cola"
+      : estabaEnCola
+        ? "Ya tiene lugar"
+        : "Ya la cambiaron de lugar",
     ahora: textoLugar(d.ahora, sala),
     tuyo: mio ? textoLugar(mio, sala) : "Regresarla a la cola",
     alAbrir: `Al abrir estaba en ${estabaEnCola ? "la cola" : textoLugar(visto.lugar, sala)}`,

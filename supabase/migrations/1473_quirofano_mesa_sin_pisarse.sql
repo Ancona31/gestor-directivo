@@ -172,7 +172,8 @@ begin
   v_repetido := app.guardado_repetido(p_clave, 'mesa_mover', jsonb_build_array(p_programacion, p_sala, p_fecha, p_turno, p_espacio,
                     coalesce(p_completo, false), p_visto, p_deshacer));
   if v_repetido is not null then
-    select * into p from public.programaciones_quirofano x where x.id = p_programacion and x.unidad_id = v_unidad;
+    p := app.programacion_repetida(v_unidad, p_programacion, p_visto,
+           v_repetido || jsonb_build_object('pedido', app.lugar_json(p_sala, p_fecha, p_turno, p_espacio, p_completo)));
     return app.mesa_respuesta(p, '[]'::jsonb) || v_repetido || '{"repetido": true}';
   end if;
   perform app.programacion_formar(v_unidad, p_programacion, p_sala, p_fecha);
@@ -180,14 +181,15 @@ begin
   antes := p;
   if v_protegido and app.mesa_por_autorizar(p) is null
      and app.programacion_vista(p) -> 'lugar' = app.lugar_json(p_sala, p_fecha, p_turno, p_espacio, p_completo) then
-    return app.mesa_respuesta(p, '[]'::jsonb) || app.guardado_listo(p_clave, '{"por_autorizar": false, "cambio": false}');
+    return app.mesa_respuesta(p, '[]'::jsonb) || app.guardado_listo(p_clave, jsonb_build_object(
+      'por_autorizar', false, 'cambio', false, 'quedo', app.programacion_vista(p), 'ref', app.mesa_ref_de(p)));
   end if;
   r := app.mesa_mover_interno(c, p, p_sala, p_fecha, p_turno, p_espacio, p_completo, coalesce(p_forzar, false), true,
                               case when v_protegido then v_visto end);
   perform app.programacion_fijar_hora(v_unidad, p.id, (v_deshacer ->> 'hora_fija')::timestamptz, (c ->> 'personal_id')::uuid);
   select * into p from public.programaciones_quirofano x where x.id = antes.id and x.unidad_id = v_unidad;
   return r || app.mesa_respuesta(p, r -> 'avisos') || app.guardado_listo(p_clave, jsonb_build_object('por_autorizar', r -> 'por_autorizar', 'protegido', v_protegido, 'cambio', true,
-    'antes', app.programacion_vista(antes), 'quedo', app.programacion_vista(p)));
+    'antes', app.programacion_vista(antes), 'quedo', app.programacion_vista(p), 'ref', app.mesa_ref_de(antes)));
 end
 $$;
 revoke all on function app.fn_mesa_mover(uuid, integer, uuid, date, public.turno_quirurgico, smallint, boolean, boolean, jsonb, uuid, jsonb) from public, anon, service_role;
@@ -216,6 +218,7 @@ declare
 begin
   v_repetido := app.guardado_repetido(p_clave, 'mesa_liberar', jsonb_build_array(p_programacion, p_visto, p_deshacer));
   if v_repetido is not null then
+    perform app.programacion_repetida(v_unidad, p_programacion, p_visto, v_repetido || '{"pedido": null}');
     return v_repetido;
   end if;
   perform app.programacion_formar(v_unidad, p_programacion);
@@ -242,7 +245,8 @@ begin
     perform app.mesa_solicitar(c, p, 'liberar', (lu ->> 'ciclo_id')::uuid,
                                jsonb_build_object('autorizacion_antes', v_antes));
     return app.guardado_listo(p_clave, jsonb_build_object('programacion_id', p.id, 'liberada', false, 'por_autorizar', true,
-      'protegido', v_protegido, 'version', p.version, 'cambio', true, 'antes', app.programacion_vista(antes)));
+      'protegido', v_protegido, 'version', p.version, 'cambio', true, 'antes', app.programacion_vista(antes), 'quedo', app.programacion_vista(p),
+      'ref', app.mesa_ref_de(antes)));
   end if;
   perform app.mesa_diferir();
   p := app.mesa_liberar_interno(v_unidad, p, v_quien, null, v_deshacer is not null);
@@ -252,7 +256,7 @@ begin
                              case when lu ->> 'origen' = 'extemporaneo' then 'extemporaneo_moderador' else 'liberado' end,
                              p.id, null, p.servicio_hospital_id, null, 'liberar', v_quien);
   return app.guardado_listo(p_clave, jsonb_build_object('programacion_id', p.id, 'liberada', true, 'por_autorizar', false,
-    'protegido', v_protegido, 'cambio', true, 'antes', app.programacion_vista(antes)));
+    'protegido', v_protegido, 'cambio', true, 'antes', app.programacion_vista(antes), 'ref', app.mesa_ref_de(antes)));
 end
 $$;
 revoke all on function app.fn_mesa_liberar(uuid, integer, jsonb, uuid, jsonb) from public, anon, service_role;
@@ -283,7 +287,17 @@ begin
   end if;
   v_repetido := app.guardado_repetido(p_clave, 'mesa_duracion', jsonb_build_array(p_programacion, p_duracion_min, p_visto));
   if v_repetido is not null then
-    select * into p from public.programaciones_quirofano x where x.id = p_programacion and x.unidad_id = v_unidad;
+    p := app.programacion_viva(v_unidad, p_programacion, v_repetido);
+    if p.id is null then
+      select * into p from public.programaciones_quirofano x where x.id = p_programacion and x.unidad_id = v_unidad;
+    end if;
+    if p_visto is not null then
+      perform app.quirofano_revisar(v_repetido, 'public.mesa_registro',
+        (select x.id from public.mesa_registro x where x.unidad_id = v_unidad and x.programacion_id = p.id and x.tipo = 'duracion'
+          order by x.orden desc limit 1),
+        p_visto, jsonb_build_object('tiempo', p.duracion_min), jsonb_build_object('tiempo', p_duracion_min),
+        '{"tiempo": ["tipo"]}', 'La cirugía cambió mientras la movías; vuelve a cargar');
+    end if;
     return app.mesa_respuesta(p, '[]'::jsonb) || v_repetido || '{"repetido": true}';
   end if;
   perform app.programacion_formar(v_unidad, p_programacion);
@@ -433,7 +447,8 @@ begin
       raise exception 'Esa cirugía ya tiene lugar' using errcode = 'P0001', hint = 'estado';
     end if;
     if viva.id is not null and app.programacion_vista(viva) -> 'lugar' = app.lugar_json(p_sala, p_fecha, p_turno, p_espacio, p_completo) then
-      return app.mesa_respuesta(viva, '[]'::jsonb) || jsonb_build_object('repetido', true, 'cambio', false);
+      return app.mesa_respuesta(viva, '[]'::jsonb) || jsonb_build_object('repetido', true, 'cambio', false,
+        'quedo', app.programacion_vista(viva));
     end if;
   else
     perform app.mesa_bloquear_turno(p_sala, p_fecha);
@@ -554,9 +569,9 @@ begin
     v_repetido := app.guardado_repetido(p_clave, 'mesa_apartar', jsonb_build_array(p_ref_tipo, p_ref_id, p_sala, p_fecha, p_turno,
                     p_espacio, coalesce(p_completo, false), p_duracion_min, p_visto, p_deshacer));
     if v_repetido is not null then
-      select * into p from public.programaciones_quirofano x
-       where x.id = (v_repetido ->> 'programacion_id')::uuid and x.unidad_id = v_unidad;
-      return app.mesa_respuesta(p, '[]'::jsonb) || v_repetido || '{"repetido": true}';
+      p := app.programacion_repetida(v_unidad, (v_repetido ->> 'programacion_id')::uuid, p_visto, v_repetido
+             || jsonb_build_object('pedido', app.lugar_json(p_sala, p_fecha, p_turno, p_espacio, p_completo)));
+      return app.mesa_respuesta(p, '[]'::jsonb) || (v_repetido - 'programacion_id') || '{"repetido": true}';
     end if;
   end if;
   r := app.mesa_apartar_interno(c, p_ref_tipo, p_ref_id, p_sala, p_fecha, p_turno, p_espacio, p_completo,
@@ -570,7 +585,8 @@ begin
   r := r || jsonb_build_object('protegido', v_protegido);
   perform app.guardado_listo(p_clave, jsonb_build_object('programacion_id', r -> 'programacion_id', 'cambio', r -> 'cambio',
                                                          'protegido', v_protegido,
-                                                         'antes', r -> 'antes', 'quedo', r -> 'quedo'));
+                                                         'antes', r -> 'antes', 'quedo', r -> 'quedo',
+                                                         'ref', app.mesa_ref_normal(v_unidad, p_ref_tipo, p_ref_id)));
   return r;
 end
 $$;
@@ -594,6 +610,7 @@ declare
   v_con_visto boolean := false;
   v_protegido boolean;
   v_turnos text[];
+  v_repetido jsonb;
 begin
   if not coalesce((c ->> 'moderador')::boolean, false) then
     raise exception 'Solo el moderador propone espacios' using errcode = '42501';
@@ -604,7 +621,14 @@ begin
   end if;
   select bool_or(x ? 'visto') into v_con_visto from jsonb_array_elements(p_items) x;
   v_protegido := v_con_visto and app.guardados_protegidos('quirofano');
-  if v_con_visto and app.guardado_repetido(p_clave, 'mesa_apartar_lote', p_items) is not null then
+  if v_con_visto then
+    v_repetido := app.guardado_repetido(p_clave, 'mesa_apartar_lote', p_items);
+  end if;
+  if v_repetido is not null then
+    -- Cada una sigue donde la dejó el lote; si otra persona cambió alguna, se dice cuál.
+    perform app.programacion_repetida(v_unidad, (x ->> 'programacion_id')::uuid, '{}', x,
+        jsonb_build_object('programacion_id', x -> 'programacion_id', 'ref_id', x -> 'ref_id'))
+       from jsonb_array_elements(v_repetido -> 'hechas') x;
     select jsonb_agg(app.mesa_respuesta(app.programacion_de_ref(v_unidad, z.ref ->> 'tipo', (z.ref ->> 'id')::uuid, false), '[]') order by z.i)
       into out from (select app.mesa_ref_normal(v_unidad, x ->> 'ref_tipo', (x ->> 'ref_id')::uuid), o
                        from jsonb_array_elements(p_items) with ordinality w (x, o)) z (ref, i);
@@ -640,7 +664,10 @@ begin
     out := out || r;
   end loop;
   if v_con_visto then
-    perform app.guardado_listo(p_clave, '{"hecho": true}');
+    perform app.guardado_listo(p_clave, jsonb_build_object('hechas', (select jsonb_agg(jsonb_build_object(
+      'programacion_id', o -> 'programacion_id', 'quedo', o -> 'quedo', 'ref_id', x -> 'ref_id',
+      'ref', app.mesa_ref_normal(v_unidad, x ->> 'ref_tipo', (x ->> 'ref_id')::uuid)))
+      from jsonb_array_elements(p_items) with ordinality a (x, i) join jsonb_array_elements(out) with ordinality b (o, i) using (i))));
   end if;
   return jsonb_build_object('programaciones', out, 'repetido', v_rep);
 end
@@ -678,6 +705,12 @@ begin
   end if;
   v_repetido := app.guardado_repetido(p_clave, 'mesa_subir', jsonb_build_array(r, v_nuevo, p_visto));
   if v_repetido is not null then
+    if p_visto is not null then
+      select * into d from public.mesa_cirugia_datos x
+       where x.unidad_id = v_unidad and x.ref_tipo = r ->> 'tipo' and x.ref_id = (r ->> 'id')::uuid;
+      perform app.quirofano_revisar(v_repetido, 'public.mesa_cirugia_datos', d.id, p_visto,
+        jsonb_build_object('subida', d.subida_en is not null), jsonb_build_object('subida', v_nuevo), '{"subida": ["subida_en"]}');
+    end if;
     return v_repetido;
   end if;
   d := app.mesa_datos_tomar(v_unidad, r, pr, v_quien);
@@ -726,6 +759,12 @@ begin
   end if;
   v_repetido := app.guardado_repetido(p_clave, 'mesa_adelantar', jsonb_build_array(r, v_nuevo, p_visto));
   if v_repetido is not null then
+    if p_visto is not null then
+      select * into d from public.mesa_cirugia_datos x
+       where x.unidad_id = v_unidad and x.ref_tipo = r ->> 'tipo' and x.ref_id = (r ->> 'id')::uuid;
+      perform app.quirofano_revisar(v_repetido, 'public.mesa_cirugia_datos', d.id, p_visto,
+        jsonb_build_object('adelantada', d.adelantada_en is not null), jsonb_build_object('adelantada', v_nuevo), '{"adelantada": ["adelantada_en"]}');
+    end if;
     return v_repetido;
   end if;
   d := app.mesa_datos_tomar(v_unidad, r, pr, v_quien);

@@ -57,23 +57,24 @@ set local role authenticated;
 do $$
 declare
   cola constant text := '{"lugar": null}';
-  r jsonb; f jsonb; a uuid; b uuid; v0 jsonb; n integer;
+  r jsonb; r1 jsonb; f jsonb; a uuid; b uuid; v0 jsonb; n integer;
 begin
-  -- Subir: ya estaba así, no se vuelve a escribir; repetirlo después de que alguien la bajó tampoco la sube.
+  -- Subir: ya estaba así, no se vuelve a escribir; repetirlo después de que alguien la bajó no la sube y lo dice.
   perform pg_temp.soy('dani');
   r := app.fn_mesa_subir('cirugia', pg_temp.t('g1'), true, '{"subida": false}', pg_temp.k('su1'));
   assert (r ->> 'cambio')::boolean and (r ->> 'subida')::boolean, r::text;
   r := app.fn_mesa_subir('cirugia', pg_temp.t('g1'), true, '{"subida": false}');
   assert not (r ->> 'cambio')::boolean and pg_temp.dato('g1', 'subida') = 'Dani', r::text;
   perform app.fn_mesa_subir('cirugia', pg_temp.t('g1'), false, '{"subida": true}');
-  r := app.fn_mesa_subir('cirugia', pg_temp.t('g1'), true, '{"subida": false}', pg_temp.k('su1'));
-  assert (r ->> 'cambio')::boolean and pg_temp.dato('g1', 'subida') = '-', 'repetido no la sube otra vez';
+  assert pg_temp.choca(format('select app.fn_mesa_subir(''cirugia'', %L, true, ''{"subida": false}'', %L)', pg_temp.t('g1'), pg_temp.k('su1'))) = 'subida false|Dani'
+     and pg_temp.dato('g1', 'subida') = '-', 'repetido no la sube otra vez';
   assert pg_temp.falla(format('select app.fn_mesa_subir(''cirugia'', %L, true, ''{"x": 1}'')', pg_temp.t('g1'))) ->> 'pista' = 'visto';
   perform app.fn_mesa_subir('cirugia', pg_temp.t('g' || x), true, '{"subida": false}') from generate_series(1, 3) x;
 
   -- Apartar: Dani; repetido contesta lo mismo; la misma clave con otro lugar, no.
   execute pg_temp.pon('g1', 0, 'matutino', 1, cola, 'c1') into r;
   a := pg_temp.id(r);
+  r1 := r;
   assert (r ->> 'cambio')::boolean and r -> 'antes' = '{"lugar": null}' and pg_temp.lugar(r #> '{quedo,lugar}') = '+0 matutino 1', r::text;
   execute pg_temp.pon('g1', 0, 'matutino', 1, cola, 'c1') into r;
   assert pg_temp.id(r) = a and (r ->> 'repetido')::boolean and (r ->> 'cambio')::boolean and pg_temp.vivas(pg_temp.t('g1')) = 1, r::text;
@@ -89,10 +90,9 @@ begin
   assert pg_temp.esta(a) = '+1 matutino 1' and pg_temp.lugar(r #> '{antes,lugar}') = '+0 matutino 1' and pg_temp.vivas(pg_temp.t('g1')) = 1, r::text;
   -- Dani deshace haberla apartado: no la quita; de Ana solo se dice el nombre, y nada del paciente.
   perform pg_temp.soy('dani');
-  execute pg_temp.pon('g1', 0, 'matutino', 1, cola, 'c1') into r;
-  assert pg_temp.lugar(r #> '{quedo,lugar}') = '+0 matutino 1' and pg_temp.esta(a) = '+1 matutino 1', r::text;
-  assert pg_temp.choca(pg_temp.quita(a, (r -> 'quedo') - 'tiempo')) = '+1 matutino 1|Ana';
-  f := pg_temp.falla(pg_temp.quita(a, (r -> 'quedo') - 'tiempo')) -> 'detalle';
+  assert pg_temp.choca(pg_temp.pon('g1', 0, 'matutino', 1, cola, 'c1')) = '+1 matutino 1|Ana' and pg_temp.esta(a) = '+1 matutino 1', 'ni al repetir';
+  assert pg_temp.choca(pg_temp.quita(a, (r1 -> 'quedo') - 'tiempo')) = '+1 matutino 1|Ana';
+  f := pg_temp.falla(pg_temp.quita(a, (r1 -> 'quedo') - 'tiempo')) -> 'detalle';
   assert f::text not like '%Reservado%' and f::text not like '%Ortopedia%' and f #> '{datos,0,ahora}' = pg_temp.v(a) -> 'lugar', f::text;
 
   -- Mover: deshace Dani lo suyo a su mismo lugar; Dora, que modera sin ser jefa, también se compara.
@@ -127,12 +127,12 @@ begin
   execute pg_temp.mueve(b, 0, 'matutino', 2, f, null, 1);
   execute pg_temp.mueve(a, 0, 'matutino', 1, v0, null, 1);
   assert pg_temp.esta(b) = '+0 matutino 2' and pg_temp.esta(a) = '+0 matutino 1' and pg_temp.min(a) = 90;
-  -- El tiempo: quién lo puso, aunque después otra persona la haya recorrido; deshacer no pisa; repetido, lo mismo.
+  -- El tiempo: quién lo puso, aunque después otra persona la haya recorrido; deshacer no pisa; repetir tampoco.
   assert pg_temp.choca(pg_temp.tiempo(a, 45, 60)) = 'tiempo 90|Ana';
   execute pg_temp.tiempo(a, 45, 90) into r;
   perform pg_temp.soy('ana');
   assert pg_temp.choca(pg_temp.tiempo(a, 60, 90)) = 'tiempo 45|Dani';
-  execute pg_temp.tiempo(a, 90, 60, 't1');
+  assert pg_temp.choca(pg_temp.tiempo(a, 90, 60, 't1')) = 'tiempo 45|Dani';
   assert pg_temp.min(a) = 45, 'repetido no vuelve a guardar';
   execute pg_temp.tiempo(a, 45, 60) into r;
   assert not (r ->> 'cambio')::boolean, r::text;

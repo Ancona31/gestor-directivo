@@ -9,6 +9,7 @@ import {
   textoLugar,
   textosDeLugar,
   textosDeTiempo,
+  tieneLugar,
   vistoDeLugar,
   type Antes,
   type LugarBd,
@@ -62,6 +63,7 @@ interface AlDeshacer {
   visto: Visto<LugarVisto>;
   antes?: Antes | null;
 }
+const lugarOCola = (l: unknown) => (tieneLugar(l) ? l : null);
 export interface ItemDeLote {
   ref: RefCirugia;
   lugar: LugarDeMesa;
@@ -183,7 +185,7 @@ export function useLugaresMesa(
           envio: [leida, "lote", lista],
           lanzar: async (visto: Visto<Vistos>, clave: string) => {
             const r = await apartarLoteAccion({
-              items: lista.map((i) => ({ ...i, visto: { lugar: visto[i.ref.id] ?? null } })),
+              items: lista.map((i) => ({ ...i, visto: { lugar: lugarOCola(visto[i.ref.id]) } })),
               clave,
             });
             if (r.ok || !r.choque || r.choque.tipo === "egresado") return r;

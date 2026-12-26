@@ -1998,6 +1998,8 @@ begin
     ('app.ms_respuesta(programaciones_quirofano,jsonb,boolean)', '{}'),
     ('app.ms_crear_programacion(jsonb,text,uuid,uuid,date,turno_quirurgico,integer,boolean,timestamp with time zone,timestamp with time zone,uuid,jsonb,text,boolean,jsonb,uuid)', '{}'),
     ('app.ms_tomar(jsonb,uuid,integer)', '{}'),
+    ('app.programacion_repetida(uuid,uuid,jsonb,jsonb,jsonb)', '{}'),
+    ('app.programacion_viva(uuid,uuid,jsonb)', '{}'),
     ('app.deshacer_visto(jsonb,boolean)', '{}'),
     ('app.programacion_fijar_hora(uuid,uuid,timestamp with time zone,uuid)', '{}'),
     ('app.lugar_ahora(programaciones_quirofano,jsonb)', '{}'),
