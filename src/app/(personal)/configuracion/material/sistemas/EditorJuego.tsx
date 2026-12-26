@@ -146,7 +146,7 @@ export function EditorJuego({
     dosValores.poner(
       juego,
       !activo,
-      (g) => activarJuego(juego.id, !activo, juego.version, g),
+      (g) => activarJuego(juego.id, !activo, juego.version, g).catch(siFallaLaAccion(SIN_CONEXION)),
       (j) => {
         ponerGuardado(j);
         const m = j.activo

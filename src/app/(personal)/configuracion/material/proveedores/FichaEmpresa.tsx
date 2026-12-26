@@ -187,7 +187,10 @@ export function FichaDeEmpresa({
     dosValores.poner(
       ficha,
       !ficha.activo,
-      (g) => activarEmpresa(ficha.id, !ficha.activo, ficha.version, g),
+      (g) =>
+        activarEmpresa(ficha.id, !ficha.activo, ficha.version, g).catch(
+          siFallaLaAccion(SIN_CONEXION),
+        ),
       (f) => {
         alCambiar(f, f.activo ? "Proveedor reactivado." : "Proveedor desactivado.", "ajuste");
         return null;
@@ -516,7 +519,10 @@ function TarjetaContrato({
     dosValores.poner(
       { id: c.id, nombre: `Contrato ${c.anio} · ${c.numero}` },
       desactivado,
-      (g) => activarContrato(c.id, empresaId, desactivado, c.version, g),
+      (g) =>
+        activarContrato(c.id, empresaId, desactivado, c.version, g).catch(
+          siFallaLaAccion(SIN_CONEXION),
+        ),
       (f) => {
         alCambiar(f, desactivado ? "Contrato reactivado." : "Contrato desactivado.");
         return null;

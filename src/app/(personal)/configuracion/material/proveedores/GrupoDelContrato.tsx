@@ -241,7 +241,10 @@ export function GrupoDelContrato({
     dosValores.poner(
       { id: k.id, nombre: `${k.nombreCorto} · ${k.clave}` },
       !quitar,
-      (g) => quitarClave(k.id, grupo.id, quitar, grupo.contratoVersion, g),
+      (g) =>
+        quitarClave(k.id, grupo.id, quitar, grupo.contratoVersion, g).catch(
+          siFallaLaAccion(SIN_CONEXION),
+        ),
       (v) => {
         setCambio(true);
         setG(v.grupo);
