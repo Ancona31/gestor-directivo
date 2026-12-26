@@ -354,13 +354,19 @@ persona() { # persona → versión de sus datos ya guardados una vez
   q -c "select version from public.colegiada_personas where personal_id = '$1'"
 }
 V="$(persona "$PM1")"
-primero ana "app.fn_guardar_persona_colegiada('$PM1', '{\"nombre\":\"Nombre De Ana\"}', $V)"
-beto "app.fn_guardar_persona_colegiada('$PM1', '{\"nombre\":\"Nombre De Beto\"}', $V)" >/dev/null
+ERA="$(q -c "select jsonb_build_object('nombre', nombre_completo) from public.personal where id = '$PM1'")"
+a_la_vez "app.fn_guardar_persona_colegiada('$PM1', '{\"nombre\":\"Nombre De Ana\"}', $V, '$ERA')" \
+  "app.fn_guardar_persona_colegiada('$PM1', '{\"nombre\":\"Nombre De Beto\"}', $V, '$ERA')"
 caso colegiada-nombre "los dos corrigen el nombre: queda el segundo, aunque mande la versión" \
-  "$(quedo "select nombre_completo = 'Nombre De Ana' from public.personal where id = '$PM1'")"
+  "$([[ "$(<"$TMP/beto")" == "RECHAZO PT409"* ]] && quedo "select nombre_completo = 'Nombre De Ana' from public.personal where id = '$PM1'" || echo f)"
+# Ana lo corrige desde la pantalla de Acceso, que guarda por su lado, mientras Beto lo hace desde Personas.
+a_la_vez "app.fn_cambiar_datos_colegiada('$PM1', 'Desde Acceso', null, null)" \
+  "app.fn_guardar_persona_colegiada('$PM1', '{\"nombre\":\"De Beto\"}', null, '{\"nombre\":\"Nombre De Ana\"}')"
+caso colegiada-nombre-acceso "Ana corrige el nombre en Acceso y Beto en Personas, en el mismo momento: queda el segundo" \
+  "$([[ "$(<"$TMP/beto")" == "RECHAZO PT409"* ]] && quedo "select nombre_completo = 'Desde Acceso' from public.personal where id = '$PM1'" || echo f)"
 V="$(persona "$PM2")"
-primero ana "app.fn_guardar_persona_colegiada('$PM2', '{\"cargo\":\"Jefe\"}', $V)"
-beto "app.fn_guardar_persona_colegiada('$PM2', '{\"correo\":\"beto@ejemplo.mx\"}', $V)" >/dev/null
+a_la_vez "app.fn_guardar_persona_colegiada('$PM2', '{\"cargo\":\"Jefe\"}', $V, '{\"cargo\":\"Adscrito\"}')" \
+  "app.fn_guardar_persona_colegiada('$PM2', '{\"correo\":\"beto@ejemplo.mx\"}', $V, '{\"correo\":null}')"
 caso colegiada-cargo-correo "Ana cambia el cargo y a Beto se le rechaza el correo" \
   "$(quedo "select cargo = 'Jefe' and correo = 'beto@ejemplo.mx' from public.colegiada_personas where personal_id = '$PM2'")"
 

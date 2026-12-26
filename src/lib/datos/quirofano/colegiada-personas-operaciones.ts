@@ -8,13 +8,19 @@
  */
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import { codigoDeSqlstate } from "@/lib/datos/errores";
+import { choqueDeError, type Choque } from "@/lib/dominio/guardado";
+import type { PersonaVista } from "@/lib/dominio/quirofano/choque-persona";
+import type { Json } from "@/tipos/bd";
+import type { VistoYClave } from "./colegiada-enlace";
+import { vistoYClaveValidos } from "./mesa/comun";
 import {
   personaDeLaBase,
   type Envio,
   type PersonaColegiada,
 } from "@/lib/dominio/quirofano/colegiada-personas";
 
-export type Fallo = { ok: false; error: string };
+/** `choque`: otra persona ya cambió ese dato; qué hay, quién y cuándo (1469). */
+export type Fallo = { ok: false; error: string; choque?: Choque | null };
 export const NO_SE_PUDO = "No se pudo. Vuelve a intentarlo.";
 export const SIN_MODERADOR =
   "Solo el moderador de la colegiada. Si tu sesión terminó, vuelve a entrar.";
@@ -77,8 +83,11 @@ export async function guardarPersona(
   personalId: string,
   cambios: CambiosPersona,
   version: number | null,
+  /** Lo que se toca, como se veía. */
+  x: VistoYClave<Partial<PersonaVista>> = {},
 ): Promise<{ ok: true; persona: PersonaColegiada } | Fallo> {
-  if (!UUID.test(personalId)) return { ok: false, error: "Revisa los datos." };
+  if (!UUID.test(personalId) || !vistoYClaveValidos(x))
+    return { ok: false, error: "Revisa los datos." };
   const d: Record<string, string | null> = {};
   if (cambios.nombre !== undefined) d.nombre = String(cambios.nombre).slice(0, 200);
   if (cambios.papel !== undefined) d.papel = cambios.papel;
@@ -97,8 +106,13 @@ export async function guardarPersona(
     p_personal: personalId,
     p_datos: d,
     p_version: version ?? undefined,
+    p_visto: x.visto as Json | undefined,
+    p_clave: x.clave,
   });
-  if (error || !data) return fallo(error);
+  if (error || !data) {
+    const choque = error && choqueDeError(error);
+    return { ...fallo(error), ...(choque && { choque }) };
+  }
   return { ok: true, persona: personaDeLaBase(data) };
 }
 

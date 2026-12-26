@@ -1726,7 +1726,9 @@ begin
     ('app.colegiada_persona_json(uuid, public.personal, text, boolean, jsonb)', '{}'),
     ('app.directorio_colegiada()', '{authenticated}'),
     ('app.fn_agregar_personas_colegiada(jsonb)', '{authenticated}'),
-    ('app.fn_guardar_persona_colegiada(uuid, jsonb, integer)', '{authenticated}'),
+    ('app.colegiada_canales_de(text)', '{}'),
+    ('app.colegiada_envio_de(text[])', '{}'),
+    ('app.fn_guardar_persona_colegiada(uuid, jsonb, integer, jsonb, uuid)', '{authenticated}'),
     ('app.fn_quitar_persona_colegiada(uuid)', '{authenticated}'),
     ('app.colegiada_destinatarios_enlace(uuid)', '{}'),
     ('app.colegiada_acta_fija()', '{}'),  -- disparador

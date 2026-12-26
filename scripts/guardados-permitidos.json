@@ -171,7 +171,6 @@
       "fn_estrenar_quirofano",
       "fn_generar_anexo",
       "fn_guardar_excepcion",
-      "fn_guardar_persona_colegiada",
       "fn_guardar_semana_tipo",
       "fn_guardar_turnos",
       "fn_iniciar_junta",

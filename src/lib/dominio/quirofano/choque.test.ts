@@ -15,6 +15,8 @@ import {
   vistoDeLoTocado,
 } from "./choque-pendiente";
 import { congelar } from "@/lib/dominio/guardado";
+import { textosDePersona, vistoDePersona } from "./choque-persona";
+import type { PersonaColegiada } from "./colegiada-personas";
 import { textosDeRevision } from "./mesa/choque-compromiso";
 import {
   codigosVistosValidos,
@@ -315,6 +317,54 @@ describe("pendientes de la colegiada", () => {
       titulo: "Esa cirugía ya cambió",
       ahora: "Edad: 57 años\nCirujano: Dr. Dos",
       textoPoner: "Quitarla",
+    });
+  });
+});
+
+describe("personas de la colegiada", () => {
+  const p = {
+    personalId: "p",
+    nombre: "Uróloga Ficticia",
+    papel: "medico",
+    servicioHospitalId: "uro",
+    cargo: null,
+    correo: null,
+    telegram: null,
+    envio: "ninguno",
+  } as PersonaColegiada;
+  it("solo lo que se toca, con el nombre de la base", () => {
+    expect(vistoDePersona(p, { servicioHospitalId: "cg" })).toEqual({
+      servicio_hospital_id: "uro",
+    });
+    expect(vistoDePersona(p, { correo: "x@ejemplo.mx", envio: "correo" })).toEqual({
+      correo: null,
+      envio: "ninguno",
+    });
+  });
+  it("cómo se dice", () => {
+    const servicios = [
+      { id: "uro", nombre: "Urología" },
+      { id: "cg", nombre: "Cirugía general" },
+    ];
+    expect(
+      textosDePersona(cambio("nombre", "De Ana"), p, { nombre: "De Beto" }, servicios),
+    ).toMatchObject({
+      titulo: "El nombre ya cambió",
+      ahora: "De Ana",
+      tuyo: "De Beto",
+      alAbrir: "Al abrir decía Uróloga Ficticia",
+    });
+    expect(
+      textosDePersona(
+        cambio("servicio_hospital_id", "cg"),
+        p,
+        { servicioHospitalId: "uro" },
+        servicios,
+      ),
+    ).toMatchObject({ ahora: "Cirugía general", tuyo: "Urología" });
+    expect(textosDePersona(cambio("cargo", null), p, { cargo: "Jefa" }, servicios)).toMatchObject({
+      ahora: "Sin dato",
+      alAbrir: "Al abrir no había nada",
     });
   });
 });

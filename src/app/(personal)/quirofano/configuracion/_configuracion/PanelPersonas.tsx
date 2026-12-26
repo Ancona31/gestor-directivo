@@ -43,6 +43,8 @@ import { cerrarEquiposColegiada, quitarEsperaColegiada } from "@/lib/servidor/co
 import { CambiarTelefono } from "../../../_acceso/CambiarTelefono";
 import { ImprimirHojaCodigos, type DatosHoja, type TiraCodigo } from "../../../_acceso/HojaCodigos";
 import { MandarCodigo } from "../../../_acceso/MandarCodigo";
+import { useChoque } from "@/componentes/quirofano/useChoque";
+import { textosDePersona, vistoDePersona } from "@/lib/dominio/quirofano/choque-persona";
 import { useAviso } from "./estado";
 import { Abreviatura, Pie, Segmentos, Titulo, estiloServicio } from "./Piezas";
 import "./personas.css";
@@ -83,6 +85,7 @@ export function PanelPersonas({
     setDir(inicial);
   }
   const { avisar, aviso } = useAviso();
+  const choque = useChoque();
   const [q, setQ] = useState("");
   const [fsv, setFsv] = useState("");
   const [fpa, setFpa] = useState<FiltroPapel>("");
@@ -133,13 +136,23 @@ export function PanelPersonas({
     setOcupado(true);
     void (async () => {
       try {
-        const r = await guardarPersonaAccion(p.personalId, cambios, p.version);
+        const r = await choque.guardar({
+          envio: [p.personalId, cambios],
+          visto: vistoDePersona(p, cambios),
+          lanzar: (visto, clave) =>
+            guardarPersonaAccion(p.personalId, cambios, p.version, { visto, clave }),
+          textos: (c) => textosDePersona(c, p, cambios, dir.servicios),
+        });
         if (r.ok)
           setDir((d) => ({
             ...d,
             personas: d.personas.map((x) => (x.personalId === p.personalId ? r.persona : x)),
           }));
-        else {
+        else if (r.choque) {
+          // Con la X, lo escrito sigue en su casilla; «Dejar…», o lo que se elige sin escribir, enseña lo de ahora.
+          const escrito = ["nombre", "cargo", "correo", "telegram"].some((k) => k in cambios);
+          if (r.dejo || !escrito) await recargar();
+        } else {
           avisar({ titulo: r.error, tono: "rojo" });
           await recargar();
         }
@@ -209,6 +222,7 @@ export function PanelPersonas({
   return (
     <>
       {aviso}
+      {choque.tarjeta}
       <Resumen
         r={resumen}
         alFaltantes={() => {

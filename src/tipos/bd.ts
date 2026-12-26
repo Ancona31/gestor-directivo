@@ -577,6 +577,9 @@ export type Database = {
 "colegiada_cambios_posteriores":
 { Args: { "p_ciclo": string,"p_desde": string,"p_hasta": string,"p_unidad": string }; Returns: Json
                            },
+"colegiada_canales_de":
+{ Args: { "p_envio": string }; Returns: (string)[]
+                           },
 "colegiada_ciclo_json":
 { Args: { "c": Omit<Database["public"]['Tables']["colegiada_ciclos"]['Row'], Database["public"]['Tables']["colegiada_ciclos"]['ComputedFields']>,"p_ahora": string,"p_grupo": string,"p_moderador": boolean,"p_pausada": boolean,"p_servicio": string }; Returns: Json
                            },
@@ -641,6 +644,9 @@ export type Database = {
                            },
 "colegiada_enlace_json":
 { Args: { "c": Omit<Database["public"]['Tables']["colegiada_ciclos"]['Row'], Database["public"]['Tables']["colegiada_ciclos"]['ComputedFields']>,"p_unidad": string }; Returns: Json
+                           },
+"colegiada_envio_de":
+{ Args: { "p_canales": (string)[] }; Returns: string
                            },
 "colegiada_exigir":
 { Args: { "p_unidad": string }; Returns: string
@@ -2040,7 +2046,7 @@ export type Database = {
 { Args: { "p_archivo": string,"p_contenido": string }; Returns: undefined
                            },
 "fn_guardar_persona_colegiada":
-{ Args: { "p_datos": Json,"p_personal": string,"p_version"?: number }; Returns: Json
+{ Args: { "p_clave"?: string,"p_datos": Json,"p_personal": string,"p_version"?: number,"p_visto"?: Json }; Returns: Json
                            },
 "fn_guardar_pestana_censo":
 { Args: { "p_pestana": string }; Returns: string

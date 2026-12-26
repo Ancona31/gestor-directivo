@@ -472,3 +472,74 @@ for (const [nombre, viewport] of TAMANOS) {
     await cerrar();
   });
 }
+
+for (const [nombre, viewport] of TAMANOS) {
+  test(`${nombre}: los datos de una persona de la colegiada`, async ({ browser }) => {
+    const { e, paginas, cerrar } = await entrarALaJunta(browser, viewport);
+    const id = uuid(
+      psql(`with p as (
+              insert into public.personal (unidad_id, servicio_id, tipo, nombre_completo)
+              values ('${e.unidadId}', '${e.servicioId}', 'colegiada_medico', 'Uróloga Ficticia Uno')
+              returning id, unidad_id, servicio_id, tipo)
+            insert into public.colegiada_miembros (personal_id, unidad_id, servicio_id, tipo, servicio_origen_nombre)
+            select id, unidad_id, servicio_id, tipo, 'Urología' from p returning personal_id`),
+    );
+    const quedo = () =>
+      psql(`select p.nombre_completo || '|' || coalesce(f.cargo, '-') || '|' || coalesce(f.correo, '-') || '|' || coalesce(f.envio_enlace, '-')
+              from public.personal p left join public.colegiada_personas f on f.personal_id = p.id where p.id = '${id}'`);
+    const [ana, beto] = await Promise.all(
+      paginas.map(async (page) => {
+        await sinEnVivo(page);
+        await page.goto("/colegiada/personas");
+        const renglon = page.locator(`#pe-${id}`);
+        await expect(renglon).toBeVisible({ timeout: 30_000 });
+        await esperarHidratacion(renglon);
+        await renglon.click();
+        return page;
+      }),
+    );
+    const campo = (page: Page, cual: string) =>
+      page.locator(".pe-editor").getByLabel(cual, { exact: true });
+    const escribir = async (page: Page, cual: string, v: string) => {
+      await campo(page, cual).fill(v);
+      await campo(page, cual).press("Enter");
+    };
+
+    // Datos distintos: los dos. Ana enciende el correo; Beto, Telegram.
+    await escribir(ana, "Cargo", "Jefa de Urología");
+    await expect.poll(quedo).toBe("Uróloga Ficticia Uno|Jefa de Urología|-|ninguno");
+    await escribir(beto, "Correo", "ficticia@ejemplo.mx");
+    await expect
+      .poll(quedo)
+      .toBe("Uróloga Ficticia Uno|Jefa de Urología|ficticia@ejemplo.mx|ninguno");
+    await expect(campo(beto, "Cargo")).toHaveValue("Jefa de Urología");
+    await campo(ana, "Enviar por correo").click();
+    await expect.poll(quedo).toMatch(/\|correo$/);
+    await campo(beto, "Enviar por Telegram").click();
+    await expect.poll(quedo).toMatch(/\|ambos$/);
+
+    // El mismo nombre: la X conserva lo escrito y «Dejar…» enseña el de ahora.
+    await escribir(ana, "Nombre", "Uróloga De Ana");
+    await expect.poll(quedo).toMatch(/^Uróloga De Ana\|/);
+    await escribir(beto, "Nombre", "Uróloga De Beto");
+    const t = tarjetaDeChoque(beto);
+    await expect(t.getByRole("heading", { name: "El nombre ya cambió" })).toBeVisible();
+    await expect(renglon(beto, "ahora")).toContainText("Uróloga De Ana");
+    await expect(renglon(beto, "tuyo")).toContainText("Al abrir decía Uróloga Ficticia Uno");
+    await capturar(beto, `choque-persona-${nombre}`);
+    await cerrarTarjeta(beto);
+    await expect(campo(beto, "Nombre")).toHaveValue("Uróloga De Beto");
+    await escribir(beto, "Nombre", "Uróloga De Beto Dos");
+    await t.getByRole("button", { name: "Dejar el de ahora" }).click();
+    await expect(campo(beto, "Nombre")).toHaveValue("Uróloga De Ana");
+    await expect(t).toHaveCount(0);
+    expect(quedo()).toMatch(/^Uróloga De Ana\|/);
+    // Con la pantalla de antes, poner el suyo.
+    await escribir(ana, "Nombre", "Uróloga De Ana Tres");
+    await expect.poll(quedo).toMatch(/^Uróloga De Ana Tres\|/);
+    await escribir(beto, "Nombre", "Uróloga De Beto");
+    await t.getByRole("button", { name: "Poner el mío" }).click();
+    await expect.poll(quedo).toMatch(/^Uróloga De Beto\|/);
+    await cerrar();
+  });
+}

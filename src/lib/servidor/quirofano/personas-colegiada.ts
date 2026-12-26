@@ -6,6 +6,8 @@ import { CODIGO_SIN_CLAVE } from "@/lib/acceso/configuracion-acceso";
 import { NO_SE_PUDO_COMPROBAR, SIN_COMPROBAR } from "@/lib/acceso/sin-comprobar";
 import { clienteServidor } from "@/lib/datos/servidor";
 import { leerDirectorio } from "@/lib/datos/quirofano/colegiada-directorio";
+import type { VistoYClave } from "@/lib/datos/quirofano/colegiada-enlace";
+import type { PersonaVista } from "@/lib/dominio/quirofano/choque-persona";
 import * as casos from "@/lib/datos/quirofano/colegiada-personas-operaciones";
 import {
   fallo,
@@ -136,8 +138,9 @@ export async function guardarPersonaAccion(
   personalId: string,
   cambios: CambiosPersona,
   version: number | null,
+  x: VistoYClave<Partial<PersonaVista>> = {},
 ): Promise<{ ok: true; persona: PersonaColegiada } | Fallo> {
-  return casos.guardarPersona(await clienteServidor(), personalId, cambios, version);
+  return casos.guardarPersona(await clienteServidor(), personalId, cambios, version, x);
 }
 
 /** «Quitar»: deja de entrar a la colegiada y de recibir el enlace. Lo que hizo queda. */
