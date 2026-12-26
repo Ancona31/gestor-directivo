@@ -703,6 +703,8 @@ test("teléfono: si otra persona ingresa a alguien mientras la tarjeta se desliz
   const otro = await dispositivoDe(e.j.servicioId, e.otro);
   const siguiente = page.getByRole("button", { name: "Paciente siguiente" });
   const anterior = page.getByRole("button", { name: "Paciente anterior" });
+  // Un toque de ida y uno de vuelta, también de un ingreso al otro: nunca se llega a «Fin», que no tiene tarjeta.
+  let toques = 0;
   for (const [n, cama] of ["299", "3015", "305"].entries()) {
     let entro = false;
     const ingreso = e.ingresar(`Lucía Prueba ${"ABC"[n]}`, cama, otro).then((p) => p.estanciaId);
@@ -713,9 +715,9 @@ test("teléfono: si otra persona ingresa a alguien mientras la tarjeta se desliz
       );
       entro = true;
     });
-    for (let vuelta = 0; !entro && vuelta < 40; vuelta++) {
+    for (const tope = toques + 40; !entro && toques < tope; toques++) {
       const antes = await tarjetaActual(page).getAttribute("data-tarjeta-pase");
-      await (vuelta % 2 ? anterior : siguiente).evaluate((x) => (x as HTMLButtonElement).click());
+      await (toques % 2 ? anterior : siguiente).evaluate((x) => (x as HTMLButtonElement).click());
       await expect(tarjetaActual(page)).not.toHaveAttribute("data-tarjeta-pase", antes!);
       esperado.push((await tarjetaActual(page).getAttribute("data-tarjeta-pase"))!);
       await page.waitForTimeout(230);
@@ -729,6 +731,48 @@ test("teléfono: si otra persona ingresa a alguien mientras la tarjeta se desliz
   expect([b, c]).toContain(esperado[1]);
   // Tras cada lectura, la dirección sigue siendo la del paciente a la vista.
   expect(new URL(page.url()).searchParams.get("paciente")).toBe(esperado.at(-1));
+  expect(await sinRecargar(page)).toBe(true);
+  await ctx.close();
+});
+
+test("teléfono: el toque que cae justo cuando otra persona ingresa a alguien no se pierde", async ({
+  browser,
+}) => {
+  const e = await escenario();
+  const [a, b, c] = e.pacientes.map((p) => p.estanciaId);
+  const ctx = await contexto(browser, true);
+  const page = await entrarPersona(ctx, e.j, e.j.residente);
+  await abrirPase(page, a);
+  const otro = await dispositivoDe(e.j.servicioId, e.otro);
+  let destino = b;
+  // Entra en una cama de antes; el toque va en cuanto su tarjeta está en la página, o un poco después.
+  for (const [cama, espera] of [
+    ["299", 0],
+    ["298", 12],
+  ] as const) {
+    await page.evaluate((ms) => {
+      const carril = document.querySelector("[data-carril-pase]")!;
+      const habia = carril.querySelectorAll("[data-tarjeta-pase]").length;
+      const tocar = () =>
+        document
+          .querySelector<HTMLButtonElement>('button[aria-label="Paciente siguiente"]')!
+          .click();
+      const observador = new MutationObserver(() => {
+        if (carril.querySelectorAll("[data-tarjeta-pase]").length === habia) return;
+        observador.disconnect();
+        if (ms) setTimeout(tocar, ms);
+        else tocar();
+      });
+      observador.observe(carril, { childList: true, subtree: true });
+    }, espera);
+    const { estanciaId } = await e.ingresar(`Lucía Prueba ${cama}`, cama, otro);
+    await expect(
+      page.locator(`[data-carril-pase] [data-tarjeta-pase="${estanciaId}"]`),
+    ).toHaveCount(1, EN_VIVO);
+    await page.waitForTimeout(1_200); // ya se detuvo
+    await expect(tarjetaActual(page)).toHaveAttribute("data-tarjeta-pase", destino);
+    destino = c;
+  }
   expect(await sinRecargar(page)).toBe(true);
   await ctx.close();
 });
