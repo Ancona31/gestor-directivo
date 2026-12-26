@@ -6,7 +6,9 @@ import {
   OpcionesAntecedente,
   TEXTO_PREGUNTA,
 } from "@/componentes/censo/ingreso/OpcionesAntecedente";
-import type { PreguntaAntecedente } from "@/lib/dominio/censo";
+import { textoAnotado, type Anotado, type PreguntaAntecedente } from "@/lib/dominio/censo";
+import { useAntecedente } from "./antecedentes";
+import { ConfirmarQuitar } from "./RenglonAntecedente";
 
 export interface PreguntaAbierta {
   estanciaId: string;
@@ -17,73 +19,112 @@ export interface PreguntaAbierta {
 }
 
 /**
- * Contestar una pregunta del ingreso que quedó para después (defecto D1): la misma hoja de
- * opciones del embudo de ingreso. «Sin alergias conocidas», «No, ninguna», «No toma» o un
- * anticoagulante se guardan al tocarlos (un toque); marcar alergias o crónicas pide «Guardar».
- * Cerrar la hoja sin contestar no cierra el pendiente.
+ * Contestar una pregunta del ingreso donde no cabe en su renglón (Hoy, el pase, uno por uno y el botón azul de la
+ * ficha): la hoja de opciones del ingreso, que abre con lo ya anotado. Se guarda como en el renglón
+ * (`useAntecedente`): cada toque suma y se guarda; «Sin alergias conocidas», «No, ninguna», «No toma» o un
+ * anticoagulante además cierran la hoja; quitar se confirma con la lista a la vista.
  */
 export function HojaPregunta({
   abierta,
+  anotadoDe,
   alCerrar,
-  alContestar,
-  guardando,
 }: {
   abierta: PreguntaAbierta | null;
+  /** Lo que el paciente tiene anotado ahora. */
+  anotadoDe: (p: PreguntaAbierta) => Anotado;
   alCerrar: () => void;
-  alContestar: (respuesta: string[]) => void;
-  guardando: boolean;
 }) {
   // La última abierta se conserva mientras la hoja sale (su animación de cierre).
   const [ultima, setUltima] = useState<PreguntaAbierta | null>(abierta);
-  const [marcadas, setMarcadas] = useState<string[]>([]);
-  if (abierta && abierta !== ultima) {
-    setUltima(abierta);
-    setMarcadas([]);
-  }
+  if (abierta && abierta !== ultima) setUltima(abierta);
   const p = abierta ?? ultima;
-  const multiple = p?.pregunta === "alergias" || p?.pregunta === "cronicas";
+  if (!p) return null;
+  return (
+    <Contenido
+      key={`${p.estanciaId}:${p.pregunta}`}
+      p={p}
+      abierta={abierta !== null}
+      anotado={anotadoDe(p)}
+      alCerrar={alCerrar}
+    />
+  );
+}
+
+function Contenido({
+  p,
+  abierta,
+  anotado,
+  alCerrar,
+}: {
+  p: PreguntaAbierta;
+  abierta: boolean;
+  anotado: Anotado;
+  alCerrar: () => void;
+}) {
+  const a = useAntecedente({ ...p, anotado, alTerminar: alCerrar });
+  const cerrar = () => {
+    a.soltar();
+    alCerrar();
+  };
+  // Sin contestar todavía, marcar algo o «Listo» es lo que la contesta; cerrar con la cruz, no.
+  const conListo = p.pregunta !== "anticoagulante" && a.hay !== null;
   return (
     <Modal
-      abierto={abierta !== null}
-      alCerrar={alCerrar}
-      titulo={p ? TEXTO_PREGUNTA[p.pregunta] : ""}
-      descripcion={p?.paciente}
+      abierto={abierta}
+      alCerrar={cerrar}
+      titulo={TEXTO_PREGUNTA[p.pregunta]}
+      descripcion={p.paciente}
       tamano="chico"
       acciones={
-        multiple ? (
+        conListo ? (
           <Boton
-            cargando={guardando}
-            textoCargando="Guardando…"
-            disabled={marcadas.length === 0}
-            onClick={() => alContestar(marcadas)}
+            onClick={() => {
+              a.cerrar();
+              alCerrar();
+            }}
           >
-            Guardar
+            Listo
           </Boton>
         ) : undefined
       }
     >
-      {p ? (
-        <div className="flex flex-col gap-1 pb-2" data-hoja-pregunta={p.pregunta}>
-          {p.pregunta === "anticoagulante" ? (
-            <OpcionesAntecedente
-              pregunta="anticoagulante"
-              valor={null}
-              alElegir={(a) => {
-                if (!guardando) alContestar(a === "no" ? [] : [a]);
-              }}
-            />
-          ) : (
-            <OpcionesAntecedente
-              pregunta={p.pregunta}
-              valor={marcadas.length ? marcadas : null}
-              alElegirNinguna={() => {
-                if (!guardando) alContestar([]);
-              }}
-              alCambiar={setMarcadas}
-            />
-          )}
-        </div>
-      ) : null}
+      <div className="flex flex-col gap-1 pb-2" data-hoja-pregunta={p.pregunta}>
+        {a.hay !== null ? (
+          <p className="px-1 pb-1 text-subencabezado text-texto-secundario" data-hoja-anotado="">
+            {a.preguntaAbierta && !a.guardando ? "Por confirmar: " : "Anotado: "}
+            <b className="font-semibold text-texto">{textoAnotado(p.pregunta, a.hay)}</b>
+          </p>
+        ) : null}
+        {a.confirma ? (
+          <ConfirmarQuitar
+            pregunta={p.pregunta}
+            confirma={a.confirma}
+            alQuitar={a.confirmar}
+            alDejar={a.dejar}
+          />
+        ) : null}
+        {p.pregunta === "anticoagulante" ? (
+          <OpcionesAntecedente
+            pregunta="anticoagulante"
+            valor={a.hay === null ? null : (a.hay[0] ?? "no")}
+            alElegir={(x) =>
+              a.hacer(x === "no" ? { tipo: "ninguna" } : { tipo: "agregar", valor: x })
+            }
+          />
+        ) : (
+          <OpcionesAntecedente
+            pregunta={p.pregunta}
+            valor={a.hay}
+            alElegirNinguna={() => a.hacer({ tipo: "ninguna" })}
+            alCambiar={(lista) => {
+              const nueva = lista.find((x) => !a.hay?.includes(x));
+              const quitada = a.hay?.find((x) => !lista.includes(x));
+              if (nueva) a.hacer({ tipo: "agregar", valor: nueva });
+              else if (quitada) a.hacer({ tipo: "quitar", valor: quitada });
+            }}
+          />
+        )}
+      </div>
     </Modal>
   );
 }

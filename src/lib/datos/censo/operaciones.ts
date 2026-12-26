@@ -10,10 +10,13 @@
 import type { MotivoSinProtocolo } from "@/lib/dominio/censo/sin-protocolo";
 import type { Database, Json } from "@/tipos/bd";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
+import type { Visto } from "@/lib/dominio/guardado";
 import type {
+  AntecedenteVisto,
   ContextoLaboratorio,
   EstadoEstancia,
   Impedimento,
+  PreguntaAntecedente,
   ResultadoValoracion,
   SalidaOperado,
   TipoEgreso,
@@ -823,22 +826,56 @@ export async function crearPendiente(
   );
 }
 
+export interface AntecedenteGuardado {
+  /** Cómo queda dicho («Alergia: Penicilina»); null si ya se había recibido este mismo envío. */
+  nota: string | null;
+  /** La lista que quedó, con lo que otra persona haya anotado antes. */
+  quedo: string[] | null;
+  /** Otra persona ya lo había anotado: no hay nada propio que deshacer. */
+  yaEstaba: boolean;
+}
+
 /**
- * Contestar una pregunta del ingreso (alergias, crónicas o anticoagulante) y cerrar su pendiente
- * con la respuesta (0310). `respuesta` vacía = «Sin alergias conocidas», «No, ninguna» o «No toma».
+ * Contestar una pregunta del ingreso (alergias, crónicas o anticoagulante) y cerrar su pendiente (0310). `respuesta`
+ * vacía = «Sin alergias conocidas», «Ninguna» o «No toma». Agregar suma a lo que haya; quitar pide `confirmado`, la
+ * lista que se enseñó (1410). Si otra persona cambió algo, lanza un ErrorCenso con su `choque`.
  */
 export async function contestarAntecedente(
   cliente: ClienteSupabase,
   estanciaId: string,
-  pregunta: "alergias" | "cronicas" | "anticoagulante",
+  pregunta: PreguntaAntecedente,
   respuesta: string[],
-): Promise<{ pendienteId: string | null; nota: string }> {
+  con: { visto: Visto<AntecedenteVisto>; clave?: string; confirmado?: string[] },
+): Promise<AntecedenteGuardado> {
   const r = (await llamar(cliente, "fn_contestar_antecedente", {
     p_estancia: estanciaId,
     p_pregunta: pregunta,
     p_respuesta: respuesta,
-  })) as { pendiente_id: string | null; nota: string };
-  return { pendienteId: r.pendiente_id, nota: r.nota };
+    p_visto: con.visto,
+    ...sinVacios({ p_clave: con.clave, p_confirmado: con.confirmado }),
+  })) as { nota: string | null; respuesta: string[] | null; ya_estaba?: boolean };
+  return { nota: r.nota, quedo: r.respuesta, yaEstaba: r.ya_estaba === true };
+}
+
+/**
+ * «Deshacer» de lo que se acaba de anotar: `deshace` es la clave de ese guardado; `quedo` y `antes`, lo que la persona
+ * dejó y lo que veía. Conserva lo que otra persona haya anotado en medio; si ya no se puede, lanza con su `choque`.
+ */
+export async function deshacerAntecedente(
+  cliente: ClienteSupabase,
+  estanciaId: string,
+  pregunta: PreguntaAntecedente,
+  x: { deshace: string; quedo: string[]; antes: string[]; clave: string },
+): Promise<{ quedo: string[] | null }> {
+  const r = (await llamar(cliente, "fn_deshacer_antecedente", {
+    p_estancia: estanciaId,
+    p_pregunta: pregunta,
+    p_deshace: x.deshace,
+    p_quedo: x.quedo,
+    p_antes: x.antes,
+    p_clave: x.clave,
+  })) as { respuesta: string[] | null };
+  return { quedo: r.respuesta };
 }
 
 /** Resolver con un toque; devuelve el encadenado ("¿ya se tomaron?") si se abrió o sigue abierto. */
