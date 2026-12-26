@@ -174,3 +174,16 @@ Buscado en todo `src/` y en las 1,687 funciones vigentes de la base local. Ni un
 - **Lector de PDF de Acceso (PR 303):** cuando el Project Manager lo pida, cambiar las salidas a otra pestaña de `Concentrado.tsx` y `MisSolicitudes.tsx`: `import("@/componentes/pdf")` diferido, `<LectorPDF abierto alCerrar clave titulo abrir acciones />`, y en `abrir` la dirección firmada con `bajarDe(url, opciones)` de `@/componentes/censo/fotos/direcciones`. Solo PDF; las imágenes, por otra salida. El PR 300 quedó en verde en a79966d6; falta subir las correcciones.
 - **Ajustes, además (pedido 105, de Material):** el vale de material ofrecerá «No se imprimió»; dos pantallas que lo imprimen son de Quirófano. Conectarlas cuando Material diga qué usar.
 - **74, Material corrigió (c8be2d7a en `material-egreso-programado`):** ya regresa el pedido de una suspendida; abre su PR después del de cierre de la fase 1. Se repite nuestra prueba con la pieza real.
+
+### Dónde va cada cosa (26-dic, 22:15 UTC; esto manda sobre lo anterior del relevo)
+- **PR 301 de Material (1388): revisado, pasa en a6d42984;** avisado a Material y al Project Manager.
+- **Orden:** 87 (PR 300), selector con el 92, 86, 96, Alergias, Egreso, Ajustes. Antes de eso, las revisiones que destraban a otros: 103 (1395, de Piso) y luego 101 (1389, de Piso), cuando Piso mande el sha.
+- **Ayudantes en marcha, con su carpeta en el scratchpad y su borrador de PR:**
+  - PR 300: `wt-enlace`, corrigiendo lo de Material con la 1394. Al terminar: mandar el sha a Material (comprueba solo eso) y, con las rápidas en verde, avisar al Project Manager.
+  - Selector con el 92 y la demo: `wt-selector`, `qx-selector-medico`, comprobaciones finales; `pr-selector.md`. Revisarlo, abrir el PR (decir lo de la demo) y pasarlo a Material.
+  - 86, PR A: `wt-mis-solicitudes`, `qx-mis-solicitudes` sobre el selector; `pr-mis-solicitudes.md`. Después el PR B, `qx-actualizar-estudios` (1488 provisional).
+  - 96: `wt-diagnostico`, `qx-diagnostico` sobre el selector (1487 provisional); `pr-diagnostico.md`.
+  - Alergias: `wt-alergias`, `qx-alergias`; `pr-alergias.md`; lo revisa Piso.
+  - Egreso: `wt-egreso`, `qx-egreso-programado` (1485 provisional); `pr-egreso.md`; unión local con `material-egreso-programado` (c8be2d7a). Su PR va después del de Material, con número del Project Manager.
+- **En pausa:** Ajustes (`wt-ajustes`, 57b5068ae; le tocan además lo visto del material usado en el cierre y el vale «No se imprimió»), Mover (`wt-mover`, un cambio sin guardar) y Colegiada.
+- **Trampas:** no correr e2e y build a la vez con varios ayudantes. Tras un reinicio: `dockerd`, `pg_ctlcluster 16 main start` y `docker start` de los contenedores `qx-…`. Hay un recordatorio para revisar el PR 300 a las 22:26 UTC.
