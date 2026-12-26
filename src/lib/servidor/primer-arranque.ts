@@ -31,6 +31,7 @@ const NO_DISPONIBLE = "La instalación no está disponible.";
 const NO_SE_PUDO = "No se pudo instalar. Revisa el código y los datos, y vuelve a intentarlo.";
 /** Falló el sistema. Todo rechazo de los datos dice NO_SE_PUDO (no dice si ese correo ya tiene cuenta). */
 const NO_SE_TERMINO = "No se pudo instalar. Vuelve a intentarlo.";
+const DEMASIADOS = "Demasiados intentos. Espera unos minutos.";
 
 export async function instalarPrimerArranque(
   _previo: EstadoPrimerArranque,
@@ -58,8 +59,7 @@ export async function instalarPrimerArranque(
       ),
     ),
   ]);
-  if (porIp === false || global === false)
-    return { error: "Demasiados intentos. Espera unos minutos." };
+  if (porIp === false || global === false) return { error: DEMASIADOS };
   if (porIp !== true || global !== true) return { error: TEXTO_SIN_COMPROBAR };
 
   if (await hayCuentaLigada().catch(() => true)) return { error: NO_DISPONIBLE };
@@ -78,7 +78,8 @@ export async function instalarPrimerArranque(
   const limpio = limpiarPrimerArranque(formulario);
 
   try {
-    if ((await crearPrimerArranque(limpio)) === "rechazado") return { error: NO_SE_PUDO };
+    const r = await crearPrimerArranque(limpio);
+    if (r !== "ok") return { error: r === "saturado" ? DEMASIADOS : NO_SE_PUDO };
   } catch {
     return { error: NO_SE_TERMINO };
   }

@@ -65,17 +65,18 @@ create function pg_temp.siguen(s text default 'b1') returns text language sql se
   select string_agg((select nombre from app.guardia_del_dia(pg_temp.id(s), app.dia_de_guardia(now()) + n)), '' order by n)
     from generate_series(1, 6) n $$;
 grant execute on function pg_temp.siguen(text) to public;
-create function pg_temp.activa(g text, activa boolean, clave text default null, antes uuid[] default null, s text default 'b1')
-returns uuid[] language sql as $$
-  select array(select jsonb_array_elements_text(app.fn_guardia_activa(pg_temp.g(g, s), activa,
-    jsonb_build_object('activa', not activa), pg_temp.id(clave), antes) -> 'antes'))::uuid[] $$;
-grant execute on function pg_temp.activa(text, boolean, text, uuid[], text) to public;
+-- Desactiva o reactiva; con a_su_lugar es «Deshacer». Contesta si cambió algo.
+create function pg_temp.activa(g text, activa boolean, a_su_lugar boolean default false, clave text default null, s text default 'b1')
+returns boolean language sql as $$
+  select (app.fn_guardia_activa(pg_temp.g(g, s), activa, jsonb_build_object('activa', not activa), pg_temp.id(clave), a_su_lugar)
+          ->> 'cambio')::boolean $$;
+grant execute on function pg_temp.activa(text, boolean, boolean, text, text) to public;
 
 -- Lo mismo con el interruptor apagado (b2, Vera) y encendido (b1, Ana).
 select app.proteger_guardados(pg_temp.id('b1'), 'acceso', true);
 set local role authenticated;
 do $$
-declare v uuid[]; v_dias text; s text; q text;
+declare v_dias text; s text; q text;
 begin
   foreach s in array '{b2,b1}'::text[] loop
     if s = 'b2' then perform pg_temp.vera(); else perform pg_temp.ana(); end if;
@@ -84,77 +85,112 @@ begin
     assert v_dias = 'BCDABC', v_dias;
     -- Cada una sale y vuelve a su lugar, también la de hoy; los días quedan como estaban.
     foreach q in array '{A,B,C,D}'::text[] loop
-      v := pg_temp.activa(q, false, null, null, s);
+      assert pg_temp.activa(q, false, false, null, s);
       assert pg_temp.rotacion(s) = replace('ABCD', q, '') and position(q in pg_temp.siguen(s)) = 0;
-      perform pg_temp.activa(q, true, null, v, s);
+      assert pg_temp.activa(q, true, true, null, s);
       assert pg_temp.rotacion(s) = 'ABCD' and pg_temp.siguen(s) = v_dias, format('%s: %s %s', q, pg_temp.rotacion(s), pg_temp.siguen(s));
     end loop;
-    -- «Reactivar» no trae el lugar: entra al final.
-    perform pg_temp.activa('B', false, null, null, s);
-    perform pg_temp.activa('B', true, null, null, s);
+    -- «Reactivar» no pide el lugar: entra al final.
+    perform pg_temp.activa('B', false, false, null, s);
+    perform pg_temp.activa('B', true, false, null, s);
     assert pg_temp.rotacion(s) = 'ACDB', pg_temp.rotacion(s);
     perform app.fn_ordenar_rotacion(pg_temp.l('ABCD', s));
   end loop;
 end $$;
 
--- Encendido, con otra persona de por medio: lo suyo se queda.
+-- Dos personas desactivan distintas guardias y deshacen en cualquier orden; también la misma.
 do $$
-declare v uuid[]; v2 uuid[];
+declare v text; q text;
 begin
-  -- Beto también quitó la que iba antes: queda detrás de la anterior.
+  foreach v in array '{BC,CB,CD,DC,DA,AD,BD,AC}'::text[] loop
+    foreach q in array array[v, reverse(v)] loop
+      perform pg_temp.beto();
+      perform pg_temp.activa(left(v, 1), false);
+      perform pg_temp.ana();
+      perform pg_temp.activa(right(v, 1), false);
+      perform pg_temp.activa(left(q, 1), true, true);
+      perform pg_temp.beto();
+      perform pg_temp.activa(right(q, 1), true, true);
+      assert pg_temp.rotacion() = 'ABCD', format('salen %s, vuelven %s: %s', v, q, pg_temp.rotacion());
+    end loop;
+  end loop;
+  -- La misma: la segunda no cambia nada, y deshacer una u otra vez la deja en su lugar.
+  assert pg_temp.activa('B', false);
   perform pg_temp.ana();
-  v := pg_temp.activa('C', false);
+  assert not pg_temp.activa('B', false);
+  assert pg_temp.activa('B', true, true);
   perform pg_temp.beto();
-  v2 := pg_temp.activa('B', false);
-  perform pg_temp.ana();
-  perform pg_temp.activa('C', true, null, v);
-  assert pg_temp.rotacion() = 'ACD', pg_temp.rotacion();
-  perform pg_temp.beto();
-  perform pg_temp.activa('B', true, null, v2);
+  assert not pg_temp.activa('B', true, true);
   assert pg_temp.rotacion() = 'ABCD', pg_temp.rotacion();
+end $$;
 
-  -- Beto movió el orden y agregó otra: la guardia vuelve detrás de la que iba antes que ella, y lo de Beto sigue.
+-- Con más guardias y muchas salidas y regresos revueltos, nunca se voltea nada.
+do $$
+declare q text; v_fuera text := '';
+begin
+  perform pg_temp.vera();
+  perform app.fn_guardia_crear('E'), app.fn_guardia_crear('F');
+  perform setseed(0.1350);
+  for i in 1..300 loop
+    q := substr('ABCDEF', 1 + floor(random() * 6)::integer, 1);
+    if position(q in v_fuera) > 0 then
+      assert pg_temp.activa(q, true, true, null, 'b2');
+      v_fuera := replace(v_fuera, q, '');
+    elsif length(v_fuera) < 5 then
+      assert pg_temp.activa(q, false, false, null, 'b2');
+      v_fuera := v_fuera || q;
+    end if;
+    assert pg_temp.rotacion('b2') = translate('ABCDEF', v_fuera, ''), format('paso %s, sin %s: %s', i, v_fuera, pg_temp.rotacion('b2'));
+  end loop;
+end $$;
+
+-- Si otra persona movió la rotación, lo suyo se queda.
+do $$
+begin
   perform pg_temp.ana();
-  v := pg_temp.activa('B', false, 'c1');
+  perform pg_temp.activa('B', false, false, 'c1');
   perform pg_temp.beto();
   perform app.fn_guardia_crear('E');
   perform app.fn_ordenar_rotacion(pg_temp.l('ADCE'));
   perform pg_temp.ana();
-  perform pg_temp.activa('B', true, 'c2', v);
+  perform pg_temp.activa('B', true, true, 'c2');
   assert pg_temp.rotacion() = 'ABDCE', pg_temp.rotacion();
   -- Repetir con la misma clave contesta lo mismo y no la vuelve a mover.
-  assert pg_temp.activa('B', false, 'c1') = v and pg_temp.rotacion() = 'ABDCE';
+  assert pg_temp.activa('B', false, false, 'c1') and pg_temp.rotacion() = 'ABDCE';
   perform app.fn_ordenar_rotacion(pg_temp.l('ADBCE'));
-  perform pg_temp.activa('B', true, 'c2', v);
-  assert pg_temp.rotacion() = 'ADBCE', pg_temp.rotacion();
+  assert pg_temp.activa('B', true, true, 'c2') and pg_temp.rotacion() = 'ADBCE', pg_temp.rotacion();
 
   -- Si otra persona ya la reactivó, se queda donde está.
-  v := pg_temp.activa('B', false);
+  perform pg_temp.activa('B', false);
   perform pg_temp.beto();
   perform pg_temp.activa('B', true);
   perform pg_temp.ana();
-  perform pg_temp.activa('B', true, null, v);
+  assert not pg_temp.activa('B', true, true);
   assert pg_temp.rotacion() = 'ADCEB', pg_temp.rotacion();
 end $$;
 reset role;
 
--- La lista que llega solo dice el lugar: no mete guardias de otro hospital ni las que ya salieron.
-create temp table de_b as select pg_temp.l('ABCD', 'b2') o, pg_temp.g('A', 'b2') g;
+-- Lo desactivado antes de 1350 no trae lugar: vuelve al final. Y una guardia de otro hospital no se toca.
+create temp table de_b as select pg_temp.g('A', 'b2') g;
 insert into antes values (pg_temp.huella_b());
 grant select on de_b to public;
 set local role authenticated;
-do $$
-declare v uuid[];
-begin
+do $$ begin
   perform pg_temp.ana();
   perform pg_temp.activa('D', false);
-  v := pg_temp.activa('E', false);
-  assert v = array_remove(v, pg_temp.g('D')), 'lo que contesta es la rotación de ese momento';
-  perform pg_temp.activa('E', true, null, (select o from de_b) || pg_temp.g('D') || pg_temp.g('E'));
-  assert pg_temp.rotacion() = 'ACBE', pg_temp.rotacion();
+end $$;
+reset role;
+update public.guardias set salio_de = null where id = pg_temp.g('D');
+set local role authenticated;
+do $$
+begin
+  perform pg_temp.activa('D', true, true);
+  assert pg_temp.rotacion() = 'ACEBD', pg_temp.rotacion();
   assert pg_temp.intento($q$select app.fn_guardia_activa((select g from de_b), false, '{"activa": true}')$q$) = 'P0002';
-  assert pg_temp.intento($q$select app.fn_guardia_activa((select g from de_b), true, '{"activa": false}', null, (select o from de_b))$q$) = 'P0002';
+  assert pg_temp.intento($q$select app.fn_guardia_activa((select g from de_b), true, '{"activa": false}', null, true)$q$) = 'P0002';
   assert pg_temp.intento($q$select app.orden_con_su_lugar('{}', gen_random_uuid(), '{}')$q$) = '42501';
+  assert pg_temp.intento($q$select app.orden_con_las_de_fuera(gen_random_uuid(), '{}')$q$) = '42501';
+  assert pg_temp.intento($q$update public.guardias set salio_de = null$q$) = '42501';
   perform pg_temp.como(null);
   assert pg_temp.intento($q$select app.fn_guardia_activa((select g from de_b), true)$q$) = '42501';
 end $$;

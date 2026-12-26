@@ -253,11 +253,11 @@ export async function ponerGuardiaActiva(
   id: string,
   activa: boolean,
   lo: ConLoVisto<{ activa: boolean }>,
-  antes?: string[],
-): Promise<ResultadoConChoque<{ antes: string[] }>> {
+  aSuLugar?: boolean,
+): Promise<ResultadoConChoque<{ cambio: boolean }>> {
   const s = await jefe();
   if ("ok" in s) return s;
-  return entregar(await casos.activarGuardia(s, id, activa, lo, antes));
+  return entregar(await casos.activarGuardia(s, id, activa, lo, aSuLugar));
 }
 
 export async function fijarRotacion(

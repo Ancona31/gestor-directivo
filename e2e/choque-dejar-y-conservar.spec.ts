@@ -351,7 +351,11 @@ test.describe("guardias", () => {
               from public.guardias where ${servicio(j)} group by 1, 2`);
       await page.getByRole("button", { name: "4 guardias (A–D)" }).click();
       await expect(contenido(page)).toContainText("X → Y");
+      // Detrás, la pantalla pasa de vacía a la lista: la tarjeta es la misma, no una nueva.
+      const laPrimera = await contenido(page).elementHandle();
       await encimaYConFoco(page);
+      await expect(page.getByText("1. Guardia X", { exact: true })).toBeVisible();
+      expect(await laPrimera!.evaluate((dl) => dl.isConnected)).toBe(true);
       await tarjeta(page).getByRole("button", { name: salida, exact: true }).click();
       await expect(contenido(page)).toHaveCount(0);
       await expect(page.getByText("1. Guardia X", { exact: true })).toBeVisible();

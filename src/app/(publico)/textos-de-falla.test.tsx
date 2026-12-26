@@ -74,6 +74,9 @@ describe("/sin-acceso", () => {
     expect(t).toContain(TEXTO_SIN_COMPROBAR);
     expect(t).not.toContain(PIDE);
   });
+  it("si el enlace pudo quedar usado, no lo da por bueno ni por perdido", async () => {
+    expect(await texto(SinAcceso(con("sin_saber")))).toContain("No sabemos si se terminó");
+  });
   it.each([undefined, "", "otro", "<b>hola</b>", "sin_leer2", ["sin_leer", "x"]])(
     "motivo %j: la página de siempre, sin repetir lo que venga",
     async (motivo) => {

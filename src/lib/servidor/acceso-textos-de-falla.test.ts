@@ -165,7 +165,7 @@ describe("entrar con correo y contraseña", () => {
     expect(c.signOut).not.toHaveBeenCalled();
     return r;
   };
-  it.each([undefined, 0, 408, 500, 503])("sin respuesta (%s): lo dice", async (status) => {
+  it.each([undefined, 0, 401, 408, 500, 503])("sin respuesta (%s): lo dice", async (status) => {
     expect(await entrar({ message: "x", status })).toEqual({
       error: TEXTO_SIN_COMPROBAR,
       correo: "a@ejemplo.test",
@@ -286,6 +286,29 @@ describe("abrir un enlace personal (/e/…)", () => {
       expect(r.headers.get("set-cookie")).toBeNull();
     }
     expect(admin.deleteUser).toHaveBeenCalledTimes(1);
+  });
+  const nueva = { id: ID, ambito: "personal", nombre_fijo: true, compartida: false };
+  it("se perdió la respuesta: si el enlace quedó usado, entra; si no se sabe, no invita a repetir sin más", async () => {
+    const claims = { sub: ID, session_id: ID, is_anonymous: true };
+    base({ canjear_enlace: RED }, admin);
+    navegador({ sesion: da(nueva) }, anonima, claims);
+    expect(motivoDe(await abrir())).not.toContain("/sin-acceso");
+    navegador({ sesion: RED }, anonima, claims);
+    expect(motivoDe(await abrir())).toBe("/sin-acceso?motivo=sin_saber");
+    // La que contesta es otra (la de antes): este enlace no se usó.
+    navegador({ sesion: da({ ...nueva, id: "otra" }) }, anonima, claims);
+    expect(motivoDe(await abrir())).toBe(FALLA);
+  });
+  it("si no se puede cerrar la sesión anterior, entra: el enlace ya se usó", async () => {
+    const antes = { ...nueva, id: "00000000-0000-4000-8000-0000000000aa" };
+    navegador({ sesion: da(antes) }, anonima, {
+      sub: antes.id,
+      session_id: antes.id,
+      is_anonymous: true,
+    });
+    const b = base({ canjear_enlace: da(nueva), revocar_sesion: RED }, admin);
+    expect(motivoDe(await abrir())).not.toContain("/sin-acceso");
+    expect(b.hechas().filter((n) => n === "revocar_sesion")).toHaveLength(2);
   });
   it("de verdad no sirve, o demasiados intentos: la página de siempre", async () => {
     navegador({}, anonima);
@@ -428,6 +451,19 @@ describe("recuperar el acceso del jefe", () => {
     ).error;
   };
   const cambio = vi.fn(async () => ({ data: {}, error: { message: "x", status: 503 } }));
+  it("se pierde la respuesta: solo invita a repetir si el código todavía sirve", async () => {
+    const tras = (despues: Respuesta) =>
+      recuperar(
+        {
+          recuperacion_disponible: (n) => (n === 1 ? da(true) : despues),
+          recuperar_jefe: RED,
+        },
+        cambio,
+      );
+    expect(await tras(da(true))).toBe(TEXTO_SIN_COMPROBAR);
+    expect(await tras(da(false))).toBe("No se pudo terminar y el código ya se usó. Pide otro.");
+    expect(await tras(RED)).toBe("No sabemos si se terminó. Si el código ya no sirve, pide otro.");
+  });
   it("la base no contesta / rechaza (código o correo: el mismo texto)", async () => {
     expect(await recuperar({ recuperar_jefe: RED }, cambio)).toBe(TEXTO_SIN_COMPROBAR);
     expect(await recuperar({ recuperar_jefe: PROHIBIDO }, cambio)).toBe(
@@ -477,8 +513,11 @@ describe("primer arranque", () => {
   const REVISA = "No se pudo instalar. Revisa el código y los datos, y vuelve a intentarlo.";
   it("si el servicio de cuentas falló, no culpa a los datos", async () => {
     const texto = "No se pudo instalar. Vuelve a intentarlo.";
-    expect(await instalar(CODIGO, { message: "x", status: 503 })).toBe(texto);
-    expect(await instalar(CODIGO, { message: "x", status: 0 })).toBe(texto);
+    for (const status of [0, 401, 403, 503])
+      expect(await instalar(CODIGO, { message: "x", status })).toBe(texto);
+    expect(await instalar(CODIGO, { message: "x", status: 429 })).toBe(
+      "Demasiados intentos. Espera unos minutos.",
+    );
   });
   it("si rechazó los datos: revisarlos, sin decir si el correo ya existe", async () => {
     for (const code of ["email_exists", "weak_password", "validation_failed"])

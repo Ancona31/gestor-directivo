@@ -53,6 +53,7 @@ import {
   type EquipoPropio,
   type RespuestaCodigo,
 } from "@/lib/servidor/entrada";
+import { definirPin } from "@/lib/servidor/acceso-personal";
 import {
   entrarConHuella,
   opcionesEntradaConHuella,
@@ -153,7 +154,8 @@ type Vista =
   | { v: "usado" }
   | { v: "olvide"; persona: Persona | null }
   | { v: "olvide_nombre" }
-  | { v: "hola"; persona: Persona; codigo: string }
+  /** `adentro`: el código ya se usó y entró, pero su PIN nuevo no se guardó; falta solo eso. */
+  | { v: "hola"; persona: Persona; codigo: string; adentro?: Adentro }
   | { v: "pin_cambiado"; adentro: Adentro };
 
 function vistaInicial(inicial: VistaInicial): Vista {
@@ -846,7 +848,9 @@ export function Entrada({
     }
 
     case "hola": {
-      const { persona, codigo: escrito } = vista;
+      const { persona, codigo: escrito, adentro } = vista;
+      const listo = (a: Adentro) =>
+        ir(a.recordado ? { v: "pin_cambiado", adentro: a } : { v: "tope", adentro: a });
       contenido = (
         <>
           <EncabezadoPersona
@@ -856,6 +860,12 @@ export function Entrada({
           />
           <FlujoCrearPin
             alGuardar={async (nuevo) => {
+              if (adentro) {
+                const otra = await definirPin(nuevo).catch(noHuboRespuesta);
+                if (!otra.ok) return otra.error;
+                listo(adentro);
+                return null;
+              }
               const r = await entrarConCodigoEscrito(persona.ref, escrito, nuevo).catch(
                 noHuboRespuesta,
               );
@@ -870,11 +880,10 @@ export function Entrada({
                 return null;
               }
               if (!r.pinGuardado) {
-                irALaApp();
-                return null;
+                ir({ v: "hola", persona, codigo: escrito, adentro: r });
+                return "Tu PIN nuevo no se guardó. Escríbelo otra vez.";
               }
-              if (!r.recordado) ir({ v: "tope", adentro: r });
-              else ir({ v: "pin_cambiado", adentro: r });
+              listo(r);
               return null;
             }}
           />

@@ -82,7 +82,9 @@ export async function entrarComoJefe(
     password: contrasena,
   });
   if (error) {
-    if (cuentasSinRespuesta(error)) return { error: TEXTO_SIN_COMPROBAR, correo };
+    // 401: el servicio de cuentas no nos atendió a nosotros; sus datos ni se miraron.
+    if (cuentasSinRespuesta(error) || error.status === 401)
+      return { error: TEXTO_SIN_COMPROBAR, correo };
     return { error: error.status === 429 ? DEMASIADOS : ERROR_GENERICO, correo };
   }
 

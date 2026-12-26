@@ -120,9 +120,12 @@ export function useChoqueDeCambios({
     escribir,
     tuyo: conflicto ? escribir(dato, conflicto.tuyo) : "",
   };
+  // Con llave: al chocar llegan los datos nuevos y la pantalla puede cambiar de vista (Guardias, de vacía a la
+  // lista). Sin ella, la tarjeta se crearía otra vez: repetiría su entrada y perdería el foco del teclado.
   const tarjeta: ReactNode =
     conflicto?.modo === "elegir" ? (
       <ChoqueDeGuardado
+        key="choque"
         {...comun}
         modo="elegir"
         titulo={conflicto.titulo}
@@ -138,6 +141,7 @@ export function useChoqueDeCambios({
       />
     ) : conflicto ? (
       <ChoqueDeGuardado
+        key="choque"
         {...comun}
         modo="deshacer"
         alCerrar={() => {

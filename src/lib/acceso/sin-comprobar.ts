@@ -38,6 +38,8 @@ export async function comprobar<T>(lectura: Promise<T>): Promise<T | typeof SIN_
  * redirección: solo elige un aviso fijo, que no dice si lo que se abrió existe.
  */
 export const SIN_LEER = "sin_leer";
+/** Otro `?motivo=`: el enlace pudo quedar usado, pero no llegó la respuesta. */
+export const SIN_SABER = "sin_saber";
 export const TEXTO_INSTALACION_SIN_LEER = "No pudimos revisar tu enlace. Vuelve a intentarlo.";
 export const TEXTO_REGISTRO_SIN_LEER = "No pudimos revisar este enlace. Vuelve a intentarlo.";
 export const TEXTO_HOSPITAL_SIN_LEER = "No pudimos leer tu hospital. Vuelve a intentarlo.";

@@ -355,12 +355,15 @@ export function Guardias({
           mensaje: activa
             ? `La guardia ${g?.nombre} vuelve a la rotación desde mañana.`
             : `La guardia ${g?.nombre} sale de la rotación desde mañana. Sus residentes la conservan hasta que los cambies.`,
-          deshacer: deshacer(
-            (clave) =>
-              // Al deshacer «Desactivar» vuelve a su lugar; «Reactivar» la pone al final.
-              ponerGuardiaActiva(id, !activa, { visto: congelar({ activa }), clave }, r.antes),
-            activa,
-          ),
+          // Si otra persona ya la había dejado así, no hay nada propio que deshacer.
+          deshacer: r.cambio
+            ? deshacer(
+                (clave) =>
+                  // Al deshacer «Desactivar» vuelve a su lugar; «Reactivar» la pone al final.
+                  ponerGuardiaActiva(id, !activa, { visto: congelar({ activa }), clave }, !activa),
+                activa,
+              )
+            : undefined,
         }),
       }),
     );

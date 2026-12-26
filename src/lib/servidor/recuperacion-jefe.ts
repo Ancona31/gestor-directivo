@@ -34,6 +34,7 @@ export interface EstadoRecuperacionJefe {
 const NO_DISPONIBLE = "La recuperación no está disponible.";
 const NO_SE_PUDO = "No se pudo recuperar el acceso. Revisa el código y los datos.";
 const CODIGO_GASTADO = "No se pudo terminar y el código ya se usó. Pide otro.";
+const NO_SE_SABE = "No sabemos si se terminó. Si el código ya no sirve, pide otro.";
 
 export async function recuperarAccesoJefe(
   _previo: EstadoRecuperacionJefe,
@@ -76,7 +77,12 @@ export async function recuperarAccesoJefe(
   if (contrasena !== texto("otra_vez")) return { error: "Las dos contraseñas no coinciden." };
 
   const recuperado = await comprobar(recuperarJefe(huella, correo, contrasena));
-  if (recuperado === SIN_COMPROBAR) return { error: TEXTO_SIN_COMPROBAR };
+  if (recuperado === SIN_COMPROBAR) {
+    // Pudo gastarse el código aunque no llegara la respuesta: solo se invita a repetir si todavía sirve.
+    const sirve = await leer(recuperacionDisponible(huella));
+    if (sirve === true) return { error: TEXTO_SIN_COMPROBAR };
+    return { error: sirve === false ? CODIGO_GASTADO : NO_SE_SABE };
+  }
   if (recuperado !== "ok")
     return { error: recuperado === "codigo_gastado" ? CODIGO_GASTADO : NO_SE_PUDO };
 

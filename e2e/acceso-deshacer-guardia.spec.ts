@@ -69,7 +69,7 @@ async function preparar() {
     expect(r.error).toBeNull();
     await expect.poll(enLaBase).toBe(nombre);
   };
-  return { j, residenteId, enLaBase, anaPone };
+  return { j, residenteId, enLaBase, anaPone, ana };
 }
 
 type Escenario = Awaited<ReturnType<typeof preparar>>;
@@ -156,7 +156,7 @@ for (const [equipo, viewport] of [
     test("«Deshacer» una guardia desactivada la regresa a su lugar; «Reactivar», al final", async ({
       page,
     }) => {
-      const { j } = await preparar();
+      const { j, ana } = await preparar();
       const orden = () =>
         psql(`select string_agg(g.nombre, '' order by o.i)
                 from unnest(app.orden_vigente('${j.servicioId}')) with ordinality o(id, i)
@@ -180,6 +180,27 @@ for (const [equipo, viewport] of [
       await quedo(/^(AC|CA)$/);
       await page.getByRole("button", { name: "Deshacer" }).click();
       await expect(page.getByText("Se deshizo el cambio.")).toBeVisible();
+      await quedo(/^(ABC|BCA|CAB)$/);
+
+      // Ana desactiva otra mientras tanto; cada quien deshace la suya y nada se voltea.
+      const anaCambia = async (nombre: string, activa: boolean) => {
+        const guardia = psql(
+          `select id from public.guardias where servicio_id = '${j.servicioId}' and nombre = '${nombre}'`,
+        );
+        const r = await ana.schema("app").rpc("fn_guardia_activa", {
+          p_guardia: guardia,
+          p_activa: activa,
+          p_visto: { activa: !activa },
+          p_a_su_lugar: activa,
+        });
+        expect(r.error).toBeNull();
+      };
+      await elegir("Desactivar");
+      await quedo(/^(AC|CA)$/);
+      await anaCambia("C", false);
+      await page.getByRole("button", { name: "Deshacer" }).click();
+      await quedo(/^(AB|BA)$/);
+      await anaCambia("C", true);
       await quedo(/^(ABC|BCA|CAB)$/);
 
       await elegir("Desactivar");

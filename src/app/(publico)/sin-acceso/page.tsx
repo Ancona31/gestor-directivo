@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { EstadoVacio, MarcaAutoria } from "@/componentes/ui";
 import { DEMASIADAS_ENTRADAS } from "@/lib/acceso/configuracion-acceso";
-import { SIN_LEER, TEXTO_SIN_COMPROBAR } from "@/lib/acceso/sin-comprobar";
+import { SIN_LEER, SIN_SABER, TEXTO_SIN_COMPROBAR } from "@/lib/acceso/sin-comprobar";
 
 export const metadata: Metadata = {
   title: "Pide el enlace",
@@ -11,10 +11,10 @@ export const metadata: Metadata = {
 
 /**
  * Página única para "sin sesión", "sesión revocada", "enlace no válido" y "demasiados
- * intentos": no revela cuál de ellos fue. Dos excepciones, que no dependen de la persona ni
+ * intentos": no revela cuál de ellos fue. Tres excepciones, que no dependen de la persona ni
  * del enlace: `?motivo=limite` (Supabase rechazó la sesión por su límite de inicios anónimos: que
- * espere) y `?motivo=sin_leer` (el sistema falló y no se pudo comprobar nada: no dice si el enlace
- * existe). Cualquier otro motivo se ignora.
+ * espere), `?motivo=sin_leer` (el sistema falló y no se pudo comprobar nada: no dice si el enlace
+ * existe) y `?motivo=sin_saber` (se perdió la respuesta al abrirlo: pudo quedar usado). Cualquier otro motivo se ignora.
  * El motivo se lee dentro de un Suspense: el resto de la página sigue siendo estático.
  */
 export default function SinAcceso({ searchParams }: PageProps<"/sin-acceso">) {
@@ -42,6 +42,14 @@ async function AvisoSegunMotivo({
         icono="atencion"
         titulo={TEXTO_SIN_COMPROBAR}
         descripcion="Abre otra vez tu enlace."
+      />
+    );
+  if (motivo === SIN_SABER)
+    return (
+      <EstadoVacio
+        icono="atencion"
+        titulo="No sabemos si se terminó"
+        descripcion="Abre otra vez tu enlace; si ya no sirve, pide uno nuevo a tu jefe de servicio."
       />
     );
   return <Aviso limite={motivo === "limite"} />;
