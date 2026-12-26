@@ -4,6 +4,7 @@ La más nueva arriba. Solo escribe el PM. Si una cambia, no se borra: se marca �
 
 | Fecha | Decisión | A qué afecta |
 |---|---|---|
+| 26-dic-2026 | «si un paciente programado se egresa por alguna cuestión, que se quite la cirugía, pues, o sea, que se cancele la cirugía»: todo egreso, de cualquier tipo, cancela la cirugía programada, sin preguntar si se opera como externo. Falta decidir cómo se protege un egreso hecho por accidente | Piso, Quirófano y Material |
 | 26-dic-2026 | «ahora yo tengo que estarte recordando cuando hacer cada cosa» y «no tienes porque revisar cada 30 minutos»: ninguna sesión se queda parada, y el PM no programa revisiones; las sesiones avisan al terminar | PM y todas las sesiones |
 | 26-dic-2026 | «esto esta pensado para que cada sesion continue el trabajo hasta que terminemos la app para no estar creando sesiones nuevas a cada rato», «cada sesion debe preparar su relevo y hacerse auto limpieza»: una sola sesión por módulo. Al llenarse guarda su relevo, se resume y sigue; no se abre otra. Cambia los relevos por sesión nueva que proponía el PM | Todas las sesiones |
 | 26-dic-2026 | «Abrir Piso nueva» (cambiada el mismo día por la de arriba y por «Archivar Piso nueva»: sigue la de siempre): relevo de Piso. La anterior termina los PR 240, 241 y 242 y no toma nada más; archivarla necesita su sí | Piso |
