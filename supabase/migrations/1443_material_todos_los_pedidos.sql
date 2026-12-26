@@ -5,13 +5,16 @@
 -- con dos elegidos después de salir, o al suspender la cirugía con uno aparte.
 --
 --  1. app.pedido_material trae `otros`: todos los demás pedidos vivos del paciente, con sus opciones y sus piezas. No se
---     junta, cancela ni cambia ninguno. Cuál va de principal no cambia: el último que se pidió.
---  2. A la cirugía que se suspendió y se vuelve a programar le toca el que ya la esperaba, no el que se agregó para otra.
+--     junta, cancela ni cambia ninguno.
+--  2. Si esperan varios, el de la siguiente cirugía es el PRIMERO que se pidió (Project Manager, 26-dic; antes, el último),
+--     en la ficha, al programar, en una urgencia y al cerrar la nota. A la misma hora, siempre el mismo (por id).
 --  3. solicitudes_material.elegida_en_cirugia: se eligió o se cambió DESDE esa cirugía. Es de ella: no pasa a la siguiente
 --     al cerrar, aunque se haya elegido después de salir.
 --  4. Desde una cirugía con hora de quirófano ya pasada no se resuelve el pendiente que se agregó después de esa hora:
 --     es de la siguiente (la misma regla del caso b de la 1318). Sin hora de quirófano (una urgencia) no se sabe de cuál
 --     es: se resuelve como siempre y, si al cerrar resulta que se agregó después de salir, regresa (como en la 1442).
+--  5. Lo que la jefatura marcó a mano se conserva también cuando la siguiente cirugía ya tiene día (Project Manager, 26-dic):
+--     solicitud_material_pedidos.mano_sigue. El proveedor contesta otra vez. Los cambios de día de después borran la marca, como siempre.
 --
 -- Internas nuevas: app.material_esperan y app.material_otros. Varias unidades: todo se busca con el servicio de la fila
 -- que se procesa, que sale de la sesión. Los candados de la 1318 (app.material_tomar_paciente) no cambian.
@@ -24,6 +27,9 @@ create index solicitudes_material_elegida_en on public.solicitudes_material (ser
   where elegida_en_cirugia is not null;
 comment on column public.solicitudes_material.elegida_en_cirugia is
   'La cirugía desde la que se eligió o se cambió: el pedido es de ella (1443).';
+alter table public.solicitud_material_pedidos add column mano_sigue boolean not null default false;
+comment on column public.solicitud_material_pedidos.mano_sigue is
+  'Pasó de una cirugía hecha a la siguiente con lo marcado a mano: el primer día que tenga no lo borra (1443).';
 
 -- ── 1. Los que esperan a la siguiente cirugía ───────────────────────────────────────────────────
 -- Todos. No cuenta el que era para una ya hecha: se pidió antes de que saliera de quirófano y ella no tenía otro (1318).
@@ -42,7 +48,7 @@ revoke all on function app.material_esperan(public.estancias) from public, anon,
 
 create or replace function app.material_espera(e public.estancias) returns public.solicitudes_material
 language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
-  select x.* from app.material_esperan(e) x order by x.creado_en desc, x.id limit 1
+  select x.* from app.material_esperan(e) x order by x.creado_en, x.id limit 1
 $$;
 
 -- b) de la 1318. Lo elegido desde esta cirugía es suyo a cualquier hora, aunque todavía no esté ligado (urgencia en cola).
@@ -63,8 +69,7 @@ language sql stable security definer set search_path = pg_catalog, public, pg_te
     from (select app.material_ya_le_tocaba(c) as en) i
 $$;
 
--- El que espera a esta cirugía por hacer: el que se eligió desde ella; en el caso b, el de antes de su hora; si se
--- suspendió, el primero (lo que se agregó después era para otra); si no, el último.
+-- El que espera a esta cirugía por hacer: el que se eligió desde ella; si no, el primero (en el caso b, de antes de su hora).
 create or replace function app.material_espera_a(c public.cirugias, e public.estancias) returns public.solicitudes_material
 language plpgsql stable security definer set search_path = pg_catalog, public, pg_temp as $$
 declare
@@ -81,11 +86,7 @@ begin
     select * into m from public.solicitudes_material x
      where x.servicio_id = e.servicio_id and x.estancia_id = e.id and x.cirugia_id is null and x.anulada_en is null
        and x.creado_en <= app.material_ya_le_tocaba(c)
-     order by x.creado_en desc, x.id limit 1;
-    return m;
-  end if;
-  if c.veces_suspendida > 0 then
-    select * into m from app.material_esperan(e) x order by x.creado_en, x.id limit 1;
+     order by x.creado_en, x.id limit 1;
     return m;
   end if;
   return app.material_espera(e);
@@ -93,16 +94,36 @@ end $$;
 
 do $$
 declare
-  f regprocedure := 'app.material_destino(uuid, uuid, uuid, uuid)'::regprocedure;
-  def text := pg_get_functiondef(f);
-  viejo constant text := $v$         and x.creado_en > app.material_ya_le_tocaba(c)
-$v$;
+  x record;
+  def text;
 begin
-  if (length(def) - length(replace(def, viejo, ''))) / length(viejo) <> 1 then
-    raise exception 'app.material_destino cambió: revisa 1443';
-  end if;
-  execute replace(def, viejo, $v$         and x.creado_en > app.material_ya_le_tocaba(c) and x.elegida_en_cirugia is distinct from c.id  -- 1443
-$v$);
+  for x in select * from (values
+    ('app.material_destino(uuid, uuid, uuid, uuid)',
+     $v$         and x.creado_en > app.material_ya_le_tocaba(c)
+       order by x.creado_en desc, x.id limit 1;$v$,
+     $v$         and x.creado_en > app.material_ya_le_tocaba(c) and x.elegida_en_cirugia is distinct from c.id  -- 1443
+       order by x.creado_en, x.id limit 1;$v$),
+    ('app.material_destino(uuid, uuid, uuid, uuid)',
+     $v$         and x.creado_en <= app.material_salida(c)
+       order by x.creado_en desc, x.id limit 1;$v$,
+     $v$         and x.creado_en <= app.material_salida(c)
+       order by x.creado_en, x.id limit 1;$v$),
+    -- Las dos que ninguna pantalla usa, con la misma regla.
+    ('app.fn_marcar_material(uuid, uuid, public.estado_material)',
+     $v$      select * into m from public.solicitudes_material x
+       where x.servicio_id = v_servicio and x.estancia_id = e.id and x.anulada_en is null
+       order by x.creado_en desc, x.id limit 1;$v$,
+     $v$      m := app.material_espera(e);$v$),
+    ('app.fn_pedir_material_simple(uuid, text, uuid)',
+     $v$   order by (x.cirugia_id is not null) desc, x.creado_en desc, x.id$v$,
+     $v$   order by (x.cirugia_id is not null) desc, x.creado_en, x.id$v$)) t (funcion, viejo, nuevo)
+  loop
+    def := pg_get_functiondef(x.funcion::regprocedure);
+    if (length(def) - length(replace(def, x.viejo, ''))) / length(x.viejo) <> 1 then
+      raise exception '% cambió: revisa 1443', x.funcion;
+    end if;
+    execute replace(def, x.viejo, x.nuevo);
+  end loop;
 end $$;
 
 -- ── 2. Los demás pedidos vivos, a la vista ──────────────────────────────────────────────────────
@@ -219,6 +240,14 @@ begin
      $v$         and p.creado_en > v_salida and p.creado_en < x.creado_en
          and x.elegida_en_cirugia is distinct from c.id  -- 1443: el que se eligió desde ella no se mueve
          for update of x$v$],
+    [$v$      update public.solicitudes_material set cirugia_id = null where id = m.id;
+$v$, $v$      -- 1443: lo marcado a mano se queda también cuando la siguiente ya tenga día.
+      update public.solicitud_material_pedidos x set mano_sigue = true
+       where x.id = (app.material_pedido_de(m.id, m.servicio_id)).id and not x.mano_sigue
+         and exists (select from public.solicitud_material_opciones o
+                      where o.solicitud_id = m.id and o.servicio_id = m.servicio_id and o.anulada_en is null and o.mano is not null);
+      update public.solicitudes_material set cirugia_id = null where id = m.id;
+$v$],
     [$v$  if c.estado is distinct from 'realizada' or c.estancia_id is null
      or exists ($v$,
      $v$  -- 1443: el que se eligió desde esta cirugía y seguía sin ligar es suyo, a cualquier hora y aunque le quede otra.
@@ -244,6 +273,29 @@ $v$ || ligar || $v$    end if;
     raise exception 'app.material_al_operar cambió cómo liga: revisa 1443';
   end if;
   execute def;
+end $$;
+
+-- El primer día de la siguiente cirugía no borra lo marcado a mano; el proveedor sí contesta otra vez.
+do $$
+declare
+  f regprocedure := 'app.material_al_dia(uuid)'::regprocedure;
+  def text := pg_get_functiondef(f);
+  viejo constant text := $v$    perform app.material_reconfirmar(m.id, m.servicio_id);
+$v$;
+begin
+  if (length(def) - length(replace(def, viejo, ''))) / length(viejo) <> 1 then
+    raise exception 'app.material_al_dia cambió: revisa 1443';
+  end if;
+  execute replace(def, viejo, $v$    if p.mano_sigue and p.dia is null then  -- 1443
+      update public.solicitud_material_claves
+         set estado = 'pendiente', estado_anterior = estado, nota_anterior = nota, nota = null,
+             respondida_por = null, respondida_en = null
+       where solicitud_id = m.id and servicio_id = m.servicio_id and estado <> 'pendiente';
+    else
+      perform app.material_reconfirmar(m.id, m.servicio_id);
+    end if;
+    update public.solicitud_material_pedidos set mano_sigue = false where id = p.id and mano_sigue;
+$v$);
 end $$;
 
 -- Regresa también el que resolvió un pedido elegido desde esta cirugía, si se agregó después de que saliera: era de la
