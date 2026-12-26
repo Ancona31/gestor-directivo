@@ -71,20 +71,18 @@ Reparto confirmado por el Project Manager el 24-dic. `P` = `src/app/(personal)`,
 ## Qué usa de otros módulos y qué usan de él
 - **Usa:** la sesión y `app.contexto_acceso()` de Acceso. **Lo usan todos:** separación, en vivo, bitácora, errores y, cuando exista, la protección de guardados.
 
-## RELEVO 26-dic-2026, 17:05 UTC
+## RELEVO 26-dic-2026, 17:35 UTC
 - **Regla de Ángel (15:50):** para unir bastan `cambios`, `guardas`, `verificar` y, con SQL, `base-de-datos` en verde, más la revisión. e2e, `supabase` y `base-de-datos-horas` corren de noche: no esperarlas; las de navegador de lo tocado, en local.
-- **Orden del PM (16:40):** 284 (revisado, pasa) → revisar el 289 → 1367 → 267 → lo demás: 1366, 66 y 260. No pedir cuentas ni secretos. Una falla ajena se le avisa antes de corregirla.
+- **Orden del PM:** avisar del 291, 290, 288 y 250 juntos, en verde (espera: `esperar.sh` en la carpeta de trabajo) → 267 → 66 → 260. No pedir cuentas ni secretos. Una falla ajena se le avisa antes de corregirla.
 - **Unidos:** 259, 261, 262, 268, 269, 270, 272 a 279 y 286 (la prueba en rojo de `develop`; mi 285 se cerró por repetido).
-- **284, de Rendimiento:** pasa en e472c5f5; avisado al PM.
-- **289, de Acceso** (pedido 79, fd60bd5e, migraciones 1372 a 1375; copia en la carpeta `rev289`): leído completo y sin hallazgos que detengan. Falta el resultado de `bd:todo` (bitácora `rev289-bd.log` en la carpeta de trabajo) y mandar la REVISIÓN al PM y a Acceso. Menores: `scripts/humo.mjs:51` aún nombra la tarea vieja (`mantener_accesos()`, 0083), y `descartarCanje` no puede cerrar una sesión sin nombre fijo (enlace de piso): solo queda en el registro. No usa `useZona`.
+- **284:** unido; los PR ya solo corren lo rápido. **289, de Acceso:** pasó mi revisión (fd60bd5e); avisado.
 - **Bloqueo de la hora del hospital:** lo lleva Base, junto al disparador `zona_de_mexico` (1352); acordado con Acceso. Va con el 260.
-- **Regla por escribir en la sección «Repetir enseña el choque»:** con el rechazo `conflicto_version` (de `app.repetido_ya_no`) no hay choque, así que la pantalla suelta la clave ella misma con `soltarClave()`; si no, se rechaza en cada toque. Acceso revisó sus pantallas del 290 y pasan.
 - **290, migración 1367** (carpeta `p60`, f3b281da): la pieza común para guardados repetidos. Lo revisa Material; Acceso y Piso ya tienen su ejemplo. Avisar al PM con las rápidas en verde. Ningún módulo se enciende hasta que cada dueño una sus cambios.
 - **267** (carpeta `bdtodo`): no pasó la revisión de Rendimiento. Un ayudante lo corrige con esa receta (puerto 3660): dato viejo con «atrás» en pantallas sin en vivo (grave), y el orden de los guardados del pase. La de los 45 s, solo si es corta; si no, se anota. Conservar la mejora al tocar otro módulo. Al subirlo, pasar el commit a Rendimiento y al PM.
-- **288** (carpeta `zonaapp`): la zona en toda pantalla con sesión y el calendario con la hora del servidor. Al unirse, avisar a Piso, Acceso, Quirófano y Material que ya pueden usar `useZona`.
+- **288** (carpeta `zonaapp`): la zona en toda pantalla y el calendario con la hora del servidor. Pasa con Rendimiento. Al unirse, avisar a Piso, Acceso, Quirófano y Material que ya pueden usar `useZona`. En mi siguiente PR: si falta la zona, `useConsultaMedia.ts:35` usa la de Mérida sin avisar; cerrarlo antes de que el calendario salga en una pantalla real.
 - **250** (carpeta `plan`, 59985a46): completo con lo que decidió Ángel. Avisar en verde; se une.
 - **282** (carpeta `pasevivo`, 149985bc): en verde y avisado; falta la revisión de Piso.
-- **Migración 1366** (carpeta `lecturas`, rama local `base/lecturas-solo-el-nombre`, 397598c0): hecha y probada, sin subir. Como la 1367 se une antes, necesita un número mayor: pedido al PM. Traer `develop`, renombrar, subir. La revisa Quirófano: el PR solo con la regla y el detalle por mensaje.
+- **291, migración 1366** (carpeta `lecturas`): Acceso la revisó y pasa; falta el verde. Ojo con el orden: 1361 a 1363 ya están en `develop`; las 1359 y 1360 de Piso y la 1364 de Material siguen sin unir, y el PM ya lo sabe.
 - **66** (carpeta `sinred`, con un ayudante): sin red, salto de la hora del aparato y respuesta perdida en un equipo compartido.
 - **260** (`base/f2-candados`), después del 66: traer `develop` sin su migración 1485 (hoy es la 1340), agregar los datos de 262, 269, 257, 274 y Piso en `lib/dos_hospitales.sql` y en `valores` de la 1486, y ajustar los conteos de la 1487. Suma el bloqueo de la zona: solo se corrige sin pacientes ni cirugías. Las listas por nombre nunca van a GitHub.
 - **Protección de Acceso:** lista y apagada; se enciende cuando lo pida el PM.
