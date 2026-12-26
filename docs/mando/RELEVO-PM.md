@@ -29,7 +29,7 @@ Lo que solo estaba en la conversación. El estado de cada pedido y los números 
 ## Decidido por el PM y ya contado a Ángel (puede cambiarlo)
 
 - La franja sustituye al aviso de las 14:00 y no se cierra con «×». Si faltan la de hoy y la de mañana, deja liberar las dos. En celular se quita mientras se coloca o mueve una cirugía.
-- El enlace del día también se comparte y se apaga desde Programación oficial. Con la dirección fija (87), apagarlo y encenderlo conserva la misma; «Cambiar dirección» va aparte. Un paciente quitado sale como «YA NO VA» en la versión siguiente y desaparece en la que sigue.
+- El enlace del día también se comparte y se apaga desde Programación oficial. Con la dirección fija (87), apagarlo y encenderlo conserva la misma; solo cambia al regenerar el enlace con QR, opción que se queda. Un paciente quitado sale como «YA NO VA» en la versión siguiente y desaparece en la que sigue.
 - Con «No aplica», la foto se esconde del renglón y se queda en el expediente.
 - Un prioritario del jefe «Con foto» detiene el alta hasta tener la foto, «No aplica» o que se quite la prioridad. Defunción, alta voluntaria y traslado no esperan.
 - Con la protección encendida, si otra persona ya puso el código de operación o de diagnóstico, se ve el aviso y se puede poner el propio encima; en la mesa, solo el servicio de la cirugía. El historial guarda los dos. Si lo cambia, avisar a Quirófano antes de encender.
