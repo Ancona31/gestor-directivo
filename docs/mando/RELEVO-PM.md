@@ -8,7 +8,7 @@ Lo que solo estaba en la conversación. El estado de cada pedido y los números 
 
 1. **Preguntas a Ángel:** el enlace público (87) va por sala, en tabla; aprobado, en verde y en construcción; ya se le enseñó la maqueta con el nombre de la sala una sola vez y los turnos debajo, que pidió. No hay pregunta abierta. «Actualizar estudios» (86) está aprobado, también para el jefe y su suplente. Por llegar: otra maqueta de «Mis solicitudes» en computadora, con la tabla de Jefatura. La foto al recabar una imagen (84) está confirmada; enseñarle las capturas de Piso antes de unir. El zoom y el lector de PDF (91) están aprobados y los construye Acceso, en dos PR; probarlo en iPhone y Android de verdad antes de unir. Luego: si el enlace semanal de la colegiada, que sirve para capturar, sigue cambiando cada semana y con otro nombre (se recomienda que sí). El enlace público va con dirección fija y sin clave, ya decidido: no volver a preguntarlo. Mandó otra tanda (84 a 88): llegan causas y maquetas; se le enseñan de una en una y se construye cuando confirme. Avisarle en cuanto pueda probar completar pendientes (281): lo pidió. La entrega de guardia (75) ya está aprobada; Piso abre el PR y pide número. Luego, de una en una, las dudas de alergias (en «Esperando a Ángel» del tablero) y las demás, sin prisa.
 2. **Pruebas que se le pidieron y no ha contestado:** Acceso, con una persona ficticia (nombre, turno, baja y reactivar), y abrir el enlace del día desde su WhatsApp, la primera en un teléfono real. Ya sabe que puede probar alergias, Material y el primer bloque de Quirófano.
-3. **Unir, de uno en uno y en orden de número.** Regla en `PROJECT-MANAGER.md`: rápidas en verde sobre el `sha`, revisión y archivos vistos. `mergeable_state` puede salir `unstable` si solo faltan las largas; `mergeable` debe ser `true`. Unidos hoy con esta regla: 273, 259, 276, 286, 257, 284, 291, 288, 250, 290, 289, 283, 292, 287, 282, 295, 293, 281 y 296. Última en `develop`: 1386; Piso avisa cuando llegue al ambiente de pruebas, y entonces se le dice a Ángel que pruebe completar pendientes (hasta la 1385, ya comprobado que llegó al ambiente de pruebas; la 1376 ya llegó y Ángel sabe que puede probar camas y egresos).
+3. **Unir, de uno en uno y en orden de número.** Regla en `PROJECT-MANAGER.md`: rápidas en verde sobre el `sha`, revisión y archivos vistos. `mergeable_state` puede salir `unstable` si solo faltan las largas; `mergeable` debe ser `true`. Unidos hoy con esta regla: 273, 259, 276, 286, 257, 284, 291, 288, 250, 290, 289, 283, 292, 287, 282, 295, 293, 281 y 296. Última en `develop`: 1386, ya en el ambiente de pruebas; Ángel ya sabe que puede probar completar pendientes (las anteriores, ya comprobado que llegó al ambiente de pruebas; la 1376 ya llegó y Ángel sabe que puede probar camas y egresos).
 
 | PR | Migración | Falta |
 |---|---|---|
@@ -47,7 +47,7 @@ Lo que solo estaba en la conversación. El estado de cada pedido y los números 
 
 ## Pendiente de contarle
 
-- Cuando se una cada cosa de su lista de 14, decirle que ya la puede probar. Falta completar con un toque.
+- Cuando se una cada cosa de su lista de 14, decirle que ya la puede probar. Completar con un toque ya se le avisó.
 - De las seis fallas reales que hallaron hoy las pruebas largas, tres ya entraron; las otras van en el 247, el 267 y el 281.
 
 ## Lo que Ángel ha dicho sobre cómo trabajar con él
