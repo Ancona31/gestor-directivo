@@ -1,6 +1,8 @@
 -- 1332 · Altas de residente y de médico de base con clave contra repetidos: la misma contesta la misma persona, con
 -- otros datos se rechaza, con otra clave es otra alta. Fechas del servicio y permisos de siempre. Dos hospitales.
 begin;
+-- Una de sus unidades se muda a una zona lejana, fuera de las de México (1480).
+alter table public.unidades drop constraint if exists unidades_zona_de_mexico;
 \ir lib/acceso_dos_hospitales.sql
 select pg_temp.telefono_de_residente();
 create function pg_temp.residente(nombre text, clave uuid default null, g text default 'aA', fin date default null) returns uuid

@@ -125,6 +125,21 @@ export type Database = {
               "desde": string,"hasta": string,"motivo": string,"nombre": string,"personal_id": string,"tipo_personal": string
             }[]
                            },
+"autor_listo":
+{ Args: { "p_autor": Omit<Database["public"]['Tables']["personal"]['Row'], Database["public"]['Tables']["personal"]['ComputedFields']>,"p_clave": string,"p_resultado": Json }; Returns: undefined
+                           },
+"autor_quien":
+{ Args: { "p_autor": Omit<Database["public"]['Tables']["personal"]['Row'], Database["public"]['Tables']["personal"]['ComputedFields']>,"p_personal": string }; Returns: Json
+                           },
+"autor_repetido":
+{ Args: { "p_autor": Omit<Database["public"]['Tables']["personal"]['Row'], Database["public"]['Tables']["personal"]['ComputedFields']>,"p_clave": string,"p_datos": Json,"p_operacion": string }; Returns: Json
+                           },
+"autor_revisar":
+{ Args: { "p_ahora": Json,"p_autor": Omit<Database["public"]['Tables']["personal"]['Row'], Database["public"]['Tables']["personal"]['ComputedFields']>,"p_donde": Json,"p_mostrar"?: Json,"p_nuevo": Json,"p_registro": string,"p_visto": Json }; Returns: string
+                           },
+"autor_ultimo_cambio":
+{ Args: { "p_autor": Omit<Database["public"]['Tables']["personal"]['Row'], Database["public"]['Tables']["personal"]['ComputedFields']>,"p_columnas": (string)[],"p_registro": string,"p_tabla": string }; Returns: Json
+                           },
 "avanzar_prealtas":
 { Args: Record<PropertyKey, never>; Returns: number
                            },
@@ -230,6 +245,9 @@ export type Database = {
                            },
 "camas_libres":
 { Args: { "servicio": string }; Returns: Json
+                           },
+"cambio_de_activo":
+{ Args: { "p_persona": string }; Returns: number
                            },
 "cambios_de_reparto_material":
 { Args: { "p_antes": Json,"p_despues": Json }; Returns: {
@@ -1250,6 +1268,14 @@ export type Database = {
 "exigir_jefe_prioritarios":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
+"exigir_jefe_titular":
+{ Args: Record<PropertyKey, never>; Returns: Database["public"]['Tables']["personal"]['Row']
+                          SetofOptions: {
+        from: "*"
+        to: "personal"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "exigir_moderador":
 { Args: Record<PropertyKey, never>; Returns: Database["public"]['Tables']["personal"]['Row']
                           SetofOptions: {
@@ -3745,6 +3771,9 @@ export type Database = {
 "mezclar_orden":
 { Args: { "p_ahora": (string)[],"p_ciclo"?: boolean,"p_nuevo": (string)[],"p_visto": (string)[] }; Returns: (string)[]
                            },
+"mezclar_renglones":
+{ Args: { "p_ahora": (string)[],"p_maximo": number,"p_nuevo": (string)[],"p_visto": (string)[] }; Returns: (string)[]
+                           },
 "mi_foto":
 { Args: Record<PropertyKey, never>; Returns: {
               "obligatoria": boolean,"personal_id": string,"ruta": string
@@ -4233,6 +4262,14 @@ export type Database = {
                            },
 "persona_de_la_colegiada":
 { Args: { "p_persona": string,"p_unidad": string }; Returns: Database["public"]['Tables']["personal"]['Row']
+                          SetofOptions: {
+        from: "*"
+        to: "personal"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"persona_de_la_jefatura":
+{ Args: { "j": Omit<Database["public"]['Tables']["personal"]['Row'], Database["public"]['Tables']["personal"]['ComputedFields']>,"p_persona": string }; Returns: Database["public"]['Tables']["personal"]['Row']
                           SetofOptions: {
         from: "*"
         to: "personal"
@@ -4903,6 +4940,9 @@ export type Database = {
                            },
 "reto_crear":
 { Args: { "proposito": string,"reto": string,"sujeto": string }; Returns: string
+                           },
+"revisar_cambio_de_activo":
+{ Args: { "p_cambio": number,"p_persona": string }; Returns: undefined
                            },
 "revisar_codigo":
 { Args: { "p_equipo": string,"p_hospital": string,"p_huella": string,"p_persona": string }; Returns: Record<string, unknown>
