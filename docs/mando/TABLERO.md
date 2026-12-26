@@ -19,7 +19,7 @@ Solo escribe el PM. Lo terminado se queda hasta cerrar la fase; luego se borra d
 | Configuración inicial | Guía para arrancar un servicio | En espera hasta que la app esté completa | Fase 16 | `session_01SFKuRVpbGN38z97m3zVaho` |
 | Estética | Que web y apps sigan las mismas reglas de diseño | Falta crear | Reunir las reglas actuales | — |
 | Apps nativas | iPhone y Android con Expo | Falta crear, al terminar la app | Nada | — |
-| Rendimiento | Mide cada fase: velocidad al usarla y con 50, 100 y 300 personas | Nueva | Esperar la primera entrega de la fase 1 para medirla | `session_01SFKuRXx8FkDXqgZiQSLRDy` (anterior, archivada: `session_01SFKuRVoDQqTGgsLZfjVSi9`) |
+| Rendimiento | Mide cada fase: velocidad al usarla y con 50, 100 y 300 personas | Nueva | Esperar la primera entrega de la fase 1 para medirla | `session_01SFKuRXx8FkDXqgZiQSLRDy` (anterior, abierta otra vez por pedido de Ángel el 25-dic, sin pedidos: `session_01SFKuRVoDQqTGgsLZfjVSi9`) |
 | Revisor independiente | Busca fallas e intenta cruzar de hospital; uno nuevo por fase | Falta crear | Cierre de la fase 1 | — |
 | Producción y piloto | Ambiente real, respaldos, entrada de hospitales | Falta crear | Fase 17 | — |
 
