@@ -10,8 +10,8 @@ Lo que solo estaba en la conversación. El estado de cada pedido está en `TABLE
 | PR | Migración | Falta |
 |---|---|---|
 | Piso, PR nuevo con el 240, 241, 242 y 248 (2026-12-26-38) | 1312 a 1315 | Que Piso lo abra; chocaban con `develop`. Revisar solo lo resuelto a mano. Pruebas |
-| 238 Material | 1316 | Pasó de 1312 a 1316 para no detener a Piso. Pruebas, y que Rendimiento compruebe un caso |
-| 249 Base, ajuste corto | 1317 | Pasa la revisión. Base ajusta detalles menores; luego, pruebas. Nada del detalle en GitHub |
+| 249 Base, ajuste corto | 1317 | Pasó la revisión; Rendimiento comprueba el último commit. Pruebas. Nada del detalle en GitHub |
+| 238 Material | 1318 | Corregir la cirugía retrasada que aún no entra; Rendimiento comprueba. Pruebas. Debe conservar la regla del 249 |
 | 244 Quirófano, enlace del día | 1319 | Pasó de 1316 a 1319. Pruebas, y que Rendimiento compruebe tres ajustes |
 
    El 234 y el 245 ya se unieron. Preguntas a Ángel, de una en una: las dos cirugías en la entrega (ya preguntada), la zona horaria y el pie de los PDF (en `TABLERO.md`).

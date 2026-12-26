@@ -49,7 +49,7 @@ Cada módulo tiene una sola sesión hasta terminar la aplicación: al llenarse g
 | 2026-12-26-3 · Maqueta: liberar la programación y enlace público del día | Quirófano | 25-dic-2026 | Terminado. Aprobadas la franja y el enlace con nombre completo: https://claude.ai/artifact/52y6N2hFPSDWMpsV8sEnv3 | — |
 | 2026-12-26-7 · Construir el enlace público del día | Quirófano | 25-dic-2026 | En construcción. Decidido por el PM: también se comparte y se apaga desde Programación oficial, y la hoja de compartir sale al cerrar la de impresión. Al terminar toca su relevo: ya se resumió | Quirófano |
 | 2026-12-26-6 · Construir la franja para liberar la programación | Quirófano | 25-dic-2026 | Terminado, revisado y unido (PR 243). Dos detalles de celular van en el PR 244, el del enlace | — |
-| 2026-12-26-4 · «Sin contrato» solo en gestión, y no pedir material a un operado (dos PR) | Material | 25-dic-2026 | PR 236 («sin contrato») revisado y unido. PR 238 (operado), migración final 1316: los tres casos corregidos pasan (2026-12-26-23). Un caso más, elegir antes de cerrar la nota, ya corregido: lo comprueba Rendimiento y se une después del 242. Los pendientes viejos de operados se cancelan en el primer PR del 2026-12-26-21 | Rendimiento |
+| 2026-12-26-4 · «Sin contrato» solo en gestión, y no pedir material a un operado (dos PR) | Material | 25-dic-2026 | PR 236 («sin contrato») revisado y unido. PR 238 (operado), migración final 1318, después del 249: lo corregido pasa, pero en una cirugía retrasada que aún no entra el pedido se guardaba como de otra. Material corrige y Rendimiento comprueba. Decidido por el PM: empezó solo si tiene hora de entrada o la nota cerrada. Los pendientes viejos de operados se cancelan en el primer PR del 2026-12-26-21 | Rendimiento |
 | Control para que las sesiones no se llenen (PR 239). Al unirlo, cada sesión lo recibe con su siguiente pedido | Rendimiento anterior, por encargo directo de Ángel | 26-dic-2026 | Terminado y unido | — |
 | 2026-12-26-14 · Comprobar lo corregido de los PR 240 y 242 | Rendimiento | 26-dic-2026 | Terminado: los dos pasan | — |
 | 2026-12-26-16 · Entrega de guardia: reproducir si una cirugía sale dos veces y, si pasa, corregirlo | Piso | 26-dic-2026 | Reproducido: sí pasa, en dos casos. Causa y pasos ya los tiene Piso; PR 248 (7acf3ae8, incluye el 241): pasa la revisión de Quirófano (2026-12-26-26); se une en su turno. Una falla menor nueva, de una captura tardía, va en el siguiente PR de la entrega. Lo de dos cirugías espera a Ángel; la consulta está lista en `piso/entrega-dos-cirugias`. Decidido por el PM: cuenta la hora de entrada con la que se cierra la cirugía | Pruebas automáticas |
@@ -69,7 +69,7 @@ Cada módulo tiene una sola sesión hasta terminar la aplicación: al llenarse g
 | 2026-12-26-27 · Los dos primeros PR de la fase 2, a la vez que la fase 1. Provisionales 1480 a 1499. Antes, partir `base-de-datos-horas` en tres máquinas | Base | 26-dic-2026 | Mandado | Base |
 | 2026-12-26-30 · Fase 2: al salir o cambiar de persona, la pestaña no conserva nada de la cuenta anterior. Acceso cede la salida del jefe | Base | 26-dic-2026 | Mandado; antes que los dos primeros PR de la fase 2 | Base |
 | 2026-12-26-28 · Comprobar el PR 249 de Base, solo por mensaje | Rendimiento | 26-dic-2026 | Terminado: pasa, con detalles menores que corrige Base | — |
-| 2026-12-26-25 · Ajuste corto de Base antes de la fase 2. El detalle se pide por mensaje a Base | Base | 26-dic-2026 | Construido, PR 249: pasó la revisión (28) y Base ya ajustó los detalles menores. Rendimiento comprueba solo ese commit y se une después del 238, nunca antes. Para la fase 17: confirmar que no haya dispositivos con acceso solo de quirófano; Base tiene cómo | Rendimiento |
+| 2026-12-26-25 · Ajuste corto de Base antes de la fase 2. El detalle se pide por mensaje a Base | Base | 26-dic-2026 | Construido, PR 249: pasó la revisión (28) y Base ya ajustó los detalles menores. Rendimiento comprueba solo ese commit y se une después del PR junto de Piso y antes del 238. Para la fase 17: confirmar que no haya dispositivos con acceso solo de quirófano; Base tiene cómo | Rendimiento |
 | 2026-12-26-15 · Que cada sesión guarde su relevo antes de llenarse, se resuma y siga en la misma sesión (`.claude/`) | Rendimiento | 26-dic-2026 | Terminado, revisado por Acceso (29) y unido (PR 246). A las seis se les pidió guardar su relevo y traer `develop`. No llevar ese `settings.json` a `mando`. Falta un ajuste menor, de Rendimiento, sin prisa | — |
 | 2026-12-26-24 · Revisar el enlace público del día, PR 244 | Rendimiento | 26-dic-2026 | No llega ningún dato que no deba, pero no pasa por tres ajustes. Quirófano corrige y Rendimiento comprueba solo eso | Quirófano |
 | Una sola sesión de Piso: archivar la nueva, ya con el sí de Ángel | PM | 26-dic-2026 | Terminado: archivada | — |
@@ -119,9 +119,9 @@ La última en `develop` es la 1311.
 | Del | Al | Sesión | Pedido |
 |---|---|---|---|
 | 1312 | 1315 | Piso | Un solo PR con el 240, 241, 242 y 248 |
-| 1316 | 1316 | Material | PR 238 |
 | 1317 | 1317 | Base | PR 249 |
+| 1318 | 1318 | Material | PR 238 |
 | 1319 | 1319 | Quirófano | PR 244 |
 | 1320 | 1334 | Acceso | PR 251 |
 
-El 1318 no se usa. Del 1335 en adelante está libre: el número se da al ir a unir, en el orden en que cada PR quede listo.
+El 1316 no se usa. Del 1335 en adelante está libre: el número se da al ir a unir, en el orden en que cada PR quede listo.
