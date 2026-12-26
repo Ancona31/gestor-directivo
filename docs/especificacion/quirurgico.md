@@ -408,7 +408,7 @@ Lo que falta decidir se marca en su lugar con un recuadro corto que remite al **
 - La entrega de guardia no se puede cerrar sin responder cada cirugía abierta; pasada del tope y con «Sigue en quirófano», exige motivo.
 - Una salida capturada al día siguiente queda marcada «registrada después», con quién y cuándo, y nunca se llena sola.
 - Una programada de ayer sin cierre ni suspensión genera un solo aviso al jefe (no uno cada vez que corre la revisión).
-- Con una cirugía «en sala», «Hoy en el piso» la muestra en «En quirófano» y las cuentas del día cuadran (programadas = por operar + en quirófano + realizadas + suspendidas).
+- Con una cirugía «en sala», «Hoy en el piso» la muestra en «En quirófano» y las cuentas del día cuadran (total = por operar + en quirófano + realizadas; las suspendidas van aparte).
 - Una electiva que entra a las 08:00 no aparece entre las preguntas de la entrega de las 07:00–09:00.
 - Entrar a una sala con otra cirugía abierta muestra la pregunta «¿ya salió la anterior?» y deja continuar.
 - Un programado para hoy que salió de la unidad aparece como choque en el tablero del día.

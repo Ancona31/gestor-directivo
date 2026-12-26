@@ -15,6 +15,9 @@
   Plegable y tableta (700–999): Semana en rejilla, con días enteros, y la cola como hoja. Teléfono: §7.
   Una sola lectura de datos por visita.
 
+- A quien modera la colegiada le sale arriba la franja «Liberar la de mañana»
+  (`quirofano-colegiada-mesa.md` §11).
+
 ## 2. Programar
 
 - Tocar un «+» y elegir, tomar una de la cola y tocar un «+», o **arrastrar** (ratón, o el dedo con

@@ -17,7 +17,9 @@ import type {
   LecturaMesa,
 } from "@/lib/dominio/quirofano/mesa/tipos";
 import type { LecturaCirugias } from "@/lib/dominio/quirofano/mesa/cirugias";
+import type { LecturaOficial } from "@/lib/dominio/quirofano/mesa/oficial";
 import { leerAvisosMesa } from "./avisos";
+import { leerOficial } from "./oficial";
 import {
   leerBandejaMesa,
   leerCirugiasMesa,
@@ -45,6 +47,8 @@ export interface CargaMesa {
   bandeja: BandejaMesa;
   /** Los avisos sin leer de quien mira. */
   avisos: AvisoMesa[];
+  /** La programación oficial que toca, solo a moderadores (la franja «Liberar la de mañana»). */
+  oficial: LecturaOficial | null;
   /**
    * «Todas las cirugías» de esa semana, leídas a la vez que la mesa pero SIN esperarlas: la mesa se
    * pinta y la lista llega detrás, así que al tocarla ya está. Quién ve qué lo decide la base (el
@@ -107,11 +111,12 @@ export async function cargarMesa(
     estado.moderador || estado.servicioHospitalId
       ? leerCirugiasMesa(cliente, { lunes }).catch(() => null)
       : null;
-  const [lectura, cola, bandeja, avisos, mes] = await Promise.all([
+  const [lectura, cola, bandeja, avisos, oficial, mes] = await Promise.all([
     leerMesaSemana(cliente, { lunes }),
     leerColaMesa(cliente, {}).catch(() => [] as ItemCola[]),
     leerBandejaMesa(cliente).catch(() => BANDEJA_VACIA),
     leerAvisosMesa(cliente).catch(() => [] as AvisoMesa[]),
+    estado.moderador ? leerOficial(cliente).catch(() => null) : null,
     vista === "mes" ? leerMesaMes(cliente, { mes: mesInicio }) : Promise.resolve(null),
   ]);
   if (!lectura) return null;
@@ -120,6 +125,7 @@ export async function cargarMesa(
     cola,
     bandeja,
     avisos,
+    oficial,
     cirugias,
     mes,
     mesInicio,

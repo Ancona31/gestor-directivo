@@ -74,8 +74,6 @@ export interface OpcionPedida {
   aMano: string | null;
   renglones: RenglonPedido[];
   respuestas: RespuestaDeOpcion[];
-  /** Lo que nadie trae por contrato ese día (vacío si quien lee no es la jefatura). */
-  sinContrato: { clave: string; nombre: string; juego: string | null }[];
 }
 
 /**
@@ -198,11 +196,6 @@ export function pedidoDe(v: unknown): PedidoMaterial {
         sinNada: r.completa === true,
         faltan: Array.isArray(r.faltan) ? r.faltan.map(texto).filter(Boolean) : [],
       })),
-      sinContrato: objetos(o.sin_contrato).map((k) => ({
-        clave: texto(k.clave),
-        nombre: texto(k.nombre),
-        juego: textoONulo(k.juego),
-      })),
     })),
   };
 }
@@ -251,21 +244,6 @@ export function notaDePedido(p: PedidoMaterial): { texto: string; aviso: boolean
   if (p.masDeUnMes && p.estado === "solicitado")
     return { texto: "Le aparece al proveedor cuando falte un mes.", aviso: false };
   return null;
-}
-
-/** Las claves sin contrato del pedido, sin repetir, con las opciones donde van. */
-export function sinContratoDe(
-  p: PedidoMaterial,
-): { clave: string; nombre: string; donde: string }[] {
-  const m = new Map<string, { clave: string; nombre: string; donde: string[] }>();
-  for (const o of p.opciones)
-    for (const k of o.sinContrato) {
-      const x = m.get(`${k.clave}|${k.nombre}`) ?? { clave: k.clave, nombre: k.nombre, donde: [] };
-      const lugar = `opción ${o.orden}${k.juego ? `, en ${k.juego}` : ""}`;
-      if (!x.donde.includes(lugar)) x.donde.push(lugar);
-      m.set(`${k.clave}|${k.nombre}`, x);
-    }
-  return [...m.values()].map((x) => ({ ...x, donde: x.donde.join("; ") }));
 }
 
 // ── El borrador del panel ────────────────────────────────────────────────────────────────────────

@@ -50,7 +50,7 @@ describe("acciones de festivos (0870)", () => {
   it("los errores de la base, en llano y sin refrescar", async () => {
     for (const [code, texto] of [
       ["42501", "Solo el jefe del servicio anfitrión o su suplente."],
-      ["40001", "Alguien más lo cambió. Vuelve a cargar."],
+      ["PT409", "Alguien más lo cambió. Vuelve a cargar."],
       ["P0002", "Ese cambio ya no está. Vuelve a cargar."],
       ["XX000", "No se pudo. Vuelve a intentarlo."],
     ]) {

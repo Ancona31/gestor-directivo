@@ -325,7 +325,7 @@ begin
   assert p ->> 'cargo' = 'Jefe de Almacén' and p ->> 'envio' = 'correo' and (p ->> 'version')::int = 2, p::text;
   v := (p ->> 'version')::int;
   assert pg_temp.error_de(format($q$select app.fn_guardar_persona_colegiada(%L, '{"cargo": "Otro"}', %s)$q$,
-                                 pg_temp.id('pa'), v - 1)) = '40001';
+                                 pg_temp.id('pa'), v - 1)) = 'PT409';
   -- Un servicio que solo asiste no tiene médicos que programen.
   assert pg_temp.mensaje_de(format($q$select app.fn_guardar_persona_colegiada(%L, '{"papel": "medico"}', null)$q$, pg_temp.id('pa')))
          = 'Almacén solo asiste: no tiene médicos que programen';

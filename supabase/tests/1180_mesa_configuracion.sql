@@ -157,7 +157,7 @@ begin
   assert not (pg_temp.celda(app.mesa_configuracion_salas(), s1, 1, 'nocturno') ->> 'abierto')::boolean;
   -- Versión vieja: conflicto.
   assert pg_temp.error_de(format('select app.fn_mesa_guardar_dias_sala(%L, %L, %s)', s1,
-                                 pg_temp.abiertas_menos('{}'), v)) like '40001:%';
+                                 pg_temp.abiertas_menos('{}'), v)) like 'PT409:%';
   -- Vuelve a abrir el lunes nocturno (queda colegiada).
   perform app.fn_mesa_guardar_dias_sala(s1, pg_temp.abiertas_menos(array['7:matutino', '7:vespertino', '7:nocturno']));
   assert pg_temp.tramo(s1, pg_temp.d(0), 'nocturno') = 'colegiada';

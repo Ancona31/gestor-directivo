@@ -187,7 +187,7 @@ begin
   assert (app.fn_corregir_recomendaciones(pg_temp.k('vpa_a1'), 'otra', '00000000-0000-0000-0000-00000045aa02')).id = v.id;
   -- La versión anterior ya no es la vigente.
   assert pg_temp.error_de(format($q$select app.fn_corregir_recomendaciones('%s', 'otra más')$q$, pg_temp.k('vpa_a1')))
-         like '40001:%';
+         like 'PT409:%';
   f := pg_temp.fila(pg_temp.k('a1'));
   assert f #>> '{valoraciones,vpa,nota}' = '2 paquetes globulares cruzados y disponibles', f -> 'valoraciones';
   assert pg_temp.vigentes(pg_temp.k('a1')) = 2;
