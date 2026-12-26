@@ -24,7 +24,7 @@ Solo escribe el PM. Lo terminado se queda hasta cerrar la fase; luego se borra d
 | Revisor independiente | Busca fallas e intenta cruzar de hospital; uno nuevo por fase | Falta crear | Cierre de la fase 1 | — |
 | Producción y piloto | Ambiente real, respaldos, entrada de hospitales | Falta crear | Fase 17 | — |
 
-Las que hoy existen se cambian por una nueva cuando entregan su relevo (pasos en `ARRANQUE.md`). Las demás sesiones viejas de Argus no reciben trabajo. Si tienen algo sin entregar, el PM lo pasa a la sesión que corresponde.
+Cada módulo tiene una sola sesión hasta terminar la aplicación: al llenarse guarda su relevo, se resume y sigue. «Pasó su límite» solo quiere decir que debe limpiarse; sí toma pedidos. Falta que Ángel diga cuál de las dos de Piso se queda. Las demás sesiones viejas de Argus no reciben trabajo. Si tienen algo sin entregar, el PM lo pasa a la sesión que corresponde.
 
 ## En curso
 
@@ -54,8 +54,8 @@ Las que hoy existen se cambian por una nueva cuando entregan su relevo (pasos en
 | Control para que las sesiones no se llenen (PR 239). Al unirlo, cada sesión lo recibe con su siguiente pedido | Rendimiento anterior, por encargo directo de Ángel | 26-dic-2026 | Terminado y unido | — |
 | 2026-12-26-14 · Comprobar lo corregido de los PR 240 y 242 | Rendimiento | 26-dic-2026 | Mandado | Rendimiento |
 | 2026-12-26-16 · Entrega de guardia: reproducir si una cirugía sale dos veces y, si pasa, corregirlo | Piso | 26-dic-2026 | Mandado. Provisional 1400 | Piso |
-| 2026-12-26-15 · Que las demás sesiones se resuman antes de llenarse y guarden antes su relevo (`.claude/`) | Rendimiento | 26-dic-2026 | Mandado; va después del 2026-12-26-14 | Rendimiento |
-| Relevo de Base, Acceso, Piso, Quirófano y Material: pasaron su límite de 400 mil o ya se resumieron. Urgen Base y Piso | PM | 26-dic-2026 | Proponérselo a Ángel, una a la vez, cuando terminen lo que traen | Base y Acceso |
+| 2026-12-26-15 · Que cada sesión guarde su relevo antes de llenarse, se resuma y siga en la misma sesión (`.claude/`) | Rendimiento | 26-dic-2026 | Mandado; va primero que el 2026-12-26-14 | Rendimiento |
+| Una sola sesión de Piso: archivar la que Ángel no elija | PM | 26-dic-2026 | Preguntado | Ángel |
 | 2026-12-26-5 · (PR 237) En celular, el botón «Autorizar» de la mesa cuenta uno de más; su prueba detiene los PR 231 a 235 | Quirófano | 25-dic-2026 | Terminado y unido. Avisado a todos para poner al día sus PR | — |
 | Archivar las cinco sesiones anteriores, con el sí de Ángel | PM | 25-dic-2026 | Terminado: las cinco archivadas. No borrar la rama `qx-maqueta-ingreso`: tiene la maqueta y la propuesta del ingreso tras la cirugía, que no están en `develop` | — |
 | Pruebas automáticas más cortas para cambios de puro texto (PR 220). Ángel se lo encargó directo a Rendimiento | Rendimiento | 24-dic-2026 | Terminado y unido. Un PR que solo cambia `.md` corre solo la revisión rápida | — |

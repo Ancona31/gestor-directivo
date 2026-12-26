@@ -4,7 +4,8 @@ La más nueva arriba. Solo escribe el PM. Si una cambia, no se borra: se marca �
 
 | Fecha | Decisión | A qué afecta |
 |---|---|---|
-| 26-dic-2026 | «Abrir Piso nueva»: relevo de Piso. La anterior termina los PR 240, 241 y 242 y no toma nada más; archivarla necesita su sí | Piso |
+| 26-dic-2026 | «esto esta pensado para que cada sesion continue el trabajo hasta que terminemos la app para no estar creando sesiones nuevas a cada rato», «cada sesion debe preparar su relevo y hacerse auto limpieza»: una sola sesión por módulo. Al llenarse guarda su relevo, se resume y sigue; no se abre otra. Cambia los relevos por sesión nueva que proponía el PM | Todas las sesiones |
+| 26-dic-2026 | «Abrir Piso nueva» (cambiada por la de arriba el mismo día; falta decidir cuál de las dos se queda): relevo de Piso. La anterior termina los PR 240, 241 y 242 y no toma nada más; archivarla necesita su sí | Piso |
 | 26-dic-2026 | «el resto de las sesiones deben de trabajar igual», «debe hacer que todas sus sesiones herden esa regla de no sobrecargar el contexto»: todas las sesiones, las de hoy y las nuevas, trabajan con poco contexto, como el PM (regla en `METODO.md`). Lo escribió en la sesión anterior de Rendimiento | Todas las sesiones |
 | 26-dic-2026 | «Aprobar antecedentes»: alergias, enfermedades crónicas y anticoagulante se contestan en su mismo renglón, en la ficha y en Pendientes; «Ninguna» o «No» con un toque, y si sí tiene, ahí se elige cuál. Quitar una sigue pidiendo confirmar (https://claude.ai/artifact/Fmn6ZE4cNkHdENBJ2sA8yR) | Piso |
 | 26-dic-2026 | «Opción A con círculo»: para completar pendientes, el círculo completa con un toque para todos, con «Deshacer»; tocar la tarjeta abre ahí mismo Completar, Foto y Asignar, y enseña las fotos ya agregadas (https://claude.ai/artifact/Fmn6ZE4cNkHdENBJ2sA8yR). Cambia el punto 3 del 3-dic: al jefe ya no le sale primero asignar | Piso |

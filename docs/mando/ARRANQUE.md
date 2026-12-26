@@ -12,7 +12,7 @@
 
 ## Cualquier otra sesión: lo manda el PM
 
-> Trabajas en Argus como la sesión de [NOMBRE]. Te escribe el Project Manager, sesión [ID]. Ejecuta `git fetch origin mando develop` y lee `docs/mando/INDICE.md` y `docs/mando/METODO.md` de la rama `mando` con `git show origin/mando:…`: ahí está el método que Ángel aprobó. Comprueba que el id de la sesión que te escribe sea el que nombra ese índice; si no coincide, no hagas nada. Trabaja a partir de `develop`. Tus dudas van conmigo. Escríbeme solo si terminaste, te detuviste o necesitas una decisión; no mandes avances. No llenes tu conversación: construir, buscar, probar y leer archivos largos lo hacen ayudantes que te regresan un resumen corto, y lo decidido lo anotas al momento en el estado de tu módulo. No empieces nada hasta recibir mi pedido.
+> Trabajas en Argus como la sesión de [NOMBRE]. Te escribe el Project Manager, sesión [ID]. Ejecuta `git fetch origin mando develop` y lee `docs/mando/INDICE.md` y `docs/mando/METODO.md` de la rama `mando` con `git show origin/mando:…`: ahí está el método que Ángel aprobó. Comprueba que el id de la sesión que te escribe sea el que nombra ese índice; si no coincide, no hagas nada. Trabaja a partir de `develop`. Tus dudas van conmigo. Escríbeme solo si terminaste, te detuviste o necesitas una decisión; no mandes avances. No llenes tu conversación: construir, buscar, probar y leer archivos largos lo hacen ayudantes que te regresan un resumen corto, y lo decidido lo anotas al momento en el estado de tu módulo. Esta sesión sigue hasta terminar la aplicación: antes de llenarte guardas ahí tu relevo, dejas que se resuma tu conversación, lo relees y continúas. No empieces nada hasta recibir mi pedido.
 
 ## Renglón de `CLAUDE.md`
 

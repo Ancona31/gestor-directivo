@@ -59,4 +59,4 @@ Preguntas abiertas y de quién se espera respuesta:
 Primer paso de la siguiente sesión:
 ```
 
-El relevo se borra cuando la sesión nueva confirma que lo entendió.
+El relevo es para la misma sesión: lo lee después de que se resume su conversación y sigue. Se pone al día cada vez; no se acumulan relevos viejos.

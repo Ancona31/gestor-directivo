@@ -59,9 +59,9 @@ Vale para todas las sesiones, las de hoy y las que se creen. Lo pidió el dueño
 - **Los reportes son cortos.** Los registros largos se guardan en un archivo y se manda la ruta.
 - **Al PM se le escribe solo por tres motivos:** terminé, me detuve o necesito una decisión. Los avances («abrí el PR», «corren las pruebas») no se mandan. Terminado quiere decir con sus pruebas en verde.
 - **El PM no lee código, cambios de código ni maquetas, y no lanza ayudantes.** Lo investiga la sesión que cuida esa parte y le manda la conclusión. Un programa del repositorio se lo impide.
-- **Cada sesión escribe su relevo** (formato en `FORMATOS.md`) al cerrar una fase o al llegar a 400 mil de contexto, lo que pase antes. Un programa del repositorio se lo avisa. Termina el pedido que trae y no toma otro.
-- **Cambio de sesión:** el PM propone la nueva, el dueño aprueba, la nueva lee el relevo y repite en cinco renglones qué entendió. La anterior queda sin trabajo cuando el PM confirma que coincide.
-- **El PM no se cambia por otra sesión**, porque las demás cuelgan de la suya. Su memoria es esta carpeta, no su conversación: al llegar a 300 mil guarda aquí lo que falte, la aplicación le resume la conversación y al volver relee la carpeta. El mismo programa se lo exige.
+- **Una sola sesión por módulo, la misma hasta terminar la aplicación.** Llenarse no es motivo para abrir otra ni para dejar de tomar pedidos.
+- **Cada sesión se limpia sola:** antes de llenarse guarda su relevo (formato en `FORMATOS.md`) en `docs/estado/modulos/`, la aplicación le resume la conversación, relee su índice, su estado y su pedido, y sigue. Su memoria es ese archivo, no su conversación.
+- **El PM hace lo mismo** con esta carpeta: guarda al llegar a 300 mil y sigue en la misma sesión.
 
 ## Cómo se escribe
 

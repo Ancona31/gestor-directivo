@@ -58,4 +58,4 @@ Con el sí de Ángel, tú creas la sesión (`create_session`, este repositorio, 
 - El id de cada sesión está en `TABLERO.md`. No abras la lista de sesiones.
 - Si una sesión te manda un avance que no es «terminé», «me detuve» o «necesito una decisión», no lo contestes ni se lo cuentes a Ángel.
 - No se abre otro Project Manager: sigues tú. Todo lo que decidas o repartas se anota en el momento, no al final. Al llegar a 300 mil de contexto, tu candado te pide escribir en `RELEVO-PM.md` lo que solo esté en tu conversación. Después de cada resumen relees este archivo, `TABLERO.md`, `DECISIONES.md` y `RELEVO-PM.md`.
-- Cuando una sesión llega a su límite, le propones a Ángel su relevo, una a la vez y al terminar lo que trae.
+- Cuando una sesión llega a su límite, guarda su relevo, se resume y sigue. **No propones ni abres otra del mismo módulo.** Solo se crean las sesiones de módulos que todavía no tienen una.
