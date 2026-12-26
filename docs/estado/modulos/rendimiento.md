@@ -80,8 +80,8 @@ Ninguna tabla. `scripts/rendimiento/`: los guiones para repetir todo esto; cómo
 Usa la app completa y los datos de demostración. Todos los módulos usan sus metas y mediciones para cerrar una fase.
 
 ## Relevo
-RELEVO 26-dic-2026 (07:20 UTC)
-- **En curso, encargo del Project Manager de las 07:07 UTC:** staging ya tiene hasta la 1318 (07:12 UTC, sin errores en el registro). Un ayudante prueba en local, con una base que viene de la 1311 y ya tiene datos, el Censo, la ficha de un operado y «Cómo va la guardia» con `dd4a4b1f`. Al terminar, avisar al Project Manager de las dos cosas.
+RELEVO 26-dic-2026 (08:00 UTC)
+- **En curso, pedido 2026-12-26-46:** revisar tres PR de Base. 267 y 260 entregados (el resultado del 260, solo por mensaje). Falta el 259, la zona del hospital, con un ayudante en la base compartida. Staging y las tres pantallas, entregado.
 - **La app se publica antes que su base (medido, 24 al 26-dic):** en 3 de 5 corridas terminadas, la app se adelantó 44 s, 10 y 18 min, porque las migraciones a staging esperan en la misma cola que las pruebas; el 26-dic, unos 6 min. Para `develop` no se construye nada: el Project Manager avisa a Ángel cuando la base ya entró.
 - **Para producción (fase 17):** la app nunca debe publicarse antes que su base, con la opción que no gaste espera: unir primero la base y, ya aplicada, la app. Hacer que Vercel espere quedó descartado, porque puede costar y frenar otras publicaciones. Tampoco sirven: limitar las máquinas del CI (alarga la espera), otra clase de máquina (cuenta en el mismo tope) ni `concurrency` (no da prioridad).
 - **PR 264 (cola de pruebas):** unido.
@@ -93,4 +93,5 @@ RELEVO 26-dic-2026 (07:20 UTC)
 - **Medido para la cola (146 corridas, 24 al 26-dic):** el freno es el tope de 20 máquinas a la vez; una corrida completa gasta unos 165 min de máquina. Con el 264, las horas de la base tardan unos 6 min cada una.
 - **Cómo se resumen las sesiones:** en 0.8 × (`autoCompactWindow` − 20 mil), porque la nube trae `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=80`. La clave se lee al arrancar o reanudar; los ganchos, en vivo.
 - **Trampas al revisar:** hay una sola base local: una revisión o medición a la vez, y se reinicia con las migraciones de la rama. Con una hoja abierta la app aplaza el refresco en vivo, y lo propio no se relee: probar con dos personas y la hoja cerrada. Un enlace nuevo de la misma persona deja sin efecto su sesión. Al detener a un ayudante mueren también los procesos que él inició, incluido Docker. La aplicación niega cancelar corridas en GitHub: no insistir.
-- **Primer paso:** recibir la prueba en local y avisar; luego medir 2 contra 3 trabajadores.
+- **Orden de migraciones de los PR abiertos:** 265, 251, 244, 262, 266, 257, 259 y 260; staging rechaza un número menor que el último aplicado.
+- **Primer paso:** entregar el 259; luego, medir 2 contra 3 trabajadores.
