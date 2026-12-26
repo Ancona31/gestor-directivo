@@ -13,7 +13,7 @@ Lo que solo estaba en la conversación. El estado de cada pedido está en `TABLE
 | 263 Piso, junta el 240, 241, 242 y 248 | 1312 a 1315 | Solo pruebas (08bd8e15). Ya revisado; archivos vistos. Si falla `imagenes-del-operado.spec.ts:141`, Piso repite esa parte una vez |
 | 249 Base, ajuste corto | 1317 | Solo pruebas (8c416468). Ya revisado. Ver sus archivos. Nada del detalle en GitHub |
 | 238 Material | 1318 | Solo pruebas (4466d0a0). Ya revisado; ver sus archivos. Tres casos raros van en su siguiente PR |
-| 251 Acceso, fase 1 | 1320 a 1333 | Pruebas (7342d7f). Ya revisado; archivos vistos |
+| 251 Acceso, fase 1 | 1320 a 1333 | Ya revisado; archivos vistos. En rojo por tipos generados (`bd.ts`): Acceso sube el arreglo en un commit y repite sus pruebas |
 | 244 Quirófano, enlace del día | 1334 | Privacidad ya revisada. Falta bajar de 2.4 a 1 s en 4G lento; Rendimiento lo mide. Pruebas |
 | 262 Acceso, cierre de la fase 1 | 1335 a 1337 | Acceso corrige lo de la versión anterior y Base comprueba solo eso. Acceso trae `develop` y corre sus pruebas al unirse el 251 |
 | 257 Quirófano, fase 1 (1 de 5) | Por dar, desde 1338 | Esperar su REPORTE y asignar revisor. Se le pidió pasar ahí dos pruebas inestables corregidas |
