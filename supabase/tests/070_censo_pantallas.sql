@@ -131,7 +131,7 @@ begin
   r := app.fn_deshacer_pendiente((r -> 'pendiente' ->> 'id')::uuid);
   assert r -> 'pendiente' ->> 'descripcion' = 'Resultado de cultivo' and r -> 'pendiente' ->> 'estado' = 'abierto';
 
-  -- Si ya hay otro igual abierto, no duplica ni dice que lo deshizo: los dos se quedan como están (1377).
+  -- Si ya hay otro igual abierto, no duplica ni dice que lo deshizo: los dos se quedan como están (1384).
   r := app.fn_resolver_pendiente(pg_temp.abierto(e, 'ecg'));
   nuevo := (app.fn_crear_pendiente(e, 'ecg')).id;
   assert pg_temp.error_de(format('select app.fn_deshacer_pendiente(%L)', r -> 'pendiente' ->> 'id')) like 'P0001:%ya agregó otro igual%';

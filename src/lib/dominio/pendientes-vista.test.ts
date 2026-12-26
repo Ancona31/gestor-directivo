@@ -194,7 +194,7 @@ describe("etiquetaDeGrupo", () => {
   });
 });
 
-describe("lo recién hecho se queda en su lugar (1377)", () => {
+describe("lo recién hecho se queda en su lugar (1384)", () => {
   it("sigue entre los abiertos, en su orden, y ya cuenta como hecho", () => {
     const [a, b, c] = [
       pedido({ pedidoEn: "2026-12-15T08:00:00Z" }),
