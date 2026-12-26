@@ -144,7 +144,7 @@ Botón de egreso con tipo: alta, defunción, traslado a otra unidad, alta volunt
   - **En el aviso, al egresar:** solo quien lo egresó, de un toque y sin confirmar.
   - **En «Egresos de hoy»:** cualquiera que captura en el servicio, hasta el corte de las 07:00. El suyo, de un toque. El de otra persona, dos: «Deshacer» enseña quién lo egresó y a qué hora, y «Regresar» lo confirma.
   - **Pasado el corte:** solo el jefe, ahí mismo, en «Antes del corte de las 07:00» (la guardia anterior; no se cuenta), y con motivo («Se egresó por error», «No se fue» u «Otro»). Si cierra la hoja, lo escrito en «Otro» sigue ahí. A los demás se les dice la regla: ya pasó el corte.
-  - **«Egresos de hoy» va desde el último corte** (1359): de las 07:00 a las 07:00 del día siguiente, en la hora del hospital, no desde las 00:00. De madrugada sigue lo de anoche («ayer 21:10»). El número «Egresos» al pie del censo cuenta esa misma lista.
+  - **«Egresos de hoy» va desde el último corte** (1359): de las 07:00 a las 07:00 del día siguiente, en la hora del hospital, no desde las 00:00. De madrugada sigue lo de anoche («ayer 21:10»). El número «Egresos» al pie del censo cuenta esa misma lista. Al jefe le sale además, aparte y sin contarse, la guardia anterior, para que pueda regresar algo pasado el corte (26-dic).
   - **Lo que vuelve:** todo lo que cambió ese toque. Su cama y su estado; los pendientes que cerró el egreso, con quién los pidió, a quién se asignaron y quién los tenía; las series, los prioritarios, lo que detenía la programación y los permisos. También el protocolo de quien se va sin operarse (manejo conservador, alta voluntaria o traslado): se cierra en el mismo guardado del egreso y vuelve con él. Si su cama ya la ocupa otro paciente, a ese no se le mueve: el que regresa queda en espera de cama y se dice.
   - La base lo decide y lo vuelve a comprobar: el de otra persona no se deshace si no viene confirmado, tampoco desde una pantalla de la versión anterior.
 
@@ -205,7 +205,7 @@ El número de camas censables del servicio lo captura el jefe en la configuraci�
 
 - **Una cama, un paciente** (1359): a quien está en otro servicio no se le pone una cama de este; para eso está «Regresa a Ortopedia». Si dos ya la tenían anotada, se ven los dos («Comparte la S6 con…») y se corrige cambiando de cama a uno; en cuanto cambia de cama, regresa o egresa, deja de contar.
 - **«S 6» y «S6» son la misma cama** (1359): al comparar no cuentan mayúsculas ni espacios de ningún tipo; se sigue viendo como se escribió. Si el catálogo tiene «1 A» y «1A», son dos.
-- **Ningún «Deshacer» deja a dos en una cama** (1359): si la suya ya es de otro, a ese no se le mueve y el que regresa queda en espera de cama, con aviso. Vale para el egreso y para «Pasa a otro servicio» y «Regresa a Ortopedia».
+- **Ningún «Deshacer» deja a dos en una cama** (1359): si la suya ya es de otro, a ese no se le mueve y el que regresa queda en espera de cama, con aviso. Vale para el egreso y para «Pasa a otro servicio» y «Regresa a Ortopedia». Decidido el 26-dic: antes, deshacer «Pasa a otro servicio» con la cama tomada se rechazaba.
 - **«Liberar la S6» solo libera la S6** (1359): si el paciente ya está en otra cama, no cambia nada y lo dice. En «Liberar y usar», si esa cama quedó libre, el aviso ofrece usarla.
 
 ### Dirección del censo impreso (28-nov-2026, sustituye las precisiones anteriores de tinta)
