@@ -10,7 +10,7 @@ Lo que solo estaba en la conversación. El estado de cada pedido está en `TABLE
 
 | PR | Migración | Falta |
 |---|---|---|
-| 268 Base, con el 265 (tipos de cuenta) adentro | 1339 y 1340 | Base los junta. El 265 ya lo revisó Acceso; la parte del 268 salió del 260: ver sus archivos y quién la revisó. Pruebas |
+| 268 Base, con el 265 (tipos de cuenta) adentro | 1339 y 1340 | Revisado entero (25840bf2): Acceso y Rendimiento. Solo pruebas. Al unirlo, instala también 1336 a 1338 |
 | 257 Quirófano, fase 1 (1 de 5) | 1347 a 1349 | Quirófano corrige lo de la revisión (47), arregla el choque con el 244 y cambia números en un commit; Material comprueba. Pruebas |
 | 259 y 260 Base, fase 2 | Por dar | 259: revisado; Base lo parte en dos. Unir primero la base y, cuando esté en staging, la app: al revés nadie puede entrar. 260: Base lo corrige y saca una parte a un PR chico, que necesita número pronto; el resto va al final, con `develop` al día |
 | 266 Material, fase 1 (1 de 4) | 1341 a 1344 | Lo revisa Quirófano (50). Archivos vistos |
@@ -26,7 +26,7 @@ Lo que solo estaba en la conversación. El estado de cada pedido está en `TABLE
 7. **Material,** en su primer PR de la fase 1: cancelar los pendientes de elegir material que quedaron abiertos en cirugías ya cerradas, y que un cierre con hora corregida regrese el pendiente que canceló por error.
 8. **Turnos:** 268 (1339 y 1340), 266 de Material (1341 a 1344, lo revisa Quirófano), 269 de Piso, alergias (1345; Piso corrige lo de la revisión 48 y Acceso comprueba; archivos vistos), completar de Piso (1346), 257 (1347 a 1349), 259 y, al final, 260. Si uno se atora y el siguiente está en verde, cambiar números en vez de esperar.
 9. **Base,** en orden: 270, 268 con el 265 adentro, 267 (falló «volver al censo»; busca la causa), base del 259, 261, app del 259, resto del 260. Ninguna pantalla crea dispositivos solo de quirófano: no hace falta ajuste. `piso` se enciende con cama, estado, alta y traslado adaptados, en todos los servicios del hospital a la vez.
-10. **Rendimiento:** prepara un PR con e2e en tres trabajadores y tres ajustes; lo revisa Base.
+10. **Rendimiento:** primero un PR chico (lo revisa Base) para que `guardas` no marque en rojo a un PR sano cuando otro se une a media corrida; si falla solo con «se agregó a scripts/…-permitidos.json» y el PR no lo toca, se quita trayendo `develop`. Después prepara un PR con e2e en tres trabajadores y tres ajustes; lo revisa Base.
 11. **Quirófano,** en su siguiente PR (Ajustes): los dos detalles menores del enlace del día y «Dejar…» en sus tarjetas. No abre Ajustes hasta que se una el 257. Las sesiones suben su rama sin PR en cada punto estable.
 12. Falta confirmar que una sesión real se limpie sola con el control nuevo; solo se ha visto en una de práctica.
 
