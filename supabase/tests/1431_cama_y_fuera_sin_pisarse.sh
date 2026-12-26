@@ -374,6 +374,16 @@ for protegida in false true; do
   dice "Beto lo movió: dice dónde y quién" "$(pide "$ANA" "$A")" 'PT409.*Pasillo 9.*Beto Ficticio|Beto Ficticio.*Pasillo 9'
   es "y sigue lo de Beto" "$(donde)" "otro Pasillo 9"
 
+  echo " Al deshacer un egreso, los pendientes vuelven en su orden"
+  nuevo "$ANA" S71
+  pide "$ANA" "app.fn_iniciar_protocolo('$E', array['labs_prequirurgicos', 'ecg', 'rx_torax', 'rx_lesion', 'vpo'])" >/dev/null
+  LISTA="select string_agg(tipo::text, ' ' order by creado_en, id) from public.pendientes where estancia_id = '$E' and estado = 'abierto'"
+  ANTES="$(q -c "$LISTA")"
+  es "pedidos en un mismo guardado" "$(q -c "select count(*) > 3 and count(distinct creado_en) = 1 from public.pendientes where estancia_id = '$E' and tipo in ('labs_prequirurgicos', 'ecg', 'rx_torax', 'rx_lesion', 'vpo')")" t
+  pide "$ANA" "app.fn_egresar_censo('$E', 'alta', 'propios_medios', null, 'resueltos')" >/dev/null
+  dice "deshace su egreso" "$(pide "$ANA" "app.fn_deshacer_egreso('$E', 'Deshecho desde el aviso del egreso')")" "$E"
+  es "vuelven como estaban" "$(q -c "$LISTA")" "$ANTES"
+
   echo " Estado y grave"
   nuevo "$ANA" S60
   pide "$ANA" "$(estado alta_demorada Papeleo en_evolucion 'Manejo médico')" >/dev/null

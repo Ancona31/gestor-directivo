@@ -4,7 +4,7 @@
 --  · fn_cambiar_cama, fn_liberar_cama_fuera, fn_sale_de_unidad, fn_regreso_a_unidad, fn_espera_cama, fn_cambiar_estado y
 --    fn_marcar_grave reciben lo VISTO (p_visto). Si otra persona cambió ese dato, no se guarda y se contesta qué hay, quién y
 --    cuándo, con el interruptor «piso» encendido o apagado (pedido 2026-12-26-82). Lo que cambió la misma persona no se le
---    pregunta. Sin lo visto (versión anterior) se guarda como antes, con lo que 1359 impide siempre.
+--    pregunta. Sin lo visto (versión anterior) se guarda como antes, con lo que 1376 impide siempre.
 --  · La cama viaja como un solo dato, {cama, ajena}; dónde espera, {lugar, detalle}: un detalle no vale en otro lugar.
 --  · fn_usar_cama_apartada (nueva): «Liberar y usar» en una sola operación: cambian los dos pacientes o ninguno.
 --  · fn_deshacer_en_censo (nueva): regresa lo que ESE guardado reemplazó (lo dice la bitácora, no la pantalla), con su médico
@@ -15,15 +15,25 @@
 -- Varias unidades: el servicio sale de la sesión en la primera línea; pacientes, salidas, esperas, claves y bitácora se buscan
 -- dentro de él.
 
--- El paciente, apartado. Si ya egresó, el mismo rechazo de siempre, ahora con quién y cuándo.
-create function app.censo_apartar(p_estancia uuid) returns public.estancias
+-- El paciente, apartado con el candado débil de la 1376. Si ya egresó, el mismo rechazo de siempre, ahora con quién y cuándo.
+create function app.censo_apartar(p_estancia uuid, p_version integer default null) returns public.estancias
 language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
 declare
   v_servicio uuid := app.exigir_captura();
+  e public.estancias;
 begin
-  perform from public.estancias x where x.id = p_estancia and x.servicio_id = v_servicio for update;
-  perform app.avisar_egreso(p_estancia);
-  return app.censo_tomar_estancia(p_estancia);
+  select * into e from public.estancias x where x.id = p_estancia and x.servicio_id = v_servicio for no key update;
+  if e.id is null then
+    raise exception 'Paciente no encontrado en el censo' using errcode = 'P0002';
+  end if;
+  perform app.avisar_egreso(e.id);
+  if e.egreso_en is not null then
+    raise exception 'El paciente ya egresó del censo' using errcode = 'P0001';
+  elsif p_version <> e.version then
+    raise exception 'El paciente cambió mientras lo editabas; vuelve a cargar el censo'
+      using errcode = 'PT409', hint = 'conflicto_version';
+  end if;
+  return e;
 end $$;
 
 -- La cama como un solo dato.
@@ -86,7 +96,7 @@ declare
 begin
   return app.revisar_siempre('public.estancias', e.id,
     app.visto_sin_lo_mio('public.estancias', e.id, p_visto, v_ahora, c), v_ahora,
-    -- «b 2» y «B2» son la misma (1359).
+    -- «b 2» y «B2» son la misma (1376).
     app.cama_como_dato(case when app.clave_de_cama(e.servicio_id, p_cama) = app.clave_de_cama(e.servicio_id, e.cama) then e.cama else p_cama end, p_ajena), c);
 end $$;
 
@@ -108,7 +118,7 @@ language sql stable security definer set search_path = pg_catalog, public, pg_te
    order by k.ocurrido_en desc, k.id desc limit 1
 $$;
 
-revoke all on function app.censo_apartar(uuid), app.cama_como_dato(text, boolean),
+revoke all on function app.censo_apartar(uuid, integer), app.cama_como_dato(text, boolean),
   app.visto_sin_lo_mio(text, uuid, jsonb, jsonb, jsonb), app.revisar_cama(public.estancias, jsonb, text, boolean),
   app.revisar_siempre(text, uuid, jsonb, jsonb, jsonb, jsonb), app.cama_ultimo_cambio(public.estancias),
   app.cama_repetida(public.estancias, text, boolean)
@@ -140,10 +150,10 @@ begin
        and app.clave_de_cama(v_servicio, x.cama) = app.clave_de_cama(v_servicio, v_cama) and x.id <> p_estancia
      limit 1;
   end if;
-  if v_otra is not null then
-    perform from public.estancias x where x.id in (p_estancia, v_otra) and x.servicio_id = v_servicio
-     order by x.id for update;
-  end if;
+  -- 1376 · Como app.censo_tomar_estancia, pero con el candado débil: mientras espera la cama no detiene a quien, ya con ella,
+  -- solo apunta a uno de estos internamientos (el reingreso apunta al anterior).
+  perform from public.estancias x where x.id in (p_estancia, v_otra) and x.servicio_id = v_servicio
+   order by x.id for no key update;
   e := app.censo_apartar(p_estancia);
   r := app.guardado_repetido(p_clave, 'cama', jsonb_build_object('estancia', e.id, 'cama', v_cama, 'visto', p_visto,
                                                                'intercambiar', coalesce(p_intercambiar, false)));
@@ -152,9 +162,9 @@ begin
     return r || jsonb_build_object('repetido', true, 'cama', e.cama, 'version', e.version, 'cama_ajena', e.cama_ajena,
                                    'cama_de_la_otra', null);
   end if;
-  e := app.censo_tomar_estancia(p_estancia, p_version);
+  e := app.censo_apartar(p_estancia, p_version);
   v_antes := e;
-  -- 1359 · A quien está en otro servicio no se le pone cama de aquí, y al que ya regresó no se le anota una de allá.
+  -- 1376 · A quien está en otro servicio no se le pone cama de aquí, y al que ya regresó no se le anota una de allá.
   -- Sin saber qué veía la pantalla (versión anterior), basta que la cama sea de este servicio.
   if coalesce(p_de_otro_servicio <> e.cama_ajena,
               e.cama_ajena and v_cama is not null
@@ -186,6 +196,10 @@ begin
   if v_otra is not null and not e.cama_ajena then
     select * into o from public.estancias where id = v_otra and servicio_id = v_servicio;
     if o.egreso_en is null and app.clave_de_cama(v_servicio, o.cama) = app.clave_de_cama(v_servicio, v_cama) then
+      -- El turno del rol va antes que las dos camas.
+      if e.tratante_temporal then
+        perform from public.rol_tratante x where x.servicio_id = v_servicio for update;
+      end if;
       update public.estancias set cama = null where id = e.id and servicio_id = v_servicio;
       update public.estancias set cama = v_anterior where id = o.id and servicio_id = v_servicio;
     else
@@ -225,7 +239,7 @@ begin
     raise exception 'Indica la cama y de quién es' using errcode = '22023';
   end if;
   -- Los dos, siempre en el mismo orden: dos personas cruzadas esperan, no se traban.
-  perform from public.estancias x where x.id in (p_estancia, p_de) and x.servicio_id = v_servicio order by x.id for update;
+  perform from public.estancias x where x.id in (p_estancia, p_de) and x.servicio_id = v_servicio order by x.id for no key update;
   e := app.censo_apartar(p_estancia);
   r := app.guardado_repetido(p_clave, 'usar_cama', jsonb_build_object('estancia', e.id, 'de', p_de, 'cama', v_cama, 'visto', p_visto));
   if r is not null then
@@ -249,6 +263,10 @@ begin
         coalesce(' ' || app.texto_quien_y_cuando(
           app.guardado_ultimo_cambio('public.estancias', o.id, array['cama', 'cama_ajena']), 'cambió', 'cambiaste') || '.', '') else '' end
       using errcode = 'P0001', hint = 'otra_cama';
+  end if;
+  -- El turno del rol va antes que las camas (1376).
+  if e.tratante_temporal then
+    perform from public.rol_tratante x where x.servicio_id = v_servicio for update;
   end if;
   perform app.fn_liberar_cama_fuera(o.id, null, v_cama);
   v_uso := app.fn_cambiar_cama(e.id, v_cama, p_de_otro_servicio => coalesce((p_visto #>> '{cama,ajena}')::boolean, false), p_visto => p_visto);
@@ -288,7 +306,7 @@ begin
     raise exception 'Ese cambio no se puede deshacer' using errcode = 'P0002';
   end if;
   v_otra := (g.resultado ->> 'otra')::uuid;
-  perform from public.estancias x where x.id in (p_estancia, v_otra) and x.servicio_id = v_servicio order by x.id for update;
+  perform from public.estancias x where x.id in (p_estancia, v_otra) and x.servicio_id = v_servicio order by x.id for no key update;
   e := app.censo_apartar(p_estancia);
   select * into c from auditoria.cambios k
    where k.id = (g.resultado ->> 'cambio_id')::bigint and k.unidad_id = e.unidad_id and k.servicio_id = v_servicio
@@ -352,7 +370,7 @@ begin
     end if;
   end if;
 
-  -- El turno del rol, antes que la cama: el mismo orden que al darla (1359).
+  -- El turno del rol, antes que la cama: el mismo orden que al darla (1376).
   if 'tratante_temporal' = any (v_puso) then
     select * into t from public.rol_tratante x where x.servicio_id = v_servicio for update;
   end if;
@@ -426,7 +444,7 @@ begin
   if e.cama_ajena or e.cama is null then
     raise exception 'No tiene cama apartada: ya está sin cama' using errcode = 'P0001';
   end if;
-  -- 1359 · Solo se libera la cama que se nombró. Sin nombre (versión anterior), la que tenía al salir o puso esta persona.
+  -- 1376 · Solo se libera la cama que se nombró. Sin nombre (versión anterior), la que tenía al salir o puso esta persona.
   v_cambio := app.guardado_ultimo_cambio('public.estancias', e.id, array['cama']);
   if coalesce(app.clave_de_cama(v_servicio, p_cama) <> app.clave_de_cama(v_servicio, e.cama),
               (v_cambio ->> 'en')::timestamptz > s.creado_en and not coalesce((v_cambio #>> '{por,tu}')::boolean, false)) then
@@ -516,7 +534,7 @@ begin
   if v_salio < now() - interval '48 hours' then
     raise exception 'La hora de salida es de hace más de 48 horas' using errcode = '22023';
   end if;
-  -- 1359 · Solo se libera la cama que se nombró.
+  -- 1376 · Solo se libera la cama que se nombró.
   if p_cama is not null and not coalesce(p_guarda_cama, true) then
     v_ya_sin_cama := app.revisar_cama(e, p_visto, null, false) = 'igual';
   end if;
@@ -988,7 +1006,7 @@ begin
 end $$;
 revoke all on function app.revisar_estado(public.estancias, jsonb, text, text) from public, anon, authenticated, service_role;
 
--- p_sin_cirugia: «se va sin operarse» en el mismo guardado (como el egreso, 1359): todo o nada.
+-- p_sin_cirugia: «se va sin operarse» en el mismo guardado (como el egreso, 1376): todo o nada.
 drop function app.fn_cambiar_estado(uuid, public.estado_estancia, text, integer);
 CREATE OR REPLACE FUNCTION app.fn_cambiar_estado(p_estancia uuid, p_estado estado_estancia, p_motivo text DEFAULT NULL::text, p_version integer DEFAULT NULL::integer, p_visto jsonb DEFAULT NULL::jsonb, p_sin_cirugia text DEFAULT NULL::text)
  RETURNS estancias
@@ -1114,3 +1132,25 @@ revoke all on function app.fn_marcar_grave(uuid, boolean, text, integer, jsonb) 
 grant execute on function app.fn_marcar_grave(uuid, boolean, text, integer, jsonb) to authenticated;
 comment on function app.fn_marcar_grave(uuid, boolean, text, integer, jsonb) is
   'guardado: compara si está grave y por qué con lo que se veía (app.revisar_siempre); sin lo visto, la versión (1297)';
+
+-- ── «Deshacer» un egreso ─────────────────────────────────────────────────────────────────────────
+-- Los pendientes vuelven en el orden que tenían. Los pedidos en un mismo guardado comparten hora y se ordenan por su
+-- identificador: el nuevo empieza como el del cerrado.
+CREATE OR REPLACE FUNCTION app.pendiente_reabrir_del_egreso(x pendientes)
+ RETURNS uuid
+ LANGUAGE sql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+AS $function$
+  insert into public.pendientes (id, unidad_id, servicio_id, estancia_id, tipo, descripcion, origen, regla_clave, anterior_id, datos, creado_por,
+                                 visto_en, visto_por)
+  values ((left(x.id::text, 24) || right(gen_random_uuid()::text, 12))::uuid, x.unidad_id, x.servicio_id, x.estancia_id, x.tipo, x.descripcion,
+          case when x.origen = 'regla' and not x.cerrado_al_egreso then 'cadena' else x.origen end,
+          case when x.cerrado_al_egreso then x.regla_clave end, x.id,
+          (x.datos - 'sin_cirugia') || jsonb_build_object('reabre', 'egreso_deshecho', 'del_egreso', x.id)
+            || case when coalesce(x.datos ->> 'reabre', 'egreso_deshecho') = 'egreso_deshecho' then '{}'
+                    else jsonb_build_object('reabria', x.datos -> 'reabre') end,
+          app.personal_actual(), x.visto_en, x.visto_por)
+  on conflict do nothing
+  returning id
+$function$;

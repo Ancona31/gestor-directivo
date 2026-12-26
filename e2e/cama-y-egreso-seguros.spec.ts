@@ -729,12 +729,14 @@ for (const ancho of [320, 1280])
     await page.waitForTimeout(600);
     expect(await encimados(hoja)).toEqual([]);
     await foto(page, `motivo-${ancho}`);
-    // Escape o la X no pierden lo escrito en «Otro».
+    // Escape o la X no pierden lo escrito.
     await hoja.getByRole("button", { name: "Otro" }).click();
     await hoja.getByLabel("Motivo").fill("Lo confundieron");
     await page.keyboard.press("Escape");
     await expect(hoja).toBeHidden();
+    // Al volver se elige otra vez de la lista; lo escrito sigue en «Otro».
     await deshacerA(page, nombre).click();
+    await hoja.getByRole("button", { name: "Otro" }).click();
     await expect(hoja.getByLabel("Motivo")).toHaveValue("Lo confundieron");
     await hoja.getByRole("button", { name: "Regresar al censo" }).click();
     await expect(page.getByText(`${nombre} · cama 701`)).toBeVisible();

@@ -852,7 +852,7 @@ begin
     -- La cama, dónde espera y salir de la unidad con lo que se veía; «Deshacer» solo lo propio (1431).
     ('app.fn_usar_cama_apartada(uuid, uuid, text, jsonb, uuid)', '{authenticated}'),
     ('app.fn_deshacer_en_censo(uuid, uuid, uuid)', '{authenticated}'),
-    ('app.censo_apartar(uuid)', '{}'),
+    ('app.censo_apartar(uuid, integer)', '{}'),
     ('app.cama_como_dato(text, boolean)', '{}'),
     ('app.visto_sin_lo_mio(text, uuid, jsonb, jsonb, jsonb)', '{}'),
     ('app.revisar_cama(public.estancias, jsonb, text, boolean)', '{}'),
