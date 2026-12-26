@@ -9,6 +9,8 @@
 --    cerrada no cambia. Reconstrucción: solo el jefe, solo su servicio, solo días terminados.
 -- Sin horas futuras ni dependencia de la hora del día (corre igual a las 00:10 y a las 23:50).
 begin;
+-- Una unidad de esta prueba tiene la zona rota, fuera de las de México (1352).
+drop trigger if exists zona_de_mexico on public.unidades;
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 

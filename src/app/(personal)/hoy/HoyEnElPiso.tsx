@@ -328,6 +328,7 @@ export function HoyEnElPiso(props: PropsHoy) {
       esJefe={props.esJefe}
       rol={props.rol ?? (props.esJefe ? "jefe" : null)}
       pacientes={props.censo.pacientes}
+      versionCenso={props.censo.generadoEn}
       versionDatos={props.hoy.generado_en}
       cuotaAdjuntos={{
         archivos: props.censo.config.adjuntos_max_por_estancia,

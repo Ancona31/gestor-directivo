@@ -139,7 +139,7 @@ export function leyendaRenglon(r: RenglonProtocolo, ahora: Date): string {
       return "Falta";
     case "no_la_pide":
       return r.edadRegla
-        ? `La regla no la pide (${r.edadRegla} años o menos, sin crónicas)`
+        ? `La regla no la pide (${r.edadRegla} años o menos, sin crónicas anotadas)`
         : "La regla no la pide";
     case "opcional":
       return "Opcional · se elige en su pendiente";

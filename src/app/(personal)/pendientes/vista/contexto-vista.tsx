@@ -51,6 +51,8 @@ export interface ValorVista {
   generadoEn: string | undefined;
   yo: string | null;
   delCenso: DelCenso;
+  /** El paciente en el censo: de ahí sale lo que tiene anotado (alergias, crónicas…). */
+  censoDe: (estanciaId: string) => PacienteDelCenso | undefined;
   pacienteDe: (estanciaId: string) => PacienteDeHoy | undefined;
   /** «62 a · Fractura de radio distal izquierdo» (del censo), o null. */
   detalleDe: (estanciaId: string) => string | null;

@@ -10,6 +10,7 @@
  * La clasificación vive en la pieza común (src/lib/datos/errores.ts, `clasificarError`); aquí
  * quedan los textos y los tipos del censo.
  */
+import { choqueDeError, type Choque } from "@/lib/dominio/guardado";
 import { clasificarError, type CodigoError, type ErrorDeBase } from "@/lib/datos/errores";
 import {
   leerDetalleYaHecho,
@@ -35,18 +36,22 @@ export class ErrorCenso extends Error {
   readonly sqlstate: string | null;
   /** Con `codigo` «ya_hecho»: si ya se cerró o solo avanzó al segundo tiempo. */
   readonly yaHecho: YaHecho | null;
+  /** Otra persona cambió antes el dato, o hay que confirmar lo que se quita (1309): qué hay, quién y cuándo. */
+  readonly choque: Choque | null;
 
   constructor(
     codigo: CodigoErrorCenso,
     mensaje: string,
     sqlstate: string | null = null,
     yaHecho: YaHecho | null = null,
+    choque: Choque | null = null,
   ) {
     super(mensaje);
     this.name = "ErrorCenso";
     this.codigo = codigo;
     this.sqlstate = sqlstate;
     this.yaHecho = yaHecho;
+    this.choque = choque;
   }
 }
 
@@ -56,10 +61,18 @@ type ErrorPostgrest = ErrorDeBase & { message: string };
  * El resultado fallido de una acción con un ErrorCenso: el mensaje y, si otra persona ya lo hizo,
  * `yaHecho` para que la pantalla lo diga amable y vuelva a leer (0591).
  */
-export function fallaCenso(e: ErrorCenso): { ok: false; error: string; yaHecho?: YaHecho } {
-  return e.yaHecho
-    ? { ok: false, error: e.message, yaHecho: e.yaHecho }
-    : { ok: false, error: e.message };
+export function fallaCenso(e: ErrorCenso): {
+  ok: false;
+  error: string;
+  yaHecho?: YaHecho;
+  choque?: Choque;
+} {
+  return {
+    ok: false,
+    error: e.message,
+    ...(e.yaHecho ? { yaHecho: e.yaHecho } : {}),
+    ...(e.choque ? { choque: e.choque } : {}),
+  };
 }
 
 /**
@@ -107,7 +120,7 @@ export function errorCenso(error: ErrorPostgrest): ErrorCenso {
       : codigo === "desconocido"
         ? `No se pudo completar la operación (${error.message}).`
         : error.message;
-  return new ErrorCenso(codigo, mensaje, code);
+  return new ErrorCenso(codigo, mensaje, code, null, choqueDeError(error));
 }
 
 /**

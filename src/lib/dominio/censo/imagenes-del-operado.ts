@@ -53,10 +53,12 @@ export function imagenesDelOperado<A extends Abierto>(o: {
   fotos: readonly FotosDePendiente[];
 }): ImagenesDelOperado<A> | null {
   type Candidato = { abierto: A | null; hecho: RenglonHistorial | null; en: string; rango: number };
-  const abiertosIds = new Set(o.pendientes.map((x) => x.id));
+  // El censo y el historial se leen por separado. Un pendiente cerrado no se reabre (cada cambio es otra fila): si uno
+  // de los dos lo trae contestado, esa lectura es la más nueva.
+  const cerrados = new Set(o.historial.filter((r) => r.estado !== "abierto").map((r) => r.id));
   const candidatos = (tipo: TipoImagenDelOperado): Candidato[] => [
     ...o.pendientes
-      .filter((x) => x.tipo === tipo)
+      .filter((x) => x.tipo === tipo && !cerrados.has(x.id))
       .map((x) => ({
         abierto: x,
         hecho: null,
@@ -64,7 +66,7 @@ export function imagenesDelOperado<A extends Abierto>(o: {
         rango: deLaCirugia(x) ? 2 : x.descripcion ? 0 : 1,
       })),
     ...o.historial
-      .filter((r) => r.tipo === tipo && r.estado !== "abierto" && !abiertosIds.has(r.id))
+      .filter((r) => r.tipo === tipo && r.estado !== "abierto")
       .map((r) => ({
         abierto: null,
         hecho: r,

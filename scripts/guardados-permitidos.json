@@ -47,7 +47,6 @@
       "fn_configurar_unidad_pcr",
       "fn_configurar_unidades_destino",
       "fn_configurar_vigencia_labs",
-      "fn_contestar_antecedente",
       "fn_contestar_interconsulta",
       "fn_corregir_diagnostico",
       "fn_corregir_laboratorio_personalizado",

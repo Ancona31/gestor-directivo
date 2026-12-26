@@ -37,7 +37,9 @@ import {
   leerGruposDisponibles,
 } from "./acciones";
 import { useAntesDeAplicar } from "./PedidosQueCambian";
+import type { Resultado } from "@/lib/datos/material/comun";
 import type { GrupoParaContrato } from "@/lib/datos/material/contratos";
+import { esViejo } from "@/lib/material/guardado";
 import type { ContratoParaGrupos } from "./FichaEmpresa";
 import { FormContrato, FormProveedor, Grupo } from "./piezas";
 import type { ContratoParaExcel } from "./SubirExcel";
@@ -116,7 +118,12 @@ export function AltaContrato({
   const [nuevos, setNuevos] = useState<GrupoNuevo[]>([]);
   const { guardar, ocupado, avisos } = useCambios();
   // Agregar no pisa nada: solo la clave, para que repetirlo por mala señal no lo agregue dos veces.
-  const { clave } = useVisto("alta", {});
+  const { clave, guardado } = useVisto("alta", {});
+  // Ya se había agregado y alguien lo quitó: agregarlo de nuevo es otro guardado.
+  const conClaveNueva = <T,>(r: Resultado<T>) => {
+    if (esViejo(r)) guardado({});
+    return r;
+  };
   const { antesDeAplicar, revisando, dialogo } = useAntesDeAplicar();
 
   const errorProveedor = errorDeProveedor(proveedor);
@@ -165,7 +172,9 @@ export function AltaContrato({
           contrato,
           [],
           clave([proveedor, contrato]),
-        ).catch(siFallaLaAccion(SIN_CONEXION)),
+        )
+          .then(conClaveNueva)
+          .catch(siFallaLaAccion(SIN_CONEXION)),
       (f) => {
         const c = f.contratos.find((x) => x.numero === numero);
         if (c) alSubirExcel(f, { id: c.id, version: c.version, numero: c.numero, anio: c.anio });
@@ -222,7 +231,9 @@ export function AltaContrato({
               lista,
               clave([proveedor, contrato, lista]),
             )
-        ).catch(siFallaLaAccion(SIN_CONEXION)),
+        )
+          .then(conClaveNueva)
+          .catch(siFallaLaAccion(SIN_CONEXION)),
       (f) => {
         alGuardado(
           f,

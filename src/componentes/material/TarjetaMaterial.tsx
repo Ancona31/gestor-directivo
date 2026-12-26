@@ -19,6 +19,7 @@ import {
   type PedidoMaterial,
   type RenglonPedido,
 } from "@/lib/material/pedido";
+import { esViejo } from "@/lib/material/guardado";
 import { loQueSeManda } from "@/lib/material/repetir";
 import { fechaCorta } from "@/lib/material/contratos";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
@@ -447,7 +448,7 @@ function MarcarAMano({
 }) {
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const { visto, clave, trasChoque } = useVisto(
+  const { visto, clave, trasChoque, guardado } = useVisto(
     abierto ? (p.solicitudId ?? "pedido") : null,
     marcasVistas(p),
   );
@@ -480,8 +481,10 @@ function MarcarAMano({
       return setChoco({ opcion: o, estado, choque, escrito, abierto: true });
     }
     setChoco((x) => x && { ...x, abierto: false });
-    if (r.ok) alCerrar();
-    else setError(r.error);
+    if (r.ok) return alCerrar();
+    // Alguien cambió el pedido: la lista ya trae lo de ahora, y marcar de nuevo es otro guardado.
+    if (esViejo(r)) guardado(marcasVistas(p));
+    setError(r.error);
   }
   return (
     <Modal

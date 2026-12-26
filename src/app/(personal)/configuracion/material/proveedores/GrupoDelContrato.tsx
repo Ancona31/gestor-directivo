@@ -23,7 +23,7 @@ import {
   type FichaEmpresa,
   type GrupoContrato,
 } from "@/lib/material/contratos";
-import { apartarChoque, type ConChoque } from "@/lib/material/guardado";
+import { apartarChoque, esViejo, type ConChoque } from "@/lib/material/guardado";
 import { loQueSeManda } from "@/lib/material/repetir";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { useCambios } from "../../../jefatura/_componentes/useCambios";
@@ -39,6 +39,7 @@ import {
 import { AvisoCambios } from "./AvisoCambios";
 import { BotonIcono, ConfirmarAjuste, Grupo } from "./piezas";
 import { TarjetaDeChoque } from "./TarjetaDeChoque";
+import { useDosValores } from "./useDosValores";
 
 const SIN_CONEXION = () => ({
   ok: false as const,
@@ -92,6 +93,7 @@ export function GrupoDelContrato({
   const [agregando, setAgregando] = useState(false);
   const [texto, setTexto] = useState("");
   const { guardar, ocupado, avisos } = useCambios();
+  const dosValores = useDosValores("en_contrato", { guardar, ocupado }, releer);
 
   useEffect(() => {
     if (inicial) return;
@@ -147,16 +149,21 @@ export function GrupoDelContrato({
   const grupo = g;
   const puestas = new Set(grupo.claves.map((k) => k.clave));
 
-  function quitar(visto: Visto<{ claves: string[] }>) {
+  function quitar(visto: Visto<{ claves: string[] }>, tras: Choque | null = null) {
     setQuitando(false);
     guardar<ConChoque<FichaEmpresa>>(
       () =>
         quitarGrupo(grupo.id, empresaId, grupo.contratoVersion, {
           visto,
-          clave: deQuitar.clave(loQueSeManda(grupo.id, visto)),
+          clave: deQuitar.clave(loQueSeManda(grupo.id, visto, tras)),
         })
           .catch(siFallaLaAccion(SIN_CONEXION))
-          .then((r) => apartarChoque(r)),
+          .then((r) => {
+            if (esViejo(r)) {
+              dejarElGrupo();
+            }
+            return apartarChoque(r);
+          }),
       (r) => {
         setChoqueAlQuitar(r.choque);
         if (r.choque) return null;
@@ -209,6 +216,14 @@ export function GrupoDelContrato({
         if (r.ok) setG(r.valor);
       });
   }
+  function dejarElGrupo() {
+    setChoqueAlQuitar(null);
+    deQuitar.guardado({ claves: grupo.claves.map((k) => k.clave) });
+    releer();
+  }
+  // Quitarlo se repitió por mala señal y ya estaba otra vez en el contrato (1364).
+  const volvioElGrupo =
+    choqueAlQuitar?.tipo === "cambio" && choqueAlQuitar.datos[0]?.dato === "grupo";
   const nombreDeGrupo = (_: string, de: unknown) =>
     de === grupo.id
       ? grupo.nombre
@@ -217,11 +232,10 @@ export function GrupoDelContrato({
   function quitarOReponer(k: ClaveDeGrupo, quitar: boolean) {
     setQuitarK(null);
     setCambiosHechos([]);
-    guardar(
-      () =>
-        quitarClave(k.id, grupo.id, quitar, grupo.contratoVersion).catch(
-          siFallaLaAccion(SIN_CONEXION),
-        ),
+    dosValores.poner(
+      { id: k.id, nombre: `${k.nombreCorto} · ${k.clave}` },
+      !quitar,
+      (g) => quitarClave(k.id, grupo.id, quitar, grupo.contratoVersion, g),
       (v) => {
         setCambio(true);
         setG(v.grupo);
@@ -509,7 +523,7 @@ export function GrupoDelContrato({
             .join(", ")
         }
         textos={{
-          titulo: "El grupo tiene claves nuevas",
+          titulo: volvioElGrupo ? "Alguien volvió a agregarlo" : "El grupo tiene claves nuevas",
           tuyo: "Quitar el grupo",
           alAbrir: `Al abrir tenía ${plural(grupo.claves.length, "clave", "claves")}`,
           textoDejar: "Dejar el grupo",
@@ -517,16 +531,19 @@ export function GrupoDelContrato({
         }}
         descripcion={grupo.nombre}
         guardando={ocupado}
-        alCerrar={() => setChoqueAlQuitar(null)}
-        alDejar={() => {
-          setChoqueAlQuitar(null);
-          releer();
-        }}
+        // Ya vio cómo está: quitarlo después es otro cambio, no una repetición.
+        alCerrar={dejarElGrupo}
+        alDejar={dejarElGrupo}
         alPoner={() => {
           const d = choqueAlQuitar?.tipo === "cambio" ? choqueAlQuitar.datos[0] : null;
-          if (d) quitar(congelar({ claves: Array.isArray(d.ahora) ? d.ahora.map(String) : [] }));
+          if (d)
+            quitar(
+              congelar({ claves: Array.isArray(d.ahora) ? d.ahora.map(String) : [] }),
+              choqueAlQuitar,
+            );
         }}
       />
+      {dosValores.tarjeta}
       <Alerta
         abierto={quitando}
         alCerrar={() => setQuitando(false)}

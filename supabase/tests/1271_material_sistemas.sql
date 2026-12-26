@@ -148,7 +148,7 @@ begin
   assert has_function_privilege('authenticated', 'app.regiones_sistemas_material()', 'EXECUTE');
   assert has_function_privilege('authenticated', 'app.juegos_material()', 'EXECUTE');
   assert has_function_privilege('authenticated', 'app.fn_guardar_sistema_material(uuid, text, text, text, jsonb, text[], integer, jsonb, uuid)', 'EXECUTE');
-  assert has_function_privilege('authenticated', 'app.fn_activar_sistema_material(uuid, boolean, integer)', 'EXECUTE');
+  assert has_function_privilege('authenticated', 'app.fn_activar_sistema_material(uuid, boolean, integer, jsonb, uuid)', 'EXECUTE');
   assert has_function_privilege('authenticated', 'app.fn_guardar_juego_material(uuid, text, text[], integer, jsonb, uuid)', 'EXECUTE');
   assert not has_function_privilege('authenticated', 'app.sembrar_sistemas_material(uuid)', 'EXECUTE');
   assert not has_function_privilege('service_role', 'app.sembrar_sistemas_material(uuid)', 'EXECUTE');

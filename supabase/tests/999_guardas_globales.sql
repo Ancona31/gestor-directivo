@@ -225,6 +225,12 @@ begin
     ('app.nombre_busqueda(text)', '{authenticated,service_role}'),
     ('app.sesion()', '{authenticated}'),
     ('app.jefe()', '{authenticated}'),
+    -- 1352–1356: la zona válida, y la sesión y el jefe con la zona de su unidad.
+    ('app.es_zona_de_mexico(text)', '{}'),
+    ('app.unidad_zona_valida()', '{}'),
+    ('app.incapacidad_cierre_en_orden()', '{}'),
+    ('app.sesion_con_zona()', '{authenticated}'),
+    ('app.jefe_con_zona()', '{authenticated}'),
     ('app.es_jefe()', '{authenticated}'),
     ('app.servicio_id()', '{authenticated}'),
     ('app.unidad_id()', '{authenticated}'),
@@ -382,7 +388,28 @@ begin
     ('app.fn_requiere_protocolo(uuid, boolean)', '{authenticated}'),
     ('app.fn_decidir_pendiente(uuid, public.decision_pendiente, text)', '{authenticated}'),
     -- Preguntas del ingreso contestadas al cerrarlas (0310, defecto D1 de la mesa de Piso)
-    ('app.fn_contestar_antecedente(uuid, text, text[])', '{authenticated}'),
+    ('app.fn_contestar_antecedente(uuid, text, text[], jsonb, uuid, text[], boolean)', '{authenticated}'),
+    -- 1345: sumar sin pisar a otra persona, y deshacer solo lo propio.
+    ('app.fn_deshacer_antecedente(uuid, text, uuid, uuid)', '{authenticated}'),
+    ('app.antecedente_ultimo_cambio(public.estancias, text, bigint)', '{}'),
+    ('app.antecedente_en_bitacora(text, jsonb)', '{}'),
+    ('app.antecedente_abierto(public.estancias, text)', '{}'),
+    ('app.antecedente_preguntar(public.estancias, text)', '{}'),
+    ('app.antecedente_tocado(public.estancias, text, bigint, text[], text[])', '{}'),
+    ('app.lista_regresar(text[], text[], text[])', '{}'),
+    ('app.antecedentes_sin_contestar()', '{authenticated}'),
+    ('app.antecedente_sin_contestar(public.estancias, text)', '{}'),
+    ('app.antecedente_anotado(public.estancias, text)', '{}'),
+    ('app.antecedente_escribir(public.estancias, text, text[], boolean)', '{}'),
+    ('app.antecedente_tomar(uuid, text)', '{}'),
+    ('app.antecedente_respuesta(text[])', '{}'),
+    ('app.antecedente_paciente(public.estancias)', '{}'),
+    ('app.antecedente_servicio(public.estancias, text)', '{}'),
+    ('app.antecedente_en_palabras(public.estancias, text)', '{}'),
+    ('app.nota_vigente(uuid, text, text, text)', '{authenticated}'),
+    ('app.antecedente_nacido_tocado(public.pendientes)', '{}'),
+    ('app.antecedente_notas_sin_respuesta(uuid)', '{}'),
+    ('app.antecedente_volver_a_pedir(uuid)', '{}'),
     ('app.fn_egresar_censo(uuid, public.tipo_egreso, public.medio_egreso, text, text, jsonb, text, timestamptz)', '{authenticated}'),
     ('app.fn_preparar_cirugia(uuid, date)', '{authenticated}'),
     ('app.fn_marcar_preparacion(uuid, public.tarea_preparacion, boolean)', '{authenticated}'),
@@ -808,6 +835,7 @@ begin
     ('app.guardado_choque(text,text,uuid,text[],jsonb,jsonb)', '{}'),
     ('app.guardado_listo(uuid,jsonb)', '{}'),
     ('app.guardado_quien(uuid)', '{}'),
+    ('app.autor_del_cambio(uuid, uuid, uuid, uuid, timestamptz)', '{}'),
     ('app.guardado_repetido(uuid,text,jsonb)', '{}'),
     ('app.guardado_ultimo_cambio(text,uuid,text[])', '{}'),
     ('app.guardados_protegidos(text)', '{}'),
@@ -1205,7 +1233,7 @@ begin
     ('app.regiones_sistemas_material()', '{authenticated}'),
     ('app.juegos_material()', '{authenticated}'),
     ('app.fn_guardar_sistema_material(uuid, text, text, text, jsonb, text[], integer, jsonb, uuid)', '{authenticated}'),
-    ('app.fn_activar_sistema_material(uuid, boolean, integer)', '{authenticated}'),
+    ('app.fn_activar_sistema_material(uuid, boolean, integer, jsonb, uuid)', '{authenticated}'),
     ('app.fn_guardar_juego_material(uuid, text, text[], integer, jsonb, uuid)', '{authenticated}'),
     -- 1268–1269 · Material: proveedores y contratos a mano (piezas internas sin conceder; todo,
     -- lecturas incluidas, solo de la jefatura: hay precios).
@@ -1227,7 +1255,7 @@ begin
     ('app.fn_guardar_empresa_proveedora(uuid, text, text, text, text, integer, jsonb, uuid)', '{authenticated}'),
     ('app.fn_guardar_contrato_material(uuid, text, integer, date, date, text, numeric, numeric, integer, jsonb, uuid)', '{authenticated}'),
     ('app.fn_agregar_grupos_contrato(uuid, jsonb, integer, uuid)', '{authenticated}'),
-    ('app.fn_quitar_grupo_contrato(uuid, integer, jsonb)', '{authenticated}'),
+    ('app.fn_quitar_grupo_contrato(uuid, integer, jsonb, uuid)', '{authenticated}'),
     ('app.fn_mover_clave_contrato(uuid, uuid, integer, jsonb, uuid)', '{authenticated}'),
     ('app.fn_poner_precio_contrato(uuid, numeric, integer, jsonb, uuid)', '{authenticated}'),
     ('app.fn_anotar_extension_contrato(uuid, date, numeric, text, uuid)', '{authenticated}'),
@@ -1236,9 +1264,9 @@ begin
     ('app.datos_tocados(jsonb, jsonb)', '{}'),
     ('app.revisar_repetido(text, uuid, jsonb, jsonb, jsonb, jsonb)', '{}'),
     ('app.contrato_apartado(public.personal, uuid, integer, boolean)', '{}'),
-    -- 1455 · Material: si una carga de Excel cambió algo.
+    -- 1365 · Material: si una carga de Excel cambió algo.
     ('app.carga_excel_cambio(jsonb, jsonb)', '{}'),
-    -- 1450 · Material: sistemas, juegos y claves; lo de escribir queda interno.
+    -- 1364 · Material: sistemas, juegos y claves; lo de escribir queda interno.
     ('app.guardar_sistema_material(uuid, text, text, text, jsonb, text[], integer)', '{}'),
     ('app.guardar_juego_material(uuid, text, text[], integer)', '{}'),
     ('app.guardar_clave_material(text, text, text[], boolean, integer)', '{}'),
@@ -1246,6 +1274,8 @@ begin
     ('app.nombres_como_renglones(text[])', '{}'),
     ('app.clave_material_reemplazo(uuid, text, public.claves_material, integer)', '{}'),
     ('app.choque_de_renglones(text, jsonb)', '{}'),
+    ('app.material_sigue_igual(jsonb, integer, text)', '{}'),
+    ('app.clave_de_contrato_repetida(jsonb, public.contrato_claves, integer, jsonb, boolean, date)', '{}'),
     ('app.fn_anular_extension_contrato(uuid, integer)', '{authenticated}'),
     -- 1280–1281 · Material: resolver el proveedor y aviso de cambio de proveedor (internas: las
     -- llaman las funciones security definer de Quirófano y los disparadores; nadie de la app).
@@ -1273,13 +1303,13 @@ begin
     ('app.acomodo_excel_material(uuid)', '{authenticated}'),
     -- 1270, 1274, 1275 y 1282 · Material: desactivar desde la pantalla, prefijos CIE-9 de fábrica
     -- (siembra interna) y el aviso de cambio de proveedor (lectura solo de la jefatura).
-    ('app.fn_activar_empresa_proveedora(uuid, boolean, integer)', '{authenticated}'),
-    ('app.fn_activar_contrato_material(uuid, boolean, integer)', '{authenticated}'),
-    ('app.fn_quitar_clave_contrato(uuid, integer)', '{authenticated}'),
-    ('app.fn_reponer_clave_contrato(uuid, integer)', '{authenticated}'),
+    ('app.fn_activar_empresa_proveedora(uuid, boolean, integer, jsonb, uuid)', '{authenticated}'),
+    ('app.fn_activar_contrato_material(uuid, boolean, integer, jsonb, uuid)', '{authenticated}'),
+    ('app.fn_quitar_clave_contrato(uuid, integer, jsonb, uuid)', '{authenticated}'),
+    ('app.fn_reponer_clave_contrato(uuid, integer, jsonb, uuid)', '{authenticated}'),
     ('app.cie9_de_fabrica(text)', '{}'),
     ('app.sembrar_cie9_material(uuid)', '{}'),
-    ('app.fn_activar_juego_material(uuid, boolean, integer)', '{authenticated}'),
+    ('app.fn_activar_juego_material(uuid, boolean, integer, jsonb, uuid)', '{authenticated}'),
     ('app.cambios_proveedor_material(uuid)', '{authenticated}'),
     -- 1283–1288 · Material, etapa B: el pedido, el proveedor y el material usado (internas sin
     -- conceder; pedir, leer y registrar, el servicio; marcar a mano y ensayar un contrato, la jefatura;
@@ -1302,7 +1332,7 @@ begin
     ('app.material_apartados(public.cirugias, public.estancias)', '{}'),  -- 1344
     ('app.material_esperan(public.estancias)', '{}'),  -- 1344
     ('app.material_otros(public.cirugias, public.estancias, uuid)', '{}'),  -- 1344
-    -- 1455: el pedido, la marca, lo usado y el Excel, con la regla de los guardados (internas; los precios, la jefatura).
+    -- 1365: el pedido, la marca, lo usado y el Excel, con la regla de los guardados (internas; los precios, la jefatura).
     ('app.material_revisar(jsonb, jsonb, jsonb, jsonb)', '{}'),
     ('app.material_pedido_protegido(uuid, public.solicitudes_material, public.solicitud_material_pedidos, jsonb, text, jsonb, boolean)', '{}'),
     ('app.material_usado_valores(jsonb)', '{}'),

@@ -58,6 +58,7 @@ import {
 } from "./piezas";
 import type { ContratoParaExcel } from "./SubirExcel";
 import { TarjetaDeChoque } from "./TarjetaDeChoque";
+import { useDosValores } from "./useDosValores";
 
 const SIN_CONEXION = () => ({
   ok: false as const,
@@ -167,11 +168,13 @@ export function FichaDeEmpresa({
       });
   }
 
+  const dosValores = useDosValores("activo", cambiosEmpresa, releer);
   function activarla() {
     setAjustar(false);
-    cambiosEmpresa.guardar(
-      () =>
-        activarEmpresa(ficha.id, !ficha.activo, ficha.version).catch(siFallaLaAccion(SIN_CONEXION)),
+    dosValores.poner(
+      ficha,
+      !ficha.activo,
+      (g) => activarEmpresa(ficha.id, !ficha.activo, ficha.version, g),
       (f) => {
         alCambiar(f, f.activo ? "Proveedor reactivado." : "Proveedor desactivado.", "ajuste");
         return null;
@@ -446,6 +449,7 @@ export function FichaDeEmpresa({
         alConfirmar={activarla}
         alCerrar={() => setAjustar(false)}
       />
+      {dosValores.tarjeta}
     </div>
   );
 }
@@ -490,13 +494,13 @@ function TarjetaContrato({
   const desactivado = c.desactivadoEn !== null;
   const claves = c.grupos.reduce((n, g) => n + g.claves, 0);
 
+  const dosValores = useDosValores("activo", { guardar, ocupado }, alReleer);
   function activarlo() {
     setAjustar(false);
-    guardar(
-      () =>
-        activarContrato(c.id, empresaId, desactivado, c.version).catch(
-          siFallaLaAccion(SIN_CONEXION),
-        ),
+    dosValores.poner(
+      { id: c.id, nombre: `Contrato ${c.anio} · ${c.numero}` },
+      desactivado,
+      (g) => activarContrato(c.id, empresaId, desactivado, c.version, g),
       (f) => {
         alCambiar(f, desactivado ? "Contrato reactivado." : "Contrato desactivado.");
         return null;
@@ -774,6 +778,7 @@ function TarjetaContrato({
           alConfirmar={activarlo}
           alCerrar={() => setAjustar(false)}
         />
+        {dosValores.tarjeta}
 
         <DiscrepanciasResueltas
           abierto={verDiscrepancias}

@@ -11,9 +11,12 @@ import { choqueDeError, type Choque, type Visto } from "@/lib/dominio/guardado";
  * sesión y vuelve a exigir la jefatura (app.exigir_jefatura_de_material).
  */
 export type { ClienteSupabase };
-/** Como el de la jefatura; si otra persona cambió antes el mismo dato, además dice qué hay, quién y cuándo. */
+/**
+ * Como el de la jefatura; si otra persona cambió antes el mismo dato, además dice qué hay, quién y cuándo (`choque`).
+ * `viejo`: cambió y la base no dice qué (con la protección apagada, 1357). Hay que releer, y guardar de nuevo lleva otra clave.
+ */
 export type Resultado<T = undefined> =
-  { ok: true; valor: T } | { ok: false; error: string; choque?: Choque };
+  { ok: true; valor: T } | { ok: false; error: string; choque?: Choque; viejo?: true };
 export interface Salida<T = undefined> extends Omit<jefatura.Salida<T>, "resultado"> {
   resultado: Resultado<T>;
 }
@@ -68,9 +71,14 @@ export function errorAlLeer(error: ErrorDeBase, texto: string): Resultado<never>
 /** Error al escribir: si alguien cambió lo mismo antes, dice qué hay (si la base lo contestó) y se recarga lo vigente. */
 export function fallo(error: ErrorDeBase, texto: string): Salida<never> {
   const choque = choqueDeError(error);
+  const cambio = codigoDeSqlstate(error.code) === "conflicto_version";
   return {
-    resultado: { ok: false, error: texto, ...(choque ? { choque } : {}) },
-    refrescar: codigoDeSqlstate(error.code) === "conflicto_version",
+    resultado: {
+      ok: false,
+      error: texto,
+      ...(choque ? { choque } : cambio ? { viejo: true as const } : {}),
+    },
+    refrescar: cambio,
   };
 }
 

@@ -1,8 +1,8 @@
--- 1455 · Repetir por mala señal el pedido, la marca a mano, el material usado, el Excel y los grupos de un contrato, con dos
--- hospitales. Lo de dos personas a la vez está en guardados_material.sh; las cuentas, en 1456, y el por qué, en 1457.
+-- 1365 · Repetir por mala señal el pedido, la marca a mano, el material usado, el Excel y los grupos de un contrato, con dos
+-- hospitales. Lo de dos personas a la vez está en guardados_material.sh; las cuentas, en 1365_material_cuentas_que_guardan, y el por qué, en 1365_material_por_que_en_el_pedido.
 begin;
 
-create function pg_temp.k(n text) returns uuid language sql immutable as $$ select md5('1455-' || n)::uuid $$;
+create function pg_temp.k(n text) returns uuid language sql immutable as $$ select md5('1365-' || n)::uuid $$;
 create function pg_temp.soy(n text) returns void language sql as $$
   select set_config('request.jwt.claim.sub', pg_temp.k(n)::text, true),
          set_config('request.jwt.claims', format('{"session_id": "%s"}', pg_temp.k('sesion-' || n)), true) $$;
@@ -41,7 +41,7 @@ begin
     perform pg_temp.soy(case h when 'a' then 'ana' else 'carla' end);
     hoy := app.hoy_del_servicio(pg_temp.k('s' || h));
     select * into x from app.fn_agregar_contrato_material(null, '{"nombre": "Empresa Ficticia"}', jsonb_build_object(
-      'numero', 'LP-1455', 'anio', extract(year from hoy)::integer, 'vigente_desde', hoy - 100, 'vigente_hasta', hoy + 100),
+      'numero', 'LP-1365', 'anio', extract(year from hoy)::integer, 'vigente_desde', hoy - 100, 'vigente_hasta', hoy + 100),
       '[{"nombre": "Grupo uno", "claves": ["060.725.1642"]}]');
     v_e := (app.fn_ingresar_paciente(p_diagnostico_cie10 => 'T14.2', p_clave_idempotencia => gen_random_uuid(),
       p_nombre_completo => 'Paciente ' || h, p_via_ingreso => 'urgencias', p_nss => '910000000' || case h when 'a' then '1' else '2' end,
@@ -58,7 +58,7 @@ end $$;
 
 -- Se perdió la respuesta y se repite: sin cambios de nadie contesta lo mismo y no escribe; si Beto lo cambió, choca (con su
 -- nombre, si hay un dato que elegir), no contesta «ok» y no lo pisa. La vecina, con la misma clave y lo suyo, guarda. Con el
--- interruptor apagado, repetir contesta lo mismo, como antes. $C = la clave.
+-- interruptor apagado es igual, pero el rechazo es el de siempre: vuelve a abrirlo. $C = la clave.
 create function pg_temp.repetir(caso text, q text, cambia text, mira text, q_vecina text, mira_vecina text, pista text default 'dato_cambio')
 returns void language plpgsql as $$
 declare
@@ -72,6 +72,11 @@ begin
   execute mira into ahora;
   assert uno is not null and uno is not distinct from dos, format('%s: repetir contesta otra cosa: %s y %s', caso, uno, dos);
   assert antes = ahora, format('%s: repetir escribe otra vez: %s y %s', caso, antes, ahora);
+  perform app.proteger_guardados(pg_temp.k('sa'), 'material', false);
+  execute replace(q, '$C', c) into dos;
+  perform app.proteger_guardados(pg_temp.k('sa'), 'material', true);
+  execute mira into ahora;
+  assert uno is not distinct from dos and antes = ahora, format('%s: apagado, repetir contesta otra cosa: %s', caso, dos);
   perform pg_temp.soy('carla');
   execute mira_vecina into antes;
   execute replace(q_vecina, '$C', c);
@@ -91,11 +96,20 @@ begin
     caso || ': Beto lo cambió y repetir dice que se guardó: ' || coalesce(f::text, 'ok');
   execute mira into ahora;
   assert antes = ahora, caso || ': repetir pisa lo de Beto';
-  perform app.proteger_guardados(pg_temp.k('sa'), 'material', false);
-  execute replace(q, '$C', c) into dos;
-  perform app.proteger_guardados(pg_temp.k('sa'), 'material', true);
+  perform app.proteger_guardados(pg_temp.k(x), 'material', false) from unnest(array['sa', 'sb']) x;
+  f := pg_temp.falla(replace(q, '$C', c));
+  assert f ->> 'codigo' = 'PT409' and f ->> 'pista' = 'conflicto_version',
+    caso || ': apagado, Beto lo cambió y repetir dice que se guardó: ' || coalesce(f::text, 'ok');
   execute mira into ahora;
-  assert uno is not distinct from dos and antes = ahora, format('%s: apagado contesta otra cosa: %s', caso, dos);
+  assert antes = ahora, caso || ': apagado, repetir pisa lo de Beto';
+  -- Lo de Beto no cuenta para la vecina: lo suyo sigue como lo dejó.
+  perform pg_temp.soy('carla');
+  execute mira_vecina into antes;
+  f := pg_temp.falla(replace(q_vecina, '$C', c));
+  execute mira_vecina into ahora;
+  assert f is null and antes = ahora, format('%s: apagado, la vecina repite lo suyo: %s', caso, f);
+  perform app.proteger_guardados(pg_temp.k(x), 'material', true) from unnest(array['sa', 'sb']) x;
+  perform pg_temp.soy('ana');
 end $$;
 
 -- Lo guardado, con lo que cambia al escribir.

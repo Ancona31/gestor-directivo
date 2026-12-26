@@ -106,6 +106,13 @@ uno() { q -c "select $1"; }
 K1=060.725.1642 K2=060.899.0305 K3=060.211.1718 K4=060.899.0370
 HOY="(now() at time zone 'America/Mexico_City')::date"
 N=0
+repetido_apagado() { # quién, qué, otra persona, qué: apagado, repetir contesta lo mismo; si alguien lo cambió, se rechaza
+  local uno; uno="$(guarda "$1" "$2")"
+  [[ -n "$uno" && "$(guarda "$1" "$2")" == "$uno" ]] || return 0
+  guarda "$3" "$4" >/dev/null
+  intenta "$1" "$2"
+  [[ "$(ultimo)" == *conflicto_version* ]] && echo t
+}
 nuevo() { # → E, listo para programar
   N=$((N + 1))
   E="$(guarda "$ANA" "e.id from (select (app.fn_ingresar_paciente(gen_random_uuid(), 'Paciente Ficticio $N', 'urgencias',
@@ -273,6 +280,10 @@ interruptor false
 intenta "$BETO" "$(pedir "$K1" null 1 null "$VE")"
 caso apagado-pedido "Apagado, manda la versión, como antes de la fase 1" \
   "$([[ "$(ultimo)" == *conflicto_version* && "$(pedidas)" == "$K2" ]] && echo t)"
+V="(select version from public.solicitudes_material where estancia_id = '$E' and anulada_en is null)"
+R="$(repetido_apagado "$ANA" "$(pedir "$K1" null "$(uno "$V")" "'$(llave)'" "$VE") ->> 'solicitud_id'" "$BETO" "$(pedir "$K2" null "$V")")"
+caso apagado-pedido-repetido "Aun apagado, Ana repite su pedido por mala señal, después del de Beto: se le dice que se guardó" \
+  "$([[ "$R" == t && "$(pedidas)" == "$K2" ]] && echo t)"
 interruptor true
 
 guarda "$JEFA" "app.fn_estrenar_quirofano()" >/dev/null
@@ -400,6 +411,12 @@ caso marca-vecina "La unidad vecina marca una opción ajena" "$([[ "$(ultimo)" =
 interruptor false
 intenta "$JEFA" "$(marcar pendiente)"
 caso apagado-marca "Apagado, manda la versión, como antes de la fase 1" "$([[ "$(ultimo)" == *conflicto_version* && "$(mano)" == confirmada ]] && echo t)"
+V="$(uno "version from public.solicitudes_material where id = '$SOLICITUD'")"
+REPETIDO="$(marcar pendiente '"confirmada"' "'$(llave)'")"
+V="$V + 1"
+R="$(repetido_apagado "$JEFA" "$REPETIDO" "$JEFE" "$(marcar confirmada)")"
+caso apagado-marca-repetida "Aun apagado, la jefa repite su marca por mala señal, después de la del jefe: se le dice que se guardó" \
+  "$([[ "$R" == t && "$(mano)" == confirmada ]] && echo t)"
 interruptor true
 
 # 1344: lo elegido desde una cirugía es de ella. Ni un choque, ni quien lo cambia después desde la ficha, ni la marca a mano se lo quitan.
@@ -475,6 +492,14 @@ caso usado-vecino "La unidad vecina anota en una cirugía ajena, o ve quién ano
 interruptor false
 intenta "$ANA" "$(usar "$K1" "$(llave)")"
 caso apagado-usado "Apagado, manda la versión, como antes de la fase 1" "$([[ "$(ultimo)" == *conflicto_version* && "$(usado)" == "$K5:×2 $K2:36×1" ]] && echo t)"
+V="$(uno "version from public.material_usado where cirugia_id = '$CIRUGIA'")"
+todo_usado() { # versión clave [otra pieza]
+  echo "app.fn_guardar_material_usado('$CIRUGIA', '{\"renglones\": [{\"clave\": \"$K5\", \"cantidad\": 2}, {\"clave\": \"$K2\", \"medidas\": [{\"valor\": 36, \"cantidad\": 1}]}${3:-}]}', $1, $2, '{$NADA}')"
+}
+R="$(repetido_apagado "$ANA" "$(todo_usado "$V" "'$(llave)'" ", {\"clave\": \"$K1\", \"medidas\": [{\"valor\": 8, \"cantidad\": 1}]}")" \
+  "$BETO" "$(todo_usado "$V + 1" null)")"
+caso apagado-usado-repetido "Aun apagado, Ana repite lo usado por mala señal, después de Beto: se le dice que se guardó" \
+  "$([[ "$R" == t && "$(usado)" == "$K5:×2 $K2:36×1" ]] && echo t)"
 interruptor true
 # El pedido cambió después de anotarlo: su opción ya no existe. La pantalla propone la de ahora (borradorDeUsado).
 OPCION="$(uno "id from public.solicitud_material_opciones where solicitud_id = '$SOLICITUD' and anulada_en is null")"
@@ -693,6 +718,29 @@ guarda "$JEFE" "$(quitar_clave)" >/dev/null
 QUITADA="$(tercera)"
 guarda "$JEFE" "app.fn_reponer_clave_contrato('$FILA6', 1)" >/dev/null
 caso quitar-y-reponer "Los dos quitan la misma clave: al segundo se le rechaza" "$([[ "$QUITADA" == 060.899.0321 && "$(tercera)" == "060.899.0321,$K6" ]] && echo t)"
+# Se perdió la respuesta, el otro lo regresó, y se repite.
+con_clave() { echo "${1%)}, $2, '$(nueva)')"; } # la llamada de siempre, y lo visto
+REPETIDO="$(con_clave "$(quitar_clave)" "'{\"en_contrato\": true}'")"
+guarda "$JEFA" "$REPETIDO" >/dev/null
+guarda "$JEFE" "app.fn_reponer_clave_contrato('$FILA6', 1)" >/dev/null
+R="$(rechazo "$JEFA" "$REPETIDO")"
+caso quitar-clave-reintento "La jefa repite «Quitar» por mala señal, después de que el jefe la repuso: la vuelve a quitar" \
+  "$([[ "$(tercera)" == "060.899.0321,$K6" ]] && choque_de "Jefe Ficticio" "$R")"
+guarda "$JEFE" "$(quitar_clave)" >/dev/null
+REPETIDO="$(con_clave "app.fn_reponer_clave_contrato('$FILA6', 1)" "'{\"en_contrato\": false}'")"
+guarda "$JEFA" "$REPETIDO" >/dev/null
+guarda "$JEFE" "$(quitar_clave)" >/dev/null
+R="$(rechazo "$JEFA" "$REPETIDO")"
+caso reponer-clave-reintento "La jefa repite «Volver a ponerla» por mala señal, después de que el jefe la quitó: la vuelve a poner" \
+  "$([[ "$(tercera)" == "060.899.0321" ]] && choque_de "Jefe Ficticio" "$R")"
+guarda "$JEFE" "app.fn_reponer_clave_contrato('$FILA6', 1)" >/dev/null
+REPETIDO="$(quitar_grupo "\"060.899.0321\", \"$K6\"")"
+REPETIDO="${REPETIDO%)}, '$(nueva)')"
+guarda "$JEFA" "$REPETIDO" >/dev/null
+guarda "$JEFE" "$(agregar "\"060.899.0321\", \"$K6\"")" >/dev/null
+R="$(rechazo "$JEFA" "$REPETIDO")"
+caso quitar-grupo-reintento "La jefa repite «Quitar grupo» por mala señal, después de que el jefe lo volvió a agregar: se va otra vez" \
+  "$([[ "$(tercera)" == "060.899.0321,$K6" ]] && choque_de "Jefe Ficticio" "$R")"
 guarda "$JEFA" "$(quitar_grupo "\"060.899.0321\", \"$K6\", \"$K1\"")" >/dev/null
 guarda "$JEFE" "$(quitar_grupo '"060.899.0321"')" >/dev/null
 caso quitar-grupo-visto "Vio todas sus claves (y otra que ya no está): no la deja quitarlo" "$([[ -z "$(tercera)" ]] && echo t)"
@@ -706,6 +754,22 @@ guarda "$JEFE" "app.fn_activar_empresa_proveedora('$(empresa_de "$TERCERA")', fa
 caso activar-contrato "Los dos desactivan el contrato y al segundo se le rechaza" \
   "$(si "select c.desactivado_en is not null and not e.activo from public.contratos_material c join public.empresas_proveedoras e on e.id = c.empresa_id where c.id = '$TERCERA'")"
 guarda "$JEFE" "app.fn_activar_empresa_proveedora('$(empresa_de "$TERCERA")', true, 99)" >/dev/null
+AL_REPETIR=t
+for que in "empresa_proveedora empresas_proveedoras $(empresa_de "$TERCERA")" "sistema_material sistemas_material $SISTEMA" \
+  "juego_material juegos_material $JUEGO" "contrato_material contratos_material $TERCERA"; do
+  read -r funcion tabla id <<<"$que"
+  activa() { echo "app.fn_activar_$funcion('$id', $1, 1, '{\"activo\": $2}', '$(nueva)')"; }
+  guarda "$JEFE" "$(activa true false)" >/dev/null
+  REPETIDO="$(activa false true)"
+  guarda "$JEFA" "$REPETIDO" >/dev/null
+  guarda "$JEFE" "$(activa true false)" >/dev/null
+  R="$(rechazo "$JEFA" "$REPETIDO")"
+  [[ "$(uno "$([[ "$funcion" == contrato* ]] && echo "desactivado_en is null" || echo activo) from public.$tabla where id = '$id'")" == t \
+     && "$(choque_de "Jefe Ficticio" "$R")" == t ]] || AL_REPETIR="$que $R"
+  [[ "$funcion" == empresa* ]] || guarda "$JEFE" "$(activa false true)" >/dev/null # el contrato necesita a su empresa activa
+done
+caso activar-reintento "La jefa repite «Desactivar» por mala señal, después de que el jefe lo reactivó: se desactiva otra vez" \
+  "$([[ "$AL_REPETIR" == t ]] && echo t)"
 
 echo "Excel y alta de contratos"
 excel_nuevo() { # nombre → CONTRATO y RENGLON, con $K5 a 100
@@ -750,6 +814,11 @@ caso excel-vecino "La unidad vecina ve los precios de otra" \
 interruptor false
 guarda "$JEFA" "$(excel "$K5" 180 "$VE")" >/dev/null
 caso apagado-excel "Apagado, el Excel pone su precio, como antes de la fase 1" "$([[ "$(valor)" == 180 ]] && echo t)"
+REPETIDO="importacion_id from (select $(excel "$K5" 190 "'{\"$K5\": 180}'")) x"
+R="$(repetido_apagado "$JEFA" "${REPETIDO//gen_random_uuid()/\'$(llave)\'}" "$JEFE" \
+  "app.fn_poner_precio_contrato('$RENGLON', 320, (select version from public.contrato_claves where id = '$RENGLON'))")"
+caso apagado-excel-repetido "Aun apagado, la jefa repite su Excel por mala señal, después de que el jefe cambió un precio: se le dice que se aplicó" \
+  "$([[ "$R" == t && "$(valor)" == 320 ]] && echo t)"
 interruptor true
 CLAVE="$(llave)"
 alta() { echo "contrato_id from app.fn_agregar_contrato_material(null, '{\"nombre\": \"Quinta\"}', jsonb_build_object('numero', 'LP-Quinta',
@@ -820,6 +889,24 @@ for guardado in "$(sistema "'$SISTEMA'" null "$(piezas "$K1")" "$SOLA" null "" 1
   R+="$(rechazo "$JEFA" "$guardado" | grep -cE 'HINT:  conflicto_version')"
 done
 caso apagado-version-catalogo "Con la versión de antes se rechazan" "$([[ "$R" == 111111 ]] && echo t)"
+R=""
+for i in 1 2 3; do
+  case $i in
+    1) REPETIDO="$(sistema "'$SISTEMA'" "'De la jefa'" "$(piezas "$K1")" "$SOLA" "'$(nueva)'")"
+       OTRO="$(sistema "'$SISTEMA'" "'Del jefe'" "$(piezas "$K1")" "$SOLA" null "" "$(version_de sistemas_material "$SISTEMA") + 1")" ;;
+    2) REPETIDO="$(igual_a misma null)"
+       OTRO="$(igual_a distinta null)" ;;
+    3) REPETIDO="$(nombrar "'De la jefa'" null null null "$(uno "version from public.claves_material where servicio_id = '$SERVICIO' and clave = '$K3'")")"
+       OTRO="$(nombrar "'Del jefe'" null null null "$(uno "version + 1 from public.claves_material where servicio_id = '$SERVICIO' and clave = '$K3'")")" ;;
+  esac
+  UNO="$(guarda "$JEFA" "$REPETIDO")"
+  [[ "$(guarda "$JEFA" "$REPETIDO")" == "$UNO" ]] && R+=igual
+  guarda "$JEFE" "$OTRO" >/dev/null
+  R+="$(rechazo "$JEFA" "$REPETIDO" | grep -cE 'HINT:  conflicto_version')"
+done
+caso apagado-reintento-ajeno "Aun apagado, la jefa repite por mala señal después del jefe: se le dice que se guardó" \
+  "$([[ "$R" == igual1igual1igual1 && "$(uno "para from public.sistemas_material where id = '$SISTEMA'")" == "Del jefe" \
+     && "$(veredicto)" == distinta && "$(corto)" == "Del jefe" ]] && echo t)"
 CLAVE="$(nueva)"
 for _ in 1 2; do intenta "$JEFA" "$(extension "$CLAVE")"; done
 caso apagado-reintento "Aun apagado, repetir con la misma clave suma dos veces" "$([[ "$(suma)" == 800000 ]] && echo t)"

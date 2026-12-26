@@ -113,7 +113,7 @@ export function categoriasDeFilas(filas: readonly Record<string, unknown>[]): Ca
   return CATEGORIAS_MATERIAL.map((c) => ({ categoria: c, claves: conteo.get(c) ?? 0 }));
 }
 
-// ── Lo que reemplazó un guardado, para «Deshacer» (1450) ─────────────────────────────────────────
+// ── Lo que reemplazó un guardado, para «Deshacer» (1364) ─────────────────────────────────────────
 export interface CambioClave {
   /** null o "" = el de fábrica. */
   nombreCorto: string | null;

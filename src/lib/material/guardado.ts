@@ -25,6 +25,9 @@ export function apartarChoque<T>(
   return r.choque ? { ok: true, valor: { choque: r.choque } } : { ok: false, error: r.error };
 }
 
+/** Otra persona ya lo cambió y la base no dice qué (protección apagada): toca releer y pedir otra clave. */
+export const esViejo = (r: Resultado<unknown>): boolean => !r.ok && r.viejo === true;
+
 /**
  * Lo que se dice al guardar, con «Deshacer» solo si se escribió algo. Regresa a lo que ese guardado reemplazó, según la
  * base en ese momento (no a lo que había al abrir la pantalla).
@@ -116,6 +119,27 @@ export function textosDeChoque(
     textoDejar: boton("Dejar", ahora, "Dejar lo de ahora"),
     textoPoner: boton("Poner", tuyo, "Poner lo mío"),
     escribir,
+  };
+}
+
+export type DosValores = "activo" | "en_contrato";
+/** Los de lo que solo está o no está: alguien lo regresó mientras se repetía el guardado. */
+export function textosDeDosValores(dato: DosValores, nuevo: boolean): TextosDeChoque {
+  const [si, no] = dato === "activo" ? ["Activo", "Desactivado"] : ["En el contrato", "Quitada"];
+  const botones = {
+    activo: nuevo
+      ? ["Alguien lo volvió a desactivar", "Dejarlo desactivado", "Reactivarlo"]
+      : ["Alguien lo reactivó", "Dejarlo activo", "Desactivarlo"],
+    en_contrato: nuevo
+      ? ["Alguien la volvió a quitar", "Dejarla quitada", "Volver a ponerla"]
+      : ["Alguien la volvió a poner", "Dejarla en el contrato", "Quitarla"],
+  }[dato];
+  return {
+    titulo: botones[0],
+    tuyo: nuevo ? si : no,
+    textoDejar: botones[1],
+    textoPoner: botones[2],
+    escribir: (_, valor) => (valor === true ? si : no),
   };
 }
 

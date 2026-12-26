@@ -29,8 +29,10 @@ import {
   lectura,
   mal,
   textoDe,
+  vistoYClave,
   vistoYClaveDe,
   type ClienteSupabase,
+  type ConVisto,
   type Resultado,
   type Salida,
 } from "./comun";
@@ -93,7 +95,7 @@ export interface GuardadoDe<T extends object> {
 
 /**
  * Crea (id null) o guarda un sistema. Lo que cada quien agregó, quitó o cambió se aplica a lo de ahora; solo
- * choca el mismo dato o la misma pieza (1450). Devuelve el sistema como quedó.
+ * choca el mismo dato o la misma pieza (1364). Devuelve el sistema como quedó.
  */
 export async function guardarSistema(
   cliente: ClienteSupabase,
@@ -177,12 +179,15 @@ export async function activarSistema(
   id: unknown,
   activo: unknown,
   version: unknown,
+  guardado: ConVisto<{ activo: boolean }>,
 ): Promise<Salida<DetalleSistema>> {
-  if (!esId(id) || typeof activo !== "boolean" || !esVersion(version)) return mal(DATOS);
+  const g = vistoYClave(guardado);
+  if (!esId(id) || typeof activo !== "boolean" || !esVersion(version) || !g) return mal(DATOS);
   const { error } = await cliente.schema("app").rpc("fn_activar_sistema_material", {
     p_id: id,
     p_activo: activo,
     p_version: version,
+    ...g,
   });
   if (error) return fallo(error, mensajeDeErrorSistemas(error));
   return escrito(await leerDetalle(cliente, id));
@@ -233,12 +238,15 @@ export async function activarJuego(
   id: unknown,
   activo: unknown,
   version: unknown,
+  guardado: ConVisto<{ activo: boolean }>,
 ): Promise<Salida<JuegoMaterial>> {
-  if (!esId(id) || typeof activo !== "boolean" || !esVersion(version)) return mal(DATOS);
+  const g = vistoYClave(guardado);
+  if (!esId(id) || typeof activo !== "boolean" || !esVersion(version) || !g) return mal(DATOS);
   const { error } = await cliente.schema("app").rpc("fn_activar_juego_material", {
     p_id: id,
     p_activo: activo,
     p_version: version,
+    ...g,
   });
   if (error) return fallo(error, mensajeDeErrorSistemas(error, "juego"));
   const juegos = await cliente.schema("app").rpc("juegos_material");

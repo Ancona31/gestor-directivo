@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import {
   Boton,
   EstadoVacio,
@@ -125,6 +125,10 @@ export function Guardias({
     .flatMap((r) => r.ausencias.map((a) => ({ ...a, persona: r })))
     .sort((a, b) => (a.desde < b.desde ? -1 : 1));
 
+  // La misma en las dos pantallas de abajo: al llegar las guardias de otra persona, la tarjeta abierta no se rehace ni
+  // pierde el foco.
+  const tarjetaDeChoque = <Fragment key="choque">{tarjeta}</Fragment>;
+
   // ── Primera configuración: un toque ───────────────────────────────────────
   if (datos.catalogo.length === 0) {
     return (
@@ -149,7 +153,7 @@ export function Guardias({
             ))}
           </div>
         </div>
-        {tarjeta}
+        {tarjetaDeChoque}
       </Pantalla>
     );
   }
@@ -612,7 +616,7 @@ export function Guardias({
         guardando={ocupado}
         error={error}
       />
-      {tarjeta}
+      {tarjetaDeChoque}
     </Pantalla>
   );
 }

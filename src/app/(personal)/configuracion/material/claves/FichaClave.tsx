@@ -18,7 +18,7 @@ import { agregarOtroNombre, quitarOtroNombre, validarNombreCorto } from "@/lib/m
 import type { FichaClave as Ficha } from "@/lib/material/lectura";
 import { loQueSeManda } from "@/lib/material/repetir";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
-import { apartarChoque, conDeshacer, type ConChoque } from "@/lib/material/guardado";
+import { apartarChoque, esViejo, conDeshacer, type ConChoque } from "@/lib/material/guardado";
 import type { Resultado } from "@/lib/datos/material/comun";
 import { useCambios } from "../../../jefatura/_componentes/useCambios";
 import type {
@@ -190,7 +190,14 @@ export function FichaClave({
           clave: claveDe(loQueSeManda(cambio, visto, tras)),
         })
           .catch(siFallaLaAccion(SIN_CONEXION))
-          .then((r) => apartarChoque(r)),
+          .then((r) => {
+            if (esViejo(r)) {
+              // Otra persona ya lo cambió y no se sabe qué: se enseña, y volver a guardar es otro guardado.
+              guardado({});
+              releer();
+            }
+            return apartarChoque(r);
+          }),
       (r) => {
         if (r.choque) {
           const { choque } = r;
@@ -311,7 +318,14 @@ export function FichaClave({
           clave: claveDe(loQueSeManda({ otra: otra.clave, veredicto }, visto, tras)),
         })
           .catch(siFallaLaAccion(SIN_CONEXION))
-          .then((r) => apartarChoque(r)),
+          .then((r) => {
+            if (esViejo(r)) {
+              // Otra persona ya lo cambió y no se sabe qué: se enseña, y volver a guardar es otro guardado.
+              guardado({});
+              releer();
+            }
+            return apartarChoque(r);
+          }),
       (r) => {
         if (r.choque) {
           const { choque } = r;
