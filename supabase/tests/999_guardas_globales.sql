@@ -560,8 +560,8 @@ begin
     ('app.fin_de_acceso(uuid)', '{}'),
     ('app.guardia_de(uuid, date)', '{}'),
     ('app.detalle_persona(uuid, date)', '{}'),
-    ('app.fn_alta_medico_base(text, text, public.turno_laboral, boolean)', '{authenticated}'),
-    ('app.fn_alta_residente(text, text, uuid, text, boolean, date)', '{authenticated}'),
+    ('app.fn_alta_medico_base(text, text, public.turno_laboral, boolean, uuid)', '{authenticated}'),
+    ('app.fn_alta_residente(text, text, uuid, text, boolean, date, uuid)', '{authenticated}'),
     ('app.dia_de_guardia(timestamptz)', '{authenticated,service_role}'),
     ('app.guardia_del_dia(uuid, date)', '{}'),
     ('app.cobertura_guardia(uuid, date)', '{}'),
@@ -1131,7 +1131,7 @@ begin
     ('app.fn_estrenar_colegiada()', '{authenticated}'),
     ('app.fn_nombrar_moderador(uuid, uuid)', '{authenticated}'),
     ('app.fn_quitar_moderador(uuid)', '{authenticated}'),
-    ('app.fn_alta_moderador(text)', '{authenticated}'),
+    ('app.fn_alta_moderador(text, uuid)', '{authenticated}'),
     ('app.personas_de_la_colegiada()', '{authenticated}'),
     ('app.moderadores_de_la_colegiada()', '{authenticated}'),
     ('app.fn_puede_instalar_cuenta(uuid)', '{authenticated}'),
@@ -1360,6 +1360,10 @@ begin
     ('app.solicitudes_por_comparar(uuid, uuid[], jsonb)', '{}'),
     ('app.solicitud_como_esta(privado.solicitudes_acceso, uuid)', '{}'),
     ('app.avisar_solicitudes(jsonb)', '{}'),
+    -- Suplencias de jefatura con la regla común (1432).
+    ('app.exigir_jefe_titular()', '{}'),
+    ('app.fn_nombrar_suplente(uuid, date, date, jsonb, uuid)', '{authenticated}'),
+    ('app.fn_anular_suplencia(uuid)', '{authenticated}'),
     ('app.solicitudes_de_mi_colegiada()', '{authenticated}'),
     ('app.fn_autorizar_solicitudes_colegiada(uuid[], jsonb)', '{authenticated}'),
     ('app.fn_rechazar_solicitudes_colegiada(uuid[], jsonb)', '{authenticated}'),
@@ -2414,11 +2418,9 @@ begin
     -- Días quirúrgicos y de consulta (jefe): alta y anulación.
     ('asignaciones_semanales', 'INSERT', '{unidad_id,servicio_id,personal_id,dia_semana,actividad}', 'guardarDias'),
     ('asignaciones_semanales', 'UPDATE', '{anulado_en}', 'guardarDias'),
-    -- Ausencias y suplencias (jefe; suplencias solo el titular): alta y anulación.
+    -- Ausencias (jefe): alta y anulación.
     ('ausentismos', 'INSERT', '{unidad_id,servicio_id,personal_id,tipo,desde,hasta}', 'registrarAusencia'),
     ('ausentismos', 'UPDATE', '{anulado_en}', 'anularAusencia'),
-    ('suplencias_jefatura', 'INSERT', '{unidad_id,servicio_id,personal_id,desde,hasta}', 'nombrarSuplente'),
-    ('suplencias_jefatura', 'UPDATE', '{anulado_en}', 'anularSuplencia'),
     -- Avisos: marcar leído (el jefe los del servicio; el dispositivo los suyos).
     ('notificaciones', 'UPDATE', '{leida_en}', 'marcarAvisoJefe / marcarAvisoLeido / cerrarMiDispositivo'),
     -- Dispositivos (jefe): revocar.

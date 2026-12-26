@@ -16,9 +16,17 @@ import {
   type DiasVistos,
   type GuardiaVista,
   type RotacionVista,
+  type SuplenciasVistas,
 } from "@/lib/dominio/guardado-personas";
-import { fechaCorta, listaDias, type ActividadSemanal } from "@/lib/dominio/plantilla";
-import { asignarGuardia, cambiarRotacion, guardarDias, type Resultado } from "../acciones";
+import { fechaCorta, listaDias, periodo, type ActividadSemanal } from "@/lib/dominio/plantilla";
+import {
+  anularSuplencia,
+  asignarGuardia,
+  cambiarRotacion,
+  guardarDias,
+  nombrarSuplente,
+  type Resultado,
+} from "../acciones";
 import type { GuardiaCatalogo, PersonaFicha } from "../datos";
 import type { useCambios } from "./useCambios";
 import { useTarjetaDeChoque, type TarjetaDeChoque } from "./useTarjetaDeChoque";
@@ -30,7 +38,7 @@ function clavesDeEnvio(): (envio: unknown) => string {
 }
 
 /**
- * Rotación, guardia y días de una persona con la regla común de los guardados («esto es lo que vi»).
+ * Rotación, guardia, días y suplencias de una persona con la regla común de los guardados («esto es lo que vi»).
  * Cada función se llama AL ABRIR la pregunta: congela lo que se veía y devuelve cómo guardar. Si otra
  * persona cambió antes el mismo dato, se cierra la pregunta y sale la tarjeta con lo que hay ahora y
  * lo que se quería poner. «Deshacer» usa la misma regla: lo visto es lo que la persona dejó.
@@ -49,6 +57,7 @@ export function useGuardadosDePersona({
   rotacion: (p: PersonaFicha) => (rotante: boolean, fin: string | null) => void;
   guardia: (p: PersonaFicha) => (guardiaId: string) => void;
   dias: (p: PersonaFicha, actividad: ActividadSemanal) => (dias: number[]) => void;
+  suplencia: (p: PersonaFicha) => (desde: string, hasta: string) => void;
   tarjeta: ReactNode;
 } {
   const { abrir, tarjeta } = useTarjetaDeChoque(limpiar);
@@ -210,5 +219,31 @@ export function useGuardadosDePersona({
       );
   }
 
-  return { rotacion, guardia, dias, tarjeta };
+  /**
+   * Si otra persona la nombró antes para parte de esos días, se cierra la pregunta y se avisa con el
+   * texto común: la ficha ya enseña la suplencia que hay.
+   */
+  function suplencia(p: PersonaFicha) {
+    const clave = clavesDeEnvio();
+    const visto = congelar<SuplenciasVistas>({ suplencias: p.suplencias.map((x) => x.id) });
+    return (desde: string, hasta: string) =>
+      guardarCambio(
+        async () => {
+          const r = await nombrarSuplente(p.id, desde, hasta, {
+            visto,
+            clave: clave([desde, hasta]),
+          });
+          if (!r.ok && r.choque) cerrarPregunta();
+          return r;
+        },
+        (r) => ({
+          mensaje: `${p.nombre} es jefe suplente: ${periodo(desde, hasta, anio)}.`,
+          // Si ya lo era, no hay nada suyo que deshacer.
+          deshacer: r.igual ? undefined : () => anularSuplencia(r.id),
+        }),
+        alTerminar,
+      );
+  }
+
+  return { rotacion, guardia, dias, suplencia, tarjeta };
 }

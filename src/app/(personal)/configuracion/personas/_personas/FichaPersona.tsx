@@ -48,7 +48,6 @@ import {
   cerrarDispositivosDe,
   desbloquearPin,
   editarPersona,
-  nombrarSuplente,
   registrarAusencia,
   revocarDispositivo,
   revocarEnlacePersona,
@@ -278,6 +277,7 @@ export function FichaPersona({
   }
 
   function pedirSuplencia() {
+    const guardarSuplencia = protegidos.suplencia(p);
     setEdicion({
       titulo: "Suplente desde",
       definicion: { tipo: "fecha", valor: hoy, minimo: hoy },
@@ -288,14 +288,7 @@ export function FichaPersona({
           definicion: { tipo: "fecha", valor: desde, minimo: desde },
           guardar: (hasta) => {
             if (typeof hasta !== "string") return;
-            guardar(
-              () => nombrarSuplente(p.id, desde, hasta),
-              (r) => ({
-                mensaje: `${p.nombre} es jefe suplente: ${periodo(desde, hasta, anio)}.`,
-                deshacer: () => anularSuplencia(r.id),
-              }),
-              (ok) => ok && setEdicion(null),
-            );
+            guardarSuplencia(desde, hasta);
           },
         });
       },

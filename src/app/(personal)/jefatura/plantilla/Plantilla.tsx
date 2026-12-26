@@ -46,7 +46,6 @@ import {
   crearEnlacePersona,
   desbloquearPin,
   editarPersona,
-  nombrarSuplente,
   registrarAusencia,
   revocarEnlacePersona,
   type CampoPersona,
@@ -482,6 +481,7 @@ export function Plantilla({
   }
 
   function pedirSuplencia(p: PersonaFicha) {
+    const guardarSuplencia = protegidos.suplencia(p);
     setEdicion({
       titulo: "Suplente desde",
       definicion: { tipo: "fecha", valor: hoy, minimo: hoy },
@@ -492,14 +492,7 @@ export function Plantilla({
           definicion: { tipo: "fecha", valor: desde, minimo: desde },
           guardar: (hasta) => {
             if (typeof hasta !== "string") return;
-            guardar(
-              () => nombrarSuplente(p.id, desde, hasta),
-              (r) => ({
-                mensaje: `${p.nombre} es jefe suplente: ${periodo(desde, hasta, anio)}.`,
-                deshacer: () => anularSuplencia(r.id),
-              }),
-              (ok) => ok && setEdicion(null),
-            );
+            guardarSuplencia(desde, hasta);
           },
         });
       },

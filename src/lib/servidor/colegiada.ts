@@ -315,10 +315,12 @@ export async function quitarModerador(membresiaId: string): Promise<Hecho> {
 
 /**
  * Moderador que no usa la app: persona nueva en el anfitrión, ya nombrada, y el enlace de un solo
- * uso para que instale su cuenta (correo, contraseña y huella).
+ * uso para que instale su cuenta (correo, contraseña y huella). `clave`: repetir el mismo envío
+ * contesta la misma persona (app.fn_alta_moderador, 1434) y le da un enlace nuevo.
  */
 export async function altaModerador(
   nombre: string,
+  clave?: string,
 ): Promise<{ ok: true; enlace: string } | { ok: false; error: string }> {
   const limpio = nombre.replace(/\s+/g, " ").trim();
   if (limpio.length < 3 || limpio.length > 200)
@@ -326,7 +328,7 @@ export async function altaModerador(
   const cliente = await clienteServidor();
   const { data, error } = await cliente
     .schema("app")
-    .rpc("fn_alta_moderador", { p_nombre: limpio });
+    .rpc("fn_alta_moderador", { p_nombre: limpio, p_clave: clave });
   if (error || !data) return { ok: false, error: mensaje(error) };
   refresh();
   return enlaceDeCuentaModerador(data);

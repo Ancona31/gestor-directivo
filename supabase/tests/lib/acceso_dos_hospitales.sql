@@ -1,4 +1,4 @@
--- Para las pruebas de guardados de Acceso (1420–1423). Se carga con «\ir» dentro de la transacción de cada prueba.
+-- Para las pruebas de guardados de Acceso (1420–1423 y 1432–1434). Se carga con «\ir» dentro de la transacción de cada prueba.
 -- Hospital A: Ana (titular), Beto (suplente vigente) y Caro (médica de base con cuenta, sin jefatura); Hospital B: Vera
 -- (titular). Cada uno con dos residentes, un médico y guardias A, B y C. La protección queda apagada.
 create function pg_temp.k(n text) returns uuid language sql immutable as $$ select md5('acceso-dos-' || n)::uuid $$;
@@ -24,6 +24,14 @@ begin
   execute format('select jsonb_agg(to_jsonb(x) order by to_jsonb(x) ->> ''id'') from %s x where %s', t, donde) into v;
   return coalesce(v, '[]');
 end $$;
+-- El residente Uno en su propio teléfono: tiene sesión, no jefatura.
+create function pg_temp.telefono_de_residente() returns void language sql
+  set search_path = pg_catalog, public, extensions as $$
+  insert into auth.users (id, is_anonymous) values (pg_temp.k('c-res'), true);
+  insert into privado.pines (personal_id, hash, version, pimienta_version)
+    values (pg_temp.k('res-a1'), crypt(repeat('a', 64), gen_salt('bf', 4)), 2, 1);
+  insert into public.sesiones_dispositivo (id, servicio_id, unidad_id, ambito, personal_declarado_id, nombre_fijo, compartida, origen, recordado)
+    values (pg_temp.k('c-res'), pg_temp.k('sa'), pg_temp.k('ua'), 'personal', pg_temp.k('res-a1'), true, false, 'pin', false) $$;
 
 insert into public.unidades (id, nombre) values (pg_temp.k('ua'), 'Hospital A'), (pg_temp.k('ub'), 'Hospital B');
 insert into public.servicios (id, unidad_id, nombre, clave) values
