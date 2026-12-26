@@ -71,13 +71,13 @@ Reparto confirmado por el Project Manager el 24-dic. `P` = `src/app/(personal)`,
 ## Qué usa de otros módulos y qué usan de él
 - **Usa:** la sesión y `app.contexto_acceso()` de Acceso. **Lo usan todos:** separación, en vivo, bitácora, errores y, cuando exista, la protección de guardados.
 
-## RELEVO 26-dic-2026, 23:35 UTC
+## RELEVO 26-dic-2026, 23:50 UTC
 - **Regla de Ángel:** para unir bastan `cambios`, `guardas`, `verificar` y, con SQL, `base-de-datos` en verde, más la revisión. Las grandes corren de noche: no esperarlas; las de navegador de lo tocado, en local.
 - **Unidos:** 250, 282, 284, 288, 290 (1367), 291 (1366), 293, 295 (1385), 281 (1386), 296, 297 (1387), 298, 301 (1388), 260 (1391 y 1392) y los de antes. A los cuatro módulos ya se les avisó de `useZona`.
 - **Orden del PM:** 88, 89, 260 y 66. No pedir cuentas ni secretos. Una falla ajena se le avisa antes de corregirla. Los números de migración los da el PM al ir a unir.
 - **295, de Acceso:** unido. Sus cuatro menores van en otro PR de Acceso (1393); el de la lista vacía, antes de encender la protección en Acceso.
 - **88, navegación** (PR 309, a180eced, rama `base/navegacion-fija`, carpeta `barra`): rápidas en verde y REPORTE mandado al PM con la pregunta para Ángel (en el teléfono, el botón de módulo solo con ícono). Lo revisa Acceso; entra después del 267, cuyos cambios trae.
-- **89:** un ayudante (carpeta `direccion`, rama `base/direccion-sin-recargar`, sobre el 267) comprueba en cada pantalla la recarga entera por `history.replaceState(null, …)` y la corrige con una sola pieza. PR después del 267. Falta avisar a los dueños de lo que toque; revisa Rendimiento. Sigue en marcha; su cuerpo queda en `cuerpo89.md`. Dueñas a avisar: personas, Acceso; quirófano, Quirófano; proveedor, Material. Desde el 66 se sabe que mesa, Mi servicio, personas y proveedor le dan a Next una dirección cambiada por su cuenta: probar juntos el 66 y el 89.
+- **89** (carpeta `direccion`, rama `base/direccion-sin-recargar`, 16b80b6e9, en origin y sin PR): construido y revisado, 20 de 20 en navegador. Al unirse el 267: traer `develop`, repetir `direccion-sin-recargar`, abrir el PR con `cuerpo89.md`, avisar a Quirófano y a Material (tocó archivos suyos) y mandar el sha a Rendimiento.
 - **267** (976ae9b6 = ea93b026 más `develop`; la revisión de ea93b026 vale): subido; suma que el toque que cae justo cuando entra alguien a la lista del pase no se pierda (`useLugarEnLista`). Lo comprueba Rendimiento: no cambiarle el sha salvo que choque. Rápidas en verde.
 - **260:** unido. Todo PR con SQL trae `develop` y corre la 1486 y la 1487. El 304 de Acceso esperaba a este.
 - **Fase 3:** plan unido (PR 308): `docs/propuestas/fase-3-registro-de-cambios.md`. No se construye hasta que cierren las fases 1 y 2; avisar la fecha a Rendimiento, que cambia `gentio.mjs` antes del PR 4. Los PR 5, 6 y 7 se avisan antes a Piso y Quirófano. Ángel: al quitar un acceso la pantalla se cierra en ese momento, sin dejar nada en el equipo, y lo dice en una línea. Al construir: el retraso al azar de la reconexión, 5 s como máximo. Decidido: el enlace público puede tardar 20 s. La nube de pruebas es de pago, tamaño Micro.
@@ -89,7 +89,7 @@ Reparto confirmado por el Project Manager el 24-dic. `P` = `src/app/(personal)`,
 - **En mi siguiente PR:** si falta la zona, `useConsultaMedia.ts` usa la de Mérida sin avisar; cerrarlo antes de que el calendario salga en una pantalla real.
 - **Después:** PR de `capas-permitidas.json` (lo revisa Rendimiento), `bd:todo` que no pase en verde una migración con `begin;` sin `commit;`, y dejar este archivo en 80 renglones.
 - **Trampa:** `npm run bd:todo` tarda más de 10 minutos en este equipo: correrlo en segundo plano y comparar lo que corrió con `ls supabase/tests`.
-- **Trampa:** la base de navegador local (56322, proyecto `alinst-sb`) se comparte entre ayudantes. Se reconstruye con `p267b.sh`, solo sin pruebas en marcha: `db reset`, el rol `pruebas_e2e` y la semilla. Está en la 1385; `sube1386.sh` la pasa a la 1386 sin reconstruirla.
+- **Trampa:** la base de navegador local (56322, proyecto `alinst-sb`) se comparte entre ayudantes. Se reconstruye con `p267b.sh`, solo sin pruebas en marcha: `db reset`, el rol `pruebas_e2e` y la semilla. Está en la 1392; para subirla sin reconstruir: copiar las migraciones nuevas a `alinst-sb` y `supabase migration up`.
 - **Trampa:** el equipo puede reiniciarse solo: levantar `service postgresql start` y `dockerd`; las bases conservan sus datos.
 - **Orden al seguir:** al unirse el 267, traer `develop` al 309 y al 66, repetir sus pruebas y abrir el del 66 (lo revisa Acceso); luego el 89. Las revisiones se piden con el sha, por mensaje. Los cuerpos de los PR están en la carpeta temporal de la sesión (`cuerpo66.md`, `cuerpo88.md`): si se pierde, se rehacen con la plantilla.
-- **Ramas:** `base/sin-red-no-pierde` (66) ya está en origin, sin PR; `base/direccion-sin-recargar` (89), solo en este equipo.
+- **Ramas** en origin y sin PR: `base/sin-red-no-pierde` (66) y `base/direccion-sin-recargar` (89).
