@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { ZONA_HORARIA } from "@/lib/dominio/fechas";
 import {
   accionesDe,
   cuandoFue,
@@ -14,6 +15,7 @@ import {
   textoUltimoIngreso,
 } from "./accesos-jefatura";
 
+const MERIDA = ZONA_HORARIA;
 // 10 dic 2026, 10:42 en Mérida (UTC−6).
 const AHORA = new Date("2026-12-10T16:42:00Z");
 
@@ -49,10 +51,10 @@ describe("estado y grupo", () => {
 
 describe("último ingreso", () => {
   it("hoy, ayer, hace días y fecha", () => {
-    expect(cuandoFue("2026-12-10T14:05:00Z", AHORA)).toBe("Hoy 08:05");
-    expect(cuandoFue("2026-12-09T23:00:00Z", AHORA)).toBe("Ayer");
-    expect(cuandoFue("2026-12-07T15:00:00Z", AHORA)).toBe("Hace 3 días");
-    expect(cuandoFue("2026-11-20T15:00:00Z", AHORA)).toBe("20 nov");
+    expect(cuandoFue("2026-12-10T14:05:00Z", AHORA, MERIDA)).toBe("Hoy 08:05");
+    expect(cuandoFue("2026-12-09T23:00:00Z", AHORA, MERIDA)).toBe("Ayer");
+    expect(cuandoFue("2026-12-07T15:00:00Z", AHORA, MERIDA)).toBe("Hace 3 días");
+    expect(cuandoFue("2026-11-20T15:00:00Z", AHORA, MERIDA)).toBe("20 nov");
   });
 
   it("sin ingreso: cómo va la entrega de su código, o una raya", () => {
@@ -62,7 +64,7 @@ describe("último ingreso", () => {
       codigo: { tipo: "alta" as const, venceEn: "2026-12-17T05:00:00Z" },
       vencioEn: null,
     };
-    expect(textoUltimoIngreso({ ...sinIngreso, envio: null }, AHORA)).toBe(
+    expect(textoUltimoIngreso({ ...sinIngreso, envio: null }, AHORA, MERIDA)).toBe(
       "Falta entregar su código",
     );
     expect(
@@ -72,6 +74,7 @@ describe("último ingreso", () => {
           envio: { canal: "telegram", estado: "entregado", en: "2026-12-10T16:42:00Z" },
         },
         AHORA,
+        MERIDA,
       ),
     ).toBe("Entregado por Telegram ·\u00a010:42");
     expect(
@@ -81,6 +84,7 @@ describe("último ingreso", () => {
           envio: { canal: "telegram", estado: "pendiente", en: "2026-12-09T16:42:00Z" },
         },
         AHORA,
+        MERIDA,
       ),
     ).toBe("Enviado por Telegram ·\u00a09 dic");
     expect(
@@ -90,6 +94,7 @@ describe("último ingreso", () => {
           envio: { canal: "telegram", estado: "sin_telegram", en: "2026-12-10T16:42:00Z" },
         },
         AHORA,
+        MERIDA,
       ),
     ).toBe("Falta entregar su código");
     expect(
@@ -99,12 +104,14 @@ describe("último ingreso", () => {
           envio: { canal: "compartido", estado: "compartido", en: "2026-12-10T16:45:00Z" },
         },
         AHORA,
+        MERIDA,
       ),
     ).toBe("Lo compartiste tú ·\u00a010:45");
     expect(
       textoUltimoIngreso(
         { ultimoIngreso: null, estado: "falta_pin", codigo: null, vencioEn: null, envio: null },
         AHORA,
+        MERIDA,
       ),
     ).toBe("—");
     expect(
@@ -117,6 +124,7 @@ describe("último ingreso", () => {
           envio: null,
         },
         AHORA,
+        MERIDA,
       ),
     ).toBe("Mándale otro código");
   });
@@ -132,6 +140,7 @@ describe("último ingreso", () => {
           envio: null,
         },
         AHORA,
+        MERIDA,
       ),
     ).toBe("Venció el 5 dic");
   });

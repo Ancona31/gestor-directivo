@@ -265,8 +265,8 @@ test.describe("jefe", () => {
     );
     const f = page.getByRole("dialog", { name: e.nombre, exact: true });
     await expect(f).toBeVisible({ timeout: 20_000 });
-    // Para el jefe, el toque del renglón es «Asignar» (0401: asignar y dirigir).
-    await expect(f.getByRole("button", { name: `Asignar: ${e.viejo}` })).toBeFocused({
+    // Para el jefe, el toque del renglón es lo que sigue, como para los demás (26 dic).
+    await expect(f.getByRole("button", { name: `Resolver: ${e.viejo}` })).toBeFocused({
       timeout: 10_000,
     });
 
@@ -440,8 +440,8 @@ test("capturas: tablero, vista completa, ficha con más de 72 h y anulado", asyn
         await captura(page, `02-vista-completa-${sufijo}`);
         const f = await ficha(page, ficha1, e.nombre);
         // Abierta "en ese pendiente": el renglón queda a la vista y con el foco.
-        // Para el jefe, el toque del renglón es «Asignar» (0401: asignar y dirigir).
-        await expect(f.getByRole("button", { name: `Asignar: ${e.viejo}` })).toBeFocused({
+        // Para el jefe, el toque del renglón es lo que sigue, como para los demás (26 dic).
+        await expect(f.getByRole("button", { name: `Resolver: ${e.viejo}` })).toBeFocused({
           timeout: 10_000,
         });
         await captura(page, `03-ficha-mas-de-72h-${sufijo}`);

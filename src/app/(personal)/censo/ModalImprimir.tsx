@@ -40,6 +40,7 @@ import { AvisoPapel } from "../_piso/AvisoPapel";
 import { RenglonInterruptor } from "../_piso/AjustesDelPendiente";
 import { RenglonSegmentado, SeccionHoja } from "../_piso/formatos/PiezasDeHoja";
 import { usePiso } from "../_piso/contexto";
+import { useCambiosEnVivo } from "../_piso/EnVivo";
 import { guardarEstiloImpresoAccion, guardarFilasImpresoAccion } from "./acciones-vista";
 import { pedirVistaPrevia, type PresentacionImpreso, type VistaPrevia } from "./imprimir";
 import { fallaDeAccion } from "@/lib/navegacion/acciones";
@@ -187,6 +188,16 @@ export function useModalImprimir({
     },
     [generar, opciones],
   );
+
+  // Alguien completó, deshizo o capturó algo con la hoja abierta: el censo se vuelve a generar.
+  const alDia = useCambiosEnVivo();
+  const alDiaVista = useRef(alDia);
+  useEffect(() => {
+    if (alDiaVista.current === alDia) return;
+    alDiaVista.current = alDia;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- cambió lo que imprime: se pide otro PDF
+    if (abierto) void generar(opciones);
+  }, [alDia, abierto, generar, opciones]);
 
   const cerrar = useCallback(() => {
     control.current?.abort();

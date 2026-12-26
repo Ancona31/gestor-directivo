@@ -71,13 +71,13 @@ export interface NuevaSubida extends Pick<
 > {
   /** Lo deja listo (la compresión puede no haber terminado). Si falla, su mensaje se muestra. */
   preparar: () => Promise<LoQueSube>;
-  alGuardar?: () => void;
+  alGuardar?: (archivoId: string) => void;
 }
 
 /** Lo que solo sabe la cola. */
 interface Avance {
   preparar: () => Promise<LoQueSube>;
-  alGuardar?: () => void;
+  alGuardar?: (archivoId: string) => void;
   listo?: LoQueSube;
   reserva?: { archivoId: string; urlFirmada: string; datos: string };
   subido: boolean;
@@ -164,7 +164,7 @@ export function crearColaDeSubidas(pasos: Pasos) {
       }
       const guardada: Subida = { ...ver(id)!, estado: "guardado", progreso: 1, motivo: null };
       cambiar(id, guardada);
-      a.alGuardar?.();
+      a.alGuardar?.(a.reserva.archivoId);
       for (const f of alGuardarse) f(guardada);
     } catch (e) {
       const http = (e instanceof Error && /\b\d{3}\b/.exec(e.message)?.[0]) || null;

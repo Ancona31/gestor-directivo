@@ -8,6 +8,7 @@ import {
   EsperaDeRuta,
   MarcoJefatura,
 } from "../../../../jefatura/_componentes/MarcoJefatura";
+import { RelojDelServicio } from "../../../../jefatura/_componentes/RelojDelServicio";
 import { leerPersonas } from "../../_personas/datos";
 import { ListaPersonas } from "../../_personas/ListaPersonas";
 
@@ -43,7 +44,9 @@ async function Contenido({ params }: { params: Promise<{ id: string }> }) {
       volver={{ href: PESTANA.href, etiqueta: PESTANA.etiqueta }}
       ancho="lectura"
     >
-      <ListaPersonas lectura={lectura} seleccion={id} modo="ficha" />
+      <RelojDelServicio>
+        <ListaPersonas lectura={lectura} seleccion={id} modo="ficha" />
+      </RelojDelServicio>
     </Pantalla>
   );
 }
