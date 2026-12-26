@@ -23,6 +23,12 @@ begin
   assert pg_temp.tel('res-a1', '9995550102', '') = '···· 0102' and pg_temp.esta('res-a1') = '9995550102';
   assert pg_temp.falla(format('select app.fn_poner_telefono(%L, %L, %L)', pg_temp.k('res-a1'), '9995550101', '{"otro": 1}'))
          ->> 'pista' = 'falta_visto', 'también apagada';
+  -- La moderadora sin jefatura, con su gente: pone, corrige y quita, sin lo visto y como la manda la app.
+  perform pg_temp.soy('mara');
+  assert pg_temp.tel('eva', '9995550190') = '···· 0190' and pg_temp.esta('eva') = '9995550190';
+  assert pg_temp.tel('eva', '9995550191', '9995550100', md5('apagada')::uuid) = '···· 0191' and pg_temp.esta('eva') = '9995550191';
+  assert pg_temp.tel('eva', '', '9995550191', gen_random_uuid()) is null and pg_temp.esta('eva') = '-';
+  assert pg_temp.tel('eva', '9995550191', '9995550100', md5('apagada')::uuid) = '···· 0191' and pg_temp.esta('eva') = '-', 'repetida';
 
   perform pg_temp.proteger(true);
   perform pg_temp.soy('ana');
