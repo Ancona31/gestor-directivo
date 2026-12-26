@@ -93,6 +93,7 @@ Salió de los relevos. El detalle está en `docs/estado/modulos/`.
 | Un código que vence después de las 18:00 se muestra con la fecha del día siguiente | Quirófano |
 | Revisar los datos de contacto del directorio de la colegiada, antes de conectar el correo. El PM tiene el detalle con Acceso | Quirófano, con Acceso |
 | Falla al corregir el material usado después de anular un cierre (hallada por lectura) | Material |
+| En iPhone, si se desliza justo mientras carga, la barra de arriba se ve transparente un instante. Menor | Estética, o Piso si se atiende antes |
 | El Censo dice «Sin laboratorios» si solo hay estudios no básicos | Piso |
 | Desde la app solo se puede dar de alta el primer hospital (fase 6) | Base, con Acceso |
 
