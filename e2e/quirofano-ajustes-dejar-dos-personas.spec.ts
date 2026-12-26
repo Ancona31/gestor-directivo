@@ -241,6 +241,68 @@ for (const [nombre, viewport] of MEDIDAS) {
     await cerrar();
   });
 
+  test(`${nombre}: si era lo único que se cambió, se ve el de ahora`, async ({ browser }) => {
+    const { e, paginas, cerrar } = await entrarDosPersonas(browser, viewport, true);
+    const beto = paginas[1];
+    await sinEnVivo(beto);
+    // Nombre de la sala: es lo único de su hoja.
+    await beto.goto("/configuracion/quirofano/salas");
+    const laSala = beto.locator('article[data-sala="Sala 3"]');
+    await expect(laSala).toBeVisible({ timeout: 30_000 });
+    await esperarHidratacion(laSala.locator("button").first());
+    const abrir = laSala.locator("[data-abrir-sala]");
+    if (await abrir.isVisible()) await abrir.click();
+    const lapiz = beto.getByRole("button", { name: "Cambiar el nombre de la Sala 3" });
+    if (await lapiz.isVisible()) await lapiz.click();
+    else await laSala.locator("[data-renombrar-sala]").click();
+    const renombrar = beto.getByRole("dialog", { name: "Nombre de la sala" });
+    await renombrar.getByLabel("Nombre de la sala").fill("Sala de Beto");
+    psql(`update public.salas set nombre = 'Sala de Ana' where id = '${uuid(e.sala3)}'`);
+    await renombrar.getByRole("button", { name: "Guardar" }).click();
+    await dejar(beto, "Dejar el de ahora");
+    await expect(renombrar).toBeHidden();
+    await expect(beto.locator('article[data-sala="Sala de Ana"]')).toBeVisible();
+
+    // Siglas: la hoja también trae el icono, así que sigue abierta con las de ahora.
+    await beto.goto("/configuracion/quirofano/colegiada");
+    const cg = beto.locator('[data-servicio-icono="CG"]');
+    await expect(cg).toBeVisible({ timeout: 30_000 });
+    await esperarHidratacion(cg);
+    await cg.click();
+    const siglas = beto.getByRole("dialog").getByLabel("Siglas", { exact: true });
+    await siglas.fill("CGB");
+    psql(
+      `update public.servicios_hospital set abreviatura = 'CGA' where unidad_id = '${e.unidadId}' and abreviatura = 'CG'`,
+    );
+    await beto.locator("[data-guardar-siglas]").click();
+    await cerrarTarjeta(beto);
+    await expect(siglas).toHaveValue("CGB");
+    await beto.locator("[data-guardar-siglas]").click();
+    await dejar(beto, "Dejar CGA");
+    await expect(siglas).toHaveValue("CGA");
+    await expect(beto.locator("[data-guardar-siglas]")).toBeDisabled();
+    expect(
+      psql(
+        `select count(*) from public.servicios_hospital where unidad_id = '${e.unidadId}' and abreviatura = 'CGA'`,
+      ),
+    ).toBe("1");
+
+    // Festivo: sale el nombre escrito y la lista dice el de ahora.
+    await beto.goto("/configuracion/quirofano/festivos?anio=2027");
+    const agregar = beto.getByRole("button", { name: "Agregar festivo" });
+    await expect(agregar).toBeVisible({ timeout: 30_000 });
+    await esperarHidratacion(agregar);
+    await beto.getByLabel("Fecha del festivo").fill("2027-01-06");
+    await beto.getByLabel("Nombre del festivo").fill("Aniversario");
+    psql(`insert into public.festivos (unidad_id, servicio_id, fecha, nombre, cambio)
+          values ('${e.unidadId}', '${e.servicioId}', '2027-01-06', 'Fumigación', 'agregado')`);
+    await agregar.click();
+    await dejar(beto, "Dejar lo de ahora");
+    await expect(beto.getByLabel("Nombre del festivo")).toHaveValue("");
+    await expect(beto.locator('[data-festivo="2027-01-06"]')).toContainText("Fumigación");
+    await cerrar();
+  });
+
   test(`${nombre}: quien modera sin ser jefe, en el horario`, async ({ browser }) => {
     const { e, paginas, cerrar } = await entrarDosPersonas(browser, viewport, true);
     const [ana] = paginas;

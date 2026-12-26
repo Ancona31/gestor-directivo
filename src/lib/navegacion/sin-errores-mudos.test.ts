@@ -222,7 +222,7 @@ const PENDIENTES_DE_CAPTURA: Record<string, number> = {
   "src/app/(personal)/quirofano/cierre/_cierre/FormularioCierre.tsx": 1,
   "src/app/(personal)/quirofano/configuracion/_configuracion/CicloColegiada.tsx": 4,
   "src/app/(personal)/quirofano/configuracion/_configuracion/EnlaceYActas.tsx": 1,
-  "src/app/(personal)/quirofano/configuracion/_configuracion/ServiciosHospital.tsx": 3,
+  "src/app/(personal)/quirofano/configuracion/_configuracion/ServiciosHospital.tsx": 1,
   "src/app/(personal)/quirofano/configuracion/_configuracion/en-vivo.ts": 1,
   "src/componentes/quirofano/BuscadorProcedimiento.tsx": 1,
   "src/componentes/quirofano/EncabezadoCiclo.tsx": 5,
