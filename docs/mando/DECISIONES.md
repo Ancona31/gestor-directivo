@@ -4,6 +4,7 @@ La más nueva arriba. Solo escribe el PM. Si una cambia, no se borra: se marca �
 
 | Fecha | Decisión | A qué afecta |
 |---|---|---|
+| 26-dic-2026 | «Sí, está bien»: si una guardia entrega tarde, entre las 05:00 y las 07:00, quien debía recibirla ve la atrasada y la suya, y puede tocar «Recibido» en la atrasada sin que le estorbe para entregar la propia | Piso |
 | 26-dic-2026 | «debe mostrar todo, a final de cuentas es una cirugía. No es como que esté limitado a un paciente. Te tiene que mostrar todo lo que se hizo pues en la guardia»: la entrega de guardia enseña todas las cirugías, también dos de un mismo paciente. El PM entiende que incluye al operado que no se interna y la cirugía que se cerró después de las 07:00 | Piso |
 | 26-dic-2026 | «el jefe sí, al proveedor, pues solamente un aviso discreto, que tal cirugía se canceló. Y ya»: avisos cuando una cirugía se cancela por un egreso | Quirófano y Material |
 | 26-dic-2026 | «Sí, está bien como lo dices tú»: al egresar a un programado, «Ya no se quiere operar» es alta normal con ese motivo anotado; la voluntaria es solo para quien se va contra la indicación médica | Piso |
