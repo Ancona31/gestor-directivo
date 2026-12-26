@@ -82,6 +82,36 @@ async function entrar(page: Page, j: Jefatura, ruta = RUTA) {
   ).toBeVisible({ timeout: 30_000 });
 }
 
+/**
+ * Se retiene la unión al canal de Quirófano en `ruta` (y se calla todo aviso) hasta que el cambio ya está
+ * en la base: solo comparar al conectar puede enseñarlo. El orden no depende de tiempos.
+ */
+async function retenerCanal(page: Page, ruta: string) {
+  let retener = true;
+  const retenidos: (() => void)[] = [];
+  let unida!: () => void;
+  const union = new Promise<void>((r) => (unida = r));
+  await page.routeWebSocket(/\/realtime\/v1\/websocket/, (ws) => {
+    const servidor = ws.connectToServer();
+    ws.onMessage((m) => {
+      if (!retener || !String(m).includes("quirofano:")) return servidor.send(m);
+      retenidos.push(() => servidor.send(m));
+      if (String(m).includes("phx_join") && page.url().includes(ruta)) unida();
+    });
+    servidor.onMessage((m) => {
+      if (!String(m).includes('"cambio"')) ws.send(m);
+    });
+  });
+  return {
+    /** La pantalla ya pidió unirse: sus datos están leídos. */
+    union,
+    soltar: () => {
+      retener = false;
+      for (const enviar of retenidos.splice(0)) enviar();
+    },
+  };
+}
+
 async function sinDesplazamientoLateral(page: Page) {
   const ancho = await page.evaluate(() => ({
     doc: document.documentElement.scrollWidth,
@@ -273,37 +303,53 @@ test.describe("escritorio 1280", () => {
     page,
   }) => {
     const e = await sembrar();
-    // Se retiene la unión al canal (y cualquier aviso) hasta que el cambio ya está en la base: solo
-    // comparar al conectar puede enseñarlo. El orden no depende de tiempos.
-    let retener = true;
-    const retenidos: (() => void)[] = [];
-    let unida!: () => void;
-    const union = new Promise<void>((r) => (unida = r));
-    await page.routeWebSocket(/\/realtime\/v1\/websocket/, (ws) => {
-      const servidor = ws.connectToServer();
-      ws.onMessage((m) => {
-        if (!retener || !String(m).includes("quirofano:")) return servidor.send(m);
-        retenidos.push(() => servidor.send(m));
-        if (String(m).includes("phx_join") && page.url().includes(RUTA_SALAS)) unida();
-      });
-      servidor.onMessage((m) => {
-        if (!String(m).includes('"cambio"')) ws.send(m);
-      });
-    });
+    const canal = await retenerCanal(page, RUTA_SALAS);
     await entrar(page, e.j, RUTA_SALAS);
     const sala = page.getByRole("article", { name: "Sala 1" });
     await expect(sala).toBeVisible();
-    await union;
+    await canal.union;
     // Un horario a medias, y otra sesión cambia el nombre de la sala.
     const fin = page.getByRole("combobox", { name: "Vespertino: fin aprovechable", exact: true });
     await fin.selectOption("19:30");
     await fin.blur();
     psql(`update public.salas set nombre = 'Sala Híbrida' where id = '${e.salaId}'`);
-    retener = false;
-    for (const enviar of retenidos.splice(0)) enviar();
+    canal.soltar();
     await expect(page.getByRole("article", { name: "Sala Híbrida" })).toBeVisible();
     await expect(fin).toHaveValue("19:30");
   });
+
+  for (const [grupo, cambio] of [
+    [
+      "servicios",
+      (e: Escenario) => `update public.servicios_hospital set nombre = 'Cambio de otra persona'
+                          where unidad_id = '${e.unidadId}' and abreviatura = 'URO'`,
+    ],
+    [
+      "colegiada",
+      (e: Escenario) => `update public.servicios_hospital set nombre = 'Cambio de otra persona'
+                          where unidad_id = '${e.unidadId}' and abreviatura = 'URO'`,
+    ],
+    [
+      "festivos",
+      (e: Escenario) => `insert into public.festivos (unidad_id, servicio_id, fecha, nombre, cambio)
+                         values ('${e.unidadId}', '${e.j.servicioId}', make_date(extract(year from app.hoy_de_la_unidad('${e.unidadId}'))::int, 8, 14), 'Cambio de otra persona', 'agregado')`,
+    ],
+  ] as const)
+    test(`${grupo}: lo que cambia justo antes de quedar conectada en vivo se ve sin recargar`, async ({
+      page,
+    }) => {
+      const e = await sembrar();
+      const ruta = `/configuracion/quirofano/${grupo}`;
+      const canal = await retenerCanal(page, ruta);
+      await entrar(page, e.j);
+      await page.goto(ruta);
+      await canal.union;
+      const nuevo = page.getByText("Cambio de otra persona").filter({ visible: true });
+      await expect(nuevo).toHaveCount(0);
+      psql(cambio(e));
+      canal.soltar();
+      await expect(nuevo.first()).toBeVisible();
+    });
 
   test("iconos y servicios de apoyo", async ({ page }) => {
     const e = await sembrar();

@@ -1,9 +1,7 @@
 import type { Metadata } from "next";
 import { SalasYHorario } from "@/componentes/quirofano/mesa/configuracion/SalasYHorario";
-import { leerVersionQuirofano } from "@/lib/datos/quirofano/en-vivo";
 import { leerSalasMesa } from "@/lib/datos/quirofano/mesa/configuracion";
 import { leerConfiguracionMesa } from "@/lib/datos/quirofano/mesa/lecturas";
-import { sumarDias } from "@/lib/dominio/quirofano/dia";
 import { RUTA_QUIROFANO } from "@/lib/navegacion/bloques";
 import { grupoQuirofano } from "@/lib/navegacion/configuracion";
 import { EnVivoConfiguracion } from "../../../quirofano/configuracion/_configuracion/EnVivoConfiguracion";
@@ -36,11 +34,6 @@ export default function Pagina() {
 
 async function Contenido() {
   const ctx = await leerContexto();
-  // Antes que los datos: lo que cambie mientras se leen también se nota al compararla.
-  // El rango es por los cierres por fecha: de hoy a lo más que cuenta la huella (62 días).
-  const desde = ctx.config?.hoy ?? "";
-  const hasta = desde && sumarDias(desde, 62);
-  const huella = await leerVersionQuirofano(ctx.cliente, desde, hasta);
   const [config, salas] = ctx.config?.estrenado
     ? await Promise.all([leerConfiguracionMesa(ctx.cliente), leerSalasMesa(ctx.cliente)])
     : [null, []];
@@ -54,7 +47,7 @@ async function Contenido() {
     >
       {(c) => (
         <>
-          <EnVivoConfiguracion huella={huella} desde={desde} hasta={hasta} />
+          <EnVivoConfiguracion {...ctx.vigilado} />
           <SalasYHorario inicial={{ config, salas }} gestionaSalas={c.puedeConfigurar} />
         </>
       )}
