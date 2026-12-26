@@ -93,7 +93,7 @@ export async function renombrarGuardia(
 
 /**
  * Desactiva (sale de la rotación desde mañana) o reactiva (vuelve al final; con `aSuLugar`, que es
- * «Deshacer», al que tenía: 1350). Nada se borra. `cambio` false: ya estaba así.
+ * «Deshacer», al que tenía: 1358). Nada se borra. `cambio` false: ya estaba así.
  */
 export async function activarGuardia(
   s: SesionJefe,

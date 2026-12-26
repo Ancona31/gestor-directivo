@@ -1,4 +1,4 @@
--- 1350 · Acceso: «Deshacer» una guardia desactivada la regresa a su lugar en la rotación. Reemplaza
+-- 1358 · Acceso: «Deshacer» una guardia desactivada la regresa a su lugar en la rotación. Reemplaza
 -- app.fn_guardia_activa (1326) y conserva sus permisos y todo lo demás.
 --
 --  · Al desactivarla se guarda en guardias.salio_de la rotación de la que salió, con las que ya estaban fuera. Así su lugar no depende de lo que
@@ -12,7 +12,7 @@
 
 alter table public.guardias add column salio_de uuid[];
 comment on column public.guardias.salio_de is
-  'La rotación de la que salió al desactivarla, con ella y con las que ya estaban fuera: su lugar para «Deshacer» (1350).';
+  'La rotación de la que salió al desactivarla, con ella y con las que ya estaban fuera: su lugar para «Deshacer» (1358).';
 
 create or replace function app.guardia_fila_antes() returns trigger
 language plpgsql set search_path = pg_catalog, pg_temp as $$

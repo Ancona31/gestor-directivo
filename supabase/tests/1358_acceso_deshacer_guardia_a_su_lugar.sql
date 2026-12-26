@@ -1,4 +1,4 @@
--- Pruebas de 1350: «Deshacer» una guardia desactivada la regresa a su lugar en la rotación. Dos hospitales; interruptor
+-- Pruebas de 1358: «Deshacer» una guardia desactivada la regresa a su lugar en la rotación. Dos hospitales; interruptor
 -- encendido y apagado; titular y suplente.
 begin;
 set constraints public.datos_propios deferred;
@@ -25,7 +25,7 @@ create function pg_temp.id(n text) returns uuid language sql immutable as $$
 -- Hospital A (servicio b1): Ana, titular (f1), y Beto, médico de base y su suplente (f2). Hospital B (b2): Vera (f3).
 insert into public.unidades (id, nombre) values (pg_temp.id('a1'), 'Hospital ficticio A'), (pg_temp.id('a2'), 'Hospital ficticio B');
 insert into public.servicios (id, unidad_id, nombre, clave) values
-  (pg_temp.id('b1'), pg_temp.id('a1'), 'Ortopedia A', 'orto-1350'), (pg_temp.id('b2'), pg_temp.id('a2'), 'Ortopedia B', 'orto-1350');
+  (pg_temp.id('b1'), pg_temp.id('a1'), 'Ortopedia A', 'orto-1358'), (pg_temp.id('b2'), pg_temp.id('a2'), 'Ortopedia B', 'orto-1358');
 insert into public.configuracion_servicio (servicio_id, unidad_id) values
   (pg_temp.id('b1'), pg_temp.id('a1')), (pg_temp.id('b2'), pg_temp.id('a2'));
 insert into auth.users (id, is_anonymous) values (pg_temp.id('f1'), false), (pg_temp.id('f2'), false), (pg_temp.id('f3'), false);
@@ -130,7 +130,7 @@ declare q text; v_fuera text := '';
 begin
   perform pg_temp.vera();
   perform app.fn_guardia_crear('E'), app.fn_guardia_crear('F');
-  perform setseed(0.1350);
+  perform setseed(0.1358);
   for i in 1..300 loop
     q := substr('ABCDEF', 1 + floor(random() * 6)::integer, 1);
     if position(q in v_fuera) > 0 then
@@ -170,7 +170,7 @@ begin
 end $$;
 reset role;
 
--- Lo desactivado antes de 1350 no trae lugar: vuelve al final. Y una guardia de otro hospital no se toca.
+-- Lo desactivado antes de 1358 no trae lugar: vuelve al final. Y una guardia de otro hospital no se toca.
 create temp table de_b as select pg_temp.g('A', 'b2') g;
 insert into antes values (pg_temp.huella_b());
 grant select on de_b to public;
