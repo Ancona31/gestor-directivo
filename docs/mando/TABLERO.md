@@ -56,7 +56,7 @@ Cada módulo tiene una sola sesión hasta terminar la aplicación: al llenarse g
 | 2026-12-26-38 · Juntar en un solo PR el 240, 241, 242 y 248, ya revisados, porque chocan con `develop` uno tras otro | Piso | 26-dic-2026 | Mandado; antes que alergias. Solo se vuelve a revisar lo que se resuelva a mano | Piso |
 | 2026-12-26-18 · Fase 1 en Piso: alergias, crónicas y anticoagulante, con los antecedentes en su renglón. Provisionales 1400 a 1419 | Piso | 26-dic-2026 | Mandado; parte del PR 242, sin esperar a que se una | Piso |
 | 2026-12-26-19 · Completar pendientes, opción A | Piso | 26-dic-2026 | Mandado; después del 18 | Piso |
-| 2026-12-26-20 · Fase 1 en Acceso. Provisionales 1420 a 1439 | Acceso | 26-dic-2026 | En curso, en dos PR. El primero es el 251, con lo de la colegiada que espera Quirófano: lo revisa Base (2026-12-26-33). El segundo, el cierre, en construcción | Base y Acceso |
+| 2026-12-26-20 · Fase 1 en Acceso. Provisionales 1420 a 1439 | Acceso | 26-dic-2026 | En curso, en dos PR. El primero es el 251, con lo de la colegiada que espera Quirófano: Base (2026-12-26-33) halló dos fallas en «Deshacer»; Acceso corrige y Base comprueba solo eso. El segundo, el cierre, en construcción. La regla de «Deshacer» ya se avisó a todos los módulos | Acceso |
 | 2026-12-26-21 · Fase 1 en Material. Provisionales 1440 a 1459 | Material | 26-dic-2026 | Mandado, mientras corre el PR 238 | Material |
 | 2026-12-26-22 · Fase 1 en Quirófano. Provisionales 1460 a 1479 | Quirófano | 26-dic-2026 | En curso; el primer PR (cirujano, sangre y notas) ya está abierto. Las 20 funciones que ninguna pantalla usa pierden el permiso, sin borrarse. Las personas de la colegiada esperan a Acceso | Quirófano |
 | Tres pruebas inestables y el hueco en vivo de Configuración (PR 247) | Quirófano | 26-dic-2026 | Construido y en verde (76497ee1); lo revisa Material (2026-12-26-34) | Material |
@@ -122,5 +122,6 @@ La última en `develop` es la 1311.
 | 1316 | 1316 | Material | PR 238 |
 | 1317 | 1317 | Base | PR 249 |
 | 1319 | 1319 | Quirófano | PR 244 |
+| 1320 | 1334 | Acceso | PR 251 |
 
-El 1318 no se usa. Del 1320 en adelante está libre: el número se da al ir a unir, en el orden en que cada PR quede listo.
+El 1318 no se usa. Del 1335 en adelante está libre: el número se da al ir a unir, en el orden en que cada PR quede listo.
