@@ -80,11 +80,15 @@ Ninguna tabla. `scripts/rendimiento/`: los guiones para repetir todo esto; cómo
 Usa la app completa y los datos de demostración. Todos los módulos usan sus metas y mediciones para cerrar una fase.
 
 ## Relevo
-RELEVO 26-dic-2026 (20:45 UTC)
+RELEVO 26-dic-2026 (21:50 UTC)
 - **Orden del Project Manager:** 296, luego 267, luego 293. De cada una, el resultado con su sha; las fallas, a su dueño.
 - **296 (ea6eebb0), entregada: pasa.** Dos menores de antes, de `_piso/formato.ts` (zona fija; hora repetida en `/jefatura`), mandadas a Piso.
 - **293, unido (a13d1010):** las pruebas de la base en cada PR, 10 min, 326 de 326. Falta ver la corrida completa con él, la de esta noche. Sustituye lo que dicen abajo «PR 293», «Cómo se decide el 293» y «Primer paso».
-- **267 (Base, 9ab0255f), midiéndose** contra b162f417 (`pr240` y `e2e3`): «atrás» sin dato viejo y sin perder lo escrito, 45 s en Hoy, orden en `/hoy/pase`, `al-instante:286`, y `bd:todo` en rojo si una migración no se aplica. Al terminar, REVISIÓN al Project Manager y a Base.
+- **Fila del Project Manager:** 267, propuesta para que `develop` no se rompa, 299, 260 y medición de Material. No contestar los avisos; solo resultados.
+- **267 (Base), midiéndose:** 9ab0255f contra b162f417 (`pr240` y `e2e3`): «atrás» sin dato viejo y sin perder lo escrito, 45 s en Hoy, orden en `/hoy/pase`, `al-instante:286`, y `bd:todo` en rojo si una migración no se aplica. La punta es **976ae9b6** (agrega `useLugarEnLista` y `develop` 43763385): solo eso se prueba ahí, y ese sha va en la REVISIÓN al Project Manager y a Base.
+- **Propuesta pedida:** cómo evitar que dos PR en verde por separado rompan `develop` sin volver a correr todo. Idea: juntar el PR con el `develop` del momento y correr tipos y `vitest related` (el CI tarda unos 7 min en `verificar`, 5 de ellos en las pruebas); probarla con el cruce 295 y 296 (falla `soltar-la-clave.test.tsx`). GitHub no ofrece fila de unión en repositorios de una cuenta personal.
+- **299 (Acceso, zoom de fotos, pedido 91), detenido:** esperar el sha nuevo que manda Acceso. Medir peso de más en Hoy, censo y ficha, y fluidez con foto de 2000 px en teléfono lento. Fallas a Acceso; resultado al Project Manager. Árboles `app259` (PR) y `dev259` (`develop`), guiones en `r85`.
+- **Medición de Material, al final de la fila:** guardar y abrir en contratos, catálogo y pedido, ya en `develop` (1387), contra el punto de partida del 25-dic. Avisar solo si algo pasa de su meta.
 - **Para la corrida de esta noche:** a Material le fallan en su equipo 12 pruebas de navegador (`embudos-cortos:359`, `ingreso-correcciones:72`, `labs-bateria:366` y `:556`, `vigencia-listos:392`, `quirofano-cierre:341`, `quirofano-red-perdida:46`, `quirofano-solicitud-externa:172`, `:456` y `:572`); en GitHub pasaron el 26-dic (50510e3e). Si alguna sale roja, es nueva y va a su dueño.
 - **Pedido 70, PR 284:** unido (56fb7a56). En cada PR y al unirlo a `develop` corren solo `cambios`, `guardas`, `verificar` y, si toca SQL, `base-de-datos`. La completa, cada noche a la 01:30 de Mérida sobre `develop` o a mano. El Project Manager pidió correrla a mano (51981436983, 26-dic), repartir cada falla real a su dueño con cómo repetirla y mandarle un solo mensaje: verde, o qué falla y quién la tiene.
 - **Pedido 70, corrida grande:** en verde (51981436983, 35 min) y ya avisado. Una inestable, `columnas-tipo-hospital:295`, en el issue 294: si se repite otra noche, a su dueño. Falta ver la primera corrida de noche.
