@@ -5,6 +5,7 @@ La más nueva arriba. Solo escribe el PM. Si una cambia, no se borra: se marca �
 | Fecha | Decisión | A qué afecta |
 |---|---|---|
 | 26-dic-2026 | «como la fecha de los labs y la vpo y vpa es obligatoria quiero que al llenarla se palomee dicho estudio»: en el protocolo, al solicitar cirugía | Quirófano |
+| 26-dic-2026 | «Ninguno más»: la agenda trae solo los festivos del contrato; el jefe agrega o quita días | Administrativo |
 | 26-dic-2026 | «Yo decido cada año»: al entrar los R1, el jefe elige si se rearman las guardias o solo cambian quienes entran y salen; la agenda se lo recuerda | Administrativo |
 | 26-dic-2026 | «No, cubre su guardia»: el fin de semana pegado a las vacaciones de un residente no queda libre | Administrativo |
 | 26-dic-2026 | «Sí, yo las marco»: el jefe marca cada año las fechas en que ningún residente puede tomar vacaciones; ninguna viene de fábrica | Administrativo |
