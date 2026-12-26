@@ -10,6 +10,10 @@ import { BLOQUES, BLOQUES_PRONTO, RUTA_INICIO_JEFE, vistaDeRuta } from "@/lib/na
  * del escritorio del jefe: al desplazar aparece el borde de desplazamiento detrás (la Pantalla deja
  * de fijar la suya). Ningún desenfoque se anima: solo la opacidad de esa capa.
  *
+ * Hay una sola, en el layout, fija contra la ventana y fuera de lo que se anima al navegar (con
+ * nombre propio en la transición): no se mueve ni desaparece al cambiar de pantalla. Mide 3.375rem
+ * más la franja del sistema, lo que globals.css le reserva a cada pantalla (`[data-marco]`).
+ *
  * El selector dice en qué bloque está el jefe y lleva al primer destino de cada uno (Piso → Resumen
  * de piso; Quirófano → Mi servicio, desde 0850). Los bloques que aún no existen se ven a su lado,
  * atenuados y con «pronto», sin llevar a ningún lado (decisión 29 del 2 dic).
@@ -28,8 +32,10 @@ export function BarraSuperior({ activo, fecha }: { activo: string; fecha: ReactN
   const enInicio = vista.tipo === "inicio";
   return (
     <div
-      data-barra-superior
-      className="@container sticky top-0 z-20 hidden pt-[var(--zona-superior)] md:block"
+      data-barra-superior=""
+      data-marco-fijo=""
+      style={{ viewTransitionName: "barra-modulos" }}
+      className="@container fixed top-0 right-0 left-(--reserva-barra-lateral) z-20 hidden pt-[var(--zona-superior)] md:block"
     >
       <div
         aria-hidden="true"

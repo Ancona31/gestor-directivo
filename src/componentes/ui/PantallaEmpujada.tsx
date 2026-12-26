@@ -26,6 +26,11 @@ function escenaVisible(): HTMLElement | null {
   return escenas[0] ?? null;
 }
 
+/** Las barras del layout quedan debajo del detalle: fuera de alcance mientras está abierto. */
+function marcoInerte(si: boolean) {
+  for (const b of document.querySelectorAll("[data-marco-fijo]")) b.toggleAttribute("inert", si);
+}
+
 export interface PropsPantallaEmpujada {
   /** Hay detalle abierto. */
   abierto: boolean;
@@ -151,10 +156,12 @@ export function PantallaEmpujada({
       origenFoco.current = document.activeElement as HTMLElement | null;
       if (desplazable.current) desplazable.current.scrollTop = 0;
       escena?.setAttribute("inert", "");
+      if (escena) marcoInerte(true);
       r.ir(1, RESORTES.empuje);
       if (escena) volver.current?.focus({ preventScroll: true });
     } else {
       escena?.removeAttribute("inert");
+      marcoInerte(false);
       r.ir(0, {
         ...RESORTES.empuje,
         alReposo: () => {
@@ -173,6 +180,7 @@ export function PantallaEmpujada({
       resorte.current?.detener();
       const escena = escenaVisible();
       escena?.removeAttribute("inert");
+      marcoInerte(false);
       if (escena) escena.style.transform = "";
     },
     [],

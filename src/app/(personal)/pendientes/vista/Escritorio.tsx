@@ -60,7 +60,8 @@ export function Tablero({
   useEffect(() => {
     const alTeclear = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
-      if (document.querySelector("dialog[open], [popover]:popover-open")) return;
+      if (document.querySelector("dialog[open], [popover]:popover-open:not([role='status'])"))
+        return;
       const t = e.target as HTMLElement | null;
       const buscador = document.querySelector<HTMLInputElement>("[data-buscador] input");
       const actual = activo

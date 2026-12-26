@@ -10,6 +10,7 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react";
+import { createPortal } from "react-dom";
 import { BurbujaIcono, Icono, Notificacion, Pantalla, clases } from "@/componentes/ui";
 import { EnlaceTransicion } from "@/componentes/ui/navegacion-transicion";
 import { Desplazable } from "@/componentes/quirofano/Desplazable";
@@ -234,6 +235,11 @@ export function Concentrado({ inicial, hoy, zona, umbralEspera, vigencias, yo }:
     return () => document.removeEventListener("keydown", alTecla);
   }, [patologiaAbierta, hojaFiltros, abierta]);
 
+  const enCliente = useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false,
+  );
   const medicoElegido = chips.find((c) => c.id === f.medico) ?? null;
 
   const controles = (telefono: boolean) => ({
@@ -492,103 +498,113 @@ export function Concentrado({ inicial, hoy, zona, umbralEspera, vigencias, yo }:
         </div>
       </Pantalla>
 
-      <div
-        className="cs-velo"
-        data-abierto={abierta || hojaFiltros ? "" : undefined}
-        onClick={() => {
-          setHojaFiltros(false);
-          setAbierta(null);
-        }}
-        aria-hidden="true"
-      />
-      <aside
-        className="cs-det"
-        role="dialog"
-        aria-modal="true"
-        aria-label="Detalle de la solicitud"
-        data-abierto={seleccion ? "" : undefined}
-        data-detalle=""
-        inert={!seleccion}
-      >
-        {seleccion ? (
-          <Detalle
-            key={seleccion.cirugiaId}
-            s={seleccion}
-            hoy={hoy}
-            zona={zona}
-            vigencias={vigencias}
-            alCerrar={() => setAbierta(null)}
-            alQuitar={(motivo) => setAviso(`${seleccion.paciente} salió de la cola: ${motivo}.`)}
-          />
-        ) : null}
-      </aside>
-      <aside
-        className="cs-det cs-hojaf"
-        role="dialog"
-        aria-modal="true"
-        aria-label="Filtros y orden"
-        data-abierto={hojaFiltros ? "" : undefined}
-        data-hoja-filtros=""
-        inert={!hojaFiltros}
-      >
-        <header className="cs-det-cab">
-          <div>
-            <h2>Filtros y orden</h2>
-          </div>
-          <button
-            type="button"
-            className="cs-cerrar"
-            aria-label="Cerrar"
-            onClick={() => setHojaFiltros(false)}
-          >
-            <Icono nombre="cruz" tamano={14} grosor={2.6} />
-          </button>
-        </header>
-        <div className="cs-det-cuerpo cs-scr">
-          <div>
-            <h3>Médico de base</h3>
-            <div className="cs-chips" role="group" aria-label="Médico de base">
-              {chipsHtml}
-            </div>
-            {cerradas.anteriores && !cerradas.tambienAntes ? (
-              <p className="cs-nota cs-nota-conteo">
-                Cuentan las cerradas de los últimos {cerradas.meses} meses.
-              </p>
-            ) : null}
-          </div>
-          <div>
-            <h3>Patología</h3>
-            {telefono.patologia}
-          </div>
-          <div>
-            <h3>Estado</h3>
-            {telefono.estado}
-          </div>
-          <div>
-            <h3>Incapacidad y protocolo</h3>
-            <div className="cs-fila2">{telefono.toggles}</div>
-          </div>
-          <div>
-            <h3>Orden</h3>
-            {telefono.orden}
-          </div>
-        </div>
-        <div className="cs-acciones">
-          <div className="cs-acc">
-            <button type="button" className="cs-boton" onClick={limpiar}>
-              Limpiar
-            </button>
-            <button
-              type="button"
-              className="cs-boton"
-              data-tipo="principal"
-              onClick={() => setHojaFiltros(false)}
-            >
-              Ver {lista.length}
-            </button>
-          </div>
-        </div>
-      </aside>
+      {/* En el body, sobre las barras del layout (la capa de la pantalla queda debajo de ellas). */}
+      {enCliente
+        ? createPortal(
+            <div className="qx">
+              <div
+                className="cs-velo"
+                data-abierto={abierta || hojaFiltros ? "" : undefined}
+                onClick={() => {
+                  setHojaFiltros(false);
+                  setAbierta(null);
+                }}
+                aria-hidden="true"
+              />
+              <aside
+                className="cs-det"
+                role="dialog"
+                aria-modal="true"
+                aria-label="Detalle de la solicitud"
+                data-abierto={seleccion ? "" : undefined}
+                data-detalle=""
+                inert={!seleccion}
+              >
+                {seleccion ? (
+                  <Detalle
+                    key={seleccion.cirugiaId}
+                    s={seleccion}
+                    hoy={hoy}
+                    zona={zona}
+                    vigencias={vigencias}
+                    alCerrar={() => setAbierta(null)}
+                    alQuitar={(motivo) =>
+                      setAviso(`${seleccion.paciente} salió de la cola: ${motivo}.`)
+                    }
+                  />
+                ) : null}
+              </aside>
+              <aside
+                className="cs-det cs-hojaf"
+                role="dialog"
+                aria-modal="true"
+                aria-label="Filtros y orden"
+                data-abierto={hojaFiltros ? "" : undefined}
+                data-hoja-filtros=""
+                inert={!hojaFiltros}
+              >
+                <header className="cs-det-cab">
+                  <div>
+                    <h2>Filtros y orden</h2>
+                  </div>
+                  <button
+                    type="button"
+                    className="cs-cerrar"
+                    aria-label="Cerrar"
+                    onClick={() => setHojaFiltros(false)}
+                  >
+                    <Icono nombre="cruz" tamano={14} grosor={2.6} />
+                  </button>
+                </header>
+                <div className="cs-det-cuerpo cs-scr">
+                  <div>
+                    <h3>Médico de base</h3>
+                    <div className="cs-chips" role="group" aria-label="Médico de base">
+                      {chipsHtml}
+                    </div>
+                    {cerradas.anteriores && !cerradas.tambienAntes ? (
+                      <p className="cs-nota cs-nota-conteo">
+                        Cuentan las cerradas de los últimos {cerradas.meses} meses.
+                      </p>
+                    ) : null}
+                  </div>
+                  <div>
+                    <h3>Patología</h3>
+                    {telefono.patologia}
+                  </div>
+                  <div>
+                    <h3>Estado</h3>
+                    {telefono.estado}
+                  </div>
+                  <div>
+                    <h3>Incapacidad y protocolo</h3>
+                    <div className="cs-fila2">{telefono.toggles}</div>
+                  </div>
+                  <div>
+                    <h3>Orden</h3>
+                    {telefono.orden}
+                  </div>
+                </div>
+                <div className="cs-acciones">
+                  <div className="cs-acc">
+                    <button type="button" className="cs-boton" onClick={limpiar}>
+                      Limpiar
+                    </button>
+                    <button
+                      type="button"
+                      className="cs-boton"
+                      data-tipo="principal"
+                      onClick={() => setHojaFiltros(false)}
+                    >
+                      Ver {lista.length}
+                    </button>
+                  </div>
+                </div>
+              </aside>
+            </div>,
+            document.body,
+          )
+        : null}
       <Notificacion
         visible={aviso !== null}
         alCerrar={() => setAviso(null)}

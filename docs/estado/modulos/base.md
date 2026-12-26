@@ -8,6 +8,10 @@ Comprobado leyendo `develop` (98b1aea) y con dos personas a la vez en una base l
 - **En vivo** (`src/lib/en-vivo`): cada cambio avisa a las pantallas del servicio, y estas releen.
 - **Guardado sin respuesta** (`src/lib/navegacion/acciones.ts`): si se perdió la respuesta, lo dice y deja reintentar.
 - **La pestaña es de su persona** (`src/lib/navegacion/pestana.ts`): al salir o cambiar de persona se borra lo guardado y se carga completo. Si se bloquea o la sesión termina sola, se queda para esa persona y nada lo lee hasta que vuelva; si entra otra, se borra. Salir en una pestaña borra lo a medias de las otras y ellas lo dicen (`escrito` en `llaves.ts`). Lo que se guarde en el navegador va por `casilla()` y se anota en `llaves.ts` (de la persona o del equipo); salir es `dejarPestana()`; terminó sola, `soltarPestana()`.
+- **Las barras son una sola de cada una** (`src/componentes/navegacion/BarrasDeNavegacion.tsx`, en el layout de `(personal)`): la lateral y la de módulos (arriba desde 768 px; píldora en el teléfono, siempre a 16 px de la orilla y 12 px bajo la franja del sistema). No se mueven al bajar, girar ni cambiar de pantalla.
+  - Una pantalla nueva con marco se anota en `src/lib/navegacion/barra-modulos.ts` (la prueba avisa si falta). La pantalla no pinta barras: `MarcoBloques` les deja su lugar y `HuecoDePildora`, el de la píldora. Donde va «‹ volver» no hay píldora.
+  - Todo lo de una pantalla queda debajo de las barras. Lo que deba ir encima va en el `body` o en la capa superior (`dialog`, `popover`).
+  - La lateral: un módulo es un segmento que se abre y se cierra; se recuerda por persona en ese aparato (`modulos-cerrados.ts`). El jefe ve todos los módulos; los demás, los suyos con lo autorizado. Un módulo nuevo se declara en `BLOQUES`.
 - **Choque de versión:** 52 funciones lo avisan con `PT409` (1307). Nunca con `40001`: PostgREST anterior a la 16 lo repite sin fin. Lo cuida la prueba 1307.
 - **Revisiones automáticas del CI:** aislamiento, capas, frontera, secretos, migraciones y guardados.
 
