@@ -5,6 +5,7 @@ La más nueva arriba. Solo escribe el PM. Si una cambia, no se borra: se marca �
 | Fecha | Decisión | A qué afecta |
 |---|---|---|
 | 26-dic-2026 | «como la fecha de los labs y la vpo y vpa es obligatoria quiero que al llenarla se palomee dicho estudio»: en el protocolo, al solicitar cirugía | Quirófano |
+| 26-dic-2026 | «Sí, en ese momento»: al quitarle el acceso a alguien que está escribiendo, su pantalla se cierra ahí mismo, aunque pierda lo que no había guardado | Base y Acceso |
 | 26-dic-2026 | «Que abra sin PIN»: el enlace fijo para ver cómo quedó la colegiada, solo de lectura, entra directo, como el 9-dic. El de entrar a la colegiada y meter cirugías no cambia: nombre y PIN | Quirófano |
 | 26-dic-2026 | Enlace semanal de la colegiada: «que sea fijo con su qr fijo pero con opcion de regenerar enlace y qr como la programacion de miservicio». Antes cambiaba cada semana | Quirófano |
 | 26-dic-2026 | «Ninguno más»: la agenda trae solo los festivos del contrato; el jefe agrega o quita días | Administrativo |
