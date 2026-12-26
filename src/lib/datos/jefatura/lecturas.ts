@@ -881,6 +881,7 @@ export async function leerAccesosDelServicio(
       telefonoTapado: p.tiene_telefono ? (p.telefono_tapado ?? null) : null,
       envio: envio(p.envio_canal, p.envio_estado, p.envio_en),
       ligada: Boolean(p.referencia && (!deMaterial || deMaterial.has(p.referencia))),
+      referencia: p.referencia ?? null,
     }));
 
   const r = resumen.data?.[0];

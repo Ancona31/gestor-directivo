@@ -8,6 +8,7 @@
  * («matricula», «guardia»).
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { congelar } from "@/lib/dominio/guardado";
 import {
   altaMedicoBase,
   altaResidente,
@@ -55,6 +56,7 @@ const ERRORES: ErrorPrueba[] = CODIGOS.flatMap((code) =>
 );
 const CON_NULO: (ErrorPrueba | null)[] = [...ERRORES, null];
 
+const CLAVE = "00000000-0000-4000-8000-000000000001";
 const caso = (e: ErrorPrueba | null) => JSON.stringify(e);
 
 /** Cliente falso: `rpc` y la cadena de `from` contestan lo que diga `respuesta`. */
@@ -195,11 +197,15 @@ describe("Jefatura sobre codigoDeSqlstate = traductores de antes", () => {
   it("malGuardia: crearGuardia, iniciarGuardias y renombrarGuardia", async () => {
     const conDato = (e: ErrorPrueba | null) =>
       e ? malGuardiaAntes(e) : malAntes("No se pudo guardar.");
-    await comparar(CON_NULO, () => crearGuardia(s, "Delta"), conDato);
-    await comparar(CON_NULO, () => iniciarGuardias(s, 3), conDato);
+    await comparar(CON_NULO, () => crearGuardia(s, "Delta", CLAVE), conDato);
+    await comparar(
+      CON_NULO,
+      () => iniciarGuardias(s, 3, { visto: congelar({ guardias: [] }), clave: CLAVE }),
+      conDato,
+    );
     await comparar(
       ERRORES,
-      () => renombrarGuardia(s, "g1", "Delta"),
+      () => renombrarGuardia(s, "g1", "Delta", { visto: congelar({ nombre: "D" }), clave: CLAVE }),
       (e) => malGuardiaAntes(e!),
     );
   });
@@ -215,7 +221,7 @@ describe("Jefatura sobre codigoDeSqlstate = traductores de antes", () => {
   it("ordenarRol (pide refrescar)", async () => {
     await comparar(
       CON_NULO,
-      () => ordenarRol(s, ["a", "b"], ["b", "a"]),
+      () => ordenarRol(s, ["a", "b"], { visto: congelar({ orden: ["b", "a"] }), clave: CLAVE }),
       (e) => ordenarRolAntes(e, ["b", "a"]),
     );
   });

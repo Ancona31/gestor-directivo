@@ -2,6 +2,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import ts from "typescript";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { congelar } from "@/lib/dominio/guardado";
 
 /**
  * «No se pudo comprobar» no es «tu sesión terminó». Abajo, dos partes: la guarda que recorre todos
@@ -264,7 +265,11 @@ const acciones: [string, () => Promise<unknown>][] = [
   ],
   [
     "el jefe: iniciar guardias",
-    async () => (await import("@/app/(personal)/jefatura/acciones")).iniciarGuardias(3),
+    async () =>
+      (await import("@/app/(personal)/jefatura/acciones")).iniciarGuardias(3, {
+        visto: congelar({ guardias: [] }),
+        clave: ID,
+      }),
   ],
   [
     "el jefe: espera por cama",
