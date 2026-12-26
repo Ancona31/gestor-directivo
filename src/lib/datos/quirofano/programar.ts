@@ -1,3 +1,7 @@
+import type { Json } from "@/tipos/bd";
+import { choqueDeError, type Choque, type Visto } from "@/lib/dominio/guardado";
+import { nombresDelChoque } from "@/lib/datos/quirofano/choque-codigo";
+import { codigosVistosValidos, type CodigosVistos } from "@/lib/dominio/quirofano/choque-codigo";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import { codigoDeSqlstate } from "@/lib/datos/errores";
 import { errorComplemento } from "@/lib/dominio/complemento";
@@ -26,7 +30,15 @@ export interface AvisoProgramar {
 
 export type ResultadoProgramar<T = object> =
   | ({ ok: true; avisos: AvisoProgramar[] } & T)
-  | { ok: false; mensaje: string; codigo: CodigoProgramar | null };
+  | {
+      ok: false;
+      mensaje: string;
+      codigo: CodigoProgramar | null;
+      /** Otra persona ya puso ese dato: qué hay, quién y cuándo. */
+      choque?: Choque;
+      /** Los nombres del catálogo de los códigos que chocan, por código; solo para enseñarlos. */
+      nombres?: Record<string, string>;
+    };
 
 const NO_SE_PUDO = "No se pudo. Vuelve a intentarlo.";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -221,14 +233,27 @@ export async function leerCirugiasSinCodigo(cliente: ClienteSupabase): Promise<C
 
 /**
  * Completa el código (y su complemento) de una cirugía viva que no lo tiene (1138). Solo lo que
- * falta: lo que ya tiene código no cambia. Jefe o suplente (lo comprueba la base).
+ * falta. Con `visto` y el módulo protegido, si otra persona ya lo puso no se cambia y `choque` dice cuál quedó; sin él,
+ * lo que ya tiene código se queda como está. Jefe o suplente (lo comprueba la base).
  */
 export async function completarCodigo(
   cliente: ClienteSupabase,
   cirugiaId: string,
-  d: { operacion?: CodigoCapturado | null; diagnostico?: CodigoCapturado | null },
+  d: {
+    operacion?: CodigoCapturado | null;
+    diagnostico?: CodigoCapturado | null;
+    visto?: Visto<CodigosVistos>;
+    clave?: string;
+  },
 ): Promise<ResultadoProgramar<{ cambio: boolean }>> {
-  if (!esId(cirugiaId) || !d || (!d.operacion && !d.diagnostico)) return DATOS;
+  if (
+    !esId(cirugiaId) ||
+    !d ||
+    (!d.operacion && !d.diagnostico) ||
+    (d.visto !== undefined && !codigosVistosValidos(d.visto)) ||
+    (d.clave !== undefined && !esId(d.clave))
+  )
+    return DATOS;
   const mal =
     errorCodigoCapturado("cie9", d.operacion) ?? errorCodigoCapturado("cie10", d.diagnostico);
   if (mal) return { ok: false, mensaje: mal, codigo: "datos" };
@@ -239,8 +264,14 @@ export async function completarCodigo(
       p_procedimiento_texto: (d.operacion ? limpio(d.operacion.complemento) : null) as string,
       p_diagnostico_cie10: (d.diagnostico?.codigo.trim() ?? null) as string,
       p_diagnostico_texto: (d.diagnostico ? limpio(d.diagnostico.complemento) : null) as string,
+      p_visto: d.visto as Json | undefined,
+      p_clave: d.clave,
     });
-    if (error) return fallo(error);
+    if (error) {
+      const choque = choqueDeError(error);
+      if (!choque) return fallo(error);
+      return { ...fallo(error), choque, nombres: await nombresDelChoque(cliente, choque, d) };
+    }
     return { ok: true, cambio: !!(data as { cambio?: boolean } | null)?.cambio, avisos: [] };
   } catch {
     return fallo(null);

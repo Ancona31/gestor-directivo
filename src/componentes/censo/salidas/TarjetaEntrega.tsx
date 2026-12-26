@@ -1,6 +1,7 @@
 "use client";
 
 import type { CSSProperties, ReactNode } from "react";
+import { useReloj } from "@/componentes/RelojDelHospital";
 import { AlertaEnLinea, clases, Icono, type NombreIcono } from "@/componentes/ui";
 import {
   camaAjena,
@@ -92,6 +93,7 @@ export function TarjetaEntrega({
 }) {
   // Como en el censo («Completar protocolo» pasadas 12 h; la entrega no trae la configuración del
   // servicio: usa las horas de fábrica).
+  const reloj = useReloj();
   const estado = estadoDelPaciente(p, ahora);
   const color = p.grave ? "var(--color-sistema-rojo)" : ESTILO_ESTADO[estado].color;
   const pendientes = p.pendientes.length;
@@ -182,7 +184,7 @@ export function TarjetaEntrega({
           estado={estado}
           tamano="tarjeta"
           corto
-          cirugia={{ fecha: p.cirugia?.fecha_programada, ahora }}
+          cirugia={{ fecha: p.cirugia?.fecha_programada, ahora, zona: reloj.zona }}
         />
         <Chip
           data-chip="dias"
@@ -256,7 +258,7 @@ export function TarjetaEntrega({
             >
               <Icono nombre="salir" tamano={13} grosor={2.2} />
               <span suppressHydrationWarning>
-                {textoFuera(p.fuera, new Date(), fueraSinCama(p))} ·{" "}
+                {textoFuera(p.fuera, reloj.ahora(), fueraSinCama(p), reloj.zona)} ·{" "}
                 <span
                   data-antiguedad-fuera=""
                   data-alerta={fueraPasaDelUmbral(p.fuera, umbralFuera) ? "" : undefined}
@@ -278,7 +280,7 @@ export function TarjetaEntrega({
               className="inline-flex items-center gap-1 text-pie text-texto-secundario"
             >
               <Icono nombre="entrar" tamano={13} grosor={2.2} />
-              Regresó · {queYDonde(x)} · {textoHistorialSalida(x)}
+              Regresó · {queYDonde(x)} · {textoHistorialSalida(x, reloj.ahora(), reloj.zona)}
             </span>
           ))}
         </div>

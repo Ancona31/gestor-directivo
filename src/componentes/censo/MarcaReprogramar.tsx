@@ -15,24 +15,13 @@
  */
 import { useSyncExternalStore } from "react";
 import { BurbujaIcono, Icono } from "@/componentes/ui";
+import { casilla } from "@/lib/navegacion/pestana";
 
-const CLAVE = (estanciaId: string) => `argus:reprogramar-cerrada:${estanciaId}`;
+const cerrada = (estanciaId: string) => casilla(`argus:reprogramar-cerrada:${estanciaId}`);
 const avisar = new Set<() => void>();
 
-function leerCerrada(estanciaId: string): string | null {
-  try {
-    return window.localStorage.getItem(CLAVE(estanciaId));
-  } catch {
-    return null;
-  }
-}
-
 function cerrar(estanciaId: string, texto: string) {
-  try {
-    window.localStorage.setItem(CLAVE(estanciaId), texto);
-  } catch {
-    /* sin almacenamiento: se cierra solo en esta vista */
-  }
+  cerrada(estanciaId).poner(texto);
   avisar.forEach((f) => f());
 }
 
@@ -47,12 +36,12 @@ function suscribir(f: () => void) {
 
 /** ¿Quien mira ya cerró la burbuja con ESTE motivo? (En el servidor, no: sale.) */
 export function useReprogramarCerrada(estanciaId: string, texto: string | null | undefined) {
-  const cerrada = useSyncExternalStore(
+  const conMotivo = useSyncExternalStore(
     suscribir,
-    () => leerCerrada(estanciaId),
+    () => cerrada(estanciaId).leer(),
     () => null,
   );
-  return Boolean(texto) && cerrada === texto;
+  return Boolean(texto) && conMotivo === texto;
 }
 
 /** La señal persistente: «Reprogramar»; al tocarla, la burbuja con el motivo. */

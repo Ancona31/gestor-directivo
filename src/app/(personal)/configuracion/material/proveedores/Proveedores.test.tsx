@@ -37,7 +37,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 const { Proveedores } = await import("./Proveedores");
-const { FichaDeEmpresa } = await import("./FichaEmpresa");
+const { avisarDatosGuardados, FichaDeEmpresa } = await import("./FichaEmpresa");
 const { AltaContrato } = await import("./AltaContrato");
 const nada = () => {};
 
@@ -116,6 +116,36 @@ describe("ficha del proveedor", () => {
       alSubirExcel={nada}
     />,
   );
+
+  it("tras el teléfono y luego el contrato, el aviso es el del contrato (el del último guardado)", () => {
+    // Es uno solo, el de la ficha: se cambia con cada guardado y sale junto a lo último que se guardó.
+    let aviso = "";
+    const alCambiar = (_: typeof ficha, mensaje?: string) => {
+      if (mensaje) aviso = mensaje;
+    };
+    expect(avisarDatosGuardados(ficha, alCambiar)).toBeNull();
+    expect(aviso).toBe("Datos del proveedor guardados.");
+    alCambiar(ficha, "Contrato guardado.");
+    expect(aviso).toBe("Contrato guardado.");
+  });
+
+  it("lo que viene de otra pantalla avisa arriba; lo guardado aquí, junto a su sección", () => {
+    const con = renderToStaticMarkup(
+      <FichaDeEmpresa
+        ficha={ficha}
+        resumen={fila}
+        hoy="2026-06-15"
+        aviso={<p>Aviso de prueba</p>}
+        alCambiar={nada}
+        alAbrirGrupo={nada}
+        alAgregarContrato={nada}
+        alAgregarGrupos={nada}
+        alSubirExcel={nada}
+      />,
+    );
+    expect(con.match(/Aviso de prueba/g)).toHaveLength(1);
+    expect(con.indexOf("Aviso de prueba")).toBeLessThan(con.indexOf("Contratos"));
+  });
 
   it("contrato en extensión abierto, con su letrero, extensiones y grupos", () => {
     expect(html).toContain("Contrato 2026");

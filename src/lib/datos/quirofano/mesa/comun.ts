@@ -4,6 +4,7 @@
  * `(cliente, datos)`); quién puede qué lo decide la base con la sesión.
  */
 import { codigoDeSqlstate } from "@/lib/datos/errores";
+import { choqueDeError, type Choque } from "@/lib/dominio/guardado";
 import type { CodigoMesa, RefCirugia, Turno } from "@/lib/dominio/quirofano/mesa/tipos";
 
 export const NO_SE_PUDO = "No se pudo. Vuelve a intentarlo.";
@@ -34,12 +35,24 @@ const POR_PISTA: Partial<Record<string, CodigoMesa>> = {
   confirmar_forzar: "confirmar_forzar",
 };
 
-export function fallo(error: { code?: string; message?: string; hint?: string } | null): {
+interface FalloMesa {
   ok: false;
   mensaje: string;
   codigo: CodigoMesa | null;
   pista: string | null;
-} {
+  choque?: Choque;
+}
+
+export function fallo(
+  error: { code?: string; message?: string; hint?: string; details?: string } | null,
+): FalloMesa {
+  const choque = error && choqueDeError(error);
+  return choque ? { ...clasificar(error), choque } : clasificar(error);
+}
+
+function clasificar(
+  error: { code?: string; message?: string; hint?: string } | null,
+): Omit<FalloMesa, "choque"> {
   const m = error?.message?.trim() || NO_SE_PUDO;
   const conPunto = /[.!?»]$/.test(m) ? m : `${m}.`;
   const pista = error?.hint ?? null;

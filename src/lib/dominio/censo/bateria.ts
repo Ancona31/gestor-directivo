@@ -10,7 +10,6 @@
  */
 import {
   esLaboratorioFijo,
-  fechaMerida,
   instanteDeToma,
   LARGO_NOMBRE_LAB,
   LARGO_UNIDAD_LAB,
@@ -21,6 +20,8 @@ import {
   type LabPersonalizado,
 } from "./laboratorios";
 import { claveDeNombre } from "../historico-labs";
+import { fechaEnZona } from "../fechas";
+import { ahoraDelServidor } from "../reloj";
 import type { Adjunto } from "./laboratorios";
 import { CICLO_DE_SOLICITUD } from "./ciclo";
 import { ETIQUETA_PENDIENTE } from "./etiquetas";
@@ -103,16 +104,24 @@ export function restarDias(fecha: string, dias: number): string {
   return t.toISOString().slice(0, 10);
 }
 
-/** El día de un atajo, en Mérida ("otra" no tiene día propio). */
-export function fechaDeAtajo(atajo: Exclude<AtajoFecha, "otra">, ahora = new Date()): string {
-  const hoy = fechaMerida(ahora);
+/** El día de un atajo, en la zona de la unidad ("otra" no tiene día propio). */
+export function fechaDeAtajo(
+  atajo: Exclude<AtajoFecha, "otra">,
+  ahora = ahoraDelServidor(),
+  zona?: string | null,
+): string {
+  const hoy = fechaEnZona(ahora, zona);
   return atajo === "hoy" ? hoy : restarDias(hoy, atajo === "ayer" ? 1 : 2);
 }
 
 /** Qué atajo corresponde a un día (para mostrarlo elegido); "otra" si no es ninguno. */
-export function atajoDeFecha(fecha: string, ahora = new Date()): AtajoFecha {
+export function atajoDeFecha(
+  fecha: string,
+  ahora = ahoraDelServidor(),
+  zona?: string | null,
+): AtajoFecha {
   for (const a of ["hoy", "ayer", "antier"] as const)
-    if (fechaDeAtajo(a, ahora) === fecha) return a;
+    if (fechaDeAtajo(a, ahora, zona) === fecha) return a;
   return "otra";
 }
 
@@ -127,24 +136,32 @@ export function textoFecha(fecha: string): string {
 }
 
 /** "Hoy", "Ayer", "Antier" o "28 nov" (con el año si no es el actual). */
-export function textoDia(fecha: string, ahora = new Date()): string {
-  const a = atajoDeFecha(fecha, ahora);
+export function textoDia(fecha: string, ahora = ahoraDelServidor(), zona?: string | null): string {
+  const a = atajoDeFecha(fecha, ahora, zona);
   if (a !== "otra") return ETIQUETA_ATAJO[a];
   const [anio, m, d] = fecha.split("-").map(Number);
-  return `${d} ${MESES[m - 1]}${String(anio) !== fechaMerida(ahora).slice(0, 4) ? ` ${anio}` : ""}`;
+  return `${d} ${MESES[m - 1]}${String(anio) !== fechaEnZona(ahora, zona).slice(0, 4) ? ` ${anio}` : ""}`;
 }
 
-/** Días de calendario (Mérida) entre la toma y hoy: 0 = hoy. */
-export function diasDesde(tomadoEn: string | Date, ahora = new Date()): number {
-  const toma = fechaMerida(new Date(tomadoEn));
-  const hoy = fechaMerida(ahora);
+/** Días de calendario (zona de la unidad) entre la toma y hoy: 0 = hoy. */
+export function diasDesde(
+  tomadoEn: string | Date,
+  ahora = ahoraDelServidor(),
+  zona?: string | null,
+): number {
+  const toma = fechaEnZona(new Date(tomadoEn), zona);
+  const hoy = fechaEnZona(ahora, zona);
   const ms = Date.parse(`${hoy}T00:00:00Z`) - Date.parse(`${toma}T00:00:00Z`);
   return Math.round(ms / 86_400_000);
 }
 
 /** "hoy", "hace 1 día", "hace 3 días". */
-export function textoAntiguedadToma(tomadoEn: string | Date, ahora = new Date()): string {
-  const n = diasDesde(tomadoEn, ahora);
+export function textoAntiguedadToma(
+  tomadoEn: string | Date,
+  ahora = ahoraDelServidor(),
+  zona?: string | null,
+): string {
+  const n = diasDesde(tomadoEn, ahora, zona);
   if (n <= 0) return "hoy";
   return n === 1 ? "hace 1 día" : `hace ${n} días`;
 }
@@ -334,9 +351,13 @@ export interface EntradaBateria {
 }
 
 /** Instante de la toma: la hora si la puso; si no, la regla de siempre (instanteDeToma). */
-export function tomaDeBateria(b: BorradorBateria, ahora = new Date()): Date | null {
+export function tomaDeBateria(
+  b: BorradorBateria,
+  ahora = ahoraDelServidor(),
+  zona?: string | null,
+): Date | null {
   if (!b.fecha) return null;
-  return instanteDeToma(b.fecha, b.hora, ahora);
+  return instanteDeToma(b.fecha, b.hora, ahora, zona);
 }
 
 /**
@@ -347,11 +368,12 @@ export function tomaDeBateria(b: BorradorBateria, ahora = new Date()): Date | nu
 export function problemaBateria(
   b: BorradorBateria,
   ingresoEn: Date,
-  ahora = new Date(),
+  ahora = ahoraDelServidor(),
   soloFijos?: readonly FijoBateria[],
+  zona?: string | null,
 ): string | null {
   if (!b.fecha) return "Elige la fecha de la toma";
-  const toma = tomaDeBateria(b, ahora) as Date;
+  const toma = tomaDeBateria(b, ahora, zona) as Date;
   if (b.hora && !/^\d{2}:\d{2}$/.test(b.hora)) return "La hora va como 07:30";
   if (toma.getTime() > ahora.getTime() + 5 * 60_000)
     return "La fecha de la toma no puede ser futura";
@@ -406,11 +428,13 @@ export function entradaDeBateria(
   b: BorradorBateria,
   opciones: {
     ahora?: Date;
+    /** Zona de la unidad: en ella se lee el día y la hora de la toma. */
+    zona?: string | null;
     soloFijos?: readonly FijoBateria[];
     contexto?: EntradaBateria["contexto"];
   } = {},
 ): EntradaBateria {
-  const ahora = opciones.ahora ?? new Date();
+  const ahora = opciones.ahora ?? ahoraDelServidor();
   const v = valoresBateria(b);
   const usa = (k: FijoBateria) =>
     v[k] !== undefined && (!opciones.soloFijos || opciones.soloFijos.includes(k))
@@ -429,7 +453,7 @@ export function entradaDeBateria(
   if (usa("pcr") !== undefined) fijos.pcr = usa("pcr");
   if (usa("procalcitonina") !== undefined) fijos.procalcitonina = usa("procalcitonina");
   return {
-    tomadoEn: (tomaDeBateria(b, ahora) as Date).toISOString(),
+    tomadoEn: (tomaDeBateria(b, ahora, opciones.zona) as Date).toISOString(),
     conHora: !!b.hora,
     fijos,
     otros: otrosConValor(b).map((o) => ({

@@ -4,12 +4,7 @@ import { refresh } from "next/cache";
 import { NO_SE_PUDO_COMPROBAR, SIN_COMPROBAR } from "@/lib/acceso/sin-comprobar";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import { capturaConNombre } from "@/lib/datos/censo/exigir-captura";
-import {
-  SIN_SESION,
-  type Resultado,
-  type ResultadoConChoque,
-  type Salida,
-} from "@/lib/datos/material/comun";
+import { SIN_SESION, type Resultado, type Salida } from "@/lib/datos/material/comun";
 import * as pedido from "@/lib/datos/material/pedido";
 import type { DestinoMaterial, RequiereVisto } from "@/lib/datos/material/pedido";
 import { guardarComoSistema as guardarSistemaNuevo } from "@/lib/datos/material/sistemas";
@@ -67,7 +62,7 @@ export async function noRequiereMaterial(
   estanciaId: string,
   visto: Visto<RequiereVisto>,
   clave: string,
-): Promise<ResultadoConChoque> {
+): Promise<Resultado> {
   return conCaptura((c) => pedido.noRequiere(c, estanciaId, visto, clave));
 }
 /** El pedido que se armó en el formulario de urgencia, ya registrada su cirugía. */

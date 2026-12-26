@@ -558,6 +558,8 @@ test("los avisos no mueven el calendario: llegan con la mesa y, a medio arrastre
   await expect.poll(() => dondeEsta(uro)).toBe(`${s3}|${e.lunes}|matutino|1`);
   // Al soltarla, ya sale.
   await expect(avisos).toHaveCount(2);
+  // Puede quedar una lectura en camino: que cerrar la página no la cuente como falla.
+  await page.unrouteAll({ behavior: "ignoreErrors" });
 });
 
 test("sin minutos no hay «+»; la vista Mes abre como moderador y como jefe", async ({

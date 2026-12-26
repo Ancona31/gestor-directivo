@@ -97,10 +97,10 @@ export function Guardados() {
           {...comun}
           modo="elegir"
           titulo="La cama ya cambió"
-          tuyo="214"
+          tuyo={enFicha}
           alAbrir="Al abrir decía 201"
           textoDejar="Dejar 208"
-          textoPoner="Poner 214"
+          textoPoner={`Poner ${enFicha}`}
           alPoner={() => {
             setEnFicha("");
             guardar("214");

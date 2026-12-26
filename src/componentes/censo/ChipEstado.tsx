@@ -60,7 +60,7 @@ export function ChipEstado({
   atencion?: boolean;
   tamano?: "compacto" | "tarjeta";
   /** Programado: la fecha de su cirugía («Programado · mañana»), con la hora de la lectura. */
-  cirugia?: { fecha: string | null | undefined; ahora: Date } | null;
+  cirugia?: { fecha: string | null | undefined; ahora: Date; zona?: string | null } | null;
   className?: string;
 } & Record<`data-${string}`, string>) {
   const e = ESTILO_ESTADO[estado];
@@ -103,6 +103,8 @@ export function ChipEstado({
               estado,
               cirugia.fecha,
               cirugia.ahora,
+              true,
+              cirugia.zona,
             )
           : (corto && ETIQUETA_ESTADO_CORTA[estado]) || ETIQUETA_ESTADO[estado]}
       </span>

@@ -12,6 +12,7 @@
  */
 import { usePathname } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCuidarDia } from "@/componentes/RelojDelHospital";
 import {
   Aviso,
   BotonPie,
@@ -201,26 +202,37 @@ export function EmbudoPasos({
 
   const paso = flujo.actual;
   const actual = lista.find((p) => p.id === paso) ?? null;
-  const ocupado = esperando || enviando;
+  const { cuidar, confirmando } = useCuidarDia();
+  const ocupado = esperando || enviando || confirmando;
+  const errorDeDia = (texto: string) => setError({ codigo: "dato", texto });
 
-  /** Cambia una respuesta; si cambió, olvida lo que dependía de ella. */
+  /** Cambia una respuesta; si cambió, olvida lo que dependía de ella (salvo lo que se conserva). */
   function conRespuesta(base: Respuestas, f: EstadoFlujo, id: string, v: string | undefined) {
     const cambio = base[id] !== v;
     const n: Record<string, string | undefined> = { ...base, [id]: v };
     let fl = f;
     if (cambio) {
+      const queda = new Set(
+        [...pasos(base), ...pasos(n)].filter((p) => p.conserva === id).map((p) => p.id),
+      );
       const deps = new Set([
         ...(dependenciasDe(pasos(base))[id] ?? []),
         ...(dependenciasDe(pasos(n))[id] ?? []),
         `${id}_txt`,
       ]);
-      for (const d of deps) if (d !== `${id}_txt` || v !== OTRA) delete n[d];
+      for (const d of deps) if (!queda.has(d) && (d !== `${id}_txt` || v !== OTRA)) delete n[d];
       fl = desmarcarPasos(fl, [...deps]);
     }
     return { a: n as Respuestas, f: fl };
   }
 
-  async function guardar(respuestas: Respuestas, inmediata: OpcionPaso | null) {
+  function guardar(respuestas: Respuestas, inmediata: OpcionPaso | null) {
+    if (pasos(respuestas).some((p) => p.dia))
+      cuidar(() => void enviar(respuestas, inmediata), errorDeDia);
+    else void enviar(respuestas, inmediata);
+  }
+
+  async function enviar(respuestas: Respuestas, inmediata: OpcionPaso | null) {
     if (enviandoRef.current) return;
     const falta = inmediata ? null : faltaContestar(pasos(respuestas), respuestas);
     if (falta) {
@@ -253,7 +265,7 @@ export function EmbudoPasos({
     if (unaPregunta && fl.actual === RESUMEN) {
       setA(n);
       setFlujo(marcarPaso(f, id, "hecho"));
-      void guardar(n, null);
+      guardar(n, null);
       return;
     }
     if (sinRevision?.(n)) {
@@ -263,7 +275,7 @@ export function EmbudoPasos({
       if (!falta) {
         setA(n);
         setFlujo(marcarPaso(f, id, "hecho"));
-        void guardar(n, null);
+        guardar(n, null);
         return;
       }
       if (fl.actual === RESUMEN) {
@@ -289,6 +301,11 @@ export function EmbudoPasos({
 
   function elegir(p: PasoSalida, o: OpcionPaso) {
     if (ocupado) return;
+    if (p.dia) cuidar(() => responder(p, o), errorDeDia);
+    else responder(p, o);
+  }
+
+  function responder(p: PasoSalida, o: OpcionPaso) {
     const { a: n, f } = conRespuesta(a, flujo, p.id, o.valor);
     setA(n);
     setFlujo(f);
@@ -298,7 +315,7 @@ export function EmbudoPasos({
       () => {
         temporizador.current = null;
         setEsperando(false);
-        if (o.inmediata) void guardar(n, o);
+        if (o.inmediata) guardar(n, o);
         else avanzarCon(n, f, p.id);
       },
       reducido() ? 40 : 170,
@@ -342,7 +359,7 @@ export function EmbudoPasos({
   }
 
   const cerrar = () => {
-    if (enviando) return;
+    if (enviando || confirmando) return;
     setAbierto(false);
   };
 
@@ -393,9 +410,9 @@ export function EmbudoPasos({
       <BotonPie
         id="f-confirm"
         icono={sobrioAhora ? undefined : "cheque"}
-        cargando={enviando}
+        cargando={enviando || confirmando}
         className={sobrioAhora ? "bg-texto! text-fondo!" : undefined}
-        onClick={() => void guardar(a, null)}
+        onClick={() => guardar(a, null)}
       >
         {enviando ? "Guardando…" : (textoConfirmar?.(a) ?? "Guardar")}
       </BotonPie>
@@ -447,7 +464,7 @@ export function EmbudoPasos({
           <BotonPie
             id="f-ok"
             disabled={!lleno && (!actual.entrada.opcional || !!motivo)}
-            cargando={enviando}
+            cargando={enviando || confirmando}
             onClick={() => continuar(actual)}
           >
             {unaPregunta && lista.at(-1)?.id === actual.id
