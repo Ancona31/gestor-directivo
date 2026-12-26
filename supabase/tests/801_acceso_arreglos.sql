@@ -11,6 +11,8 @@
 --   como estaba. Cierra sesiones inactivas o vencidas, revoca enlaces de quien ya no tiene acceso
 --   y avisa del fin de una rotación próxima, cada cosa en su servicio.
 begin;
+-- Las unidades de esta prueba viven en zonas lejanas, fuera de las de México (1480).
+alter table public.unidades drop constraint if exists unidades_zona_de_mexico;
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 

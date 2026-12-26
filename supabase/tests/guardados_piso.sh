@@ -17,7 +17,7 @@ read -r UNIDAD SERVICIO ANA BETO JEFA JEFE R_ANA R_BETO P_JEFA P_JEFE <<<"$(q -c
   "select string_agg(gen_random_uuid()::text, ' ') from generate_series(1, 10)")"
 
 limpiar() {
-  local salida=$?
+  local salida=$? zona_valida="unidades_zona_de_mexico check (app.es_zona_de_mexico(zona_horaria))"
   q <<SQL >/dev/null 2>&1 || true
 set session_replication_role = replica;
 delete from auditoria.cambios where cadena_id = '$SERVICIO';
@@ -27,15 +27,19 @@ SQL
     echo "  ✗ limpieza: $(grep -m1 -oE 'Quedaron.*|ERROR.*' "$TMP/barrido")"
     salida=1
   fi
+  q -c "alter table public.unidades drop constraint if exists unidades_zona_de_mexico,
+          add constraint $zona_valida" >/dev/null || salida=1
   q -c "delete from auth.users where id in ('$ANA', '$BETO', '$JEFA', '$JEFE')" >/dev/null || salida=1
   rm -rf "$TMP"
   exit "$salida"
 }
 trap limpiar EXIT
 
-# «Qué vigilar» solo se anota en horas de entrega: la unidad vive donde ahora es mediodía.
+# «Qué vigilar» solo se anota en horas de entrega: la unidad vive donde ahora es mediodía, en una zona fija
+# fuera de las de México: su candado (1480) se quita aquí y vuelve al limpiar.
 q <<SQL >/dev/null
 begin;
+alter table public.unidades drop constraint if exists unidades_zona_de_mexico;
 insert into public.unidades (id, nombre, zona_horaria)
   select '$UNIDAD', 'Hospital guardados piso', 'Etc/GMT' || to_char(extract(hour from now() at time zone 'UTC')::int - 12, 'FMSG99');
 insert into public.servicios (id, unidad_id, nombre, clave) values ('$SERVICIO', '$UNIDAD', 'Ortopedia', 'ortopedia');
