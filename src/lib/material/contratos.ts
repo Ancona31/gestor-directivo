@@ -10,6 +10,7 @@ import { comparable } from "./claves";
 import type { CambioProveedor } from "./cambios";
 import type { CargaExcel } from "./cotejo";
 import type { BorradorSistema, ClaveDeJuego, JuegoMaterial, RenglonSistema } from "./sistemas";
+import { conLoDeAhora, conLoVistoAntes } from "./tras-rechazo";
 import { conUid, juegoComoRenglon, NOMBRE_SISTEMA_MAX, piezaComoRenglon } from "./sistemas";
 
 export const NOMBRE_EMPRESA_MAX = 120;
@@ -617,30 +618,36 @@ export function empresaAlDia(
 
 /**
  * Se rechazó porque otra persona ya lo había cambiado, sin decir qué (protección apagada): donde hay algo distinto de lo que se
- * vio, se enseña lo de ahora; lo demás que se escribió se queda. Lo visto pasa a ser lo de ahora.
+ * vio, se enseña lo de ahora; lo demás que se escribió se queda. Lo que se escribió después de mandarlo (`mandado`) también se
+ * queda, con lo que se vio entonces: no llegó a ver lo de ahora y al guardarlo no puede pisarlo.
  */
 export function empresaTrasRechazo(
   escrito: DatosProveedor,
   visto: VistoEmpresa,
   nuevo: VistoEmpresa,
-): DatosProveedor {
-  return conLoDeAhora(escrito, formaDeEmpresa(visto), formaDeEmpresa(nuevo));
+  mandado = escrito,
+): { datos: DatosProveedor; visto: VistoEmpresa } {
+  const r = conLoDeAhora(escrito, formaDeEmpresa(visto), formaDeEmpresa(nuevo), mandado);
+  return { datos: r.datos, visto: conLoVistoAntes(vistoDeEmpresa(nuevo), visto, r.despues) };
 }
 /** Igual, en los datos del contrato. */
 export function contratoTrasRechazo(
   escrito: DatosContrato,
   visto: VistoContrato,
   nuevo: VistoContrato,
-): DatosContrato {
-  return conLoDeAhora(escrito, formaDeContrato(visto), formaDeContrato(nuevo));
+  mandado = escrito,
+): { datos: DatosContrato; visto: VistoContrato } {
+  const r = conLoDeAhora(escrito, formaDeContrato(visto), formaDeContrato(nuevo), mandado);
+  const campos = Object.keys(CAMPO_DE_CONTRATO) as (keyof VistoContrato)[];
+  return {
+    datos: r.datos,
+    visto: conLoVistoAntes(
+      nuevo,
+      visto,
+      campos.filter((k) => r.despues.includes(CAMPO_DE_CONTRATO[k])),
+    ),
+  };
 }
-const conLoDeAhora = <T extends object>(escrito: T, visto: T, ahora: T): T =>
-  Object.fromEntries(
-    Object.entries(escrito).map(([k, v]) => {
-      const c = k as keyof T;
-      return [k, ahora[c] === visto[c] ? v : ahora[c]];
-    }),
-  ) as T;
 
 const limpio = (t: string) => t.replace(/\s+/g, " ").trim();
 

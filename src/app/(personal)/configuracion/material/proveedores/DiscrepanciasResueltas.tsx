@@ -52,7 +52,8 @@ export function DiscrepanciasResueltas({
 }) {
   const [confirmar, setConfirmar] = useState<CargaExcel | null>(null);
   const { guardar, ocupado, avisos } = useCambios();
-  const ultima = cargas.find((c) => c.estado === "aplicada");
+  // La última que cambió algo: subir el mismo Excel no deja qué deshacer.
+  const ultima = cargas.find((c) => c.estado === "aplicada" && c.cambio);
 
   function deshacer(c: CargaExcel) {
     setConfirmar(null);

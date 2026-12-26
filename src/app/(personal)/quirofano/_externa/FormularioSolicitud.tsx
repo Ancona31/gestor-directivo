@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import {
   Aviso,
   Boton,
@@ -13,6 +13,7 @@ import {
   clasesBoton,
 } from "@/componentes/ui";
 import { EnlaceTransicion } from "@/componentes/ui/navegacion-transicion";
+import { useAdoptarValor } from "@/componentes/ui/useAdoptarValor";
 import { ElegirFotoOPdf } from "@/componentes/fotos/ElegirFotoOPdf";
 import { RecorteDocumento } from "@/componentes/fotos/RecorteDocumento";
 import { RUTA_MIS_SOLICITUDES } from "@/lib/navegacion/bloques";
@@ -49,6 +50,7 @@ import {
   formularioVacio,
   ladoDistinto,
   pideLado,
+  puntoConFecha,
   type CargaSolicitud,
   type FormularioExterna,
   type Ruta,
@@ -822,10 +824,7 @@ export function FormularioSolicitud({
         <section className="flex flex-col gap-1.5" aria-label="Protocolo">
           <h3 className="px-4 text-pie font-semibold tracking-[0.02em] text-texto-secundario uppercase">
             Protocolo
-            <span className="max-md:hidden">
-              {" "}
-              · palomea lo que ya tiene y pon la fecha de cada punto
-            </span>
+            <span className="max-md:hidden"> · al poner la fecha, el estudio queda palomeado</span>
             <span className="md:hidden"> · fecha de cada estudio</span>
           </h3>
           <ul className="esquina-continua flex list-none flex-col overflow-hidden rounded-grupo bg-superficie pl-0">
@@ -1083,6 +1082,20 @@ function PuntoDelProtocolo({
   alQuitarArchivo: (i: number) => void;
 }) {
   const telefono = useEsTelefono();
+  const campo = useRef<HTMLInputElement>(null);
+  useAdoptarValor(campo, valor.fecha, (fecha) => alCambiar(puntoConFecha(fecha)));
+  /** Quitar la paloma borra la fecha; ponerla lleva a la fecha, que es la que palomea. */
+  function alTocarPaloma(e: MouseEvent) {
+    if (valor.ok) return alCambiar(puntoConFecha(""));
+    campo.current?.focus();
+    // Con teclado (detail 0) la fecha se escribe: el calendario estorbaría.
+    if (e.detail)
+      try {
+        campo.current?.showPicker?.();
+      } catch {
+        /* El navegador no lo permite: se escribe. */
+      }
+  }
   const nombre = NOMBRE_PUNTO[punto];
   const problema = valor.fecha
     ? faltaDelPunto(punto, { ok: true, fecha: valor.fecha }, hoy, {
@@ -1176,7 +1189,7 @@ function PuntoDelProtocolo({
           role="checkbox"
           aria-checked={valor.ok}
           aria-label={`${nombre}: ya lo tiene${punto === "laboratorios" ? "" : " (apto)"}`}
-          onClick={() => alCambiar({ ...valor, ok: !valor.ok })}
+          onClick={alTocarPaloma}
           className={clases(
             "relative flex size-[26px] shrink-0 items-center justify-center rounded-full border-2 transition-colors duration-(--duracion-rapida) active:scale-95",
             "after:absolute after:-inset-[9px] after:content-['']",
@@ -1198,13 +1211,14 @@ function PuntoDelProtocolo({
           <span className="text-pie text-texto-secundario">{estado}</span>
         </span>
         <input
+          ref={campo}
           type="date"
           value={valor.fecha}
           max={hoy}
           min="2000-01-01"
           aria-label={`Fecha de ${nombre.toLowerCase()}`}
           aria-invalid={(invalido && !valor.fecha) || Boolean(problema) || undefined}
-          onChange={(e) => alCambiar({ ...valor, fecha: e.target.value })}
+          onChange={(e) => alCambiar(puntoConFecha(e.target.value))}
           data-fecha={punto}
           className="min-h-[36px] shrink-0 rounded-md bg-relleno max-md:min-h-11 px-2.5 text-subencabezado text-texto tabular-nums aria-invalid:ring-2 aria-invalid:ring-rojo"
         />

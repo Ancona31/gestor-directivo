@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useRef, type RefObject } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { indiceTrasCambio } from "@/lib/dominio/pase/en-vivo";
 
 /** Sin moverse este rato, el carril ya se detuvo. */
 const QUIETO_MS = 160;
@@ -30,6 +31,44 @@ function masCercana(c: HTMLElement, alinear: "centro" | "inicio"): number {
 }
 
 /**
+ * El lugar en una lista que cambia sola: si entra o sale alguien, se sigue en el mismo por su id.
+ *
+ * El número va junto con la lista en que se escogió. Un toque y una lectura fresca pueden llegar a la
+ * vez: con el número suelto, el toque hecho sobre la lista de antes caía en otro de la nueva.
+ * `ponerEn` es para quien cambia la lista a propósito (un filtro) y ya sabe el lugar en ella.
+ */
+export function useLugarEnLista(
+  ids: readonly string[],
+  inicial: () => number,
+  /** Con una última tarjeta que no es de nadie («Fin»), se puede quedar en ella. */
+  conFin = false,
+): {
+  indice: number;
+  lista: string;
+  setIndice: (n: number) => void;
+  ponerEn: (ids: readonly string[], n: number) => void;
+} {
+  const lista = ids.join(" ");
+  const [lugar, setLugar] = useState(() => ({ ids, lista, n: inicial() }));
+  let { n } = lugar;
+  if (lugar.lista !== lista) {
+    n = indiceTrasCambio(lugar.ids, ids, n);
+    if (!conFin) n = Math.max(0, Math.min(n, ids.length - 1));
+    setLugar({ ids, lista, n });
+  }
+  const { ids: enIds, lista: enLista } = lugar;
+  const setIndice = useCallback(
+    (a: number) => setLugar({ ids: enIds, lista: enLista, n: a }),
+    [enIds, enLista],
+  );
+  const ponerEn = useCallback(
+    (otros: readonly string[], a: number) => setLugar({ ids: otros, lista: otros.join(" "), n: a }),
+    [],
+  );
+  return { indice: n, lista, setIndice, ponerEn };
+}
+
+/**
  * Un carril de tarjetas que se desliza (scroll-snap): el índice sale de la posición del carril y los
  * botones o el teclado lo llevan con `irA`. Detenido, el índice es siempre el de la tarjeta a la vista.
  *
@@ -38,7 +77,7 @@ function masCercana(c: HTMLElement, alinear: "centro" | "inicio"): number {
  *    así no llega, manda lo que se ve.
  *  · Si cambia la lista o el ancho, se queda en su tarjeta, sin animar y nunca con el dedo encima.
  *
- * `lista` es una clave que cambia cuando cambia quién está en el carril; quien llama ajusta `indice`.
+ * `indice`, `lista` y `setIndice` son los de `useLugarEnLista`.
  * `aLaVista()` dice qué tarjeta se está viendo, o null si el carril no está en pantalla.
  */
 export function useCarril({
@@ -73,9 +112,6 @@ export function useCarril({
   const esperarQuieto = useRef<() => void>(() => {});
   const avisarToque = useRef(alTocar);
   useEffect(() => {
-    donde.current = indice;
-  }, [indice]);
-  useEffect(() => {
     avisarToque.current = alTocar;
   }, [alTocar]);
 
@@ -101,12 +137,23 @@ export function useCarril({
     [llevar, reducido, setIndice],
   );
 
+  // Si el índice cambió sin que el carril lo pidiera (llegó otra lista), el carril va a él. Todo esto,
+  // antes de pintar: un toque entre el pintado y el acomodo se perdía.
+  useLayoutEffect(() => {
+    if (donde.current === indice) return;
+    donde.current = indice;
+    if (tocando.current || !llevar(indice, "instant")) return;
+    yendoA.current = indice;
+    intentos.current = 0;
+    esperarQuieto.current();
+  }, [indice, lista, llevar]);
+
   const aLaVista = useCallback(() => {
     const c = carril.current;
     return c && c.getClientRects().length > 0 ? masCercana(c, alinear) : null;
   }, [alinear]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const c = carril.current;
     if (!c || !activo) return;
     let cuadro = 0;
