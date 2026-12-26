@@ -2,7 +2,7 @@
  * Lo que le falta a una cirugía, en texto. Viene mezclado: lo de Piso ya redactado («Falta elegir el
  * material»), los requisitos por su nombre («Laboratorios») y cosas que no son un faltante («Laboratorios
  * alterados en Piso»). Aquí se dice «Falta» una sola vez y lo que no es un faltante va aparte, tal cual.
- * Su gemela en la base es `app.mesa_texto_falta` (1469). Puro.
+ * Su gemela en la base es `app.mesa_texto_falta` (1379). Puro.
  */
 const PREFIJO = /^(?:le\s+)?(faltan?)\s+(?=\S)/i;
 const ARTICULO = /^(?:el|la|los|las)\s+(?=\S)/i;

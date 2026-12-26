@@ -1,4 +1,4 @@
--- 1465 · Días, servicios, cierres, ofrecer y quitar una sala, y festivos, sin pisarse y con su «Deshacer», con dos
+-- 1378 · Días, servicios, cierres, ofrecer y quitar una sala, y festivos, sin pisarse y con su «Deshacer», con dos
 -- hospitales (lib/quirofano_dos_personas.sql). La vecina no encuentra nada de A y, apagado, queda el último, como antes.
 begin;
 \ir lib/quirofano_dos_personas.sql
@@ -74,7 +74,7 @@ begin
   perform pg_temp.soy('ana');
   execute pg_temp.cierra('sala-a', pg_temp.menos(abrio, 6, 'vespertino'), abrio);
   assert pg_temp.cerradas('sala-a') = '7:v' and pg_temp.casilla('sala-a', 6, 'vespertino') = 'CG', pg_temp.casilla('sala-a', 6, 'vespertino');
-  -- Su primera clave, repetida, le dice que ya está abierto y no lo cierra otra vez (1478).
+  -- Su primera clave, repetida, le dice que ya está abierto y no lo cierra otra vez (1380).
   assert pg_temp.choque(pg_temp.cierra('sala-a', abrio, pg_temp.menos(abrio, 6, 'vespertino'), pg_temp.k('d1'))) like 'abiertos|%|Ana' and pg_temp.cerradas('sala-a') = '7:v';
   -- Sin lo visto, la versión se revisa y queda la lista completa, como antes.
   assert pg_temp.falla(format('select app.fn_mesa_guardar_dias_sala(%L, %L, 1)', pg_temp.t('sala-a'), abrio)) ->> 'pista' = 'conflicto_version';

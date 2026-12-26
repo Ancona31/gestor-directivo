@@ -15,7 +15,7 @@ import { vistoYClaveValidos } from "./mesa/comun";
 
 export type Hecho =
   | { ok: true; id?: string }
-  /** `choque`: otra persona ya cambió ese día; qué hay, quién y cuándo (1465). */
+  /** `choque`: otra persona ya cambió ese día; qué hay, quién y cuándo (1378). */
   | { ok: false; error: string; codigo?: "conflicto"; choque?: Choque };
 
 /** Cómo se veía ese día y la clave contra repetidos. */

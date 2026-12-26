@@ -157,7 +157,7 @@ export async function guardarVigencias(
   cliente: ClienteSupabase,
   v: ValoresVigencias,
   version: number | null,
-  /** La que se tocó, como se veía (1464), y la clave contra repetidos. */
+  /** La que se tocó, como se veía (1377), y la clave contra repetidos. */
   sinPisar: { visto?: Visto<VigenciasVistas>; clave?: string } = {},
 ): Promise<GuardadoDeVigencias> {
   if (!vistoYClaveValidos(sinPisar)) return { ok: false, error: NO_SE_PUDO };

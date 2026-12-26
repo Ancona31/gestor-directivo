@@ -36,7 +36,7 @@ export interface ConfiguracionQuirofano {
   puedeEstrenar: boolean;
   /** Hoy en la zona de la unidad. */
   hoy: string;
-  /** La zona del hospital (1464). */
+  /** La zona del hospital (1377). */
   zona?: string;
   /** Versión de turnos y preparación (para fn_guardar_turnos). */
   version: number;

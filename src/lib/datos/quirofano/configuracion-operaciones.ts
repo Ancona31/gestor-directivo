@@ -24,7 +24,7 @@ interface Fallo {
   /** Otra persona ya cambió ese dato: qué hay, quién y cuándo. */
   choque?: Choque;
 }
-/** Lo que se veía al abrir y la clave contra repetidos (1464). */
+/** Lo que se veía al abrir y la clave contra repetidos (1377). */
 export interface SinPisar<T extends object> {
   visto?: Visto<T>;
   clave?: string;

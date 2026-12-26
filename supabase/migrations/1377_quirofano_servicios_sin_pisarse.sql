@@ -1,4 +1,4 @@
--- 1464 · Quirófano: servicios del hospital y vigencias sin pisarse (fase 1 de guardados, pieza 5;
+-- 1377 · Quirófano: servicios del hospital y vigencias sin pisarse (fase 1 de guardados, pieza 5;
 -- docs/propuestas/fase-1-guardados.md). Parte de las versiones vigentes; parámetros nuevos, opcionales y al final.
 --
 --  · Elegir los servicios: es una lista. Se aplica lo que la persona marcó y desmarcó sobre la de ahora; el que otra
@@ -9,7 +9,7 @@
 --  · Vigencias: cada una por su lado; p_visto trae solo la que se tocó. configuracion_servicio la comparten Piso y
 --    Acceso y su versión sube con cualquier ajuste: aquí se comparan estos datos, no la versión de la fila.
 --  · p_clave: repetir contesta lo mismo sin guardar otra vez, si lo que dejó sigue ahí; si otra persona ya lo cambió, choca
---    (app.quirofano_revisar, 1463). En la lista cuenta solo lo que esa persona marcó y desmarcó. También con el
+--    (app.quirofano_revisar, 1376). En la lista cuenta solo lo que esa persona marcó y desmarcó. También con el
 --    interruptor apagado; lo demás, sin p_visto o apagado, como antes.
 --
 -- Varias unidades: unidad y servicio salen de la sesión, y el renglón se busca ahí antes de comparar.
@@ -517,8 +517,8 @@ grant execute on function app.fn_configurar_vigencias_externa(integer, integer, 
 
 -- La regla la aplica app.quirofano_revisar: lo dice su comentario, para la revisión de guardados.
 comment on function app.fn_guardar_servicio_hospital(uuid, jsonb, integer, jsonb, uuid) is
-  'guardado: lo compara app.quirofano_revisar (1463), también al repetir';
+  'guardado: lo compara app.quirofano_revisar (1376), también al repetir';
 comment on function app.fn_mesa_guardar_servicio(uuid, jsonb, integer, jsonb, uuid) is
-  'guardado: lo compara app.quirofano_revisar (1463), también al repetir';
+  'guardado: lo compara app.quirofano_revisar (1376), también al repetir';
 comment on function app.fn_configurar_vigencias_externa(integer, integer, integer, integer, integer, jsonb, uuid) is
-  'guardado: lo compara app.quirofano_revisar (1463), también al repetir';
+  'guardado: lo compara app.quirofano_revisar (1376), también al repetir';

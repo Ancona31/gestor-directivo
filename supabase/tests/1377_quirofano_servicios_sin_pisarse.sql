@@ -1,4 +1,4 @@
--- 1464 · Servicios del hospital y vigencias sin pisarse, con dos hospitales (lib/quirofano_dos_personas.sql). La vecina
+-- 1377 · Servicios del hospital y vigencias sin pisarse, con dos hospitales (lib/quirofano_dos_personas.sql). La vecina
 -- no encuentra los servicios de A y, en lo suyo, con el interruptor apagado, queda el último, como antes.
 begin;
 \ir lib/quirofano_dos_personas.sql
@@ -39,7 +39,7 @@ begin
   perform pg_temp.soy('beto');
   execute pg_temp.elige(array_remove(abrio, cg), abrio);
   assert cg = any (pg_temp.marcados('ua')) and not uro = any (pg_temp.marcados('ua')) and pg_temp.t('nuevo')::text = any (pg_temp.marcados('ua'));
-  -- Repetida, su clave no vuelve a quitarlo: le dice que ya está marcado (1478).
+  -- Repetida, su clave no vuelve a quitarlo: le dice que ya está marcado (1380).
   assert pg_temp.choque(pg_temp.elige(abrio, array_remove(abrio, cg), pg_temp.k('e1'))) like 'marcados|%|Beto';
   assert cg = any (pg_temp.marcados('ua'));
   execute pg_temp.elige(array_remove(abrio, uro), abrio);

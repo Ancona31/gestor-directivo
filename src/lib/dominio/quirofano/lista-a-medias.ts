@@ -1,5 +1,5 @@
 /**
- * «Poner lo mío» en una lista que otra persona ya cambió (1478): a lo que hay ahora se le aplica solo lo que esta persona
+ * «Poner lo mío» en una lista que otra persona ya cambió (1380): a lo que hay ahora se le aplica solo lo que esta persona
  * puso y quitó; lo demás que cambió la otra se queda. Puro.
  */
 export function conLoMio<T>(

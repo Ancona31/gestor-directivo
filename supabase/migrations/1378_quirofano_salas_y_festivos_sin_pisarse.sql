@@ -1,4 +1,4 @@
--- 1465 · Quirófano: días, servicios, cierres y festivos sin pisarse (fase 1 de guardados, pieza 11 y los festivos de la
+-- 1378 · Quirófano: días, servicios, cierres y festivos sin pisarse (fase 1 de guardados, pieza 11 y los festivos de la
 -- 12; docs/propuestas/fase-1-guardados.md). Parte de las versiones vigentes; parámetros nuevos, opcionales y al final.
 --
 --  · Días y turnos de una sala, y servicios que pueden usarla: son listas. Se aplica lo que la persona abrió, cerró,
@@ -9,7 +9,7 @@
 --  · Deshacer los servicios de una sala eran dos pasos (la lista y lo que se soltó): p_devolver los junta en uno.
 --  · Cerrar una fecha que otra persona ya cerró dice con qué motivo quedó. Festivos: choca solo el mismo día.
 --  · p_clave: repetir contesta lo mismo sin guardar otra vez, si lo que dejó sigue ahí; si otra persona ya lo cambió, choca
---    (app.quirofano_revisar, 1463). En las listas cuenta solo lo que esa persona puso y quitó. También con el
+--    (app.quirofano_revisar, 1376). En las listas cuenta solo lo que esa persona puso y quitó. También con el
 --    interruptor apagado; lo demás, sin p_visto o apagado, como antes.
 --
 -- Varias unidades: la unidad sale de la sesión y la sala, el cierre o el día se buscan en ella antes de comparar.
@@ -703,14 +703,14 @@ grant execute on function app.fn_anular_festivo(uuid, integer, jsonb, uuid) to a
 
 -- La regla la aplica app.quirofano_revisar: lo dice su comentario, para la revisión de guardados.
 comment on function app.fn_ms_restaurar_sala(uuid, jsonb, uuid) is
-  'guardado: lo compara app.quirofano_revisar (1463), también al repetir';
+  'guardado: lo compara app.quirofano_revisar (1376), también al repetir';
 comment on function app.fn_ms_cerrar_fecha(uuid, date, public.turno_quirurgico, text, jsonb, uuid) is
-  'guardado: lo compara app.quirofano_revisar (1463), también al repetir';
+  'guardado: lo compara app.quirofano_revisar (1376), también al repetir';
 comment on function app.fn_ms_quitar_cierre(uuid, integer, jsonb, uuid) is
-  'guardado: lo compara app.quirofano_revisar (1463), también al repetir';
+  'guardado: lo compara app.quirofano_revisar (1376), también al repetir';
 comment on function app.fn_ms_ofrecer(uuid, boolean, integer, jsonb, uuid) is
-  'guardado: lo compara app.quirofano_revisar (1463), también al repetir';
+  'guardado: lo compara app.quirofano_revisar (1376), también al repetir';
 comment on function app.fn_guardar_festivo(date, text, text, integer, jsonb, uuid) is
-  'guardado: lo compara app.quirofano_revisar (1463), también al repetir';
+  'guardado: lo compara app.quirofano_revisar (1376), también al repetir';
 comment on function app.fn_anular_festivo(uuid, integer, jsonb, uuid) is
-  'guardado: lo compara app.quirofano_revisar (1463), también al repetir';
+  'guardado: lo compara app.quirofano_revisar (1376), también al repetir';

@@ -1,4 +1,4 @@
--- 1478 · Quirófano: repetir un guardado cuya respuesta se perdió ya no contesta «listo» si otra persona cambió ese dato
+-- 1380 · Quirófano: repetir un guardado cuya respuesta se perdió ya no contesta «listo» si otra persona cambió ese dato
 -- (fase 1 de guardados; docs/propuestas/fase-1-guardados.md).
 --
 -- Ana guarda y se pierde la respuesta; Beto cambia ese dato; Ana repite lo mismo sin haberlo visto. Como la clave es la
@@ -6,8 +6,8 @@
 -- mismo, sin escribir. También con el interruptor apagado; el código, que apagado no se puede poner encima, ahí solo dice
 -- que cambió (conflicto_version).
 --
--- Son el código, el anestesiólogo, la procedencia y el orden de la cola, con app.quirofano_revisar (1463); la ficha y los
--- donadores ya la traen en su migración, y los ajustes en 1463 a 1465. Se parte de la definición vigente y solo se cambian
+-- Son el código, el anestesiólogo, la procedencia y el orden de la cola, con app.quirofano_revisar (1376); la ficha y los
+-- donadores ya la traen en su migración, y los ajustes en 1376 a 1378. Se parte de la definición vigente y solo se cambian
 -- estos renglones: si uno ya no está como se espera, falla.
 --
 -- Varias unidades: nada nuevo. La unidad y el servicio salen de la sesión, y el renglón se busca en ella antes de comparar.
@@ -152,14 +152,14 @@ $v$],
     end if;
     foreach cambio slice 1 in array f.cambios loop
       if (length(def) - length(replace(def, cambio[1], ''))) / length(cambio[1]) <> 1 then
-        raise exception '% cambió: revisa 1478 (%)', f.firma, cambio[1];
+        raise exception '% cambió: revisa 1380 (%)', f.firma, cambio[1];
       end if;
       def := replace(def, cambio[1], cambio[2]);
     end loop;
     if def ~ 'app\.revisar_guardado\(' then
-      raise exception '% compara sin la regla de repetir: revisa 1478', f.firma;
+      raise exception '% compara sin la regla de repetir: revisa 1380', f.firma;
     end if;
     execute def;
-    execute format('comment on function %s is %L', f.firma, 'guardado: lo compara app.quirofano_revisar (1463), también al repetir');
+    execute format('comment on function %s is %L', f.firma, 'guardado: lo compara app.quirofano_revisar (1376), también al repetir');
   end loop;
 end $$;

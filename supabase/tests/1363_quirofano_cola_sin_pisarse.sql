@@ -37,7 +37,7 @@ begin
   -- Tras enseñárselo, el suyo.
   execute pg_temp.mover('2134', '3124');
   assert pg_temp.orden() = '2134', pg_temp.orden();
-  -- Ana vuelve al sugerido sin haber visto lo de Beto; y repetida, su clave se lo dice y no lo pisa (1478).
+  -- Ana vuelve al sugerido sin haber visto lo de Beto; y repetida, su clave se lo dice y no lo pisa (1380).
   perform pg_temp.soy('ana');
   assert pg_temp.ahora(pg_temp.mover('', '3124')) = '2134|Beto';
   assert pg_temp.ahora(pg_temp.mover('3124', '', pg_temp.k('o1'))) = '2134|Beto' and pg_temp.orden() = '2134', pg_temp.orden();

@@ -1,6 +1,6 @@
 # Quirófano · orden de trabajo de la fase 1 (pedido 2026-12-26-22)
 
-Sobre las 116 funciones de Quirófano de `scripts/guardados-permitidos.json` (115 después del PR 1). **14 PR.** Migraciones 1361 a 1363 (ya con su número final) y provisionales hasta 1479, una por PR.
+Sobre las 116 funciones de Quirófano de `scripts/guardados-permitidos.json` (115 después del PR 1). **14 PR.** Migraciones 1361 a 1363 y 1376 a 1380 (ya con su número final); las demás, provisionales hasta 1479.
 Orden: lo que pierde información, «Deshacer» que pisa, lo que rechaza de más, y al final lo de poco efecto o que solo pide un comentario.
 **R** = reproducido en `guardados_quirofano.sh`; **L** = leído en el código. M = Mi servicio, C = Colegiada, A = Ajustes. «Comparte»: con qué otro módulo.
 En cada PR: lo visto y la clave desde la pantalla, tarjeta de choque, dos personas a la vez, vecina, y quitar función y caso de las listas. Todo apagado.
@@ -20,11 +20,11 @@ A. Ficha, códigos y cola: piezas 1, 2 y 3 (PR 257). B. Ajustes: 4, 5, 11 y fest
 **PR 3 · Orden de la cola (1363)** · R
 - `fn_ordenar_cola`. M, computadora y teléfono. Comparte: nada. Riesgo bajo: el orden es un solo dato; si otro lo movió, choca.
 
-**PR 4 · Horario, reglas y nombre de la sala (1463)** · R (6 casos)
+**PR 4 · Horario, reglas y nombre de la sala (1376)** · R (6 casos)
 - `fn_mesa_guardar_horario`, `fn_mesa_guardar_reglas`, `fn_guardar_sala`. A: Salas y horario. Comparte: nada.
 - Riesgo alto: cambia los lugares de todo el hospital; se compara turno por turno y falta el renglón que apartar la primera vez.
 
-**PR 5 · Servicios del hospital y vigencias (1464)** · R (4 casos)
+**PR 5 · Servicios del hospital y vigencias (1377)** · R (4 casos)
 - `fn_elegir_servicios_hospital` (lista: suma y quita), `fn_guardar_servicio_hospital`, `fn_mesa_guardar_servicio`, `fn_configurar_vigencias_externa`.
 - A: Servicios, Vigencias. Comparte: `configuracion_servicio` con Piso y Acceso (su versión sube con cualquier ajuste). Riesgo medio.
 
@@ -49,12 +49,12 @@ A. Ficha, códigos y cola: piezas 1, 2 y 3 (PR 257). B. Ajustes: 4, 5, 11 y fest
 - `fn_mesa_mover`, `fn_mesa_liberar`, `fn_mesa_duracion`, `fn_mesa_apartar`, `fn_mesa_apartar_lote`, `fn_mesa_subir`, `fn_mesa_adelantar`.
 - C, computadora y teléfono. Entre servicios distintos. Riesgo alto, igual que el 9.
 
-**PR 11 · Días, servicios y cierres de la sala (1470)** · R (3 casos); «Restaurar sala», L
+**PR 11 · Días, servicios y cierres de la sala (1378)** · R (3 casos); «Restaurar sala», L
 - `fn_mesa_guardar_dias_sala`, `fn_mesa_guardar_permitidos`, `fn_mesa_devolver_tramos`, `fn_quitar_sala`, `fn_ms_restaurar_sala`, `fn_ms_cerrar_fecha`, `fn_ms_quitar_cierre`, `fn_ms_ofrecer`.
 - A: Salas. Deshacer los servicios son hoy dos pasos: van en uno. También quita el rechazo de más de los días. Riesgo medio.
 
 ## 3. Rechaza de más
-**PR 12 · Junta, pendientes y festivos (1471)** · R hora de la junta; L lo demás
+**PR 12 · Junta, pendientes y festivos (1471; festivos, 1378)** · R hora de la junta; L lo demás
 - `fn_guardar_junta`, `fn_mover_junta`, `fn_quitar_junta`, `fn_pausar_colegiada`, `fn_editar_pendiente`, `fn_quitar_pendiente`, `fn_restaurar_pendiente`, `fn_guardar_festivo`, `fn_anular_festivo`.
 - C: configuración y pendientes; A: Festivos. Riesgo bajo.
 

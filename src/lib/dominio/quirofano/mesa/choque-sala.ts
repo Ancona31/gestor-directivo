@@ -1,11 +1,11 @@
-/** Días, servicios y cierres de una sala que otra persona ya cambió (1465): qué se vio, qué se deshace y cómo se dice. Puro. */
+/** Días, servicios y cierres de una sala que otra persona ya cambió (1378): qué se vio, qué se deshace y cómo se dice. Puro. */
 import { congelar, type DatoCambiado } from "@/lib/dominio/guardado";
 import { mayuscula } from "../dia";
 import { conLoMio } from "../lista-a-medias";
 import type { CeldaSala, CierreSala, SalaConfigurada } from "./configuracion";
 import type { Turno } from "./tipos";
 
-// ── Días y turnos (lista: solo choca al repetir lo que otra persona ya regresó, 1478) ──
+// ── Días y turnos (lista: solo choca al repetir lo que otra persona ya regresó, 1380) ──
 export interface Casilla {
   dia: number;
   turno: Turno;

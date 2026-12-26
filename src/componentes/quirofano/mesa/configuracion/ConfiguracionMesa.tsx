@@ -91,7 +91,7 @@ export function ConfiguracionMesa({
 }
 
 /**
- * Guarda datos de un servicio: solo choca el que otra persona cambió (1464). Al dejar uno se guardan los demás; `guardado`
+ * Guarda datos de un servicio: solo choca el que otra persona cambió (1377). Al dejar uno se guardan los demás; `guardado`
  * dice cuáles se mandaron al final.
  */
 async function guardarServicio(sinPisar: SinPisar, s: ServicioMesa, nuevo: ServicioVisto) {
