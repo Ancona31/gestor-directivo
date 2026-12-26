@@ -1,3 +1,5 @@
+import { readdirSync } from "node:fs";
+import { unstable_doesMiddlewareMatch as pasaPorElProxy } from "next/experimental/testing/server";
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CABECERA_ZONA, type EstadoCuenta, type EstadoDispositivo } from "@/lib/datos/sesion";
@@ -50,7 +52,7 @@ vi.mock("@/lib/servidor/primer-arranque-disponible", () => ({
   recuperacionJefeDisponible: async () => false,
 }));
 
-const { proxy } = await import("./proxy");
+const { config, proxy } = await import("./proxy");
 const { COOKIE_PERSONA, SIN_NOMBRE } = await import("@/lib/navegacion/pestana");
 /** Sin ninguna sesión: la dirección lo dice para que se vuelva a cargar lo que ya enseñó algo. */
 const SIN_SESION = "/sin-acceso?sin-sesion=1";
@@ -174,6 +176,24 @@ describe("proxy: la zona de la unidad sigue a la pantalla", () => {
     expect(await zonaDe("/proveedor", suya)).toBe("America/Tijuana");
     base.dispositivo = null;
     expect(await zonaDe("/entrar", suya)).toBeNull();
+  });
+
+  it("toda pantalla con sesión pasa por el proxy, también si su dirección lleva un punto", () => {
+    const pantallas = readdirSync("src/app/(personal)", { withFileTypes: true })
+      .filter((x) => x.isDirectory() && !x.name.startsWith("_"))
+      .map((x) => `/${x.name}`);
+    expect(pantallas).toContain("/pendientes");
+    for (const pantalla of pantallas)
+      for (const url of [pantalla, `${pantalla}/a.b`])
+        expect(pasaPorElProxy({ config, url }), url).toBe(true);
+    for (const url of ["/sw.js", "/iconos/a.png", "/_next/static/a.js", "/api/salud", "/e/a"])
+      expect(pasaPorElProxy({ config, url }), url).toBe(false);
+  });
+
+  it("toda pantalla del personal lleva la zona", async () => {
+    base.dispositivo = proveedor({ ambito: "personal" });
+    for (const ruta of ["/hoy", "/censo", "/pendientes", "/quirofano", "/mas", "/censo/a.b"])
+      expect(await zonaDe(ruta), ruta).toBe("America/Tijuana");
   });
 });
 
