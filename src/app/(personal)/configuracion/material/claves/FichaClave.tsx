@@ -17,10 +17,16 @@ import { congelar, vistoTrasChoque, type Choque, type Visto } from "@/lib/domini
 import { agregarOtroNombre, quitarOtroNombre, validarNombreCorto } from "@/lib/material/claves";
 import type { FichaClave as Ficha } from "@/lib/material/lectura";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
-import { apartarChoque, type ConChoque } from "@/lib/material/guardado";
+import { apartarChoque, conDeshacer, type ConChoque } from "@/lib/material/guardado";
 import type { Resultado } from "@/lib/datos/material/comun";
 import { useCambios } from "../../../jefatura/_componentes/useCambios";
-import type { CambioClave, Veredicto, VistoClave } from "@/lib/datos/material/claves";
+import type {
+  CambioClave,
+  ClaveGuardada,
+  EquivalenciaGuardada,
+  Veredicto,
+  VistoClave,
+} from "@/lib/datos/material/claves";
 import { fichaDeClave, guardarClave, marcarEquivalencia } from "../acciones";
 import { TarjetaDeChoque } from "../proveedores/TarjetaDeChoque";
 import { useBusquedaClaves } from "./useBusquedaClaves";
@@ -136,11 +142,11 @@ export function FichaClave({
       });
   }
   async function deshacerCon(
-    accion: () => Promise<Resultado<Ficha>>,
+    accion: () => Promise<Resultado<{ ficha: Ficha }>>,
     tuyo: string,
   ): Promise<Resultado<unknown>> {
     const r = await accion().catch(siFallaLaAccion(SIN_CONEXION));
-    if (r.ok) alCambiar(r.valor);
+    if (r.ok) alCambiar(r.valor.ficha);
     else if ("choque" in r && r.choque) {
       setTarde({ choque: r.choque, tuyo });
       return { ok: false, error: "Ya no se puede deshacer: alguien lo cambió después." };
@@ -152,10 +158,9 @@ export function FichaClave({
     cambio: CambioClave,
     mensaje: string,
     alTerminar?: (ok: boolean) => void,
-    antes: CambioClave = estadoGuardado(ficha),
-    visto: Visto<VistoClave> = vistoDe(antes),
+    visto: Visto<VistoClave> = vistoDe(estadoGuardado(ficha)),
   ) {
-    guardar<ConChoque<Ficha>>(
+    guardar<ConChoque<ClaveGuardada>>(
       () =>
         guardarClave(ficha.clave, cambio, ficha.version, {
           visto,
@@ -171,28 +176,25 @@ export function FichaClave({
             mio: { nombre_corto: cambio.nombreCorto },
             visto: { ...visto },
             descripcion: ficha.clave,
-            poner: () =>
-              cambiar(cambio, mensaje, alTerminar, antes, vistoTrasChoque(visto, choque)),
+            poner: () => cambiar(cambio, mensaje, alTerminar, vistoTrasChoque(visto, choque)),
           });
           return null;
         }
-        const nueva = r.valor;
+        const { ficha: nueva, reemplazo } = r.valor;
         setPendiente(null);
         guardado({});
         alCambiar(nueva);
-        return {
-          mensaje,
-          // Lo visto es lo que la persona dejó: lo que otro cambió después no se toca.
-          deshacer: () =>
-            deshacerCon(
-              () =>
-                guardarClave(nueva.clave, antes, nueva.version, {
-                  visto: vistoDe(cambio),
-                  clave: crypto.randomUUID(),
-                }),
-              escribir("nombre_corto", cambio.nombreCorto),
-            ),
-        };
+        // Lo visto es lo que este guardado dejó: lo que otro cambió después no se toca.
+        return conDeshacer(mensaje, reemplazo, ({ antes, dejo, version }) =>
+          deshacerCon(
+            () =>
+              guardarClave(nueva.clave, antes, version, {
+                visto: congelar(dejo),
+                clave: crypto.randomUUID(),
+              }),
+            escribir("nombre_corto", dejo.nombre_corto),
+          ),
+        );
       },
       (ok) => {
         if (!ok) setPendiente(null);
@@ -268,7 +270,7 @@ export function FichaClave({
       veredicto: veredictoVisto(otra.clave),
     }),
   ) {
-    guardar<ConChoque<Ficha>>(
+    guardar<ConChoque<EquivalenciaGuardada>>(
       () =>
         marcarEquivalencia(ficha.clave, otra.clave, veredicto, {
           visto,
@@ -289,7 +291,7 @@ export function FichaClave({
           });
           return null;
         }
-        const nueva = r.valor;
+        const { ficha: nueva, reemplazo } = r.valor;
         setPendiente(null);
         guardado({});
         alCambiar(nueva);
@@ -297,23 +299,20 @@ export function FichaClave({
           setBuscandoEquivalente(false);
           setTextoEquivalente("");
         }
-        return {
-          mensaje:
-            veredicto === "misma"
-              ? `Es la misma pieza que «${otra.nombreCorto}».`
-              : `Ya no se toma como la misma pieza que «${otra.nombreCorto}».`,
-          deshacer: () =>
-            deshacerCon(
-              () =>
-                marcarEquivalencia(
-                  ficha.clave,
-                  otra.clave,
-                  veredicto === "misma" ? "distinta" : "misma",
-                  { visto: congelar({ veredicto }), clave: crypto.randomUUID() },
-                ),
-              VEREDICTO[veredicto],
-            ),
-        };
+        const mensaje =
+          veredicto === "misma"
+            ? `Es la misma pieza que «${otra.nombreCorto}».`
+            : `Ya no se toma como la misma pieza que «${otra.nombreCorto}».`;
+        return conDeshacer(mensaje, reemplazo, ({ antes }) =>
+          deshacerCon(
+            () =>
+              marcarEquivalencia(ficha.clave, otra.clave, antes, {
+                visto: congelar({ veredicto }),
+                clave: crypto.randomUUID(),
+              }),
+            VEREDICTO[veredicto],
+          ),
+        );
       },
       (ok) => {
         if (!ok) setPendiente(null);

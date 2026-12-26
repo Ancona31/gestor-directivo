@@ -476,6 +476,9 @@ export type Database = {
 "clave_material_canonica":
 { Args: { "t": string }; Returns: string
                            },
+"clave_material_reemplazo":
+{ Args: { "p_antes": Omit<Database["public"]['Tables']["claves_material"]['Row'], Database["public"]['Tables']["claves_material"]['ComputedFields']>,"p_clave": string,"p_servicio": string,"p_version": number }; Returns: Json
+                           },
 "claves_contratadas_material":
 { Args: { "p_fecha"?: string }; Returns: {
               "anio": number,"clave": string,"contrato_clave_id": string,"contrato_id": string,"empresa": string,"empresa_id": string,"en_extension": boolean,"numero": string,"precio_unitario": number
@@ -1860,7 +1863,7 @@ export type Database = {
         isSetofReturn: false
       } },
 "fn_editar_clave_material":
-{ Args: { "p_clave": string,"p_guardado"?: string,"p_nombre_corto": string,"p_oculta": boolean,"p_otros_nombres": (string)[],"p_version": number,"p_visto"?: Json }; Returns: number
+{ Args: { "p_clave": string,"p_guardado"?: string,"p_nombre_corto": string,"p_oculta": boolean,"p_otros_nombres": (string)[],"p_version": number,"p_visto"?: Json }; Returns: Json
                            },
 "fn_editar_pendiente":
 { Args: { "p_datos": Json,"p_pendiente": string,"p_version"?: number }; Returns: Json
@@ -2076,7 +2079,7 @@ export type Database = {
         isSetofReturn: false
       } },
 "fn_marcar_equivalencia":
-{ Args: { "p_clave"?: string,"p_clave_a": string,"p_clave_b": string,"p_veredicto": string,"p_visto"?: Json }; Returns: undefined
+{ Args: { "p_clave"?: string,"p_clave_a": string,"p_clave_b": string,"p_veredicto": string,"p_visto"?: Json }; Returns: Json
                            },
 "fn_marcar_grave":
 { Args: { "p_estancia": string,"p_grave": boolean,"p_motivo"?: string,"p_version"?: number }; Returns: Database["public"]['Tables']["estancias"]['Row']
@@ -3769,7 +3772,7 @@ export type Database = {
 { Args: { "p_ahora": (string)[],"p_nueva": (string)[],"p_visto": (string)[] }; Returns: (string)[]
                            },
 "mezclar_renglones":
-{ Args: { "p_ahora": Json,"p_nuevo": Json,"p_visto": Json }; Returns: Record<string, unknown>
+{ Args: { "p_ahora": Json,"p_en_su_lugar"?: boolean,"p_nuevo": Json,"p_visto": Json }; Returns: Record<string, unknown>
                            },
 "mi_foto":
 { Args: Record<PropertyKey, never>; Returns: {
@@ -3998,6 +4001,9 @@ export type Database = {
                            },
 "nombre_oficial_cie9":
 { Args: { "p_cie9": string }; Returns: string
+                           },
+"nombres_como_renglones":
+{ Args: { "p": (string)[] }; Returns: Json
                            },
 "nombres_de_proveedores_con_equipo":
 { Args: Record<PropertyKey, never>; Returns: {
@@ -6541,14 +6547,14 @@ isOneToOne: false
                   ]
                 },"claves_equivalentes": {
                   Row: {
-                    "actualizado_en": string,"actualizado_por": string,"clave_a": string,"clave_b": string,"creado_en": string,"creado_por": string,"id": string,"servicio_id": string,"unidad_id": string,"veredicto": string,"version": number
+                    "actualizado_en": string,"actualizado_por": string,"clave_a": string,"clave_b": string,"creado_en": string,"creado_por": string,"id": string,"servicio_id": string,"unidad_id": string,"veredicto": string | null,"version": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "actualizado_en"?: string,"actualizado_por": string,"clave_a": string,"clave_b": string,"creado_en"?: string,"creado_por": string,"id"?: string,"servicio_id": string,"unidad_id": string,"veredicto": string,"version"?: number
+                    "actualizado_en"?: string,"actualizado_por": string,"clave_a": string,"clave_b": string,"creado_en"?: string,"creado_por": string,"id"?: string,"servicio_id": string,"unidad_id": string,"veredicto"?: string | null,"version"?: number
                   }
                   Update: {
-                    "actualizado_en"?: string,"actualizado_por"?: string,"clave_a"?: string,"clave_b"?: string,"creado_en"?: string,"creado_por"?: string,"id"?: string,"servicio_id"?: string,"unidad_id"?: string,"veredicto"?: string,"version"?: number
+                    "actualizado_en"?: string,"actualizado_por"?: string,"clave_a"?: string,"clave_b"?: string,"creado_en"?: string,"creado_por"?: string,"id"?: string,"servicio_id"?: string,"unidad_id"?: string,"veredicto"?: string | null,"version"?: number
                   }
                   Relationships: [
                     {

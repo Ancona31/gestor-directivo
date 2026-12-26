@@ -25,6 +25,18 @@ export function apartarChoque<T>(
   return r.choque ? { ok: true, valor: { choque: r.choque } } : { ok: false, error: r.error };
 }
 
+/**
+ * Lo que se dice al guardar, con «Deshacer» solo si se escribió algo. Regresa a lo que ese guardado reemplazó, según la
+ * base en ese momento (no a lo que había al abrir la pantalla).
+ */
+export function conDeshacer<R, D>(
+  mensaje: string,
+  reemplazo: R | null,
+  regresar: (reemplazo: R) => D,
+): { mensaje: string; deshacer?: () => D } {
+  return reemplazo === null ? { mensaje } : { mensaje, deshacer: () => regresar(reemplazo) };
+}
+
 type Escribir = (dato: string, valor: unknown) => string;
 
 export const NOMBRE_DE_DATO: Record<string, string> = {

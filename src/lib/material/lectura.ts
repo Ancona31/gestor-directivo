@@ -112,3 +112,67 @@ export function categoriasDeFilas(filas: readonly Record<string, unknown>[]): Ca
     if (esCategoria(f.categoria) && typeof f.claves === "number") conteo.set(f.categoria, f.claves);
   return CATEGORIAS_MATERIAL.map((c) => ({ categoria: c, claves: conteo.get(c) ?? 0 }));
 }
+
+// ── Lo que reemplazó un guardado, para «Deshacer» (1450) ─────────────────────────────────────────
+export interface CambioClave {
+  /** null o "" = el de fábrica. */
+  nombreCorto: string | null;
+  /** null = los de fábrica; [] = ninguno. */
+  otrosNombres: string[] | null;
+  oculta: boolean;
+}
+/** Lo guardado del servicio, con los nombres de la base (nulo = lo de fábrica). */
+export interface VistoClave {
+  nombre_corto: string | null;
+  otros_nombres: string[] | null;
+  oculta: boolean;
+  /** Al deshacer: el nombre que regresa va a su lugar, no al final. */
+  deshacer?: true;
+}
+export type Veredicto = "misma" | "distinta";
+
+export interface ReemplazoDeClave {
+  /** La versión que dejó ese guardado: si cambió después, apagada la protección, tampoco se pisa. */
+  version: number;
+  /** Lo que había justo antes de guardar: a eso se regresa. */
+  antes: CambioClave;
+  /** Lo que dejó: lo visto al deshacer. */
+  dejo: VistoClave;
+}
+
+const objeto = (v: unknown): Record<string, unknown> | null =>
+  v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
+const deLaBase = (v: unknown): VistoClave | null => {
+  const o = objeto(v);
+  return (
+    o && {
+      nombre_corto: textoONulo(o.nombre_corto),
+      otros_nombres: Array.isArray(o.otros_nombres) ? lista(o.otros_nombres) : null,
+      oculta: o.oculta === true,
+    }
+  );
+};
+
+/** null: ya estaba igual, no hay qué deshacer. */
+export function reemplazoDeClave(v: unknown): ReemplazoDeClave | null {
+  const o = objeto(v);
+  const antes = deLaBase(o?.antes);
+  const dejo = deLaBase(o?.dejo);
+  if (!antes || !dejo) return null;
+  return {
+    version: typeof o?.version === "number" ? o.version : 0,
+    antes: {
+      nombreCorto: antes.nombre_corto,
+      otrosNombres: antes.otros_nombres,
+      oculta: antes.oculta,
+    },
+    dejo: { ...dejo, deshacer: true },
+  };
+}
+
+/** `antes` nulo: nadie lo había dicho. */
+export function reemplazoDeVeredicto(v: unknown): { antes: Veredicto | null } | null {
+  const o = objeto(v);
+  if (!o || !("antes" in o)) return null;
+  return { antes: o.antes === "misma" || o.antes === "distinta" ? o.antes : null };
+}

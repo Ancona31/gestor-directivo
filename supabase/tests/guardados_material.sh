@@ -346,6 +346,20 @@ caso nombre-de-clave "El jefe agrega otro nombre; a la jefa se le rechaza cambia
 R="$(rechazo "$JEFE" "$(nombrar "'Nombre del jefe'" null null null)")"
 caso nombre-mismo-dato "El jefe, que vio el de fábrica, pone otro nombre corto: se borra el de la jefa o no se le dice quién fue" \
   "$([[ "$(uno "nombre_corto from public.claves_material where servicio_id = '$SERVICIO' and clave = '$K3'")" == "Nombre de la jefa" ]] && choque_de "Jefa Ficticia" "$R")"
+# Deshacer: a lo que ese guardado reemplazó, no a lo que había al abrir.
+corto() { uno "nombre_corto from public.claves_material where servicio_id = '$SERVICIO' and clave = '$K3'"; }
+de() { uno "coalesce('$1'::jsonb #>> '{$2}', '')"; } # respuesta, ruta
+RESPUESTA="$(guarda "$JEFE" "$(nombrar "'Nombre del jefe'" null "'Nombre de la jefa'" null)")"
+a_la_vez "$JEFE" "$(nombrar "'$(de "$RESPUESTA" antes,nombre_corto)'" null "'$(de "$RESPUESTA" dejo,nombre_corto)'" null)" \
+  "$BETO" "$(nombrar "'Un residente'" null null null)"
+caso deshacer-a-lo-reemplazado "El jefe abrió con el de fábrica, puso el suyo sobre el de la jefa y deshace: vuelve al de fábrica" \
+  "$([[ "$(corto)" == "Nombre de la jefa" ]] && echo t)"
+RESPUESTA="$(guarda "$JEFA" "$(nombrar "'Otro de la jefa'" null "'Nombre de la jefa'" null)")"
+a_la_vez "$JEFE" "$(nombrar "'El último'" null "'Otro de la jefa'" null)" \
+  "$JEFA" "$(nombrar "'$(de "$RESPUESTA" antes,nombre_corto)'" null "'$(de "$RESPUESTA" dejo,nombre_corto)'" null)"
+caso deshacer-tarde "El jefe lo cambia mientras la jefa deshace: se borra lo del jefe" "$([[ "$(corto)" == "El último" ]] && echo t)"
+RESPUESTA="$(guarda "$JEFA" "$(nombrar "'El último'" null "'El último'" null)")"
+caso deshacer-sin-cambio "Guarda lo mismo que ya había: se ofrece deshacer" "$([[ "$RESPUESTA" != *antes* && -n "$RESPUESTA" ]] && echo t)"
 # La versión, siempre la recién leída: con la regla no cuenta y sin ella borra lo de otro.
 piezas() { local p; for p in "$@"; do # «clave», «clave@medida» o «clave!» (opcional)
   printf '{"tipo": "pieza", "clave": "%s", "medida": %s, "opcional": %s, "nota": null},' "$(cut -d@ -f1 <<<"${p%!}")" \

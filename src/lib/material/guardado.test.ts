@@ -8,7 +8,7 @@ import {
   formaDeEmpresa,
   precioPorGuardar,
 } from "./contratos";
-import { apartarChoque, textosDeChoque } from "./guardado";
+import { apartarChoque, conDeshacer, textosDeChoque } from "./guardado";
 
 const choque = (datos: Record<string, unknown>): Choque => ({
   tipo: "cambio",
@@ -117,5 +117,15 @@ describe("lo escrito después del choque", () => {
       telefono: null,
       correo: null,
     });
+  });
+});
+
+describe("«Deshacer»", () => {
+  it("con lo que se reemplazó; si ya estaba igual, no se ofrece", () => {
+    expect(conDeshacer("Guardado", null, () => 0)).toEqual({ mensaje: "Guardado" });
+    const h = conDeshacer("Guardado", { antes: "B" }, (r) => r.antes);
+    expect(h.deshacer?.()).toBe("B");
+    // Antes no había nada: también es algo a lo que regresar.
+    expect(conDeshacer("Guardado", { antes: null }, (r) => r.antes).deshacer).toBeDefined();
   });
 });
