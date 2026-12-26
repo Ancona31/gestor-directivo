@@ -111,7 +111,6 @@ for (const [equipo, viewport] of [
       await pregunta.getByText("Guardia C", { exact: true }).click();
       const tarjeta = page.getByRole("dialog", { name: "La guardia ya cambió" });
       await expect(tarjeta).toBeVisible();
-      await expect(pregunta).toBeHidden();
       const ahora = tarjeta.locator("[data-choque-renglon=ahora]");
       await expect(ahora).toContainText("Guardia B");
       await expect(ahora).toContainText("Luna"); // Ana, por su apellido
@@ -124,6 +123,7 @@ for (const [equipo, viewport] of [
 
       await tarjeta.getByRole("button", { name: "Poner guardia C" }).click();
       await expect(tarjeta).toBeHidden();
+      await expect(pregunta).toBeHidden();
       await expect(
         ficha.getByText(`${e.j.residente} pasa a la guardia C desde hoy.`),
       ).toBeVisible();
