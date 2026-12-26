@@ -380,3 +380,7 @@ hora de cierre ni liberación de tiempo no usado.
   arriba, botón en la barra, o menú y campana) eligió «Franja arriba».
 - [Claude, aceptado con la maqueta] Dos toques; atrasada cuando ya empezó el día sin liberar; la franja
   sustituye al aviso de las 14:00 y no tiene «×».
+- [Ángel, 25-dic] Enlace público de la programación del día: de las dos versiones de la maqueta eligió
+  «Con nombre completo».
+- [Claude, aceptado con la maqueta] Un enlace para los días que se liberan juntos; enseña la última
+  versión liberada y avisa si hay cambios sin decir cuáles; sin NSS, edad, agregado ni diagnóstico.

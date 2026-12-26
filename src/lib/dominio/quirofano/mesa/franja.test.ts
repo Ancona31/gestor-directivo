@@ -87,8 +87,8 @@ describe("la franja «Liberar la de mañana»", () => {
       "hecha",
       "La de mañana ya está liberada",
       "Versión 1 · hoy 14:06",
-      "Ver",
-      "Ver",
+      "Compartir",
+      "Compartir",
     ]);
   });
 

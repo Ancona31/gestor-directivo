@@ -84,9 +84,9 @@ do $$
 declare
   f text;
 begin
-  foreach f in array array['app.fn_identidad()', 'app.fn_configurar_identidad(jsonb)',
+  foreach f in array array['app.fn_identidad()', 'app.fn_configurar_identidad(jsonb, jsonb, uuid)',
                            'app.fn_registrar_logo(text, text)', 'app.fn_quitar_logo(text)',
-                           'app.puede_subir_logo(text)', 'app.fn_elegir_tipo_hospital(public.tipo_hospital)'] loop
+                           'app.puede_subir_logo(text)', 'app.fn_elegir_tipo_hospital(public.tipo_hospital, jsonb, uuid, integer)'] loop
     assert has_function_privilege('authenticated', f, 'EXECUTE'), f;
     assert not has_function_privilege('anon', f, 'EXECUTE'), f;
     assert (select prosecdef and proconfig is not null from pg_proc where oid = f::regprocedure), f;
