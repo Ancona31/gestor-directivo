@@ -194,8 +194,7 @@ begin
   -- La suplencia la nombra y la quita solo el titular.
   perform pg_temp.cuenta(pg_temp.u('f3'));
   begin
-    insert into public.suplencias_jefatura (unidad_id, servicio_id, personal_id, desde, hasta)
-    values (pg_temp.u('a1'), pg_temp.u('b1'), pg_temp.u('e5'), current_date, current_date + 1);
+    perform app.fn_nombrar_suplente(pg_temp.u('e5'), current_date, current_date + 1);
     raise exception 'Debió fallar la suplencia';
   exception when insufficient_privilege then null;
   end;

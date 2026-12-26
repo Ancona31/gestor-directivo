@@ -8,6 +8,7 @@ import type {
   Proteccion,
   Rotacion,
   RotacionVista,
+  SuplenciasVistas,
 } from "@/lib/dominio/guardado-personas";
 import type { ActividadSemanal } from "@/lib/dominio/plantilla";
 import * as casos from "@/lib/datos/jefatura/operaciones";
@@ -66,16 +67,22 @@ function entregar<R>(r: { resultado: R; refrescar: boolean }): R {
 
 // ── Plantilla ────────────────────────────────────────────────────────────────
 
-export async function altaMedicoBase(d: DatosAltaBase): Promise<Resultado<{ id: string }>> {
+export async function altaMedicoBase(
+  d: DatosAltaBase,
+  clave?: string,
+): Promise<Resultado<{ id: string }>> {
   const s = await jefe();
   if ("ok" in s) return s;
-  return entregar(await casos.altaMedicoBase(s, d));
+  return entregar(await casos.altaMedicoBase(s, d, clave));
 }
 
-export async function altaResidente(d: DatosAltaResidente): Promise<Resultado<{ id: string }>> {
+export async function altaResidente(
+  d: DatosAltaResidente,
+  clave?: string,
+): Promise<Resultado<{ id: string }>> {
   const s = await jefe();
   if ("ok" in s) return s;
-  return entregar(await casos.altaResidente(s, d));
+  return entregar(await casos.altaResidente(s, d, clave));
 }
 
 export async function editarPersona(
@@ -285,10 +292,11 @@ export async function nombrarSuplente(
   personaId: string,
   desde: string,
   hasta: string,
-): Promise<Resultado<{ id: string }>> {
+  proteccion?: Proteccion<SuplenciasVistas>,
+): Promise<Resultado<{ id: string; igual: boolean }>> {
   const s = await jefe();
   if ("ok" in s) return s;
-  return entregar(await casos.nombrarSuplente(s, personaId, desde, hasta));
+  return entregar(await casos.nombrarSuplente(s, personaId, desde, hasta, proteccion));
 }
 
 export async function anularSuplencia(id: string): Promise<Resultado> {

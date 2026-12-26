@@ -1408,10 +1408,10 @@ export type Database = {
             }[]
                            },
 "fn_alta_medico_base":
-{ Args: { "p_entra_al_rol"?: boolean,"p_matricula": string,"p_nombre": string,"p_turno"?: Database["public"]['Enums']["turno_laboral"] }; Returns: string
+{ Args: { "p_clave"?: string,"p_entra_al_rol"?: boolean,"p_matricula": string,"p_nombre": string,"p_turno"?: Database["public"]['Enums']["turno_laboral"] }; Returns: string
                            },
 "fn_alta_moderador":
-{ Args: { "p_nombre": string }; Returns: string
+{ Args: { "p_clave"?: string,"p_nombre": string }; Returns: string
                            },
 "fn_alta_proveedores_en_bloque":
 { Args: { "p_personas": Json }; Returns: {
@@ -1419,7 +1419,7 @@ export type Database = {
             }[]
                            },
 "fn_alta_residente":
-{ Args: { "p_fin_rotacion"?: string,"p_grado": string,"p_guardia": string,"p_matricula"?: string,"p_nombre": string,"p_rotante"?: boolean }; Returns: string
+{ Args: { "p_clave"?: string,"p_fin_rotacion"?: string,"p_grado": string,"p_guardia": string,"p_matricula"?: string,"p_nombre": string,"p_rotante"?: boolean }; Returns: string
                            },
 "fn_anotar_extension_contrato":
 { Args: { "p_contrato": string,"p_desde": string,"p_monto": number,"p_nota": string }; Returns: string
@@ -1480,6 +1480,9 @@ export type Database = {
       } },
 "fn_anular_pendiente":
 { Args: { "p_detalle"?: string,"p_motivo": string,"p_pendiente": string }; Returns: Json
+                           },
+"fn_anular_suplencia":
+{ Args: { "p_id": string }; Returns: undefined
                            },
 "fn_anular_suspendida":
 { Args: { "p_suspendida": string }; Returns: undefined
@@ -2293,6 +2296,9 @@ export type Database = {
                            },
 "fn_nombrar_moderador":
 { Args: { "p_persona": string,"p_servicio": string }; Returns: string
+                           },
+"fn_nombrar_suplente":
+{ Args: { "p_clave"?: string,"p_desde": string,"p_hasta": string,"p_persona": string,"p_visto"?: Json }; Returns: Json
                            },
 "fn_notificar":
 { Args: { "p_clave_dedupe": string,"p_cuerpo"?: string,"p_destinatario_id"?: string,"p_recurso_id"?: string,"p_recurso_tipo"?: string,"p_servicio_id": string,"p_severidad": Database["public"]['Enums']["severidad_notificacion"],"p_tipo": string,"p_titulo": string }; Returns: string

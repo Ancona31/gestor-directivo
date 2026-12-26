@@ -40,11 +40,13 @@ export interface DatosAltaBase {
 
 /**
  * Alta de un médico de base (app.fn_alta_medico_base: persona y sus datos propios en una
- * transacción). Puede entrar al final del rol en el mismo paso.
+ * transacción). Puede entrar al final del rol en el mismo paso. `clave`: repetir el mismo envío
+ * contesta la misma persona (1433).
  */
 export async function altaMedicoBase(
   s: SesionJefe,
   d: DatosAltaBase,
+  clave?: string,
 ): Promise<Salida<{ id: string }>> {
   const nombre = limpiarNombre(d.nombre);
   if (!nombreValido(nombre)) return mal("Escribe el nombre completo.");
@@ -55,6 +57,7 @@ export async function altaMedicoBase(
     p_matricula: matricula,
     p_turno: d.turno ?? undefined,
     p_entra_al_rol: Boolean(d.entraAlRol),
+    p_clave: clave,
   });
   if (error || !data) return mal(error ? mensajeDeBase(error) : "No se pudo guardar.");
   return bien({ id: data });
@@ -71,10 +74,11 @@ export interface DatosAltaResidente {
   finRotacion?: string;
 }
 
-/** Alta de un residente con su guardia (app.fn_alta_residente). */
+/** Alta de un residente con su guardia (app.fn_alta_residente). `clave`: como en el médico. */
 export async function altaResidente(
   s: SesionJefe,
   d: DatosAltaResidente,
+  clave?: string,
 ): Promise<Salida<{ id: string }>> {
   const nombre = limpiarNombre(d.nombre);
   if (!nombreValido(nombre)) return mal("Escribe el nombre completo.");
@@ -90,6 +94,7 @@ export async function altaResidente(
     p_matricula: matricula || undefined,
     p_rotante: Boolean(d.rotante) || Boolean(fin),
     p_fin_rotacion: fin,
+    p_clave: clave,
   });
   if (error || !data)
     return mal(

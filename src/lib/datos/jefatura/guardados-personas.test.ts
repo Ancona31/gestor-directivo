@@ -1,6 +1,15 @@
 import { describe, expect, it, vi } from "vitest";
 import { congelar } from "@/lib/dominio/guardado";
-import { asignarGuardia, cambiarRotacion, guardarDias, type SesionJefe } from "./operaciones";
+import {
+  altaMedicoBase,
+  altaResidente,
+  anularSuplencia,
+  asignarGuardia,
+  cambiarRotacion,
+  guardarDias,
+  nombrarSuplente,
+  type SesionJefe,
+} from "./operaciones";
 import { resolverSolicitudes } from "./solicitudes";
 
 /** Guardados de personas con la regla común: qué se manda, qué se devuelve y cómo llega un choque. */
@@ -63,6 +72,12 @@ describe("guardados de personas", () => {
     const casos = [
       await cambiarRotacion(sesion(null, CHOCA("rotacion", { fin: null })).s, "r1", true, null),
       await asignarGuardia(sesion(null, CHOCA("guardia", "g2")).s, "r1", "g3"),
+      await nombrarSuplente(
+        sesion(null, CHOCA("suplencia", { desde: "2027-01-10", hasta: "2027-01-12" })).s,
+        "m1",
+        "2027-01-12",
+        "2027-01-14",
+      ),
       await resolverSolicitudes(sesion(null, CHOCA("s1", "rechazada")).s.cliente, {
         de: "jefatura",
         accion: "autorizar",
@@ -94,6 +109,39 @@ describe("guardados de personas", () => {
     expect(r.resultado).toEqual({ ok: true, valor: { anteriores: [1, 5], quedaron: [1, 2, 5] } });
     expect((await guardarDias(s, "m1", "quirofano", [8])).resultado.ok).toBe(false);
     expect(rpc).toHaveBeenCalledTimes(1);
+  });
+
+  it("suplencia: manda lo visto y la clave, y dice si ya lo era", async () => {
+    const { s, rpc } = sesion({ id: "x1", igual: true });
+    const visto = congelar({ suplencias: ["x0"] });
+    const r = await nombrarSuplente(s, "m1", "2027-01-10", "2027-01-12", { visto, clave: "c1" });
+    expect(rpc).toHaveBeenCalledWith("fn_nombrar_suplente", {
+      p_persona: "m1",
+      p_desde: "2027-01-10",
+      p_hasta: "2027-01-12",
+      p_visto: visto,
+      p_clave: "c1",
+    });
+    expect(r.resultado).toEqual({ ok: true, valor: { id: "x1", igual: true } });
+    expect((await nombrarSuplente(s, "m1", "2027-01-12", "2027-01-10")).resultado.ok).toBe(false);
+    expect(rpc).toHaveBeenCalledTimes(1);
+    await anularSuplencia(s, "x1");
+    expect(rpc).toHaveBeenLastCalledWith("fn_anular_suplencia", { p_id: "x1" });
+  });
+
+  it("altas: la clave llega a la base; sin ella, como antes", async () => {
+    const { s, rpc } = sesion("p1");
+    const residente = { nombre: "Ana Pérez López", grado: "R1", guardiaId: "g1" } as const;
+    const medico = { nombre: "Ana Pérez López", matricula: "123456" };
+    const altas: [string, (clave?: string) => Promise<unknown>][] = [
+      ["fn_alta_residente", (clave) => altaResidente(s, residente, clave)],
+      ["fn_alta_medico_base", (clave) => altaMedicoBase(s, medico, clave)],
+    ];
+    for (const [nombre, alta] of altas)
+      for (const clave of ["c1", undefined]) {
+        expect(await alta(clave)).toMatchObject({ resultado: { ok: true, valor: { id: "p1" } } });
+        expect(rpc).toHaveBeenLastCalledWith(nombre, expect.objectContaining({ p_clave: clave }));
+      }
   });
 
   it("solicitudes: cada quien con su función, y el permiso se dice", async () => {

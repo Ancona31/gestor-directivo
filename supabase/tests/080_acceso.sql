@@ -391,14 +391,11 @@ begin
 end $$;
 select pg_temp.claims('00000000-0000-0000-0000-00000000aa01');
 -- El titular nombra suplente al médico para hoy y mañana.
-insert into public.suplencias_jefatura (unidad_id, servicio_id, personal_id, desde, hasta) values
-  ('00000000-0000-0000-0000-0000000080a1', '00000000-0000-0000-0000-0000000080b1',
-   '00000000-0000-0000-0000-0000000080e2', app.fecha_merida(now()), app.fecha_merida(now()) + 1);
+select app.fn_nombrar_suplente('00000000-0000-0000-0000-0000000080e2', app.fecha_merida(now()), app.fecha_merida(now()) + 1);
 do $$
 begin
-  assert pg_temp.error_de($q$insert into public.suplencias_jefatura (unidad_id, servicio_id, personal_id, desde, hasta)
-     values ('00000000-0000-0000-0000-0000000080a1', '00000000-0000-0000-0000-0000000080b1',
-             '00000000-0000-0000-0000-0000000080e1', app.fecha_merida(now()), app.fecha_merida(now()))$q$) = '22023', 'solo médicos de base';
+  assert pg_temp.error_de($q$select app.fn_nombrar_suplente('00000000-0000-0000-0000-0000000080e1',
+     app.fecha_merida(now()), app.fecha_merida(now()))$q$) = '22023', 'solo médicos de base';
   assert app.fn_puede_instalar_suplente('00000000-0000-0000-0000-0000000080e2');
 end $$;
 reset role;
@@ -422,9 +419,8 @@ do $$
 begin
   assert app.es_jefe() and (app.jefe()).id = '00000000-0000-0000-0000-0000000080e2', 'suplente en su periodo, a su nombre';
   assert not app.fn_puede_instalar_suplente('00000000-0000-0000-0000-0000000080e2'), 'el suplente no instala';
-  assert pg_temp.error_de($q$insert into public.suplencias_jefatura (unidad_id, servicio_id, personal_id, desde, hasta)
-     values ('00000000-0000-0000-0000-0000000080a1', '00000000-0000-0000-0000-0000000080b1',
-             '00000000-0000-0000-0000-0000000080e2', app.fecha_merida(now()), app.fecha_merida(now()) + 30)$q$) = '42501',
+  assert pg_temp.error_de($q$select app.fn_nombrar_suplente('00000000-0000-0000-0000-0000000080e2',
+     app.fecha_merida(now()), app.fecha_merida(now()) + 30)$q$) = '42501',
     'el suplente no se extiende la suplencia';
 end $$;
 reset role;

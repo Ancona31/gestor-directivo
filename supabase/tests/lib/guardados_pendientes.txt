@@ -74,6 +74,3 @@ acceso grado-y-rotacion
 acceso horario-jefatura
 acceso matricula-y-rol
 acceso nombre-y-telegram
-acceso repetir-alta-moderador
-acceso repetir-alta-residente
-acceso repetir-suplencia

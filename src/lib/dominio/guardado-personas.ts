@@ -1,6 +1,6 @@
 /**
  * Lo que la persona ve al abrir cada dato de una ficha y cómo se escribe en la tarjeta de choque (la regla común está en
- * `guardado.ts`; en la base, 1420 a 1423). Puro.
+ * `guardado.ts`; en la base, 1420 a 1423 y 1432). Puro.
  */
 import type { Visto } from "@/lib/dominio/guardado";
 import { fechaCorta } from "@/lib/dominio/plantilla";
@@ -21,6 +21,8 @@ export interface Rotacion {
 export type RotacionVista = { rotacion: { rotante?: boolean; fin: string | null } };
 export type DiasVistos = { dias: number[] };
 export type GuardiaVista = { guardia: string | null };
+/** Las suplencias (sus ids) que la ficha enseñaba de esa persona. */
+export type SuplenciasVistas = { suplencias: string[] };
 
 /** «De planta», «Rotante sin fecha», «Rotante hasta el 5 feb». */
 export function textoRotacion(r: RotacionVista["rotacion"], anio?: number): string {

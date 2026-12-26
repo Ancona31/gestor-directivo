@@ -380,18 +380,47 @@ caso repetir-datos "repetir el mismo guardado por mala señal se rechaza o se an
   "$([[ "$X" != RECHAZO* && "$(anotados)" == $((N + 1)) ]] && echo t || echo f)"
 
 echo "Repetir por mala señal"
+# repetido <quién> <sql>: el primer envío tarda en confirmar, el mismo llega otra vez a la mitad y otra más al final.
+# Contesta «t» si las tres respuestas son la misma.
+repetido() {
+  local a b
+  PGAPPNAME="gua-${S:0:8}" "$1" "begin; $2; select pg_sleep(1); commit;" >/dev/null &
+  sleep 0.3
+  a="$("$1" "$2")"
+  wait
+  b="$("$1" "$2")"
+  [[ -n "$a" && "$a" != RECHAZO* && "$a" == "$b" ]] && echo t || echo f
+}
 una_persona() { quedo "select count(*) = 1 from public.personal where $DE_S and nombre_completo = '$1'"; }
-ALTA="select app.fn_alta_residente('Residente Repetido', 'R1', '$(guardia A)')"
-primero ana "$ALTA"; ana "$ALTA" >/dev/null
-caso repetir-alta-residente "repetir el alta sin matrícula crea dos veces al residente" "$(una_persona 'Residente Repetido')"
-ALTA="select app.fn_alta_moderador('Moderador Repetido')"
-primero moderadora "$ALTA"; moderadora "$ALTA" >/dev/null
-caso repetir-alta-moderador "repetir el alta crea dos veces al moderador" "$(una_persona 'Moderador Repetido')"
-ALTA="insert into public.suplencias_jefatura (unidad_id, servicio_id, personal_id, desde, hasta)
-  values ('$U', '$S', $UNO, current_date + 10, current_date + 12)"
-primero ana "$ALTA"; ana "$ALTA" >/dev/null
+ALTA="select app.fn_alta_residente('Residente Repetido', 'R1', '$(guardia A)', p_clave => '$(uuid)')"
+caso repetir-alta-residente "repetir el alta sin matrícula crea dos veces al residente" \
+  "$([[ "$(repetido ana "$ALTA")$(una_persona 'Residente Repetido')" == tt ]] && echo t || echo f)"
+ALTA="select app.fn_alta_medico_base('Doctor Repetido', '6${MATRICULA:1}', null, true, '$(uuid)')"
+caso repetir-alta-medico "repetir el alta del médico contesta que la matrícula ya existe en vez de darla por guardada" \
+  "$([[ "$(repetido ana "$ALTA")$(una_persona 'Doctor Repetido')" == tt ]] && echo t || echo f)"
+ALTA="select app.fn_alta_moderador('Moderador Repetido', '$(uuid)')"
+caso repetir-alta-moderador "repetir el alta crea dos veces al moderador" \
+  "$([[ "$(repetido moderadora "$ALTA")$(una_persona 'Moderador Repetido')" == tt ]] && echo t || echo f)"
+suplente() { # médico, desde, hasta, clave
+  echo "select app.fn_nombrar_suplente($1, current_date + $2, current_date + $3, '{\"suplencias\": []}', '$4')"
+}
+suplencias() { q -c "select string_agg((desde - current_date) || '-' || (hasta - current_date), ',' order by desde)
+  from public.suplencias_jefatura where personal_id = $1 and anulado_en is null"; }
 caso repetir-suplencia "repetir la suplencia la registra dos veces" \
-  "$(quedo "select count(*) = 1 from public.suplencias_jefatura where personal_id = $UNO and anulado_en is null")"
+  "$([[ "$(repetido ana "$(suplente "$UNO" 10 12 "$(uuid)")")$(suplencias "$UNO")" == t10-12 ]] && echo t || echo f)"
+# a_la_vez_luz <sql de Ana> <sql de Luz>: como a_la_vez, con la otra titular. Deja en X lo que se le contestó a Luz.
+a_la_vez_luz() {
+  PGAPPNAME="gua-${S:0:8}" ana "begin; $1; select pg_sleep(1); commit;" >/dev/null &
+  sleep 0.3
+  X="$(luz "$2")"
+  wait
+}
+a_la_vez_luz "$(suplente "$DOS" 10 20 "$(uuid)")" "$(suplente "$DOS" 12 15 "$(uuid)")"
+caso suplencia-a-la-vez-dentro "las dos titulares lo nombran a la vez, una dentro de la otra, y quedan dos suplencias" \
+  "$([[ "$X" == *'"igual": true'* && "$(suplencias "$DOS")" == 10-20 ]] && echo t || echo f)"
+a_la_vez_luz "$(suplente "$TRES" 10 20 "$(uuid)")" "$(suplente "$TRES" 15 25 "$(uuid)")"
+caso suplencia-a-la-vez-encimada "las dos titulares lo nombran a la vez con días encimados y a Luz no se le avisa" \
+  "$([[ "$X" == "RECHAZO PT409"* && "$(suplencias "$TRES")" == 10-20 ]] && echo t || echo f)"
 
 caso vecina-intacta "los guardados tocaron al hospital vecino" "$([[ "$(huella_vecina)" == "$VECINA" ]] && echo t || echo f)"
 

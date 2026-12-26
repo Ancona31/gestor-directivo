@@ -1,5 +1,10 @@
 import { codigoDeSqlstate } from "@/lib/datos/errores";
-import type { Proteccion, Rotacion, RotacionVista } from "@/lib/dominio/guardado-personas";
+import type {
+  Proteccion,
+  Rotacion,
+  RotacionVista,
+  SuplenciasVistas,
+} from "@/lib/dominio/guardado-personas";
 import {
   bien,
   FECHA,
@@ -107,27 +112,29 @@ export async function desbloquearPin(s: SesionJefe, personaId: string): Promise<
   return bien(undefined);
 }
 
-/** Nombra suplente de jefatura a un médico de base por fechas (solo el titular). */
+/**
+ * Nombra suplente de jefatura a un médico de base por fechas (app.fn_nombrar_suplente, 1432; solo
+ * el titular). `igual`: ya era suplente todos esos días y no se escribió otra suplencia.
+ */
 export async function nombrarSuplente(
   s: SesionJefe,
   personaId: string,
   desde: string,
   hasta: string,
-): Promise<Salida<{ id: string }>> {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(desde) || !/^\d{4}-\d{2}-\d{2}$/.test(hasta) || hasta < desde)
+  proteccion?: Proteccion<SuplenciasVistas>,
+): Promise<Salida<{ id: string; igual: boolean }>> {
+  if (!FECHA.test(desde) || !FECHA.test(hasta) || hasta < desde)
     return mal("Elige las fechas (la final no puede ser antes de la inicial).");
-  const { data, error } = await s.cliente
-    .from("suplencias_jefatura")
-    .insert({
-      unidad_id: s.jefe.unidadId,
-      servicio_id: s.jefe.servicioId,
-      personal_id: personaId,
-      desde,
-      hasta,
-    })
-    .select("id")
-    .single();
+  const { data, error } = await s.cliente.schema("app").rpc("fn_nombrar_suplente", {
+    p_persona: personaId,
+    p_desde: desde,
+    p_hasta: hasta,
+    p_visto: proteccion?.visto,
+    p_clave: proteccion?.clave,
+  });
   if (error || !data) {
+    const choque = error && malPorChoque(error);
+    if (choque) return choque;
     const codigo = codigoDeSqlstate(error?.code);
     return mal(
       codigo === "sin_permiso"
@@ -137,16 +144,13 @@ export async function nombrarSuplente(
           : "No se pudo guardar.",
     );
   }
-  return bien({ id: data.id });
+  const quedo = data as unknown as { id: string; igual: boolean };
+  return bien({ id: quedo.id, igual: quedo.igual });
 }
 
-/** Anula una suplencia (no se borra: queda en la bitácora). */
+/** Anula una suplencia (app.fn_anular_suplencia, 1432; no se borra: queda en la bitácora). */
 export async function anularSuplencia(s: SesionJefe, id: string): Promise<Salida> {
-  const { error } = await s.cliente
-    .from("suplencias_jefatura")
-    .update({ anulado_en: new Date().toISOString() })
-    .eq("id", id)
-    .is("anulado_en", null);
+  const { error } = await s.cliente.schema("app").rpc("fn_anular_suplencia", { p_id: id });
   if (error) return mal(mensajeDeBase(error));
   return bien(undefined);
 }
