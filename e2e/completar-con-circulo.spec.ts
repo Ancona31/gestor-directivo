@@ -191,6 +191,8 @@ test("residente: el círculo completa con un toque; «Deshacer» lo regresa en u
   await deshacer(page).click();
   await expect.poll(() => cadena(p.ids.simple)).toBe("resuelto,abierto");
   await expect(renglon(page, "Avisar al familiar")).toHaveAttribute("data-situacion", "pendiente");
+  // Lo que se acaba de mover no recibe toques (RECIEN_MOVIDO_MS, 450): nadie toca otro tan pronto a propósito.
+  await page.waitForTimeout(600);
 
   // Pide foto: la cámara en ese toque; al guardarla queda hecho.
   const ferula = renglon(page, "Cambiar férula");
