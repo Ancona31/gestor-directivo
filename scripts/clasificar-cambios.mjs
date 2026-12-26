@@ -1,22 +1,33 @@
-// Qué tan completo corre el CI según lo que cambia un PR (trabajo «cambios» de ci.yml).
-//   solo_texto: solo .md                                      → corre «guardas»
-//   ligero:     solo .md, docs/, .claude/, scripts/rendimiento/ → además «verificar»
-//   otra cosa, un push, una lista vacía o un error            → todo
-// Nada de e2e, de las pruebas de base ni del worker lee esas carpetas (lo vigila
-// scripts/pruebas/clasificar-cambios.test.mjs). «verificar» sí: hay pruebas que leen CSV de docs/.
+// Qué corre el CI (trabajo «cambios» de ci.yml).
+//   solo_texto: solo .md                          → nada más «guardas»; con otra cosa, también «verificar»
+//   sql:        supabase/, worker/, los guiones .sh o el propio CI → además «base-de-datos»
+//   completa:   un push, una corrida a mano, un PR con la etiqueta «pruebas-completas» recién puesta
+//               → todo: además e2e, «supabase» y «base-de-datos-horas»
+// Si no se puede saber qué cambió un PR, corre también «base-de-datos».
 import { appendFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { git } from "./lib/git.mjs";
 
-export const RE_LIGERO = /\.md$|^docs\/|^\.claude\/|^scripts\/rendimiento\//;
+export const ETIQUETA_COMPLETA = "pruebas-completas";
 
-export function clasificar(archivos) {
+/** Lo que usa «base-de-datos»: la base, el worker y los guiones que los prueban. */
+export const RE_SQL = /^supabase\/|^worker\/|^scripts\/[^/]+\.sh$|^\.github\/workflows\/ci\.yml$/;
+
+const esTexto = (archivo) => archivo.endsWith(".md");
+
+export function clasificar(archivos, { completa = false } = {}) {
   const hay = archivos.length > 0;
   return {
-    solo_texto: hay && archivos.every((a) => a.endsWith(".md")),
-    ligero: hay && archivos.every((a) => RE_LIGERO.test(a)),
+    solo_texto: !completa && hay && archivos.every(esTexto),
+    completa,
+    sql: completa || !hay || archivos.some((a) => RE_SQL.test(a) && !esTexto(a)),
   };
+}
+
+/** Todo lo que no es un PR corre completo; un PR, solo cuando se le pone la etiqueta. */
+export function esCompleta({ GITHUB_EVENT_NAME, ETIQUETA }) {
+  return GITHUB_EVENT_NAME !== "pull_request" || ETIQUETA === ETIQUETA_COMPLETA;
 }
 
 /** Archivos del PR. En su corrida, HEAD es la unión con la rama destino y HEAD^1 la rama destino.
@@ -33,11 +44,13 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     try {
       archivos = archivosDelPR();
     } catch (error) {
-      console.log(`::warning::No se pudo saber qué cambió; corre todo. ${error.message}`);
+      console.log(
+        `::warning::No se pudo saber qué cambió; corre también la base. ${error.message}`,
+      );
     }
   }
   if (archivos.length) console.log(archivos.join("\n"));
-  const salida = Object.entries(clasificar(archivos))
+  const salida = Object.entries(clasificar(archivos, { completa: esCompleta(process.env) }))
     .map(([clave, valor]) => `${clave}=${valor}\n`)
     .join("");
   process.stdout.write(salida);

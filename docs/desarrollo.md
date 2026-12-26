@@ -180,11 +180,25 @@ Variables `PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD` (por defecto `localhost:543
 
 ## CI (GitHub Actions)
 
-`.github/workflows/ci.yml`, en cada PR y en push a `main` y `develop`:
+`.github/workflows/ci.yml`:
 
-- **cambios**: decide qué corre (`scripts/clasificar-cambios.mjs`). Solo `.md`: nada más «guardas».
-  Solo `.md`, `docs/`, `.claude/` y `scripts/rendimiento/`: «guardas» y «verificar». Lo demás, los
-  push y cualquier duda: todo.
+- **En cada PR**, lo rápido: `cambios`, `guardas`, `verificar` y, si toca `supabase/`, `worker/`, un guion
+  `.sh` o el propio CI, `base-de-datos`. Si solo cambia `.md`, nada más `guardas`.
+- **En `develop` y `main`**, la corrida completa: además `e2e`, `supabase` y `base-de-datos-horas`. Va una
+  a la vez y unir otro PR no la cancela; la siguiente toma todo lo que se unió mientras tanto (las
+  intermedias salen como canceladas). Un push de puro `docs/` o `.md` no arranca ninguna.
+- **Completa a mano:** en un PR, ponle la etiqueta `pruebas-completas` (para repetirla, quítala y vuelve a
+  ponerla; un commit nuevo la cancela). En una rama, Actions → CI → «Run workflow».
+- **En rojo**, el trabajo `resultado` dice qué PR entraron desde la última completa en verde. No detiene los
+  PR de nadie.
+- **Inestables:** la prueba que falla y pasa al repetirse queda anotada en el issue «Pruebas inestables», un
+  comentario por corrida; en un PR, solo en el resumen de su corrida. Nunca se quita ni se salta.
+- **A `main`** solo entra un commit que ya tiene su corrida completa en verde, y sin que `main` le sume nada
+  (`main-con-verde`). Si ese commit es de puro texto, pide la corrida a mano sobre `develop`.
+
+Los trabajos:
+
+- **cambios**: decide qué corre (`scripts/clasificar-cambios.mjs`).
 - **guardas**: secretos, frontera, aislamiento, capas, guardados, ganchos de `.claude/`, migraciones
   (contra la rama destino del PR) y formato de los archivos cambiados (solo en PR).
 - Ningún commit de un PR lleva `[skip ci]` ni sus variantes: al unir se juntan los mensajes y `develop` se
@@ -201,8 +215,8 @@ Variables `PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD` (por defecto `localhost:543
 En los dos últimos, `BD_APARTE=1` corre las pruebas lentas (`supabase/tests/aparte.txt`) en una copia de
 la base, a la vez que las demás. Al final se imprime cuántas corrieron y falla si faltó alguna.
 
-Un commit nuevo cancela la corrida anterior de su PR o de su rama. Cerrar o unir un PR cancela solo la
-suya; esa corrida sale como omitida.
+Un commit nuevo cancela la corrida anterior de su PR. Cerrar o unir un PR cancela solo la suya; esa
+corrida sale como omitida.
 
 `.github/workflows/migraciones-staging.yml`: en push a `develop` que cambie
 `supabase/migrations/**`, enlaza el proyecto de staging con la CLI de Supabase y corre

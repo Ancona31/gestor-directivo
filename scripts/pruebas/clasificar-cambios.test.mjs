@@ -4,30 +4,47 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { clasificar } from "../clasificar-cambios.mjs";
+import { clasificar, esCompleta } from "../clasificar-cambios.mjs";
 
 const GUION = fileURLToPath(new URL("../clasificar-cambios.mjs", import.meta.url));
 const REPO = fileURLToPath(new URL("../..", import.meta.url));
 
-describe("clasificar", () => {
+describe("clasificar un PR", () => {
   it.each([
-    ["texto", ["docs/a.md", "docs/estado/año ñ.md"], true, true],
-    ["texto de .claude", [".claude/skills/a/SKILL.md"], true, true],
-    ["docs con imágenes", ["docs/a.md", "docs/capturas/a.png"], false, true],
-    ["CSV de docs", ["docs/referencias/catalogo-nacional/a.csv"], false, true],
-    ["ganchos", [".claude/hooks/limite-sesion.mjs", ".claude/settings.json"], false, true],
-    ["guiones de medir", ["scripts/rendimiento/comun.mjs", "docs/a.md"], false, true],
+    ["texto", ["docs/a.md", "docs/estado/año ñ.md"], true, false],
+    ["texto de la base", ["supabase/tests/LEEME.md"], true, false],
+    ["docs con imágenes", ["docs/a.md", "docs/capturas/a.png"], false, false],
+    ["ganchos", [".claude/hooks/limite-sesion.mjs"], false, false],
     ["docs y código", ["docs/a.md", "src/x.ts"], false, false],
-    ["ganchos y código", [".claude/hooks/a.mjs", "src/x.ts"], false, false],
-    ["otro guion", ["scripts/bd-local.sh"], false, false],
-    ["el CI", [".github/workflows/ci.yml"], false, false],
-    ["migración", ["supabase/migrations/1.sql"], false, false],
-    ["nombre parecido", ["src/docs/a.ts"], false, false],
-    ["carpeta parecida", ["scripts/rendimiento-x/a.mjs"], false, false],
-    ["nada", [], false, false],
-  ])("%s", (_, archivos, solo_texto, ligero) => {
-    expect(clasificar(archivos)).toEqual({ solo_texto, ligero });
+    ["e2e", ["e2e/a.spec.ts", "playwright.config.ts"], false, false],
+    ["otro guion", ["scripts/humo.mjs"], false, false],
+    ["guion de la base", ["scripts/bd-local.sh"], false, true],
+    ["el CI", [".github/workflows/ci.yml"], false, true],
+    ["migración y código", ["src/x.ts", "supabase/migrations/1.sql"], false, true],
+    ["prueba SQL", ["supabase/tests/a.sql"], false, true],
+    ["worker", ["worker/src/a.ts"], false, true],
+    ["nombre parecido", ["src/supabase/a.ts", "src/lib/bd.sh"], false, false],
+    ["nada", [], false, true],
+  ])("%s", (_, archivos, solo_texto, sql) => {
+    expect(clasificar(archivos)).toEqual({ solo_texto, completa: false, sql });
   });
+  it("completa corre todo aunque solo cambie texto", () => {
+    expect(clasificar(["a.md"], { completa: true })).toEqual({
+      solo_texto: false,
+      completa: true,
+      sql: true,
+    });
+  });
+});
+
+it.each([
+  ["push", "", true],
+  ["workflow_dispatch", "", true],
+  ["pull_request", "", false],
+  ["pull_request", "bug", false],
+  ["pull_request", "pruebas-completas", true],
+])("%s con la etiqueta «%s»: completa = %s", (GITHUB_EVENT_NAME, ETIQUETA, completa) => {
+  expect(esCompleta({ GITHUB_EVENT_NAME, ETIQUETA })).toBe(completa);
 });
 
 describe("en un PR de verdad", () => {
@@ -42,11 +59,11 @@ describe("en un PR de verdad", () => {
     writeFileSync(join(raiz, a), texto);
   };
   const guardar = () => (git("add", "-A"), git("commit", "-q", "--no-gpg-sign", "-m", "x"));
-  const correr = (evento = "pull_request") => {
+  const correr = (evento = "pull_request", etiqueta = "") => {
     const salida = join(raiz, ".git/salida");
     const { status } = spawnSync("node", [GUION], {
       cwd: raiz,
-      env: { ...process.env, GITHUB_EVENT_NAME: evento, GITHUB_OUTPUT: salida },
+      env: { ...process.env, GITHUB_EVENT_NAME: evento, ETIQUETA: etiqueta, GITHUB_OUTPUT: salida },
     });
     expect(status).toBe(0);
     return readFileSync(salida, "utf8");
@@ -65,28 +82,31 @@ describe("en un PR de verdad", () => {
     mkdirSync(join(raiz, "docs"), { recursive: true });
     git("mv", "src/a.ts", "docs/a.ts");
     guardar();
-    expect(correr()).toBe("solo_texto=false\nligero=false\n");
+    expect(correr()).toBe("solo_texto=false\ncompleta=false\nsql=false\n");
   });
   it("borrar código cuenta como código; borrar un texto, no", () => {
     git("rm", "-q", "docs/b.md");
     guardar();
-    expect(correr()).toBe("solo_texto=true\nligero=true\n");
+    expect(correr()).toBe("solo_texto=true\ncompleta=false\nsql=false\n");
     git("rm", "-q", "src/a.ts");
     guardar();
     rmSync(join(raiz, ".git/salida"));
-    expect(correr()).toBe("solo_texto=false\nligero=false\n");
+    expect(correr()).toBe("solo_texto=false\ncompleta=false\nsql=false\n");
   });
-  it("un push corre todo aunque solo cambie texto", () => {
+  it("un push o la etiqueta corren todo aunque solo cambie texto", () => {
     escribir("docs/c.md");
     guardar();
-    expect(correr("push")).toBe("solo_texto=false\nligero=false\n");
+    const todo = "solo_texto=false\ncompleta=true\nsql=true\n";
+    expect(correr("push")).toBe(todo);
+    rmSync(join(raiz, ".git/salida"));
+    expect(correr("pull_request", "pruebas-completas")).toBe(todo);
   });
-  it("sin poder comparar (no hay HEAD^1) corre todo", () => {
-    expect(correr()).toBe("solo_texto=false\nligero=false\n");
+  it("sin poder comparar (no hay HEAD^1) corre también la base", () => {
+    expect(correr()).toBe("solo_texto=false\ncompleta=false\nsql=true\n");
   });
 });
 
-it("nada de la app, de e2e, de las pruebas de base ni del worker lee lo que se considera ligero", () => {
+it("nada de la app, de e2e, de las pruebas de base ni del worker lee docs/ (en develop no arranca corrida)", () => {
   const LEE =
     /(readFile|readdir|createReadStream|import|from |require|\\ir? |\bcat |\bnode |\bbash |-f ).*(docs|\.claude|scripts\/rendimiento)\//;
   const COMENTARIO = /^\s*(\/\/|\*|\/\*|--|#)/;
