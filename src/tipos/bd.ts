@@ -3340,6 +3340,9 @@ export type Database = {
 "material_al_dia":
 { Args: { "p_solicitud": string }; Returns: undefined
                            },
+"material_al_operar":
+{ Args: { "c": Omit<Database["public"]['Tables']["cirugias"]['Row'], Database["public"]['Tables']["cirugias"]['ComputedFields']>,"p_quien": string }; Returns: number
+                           },
 "material_claves_de_empresa":
 { Args: { "p_empresa": string,"p_servicio": string,"p_solicitud": string }; Returns: Database["public"]['Tables']["solicitud_material_claves"]['Row'][]
                           SetofOptions: {
@@ -3362,6 +3365,9 @@ export type Database = {
 "material_de_estancia":
 { Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: Json
                            },
+"material_desde":
+{ Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: string
+                           },
 "material_destino":
 { Args: { "p_cirugia": string,"p_estancia": string,"p_servicio": string,"p_unidad": string }; Returns: Record<string, unknown>
                            },
@@ -3371,6 +3377,22 @@ export type Database = {
 "material_es_llegada":
 { Args: { "p": Omit<Database["public"]['Tables']["pendientes"]['Row'], Database["public"]['Tables']["pendientes"]['ComputedFields']> }; Returns: boolean
                            },
+"material_espera":
+{ Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: Database["public"]['Tables']["solicitudes_material"]['Row']
+                          SetofOptions: {
+        from: "estancias"
+        to: "solicitudes_material"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"material_espera_a":
+{ Args: { "c": Omit<Database["public"]['Tables']["cirugias"]['Row'], Database["public"]['Tables']["cirugias"]['ComputedFields']>,"e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: Database["public"]['Tables']["solicitudes_material"]['Row']
+                          SetofOptions: {
+        from: "*"
+        to: "solicitudes_material"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "material_estado_de":
 { Args: { "c": Omit<Database["public"]['Tables']["cirugias"]['Row'], Database["public"]['Tables']["cirugias"]['ComputedFields']>,"e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']>,"m": Omit<Database["public"]['Tables']["solicitudes_material"]['Row'], Database["public"]['Tables']["solicitudes_material"]['ComputedFields']> }; Returns: string
                            },
@@ -3440,6 +3462,9 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
+"material_salida":
+{ Args: { "c": Omit<Database["public"]['Tables']["cirugias"]['Row'], Database["public"]['Tables']["cirugias"]['ComputedFields']> }; Returns: string
+                           },
 "material_se_eligio":
 { Args: { "p": Omit<Database["public"]['Tables']["pendientes"]['Row'], Database["public"]['Tables']["pendientes"]['ComputedFields']> }; Returns: boolean
                            },
@@ -3452,6 +3477,9 @@ export type Database = {
 "material_texto_corto":
 { Args: { "p_texto": string }; Returns: string
                            },
+"material_tomar_paciente":
+{ Args: { "p_estancia": string,"p_servicio": string,"p_unidad": string }; Returns: undefined
+                           },
 "material_usado_de":
 { Args: { "p_cirugia": string }; Returns: Json
                            },
@@ -3462,6 +3490,15 @@ export type Database = {
 { Args: Record<PropertyKey, never>; Returns: {
               "cirugia_id": string,"dia": string,"falta": (string)[],"paciente": string,"procedimiento": string
             }[]
+                           },
+"material_va_a_otra":
+{ Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']>,"p_desde": string }; Returns: boolean
+                           },
+"material_ya_es_de_otra":
+{ Args: { "c": Omit<Database["public"]['Tables']["cirugias"]['Row'], Database["public"]['Tables']["cirugias"]['ComputedFields']>,"e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: boolean
+                           },
+"material_ya_le_tocaba":
+{ Args: { "c": Omit<Database["public"]['Tables']["cirugias"]['Row'], Database["public"]['Tables']["cirugias"]['ComputedFields']> }; Returns: string
                            },
 "medico_tratante_valido":
 { Args: { "medico": string,"servicio": string }; Returns: boolean
@@ -3998,6 +4035,9 @@ export type Database = {
                            },
 "nombre_de_programacion":
 { Args: { "p": Omit<Database["public"]['Tables']["programaciones_quirofano"]['Row'], Database["public"]['Tables']["programaciones_quirofano"]['ComputedFields']> }; Returns: Json
+                           },
+"nombre_del_servicio":
+{ Args: { "p_personal": string }; Returns: string
                            },
 "nombre_material_comparable":
 { Args: { "t": string }; Returns: string
@@ -5218,6 +5258,9 @@ export type Database = {
                            },
 "sumar_al_minuto":
 { Args: { "p_clave": string }; Returns: undefined
+                           },
+"suyo_o_del_jefe":
+{ Args: { "p_personal": string }; Returns: boolean
                            },
 "tablero_colegiado":
 { Args: { "p_desde": string,"p_hasta": string }; Returns: Json
