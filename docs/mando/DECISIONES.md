@@ -5,6 +5,7 @@ La más nueva arriba. Solo escribe el PM. Si una cambia, no se borra: se marca �
 | Fecha | Decisión | A qué afecta |
 |---|---|---|
 | 26-dic-2026 | «como la fecha de los labs y la vpo y vpa es obligatoria quiero que al llenarla se palomee dicho estudio»: en el protocolo, al solicitar cirugía | Quirófano |
+| 26-dic-2026 | «Sí, que lo enseñe»: antes de confirmar el Excel de un contrato, la pantalla enseña tres renglones del propio archivo, cómo venían y cómo quedó la clave | Material |
 | 26-dic-2026 | «Te lo digo para que lo comentes, lo analices y de aquí decidamos qué decirle al módulo»: el PM analiza y decide con Ángel antes de mandar trabajo, y no le pasa las preguntas de las sesiones sin filtrar | PM y Administrativo |
 | 26-dic-2026 | «Sí, en ese momento»: al quitarle el acceso a alguien que está escribiendo, su pantalla se cierra ahí mismo, aunque pierda lo que no había guardado | Base y Acceso |
 | 26-dic-2026 | «Que abra sin PIN»: el enlace fijo para ver cómo quedó la colegiada, solo de lectura, entra directo, como el 9-dic. El de entrar a la colegiada y meter cirugías no cambia: nombre y PIN | Quirófano |
