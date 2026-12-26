@@ -65,7 +65,7 @@ Cada módulo tiene una sola sesión hasta terminar la aplicación: al llenarse g
 | 2026-12-26-35 · Proponer cómo acortar la cola de pruebas, sin quitar ninguna y sin costo | Rendimiento | 26-dic-2026 | Terminado y aceptado | — |
 | 2026-12-26-37 · Acortar la cola (A, E, F y C de su propuesta), con el PR 252 incluido. Aparte y después: e2e con tres trabajadores, y no cancelar las pruebas de `develop` | Rendimiento | 26-dic-2026 | Terminado, revisado por Base (42) y unido (PR 264). Sigue: un PR de Rendimiento con e2e en tres trabajadores. En pruebas, la app puede publicarse minutos antes que su base: el PM avisa a Ángel cuando ya entró. Para la fase 17: en producción la app nunca se publica antes que su base; y Base corrige que `bd:todo` no marque error con una migración rota | Rendimiento y Base |
 | 2026-12-26-36 · Revisar el PR 256 de Rendimiento, ajuste del control de sesiones | Acceso | 26-dic-2026 | Terminado: pasa, y el 256 ya está unido | — |
-| 2026-12-26-43 · Que las piezas de guardado reconozcan a todos los tipos de cuenta que guardan, empezando por el moderador de la colegiada. Necesario antes de encender Quirófano | Base | 26-dic-2026 | Construido, PR 265, migración final 1319: pasa la revisión de Acceso (2026-12-26-44). Va antes del 251 y del 257 | Pruebas automáticas |
+| 2026-12-26-43 · Que las piezas de guardado reconozcan a todos los tipos de cuenta que guardan, empezando por el moderador de la colegiada. Necesario antes de encender Quirófano | Base | 26-dic-2026 | Construido, PR 265, migración final 1335: pasa la revisión de Acceso (2026-12-26-44). Va después del 244 y antes del 257 | Pruebas automáticas |
 | 2026-12-26-31 · «Dejar…» en la tarjeta de choque quita lo que no se guardó | Base | 26-dic-2026 | Terminado, revisado por Material (45) y unido (PR 258). Cada módulo lo conecta en sus tarjetas y lo prueba | — |
 | 2026-12-26-17 · Plan de la fase 2 (candados entre hospitales y hora propia), sin construir | Base | 26-dic-2026 | Entregado, PR 250: 11 PR (Base 3, Piso 3, Acceso 2, Quirófano 2, Material 1). Se une con las dos respuestas de Ángel | Ángel |
 | 2026-12-26-27 · Los dos primeros PR de la fase 2, a la vez que la fase 1. Provisionales 1480 a 1499. Antes, partir `base-de-datos-horas` en tres máquinas | Base | 26-dic-2026 | Construidos: PR 259 (zona) y 260 (candados). Los revisa Rendimiento (2026-12-26-46). El 267 (`bd:todo`) pasa. El 260 regresa a Base: su prueba debe cubrir más, y una parte sale a un PR chico que entra antes. El 259, en revisión. Se unen después de lo de Acceso y Piso; el 260 al final | Rendimiento y Base |
@@ -119,11 +119,12 @@ La última en `develop` es la 1318.
 
 | Del | Al | Sesión | Pedido |
 |---|---|---|---|
-| 1319 | 1319 | Base | PR 265 |
 | 1320 | 1333 | Acceso | PR 251 |
 | 1334 | 1334 | Quirófano | PR 244 |
-| 1335 | 1337 | Acceso | PR 262 |
-| 1338 | 1339 | Piso | Alergias (18) y completar con la A (19) |
-| 1340 | 1344 | Material | Primer PR de la fase 1 (21); dirá cuántos usa |
+| 1335 | 1335 | Base | PR 265 |
+| 1336 | 1338 | Acceso | PR 262 |
+| 1339 | 1339 | Piso | Alergias (18) |
+| 1340 | 1343 | Material | PR 266, fase 1 (21) |
+| 1344 | 1344 | Piso | Completar con la A (19) |
 
-El 1316 no se usa. Del 1345 en adelante está libre: el número se da al ir a unir, en el orden en que cada PR quede listo.
+El 1316 y el 1319 no se usan. Del 1345 en adelante está libre: el número se da al ir a unir, en el orden en que cada PR quede listo.
