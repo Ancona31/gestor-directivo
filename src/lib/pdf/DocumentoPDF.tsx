@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Document, Image, Page, StyleSheet, Text, View } from "@react-pdf/renderer";
-import { fechaHoraMerida } from "@/lib/dominio/fechas";
+import { fechaHoraEn, fechaHoraMerida } from "@/lib/dominio/fechas";
 import { MARCA } from "@/lib/marca";
 import { aclarar, colorSeguro, MEMBRETE_DE_FABRICA, textoSobre, type Membrete } from "./membrete";
 import { TINTA, TONO } from "./paleta";
@@ -21,6 +21,8 @@ export interface DocumentoPDFProps {
   leyenda?: string | null;
   /** Instante de generación (por omisión, ahora). Se muestra en hora de Mérida. */
   generadoEn?: Date;
+  /** Zona horaria de la unidad para la hora de generación. Sin ella, la de Mérida. */
+  zona?: string;
   tamano?: TamanoHoja;
   orientacion?: Orientacion;
   /** Margen de página en puntos (72 pt = 1 in). Por omisión, 36. */
@@ -138,6 +140,7 @@ export function DocumentoPDF({
   membrete = MEMBRETE_DE_FABRICA,
   leyenda,
   generadoEn = new Date(),
+  zona,
   tamano = "carta",
   orientacion = "vertical",
   margen = 36,
@@ -160,7 +163,8 @@ export function DocumentoPDF({
   // Leyenda invertida en monocromo: blanco sobre negro, inconfundible en fotocopia.
   const leyendaMono = monocromo ? { color: "#FFFFFF", backgroundColor: "#000000" } : {};
   const pieMono = monocromo ? { color: "#000000", borderTopColor: "#000000" } : {};
-  const generado = `Generado el ${fechaHoraMerida(generadoEn)} (hora de Mérida)`;
+  const generadoA = zona ? fechaHoraEn(generadoEn, zona) : fechaHoraMerida(generadoEn);
+  const generado = `Generado el ${generadoA} (hora de Mérida)`;
 
   return (
     <Document

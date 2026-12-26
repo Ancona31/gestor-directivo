@@ -7,10 +7,12 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   buscarCache,
   contarZona,
+  contarZonaFija,
   MIGRACIONES_ANTERIORES_A_LA_REGLA,
   numeroDeMigracion,
   revisarRaiz,
   ULTIMA_MIGRACION,
+  ZONA_FIJA_PERMITIDA,
   ZONA_PERMITIDA_SRC,
 } from "../verificar-aislamiento.mjs";
 
@@ -36,6 +38,7 @@ function repo(archivos) {
 
 const opciones = {
   permitidos: { "src/lib/fechas.ts": 2 },
+  zonaFija: {},
   ultimaMigracion: 10,
   anteriores: new Set(["0012_de_otra_rama.sql"]),
 };
@@ -74,6 +77,15 @@ describe("contarZona y numeroDeMigracion", () => {
   it("lee el número de la migración", () => {
     expect(numeroDeMigracion("0169_algo.sql")).toBe(169);
     expect(numeroDeMigracion(".gitkeep")).toBeNull();
+  });
+});
+
+describe("contarZonaFija", () => {
+  it("cuenta los de zona fija, no los que piden la zona ni el dato fechaBitacora", () => {
+    expect(contarZonaFija("import { paredMerida, ZONA_HORARIA } from './fechas';")).toBe(2);
+    expect(contarZonaFija("fechaBitacora(ahora); censo.fechaBitacora; f(fechaBitacora);")).toBe(1);
+    expect(contarZonaFija("fechaEn(ahora, zona); paredEnZona(ahora, zona);")).toBe(0);
+    expect(contarZonaFija(" * usa fechaMerida(x)\n// hoyMerida()")).toBe(0);
   });
 });
 
@@ -135,6 +147,22 @@ describe("revisarRaiz", () => {
     expect(r.avisos).toHaveLength(2);
   });
 
+  it("ayudantes de zona fija: rojo uno nuevo o de más; avisa si bajan; las pruebas no cuentan", () => {
+    const uso = "const hoy = fechaMerida(new Date());";
+    const raiz = repo({
+      "src/viejo.ts": uso,
+      "src/mas.ts": `${uso}\n${uso}`,
+      "src/nuevo.tsx": uso,
+      "src/menos.ts": "// antes: fechaMerida(x)",
+      "src/algo.test.ts": uso,
+    });
+    const zonaFija = { "src/viejo.ts": 1, "src/mas.ts": 1, "src/menos.ts": 1 };
+    const r = revisarRaiz(raiz, { ...opciones, permitidos: {}, zonaFija });
+    expect(r.hallazgos.map((h) => h.archivo).sort()).toEqual(["src/mas.ts", "src/nuevo.tsx"]);
+    expect(r.avisos).toHaveLength(1);
+    expect(r.avisos[0]).toMatch(/^src\/menos\.ts: .* bajó a 0 \(lista: 1\)/);
+  });
+
   it("el guion sale con 0 y 1", () => {
     const limpio = repo({ "src/a.ts": "export const a = 1;" });
     const sucio = repo({ "src/a.ts": "revalidateTag('x');" });
@@ -152,6 +180,8 @@ describe("revisarRaiz", () => {
     // 16 desde r1 (la página de protocolo ya no escribe la zona a mano); 17 desde v1 (EmbudoProgramar).
     expect(Object.values(ZONA_PERMITIDA_SRC).reduce((a, b) => a + b, 0)).toBe(16);
     expect(ULTIMA_MIGRACION).toBe(168);
+    // 212 al congelar (2026-12-26): solo baja.
+    expect(Object.values(ZONA_FIJA_PERMITIDA).reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(212);
     expect([...MIGRACIONES_ANTERIORES_A_LA_REGLA].every((m) => /^017[1-9]_/.test(m))).toBe(true);
   });
 });

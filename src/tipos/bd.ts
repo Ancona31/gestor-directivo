@@ -835,9 +835,19 @@ export type Database = {
 "contenido_formato_valido":
 { Args: { "p": Json,"p_formato": string }; Returns: boolean
                            },
+"sesion_con_zona":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "sesion": Database["public"]['Tables']["sesiones_dispositivo"]['Row'],"zona_horaria": string
+            }[]
+                           },
+"jefe_con_zona":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "jefe": Database["public"]['Tables']["personal"]['Row'],"zona_horaria": string
+            }[]
+                           },
 "contexto_acceso":
 { Args: Record<PropertyKey, never>; Returns: {
-              "empresa": string,"es_moderador": boolean,"grupo": string,"nombre": string,"personal_id": string,"referencia": string,"servicio_anfitrion_id": string,"servicio_id": string,"servicio_origen_nombre": string,"unidad_id": string,"via": string
+              "empresa": string,"es_moderador": boolean,"grupo": string,"nombre": string,"personal_id": string,"referencia": string,"servicio_anfitrion_id": string,"servicio_id": string,"servicio_origen_nombre": string,"unidad_id": string,"via": string,"zona_horaria": string
             }[]
                            },
 "continuar_rotacion":
@@ -1902,12 +1912,12 @@ export type Database = {
                            },
 "fn_estado_cuenta":
 { Args: Record<PropertyKey, never>; Returns: {
-              "grupo": string,"nombre": string,"personal_id": string,"requiere_segundo_factor": boolean,"suplencia_vigente": boolean,"tiene_passkey": boolean,"titular": boolean,"verificada": boolean
+              "grupo": string,"nombre": string,"personal_id": string,"requiere_segundo_factor": boolean,"suplencia_vigente": boolean,"tiene_passkey": boolean,"titular": boolean,"verificada": boolean,"zona_horaria": string
             }[]
                            },
 "fn_estado_sesion":
 { Args: { "p_marcar"?: boolean }; Returns: {
-              "ambito": string,"bloqueo_min": number,"compartida": boolean,"estado": string,"nombre_fijo": boolean,"personal_id": string,"personal_nombre": string,"por_persona": boolean,"recordado": boolean,"tiene_passkey": boolean,"tiene_pin": boolean,"tiene_pin_6": boolean
+              "ambito": string,"bloqueo_min": number,"compartida": boolean,"estado": string,"nombre_fijo": boolean,"personal_id": string,"personal_nombre": string,"por_persona": boolean,"recordado": boolean,"tiene_passkey": boolean,"tiene_pin": boolean,"tiene_pin_6": boolean,"zona_horaria": string
             }[]
                            },
 "fn_estrenar_colegiada":
