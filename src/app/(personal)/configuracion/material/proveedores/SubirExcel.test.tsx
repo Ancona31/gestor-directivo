@@ -161,6 +161,7 @@ describe("cotejo", () => {
         actualizando={false}
         alElegirCaja={nada}
         alDecidir={nada}
+        alDejarFuera={nada}
         buscarClave={async () => ({ ok: false as const, error: "no" })}
         aviso={null}
         pie={null}
@@ -200,6 +201,31 @@ describe("cotejo", () => {
     expect(html).toContain("Dejar fuera");
     expect(html).not.toContain(">Excepción<");
     expect(html).not.toContain("Homologar con el catálogo");
+  });
+
+  it("dejar fuera juntas: solo con dos o más que no están en el catálogo", () => {
+    const con = (lista: typeof elementos, caja: "noesta" | "otra") =>
+      renderToStaticMarkup(
+        <CotejoExcel
+          elementos={lista}
+          caja={caja}
+          actualizando={false}
+          alElegirCaja={nada}
+          alDecidir={nada}
+          alDejarFuera={nada}
+          buscarClave={async () => ({ ok: false as const, error: "no" })}
+          aviso={null}
+          pie={null}
+        />,
+      );
+    const dos = (tipo: string) => {
+      const e = elementos.find((x) => x.tipo === tipo)!;
+      return [e, { ...e, id: "r99", fila: 99 }];
+    };
+    expect(con(dos("noesta"), "noesta")).toContain("Dejar fuera las 2 juntas");
+    expect(con(elementos, "noesta")).not.toContain("juntas");
+    // Con otra descripción, siempre una por una.
+    expect(con(dos("otra"), "otra")).not.toContain("juntas");
   });
 
   it("precio: ya decidido, con su nota y «Cambiar»", () => {

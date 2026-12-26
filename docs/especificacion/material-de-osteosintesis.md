@@ -68,8 +68,12 @@ evidencia de que la cirugía hace falta.
 1. **Archivo.** Se lee en el navegador; no se guarda el archivo, solo sus renglones. Solo Excel
    (PDF fuera).
 2. **Columnas.** La app propone hoja, fila de encabezados y qué columna es clave, descripción,
-   grupo y precio; jefatura confirma («Así está bien»). El acomodo se recuerda por proveedor. Debe
-   aguantar: varias hojas (algunas ocultas o que no son tabla), títulos y celdas combinadas, fila de
+   grupo y precio; jefatura confirma («Así está bien»). Mientras falte la columna de la clave o la de
+   la descripción, o no salga ningún renglón, ese botón no se puede tocar y junto a él dice qué falta.
+   El acomodo se recuerda por proveedor y se reconoce por los encabezados: sirve aunque la hoja cambie
+   de nombre o la fila se mueva; si cambió un encabezado señalado, se propone de nuevo. Los encabezados
+   se buscan en las primeras 60 filas, primero en las hojas a la vista. Debe aguantar: encabezados
+   abreviados (GPO · GEN · ESP, CLAVES, DESC), varias hojas (algunas ocultas o que no son tabla), títulos y celdas combinadas, fila de
    totales, partida en una sola celda combinada, **clave partida en tres columnas** (grupo,
    genérico, específico) a veces sin ceros a la izquierda, descripciones muy largas, mínimos y
    máximos por hospital en otra hoja.
@@ -85,6 +89,9 @@ evidencia de que la cirugía hace falta.
    coincide marcado y, si aplica, «Esa descripción corresponde a la clave…». Acciones: «Homologar
    con el catálogo» · «Es otra clave» (con sugerencia) · «Excepción» (con nota; queda quién y
    cuándo) · «Dejar fuera». En precio: solo excepción o dejar fuera.
+   Las que **no están en el catálogo** se pueden dejar fuera juntas: un botón enseña cuáles son (y a
+   qué clave se parecen), se confirma y queda «Deshacer» a la vista hasta aplicar. Lo demás se decide
+   siempre una por una; nada se homologa en bloque.
 4. **Aplicar**, todo o nada, solo cuando no queda ninguna por decidir. Muestra el resumen, los
    **pedidos abiertos que cambian de proveedor** y qué sistemas quedaron completos o con piezas no
    contratadas. Se puede deshacer. Las decisiones quedan en «Discrepancias resueltas» del contrato,

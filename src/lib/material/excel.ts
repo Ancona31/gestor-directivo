@@ -5,8 +5,8 @@
  * renglones que la jefatura confirma. Aguanta varias hojas (ocultas, de instrumental o de
  * presupuesto), títulos y celdas combinadas antes de la tabla, la partida en una sola celda
  * combinada, la clave partida en tres columnas (grupo, genérico, específico) que a veces pierde
- * los ceros de la izquierda, descripciones muy largas y la fila de totales al final. Sin red y sin
- * IA: reglas fijas sobre los encabezados.
+ * los ceros de la izquierda, encabezados abreviados (GPO · GEN · ESP, DESC CB), descripciones muy
+ * largas y la fila de totales al final. Sin red y sin IA: reglas fijas sobre los encabezados.
  */
 
 export type Celda = string | number | boolean | null;
@@ -96,11 +96,15 @@ export interface AcomodoGuardado {
   marca: string | null;
   fabricante: string | null;
   registro: string | null;
+  /** Lo que decía cada encabezado, para reconocer la tabla aunque cambie de hoja o de fila. */
+  encabezados?: string[];
 }
 
 export const RENGLONES_MAX = 1000;
 export const DESCRIPCION_MAX = 2000;
+/** Los encabezados se buscan primero en estas filas y, si ahí no están, hasta la segunda. */
 const FILAS_A_REVISAR = 40;
+export const FILAS_DE_ENCABEZADO = 60;
 const GRUPO_MAX = 120;
 const SIN_GRUPO = "Grupo único";
 
@@ -186,23 +190,69 @@ const anchoDe = (filas: Celda[][]) => filas.reduce((n, f) => Math.max(n, f.lengt
 
 // ── Encabezados ──────────────────────────────────────────────────────────────────────────────────
 const tiene = (h: string, ...p: string[]) => p.some((x) => h.includes(x));
-const esSubencabezado = (f: Celda[] | undefined) =>
-  !!f &&
-  f.some((v) => {
-    const h = normalizarEncabezado(textoCelda(v));
-    return h.includes("generico") || h.includes("especifico");
-  });
+/** Las partes de la clave, abreviadas: solo si eso es todo el encabezado («GEN», «CLAVE GEN»). */
+const esGen = (h: string) => /^((clave|cve)s? )?gen$/.test(h);
+const esEsp = (h: string) => /^((clave|cve)s? )?esp$/.test(h);
+const esSubencabezado = (f: Celda[] | undefined) => {
+  if (!f) return false;
+  const h = f.map((v) => normalizarEncabezado(textoCelda(v)));
+  return (
+    h.some((t) => t.includes("generico") || t.includes("especifico")) ||
+    (h.some(esGen) && h.some(esEsp))
+  );
+};
 
-/** Texto de encabezado por columna: la fila y, si la de abajo es «grupo · genérico · específico», también esa. */
-export function encabezadosDe(filas: Celda[][], fila: number): { textos: string[]; datos: number } {
-  const ancho = anchoDe(filas);
-  const conSub = !esSubencabezado(filas[fila]) && esSubencabezado(filas[fila + 1]);
+/** Los textos de cada columna: los de la fila y, si se pide, también los de la de abajo. */
+function textosDe(filas: Celda[][], fila: number, ancho: number, conSub: boolean): string[] {
   const textos: string[] = [];
   for (let c = 0; c < ancho; c++) {
     const a = textoCelda(filas[fila]?.[c]);
     const b = conSub ? textoCelda(filas[fila + 1]?.[c]) : "";
     textos.push(a && b && a !== b ? `${a} ${b}` : a || b);
   }
+  return textos;
+}
+const llevaSub = (filas: Celda[][], fila: number) =>
+  !esSubencabezado(filas[fila]) && esSubencabezado(filas[fila + 1]);
+
+/** Cuántas columnas se reconocen, de todas las que se buscan. */
+const reconocidas = (textos: readonly string[]) =>
+  Object.values(reconocerColumnas(textos)).filter((x) => x !== null).length;
+
+/**
+ * ¿Es un título de la hoja? Una fila de uno a tres textos que no nombra columnas: con uno combinado a
+ * lo ancho (y si acaso la fecha al lado), o que no le agrega nada a la fila de abajo, que ya trae los
+ * encabezados. «CLAVE» o «PRECIO» sobre sus partes sí le dicen algo: no son títulos.
+ */
+function esTitulo(filas: Celda[][], fila: number, ancho: number): boolean {
+  const veces = new Map<string, number>();
+  for (const v of filas[fila] ?? []) {
+    const t = textoCelda(v);
+    if (t) veces.set(t, (veces.get(t) ?? 0) + 1);
+  }
+  if (veces.size === 0 || veces.size > 3) return false;
+  const cortos = [...veces].filter(([, n]) => n <= 3).map(([t]) => t);
+  if (cortos.length < veces.size) return reconocidas(cortos) === 0;
+  return llevaSub(filas, fila)
+    ? reconocidas(textosDe(filas, fila, ancho, true)) <=
+        reconocidas(textosDe(filas, fila + 1, ancho, false))
+    : veces.size === 1;
+}
+
+/**
+ * Texto de encabezado por columna: la fila y, si la de abajo es «grupo · genérico · específico»,
+ * también esa (sin mezclarle el título de la hoja, si la fila elegida es un título).
+ */
+export function encabezadosDe(
+  filas: Celda[][],
+  fila: number,
+  ancho = anchoDe(filas),
+): { textos: string[]; datos: number } {
+  const conSub = llevaSub(filas, fila);
+  const textos =
+    conSub && esTitulo(filas, fila, ancho)
+      ? textosDe(filas, fila + 1, ancho, false)
+      : textosDe(filas, fila, ancho, conSub);
   return { textos, datos: fila + (conSub ? 2 : 1) };
 }
 
@@ -216,17 +266,31 @@ export function reconocerColumnas(textos: readonly string[]): Acomodo {
   };
 
   let clave: ClaveColumnas | null = null;
-  const ge = primera((t) => tiene(t, "generico"));
-  const es = primera((t) => tiene(t, "especifico"));
+  const trasGrupo = (i: number) => i > 0 && tiene(h[i - 1], "grupo", "gpo", "clave");
+  // Completos, como siempre; abreviados («GPO · GEN · ESP»), solo si las tres vienen seguidas.
+  let ge = primera((t) => tiene(t, "generico"));
+  let es = primera((t) => tiene(t, "especifico"));
+  if (ge === null || es === null || !trasGrupo(ge)) {
+    const completo = (t: string, corto: boolean, largo: string) => corto || tiene(t, largo);
+    ge = primera(
+      (t, i) =>
+        trasGrupo(i) &&
+        completo(t, esGen(t), "generico") &&
+        completo(h[i + 1] ?? "", esEsp(h[i + 1] ?? ""), "especifico"),
+    );
+    es = ge === null ? null : ge + 1;
+  }
   if (ge !== null && es !== null) {
-    const gr = ge > 0 && tiene(h[ge - 1], "grupo", "gpo", "clave") ? ge - 1 : null;
-    if (gr !== null) {
-      clave = { tipo: "tres", cols: [gr, ge, es] };
-      usadas.add(gr).add(ge).add(es);
-    }
+    clave = { tipo: "tres", cols: [ge - 1, ge, es] };
+    usadas
+      .add(ge - 1)
+      .add(ge)
+      .add(es);
   }
   if (!clave) {
-    const k = primera((t) => /\bclave\b/.test(t) || /\bcve\b/.test(t));
+    const k =
+      primera((t) => /\bclave\b/.test(t) || /\bcve\b/.test(t)) ??
+      primera((t) => /\bclaves\b/.test(t));
     if (k !== null) {
       clave = { tipo: "una", col: k };
       usadas.add(k);
@@ -238,11 +302,16 @@ export function reconocerColumnas(textos: readonly string[]): Acomodo {
   };
   const descripcion = tomar(
     primera((t) => tiene(t, "descripcion") && !tiene(t, "sistema", "grupo")) ??
+      // «DESC», «DESC CB»; «% DESC» es un descuento.
+      primera(
+        (t, i) =>
+          /^desc\b/.test(t) && !tiene(t, "sistema", "grupo", "gpo") && !textos[i].includes("%"),
+      ) ??
       primera((t) => tiene(t, "descripcion")),
   );
   const grupo = tomar(
     primera((t) => tiene(t, "sistema")) ??
-      primera((t) => /\bgrupo\b/.test(t)) ??
+      primera((t) => /\b(grupo|gpo)\b/.test(t)) ??
       primera((t) => tiene(t, "subpartida", "lote", "paquete", "familia")),
   );
   const region = tomar(primera((t) => tiene(t, "region", "anatomic")));
@@ -348,27 +417,40 @@ function clavesEnDatos(filas: Celda[][], datos: number, a: Acomodo): number {
   return n;
 }
 
-/** Hoja, fila de encabezados y acomodo más probables. null si ninguna hoja parece la tabla. */
+/**
+ * Hoja, fila de encabezados y acomodo más probables. null si ninguna hoja parece la tabla. Primero
+ * las hojas a la vista; una oculta, solo si en ellas no hay tabla.
+ */
 export function proponerLectura(libro: LibroLeido): Lectura | null {
-  let mejor: { l: Lectura; p: number; k: number } | null = null;
-  const orden = libro.hojas
-    .map((h, i) => ({ h, i }))
-    .sort((a, b) => Number(a.h.oculta) - Number(b.h.oculta));
-  for (const { h, i } of orden) {
-    if (mejor && h.oculta && mejor.p >= 5) break;
-    const filas = rellenarCombinadas(h);
-    for (let r = 0; r < Math.min(filas.length, FILAS_A_REVISAR); r++) {
-      if (vacia(filas[r])) continue;
-      const { textos, datos } = encabezadosDe(filas, r);
-      const acomodo = reconocerColumnas(textos);
-      const p = puntaje(acomodo);
-      if (p < 5 || !acomodo.clave) continue;
-      const k = clavesEnDatos(filas, datos, acomodo);
-      if (!mejor || p * 100 + k > mejor.p * 100 + mejor.k)
-        mejor = { l: { hoja: i, encabezado: r, datos, acomodo }, p, k };
+  const llenas = new Map<HojaLeida, { filas: Celda[][]; ancho: number }>();
+  const llena = (h: HojaLeida) => {
+    let x = llenas.get(h);
+    if (!x) {
+      const filas = rellenarCombinadas(h);
+      llenas.set(h, (x = { filas, ancho: anchoDe(filas) }));
     }
-  }
-  return mejor?.l ?? null;
+    return x;
+  };
+  const buscar = (ocultas: boolean, desde: number, hasta: number): Lectura | null => {
+    let mejor: { l: Lectura; p: number } | null = null;
+    libro.hojas.forEach((h, i) => {
+      if (h.oculta !== ocultas) return;
+      const { filas, ancho } = llena(h);
+      for (let r = desde; r < Math.min(filas.length, hasta); r++) {
+        if (vacia(filas[r]) || esTitulo(filas, r, ancho)) continue;
+        const { textos, datos } = encabezadosDe(filas, r, ancho);
+        const acomodo = reconocerColumnas(textos);
+        const seguro = puntaje(acomodo);
+        if (seguro < 5 || !acomodo.clave) continue;
+        const p = seguro * 100 + clavesEnDatos(filas, datos, acomodo);
+        if (!mejor || p > mejor.p) mejor = { l: { hoja: i, encabezado: r, datos, acomodo }, p };
+      }
+    });
+    return (mejor as { l: Lectura } | null)?.l ?? null;
+  };
+  const en = (ocultas: boolean) =>
+    buscar(ocultas, 0, FILAS_A_REVISAR) ?? buscar(ocultas, FILAS_A_REVISAR, FILAS_DE_ENCABEZADO);
+  return en(false) ?? en(true);
 }
 
 /** Lectura con la hoja y fila dadas (la jefatura las cambió): reconoce las columnas de nuevo. */
@@ -388,7 +470,7 @@ export function columnasDe(libro: LibroLeido, l: Lectura): { indice: number; tex
 
 /** Lo que falta para poder cotejar (clave y descripción); null si se puede. */
 export function faltaParaLeer(a: Acomodo): string | null {
-  if (!a.clave) return "la clave";
+  if (!a.clave) return a.descripcion === null ? "la clave y la de la descripción" : "la clave";
   if (a.descripcion === null) return "la descripción";
   return null;
 }
@@ -458,12 +540,25 @@ export function leerRenglones(libro: LibroLeido, l: Lectura): ResultadoLectura {
 }
 
 // ── Recordar el acomodo por proveedor ────────────────────────────────────────────────────────────
+const ENCABEZADO_MAX = 36;
+const COLUMNAS_MAX = 80;
+/** Para comparar encabezados de un contrato a otro: sin acentos, signos ni el año. */
+const encabezadosParaComparar = (textos: readonly string[]) =>
+  textos.slice(0, COLUMNAS_MAX).map((t) =>
+    normalizarEncabezado(t)
+      .replace(/\b20\d\d\b/g, "")
+      .replace(/ +/g, " ")
+      .trim()
+      .slice(0, ENCABEZADO_MAX)
+      .trim(),
+  );
 const letraONulo = (i: number | null) => (i === null ? null : letraDeColumna(i));
 
 export function acomodoParaGuardar(libro: LibroLeido, l: Lectura): AcomodoGuardado {
   const a = l.acomodo;
+  const hoja = libro.hojas[l.hoja];
   return {
-    hoja: libro.hojas[l.hoja]?.nombre ?? "",
+    hoja: hoja?.nombre ?? "",
     fila: l.encabezado + 1,
     clave: a.clave
       ? a.clave.tipo === "una"
@@ -478,6 +573,9 @@ export function acomodoParaGuardar(libro: LibroLeido, l: Lectura): AcomodoGuarda
     marca: letraONulo(a.marca),
     fabricante: letraONulo(a.fabricante),
     registro: letraONulo(a.registro),
+    encabezados: hoja
+      ? encabezadosParaComparar(encabezadosDe(rellenarCombinadas(hoja), l.encabezado).textos)
+      : [],
   };
 }
 
@@ -492,6 +590,13 @@ export function acomodoGuardadoDe(v: unknown): AcomodoGuardado | null {
     Array.isArray(o.clave) && (o.clave.length === 1 || o.clave.length === 3)
       ? o.clave.map(letra)
       : null;
+  // Lo guardado antes de recordar los encabezados no los trae.
+  const encabezados =
+    Array.isArray(o.encabezados) &&
+    o.encabezados.length <= COLUMNAS_MAX &&
+    o.encabezados.every((x) => typeof x === "string" && x.length <= ENCABEZADO_MAX)
+      ? (o.encabezados as string[])
+      : null;
   return {
     hoja: o.hoja,
     fila: o.fila,
@@ -504,30 +609,26 @@ export function acomodoGuardadoDe(v: unknown): AcomodoGuardado | null {
     marca: letra(o.marca),
     fabricante: letra(o.fabricante),
     registro: letra(o.registro),
+    ...(encabezados ? { encabezados } : {}),
   };
 }
 
 /**
- * El acomodo que se usó la vez pasada con esta empresa, si este libro tiene esa hoja y en esa fila
- * hay encabezados en las columnas de la clave y la descripción. Si no, null (se propone de nuevo).
+ * El acomodo que se usó la vez pasada con esta empresa, en la tabla de este libro que trae los mismos
+ * encabezados en las columnas que se señalaron, aunque la hoja se llame distinto o la fila se haya
+ * movido. Si no está, vale el mismo lugar (hoja y fila, con algo escrito en la clave y la descripción)
+ * solo cuando no se guardaron los encabezados o el libro no se reconoce solo. Si no, null.
  */
 export function lecturaGuardada(libro: LibroLeido, g: AcomodoGuardado): Lectura | null {
-  const hoja = libro.hojas.findIndex((h) => h.nombre === g.hoja);
-  if (hoja < 0 || !g.clave || !g.descripcion) return null;
-  const encabezado = g.fila - 1;
-  const filas = rellenarCombinadas(libro.hojas[hoja]);
-  if (encabezado < 0 || encabezado >= filas.length) return null;
-  const { textos, datos } = encabezadosDe(filas, encabezado);
+  if (!g.clave || !g.descripcion) return null;
   const col = (x: string | null) => (x === null ? null : columnaDeLetra(x));
   const cols = g.clave.map((x) => columnaDeLetra(x) as number);
-  const descripcion = col(g.descripcion);
-  if (descripcion === null || !textos[descripcion] || cols.some((c) => !textos[c])) return null;
   const acomodo: Acomodo = {
     clave:
       cols.length === 1
         ? { tipo: "una", col: cols[0] }
         : { tipo: "tres", cols: [cols[0], cols[1], cols[2]] },
-    descripcion,
+    descripcion: col(g.descripcion),
     grupo: col(g.grupo),
     region: col(g.region),
     precio: col(g.precio),
@@ -536,7 +637,43 @@ export function lecturaGuardada(libro: LibroLeido, g: AcomodoGuardado): Lectura 
     fabricante: col(g.fabricante),
     registro: col(g.registro),
   };
-  return { hoja, encabezado, datos, acomodo };
+  const necesarias = [...cols, acomodo.descripcion as number];
+  const senaladas = [
+    ...cols,
+    ...CAMPOS_SIMPLES.map((c) => acomodo[c]).filter((c): c is number => c !== null),
+  ];
+  const guardados = g.encabezados;
+  let mejor: { l: Lectura; p: number } | null = null;
+  let mismoLugar: Lectura | null = null;
+  libro.hojas.forEach((h, hoja) => {
+    const filas = rellenarCombinadas(h);
+    const ancho = anchoDe(filas);
+    const propia = h.nombre === g.hoja;
+    const revisar = Array.from(
+      { length: Math.min(filas.length, FILAS_DE_ENCABEZADO) },
+      (_, r) => r,
+    );
+    if (g.fila > FILAS_DE_ENCABEZADO && g.fila <= filas.length) revisar.push(g.fila - 1);
+    for (const r of revisar) {
+      const aqui = propia && r === g.fila - 1;
+      if (!aqui && (!guardados || vacia(filas[r]) || esTitulo(filas, r, ancho))) continue;
+      const { textos, datos } = encabezadosDe(filas, r, ancho);
+      if (necesarias.some((c) => !textos[c])) continue;
+      const l: Lectura = { hoja, encabezado: r, datos, acomodo };
+      if (aqui) mismoLugar = l;
+      if (!guardados) continue;
+      const ahora = encabezadosParaComparar(textos);
+      if (senaladas.some((c) => (ahora[c] ?? "") !== (guardados[c] ?? ""))) continue;
+      // Primero donde sí hay claves; luego la misma hoja, una a la vista, la misma fila y la que más trae.
+      const claves = clavesEnDatos(filas, datos, acomodo);
+      const p =
+        (claves ? 800 : 0) + (propia ? 400 : 0) + (h.oculta ? 0 : 200) + (aqui ? 100 : 0) + claves;
+      if (!mejor || p > mejor.p) mejor = { l, p };
+    }
+  });
+  const igual = (mejor as { l: Lectura } | null)?.l;
+  if (igual) return igual;
+  return !guardados || !proponerLectura(libro) ? mismoLugar : null;
 }
 
 /** Los renglones como los recibe la base (app.cotejo_excel_material). */

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import {
   Aviso,
   Boton,
@@ -28,7 +28,9 @@ import {
   choqueDePrecios,
   corta,
   decisionesParaEnviar,
+  dejarFueraJuntas,
   pendientes,
+  regresarJuntas,
   type Decision,
   type ElementoCotejo,
   type PreciosVistos,
@@ -41,6 +43,7 @@ import {
   columnasDe,
   ETIQUETA_CAMPO,
   faltaParaLeer,
+  FILAS_DE_ENCABEZADO,
   lecturaEn,
   lecturaGuardada,
   leerRenglones,
@@ -98,6 +101,8 @@ const ACCIONES: AccionesExcel = {
 
 /** Lo que cabe en una acción del servidor (1 MB), con holgura. */
 const ENVIO_MAX_BYTES = 900_000;
+/** Cuánto se espera lo recordado con mala señal antes de proponer sin eso. */
+const RECUERDO_MAX_MS = 5000;
 const SIN_CONEXION = () => ({
   ok: false as const,
   error: "No hubo conexión. Vuelve a intentarlo.",
@@ -141,11 +146,14 @@ export function SubirExcel({
   const [archivo, setArchivo] = useState<{ nombre: string; libro: LibroLeido } | null>(null);
   const [leyendo, setLeyendo] = useState(false);
   const [errorArchivo, setErrorArchivo] = useState<string | null>(null);
-  const [guardado, setGuardado] = useState<AcomodoGuardado | null>(null);
+  /** Lo que se señaló la vez pasada: al elegir el archivo se espera, para no proponer sin eso. */
+  const recuerdo = useRef<Promise<AcomodoGuardado | null>>(Promise.resolve(null));
   const [lectura, setLectura] = useState<Lectura | null>(null);
   const [cambiar, setCambiar] = useState(false);
   const [elementos, setElementos] = useState<ElementoCotejo[] | null>(null);
   const [decisiones, setDecisiones] = useState<Record<string, Decision>>({});
+  /** Las que se dejaron fuera juntas: «Deshacer» las regresa. */
+  const [juntas, setJuntas] = useState<string[]>([]);
   const [caja, setCaja] = useState<TipoCotejo>("cuadra");
   const [error, setError] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
@@ -160,6 +168,7 @@ export function SubirExcel({
   const [ocupado, iniciar] = useTransition();
   const [actualizando, iniciarActualizar] = useTransition();
   const turno = useRef(0);
+  const idImpide = useId();
   // Los precios al cotejar: aunque cada decisión vuelva a cotejar, estos no cambian hasta que se avise.
   const [precios, setPrecios] = useState<Visto<PreciosVistos>>(() => congelar({}));
   const [choco, setChoco] = useState<{
@@ -170,16 +179,10 @@ export function SubirExcel({
   } | null>(null);
 
   useEffect(() => {
-    let vigente = true;
-    void acciones
+    recuerdo.current = acciones
       .leerAcomodo(empresaId)
       .catch(siFallaLaAccion(() => ({ ok: true as const, valor: null })))
-      .then((r) => {
-        if (vigente && r.ok) setGuardado(r.valor);
-      });
-    return () => {
-      vigente = false;
-    };
+      .then((r) => (r.ok ? r.valor : null));
   }, [empresaId, acciones]);
 
   const leido = useMemo(
@@ -188,11 +191,21 @@ export function SubirExcel({
   );
   const envio = useMemo(() => (leido ? renglonesParaEnviar(leido.renglones) : []), [leido]);
 
+  function olvidarCotejo() {
+    setElementos(null);
+    setDecisiones({});
+    setJuntas([]);
+  }
+
   async function elegir(f: File) {
     setErrorArchivo(null);
     setLeyendo(true);
     try {
       const libro = await leerArchivoExcel(f);
+      const guardado = await Promise.race([
+        recuerdo.current,
+        new Promise<null>((seguir) => setTimeout(() => seguir(null), RECUERDO_MAX_MS)),
+      ]);
       const l =
         (guardado ? lecturaGuardada(libro, guardado) : null) ??
         proponerLectura(libro) ??
@@ -207,8 +220,7 @@ export function SubirExcel({
       setArchivo({ nombre: f.name, libro });
       setLectura(l);
       setCambiar(faltaParaLeer(l.acomodo) !== null);
-      setElementos(null);
-      setDecisiones({});
+      olvidarCotejo();
     } catch (e) {
       setArchivo(null);
       setErrorArchivo(e instanceof Error ? e.message : "No se pudo leer ese Excel.");
@@ -241,13 +253,7 @@ export function SubirExcel({
   }
 
   function confirmarColumnas() {
-    if (!leido || !lectura) return;
-    const falta = faltaParaLeer(lectura.acomodo);
-    if (falta) return setError(`Señala la columna de ${falta}.`);
-    if (leido.renglones.length === 0)
-      return setError(
-        "Con esas columnas no sale ningún renglón con clave. Revisa la hoja y la fila.",
-      );
+    if (!leido || !lectura || impide) return;
     if (leido.renglones.length > RENGLONES_MAX)
       return setError(`El Excel trae más de ${RENGLONES_MAX} renglones; súbelo por partes.`);
     if (new Blob([JSON.stringify(envio)]).size > ENVIO_MAX_BYTES)
@@ -266,21 +272,40 @@ export function SubirExcel({
     const sig = { ...decisiones };
     if (d) sig[id] = d;
     else delete sig[id];
-    setDecisiones(sig);
     setAviso(null);
-    // Se ve al instante; la base vuelve a cotejar (puede aparecer una clave repetida o con dueño).
+    setJuntas((ids) => ids.filter((x) => x !== id));
+    ponerDecisiones(sig, [id], d !== null);
+  }
+
+  /** Se ve al instante; la base vuelve a cotejar (puede aparecer una clave repetida o con dueño). */
+  function ponerDecisiones(sig: Record<string, Decision>, ids: string[], seguir: boolean) {
+    setDecisiones(sig);
     setElementos((l) =>
-      (l ?? []).map((e) =>
-        e.id === id
-          ? { ...e, decision: d, pendiente: d === null, fuera: d?.decision === "fuera" }
-          : e,
-      ),
+      (l ?? []).map((e) => {
+        if (!ids.includes(e.id)) return e;
+        const d = sig[e.id] ?? null;
+        return { ...e, decision: d, pendiente: d === null, fuera: d?.decision === "fuera" };
+      }),
     );
     iniciarActualizar(async () => {
       await cotejar(decisionesParaEnviar(sig, elementos ?? []), (l) =>
-        setCaja((c) => (d ? cajaSiguiente(l, c) : c)),
+        setCaja((c) => (seguir ? cajaSiguiente(l, c) : c)),
       );
     });
+  }
+
+  function dejarFuera(ids: string[]) {
+    setAviso(null);
+    setJuntas((x) => [...new Set([...x, ...ids])]);
+    ponerDecisiones(dejarFueraJuntas(decisiones, ids), ids, true);
+    window.scrollTo({ top: 0 });
+  }
+
+  function regresar() {
+    setAviso(`${plural(juntas.length, "clave volvió", "claves volvieron")} a quedar por decidir.`);
+    ponerDecisiones(regresarJuntas(decisiones, juntas), juntas, false);
+    setJuntas([]);
+    setCaja("noesta");
   }
 
   /** Primero se ven los pedidos abiertos que cambian de proveedor (1286); si no hay, se aplica. */
@@ -361,6 +386,13 @@ export function SubirExcel({
   ];
   const indice = paso === "listo" ? 3 : pasos.findIndex((p) => p.id === paso);
   const faltan = elementos ? pendientes(elementos) : 0;
+  const falta = lectura ? faltaParaLeer(lectura.acomodo) : null;
+  /** Por qué todavía no se puede tocar «Así está bien»; se quita solo al corregirlo. */
+  const impide = falta
+    ? `Falta señalar la columna de ${falta}`
+    : leido?.renglones.length === 0
+      ? "Con esas columnas no sale ningún renglón con clave"
+      : null;
 
   return (
     <div
@@ -425,8 +457,7 @@ export function SubirExcel({
           alQuitar={() => {
             setArchivo(null);
             setLectura(null);
-            setElementos(null);
-            setDecisiones({});
+            olvidarCotejo();
           }}
           pie={
             <Barra>
@@ -452,8 +483,8 @@ export function SubirExcel({
           cambiar={cambiar}
           alCambiarLectura={(l) => {
             setLectura(l);
-            setElementos(null);
-            setDecisiones({});
+            setError(null);
+            olvidarCotejo();
           }}
           pie={
             <>
@@ -462,7 +493,19 @@ export function SubirExcel({
                   {error}
                 </Aviso>
               ) : null}
-              <Barra>
+              <Barra
+                texto={
+                  impide ? (
+                    <span
+                      id={idImpide}
+                      className="inline-flex items-center gap-1.5 text-naranja-texto"
+                    >
+                      <Icono nombre="atencion" tamano={15} grosor={2.4} className="shrink-0" />
+                      {impide}
+                    </span>
+                  ) : null
+                }
+              >
                 <Boton variante="gris" tamano="grande" onClick={() => irA("archivo")}>
                   Atrás
                 </Boton>
@@ -478,6 +521,8 @@ export function SubirExcel({
                   variante="primario"
                   tamano="grande"
                   onClick={confirmarColumnas}
+                  disabled={!!impide}
+                  aria-describedby={impide ? idImpide : undefined}
                   cargando={ocupado}
                   textoCargando="Comparando…"
                 >
@@ -494,10 +539,29 @@ export function SubirExcel({
           actualizando={actualizando}
           alElegirCaja={setCaja}
           alDecidir={decidir}
+          alDejarFuera={dejarFuera}
           buscarClave={acciones.fichaDeClave}
           aviso={
-            error || aviso ? (
+            error || aviso || juntas.length ? (
               <div className="flex flex-col gap-2">
+                {juntas.length ? (
+                  <Aviso
+                    tono="exito"
+                    anunciar="cortes"
+                    titulo={
+                      juntas.length === 1
+                        ? "1 clave se queda fuera"
+                        : `${juntas.length} claves se quedan fuera`
+                    }
+                    accion={
+                      <Boton variante="gris" icono="deshacer" onClick={regresar} disabled={ocupado}>
+                        Deshacer
+                      </Boton>
+                    }
+                  >
+                    No están en el catálogo y no entran al contrato.
+                  </Aviso>
+                ) : null}
                 {aviso ? (
                   <Aviso tono="exito" anunciar="cortes">
                     {aviso}
@@ -752,7 +816,8 @@ function PasoColumnas({
       <h3 className="px-1 text-titulo-3 font-bold text-texto">¿Así se lee bien?</h3>
       {falta ? (
         <Aviso tono="atencion" titulo={`No reconocí la columna de ${falta}`}>
-          Señálala abajo: el resto se lee igual.
+          {a.clave || a.descripcion !== null ? "Señálala" : "Señálalas"} abajo: el resto se lee
+          igual.
         </Aviso>
       ) : null}
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
@@ -818,10 +883,12 @@ function PasoColumnas({
               onChange={(e) =>
                 alCambiarLectura(lecturaEn(libro, lectura.hoja, Number(e.currentTarget.value)))
               }
-              opciones={libro.hojas[lectura.hoja].filas.slice(0, 60).map((f, i) => ({
-                valor: String(i),
-                etiqueta: `Fila ${i + 1}${f.some((v) => v !== null && v !== "") ? ` · ${corta(f.filter((v) => v !== null && v !== "").join(" · "), 40)}` : ""}`,
-              }))}
+              opciones={libro.hojas[lectura.hoja].filas
+                .slice(0, FILAS_DE_ENCABEZADO)
+                .map((f, i) => ({
+                  valor: String(i),
+                  etiqueta: `Fila ${i + 1}${f.some((v) => v !== null && v !== "") ? ` · ${corta(f.filter((v) => v !== null && v !== "").join(" · "), 40)}` : ""}`,
+                }))}
             />
           </div>
           <div className="flex flex-col gap-2">

@@ -212,7 +212,8 @@ describe("columnas", () => {
     expect(a.clave).toEqual({ tipo: "una", col: 1 });
     expect(a.grupo).toBe(2);
     expect(faltaParaLeer(a)).toBe("la descripción");
-    expect(faltaParaLeer({ ...a, clave: null })).toBe("la clave");
+    expect(faltaParaLeer({ ...a, clave: null })).toBe("la clave y la de la descripción");
+    expect(faltaParaLeer({ ...a, clave: null, descripcion: 2 })).toBe("la clave");
   });
 });
 
@@ -364,5 +365,230 @@ describe("lo que viaja a la base", () => {
       fabricante: null,
       registro_sanitario: null,
     });
+  });
+});
+
+/**
+ * Un libro con encabezados abreviados y títulos combinados a lo ancho encima; las claves, a veces como número. Todo
+ * inventado.
+ */
+const ABREVIADOS = [
+  "Partida",
+  "Renglón",
+  "REGION ANATOMICA",
+  "SISTEMA",
+  "GPO",
+  "GEN ",
+  "ESP",
+  "DESC CB",
+  "UNI",
+  "CANT",
+  "PRECIO UNITARIO",
+  "MONTO",
+  "MONTO CON IVA",
+];
+function abreviado(titulos: Celda[][], nombre = "Tabla", encabezados = ABREVIADOS): HojaLeida {
+  const dato = (n: number, sistema: string, ge: Celda, es: Celda): Celda[] => [
+    n === 1 ? "UNICA" : null,
+    n,
+    "REGIÓN DE PRUEBA",
+    sistema,
+    "060",
+    ge,
+    es,
+    `PIEZA DE PRUEBA ${n}`,
+    "PZA",
+    1,
+    100 + n,
+    100 + n,
+    120 + n,
+  ];
+  const filas = [
+    ...titulos,
+    encabezados,
+    dato(1, "PLACAS DE PRUEBA", "725", "1642"),
+    dato(2, "PLACAS DE PRUEBA", 46, 315),
+    dato(3, "CLAVOS DE PRUEBA", 46, "0315"),
+    [null, null, null, null, null, null, null, null, null, 3, null, 306, 366],
+  ];
+  return {
+    nombre,
+    oculta: false,
+    filas,
+    combinadas: titulos
+      .map((f, r) => ({ r0: r, c0: 0, r1: r, c1: 8, ancho: f.length === 1 }))
+      .filter((m) => m.ancho)
+      .map(({ r0, c0, r1, c1 }) => ({ r0, c0, r1, c1 })),
+  };
+}
+const TITULO: Celda[] = ["ANEXO DE SISTEMAS CON SU CLAVE, DESCRIPCIÓN Y PRECIO"];
+const deHojas = (...hojas: HojaLeida[]): LibroLeido => ({ hojas });
+const resumenDe = (l: ReturnType<typeof proponerLectura>) =>
+  l && { hoja: l.hoja, encabezado: l.encabezado, datos: l.datos, clave: l.acomodo.clave };
+
+describe("encabezados abreviados y títulos encima", () => {
+  it("GPO · GEN · ESP y DESC CB se reconocen; la clave repone sus ceros", () => {
+    const lb = deHojas(abreviado([["DEPENDENCIA DE PRUEBA"], [], TITULO]));
+    const l = proponerLectura(lb)!;
+    expect(resumenDe(l)).toEqual({
+      hoja: 0,
+      encabezado: 3,
+      datos: 4,
+      clave: { tipo: "tres", cols: [4, 5, 6] },
+    });
+    expect(l.acomodo).toMatchObject({ descripcion: 7, grupo: 3, region: 2, precio: 10 });
+    const r = leerRenglones(lb, l);
+    expect(r.renglones.map((x) => [x.fila, x.clave, x.grupo, x.precio])).toEqual([
+      [5, "060.725.1642", "PLACAS DE PRUEBA", 101],
+      [6, "060.046.0315", "PLACAS DE PRUEBA", 102],
+      [7, "060.046.0315", "CLAVOS DE PRUEBA", 103],
+    ]);
+    expect(r.grupos).toBe(2);
+  });
+
+  it.each<[string, Celda[]]>([
+    ["combinado a lo ancho", TITULO],
+    ["en una sola celda", ["CONTRATO DE SISTEMAS", null]],
+    [
+      "combinado y con la fecha al lado",
+      [...Array<Celda>(9).fill("SISTEMAS CONTRATADOS"), null, "Enero 2026"],
+    ],
+  ])("un título %s no se mezcla con los encabezados", (_, titulo) => {
+    const lb = deHojas(abreviado([titulo]));
+    expect(proponerLectura(lb)!.encabezado).toBe(1);
+    // Aunque la jefatura elija esa fila a mano.
+    expect(leerRenglones(lb, lecturaEn(lb, 0, 0)).grupos).toBe(2);
+    expect(lecturaEn(lb, 0, 0).datos).toBe(2);
+  });
+
+  it("encuentra los encabezados hasta la fila 60, antes que una hoja oculta", () => {
+    const titulos = Array.from({ length: 59 }, (_, i): Celda[] => [`Nota ${i}`, `Texto ${i}`]);
+    const oculta = { ...abreviado([]), nombre: "Copia", oculta: true };
+    expect(resumenDe(proponerLectura(deHojas(oculta, abreviado(titulos))))).toMatchObject({
+      hoja: 1,
+      encabezado: 59,
+    });
+    expect(proponerLectura(deHojas(abreviado([...titulos, ["Una más", "Otra"]])))).toBeNull();
+  });
+
+  it("CLAVES en una columna, DESC y GPO; «% DESC» no es la descripción", () => {
+    const a = reconocerColumnas(["GPO", "CLAVES", "% DESC", "DESC", "PRECIO UNITARIO"]);
+    expect(a).toMatchObject({
+      clave: { tipo: "una", col: 1 },
+      descripcion: 3,
+      grupo: 0,
+      precio: 4,
+    });
+  });
+
+  it("GEN y ESP sueltos no son la clave", () => {
+    expect(reconocerColumnas(["GEN", "NOMBRE", "ESP"]).clave).toBeNull();
+    expect(reconocerColumnas(["CLAVE", "GEN", "NOMBRE", "ESP"]).clave).toEqual({
+      tipo: "una",
+      col: 0,
+    });
+  });
+});
+
+describe("lo que ya se leía se sigue leyendo", () => {
+  const fila: Celda[] = ["060.725.1642", "Placa de prueba", "Sistema de prueba", 100];
+  it.each([5, 15, 30, 39])("con %i filas de título", (n) => {
+    const titulos = Array.from({ length: n }, (_, i): Celda[] => [`Título ${i}`]);
+    const filas: Celda[][] = [
+      ...titulos,
+      ["Clave SAI", "Descripción del bien", "Grupo", "P.U. sin IVA"],
+      fila,
+    ];
+    const l = proponerLectura(deHojas({ nombre: "A", oculta: false, filas, combinadas: [] }));
+    expect(l).toMatchObject({
+      encabezado: n,
+      acomodo: { clave: { tipo: "una", col: 0 }, descripcion: 1, grupo: 2, precio: 3 },
+    });
+  });
+
+  it("«CLAVE» y «PRECIO» sobre sus partes siguen sirviendo", () => {
+    const base = { nombre: "A", oculta: false };
+    const sub: Celda[] = [null, "GENÉRICO", "ESPECÍFICO", "DESCRIPCIÓN", "PRECIO UNITARIO"];
+    const datos: Celda[] = [60, 725, 1642, "Placa de prueba", 100];
+    const a = deHojas({
+      ...base,
+      filas: [["CLAVE"], sub, datos],
+      combinadas: [{ r0: 0, c0: 0, r1: 0, c1: 2 }],
+    });
+    expect(leerRenglones(a, proponerLectura(a)!).renglones[0].clave).toBe("060.725.1642");
+    const b = deHojas({
+      ...base,
+      filas: [
+        [null, null, null, null, "PRECIO"],
+        ["GRUPO", "GENÉRICO", "ESPECÍFICO", "DESCRIPCIÓN", "UNITARIO"],
+        datos,
+      ],
+      combinadas: [],
+    });
+    expect(leerRenglones(b, proponerLectura(b)!).renglones[0].precio).toBe(100);
+  });
+});
+
+describe("lo señalado se reconoce por sus encabezados", () => {
+  const RAROS = ABREVIADOS.map((t) => (t === "DESC CB" ? "Concepto" : t));
+  /** La jefatura señaló «Concepto» como descripción y se guardó. */
+  const guardado = (encabezados = RAROS) => {
+    const lb = deHojas(abreviado([TITULO], "Hoja del 2026", encabezados));
+    const l = lecturaEn(lb, 0, 1);
+    expect(l.acomodo.descripcion).toBeNull();
+    return acomodoGuardadoDe(
+      JSON.parse(
+        JSON.stringify(acomodoParaGuardar(lb, { ...l, acomodo: { ...l.acomodo, descripcion: 7 } })),
+      ),
+    )!;
+  };
+  const RESUMEN: HojaLeida = {
+    nombre: "Resumen",
+    oculta: false,
+    filas: [["UNIDAD", "PRESUPUESTO"]],
+    combinadas: [],
+  };
+
+  it("aunque la hoja cambie de nombre y la fila se mueva", () => {
+    const otro = deHojas(RESUMEN, abreviado([TITULO, [], TITULO, TITULO], "Anexo nuevo", RAROS));
+    expect(lecturaGuardada(otro, guardado())).toMatchObject({
+      hoja: 1,
+      encabezado: 4,
+      datos: 5,
+      acomodo: { descripcion: 7, clave: { tipo: "tres", cols: [4, 5, 6] } },
+    });
+  });
+
+  it("el año en un encabezado no lo cambia; si hay dos hojas iguales, la que se ve", () => {
+    const con = (anio: number) => RAROS.map((t) => (t === "MONTO" ? `MONTO ${anio}` : t));
+    const precio = (anio: number) =>
+      con(anio).map((t) => (t === "PRECIO UNITARIO" ? `Precio unitario ${anio}` : t));
+    const otro = deHojas(
+      { ...abreviado([], "Copia", precio(2027)), oculta: true },
+      abreviado([], "Buena", precio(2027)),
+    );
+    expect(lecturaGuardada(otro, guardado(precio(2026)))?.hoja).toBe(1);
+  });
+
+  it("con las columnas en otro orden no se aplica, ni en la misma hoja y fila", () => {
+    const otras = [...RAROS];
+    [otras[7], otras[8]] = [otras[8], "DESCRIPCIÓN"];
+    const otro = deHojas(abreviado([TITULO], "Hoja del 2026", otras));
+    expect(lecturaGuardada(otro, guardado())).toBeNull();
+  });
+
+  it("lo guardado sin encabezados sigue valiendo en la misma hoja y fila", () => {
+    const viejo = { ...guardado(), encabezados: undefined };
+    const igual = deHojas(abreviado([TITULO], "Hoja del 2026", RAROS));
+    expect(lecturaGuardada(igual, viejo)).toMatchObject({ hoja: 0, encabezado: 1 });
+    expect(lecturaGuardada(deHojas(abreviado([TITULO], "Otra", RAROS)), viejo)).toBeNull();
+  });
+
+  it("cabe en lo que acepta la base (4,000 letras)", () => {
+    const muchos = Array.from({ length: 90 }, (_, i) => `${i} ${"encabezado largo ".repeat(6)}`);
+    const lb = deHojas(abreviado([], "H".repeat(120), [...RAROS, ...muchos]));
+    const g = acomodoParaGuardar(lb, lecturaEn(lb, 0, 0));
+    expect(JSON.stringify(g).length + g.encabezados!.length + 30).toBeLessThan(4000);
+    expect(acomodoGuardadoDe(g)?.encabezados).toEqual(g.encabezados);
   });
 });
