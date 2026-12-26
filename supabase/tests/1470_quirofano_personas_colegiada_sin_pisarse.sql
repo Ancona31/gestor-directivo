@@ -1,4 +1,4 @@
--- 1469 · Personas de la colegiada sin pisarse, con dos hospitales (lib/quirofano_dos_personas.sql). El mismo dato choca y
+-- 1470 · Personas de la colegiada sin pisarse, con dos hospitales (lib/quirofano_dos_personas.sql). El mismo dato choca y
 -- dice qué hay y quién, aunque viva en dos tablas; lo distinto se queda de los dos; si uno choca no se guarda ninguno;
 -- apagado o sin lo visto, como antes; la vecina no la encuentra; quien modera sin ser jefe guarda como antes.
 begin;

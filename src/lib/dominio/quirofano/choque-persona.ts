@@ -1,4 +1,4 @@
-/** Los datos de una persona de la colegiada que otra ya cambió (1469): cómo se veían y cómo se dicen. Puro. */
+/** Los datos de una persona de la colegiada que otra ya cambió (1470): cómo se veían y cómo se dicen. Puro. */
 import { congelar, type DatoCambiado } from "@/lib/dominio/guardado";
 import { NOMBRE_PAPEL, type Papel, type PersonaColegiada } from "./colegiada-personas";
 

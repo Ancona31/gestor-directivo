@@ -1,4 +1,4 @@
--- 1469 · Quirófano: las personas de la colegiada sin pisarse (fase 1 de guardados, pieza 7;
+-- 1470 · Quirófano: las personas de la colegiada sin pisarse (fase 1 de guardados, pieza 7;
 -- docs/propuestas/fase-1-guardados.md). Parte de la versión vigente; parámetros nuevos, opcionales y al final.
 --
 -- Antes: Ana corrige el nombre y Beto, con la ficha abierta desde antes, pone otro: queda el de Beto, sin aviso (la versión

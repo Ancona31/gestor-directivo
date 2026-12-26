@@ -19,7 +19,7 @@ import {
   type PersonaColegiada,
 } from "@/lib/dominio/quirofano/colegiada-personas";
 
-/** `choque`: otra persona ya cambió ese dato; qué hay, quién y cuándo (1469). */
+/** `choque`: otra persona ya cambió ese dato; qué hay, quién y cuándo (1470). */
 export type Fallo = { ok: false; error: string; choque?: Choque | null };
 export const NO_SE_PUDO = "No se pudo. Vuelve a intentarlo.";
 export const SIN_MODERADOR =
