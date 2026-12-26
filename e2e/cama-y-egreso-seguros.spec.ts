@@ -457,7 +457,7 @@ for (const ancho of [320, 1280])
   });
 
 for (const ancho of [320, 1280])
-  test(`«Egresos de hoy», ${ancho} px, pasado el corte: el residente no puede; el jefe, con motivo`, async ({
+  test(`«Egresos de hoy», ${ancho} px, pasado el corte: ya no sale, ni al residente ni al jefe (1431)`, async ({
     page,
     browser,
     baseURL,
@@ -485,27 +485,16 @@ for (const ancho of [320, 1280])
     const residente = await ctx.newPage();
     await entrarComoResidente(residente, s);
     await abrirEgresos(residente, ancho);
-    await expect(residente.getByText(nombre).locator("visible=true").first()).toBeVisible({
+    await expect(residente.getByText("Sin egresos hoy").locator("visible=true")).toBeVisible({
       timeout: 20_000,
     });
-    await expect(residente.locator("[data-deshacer-egreso]")).toHaveCount(0);
+    await expect(residente.getByText(nombre).locator("visible=true")).toHaveCount(0);
     await ctx.close();
 
     await abrirEgresos(page, ancho);
-    await deshacerA(page, nombre).click({ timeout: 20_000 });
-    const hoja = page.getByRole("dialog", { name: `¿Regresar a ${nombre} al censo?` });
-    await expect(hoja).toContainText(
-      new RegExp(`Lo egresó ${s.medicos[1].nombre} a las 06:\\d\\d`),
-    );
-    await page.waitForTimeout(600);
-    expect(await encimados(hoja)).toEqual([]);
-    await foto(page, `motivo-${ancho}`);
-    await hoja.getByRole("button", { name: "No se fue" }).click();
-    await expect(page.getByText(`${nombre} · cama 701`)).toBeVisible();
-    expect(await estancia(estanciaId)).toMatchObject({ egreso_en: null, cama: "701" });
-    expect(
-      psql(
-        `select despues_del_corte || ' ' || motivo from public.estancia_egresos_deshechos where estancia_id = '${estanciaId}'`,
-      ),
-    ).toBe("true No se fue");
+    await expect(page.getByText("Sin egresos hoy").locator("visible=true")).toBeVisible({
+      timeout: 20_000,
+    });
+    await expect(page.getByText(nombre).locator("visible=true")).toHaveCount(0);
+    expect(await estancia(estanciaId)).toMatchObject({ egreso_tipo: "alta" });
   });
