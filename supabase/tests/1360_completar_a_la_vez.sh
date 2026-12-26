@@ -2,7 +2,7 @@
 # Completar, deshacer y asignar el mismo pendiente dos personas A LA VEZ: dos conexiones de verdad, como `authenticated`;
 # la primera tarda en confirmar y la segunda espera el renglón. Todo dos veces: con el interruptor «piso» encendido y
 # apagado, porque aquí no debe cambiar nada. También el reintento, los dos equipos de una misma persona y dos hospitales.
-# Uso: BD_LOCAL=<base> supabase/tests/1346_completar_a_la_vez.sh   (la base ya con migraciones)
+# Uso: BD_LOCAL=<base> supabase/tests/1360_completar_a_la_vez.sh   (la base ya con migraciones)
 # Unidades propias de ids al azar, que se borran al terminar. Todo inventado.
 set -euo pipefail
 source "$(dirname "$0")/lib/completar.sh"

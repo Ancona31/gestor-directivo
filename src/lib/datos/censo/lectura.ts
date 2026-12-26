@@ -710,7 +710,7 @@ export async function leerRegistroEstancia(
       .limit(limite),
     // Vistos del pase de visita (0480). Si no se pueden leer, el registro se ve sin ellos.
     leerVistosDe(cliente, estanciaId).catch(() => []),
-    // Los cierres que se deshicieron (1346): ya no dicen nada de lo vigente.
+    // Los cierres que se deshicieron (1360): ya no dicen nada de lo vigente.
     cliente.schema("app").rpc("pendientes_deshechos", { p_estancia: estanciaId }),
   ]);
   if (estados.error) throw errorCenso(estados.error);

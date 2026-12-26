@@ -1,10 +1,10 @@
--- 1346 · Completar con el círculo: «Deshacer» de completar, asignar, tomar una foto o capturar laboratorios regresa solo
+-- 1360 · Completar con el círculo: «Deshacer» de completar, asignar, tomar una foto o capturar laboratorios regresa solo
 -- lo propio. Cada cambio es una fila nueva en cadena. Con el interruptor encendido y apagado. Dos hospitales y otro
--- servicio del mismo hospital: la vecina no ve ni toca nada. Lo que pasa a la vez está en 1346_completar_a_la_vez.sh.
+-- servicio del mismo hospital: la vecina no ve ni toca nada. Lo que pasa a la vez está en 1360_completar_a_la_vez.sh.
 -- Todo inventado.
 begin;
 
-create function pg_temp.k(n text) returns uuid language sql immutable as $$ select md5('1346-' || n)::uuid $$;
+create function pg_temp.k(n text) returns uuid language sql immutable as $$ select md5('1360-' || n)::uuid $$;
 create function pg_temp.soy(n text) returns void language sql as
   $$ select set_config('request.jwt.claim.sub', pg_temp.k(n)::text, true) $$;
 create function pg_temp.falla(q text) returns jsonb language plpgsql as $$

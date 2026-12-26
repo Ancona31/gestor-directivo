@@ -99,7 +99,7 @@ No se capturan INR ni TTPa. Hb posquirúrgica: < 10 solo rojo y una notificació
 - **Burbuja** con número sobre cada paciente; al tocarla se resuelven con un toque.
 - **A cargo de otro servicio / fuera de la unidad:** pendiente con motivo obligatorio; queda en evolución y exige **actualización diaria**.
 
-### Completar en Pendientes: el círculo (Ángel, 26-dic, opción A; 1346)
+### Completar en Pendientes: el círculo (Ángel, 26-dic, opción A; 1360)
 
 Igual para el residente, el jefe y el médico de base.
 

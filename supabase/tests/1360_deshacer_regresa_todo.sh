@@ -2,7 +2,7 @@
 # «Deshacer» regresa TODO lo que ese guardado cambió, no toca lo de otra persona, y después nada dice lo que ya no es
 # cierto: ni historial, ni conteos, ni avisos, ni lo que se propone. Cada guardado en su propia conexión, porque la base
 # reconoce lo que un guardado cambió por su hora. Dos hospitales: el de Carla no ve ni cambia nada.
-# Uso: BD_LOCAL=<base> supabase/tests/1346_deshacer_regresa_todo.sh   (la base ya con migraciones)
+# Uso: BD_LOCAL=<base> supabase/tests/1360_deshacer_regresa_todo.sh   (la base ya con migraciones)
 set -euo pipefail
 source "$(dirname "$0")/lib/completar.sh"
 

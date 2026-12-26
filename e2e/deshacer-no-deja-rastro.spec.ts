@@ -14,7 +14,7 @@ import {
 } from "./apoyo/supabase";
 
 // Lo que se deshizo no queda como hecho en ninguna pantalla, y el aviso siempre dice de quién es y deja deshacer, también
-// con letra grande (1346). Datos ficticios.
+// con letra grande (1360). Datos ficticios.
 test.skip(!haySupabase, motivoSinSupabase);
 test.describe.configure({ timeout: 180_000 });
 

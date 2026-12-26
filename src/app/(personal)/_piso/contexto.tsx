@@ -243,7 +243,7 @@ interface ValorPiso {
   avisar: (a: AvisoPiso) => void;
   /** El botón «Deshacer» de un aviso: lo deshace, regresa el pendiente a la lista y lo dice. */
   conDeshacer: <A extends unknown[]>(p: LoQueSeDeshace<A>) => NonNullable<AvisoPiso["accion"]>;
-  /** «Deshacer» de un hecho reciente de la lista (1346): al completar varios, cada uno trae el suyo. */
+  /** «Deshacer» de un hecho reciente de la lista (1360): al completar varios, cada uno trae el suyo. */
   deshacerHecho: (pendienteId: string, texto: string) => void;
   /** Manejo común del resultado de una acción: error o sesión vencida. */
   revisar: <T>(r: Resultado<T>) => r is { ok: true; valor: T };

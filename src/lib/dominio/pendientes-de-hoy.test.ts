@@ -442,7 +442,7 @@ describe("lectura de la base", () => {
   });
 });
 
-describe("«Deshacer» en cada hecho de la lista (1346)", () => {
+describe("«Deshacer» en cada hecho de la lista (1360)", () => {
   const yo = { id: "r1", nombre: "Luis Tun", tipo: "residente" as const, grado: "R2" };
   const mio = {
     estado: "resuelto" as const,

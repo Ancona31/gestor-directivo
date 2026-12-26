@@ -1,4 +1,4 @@
-# Para las pruebas de completar y deshacer (supabase/tests/1346_*.sh): dos hospitales, sus personas y cómo guardan, cada
+# Para las pruebas de completar y deshacer (supabase/tests/1360_*.sh): dos hospitales, sus personas y cómo guardan, cada
 # una con su conexión, como `authenticated`. Se carga con «source». Ids al azar, que se borran al terminar. Todo inventado.
 export PGHOST="${PGHOST:-localhost}" PGPORT="${PGPORT:-5432}"
 export PGUSER="${PGUSER:-postgres}" PGPASSWORD="${PGPASSWORD:-postgres}" PGDATABASE="${BD_LOCAL:-gestor_local}"
