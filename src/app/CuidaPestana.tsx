@@ -1,6 +1,6 @@
 "use client";
 
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useLayoutEffect, useState } from "react";
 import { Aviso, Boton } from "@/componentes/ui";
 import { rutaDeAcceso } from "@/lib/acceso/rutas-acceso";
@@ -10,7 +10,6 @@ import {
   olvidarSeBorro,
   revisar,
   terminoLaSesion,
-  vaciarPestana,
   vigilarPestana,
 } from "@/lib/navegacion/pestana";
 import { sinMotivo } from "@/lib/acceso/sin-sesion";
@@ -24,8 +23,8 @@ export function CuidaPestana() {
   const ruta = usePathname();
   useLayoutEffect(() => vigilarPestana(taparPantalla), []);
   useLayoutEffect(() => {
-    if (ruta === "/elige-nombre") vaciarPestana();
-    else if (!rutaDeAcceso(ruta)) enPantalla();
+    // Abrir «Elige tu nombre» no cambia de persona: lo guardado se borra al elegir otro (EligeNombre.tsx).
+    if (ruta !== "/elige-nombre" && !rutaDeAcceso(ruta)) enPantalla();
   }, [ruta]);
   return rutaDeAcceso(ruta) ? <AvisoSeBorro /> : null;
 }
@@ -33,13 +32,16 @@ export function CuidaPestana() {
 /** En lo público: si la sesión terminó, lo que este documento enseñó se quita con una carga completa. */
 export function PestanaSinSesion() {
   const ruta = usePathname();
+  // «Atrás» puede volver a traer aquí con el aviso en la dirección y la misma ruta.
+  const consulta = useSearchParams();
   useLayoutEffect(() => vigilarPestana(taparPantalla), []);
   useEffect(() => {
     const aqui = sinMotivo(window.location.href);
     if (!aqui) return revisar();
-    window.history.replaceState(window.history.state, "", aqui);
+    // Con null, Next también se entera de la dirección sin el aviso.
+    window.history.replaceState(null, "", aqui);
     terminoLaSesion(aqui);
-  }, [ruta]);
+  }, [ruta, consulta]);
   return <AvisoSeBorro />;
 }
 

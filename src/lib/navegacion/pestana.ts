@@ -43,6 +43,23 @@ export type Donde = "sesion" | "local";
 
 let documentoDe: string | null = null;
 let saliendo = false;
+/** A dónde va el documento que ya se soltó. */
+let adonde = "/";
+/** Cuánto se espera a que llegue la página que la persona ya pidió. */
+const ESPERA_A_LO_PEDIDO_MS = 10_000;
+/** Lo que tarda en saberse que la pidió: el aviso llega después que el toque. */
+const POR_SI_YA_PIDIO_MS = 150;
+/** Hasta cuándo se espera; 0: no pidió otra. */
+let pidioOtraHasta = 0;
+/** Ya tapado, falta cargar `adonde`. */
+let espera: ReturnType<typeof setTimeout> | undefined;
+function irEn(ms: number) {
+  clearTimeout(espera);
+  espera = setTimeout(() => {
+    espera = undefined;
+    window.location.replace(adonde);
+  }, ms);
+}
 /** Este documento está en la pantalla donde se pone el PIN. */
 let entrando = false;
 let tapar: () => void = () => {};
@@ -163,15 +180,23 @@ export function dejarPestana(destino: string) {
 /**
  * La sesión terminó sin que la persona lo pidiera: este documento ya no lee, guarda ni enseña nada, y
  * carga `destino` completo. Lo guardado se queda para ella; si entra otra persona, se borra.
+ *
+ * Si la persona ya pidió otra página, esa es la carga completa: aquí solo se tapa, y `destino` queda por
+ * si no llega.
  */
 export function soltarPestana(destino: string, conCubierta = true) {
   if (saliendo) return;
   saliendo = true;
+  adonde = destino;
+  // Ya no escribe en el historial: una dirección anotada mientras se pide la carga completa deja «atrás»
+  // sin respuesta en la página que sigue.
+  window.history.pushState = window.history.replaceState = () => {};
   // Puede llamarse al pintar: lo que avisa a otros va después.
   queueMicrotask(() => {
     if (conCubierta) tapar();
     anunciarSesionCerrada();
-    window.location.replace(destino);
+    if (conCubierta) irEn(Math.max(POR_SI_YA_PIDIO_MS, pidioOtraHasta - Date.now()));
+    else window.location.replace(destino);
   });
 }
 
@@ -211,7 +236,7 @@ const seBorro = () => casilla(SE_BORRO);
 export const hayQueDecirQueSeBorro = () => seBorro().leer() !== null;
 export const olvidarSeBorro = () => seBorro().quitar();
 
-/** Quien está va a elegir su nombre: lo de antes ya no cuenta. */
+/** Eligió su nombre otra persona: lo de antes ya no cuenta. */
 export function vaciarPestana() {
   for (const donde of ["sesion", "local"] as const) vaciar(almacen(donde));
 }
@@ -249,6 +274,18 @@ export function vigilarPestana(alCambiar: () => void): () => void {
       window.location.replace("/");
     } else alMirar();
   };
+  const alPedirOtra = () => {
+    pidioOtraHasta = Date.now() + ESPERA_A_LO_PEDIDO_MS;
+    if (espera !== undefined) irEn(ESPERA_A_LO_PEDIDO_MS);
+  };
+  const alIrse = () => clearTimeout(espera);
+  // «Atrás» dentro de un documento que ya se soltó detiene la carga completa: se vuelve a pedir.
+  const alRegresar = () => {
+    if (!saliendo) return;
+    clearTimeout(espera);
+    tapar();
+    window.location.replace(adonde);
+  };
   const alAlmacen = (e: StorageEvent) => {
     if (saliendo || e.key !== MARCA || e.storageArea !== almacen("local")) return;
     if (documentoDe === null || e.newValue === documentoDe) return revisar();
@@ -259,11 +296,17 @@ export function vigilarPestana(alCambiar: () => void): () => void {
   };
   window.addEventListener("storage", alAlmacen);
   window.addEventListener("pageshow", alVolver);
+  window.addEventListener("beforeunload", alPedirOtra);
+  window.addEventListener("pagehide", alIrse);
+  window.addEventListener("popstate", alRegresar);
   window.addEventListener("focus", alMirar);
   document.addEventListener("visibilitychange", alMirar);
   return () => {
     window.removeEventListener("storage", alAlmacen);
     window.removeEventListener("pageshow", alVolver);
+    window.removeEventListener("beforeunload", alPedirOtra);
+    window.removeEventListener("pagehide", alIrse);
+    window.removeEventListener("popstate", alRegresar);
     window.removeEventListener("focus", alMirar);
     document.removeEventListener("visibilitychange", alMirar);
   };

@@ -3,6 +3,7 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
 import { nssFicticio } from "./apoyo/censo";
 import { esperarHidratacion } from "./apoyo/reposo";
 import {
+  crearEnlace,
   crearEnlacePersona,
   crearEnlacePiso,
   darPin,
@@ -697,4 +698,120 @@ test("computadora del piso: lo que no terminó de guardarse se le dice a su pers
   await hoyCompleto(page);
   await expect(dicho).toHaveCount(0);
   expect(await todoLoGuardado(page)).not.toContain("gd_foto_sin_terminar");
+});
+
+test("con la sesión terminada, la página que la persona pide es la que llega", async ({
+  browser,
+}) => {
+  const page = await navegador(browser);
+  await entrarJefe(page, await sembrarJefatura());
+  await page.waitForLoadState("networkidle");
+  // La entrada tarda en contestar; mientras, el documento de antes nota que ya no hay nadie.
+  await page.evaluate(() =>
+    addEventListener("beforeunload", () =>
+      setTimeout(() => dispatchEvent(new Event("focus")), 500),
+    ),
+  );
+  await page.route("**/entrar", async (ruta) => {
+    await page.context().clearCookies({ name: /^(sb-|gd_persona)/ });
+    await new Promise((listo) => setTimeout(listo, 1_500));
+    await ruta.continue().catch(() => undefined);
+  });
+  await page.goto("/entrar");
+  await expect(page).toHaveURL(/\/entrar$/);
+  await expect(page.getByLabel("Correo")).toBeVisible();
+});
+
+test("jefe: tras «Cerrar sesión», «Atrás» siempre responde y no vuelve a lo de antes", async ({
+  browser,
+}) => {
+  const h = await hospital("977", "Muestrauno");
+  const lugar = (page: Page) =>
+    page.evaluate(
+      () =>
+        (window as unknown as { navigation: { currentEntry: { index: number } } }).navigation
+          .currentEntry.index,
+    );
+  for (const cuando of ["cargando", "ya en la entrada"]) {
+    const page = await telefono(browser);
+    await entrarJefe(page, h.j);
+    await dejarAMedias(page, h);
+    await ir(page, "/mas");
+    await page.waitForLoadState("networkidle");
+    if (cuando === "cargando") {
+      // El toque llega con la entrada pedida y sin contestar.
+      await page.route("**/entrar", async (ruta) => {
+        if (ruta.request().isNavigationRequest())
+          await new Promise((listo) => setTimeout(listo, 1_500));
+        await ruta.continue().catch(() => undefined);
+      });
+      await page.evaluate(() =>
+        addEventListener("beforeunload", () => setTimeout(() => history.back(), 300), {
+          once: true,
+        }),
+      );
+    }
+    await page.getByRole("button", { name: "Cerrar sesión" }).tap();
+    await expect.poll(() => esDeAntes(page)).toBe(false);
+    await expect(page).toHaveURL(/\/entrar$/);
+    await nadaDe(page, h);
+    // Cada «Atrás» lleva a una entrada; ninguno enseña lo de antes.
+    for (let i = 0; i < 2; i++) {
+      const antes = await lugar(page);
+      await page.evaluate(() => void setTimeout(() => history.back()));
+      await expect.poll(() => lugar(page).catch(() => antes)).toBe(antes - 1);
+      await expect(page).toHaveURL(/\/(entrar|sin-acceso)(\?siguiente=[^&]*)?$/);
+      await nadaDe(page, h);
+    }
+    // Y se vuelve a entrar como siempre.
+    await page.unroute("**/entrar");
+    await page.goto("/entrar");
+    await entrarJefe(page, h.j);
+    await ir(page, "/hoy");
+    await expect(conSuPiso(page)).toBeVisible();
+    await page.context().close();
+  }
+});
+
+test("abrir «Elige tu nombre» no borra el ingreso a medias; elegir otro nombre sí", async ({
+  browser,
+}) => {
+  const j = await sembrarJefatura();
+  // En su teléfono, su nombre ya es el suyo: lo regresa a su pantalla.
+  const suyo = await navegador(browser);
+  await entrarConEnlace(suyo, j, j.residente);
+  const nss = await escribirIngreso(suyo);
+  await suyo.goto("/elige-nombre");
+  await expect(suyo).toHaveURL(/\/hoy$/);
+  await expect(aMedias(suyo).first()).toBeVisible();
+  expect(await todoLoGuardado(suyo)).toContain(nss);
+
+  // En la computadora del piso, con la lista a la vista.
+  const page = await navegador(browser);
+  await piso(page, j);
+  const otro = await escribirIngreso(page);
+  await page.goto("/elige-nombre");
+  await expect(page.getByRole("group", { name: "¿Quién eres?" })).toBeVisible();
+  expect(await todoLoGuardado(page)).toContain(otro);
+  await page.goto("/hoy");
+  await expect(aMedias(page).first()).toBeVisible();
+
+  // Donde sí se elige (quirófano): el mismo nombre conserva lo suyo; otro lo borra.
+  const compartida = await navegador(browser);
+  await compartida.goto(`/e/${await crearEnlace(j.servicioId, "quirofano")}`);
+  const elegir = async (nombre: string) => {
+    const opcion = compartida.getByText(nombre, { exact: true });
+    await expect(opcion).toBeVisible();
+    await compartida.waitForLoadState("networkidle");
+    await opcion.click();
+    await expect(compartida.getByRole("heading", { level: 1 })).toHaveText(`Hola, ${nombre}`);
+  };
+  await elegir(j.residente);
+  await compartida.evaluate((texto) => sessionStorage.setItem("embudo:prueba", texto), ESCRITO);
+  await compartida.goto("/elige-nombre");
+  await elegir(j.residente);
+  expect(await todoLoGuardado(compartida)).toContain(ESCRITO);
+  await compartida.getByRole("link", { name: "No soy yo" }).click();
+  await elegir(j.medicos[0]);
+  await expect.poll(() => todoLoGuardado(compartida)).not.toContain(ESCRITO);
 });

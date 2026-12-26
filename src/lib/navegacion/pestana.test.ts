@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { COOKIE_PERSONA } from "./pestana";
 
 /** Un almacén como el del navegador: sus llaves se recorren con Object.keys. */
@@ -40,6 +40,10 @@ async function cargar(deLaPestana = sesion) {
     sessionStorage: deLaPestana,
     localStorage: local,
     location: { replace: (r: string) => void ido.push(r), pathname: "/hoy", search: "?a=1" },
+    history: {
+      pushState: (_: unknown, __: string, r: string) => void ido.push(`historial ${r}`),
+      replaceState: (_: unknown, __: string, r: string) => void ido.push(`historial ${r}`),
+    },
     dispatchEvent: () => true,
     addEventListener: (n: string, f: (e: unknown) => void) => void mios.push([n, f]),
     removeEventListener: () => {},
@@ -49,7 +53,10 @@ async function cargar(deLaPestana = sesion) {
     mios.filter(([x]) => x === n).forEach(([, f]) => f(e));
   return { ...p, avisar };
 }
-const reposo = () => new Promise<void>((r) => queueMicrotask(r));
+/** Lo que tarda en irse un documento que se suelta solo, si la persona no pidió otra página. */
+const reposo = () => vi.advanceTimersByTimeAsync(150);
+
+afterAll(() => void vi.useRealTimers());
 
 /** Ana deja algo suyo y algo del equipo. */
 async function deAna() {
@@ -74,6 +81,7 @@ const quedaLoDelEquipo = () => {
 };
 
 beforeEach(() => {
+  vi.useFakeTimers();
   vi.unstubAllGlobals();
   cookie = null;
   sesion = almacen();
@@ -201,6 +209,84 @@ describe("salir", () => {
     await reposo();
     p.avisar("pageshow", { persisted: true });
     expect(ido).toEqual(["/entrar", "/"]);
+  });
+});
+
+it("un documento que ya se soltó no escribe en el historial", async () => {
+  const p = await deAna();
+  window.history.pushState(null, "", "/mas");
+  p.dejarPestana("/entrar");
+  window.history.pushState(null, "", "/entrar");
+  window.history.replaceState(null, "", "/entrar");
+  await reposo();
+  expect(ido).toEqual(["historial /mas", "/entrar"]);
+});
+
+describe("la persona va a otra página", () => {
+  const sinNadie = async () => {
+    const p = await deAna();
+    p.vigilarPestana(() => ido.push("tapada"));
+    return p;
+  };
+
+  it("si ya la pidió, un documento que se suelta solo se tapa; carga lo suyo si aquella no llega", async () => {
+    const p = await sinNadie();
+    p.avisar("beforeunload");
+    cookie = null;
+    p.avisar("focus");
+    await reposo();
+    expect(ido).toEqual(["tapada"]);
+    vi.advanceTimersByTime(10_000);
+    expect(ido).toEqual(["tapada", "/hoy?a=1"]);
+  });
+
+  it("también si el aviso de que la pidió llega justo después", async () => {
+    const p = await sinNadie();
+    cookie = null;
+    p.avisar("focus");
+    await vi.advanceTimersByTimeAsync(20);
+    p.avisar("beforeunload");
+    await vi.advanceTimersByTimeAsync(9_900);
+    expect(ido).toEqual(["tapada"]);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(ido).toEqual(["tapada", "/hoy?a=1"]);
+  });
+
+  it("si aquella llegó, el documento anterior ya no carga nada", async () => {
+    const p = await sinNadie();
+    p.avisar("beforeunload");
+    cookie = null;
+    p.avisar("focus");
+    await reposo();
+    p.avisar("pagehide");
+    vi.advanceTimersByTime(60_000);
+    expect(ido).toEqual(["tapada"]);
+  });
+
+  it("una que pidió hace rato y no llegó no cuenta; salir a propósito no espera", async () => {
+    const p = await sinNadie();
+    p.avisar("beforeunload");
+    vi.advanceTimersByTime(10_000);
+    p.soltarPestana("/entrar");
+    await reposo();
+    expect(ido).toEqual(["tapada", "/entrar"]);
+
+    ido = [];
+    const q = await sinNadie();
+    q.avisar("beforeunload");
+    q.dejarPestana("/entrar");
+    await reposo();
+    expect(ido).toEqual(["/entrar"]);
+  });
+
+  it("«atrás» en un documento que ya se soltó lo tapa y vuelve a pedir su destino", async () => {
+    const p = await sinNadie();
+    p.avisar("popstate");
+    expect(ido).toEqual([]);
+    p.dejarPestana("/entrar");
+    await reposo();
+    p.avisar("popstate");
+    expect(ido).toEqual(["/entrar", "tapada", "/entrar"]);
   });
 });
 

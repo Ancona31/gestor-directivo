@@ -361,6 +361,12 @@ async function decidir(request: NextRequest): Promise<NextResponse> {
     if (paso) return conSesion(redirigir(request, `${paso}?siguiente=${aqui}`));
     // Colegiada (0810): el moderador sin jefatura no usa Piso; a su pantalla.
     if (cuenta?.grupo === "moderador") return conSesion(redirigir(request, RUTA_COLEGIADA));
+    // Confirmó su PIN o huella entre las dos lecturas: sigue siendo quien estaba.
+    const yaConfirmo = cuenta ? await leer(jefeVigente(cliente)) : null;
+    if (yaConfirmo) {
+      await marcarUsoJefe();
+      return listo(respuesta, yaConfirmo.id);
+    }
   }
   if (esAccion) {
     // Sin redirigir (ver arriba); las cookies solo si la sesión sigue siendo usable.

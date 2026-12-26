@@ -7,6 +7,8 @@ import type { EstadoCuenta, EstadoDispositivo } from "@/lib/datos/sesion";
 const base = vi.hoisted(() => ({
   dispositivo: null as EstadoDispositivo | null,
   jefe: null as { id: string } | null,
+  /** El jefe confirma su PIN justo al leer su cuenta. */
+  confirmaAlLeer: null as { id: string } | null,
   cuenta: null as EstadoCuenta | null,
   /** Qué lectura falla (null: ninguna). */
   falla: null as "dispositivo" | "jefe" | "cuenta" | null,
@@ -29,6 +31,7 @@ vi.mock("@/lib/datos/sesion", async (original) => ({
   },
   estadoCuenta: async () => {
     if (base.falla === "cuenta") throw new Error("sin respuesta");
+    if (base.confirmaAlLeer) base.jefe = base.confirmaAlLeer;
     return base.cuenta;
   },
   usoSegundoFactor: async () => {
@@ -85,6 +88,7 @@ beforeEach(() => {
   vi.stubEnv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "clave-de-prueba");
   base.dispositivo = null;
   base.jefe = null;
+  base.confirmaAlLeer = null;
   base.cuenta = null;
   base.falla = null;
   base.marcas = [];
@@ -386,6 +390,19 @@ describe("proxy: de quién es la pestaña", () => {
     base.jefe = { id: "ana" };
     expect(await anota("/jefatura")).toBe(ana);
     expect(await anota("/hoy")).toBe(ana);
+  });
+
+  it("el jefe que confirma su PIN mientras se le lee sigue siendo él", async () => {
+    base.jefe = { id: "ana" };
+    const ana = await anota("/hoy");
+    for (const cabeceras of [{}, { rsc: "1" }] as Record<string, string>[]) {
+      base.jefe = null;
+      base.cuenta = { ...cuentaDe("jefe"), titular: true };
+      base.confirmaAlLeer = { id: "ana" };
+      expect(await anota("/hoy", cabeceras, "otra")).toBe(ana);
+      base.jefe = null;
+      expect(await abrir("/hoy")).toBeNull();
+    }
   });
 
   it("al navegar sin recargar, solo si cambió; una precarga nunca la toca", async () => {
