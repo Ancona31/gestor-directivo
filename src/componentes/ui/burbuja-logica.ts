@@ -53,20 +53,22 @@ export interface PosicionBurbuja {
 /**
  * Dónde va la burbuja: debajo de la FILA (no del ícono, para no tapar la fila) o, si no cabe,
  * encima; centrada en el ícono y recorrida hacia dentro en los bordes de la ventana. Si la fila es
- * tan alta que no cabe ni arriba ni abajo, junto al ícono.
+ * tan alta que no cabe ni arriba ni abajo, junto al ícono. `haciaArriba`: primero encima del ÍCONO
+ * (en una tarjeta, debajo está el nombre).
  */
 export function posicionarBurbuja(
   ancla: Caja,
   fila: Caja,
   medida: { ancho: number; alto: number },
   ventana: { ancho: number; alto: number },
-  margen = 8,
-  separacion = 6,
+  { haciaArriba = false, margen = 8, separacion = 6 } = {},
 ): PosicionBurbuja {
   const centro = (ancla.left + ancla.right) / 2;
   const maxLeft = Math.max(margen, ventana.ancho - margen - medida.ancho);
   const left = Math.min(Math.max(margen, centro - medida.ancho / 2), maxLeft);
   const flecha = Math.min(Math.max(12, centro - left), Math.max(12, medida.ancho - 12));
+  const sobreAncla = ancla.top - separacion - medida.alto;
+  if (haciaArriba && sobreAncla >= margen) return { left, top: sobreAncla, lado: "arriba", flecha };
   const abajo = fila.bottom + separacion;
   if (abajo + medida.alto <= ventana.alto - margen)
     return { left, top: abajo, lado: "abajo", flecha };
@@ -78,7 +80,7 @@ export function posicionarBurbuja(
     return { left, top: bajoAncla, lado: "abajo", flecha };
   return {
     left,
-    top: Math.max(margen, ancla.top - separacion - medida.alto),
+    top: Math.max(margen, sobreAncla),
     lado: "arriba",
     flecha,
   };

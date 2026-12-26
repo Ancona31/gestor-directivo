@@ -2,6 +2,7 @@
 
 import type { CSSProperties } from "react";
 import { Icono } from "@/componentes/ui";
+import { BurbujaAlergias } from "../alergias/BurbujaAlergias";
 import { PalabrasEnteras } from "../PalabrasEnteras";
 import { altoDeMinutos } from "./logica";
 import type { TarjetaCal } from "./tipos";
@@ -20,7 +21,10 @@ export function Tarjeta({ t, suelta = false }: { t: TarjetaCal; suelta?: boolean
     <>
       <span className="qt-tar-h">
         {t.siglas ? <b className="qt-tar-s">{t.siglas}</b> : null}
-        <span className="tabular-nums">{t.hora}</span>
+        <span className="tabular-nums">
+          {t.hora}
+          <BurbujaAlergias alergias={t.alergias} lugar="fluye" />
+        </span>
         {t.etiquetas?.map((x) => (
           <span key={x.texto} className="qt-pil" data-tono={x.tono}>
             {x.texto}

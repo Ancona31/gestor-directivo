@@ -6,6 +6,8 @@
 import { sumarDias } from "@/lib/dominio/quirofano/dia";
 import { compararPisoSugerido, conAcomodo } from "@/lib/dominio/quirofano/mi-servicio/cola";
 import { leerEstadosPorId } from "@/lib/datos/material/pedido";
+import { alergiasDe, type AlergiasQx } from "@/lib/dominio/quirofano/alergias";
+import { leerAlergias } from "../alergias";
 import { leerColaPiso } from "../programacion";
 import { leerPublicaciones } from "../publicacion";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
@@ -33,13 +35,54 @@ export async function leerMiServicioSemana(
     return null;
   const semana = data as unknown as LecturaMiServicio;
   // Lo que cambió tras publicar solo se pide si hay algún día publicado.
-  const [lectura, publicaciones] = await Promise.all([
+  const [lectura, alergias, publicaciones] = await Promise.all([
     conMaterial(cliente, semana),
+    leerAlergias(cliente, programacionesDelServicio(semana)),
     Object.keys(semana.publicados ?? {}).length
       ? leerPublicaciones(cliente, d.lunes, sumarDias(d.lunes, 6)).catch(() => null)
       : null,
   ]);
-  return { ...lectura, publicaciones: publicaciones?.dias ?? {} };
+  return { ...conAlergias(lectura, alergias), publicaciones: publicaciones?.dias ?? {} };
+}
+
+type ConDueno = { programacionId: string; servicioHospitalId: string };
+const esDelServicio = (l: LecturaMiServicio) => (c: ConDueno) =>
+  c.servicioHospitalId === l.servicio?.id;
+
+/** Las del servicio, en sus salas y en la colegiada. Las de otro en un lugar prestado no se piden. */
+function programacionesDelServicio(l: LecturaMiServicio): string[] {
+  const enSala = l.turnos.flatMap((t) => [
+    ...t.espacios.flatMap((e) => (e.cirugia && !e.prestamo ? [e.cirugia] : [])),
+    ...(t.noRealizadas ?? []),
+  ]);
+  return [
+    ...[...enSala, ...(l.fueraDeTurno ?? [])].filter(esDelServicio(l)),
+    ...(l.franjaColegiada ?? []),
+  ].map((c) => c.programacionId);
+}
+
+function conAlergias(
+  l: LecturaMiServicio,
+  alergias: (programacionId: string) => AlergiasQx,
+): LecturaMiServicio {
+  const suya = esDelServicio(l);
+  const con = <T extends ConDueno>(c: T): T =>
+    suya(c) ? { ...c, alergias: alergias(c.programacionId) } : c;
+  return {
+    ...l,
+    turnos: l.turnos.map((t) => ({
+      ...t,
+      espacios: t.espacios.map((e) =>
+        e.cirugia && !e.prestamo ? { ...e, cirugia: con(e.cirugia) } : e,
+      ),
+      noRealizadas: (t.noRealizadas ?? []).map(con),
+    })),
+    fueraDeTurno: (l.fueraDeTurno ?? []).map(con),
+    franjaColegiada: (l.franjaColegiada ?? []).map((c) => ({
+      ...c,
+      alergias: alergias(c.programacionId),
+    })),
+  };
 }
 
 /** Le pone su material a cada cirugía del servicio en la semana (también a las de la colegiada). */
@@ -115,8 +158,8 @@ export async function leerColaMiServicio(cliente: ClienteSupabase): Promise<Cola
   const ids = (l: ItemColaMs[], tipo: string) =>
     l.filter((i) => i.ref.tipo === tipo).map((i) => i.ref.id);
   const todos = [...lista("piso"), ...lista("externa"), ...lista("suspendidas")];
-  const [diagnosticos, material] = await Promise.all([
-    leerDiagnosticos(cliente, ids(todos, "estancia"), ids(todos, "cirugia")),
+  const [expediente, material] = await Promise.all([
+    leerDelExpediente(cliente, ids(todos, "estancia"), ids(todos, "cirugia")),
     leerEstadosPorId(cliente, {
       estancias: ids(todos, "estancia"),
       cirugias: ids(todos, "cirugia"),
@@ -124,7 +167,7 @@ export async function leerColaMiServicio(cliente: ClienteSupabase): Promise<Cola
   ]);
   const conDx = (i: ItemColaMs): ItemColaMs => ({
     ...i,
-    diagnostico: diagnosticos.get(i.ref.id) ?? null,
+    ...(expediente.get(i.ref.id) ?? { diagnostico: null, alergias: "no_leido" as const }),
     materialPedido: material.get(i.ref.id),
   });
   const reloj = new Map(piso.map((p) => [p.estancia_id, p.reloj?.horas ?? null]));
@@ -142,24 +185,44 @@ export async function leerColaMiServicio(cliente: ClienteSupabase): Promise<Cola
   };
 }
 
-/** El complemento del diagnóstico tal como se escribió (las colas de antes ponen el del catálogo). */
-async function leerDiagnosticos(
+interface DelExpediente {
+  /** El complemento tal como se escribió (las colas de antes ponen el del catálogo). */
+  diagnostico: string | null;
+  alergias: AlergiasQx;
+}
+
+/** El complemento del diagnóstico y las alergias de los de la cola, en la misma lectura. */
+async function leerDelExpediente(
   cliente: ClienteSupabase,
   estancias: string[],
   cirugias: string[],
-): Promise<Map<string, string>> {
-  const leer = async (tabla: "estancias" | "cirugias", ids: string[]) => {
-    if (!ids.length) return [];
-    const { data } = await cliente.from(tabla).select("id, diagnostico_texto").in("id", ids);
-    return data ?? [];
-  };
-  const filas = await Promise.all([leer("estancias", estancias), leer("cirugias", cirugias)]);
-  const out = new Map<string, string>();
-  for (const f of filas.flat()) {
-    const texto = f.diagnostico_texto?.trim();
-    if (texto) out.set(f.id, texto);
-  }
-  return out;
+): Promise<Map<string, DelExpediente>> {
+  const PACIENTE = "pacientes(alergias, sin_alergias_conocidas)" as const;
+  const [internados, enCola] = await Promise.all([
+    estancias.length
+      ? cliente
+          .from("estancias")
+          .select(`id, diagnostico_texto, ${PACIENTE}`)
+          .in("id", estancias)
+          .then((r) => (r.data ?? []).map((f) => ({ ...f, internado: true })))
+      : [],
+    cirugias.length
+      ? cliente
+          .from("cirugias")
+          .select(`id, diagnostico_texto, estancia_id, ${PACIENTE}`)
+          .in("id", cirugias)
+          .then((r) => (r.data ?? []).map((f) => ({ ...f, internado: !!f.estancia_id })))
+      : [],
+  ]);
+  return new Map(
+    [...internados, ...enCola].map((f) => [
+      f.id,
+      {
+        diagnostico: f.diagnostico_texto?.trim() || null,
+        alergias: alergiasDe({ internado: f.internado, paciente: f.pacientes }),
+      },
+    ]),
+  );
 }
 
 type Suspension = NonNullable<ItemColaMs["suspension"]>;

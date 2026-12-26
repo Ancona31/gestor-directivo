@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { Turno } from "@/lib/dominio/quirofano/mesa/tipos";
+import type { AlergiasQx } from "@/lib/dominio/quirofano/alergias";
 import type { NombreIcono } from "@/lib/dominio/iconos";
 
 /** Marcas `data-*` que pone quien usa el calendario (arrastre, pruebas). */
@@ -30,6 +31,8 @@ export interface TarjetaCal {
   siglas?: string;
   /** «Patricia Tun Ek, 51 a». */
   titulo: string;
+  /** Las del propio servicio, en «Mi servicio». Sin valor (la colegiada), no hay burbuja. */
+  alergias?: AlergiasQx;
   /** Complemento del diagnóstico y de la cirugía (nunca el nombre del catálogo). */
   diagnostico?: string | null;
   cirugia: ReactNode;

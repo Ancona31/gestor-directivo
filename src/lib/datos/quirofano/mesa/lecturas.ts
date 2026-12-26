@@ -16,6 +16,7 @@ import type {
 } from "@/lib/dominio/quirofano/mesa/tipos";
 import type { LecturaCirugias } from "@/lib/dominio/quirofano/mesa/cirugias";
 import { actaMesaDeLaBase } from "@/lib/dominio/quirofano/mesa/acta";
+import { leerAlergias } from "../alergias";
 import { esFecha, esId } from "./comun";
 
 const esObjeto = (v: unknown): v is Record<string, unknown> =>
@@ -37,7 +38,10 @@ export async function leerMesaMes(cliente: ClienteSupabase, d: { mes: string }):
   return error || !Array.isArray(data) ? [] : (data as unknown as DiaMes[]);
 }
 
-/** Todas las cirugías de la semana (1256): el moderador, las de todos; un jefe, las de su servicio. */
+/**
+ * Todas las cirugías de la semana (1256): el moderador, las de todos; un jefe, las de su servicio, con
+ * sus alergias (las de quien modera se proyectan y traen a otros servicios: no las llevan).
+ */
 export async function leerCirugiasMesa(
   cliente: ClienteSupabase,
   d: { lunes: string },
@@ -45,7 +49,16 @@ export async function leerCirugiasMesa(
   if (!esFecha(d?.lunes)) return null;
   const { data, error } = await cliente.schema("app").rpc("mesa_cirugias", { p_lunes: d.lunes });
   if (error || !esObjeto(data) || !Array.isArray(data.cirugias)) return null;
-  return data as unknown as LecturaCirugias;
+  const lista = data as unknown as LecturaCirugias;
+  if (lista.alcance !== "servicio") return lista;
+  const alergias = await leerAlergias(
+    cliente,
+    lista.cirugias.map((c) => c.programacionId),
+  );
+  return {
+    ...lista,
+    cirugias: lista.cirugias.map((c) => ({ ...c, alergias: alergias(c.programacionId) })),
+  };
 }
 
 export async function leerColaMesa(

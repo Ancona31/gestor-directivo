@@ -8,6 +8,7 @@
  */
 import type { Choque } from "@/lib/dominio/guardado";
 import type { EstadoEnLista } from "@/lib/material/pedido";
+import type { AlergiasQx } from "../alergias";
 import type { PublicacionDia } from "../publicacion";
 import type {
   CirugiaMesa,
@@ -67,6 +68,8 @@ export interface CirugiaMs extends CirugiaMesa {
   notas?: string | null;
   /** Su material (1284), leído de una vez para toda la semana. */
   materialPedido?: EstadoEnLista;
+  /** Solo en las del servicio; sin valor, no se enseñan. */
+  alergias?: AlergiasQx;
   /** Pintada por adelantado (`adelanto.ts`): la base aún no confirma que quedó ahí. */
   guardando?: boolean;
 }
@@ -107,6 +110,7 @@ export interface ColegiadaMs {
   apartadaEn: string | null;
   apartadaPor: string | null;
   materialPedido?: EstadoEnLista;
+  alergias?: AlergiasQx;
 }
 
 export interface LecturaMiServicio {
@@ -151,6 +155,8 @@ export interface ItemColaMs {
   material: "no_requiere" | "pedido" | "falta_pedir" | "confirmado";
   /** Su material (1284), leído de una vez para toda la cola. */
   materialPedido?: EstadoEnLista;
+  /** La cola no las enseña: son para pintar la cirugía en cuanto se suelta en su lugar. */
+  alergias?: AlergiasQx;
   sinCodigo: boolean;
   incapacidad: "RT" | "EG" | null;
   esperaDias: number | null;
