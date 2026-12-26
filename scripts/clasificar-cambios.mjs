@@ -1,8 +1,9 @@
 // Qué corre el CI (trabajo «cambios» de ci.yml).
 //   solo_texto: solo .md                          → nada más «guardas»; con otra cosa, también «verificar»
 //   sql:        supabase/, worker/, los guiones .sh o el propio CI → además «base-de-datos»
-//   completa:   un push, una corrida a mano, un PR con la etiqueta «pruebas-completas» recién puesta
+//   completa:   la de cada noche, una a mano, un push a main o un PR con la etiqueta «pruebas-completas» recién puesta
 //               → todo: además e2e, «supabase» y «base-de-datos-horas»
+// Un .md que lee la app o una prueba cuenta como código (RE_MD_LEIDO).
 // Si no se puede saber qué cambió un PR, corre también «base-de-datos».
 import { appendFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -14,7 +15,12 @@ export const ETIQUETA_COMPLETA = "pruebas-completas";
 /** Lo que usa «base-de-datos»: la base, el worker y los guiones que los prueban. */
 export const RE_SQL = /^supabase\/|^worker\/|^scripts\/[^/]+\.sh$|^\.github\/workflows\/ci\.yml$/;
 
-const esTexto = (archivo) => archivo.endsWith(".md");
+/** AVISOS-DE-TERCEROS.md se publica con la app (scripts/copiar-ocr.mjs) y los .md dentro del código son
+ *  casos de prueba, salvo los que solo explican la carpeta. */
+export const RE_MD_LEIDO =
+  /^AVISOS-DE-TERCEROS\.md$|^scripts\/pruebas\/casos\/.*\.md$|^(src|e2e|public|scripts|supabase|worker)\/(?!(.*\/)?(README|LEEME)\.md$).*\.md$/;
+
+const esTexto = (archivo) => archivo.endsWith(".md") && !RE_MD_LEIDO.test(archivo);
 
 export function clasificar(archivos, { completa = false } = {}) {
   const hay = archivos.length > 0;

@@ -1,22 +1,23 @@
 name: CI
 
 # En un PR corre lo rápido: «cambios», «guardas», «verificar» y, si toca SQL, «base-de-datos».
-# La corrida completa (además e2e, «supabase» y «base-de-datos-horas») es la de develop y main. A mano:
-# con la etiqueta «pruebas-completas» en un PR, o con «Run workflow» en una rama.
+# La corrida completa (además e2e, «supabase» y «base-de-datos-horas») es la de cada noche sobre develop, a
+# la 01:30 de Mérida, y la de main. A mano: con la etiqueta «pruebas-completas» en un PR, o con «Run
+# workflow» en una rama. Unir a develop no arranca ninguna prueba.
 on:
   pull_request:
     types: [opened, synchronize, reopened, closed, labeled]
   push:
-    branches: [main, develop]
-    paths-ignore: ["docs/**", "**/*.md"]
+    branches: [main]
+  schedule:
+    - cron: "30 7 * * *" # en UTC; sale de la rama por omisión (develop), con lo último unido
   workflow_dispatch:
 
-# Un grupo por PR y uno por rama en los push.
+# Un grupo por PR y uno por rama.
 # - PR: un commit nuevo cancela la corrida anterior. Al cerrarlo o unirlo («closed») arranca una corrida
 #   sin trabajos que solo cancela la que tuviera en marcha. El grupo va por número: en un PR ya unido,
 #   github.ref es la rama destino. Ponerle otra etiqueta no cancela nada: va en un grupo propio.
-# - Rama: una corrida a la vez, que nadie cancela. GitHub guarda solo la última en espera, así que la
-#   siguiente toma todo lo que se unió mientras tanto (las intermedias salen como canceladas).
+# - Rama: una corrida a la vez, que nadie cancela. Si se piden varias, GitHub deja en espera solo la última.
 concurrency:
   group: >-
     ci-${{ github.event_name != 'pull_request' && github.ref
@@ -101,8 +102,9 @@ jobs:
           BASE_REF: HEAD^1
           PUNTA: HEAD^2
           TITULO: ${{ github.event.pull_request.title }}
-      - name: Ganchos de .claude (límite de sesión y candado del Project Manager)
+      - name: Ganchos de .claude (aviso al arrancar, límite de sesión y candado del Project Manager)
         run: |
+          node .claude/hooks/probar-al-arrancar.mjs
           node .claude/hooks/probar-limite.mjs
           node .claude/hooks/probar-candado.mjs
       - name: Propiedad de migraciones

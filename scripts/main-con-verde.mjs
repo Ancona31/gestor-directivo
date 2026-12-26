@@ -27,7 +27,7 @@ async function principal() {
   const corrida = await corridaCompletaDe(crearApi({ repo, token }), COMMIT);
   if (!corrida) {
     console.error(
-      `::error::${COMMIT} no tiene una corrida completa en verde. Espera la de develop o pídela en ` +
+      `::error::${COMMIT} no tiene una corrida completa en verde. Espera la de la noche o pídela en ` +
         "Actions → CI → «Run workflow» sobre develop, y repite este trabajo cuando esté en verde.",
     );
     return 1;

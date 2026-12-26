@@ -183,10 +183,11 @@ Variables `PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD` (por defecto `localhost:543
 `.github/workflows/ci.yml`:
 
 - **En cada PR**, lo rápido: `cambios`, `guardas`, `verificar` y, si toca `supabase/`, `worker/`, un guion
-  `.sh` o el propio CI, `base-de-datos`. Si solo cambia `.md`, nada más `guardas`.
-- **En `develop` y `main`**, la corrida completa: además `e2e`, `supabase` y `base-de-datos-horas`. Va una
-  a la vez y unir otro PR no la cancela; la siguiente toma todo lo que se unió mientras tanto (las
-  intermedias salen como canceladas). Un push de puro `docs/` o `.md` no arranca ninguna.
+  `.sh` o el propio CI, `base-de-datos`. Si solo cambia `.md`, nada más `guardas` (los `.md` que lee la
+  app o una prueba cuentan como código).
+- **Cada noche**, a la 01:30 de Mérida, la corrida completa sobre `develop`: además `e2e`, `supabase` y
+  `base-de-datos-horas`. Toma todo lo unido en el día, va una a la vez y unir otro PR no la cancela. Unir a
+  `develop` no arranca ninguna prueba; un push a `main`, sí la completa.
 - **Completa a mano:** en un PR, ponle la etiqueta `pruebas-completas` (para repetirla, quítala y vuelve a
   ponerla; un commit nuevo la cancela). En una rama, Actions → CI → «Run workflow».
 - **En rojo**, el trabajo `resultado` dice qué PR entraron desde la última completa en verde. No detiene los
@@ -194,7 +195,7 @@ Variables `PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD` (por defecto `localhost:543
 - **Inestables:** la prueba que falla y pasa al repetirse queda anotada en el issue «Pruebas inestables», un
   comentario por corrida; en un PR, solo en el resumen de su corrida. Nunca se quita ni se salta.
 - **A `main`** solo entra un commit que ya tiene su corrida completa en verde, y sin que `main` le sume nada
-  (`main-con-verde`). Si ese commit es de puro texto, pide la corrida a mano sobre `develop`.
+  (`main-con-verde`). Si `develop` avanzó desde la noche, pide la corrida a mano.
 
 Los trabajos:
 
