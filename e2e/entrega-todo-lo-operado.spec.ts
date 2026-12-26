@@ -413,3 +413,68 @@ test("todo lo que se operó: dos del mismo paciente, quien no se internó y la q
   );
   await fotos(page, "6-cirugias-hoy", async () => undefined);
 });
+
+test("la guardia que nunca entregó: lo que cerró tarde lo enseña la siguiente entrega que se hace, con su nombre", async ({
+  page,
+}) => {
+  const { j, quien } = await conTresGuardias();
+  horaLocalDelServicio(j.servicioId, 10);
+  const debe = letra(j, -1);
+  const nunca = letra(j, -3);
+  const app = (await dispositivoDe(j.servicioId, quien[debe])).schema("app");
+  /** Horas contadas desde las 07:00 de hoy (SQL). */
+  const h = (horas: number) =>
+    `(app.inicio_de_guardia('${j.servicioId}', app.dia_de_guardia_de('${j.servicioId}', now())) + interval '${Math.round(horas * 60)} minutes')`;
+  const en = (horas: number) => psql(`select to_json(${h(horas)})#>>'{}'`);
+  // Entró a las 06:30, media hora antes de que terminara su guardia, y se cerró al mediodía.
+  const { data, error } = await app.rpc("fn_solicitar_urgencia", {
+    p_paciente: { nombre: "Ficticio De La Que Nunca Entregó", edad: "46", sexo: "M" },
+    p_datos: {
+      entrada_en: en(-48.5),
+      diagnostico_cie10: "S82.2",
+      diagnostico_texto: "Fractura expuesta de tibia",
+      procedimiento_cie9: "78.17",
+      procedimiento_texto: "Lavado de hombro",
+      motivo: "fractura_expuesta",
+      cirujano_id: await idDe(j.servicioId, j.medicos[0]),
+    },
+    p_clave: randomUUID(),
+  });
+  expect(error).toBeNull();
+  psql(`set session_replication_role = replica;
+        update public.cirugias set estado = 'realizada', entrada_quirofano = ${h(-48.5)}, salida_quirofano = ${h(-47)},
+               cerrada_en = ${h(-43)}, sangrado_ml = 50, complicaciones = false where id = '${data as string}'`);
+  /** Una entrega ya hecha: el corte (días desde hoy) y a qué hora. */
+  const hecha = (corte: number, horas: number) =>
+    psql(`set session_replication_role = replica;
+          insert into public.entregas_guardia (unidad_id, servicio_id, clave_idempotencia, guardia_desde, pacientes, entregada_en, relevo,
+                                               guardia_entrega_id, guardia_recibe_id)
+          select s.unidad_id, s.id, gen_random_uuid(), app.inicio_guardia_del_relevo(s.id, d.dia), 0, ${h(horas)}, d.dia, e.guardia_id, r.guardia_id
+            from public.servicios s
+           cross join lateral (select app.dia_de_guardia_de(s.id, now()) + ${corte} as dia) d
+           cross join lateral app.guardia_del_dia(s.id, d.dia - 1) e
+           cross join lateral app.guardia_del_dia(s.id, d.dia) r
+           where s.id = '${j.servicioId}'`);
+  // La suya (hace dos días) no se hizo; la siguiente entregó a las 05:30, cuando aquella todavía podía.
+  hecha(-1, -25.5);
+
+  await entrar(page, j, quien[debe]);
+  await hastaElFinal(page);
+  const anterior = paso(page).locator("[data-cirugias-aparte='anterior']");
+  await expect(anterior).toContainText("De guardias anteriores · 1");
+  await expect(anterior).toContainText("Ficticio De La Que Nunca Entregó");
+  await expect(anterior).toContainText(/lavado de hombro/i);
+  await expect(anterior).toContainText(`De la guardia ${nunca} del `);
+  // No cuenta como de esta guardia.
+  await expect(paso(page).locator("[data-resumen-cirugias]")).toHaveAttribute(
+    "data-resumen-cirugias",
+    "0",
+  );
+  await fotos(page, "7-la-que-nunca-entrego", () => anterior.scrollIntoViewIfNeeded());
+
+  // Si aquella sí entregó, tarde (05:45): ya la dijo ella y aquí no se repite.
+  hecha(-2, -25.25);
+  await hastaElFinal(page);
+  await expect(paso(page).locator("[data-resumen-cirugias]")).toBeVisible();
+  await expect(anterior).toHaveCount(0);
+});

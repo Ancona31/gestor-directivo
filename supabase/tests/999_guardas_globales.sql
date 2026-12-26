@@ -694,6 +694,7 @@ begin
     ('app.datos_por_recibir()', '{authenticated}'),
     ('app.entrega_de_guardia_en(date)', '{authenticated}'),
     ('app.entrega_por_recibir()', '{authenticated}'),
+    ('app.entrega_resuelta(uuid, date, timestamptz)', '{}'),
     ('app.estado_por_recibir(uuid, uuid, timestamptz)', '{}'),
     ('app.inicio_del_dia_de_guardia(date)', '{authenticated}'),
     ('app.relevo_por_recibir(uuid, uuid, timestamptz)', '{}'),

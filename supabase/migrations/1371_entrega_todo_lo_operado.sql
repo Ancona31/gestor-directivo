@@ -10,7 +10,8 @@
 --   · La que nunca se ligó a su ingreso sale en la tarjeta de ese paciente, si está en el censo de la entrega.
 --   · Aparte («cirugias_aparte»): la de quien no se internó, y la que entró en una guardia de antes y se cerró después de
 --     la última entrega, con la guardia a la que pertenece. No cuentan otra vez: la cuenta es solo de lo de esta guardia.
---     Mientras la anterior no entregue y todavía pueda hacerlo, la enseña ella.
+--     Mientras la anterior no entregue y todavía pueda hacerlo, la enseña ella. Si al final no entrega, la enseña la
+--     siguiente entrega que se haga, aunque sea dos guardias después: sale en una sola y no se pierde.
 --   · El ingreso posquirúrgico sin su cirugía registrada sale operado por su ingreso, aunque se capture cuando el
 --     paciente ya entró a otra cirugía.
 --
@@ -34,6 +35,15 @@ revoke all on function app.inicio_del_dia_de_guardia(date) from public, anon, se
 grant execute on function app.inicio_del_dia_de_guardia(date) to authenticated;
 
 -- ── Las cirugías que enseña la entrega del corte p_corte ───────────────────────────────────────────
+-- ¿Ya se hizo esa entrega en ese instante, o ya no se podía hacer? Mientras no, lo de su guardia lo enseña ella.
+create function app.entrega_resuelta(p_servicio uuid, p_corte date, p_instante timestamptz) returns boolean
+language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+  select p_instante >= app.fin_de_la_entrega(p_servicio, p_corte)
+      or exists (select from public.entregas_guardia e
+                  where e.servicio_id = p_servicio and e.relevo = p_corte and e.entregada_en <= p_instante)
+$$;
+revoke all on function app.entrega_resuelta(uuid, date, timestamptz) from public, anon, authenticated, service_role;
+
 create function app.cirugias_de_la_entrega(p_corte date)
 returns table(cirugia_id uuid, estancia_id uuid, anterior boolean, entro timestamptz, datos jsonb, quien jsonb)
 language plpgsql stable security definer set search_path = pg_catalog, public, pg_temp as $$
@@ -41,35 +51,57 @@ language plpgsql stable security definer set search_path = pg_catalog, public, p
 declare
   v_servicio uuid := app.servicio_id();
   v_desde timestamptz;
-  v_previa public.entregas_guardia;
-  v_ya_dicho timestamptz;  -- lo que se registró hasta aquí ya lo enseñó la entrega anterior
+  v_hecha timestamptz;    -- cuándo se hizo esta entrega: lo de guardias anteriores se queda como estaba entonces
+  v_buscar timestamptz;   -- desde qué registro se buscan
 begin
   -- Los mismos que leen las urgencias y la programación.
   if v_servicio is null or p_corte is null or not coalesce(app.ambito() in ('jefe', 'personal'), false) then
     return;
   end if;
   v_desde := app.inicio_de_guardia(v_servicio, p_corte - 1);
-  v_previa := app.entrega_del_relevo(v_servicio, p_corte - 1);
-  v_ya_dicho := case when v_previa.cierre = 'guardia' then v_previa.entregada_en
-                     -- El jefe la dio por entregada, o ya no se entregó: lo de antes de las 07:00 se cerró en su guardia.
-                     when v_previa.id is not null or now() >= app.fin_de_la_entrega(v_servicio, p_corte - 1) then v_desde end;
+  select e.entregada_en into v_hecha from public.entregas_guardia e
+   where e.servicio_id = v_servicio and e.relevo = p_corte and e.cierre = 'guardia';
+  -- La última que se hizo ya enseñó todo lo de antes, menos lo de la guardia que en ese momento todavía podía entregar:
+  -- eso se cerró a lo más un día antes (25 horas, por el cambio de horario). Si no hay ninguna, una semana.
+  select e.entregada_en - interval '25 hours' into v_buscar from public.entregas_guardia e
+   where e.servicio_id = v_servicio and e.cierre = 'guardia' and e.relevo <> p_corte and (v_hecha is null or e.entregada_en < v_hecha)
+   order by e.entregada_en desc limit 1;
+  v_buscar := coalesce(v_buscar, v_desde - interval '7 days');
   return query
   with conjunto as (
-    select (x ->> 'cirugia_id')::uuid as id, x ->> 'estado' as situacion, false as anterior
+    select (x ->> 'cirugia_id')::uuid as id, x ->> 'estado' as situacion, false as anterior, p_corte - 1 as dia
       from jsonb_array_elements(app.cirugias_de_la_guardia(p_corte - 1) -> 'lista') x
     union all
-    -- De antes de esta guardia y registradas cuando la entrega anterior ya se había hecho: la realizada por su cierre;
-    -- la urgencia sin cerrar, por su registro.
-    select a.id, a.estado::text, true
-      from public.cirugias a
-     where a.servicio_id = v_servicio and a.estado = 'realizada' and a.cerrada_en > v_ya_dicho
-    union all
-    select a.id, 'programada', true
-      from public.cirugia_urgencias w
-      join public.cirugias a on a.id = w.cirugia_id and a.servicio_id = v_servicio
-      left join public.programaciones_quirofano p on p.cirugia_id = a.id and p.servicio_id = v_servicio and p.liberada_en is null
-     where w.servicio_id = v_servicio and w.anulada_en is null and w.solicitada_en > v_ya_dicho
-       and a.estado in ('programada', 'en_cola') and app.cirugia_abierta(a) and coalesce(p.inicio, w.entrada_en) < v_desde
+    -- De guardias anteriores, registradas tarde: después de las 07:00 en que terminó su guardia, o de que ella entregara.
+    -- Que la suya ya no las pueda enseñar, y que ninguna ya hecha las haya enseñado: ni la suya ni otra posterior.
+    select t.id, t.situacion, true, t.dia
+      from (
+        select a.id, 'realizada' as situacion, a.cerrada_en as registro,
+               app.dia_de_guardia_de(v_servicio, coalesce(a.entrada_quirofano, w.entrada_en, a.salida_quirofano)) as dia
+          from public.cirugias a
+          left join public.cirugia_urgencias w on w.cirugia_id = a.id and w.servicio_id = v_servicio and w.anulada_en is null
+           -- La que se suspendió ya no cuenta por esa entrada (1312).
+           and not exists (select from public.cirugia_suspensiones x where x.servicio_id = v_servicio and x.cirugia_id = a.id
+                              and x.tipo = 'suspendida' and x.anulada_en is null)
+         where a.servicio_id = v_servicio and a.estado = 'realizada' and a.cerrada_en > v_buscar
+        union all
+        select a.id, 'programada', w.solicitada_en, app.dia_de_guardia_de(v_servicio, coalesce(p.inicio, w.entrada_en))
+          from public.cirugia_urgencias w
+          join public.cirugias a on a.id = w.cirugia_id and a.servicio_id = v_servicio
+          left join public.programaciones_quirofano p on p.cirugia_id = a.id and p.servicio_id = v_servicio and p.liberada_en is null
+         where w.servicio_id = v_servicio and w.anulada_en is null and w.solicitada_en > v_buscar
+           and a.estado in ('programada', 'en_cola') and app.cirugia_abierta(a)
+      ) t
+     where t.dia < p_corte - 1 and (v_hecha is null or t.registro <= v_hecha)
+       and app.entrega_resuelta(v_servicio, t.dia + 1, coalesce(v_hecha, now()))
+       and (t.registro >= app.inicio_de_guardia(v_servicio, t.dia + 1)
+            or exists (select from public.entregas_guardia e
+                        where e.servicio_id = v_servicio and e.relevo = t.dia + 1 and e.cierre = 'guardia' and e.entregada_en < t.registro))
+       and not exists (select from public.entregas_guardia e
+                        where e.servicio_id = v_servicio and e.cierre = 'guardia' and e.relevo <> p_corte
+                          and (v_hecha is null or e.entregada_en < v_hecha) and t.registro <= e.entregada_en
+                          and (e.relevo = t.dia + 1
+                               or (e.relevo > t.dia + 1 and app.entrega_resuelta(v_servicio, t.dia + 1, e.entregada_en))))
   )
   select c.id, est.id, k.anterior, h.entro,
          jsonb_build_object(
@@ -90,9 +122,8 @@ begin
            'sin_cerrar', k.situacion <> 'realizada'),
          jsonb_build_object(
            'nombre', pa.nombre_completo, 'cama', est.cama,
-           'guardia', case when k.anterior then (
-             select jsonb_build_object('dia', d.dia, 'nombre', (select g.nombre from app.guardia_del_dia(v_servicio, d.dia) g))
-               from (select app.dia_de_guardia_de(v_servicio, h.entro) as dia) d) end)
+           'guardia', case when k.anterior then jsonb_build_object('dia', k.dia,
+                        'nombre', (select g.nombre from app.guardia_del_dia(v_servicio, k.dia) g)) end)
     from conjunto k
     join public.cirugias c on c.id = k.id and c.servicio_id = v_servicio
     join public.pacientes pa on pa.id = c.paciente_id and pa.unidad_id = c.unidad_id
@@ -110,7 +141,7 @@ begin
          and e.invalidada_en is null and e.egreso_tipo is distinct from 'registro_invalido'
          and (e.egreso_en is null or e.egreso_en >= v_desde)
        order by (e.id = c.estancia_id) desc nulls last, e.ingreso_en desc, e.id limit 1) est on true
-   where h.entro is not null and (not k.anterior or h.entro < v_desde);
+   where h.entro is not null;
 end $$;
 revoke all on function app.cirugias_de_la_entrega(date) from public, anon, service_role;
 grant execute on function app.cirugias_de_la_entrega(date) to authenticated;
