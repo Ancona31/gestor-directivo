@@ -10,7 +10,8 @@ Lo que solo estaba en la conversación. El estado de cada pedido está en `TABLE
    - Base pone al día el 233 y el 234, y avisa en verde. El 234 trae los textos corregidos y su relevo.
    - Unidos esos dos, **avisar a Acceso** que ponga al día el 231 y el 232 con 1310 y 1311; deben pasar `verificar:guardados`. Está esperando ese aviso.
    - Los de Piso traen números provisionales 1380, 1390 y 1395, y el enlace del día 1317. El final se da al unir. Los de Piso deben adaptarse a `verificar:guardados`.
-4. **Revisiones que faltan:** lo corregido del 240 y del 242 lo comprueba Rendimiento; lo corregido del 241, Quirófano; el 238 de Material, una sesión que no lo construyó (Rendimiento es la más libre); la franja y el enlace del día de Quirófano, también. El enlace necesita revisión de privacidad con cuidado: los datos que no se enseñan no deben llegar a la página.
+   - El 240 se une dentro del 242. El 241, el 240 y el 242 ya pasaron su revisión. **Al unir el 234, avisar a la vez** a Acceso, Piso, Material y Quirófano para que pongan todo al día con sus números finales y las pruebas corran juntas.
+4. **Revisiones que faltan:** lo corregido del 238 lo comprueba Rendimiento; el enlace del día (PR 244), una sesión que no lo construyó. El enlace necesita revisión de privacidad con cuidado: los datos que no se enseñan no deben llegar a la página.
 5. **No se abren relevos.** Ángel lo corrigió el 26-dic: una sola sesión por módulo hasta terminar la aplicación; al llenarse guarda, se resume y sigue. Ya se les avisó a todas. El control automático es el pedido 2026-12-26-15, de Rendimiento, y va primero.
 6. **Para el relevo de Piso:** Alergias de la fase 1 (con «Pedir confirmación» y «Preguntar por el nuevo»); la entrega de guardia, donde una cirugía podría salir dos veces (visto leyendo, falta reproducir); «Cirugías hoy» del tablero del jefe, con el mismo conjunto que «Cómo va la guardia»; y construir la maqueta de pendientes cuando Ángel la apruebe.
 
