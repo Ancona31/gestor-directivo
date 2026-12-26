@@ -1,5 +1,5 @@
--- 1490 · Base: las piezas comunes de los guardados reconocen a quien modera la colegiada con su cuenta.
--- NÚMERO PROVISIONAL: 1490 aparta el lugar; se cambia al unir el PR. Pedido 2026-12-26-43.
+-- 1319 · Base: las piezas comunes de los guardados reconocen a quien modera la colegiada con su cuenta.
+-- Pedido 2026-12-26-43.
 --
 -- app.guardado_ambito (1308) dice la unidad, el servicio y la persona de quien guarda. Quién puede guardar:
 --  · sesión de dispositivo con su persona: médico de base, residente, colegiada (médico y asistente) y proveedor;
