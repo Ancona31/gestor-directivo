@@ -13,7 +13,7 @@ Lo que solo estaba en la conversación. El estado de cada pedido está en `TABLE
 | 265 Base, tipos de cuenta | 1335 | Solo pruebas. Ya revisado por Acceso; archivos vistos |
 | 262 Acceso, cierre de la fase 1 | 1336 a 1338 | Ya revisado (5ca72a55); ver sus archivos. Se le suma «Dejar…» en cinco pantallas del 251: Base revisa solo eso. La protección de Acceso no se enciende sin este PR. Al unirse el 251, avisar a Acceso para que traiga `develop` y corra sus pruebas. Quitar la escritura directa: rama aparte, sin PR; pedirla días después de publicarse |
 | 257 Quirófano, fase 1 (1 de 5) | 1345 a 1347 | En verde (93f1f3da). Lo revisa Material (47). Al unirse el 244, Quirófano arregla el choque, cambia números y repite pruebas |
-| 259 y 260 Base, fase 2 | Por dar | 259: lo revisa Rendimiento (46); va después de Acceso y Piso. 260: Base lo corrige y saca una parte a un PR chico, que necesita número pronto; el resto va al final, con `develop` al día |
+| 259 y 260 Base, fase 2 | Por dar | 259: revisado; Base lo parte en dos. Unir primero la base y, cuando esté en staging, la app: al revés nadie puede entrar. 260: Base lo corrige y saca una parte a un PR chico, que necesita número pronto; el resto va al final, con `develop` al día |
 | 266 Material, fase 1 | 1340 a 1343 | Esperar su REPORTE; lo revisa Quirófano |
 
    Sin migración: 261 (Base corrige ocho puntos y Acceso los comprueba); 267 (ya revisado: unir en verde). Archivos vistos; 247 (Configuración en vivo: Quirófano corrige y Material comprueba).
@@ -24,8 +24,8 @@ Lo que solo estaba en la conversación. El estado de cada pedido está en `TABLE
 6. **Fase 1 en curso, apagada:** Piso (18, alergias; luego 19, completar con la opción A, y «Cirugías hoy» del jefe, con el mismo conjunto que «Cómo va la guardia»), Material (21) y Quirófano (22). Acceso ya construyó la suya. Se enciende en pruebas por módulo: primero Piso, cuando estén publicados alergias y también cama, estado, alta y traslado, revisados encendidos (lo hace Base, si confirma que se puede por módulo).
 7. **Material,** en su primer PR de la fase 1: cancelar los pendientes de elegir material que quedaron abiertos en cirugías ya cerradas, y que un cierre con hora corregida regrese el pendiente que canceló por error.
 8. **Turnos después del 265 (1335):** 262 (1336 a 1338), 269 de Piso, alergias (1339, la revisa Acceso, 48; archivos vistos), 266 de Material (1340 a 1343, lo revisa Quirófano), completar de Piso (1344), 257 (1345 a 1347), 259 y, al final, 260. Si uno se atora y el siguiente está en verde, cambiar números en vez de esperar.
-9. **Base,** en orden: PR chico que sale del 260 (darle número al estar en verde), 261, resto del 260. También se le preguntó, por mensaje, por los dispositivos con acceso solo de quirófano, y debe acordar con Piso qué falta para encender `piso`.
-10. **Rendimiento:** termina la revisión del 259 y prepara un PR con e2e en tres trabajadores y tres ajustes; lo revisa Base.
+9. **Base,** en orden: 265 con el número 1335 (seguía en 1319), 267 (falló una parte de e2e; ve si es inestable), PR chico que sale del 260 (darle número al estar en verde), base del 259, 261, app del 259, resto del 260. También se le preguntó, por mensaje, por los dispositivos con acceso solo de quirófano, y debe acordar con Piso qué falta para encender `piso`.
+10. **Rendimiento:** prepara un PR con e2e en tres trabajadores y tres ajustes; lo revisa Base.
 11. **Quirófano,** en su siguiente PR (Ajustes): los dos detalles menores del enlace del día y «Dejar…» en sus tarjetas. No abre Ajustes hasta que se una el 257. Las sesiones suben su rama sin PR en cada punto estable.
 12. Falta confirmar que una sesión real se limpie sola con el control nuevo; solo se ha visto en una de práctica.
 
