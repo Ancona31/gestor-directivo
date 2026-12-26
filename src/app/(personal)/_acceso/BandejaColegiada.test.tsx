@@ -1,5 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ZonaDeLaUnidad } from "@/componentes/ui";
 
 // La bandeja del moderador (1101): lee con la sesión de quien mira, sin props; sin moderador o sin
 // nada que mostrar no pinta nada. Datos ficticios.
@@ -34,7 +35,9 @@ const fila = {
 
 async function pinta() {
   const el = await BandejaColegiada();
-  return el ? renderToStaticMarkup(el) : "";
+  return el
+    ? renderToStaticMarkup(<ZonaDeLaUnidad zona="America/Mexico_City">{el}</ZonaDeLaUnidad>)
+    : "";
 }
 
 describe("BandejaColegiada", () => {

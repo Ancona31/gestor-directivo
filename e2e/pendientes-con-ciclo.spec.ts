@@ -30,7 +30,7 @@ import {
 // Pendientes que cierran su ciclo con un formato (docs/decisiones/2026-12-03-pendientes-con-formato.md;
 // 0401): pedir → imprimir (o «Ya la entregué sin imprimir») → recabar → se cierra con su resultado;
 // rápidos ligados a su hoja; «Otro» con nota; el médico de base completa (1000) y, fuera del pase,
-// asigna primero; el jefe ve «Asignar» en primer plano y lo atorado en «Ahora». Con CAPTURAS_I1=1 deja
+// asigna aparte; el jefe hace lo que sigue, asigna aparte y ve lo atorado en «Ahora». Con CAPTURAS_I1=1 deja
 // capturas a 390 y 1280. Datos ficticios.
 test.skip(!haySupabase, motivoSinSupabase);
 test.describe.configure({ timeout: 180_000 });
@@ -325,11 +325,12 @@ test("pendiente simple: un toque (p9); con evidencia, «¿Quedó hecho?» con no
   await r.click();
   await expect(page.getByRole("dialog", { name: "¿Quedó hecho?" })).toHaveCount(0);
   await expect.poll(() => estadoDe(simple), { timeout: 15_000 }).toMatch(/^resuelto/);
-  // Con evidencia (el clip del renglón en Pendientes): «¿Quedó hecho?» con nota y fotos.
+  // Con evidencia (la tarjeta abierta en Pendientes): «¿Quedó hecho?» con nota y fotos.
   await page.goto("/pendientes");
-  const clip = page.locator(`[data-vigente="${id}"] [data-evidencia="hoja"]`);
-  await esperarHidratacion(clip);
-  await clip.click();
+  const tarjeta = page.locator(`[data-vigente="${id}"]`);
+  await esperarHidratacion(tarjeta.locator("[data-abrir-pendiente]"));
+  await tarjeta.locator("[data-abrir-pendiente]").click();
+  await tarjeta.locator('[data-evidencia="hoja"]').click();
   const hoja = page.getByRole("dialog", { name: "¿Quedó hecho?" });
   await expect(hoja).toBeVisible();
   const hecho = hoja.getByRole("button", { name: "Hecho", exact: true });
@@ -351,7 +352,7 @@ test("pendiente simple: un toque (p9); con evidencia, «¿Quedó hecho?» con no
   await ctx.close();
 });
 
-test("médico de base: completa (1000) y en la ficha asigna primero a un residente", async ({
+test("médico de base: en la ficha tocar hace lo que sigue (1000) y asigna aparte a un residente", async ({
   browser,
 }) => {
   const e = await escenario("Paciente Prueba Ciclo Base");
@@ -367,11 +368,16 @@ test("médico de base: completa (1000) y en la ficha asigna primero a un residen
   const page = await entrarPersona(ctx, e.j, medico);
   const f = await ficha(page, e);
   const r = renglon(f, id);
-  // Fuera del pase su toque es «Asignar»; completar es la acción secundaria de la hoja.
-  await expect(r).toHaveAccessibleName(/^Asignar: Electrocardiograma/);
-  await expect(f.locator(`[id="pendiente-${id}"] [data-tiempo]`)).toHaveCount(0);
+  // Su toque es lo que sigue, como al residente; asignar es su botón aparte (Ángel, 26 dic).
+  await expect(r).toHaveAccessibleName(/^Imprimir solicitud: .*lectrocardiograma/);
+  await expect(f.locator(`[id="pendiente-${id}"] [data-tiempo="pedir"]`)).toHaveCount(1);
   await esperarHidratacion(r);
   await r.click();
+  const imprimir = page.getByRole("dialog", { name: /Imprimir solicitud/ });
+  await expect(imprimir).toBeVisible({ timeout: 20_000 });
+  await page.keyboard.press("Escape");
+  await expect(imprimir).toBeHidden();
+  await f.locator(`[data-asignar-pendiente="${id}"]`).click();
   const hoja = page.getByRole("dialog", { name: /Electrocardiograma/ });
   await expect(hoja.locator("[data-hoja-asignar]")).toBeVisible();
   await expect(hoja.getByRole("button", { name: "Completarlo yo" })).toBeVisible();
@@ -391,7 +397,7 @@ test("médico de base: completa (1000) y en la ficha asigna primero a un residen
   await ctx.close();
 });
 
-test("jefe: «Asignar» en primer plano (completar es secundario) y «Ahora» muestra lo atorado", async ({
+test("jefe: tocar hace lo que sigue, «Asignar» va aparte y «Ahora» muestra lo atorado", async ({
   browser,
 }) => {
   const e = await escenario("Paciente Prueba Ciclo Jefe");
@@ -428,9 +434,9 @@ test("jefe: «Asignar» en primer plano (completar es secundario) y «Ahora» mu
   // De nuevo la ficha, sin el menú abierto.
   const f = await ficha(page, e);
   const r = renglon(f, id);
-  await expect(r).toHaveAccessibleName(/^Asignar: Tele de tórax/);
+  await expect(r).toHaveAccessibleName(/^Imprimir solicitud: .*ele de tórax/);
   await esperarHidratacion(r);
-  await r.click();
+  await f.locator(`[data-asignar-pendiente="${id}"]`).click();
   const hoja = page.getByRole("dialog", { name: /Tele de tórax/ });
   await expect(hoja.locator("[data-hoja-asignar]")).toBeVisible();
   // Lo principal: asignar (relleno); «Prioritario» es un interruptor en el grupo (m3) y
@@ -457,7 +463,7 @@ test("jefe: «Asignar» en primer plano (completar es secundario) y «Ahora» mu
   await expect(f.locator(`[id="pendiente-${id}"]`)).toContainText(/para R2/, { timeout: 20_000 });
   await expect(f.locator(`[id="pendiente-${id}"]`)).toContainText("Falta pedir");
   // «Completarlo yo» sigue a la mano: lleva al flujo del residente (imprimir la solicitud).
-  await renglon(f, id).click();
+  await f.locator(`[data-asignar-pendiente="${id}"]`).click();
   await page
     .getByRole("dialog", { name: /Tele de tórax/ })
     .getByRole("button", { name: "Completarlo yo" })
@@ -537,7 +543,7 @@ test("capturas: pedir, recabar, cierre, «Otro», asignar y lo atorado a 390 y 1
     // Médico de base: asignar.
     const pm = await entrarPersona(ctx, e.j, e.j.medicos[0]);
     const fm = await ficha(pm, e);
-    await renglon(fm, tele).click();
+    await fm.locator(`[data-asignar-pendiente="${tele}"]`).click();
     await expect(pm.locator("[data-hoja-asignar]")).toBeVisible();
     await foto(pm, `${n}-medico-de-base-asigna`);
     await pm.close();
@@ -555,7 +561,7 @@ test("capturas: pedir, recabar, cierre, «Otro», asignar y lo atorado a 390 y 1
     await expect(pj.locator("[data-ahora]")).toBeVisible({ timeout: 20_000 });
     await foto(pj, `${n}-jefe-resumen-de-piso`);
     const fj = await ficha(pj, e);
-    await renglon(fj, labs).click();
+    await fj.locator(`[data-asignar-pendiente="${labs}"]`).click();
     await expect(pj.locator("[data-hoja-asignar]")).toBeVisible();
     await foto(pj, `${n}-jefe-asignar`);
     await jctx.close();

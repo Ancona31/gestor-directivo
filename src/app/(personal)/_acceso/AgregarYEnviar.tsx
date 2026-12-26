@@ -9,7 +9,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { Avatar, Aviso, Boton, Hoja, Icono, Insignia, clases } from "@/componentes/ui";
+import { Avatar, Aviso, Boton, Hoja, Icono, Insignia, clases, useZona } from "@/componentes/ui";
 import { nombreNormalizado } from "@/lib/acceso/accesos-jefatura";
 import {
   erroresDeLaBase,
@@ -32,7 +32,7 @@ import {
   type Entrega,
   type EstadoEntrega,
 } from "@/lib/acceso/resultado-envio";
-import { paredMerida } from "@/lib/dominio/fechas";
+import { horaDe } from "@/lib/acceso/cuando";
 import { iniciales } from "@/lib/dominio/plantilla";
 import {
   actualizarEnviosPendientes,
@@ -92,10 +92,6 @@ let consecutivo = 0;
 function renglonNuevo(nombre = ""): RenglonPersona {
   consecutivo += 1;
   return { id: `r${consecutivo}`, nombre, telefono: "" };
-}
-
-function hora(iso: string): string {
-  return paredMerida(new Date(iso)).slice(11, 16);
 }
 
 /**
@@ -1135,6 +1131,7 @@ function RenglonEntrega({
   extremo?: ReactNode;
   children?: ReactNode;
 }) {
+  const zona = useZona();
   return (
     <li
       data-entrega=""
@@ -1145,7 +1142,7 @@ function RenglonEntrega({
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="text-cuerpo text-texto [overflow-wrap:break-word]">{entrega.nombre}</span>
         <small className="text-pie text-texto-secundario">
-          {detalleDeEntrega(entrega, hora(entrega.en))}
+          {detalleDeEntrega(entrega, horaDe(entrega.en, zona))}
         </small>
         {children}
       </span>

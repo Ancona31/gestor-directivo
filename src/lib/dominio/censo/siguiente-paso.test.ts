@@ -40,17 +40,13 @@ describe("pendientes que se cierran haciendo (p1)", () => {
     expect(destinoDePendiente({ tipo: "otro", origen: "manual", datos: {} }, "e-1")).toBeNull();
   });
 
-  it("p2: el cierre sin «No aplica» y asignable; otro servicio y traslado, con su trámite", () => {
+  it("p2: el cierre sin «No aplica»; otro servicio y traslado, con su trámite", () => {
     expect(ofreceNoAplica({ ...cierre, puede_no_aplica: true })).toBe(false);
     expect(
       ofreceNoAplica({ tipo: "curacion", origen: "regla", datos: {}, puede_no_aplica: true }),
     ).toBe(true);
     const renglon = { ...cierre, solicitud: null };
-    expect(accionDeRenglon(renglon, "jefe", "e-1")).toEqual({
-      etiqueta: "Asignar",
-      como: "asignar",
-    });
-    expect(accionDeRenglon(renglon, "residente", "e-1").ruta).toBe("/quirofano/cierre/cx-1");
+    expect(accionDeRenglon(renglon, "e-1").ruta).toBe("/quirofano/cierre/cx-1");
     expect(sePalomea({ tipo: "a_cargo_otro_servicio" })).toBe(false);
     expect(sePalomea({ tipo: "envio_tercer_nivel" })).toBe(false);
     expect(destinoDePendiente({ tipo: "a_cargo_otro_servicio" }, "e-1")?.href).toBe(
