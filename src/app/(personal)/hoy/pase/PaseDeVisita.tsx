@@ -77,6 +77,7 @@ import { ProveedorHistorialPase } from "./datos-historial";
 import { PanelHistorial } from "./HistorialDelPase";
 import { RielCamas, type MarcasCama } from "./RielCamas";
 import { diaDeGuardiaEn } from "@/lib/dominio/corte-guardia";
+import { ahoraDelServidor } from "@/lib/dominio/reloj";
 import { enSegundoPlano, guardarAccion } from "@/lib/navegacion/acciones";
 
 export interface PropsPase {
@@ -392,7 +393,7 @@ function PaseDeEstaVisita({
       irA(indice + 1);
       return;
     }
-    const en = new Date().toISOString();
+    const en = ahoraDelServidor().toISOString();
     setLocales((m) => new Map(m).set(p.estancia_id, { id: null, visto_en: en }));
     setAviso(`Visto: ${cama(p)}, ${p.paciente.nombre}`);
     irA(indice + 1);

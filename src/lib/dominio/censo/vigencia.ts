@@ -11,6 +11,7 @@
  * hora de captura). Solo cuentan los VALORES de los laboratorios requeridos (Hb, TP y plaquetas
  * siempre; glucosa del diabético; TSH del tiroideo): una foto de la hoja no es un valor.
  */
+import { ahoraDelServidor } from "../reloj";
 import type { EstudioLab } from "./tipos";
 
 /** Plazo de fábrica (banderas.censo.vigencia_labs_dias). */
@@ -32,7 +33,7 @@ const aDias = (dia: string) => Math.round(Date.parse(`${dia}T00:00:00Z`) / DIA);
 export function diasRestantesLab(
   tomadoEn: string | Date,
   dias: number | null | undefined,
-  ahora: string | Date = new Date(),
+  ahora: string | Date = ahoraDelServidor(),
 ): number {
   const plazo = Number.isFinite(dias)
     ? Math.max(1, Math.trunc(dias as number))
@@ -73,7 +74,7 @@ export function vigenciaDeLabs(
   labs: Partial<Record<EstudioLab, { tomado_en: string } | null>>,
   comorbilidades: readonly string[],
   dias: number = VIGENCIA_LABS_FABRICA,
-  ahora: string | Date = new Date(),
+  ahora: string | Date = ahoraDelServidor(),
 ): { restantes: number | null; vencidos: EstudioLab[] } {
   let restantes: number | null = null;
   const vencidos: EstudioLab[] = [];

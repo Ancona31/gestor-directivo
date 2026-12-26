@@ -7,17 +7,24 @@ import {
   versionAlMandar,
   type Adelanto,
 } from "@/lib/dominio/quirofano/mi-servicio/adelanto";
-import { colaAcomodada, type ColaAcomodable } from "@/lib/dominio/quirofano/mi-servicio/cola";
+import {
+  colaAcomodada,
+  ordenVisto,
+  textosDelOrden,
+  type ColaAcomodable,
+} from "@/lib/dominio/quirofano/mi-servicio/cola";
 import type { OperacionMs } from "@/lib/dominio/quirofano/mi-servicio/deshacer";
 import type { QuedoMs } from "@/lib/dominio/quirofano/mi-servicio/comprobar";
 import type {
   CirugiaMs,
   ColaMs,
+  ItemColaMs,
   LecturaMiServicio,
   ResultadoMs,
 } from "@/lib/dominio/quirofano/mi-servicio/tipos";
 import { ocupar } from "@/lib/navegacion/momento-seguro";
 import { ordenarColaMsAccion } from "@/lib/servidor/quirofano/mi-servicio/acciones";
+import { useChoque } from "../useChoque";
 import { conComprobacion, seQueda, SIN_SABER, sinRespuesta } from "./conComprobacion";
 
 type Programar = Extract<OperacionMs, { op: "programar" }>;
@@ -148,17 +155,36 @@ export function useAdelantos({
 
   // ── La cola a mano ──
   const dudas = useRef(new Set<string>());
-  const guardarOrden = async (p: ColaAcomodable, ids: readonly string[], soloRevisar = false) => {
-    const r = await conComprobacion({
-      op: { op: "ordenarCola", cola: p, ids },
-      lanzar: () => ordenarColaMsAccion({ cola: p, ids: [...ids] }).catch(sinRespuesta),
-      antes: null,
-      dudas: dudas.current,
-      soloRevisar,
+  const { guardar: guardarSinPisar, tarjeta: tarjetaDeCola } = useChoque(lectura?.zona);
+  const guardarOrden = async (
+    p: ColaAcomodable,
+    ids: readonly string[],
+    lista: readonly ItemColaMs[],
+    soloRevisar = false,
+  ) => {
+    const r = await guardarSinPisar({
+      envio: [p, ids],
+      visto: ordenVisto(lista),
+      lanzar: (visto, clave) =>
+        conComprobacion({
+          op: { op: "ordenarCola", cola: p, ids },
+          lanzar: () =>
+            ordenarColaMsAccion({ cola: p, ids: [...ids], visto, clave }).catch(sinRespuesta),
+          antes: null,
+          dudas: dudas.current,
+          soloRevisar,
+        }),
+      textos: (d) =>
+        textosDelOrden(d, ids, (id) => {
+          const i = lista.find((x) => x.ref.id === id);
+          return i && (i.paciente.nombre ?? i.paciente.iniciales);
+        }),
     });
     if (!r.ok) {
       setOrden(null);
-      alFallarCola(r, () => void guardarOrden(p, ids, true));
+      // Se dejó el de la otra persona: se vuelve a leer y se ve.
+      if (r.choque) return void releer();
+      alFallarCola(r, () => void guardarOrden(p, ids, lista, true));
       if (seQueda(r) && r.pista === SIN_SABER) return;
     }
     void releer();
@@ -166,13 +192,14 @@ export function useAdelantos({
   /** Se ve al soltar y se guarda para todo el servicio. Sin ids, vuelve al orden sugerido. */
   const acomodar = (p: ColaAcomodable, ids: readonly string[]) => {
     if (ids.length) setOrden({ base, cola: colaAcomodada(acomodada, p, ids) });
-    void guardarOrden(p, ids);
+    void guardarOrden(p, ids, acomodada[p]);
   };
 
   return {
     lectura: pintada,
     cola,
     acomodar,
+    tarjetaDeCola,
     correr,
     claveDe,
     soltarClave,

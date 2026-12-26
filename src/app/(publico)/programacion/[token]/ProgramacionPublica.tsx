@@ -19,15 +19,16 @@ import { fechaLarga, mayuscula } from "@/lib/dominio/quirofano/dia";
 import { duracionCorta } from "@/lib/dominio/quirofano/tiempo";
 import { PALETA_SERVICIOS } from "@/lib/dominio/quirofano/colores";
 import { codigoConTexto } from "@/lib/dominio/quirofano/cie";
+import { casilla } from "@/lib/navegacion/pestana";
 
 type Publicada = Extract<Datos, { estado: "publicada" }>;
 
 /** Las palomitas «Ya lo capturé» de este equipo (solo aquí: nunca salen del navegador). */
-const LLAVE = "argus-programacion-capturadas";
+const CAPTURADAS = casilla("argus-programacion-capturadas");
 
 function leerCapturadas(): Record<string, string> {
   try {
-    const t = window.localStorage.getItem(LLAVE);
+    const t = CAPTURADAS.leer();
     const o = t ? (JSON.parse(t) as unknown) : null;
     return o && typeof o === "object" && !Array.isArray(o) ? (o as Record<string, string>) : {};
   } catch {
@@ -35,11 +36,8 @@ function leerCapturadas(): Record<string, string> {
   }
 }
 function guardarCapturadas(c: Record<string, string>) {
-  try {
-    window.localStorage.setItem(LLAVE, JSON.stringify(c));
-  } catch {
-    // Sin almacenamiento (ventana privada): la palomita dura mientras la página esté abierta.
-  }
+  // Sin almacenamiento (ventana privada): la palomita dura mientras la página esté abierta.
+  CAPTURADAS.poner(JSON.stringify(c));
 }
 
 function estiloColor(c: CirugiaColegiada) {

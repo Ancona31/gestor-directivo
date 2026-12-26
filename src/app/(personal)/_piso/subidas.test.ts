@@ -14,13 +14,13 @@ vi.mock("./subida", () => ({
 const guardado = new Map<string, string>();
 beforeEach(() => {
   guardado.clear();
-  vi.stubGlobal("window", new EventTarget());
-  vi.stubGlobal("navigator", { onLine: true });
-  vi.stubGlobal("sessionStorage", {
+  const sessionStorage = {
     getItem: (k: string) => guardado.get(k) ?? null,
     setItem: (k: string, v: string) => void guardado.set(k, v),
     removeItem: (k: string) => void guardado.delete(k),
-  });
+  };
+  vi.stubGlobal("window", Object.assign(new EventTarget(), { sessionStorage }));
+  vi.stubGlobal("navigator", { onLine: true });
   acciones.prepararAdjuntoAccion.mockResolvedValue({
     ok: true,
     valor: { archivoId: "archivo", urlFirmada: "url" },

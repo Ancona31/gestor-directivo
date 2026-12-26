@@ -133,6 +133,7 @@ function Contenido({
       <FichaTelefono
         cirugia={ficha}
         lectura={semana.lectura}
+        zona={zona}
         hoy={semana.hoy}
         ocupado={false}
         error={null}

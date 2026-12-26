@@ -1,6 +1,6 @@
 "use server";
 
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import {
   destinoTrasEntrar,
@@ -10,13 +10,19 @@ import {
 } from "@/lib/acceso/canje";
 import {
   comprobar,
+  cuentasSinRespuesta,
+  leer,
   NO_SE_PUDO_COMPROBAR,
   SIN_COMPROBAR,
+  SIN_LEER,
+  TEXTO_INSTALACION_SIN_LEER,
   TEXTO_SIN_COMPROBAR,
 } from "@/lib/acceso/sin-comprobar";
 import { pasoPendiente, sesionAnterior } from "@/lib/datos/acceso";
 import { clienteServidor } from "@/lib/datos/servidor";
+import { COOKIE_PERSONA, OPCIONES_COOKIE_PERSONA } from "@/lib/navegacion/pestana";
 import { origenPublico } from "@/lib/servidor/origen";
+import { resumenDePersona } from "@/lib/servidor/persona-pestana";
 import { estadoCuenta, pasoDeCuenta } from "@/lib/datos/sesion";
 import {
   claveDeIntento,
@@ -42,8 +48,12 @@ export interface EstadoEntrada {
 }
 
 const ERROR_GENERICO = "El correo o la contraseña no son correctos.";
+const DEMASIADOS = "Demasiados intentos. Espera unos minutos y vuelve a probar.";
 
-/** Entrada del jefe con correo y contraseña (Parte XI §11.2). Mismo error para todo fallo. */
+/**
+ * Entrada del jefe con correo y contraseña (Parte XI §11.2). Mismo error para todo rechazo; si no se
+ * pudo comprobar (base, red o servicio de cuentas), se dice eso, exista o no la cuenta.
+ */
 export async function entrarComoJefe(
   _previo: EstadoEntrada,
   datos: FormData,
@@ -55,13 +65,15 @@ export async function entrarComoJefe(
 
   const ip = ipDeCabeceras(await headers());
   // El intento se cuenta antes de probar la contraseña, en su propia llamada.
-  const permitido = await registrarIntento(
-    claveDeIntento("entrar_jefe", ip),
-    LIMITE_ENTRADA_JEFE.maximo,
-    LIMITE_ENTRADA_JEFE.ventanaSegundos,
-  ).catch(() => false);
-  if (!permitido)
-    return { error: "Demasiados intentos. Espera unos minutos y vuelve a probar.", correo };
+  const permitido = await comprobar(
+    registrarIntento(
+      claveDeIntento("entrar_jefe", ip),
+      LIMITE_ENTRADA_JEFE.maximo,
+      LIMITE_ENTRADA_JEFE.ventanaSegundos,
+    ),
+  );
+  if (permitido === SIN_COMPROBAR) return { error: TEXTO_SIN_COMPROBAR, correo };
+  if (!permitido) return { error: DEMASIADOS, correo };
 
   const cliente = await clienteServidor();
   // Si este navegador traía una sesión de dispositivo, se reemplaza y se revoca al entrar.
@@ -71,7 +83,12 @@ export async function entrarComoJefe(
     email: correo,
     password: contrasena,
   });
-  if (error) return { error: ERROR_GENERICO, correo };
+  if (error) {
+    // 401: el servicio de cuentas no nos atendió a nosotros; sus datos ni se miraron.
+    if (cuentasSinRespuesta(error) || error.status === 401)
+      return { error: TEXTO_SIN_COMPROBAR, correo };
+    return { error: error.status === 429 ? DEMASIADOS : ERROR_GENERICO, correo };
+  }
 
   const cuenta = await comprobar(estadoCuenta(cliente));
   if (cuenta === SIN_COMPROBAR) {
@@ -89,6 +106,13 @@ export async function entrarComoJefe(
   if (anterior && entrada.user)
     await revocarSesion(anterior.id, entrada.user.id).catch(() => undefined);
 
+  // De quién es la pestaña desde ya: la pantalla que sigue llega con esta misma respuesta.
+  (await cookies()).set(
+    COOKIE_PERSONA,
+    resumenDePersona(cuenta.personaId),
+    OPCIONES_COOKIE_PERSONA,
+  );
+
   // Segundo factor (0082): registrar su huella o cara la primera vez; confirmarla las demás.
   const paso = pasoDeCuenta(cuenta);
   // El moderador sin jefatura (0810) va a /colegiada.
@@ -96,7 +120,10 @@ export async function entrarComoJefe(
   redirect(paso ? `${paso}?siguiente=${encodeURIComponent(destino)}` : destino);
 }
 
-/** Cierra la sesión del jefe en este navegador. */
+/**
+ * Cierra la sesión del jefe en este navegador. Se llama por `salirDeLaCuenta`
+ * (_acceso/salir-de-la-cuenta.ts), que además vacía la pestaña y carga la entrada completa.
+ */
 export async function salirJefe(): Promise<void> {
   const cliente = await clienteServidor();
   await cliente.auth.signOut({ scope: "local" }).catch(() => undefined);
@@ -114,6 +141,7 @@ const MENSAJE_INSTALACION = {
   fallo_enlace_intacto:
     "No se pudo crear la cuenta. Vuelve a intentarlo; tu enlace sigue sirviendo.",
   fallo_enlace_gastado: "No se pudo terminar y el enlace ya se usó. Pide a tu jefe uno nuevo.",
+  no_se_sabe: "No sabemos si se terminó. Abre otra vez tu enlace; si ya no sirve, pide uno nuevo.",
 } as const;
 
 /**
@@ -132,12 +160,14 @@ export async function instalarCuentaJefatura(
   if (contrasena !== otraVez) return { error: "Las dos contraseñas no coinciden." };
 
   const ip = ipDeCabeceras(await headers());
-  const permitido = await registrarIntento(claveDeIntento("instalar_cuenta", ip), 8, 15 * 60).catch(
-    () => false,
+  const permitido = await comprobar(
+    registrarIntento(claveDeIntento("instalar_cuenta", ip), 8, 15 * 60),
   );
+  if (permitido === SIN_COMPROBAR) return { error: TEXTO_SIN_COMPROBAR };
   if (!permitido) return { error: "Demasiados intentos. Espera unos minutos." };
 
-  const vigente = await instalacionVigente(token).catch(() => null);
+  const vigente = await leer(instalacionVigente(token));
+  if (vigente === SIN_LEER) return { error: TEXTO_INSTALACION_SIN_LEER };
   if (!vigente) return { error: "Este enlace ya no sirve. Pide uno nuevo." };
   if (!vigente.restablecer && !correo) return { error: "Escribe tu correo." };
 
@@ -152,6 +182,8 @@ export async function instalarCuentaJefatura(
     password: contrasena,
   });
   if (error) redirect(RUTA_ENTRAR_JEFE);
+  // Entró otra persona: quién, lo anota la pantalla que sigue (proxy).
+  (await cookies()).delete(COOKIE_PERSONA);
   redirect((await pasoPendiente(cliente)) ?? "/jefatura");
 }
 

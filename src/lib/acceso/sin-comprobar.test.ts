@@ -358,7 +358,7 @@ function soloSeLeyoLaSesion() {
   const c = mock.cliente as ReturnType<typeof clienteDe>;
   expect(c.from).not.toHaveBeenCalled();
   for (const [nombre] of c.rpc.mock.calls)
-    expect(["sesion", "jefe", "fn_identidad"]).toContain(nombre);
+    expect(["sesion_con_zona", "jefe_con_zona", "fn_identidad"]).toContain(nombre);
   expect(mock.refresh).not.toHaveBeenCalled();
 }
 
@@ -418,7 +418,7 @@ describe("la sesión es buena", () => {
   it("la captura trae cliente y quién es", async () => {
     const c = clienteDe(null);
     const sesion = { id: ID, ambito: "personal", servicio_id: "s", personal_declarado_id: "r" };
-    c.rpc.mockResolvedValue({ data: sesion, error: null } as never);
+    c.rpc.mockResolvedValue({ data: [{ sesion }], error: null } as never);
     mock.cliente = c;
     expect(await capturaVigente()).toMatchObject({ cliente: c, captura: { personalId: "r" } });
     expect(await capturaConNombre()).toMatchObject({ captura: { tipo: "dispositivo" } });

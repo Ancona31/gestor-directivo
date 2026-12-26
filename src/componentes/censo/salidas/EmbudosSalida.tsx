@@ -10,6 +10,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useReloj } from "@/componentes/RelojDelHospital";
 import { CampoEmbudo, EstadoResumen, PendientesResumen, TarjetaNota } from "@/componentes/ui";
 import {
   ETIQUETA_ESTADO,
@@ -82,6 +83,7 @@ import {
   textoConfirmarEgreso,
   textoGuardarSalida,
   textoHoraEgreso,
+  textoRespuesta,
   valor,
   type MotivoSinCirugia,
   type ContextoEgreso,
@@ -278,7 +280,11 @@ export function EmbudoSalida({
   procedimiento: string;
 }) {
   const borrador = useBorradorSalida(p, "salida", "Salida del operado");
-  const ctx = useMemo(() => ({ ...contexto, ahora: new Date() }), [contexto]);
+  const reloj = useReloj();
+  const ctx = useMemo(
+    () => ({ ...contexto, ahora: reloj.ahora(), zona: reloj.zona }),
+    [contexto, reloj],
+  );
   const pasos = useCallback((a: Respuestas) => pasosSalida(a, ctx), [ctx]);
   return (
     <ConHecho
@@ -348,7 +354,11 @@ export function EmbudoEgreso({ p, contexto }: { p: PacienteSalida; contexto: Con
   const router = useRouter();
   const conPrioritario = contexto.pendientes.some((x) => x.prioritario);
   // Reloj del embudo: «Ahora» y «Hace 1 h» se cuentan desde que se abrió.
-  const ctx = useMemo(() => ({ ...contexto, ahora: new Date() }), [contexto]);
+  const reloj = useReloj();
+  const ctx = useMemo(
+    () => ({ ...contexto, ahora: reloj.ahora(), zona: reloj.zona }),
+    [contexto, reloj],
+  );
   const inicial = useMemo(
     () => egresoPrecargado(contexto.estado, contexto.tipoInicial, contexto.servicioInicial),
     [contexto.estado, contexto.tipoInicial, contexto.servicioInicial],
@@ -446,7 +456,7 @@ export function EmbudoEgreso({ p, contexto }: { p: PacienteSalida; contexto: Con
                     plan.destino && !cambio ? `a ${plan.destino}` : null,
                     // La hora real, si se registró después (queda marcado en la base).
                     r.valor.registradoDespues && r.valor.egresoEn
-                      ? `${defuncion ? "a las" : "egresó"} ${textoHoraEgreso(r.valor.egresoEn, ctx.ahora)} · registrado después`
+                      ? `${defuncion ? "a las" : "egresó"} ${textoHoraEgreso(r.valor.egresoEn, reloj.ahora(), reloj.zona)} · registrado después`
                       : null,
                   ]
                     .filter(Boolean)
@@ -834,10 +844,11 @@ export function EmbudoTercerNivel({
   unidades: readonly string[];
 }) {
   const borrador = useBorradorSalida(p, "tercer-nivel", "Traslado a otra unidad");
-  const ahora = useMemo(() => new Date(), []);
+  const reloj = useReloj();
+  const ahora = useMemo(() => reloj.ahora(), [reloj]);
   const pasos = useCallback(
-    (a: Respuestas) => pasosTercerNivel(a, ahora, "", undefined, unidades),
-    [ahora, unidades],
+    (a: Respuestas) => pasosTercerNivel(a, ahora, "", undefined, unidades, reloj.zona),
+    [ahora, unidades, reloj.zona],
   );
   return (
     <ConHecho
@@ -865,7 +876,7 @@ export function EmbudoTercerNivel({
           alGuardar={async (a) => {
             const r = await tercerNivelAccion(
               p.estanciaId,
-              planTercerNivel(a),
+              planTercerNivel(a, "", reloj.zona),
               p.estado !== "en_evolucion",
             ).catch(noSabemos);
             if (r.ok)
@@ -874,11 +885,12 @@ export function EmbudoTercerNivel({
                 detalle: [
                   p.nombre,
                   destinoElegido(a),
-                  `${
-                    pasosTercerNivel(a, ahora)
-                      .find((x) => x.id === "tf")
-                      ?.formato?.(a.tf ?? "", a) ?? ""
-                  } ${valor(a, "th") ?? ""}`.trim(),
+                  [
+                    ...pasos(a)
+                      .filter((x) => x.id === "tf")
+                      .map((x) => textoRespuesta(x, a)),
+                    valor(a, "th"),
+                  ].join(" "),
                 ]
                   .filter(Boolean)
                   .join(" · "),

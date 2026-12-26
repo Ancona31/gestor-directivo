@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { casilla } from "@/lib/navegacion/pestana";
 
 /**
  * Última pantalla de trabajo (Inicio o un bloque) antes de entrar a Configuración, para el
@@ -12,19 +13,14 @@ export interface Ubicacion {
   href: string;
 }
 
-const CLAVE = "gd-ubicacion-trabajo";
+const CASILLA = casilla("gd-ubicacion-trabajo");
 const PREDETERMINADA: Ubicacion = { etiqueta: "Piso", href: "/hoy" };
 const oyentes = new Set<() => void>();
 let ultimoTexto: string | null = null;
 let ultimoValor: Ubicacion = PREDETERMINADA;
 
 function leer(): Ubicacion {
-  let texto: string | null = null;
-  try {
-    texto = window.sessionStorage.getItem(CLAVE);
-  } catch {
-    texto = null;
-  }
+  const texto = CASILLA.leer();
   if (texto === ultimoTexto) return ultimoValor;
   ultimoTexto = texto;
   try {
@@ -40,11 +36,8 @@ function leer(): Ubicacion {
 }
 
 export function recordarUbicacion(u: Ubicacion) {
-  try {
-    window.sessionStorage.setItem(CLAVE, JSON.stringify(u));
-  } catch {
-    // Sin almacenamiento: "Volver a" cae en el piso.
-  }
+  // Sin almacenamiento: "Volver a" cae en el piso.
+  CASILLA.poner(JSON.stringify(u));
   oyentes.forEach((o) => o());
 }
 
