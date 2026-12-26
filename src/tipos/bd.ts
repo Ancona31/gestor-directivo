@@ -186,6 +186,11 @@ export type Database = {
               "desde": string,"hasta": string,"motivo": string,"nombre": string,"personal_id": string,"tipo_personal": string
             }[]
                            },
+"autor_del_cambio":
+{ Args: { "p_cuenta": string,"p_en": string,"p_persona": string,"p_servicio": string,"p_unidad": string }; Returns: {
+              "nombre": string,"propio": boolean
+            }[]
+                           },
 "autor_listo":
 { Args: { "p_autor": Omit<Database["public"]['Tables']["personal"]['Row'], Database["public"]['Tables']["personal"]['ComputedFields']>,"p_clave": string,"p_resultado": Json }; Returns: undefined
                            },
