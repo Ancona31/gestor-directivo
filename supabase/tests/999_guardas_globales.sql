@@ -2205,7 +2205,6 @@ insert into unicos_exentos values
   ('estancias_clave_idempotencia_key', 'clave de idempotencia global (deuda)'),
   ('laboratorios_clave_idempotencia_key', 'clave de idempotencia global (deuda)'),
   ('laboratorios_personalizados_clave_idempotencia_key', 'clave de idempotencia global (deuda)'),
-  ('mensajes_salientes_clave_idempotencia_key', 'clave de idempotencia global (deuda)'),
   ('pendiente_actualizaciones_clave_idempotencia_key', 'clave de idempotencia global (deuda)'),
   ('valoraciones_clave_idempotencia_key', 'clave de idempotencia global (deuda)'),
   ('salidas_de_unidad_clave_salida_key', 'clave de idempotencia global de la salida (deuda)'),
