@@ -5,6 +5,7 @@ La más nueva arriba. Solo escribe el PM. Si una cambia, no se borra: se marca �
 | Fecha | Decisión | A qué afecta |
 |---|---|---|
 | 26-dic-2026 | «como la fecha de los labs y la vpo y vpa es obligatoria quiero que al llenarla se palomee dicho estudio»: en el protocolo, al solicitar cirugía | Quirófano |
+| 26-dic-2026 | «Sí, propuesta 3»: el laboratorio que se pide al aceptar una valoración se guarda como laboratorio, se ve en todos lados y avisa si sale mal; lo ya capturado se ve y se pasa con un botón; el día de la toma se elige siempre (https://claude.ai/artifact/ESHcNCqYyrQ9GNsvPC4SYx). Cambia lo del 6-dic de que el laboratorio especial no entra a Laboratorios | Piso y Quirófano |
 | 26-dic-2026 | «Aprobar Mis solicitudes»: en computadora, la misma tabla, filtros y panel de Jefatura, sin el de médico (https://claude.ai/artifact/LhkPqrVbnYgKTjYh3XbFyt) | Quirófano |
 | 26-dic-2026 | «Propuesta 1 con aviso»: al elegir el código del diagnóstico o de la operación, lo escrito ya queda en el complemento; se quita «¿De qué lado?», y si falta el lado donde sí importa, avisa sin detener (https://claude.ai/artifact/1p3NM516MhG9o2hyRP7HCR). Cambia lo del 18-dic de que lo escrito nunca se pone solo y de que el lado se pregunta en la solicitud | Quirófano |
 | 26-dic-2026 | «Jefe y suplente también»: actualizan los estudios de la solicitud de otro médico, con nombre y hora de quien lo hizo | Quirófano |
