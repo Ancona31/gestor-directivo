@@ -6,7 +6,13 @@
  * autorizar». La regla que manda es la de la base (1152–1153).
  */
 import { diaCorto } from "./textos";
-import type { AccionPorAutorizar, CirugiaMesa, EspacioMesa, SolicitudPorAutorizar } from "./tipos";
+import type {
+  AccionPorAutorizar,
+  AvisoMesa,
+  CirugiaMesa,
+  EspacioMesa,
+  SolicitudPorAutorizar,
+} from "./tipos";
 
 /**
  * Cómo se pinta un lugar con algo por autorizar:
@@ -101,4 +107,13 @@ export function cuandoCorto(instante: string, pared: (d: Date) => string): strin
   if (!instante) return "";
   const p = pared(new Date(instante));
   return `${diaCorto(p.slice(0, 10))} · ${p.slice(11, 16)}`;
+}
+
+/**
+ * Los avisos que van en la lista de la mesa (y en la cifra de «Autorizar» o «Me piden» del teléfono:
+ * las dos salen de aquí). El de liberar la programación tiene su lugar propio, arriba de la mesa
+ * (`AvisoOficial`): ni se repite en la lista ni cuenta.
+ */
+export function avisosEnLista(avisos: readonly AvisoMesa[]): AvisoMesa[] {
+  return avisos.filter((a) => a.tipo !== "mesa_oficial");
 }
