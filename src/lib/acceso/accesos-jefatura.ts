@@ -47,8 +47,6 @@ export interface PersonaAcceso {
   equipos: number;
   /** Residente sin foto vigente (0809). */
   faltaFoto: boolean;
-  /** Versión de su fila de personal (dar de baja). Nula en la colegiada (solo se lista). */
-  version: number | null;
   /** «···· 0177», o null sin teléfono (0816). El completo solo en la ficha (leerTelefono). */
   telefonoTapado: string | null;
   /** Último envío de su código vigente, o null. */

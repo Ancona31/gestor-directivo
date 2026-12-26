@@ -44,10 +44,8 @@ import { ImprimirHojaCodigos, type DatosHoja, type TiraCodigo } from "../../../_
 import {
   anularAusencia,
   anularSuplencia,
-  cambiarActivo,
   cerrarDispositivosDe,
   desbloquearPin,
-  editarPersona,
   registrarAusencia,
   revocarDispositivo,
   revocarEnlacePersona,
@@ -198,28 +196,12 @@ export function FichaPersona({
             : campo === "telegram_usuario"
               ? { tipo: "texto", valor: p.telegram ?? "", marcador: "@usuario o teléfono" }
               : { tipo: "texto", valor: p.nombre, autocompletar: "off" };
+    const guardarDato = protegidos.dato(p, campo, TITULOS_CAMPO[campo]);
     setEdicion({
       titulo: TITULOS_CAMPO[campo],
       definicion,
       vaciable: campo === "telegram_usuario" || (campo === "matricula" && !esBase),
-      guardar: (valor) =>
-        guardar(
-          () =>
-            editarPersona(
-              p.id,
-              // Nombre y Telegram viven en personal; matrícula, turno y grado en su tabla propia.
-              campo === "nombre_completo" || campo === "telegram_usuario"
-                ? p.version
-                : (p.versionPropia ?? 1),
-              campo,
-              valor === null ? null : String(valor),
-            ),
-          (r) => ({
-            mensaje: `${TITULOS_CAMPO[campo]} de ${p.nombre} guardado.`,
-            deshacer: () => editarPersona(p.id, r.version, campo, r.anterior),
-          }),
-          (ok) => ok && setEdicion(null),
-        ),
+      guardar: (valor) => guardarDato(valor === null ? null : String(valor)),
     });
   }
 
@@ -800,15 +782,7 @@ export function FichaPersona({
             accion
             titulo="Reactivar"
             deshabilitada={ocupado}
-            onClick={() =>
-              guardar(
-                () => cambiarActivo(p.id, p.version, true),
-                (r) => ({
-                  mensaje: `${p.nombre} vuelve a la plantilla.`,
-                  deshacer: () => cambiarActivo(p.id, r.version, false, r.lugarPrevio),
-                }),
-              )
-            }
+            onClick={() => protegidos.cambiarA(p, true)}
           />
         )}
       </Seccion>
@@ -879,15 +853,7 @@ export function FichaPersona({
           {
             etiqueta: "Dar de baja",
             estilo: "destructiva",
-            alElegir: () =>
-              guardar(
-                () => cambiarActivo(p.id, p.version, false),
-                (r) => ({
-                  mensaje: `${p.nombre} quedó inactivo.`,
-                  deshacer: () => cambiarActivo(p.id, r.version, true, r.lugarPrevio),
-                }),
-                () => setConfirmar(null),
-              ),
+            alElegir: () => protegidos.cambiarA(p, false, () => setConfirmar(null)),
           },
         ]}
       />

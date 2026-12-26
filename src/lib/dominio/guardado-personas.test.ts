@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { escribirRotacion, textoRotacion } from "./guardado-personas";
+import { escribirCampo, escribirRotacion, textoRotacion } from "./guardado-personas";
 
 describe("rotación en la tarjeta de choque", () => {
   it("dice lo que hay", () => {
@@ -20,5 +20,16 @@ describe("rotación en la tarjeta de choque", () => {
     expect(escribirRotacion({ rotante: false, fin: null })).toBe("De planta");
     expect(escribirRotacion(null)).toBe("");
     expect(escribirRotacion("x")).toBe("");
+  });
+});
+
+describe("un dato de la ficha en la tarjeta de choque", () => {
+  it("lo escribe como la ficha, también vacío", () => {
+    expect(escribirCampo("nombre_completo", "Ana Pérez")).toBe("Ana Pérez");
+    expect(escribirCampo("turno", "matutino")).toBe("Matutino");
+    expect(escribirCampo("turno", null)).toBe("Sin turno");
+    expect(escribirCampo("grado", null)).toBe("Sin grado");
+    expect(escribirCampo("matricula", "")).toBe("Sin matrícula");
+    expect(escribirCampo("telegram_usuario", null)).toBe("Sin registrar");
   });
 });

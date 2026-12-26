@@ -5,13 +5,17 @@ import {
   matriculaValida,
   nombreValido,
   normalizarMatricula,
-  siguienteLugarRol,
   type ActividadSemanal,
   type Grado,
   type TipoAusencia,
   type TurnoLaboral,
 } from "@/lib/dominio/plantilla";
-import type { DiasVistos, Proteccion } from "@/lib/dominio/guardado-personas";
+import type {
+  CampoPersona,
+  CampoVisto,
+  DiasVistos,
+  Proteccion,
+} from "@/lib/dominio/guardado-personas";
 import {
   bien,
   CHOQUE,
@@ -109,21 +113,18 @@ export async function altaResidente(
   return bien({ id: data });
 }
 
-/** Campos de la ficha: los comunes viven en personal; los propios, en su tabla (0171). */
-export type CampoPersona = "nombre_completo" | "matricula" | "grado" | "turno" | "telegram_usuario";
-
 /**
- * Cambia un dato de la ficha. `version` es la de la fila donde vive el campo (personal para
- * nombre y Telegram; medicos_base o residentes para matrícula, turno y grado). Devuelve el valor
- * anterior y la versión nueva (deshacer).
+ * Cambia un dato de la ficha (app.fn_editar_persona, 1435). Se compara solo ese dato con el que se
+ * veía al abrir: lo que otra persona haya cambiado en lo demás no estorba. `igual`: ya decía eso.
+ * `valor`: como quedó guardado, para «Deshacer».
  */
 export async function editarPersona(
   s: SesionJefe,
   id: string,
-  version: number,
   campo: CampoPersona,
   valor: string | null,
-): Promise<Salida<{ anterior: string | null; version: number }>> {
+  { visto, clave }: ConLoVisto<CampoVisto>,
+): Promise<SalidaConChoque<{ igual: boolean; valor: string | null }>> {
   let limpio = valor === null ? null : valor.trim() || null;
   if (campo === "nombre_completo") {
     limpio = limpiarNombre(valor ?? "");
@@ -138,95 +139,57 @@ export async function editarPersona(
   if (campo === "telegram_usuario" && limpio !== null && limpio.length > 64)
     return mal("El usuario de Telegram es demasiado largo.");
 
-  const { data: persona } = await s.cliente
-    .from("personal")
-    .select("tipo, nombre_completo")
-    .eq("id", id)
-    .maybeSingle();
-  if (!persona) return mal("No se encontró a la persona.");
-  // Cortesía: la regla la decide la base (1310).
-  if (persona.tipo === "jefe" && !s.jefe.titular)
-    return mal("Los datos de un jefe los cambia un jefe titular.");
-
-  if (campo === "nombre_completo" || campo === "telegram_usuario") {
-    const anterior =
-      campo === "telegram_usuario"
-        ? ((await s.cliente.schema("app").rpc("personal_telegram")).data?.find(
-            (t) => t.personal_id === id,
-          )?.telegram_usuario ?? null)
-        : persona.nombre_completo;
-    const { data, error } = await s.cliente
-      .from("personal")
-      .update(
-        campo === "nombre_completo"
-          ? { nombre_completo: limpio ?? "" }
-          : { telegram_usuario: limpio },
-      )
-      .eq("id", id)
-      .eq("version", version)
-      .select("version")
-      .maybeSingle();
-    if (error) return mal(mensajeDeBase(error));
-    if (!data) return malRefrescando(CHOQUE);
-    return bien({ anterior, version: data.version });
+  const { data, error } = await s.cliente.schema("app").rpc("fn_editar_persona", {
+    p_persona: id,
+    p_campo: campo,
+    // La base acepta null (dejarlo vacío); el tipo generado no lo dice.
+    p_valor: limpio as string,
+    p_visto: visto,
+    p_clave: clave,
+  });
+  if (!error) return bien({ igual: (data as unknown as { igual: boolean }).igual, valor: limpio });
+  const choque = malPorChoque(error);
+  if (choque) return campo === "telegram_usuario" ? conElTelegram(s, id, choque) : choque;
+  if (error.hint === "solo_titular") return mal("Los datos de un jefe los cambia un jefe titular.");
+  switch (codigoDeSqlstate(error.code)) {
+    case "conflicto_version":
+      return malRefrescando(CHOQUE);
+    case "no_encontrado":
+      return mal("No se encontró a la persona.");
+    case "dato_invalido":
+      return mal(error.hint ? mensajeDeBase(error) : `${error.message}.`);
+    default:
+      return mal(mensajeDeBase(error));
   }
+}
 
-  if (persona.tipo === "medico_base" && (campo === "matricula" || campo === "turno")) {
-    if (campo === "matricula" && limpio === null) return mal("El médico de base lleva matrícula.");
-    const { data: antes } = await s.cliente
-      .from("medicos_base")
-      .select("matricula, turno")
-      .eq("personal_id", id)
-      .maybeSingle();
-    const { data, error } = await s.cliente
-      .from("medicos_base")
-      .update(
-        campo === "turno" ? { turno: limpio as TurnoLaboral | null } : { matricula: limpio ?? "" },
-      )
-      .eq("personal_id", id)
-      .eq("version", version)
-      .select("version")
-      .maybeSingle();
-    if (error) return mal(mensajeDeBase(error));
-    if (!data) return malRefrescando(CHOQUE);
-    return bien({
-      anterior: antes ? (antes[campo] as string | null) : null,
-      version: data.version,
-    });
-  }
-
-  if (persona.tipo === "residente" && (campo === "matricula" || campo === "grado")) {
-    const { data: antes } = await s.cliente
-      .from("residentes")
-      .select("matricula, grado")
-      .eq("personal_id", id)
-      .maybeSingle();
-    const { data, error } = await s.cliente
-      .from("residentes")
-      .update(campo === "grado" ? { grado: limpio } : { matricula: limpio })
-      .eq("personal_id", id)
-      .eq("version", version)
-      .select("version")
-      .maybeSingle();
-    if (error) return mal(mensajeDeBase(error));
-    if (!data) return malRefrescando(CHOQUE);
-    return bien({ anterior: antes ? antes[campo] : null, version: data.version });
-  }
-  return mal("Ese dato no aplica a esta persona.");
+/** En un choque la base avisa el Telegram tapado: el completo se lee aparte, con el permiso de siempre. */
+async function conElTelegram(
+  s: SesionJefe,
+  id: string,
+  salida: Salida<never>,
+): Promise<Salida<never>> {
+  const r = salida.resultado;
+  if (r.ok || r.choque?.tipo !== "cambio") return salida;
+  const { data } = await s.cliente.schema("app").rpc("personal_telegram");
+  const suyo = data?.find((t) => t.personal_id === id);
+  if (!suyo) return malRefrescando(CHOQUE);
+  const datos = r.choque.datos.map((d) => ({ ...d, ahora: suyo.telegram_usuario ?? null }));
+  return { ...salida, resultado: { ...r, choque: { tipo: "cambio", datos } } };
 }
 
 /**
- * Baja lógica (activo = false; sale de la lista de nombres y, si es médico de base, del rol: lo
- * hace la base, 0171) o reactivación. Al reactivar a un médico de base se le devuelve su lugar
- * en el rol si sigue libre; si no, entra al final.
+ * Baja lógica (app.fn_baja_persona: sale de la lista de nombres y, si es médico de base, del rol) o
+ * reactivación (app.fn_reactivar_persona: al médico de base se le devuelve `lugarPrevio` en el rol
+ * si sigue libre; si no, entra al final). Un solo paso en la base (1436). `igual`: ya estaba así.
  */
 export async function cambiarActivo(
   s: SesionJefe,
   id: string,
-  version: number,
   activo: boolean,
+  clave: string,
   lugarPrevio: number | null = null,
-): Promise<Salida<{ version: number; lugarPrevio: number | null }>> {
+): Promise<Salida<{ igual: boolean; lugarPrevio: number | null }>> {
   const { data: actual } = await s.cliente
     .from("personal")
     .select("tipo")
@@ -234,30 +197,17 @@ export async function cambiarActivo(
     .maybeSingle();
   if (!actual) return mal("No se encontró a la persona.");
   if (actual.tipo === "jefe") return mal("La cuenta del jefe no se da de baja desde aquí.");
-  const { data: base } =
-    actual.tipo === "medico_base"
-      ? await s.cliente.from("medicos_base").select("orden_rol").eq("personal_id", id).maybeSingle()
-      : { data: null };
-
-  const { data, error } = await s.cliente
-    .from("personal")
-    .update({ activo })
-    .eq("id", id)
-    .eq("version", version)
-    .select("version")
-    .maybeSingle();
+  const app = s.cliente.schema("app");
+  const { data, error } = activo
+    ? await app.rpc("fn_reactivar_persona", {
+        p_persona: id,
+        p_lugar: lugarPrevio ?? undefined,
+        p_clave: clave,
+      })
+    : await app.rpc("fn_baja_persona", { p_persona: id, p_clave: clave });
   if (error) return mal(mensajeDeBase(error));
-  if (!data) return malRefrescando(CHOQUE);
-  if (activo && lugarPrevio !== null && actual.tipo === "medico_base") {
-    const { data: lugares } = await s.cliente
-      .from("medicos_base")
-      .select("orden_rol")
-      .not("orden_rol", "is", null);
-    const ocupados = (lugares ?? []).map((p) => p.orden_rol);
-    const orden = ocupados.includes(lugarPrevio) ? siguienteLugarRol(ocupados) : lugarPrevio;
-    await s.cliente.from("medicos_base").update({ orden_rol: orden }).eq("personal_id", id);
-  }
-  return bien({ version: data.version, lugarPrevio: base?.orden_rol ?? null });
+  const quedo = data as unknown as { igual: boolean; lugar: number | null };
+  return bien({ igual: quedo.igual, lugarPrevio: activo ? null : quedo.lugar });
 }
 
 /**

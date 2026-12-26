@@ -3,6 +3,8 @@
 import { refresh } from "next/cache";
 import { NO_SE_PUDO_COMPROBAR, SIN_COMPROBAR } from "@/lib/acceso/sin-comprobar";
 import type {
+  CampoPersona,
+  CampoVisto,
   DiasVistos,
   GuardiaVista,
   Proteccion,
@@ -15,7 +17,6 @@ import * as casos from "@/lib/datos/jefatura/operaciones";
 import type {
   ArranqueVisto,
   CambioConfig,
-  CampoPersona,
   ConLoVisto,
   DatosAltaBase,
   DatosAltaResidente,
@@ -37,8 +38,8 @@ import { crearEnlaceDePersona, urlDelEnlace } from "@/lib/servidor/enlaces";
  * enlaces (`@/lib/servidor/enlaces` lee las cabeceras de la petición).
  */
 
+export type { CampoPersona } from "@/lib/dominio/guardado-personas";
 export type {
-  CampoPersona,
   DatosAltaBase,
   DatosAltaResidente,
   DatosAusencia,
@@ -87,24 +88,24 @@ export async function altaResidente(
 
 export async function editarPersona(
   id: string,
-  version: number,
   campo: CampoPersona,
   valor: string | null,
-): Promise<Resultado<{ anterior: string | null; version: number }>> {
+  lo: ConLoVisto<CampoVisto>,
+): Promise<ResultadoConChoque<{ igual: boolean; valor: string | null }>> {
   const s = await jefe();
   if ("ok" in s) return s;
-  return entregar(await casos.editarPersona(s, id, version, campo, valor));
+  return entregar(await casos.editarPersona(s, id, campo, valor, lo));
 }
 
 export async function cambiarActivo(
   id: string,
-  version: number,
   activo: boolean,
+  clave: string,
   lugarPrevio: number | null = null,
-): Promise<Resultado<{ version: number; lugarPrevio: number | null }>> {
+): Promise<Resultado<{ igual: boolean; lugarPrevio: number | null }>> {
   const s = await jefe();
   if ("ok" in s) return s;
-  return entregar(await casos.cambiarActivo(s, id, version, activo, lugarPrevio));
+  return entregar(await casos.cambiarActivo(s, id, activo, clave, lugarPrevio));
 }
 
 export async function cerrarDispositivosDe(personaId: string): Promise<Resultado<number>> {

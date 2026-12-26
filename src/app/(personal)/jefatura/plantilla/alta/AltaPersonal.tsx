@@ -244,7 +244,9 @@ export function AltaPersonal({
               onClick={() =>
                 iniciar(async () => {
                   setErrorDeshacer(null);
-                  const r = await cambiarActivo(listo.id, 1, false).catch(noSabemos);
+                  const r = await cambiarActivo(listo.id, false, clave({ baja: listo.id })).catch(
+                    noSabemos,
+                  );
                   if (r.ok) setDeshecho(true);
                   else setErrorDeshacer(r.error);
                 })

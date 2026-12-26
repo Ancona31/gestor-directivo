@@ -1370,6 +1370,10 @@ begin
     ('app.exigir_jefe_titular()', '{}'),
     ('app.fn_nombrar_suplente(uuid, date, date, jsonb, uuid)', '{authenticated}'),
     ('app.fn_anular_suplencia(uuid)', '{authenticated}'),
+    ('app.persona_de_la_jefatura(public.personal, uuid)', '{}'),
+    ('app.fn_editar_persona(uuid, text, text, jsonb, uuid)', '{authenticated}'),
+    ('app.fn_baja_persona(uuid, uuid)', '{authenticated}'),
+    ('app.fn_reactivar_persona(uuid, smallint, uuid)', '{authenticated}'),
     ('app.solicitudes_de_mi_colegiada()', '{authenticated}'),
     ('app.fn_autorizar_solicitudes_colegiada(uuid[], jsonb)', '{authenticated}'),
     ('app.fn_rechazar_solicitudes_colegiada(uuid[], jsonb)', '{authenticated}'),
@@ -2418,12 +2422,7 @@ begin
   insert into escritura_permitida
   select t, p, c, por_que from (values
     -- Plantilla (jefe): nombre, Telegram y baja/alta de la persona; datos propios de cada tipo.
-    ('personal', 'UPDATE', '{nombre_completo,telegram_usuario,activo}', 'editarPersona / cambiarActivo'),
-    ('medicos_base', 'UPDATE', '{matricula,turno,orden_rol}', 'editarPersona; orden_rol: cambiarActivo (reingreso)'),
-    ('residentes', 'UPDATE', '{grado,matricula,rotante,fin_rotacion}', 'editarPersona / cambiarRotacion'),
     -- Días quirúrgicos y de consulta (jefe): alta y anulación.
-    ('asignaciones_semanales', 'INSERT', '{unidad_id,servicio_id,personal_id,dia_semana,actividad}', 'guardarDias'),
-    ('asignaciones_semanales', 'UPDATE', '{anulado_en}', 'guardarDias'),
     -- Ausencias (jefe): alta y anulación.
     ('ausentismos', 'INSERT', '{unidad_id,servicio_id,personal_id,tipo,desde,hasta}', 'registrarAusencia'),
     ('ausentismos', 'UPDATE', '{anulado_en}', 'anularAusencia'),

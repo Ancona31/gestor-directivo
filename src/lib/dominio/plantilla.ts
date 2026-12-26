@@ -138,11 +138,6 @@ export function ordenConLoDeOtros(
   ];
 }
 
-/** Siguiente lugar libre al final del rol (para el alta de un médico de base). */
-export function siguienteLugarRol(lugares: readonly (number | null)[]): number {
-  return Math.max(0, ...lugares.filter((n): n is number => typeof n === "number")) + 1;
-}
-
 const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
 
 /** "12 dic" o "12 dic 2027" si no es el año de referencia. Entrada AAAA-MM-DD. */

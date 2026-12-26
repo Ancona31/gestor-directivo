@@ -10,8 +10,11 @@ import {
   type Visto,
 } from "@/lib/dominio/guardado";
 import {
+  escribirCampo,
   escribirRotacion,
   textoRotacion,
+  type CampoPersona,
+  type CampoVisto,
   type DiasVistos,
   type GuardiaVista,
   type RotacionVista,
@@ -21,7 +24,9 @@ import { fechaCorta, listaDias, periodo, type ActividadSemanal } from "@/lib/dom
 import {
   anularSuplencia,
   asignarGuardia,
+  cambiarActivo,
   cambiarRotacion,
+  editarPersona,
   guardarDias,
   nombrarSuplente,
   type Resultado,
@@ -36,8 +41,25 @@ function clavesDeEnvio(): (envio: unknown) => string {
   return (envio) => (ultima = claveDe(ultima, envio, () => crypto.randomUUID())).clave;
 }
 
+const YA_CAMBIO: Record<CampoPersona, string> = {
+  nombre_completo: "El nombre ya cambió",
+  matricula: "La matrícula ya cambió",
+  grado: "El grado ya cambió",
+  turno: "El turno ya cambió",
+  telegram_usuario: "El usuario de Telegram ya cambió",
+};
+
+const valorDe = (p: PersonaFicha, campo: CampoPersona): string | null =>
+  ({
+    nombre_completo: p.nombre,
+    matricula: p.matricula,
+    grado: p.grado,
+    turno: p.turno,
+    telegram_usuario: p.telegram,
+  })[campo];
+
 /**
- * Rotación, guardia, días y suplencias de una persona con la regla común de los guardados («esto es lo que vi»).
+ * Datos de la ficha, baja, rotación, guardia, días y suplencias de una persona con la regla común de los guardados («esto es lo que vi»).
  * Cada función se llama AL ABRIR la pregunta: congela lo que se veía y devuelve cómo guardar. Si otra
  * persona cambió antes el mismo dato, se cierra la pregunta y sale la tarjeta con lo que hay ahora y
  * lo que se quería poner. «Deshacer» usa la misma regla: lo visto es lo que la persona dejó.
@@ -53,6 +75,10 @@ export function useGuardadosDePersona({
   anio: number;
   cerrarPregunta: () => void;
 }): {
+  /** `titulo`: cómo se llama el dato en esa pantalla. */
+  dato: (p: PersonaFicha, campo: CampoPersona, titulo: string) => (valor: string | null) => void;
+  /** Dar de baja o reactivar. No choca: o sigue como se vio, o ya está como se quiere. */
+  cambiarA: (p: PersonaFicha, activo: boolean, alTerminar?: () => void) => void;
   rotacion: (p: PersonaFicha) => (rotante: boolean, fin: string | null) => void;
   guardia: (p: PersonaFicha) => (guardiaId: string) => void;
   dias: (p: PersonaFicha, actividad: ActividadSemanal) => (dias: number[]) => void;
@@ -75,6 +101,76 @@ export function useGuardadosDePersona({
   const alTerminar = (ok: boolean) => {
     if (ok) cerrarPregunta();
   };
+
+  function dato(p: PersonaFicha, campo: CampoPersona, titulo: string) {
+    const clave = clavesDeEnvio();
+    const alAbrir = `Al abrir decía «${escribirCampo(campo, valorDe(p, campo))}»`;
+    const escribir = (_: string, valor: unknown) => escribirCampo(campo, valor);
+    const intentar = (valor: string | null, visto: Visto<CampoVisto>) => {
+      const tuyo = escribirCampo(campo, valor);
+      guardarCambio(
+        vigilar(
+          () => editarPersona(p.id, campo, valor, { visto, clave: clave([valor, visto]) }),
+          (choque) => ({
+            modo: "elegir",
+            titulo: YA_CAMBIO[campo],
+            descripcion: p.nombre,
+            escribir,
+            tuyo,
+            alAbrir,
+            textoDejar: "Dejar lo de ahora",
+            textoPoner: "Poner lo mío",
+            alPoner: () => intentar(valor, vistoTrasChoque(visto, choque)),
+          }),
+        ),
+        (r) => {
+          const claveDeshacer = crypto.randomUUID();
+          const puesto = loPusisteALas();
+          return {
+            mensaje: `${titulo} de ${p.nombre} guardado.`,
+            // Si ya decía eso, no hay nada suyo que deshacer.
+            deshacer: r.igual
+              ? undefined
+              : vigilar(
+                  () =>
+                    editarPersona(p.id, campo, visto[campo] ?? null, {
+                      visto: congelar<CampoVisto>({ [campo]: r.valor }),
+                      clave: claveDeshacer,
+                    }),
+                  () => ({
+                    modo: "deshacer",
+                    descripcion: `${titulo} · ${p.nombre}`,
+                    escribir,
+                    tuyo,
+                    cuandoTuyo: puesto,
+                  }),
+                ),
+          };
+        },
+        alTerminar,
+      );
+    };
+    const visto = congelar<CampoVisto>({ [campo]: valorDe(p, campo) });
+    return (valor: string | null) => intentar(valor, visto);
+  }
+
+  function cambiarA(p: PersonaFicha, activo: boolean, terminar?: () => void) {
+    const clave = crypto.randomUUID();
+    guardarCambio(
+      () => cambiarActivo(p.id, activo, clave),
+      (r) => {
+        const claveDeshacer = crypto.randomUUID();
+        return {
+          mensaje: activo ? `${p.nombre} vuelve a la plantilla.` : `${p.nombre} quedó inactivo.`,
+          // Si ya estaba así, no hay nada suyo que deshacer.
+          deshacer: r.igual
+            ? undefined
+            : () => cambiarActivo(p.id, !activo, claveDeshacer, r.lugarPrevio),
+        };
+      },
+      terminar,
+    );
+  }
 
   function rotacion(p: PersonaFicha) {
     const clave = clavesDeEnvio();
@@ -242,5 +338,5 @@ export function useGuardadosDePersona({
       );
   }
 
-  return { rotacion, guardia, dias, suplencia, tarjeta };
+  return { dato, cambiarA, rotacion, guardia, dias, suplencia, tarjeta };
 }

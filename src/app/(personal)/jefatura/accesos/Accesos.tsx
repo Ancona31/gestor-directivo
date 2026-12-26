@@ -783,8 +783,7 @@ export function Accesos({
                   if (!r.ok) return setError(r.error);
                   return avisar("Dado de baja.");
                 }
-                if (p.version === null) return setError("Recarga la página y vuelve a intentarlo.");
-                const r = await cambiarActivo(p.id, p.version, false).catch(noSabemos);
+                const r = await cambiarActivo(p.id, false, crypto.randomUUID()).catch(noSabemos);
                 if (!r.ok) return setError(r.error);
                 avisar(`${nombreTres(p.nombre)} ya no puede entrar.`);
               });

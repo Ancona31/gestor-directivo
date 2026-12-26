@@ -264,8 +264,10 @@ do $$
 begin
   assert pg_temp.filas($q$update public.configuracion_servicio
     set camas_censables = 9$q$) = 0, 'dispositivo edita configuración';
-  assert pg_temp.filas($q$update public.personal set nombre_completo = 'Cambiado'$q$) = 0,
+  assert pg_temp.error_de($q$update public.personal set nombre_completo = 'Cambiado'$q$) like '42501:%',
     'dispositivo edita personal';
+  assert pg_temp.error_de($q$select app.fn_editar_persona('00000000-0000-0000-0000-0000000000e1', 'nombre_completo', 'Cambiado')$q$)
+    like '42501:%', 'dispositivo edita personal por la función';
 end $$;
 -- 0250: servicio, unidad y etiqueta de la sesión ya no se escriben directo (ni el jefe).
 select pg_temp.debe_fallar($q$update public.servicios set nombre = 'Cambiado'$q$, 'dispositivo edita servicio');
@@ -386,7 +388,8 @@ begin
   assert app.ambito() = 'quirofano';
   assert (select count(*) from public.personal) = 3;
   assert (select count(*) from public.configuracion_servicio) = 1;
-  assert pg_temp.filas($q$update public.personal set activo = false$q$) = 0;
+  assert pg_temp.error_de($q$update public.personal set activo = false$q$) like '42501:%';
+  assert pg_temp.error_de($q$select app.fn_baja_persona('00000000-0000-0000-0000-0000000000e1')$q$) like '42501:%';
 end $$;
 reset role;
 
@@ -416,8 +419,8 @@ begin
     where id = '00000000-0000-0000-0000-0000000000a2'$q$) like '42501:%', 'jefe A edita unidad B';
   assert pg_temp.filas($q$update public.configuracion_servicio set camas_censables = 1
     where servicio_id = '00000000-0000-0000-0000-0000000000b2'$q$) = 0, 'jefe A edita config B';
-  assert pg_temp.filas($q$update public.personal set activo = false
-    where id = '00000000-0000-0000-0000-0000000000e4'$q$) = 0, 'jefe A edita personal B';
+  assert pg_temp.error_de($q$select app.fn_baja_persona('00000000-0000-0000-0000-0000000000e4')$q$) like 'P0002:%',
+    'jefe A edita personal B';
   assert pg_temp.filas($q$update public.sesiones_dispositivo set revocada_en = now()
     where id = '00000000-0000-0000-0000-0000000000d2'$q$) = 0, 'jefe A revoca sesión B';
 
@@ -426,12 +429,16 @@ begin
     set umbrales = jsonb_set(umbrales, '{hb_minima_cirugia}', '9')$q$) = 1, 'jefe edita su config';
   assert (select version from public.configuracion_servicio) = 2;
   assert (select count(*) from public.configuracion_historial) = 2, 'versión nueva en historial';
-  assert pg_temp.filas($q$update public.personal set nombre_completo = 'Residente Activo A.'
-    where id = '00000000-0000-0000-0000-0000000000e1'$q$) = 1, 'jefe edita su personal';
-  assert pg_temp.filas($q$update public.residentes set grado = 'R3'
-    where personal_id = '00000000-0000-0000-0000-0000000000e1'$q$) = 1, 'jefe edita su residente';
-  assert pg_temp.filas($q$update public.residentes set grado = 'R3'
-    where personal_id = '00000000-0000-0000-0000-0000000000e4'$q$) = 0, 'jefe A edita residente B';
+  -- El personal, por sus funciones; directo, ni el jefe (1437).
+  assert pg_temp.error_de($q$update public.personal set nombre_completo = 'Directo'$q$) like '42501:%', 'directo';
+  perform app.fn_editar_persona('00000000-0000-0000-0000-0000000000e1', 'nombre_completo', 'Residente Activo A.');
+  assert (select nombre_completo from public.personal where id = '00000000-0000-0000-0000-0000000000e1')
+       = 'Residente Activo A.', 'jefe edita su personal';
+  perform app.fn_editar_persona('00000000-0000-0000-0000-0000000000e1', 'grado', 'R3');
+  assert (select grado from public.residentes where personal_id = '00000000-0000-0000-0000-0000000000e1') = 'R3',
+    'jefe edita su residente';
+  assert pg_temp.error_de($q$select app.fn_editar_persona('00000000-0000-0000-0000-0000000000e4', 'grado', 'R3')$q$)
+    like 'P0002:%', 'jefe A edita residente B';
   -- Alta: persona y datos propios en una transacción, por la función (0173).
   perform app.fn_guardias_iniciar(array['A']);
   perform app.fn_alta_residente('Residente Nuevo A', 'R1', (select id from public.guardias where nombre = 'A'));
@@ -609,9 +616,11 @@ end $$;
 -- Con un solo jefe (A): no puede desactivarse a sí mismo
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000000f1');
-select pg_temp.debe_fallar(
-  $q$update public.personal set activo = false where id = '00000000-0000-0000-0000-0000000000c1'$q$,
-  'el único jefe se desactiva');
+do $$
+begin
+  assert pg_temp.error_de($q$select app.fn_baja_persona('00000000-0000-0000-0000-0000000000c1')$q$) like 'P0001:%',
+    'el único jefe se desactiva';
+end $$;
 reset role;
 -- Ni el servidor puede cambiarle el tipo o desactivarlo (jefe B, sin cuenta ligada para aislar el disparador)
 update public.personal set auth_user_id = null where id = '00000000-0000-0000-0000-0000000000c2';
@@ -630,19 +639,16 @@ set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000000f1');
 do $$
 begin
-  assert pg_temp.filas($q$update public.personal set activo = false
-    where id = '00000000-0000-0000-0000-0000000000c3'$q$) = 1, 'con dos jefes se desactiva uno';
+  assert app.fn_baja_persona('00000000-0000-0000-0000-0000000000c3') -> 'igual' = 'false', 'con dos jefes se desactiva uno';
+  assert pg_temp.error_de($q$select app.fn_baja_persona('00000000-0000-0000-0000-0000000000c1')$q$) like 'P0001:%',
+    'desactivar al jefe que queda';
 end $$;
-select pg_temp.debe_fallar(
-  $q$update public.personal set activo = false where id = '00000000-0000-0000-0000-0000000000c1'$q$,
-  'desactivar al jefe que queda');
 -- Reactivar al suplente y entonces el jefe con cuenta sí puede retirarse
 do $$
 begin
-  assert pg_temp.filas($q$update public.personal set activo = true
-    where id = '00000000-0000-0000-0000-0000000000c3'$q$) = 1;
-  assert pg_temp.filas($q$update public.personal set activo = false
-    where id = '00000000-0000-0000-0000-0000000000c1'$q$) = 1, 'se retira con suplente activo';
+  assert app.fn_reactivar_persona('00000000-0000-0000-0000-0000000000c3') -> 'igual' = 'false';
+  assert app.fn_baja_persona('00000000-0000-0000-0000-0000000000c1', gen_random_uuid()) -> 'igual' = 'false',
+    'se retira con suplente activo';
   assert not app.es_jefe(), 'al desactivarse deja de ser jefe';
 end $$;
 reset role;

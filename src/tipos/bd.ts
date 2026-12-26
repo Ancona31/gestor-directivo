@@ -1529,6 +1529,9 @@ export type Database = {
 "fn_baja_colegiada":
 { Args: { "p_persona": string }; Returns: undefined
                            },
+"fn_baja_persona":
+{ Args: { "p_clave"?: string,"p_persona": string }; Returns: Json
+                           },
 "fn_baja_proveedor":
 { Args: { "p_persona": string }; Returns: undefined
                            },
@@ -1862,6 +1865,9 @@ export type Database = {
                            },
 "fn_editar_pendiente":
 { Args: { "p_datos": Json,"p_pendiente": string,"p_version"?: number }; Returns: Json
+                           },
+"fn_editar_persona":
+{ Args: { "p_campo": string,"p_clave"?: string,"p_persona": string,"p_valor": string,"p_visto"?: Json }; Returns: Json
                            },
 "fn_egresar_cambio_servicio":
 { Args: { "p_cama"?: string,"p_decisiones"?: Json,"p_egreso_en"?: string,"p_estancia": string,"p_pendientes"?: string,"p_servicio": string }; Returns: Json
@@ -2472,6 +2478,9 @@ export type Database = {
                            },
 "fn_reabrir_manejo_conjunto":
 { Args: { "p_manejo": string }; Returns: Json
+                           },
+"fn_reactivar_persona":
+{ Args: { "p_clave"?: string,"p_lugar"?: number,"p_persona": string }; Returns: Json
                            },
 "fn_reasignar_medico_tratante":
 { Args: { "p_estancia": string,"p_medico": string }; Returns: Database["public"]['Tables']["estancias"]['Row']

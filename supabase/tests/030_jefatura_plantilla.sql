@@ -108,16 +108,28 @@ select pg_temp.debe_fallar(
   $q$delete from public.personal where id = (select id from public.personal where nombre_completo = 'Residente Prueba')$q$, 'delete de personal');
 
 -- ── Días quirúrgicos y de consulta ─────────────────────────────────────────────
--- Lo que la app escribe (jefatura/acciones.ts): día y actividad; el turno no (0250).
-insert into public.asignaciones_semanales (unidad_id, servicio_id, personal_id, dia_semana, actividad)
-values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b1',
-        '00000000-0000-0000-0000-000000000101', 2, 'quirofano'),
-       ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b1',
-        '00000000-0000-0000-0000-000000000101', 4, 'quirofano'),
-       ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b1',
-        '00000000-0000-0000-0000-000000000101', 1, 'consulta');
+-- Los días se guardan con su función (1422); directo, ni el alta ni quitarlos (1437).
+select app.fn_guardar_dias('00000000-0000-0000-0000-000000000101', 'quirofano', array[2, 4]);
+select app.fn_guardar_dias('00000000-0000-0000-0000-000000000101', 'consulta', array[1]);
+do $$
+declare q text;
+begin
+  foreach q in array array[
+    $q$insert into public.asignaciones_semanales (unidad_id, servicio_id, personal_id, dia_semana, actividad)
+       values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b1',
+               '00000000-0000-0000-0000-000000000101', 5, 'quirofano')$q$,
+    $q$update public.asignaciones_semanales set anulado_en = now()$q$] loop
+    begin
+      execute q;
+      raise exception 'Debió fallar: %', q;
+    exception when insufficient_privilege then null;
+    end;
+  end loop;
+end $$;
 select pg_temp.debe_fallar($q$update public.asignaciones_semanales set turno = 'matutino'$q$,
   'el turno no se escribe directo (0250)');
+-- Lo que la tabla no deja, aunque la escriba el dueño.
+reset role;
 select pg_temp.debe_fallar(
   $q$insert into public.asignaciones_semanales (unidad_id, servicio_id, personal_id, dia_semana, actividad)
      values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b1',
@@ -126,19 +138,20 @@ select pg_temp.debe_fallar(
   $q$insert into public.asignaciones_semanales (unidad_id, servicio_id, personal_id, dia_semana, actividad)
      values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b1',
              '00000000-0000-0000-0000-000000000101', 8, 'consulta')$q$, 'día fuera de 1–7');
+set local role authenticated;
 -- Se quita anulando; luego se puede volver a asignar
 do $$
 begin
-  assert pg_temp.filas($q$update public.asignaciones_semanales set anulado_en = now()
-                          where dia_semana = 4 and anulado_en is null$q$) = 1;
+  perform app.fn_guardar_dias('00000000-0000-0000-0000-000000000101', 'quirofano', array[2]);
+  assert (select count(*) from public.asignaciones_semanales where anulado_en is not null) = 1;
   assert (select count(*) from public.asignaciones_semanales where anulado_en is null) = 2;
 end $$;
-insert into public.asignaciones_semanales (unidad_id, servicio_id, personal_id, dia_semana, actividad)
-values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b1',
-        '00000000-0000-0000-0000-000000000101', 4, 'quirofano');
+select app.fn_guardar_dias('00000000-0000-0000-0000-000000000101', 'quirofano', array[2, 4]);
+reset role;
 select pg_temp.debe_fallar(
   $q$update public.asignaciones_semanales set anulado_en = null where anulado_en is not null$q$,
   'revivir una asignación anulada');
+set local role authenticated;
 select pg_temp.debe_fallar(
   $q$update public.asignaciones_semanales set dia_semana = 5 where dia_semana = 2$q$,
   'cambiar el día (columna sin grant)');
@@ -213,8 +226,8 @@ end $$;
 -- ── Baja lógica: sale de la lista de nombres y del rol ─────────────────────────
 do $$
 begin
-  assert pg_temp.filas($q$update public.personal set activo = false
-                          where id = '00000000-0000-0000-0000-000000000102'$q$) = 1;
+  assert app.fn_baja_persona('00000000-0000-0000-0000-000000000102') = '{"igual": false, "lugar": 3}',
+    'la baja contesta el lugar que tenía';
   assert (select orden_rol from public.medicos_base
            where personal_id = '00000000-0000-0000-0000-000000000102') is null, 'la baja lo saca del rol';
   assert not exists (select from app.rol_del_servicio() where nombre_completo = 'Dr. Prueba 2');
@@ -248,9 +261,9 @@ do $$
 begin
   assert (select count(*) from app.rol_del_servicio()) = 0, 'B no ve el rol de A';
   assert (select count(*) from public.asignaciones_semanales) = 0, 'B no ve asignaciones de A';
-  assert pg_temp.filas($q$update public.personal set nombre_completo = 'Hackeado'
-                          where id = '00000000-0000-0000-0000-000000000101'$q$) = 0, 'B no edita a A';
 end $$;
+select pg_temp.debe_fallar(
+  $q$select app.fn_editar_persona('00000000-0000-0000-0000-000000000101', 'nombre_completo', 'Hackeado')$q$, 'B no edita a A');
 select pg_temp.debe_fallar(
   $q$select app.fn_ordenar_rol(array['00000000-0000-0000-0000-000000000103']::uuid[])$q$, 'B ordena el rol de A');
 

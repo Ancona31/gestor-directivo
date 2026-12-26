@@ -1,9 +1,9 @@
 /**
  * Lo que la persona ve al abrir cada dato de una ficha y cómo se escribe en la tarjeta de choque (la regla común está en
- * `guardado.ts`; en la base, 1420 a 1423 y 1432). Puro.
+ * `guardado.ts`; en la base, 1420 a 1423, 1432 y 1435). Puro.
  */
 import type { Visto } from "@/lib/dominio/guardado";
-import { fechaCorta } from "@/lib/dominio/plantilla";
+import { fechaCorta, TURNOS_LABORALES, type TurnoLaboral } from "@/lib/dominio/plantilla";
 
 /** Lo visto y la clave contra repetidos de un guardado. */
 export interface Proteccion<T extends object> {
@@ -23,6 +23,21 @@ export type DiasVistos = { dias: number[] };
 export type GuardiaVista = { guardia: string | null };
 /** Las suplencias (sus ids) que la ficha enseñaba de esa persona. */
 export type SuplenciasVistas = { suplencias: string[] };
+
+/** Datos de la ficha que se cambian de uno en uno, con el nombre de su columna. */
+export type CampoPersona = "nombre_completo" | "matricula" | "grado" | "turno" | "telegram_usuario";
+/** El dato que se cambia, como se veía al abrir. */
+export type CampoVisto = Partial<Record<CampoPersona, string | null>>;
+
+/** Un dato de la ficha como se lee en la pantalla. */
+export function escribirCampo(campo: CampoPersona, valor: unknown): string {
+  if (typeof valor !== "string" || !valor) {
+    if (campo === "matricula") return "Sin matrícula";
+    if (campo === "grado") return "Sin grado";
+    return campo === "turno" ? "Sin turno" : "Sin registrar";
+  }
+  return campo === "turno" ? (TURNOS_LABORALES[valor as TurnoLaboral] ?? valor) : valor;
+}
 
 /** «De planta», «Rotante sin fecha», «Rotante hasta el 5 feb». */
 export function textoRotacion(r: RotacionVista["rotacion"], anio?: number): string {

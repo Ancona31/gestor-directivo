@@ -268,7 +268,7 @@ T2="$(enlace_de "$R2")"
 q_tolerante > "$TMP/g1_baja.out" <<SQL &
 $(como_jefe)
 begin;
-update public.personal set activo = false where id = '$R2';
+select app.fn_baja_persona('$R2');
 select pg_sleep(1.5);
 commit;
 SQL
@@ -288,7 +288,7 @@ SQL
 sleep 0.5
 q_tolerante > "$TMP/g2_baja.out" <<SQL
 $(como_jefe)
-update public.personal set activo = false where id = '$R2';
+select app.fn_baja_persona('$R2');
 SQL
 wait
 vivas=$(q -c "select count(*) from public.sesiones_dispositivo where personal_declarado_id = '$R2' and revocada_en is null")
@@ -590,7 +590,7 @@ q_tolerante > "$TMP/e1.out" <<SQL &
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '$J1', true);
-update public.personal set activo = false where id = '$P2';
+select app.fn_baja_persona('$P2');
 select pg_sleep(1.5);
 commit;
 SQL
@@ -599,11 +599,11 @@ q_tolerante > "$TMP/e2.out" <<SQL
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '$J2', true);
-update public.personal set activo = false where id = '$P1';
+select app.fn_baja_persona('$P1');
 commit;
 SQL
 wait
 jefes=$(q -c "select count(*) from public.personal where servicio_id = '$SERVICIO' and tipo = 'jefe' and activo")
-[[ "$jefes" -ge 1 ]] && bien "queda al menos un jefe activo ($jefes)" || falla "el servicio quedó sin jefe activo"
+[[ "$jefes" == 1 ]] && bien "vale una de las dos bajas y queda un jefe activo" || falla "jefes activos: $jefes (debe quedar uno)"
 
 exit $fallas
