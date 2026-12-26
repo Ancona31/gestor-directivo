@@ -83,7 +83,7 @@ export function contarZonaFija(texto) {
 }
 
 /** Migraciones nuevas que sí nombran la zona: la lista de las zonas válidas. */
-export const MIGRACIONES_CON_LA_LISTA_DE_ZONAS = new Set(["1480_zona_valida.sql"]);
+export const MIGRACIONES_CON_LA_LISTA_DE_ZONAS = new Set(["1352_zona_valida.sql"]);
 
 /** Última migración existente al congelar la regla: de ahí en adelante, ni una aparición. */
 export const ULTIMA_MIGRACION = 168;

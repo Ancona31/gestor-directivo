@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# 1480 cuando ya había unidades con una zona fuera de la lista: la migración termina y avisa cuántas son; la regla vale
+# 1352 cuando ya había unidades con una zona fuera de la lista: la migración termina y avisa cuántas son; la regla vale
 # para las nuevas y para quien cambie la zona, y las de antes siguen guardando sus demás datos hasta corregirla.
-# Uso: BD_LOCAL=<base> supabase/tests/1480_zona_de_antes.sh   (la base ya con migraciones)
-# Quita la 1480 y la vuelve a aplicar en una transacción que se deshace: la base queda igual. Todo inventado.
+# Uso: BD_LOCAL=<base> supabase/tests/1352_zona_de_antes.sh   (la base ya con migraciones)
+# Quita la 1352 y la vuelve a aplicar en una transacción que se deshace: la base queda igual. Todo inventado.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 export PGHOST="${PGHOST:-localhost}" PGPORT="${PGPORT:-5432}"
@@ -20,7 +20,7 @@ drop function app.unidad_zona_valida();
 create temp table antes as select count(*) as n from public.unidades where not app.es_zona_de_mexico(zona_horaria);
 drop function app.es_zona_de_mexico(text);
 $1
-\i supabase/migrations/1480_zona_valida.sql
+\i supabase/migrations/1352_zona_valida.sql
 $2
 select 'antes:' || n from antes;
 rollback;
@@ -66,4 +66,4 @@ end \$\$;"
 grep -q "WARNING: .*lista de México: $(($(previas) + 2))\\." "$SALIDA" || falla "no avisó cuántas unidades hay que corregir"
 grep -q "HINT: .*Corrige la zona" "$SALIDA" || falla "no dijo qué hacer"
 if grep -q "Hospital de prueba" "$SALIDA"; then falla "el aviso nombra hospitales"; fi
-echo "✓ la 1480 termina, avisa y deja la regla para lo nuevo"
+echo "✓ la 1352 termina, avisa y deja la regla para lo nuevo"

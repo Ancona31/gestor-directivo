@@ -1,4 +1,4 @@
--- 1483 · Base: la sesión y la cuenta del jefe, junto con la zona de su unidad.
+-- 1355 · Base: la sesión y la cuenta del jefe, junto con la zona de su unidad.
 -- Origen: docs/propuestas/fase-2-hospitales-y-hora.md §2 (Hora, regla 4). La app las llama EN LUGAR de app.sesion() y
 -- app.jefe(), no además: la zona llega sin un viaje más. Las dos de antes siguen igual: en ellas se apoya la RLS.
 -- Sin sesión o sin jefe vigente, cero renglones.

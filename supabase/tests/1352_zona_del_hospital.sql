@@ -1,4 +1,4 @@
--- 1480–1484 · La hora de cada hospital, con dos en zonas distintas: A en el centro y B en Tijuana (UTC−8 en invierno,
+-- 1352–1356 · La hora de cada hospital, con dos en zonas distintas: A en el centro y B en Tijuana (UTC−8 en invierno,
 -- UTC−7 en verano). La zona válida, la carpeta de un archivo, el aviso de alta, los días y el cierre de una incapacidad
 -- y la zona que llega con cada tipo de sesión. Instantes fijos, salvo lo que la función toma del reloj.
 begin;

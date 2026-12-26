@@ -9,7 +9,7 @@
 -- vecina B, una en la que ahora son las 03:00 (la guardia de ayer se sigue debiendo). Las fechas
 -- fijas usan una tercera unidad C en Mérida (hora de corte de fábrica, 09:00).
 begin;
--- Las unidades de esta prueba viven en zonas fijas, fuera de las de México (1480).
+-- Las unidades de esta prueba viven en zonas fijas, fuera de las de México (1352).
 drop trigger if exists zona_de_mexico on public.unidades;
 set constraints all immediate;
 set constraints public.datos_propios deferred;

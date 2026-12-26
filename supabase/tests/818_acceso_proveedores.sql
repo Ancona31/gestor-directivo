@@ -200,7 +200,7 @@ begin
   assert not has_function_privilege('service_role', 'app.fn_alta_proveedores_en_bloque(jsonb)', 'EXECUTE');
   assert (select relrowsecurity and relforcerowsecurity from pg_class where oid = 'public.proveedores_miembros'::regclass);
   assert not has_table_privilege('authenticated', 'public.proveedores_miembros', 'INSERT, UPDATE, DELETE');
-  -- Contrato: contexto con referencia, empresa y, al final, la zona de su unidad (1484); resultado del alta.
+  -- Contrato: contexto con referencia, empresa y, al final, la zona de su unidad (1356); resultado del alta.
   assert (select array_agg(a order by n) from unnest(
             (select proargnames from pg_proc where oid = 'app.contexto_acceso()'::regprocedure))
             with ordinality x (a, n))
