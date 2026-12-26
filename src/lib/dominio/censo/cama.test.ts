@@ -29,7 +29,7 @@ describe("cama de hasta 8 caracteres (0500)", () => {
   });
 });
 
-describe("dos pacientes con la misma cama anotada (1359)", () => {
+describe("dos pacientes con la misma cama anotada (1368)", () => {
   const p = (estancia_id: string) => ({
     estancia_id,
     paciente: { nombre: estancia_id.toUpperCase() },
@@ -55,7 +55,7 @@ describe("dos pacientes con la misma cama anotada (1359)", () => {
   });
 });
 
-describe("la misma cama escrita distinto (1359)", () => {
+describe("la misma cama escrita distinto (1368)", () => {
   it("los espacios y las mayúsculas no cuentan", () => {
     for (const c of ["S6", "s6", "S 6", "S6\t", "S6\n", "S\u00a06"])
       expect(claveDeCama(c, ["S6", "S7"])).toBe("S6");

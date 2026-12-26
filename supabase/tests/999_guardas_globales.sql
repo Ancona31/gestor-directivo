@@ -833,7 +833,7 @@ begin
     ('app.series_al_dia_todas()', '{}'),
     -- 1308–1309: la regla de los guardados; internas, las llaman las funciones de cada módulo.
     ('app.avisar_egreso(uuid)', '{}'),
-    -- Una cama, un paciente, y el egreso que se nombró (1359).
+    -- Una cama, un paciente, y el egreso que se nombró (1368).
     ('app.avisar_ya_egresado(uuid)', '{}'),
     ('app.texto_del_egreso(uuid)', '{}'),
     ('app.texto_quien_y_cuando(jsonb, text, text)', '{}'),
@@ -845,6 +845,9 @@ begin
     ('app.avisar_egreso_regresado(uuid, uuid, timestamptz)', '{}'),
     ('app.pendientes_vuelven_al_deshacer(public.estancias, timestamptz)', '{}'),
     ('app.pendientes_siguen_al_reabierto(public.estancias, jsonb, timestamptz)', '{}'),
+    ('app.pendiente_reabrir_del_egreso(public.pendientes)', '{}'),
+    ('app.pendiente_pedido_de_nuevo(public.pendientes)', '{authenticated}'),
+    ('app.solo_sigue_al_reabierto(jsonb, jsonb)', '{authenticated,service_role}'),
     ('app.guardado_ambito()', '{}'),
     ('app.guardado_choque(text,text,uuid,text[],jsonb,jsonb)', '{}'),
     ('app.guardado_listo(uuid,jsonb)', '{}'),

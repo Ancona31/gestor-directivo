@@ -5,7 +5,7 @@
  * en el ingreso y en el cambio de cama. Cada una se ve "Apartada · Nombre · fuera desde 10:30" y
  * ofrece "Liberar y usar" con una confirmación integrada en el renglón (no un diálogo del
  * navegador): quien está fuera sigue en el censo, sin cama, y queda registrado quién la liberó. Si no se pudo, el aviso se queda
- * aunque su renglón ya no esté, y si la cama quedó libre ofrece usarla (1359).
+ * aunque su renglón ya no esté, y si la cama quedó libre ofrece usarla (1368).
  */
 import { useState } from "react";
 import { useReloj } from "@/componentes/RelojDelHospital";

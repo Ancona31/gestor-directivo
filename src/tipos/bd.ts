@@ -4456,6 +4456,12 @@ export type Database = {
 "pendiente_nuevo_de":
 { Args: { "p_personal": string,"x": Omit<Database["public"]['Tables']["pendientes"]['Row'], Database["public"]['Tables']["pendientes"]['ComputedFields']> }; Returns: boolean[]
                            },
+"pendiente_pedido_de_nuevo":
+{ Args: { "p": Omit<Database["public"]['Tables']["pendientes"]['Row'], Database["public"]['Tables']["pendientes"]['ComputedFields']> }; Returns: boolean
+                           },
+"pendiente_reabrir_del_egreso":
+{ Args: { "x": Omit<Database["public"]['Tables']["pendientes"]['Row'], Database["public"]['Tables']["pendientes"]['ComputedFields']> }; Returns: string
+                           },
 "pendiente_se_cierra_haciendo":
 { Args: { "p": Omit<Database["public"]['Tables']["pendientes"]['Row'], Database["public"]['Tables']["pendientes"]['ComputedFields']> }; Returns: string
                            },
@@ -5504,6 +5510,9 @@ export type Database = {
 { Args: { "p_desde": string,"p_hasta": string,"p_solicitudes": (string)[] }; Returns: {
               "agregado": string,"archivos": number,"cerrada_el": string,"cerrada_por": string,"cirugia_id": string,"cirujano": string,"cirujano_id": string,"diagnostico": string,"diagnostico_catalogo": string,"diagnostico_cie10": string,"diagnostico_grupo": string,"diagnostico_grupo_texto": string,"dias_incapacidad": number,"edad": number,"enviada_el": string,"enviada_en": string,"espera_corre": boolean,"espera_dias_habiles": number,"espera_semaforo": string,"estado": string,"estado_cirugia": Database["public"]['Enums']["estado_cirugia"],"fecha_cirugia": string,"historial": Json,"incapacidad_inicio": string,"incapacidad_tipo": string,"inicio": string,"laboratorios_fecha": string,"laboratorios_vence": string,"material_estado": Database["public"]['Enums']["estado_material"],"material_nombre": string,"medico": string,"medico_id": string,"mia": boolean,"motivo": string,"nss": string,"operada_el": string,"paciente": string,"paciente_id": string,"prioritaria": boolean,"procedimiento": string,"procedimiento_catalogo": string,"procedimiento_cie9": string,"programacion_estado": string,"programada_el": string,"prolongada": boolean,"que_falta": string,"requiere_material": boolean,"ruta": string,"sala": string,"sangre_paquetes": number,"sangre_tipo": string,"solicitud_id": string,"suspendida_el": string,"turno": string,"veces_suspendida": number,"version": number,"vpa_fecha": string,"vpa_vence": string,"vpo_fecha": string,"vpo_vence": string
             }[]
+                           },
+"solo_sigue_al_reabierto":
+{ Args: { "antes": Json,"despues": Json }; Returns: boolean
                            },
 "soltar_programado":
 { Args: { "p_estancia": string }; Returns: Database["public"]['Enums']["estado_estancia"]

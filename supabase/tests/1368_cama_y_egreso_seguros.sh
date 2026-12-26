@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Una cama, un paciente; el egreso, el «Deshacer» y la cama liberada son los que la persona nombró (1359).
+# Una cama, un paciente; el egreso, el «Deshacer» y la cama liberada son los que la persona nombró (1368).
 # Dos conexiones de verdad, como `authenticated`; dos hospitales con las mismas camas; todo se corre con la protección de
 # guardados apagada y encendida, y con las llamadas de la versión anterior (sin los datos nuevos).
-# Uso: BD_LOCAL=<base> supabase/tests/1359_cama_y_egreso_seguros.sh   (la base ya con migraciones)
+# Uso: BD_LOCAL=<base> supabase/tests/1368_cama_y_egreso_seguros.sh   (la base ya con migraciones)
 # Unidades propias de ids al azar, que se borran al terminar. Todo inventado.
 set -euo pipefail
 export PGHOST="${PGHOST:-localhost}" PGPORT="${PGPORT:-5432}"
@@ -105,40 +105,24 @@ egreso() { de "to_jsonb(egreso_capturado_en) #>> '{}'"; } # como la contesta la 
 sale() { echo "app.fn_sale_de_unidad('$E', 'Hospital General', 'estudio', p_guarda_cama => ${1:-true}${2:+, p_cama => '$2'})"; }
 libera() { echo "app.fn_liberar_cama_fuera('$E'${1:+, p_cama => '$1'}${2:+, p_clave_idempotencia => '$2'})"; }
 
-completa() { # la foto entera del paciente, un renglón por dato: sin identificadores ni contadores de cambios
-  q <<SQL
-with p as (select x.* from public.pendientes x where x.estancia_id = '$E' and x.estado = 'abierto'),
-f (que) as (
-  select 'estancia ' || (to_jsonb(e) - '{version,actualizado_en,egreso_clave}'::text[])::text from public.estancias e where e.id = '$E'
-  union all select 'estado ' || (to_jsonb(x) - '{id,secuencia}'::text[])::text from public.estancia_estados x where x.estancia_id = '$E'
-  union all select 'pendiente ' || (jsonb_build_object('tipo', p.tipo, 'texto', p.descripcion, 'del_jefe', p.del_jefe, 'quien', p.creado_por,
-      'nacio', p.nacio_en, 'proceso', p.proceso_desde, 'visto', p.visto_en, 'visto_por', p.visto_por, 'datos', p.datos - '{reabre,detencion_id}'::text[],
-      'asignado', (select jsonb_agg(jsonb_build_array(a.asignada_a, a.asignada_por, a.origen, a.asignada_en, a.vista_en))
-                     from public.pendiente_asignaciones a where a.pendiente_id = p.id and a.retirada_en is null),
-      'prioritario', (select jsonb_agg(jsonb_build_array(r.marcada_por, r.marcada_en, r.nota))
-                        from public.pendiente_prioridades r where r.pendiente_id = p.id and r.retirada_en is null),
-      'no_se_pudo', (select jsonb_agg(to_jsonb(n) - '{id,pendiente_id,prioridad_id,version,actualizado_en,creado_en}'::text[])
-                       from public.pendiente_prioridades r join public.prioridad_no_se_pudo n on n.prioridad_id = r.id
-                      where r.pendiente_id = p.id and r.retirada_en is null and n.atendido_en is null),
-      'lo_tiene', (select jsonb_agg(jsonb_build_array(t.persona_id, t.origen, t.tomada_en, t.tanda_clave))
-                     from public.pendiente_tomas t where t.pendiente_id = p.id and t.soltada_en is null),
-      'pedido', (select jsonb_agg(jsonb_build_array(s.modo, s.folio, s.desde, s.registrada_por))
-                   from public.pendiente_solicitudes s where s.pendiente_id = p.id and s.deshecha_en is null and s.contestada_en is null),
-      'detiene', (select jsonb_agg(jsonb_build_array(d.motivo, d.texto, d.creado_en, d.creado_por, d.programar_id, p.datos ->> 'detencion_id' = d.id::text))
-                    from public.programar_detenciones d where d.pendiente_id = p.id and d.terminada_en is null),
-      'pidio', (select jsonb_agg(jsonb_build_array(h.tipo, h.descripcion, h.estado, v.pedido_por, v.creado_por) order by h.nacio_en, h.tipo)
-                  from public.valoracion_pedidos v join public.pendientes h on h.id = v.hijo_id where v.padre_id = p.id and v.retirado_en is null),
-      'pelota', (select jsonb_agg(jsonb_build_array(o.pelota, o.quien, o.desde)) from public.valoracion_pelotas o where o.madre_id = p.id and o.hasta is null))
-    )::text from p
-  union all select 'serie ' || (to_jsonb(s) - '{version,actualizado_en,vigente_desde}'::text[])::text -- al volver corre desde ese momento, a propósito
-    from public.pendiente_series s where s.estancia_id = '$E'
-  union all select 'vuelta ' || jsonb_build_array(v.serie_id, v.numero, v.periodo_desde, v.periodo_hasta, v.resultado, v.motivo, (select p.tipo from p where p.id = v.pendiente_id))::text
-    from public.pendiente_serie_vueltas v where v.estancia_id = '$E'
-$(for t in protocolo_excepciones labs_alterados_excepciones protocolo_inicios manejos_conjuntos altas_iniciadas altas_diferidas salidas_de_unidad \
-    esperas_de_cama cambios_de_servicio cola_orden entrega_vigilar cirugia_preparacion solicitudes_material pendiente_actualizaciones cirugias camas_por_aclarar; do
-    echo "  union all select '$t ' || (to_jsonb(x) - '{version,actualizado_en,actualizado_por,pendiente_id}'::text[])::text from public.$t x where x.estancia_id = '$E'"; done))
-select que from f order by que collate "C";
+AQUI="$(cd "$(dirname "$0")" && pwd)"
+completa() { # [desde cuándo cuenta como constancia del egreso] → la foto entera del paciente (lib/foto_estancia.sql)
+  { echo "\\i $AQUI/lib/foto_estancia.sql"; echo "select * from pg_temp.foto('$E', '${1:-infinity}') f order by f collate \"C\";"; } | q | grep -v '^$'
+}
+se_ve() { # lo que la app le contesta de este paciente a cada persona: su renglón del censo y el hilo de sus valoraciones
+  local p
+  q -c "select format('s/%s/%s-%s/g', p.id, p.tipo, p.nacio_en) from public.pendientes p where p.estancia_id = '$E' and p.estado = 'abierto'
+        union all select format('s/%s/detención-%s/g', d.id, d.creado_en) from public.programar_detenciones d where d.estancia_id = '$E'" | tr ' ' '_' >"$TMP/nombres"
+  for p in "$ANA" "$BETO" "$JEFA"; do
+    { como "$p"; cat <<SQL
+with c as (select x as f from jsonb_array_elements(app.censo_del_dia() -> 'pacientes') x where x ->> 'estancia_id' = '$E' or x ->> 'id' = '$E')
+select k.key || ' ' || case when k.key = 'pendientes' then (y - '{anterior_id,nacio_de}'::text[]) || jsonb_build_object('datos', (y -> 'datos') - '{reabre,reabria,del_egreso,deshecho}'::text[]) else y end
+  from c, jsonb_each(c.f) k cross join lateral jsonb_array_elements(case jsonb_typeof(k.value) when 'array' then k.value else jsonb_build_array(k.value) end) y
+ where k.key not in ('version', 'actualizado_en')
+union all select 'hilo ' || y::text from jsonb_each(app.hilos_de_valoracion()) h, jsonb_array_elements(h.value) y where y ->> 'estancia_id' = '$E';
 SQL
+    } | q | sed -E -f "$TMP/nombres" | sed -E 's/"version": [0-9]+(, )?//g; s/"dias[a-z_]*": [0-9.]+//g' | sed "s/^/$p /"
+  done | LC_ALL=C sort
 }
 
 B=0 # la cama que sigue: cada caso usa las suyas
@@ -391,6 +375,7 @@ select (app.fn_crear_pendiente('$E', 'otro', 'Hablar con la familia')).id as otr
 select (app.fn_crear_pendiente('$E', 'rx_control')).id as rx \gset
 select app.fn_pendiente_solicitar(:'rx') \g /dev/null
 select (app.fn_crear_pendiente('$E', 'curacion')).id as np \gset
+select app.fn_crear_pendiente('$E', 'otro', 'Avisar a trabajo social', '{"escrito": true}') \g /dev/null
 select app.fn_serie_crear('$E', 'otro', 'Signos cada turno') ->> 'serie_id' as serie \gset
 select app.fn_serie_cambiar(:'serie', 'pausar') \g /dev/null
 SQL
@@ -416,21 +401,164 @@ SQL
     } | q >"$TMP/con_todo" 2>&1 || { echo "  ✗ no se armó el paciente: $(cat "$TMP/con_todo")"; exit 1; }
   }
 
+  que_cambio() { # antes, después → qué dato de qué renglón
+    diff -U0 <(sed 's/, "/\n    "/g' <<<"$1") <(sed 's/, "/\n    "/g' <<<"$2") | grep '^[-+] ' | cut -c1-300 | head -40 || true
+  }
   vuelve_igual() { # nombre, egreso [quien deshace: guion]
-    local antes despues r
-    antes="$(completa)"
+    local antes despues r ve desde
+    antes="$(completa)"; ve="$(se_ve)"
     r="$(pide "$ANA" "$2")"
     dice "$1: egresa" "$r" '"egresado": true'
     es "y no queda nada abierto" "$(q -c "select count(*) from public.pendientes where estancia_id = '$E' and estado = 'abierto'")" 0
-    if [[ "${3:-}" == otra ]]; then pide "$BETO" "$(confirma "$(egreso)")" >"$TMP/r"; else pide "$ANA" "$(deshaz "$(egreso)")" >"$TMP/r"; fi
-    despues="$(completa)"
+    desde="$(egreso)"
+    if [[ "${3:-}" == otra ]]; then pide "$BETO" "$(confirma "$desde")" >"$TMP/r"; else pide "$ANA" "$(deshaz "$desde")" >"$TMP/r"; fi
+    despues="$(completa "$desde" | grep -v '^~')" # lo que empieza con «~» es constancia del egreso, ya terminada
     if [[ "$antes" == "$despues" ]]; then echo "  ✓ y al deshacer${3:+ (Beto, desde «Egresos de hoy»)} queda idéntico"
-    else echo "  ✗ $1: al deshacer no quedó igual"; diff <(echo "$antes") <(echo "$despues") | cut -c1-900 || true; cut -c1-300 "$TMP/r"; fallas=1; fi
+    else echo "  ✗ $1: al deshacer no quedó igual"; que_cambio "$antes" "$despues"; cut -c1-300 "$TMP/r"; fallas=1; fi
+    r="$(se_ve)"
+    if [[ "$ve" == "$r" ]]; then echo "  ✓ y a cada quien se le enseña lo mismo"
+    else echo "  ✗ $1: no se ve igual"; que_cambio "$ve" "$r"; fallas=1; fi
   }
   sin_operarse() { echo "app.fn_egresar_censo('$E', '$1', 'propios_medios', p_pendientes => 'no_aplican', p_sin_cirugia => '$2', p_destino => ${3:-null}, p_clave => gen_random_uuid())"; }
   # Un prioritario del jefe no deja salir de alta ni a otro servicio: en esos, sin él.
   sin_prioritario() { q -c "select id from public.pendiente_prioridades where estancia_id = '$E' and retirada_en is null" |
     while read -r r; do pide "$JEFA" "app.fn_prioridad_retirar('$r')" >/dev/null; done; }
+  # Además de lo anterior, uno abierto de cada tipo de pendiente, y cada cosa que puede colgar de uno: asignado y visto, dejado para
+  # más tarde, «No se pudo», enviado, con hoja, con foto, solicitado y contestado, con material pedido, con su alta diferida… Lo que
+  # no se arma con un toque se escribe directo, con horas y personas distintas: así se nota si algo toma la hora de deshacer.
+  de_todos_los_tipos() { # cama
+    con_todo "$ANA" "$1"
+    { como "$BETO"; cat <<SQL
+select h.id as endo from public.pendientes h where h.estancia_id = '$E' and h.tipo = 'interconsulta' and h.descripcion ~ 'Endocrino' and h.estado = 'abierto' \gset
+select app.fn_contestar_interconsulta(:'endo', 'pidio_y_vuelve', null, '[{"que": "laboratorios", "texto": "Hemoglobina glucosilada"}]') \g /dev/null
+SQL
+      echo "reset role;"
+      echo "update public.pendientes set estado = 'resuelto', cerrado_en = now(), cerrado_por = '$P_BETO', cierre_decision = 'hecho', cierre_nota = '7.1'
+             where estancia_id = '$E' and descripcion = 'Hemoglobina glucosilada';"
+      cat <<SQL
+begin;
+set local session_replication_role = replica;
+select e.unidad_id as u, e.servicio_id as s, e.paciente_id as pac from public.estancias e where e.id = '$E' \gset
+insert into public.guardias (unidad_id, servicio_id, nombre) values (:'u', :'s', substr(md5('$E'), 1, 12)) returning id as g \gset
+insert into public.cirugias (unidad_id, servicio_id, paciente_id, estancia_id, origen, estado, solicitada_en)
+  values (:'u', :'s', :'pac', '$E', 'piso', 'suspendida', now() - interval '2 days') returning id as cx \gset
+insert into public.pendientes (unidad_id, servicio_id, estancia_id, tipo, descripcion, origen, regla_clave, datos, creado_por)
+  values (:'u', :'s', '$E', 'otro', 'Cerrar la cirugía del 14 dic (sin cierre registrado)', 'regla', 'cierre_' || replace(:'cx', '-', ''),
+          jsonb_build_object('cirugia_id', :'cx'), null),
+         (:'u', :'s', '$E', 'lab_especial', 'Perfil tiroideo', 'manual', null, '{"escrito": true, "estudios": ["hb", "plaquetas"], "capturados": {"hb": 12.1}, "resultado_en": "hoy"}', '$P_BETO'),
+         (:'u', :'s', '$E', 'otro', 'Foto de la herida', 'manual', null, '{"escrito": true, "exige_foto": true}', '$P_ANA');
+insert into public.pendientes (unidad_id, servicio_id, estancia_id, tipo, descripcion, origen, regla_clave, datos, creado_por, del_jefe)
+  select :'u', :'s', '$E', t, case when n % 2 = 0 or t in ('estudio_gabinete', 'en_condiciones', 'a_cargo_otro_servicio', 'lab_especial') then initcap(replace(t::text, '_', ' ')) end,
+         case n % 3 when 0 then 'regla' else 'manual' end::public.origen_pendiente, case n % 3 when 0 then 'regla_' || t end, jsonb_build_object('n', n),
+         case n % 2 when 0 then '$P_BETO' else '$P_JEFA' end::uuid, n % 4 = 1
+    from unnest(enum_range(null::public.tipo_pendiente)) with ordinality x (t, n)
+   where not exists (select from public.pendientes p where p.estancia_id = '$E' and p.tipo = t and p.estado = 'abierto');
+-- Cada uno con su hora, y la mitad ya vistos.
+update public.pendientes p set creado_en = x.en, nacio_en = case when p.nacio_en = p.creado_en then x.en else p.nacio_en end,
+       proceso_desde = least(p.proceso_desde, x.en, p.nacio_en) - interval '1 hour', guardia_dia = '2026-01-02', guardia_id = :'g',
+       visto_en = case when x.n % 2 = 0 then x.en + interval '5 minutes' end, visto_por = case when x.n % 2 = 0 then '$P_JEFA'::uuid end
+  from (select y.id, now() - interval '3 hours' + row_number() over (order by y.id) * interval '1 minute' as en, row_number() over (order by y.id) as n
+          from public.pendientes y where y.estancia_id = '$E' and y.anterior_id is null and y.nacio_de is null) x
+ where x.id = p.id;
+create temp table a as select p.id, p.tipo, row_number() over (order by p.creado_en, p.id) as n, p.creado_en + interval '7 minutes' as en
+  from public.pendientes p where p.estancia_id = '$E' and p.estado = 'abierto';
+insert into public.pendiente_asignaciones (unidad_id, servicio_id, pendiente_id, estancia_id, asignada_a, asignada_por, origen, asignada_en, vista_en, clave_idempotencia, creado_en)
+  select :'u', :'s', a.id, '$E', '$P_BETO', '$P_JEFA', 'jefe', a.en, case when n % 2 = 0 then a.en end, gen_random_uuid(), a.en from a
+   where not exists (select from public.pendiente_asignaciones z where z.pendiente_id = a.id and z.retirada_en is null);
+insert into public.pendiente_aplazamientos (unidad_id, servicio_id, pendiente_id, estancia_id, persona_id, clase, motivo, nota, clave_idempotencia, creado_en)
+  select :'u', :'s', a.id, '$E', '$P_BETO', c, case c when 'no_se_pudo' then 'sin_material' end, 'Falta equipo', gen_random_uuid(), a.en from a, unnest(array['mas_tarde', 'no_se_pudo']) c;
+insert into public.pendientes_vistos (unidad_id, servicio_id, pendiente_id, personal_id, visto_en) select :'u', :'s', a.id, '$P_BETO', a.en from a where n % 3 = 0;
+insert into public.pendiente_envios (unidad_id, servicio_id, estancia_id, pendiente_id, clave_idempotencia, creado_por, creado_en)
+  select :'u', :'s', '$E', a.id, gen_random_uuid(), '$P_ANA', a.en from a;
+insert into public.pendiente_actualizaciones (unidad_id, servicio_id, pendiente_id, estancia_id, fecha_bitacora, texto, creado_en, creado_por)
+  overriding user value select :'u', :'s', a.id, '$E', current_date, 'Sin cambios', a.en, '$P_ANA' from a where a.tipo = 'interconsulta';
+insert into public.formatos_emitidos (unidad_id, servicio_id, estancia_id, pendiente_id, formato, folio, contenido, clave_idempotencia, emitido_por, emitido_en)
+  select :'u', :'s', '$E', a.id, 'servicios', 900000 + n, '{}', gen_random_uuid(), '$P_ANA', a.en from a where a.tipo = 'interconsulta';
+insert into public.pendiente_solicitudes (unidad_id, servicio_id, pendiente_id, estancia_id, modo, formato_emitido_id, folio, desde, registrada_por, clave_idempotencia, creado_en)
+  select :'u', :'s', a.id, '$E', case when f.id is null then 'sin_imprimir' else 'impresa' end, f.id, f.folio, a.en, '$P_ANA', gen_random_uuid(), a.en
+    from a left join public.formatos_emitidos f on f.pendiente_id = a.id join public.pendientes p on p.id = a.id
+   where app.pendiente_de_solicitud(a.tipo) and p.descripcion is distinct from 'Endocrinología'
+     and not exists (select from public.pendiente_solicitudes z where z.pendiente_id = a.id);
+-- Una ya contestada, que se enseña aunque el pendiente siga abierto.
+update public.pendiente_solicitudes z set contestada_en = z.desde + interval '1 minute', contestada_por = '$P_BETO'
+  from a where a.id = z.pendiente_id and a.tipo = 'otra_unidad';
+insert into public.archivos (id, unidad_id, servicio_id, tipo, bucket, ruta, mime, bytes, sha256, subido_en, creado_en, creado_por)
+  select x.id, :'u', :'s', 'estudio', app.bucket_de_tipo_archivo('estudio'), :'s' || '/estudio/2026/01/' || x.id || '.jpg', 'image/jpeg', 10, sha256('x'), now(), now(), '$P_ANA'
+    from (select gen_random_uuid() as id) x returning id as arch \gset
+insert into public.adjuntos (unidad_id, servicio_id, estancia_id, paciente_id, archivo_id, tipo, modalidad, creado_por, pendiente_id)
+  select :'u', :'s', '$E', :'pac', :'arch', 'estudio', (enum_range(null::public.modalidad_estudio))[1], '$P_ANA', p.id
+    from public.pendientes p where p.estancia_id = '$E' and p.descripcion = 'Foto de la herida' and p.estado = 'abierto';
+insert into public.altas_diferidas (unidad_id, servicio_id, estancia_id, estado_previo, estado_manual_previo, grave_previo, grave, pendiente_id, diferida_por)
+  select :'u', :'s', '$E', 'prealta', true, false, false, a.id, '$P_ANA' from a where a.tipo = 'curacion' limit 1;
+insert into public.cambios_de_servicio (unidad_id, servicio_id, estancia_id, sentido, servicio_destino, motivo, cama_ajena_anterior, cama_ajena_nueva, estado_anterior,
+                                        estado_manual_anterior, pendiente_id, creado_en, creado_por)
+  overriding user value select :'u', :'s', '$E', 'pasa', 'Medicina interna', 'Neumonía', false, false, 'recien_ingresado', false, a.id, a.en, '$P_ANA' from a where a.tipo = 'a_cargo_otro_servicio';
+insert into public.manejos_conjuntos (unidad_id, servicio_id, estancia_id, servicio_conjunto, origen, pendiente_origen_id, iniciado_por, iniciado_en, concluido_en, conclusion)
+  select :'u', :'s', '$E', 'Medicina interna', 'migrado', a.id, '$P_ANA', a.en, a.en, 'cambio' from a where a.tipo = 'a_cargo_otro_servicio';
+insert into public.solicitudes_material (unidad_id, servicio_id, origen, estancia_id, pendiente_id, nombre, solicitada_por, solicitada_en, creado_en)
+  select :'u', :'s', 'piso', '$E', a.id, 'Clavo', '$P_ANA', a.en, a.en from a where a.tipo = 'material_osteosintesis';
+insert into public.valoracion_decisiones (unidad_id, servicio_id, estancia_id, tipo, madre_id, sobre, hijo_id, tras_orden, a_jefatura, creado_en)
+  overriding user value select :'u', :'s', '$E', p.tipo::text::public.tipo_valoracion, p.id, 'no_se_pudo', h.id, 0, false, now() - interval '1 hour'
+    from public.pendientes p, public.pendientes h where p.estancia_id = '$E' and p.tipo = 'vpa' and p.estado = 'abierto' and h.estancia_id = '$E' and h.tipo = 'ecg' and h.estado = 'abierto';
+update public.programar_detenciones set creado_en = now() - case motivo when 'material' then interval '2 hours' else interval '130 minutes' end where estancia_id = '$E';
+update public.pendiente_tomas set creado_en = now() - interval '110 minutes', tomada_en = now() - interval '110 minutes', ultimo_avance_en = now() - interval '100 minutes' where estancia_id = '$E';
+update public.prioridad_no_se_pudo x set creado_en = now() - interval '90 minutes', registrado_en = now() - interval '90 minutes', nota = 'No hay gasas'
+  from public.pendiente_prioridades r where r.id = x.prioridad_id and r.estancia_id = '$E';
+update public.valoracion_pelotas o set creado_en = now() - interval '80 minutes', desde = now() - interval '80 minutes', 
+       pelota = app.hilo_pelota(m) ->> 'pelota', quien = app.hilo_pelota(m) ->> 'quien'
+  from public.pendientes m where m.id = o.madre_id and m.estancia_id = '$E' and o.hasta is null;
+commit;
+select app.recalcular_estado('$E') \g /dev/null
+SQL
+    } | q >"$TMP/con_todo" 2>&1 || { echo "  ✗ no se armó el paciente de todos los tipos: $(cat "$TMP/con_todo")"; exit 1; }
+  }
+  de_todos_los_tipos S72
+  es "el paciente de la prueba trae todo lo que se compara (si agregas una columna, ponle valor aquí)" \
+    "$({ echo "\\i $AQUI/lib/foto_estancia.sql"; echo "select * from pg_temp.sin_probar('$E');"; } | q | grep -v '^$' | tr '\n' ',')" ""
+  vuelve_igual "con todos los tipos de pendiente, alta voluntaria" "$(sin_operarse alta_voluntaria alta_voluntaria)"
+  # Lo mismo, dicho uno por uno, con quién lo regresa otra persona.
+  hilo() { pide "$ANA" "(select coalesce(string_agg(n ->> 'fase' || coalesce(' · ' || (n #>> '{$2}'), ''), ',' order by n ->> 'nacio_en'), 'nada') from jsonb_array_elements(app.hilos_de_valoracion() -> 'nodos') n
+    where n ->> 'estancia_id' = '$E' and $1)"; }
+  el() { q -c "select coalesce(string_agg(($1)::text, ',' order by p.nacio_en, p.id), 'nada') from public.pendientes p where p.estancia_id = '$E' and p.estado = 'abierto' and $2"; }
+  uno_por_uno() { # la foto de lo que se nombra
+    hilo "n ->> 'tipo' = 'interconsulta' and n ->> 'quien' ~ 'Endocrino'" ultima,motivo; hilo "n ->> 'tipo' = 'vpo'" vueltas,0,motivo
+    q -c "select count(*) from public.valoracion_vueltas v join public.pendientes p on p.id = v.nodo_id and p.estado = 'abierto' where v.estancia_id = '$E'"
+    el "app.pendiente_es_cierre_de_cirugia(p)" "p.regla_clave like 'cierre%'"
+    el "(select string_agg(clase, ' ' order by clase) from public.pendiente_aplazamientos a where a.pendiente_id = p.id)" "p.tipo = 'curacion'"
+    pide "$ANA" "(select count(*) from jsonb_array_elements(app.censo_del_dia() -> 'pacientes') c, jsonb_array_elements(c -> 'pendientes') x where c ->> 'estancia_id' = '$E' and (x ->> 'nuevo')::boolean)"
+    el "p.creado_en" "true"; el "(select z.creado_en from public.pendiente_solicitudes z where z.pendiente_id = p.id)" "p.tipo = 'material_osteosintesis'"
+  }
+  ANTES="$(uno_por_uno)"
+  es "contestó «pidió estudios y vuelve» y ya están: toca revalorar" "$(sed -n 1p <<<"$ANTES" | cut -d' ' -f1)" revalorar
+  dice "la preoperatoria trae su motivo" "$(sed -n 2p <<<"$ANTES")" Descontrolado
+  dice "y hay pendientes nuevos para Ana" "$(sed -n 6p <<<"$ANTES")" '^[1-9]'
+  pide "$ANA" "$(sin_operarse alta_voluntaria alta_voluntaria)" >/dev/null; pide "$BETO" "$(confirma "$(egreso)")" >/dev/null
+  DESPUES="$(uno_por_uno)"
+  i=0; for que in "la interconsulta sigue en «revalorar», con su motivo" "la preoperatoria sigue en «No apto: Descontrolado»" "las respuestas siguen en el pendiente abierto" \
+    "«Cerrar la cirugía» sigue sin ofrecer «No aplica»" "«Más tarde» y «No se pudo» siguen ahí" "los nuevos siguen siendo nuevos" "la hora de pedido es la de antes" "y la de la solicitud de material"; do
+    i=$((i + 1)); es "$que" "$(sed -n "${i}p" <<<"$DESPUES")" "$(sed -n "${i}p" <<<"$ANTES")"
+  done
+  q -c "select app.quirofano_cumplir_pendiente_cierre(c, '$P_ANA', 'Cirugía cerrada en Quirófano') from public.cirugias c where c.estancia_id = '$E'" >/dev/null
+  es "y al cerrar la cirugía se cumple" "$(el "p.id" "p.descripcion ~ 'Cerrar la cirugía'")" nada
+  dice "lo que no se edita sigue sin editarse" "$(q -c "update public.formatos_emitidos set folio = folio + 1 where estancia_id = '$E'" 2>&1 || true)" 'es inmutable'
+  dice "ni se apunta a otro pendiente" "$(q -c "update public.pendiente_aplazamientos set pendiente_id = (select p.id from public.pendientes p where p.estancia_id = '$E' and p.tipo = 'ecg' and p.estado = 'abierto') where estancia_id = '$E'" 2>&1 || true)" 'es inmutable'
+
+  # El protocolo que esa persona cerró un momento antes no lo cerró el egreso.
+  abiertos_de_protocolo() { q -c "select count(*) from public.pendientes where estancia_id = '$E' and estado = 'abierto' and tipo = any (app.tipos_protocolo())"; }
+  nuevo "$ANA" S73 true
+  pide "$ANA" "app.fn_se_va_sin_operarse('$E', 'manejo_conservador')" >/dev/null
+  vuelve_igual "cerró el protocolo y enseguida egresó" "app.fn_egresar_censo('$E', 'alta', 'propios_medios', p_pendientes => 'resueltos', p_clave => gen_random_uuid())"
+  es "el protocolo sigue cerrado" "$(abiertos_de_protocolo)" 0
+  # La versión anterior lo cierra en otro guardado, sin clave, y vuelve con el egreso; también si ya estaba en evolución.
+  for estado in "" en_evolucion; do
+    nuevo "$ANA" "$([[ -z "$estado" ]] && echo S74 || echo S75)" true
+    [[ -z "$estado" ]] || q -c "update public.estancias set estado = 'en_evolucion', estado_manual = true, estado_motivo = 'Fiebre' where id = '$E'"
+    ANTES="$(abiertos_de_protocolo) $(de "estado || ' ' || coalesce(estado_motivo, '') || requiere_protocolo")"
+    pide "$ANA" "app.fn_se_va_sin_operarse('$E', 'alta_voluntaria')" >/dev/null
+    pide "$ANA" "app.fn_egresar_censo('$E', 'alta_voluntaria', 'propios_medios', p_pendientes => 'resueltos')" >/dev/null
+    pide "$ANA" "$(deshaz "$(egreso)")" >/dev/null
+    es "versión anterior, ${estado:-recién ingresado}: el protocolo vuelve" "$(abiertos_de_protocolo) $(de "estado || ' ' || coalesce(estado_motivo, '') || requiere_protocolo")" "$ANTES"
+  done
   con_todo "$ANA" S31; vuelve_igual "alta voluntaria, sin operarse" "$(sin_operarse alta_voluntaria alta_voluntaria)"
   vuelve_igual "otra vez, y lo regresa otra persona" "$(sin_operarse alta_voluntaria alta_voluntaria)" otra
   con_todo "$ANA" S32; vuelve_igual "traslado, sin operarse" "$(sin_operarse traslado traslado "'Hospital Dos'")" otra
@@ -609,6 +737,17 @@ SQL
   es "pasa a otro servicio y «Deshacer» viejo" "$(trabados "$toca" "$(pasa MI-60)" "$(confirma "$VIEJO")")" 0
   es "egreso a otro servicio y «Deshacer» viejo" "$(trabados "$toca" "app.fn_egresar_cambio_servicio('$E', 'Medicina interna', 'MI1', 'resueltos')" "$(confirma "$VIEJO")")" 0
   es "alergias y «Deshacer» viejo" "$(trabados "$toca" "app.fn_contestar_antecedente('$E', 'alergias', '{Penicilina}')" "$(confirma "$VIEJO")")" 0
+  # Quien ya tiene la cama puede apuntar al internamiento anterior (así entra un reingreso): el intercambio la espera sin estorbarle.
+  # Y el turno del rol va antes que la cama también en el intercambio. Una vuelta: cada intercambio los deja cambiados.
+  la_cama() { echo "reset role; select pg_advisory_xact_lock(hashtextextended('censo_cama:$SA:$1', 0))"; }
+  OTRO="$(q -c "select id from public.estancias where servicio_id = '$SA' and cama = 'S59' and egreso_en is null")"
+  es "intercambio de cama y reingreso de uno de los dos" "$(VUELTAS_TRABADAS=1 trabados "$(la_cama S59)" "1 from public.estancias where id = '$OTRO' for key share" "app.fn_cambiar_cama('$E', 'S59', true)")" 0
+  es "y los dos cambiaron" "$(q -c "select string_agg(cama, ' ' order by id = '$E') from public.estancias where id in ('$E', '$OTRO')")" "S60 S59"
+  q -c "set session_replication_role = replica; update public.estancias set tratante_temporal = true where id = '$E'"
+  es "intercambio de cama e ingreso, con el tratante por rol" "$(VUELTAS_TRABADAS=1 trabados \
+    "reset role; insert into public.rol_tratante (servicio_id, unidad_id) values ('$SA', '$UA') on conflict do nothing; select from public.rol_tratante where servicio_id = '$SA' for update" \
+    "pg_advisory_xact_lock(hashtextextended('censo_cama:$SA:S59', 0))" "app.fn_cambiar_cama('$E', 'S60', true)")" 0
+  q -c "set session_replication_role = replica; update public.estancias set tratante_temporal = false where id = '$E'"
   VIEJO="$(q -c "select nss from public.pacientes p join public.estancias e on e.paciente_id = p.id where e.id = '$E'")"
   es "reingreso y «Deshacer»" "$(pide "$ANA" "$(alta)" >/dev/null; trabados "select 1" "$(deshaz "$(egreso)")" "app.fn_ingresar_paciente(gen_random_uuid(), 'Paciente Ficticio $N', 'urgencias',
     p_nss => '$VIEJO', p_agregado => '1M2000OR', p_diagnostico_cie10 => 'T14.2', p_diagnostico_texto => 'Fractura de prueba', p_requiere_protocolo => false,

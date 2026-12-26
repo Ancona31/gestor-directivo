@@ -49,7 +49,7 @@ const PLAN = {
 } as const;
 
 describe("egreso: se va sin operarse, clave y reintento", () => {
-  it("cierra el protocolo y egresa en un solo guardado, con la clave del envío (1359)", async () => {
+  it("cierra el protocolo y egresa en un solo guardado, con la clave del envío (1368)", async () => {
     const f = clienteFalso({ fn_egresar_censo: EGRESO });
     const r = await egresarCaso(f.cliente, ESTANCIA, PLAN, CLAVE);
     expect(f.nombres()).toEqual(["fn_egresar_censo"]);
@@ -137,7 +137,7 @@ describe("candado de alta: se va sin operarse y luego la salida", () => {
 });
 
 describe("egreso: lo que contesta", () => {
-  it("si otra persona ya lo egresó no se vuelve a leer: el aviso se queda en la hoja (1359)", async () => {
+  it("si otra persona ya lo egresó no se vuelve a leer: el aviso se queda en la hoja (1368)", async () => {
     const error = { code: "P0001", message: "Ya estaba egresado: alta a su casa." };
     const f = clienteFalso({ fn_egresar_censo: { data: null, error } });
     const r = await egresarCaso(
@@ -181,7 +181,7 @@ describe("egreso: lo que contesta", () => {
   });
 });
 
-describe("«Deshacer» un egreso (1359)", () => {
+describe("«Deshacer» un egreso (1368)", () => {
   const VUELVE = { data: { id: ESTANCIA, cama: null }, error: null };
   const egreso = "2026-12-01T14:30:00.123456+00:00";
 

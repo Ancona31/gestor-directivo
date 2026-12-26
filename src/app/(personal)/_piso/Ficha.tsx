@@ -544,7 +544,8 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
       prioritario: x.prioritario ?? null,
       delJefe: Boolean(x.del_jefe),
       // Un reabierto (deshacer, valoración anulada) es el mismo pendiente: no es eslabón.
-      encadenado: x.origen === "cadena" && !x.nacio_de,
+      // El que vuelve al deshacer un egreso sigue siendo lo que era (1368).
+      encadenado: x.origen === "cadena" && (!x.nacio_de || x.nacio_de === x.datos?.del_egreso),
       hace: (
         <TextoAntiguedad
           nacio={nacio}

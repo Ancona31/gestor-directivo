@@ -1,6 +1,6 @@
 /**
  * «Egresos de hoy» del censo (app.egresos_de_hoy, 0221): los egresos desde el último corte (de 07:00 a
- * 07:00 en la zona de la unidad; 1359), con la hora REAL del egreso, la marca «registrado después» (0215) y
+ * 07:00 en la zona de la unidad; 1368), con la hora REAL del egreso, la marca «registrado después» (0215) y
  * quién lo registró; y, marcados aparte, los REGISTRADOS después del corte con hora real de antes
  * («registrado hoy · salió ayer 23:10»): un egreso registrado tarde nunca queda invisible
  * (auditoría de cierre de Piso, hallazgo 7). Excluye el registro inválido. Solo lectura. El conteo
@@ -41,7 +41,7 @@ export interface EgresoDeHoy {
   /** Quién lo registró (null: la computadora del piso sin nombre, o anteriores a 0221). */
   registrado_por: { id: string; nombre: string | null } | null;
   /**
-   * Cómo lo regresa al censo quien mira (1359, lo decide la base): «directo» el propio, «confirmar» el de otra persona,
+   * Cómo lo regresa al censo quien mira (1368, lo decide la base): «directo» el propio, «confirmar» el de otra persona,
    * «motivo» el jefe pasado el corte; null o ausente, no puede.
    */
   deshacer?: "directo" | "confirmar" | "motivo" | null;
@@ -70,7 +70,7 @@ export const camaQuePerdio = (
 ): string | null => (antes.cama && !ahora ? antes.cama : null);
 
 export interface EgresosDeHoy {
-  /** El día de guardia (AAAA-MM-DD) en la zona de la unidad: antes de las 07:00 es el de ayer (1359). */
+  /** El día de guardia (AAAA-MM-DD) en la zona de la unidad: antes de las 07:00 es el de ayer (1368). */
   dia: string;
   /**
    * Zona IANA de la unidad con la que la base calculó el periodo (0280). La hora y el «hoy/ayer»
@@ -81,7 +81,7 @@ export interface EgresosDeHoy {
   hasta: string;
   generado_en: string;
   egresos: EgresoDeHoy[];
-  /** Solo al jefe: los registrados en la guardia anterior. Pasado el corte solo él puede regresarlos; no se cuentan (1359). */
+  /** Solo al jefe: los registrados en la guardia anterior. Pasado el corte solo él puede regresarlos; no se cuentan (1368). */
   antes_del_corte?: EgresoDeHoy[];
 }
 

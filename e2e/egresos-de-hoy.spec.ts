@@ -15,7 +15,7 @@ import {
 
 /**
  * «Egresos de hoy» en el censo (cierre de Piso 3, punto 1; app.egresos_de_hoy, 0221): un filtro
- * más del censo, junto a Todos · Pend. · +7 días · Sin act., que lista los egresos desde el último corte (07:00, 1359)
+ * más del censo, junto a Todos · Pend. · +7 días · Sin act., que lista los egresos desde el último corte (07:00, 1368)
  * con la cama que tenía, NSS, diagnóstico, tipo (la defunción sobria), la hora REAL, la marca
  * «registrado después» y quién lo registró; y, marcados aparte, los registrados hoy con hora real
  * de ayer (auditoría de cierre de Piso, hallazgo 7: un egreso registrado tarde nunca queda

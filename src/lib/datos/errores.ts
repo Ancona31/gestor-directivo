@@ -64,7 +64,7 @@ export type CodigoError =
   | "cuota_adjuntos"
   /** Otra persona ya lo cerró o ya cumplió su primer tiempo (0591): aviso amable, no error. */
   | "ya_hecho"
-  /** Dos guardados chocaron y la base soltó uno sin guardar nada: repetirlo es seguro (1359). */
+  /** Dos guardados chocaron y la base soltó uno sin guardar nada: repetirlo es seguro (1368). */
   | "reintentar"
   | "repetido"
   | "traslape"
@@ -79,7 +79,7 @@ export type CodigoError =
  * papel o una regla de negocio, no de la sesión; la sesión sigue sirviendo.
  *   solo_residentes (0185) · otra_guardia (0187) · sin_nombre (0252: el dispositivo no eligió su
  *   nombre) · no_completa (0401/1000) · serie_repetida, falta_foto, serie_terminada (0599) ·
- *   pasado_el_corte (1359: después de las 07:00 solo el jefe regresa un egreso).
+ *   pasado_el_corte (1368: después de las 07:00 solo el jefe regresa un egreso).
  */
 export const PISTAS_DE_REGLA: ReadonlySet<string> = new Set([
   "solo_residentes",
