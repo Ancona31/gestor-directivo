@@ -16,10 +16,10 @@ Lo que solo estaba en la conversación. El estado de cada pedido está en `TABLE
 | 257 Quirófano, fase 1 (1 de 5) | Por dar, desde 1345 | Esperar su REPORTE y asignar revisor. Se le pidió pasar ahí dos pruebas inestables corregidas |
 | 258, 259, 260 y 261 Base | Por dar | Un solo REPORTE de Base con el orden; luego, asignar revisor. 258: «Dejar…» de la tarjeta; 259: zona del hospital; 260: candados; 261: limpieza de la pestaña |
 
-   Sin orden: 264 (acorta la cola, incluye el 252; ya revisado, archivos vistos: unir en verde, 7e99549a, y avisar a Base y a Rendimiento; Base cierra el 252); 247 (Configuración en vivo: Quirófano corrige y Material comprueba).
+   Sin orden: 247 (Configuración en vivo: Quirófano corrige y Material comprueba).
 
 3. **Unir uno puede hacer chocar a los siguientes.** Le pasó al 241 después del 231 y el 232. Al unir, ver `mergeable_state` de los que siguen y pedir el arreglo de inmediato; si son de una misma sesión, que los junte.
-4. **La cola de pruebas es lo que retrasa todo:** unas 20 máquinas a la vez y cerca de una hora por PR. El PR 264 la acorta. Pedir a las sesiones que no suban commits a medias y que junten PR. No cancelar corridas: el permiso se negó y no se busca otra forma.
+4. **La cola de pruebas es lo que retrasa todo:** unas 20 máquinas a la vez y cerca de una hora por PR. El PR 264, ya unido, la acorta. Al unir varios seguidos, la app se publica antes que su base: Rendimiento avisará cuando staging tenga hasta la 1318, y entonces se le dice a Ángel que ya puede probar. Pedir a las sesiones que no suban commits a medias y que junten PR. No cancelar corridas: el permiso se negó y no se busca otra forma.
 5. GitHub deja unir en rojo: siempre mirar las pruebas antes.
 6. **Fase 1 en curso, apagada:** Piso (18, alergias; luego 19, completar con la opción A, y «Cirugías hoy» del jefe, con el mismo conjunto que «Cómo va la guardia»), Material (21) y Quirófano (22). Acceso ya construyó la suya. Se enciende en pruebas por módulo: primero Piso, cuando estén publicados alergias y también cama, estado, alta y traslado, revisados encendidos (lo hace Base, si confirma que se puede por módulo).
 7. **Material,** en su primer PR de la fase 1: cancelar los pendientes de elegir material que quedaron abiertos en cirugías ya cerradas, y que un cierre con hora corregida regrese el pendiente que canceló por error.
