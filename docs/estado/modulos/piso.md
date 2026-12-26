@@ -55,6 +55,7 @@ Buscado en todo `src/` y en las funciones vigentes de una base local con las 405
 
 ## Trampas conocidas
 - Las cirugías por guardia salen solo de `app.cirugias_de_la_guardia`; no volver a contarlas por `cirugia_preparacion` (no tiene externas) ni por `actualizado_en`.
+- Lo que cerró el egreso se reconoce por `pendientes.cerrado_al_egreso` (1400), nunca por la nota «Al egreso:», que cualquiera puede escribir.
 - El paso de un pendiente se calcula en un solo lugar, `pasoDe` (`dominio/censo/hilo.ts`). Tarjeta, lista, PDF y repaso deben decir lo mismo: lo cuida `pendientes-dicen-lo-mismo.test.tsx`.
 - Un pendiente puede tener varias solicitudes: una consulta que esperaba una sola tiró la lista de todo el servicio (1296).
 - Lo que pidieron VPO y VPA llega dos veces con el mismo id.
