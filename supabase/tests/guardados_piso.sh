@@ -33,11 +33,14 @@ SQL
 }
 trap limpiar EXIT
 
-# «Qué vigilar» solo se anota en horas de entrega: la unidad vive donde ahora es mediodía.
+# «Qué vigilar» solo se anota en horas de entrega: la unidad vive donde ahora es mediodía, en una zona fija
+# fuera de las de México: la regla (1352) se apaga solo para este alta.
 q <<SQL >/dev/null
 begin;
+alter table public.unidades disable trigger zona_de_mexico;
 insert into public.unidades (id, nombre, zona_horaria)
   select '$UNIDAD', 'Hospital guardados piso', 'Etc/GMT' || to_char(extract(hour from now() at time zone 'UTC')::int - 12, 'FMSG99');
+alter table public.unidades enable trigger zona_de_mexico;
 insert into public.servicios (id, unidad_id, nombre, clave) values ('$SERVICIO', '$UNIDAD', 'Ortopedia', 'ortopedia');
 insert into public.configuracion_servicio (servicio_id, unidad_id, camas_censables, banderas)
   values ('$SERVICIO', '$UNIDAD', 40, '{"censo": {"entrega_hora_corte": "19:00"}}');
