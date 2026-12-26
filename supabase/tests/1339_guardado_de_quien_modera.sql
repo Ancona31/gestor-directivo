@@ -1,9 +1,9 @@
--- 1335 · Quién puede guardar con las piezas comunes (1308 y 1309): cada tipo de cuenta, con la protección apagada y
+-- 1339 · Quién puede guardar con las piezas comunes (1308 y 1309): cada tipo de cuenta, con la protección apagada y
 -- encendida, en dos hospitales. Hospital A: servicio anfitrión de la colegiada (sa) y otro servicio (so). Hospital B:
 -- su anfitrión (sb), con las mismas personas.
 begin;
 
-create function pg_temp.k(n text) returns uuid language sql immutable as $$ select md5('1335-' || n)::uuid $$;
+create function pg_temp.k(n text) returns uuid language sql immutable as $$ select md5('1339-' || n)::uuid $$;
 create function pg_temp.soy(n text) returns void language sql as $$
   select set_config('request.jwt.claim.sub', pg_temp.k(n)::text, true),
          set_config('request.jwt.claims', format('{"session_id": "%s"}', pg_temp.k('auth-' || n)), true) $$;
@@ -19,8 +19,8 @@ end $$;
 
 insert into public.unidades (id, nombre) values (pg_temp.k('ua'), 'Hospital A'), (pg_temp.k('ub'), 'Hospital B');
 insert into public.servicios (id, unidad_id, nombre, clave) values
-  (pg_temp.k('sa'), pg_temp.k('ua'), 'Servicio A', 'g1335-a'), (pg_temp.k('so'), pg_temp.k('ua'), 'Otro de A', 'g1335-o'),
-  (pg_temp.k('sb'), pg_temp.k('ub'), 'Servicio B', 'g1335-b');
+  (pg_temp.k('sa'), pg_temp.k('ua'), 'Servicio A', 'g1339-a'), (pg_temp.k('so'), pg_temp.k('ua'), 'Otro de A', 'g1339-o'),
+  (pg_temp.k('sb'), pg_temp.k('ub'), 'Servicio B', 'g1339-b');
 insert into public.configuracion_servicio (servicio_id, unidad_id)
   select id, unidad_id from public.servicios where id in (pg_temp.k('sa'), pg_temp.k('so'), pg_temp.k('sb'));
 insert into privado.colegiada_anfitrion (unidad_id, servicio_id)
@@ -72,7 +72,7 @@ insert into public.sesiones_dispositivo (id, servicio_id, unidad_id, ambito, per
   select pg_temp.k(n), pg_temp.k(servicio), pg_temp.k(unidad), ambito, pg_temp.k('p-' || n), true, false, 'pin', true
     from quien where not cuenta;
 insert into privado.enlaces_acceso (id, servicio_id, unidad_id, ambito, token_hash)
-  select pg_temp.k('e-' || n), pg_temp.k('sa'), pg_temp.k('ua'), a, sha256(convert_to('1335-' || n, 'UTF8'))
+  select pg_temp.k('e-' || n), pg_temp.k('sa'), pg_temp.k('ua'), a, sha256(convert_to('1339-' || n, 'UTF8'))
     from (values ('sin-nombre', 'personal'::ambito_acceso), ('kiosko', 'kiosko'), ('pantalla', 'pantalla')) x(n, a);
 insert into public.sesiones_dispositivo (id, servicio_id, unidad_id, ambito, enlace_id, origen)
   select pg_temp.k(n), pg_temp.k('sa'), pg_temp.k('ua'), a, pg_temp.k('e-' || n), 'enlace'
