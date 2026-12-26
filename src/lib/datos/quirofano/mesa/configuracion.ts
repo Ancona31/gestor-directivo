@@ -14,7 +14,16 @@ import type {
   ResultadoMesa,
   Turno,
 } from "@/lib/dominio/quirofano/mesa/tipos";
-import { DATOS, enteroEntre, esId, esRef, esTurno, fallo, version } from "./comun";
+import {
+  DATOS,
+  enteroEntre,
+  esId,
+  esRef,
+  esTurno,
+  fallo,
+  version,
+  vistoYClaveValidos,
+} from "./comun";
 
 /** Salas de la unidad con sus días y turnos abiertos y su lista de servicios. [] si no se puede. */
 export async function leerSalasMesa(cliente: ClienteSupabase): Promise<SalaConfigurada[]> {
@@ -128,35 +137,41 @@ export async function devolverTramos(
 /** Agrega una sala («Sala N» de fábrica, de todos los servicios). Devuelve su id. */
 export async function agregarSala(
   cliente: ClienteSupabase,
+  d?: { clave?: string },
 ): Promise<ResultadoMesa<{ salaId: string }>> {
+  if (d?.clave !== undefined && !esId(d.clave)) return DATOS;
   const { data, error } = await cliente.schema("app").rpc("fn_guardar_sala", {
     p_sala: null as never,
     p_datos: {} as never,
     p_version: null as never,
+    p_clave: d?.clave,
   });
   if (error) return fallo(error);
   return { ok: true, avisos: [], salaId: String(data ?? "") };
 }
 
+/** `antes`: el nombre que se reemplazó en la base, para «Deshacer»; `cambio` false si ya se llamaba así. */
 export async function renombrarSala(
   cliente: ClienteSupabase,
-  d: { salaId: string; nombre: string; version?: number },
-): Promise<ResultadoMesa> {
+  d: { salaId: string; nombre: string; visto?: Visto<{ nombre: string }>; clave?: string },
+): Promise<ResultadoMesa<{ antes: string; cambio: boolean }>> {
   const nombre = typeof d?.nombre === "string" ? d.nombre.trim() : "";
-  if (!esId(d?.salaId)) return DATOS;
+  if (!esId(d?.salaId) || !vistoYClaveValidos(d)) return DATOS;
   if (!nombre || nombre.length > 40)
     return {
       ok: false,
       mensaje: "Escribe el nombre de la sala (hasta 40 letras).",
       codigo: "datos",
     };
-  const { error } = await cliente.schema("app").rpc("fn_guardar_sala", {
+  const { data, error } = await cliente.schema("app").rpc("fn_sala_renombrar", {
     p_sala: d.salaId,
-    p_datos: { nombre } as never,
-    p_version: (version(d.version) ?? null) as never,
+    p_nombre: nombre,
+    p_visto: d.visto as Json | undefined,
+    p_clave: d.clave,
   });
   if (error) return fallo(error);
-  return { ok: true, avisos: [] };
+  const r = data as { antes?: string; cambio?: boolean } | null;
+  return { ok: true, avisos: [], antes: String(r?.antes ?? ""), cambio: r?.cambio === true };
 }
 
 /** Quita (desactiva) la sala; con cirugías por venir se niega con cuántas. Nada se borra. */

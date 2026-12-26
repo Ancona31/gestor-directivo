@@ -260,8 +260,8 @@ caso sala-servicios-deshacer "Ana deshace su lista y se pierde el servicio que a
        where p.sala_id = s.id and p.servicio_hospital_id = '$CG' and p.anulado_en is null)
      from public.salas s where s.id = '$SALA'")"
 
-primero ana "app.fn_guardar_sala('$SALA', '{\"nombre\":\"Sala de Ana\"}', null)"
-beto "app.fn_guardar_sala('$SALA', '{\"nombre\":\"Sala de Beto\"}', null)" >/dev/null
+primero ana "app.fn_sala_renombrar('$SALA', 'Sala de Ana', '{\"nombre\":\"Colegiada\"}')"
+beto "app.fn_sala_renombrar('$SALA', 'Sala de Beto', '{\"nombre\":\"Colegiada\"}')" >/dev/null
 caso sala-nombre "los dos cambian el nombre de la sala: queda el segundo" \
   "$(quedo "select nombre = 'Sala de Ana' from public.salas where id = '$SALA'")"
 
@@ -281,27 +281,37 @@ los_dos_turnos() { # sala (null: el hospital)
        and h.turno in ('matutino', 'vespertino') and h.primera = (x -> 'horario' ->> 'primera')::time + interval '30 min'"
 }
 MAT="$(horario matutino)"; VES="$(horario vespertino)"; IGUAL="$(horario '')"
-primero ana "app.fn_mesa_guardar_horario(null, '$MAT', null)"
-beto "app.fn_mesa_guardar_horario(null, '$VES', null)" >/dev/null
+VMAT='{"entre_semana:matutino:primera":"08:00"}'; VVES='{"entre_semana:vespertino:primera":"15:00"}'
+primero ana "app.fn_mesa_guardar_horario(null, '$MAT', null, '$VMAT', gen_random_uuid())"
+beto "app.fn_mesa_guardar_horario(null, '$VES', null, '$VVES', gen_random_uuid())" >/dev/null
 caso horario-primera-vez "Ana cambia el matutino; Beto, el vespertino: vuelve el matutino de antes" "$(los_dos_turnos null)"
 
 sin_horario; primero ana "app.fn_mesa_guardar_horario(null, '$IGUAL', null)"; V="$(version_horario)"
-primero ana "app.fn_mesa_guardar_horario(null, '$MAT', $V)"
-beto "app.fn_mesa_guardar_horario(null, '$VES', $V)" >/dev/null
+primero ana "app.fn_mesa_guardar_horario(null, '$MAT', $V, '$VMAT')"
+beto "app.fn_mesa_guardar_horario(null, '$VES', $V, '$VVES')" >/dev/null
 caso horario-turnos-distintos "Ana cambia el matutino y a Beto se le rechaza el vespertino" "$(los_dos_turnos null)"
 
 sin_horario; primero ana "app.fn_mesa_guardar_horario(null, '$IGUAL', null)"; V="$(version_horario)"
-a_la_vez "app.fn_mesa_guardar_horario(null, '$MAT', $V)" "app.fn_mesa_guardar_horario(null, '$VES', $V)"
+a_la_vez "app.fn_mesa_guardar_horario(null, '$MAT', $V, '$VMAT')" "app.fn_mesa_guardar_horario(null, '$VES', $V, '$VVES')"
 caso horario-a-la-vez "los dos guardan en el mismo momento con la misma versión y se pierde lo de uno" "$(los_dos_turnos null)"
 
+# La primera vez no hay renglón que apartar.
 sin_horario
-primero ana "app.fn_mesa_guardar_horario('$SALA', '$MAT', null)"
-beto "app.fn_mesa_guardar_horario('$SALA', '$VES', null)" >/dev/null
+a_la_vez "app.fn_mesa_guardar_horario(null, '$MAT', null, '$VMAT')" "app.fn_mesa_guardar_horario(null, '$VES', null, '$VVES')"
+caso horario-primera-a-la-vez "los dos lo guardan por primera vez en el mismo momento y se pierde lo de uno" "$(los_dos_turnos null)"
+sin_horario
+a_la_vez "app.fn_mesa_guardar_horario(null, '$MAT', null, '$VMAT')" "app.fn_mesa_guardar_horario(null, '${MAT/08:30/09:00}', null, '$VMAT')"
+caso horario-mismo-dato-a-la-vez "los dos cambian la misma hora por primera vez en el mismo momento: queda la segunda" \
+  "$([[ "$(<"$TMP/beto")" == "RECHAZO PT409"* ]] && quedo "select app.mesa_horario_vigente('$U', null) ->> 'entre_semana:matutino:primera' = '08:30'" || echo f)"
+
+sin_horario
+a_la_vez "app.fn_mesa_guardar_horario('$SALA', '$MAT', null, '${VMAT/\{/\{\"propio\":false,}')" \
+  "app.fn_mesa_guardar_horario('$SALA', '$VES', null, '${VVES/\{/\{\"propio\":false,}')"
 caso horario-de-sala "Ana estrena el horario propio de la sala; Beto también y se pierde el matutino de Ana" "$(los_dos_turnos "'$SALA'")"
 
 primero ana "app.fn_mesa_guardar_reglas(2::smallint, 180::smallint, null, 120::smallint)"
-primero ana "app.fn_mesa_guardar_reglas(3::smallint, 180::smallint, null, 120::smallint)"
-beto "app.fn_mesa_guardar_reglas(2::smallint, 180::smallint, null, 150::smallint)" >/dev/null
+a_la_vez "app.fn_mesa_guardar_reglas(3::smallint, 180::smallint, null, 120::smallint, '{\"espacios\":2}')" \
+  "app.fn_mesa_guardar_reglas(2::smallint, 180::smallint, null, 150::smallint, '{\"tiempo_sala\":120}')"
 caso reglas "Ana pone 3 espacios; Beto cambia el tiempo de sala y vuelven a 2" \
   "$(quedo "select espacios_por_turno = 3 and tiempo_sala_min = 150 from public.quirofano_unidad where unidad_id = '$U'")"
 

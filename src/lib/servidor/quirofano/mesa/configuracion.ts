@@ -55,8 +55,8 @@ export async function palomearRequisitosAccion(d: Datos<typeof configuracion.pal
 }
 
 // S5 · Salas y horario: agregar, renombrar, quitar y «Deshacer» de quitar.
-export async function agregarSalaAccion() {
-  return configuracion.agregarSala(await clienteServidor());
+export async function agregarSalaAccion(d?: Datos<typeof configuracion.agregarSala>) {
+  return configuracion.agregarSala(await clienteServidor(), d);
 }
 export async function renombrarSalaAccion(d: Datos<typeof configuracion.renombrarSala>) {
   return configuracion.renombrarSala(await clienteServidor(), d);

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
+import { congelar } from "@/lib/dominio/guardado";
 import { agregarSala, quitarSala, renombrarSala, restaurarSala } from "./configuracion";
 import { guardarReglas } from "./operaciones";
 
@@ -34,12 +35,22 @@ describe("Salas y horario (S5): salas y reglas sin Next", () => {
       p_sala: null,
       p_datos: {},
       p_version: null,
+      p_clave: undefined,
     });
-    await renombrarSala(cliente, { salaId: ID, nombre: " Sala Híbrida " });
-    expect(rpc).toHaveBeenLastCalledWith("fn_guardar_sala", {
+    rpc.mockResolvedValueOnce({ data: { antes: "Sala 1", cambio: true }, error: null });
+    expect(
+      await renombrarSala(cliente, {
+        salaId: ID,
+        nombre: " Sala Híbrida ",
+        visto: congelar({ nombre: "Sala 1" }),
+        clave: ID,
+      }),
+    ).toEqual({ ok: true, avisos: [], antes: "Sala 1", cambio: true });
+    expect(rpc).toHaveBeenLastCalledWith("fn_sala_renombrar", {
       p_sala: ID,
-      p_datos: { nombre: "Sala Híbrida" },
-      p_version: null,
+      p_nombre: "Sala Híbrida",
+      p_visto: { nombre: "Sala 1" },
+      p_clave: ID,
     });
     await quitarSala(cliente, { salaId: ID });
     expect(rpc).toHaveBeenLastCalledWith("fn_quitar_sala", { p_sala: ID });
@@ -51,7 +62,10 @@ describe("Salas y horario (S5): salas y reglas sin Next", () => {
       p_extra_min: 180,
       p_version: undefined,
       p_tiempo_sala: 90,
+      p_visto: undefined,
+      p_clave: undefined,
     });
+    expect(await agregarSala(cliente, { clave: "no-es-id" })).toMatchObject({ ok: false });
   });
 
   it("quitar una sala con cirugías por venir dice el motivo de la base", async () => {

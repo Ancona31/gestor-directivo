@@ -13,6 +13,7 @@ import type { Json } from "@/tipos/bd";
 import type { Visto } from "@/lib/dominio/guardado";
 import { nombresDelChoque } from "@/lib/datos/quirofano/choque-codigo";
 import { codigosVistosValidos, type CodigosVistos } from "@/lib/dominio/quirofano/choque-codigo";
+import type { HorarioVisto, ReglasVistas } from "@/lib/dominio/quirofano/mesa/choque-horario";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import type {
   Aceptacion,
@@ -35,6 +36,7 @@ import {
   esTurno,
   fallo,
   version,
+  vistoYClaveValidos,
 } from "./comun";
 
 /** Un lugar de la mesa: sala, día quirúrgico, turno y espacio (o el turno completo). */
@@ -581,6 +583,9 @@ export async function guardarHorario(
     /** null en una sala = volver a heredar el del hospital. */
     horarios: { jornada: Jornada; turno: Turno; horario: HorarioTurno }[] | null;
     version?: number;
+    /** Las horas que se tocaron, como se veían (1463). */
+    visto?: Visto<HorarioVisto>;
+    clave?: string;
   },
 ): Promise<ResultadoMesa<{ recalculados: number }>> {
   if (d?.salaId !== null && !esId(d?.salaId)) return DATOS;
@@ -590,11 +595,14 @@ export async function guardarHorario(
     (!Array.isArray(d.horarios) || d.horarios.length === 0 || d.horarios.length > 6)
   )
     return DATOS;
+  if (!vistoYClaveValidos(d)) return DATOS;
   const { data, error } = await cliente.schema("app").rpc("fn_mesa_guardar_horario", {
     p_sala: d.salaId as string,
     p_horarios: (d.horarios?.map((h) => ({ jornada: h.jornada, turno: h.turno, ...h.horario })) ??
       null) as never,
     p_version: version(d.version),
+    p_visto: d.visto as Json | undefined,
+    p_clave: d.clave,
   });
   if (error) return fallo(error);
   return {
@@ -612,16 +620,22 @@ export async function guardarReglas(
     /** Tiempo de sala de fábrica (30–600); sin él no cambia. */
     tiempoSalaMin?: number;
     version?: number;
+    /** La regla que se tocó, como se veía (1463). */
+    visto?: Visto<ReglasVistas>;
+    clave?: string;
   },
 ): Promise<ResultadoMesa> {
   if (!enteroEntre(d?.espaciosPorTurno, 1, 6) || !enteroEntre(d.extraSiSobranMin, 0, 720))
     return DATOS;
   if (d.tiempoSalaMin !== undefined && !enteroEntre(d.tiempoSalaMin, 30, 600)) return DATOS;
+  if (!vistoYClaveValidos(d)) return DATOS;
   const { error } = await cliente.schema("app").rpc("fn_mesa_guardar_reglas", {
     p_espacios: d.espaciosPorTurno,
     p_extra_min: d.extraSiSobranMin,
     p_version: version(d.version),
     p_tiempo_sala: d.tiempoSalaMin,
+    p_visto: d.visto as Json | undefined,
+    p_clave: d.clave,
   });
   if (error) return fallo(error);
   return { ok: true, avisos: [] };

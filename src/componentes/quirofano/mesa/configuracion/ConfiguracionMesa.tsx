@@ -37,7 +37,7 @@ export function ConfiguracionMesa({
   /** Salas y horario (quien entra a Configuración); sin ella, la pieza va en la misma pantalla. */
   rutaSalas?: string;
 }) {
-  const { datos, recargar, avisar, aviso } = useConfiguracionMesa(inicial);
+  const { datos, recargar, avisar, sinPisar, aviso } = useConfiguracionMesa(inicial);
   const config = datos.config;
   if (!config)
     return (
@@ -66,8 +66,20 @@ export function ConfiguracionMesa({
           <Icono nombre="chevron-derecha" tamano={16} className="cm-ir-flecha" />
         </EnlaceTransicion>
       ) : null}
-      <Apoyo config={config} editable={editable} alGuardar={recargar} avisar={avisar} />
-      <IconosQuirurgicos config={config} editable={editable} alGuardar={recargar} avisar={avisar} />
+      <Apoyo
+        config={config}
+        editable={editable}
+        alGuardar={recargar}
+        avisar={avisar}
+        sinPisar={sinPisar}
+      />
+      <IconosQuirurgicos
+        config={config}
+        editable={editable}
+        alGuardar={recargar}
+        avisar={avisar}
+        sinPisar={sinPisar}
+      />
       {aviso}
     </div>
   );

@@ -32,16 +32,10 @@ piso vigilar
 quirofano colegiada-cargo-correo
 quirofano colegiada-nombre
 quirofano compromiso
-quirofano horario-a-la-vez
-quirofano horario-de-sala
-quirofano horario-primera-vez
-quirofano horario-turnos-distintos
 quirofano junta-hora-limite
 quirofano mover-deshacer
-quirofano reglas
 quirofano sala-dias
 quirofano sala-dias-deshacer
-quirofano sala-nombre
 quirofano sala-servicios-deshacer
 quirofano servicio-icono-siglas
 quirofano servicio-nombre

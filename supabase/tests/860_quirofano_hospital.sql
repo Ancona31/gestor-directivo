@@ -172,7 +172,7 @@ begin
   foreach f in array array['app.fn_estrenar_quirofano()', 'app.fn_guardar_turnos(jsonb, integer, integer)',
                            'app.fn_guardar_servicio_hospital(uuid, jsonb, integer)',
                            'app.fn_quitar_servicio_hospital(uuid)', 'app.fn_elegir_servicios_hospital(uuid[])',
-                           'app.fn_guardar_sala(uuid, jsonb, integer)', 'app.fn_quitar_sala(uuid)',
+                           'app.fn_guardar_sala(uuid, jsonb, integer, jsonb, uuid)', 'app.fn_quitar_sala(uuid)',
                            'app.fn_guardar_semana_tipo(uuid, jsonb, integer)',
                            'app.fn_guardar_excepcion(uuid, date, turno_quirurgico, asignacion_tramo, uuid, text)',
                            'app.fn_anular_excepcion(uuid)', 'app.tramos_quirofano(date, date)',

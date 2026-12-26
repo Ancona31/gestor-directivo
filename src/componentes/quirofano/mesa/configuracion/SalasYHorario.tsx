@@ -2,6 +2,13 @@
 
 import { useRef, useState } from "react";
 import { Boton, EstadoVacio, Icono, Stepper } from "@/componentes/ui";
+import { claveDe, congelar, type ClaveDeGuardado } from "@/lib/dominio/guardado";
+import {
+  textosDeHorario,
+  textosDeRegla,
+  type HorarioVisto,
+  type ReglasVistas,
+} from "@/lib/dominio/quirofano/mesa/choque-horario";
 import {
   ESPACIOS_MAX,
   ESPACIOS_MIN,
@@ -11,7 +18,6 @@ import {
   EXTRA_PASO,
   horariosCompletos,
   horariosParaGuardar,
-  mismosHorarios,
   textoExtra,
   textoTiempoSala,
   TIEMPO_SALA_FABRICA,
@@ -19,7 +25,6 @@ import {
   TIEMPO_SALA_MIN,
   TIEMPO_SALA_PASO,
   versionDeHorarios,
-  type HorariosPorTurno,
 } from "@/lib/dominio/quirofano/mesa/configuracion";
 import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
 import {
@@ -35,6 +40,7 @@ import {
 } from "./comun";
 import { EditorHorario } from "./EditorHorario";
 import { SalaMesa } from "./SalaMesa";
+import { useBorradorHorario } from "./useBorradorHorario";
 import "../mesa.css";
 import "./configuracion-mesa.css";
 
@@ -55,7 +61,8 @@ export function SalasYHorario({
   /** Agregar, renombrar y quitar salas: la jefatura que configura el quirófano. */
   gestionaSalas?: boolean;
 }) {
-  const { datos, recargar, avisar, aviso } = useConfiguracionMesa(inicial);
+  const { datos, recargar, avisar, sinPisar, aviso } = useConfiguracionMesa(inicial);
+  const claveNueva = useRef<ClaveDeGuardado | null>(null);
   const [agregando, setAgregando] = useState(false);
   // Las que ya estaban: una que no, se acaba de agregar (teléfono: sale abierta).
   const [conocidas] = useState(() => new Set(inicial.salas.map((s) => s.salaId)));
@@ -73,9 +80,14 @@ export function SalasYHorario({
 
   async function agregar() {
     setAgregando(true);
-    const r = await agregarSalaAccion().catch(fallaDeAccionCallada);
+    // La misma clave hasta saber que quedó: repetirlo por mala señal no la duplica.
+    claveNueva.current = claveDe(claveNueva.current, "sala", () => crypto.randomUUID());
+    const r = await agregarSalaAccion({ clave: claveNueva.current.clave }).catch(
+      fallaDeAccionCallada,
+    );
     setAgregando(false);
     if (!r) return;
+    claveNueva.current = null;
     if (!r.ok) return avisar("No se agregó la sala", "naranja", r.mensaje);
     await recargar();
     avisar("Sala agregada", "verde", "Ponle nombre y elige quién la usa.");
@@ -89,8 +101,20 @@ export function SalasYHorario({
           Las configuran la jefatura del quirófano y los moderadores. Aquí solo se ven.
         </p>
       )}
-      <HorarioHospital config={config} editable={editable} alGuardar={recargar} avisar={avisar} />
-      <Reglas config={config} editable={editable} alGuardar={recargar} avisar={avisar} />
+      <HorarioHospital
+        config={config}
+        editable={editable}
+        alGuardar={recargar}
+        avisar={avisar}
+        sinPisar={sinPisar}
+      />
+      <Reglas
+        config={config}
+        editable={editable}
+        alGuardar={recargar}
+        avisar={avisar}
+        sinPisar={sinPisar}
+      />
       <section className="cm-seccion" aria-labelledby="cm-salas" id="salas">
         <div className="cm-titulo-fila">
           <h2 id="cm-salas" className="cm-titulo">
@@ -114,6 +138,7 @@ export function SalasYHorario({
               alInicioAbierta={!conocidas.has(s.salaId)}
               alGuardar={recargar}
               avisar={avisar}
+              sinPisar={sinPisar}
             />
           ))
         )}
@@ -137,33 +162,44 @@ export function SalasYHorario({
 }
 
 // ── A. Horario del hospital ─────────────────────────────────────────────────────
-function HorarioHospital({ config, editable, alGuardar, avisar }: PropsSeccion) {
+function HorarioHospital({ config, editable, alGuardar, avisar, sinPisar }: PropsSeccion) {
   const guardado = horariosCompletos(config.hospital);
-  const [borrador, setBorrador] = useState<HorariosPorTurno>(guardado);
-  const [base, setBase] = useState(guardado);
+  const borrador = useBorradorHorario(guardado, versionDeHorarios(config.hospital));
   const [error, setError] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
-  // Otra lectura con otro horario (guardado propio, otra sesión): el borrador vuelve a lo guardado. Si
-  // es el mismo, lo que se está editando se queda.
-  if (!mismosHorarios(base, guardado)) {
-    setBase(guardado);
-    setBorrador(guardado);
-  }
-  const sucio = !mismosHorarios(borrador, guardado);
 
   async function guardar() {
-    const e = errorDeHorarios(borrador);
+    const { valor, version } = borrador;
+    const e = errorDeHorarios(valor);
     if (e) return setError(e.texto);
     setGuardando(true);
-    const r = await guardarHorarioAccion({
-      salaId: null,
-      horarios: horariosParaGuardar(borrador),
-      version: versionDeHorarios(config.hospital),
-    }).catch(fallaDeAccionCallada);
+    const horarios = horariosParaGuardar(valor);
+    const visto = congelar<HorarioVisto>(borrador.visto);
+    const r = await sinPisar.guardar({
+      envio: ["horario", visto, horarios],
+      visto,
+      lanzar: (visto, clave) =>
+        guardarHorarioAccion({ salaId: null, horarios, version, visto, clave }).catch(
+          fallaDeAccionCallada,
+        ),
+      textos: (c, visto) => textosDeHorario(c, valor, visto, "Horario del hospital"),
+    });
     setGuardando(false);
     if (!r) return;
-    if (!r.ok) return setError(r.mensaje);
+    if (!r.ok && r.choque && r.choque.tipo !== "egresado") {
+      // Se dejó lo de ahora: esa hora, como está; lo demás que se escribió sigue sin guardar.
+      setError(null);
+      borrador.dejar(r.choque.datos[0]);
+      return alGuardar();
+    }
+    if (!r.ok) {
+      setError(r.mensaje);
+      if (r.codigo !== "conflicto") return;
+      borrador.reintentar();
+      return alGuardar();
+    }
     setError(null);
+    borrador.quedo();
     await alGuardar();
     avisar(
       "Horario del hospital guardado",
@@ -185,10 +221,10 @@ function HorarioHospital({ config, editable, alGuardar, avisar }: PropsSeccion) 
       </div>
       <div className="cm-tarjeta">
         <EditorHorario
-          valor={borrador}
+          valor={borrador.valor}
           alCambiar={(h) => {
             setError(null);
-            setBorrador(h);
+            borrador.editar(h);
           }}
           soloLectura={!editable}
         />
@@ -197,14 +233,14 @@ function HorarioHospital({ config, editable, alGuardar, avisar }: PropsSeccion) 
             {error}
           </p>
         ) : null}
-        {editable && sucio ? (
+        {editable && borrador.tocado ? (
           <div className="cm-acciones">
             <Boton
               variante="gris"
               tamano="compacto"
               onClick={() => {
                 setError(null);
-                setBorrador(guardado);
+                borrador.descartar();
               }}
             >
               Descartar
@@ -229,7 +265,7 @@ interface ValoresReglas {
   tiempoSalaMin: number;
 }
 
-function Reglas({ config, editable, alGuardar, avisar }: PropsSeccion) {
+function Reglas({ config, editable, alGuardar, avisar, sinPisar }: PropsSeccion) {
   const deLaBase = (): ValoresReglas => ({
     espaciosPorTurno: config.reglas.espaciosPorTurno,
     extraSiSobranMin: config.reglas.extraSiSobranMin,
@@ -242,15 +278,29 @@ function Reglas({ config, editable, alGuardar, avisar }: PropsSeccion) {
     setReglas(deLaBase());
   }
   const cola = useRef(Promise.resolve());
+  const tanda = useRef(0);
 
-  function cambiar(cambio: Partial<ValoresReglas>) {
+  function cambiar(dato: keyof ReglasVistas, cambio: Partial<ValoresReglas>) {
     if (!editable) return;
+    const clave = Object.keys(cambio)[0] as keyof ValoresReglas;
+    const mia = cambio[clave]!;
+    const visto = congelar<ReglasVistas>({ [dato]: reglas[clave] });
     const nuevas = { ...reglas, ...cambio };
+    const suya = tanda.current;
     setReglas(nuevas);
     // En fila: cada toque del stepper espera al anterior (la versión la pone la base).
     cola.current = cola.current.then(async () => {
-      const r = await guardarReglasAccion(nuevas).catch(fallaDeAccionCallada);
-      if (r && !r.ok) avisar("No se guardó", "rojo", r.mensaje);
+      // Se dejó lo de otra persona: los toques que venían detrás partían de lo que ya no es.
+      if (suya !== tanda.current) return;
+      const r = await sinPisar.guardar({
+        envio: ["regla", visto, nuevas],
+        visto,
+        lanzar: (visto, clave) =>
+          guardarReglasAccion({ ...nuevas, visto, clave }).catch(fallaDeAccionCallada),
+        textos: (c, visto) => textosDeRegla(c, mia, visto),
+      });
+      if (r && !r.ok && r.choque) tanda.current += 1;
+      else if (r && !r.ok) avisar("No se guardó", "rojo", r.mensaje);
       await alGuardar();
     });
   }
@@ -272,7 +322,7 @@ function Reglas({ config, editable, alGuardar, avisar }: PropsSeccion) {
             valor={reglas.espaciosPorTurno}
             minimo={ESPACIOS_MIN}
             maximo={ESPACIOS_MAX}
-            alCambiar={(v) => cambiar({ espaciosPorTurno: v })}
+            alCambiar={(v) => cambiar("espacios", { espaciosPorTurno: v })}
             className={apagado}
           />
         </div>
@@ -288,7 +338,7 @@ function Reglas({ config, editable, alGuardar, avisar }: PropsSeccion) {
             maximo={EXTRA_MAX}
             paso={EXTRA_PASO}
             formato={textoExtra}
-            alCambiar={(v) => cambiar({ extraSiSobranMin: v })}
+            alCambiar={(v) => cambiar("extra", { extraSiSobranMin: v })}
             className={apagado}
           />
         </div>
@@ -304,7 +354,7 @@ function Reglas({ config, editable, alGuardar, avisar }: PropsSeccion) {
             maximo={TIEMPO_SALA_MAX}
             paso={TIEMPO_SALA_PASO}
             formato={textoTiempoSala}
-            alCambiar={(v) => cambiar({ tiempoSalaMin: v })}
+            alCambiar={(v) => cambiar("tiempo_sala", { tiempoSalaMin: v })}
             className={apagado}
           />
         </div>

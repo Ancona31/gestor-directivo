@@ -1976,7 +1976,7 @@ export type Database = {
 { Args: { "p_pestana": string }; Returns: string
                            },
 "fn_guardar_sala":
-{ Args: { "p_datos": Json,"p_sala": string,"p_version": number }; Returns: string
+{ Args: { "p_clave"?: string,"p_datos": Json,"p_sala": string,"p_version": number,"p_visto"?: Json }; Returns: string
                            },
 "fn_guardar_semana_tipo":
 { Args: { "p_casillas": Json,"p_sala": string,"p_version": number }; Returns: number
@@ -2146,7 +2146,7 @@ export type Database = {
 { Args: { "p_abiertos": Json,"p_sala": string,"p_version"?: number }; Returns: Json
                            },
 "fn_mesa_guardar_horario":
-{ Args: { "p_horarios": Json,"p_sala": string,"p_version"?: number }; Returns: Json
+{ Args: { "p_clave"?: string,"p_horarios": Json,"p_sala": string,"p_version"?: number,"p_visto"?: Json }; Returns: Json
                            },
 "fn_mesa_guardar_permitidos":
 { Args: { "p_sala": string,"p_servicios": Json,"p_todos": boolean,"p_version"?: number }; Returns: Json
@@ -2155,7 +2155,7 @@ export type Database = {
 { Args: { "p_sala": string,"p_servicios": Json,"p_todos": boolean,"p_version"?: number }; Returns: Json
                            },
 "fn_mesa_guardar_reglas":
-{ Args: { "p_espacios": number,"p_extra_min": number,"p_tiempo_sala"?: number,"p_version"?: number }; Returns: Json
+{ Args: { "p_clave"?: string,"p_espacios": number,"p_extra_min": number,"p_tiempo_sala"?: number,"p_version"?: number,"p_visto"?: Json }; Returns: Json
                            },
 "fn_mesa_guardar_servicio":
 { Args: { "p_datos": Json,"p_servicio_hospital": string,"p_version"?: number }; Returns: Json
@@ -2617,6 +2617,9 @@ export type Database = {
                            },
 "fn_revocar_enlace_persona":
 { Args: { "persona": string }; Returns: number
+                           },
+"fn_sala_renombrar":
+{ Args: { "p_clave"?: string,"p_nombre": string,"p_sala": string,"p_visto"?: Json }; Returns: Json
                            },
 "fn_sale_de_unidad":
 { Args: { "p_clave_idempotencia"?: string,"p_destino": string,"p_estancia": string,"p_guarda_cama"?: boolean,"p_motivo": Database["public"]['Enums']["motivo_salida_unidad"],"p_motivo_texto"?: string,"p_salio_en"?: string }; Returns: Json
@@ -3526,6 +3529,9 @@ export type Database = {
                            },
 "mesa_horario_json":
 { Args: { "p_fin": string,"p_papel_fin": string,"p_papel_inicio": string,"p_primera": string,"p_segundo": string }; Returns: Json
+                           },
+"mesa_horario_vigente":
+{ Args: { "p_sala": string,"p_unidad": string }; Returns: Json
                            },
 "mesa_horarios_de_fabrica":
 { Args: Record<PropertyKey, never>; Returns: {
@@ -4611,6 +4617,9 @@ export type Database = {
 "quirofano_cirugia_vista":
 { Args: { "p": Omit<Database["public"]['Tables']["programaciones_quirofano"]['Row'], Database["public"]['Tables']["programaciones_quirofano"]['ComputedFields']>,"p_propio": string }; Returns: Json
                            },
+"quirofano_con_regla":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
 "quirofano_cumplir_pendiente_cierre":
 { Args: { "c": Omit<Database["public"]['Tables']["cirugias"]['Row'], Database["public"]['Tables']["cirugias"]['ComputedFields']>,"p_nota": string,"p_quien": string }; Returns: undefined
                            },
@@ -4641,6 +4650,9 @@ export type Database = {
 "quirofano_ligar_servicios":
 { Args: { "p_anfitrion": string,"p_unidad": string }; Returns: undefined
                            },
+"quirofano_listo":
+{ Args: { "p_clave": string,"p_resultado": Json }; Returns: Json
+                           },
 "quirofano_lugar":
 { Args: { "p_inicio": string,"p_piso": boolean,"p_propio": string,"p_sala": string,"p_unidad": string }; Returns: Json
                            },
@@ -4664,8 +4676,14 @@ export type Database = {
 "quirofano_pendientes_sin_cierre_todos":
 { Args: Record<PropertyKey, never>; Returns: number
                            },
+"quirofano_protegido":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
 "quirofano_puede_mover":
 { Args: { "p_fecha_antes": string,"p_fecha_nueva": string,"p_unidad": string }; Returns: undefined
+                           },
+"quirofano_repetido":
+{ Args: { "p_clave": string,"p_datos": Json,"p_operacion": string }; Returns: Json
                            },
 "quirofano_sembrar":
 { Args: { "p_anfitrion": string,"p_unidad": string }; Returns: undefined

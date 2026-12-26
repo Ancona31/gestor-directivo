@@ -23,6 +23,17 @@ export interface TextosDeTarjeta {
   descripcion?: string;
 }
 
+/** «Deshacer» cuando otra persona ya cambió ese dato: solo se dice qué hay (maqueta del 25-dic-2026). */
+export interface TextosDeDeshacer {
+  tuyo: string;
+  ahora: string;
+  descripcion?: string;
+}
+
+type Abierta = { choque: Choque } & (
+  ({ modo: "elegir" } & TextosDeTarjeta) | ({ modo: "deshacer" } & TextosDeDeshacer)
+);
+
 type Resultado = {
   ok: boolean;
   choque?: Choque | null;
@@ -38,9 +49,12 @@ type Resultado = {
  *
  * Si choca, enseña la tarjeta y espera: «Poner» vuelve a guardar con lo que se enseñó como visto; dejarlo (o cerrarla)
  * no guarda nada y `r` trae el `choque`, para que la pantalla conserve lo escrito. `tarjeta` va dentro de la pantalla.
+ *
+ * `deshacer({ envio, visto, lanzar, textos })`: lo mismo para «Deshacer», donde lo visto es lo que la persona dejó. Si
+ * otra ya lo cambió, no se pisa ni se ofrece hacerlo: se dice qué hay.
  */
 export function useChoque(zona?: string | null) {
-  const [abierta, setAbierta] = useState<(TextosDeTarjeta & { choque: Choque }) | null>(null);
+  const [abierta, setAbierta] = useState<Abierta | null>(null);
   const [ultima, setUltima] = useState(abierta);
   if (abierta && abierta !== ultima) setUltima(abierta);
   const responder = useRef<((poner: boolean) => void) | null>(null);
@@ -82,7 +96,11 @@ export function useChoque(zona?: string | null) {
         const choque: Choque = { ...c, datos: c.datos.slice(0, 1) };
         const poner = await new Promise<boolean>((resolver) => {
           responder.current = resolver;
-          setAbierta({ ...textos(choque.datos[0], visto, r?.nombres), choque });
+          setAbierta({
+            modo: "elegir",
+            ...textos(choque.datos[0], visto, r?.nombres),
+            choque,
+          });
         });
         if (!poner) return r;
         visto = vistoTrasChoque(visto, choque);
@@ -91,25 +109,59 @@ export function useChoque(zona?: string | null) {
     [],
   );
 
+  const deshacer = useCallback(
+    async <T extends object, R extends Resultado>({
+      envio,
+      visto,
+      lanzar,
+      textos,
+    }: {
+      envio: unknown;
+      /** Lo que la persona dejó. */
+      visto: Visto<T>;
+      lanzar: (visto: Visto<T>, clave: string) => Promise<R>;
+      textos: (dato: DatoCambiado) => TextosDeDeshacer;
+    }): Promise<R> => {
+      clave.current = claveDe(clave.current, envio, () => crypto.randomUUID());
+      const r = await lanzar(visto, clave.current.clave);
+      if (r?.ok) clave.current = null;
+      const c = r && !r.ok ? r.choque : null;
+      if (c && c.tipo !== "egresado") {
+        const choque: Choque = { ...c, datos: c.datos.slice(0, 1) };
+        setAbierta({ modo: "deshacer", ...textos(choque.datos[0]), choque });
+      }
+      return r;
+    },
+    [],
+  );
+
   const v = abierta ?? ultima;
-  const tarjeta = v ? (
-    // Tocarla o arrastrarla no mueve la hoja que está debajo.
-    <div className="contents" onPointerDown={(e) => e.stopPropagation()}>
-      <ChoqueDeGuardado
-        modo="elegir"
-        choque={abierta?.choque ?? null}
-        alCerrar={() => contestar(false)}
-        alPoner={() => contestar(true)}
-        zona={zona}
-        titulo={v.titulo}
-        tuyo={v.tuyo}
-        alAbrir={v.alAbrir}
-        textoDejar={v.textoDejar}
-        textoPoner={v.textoPoner}
-        descripcion={v.descripcion}
-        escribir={() => v.ahora}
-      />
-    </div>
-  ) : null;
-  return { guardar, tarjeta };
+  const comun = v && {
+    choque: abierta?.choque ?? null,
+    alCerrar: () => contestar(false),
+    zona,
+    tuyo: v.tuyo,
+    descripcion: v.descripcion,
+    escribir: () => v.ahora,
+  };
+  const tarjeta =
+    v && comun ? (
+      // Tocarla o arrastrarla no mueve la hoja que está debajo.
+      <div className="contents" onPointerDown={(e) => e.stopPropagation()}>
+        {v.modo === "elegir" ? (
+          <ChoqueDeGuardado
+            modo="elegir"
+            {...comun}
+            alPoner={() => contestar(true)}
+            titulo={v.titulo}
+            alAbrir={v.alAbrir}
+            textoDejar={v.textoDejar}
+            textoPoner={v.textoPoner}
+          />
+        ) : (
+          <ChoqueDeGuardado modo="deshacer" {...comun} />
+        )}
+      </div>
+    ) : null;
+  return { guardar, deshacer, tarjeta };
 }

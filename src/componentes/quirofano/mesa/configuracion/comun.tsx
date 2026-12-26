@@ -6,6 +6,7 @@ import type { SalaConfigurada } from "@/lib/dominio/quirofano/mesa/configuracion
 import type { ConfiguracionMesa as Config } from "@/lib/dominio/quirofano/mesa/tipos";
 import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
 import { leerConfiguracionCompletaAccion } from "@/lib/servidor/quirofano/mesa/configuracion";
+import { useChoque } from "../../useChoque";
 
 /**
  * Lo común de las dos piezas de la configuración del quirófano que leen la mesa (S5): «Salas y
@@ -34,11 +35,15 @@ export type AvisarMesa = (
   deshacer?: () => void,
 ) => void;
 
+/** Guardar y deshacer sin pisar lo de otra persona (`useChoque`); la tarjeta va con el aviso. */
+export type SinPisar = Pick<ReturnType<typeof useChoque>, "guardar" | "deshacer">;
+
 export interface PropsSeccion {
   config: Config;
   editable: boolean;
   alGuardar(): Promise<void>;
   avisar: AvisarMesa;
+  sinPisar: SinPisar;
 }
 
 export function Ayuda({ titulo, texto }: { titulo: string; texto: string }) {
@@ -59,11 +64,13 @@ export function useConfiguracionMesa(inicial: DatosConfiguracionMesa): {
   datos: DatosConfiguracionMesa;
   recargar(): Promise<void>;
   avisar: AvisarMesa;
+  sinPisar: SinPisar;
   aviso: ReactNode;
 } {
   const [datos, setDatos] = useState(inicial);
   const [actual, setActual] = useState<Aviso | null>(null);
   const [visible, setVisible] = useState(false);
+  const { tarjeta, ...sinPisar } = useChoque(datos.config?.zona);
   const turno = useRef(0);
   const n = useRef(0);
 
@@ -84,7 +91,7 @@ export function useConfiguracionMesa(inicial: DatosConfiguracionMesa): {
     setVisible(true);
   }, []);
 
-  const aviso = actual ? (
+  const notificacion = actual ? (
     <Notificacion
       key={actual.n}
       visible={visible}
@@ -107,5 +114,11 @@ export function useConfiguracionMesa(inicial: DatosConfiguracionMesa): {
       }
     />
   ) : null;
-  return { datos, recargar, avisar, aviso };
+  const aviso = (
+    <>
+      {notificacion}
+      {tarjeta}
+    </>
+  );
+  return { datos, recargar, avisar, sinPisar, aviso };
 }
