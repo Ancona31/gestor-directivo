@@ -101,6 +101,11 @@ begin
        set activa = p_activa,
            salio_de = case when not p_activa then app.orden_con_las_de_fuera(v_servicio, v_orden) end
      where id = p_guardia and servicio_id = v_servicio;
+    -- «Reactivar» la lleva al final: su lugar de antes ya no dice el de las que siguen fuera.
+    if p_activa and not p_a_su_lugar then
+      update public.guardias set salio_de = array_remove(salio_de, p_guardia)
+       where servicio_id = v_servicio and not activa and p_guardia = any (salio_de);
+    end if;
     if p_activa then
       if array_position(v_orden, p_guardia) is null then
         perform app.continuar_rotacion(v_servicio, case when p_a_su_lugar
