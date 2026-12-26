@@ -63,10 +63,7 @@ export function TipoHospital({
   const { guardar, ocupado, avisos, error, limpiar } = useCambios();
   const { visto, clave } = useVisto<TipoHospitalVisto>(abierta ? "tipo" : null, {
     tipo: actual.tipo,
-    espera:
-      esperaHoras == null || esperaHoras === (actual.umbralUrgenciasHoras ?? ESPERA_SIN_TIPO)
-        ? null
-        : esperaHoras,
+    espera: esperaHoras === (actual.umbralUrgenciasHoras ?? ESPERA_SIN_TIPO) ? null : esperaHoras,
   });
   const { abrir, tarjeta } = useTarjetaDeChoque(limpiar);
 

@@ -19,8 +19,8 @@ export type DatosDeProveedorVistos = {
 };
 /** El teléfono completo como se leyó al abrir, o null si no había. */
 export type TelefonoVisto = { telefono: string | null };
-/** `espera`: la espera de cama ajustada a mano, o null si es la del tipo. */
-export type TipoHospitalVisto = { tipo: TipoHospital | null; espera: number | null };
+/** `espera`: la espera de cama ajustada a mano, o null si es la del tipo; sin ella no se compara. */
+export type TipoHospitalVisto = { tipo: TipoHospital | null; espera?: number | null };
 
 /** Cómo se llama cada dato: suelto («Nombre») y en el título de la tarjeta («El nombre ya cambió»). */
 export type NombresDeDatos = Record<string, { nombre: string; cambio: string }>;
