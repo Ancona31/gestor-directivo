@@ -77,6 +77,8 @@ async function ingresoConPreguntas(
   nombre: string,
   extra: Record<string, unknown> = {},
 ): Promise<string> {
+  // Nace apagada: las respuestas se prueban con ella encendida.
+  psql(`select app.proteger_guardados('${uuid(s.servicioId)}', 'piso', true)`);
   const d = await dispositivoDe(s.servicioId, s.residente);
   const { data, error } = await d.schema("app").rpc("fn_ingresar_paciente", {
     p_clave_idempotencia: randomUUID(),
@@ -107,7 +109,7 @@ async function ficha(page: Page, estanciaId: string, nombre: string) {
 }
 
 test.describe("D1: las preguntas del ingreso se contestan", () => {
-  test("desde la ficha: abre la hoja del ingreso; sin respuesta no se cierra; con respuesta, sí", async ({
+  test("desde la ficha: en su renglón; sin respuesta no se cierra; con respuesta, sí", async ({
     browser,
   }) => {
     const s = await sembrarCensoIngreso();
@@ -119,28 +121,19 @@ test.describe("D1: las preguntas del ingreso se contestan", () => {
     await expect(f.getByText("Alergias sin preguntar")).toBeVisible();
     await expect(f.getByText("anticoagulante sin preguntar")).toBeVisible();
 
-    // Un toque abre la misma hoja de opciones del ingreso.
-    await f.getByRole("button", { name: "Contestar: Preguntar alergias" }).click();
-    const hoja = page.locator("[data-hoja-pregunta='alergias']");
-    await expect(hoja).toBeVisible();
-    await expect(page.getByRole("heading", { name: "¿Tiene alergias?" })).toBeVisible();
-    for (const o of ["Sin alergias conocidas", "Penicilina", "Sulfas", "AINE", "Látex", "Otra"])
-      await expect(hoja.getByRole("button", { name: o })).toBeVisible();
+    // En su renglón (26-dic): «Sí» abre las opciones; «Listo» sin contestar no la cierra.
+    const alergias = f.locator("[data-antecedente='alergias']");
+    await alergias.getByRole("button", { name: "Sí: alergias" }).click();
+    for (const o of ["Ninguna", "Penicilina", "Sulfas", "AINE", "Látex", "Otra"])
+      await expect(alergias.getByRole("button", { name: o, exact: true })).toBeVisible();
     await captura(page, "390-D1-hoja-alergias");
-    // Cerrar sin contestar: el pendiente sigue.
-    await page.getByRole("button", { name: "Cerrar" }).last().click();
-    await expect(hoja).toHaveCount(0);
+    await alergias.getByRole("button", { name: "Listo: alergias" }).click();
     expect(pendienteAbierto(e, "preguntar_alergias")).toBe("1");
-    await expect(f.getByRole("button", { name: "Contestar: Preguntar alergias" })).toBeVisible();
 
-    // «Sin alergias conocidas»: un toque guarda y cierra.
-    await f.getByRole("button", { name: "Contestar: Preguntar alergias" }).click();
-    await page
-      .locator("[data-hoja-pregunta='alergias']")
-      .getByRole("button", { name: "Sin alergias conocidas" })
-      .click();
-    await expect(page.getByText(/^Sin alergias conocidas · Paciente/)).toBeVisible();
-    await expect(f.getByRole("button", { name: "Contestar: Preguntar alergias" })).toHaveCount(0);
+    // «Ninguna»: un toque guarda y cierra.
+    await alergias.getByRole("button", { name: "Ninguna: alergias" }).click();
+    await expect(page.getByText("Sin alergias conocidas").first()).toBeVisible();
+    await expect(alergias.getByRole("button", { name: "Cambiar: alergias" })).toBeVisible();
     await f.getByText("Sin alergias conocidas").first().scrollIntoViewIfNeeded();
     if (CAPTURAS) await page.waitForTimeout(3_500); // que se vaya el aviso de arriba
     await expect(f.getByText("Sin alergias conocidas").first()).toBeVisible();
@@ -154,15 +147,13 @@ test.describe("D1: las preguntas del ingreso se contestan", () => {
     expect(
       psql(`select cierre_nota from public.pendientes
              where estancia_id = '${e}' and tipo = 'preguntar_alergias'`),
-    ).toBe("Sin alergias conocidas");
+    ).toBe("Respuesta anotada");
     await captura(page, "390-D1-ficha-contestada");
 
-    // Anticoagulante: un toque en el que toma.
-    await f.getByRole("button", { name: "Contestar: Preguntar si toma anticoagulante" }).click();
-    await page
-      .locator("[data-hoja-pregunta='anticoagulante']")
-      .getByRole("button", { name: "Apixabán" })
-      .click();
+    // Anticoagulante: «Sí» y el que toma.
+    const anti = f.locator("[data-antecedente='anticoagulante']");
+    await anti.getByRole("button", { name: "Sí: anticoagulante" }).click();
+    await anti.getByRole("button", { name: "Apixabán" }).click();
     await expect
       .poll(() =>
         psql(`select anticoagulante || '|' || coalesce(anticoagulante_detalle, '')
@@ -171,12 +162,11 @@ test.describe("D1: las preguntas del ingreso se contestan", () => {
       .toBe("true|Apixabán");
     expect(pendienteAbierto(e, "preguntar_anticoagulante")).toBe("0");
 
-    // Crónicas: marcar varias y «Guardar»; nacen VPO y VPA como en el ingreso.
-    await f.getByRole("button", { name: "Contestar: Preguntar enfermedades crónicas" }).click();
-    const cronicas = page.locator("[data-hoja-pregunta='cronicas']");
+    // Crónicas: cada una se guarda al tocarla; nacen VPO y VPA como en el ingreso.
+    const cronicas = f.locator("[data-antecedente='cronicas']");
+    await cronicas.getByRole("button", { name: "Sí: enfermedades crónicas" }).click();
     await cronicas.getByRole("button", { name: "Diabetes" }).click();
     await cronicas.getByRole("button", { name: "Hipertensión" }).click();
-    await page.getByRole("button", { name: "Guardar" }).click();
     await expect
       .poll(() =>
         psql(`select array_to_string(comorbilidades, ',') from public.estancias where id = '${e}'`),
@@ -202,13 +192,12 @@ test.describe("D1: las preguntas del ingreso se contestan", () => {
     const { ctx, page } = await telefono(browser);
     await entrarComoResidente(page, s);
     const f = await ficha(page, e, nombre);
-    await expect(f.getByRole("button", { name: "Contestar: Preguntar alergias" })).toHaveCount(0);
     const linea = f.locator("[data-contestar-alergias]");
     await expect(linea).toHaveText("Alergias sin preguntar");
     await linea.click();
     const hoja = page.locator("[data-hoja-pregunta='alergias']");
     await hoja.getByRole("button", { name: "Penicilina" }).click();
-    await page.getByRole("button", { name: "Guardar" }).click();
+    await page.getByRole("button", { name: "Listo", exact: true }).last().click();
     await expect(hoja).toHaveCount(0);
     await expect
       .poll(() =>

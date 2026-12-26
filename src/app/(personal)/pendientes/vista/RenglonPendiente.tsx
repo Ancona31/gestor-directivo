@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { clases, EnlaceTransicion, Icono } from "@/componentes/ui";
 import { textoSeRepite } from "@/lib/dominio/pendientes-recurrentes";
 import {
   notaDelCierre,
+  PREGUNTA_DE_PENDIENTE,
+  antecedenteDe,
   destinoDePendiente,
   enEsperaDelHilo,
   rutaFichaPendiente,
@@ -24,6 +26,7 @@ import {
   type Situacion,
 } from "@/lib/dominio/pendientes-de-hoy";
 import { contextoPendiente, usePiso } from "../../_piso/contexto";
+import { RenglonAntecedente } from "../../_piso/RenglonAntecedente";
 import { LineaResultado } from "../../_piso/ResultadoDePendiente";
 import { useVista } from "./contexto-vista";
 
@@ -58,7 +61,9 @@ export function RenglonPendiente({
   const v = useVista();
   const compacto = v.disposicion === "escritorio";
   const grande = v.disposicion === "ipad";
-  const optimista = p.estado === "abierto" && piso.oculto(p.id);
+  const pregunta = PREGUNTA_DE_PENDIENTE[p.tipo];
+  const contestando = !!pregunta && piso.antecedentes.abierta(p.estanciaId, pregunta);
+  const optimista = p.estado === "abierto" && piso.oculto(p.id) && !contestando;
   const [completando, setCompletando] = useState(false);
   const temporizador = useRef<number | null>(null);
   useEffect(
@@ -158,6 +163,131 @@ export function RenglonPendiente({
         : "size-11",
   );
 
+  const quienEs =
+    conPaciente && paciente ? (
+      <p className="truncate text-pie text-texto-secundario">
+        <b className="mr-1 font-[family-name:var(--font-redondeada)] font-bold text-acento tabular-nums">
+          {lugarDelPaciente(paciente)}
+        </b>
+        {paciente.nombre}
+      </p>
+    ) : null;
+  const marcaPrioritario =
+    p.prioritario && abierto ? (
+      <span
+        className="mr-1.5 inline-block rounded-[5px] bg-rojo-suave px-1.5 align-[1px] text-leyenda font-semibold text-rojo-texto"
+        data-prioritario=""
+      >
+        Prioritario
+      </span>
+    ) : null;
+  const pidio = abierto ? (
+    <p className="text-pie text-texto-secundario tabular-nums">
+      {textoQuienPidio(p, v.zona)}
+      {p.delJefe ? " · del jefe" : ""}
+      {guardia ? ` · ${guardia}` : ""}
+      {tuyo ? (
+        <span className="font-semibold text-acento"> · Tuyo</span>
+      ) : p.asignadoA ? (
+        ` · Asignado a ${quienCorto(p.asignadoA)}`
+      ) : null}
+      {p.serie ? ` · ${textoSeRepite(p.serie.frecuencia)}` : ""}
+    </p>
+  ) : null;
+
+  // Escritorio: tocar el renglón (no sus botones) lo elige para el teclado.
+  const alTocarRenglon =
+    compacto && alElegir
+      ? (e: MouseEvent<HTMLLIElement>) => {
+          if (!(e.target as HTMLElement).closest("a,button")) alElegir(p.id);
+        }
+      : undefined;
+  const clip = evidencia ? (
+    <button
+      type="button"
+      data-foto=""
+      data-evidencia={conHoja ? "hoja" : s === "hecho" ? "hecho" : "abierto"}
+      aria-label={`Agregar evidencia: ${texto}`}
+      title="Agregar evidencia"
+      onClick={agregarEvidencia}
+      className={claseIcono}
+    >
+      <Icono nombre="clip" tamano={compacto ? 18 : 22} grosor={1.8} />
+    </button>
+  ) : null;
+  const asignarlo =
+    abierto && asigna && vigente && contexto ? (
+      <button
+        type="button"
+        data-asignar=""
+        data-accion-hoy={destino || pregunta ? undefined : "asignar"}
+        aria-label={`Asignar: ${texto}`}
+        onClick={() => piso.asignar(vigente.x.id, texto, contexto)}
+        className={clases(claseIcono, "text-texto-secundario")}
+      >
+        <Icono nombre="persona-mas" tamano={compacto ? 18 : 21} grosor={1.8} />
+      </button>
+    ) : null;
+
+  // Alergias, crónicas y anticoagulante se contestan aquí mismo (26-dic), también el jefe y el de base.
+  const delCenso = pregunta && abierto && !paciente?.egresado ? v.censoDe(p.estanciaId) : undefined;
+  if (pregunta && delCenso) {
+    const { anotado } = antecedenteDe(delCenso, pregunta);
+    return (
+      <li
+        data-pedido-hoy={p.pedidoId}
+        data-vigente={p.id}
+        data-situacion={s}
+        data-activo={activo ? "" : undefined}
+        tabIndex={compacto ? -1 : undefined}
+        onClick={alTocarRenglon}
+        className={clases(
+          "group relative flex gap-1 outline-none",
+          compacto
+            ? "rounded-lg py-1.5 pr-1 pl-0.5 hover:bg-superficie-hundida data-activo:bg-acento-suave data-activo:shadow-[inset_0_0_0_1.5px_var(--color-acento)]"
+            : "py-2 pr-3 pl-0.5",
+        )}
+      >
+        <RenglonAntecedente
+          estanciaId={p.estanciaId}
+          pregunta={pregunta}
+          paciente={paciente?.nombre ?? delCenso.paciente.nombre}
+          pendienteId={p.id}
+          anotado={anotado}
+          otra={delCenso.comorbilidad_otra}
+          compacto={compacto}
+          titulo={
+            <>
+              {quienEs}
+              {marcaPrioritario}
+              {texto}
+            </>
+          }
+          detalle={pidio}
+          inicio={
+            <Marca
+              s={s}
+              destino={false}
+              palomeable={false}
+              compacto={compacto}
+              grande={grande}
+              texto={texto}
+              alTocar={() => {}}
+            />
+          }
+          extremo={
+            clip || asignarlo ? (
+              <span className="flex shrink-0 items-center">
+                {clip}
+                {asignarlo}
+              </span>
+            ) : null
+          }
+        />
+      </li>
+    );
+  }
+
   return (
     <li
       data-pedido-hoy={p.pedidoId}
@@ -165,13 +295,7 @@ export function RenglonPendiente({
       data-situacion={s}
       data-activo={activo ? "" : undefined}
       tabIndex={compacto ? -1 : undefined}
-      onClick={
-        compacto && alElegir
-          ? (e) => {
-              if (!(e.target as HTMLElement).closest("a,button")) alElegir(p.id);
-            }
-          : undefined
-      }
+      onClick={alTocarRenglon}
       className={clases(
         "group relative flex gap-1 outline-none",
         compacto
@@ -189,14 +313,7 @@ export function RenglonPendiente({
         alTocar={completar}
       />
       <div className={clases("min-w-0 flex-1", compacto ? "py-1.5" : "py-2.5")}>
-        {conPaciente && paciente ? (
-          <p className="truncate text-pie text-texto-secundario">
-            <b className="mr-1 font-[family-name:var(--font-redondeada)] font-bold text-acento tabular-nums">
-              {lugarDelPaciente(paciente)}
-            </b>
-            {paciente.nombre}
-          </p>
-        ) : null}
+        {quienEs}
         <p
           className={clases(
             "text-pretty",
@@ -205,29 +322,10 @@ export function RenglonPendiente({
             s === "hecho" && "text-texto-secundario",
           )}
         >
-          {p.prioritario && abierto ? (
-            <span
-              className="mr-1.5 inline-block rounded-[5px] bg-rojo-suave px-1.5 align-[1px] text-leyenda font-semibold text-rojo-texto"
-              data-prioritario=""
-            >
-              Prioritario
-            </span>
-          ) : null}
+          {marcaPrioritario}
           {texto}
         </p>
-        {abierto ? (
-          <p className="text-pie text-texto-secundario tabular-nums">
-            {textoQuienPidio(p, v.zona)}
-            {p.delJefe ? " · del jefe" : ""}
-            {guardia ? ` · ${guardia}` : ""}
-            {tuyo ? (
-              <span className="font-semibold text-acento"> · Tuyo</span>
-            ) : p.asignadoA ? (
-              ` · Asignado a ${quienCorto(p.asignadoA)}`
-            ) : null}
-            {p.serie ? ` · ${textoSeRepite(p.serie.frecuencia)}` : ""}
-          </p>
-        ) : null}
+        {pidio}
         {tiempo ? (
           <p
             className={clases(
@@ -309,31 +407,8 @@ export function RenglonPendiente({
             </button>
           )
         ) : null}
-        {evidencia ? (
-          <button
-            type="button"
-            data-foto=""
-            data-evidencia={conHoja ? "hoja" : s === "hecho" ? "hecho" : "abierto"}
-            aria-label={`Agregar evidencia: ${texto}`}
-            title="Agregar evidencia"
-            onClick={agregarEvidencia}
-            className={claseIcono}
-          >
-            <Icono nombre="clip" tamano={compacto ? 18 : 22} grosor={1.8} />
-          </button>
-        ) : null}
-        {abierto && asigna && vigente && contexto ? (
-          <button
-            type="button"
-            data-asignar=""
-            data-accion-hoy={destino ? undefined : "asignar"}
-            aria-label={`Asignar: ${texto}`}
-            onClick={() => piso.asignar(vigente.x.id, texto, contexto)}
-            className={clases(claseIcono, "text-texto-secundario")}
-          >
-            <Icono nombre="persona-mas" tamano={compacto ? 18 : 21} grosor={1.8} />
-          </button>
-        ) : null}
+        {clip}
+        {asignarlo}
       </div>
     </li>
   );

@@ -3117,16 +3117,16 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
           // El complemento de la solicitud de cirugía, si lo tiene (si no, se pregunta).
           complemento: c.diagnostico.texto?.trim() || limpio.complemento,
           lado: c.lado ?? (c.diagnostico.admiteLado ? ladoDeTexto(c.diagnostico.texto) : null),
-          cronicas: c.antecedentes ? c.antecedentes.comorbilidades : null,
+          cronicas: c.antecedentes?.comorbilidades ?? null,
           alergias:
             c.paciente.alergias.length || c.paciente.sinAlergiasConocidas
               ? c.paciente.alergias
               : null,
-          anticoag: c.antecedentes
-            ? c.antecedentes.anticoagulante
-              ? (c.antecedentes.anticoagulanteDetalle ?? "Otro")
-              : "no"
-            : null,
+          anticoag: c.antecedentes?.anticoagulante
+            ? (c.antecedentes.anticoagulanteDetalle ?? "Otro")
+            : c.antecedentes?.anticoagulante === false
+              ? "no"
+              : null,
         };
         return { ...y, medico: medicoPosqx(y) };
       },
@@ -3157,7 +3157,9 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
     )
       pre.push("complemento");
     if (c.lado || !c.diagnostico.admiteLado || ladoDeTexto(c.diagnostico.texto)) pre.push("lado");
-    if (c.antecedentes) pre.push("cronicas", "anticoag");
+    // Lo que nadie contestó en el internamiento anterior se pregunta.
+    if (c.antecedentes?.comorbilidades) pre.push("cronicas");
+    if (typeof c.antecedentes?.anticoagulante === "boolean") pre.push("anticoag");
     if (c.paciente.alergias.length || c.paciente.sinAlergiasConocidas) pre.push("alergias");
     return pre;
   }

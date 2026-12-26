@@ -68,6 +68,7 @@ describe("lo que se recuerda", () => {
     expect(ABIERTA_DE_FABRICA).toEqual({
       protocolo: true,
       pendientes: true,
+      antecedentes: true,
       mas: false,
       resultado: true,
       material: true,

@@ -1,6 +1,7 @@
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import { codigoDeSqlstate, type ErrorDeBase } from "@/lib/datos/errores";
 import type { Resultado, Salida } from "@/lib/datos/jefatura/comun";
+import type { Choque } from "@/lib/dominio/guardado";
 
 /**
  * Piezas comunes de los casos de uso de Material (Configuración › Material). Sin Next: cada caso
@@ -9,6 +10,9 @@ import type { Resultado, Salida } from "@/lib/datos/jefatura/comun";
  * sesión y vuelve a exigir la jefatura (app.exigir_jefatura_de_material).
  */
 export type { ClienteSupabase, Resultado, Salida };
+/** Un guardado que puede chocar con lo que otra persona acaba de poner. */
+export type ResultadoConChoque<T = undefined> =
+  { ok: true; valor: T } | { ok: false; error: string; choque?: Choque };
 export { bien, mal, malRefrescando } from "@/lib/datos/jefatura/comun";
 
 export const SIN_SESION = "Tu sesión de jefe terminó. Vuelve a entrar.";
