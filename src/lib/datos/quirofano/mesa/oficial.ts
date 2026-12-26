@@ -3,6 +3,7 @@
  * completar la cama y traer lo que llevan las hojas. Patrón MCP `(cliente, datos)`, sin Next. Solo
  * moderadores y solo de su hospital: lo decide la base con la sesión.
  */
+import type { Json } from "@/tipos/bd";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import { huellaDeLoLeido } from "@/lib/datos/en-vivo";
 import { leerVersionQuirofano } from "@/lib/datos/quirofano/en-vivo";
@@ -12,6 +13,7 @@ import {
   type LecturaOficial,
   type PapelOficial,
 } from "@/lib/dominio/quirofano/mesa/oficial";
+import type { Visto } from "@/lib/dominio/guardado";
 import type { ResultadoMesa, Turno } from "@/lib/dominio/quirofano/mesa/tipos";
 import { DATOS, esFecha, esId, esTurno, fallo } from "./comun";
 
@@ -68,6 +70,15 @@ export async function sacarVersionOficial(
   return { ok: true, avisos: [], version: v };
 }
 
+/**
+ * Lo que se veía al abrir (1362). A todo el turno se le quita el de cada cirugía: `filas`, el nombre de cada una. A una
+ * sola cirugía, o tras enseñar lo que hay: `nombre`.
+ */
+export interface VistoAnestesiologo {
+  nombre?: string | null;
+  filas?: Record<string, string | null>;
+}
+
 /** De todo un turno (sala y turno) o de una sola cirugía (`programacionId`). Vacío: en blanco. */
 export async function ponerAnestesiologo(
   cliente: ClienteSupabase,
@@ -77,9 +88,13 @@ export async function ponerAnestesiologo(
     turno: Turno | null;
     programacionId: string | null;
     nombre: string;
+    visto?: Visto<VistoAnestesiologo>;
+    clave?: string;
   },
 ): Promise<ResultadoMesa> {
   if (
+    (d?.visto !== undefined && !objeto(d.visto)) ||
+    (d?.clave !== undefined && !esId(d.clave)) ||
     !esFecha(d?.fecha) ||
     !esId(d.salaId) ||
     (d.turno !== null && !esTurno(d.turno)) ||
@@ -96,6 +111,8 @@ export async function ponerAnestesiologo(
     p_turno: d.turno as Turno,
     p_programacion: d.programacionId as string,
     p_nombre: nombre,
+    p_visto: d.visto as Json | undefined,
+    p_clave: d.clave,
   });
   return error ? fallo(error) : { ok: true, avisos: [] };
 }
@@ -103,13 +120,26 @@ export async function ponerAnestesiologo(
 /** «Cama 218» o «Externo» de una cirugía de un servicio sin Argus que quedó en blanco. */
 export async function ponerProcedencia(
   cliente: ClienteSupabase,
-  d: { programacionId: string; procedencia: string },
+  d: {
+    programacionId: string;
+    procedencia: string;
+    visto?: Visto<{ procedencia: string | null }>;
+    clave?: string;
+  },
 ): Promise<ResultadoMesa> {
-  if (!esId(d?.programacionId) || typeof d.procedencia !== "string" || d.procedencia.length > 40)
+  if (
+    !esId(d?.programacionId) ||
+    typeof d.procedencia !== "string" ||
+    d.procedencia.length > 40 ||
+    (d.visto !== undefined && !objeto(d.visto)) ||
+    (d.clave !== undefined && !esId(d.clave))
+  )
     return DATOS;
   const { error } = await cliente.schema("app").rpc("fn_mesa_poner_procedencia", {
     p_programacion: d.programacionId,
     p_procedencia: d.procedencia,
+    p_visto: d.visto as Json | undefined,
+    p_clave: d.clave,
   });
   return error ? fallo(error) : { ok: true, avisos: [] };
 }
