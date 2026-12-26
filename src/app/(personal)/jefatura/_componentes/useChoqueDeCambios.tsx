@@ -6,7 +6,6 @@ import { type Choque } from "@/lib/dominio/guardado";
 import { ZONA_HORARIA } from "@/lib/dominio/fechas";
 import type { Resultado } from "../acciones";
 import type { ResultadoConChoque } from "@/lib/datos/jefatura/operaciones";
-import { useCambios } from "./useCambios";
 
 /** Qué enseña la tarjeta cuando otra persona cambió antes el mismo dato. */
 interface Eleccion {
@@ -19,13 +18,18 @@ interface Eleccion {
   poner: () => void;
 }
 
+interface Hecho {
+  mensaje: string;
+  deshacer?: () => Promise<Resultado<unknown>>;
+}
+
 interface Pedido<T> {
   /** Lo que se manda, con lo visto: mientras no cambie, la clave es la misma. */
   envio: unknown;
   accion: (clave: string) => Promise<ResultadoConChoque<T>>;
   /** Sin esto el guardado no puede chocar. */
   alChocar?: (choque: Choque) => Eleccion;
-  alGuardar: (valor: T) => { mensaje: string; deshacer?: () => Promise<Resultado<unknown>> };
+  alGuardar: (valor: T) => Hecho;
   /** false también si chocó. */
   alTerminar?: (ok: boolean) => void;
 }
@@ -36,13 +40,32 @@ type Conflicto = { choque: Choque } & (
 
 const SIN_DATOS = {};
 
+/** Los tres argumentos de `guardar` de `useCambios`. */
+type ArgumentosDeGuardar<T> = [
+  accion: () => Promise<Resultado<T | null>>,
+  alGuardar: (valor: T | null) => Hecho | null,
+  alTerminar: (ok: boolean) => void,
+];
+
 /**
- * `useCambios` para lo que guarda con la regla de «esto es lo que vi»: lleva la clave contra
- * repetidos y, si otra persona cambió antes el mismo dato, abre la tarjeta de Base en lugar del
- * error. `escribir` da el texto de un valor de la base; corre al pintar, con los nombres al día.
+ * Lo que `useCambios` necesita para guardar con la regla de «esto es lo que vi»: la clave contra
+ * repetidos y, si otra persona cambió antes el mismo dato, la tarjeta de Base en lugar del error.
+ *
+ *   const { guardar, ocupado, limpiar } = useCambios();
+ *   const { pedido, deshacer, tarjeta } = useChoqueDeCambios({ ocupado, limpiar, escribir });
+ *   guardar(...pedido({ envio, accion, alChocar, alGuardar }));
+ *
+ * `escribir` da el texto de un valor de la base; corre al pintar, con los nombres al día.
  */
-export function useGuardadoConVisto(escribir: (dato: string, valor: unknown) => string) {
-  const { guardar: guardarCambio, limpiar, ...cambios } = useCambios();
+export function useChoqueDeCambios({
+  ocupado,
+  limpiar,
+  escribir,
+}: {
+  ocupado: boolean;
+  limpiar: () => void;
+  escribir: (dato: string, valor: unknown) => string;
+}) {
   const { clave, guardado } = useVisto("cambios", SIN_DATOS);
   // Se conserva al cerrar: la tarjeta sigue pintada mientras sale.
   const [conflicto, setConflicto] = useState<Conflicto | null>(null);
@@ -53,9 +76,9 @@ export function useGuardadoConVisto(escribir: (dato: string, valor: unknown) => 
     setAbierta(true);
   }
 
-  function guardar<T>(p: Pedido<T>) {
+  function pedido<T>(p: Pedido<T>): ArgumentosDeGuardar<T> {
     let choco = false;
-    guardarCambio<T | null>(
+    return [
       async () => {
         const r = await p.accion(clave(p.envio));
         if (!("choque" in r) || !p.alChocar) return r;
@@ -72,7 +95,7 @@ export function useGuardadoConVisto(escribir: (dato: string, valor: unknown) => 
         if (!choco) setAbierta(false);
         p.alTerminar?.(ok && !choco);
       },
-    );
+    ];
   }
 
   /** «Deshacer»: lo visto es lo que la persona dejó. Si alguien lo cambió después, se dice y no se pisa. */
@@ -105,7 +128,7 @@ export function useGuardadoConVisto(escribir: (dato: string, valor: unknown) => 
         textoPoner={conflicto.textoPoner}
         alPoner={conflicto.poner}
         alCerrar={() => setAbierta(false)}
-        guardando={cambios.ocupado}
+        guardando={ocupado}
       />
     ) : conflicto ? (
       <ChoqueDeGuardado
@@ -118,5 +141,5 @@ export function useGuardadoConVisto(escribir: (dato: string, valor: unknown) => 
       />
     ) : null;
 
-  return { ...cambios, guardar, deshacer, tarjeta };
+  return { pedido, deshacer, tarjeta };
 }
