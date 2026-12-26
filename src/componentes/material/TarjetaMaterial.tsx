@@ -232,6 +232,9 @@ export function TarjetaMaterial({
   );
 }
 
+/** «M-000002», siempre en un renglón: el guion lo partía. */
+const Folio = ({ n }: { n: number }) => <span className="whitespace-nowrap">{folioDeVale(n)}</span>;
+
 /** Otro pedido vivo del mismo paciente, para otra cirugía: se ve completo, sin cambiarlo aquí. */
 function Otro({ o, paciente }: { o: OtroPedido; paciente: string }) {
   const [viendo, setViendo] = useState(false);
@@ -265,13 +268,13 @@ function Otro({ o, paciente }: { o: OtroPedido; paciente: string }) {
       <p className="mt-2 [overflow-wrap:anywhere]">
         <b>{o.opciones.map((x) => x.nombre).join(" · ") || o.nombre}</b>
         <small>
-          {[
-            "Otro pedido",
-            o.dia ? `para el ${fechaCorta(o.dia)}` : "por programar",
-            o.folio ? `solicitud ${folioDeVale(o.folio)}` : null,
-          ]
-            .filter(Boolean)
-            .join(" · ")}
+          {["Otro pedido", o.dia ? `para el ${fechaCorta(o.dia)}` : "por programar"].join(" · ")}
+          {o.folio ? (
+            <>
+              {" · solicitud "}
+              <Folio n={o.folio} />
+            </>
+          ) : null}
         </small>
       </p>
       <VerPedido
@@ -408,7 +411,7 @@ export function VerPedido({
         {p.solicitadaPor ? <p className="mto-mini mt-3!">Lo pidió {p.solicitadaPor}</p> : null}
         {p.folio ? (
           <p className="mto-mini">
-            Solicitud {folioDeVale(p.folio)}, {p.impreso ? "impresa" : "sin imprimir"}
+            Solicitud <Folio n={p.folio} />, {p.impreso ? "impresa" : "sin imprimir"}
           </p>
         ) : null}
       </div>

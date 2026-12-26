@@ -104,7 +104,8 @@ export function PanelConVale({
                   <p className="mto-nota mt-0!">
                     <Icono nombre="exito" tamano={17} />
                     <span>
-                      Quedó guardado en el paciente. Solicitud {folioDeVale(guardado.folio)}.
+                      Quedó guardado en el paciente. Solicitud{" "}
+                      <span className="whitespace-nowrap">{folioDeVale(guardado.folio)}</span>.
                     </span>
                   </p>
                 </div>

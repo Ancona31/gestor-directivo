@@ -124,6 +124,7 @@ describe("tarjeta de material", () => {
     for (const t of ["Placa bloqueada", "Clavo", "por programar", "para el 31"])
       expect(html).toContain(t);
     expect(html.match(/data-otro-pedido=/g)).toHaveLength(2);
+    expect(html).toContain('<span class="whitespace-nowrap">M-000007</span>');
     expect(html.match(/Cambiar el pedido"/g)).toHaveLength(2); // aria-label y title del principal
     const sinPrincipal = { estado: "falta_pedir", solicitud_id: null, version: null, opciones: [] };
     expect(tarjeta({ ...sinPrincipal, otros: [otro("m2", "Placa bloqueada")] })).toContain(

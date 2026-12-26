@@ -124,6 +124,8 @@ export interface PedidoMaterial {
   /** Cambió de hora, turno o sala el mismo día. */
   cambioDeHora: boolean;
   sinConfirmar: boolean;
+  /** Su cirugía es hoy (o todavía sin día); false si es otro día. Solo cuenta con `sinConfirmar` (1343). */
+  paraHoy: boolean;
   reconfirmar: boolean;
   masDeUnMes: boolean;
   opciones: OpcionPedida[];
@@ -223,6 +225,7 @@ export function pedidoDe(v: unknown): PedidoMaterial {
     diaAntes: textoONulo(p.dia_antes),
     cambioDeHora: textoONulo(p.inicio_antes) !== null,
     sinConfirmar: p.sin_confirmar === true,
+    paraHoy: p.para_hoy !== false,
     reconfirmar: p.reconfirmar === true,
     masDeUnMes: p.mas_de_un_mes === true,
     opciones: opcionesDe(p.opciones),
@@ -272,11 +275,11 @@ export function textoDePedido(
 export function notaDePedido(p: PedidoMaterial): { texto: string; aviso: boolean } | null {
   // Ya se operó: nadie tiene nada que confirmar.
   if (p.operada) return null;
+  // Si su día ya pasó tampoco hay nada que confirmar, y no se dice que es hoy.
   if (p.estado === "solicitado" && p.sinConfirmar)
-    return {
-      texto: "Es para hoy: no se pide confirmación. Vale el papel.",
-      aviso: false,
-    };
+    return p.paraHoy
+      ? { texto: "Es para hoy: no se pide confirmación. Vale el papel.", aviso: false }
+      : null;
   if (p.reconfirmar && p.diaAntes)
     return p.dia
       ? {
