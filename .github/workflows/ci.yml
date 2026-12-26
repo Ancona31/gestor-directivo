@@ -231,10 +231,16 @@ jobs:
           path: playwright-report/
           retention-days: 7
 
+  # En dos máquinas a la vez: juntas pasaban de 15 min, y es lo que más tarda de un PR.
   base-de-datos:
+    name: base-de-datos (${{ matrix.parte }})
     needs: cambios
     if: needs.cambios.outputs.sql != 'false'
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: [pruebas, demo y worker]
     services:
       postgres:
         image: postgres:16
@@ -262,21 +268,25 @@ jobs:
           bash --version | head -1
           pg_isready
       - run: scripts/bd-local.sh todo
+        if: matrix.parte == 'pruebas'
         env:
           BD_APARTE: "1" # las lentas, en su propia base y a la vez (supabase/tests/aparte.txt)
       # Demo de staging (supabase/demo/): en una base aparte, estilo staging; siembra dos veces,
       # guardas globales, lecturas de las pantallas, corrida nueva y retiro.
       - run: scripts/probar-demo.sh
+        if: matrix.parte == 'demo y worker'
         env:
           BD_LOCAL: gestor_ci_demo
       # vaciar (supabase/demo/vaciar-pacientes.sql): dos unidades con pacientes de la demo y a mano;
       # se vacían, lo conservado queda idéntico, es idempotente y la demo se vuelve a sembrar encima.
       # Con vaciar_estricto: una tabla nueva sin clasificar en el guion rompe esta prueba.
       - run: scripts/probar-vaciar.sh
+        if: matrix.parte == 'demo y worker'
         env:
           BD_LOCAL: gestor_ci_vaciar
       # El worker es un paquete aparte y sus pruebas necesitan la misma base (la recrean).
       - uses: actions/setup-node@v4
+        if: matrix.parte == 'demo y worker'
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -284,7 +294,9 @@ jobs:
             package-lock.json
             worker/package-lock.json
       - run: npm ci --prefix worker
+        if: matrix.parte == 'demo y worker'
       - run: npm run pruebas:worker
+        if: matrix.parte == 'demo y worker'
 
   # La misma suite "como si fueran" las horas traicioneras de Mérida, para que el CI no dependa de
   # la hora a la que corre: justo después del cambio de guardia (07:05), justo después de la

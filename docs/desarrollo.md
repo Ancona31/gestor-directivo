@@ -209,7 +209,8 @@ Los trabajos:
   enteros por una variable de entorno (capturas y mediciones a mano) no cuentan en el reparto:
   `e2e/apoyo/omitidos.ts` los detecta solos, sin lista.
 - **supabase**: pruebas SQL contra el Supabase local, `src/tipos/bd.ts` al día y primer arranque.
-- **base-de-datos**: Postgres 16 de servicio, `scripts/bd-local.sh todo`, la demo, vaciar y el worker.
+- **base-de-datos**: Postgres 16 de servicio, en dos máquinas: `scripts/bd-local.sh todo` en una; la demo,
+  vaciar y el worker en la otra.
 - **base-de-datos-horas**: la misma suite con el reloj en tres horas, y la demo en cinco; una máquina
   por hora y otra para la demo (`scripts/bd-reloj.sh`).
 
