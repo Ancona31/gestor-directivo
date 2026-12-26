@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
 import { EstadoVacio, MarcaAutoria } from "@/componentes/ui";
 import { DEMASIADAS_ENTRADAS } from "@/lib/acceso/configuracion-acceso";
+import { RUTA_ENTRAR_JEFE } from "@/lib/acceso/rutas-acceso";
 import { SIN_LEER, SIN_SABER, TEXTO_SIN_COMPROBAR } from "@/lib/acceso/sin-comprobar";
 
 export const metadata: Metadata = {
@@ -15,6 +17,7 @@ export const metadata: Metadata = {
  * del enlace: `?motivo=limite` (Supabase rechazó la sesión por su límite de inicios anónimos: que
  * espere), `?motivo=sin_leer` (el sistema falló y no se pudo comprobar nada: no dice si el enlace
  * existe) y `?motivo=sin_saber` (se perdió la respuesta al abrirlo: pudo quedar usado). Cualquier otro motivo se ignora.
+ * «Jefatura» lleva a la entrada con cuenta: el jefe que cerró sesión también puede llegar aquí con «Atrás».
  * El motivo se lee dentro de un Suspense: el resto de la página sigue siendo estático.
  */
 export default function SinAcceso({ searchParams }: PageProps<"/sin-acceso">) {
@@ -64,6 +67,16 @@ function Aviso({ limite }: { limite: boolean }) {
         limite
           ? DEMASIADAS_ENTRADAS
           : "Para entrar necesitas el enlace vigente de tu servicio. Ábrelo desde este dispositivo."
+      }
+      accion={
+        limite ? null : (
+          <Link
+            href={RUTA_ENTRAR_JEFE}
+            className="inline-flex min-h-toque items-center text-pie text-texto-secundario underline-offset-2 hover:underline"
+          >
+            Jefatura
+          </Link>
+        )
       }
     />
   );
