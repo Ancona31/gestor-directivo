@@ -147,14 +147,14 @@ begin
   assert has_function_privilege('authenticated', 'app.sistema_material(uuid)', 'EXECUTE');
   assert has_function_privilege('authenticated', 'app.regiones_sistemas_material()', 'EXECUTE');
   assert has_function_privilege('authenticated', 'app.juegos_material()', 'EXECUTE');
-  assert has_function_privilege('authenticated', 'app.fn_guardar_sistema_material(uuid, text, text, text, jsonb, text[], integer)', 'EXECUTE');
+  assert has_function_privilege('authenticated', 'app.fn_guardar_sistema_material(uuid, text, text, text, jsonb, text[], integer, jsonb, uuid)', 'EXECUTE');
   assert has_function_privilege('authenticated', 'app.fn_activar_sistema_material(uuid, boolean, integer)', 'EXECUTE');
-  assert has_function_privilege('authenticated', 'app.fn_guardar_juego_material(uuid, text, text[], integer)', 'EXECUTE');
+  assert has_function_privilege('authenticated', 'app.fn_guardar_juego_material(uuid, text, text[], integer, jsonb, uuid)', 'EXECUTE');
   assert not has_function_privilege('authenticated', 'app.sembrar_sistemas_material(uuid)', 'EXECUTE');
   assert not has_function_privilege('service_role', 'app.sembrar_sistemas_material(uuid)', 'EXECUTE');
   assert not has_function_privilege('authenticated', 'app.prefijos_cie9_de(text[])', 'EXECUTE');
   assert not has_function_privilege('anon', 'app.sistemas_material(text, text)', 'EXECUTE');
-  assert not has_function_privilege('service_role', 'app.fn_guardar_sistema_material(uuid, text, text, text, jsonb, text[], integer)', 'EXECUTE');
+  assert not has_function_privilege('service_role', 'app.fn_guardar_sistema_material(uuid, text, text, text, jsonb, text[], integer, jsonb, uuid)', 'EXECUTE');
   -- Contrato con Quirófano: parámetros y columnas, en orden.
   assert (select proargnames from pg_proc where oid = 'app.sistemas_material(text, text)'::regprocedure)
        = array['p_texto', 'p_region', 'id', 'nombre', 'region', 'para', 'origen', 'por_revisar',

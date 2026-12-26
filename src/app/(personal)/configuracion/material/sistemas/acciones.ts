@@ -1,9 +1,15 @@
 "use server";
 
 import * as casos from "@/lib/datos/material/sistemas";
-import type { CambioSistema } from "@/lib/datos/material/sistemas";
+import type { CambioSistema, GuardadoDe } from "@/lib/datos/material/sistemas";
 import type { Resultado } from "@/lib/datos/material/comun";
-import type { DetalleSistema, FilaSistema, JuegoMaterial } from "@/lib/material/sistemas";
+import type {
+  DetalleSistema,
+  FilaSistema,
+  JuegoMaterial,
+  VistoJuego,
+  VistoSistema,
+} from "@/lib/material/sistemas";
 import { conJefe } from "../_comun/conJefe";
 
 /**
@@ -26,8 +32,9 @@ export async function guardarSistema(
   id: unknown,
   cambio: CambioSistema,
   version: unknown,
+  guardado: GuardadoDe<VistoSistema>,
 ): Promise<Resultado<DetalleSistema>> {
-  return conJefe((cliente) => casos.guardarSistema(cliente, id, cambio, version));
+  return conJefe((cliente) => casos.guardarSistema(cliente, id, cambio, version, guardado));
 }
 
 /** Desactivar (los médicos dejan de verlo) o reactivar. Devuelve el sistema como quedó. */
@@ -45,8 +52,9 @@ export async function guardarJuego(
   nombre: unknown,
   claves: unknown,
   version: unknown,
+  guardado: GuardadoDe<VistoJuego>,
 ): Promise<Resultado<JuegoMaterial>> {
-  return conJefe((cliente) => casos.guardarJuego(cliente, id, nombre, claves, version));
+  return conJefe((cliente) => casos.guardarJuego(cliente, id, nombre, claves, version, guardado));
 }
 
 /**

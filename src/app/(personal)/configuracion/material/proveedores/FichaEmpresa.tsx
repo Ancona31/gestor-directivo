@@ -1,21 +1,29 @@
 "use client";
 
-import { useId, useState, type ReactNode } from "react";
-import { Alerta, Boton, Campo, clases, Hoja, Icono, Insignia } from "@/componentes/ui";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { Alerta, Boton, Campo, clases, Hoja, Icono, Insignia, useVisto } from "@/componentes/ui";
+import type { Choque } from "@/lib/dominio/guardado";
 import {
+  contratoParaGuardar,
   contratoVivo,
+  dejarEnContrato,
+  dejarEnEmpresa,
   diaSiguiente,
+  empresaAlDia,
   errorDeContrato,
   errorDeProveedor,
   ETIQUETA_ESTADO,
   fechaCorta,
   fechaLarga,
+  formaDeContrato,
+  formaDeEmpresa,
   formatoPesos,
-  formatoPrecio,
   leerPesos,
   NOTA_EXTENSION_MAX,
   plural,
   resumenEmpresa,
+  vistoDeContrato,
+  vistoDeEmpresa,
   type ContratoDeEmpresa,
   type DatosContrato,
   type DatosProveedor,
@@ -23,6 +31,7 @@ import {
   type FichaEmpresa,
   type FilaEmpresa,
 } from "@/lib/material/contratos";
+import { apartarChoque, type ConChoque } from "@/lib/material/guardado";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { useCambios } from "../../../jefatura/_componentes/useCambios";
 import type { CargaExcel } from "@/lib/material/cotejo";
@@ -33,6 +42,7 @@ import {
   anularExtension,
   guardarContrato,
   guardarEmpresa,
+  leerFichaEmpresa,
 } from "./acciones";
 import { DiscrepanciasResueltas, discrepanciasDe } from "./DiscrepanciasResueltas";
 import { PersonasConAcceso } from "./PersonasConAcceso";
@@ -46,6 +56,7 @@ import {
   type Consecuencia,
 } from "./piezas";
 import type { ContratoParaExcel } from "./SubirExcel";
+import { TarjetaDeChoque } from "./TarjetaDeChoque";
 
 const SIN_CONEXION = () => ({
   ok: false as const,
@@ -60,13 +71,6 @@ export interface ContratoParaGrupos {
   hasta: string;
 }
 
-const datosDe = (f: FichaEmpresa): DatosProveedor => ({
-  nombre: f.nombre,
-  contacto: f.contacto ?? "",
-  telefono: f.telefono ?? "",
-  correo: f.correo ?? "",
-});
-
 /**
  * La ficha de un proveedor (maqueta material-configuracion.html): nombre, su contrato vigente
  * abierto y los anteriores plegados, cada uno con su vigencia, partida, extensión y los grupos
@@ -78,7 +82,7 @@ export function FichaDeEmpresa({
   empresas = [],
   hoy,
   aviso,
-  alCambiar,
+  alCambiar: alCambiarFicha,
   alAbrirGrupo,
   alAgregarContrato,
   alAgregarGrupos,
@@ -97,9 +101,11 @@ export function FichaDeEmpresa({
   alSubirExcel: (c: ContratoParaExcel) => void;
 }) {
   const { guardar, ocupado, avisos } = useCambios();
-  const [datos, setDatos] = useState<DatosProveedor>(() => datosDe(ficha));
+  const [datos, setDatos] = useState<DatosProveedor>(() => formaDeEmpresa(ficha));
+  const { visto, clave, trasChoque, guardado } = useVisto(ficha.id, vistoDeEmpresa(ficha));
+  const [choque, setChoque] = useState<Choque | null>(null);
   const [mostrarError, setMostrarError] = useState(false);
-  const original = datosDe(ficha);
+  const original = formaDeEmpresa(visto);
   const sucio = JSON.stringify(datos) !== JSON.stringify(original);
   const error = errorDeProveedor(datos);
   const anteriores = ficha.contratos.filter(
@@ -111,6 +117,32 @@ export function FichaDeEmpresa({
   const [ajustar, setAjustar] = useState(false);
   const cambiosEmpresa = useCambios();
   const vivo = ficha.contratos.find(contratoVivo);
+
+  // Lo que hay en pantalla cuando llega la respuesta, no cuando se pidió.
+  const enPantalla = useRef({ datos, visto });
+  useEffect(() => {
+    enPantalla.current = { datos, visto };
+  }, [datos, visto]);
+
+  /** Una ficha más nueva (se cambió un contrato, una persona…): lo escrito sin guardar se queda. */
+  function alCambiar(f: FichaEmpresa, mensaje?: string) {
+    const alDia = empresaAlDia(
+      enPantalla.current.datos,
+      enPantalla.current.visto,
+      vistoDeEmpresa(f),
+    );
+    setDatos(alDia.datos);
+    guardado(alDia.visto);
+    alCambiarFicha(f, mensaje);
+  }
+  /** Tras «Dejar lo de ahora»: la ficha como quedó. Si no se pudo leer, sigue la que hay. */
+  function releer() {
+    void leerFichaEmpresa(ficha.id)
+      .catch(siFallaLaAccion(SIN_CONEXION))
+      .then((r) => {
+        if (r.ok) alCambiar(r.valor);
+      });
+  }
 
   function activarla() {
     setAjustar(false);
@@ -124,20 +156,38 @@ export function FichaDeEmpresa({
     );
   }
 
-  function guardarDatos() {
+  function guardarDatos(desde = visto) {
     if (error) {
       setMostrarError(true);
       return;
     }
-    guardar(
-      () => guardarEmpresa(ficha.id, datos, ficha.version).catch(siFallaLaAccion(SIN_CONEXION)),
-      (f) => {
+    guardar<ConChoque<FichaEmpresa>>(
+      () =>
+        guardarEmpresa(ficha.id, datos, ficha.version, {
+          visto: desde,
+          clave: clave({ datos, desde }),
+        })
+          .catch(siFallaLaAccion(SIN_CONEXION))
+          .then((r) => apartarChoque(r)),
+      (r) => {
+        setChoque(r.choque);
+        if (r.choque) return null;
         setMostrarError(false);
-        setDatos(datosDe(f));
-        alCambiar(f);
+        setDatos(formaDeEmpresa(r.valor));
+        guardado(vistoDeEmpresa(r.valor));
+        alCambiarFicha(r.valor);
         return { mensaje: "Datos del proveedor guardados." };
       },
+      (ok) => {
+        if (!ok) setChoque(null);
+      },
     );
+  }
+  function dejarLoDeAhora() {
+    if (!choque) return;
+    setDatos(dejarEnEmpresa(datos, trasChoque(choque), choque));
+    setChoque(null);
+    releer();
   }
 
   const campo = (etiqueta: string, clave: keyof DatosProveedor, tipo: "text" | "tel" | "email") => (
@@ -197,6 +247,7 @@ export function FichaDeEmpresa({
               empresaId={ficha.id}
               abiertoDeInicio={c.estado !== "proximo" || i === 0}
               hoy={hoy}
+              alReleer={releer}
               cargas={(ficha.cargas ?? []).filter((x) => x.contratoId === c.id)}
               alCambiar={alCambiar}
               alAbrirGrupo={alAbrirGrupo}
@@ -227,6 +278,7 @@ export function FichaDeEmpresa({
                 empresaId={ficha.id}
                 abiertoDeInicio={vivos.length === 0 && c === anteriores[0]}
                 hoy={hoy}
+                alReleer={releer}
                 cargas={(ficha.cargas ?? []).filter((x) => x.contratoId === c.id)}
                 alCambiar={alCambiar}
                 alAbrirGrupo={alAbrirGrupo}
@@ -283,7 +335,7 @@ export function FichaDeEmpresa({
           </Boton>
           <Boton
             variante="primario"
-            onClick={guardarDatos}
+            onClick={() => guardarDatos()}
             cargando={ocupado}
             textoCargando="Guardando…"
           >
@@ -292,7 +344,22 @@ export function FichaDeEmpresa({
         </div>
       ) : null}
 
-      <PersonasConAcceso ficha={ficha} empresas={empresas} alCambiar={alCambiar} />
+      <TarjetaDeChoque
+        choque={choque}
+        mio={{ ...datos }}
+        visto={{ ...visto }}
+        descripcion={ficha.nombre}
+        guardando={ocupado}
+        alDejar={dejarLoDeAhora}
+        alPoner={() => choque && guardarDatos(trasChoque(choque))}
+      />
+
+      <PersonasConAcceso
+        ficha={ficha}
+        empresas={empresas}
+        alCambiar={alCambiar}
+        alReleer={releer}
+      />
 
       <div className="pt-4">
         <Grupo>
@@ -360,6 +427,7 @@ function TarjetaContrato({
   hoy,
   cargas,
   alCambiar,
+  alReleer,
   alAbrirGrupo,
   alAgregarGrupos,
   alSubirExcel,
@@ -370,6 +438,8 @@ function TarjetaContrato({
   hoy: string;
   cargas: CargaExcel[];
   alCambiar: (f: FichaEmpresa, mensaje?: string) => void;
+  /** Volver a leer la ficha (alguien más la cambió). */
+  alReleer: () => void;
   alAbrirGrupo: (id: string) => void;
   alAgregarGrupos: () => void;
   alSubirExcel: () => void;
@@ -686,6 +756,7 @@ function TarjetaContrato({
         abierto={editando}
         c={c}
         empresaId={empresaId}
+        alReleer={alReleer}
         alCerrar={() => setEditando(false)}
         alGuardado={(f) => {
           setEditando(false);
@@ -726,54 +797,75 @@ function Encabezado({ izquierda, derecha }: { izquierda: string; derecha?: strin
   );
 }
 
-const datosDeContrato = (c: ContratoDeEmpresa): DatosContrato => ({
-  numero: c.numero,
-  anio: String(c.anio),
-  desde: c.desde,
-  hasta: c.hasta,
-  partida: c.partida ?? "",
-  montoMinimo: c.montoMinimo === null ? "" : formatoPrecio(c.montoMinimo),
-  montoMaximo: c.montoMaximo === null ? "" : formatoPrecio(c.montoMaximo),
-});
-
 function EditarContrato({
   abierto,
   c,
   empresaId,
+  alReleer,
   alCerrar,
   alGuardado,
 }: {
   abierto: boolean;
   c: ContratoDeEmpresa;
   empresaId: string;
+  alReleer: () => void;
   alCerrar: () => void;
   alGuardado: (f: FichaEmpresa) => void;
 }) {
-  const [datos, setDatos] = useState<DatosContrato>(() => datosDeContrato(c));
+  const [datos, setDatos] = useState<DatosContrato>(() => formaDeContrato(vistoDeContrato(c)));
+  // El contrato como estaba al abrir la hoja, aunque la ficha se vuelva a leer.
+  const { visto, clave, trasChoque, guardado } = useVisto(
+    abierto ? c.id : null,
+    vistoDeContrato(c),
+  );
+  const [choque, setChoque] = useState<Choque | null>(null);
   const [error, setError] = useState<string | null>(null);
   const { guardar, ocupado, avisos } = useCambios();
   const [abiertoAntes, setAbiertoAntes] = useState(abierto);
   if (abierto !== abiertoAntes) {
     setAbiertoAntes(abierto);
     if (abierto) {
-      setDatos(datosDeContrato(c));
+      setDatos(formaDeContrato(vistoDeContrato(c)));
       setError(null);
+      setChoque(null);
     }
   }
-  function guardarlo() {
+  function guardarlo(desde = visto) {
     const e = errorDeContrato(datos);
     if (e) {
       setError(e);
       return;
     }
     setError(null);
-    guardar(
-      () => guardarContrato(c.id, empresaId, datos, c.version).catch(siFallaLaAccion(SIN_CONEXION)),
-      (f) => {
-        alGuardado(f);
+    guardar<ConChoque<FichaEmpresa>>(
+      () =>
+        guardarContrato(c.id, empresaId, datos, c.version, {
+          visto: desde,
+          clave: clave({ datos, desde }),
+        })
+          .catch(siFallaLaAccion(SIN_CONEXION))
+          .then((r) => apartarChoque(r)),
+      (r) => {
+        setChoque(r.choque);
+        if (r.choque) return null;
+        guardado(desde);
+        alGuardado(r.valor);
         return null;
       },
+      (ok) => {
+        if (!ok) setChoque(null);
+      },
     );
+  }
+  function dejarLoDeAhora() {
+    if (!choque) return;
+    const ahora = trasChoque(choque);
+    const quedan = dejarEnContrato(datos, ahora, choque);
+    setDatos(quedan);
+    setChoque(null);
+    alReleer();
+    // Sin nada más escrito, no queda qué guardar.
+    if (JSON.stringify(quedan) === JSON.stringify(formaDeContrato(ahora))) alCerrar();
   }
   return (
     <Hoja
@@ -786,7 +878,12 @@ function EditarContrato({
         </Boton>
       }
       accionDerecha={
-        <Boton variante="plano" onClick={guardarlo} cargando={ocupado} className="font-semibold">
+        <Boton
+          variante="plano"
+          onClick={() => guardarlo()}
+          cargando={ocupado}
+          className="font-semibold"
+        >
           Guardar
         </Boton>
       }
@@ -799,6 +896,15 @@ function EditarContrato({
         </p>
         {avisos}
       </div>
+      <TarjetaDeChoque
+        choque={choque}
+        mio={{ ...(errorDeContrato(datos) ? {} : contratoParaGuardar(datos)) }}
+        visto={{ ...visto }}
+        descripcion={`Contrato ${c.numero}`}
+        guardando={ocupado}
+        alDejar={dejarLoDeAhora}
+        alPoner={() => choque && guardarlo(trasChoque(choque))}
+      />
     </Hoja>
   );
 }
@@ -822,6 +928,8 @@ function AnotarExtension({
   const [desde, setDesde] = useState(propuesta);
   const [monto, setMonto] = useState("");
   const [nota, setNota] = useState("");
+  // Repetirla por mala señal lleva la misma clave: el dinero no se suma dos veces.
+  const { clave, guardado } = useVisto(abierto ? c.id : null, {});
   const [error, setError] = useState<string | null>(null);
   const { guardar, ocupado, avisos } = useCambios();
   const [abiertoAntes, setAbiertoAntes] = useState(abierto);
@@ -842,8 +950,16 @@ function AnotarExtension({
     setError(null);
     guardar(
       () =>
-        anotarExtension(c.id, empresaId, desde, m.valor, nota).catch(siFallaLaAccion(SIN_CONEXION)),
+        anotarExtension(
+          c.id,
+          empresaId,
+          desde,
+          m.valor,
+          nota,
+          clave({ desde, monto: m.valor, nota }),
+        ).catch(siFallaLaAccion(SIN_CONEXION)),
       (f) => {
+        guardado({});
         alGuardado(f);
         return null;
       },

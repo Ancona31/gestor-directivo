@@ -2,18 +2,29 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { Alerta, Boton, clasesBoton, Hoja, Icono, Insignia } from "@/componentes/ui";
+import { Alerta, Boton, clasesBoton, Hoja, Icono, Insignia, useVisto } from "@/componentes/ui";
+import { congelar, vistoTrasChoque, type Choque, type Visto } from "@/lib/dominio/guardado";
 import type { FichaEmpresa, FilaEmpresa, PersonaPorLigar } from "@/lib/material/contratos";
+import { apartarChoque, type ConChoque } from "@/lib/material/guardado";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { pestanaPersonas } from "@/lib/navegacion/configuracion";
 import { useCambios } from "../../../jefatura/_componentes/useCambios";
 import { ligarPersona } from "./acciones";
 import { Apartado, BotonIcono, Grupo } from "./piezas";
+import { TarjetaDeChoque } from "./TarjetaDeChoque";
 
 const SIN_CONEXION = () => ({
   ok: false as const,
   error: "No hubo conexión. Vuelve a intentarlo.",
 });
+
+/** Un cambio de empresa pedido: a quién, y a cuál estaba ligada en la pantalla al pedirlo. */
+interface Pedido {
+  id: string;
+  nombre: string;
+  ligar: boolean;
+  visto: Visto<{ empresa: string | null }>;
+}
 
 /**
  * Quién entra a la página de esta empresa: se liga una persona ya dada de alta en Accesos y desde ese
@@ -23,10 +34,13 @@ export function PersonasConAcceso({
   ficha,
   empresas,
   alCambiar,
+  alReleer,
 }: {
   ficha: FichaEmpresa;
   empresas: readonly FilaEmpresa[];
   alCambiar: (f: FichaEmpresa) => void;
+  /** Volver a leer la ficha (alguien más la cambió). */
+  alReleer: () => void;
 }) {
   const { guardar, ocupado, avisos } = useCambios();
   const [eligiendo, setEligiendo] = useState(false);
@@ -34,22 +48,46 @@ export function PersonasConAcceso({
   const [quitar, setQuitar] = useState<{ id: string; nombre: string } | null>(null);
   const nombreDe = (id: string | null) => empresas.find((e) => e.id === id)?.nombre ?? null;
 
-  function cambiar(persona: { id: string; nombre: string }, ligar: boolean) {
+  const { clave, guardado } = useVisto(ficha.id, {});
+  const [choque, setChoque] = useState<{ choque: Choque; pedido: Pedido } | null>(null);
+
+  function cambiar(pedido: Pedido) {
+    const { id, nombre, ligar, visto } = pedido;
     setEligiendo(false);
     setMover(null);
     setQuitar(null);
-    guardar(
-      () => ligarPersona(ficha.id, persona.id, ligar).catch(siFallaLaAccion(SIN_CONEXION)),
-      (f) => {
-        alCambiar(f);
+    guardar<ConChoque<FichaEmpresa>>(
+      () =>
+        ligarPersona(ficha.id, id, ligar, { visto, clave: clave({ id, ligar, visto }) })
+          .catch(siFallaLaAccion(SIN_CONEXION))
+          .then((r) => apartarChoque(r)),
+      (r) => {
+        if (r.choque) {
+          setChoque({ choque: r.choque, pedido });
+          return null;
+        }
+        setChoque(null);
+        guardado({});
+        alCambiar(r.valor);
         return {
           mensaje: ligar
-            ? `Listo: ${persona.nombre} ya ve las cirugías de ${ficha.nombre}.`
-            : `${persona.nombre} ya no ve las cirugías de ${ficha.nombre}.`,
+            ? `Listo: ${nombre} ya ve las cirugías de ${ficha.nombre}.`
+            : `${nombre} ya no ve las cirugías de ${ficha.nombre}.`,
         };
+      },
+      (ok) => {
+        if (!ok) setChoque(null);
       },
     );
   }
+  const ligarla = (p: PersonaPorLigar) =>
+    cambiar({ id: p.id, nombre: p.nombre, ligar: true, visto: congelar({ empresa: p.ligadaA }) });
+  const escribirEmpresa = (_: string, id: unknown) =>
+    id === null
+      ? "Sin empresa"
+      : id === ficha.id
+        ? ficha.nombre
+        : (nombreDe(String(id)) ?? "Otra empresa");
 
   return (
     <>
@@ -130,7 +168,7 @@ export function PersonasConAcceso({
                         <button
                           type="button"
                           onClick={() => {
-                            if (!otra) return cambiar(p, true);
+                            if (!otra) return ligarla(p);
                             setEligiendo(false);
                             setMover(p);
                           }}
@@ -169,7 +207,7 @@ export function PersonasConAcceso({
         mensaje={`Deja de ver lo de ${nombreDe(mover?.ligadaA ?? null) ?? "su empresa"} y ve lo de ${ficha.nombre}.`}
         acciones={[
           { etiqueta: "Cancelar", estilo: "cancelar", alElegir: () => setMover(null) },
-          { etiqueta: "Cambiar", alElegir: () => mover && cambiar(mover, true) },
+          { etiqueta: "Cambiar", alElegir: () => mover && ligarla(mover) },
         ]}
       />
       <Alerta
@@ -182,9 +220,31 @@ export function PersonasConAcceso({
           {
             etiqueta: "Quitar",
             estilo: "destructiva",
-            alElegir: () => quitar && cambiar(quitar, false),
+            alElegir: () =>
+              quitar &&
+              cambiar({ ...quitar, ligar: false, visto: congelar({ empresa: ficha.id }) }),
           },
         ]}
+      />
+      <TarjetaDeChoque
+        choque={choque?.choque ?? null}
+        mio={{ empresa: choque?.pedido.ligar ? ficha.id : null }}
+        visto={{ ...choque?.pedido.visto }}
+        escribir={escribirEmpresa}
+        textos={{ titulo: "Su empresa ya cambió" }}
+        descripcion={choque?.pedido.nombre}
+        guardando={ocupado}
+        alDejar={() => {
+          setChoque(null);
+          alReleer();
+        }}
+        alPoner={() =>
+          choque &&
+          cambiar({
+            ...choque.pedido,
+            visto: vistoTrasChoque(choque.pedido.visto, choque.choque),
+          })
+        }
       />
     </>
   );

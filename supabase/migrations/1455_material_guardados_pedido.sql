@@ -439,7 +439,7 @@ $v$],
   ]);
   grupos text := pg_temp.parchar('app.fn_agregar_grupos_contrato(uuid, jsonb, integer)', array[
     ['p_version integer)', 'p_version integer, p_clave uuid DEFAULT NULL::uuid)'],
-    [$v$  c public.contratos_material := app.contrato_para_cambiar(j, p_contrato, p_version);
+    [$v$  c public.contratos_material := app.contrato_apartado(j, p_contrato, p_version, app.guardados_protegidos('material'));
   v_version integer;
 begin
 $v$, $v$  c public.contratos_material;
@@ -451,7 +451,8 @@ begin
   if v_ya is not null then
     return (v_ya ->> 'version')::integer;
   end if;
-  c := app.contrato_para_cambiar(j, p_contrato, p_version);
+  -- 1450: encendido, agregar no exige la versión de la fila.
+  c := app.contrato_apartado(j, p_contrato, p_version, app.guardados_protegidos('material'));
 $v$],
     [$v$  return v_version;$v$, $v$  perform app.guardado_listo(p_clave, jsonb_build_object('version', v_version));
   return v_version;$v$]
@@ -469,7 +470,7 @@ grant execute on function app.fn_agregar_contrato_material(uuid, jsonb, jsonb, j
 comment on function app.fn_agregar_contrato_material(uuid, jsonb, jsonb, jsonb, uuid) is
   'guardado: solo agrega un contrato nuevo; repetirlo con la misma clave contesta el mismo (1455).';
 comment on function app.fn_agregar_grupos_contrato(uuid, jsonb, integer, uuid) is
-  'guardado: solo agrega, y exige la versión del contrato; repetirlo con la misma clave contesta lo mismo (1455).';
+  'guardado: solo agrega, y lo que ya está en el contrato se queda como está; repetirlo con la misma clave contesta lo mismo (1455).';
 
 -- ── 7. Las que ninguna pantalla usa ─────────────────────────────────────────────────────────────
 comment on function app.fn_marcar_material(uuid, uuid, public.estado_material) is

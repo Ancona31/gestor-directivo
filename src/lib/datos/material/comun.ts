@@ -1,7 +1,8 @@
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import { codigoDeSqlstate, type ErrorDeBase } from "@/lib/datos/errores";
-import type { Resultado, Salida } from "@/lib/datos/jefatura/comun";
-import type { Choque } from "@/lib/dominio/guardado";
+import type * as jefatura from "@/lib/datos/jefatura/comun";
+import type { Json } from "@/tipos/bd";
+import { choqueDeError, type Choque, type Visto } from "@/lib/dominio/guardado";
 
 /**
  * Piezas comunes de los casos de uso de Material (Configuración › Material). Sin Next: cada caso
@@ -9,10 +10,13 @@ import type { Choque } from "@/lib/dominio/guardado";
  * quien llama debe refrescar). La unidad y el servicio nunca se reciben: la base los saca de la
  * sesión y vuelve a exigir la jefatura (app.exigir_jefatura_de_material).
  */
-export type { ClienteSupabase, Resultado, Salida };
-/** Un guardado que puede chocar con lo que otra persona acaba de poner. */
-export type ResultadoConChoque<T = undefined> =
+export type { ClienteSupabase };
+/** Como el de la jefatura; si otra persona cambió antes el mismo dato, además dice qué hay, quién y cuándo. */
+export type Resultado<T = undefined> =
   { ok: true; valor: T } | { ok: false; error: string; choque?: Choque };
+export interface Salida<T = undefined> extends Omit<jefatura.Salida<T>, "resultado"> {
+  resultado: Resultado<T>;
+}
 export { bien, mal, malRefrescando } from "@/lib/datos/jefatura/comun";
 
 export const SIN_SESION = "Tu sesión de jefe terminó. Vuelve a entrar.";
@@ -25,6 +29,28 @@ export const esVersion = (v: unknown): v is number =>
 export const textoDe = (v: unknown): string => (typeof v === "string" ? v : "");
 /** Los tipos generados no dicen que un parámetro acepta nulo. */
 export const nulo = <T>(v: T | null): T => v as T;
+
+/** Lo que acompaña a un guardado: lo que se vio al abrir y la clave contra repetidos (`useVisto`). */
+export interface ConVisto<T extends object> {
+  visto: Visto<T>;
+  clave: string;
+}
+/** Los parámetros de la base para esos dos; null si no llegaron bien. */
+export function vistoYClave(g: unknown): { p_visto: Json; p_clave: string } | null {
+  if (!g || typeof g !== "object") return null;
+  const { visto, clave } = g as Record<string, unknown>;
+  if (!visto || typeof visto !== "object" || Array.isArray(visto) || !esId(clave)) return null;
+  return { p_visto: visto as Json, p_clave: clave };
+}
+
+/** Igual, para lo que también se da de alta con la misma función: al crear no hay nada visto, solo la clave. */
+export function vistoYClaveDe(
+  id: unknown,
+  g: { visto: unknown; clave: unknown } | null,
+): { p_visto?: Json; p_clave?: string } | null {
+  if (id !== null) return vistoYClave(g);
+  return esId(g?.clave) ? { p_clave: g.clave } : {};
+}
 
 /** Lectura: el resultado tal cual, sin refrescar. */
 export const lectura = <T>(resultado: Resultado<T>): Salida<T> => ({ resultado, refrescar: false });
@@ -39,10 +65,22 @@ export function errorAlLeer(error: ErrorDeBase, texto: string): Resultado<never>
   };
 }
 
-/** Error al escribir: si alguien cambió lo mismo antes, además se recarga lo vigente. */
+/** Error al escribir: si alguien cambió lo mismo antes, dice qué hay (si la base lo contestó) y se recarga lo vigente. */
 export function fallo(error: ErrorDeBase, texto: string): Salida<never> {
+  const choque = choqueDeError(error);
   return {
-    resultado: { ok: false, error: texto },
+    resultado: { ok: false, error: texto, ...(choque ? { choque } : {}) },
     refrescar: codigoDeSqlstate(error.code) === "conflicto_version",
   };
+}
+
+/**
+ * Igual, para lo que se llena en un panel: con choque dice `deChoque` y no se refresca, para que quien
+ * captura elija cuál queda con lo suyo a la vista.
+ */
+export function falloConChoque(error: ErrorDeBase, deChoque: string, texto: string): Salida<never> {
+  const f = fallo(error, texto);
+  return !f.resultado.ok && f.resultado.choque
+    ? { resultado: { ...f.resultado, error: deChoque }, refrescar: false }
+    : f;
 }

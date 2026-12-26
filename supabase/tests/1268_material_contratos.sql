@@ -173,13 +173,13 @@ begin
                            'app.grupos_material_disponibles(date, date, uuid)',
                            'app.claves_contratadas_material(date)', 'app.reparto_sistemas_material(date)',
                            'app.fn_agregar_contrato_material(uuid, jsonb, jsonb, jsonb, uuid)',
-                           'app.fn_guardar_empresa_proveedora(uuid, text, text, text, text, integer)',
-                           'app.fn_guardar_contrato_material(uuid, text, integer, date, date, text, numeric, numeric, integer)',
+                           'app.fn_guardar_empresa_proveedora(uuid, text, text, text, text, integer, jsonb, uuid)',
+                           'app.fn_guardar_contrato_material(uuid, text, integer, date, date, text, numeric, numeric, integer, jsonb, uuid)',
                            'app.fn_agregar_grupos_contrato(uuid, jsonb, integer, uuid)',
-                           'app.fn_quitar_grupo_contrato(uuid, integer)',
-                           'app.fn_mover_clave_contrato(uuid, uuid, integer)',
-                           'app.fn_poner_precio_contrato(uuid, numeric, integer)',
-                           'app.fn_anotar_extension_contrato(uuid, date, numeric, text)',
+                           'app.fn_quitar_grupo_contrato(uuid, integer, jsonb)',
+                           'app.fn_mover_clave_contrato(uuid, uuid, integer, jsonb, uuid)',
+                           'app.fn_poner_precio_contrato(uuid, numeric, integer, jsonb, uuid)',
+                           'app.fn_anotar_extension_contrato(uuid, date, numeric, text, uuid)',
                            'app.fn_anular_extension_contrato(uuid, integer)'] loop
     assert has_function_privilege('authenticated', f, 'EXECUTE'), f;
     assert not has_function_privilege('anon', f, 'EXECUTE'), f;

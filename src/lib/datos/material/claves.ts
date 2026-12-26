@@ -19,7 +19,9 @@ import {
   fallo,
   lectura,
   mal,
+  vistoYClave,
   type ClienteSupabase,
+  type ConVisto,
   type Resultado,
   type Salida,
 } from "./comun";
@@ -81,13 +83,27 @@ export interface CambioClave {
   oculta: boolean;
 }
 
-/** Nombre corto y otros nombres del servicio para una clave. Devuelve la ficha nueva. */
+/** Lo guardado del servicio, con los nombres de la base (nulo = lo de fábrica). */
+export interface VistoClave {
+  nombre_corto: string | null;
+  otros_nombres: string[] | null;
+  oculta: boolean;
+}
+export type Veredicto = "misma" | "distinta";
+
+/**
+ * Nombre corto y otros nombres del servicio para una clave: solo cambia lo que se tocó, y los otros nombres
+ * se suman (1450). Devuelve la ficha nueva.
+ */
 export async function guardarClave(
   cliente: ClienteSupabase,
   clave: unknown,
   cambio: CambioClave,
   version: unknown,
+  guardado: ConVisto<VistoClave>,
 ): Promise<Salida<FichaClave>> {
+  const g = vistoYClave(guardado);
+  if (!g) return mal("Datos inválidos. Recarga la página.");
   const c = formatearClave(clave);
   if (!c) return mal("Esa clave no tiene 10 dígitos.");
   if (typeof version !== "number" || !Number.isInteger(version) || version < 0)
@@ -107,6 +123,8 @@ export async function guardarClave(
     p_otros_nombres: cambio.otrosNombres as string[],
     p_oculta: cambio.oculta,
     p_version: version,
+    p_visto: g.p_visto,
+    p_guardado: g.p_clave,
   });
   if (error) return fallo(error, mensajeDeErrorMaterial(error));
   return escrito(await leerFicha(cliente, c));
@@ -118,7 +136,10 @@ export async function marcarEquivalencia(
   clave: unknown,
   otra: unknown,
   veredicto: unknown,
+  guardado: ConVisto<{ veredicto: Veredicto | null }>,
 ): Promise<Salida<FichaClave>> {
+  const g = vistoYClave(guardado);
+  if (!g) return mal("Datos inválidos. Recarga la página.");
   const a = formatearClave(clave);
   const b = formatearClave(otra);
   if (!a || !b) return mal("Esa clave no tiene 10 dígitos.");
@@ -129,6 +150,7 @@ export async function marcarEquivalencia(
     p_clave_a: a,
     p_clave_b: b,
     p_veredicto: veredicto,
+    ...g,
   });
   if (error) return fallo(error, mensajeDeErrorMaterial(error));
   return escrito(await leerFicha(cliente, a));

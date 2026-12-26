@@ -1,7 +1,7 @@
 "use server";
 
 import * as casos from "@/lib/datos/material/excel";
-import type { Resultado, ResultadoConChoque } from "@/lib/datos/material/comun";
+import type { Resultado } from "@/lib/datos/material/comun";
 import type { Visto } from "@/lib/dominio/guardado";
 import type { CambioProveedor } from "@/lib/material/cambios";
 import type { ElementoCotejo, PreciosVistos, ResumenCarga } from "@/lib/material/cotejo";
@@ -48,9 +48,7 @@ export async function aplicarExcel(
   renglones: unknown,
   decisiones: unknown,
   visto: Visto<PreciosVistos>,
-): Promise<
-  ResultadoConChoque<{ carga: ResumenCarga; repetido: boolean; cambios?: CambioProveedor[] }>
-> {
+): Promise<Resultado<{ carga: ResumenCarga; repetido: boolean; cambios?: CambioProveedor[] }>> {
   return conJefe((cliente) =>
     casos.aplicarExcel(
       cliente,

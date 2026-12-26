@@ -1,4 +1,4 @@
-import type { Resultado, ResultadoConChoque } from "@/lib/datos/material/comun";
+import type { Resultado } from "@/lib/datos/material/comun";
 import type { ParaElPanel } from "@/lib/datos/material/pedido";
 import type { Visto } from "@/lib/dominio/guardado";
 import type {
@@ -50,7 +50,7 @@ export type GuardarPedido = (
   version: number | null,
   clave: string,
   visto: Visto<PedidoVisto>,
-) => Promise<ResultadoConChoque<unknown>>;
+) => Promise<Resultado<unknown>>;
 
 export type MarcarOpcion = (
   opcionId: string,
@@ -58,7 +58,7 @@ export type MarcarOpcion = (
   version: number | null,
   visto: Visto<MarcasVistas>,
   clave: string,
-) => Promise<ResultadoConChoque<unknown>>;
+) => Promise<Resultado<unknown>>;
 
 export interface FuentesDeUsado {
   piezas: (texto: string) => Promise<Resultado<PiezaParaUsar[]>>;
@@ -67,7 +67,7 @@ export interface FuentesDeUsado {
     version: number | null,
     clave: string,
     visto: Visto<UsadoVisto>,
-  ) => Promise<ResultadoConChoque<MaterialUsadoVista>>;
+  ) => Promise<Resultado<MaterialUsadoVista>>;
 }
 
 /** Clave de un intento de guardar (uuid v4): repetirla no guarda dos veces. */

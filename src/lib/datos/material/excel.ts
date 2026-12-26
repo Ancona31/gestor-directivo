@@ -1,5 +1,5 @@
 import { codigoDeSqlstate, type ErrorDeBase } from "@/lib/datos/errores";
-import { choqueDeError, type Visto } from "@/lib/dominio/guardado";
+import type { Visto } from "@/lib/dominio/guardado";
 import { cambioProveedorDe, type CambioProveedor } from "@/lib/material/cambios";
 import {
   decisionesValidas,
@@ -18,10 +18,10 @@ import {
   esId,
   esVersion,
   fallo,
+  falloConChoque,
   lectura,
   mal,
   type ClienteSupabase,
-  type ResultadoConChoque,
   type Salida,
 } from "./comun";
 import { pedidosQueCambian } from "./pedido";
@@ -157,14 +157,7 @@ export async function aplicarExcel(
   renglones: unknown,
   decisiones: unknown,
   visto?: Visto<PreciosVistos> | null,
-): Promise<{
-  resultado: ResultadoConChoque<{
-    carga: ResumenCarga;
-    repetido: boolean;
-    cambios?: CambioProveedor[];
-  }>;
-  refrescar: boolean;
-}> {
+): Promise<Salida<{ carga: ResumenCarga; repetido: boolean; cambios?: CambioProveedor[] }>> {
   const d = datosDeCarga(contratoId, version, archivo, renglones, decisiones);
   if (!d || !esId(idempotencia)) return mal(DATOS);
   const app = cliente.schema("app");
@@ -177,13 +170,8 @@ export async function aplicarExcel(
     p_decisiones: d.decisiones as never,
     p_visto: visto ?? undefined,
   });
-  const choque = error && choqueDeError(error);
-  if (choque)
-    return {
-      resultado: { ok: false, error: "Alguien cambió un precio después del cotejo.", choque },
-      refrescar: false,
-    };
-  if (error) return fallo(error, mensaje(error));
+  if (error)
+    return falloConChoque(error, "Alguien cambió un precio después del cotejo.", mensaje(error));
   const hecho = data?.[0];
   if (!hecho) return mal("No se pudo. Vuelve a intentarlo.");
   const [carga, cambios] = await Promise.all([

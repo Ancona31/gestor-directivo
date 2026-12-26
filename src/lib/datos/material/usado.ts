@@ -1,5 +1,5 @@
 import { codigoDeSqlstate, type ErrorDeBase } from "@/lib/datos/errores";
-import { choqueDeError, type Visto } from "@/lib/dominio/guardado";
+import type { Visto } from "@/lib/dominio/guardado";
 import {
   materialUsadoDe,
   type CargaUsado,
@@ -14,10 +14,10 @@ import {
   esId,
   esVersion,
   fallo,
+  falloConChoque,
   lectura,
   mal,
   type ClienteSupabase,
-  type ResultadoConChoque,
   type Salida,
 } from "./comun";
 import { buscarPiezas } from "./pedido";
@@ -68,7 +68,7 @@ export async function guardarMaterialUsado(
   version: number | null,
   clave: string,
   visto?: Visto<UsadoVisto> | null,
-): Promise<{ resultado: ResultadoConChoque<MaterialUsadoVista>; refrescar: boolean }> {
+): Promise<Salida<MaterialUsadoVista>> {
   if (!esId(cirugiaId) || !esId(clave) || !carga || (version !== null && !esVersion(version)))
     return mal(DATOS);
   const { data, error } = await cliente.schema("app").rpc("fn_guardar_material_usado", {
@@ -78,13 +78,12 @@ export async function guardarMaterialUsado(
     p_clave: clave,
     p_visto: (visto ?? undefined) as Json | undefined,
   });
-  const choque = error && choqueDeError(error);
-  if (choque)
-    return {
-      resultado: { ok: false, error: "Alguien más ya anotó lo mismo.", choque },
-      refrescar: false,
-    };
-  if (error) return fallo(error, mensaje(error, "No se pudo guardar. Vuelve a intentarlo."));
+  if (error)
+    return falloConChoque(
+      error,
+      "Alguien más ya anotó lo mismo.",
+      mensaje(error, "No se pudo guardar. Vuelve a intentarlo."),
+    );
   return escrito({ ok: true, valor: materialUsadoDe(data) });
 }
 

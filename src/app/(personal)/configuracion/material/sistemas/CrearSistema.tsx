@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useState, type ReactNode } from "react";
-import { Aviso, Boton, Esqueleto, Icono } from "@/componentes/ui";
+import { Aviso, Boton, Esqueleto, Icono, useVisto } from "@/componentes/ui";
 import { comparable, limpiarTexto } from "@/lib/material/claves";
 import {
   borradorDeGrupo,
@@ -16,6 +16,7 @@ import {
   cerrarMedida,
   encendidos,
   erroresDeBorrador,
+  firmaBorrador,
   juegoComoRenglon,
   llaveRenglon,
   NOMBRE_SISTEMA_MAX,
@@ -523,6 +524,8 @@ function PuestasYGuardar({
   alGuardado: (d: DetalleSistema, mensaje: string) => void;
 }) {
   const { guardar, ocupado, avisos } = useCambios();
+  // Repetir «Guardar» por mala señal no crea otro.
+  const { clave } = useVisto("nuevo", {});
   const errores = erroresDeBorrador(b, existentes);
   const impide = errores.nombre ?? errores.region ?? errores.renglones ?? null;
   return (
@@ -582,6 +585,7 @@ function PuestasYGuardar({
                     renglones: renglonesParaGuardar(b),
                   },
                   0,
+                  { visto: null, clave: clave(firmaBorrador(b)) },
                 ).catch(
                   siFallaLaAccion(() => ({
                     ok: false as const,

@@ -1,5 +1,5 @@
 import { codigoDeSqlstate, type ErrorDeBase } from "@/lib/datos/errores";
-import { choqueDeError, congelar, type Visto } from "@/lib/dominio/guardado";
+import { congelar, type Visto } from "@/lib/dominio/guardado";
 import { consultaSuficiente, normalizarConsulta } from "@/lib/material/claves";
 import { repartosDe } from "@/lib/material/contratos";
 import {
@@ -33,12 +33,12 @@ import {
   esId,
   esVersion,
   fallo,
+  falloConChoque,
   lectura,
   mal,
   nulo,
   type ClienteSupabase,
   type Resultado,
-  type ResultadoConChoque,
   type Salida,
 } from "./comun";
 
@@ -71,17 +71,6 @@ function mensaje(error: ErrorDeBase, otro: string): string {
     default:
       return otro;
   }
-}
-
-/** Con choque, sin refrescar: primero elige cuál queda, con lo suyo a la vista. */
-function falloConChoque(
-  error: ErrorDeBase,
-  deChoque: string,
-): { resultado: ResultadoConChoque<never>; refrescar: boolean } {
-  const choque = choqueDeError(error);
-  return choque
-    ? { resultado: { ok: false, error: deChoque, choque }, refrescar: false }
-    : fallo(error, mensaje(error, NO_SE_PUDO));
 }
 
 function argsDe(d: DestinoMaterial | null | undefined) {
@@ -180,7 +169,7 @@ export async function pedirMaterial(
   version: number | null,
   clave: string,
   visto?: Visto<PedidoVisto> | null,
-): Promise<{ resultado: ResultadoConChoque<MaterialPedido>; refrescar: boolean }> {
+): Promise<Salida<MaterialPedido>> {
   const args = argsDe(destino);
   if (!args || !esId(clave) || (version !== null && !esVersion(version))) return mal(DATOS);
   if (!carga || !Array.isArray(carga.opciones)) return mal(DATOS);
@@ -192,7 +181,8 @@ export async function pedirMaterial(
     p_clave: clave,
     p_visto: (visto ?? undefined) as Json | undefined,
   });
-  if (error) return falloConChoque(error, "Alguien cambió este pedido antes.");
+  if (error)
+    return falloConChoque(error, "Alguien cambió este pedido antes.", mensaje(error, NO_SE_PUDO));
   const r = data as { solicitud_id: string; version: number; folio: number; estado: string };
   return escrito({
     ok: true,
@@ -231,7 +221,7 @@ export async function noRequiere(
   estanciaId: string,
   visto: Visto<RequiereVisto>,
   clave: string,
-): Promise<{ resultado: ResultadoConChoque; refrescar: boolean }> {
+): Promise<Salida<undefined>> {
   const requiere = visto?.requiere_material;
   if (!esId(estanciaId) || !esId(clave) || (requiere !== null && typeof requiere !== "boolean"))
     return mal(DATOS);
@@ -240,9 +230,12 @@ export async function noRequiere(
     p_visto: { requiere_material: requiere },
     p_clave: clave,
   });
-  if (error) {
-    return falloConChoque(error, "Alguien ya contestó que sí requiere.");
-  }
+  if (error)
+    return falloConChoque(
+      error,
+      "Alguien ya contestó que sí requiere.",
+      mensaje(error, NO_SE_PUDO),
+    );
   return escrito({ ok: true, valor: undefined });
 }
 
@@ -300,7 +293,7 @@ export async function marcarOpcion(
   version: number | null,
   visto?: Visto<MarcasVistas> | null,
   clave?: string,
-): Promise<{ resultado: ResultadoConChoque; refrescar: boolean }> {
+): Promise<Salida<undefined>> {
   if (!esId(opcionId) || !["confirmada", "sin_existencia", "pendiente"].includes(estado))
     return mal(DATOS);
   if (clave !== undefined && !esId(clave)) return mal(DATOS);
@@ -311,7 +304,8 @@ export async function marcarOpcion(
     p_visto: (visto ?? undefined) as Json | undefined,
     p_clave: clave,
   });
-  if (error) return falloConChoque(error, "Alguien de la jefatura ya lo marcó.");
+  if (error)
+    return falloConChoque(error, "Alguien de la jefatura ya lo marcó.", mensaje(error, NO_SE_PUDO));
   return escrito({ ok: true, valor: undefined });
 }
 

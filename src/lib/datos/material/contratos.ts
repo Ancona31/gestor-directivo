@@ -20,6 +20,8 @@ import {
   type FichaEmpresa,
   type GrupoContrato,
   type GrupoDisponible,
+  type VistoContrato,
+  type VistoEmpresa,
 } from "@/lib/material/contratos";
 import { cargaDe } from "@/lib/material/cotejo";
 import type { PedidoQueCambia } from "@/lib/material/pedido";
@@ -35,7 +37,9 @@ import {
   mal,
   nulo,
   textoDe,
+  vistoYClave,
   type ClienteSupabase,
+  type ConVisto,
   type Resultado,
   type Salida,
 } from "./comun";
@@ -74,27 +78,29 @@ async function ficha(cliente: ClienteSupabase, id: string): Promise<Resultado<Fi
 
 /**
  * Liga una cuenta de proveedor (ya dada de alta en Accesos) con esta empresa, o la quita: de ahí sale
- * qué ve en su página. Es la `referencia` de Acceso (app.fn_cambiar_datos_proveedor), que solo la
- * jefatura cambia y solo en personas de su servicio; no toca su nombre, su PIN ni sus equipos.
+ * qué ve en su página. Es la `referencia` de Acceso, que solo la jefatura cambia y solo en personas de
+ * su servicio; no toca su nombre, su PIN ni sus equipos. app.fn_ligar_proveedor_material (1445) revisa
+ * que siga ligada a la empresa que se vio y se lo pide a la función de Acceso.
  */
 export async function ligarPersona(
   cliente: ClienteSupabase,
   empresaId: unknown,
   personaId: unknown,
   ligar: unknown,
+  guardado: ConVisto<{ empresa: string | null }>,
 ): Promise<Salida<FichaEmpresa>> {
-  if (!esId(empresaId) || !esId(personaId) || typeof ligar !== "boolean") return mal(DATOS);
+  const g = vistoYClave(guardado);
+  if (!esId(empresaId) || !esId(personaId) || typeof ligar !== "boolean" || !g) return mal(DATOS);
   // La empresa tiene que ser de este servicio: la base solo busca ahí.
   const antes = await ficha(cliente, empresaId);
   if (!antes.ok) return lectura(antes);
   if (ligar && !antes.valor.activo) return mal("Ese proveedor está desactivado.");
   if (!ligar && !antes.valor.personas.some((p) => p.id === personaId)) return escrito(antes); // Ya no estaba ligada: se ve como quedó.
-  const { error } = await cliente.schema("app").rpc("fn_cambiar_datos_proveedor", {
+  const { error } = await cliente.schema("app").rpc("fn_ligar_proveedor_material", {
     p_persona: personaId,
-    p_nombre: nulo<string>(null),
-    p_empresa_nombre: nulo<string>(null),
-    // Vacío = sin empresa ligada (así lo entiende la base).
-    p_referencia: ligar ? empresaId : "",
+    // Nula = sin empresa ligada.
+    p_empresa: nulo(ligar ? empresaId : null),
+    ...g,
   });
   if (error) return fallo(error, "No se guardó. Vuelve a cargar y revisa que siga dada de alta.");
   return escrito(await ficha(cliente, empresaId));
@@ -304,14 +310,17 @@ export async function ensayarContrato(
   return lectura({ ok: true, valor: r.pedidos });
 }
 
-/** Nombre y contacto del proveedor. */
+/** Nombre y contacto del proveedor. La base guarda solo lo que cambió respecto a lo visto (1445). */
 export async function guardarEmpresa(
   cliente: ClienteSupabase,
   id: unknown,
   datos: DatosProveedor,
   version: unknown,
+  guardado: ConVisto<VistoEmpresa>,
 ): Promise<Salida<FichaEmpresa>> {
-  if (!esId(id) || !esVersion(version) || !datos || typeof datos !== "object") return mal(DATOS);
+  const g = vistoYClave(guardado);
+  if (!esId(id) || !esVersion(version) || !g || !datos || typeof datos !== "object")
+    return mal(DATOS);
   const e = errorDeProveedor(datos);
   if (e) return mal(e);
   const { error } = await cliente.schema("app").rpc("fn_guardar_empresa_proveedora", {
@@ -321,6 +330,7 @@ export async function guardarEmpresa(
     p_telefono: nulo(limpiarTexto(datos.telefono) || null),
     p_correo: nulo(limpiarTexto(datos.correo) || null),
     p_version: version,
+    ...g,
   });
   if (error) return fallo(error, mensajeDeErrorContratos(error));
   return escrito(await ficha(cliente, id));
@@ -333,9 +343,11 @@ export async function guardarContrato(
   empresaId: unknown,
   datos: DatosContrato,
   version: unknown,
+  guardado: ConVisto<VistoContrato>,
 ): Promise<Salida<FichaEmpresa>> {
-  if (!esId(id) || !esId(empresaId) || !esVersion(version) || !datos || typeof datos !== "object")
-    return mal(DATOS);
+  const g = vistoYClave(guardado);
+  if (!esId(id) || !esId(empresaId) || !esVersion(version) || !g) return mal(DATOS);
+  if (!datos || typeof datos !== "object") return mal(DATOS);
   const e = errorDeContrato(datos);
   if (e) return mal(e);
   const c = contratoParaGuardar(datos);
@@ -349,6 +361,7 @@ export async function guardarContrato(
     p_monto_minimo: nulo(c.monto_minimo),
     p_monto_maximo: nulo(c.monto_maximo),
     p_version: version,
+    ...g,
   });
   if (error) return fallo(error, mensajeDeErrorContratos(error));
   return escrito(await ficha(cliente, empresaId));
@@ -418,17 +431,20 @@ export async function agregarClavesAGrupo(
   return escrito(await grupo(cliente, grupoId));
 }
 
-/** Quitar un grupo del contrato (sus claves dejan de estar; nada se borra). */
+/** Quitar un grupo del contrato (sus claves dejan de estar; nada se borra). Avisa si trae claves que no se vieron. */
 export async function quitarGrupo(
   cliente: ClienteSupabase,
   grupoId: unknown,
   empresaId: unknown,
   version: unknown,
+  guardado: ConVisto<{ claves: string[] }>,
 ): Promise<Salida<FichaEmpresa>> {
-  if (!esId(grupoId) || !esId(empresaId) || !esVersion(version)) return mal(DATOS);
+  const g = vistoYClave(guardado);
+  if (!esId(grupoId) || !esId(empresaId) || !esVersion(version) || !g) return mal(DATOS);
   const { error } = await cliente.schema("app").rpc("fn_quitar_grupo_contrato", {
     p_grupo: grupoId,
     p_version: version,
+    p_visto: g.p_visto,
   });
   if (error) return fallo(error, mensajeDeErrorContratos(error));
   return escrito(await ficha(cliente, empresaId));
@@ -441,13 +457,16 @@ export async function moverClave(
   grupoDestino: unknown,
   grupoActual: unknown,
   version: unknown,
+  guardado: ConVisto<{ grupo: string }>,
 ): Promise<Salida<GrupoContrato | null>> {
-  if (!esId(filaId) || !esId(grupoDestino) || !esId(grupoActual) || !esVersion(version))
+  const g = vistoYClave(guardado);
+  if (!esId(filaId) || !esId(grupoDestino) || !esId(grupoActual) || !esVersion(version) || !g)
     return mal(DATOS);
   const { error } = await cliente.schema("app").rpc("fn_mover_clave_contrato", {
     p_fila: filaId,
     p_grupo: grupoDestino,
     p_version: version,
+    ...g,
   });
   if (error) return fallo(error, mensajeDeErrorContratos(error));
   return escrito(await grupo(cliente, grupoActual));
@@ -459,8 +478,10 @@ export async function ponerPrecio(
   filaId: unknown,
   precio: unknown,
   version: unknown,
+  guardado: ConVisto<{ precio: number | null }>,
 ): Promise<Salida<number>> {
-  if (!esId(filaId) || !esVersion(version)) return mal(DATOS);
+  const g = vistoYClave(guardado);
+  if (!esId(filaId) || !esVersion(version) || !g) return mal(DATOS);
   if (
     precio !== null &&
     (typeof precio !== "number" || !Number.isFinite(precio) || precio < 0 || precio > MONTO_MAX)
@@ -470,12 +491,16 @@ export async function ponerPrecio(
     p_fila: filaId,
     p_precio: nulo(precio as number | null),
     p_version: version,
+    ...g,
   });
   if (error) return fallo(error, mensajeDeErrorContratos(error));
   return lectura({ ok: true, valor: data });
 }
 
-/** Anotar una extensión (desde, dinero autorizado sin IVA, nota). */
+/**
+ * Anotar una extensión (desde, dinero autorizado sin IVA, nota). `clave`: la de useVisto; repetirla por
+ * mala señal no suma el dinero dos veces (1445).
+ */
 export async function anotarExtension(
   cliente: ClienteSupabase,
   contratoId: unknown,
@@ -483,8 +508,9 @@ export async function anotarExtension(
   desde: unknown,
   monto: unknown,
   nota: unknown,
+  clave: unknown,
 ): Promise<Salida<FichaEmpresa>> {
-  if (!esId(contratoId) || !esId(empresaId) || !esFecha(desde)) return mal(DATOS);
+  if (!esId(contratoId) || !esId(empresaId) || !esFecha(desde) || !esId(clave)) return mal(DATOS);
   if (
     monto !== null &&
     (typeof monto !== "number" || !Number.isFinite(monto) || monto <= 0 || monto > MONTO_MAX)
@@ -498,6 +524,7 @@ export async function anotarExtension(
     p_desde: desde,
     p_monto: nulo(monto as number | null),
     p_nota: nulo(n || null),
+    p_clave: clave,
   });
   if (error) return fallo(error, mensajeDeErrorContratos(error));
   return escrito(await ficha(cliente, empresaId));

@@ -27,10 +27,10 @@ import {
   borradorDe,
   borradorVacio,
   copiaDe,
-  firmaBorrador,
   juegoComoRenglon,
   nombreDeRegion,
   resumenRenglones,
+  tieneCambios,
   type BorradorSistema,
   type DetalleSistema,
   type FilaSistema,
@@ -121,10 +121,16 @@ function ListaYEditor({
         if (!vigente) return;
         if (r.ok) {
           setDetalles((d) => ({ ...d, [abierto]: r.valor }));
-          // Lo que se estaba editando se conserva y ya se puede guardar sobre lo vigente.
-          setBorradores((b) =>
-            b[abierto] ? { ...b, [abierto]: { ...b[abierto], version: r.valor.version } } : b,
-          );
+          // Lo que se estaba editando se conserva, con lo que se vio al empezar; si no se cambió nada, se
+          // ve lo de ahora.
+          setBorradores((b) => {
+            const mio = b[abierto];
+            if (!mio) return b;
+            if (tieneCambios(mio)) return { ...b, [abierto]: { ...mio, version: r.valor.version } };
+            const resto = { ...b };
+            delete resto[abierto];
+            return resto;
+          });
         } else setErrorDetalle((e) => ({ ...e, [abierto]: r.error }));
       });
     return () => {
@@ -189,8 +195,7 @@ function ListaYEditor({
     : [];
   const sinGuardar = (id: string) => {
     const b = borradores[id];
-    const d = detalles[id];
-    return !!b && !!d && firmaBorrador(b) !== firmaBorrador(borradorDe(d));
+    return !!b && tieneCambios(b);
   };
   const activos = sistemas.filter((s) => s.activo).length;
 
