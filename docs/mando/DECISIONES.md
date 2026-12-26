@@ -5,6 +5,7 @@ La más nueva arriba. Solo escribe el PM. Si una cambia, no se borra: se marca �
 | Fecha | Decisión | A qué afecta |
 |---|---|---|
 | 26-dic-2026 | «como la fecha de los labs y la vpo y vpa es obligatoria quiero que al llenarla se palomee dicho estudio»: en el protocolo, al solicitar cirugía | Quirófano |
+| 26-dic-2026 | Web en teléfono: «que no se gaste esfuerzo ni tokens en rediseño de pantallas móviles», «que lo deje funcional únicamente para las pruebas, pero eso ya se pulirá directamente en la pantalla nativa». El PM entiende que sí se corrige lo que impida usarla, pierda información o actúe sobre otro paciente. El botón de módulos queda como está, solo con su ícono | Todos los módulos |
 | 26-dic-2026 | «Quiero que terminen todo lo que esté pendiente y que se estaqueen las pruebas de GitHub en la noche»: nada nuevo; primero se cierra lo abierto, gastando poco, y las pruebas largas corren de noche. Si se acaba el límite semanal, queda en pausa y luego sigue | Todas las sesiones |
 | 26-dic-2026 | Turnos de jefatura: «se sacan por día. Si el paciente no alcanzó turno, pues ni pedo, que llegue más temprano y saque turno. No vamos a respetar turno ni apartar nada». «No se puede sacar turno de casa» | Administrativo |
 | 26-dic-2026 | Datos para entrar al canal: «quitamos la dirección, nombre, afiliación y CURP», siempre los del paciente: «si va el familiar en relación a ver algo de un paciente, entonces tiene que ser los datos del paciente» | Administrativo |

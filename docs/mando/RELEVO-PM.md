@@ -5,7 +5,7 @@ Lo que solo estaba en la conversación. El estado de cada pedido y los números 
 
 ## Modo terminar lo pendiente (26-dic, 23:50 UTC)
 
-Ángel está cerca de su límite semanal: no se empieza nada nuevo ni se le abren temas de Administrativo. Ya se les dijo a las siete sesiones, cada una con su orden; no repetirlo. El PM solo une, anota y le avisa de lo importante. Orden para cerrar: 115, 304, 310, 311, 309, 299, 303, 302, 305, 306, 98, 1386, 66, 89 y 247. Quedó sin contestar si una queja se registra aunque el paciente no pase con el jefe (recomendado: sí, con folio): se retoma cuando él quiera. Si el límite se acabó y se reinició, pedirle a cada sesión que siga con su orden. Se le preguntó lo del ícono del 309.
+Ángel está cerca de su límite semanal: no se empieza nada nuevo ni se le abren temas de Administrativo. Ya se les dijo a las siete sesiones, cada una con su orden; no repetirlo. El PM solo une, anota y le avisa de lo importante. Orden para cerrar: 115, 304, 310, 311, 309, 299, 303, 302, 305, 306, 98, 1386, 66, 89 y 247. Quedó sin contestar si una queja se registra aunque el paciente no pase con el jefe (recomendado: sí, con folio): se retoma cuando él quiera. Si el límite se acabó y se reinició, pedirle a cada sesión que siga con su orden. **Web en teléfono:** solo funcional, sin pulir; se pule en las apps nativas. Ya lo saben las seis sesiones que trabajan. No preguntarle ni enseñarle detalles visuales de teléfono.
 
 ## Qué sigue
 
@@ -26,7 +26,7 @@ Lo que solo estaba en la conversación. El estado de cada pedido y los números 
 | 303 Acceso, lector de PDF (91) | — | Encima del 299. Rápidas en verde (e32f9ba1) y archivos vistos; Ángel lo probó en iPhone: «Se lee bien»; sin probar en Android de verdad; falta la revisión de Rendimiento |
 | 267 Base, tocar otro módulo responde | — | **Unido** (976ae9b6); lo pasó Rendimiento. Sigue el 309, que trae `develop` |
 | Piso, atajos sobre otro paciente (115) | — | **Urgente**, por abrir; revisa Rendimiento; unir en cuanto cumpla y contarle a Ángel |
-| 309 Base, barra lateral y flotante fija (88) | — | Rápidas en verde (a180eced), archivos vistos. **Antes de unir, preguntarle a Ángel, cuando conteste lo de la agenda:** en el teléfono el botón de módulo queda solo con su ícono, porque el nombre no cabe junto a Día, Semana y Mes (se recomienda que sí): https://claude.ai/artifact/TeKxFWX1nKjF1phecsuWqq. Toca pantallas de Piso y Quirófano; revisa Acceso (109); entra después del 267 |
+| 309 Base, barra lateral y flotante fija (88) | — | Rápidas en verde (a180eced), archivos vistos. En teléfono entra como está, solo con su ícono (Ángel). Trae `develop` con el 267. Toca pantallas de Piso y Quirófano; revisa Acceso (109); entra después del 267 |
 | Piso, acortar la prueba 1386 | — | Por abrir. Tarda de 9 a 15 minutos y alarga a todos los PR con SQL; sin quitar casos; revisa Rendimiento antes del 299 |
 | 311 Material, el Excel del contrato (106) | — | Rápidas en verde (c2b83337) y archivos vistos; lee los 199 renglones; capturas: https://claude.ai/artifact/RVMjpATDrmzNDpjVrRsuAR. No pasa la revisión de Quirófano: con libros raros a veces toma otra columna (precio máximo, hoja «Resumen») sin preguntar; Material corrige y Quirófano comprueba, también las pantallas. Regla del PM: con una columna dudosa se pregunta, no se adivina. Lleva también el 114 (enseñar cómo armó las claves): capturas a Ángel antes de unir. Al entrar, pedirle a Ángel que lo pruebe otra vez |
 | 247 Configuración en vivo | — | Quirófano corrige, Material comprueba |
