@@ -154,11 +154,10 @@ Las preguntas sin prisa de cada módulo están en su relevo, en `docs/estado/mod
 
 ## Números de migración apartados
 
-La última en `develop` es la 1392. El número se da al abrir el PR; lo que no está aquí usa uno provisional.
+La última en `develop` es la 1394. El número se da al abrir el PR; lo que no está aquí usa uno provisional.
 
 | Del | Al | Sesión | Pedido |
 |---|---|---|---|
-| 1394 | 1394 | Quirófano | PR 300, enlace público fijo (87); entra primero |
 | 1395 | 1395 | Acceso | PR 304, menores del 295 (antes 1393); entra después del 300 |
 | 1399 | 1399 | Acceso | PR 310, pedido 110; entra después del 304; revisa Base |
 | 1400 | 1400 | Acceso | Registrar «impreso» en documentos; en teléfono sigue «compartido» |
