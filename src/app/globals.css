@@ -1421,9 +1421,6 @@ html[data-menu-abierto] [data-escena] {
   }
 
   html {
-    /* Con barra de desplazamiento clásica (ratón), su lugar está siempre: lo fijo no brinca entre
-       una pantalla larga y una corta. */
-    scrollbar-gutter: stable;
     overflow-x: clip;
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;

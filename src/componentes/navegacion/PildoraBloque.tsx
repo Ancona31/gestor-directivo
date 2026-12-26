@@ -1,7 +1,14 @@
 "use client";
 
 import { useId, useRef, useState, type KeyboardEvent } from "react";
-import { clases, Icono, Popover, useNavegar, type NombreIcono } from "@/componentes/ui";
+import {
+  clases,
+  Icono,
+  Popover,
+  useMarcoCubierto,
+  useNavegar,
+  type NombreIcono,
+} from "@/componentes/ui";
 import {
   BLOQUES,
   BLOQUES_PRONTO,
@@ -40,6 +47,7 @@ export function PildoraBloque({
   personal?: boolean;
 }) {
   const vista = vistaDeRuta(activo);
+  const cubierta = useMarcoCubierto();
   const [abierto, setAbierto] = useState(false);
   const boton = useRef<HTMLButtonElement>(null);
   const id = useId();
@@ -114,7 +122,7 @@ export function PildoraBloque({
         aria-controls={abierto ? id : undefined}
         aria-label={`Bloque: ${nombreVista(vista)}. Cambiar de bloque`}
         onClick={() => (abierto ? cerrar() : setAbierto(true))}
-        data-marco-fijo=""
+        inert={cubierta}
         style={{ viewTransitionName: "barra-modulos" }}
         className="vidrio vidrio-pestanas boton-resorte texto-sobre-vidrio fixed top-[calc(var(--zona-superior)+0.75rem)] left-[max(1rem,env(safe-area-inset-left))] z-20 inline-flex h-9 w-[3.125rem] items-center justify-center gap-0.5 rounded-full text-texto after:absolute after:-inset-1 after:content-[''] md:hidden"
       >

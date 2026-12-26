@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import { clases, EnlaceTransicion, Icono } from "@/componentes/ui";
+import { clases, EnlaceTransicion, Icono, useMarcoCubierto } from "@/componentes/ui";
 import { BLOQUES, BLOQUES_PRONTO, RUTA_INICIO_JEFE, vistaDeRuta } from "@/lib/navegacion/bloques";
 
 /**
@@ -13,6 +13,8 @@ import { BLOQUES, BLOQUES_PRONTO, RUTA_INICIO_JEFE, vistaDeRuta } from "@/lib/na
  * Hay una sola, en el layout, fija contra la ventana y fuera de lo que se anima al navegar (con
  * nombre propio en la transición): no se mueve ni desaparece al cambiar de pantalla. Mide 3.375rem
  * más la franja del sistema, lo que globals.css le reserva a cada pantalla (`[data-marco]`).
+ * Su ancho sale de la ventana (100vw), no del hueco que deja la barra de desplazamiento del ratón: así
+ * no brinca entre una pantalla larga y una corta.
  *
  * El selector dice en qué bloque está el jefe y lleva al primer destino de cada uno (Piso → Resumen
  * de piso; Quirófano → Mi servicio, desde 0850). Los bloques que aún no existen se ven a su lado,
@@ -20,6 +22,7 @@ import { BLOQUES, BLOQUES_PRONTO, RUTA_INICIO_JEFE, vistaDeRuta } from "@/lib/na
  */
 export function BarraSuperior({ activo, fecha }: { activo: string; fecha: ReactNode }) {
   const vista = vistaDeRuta(activo);
+  const cubierta = useMarcoCubierto();
   const [desplazado, setDesplazado] = useState(false);
 
   useEffect(() => {
@@ -33,9 +36,9 @@ export function BarraSuperior({ activo, fecha }: { activo: string; fecha: ReactN
   return (
     <div
       data-barra-superior=""
-      data-marco-fijo=""
+      inert={cubierta}
       style={{ viewTransitionName: "barra-modulos" }}
-      className="@container fixed top-0 right-0 left-(--reserva-barra-lateral) z-20 hidden pt-[var(--zona-superior)] md:block"
+      className="@container fixed top-0 left-(--reserva-barra-lateral) z-20 w-[calc(100vw-var(--reserva-barra-lateral))] hidden pt-[var(--zona-superior)] md:block"
     >
       <div
         aria-hidden="true"
@@ -44,7 +47,7 @@ export function BarraSuperior({ activo, fecha }: { activo: string; fecha: ReactN
           desplazado ? "opacity-100" : "opacity-0",
         )}
       />
-      <div className="relative grid grid-cols-[1fr_auto_1fr] items-center gap-3 pt-3 pr-3.5 pb-1.5 pl-2.5">
+      <div className="relative grid grid-cols-[1fr_auto_1fr] items-center gap-3 pt-3 pr-4 pb-1.5 pl-2.5">
         <EnlaceTransicion
           href={RUTA_INICIO_JEFE}
           transicion="pestana"

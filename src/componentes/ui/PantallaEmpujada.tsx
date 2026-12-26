@@ -12,6 +12,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { clases } from "./clases";
+import { cubrirMarco } from "./contexto-marco";
 import { Icono } from "./Icono";
 import { elastico, prefiereMenosMovimiento, proyectar, RESORTES } from "./resorte";
 import { ResorteCompositor } from "./resorte-compositor";
@@ -24,11 +25,6 @@ function escenaVisible(): HTMLElement | null {
   const escenas = document.querySelectorAll<HTMLElement>("[data-escena]");
   for (const e of escenas) if (e.getClientRects().length > 0) return e;
   return escenas[0] ?? null;
-}
-
-/** Las barras del layout quedan debajo del detalle: fuera de alcance mientras está abierto. */
-function marcoInerte(si: boolean) {
-  for (const b of document.querySelectorAll("[data-marco-fijo]")) b.toggleAttribute("inert", si);
 }
 
 export interface PropsPantallaEmpujada {
@@ -85,6 +81,8 @@ export function PantallaEmpujada({
     () => false,
   );
   const idTitulo = useId();
+  // Las barras del layout quedan debajo del detalle: fuera de alcance mientras está abierto.
+  const cubre = idTitulo;
   if (abierto && !montada) setMontada(true);
 
   const ancho = () => capa.current?.offsetWidth || window.innerWidth;
@@ -156,12 +154,12 @@ export function PantallaEmpujada({
       origenFoco.current = document.activeElement as HTMLElement | null;
       if (desplazable.current) desplazable.current.scrollTop = 0;
       escena?.setAttribute("inert", "");
-      if (escena) marcoInerte(true);
+      if (escena) cubrirMarco(cubre, true);
       r.ir(1, RESORTES.empuje);
       if (escena) volver.current?.focus({ preventScroll: true });
     } else {
       escena?.removeAttribute("inert");
-      marcoInerte(false);
+      cubrirMarco(cubre, false);
       r.ir(0, {
         ...RESORTES.empuje,
         alReposo: () => {
@@ -180,10 +178,10 @@ export function PantallaEmpujada({
       resorte.current?.detener();
       const escena = escenaVisible();
       escena?.removeAttribute("inert");
-      marcoInerte(false);
+      cubrirMarco(cubre, false);
       if (escena) escena.style.transform = "";
     },
-    [],
+    [cubre],
   );
 
   // Barra: el título aparece y el vidrio se materializa al desplazar.

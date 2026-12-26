@@ -174,6 +174,7 @@ export {
   HuecoDePildora,
   ProveedorMarco,
   useMarco,
+  useMarcoCubierto,
   type ContextoMarco,
 } from "./contexto-marco";
 export { MarcaAutoria, type LugarMarca } from "./MarcaAutoria";

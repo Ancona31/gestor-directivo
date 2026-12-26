@@ -10,6 +10,7 @@ import {
 import { entrarJefe } from "./apoyo/mi-servicio-bloques";
 import { cuadros, ponerMedidor } from "./apoyo/medidor-barras";
 import { quitarSesion } from "./apoyo/sesion";
+import { esperarHidratacion } from "./apoyo/reposo";
 
 // Barra lateral con módulos que se abren y se cierran (Ángel, 26 dic; maqueta «Barra lateral con módulos
 // que se abren y cierran»). Contra el Supabase local, con datos ficticios.
@@ -36,6 +37,7 @@ async function entrar(page: Page, servicioId: string, nombre: string) {
   await page.goto(`/e/${await crearEnlacePersona(servicioId, nombre)}`);
   await expect(page).toHaveURL(/\/hoy$/);
   await expect(lateral(page)).toContainText(nombre);
+  await esperarHidratacion(cabeza(page, "piso"));
 }
 
 test("jefe: todos los módulos en todas las pantallas; los que faltan, con «pronto» y sin toque", async ({
@@ -85,6 +87,7 @@ test("cerrar deja a la vista la pantalla actual; navegar no lo cambia y recargar
   await ponerMedidor(page);
   await entrarJefe(page, j);
   await page.goto("/censo");
+  await esperarHidratacion(cabeza(page, "piso"));
   await expect(cabeza(page, "piso")).toHaveAttribute("aria-expanded", "true");
   await expect(cabeza(page, "quirofano")).toHaveAttribute("aria-expanded", "true");
   await expect(cabeza(page, "piso")).toHaveAttribute("aria-controls", "modulo-piso");
@@ -122,6 +125,7 @@ test("cerrar deja a la vista la pantalla actual; navegar no lo cambia y recargar
   expect(vistos.filter((c) => c.cerrados !== "piso quirofano")).toEqual([]);
 
   // Y se abre con un toque.
+  await esperarHidratacion(cabeza(page, "piso"));
   await cabeza(page, "piso").click();
   await expect(enlace(page, "Resumen de piso")).toBeVisible();
   await expect(enlace(page, "Mi servicio")).toBeHidden();
@@ -157,6 +161,7 @@ test("tira plegada: un módulo cerrado es un ícono que lo abre, más la pantall
   const j = await sembrarJefatura();
   await entrarJefe(page, j);
   await page.goto("/censo");
+  await esperarHidratacion(cabeza(page, "piso"));
   await cabeza(page, "piso").click();
   await cabeza(page, "quirofano").click();
   await page.getByRole("button", { name: "Plegar la barra lateral" }).click();
@@ -192,6 +197,7 @@ test("con el almacenamiento bloqueado o con datos rotos, todo abierto y se puede
   page.on("pageerror", (x) => errores.push(x.message));
   await page.reload();
   await expect(enlace(page, "Mi servicio")).toBeVisible();
+  await esperarHidratacion(cabeza(page, "quirofano"));
   await cabeza(page, "quirofano").click();
   await expect(enlace(page, "Mi servicio")).toBeHidden();
   await enlace(page, "Censo").click();
@@ -207,6 +213,7 @@ test.describe("con el dedo", () => {
     const j = await sembrarJefatura();
     await entrarJefe(page, j);
     await page.goto("/hoy");
+    await esperarHidratacion(cabeza(page, "piso"));
     await cabeza(page, "quirofano").click();
     const chicos = () =>
       lateral(page)
@@ -223,4 +230,24 @@ test.describe("con el dedo", () => {
     await page.waitForTimeout(500);
     expect(await chicos()).toEqual([]);
   });
+});
+
+test("en una ventana baja, la pantalla actual queda a la vista en la barra", async ({ page }) => {
+  const j = await sembrarJefatura();
+  await entrarJefe(page, j);
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.goto("/quirofano");
+  const aLaVista = () =>
+    lateral(page).evaluate((nav) => {
+      const e = nav.querySelector("li [aria-current=page]")!;
+      const caja = nav.querySelector(".overflow-y-auto")!.getBoundingClientRect();
+      const r = e.getBoundingClientRect();
+      return r.top >= caja.top - 0.5 && r.bottom <= caja.bottom + 0.5;
+    });
+  await expect(enlace(page, "Mi servicio")).toHaveAttribute("aria-current", "page");
+  await page.waitForTimeout(800);
+  expect(await aLaVista()).toBe(true);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expect.poll(aLaVista).toBe(true);
 });

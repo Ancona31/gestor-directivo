@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, type ReactNode } from "react";
+import { createContext, useContext, useMemo, useSyncExternalStore, type ReactNode } from "react";
 import { conPildora } from "@/lib/navegacion/barra-modulos";
 
 export interface ContextoMarco {
@@ -30,8 +30,12 @@ const Contexto = createContext<ContextoMarco>({
 /**
  * ¿Quien mira tiene jefatura? Lo da el layout y no se borra al cambiar de pantalla: mientras una
  * carga, su espera ya deja el mismo espacio que la pantalla lista. null: todavía no se sabe.
+ * El valor del contexto nunca cambia (se lee y se sigue): ver `ProveedorDeBarras`.
  */
-export const ContextoJefatura = createContext<boolean | null>(null);
+export const ContextoJefatura = createContext<{
+  esJefe: () => boolean | null;
+  suscribir: (avisar: () => void) => () => void;
+}>({ esJefe: () => null, suscribir: () => () => {} });
 
 /** Lo pone el marco de navegación por bloques; Pantalla lo lee. Fuera de él, valores neutros. */
 export function ProveedorMarco({
@@ -48,18 +52,20 @@ export function ProveedorMarco({
   children: ReactNode;
 }) {
   const conocida = useContext(ContextoJefatura);
-  const jefatura = esJefe ?? conocida;
-  return (
-    <Contexto.Provider
-      value={{
-        conBarraSuperior: jefatura === true,
-        pildoraTelefono: conPildora(pildora, jefatura),
-        volver,
-      }}
-    >
-      {children}
-    </Contexto.Provider>
+  const jefatura = useSyncExternalStore(
+    conocida.suscribir,
+    () => esJefe ?? conocida.esJefe(),
+    () => esJefe,
   );
+  const valor = useMemo(
+    () => ({
+      conBarraSuperior: jefatura === true,
+      pildoraTelefono: conPildora(pildora, jefatura),
+      volver,
+    }),
+    [jefatura, pildora, volver],
+  );
+  return <Contexto.Provider value={valor}>{children}</Contexto.Provider>;
 }
 
 export function useMarco(): ContextoMarco {
@@ -71,4 +77,26 @@ export function HuecoDePildora() {
   return useMarco().pildoraTelefono ? (
     <span aria-hidden="true" data-hueco-pildora="" className="md:hidden" />
   ) : null;
+}
+
+// Detalles a pantalla completa abiertos (PantallaEmpujada): tapan las barras del layout, que
+// mientras tanto no se tocan ni las lee un lector de pantalla, aunque aparezcan después.
+const cubren = new Set<string>();
+const oyentes = new Set<() => void>();
+
+export function cubrirMarco(quien: string, si: boolean) {
+  if (si) cubren.add(quien);
+  else cubren.delete(quien);
+  oyentes.forEach((o) => o());
+}
+
+export function useMarcoCubierto(): boolean {
+  return useSyncExternalStore(
+    (o) => {
+      oyentes.add(o);
+      return () => oyentes.delete(o);
+    },
+    () => cubren.size > 0,
+    () => false,
+  );
 }

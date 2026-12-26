@@ -38,6 +38,22 @@ const lista = (page: Page) =>
     page.locator("[data-escena]:visible .animate-pulse, [aria-busy=true]:visible"),
   ).toHaveCount(0, { timeout: 20_000 });
 
+/** Donde iría la píldora, lo que se toca es «‹ volver» (en la ficha, que va encima de todo, el suyo). */
+async function soloVolver(page: Page, ruta: string) {
+  await expect
+    .poll(
+      () =>
+        page
+          .evaluate(() =>
+            (document.elementFromPoint(41, 30)?.closest("a, button")?.textContent ?? "").trim(),
+          )
+          // La ficha abre en /censo: mientras el navegador va para allá, no hay qué leer.
+          .catch(() => null),
+      { message: ruta, timeout: 15_000 },
+    )
+    .toBe(ruta === "/pendientes" ? "Resumen" : "Censo");
+}
+
 async function redLenta(page: Page, latencia: number) {
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("Network.enable");
@@ -71,7 +87,7 @@ test.describe("teléfono", () => {
     for (const { ruta, volver } of PANTALLAS(e)) {
       await page.goto(ruta);
       await lista(page);
-      if (volver) await expect(page.locator(PILDORA)).toHaveCount(0);
+      if (volver) await soloVolver(page, ruta);
       else await expect(page.locator(PILDORA)).toBeVisible();
       await cuadros(page);
       await bajarYSubir(page);
@@ -199,7 +215,7 @@ test.describe("teléfono de 320 px", () => {
       await page.goto(ruta);
       await lista(page);
       if (volver) {
-        await expect(page.locator(PILDORA)).toHaveCount(0);
+        await soloVolver(page, ruta);
         continue;
       }
       await expect(page.locator(PILDORA)).toBeVisible();

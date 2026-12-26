@@ -428,13 +428,22 @@ export function BarraLateralBloques({
   const lista = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const caja = lista.current;
-    const elegido = caja?.querySelector<HTMLElement>('[aria-current="page"]');
-    if (!caja || !elegido) return;
-    const c = caja.getBoundingClientRect();
-    const e = elegido.getBoundingClientRect();
-    if (e.top < c.top) caja.scrollTop -= c.top - e.top + 8;
-    else if (e.bottom > c.bottom) caja.scrollTop += e.bottom - c.bottom + 8;
-  }, [marcado]);
+    if (!caja) return;
+    const mostrar = () => {
+      const elegido = caja.querySelector<HTMLElement>('[aria-current="page"]');
+      if (!elegido) return;
+      const c = caja.getBoundingClientRect();
+      const e = elegido.getBoundingClientRect();
+      if (e.top < c.top) caja.scrollTop -= c.top - e.top + 8;
+      else if (e.bottom > c.bottom) caja.scrollTop += e.bottom - c.bottom + 8;
+    };
+    mostrar();
+    // Al girar o encoger la ventana, también.
+    const alto = new ResizeObserver(mostrar);
+    alto.observe(caja);
+    return () => alto.disconnect();
+    // La entrega aparece y se va con la hora: mueve lo de abajo.
+  }, [marcado, entregaAbierta]);
 
   // El jefe, todos los módulos; los demás, solo los que tienen algo autorizado para su rol.
   const modulos = (esJefe ? BLOQUES : seccionesDelPersonal(persona.tipo).map((s) => s.bloque)).map(
