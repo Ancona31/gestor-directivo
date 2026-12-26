@@ -1,6 +1,6 @@
 # Relevo del Project Manager · 26-dic-2026, 17:20 UTC
 
-Lo que solo estaba en la conversación. El estado de cada pedido y los números de migración están en `TABLERO.md`; lo decidido, en `DECISIONES.md`. Próximo pedido libre: 2026-12-26-89.
+Lo que solo estaba en la conversación. El estado de cada pedido y los números de migración están en `TABLERO.md`; lo decidido, en `DECISIONES.md`. Próximo pedido libre: 2026-12-26-90.
 
 ## Qué sigue
 
@@ -11,8 +11,8 @@ Lo que solo estaba en la conversación. El estado de cada pedido y los números 
 | PR | Migración | Falta |
 |---|---|---|
 | 281 Piso, completar con un toque | 1384 | Ángel preguntó por él: va antes que el 82 y el 75. Los cuatro casos ya están corregidos, sin subir; Acceso comprueba (65); ver archivos |
-| Acceso, su lista del 60 | 1385 | Por abrir; revisa Base; ver archivos; rápidas |
-| 282 Base, pase en teléfono | — | No pasa (68): no unir aunque esté en verde. Base corrige, Acceso comprueba; volver a ver archivos |
+| 295 Acceso, su lista del 60 | 1385 | Revisa Base; ver archivos; rápidas |
+| 282 Base, pase en teléfono | — | Corregido (df56910b); no unir hasta que Acceso lo compruebe (68); volver a ver archivos |
 | 293 Rendimiento, prueba lenta en GitHub | — | En borrador: tardó más, no menos. Rendimiento busca la causa; no unir |
 | 267 Base, tocar otro módulo responde | — | No pasa (62): no unir aunque esté en verde. Base corrige, Rendimiento comprueba |
 | 247 Configuración en vivo | — | Quirófano corrige, Material comprueba |
