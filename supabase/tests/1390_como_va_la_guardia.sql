@@ -303,6 +303,75 @@ begin
   assert (app.pase_de_visita() ->> 'agregados_servicio')::int = 1, 'el anulado no cuenta';
 end $$;
 
+-- ── 8 ter. Internado: urgencia suspendida, reprogramada y desprogramada ─────────────
+-- Con las funciones de Quirófano y por los tres caminos (0921, «Mi servicio» y la mesa): sin lugar vivo no es de
+-- ningún día, aunque su preparación guarde la fecha que tenía (revisión de Quirófano, 26-dic).
+reset role;
+-- El primer día hábil desde pasado mañana (de mañana en adelante a cualquier hora, sin caer en festivo).
+create or replace function pg_temp.dias_faltan() returns integer
+language sql stable security definer as $$
+  select min(k) from generate_series(2, 12) k
+   where not exists (select from app.festivos_de_unidad(pg_temp.u('a1'), app.dia_de_guardia_de(pg_temp.u('b1'), now()) + k,
+                                                        app.dia_de_guardia_de(pg_temp.u('b1'), now()) + k))
+$$;
+create or replace function pg_temp.ese_dia() returns jsonb
+language sql stable security definer as $$
+  select app.cirugias_de_la_guardia(app.dia_de_guardia_de(pg_temp.u('b1'), now()) + pg_temp.dias_faltan())
+$$;
+create or replace function pg_temp.tyo() returns uuid
+language sql stable security definer as $$
+  select id from public.servicios_hospital where unidad_id = pg_temp.u('a1') and abreviatura = 'TyO' and quitado_en is null
+$$;
+create or replace function pg_temp.lugar_vivo(c uuid) returns public.programaciones_quirofano
+language sql stable security definer as $$
+  select p from public.programaciones_quirofano p where p.cirugia_id = c and p.liberada_en is null
+$$;
+create or replace function pg_temp.fecha_guardada(c uuid) returns date
+language sql stable security definer as $$ select fecha_cirugia from public.cirugia_preparacion where cirugia_id = c $$;
+-- La semana de ese día, en junta: la mesa la reparte.
+insert into public.colegiada_ciclos (unidad_id, servicio_id, junta_id, semana, rango, carga_desde, junta_en, limite_en)
+select j.unidad_id, pg_temp.u('b1'), j.id, w.l, daterange(w.l, w.l + 7), now() - interval '3 hours', now() - interval '1 hour', now() + interval '3 hours'
+  from public.colegiada_juntas j
+ cross join (select app.lunes_de(app.dia_de_guardia_de(pg_temp.u('b1'), now()) + pg_temp.dias_faltan()) as l) w
+ where j.unidad_id = pg_temp.u('a1') and j.quitada_en is null
+on conflict do nothing;
+grant execute on all functions in schema pg_temp to public;
+set local role authenticated;
+select pg_temp.cuenta(pg_temp.u('f1'));
+do $$
+declare
+  v_camino text; n integer := 0; e uuid; c uuid; p public.programaciones_quirofano;
+  -- La de la colegiada y la propia del servicio («Mi servicio» solo mueve lo de la suya).
+  v_mesa uuid := app.fn_guardar_sala(null, '{"nombre": "Sala mesa", "turnos": ["matutino"], "opera_fin_de_semana": true}', null);
+  v_propia uuid := app.fn_guardar_sala(null, jsonb_build_object('nombre', 'Sala propia', 'turnos', jsonb_build_array('matutino'),
+                     'opera_fin_de_semana', true, 'admite', 'lista', 'permitidos', jsonb_build_array(pg_temp.tyo())), null);
+begin
+  foreach v_camino in array array['desprogramar', 'mi_servicio', 'mesa'] loop
+    n := n + 1;
+    e := (app.fn_ingresar_paciente(p_diagnostico_cie10 => 'T14.2', p_clave_idempotencia => gen_random_uuid(),
+      p_nombre_completo => 'Internado Ficticio ' || v_camino, p_via_ingreso => 'urgencias', p_nss => '139000008' || n, p_agregado => '1M2000OR',
+      p_diagnostico_texto => 'Fractura', p_requiere_protocolo => true, p_comorbilidades => '{}',
+      p_sin_alergias_conocidas => true, p_anticoagulante => false, p_cama => '40' || n) ->> 'estancia_id')::uuid;
+    c := app.fn_solicitar_urgencia(jsonb_build_object('estancia_id', e), jsonb_build_object('entrada_en', pg_temp.t('b1', interval '-11 hours'),
+      'diagnostico_cie10', 'T14.2', 'diagnostico_texto', 'Fractura expuesta de tibia', 'procedimiento_cie9', '7936',
+      'procedimiento_texto', 'Osteosíntesis de tibia', 'motivo', 'fractura_expuesta', 'cirujano_id', pg_temp.u('e1')), gen_random_uuid());
+    perform app.fn_suspender(c, 'suspendida', 'falta_personal');
+    perform app.fn_programar_sin_protocolo(e, 'urgencia');
+    perform app.fn_reprogramar(c, case v_camino when 'mi_servicio' then v_propia else v_mesa end,
+                               pg_temp.t('b1', make_interval(days => pg_temp.dias_faltan(), hours => 3)), 60, true);
+    assert (pg_temp.ese_dia() ->> 'por_operar')::int = 1, v_camino || ', con su lugar: ' || pg_temp.ese_dia()::text;
+    p := pg_temp.lugar_vivo(c);
+    case v_camino
+      when 'desprogramar' then perform app.fn_desprogramar(p.id);
+      when 'mi_servicio' then perform app.fn_ms_desprogramar(p.id, p.version);
+      else perform app.fn_mesa_liberar(p.id, p.version);
+    end case;
+    assert (pg_temp.lugar_vivo(c)).id is null and pg_temp.fecha_guardada(c) is not null, v_camino || ': la preparación guarda la fecha';
+    assert (pg_temp.ese_dia() ->> 'total')::int = 0, v_camino || ', sin lugar: ' || pg_temp.ese_dia()::text;
+    assert pg_temp.esta(pg_temp.dice('hoy'), 'Internado Ficticio ' || v_camino) = 'suspendida', v_camino || ': la suspendida se queda en su guardia';
+  end loop;
+end $$;
+
 -- ── 9. Sin sesión, ceros; anon no la ejecuta ───────────────────────────────────
 select pg_temp.cuenta(null);
 do $$

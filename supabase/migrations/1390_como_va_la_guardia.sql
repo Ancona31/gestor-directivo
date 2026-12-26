@@ -72,7 +72,8 @@ begin
        where c.servicio_id = v_servicio and c.estado in ('programada', 'en_cola') and app.cirugia_abierta(c)
          and case when coalesce(p.inicio, u.entrada_en) is not null
                   then coalesce(p.inicio, u.entrada_en) >= v_desde and coalesce(p.inicio, u.entrada_en) < v_hasta
-                  else cp.fecha_cirugia = p_dia end
+                  -- Al desprogramar, la preparación guarda la fecha que tenía: solo vale si sigue programada.
+                  else c.estado = 'programada' and cp.fecha_cirugia = p_dia end
     ), cx as (
       select t.id, t.situacion from del_total t
       union all

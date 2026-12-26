@@ -126,7 +126,7 @@ Una guardia va de 07:00 a 07:00, en la hora de la unidad. Mientras la pasada no 
 - **Cirugías: un solo conjunto. Total = realizadas + por operar.** Una cirugía hecha sin estar programada para ese día dice 1 de 1, no «1 de 0». Cada una cuenta en una sola guardia:
   - realizada: la guardia en que entró a quirófano, salga cuando salga;
   - urgencia sin cerrar: la de su lugar en quirófano y, si no tiene, la de su hora de entrada, como «por operar». Si se suspendió, su entrada ya no cuenta: vuelve a «por operar» en la guardia de su lugar nuevo;
-  - programada, también la externa sin internamiento: la de la hora de su lugar en quirófano; sin lugar, la de su fecha.
+  - programada, también la externa sin internamiento: la de la hora de su lugar en quirófano; sin lugar, la de su fecha. La desprogramada no cuenta en ningún día hasta tener lugar nuevo.
 - **Suspendidas:** aparte, no entran en el total. Cuentan en la guardia en que se registró la suspensión, aunque después se toquen o se reprogramen. Si se operó o quedó programada en esa misma guardia, ya está en el total y no se repite. Las canceladas no cuentan.
 - **Ingresos y egresos:** los que entraron o salieron en la guardia. «Con pendientes» y «sin cama» son de este momento, y la pantalla lo dice («ahora»).
 - **Pase de hoy:** vistos hoy, de los internados ahora; «pendientes nuevos» son los agregados a mano hoy, sin los anulados.
