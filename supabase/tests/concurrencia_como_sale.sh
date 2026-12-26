@@ -10,6 +10,7 @@
 #   d) Quirófano la dice y, a la vez, Piso marca otra a propósito: Piso no se rechaza y vale la suya.
 #   e) Anular el cierre y decir cómo sale a la vez, en los dos órdenes: sin interbloqueo y sin salida de más.
 #   f) Muchas a la vez, y la vecina la suya: una por cirugía y cada quien en su servicio.
+#   g) Egresar o deshacer el egreso (1376) y decir cómo sale a la vez: nadie se traba y no se pierde lo dicho.
 set -euo pipefail
 
 export PGHOST="${PGHOST:-localhost}" PGPORT="${PGPORT:-5432}"
@@ -81,6 +82,8 @@ como() {
 decir() { echo "app.fn_como_sale('$C', '$1')"; }
 piso() { echo "app.fn_salida_operado('$E', '$1', null, '$C')"; }
 anular() { echo "app.fn_anular_cierre('$C', 'Por error')"; }
+egresar() { echo "app.fn_egresar_censo('$E', 'alta', 'propios_medios', null, 'no_aplican')"; }
+regresar() { echo "to_jsonb(app.fn_deshacer_egreso('$E'))"; }
 una() { { como "$1"; echo "select $2;"; } | psql -X -q -At -v VERBOSITY=verbose >"$TMP/$3" 2>&1 || true; }
 # a_la_vez <cuenta> <sql> <cuenta> <sql>: la segunda entra con la primera sin confirmar y tiene que esperarla.
 # Lo que contesta cada una queda en $TMP/1 y $TMP/2.
@@ -160,5 +163,20 @@ una "$VECINA" "$(decir alta)" v
 if grep -q 'Cirugía no encontrada' "$TMP/v"; then bien "y no la ajena"; else falla "vecina: $(cat "$TMP/v")"; fi
 es "una sola de ocho" "$(q -c "select count(*) from public.salidas_operado where cirugia_id = '$C'")" "1"
 es "las ocho contestan lo que quedó" "$(cat "$TMP"/f? | grep -c "\"salida\": \"$(q -c "select salida from public.salidas_operado where cirugia_id = '$C'")\"")" "8"
+
+echo "g) egresar o deshacer el egreso"
+operado
+a_la_vez "$ANA" "$(egresar)" "$BETO" "$(decir alta)"
+es "egresado antes: no se guarda" "$(quedo)" "ninguna"
+if grep -q 'ya egresó' "$TMP/2"; then bien "y se dice"; else falla "contestó $(cat "$TMP/2")"; fi
+a_la_vez "$ANA" "$(regresar)" "$BETO" "$(decir prealta)"
+es "de vuelta en el censo: se guarda" "$(quedo)/$(estado)" "prealta de Beto Ficticio/prealta"
+operado
+a_la_vez "$ANA" "$(decir alta)" "$BETO" "$(egresar)"
+es "dicho antes: queda y egresa" "$(quedo)/$(q -c "select egreso_en is not null from public.estancias where id = '$E'")" "alta de Ana Ficticia/t"
+una "$ANA" "$(decir alta)" 1
+es "repetirlo ya egresado: «listo»" "$(de 1 repetido)" "true"
+una "$BETO" "app.fn_deshacer_egreso('$E', null, (select egreso_capturado_en from public.estancias where id = '$E'))" 2
+es "al regresarlo sigue lo dicho" "$(quedo)/$(estado)" "alta de Ana Ficticia/listo_para_alta"
 
 exit "$fallas"
