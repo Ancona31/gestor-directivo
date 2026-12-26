@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import {
   EstadoVacio,
@@ -27,12 +27,14 @@ import { paredEnZona } from "@/lib/dominio/fechas";
 import { ErrorDeLectura } from "../_piso/HistorialPendientes";
 import { CajaCama, CLASE_TEXTO_CAMA_AJENA, plural } from "../_piso/piezas";
 import { TextoCama } from "@/componentes/censo/TextoCama";
+import { useRegresarEgreso } from "./RegresarEgreso";
 
 /**
  * «Egresos de hoy» del censo (decisión del dueño, 1 dic; app.egresos_de_hoy, 0221): los egresos
- * del día natural, solo lectura. Cama que tenía, paciente, NSS, diagnóstico, tipo de egreso (la
- * defunción en el mismo tono sobrio que las demás), hora REAL del egreso con la marca discreta
- * «registrado después» y quién lo registró. No hay ficha de egresados: las filas no abren nada.
+ * desde el último corte, las 07:00 en la hora del hospital (1368). Cama que tenía, paciente, NSS, diagnóstico, tipo de egreso (la defunción en el
+ * mismo tono sobrio que las demás), hora REAL del egreso con la marca discreta «registrado
+ * después», quién lo registró y «Deshacer» a quien puede regresarlo (1368). No hay ficha de
+ * egresados: las filas no abren nada.
  */
 
 const dx = (e: EgresoDeHoy) => formatoDiagnostico(e.diagnostico);
@@ -67,9 +69,11 @@ const relojDe = (egresos: EgresosDeHoy): Reloj => ({
   zona: egresos.zona,
 });
 
-/** Hora real: «13:40»; si salió un día anterior, «ayer 23:10». */
-const horaDe = (e: EgresoDeHoy, r: Reloj) =>
-  e.salio_antes ? diaYHora(e.egreso_en, r.ahora, r.zona) : horaEgresoReal(e, r.zona);
+/** Hora real: «13:40»; si no salió en la fecha de hoy, «ayer 23:10» (de madrugada, lo de anoche). */
+const horaDe = (e: EgresoDeHoy, r: Reloj) => {
+  const dia = diaYHora(e.egreso_en, r.ahora, r.zona);
+  return dia.startsWith("hoy ") ? horaEgresoReal(e, r.zona) : dia;
+};
 const marcaDe = (e: EgresoDeHoy, r: Reloj) => marcaEgreso(e, r.ahora, "hoy", r.zona);
 
 /**
@@ -128,10 +132,12 @@ function Vacio({ hayBusqueda }: { hayBusqueda: boolean }) {
     <EstadoVacio
       icono="puerta"
       titulo="Sin egresos hoy"
-      descripcion="Los egresos del día (desde las 00:00) aparecen aquí con su hora real."
+      descripcion="Los egresos desde el último corte (07:00) aparecen aquí con su hora real."
     />
   );
 }
+
+const ANTES_DEL_CORTE = "Antes del corte de las 07:00";
 
 /** Teléfono: lista equivalente a la tabla. */
 export function ListaEgresosDeHoy({
@@ -142,9 +148,11 @@ export function ListaEgresosDeHoy({
   busqueda: string;
 }) {
   const router = useRouter();
+  const { boton, hoja, lugar } = useRegresarEgreso(egresos?.zona);
   if (!egresos) return <FallaEgresos alReintentar={() => router.refresh()} />;
   const filas = egresosQueCoinciden(egresos.egresos, busqueda);
-  if (filas.length === 0) return <Vacio hayBusqueda={busqueda.trim() !== ""} />;
+  // Solo al jefe: lo de la guardia anterior, que ya nada más él puede regresar. No se cuenta.
+  const anteriores = egresosQueCoinciden(egresos.antes_del_corte ?? [], busqueda);
   const reloj = relojDe(egresos);
   const deHoy = filas.filter((e) => !e.salio_antes);
   const antes = filas.filter((e) => e.salio_antes);
@@ -167,7 +175,7 @@ export function ListaEgresosDeHoy({
           </span>
         )
       }
-      titulo={<span className="truncate font-semibold">{e.nombre}</span>}
+      titulo={<span className="block font-semibold break-words">{e.nombre}</span>}
       detalle={
         <span data-egreso-de-hoy="" className="flex min-w-0 flex-col gap-0.5">
           <span className="flex min-w-0 flex-wrap items-center gap-x-1.5">
@@ -179,7 +187,10 @@ export function ListaEgresosDeHoy({
           <span className="line-clamp-1">
             {nss(e)} · {dx(e)}
           </span>
-          <span className="line-clamp-1">Registró: {quien(e)}</span>
+          <span className="flex min-w-0 items-center justify-between gap-2">
+            <span className="min-w-0 break-words">Registró: {quien(e)}</span>
+            {boton(e, "h-8 after:absolute after:-inset-1.5 after:content-['']")}
+          </span>
         </span>
       }
       chevron={false}
@@ -187,7 +198,13 @@ export function ListaEgresosDeHoy({
   );
   // Aparte: los que se registraron hoy con hora real de un día anterior (auditoría, hallazgo 7).
   return (
-    <div className="flex flex-col gap-6" data-egresos-total={filas.length}>
+    <div
+      ref={lugar}
+      tabIndex={-1}
+      className="flex flex-col gap-6 outline-none"
+      data-egresos-total={filas.length}
+    >
+      {filas.length ? null : <Vacio hayBusqueda={busqueda.trim() !== ""} />}
       {deHoy.length ? (
         <Lista titulo={`Egresos de hoy · ${deHoy.length}`}>{deHoy.map(fila)}</Lista>
       ) : null}
@@ -196,11 +213,18 @@ export function ListaEgresosDeHoy({
           {antes.map(fila)}
         </Lista>
       ) : null}
+      {anteriores.length ? (
+        <Lista titulo={`${ANTES_DEL_CORTE} · ${anteriores.length}`}>{anteriores.map(fila)}</Lista>
+      ) : null}
+      {hoja}
     </div>
   );
 }
 
-const columnasDe = (reloj: Reloj): ColumnaDatos<EgresoDeHoy>[] => [
+const columnasDe = (
+  reloj: Reloj,
+  boton: ((e: EgresoDeHoy, className?: string) => ReactNode) | null,
+): ColumnaDatos<EgresoDeHoy>[] => [
   {
     clave: "cama",
     titulo: "Cama",
@@ -249,6 +273,33 @@ const columnasDe = (reloj: Reloj): ColumnaDatos<EgresoDeHoy>[] => [
     valor: (e) => e.nombre,
     celda: (e) => <span className="truncate font-semibold">{e.nombre}</span>,
   },
+  // La hora y «Deshacer», junto al nombre: así quedan a la vista sin desplazar la tabla.
+  {
+    clave: "hora",
+    titulo: "Hora",
+    ancho: 150,
+    numerica: true,
+    valor: (e) => e.egreso_en,
+    texto: (e) => `${horaDe(e, reloj)}${marcaDe(e, reloj) ? ` (${marcaDe(e, reloj)})` : ""}`,
+    celda: (e) => (
+      <span className="flex min-w-0 flex-col leading-tight">
+        <span className="font-semibold tabular-nums">{horaDe(e, reloj)}</span>
+        <MarcaEgreso e={e} reloj={reloj} className="text-leyenda" />
+      </span>
+    ),
+  },
+  // Solo si hay alguno que regresar.
+  ...(boton
+    ? [
+        {
+          clave: "deshacer",
+          titulo: "Deshacer",
+          ancho: 104,
+          celda: (e: EgresoDeHoy) => boton(e, "h-7"),
+          texto: () => "",
+        },
+      ]
+    : []),
   {
     clave: "nss",
     titulo: "NSS",
@@ -281,20 +332,6 @@ const columnasDe = (reloj: Reloj): ColumnaDatos<EgresoDeHoy>[] => [
     ),
   },
   {
-    clave: "hora",
-    titulo: "Hora",
-    ancho: 150,
-    numerica: true,
-    valor: (e) => e.egreso_en,
-    texto: (e) => `${horaDe(e, reloj)}${marcaDe(e, reloj) ? ` (${marcaDe(e, reloj)})` : ""}`,
-    celda: (e) => (
-      <span className="flex min-w-0 flex-col leading-tight">
-        <span className="font-semibold tabular-nums">{horaDe(e, reloj)}</span>
-        <MarcaEgreso e={e} reloj={reloj} className="text-leyenda" />
-      </span>
-    ),
-  },
-  {
     clave: "registro",
     titulo: "Registró",
     ancho: 170,
@@ -314,6 +351,18 @@ const textoFilaDe = (zona: string | null | undefined) => (e: EgresoDeHoy) =>
     paredEnZona(new Date(e.egreso_en), zona).slice(0, 16).replace("T", " "),
   ].join("\t");
 
+function ConTitulo({ titulo, children }: { titulo: string | null; children: ReactNode }) {
+  if (!titulo) return children;
+  return (
+    <section>
+      <h3 className="px-4 pb-1.5 text-pie font-semibold tracking-[0.02em] text-texto-secundario uppercase">
+        {titulo}
+      </h3>
+      {children}
+    </section>
+  );
+}
+
 /** Escritorio: tabla densa de solo lectura (la cama fija al inicio, como el censo). */
 export function TablaEgresosDeHoy({
   egresos,
@@ -327,35 +376,65 @@ export function TablaEgresosDeHoy({
   alCopiar: (mensaje: string) => void;
 }) {
   const router = useRouter();
+  const { boton, hoja, lugar } = useRegresarEgreso(egresos?.zona);
   const [seleccion, setSeleccion] = useState<Set<string>>(() => new Set());
   const filas = useMemo(
     () => (egresos ? egresosQueCoinciden(egresos.egresos, busqueda) : []),
     [egresos, busqueda],
   );
+  // Solo al jefe: lo de la guardia anterior, que ya nada más él puede regresar. No se cuenta.
+  const anteriores = egresosQueCoinciden(egresos?.antes_del_corte ?? [], busqueda);
   const generado = egresos?.generado_en;
   const zona = egresos?.zona;
-  const columnas = useMemo(
-    () => columnasDe({ ahora: generado ? new Date(generado) : new Date(0), zona }),
-    [generado, zona],
+  const columnas = columnasDe(
+    { ahora: generado ? new Date(generado) : new Date(0), zona },
+    filas.some((e) => e.deshacer) ? boton : null,
   );
   const textoFila = useMemo(() => textoFilaDe(zona), [zona]);
   if (!egresos) return <FallaEgresos alReintentar={() => router.refresh()} />;
   return (
-    <TablaDatos
-      titulo={`Egresos de hoy (datos de prueba) · ${plural(filas.length, "egreso", "egresos")}`}
-      columnas={columnas}
-      filas={filas}
-      claveFila={(e) => e.estancia_id}
-      densidad={densidad}
-      seleccion={seleccion}
-      alCambiarSeleccion={setSeleccion}
-      textoFila={textoFila}
-      encabezadoCopia={ENCABEZADO}
-      alCopiar={alCopiar}
-      etiquetaFila={(e) => `${e.nombre}, ${textoTipoEgreso(e)} ${horaDe(e, relojDe(egresos))}`}
-      ordenInicial={{ clave: "hora", direccion: "asc" }}
-      altoMaximo="calc(100dvh - 6.75rem)"
-      vacio={<Vacio hayBusqueda={busqueda.trim() !== ""} />}
-    />
+    <div ref={lugar} tabIndex={-1} className="flex flex-col gap-6 outline-none">
+      {/* Con las dos, cada una lleva su título a la vista: una es de esta guardia y la otra, de la anterior. */}
+      <ConTitulo titulo={anteriores.length ? `Egresos de hoy · ${filas.length}` : null}>
+        <TablaDatos
+          titulo={`Egresos de hoy (datos de prueba) · ${plural(filas.length, "egreso", "egresos")}`}
+          columnas={columnas}
+          filas={filas}
+          claveFila={(e) => e.estancia_id}
+          densidad={densidad}
+          seleccion={seleccion}
+          alCambiarSeleccion={setSeleccion}
+          textoFila={textoFila}
+          encabezadoCopia={ENCABEZADO}
+          alCopiar={alCopiar}
+          etiquetaFila={(e) => `${e.nombre}, ${textoTipoEgreso(e)} ${horaDe(e, relojDe(egresos))}`}
+          ordenInicial={{ clave: "hora", direccion: "asc" }}
+          altoMaximo="calc(100dvh - 6.75rem)"
+          vacio={<Vacio hayBusqueda={busqueda.trim() !== ""} />}
+        />
+      </ConTitulo>
+      {anteriores.length ? (
+        <ConTitulo titulo={`${ANTES_DEL_CORTE} · ${anteriores.length}`}>
+          <TablaDatos
+            titulo={`${ANTES_DEL_CORTE} (datos de prueba) · ${plural(anteriores.length, "egreso", "egresos")}`}
+            columnas={columnasDe(relojDe(egresos), boton)}
+            filas={anteriores}
+            claveFila={(e) => e.estancia_id}
+            densidad={densidad}
+            seleccion={seleccion}
+            alCambiarSeleccion={setSeleccion}
+            textoFila={textoFila}
+            encabezadoCopia={ENCABEZADO}
+            alCopiar={alCopiar}
+            etiquetaFila={(e) =>
+              `${e.nombre}, ${textoTipoEgreso(e)} ${horaDe(e, relojDe(egresos))}`
+            }
+            ordenInicial={{ clave: "hora", direccion: "asc" }}
+            altoMaximo="50dvh"
+          />
+        </ConTitulo>
+      ) : null}
+      {hoja}
+    </div>
   );
 }

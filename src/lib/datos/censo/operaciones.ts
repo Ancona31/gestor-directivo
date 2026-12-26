@@ -36,6 +36,7 @@ import {
   type ProtocoloPropuesto,
   type RenglonTipo,
 } from "@/lib/dominio/censo/protocolo-inicio";
+import { conUnReintento } from "@/lib/datos/errores";
 import { ErrorCenso, errorCenso } from "./errores";
 
 type FuncionesApp = Database["app"]["Functions"];
@@ -61,7 +62,7 @@ async function llamar<N extends keyof FuncionesApp>(
     data: unknown;
     error: { code?: string; message: string; hint?: string; details?: string } | null;
   }>;
-  const { data, error } = await rpc.call(cliente.schema("app"), nombre, args);
+  const { data, error } = await conUnReintento(() => rpc.call(cliente.schema("app"), nombre, args));
   if (error) throw errorCenso(error);
   return data as FuncionesApp[N]["Returns"];
 }
@@ -1225,12 +1226,15 @@ export async function marcarSalidaOperado(
 }
 
 // ── Cama ───────────────────────────────────────────────────────────────────────
-/** cama null o "" = en espera. Ocupada: lanza cama_ocupada, salvo `intercambiar`. */
+/**
+ * cama null o "" = en espera. Ocupada: lanza cama_ocupada, salvo `intercambiar`. `deOtroServicio`: si la pantalla lo veía
+ * en una cama de otro servicio; si ya no es así, la base no la cambia y dice dónde está (1368).
+ */
 export async function cambiarCama(
   cliente: ClienteSupabase,
   estanciaId: string,
   cama: string | null,
-  opciones: { intercambiar?: boolean; version?: number } = {},
+  opciones: { intercambiar?: boolean; version?: number; deOtroServicio?: boolean } = {},
 ): Promise<{ cama: string | null; intercambiadaCon: string | null; camaDeLaOtra: string | null }> {
   const r = (await llamar(
     cliente,
@@ -1240,6 +1244,7 @@ export async function cambiarCama(
       p_cama: cama ?? "",
       p_intercambiar: opciones.intercambiar,
       p_version: opciones.version,
+      p_de_otro_servicio: opciones.deOtroServicio,
     }),
   )) as unknown as {
     cama: string | null;
@@ -1250,7 +1255,7 @@ export async function cambiarCama(
 }
 
 // ── Egreso ─────────────────────────────────────────────────────────────────────
-/** Alta, defunción, traslado o alta voluntaria. Repetir con el mismo tipo no hace nada. */
+/** Alta, defunción, traslado o alta voluntaria. Repetir la misma persona lo mismo no hace nada (1368). */
 export interface DatosEgreso {
   tipo: TipoEgreso;
   /** Obligatorio salvo defunción (no aplica). Sugerido: `ambulanciaSugerida(cie10)`. */
@@ -1273,12 +1278,18 @@ export interface DatosEgreso {
    * rechaza si es futura o anterior al ingreso y sella aparte la hora de captura (0215).
    */
   egresoEn?: string;
+  /** Se va sin operarse (0421): cierra el protocolo con ese motivo en el mismo guardado (1368). */
+  sinCirugia?: "manejo_conservador" | "alta_voluntaria" | "traslado";
+  /** La misma al repetir el envío: si otra persona ya lo regresó, no lo vuelve a sacar (1368). */
+  clave?: string;
 }
 
 /**
  * Egreso (alta, defunción, traslado, alta voluntaria) con medio y decisión sobre los pendientes;
  * nunca bloquea. Con ambulancia que aún no está: NO egresa, queda "alta demorada · Sin
- * ambulancia" (y el pendiente "Solicitar ambulancia" si no se ha pedido). Repetir no hace nada.
+ * ambulancia" (y el pendiente "Solicitar ambulancia" si no se ha pedido). Repetir lo mismo no hace
+ * nada; si ya lo egresó otra persona, o ya se guardó y alguien lo
+ * regresó, lanza y dice quién, cuándo y qué quedó (1368).
  */
 export async function egresar(
   cliente: ClienteSupabase,
@@ -1290,6 +1301,8 @@ export async function egresar(
   estado: EstadoEstancia;
   pendientesCerrados: number;
   egresoEn: string | null;
+  /** Cuál egreso es (su captura, tal como la contesta la base): va en «Deshacer». */
+  egreso: string | null;
   registradoDespues: boolean;
 }> {
   // Pasa a otro servicio (0556): su propia función (servicio que lo recibe y su cama, sin medio).
@@ -1307,6 +1320,7 @@ export async function egresar(
             decision: x.decision,
           })),
           p_egreso_en: d.egresoEn,
+          p_clave: d.clave,
         }),
       )
     : await llamar(
@@ -1324,6 +1338,8 @@ export async function egresar(
           })),
           p_destino: d.destino,
           p_egreso_en: d.egresoEn,
+          p_sin_cirugia: d.sinCirugia,
+          p_clave: d.clave,
         }),
       )) as unknown as {
     egresado: boolean;
@@ -1331,6 +1347,7 @@ export async function egresar(
     estado: EstadoEstancia;
     pendientes_cerrados: number;
     egreso_en?: string | null;
+    egreso_capturado_en?: string | null;
     registrado_despues?: boolean | null;
   };
   return {
@@ -1339,6 +1356,7 @@ export async function egresar(
     estado: r.estado,
     pendientesCerrados: r.pendientes_cerrados,
     egresoEn: r.egreso_en ?? null,
+    egreso: r.egreso_capturado_en ?? null,
     registradoDespues: r.registrado_despues === true,
   };
 }
@@ -1401,16 +1419,25 @@ export async function marcarPreparacion(
   });
 }
 
-/** Cualquiera hasta el siguiente corte de las 07:00; después solo el jefe y con motivo. */
+/**
+ * Deshace ese egreso (`egreso`: cuándo se registró; 1368), cualquiera hasta el siguiente corte de las 07:00; después solo
+ * el jefe y con motivo. El que registró otra persona, solo con `deOtraPersona` (se enseñó quién y cuándo, y se confirmó).
+ * Si ya se deshizo o hay otro, no cambia nada y lo dice.
+ */
 export async function deshacerEgreso(
   cliente: ClienteSupabase,
   estanciaId: string,
-  motivo?: string,
+  d: { egreso: string; motivo?: string; deOtraPersona?: boolean },
 ): Promise<Estancia> {
   return llamar(
     cliente,
     "fn_deshacer_egreso",
-    sinVacios({ p_estancia: estanciaId, p_motivo: motivo }),
+    sinVacios({
+      p_estancia: estanciaId,
+      p_motivo: d.motivo,
+      p_egreso: d.egreso,
+      p_de_otra_persona: d.deOtraPersona === true,
+    }),
   );
 }
 
@@ -1900,6 +1927,8 @@ export interface ResultadoCambioServicio {
   camaAjena: boolean;
   /** "Pasa" a una cama del otro servicio: la cama de Ortopedia que quedó libre. */
   camaLiberada: string | null;
+  /** Al deshacer: la cama a la que volvía y ya es de otro paciente; queda en espera (1368). */
+  camaPerdida: string | null;
 }
 
 const aCambio = (r: unknown): ResultadoCambioServicio => {
@@ -1909,8 +1938,10 @@ const aCambio = (r: unknown): ResultadoCambioServicio => {
     cama: string | null;
     cama_ajena: boolean;
     cama_liberada?: string | null;
+    cama_ocupada?: string | null;
   };
   return {
+    camaPerdida: x.cama_ocupada ?? null,
     cambioId: x.cambio_id,
     estado: x.estado,
     cama: x.cama,
