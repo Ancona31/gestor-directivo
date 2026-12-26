@@ -11,8 +11,8 @@ Lo que solo estaba en la conversación. El estado de cada pedido está en `TABLE
 | PR | Migración | Falta |
 |---|---|---|
 | 263 Piso, junta el 240, 241, 242 y 248 | 1312 a 1315 | Solo pruebas (08bd8e15). Ya revisado; archivos vistos. Si falla `imagenes-del-operado.spec.ts:141`, Piso repite esa parte una vez |
-| 249 Base, ajuste corto | 1317 | Solo pruebas (8c416468). Ya revisado. Ver sus archivos. Nada del detalle en GitHub |
-| 238 Material | 1318 | Solo pruebas (4466d0a0). Ya revisado; ver sus archivos. Tres casos raros van en su siguiente PR |
+| 249 Base, ajuste corto | 1317 | Nada: en verde (8c416468), revisado, archivos vistos. Se une tras el 263 si sigue `clean`. Nada del detalle en GitHub |
+| 238 Material | 1318 | Nada: en verde (4466d0a0), revisado, archivos vistos. Se une tras el 249 si sigue `clean`; avisar a Material para que abra su PR de la fase 1 |
 | 251 Acceso, fase 1 | 1320 a 1333 | Ya revisado; archivos vistos. En rojo por tipos generados (`bd.ts`): Acceso sube el arreglo en un commit y repite sus pruebas |
 | 244 Quirófano, enlace del día | 1334 | Velocidad ya cumple (0.7 s). Falta un ajuste de privacidad que Rendimiento comprueba. Pruebas. Si se tarda, que no detenga al 262: se le da otro número |
 | 262 Acceso, cierre de la fase 1 | 1335 a 1337 | Ya revisado (5ca72a55); ver sus archivos. Al unirse el 251, avisar a Acceso para que traiga `develop` y corra sus pruebas. Quitar la escritura directa: rama aparte, sin PR; pedirla días después de publicarse |
