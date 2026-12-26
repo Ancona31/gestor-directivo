@@ -130,18 +130,6 @@ test("operado: dos renglones de imagen, la lesión fuera del protocolo; «No apl
   await expect(bloque.getByRole("button", { name: "Ver foto: Control, después" })).toBeVisible({
     timeout: 15_000,
   });
-  if (process.env.CAPTURAS_IMAGENES) {
-    await bloque.scrollIntoViewIfNeeded();
-    await page.waitForTimeout(800);
-    await page.screenshot({ path: `${process.env.CAPTURAS_IMAGENES}/celular.png` });
-    const jefe = await entrar(browser, j, j.medicos[0], true);
-    psql(`update public.pendientes set estado = 'cancelado', cerrado_en = now(), cierre_decision = 'no_aplica'
-           where estancia_id = '${estanciaId}' and tipo = 'rx_torax'`);
-    const g = await ficha(jefe, estanciaId, nombre);
-    await g.getByRole("region", { name: "Resultado de la cirugía" }).scrollIntoViewIfNeeded();
-    await jefe.waitForTimeout(800);
-    await jefe.screenshot({ path: `${process.env.CAPTURAS_IMAGENES}/medico.png` });
-  }
   await page.context().close();
 });
 
