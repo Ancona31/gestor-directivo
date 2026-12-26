@@ -21,22 +21,21 @@ const probar = (nombre, espera, lineas, extra = {}) => {
   writeFileSync(T, lineas.join("\n"));
   const s = spawnSync("node", [new URL("limite-sesion.mjs", import.meta.url).pathname], {
     input: JSON.stringify({ session_id: "s1", transcript_path: T, cwd: R, ...extra }),
-    env: { PATH: process.env.PATH, TMPDIR: R, CLAUDE_PROJECT_DIR: R, CLAUDE_CODE_REMOTE_SESSION_ID: "cse_ABC" },
+    env: { PATH: process.env.PATH, TMPDIR: R, CLAUDE_PROJECT_DIR: R },
   }).status;
   if (s !== espera) fallas++;
   console.log(s === espera ? "bien " : "FALLA", nombre, s);
 };
-probar("PM con espacio", 0, [uso(249999)]);
-probar("PM en su límite", 2, [uso(250000)]);
-probar("PM resumido", 2, [uso(360000), resumen, uso(130000)]);
-probar("PM, segunda vuelta del mismo turno", 0, [uso(260000)], { stop_hook_active: true });
-relevo("Sesión: session_OTRA");
-probar("PM con el relevo del anterior", 2, [uso(260000)]);
-relevo("Sesión: session_ABC");
-probar("PM con su relevo", 0, [resumen, uso(130000)]);
-probar("PM resumido después del relevo", 2, [
-  resumen.replace(/"timestamp":"[^"]+"/, `"timestamp":"${new Date(Date.now() + 60000).toISOString()}"`),
-]);
+const PASADO = new Date(Date.now() - 60000).toISOString();
+const FUTURO = new Date(Date.now() + 60000).toISOString();
+const usoEn = (n, t) => uso(n).replace("{", `{"timestamp":"${t}",`);
+probar("PM con espacio", 0, [usoEn(299999, PASADO)]);
+probar("PM en su límite", 2, [usoEn(300000, PASADO)]);
+probar("PM, segunda vuelta del mismo turno", 0, [usoEn(310000, PASADO)], { stop_hook_active: true });
+relevo("x");
+probar("PM que ya guardó", 0, [usoEn(310000, PASADO), usoEn(320000, FUTURO)]);
+probar("PM que guardó antes de este límite", 2, [usoEn(310000, FUTURO)]);
+probar("PM resumido sigue trabajando", 0, [usoEn(360000, FUTURO), resumen, usoEn(165000, FUTURO)]);
 git("symbolic-ref", "HEAD", "refs/heads/modulo");
 probar("módulo con espacio", 0, [uso(399999)]);
 probar("módulo en su límite", 2, [uso(400000)]);
