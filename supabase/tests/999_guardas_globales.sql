@@ -1933,6 +1933,13 @@ begin
     ('app.oficial_habil_junto(uuid,date,integer)', '{}'),
     ('app.oficial_paquete(uuid,date)', '{}'),
     ('app.oficial_momento(uuid)', '{}'),
+    -- Enlace público de la programación del día (1317).
+    ('app.oficial_liberados_juntos(uuid, date)', '{}'),
+    ('app.oficial_enlace_json(uuid, date[])', '{}'),
+    ('app.oficial_enlace_de(date)', '{authenticated}'),
+    ('app.fn_oficial_enlace(text, date, uuid, bytea, integer)', '{authenticated}'),
+    ('app.oficial_fila_publica(jsonb, jsonb, date)', '{}'),
+    ('app.programacion_del_dia(bytea, text)', '{service_role}'),
     ('app.mesa_anestesiologo_de(uuid,date,uuid,turno_quirurgico,uuid,timestamp with time zone)', '{}'),
     ('app.oficial_filas(uuid,date)', '{}'),
     ('app.oficial_lugar(jsonb,date)', '{}'),
