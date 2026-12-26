@@ -2,24 +2,24 @@
 
 Solo escribe el PM. Lo terminado se queda hasta cerrar la fase; luego se borra de aquí y vive en el estado del módulo.
 
-**Fase actual:** 1, proteger los guardados que pierden información. El montaje quedó completo. · **Actualizado:** 25-dic-2026
+**Fase actual:** 1, proteger los guardados que pierden información. El montaje quedó completo. · **Actualizado:** 26-dic-2026 · Lo que sigue, paso a paso: `RELEVO-PM.md`
 
 ## Sesiones
 
 | Sesión | Qué cuida | Situación | Siguiente paso | Id |
 |---|---|---|---|---|
-| Base | Separación entre hospitales, avisos en vivo, protección de guardados, cuenta del dueño | Nueva | Construir las piezas comunes de la fase 1 | `session_01SFKuRUemeSW1rkjuQ37WxE` |
-| Piso | Pacientes, pendientes, guardias, pase de visita, infecciones y egresados | Existe, nueva | Esperar pedido | `session_01SFKuRTpUWrqjzvWLP2onoG` (anterior, archivada: `session_01SFKuRXH9DBpd3CVnVuTb31`) |
-| Quirófano | Programación, mesa, colegiada, moderador | Nueva | Esperar pedido | `session_01SFKuRWs5cd9RVzFAgmdX45` (anterior, archivada: `session_01SFKuRV82jVAox9jgV5VHiQ`) |
-| Material | Pedidos, proveedores, contratos y hoja de consumo | Nueva | Esperar pedido | `session_01SFKuRW25L3oviYkABm6fqp` (anterior, archivada: `session_01SFKuRUgfVKUJ9E6H4w4WyE`) |
-| Acceso | Entradas, códigos, permisos, configuración de personas | Nueva | Ajuste de permisos entre jefes | `session_01SFKuRTtaKXYrWyQCigdLBY` (anterior, archivada: `session_01SFKuRTot3azC5UUBE1FMtK`) |
+| Base | Separación entre hospitales, avisos en vivo, protección de guardados, cuenta del dueño | Pasó su límite | Poner al día los PR 233 y 234; luego, relevo | `session_01SFKuRUemeSW1rkjuQ37WxE` |
+| Piso | Pacientes, pendientes, guardias, pase de visita, infecciones y egresados | Pasó su límite | Corregir los PR 240, 241 y 242; luego, relevo | `session_01SFKuRTpUWrqjzvWLP2onoG` (anterior, archivada: `session_01SFKuRXH9DBpd3CVnVuTb31`) |
+| Quirófano | Programación, mesa, colegiada, moderador | Pasó su límite | Franja, enlace del día y comprobar el PR 241; luego, relevo | `session_01SFKuRWs5cd9RVzFAgmdX45` (anterior, archivada: `session_01SFKuRV82jVAox9jgV5VHiQ`) |
+| Material | Pedidos, proveedores, contratos y hoja de consumo | Vigente | PR 238 | `session_01SFKuRW25L3oviYkABm6fqp` (anterior, archivada: `session_01SFKuRUgfVKUJ9E6H4w4WyE`) |
+| Acceso | Entradas, códigos, permisos, configuración de personas | Pasó su límite | Esperar aviso del PM para poner al día los PR 231 y 232; luego, relevo | `session_01SFKuRTtaKXYrWyQCigdLBY` (anterior, archivada: `session_01SFKuRTot3azC5UUBE1FMtK`) |
 | Administrativo | Calendario del servicio, vacaciones, conflictos y contacto con pacientes, incapacidades, reportes | Falta crear | Fase 11 | — |
 | Indicadores | Tablero con gráficas del manual metodológico | En espera | Fase 14 | `session_01SFKuRYBiZcGUvjX99YFA5v` |
 | Telegram | Telegram, correo y centro de avisos | En espera | Fase 15 | `session_01SFKuRTt6JRRoKQJhGKnaqz` |
 | Configuración inicial | Guía para arrancar un servicio | En espera hasta que la app esté completa | Fase 16 | `session_01SFKuRVpbGN38z97m3zVaho` |
 | Estética | Que web y apps sigan las mismas reglas de diseño | Falta crear | Reunir las reglas actuales | — |
 | Apps nativas | iPhone y Android con Expo | Falta crear, al terminar la app | Nada | — |
-| Rendimiento | Mide cada fase: velocidad al usarla y con 50, 100 y 300 personas | Nueva | Esperar la primera entrega de la fase 1 para medirla | `session_01SFKuRXx8FkDXqgZiQSLRDy` (anterior, abierta otra vez por pedido de Ángel el 25-dic, sin pedidos: `session_01SFKuRVoDQqTGgsLZfjVSi9`) |
+| Rendimiento | Mide cada fase: velocidad al usarla y con 50, 100 y 300 personas | Vigente | PR 235 y comprobar lo corregido de los PR 240 y 242 | `session_01SFKuRXx8FkDXqgZiQSLRDy` (anterior, abierta otra vez por pedido de Ángel el 25-dic, sin pedidos: `session_01SFKuRVoDQqTGgsLZfjVSi9`) |
 | Revisor independiente | Busca fallas e intenta cruzar de hospital; uno nuevo por fase | Falta crear | Cierre de la fase 1 | — |
 | Producción y piloto | Ambiente real, respaldos, entrada de hospitales | Falta crear | Fase 17 | — |
 
@@ -51,7 +51,7 @@ Las que hoy existen se cambian por una nueva cuando entregan su relevo (pasos en
 | 2026-12-26-6 · Construir la franja para liberar la programación | Quirófano | 25-dic-2026 | Mandado; va después del 2026-12-26-5 | Quirófano |
 | 2026-12-26-4 · «Sin contrato» solo en gestión, y no pedir material a un operado (dos PR) | Material | 25-dic-2026 | PR 236 («sin contrato») revisado y unido. PR 238 (operado) en pruebas; falta su revisión | Material |
 | Control para que las sesiones no se llenen (PR 239). Al unirlo, cada sesión lo recibe con su siguiente pedido | Rendimiento anterior, por encargo directo de Ángel | 26-dic-2026 | Terminado y unido | — |
-| Relevo de Base (589 mil), Acceso (465 mil) y Piso (ya se resumió; al terminar el PR C): pasaron su límite de 400 mil | PM | 26-dic-2026 | Proponérselo a Ángel, una a la vez, cuando terminen lo que traen | Base y Acceso |
+| Relevo de Base, Acceso, Piso y Quirófano: pasaron su límite de 400 mil o ya se resumieron | PM | 26-dic-2026 | Proponérselo a Ángel, una a la vez, cuando terminen lo que traen | Base y Acceso |
 | 2026-12-26-5 · (PR 237) En celular, el botón «Autorizar» de la mesa cuenta uno de más; su prueba detiene los PR 231 a 235 | Quirófano | 25-dic-2026 | Terminado y unido. Avisado a todos para poner al día sus PR | — |
 | Archivar las cinco sesiones anteriores, con el sí de Ángel | PM | 25-dic-2026 | Terminado: las cinco archivadas. No borrar la rama `qx-maqueta-ingreso`: tiene la maqueta y la propuesta del ingreso tras la cirugía, que no están en `develop` | — |
 | Pruebas automáticas más cortas para cambios de puro texto (PR 220). Ángel se lo encargó directo a Rendimiento | Rendimiento | 24-dic-2026 | Terminado y unido. Un PR que solo cambia `.md` corre solo la revisión rápida | — |
@@ -98,4 +98,5 @@ La última en `develop` es la 1306.
 | 1312 | 1316 | Piso | Fase 1, construcción |
 | 1317 | 1320 | Quirófano | Fase 1, construcción |
 | 1321 | 1323 | Material | Fase 1, construcción |
-| 1324 | 1326 | Acceso | Fase 1, construcción |
+
+Del 1324 en adelante está libre. Los PR 231 y 232 todavía dicen 1324 y 1325: cambian a 1310 y 1311 al ponerse al día.
