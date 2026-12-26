@@ -4,8 +4,10 @@ import { useTransition } from "react";
 import { FilaLista } from "@/componentes/ui";
 import { RUTA_DESBLOQUEAR } from "@/lib/acceso/rutas-acceso";
 import { bloquearAhora } from "@/lib/servidor/acceso-personal";
-import { salirJefe } from "@/lib/servidor/jefatura";
+import { salirDeLaCuenta } from "@/app/(personal)/_acceso/salir-de-la-cuenta";
+import { salirConCuidado } from "@/lib/navegacion/antes-de-salir";
 import { guardarAccion } from "@/lib/navegacion/acciones";
+import { dejarPestana } from "@/lib/navegacion/pestana";
 
 /**
  * "Cerrar sesión" del teléfono. El jefe sale de su cuenta. En un dispositivo del personal se
@@ -23,19 +25,20 @@ export function CerrarSesion({ esJefe }: { esJefe: boolean }) {
       deshabilitada={saliendo}
       chevron={false}
       onClick={() =>
-        guardarAccion(
-          iniciar,
-          {
-            nombre: "Cerrar sesión",
-            accion: esJefe ? salirJefe : bloquearAhora,
-            args: () => [],
-            repetible: true,
-            sinValor: true,
-          },
-          () => {
-            // Navegación completa: descarta lo que el navegador guardaba de las pantallas.
-            if (!esJefe) window.location.replace(RUTA_DESBLOQUEAR);
-          },
+        salirConCuidado(() =>
+          guardarAccion(
+            iniciar,
+            {
+              nombre: "Cerrar sesión",
+              accion: esJefe ? salirDeLaCuenta : bloquearAhora,
+              args: () => [],
+              repetible: true,
+              sinValor: true,
+            },
+            () => {
+              if (!esJefe) dejarPestana(RUTA_DESBLOQUEAR);
+            },
+          ),
         )
       }
     />

@@ -1,9 +1,11 @@
 "use client";
 
+import { unstable_rethrow } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Aviso, Boton, GrupoOpciones, type OpcionGrupo } from "@/componentes/ui";
 import { declararPersonal } from "./acciones";
 import { guardarAccion } from "@/lib/navegacion/acciones";
+import { vaciarPestana } from "@/lib/navegacion/pestana";
 
 /**
  * Un toque sobre el nombre lo guarda y avanza. Con teclado (flechas) se elige y se
@@ -20,13 +22,27 @@ export function EligeNombre({
   const [error, setError] = useState<string | null>(null);
   const [guardando, iniciar] = useTransition();
 
+  /** Si quedó otro nombre (el servidor contesta con una redirección), lo del anterior se borra. */
+  async function declarar(personalId: string) {
+    try {
+      return await declararPersonal(personalId);
+    } catch (e) {
+      try {
+        unstable_rethrow(e);
+      } catch {
+        if (personalId !== actual) vaciarPestana();
+      }
+      throw e;
+    }
+  }
+
   function guardar(personalId: string) {
     setError(null);
     guardarAccion(
       iniciar,
       {
         nombre: "Elegir tu nombre",
-        accion: declararPersonal,
+        accion: declarar,
         args: () => [personalId],
         repetible: false,
       },

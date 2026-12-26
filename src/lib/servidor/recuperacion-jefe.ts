@@ -1,6 +1,6 @@
 "use server";
 
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { ipDeCabeceras } from "@/lib/acceso/canje";
 import {
@@ -13,6 +13,7 @@ import {
 } from "@/lib/acceso/primer-arranque";
 import { pasoPendiente } from "@/lib/datos/acceso";
 import { clienteServidor } from "@/lib/datos/servidor";
+import { COOKIE_PERSONA } from "@/lib/navegacion/pestana";
 import { claveDeIntento, registrarIntento } from "@/lib/servidor/privilegiado/acceso";
 import {
   recuperacionDisponible,
@@ -76,5 +77,7 @@ export async function recuperarAccesoJefe(
   const cliente = await clienteServidor();
   const { error } = await cliente.auth.signInWithPassword({ email: correo, password: contrasena });
   if (error) redirect("/entrar");
+  // Entró otra persona: quién, lo anota la pantalla que sigue (proxy).
+  (await cookies()).delete(COOKIE_PERSONA);
   redirect((await pasoPendiente(cliente)) ?? "/jefatura");
 }

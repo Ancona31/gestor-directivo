@@ -146,7 +146,6 @@ export {
   guardarBorrador,
   leerBorradores,
   quitarBorrador,
-  type Almacen,
   type Borrador,
 } from "./borradores";
 export {
