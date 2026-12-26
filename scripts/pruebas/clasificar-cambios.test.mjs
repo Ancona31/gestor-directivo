@@ -42,14 +42,15 @@ describe("clasificar un PR", () => {
 });
 
 it.each([
-  ["schedule", "", true],
-  ["push", "", true],
-  ["workflow_dispatch", "", true],
-  ["pull_request", "", false],
-  ["pull_request", "bug", false],
-  ["pull_request", "pruebas-completas", true],
-])("%s con la etiqueta «%s»: completa = %s", (GITHUB_EVENT_NAME, ETIQUETA, completa) => {
-  expect(esCompleta({ GITHUB_EVENT_NAME, ETIQUETA })).toBe(completa);
+  ["schedule", "develop", "", true],
+  ["workflow_dispatch", "develop", "", true],
+  ["push", "main", "", true],
+  ["push", "develop", "", false],
+  ["pull_request", "9/merge", "", false],
+  ["pull_request", "9/merge", "bug", false],
+  ["pull_request", "9/merge", "pruebas-completas", true],
+])("%s en %s con la etiqueta «%s»: completa = %s", (evento, rama, ETIQUETA, completa) => {
+  expect(esCompleta({ GITHUB_EVENT_NAME: evento, GITHUB_REF_NAME: rama, ETIQUETA })).toBe(completa);
 });
 
 describe("en un PR de verdad", () => {
@@ -64,11 +65,18 @@ describe("en un PR de verdad", () => {
     writeFileSync(join(raiz, a), texto);
   };
   const guardar = () => (git("add", "-A"), git("commit", "-q", "--no-gpg-sign", "-m", "x"));
-  const correr = (evento = "pull_request", etiqueta = "") => {
+  const correr = (evento = "pull_request", etiqueta = "", antes = "") => {
     const salida = join(raiz, ".git/salida");
     const { status } = spawnSync("node", [GUION], {
       cwd: raiz,
-      env: { ...process.env, GITHUB_EVENT_NAME: evento, ETIQUETA: etiqueta, GITHUB_OUTPUT: salida },
+      env: {
+        ...process.env,
+        GITHUB_EVENT_NAME: evento,
+        GITHUB_REF_NAME: "develop",
+        ETIQUETA: etiqueta,
+        ANTES: antes,
+        GITHUB_OUTPUT: salida,
+      },
     });
     expect(status).toBe(0);
     return readFileSync(salida, "utf8");
@@ -98,13 +106,23 @@ describe("en un PR de verdad", () => {
     rmSync(join(raiz, ".git/salida"));
     expect(correr()).toBe("solo_texto=false\ncompleta=false\nsql=false\n");
   });
-  it("un push o la etiqueta corren todo aunque solo cambie texto", () => {
+  it("de noche o con la etiqueta corre todo aunque solo cambie texto", () => {
     escribir("docs/c.md");
     guardar();
     const todo = "solo_texto=false\ncompleta=true\nsql=true\n";
-    expect(correr("push")).toBe(todo);
+    expect(correr("schedule")).toBe(todo);
     rmSync(join(raiz, ".git/salida"));
     expect(correr("pull_request", "pruebas-completas")).toBe(todo);
+  });
+  it("al unir a develop, lo mismo que en su PR; si el push trae más de un commit, también la base", () => {
+    const antes = String(git("rev-parse", "HEAD")).trim();
+    escribir("src/c.ts");
+    guardar();
+    expect(correr("push", "", antes)).toBe("solo_texto=false\ncompleta=false\nsql=false\n");
+    rmSync(join(raiz, ".git/salida"));
+    escribir("src/d.ts");
+    guardar();
+    expect(correr("push", "", antes)).toBe("solo_texto=false\ncompleta=false\nsql=true\n");
   });
   it("sin poder comparar (no hay HEAD^1) corre también la base", () => {
     expect(correr()).toBe("solo_texto=false\ncompleta=false\nsql=true\n");

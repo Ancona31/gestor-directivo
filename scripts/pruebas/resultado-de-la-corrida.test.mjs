@@ -150,11 +150,11 @@ describe("corrida completa en verde", () => {
     ruta.startsWith("actions/workflows")
       ? {
           workflow_runs: [
-            { id: 4, event: "push", head_sha: "a" },
-            { id: 3, event: "pull_request", head_sha: "a" },
-            { id: 2, event: "push", head_sha: "a" },
             { id: 1, event: "workflow_dispatch", head_sha: "a" },
-          ],
+            { id: 2, event: "push", head_sha: "a" },
+            { id: 3, event: "pull_request", head_sha: "a" },
+            { id: 4, event: "schedule", head_sha: "a" },
+          ].filter((c) => ruta.includes(`event=${c.event}&`)),
         }
       : { jobs: ruta.includes("/2/") ? enVerde.slice(1) : enVerde };
   it("la anterior de la rama: ni la de ahora, ni la de un PR, ni una a medias", async () => {

@@ -4,7 +4,7 @@
 //   completa:   la de cada noche, una a mano, un push a main o un PR con la etiqueta «pruebas-completas» recién puesta
 //               → todo: además e2e, «supabase» y «base-de-datos-horas»
 // Un .md que lee la app o una prueba cuenta como código (RE_MD_LEIDO).
-// Si no se puede saber qué cambió un PR, corre también «base-de-datos».
+// Si no se puede saber qué cambió, corre también «base-de-datos».
 import { appendFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -31,14 +31,18 @@ export function clasificar(archivos, { completa = false } = {}) {
   };
 }
 
-/** Todo lo que no es un PR corre completo; un PR, solo cuando se le pone la etiqueta. */
-export function esCompleta({ GITHUB_EVENT_NAME, ETIQUETA }) {
-  return GITHUB_EVENT_NAME !== "pull_request" || ETIQUETA === ETIQUETA_COMPLETA;
+/** Un PR, solo cuando se le pone la etiqueta; un push, solo a main; de noche y a mano, siempre. */
+export function esCompleta({ GITHUB_EVENT_NAME, GITHUB_REF_NAME, ETIQUETA }) {
+  if (GITHUB_EVENT_NAME === "pull_request") return ETIQUETA === ETIQUETA_COMPLETA;
+  return GITHUB_EVENT_NAME !== "push" || GITHUB_REF_NAME === "main";
 }
 
-/** Archivos del PR. En su corrida, HEAD es la unión con la rama destino y HEAD^1 la rama destino.
- *  Sin renombres: cada uno cuenta por su nombre viejo y por el nuevo. */
-export function archivosDelPR(cwd) {
+/** Archivos que cambian. En la corrida de un PR, HEAD es la unión con la rama destino y HEAD^1 la rama
+ *  destino; al unirlo, HEAD^1 es lo que había. Un push de varios commits (`antes` es otro) no se puede
+ *  saber aquí. Sin renombres: cada uno cuenta por su nombre viejo y por el nuevo. */
+export function archivosQueCambian(antes, cwd) {
+  if (antes && git(["rev-parse", "HEAD^1"], cwd).trim() !== antes)
+    throw new Error("El push trae más de un commit.");
   return git(["diff", "--name-only", "--no-renames", "-z", "HEAD^1", "HEAD"], cwd)
     .split("\0")
     .filter(Boolean);
@@ -46,9 +50,9 @@ export function archivosDelPR(cwd) {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   let archivos = [];
-  if (process.env.GITHUB_EVENT_NAME === "pull_request") {
+  if (["pull_request", "push"].includes(process.env.GITHUB_EVENT_NAME)) {
     try {
-      archivos = archivosDelPR();
+      archivos = archivosQueCambian(process.env.ANTES);
     } catch (error) {
       console.log(
         `::warning::No se pudo saber qué cambió; corre también la base. ${error.message}`,

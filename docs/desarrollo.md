@@ -182,12 +182,13 @@ Variables `PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD` (por defecto `localhost:543
 
 `.github/workflows/ci.yml`:
 
-- **En cada PR**, lo rápido: `cambios`, `guardas`, `verificar` y, si toca `supabase/`, `worker/`, un guion
-  `.sh` o el propio CI, `base-de-datos`. Si solo cambia `.md`, nada más `guardas` (los `.md` que lee la
-  app o una prueba cuentan como código).
+- **En cada PR**, y otra vez al unirlo a `develop` (dos PR en verde pueden romperse juntos), lo rápido:
+  `cambios`, `guardas`, `verificar` y, si toca `supabase/`, `worker/`, un guion `.sh` o el propio CI,
+  `base-de-datos`. Si solo cambia `.md`, nada más `guardas` (los `.md` que lee la app o una prueba cuentan
+  como código). Las corridas de `develop` no se cancelan entre sí.
 - **Cada noche**, a la 01:30 de Mérida, la corrida completa sobre `develop`: además `e2e`, `supabase` y
-  `base-de-datos-horas`. Toma todo lo unido en el día, va una a la vez y unir otro PR no la cancela. Unir a
-  `develop` no arranca ninguna prueba; un push a `main`, sí la completa.
+  `base-de-datos-horas`. Toma todo lo unido en el día, va una a la vez y unir otro PR no la cancela. Un
+  push a `main` también corre la completa.
 - **Completa a mano:** en un PR, ponle la etiqueta `pruebas-completas` (para repetirla, quítala y vuelve a
   ponerla; un commit nuevo la cancela). En una rama, Actions → CI → «Run workflow».
 - **En rojo**, el trabajo `resultado` dice qué PR entraron desde la última completa en verde. No detiene los

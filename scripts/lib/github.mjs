@@ -37,12 +37,15 @@ export function fueCompleta(trabajos) {
   });
 }
 
-/** Corridas de ci.yml en verde, de la más nueva a la más vieja, sin las de los PR. */
+/** Corridas de ci.yml en verde, de la más nueva a la más vieja, sin las de los PR. Se piden por evento:
+ *  juntas, los push de un día dejarían fuera la de la noche. */
 export async function corridasEnVerde(api, filtro) {
-  const { workflow_runs } = await api(
-    `actions/workflows/ci.yml/runs?status=success&per_page=30&${filtro}`,
+  const porEvento = await Promise.all(
+    ["schedule", "workflow_dispatch", "push"].map((evento) =>
+      api(`actions/workflows/ci.yml/runs?event=${evento}&status=success&per_page=30&${filtro}`),
+    ),
   );
-  return workflow_runs.filter((c) => c.event !== "pull_request");
+  return porEvento.flatMap((r) => r.workflow_runs).sort((a, b) => b.id - a.id);
 }
 
 export async function trabajosDe(api, corrida, intento) {
