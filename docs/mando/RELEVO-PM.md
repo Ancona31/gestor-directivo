@@ -12,7 +12,7 @@ Lo que solo estaba en la conversación. El estado de cada pedido y los números 
 |---|---|---|
 | 283 Piso, camas y egresos | 1368 | Pasa (Material, 61); Piso sube el número; archivos vistos; rápidas |
 | 289 Acceso, fase 2 | 1372 a 1375 | Pasa (Base, 79); archivos vistos; rápidas. Después de los dos de arriba |
-| 292 Quirófano, salida repetida tras el cierre | 1381 | Rápidas en verde (86901553); archivos vistos; revisa Material |
+| 292 Quirófano, salida repetida tras el cierre | 1381 | Pasa (Material); Quirófano corrige una media, sin otra revisión; archivos vistos; rápidas. Dos respuestas de salida, con Piso guardando desde una pantalla vieja: lo cierra Piso en alta y salidas (61) |
 | 287 Material, catálogo | 1382 | Revisa Quirófano (69); archivos vistos |
 | 281 Piso, completar con un toque | Por dar | Piso termina las correcciones; Acceso comprueba (65); ver archivos |
 | 282 Base, pase en teléfono | — | Todo en verde; falta la revisión de Acceso (68); archivos vistos |
