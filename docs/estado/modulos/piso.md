@@ -80,6 +80,7 @@ Buscado en todo `src/` y en las funciones vigentes de una base local con las 405
 
 ## RELEVO 26-dic-2026
 - **EN QUÉ VA (26-dic, 16:35 UTC). Orden (PM, 17:45 UTC): 283, 281, pedido 82 (`piso/guardados-cama`) y la revisión del 282; luego los pedidos 75, 72 y 60.** Vale esto sobre lo de abajo, también en los números: camas y egresos **1368** (PM, 17:54 UTC; la 1366 y la 1367 entran antes), completar **sin número** hasta que Acceso lo apruebe (provisional 1430), pedido 82 provisional 1431. En el 283 entra solo lo ya corregido y el título que separa los egresos de hoy; lo demás de Material va en el PR del 82. Relevo más nuevo: `piso/relevo` (sin PR; carpeta principal); se pasa al siguiente PR.**
+  - **Zona del hospital (Base, 288 unido, 26-dic, 17:55 UTC):** ya se puede usar `useZona()` de `@/componentes/ui` en Piso, y se le pasa a los ayudantes de `fechas.ts`. En lo nuevo se usa desde ahora; lo que ya existía se convierte aparte. En pruebas y muestras se envuelve con `ZonaDeLaUnidad`.
   - **Regla nueva de Ángel (26-dic, 15:50 UTC, por el PM):** para unir basta `cambios`, `guardas`, `verificar` y, si toca SQL, `base-de-datos` en verde, más la revisión. e2e, `supabase` y `base-de-datos-horas` corren de noche sobre `develop`: no esperarlas ni repetirlas. Las de navegador de lo que se tocó se corren aquí antes de subir. Avisar al PM en cuanto estén las rápidas.
   - **Unido:** 263 (guardia, entrega, imágenes y «Con foto»; 1312 a 1315). Cerrados 240, 241, 242 y 248.
   - **PR 269 unido** (alergias, crónicas y anticoagulante; 1345).
