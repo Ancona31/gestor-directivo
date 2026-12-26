@@ -47,7 +47,6 @@ export function useLiberar(alCambiar: () => void) {
 
   async function liberar(dias: string[]): Promise<boolean> {
     if (!(await correr(() => liberarOficialAccion({ dias })))) return false;
-    avisar("Liberada");
     abrirPapel({
       titulo: dias.length > 1 ? "Jornada acumulada" : diaLargo(dias[0]),
       dias,
@@ -64,7 +63,6 @@ export function useLiberar(alCambiar: () => void) {
         return false;
     }
     const v = dias[0].versiones[0].version + 1;
-    avisar(dias.length > 1 ? "Versiones nuevas liberadas" : `Versión ${v} liberada`);
     abrirPapel({
       titulo: dias.length > 1 ? "Versiones nuevas" : `${diaLargo(dias[0].fecha)} · Versión ${v}`,
       dias: dias.map((d) => d.fecha),

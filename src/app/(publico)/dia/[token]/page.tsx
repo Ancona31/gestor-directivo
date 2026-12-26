@@ -17,7 +17,7 @@ export const metadata: Metadata = {
 };
 
 /**
- * Enlace público de la programación oficial del día (1317; maqueta aprobada por Ángel el 25-dic, «Con
+ * Enlace público de la programación oficial del día (1316; maqueta aprobada por Ángel el 25-dic, «Con
  * nombre completo»; docs/especificacion/quirofano-colegiada-mesa.md §11): sin cuenta ni clave, solo
  * lectura, hecha para el celular. Enseña la última versión liberada. Apagado, caducado o inventado se
  * ven igual y no enseñan nada. Sin caché, sin Referer y fuera de buscadores (lo pone el proxy).

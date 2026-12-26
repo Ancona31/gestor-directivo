@@ -1,5 +1,5 @@
 /**
- * El enlace público de la programación oficial del día (1317; maqueta aprobada por Ángel el 25-dic,
+ * El enlace público de la programación oficial del día (1316; maqueta aprobada por Ángel el 25-dic,
  * «Con nombre completo»): lo que ve quien lo abre y cómo va para el moderador. No es el enlace semanal
  * de la colegiada. Sin Next ni React.
  *

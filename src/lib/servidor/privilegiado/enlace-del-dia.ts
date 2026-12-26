@@ -18,7 +18,7 @@ import { hashDeToken } from "./enlace-colegiada";
 import { comoBytea, esFaltaDePimienta, pimientas } from "./pimienta";
 
 /**
- * Enlace público de la programación oficial del día (1317). Mismo trato que el de la colegiada
+ * Enlace público de la programación oficial del día (1316). Mismo trato que el de la colegiada
  * (enlace-colegiada.ts), con su propio prefijo: el token es HMAC-SHA256(pimienta del servidor,
  * «argus:enlace-del-dia:<id>»), la base guarda SOLO su sha256 y un token de uno nunca abre el otro.
  *

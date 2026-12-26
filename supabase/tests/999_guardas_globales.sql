@@ -1933,7 +1933,7 @@ begin
     ('app.oficial_habil_junto(uuid,date,integer)', '{}'),
     ('app.oficial_paquete(uuid,date)', '{}'),
     ('app.oficial_momento(uuid)', '{}'),
-    -- Enlace público de la programación del día (1317).
+    -- Enlace público de la programación del día (1316).
     ('app.oficial_liberados_juntos(uuid, date)', '{}'),
     ('app.oficial_enlace_json(uuid, date[])', '{}'),
     ('app.oficial_enlace_de(date)', '{authenticated}'),

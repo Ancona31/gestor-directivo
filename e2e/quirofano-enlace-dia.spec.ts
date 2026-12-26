@@ -6,7 +6,7 @@ import { conRelojDeLaOficial, ponerHora } from "./apoyo/reloj-oficial";
 import { haySupabase, ipDePrueba, motivoSinSupabase, psql } from "./apoyo/supabase";
 
 /**
- * El enlace público de la programación oficial del día (1317; maqueta aprobada por Ángel el 25-dic, «Con
+ * El enlace público de la programación oficial del día (1316; maqueta aprobada por Ángel el 25-dic, «Con
  * nombre completo»):
  *  1. Quien lo abre, en un celular y sin sesión, ve lo de la maqueta. NSS, agregado, diagnóstico y códigos
  *     no llegan: se revisa todo lo que manda el servidor, no solo lo que se pinta.
@@ -125,6 +125,8 @@ test("celular: se libera, se comparte y quien lo abre ve solo lo de la maqueta",
   await expect(hoja).toContainText("Programación liberada");
   await expect(page.locator("[data-compartir-dia]")).toBeVisible();
   await revisar(page, "390-1-compartir");
+  const alto = (await page.locator("dialog[open] [data-elevado]").boundingBox())!.height;
+  expect(alto, "la hoja mide lo que su contenido").toBeLessThan(620);
   await page.locator("[data-compartir-dia]").click();
   await expect(hoja).toContainText("Enlace copiado");
   const url = await copiado(page);

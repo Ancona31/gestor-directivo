@@ -219,7 +219,7 @@ function HojaLiberar({
       titulo={f.tituloHoja}
       descripcion={espera ? f.titulo : undefined}
       estiloTitulo="grande"
-      detentes={["completa"]}
+      justa
       acciones={
         espera ? (
           <Boton

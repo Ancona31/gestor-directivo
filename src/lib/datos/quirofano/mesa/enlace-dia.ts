@@ -1,5 +1,5 @@
 /**
- * Lo que la SESIÓN del moderador le pide a la base sobre el enlace público de la oficial del día (1317).
+ * Lo que la SESIÓN del moderador le pide a la base sobre el enlace público de la oficial del día (1316).
  * Lo usa privilegiado/enlace-del-dia.ts: la base comprueba que modera y toma la unidad de su sesión.
  */
 import type { ClienteSupabase } from "@/lib/datos/cookies";

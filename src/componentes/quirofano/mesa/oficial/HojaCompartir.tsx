@@ -103,7 +103,7 @@ export function HojaCompartir({ pedido, hoy }: { pedido: PedidoCompartir; hoy: s
         titulo={dias.length > 1 ? `Compartir ${laDe(dias, hoy)}` : "Compartir la del día"}
         descripcion={dias.length > 1 ? undefined : cuandoFranja(dias)}
         estiloTitulo="grande"
-        detentes={["completa"]}
+        justa
         acciones={
           url ? (
             <Boton
