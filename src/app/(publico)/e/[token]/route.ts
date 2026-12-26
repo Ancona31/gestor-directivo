@@ -1,4 +1,4 @@
-import { NextResponse, type NextRequest } from "next/server";
+import { after, NextResponse, type NextRequest } from "next/server";
 import {
   ambitoConNombre,
   CABECERAS_SIN_RASTRO,
@@ -15,14 +15,15 @@ import { leer, SIN_LEER, SIN_SABER } from "@/lib/acceso/sin-comprobar";
 import { clienteConCookies, type CookieAEscribir } from "@/lib/datos/cookies";
 import { sesionAnterior } from "@/lib/datos/acceso";
 import { sesionVigente } from "@/lib/datos/sesion";
+import { descartarCanje } from "@/lib/servidor/descartar-canje";
 import { huellaEquipo } from "@/lib/servidor/equipo";
 import {
   canjearEnlace,
+  cerrarSesionAnterior,
   claveDeIntento,
   descartarUsuarioAnonimo,
   enlaceApagado,
   registrarIntento,
-  revocarSesion,
 } from "@/lib/servidor/privilegiado/acceso";
 import {
   apuntarLimiteDeAnonimos,
@@ -109,7 +110,11 @@ export async function GET(request: NextRequest, contexto: RouteContext<"/e/[toke
     } catch (error) {
       // Pudo quedar hecho aunque no llegara la respuesta: lo dice la propia sesión nueva.
       const hecha = await leer(sesionVigente(cliente));
-      if (hecha === SIN_LEER) return conCookies(redirigir(RUTA_SIN_SABER), refrescoAnterior);
+      if (hecha === SIN_LEER) {
+        // Nadie se queda con las cookies de la sesión nueva: si quedó abierta, se cierra.
+        after(() => descartarCanje(cliente, usuarioId));
+        return conCookies(redirigir(RUTA_SIN_SABER), refrescoAnterior);
+      }
       if (hecha?.id !== usuarioId) throw error;
       sesion = hecha;
     }
@@ -154,10 +159,7 @@ export async function GET(request: NextRequest, contexto: RouteContext<"/e/[toke
       }
     }
     // El enlace ya se usó: si no se pudo cerrar la sesión anterior, entra igual (sus cookies ya no quedan aquí).
-    if (idAnterior) {
-      const cerrarla = () => revocarSesion(idAnterior, usuarioId);
-      await leer(cerrarla().catch(cerrarla));
-    }
+    if (idAnterior) await cerrarSesionAnterior(idAnterior, usuarioId);
 
     // Transición (0808): el teléfono de un enlace personal cuya persona aún no tiene PIN de 6 pasa
     // por «Los enlaces se van a apagar…» y «Crea tu PIN» (/bienvenida).

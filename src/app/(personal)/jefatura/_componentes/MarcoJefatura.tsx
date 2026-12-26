@@ -1,7 +1,7 @@
 import { Suspense, type ReactNode } from "react";
 import { Esqueleto, Pantalla } from "@/componentes/ui";
 import { MarcoBloques } from "@/componentes/navegacion/MarcoBloques";
-import { fechaLarga } from "../../_piso/formato";
+import { fechaDelEncabezado } from "@/lib/acceso/cuando";
 import { leerMiFotoDeJefe, leerServicio } from "../datos";
 import { ContadorEngrane, cuentasConfiguracion } from "./Contadores";
 
@@ -22,7 +22,7 @@ async function MarcoListo({
       activo={activo}
       persona={{ nombre: jefe.nombre, rol: ROL_JEFE, esJefe: true, miAcceso: false, foto }}
       servicio={servicio}
-      fecha={fechaLarga(new Date().toISOString())}
+      fecha={fechaDelEncabezado(new Date(), jefe.zonaHoraria)}
       contador={<ContadorEngrane />}
       cuentas={cuentasConfiguracion()}
       rutaMiAcceso="/jefatura"
