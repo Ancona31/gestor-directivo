@@ -4,6 +4,7 @@ La más nueva arriba. Solo escribe el PM. Si una cambia, no se borra: se marca �
 
 | Fecha | Decisión | A qué afecta |
 |---|---|---|
+| 26-dic-2026 | «el hospital debe nacer con su propia hora desde un principio y ya no se puede cambiar. A menos que lo hagan mal desde un principio, pero pues por eso se debe poner un aviso importante para seleccionar el adecuado uso horario»: se corrige solo mientras no tenga pacientes ni cirugías | Base y Configuración inicial |
 | 26-dic-2026 | «Sí, está bien, ponlo en las pantallas de quirófano también»: las alergias se ven en las cirugías del día y en el detalle, con maqueta antes | Quirófano |
 | 26-dic-2026 | «Sí, está bien»: si una guardia entrega tarde, entre las 05:00 y las 07:00, quien debía recibirla ve la atrasada y la suya, y puede tocar «Recibido» en la atrasada sin que le estorbe para entregar la propia | Piso |
 | 26-dic-2026 | «debe mostrar todo, a final de cuentas es una cirugía. No es como que esté limitado a un paciente. Te tiene que mostrar todo lo que se hizo pues en la guardia»: la entrega de guardia enseña todas las cirugías, también dos de un mismo paciente. El PM entiende que incluye al operado que no se interna y la cirugía que se cerró después de las 07:00 | Piso |

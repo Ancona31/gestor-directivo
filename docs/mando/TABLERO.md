@@ -81,7 +81,7 @@ Cada módulo tiene una sola sesión hasta terminar la aplicación: al llenarse g
 | 2026-12-26-55 · Prueba inestable de la tarjeta de choque en guardias (`choque-dejar-y-conservar.spec.ts:333`), que llegó con el 262 | Acceso | 26-dic-2026 | Causa hallada: la tarjeta se repetía, también para quien usa teclado. Terminado, corregido por Base, revisado por Acceso y unido (PR 278) | — |
 | 2026-12-26-43 · Que las piezas de guardado reconozcan a todos los tipos de cuenta que guardan, empezando por el moderador de la colegiada. Necesario antes de encender Quirófano | Base | 26-dic-2026 | Terminado, revisado y unido (PR 268, que incluye el 265). El nombre de quien modera en el aviso y la bitácora, revisado por Quirófano (54) y unido (PR 274) | — |
 | 2026-12-26-31 · «Dejar…» en la tarjeta de choque quita lo que no se guardó | Base | 26-dic-2026 | Terminado, revisado por Material (45) y unido (PR 258). Cada módulo lo conecta en sus tarjetas y lo prueba | — |
-| 2026-12-26-17 · Plan de la fase 2 (candados entre hospitales y hora propia), sin construir | Base | 26-dic-2026 | Entregado, PR 250: 11 PR (Base 3, Piso 3, Acceso 2, Quirófano 2, Material 1). Se une con las dos respuestas de Ángel | Ángel |
+| 2026-12-26-17 · Plan de la fase 2 (candados entre hospitales y hora propia), sin construir | Base | 26-dic-2026 | Entregado, PR 250: 11 PR (Base 3, Piso 3, Acceso 2, Quirófano 2, Material 1). La zona horaria ya la contestó Ángel; falta el pie de los PDF y se une | Ángel |
 | 2026-12-26-27 · Los dos primeros PR de la fase 2, a la vez que la fase 1. Provisionales 1480 a 1499. Antes, partir `base-de-datos-horas` en tres máquinas | Base | 26-dic-2026 | Construidos: PR 259 (zona) y 260 (candados). Los revisa Rendimiento (2026-12-26-46). El 267 (`bd:todo`) pasa. El 260 regresa a Base: su prueba debe cubrir más, y una parte sale a un PR chico que entra antes. El 259 pasa como cimiento; se parte en dos: la base, revisada por Rendimiento (56) y unida (PR 275), y la app, revisada por Rendimiento (67) y unida (PR 259); tres ajustes van en el siguiente PR de Base, antes de que una pantalla use `useZona`. «Hoy» del calendario va en un PR chico de Base, después del 276. Ningún hospital con otra hora entra hasta que guardar, las pantallas, los PDF y las funciones de la base usen la suya. El 260 al final | Base |
 | 2026-12-26-30 · Fase 2: al salir o cambiar de persona, la pestaña no conserva nada de la cuenta anterior. Acceso cede la salida del jefe | Base | 26-dic-2026 | Terminado, revisado por Acceso y unido (PR 261). Un caso menor va con el 66. Regla: se borra al entrar otra persona o al salir a propósito, y nunca se pierde sin decirlo | Base |
 | 2026-12-26-28 · Comprobar el PR 249 de Base, solo por mensaje | Rendimiento | 26-dic-2026 | Terminado: pasa, con detalles menores que corrige Base | — |
@@ -109,7 +109,7 @@ Salió de los relevos. El detalle está en `docs/estado/modulos/`.
 | En iPhone, si se desliza justo mientras carga, la barra de arriba se ve transparente un instante. Menor | Estética, o Piso si se atiende antes |
 | El Censo dice «Sin laboratorios» si solo hay estudios no básicos | Piso |
 | Si algún día se permite cambiar el hospital anfitrión de una colegiada, guardar quién lo era en cada momento, para que el historial no cambie de nombre | Quirófano, con Base |
-| Desde la app solo se puede dar de alta el primer hospital (fase 6) | Base, con Acceso |
+| Desde la app solo se puede dar de alta el primer hospital (fase 6). Esa pantalla lleva el aviso importante para elegir bien la hora del hospital, con maqueta | Base, con Acceso |
 
 ## Esperando a Ángel
 
@@ -117,8 +117,7 @@ Las preguntas sin prisa de cada módulo están en su relevo, en `docs/estado/mod
 
 | Qué | De quién | Desde |
 |---|---|---|
-| Fase 2: si la zona horaria de un hospital se bloquea cuando ya tiene pacientes o cirugías. Se recomienda que sí. Preguntado | Base | 26-dic-2026 |
-| Fase 2: si se quita «hora de Mérida» del pie de los PDF. Se recomienda que sí. Falta preguntarle | Base | 26-dic-2026 |
+| Fase 2: si se quita «hora de Mérida» del pie de los PDF. Se recomienda que sí. Preguntado | Base | 26-dic-2026 |
 | Si los pendientes de Acceso que Ángel dejó en pausa el 11-dic se corrigen en la fase 5 | Acceso | 24-dic-2026 |
 | Quitar o no del repaso uno por uno las interconsultas en espera | Piso | 24-dic-2026 |
 | Si al suspender una cirugía por falta de material el paciente queda en «Espera material». Hoy no queda. Sin prisa | Piso y Quirófano | 24-dic-2026 |
