@@ -79,6 +79,11 @@ export async function proxy(request: NextRequest) {
   )
     for (const [nombre, valor] of Object.entries(CABECERAS_SIN_RASTRO))
       respuesta.headers.set(nombre, valor);
+  // La del día solo se abre como página, nunca dentro de otra.
+  if (esRutaDiaPublico(request.nextUrl.pathname)) {
+    respuesta.headers.set("Content-Security-Policy", "frame-ancestors 'none'");
+    respuesta.headers.set("X-Frame-Options", "DENY");
+  }
   return respuesta;
 }
 

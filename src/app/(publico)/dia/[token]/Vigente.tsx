@@ -40,6 +40,8 @@ async function delAdelanto(): Promise<ProgramacionDelDia | undefined> {
   const a = window.adelantoDelDia;
   if (!a || a.listo || a.tapado) return undefined;
   const r = (await a.peticion)?.programacion as ProgramacionDelDia | undefined;
+  // Ya está en manos del programa: no queda otra copia.
+  a.peticion = Promise.resolve(undefined);
   if (a.tapado || !r) return undefined;
   return r.estado === "publicada"
     ? { ...r, faltanMs: Math.max(0, r.faltanMs - (Date.now() - a.en)) }
@@ -78,24 +80,30 @@ export function Vigente({ token }: { token: string }) {
     }, SIN_COMPROBAR_MS);
   }, [tapar]);
 
-  const leer = useCallback(async () => {
+  /** Contesta si usó el adelanto. */
+  const leer = useCallback(async (): Promise<boolean> => {
     const mio = ++turno.current;
-    const r = (await delAdelanto()) ?? (await pedir<ProgramacionDelDia>(token, "programacion"));
-    if (mio !== turno.current) return;
-    if (!r) return setSinRed(true);
+    const adelanto = await delAdelanto();
+    const r = adelanto ?? (await pedir<ProgramacionDelDia>(token, "programacion"));
+    if (mio !== turno.current) return false;
+    if (!r) {
+      setSinRed(true);
+      return false;
+    }
     const ahora = Date.now();
     const vence = r.estado === "publicada" ? ahora + r.faltanMs : Infinity;
     actual.current = { leida: r, en: ahora, vence };
     contesto();
     setLeida(r);
     setTapada(false);
+    return adelanto !== undefined;
   }, [token, contesto]);
 
-  const comprobar = useCallback(async () => {
+  const comprobar = useCallback(async (): Promise<void> => {
     const a = actual.current;
     if (a.leida?.estado === "no_disponible") return;
     if (a.leida?.estado === "espera" && Date.now() - a.en < ESPERA_MS) return;
-    if (a.leida?.estado !== "publicada") return leer();
+    if (a.leida?.estado !== "publicada") return void (await leer());
     const mio = ++turno.current;
     const huella = await pedir<string | null>(token, "huella");
     if (mio !== turno.current) return;
@@ -106,11 +114,15 @@ export function Vigente({ token }: { token: string }) {
       setTapada(false);
       if (ahora - a.en < RELEER_MS) return;
     } else if (huella === null || ahora >= a.vence) tapar(); // Sin esperar la lectura.
-    return leer();
+    await leer();
   }, [token, leer, contesto, tapar]);
 
   useEffect(() => {
-    const inicio = window.setTimeout(() => void leer());
+    const inicio = window.setTimeout(async () => {
+      setServicio(window.adelantoDelDia?.servicio ?? null);
+      // Entre que llegó el adelanto y ahora pudo pasar un rato: se pregunta si sigue vigente.
+      if (await leer()) await comprobar();
+    });
     const aLaVista = () => document.visibilityState === "visible";
     const cada = window.setInterval(() => aLaVista() && void comprobar(), COMPROBAR_MS);
     const alSalir = () => {

@@ -267,7 +267,9 @@ Aprobada por Ángel sobre la maqueta «Programación oficial» (22-dic). Pantall
     «Reintentar»; al volver la red y seguir vigente, regresa sola, en el mismo lugar. Los datos no vienen en
     el código de la página: se piden aparte y al vaciarse no queda ninguno en ella.
   - **Rápido desde un teléfono:** la primera lectura se pide desde el principio y se pinta sin esperar al
-    programa de la página (`adelanto.ts`): en 4G lento, nombres a la vista en menos de un segundo. Sin
+    programa de la página (`adelanto.ts`): en 4G lento, nombres a la vista en menos de un segundo. Ese adelanto se quita solo a
+    los 15 segundos si el programa no toma el control, con «Reintentar». La página no se puede mostrar dentro
+    de otra. Sin
     JavaScript, la página lo dice.
   - **Protección:** la base guarda solo la huella del token (tabla `privado.oficial_enlaces`). El vigente
     abre siempre; el freno por origen es para quien prueba enlaces que nunca existieron, y los apagados o

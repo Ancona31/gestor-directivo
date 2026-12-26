@@ -62,6 +62,7 @@ export function DiaPublicado({
                 key={s ?? "todas"}
                 type="button"
                 aria-pressed={s === servicio}
+                data-servicio={s ?? ""}
                 onClick={alElegir ? () => alElegir(s) : undefined}
               >
                 {s ?? "Todas"}

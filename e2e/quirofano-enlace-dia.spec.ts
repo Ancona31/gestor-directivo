@@ -173,8 +173,49 @@ test("celular: se libera, se comparte y quien lo abre ve solo lo de la maqueta",
     document.dispatchEvent(new Event("visibilitychange"));
   });
   await expect(adelanto).toBeEmpty();
+  expect(
+    await pronto.page.evaluate(async () => (await window.adelantoDelDia!.peticion) ?? null),
+    "ni en la memoria de la página",
+  ).toBeNull();
   await pronto.page.unrouteAll({ behavior: "ignoreErrors" });
   await pronto.cerrar();
+  // Si el programa no llega a cargar, el adelanto se quita solo y se ofrece reintentar.
+  const sinPrograma = await anonimo(browser);
+  await sinPrograma.page.clock.install();
+  await sinPrograma.page.route("**/_next/static/chunks/*.js", (x) => x.abort());
+  const marco = await sinPrograma.page.goto(ruta1, { waitUntil: "commit" });
+  expect(marco!.headers()["x-frame-options"]).toBe("DENY");
+  expect(marco!.headers()["content-security-policy"]).toContain("frame-ancestors 'none'");
+  const suelto = sinPrograma.page.locator("#dia-adelanto");
+  await expect(suelto).toContainText("Rosa May");
+  await sinPrograma.page.clock.runFor(16_000);
+  await expect(suelto).toContainText("Sin conexión");
+  expect(await sinPrograma.page.content()).not.toMatch(/Rosa|Hombro/);
+  await revisar(sinPrograma.page, "390-9-sin-programa");
+  await sinPrograma.page.unrouteAll({ behavior: "ignoreErrors" });
+  await suelto.getByRole("link", { name: "Reintentar" }).click();
+  await expect(sinPrograma.page.locator("[data-programacion-del-dia]")).toContainText("Rosa May");
+  await sinPrograma.cerrar();
+  // Si se apaga mientras la página carga, se nota en cuanto el programa toma el control.
+  const cargando = await anonimo(browser);
+  let seguir = () => {};
+  const detenida = new Promise<void>((x) => (seguir = x));
+  await cargando.page.route("**/_next/static/chunks/*.js", async (x) => {
+    await detenida;
+    await x.continue();
+  });
+  await cargando.page.goto(ruta1, { waitUntil: "commit" });
+  await expect(cargando.page.locator("#dia-adelanto")).toContainText("Rosa May");
+  const ponerApagado = (valor: string) =>
+    psql(
+      `update privado.oficial_enlaces set apagado_en = ${valor} where unidad_id = '${e.unidadId}'`,
+    );
+  ponerApagado("now()");
+  seguir();
+  await expect(inactivo(cargando.page)).toBeVisible({ timeout: 8_000 });
+  ponerApagado("null");
+  await cargando.page.unrouteAll({ behavior: "ignoreErrors" });
+  await cargando.cerrar();
   // Sin JavaScript se dice, en vez de un bloque gris.
   const sinJs = await browser.newContext({ javaScriptEnabled: false });
   const paginaSinJs = await sinJs.newPage();
@@ -299,6 +340,7 @@ test("celular: se libera, se comparte y quien lo abre ve solo lo de la maqueta",
   await sinRed.page.goto(ruta3);
   const enSinRed = sinRed.page.locator("[data-programacion-del-dia]");
   await expect(enSinRed).toContainText("Rosa May");
+  await sinRed.page.waitForFunction(() => window.adelantoDelDia?.listo);
   await sinRed.page.route("**/api/quirofano/dia", (x) => x.abort());
   await sinRed.page.clock.runFor(100_000);
   await expect(enSinRed).toContainText("Rosa May");
