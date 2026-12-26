@@ -242,7 +242,7 @@ Aprobada por Ángel sobre la maqueta «Programación oficial» (22-dic). Pantall
   hoja. No tiene «×». Mientras se arrastra una cirugía no cambia y, en el
   celular, mientras se coloca o se mueve una por toques, se quita para dejar ver el calendario. Qué falta liberar es la misma cuenta
   del tablero del jefe (`porLiberarOficial`); las palabras, en `mesa/franja.ts`.
-- **Enlace público del día** (1316; maqueta aprobada por Ángel el 25-dic, «Con nombre completo»). La
+- **Enlace público del día** (1319; maqueta aprobada por Ángel el 25-dic, «Con nombre completo»). La
   programación oficial liberada, en `/dia/<token>`, sin cuenta, solo lectura y hecha para el celular. No
   es el enlace semanal de la colegiada, que no cambia.
   - **Qué enseña y nada más:** día, hospital, versión y hora en que se liberó; de cada cirugía, hora, sala,

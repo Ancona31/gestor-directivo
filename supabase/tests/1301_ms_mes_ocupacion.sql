@@ -51,7 +51,7 @@ declare
   h date := app.hoy_de_la_unidad(pg_temp.u('a1'));
 begin
   insert into public.pacientes (id, unidad_id, servicio_id, nss, agregado, nombre_completo)
-  values (v_pa, pg_temp.u('a1'), pg_temp.u('b3'), '98013160' || n, '1M1990OR', 'Externa Ficticia ' || n);
+  values (v_pa, pg_temp.u('a1'), pg_temp.u('b3'), '98013190' || n, '1M1990OR', 'Externa Ficticia ' || n);
   insert into public.cirugias (id, unidad_id, servicio_id, paciente_id, origen, procedimiento_planeado_cie9,
                                procedimiento_planeado_texto)
   values (v_cx, pg_temp.u('a1'), pg_temp.u('b3'), v_pa, 'externa', '47.09', 'Apendicectomía ficticia ' || n);

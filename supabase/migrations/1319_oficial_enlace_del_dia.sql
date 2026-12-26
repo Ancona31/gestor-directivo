@@ -1,4 +1,4 @@
--- 1316 · Quirófano: enlace público de la programación oficial del día (maqueta aprobada por Ángel el
+-- 1319 · Quirófano: enlace público de la programación oficial del día (maqueta aprobada por Ángel el
 -- 25-dic, «Con nombre completo»; docs/especificacion/quirofano-colegiada-mesa.md §11). No es el enlace
 -- semanal de la colegiada (0993), que no cambia.
 --
@@ -47,7 +47,7 @@ alter table privado.oficial_enlaces enable row level security;
 alter table privado.oficial_enlaces force row level security;
 revoke all on privado.oficial_enlaces from public, anon, authenticated, service_role;
 comment on table privado.oficial_enlaces is
-  'Enlaces públicos de la programación oficial, uno vigente por liberación. Solo la huella del token (1316).';
+  'Enlaces públicos de la programación oficial, uno vigente por liberación. Solo la huella del token (1319).';
 
 -- ── Piezas internas ─────────────────────────────────────────────────────────────────────────────
 -- Los días que se liberaron junto con ese (la misma persona, en el mismo toque). Nulo: no se ha liberado.

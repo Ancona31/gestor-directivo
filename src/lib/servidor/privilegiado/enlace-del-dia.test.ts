@@ -17,7 +17,7 @@ const ID = "11111111-1111-4111-8111-111111111111";
 const BYTES = Buffer.alloc(32, 7);
 const DIA = "2027-01-14";
 
-describe("enlace público del día (1316)", () => {
+describe("enlace público del día (1319)", () => {
   beforeEach(() => {
     vi.stubEnv("ACCESO_PIMIENTA", BYTES.toString("base64"));
     vi.stubEnv("ACCESO_PIMIENTA_ANTERIOR", "");

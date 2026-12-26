@@ -1,4 +1,4 @@
--- Prueba de 1316 (enlace público de la programación oficial del día): antes de liberar no existe; uno por
+-- Prueba de 1319 (enlace público de la programación oficial del día): antes de liberar no existe; uno por
 -- liberación (los días que se liberan juntos, uno para todos); compartir, apagar, encender y cambiar; lo
 -- que sale y, sobre todo, lo que NO sale (afiliación, agregado, edad, sexo, diagnóstico y códigos); la
 -- versión nueva y lo que falta liberar; caduca al terminar el último día en la hora de la unidad;
@@ -19,7 +19,7 @@ begin
   raise exception 'Debió fallar: %', consulta;
 end $$;
 create or replace function pg_temp.u(n text) returns uuid
-language sql immutable as $$ select ('00000000-0000-0000-0000-0000001316' || n)::uuid $$;
+language sql immutable as $$ select ('00000000-0000-0000-0000-0000001319' || n)::uuid $$;
 create or replace function pg_temp.como(usuario uuid) returns void
 language sql as $$
   select set_config('request.jwt.claim.sub', coalesce(usuario::text, ''), true),
@@ -110,8 +110,8 @@ end $$;
 
 -- ── Datos ──────────────────────────────────────────────────────────────────────────────────────
 insert into public.unidades (id, nombre, zona_horaria) values
-  (pg_temp.u('a1'), 'Hospital de prueba A 1316', 'America/Mexico_City'),
-  (pg_temp.u('a2'), 'Hospital de prueba B 1316', 'America/Tijuana');
+  (pg_temp.u('a1'), 'Hospital de prueba A 1319', 'America/Mexico_City'),
+  (pg_temp.u('a2'), 'Hospital de prueba B 1319', 'America/Tijuana');
 insert into dias select x, app.lunes_de(app.hoy_de_la_unidad(pg_temp.u(x))) from unnest(array['a1', 'a2']) x;
 insert into public.servicios (id, unidad_id, nombre, clave) values
   (pg_temp.u('b1'), pg_temp.u('a1'), 'Ortopedia A', 'ortopedia'),
@@ -389,7 +389,7 @@ begin
 
   r := pg_temp.abrir('uno');
   perform pg_temp.limpio(r);
-  assert r ->> 'estado' = 'publicada' and r ->> 'hospital' = 'Hospital de prueba A 1316', r::text;
+  assert r ->> 'estado' = 'publicada' and r ->> 'hospital' = 'Hospital de prueba A 1319', r::text;
   r := r -> 'dias' -> 0;
   assert r ->> 'fecha' = pg_temp.d(1)::text and r ->> 'version' = '1' and not (r ->> 'por_liberar')::boolean, r::text;
   assert (select string_agg(x ->> 'paciente', ' · ' order by n) from jsonb_array_elements(r -> 'filas') with ordinality z (x, n))
@@ -547,7 +547,7 @@ begin
   assert r -> 'dias' = to_jsonb(pg_temp.dias(5)), 'liberadas en el mismo instante, cada hospital la suya: ' || r::text;
   assert (r ->> 'caduca_en')::timestamptz = (pg_temp.d(6)::timestamp at time zone 'America/Tijuana'), r::text;
   r := pg_temp.abrir('ocho', '198.51.100.9');
-  assert r ->> 'hospital' = 'Hospital de prueba B 1316' and r -> 'dias' -> 0 -> 'filas' = '[]'::jsonb, r::text;
+  assert r ->> 'hospital' = 'Hospital de prueba B 1319' and r -> 'dias' -> 0 -> 'filas' = '[]'::jsonb, r::text;
   perform pg_temp.enlace('apagar', 5);
   assert pg_temp.abrir('cinco', '198.51.100.9') ->> 'estado' = 'publicada';
 end $$;

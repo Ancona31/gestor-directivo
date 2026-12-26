@@ -3,7 +3,7 @@ import { CABECERAS_SIN_RASTRO } from "@/lib/acceso/canje";
 import { huellaDelDia } from "@/lib/servidor/privilegiado/enlace-del-dia";
 
 /**
- * La página pública del día, abierta, pregunta si su enlace sigue vigente (1316). Sin sesión: la llave es
+ * La página pública del día, abierta, pregunta si su enlace sigue vigente (1319). Sin sesión: la llave es
  * el token, que va en el cuerpo para que no quede en los registros. Contesta la huella o null; ningún
  * dato de la programación pasa por aquí.
  */

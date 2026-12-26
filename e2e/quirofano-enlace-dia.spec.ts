@@ -6,7 +6,7 @@ import { conRelojDeLaOficial, ponerHora } from "./apoyo/reloj-oficial";
 import { haySupabase, ipDePrueba, motivoSinSupabase, psql } from "./apoyo/supabase";
 
 /**
- * El enlace público de la programación oficial del día (1316; maqueta aprobada por Ángel el 25-dic, «Con
+ * El enlace público de la programación oficial del día (1319; maqueta aprobada por Ángel el 25-dic, «Con
  * nombre completo»):
  *  1. Quien lo abre, en un celular y sin sesión, ve lo de la maqueta. NSS, agregado, diagnóstico y códigos
  *     no llegan: se revisa todo lo que manda el servidor, no solo lo que se pinta.

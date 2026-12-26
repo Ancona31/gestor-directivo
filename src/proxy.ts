@@ -71,7 +71,7 @@ export async function proxy(request: NextRequest) {
     throw e;
   });
   // Los enlaces públicos (sin sesión) también van sin caché, sin Referer y fuera de buscadores: el de
-  // la programación de la semana (E4C) y el de la oficial del día (1316).
+  // la programación de la semana (E4C) y el de la oficial del día (1319).
   if (
     esRutaSinRastro(request.nextUrl.pathname) ||
     esRutaProgramacionPublica(request.nextUrl.pathname) ||
