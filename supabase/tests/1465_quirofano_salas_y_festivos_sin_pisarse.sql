@@ -254,8 +254,8 @@ begin
   assert antes = concat_ws('·', pg_temp.cerradas('sala-a'), pg_temp.permitidos('sala-a'), pg_temp.sala('sala-a'), pg_temp.cierre('propia-a'),
                            pg_temp.festivo('ua', pg_temp.dia('ua') + 1));
 end $$;
--- Dora modera A con su cuenta, sin ser jefa ni suplente: la regla común aún no la conoce y lo suyo se guarda como antes,
--- sin comparar y sin clave, con el interruptor apagado y encendido. Lo de la jefatura se le niega con su motivo de siempre.
+-- Dora modera A con su cuenta, sin ser jefa ni suplente. Apagado, lo suyo se guarda como antes; encendido, se le compara
+-- igual que a la jefatura y se sabe que fue ella (1339). Lo de la jefatura se le niega con su motivo de siempre.
 reset role;
 insert into auth.users (id, is_anonymous) values (pg_temp.k('dora'), false);
 insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, auth_user_id)
@@ -271,34 +271,73 @@ begin
 exception when insufficient_privilege then
   return sqlerrm like 'Solo %';
 end $$;
-create function pg_temp.guarda_dora(n integer) returns void language plpgsql as $$
+create function pg_temp.guarda_dora() returns void language plpgsql as $$
 begin
   perform pg_temp.soy('dora');
-  perform app.fn_mesa_guardar_dias_sala(pg_temp.t('sala-a'), pg_temp.menos(pg_temp.abiertos('sala-a', ''), 2 + n, 'matutino'), null,
-    '{"abiertos": []}', pg_temp.k('dora-d' || n));
-  assert pg_temp.cerradas('sala-a') ~ (2 + n || ':m'), pg_temp.cerradas('sala-a');
-  perform app.fn_mesa_guardar_permitidos(pg_temp.t('sala-a'), false, pg_temp.lista('ua', case n when 1 then 'CG URO' else 'GYO' end) -> 'servicios',
-    null, pg_temp.lista('ua', 'todos'), pg_temp.k('dora-p' || n));
-  assert pg_temp.permitidos('sala-a') = case n when 1 then 'CG URO' else 'GyO' end, pg_temp.permitidos('sala-a');
-  perform app.fn_ms_ofrecer(pg_temp.t('propia-a'), n = 1, null, jsonb_build_object('ofrece', n = 1), pg_temp.k('dora-o' || n));
-  assert pg_temp.sala('propia-a') = 'f|' || left((n = 1)::text, 1), pg_temp.sala('propia-a');
-  perform app.fn_ms_quitar_cierre((app.fn_ms_cerrar_fecha(pg_temp.t('propia-a'), pg_temp.dia('ua') + 28, null, 'Suyo', '{"cierre": null}',
-    pg_temp.k('dora-c' || n)) ->> 'excepcion_id')::uuid, null, '{"cierre": null}', pg_temp.k('dora-q' || n));
+  perform app.fn_mesa_guardar_dias_sala(pg_temp.t('sala-a'), pg_temp.menos(pg_temp.abiertos('sala-a', ''), 3, 'matutino'), null,
+    '{"abiertos": []}', pg_temp.k('dora-d'));
+  assert pg_temp.cerradas('sala-a') ~ '3:m', pg_temp.cerradas('sala-a');
+  perform app.fn_mesa_guardar_permitidos(pg_temp.t('sala-a'), false, pg_temp.lista('ua', 'CG URO') -> 'servicios', null, pg_temp.lista('ua', 'todos'));
+  assert pg_temp.permitidos('sala-a') = 'CG URO', pg_temp.permitidos('sala-a');
+  perform app.fn_ms_ofrecer(pg_temp.t('propia-a'), false, null, '{"ofrece": false}');
+  assert pg_temp.sala('propia-a') = 'f|f', pg_temp.sala('propia-a');
+  perform app.fn_ms_quitar_cierre((app.fn_ms_cerrar_fecha(pg_temp.t('propia-a'), pg_temp.dia('ua') + 28, null, 'Suyo', '{"cierre": null}')
+    ->> 'excepcion_id')::uuid, null, '{"cierre": null}');
   assert pg_temp.cierre('propia-a') = 'Junta', pg_temp.cierre('propia-a');
+end $$;
+create function pg_temp.no_puede_dora() returns void language plpgsql as $$
+begin
+  perform pg_temp.soy('dora');
   assert pg_temp.solo_jefatura(format('select app.fn_quitar_sala(%L, %L)', pg_temp.t('sala-a'), pg_temp.k('dora-x')));
   assert pg_temp.solo_jefatura(format('select app.fn_ms_restaurar_sala(%L, ''{"quitada": null}'', %L)', pg_temp.t('sala-a'), pg_temp.k('dora-y')));
   assert pg_temp.solo_jefatura(format('select app.fn_guardar_festivo(%L, ''De Dora'', ''agregado'', null, ''{"festivo": null}'', %L)',
     pg_temp.dia('ua') + 2, pg_temp.k('dora-f')));
   assert pg_temp.solo_jefatura(format('select app.fn_anular_festivo(%L, 1, ''{"festivo": null}'', %L)', pg_temp.t('festivo'), pg_temp.k('dora-a')));
 end $$;
-grant execute on function pg_temp.guarda_dora(integer), pg_temp.solo_jefatura(text) to public;
+grant execute on function pg_temp.guarda_dora(), pg_temp.no_puede_dora(), pg_temp.solo_jefatura(text) to public;
 select app.proteger_guardados(pg_temp.k('sa'), 'quirofano', false);
 set local role authenticated;
-select pg_temp.guarda_dora(1);
+select pg_temp.guarda_dora(), pg_temp.no_puede_dora();
 reset role;
 select app.proteger_guardados(pg_temp.k('sa'), 'quirofano', true);
 set local role authenticated;
-select pg_temp.guarda_dora(2);
+do $$
+declare
+  abrio constant jsonb := pg_temp.abiertos('sala-a', '');
+  c constant text := format('select app.fn_ms_cerrar_fecha(%L, %L, null, %%L, %%L)', pg_temp.t('propia-a'), pg_temp.dia('ua') + 28);
+  r jsonb;
+begin
+  perform pg_temp.no_puede_dora();
+  -- Turnos distintos: se quedan los dos cierres, aunque ella no vio el de Ana. Repetida, su clave no cierra otra vez.
+  perform pg_temp.soy('ana');
+  execute pg_temp.cierra('sala-a', abrio, pg_temp.menos(abrio, 5, 'matutino'));
+  perform pg_temp.soy('dora');
+  execute pg_temp.cierra('sala-a', abrio, pg_temp.menos(abrio, 4, 'matutino'), pg_temp.k('dora-d2'));
+  assert pg_temp.cerradas('sala-a') ~ '4:m.*5:m', pg_temp.cerradas('sala-a');
+  perform pg_temp.soy('ana');
+  execute pg_temp.cierra('sala-a', pg_temp.menos(abrio, 4, 'matutino'), abrio);
+  perform pg_temp.soy('dora');
+  execute pg_temp.cierra('sala-a', abrio, pg_temp.menos(abrio, 4, 'matutino'), pg_temp.k('dora-d2'));
+  assert pg_temp.cerradas('sala-a') !~ '4:m', pg_temp.cerradas('sala-a');
+  -- Los servicios de la sala y el motivo de un cierre chocan, y se dice quién.
+  perform pg_temp.soy('ana');
+  execute pg_temp.usan('sala-a', 'ua', 'CG URO', 'todos');
+  execute format(c, 'Fumigación', '{"cierre": null}');
+  perform pg_temp.soy('dora');
+  assert pg_temp.falla(pg_temp.usan('sala-a', 'ua', 'CG URO', 'URO')) #>> '{detalle,datos,0,por,nombre}' = 'Ana' and pg_temp.permitidos('sala-a') = 'todos';
+  execute pg_temp.usan('sala-a', 'ua', 'todos', 'GYO');
+  assert pg_temp.choque(format(c, 'Suyo', '{"cierre": null}')) = 'cierre|{"motivo": "Fumigación"}|Ana';
+  execute format(c, 'Suyo', '{"cierre": {"motivo": "Fumigación"}}') into r;
+  perform pg_temp.soy('ana');
+  assert pg_temp.falla(pg_temp.usan('sala-a', 'ua', 'todos', 'CG')) #>> '{detalle,datos,0,por,nombre}' = 'Dora';
+  assert pg_temp.choque(format('select app.fn_ms_quitar_cierre(%L, null, ''{"cierre": {"motivo": "Fumigación"}}'')', r ->> 'excepcion_id'))
+         = 'cierre|{"motivo": "Suyo"}|Dora';
+  -- Ofrecer es sí o no: queda como se quería. La sala de otro hospital no la encuentra.
+  perform pg_temp.soy('dora');
+  perform app.fn_ms_ofrecer(pg_temp.t('propia-a'), true, null, '{"ofrece": false}');
+  assert pg_temp.sala('propia-a') = 'f|t', pg_temp.sala('propia-a');
+  assert pg_temp.no_la_ve(pg_temp.usan('sala-b', 'ub', 'todos', 'CG')) and pg_temp.no_la_ve(pg_temp.cierra('sala-b', '[]', '[]'));
+end $$;
 reset role;
 
 rollback;

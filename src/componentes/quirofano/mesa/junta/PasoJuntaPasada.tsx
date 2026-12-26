@@ -10,7 +10,6 @@ import {
   type JuntaPasada,
 } from "@/lib/dominio/quirofano/mesa/junta";
 import { textosDeRevision } from "@/lib/dominio/quirofano/mesa/choque-compromiso";
-import { diaCorto } from "@/lib/dominio/quirofano/mesa/textos";
 import type { LecturaMesa } from "@/lib/dominio/quirofano/mesa/tipos";
 import { congelar } from "@/lib/dominio/guardado";
 import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
@@ -22,6 +21,7 @@ import { useChoque } from "../../useChoque";
 import { ChipServicio } from "../ChipServicio";
 import { useCompromisosMesa } from "../compromisos/contexto";
 import { FilaCompromiso, GrupoTarjeta, ServicioApoyo } from "../compromisos/piezas";
+import { rangoSemana } from "../util";
 
 export interface PropsPasoJuntaPasada {
   lectura: LecturaMesa;
@@ -30,16 +30,6 @@ export interface PropsPasoJuntaPasada {
 }
 
 type Estado = CompromisoJunta["estado"];
-
-function rango(desde: string, hasta: string): string {
-  const a = diaCorto(desde).split(" ")[1];
-  const b = diaCorto(hasta).split(" ")[1];
-  const mes = new Date(`${hasta}T12:00:00Z`).toLocaleDateString("es-MX", {
-    month: "short",
-    timeZone: "UTC",
-  });
-  return `${a}–${b} ${mes.replace(".", "")}`;
-}
 
 /**
  * Paso 1 del orden del día (maqueta v6, captura 03): los compromisos de la junta anterior,
@@ -110,7 +100,7 @@ export function PasoJuntaPasada({ lectura, zona }: PropsPasoJuntaPasada) {
         <h2 className="text-titulo-3">Junta pasada</h2>
         <p className="text-pie text-texto-secundario">
           {pasada?.anterior
-            ? `Compromisos de la semana ${rango(pasada.anterior.desde, pasada.anterior.hasta)}`
+            ? `Compromisos de la semana ${rangoSemana(pasada.anterior.desde, pasada.anterior.hasta)}`
             : "Compromisos de la junta anterior"}
           {total ? ` · ${hechos} de ${total} revisados` : ""}
         </p>

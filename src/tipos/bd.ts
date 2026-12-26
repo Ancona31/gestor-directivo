@@ -4813,9 +4813,6 @@ export type Database = {
 "quirofano_cirugia_vista":
 { Args: { "p": Omit<Database["public"]['Tables']["programaciones_quirofano"]['Row'], Database["public"]['Tables']["programaciones_quirofano"]['ComputedFields']>,"p_propio": string }; Returns: Json
                            },
-"quirofano_con_regla":
-{ Args: Record<PropertyKey, never>; Returns: boolean
-                           },
 "quirofano_cumplir_pendiente_cierre":
 { Args: { "c": Omit<Database["public"]['Tables']["cirugias"]['Row'], Database["public"]['Tables']["cirugias"]['ComputedFields']>,"p_nota": string,"p_quien": string }; Returns: undefined
                            },
@@ -4846,9 +4843,6 @@ export type Database = {
 "quirofano_ligar_servicios":
 { Args: { "p_anfitrion": string,"p_unidad": string }; Returns: undefined
                            },
-"quirofano_listo":
-{ Args: { "p_clave": string,"p_resultado": Json }; Returns: Json
-                           },
 "quirofano_lugar":
 { Args: { "p_inicio": string,"p_piso": boolean,"p_propio": string,"p_sala": string,"p_unidad": string }; Returns: Json
                            },
@@ -4872,14 +4866,8 @@ export type Database = {
 "quirofano_pendientes_sin_cierre_todos":
 { Args: Record<PropertyKey, never>; Returns: number
                            },
-"quirofano_protegido":
-{ Args: Record<PropertyKey, never>; Returns: boolean
-                           },
 "quirofano_puede_mover":
 { Args: { "p_fecha_antes": string,"p_fecha_nueva": string,"p_unidad": string }; Returns: undefined
-                           },
-"quirofano_repetido":
-{ Args: { "p_clave": string,"p_datos": Json,"p_operacion": string }; Returns: Json
                            },
 "quirofano_sembrar":
 { Args: { "p_anfitrion": string,"p_unidad": string }; Returns: undefined

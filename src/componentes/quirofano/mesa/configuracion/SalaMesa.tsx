@@ -10,7 +10,7 @@ import {
   Icono,
   Interruptor,
 } from "@/componentes/ui";
-import { congelar } from "@/lib/dominio/guardado";
+import { claveDe, congelar, type ClaveDeGuardado } from "@/lib/dominio/guardado";
 import { colorDe } from "@/lib/dominio/quirofano/colores";
 import {
   horasDe,
@@ -36,7 +36,6 @@ import {
   errorDeHorarios,
   etiquetaDeSala,
   horariosCompletos,
-  horariosParaGuardar,
   porQueNoCierra,
   resumenDias,
   versionDeHorarios,
@@ -114,7 +113,7 @@ export function SalaMesa({
   const [renombrar, setRenombrar] = useState(false);
   // Teléfono: cada sala es un renglón que se abre al tocarlo (en escritorio siempre está abierta).
   const [abierta, setAbierta] = useState(alInicioAbierta);
-  const claveQuitar = useRef(crypto.randomUUID());
+  const claveQuitar = useRef<ClaveDeGuardado | null>(null);
   // Si otra persona lo estrenó o lo quitó mientras aquí se edita, lo escrito se queda y se pregunta al guardar.
   const [propioVisto, setPropioVisto] = useState(propioGuardado);
   if (!borrador.tocado && propioVisto !== propioGuardado) {
@@ -134,7 +133,7 @@ export function SalaMesa({
     setGuardando(true);
     const visto = congelar<HorarioVisto>({ horario: { ...horasDe(vigente), ...borrador.visto } });
     const r = await sinPisar.guardar({
-      envio: ["horario", sala.salaId, visto, null],
+      envio: ["horario", sala.salaId, null],
       visto,
       lanzar: (visto, clave) =>
         guardarHorarioAccion({ salaId: sala.salaId, horarios: null, visto, clave }).catch(
@@ -157,30 +156,21 @@ export function SalaMesa({
 
   async function guardarPropio() {
     if (errorHorario) return setError(errorHorario.texto);
+    setError(null);
     setGuardando(true);
-    const { valor, version } = borrador;
-    const horarios = horariosParaGuardar(valor);
-    const visto = congelar<HorarioVisto>({ ...borrador.visto, propio: propioVisto });
-    const r = await sinPisar.guardar({
-      envio: ["horario", sala.salaId, visto, horarios],
-      visto,
-      lanzar: (visto, clave) =>
-        guardarHorarioAccion({ salaId: sala.salaId, horarios, version, visto, clave }).catch(
-          fallaDeAccionCallada,
-        ),
-      textos: (c, visto) => textosDeHorario(c, valor, visto, deLaSala),
+    const r = await borrador.guardar(sinPisar, {
+      salaId: sala.salaId,
+      de: deLaSala,
+      propio: propioVisto,
+      // Va con el del hospital: ya no hay horario propio donde guardar las horas.
+      alDejarSinPropio: () => {
+        borrador.descartar();
+        setModo("hospital");
+      },
     });
     setGuardando(false);
     if (!r) return;
-    if (!r.ok && r.choque && r.choque.tipo !== "egresado") {
-      setError(null);
-      const [dato] = r.choque.datos;
-      if (r.dejo && dato.dato === "propio") {
-        borrador.descartar();
-        setModo("hospital");
-      } else if (r.dejo) borrador.dejar(dato);
-      return alGuardar();
-    }
+    if (!r.ok && r.choque) return alGuardar();
     if (!r.ok) {
       setError(r.mensaje);
       if (r.codigo !== "conflicto") return;
@@ -256,7 +246,7 @@ export function SalaMesa({
     const mio: ServiciosDeSala = { todos: n.todos, servicios: n.servicios };
     const visto = congelar(serviciosDeSala(sala));
     const r = await sinPisar.guardar({
-      envio: ["servicios-sala", sala.salaId, visto, mio],
+      envio: ["servicios-sala", sala.salaId, mio],
       visto,
       lanzar: (visto, clave) =>
         guardarPermitidosAccion({
@@ -301,7 +291,7 @@ export function SalaMesa({
       cambioDeTipo ? despues.texto : undefined,
       async () => {
         const d = await sinPisar.deshacer({
-          envio: ["servicios-sala", sala.salaId, quedo, antes],
+          envio: ["servicios-sala", sala.salaId, antes],
           visto: congelar(quedo),
           lanzar: (visto, clave) =>
             guardarPermitidosAccion({
@@ -349,11 +339,16 @@ export function SalaMesa({
   }
 
   async function quitar() {
-    const r = await quitarSalaAccion({ salaId: sala.salaId, clave: claveQuitar.current }).catch(
-      fallaDeAccionCallada,
+    // Si se perdió la respuesta y otra persona la regresó, la versión es otra: se quita de nuevo.
+    claveQuitar.current = claveDe(claveQuitar.current, [sala.salaId, sala.version], () =>
+      crypto.randomUUID(),
     );
+    const r = await quitarSalaAccion({
+      salaId: sala.salaId,
+      clave: claveQuitar.current.clave,
+    }).catch(fallaDeAccionCallada);
     if (!r) return;
-    claveQuitar.current = crypto.randomUUID();
+    claveQuitar.current = null;
     if (!r.ok) {
       avisar("No se puede quitar la sala", "naranja", r.mensaje);
       return alGuardar();
@@ -365,7 +360,7 @@ export function SalaMesa({
       "Ya no sale en «Mi servicio» ni en la mesa.",
       async () => {
         const d = await sinPisar.deshacer({
-          envio: ["restaurar-sala", sala.salaId, r.quitada],
+          envio: ["restaurar-sala", sala.salaId],
           visto: congelar({ quitada: r.quitada }),
           lanzar: (visto, clave) =>
             restaurarSalaAccion({ salaId: sala.salaId, visto, clave }).catch(fallaDeAccionCallada),
@@ -703,7 +698,7 @@ function Renombrar({
       );
     const alAbrir = visto;
     const r = await sinPisar.guardar({
-      envio: ["nombre", sala.salaId, alAbrir, limpio],
+      envio: ["nombre", sala.salaId, limpio],
       visto: alAbrir,
       lanzar: poner(limpio),
       textos: (c) => textosDelNombre(c, limpio, alAbrir.nombre),
@@ -727,7 +722,7 @@ function Renombrar({
       r.cambio
         ? async () => {
             const d = await sinPisar.deshacer({
-              envio: ["nombre", sala.salaId, limpio, antes],
+              envio: ["nombre", sala.salaId, antes],
               visto: vistoDelNombre(limpio),
               lanzar: poner(antes),
               textos: (c) => ({

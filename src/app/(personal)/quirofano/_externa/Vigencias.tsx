@@ -7,6 +7,7 @@ import { congelar } from "@/lib/dominio/guardado";
 import { textosDeVigencia, type VigenciasVistas } from "@/lib/dominio/quirofano/choque-servicio";
 import { fechaDiaMes } from "@/lib/dominio/quirofano/dia";
 import { NOMBRE_PUNTO, venceEl, type VigenciasMeses } from "@/lib/dominio/quirofano/vigencias";
+import { toquesEnFila } from "@/lib/dominio/quirofano/toques-en-fila";
 import { SIN_SABER_SI_SE_GUARDO } from "@/lib/dominio/quirofano/sin-respuesta";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { guardarVigenciasExterna } from "@/lib/servidor/quirofano/solicitud-externa";
@@ -38,38 +39,41 @@ export function Vigencias({
   const [estado, setEstado] = useState<{ tono: "exito" | "error"; texto: string } | null>(null);
 
   const { guardar, tarjeta } = useChoque(zona);
+  const [enFila] = useState(toquesEnFila);
   const toques = useRef(0);
 
-  async function cambiar(clave: keyof Valores, valor: number) {
-    const anterior = v;
+  function cambiar(clave: keyof Valores, valor: number) {
+    const anterior = v[clave];
     const nuevo = { ...v, [clave]: valor };
     setV(nuevo);
-    setEstado(null);
     const toque = ++toques.current;
-    const visto = congelar<VigenciasVistas>({ [clave]: anterior[clave] });
-    const r = await guardar({
-      envio: ["vigencias", visto, nuevo],
-      visto,
-      lanzar: (visto, clave) =>
-        guardarVigenciasExterna(nuevo, null, { visto, clave }).catch(
-          siFallaLaAccion<Awaited<ReturnType<typeof guardarVigenciasExterna>>>(() => ({
-            ok: false,
-            error: SIN_SABER_SI_SE_GUARDO,
-          })),
-        ),
-      textos: (c, visto) => textosDeVigencia(c, valor, visto),
+    void enFila(clave, async () => {
+      setEstado(null);
+      const r = await guardar({
+        envio: ["vigencias", nuevo],
+        visto: congelar<VigenciasVistas>({ [clave]: anterior }),
+        lanzar: (visto, clave) =>
+          guardarVigenciasExterna(nuevo, null, { visto, clave }).catch(
+            siFallaLaAccion<Awaited<ReturnType<typeof guardarVigenciasExterna>>>(() => ({
+              ok: false,
+              error: SIN_SABER_SI_SE_GUARDO,
+            })),
+          ),
+        textos: (c, visto) => textosDeVigencia(c, valor, visto),
+      });
+      if (r.ok) {
+        // Las demás, como quedaron: otra persona pudo cambiarlas.
+        if (toque === toques.current) setV(r.valor);
+        setEstado({ tono: "exito", texto: "Guardado." });
+      } else if (r.choque && r.choque.tipo !== "egresado") {
+        const [{ ahora }] = r.choque.datos;
+        setV((x) => ({ ...x, [clave]: typeof ahora === "number" ? ahora : anterior }));
+      } else {
+        setV((x) => ({ ...x, [clave]: anterior }));
+        setEstado({ tono: "error", texto: r.error });
+      }
+      return r.ok;
     });
-    if (r.ok) {
-      // Las demás, como quedaron: otra persona pudo cambiarlas.
-      if (toque === toques.current) setV(r.valor);
-      setEstado({ tono: "exito", texto: "Guardado." });
-    } else if ("choque" in r && r.choque && r.choque.tipo !== "egresado") {
-      const [{ ahora }] = r.choque.datos;
-      setV((x) => ({ ...x, [clave]: typeof ahora === "number" ? ahora : anterior[clave] }));
-    } else {
-      setV(anterior);
-      setEstado({ tono: "error", texto: r.error });
-    }
   }
 
   const paso = (clave: keyof Valores, min: number, max: number, formato: (n: number) => string) =>
@@ -80,7 +84,7 @@ export function Vigencias({
         minimo={min}
         maximo={max}
         formato={formato}
-        alCambiar={(n) => void cambiar(clave, n)}
+        alCambiar={(n) => cambiar(clave, n)}
       />
     ) : (
       <span className="text-cuerpo text-texto-secundario tabular-nums">{formato(v[clave])}</span>

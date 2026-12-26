@@ -4,7 +4,13 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useChoque } from "@/componentes/quirofano/useChoque";
 import { Alerta, Boton, Hoja, Icono } from "@/componentes/ui";
-import { claveDe, congelar, type ClaveDeGuardado } from "@/lib/dominio/guardado";
+import {
+  claveDe,
+  congelar,
+  type ClaveDeGuardado,
+  type DatoCambiado,
+  type Visto,
+} from "@/lib/dominio/guardado";
 import {
   textosDeServicio,
   vistoMarcados,
@@ -140,9 +146,12 @@ function AgregarOtro({
     clave.current = claveDe(clave.current, datos, () => crypto.randomUUID());
     const r = await guardarServicioHospitalAccion(null, datos, null, {
       clave: clave.current.clave,
-    });
+    }).catch(
+      siFallaLaAccion<Awaited<ReturnType<typeof guardarServicioHospitalAccion>>>(sinRespuesta),
+    );
     setGuardando(false);
     if (!r.ok) return setError(r.error);
+    clave.current = null;
     alAgregar(r.id, n);
     cerrar();
   }
@@ -452,7 +461,8 @@ function Despues({ config, recargar, avisar, sinPisar }: PropsVista) {
   );
 }
 
-type Escrito = "nombre" | "abreviatura";
+const ESCRITOS = ["nombre", "abreviatura"] as const;
+type Escrito = (typeof ESCRITOS)[number];
 type AMedias = Partial<Record<Escrito, { texto: string; visto: string }>>;
 
 function EditorServicio({
@@ -468,23 +478,31 @@ function EditorServicio({
 }) {
   // Lo escrito sin guardar y lo que se veía al empezar: no se pierde aunque el servicio se vuelva a leer.
   const [aMedias, setAMedias] = useState<AMedias>({});
+  /** Lo mismo, al momento: mientras se guarda (o se pregunta) se puede seguir escribiendo. */
+  const escrito = useRef<AMedias>({});
+  const cambiarAMedias = (cambio: AMedias) => {
+    escrito.current = { ...escrito.current, ...cambio };
+    setAMedias(escrito.current);
+  };
   const valor = (k: Escrito) => aMedias[k]?.texto ?? s[k];
   const escribir = (k: Escrito, texto: string) =>
-    setAMedias((x) => ({ ...x, [k]: { texto, visto: x[k]?.visto ?? s[k] } }));
-  const soltar = (k: Escrito) => setAMedias((x) => ({ ...x, [k]: undefined }));
+    cambiarAMedias({ [k]: { texto, visto: escrito.current[k]?.visto ?? s[k] } });
+  const soltar = (k: Escrito) => cambiarAMedias({ [k]: undefined });
   /** Quedó `que`: sale lo que se había escrito, salvo lo que se haya cambiado mientras tanto. */
-  const quedo = (k: Escrito, escrito: string | undefined, que: string) =>
-    setAMedias((x) => {
-      const y = x[k];
-      return { ...x, [k]: !y || y.texto === escrito ? undefined : { ...y, visto: que } };
-    });
+  const quedo = (k: Escrito, texto: string | undefined, que: string) => {
+    const y = escrito.current[k];
+    cambiarAMedias({ [k]: !y || y.texto === texto ? undefined : { ...y, visto: que } });
+  };
+  /** Los que se terminaron de escribir mientras se guardaba otro dato: se guardan después. */
+  const esperan = useRef(new Set<Escrito>());
+  const enCurso = useRef(false);
   const [error, setError] = useState<{ campo: "nombre" | "abreviatura"; texto: string } | null>(
     null,
   );
   const [uso, setUso] = useState<UsoServicioHospital | null>(null);
   const [noSe, setNoSe] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
-  const claveQuitar = useRef(crypto.randomUUID());
+  const claveQuitar = useRef<ClaveDeGuardado | null>(null);
   const salas = salasDelServicio(config.salas, s.id);
 
   useEffect(() => {
@@ -497,64 +515,111 @@ function EditorServicio({
     };
   }, [s.id, s.version]);
 
-  async function guardar(d: DatosServicioHospital, campo?: Escrito) {
+  /** Lo escrito en ese campo, si cambió y se puede guardar. Si no se puede, dice por qué y sigue escrito. */
+  function porGuardar(k: Escrito): string | null {
+    const y = escrito.current[k];
+    if (!y) return null;
+    if (k === "nombre") {
+      const n = y.texto.replace(/\s+/g, " ").trim();
+      if (n && n !== s.nombre && n !== y.visto) return n;
+      soltar(k);
+      return null;
+    }
+    const a = normalizarAbreviatura(y.texto);
+    const otro = choqueDeAbreviatura(a, config.servicios, s.id);
+    if (a === s.abreviatura || a === y.visto) soltar(k);
+    else if (!PATRON_ABREVIATURA.test(a))
+      setError({ campo: k, texto: "La abreviatura lleva de 2 a 4 letras." });
+    else if (otro) setError({ campo: k, texto: `La abreviatura ${a} ya es de ${otro}.` });
+    else return a;
+    return null;
+  }
+  /** Lo escrito en esos campos. */
+  function deLoEscrito(campos: Iterable<Escrito>): DatosServicioHospital {
+    const d: DatosServicioHospital = {};
+    for (const k of campos) {
+      const x = porGuardar(k);
+      if (x !== null) d[k] = x;
+    }
+    return d;
+  }
+
+  async function guardar(nuevo: DatosServicioHospital) {
+    enCurso.current = true;
     setOcupado(true);
-    const visto = congelar<ServicioVisto>(
-      campo
-        ? { [campo]: aMedias[campo]?.visto ?? s[campo] }
-        : Object.fromEntries(Object.keys(d).map((k) => [k, s[k as keyof DatosServicioHospital]])),
-    );
-    const r = await sinPisar({
-      envio: ["servicio", s.id, visto, d],
-      visto,
-      lanzar: (visto, clave) =>
+    let d = nuevo;
+    let textos = escrito.current;
+    const dejados: [Escrito, string][] = [];
+    const paso = () => ({
+      envio: ["servicio", s.id, d],
+      lanzar: (visto: Visto<ServicioVisto>, clave: string) =>
         guardarServicioHospitalAccion(s.id, d, null, { visto, clave }).catch(
           siFallaLaAccion<Awaited<ReturnType<typeof guardarServicioHospitalAccion>>>(sinRespuesta),
         ),
-      textos: (c, visto) => textosDeServicio(c, d, visto, s.nombre),
+      textos: (c: DatoCambiado, visto: Visto<ServicioVisto>) =>
+        textosDeServicio(c, d, visto, s.nombre),
     });
-    const choque = !r.ok && r.choque && r.choque.tipo !== "egresado" ? r.choque : null;
-    // Cerró la tarjeta: lo escrito sigue. Dejó lo de la otra persona: se ve eso mientras llega la relectura.
-    const dejado = choque && r.dejo ? String(choque.datos[0].ahora ?? "") : null;
-    if (campo && dejado !== null)
-      setAMedias((x) => ({ ...x, [campo]: { texto: dejado, visto: dejado } }));
-    if (!r.ok && !choque) {
+    const r = await sinPisar({
+      ...paso(),
+      visto: congelar<ServicioVisto>({
+        color: s.color,
+        opera: s.opera,
+        // También lo que aún no se manda: si se deja un dato, se guarda lo demás que esté escrito.
+        ...Object.fromEntries(ESCRITOS.map((k) => [k, escrito.current[k]?.visto ?? s[k]])),
+      }),
+      alDejar: ({ dato, ahora }) => {
+        const campo = ESCRITOS.find((k) => k === dato);
+        if (campo) {
+          // Se ve lo de la otra persona mientras llega la relectura.
+          const texto = String(ahora ?? "");
+          dejados.push([campo, texto]);
+          cambiarAMedias({ [campo]: { texto, visto: texto } });
+        }
+        const { [dato as keyof DatosServicioHospital]: _dejado, ...resto } = d;
+        void _dejado;
+        const demas = ESCRITOS.filter((k) => !dejados.some(([x]) => x === k));
+        d = { ...resto, ...deLoEscrito(demas) };
+        textos = escrito.current;
+        return Object.keys(d).length ? paso() : null;
+      },
+    });
+    const campos = ESCRITOS.filter((k) => k in d);
+    if (r.ok) setError((e) => (e && !campos.includes(e.campo) ? e : null));
+    else if (!r.choque) {
+      const campo = campos.at(-1);
       if (campo) setError({ campo, texto: r.error });
       else avisar({ titulo: r.error, tono: "rojo" });
       if (campo === "nombre") soltar(campo);
-    } else setError(null);
-    await recargar();
-    if (campo && dejado !== null) quedo(campo, dejado, dejado);
-    else if (campo && r.ok) quedo(campo, aMedias[campo]?.texto, String(d[campo] ?? ""));
-    setOcupado(false);
-    return r.ok;
-  }
-
-  function guardarNombre() {
-    const n = valor("nombre").replace(/\s+/g, " ").trim();
-    if (!n || n === s.nombre || n === aMedias.nombre?.visto) return soltar("nombre");
-    void guardar({ nombre: n }, "nombre");
-  }
-
-  function guardarAbreviatura() {
-    const a = normalizarAbreviatura(valor("abreviatura"));
-    if (a === s.abreviatura || a === aMedias.abreviatura?.visto) {
-      soltar("abreviatura");
-      return setError(null);
     }
-    if (!PATRON_ABREVIATURA.test(a))
-      return setError({ campo: "abreviatura", texto: "La abreviatura lleva de 2 a 4 letras." });
-    const otro = choqueDeAbreviatura(a, config.servicios, s.id);
-    if (otro)
-      return setError({ campo: "abreviatura", texto: `La abreviatura ${a} ya es de ${otro}.` });
-    void guardar({ abreviatura: a }, "abreviatura");
+    await recargar();
+    for (const [k, texto] of dejados) quedo(k, texto, texto);
+    if (r.ok) for (const k of campos) quedo(k, textos[k]?.texto, String(d[k]));
+    enCurso.current = false;
+    setOcupado(false);
+    // Cerró la tarjeta (la X): no se guarda nada y lo escrito sigue.
+    if (!r.ok && r.choque && !r.dejo) return;
+    const siguen = deLoEscrito(esperan.current);
+    esperan.current.clear();
+    if (Object.keys(siguen).length) await guardar(siguen);
+  }
+
+  function alSalir(k: Escrito) {
+    if (enCurso.current) return void esperan.current.add(k);
+    if (k === "abreviatura") setError(null);
+    const d = deLoEscrito([k]);
+    if (Object.keys(d).length) void guardar(d);
   }
 
   async function quitar() {
     const u = await usoServicioHospitalAccion(s.id);
     if (u && !u.sePuedeQuitar) return setNoSe(u.porque ?? "Tiene personas, salas o cirugías.");
     setOcupado(true);
-    const r = await quitarServicioHospitalAccion(s.id, claveQuitar.current);
+    claveQuitar.current = claveDe(claveQuitar.current, [s.id, s.version], () =>
+      crypto.randomUUID(),
+    );
+    const r = await quitarServicioHospitalAccion(s.id, claveQuitar.current.clave).catch(
+      siFallaLaAccion(sinRespuesta),
+    );
     if (!r.ok) {
       setOcupado(false);
       return setNoSe(r.error);
@@ -609,7 +674,7 @@ function EditorServicio({
             autoComplete="off"
             aria-invalid={err("nombre") ? true : undefined}
             onChange={(e) => escribir("nombre", e.target.value)}
-            onBlur={guardarNombre}
+            onBlur={() => alSalir("nombre")}
             onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
           />
         </label>
@@ -631,7 +696,7 @@ function EditorServicio({
               escribir("abreviatura", e.target.value);
               setError(null);
             }}
-            onBlur={guardarAbreviatura}
+            onBlur={() => alSalir("abreviatura")}
             onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
           />
         </label>

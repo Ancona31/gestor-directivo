@@ -4,24 +4,30 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ChoqueDeGuardado } from "@/componentes/ui";
 import {
   claveDe,
-  vistoTrasChoque,
   type Choque,
   type ClaveDeGuardado,
   type DatoCambiado,
   type Visto,
 } from "@/lib/dominio/guardado";
+import {
+  guardarSinPisar,
+  type ConDejo,
+  type Paso,
+  type Respuesta,
+  type Resultado,
+} from "@/lib/dominio/quirofano/guardar-sin-pisar";
+import { ChoqueSinPoner } from "./ChoqueSinPoner";
 
 /** Lo que dice la tarjeta (maqueta del 25-dic-2026) de un dato que otra persona ya cambió. */
-export interface TextosDeTarjeta {
+export type TextosDeTarjeta = {
   titulo: string;
   tuyo: string;
   alAbrir?: string;
   textoDejar: string;
-  textoPoner: string;
   /** Cómo se escribe lo que hay ahora. */
   ahora: string;
   descripcion?: string;
-}
+} & ({ textoPoner: string } | { sinPoner: string });
 
 /** «Deshacer» cuando otra persona ya cambió ese dato: solo se dice qué hay (maqueta del 25-dic-2026). */
 export interface TextosDeDeshacer {
@@ -30,36 +36,24 @@ export interface TextosDeDeshacer {
   descripcion?: string;
 }
 
-type Abierta = { choque: Choque } & (
-  ({ modo: "elegir" } & TextosDeTarjeta) | ({ modo: "deshacer" } & TextosDeDeshacer)
-);
-
-type Resultado = {
-  ok: boolean;
-  choque?: Choque | null;
-  /** Lo que solo sirve para enseñar el choque: los nombres del catálogo, por código. */
-  nombres?: Record<string, string>;
-} | null;
-
-/** `dejo`: con el choque, la persona tocó «Dejar…». Sin él, solo cerró la tarjeta (la X). */
-type ConDejo<R> = R extends object ? R & { dejo?: boolean } : R;
-type Respuesta = "poner" | "dejar" | "cerrar";
-
 /**
  * Guardar sin pisar lo de otra persona, donde el guardado es un toque o un paso de algo más largo:
  *
  *   const { guardar, tarjeta } = useChoque(zona);
  *   const r = await guardar({ envio, visto, lanzar: (visto, clave) => accion({ …, visto, clave }), textos });
  *
- * Si choca, enseña la tarjeta y espera: «Poner» vuelve a guardar con lo que se enseñó como visto. Los otros dos no
- * guardan nada y `r` trae el `choque`: con «Dejar…» también `dejo`, y la pantalla quita solo ese dato y enseña el de
- * ahora; con la X, conserva lo escrito. `tarjeta` va dentro de la pantalla.
+ * Si choca, enseña la tarjeta y espera: «Poner» vuelve a guardar con lo que se enseñó como visto. «Dejar…» suelta solo
+ * ese dato y guarda lo demás que diga `alDejar`; si no falta nada, `r` trae el `choque` y `dejo`, y la pantalla enseña
+ * el de ahora. Con la X no se guarda nada y `r` trae el `choque`: la pantalla conserva lo escrito. Los textos con
+ * `sinPoner` (el porqué) solo ofrecen dejar el de ahora. `tarjeta` va dentro de la pantalla.
  *
  * `deshacer({ envio, visto, lanzar, textos })`: lo mismo para «Deshacer», donde lo visto es lo que la persona dejó. Si
  * otra ya lo cambió, no se pisa ni se ofrece hacerlo: se dice qué hay.
  */
 export function useChoque(zona?: string | null) {
-  const [abierta, setAbierta] = useState<Abierta | null>(null);
+  const [abierta, setAbierta] = useState<
+    (({ textos: TextosDeTarjeta } | { deshecho: TextosDeDeshacer }) & { choque: Choque }) | null
+  >(null);
   const [ultima, setUltima] = useState(abierta);
   if (abierta && abierta !== ultima) setUltima(abierta);
   const responder = useRef<((x: Respuesta) => void) | null>(null);
@@ -74,43 +68,25 @@ export function useChoque(zona?: string | null) {
   };
 
   const guardar = useCallback(
-    async <T extends object, R extends Resultado>({
-      envio,
-      visto: alAbrir,
-      lanzar,
-      textos,
-    }: {
-      /** Lo que se guarda: repetir lo mismo lleva la misma clave. */
-      envio: unknown;
-      visto: Visto<T>;
-      lanzar: (visto: Visto<T>, clave: string) => Promise<R>;
-      textos: (
-        dato: DatoCambiado,
-        visto: Visto<T>,
-        nombres?: Record<string, string>,
-      ) => TextosDeTarjeta;
-    }): Promise<ConDejo<R>> => {
-      let visto = alAbrir;
-      for (;;) {
-        clave.current = claveDe(clave.current, envio, () => crypto.randomUUID());
-        const r = await lanzar(visto, clave.current.clave);
-        if (r?.ok) clave.current = null;
-        const c = r && !r.ok ? r.choque : null;
-        if (!c || c.tipo === "egresado") return r as ConDejo<R>;
-        // Un dato a la vez; si hay otro, la base lo dice al volver a guardar.
-        const choque: Choque = { ...c, datos: c.datos.slice(0, 1) };
-        const eligio = await new Promise<Respuesta>((resolver) => {
-          responder.current = resolver;
-          setAbierta({
-            modo: "elegir",
-            ...textos(choque.datos[0], visto, r?.nombres),
-            choque,
-          });
-        });
-        if (eligio !== "poner") return { ...r, dejo: eligio === "dejar" } as ConDejo<R>;
-        visto = vistoTrasChoque(visto, choque);
-      }
-    },
+    <T extends object, R extends Resultado>(
+      d: Paso<T, R, TextosDeTarjeta> & {
+        /** Lo que se veía al abrir. */
+        visto: Visto<T>;
+        alDejar?: (
+          dato: DatoCambiado,
+          nombres?: Record<string, string>,
+        ) => Paso<T, R, TextosDeTarjeta> | null;
+      },
+    ): Promise<ConDejo<R>> =>
+      guardarSinPisar({
+        ...d,
+        clave,
+        preguntar: (choque, textos) =>
+          new Promise<Respuesta>((resolver) => {
+            responder.current = resolver;
+            setAbierta({ textos, choque });
+          }),
+      }),
     [],
   );
 
@@ -127,47 +103,64 @@ export function useChoque(zona?: string | null) {
       lanzar: (visto: Visto<T>, clave: string) => Promise<R>;
       textos: (dato: DatoCambiado) => TextosDeDeshacer;
     }): Promise<R> => {
-      clave.current = claveDe(clave.current, envio, () => crypto.randomUUID());
+      clave.current = claveDe(clave.current, [envio, visto], () => crypto.randomUUID());
       const r = await lanzar(visto, clave.current.clave);
       if (r?.ok) clave.current = null;
       const c = r && !r.ok ? r.choque : null;
       if (c && c.tipo !== "egresado") {
         const choque: Choque = { ...c, datos: c.datos.slice(0, 1) };
-        setAbierta({ modo: "deshacer", ...textos(choque.datos[0]), choque });
+        setAbierta({ deshecho: textos(choque.datos[0]), choque });
       }
       return r;
     },
     [],
   );
 
-  const v = abierta ?? ultima;
-  const comun = v && {
-    choque: abierta?.choque ?? null,
-    alCerrar: () => contestar("cerrar"),
-    zona,
-    tuyo: v.tuyo,
-    descripcion: v.descripcion,
-    escribir: () => v.ahora,
-  };
-  const tarjeta =
-    v && comun ? (
-      // Tocarla o arrastrarla no mueve la hoja que está debajo.
-      <div className="contents" onPointerDown={(e) => e.stopPropagation()}>
-        {v.modo === "elegir" ? (
-          <ChoqueDeGuardado
-            modo="elegir"
-            {...comun}
-            alPoner={() => contestar("poner")}
-            alDejar={() => contestar("dejar")}
-            titulo={v.titulo}
-            alAbrir={v.alAbrir}
-            textoDejar={v.textoDejar}
-            textoPoner={v.textoPoner}
-          />
-        ) : (
-          <ChoqueDeGuardado modo="deshacer" {...comun} />
-        )}
-      </div>
-    ) : null;
+  const u = abierta ?? ultima;
+  const d = u && "deshecho" in u ? u.deshecho : null;
+  const v = u && "textos" in u ? u.textos : null;
+  const tarjeta = d ? (
+    <div className="contents" onPointerDown={(e) => e.stopPropagation()}>
+      <ChoqueDeGuardado
+        modo="deshacer"
+        choque={abierta?.choque ?? null}
+        alCerrar={() => contestar("cerrar")}
+        zona={zona}
+        tuyo={d.tuyo}
+        descripcion={d.descripcion}
+        escribir={() => d.ahora}
+      />
+    </div>
+  ) : v ? (
+    // Tocarla o arrastrarla no mueve la hoja que está debajo.
+    <div className="contents" onPointerDown={(e) => e.stopPropagation()}>
+      {"sinPoner" in v ? (
+        <ChoqueSinPoner
+          {...v}
+          porque={v.sinPoner}
+          choque={abierta?.choque ?? null}
+          zona={zona}
+          alCerrar={() => contestar("cerrar")}
+          alDejar={() => contestar("dejar")}
+        />
+      ) : (
+        <ChoqueDeGuardado
+          modo="elegir"
+          choque={abierta?.choque ?? null}
+          alCerrar={() => contestar("cerrar")}
+          alPoner={() => contestar("poner")}
+          alDejar={() => contestar("dejar")}
+          zona={zona}
+          titulo={v.titulo}
+          descripcion={v.descripcion}
+          tuyo={v.tuyo}
+          alAbrir={v.alAbrir}
+          textoDejar={v.textoDejar}
+          textoPoner={v.textoPoner}
+          escribir={() => v.ahora}
+        />
+      )}
+    </div>
+  ) : null;
   return { guardar, deshacer, tarjeta };
 }

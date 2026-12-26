@@ -1,4 +1,4 @@
--- Para las pruebas de guardados de Quirófano (1461 y siguientes); se carga con «\ir» dentro de la transacción de cada
+-- Para las pruebas de guardados de Quirófano (1348 y siguientes); se carga con «\ir» dentro de la transacción de cada
 -- una. Dos hospitales: en A, Ana (jefa) y Beto (suplente), con el interruptor encendido; en B, Carla (jefa), la vecina,
 -- con el suyo apagado. Los dos moderan su colegiada. En cada uno, una sala propia, otra de la colegiada y un día sin
 -- festivo (pg_temp.dia). Todo ficticio.

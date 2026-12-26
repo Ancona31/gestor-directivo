@@ -86,7 +86,7 @@ for (const [nombre, viewport] of TAMANOS) {
     });
     await expect(hora(beto, "Matutino", "primera cirugía")).toHaveValue("09:00");
     await expect(hora(beto, "Vespertino", "primera cirugía")).toHaveValue("15:30");
-    // Al guardar, la misma hora choca; dejar la de Ana no tira lo demás.
+    // Al guardar, la misma hora choca; al dejar la de Ana se guarda lo demás.
     await guardar(beto);
     const t = tarjetaDeChoque(beto);
     await expect(t.getByRole("heading", { name: "Esa hora ya cambió" })).toBeVisible();
@@ -103,8 +103,7 @@ for (const [nombre, viewport] of TAMANOS) {
     await t.getByRole("button", { name: "Dejar 08:30" }).click();
     await expect(hora(beto, "Matutino", "primera cirugía")).toHaveValue("08:30");
     await expect(hora(beto, "Vespertino", "primera cirugía")).toHaveValue("15:30");
-    expect(vale("vespertino:primera")).toBe("15:00");
-    await guardar(beto);
+    // Lo demás se guarda sin tocar otra vez.
     await expect.poll(() => vale("vespertino:primera")).toBe("15:30");
     expect([vale("matutino:primera"), vale("matutino:fin")]).toEqual(["08:30", "13:00"]);
 

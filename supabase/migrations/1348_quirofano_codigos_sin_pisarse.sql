@@ -1,4 +1,4 @@
--- 1461 · Quirófano: código, donadores, anestesiólogo y procedencia sin pisarse (fase 1 de guardados, pieza 2;
+-- 1348 · Quirófano: código, donadores, anestesiólogo y procedencia sin pisarse (fase 1 de guardados, pieza 2;
 -- docs/propuestas/fase-1-guardados.md). Parte de las versiones vigentes; parámetros nuevos, opcionales y al final.
 --
 --  · Código de la operación y del diagnóstico: ya ganaba el primero, pero al segundo se le decía «guardado». Ahora se le
@@ -36,12 +36,12 @@ begin
   if p_visto is not null and (jsonb_typeof(p_visto) <> 'object' or p_visto - '{operacion,diagnostico}'::text[] <> '{}') then
     raise exception 'Revisa los datos' using errcode = '22023', hint = 'visto';
   end if;
-  v_repetido := app.quirofano_repetido(p_clave, 'completar_codigo', jsonb_build_array(p_cirugia, p_procedimiento_cie9,
+  v_repetido := app.guardado_repetido(p_clave, 'completar_codigo', jsonb_build_array(p_cirugia, p_procedimiento_cie9,
     p_procedimiento_texto, p_diagnostico_cie10, p_diagnostico_texto));
   if v_repetido is not null then
     return v_repetido;
   end if;
-  v_protegido := p_visto is not null and app.quirofano_protegido();
+  v_protegido := p_visto is not null and app.guardados_protegidos('quirofano');
   select * into c from public.cirugias x
    where x.id = p_cirugia and x.servicio_id = v_servicio and x.unidad_id = v_unidad for update;
   if c.id is null then
@@ -68,7 +68,7 @@ begin
     v_dx := case when c.diagnostico_cie10 is null then v_dx end;
   end if;
   if v_op is null and v_dx is null then
-    return app.quirofano_listo(p_clave, jsonb_build_object('cirugia_id', c.id, 'cambio', false));
+    return app.guardado_listo(p_clave, jsonb_build_object('cirugia_id', c.id, 'cambio', false));
   end if;
   update public.cirugias x
      set procedimiento_planeado_cie9 = coalesce(v_op ->> 'codigo', x.procedimiento_planeado_cie9),
@@ -77,7 +77,7 @@ begin
          diagnostico_cie10 = coalesce(v_dx ->> 'codigo', x.diagnostico_cie10),
          diagnostico_texto = case when v_dx is not null then v_dx ->> 'texto' else x.diagnostico_texto end
    where x.id = c.id;
-  return app.quirofano_listo(p_clave, jsonb_build_object('cirugia_id', c.id, 'cambio', true));
+  return app.guardado_listo(p_clave, jsonb_build_object('cirugia_id', c.id, 'cambio', true));
 end $$;
 revoke all on function app.fn_completar_codigo(uuid, text, text, text, text, jsonb, uuid) from public, anon, service_role;
 grant execute on function app.fn_completar_codigo(uuid, text, text, text, text, jsonb, uuid) to authenticated;
@@ -112,7 +112,7 @@ begin
   if p_visto is not null and (jsonb_typeof(p_visto) <> 'object' or p_visto - '{operacion,diagnostico}'::text[] <> '{}') then
     raise exception 'Revisa los datos' using errcode = '22023', hint = 'visto';
   end if;
-  v_protegido := p_visto is not null and app.quirofano_protegido();
+  v_protegido := p_visto is not null and app.guardados_protegidos('quirofano');
   r := app.mesa_ref_normal(v_unidad, p_ref_tipo, p_ref_id);
   if r ->> 'tipo' = 'pendiente' then
     raise exception 'Esa cirugía ya trae su código' using errcode = 'P0001', hint = 'estado';
@@ -132,7 +132,7 @@ begin
   elsif not app.mesa_es_suyo(c, v_sh, (pr ->> 'servicio_id')::uuid) then
     raise exception 'Cirugía no encontrada' using errcode = 'P0002';
   end if;
-  v_repetido := app.quirofano_repetido(p_clave, 'mesa_completar_codigo', jsonb_build_array(r, p_procedimiento_cie9,
+  v_repetido := app.guardado_repetido(p_clave, 'mesa_completar_codigo', jsonb_build_array(r, p_procedimiento_cie9,
     p_procedimiento_texto, p_diagnostico_cie10, p_diagnostico_texto));
   if v_repetido is not null then
     return v_repetido;
@@ -192,10 +192,10 @@ begin
               v_op ->> 'codigo', v_op ->> 'texto',
               coalesce((v_mat ->> 'requiere')::boolean, false), 'hospitalizacion')
       returning * into x;
-      return app.quirofano_listo(p_clave, jsonb_build_object('cirugia_id', x.id, 'cambio', true));
+      return app.guardado_listo(p_clave, jsonb_build_object('cirugia_id', x.id, 'cambio', true));
     end if;
     if v_op is null and v_dx is null and x.diagnostico_cie10 is not null then
-      return app.quirofano_listo(p_clave, jsonb_build_object('cirugia_id', x.id, 'cambio', false));
+      return app.guardado_listo(p_clave, jsonb_build_object('cirugia_id', x.id, 'cambio', false));
     end if;
     update public.cirugias y
        set procedimiento_planeado_cie9 = coalesce(v_op ->> 'codigo', y.procedimiento_planeado_cie9),
@@ -207,7 +207,7 @@ begin
                                     else left(e.diagnostico_texto, 500) end
      where y.id = x.id
     returning * into x;
-    return app.quirofano_listo(p_clave, jsonb_build_object('cirugia_id', x.id, 'cambio', true));
+    return app.guardado_listo(p_clave, jsonb_build_object('cirugia_id', x.id, 'cambio', true));
   end if;
   select * into x from public.cirugias y where y.id = (r ->> 'id')::uuid and y.unidad_id = v_unidad for update;
   if x.id is null then
@@ -217,7 +217,7 @@ begin
     raise exception 'Esa cirugía ya tiene fecha o ya no está en la cola' using errcode = 'P0001', hint = 'estado';
   end if;
   if x.procedimiento_planeado_cie9 is not null and not (v_protegido and p_visto ? 'operacion') then
-    return app.quirofano_listo(p_clave, jsonb_build_object('cirugia_id', x.id, 'cambio', false));
+    return app.guardado_listo(p_clave, jsonb_build_object('cirugia_id', x.id, 'cambio', false));
   end if;
   v_op := app.operacion_capturada(p_procedimiento_cie9, p_procedimiento_texto);
   if v_protegido and p_visto ? 'operacion'
@@ -225,12 +225,12 @@ begin
        jsonb_build_object('operacion', app.codigo_visto(x.procedimiento_planeado_cie9, x.procedimiento_planeado_texto)),
        jsonb_build_object('operacion', v_op),
        '{"operacion": ["procedimiento_planeado_cie9", "procedimiento_planeado_texto"]}') = 'igual' then
-    return app.quirofano_listo(p_clave, jsonb_build_object('cirugia_id', x.id, 'cambio', false));
+    return app.guardado_listo(p_clave, jsonb_build_object('cirugia_id', x.id, 'cambio', false));
   end if;
   update public.cirugias y
      set procedimiento_planeado_cie9 = v_op ->> 'codigo', procedimiento_planeado_texto = v_op ->> 'texto'
    where y.id = x.id;
-  return app.quirofano_listo(p_clave, jsonb_build_object('cirugia_id', x.id, 'cambio', true));
+  return app.guardado_listo(p_clave, jsonb_build_object('cirugia_id', x.id, 'cambio', true));
 end $$;
 revoke all on function app.fn_mesa_completar_codigo(text, uuid, text, text, text, text, jsonb, uuid) from public, anon, service_role;
 grant execute on function app.fn_mesa_completar_codigo(text, uuid, text, text, text, text, jsonb, uuid) to authenticated;
@@ -250,7 +250,7 @@ declare
   d public.mesa_cirugia_datos;
   v_suyo boolean;
   k text;
-  v_protegido boolean := p_visto is not null and app.quirofano_protegido();
+  v_protegido boolean := p_visto is not null and app.guardados_protegidos('quirofano');
   v_igual boolean := false;
 begin
   if p_datos is null or jsonb_typeof(p_datos) <> 'object' then
@@ -282,7 +282,7 @@ begin
       end if;
     end if;
   end loop;
-  if app.quirofano_repetido(p_clave, 'mesa_requisitos', jsonb_build_array(r, p_datos)) is not null then
+  if app.guardado_repetido(p_clave, 'mesa_requisitos', jsonb_build_array(r, p_datos)) is not null then
     return jsonb_build_object('repetido', true, 'protocolo', app.mesa_protocolo_json(pr));
   end if;
   d := app.mesa_datos_tomar(v_unidad, r, pr, v_quien);
@@ -317,7 +317,7 @@ begin
      where id = d.id and unidad_id = v_unidad
     returning * into d;
   end if;
-  perform app.quirofano_listo(p_clave, jsonb_build_object('version', d.version));
+  perform app.guardado_listo(p_clave, jsonb_build_object('version', d.version));
   return jsonb_build_object('version', d.version,
                             'protocolo', app.mesa_protocolo_json(app.mesa_protocolo(v_unidad, r ->> 'tipo', (r ->> 'id')::uuid)));
 end $$;
@@ -338,7 +338,7 @@ declare
   v_sala uuid := p_sala;
   v_turno public.turno_quirurgico := p_turno;
   f jsonb;
-  v_protegido boolean := p_visto is not null and app.quirofano_protegido();
+  v_protegido boolean := p_visto is not null and app.guardados_protegidos('quirofano');
   v_ahora text;
   v_visto jsonb;
   v_filas jsonb;
@@ -352,7 +352,7 @@ begin
   if p_visto is not null and (jsonb_typeof(p_visto) <> 'object' or p_visto - '{nombre,filas}'::text[] <> '{}') then
     raise exception 'Revisa los datos' using errcode = '22023', hint = 'visto';
   end if;
-  v_repetido := app.quirofano_repetido(p_clave, 'mesa_anestesiologo',
+  v_repetido := app.guardado_repetido(p_clave, 'mesa_anestesiologo',
     jsonb_build_array(p_fecha, p_sala, p_turno, p_programacion, v_nombre));
   if v_repetido is not null then
     return v_repetido;
@@ -381,7 +381,7 @@ begin
            '{"nombre": ["nombre", "anulado_en"]}') = 'igual'
          and exists (select from public.mesa_anestesiologos a where a.unidad_id = v_unidad and a.anulado_en is null
                                                                 and a.programacion_id = p_programacion and a.nombre = v_nombre) then
-        return app.quirofano_listo(p_clave, jsonb_build_object('nombre', nullif(v_nombre, '')));
+        return app.guardado_listo(p_clave, jsonb_build_object('nombre', nullif(v_nombre, '')));
       end if;
     end if;
     update public.mesa_anestesiologos set anulado_en = clock_timestamp(), anulado_por = m.id
@@ -419,7 +419,7 @@ begin
            jsonb_build_object('nombre', v_ahora), jsonb_build_object('nombre', nullif(v_nombre, '')),
            '{"nombre": ["nombre", "anulado_en"]}') = 'igual'
          and not exists (select from jsonb_each_text(v_filas) x where x.value is distinct from nullif(v_nombre, '')) then
-        return app.quirofano_listo(p_clave, jsonb_build_object('nombre', nullif(v_nombre, '')));
+        return app.guardado_listo(p_clave, jsonb_build_object('nombre', nullif(v_nombre, '')));
       end if;
     end if;
     update public.mesa_anestesiologos set anulado_en = clock_timestamp(), anulado_por = m.id
@@ -430,7 +430,7 @@ begin
       values (v_unidad, app.anfitrion_de(v_unidad), v_fecha, v_sala, v_turno, v_nombre, m.id);
     end if;
   end if;
-  return app.quirofano_listo(p_clave, jsonb_build_object('nombre', nullif(v_nombre, '')));
+  return app.guardado_listo(p_clave, jsonb_build_object('nombre', nullif(v_nombre, '')));
 end $$;
 revoke all on function app.fn_mesa_poner_anestesiologo(date, uuid, public.turno_quirurgico, uuid, text, jsonb, uuid) from public, anon, service_role;
 grant execute on function app.fn_mesa_poner_anestesiologo(date, uuid, public.turno_quirurgico, uuid, text, jsonb, uuid) to authenticated;
@@ -453,7 +453,7 @@ begin
   if p_visto is not null and (jsonb_typeof(p_visto) <> 'object' or p_visto - '{procedencia}'::text[] <> '{}') then
     raise exception 'Revisa los datos' using errcode = '22023', hint = 'visto';
   end if;
-  v_repetido := app.quirofano_repetido(p_clave, 'mesa_procedencia', jsonb_build_array(p_programacion, v_proc));
+  v_repetido := app.guardado_repetido(p_clave, 'mesa_procedencia', jsonb_build_array(p_programacion, v_proc));
   if v_repetido is not null then
     return v_repetido;
   end if;
@@ -467,17 +467,17 @@ begin
   end if;
   select o.procedencia into v_ahora from public.cirugias_otros_servicios o
    where o.id = p.cirugia_otro_id and o.unidad_id = v_unidad for update;
-  if app.quirofano_protegido() and p_visto ? 'procedencia'
+  if app.guardados_protegidos('quirofano') and p_visto ? 'procedencia'
      and app.revisar_guardado('quirofano', 'public.cirugias_otros_servicios', p.cirugia_otro_id, p_visto,
            jsonb_build_object('procedencia', v_ahora), jsonb_build_object('procedencia', v_proc)) = 'igual' then
-    return app.quirofano_listo(p_clave, jsonb_build_object('programacion_id', p.id, 'procedencia', v_proc));
+    return app.guardado_listo(p_clave, jsonb_build_object('programacion_id', p.id, 'procedencia', v_proc));
   end if;
   update public.cirugias_otros_servicios set procedencia = v_proc
    where id = p.cirugia_otro_id and unidad_id = v_unidad and cancelada_en is null
      and procedencia is distinct from v_proc;
   update public.colegiada_pendientes set procedencia = v_proc
    where programacion_id = p.id and unidad_id = v_unidad and procedencia is distinct from v_proc;
-  return app.quirofano_listo(p_clave, jsonb_build_object('programacion_id', p.id, 'procedencia', v_proc));
+  return app.guardado_listo(p_clave, jsonb_build_object('programacion_id', p.id, 'procedencia', v_proc));
 end $$;
 revoke all on function app.fn_mesa_poner_procedencia(uuid, text, jsonb, uuid) from public, anon, service_role;
 grant execute on function app.fn_mesa_poner_procedencia(uuid, text, jsonb, uuid) to authenticated;

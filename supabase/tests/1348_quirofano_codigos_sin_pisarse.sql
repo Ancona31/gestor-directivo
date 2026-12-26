@@ -1,4 +1,4 @@
--- 1461 · Código, donadores, anestesiólogo y procedencia sin pisarse, con dos hospitales (lib/quirofano_dos_personas.sql).
+-- 1348 · Código, donadores, anestesiólogo y procedencia sin pisarse, con dos hospitales (lib/quirofano_dos_personas.sql).
 -- En cada uno: el mismo dato choca y dice qué hay y quién; «poner lo mío» entra; repetir la clave no guarda otra vez;
 -- apagado o sin lo visto, como antes; la vecina no lo encuentra y el aviso no le dice nada.
 begin;
@@ -215,34 +215,123 @@ begin
 end $$;
 reset role;
 
--- 7. Dora modera con su cuenta, sin ser jefa ni suplente: guarda igual que antes, con el interruptor apagado y encendido.
-insert into auth.users (id, is_anonymous) values (pg_temp.k('dora'), false);
-insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, auth_user_id)
-  values (pg_temp.k('p-dora'), pg_temp.k('ua'), pg_temp.k('sa'), 'medico_base', 'Dora', pg_temp.k('dora'));
-insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula)
-  values (pg_temp.k('p-dora'), pg_temp.k('ua'), pg_temp.k('sa'), '814600009');
+-- 7. Dora modera con su cuenta, sin ser jefa ni suplente; Elsa, igual en B. Apagado, guardan como siempre; encendido, se
+-- les compara y se sabe que fueron ellas (1339).
+insert into auth.users (id, is_anonymous) values (pg_temp.k('dora'), false), (pg_temp.k('elsa'), false);
+insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, auth_user_id) values
+  (pg_temp.k('p-dora'), pg_temp.k('ua'), pg_temp.k('sa'), 'medico_base', 'Dora', pg_temp.k('dora')),
+  (pg_temp.k('p-elsa'), pg_temp.k('ub'), pg_temp.k('sb'), 'medico_base', 'Elsa', pg_temp.k('elsa'));
+insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula) values
+  (pg_temp.k('p-dora'), pg_temp.k('ua'), pg_temp.k('sa'), '814600009'), (pg_temp.k('p-elsa'), pg_temp.k('ub'), pg_temp.k('sb'), '814600008');
 select pg_temp.soy('ana');
 select app.fn_nombrar_moderador(pg_temp.k('p-dora'), pg_temp.k('sa'));
-create function pg_temp.guarda_dora(n text) returns void language plpgsql as $$
+select pg_temp.soy('carla');
+select app.fn_nombrar_moderador(pg_temp.k('p-elsa'), pg_temp.k('sb'));
+select pg_temp.guardar('cx7', pg_temp.externa('a', 7, null, null));
+insert into public.mesa_cirugia_datos (unidad_id, servicio_id, ref_tipo, ref_id, servicio_hospital_id, subida_en, subida_por)
+  select h.unidad_id, h.servicio_argus_id, 'cirugia', pg_temp.t('cx7'), h.id, now(), pg_temp.k('p-ana')
+    from public.servicios_hospital h where h.unidad_id = pg_temp.k('ua') and h.servicio_argus_id = pg_temp.k('sa');
+insert into public.cirugias_otros_servicios (id, unidad_id, servicio_id, servicio_hospital_id, paciente_nombre)
+  select pg_temp.k('otro-b'), pg_temp.k('ub'), pg_temp.k('sb'), h.id, 'Paciente Ficticio' from public.servicios_hospital h
+   where h.unidad_id = pg_temp.k('ub') and h.servicio_argus_id is null and h.quitado_en is null order by h.nombre limit 1;
+insert into public.programaciones_quirofano (id, unidad_id, servicio_id, servicio_hospital_id, sala_id, fecha, turno, inicio, fin,
+    cirugia_otro_id, estado, espacio, origen)
+  select pg_temp.k('prog-otro-b'), o.unidad_id, o.servicio_id, o.servicio_hospital_id, pg_temp.t('sala-b'), pg_temp.dia('ub'), 'matutino',
+    (pg_temp.dia('ub') + time '08:00') at time zone z, (pg_temp.dia('ub') + time '09:00') at time zone z, o.id, 'propuesta', 1, 'apartado'
+    from public.cirugias_otros_servicios o, app.zona_horaria_unidad(pg_temp.k('ub')) z where o.id = pg_temp.k('otro-b');
+
+-- Lo que se le manda a cada función, con lo visto y la clave al final.
+create function pg_temp.q(cual text, nuevo text, visto jsonb, clave uuid default null) returns text language sql as $$
+  select case cual
+    when 'procedencia' then format('select app.fn_mesa_poner_procedencia(%L, %L, %L, %L)', pg_temp.k('prog-otro'), nuevo, visto, clave)
+    when 'donadores' then format('select app.fn_mesa_requisitos(''cirugia'', %L, %L, p_visto => %L, p_clave => %L)', pg_temp.t('cx4'),
+      jsonb_build_object('donadores', nuevo::int), visto, clave)
+    when 'anestesiologo' then format('select app.fn_mesa_poner_anestesiologo(%L, %L, ''matutino'', null, %L, %L, %L)', pg_temp.dia('ua'),
+      pg_temp.t('propia-a'), nuevo, visto, clave)
+    else format('select app.fn_mesa_completar_codigo(''cirugia'', %L, ''47.09'', %L, p_visto => %L, p_clave => %L)', pg_temp.t(cual),
+      nuevo, visto, clave) end $$;
+grant execute on function pg_temp.q(text, text, jsonb, uuid) to public;
+set local role authenticated;
+do $$
+declare
+  nada constant jsonb := jsonb_build_object('filas', jsonb_build_object(pg_temp.t('p3')::text, null, pg_temp.t('p4')::text, null));
 begin
+  -- Apagado: queda lo suyo, aunque lo visto sea viejo. La clave repetida no lo vuelve a guardar.
   perform pg_temp.soy('dora');
-  perform app.fn_mesa_poner_procedencia(pg_temp.k('prog-otro'), 'Cama ' || n, '{"procedencia": null}', pg_temp.k('dora-p' || n));
-  perform app.fn_mesa_requisitos('cirugia', pg_temp.t('cx4'), jsonb_build_object('donadores', n::int),
-    p_visto => '{"donadores": 9}', p_clave => pg_temp.k('dora-r' || n));
-  perform app.fn_mesa_poner_anestesiologo(pg_temp.dia('ua'), pg_temp.t('propia-a'), 'matutino', null, 'Dra. ' || n, '{"filas": {}}',
-    pg_temp.k('dora-a' || n));
-  perform app.fn_mesa_completar_codigo('cirugia', pg_temp.t('ajena'), '47.09', 'De Dora', p_visto => '{"operacion": null}',
-    p_clave => pg_temp.k('dora-c' || n));
-  assert pg_temp.procedencia() = 'Cama ' || n and pg_temp.donadores('cx4') = n::int
-     and pg_temp.hoja() = format('Dra. %1$s,Dra. %1$s', n) and pg_temp.op('ajena') = '47.01|De Ana|S72.0', n;
+  execute pg_temp.q('procedencia', 'Cama 1', '{"procedencia": null}', pg_temp.k('dora-1'));
+  execute pg_temp.q('donadores', '0', '{"donadores": 9}');
+  execute pg_temp.q('anestesiologo', 'Dra. Mod', nada);
+  execute pg_temp.q('ajena', 'De Dora', '{"operacion": null}');
+  assert pg_temp.procedencia() = 'Cama 1' and pg_temp.donadores('cx4') = 0 and pg_temp.hoja() = 'Dra. Mod,Dra. Mod'
+     and pg_temp.op('ajena') = '47.01|De Ana|S72.0', 'apagado, como antes';
+  execute pg_temp.q('procedencia', 'Cama 2', null);
+  execute pg_temp.q('procedencia', 'Cama 1', '{"procedencia": null}', pg_temp.k('dora-1'));
+  assert pg_temp.procedencia() = 'Cama 2', 'repetida';
 end $$;
-grant execute on function pg_temp.guarda_dora(text) to public;
-set local role authenticated;
-select pg_temp.guarda_dora('1');
 reset role;
-select app.proteger_guardados(pg_temp.k('sa'), 'quirofano', true);
+select app.proteger_guardados(pg_temp.k('sa'), 'quirofano', true), app.proteger_guardados(pg_temp.k('sb'), 'quirofano', true);
 set local role authenticated;
-select pg_temp.guarda_dora('2');
+do $$
+declare
+  nada constant jsonb := jsonb_build_object('filas', jsonb_build_object(pg_temp.t('p3')::text, null, pg_temp.t('p4')::text, null));
+begin
+  -- Ana guarda primero: a Dora se le dice qué hay.
+  perform pg_temp.soy('ana');
+  execute pg_temp.q('procedencia', 'Cama 1', '{"procedencia": "Cama 2"}');
+  execute pg_temp.q('donadores', '2', '{"donadores": 0}');
+  execute pg_temp.q('anestesiologo', 'Dra. Uno', '{"nombre": "Dra. Mod"}');
+  perform pg_temp.soy('dora');
+  assert pg_temp.choque(pg_temp.q('procedencia', 'Cama 9', '{"procedencia": null}')) = 'procedencia|Cama 1|Ana';
+  assert pg_temp.choque(pg_temp.q('donadores', '1', '{"donadores": 0}')) = 'donadores|2|Ana';
+  assert pg_temp.choque(pg_temp.q('anestesiologo', 'Dr. Dos', nada)) = 'nombre|Dra. Uno|Ana';
+  assert pg_temp.choque(pg_temp.q('ajena', 'De Dora', '{"operacion": null}')) like 'operacion|%De Ana%|Ana';
+  assert pg_temp.procedencia() = 'Cama 1' and pg_temp.donadores('cx4') = 2 and pg_temp.hoja() = 'Dra. Uno,Dra. Uno', 'no guardó nada';
+  -- Con lo que se le enseñó, el suyo; y al revés, a Ana se le dice que fue Dora.
+  execute pg_temp.q('procedencia', 'Cama 9', '{"procedencia": "Cama 1"}', pg_temp.k('dora-2'));
+  execute pg_temp.q('donadores', '1', '{"donadores": 2}', pg_temp.k('dora-3'));
+  execute pg_temp.q('anestesiologo', 'Dr. Dos', '{"nombre": "Dra. Uno"}', pg_temp.k('dora-4'));
+  execute pg_temp.q('cx7', 'De Dora', '{"operacion": null}', pg_temp.k('dora-5'));
+  perform pg_temp.soy('ana');
+  assert pg_temp.choque(pg_temp.q('procedencia', 'Cama 3', '{"procedencia": "Cama 1"}')) = 'procedencia|Cama 9|Dora';
+  assert pg_temp.choque(pg_temp.q('donadores', '0', '{"donadores": 2}')) = 'donadores|1|Dora';
+  assert pg_temp.choque(pg_temp.q('anestesiologo', 'Dra. Tres', '{"nombre": "Dra. Uno"}')) = 'nombre|Dr. Dos|Dora';
+  assert pg_temp.choque(pg_temp.q('cx7', 'De Ana', '{"operacion": null}')) like 'operacion|%De Dora%|Dora';
+  execute pg_temp.q('procedencia', 'Cama 3', '{"procedencia": "Cama 9"}');
+  execute pg_temp.q('donadores', '2', '{"donadores": 1}');
+  execute pg_temp.q('anestesiologo', 'Dra. Tres', '{"nombre": "Dr. Dos"}');
+  -- Las claves de Dora, repetidas: contestan lo mismo y no pisan a Ana.
+  perform pg_temp.soy('dora');
+  execute pg_temp.q('procedencia', 'Cama 9', '{"procedencia": "Cama 1"}', pg_temp.k('dora-2'));
+  execute pg_temp.q('donadores', '1', '{"donadores": 2}', pg_temp.k('dora-3'));
+  execute pg_temp.q('anestesiologo', 'Dr. Dos', '{"nombre": "Dra. Uno"}', pg_temp.k('dora-4'));
+  execute pg_temp.q('cx7', 'De Dora', '{"operacion": null}', pg_temp.k('dora-5'));
+  assert pg_temp.procedencia() = 'Cama 3' and pg_temp.donadores('cx4') = 2 and pg_temp.hoja() = 'Dra. Tres,Dra. Tres'
+     and pg_temp.op('cx7') = '47.09|De Dora|S72.0', 'repetidas';
+  -- Lo que es solo de jefatura sigue sin poder.
+  assert pg_temp.falla(format('select app.fn_completar_codigo(%L, ''47.01'', ''Otra'', p_visto => ''{"operacion": null}'')', pg_temp.t('cx7')))
+         ->> 'codigo' = '42501';
+end $$;
+-- En B, lo mismo entre Carla y Elsa; y Elsa no encuentra lo de A.
+do $$
+declare
+  p constant text := format('select app.fn_mesa_poner_procedencia(%L, %%L, %%L)', pg_temp.k('prog-otro-b'));
+  d constant text := format('select app.fn_mesa_requisitos(''cirugia'', %L, %%L, p_visto => %%L)', pg_temp.t('cxb'));
+begin
+  perform pg_temp.soy('carla');
+  execute format(p, 'Cama 1', '{"procedencia": null}');
+  execute format(d, '{"donadores": 2}', '{"donadores": 0}');
+  perform pg_temp.soy('elsa');
+  assert pg_temp.choque(format(p, 'Cama 9', '{"procedencia": null}')) = 'procedencia|Cama 1|Carla';
+  assert pg_temp.choque(format(d, '{"donadores": 1}', '{"donadores": 0}')) = 'donadores|2|Carla';
+  execute format(p, 'Cama 9', '{"procedencia": "Cama 1"}');
+  perform pg_temp.soy('carla');
+  assert pg_temp.choque(format(p, 'Cama 3', '{"procedencia": "Cama 1"}')) = 'procedencia|Cama 9|Elsa';
+  perform pg_temp.soy('elsa');
+  assert pg_temp.no_la_ve(pg_temp.q('procedencia', 'Cama 9', '{"procedencia": null}'));
+  assert pg_temp.no_la_ve(pg_temp.q('donadores', '1', '{"donadores": 0}'));
+  assert pg_temp.no_la_ve(pg_temp.q('anestesiologo', 'De Elsa', '{"nombre": null}'));
+  assert pg_temp.no_la_ve(pg_temp.q('cx7', 'De Elsa', '{"operacion": null}'));
+end $$;
 reset role;
 
 rollback;

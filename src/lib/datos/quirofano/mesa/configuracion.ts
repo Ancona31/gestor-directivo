@@ -261,7 +261,7 @@ export async function palomearRequisitos(
   d: {
     ref: RefCirugia;
     datos: DatosRequisito;
-    /** Cómo se veía cada uno al tocarlo (1461). */
+    /** Cómo se veía cada uno al tocarlo (1348). */
     visto?: Visto<DatosRequisito>;
     clave?: string;
   },
