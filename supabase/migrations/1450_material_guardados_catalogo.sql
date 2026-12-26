@@ -1,6 +1,6 @@
 -- 1450 · Material: sistemas, juegos y claves usan la regla de los guardados (docs/propuestas/fase-1-guardados.md §3), y lo
 -- demás de proveedores y contratos deja de chocar por la versión de la fila.
--- Provisional: el número final lo da el Project Manager al unir. Va después de 1445.
+-- Provisional: el número final lo da el Project Manager al unir. Va después de 1357.
 --
 -- Qué se perdía o se rechazaba de más:
 --  · Sistemas y juegos: el segundo «Guardar» borraba la pieza que otro acababa de agregar.

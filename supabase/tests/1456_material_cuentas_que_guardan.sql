@@ -241,7 +241,7 @@ insert into casos values
   $q$app.fn_guardar_empresa_proveedora(pg_temp.k('empresa'), 'Primera Ficticia', 'Mío', null, null, {version:empresas_proveedoras:empresa}, '{"nombre": "Primera Ficticia", "contacto": null, "telefono": null, "correo": null}', {clave})$q$,
   $q$app.fn_guardar_empresa_proveedora(pg_temp.k('empresa'), 'Primera Ficticia', 'Del otro', null, null, {version:empresas_proveedoras:empresa})$q$,
   $q$select contacto from public.empresas_proveedoras where id = pg_temp.k('empresa')$q$, 'Mío', 'PT409:conflicto_version', 'PT409:dato_cambio', null),
--- Nueva en 1445: antes se llamaba directo a la de Acceso.
+-- Nueva en 1357: antes se llamaba directo a la de Acceso.
 ('fn_ligar_proveedor_material', 'jefatura', $q$app.fn_cambiar_datos_proveedor(pg_temp.u('p-proveedor_sin_empresa'), null, null, pg_temp.k('empresa')::text)$q$,
   $q$app.fn_ligar_proveedor_material(pg_temp.u('p-proveedor_sin_empresa'), pg_temp.k('empresa'), '{"empresa": null}', {clave})$q$,
   $q$app.fn_cambiar_datos_proveedor(pg_temp.u('p-proveedor_sin_empresa'), null, null, pg_temp.k('empresa2')::text)$q$,
