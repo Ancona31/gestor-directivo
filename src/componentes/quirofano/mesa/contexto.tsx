@@ -1,5 +1,7 @@
 "use client";
 
+import type { Choque } from "@/lib/dominio/guardado";
+import type { LugaresMesa } from "./useLugaresMesa";
 import { createContext, useContext, type ReactNode } from "react";
 import type { Propuesta } from "@/lib/dominio/quirofano/mesa/acomodo";
 import type {
@@ -40,6 +42,8 @@ export interface OpcionesEjecutar {
   conForzar?: (forzar: boolean) => Promise<ResultadoMesa<object>>;
   /** Dónde decir el rechazo, si hay una ficha encima: el aviso de la mesa quedaría detrás. */
   alFallar?: (mensaje: string) => void;
+  /** Otra persona ya la cambió y no se guardó (`dejo`: tocó «Dejar el de ahora»). */
+  alChocar?: (choque: Choque, dejo: boolean) => void;
 }
 
 export interface ContextoMesa {
@@ -82,6 +86,8 @@ export interface ContextoMesa {
   /** Volver a leer la mesa (lo que cambió fuera de `ejecutar`: requisitos, compromisos…). */
   refrescar(): void;
   ejecutar(f: () => Promise<ResultadoMesa<object>>, opciones?: OpcionesEjecutar): Promise<boolean>;
+  /** Apartar, mover, regresar a la cola y tiempo, sin pisar lo de otra persona. */
+  lugares: LugaresMesa;
   /** La clave de cada envío: la misma al reintentar mientras no se conozca el resultado. */
   claves: ClavesDeEnvio;
   /** Cómo va el panel de la izquierda (escritorio). */

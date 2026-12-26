@@ -1,5 +1,6 @@
 "use client";
 
+import type { LoVistoMesa } from "./useLugaresMesa";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { Alerta, Boton, clasesBoton, Icono, Modal } from "@/componentes/ui";
@@ -8,11 +9,8 @@ import { rotuloTurno } from "@/lib/dominio/quirofano/mesa/horario";
 import { permisosMesa } from "@/lib/dominio/quirofano/mesa/permisos";
 import type { CirugiaMesa, LecturaMesa } from "@/lib/dominio/quirofano/mesa/tipos";
 import {
-  cambiarDuracionAccion,
   decidirDesacuerdoAccion,
   decidirNoListoAccion,
-  liberarAccion,
-  moverAccion,
   responderPropuestaAccion,
 } from "@/lib/servidor/quirofano/mesa/mesa";
 import { ETIQUETA_TIEMPO_SALA } from "@/lib/dominio/quirofano/tiempo-sala";
@@ -271,38 +269,33 @@ export function FichaCirugia({ cirugia: c, lectura, alCerrar }: PropsFichaCirugi
   const cambiarCompleto = async (v: boolean) => {
     if (!ejecutar || !c.turno) return;
     const lugar = { salaId: c.salaId, fecha: c.fecha, turno: c.turno, espacio: 1, completo: v };
-    const ok = await ejecutar(
-      () => moverAccion({ programacionId: c.programacionId, version: c.version, lugar }),
-      {
-        exito: v ? "Ocupa el turno completo" : "Vuelve a un espacio",
-        conForzar: (forzar) =>
-          moverAccion({ programacionId: c.programacionId, version: c.version, lugar, forzar }),
-      },
-    );
+    const visto: LoVistoMesa = {};
+    const mandar = (forzar?: boolean) =>
+      m!.lugares.mover(c, lugar, { nombre: pacienteCorto(c.paciente), forzar, visto });
+    const ok = await ejecutar(() => mandar(), {
+      exito: v ? "Ocupa el turno completo" : "Vuelve a un espacio",
+      conForzar: mandar,
+    });
     if (ok) alCerrar();
   };
 
   const guardarDuracion = async () => {
     if (!ejecutar || duracion === c.duracionMin) return;
-    const ok = await ejecutar(
-      () =>
-        cambiarDuracionAccion({
-          programacionId: c.programacionId,
-          version: c.version,
-          duracionMin: duracion,
-        }),
-      {
-        exito: `Tiempo de sala: ${duracionTexto(duracion)}`,
-        conForzar: (forzar) =>
-          cambiarDuracionAccion({
-            programacionId: c.programacionId,
-            version: c.version,
-            duracionMin: duracion,
-            forzar,
-          }),
+    const visto: LoVistoMesa = {};
+    const mandar = (forzar?: boolean) =>
+      m!.lugares.tiempo(c, duracion, { nombre: pacienteCorto(c.paciente), forzar, visto });
+    let choco = false;
+    const ok = await ejecutar(() => mandar(), {
+      exito: `Tiempo de sala: ${duracionTexto(duracion)}`,
+      conForzar: mandar,
+      alChocar: (choque, dejo) => {
+        choco = true;
+        // Con la X sigue lo que se puso; al dejar el de ahora, ese.
+        const ahora = dejo && choque.tipo !== "egresado" ? choque.datos[0]?.ahora : null;
+        if (typeof ahora === "number") setDuracion(ahora);
       },
-    );
-    if (!ok) setDuracion(c.duracionMin);
+    });
+    if (!ok && !choco) setDuracion(c.duracionMin);
   };
 
   return (
@@ -477,7 +470,7 @@ export function FichaCirugia({ cirugia: c, lectura, alCerrar }: PropsFichaCirugi
             alElegir: () => {
               setConfirmarLiberar(false);
               void correr(
-                () => liberarAccion({ programacionId: c.programacionId, version: c.version }),
+                () => m!.lugares.liberar(c, { nombre: pacienteCorto(c.paciente) }),
                 permisos.extemporaneo ? "Pedido: queda por autorizar" : "Espacio liberado",
               );
             },

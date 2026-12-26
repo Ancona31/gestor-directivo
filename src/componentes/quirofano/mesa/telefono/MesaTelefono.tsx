@@ -1,5 +1,6 @@
 "use client";
 
+import { useLugaresMesa, type LoVistoMesa } from "../useLugaresMesa";
 import { usePathname } from "next/navigation";
 import {
   useCallback,
@@ -32,12 +33,8 @@ import { RUTA_QUIROFANO, RUTA_QUIROFANO_COLEGIADA } from "@/lib/navegacion/bloqu
 import { fallaDeAccionCallada, llamarAccion } from "@/lib/navegacion/acciones";
 import { leerAvisosMesaAccion } from "@/lib/servidor/quirofano/mesa/extemporanea";
 import {
-  apartarAccion,
-  cambiarDuracionAccion,
   leerBandejaMesaAccion,
-  liberarAccion,
   llegueAccion,
-  moverAccion,
   responderPeticionAccion,
   responderPropuestaAccion,
 } from "@/lib/servidor/quirofano/mesa/mesa";
@@ -60,6 +57,7 @@ import {
   enlaceMiServicio,
   evaluarSoltar,
   mapaServicios,
+  pacienteCorto,
   rangoSemana,
   servicioDeTomada,
   type Tomada,
@@ -68,6 +66,8 @@ import { BarraToma, BotonIcono, CabeceraTelefono, PieTelefono } from "../../tele
 import { CalendarioColegiada, type VistaTelefono } from "./CalendarioColegiada";
 import {
   apilarPaso,
+  completarPasoMesa,
+  vistoDePaso,
   cambiarId,
   lugarDe,
   sigueComoQuedo,
@@ -291,14 +291,23 @@ export function MesaTelefono({
     return `${diaCorto(l.fecha)}, ${salas.get(l.salaId)?.nombre ?? "Sala"}${h ? `, ${h}` : ""}`;
   };
 
-  /** Reintentar lo mismo tras perder la respuesta manda la misma clave (`claves.ts`). */
-  const apartarConClave = (
-    envio: Omit<Parameters<typeof apartarAccion>[0], "forzar" | "clave">,
-    forzar?: boolean,
-  ) => claves.enviar(envio, (clave) => apartarAccion({ ...envio, forzar, clave }));
+  const nombreDeSala = useCallback(
+    (id: string) => lectura.salas.find((s) => s.id === id)?.nombre,
+    [lectura],
+  );
+  /** Sin pisar lo de otra persona; repetir lo mismo tras perder la respuesta manda la misma clave. */
+  const { lugares, tarjeta: tarjetaDeLugar } = useLugaresMesa(
+    zona,
+    lectura.generadoEn,
+    nombreDeSala,
+  );
 
   /** Apartar o mover: el mismo camino para tocar, para «Mover» y para arrastrar. */
-  function poner(x: Tomada, l: LugarTel, op: { forzar?: boolean; alListo?: () => void } = {}) {
+  function poner(
+    x: Tomada,
+    l: LugarTel,
+    op: { forzar?: boolean; alListo?: () => void; visto?: LoVistoMesa } = {},
+  ) {
     setError(null);
     if (
       x.tipo === "cola" &&
@@ -316,26 +325,28 @@ export function MesaTelefono({
     };
     iniciar(async () => {
       const lugar = { ...l, espacio: l.completo ? 1 : l.espacio };
+      const nombre = pacienteCorto((x.tipo === "cola" ? x.item : x.cirugia).paciente);
+      const visto = op.visto ?? {};
       const r = await llamarAccion(
         x.tipo === "cola"
-          ? apartarConClave({ ref: x.item.ref, lugar, duracionMin: x.duracionMin }, op.forzar)
-          : moverAccion({
-              programacionId: x.cirugia.programacionId,
-              version: x.cirugia.version,
-              lugar,
-              forzar: op.forzar,
-            }),
+          ? lugares.apartar(x.item.ref, lugar, x.duracionMin, { nombre, forzar: op.forzar, visto })
+          : lugares.mover(x.cirugia, lugar, { nombre, forzar: op.forzar, visto }),
         { callada: true },
       );
       if (!r) return falla(noSabemosSi());
       if (!r.ok) {
+        if (r.choque) {
+          // La tarjeta ya dijo qué hay y quién la cambió: se vuelve a leer y se ve.
+          setMoviendo(null);
+          return semana.refrescar();
+        }
         if (r.codigo === "confirmar_forzar") {
           setMoviendo(null);
           setConfirmar({
             titulo: "Se pasa del turno",
             mensaje: `${r.mensaje}. ¿La pones de todos modos? Quedará con aviso.`,
             etiqueta: "Ponerla así",
-            hacer: () => poner(x, l, { ...op, forzar: true }),
+            hacer: () => poner(x, l, { ...op, visto, forzar: true }),
           });
           return;
         }
@@ -348,19 +359,25 @@ export function MesaTelefono({
       setTomada(null);
       setHoja(null);
       setFichaId(null);
+      let paso: PasoMesa | null = null;
       if (!q.porAutorizar) {
         const desde = x.tipo === "mover" ? lugarDe(x.cirugia) : null;
-        const paso: PasoMesa =
+        paso = completarPasoMesa(
           x.tipo === "mover" && desde
-            ? { tipo: "mover", programacionId: q.programacionId, desde, hacia: lugar }
-            : { tipo: "apartar", programacionId: q.programacionId, hacia: lugar };
-        setPila((a) => apilarPaso(a, paso));
+            ? { tipo: "mover", programacionId: q.programacionId, desde, hacia: lugar, nombre }
+            : { tipo: "apartar", programacionId: q.programacionId, hacia: lugar, nombre },
+          q.reemplazo,
+        );
+        if (paso) {
+          const nuevo = paso;
+          setPila((a) => apilarPaso(a, nuevo));
+        }
       }
       avisar({
         titulo: q.porAutorizar ? "Queda por autorizar" : x.tipo === "mover" ? "Movida" : "Apartada",
         mensaje: [dondeQuedo(lugar, q.inicio), ...r.avisos].join(" · "),
         tono: q.porAutorizar ? "naranja" : "verde",
-        deshacer: !q.porAutorizar,
+        deshacer: !!paso,
       });
       // Se ve dónde quedó.
       if (vista !== "mes") irADia(lugar.fecha);
@@ -387,8 +404,9 @@ export function MesaTelefono({
     });
   };
 
-  const accionFicha = (c: CirugiaMesa, a: AccionFicha, forzar = false) => {
+  const accionFicha = (c: CirugiaMesa, a: AccionFicha, forzar = false, visto: LoVistoMesa = {}) => {
     setError(null);
+    const nombre = pacienteCorto(c.paciente);
     if (a.tipo === "mover") {
       setFichaId(null);
       setTomada({ tipo: "mover", cirugia: c, completo: c.turnoCompleto });
@@ -434,63 +452,63 @@ export function MesaTelefono({
           tono: "verde",
         });
       } else if (a.tipo === "liberar") {
-        const r = await llamarAccion(
-          liberarAccion({ programacionId: c.programacionId, version: c.version }),
-        );
+        const r = await llamarAccion(lugares.liberar(c, { nombre, visto }));
         if (!r) return;
-        if (!r.ok) return fallaDeFicha(r.mensaje);
+        if (!r.ok) return r.choque ? semana.refrescar() : fallaDeFicha(r.mensaje);
         setFichaId(null);
         const desde = lugarDe(c);
         // Sin protocolo completo la base no la dejaría volver a apartar: no se ofrece deshacer.
-        const puede = !r.porAutorizar && !!desde && c.protocolo.completo;
-        if (puede)
-          setPila((p) =>
-            apilarPaso(p, {
-              tipo: "liberar",
-              programacionId: c.programacionId,
-              ref: c.ref,
-              desde: desde!,
-              duracionMin: c.duracionMin,
-            }),
-          );
+        const paso =
+          !r.porAutorizar && desde && c.protocolo.completo
+            ? completarPasoMesa(
+                {
+                  tipo: "liberar",
+                  programacionId: c.programacionId,
+                  ref: c.ref,
+                  desde,
+                  duracionMin: c.duracionMin,
+                  nombre,
+                },
+                r.reemplazo,
+              )
+            : null;
+        const puede = !!paso;
+        if (paso) setPila((p) => apilarPaso(p, paso));
         avisar({
           titulo: r.porAutorizar ? "Queda por autorizar" : "Volvió a la cola",
           tono: r.porAutorizar ? "naranja" : "verde",
           deshacer: puede,
         });
       } else {
-        const r = await llamarAccion(
-          cambiarDuracionAccion({
-            programacionId: c.programacionId,
-            version: c.version,
-            duracionMin: a.duracionMin,
-            forzar,
-          }),
-        );
+        const r = await llamarAccion(lugares.tiempo(c, a.duracionMin, { nombre, forzar, visto }));
         if (!r) return;
         if (!r.ok) {
+          if (r.choque) return semana.refrescar();
           if (r.codigo === "confirmar_forzar")
             return setConfirmar({
               titulo: "Se pasa del turno",
               mensaje: `${r.mensaje}. ¿Lo dejas así? Quedará con aviso.`,
               etiqueta: "Dejarlo así",
-              hacer: () => accionFicha(c, a, true),
+              hacer: () => accionFicha(c, a, true, visto),
             });
           return fallaDeFicha(r.mensaje);
         }
-        setPila((p) =>
-          apilarPaso(p, {
+        const paso = completarPasoMesa(
+          {
             tipo: "duracion",
             programacionId: c.programacionId,
-            antes: c.duracionMin,
+            tenia: c.duracionMin,
             despues: a.duracionMin,
-          }),
+            nombre,
+          },
+          r.colocada.reemplazo,
         );
+        if (paso) setPila((p) => apilarPaso(p, paso));
         avisar({
           titulo: "Tiempo de sala guardado",
           mensaje: textoDuracion(a.duracionMin),
           tono: "verde",
-          deshacer: true,
+          deshacer: !!paso,
         });
       }
       semana.refrescar();
@@ -513,7 +531,8 @@ export function MesaTelefono({
       return avisar({ titulo: "Abrí su semana: toca «Deshacer» otra vez", tono: "naranja" });
     }
     const quitar = () => setPila((p) => p.slice(0, -1));
-    if (!sigueComoQuedo(paso, c)) {
+    // Protegida, la base compara y dice quién la cambió y dónde quedó.
+    if (!sigueComoQuedo(paso, c) && !(paso.protegido && (c || paso.tipo === "liberar"))) {
       quitar();
       return avisar({
         titulo: "Ya no se puede deshacer",
@@ -522,41 +541,27 @@ export function MesaTelefono({
       });
     }
     iniciar(async () => {
-      const forzar = moderador;
+      const m = { nombre: paso.nombre, forzar: moderador };
+      const antes = paso.antes;
       let r: ResultadoMesa<{ colocada?: { programacionId: string } }> | null | undefined;
       if (paso.tipo === "liberar")
         r = await llamarAccion(
-          apartarConClave(
-            { ref: paso.ref, lugar: paso.desde, duracionMin: paso.duracionMin },
-            forzar,
-          ),
+          lugares.deshacer.liberar(paso.ref, paso.desde, paso.duracionMin, antes, m),
         );
       else if (paso.tipo === "apartar")
         r = await llamarAccion(
-          liberarAccion({ programacionId: paso.programacionId, version: c!.version }),
+          lugares.deshacer.apartar(c!, { visto: vistoDePaso(paso), antes }, m),
         );
       else if (paso.tipo === "mover")
         r = await llamarAccion(
-          moverAccion({
-            programacionId: paso.programacionId,
-            version: c!.version,
-            lugar: paso.desde,
-            forzar,
-          }),
+          lugares.deshacer.mover(c!, paso.desde, { visto: vistoDePaso(paso), antes }, m),
         );
-      else
-        r = await llamarAccion(
-          cambiarDuracionAccion({
-            programacionId: paso.programacionId,
-            version: c!.version,
-            duracionMin: paso.antes,
-            forzar,
-          }),
-        );
+      else r = await llamarAccion(lugares.deshacer.tiempo(c!, paso.despues, paso.tenia, m));
       if (!r) return;
       if (!r.ok) {
         quitar();
         semana.refrescar();
+        if (r.choque) return;
         return avisar({ titulo: "Ya no se puede deshacer", mensaje: r.mensaje, tono: "naranja" });
       }
       const nuevo = r.colocada?.programacionId;
@@ -708,6 +713,7 @@ export function MesaTelefono({
       semana.refrescar();
       return r.ok;
     },
+    lugares,
     claves,
     modoPanel: "hoja",
   };
@@ -825,6 +831,7 @@ export function MesaTelefono({
               }}
             />
           )}
+          {tarjetaDeLugar}
           <Notificacion
             key={notif?.n ?? 0}
             visible={!!notif}

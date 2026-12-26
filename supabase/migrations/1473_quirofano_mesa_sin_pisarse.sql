@@ -6,7 +6,8 @@
 -- el tiempo de una le rechazaba a otra persona mover la de junto.
 --
 --  · p_visto: el lugar o el tiempo que se veía, como en 1472; en apartar, null (estaba en la cola). En el lote va en cada
---    cirugía («visto»). Se contesta «antes», «quedo» y «cambio».
+--    cirugía («visto»). Se contesta «antes», «quedo», «cambio» y «protegido» (si se comparó): con eso, la pantalla sabe
+--    si al deshacer puede dejarle la comparación a la base.
 --  · p_deshacer: el «antes» de lo que se deshace; la que tenía hora fija la recupera.
 --  · Primero lo de hoy (por autorizar, junta, turno lleno, prestado, protocolo); después se compara, justo antes de guardar.
 --  · Quién ve qué no cambia: cada servicio solo toca lo suyo y el moderador, lo de todos. De quien la cambió se dice su
@@ -185,7 +186,7 @@ begin
                               case when v_protegido then v_visto end);
   perform app.programacion_fijar_hora(v_unidad, p.id, (v_deshacer ->> 'hora_fija')::timestamptz, (c ->> 'personal_id')::uuid);
   select * into p from public.programaciones_quirofano x where x.id = antes.id and x.unidad_id = v_unidad;
-  return r || app.mesa_respuesta(p, r -> 'avisos') || app.guardado_listo(p_clave, jsonb_build_object('por_autorizar', r -> 'por_autorizar', 'cambio', true,
+  return r || app.mesa_respuesta(p, r -> 'avisos') || app.guardado_listo(p_clave, jsonb_build_object('por_autorizar', r -> 'por_autorizar', 'protegido', v_protegido, 'cambio', true,
     'antes', app.programacion_vista(antes), 'quedo', app.programacion_vista(p)));
 end
 $$;
@@ -241,7 +242,7 @@ begin
     perform app.mesa_solicitar(c, p, 'liberar', (lu ->> 'ciclo_id')::uuid,
                                jsonb_build_object('autorizacion_antes', v_antes));
     return app.guardado_listo(p_clave, jsonb_build_object('programacion_id', p.id, 'liberada', false, 'por_autorizar', true,
-      'version', p.version, 'cambio', true, 'antes', app.programacion_vista(antes)));
+      'protegido', v_protegido, 'version', p.version, 'cambio', true, 'antes', app.programacion_vista(antes)));
   end if;
   perform app.mesa_diferir();
   p := app.mesa_liberar_interno(v_unidad, p, v_quien, null, v_deshacer is not null);
@@ -251,7 +252,7 @@ begin
                              case when lu ->> 'origen' = 'extemporaneo' then 'extemporaneo_moderador' else 'liberado' end,
                              p.id, null, p.servicio_hospital_id, null, 'liberar', v_quien);
   return app.guardado_listo(p_clave, jsonb_build_object('programacion_id', p.id, 'liberada', true, 'por_autorizar', false,
-    'cambio', true, 'antes', app.programacion_vista(antes)));
+    'protegido', v_protegido, 'cambio', true, 'antes', app.programacion_vista(antes)));
 end
 $$;
 revoke all on function app.fn_mesa_liberar(uuid, integer, jsonb, uuid, jsonb) from public, anon, service_role;
@@ -342,7 +343,7 @@ begin
   perform app.mesa_registrar(v_unidad, (lu ->> 'ciclo_id')::uuid, 'duracion', p.id, null, p.servicio_hospital_id, null,
                              p_duracion_min || ' min', v_quien);
   return app.mesa_respuesta(p, '[]'::jsonb) || app.guardado_listo(p_clave, jsonb_build_object(
-    'cambio', true, 'antes', app.programacion_vista(antes), 'quedo', app.programacion_vista(p)));
+    'protegido', v_protegido, 'cambio', true, 'antes', app.programacion_vista(antes), 'quedo', app.programacion_vista(p)));
 end
 $$;
 revoke all on function app.fn_mesa_duracion(uuid, integer, integer, boolean, jsonb, uuid) from public, anon, service_role;
@@ -566,7 +567,9 @@ begin
     select * into p from public.programaciones_quirofano x where x.id = (r ->> 'programacion_id')::uuid and x.unidad_id = v_unidad;
     r := r || app.mesa_respuesta(p, r -> 'avisos') || jsonb_build_object('quedo', app.programacion_vista(p));
   end if;
+  r := r || jsonb_build_object('protegido', v_protegido);
   perform app.guardado_listo(p_clave, jsonb_build_object('programacion_id', r -> 'programacion_id', 'cambio', r -> 'cambio',
+                                                         'protegido', v_protegido,
                                                          'antes', r -> 'antes', 'quedo', r -> 'quedo'));
   return r;
 end

@@ -28,12 +28,7 @@ import type {
   ResultadoMesa,
   TurnoMesa,
 } from "@/lib/dominio/quirofano/mesa/tipos";
-import {
-  apartarAccion,
-  apartarLoteAccion,
-  llegueAccion,
-  moverAccion,
-} from "@/lib/servidor/quirofano/mesa/mesa";
+import { llegueAccion } from "@/lib/servidor/quirofano/mesa/mesa";
 import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
 import { BarraMesa, EncabezadoMesa, type VistaMesaUi } from "./BarraMesa";
 import { ControlTiempoSala } from "./TiempoDeSala";
@@ -43,6 +38,7 @@ import { noSabemosSi } from "@/lib/dominio/quirofano/mesa/textos";
 import type { LecturaOficial } from "@/lib/dominio/quirofano/mesa/oficial";
 import { permisosMesa } from "@/lib/dominio/quirofano/mesa/permisos";
 import { textoDeFalta } from "@/lib/dominio/quirofano/texto-falta";
+import { useLugaresMesa, type LoVistoMesa } from "./useLugaresMesa";
 import { crearClaves } from "./claves";
 import { CapturaCodigo, faltaCodigoDe } from "./CapturaCodigo";
 import { ChipServicio } from "./ChipServicio";
@@ -263,6 +259,15 @@ function MesaEscritorio({
 
   const [claves] = useState(crearClaves);
   useEffect(() => claves.olvidar(), [claves, lectura]);
+  const nombreDeSala = useCallback(
+    (id: string) => lectura.salas.find((s) => s.id === id)?.nombre,
+    [lectura],
+  );
+  const { lugares, tarjeta: tarjetaDeLugar } = useLugaresMesa(
+    zona,
+    lectura.generadoEn,
+    nombreDeSala,
+  );
 
   // Llegó otra vista o día desde la dirección (flechas, Mes): manda lo que leyó el servidor.
   const [pedida, setPedida] = useState({ vista: vistaInicial, dia: diaInicial });
@@ -367,6 +372,12 @@ function MesaEscritorio({
         const textos = [op.exito, ...r.avisos].filter(Boolean);
         if (textos.length) avisar(textos.join(" · "));
         return true;
+      }
+      if (r.choque) {
+        // La tarjeta ya dijo qué hay y quién la cambió: se vuelve a leer y se ve.
+        op.alChocar?.(r.choque, (r as { dejo?: boolean }).dejo === true);
+        refrescar();
+        return false;
       }
       (op.alFallar ?? avisar)(r.mensaje);
       if (r.codigo === "conflicto" || r.codigo === "ocupado" || r.codigo === "no_existe")
@@ -494,26 +505,23 @@ function MesaEscritorio({
       }).extemporaneo;
       const exito = `${s?.abreviatura ?? ""} · ${salas.get(t.salaId)?.nombre ?? ""}${porAutorizar ? " · queda por autorizar" : ""}`;
       const x = tomada;
-      const correr =
+      const visto: LoVistoMesa = {};
+      const correr = (forzar: boolean) =>
         x.tipo === "cola"
-          ? (forzar: boolean) => {
-              const envio = {
-                ref: x.item.ref,
-                lugar,
-                duracionMin: x.duracionMin !== x.item.duracionMin ? x.duracionMin : undefined,
-              };
-              return claves.enviar(envio, (clave) => apartarAccion({ ...envio, forzar, clave }));
-            }
-          : (forzar: boolean) =>
-              moverAccion({
-                programacionId: x.cirugia.programacionId,
-                version: x.cirugia.version,
-                lugar,
-                forzar,
-              });
+          ? lugares.apartar(
+              x.item.ref,
+              lugar,
+              x.duracionMin !== x.item.duracionMin ? x.duracionMin : undefined,
+              { nombre: pacienteCorto(x.item.paciente), forzar, visto },
+            )
+          : lugares.mover(x.cirugia, lugar, {
+              nombre: pacienteCorto(x.cirugia.paciente),
+              forzar,
+              visto,
+            });
       return ejecutar(() => correr(false), { exito, conForzar: correr });
     },
-    [lectura, moderador, servicios, salas, avisar, ejecutar, claves],
+    [lectura, moderador, servicios, salas, avisar, ejecutar, lugares],
   );
   const tocarEspacio = useCallback(
     (t: TurnoMesa, espacio: number, extra: boolean) => {
@@ -636,8 +644,16 @@ function MesaEscritorio({
       duracionMin: p.duracionMin,
     }));
     const ok = await ejecutar(
-      () => claves.enviar({ lote: items }, (clave) => apartarLoteAccion({ items, clave })),
-      { exito: "Enviada al jefe" },
+      () =>
+        lugares.lote(items, (id) => {
+          const i = cola.find((x) => x.ref.id === id);
+          return i && pacienteCorto(i.paciente);
+        }),
+      {
+        exito: "Enviada al jefe",
+        // Se dejó la única que quedaba: ya no hay qué enviar.
+        alChocar: (_c, dejo) => dejo && setBorrador(null),
+      },
     );
     if (ok) setBorrador(null);
   };
@@ -687,6 +703,7 @@ function MesaEscritorio({
     avisar,
     refrescar,
     ejecutar,
+    lugares,
     claves,
     modoPanel: modo,
     controlesPanel: (
@@ -971,6 +988,7 @@ function MesaEscritorio({
           duracion={3200}
           posicion="pantalla"
         />
+        {tarjetaDeLugar}
         <CapaArrastre
           ref={copia}
           titulo={arrastrada ? tituloDe(arrastrada, servicios) : ""}

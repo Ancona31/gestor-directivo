@@ -50,11 +50,7 @@ import {
 } from "@/lib/dominio/quirofano/mi-servicio/deshacer";
 import { destinosValidos, type Destino } from "@/lib/dominio/quirofano/mi-servicio/destinos";
 import { claveDestino } from "@/lib/dominio/quirofano/mi-servicio/filas";
-import {
-  pistaDePaso,
-  type OpComprobable,
-  type PistaMs,
-} from "@/lib/dominio/quirofano/mi-servicio/comprobar";
+import { pistaDePaso, type PistaMs } from "@/lib/dominio/quirofano/mi-servicio/comprobar";
 import {
   adelantoDeMover,
   adelantoDeProgramar,

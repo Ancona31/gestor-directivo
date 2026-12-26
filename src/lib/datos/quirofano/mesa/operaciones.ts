@@ -11,6 +11,12 @@
  */
 import type { Json } from "@/tipos/bd";
 import type { Visto } from "@/lib/dominio/guardado";
+import {
+  leerReemplazo,
+  type Antes,
+  type LugarBd,
+  type Reemplazo,
+} from "@/lib/dominio/quirofano/lugar";
 import { nombresDelChoque } from "@/lib/datos/quirofano/choque-codigo";
 import { codigosVistosValidos, type CodigosVistos } from "@/lib/dominio/quirofano/choque-codigo";
 import type { ServicioVisto } from "@/lib/dominio/quirofano/choque-servicio";
@@ -64,6 +70,8 @@ export interface Colocada {
   fin: string;
   forzada: boolean;
   porAutorizar: boolean;
+  /** Qué reemplazó este guardado y cómo quedó, para deshacerlo. */
+  reemplazo: Reemplazo;
 }
 
 const lugarValido = (l: LugarMesa | null | undefined): l is LugarMesa =>
@@ -86,8 +94,21 @@ function colocada(d: unknown): Colocada {
     fin: String(x.fin ?? ""),
     forzada: x.forzada === true,
     porAutorizar: x.por_autorizar === true || x.autorizacion === "por_autorizar",
+    reemplazo: leerReemplazo(d),
   };
 }
+
+/** Sin pisar lo de otra persona (1473): lo que se veía, la clave contra repetidos y, al deshacer, lo reemplazado. */
+interface SinPisar {
+  visto?: Visto<object>;
+  clave?: string;
+}
+type ConDeshacer = SinPisar & { deshacer?: Antes | null };
+const sinPisarBd = (d: SinPisar) => ({ p_visto: d.visto as Json | undefined, p_clave: d.clave });
+const deshacerBd = (d: ConDeshacer) => ({
+  ...sinPisarBd(d),
+  p_deshacer: (d.deshacer ?? undefined) as Json | undefined,
+});
 
 /** El estado que se pinta en la mesa para lo que acaba de quedar. */
 export function estadoLugarDe(c: Colocada): EstadoLugar {
@@ -105,12 +126,11 @@ export async function apartar(
     lugar: LugarMesa;
     duracionMin?: number | null;
     forzar?: boolean;
-    clave?: string;
-  },
+  } & ConDeshacer,
 ): Promise<ResultadoMesa<{ colocada: Colocada }>> {
   if (!esRef(d?.ref) || !lugarValido(d.lugar)) return DATOS;
   if (d.duracionMin != null && !enteroEntre(d.duracionMin, 10, 960)) return DATOS;
-  if (d.clave !== undefined && !esId(d.clave)) return DATOS;
+  if (!vistoYClaveValidos(d)) return DATOS;
   const { data, error } = await cliente.schema("app").rpc("fn_mesa_apartar", {
     p_ref_tipo: d.ref.tipo,
     p_ref_id: d.ref.id,
@@ -121,7 +141,7 @@ export async function apartar(
     p_completo: d.lugar.completo === true,
     p_duracion_min: d.duracionMin ?? undefined,
     p_forzar: d.forzar === true,
-    p_clave: d.clave,
+    ...deshacerBd(d),
   });
   if (error) return fallo(error);
   return { ok: true, avisos: avisosDe(data), colocada: colocada(data) };
@@ -130,7 +150,16 @@ export async function apartar(
 /** «Enviar» de «Proponer espacios» (moderador): todo o nada, nunca forzado. */
 export async function apartarLote(
   cliente: ClienteSupabase,
-  d: { items: { ref: RefCirugia; lugar: LugarMesa; duracionMin: number }[]; clave?: string },
+  d: {
+    items: {
+      ref: RefCirugia;
+      lugar: LugarMesa;
+      duracionMin: number;
+      /** Dónde se veía (null: en la cola). */
+      visto?: { lugar: LugarBd | null };
+    }[];
+    clave?: string;
+  },
 ): Promise<ResultadoMesa<{ colocadas: Colocada[] }>> {
   const items = d?.items;
   if (!Array.isArray(items) || items.length === 0 || items.length > 200) return DATOS;
@@ -151,7 +180,8 @@ export async function apartarLote(
       espacio: i.lugar.completo ? 1 : i.lugar.espacio,
       completo: i.lugar.completo === true,
       duracion_min: i.duracionMin,
-    })),
+      ...(i.visto ? { visto: { lugar: i.visto.lugar } } : {}),
+    })) as unknown as Json,
     p_clave: d.clave,
   });
   if (error) return fallo(error);
@@ -161,9 +191,19 @@ export async function apartarLote(
 
 export async function mover(
   cliente: ClienteSupabase,
-  d: { programacionId: string; version: number; lugar: LugarMesa; forzar?: boolean },
+  d: {
+    programacionId: string;
+    version: number;
+    lugar: LugarMesa;
+    forzar?: boolean;
+  } & ConDeshacer,
 ): Promise<ResultadoMesa<{ colocada: Colocada }>> {
-  if (!esId(d?.programacionId) || !lugarValido(d.lugar) || version(d.version) === undefined)
+  if (
+    !esId(d?.programacionId) ||
+    !lugarValido(d.lugar) ||
+    version(d.version) === undefined ||
+    !vistoYClaveValidos(d)
+  )
     return DATOS;
   const { data, error } = await cliente.schema("app").rpc("fn_mesa_mover", {
     p_programacion: d.programacionId,
@@ -174,6 +214,7 @@ export async function mover(
     p_espacio: (d.lugar.completo ? 1 : d.lugar.espacio) as number,
     p_completo: d.lugar.completo === true,
     p_forzar: d.forzar === true,
+    ...deshacerBd(d),
   });
   if (error) return fallo(error);
   return { ok: true, avisos: avisosDe(data), colocada: colocada(data) };
@@ -181,12 +222,14 @@ export async function mover(
 
 export async function liberar(
   cliente: ClienteSupabase,
-  d: { programacionId: string; version?: number },
-): Promise<ResultadoMesa<{ liberada: boolean; porAutorizar: boolean }>> {
-  if (!esId(d?.programacionId)) return DATOS;
-  const { data, error } = await cliente
-    .schema("app")
-    .rpc("fn_mesa_liberar", { p_programacion: d.programacionId, p_version: version(d.version) });
+  d: { programacionId: string; version?: number } & ConDeshacer,
+): Promise<ResultadoMesa<{ liberada: boolean; porAutorizar: boolean; reemplazo: Reemplazo }>> {
+  if (!esId(d?.programacionId) || !vistoYClaveValidos(d)) return DATOS;
+  const { data, error } = await cliente.schema("app").rpc("fn_mesa_liberar", {
+    p_programacion: d.programacionId,
+    p_version: version(d.version),
+    ...deshacerBd(d),
+  });
   if (error) return fallo(error);
   const x = (data ?? {}) as { liberada?: boolean; por_autorizar?: boolean };
   return {
@@ -194,17 +237,24 @@ export async function liberar(
     avisos: [],
     liberada: x.liberada === true,
     porAutorizar: x.por_autorizar === true,
+    reemplazo: leerReemplazo(data),
   };
 }
 
 export async function cambiarDuracion(
   cliente: ClienteSupabase,
-  d: { programacionId: string; version: number; duracionMin: number; forzar?: boolean },
+  d: {
+    programacionId: string;
+    version: number;
+    duracionMin: number;
+    forzar?: boolean;
+  } & SinPisar,
 ): Promise<ResultadoMesa<{ colocada: Colocada }>> {
   if (
     !esId(d?.programacionId) ||
     version(d.version) === undefined ||
-    !enteroEntre(d.duracionMin, 10, 960)
+    !enteroEntre(d.duracionMin, 10, 960) ||
+    !vistoYClaveValidos(d)
   )
     return DATOS;
   const { data, error } = await cliente.schema("app").rpc("fn_mesa_duracion", {
@@ -212,6 +262,7 @@ export async function cambiarDuracion(
     p_version: d.version,
     p_duracion_min: d.duracionMin,
     p_forzar: d.forzar === true,
+    ...sinPisarBd(d),
   });
   if (error) return fallo(error);
   return { ok: true, avisos: avisosDe(data), colocada: colocada(data) };

@@ -1,5 +1,6 @@
 "use client";
 
+import type { LoVistoMesa } from "./useLugaresMesa";
 import { useState } from "react";
 import { Icono, Interruptor, Modal } from "@/componentes/ui";
 import { yLista } from "@/lib/dominio/quirofano/tramos";
@@ -7,7 +8,7 @@ import { hhmm, textoHoras } from "@/lib/dominio/quirofano/mesa/cadena";
 import { duracionDe, ordenarCola } from "@/lib/dominio/quirofano/mesa/cola";
 import { rotuloTurno } from "@/lib/dominio/quirofano/mesa/horario";
 import type { CirugiaMesa, ItemCola, TurnoMesa } from "@/lib/dominio/quirofano/mesa/tipos";
-import { apartarAccion, decidirNoListoAccion } from "@/lib/servidor/quirofano/mesa/mesa";
+import { decidirNoListoAccion } from "@/lib/servidor/quirofano/mesa/mesa";
 import { CapturaCodigo, faltaCodigoDe } from "./CapturaCodigo";
 import { ChipServicio } from "./ChipServicio";
 import { useMesa } from "./contexto";
@@ -156,9 +157,13 @@ export function HojaCola({ turno, espacio, extra, cambiar = null, alCerrar }: Pr
       completo,
     };
     const duracionMin = i.duracionMin === null || d !== i.duracionMin ? d : undefined;
-    const envio = { ref: i.ref, lugar, duracionMin };
+    const visto: LoVistoMesa = {};
     const mandar = (forzar?: boolean) =>
-      m.claves.enviar(envio, (clave) => apartarAccion({ ...envio, forzar, clave }));
+      m.lugares.apartar(i.ref, lugar, duracionMin, {
+        nombre: pacienteCorto(i.paciente),
+        forzar,
+        visto,
+      });
     setGuardando(i.ref.id);
     const ok = await m.ejecutar(() => mandar(), {
       exito: `${servicio?.abreviatura ?? ""} · ${sala} · ${fechaNumerica(turno.fecha)}`,

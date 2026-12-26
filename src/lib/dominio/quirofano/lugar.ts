@@ -46,6 +46,8 @@ export interface Reemplazo {
   cambio: boolean;
   antes: Antes | null;
   quedo: QuedoAsi | null;
+  /** La base compara con lo visto (el módulo está protegido). Solo lo dice la mesa. */
+  protegido: boolean;
 }
 
 const objeto = (v: unknown) =>
@@ -62,6 +64,7 @@ export function leerReemplazo(d: unknown): Reemplazo {
     cambio: x?.cambio !== false,
     antes: parte(x?.antes) as Antes | null,
     quedo: parte(x?.quedo) as QuedoAsi | null,
+    protegido: x?.protegido === true,
   };
 }
 
