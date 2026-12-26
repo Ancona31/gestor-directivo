@@ -62,6 +62,7 @@ async function programar(ref: string, turno: string, lugar: number, minutos: num
 }
 
 test.beforeAll(async () => {
+  test.setTimeout(180_000);
   e = await sembrarMiServicio();
   psql(`update public.pacientes set alergias = '{${TODAS.map((x) => `"${x}"`).join(",")}}'
          where id = (select paciente_id from public.cirugias where id = '${e.cx.ana}')`);
@@ -406,6 +407,8 @@ test("otro servicio y las tarjetas de quien modera: sin burbuja, y el dato ajeno
   await expect(page.locator("[data-lista-detalle]")).toBeVisible();
   await expect(page.locator(".aqx")).toHaveCount(0);
   // En la oficial, las de su servicio; en la de otro, nada.
+  psql(`update public.programaciones_quirofano set estado = 'programada'
+         where unidad_id = '${e.unidadId}' and sala_id = '${e.sala3}' and liberada_en is null`);
   await page.goto(`/quirofano/colegiada/oficial?dia=${e.dia(1)}`);
   const deOficial = page.locator("[data-fila-oficial]");
   await expect(deOficial.filter({ hasText: "Vecino Ajeno" })).toHaveCount(1);

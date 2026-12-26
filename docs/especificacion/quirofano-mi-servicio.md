@@ -49,8 +49,9 @@
   «aquí no se muestra» (las suspendidas y canceladas en renglón chico de computadora las dicen en su aviso).
   - No mueve ni tapa nada: si no cabe junto a la hora, va tras las etiquetas; si no, al hueco más cercano.
   - Tocar fuera solo la cierra; tocarla no abre la cirugía; arrastrar desde ella mueve la tarjeta y la quita.
-  - Solo las del propio servicio, con sus permisos de siempre: las de otro no viajan al navegador. No sale en
-    la mesa de la colegiada, en «Cirugías» de quien modera (se proyecta), en la oficial, el enlace ni el papel.
+  - Solo las del propio servicio, con sus permisos de siempre: las de otro no viajan al navegador. No salen en
+    «Cirugías» de quien modera (se proyecta), en el enlace ni en papel. En la colegiada:
+    `quirofano-colegiada-mesa.md` §13.
   - Se contesta en Piso; si cambia ahí, la burbuja cambia sola.
 
 ## 3. Prestar y ofrecer

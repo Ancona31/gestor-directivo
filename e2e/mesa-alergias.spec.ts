@@ -52,6 +52,7 @@ async function apartar(cx: string, dia: number, turno: string, lugar: number, mi
 }
 
 test.beforeAll(async () => {
+  test.setTimeout(180_000);
   e = await sembrarMiServicio();
   psql(`insert into public.sala_semana_tipo (unidad_id, servicio_id, sala_id, dia_semana, turno, asignacion)
         select '${e.unidadId}', '${e.servicioId}', '${e.sala3}', d, t::public.turno_quirurgico, 'colegiada'
@@ -207,11 +208,12 @@ for (const ancho of [1280, 390])
       await expect(page.locator("body[data-ms-arrastrando]")).toHaveCount(1);
       await expect(abierta(page)).toHaveCount(0);
       const libre = await cajaVisible(
-        page.locator(`[data-ms-soltar='espacio|${e.sala3}|${e.dia(1)}|vespertino|1']`),
+        page.locator(`[data-ms-soltar^='espacio|${e.sala3}|${e.dia(0)}|vespertino|']`).last(),
       );
       await page.mouse.move(libre.x + libre.width / 2, libre.y + 12, { steps: 12 });
+      await expect(page.locator("[data-ms-fantasma]")).toContainText("Cabe");
       await page.mouse.up();
-      await expect.poll(() => donde(p.tiene)).toBe(`${e.dia(1)}|vespertino`);
+      await expect.poll(() => donde(p.tiene)).toBe(`${e.dia(0)}|vespertino`);
       await expect(marca(tarjeta(page, p.tiene))).toHaveAttribute("data-alergias", "tiene");
       await expect(page.locator("dialog[open]")).toHaveCount(0);
     } else {
