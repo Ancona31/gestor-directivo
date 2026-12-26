@@ -2,7 +2,8 @@
 
 import { useSyncExternalStore } from "react";
 
-import { hoyMerida } from "./zona";
+import { useReloj, type Reloj } from "@/componentes/RelojDelHospital";
+import { ZONA_HORARIA } from "@/lib/dominio/fechas";
 
 /**
  * Lee una media query sin `setState` en efectos (el prefijo `use` lo exigen
@@ -22,23 +23,16 @@ export function useConsultaMedia(consulta: string): boolean | null {
   );
 }
 
-function suscribirMinuto(avisar: () => void) {
-  const id = window.setInterval(avisar, 60_000);
-  return () => window.clearInterval(id);
-}
-
 /**
- * Hoy en Mérida ("AAAA-MM-DD"), del reloj del dispositivo pero en la zona de
- * Mérida; se revisa cada minuto para cambiar a medianoche. Con `hoyFijo`
- * devuelve ese. En el servidor, `null` (no se lee el reloj al prerenderizar).
- * Calendario y rejilla lo comparten para que su "hoy" sea siempre el mismo.
+ * El reloj del hospital para el calendario: la hora del servidor, la zona de la
+ * unidad y su día de hoy, que cambia solo a la medianoche. Con `hoyFijo`, ese
+ * día. Calendario y rejilla lo comparten para que su "hoy" sea siempre el mismo.
+ * Van dentro de `ProveedorReloj`.
  */
-export function useHoyMerida(hoyFijo?: string): string | null {
-  return useSyncExternalStore(
-    suscribirMinuto,
-    () => hoyFijo ?? hoyMerida(new Date()),
-    () => hoyFijo ?? null,
-  );
+export function useRelojDelCalendario(hoyFijo?: string): Reloj & { zona: string } {
+  const { ahora, zona, hoy } = useReloj();
+  // Solo falta la zona en producción, y `useReloj` ya lo dejó en la consola.
+  return { ahora, zona: zona ?? ZONA_HORARIA, hoy: hoyFijo ?? hoy };
 }
 
 export const CONSULTA_MOVIL = "(max-width: 640px)";
