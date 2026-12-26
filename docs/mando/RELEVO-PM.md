@@ -36,6 +36,7 @@ Lo que solo estaba en la conversación. El estado de cada pedido está en `TABLE
 - Un prioritario del jefe «Con foto» detiene el alta hasta tener la foto, «No aplica» o que se quite la prioridad. Defunción, alta voluntaria y traslado no esperan.
 - Con la protección encendida, si otra persona ya puso el código de operación o de diagnóstico, se ve el aviso y se puede poner el propio encima; en la mesa, solo el servicio de la cirugía. El historial guarda los dos. Si lo cambia, avisar a Quirófano antes de encender.
 - Material: si la cirugía aún no tiene pedido, lo elegido es suyo; si ya lo tiene y pasó su hora, un pendiente nuevo es un pedido aparte.
+- Opción A para completar: solo jefe y médico de base asignan; tampoco sale primero «Asignar» en la ficha ni en el Resumen de piso; el círculo completa directo, con «Deshacer», si no pide foto ni números; quien tomó una foto la deshace en 10 minutos y queda en el historial.
 - Logo y foto de perfil cambiados por dos personas a la vez: se queda la última.
 - Los mensajes de Acceso que culpan a la persona se corrigen, menos el que toca el freno del PIN.
 
