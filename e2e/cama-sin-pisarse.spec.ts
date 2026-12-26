@@ -157,6 +157,7 @@ for (const ancho of [320, 1280]) {
     await abrirCama(page, estanciaId);
     await opcion(page, "202").click();
     await expect(resultado(page)).toHaveText("Cama 202", { timeout: 20_000 });
+    // La ficha se abre un instante después de la barra: la tarjeta tiene que quedar encima de ella.
     await otra("fn_cambiar_cama", { p_estancia: estanciaId, p_cama: "203" });
     await deshacer(page).click();
     const t = tarjeta(page, "Ya no se puede deshacer");
@@ -596,3 +597,30 @@ for (const encendida of [false, true])
       psql(`select count(*) from public.salidas_operado where estancia_id = '${estanciaId}'`),
     ).toBe("1");
   });
+
+test("«Deshacer» antes de que se abra la ficha: la tarjeta queda encima de la ficha, no debajo", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const { s, otra } = await conProteccion(["131", "132", "133"]);
+  const nombre = `Paciente Prueba Rapida ${s.sufijo}`;
+  const { estanciaId } = await pacienteEn(s, { nombre, cama: "131" });
+  await entrarComoResidente(page, s);
+  await abrirCama(page, estanciaId);
+  // La ficha tarda en llegar: la barra y su tarjeta salen antes que ella.
+  await page.route("**/censo?**", async (r) => {
+    if (r.request().headers()["rsc"]) await new Promise((listo) => setTimeout(listo, 3_000));
+    await r.continue();
+  });
+  await opcion(page, "132").click();
+  await expect(resultado(page)).toHaveText("Cama 132", { timeout: 20_000 });
+  await otra("fn_cambiar_cama", { p_estancia: estanciaId, p_cama: "133" });
+  await deshacer(page).click();
+  const t = tarjeta(page, "Ya no se puede deshacer");
+  await expect(renglon(t, "ahora")).toContainText("133");
+  const ficha = page.getByRole("dialog", { name: nombre, exact: true });
+  await expect(ficha).toBeVisible({ timeout: 20_000 });
+  await t.getByRole("button", { name: "Entendido" }).click();
+  await expect(t).toHaveCount(0);
+  await expect(ficha).toBeVisible();
+});

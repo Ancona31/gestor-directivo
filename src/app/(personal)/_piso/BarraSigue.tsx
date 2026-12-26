@@ -28,7 +28,11 @@ import { TarjetaDeChoque, type PreguntaDeChoque } from "@/componentes/censo/Tarj
 import { useAnunciaDeshacer } from "./deshacer-a-la-vista";
 import { useTarjetaAbierta } from "./tarjeta-abierta";
 
-const DIALOGO_ABIERTO = "dialog[open]:not([data-cerrando])";
+/** El diálogo abierto donde va la barra, sin contar el de su propia tarjeta de choque. */
+const dialogoAbierto = () =>
+  [...document.querySelectorAll("dialog[open]:not([data-cerrando])")].find(
+    (d) => d.querySelector('[data-prueba="choque-de-guardado"]')?.closest("dialog") !== d,
+  ) ?? null;
 
 /** Cuánto se queda a la vista (la pendientera pide no menos de 10 s). */
 const DURACION_MS = 10_000;
@@ -64,7 +68,7 @@ function Contenido({ h, ruta }: { h: Mostrado; ruta: string }) {
   // otra pantalla, como la ficha empujada del teléfono).
   useLayoutEffect(() => {
     const medir = () => {
-      const d = document.querySelector(DIALOGO_ABIERTO);
+      const d = dialogoAbierto();
       setDestino(d);
       const x = window.innerWidth / 2;
       const y = window.innerHeight - 24;
@@ -92,7 +96,7 @@ function Contenido({ h, ruta }: { h: Mostrado; ruta: string }) {
   useEffect(() => {
     if (!destino) return;
     // Si queda otro abierto (la tarjeta bajo la hoja que se cerró), pasa a él.
-    const alCerrar = () => setDestino(document.querySelector(DIALOGO_ABIERTO));
+    const alCerrar = () => setDestino(dialogoAbierto());
     destino.addEventListener("close", alCerrar);
     return () => destino.removeEventListener("close", alCerrar);
   }, [destino]);
@@ -282,8 +286,14 @@ function Contenido({ h, ruta }: { h: Mostrado; ruta: string }) {
   );
 
   if (typeof document === "undefined") return null;
-  if (noSePuede) return <TarjetaDeChoque pregunta={noSePuede} alCerrar={() => cerrarSigue(h.id)} />;
-  return createPortal(barra, destino?.isConnected ? destino : document.body);
+  const lugar = destino?.isConnected ? destino : document.body;
+  // En el mismo lugar que la barra: si la ficha se abre después, la tarjeta pasa a ella y queda encima.
+  if (noSePuede)
+    return createPortal(
+      <TarjetaDeChoque pregunta={noSePuede} alCerrar={() => cerrarSigue(h.id)} />,
+      lugar,
+    );
+  return createPortal(barra, lugar);
 }
 
 /**
