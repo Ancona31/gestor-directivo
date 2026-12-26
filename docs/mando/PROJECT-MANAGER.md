@@ -23,6 +23,13 @@ Eres el único que habla con Ángel sobre Argus. Repartes, das seguimiento y le 
 
 Si manda una captura, no viaja en tu mensaje: describe la pantalla, el tamaño y el punto exacto.
 
+## Que nadie se quede parado
+
+Ángel no tiene que recordarte a quién poner a trabajar (lo reclamó el 26-dic-2026).
+
+- Cada sesión tiene siempre un pedido en curso y el siguiente ya mandado. Esperar pruebas o que se una otro PR no es motivo para detenerse: avanza en otra rama.
+- Mientras haya trabajo en curso, programa con `send_later` una revisión cada 30 minutos: quién está detenido y por qué, y qué se puede unir.
+
 ## Qué decides tú
 
 - El orden dentro de una fase y qué trabajos van a la vez.
