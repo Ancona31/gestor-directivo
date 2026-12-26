@@ -40,7 +40,7 @@ Las que hoy existen se cambian por una nueva cuando entregan su relevo (pasos en
 | 2026-12-24-9 · Medir el punto de partida | Rendimiento | 24-dic-2026 | Terminado y unido (PR 229). 15 de 17 acciones con meta cumplen con la base cerca. No cumplen: volver a Mi servicio o colegiada (fases 7 y 8) y la radiografía completa en Android básico. Con la base lejos, la primera entrada pasa de 1 s: tenerlo en cuenta al elegir dónde queda (fase 17) | — |
 | 2026-12-25-1 · Que los guiones midan lo que ve la persona, y punto de partida de los guardados de la fase 1 | Rendimiento | 25-dic-2026 | Terminado y unido (PR 230). Para la fase 3: con la base lejos, otra persona ve lo guardado en 2.0 s de mediana, justo en la meta | — |
 | 2026-12-24-10 · Fase 1: plan de la regla que protege los guardados, pérdida de alergias reproducida y maqueta del aviso | Base | 24-dic-2026 | Plan revisado, aceptado y unido (PR 228). Reparto de dueños de `base.md` confirmado. Los guardados de poco efecto van al final, dentro de la fase. Maqueta aprobada el 25-dic | — |
-| 2026-12-25-2 · Fase 1: construir las piezas comunes, con el interruptor apagado (dos PR) | Base | 25-dic-2026 | Construido y revisado (PR 233 y 234). Faltan sus pruebas automáticas; se unen en ese orden. Después sigue Piso con alergias | Pruebas automáticas |
+| 2026-12-25-2 · Fase 1: construir las piezas comunes, con el interruptor apagado (dos PR) | Base | 25-dic-2026 | PR 233 unido. PR 234 revisado, terminando sus pruebas. Después sigue Piso con alergias | Pruebas automáticas |
 | 2026-12-25-3 · Ajuste de permisos entre jefes. Migración final: 1310 | Acceso | 25-dic-2026 | Construido y revisado (PR 231). Falta ponerlo al día, con su número final | Base, por el orden de números |
 | 2026-12-25-4 · Regla del código de Telegram de un jefe titular. Migración final: 1311 | Acceso | 25-dic-2026 | Construido y revisado (PR 232). Falta ponerlo al día, con su número final | Base, por el orden de números |
 | 2026-12-25-5 · El guion que mide los guardados se atora en el egreso | Rendimiento | 25-dic-2026 | Guion corregido (PR 235); egreso medido en 0.27 s, 0.47 s con la base lejos. Halló que un aviso tapa «Deshacer» al egresar: va en el primer PR de Piso | Pruebas automáticas |
@@ -89,7 +89,7 @@ Las preguntas sin prisa de cada módulo están en su relevo, en `docs/estado/mod
 
 ## Números de migración apartados
 
-La última en `develop` es la 1306.
+La última en `develop` es la 1307.
 
 | Del | Al | Sesión | Pedido |
 |---|---|---|---|
