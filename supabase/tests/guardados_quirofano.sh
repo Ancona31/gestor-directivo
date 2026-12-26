@@ -226,12 +226,12 @@ caso ordenar-a-la-vez "los dos acomodan el turno en el mismo momento: queda el s
   "$([[ "$(<"$TMP/beto")" == "RECHAZO PT409: Alguien lo cambió"* ]] && van "$X1" || echo f)"
 
 # En fila: con el día ocupado llega primero Beto y luego Ana; al soltarlo, ninguno debe quedarse esperando al otro.
-en_fila() { # día ocupado, sql de Beto, sql de Ana → lo que se les contestó, en $TMP/beto y $TMP/ana
+en_fila() { # día ocupado (y sala en $EN), sql de Beto, sql de Ana → lo que se les contestó, en $TMP/beto y $TMP/ana
   local n quien=1
   mkfifo "$TMP/ocupa"
   q <"$TMP/ocupa" >/dev/null 2>&1 &
   exec 7>"$TMP/ocupa"
-  echo "begin; select app.mesa_bloquear_turno('$PROPIA', '$1');" >&7
+  echo "begin; select app.mesa_bloquear_turno('${EN:-$PROPIA}', '$1');" >&7
   for _ in $(seq 100); do [[ "$(q -c "select count(*) from pg_locks where locktype = 'advisory' and granted
       and database = (select oid from pg_database where datname = current_database())")" -gt 0 ]] && break; sleep 0.05; done
   for persona in beto ana; do
@@ -584,6 +584,28 @@ CLAVE="$(uuid)"
 otra_vez() { echo "app.fn_mesa_apartar('cirugia', '${MX[2]}', '$SALA', '$(dm 2)', '$1', 1::smallint, false, 60, p_clave => '$CLAVE', p_visto => '{\"lugar\":null}')"; }
 primero ana "$(otra_vez matutino)"
 caso mesa-apartar-clave "la clave de un envío con otro lugar contesta «guardado» sin moverla" "$([[ "$(ana "$(otra_vez vespertino)")" == RECHAZO* ]] && echo t || echo f)"
+
+# Las mismas carreras en la mesa: la 1 y la 2 en el matutino; Beto alarga, aparta o propone mientras Ana mueve la de junto.
+EN="$SALA"; MAR="$(dm 1)"
+R1="$(entra ana "app.fn_mesa_apartar('cirugia', '$(externa 30 "'47.09'" "'Ficticia'")', '$SALA', '$MAR', 'matutino', 1::smallint, false, 60) ->> 'programacion_id'")"
+R2="$(entra ana "app.fn_mesa_apartar('cirugia', '$(externa 31 "'47.09'" "'Ficticia'")', '$SALA', '$MAR', 'matutino', 2::smallint, false, 60) ->> 'programacion_id'")"
+mesa_mover() { # programación, día, turno, espacio
+  echo "app.fn_mesa_mover('$1', null, '$SALA', '$2', '$3', $4::smallint, p_visto => '$(visto_lugar "$1")')"
+}
+en_fila "$MAR" "app.fn_mesa_duracion('$R1', null, 90, p_visto => '{\"tiempo\":60}')" "$(mesa_mover "$R2" "$(dm 0)" vespertino 1)"
+caso mesa-fila-tiempo-y-mover "Beto cambia el tiempo de una y Ana mueve la de junto, a la vez: uno falla" "$(sin_cruzarse)"
+primero ana "$(mesa_mover "$R2" "$MAR" matutino 2)"
+en_fila "$MAR" "app.fn_mesa_liberar('$R1', null, p_visto => '$(visto_lugar "$R1")')" "$(mesa_mover "$R2" "$MAR" vespertino 2)"
+caso mesa-fila-liberar-y-mover "Beto regresa una a la cola y Ana mueve la de junto, a la vez: uno falla" "$(sin_cruzarse)"
+propuesta() { # cirugía, día
+  echo "jsonb_build_object('ref_tipo', 'cirugia', 'ref_id', '$1', 'sala_id', '$SALA', 'fecha', '$2', 'turno', 'matutino',
+    'espacio', 2, 'duracion_min', 60, 'visto', '{\"lugar\":null}'::jsonb)"
+}
+L1="$(externa 32 "'47.09'" "'Ficticia'")"; L2="$(externa 33 "'47.09'" "'Ficticia'")"
+en_fila "$MAR" "app.fn_mesa_apartar_lote(jsonb_build_array($(propuesta "$L1" "$MAR"), $(propuesta "$L2" "$(dm 2)")))" \
+  "app.fn_mesa_apartar_lote(jsonb_build_array($(propuesta "$L2" "$(dm 2)"), $(propuesta "$L1" "$MAR")))"
+caso mesa-fila-propuestas "los dos proponen las mismas dos, en otro orden: se esperan entre sí, o se apartan dos veces" \
+  "$([[ "$(<"$TMP/beto")$(<"$TMP/ana")" != *RECHAZO* ]] && quedo "select count(*) = 2 from public.programaciones_quirofano where cirugia_id in ('$L1', '$L2') and liberada_en is null" || echo f)"
 
 caso vecina-intacta "los guardados tocaron al hospital vecino" "$([[ "$(huella_vecina)" == "$VECINA" ]] && echo t || echo f)"
 
