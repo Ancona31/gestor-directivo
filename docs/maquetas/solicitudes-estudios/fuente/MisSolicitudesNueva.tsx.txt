@@ -1,0 +1,482 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import {
+  Aviso,
+  Boton,
+  EstadoVacio,
+  Hoja,
+  Icono,
+  Insignia,
+  Notificacion,
+  clases,
+  type Tono,
+} from "@/componentes/ui";
+import { ElegirFotoOPdf } from "@/componentes/fotos/ElegirFotoOPdf";
+import { RecorteDocumento } from "@/componentes/fotos/RecorteDocumento";
+import { useEsTelefono } from "@/componentes/quirofano";
+import { CodigoYTexto } from "@/componentes/quirofano/CodigoYTexto";
+import { PalabrasEnteras } from "@/componentes/quirofano/PalabrasEnteras";
+import { PildoraIncapacidad } from "@/componentes/quirofano/Piezas";
+import { RetirarSolicitud } from "@/componentes/quirofano/RetirarSolicitud";
+import "@/componentes/quirofano/formulario/formulario.css";
+import "@/componentes/quirofano/quirofano.css";
+import type { ArchivoDeSolicitud, MiSolicitud } from "@/lib/datos/quirofano/solicitud-externa";
+import { fechaCorta, fechaDiaMes, fechaLarga, mayuscula } from "@/lib/dominio/quirofano/dia";
+import {
+  agruparSolicitudes,
+  estudiosPorRenovar,
+  queNecesita,
+  TITULO_GRUPO,
+  type GrupoSolicitudes,
+} from "@/lib/dominio/quirofano/mis-solicitudes";
+import { nssCompleto } from "@/lib/dominio/nss";
+import {
+  ARCHIVOS_POR_PUNTO,
+  ETIQUETA_ESTADO_SOLICITUD,
+  ETIQUETA_RETIRADA,
+  MENSAJE_ARCHIVOS,
+  NOMBRE_RUTA,
+  estadoVisible,
+  sePuedeRetirar,
+  textoEnCola,
+  textoRetiro,
+  type EstadoVisibleSolicitud,
+} from "@/lib/dominio/quirofano/solicitud-externa";
+import { TITULO_RECORTE, modoDeRecorteQuirofano } from "@/lib/dominio/quirofano/recorte-fotos";
+import { ETIQUETA_TURNO } from "@/lib/dominio/quirofano/tipos";
+import {
+  venceEl,
+  type PuntoProtocolo,
+  type VigenciasMeses,
+} from "@/lib/dominio/quirofano/vigencias";
+import {
+  abrirArchivoExterna,
+  archivosDeSolicitudAccion,
+  retirarSolicitudExterna,
+} from "@/lib/servidor/quirofano/solicitud-externa";
+import { Pantalla, clasesBoton } from "@/componentes/ui";
+import { SelectorPatologia } from "@/app/(personal)/quirofano/_solicitudes/Concentrado";
+import { FILTROS_VACIOS, OPCIONES_ESTADO, OPCIONES_ORDEN, catalogoPatologias, claveDeOrden, filtrosActivos, nombrePatologia, ordenDeClave, ordenar, pasaFiltros, type FiltroEstado, type Filtros, type Orden, type SolicitudServicio } from "@/lib/dominio/quirofano/concentrado";
+import { BarraGuardar, Estudios, nombres, useEstudios, type Estudio } from "./Estudios";
+type S = MiSolicitud & { maq: { faltan: PuntoProtocolo[]; suspendidaEl?: string; causa?: string; estudios: Estudio[]; cama?: string; servicio: SolicitudServicio } };
+
+const necesitaDe = (s0: unknown, hoy: string, v: VigenciasMeses): string[] => {
+  const s = s0 as S;
+  if (s.maq.cama) return [];
+  if (s.maq.faltan.length) return [`Falta: ${nombres(s.maq.faltan)}`];
+  return s.suspension ? [] : queNecesita(s, hoy, v);
+};
+const TONO: Record<EstadoVisibleSolicitud, Tono> = {
+  en_cola: "acento",
+  programada: "verde",
+  suspendida: "naranja",
+  realizada: "gris",
+  cancelada: "gris",
+  retirada: "gris",
+};
+
+const etiquetaEstado = (e: EstadoVisibleSolicitud) =>
+  e === "retirada" ? ETIQUETA_RETIRADA : ETIQUETA_ESTADO_SOLICITUD[e];
+
+/** «AAAA-MM-DD» del instante en la zona de la unidad. */
+function diaEnZona(instante: string, zona: string): string {
+  try {
+    return new Intl.DateTimeFormat("en-CA", { timeZone: zona }).format(new Date(instante));
+  } catch {
+    return instante.slice(0, 10);
+  }
+}
+
+function horaEnZona(instante: string, zona: string): string {
+  try {
+    return new Intl.DateTimeFormat("es-MX", {
+      timeZone: zona,
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    }).format(new Date(instante));
+  } catch {
+    return "";
+  }
+}
+
+/** «En cola desde…», «Programada para el jueves 17 de diciembre, turno matutino, 08:30». */
+function textoEstado(s: MiSolicitud, espera: number, zona: string): string {
+  if (s.retiro) return textoRetiro(s.retiro, diaEnZona(s.retiro.en, zona));
+  if (s.estado === "en_cola") return textoEnCola(s.enviadaEl, s.esperaDiasHabiles ?? 0, espera);
+  if (s.estado === "programada") {
+    if (!s.programada) return "Programada. La fecha la verás aquí en cuanto quede en el tablero.";
+    const turno =
+      s.programada.turno && s.programada.turno in ETIQUETA_TURNO
+        ? `, turno ${ETIQUETA_TURNO[s.programada.turno as keyof typeof ETIQUETA_TURNO].toLowerCase()}`
+        : "";
+    const hora = s.programada.inicio ? `, ${horaEnZona(s.programada.inicio, zona)}` : "";
+    return `Programada para el ${fechaLarga(s.programada.fecha)}${turno}${hora}`;
+  }
+  if (s.estado === "suspendida")
+    return s.suspension
+      ? `Suspendida: ${s.suspension.causa}${s.suspension.queFalta ? `. Falta: ${s.suspension.queFalta}` : ""}. La jefatura la reprograma sin volver a capturar.`
+      : "Suspendida. La jefatura la reprograma sin volver a capturar.";
+  if (s.estado === "realizada") return "Ya se operó.";
+  return s.suspension ? `Cancelada: ${s.suspension.causa}.` : "Cancelada.";
+}
+
+export function MisSolicitudesNueva({ solicitudes: iniciales, hoy, espera, prolongada, vigencias, zona }: { solicitudes: S[]; hoy: string; espera: number; prolongada: number; vigencias: VigenciasMeses; zona: string }) {
+  const W = window as any;
+  const telefono = useEsTelefono();
+  const [solicitudes, setSolicitudes] = useState(iniciales);
+  const [abiertaId, setAbiertaId] = useState<string | null>(W.__abierta ?? null);
+  const abierta = solicitudes.find((s) => s.solicitudId === abiertaId) ?? null;
+  const [retirada, setRetirada] = useState<string | null>(null);
+  const [f, setF] = useState<Filtros>({ ...FILTROS_VACIOS, ...(W.__filtros ?? {}) });
+  // Sin tocar el orden, «Con fecha» va por fecha de cirugía, como hoy.
+  const [orden, setOrden] = useState<Orden | null>(W.__orden ? ordenDeClave(W.__orden) : null);
+  const [pat, setPat] = useState(false);
+  const [hoja, setHoja] = useState(Boolean(W.__hoja));
+  const cambiar = (c: Partial<Filtros>) => setF((x) => ({ ...x, ...c }));
+  const serv = solicitudes.map((s) => s.maq.servicio);
+  const vistas = serv.filter((x) => pasaFiltros(x, f, hoy));
+  const ids = ordenar(vistas, orden ?? { clave: "fecha", dir: -1 }, f.estado).map((x) => x.solicitudId);
+  const lista = ids.map((id) => solicitudes.find((s) => s.solicitudId === id)!);
+  const n = filtrosActivos(f);
+  const limpiar = () => { setF((x) => ({ ...FILTROS_VACIOS, q: x.q })); setPat(false); };
+  const catalogo = catalogoPatologias(serv);
+  const cuenta = (e: string) => serv.filter((x) => x.estado === e).length;
+  useEffect(() => { const t = (e: KeyboardEvent) => { if (e.key === "Escape") { if (pat) setPat(false); else setHoja(false); } }; document.addEventListener("keydown", t); return () => document.removeEventListener("keydown", t); }, [pat]);
+
+  const estado = (
+    <select className="cs-sel" aria-label="Estado" id="me-estado" value={f.estado} onChange={(e) => cambiar({ estado: e.target.value as FiltroEstado })} data-filtro-estado="">
+      {OPCIONES_ESTADO.map((o) => <option key={o.valor} value={o.valor}>{o.etiqueta.replace("Retiradas por el médico", "Retiradas")}</option>)}
+    </select>
+  );
+  const selPatologia = (lado: "E" | "M") => <SelectorPatologia lado={lado} abierto={pat} alAbrir={setPat} catalogo={catalogo} valor={f.patologia} alElegir={(v) => { cambiar({ patologia: v }); setPat(false); }} base={serv.filter((x) => pasaFiltros(x, f, hoy, { patologia: true }))} />;
+  const toggles = (["rt", "eg", "vence"] as const).map((k) => (
+    <button key={k} type="button" className="cs-tog" aria-pressed={f[k]} onClick={() => cambiar({ [k]: !f[k] })} data-filtro={k}>{{ rt: "RT", eg: "EG", vence: "Vigencia por vencer" }[k]}</button>
+  ));
+  const selOrden = (
+    <select className="cs-sel" aria-label="Orden" id="me-orden" value={claveDeOrden(orden ?? { clave: "fecha", dir: -1 })} onChange={(e) => setOrden(ordenDeClave(e.target.value))} data-orden="">
+      {OPCIONES_ORDEN.map((o) => <option key={claveDeOrden(o.orden)} value={claveDeOrden(o.orden)}>{o.etiqueta}</option>)}
+    </select>
+  );
+  const puesto = (texto: string, quitar: () => void) => (
+    <button key={texto} type="button" className="cs-act" onClick={quitar}><span>{texto}</span><i aria-hidden="true"><Icono nombre="cruz" tamano={11} grosor={2.6} /></i><span className="sr-only">Quitar</span></button>
+  );
+  const grupos = agruparSolicitudes(lista, hoy, vigencias).map((g) => (orden && g.clave === "con_fecha" ? { ...g, solicitudes: [...g.solicitudes].sort((a, b) => ids.indexOf(a.s.solicitudId) - ids.indexOf(b.s.solicitudId)) } : g));
+
+  return (
+    <Pantalla
+      titulo="Mis solicitudes"
+      subtitulo="Los pacientes que mandaste a programar"
+      acciones={
+        <>
+          <button type="button" className="cs-filtrar cs-solo-telefono vidrio vidrio-barra boton-resorte texto-sobre-vidrio" onClick={() => setHoja(true)} aria-haspopup="dialog" aria-label={n ? `Filtros y orden, ${n} ${n === 1 ? "puesto" : "puestos"}` : "Filtros y orden"} data-abrir-filtros="">
+            <Icono nombre="filtro" tamano={19} grosor={2.2} />{n ? <span className="cs-filtrar-n">{n}</span> : null}
+          </button>
+          <a href="#" onClick={(e) => e.preventDefault()} className={clasesBoton({ variante: "tintado", tamano: "compacto" }) + " gap-1 px-3.5 max-md:min-h-11"}>
+            <Icono nombre="mas" tamano={17} /><span>Nueva<span className="max-md:sr-only"> solicitud</span></span>
+          </a>
+        </>
+      }
+    >
+    <div className="qx flex flex-col gap-4 pb-10" data-propuesta="">
+      <div className="me-filtros" data-filtros="">
+        <label className="cs-busca">
+          <span className="sr-only">Buscar</span><Icono nombre="lupa" tamano={16} />
+          <input type="search" id="me-buscar" placeholder="Nombre, NSS, diagnóstico o cirugía" autoComplete="off" value={f.q} onChange={(e) => cambiar({ q: e.target.value })} data-buscador="" />
+          {f.q ? <button type="button" className="cs-x cs-cerrar" style={{ width: 26, height: 26 }} aria-label="Borrar búsqueda" onClick={() => cambiar({ q: "" })}><Icono nombre="cruz" tamano={11} grosor={2.6} /></button> : null}
+        </label>
+        <div className="cs-conteos" role="group" aria-label="Estado">
+          {([["en_cola", "En cola"], ["programada", "Programadas"], ["suspendida", "Suspendidas"]] as const).map(([k, t]) => (
+            <button key={k} type="button" aria-pressed={f.estado === k} onClick={() => cambiar({ estado: f.estado === k ? "todas" : k })} data-conteo={k}><b>{cuenta(k)}</b> {t}</button>
+          ))}
+        </div>
+        {n ? (
+          <div className="cs-activos" data-activos="">
+            {f.estado !== "todas" && !["en_cola", "programada", "suspendida"].includes(f.estado) ? puesto(OPCIONES_ESTADO.find((o) => o.valor === f.estado)!.etiqueta, () => cambiar({ estado: "todas" })) : null}
+            {f.patologia ? puesto(nombrePatologia(catalogo, f.patologia), () => cambiar({ patologia: "" })) : null}
+            {f.rt ? puesto("RT", () => cambiar({ rt: false })) : null}
+            {f.eg ? puesto("EG", () => cambiar({ eg: false })) : null}
+            {f.vence ? puesto("Vigencia por vencer", () => cambiar({ vence: false })) : null}
+          </div>
+        ) : null}
+        <div className="cs-fila2 cs-solo-escritorio" style={{ display: "flex" }}>
+          {estado}{telefono ? null : selPatologia("E")}{toggles}
+          <span className="me-ord"><span className="cs-sep" aria-hidden="true" /><span className="cs-lbl">Orden</span>{selOrden}</span>
+          {n ? <button type="button" className="cs-limpiar" onClick={limpiar}>Quitar filtros</button> : null}
+          <span className="cs-gap" /><span className="cs-lbl" data-cuenta="">{lista.length} de {solicitudes.length}</span>
+        </div>
+      </div>
+      {!lista.length ? (
+        <div className="me-nada" data-vacio=""><b>Ninguna solicitud con {f.q && !n ? "esa búsqueda" : "estos filtros"}</b>
+          <Boton variante="tintado" className="me-act" onClick={() => { limpiar(); cambiar({ q: "" }); }}>{f.q && !n ? "Borrar búsqueda" : "Quitar filtros"}</Boton></div>
+      ) : telefono ? (
+        <GruposTelefono grupos={grupos} hoy={hoy} espera={espera} prolongada={prolongada} zona={zona} alAbrir={(s) => setAbiertaId(s.solicitudId)} />
+      ) : (
+        <ul
+          role="list"
+          className="esquina-continua flex list-none flex-col overflow-hidden rounded-grupo bg-superficie pl-0 max-[760px]:hidden"
+          data-mis-solicitudes=""
+        >
+          {lista.map((s) => (
+            <li
+              key={s.solicitudId}
+              className="relative after:absolute after:right-0 after:bottom-0 after:left-4 after:h-(--grosor-linea) after:bg-separador after:content-[''] last:after:hidden"
+            >
+              <button
+                type="button"
+                onClick={() => setAbiertaId(s.solicitudId)}
+                className="flex w-full items-start gap-3 px-4 py-3 text-left active:bg-resaltado [@media(hover:hover)]:hover:bg-superficie-presionada/60"
+                data-solicitud={s.solicitudId}
+                data-estado={estadoVisible(s)}
+              >
+                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <span className="flex flex-wrap items-center gap-2">
+                    <b className="text-cuerpo text-texto">{s.paciente}</b>
+                    <span className="text-pie text-texto-secundario">{s.edad} años</span>
+                    {s.incapacidad ? (
+                      <PildoraIncapacidad
+                        incapacidad={s.incapacidad}
+                        hoy={hoy}
+                        umbral={prolongada}
+                      />
+                    ) : null}
+                    {s.archivos ? (
+                      <span className="inline-flex items-center gap-0.5 text-pie text-texto-secundario">
+                        <Icono nombre="clip" tamano={13} />
+                        <span className="sr-only">Archivos:</span>
+                        {s.archivos}
+                      </span>
+                    ) : null}
+                  </span>
+                  <span
+                    className="text-pie break-words text-texto-secundario"
+                    data-procedimiento=""
+                  >
+                    <CodigoYTexto codigo={s.procedimientoCie9} texto={s.procedimiento} />
+                  </span>
+                  <span className="text-pie text-texto" data-estado-texto="">
+                    {s.maq.suspendidaEl ? `Suspendida el ${fechaDiaMes(s.maq.suspendidaEl)}` : textoEstado(s, espera, zona)}
+                  </span>
+                  {necesitaDe(s, hoy, vigencias).map((x) => (
+                    <span
+                      key={x}
+                      className="text-pie font-semibold text-rojo-texto"
+                      data-necesita=""
+                    >
+                      {x}
+                    </span>
+                  ))}
+                </span>
+                {necesitaDe(s, hoy, vigencias).length ? <span className="me-ir mt-0.5 shrink-0">Actualizar</span> : null}
+                <Insignia tono={TONO[estadoVisible(s)]} className="mt-0.5 shrink-0">
+                  {etiquetaEstado(estadoVisible(s))}
+                </Insignia>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="px-4 text-pie text-texto-secundario">Las fechas las da la jefatura. Mientras no tenga fecha, puedes retirarlo.</p>
+      {abierta ? (
+        <HojaDetalle key={abierta.solicitudId} s={abierta} hoy={hoy} vigencias={vigencias} espera={espera} zona={zona} alCerrar={() => setAbiertaId(null)}
+          alCambiar={(s) => setSolicitudes((l) => l.map((x) => (x.solicitudId === s.solicitudId ? s : x)))}
+          alRetirar={() => { setRetirada(abierta.paciente); setAbiertaId(null); }} />
+      ) : null}
+      <Notificacion visible={retirada !== null} alCerrar={() => setRetirada(null)} titulo={`${retirada ?? ""} · retirada`} mensaje="Ya no está en la cola de la jefatura." icono="exito" tono="verde" />
+      <div className="cs-velo" data-abierto={hoja ? "" : undefined} onClick={() => setHoja(false)} aria-hidden="true" />
+      <aside className="cs-det cs-hojaf" role="dialog" aria-modal="true" aria-label="Filtros y orden" data-abierto={hoja ? "" : undefined} data-hoja-filtros="" inert={!hoja}>
+        <header className="cs-det-cab"><div><h2>Filtros y orden</h2></div><button type="button" className="cs-cerrar" aria-label="Cerrar" onClick={() => setHoja(false)}><Icono nombre="cruz" tamano={14} grosor={2.6} /></button></header>
+        <div className="cs-det-cuerpo cs-scr">
+          <div><h3>Patología</h3>{telefono ? selPatologia("M") : null}</div>
+          <div><h3>Estado</h3>{estado}</div>
+          <div><h3>Incapacidad y protocolo</h3><div className="cs-fila2">{toggles}</div></div>
+          <div><h3>Orden dentro de cada grupo</h3>{selOrden}</div>
+        </div>
+        <div className="cs-acciones"><div className="cs-acc">
+          <button type="button" className="cs-boton" onClick={limpiar}>Limpiar</button>
+          <button type="button" className="cs-boton" data-tipo="principal" onClick={() => setHoja(false)}>Ver {lista.length}</button>
+        </div></div>
+      </aside>
+    </div>
+    </Pantalla>
+  );
+}
+
+/** «Mié 23 dic · 08:00», «12 de 20 días hábiles», «Suspendida · faltó material». */
+function estadoCorto(s: MiSolicitud, espera: number, zona: string): string {
+  if (s.retiro) return textoRetiro(s.retiro, diaEnZona(s.retiro.en, zona));
+  if (s.estado === "en_cola") return `${s.esperaDiasHabiles ?? 0} de ${espera} días hábiles`;
+  if (s.estado === "programada") {
+    if (!s.programada) return "Programada";
+    return [
+      mayuscula(fechaCorta(s.programada.fecha)),
+      s.programada.inicio ? horaEnZona(s.programada.inicio, zona) : null,
+    ]
+      .filter(Boolean)
+      .join(" · ");
+  }
+  return [etiquetaEstado(s.estado), s.suspension?.causa].filter(Boolean).join(" · ");
+}
+
+/**
+ * Teléfono (maqueta de celular, 23-dic): en grupos, primero lo que necesita algo del médico, y el
+ * estado en pocas palabras. Lo demás (diagnóstico, archivos, retirar) sigue en el detalle.
+ */
+function GruposTelefono({
+  grupos,
+  hoy,
+  espera,
+  prolongada,
+  zona,
+  alAbrir,
+}: {
+  grupos: GrupoSolicitudes<S>[];
+  hoy: string;
+  espera: number;
+  prolongada: number;
+  zona: string;
+  alAbrir: (s: S) => void;
+}) {
+  return (
+    <div className="flex flex-col gap-5" data-mis-solicitudes="">
+      {grupos.map((g) => (
+        <section key={g.clave} aria-label={TITULO_GRUPO[g.clave]} data-grupo={g.clave}>
+          <h2 className="px-4 pb-1.5 text-pie font-semibold text-texto-secundario">
+            {TITULO_GRUPO[g.clave]}
+          </h2>
+          <ul
+            role="list"
+            className="esquina-continua flex list-none flex-col divide-y divide-separador overflow-hidden rounded-grupo bg-superficie pl-0"
+          >
+            {g.solicitudes.map(({ s, necesita }) => (
+              <li key={s.solicitudId}>
+                <button
+                  type="button"
+                  onClick={() => alAbrir(s)}
+                  className="flex min-h-11 w-full items-center gap-3 px-4 py-3 text-left active:bg-resaltado"
+                  data-solicitud={s.solicitudId}
+                  data-estado={estadoVisible(s)}
+                >
+                  <span className="flex min-w-0 flex-1 flex-col items-start gap-1">
+                    <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <b className="min-w-0 text-cuerpo break-words text-texto">
+                        <PalabrasEnteras texto={s.paciente} />
+                      </b>
+                      {s.incapacidad ? (
+                        <PildoraIncapacidad
+                          incapacidad={s.incapacidad}
+                          hoy={hoy}
+                          umbral={prolongada}
+                        />
+                      ) : null}
+                    </span>
+                    <span
+                      className="text-subencabezado break-words text-texto"
+                      data-procedimiento=""
+                    >
+                      <CodigoYTexto codigo={s.procedimientoCie9} texto={s.procedimiento} />
+                    </span>
+                    {necesita.map((t) => (
+                      <span
+                        key={t}
+                        className="rounded-lg bg-rojo-suave px-2.5 py-1 text-pie font-semibold text-rojo-texto"
+                        data-necesita=""
+                      >
+                        {t}
+                      </span>
+                    ))}
+                    {s.maq.cama ? <span className="rounded-lg bg-relleno px-2.5 py-1 text-pie font-semibold text-texto-secundario">Internado · cama {s.maq.cama}</span> : null}
+                    <span
+                      className={clases(
+                        "rounded-lg px-2.5 py-1 text-pie font-semibold",
+                        s.estado === "programada" && !s.retiro
+                          ? "bg-verde-suave text-verde-texto"
+                          : s.estado === "suspendida" && !s.retiro
+                            ? "bg-naranja-suave text-naranja-texto"
+                            : "bg-relleno text-texto-secundario",
+                      )}
+                      data-estado-texto=""
+                    >
+                      {s.maq.suspendidaEl ? `Suspendida el ${fechaDiaMes(s.maq.suspendidaEl)}` : estadoCorto(s, espera, zona)}
+                    </span>
+                  </span>
+                  {necesita.length ? <span className="me-ir">Actualizar</span> : null}
+                  <Icono
+                    nombre="chevron-derecha"
+                    tamano={14}
+                    className="shrink-0 text-texto-terciario"
+                  />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </div>
+  );
+}
+
+function HojaDetalle({ s, hoy, vigencias, espera, zona, alCerrar, alCambiar, alRetirar }: { s: S; hoy: string; vigencias: VigenciasMeses; espera: number; zona: string; alCerrar: () => void; alCambiar: (s: S) => void; alRetirar: () => void }) {
+  const [retirando, setRetirando] = useState(false);
+  const cama = s.maq.cama;
+  const pide = cama ? [] : s.maq.faltan.length ? s.maq.faltan : estudiosPorRenovar(s, hoy, vigencias).map((x) => x.punto);
+  const e = useEstudios(s.maq.estudios, {
+    hoy, vigencias, cirugia: s.programada?.fecha, abiertos: pide, faltan: s.maq.faltan,
+    alGuardar: (l) => {
+      const p = Object.fromEntries(l.map((x) => [x.punto, x.fecha])) as MiSolicitud["protocolo"];
+      const faltan = s.maq.faltan.filter((x) => !l.find((y) => y.punto === x)?.nuevo);
+      const servicio = { ...s.maq.servicio, protocolo: Object.fromEntries(l.map((x) => [x.punto, { fecha: x.fecha, vence: venceEl(x.fecha, vigencias[x.punto]) }])) as SolicitudServicio["protocolo"] };
+      alCambiar({ ...s, protocolo: p, suspension: s.suspension && !faltan.length ? { ...s.suspension, queFalta: null } : s.suspension, maq: { ...s.maq, faltan, estudios: l.map((x) => ({ ...x })), servicio } });
+    },
+  });
+  const quedan = e.lista.filter((x) => e.faltan.includes(x.punto) || (!cama && venceEl(x.fecha, vigencias[x.punto]) <= (s.programada?.fecha ?? hoy))).map((x) => x.punto);
+  const necesita = !cama && quedan.length > 0;
+  const suspendida = s.estado === "suspendida";
+  const etq = (x: PuntoProtocolo[]) => { const t = nombres(x); return t.charAt(0).toUpperCase() + t.slice(1); };
+  return (
+    <Hoja abierto alCerrar={alCerrar} titulo={s.paciente} tituloLargo descripcion={`NSS ${nssCompleto(s.nss)} · ${s.agregado}`} tamano="mediano" acciones={e.hayAlgo ? <BarraGuardar e={e} /> : undefined}>
+      <div className="flex flex-col gap-5 pb-4" data-detalle-solicitud="">
+        {suspendida && !quedan.length ? (
+          <Aviso tono="exito" titulo="Ya no falta nada" anunciar="cortes">Se avisó a la jefatura para que la reprograme. No tienes que hacer nada más.</Aviso>
+        ) : suspendida && e.listo.length ? (
+          <Aviso tono="atencion" titulo={`Todavía falta ${nombres(quedan)}`} anunciar="cortes">Se avisará a la jefatura cuando esté todo.</Aviso>
+        ) : e.listo.length ? (
+          <Aviso tono="exito" titulo={`${etq(e.listo)}: ${e.listo.length > 1 ? "actualizados" : e.listo[0] === "laboratorios" ? "actualizados" : "actualizada"}`} anunciar="cortes">{s.programada ? "Conserva su fecha de cirugía." : "Sigue en el mismo lugar de la cola."}</Aviso>
+        ) : null}
+        <section className="flex flex-col gap-2.5" aria-label="Estudios">
+          <div>
+            <h3 className="me-h">{cama ? "Estudios" : necesita ? "Necesita algo de ti" : "Estudios"}</h3>
+            {cama ? <p className="text-subencabezado text-texto-secundario">Está en la cama {cama}. Se leen de Piso: aquí no captures nada.</p>
+              : necesita ? <p className="text-subencabezado text-texto-secundario">{suspendida ? "La suspendieron porque falta esto." : "Pon la fecha nueva y guarda."}</p> : null}
+          </div>
+          <Estudios e={e} />
+          {cama ? null : <p className="px-1 text-pie text-texto-secundario">{MENSAJE_ARCHIVOS}</p>}
+        </section>
+      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-subencabezado">
+          <dt className="text-texto-secundario">Estado</dt>
+          <dd className="text-texto">{s.maq.suspendidaEl ? `Suspendida el ${fechaDiaMes(s.maq.suspendidaEl)}: ${s.maq.causa}` : textoEstado(s, espera, zona)}</dd>
+          <dt className="text-texto-secundario">Diagnóstico</dt>
+          <dd className="text-texto" data-diagnostico="">
+            <CodigoYTexto codigo={s.diagnosticoCie10} texto={s.diagnostico} />
+          </dd>
+          <dt className="text-texto-secundario">Operación</dt>
+          <dd className="text-texto" data-procedimiento="">
+            <CodigoYTexto codigo={s.procedimientoCie9} texto={s.procedimiento} />
+          </dd>
+          <dt className="text-texto-secundario">Prioridad</dt>
+          <dd className="text-texto">{s.prioritaria ? "Prioritario" : "Puede esperar"}</dd>
+          <dt className="text-texto-secundario">Ruta</dt>
+          <dd className="text-texto">{NOMBRE_RUTA[s.ruta]}</dd>
+          <dt className="text-texto-secundario">La mandaste</dt>
+          <dd className="text-texto">el {fechaDiaMes(s.enviadaEl)}</dd>
+        </dl>
+  
+        {sePuedeRetirar(s) ? (
+          retirando ? <RetirarSolicitud paciente={s.paciente} quien="medico" alCancelar={() => setRetirando(false)} alRetirar={async () => { alRetirar(); return null; }} />
+          : <Boton variante="peligro-tintado" ancho="completo" forma="redondeada" onClick={() => setRetirando(true)} data-retirar-solicitud="">Retirar solicitud</Boton>
+        ) : null}
+      </div>
+    </Hoja>
+  );
+}

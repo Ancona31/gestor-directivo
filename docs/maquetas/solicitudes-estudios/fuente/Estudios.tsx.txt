@@ -1,0 +1,236 @@
+"use client";
+import { useState } from "react";
+import { Boton, ChoqueDeGuardado, Icono } from "@/componentes/ui";
+import { ElegirFotoOPdf } from "@/componentes/fotos/ElegirFotoOPdf";
+import type { Choque } from "@/lib/dominio/guardado";
+import type { SolicitudServicio } from "@/lib/dominio/quirofano/concentrado";
+import { diasEntre, fechaDiaMes, sumarDias } from "@/lib/dominio/quirofano/dia";
+import { problemaDeRenovacion } from "@/lib/dominio/quirofano/mis-solicitudes";
+import { NOMBRE_PUNTO, venceEl, type PuntoProtocolo, type VigenciasMeses } from "@/lib/dominio/quirofano/vigencias";
+import "@/componentes/quirofano/formulario/formulario.css";
+import "./estudios.css";
+
+export interface Estudio {
+  punto: PuntoProtocolo;
+  fecha: string;
+  archivos: number;
+  /** Quién puso esta fecha y cuándo, si no fue quien la mandó. */
+  por?: string;
+  /** Internado: lo que dice Piso. */
+  piso?: string;
+  anteriores?: { fecha: string; archivos: number };
+  nuevo?: boolean;
+}
+interface Borrador { fecha: string; archivo: string | null; problema?: string }
+const minus = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
+export const enLista = (x: string[]) => (x.length > 1 ? `${x.slice(0, -1).join(", ")} y ${x.at(-1)}` : (x[0] ?? ""));
+export const nombres = (p: PuntoProtocolo[]) => enLista(p.map((x) => minus(NOMBRE_PUNTO[x])));
+
+export function estudiosDeServicio(s: SolicitudServicio): Estudio[] {
+  const W = window as any;
+  return (["laboratorios", "vpo", "vpa"] as const).map((punto) => ({ punto, fecha: s.protocolo[punto].fecha, archivos: 1, por: W.__caso === "jefe" && punto === "vpo" ? "Dra. Rosa Modelo Arce (jefatura) · 20 de diciembre, 10:40" : undefined }));
+}
+
+export function useEstudios(
+  inicial: Estudio[],
+  o: { hoy: string; vigencias: VigenciasMeses; cirugia?: string; abiertos: PuntoProtocolo[]; faltan?: PuntoProtocolo[]; quien?: "tu"; alGuardar?: (l: Estudio[]) => void },
+) {
+  const caso = (window as any).__caso as string;
+  const [lista, setLista] = useState(inicial);
+  const [abiertos, setAbiertos] = useState<PuntoProtocolo[]>(o.abiertos);
+  const [b, setB] = useState<Partial<Record<PuntoProtocolo, Borrador>>>({});
+  const [faltan, setFaltan] = useState(o.faltan ?? []);
+  const [sinSubir, setSinSubir] = useState<{ punto: PuntoProtocolo; archivo: string }[]>([]);
+  const [listo, setListo] = useState<PuntoProtocolo[]>([]);
+  const [guardando, setGuardando] = useState(false);
+  const [choque, setChoque] = useState<Choque | null>(null);
+  const [yaChoco, setYaChoco] = useState(false);
+  const fechaDe = (p: PuntoProtocolo) => lista.find((x) => x.punto === p)!.fecha;
+  const problema = (p: PuntoProtocolo) => {
+    const x = b[p];
+    if (!x?.fecha) return null;
+    if (x.fecha === fechaDe(p) && !faltan.includes(p) && venceEl(x.fecha, o.vigencias[p]) > o.hoy) return null;
+    return problemaDeRenovacion(p, x.fecha, fechaDe(p), o.hoy, o.vigencias);
+  };
+  const puestos = (Object.keys(b) as PuntoProtocolo[]).filter((p) => b[p]?.fecha || b[p]?.archivo);
+  const sinFecha = puestos.filter((p) => !b[p]?.fecha);
+  const mal = puestos.filter((p) => problema(p));
+  const guardar = async (forzar = false) => {
+    if (caso === "choque" && !yaChoco && !forzar && b.laboratorios) {
+      setYaChoco(true);
+      setChoque({ tipo: "cambio", datos: [{ dato: "laboratorios", ahora: "2026-12-20", por: { nombre: "Dra. Rosa Modelo Arce", tipo: "jefe", grado: null, tu: false }, en: new Date(Date.now() - 180_000).toISOString() }] });
+      return;
+    }
+    setGuardando(true);
+    await new Promise((r) => setTimeout(r, 450));
+    const falla = caso === "senal" ? puestos.filter((p) => b[p]?.archivo).map((punto) => ({ punto, archivo: b[punto]!.archivo! })) : [];
+    const nueva = lista.map((x): Estudio => {
+      const y = b[x.punto];
+      if (!y?.fecha) return x;
+      const mismo = y.fecha === x.fecha;
+      const suma = y.archivo && !falla.some((f) => f.punto === x.punto) ? 1 : 0;
+      return { ...x, fecha: y.fecha, archivos: (mismo ? x.archivos : 0) + suma, por: o.quien ? "Tú · hoy, 13:20" : undefined, nuevo: true,
+        anteriores: !mismo && x.archivos ? { fecha: x.fecha, archivos: x.archivos } : x.anteriores };
+    });
+    setLista(nueva);
+    setSinSubir(falla);
+    setFaltan((f) => f.filter((p) => !puestos.includes(p)));
+    setListo(puestos);
+    setAbiertos((a) => a.filter((p) => !puestos.includes(p)));
+    setB({});
+    setGuardando(false);
+    o.alGuardar?.(nueva);
+  };
+  return { ...o, lista, abiertos, setAbiertos, b, setB, faltan, sinSubir, setSinSubir, listo, guardando, choque, setChoque, problema, puestos, sinFecha, mal, guardar, setLista,
+    hayAlgo: abiertos.length > 0 };
+}
+type E = ReturnType<typeof useEstudios>;
+
+export function Estudios({ e }: { e: E }) {
+  return (
+    <>
+      <ul role="list" className="me-lista" data-estudios="">
+        {e.lista.map((x) => (e.abiertos.includes(x.punto) ? <Abierto key={x.punto} e={e} x={x} /> : <Cerrado key={x.punto} e={e} x={x} />))}
+      </ul>
+      <ChoqueDeGuardado
+        choque={e.choque}
+        alCerrar={() => e.setChoque(null)}
+        modo="elegir"
+        titulo="Ya pusieron otra fecha"
+        descripcion="Laboratorios"
+        escribir={(_d, v) => fechaDiaMes(String(v))}
+        tuyo={e.b.laboratorios?.fecha ? fechaDiaMes(e.b.laboratorios.fecha) : ""}
+        alAbrir={`Al abrir decía ${fechaDiaMes(e.lista[0].fecha)}`}
+        textoDejar="Dejar 20 de diciembre"
+        textoPoner={`Poner ${e.b.laboratorios?.fecha ? fechaDiaMes(e.b.laboratorios.fecha) : ""}`}
+        alDejar={() => { e.setLista((l) => l.map((x) => (x.punto === "laboratorios" ? { ...x, fecha: "2026-12-20", archivos: 0, por: "Dra. Rosa Modelo Arce (jefatura) · hoy, 13:17", anteriores: { fecha: x.fecha, archivos: x.archivos } } : x))); e.setB(({ laboratorios: _, ...r }) => r); e.setAbiertos((a) => a.filter((p) => p !== "laboratorios")); e.setChoque(null); }}
+        alPoner={() => { e.setChoque(null); void e.guardar(true); }}
+      />
+    </>
+  );
+}
+
+function estadoDe(e: E, x: Estudio): { texto: string; tono: "rojo" | "naranja" | "ok" } {
+  const vence = venceEl(x.fecha, e.vigencias[x.punto]);
+  const dias = diasEntre(e.hoy, vence);
+  if (e.faltan.includes(x.punto)) return { texto: "Falta el nuevo", tono: "rojo" };
+  if (dias <= 0) return { texto: `Venció el ${fechaDiaMes(vence)}`, tono: "rojo" };
+  if (e.cirugia && vence <= e.cirugia) return { texto: `Vence el ${fechaDiaMes(vence)}, antes de la cirugía`, tono: "rojo" };
+  if (dias <= 30) return { texto: `Vence en ${dias} ${dias === 1 ? "día" : "días"}`, tono: "naranja" };
+  return { texto: `Vigente hasta el ${fechaDiaMes(vence)}`, tono: "ok" };
+}
+
+function Archivos({ x }: { x: Estudio }) {
+  const [abierto, setAbierto] = useState(false);
+  const ver = (n: number, de: string) => Array.from({ length: n }, (_, i) => (
+    <button key={de + i} type="button" className="me-ver" aria-label={`Ver archivo ${i + 1}, del ${fechaDiaMes(de)}`}><Icono nombre="documento" tamano={14} />Ver{n > 1 ? ` ${i + 1}` : ""}</button>
+  ));
+  if (!x.archivos && !x.anteriores) return null;
+  return (
+    <span className="me-archivos">
+      {ver(x.archivos, x.fecha)}
+      {x.anteriores ? <button type="button" className="me-ver" aria-expanded={abierto} onClick={() => setAbierto(!abierto)}>Anteriores ({x.anteriores.archivos})</button> : null}
+      {abierto && x.anteriores ? <span className="me-ant">Del {fechaDiaMes(x.anteriores.fecha)} {ver(x.anteriores.archivos, x.anteriores.fecha)}</span> : null}
+    </span>
+  );
+}
+
+/** La palomita sale sola: puesta con fecha que vale; vacía sin fecha, o con una vencida o futura. No se toca. */
+function Palomita({ puesta }: { puesta: boolean }) {
+  return <span className="me-pal" data-puesta={puesta ? "" : undefined}>{puesta ? <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" /></svg> : null}<span className="sr-only">{puesta ? "Puesto" : "Sin poner"}</span></span>;
+}
+
+function Cerrado({ e, x }: { e: E; x: Estudio }) {
+  const s = estadoDe(e, x);
+  const falla = e.sinSubir.find((f) => f.punto === x.punto);
+  return (
+    <li className="me-fila" data-estudio={x.punto}>
+      <div className="me-l1">
+        <Palomita puesta={Boolean(x.piso) || s.tono !== "rojo"} />
+        <span className="me-tx">
+          <b>{NOMBRE_PUNTO[x.punto]}</b>
+          {x.piso ? <span className="me-est">{x.piso}</span> : (
+            <>
+              <span className="me-est" data-tono={s.tono}>{s.texto}</span>
+              <span className="me-dato">Del {fechaDiaMes(x.fecha)}</span>
+            </>
+          )}
+          {x.por ? <span className="me-dato" data-quien="">Actualizó: {x.por}</span> : null}
+        </span>
+        {x.piso ? null : (
+          <Boton tamano="compacto" variante="tintado" className="me-act" aria-label={`Actualizar ${minus(NOMBRE_PUNTO[x.punto])}`} data-actualizar={x.punto} onClick={() => e.setAbiertos((a) => [...a, x.punto])}>Actualizar</Boton>
+        )}
+      </div>
+      {x.piso ? null : <Archivos x={x} />}
+      {falla ? (
+        <div className="me-falla" role="alert">
+          <span>La fecha se guardó. <b>{falla.archivo}</b> no se subió.</span>
+          <span className="me-falla-b">
+            <Boton tamano="compacto" className="me-act" onClick={() => { e.setSinSubir((l) => l.filter((f) => f !== falla)); e.setLista((l) => l.map((y) => (y.punto === x.punto ? { ...y, archivos: y.archivos + 1 } : y))); }}>Subir otra vez</Boton>
+            <Boton tamano="compacto" variante="plano" className="me-act" onClick={() => e.setSinSubir((l) => l.filter((f) => f !== falla))}>Dejarlo sin archivo</Boton>
+          </span>
+        </div>
+      ) : null}
+    </li>
+  );
+}
+
+function Abierto({ e, x }: { e: E; x: Estudio }) {
+  const v = e.b[x.punto] ?? { fecha: "", archivo: null };
+  const s = estadoDe(e, x);
+  const problema = e.problema(x.punto);
+  const nombre = NOMBRE_PUNTO[x.punto];
+  const urge = s.tono === "rojo";
+  const poner = (fecha: string) => e.setB((b) => ({ ...b, [x.punto]: { ...v, fecha: v.fecha === fecha ? "" : fecha } }));
+  const ayer = sumarDias(e.hoy, -1);
+  const otra = Boolean(v.fecha) && v.fecha !== e.hoy && v.fecha !== ayer && v.fecha !== x.fecha;
+  const pideFecha = Boolean(v.archivo) && !v.fecha;
+  const vale = v.fecha && !problema;
+  return (
+    <li className="me-fila" data-estudio={x.punto} data-abierto="" data-punto={x.punto} data-falta={problema || pideFecha ? "" : undefined}>
+      <div className="me-l1">
+        <Palomita puesta={Boolean(vale)} />
+        <span className="me-tx">
+          <b>{nombre}</b>
+          <span className="me-est" data-tono={vale ? "ok" : s.tono}>{vale ? `Vigente hasta el ${fechaDiaMes(venceEl(v.fecha, e.vigencias[x.punto]))}` : s.texto}</span>
+        </span>
+        {urge ? null : (
+          <button type="button" className="me-x" aria-label={`No actualizar ${minus(nombre)}`} onClick={() => { e.setAbiertos((a) => a.filter((p) => p !== x.punto)); e.setB(({ [x.punto]: _, ...r }) => r as typeof e.b); }}><Icono nombre="cruz" tamano={13} grosor={2.6} /></button>
+        )}
+      </div>
+      <p className="me-preg" data-problema={problema || pideFecha ? "" : undefined}>{problema ?? (pideFecha ? "¿De qué fecha es el archivo?" : "¿De cuándo es el nuevo?")}</p>
+      <div className="me-chips" role="group" aria-label={`Fecha de ${minus(nombre)}`}>
+        <button type="button" className="qf-chip" aria-pressed={v.fecha === e.hoy} onClick={() => poner(e.hoy)}>Hoy</button>
+        <button type="button" className="qf-chip" aria-pressed={v.fecha === ayer} onClick={() => poner(ayer)}>Ayer</button>
+        <label className="qf-chip" data-elegida={otra ? "" : undefined}>
+          <span aria-hidden="true">{otra ? fechaDiaMes(v.fecha) : "Otra fecha"}</span>
+          <input type="date" id={`fecha-${x.punto}`} value={v.fecha} max={e.hoy} min={urge ? x.fecha : undefined} aria-label={`Fecha de ${minus(nombre)}`} data-fecha={x.punto}
+            onClick={(ev) => { try { ev.currentTarget.showPicker?.(); } catch { /* se escribe */ } }}
+            onChange={(ev) => e.setB((b) => ({ ...b, [x.punto]: { ...v, fecha: ev.target.value } }))} />
+        </label>
+        {urge || !v.archivo ? null : <button type="button" className="qf-chip" aria-pressed={v.fecha === x.fecha} onClick={() => poner(x.fecha)}>La misma</button>}
+      </div>
+      {v.archivo ? (
+        <div className="me-arch"><Icono nombre="documento" tamano={17} /><span>{v.archivo}</span>
+          <button type="button" className="me-x" aria-label={`Quitar ${v.archivo}`} onClick={() => e.setB((b) => ({ ...b, [x.punto]: { ...v, archivo: null } }))}><Icono nombre="cruz" tamano={12} grosor={2.6} /></button></div>
+      ) : (
+        <div className="me-sub"><span>Archivo, si lo tienes</span>
+          <ElegirFotoOPdf etiqueta={`Subir ${minus(nombre)}`} className="me-elegir" alElegir={([f]) => f && e.setB((b) => ({ ...b, [x.punto]: { ...v, archivo: f.name } }))} /></div>
+      )}
+      {x.archivos >= 3 ? <p className="me-dato">Ya hay 3 archivos del {fechaDiaMes(x.fecha)}. Pasan a «Anteriores» y no se borran.</p> : null}
+    </li>
+  );
+}
+
+export function BarraGuardar({ e }: { e: E }) {
+  const n = e.puestos.length;
+  const pide = e.sinFecha.length ? `Falta la fecha de ${nombres(e.sinFecha)}.` : e.mal.length ? `Revisa la fecha de ${nombres(e.mal)}.` : null;
+  return (
+    <div className="me-barra" data-barra="">
+      {pide ? <p role="status">{pide}</p> : null}
+      <Boton ancho="completo" forma="redondeada" disabled={!n || Boolean(pide)} cargando={e.guardando} textoCargando="Guardando…" onClick={() => void e.guardar()} data-guardar="">
+        {n > 1 ? `Guardar los ${n}` : "Guardar"}
+      </Boton>
+    </div>
+  );
+}
