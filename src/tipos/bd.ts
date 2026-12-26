@@ -1164,7 +1164,7 @@ export type Database = {
             }[]
                            },
 "egreso_aviso_texto":
-{ Args: { "p_estancia": string }; Returns: Record<string, unknown>
+{ Args: { "p_estancia": string,"p_servicio": string }; Returns: Record<string, unknown>
                            },
 "egreso_cirugia_json":
 { Args: { "c": Omit<Database["public"]['Tables']["cirugias"]['Row'], Database["public"]['Tables']["cirugias"]['ComputedFields']>,"p": Omit<Database["public"]['Tables']["programaciones_quirofano"]['Row'], Database["public"]['Tables']["programaciones_quirofano"]['ComputedFields']> }; Returns: Json
@@ -5613,6 +5613,9 @@ export type Database = {
 { Args: { "p_codigo": string }; Returns: {
               "id": string,"nombre": string,"opera": boolean
             }[]
+                           },
+"servicios_del_hospital":
+{ Args: { "p_unidad": string }; Returns: (string)[]
                            },
 "servicios_hospital_de_fabrica":
 { Args: Record<PropertyKey, never>; Returns: {

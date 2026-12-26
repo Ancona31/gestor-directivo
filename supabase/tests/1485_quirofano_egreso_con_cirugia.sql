@@ -125,7 +125,7 @@ do $$
 declare f text; quien text;
 begin
   foreach f in array array['app.egreso_cirugias(uuid)', 'app.egreso_quitar_cirugias(uuid, text, text)', 'app.egreso_regresar_cirugias(uuid)',
-      'app.egreso_volver_al_lugar(public.programaciones_quirofano, uuid)', 'app.egreso_aviso_texto(uuid)', 'app.egreso_aviso_al_dia()',
+      'app.egreso_volver_al_lugar(public.programaciones_quirofano, uuid)', 'app.egreso_aviso_texto(uuid, uuid)', 'app.egreso_aviso_al_dia()',
       'app.egreso_no_se_reprograma()', 'app.egreso_material(public.cirugias)', 'app.apartar_internamiento(uuid, text, uuid)', 'app.oficial_quitadas_por_egreso(uuid, jsonb, jsonb)'] loop
     foreach quien in array array['anon', 'authenticated', 'service_role'] loop
       assert not has_function_privilege(quien, f, 'execute'), quien || ' ' || f;

@@ -1692,8 +1692,9 @@ begin
     ('app.egreso_cirugia_json(public.cirugias, public.programaciones_quirofano)', '{}'),
     ('app.egreso_por_cerrar(public.cirugias, public.programaciones_quirofano)', '{}'),
     ('app.egreso_material(public.cirugias)', '{}'),
-    ('app.egreso_aviso_texto(uuid)', '{}'),
+    ('app.egreso_aviso_texto(uuid, uuid)', '{}'),
     ('app.egreso_ya_suspendidas(uuid, uuid, text, jsonb)', '{}'),
+    ('app.servicios_del_hospital(uuid)', '{}'),
     ('app.egreso_no_se_reprograma()', '{}'),  -- disparador
     ('app.suspension_salio_en(public.cirugia_suspensiones)', '{}'),
     ('app.egreso_aviso_al_dia()', '{}'),

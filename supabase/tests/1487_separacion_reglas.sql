@@ -13,7 +13,7 @@ insert into esperado values
   ('llave', 89, 'una llave entre tablas con unidad o servicio los incluye, para que nada apunte a un renglón de otro hospital'),
   ('servicio', 4, 'una tabla con servicio apunta a servicios (servicio_id, unidad_id): el servicio es de esa unidad'),
   ('sin_servicio', 3319, 'una función compara el servicio de cada tabla que lee o cambia, aunque la busque por su id'),
-  ('sin_nada', 1820, 'y, si es de todo el hospital, compara al menos la unidad');
+  ('sin_nada', 1819, 'y, si es de todo el hospital, compara al menos la unidad');
 
 create function pg_temp.sin_filtro(cuerpo text, out sin_servicio int, out sin_nada int) language sql stable as $f$
   with limpio as (
