@@ -126,7 +126,23 @@ export interface PedidoMaterial {
   reconfirmar: boolean;
   masDeUnMes: boolean;
   opciones: OpcionPedida[];
+  /** Los demás pedidos vivos del paciente, para otra cirugía (1443). Solo se ven. */
+  otros: OtroPedido[];
 }
+
+/** Otro pedido vivo del mismo paciente, aparte del principal. */
+export type OtroPedido = Pick<
+  PedidoMaterial,
+  | "estado"
+  | "nombre"
+  | "opcionConfirmada"
+  | "solicitadaPor"
+  | "folio"
+  | "impreso"
+  | "observaciones"
+  | "dia"
+  | "opciones"
+> & { solicitudId: string };
 
 const texto = (v: unknown): string => (typeof v === "string" ? v : "");
 const textoONulo = (v: unknown): string | null => (typeof v === "string" && v ? v : null);
@@ -165,6 +181,24 @@ export function renglonesPedidosDe(v: unknown): RenglonPedido[] {
   }));
 }
 
+const opcionesDe = (v: unknown): OpcionPedida[] =>
+  objetos(v).map((o) => ({
+    id: texto(o.id),
+    orden: numeroONulo(o.orden) ?? 1,
+    sistemaId: textoONulo(o.sistema_id),
+    nombre: texto(o.nombre),
+    estado: estadoOpcionDe(o.estado),
+    aMano: textoONulo(o.a_mano),
+    renglones: renglonesPedidosDe(o.renglones),
+    respuestas: objetos(o.respuestas).map((r) => ({
+      empresa: textoONulo(r.empresa),
+      estado: estadoOpcionDe(r.estado),
+      nota: textoONulo(r.nota),
+      sinNada: r.completa === true,
+      faltan: Array.isArray(r.faltan) ? r.faltan.map(texto).filter(Boolean) : [],
+    })),
+  }));
+
 export function pedidoDe(v: unknown): PedidoMaterial {
   const p = (typeof v === "object" && v !== null ? v : {}) as Record<string, unknown>;
   return {
@@ -190,21 +224,18 @@ export function pedidoDe(v: unknown): PedidoMaterial {
     sinConfirmar: p.sin_confirmar === true,
     reconfirmar: p.reconfirmar === true,
     masDeUnMes: p.mas_de_un_mes === true,
-    opciones: objetos(p.opciones).map((o) => ({
-      id: texto(o.id),
-      orden: numeroONulo(o.orden) ?? 1,
-      sistemaId: textoONulo(o.sistema_id),
-      nombre: texto(o.nombre),
-      estado: estadoOpcionDe(o.estado),
-      aMano: textoONulo(o.a_mano),
-      renglones: renglonesPedidosDe(o.renglones),
-      respuestas: objetos(o.respuestas).map((r) => ({
-        empresa: textoONulo(r.empresa),
-        estado: estadoOpcionDe(r.estado),
-        nota: textoONulo(r.nota),
-        sinNada: r.completa === true,
-        faltan: Array.isArray(r.faltan) ? r.faltan.map(texto).filter(Boolean) : [],
-      })),
+    opciones: opcionesDe(p.opciones),
+    otros: objetos(p.otros).map((o) => ({
+      solicitudId: texto(o.solicitud_id),
+      estado: estadoDe(o.estado),
+      nombre: textoONulo(o.nombre),
+      opcionConfirmada: numeroONulo(o.opcion_confirmada),
+      solicitadaPor: textoONulo(o.solicitada_por),
+      folio: numeroONulo(o.folio),
+      impreso: textoONulo(o.impreso_en) !== null,
+      observaciones: textoONulo(o.observaciones),
+      dia: textoONulo(o.dia),
+      opciones: opcionesDe(o.opciones),
     })),
   };
 }
@@ -229,7 +260,9 @@ export function textoDeEstado(
   return `Confirmado · opción ${opcion}${nombre ? `: ${nombre}` : ""}`;
 }
 
-export function textoDePedido(p: PedidoMaterial): string {
+export function textoDePedido(
+  p: Pick<PedidoMaterial, "estado" | "opcionConfirmada" | "opciones">,
+): string {
   const o = p.opciones.find((x) => x.orden === p.opcionConfirmada);
   return textoDeEstado(p.estado, p.opcionConfirmada, o?.nombre ?? null);
 }

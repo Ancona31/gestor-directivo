@@ -9,9 +9,11 @@ import {
   textoDePedido,
   type EstadoPedido,
   type OpcionPedida,
+  type OtroPedido,
   type PedidoMaterial,
   type RenglonPedido,
 } from "@/lib/material/pedido";
+import { fechaCorta } from "@/lib/material/contratos";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { InsigniaMaterial } from "./InsigniaMaterial";
 import { ValeDeMaterial } from "./ValeDeMaterial";
@@ -202,6 +204,9 @@ export function TarjetaMaterial({
           </div>
         ) : null}
       </section>
+      {p.otros.map((o) => (
+        <Otro key={o.solicitudId} o={o} paciente={paciente} />
+      ))}
       <VerPedido
         abierto={viendo}
         alCerrar={() => setViendo(false)}
@@ -217,6 +222,58 @@ export function TarjetaMaterial({
         />
       ) : null}
     </div>
+  );
+}
+
+/** Otro pedido vivo del mismo paciente, para otra cirugía: se ve completo, sin cambiarlo aquí. */
+function Otro({ o, paciente }: { o: OtroPedido; paciente: string }) {
+  const [viendo, setViendo] = useState(false);
+  return (
+    <section
+      className="mto-tarjeta mt-2"
+      aria-label="Otro pedido de material"
+      data-otro-pedido={o.solicitudId}
+    >
+      <header>
+        <InsigniaMaterial
+          grande
+          estado={o.estado}
+          opcion={o.opcionConfirmada}
+          nombre={o.opciones.find((x) => x.orden === o.opcionConfirmada)?.nombre}
+        />
+        {o.opciones.length ? (
+          <span className="mto-acciones">
+            <button
+              type="button"
+              className="mto-icono"
+              aria-label="Ver las piezas del otro pedido"
+              title="Ver las piezas del otro pedido"
+              onClick={() => setViendo(true)}
+            >
+              <Icono nombre="lista" tamano={19} />
+            </button>
+          </span>
+        ) : null}
+      </header>
+      <p className="mt-2 [overflow-wrap:anywhere]">
+        <b>{o.opciones.map((x) => x.nombre).join(" · ") || o.nombre}</b>
+        <small>
+          {[
+            "Otro pedido",
+            o.dia ? `para el ${fechaCorta(o.dia)}` : "por programar",
+            o.folio ? `solicitud ${folioDeVale(o.folio)}` : null,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        </small>
+      </p>
+      <VerPedido
+        abierto={viendo}
+        alCerrar={() => setViendo(false)}
+        pedido={o}
+        paciente={paciente}
+      />
+    </section>
   );
 }
 
@@ -302,7 +359,7 @@ export function VerPedido({
 }: {
   abierto: boolean;
   alCerrar: () => void;
-  pedido: PedidoMaterial;
+  pedido: PedidoMaterial | OtroPedido;
   paciente: string;
 }) {
   return (
