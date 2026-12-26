@@ -1,7 +1,17 @@
 import type { Database } from "@/tipos/bd";
 import type { ClienteSupabase } from "./cookies";
 
-export type SesionDispositivo = Database["public"]["Tables"]["sesiones_dispositivo"]["Row"];
+/**
+ * Cabecera con que el proxy entrega a las pantallas la zona de la unidad que leyó con la sesión. La
+ * escribe solo él: lo que llegue de fuera con ese nombre se borra. Es para pintar; una acción la toma
+ * de la sesión (`zonaHoraria`).
+ */
+export const CABECERA_ZONA = "x-zona-de-la-unidad";
+
+/** La fila de la sesión y la zona IANA de su unidad (1355): llegan en la misma lectura. */
+export type SesionDispositivo = Database["public"]["Tables"]["sesiones_dispositivo"]["Row"] & {
+  zonaHoraria: string;
+};
 
 /**
  * Quién dice ser la petición (los datos firmados de su sesión), o null si no trae sesión o la que
@@ -23,14 +33,15 @@ function sesionInservible(estado: number | undefined): boolean {
 
 /**
  * Sesión de dispositivo vigente de quien llama (app.sesion(): existe, no está revocada y su
- * servicio está activo), o null. Es la misma comprobación en la que se apoya la RLS.
+ * servicio está activo) con la zona de su unidad, o null. Es la misma comprobación en la que se
+ * apoya la RLS.
  */
 export async function sesionVigente(cliente: ClienteSupabase): Promise<SesionDispositivo | null> {
   if (!(await identidadDe(cliente))) return null;
-  const { data, error } = await cliente.schema("app").rpc("sesion");
+  const { data, error } = await cliente.schema("app").rpc("sesion_con_zona");
   if (error) throw new Error(`No se pudo leer la sesión de dispositivo: ${error.message}`);
-  // Una función que devuelve una fila compuesta nula llega como null o con todo en null.
-  return data && data.id ? data : null;
+  const fila = data?.[0];
+  return fila?.sesion?.id ? { ...fila.sesion, zonaHoraria: fila.zona_horaria } : null;
 }
 
 /** El jefe de servicio con su cuenta (app.jefe()): lo mínimo que las pantallas necesitan. */
@@ -41,6 +52,8 @@ export interface JefeVigente {
   unidadId: string;
   /** El jefe titular (no su suplente): solo él cambia la dirección del hospital (0822). */
   titular: boolean;
+  /** Zona IANA de su unidad. */
+  zonaHoraria: string;
 }
 
 /**
@@ -50,15 +63,17 @@ export interface JefeVigente {
 export async function jefeVigente(cliente: ClienteSupabase): Promise<JefeVigente | null> {
   const identidad = await identidadDe(cliente);
   if (!identidad || identidad.is_anonymous) return null;
-  const { data, error } = await cliente.schema("app").rpc("jefe");
+  const { data, error } = await cliente.schema("app").rpc("jefe_con_zona");
   if (error) throw new Error(`No se pudo leer la cuenta del jefe: ${error.message}`);
-  if (!data?.id) return null;
+  const fila = data?.[0];
+  if (!fila?.jefe?.id) return null;
   return {
-    id: data.id,
-    nombre: data.nombre_completo,
-    servicioId: data.servicio_id,
-    unidadId: data.unidad_id,
-    titular: data.tipo === "jefe",
+    id: fila.jefe.id,
+    nombre: fila.jefe.nombre_completo,
+    servicioId: fila.jefe.servicio_id,
+    unidadId: fila.jefe.unidad_id,
+    titular: fila.jefe.tipo === "jefe",
+    zonaHoraria: fila.zona_horaria,
   };
 }
 
@@ -80,6 +95,8 @@ export interface EstadoDispositivo {
   recordado: boolean;
   /** PIN de 6 encendido (tienePin también cuenta el de 4 de antes). */
   tienePin6: boolean;
+  /** Zona IANA de su unidad. */
+  zonaHoraria: string;
 }
 
 /**
@@ -113,6 +130,7 @@ export async function estadoDispositivo(
     porPersona: fila.por_persona,
     recordado: fila.recordado,
     tienePin6: fila.tiene_pin_6,
+    zonaHoraria: fila.zona_horaria,
   };
 }
 
@@ -130,6 +148,8 @@ export interface EstadoCuenta {
   verificada: boolean;
   /** 'jefe' | 'suplente' | 'moderador' (sin jefatura, 0810) | el tipo de la persona. */
   grupo: string;
+  /** Zona IANA de su unidad. */
+  zonaHoraria: string;
 }
 
 export async function estadoCuenta(cliente: ClienteSupabase): Promise<EstadoCuenta | null> {
@@ -148,6 +168,7 @@ export async function estadoCuenta(cliente: ClienteSupabase): Promise<EstadoCuen
     tienePasskey: fila.tiene_passkey,
     verificada: fila.verificada,
     grupo: fila.grupo,
+    zonaHoraria: fila.zona_horaria,
   };
 }
 

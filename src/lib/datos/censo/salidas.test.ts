@@ -13,7 +13,7 @@ function clienteFalso(respuestas: Record<string, Respuesta>, sesion: object | nu
     auth: { getClaims: async () => ({ data: { claims: { sub: "u", is_anonymous: true } } }) },
     schema: () => ({
       rpc: async (nombre: string, args: unknown) => {
-        if (nombre === "sesion") return { data: sesion, error: null };
+        if (nombre === "sesion_con_zona") return { data: sesion && [{ sesion }], error: null };
         llamadas.push({ nombre, args });
         return respuestas[nombre] ?? { data: null, error: null };
       },
