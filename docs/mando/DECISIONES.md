@@ -5,6 +5,7 @@ La más nueva arriba. Solo escribe el PM. Si una cambia, no se borra: se marca �
 | Fecha | Decisión | A qué afecta |
 |---|---|---|
 | 26-dic-2026 | «como la fecha de los labs y la vpo y vpa es obligatoria quiero que al llenarla se palomee dicho estudio»: en el protocolo, al solicitar cirugía | Quirófano |
+| 26-dic-2026 | «Aprobar Mis solicitudes»: en computadora, la misma tabla, filtros y panel de Jefatura, sin el de médico (https://claude.ai/artifact/LhkPqrVbnYgKTjYh3XbFyt) | Quirófano |
 | 26-dic-2026 | «Propuesta 1 con aviso»: al elegir el código del diagnóstico o de la operación, lo escrito ya queda en el complemento; se quita «¿De qué lado?», y si falta el lado donde sí importa, avisa sin detener (https://claude.ai/artifact/1p3NM516MhG9o2hyRP7HCR). Cambia lo del 18-dic de que lo escrito nunca se pone solo y de que el lado se pregunta en la solicitud | Quirófano |
 | 26-dic-2026 | «Jefe y suplente también»: actualizan los estudios de la solicitud de otro médico, con nombre y hora de quien lo hizo | Quirófano |
 | 26-dic-2026 | «actualizar el estudio ahi mismo esta correcto»: aprobado en «Mis solicitudes» (https://claude.ai/artifact/LhkPqrVbnYgKTjYh3XbFyt). «si en solicitudes (jefatura) ya tiene un modo tabla con filtrado mas limpio porque aca sigue asi, hay que adaptar mis solicitudies para que se puedan ver similar. en movil esta correcto ver la vista compacta»: en computadora, la misma tabla y filtros de Jefatura, con otra maqueta | Quirófano |
