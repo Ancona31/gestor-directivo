@@ -141,7 +141,8 @@ select pg_temp.como('d6');
 select pg_temp.ingresar(x.n, x.nss) from (values ('operado', '9000000011'), ('urgencia', '9000000029'), ('electiva', '9000000037'),
   ('sin_pedido', '9000000045'), ('externa', '9000000052'), ('cancelada', '9000000060'), ('suspendida', '9000000078'),
   ('anulado', '9000000086'), ('tarde', '9000000128'), ('tarde_sin', '9000000136'), ('nota_abierta', '9000000151'),
-  ('nota_sin', '9000000169'), ('dentro_con', '9000000177'), ('dentro_sin', '9000000185')) x (n, nss);
+  ('nota_sin', '9000000169'), ('dentro_con', '9000000177'), ('dentro_sin', '9000000185'),
+  ('urg_papel', '9000000201'), ('urg_tarde', '9000000219')) x (n, nss);
 
 -- ── 1. Se eligió, se operó: solo lectura, y nadie lo vuelve a pedir ─────────────────────────────
 do $$
@@ -332,6 +333,34 @@ begin
   assert pg_temp.estado('nota_sin') = 'solicitado' and not (pg_temp.ver('nota_sin') ->> 'operada')::boolean, pg_temp.ver('nota_sin')::text;
   perform pg_temp.programar('nota_abierta', 'cx_na2');
   assert pg_temp.sol('cx_na2') = n, 'la reintervención lleva el suyo';
+end $$;
+-- En una urgencia el material se elige ya empezada, o hasta después de salir: ese papel tampoco es de la siguiente.
+do $$
+declare
+  s uuid;
+  j jsonb;
+begin
+  perform pg_temp.programar('urg_papel', 'cx_up', 'urgencia');
+  perform pg_temp.programar('urg_tarde', 'cx_ut', 'urgencia');
+  for i in 1..3 loop perform pg_temp.pasa_una_hora(); end loop;
+  -- Dos pendientes que cumplió el mismo pedido.
+  perform app.fn_crear_pendiente(pg_temp.k('urg_papel'), 'material_osteosintesis', x, '{"escrito": true}', gen_random_uuid())
+    from unnest(array['Clavo', 'Pernos']) x;
+  perform pg_temp.pedir('urg_papel');
+  perform pg_temp.ligar('urg_papel', 'cx_up');
+  s := pg_temp.sol('cx_up');
+  -- Después de salir (hace dos horas) y con la nota abierta, jefatura elige desde la cirugía.
+  perform app.fn_pedir_material(pg_temp.k('cx_ut'), null, '[{"renglones":[{"tipo":"pieza","clave":"060.725.1642"}]}]');
+  perform pg_temp.pasa_una_hora();
+  perform app.fn_crear_pendiente(pg_temp.k('urg_papel'), 'material_osteosintesis', 'Placa para la reintervención', '{"escrito": true}', gen_random_uuid());
+  j := pg_temp.ver('urg_papel');
+  assert j ->> 'estado' = 'falta_pedir' and not (j ->> 'en_texto')::boolean and j -> 'nombre' = 'null', 'sin el papel de la primera: ' || j::text;
+  assert not (pg_temp.para_programar('urg_papel') ->> 'solicitado')::boolean;
+  assert pg_temp.pedir('urg_papel', '060.899.0305') <> s;
+  perform pg_temp.cerrar('cx_ut', '3 hours');
+  assert (pg_temp.ver('urg_tarde') ->> 'operada')::boolean, pg_temp.ver('urg_tarde')::text;
+  j := pg_temp.para_programar('urg_tarde');
+  assert not (j ->> 'solicitado')::boolean and not (j ->> 'requiere')::boolean, 'la siguiente no lo hereda: ' || j::text;
 end $$;
 -- Lo que se eligió ya empezada pero antes de salir es de esa cirugía, si no tenía; si ya tenía, no se pierde.
 do $$

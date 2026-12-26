@@ -227,11 +227,21 @@ AS $function$
       join public.pendientes p on p.id = s.pendiente_id and p.servicio_id = s.servicio_id
      where s.estancia_id = e.id and s.servicio_id = e.servicio_id and s.deshecha_en is null
        and s.creado_en > app.material_desde(e)  -- 1312: no lo de la cirugía ya hecha
+       -- Ni el papel que ya se volvió el pedido de una cirugía hecha, o de la que se está haciendo si se agregó
+       -- otro para la siguiente (a la hora que se haya elegido).
+       and not exists (select from public.cirugias c
+                         join public.solicitudes_material y
+                           on y.cirugia_id = c.id and y.servicio_id = c.servicio_id and y.anulada_en is null
+                         left join public.solicitud_material_pedidos v
+                           on v.solicitud_id = y.id and v.servicio_id = y.servicio_id and v.anulado_en is null
+                        where c.estancia_id = e.id and c.servicio_id = e.servicio_id
+                          and (y.pendiente_id = p.id
+                               or p.cierre_nota in (app.material_nota_de_vale(v.folio), app.material_nota_de_vale(v.folio) || ', impreso'))
+                          and (c.estado = 'realizada' or app.material_ya_es_de_otra(c, e)))
        and not exists (select from public.cirugias c
                         where c.estancia_id = e.id and c.servicio_id = e.servicio_id
                           and c.estado in ('en_cola', 'programada') and s.creado_en <= app.material_empezo(c)
                           and app.material_ya_es_de_otra(c, e))
-       and p.tipo = 'material_osteosintesis' and p.estado <> 'cancelado'
      order by s.creado_en desc, s.id
      limit 1), jsonb_build_object('solicitado', false))
 $function$;
