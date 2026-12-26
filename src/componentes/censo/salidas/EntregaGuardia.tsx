@@ -35,6 +35,7 @@ import {
   retrocederFlujo,
   anotarReanudar,
   tomarReanudar,
+  useZona,
   type DefinicionFlujo,
   type EstadoFlujo,
 } from "@/componentes/ui";
@@ -63,7 +64,8 @@ import {
   textoPeriodoDelRelevo,
   textosPorRecibir,
 } from "@/lib/dominio/entrega";
-import { fechaHoraCorta, lineaDeEntrega, textoAcuse } from "@/lib/dominio/tablero";
+import { paredEn } from "@/lib/dominio/fechas";
+import { lineaDeEntrega, textoAcuse } from "@/lib/dominio/tablero";
 import { useEntregaAbierta } from "@/componentes/navegacion/ventana-entrega";
 import { ConcentradoPendientes } from "./ConcentradoPendientes";
 import {
@@ -99,11 +101,11 @@ const colorSeccion = (s: SeccionEntrega) => `var(--color-sistema-${PORTADA_ENTRE
 /** "Guardia A → Guardia B · 1 dic 07:12 · 24 pacientes": lo que dice "Hecho" al cerrar. */
 const lineaEntregaCerrada = (
   c: { entrega: string | null; recibe: string | null; en: string; pacientes: number },
-  zona: string | null,
+  zona: string,
 ) => `${lineaDeEntrega(c, zona)} · ${c.pacientes} ${c.pacientes === 1 ? "paciente" : "pacientes"}`;
 
 /** «Recibida por … a las …» / «Sin acuse» de una entrega registrada. */
-const acuseDe = (e: EntregaRegistrada | null | undefined, zona: string | null) =>
+const acuseDe = (e: EntregaRegistrada | null | undefined, zona: string) =>
   textoAcuse(e?.recibida ? { por: e.recibida.por.nombre, en: e.recibida.en } : null, zona);
 
 /**
@@ -144,7 +146,7 @@ function TarjetaAcuse({
 }: {
   cerrada: EntregaRegistrada;
   a: ReturnType<typeof useAcuse>;
-  zona: string | null;
+  zona: string;
   titulo: string;
   /** Qué se confirma o de qué guardia es. */
   detalle: string;
@@ -215,7 +217,7 @@ function TarjetaAcuse({
 }
 
 /** «05:30» en la zona de la unidad. */
-const horaDe = (iso: string, zona: string | null) => fechaHoraCorta(iso, zona).slice(-5);
+const horaDe = (iso: string, zona: string) => paredEn(new Date(iso), zona).slice(11, 16);
 
 export function EntregaGuardia({
   entrega,
@@ -287,6 +289,7 @@ export function EntregaGuardia({
   const total = pantallas.length;
   const ahora = useMemo(() => new Date(entrega.generado_en), [entrega.generado_en]);
   const hospital = useReloj();
+  const zona = useZona();
   // Concentrado de pendientes (puntos 28 y 29): cada paciente una vez, aunque esté en dos secciones.
   const concentrado = useMemo(
     () => concentradoDePendientes(entrega.secciones.flatMap((s) => s.pacientes)),
@@ -358,7 +361,7 @@ export function EntregaGuardia({
   // aparato (como el acceso, punto 3); lo que diga la base (vencida) manda. Al pasar el corte con
   // la pantalla abierta, se avisa en ese momento que la entrega va tardía (0592: el botón se queda).
   const limite = estado?.limite ?? null;
-  const horaCorte = limite ? horaDe(limite, hospital.zona) : "";
+  const horaCorte = limite ? horaDe(limite, zona) : "";
   const [reloj, setReloj] = useState<number | null>(null);
   const [tardeAqui, setTardeAqui] = useState(false);
   const vigilarCorte =
@@ -405,8 +408,8 @@ export function EntregaGuardia({
           recibe: ultima.guardia_recibe?.nombre ?? null,
           en: ultima.entregada_en,
         },
-        hospital.zona,
-      )} · ${acuseDe(ultima, hospital.zona)}`
+        zona,
+      )} · ${acuseDe(ultima, zona)}`
     : "Aún no se ha entregado ninguna guardia.";
   const avisoHorario = corte?.vencida ? (
     <div className="mb-3" data-aviso-corte="vencida">
@@ -435,8 +438,8 @@ export function EntregaGuardia({
     <TarjetaAcuse
       cerrada={yaCerrada}
       a={acuse}
-      zona={hospital.zona}
-      titulo={`La Guardia ${yaCerrada.guardia_entrega?.nombre ?? ""} la entregó a las ${horaDe(yaCerrada.entregada_en, hospital.zona)}`}
+      zona={zona}
+      titulo={`La Guardia ${yaCerrada.guardia_entrega?.nombre ?? ""} la entregó a las ${horaDe(yaCerrada.entregada_en, zona)}`}
       detalle={
         porRecibir && estado
           ? `Confirma que tu guardia la recibió · ${textosPorRecibir({ ...estado, tarde: false }, "").detalle}`
@@ -451,7 +454,7 @@ export function EntregaGuardia({
   const textosOtra = otraEntrega?.cerrada
     ? textosPorRecibir(
         { ...otraEntrega, tarde: !!otraEntrega.cerrada.tarde },
-        horaDe(otraEntrega.cerrada.entregada_en, hospital.zona),
+        horaDe(otraEntrega.cerrada.entregada_en, zona),
       )
     : null;
   const tarjetaOtra =
@@ -459,7 +462,7 @@ export function EntregaGuardia({
       <TarjetaAcuse
         cerrada={otraEntrega.cerrada}
         a={acuseOtra}
-        zona={hospital.zona}
+        zona={zona}
         titulo={textosOtra.titulo}
         detalle={textosOtra.detalle}
         ver={RUTA_ENTREGA_POR_RECIBIR}
@@ -490,7 +493,7 @@ export function EntregaGuardia({
       <main data-ambiente="clinico" className="lienzo-ambiente flex min-h-dvh flex-col">
         <Hecho
           titulo="Entrega cerrada"
-          detalle={lineaEntregaCerrada(cerrada, hospital.zona)}
+          detalle={lineaEntregaCerrada(cerrada, zona)}
           icono="cheque"
           color="verde"
           deshacer={{
@@ -573,7 +576,7 @@ export function EntregaGuardia({
           p={p}
           parrafos={parrafosEntrega(p, actual.seccion, {
             ahora: hospital.ahora(),
-            zona: hospital.zona,
+            zona,
           })}
           ahora={ahora}
           umbralFuera={umbralFuera}
@@ -660,13 +663,13 @@ export function EntregaGuardia({
     ayuda = !relevo
       ? `Todo el servicio · ${pacientes}`
       : yaCerrada
-        ? `Ya se entregó a las ${horaDe(yaCerrada.entregada_en, hospital.zona)} · ${lineaDeEntrega(
+        ? `Ya se entregó a las ${horaDe(yaCerrada.entregada_en, zona)} · ${lineaDeEntrega(
             {
               entrega: yaCerrada.guardia_entrega?.nombre ?? null,
               recibe: yaCerrada.guardia_recibe?.nombre ?? null,
               en: yaCerrada.entregada_en,
             },
-            hospital.zona,
+            zona,
           )}${yaCerrada.cerro_quien_recibe ? " · la cerró quien recibía" : ""}`
         : estado?.vencida
           ? `No se entregó: le tocaba a la Guardia ${cierraRecibe ? relevo.recibe.guardia : relevo.entrega.guardia}`
@@ -777,7 +780,7 @@ export function EntregaGuardia({
                 {lista.map((c) => {
                   const r = renglonCirugiaAparte(c, {
                     ahora: hospital.ahora(),
-                    zona: hospital.zona,
+                    zona,
                   });
                   return (
                     <FilaResumen

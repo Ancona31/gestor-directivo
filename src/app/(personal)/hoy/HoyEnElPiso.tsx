@@ -14,6 +14,7 @@ import {
   Modal,
   Pantalla,
   sinPrefijoFalta,
+  useZona,
   type ColorSistema,
   type NombreIcono,
 } from "@/componentes/ui";
@@ -145,7 +146,7 @@ import type { EstadoEntrega, GuardiaEn } from "@/lib/datos/guardias";
 import { cuadroDeLaGuardia, diaSiguiente, textoDiaDeGuardia } from "@/lib/dominio/corte-guardia";
 import { GuardiaSinEntregar } from "../_piso/GuardiaSinEntregar";
 import { textosPorRecibir, type VentanaEntrega } from "@/lib/dominio/entrega";
-import { paredEnZona } from "@/lib/dominio/fechas";
+import { paredEn } from "@/lib/dominio/fechas";
 import { useEntregaAbierta } from "@/componentes/navegacion/ventana-entrega";
 import { textoDiagnostico } from "../_piso/Ficha";
 import { AvisoDatosPrueba } from "../_piso/AvisoDatosPrueba";
@@ -588,13 +589,14 @@ function Contenido({
     soyResidente: prioritarios.soyResidente && rol !== "jefe",
   });
   // La otra entrega que le hicieron a su guardia: la tardía, junto a la propia (Ángel, 26 dic; 1371).
+  const zona = useZona();
   const otra = entregaAhora?.por_recibir;
   const otraPorRecibir = otra?.cerrada
     ? {
         entregaId: otra.cerrada.id,
         ...textosPorRecibir(
           { ...otra, tarde: !!otra.cerrada.tarde },
-          paredEnZona(new Date(otra.cerrada.entregada_en), censo.zonaHoraria).slice(11, 16),
+          paredEn(new Date(otra.cerrada.entregada_en), zona).slice(11, 16),
         ),
       }
     : null;
