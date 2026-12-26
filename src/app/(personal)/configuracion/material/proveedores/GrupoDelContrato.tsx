@@ -509,6 +509,7 @@ export function GrupoDelContrato({
         }}
         descripcion={grupo.nombre}
         guardando={ocupado}
+        alCerrar={() => setChoqueAlQuitar(null)}
         alDejar={() => {
           setChoqueAlQuitar(null);
           releer();

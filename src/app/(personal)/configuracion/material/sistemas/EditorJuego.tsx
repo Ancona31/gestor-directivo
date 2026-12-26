@@ -150,6 +150,7 @@ export function EditorJuego({
         escribir={(_, v) => (Array.isArray(v) ? v.map(nombreDe).join(", ") : String(v ?? ""))}
         descripcion={juego?.nombre}
         guardando={ocupado}
+        alCerrar={() => setChoque(null)}
         alDejar={dejarLoDeAhora}
         alPoner={ponerLoMio}
       />
