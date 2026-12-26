@@ -31,8 +31,8 @@ test.beforeAll(() => {
   conRelojDeLaOficial();
   // Las piezas de Material (1368), vacías si esta base local todavía no las tiene.
   if (psql("select to_regprocedure('app.material_al_quitar_cirugia(uuid)') is null") === "t")
-    psql(`create function app.material_al_quitar_cirugia(p_cirugia uuid) returns void language sql as 'select';
-          create function app.material_al_regresar_cirugia(p_cirugia uuid) returns void language sql as 'select';`);
+    psql(`create function app.material_al_quitar_cirugia(p_cirugia uuid) returns uuid language sql as 'select null::uuid';
+          create function app.material_al_regresar_cirugia(p_cirugia uuid) returns text language sql as 'select null::text';`);
 });
 test.beforeEach(async ({ context }) => {
   await context.setExtraHTTPHeaders({ "x-forwarded-for": ipDePrueba() });

@@ -12,8 +12,8 @@ begin;
 do $$
 begin
   if to_regprocedure('app.material_al_quitar_cirugia(uuid)') is null then
-    create function app.material_al_quitar_cirugia(p_cirugia uuid) returns void language sql as 'select';
-    create function app.material_al_regresar_cirugia(p_cirugia uuid) returns void language sql as 'select';
+    create function app.material_al_quitar_cirugia(p_cirugia uuid) returns uuid language sql as 'select null::uuid';
+    create function app.material_al_regresar_cirugia(p_cirugia uuid) returns text language sql as 'select null::text';
   end if;
 end $$;
 
@@ -504,16 +504,32 @@ end $$;
 
 -- ── 12. Material: aparta su pedido antes de soltar la fecha y lo regresa ya con la cirugía en su sitio ─
 create temp table momentos (n serial, que text, fecha boolean, estado text, pedido text);
-create or replace function app.material_al_quitar_cirugia(p_cirugia uuid) returns void language sql as $$
+create or replace function app.material_al_quitar_cirugia(p_cirugia uuid) returns uuid language sql as $$
   insert into momentos (que, fecha, estado, pedido)
     select 'quitar', exists (select from public.programaciones_quirofano p where p.cirugia_id = c.id and p.liberada_en is null), c.estado,
            (select m.estado || '|' || (m.anulada_en is null) from public.solicitudes_material m where m.cirugia_id = c.id)
-      from public.cirugias c where c.id = p_cirugia $$;
-create or replace function app.material_al_regresar_cirugia(p_cirugia uuid) returns void language sql as $$
+      from public.cirugias c where c.id = p_cirugia;
+  select m.id from public.solicitudes_material m where m.cirugia_id = p_cirugia and m.anulada_en is null $$;
+create or replace function app.material_al_regresar_cirugia(p_cirugia uuid) returns text language sql as $$
   insert into momentos (que, fecha, estado, pedido)
     select 'regresar', exists (select from public.programaciones_quirofano p where p.cirugia_id = c.id and p.liberada_en is null), c.estado,
            (select m.estado || '|' || (m.anulada_en is null) from public.solicitudes_material m where m.cirugia_id = c.id)
-      from public.cirugias c where c.id = p_cirugia $$;
+      from public.cirugias c where c.id = p_cirugia;
+  select case when c.programacion_actual_id is not null then 'igual' else 'solicitado' end from public.cirugias c
+   where c.id = p_cirugia and exists (select from public.solicitudes_material m where m.cirugia_id = c.id and m.anulada_en is null) $$;
+-- Ligada a esta cirugía o a ninguna: el que espera a otra del mismo paciente no es suyo, y sin pedido no hay material.
+do $$
+declare e uuid := pg_temp.programado('N', 'propia-a', 17, 'matutino', 1); r jsonb;
+begin
+  insert into public.solicitudes_material (unidad_id, servicio_id, origen, estancia_id, nombre, estado, solicitada_por)
+    select x.unidad_id, x.servicio_id, 'piso', x.id, 'De otra cirugía', 'solicitado', pg_temp.k('p-ana') from public.estancias x where x.id = e;
+  assert app.egreso_cirugias(e) #> '{cirugias,0,material}' = 'null';
+  r := pg_temp.egresa(e, 'traslado');
+  assert r #> '{quitadas,0,material}' = 'null', r::text;
+  r := pg_temp.deshace(e);
+  assert r #> '{cirugias,0,material}' = 'null', r::text;
+  delete from momentos;
+end $$;
 do $$
 declare e uuid := pg_temp.programado('M', 'propia-a', 16, 'matutino', 1); r jsonb; v_estado text;
 begin
@@ -524,7 +540,7 @@ begin
    where cirugia_id = pg_temp.t('c-M');
   assert app.egreso_cirugias(e) #> '{cirugias,0,material}' = '{"que": "Placa ficticia", "confirmado": true}', app.egreso_cirugias(e)::text;
   r := pg_temp.egresa(e, 'traslado');
-  assert r #>> '{quitadas,0,material,que}' = 'Placa ficticia' and r #> '{quitadas,0,material}' ? 'cancelado', r::text;
+  assert r #> '{quitadas,0,material}' = '{"que": "Placa ficticia", "cancelado": true}', r::text;
   -- Quirófano no lo toca: ni lo anula ni lo baja a «Solicitado».
   assert (select estado || '|' || (anulada_en is null) from public.solicitudes_material where cirugia_id = pg_temp.t('c-M')) = 'confirmado|true';
   r := pg_temp.deshace(e);
@@ -534,7 +550,7 @@ begin
   perform pg_temp.soy('ana');
   perform app.fn_ms_cerrar_fecha(pg_temp.t('propia-a'), pg_temp.dia('ua') + 16, 'matutino', 'Ficticio');
   r := pg_temp.deshace(e);
-  assert r #>> '{cirugias,0,motivo}' = 'cerrado' and r #>> '{cirugias,0,material,resultado}' = 'solicitado', r::text;
+  assert r #>> '{cirugias,0,motivo}' = 'cerrado' and r #> '{cirugias,0,material}' = '{"que": "Placa ficticia", "resultado": "solicitado"}', r::text;
   select string_agg(concat_ws(',', que, fecha, estado, pedido), ' ' order by n) into v_estado from momentos;
   assert v_estado = 'quitar,t,programada,confirmado|true regresar,t,programada,confirmado|true quitar,t,programada,confirmado|true regresar,f,en_cola,confirmado|true', v_estado;
 end $$;

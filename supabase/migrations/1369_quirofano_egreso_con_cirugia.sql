@@ -116,10 +116,6 @@ begin
      $d$  perform app.apartar_internamiento(v_unidad, 'programacion', (  -- 1369
     select x.programacion_id from public.colegiada_solicitudes_cambio x where x.id = p_solicitud and x.unidad_id = v_unidad));
   select * into s from public.colegiada_solicitudes_cambio x$d$),
-    -- Pedir material desde la cirugía iba al revés: se trababa con cerrarla (concurrencia_material.sh) y con el egreso.
-    ('app.fn_pedir_material(uuid, uuid, jsonb, text, integer, uuid)', $a$  perform 1 from public.cirugias x where x.id = p_cirugia$a$,
-     $d$  perform app.apartar_internamiento(v_unidad, 'cirugia', p_cirugia);  -- 1369
-  perform 1 from public.cirugias x where x.id = p_cirugia$d$),
     -- 2. La que quitó un egreso no espera reprogramarse.
     ('app.cola_suspendidas()', $a$and s.resuelta_en is null and s.anulada_en is null and c.estado = 'suspendida'$a$,
      $d$and s.resuelta_en is null and s.anulada_en is null and c.estado = 'suspendida'
@@ -188,6 +184,24 @@ begin
   end loop;
 end $$;
 
+-- Pedir material desde la cirugía iba al revés: se trababa con cerrarla (concurrencia_material.sh) y con el egreso. Se busca
+-- por nombre: su firma es de Material y puede cambiar antes que esta migración.
+do $$
+declare
+  f oid[] := array(select p.oid from pg_proc p where p.pronamespace = 'app'::regnamespace and p.proname = 'fn_pedir_material');
+  antes constant text := '  perform 1 from public.cirugias x where x.id = p_cirugia';
+  def text;
+begin
+  if cardinality(f) <> 1 then
+    raise exception 'app.fn_pedir_material: se esperaba una y hay %; revisa 1369', cardinality(f);
+  end if;
+  def := pg_get_functiondef(f[1]);
+  if (length(def) - length(replace(def, antes, ''))) / length(antes) <> 1 then
+    raise exception 'app.fn_pedir_material cambió: ya no aparta la cirugía como antes; revisa 1369';
+  end if;
+  execute replace(def, antes, E'  perform app.apartar_internamiento(v_unidad, ''cirugia'', p_cirugia);  -- 1369\n' || antes);
+end $$;
+
 -- ── Lo común de las tres piezas ──────────────────────────────────────────────────────────────────
 -- Una cirugía para enseñarla: qué es y su lugar.
 create function app.egreso_cirugia_json(c public.cirugias, p public.programaciones_quirofano) returns jsonb
@@ -207,10 +221,11 @@ language sql stable set search_path = pg_catalog, public, pg_temp as $$
   select case when p.id is not null then p.inicio <= now() else c.estado = 'programada' end
 $$;
 
--- El pedido de material vigente de esa cirugía, con la lectura de Material.
+-- El pedido de material de esa cirugía (y no otro del mismo paciente).
 create function app.egreso_material(c public.cirugias) returns public.solicitudes_material
 language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
-  select (app.material_destino(c.servicio_id, c.unidad_id, c.id, null)).m
+  select m from public.solicitudes_material m
+   where m.cirugia_id = c.id and m.servicio_id = c.servicio_id and m.unidad_id = c.unidad_id and m.anulada_en is null
 $$;
 
 -- ── El aviso al jefe ─────────────────────────────────────────────────────────────────────────────
@@ -317,6 +332,7 @@ declare
   p public.programaciones_quirofano;
   m public.solicitudes_material;
   sol public.colegiada_solicitudes_cambio;
+  v_apartado uuid;
   v_antes jsonb;
   v_abiertas uuid[];
   v_por_cerrar jsonb;
@@ -371,7 +387,7 @@ begin
     v_antes := app.programacion_foto(p);
     m := app.egreso_material(c);
     -- Material aparta su pedido antes de que la cirugía pierda la fecha.
-    perform app.material_al_quitar_cirugia(c.id);
+    v_apartado := app.material_al_quitar_cirugia(c.id);
     if p.id is not null then
       select * into p from public.programaciones_quirofano x where x.id = p.id for update;
       -- Lo que esperaba autorización en la mesa se cierra; el lugar viejo que tuviera apartado también se suelta.
@@ -400,7 +416,7 @@ begin
     v_primera := coalesce(v_primera, v_susp);
     v_quitadas := v_quitadas || (app.egreso_cirugia_json(c, p) || jsonb_build_object(
       'tipo', v_tipo, 'motivo', app.causa_texto(v_causa), 'material', case when m.id is not null then
-        jsonb_build_object('que', m.nombre, 'cancelado', (app.egreso_material(c)).id is distinct from m.id) end));
+        jsonb_build_object('que', m.nombre, 'cancelado', v_apartado is not null) end));
   end loop;
 
   update public.notificaciones set resuelta_en = now()  -- lo que dijera de un egreso anterior ya deshecho
@@ -516,6 +532,7 @@ declare
   c public.cirugias;
   p public.programaciones_quirofano;
   m public.solicitudes_material;
+  v_material text;
   k public.programacion_cambios;
   v_motivo text;
   v_resultado text;
@@ -545,6 +562,7 @@ begin
     v_primera := coalesce(v_primera, s.id);
     m := null;
     k := null;
+    v_material := null;
     select * into c from public.cirugias x where x.id = s.cirugia_id and x.servicio_id = v_servicio for update;
     select * into p from public.programaciones_quirofano x where x.id = s.programacion_id and x.servicio_id = v_servicio for update;
     if c.estado::text <> s.tipo or c.estancia_id is distinct from e.id then
@@ -569,7 +587,7 @@ begin
       else
         perform app.soltar_programado(e.id);
       end if;
-      perform app.material_al_regresar_cirugia(c.id);
+      v_material := app.material_al_regresar_cirugia(c.id);
       m := app.egreso_material(c);
     end if;
     v_texto := case v_motivo
@@ -582,9 +600,8 @@ begin
       when 'otra_persona' then 'Otra persona ya la cambió: se quedó como está'
       else 'Regresó a su lugar' end || case when v_resultado = 'por_programar' then ': quedó por programar' else '' end;
     v_lista := v_lista || (app.egreso_cirugia_json(c, p) || jsonb_build_object(
-      'resultado', v_resultado, 'motivo', v_motivo, 'texto', v_texto, 'material', case when m.id is not null then
-        jsonb_build_object('que', m.nombre, 'resultado', case when v_motivo is null and m.estado::text = k.antes ->> 'material'
-                                                              then 'igual' else 'solicitado' end) end));
+      'resultado', v_resultado, 'motivo', v_motivo, 'texto', v_texto, 'material', case when v_material is not null then
+        jsonb_build_object('que', m.nombre, 'resultado', v_material) end));
   end loop;
   if v_primera is null then
     return jsonb_build_object('cirugias', v_lista);

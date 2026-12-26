@@ -48,8 +48,8 @@ lee() { local r; r="$(psql -X -q -At -v VERBOSITY=verbose 2>&1 || true)"; if [[ 
 como() { { soy "$1"; echo "set role authenticated; select $2;"; } | lee; }
 
 [[ "$PROPIAS" != t ]] || q <<'SQL'
-create function app.material_al_quitar_cirugia(p_cirugia uuid) returns void language sql as 'select';
-create function app.material_al_regresar_cirugia(p_cirugia uuid) returns void language sql as 'select';
+create function app.material_al_quitar_cirugia(p_cirugia uuid) returns uuid language sql as 'select null::uuid';
+create function app.material_al_regresar_cirugia(p_cirugia uuid) returns text language sql as 'select null::text';
 SQL
 q >/dev/null <<SQL
 begin;
