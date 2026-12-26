@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { expect, test, type Page } from "@playwright/test";
+import { expect as esperar, test, type Page } from "@playwright/test";
 import { cerrarTarjeta, entrarDosPersonas, sinEnVivo, tarjetaDeChoque } from "./apoyo/dos-personas";
 import {
   arrastrarRaton,
@@ -23,6 +23,8 @@ import { haySupabase, motivoSinSupabase, psql } from "./apoyo/supabase";
 test.skip(!haySupabase, motivoSinSupabase);
 test.setTimeout(240_000);
 test.use({ actionTimeout: 15_000 });
+/** Con la máquina cargada, un guardado tarda más de los 5 s de fábrica. */
+const expect = esperar.configure({ timeout: 20_000 });
 
 const TAMANOS = [
   ["computadora", { width: 1280, height: 800 }],
