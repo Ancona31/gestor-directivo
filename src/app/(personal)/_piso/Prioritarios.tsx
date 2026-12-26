@@ -29,6 +29,7 @@ import {
   versionPrioritariosAccion,
 } from "./acciones-prioritarios";
 import { useLlegando } from "./AlInstante";
+import { useDeshacerALaVista } from "./deshacer-a-la-vista";
 import { usePiso } from "./contexto";
 import { GrupoAjustes, ListaDeOpciones, RenglonCampo, TituloDeGrupo } from "./AjustesDelPendiente";
 import {
@@ -642,6 +643,7 @@ export function VigiaPrioritarios({
 }) {
   const router = useRouter();
   const llegando = useLlegando();
+  const deshacer = useDeshacerALaVista();
   const vista = useRef(version);
   const [cerrados, setCerrados] = useState<ReadonlySet<string>>(() => new Set());
   const [libre, setLibre] = useState(false);
@@ -711,7 +713,8 @@ export function VigiaPrioritarios({
   }
 
   // Con lo último del módulo a la vista no se avisa: pudo decir «Enterado» desde entonces.
-  const abierta = hay && libre && !llegando;
+  // Ni encima de un «Deshacer», que se va solo: espera a que se use o se vaya, y sale.
+  const abierta = hay && libre && !llegando && !deshacer;
   return (
     <Modal
       abierto={abierta}
