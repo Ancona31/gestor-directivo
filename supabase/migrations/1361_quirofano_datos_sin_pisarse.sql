@@ -81,7 +81,7 @@ begin
   end if;
   if v_repetido is not null and not v_protegido then
     if not v_ahora @> v_nuevo then
-      raise exception 'La cirugía cambió mientras la movías; vuelve a cargar' using errcode = '40001', hint = 'conflicto_version';
+      raise exception 'La cirugía cambió mientras la movías; vuelve a cargar' using errcode = 'PT409', hint = 'conflicto_version';
     end if;
     return v_repetido || '{"repetido": true}';
   end if;
