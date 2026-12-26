@@ -1,4 +1,5 @@
 import { devices, expect, test, type Locator, type Page } from "@playwright/test";
+import { detenerScripts } from "./apoyo/antes-de-hidratar";
 import { colisiones } from "./apoyo/colisiones";
 import { fotoDeHoja, jpegDePdf, pasoRecorte, usarRecorte } from "./apoyo/recorte";
 import { esperarHidratacion } from "./apoyo/reposo";
@@ -202,13 +203,14 @@ for (const tamano of [
       }
 
       const paloma = (k: string) => fila(k).getByRole("checkbox");
-      // Sin tocar la paloma: la fecha la pone y borrarla la quita. (La primera vez se insiste: el
-      // formulario se ve antes de que la página responda.)
-      await expect(async () => {
-        await fecha("laboratorios").fill("");
-        await fecha("laboratorios").fill(haceDias(20));
-        await expect(paloma("laboratorios")).toBeChecked({ timeout: 1000 });
-      }).toPass();
+      // Sin tocar la paloma: la fecha la pone y borrarla la quita. También la que se puso antes de
+      // que la página respondiera.
+      const soltar = await detenerScripts(page);
+      await page.reload({ waitUntil: "commit" });
+      await fecha("laboratorios").fill(haceDias(20));
+      soltar();
+      await expect(paloma("laboratorios")).toBeChecked();
+      await expect(fecha("laboratorios")).toHaveValue(haceDias(20));
       await expect(fila("laboratorios")).toContainText("vigente hasta");
       await fecha("laboratorios").fill("");
       await expect(paloma("laboratorios")).not.toBeChecked();

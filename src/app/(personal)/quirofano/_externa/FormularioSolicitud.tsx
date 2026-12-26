@@ -13,6 +13,7 @@ import {
   clasesBoton,
 } from "@/componentes/ui";
 import { EnlaceTransicion } from "@/componentes/ui/navegacion-transicion";
+import { useAdoptarValor } from "@/componentes/ui/useAdoptarValor";
 import { ElegirFotoOPdf } from "@/componentes/fotos/ElegirFotoOPdf";
 import { RecorteDocumento } from "@/componentes/fotos/RecorteDocumento";
 import { RUTA_MIS_SOLICITUDES } from "@/lib/navegacion/bloques";
@@ -1082,6 +1083,7 @@ function PuntoDelProtocolo({
 }) {
   const telefono = useEsTelefono();
   const campo = useRef<HTMLInputElement>(null);
+  useAdoptarValor(campo, valor.fecha, (fecha) => alCambiar(puntoConFecha(fecha)));
   /** Quitar la paloma borra la fecha; ponerla lleva a la fecha, que es la que palomea. */
   function alTocarPaloma(e: MouseEvent) {
     if (valor.ok) return alCambiar(puntoConFecha(""));

@@ -248,6 +248,7 @@
   gap: 2px;
 }
 .cs-pat-x {
+  flex: none;
   width: 30px;
   height: 32px;
   border-radius: 9px;

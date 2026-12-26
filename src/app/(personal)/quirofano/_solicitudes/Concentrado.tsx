@@ -8,10 +8,12 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type ComponentProps,
   type ReactNode,
 } from "react";
 import { BurbujaIcono, Icono, Notificacion, Pantalla, clases } from "@/componentes/ui";
 import { EnlaceTransicion } from "@/componentes/ui/navegacion-transicion";
+import { useAdoptarValor } from "@/componentes/ui/useAdoptarValor";
 import { Desplazable } from "@/componentes/quirofano/Desplazable";
 import { PalabrasEnteras } from "@/componentes/quirofano/PalabrasEnteras";
 import { PildoraMaterial, SangreCorta } from "@/componentes/quirofano/Piezas";
@@ -331,12 +333,11 @@ export function Concentrado({
   const controles = (telefono: boolean) => ({
     medico: (
       <span className="cs-pat cs-med">
-        <select
-          className="cs-sel"
+        <ListaFiltro
           aria-label="Médico de base"
           title={medicoElegido?.etiqueta}
-          value={f.medico ?? ""}
-          onChange={(e) => elegirMedico(e.target.value)}
+          valor={f.medico ?? ""}
+          alElegir={elegirMedico}
           data-puesto={f.medico !== null ? "" : undefined}
           data-filtro-medico=""
         >
@@ -347,7 +348,7 @@ export function Concentrado({
             </option>
           ))}
           {medicos ? null : <option disabled>No se cargaron los demás médicos</option>}
-        </select>
+        </ListaFiltro>
         {f.medico !== null ? (
           <button
             type="button"
@@ -366,11 +367,10 @@ export function Concentrado({
       </span>
     ),
     estado: (
-      <select
-        className="cs-sel"
+      <ListaFiltro
         aria-label="Estado"
-        value={f.estado}
-        onChange={(e) => cambiar({ estado: e.target.value as FiltroEstado })}
+        valor={f.estado}
+        alElegir={(v) => cambiar({ estado: v as FiltroEstado })}
         data-filtro-estado=""
       >
         {OPCIONES_ESTADO.map((o) => (
@@ -378,7 +378,7 @@ export function Concentrado({
             {mias && o.valor === "retirada" ? "Retiradas" : o.etiqueta}
           </option>
         ))}
-      </select>
+      </ListaFiltro>
     ),
     toggles: (
       <>
@@ -412,18 +412,17 @@ export function Concentrado({
       </>
     ),
     orden: (
-      <select
-        className="cs-sel"
+      <ListaFiltro
         aria-label="Orden"
-        value={claveDeOrden(telefono ? ordenTelefono : orden)}
-        onChange={(e) => setOrden(ordenDeClave(e.target.value))}
+        valor={claveDeOrden(telefono ? ordenTelefono : orden)}
+        alElegir={(v) => setOrden(ordenDeClave(v))}
       >
         {OPCIONES_ORDEN.map((o) => (
           <option key={claveDeOrden(o.orden)} value={claveDeOrden(o.orden)}>
             {o.etiqueta}
           </option>
         ))}
-      </select>
+      </ListaFiltro>
     ),
     patologia: (
       <SelectorPatologia
@@ -771,8 +770,31 @@ export function Concentrado({
   );
 }
 
+/** Una lista de los filtros. Lo elegido antes de que la página responda también cuenta. */
+function ListaFiltro({
+  valor,
+  alElegir,
+  ...resto
+}: { valor: string; alElegir: (v: string) => void } & Omit<
+  ComponentProps<"select">,
+  "ref" | "value" | "onChange" | "className"
+>) {
+  const ref = useRef<HTMLSelectElement>(null);
+  useAdoptarValor(ref, valor, alElegir);
+  return (
+    <select
+      {...resto}
+      ref={ref}
+      className="cs-sel"
+      value={valor}
+      onChange={(e) => alElegir(e.target.value)}
+    />
+  );
+}
+
 function Buscador({ valor, alCambiar }: { valor: string; alCambiar: (q: string) => void }) {
   const ref = useRef<HTMLInputElement>(null);
+  useAdoptarValor(ref, valor, alCambiar);
   return (
     <label className="cs-busca">
       <span className="sr-only">Buscar</span>
