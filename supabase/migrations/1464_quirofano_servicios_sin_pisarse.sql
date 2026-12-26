@@ -116,11 +116,11 @@ begin
                                     where x.id = m and x.unidad_id = v_unidad)) then
     raise exception 'Servicio no encontrado' using errcode = '22023';
   end if;
-  if app.guardado_repetido(p_clave, 'elegir_servicios_hospital', to_jsonb(v_marcados)) is not null then
+  if app.quirofano_repetido(p_clave, 'elegir_servicios_hospital', to_jsonb(v_marcados)) is not null then
     return;
   end if;
   perform 1 from public.servicios_hospital x where x.unidad_id = v_unidad order by x.id for update;
-  if p_visto is not null then
+  if p_visto is not null and app.quirofano_protegido() then
     v_marcados := app.lista_protegida('quirofano', array(select jsonb_array_elements_text(p_visto -> 'marcados')),
       array(select x.id::text from public.servicios_hospital x where x.unidad_id = v_unidad and x.quitado_en is null),
       v_marcados::text[])::uuid[];
@@ -150,7 +150,7 @@ begin
     end if;
     update public.servicios_hospital x set quitado_en = null where x.id = h.id;
   end loop;
-  perform app.guardado_listo(p_clave, '{}');
+  perform app.quirofano_listo(p_clave, '{}');
 end $$;
 revoke all on function app.fn_elegir_servicios_hospital(uuid[], jsonb, uuid) from public, anon, service_role;
 grant execute on function app.fn_elegir_servicios_hospital(uuid[], jsonb, uuid) to authenticated;
@@ -166,7 +166,7 @@ declare
   v_porque text;
   v_repetido jsonb;
 begin
-  v_repetido := app.guardado_repetido(p_clave, 'quitar_servicio_hospital', to_jsonb(p_servicio));
+  v_repetido := app.quirofano_repetido(p_clave, 'quitar_servicio_hospital', to_jsonb(p_servicio));
   if v_repetido is not null then
     return v_repetido;
   end if;
@@ -176,14 +176,14 @@ begin
     raise exception 'Servicio no encontrado' using errcode = 'P0002';
   end if;
   if h.quitado_en is not null then
-    return app.guardado_listo(p_clave, '{"cambio": false}');
+    return app.quirofano_listo(p_clave, '{"cambio": false}');
   end if;
   v_porque := app.servicio_hospital_no_se_quita(v_unidad, h);
   if v_porque is not null then
     raise exception '%.', v_porque using errcode = 'P0001';
   end if;
   update public.servicios_hospital x set quitado_en = now() where x.id = h.id;
-  return app.guardado_listo(p_clave, '{"cambio": true}');
+  return app.quirofano_listo(p_clave, '{"cambio": true}');
 end $$;
 revoke all on function app.fn_quitar_servicio_hospital(uuid, uuid) from public, anon, service_role;
 grant execute on function app.fn_quitar_servicio_hospital(uuid, uuid) to authenticated;
@@ -207,7 +207,7 @@ declare
   v_otro text;
   v_uso jsonb;
   k text;
-  v_protegido boolean := p_visto is not null and app.guardados_protegidos('quirofano');
+  v_protegido boolean := p_visto is not null and app.quirofano_protegido();
   v_nuevo jsonb;
   v_repetido jsonb;
 begin
@@ -222,7 +222,7 @@ begin
   if p_visto is not null and (jsonb_typeof(p_visto) <> 'object' or p_visto - '{nombre,abreviatura,color,opera}'::text[] <> '{}') then
     raise exception 'Revisa los datos' using errcode = '22023', hint = 'visto';
   end if;
-  v_repetido := app.guardado_repetido(p_clave, 'guardar_servicio_hospital', jsonb_build_array(p_servicio, p_datos));
+  v_repetido := app.quirofano_repetido(p_clave, 'guardar_servicio_hospital', jsonb_build_array(p_servicio, p_datos));
   if v_repetido is not null then
     return (v_repetido ->> 'servicio')::uuid;
   end if;
@@ -279,7 +279,7 @@ begin
      where p_datos ? x.key;
     if app.revisar_guardado('quirofano', 'public.servicios_hospital', h.id, p_visto,
          jsonb_build_object('nombre', h.nombre, 'abreviatura', h.abreviatura, 'color', h.color, 'opera', h.opera), v_nuevo) = 'igual' then
-      perform app.guardado_listo(p_clave, jsonb_build_object('servicio', h.id));
+      perform app.quirofano_listo(p_clave, jsonb_build_object('servicio', h.id));
       return h.id;
     end if;
   end if;
@@ -300,7 +300,7 @@ begin
     values (v_unidad, v_anfitrion, v_nombre, v_abrev, v_color, v_opera,
             coalesce((select max(x.orden) from public.servicios_hospital x where x.unidad_id = v_unidad), 0) + 1)
     returning * into h;
-    perform app.guardado_listo(p_clave, jsonb_build_object('servicio', h.id));
+    perform app.quirofano_listo(p_clave, jsonb_build_object('servicio', h.id));
     return h.id;
   end if;
 
@@ -314,7 +314,7 @@ begin
   update public.servicios_hospital x
      set nombre = v_nombre, abreviatura = v_abrev, color = v_color, opera = v_opera
    where x.id = h.id;
-  perform app.guardado_listo(p_clave, jsonb_build_object('servicio', h.id));
+  perform app.quirofano_listo(p_clave, jsonb_build_object('servicio', h.id));
   return h.id;
 end $$;
 revoke all on function app.fn_guardar_servicio_hospital(uuid, jsonb, integer, jsonb, uuid) from public, anon, service_role;
@@ -338,10 +338,6 @@ declare
   v_nuevo jsonb;
   v_repetido jsonb;
 begin
-  if not app.quirofano_con_regla() then
-    p_visto := null;
-    p_clave := null;
-  end if;
   perform app.mesa_exigir_configurar(c);
   if p_datos is null or jsonb_typeof(p_datos) <> 'object' then
     raise exception 'Revisa los datos del servicio' using errcode = '22023';
@@ -423,7 +419,7 @@ language plpgsql security definer set search_path = pg_catalog, public, pg_temp 
 declare
   v_servicio uuid := app.exigir_captura();
   v_actual public.configuracion_servicio;
-  v_protegido boolean := p_visto is not null and app.guardados_protegidos('quirofano');
+  v_protegido boolean := p_visto is not null and app.quirofano_protegido();
   v_ahora jsonb;
   v_nuevo jsonb;
   v_repetido jsonb;
@@ -441,7 +437,7 @@ begin
   if p_visto is not null and (jsonb_typeof(p_visto) <> 'object' or p_visto - '{vpo,vpa,laboratorios,espera}'::text[] <> '{}') then
     raise exception 'Revisa los datos' using errcode = '22023', hint = 'visto';
   end if;
-  v_repetido := app.guardado_repetido(p_clave, 'configurar_vigencias_externa', jsonb_build_array(p_vpo, p_vpa, p_laboratorios, p_espera));
+  v_repetido := app.quirofano_repetido(p_clave, 'configurar_vigencias_externa', jsonb_build_array(p_vpo, p_vpa, p_laboratorios, p_espera));
   if v_repetido is not null then
     return app.vigencias_externa();
   end if;
@@ -476,7 +472,7 @@ begin
      and (quirofano -> 'vigencia_vpo_meses', quirofano -> 'vigencia_vpa_meses',
           quirofano -> 'vigencia_labs_meses', quirofano -> 'espera_semaforo_dias_habiles')
          is distinct from (to_jsonb(p_vpo), to_jsonb(p_vpa), to_jsonb(p_laboratorios), to_jsonb(p_espera));
-  perform app.guardado_listo(p_clave, '{}');
+  perform app.quirofano_listo(p_clave, '{}');
   return app.vigencias_externa();
 end $$;
 revoke all on function app.fn_configurar_vigencias_externa(integer, integer, integer, integer, integer, jsonb, uuid) from public, anon, service_role;

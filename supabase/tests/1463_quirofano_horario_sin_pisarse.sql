@@ -151,23 +151,45 @@ begin
   assert pg_temp.reglas('ub') = '4|30|60' and pg_temp.sala('sala-b') = 'De Carla';
   assert pg_temp.reglas('ua') = '2|60|120' and pg_temp.hora('ua', null, mat) = '08:30' and pg_temp.sala('sala-a') = 'Sala de Beto';
 end $$;
--- Dora modera A con su cuenta, sin ser jefa ni suplente: la regla común aún no la conoce y lo suyo se guarda como antes.
+-- Dora modera A con su cuenta, sin ser jefa ni suplente: la regla común aún no la conoce y lo suyo se guarda como antes,
+-- sin comparar y sin clave, con el interruptor apagado y encendido. Lo de la jefatura se le niega con su motivo de siempre.
 reset role;
 insert into auth.users (id, is_anonymous) values (pg_temp.k('dora'), false);
 insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, auth_user_id)
   values (pg_temp.k('p-dora'), pg_temp.k('ua'), pg_temp.k('sa'), 'medico_base', 'Dora', pg_temp.k('dora'));
 insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula)
-  values (pg_temp.k('p-dora'), pg_temp.k('ua'), pg_temp.k('sa'), '814600004');
-insert into public.moderadores_colegiada (unidad_id, servicio_id, personal_id, personal_servicio_id)
-  values (pg_temp.k('ua'), pg_temp.k('sa'), pg_temp.k('p-dora'), pg_temp.k('sa'));
-set local role authenticated;
-do $$
+  values (pg_temp.k('p-dora'), pg_temp.k('ua'), pg_temp.k('sa'), '814600009');
+select pg_temp.soy('ana');
+select app.fn_nombrar_moderador(pg_temp.k('p-dora'), pg_temp.k('sa'));
+create function pg_temp.solo_jefatura(q text) returns boolean language plpgsql as $$
+begin
+  execute q;
+  return false;
+exception when insufficient_privilege then
+  return sqlerrm like 'Solo %';
+end $$;
+create function pg_temp.guarda_dora(n integer) returns void language plpgsql as $$
 begin
   perform pg_temp.soy('dora');
-  execute pg_temp.guarda(null, pg_temp.horario('entre_semana:matutino:primera=09:30'), '{"entre_semana:matutino:primera": "x"}', gen_random_uuid());
-  perform app.fn_mesa_guardar_reglas(3::smallint, 90::smallint, null, 60::smallint, '{"espacios": 1}', gen_random_uuid());
-  assert pg_temp.hora('ua', null, 'entre_semana:matutino:primera') = '09:30' and pg_temp.reglas('ua') = '3|90|60', pg_temp.reglas('ua');
+  execute pg_temp.guarda(null, pg_temp.horario('entre_semana:matutino:primera=09:' || n || '0'), '{"entre_semana:matutino:primera": "x"}', pg_temp.k('dora-h' || n));
+  execute pg_temp.guarda(pg_temp.t('sala-a'), pg_temp.horario('acumulada:matutino:primera=09:' || n || '0'), '{"propio": false}', pg_temp.k('dora-s' || n));
+  perform app.fn_mesa_guardar_reglas((2 + n)::smallint, 90::smallint, null, 60::smallint, '{"espacios": 1}', pg_temp.k('dora-r' || n));
+  assert pg_temp.hora('ua', null, 'entre_semana:matutino:primera') = '09:' || n || '0' and pg_temp.reglas('ua') = 2 + n || '|90|60'
+     and pg_temp.hora('ua', pg_temp.t('sala-a'), 'acumulada:matutino:primera') = '09:' || n || '0', pg_temp.reglas('ua');
+  -- Volver la sala al del hospital, también.
+  execute pg_temp.guarda(pg_temp.t('sala-a'), null, '{"horario": {}}', pg_temp.k('dora-v' || n));
+  assert pg_temp.hora('ua', pg_temp.t('sala-a'), 'acumulada:matutino:primera') = '08:00';
+  assert pg_temp.solo_jefatura(format('select app.fn_sala_renombrar(%L, ''De Dora'', ''{"nombre": "x"}'', %L)', pg_temp.t('sala-a'), pg_temp.k('dora-n')));
+  assert pg_temp.solo_jefatura(format('select app.fn_guardar_sala(null, ''{}'', null, ''{"nombre": "x"}'', %L)', pg_temp.k('dora-g')));
 end $$;
+grant execute on function pg_temp.guarda_dora(integer), pg_temp.solo_jefatura(text) to public;
+select app.proteger_guardados(pg_temp.k('sa'), 'quirofano', false);
+set local role authenticated;
+select pg_temp.guarda_dora(1);
+reset role;
+select app.proteger_guardados(pg_temp.k('sa'), 'quirofano', true);
+set local role authenticated;
+select pg_temp.guarda_dora(2);
 reset role;
 
 rollback;

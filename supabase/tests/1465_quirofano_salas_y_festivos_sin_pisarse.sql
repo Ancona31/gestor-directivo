@@ -254,28 +254,51 @@ begin
   assert antes = concat_ws('·', pg_temp.cerradas('sala-a'), pg_temp.permitidos('sala-a'), pg_temp.sala('sala-a'), pg_temp.cierre('propia-a'),
                            pg_temp.festivo('ua', pg_temp.dia('ua') + 1));
 end $$;
--- Dora modera A con su cuenta, sin ser jefa ni suplente: la regla común aún no la conoce y lo suyo se guarda como antes.
+-- Dora modera A con su cuenta, sin ser jefa ni suplente: la regla común aún no la conoce y lo suyo se guarda como antes,
+-- sin comparar y sin clave, con el interruptor apagado y encendido. Lo de la jefatura se le niega con su motivo de siempre.
 reset role;
 insert into auth.users (id, is_anonymous) values (pg_temp.k('dora'), false);
 insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, auth_user_id)
   values (pg_temp.k('p-dora'), pg_temp.k('ua'), pg_temp.k('sa'), 'medico_base', 'Dora', pg_temp.k('dora'));
 insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula)
-  values (pg_temp.k('p-dora'), pg_temp.k('ua'), pg_temp.k('sa'), '814600004');
-insert into public.moderadores_colegiada (unidad_id, servicio_id, personal_id, personal_servicio_id)
-  values (pg_temp.k('ua'), pg_temp.k('sa'), pg_temp.k('p-dora'), pg_temp.k('sa'));
-set local role authenticated;
-do $$
+  values (pg_temp.k('p-dora'), pg_temp.k('ua'), pg_temp.k('sa'), '814600009');
+select pg_temp.soy('ana');
+select app.fn_nombrar_moderador(pg_temp.k('p-dora'), pg_temp.k('sa'));
+create function pg_temp.solo_jefatura(q text) returns boolean language plpgsql as $$
+begin
+  execute q;
+  return false;
+exception when insufficient_privilege then
+  return sqlerrm like 'Solo %';
+end $$;
+create function pg_temp.guarda_dora(n integer) returns void language plpgsql as $$
 begin
   perform pg_temp.soy('dora');
-  perform app.fn_mesa_guardar_dias_sala(pg_temp.t('sala-a'), pg_temp.abiertos('sala-a', '5:matutino'), null, '{"abiertos": []}', gen_random_uuid());
-  assert pg_temp.cerradas('sala-a') ~ '5:m', pg_temp.cerradas('sala-a');
-  perform app.fn_mesa_guardar_permitidos(pg_temp.t('sala-a'), false, pg_temp.lista('ua', 'CG URO') -> 'servicios', null, pg_temp.lista('ua', 'GYO'), gen_random_uuid());
-  assert pg_temp.permitidos('sala-a') = 'CG URO', pg_temp.permitidos('sala-a');
-  perform app.fn_ms_ofrecer(pg_temp.t('propia-a'), false, null, '{"ofrece": false}', gen_random_uuid());
+  perform app.fn_mesa_guardar_dias_sala(pg_temp.t('sala-a'), pg_temp.menos(pg_temp.abiertos('sala-a', ''), 2 + n, 'matutino'), null,
+    '{"abiertos": []}', pg_temp.k('dora-d' || n));
+  assert pg_temp.cerradas('sala-a') ~ (2 + n || ':m'), pg_temp.cerradas('sala-a');
+  perform app.fn_mesa_guardar_permitidos(pg_temp.t('sala-a'), false, pg_temp.lista('ua', case n when 1 then 'CG URO' else 'GYO' end) -> 'servicios',
+    null, pg_temp.lista('ua', 'todos'), pg_temp.k('dora-p' || n));
+  assert pg_temp.permitidos('sala-a') = case n when 1 then 'CG URO' else 'GyO' end, pg_temp.permitidos('sala-a');
+  perform app.fn_ms_ofrecer(pg_temp.t('propia-a'), n = 1, null, jsonb_build_object('ofrece', n = 1), pg_temp.k('dora-o' || n));
+  assert pg_temp.sala('propia-a') = 'f|' || left((n = 1)::text, 1), pg_temp.sala('propia-a');
   perform app.fn_ms_quitar_cierre((app.fn_ms_cerrar_fecha(pg_temp.t('propia-a'), pg_temp.dia('ua') + 28, null, 'Suyo', '{"cierre": null}',
-    gen_random_uuid()) ->> 'excepcion_id')::uuid, null, '{"cierre": null}', gen_random_uuid());
-  assert pg_temp.sala('propia-a') = 'f|f' and pg_temp.cierre('propia-a') = 'Junta', pg_temp.cierre('propia-a');
+    pg_temp.k('dora-c' || n)) ->> 'excepcion_id')::uuid, null, '{"cierre": null}', pg_temp.k('dora-q' || n));
+  assert pg_temp.cierre('propia-a') = 'Junta', pg_temp.cierre('propia-a');
+  assert pg_temp.solo_jefatura(format('select app.fn_quitar_sala(%L, %L)', pg_temp.t('sala-a'), pg_temp.k('dora-x')));
+  assert pg_temp.solo_jefatura(format('select app.fn_ms_restaurar_sala(%L, ''{"quitada": null}'', %L)', pg_temp.t('sala-a'), pg_temp.k('dora-y')));
+  assert pg_temp.solo_jefatura(format('select app.fn_guardar_festivo(%L, ''De Dora'', ''agregado'', null, ''{"festivo": null}'', %L)',
+    pg_temp.dia('ua') + 2, pg_temp.k('dora-f')));
+  assert pg_temp.solo_jefatura(format('select app.fn_anular_festivo(%L, 1, ''{"festivo": null}'', %L)', pg_temp.t('festivo'), pg_temp.k('dora-a')));
 end $$;
+grant execute on function pg_temp.guarda_dora(integer), pg_temp.solo_jefatura(text) to public;
+select app.proteger_guardados(pg_temp.k('sa'), 'quirofano', false);
+set local role authenticated;
+select pg_temp.guarda_dora(1);
+reset role;
+select app.proteger_guardados(pg_temp.k('sa'), 'quirofano', true);
+set local role authenticated;
+select pg_temp.guarda_dora(2);
 reset role;
 
 rollback;

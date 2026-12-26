@@ -129,22 +129,44 @@ begin
   assert pg_temp.vigencias('sb') = '6|3|4|20', pg_temp.vigencias('sb');
   assert antes = pg_temp.sv('cg-a') || pg_temp.sv('uro-a') || pg_temp.vigencias('sa') || pg_temp.marcados('ua')::text;
 end $$;
--- Dora modera A con su cuenta, sin ser jefa ni suplente: la regla común aún no la conoce y lo suyo se guarda como antes.
+-- Dora modera A con su cuenta, sin ser jefa ni suplente: la regla común aún no la conoce y lo suyo se guarda como antes,
+-- sin comparar y sin clave, con el interruptor apagado y encendido. Lo de la jefatura se le niega con su motivo de siempre.
 reset role;
 insert into auth.users (id, is_anonymous) values (pg_temp.k('dora'), false);
 insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, auth_user_id)
   values (pg_temp.k('p-dora'), pg_temp.k('ua'), pg_temp.k('sa'), 'medico_base', 'Dora', pg_temp.k('dora'));
 insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula)
-  values (pg_temp.k('p-dora'), pg_temp.k('ua'), pg_temp.k('sa'), '814600004');
-insert into public.moderadores_colegiada (unidad_id, servicio_id, personal_id, personal_servicio_id)
-  values (pg_temp.k('ua'), pg_temp.k('sa'), pg_temp.k('p-dora'), pg_temp.k('sa'));
-set local role authenticated;
-do $$
+  values (pg_temp.k('p-dora'), pg_temp.k('ua'), pg_temp.k('sa'), '814600009');
+select pg_temp.soy('ana');
+select app.fn_nombrar_moderador(pg_temp.k('p-dora'), pg_temp.k('sa'));
+create function pg_temp.solo_jefatura(q text) returns boolean language plpgsql as $$
+begin
+  execute q;
+  return false;
+exception when insufficient_privilege then
+  return sqlerrm like 'Solo %';
+end $$;
+create function pg_temp.guarda_dora(n integer) returns void language plpgsql as $$
 begin
   perform pg_temp.soy('dora');
-  perform app.fn_mesa_guardar_servicio(pg_temp.t('uro-a'), '{"icono": "rodilla"}', null, '{"icono": "x"}', gen_random_uuid());
-  assert pg_temp.sv('uro-a') like '%|rodilla|%', pg_temp.sv('uro-a');
+  perform app.fn_mesa_guardar_servicio(pg_temp.t('uro-a'), jsonb_build_object('icono', 'icono-' || n, 'abreviatura', 'Do' || chr(96 + n),
+    'responde_compromisos', n = 1), null, '{"icono": "x", "abreviatura": "x", "responde_compromisos": false}', pg_temp.k('dora-s' || n));
+  assert pg_temp.sv('uro-a') like format('%%|Do%s|%%|icono-%s|%s', chr(96 + n), n, left((n = 1)::text, 1)), pg_temp.sv('uro-a');
+  assert pg_temp.solo_jefatura(pg_temp.elige('{}', '{}', pg_temp.k('dora-e')));
+  assert pg_temp.solo_jefatura(format('select app.fn_quitar_servicio_hospital(%L, %L)', pg_temp.t('cg-a'), pg_temp.k('dora-q')));
+  assert pg_temp.solo_jefatura(format('select app.fn_guardar_servicio_hospital(%L, ''{"nombre": "X"}'', null, ''{"nombre": "y"}'', %L)',
+    pg_temp.t('cg-a'), pg_temp.k('dora-g')));
+  -- Las vigencias son de su servicio: modera la colegiada, pero no tiene sesión de captura.
+  assert pg_temp.falla(format('select app.fn_configurar_vigencias_externa(9, 3, 3, 20, null, ''{"vpo": 1}'', %L)', pg_temp.k('dora-v'))) ->> 'codigo' = '42501';
 end $$;
+grant execute on function pg_temp.guarda_dora(integer), pg_temp.solo_jefatura(text) to public;
+select app.proteger_guardados(pg_temp.k('sa'), 'quirofano', false);
+set local role authenticated;
+select pg_temp.guarda_dora(1);
+reset role;
+select app.proteger_guardados(pg_temp.k('sa'), 'quirofano', true);
+set local role authenticated;
+select pg_temp.guarda_dora(2);
 reset role;
 
 rollback;

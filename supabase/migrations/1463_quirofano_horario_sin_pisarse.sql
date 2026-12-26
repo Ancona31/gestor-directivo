@@ -75,10 +75,6 @@ declare
   v_propio boolean;
   v_repetido jsonb;
 begin
-  if not app.quirofano_con_regla() then
-    p_visto := null;
-    p_clave := null;
-  end if;
   perform app.mesa_exigir_configurar(c);
   if p_sala is not null and not exists (select from public.salas x where x.id = p_sala and x.unidad_id = v_unidad
                                                                      and x.quitada_en is null) then
@@ -233,10 +229,6 @@ declare
   v_nuevo jsonb;
   v_repetido jsonb;
 begin
-  if not app.quirofano_con_regla() then
-    p_visto := null;
-    p_clave := null;
-  end if;
   perform app.mesa_exigir_configurar(c);
   if p_visto is not null and (jsonb_typeof(p_visto) <> 'object' or p_visto - '{espacios,extra,tiempo_sala}'::text[] <> '{}') then
     raise exception 'Revisa los datos' using errcode = '22023', hint = 'visto';
@@ -304,7 +296,7 @@ declare
   v_x uuid;
   k text;
   n int;
-  v_protegido boolean := p_visto is not null and app.guardados_protegidos('quirofano');
+  v_protegido boolean := p_visto is not null and app.quirofano_protegido();
   v_repetido jsonb;
 begin
   if p_datos is null or jsonb_typeof(p_datos) <> 'object' then
@@ -325,7 +317,7 @@ begin
   if p_visto is not null and (jsonb_typeof(p_visto) <> 'object' or p_visto - '{nombre}'::text[] <> '{}') then
     raise exception 'Revisa los datos' using errcode = '22023', hint = 'visto';
   end if;
-  v_repetido := app.guardado_repetido(p_clave, 'guardar_sala', jsonb_build_array(p_sala, p_datos));
+  v_repetido := app.quirofano_repetido(p_clave, 'guardar_sala', jsonb_build_array(p_sala, p_datos));
   if v_repetido is not null then
     return (v_repetido ->> 'sala')::uuid;
   end if;
@@ -360,7 +352,7 @@ begin
     if v_protegido and p_datos ? 'nombre'
        and app.revisar_guardado('quirofano', 'public.salas', s.id, p_visto, jsonb_build_object('nombre', s.nombre),
              jsonb_build_object('nombre', btrim(p_datos ->> 'nombre'))) = 'igual' and p_datos - 'nombre' = '{}' then
-      perform app.guardado_listo(p_clave, jsonb_build_object('sala', s.id));
+      perform app.quirofano_listo(p_clave, jsonb_build_object('sala', s.id));
       return s.id;
     end if;
   end if;
@@ -489,7 +481,7 @@ begin
           or (x.nombre, x.orden, x.turnos, x.opera_fin_de_semana, x.ofrece_huecos, x.admite, x.fija_servicio_hospital_id)
              is distinct from (s.nombre, s.orden, s.turnos, s.opera_fin_de_semana, s.ofrece_huecos, s.admite,
                                s.fija_servicio_hospital_id));
-  perform app.guardado_listo(p_clave, jsonb_build_object('sala', s.id));
+  perform app.quirofano_listo(p_clave, jsonb_build_object('sala', s.id));
   return s.id;
 end $$;
 revoke all on function app.fn_guardar_sala(uuid, jsonb, integer, jsonb, uuid) from public, anon, service_role;
@@ -504,13 +496,13 @@ declare
   s public.salas;
 begin
   perform app.quirofano_exigir_configurar(v_unidad);
-  v_repetido := app.guardado_repetido(p_clave, 'sala_renombrar', jsonb_build_array(p_sala, p_nombre));
+  v_repetido := app.quirofano_repetido(p_clave, 'sala_renombrar', jsonb_build_array(p_sala, p_nombre));
   if v_repetido is not null then
     return v_repetido;
   end if;
   s := app.sala_tomar(v_unidad, p_sala);
   perform app.fn_guardar_sala(p_sala, jsonb_build_object('nombre', p_nombre), null, p_visto);
-  return app.guardado_listo(p_clave, jsonb_build_object('antes', s.nombre, 'cambio', s.nombre is distinct from btrim(p_nombre)));
+  return app.quirofano_listo(p_clave, jsonb_build_object('antes', s.nombre, 'cambio', s.nombre is distinct from btrim(p_nombre)));
 end $$;
 comment on function app.fn_sala_renombrar(uuid, text, jsonb, uuid) is
   'guardado: el nombre lo compara y lo guarda app.fn_guardar_sala, a la que llama';
