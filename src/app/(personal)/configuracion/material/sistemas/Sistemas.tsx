@@ -30,6 +30,7 @@ import {
   juegoComoRenglon,
   nombreDeRegion,
   resumenRenglones,
+  sistemaTrasRechazo,
   tieneCambios,
   type BorradorSistema,
   type DetalleSistema,
@@ -121,11 +122,12 @@ function ListaYEditor({
         if (!vigente) return;
         if (r.ok) {
           setDetalles((d) => ({ ...d, [abierto]: r.valor }));
-          // Lo que se estaba editando se conserva, con lo que se vio al empezar; si no se cambió nada, se
-          // ve lo de ahora.
+          // Lo que se estaba editando se conserva, con lo que se vio al empezar (tras un rechazo, junto con lo de
+          // ahora); si no se cambió nada, se ve lo de ahora.
           setBorradores((b) => {
             const mio = b[abierto];
             if (!mio) return b;
+            if (mio.mandado) return { ...b, [abierto]: sistemaTrasRechazo(mio, r.valor) };
             if (tieneCambios(mio)) return { ...b, [abierto]: { ...mio, version: r.valor.version } };
             const resto = { ...b };
             delete resto[abierto];
@@ -152,6 +154,12 @@ function ListaYEditor({
     if (v.tipo === "sistema") url.searchParams.set("sistema", v.id);
     else url.searchParams.delete("sistema");
     window.history.replaceState(window.history.state, "", url);
+  }
+
+  /** Se rechazó sin decir qué cambió: se relee siempre, aunque la lista todavía no traiga otra versión. */
+  function releerTrasRechazo(id: string, mandado: BorradorSistema) {
+    setBorradores((b) => ({ ...b, [id]: { ...(b[id] ?? mandado), mandado } }));
+    setDetalles((d) => (d[id] ? { ...d, [id]: { ...d[id], version: 0 } } : d));
   }
 
   function descartar(id: string) {
@@ -368,6 +376,7 @@ function ListaYEditor({
         alCambiar={(b) => setBorradores((x) => ({ ...x, [vista.id]: b }))}
         alGuardado={guardado}
         alDeshacer={() => descartar(vista.id)}
+        alRechazo={(mandado) => releerTrasRechazo(vista.id, mandado)}
         alDuplicar={() => {
           const b = borradores[vista.id] ?? borradorDe(d);
           crear({

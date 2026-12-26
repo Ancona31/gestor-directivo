@@ -79,7 +79,10 @@ export function Claves({ total, categorias }: { total: number; categorias: Categ
   }
 
   function cambio(nueva: Ficha) {
-    setFicha({ clave: nueva.clave, ficha: nueva, error: null });
+    // Si llega tarde y ya se abrió otra, no la reemplaza.
+    setFicha((f) =>
+      f.clave === nueva.clave ? { clave: nueva.clave, ficha: nueva, error: null } : f,
+    );
     // El nombre pudo cambiar: la lista vuelve a preguntar.
     setRecarga((n) => n + 1);
   }
