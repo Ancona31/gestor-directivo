@@ -12,8 +12,11 @@ import { randomUUID } from "node:crypto";
 import sharp, { type Metadata, type Sharp } from "sharp";
 import { SIN_COMPROBAR, TEXTO_SIN_COMPROBAR, comprobar } from "@/lib/acceso/sin-comprobar";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
+import { CHOQUE } from "@/lib/datos/jefatura/comun";
 import { codigoDeSqlstate } from "@/lib/datos/errores";
 import { jefeVigente } from "@/lib/datos/sesion";
+import { choqueDeError, type Choque } from "@/lib/dominio/guardado";
+import type { Proteccion } from "@/lib/dominio/guardado-personas";
 import {
   MENSAJE_ERROR_LOGO,
   normalizarIdentidad,
@@ -21,6 +24,7 @@ import {
   validarArchivoLogo,
   type Identidad,
   type RanuraLogo,
+  type TextosIdentidad,
 } from "@/lib/dominio/identidad";
 
 export const BUCKET_IDENTIDAD = "identidad";
@@ -29,8 +33,10 @@ const PNG_MAXIMO = 2_097_152;
 
 export class ErrorIdentidad extends Error {
   constructor(
-    readonly estado: 400 | 401 | 403 | 500 | 503,
+    readonly estado: 400 | 401 | 403 | 409 | 500 | 503,
     mensaje: string,
+    /** Otra persona cambió antes el mismo dato: qué hay, quién y cuándo. */
+    readonly choque?: Choque,
   ) {
     super(mensaje);
     this.name = "ErrorIdentidad";
@@ -70,15 +76,25 @@ export async function leerIdentidad(cliente: ClienteSupabase): Promise<Identidad
   return identidad;
 }
 
+/**
+ * Guarda los textos del membrete. Va el formulario entero y lo que decía al abrir: la base guarda solo
+ * la diferencia (1431).
+ */
 export async function configurarIdentidad(
   cliente: ClienteSupabase,
   crudo: unknown,
+  p?: Proteccion<TextosIdentidad>,
 ): Promise<Identidad> {
-  const textos = textosDeIdentidad(crudo);
-  const { data, error } = await cliente
-    .schema("app")
-    .rpc("fn_configurar_identidad", { p_identidad: textos });
-  if (error) throw errorDeBase(error, "Identidad de la unidad");
+  const { data, error } = await cliente.schema("app").rpc("fn_configurar_identidad", {
+    p_identidad: textosDeIdentidad(crudo),
+    p_visto: p && textosDeIdentidad(p.visto),
+    p_clave: p?.clave,
+  });
+  if (error) {
+    const choque = choqueDeError(error);
+    if (choque) throw new ErrorIdentidad(409, CHOQUE, choque);
+    throw errorDeBase(error, "Identidad de la unidad");
+  }
   return normalizarIdentidad(data);
 }
 

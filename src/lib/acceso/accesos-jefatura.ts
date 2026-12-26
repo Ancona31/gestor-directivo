@@ -55,6 +55,8 @@ export interface PersonaAcceso {
   envio: EnvioDeCodigo | null;
   /** Solo proveedores: su cuenta está ligada con una empresa de Material. */
   ligada?: boolean;
+  /** Solo proveedores: el id de esa empresa, la tenga o no activa Material. */
+  referencia?: string | null;
 }
 
 /** Estado y su tono, como la maqueta (Activo, Falta crear PIN, Código vencido…). */

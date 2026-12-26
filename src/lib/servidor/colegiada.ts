@@ -13,7 +13,11 @@ import {
   SIN_COMPROBAR,
   TEXTO_SIN_COMPROBAR,
 } from "@/lib/acceso/sin-comprobar";
+import type { Resultado } from "@/lib/datos/jefatura/comun";
+import { guardarDatosDeColegiada } from "@/lib/datos/jefatura/datos-personas";
 import { clienteServidor } from "@/lib/datos/servidor";
+import type { DatosDeColegiadaVistos } from "@/lib/acceso/guardado-datos";
+import type { Proteccion } from "@/lib/dominio/guardado-personas";
 import { crearInstalacionSuplente } from "@/lib/servidor/jefatura";
 import { CODIGO_SIN_CLAVE } from "@/lib/acceso/configuracion-acceso";
 import { comprobarCodigosParaModerador } from "@/lib/servidor/privilegiado/codigos-colegiada";
@@ -224,29 +228,19 @@ export async function quitarEsperaColegiada(personaId: string): Promise<Hecho> {
   return { ok: true };
 }
 
-/** «Cambiar datos»: nombre, grupo y servicio de origen, sin código nuevo ni cerrar sus equipos. */
+/**
+ * «Cambiar datos»: nombre, grupo y servicio de origen, sin código nuevo ni cerrar sus equipos. Lo que
+ * no venga no cambia; si otra persona cambió antes el mismo dato, contesta con el choque.
+ */
 export async function cambiarDatosColegiada(
   personaId: string,
-  datos: { nombre: string; grupo: GrupoColegiada; servicioOrigen: string },
-): Promise<Hecho> {
-  const nombre = datos.nombre.replace(/\s+/g, " ").trim();
-  const origen = datos.servicioOrigen.replace(/\s+/g, " ").trim();
-  if (nombre.length < 3 || nombre.length > 200)
-    return { ok: false, error: "El nombre lleva de 3 a 200 letras." };
-  if (origen.length > 120)
-    return { ok: false, error: "El servicio de origen lleva hasta 120 letras." };
-  if (!esDeLaColegiada(datos.grupo)) return { ok: false, error: "Elige el grupo." };
+  datos: { nombre?: string; grupo?: GrupoColegiada; servicioOrigen?: string },
+  proteccion?: Proteccion<DatosDeColegiadaVistos>,
+): Promise<Resultado> {
   const cliente = await clienteServidor();
-  const { error } = await cliente.schema("app").rpc("fn_cambiar_datos_colegiada", {
-    p_persona: personaId,
-    p_nombre: nombre,
-    p_grupo: datos.grupo,
-    // '' = sin servicio de origen.
-    p_servicio_origen_nombre: origen,
-  });
-  if (error) return { ok: false, error: mensaje(error) };
-  refresh();
-  return { ok: true };
+  const r = await guardarDatosDeColegiada(cliente, personaId, datos, proteccion);
+  if (r.refrescar) refresh();
+  return r.resultado;
 }
 
 /** «Dar de baja»: deja de entrar en todos sus equipos; sus códigos dejan de servir. */

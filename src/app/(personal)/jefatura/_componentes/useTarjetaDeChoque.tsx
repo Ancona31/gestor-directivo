@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import { ChoqueDeGuardado } from "@/componentes/ui";
-import { ZONA_HORARIA } from "@/lib/dominio/fechas";
+import { paredEnZona, ZONA_HORARIA } from "@/lib/dominio/fechas";
 import type { Choque } from "@/lib/dominio/guardado";
 
 type Escribir = (dato: string, valor: unknown) => string;
@@ -19,6 +19,10 @@ export type TarjetaDeChoque =
       textoDejar: string;
       textoPoner: string;
       alPoner: () => void;
+      /** Solo en textos: «Guardar los dos». */
+      alJuntar?: () => void;
+      /** Se cerró sin poner lo propio: queda lo de ahora. */
+      alDejar?: () => void;
     }
   | {
       modo: "deshacer";
@@ -27,6 +31,10 @@ export type TarjetaDeChoque =
       tuyo: string;
       cuandoTuyo: string;
     };
+
+/** «Lo pusiste a las 10:40», para «Deshacer»: se toma al guardar. */
+export const loPusisteALas = () =>
+  `Lo pusiste a las ${paredEnZona(new Date(), ZONA_HORARIA).slice(11, 16)}`;
 
 /** La tarjeta de choque de una pantalla: `abrir` la enseña y `tarjeta` se pinta una sola vez. */
 export function useTarjetaDeChoque(alCerrar?: () => void): {
@@ -46,17 +54,37 @@ export function useTarjetaDeChoque(alCerrar?: () => void): {
       setT(nueva);
       setChoque(c);
     },
-    tarjeta: !t ? null : t.modo === "deshacer" ? (
-      <ChoqueDeGuardado {...comun} {...t} />
-    ) : (
-      <ChoqueDeGuardado
-        {...comun}
-        {...t}
-        alPoner={() => {
-          cerrar();
-          t.alPoner();
-        }}
-      />
+    tarjeta: !t ? null : (
+      // Puede ir dentro de otra tarjeta: arrastrarla o recorrerla con Tab no mueve la de atrás.
+      <div
+        className="contents"
+        onPointerDown={(e) => e.stopPropagation()}
+        onKeyDown={(e) => e.key === "Tab" && e.stopPropagation()}
+      >
+        {t.modo === "deshacer" ? (
+          <ChoqueDeGuardado {...comun} {...t} />
+        ) : (
+          <ChoqueDeGuardado
+            {...comun}
+            {...t}
+            alCerrar={() => {
+              cerrar();
+              t.alDejar?.();
+            }}
+            alPoner={() => {
+              cerrar();
+              t.alPoner();
+            }}
+            alJuntar={
+              t.alJuntar &&
+              (() => {
+                cerrar();
+                t.alJuntar?.();
+              })
+            }
+          />
+        )}
+      </div>
     ),
   };
 }

@@ -1,12 +1,15 @@
 "use client";
 
 import { useEffect, useId, useState, useTransition } from "react";
-import { Avatar, Aviso, Boton } from "@/componentes/ui";
+import { Avatar, Aviso, Boton, useVisto } from "@/componentes/ui";
 import { nombreParaTitulo } from "@/lib/acceso/accesos-jefatura";
 import { formatoTelefono, soloNumeros } from "@/lib/acceso/formulario-personas";
+import { escribirTelefono, textosDelChoque, type TelefonoVisto } from "@/lib/acceso/guardado-datos";
 import { revisarTelefono } from "@/lib/acceso/mensaje-codigo";
+import { vistoTrasChoque, type Visto } from "@/lib/dominio/guardado";
 import { iniciales } from "@/lib/dominio/plantilla";
 import { leerTelefono, ponerTelefono } from "@/lib/servidor/envio-codigos";
+import { useTarjetaDeChoque } from "../jefatura/_componentes/useTarjetaDeChoque";
 import { Encabezado } from "./PiezasEnvio";
 import { noHuboRespuesta, guardarAccion } from "@/lib/navegacion/acciones";
 
@@ -35,6 +38,8 @@ export function CambiarTelefono({
   const [cargado, setCargado] = useState(!tieneTelefono);
   const [error, setError] = useState<string | null>(null);
   const [ocupado, iniciar] = useTransition();
+  const { visto, clave, guardado } = useVisto<TelefonoVisto>(persona.id, { telefono: null });
+  const { abrir, tarjeta } = useTarjetaDeChoque();
 
   useEffect(() => {
     if (!tieneTelefono) return;
@@ -43,14 +48,16 @@ export function CambiarTelefono({
       .catch(noHuboRespuesta)
       .then((r) => {
         if (!vivo) return;
-        if (r.ok) setValor(r.telefono ?? "");
-        else setError(r.error);
+        if (r.ok) {
+          setValor(r.telefono ?? "");
+          guardado({ telefono: r.telefono });
+        } else setError(r.error);
         setCargado(true);
       });
     return () => {
       vivo = false;
     };
-  }, [persona.id, tieneTelefono]);
+  }, [persona.id, tieneTelefono, guardado]);
 
   const revision = revisarTelefono(valor);
   const aviso = !valor.trim()
@@ -59,20 +66,38 @@ export function CambiarTelefono({
       ? { texto: "10 números ✓", bien: true }
       : { texto: revision.error, bien: false };
 
-  function guardar(telefono: string | null) {
+  function guardar(telefono: string | null, v: Visto<TelefonoVisto>) {
     setError(null);
     guardarAccion(
       iniciar,
       {
         nombre: "Guardar el teléfono",
         accion: ponerTelefono,
-        args: () => [persona.id, telefono],
+        args: () => [persona.id, telefono, { visto: v, clave: clave([telefono, v]) }],
         repetible: false,
       },
       (r) => {
-        if (!r.ok) return setError(r.error);
-        alAviso(telefono ? "Teléfono guardado." : "Teléfono quitado.");
-        alGuardado(r.tapado);
+        if (r.ok) {
+          alAviso(telefono ? "Teléfono guardado." : "Teléfono quitado.");
+          return alGuardado(r.tapado);
+        }
+        const choque = r.choque;
+        if (!choque) return setError(r.error);
+        abrir(choque, {
+          modo: "elegir",
+          descripcion: persona.nombre,
+          ...textosDelChoque(choque, {
+            nombres: { telefono: { nombre: "Teléfono", cambio: "El teléfono ya cambió" } },
+            escribir: (_, tel) => escribirTelefono(tel),
+            mio: { telefono },
+            visto: v,
+          }),
+          alPoner: () => guardar(telefono, guardado(vistoTrasChoque(v, choque))),
+          alDejar: () => {
+            const ahora = guardado(vistoTrasChoque(v, choque));
+            setValor(ahora.telefono ?? "");
+          },
+        });
       },
     );
   }
@@ -83,9 +108,10 @@ export function CambiarTelefono({
       data-vista-telefono=""
       onSubmit={(e) => {
         e.preventDefault();
-        if (revision.ok && revision.telefono) guardar(revision.telefono);
+        if (revision.ok && revision.telefono) guardar(revision.telefono, visto);
       }}
     >
+      {tarjeta}
       <Encabezado
         arriba={
           <Avatar
@@ -156,7 +182,7 @@ export function CambiarTelefono({
             variante="plano"
             className="text-rojo-texto"
             disabled={ocupado || !cargado}
-            onClick={() => guardar(null)}
+            onClick={() => guardar(null, visto)}
           >
             Quitar teléfono
           </Boton>

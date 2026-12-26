@@ -1,7 +1,6 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { paredEnZona, ZONA_HORARIA } from "@/lib/dominio/fechas";
 import {
   claveDe,
   congelar,
@@ -21,7 +20,7 @@ import { fechaCorta, listaDias, type ActividadSemanal } from "@/lib/dominio/plan
 import { asignarGuardia, cambiarRotacion, guardarDias, type Resultado } from "../acciones";
 import type { GuardiaCatalogo, PersonaFicha } from "../datos";
 import type { useCambios } from "./useCambios";
-import { useTarjetaDeChoque, type TarjetaDeChoque } from "./useTarjetaDeChoque";
+import { loPusisteALas, useTarjetaDeChoque, type TarjetaDeChoque } from "./useTarjetaDeChoque";
 
 /** La clave contra repetidos de una pregunta abierta: la misma mientras se mande lo mismo. */
 function clavesDeEnvio(): (envio: unknown) => string {
@@ -67,8 +66,6 @@ export function useGuardadosDePersona({
   const alTerminar = (ok: boolean) => {
     if (ok) cerrarPregunta();
   };
-  const cuandoTuyo = () =>
-    `Lo pusiste a las ${paredEnZona(new Date(), ZONA_HORARIA).slice(11, 16)}`;
 
   function rotacion(p: PersonaFicha) {
     const clave = clavesDeEnvio();
@@ -94,7 +91,7 @@ export function useGuardadosDePersona({
         ),
         (antes) => {
           const claveDeshacer = crypto.randomUUID();
-          const puesto = cuandoTuyo();
+          const puesto = loPusisteALas();
           return {
             mensaje: !mia.rotante
               ? `${p.nombre} es de planta.`
@@ -160,7 +157,7 @@ export function useGuardadosDePersona({
         ),
         () => {
           const claveDeshacer = crypto.randomUUID();
-          const puesto = cuandoTuyo();
+          const puesto = loPusisteALas();
           return {
             mensaje: `${p.nombre} pasa a la guardia ${nombreDe(id) ?? ""} desde hoy.`,
             deshacer: anterior?.activa
