@@ -266,6 +266,8 @@ begin
     set camas_censables = 9$q$) = 0, 'dispositivo edita configuración';
   assert pg_temp.filas($q$update public.personal set nombre_completo = 'Cambiado'$q$) = 0,
     'dispositivo edita personal';
+  assert pg_temp.error_de($q$select app.fn_editar_persona('00000000-0000-0000-0000-0000000000e1', 'nombre_completo', 'Cambiado')$q$)
+    like '42501:%', 'dispositivo edita personal por la función';
 end $$;
 -- 0250: servicio, unidad y etiqueta de la sesión ya no se escriben directo (ni el jefe).
 select pg_temp.debe_fallar($q$update public.servicios set nombre = 'Cambiado'$q$, 'dispositivo edita servicio');
@@ -387,6 +389,7 @@ begin
   assert (select count(*) from public.personal) = 3;
   assert (select count(*) from public.configuracion_servicio) = 1;
   assert pg_temp.filas($q$update public.personal set activo = false$q$) = 0;
+  assert pg_temp.error_de($q$select app.fn_baja_persona('00000000-0000-0000-0000-0000000000e1')$q$) like '42501:%';
 end $$;
 reset role;
 
@@ -418,6 +421,8 @@ begin
     where servicio_id = '00000000-0000-0000-0000-0000000000b2'$q$) = 0, 'jefe A edita config B';
   assert pg_temp.filas($q$update public.personal set activo = false
     where id = '00000000-0000-0000-0000-0000000000e4'$q$) = 0, 'jefe A edita personal B';
+  assert pg_temp.error_de($q$select app.fn_baja_persona('00000000-0000-0000-0000-0000000000e4')$q$) like 'P0002:%',
+    'jefe A edita personal B por la función';
   assert pg_temp.filas($q$update public.sesiones_dispositivo set revocada_en = now()
     where id = '00000000-0000-0000-0000-0000000000d2'$q$) = 0, 'jefe A revoca sesión B';
 
@@ -432,6 +437,15 @@ begin
     where personal_id = '00000000-0000-0000-0000-0000000000e1'$q$) = 1, 'jefe edita su residente';
   assert pg_temp.filas($q$update public.residentes set grado = 'R3'
     where personal_id = '00000000-0000-0000-0000-0000000000e4'$q$) = 0, 'jefe A edita residente B';
+  -- Lo mismo, por la función de la ficha (1336).
+  perform app.fn_editar_persona('00000000-0000-0000-0000-0000000000e1', 'nombre_completo', 'Residente Activo A..');
+  assert (select nombre_completo from public.personal where id = '00000000-0000-0000-0000-0000000000e1')
+       = 'Residente Activo A..', 'jefe edita su personal por la función';
+  perform app.fn_editar_persona('00000000-0000-0000-0000-0000000000e1', 'grado', 'R4');
+  assert (select grado from public.residentes where personal_id = '00000000-0000-0000-0000-0000000000e1') = 'R4',
+    'jefe edita su residente por la función';
+  assert pg_temp.error_de($q$select app.fn_editar_persona('00000000-0000-0000-0000-0000000000e4', 'grado', 'R3')$q$)
+    like 'P0002:%', 'jefe A edita residente B por la función';
   -- Alta: persona y datos propios en una transacción, por la función (0173).
   perform app.fn_guardias_iniciar(array['A']);
   perform app.fn_alta_residente('Residente Nuevo A', 'R1', (select id from public.guardias where nombre = 'A'));
@@ -612,6 +626,11 @@ select pg_temp.como('00000000-0000-0000-0000-0000000000f1');
 select pg_temp.debe_fallar(
   $q$update public.personal set activo = false where id = '00000000-0000-0000-0000-0000000000c1'$q$,
   'el único jefe se desactiva');
+do $$
+begin
+  assert pg_temp.error_de($q$select app.fn_baja_persona('00000000-0000-0000-0000-0000000000c1')$q$) like 'P0001:%',
+    'el único jefe se desactiva por la función';
+end $$;
 reset role;
 -- Ni el servidor puede cambiarle el tipo o desactivarlo (jefe B, sin cuenta ligada para aislar el disparador)
 update public.personal set auth_user_id = null where id = '00000000-0000-0000-0000-0000000000c2';
@@ -636,11 +655,19 @@ end $$;
 select pg_temp.debe_fallar(
   $q$update public.personal set activo = false where id = '00000000-0000-0000-0000-0000000000c1'$q$,
   'desactivar al jefe que queda');
+do $$
+begin
+  assert pg_temp.error_de($q$select app.fn_baja_persona('00000000-0000-0000-0000-0000000000c1')$q$) like 'P0001:%',
+    'desactivar al jefe que queda, por la función';
+end $$;
 -- Reactivar al suplente y entonces el jefe con cuenta sí puede retirarse
 do $$
 begin
   assert pg_temp.filas($q$update public.personal set activo = true
     where id = '00000000-0000-0000-0000-0000000000c3'$q$) = 1;
+  -- Lo mismo, por las funciones (1337).
+  assert app.fn_baja_persona('00000000-0000-0000-0000-0000000000c3') -> 'igual' = 'false', 'con dos jefes se desactiva uno';
+  assert app.fn_reactivar_persona('00000000-0000-0000-0000-0000000000c3') -> 'igual' = 'false';
   assert pg_temp.filas($q$update public.personal set activo = false
     where id = '00000000-0000-0000-0000-0000000000c1'$q$) = 1, 'se retira con suplente activo';
   assert not app.es_jefe(), 'al desactivarse deja de ser jefe';
