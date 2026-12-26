@@ -272,7 +272,7 @@ test("el caso de Ángel: Laboratorio con Hb y glucosa, Hb baja saca del listo, u
   await foto(pj, "1280-5-marca-programar-con-labs-alterados");
 
   // ── 6. Llega la glucosa y una Hb de 10 (el borde no detiene): la marca se quita sola ──
-  // Desde «Estudios y laboratorios» de la ficha (al médico de base el renglón le abre «Asignar»):
+  // Desde «Estudios y laboratorios» de la ficha (el renglón también abre la captura):
   // lo tomado después de pedirlo también cuenta para el pendiente.
   await abrirBloque(fj2, "laboratorios");
   await fj2.getByRole("button", { name: "Capturar laboratorios" }).first().click();
