@@ -1,4 +1,4 @@
--- Pruebas de 1316 (a un operado no se le pide elegir material). Dos unidades: A (a1/b1), con jefa f1 y
+-- Pruebas de 1318 (a un operado no se le pide elegir material). Dos unidades: A (a1/b1), con jefa f1 y
 -- residente d6; B (a2/b2), la vecina, con jefe f2 y residente d8. Todo inventado.
 -- Todo corre en una transacción (now() no avanza): pg_temp.pasa_una_hora() atrasa lo ya guardado.
 begin;
@@ -87,6 +87,42 @@ create or replace function pg_temp.ligar(n text, cx text) returns void
 language sql security definer as $$
   update public.solicitudes_material set cirugia_id = pg_temp.k(cx) where estancia_id = pg_temp.k(n) and cirugia_id is null
 $$;
+-- Programada en la sala para hoy, con su hora ya pasada.
+create or replace function pg_temp.hoy_en_sala(n text, cx text) returns void
+language plpgsql security definer as $$
+declare
+  p uuid;
+begin
+  perform pg_temp.programar(n, cx);
+  insert into public.programaciones_quirofano (unidad_id, servicio_id, servicio_hospital_id, sala_id, fecha, turno,
+                                               inicio, fin, cirugia_id, estado, espacio, origen)
+  select c.unidad_id, c.servicio_id, (select h.id from public.servicios_hospital h where h.unidad_id = c.unidad_id and h.quitado_en is null
+                                       order by (h.abreviatura = 'ORT') desc limit 1),
+         pg_temp.k('sala_' || n), app.hoy_del_servicio(c.servicio_id), 'matutino', now() - interval '1 hour', now() + interval '1 hour',
+         c.id, 'propuesta', 1, 'apartado'
+    from public.cirugias c where c.id = pg_temp.k(cx)
+  returning id into p;
+  update public.cirugias set programacion_actual_id = p where id = pg_temp.k(cx);
+end $$;
+create or replace function pg_temp.paciente_de(s uuid) returns text
+language sql security definer as $$
+  select pa.nombre_completo from public.solicitudes_material m
+    join public.estancias e on e.id = m.estancia_id join public.pacientes pa on pa.id = e.paciente_id where m.id = s
+$$;
+-- «hoy», «por programar» o «no lo ve»: lo que enseña su página a la empresa que trae la clave.
+create or replace function pg_temp.lo_ve_el_proveedor(s uuid) returns text
+language plpgsql as $$
+declare
+  antes text := current_setting('request.jwt.claim.sub', true);
+  v text;
+begin
+  perform pg_temp.como('da');
+  v := case when exists (select from jsonb_array_elements(app.solicitudes_del_proveedor()) x where (x ->> 'solicitud_id')::uuid = s) then 'hoy'
+            when app.proximos_por_programar()::text like '%' || pg_temp.paciente_de(s) || '%' then 'por programar'
+            else 'no lo ve' end;
+  perform set_config('request.jwt.claim.sub', antes, true);
+  return v;
+end $$;
 -- Lo que deja app.fn_ligar_cirugia: la de consulta externa, en su internamiento.
 create or replace function pg_temp.internar(n text, cx text) returns void
 language sql security definer as $$ update public.cirugias set estancia_id = pg_temp.k(n) where id = pg_temp.k(cx) $$;
@@ -129,9 +165,35 @@ insert into public.sesiones_dispositivo (id, servicio_id, unidad_id, ambito, per
                                          nombre_fijo, compartida, origen, recordado)
   select pg_temp.u('d' || n), p.servicio_id, p.unidad_id, 'personal', p.id, true, false, 'pin', true
     from unnest(array['6', '8']) n join public.personal p on p.id = pg_temp.u('c' || n);
+insert into auth.users (id, is_anonymous) values (pg_temp.u('da'), true);
+insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo)
+  values (pg_temp.u('aa'), pg_temp.u('a1'), pg_temp.u('b1'), 'proveedor', 'Proveedor Ficticio');
+insert into public.proveedores_miembros (personal_id, unidad_id, servicio_id, empresa_nombre)
+  values (pg_temp.u('aa'), pg_temp.u('a1'), pg_temp.u('b1'), 'Ortomédica Ficticia');
+insert into public.sesiones_dispositivo (id, servicio_id, unidad_id, ambito, personal_declarado_id,
+                                         nombre_fijo, compartida, origen, recordado)
+  values (pg_temp.u('da'), pg_temp.u('b1'), pg_temp.u('a1'), 'proveedor', pg_temp.u('aa'), true, false, 'pin', true);
 grant execute on all functions in schema pg_temp to public;
 grant select, insert on k to authenticated;
 
+-- Quirófano y un contrato de A, con las dos claves que se piden aquí.
+set local role authenticated;
+do $$
+declare
+  h date := current_date;  -- solo para una vigencia amplia
+begin
+  perform pg_temp.como('f1');
+  perform app.fn_estrenar_quirofano();
+  insert into k select 'sala_' || x, app.fn_guardar_sala(null, jsonb_build_object('nombre', 'Sala ' || x,
+      'turnos', jsonb_build_array('matutino', 'vespertino', 'nocturno'), 'opera_fin_de_semana', true), null)
+    from unnest(array['ret', 'ret_no', 'ret_dos']) x;
+  perform app.fn_agregar_contrato_material(null, '{"nombre":"Ortomédica Ficticia"}',
+    jsonb_build_object('numero', 'LP-PRUEBA-1318', 'anio', extract(year from h)::int, 'vigente_desde', h - 100, 'vigente_hasta', h + 100),
+    '[{"nombre":"Grupo 3","claves":["060.725.1642","060.899.0305"]}]');
+end $$;
+reset role;
+update public.proveedores_miembros set referencia_externa = (select id from public.empresas_proveedoras where nombre = 'Ortomédica Ficticia' and servicio_id = pg_temp.u('b1'))
+ where personal_id = pg_temp.u('aa');
 set local role authenticated;
 select pg_temp.como('d8');
 select pg_temp.ingresar('vecino', '9000000094');
@@ -142,7 +204,8 @@ select pg_temp.ingresar(x.n, x.nss) from (values ('operado', '9000000011'), ('ur
   ('sin_pedido', '9000000045'), ('externa', '9000000052'), ('cancelada', '9000000060'), ('suspendida', '9000000078'),
   ('anulado', '9000000086'), ('tarde', '9000000128'), ('tarde_sin', '9000000136'), ('nota_abierta', '9000000151'),
   ('nota_sin', '9000000169'), ('dentro_con', '9000000177'), ('dentro_sin', '9000000185'),
-  ('urg_papel', '9000000201'), ('urg_tarde', '9000000219')) x (n, nss);
+  ('urg_papel', '9000000201'), ('urg_tarde', '9000000219'), ('ret', '9000000227'), ('ret_no', '9000000235'),
+  ('ret_dos', '9000000243')) x (n, nss);
 
 -- ── 1. Se eligió, se operó: solo lectura, y nadie lo vuelve a pedir ─────────────────────────────
 do $$
@@ -320,13 +383,16 @@ begin
   assert (pg_temp.ver('nota_abierta') ->> 'solicitud_id')::uuid = n, 'la ficha enseña el nuevo';
   -- La que se operó sin material: igual.
   j := pg_temp.ver('nota_sin');
-  assert j ->> 'estado' = 'falta_pedir' and j -> 'cirugia_id' = 'null', j::text;
-  perform app.fn_material_no_requiere(pg_temp.k('nota_sin'));
+  assert j ->> 'estado' = 'falta_pedir' and (j ->> 'cirugia_id')::uuid = pg_temp.k('cx_ns'), 'sin pedido, es de esa cirugía: ' || j::text;
+  assert app.fn_material_no_requiere(pg_temp.k('nota_sin')) ->> 'estado' = 'no_requiere', 'al primer toque';
+  assert pg_temp.estado('nota_sin') = 'no_requiere';
   perform app.fn_crear_pendiente(pg_temp.k('nota_sin'), 'material_osteosintesis', 'Placa, ahora sí', '{"escrito": true}', gen_random_uuid());
+  perform pg_temp.pasa_una_hora();
   perform pg_temp.pedir('nota_sin');
-  -- Al cerrar, cada quien con lo suyo.
-  perform pg_temp.cerrar('cx_na');
-  perform pg_temp.cerrar('cx_ns');
+  assert pg_temp.sol('cx_ns') is not null, 'mientras no se sepa la salida, es de esa cirugía';
+  -- Al cerrar, cada quien con lo suyo: salió antes de que se agregara, y ese pedido pasa a la siguiente.
+  perform pg_temp.cerrar('cx_na', '2 hours');
+  perform pg_temp.cerrar('cx_ns', '2 hours');
   assert pg_temp.sol('cx_na') = s and pg_temp.sol('cx_ns') is null;
   assert (pg_temp.ver('nota_abierta') ->> 'solicitud_id')::uuid = n and (pg_temp.ver('nota_abierta') ->> 'abierto')::boolean,
          pg_temp.ver('nota_abierta')::text;
@@ -334,6 +400,43 @@ begin
   perform pg_temp.programar('nota_abierta', 'cx_na2');
   assert pg_temp.sol('cx_na2') = n, 'la reintervención lleva el suyo';
 end $$;
+-- Retrasada: ya pasó su hora y no ha entrado. Lo que se contesta y se elige es de ella: con su día, a la vista
+-- del proveedor, y «No requiere» quita el aviso al primer toque. Igual en una urgencia recién registrada.
+reset role;
+select pg_temp.hoy_en_sala('ret', 'cx_ret'), pg_temp.hoy_en_sala('ret_no', 'cx_ret_no'), pg_temp.hoy_en_sala('ret_dos', 'cx_ret_dos');
+set local role authenticated;
+do $$
+declare
+  s uuid;
+  n uuid;
+  j jsonb;
+begin
+  assert pg_temp.ver('ret') ->> 'estado' = 'sin_contestar', pg_temp.ver('ret')::text;
+  perform app.fn_contestar_material(pg_temp.k('ret'), true);
+  j := pg_temp.ver('ret');
+  assert j ->> 'estado' = 'falta_pedir' and (j ->> 'cirugia_id')::uuid = pg_temp.k('cx_ret'), j::text;
+  s := pg_temp.pedir('ret');
+  assert pg_temp.sol('cx_ret') = s, 'se liga a su cirugía';
+  assert app.vale_material(null, pg_temp.k('ret')) -> 'dia' <> 'null', 'el vale lleva su día';
+  assert pg_temp.lo_ve_el_proveedor(s) = 'hoy', pg_temp.lo_ve_el_proveedor(s);
+  perform app.fn_contestar_material(pg_temp.k('ret_no'), true);
+  assert app.fn_material_no_requiere(pg_temp.k('ret_no')) ->> 'estado' = 'no_requiere';
+  assert pg_temp.estado('ret_no') = 'no_requiere';
+  -- Salió después de elegirse: se queda en su cirugía.
+  perform pg_temp.pasa_una_hora();
+  perform pg_temp.pasa_una_hora();
+  perform pg_temp.cerrar('cx_ret');
+  assert pg_temp.sol('cx_ret') = s and (pg_temp.ver('ret') ->> 'operada')::boolean, pg_temp.ver('ret')::text;
+  -- Ya con pedido y pasada su hora, otro pendiente es un pedido aparte: a la vista, como «Por programar».
+  s := pg_temp.pedir('ret_dos');
+  perform pg_temp.pasa_una_hora();
+  perform app.fn_crear_pendiente(pg_temp.k('ret_dos'), 'material_osteosintesis', 'Otra placa', '{"escrito": true}', gen_random_uuid());
+  n := pg_temp.pedir('ret_dos', '060.899.0305');
+  assert n <> s and pg_temp.sol('cx_ret_dos') = s and (pg_temp.ver('ret_dos') ->> 'solicitud_id')::uuid = n;
+  assert app.vale_material(null, pg_temp.k('ret_dos')) -> 'dia' = 'null', '«Por programar»';
+  assert pg_temp.lo_ve_el_proveedor(n) = 'por programar' and pg_temp.lo_ve_el_proveedor(s) = 'hoy';
+end $$;
+
 -- En una urgencia el material se elige ya empezada, o hasta después de salir: ese papel tampoco es de la siguiente.
 do $$
 declare

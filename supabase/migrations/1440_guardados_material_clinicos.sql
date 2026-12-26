@@ -241,13 +241,8 @@ declare
   v_ya jsonb;
   v_ahora jsonb;
 begin
-  -- El paciente y luego sus cirugías, como al pedir (1284): quien pide a la vez termina antes o espera.
-  perform 1 from public.estancias x
-    where x.id = p_estancia and x.servicio_id = v_servicio and x.unidad_id = v_unidad for update;
-  perform 1 from public.cirugias x
-    where x.estancia_id = p_estancia and x.servicio_id = v_servicio and x.unidad_id = v_unidad
-      and x.estado in ('en_cola', 'programada', 'suspendida')
-    order by x.creado_en, x.id for update;
+  -- El paciente y sus cirugías, como al pedir (1318): quien pide a la vez termina antes o espera, y no se cruza con el cierre.
+  perform app.material_tomar_paciente(v_servicio, v_unidad, p_estancia);
   d := app.material_destino(v_servicio, v_unidad, null, p_estancia);
   v_ya := app.guardado_repetido(p_clave, 'material_no_requiere', jsonb_build_object('estancia', p_estancia));
   if v_ya is not null then
@@ -276,7 +271,7 @@ begin
   perform app.material_quitar_pendientes(v_servicio, p_estancia);
   update public.cirugias set requiere_material = false
    where estancia_id = p_estancia and servicio_id = v_servicio and estado in ('en_cola', 'programada', 'suspendida')
-     and (d.c).id is not null and requiere_material;  -- 1316: a la que ya empezó no se le quita su «Sí»
+     and (d.c).id is not null and requiere_material;  -- 1318: a la que ya empezó no se le quita su «Sí»
   d := app.material_destino(v_servicio, v_unidad, null, p_estancia);
   return app.guardado_listo(p_clave, jsonb_build_object('estancia_id', p_estancia, 'estado', app.material_estado_de(d.c, d.e, d.m)));
 end $$;
