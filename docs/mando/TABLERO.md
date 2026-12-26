@@ -59,7 +59,7 @@ Cada módulo tiene una sola sesión hasta terminar la aplicación: al llenarse g
 | 2026-12-26-20 · Fase 1 en Acceso. Provisionales 1420 a 1439 | Acceso | 26-dic-2026 | En curso, en dos PR. El primero es el 251, con lo de la colegiada que espera Quirófano: pasa la segunda revisión de Base (2026-12-26-33, 7342d7f); se une en su turno, en verde. El segundo, PR 262 (5ca72a55): pasa la segunda vuelta de Base (2026-12-26-39); corre sus pruebas al unirse el 251. Quitar la escritura directa va en un PR aparte, días después de publicarse el 262. Logo y foto cambiados por dos personas a la vez se quedan como hoy. La regla de «Deshacer» ya se avisó a todos los módulos | Base |
 | 2026-12-26-40 · Mensajes de Acceso que culpan a lo que no es, «Contratos y precios · Pronto» y su PR de la fase 2. Provisionales 1500 a 1519 | Acceso | 26-dic-2026 | En curso. Aprobados los textos, menos el del freno del PIN; lo de Contratos, hecho. El de la fase 2 va después del 259 de Base y del 262 | Acceso |
 | 2026-12-26-21 · Fase 1 en Material. Provisionales 1440 a 1459 | Material | 26-dic-2026 | En curso en su rama; los tres casos raros del 238 ya están corregidos ahí. Abre el PR al unirse el 238. Decidido por el PM: con dos pedidos esperando, la siguiente cirugía toma el primero que se pidió y el otro se sigue viendo; un pedido que pasa a la siguiente vuelve a «Solicitado», aunque la jefatura lo haya confirmado | Material |
-| 2026-12-26-22 · Fase 1 en Quirófano. Provisionales 1460 a 1479 | Quirófano | 26-dic-2026 | En curso; el primer PR (cirujano, sangre y notas) ya está abierto. Las 20 funciones que ninguna pantalla usa pierden el permiso, sin borrarse. Las personas de la colegiada esperan a Acceso | Quirófano |
+| 2026-12-26-22 · Fase 1 en Quirófano. Provisionales 1460 a 1479 | Quirófano | 26-dic-2026 | En curso. Primer PR de 5 (257) en verde: lo revisa Material (2026-12-26-47). El segundo, Ajustes, construido sin PR; el tercero, Colegiada, en construcción. Las 20 funciones que ninguna pantalla usa pierden el permiso, sin borrarse. Las personas de la colegiada esperan a Acceso | Quirófano |
 | Tres pruebas inestables y el hueco en vivo de Configuración (PR 247) | Quirófano | 26-dic-2026 | Material (2026-12-26-34) halló cuatro fallas medias en Configuración: Quirófano corrige, después del 244 y del 257, y Material comprueba. Las pruebas corregidas pasan al PR 257 | Quirófano |
 | 2026-12-26-32 · Revisar el PR 252 de Base, que reparte `base-de-datos-horas` en varias máquinas | Rendimiento | 26-dic-2026 | Pasa, pero solo alarga la cola: se une dentro del 37 | — |
 | 2026-12-26-35 · Proponer cómo acortar la cola de pruebas, sin quitar ninguna y sin costo | Rendimiento | 26-dic-2026 | Terminado y aceptado | — |
@@ -126,5 +126,6 @@ La última en `develop` es la 1318.
 | 1339 | 1339 | Piso | Alergias (18) |
 | 1340 | 1343 | Material | PR 266, fase 1 (21) |
 | 1344 | 1344 | Piso | Completar con la A (19) |
+| 1345 | 1347 | Quirófano | PR 257 |
 
-El 1316 y el 1319 no se usan. Del 1345 en adelante está libre: el número se da al ir a unir, en el orden en que cada PR quede listo.
+El 1316 y el 1319 no se usan. Del 1348 en adelante está libre: el número se da al ir a unir, en el orden en que cada PR quede listo.
