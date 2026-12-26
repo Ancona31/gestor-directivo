@@ -1316,10 +1316,10 @@ begin
     ('app.grupos_material_disponibles(date, date, uuid)', '{authenticated}'),
     ('app.claves_contratadas_material(date)', '{authenticated}'),
     ('app.reparto_sistemas_material(date)', '{authenticated}'),
-    ('app.fn_agregar_contrato_material(uuid, jsonb, jsonb, jsonb)', '{authenticated}'),
+    ('app.fn_agregar_contrato_material(uuid, jsonb, jsonb, jsonb, uuid)', '{authenticated}'),
     ('app.fn_guardar_empresa_proveedora(uuid, text, text, text, text, integer, jsonb, uuid)', '{authenticated}'),
     ('app.fn_guardar_contrato_material(uuid, text, integer, date, date, text, numeric, numeric, integer, jsonb, uuid)', '{authenticated}'),
-    ('app.fn_agregar_grupos_contrato(uuid, jsonb, integer)', '{authenticated}'),
+    ('app.fn_agregar_grupos_contrato(uuid, jsonb, integer, uuid)', '{authenticated}'),
     ('app.fn_quitar_grupo_contrato(uuid, integer, jsonb, uuid)', '{authenticated}'),
     ('app.fn_mover_clave_contrato(uuid, uuid, integer, jsonb, uuid)', '{authenticated}'),
     ('app.fn_poner_precio_contrato(uuid, numeric, integer, jsonb, uuid)', '{authenticated}'),
@@ -1329,6 +1329,8 @@ begin
     ('app.datos_tocados(jsonb, jsonb)', '{}'),
     ('app.material_revisar_repetido(text, uuid, jsonb, jsonb, jsonb, jsonb)', '{}'),
     ('app.contrato_apartado(public.personal, uuid, integer, boolean)', '{}'),
+    -- 1387 · Material: si una carga de Excel cambió algo.
+    ('app.carga_excel_cambio(jsonb, jsonb)', '{}'),
     -- 1382 · Material: sistemas, juegos y claves; lo de escribir queda interno.
     ('app.guardar_sistema_material(uuid, text, text, text, jsonb, text[], integer)', '{}'),
     ('app.guardar_juego_material(uuid, text, text[], integer)', '{}'),
@@ -1359,7 +1361,7 @@ begin
     ('app.cotejar_excel_material(public.personal, public.contratos_material, jsonb, jsonb)', '{}'),
     ('app.elementos_cotejo_excel(public.contratos_material)', '{}'),
     ('app.cotejo_excel_material(uuid, jsonb, jsonb)', '{authenticated}'),
-    ('app.fn_aplicar_excel_material(uuid, integer, uuid, jsonb, jsonb, jsonb)', '{authenticated}'),
+    ('app.fn_aplicar_excel_material(uuid, integer, uuid, jsonb, jsonb, jsonb, jsonb)', '{authenticated}'),
     ('app.fn_deshacer_excel_material(uuid, integer)', '{authenticated}'),
     ('app.carga_excel_material(uuid)', '{authenticated}'),
     ('app.cargas_excel_material(uuid)', '{authenticated}'),
@@ -1395,6 +1397,14 @@ begin
     ('app.material_apartados(public.cirugias, public.estancias)', '{}'),  -- 1344
     ('app.material_esperan(public.estancias)', '{}'),  -- 1344
     ('app.material_otros(public.cirugias, public.estancias, uuid)', '{}'),  -- 1344
+    -- 1387: el pedido, la marca, lo usado y el Excel, con la regla de los guardados (internas; los precios, la jefatura).
+    ('app.material_revisar(jsonb, jsonb, jsonb, jsonb, boolean)', '{}'),
+    ('app.material_pedido_protegido(uuid, public.solicitudes_material, public.solicitud_material_pedidos, jsonb, text, jsonb, boolean)', '{}'),
+    ('app.material_usado_valores(jsonb)', '{}'),
+    ('app.material_usado_protegido(uuid, public.material_usado, uuid, boolean, jsonb, jsonb, boolean)', '{}'),
+    ('app.material_texto_con_fecha(uuid, timestamptz)', '{}'),
+    ('app.contrato_sigue_con(uuid, uuid, jsonb)', '{}'),
+    ('app.precios_contrato_material(uuid)', '{authenticated}'),
     ('app.material_pedido_de(uuid, uuid)', '{}'),
     ('app.material_cuando(public.solicitudes_material)', '{}'),
     ('app.material_dia_sin_fecha(uuid)', '{}'),
@@ -1408,7 +1418,7 @@ begin
     ('app.material_firma_opcion(uuid, jsonb)', '{}'),
     ('app.material_renglones_de(uuid, uuid)', '{}'),
     ('app.material_poner_opciones(public.solicitudes_material, jsonb, uuid)', '{}'),
-    ('app.fn_pedir_material(uuid, uuid, jsonb, text, integer, uuid)', '{authenticated}'),
+    ('app.fn_pedir_material(uuid, uuid, jsonb, text, integer, uuid, jsonb)', '{authenticated}'),
     ('app.material_folio(integer)', '{}'),
     ('app.material_nota_de_vale(integer)', '{}'),
     ('app.fn_marcar_vale_impreso(uuid, uuid)', '{authenticated}'),
@@ -1431,7 +1441,7 @@ begin
     ('app.pedido_material(uuid, uuid)', '{authenticated}'),
     ('app.estados_material(uuid[], uuid[])', '{authenticated}'),
     ('app.vale_material(uuid, uuid)', '{authenticated}'),
-    ('app.fn_marcar_opcion_material(uuid, text, integer)', '{authenticated}'),
+    ('app.fn_marcar_opcion_material(uuid, text, integer, jsonb, uuid)', '{authenticated}'),
     ('app.proveedor_de_la_sesion()', '{}'),
     ('app.material_claves_de_empresa(uuid, uuid, uuid)', '{}'),
     ('app.material_opciones_de_empresa(uuid, uuid, uuid)', '{}'),
@@ -1447,7 +1457,7 @@ begin
     ('app.material_usado_falta(uuid, uuid)', '{}'),
     ('app.material_usado_pendiente()', '{authenticated}'),
     ('app.material_usado_de(uuid)', '{authenticated}'),
-    ('app.fn_guardar_material_usado(uuid, jsonb, integer, uuid)', '{authenticated}'),
+    ('app.fn_guardar_material_usado(uuid, jsonb, integer, uuid, jsonb)', '{authenticated}'),
     -- Acceso, auditoría de arranque (0822–0826): dirección al azar, plazo de la transición, clave
     -- equivocada, códigos por vida, frenos por origen y salud. Internas sin grants.
     ('app.agregar_tipos_evento_acceso(text[])', '{}'),
