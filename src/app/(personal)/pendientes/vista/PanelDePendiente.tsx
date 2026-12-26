@@ -25,8 +25,8 @@ export interface PasoDePendiente {
 }
 
 const BOTON =
-  "boton-resorte inline-flex min-h-toque min-w-0 items-center justify-center gap-1.5 rounded-[0.875rem] px-2 text-subencabezado font-semibold";
-const GRIS = "flex-[1_1_5.25rem] bg-relleno text-acento";
+  "boton-resorte inline-flex min-h-toque min-w-0 items-center justify-center gap-1.5 rounded-[0.875rem] px-1.5 whitespace-nowrap text-subencabezado font-semibold";
+const GRIS = "flex-[1_1_auto] bg-relleno text-acento";
 
 /**
  * La tarjeta de un pendiente, abierta ahí mismo (maqueta aprobada, 26 dic: opción A): sus fotos y tres
@@ -57,10 +57,12 @@ export function PanelDePendiente({
 }) {
   const ref = useRef<HTMLDivElement>(null);
   // En una tarjeta que se desplaza por dentro, lo recién abierto podía quedar debajo de la orilla.
-  useEffect(() => ref.current?.scrollIntoView({ block: "nearest" }), []);
+  useEffect(() => {
+    ref.current?.scrollIntoView({ block: "nearest" });
+  }, []);
   const principal = clases(
     BOTON,
-    "flex-[1.3_1_5.75rem] bg-acento-solido text-sobre-acento @max-[17rem]:basis-full",
+    "flex-[1.3_1_auto] bg-acento-solido text-sobre-acento @max-[15.5rem]:basis-full",
   );
   return (
     <div
@@ -69,11 +71,11 @@ export function PanelDePendiente({
       role="group"
       aria-label={`Acciones: ${texto}`}
       data-panel-pendiente=""
-      className="@container flex animate-aparecer scroll-mb-3 flex-col gap-2.5 pt-1 pb-3"
+      className="@container flex animate-aparecer scroll-mb-28 flex-col lg:scroll-mb-3 gap-2.5 pt-1 pb-3"
     >
       <Fotos pendienteId={pendienteId} texto={texto} cuantas={fotos} />
       {paso || alFoto || alAsignar ? (
-        <div className="flex max-w-md flex-wrap gap-2">
+        <div className="flex max-w-md flex-wrap gap-1.5">
           {paso ? (
             paso.href ? (
               <EnlaceTransicion

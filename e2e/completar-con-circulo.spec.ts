@@ -196,7 +196,8 @@ test("residente: el círculo completa con un toque; «Deshacer» lo regresa en u
   await expect(circulo(labs)).toHaveAccessibleName(/^Capturar: /);
   await circulo(labs).click();
   const captar = page.getByRole("dialog", { name: "Capturar laboratorios" });
-  await captar.getByLabel(/^Hb/).first().fill("12.5");
+  await captar.getByRole("radio", { name: "Hoy", exact: true }).click();
+  await captar.getByLabel("Hemoglobina").fill("12.5");
   await captar.getByRole("button", { name: "Guardar", exact: true }).click();
   await expect.poll(() => cadena(p.ids.dato)).toBe("resuelto");
   await deshacer(page).click();

@@ -896,7 +896,7 @@ export function ProveedorPiso({
       // «Pendiente simple»: un toque y ya (p9; Ángel, 16 dic: «los pendientes simples deben de ser
       // con un toque»). «¿Quedó hecho?», con nota o fotos opcionales (u2, 0565), cuando se pide
       // dejar evidencia al completarlo (`conEvidencia`). La vuelta de una serie que pide foto (0599)
-      // siempre va por esa hoja: la foto es obligatoria.
+      // va por esa hoja, con la foto obligatoria; desde el círculo de Pendientes, directo a la cámara.
       if (de?.exigeFoto && opciones?.conCamara && !opciones.conCamara.yaTiene) {
         foto.current?.tomar(
           {
@@ -1565,13 +1565,15 @@ export function ProveedorPiso({
         alGuardar={(o, archivoId) => {
           if (o.completar) cerrarConSuFoto(o);
           else {
-            const mensaje = `${tituloFotoPendiente(o.tipo, o.texto)}${o.paciente ? ` · ${o.paciente}` : ""}`;
+            const mensaje = [o.texto ?? tituloFotoPendiente(o.tipo), o.paciente]
+              .filter(Boolean)
+              .join(" · ");
             mostrar({
               titulo:
                 pendienteConFoto(o.tipo) && fotoEsEstudio(o.tipo)
                   ? "Estudio guardado"
                   : "Foto guardada",
-              mensaje: `${mensaje} · en Estudios y labs`,
+              mensaje,
               icono: "documento",
               tono: "verde",
               accion: archivoId

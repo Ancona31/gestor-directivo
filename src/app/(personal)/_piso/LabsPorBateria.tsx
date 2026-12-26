@@ -435,6 +435,7 @@ export function CapturarLabs({
   estudios?: readonly FijoBateria[];
 }) {
   const piso = usePiso();
+  const { conDeshacer } = piso;
   const renglones = estudios?.length ? [...estudios] : renglonesHabituales(true);
   const ampliados = estudios?.length ? [] : RENGLONES_AMPLIADOS;
   const cfg = piso.configLabs;
@@ -545,7 +546,7 @@ export function CapturarLabs({
   ) {
     piso.avisar({
       accion: bateriaId
-        ? piso.conDeshacer({
+        ? conDeshacer({
             nombre: "Deshacer la captura",
             accion: deshacerBateriaAccion,
             args: () => [bateriaId],

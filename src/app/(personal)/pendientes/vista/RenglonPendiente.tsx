@@ -66,6 +66,7 @@ export function RenglonPendiente({
 }) {
   const piso = usePiso();
   const idPanel = useId();
+  const idBoton = useId();
   const v = useVista();
   const compacto = v.disposicion === "escritorio";
   const grande = v.disposicion === "ipad";
@@ -73,10 +74,14 @@ export function RenglonPendiente({
   const contestando = !!pregunta && piso.antecedentes.estado(p.estanciaId, pregunta).abierta;
   const optimista = p.estado === "abierto" && piso.oculto(p.id) && !contestando;
   const [completando, setCompletando] = useState(false);
-  const temporizador = useRef<number | null>(null);
+  // El toque ya dado que espera su palomita: si el renglón se va antes (otra persona lo cerró, cambió el
+  // filtro), se manda en ese momento; nunca se pierde.
+  const porMandar = useRef<{ reloj: number; mandar: () => void } | null>(null);
   useEffect(
     () => () => {
-      if (temporizador.current) window.clearTimeout(temporizador.current);
+      if (!porMandar.current) return;
+      window.clearTimeout(porMandar.current.reloj);
+      porMandar.current.mandar();
     },
     [],
   );
@@ -102,22 +107,31 @@ export function RenglonPendiente({
   // Un toque y ya: se ve palomeado antes de irse a «hechos». Si pide foto y no la tiene, la cámara.
   const directo = simple && !contexto?.hilo && (!contexto?.exigeFoto || fotos > 0);
 
-  const resolver = (o: Parameters<typeof piso.resolver>[3] = {}) => {
+  /** Se cierra al actuar; si el foco estaba adentro, se queda en su renglón y no se pierde. */
+  const cerrarTarjeta = () => {
+    const panel = document.getElementById(idPanel);
+    if (panel?.contains(document.activeElement))
+      document.getElementById(idBoton)?.focus({ preventScroll: true });
     v.abrir(null);
+  };
+  const resolver = (o: Parameters<typeof piso.resolver>[3] = {}) => {
+    cerrarTarjeta();
     piso.resolver(vigente!.x.id, texto, contexto!, { comoResidente: true, ...o });
   };
   const completar = () => {
     if (!directo) return resolver({ conCamara: { yaTiene: false } });
-    v.abrir(null);
+    cerrarTarjeta();
     setCompletando(true);
     const quieto = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    temporizador.current = window.setTimeout(
-      () => {
-        setCompletando(false);
-        resolver({ conCamara: { yaTiene: true } });
-      },
-      quieto ? 0 : 280,
-    );
+    const mandar = () => {
+      porMandar.current = null;
+      setCompletando(false);
+      piso.resolver(vigente!.x.id, texto, contexto!, {
+        comoResidente: true,
+        conCamara: { yaTiene: true },
+      });
+    };
+    porMandar.current = { mandar, reloj: window.setTimeout(mandar, quieto ? 0 : 280) };
   };
   const deFoto = {
     pendienteId: p.id,
@@ -326,10 +340,14 @@ export function RenglonPendiente({
                 // El toque vale en toda la tarjeta, menos el círculo.
                 <button
                   type="button"
+                  id={idBoton}
                   data-abrir-pendiente=""
                   aria-expanded={desplegada}
                   aria-controls={desplegada ? idPanel : undefined}
-                  onClick={() => v.abrir(desplegada ? null : p.id)}
+                  onClick={() => {
+                    alElegir?.(p.id);
+                    v.abrir(desplegada ? null : p.id);
+                  }}
                   className="rounded-md text-left after:absolute after:inset-0 after:rounded-lg after:content-['']"
                 >
                   {texto}
