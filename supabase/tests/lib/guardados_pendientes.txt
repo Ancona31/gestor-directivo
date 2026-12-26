@@ -29,8 +29,6 @@ piso traslado
 piso traslado-deshacer
 piso unidades-destino
 piso vigilar
-quirofano mover-deshacer
-quirofano tiempo-y-mover
 material contrato-tras-mover
 material empresa
 material equivalencia
