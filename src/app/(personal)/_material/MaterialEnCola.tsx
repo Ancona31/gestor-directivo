@@ -6,9 +6,10 @@ import { SIN_CONEXION } from "@/componentes/material/fuentes";
 import type { DestinoMaterial } from "@/lib/datos/material/pedido";
 import { TEXTO_NO_CAMBIA, type EstadoPedido, type PedidoMaterial } from "@/lib/material/pedido";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
-import { leerPedido, noRequiereMaterial } from "./acciones";
+import { leerPedido } from "./acciones";
 import { MaterialDeFicha } from "./MaterialDeFicha";
 import { PanelConVale, type ParaQuien } from "./PanelConVale";
+import { useNoRequiere } from "./useNoRequiere";
 import { useReleerPantalla } from "./useReleerPantalla";
 
 /**
@@ -43,6 +44,12 @@ export function MaterialEnCola({
   const [error, setError] = useState<string | null>(null);
   const releerPantalla = useReleerPantalla();
   const alDia = alCambiar ?? releerPantalla;
+  const no = useNoRequiere({
+    estanciaId: "estanciaId" in destino ? destino.estanciaId : null,
+    estado,
+    paciente: quien.paciente,
+    alTerminar: alDia,
+  });
   const falta =
     estado === "falta_pedir" ||
     estado === "sin_contestar" ||
@@ -58,15 +65,6 @@ export function MaterialEnCola({
     if (r.valor.motivoNoCambia) return setError(TEXTO_NO_CAMBIA[r.valor.motivoNoCambia]);
     setPedido(r.valor);
     setPanel(true);
-  }
-  async function noRequiere() {
-    if (!("estanciaId" in destino)) return;
-    setOcupado(true);
-    setError(null);
-    const r = await noRequiereMaterial(destino.estanciaId).catch(siFallaLaAccion(SIN_CONEXION));
-    setOcupado(false);
-    if (!r.ok) return setError(r.error);
-    alDia();
   }
 
   if ((estado === "no_requiere" && !falta) || (falta && !puede)) return null;
@@ -87,8 +85,11 @@ export function MaterialEnCola({
             <Boton
               variante="gris"
               tamano="compacto"
-              disabled={ocupado}
-              onClick={() => void noRequiere()}
+              disabled={ocupado || no.ocupado}
+              onClick={() => {
+                setError(null);
+                no.noRequerir();
+              }}
             >
               No requiere
             </Boton>
@@ -104,9 +105,10 @@ export function MaterialEnCola({
           Ver material
         </button>
       )}
-      {error ? (
+      {no.tarjeta}
+      {(error ?? no.error) ? (
         <span className="mto-error" role="alert">
-          {error}
+          {error ?? no.error}
         </span>
       ) : null}
       {pedido ? (

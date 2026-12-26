@@ -6,9 +6,10 @@ import { SIN_CONEXION } from "@/componentes/material/fuentes";
 import type { DestinoMaterial } from "@/lib/datos/material/pedido";
 import type { PedidoMaterial } from "@/lib/material/pedido";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
-import { leerPedido, noRequiereMaterial } from "./acciones";
+import { leerPedido } from "./acciones";
 import { MaterialDe, type SoloLectura } from "./MaterialDe";
 import type { ParaQuien } from "./PanelConVale";
+import { useNoRequiere } from "./useNoRequiere";
 import { useReleerPantalla } from "./useReleerPantalla";
 
 const claveDe = (d: DestinoMaterial) => ("cirugiaId" in d ? d.cirugiaId : d.estanciaId);
@@ -56,8 +57,16 @@ export function MaterialDeFicha({
   alCambiar?: () => void;
 }) {
   const { pedido, error, releer } = usePedido(destino, marca);
-  const [fallo, setFallo] = useState<string | null>(null);
   const releerPantalla = useReleerPantalla();
+  const no = useNoRequiere({
+    estanciaId: estanciaId ?? null,
+    estado: pedido?.estado ?? null,
+    paciente: quien.paciente,
+    alTerminar: () => {
+      releer();
+      (alCambiar ?? releerPantalla)();
+    },
+  });
   if (!pedido)
     return error ? (
       <div className="mto">
@@ -79,21 +88,12 @@ export function MaterialDeFicha({
         pedido={pedido}
         soloLectura={soloLectura}
         alCambiar={alCambiar}
-        alNoRequerir={
-          estanciaId
-            ? async () => {
-                const r = await noRequiereMaterial(estanciaId).catch(siFallaLaAccion(SIN_CONEXION));
-                setFallo(r.ok ? null : r.error);
-                if (!r.ok) return;
-                releer();
-                (alCambiar ?? releerPantalla)();
-              }
-            : undefined
-        }
+        alNoRequerir={estanciaId ? no.noRequerir : undefined}
       />
-      {fallo ? (
+      {no.tarjeta}
+      {no.error ? (
         <p className="mto-error" role="alert">
-          {fallo}
+          {no.error}
         </p>
       ) : null}
     </>

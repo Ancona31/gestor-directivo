@@ -39,6 +39,7 @@ import {
   TITULO_ACCION_PROTOCOLO,
   textoEsperaCama,
   umbralEsperaCama,
+  firmaDeAntecedentes,
 } from "@/lib/dominio/censo";
 import {
   cambiosDePase,
@@ -104,6 +105,7 @@ export function PaseDeVisita(props: PropsPase) {
       esJefe={props.esJefe}
       rol={props.rol}
       pacientes={censo.pacientes}
+      versionCenso={censo.generadoEn}
       versionDatos={censo.generadoEn}
       cuotaAdjuntos={{
         archivos: censo.config.adjuntos_max_por_estancia,
@@ -809,8 +811,11 @@ function PaseDeEstaVisita({
       </div>
     );
 
-  // Se vuelve a leer el historial cuando cambian los pendientes de ESTE paciente (se cerró uno).
-  const firmaActual = actual ? actual.pendientes.map((x) => x.id).join(",") : "";
+  // Se vuelve a leer el historial cuando cambian los pendientes de ESTE paciente (se cerró uno) o lo
+  // anotado en sus antecedentes.
+  const firmaActual = actual
+    ? `${actual.pendientes.map((x) => x.id).join(",")}|${firmaDeAntecedentes(actual)}`
+    : "";
 
   const listaTarjeta = useMemo(
     () => ({

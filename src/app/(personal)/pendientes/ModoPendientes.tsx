@@ -90,6 +90,7 @@ function ModoDeEstaVisita(props: PropsModo) {
       configLabs={props.censo.configLabs}
       rol="residente"
       pacientes={props.censo.pacientes}
+      versionCenso={props.censo.generadoEn}
       versionDatos={props.estado?.generadoEn ?? props.censo.generadoEn}
       cuotaAdjuntos={{
         archivos: props.censo.config.adjuntos_max_por_estancia,
