@@ -12,8 +12,8 @@ Lo que solo estaba en la conversación. El estado de cada pedido y los números 
 
 | PR | Migración | Falta |
 |---|---|---|
-| 281 Piso, completar con un toque | 1384 | Ángel preguntó por él: va antes que el 82 y el 75. Los cuatro casos ya están corregidos, sin subir; Acceso comprueba (65); ver archivos |
-| 295 Acceso, su lista del 60 | 1385 | Revisa Base; ver archivos; rápidas |
+| 281 Piso, completar con un toque | 1386 | Ángel preguntó por él: va antes que el 82 y el 75. Los cuatro casos ya están corregidos, sin subir; Acceso comprueba (65); ver archivos |
+| 295 Acceso, su lista del 60 | 1385 | Pasa (Base), 0a6651ea; archivos vistos; rápidas, y se une. Antes de encender Acceso, corregir la lista vacía que da un choque falso, en su siguiente PR |
 | 282 Base, pase en teléfono | — | Corregido (df56910b); no unir hasta que Acceso lo compruebe (68); volver a ver archivos |
 | 293 Rendimiento, prueba lenta en GitHub | — | En borrador: tardó más, no menos. Rendimiento busca la causa; no unir |
 | 267 Base, tocar otro módulo responde | — | No pasa (62): no unir aunque esté en verde. Base corrige, Rendimiento comprueba |

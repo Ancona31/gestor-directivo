@@ -143,7 +143,7 @@ La última en `develop` es la 1382. El número se da al abrir el PR; lo que no e
 
 | Del | Al | Sesión | Pedido |
 |---|---|---|---|
-| 1384 | 1384 | Piso | PR 281, completar con la A (19) |
-| 1385 | 1385 | Acceso | Su lista del pedido 60; revisa Base |
+| 1385 | 1385 | Acceso | PR 295, su lista del pedido 60 |
+| 1386 | 1386 | Piso | PR 281, completar con la A (19). Nadie recibe otro número hasta que entre |
 
-El 1316, el 1319, el 1335, el 1359, el 1360, del 1346 al 1350, el 1364, el 1365 del 1368 al 1371, del 1377 al 1380 y el 1383 no se usan. Sin número todavía: Ajustes de Quirófano (22), el pedido de Material (21), el egreso de un programado (74, 73 y 72), la entrega de guardia (75) y la lista del pedido 60 de Acceso y Piso. Del 1386 en adelante está libre: el número se da al ir a unir, en el orden en que cada PR quede listo.
+El 1316, el 1319, el 1335, el 1359, el 1360, del 1346 al 1350, el 1364, el 1365 del 1368 al 1371, del 1377 al 1380 el 1383 y el 1384 no se usan. Sin número todavía: Ajustes de Quirófano (22), el pedido de Material (21), el egreso de un programado (74, 73 y 72), la entrega de guardia (75) y la lista del pedido 60 de Acceso y Piso. Del 1387 en adelante está libre: el número se da al ir a unir, en el orden en que cada PR quede listo.
