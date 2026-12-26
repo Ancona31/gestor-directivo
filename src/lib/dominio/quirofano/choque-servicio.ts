@@ -54,6 +54,38 @@ export interface MarcadosVistos {
 export const vistoMarcados = (ids: readonly string[]): Visto<MarcadosVistos> =>
   congelar({ marcados: [...ids] });
 
+/** Lo que se marcó o desmarcó y otra persona ya regresó (1478). */
+export function textosDeMarcados(
+  c: DatoCambiado,
+  alAbrir: readonly string[],
+  mio: readonly string[],
+  nombreDe: (id: string) => string | undefined,
+) {
+  const ahora = Array.isArray(c.ahora) ? (c.ahora as string[]) : [];
+  const puse = mio.filter((id) => !alAbrir.includes(id) && !ahora.includes(id));
+  const quite = alAbrir.filter((id) => !mio.includes(id) && ahora.includes(id));
+  const lineas = (con: readonly string[], sin: readonly string[]) =>
+    [
+      ...con.map((id) => `Con ${nombreDe(id) ?? "otro servicio"}`),
+      ...sin.map((id) => `Sin ${nombreDe(id) ?? "otro servicio"}`),
+    ].join("\n");
+  return {
+    titulo: "Los servicios del hospital ya cambiaron",
+    ahora: lineas(quite, puse),
+    tuyo: lineas(puse, quite),
+    textoDejar: "Dejar lo de ahora",
+    textoPoner: "Poner lo mío",
+  };
+}
+export const textosDeQuitarServicio = (servicio: string) => ({
+  titulo: "Alguien lo volvió a agregar",
+  ahora: "En tu hospital",
+  tuyo: "Quitar el servicio",
+  textoDejar: "Dejar el servicio",
+  textoPoner: "Quitar el servicio",
+  descripcion: servicio,
+});
+
 // ── Vigencias del protocolo ──
 export type VigenciasVistas = Partial<VigenciasMeses & { espera: number }>;
 

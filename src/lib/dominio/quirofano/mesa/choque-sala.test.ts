@@ -3,12 +3,16 @@ import type { DatoCambiado } from "@/lib/dominio/guardado";
 import { textosDeFestivo, vistoDelFestivo } from "../choque-festivo";
 import {
   casillasAbiertas,
+  casillasConLoMio,
   reabrir,
   serviciosDeSala,
+  serviciosTrasChoque,
   textoMotivo,
   textosDeCierre,
+  textosDeOfrecer,
   textosDeQuitarCierre,
   textosDeServicios,
+  textosDeTurno,
   vistoDelCierre,
 } from "./choque-sala";
 import type { CeldaSala } from "./configuracion";
@@ -39,6 +43,38 @@ describe("días y turnos", () => {
     ]);
     // Si ya estaba en la lista, manda el servicio de la base.
     expect(reabrir([{ ...cerrada, servicio: null }], [cerrada])).toEqual([cerrada]);
+  });
+});
+
+describe("repetir lo que otra persona ya regresó", () => {
+  it("un turno: se dice al revés y se manda solo ese, sobre lo de ahora", () => {
+    expect(textosDeTurno(false, "Sábado matutino", "Sala 1")).toMatchObject({
+      ahora: "Abierto",
+      tuyo: "Cerrarlo",
+      textoDejar: "Dejarlo abierto",
+      descripcion: "Sábado matutino · Sala 1",
+    });
+    expect(textosDeOfrecer(true, "Sala 1")).toMatchObject({ ahora: "No", textoPoner: "Poner Sí" });
+    const c = (dia: number) => ({ dia, turno: "matutino" as const });
+    expect(casillasConLoMio([c(1), c(6)], [c(1)], [c(1), c(6), c(7)])).toEqual([c(1), c(7)]);
+  });
+  it("los servicios de la sala: solo el que quité; con «Todos», mi lista completa", () => {
+    const lista = (...servicios: string[]) => ({ todos: false, servicios });
+    const todos = { todos: true, servicios: [] };
+    // La primera vez, lo visto es lo de abrir.
+    expect(serviciosTrasChoque(lista("cg", "uro"), lista("uro"), lista("cg", "uro"))).toEqual({
+      visto: lista("cg", "uro"),
+      mio: lista("uro"),
+    });
+    expect(
+      serviciosTrasChoque(lista("cg", "uro"), lista("uro"), {
+        servicios: lista("cg", "uro", "gyo"),
+      }),
+    ).toEqual({ visto: lista("cg", "uro", "gyo"), mio: lista("uro", "gyo") });
+    expect(serviciosTrasChoque(lista("cg", "uro"), lista("uro"), { servicios: todos })).toEqual({
+      visto: todos,
+      mio: lista("uro"),
+    });
   });
 });
 
@@ -79,6 +115,12 @@ describe("cierres por fecha", () => {
     expect(textosDeCierre(ahora, "Falla del aire", "Sala 1")).toMatchObject({
       ahora: "Fumigación",
       tuyo: "Falla del aire",
+    });
+    expect(textosDeCierre(cambio("cierre", null), "", "Sala 1")).toMatchObject({
+      titulo: "Alguien ya quitó el cierre",
+      ahora: "Ya no está cerrada",
+      tuyo: "Cerrada, sin motivo",
+      textoDejar: "Dejarla abierta",
     });
     expect(textosDeQuitarCierre(ahora, "Junta", "Sala 1").alAbrir).toBe("Al abrir decía Junta");
   });

@@ -1,5 +1,6 @@
 -- 1362 · Código, donadores, anestesiólogo y procedencia sin pisarse, con dos hospitales (lib/quirofano_dos_personas.sql).
--- En cada uno: el mismo dato choca y dice qué hay y quién; «poner lo mío» entra; repetir la clave no guarda otra vez;
+-- En cada uno: el mismo dato choca y dice qué hay y quién; «poner lo mío» entra; repetir la clave no guarda otra vez
+-- y, si otra persona ya lo cambió, choca (1478);
 -- apagado o sin lo visto, como antes; la vecina no lo encuentra y el aviso no le dice nada.
 begin;
 \ir lib/quirofano_dos_personas.sql
@@ -39,10 +40,11 @@ begin
   -- «Poner el mío», con lo que se enseñó.
   execute format(q, '47.09', 'Abierta con lavado', '{"operacion": {"codigo": "47.01", "texto": "Por laparoscopia"}}', null);
   assert pg_temp.op('cx1') = '47.09|Abierta con lavado|S72.0', pg_temp.op('cx1');
-  -- La clave de Ana, repetida: contesta lo mismo y no pisa a Beto.
+  -- La clave de Ana, repetida: se le dice lo de Beto y no lo pisa.
   perform pg_temp.soy('ana');
-  execute format(q, '47.01', 'Por laparoscopia', '{"operacion": null}', pg_temp.k('c1')) into r;
-  assert (r ->> 'cambio')::boolean and pg_temp.op('cx1') = '47.09|Abierta con lavado|S72.0', pg_temp.op('cx1');
+  assert pg_temp.choque(format(q, '47.01', 'Por laparoscopia', '{"operacion": null}', pg_temp.k('c1')))
+         = 'operacion|{"texto": "Abierta con lavado", "codigo": "47.09"}|Beto';
+  assert pg_temp.op('cx1') = '47.09|Abierta con lavado|S72.0', pg_temp.op('cx1');
   -- La vecina.
   perform pg_temp.soy('carla');
   assert pg_temp.no_la_ve(format(q, '47.01', 'De Carla', '{"operacion": null}', null));
@@ -163,8 +165,7 @@ begin
   execute format(turno, '', jsonb_build_object('filas', jsonb_build_object(pg_temp.t('p3')::text, 'Dra. Tres', pg_temp.t('p4')::text, 'Dra. Tres')), null);
   assert pg_temp.hoja() = '-,-', pg_temp.hoja();
   -- La clave de la primera, repetida; y sin lo visto, como antes.
-  execute format(turno, 'Dra. Uno', vacias, pg_temp.k('a1'));
-  assert pg_temp.hoja() = '-,-', pg_temp.hoja();
+  assert pg_temp.choque(format(turno, 'Dra. Uno', vacias, pg_temp.k('a1'))) = 'nombre|-|Ana' and pg_temp.hoja() = '-,-', pg_temp.hoja();
   execute format(turno, 'Dra. Uno', null, null);
   execute format(turno, 'Dr. Dos', null, null);
   assert pg_temp.hoja() = 'Dr. Dos,Dr. Dos', pg_temp.hoja();
@@ -198,8 +199,8 @@ begin
   assert pg_temp.choque(format(q, 'Cama 218', '{"procedencia": null}', null)) = 'guardó' and pg_temp.procedencia() = 'Cama 218';
   execute format(q, 'Externo', '{"procedencia": "Cama 218"}', null);
   perform pg_temp.soy('ana');
-  execute format(q, 'cama 218', '{"procedencia": null}', pg_temp.k('pr1'));
-  assert pg_temp.procedencia() = 'Externo', 'repetida: no pisa';
+  assert pg_temp.choque(format(q, 'cama 218', '{"procedencia": null}', pg_temp.k('pr1'))) = 'procedencia|Externo|Beto'
+     and pg_temp.procedencia() = 'Externo', 'repetida: se le dice y no pisa';
   execute format(q, 'cama 218', null, null);
   assert pg_temp.procedencia() = 'Cama 218', 'sin lo visto, como antes';
   perform pg_temp.soy('carla');
@@ -261,7 +262,7 @@ do $$
 declare
   nada constant jsonb := jsonb_build_object('filas', jsonb_build_object(pg_temp.t('p3')::text, null, pg_temp.t('p4')::text, null));
 begin
-  -- Apagado: queda lo suyo, aunque lo visto sea viejo. La clave repetida no lo vuelve a guardar.
+  -- Apagado: queda lo suyo, aunque lo visto sea viejo. La clave repetida no lo vuelve a guardar ni dice «listo» (1478).
   perform pg_temp.soy('dora');
   execute pg_temp.q('procedencia', 'Cama 1', '{"procedencia": null}', pg_temp.k('dora-1'));
   execute pg_temp.q('donadores', '0', '{"donadores": 9}');
@@ -270,7 +271,7 @@ begin
   assert pg_temp.procedencia() = 'Cama 1' and pg_temp.donadores('cx4') = 0 and pg_temp.hoja() = 'Dra. Mod,Dra. Mod'
      and pg_temp.op('ajena') = '47.01|De Ana|S72.0', 'apagado, como antes';
   execute pg_temp.q('procedencia', 'Cama 2', null);
-  execute pg_temp.q('procedencia', 'Cama 1', '{"procedencia": null}', pg_temp.k('dora-1'));
+  assert pg_temp.choque(pg_temp.q('procedencia', 'Cama 1', '{"procedencia": null}', pg_temp.k('dora-1'))) = 'procedencia|Cama 2|Dora';
   assert pg_temp.procedencia() = 'Cama 2', 'repetida';
   -- Donadores, apagado: repetir contesta lo mismo; si otra persona los cambió, se rechaza como siempre.
   execute pg_temp.q('donadores', '1', '{"donadores": 0}', pg_temp.k('apagado-d'));
@@ -312,11 +313,11 @@ begin
   execute pg_temp.q('procedencia', 'Cama 3', '{"procedencia": "Cama 9"}');
   execute pg_temp.q('donadores', '2', '{"donadores": 1}');
   execute pg_temp.q('anestesiologo', 'Dra. Tres', '{"nombre": "Dr. Dos"}');
-  -- Las claves de Dora, repetidas: contestan lo mismo y no pisan a Ana.
+  -- Las claves de Dora, repetidas: se le dice lo que cambió Ana y no lo pisan; el código, que sigue, contesta lo mismo.
   perform pg_temp.soy('dora');
-  execute pg_temp.q('procedencia', 'Cama 9', '{"procedencia": "Cama 1"}', pg_temp.k('dora-2'));
+  assert pg_temp.choque(pg_temp.q('procedencia', 'Cama 9', '{"procedencia": "Cama 1"}', pg_temp.k('dora-2'))) = 'procedencia|Cama 3|Ana';
   assert pg_temp.choque(pg_temp.q('donadores', '1', '{"donadores": 2}', pg_temp.k('dora-3'))) = 'donadores|2|Ana';
-  execute pg_temp.q('anestesiologo', 'Dr. Dos', '{"nombre": "Dra. Uno"}', pg_temp.k('dora-4'));
+  assert pg_temp.choque(pg_temp.q('anestesiologo', 'Dr. Dos', '{"nombre": "Dra. Uno"}', pg_temp.k('dora-4'))) = 'nombre|Dra. Tres|Ana';
   execute pg_temp.q('cx7', 'De Dora', '{"operacion": null}', pg_temp.k('dora-5'));
   assert pg_temp.procedencia() = 'Cama 3' and pg_temp.donadores('cx4') = 2 and pg_temp.hoja() = 'Dra. Tres,Dra. Tres'
      and pg_temp.op('cx7') = '47.09|De Dora|S72.0', 'repetidas';

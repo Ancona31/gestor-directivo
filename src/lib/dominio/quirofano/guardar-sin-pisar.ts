@@ -15,6 +15,8 @@ import {
 export type Resultado = {
   ok: boolean;
   choque?: Choque | null;
+  /** «conflicto»: rechazado por versión, con el interruptor apagado. */
+  codigo?: string | null;
   /** Lo que solo sirve para enseñar el choque: los nombres del catálogo, por código. */
   nombres?: Record<string, string>;
 } | null;
@@ -53,16 +55,19 @@ export async function guardarSinPisar<T extends object, R extends Resultado, X>(
   let paso: Paso<T, R, X> = primero;
   let visto = alAbrir;
   for (;;) {
-    // Con otro visto es otro guardado: con la clave de antes, la base contestaría «listo» sin guardar.
+    // Con otro visto es otro guardado: con la clave de antes, la base volvería a comparar con lo que dejó aquel.
     clave.current = claveDe(clave.current, [paso.envio, visto], () => crypto.randomUUID());
     const r = await paso.lanzar(visto, clave.current.clave);
-    if (r?.ok) clave.current = null;
+    // Rechazado y dicho: si lo vuelve a guardar es a sabiendas, y con la misma clave se rechazaría siempre.
+    if (r?.ok || (r && !r.choque && r.codigo === "conflicto")) clave.current = null;
     const c = r && !r.ok ? r.choque : null;
     if (!c || c.tipo === "egresado") return r as ConDejo<R>;
     // Un dato a la vez; si hay otro, la base lo dice al volver a guardar.
     const choque: Choque = { ...c, datos: c.datos.slice(0, 1) };
     const [dato] = choque.datos;
     const eligio = await preguntar(choque, paso.textos(dato, visto, r?.nombres));
+    // Ya se contestó: lo que sigue es otro guardado, aunque lo de ahora sea justo lo que se veía al abrir.
+    if (eligio !== "cerrar") clave.current = null;
     if (eligio === "poner") {
       visto = vistoTrasChoque(visto, choque);
       continue;
