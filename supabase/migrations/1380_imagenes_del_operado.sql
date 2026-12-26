@@ -14,6 +14,7 @@
 --    vista (las de «Agregar estudio»): una foto de control sin vista ya no deja abierto su pendiente.
 --  · app.protocolo_pendiente (0421): la radiografía de la lesión de un operado no es protocolo; ya no
 --    pide «¿por qué se va sin operarse?» a quien llegó operado.
+--  · app.fn_deshacer_respuesta_de_imagen(…): «Deshacer» regresa justo a lo que había (revisión de Rendimiento, 26-dic).
 --  · app.pendiente_historial_json: «momento» en los estudios de imagen, para distinguir el resultado de
 --    la cirugía de un control pedido después.
 
@@ -133,7 +134,12 @@ begin
       raise exception 'El motivo cabe en 80 letras' using errcode = '22023', hint = 'motivo';
     end if;
   end if;
-  -- Ya cerrado (otra persona, o el doble toque): se contesta cómo quedó; las fotos ya se ligaron.
+  -- Con fotos manda la fila vigente: mientras se subían, otra persona pudo contestar o cambiar la respuesta.
+  if p_decision = 'fotos' then
+    p := app.estudio_vigente(p);
+  end if;
+  -- Ya cerrado (otra persona, o el doble toque): se contesta cómo quedó; las fotos ya se ligaron. «cancelado» es
+  -- que alguien marcó «No aplica»: la pantalla lo dice y ofrece dejar la foto.
   if p.estado <> 'abierto' then
     return jsonb_build_object('pendiente_id', p.id, 'estado', p.estado, 'repetido', true);
   end if;
@@ -241,6 +247,15 @@ begin
     v_datos := jsonb_build_object('resultado', true);
   end if;
 
+  if p.id is null and c.id is null then
+    -- Quien sube la foto no veía ninguno, pero mientras tanto otra persona marcó «No aplica»: su foto va ahí y la
+    -- pantalla se lo dice. Con el anterior ya resuelto se prepara uno nuevo, como siempre (1129).
+    select * into p from public.pendientes x
+     where x.estancia_id = e.id and x.tipo = p_tipo and x.estado <> 'abierto'
+       and (p_tipo = 'rx_lesion' or app.momento_de_estudio(x) = 'resultado')
+       and (app.estudio_vigente(x)).cierre_decision = 'no_aplica'
+     order by x.creado_en desc limit 1;
+  end if;
   -- Se cambió la respuesta después («No aplica», «Sí aplica»): manda la última.
   if p.id is not null then
     p := app.estudio_vigente(p);
@@ -367,6 +382,7 @@ declare
   v public.pendientes;
   v_id uuid;
   v_nota text;
+  v_antes text;
 begin
   if p_tipo is null or p_tipo not in ('rx_lesion', 'rx_control') or p_aplica is null then
     raise exception 'Solo la radiografía de la lesión o la de control' using errcode = '22023';
@@ -377,7 +393,7 @@ begin
     if exists (select from public.pendientes x
                 where x.servicio_id = v_servicio and x.estancia_id = e.id and x.tipo = p_tipo
                   and (p_tipo = 'rx_lesion' or app.momento_de_estudio(x) = 'resultado')
-                  and x.cierre_decision is distinct from 'anulado') then
+                  and (app.estudio_vigente(x)).cierre_decision is distinct from 'anulado') then
       raise exception 'Alguien más cambió esta respuesta. Revisa cómo quedó' using errcode = 'P0001', hint = 'ya_cambio';
     end if;
     v_id := (app.fn_preparar_estudio_de_imagen(p_tipo, e.id) ->> 'pendiente_id')::uuid;
@@ -403,11 +419,14 @@ begin
     raise exception 'Alguien más cambió esta respuesta. Revisa cómo quedó' using errcode = 'P0001', hint = 'ya_cambio';
   end if;
 
+  -- Lo que había, para «Deshacer»: nada, el pendiente abierto o la respuesta anterior.
+  v_antes := case when p_pendiente is null then 'nada' when v.estado = 'abierto' then 'abierto' else v.id::text end;
   if v.estado <> 'abierto' then
     insert into public.pendientes (unidad_id, servicio_id, estancia_id, tipo, descripcion, origen, anterior_id,
                                    datos, creado_por)
     values (v.unidad_id, v.servicio_id, v.estancia_id, v.tipo, v.descripcion, 'cadena', v.id,
-            (v.datos - 'sin_estudio' - 'en_espera') || jsonb_build_object('deshace', v.id), app.personal_actual())
+            (v.datos - 'sin_estudio' - 'en_espera' - 'respuesta' - 'deshizo')
+              || jsonb_build_object('deshace', v.id, 'respuesta', jsonb_build_object('antes', v_antes)), app.personal_actual())
     on conflict do nothing
     returning * into p;
     if p.id is null then
@@ -420,7 +439,8 @@ begin
   if not p_aplica then
     update public.pendientes
        set estado = 'cancelado', cerrado_en = now(), cerrado_por = app.personal_actual(),
-           cierre_decision = 'no_aplica', cierre_nota = v_nota
+           cierre_decision = 'no_aplica', cierre_nota = v_nota,
+           datos = datos || jsonb_build_object('respuesta', jsonb_build_object('antes', v_antes))
      where id = v.id returning * into v;
   elsif v_nota is not null then
     update public.pendientes
@@ -435,3 +455,138 @@ comment on function app.fn_responder_estudio_de_imagen(uuid, public.tipo_pendien
   'Sí aplica / No aplica de la imagen de la lesión o de control, con cambio de respuesta sin borrar fotos (1380).';
 revoke all on function app.fn_responder_estudio_de_imagen(uuid, public.tipo_pendiente, boolean, uuid, public.estado_pendiente) from public, anon;
 grant execute on function app.fn_responder_estudio_de_imagen(uuid, public.tipo_pendiente, boolean, uuid, public.estado_pendiente) to authenticated;
+
+-- «Deshacer» de la respuesta: regresa justo a lo que había. `p_pendiente` es la fila que dejó la respuesta. Si no
+-- había nada, el renglón queda sin contestar y no nace ningún pendiente; si estaba abierto, vuelve abierto con sus
+-- datos; si ya estaba contestado («Hecho · sin foto», con foto, «No aplica»), queda igual que entonces.
+create or replace function app.fn_deshacer_respuesta_de_imagen(p_pendiente uuid) returns jsonb
+language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
+declare
+  v_servicio uuid := app.exigir_captura();
+  v_estancia uuid;
+  e public.estancias;
+  p public.pendientes;
+  v public.pendientes;
+  a public.pendientes;
+  t public.pendiente_asignaciones;
+  v_antes text;
+begin
+  select x.estancia_id into v_estancia from public.pendientes x
+   where x.id = p_pendiente and x.servicio_id = v_servicio and x.tipo in ('rx_lesion', 'rx_control');
+  if v_estancia is null then
+    raise exception 'Pendiente no encontrado' using errcode = 'P0002';
+  end if;
+  e := app.censo_tomar_estancia(v_estancia);
+  select * into p from public.pendientes where id = p_pendiente for update;
+  v := app.estudio_vigente(p);
+  -- Doble toque: ya se deshizo.
+  if v.datos ->> 'deshizo' = p.id::text then
+    return jsonb_build_object('pendiente_id', v.id, 'estado', v.estado, 'repetido', true);
+  end if;
+  v_antes := p.datos #>> '{respuesta,antes}';
+  if v.id <> p.id or v_antes is null then
+    raise exception 'Alguien más cambió esta respuesta. Revisa cómo quedó' using errcode = 'P0001', hint = 'ya_cambio';
+  end if;
+  if v_antes not in ('nada', 'abierto') then
+    select * into a from public.pendientes x where x.id = v_antes::uuid and x.servicio_id = v_servicio;
+  end if;
+
+  if p.estado = 'abierto' then
+    -- «Sí aplica» lo había dejado abierto: se cierra como estaba.
+    update public.pendientes
+       set estado = a.estado, cerrado_en = a.cerrado_en, cerrado_por = a.cerrado_por,
+           cierre_decision = a.cierre_decision, cierre_nota = a.cierre_nota,
+           datos = (a.datos - 'respuesta') || jsonb_build_object('deshace', a.id, 'deshizo', p.id)
+     where id = p.id returning * into v;
+  else
+    insert into public.pendientes (unidad_id, servicio_id, estancia_id, tipo, descripcion, origen, anterior_id,
+                                   datos, creado_por, estado, cerrado_en, cerrado_por, cierre_decision, cierre_nota)
+    values (p.unidad_id, p.servicio_id, p.estancia_id, p.tipo, p.descripcion, 'cadena', p.id,
+            (coalesce(a.datos, p.datos) - 'respuesta') || jsonb_build_object('deshace', p.id, 'deshizo', p.id),
+            app.personal_actual(),
+            case v_antes when 'nada' then 'cancelado' when 'abierto' then 'abierto' else a.estado end,
+            case v_antes when 'nada' then now() when 'abierto' then null else a.cerrado_en end,
+            case v_antes when 'nada' then app.personal_actual() when 'abierto' then null else a.cerrado_por end,
+            case v_antes when 'nada' then 'anulado' when 'abierto' then null else a.cierre_decision end,
+            case v_antes when 'nada' then 'Se deshizo la respuesta' when 'abierto' then null else a.cierre_nota end)
+    on conflict do nothing
+    returning * into v;
+    if v.id is null then
+      raise exception 'Ya hay otro estudio igual pendiente. Contéstalo ahí' using errcode = 'P0001', hint = 'ya_cambio';
+    end if;
+    -- Abierto otra vez, sigue asignado a quien lo tenía (el prioritario del jefe ya lo pasa su disparador, 0380).
+    if v.estado = 'abierto' then
+      for t in
+        update public.pendiente_asignaciones x set retirada_en = now(), retirada_por = x.asignada_por
+         where x.servicio_id = v_servicio and x.pendiente_id = p.id and x.retirada_en is null
+        returning x.*
+      loop
+        insert into public.pendiente_asignaciones
+          (unidad_id, servicio_id, pendiente_id, estancia_id, asignada_a, asignada_por, origen, asignada_en, vista_en)
+        values (t.unidad_id, t.servicio_id, v.id, t.estancia_id, t.asignada_a, t.asignada_por, t.origen, t.asignada_en, t.vista_en);
+      end loop;
+    end if;
+  end if;
+  perform app.recalcular_estado(e.id);
+  return jsonb_build_object('pendiente_id', v.id, 'estado', v.estado, 'repetido', false);
+end $$;
+comment on function app.fn_deshacer_respuesta_de_imagen(uuid) is
+  'Deshace Sí aplica / No aplica de una imagen del operado: vuelve justo a lo que había (1380).';
+revoke all on function app.fn_deshacer_respuesta_de_imagen(uuid) from public, anon;
+grant execute on function app.fn_deshacer_respuesta_de_imagen(uuid) to authenticated;
+
+-- Igual que la vigente, salvo lo dicho en «anulados».
+CREATE OR REPLACE FUNCTION app.historial_pendientes(p_estancia uuid)
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+AS $function$
+  with est as (
+    select e.*, app.vigencia_labs(e) as vig from public.estancias e where e.id = p_estancia
+  ), corte as (
+    -- Nacimiento del último "Pedir laboratorios" que renació por vencimiento.
+    select max(x.creado_en) as en from public.pendientes x
+     where x.estancia_id = p_estancia and x.tipo = 'labs_prequirurgicos' and x.datos ? 'vencimiento'
+  ), vivos as (
+    select p.* from public.pendientes p
+     where p.estancia_id = p_estancia
+       and not exists (select from public.pendientes s
+                        where s.anterior_id = p.id and s.tipo = p.tipo and s.estancia_id = p.estancia_id)
+  ), clasificados as (
+    select v.*,
+           v.tipo in ('labs_prequirurgicos', 'labs_tomados', 'ecg', 'rx_lesion', 'rx_torax', 'vpo', 'vpa', 'tomar_tsh')
+           and not (v.tipo in ('labs_prequirurgicos', 'labs_tomados') and v.estado <> 'abierto'
+                    and v.creado_en < coalesce((select en from corte), '-infinity')) as de_protocolo
+      from vivos v
+  ), protocolo as (
+    select c.* from clasificados c
+     where c.de_protocolo
+       and not (c.estado = 'cancelado' and c.cierre_nota is not distinct from 'Sin protocolo prequirúrgico')
+       and c.cierre_decision is distinct from 'anulado'
+  )
+  select jsonb_build_object(
+    'protocolo', (select coalesce(jsonb_agg(
+                    app.pendiente_historial_json((select p from public.pendientes p where p.id = x.id))
+                    || case when x.tipo in ('labs_prequirurgicos', 'labs_tomados') and x.estado = 'resuelto'
+                                 and ((select vig ->> 'aplica' from est))::boolean
+                                 and jsonb_array_length((select vig -> 'vencidos' from est)) > 0
+                            then jsonb_build_object('vencido', true) else '{}'::jsonb end
+                    order by array_position(array['labs_prequirurgicos', 'labs_tomados', 'tomar_tsh', 'ecg',
+                                                  'rx_lesion', 'rx_torax', 'vpo', 'vpa']::public.tipo_pendiente[], x.tipo),
+                             x.creado_en, x.id), '[]'::jsonb)
+                    from protocolo x),
+    'otros', (select coalesce(jsonb_agg(app.pendiente_historial_json((select p from public.pendientes p where p.id = x.id))
+                                        order by x.cerrado_en desc, x.id), '[]'::jsonb)
+                from clasificados x
+               where x.estado <> 'abierto' and x.cierre_decision is distinct from 'anulado'
+                 and not x.de_protocolo),
+    -- Solo el jefe: lo anulado, apagado, con motivo y quién (si se anuló y se volvió a pedir, lo nota aquí).
+    'ultimo_pase', app.ultimo_pase_de(p_estancia, now()),
+    'anulados', case when app.es_jefe() then (
+      select coalesce(jsonb_agg(app.pendiente_historial_json((select p from public.pendientes p where p.id = x.id))
+                                order by x.cerrado_en desc, x.id), '[]'::jsonb)
+        from vivos x where x.cierre_decision = 'anulado'
+         -- La respuesta deshecha de una imagen que nadie había pedido no es un pendiente anulado (1380).
+         and not (x.tipo in ('rx_lesion', 'rx_control') and x.datos ? 'deshizo')) else '[]'::jsonb end)
+$function$;

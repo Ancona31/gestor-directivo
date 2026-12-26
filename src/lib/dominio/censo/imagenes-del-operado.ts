@@ -100,16 +100,19 @@ export function imagenesDelOperado<A extends Abierto>(o: {
   return { lesion, control, ids };
 }
 
-type Contestada = { abierto: unknown; fotos: readonly unknown[] };
+type Contestada = { abierto: unknown; hecho: unknown; fotos: readonly unknown[] };
 
-/** ¿A la imagen le falta su foto o su «No aplica»? Lo contestado sin foto («Ya está») ya no falta. */
-export const faltaImagen = (i: Contestada) => Boolean(i.abierto) && i.fotos.length === 0;
+/**
+ * ¿A la imagen le falta su foto o su «No aplica»? También si nadie la ha contestado y aún no tiene
+ * pendiente. Lo contestado sin foto («Ya está») ya no falta.
+ */
+export const faltaImagen = (i: Contestada) => i.hecho === null && i.fotos.length === 0;
 
-/** El encabezado plegado: «Falta la foto de control», «Faltan 2 fotos» o «Completo». */
+/** El encabezado plegado: «Faltan las fotos de la lesión y de control», la que falte o «Completo». */
 export function resumenImagenes(i: { lesion: Contestada; control: Contestada }): string {
   const lesion = faltaImagen(i.lesion);
   const control = faltaImagen(i.control);
-  if (lesion && control) return "Faltan 2 fotos";
+  if (lesion && control) return "Faltan las fotos de la lesión y de control";
   if (lesion) return "Falta la foto de la lesión";
   if (control) return "Falta la foto de control";
   return "Completo";

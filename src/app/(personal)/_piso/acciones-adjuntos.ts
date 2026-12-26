@@ -19,9 +19,11 @@ import {
 } from "@/lib/datos/censo/exigir-captura";
 import {
   cerrarEstudioDeImagen,
+  deshacerRespuestaDeImagen,
   fotosGuardadas,
   prepararEstudioDeImagen,
   responderEstudioDeImagen,
+  type RespuestaDeImagen,
 } from "@/lib/datos/censo/estudios-de-imagen";
 import type { HistoricoCrudo } from "@/lib/dominio/historico-labs";
 import type {
@@ -286,11 +288,14 @@ export async function confirmarAdjuntoAccion(
 export async function cerrarEstudioConFotosAccion(
   pendienteId: string,
   refrescar = true,
-): Promise<Resultado<{ estado: string; nota: string | null }>> {
+): Promise<
+  // «cancelado»: mientras se subían, otra persona marcó «No aplica» en ese pendiente (1380).
+  Resultado<{ pendienteId: string; estado: string; nota: string | null }>
+> {
   return conSesion(
     async (c) => {
       const r = await cerrarEstudioDeImagen(c, pendienteId, "fotos");
-      return { estado: r.estado, nota: r.nota };
+      return { pendienteId: r.pendienteId, estado: r.estado, nota: r.nota };
     },
     refrescar !== false,
     "confirmacion",
@@ -314,8 +319,15 @@ export async function prepararEstudioAccion(
 /** «Sí aplica» o «No aplica» de «Lesión, antes» o «Control, después» (1380). */
 export async function responderEstudioAccion(
   d: Parameters<typeof responderEstudioDeImagen>[1],
-): Promise<Resultado<{ pendienteId: string; estado: "abierto" | "resuelto" | "cancelado" }>> {
+): Promise<Resultado<RespuestaDeImagen>> {
   return conSesion((c) => responderEstudioDeImagen(c, d), true);
+}
+
+/** «Deshacer» de esa respuesta: vuelve justo a lo que había (1380). */
+export async function deshacerRespuestaDeImagenAccion(
+  pendienteId: string,
+): Promise<Resultado<RespuestaDeImagen>> {
+  return conSesion((c) => deshacerRespuestaDeImagen(c, pendienteId), true);
 }
 
 /** Cuántas fotos tiene ya el pendiente: «¿Quedó hecho?» no vuelve a pedir la guardada. */

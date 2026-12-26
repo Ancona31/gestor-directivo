@@ -1474,7 +1474,10 @@ export function ProveedorPiso({
       <HojaEstudioDeImagen
         destino={estudio}
         paciente={estudio?.paciente ?? ""}
-        alCerrar={() => setEstudio(null)}
+        alCerrar={(conFotos) => {
+          setEstudio(null);
+          if (conFotos) setVersionFotos((v) => v + 1);
+        }}
         alGuardar={(resumen) => {
           setEstudio(null);
           mostrar({

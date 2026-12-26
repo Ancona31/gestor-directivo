@@ -1,5 +1,5 @@
 import { devices, expect, test, type Browser, type Page } from "@playwright/test";
-import { simularImpresora } from "./apoyo/impresion";
+import { impresiones, simularImpresora } from "./apoyo/impresion";
 import { elegirCamara, fotoDeHoja, usarRecorte } from "./apoyo/recorte";
 import {
   crearEnlacePersona,
@@ -203,5 +203,139 @@ test("«Imprimir todas» con el médico de base: cada solicitud pasa a «recabar
     timeout: 60_000,
   });
   expect(porPedir()).toBe(0);
+  await page.context().close();
+});
+
+/** Pone una foto de prueba en «AP» de la hoja abierta. */
+async function ponerFoto(page: Page) {
+  const hoja = page.getByRole("dialog", { name: "Fotos del control" });
+  const elegir = page.waitForEvent("filechooser");
+  await hoja.locator("#tarjeta-ap").click();
+  await (
+    await elegir
+  ).setFiles({ name: "rx.jpg", mimeType: "image/jpeg", buffer: await fotoDeHoja(page) });
+  await expect(hoja.locator("#tarjeta-ap")).toHaveAccessibleName(/Repetir foto/, {
+    timeout: 20_000,
+  });
+  return hoja;
+}
+
+test("dos personas: mientras una sube la foto de control otra marca «No aplica»; se lo dice y en un toque la deja", async ({
+  browser,
+}) => {
+  const nombre = "Paciente Prueba Dos Personas";
+  const j = await sembrarJefatura();
+  const { d, estanciaId } = await ingresar(j, nombre, "IO-4");
+  operar(estanciaId);
+  // Entra el médico de base; el aparato del residente es la otra persona.
+  const page = await entrar(browser, j, j.medicos[0]);
+  const f = await ficha(page, estanciaId, nombre);
+  const bloque = f.getByRole("region", { name: "Resultado de la cirugía" });
+  await bloque.getByRole("button", { name: "Tomar foto: Control, después" }).click();
+  const hoja = await ponerFoto(page);
+
+  // La otra persona, desde su aparato.
+  const visto = psql(`select id from public.pendientes where estancia_id = '${estanciaId}'
+                         and tipo = 'rx_control' and estado = 'abierto'`);
+  const { error } = await d.schema("app").rpc("fn_responder_estudio_de_imagen", {
+    p_estancia: estanciaId,
+    p_tipo: "rx_control",
+    p_aplica: false,
+    ...(visto ? { p_pendiente: visto, p_estado: "abierto" } : {}),
+  } as never);
+  if (error) throw new Error(error.message);
+
+  await hoja.locator("[data-guardar-estudio]").click();
+  await expect(hoja.getByRole("alert")).toContainText("Alguien marcó «No aplica» en el control", {
+    timeout: 20_000,
+  });
+  await expect(hoja.getByRole("alert")).toContainText("Estudios y documentos");
+  await expect(page.getByText("Foto de control guardada")).toHaveCount(0);
+  expect(estado(estanciaId, "rx_control")).toBe("cancelado");
+
+  await hoja.locator("[data-usar-foto]").click();
+  await expect(hoja).toBeHidden({ timeout: 20_000 });
+  await expect.poll(() => estado(estanciaId, "rx_control")).toBe("resuelto");
+  await expect(bloque.getByRole("button", { name: "Ver foto: Control, después" })).toBeVisible({
+    timeout: 15_000,
+  });
+  await page.context().close();
+});
+
+test("«Deshacer» regresa justo a lo que había y la sección plegada nombra las dos imágenes que faltan", async ({
+  browser,
+}) => {
+  const nombre = "Paciente Prueba Deshacer";
+  const j = await sembrarJefatura();
+  const { d, estanciaId } = await ingresar(j, nombre, "IO-5");
+  operar(estanciaId);
+  const abiertos = () =>
+    psql(`select count(*) from public.pendientes where estancia_id = '${estanciaId}'
+            and tipo = 'rx_lesion' and estado = 'abierto'`);
+  // Sin ningún pendiente de la lesión: solo el control nace con la cirugía.
+  psql(`update public.pendientes set estado = 'cancelado', cerrado_en = now(), cierre_decision = 'anulado',
+               cierre_nota = 'Repetido' where estancia_id = '${estanciaId}' and tipo = 'rx_lesion'`);
+  // Entra el médico de base; el aparato del residente es la otra persona.
+  const page = await entrar(browser, j, j.medicos[0]);
+  let f = await ficha(page, estanciaId, nombre);
+  let bloque = f.getByRole("region", { name: "Resultado de la cirugía" });
+  const plegar = bloque.getByRole("button", { name: /^Resultado de la cirugía/ });
+  await plegar.click();
+  await expect(plegar).toContainText("Faltan las fotos de la lesión y de control");
+  await plegar.click();
+
+  const deshacer = page.getByRole("button", { name: "Deshacer", exact: true });
+  await bloque.getByRole("button", { name: "No aplica: Lesión, antes" }).click();
+  await deshacer.click();
+  await expect(page.getByText("Se deshizo")).toBeVisible();
+  await expect(bloque.getByRole("button", { name: "Tomar foto: Lesión, antes" })).toBeVisible();
+  expect(abiertos()).toBe("0");
+
+  // «Hecho · sin foto» → «No aplica» → «Deshacer»: hecho sin foto, no «Falta la foto».
+  const { data, error } = await d.schema("app").rpc("fn_preparar_estudio_de_imagen", {
+    p_tipo: "rx_lesion",
+    p_estancia: estanciaId,
+  } as never);
+  if (error) throw new Error(error.message);
+  const hecho = await d.schema("app").rpc("fn_resolver_pendiente", {
+    p_pendiente: (data as unknown as { pendiente_id: string }).pendiente_id,
+  } as never);
+  if (hecho.error) throw new Error(hecho.error.message);
+  f = await ficha(page, estanciaId, nombre);
+  bloque = f.getByRole("region", { name: "Resultado de la cirugía" });
+  await expect(bloque).toContainText("Hecho · sin foto");
+  await bloque.getByRole("button", { name: "No aplica: Lesión, antes" }).click();
+  await expect(bloque.getByRole("button", { name: "Cambiar: Lesión, antes" })).toBeVisible();
+  await deshacer.click();
+  await expect(bloque).toContainText("Hecho · sin foto", { timeout: 15_000 });
+  expect(abiertos()).toBe("0");
+  expect(estado(estanciaId, "rx_lesion").split(",").at(-1)).toBe("resuelto");
+  await page.context().close();
+});
+
+test("«Imprimir todas» con más de 40 solicitudes: salen por tandas con un solo toque", async ({
+  browser,
+}) => {
+  const j = await sembrarJefatura();
+  const { estanciaId } = await ingresar(j, "Paciente Prueba Tandas", "IO-6");
+  psql(`update public.pendientes set estado = 'cancelado', cerrado_en = now(), cierre_decision = 'no_aplica'
+         where estancia_id = '${estanciaId}' and estado = 'abierto'`);
+  psql(`insert into public.pendientes (unidad_id, servicio_id, estancia_id, tipo, descripcion, origen)
+        select e.unidad_id, e.servicio_id, e.id, 'lab_especial', 'Laboratorio de prueba ' || n, 'manual'
+          from public.estancias e, generate_series(1, 43) n where e.id = '${estanciaId}'`);
+  const page = await entrar(browser, j, j.residente);
+  await page.addInitScript(simularImpresora);
+  await page.goto("/pendientes");
+  await page.locator('[data-documento="solicitudes"]').click();
+  const hoja = page.getByRole("dialog", { name: "Imprimir solicitudes" });
+  await expect(hoja.locator("[data-imprimir-todas-boton]")).toContainText("Imprimir todas (43)");
+  await hoja.locator("[data-imprimir-todas-boton]").click();
+  await expect(page.getByText("43 solicitudes impresas")).toBeVisible({ timeout: 150_000 });
+  expect((await impresiones(page)).llamadas).toBe(2);
+  expect(
+    psql(`select count(distinct s.pendiente_id) from public.pendiente_solicitudes s
+            join public.pendientes p on p.id = s.pendiente_id
+           where p.estancia_id = '${estanciaId}' and s.deshecha_en is null`),
+  ).toBe("43");
   await page.context().close();
 });

@@ -111,12 +111,18 @@ describe("las dos imágenes del operado (Ángel, 25 dic)", () => {
     expect(no.control.fotos).toEqual([]);
   });
 
-  it("el encabezado dice qué falta; lo no pedido no se reclama", () => {
+  it("el encabezado nombra lo que falta, también lo que nadie ha contestado", () => {
     const l = abierto("l", "rx_lesion");
     const c = abierto("c", "rx_control", { datos: { cirugia_id: "x" } });
-    expect(resumenImagenes(armar({ pendientes: [l, c] })!)).toBe("Faltan 2 fotos");
-    expect(resumenImagenes(armar({ pendientes: [l] })!)).toBe("Falta la foto de la lesión");
-    expect(resumenImagenes(armar({ pendientes: [c] })!)).toBe("Falta la foto de control");
-    expect(resumenImagenes(armar({})!)).toBe("Completo");
+    const las2 = "Faltan las fotos de la lesión y de control";
+    expect(resumenImagenes(armar({ pendientes: [l, c] })!)).toBe(las2);
+    // Recién operado: el control ya nació y la lesión no tiene pendiente.
+    expect(resumenImagenes(armar({ pendientes: [c] })!)).toBe(las2);
+    expect(resumenImagenes(armar({})!)).toBe(las2);
+    const lesion = hecho("l", "rx_lesion");
+    expect(resumenImagenes(armar({ historial: [lesion] })!)).toBe("Falta la foto de control");
+    const no = hecho("c", "rx_control", { estado: "cancelado", cierre_decision: "no_aplica" });
+    expect(resumenImagenes(armar({ historial: [no] })!)).toBe("Falta la foto de la lesión");
+    expect(resumenImagenes(armar({ historial: [lesion, no] })!)).toBe("Completo");
   });
 });

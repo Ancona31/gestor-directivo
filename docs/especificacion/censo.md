@@ -93,6 +93,9 @@ En un paciente ya operado (en Quirófano o ingresado como posquirúrgico, tambi�
 
 - **«Lesión, antes»** y **«Control, después»**. Tocar el renglón abre la cámara o la galería con AP, lateral o cortes; **guardar la foto cierra su pendiente**. Agregar otra después es opcional.
 - **«No aplica»**, de un toque, en los dos (p. ej. la resección de un ganglión). Con «No aplica» no se piden ni se enseñan fotos, y **«Cambiar»** regresa la respuesta. Las fotos ya guardadas no se borran: al volver, siguen ahí y no queda pendiente.
+- **«Deshacer» regresa justo a lo que había:** sin contestar (no nace un pendiente), abierto con sus datos y su asignación, o la respuesta anterior («Hecho · sin foto»).
+- **Si otra persona marca «No aplica» mientras alguien sube la foto**, la hoja lo dice: la foto quedó en Estudios y documentos, y con un toque se deja como el control o la lesión.
+- **Plegada**, la sección nombra lo que falta, también lo que nadie ha contestado: «Faltan las fotos de la lesión y de control».
 - Si otra persona cambió la respuesta mientras tanto, se dice y no se pisa.
 - Un estudio de imagen pedido aparte (p. ej. «TAC de tobillo») sigue en «Pendientes», como cualquier otro.
 
@@ -100,7 +103,7 @@ En un paciente ya operado (en Quirófano o ingresado como posquirúrgico, tambi�
 
 - **El clip de evidencia está fijo** en cada renglón de la ficha, antes de completar y después (completados y protocolo), como en Pendientes.
 - **«¿Quedó hecho?» cuenta la foto ya guardada**, aunque se haya cerrado la hoja o se tomara en otro aparato.
-- **«Imprimir todas» y cada «Imprimir» de esa hoja** pasan la solicitud a «recabar», la imprima quien la imprima. Si una no se pudo marcar, las demás siguen, se dice cuál faltó y «Marcar las que faltaron» lo intenta sin volver a imprimir.
+- **«Imprimir todas» y cada «Imprimir» de esa hoja** pasan la solicitud a «recabar», la imprima quien la imprima. Si una no se pudo marcar, las demás siguen, se dice cuál faltó y «Marcar las que faltaron» lo intenta sin volver a imprimir. Con más de 40 salen por tandas, una tras otra: en Chrome y Edge sin tocar nada más; en Safari, Firefox y el teléfono, un toque por tanda.
 
 ## 8. Interconsultas
 
