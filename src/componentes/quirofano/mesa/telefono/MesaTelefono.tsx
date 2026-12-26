@@ -960,6 +960,7 @@ export function MesaTelefono({
         <FichaTelefono
           cirugia={ficha}
           lectura={lectura}
+          zona={zona}
           hoy={hoy}
           ocupado={ocupado}
           error={fichaId ? error : null}
@@ -980,9 +981,13 @@ export function MesaTelefono({
             <CapturaCodigo
               item={codigoPara.item}
               falta={faltaCodigoDe(codigoPara.item) ?? { operacion: true, diagnostico: false }}
+              zona={zona}
+              ajeno={codigoPara.item.servicioHospitalId !== lectura.miServicioHospitalId}
+              alCambiar={semana.refrescar}
               alCancelar={() => setCodigoPara(null)}
               alListo={() => {
                 const x = codigoPara;
+                semana.refrescar();
                 conCodigo.current.add(x.item.ref.id);
                 setCodigoPara(null);
                 x.seguir();

@@ -144,3 +144,7 @@ export function tituloSemana(fecha: string): string {
 export function mayuscula(texto: string): string {
   return texto.charAt(0).toUpperCase() + texto.slice(1);
 }
+
+/** Un rango corto («28 dic–3 ene») que va en un solo renglón: ni en sus espacios ni tras el guion se parte. */
+export const sinPartir = (texto: string): string =>
+  texto.replace(/ /g, "\u00a0").replace(/–/g, "\u2060–\u2060");
