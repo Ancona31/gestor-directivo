@@ -444,9 +444,9 @@ declare
 begin
   perform pg_temp.cuenta(pg_temp.u('f1'));
   v := (pg_temp.prog(pg_temp.k('pr1'))).version;
-  -- Versión vieja: 40001.
+  -- Versión vieja: PT409.
   assert pg_temp.error_de(format($q$select app.fn_mover_programacion(%L, %L, %L, %s)$q$,
-           pg_temp.k('pr1'), pg_temp.k('s1'), pg_temp.t('a1', d + 1, 600), v + 7)) like '40001:%';
+           pg_temp.k('pr1'), pg_temp.k('s1'), pg_temp.t('a1', d + 1, 600), v + 7)) like 'PT409:%';
   -- Encima de k1 (10:00–11:00): no.
   assert pg_temp.error_de(format($q$select app.fn_mover_programacion(%L, %L, %L)$q$,
            pg_temp.k('pr1'), pg_temp.k('s1'), pg_temp.t('a1', d, 570))) = 'P0001: No alcanza el tiempo quirúrgico para esta cirugía';

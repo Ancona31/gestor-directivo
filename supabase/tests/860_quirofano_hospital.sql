@@ -307,8 +307,8 @@ declare
 begin
   perform pg_temp.cuenta(pg_temp.u('f4'));
   v := (app.configuracion_quirofano() ->> 'version')::int;
-  -- Versión vieja: 40001.
-  assert pg_temp.error_de(format($q$select app.fn_guardar_turnos('{}', 40, %s)$q$, v - 1)) = '40001';
+  -- Versión vieja: PT409.
+  assert pg_temp.error_de(format($q$select app.fn_guardar_turnos('{}', 40, %s)$q$, v - 1)) = 'PT409';
   -- Encimados, fuera de orden, hora mal escrita o preparación fuera de rango: 22023.
   assert pg_temp.error_de(format($q$select app.fn_guardar_turnos('{"vespertino": {"inicio": "13:00"}}', null, %s)$q$, v)) = '22023';
   assert pg_temp.error_de(format($q$select app.fn_guardar_turnos('{"nocturno": {"fin": "09:00"}}', null, %s)$q$, v)) = '22023',
@@ -362,7 +362,7 @@ begin
   -- Editar (versión, abreviatura de otro).
   perform pg_temp.cuenta(pg_temp.u('f1'));
   assert pg_temp.error_de(format($q$select app.fn_guardar_servicio_hospital(%L, '{"abreviatura": "TYO"}', null)$q$, v_qx)) = '23505';
-  assert pg_temp.error_de(format($q$select app.fn_guardar_servicio_hospital(%L, '{"color": 5}', 99)$q$, v_qx)) = '40001';
+  assert pg_temp.error_de(format($q$select app.fn_guardar_servicio_hospital(%L, '{"color": 5}', 99)$q$, v_qx)) = 'PT409';
   perform app.fn_guardar_servicio_hospital(v_qx, '{"nombre": "Jefatura de quirófano", "color": 5}', 1);
   assert (select nombre || ' ' || color || ' ' || abreviatura from public.servicios_hospital where id = v_qx)
          = 'Jefatura de quirófano 5 QX';
@@ -415,11 +415,11 @@ begin
   assert (select count(*) filter (where asignacion = 'colegiada') || '/' || count(*) from public.sala_semana_tipo where sala_id = s1) = '21/21';
   s2 := app.fn_guardar_sala(null, '{"turnos": ["vespertino", "matutino", "matutino"]}', null);
   assert (select nombre || '|' || turnos::text from public.salas where id = s2) = 'Sala 2|{matutino,vespertino}';
-  -- Renombrar; nombre repetido (sin importar mayúsculas): 23505; versión vieja: 40001.
+  -- Renombrar; nombre repetido (sin importar mayúsculas): 23505; versión vieja: PT409.
   perform app.fn_guardar_sala(s1, '{"nombre": "Quirófano 1"}', 1);
   assert pg_temp.error_de(format($q$select app.fn_guardar_sala(%L, '{"nombre": "sala 2"}', null)$q$, s1)) = '23505';
   assert pg_temp.error_de($q$select app.fn_guardar_sala(null, '{"nombre": "SALA 2"}', null)$q$) = '23505';
-  assert pg_temp.error_de(format($q$select app.fn_guardar_sala(%L, '{"nombre": "Otra"}', 1)$q$, s1)) = '40001';
+  assert pg_temp.error_de(format($q$select app.fn_guardar_sala(%L, '{"nombre": "Otra"}', 1)$q$, s1)) = 'PT409';
   assert pg_temp.error_de(format($q$select app.fn_guardar_sala(%L, '{"turnos": ["jornada"]}', null)$q$, s1)) = '22023';
   assert pg_temp.error_de(format($q$select app.fn_guardar_sala(%L, '{"nombre": "%s"}', null)$q$, s1, repeat('x', 41))) = '22023';
 
@@ -454,7 +454,7 @@ begin
                                                 {"dia": 2, "turno": "matutino", "asignacion": "servicio", "servicio_hospital_id": "%s"},
                                                 {"dia": 3, "turno": "matutino", "asignacion": "sin_turno"}]$j$,
                                              pg_temp.sh('a1', 'OFT'), pg_temp.sh('a1', 'ORL'))::jsonb, v);
-  assert pg_temp.error_de(format($q$select app.fn_guardar_semana_tipo(%L, '[{"dia": 4, "turno": "matutino", "asignacion": "colegiada"}]', %s)$q$, s2, v - 1)) = '40001';
+  assert pg_temp.error_de(format($q$select app.fn_guardar_semana_tipo(%L, '[{"dia": 4, "turno": "matutino", "asignacion": "colegiada"}]', %s)$q$, s2, v - 1)) = 'PT409';
   assert pg_temp.error_de(format($q$select app.fn_guardar_semana_tipo(%L, '[{"dia": 8, "turno": "matutino", "asignacion": "colegiada"}]', null)$q$, s2)) = '22023';
   assert pg_temp.error_de(format($q$select app.fn_guardar_semana_tipo(%L, '[{"dia": 1, "turno": "matutino", "asignacion": "cerrada"}]', null)$q$, s2)) = '22023',
     'cerrada solo en excepciones';

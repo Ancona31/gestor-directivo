@@ -34,7 +34,7 @@ describe("contestar", () => {
     });
   });
   it.each([
-    [{ code: "40001", hint: "conflicto_version" }, "cambio", true],
+    [{ code: "PT409", hint: "conflicto_version" }, "cambio", true],
     [{ code: "P0002" }, "cambio", true],
     [{ code: "P0001", hint: "fuera_de_plazo" }, "plazo", true],
     [{ code: "42501", hint: "sin_empresa" }, "sin_empresa", true],

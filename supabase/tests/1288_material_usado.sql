@@ -341,7 +341,7 @@ begin
   assert u::text !~* 'precio|1500|ortom|empresa|contrato', u::text;
   -- Doble toque: igual. Sin la versión a la vista: no pisa.
   assert app.fn_guardar_material_usado(cx, '{"no_se_uso":true}', null, pg_temp.u('92')) -> 'version' = u -> 'version';
-  assert pg_temp.pista_de(format(v_q, cx, '{"no_se_uso":true}')) = '40001:conflicto_version';
+  assert pg_temp.pista_de(format(v_q, cx, '{"no_se_uso":true}')) = 'PT409:conflicto_version';
   assert (select count(*) from public.material_usado_costos) = 0, 'el residente no lee precios';
   assert (select count(*) from public.material_usado_renglones) = 5;
 end $$;

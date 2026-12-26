@@ -358,9 +358,9 @@ begin
   -- Ya enviada, la de consulta externa solo la cambia la jefatura (1293).
   assert pg_temp.pista_de(format(v_q, pg_temp.u('81'), jsonb_build_array(medida))) = 'P0001:solo_jefatura';
   perform pg_temp.cuenta(pg_temp.u('f1'));
-  assert pg_temp.pista_de(format(v_q, pg_temp.u('81'), jsonb_build_array(medida))) = '40001:conflicto_version';
+  assert pg_temp.pista_de(format(v_q, pg_temp.u('81'), jsonb_build_array(medida))) = 'PT409:conflicto_version';
   assert pg_temp.pista_de(format($q$select app.fn_pedir_material(%L, null, %L, null, %s)$q$, pg_temp.u('81'), jsonb_build_array(medida),
-           (pg_temp.sol(pg_temp.u('81'))).version - 1)) = '40001:conflicto_version';
+           (pg_temp.sol(pg_temp.u('81'))).version - 1)) = 'PT409:conflicto_version';
   -- La jefatura sí ve quién trae cada opción y lo que nadie trae.
   p := pg_temp.pedido(pg_temp.u('81'));
   assert (select array_agg(x ->> 'empresa') from jsonb_array_elements(p #> '{opciones,0,respuestas}') x)
@@ -429,10 +429,10 @@ begin
   -- Una ajena, a medias, con otro día o de quien no es proveedor: no entra.
   v_ids := array(select (k ->> 'id')::uuid from jsonb_array_elements(pg_temp.vista('da', cx) -> 'opciones') y
               cross join jsonb_array_elements(y -> 'renglones') x cross join jsonb_array_elements(x -> 'claves') k);
-  assert pg_temp.pista_de(format($q$select app.fn_responder_material(%L, %L, %L, '{}')$q$, (pg_temp.sol(cx)).id, h + 5, v_ids[1:2])) = '40001:conflicto_version';
-  assert pg_temp.pista_de(format($q$select app.fn_responder_material(%L, %L, %L, '{}')$q$, (pg_temp.sol(cx)).id, h + 4, v_ids)) = '40001:conflicto_version';
+  assert pg_temp.pista_de(format($q$select app.fn_responder_material(%L, %L, %L, '{}')$q$, (pg_temp.sol(cx)).id, h + 5, v_ids[1:2])) = 'PT409:conflicto_version';
+  assert pg_temp.pista_de(format($q$select app.fn_responder_material(%L, %L, %L, '{}')$q$, (pg_temp.sol(cx)).id, h + 4, v_ids)) = 'PT409:conflicto_version';
   perform pg_temp.como(pg_temp.u('db'));
-  assert pg_temp.pista_de(format($q$select app.fn_responder_material(%L, %L, %L, '{}')$q$, (pg_temp.sol(cx)).id, h + 5, v_ids)) = '40001:conflicto_version';
+  assert pg_temp.pista_de(format($q$select app.fn_responder_material(%L, %L, %L, '{}')$q$, (pg_temp.sol(cx)).id, h + 5, v_ids)) = 'PT409:conflicto_version';
   perform pg_temp.como(pg_temp.u('dd'));
   assert pg_temp.pista_de('select app.solicitudes_del_proveedor()') = '42501:sin_empresa';
   assert pg_temp.pista_de('select app.proximos_por_programar()') = '42501:sin_empresa';
@@ -542,7 +542,7 @@ begin
   r := app.fn_marcar_opcion_material((p #>> '{opciones,0,id}')::uuid, 'confirmada', (p ->> 'version')::int);
   assert r ->> 'estado' = 'confirmado', r::text;
   assert pg_temp.pedido(cx) #>> '{opciones,0,a_mano}' = 'Jefa Ortopedia A';
-  assert pg_temp.pista_de(format($q$select app.fn_marcar_opcion_material(%L, 'pendiente', %s)$q$, p #>> '{opciones,0,id}', p ->> 'version')) = '40001:conflicto_version';
+  assert pg_temp.pista_de(format($q$select app.fn_marcar_opcion_material(%L, 'pendiente', %s)$q$, p #>> '{opciones,0,id}', p ->> 'version')) = 'PT409:conflicto_version';
   -- Con otro día, también vuelve a «Solicitado».
   perform app.fn_programar(cx, null, pg_temp.k('s1'), pg_temp.t('a1', h + 9, 480), 60);
   assert pg_temp.pedido(cx) ->> 'estado' = 'solicitado';
