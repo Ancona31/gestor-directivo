@@ -1,0 +1,23 @@
+name: Cancelar las pruebas de un PR cerrado
+
+# Al cerrar o unir un PR, cancela la corrida del CI que tuviera en marcha: esta entra a su mismo grupo
+# y no hace nada más. Va aparte y con `pull_request_target` porque GitHub no arranca `pull_request` si
+# el PR tiene conflictos; esta sale siempre de la rama por defecto. Nunca debe bajar ni ejecutar
+# código del PR.
+on:
+  pull_request_target:
+    types: [closed]
+
+# El mismo grupo que ci.yml da a cada PR: si cambia allá, cambia aquí.
+concurrency:
+  group: ci-refs/pull/${{ github.event.pull_request.number }}/merge
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  nada:
+    if: false
+    runs-on: ubuntu-latest
+    steps:
+      - run: "true"

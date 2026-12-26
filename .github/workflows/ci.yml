@@ -2,16 +2,15 @@ name: CI
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, closed]
+    types: [opened, synchronize, reopened]
   push:
     branches: [main, develop]
     paths-ignore: ["docs/**", "**/*.md"]
 
-# Un grupo por PR y uno por rama en los push. Al cerrar o unir un PR («closed») arranca una corrida
-# sin trabajos que solo cancela la que ese PR tuviera en marcha. El grupo va por número: en un PR ya
-# unido, github.ref es la rama destino y se cancelaría la corrida de develop.
+# Un grupo por PR («ci-refs/pull/N/merge») y uno por rama en los push. Al cerrar o unir un PR,
+# cerrar-pr.yml entra a ese mismo grupo y cancela lo que siga en marcha: si cambia aquí, cambia allá.
 concurrency:
-  group: ci-${{ github.event_name == 'pull_request' && format('refs/pull/{0}/merge', github.event.pull_request.number) || github.ref }}
+  group: ci-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -22,7 +21,6 @@ jobs:
   # scripts/rendimiento/, también «verificar». Con cualquier otro archivo, en todo push o si no se
   # puede saber qué cambió, corre completo. Las reglas viven en scripts/clasificar-cambios.mjs.
   cambios:
-    if: github.event.action != 'closed'
     runs-on: ubuntu-latest
     outputs:
       solo_texto: ${{ steps.ver.outputs.solo_texto }}
@@ -58,7 +56,6 @@ jobs:
   # Barreras del repo: secretos, frontera PHEDS/IMSS, aislamiento por unidad, capas, propiedad de
   # migraciones, formato y los ganchos de .claude/ (siempre: tardan segundos y así ningún cambio se escapa).
   guardas:
-    if: github.event.action != 'closed'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

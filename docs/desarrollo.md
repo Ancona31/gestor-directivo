@@ -203,7 +203,7 @@ En los dos últimos, `BD_APARTE=1` corre las pruebas lentas (`supabase/tests/apa
 la base, a la vez que las demás. Al final se imprime cuántas corrieron y falla si faltó alguna.
 
 Un commit nuevo cancela la corrida anterior de su PR o de su rama. Cerrar o unir un PR cancela solo la
-suya; esa corrida sale como omitida.
+suya, aunque tenga conflictos (`cerrar-pr.yml`, que sale como omitida).
 
 `.github/workflows/migraciones-staging.yml`: en push a `develop` que cambie
 `supabase/migrations/**`, enlaza el proyecto de staging con la CLI de Supabase y corre
