@@ -854,7 +854,10 @@ test("donde se elige el nombre: sin respuesta, lo de la anterior se borra al car
     await page.route(
       "**/elige-nombre*",
       async (ruta) => {
+        // `fetch` deja puestas las cookies de esa respuesta: si no llega, tampoco llegan.
+        const antes = await page.context().cookies();
         await ruta.fetch({ maxRedirects: 0 });
+        await page.context().addCookies(antes);
         await ruta.abort();
       },
       { times: 1 },

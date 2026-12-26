@@ -23,7 +23,7 @@ export function EligeNombre({
   const [guardando, iniciar] = useTransition();
 
   /**
-   * Si quedó otro nombre (el servidor contesta con una redirección), lo del anterior se borra y se
+   * Si cambió el nombre (el servidor contesta con una redirección), lo del anterior se borra y se
    * empieza con carga completa. Si la respuesta no llega, lo borra la pantalla que sigue (pestana.ts).
    */
   async function declarar(personalId: string) {
@@ -33,7 +33,7 @@ export function EligeNombre({
       try {
         unstable_rethrow(e);
       } catch {
-        if (personalId !== actual) dejarPestana("/inicio");
+        if (actual && personalId !== actual) dejarPestana("/inicio");
       }
       throw e;
     }
