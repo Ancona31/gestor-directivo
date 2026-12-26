@@ -65,6 +65,19 @@ describe("las dos imágenes del operado (Ángel, 25 dic)", () => {
     expect(i.control.abierto?.id).toBe("c");
   });
 
+  it("la lectura que ya la trae contestada es la más nueva: lo que se manda es lo que se ve", () => {
+    // Se guardó la foto y el historial llegó antes que el censo, que aún la trae abierta.
+    const i = armar({
+      pendientes: [abierto("c", "rx_control", { datos: { cirugia_id: "x" } })],
+      historial: [hecho("c", "rx_control", { momento: "resultado" })],
+      fotos: [fotosDe("c", foto("f"))],
+    })!;
+    expect(i.control.abierto).toBeNull();
+    expect(i.control.hecho).toMatchObject({ id: "c", estado: "resuelto" });
+    expect(i.control.fotos).toHaveLength(1);
+    expect(i.ids.has("c")).toBe(true);
+  });
+
   it("manda el control de la cirugía; el que se pidió aparte sigue en su lista", () => {
     const i = armar({
       pendientes: [

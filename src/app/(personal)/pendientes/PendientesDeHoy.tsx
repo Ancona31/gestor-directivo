@@ -13,6 +13,7 @@ import {
 import type { CensoDelDia, PacienteDelCenso } from "@/lib/datos/censo";
 import {
   faltanDelIngreso,
+  PREGUNTA_DE_PENDIENTE,
   tituloPorCompletar,
   umbralEsperaCama,
   type PendienteAbierto,
@@ -84,6 +85,7 @@ export function PendientesDeHoy(props: PropsPendientesDeHoy) {
       esJefe={props.esJefe}
       rol={props.rol}
       pacientes={censo?.pacientes ?? []}
+      versionCenso={censo?.generadoEn}
       versionDatos={props.lectura?.generadoEn ?? censo?.generadoEn}
       cuotaAdjuntos={
         censo
@@ -126,11 +128,15 @@ function Vista({ lectura, censo, rol, filtroPedido, conModo }: PropsPendientesDe
   // Lo completado con un toque se ve hecho en el acto (y cuenta en el avance) hasta la lectura nueva.
   const pedidos = useMemo<PedidoDeHoy[]>(
     () =>
-      (lectura?.pedidos ?? []).map((p) =>
-        p.estado === "abierto" && piso.oculto(p.id)
+      (lectura?.pedidos ?? []).map((p) => {
+        // Una pregunta con sus opciones abiertas se queda en su lugar, aunque ya se haya contestado.
+        const pregunta = PREGUNTA_DE_PENDIENTE[p.tipo];
+        if (pregunta && piso.antecedentes.abierta(p.estanciaId, pregunta))
+          return p.estado === "resuelto" ? { ...p, estado: "abierto" } : p;
+        return p.estado === "abierto" && piso.oculto(p.id)
           ? { ...p, estado: "resuelto", decision: "hecho", cerradoEn: lectura!.generadoEn }
-          : p,
-      ),
+          : p;
+      }),
     [lectura, piso],
   );
   const disposicion: Disposicion = disp?.disposicion ?? "celular";
@@ -160,6 +166,7 @@ function Vista({ lectura, censo, rol, filtroPedido, conModo }: PropsPendientesDe
       generadoEn: lectura?.generadoEn || undefined,
       yo: lectura?.yo ?? null,
       delCenso,
+      censoDe: (id) => delCensoPorEstancia.get(id),
       pacienteDe: (id) => pacientes.get(id),
       detalleDe: (id) => {
         const p = delCensoPorEstancia.get(id);

@@ -206,16 +206,17 @@ button.prv-fila:active {
   font-weight: 600;
   color: var(--color-acento);
 }
-.prv-detalle dl {
+/* Solo la ficha: la tarjeta de choque, que también es una lista, vive aquí dentro. */
+.prv-detalle > dl {
   display: grid;
   gap: 9px 18px;
   margin: 12px 0;
 }
-.prv-detalle dt {
+.prv-detalle > dl dt {
   font-size: 12.5px;
   color: var(--color-texto-secundario);
 }
-.prv-detalle dd {
+.prv-detalle > dl dd {
   overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
 }
@@ -523,7 +524,7 @@ button.prv-fila:active {
   .prv-volver {
     display: none;
   }
-  .prv-detalle dl {
+  .prv-detalle > dl {
     grid-template-columns: 1fr 1fr;
   }
   .prv-pie {
