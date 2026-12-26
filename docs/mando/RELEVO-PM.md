@@ -11,11 +11,11 @@ Lo que solo estaba en la conversación. El estado de cada pedido y los números 
 
 | PR | Migración | Falta |
 |---|---|---|
-| 299 Acceso, zoom en las fotos (91) | — | No unir así: trae un cambio a `verificar-aislamiento.mjs` y 41 capturas ajenas. Acceso los saca (el verificador, si hace falta, en PR aparte que revisa Base) y manda sha nuevo; volver a ver archivos. Luego revisa Rendimiento, después del 267 |
+| 299 Acceso, zoom en las fotos (91) | — | Limpio en 4821ffd2; archivos vistos; revisa Rendimiento, después del 267. Al entrar, Acceso quita en un PR chico un permiso del verificador que ya no se usa; lo revisa Base |
 | 300 Quirófano, enlace público fijo (87) | 1394 | No pasa (a79966d6); Quirófano corrige tres y Material comprueba solo eso; archivos vistos. Toca `globals.css` y `proxy.ts` |
 | 301 Material, Excel de contratos (100) | 1388 | Archivos vistos; faltan rápidas y la revisión de Quirófano; que entre antes de la 01:30 de Mérida, o la corrida de noche sale en rojo. Con la protección apagada, el Excel aún pisa un precio cambiado después de cotejar; se quita al encender Material |
 | Piso, entrega de guardia (75) | 1389 | Terminado, por abrir; revisa Quirófano (101); ver archivos; después de la 1388 |
-| Acceso, cuatro menores del 295 | 1393 | Por abrir. Antes de encender Acceso, corregir la lista vacía que da un choque falso |
+| Acceso, cuatro menores del 295 | 1393 | Por abrir; revisa Material. Detrás va el lector de PDF, ya construido. Antes de encender Acceso, corregir la lista vacía que da un choque falso |
 | 267 Base, tocar otro módulo responde | — | Corregido (ea93b026); Base trae `develop`, y la revisión de Rendimiento sobre ea93b026 vale para el sha nuevo si solo cambia eso. No unir hasta que diga que pasa. Unirlo antes de la 01:30 de Mérida: corrige una prueba del 282 que falla a ratos y tumbaría la corrida de noche |
 | 247 Configuración en vivo | — | Quirófano corrige, Material comprueba |
 | 260 Base, candados entre hospitales | 1391 y 1392 | Terminado; Base lo sube ya; lo revisa Rendimiento, después del 267. La hora del hospital solo se corrige sin pacientes ni cirugías; una cita con la jefatura no cuenta (PM). **Al unirlo, avisar a todas:** cada PR con SQL trae `develop` y vuelve a correr la 1486 y la 1487 antes de unirse; la 1487 guarda un conteo exacto |
