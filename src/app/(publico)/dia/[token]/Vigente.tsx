@@ -1,9 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Boton, Esqueleto, Icono, type NombreIcono } from "@/componentes/ui";
+import { Boton, Esqueleto } from "@/componentes/ui";
 import type { ProgramacionDelDia } from "@/lib/dominio/quirofano/mesa/enlace-dia";
 import { ID_ADELANTO } from "./adelanto";
+import { AvisoDelDia } from "./AvisoDelDia";
 import { DiaPublicado } from "./DiaPublicado";
 
 /** Con la pantalla a la vista: apagado el enlace, en menos de 30 segundos deja de verse. */
@@ -174,53 +175,18 @@ export function Vigente({ token }: { token: string }) {
 
   if (publicada && seVe)
     return <DiaPublicado datos={publicada} elegido={servicio} alElegir={setServicio} />;
-  if (leida?.estado === "no_disponible")
-    return (
-      <Aviso estado="no_disponible" icono="candado" titulo="Este enlace ya no está activo">
-        <p>
-          La programación de ese día terminó o el enlace se apagó. Pide el nuevo a quien te lo
-          compartió.
-        </p>
-      </Aviso>
-    );
-  if (leida?.estado === "espera")
-    return (
-      <Aviso estado="espera" icono="reloj" titulo="Demasiadas consultas">
-        <p>Espera un minuto. Esta pantalla se vuelve a abrir sola.</p>
-      </Aviso>
-    );
+  if (leida && leida.estado !== "publicada") return <AvisoDelDia estado={leida.estado} />;
   if (sinRed)
     return (
-      <Aviso estado="sin_red" icono="candado" titulo="Sin conexión">
-        <p>No se pudo comprobar que el enlace siga activo.</p>
+      <AvisoDelDia estado="sin_red">
         <Boton variante="gris" onClick={() => void comprobar()}>
           Reintentar
         </Boton>
-      </Aviso>
+      </AvisoDelDia>
     );
   return leida ? (
-    <Aviso estado="comprobando" icono="candado" titulo="Comprobando el enlace" />
+    <AvisoDelDia estado="comprobando" />
   ) : (
     <Esqueleto forma="bloque" className="mt-8 h-64 w-full" />
-  );
-}
-
-function Aviso({
-  estado,
-  icono,
-  titulo,
-  children,
-}: {
-  estado: string;
-  icono: NombreIcono;
-  titulo: string;
-  children?: React.ReactNode;
-}) {
-  return (
-    <div className="dp-vacio" data-estado-publico={estado} role="status">
-      <Icono nombre={icono} tamano={44} />
-      <h1>{titulo}</h1>
-      {children}
-    </div>
   );
 }
