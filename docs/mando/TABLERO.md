@@ -52,7 +52,7 @@ Cada módulo tiene una sola sesión hasta terminar la aplicación: al llenarse g
 | 2026-12-26-4 · «Sin contrato» solo en gestión, y no pedir material a un operado (dos PR) | Material | 25-dic-2026 | PR 236 («sin contrato») revisado y unido. PR 238 (operado), migración final 1312: los tres casos corregidos pasan (2026-12-26-23). Rendimiento halló uno más, elegir antes de cerrar la nota: Material lo corrige ahí mismo y se une después del 232. Los pendientes viejos de operados se cancelan en el primer PR del 2026-12-26-21 | Rendimiento |
 | Control para que las sesiones no se llenen (PR 239). Al unirlo, cada sesión lo recibe con su siguiente pedido | Rendimiento anterior, por encargo directo de Ángel | 26-dic-2026 | Terminado y unido | — |
 | 2026-12-26-14 · Comprobar lo corregido de los PR 240 y 242 | Rendimiento | 26-dic-2026 | Terminado: los dos pasan | — |
-| 2026-12-26-16 · Entrega de guardia: reproducir si una cirugía sale dos veces y, si pasa, corregirlo | Piso | 26-dic-2026 | Reproducido: sí pasa, en dos casos. Causa y pasos ya los tiene Piso; lo corrige después de sus tres PR. Decidido por el PM: cuenta la hora de entrada con la que se cierra la cirugía | Piso |
+| 2026-12-26-16 · Entrega de guardia: reproducir si una cirugía sale dos veces y, si pasa, corregirlo | Piso | 26-dic-2026 | Reproducido: sí pasa, en dos casos. Causa y pasos ya los tiene Piso; corregido en el PR 248 (incluye el 241), en pruebas; lo revisa Quirófano (2026-12-26-26). Decidido por el PM: cuenta la hora de entrada con la que se cierra la cirugía | Quirófano |
 | 2026-12-26-18 · Fase 1 en Piso: alergias, crónicas y anticoagulante, con los antecedentes en su renglón. Provisionales 1400 a 1419 | Piso | 26-dic-2026 | Mandado; parte del PR 242, sin esperar a que se una | Piso |
 | 2026-12-26-19 · Completar pendientes, opción A | Piso | 26-dic-2026 | Mandado; después del 18 | Piso |
 | 2026-12-26-20 · Fase 1 en Acceso. Provisionales 1420 a 1439 | Acceso | 26-dic-2026 | Mandado, a la vez que pone al día los PR 231 y 232 | Acceso |
@@ -91,6 +91,7 @@ Las preguntas sin prisa de cada módulo están en su relevo, en `docs/estado/mod
 
 | Qué | De quién | Desde |
 |---|---|---|
+| Si la entrega de guardia enseña las dos cirugías de un paciente operado dos veces en la misma guardia. Hoy solo la última. Se recomienda que sí. Preguntado | Piso | 26-dic-2026 |
 | Si los pendientes de Acceso que Ángel dejó en pausa el 11-dic se corrigen en la fase 5 | Acceso | 24-dic-2026 |
 | Quitar o no del repaso uno por uno las interconsultas en espera | Piso | 24-dic-2026 |
 | Si al suspender una cirugía por falta de material el paciente queda en «Espera material». Hoy no queda. Sin prisa | Piso y Quirófano | 24-dic-2026 |
@@ -112,5 +113,6 @@ La última en `develop` es la 1307.
 | 1314 | 1315 | Piso | PR 240 y 242 |
 | 1316 | 1316 | Quirófano | PR 244 |
 | 1317 | 1317 | Base | Pedido 2026-12-26-25 |
+| 1318 | 1318 | Piso | PR 248 |
 
-Del 1318 en adelante está libre: el número se da al ir a unir, en el orden en que cada PR quede listo. Los PR 231 y 232 todavía dicen 1324 y 1325: cambian a 1310 y 1311 al ponerse al día.
+Del 1319 en adelante está libre: el número se da al ir a unir, en el orden en que cada PR quede listo. Los PR 231 y 232 todavía dicen 1324 y 1325: cambian a 1310 y 1311 al ponerse al día.
