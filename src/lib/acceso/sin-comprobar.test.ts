@@ -256,10 +256,13 @@ const acciones: [string, () => Promise<unknown>][] = [
   [
     "dejar en alta demorada",
     async () =>
-      (await import("@/app/(personal)/censo/[estancia]/acciones-salidas")).altaDemoradaAccion(
-        ID,
-        "ambulancia",
-      ),
+      (
+        await import("@/app/(personal)/censo/[estancia]/acciones-salidas")
+      ).dejarEnAltaDemoradaAccion(ID, {
+        causa: "ambulancia",
+        sinCirugia: null,
+        visto: congelar({ estado: { estado: "en_evolucion", motivo: null } }),
+      }),
   ],
   [
     "ingresar",
