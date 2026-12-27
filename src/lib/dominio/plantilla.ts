@@ -162,13 +162,13 @@ export function aLasSiete(dia: string, hoy: string): string {
   return `${cuando} a las 07:00`;
 }
 
-/** «Entra a la A mañana a las 07:00», o null si no tiene una guardia por empezar. */
+/** «Entra a la A mañana a las 07:00» o, si hoy tiene otra, «Pasa a la A…». Null si no tiene una guardia por empezar. */
 export function entraA(
-  p: { proximaGuardia: { nombre: string; desde: string } | null },
+  p: { guardia: unknown; proximaGuardia: { nombre: string; desde: string } | null },
   hoy: string,
 ): string | null {
   const g = p.proximaGuardia;
-  return g ? `Entra a la ${g.nombre} ${aLasSiete(g.desde, hoy)}` : null;
+  return g ? `${p.guardia ? "Pasa" : "Entra"} a la ${g.nombre} ${aLasSiete(g.desde, hoy)}` : null;
 }
 
 /** «empieza el 5 ene»: aún no llega su primer día (antes no entra ni sale en la lista, 1601) y su guardia no lo dice ya. */

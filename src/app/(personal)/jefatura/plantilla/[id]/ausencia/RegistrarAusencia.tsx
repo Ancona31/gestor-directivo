@@ -1,5 +1,6 @@
 "use client";
 
+import { RUTA_GUARDIAS } from "@/lib/navegacion/configuracion";
 import { useState, useTransition } from "react";
 import {
   Aviso,
@@ -39,7 +40,7 @@ export function RegistrarAusencia({
   const volver = volverA
     ? volverA
     : desdeGuardias
-      ? "/jefatura/guardias"
+      ? RUTA_GUARDIAS
       : `${persona.esBase ? "/jefatura/plantilla" : "/jefatura/residentes"}?persona=${persona.id}`;
   const anio = Number(hoy.slice(0, 4));
 
@@ -96,7 +97,7 @@ export function RegistrarAusencia({
             className={clasesBoton({ tamano: "grande", ancho: "completo" })}
           >
             {desdeGuardias
-              ? "Volver a Guardias"
+              ? "Volver a Guardias y rotación"
               : persona.esBase
                 ? "Volver a Médicos de base"
                 : "Volver a Residentes"}

@@ -68,7 +68,7 @@ test("el jefe entra con su cuenta, ve su inicio y sale", async ({ page }) => {
   await page.goto("/jefatura");
   await expect(page.getByRole("heading", { level: 1, name: "Tablero del servicio" })).toBeVisible();
   await expect(page.getByText(j.jefe).first()).toBeVisible();
-  // Lo que antes estaba en el inicio de la jefatura vive en Configuración › Piso › Guardias y rol.
+  // Lo que antes estaba en el inicio de la jefatura vive en Configuración › Piso › Rol y entrega.
   await page.goto("/configuracion/piso/guardias");
   await expect(page.getByText(`Sigue: ${j.medicos[0]}`)).toBeVisible(); // sigue en el rol
 

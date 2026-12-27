@@ -44,7 +44,7 @@ test("quien terminó su rotación se reactiva con otro periodo, y se deshace", a
 
   // Aparte y sin contarse: solo queda el otro residente en «N de M».
   await page.goto("/configuracion/personas/residentes");
-  const terminaron = page.locator("[data-terminaron]");
+  const terminaron = page.locator('[data-grupo="g-terminaron"]');
   await expect(terminaron.locator(`[data-persona="${id}"]`)).toContainText(
     "Terminó su rotación el",
   );

@@ -290,7 +290,7 @@ describe("padre lógico de cada pantalla (botón de volver, punto 34)", () => {
       ["/jefatura/residentes?persona=x", "/configuracion/personas", "Personas y acceso"],
       ["/jefatura/accesos/", "/configuracion/personas", "Personas y acceso"],
       ["/jefatura/servicio", "/configuracion/piso", "Piso"],
-      ["/jefatura/guardias", "/configuracion/piso", "Piso"],
+      ["/jefatura/guardias", "/configuracion/personas", "Personas y acceso"],
       ["/jefatura/turnos", "/configuracion/hospital", "Hospital e identidad"],
       ["/jefatura/mi-pin", "/configuracion/cuenta", "Mi cuenta"],
     ] as const)
@@ -305,7 +305,7 @@ describe("padre lógico de cada pantalla (botón de volver, punto 34)", () => {
     });
     expect(padreDeRuta("/configuracion/piso/guardias/rol")).toEqual({
       href: "/configuracion/piso/guardias",
-      etiqueta: "Guardias y rol",
+      etiqueta: "Rol y entrega",
       soloTelefono: false,
     });
     expect(padreDeRuta("/configuracion/hospital/horario")?.etiqueta).toBe("Hospital e identidad");

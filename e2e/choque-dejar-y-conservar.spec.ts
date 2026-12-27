@@ -173,7 +173,7 @@ test.describe("guardias", () => {
     const { j } = await conProteccion(page);
     await abrir(
       page,
-      "/jefatura/guardias",
+      "/configuracion/personas/residentes/guardias",
       page.getByRole("button", { name: /^Opciones de la guardia/ }),
     );
     const campo = page.getByRole("textbox", { name: "Nombre de la guardia" });
@@ -215,7 +215,7 @@ test.describe("guardias", () => {
     const { j } = await conProteccion(page);
     await abrir(
       page,
-      "/jefatura/guardias",
+      "/configuracion/personas/residentes/guardias",
       page.getByRole("button", { name: /^Opciones de la guardia/ }),
     );
     const enPantalla = async (letras: string) => {
@@ -253,7 +253,7 @@ test.describe("guardias", () => {
     const { j } = await conProteccion(page);
     await abrir(
       page,
-      "/jefatura/guardias",
+      "/configuracion/personas/residentes/guardias",
       page.getByRole("button", { name: /^Opciones de la guardia/ }),
     );
     const pregunta = page.getByRole("dialog", { name: "¿Qué guardia cubre hoy?" });
@@ -294,7 +294,7 @@ test.describe("guardias", () => {
     const { j } = await conProteccion(page);
     await abrir(
       page,
-      "/jefatura/guardias",
+      "/configuracion/personas/residentes/guardias",
       page.getByRole("button", { name: /^Opciones de la guardia/ }),
     );
     const cual = page.getByRole("dialog", { name: /^¿Con qué guardia arrancan/ });
@@ -338,7 +338,7 @@ test.describe("guardias", () => {
             delete from public.guardias where ${servicio(j)}`);
       await abrir(
         page,
-        "/jefatura/guardias",
+        "/configuracion/personas/residentes/guardias",
         page.getByRole("button", { name: "4 guardias (A–D)" }),
       );
       await expect(page.getByRole("button", { name: "4 guardias (A–D)" })).toBeVisible();

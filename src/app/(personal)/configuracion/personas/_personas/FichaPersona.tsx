@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition, type ReactNode } from "react";
+import { useEffect, useId, useState, useTransition, type ReactNode } from "react";
 import {
   Alerta,
   Avatar,
@@ -59,6 +59,7 @@ import {
   type CampoPersona,
 } from "../../../jefatura/acciones";
 import { EnlaceNuevo } from "../../../jefatura/_componentes/EnlaceNuevo";
+import { LetraDeGuardia, LetrasDeGuardia } from "../../../jefatura/_componentes/LetraDeGuardia";
 import { Pregunta, type DefinicionPregunta } from "../../../jefatura/_componentes/Pregunta";
 import { useCambios } from "../../../jefatura/_componentes/useCambios";
 import { useGuardadosDePersona } from "../../../jefatura/_componentes/useGuardadosDePersona";
@@ -108,6 +109,7 @@ export function FichaPersona({
   acceso,
   foto,
   guardias,
+  relevo,
   esModerador,
   titular,
   telegram,
@@ -121,6 +123,8 @@ export function FichaPersona({
   acceso: PersonaAcceso | null;
   foto: string | null;
   guardias: GuardiaCatalogo[];
+  /** El día de las 07:00 siguientes: desde ahí vale un cambio de guardia. */
+  relevo: string;
   /** ¿Modera la colegiada? null si quien mira no puede saberlo. */
   esModerador: boolean | null;
   titular: boolean;
@@ -144,11 +148,17 @@ export function FichaPersona({
   const porCerrar = termino && p.cierre !== null && new Date(p.cierre.en) > new Date();
   const { guardar, ocupado, avisos, error, limpiar } = useCambios();
   const [edicion, setEdicion] = useState<EdicionAbierta | null>(null);
+  // Con las letras de su guardia abiertas: cómo guardarla, con lo que se veía al abrirlas.
+  const [cambiarGuardia, setCambiarGuardia] = useState<((id: string) => void) | null>(null);
+  const idLetras = useId();
   const protegidos = useGuardadosDePersona({
     cambios: { guardar, limpiar },
     guardias,
-    anio,
-    cerrarPregunta: () => setEdicion(null),
+    hoy,
+    cerrarPregunta: () => {
+      setEdicion(null);
+      setCambiarGuardia(null);
+    },
   });
   const [confirmar, setConfirmar] = useState<"baja" | "equipos" | "revocar" | "foto" | null>(null);
   const [vistaAcceso, setVistaAcceso] = useState<"codigo" | "telefono" | null>(null);
@@ -225,22 +235,10 @@ export function FichaPersona({
     });
   }
 
-  function editarGuardia() {
-    const guardarGuardia = protegidos.guardia(p);
-    setEdicion({
-      titulo: "Guardia",
-      definicion: {
-        tipo: "opcion",
-        valor: p.guardia?.id ?? null,
-        opciones: guardias
-          .filter((g) => g.activa)
-          .map((g) => ({ valor: g.id, etiqueta: `Guardia ${g.nombre}` })),
-      },
-      guardar: (valor) => {
-        if (typeof valor !== "string" || valor === p.guardia?.id) return setEdicion(null);
-        guardarGuardia(valor);
-      },
-    });
+  function alternarLetras() {
+    if (cambiarGuardia) return setCambiarGuardia(null);
+    const cambiar = protegidos.guardia(p);
+    setCambiarGuardia(() => cambiar);
   }
 
   /** Rotación: de planta o rotante; si es rotante, su fecha de fin (opcional). */
@@ -443,20 +441,46 @@ export function FichaPersona({
               valor={p.grado ?? "Sin grado"}
               onClick={() => editarCampo("grado")}
             />
-            <FilaLista
-              titulo="Guardia"
-              detalle={termino ? "Salió de su guardia al terminar" : undefined}
-              valor={
-                termino ? undefined : p.guardia ? (
-                  `Guardia ${p.guardia.nombre}`
-                ) : p.proximaGuardia ? (
-                  entraA(p, hoy)
-                ) : (
-                  <span className="font-semibold text-naranja-texto">Sin guardia</span>
-                )
-              }
-              onClick={p.activo && !termino ? editarGuardia : undefined}
-            />
+            {!p.activo || termino ? (
+              <FilaLista
+                titulo="Guardia"
+                detalle={termino ? "Salió de su guardia al terminar" : undefined}
+                valor={termino ? undefined : (p.guardia?.nombre ?? "Sin guardia")}
+              />
+            ) : (
+              <>
+                <FilaLista
+                  titulo="Guardia"
+                  detalle={
+                    p.proximaGuardia ? (
+                      <span className="text-acento">{entraA(p, hoy)}</span>
+                    ) : undefined
+                  }
+                  accesorio={
+                    <LetraDeGuardia
+                      persona={p}
+                      abierta={cambiarGuardia !== null}
+                      controla={idLetras}
+                      alAlternar={alternarLetras}
+                    />
+                  }
+                />
+                {cambiarGuardia ? (
+                  <li>
+                    <LetrasDeGuardia
+                      id={idLetras}
+                      persona={p}
+                      guardias={guardias}
+                      relevo={relevo}
+                      hoy={hoy}
+                      ocupado={ocupado}
+                      alElegir={cambiarGuardia}
+                      alCerrar={() => setCambiarGuardia(null)}
+                    />
+                  </li>
+                ) : null}
+              </>
+            )}
             <FilaLista
               titulo="Rotación"
               detalle={textoPeriodo(p, anio)}

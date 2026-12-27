@@ -23,10 +23,16 @@ import {
   type RotacionVista,
   type SuplenciasVistas,
 } from "@/lib/dominio/guardado-personas";
-import { fechaCorta, listaDias, periodo, type ActividadSemanal } from "@/lib/dominio/plantilla";
+import {
+  aLasSiete,
+  fechaCorta,
+  listaDias,
+  periodo,
+  type ActividadSemanal,
+} from "@/lib/dominio/plantilla";
 import {
   anularSuplencia,
-  asignarGuardia,
+  cambiarGuardia,
   cambiarRotacion,
   darDeBajaOReactivar,
   deshacerReactivacion,
@@ -67,12 +73,12 @@ const valorDe = (p: PersonaFicha, campo: CampoPersona): string | null =>
 export function useGuardadosDePersona({
   cambios: { guardar: guardarCambio, limpiar },
   guardias,
-  anio,
+  hoy,
   cerrarPregunta,
 }: {
   cambios: Pick<ReturnType<typeof useCambios>, "guardar" | "limpiar">;
   guardias: readonly GuardiaCatalogo[];
-  anio: number;
+  hoy: string;
   cerrarPregunta: () => void;
 }): {
   /** `titulo`: cómo se llama el dato en esa pantalla. */
@@ -90,6 +96,7 @@ export function useGuardadosDePersona({
   tarjeta: ReactNode;
 } {
   const { abrir, tarjeta } = useTarjetaDeChoque(limpiar);
+  const anio = Number(hoy.slice(0, 4));
 
   /** La acción, y la tarjeta si la base contesta que otra persona lo cambió antes. */
   const vigilar =
@@ -307,15 +314,16 @@ export function useGuardadosDePersona({
       );
   }
 
+  /** Vale desde las 07:00 siguientes: se compara con la que ya tendría entonces. */
   function guardia(p: PersonaFicha) {
     const { clave, soltar } = clavesDeGuardado();
-    const anterior = p.guardia;
+    const anterior = p.proximaGuardia ?? p.guardia;
     const escribir = (_: string, id: unknown) => escribirGuardia(id);
     const intentar = (id: string, visto: Visto<GuardiaVista>) => {
       const tuyo = escribir("", id);
       guardarCambio(
         vigilar(
-          () => asignarGuardia(p.id, id, { visto, clave: clave([id, visto]) }),
+          () => cambiarGuardia(p.id, id, { visto, clave: clave([id, visto]) }),
           (choque) => {
             const ahora = choque.tipo === "egresado" ? null : nombreDe(choque.datos[0]?.ahora);
             return {
@@ -338,15 +346,20 @@ export function useGuardadosDePersona({
           const claveDeshacer = crypto.randomUUID();
           const puesto = loPusisteALas();
           // La que había al guardar este intento: tras un choque es la que puso la otra persona.
-          const antes = guardias.find((g) => g.id === visto.guardia && g.activa);
+          const antes = visto.guardia ?? null;
+          // Sin guardia solo regresa quien hoy no tiene ninguna.
+          const regresa = antes ? guardias.some((g) => g.id === antes && g.activa) : !p.guardia;
+          const nombre = nombreDe(id) ?? "";
           return {
-            mensaje: `${p.nombre} pasa a la guardia ${nombreDe(id) ?? ""} desde hoy.`,
+            mensaje: r.vuelve
+              ? `${p.nombre} se queda en la ${nombre}.`
+              : `${p.nombre} ${p.guardia ? "pasa" : "entra"} a la ${nombre} ${aLasSiete(r.desde, hoy)}.`,
             // Si ya estaba así, no hay nada suyo que deshacer.
             deshacer:
-              antes && !r.igual
+              regresa && !r.igual
                 ? vigilar(
                     () =>
-                      asignarGuardia(p.id, antes.id, {
+                      cambiarGuardia(p.id, antes, {
                         visto: congelar({ guardia: id }),
                         clave: claveDeshacer,
                       }),

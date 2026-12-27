@@ -23,6 +23,7 @@ import type {
   DatosAltaBase,
   DatosAltaResidente,
   DatosAusencia,
+  GuardiaCambiada,
   MotivoTurno,
   Resultado,
   ResultadoConChoque,
@@ -45,6 +46,7 @@ export type {
   DatosAltaBase,
   DatosAltaResidente,
   DatosAusencia,
+  GuardiaCambiada,
   MotivoTurno,
   Resultado,
 } from "@/lib/datos/jefatura/operaciones";
@@ -302,14 +304,14 @@ export async function ordenarRotacion(
   return entregar(await casos.ordenarRotacion(s, orden, lo));
 }
 
-export async function asignarGuardia(
+export async function cambiarGuardia(
   residenteId: string,
-  guardiaId: string,
+  guardiaId: string | null,
   proteccion?: Proteccion<GuardiaVista>,
-): Promise<Resultado<{ id: string; igual: boolean }>> {
+): Promise<Resultado<GuardiaCambiada>> {
   const s = await jefe();
   if ("ok" in s) return s;
-  return entregar(await casos.asignarGuardia(s, residenteId, guardiaId, proteccion));
+  return entregar(await casos.cambiarGuardia(s, residenteId, guardiaId, proteccion));
 }
 
 export async function desbloquearPin(personaId: string): Promise<Resultado> {

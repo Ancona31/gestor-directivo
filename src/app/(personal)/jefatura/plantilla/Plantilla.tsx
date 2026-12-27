@@ -266,7 +266,7 @@ export function Plantilla({
   const protegidos = useGuardadosDePersona({
     cambios: { guardar, limpiar },
     guardias,
-    anio,
+    hoy,
     cerrarPregunta: () => setEdicion(null),
   });
 
@@ -449,20 +449,21 @@ export function Plantilla({
     });
   }
 
-  /** Cambia la guardia desde hoy (la anterior queda en la historia). */
+  /** Cambia la guardia desde las 07:00 siguientes (la anterior queda en la historia). */
   function editarGuardia(p: PersonaFicha) {
     const guardarGuardia = protegidos.guardia(p);
     setEdicion({
       titulo: "Guardia",
       definicion: {
         tipo: "opcion",
-        valor: p.guardia?.id ?? null,
+        valor: (p.proximaGuardia ?? p.guardia)?.id ?? null,
         opciones: guardias
           .filter((g) => g.activa)
           .map((g) => ({ valor: g.id, etiqueta: `Guardia ${g.nombre}` })),
       },
       guardar: (valor) => {
-        if (typeof valor !== "string" || valor === p.guardia?.id) return setEdicion(null);
+        if (typeof valor !== "string" || valor === (p.proximaGuardia ?? p.guardia)?.id)
+          return setEdicion(null);
         guardarGuardia(valor);
       },
     });
@@ -576,7 +577,7 @@ export function Plantilla({
             titulo="Guardia y rotación"
             pie={
               p.activo
-                ? "Todo residente pertenece a una guardia. Al cambiarla rige desde hoy; la anterior queda en su historia."
+                ? "Todo residente pertenece a una guardia. El cambio vale desde las 07:00 siguientes; la anterior queda en su historia."
                 : undefined
             }
           >

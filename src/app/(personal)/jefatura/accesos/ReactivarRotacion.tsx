@@ -33,7 +33,7 @@ export function ReactivarRotacion({
   const protegidos = useGuardadosDePersona({
     cambios: { guardar, limpiar },
     guardias,
-    anio: Number(hoy.slice(0, 4)),
+    hoy,
     cerrarPregunta: alCerrar,
   });
   return (

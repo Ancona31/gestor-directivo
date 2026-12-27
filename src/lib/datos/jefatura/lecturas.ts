@@ -73,8 +73,8 @@ export interface PersonaFicha {
   rotacionesAnteriores: { inicio: string | null; fin: string }[];
   /** Guardia vigente hoy; null = sin guardia asignada (pendiente para el jefe) o ya terminó su rotación. */
   guardia: GuardiaDePersona | null;
-  /** Sin guardia hoy, pero ya con una que empieza otro día (al autorizar vale desde las 07:00 siguientes). */
-  proximaGuardia: { nombre: string; desde: string } | null;
+  /** La que empieza otro día, a las 07:00: entra a ella o, si hoy tiene otra, pasa. */
+  proximaGuardia: { id: string; nombre: string; desde: string } | null;
   dias: Record<ActividadSemanal, number[]>;
   /** Ausencias vigentes o por venir (no anuladas), de la más próxima a la más lejana. */
   ausencias: AusenciaFicha[];
@@ -93,12 +93,12 @@ export interface PersonaFicha {
 
 /**
  * Plantilla completa del servicio (activos e inactivos) con sus datos propios, guardia, días,
- * ausencias y dispositivos.
+ * ausencias y dispositivos. `relevo`: el día de las 07:00 siguientes, desde el que vale un cambio de guardia.
  */
 export async function leerPlantilla(
   cliente: ClienteSupabase,
   zona: string,
-): Promise<{ personas: PersonaFicha[]; hoy: string }> {
+): Promise<{ personas: PersonaFicha[]; hoy: string; relevo: string }> {
   const ahora = new Date();
   const hoy = fechaEn(ahora, zona);
   const diaGuardia = diaDeGuardiaEn(ahora, zona);
@@ -207,7 +207,7 @@ export async function leerPlantilla(
     const finRotacion = r?.fin_rotacion ?? null;
     const termino = terminoRotacion({ finRotacion }, hoy);
     const g = termino ? undefined : guardiaDe.get(p.id);
-    const proxima = g || termino ? undefined : proximaDe.get(p.id);
+    const proxima = termino ? undefined : proximaDe.get(p.id);
     const rotacion = rotacionDe.get(p.id);
     const enlace = enlaceDe.get(p.id);
     return {
@@ -229,7 +229,9 @@ export async function leerPlantilla(
       rotacionesAnteriores: (rotacion?.anteriores ??
         []) as unknown as PersonaFicha["rotacionesAnteriores"],
       guardia: g ? { id: g.id, nombre: g.nombre, activa: g.activa } : null,
-      proximaGuardia: proxima?.g ? { nombre: proxima.g.nombre, desde: proxima.desde } : null,
+      proximaGuardia: proxima?.g
+        ? { id: proxima.g.id, nombre: proxima.g.nombre, desde: proxima.desde }
+        : null,
       dias: { quirofano: diasDe("quirofano"), consulta: diasDe("consulta") },
       ausencias: suyas,
       ausenteHoy: suyas.find((a) => a.desde <= hoy && hoy <= a.hasta) ?? null,
@@ -245,7 +247,7 @@ export async function leerPlantilla(
         .map((x) => ({ id: x.id, desde: x.desde, hasta: x.hasta, version: x.version })),
     };
   });
-  return { personas, hoy };
+  return { personas, hoy, relevo: sumarDias(diaGuardia, 1) };
 }
 
 /** Una persona del servicio por su id (la RLS decide si se ve), para registrar su ausencia. */

@@ -11,10 +11,12 @@ import {
   psql,
   sembrarJefatura,
 } from "./apoyo/supabase";
+import { esperarHidratacion } from "./apoyo/reposo";
 
 // «Deshacer» la guardia de un residente con dos personas y los guardados protegidos (1323), contra
-// el Supabase local y con datos ficticios. Beto (el jefe) usa la ficha de Configuración › Personas y
-// acceso › Residentes; Ana (la suplente) guarda con su propia cuenta por la API. La regla:
+// el Supabase local y con datos ficticios. Beto (el jefe) toca la letra en Configuración › Personas y
+// acceso › Residentes (en la lista o, en el teléfono, en la ficha); Ana (la suplente) guarda con su
+// propia cuenta por la API. La regla: el cambio vale desde las 07:00 siguientes y hoy nada se mueve;
 // «Deshacer» devuelve la guardia que había al guardar, y solo se ofrece a quien cambió algo.
 test.skip(!haySupabase, motivoSinSupabase);
 test.setTimeout(120_000);
@@ -53,28 +55,32 @@ async function preparar() {
   const ana = clienteAnonimo();
   expect((await ana.auth.signInWithPassword(cuenta)).error).toBeNull();
 
-  /** La guardia que rige para el residente, según la base. */
-  const enLaBase = () =>
+  /** La guardia del residente según la base: hoy (0) o desde las 07:00 siguientes (1). */
+  const laDel = (dia: 0 | 1) =>
     psql(`select g.nombre from public.guardia_asignaciones a join public.guardias g on g.id = a.guardia_id
            where a.residente_id = '${residenteId}' and a.anulado_en is null
-             and a.desde <= app.dia_de_guardia(now())
-             and (a.hasta is null or a.hasta >= app.dia_de_guardia(now()))`);
+             and a.desde <= app.dia_de_guardia(now()) + ${dia}
+             and (a.hasta is null or a.hasta >= app.dia_de_guardia(now()) + ${dia})`);
+  const enLaBase = () => laDel(1);
   const anaPone = async (nombre: "A" | "B" | "C") => {
     const guardia = psql(
       `select id from public.guardias where servicio_id = '${j.servicioId}' and nombre = '${nombre}'`,
     );
     const r = await ana
       .schema("app")
-      .rpc("fn_asignar_guardia", { p_residente: residenteId, p_guardia: guardia });
+      .rpc("fn_cambiar_guardia", { p_residente: residenteId, p_guardia: guardia });
     expect(r.error).toBeNull();
     await expect.poll(enLaBase).toBe(nombre);
   };
-  return { j, residenteId, enLaBase, anaPone, ana };
+  return { j, residenteId, laDel, enLaBase, anaPone, ana };
 }
+
+const PASA = (nombre: string, letra: string) =>
+  new RegExp(`^${nombre} pasa a la ${letra} (hoy|mañana) a las 07:00\\.$`);
 
 type Escenario = Awaited<ReturnType<typeof preparar>>;
 
-/** Beto entra y abre la pregunta «Guardia» de la ficha: lo que ve ahí, la A, es «lo que vio». */
+/** Beto entra y abre las letras de la persona: lo que ve ahí, la A, es «lo que vio». */
 async function abrirGuardia(page: Page, { j, residenteId }: Escenario, telefono: boolean) {
   await page.goto("/entrar");
   await page.getByLabel("Correo").fill(j.correo);
@@ -83,14 +89,21 @@ async function abrirGuardia(page: Page, { j, residenteId }: Escenario, telefono:
   await expect(page).toHaveURL(/\/jefatura$/);
   const lista = "/configuracion/personas/residentes";
   await page.goto(telefono ? `${lista}/${residenteId}` : `${lista}?persona=${residenteId}`);
-  const ficha = page.locator(`[data-ficha-persona="${residenteId}"]:visible`);
-  const datos = ficha.locator('[data-seccion="datos"]');
-  await datos.locator("summary").click();
-  await expect(datos.getByText("Guardia A", { exact: true })).toBeVisible();
-  await datos.getByRole("button", { name: /^Guardia/ }).click();
-  const pregunta = page.getByRole("dialog", { name: "Guardia", exact: true });
-  await expect(pregunta.getByRole("radio", { name: "Guardia A" })).toBeChecked();
-  return { ficha, datos, pregunta };
+  // En la computadora, la letra de la lista; en el teléfono, la de su ficha.
+  const zona = telefono
+    ? page.locator(`[data-ficha-persona="${residenteId}"]:visible`)
+    : page.getByRole("navigation", { name: "Residentes" }).locator("..");
+  if (telefono) await zona.locator('[data-seccion="datos"] summary').click();
+  const boton = zona.getByRole("button", { name: `Guardia de ${j.residente}: A. Cambiar` });
+  await esperarHidratacion(boton);
+  await boton.click();
+  const letras = page.locator(`[data-letras-de="${residenteId}"]:visible`);
+  await expect(letras.getByText(/El cambio vale desde (hoy|mañana) a las 07:00\./)).toBeVisible();
+  await expect(letras.getByRole("button", { name: "A", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  return { zona, boton, letras };
 }
 
 for (const [equipo, viewport] of [
@@ -105,10 +118,10 @@ for (const [equipo, viewport] of [
       page,
     }) => {
       const e = await preparar();
-      const { ficha, datos, pregunta } = await abrirGuardia(page, e, telefono);
+      const { zona, boton, letras } = await abrirGuardia(page, e, telefono);
       await e.anaPone("B");
 
-      await pregunta.getByText("Guardia C", { exact: true }).click();
+      await letras.getByRole("button", { name: "C", exact: true }).click();
       const tarjeta = page.getByRole("dialog", { name: "La guardia ya cambió" });
       await expect(tarjeta).toBeVisible();
       const ahora = tarjeta.locator("[data-choque-renglon=ahora]");
@@ -123,34 +136,56 @@ for (const [equipo, viewport] of [
 
       await tarjeta.getByRole("button", { name: "Poner guardia C" }).click();
       await expect(tarjeta).toBeHidden();
-      await expect(pregunta).toBeHidden();
-      await expect(
-        ficha.getByText(`${e.j.residente} pasa a la guardia C desde hoy.`),
-      ).toBeVisible();
+      await expect(letras).toBeHidden();
+      await expect(zona.getByText(PASA(e.j.residente, "C"))).toBeVisible();
+      await expect(zona.getByText(/Pasa a la C (hoy|mañana) a las 07:00/)).toBeVisible();
       await expect.poll(e.enLaBase).toBe("C");
+      // Hoy sigue en la suya.
+      expect(e.laDel(0)).toBe("A");
+      await expect(boton).toBeVisible();
 
-      await ficha.getByRole("button", { name: "Deshacer" }).click();
-      await expect(ficha.getByText("Se deshizo el cambio.")).toBeVisible();
+      await zona.getByRole("button", { name: "Deshacer" }).click();
+      await expect(zona.getByText("Se deshizo el cambio.")).toBeVisible();
       await expect.poll(e.enLaBase).toBe("B");
-      await expect(datos.getByText("Guardia B", { exact: true })).toBeVisible();
+      await expect(zona.getByText(/Pasa a la B (hoy|mañana) a las 07:00/)).toBeVisible();
     });
 
     test("si Ana ya había puesto la misma guardia, queda y no se ofrece «Deshacer»", async ({
       page,
     }) => {
       const e = await preparar();
-      const { ficha, datos, pregunta } = await abrirGuardia(page, e, telefono);
+      const { zona, letras } = await abrirGuardia(page, e, telefono);
       await e.anaPone("C");
 
-      await pregunta.getByText("Guardia C", { exact: true }).click();
+      await letras.getByRole("button", { name: "C", exact: true }).click();
       // El aviso ya salió: a partir de aquí se sabe si trae «Deshacer».
-      await expect(
-        ficha.getByText(`${e.j.residente} pasa a la guardia C desde hoy.`),
-      ).toBeVisible();
+      await expect(zona.getByText(PASA(e.j.residente, "C"))).toBeVisible();
       await expect(page.getByRole("dialog")).toHaveCount(0);
-      await expect(ficha.getByRole("button", { name: "Deshacer" })).toHaveCount(0);
-      await expect(datos.getByText("Guardia C", { exact: true })).toBeVisible();
+      await expect(zona.getByRole("button", { name: "Deshacer" })).toHaveCount(0);
       await expect.poll(e.enLaBase).toBe("C");
+    });
+
+    test("antes de que valga se puede cambiar otra vez, y volver a la de hoy la deja como estaba", async ({
+      page,
+    }) => {
+      const e = await preparar();
+      const { zona, boton, letras } = await abrirGuardia(page, e, telefono);
+      await letras.getByRole("button", { name: "B", exact: true }).click();
+      await expect(zona.getByText(PASA(e.j.residente, "B"))).toBeVisible();
+      await boton.click();
+      // La marcada es la que tendrá.
+      await expect(letras.getByRole("button", { name: "B", exact: true })).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
+      await letras.getByRole("button", { name: "C", exact: true }).click();
+      await expect(zona.getByText(PASA(e.j.residente, "C"))).toBeVisible();
+      await expect.poll(e.enLaBase).toBe("C");
+      await boton.click();
+      await letras.getByRole("button", { name: "A", exact: true }).click();
+      await expect(zona.getByText(`${e.j.residente} se queda en la A.`)).toBeVisible();
+      await expect(zona.getByText(/Pasa a la/)).toHaveCount(0);
+      expect([e.laDel(0), e.enLaBase()]).toEqual(["A", "A"]);
     });
 
     test("«Deshacer» una guardia desactivada la regresa a su lugar; «Reactivar», al final", async ({
@@ -169,7 +204,7 @@ for (const [equipo, viewport] of [
       await page.getByLabel("Contraseña").fill(j.contrasena);
       await page.getByRole("button", { name: "Entrar" }).click();
       await expect(page).toHaveURL(/\/jefatura$/);
-      await page.goto("/jefatura/guardias");
+      await page.goto("/configuracion/personas/residentes/guardias");
       const elegir = async (opcion: string) => {
         await page.getByRole("button", { name: "Opciones de la guardia B" }).click();
         await page.getByRole("menuitem", { name: opcion }).click();

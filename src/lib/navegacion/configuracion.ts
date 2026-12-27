@@ -62,7 +62,7 @@ export const PARTES: readonly Parte[] = [
     etiqueta: "Piso",
     icono: "cama",
     color: "turquesa",
-    descripcion: "Camas, guardias, alertas, laboratorios e impresos",
+    descripcion: "Camas, rol, entrega, alertas, laboratorios e impresos",
   },
   {
     clave: "quirofano",
@@ -133,10 +133,10 @@ export const GRUPOS_PISO: readonly GrupoPiso[] = [
   {
     clave: "guardias",
     href: grupo("guardias"),
-    etiqueta: "Guardias y rol",
+    etiqueta: "Rol y entrega",
     icono: "reloj-arena",
     color: "indigo",
-    descripcion: "Guardias de residentes, rol y entrega",
+    descripcion: "Rol de médico tratante y hora de corte",
   },
   {
     clave: "alertas",
@@ -321,7 +321,8 @@ export function grupoMaterial(clave: ClaveGrupoMaterial): GrupoDeParte<ClaveGrup
 }
 
 /** Páginas dentro de una parte que no son un grupo de Piso. */
-export const RUTA_GUARDIAS_RESIDENTES = `${grupo("guardias")}/residentes`;
+/** Guardias y rotación de los residentes (pedido 120): antes en Piso y en /jefatura/guardias, que llevan aquí. */
+export const RUTA_GUARDIAS = `${pestana("residentes")}/guardias`;
 export const RUTA_ROL_TRATANTE = `${grupo("guardias")}/rol`;
 export const RUTA_LOGO_MEMBRETE = `${RUTA_PARTE.hospital}/identidad`;
 export const RUTA_HORARIO_JEFATURA = `${RUTA_PARTE.hospital}/horario`;
@@ -341,7 +342,7 @@ export const PANTALLAS_DE_PARTE: readonly { href: string; etiqueta: string; part
     { href: "/jefatura/accesos", etiqueta: "Accesos", parte: "personas" },
     { href: "/jefatura/dispositivos", etiqueta: "Dispositivos", parte: "personas" },
     { href: "/jefatura/servicio", etiqueta: "Servicio", parte: "piso" },
-    { href: "/jefatura/guardias", etiqueta: "Guardias", parte: "piso" },
+    { href: "/jefatura/guardias", etiqueta: "Guardias y rotación", parte: "personas" },
     { href: "/jefatura/rol", etiqueta: "Rol", parte: "piso" },
     { href: "/jefatura/turnos", etiqueta: NOMBRE_HORARIO_JEFATURA, parte: "hospital" },
     { href: "/jefatura/identidad", etiqueta: "Identidad de la unidad", parte: "hospital" },
@@ -465,6 +466,12 @@ export const AJUSTES: readonly Ajuste[] = [
     "Guardia del residente",
     "Rotación · acceso hasta",
   ]),
+  ...ajustes("personas", `${PERSONAS("residentes")} › Guardias y rotación`, RUTA_GUARDIAS, [
+    "Guardias y rotación",
+    "Guardias de residentes",
+    "Rotación de guardias",
+    "Ausencias de residentes",
+  ]),
   ...ajustes("personas", PERSONAS("colegiada"), pestanaPersonas("colegiada").href, [
     "Colegiada",
     "Moderadores",
@@ -515,8 +522,6 @@ export const AJUSTES: readonly Ajuste[] = [
     "Retirados por error y anulados",
   ]),
   ...ajustes("piso", PISO("guardias"), grupoPiso("guardias").href, [
-    "Guardias de residentes",
-    "Rotación de guardias",
     "Rol de médico tratante",
     "Hora de corte de la entrega de guardia",
   ]),

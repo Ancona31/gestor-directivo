@@ -4,7 +4,7 @@ import {
   altaMedicoBase,
   altaResidente,
   anularSuplencia,
-  asignarGuardia,
+  cambiarGuardia,
   cambiarRotacion,
   crearGuardia,
   deshacerReactivacion,
@@ -109,7 +109,7 @@ describe("guardados de personas", () => {
   it("el choque llega a la pantalla con quién y cuándo, y se refresca lo que se ve", async () => {
     const casos = [
       await cambiarRotacion(sesion(null, CHOCA("rotacion", { fin: null })).s, "r1", true, null),
-      await asignarGuardia(sesion(null, CHOCA("guardia", "g2")).s, "r1", "g3"),
+      await cambiarGuardia(sesion(null, CHOCA("guardia", "g2")).s, "r1", "g3"),
       await nombrarSuplente(
         sesion(null, CHOCA("suplencia", { desde: "2027-01-10", hasta: "2027-01-12" })).s,
         "m1",
