@@ -4,13 +4,19 @@
  * "Anular ingreso" mientras dure el plazo (15 min en la base; quien ingresó o el jefe), con el
  * tiempo restante dicho en palabras. Sin diálogo previo: anular es inmediato, y quien se
  * equivocó vuelve al embudo con lo capturado. Pasado el plazo desaparece (el jefe usa "Retirar
- * por error"). Pieza para la ficha del recién ingresado y para el aterrizaje tras ingresar.
+ * por error"). Con cirugía pedida en ese ingreso, sale antes la tarjeta con lo que se cancela (1464). Pieza para la ficha del recién ingresado y para el aterrizaje tras ingresar.
  */
-import { useEffect, useState, useTransition } from "react";
+import { lazy, Suspense, useEffect, useState, useTransition } from "react";
 import { Aviso, Boton } from "@/componentes/ui";
 import { anulableAun } from "@/lib/dominio/censo";
+import { loVistoDe, type CirugiaDelEgreso } from "@/lib/dominio/censo/egreso-con-cirugia";
+import type { RegistroQuitado } from "@/lib/dominio/censo/registro-por-error";
 import { anularIngresoAccion } from "@/app/(personal)/censo/ingresar/acciones";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
+
+const Tarjeta = lazy(() =>
+  import("../salidas/RegistroConCirugia").then((m) => ({ default: m.RegistroConCirugia })),
+);
 
 /** "quedan 14 minutos" · "queda 1 minuto" · "queda menos de un minuto". */
 export function tiempoRestanteEnPalabras(ms: number): string {
@@ -35,33 +41,58 @@ export function useAhora(cadaMs = 15_000): number | null {
 
 export function AnularIngreso({
   estanciaId,
+  paciente,
   anulableHasta,
   alAnular,
   variante = "boton",
 }: {
   estanciaId: string;
+  paciente: string;
   anulableHasta: string | null;
-  /** Tras anular (p. ej. volver al embudo con lo capturado). */
-  alAnular: () => void;
+  /** Tras anular (p. ej. volver al embudo con lo capturado). `vistas`: las cirugías que enseñó la tarjeta. */
+  alAnular: (
+    r: Extract<RegistroQuitado, { hecho: true }>,
+    vistas: readonly CirugiaDelEgreso[],
+  ) => void;
   /** boton: "Anular ingreso" con el tiempo · deshacer: el "Deshacer" del aviso tras ingresar. */
   variante?: "boton" | "deshacer";
 }) {
   const ahora = useAhora();
   const [anulando, iniciar] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  if (ahora === null || !anulableAun(anulableHasta, new Date(ahora))) return null;
+  const [cirugias, setCirugias] = useState<CirugiaDelEgreso[]>([]);
+  const [cambio, setCambio] = useState(false);
+  const [abierta, setAbierta] = useState(false);
+  // Con la tarjeta abierta no se va sola al vencer el plazo: al confirmar, la base lo dice.
+  if (ahora === null || (!abierta && !anulableAun(anulableHasta, new Date(ahora)))) return null;
   const restante = tiempoRestanteEnPalabras(Date.parse(anulableHasta as string) - ahora);
-  const anular = () =>
+  /** Sin tarjeta no se veía ninguna: si tiene, la base no guarda y contesta cuáles son. */
+  const anular = (vistas: readonly CirugiaDelEgreso[]) =>
     iniciar(async () => {
       setError(null);
-      const r = await anularIngresoAccion(estanciaId).catch(siFallaLaAccion(() => null));
-      if (r?.ok) alAnular();
-      else setError(r?.error ?? "No hubo conexión. Intenta de nuevo.");
+      const r = await anularIngresoAccion(estanciaId, loVistoDe(vistas)).catch(
+        siFallaLaAccion(() => null),
+      );
+      if (!r?.ok) setError(r?.error ?? "No hubo conexión. Intenta de nuevo.");
+      else if (r.valor.hecho) {
+        setAbierta(false);
+        alAnular(r.valor, vistas);
+      } else {
+        setCambio(vistas.length > 0);
+        setCirugias(r.valor.cirugias);
+        // Ya no tiene ninguna: vuelve a quedar el botón de siempre.
+        setAbierta(r.valor.cirugias.length > 0);
+      }
     });
   return (
     <div className="flex flex-col gap-2">
       {variante === "deshacer" ? (
-        <Boton variante="plano" cargando={anulando} textoCargando="Anulando…" onClick={anular}>
+        <Boton
+          variante="plano"
+          cargando={anulando}
+          textoCargando="Anulando…"
+          onClick={() => anular([])}
+        >
           Deshacer
         </Boton>
       ) : (
@@ -70,12 +101,27 @@ export function AnularIngreso({
           ancho="completo"
           cargando={anulando}
           textoCargando="Anulando…"
-          onClick={anular}
+          onClick={() => anular([])}
         >
           Anular ingreso · {restante}
         </Boton>
       )}
-      {error ? (
+      {cirugias.length ? (
+        <Suspense>
+          <Tarjeta
+            abierto={abierta}
+            como="anular"
+            paciente={paciente}
+            cirugias={cirugias}
+            cambio={cambio}
+            guardando={anulando}
+            error={error}
+            alConfirmar={() => anular(cirugias)}
+            alCerrar={() => setAbierta(false)}
+          />
+        </Suspense>
+      ) : null}
+      {error && !abierta ? (
         <Aviso tono="error" anunciar="urgente">
           {error}
         </Aviso>

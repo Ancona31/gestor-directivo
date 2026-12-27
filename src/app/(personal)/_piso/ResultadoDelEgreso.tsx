@@ -13,6 +13,7 @@ import { camaQuePerdio } from "@/lib/dominio/censo";
 import { loQueRegreso } from "@/lib/dominio/censo/egreso-con-cirugia";
 import { noSabemos } from "@/lib/navegacion/acciones";
 import { deshacerEseEgresoAccion } from "../censo/[estancia]/acciones-salidas";
+import { deshacerRegistroAccion } from "./acciones";
 import { useAnunciaDeshacer } from "./deshacer-a-la-vista";
 import {
   mostrarResultado,
@@ -41,10 +42,11 @@ export function ResultadoDelEgreso() {
   const deshacer = (e: EgresadoSinCirugia) =>
     iniciar(async () => {
       setError(null);
-      const d = await deshacerEseEgresoAccion(e.estanciaId, {
-        egreso: e.egreso,
-        desde: "aviso",
-      }).catch(noSabemos);
+      const d = await (
+        e.deshace === "registro"
+          ? deshacerRegistroAccion(e.estanciaId, e.egreso)
+          : deshacerEseEgresoAccion(e.estanciaId, { egreso: e.egreso, desde: "aviso" })
+      ).catch(noSabemos);
       if (d.ok)
         mostrarResultado({
           tipo: "regreso",
@@ -113,10 +115,8 @@ export function ResultadoDelEgreso() {
             tono={regreso.cirugia.enSuLugar ? "verde" : undefined}
           />
         ) : null}
-        {egresado ? (
-          <p className="mx-1.5 text-subencabezado text-texto-secundario">
-            Se puede deshacer hasta las 07:00; después, solo el jefe.
-          </p>
+        {egresado?.plazo ? (
+          <p className="mx-1.5 text-subencabezado text-texto-secundario">{egresado.plazo}</p>
         ) : null}
         {error ? (
           <Aviso tono="atencion" titulo="No se deshizo" anunciar="urgente">

@@ -176,7 +176,7 @@ begin
    where c.estancia_id = e.id and c.servicio_id = v_servicio and c.origen <> 'piso' and c.estado in ('realizada', 'cancelada');
   return jsonb_build_object('estancia_id', e.id, 'anulada', true, 'repetida', false, 'rol_devuelto', v_devuelto,
                             'pendientes_cancelados', n, 'registro', e.invalidada_en, 'quirofano', v_quirofano,
-                            'se_deshace', v_urgencias = 0 and coalesce(app.puede_deshacer_anulado(e), false));
+                            'se_deshace', v_urgencias = 0 and coalesce(app.puede_deshacer_anulado(e), false), 'deshacer_min', v_min);
 end $$;
 comment on function app.fn_anular_ingreso(uuid, text, jsonb) is
   'Anula el ingreso en sus primeros minutos (quien lo hizo o el jefe) y quita su cirugía programada (1464)';

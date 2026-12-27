@@ -9,6 +9,7 @@ import {
   type CirugiaDelPlan,
   type CirugiaDeRegreso,
   type CirugiaQuitada,
+  type CirugiaVista,
   type MotivoPrevisto,
   type MotivoDelEgreso,
 } from "@/lib/dominio/censo/egreso-con-cirugia";
@@ -63,15 +64,18 @@ export async function leerCirugiasDelEgreso(
     .schema("app")
     .rpc("cirugias_para_egreso", { p_estancia: estanciaId });
   if (error) throw errorCenso(error);
-  const cirugias = crudos(data, "cirugias").map((c) => ({
+  return { cirugias: abiertasDe(data), previsto: previstoDe((data as Crudo | null)?.previsto) };
+}
+
+/** Las cirugías abiertas, como las contestan `cirugias_para_egreso` y `cirugias_para_retirar`. */
+export const abiertasDe = (x: unknown): CirugiaDelEgreso[] =>
+  crudos(x, "cirugias").map((c) => ({
     id: String(c.cirugia_id),
     ...lugar(c),
     esHoy: c.es_hoy === true,
     porCerrar: c.por_cerrar === true,
     material: material(c, (m) => ({ confirmado: m.confirmado === true })),
   }));
-  return { cirugias, previsto: previstoDe((data as Crudo | null)?.previsto) };
-}
 
 /** null: era un egreso repetido y esta vez no quitó nada. */
 export const quitadasDe = (x: unknown): CirugiaQuitada[] | null =>
@@ -96,14 +100,21 @@ export const regresadasDe = (x: unknown): CirugiaDeRegreso[] =>
     material: material(c, (m) => ({ igual: m.resultado === "igual" })),
   }));
 
+export const vistasValidas = (x: unknown): CirugiaVista[] =>
+  (Array.isArray(x) ? (x as (CirugiaVista | null)[]) : []).flatMap((v) =>
+    v && UUID.test(String(v.id))
+      ? [{ id: v.id, sala: texto(v.sala), fecha: texto(v.fecha), hora: texto(v.hora) }]
+      : [],
+  );
+export const vistasParaLaBase = (vistas: readonly CirugiaVista[]) =>
+  vistas.map(({ id, sala, fecha, hora }) => ({ cirugia_id: id, sala, fecha, hora }));
+
 /** Lo que llega del navegador, con su forma; si no viene, no se veía ninguna. */
 export function cirugiaDelPlanValida(x: CirugiaDelPlan | undefined): CirugiaDelPlan {
   return {
     motivo: motivoValido(x?.motivo),
     detalle: texto(x?.detalle)?.trim() || undefined,
-    vistas: (Array.isArray(x?.vistas) ? x.vistas : [])
-      .filter((v) => UUID.test(String(v?.id)))
-      .map((v) => ({ id: v.id, sala: texto(v.sala), fecha: texto(v.fecha), hora: texto(v.hora) })),
+    vistas: vistasValidas(x?.vistas),
     ...(x?.previsto === undefined ? {} : { previsto: texto(x.previsto) }),
   };
 }
@@ -111,6 +122,6 @@ export function cirugiaDelPlanValida(x: CirugiaDelPlan | undefined): CirugiaDelP
 export const cirugiaParaLaBase = (c: CirugiaDelPlan): Json => ({
   motivo: c.motivo ?? null,
   detalle: c.detalle ?? null,
-  vistas: c.vistas.map(({ id, sala, fecha, hora }) => ({ cirugia_id: id, sala, fecha, hora })),
+  vistas: vistasParaLaBase(c.vistas),
   ...(c.previsto === undefined ? {} : { previsto: c.previsto }),
 });

@@ -1763,37 +1763,6 @@ export async function enteradoPrioritarios(
   return llamar(cliente, "fn_prioridad_enterado", { p_avisos: claves as unknown as Json });
 }
 
-/**
- * Anula el ingreso en sus primeros minutos (anular_ingreso_min, 15 de fábrica): quien lo hizo o
- * el jefe. Sale del censo sin egreso, libera la cama, cancela sus pendientes, devuelve el turno
- * del rol si nadie lo usó después y no cuenta en ninguna estadística. Repetir no hace nada.
- */
-export async function anularIngreso(
-  cliente: ClienteSupabase,
-  estanciaId: string,
-  motivo?: string,
-): Promise<{ anulada: boolean; repetida: boolean; rolDevuelto: boolean }> {
-  const r = (await llamar(
-    cliente,
-    "fn_anular_ingreso",
-    sinVacios({ p_estancia: estanciaId, p_motivo: motivo }),
-  )) as unknown as {
-    anulada: boolean;
-    repetida: boolean;
-    rol_devuelto: boolean;
-  };
-  return { anulada: r.anulada, repetida: r.repetida, rolDevuelto: r.rol_devuelto };
-}
-
-/** Solo el jefe, con motivo: saca al paciente del censo "por error" (sin egreso, fuera de toda estadística). */
-export async function retirarPorError(
-  cliente: ClienteSupabase,
-  estanciaId: string,
-  motivo: string,
-): Promise<Estancia> {
-  return llamar(cliente, "fn_retirar_por_error", { p_estancia: estanciaId, p_motivo: motivo });
-}
-
 /** Solo el jefe: devuelve al censo un ingreso anulado o retirado por error. */
 export async function restituirEstancia(
   cliente: ClienteSupabase,
