@@ -1,4 +1,4 @@
--- 1603 · Cambiar el periodo completo de la rotación desde la ficha: primer y último día o de planta; la guardia que espera
+-- 1437 · Cambiar el periodo completo de la rotación desde la ficha: primer y último día o de planta; la guardia que espera
 -- se mueve con el primer día; «Deshacer», choque y repetido con la regla común; sin ver ni tocar al vecino.
 begin;
 \ir lib/acceso_dos_hospitales.sql
@@ -131,6 +131,13 @@ begin
   -- Si a quien suplía lo dieron de baja, la agenda ya no enseña esa suplencia y no lo detiene.
   reset role;
   update public.personal set activo = false where id = a1;
+  -- La de hoy ya empezó: esa sí la termina.
+  insert into public.suplencias_guardia (unidad_id, servicio_id, dia, residente_id)
+  values (pg_temp.k('ua'), pg_temp.k('sa'), pg_temp.dia(), a2);
+  set local role authenticated;
+  assert pg_temp.falla(format(q, a2, h + 6, h + 12)) ->> 'pista' = 'suple_antes';
+  reset role;
+  delete from public.suplencias_guardia where residente_id = a2 and dia = pg_temp.dia();
   set local role authenticated;
   perform app.fn_cambiar_periodo(a2, true, h + 6, h + 12);
   perform app.fn_cambiar_periodo(a2, true, h + 5, h + 12);

@@ -5982,6 +5982,9 @@ export type Database = {
 "sumar_al_minuto":
 { Args: { "p_clave": string }; Returns: undefined
                            },
+"suple_ese_dia":
+{ Args: { "p_dia": string,"p_persona": string,"p_servicio": string }; Returns: boolean
+                           },
 "suyo_o_del_jefe":
 { Args: { "p_personal": string }; Returns: boolean
                            },

@@ -12,7 +12,7 @@ import {
   type Jefatura,
 } from "./apoyo/supabase";
 
-// Ficha completa (1603; maqueta del pedido 120): nadie se agrega a mano, quien aún no entra conserva su
+// Ficha completa (1437; maqueta del pedido 120): nadie se agrega a mano, quien aún no entra conserva su
 // lugar y entra con su código, y Jefatura cambia el perfil entero, con «Restablecer PIN» y el periodo
 // de la rotación. Datos ficticios. CAPTURAS_ACCESO=<carpeta> guarda las pantallas.
 test.skip(!haySupabase, motivoSinSupabase);

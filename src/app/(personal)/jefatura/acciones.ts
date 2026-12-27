@@ -222,7 +222,7 @@ export async function cambiarRotacion(
   return entregar(await casos.cambiarRotacion(s, personaId, rotante, fin, proteccion));
 }
 
-/** El periodo completo de su rotación, o de planta (1603). */
+/** El periodo completo de su rotación, o de planta (1437). */
 export async function cambiarPeriodo(
   personaId: string,
   periodo: PeriodoVisto["rotacion"],

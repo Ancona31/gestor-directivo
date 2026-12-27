@@ -80,8 +80,13 @@ begin
   assert not pg_temp.entra('a'), 'ese día sí vino';
   update public.ausentismos set cubre_dias = '{}' where personal_id = pg_temp.k('res-a2');
   update public.personal set activo = false where id = pg_temp.k('res-a2');
-  assert not pg_temp.entra('a'), 'ya no es del servicio';
+  assert pg_temp.entra('a'), 'la baja llegó con la guardia ya empezada: la termina y la entrega';
+  insert into public.suplencias_guardia (unidad_id, servicio_id, dia, residente_id)
+  values (pg_temp.k('ua'), pg_temp.k('sa'), h + 1, pg_temp.k('res-a1'));
+  update public.ausentismos set hasta = h + 1 where personal_id = pg_temp.k('res-a2');
+  assert not (app.cierre_de_periodo(pg_temp.k('res-a1'), h + 1)).de_guardia, 'la baja llegó antes de esa guardia';
   update public.personal set activo = true where id = pg_temp.k('res-a2');
+  assert (app.cierre_de_periodo(pg_temp.k('res-a1'), h + 1)).de_guardia;
   update public.residentes set rotante = true, fin_rotacion = h - 2 where personal_id = pg_temp.k('res-a2');
   assert not pg_temp.entra('a'), 'ya había terminado su rotación';
   update public.residentes set rotante = false, fin_rotacion = null where personal_id = pg_temp.k('res-a2');

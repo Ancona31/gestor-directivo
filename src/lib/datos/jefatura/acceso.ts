@@ -117,7 +117,7 @@ const PISTAS_PERIODO: Record<string, string> = {
 /**
  * El periodo completo de su rotación, desde la ficha: primer y último día, o de planta (sin fechas).
  * La guardia que lo espera se mueve con su primer día. Devuelve lo que había, para deshacer
- * (app.fn_cambiar_periodo, 1603).
+ * (app.fn_cambiar_periodo, 1437).
  */
 export async function cambiarPeriodo(
   s: SesionJefe,
