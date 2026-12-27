@@ -42,6 +42,16 @@ export interface EventoSolicitud {
   inicio?: string | null;
 }
 
+/** Lo de los estudios de una solicitud viva (1416). */
+export interface EstudiosSolicitud {
+  /** Los que pidieron de nuevo al suspenderla y siguen sin llegar. */
+  faltan: PuntoProtocolo[];
+  /** Quién puso la fecha que tiene cada uno, si no fue quien la mandó. */
+  por: Partial<Record<PuntoProtocolo, { nombre: string; en: string }>>;
+  /** Ya internado: sus estudios se leen de Piso (null si allá aún no hay ese dato). */
+  piso: ({ cama: string | null } & Record<PuntoProtocolo, string | null>) | null;
+}
+
 /** Un renglón del concentrado (`app.solicitudes_servicio_detalle`, en camelCase). */
 export interface SolicitudServicio {
   solicitudId: string;
@@ -71,27 +81,28 @@ export interface SolicitudServicio {
   operadaEl: string | null;
   suspendidaEl: string | null;
   cerradaEl: string | null;
-  /** Días hábiles; null si la lectura no los trae («Mis solicitudes», sin contar las de la cola). */
-  espera: number | null;
+  /** Días hábiles. */
+  espera: number;
   esperaCorre: boolean;
   semaforo: "verde" | "naranja" | "rojo" | null;
   incapacidad: { tipo: TipoIncapacidad; inicio: string; dias: number; prolongada: boolean } | null;
   diagnosticoCie10: string;
   /** Lo que se muestra junto al código: el complemento o, sin él, el nombre del catálogo. */
   diagnostico: string;
-  /** El complemento del médico tal cual (vacío si no escribió; null si la lectura no lo separa). */
-  diagnosticoComplemento: string | null;
+  /** El complemento del médico tal cual (vacío si no escribió). */
+  diagnosticoComplemento: string;
   diagnosticoCatalogo: string;
   diagnosticoGrupo: string;
   diagnosticoGrupoTexto: string;
   procedimientoCie9: string;
   procedimiento: string;
-  procedimientoComplemento: string | null;
+  procedimientoComplemento: string;
   procedimientoCatalogo: string;
   prioritaria: boolean;
   ruta: "ambulatoria" | "con_ingreso";
-  /** null si no se leyó (no se inventa que algo venció). */
-  protocolo: Record<PuntoProtocolo, { fecha: string; vence: string }> | null;
+  protocolo: Record<PuntoProtocolo, { fecha: string; vence: string }>;
+  /** null en las cerradas. */
+  estudios: EstudiosSolicitud | null;
   archivos: number;
   requiereMaterial: boolean;
   material: { nombre: string; estado: EstadoMaterial } | null;
@@ -246,8 +257,7 @@ export function pasaFiltros(
     const t = s.incapacidad?.tipo;
     if (!t || !((f.rt && t === "RT") || (f.eg && t === "EG"))) return false;
   }
-  // Una viva sin fechas (no se pudieron leer) no se esconde: podría estar por vencer.
-  if (f.vence && !(s.protocolo ? protocoloDe(s, hoy)?.alerta : esActiva(s))) return false;
+  if (f.vence && !protocoloDe(s, hoy).alerta) return false;
   return coincideBusqueda(s, f.q);
 }
 
@@ -294,12 +304,6 @@ function bloqueDeEstado(s: SolicitudServicio): number {
   return esActiva(s) ? 0 : s.estado === "operada" ? 1 : 2;
 }
 
-/** Compara dos números; sin dato, al final en los dos sentidos. */
-function sinDatoAlFinal(a: number | null, b: number | null, d: 1 | -1): number {
-  if (a === null || b === null) return Number(a === null) - Number(b === null);
-  return (a - b) * d;
-}
-
 export function ordenar(
   lista: readonly SolicitudServicio[],
   orden: Orden,
@@ -309,7 +313,7 @@ export function ordenar(
   const cmp = (a: SolicitudServicio, b: SolicitudServicio): number => {
     switch (orden.clave) {
       case "espera":
-        return sinDatoAlFinal(a.espera, b.espera, d);
+        return (a.espera - b.espera) * d;
       case "incapacidad":
         return ((a.incapacidad?.dias ?? -1) - (b.incapacidad?.dias ?? -1)) * d;
       case "fecha":
@@ -321,7 +325,7 @@ export function ordenar(
         return (
           grupoSugerido(a) - grupoSugerido(b) ||
           Number(b.prioritaria) - Number(a.prioritaria) ||
-          sinDatoAlFinal(a.espera, b.espera, -1)
+          b.espera - a.espera
         );
     }
   };
@@ -515,7 +519,7 @@ export function resumen(
     enCola: n("en_cola"),
     programadas: n("programada"),
     suspendidas: n("suspendida"),
-    largas: del.filter((s) => s.esperaCorre && (s.espera ?? 0) >= umbral).length,
+    largas: del.filter((s) => s.esperaCorre && s.espera >= umbral).length,
   };
 }
 
@@ -536,6 +540,8 @@ export interface PuntoVisto {
   estado: EstadoPunto;
   /** Vence el día de la cirugía programada o antes (aunque hoy siga vigente). */
   antesDeLaCirugia: boolean;
+  /** La suspendieron por este: falta el nuevo, aunque el de antes siga vigente. */
+  falta: boolean;
 }
 
 export interface ProtocoloVisto {
@@ -549,25 +555,26 @@ export interface ProtocoloVisto {
 /**
  * Cada punto con las vigencias del servicio (el vencimiento llega de la base). Un estudio vale hasta
  * el día anterior a su vencimiento (vigencias.ts). Programada: lo que vence el día de la cirugía o
- * antes cuenta como vencido «antes de la cirugía». Cerrada u operada: no aplica.
+ * antes cuenta como vencido «antes de la cirugía». Lo que falta de nuevo cuenta como vencido.
+ * Cerrada u operada, o ya internada (se lee de Piso): no aplica.
  */
-export function protocoloDe(s: SolicitudServicio, hoy: string): ProtocoloVisto | null {
+export function protocoloDe(s: SolicitudServicio, hoy: string): ProtocoloVisto {
   const { protocolo } = s;
-  if (!protocolo) return null;
-  const activa = esActiva(s);
+  const activa = esActiva(s) && !s.estudios?.piso;
   const cirugia = s.estado === "programada" ? s.fechaCirugia : null;
   const puntos = PUNTOS_PROTOCOLO.map((punto): PuntoVisto => {
     const { fecha, vence } = protocolo[punto];
     const dias = diasEntre(hoy, vence);
-    const antes = !!cirugia && vence <= cirugia && dias > 0;
+    const falta = activa && !!s.estudios?.faltan.includes(punto);
+    const antes = !falta && !!cirugia && vence <= cirugia && dias > 0;
     const estado: EstadoPunto = !activa
       ? "no_aplica"
-      : dias <= 0 || antes
+      : falta || dias <= 0 || antes
         ? "vencido"
         : dias <= AVISO_VENCE_DIAS
           ? "por_vencer"
           : "vigente";
-    return { punto, fecha, vence, estado, antesDeLaCirugia: antes };
+    return { punto, fecha, vence, estado, antesDeLaCirugia: antes, falta };
   });
   const primero = puntos.reduce((a, b) => (b.vence < a.vence ? b : a));
   return {
@@ -577,15 +584,26 @@ export function protocoloDe(s: SolicitudServicio, hoy: string): ProtocoloVisto |
   };
 }
 
+/** «Internado · cama 208». */
+export const textoInternado = ({ cama }: { cama: string | null }) =>
+  cama ? `Internado · cama ${cama}` : "Internado";
+
 /** La línea bajo las píldoras del protocolo en la tabla. */
 export function lineaProtocolo(
   p: ProtocoloVisto,
-  activa: boolean,
+  s: Pick<SolicitudServicio, "estado" | "estudios">,
 ): {
   texto: string;
   tono: "normal" | "naranja" | "rojo";
 } {
-  if (!activa) return { texto: "No aplica", tono: "normal" };
+  if (!esActiva(s)) return { texto: "No aplica", tono: "normal" };
+  if (s.estudios?.piso) return { texto: textoInternado(s.estudios.piso), tono: "normal" };
+  const faltan = p.puntos.filter((x) => x.falta);
+  if (faltan.length)
+    return {
+      texto: `Falta ${faltan.map((x) => CORTO_PUNTO[x.punto]).join(" y ")}`,
+      tono: "rojo",
+    };
   const vencidos = p.puntos.filter((x) => x.estado === "vencido");
   if (vencidos.length) {
     const nombres = vencidos.map((x) => CORTO_PUNTO[x.punto]).join(" y ");
@@ -610,6 +628,7 @@ export function lineaProtocolo(
 /** Burbuja de una píldora del protocolo. */
 export function burbujaPunto(x: PuntoVisto): string {
   const base = `${NOMBRE_PUNTO[x.punto]} del ${fechaDiaMes(x.fecha)}`;
+  if (x.falta) return `${base} · falta el nuevo`;
   if (x.estado === "vencido")
     return x.antesDeLaCirugia
       ? `${base} · vence el ${fechaDiaMes(x.vence)}, antes de la cirugía`

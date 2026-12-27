@@ -85,6 +85,7 @@ function vacio(): Omit<DatosTableroServicio, "huellaEnVivo"> {
       avisos: [],
       solicitudes: [],
       otros: [],
+      completas: [],
       pinesSinAviso: [],
       total: 0,
       pinesBloqueados: 0,
