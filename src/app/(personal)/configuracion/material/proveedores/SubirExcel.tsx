@@ -45,6 +45,7 @@ import {
   columnasDe,
   ETIQUETA_CAMPO,
   avisoDePocasClaves,
+  avisoDeSaltados,
   faltaParaLeer,
   FILAS_DE_ENCABEZADO,
   impideSeguir,
@@ -808,6 +809,7 @@ export function PasoColumnas({
   const hoja = libro.hojas[lectura.hoja];
   const falta = faltaParaLeer(lectura);
   const porSenalar = camposPorSenalar(lectura);
+  const saltados = avisoDeSaltados(leido);
   const opciones = [
     { valor: NO_VIENE, etiqueta: "No viene" },
     ...columnas.map((c) => ({
@@ -1010,9 +1012,15 @@ export function PasoColumnas({
       <p className="px-1 text-pie text-texto-secundario">
         Hoja «{hoja.nombre}», encabezados en la fila {lectura.encabezado + 1} ·{" "}
         {plural(leido.renglones.length, "renglón", "renglones")} en{" "}
-        {plural(leido.grupos, "grupo", "grupos")}.
-        {leido.filaTotales ? ` La fila de totales (${leido.filaTotales}) se aparta.` : ""}
+        {plural(leido.grupos, "grupo", "grupos")}.{saltados ? ` ${saltados}` : ""}
       </p>
+      {leido.clavesTrasTotales ? (
+        <Aviso tono="atencion" titulo={`Hay claves después de la fila ${leido.filaTotales}`}>
+          {plural(leido.clavesTrasTotales, "renglón con clave queda", "renglones con clave quedan")}{" "}
+          fuera, porque ahí termina la tabla con sus totales. Si van en el contrato, quita esa fila
+          del Excel y vuelve a subirlo.
+        </Aviso>
+      ) : null}
       {pie}
     </>
   );

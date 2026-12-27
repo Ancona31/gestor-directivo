@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   avisoDePocasClaves,
+  avisoDeSaltados,
   acomodoGuardadoDe,
   acomodoParaGuardar,
   claveDeRenglon,
@@ -17,6 +18,7 @@ import {
   reconocerColumnas,
   rellenarCombinadas,
   renglonesParaEnviar,
+  renglonesValidos,
   senalar,
   type Celda,
   type HojaLeida,
@@ -295,7 +297,8 @@ describe("leer el Excel del contrato", () => {
     expect(r.renglones[3].claveExcel).toBe("60 · 725 · 53a8");
     expect(r.renglones[0].descripcion).toBe(DESC_DCP);
     expect(r.filaTotales).toBe(15);
-    expect(r.apartados).toBe(2);
+    expect(r.apartados).toEqual([11, 14, 15, 16]);
+    expect(r.clavesTrasTotales).toBe(0);
     expect(r.grupos).toBe(2);
   });
 
@@ -838,4 +841,66 @@ describe("lo señalado se reconoce por sus encabezados", () => {
     expect(JSON.stringify(g).length + g.encabezados!.length + 30).toBeLessThan(4000);
     expect(acomodoGuardadoDe(g)?.encabezados).toEqual(g.encabezados);
   });
+});
+
+describe("lo que se salta y las claves con terminación (113)", () => {
+  const de = (filas: Celda[][]) => {
+    const lb = { hojas: [{ nombre: "Tabla", oculta: false, filas, combinadas: [] }] };
+    return leerRenglones(lb, lecturaEn(lb, 0, 0));
+  };
+  const E: Celda[] = ["CLAVE", "DESCRIPCIÓN", "PRECIO UNITARIO"];
+  const p = (clave: Celda): Celda[] => [clave, "Pieza de prueba", 100];
+
+  it("dice cuántos se saltó y en qué filas; los vacíos no cuentan", () => {
+    const r = de([
+      E,
+      ["MIEMBRO TORÁCICO", null, null],
+      p("060.725.1642"),
+      [null, null, null],
+      [null, "Nota de prueba", null],
+      p("060.725.1643"),
+    ]);
+    expect(r.renglones).toHaveLength(2);
+    expect(r.apartados).toEqual([2, 5]);
+    expect(avisoDeSaltados(r)).toBe(
+      "Se saltaron 2 renglones sin clave (títulos, notas o totales): filas 2 y 5.",
+    );
+    expect(avisoDeSaltados(de([E, p("060.725.1642")]))).toBeNull();
+    expect(avisoDeSaltados({ ...r, apartados: [2] })).toContain("Se saltó 1 renglón sin clave");
+    expect(avisoDeSaltados({ ...r, apartados: [2, 3, 4, 5, 6, 7, 8] })).toContain(
+      "filas 2, 3, 4, 5, 6 y 2 más.",
+    );
+  });
+
+  it("las claves que siguen a los totales no se pierden en silencio", () => {
+    const r = de([
+      E,
+      p("060.725.1642"),
+      ["TOTAL", null, 100],
+      p("060.725.1643"),
+      ["Firma", null, null],
+    ]);
+    expect(r.renglones).toHaveLength(1);
+    expect(r).toMatchObject({ filaTotales: 3, clavesTrasTotales: 1, apartados: [3, 4, 5] });
+    expect(avisoDeSaltados(r)).toBe("Se saltaron 3 renglones: filas 3, 4 y 5.");
+  });
+
+  it.each([
+    ["060.725.5338.00.01", "060.725.5338"],
+    ["060-725-5338-00-01", "060.725.5338"],
+    ["060 725 5338 01", "060.725.5338"],
+    ["60.725.533.00.01", "060.725.0533"],
+  ])("%s: se toma la del catálogo y se conserva completa", (venia, clave) => {
+    const [r] = de([E, p(venia)]).renglones;
+    expect(r).toMatchObject({ clave, claveExcel: venia });
+    expect(renglonesValidos(renglonesParaEnviar([r]))).toMatchObject([
+      { clave, clave_excel: venia },
+    ]);
+  });
+
+  it.each(["060.725.5338.0.1", "060.725.5338.00.01.02", "060.725.5338.001", "06072553380001"])(
+    "%s no es una terminación: queda sin clave",
+    (venia) =>
+      expect(de([E, p(venia)]).renglones[0]).toMatchObject({ clave: null, claveExcel: venia }),
+  );
 });

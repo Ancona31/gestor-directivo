@@ -185,7 +185,7 @@ test("se lee solo, y lo que no está en el catálogo se deja fuera junto, con «
 
   await juntas.click();
   await dialogo.getByRole("button", { name: "Dejar fuera las 3" }).click();
-  await expect(page.getByRole("tab", { name: /es de otra pieza/ })).toHaveAttribute(
+  await expect(page.getByRole("tab", { name: /La descripción no coincide/ })).toHaveAttribute(
     "aria-selected",
     "true",
     { timeout: 20_000 },

@@ -132,7 +132,7 @@ export const TIPOS_DIFERENCIA = TIPOS_COTEJO.filter((t) => t !== "cuadra");
 
 export const ETIQUETA_TIPO: Record<TipoCotejo, string> = {
   cuadra: "Cuadran",
-  otra: "La descripción es de otra pieza",
+  otra: "La descripción no coincide",
   noesta: "La clave no está en el catálogo",
   precio: "Precio fuera de lo esperado",
   grupo: "Grupo que ya trae otro proveedor",

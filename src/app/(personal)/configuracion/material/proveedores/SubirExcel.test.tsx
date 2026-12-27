@@ -213,7 +213,7 @@ describe("cotejo", () => {
     const html = pintar("otra");
     expect(html).toContain("La app compara con el catálogo nacional");
     expect(html).toContain("Cuadran");
-    expect(html).toContain("La descripción es de otra pieza");
+    expect(html).toContain("La descripción no coincide");
     expect(html).toContain("La clave no está en el catálogo");
     expect(html).toContain("Precio fuera de lo esperado");
     expect(html).toContain("Grupo que ya trae otro proveedor");

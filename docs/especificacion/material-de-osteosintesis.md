@@ -88,6 +88,9 @@ evidencia de que la cirugía hace falta.
    totales, partida en una sola celda combinada, **clave partida en tres columnas** (grupo,
    genérico, específico) a veces sin ceros a la izquierda, descripciones muy largas, mínimos y
    máximos por hospital en otra hoja.
+   Dice cuántos renglones con algo escrito se saltó y en qué filas (títulos, notas, totales); si después de los
+   totales quedan claves, avisa aparte. Una clave con terminación (060.725.5338.00.01) se compara con la parte del
+   catálogo, se guarda completa y se ve en los ejemplos.
 3. **Cotejo contra el catálogo nacional, por clave y por descripción** (palabras y medidas en
    común). Cajas con conteo:
    - **Cuadran:** solo si se cumplen las tres (migración 1398):
@@ -97,7 +100,7 @@ evidencia de que la cirugía hace falta.
      3. Ninguna otra clave del catálogo corresponde mejor, igual o casi igual (a 0.05 o menos, en una escala de
         0 a 1). No compite una clave a la que le falte un número del contrato. Si el contrato copia palabra por
         palabra lo que dice la clave, solo cuenta el empate exacto.
-   - **La descripción es de otra pieza** (la clave existe, pero el texto es de otra): el caso de
+   - **La descripción no coincide** (la clave existe, pero el texto es de otra): el caso de
      «cobran una clave con otra descripción». Aquí cae también **todo lo dudoso**: un número que no
      coincide y los empates. Nunca se acepta solo.
    - **La clave no está en el catálogo** (error de dígito, o clave de una versión anterior).
