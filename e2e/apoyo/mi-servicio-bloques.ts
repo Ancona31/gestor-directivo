@@ -75,11 +75,17 @@ export const NOMBRES: Record<string, [string, string]> = {
 export function externa(
   e: Pick<Escenario, "unidadId" | "servicioId" | "jefePersonal">,
   clave: string,
+  persona?: { nombre: string; nss: string; agregado: string },
 ): string {
-  const [nombre, complemento] = NOMBRES[clave];
+  const [suNombre, complemento] = NOMBRES[clave];
+  const { nombre, nss, agregado } = persona ?? {
+    nombre: suNombre,
+    nss: nssFicticio(),
+    agregado: "1M1980OR",
+  };
   const pa = uuid(
     psql(`insert into public.pacientes (unidad_id, servicio_id, nss, agregado, nombre_completo)
-          values ('${e.unidadId}', '${e.servicioId}', '${nssFicticio()}', '1M1980OR', '${sql(nombre)}')
+          values ('${e.unidadId}', '${e.servicioId}', '${sql(nss)}', '${sql(agregado)}', '${sql(nombre)}')
           returning id`),
   );
   const cx = uuid(

@@ -8,6 +8,8 @@ import {
   sembrarJefatura,
   type Jefatura,
 } from "./apoyo/supabase";
+import { externa, fecha, uuid } from "./apoyo/mi-servicio-bloques";
+import { diaCompleto } from "../src/lib/dominio/atencion";
 import { digitoVerificadorCurp } from "../src/lib/dominio/curp";
 import { trazoQR } from "../src/lib/pdf/trazo-qr";
 
@@ -73,7 +75,15 @@ async function conTele(page: Page, browser: Browser) {
   const conQr = `${fija}?t=${firma(`argus:atencion-dia:${canal}:${hoy}`).slice(0, 22)}`;
   const trazo = await tel.locator(".tele-qr path").getAttribute("d");
   expect(trazo).toBe(trazoQR(`${url.origin}${conQr}`, "L").d);
-  return { calle, tel, origen: url.origin, fija, conQr, medicos: j.medicos };
+  return {
+    calle,
+    tel,
+    origen: url.origin,
+    fija,
+    conQr,
+    medicos: j.medicos,
+    servicioId: j.servicioId,
+  };
 }
 
 test("con el QR saca turno; desde su casa escribe y lee la respuesta", async ({
@@ -280,5 +290,80 @@ test("Queja: queda con folio, pide otro médico y solo la ve el jefe", async ({ 
   await queja.getByRole("button", { name: "Ver solicitud" }).click();
   const vista = page.getByRole("dialog", { name: "Solicitud de cambio de médico" });
   await expect(vista.locator("canvas, img").first()).toBeVisible({ timeout: 30_000 });
+  await calle.close();
+});
+
+test("Mi fecha: en espera la pide, el jefe la ve en «Buscan fecha», y con fecha la lee", async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(150_000);
+  const { calle, tel, fija, servicioId: servicio } = await conTele(page, browser);
+  const servicioId = uuid(servicio);
+  const unidadId = uuid(psql(`select unidad_id from public.servicios where id = '${servicioId}'`));
+  psql(`select app.quirofano_sembrar('${unidadId}', '${servicioId}')`);
+  const jefePersonal = uuid(
+    psql(`select id from public.personal where servicio_id = '${servicioId}' and tipo = 'jefe'
+           order by creado_en limit 1`),
+  );
+  const cirugia = externa({ unidadId, servicioId, jefePersonal }, "ana", {
+    nombre: "María Girasol Nube",
+    nss: "0000000014",
+    agregado: "1M1990OR",
+  });
+
+  await entrarPaciente(tel, fija, "María Girasol Nube");
+  await tel.getByRole("button", { name: /^Mi fecha de cirugía/ }).click();
+  await tel.getByLabel(/Teléfono/).fill("5500000014");
+  await tel.getByRole("button", { name: "Seguir" }).click();
+  await expect(tel.getByText("Está en espera")).toBeVisible();
+  await tel.getByRole("button", { name: "Quiero mi fecha" }).click();
+  await expect(tel.getByText(/Jefatura ya sabe que quiere su fecha/)).toBeVisible();
+  await expect(tel.getByRole("button", { name: "Quiero mi fecha" })).toHaveCount(0);
+
+  await page.goto("/administrativo/atencion");
+  await page.getByRole("button", { name: "Buscan fecha 1" }).click();
+  await page.getByRole("button", { name: /María Girasol Nube.*la pidió 1 vez/ }).click();
+  await expect(page.getByRole("link", { name: "Programar" })).toHaveAttribute(
+    "href",
+    `/quirofano?programar=${cirugia}`,
+  );
+
+  // Ya tiene fecha: la lee, sin hora ni sala, y deja de buscarla.
+  const dia = fecha(psql(`select app.hoy_de_la_unidad('${unidadId}') + 8`));
+  const aLas = (h: number) =>
+    `('${dia}'::timestamp + interval '${h} hours') at time zone app.zona_horaria_unidad('${unidadId}')`;
+  const sala = uuid(
+    psql(`insert into public.salas (unidad_id, servicio_id, nombre, turnos, opera_fin_de_semana, ofrece_huecos)
+          values ('${unidadId}', '${servicioId}', 'Sala 1', '{matutino}', true, false) returning id`),
+  );
+  const programacion = uuid(
+    psql(`insert into public.programaciones_quirofano (unidad_id, servicio_id, servicio_hospital_id, sala_id,
+            fecha, inicio, fin, cirugia_id, estado, origen, colocada_en, colocada_por)
+          select '${unidadId}', '${servicioId}', h.id, '${sala}', '${dia}', ${aLas(8)}, ${aLas(9)}, '${cirugia}',
+                 'programada', 'mi_servicio', now(), '${jefePersonal}'
+            from public.servicios_hospital h
+           where h.unidad_id = '${unidadId}' and h.servicio_argus_id = '${servicioId}' and h.quitado_en is null
+          returning id`),
+  );
+  psql(`update public.cirugias set estado = 'programada', programacion_actual_id = '${programacion}'
+         where id = '${cirugia}'`);
+  const casa = await calle.newPage();
+  await entrarPaciente(casa, fija, "María Girasol Nube");
+  await casa.getByRole("button", { name: /^Mi fecha de cirugía/ }).click();
+  await expect(casa.getByText("Fecha probable")).toBeVisible();
+  await expect(casa.getByText(diaCompleto(dia))).toBeVisible();
+  await expect(casa.locator("body")).not.toContainText("Sala 1");
+  await expect(casa.locator("body")).not.toContainText("Rodilla");
+  await expect
+    .poll(() =>
+      psql(
+        `select count(*) from public.atencion_fechas_vistas where servicio_id = '${servicioId}'`,
+      ),
+    )
+    .toBe("1");
+  await page.reload();
+  await expect(page.getByText("Tele", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Buscan fecha 1" })).toHaveCount(0);
   await calle.close();
 });
