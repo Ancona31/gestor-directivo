@@ -566,3 +566,12 @@ Rama `material-terminaciones` (ya subida, sin PR; `/home/user/wt/vdev`; contiene
 - **PR 390** (`1d2342dce`, rama `material-hora-del-hospital`, copia `/home/user/wt/hora`): hora del hospital en Material, sin SQL. Lo revisa Base. En navegador, 51 de 51 con hospitales en Tijuana.
 - **PR 392** (`0474e9931`, rama `material-separacion`, copia `/home/user/wt/sep`): migración **1466** (número del PM). Lo revisa Base. Avisar al PM cuando esté en verde y pasada.
 - **Sigue esperando:** el sí de Quirófano para «material usado tras anular» (`050ef86e3`), el sha nuevo del 388 de Piso y las revisiones de separación que mande Base.
+
+### Relevo 27-dic, 18:05 UTC (la conversación se va a resumir)
+- **PR 390** (`1d2342dce`, hora del hospital): en verde y sin conflictos. Navegador: 101 de 101 (51 con hospitales en Tijuana, 50 como siempre). Espera el dictamen de Base.
+- **PR 392** (`0474e9931`, migración 1466): faltan `verificar` y las dos `base-de-datos`. En local, 384 de 385 en la corrida completa; la que falló era la prueba nueva, ya corregida, y pasa sola (y falla sin la migración). Espera el dictamen de Base. Al estar en verde y pasada: REPORTE al PM, junto con el 390.
+- Suscrito a los dos PR. Hay una revisión programada para las 18:52 UTC (`trig_01Y3xr43ZEutG2rhGHdHxK3B`); cancelarla si ya se unieron.
+- **388 de Piso:** «no pasa»; espera sha nuevo. Copia `/home/user/wt/r388`, sin montaje. Mis pruebas, en el scratchpad (`zz-388*.spec.ts`, `zz-w.spec.ts`, `zz-v.spec.ts`): copiarlas a `e2e/` y quitarlas al acabar. Los toques seguidos se prueban con el botón a la vista: si no, el mouse no le da y parece que pasa.
+- **Material usado tras anular:** se le volvió a pedir el sí a Quirófano a las 18:01. Con su sí: unir `develop`, subir y abrir el PR.
+- **Faltan de la orden:** las revisiones de separación que mande Base. Con eso y lo anterior, Material queda listo para encenderse; lo enciende Ángel.
+- **Montajes y bases** `navhora`, `nav388` y `mat_sep`: borrados.
