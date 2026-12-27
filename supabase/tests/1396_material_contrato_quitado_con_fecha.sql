@@ -176,6 +176,38 @@ select pg_temp.primera(e, c.caso, c.sigue)
        (values ('nada', true), ('clave mañana', true), ('grupo mañana', true), ('baja', true),
                ('clave hoy', true), ('clave ayer', true), ('grupo hoy', false), ('grupo ayer', false)) c (caso, sigue);
 
+-- La clave quitada con fecha que se pide en otro grupo queda en ese, al final, igual que la dada de baja. La que sigue vigente no
+-- se mueve sola. La vecina, con el mismo contrato, no cambia.
+create function pg_temp.en_otro(encendida boolean, caso text, destino text, orden integer) returns void language plpgsql as $$
+declare
+  t constant text := format('%s, en otro grupo, %s: ', case when encendida then 'encendida' else 'apagada' end, caso);
+  r text; de_b text; k public.contrato_claves; g public.contrato_grupos;
+begin
+  perform app.proteger_guardados(pg_temp.k('s' || h), 'material', encendida) from unnest(array['a', 'b']) h;
+  perform pg_temp.soy('ana-b');
+  execute pg_temp.alta('b');
+  execute pg_temp.grupos('b');
+  de_b := pg_temp.hay('b');
+  perform pg_temp.soy('ana-a');
+  execute pg_temp.alta('a');
+  execute pg_temp.grupos('a');
+  perform pg_temp.cambia(caso, 'Grupo dos');
+  r := pg_temp.falla(replace(replace(pg_temp.grupos('a'), 'Grupo dos', 'Grupo uno'), pg_temp.k('clave grupos')::text, pg_temp.k('otra')::text));
+  assert r = 'ok', t || r;
+  select * into k from public.contrato_claves x where x.servicio_id = pg_temp.k('sa') and x.clave = '060.725.1741';
+  select * into g from public.contrato_grupos x where x.id = k.grupo_id;
+  assert g.nombre = destino and k.orden = en_otro.orden, t || format('quedó en %s, lugar %s', g.nombre, k.orden);
+  assert k.activo and k.vigente_hasta > k.vigente_desde and (caso = 'clave mañana' or k.pasa_en is null and k.vigente_hasta = g.vigente_hasta), t || 'y vigente';
+  assert (select count(*) = 2 from public.contrato_claves x where x.servicio_id = pg_temp.k('sa')), t || 'sin repetirse';
+  assert pg_temp.hay('b') = de_b, t || 'la vecina no cambia';
+  raise exception 'deshacer' using errcode = 'ZZ001';
+exception when sqlstate 'ZZ001' then null;
+end $$;
+select pg_temp.en_otro(e, c.caso, c.destino, c.orden)
+  from unnest(array[true, false]) e,
+       (values ('clave hoy', 'Grupo uno', 1), ('clave ayer', 'Grupo uno', 1), ('baja', 'Grupo uno', 1),
+               ('clave mañana', 'Grupo dos', 0), ('nada', 'Grupo dos', 0)) c (caso, destino, orden);
+
 -- «Ya se imprimió el vale» no lleva lo visto: su razón va en el comentario que lee el verificador.
 do $$ begin
   assert obj_description('app.fn_marcar_vale_impreso(uuid, uuid)'::regprocedure) ~ 'guardado: \S.{9,}', 'el vale dice por qué no lleva lo visto';

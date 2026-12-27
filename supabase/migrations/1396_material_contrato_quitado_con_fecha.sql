@@ -3,7 +3,7 @@
 -- Quitar una clave de un contrato que ya empezó, o pasarla a otro proveedor, no la da de baja: le pone la fecha en que deja de estar
 -- (`pasa_en`). `app.contrato_sigue_con` solo miraba `activo`, así que repetir «agregar contrato» o «agregar grupos» (se perdió la
 -- respuesta) contestaba «listo» con la clave ya quitada. La sustituye `app.exigir_contrato_con`, que además dice quién la quitó y cuándo.
--- «Agregar grupos» por primera vez regresa la clave quitada, y si algo no queda puesto lo dice. Con fecha futura sigue vigente: no choca. Encendido o apagado, igual.
+-- «Agregar grupos» por primera vez regresa la clave quitada, al grupo en que se pidió, y si algo no queda puesto lo dice. Con fecha futura sigue vigente: no choca. Encendido o apagado, igual.
 
 create function app.exigir_contrato_con(p_servicio uuid, p_contrato uuid, p_grupos jsonb)
 returns void
@@ -160,13 +160,24 @@ begin
     raise exception 'Elige al menos un grupo' using errcode = '22023';
   end if;
   perform app.poner_grupos_contrato_material(j, c.id, p_grupos);
-  -- La clave que ya se había quitado con fecha vuelve, como con «Volver a ponerla»: agregarla es a sabiendas. Si otro proveedor la
-  -- trae en estas fechas, la línea de arriba ya lo rechazó.
+  -- La clave que ya se había quitado con fecha vuelve, y al grupo en que se pidió, como la dada de baja (1269): agregarla es a
+  -- sabiendas. Si otro proveedor la trae en estas fechas, la línea de arriba ya lo rechazó.
   perform set_config('app.material_accion', 'clave vuelta a poner', true);
-  update public.contrato_claves k set pasa_en = null, actualizado_por = j.id
-   where k.servicio_id = j.servicio_id and k.contrato_id = c.id and k.activo and k.pasa_en <= app.hoy_del_servicio(j.servicio_id)
-     and k.clave in (select app.clave_material_canonica(x) from jsonb_array_elements(p_grupos) g
-                      cross join jsonb_array_elements_text(coalesce(nullif(g -> 'claves', 'null'), '[]')) x);
+  update public.contrato_claves k
+     set pasa_en = null, actualizado_por = j.id, grupo_id = d.grupo,
+         orden = case when k.grupo_id = d.grupo then k.orden else d.ultimo + d.lugar end
+    from (select v.clave, v.grupo, row_number() over (partition by v.grupo order by v.lugar) as lugar,
+                 (select coalesce(max(x.orden), -1) from public.contrato_claves x
+                   where x.grupo_id = v.grupo and x.servicio_id = j.servicio_id) as ultimo
+            from (select distinct on (app.clave_material_canonica(y.clave)) app.clave_material_canonica(y.clave) as clave,
+                         q.id as grupo, z.n * 1000 + y.n as lugar
+                    from jsonb_array_elements(p_grupos) with ordinality z (g, n)
+                   cross join jsonb_array_elements_text(coalesce(nullif(z.g -> 'claves', 'null'), '[]')) with ordinality y (clave, n)
+                    join public.contrato_grupos q on q.contrato_id = c.id and q.servicio_id = j.servicio_id
+                     and q.nombre_comparable = app.nombre_material_comparable(app.renglon_de_texto(z.g ->> 'nombre'))
+                   order by app.clave_material_canonica(y.clave), z.n, y.n) v) d
+   where k.servicio_id = j.servicio_id and k.contrato_id = c.id and k.clave = d.clave and k.activo
+     and k.pasa_en <= app.hoy_del_servicio(j.servicio_id);
   if found then
     perform app.recalcular_vigencias_contrato(c.id);
   end if;
