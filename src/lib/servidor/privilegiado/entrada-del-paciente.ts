@@ -193,11 +193,13 @@ export async function atenderAlPaciente(
     return segun(
       p.opcion === "queja"
         ? await app.rpc("atencion_turno_queja", { p_canal, p_persona: persona })
-        : await app.rpc("atencion_turno_incapacidad", {
-            p_canal,
-            p_persona: persona,
-            p_opcion: p.opcion,
-          }),
+        : p.opcion === "piso"
+          ? await app.rpc("atencion_turno_piso", { p_canal, p_persona: persona })
+          : await app.rpc("atencion_turno_incapacidad", {
+              p_canal,
+              p_persona: persona,
+              p_opcion: p.opcion,
+            }),
       "Ponga primero su teléfono.",
     );
   }

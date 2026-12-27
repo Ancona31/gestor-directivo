@@ -398,3 +398,53 @@ test("Mi fecha: en espera la pide, el jefe la ve en «Buscan fecha», y con fech
   await expect(page).toHaveURL(/\/administrativo\/atencion$/);
   await calle.close();
 });
+
+test("Mi paciente está en piso: cómo va, sin cama ni diagnóstico, y su turno con el jefe", async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(120_000);
+  const { calle, tel, fija, conQr, servicioId: servicio } = await conTele(page, browser);
+  const servicioId = uuid(servicio);
+  const unidadId = uuid(psql(`select unidad_id from public.servicios where id = '${servicioId}'`));
+  psql(`select app.quirofano_sembrar('${unidadId}', '${servicioId}')`);
+  const jefePersonal = uuid(
+    psql(`select id from public.personal where servicio_id = '${servicioId}' and tipo = 'jefe'
+           order by creado_en limit 1`),
+  );
+  const cirugia = externa({ unidadId, servicioId, jefePersonal }, "ana", {
+    nombre: "María Girasol Nube",
+    nss: "0000000014",
+    agregado: "1M1990OR",
+  });
+
+  await entrarPaciente(tel, conQr, "María Girasol Nube");
+  await tel.getByRole("button", { name: /^Mi paciente está en piso/ }).click();
+  await tel.getByLabel(/Teléfono/).fill("5500000014");
+  await tel.getByRole("button", { name: "Seguir" }).click();
+  await expect(tel.getByText("Hoy no aparece en piso")).toBeVisible();
+
+  psql(`insert into public.estancias (unidad_id, servicio_id, paciente_id, clave_idempotencia, via_ingreso, edad_al_ingreso, cama,
+                                      diagnostico_cie10, diagnostico_texto, requiere_protocolo, estudios_imagen)
+        select c.unidad_id, c.servicio_id, c.paciente_id, gen_random_uuid(), 'urgencias', 36, '412',
+               'M17.1', 'Gonartrosis derecha', true, '{radiografia}'
+          from public.cirugias c where c.id = '${cirugia}'`);
+  const casa = await calle.newPage();
+  await entrarPaciente(casa, fija, "María Girasol Nube");
+  await casa.getByRole("button", { name: /^Mi paciente está en piso/ }).click();
+  await expect(casa.getByRole("heading", { name: /^Así va María/ })).toBeVisible();
+  await expect(casa.getByText(/^Actualizado hoy, /)).toBeVisible();
+  await expect(casa.getByText("Radiografías")).toBeVisible();
+  await expect(casa.locator("body")).not.toContainText("412");
+  await expect(casa.locator("body")).not.toContainText("Gonartrosis");
+  await expect(casa.getByRole("button", { name: "Sacar turno con el jefe" })).toHaveCount(0);
+
+  const sala = await calle.newPage();
+  await entrarPaciente(sala, conQr, "María Girasol Nube");
+  await sala.getByRole("button", { name: /^Mi paciente está en piso/ }).click();
+  await sala.getByRole("button", { name: "Sacar turno con el jefe" }).click();
+  await expect(sala.getByText("Es el siguiente")).toBeVisible();
+  await page.goto("/administrativo/atencion");
+  await expect(page.getByRole("button", { name: "En piso 1" })).toBeVisible();
+  await calle.close();
+});

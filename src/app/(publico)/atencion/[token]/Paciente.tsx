@@ -17,6 +17,7 @@ import {
 } from "@/lib/dominio/atencion-paciente";
 import { Fecha } from "./Fecha";
 import { DeSuIncapacidad, QuePaso } from "./Incapacidad";
+import { Piso } from "./Piso";
 import { Cambio, Folio, Queja, Solicitud, Venga } from "./Queja";
 import { Atras, Ayuda, enfocar, Final, Opcion, Solo, Tarjeta, Titulo, useEnvio } from "./piezas";
 import { usePaciente, type Pedir } from "./usePaciente";
@@ -37,9 +38,10 @@ type Paso =
   | "venga"
   | "cambio"
   | "solicitud"
-  | "fecha";
+  | "fecha"
+  | "piso";
 /** A dónde iba cuando se le pidió su teléfono. */
-type Sigue = "escribe" | "queja" | "sacar" | "fecha";
+type Sigue = "escribe" | "queja" | "sacar" | "fecha" | "piso";
 
 /** Lo del paciente: una cosa por pantalla, con letra grande. El orden y los textos son los de la maqueta aprobada. */
 export function Paciente({ token }: { token: string }) {
@@ -79,8 +81,8 @@ export function Paciente({ token }: { token: string }) {
     setPaso("opcion");
   };
   /** Si se acabaron mientras tanto, se queda donde estaba, que ya dice por qué. */
-  const sacarTurno = (de: OpcionDeIncapacidad | "queja" = opcion) => {
-    setPaso(de === "queja" ? "folio" : "opcion");
+  const sacarTurno = (de: OpcionDeIncapacidad | "queja" | "piso" = opcion) => {
+    setPaso(de === "queja" ? "folio" : de === "piso" ? "piso" : "opcion");
     void enviar({ que: "turno", opcion: de }, ({ lo: queda }) => {
       if (queda?.estado === "abierta" && queda.inicio?.turno) setPaso("turno");
     });
@@ -216,6 +218,18 @@ export function Paciente({ token }: { token: string }) {
           }}
         />
       );
+    case "piso":
+      return (
+        <Piso
+          inicio={inicio}
+          pedir={pedir}
+          alVolver={ir("inicio")}
+          alVerTurno={ir("turno")}
+          alSacarTurno={() => sacarTurno("piso")}
+          sacando={enviando}
+          aviso={aviso}
+        />
+      );
     case "enviado":
       return (
         <>
@@ -240,6 +254,7 @@ export function Paciente({ token }: { token: string }) {
       inicio={inicio}
       alVerTurno={ir("turno")}
       alPedir={ir("antes")}
+      alVerPiso={conTelefono("piso")}
       alVerIncapacidad={ir("incapacidad")}
       alDecirProblema={conTelefono("queja")}
       alVerFecha={conTelefono("fecha")}
@@ -346,6 +361,7 @@ function Inicio({
   inicio: { nombre, respuesta, turno, telefono, comprobantes, cambio },
   alVerTurno,
   alPedir,
+  alVerPiso,
   alVerIncapacidad,
   alDecirProblema,
   alVerFecha,
@@ -356,6 +372,7 @@ function Inicio({
   inicio: InicioDelPaciente;
   alVerTurno: () => void;
   alPedir: () => void;
+  alVerPiso: () => void;
   alVerIncapacidad: () => void;
   alDecirProblema: () => void;
   alVerFecha: () => void;
@@ -389,6 +406,13 @@ function Inicio({
           {`Ver mi turno: ${turno.numero}`}
         </Boton>
       ) : null}
+      <Opcion
+        icono="cama"
+        color="verde"
+        titulo="Mi paciente está en piso"
+        detalle="Vea cómo va hoy"
+        onClick={alVerPiso}
+      />
       <Incapacidad onClick={alVerIncapacidad} />
       <Problema onClick={alDecirProblema} />
       <MiFecha onClick={alVerFecha} />

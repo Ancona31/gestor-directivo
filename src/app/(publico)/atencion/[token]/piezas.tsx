@@ -2,6 +2,7 @@
 
 import { useState, type ComponentProps, type ReactNode } from "react";
 import { Aviso, Icono, IconoRecuadro } from "@/componentes/ui";
+import { FALTAS, type Falta } from "@/lib/dominio/atencion";
 import type { Pedir } from "./usePaciente";
 
 export const Titulo = ({ children }: { children: ReactNode }) => (
@@ -124,3 +125,43 @@ export function Opcion({
 /** Lleva al primer campo que falta. */
 export const enfocar = (forma: HTMLFormElement, campo: string) =>
   forma.querySelector<HTMLElement>(`[name="${campo}"]`)?.focus();
+
+export const Cuidado = ({ children }: { children: ReactNode }) => (
+  <p className="esquina-continua flex gap-2.5 rounded-grupo bg-naranja-suave px-4 py-3.5 text-cuerpo font-semibold text-naranja-texto">
+    <Icono nombre="atencion" tamano={20} className="mt-0.5 shrink-0" />
+    {children}
+  </p>
+);
+
+/** Sus estudios y su material, con las frases fijas: los que ya están o los que faltan. */
+export const LoSuyo = ({
+  titulo,
+  cuales,
+  ya = false,
+}: {
+  titulo: string;
+  cuales: Falta[];
+  ya?: boolean;
+}) => (
+  <section className="flex flex-col gap-2">
+    <h2 className="px-1 text-encabezado font-semibold">{titulo}</h2>
+    <ul className="esquina-continua divide-y divide-separador rounded-grupo bg-superficie">
+      {cuales.map((f) => (
+        <li
+          key={f}
+          className="flex min-h-14 items-center gap-3 px-4 py-2.5 text-titulo-3 font-medium"
+        >
+          {ya ? (
+            <Icono nombre="cheque" tamano={28} grosor={2.6} className="shrink-0 text-verde-texto" />
+          ) : (
+            <span
+              aria-hidden
+              className="size-7 shrink-0 rounded-full border-[2.5px] border-naranja-texto"
+            />
+          )}
+          {FALTAS[f]}
+        </li>
+      ))}
+    </ul>
+  </section>
+);

@@ -38,6 +38,10 @@ Sustituye lo de «Turnos de jefatura» y «Conflictos y autoconsulta» de `admin
 - «Así va …»: qué ya está, qué falta, fecha probable de su cirugía y la hora del último cambio. Sale solo de lo ya capturado; nadie escribe nada extra. (Á)
 - Frases fijas: Estudios de laboratorio, Radiografías, Valoración antes de la cirugía, Material para la cirugía.
 - Si no está en piso: «Hoy no aparece en piso. Pregunte en el módulo de informes».
+- «Ya está» es lo que consta en Piso (resultados, radiografía, valoración, material confirmado). Lo que nadie pidió, o lo que el jefe dejó pasar, no sale en ninguna de las dos listas.
+- Si no espera cirugía: «[Nombre] está en piso. Pregunte cómo sigue en el módulo de informes», sin decir si ya lo operaron. (PM)
+- Pide el teléfono una sola vez; sirve también para «Mi fecha de cirugía». (PM)
+- Al final, su turno con el jefe: al jefe le sale como «Familiar en piso».
 
 ### 3.4 Incapacidad
 Los textos de *a dónde ir*, *qué llevar* y las indicaciones se cambian en Jefe → Textos. Los del comprobante son fijos. Al final de cada opción: «¿Ya fue y no se resolvió?» y el turno con el jefe.

@@ -244,6 +244,9 @@ export type Database = {
 "atencion_documento":
 { Args: { "p_hash": string,"p_ip": string }; Returns: Json
                            },
+"atencion_en_piso":
+{ Args: { "p": Omit<Database["public"]['Tables']["atencion_personas"]['Row'], Database["public"]['Tables']["atencion_personas"]['ComputedFields']> }; Returns: Json
+                           },
 "atencion_enlace_de":
 { Args: { "p_canal": string }; Returns: unknown
                           SetofOptions: {
@@ -303,6 +306,9 @@ export type Database = {
                            },
 "atencion_turno_para":
 { Args: { "p_motivo": Database["public"]['Enums']["motivo_turno"],"p_persona": string,"t": Omit<Database["public"]['Tables']["turnos"]['Row'], Database["public"]['Tables']["turnos"]['ComputedFields']> }; Returns: string
+                           },
+"atencion_turno_piso":
+{ Args: { "p_canal": string,"p_persona": string }; Returns: Json
                            },
 "atencion_turno_queja":
 { Args: { "p_canal": string,"p_persona": string }; Returns: Json

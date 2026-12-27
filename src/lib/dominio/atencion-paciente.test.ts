@@ -82,6 +82,7 @@ describe("lo que lee el paciente", () => {
       queja: null,
       cambio: null,
       cirugia: null,
+      piso: null,
       horario: "De 8:00 a 11:00",
     });
     expect(leerInicio(null, true, ninguna)).toBeNull();
@@ -106,6 +107,24 @@ describe("lo que lee el paciente", () => {
       fecha: null,
       faltan: ["lab", "mat"],
       pidio: false,
+    });
+  });
+
+  it("su paciente en piso: lo que ya está, lo que falta y la hora del último cambio", () => {
+    const piso = {
+      actualizado: "2026-12-28 07:40",
+      estado: "espera",
+      ya: ["rx", "z"],
+      fecha: null,
+    };
+    const de = (x: object) => leerInicio({ ...base, piso: { ...piso, ...x } }, true, ninguna)!.piso;
+    expect(de({ faltan: ["mat", "lab"], cama: "12" })).toEqual({
+      actualizado: "hoy, 7:40",
+      va: { ya: ["rx"], faltan: ["lab", "mat"], fecha: null },
+    });
+    expect(de({ actualizado: "2026-12-26 18:05", estado: null })).toEqual({
+      actualizado: "el 26 dic, 18:05",
+      va: null,
     });
   });
 
@@ -145,6 +164,7 @@ it("lo que llega de fuera entra con su forma o no entra", () => {
     sesion: null,
   });
   expect(leerPeticion({ que: "turno", token: "x", opcion: "queja" })).toBeTruthy();
+  expect(leerPeticion({ que: "turno", token: "x", opcion: "piso" })).toBeTruthy();
   expect(leerPeticion({ que: "turno", token: "x", opcion: "otra" })).toBeNull();
 });
 
