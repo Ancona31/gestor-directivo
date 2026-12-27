@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Alerta, Boton, Hoja, Icono, Insignia } from "@/componentes/ui";
-import { fechaHoraMerida } from "@/lib/dominio/fechas";
+import { Alerta, Boton, Hoja, Icono, Insignia, useZona } from "@/componentes/ui";
+import { fechaHoraEn } from "@/lib/dominio/fechas";
 import { formatoPesos, plural, type FichaEmpresa } from "@/lib/material/contratos";
 import {
   corta,
@@ -21,7 +21,7 @@ const SIN_CONEXION = () => ({
   ok: false as const,
   error: "No hubo conexión. Vuelve a intentarlo.",
 });
-const cuando = (iso: string) => (iso ? fechaHoraMerida(new Date(iso)) : "");
+const cuando = (iso: string, zona: string) => (iso ? fechaHoraEn(new Date(iso), zona) : "");
 
 /** Cuántas discrepancias resueltas tiene un contrato (de sus cargas aplicadas). */
 export function discrepanciasDe(cargas: readonly CargaExcel[]): number {
@@ -50,6 +50,7 @@ export function DiscrepanciasResueltas({
   alCerrar: () => void;
   alCambiar: (f: FichaEmpresa, mensaje?: string) => void;
 }) {
+  const zona = useZona();
   const [confirmar, setConfirmar] = useState<CargaExcel | null>(null);
   const { guardar, ocupado, avisos } = useCambios();
   // La última que cambió algo: subir el mismo Excel no deja qué deshacer.
@@ -100,7 +101,7 @@ export function DiscrepanciasResueltas({
                 <span className="min-w-0 flex-1 text-pie text-texto-secundario [overflow-wrap:anywhere]">
                   <b className="text-texto">{c.archivo}</b>
                   <br />
-                  {cuando(c.creadoEn)} · {c.quien} · {plural(c.claves, "clave", "claves")}
+                  {cuando(c.creadoEn, zona)} · {c.quien} · {plural(c.claves, "clave", "claves")}
                 </span>
                 {c.estado === "deshecha" ? (
                   <Insignia tono="gris" className="shrink-0">
@@ -155,6 +156,7 @@ export function DiscrepanciasResueltas({
 }
 
 function RenglonDecision({ d }: { d: DecisionResuelta }) {
+  const zona = useZona();
   const [abierta, setAbierta] = useState(false);
   const titulo = d.tipo === "grupo" ? (d.grupo ?? "Grupo") : (d.clave ?? "Sin clave");
   const hayDetalle = !!(d.descripcionContrato || d.descripcionCatalogo || d.referencia);
@@ -180,7 +182,7 @@ function RenglonDecision({ d }: { d: DecisionResuelta }) {
       </div>
       {d.nota ? <p className="text-subencabezado text-texto">«{d.nota}»</p> : null}
       <p className="text-pie text-texto-secundario">
-        {d.quien} · {cuando(d.cuando)}
+        {d.quien} · {cuando(d.cuando, zona)}
       </p>
       {hayDetalle ? (
         <>
