@@ -158,12 +158,11 @@ Las preguntas sin prisa de cada módulo están en su relevo, en `docs/estado/mod
 
 ## Números de migración apartados
 
-La última en `develop` es la 1395. El número se da al abrir el PR; lo que no está aquí usa uno provisional.
+La última en `develop` es la 1399. El número se da al abrir el PR; lo que no está aquí usa uno provisional.
 
 | Del | Al | Sesión | Pedido |
 |---|---|---|---|
-| 1399 | 1399 | Acceso | PR 310, pedido 110; sigue ahora; ya pasó con Base |
-| 1403 | 1403 | Piso | PR 305, entrega de guardia (75); entra después del 310 |
+| 1403 | 1403 | Piso | PR 305, entrega de guardia (75); sigue ahora |
 | 1404 | 1404 | Acceso | Registrar «impreso» en documentos (antes 1400); en teléfono sigue «compartido» |
 | 1405 | 1405 | Acceso | Antes 1401. Para cerrar fases 1 y 2: camas y horario sin rechazos de más, turno fuera de cupo repetido, hora propia en el historial y llaves con servicio |
 | Por dar | Por dar | Acceso | Quitar la escritura directa, días después de encender |
