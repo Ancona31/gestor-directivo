@@ -666,6 +666,8 @@ export type SeccionEntrega =
   | "graves"
   | "ingresos"
   | "posoperados"
+  /** Solo en la pantalla: los de «posoperados» cuya cirugía sigue sin cerrar (separarPorOperar). */
+  | "por_operar"
   | "altas"
   | "prealtas"
   | "detenidos"
@@ -688,6 +690,36 @@ export interface VigilarEntrega {
   en?: string | null;
 }
 
+/** Una cirugía de la guardia, con lo que dice su cierre (o la urgencia, si sigue sin cerrar). */
+export interface CirugiaDeLaEntrega {
+  cirugia_id: string;
+  procedimiento: string | null;
+  /** Código CIE-9-MC del procedimiento (1137); se muestra junto a él. */
+  procedimiento_cie9?: string | null;
+  fue_la_planeada: boolean | null;
+  sangrado_ml: number | null;
+  paciente_estable: boolean | null;
+  cirujano: string | null;
+  // 1403 · Ausentes en `cirugia_guardia`.
+  entrada_quirofano?: string | null;
+  salida_quirofano?: string | null;
+  sala?: string | null;
+  complicaciones?: boolean | null;
+  complicaciones_texto?: string | null;
+  /** Urgencia que entró y todavía no se cierra. */
+  sin_cerrar?: boolean;
+  /** Una entrega ya la dijo; el jefe anuló su cierre y se cerró con algo distinto. */
+  corregida?: boolean;
+}
+
+/** Una cirugía que no va en la tarjeta de un paciente (1403): quien no se internó, o la de una guardia anterior. */
+export interface CirugiaAparte extends CirugiaDeLaEntrega {
+  nombre: string;
+  cama: string | null;
+  /** La guardia a la que pertenece, si no es la que se entrega: esa nunca entregó o ya no alcanzó a decirla. */
+  guardia: { dia: string; nombre: string | null } | null;
+}
+
 export interface EntregaDeGuardiaCrudo {
   /**
    * El periodo de la guardia que se entrega (0331): de las 07:00 del día anterior al corte a las
@@ -695,22 +727,19 @@ export interface EntregaDeGuardiaCrudo {
    */
   guardia: { fecha: string; desde: string; hasta: string; corte?: string | null };
   generado_en: string;
+  /** La cuenta de «Cómo va la guardia», con sus mismas palabras (1403). */
+  cirugias?: { total: number; realizadas: number; por_operar: number };
+  cirugias_aparte?: CirugiaAparte[];
   secciones: {
     clave: SeccionEntrega;
     titulo: string;
     /** Sección "fuera": horas a partir de las cuales se resalta (fuera_alerta_horas). */
     umbral_horas?: number | null;
     pacientes: (FilaCenso & {
-      cirugia_guardia?: {
-        cirugia_id: string;
-        procedimiento: string | null;
-        /** Código CIE-9-MC del procedimiento (1137); se muestra junto a él. */
-        procedimiento_cie9?: string | null;
-        fue_la_planeada: boolean | null;
-        sangrado_ml: number | null;
-        paciente_estable: boolean | null;
-        cirujano: string | null;
-      };
+      /** Todas sus cirugías de la guardia, en orden de entrada (1403). */
+      cirugias_guardia?: CirugiaDeLaEntrega[];
+      /** La última: lo que leían las pantallas de antes de 1403. */
+      cirugia_guardia?: CirugiaDeLaEntrega;
       laboratorios_guardia?: LabPersonalizado[];
       /** Sección "fuera": salidas que regresaron durante la guardia. */
       salidas_guardia?: SalidaDeUnidad[];

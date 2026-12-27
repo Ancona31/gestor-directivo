@@ -192,7 +192,8 @@ test("«Mis solicitudes»: renovar un estudio con la respuesta perdida conserva 
   await page.goto(`/e/${await crearEnlacePersona(j.servicioId, j.medicos[0])}`);
   await expect(page).toHaveURL(/\/hoy$/);
   await page.goto("/quirofano/mis-solicitudes");
-  await page.locator(`[data-solicitud="${data}"]:visible`).click();
+  const cirugia = psql(`select cirugia_id from public.solicitudes_externa where id = '${data}'`);
+  await page.locator(`[data-solicitud="${cirugia}"]:visible`).click({ position: { x: 24, y: 18 } });
   const renovar = page.locator('[data-renovar-estudio="laboratorios"]');
   await expect(renovar).toBeVisible();
   await renovar.getByRole("button", { name: "Ayer" }).click();
