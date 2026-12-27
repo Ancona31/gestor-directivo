@@ -59,9 +59,9 @@ Comprobado leyendo el código de `develop` (58f6b8ac) y los documentos. No se ab
 RELEVO 27-dic-2026 (sexta parte)
 Pedido en curso: **117**, construir la agenda, en cuatro PR chicos y en este orden:
 1. Base: PR 323, rama `claude/agenda-1-base`. Acceso lo pasó en `e08d6af99`. Número final: **1409**; entra después del 302 (1406), 321 (1407) y 318 (1408). El renombrado está hecho en un commit local sin subir (`5b0365037`); si se pierde, es solo renombrar la 1560 y sus menciones. El PM avisa cuando entre el 318: traer `develop`, `bd:todo` y subir una sola vez. Cuidado con `src/tipos/bd.ts` y las pruebas 999 y 1487, que también cambia el 324 de Acceso. En la prueba 1245 «1560» es un minuto: no se toca. Al traerla a las ramas 2 y 3, cambiar «1560» en `src/lib/datos/agenda-calendario.ts`, `src/lib/dominio/agenda-calendario.ts`, el 999 y este archivo.
-2. Calendario día, semana y mes: PR 325, rama `claude/agenda-2-calendario`, después del 323. **Quirófano lo pasó en `0c8e0fb45`** y Acceso ya había dado el visto a `canje.ts` y `proxy.ts`. Falta ver pasar los e2e de la corrida a mano 52039686730.
-3. Capturar: escrito, rama `claude/agenda-3-capturar`, sale de la 2. Revisa Acceso.
-4. Avisos: buscar suplente, guardia con poca gente y R1 (el recordatorio en el calendario también va aquí). Revisa Quirófano.
+2. Calendario día, semana y mes: PR 325, rama `claude/agenda-2-calendario`, después del 323. **Quirófano lo pasó en `0c8e0fb45`** y Acceso ya había dado el visto a `canje.ts` y `proxy.ts`. Después se le trajo `develop` (`useDireccionPropia`) y se corrigieron e2e del menú: `dfd4d7ac0`. Falta ver pasar los e2e.
+3. Capturar: PR 331, rama `claude/agenda-3-capturar`, sale de la 2. Revisa Acceso (pedido el 27-dic). `bd:todo` 341 de 341.
+4. Avisos (empezando, rama `claude/agenda-4-avisos`, sale de la 3; en la maqueta: `avisos()`, `htmlAvisos()`, `DIA_R1`): buscar suplente, guardia con poca gente y R1 (el recordatorio en el calendario también va aquí). Revisa Quirófano.
 Al final, si se complica: el suplente de fuera con acceso solo por sus fechas, acordado con Acceso. Y días después de publicar la 1: quitar el permiso directo de `ausentismos`.
 
 PR 3, ya escrito:
