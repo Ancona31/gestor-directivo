@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { clases } from "./clases";
 import { Icono, type NombreIcono } from "./Icono";
 import { elastico, proyectar, RESORTES, prefiereMenosMovimiento } from "./resorte";
@@ -107,6 +107,14 @@ export function Notificacion({
       },
     ));
 
+  // Fija a la ventana: en la capa superior, para quedar sobre las barras del layout, que están fuera
+  // de la capa de la pantalla que la muestra.
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (montada && posicion === "pantalla" && el && !el.matches(":popover-open"))
+      el.showPopover?.();
+  }, [montada, posicion]);
+
   useEffect(() => {
     if (!ref.current) return;
     const r = obtener();
@@ -132,6 +140,7 @@ export function Notificacion({
     <div
       ref={ref}
       role="status"
+      popover={posicion === "pantalla" ? "manual" : undefined}
       data-abajo={posicion === "abajo" ? "" : undefined}
       aria-live="polite"
       tabIndex={0}
@@ -181,7 +190,7 @@ export function Notificacion({
       className={clases(
         "vidrio vidrio-barra esquina-continua left-1/2 z-50 flex w-[min(24rem,calc(100%-1.5rem))] cursor-pointer touch-none flex-wrap items-center gap-x-3 gap-y-2.5 rounded-[1.6rem] px-3.5 py-3 will-change-[transform,opacity]",
         posicion === "pantalla"
-          ? "fixed top-[max(0.5rem,var(--zona-superior))]"
+          ? "fixed top-[max(0.5rem,var(--zona-superior))] right-auto bottom-auto m-0 overflow-visible"
           : posicion === "abajo"
             ? "absolute bottom-2"
             : "absolute top-2",
