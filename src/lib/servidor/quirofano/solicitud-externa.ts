@@ -167,6 +167,7 @@ export async function renovarEstudiosExterna(
   if (s === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
   if (!s) return { ok: false, error: SESION_VENCIDA, sesionVencida: true };
   const r = await casos.renovarEstudios(s.cliente, cirugiaId, envio);
-  if (r.ok) refresh();
+  // Si otra persona se adelantó, lo de arriba también tiene que enseñar lo suyo.
+  if (r.ok || ("choque" in r && r.choque)) refresh();
   return r;
 }

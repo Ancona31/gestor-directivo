@@ -374,4 +374,50 @@ test.describe("con la jefatura, a 1280 px", () => {
     await expect.poll(() => e.labs()).toBe(e.hoy);
     await expect(estudio(detalle, "laboratorios")).not.toHaveAttribute("data-abierto", "");
   });
+
+  test("otra persona puso una más nueva: se queda, se ve arriba, y se dice que falta guardar lo demás", async ({
+    page,
+    context,
+    browser,
+  }) => {
+    await context.setExtraHTTPHeaders({ "x-forwarded-for": ipDePrueba() });
+    const e = await sembrar();
+    psql(`insert into public.proteccion_guardados (unidad_id, servicio_id, modulo, activo)
+          select unidad_id, id, 'quirofano', true from public.servicios where id = '${e.servicioId}'
+          on conflict (servicio_id, modulo) do update set activo = true`);
+    await entrarMedico(page, e.j, e.medico);
+    await abrir(page, e.cirugia);
+    const detalle = page.locator("[data-detalle-solicitud]");
+    const elegir = (dentro: Locator, punto: string, dia: string) =>
+      estudio(dentro, punto).getByRole("button", { name: dia, exact: true }).click();
+    await elegir(detalle, "laboratorios", "Ayer");
+    await detalle.locator('[data-actualizar="vpo"]').click();
+    await elegir(detalle, "vpo", "Hoy");
+
+    const otro = await browser.newContext({
+      viewport: { width: 1280, height: 800 },
+      extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
+    });
+    const jefe = await otro.newPage();
+    await entrarJefe(jefe, e.j);
+    await jefe.goto("/quirofano/solicitudes");
+    await abrir(jefe, e.cirugia);
+    const suDetalle = jefe.locator("[data-detalle]");
+    await suDetalle.locator('[data-actualizar="laboratorios"]').click();
+    await elegir(suDetalle, "laboratorios", "Hoy");
+    await guardar(jefe).click();
+    await expect(suDetalle.locator("[data-abierto]")).toHaveCount(0);
+    await otro.close();
+
+    await guardar(page).click();
+    await expect(detalle).toContainText(
+      /fecha más nueva de laboratorios.*Falta guardar lo demás\./,
+    );
+    await expect(estudio(detalle, "laboratorios")).not.toHaveAttribute("data-abierto", "");
+    await expect(estudio(detalle, "laboratorios")).not.toContainText("Venció");
+    expect(e.vpo()).toBe(e.menos(20));
+    await guardar(page).click();
+    await expect.poll(() => e.vpo()).toBe(e.hoy);
+    expect(e.labs()).toBe(e.hoy);
+  });
 });

@@ -288,6 +288,7 @@ export function Estudios({ e }: { e: E }) {
         <Aviso tono="info" anunciar="cortes">
           Ya habían puesto una fecha más nueva de {minus(e.adelantado.punto)}:{" "}
           {fechaDiaMes(e.adelantado.fecha)}. Se quedó esa.
+          {e.puestos.length ? " Falta guardar lo demás." : null}
         </Aviso>
       ) : null}
       <RecorteDocumento
