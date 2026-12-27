@@ -704,8 +704,8 @@ begin
   end if;
   -- La junta anterior de la unidad (la «sesión pasada» que se revisa).
   select * into a from public.colegiada_ciclos x
-   where x.unidad_id = c.unidad_id and x.semana < c.semana
-   order by x.semana desc, x.junta_en desc, x.id
+   where x.unidad_id = c.unidad_id and x.dia_junta < c.dia_junta
+   order by x.dia_junta desc, x.junta_en desc, x.id
    limit 1;
 
   v_tablero := app.colegiada_tablero_semana(c.unidad_id, lower(c.rango), upper(c.rango) - 1, null);
@@ -738,7 +738,7 @@ begin
         from public.colegiada_compromisos k
         join public.colegiada_ciclos kc on kc.id = k.ciclo_id and kc.unidad_id = k.unidad_id
         cross join lateral app.colegiada_compromiso_json(k) j
-       where k.unidad_id = c.unidad_id and k.anulado_en is null and kc.semana < c.semana
+       where k.unidad_id = c.unidad_id and k.anulado_en is null and kc.dia_junta < c.dia_junta
          and (k.ciclo_id = a.id or k.revisado_en_ciclo_id = c.id)), '[]'::jsonb),
     'compromisos', coalesce((
       select jsonb_agg(jsonb_build_object(
@@ -804,8 +804,8 @@ begin
   end if;
   v_pausada := app.colegiada_pausada(ses.unidad);
   select * into a from public.colegiada_ciclos x
-   where x.unidad_id = ses.unidad and x.semana < c.semana
-   order by x.semana desc, x.junta_en desc, x.id
+   where x.unidad_id = ses.unidad and x.dia_junta < c.dia_junta
+   order by x.dia_junta desc, x.junta_en desc, x.id
    limit 1;
   return jsonb_build_object(
     'ciclo', app.colegiada_ciclo_json(c, v_pausada, now(), ses.moderador, ses.grupo, ses.servicio_hospital),
@@ -882,3 +882,27 @@ begin
                       where s.unidad_id = ses.unidad and s.ciclo_id = c.id), '[]'::jsonb),
     'resumen', app.colegiada_resumen_cierre(c));
 end $function$;
+
+-- «La junta anterior» y «la siguiente» también se reconocen por su día: en la semana en que se cambia puede haber dos.
+-- Cambia un solo lugar de cada función, desde su versión vigente.
+do $$
+declare
+  x record;
+  v text;
+begin
+  for x in select * from (values
+      ('app.mesa_compromisos(uuid)', 'a.semana <= c.semana', 'a.dia_junta < c.dia_junta'),
+      ('app.colegiada_resumen_cierre(public.colegiada_ciclos)', 'a.semana < c.semana', 'a.dia_junta < c.dia_junta'),
+      ('app.mesa_acta_contenido_1175(uuid, uuid, text)', 'kc.semana < c.semana', 'kc.dia_junta < c.dia_junta'),
+      ('app.mesa_junta_pasada(uuid)', 'x.semana < c.semana', 'x.dia_junta < c.dia_junta'),
+      ('app.mesa_junta_pasada(uuid)', 'order by x.semana desc, x.cerrada_en desc', 'order by x.dia_junta desc, x.cerrada_en desc'),
+      ('app.fn_revisar_compromiso(uuid, text, integer, jsonb, uuid)', 'x.semana > c.semana', 'x.dia_junta > c.dia_junta'),
+      ('app.fn_revisar_compromiso(uuid, text, integer, jsonb, uuid)', 'order by x.semana, x.junta_en, x.id', 'order by x.dia_junta, x.junta_en, x.id')
+    ) z (f, antes, ahora) loop
+    v := pg_get_functiondef(x.f::regprocedure);
+    if (length(v) - length(replace(v, x.antes, ''))) <> length(x.antes) then
+      raise exception '1469: % cambió; revisa cómo reconoce la junta anterior: %', x.f, x.antes;
+    end if;
+    execute replace(v, x.antes, x.ahora);
+  end loop;
+end $$;
