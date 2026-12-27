@@ -38,13 +38,18 @@ test("el jefe captura una ausencia con suplente y un evento; los demás solo ven
     psql(`select count(*) from public.${tabla}
            where servicio_id = '${j.servicioId}' and anulado_en is null`);
 
-  // Ausencia de hoy, con suplente.
+  // Ausencia de hoy, sin suplente; se le pone desde el aviso de arriba.
   await page.getByRole("button", { name: "Agregar", exact: true }).click();
   await hoja.getByRole("button", { name: ausente }).click();
   await hoja.getByRole("button", { name: "Permiso", exact: true }).click();
-  await hoja.getByRole("button", { name: suplente }).click();
   await hoja.getByRole("button", { name: "Guardar", exact: true }).click();
   await expect(page.getByText("Ausencia guardada")).toBeVisible();
+  await expect(hoja).toBeHidden();
+  const poner = page.locator("[data-avisos]").getByRole("button", { name: /^Poner suplente:/ });
+  await poner.click();
+  await hoja.getByRole("button", { name: suplente }).click();
+  await expect(page.getByText("Suplente guardado")).toBeVisible();
+  await expect(poner).toHaveCount(0);
   const suplenteId = await idDe(j.servicioId, suplente);
   expect(
     psql(`select tipo || ' ' || suplente_id from public.ausentismos

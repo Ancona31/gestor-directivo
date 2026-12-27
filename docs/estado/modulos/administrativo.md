@@ -56,12 +56,12 @@ Comprobado leyendo el código de `develop` (58f6b8ac) y los documentos. No se ab
 - **Acceso:** personas, ausencias, guardias de cada residente y rol. **Piso:** letras de guardia, entregas y pacientes a cargo. **Quirófano:** cirugías, festivos, salas y el tablero del jefe. **Base:** fechas, zona de cada hospital, avisos en vivo y guardados.
 - De él usarán: Quirófano, la ausencia y el suplente al programar; Piso, quién cubre a un ausente.
 
-RELEVO 27-dic-2026 (octava parte)
+RELEVO 27-dic-2026 (novena parte)
 Pedido en curso: **117**, construir la agenda, en cuatro PR chicos y en este orden:
 1. Base: PR 323, rama `claude/agenda-1-base`. Acceso lo pasó en `e08d6af99`. Número final: **1409**; entra después del 302 (1406), 321 (1407) y 318 (1408). El renombrado está hecho en un commit local sin subir (`5b0365037`); si se pierde, es solo renombrar la 1560 y sus menciones. El PM avisa cuando entre el 318: traer `develop`, `bd:todo` y subir una sola vez. Cuidado con `src/tipos/bd.ts` y las pruebas 999 y 1487, que también cambia el 324 de Acceso. En la prueba 1245 «1560» es un minuto: no se toca. Al traerla a las ramas 2 y 3, cambiar «1560» en `src/lib/datos/agenda-calendario.ts`, `src/lib/dominio/agenda-calendario.ts`, el 999 y este archivo.
 2. Calendario día, semana y mes: PR 325, rama `claude/agenda-2-calendario`, después del 323. **Quirófano lo pasó en `0c8e0fb45`** y Acceso ya había dado el visto a `canje.ts` y `proxy.ts`. Después se le trajo `develop` (`useDireccionPropia`) y se corrigieron e2e del menú: `dfd4d7ac0`. Falta ver pasar los e2e.
 3. Capturar: PR 331, rama `claude/agenda-3-capturar`, sale de la 2. **Acceso lo pasó en `18b8786b8`.** Quirófano revisa lo de cirugías y festivos (pedido el 27-dic). Número final de su migración: la 1561 pasa a **1417** (renombrar también su prueba). Orden del PM: 323 (1409), 325 y 331; avisa cuando entre el 318 para subir el 323.
-4. Avisos (empezando, rama `claude/agenda-4-avisos`, sale de la 3; en la maqueta: `avisos()`, `htmlAvisos()`, `DIA_R1`): buscar suplente, guardia con poca gente y R1 (el recordatorio en el calendario también va aquí). Revisa Quirófano.
+4. Avisos: rama `claude/agenda-4-avisos`, sale de la 3. Escrito; lo revisa Quirófano.
 Al final, si se complica: el suplente de fuera con acceso solo por sus fechas, acordado con Acceso. Y días después de publicar la 1: quitar el permiso directo de `ausentismos`.
 
 PR 3, ya escrito:
@@ -75,13 +75,12 @@ PR 3, lo que falta: la revisión de Quirófano, ver pasar los e2e (corrida 52045
 
 E2e, corridas a mano (una por rama, la nueva espera a la anterior; ver con `gh api …/actions/workflows/ci.yml/runs?branch=<rama>`). En la 52038242065 (rama 2, commit viejo) fallaron por el menú `quirofano-barra-personal` (3) y `barra-lateral-modulos` (tira plegada): corregidos en `dfd4d7ac0`. Fallaron también, y no parecen del calendario: `primer-arranque:145` y `rendimiento-pantallas:137` («relevo por inactividad»: el bloqueo gana al clic). Pasaron en `develop` el 26-dic (56fb7a562), antes de los PR 309, 267 y 313: comprobar si se repiten en la corrida nueva y, si sí, contárselo al PM.
 
-PR 4, cómo queda (rama `claude/agenda-4-avisos`, sin código todavía):
-- Dominio puro, con pruebas: `ventanaDeAvisos(hoy)` = de hoy al fin de la siguiente quincena (1 al 15 y 16 al último) y `avisosDeLaAgenda(calendario, mirada)`. No dependen del mes a la vista: la página los lee aparte, solo para el jefe, con `leerCalendario(cliente, hoy, fin)`, y pasa la lista ya hecha.
-- Avisos, en orden (primero los rojos, luego por fecha): un médico ausente con cirugías, uno por ausencia («está ausente y tiene 2 cirugías el 29 y 30 dic», Resolver → `captura.resolver`); sin suplente («está ausente», «La siguiente quincena sale…» o «sale el…», Poner suplente → `captura.ponerSuplente`); guardias cortas donde falta alguien (`corta` y `faltan`; Ver → la guardia, o el día de la primera); y R1.
-- Con uno o dos se ven; con más, «N por resolver», que se abre. Va entre el encabezado y el calendario.
-- R1: recordatorio en el calendario el 15 de febrero (maqueta), solo para el jefe, con la capa de guardias y si ese día hay guardia. Detalle con «Rearmar todas» o «Solo cambiar a quien entra y sale» (`decidirR1` ya existe en `src/lib/datos/agenda.ts`; falta su acción, Deshacer y choque). Además sale en la lista del 15 de febrero al 1 de marzo si no se ha decidido: es mío, no está en la maqueta; decírselo al PM.
-- Se toca: `contexto.tsx` (`Elegido` con `r1`), `piezas.tsx`, `Listas.tsx`, `PorHora.tsx`, `Detalle.tsx`, `CalendarioServicio.tsx`, `useCaptura.tsx`, `calendario-servicio.css` (`.avisos`, `.av`, `.ev.plazo`), `administrativo/acciones.ts` y `page.tsx`.
-- Guardas que hay que respetar: los guardados van con `guardarEnAgenda` llamada por su nombre (no `t.guardarEnAgenda`), y en un objeto con el mismo nombre que una acción, `nombre: (x) => …`, no método. La dirección se cambia con `useDireccionPropia`.
+PR 4, ya escrito (rama `claude/agenda-4-avisos`, sin migración):
+- `src/lib/dominio/agenda-avisos.ts`, con pruebas: `ventanaDeAvisos(hoy)` (de hoy al fin de la siguiente quincena) y `avisosDeLaAgenda`. No dependen del mes a la vista: la página los lee aparte y solo para el jefe. Si esa lectura falla, el calendario sale igual y lo dice.
+- `Avisos.tsx`: uno o dos a la vista; con más, «N por resolver». Primero las cirugías de un ausente y luego por fecha.
+- «Ver» abre todas las guardias con poca gente (`HojaGuardias`) y se resuelven de corrido, como en la maqueta.
+- R1: recordatorio en el calendario el 15 de febrero, con sus dos opciones, choque y Deshacer. Solo guarda la decisión: no mueve ninguna guardia. Que salga además en la lista del 15 de febrero al 1 de marzo es mío, no está en la maqueta.
+- Comprobado: 4,594 pruebas, `build`, lint, tipos, `verificar`, y en el navegador con datos ficticios (1280 claro y oscuro, 390 px). Falta: e2e, revisión de Quirófano.
 
 Decisiones del PR 3: si chocan los suplentes de guardia al guardar, la base no dice qué día: se avisa, se sueltan los elegidos y se vuelve a leer. Una cirugía que cambia a un festivo se confirma en la misma hoja. Al apagar «se repite» de una serie no se ofrece Deshacer: se perderían los días quitados. «De fuera del servicio» no se pone hasta acordar el acceso por fechas con Acceso. No se crean operaciones nuevas de cirugía. El aviso con «Deshacer» va dentro de la hoja abierta: fuera no se podría tocar.
 
@@ -95,4 +94,4 @@ Decisiones mías del PR 2: la cirugía pasada que nadie cerró dice «Sin cerrar
 Lo que se intentó y no sirvió: `docs/maquetas/agenda-servicio.html` no consta aprobada; solo referencia. `src/componentes/calendario/` (FullCalendar) no da la maqueta: solo lo usa la muestra.
 Preguntas abiertas, de Ángel por el PM: si se contesta por escrito y cuándo se imprime el documento. Sin verificar, para la fase 12: un director que ve todos los servicios y un coordinador que solo ve lo quirúrgico.
 Para probar en local: Postgres con clave `postgres`, `BD_LOCAL=<nombre> npm run bd:reiniciar`, y una copia de la base (`create database … template …`) por prueba, a la vez. Los tipos salen sin Docker: `npx supabase@3.4.0 gen types typescript --db-url … --schema public --schema app`, quitando `dearmor`, `gen_random_uuid`, `gen_salt` y `pgp_armor_headers` de `public`.
-Primer paso de la siguiente sesión: leer mensajes, ver los e2e de las ramas 2 y 3 y escribir el PR 4 como dice arriba.
+Primer paso de la siguiente sesión: leer mensajes, ver los e2e de las ramas 2, 3 y 4 y lo que diga Quirófano de los PR 3 y 4.
