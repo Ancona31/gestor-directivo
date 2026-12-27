@@ -762,7 +762,7 @@ function BotonImprimir({
 function horaLocal(instante: string, zona: string): string {
   const d = instante ? new Date(instante) : new Date();
   const p = new Intl.DateTimeFormat("en-CA", {
-    timeZone: zona || undefined,
+    timeZone: zona,
     year: "numeric",
     month: "2-digit",
     day: "2-digit",

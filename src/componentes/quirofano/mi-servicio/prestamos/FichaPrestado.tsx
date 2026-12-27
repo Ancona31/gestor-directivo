@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useContext, useState } from "react";
-import { Boton, Icono, Modal } from "@/componentes/ui";
+import { Boton, Icono, Modal, useZona } from "@/componentes/ui";
 import { textoMarca } from "@/lib/dominio/quirofano/mi-servicio/fechas";
 import {
   faseDelDia,

@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { useChoque } from "@/componentes/quirofano/useChoque";
-import { Aviso, FilaLista, Lista, Stepper } from "@/componentes/ui";
+import { Aviso, FilaLista, Lista, Stepper, useZona } from "@/componentes/ui";
 import { congelar } from "@/lib/dominio/guardado";
 import { textosDeVigencia, type VigenciasVistas } from "@/lib/dominio/quirofano/choque-servicio";
 import { fechaDiaMes } from "@/lib/dominio/quirofano/dia";

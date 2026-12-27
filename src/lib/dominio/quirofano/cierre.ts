@@ -107,7 +107,7 @@ export interface EstadoCierre {
   como: ComoSeQueda;
   /** Hora de la defunción, «HH:MM» en la zona de la unidad; nunca viene puesta. */
   horaDefuncion: string;
-  zona: string | undefined;
+  zona: string;
   // No se realizó
   tipo: TipoNoRealizada | null;
   grupo: GrupoCausa | null;

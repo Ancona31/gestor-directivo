@@ -46,7 +46,7 @@ export const HORA_CAMBIO_GUARDIA = 7;
  * Día de guardia («AAAA-MM-DD») de un instante en la zona de la unidad: de las 07:00 de un día a las
  * 07:00 del siguiente. Una urgencia de las 03:40 cuenta en la guardia que empezó el día anterior.
  */
-export function guardiaDe(instante: Date, zona: string | null | undefined): string {
+export function guardiaDe(instante: Date, zona: string): string {
   const pared = paredEn(instante, zona);
   const fecha = pared.slice(0, 10);
   const hora = Number(pared.slice(11, 13));
@@ -61,7 +61,7 @@ export function textoGuardia(guardia: string): string {
 }
 
 /** «03:40» de un instante en la zona de la unidad. */
-export function horaEnZona(instante: string | Date, zona: string | null | undefined): string {
+export function horaEnZona(instante: string | Date, zona: string): string {
   const d = typeof instante === "string" ? new Date(instante) : instante;
   return paredEn(d, zona).slice(11, 16);
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { useZona } from "@/componentes/ui";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   colaSinAdelantos,

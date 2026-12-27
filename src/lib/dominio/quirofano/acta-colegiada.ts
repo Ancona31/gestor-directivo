@@ -546,7 +546,7 @@ export function estadoCaptura(
 /** Una semana autorizada, como se ve en la página pública. */
 export interface SemanaPublica {
   unidad: string;
-  zona: string | null;
+  zona: string;
   desde: string;
   hasta: string;
   autorizadaEn: string;
@@ -570,19 +570,21 @@ export type ProgramacionPublica =
 export function programacionPublicaDeLaBase(datos: unknown): ProgramacionPublica {
   const d = obj(datos);
   const huella = String(d.huella ?? "");
-  if (d.estado === "publicada")
+  const zona = txt(d.zona);
+  // Sin la zona del hospital no se enseña ninguna hora: no se supone una.
+  if (d.estado === "publicada" && zona)
     return {
       estado: "publicada",
       huella,
       faltanMs: Math.max(0, Number(d.faltan_ms) || 0),
       semanas: lista(d.semanas).map((x) => {
         const s = obj(x);
-        const t = tableroDeLaBase({ ...s, zona: d.zona });
+        const t = tableroDeLaBase(s);
         return {
           unidad: String(d.unidad ?? ""),
           desde: t.desde,
           hasta: t.hasta,
-          zona: t.zona,
+          zona,
           autorizadaEn: String(s.autorizada_en ?? ""),
           autorizadaPor: txt(s.autorizada_por),
           caducaEn: String(s.caduca_en ?? ""),

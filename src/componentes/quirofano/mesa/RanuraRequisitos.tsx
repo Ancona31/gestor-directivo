@@ -1,5 +1,6 @@
 "use client";
 
+import { useZona } from "@/componentes/ui";
 import { edicionRequisitos } from "@/lib/dominio/quirofano/mesa/configuracion";
 import type { ProtocoloMesa, RefCirugia } from "@/lib/dominio/quirofano/mesa/tipos";
 import { useMesaOpcional } from "./contexto";

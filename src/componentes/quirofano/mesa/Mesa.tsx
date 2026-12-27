@@ -13,7 +13,7 @@ import {
   type ReactNode,
 } from "react";
 import { useDireccionPropia } from "@/componentes/navegacion/useDireccionPropia";
-import { Alerta, Boton, Icono, Modal, Notificacion } from "@/componentes/ui";
+import { Alerta, Boton, Icono, Modal, Notificacion, useZona } from "@/componentes/ui";
 import { inicioDeMes, lunesDe, sumarDias, sumarMeses } from "@/lib/dominio/quirofano/dia";
 import { proponerEspacios } from "@/lib/dominio/quirofano/mesa/acomodo";
 import { ETIQUETA_TIEMPO_SALA } from "@/lib/dominio/quirofano/tiempo-sala";

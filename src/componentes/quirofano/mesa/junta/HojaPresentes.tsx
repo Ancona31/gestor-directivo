@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { Avatar, BarraBusqueda, Boton, Hoja, Icono, Insignia } from "@/componentes/ui";
+import { Avatar, BarraBusqueda, Boton, Hoja, Icono, Insignia, useZona } from "@/componentes/ui";
 import type { Directorio } from "@/lib/dominio/quirofano/colegiada-personas";
 import {
   coincide,

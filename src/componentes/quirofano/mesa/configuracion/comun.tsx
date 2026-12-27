@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { BurbujaIcono, Icono, Notificacion } from "@/componentes/ui";
+import { BurbujaIcono, Icono, Notificacion, useZona } from "@/componentes/ui";
 import type { SalaConfigurada } from "@/lib/dominio/quirofano/mesa/configuracion";
 import type { ConfiguracionMesa as Config } from "@/lib/dominio/quirofano/mesa/tipos";
 import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";

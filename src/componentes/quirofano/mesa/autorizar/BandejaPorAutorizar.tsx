@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Aviso, Boton, Burbuja, Icono } from "@/componentes/ui";
+import { Aviso, Boton, Burbuja, Icono, useZona } from "@/componentes/ui";
 import { paredEn } from "@/lib/dominio/fechas";
 import {
   ACCION_TEXTO,

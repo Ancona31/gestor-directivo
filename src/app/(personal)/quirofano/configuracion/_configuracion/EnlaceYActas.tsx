@@ -2,7 +2,7 @@
 
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { HojaImprimirPDF } from "@/componentes/impresion/HojaImprimirPDF";
-import { Boton, Icono } from "@/componentes/ui";
+import { Boton, Icono, useZona } from "@/componentes/ui";
 import { ElegirFotoOPdf } from "@/componentes/fotos/ElegirFotoOPdf";
 import { RecorteDocumento } from "@/componentes/fotos/RecorteDocumento";
 import { useChoque } from "@/componentes/quirofano/useChoque";
@@ -62,7 +62,8 @@ export function EnlaceYActas({
   const [enlace, setEnlace] = useState(enlaceInicial);
   const [actas, setActas] = useState(actasIniciales);
   const { avisar, aviso } = useAviso();
-  const choque = useChoque(useZona());
+  const zona = useZona();
+  const choque = useChoque(zona);
   /** Cada vez que se abre lee cómo está ahora. */
   const [compartir, setCompartir] = useState(0);
 
@@ -133,7 +134,6 @@ export function EnlaceYActas({
                 <TarjetaActa
                   key={a.id}
                   a={a}
-                  zona={zona}
                   moderador={actas.moderador}
                   avisar={avisar}
                   alCambiar={recargarActas}
@@ -228,7 +228,8 @@ function TarjetaActa({
   const vista = elegida?.vista;
   useEffect(() => () => (vista ? URL.revokeObjectURL(vista) : undefined), [vista]);
   const semana = textoSemana(a.desde, a.hasta);
-  const choque = useChoque(useZona());
+  const zona = useZona();
+  const choque = useChoque(zona);
 
   async function elegir(f: File) {
     let foto: Blob = f;

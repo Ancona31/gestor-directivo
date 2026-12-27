@@ -59,7 +59,7 @@ import {
   type IngresosDeLaGuardia,
 } from "@/lib/dominio/calendario-servicio/ingresos";
 import { cuadroDeLaGuardia } from "@/lib/dominio/corte-guardia";
-import { fechaMerida, paredEn } from "@/lib/dominio/fechas";
+import { fechaEn, paredEn } from "@/lib/dominio/fechas";
 import { totalDeCirugias } from "@/lib/dominio/hoy/secciones";
 import { textoAusencia } from "@/lib/dominio/plantilla";
 import type { LecturaPrioritarios } from "@/lib/dominio/prioritarios";
@@ -166,11 +166,12 @@ export interface DatosTableroServicio {
 const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`;
 
 export async function leerTableroDelServicio(): Promise<DatosTableroServicio> {
-  const { cliente } = await jefeDeLaPeticion();
+  const { cliente, jefe } = await jefeDeLaPeticion();
+  const zona = jefe.zonaHoraria;
   // En vivo (q2): la huella ANTES que las lecturas (un cambio en medio, a lo más, pide otra).
   const huellaEnVivo = await leerHuellaEnVivo(cliente);
   // «Hoy» lo da la base (tablero_servicio); para pedir el rango se estima con un día de holgura.
-  const estimado = fechaMerida(new Date());
+  const estimado = fechaEn(new Date(), zona);
   const desde = sumarDias(estimado, -1);
   const hasta = sumarDias(estimado, DIAS_TIRA + 1);
   const estadoColegiada = leerEstadoColegiada(cliente).catch(() => null);
@@ -220,7 +221,6 @@ export async function leerTableroDelServicio(): Promise<DatosTableroServicio> {
     estadoColegiada.then((c) => (c?.moderador ? leerPorLiberar(cliente) : null)),
   ]);
 
-  const zona = tablero?.zona || vigencias?.zona || colegiada?.zona || "";
   const ahora = new Date();
   const generadoEn = ahora.toISOString();
   const pared = (iso: string) => paredEn(new Date(iso), zona);
