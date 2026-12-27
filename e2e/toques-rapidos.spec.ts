@@ -54,7 +54,7 @@ const abierto = (d: Datos, tipo: string) =>
   );
 const valoraciones = (d: Datos) =>
   psql(
-    `select string_agg(resultado::text, ',' order by capturado_en) from public.valoraciones where estancia_id = '${d.id}'`,
+    `select string_agg(resultado::text, ',' order by creado_en) from public.valoraciones where estancia_id = '${d.id}'`,
   );
 
 interface Caso {

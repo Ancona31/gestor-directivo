@@ -218,7 +218,7 @@ export function EmbudoPasos({
     null,
   );
   const [choque, setChoque] = useState<ChoqueDelEmbudo | null>(null);
-  /** La tarjeta que ya se alcanzó a ver: el toque que venía para «Guardar» no contesta en ella. */
+  /** La tarjeta que ya se alcanzó a ver: el toque que venía para «Guardar» no contesta en ella ni la cierra. */
   const choqueVisto = useRef<ChoqueDelEmbudo | null>(null);
   useEffect(() => {
     if (!choque) return;
@@ -813,7 +813,7 @@ export function EmbudoPasos({
         pregunta={tarjeta}
         guardando={enviando}
         alCerrar={() => {
-          if (enviando) return;
+          if (enviando || choqueVisto.current !== choque) return;
           if (choque?.elegir) setChoque(null);
           else salirSinGuardar();
         }}
