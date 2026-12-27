@@ -1,7 +1,15 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useRef, useState, useTransition, type ReactNode } from "react";
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useTransition,
+  type ReactNode,
+} from "react";
 import { Aviso, Boton, clases, EnlaceTransicion, Icono, Modal } from "@/componentes/ui";
 import { RUTA_ENTREGA_GUARDIA } from "@/lib/navegacion/bloques";
 import { abreMaterial, destinoDePendiente, esPendienteDeDiagnostico } from "@/lib/dominio/censo";
@@ -28,7 +36,7 @@ import {
   tomarPrioritarioAccion,
   versionPrioritariosAccion,
 } from "./acciones-prioritarios";
-import { BajoElDedo, useRecorrida } from "./recien-movido";
+import { BajoElDedo, useCambios, useRecorrida, type Cambios } from "./recien-movido";
 import { useLlegando } from "./AlInstante";
 import { useDeshacerALaVista } from "./deshacer-a-la-vista";
 import { usePiso } from "./contexto";
@@ -361,16 +369,63 @@ type PropsFranja = {
   alAbrirFicha: (estanciaId: string, pendienteId?: string) => void;
   /** El jefe la ve en lectura (su acción vive en el tablero y la ficha). */
   soloLectura?: boolean;
+  alTocar?: (p: Prioritario) => void;
 };
 
+interface Tocado {
+  aqui: ReadonlySet<string>;
+  alTocar: (p: Prioritario) => void;
+  alFallar: (p: Prioritario) => void;
+}
+/** ¿Lo completó (o lo deshizo) quien mira, en esta pantalla? */
+export const loHizo = (
+  piso: Pick<ReturnType<typeof usePiso>, "oculto" | "pedidos" | "regreso">,
+  id: string,
+) => piso.oculto(id) || piso.pedidos(id) > 0 || piso.regreso(id);
+
+/** Lo que cambia de los prioritarios: lo ajeno y lo que se hizo aquí. */
+function useCambiosPrioritarios(
+  activos: readonly Prioritario[],
+  entrega = "",
+  alTocar?: (p: Prioritario) => void,
+) {
+  const piso = usePiso();
+  const [ocupado, alOcuparse] = useState(false);
+  /** Lo que se tocó aquí y no falló. */
+  const [aqui, setAqui] = useState<ReadonlySet<string>>(() => new Set());
+  const cambios = useCambios(
+    Object.fromEntries([
+      ["entrega", entrega],
+      ...activos.flatMap((p) => [
+        [`p:${p.pendienteId}`, `${p.cama} ${textoDe(p)}`],
+        [`t:${p.pendienteId}`, `${p.loTiene?.id} ${p.para?.id} ${p.noSePudo?.en}`],
+      ]),
+    ]),
+    (x) => aqui.has(x.slice(2)) && (x.startsWith("t:") || loHizo(piso, x.slice(2))),
+    [...aqui, "", ...activos.map((p) => p.pendienteId).filter(piso.oculto)].join(),
+    ocupado,
+  );
+  const tocado: Tocado = {
+    aqui,
+    alTocar: (p) => {
+      setAqui((s) => new Set(s).add(p.pendienteId));
+      alTocar?.(p);
+    },
+    alFallar: (p) => setAqui((s) => new Set([...s].filter((id) => id !== p.pendienteId))),
+  };
+  return { cambios, tocado, alOcuparse };
+}
+type CambiosPrioritarios = ReturnType<typeof useCambiosPrioritarios>;
+
 export function FranjaPrioritarios(props: PropsFranja) {
-  const pedida = props.lectura.entregaPedida;
+  const { activos, entregaPedida: pedida } = props.lectura;
+  const { cambios, ...suyos } = useCambiosPrioritarios(activos, pedida?.pedidaEn, props.alTocar);
   return (
-    <BajoElDedo datos={props.ahora} className="contents">
+    <BajoElDedo cambios={cambios} className="contents">
       {pedida ? (
         <FranjaEntregaPedida pedida={pedida} ahora={props.ahora} soloLectura={props.soloLectura} />
       ) : null}
-      <FranjaCola {...props} />
+      <FranjaCola {...props} {...suyos} cambios={cambios} />
     </BajoElDedo>
   );
 }
@@ -423,26 +478,28 @@ function FranjaEntregaPedida({
  * Lo que cambió sin tocarlo aquí: la lista, o «Voy yo» que pasa a «Hecho» en el mismo punto porque se tocó en
  * otro aparato. Lo que se tomó en esta pantalla no espera; lo que se quiso tomar y no se guardó, sí.
  */
-function useCambioAjeno(prioritarios: readonly Prioritario[]) {
-  const [aqui, setAqui] = useState<ReadonlySet<string>>(() => new Set());
+function useCambioAjeno(prioritarios: readonly Prioritario[], { aqui }: Tocado, cambios: Cambios) {
   const clave = (p: Prioritario) =>
     `${p.pendienteId}${p.loTengo && !aqui.has(p.pendienteId) ? ":en otro" : ""}`;
-  const recorrida = useRecorrida(prioritarios.map(clave).join());
-  const alTocar = (p: Prioritario) => setAqui((s) => new Set(s).add(p.pendienteId));
-  const alFallar = (p: Prioritario) =>
-    setAqui((s) => new Set([...s].filter((id) => id !== p.pendienteId)));
-  return { recorrida, alTocar, alFallar };
+  return useRecorrida(prioritarios.map(clave).join(), cambios);
 }
 
-function FranjaCola({ lectura, ahora, alAbrirFicha: abrir, soloLectura = false }: PropsFranja) {
-  const { recorrida, alTocar, alFallar } = useCambioAjeno(lectura.activos);
+function FranjaCola({
+  lectura,
+  ahora,
+  alAbrirFicha: abrir,
+  soloLectura = false,
+  cambios,
+  tocado,
+  alOcuparse,
+}: PropsFranja & CambiosPrioritarios) {
+  const recorrida = useCambioAjeno(lectura.activos, tocado, cambios);
   const alAbrirFicha: PropsFranja["alAbrirFicha"] = (...a) => {
     if (!recorrida()) abrir(...a);
   };
-  const acciones = useAccionesPrioritario(alAbrirFicha, false, () => !recorrida(), {
-    alTocar,
-    alFallar,
-  });
+  const acciones = useAccionesPrioritario(alAbrirFicha, false, () => !recorrida(), tocado);
+  const { ocupado } = acciones;
+  useLayoutEffect(() => alOcuparse(ocupado), [alOcuparse, ocupado]);
   const [abierta, setAbierta] = useState(false);
   const idCola = useId();
   const visibles = {
@@ -615,11 +672,11 @@ export function BloquePrioritarioFicha({
   /** Acciones del jefe (quitar prioridad). */
   extremo?: (p: Prioritario) => ReactNode;
 }) {
-  const { recorrida, alTocar, alFallar } = useCambioAjeno(prioritarios);
-  const acciones = useAccionesPrioritario(undefined, true, () => !recorrida(), {
-    alTocar,
-    alFallar,
-  });
+  const { cambios, tocado, alOcuparse } = useCambiosPrioritarios(prioritarios);
+  const recorrida = useCambioAjeno(prioritarios, tocado, cambios);
+  const acciones = useAccionesPrioritario(undefined, true, () => !recorrida(), tocado);
+  const { ocupado } = acciones;
+  useLayoutEffect(() => alOcuparse(ocupado), [alOcuparse, ocupado]);
   const visibles = prioritarios.filter((p) => !acciones.oculto(p.pendienteId));
   if (visibles.length === 0) return null;
   return (

@@ -5,6 +5,7 @@ import {
   useEffect,
   useLayoutEffect,
   useRef,
+  useState,
   type MouseEvent,
   type ReactNode,
   type RefObject,
@@ -15,8 +16,8 @@ import { usePiso } from "./contexto";
 /** El toque que ya venía en camino cuando otra persona movió la lista no puede caer en otro renglón. */
 const DE_PASO_MS = 600;
 
-/** Lo que tarda en acomodarse la pantalla al girarla, al salir el teclado o al abrir una hoja. */
-const SE_ACOMODA_MS = 300;
+/** Lo que tarda en acomodarse la pantalla tras lo que hizo la propia persona. */
+const SE_ACOMODA_MS = 600;
 
 /** Menos que esto no saca al dedo de su botón. */
 const CASI_NADA_PX = 8;
@@ -149,6 +150,37 @@ export function SinToquesDePaso({
   );
 }
 
+/** Quién cambió lo que se ve: cuántas veces lo cambió algo ajeno, y lo que cambia con cada acto propio. */
+export interface Cambios {
+  ajeno: number;
+  propio: string;
+  /** Un acto propio va en camino. */
+  ocupado: boolean;
+}
+/**
+ * `mapa`: lo leído, por partes. Lo que cambia ahí es ajeno, salvo que `esPropio` diga que esa parte la cambió quien
+ * mira en esta pantalla. `actos`: lo que hace sin que la base cambie.
+ */
+export function useCambios(
+  mapa: Readonly<Record<string, string>>,
+  esPropio: (parte: string) => boolean,
+  actos: string,
+  ocupado: boolean,
+): Cambios {
+  const clave = JSON.stringify(mapa);
+  const [antes, setAntes] = useState({ clave, mapa, ajeno: 0, suyo: 0 });
+  if (antes.clave !== clave) {
+    const cambio = Object.keys({ ...antes.mapa, ...mapa }).filter((x) => antes.mapa[x] !== mapa[x]);
+    setAntes({
+      clave,
+      mapa,
+      ajeno: antes.ajeno + (cambio.every(esPropio) ? 0 : 1),
+      suyo: antes.suyo + (cambio.some(esPropio) ? 1 : 0),
+    });
+  }
+  return { ajeno: antes.ajeno, propio: `${antes.suyo};${actos}`, ocupado };
+}
+
 const BOTON = "button, a";
 /** Todo lo de un renglón es del mismo pendiente. */
 const RENGLON = "li, [data-franja-prioritarios]";
@@ -170,16 +202,15 @@ function queHabia(vista: Vista, punto: readonly [number, number]) {
 /**
  * Un clic solo cuenta si su renglón (o su botón) ya estaba bajo ese punto desde hace un momento. Así, el que
  * ya venía no cae en otro sin importar qué lo movió: un aviso arriba, un título que creció, la lista. Lo que mueve
- * la propia persona no cuenta: deslizar, abrir algo, girar, el teclado o el tamaño de la ventana. Si en ese
- * momento también llegaron `datos` nuevos, sí. El teclado no apunta a un lugar.
+ * la propia persona no cuenta: lo que guarda, deslizar, abrir algo, girar, el teclado o el tamaño de la ventana.
+ * Si en ese momento también cambió algo ajeno, sí. El teclado no apunta a un lugar.
  */
 export function BajoElDedo({
-  datos,
+  cambios: { ajeno, propio, ocupado },
   className,
   children,
 }: {
-  /** Cuándo se leyó lo que se ve: cambia cada vez que llega algo. */
-  datos: string;
+  cambios: Cambios;
   className: string;
   children: ReactNode;
 }) {
@@ -189,11 +220,11 @@ export function BajoElDedo({
   const abre = useRef(false);
   const pantalla = useRef("");
   const seAcomoda = useRef(Number.NEGATIVE_INFINITY);
-  const mirar = useCallback((cambios?: readonly MutationRecord[], llego = false) => {
+  const mirar = useCallback((hubo?: readonly MutationRecord[], llego = false) => {
     const t = performance.now();
     const mide = [innerWidth, innerHeight, visualViewport?.height].join();
-    if (mide !== pantalla.current || cambios?.some((c) => c.attributeName === "open"))
-      seAcomoda.current = t + SE_ACOMODA_MS;
+    if (mide !== pantalla.current || hubo?.some((c) => c.attributeName === "open"))
+      seAcomoda.current = Math.max(seAcomoda.current, t + SE_ACOMODA_MS);
     pantalla.current = mide;
     const vista: Vista = new Map(
       [...(raiz.current?.querySelectorAll<HTMLElement>(BOTON) ?? [])]
@@ -213,8 +244,15 @@ export function BajoElDedo({
         { vista: previa, hasta: t },
       ];
   }, []);
-  const { lista } = useAsignados();
-  useLayoutEffect(() => mirar(undefined, true), [mirar, datos, lista]);
+  // Cada lectura trae otra lista: cuenta si cambió lo que dice.
+  const asignados = JSON.stringify(useAsignados().lista);
+  const vistos = useRef(propio);
+  useLayoutEffect(() => {
+    const igual = vistos.current === propio && !ocupado && seAcomoda.current !== Infinity;
+    vistos.current = propio;
+    if (!igual) seAcomoda.current = ocupado ? Infinity : performance.now() + SE_ACOMODA_MS;
+  }, [propio, ocupado]);
+  useLayoutEffect(() => mirar(undefined, true), [mirar, ajeno, asignados]);
   useLayoutEffect(() => {
     mirar();
     antes.current = [];
@@ -268,18 +306,18 @@ export function BajoElDedo({
   );
 }
 
-/**
- * Lo que cambió en su mismo lugar (de quién es): `true` mientras el toque que ya venía pueda caer en eso. Si solo
- * cambió por girar la pantalla (otro `aparato` con lo leído a la misma hora), no.
- */
-export function useRecorrida(ids: string, leido = "", aparato = ""): () => boolean {
-  const antes = useRef({ ids, leido, aparato });
+/** Lo que cambió en su mismo lugar (de quién es): `true` mientras el toque que ya venía pueda caer en eso. */
+export function useRecorrida(ids: string, { ajeno, propio, ocupado }: Cambios): () => boolean {
+  const antes = useRef({ ids, ajeno, propio, ocupado });
   const desde = useRef(Number.NEGATIVE_INFINITY);
+  const suyo = useRef(Number.NEGATIVE_INFINITY);
   useLayoutEffect(() => {
     const a = antes.current;
-    antes.current = { ids, leido, aparato };
-    if (a.ids === ids || (a.aparato !== aparato && a.leido === leido)) return;
-    desde.current = performance.now();
-  }, [ids, leido, aparato]);
+    antes.current = { ids, ajeno, propio, ocupado };
+    const ahora = performance.now();
+    if (a.propio !== propio || a.ocupado || ocupado) suyo.current = ahora;
+    if (a.ids === ids || (a.ajeno === ajeno && ahora - suyo.current < SE_ACOMODA_MS)) return;
+    desde.current = ahora;
+  }, [ids, ajeno, propio, ocupado]);
   return useCallback(() => performance.now() - desde.current < DE_PASO_MS, []);
 }

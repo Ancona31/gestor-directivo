@@ -31,6 +31,7 @@ import {
   haceCuanto,
   textoDe,
   type LecturaPrioritarios,
+  type Prioritario,
 } from "@/lib/dominio/prioritarios";
 import { RUTA_CIERRE, RUTA_RESUMEN_PISO } from "@/lib/navegacion/bloques";
 import { ProveedorPiso, usePiso } from "../_piso/contexto";
@@ -38,10 +39,11 @@ import { hora } from "../_piso/formato";
 import {
   BotonesPrioritario,
   FranjaPrioritarios,
+  loHizo,
   useAccionesPrioritario,
 } from "../_piso/Prioritarios";
 import { FranjaAsignados } from "../_piso/Asignados";
-import { BajoElDedo, useRecorrida } from "../_piso/recien-movido";
+import { BajoElDedo, useCambios, useRecorrida, type Cambios } from "../_piso/recien-movido";
 import {
   GrupoAjustes,
   RejillaDeCasillas,
@@ -178,6 +180,26 @@ const conCama = (t: Pick<Tarea, "paciente">) =>
 const camaCorta = (t: Pick<Tarea, "paciente">) =>
   t.paciente.cama ?? (t.paciente.enEspera ? "URG" : "—");
 
+/** Lo leído, por partes: qué hay de cada paciente y pendiente, quién lo lleva y qué pide el jefe. */
+function loQueSeLeyo(
+  censo: CensoDelDia,
+  estado: EstadoModo | null,
+  { activos, entregaPedida }: LecturaPrioritarios,
+): Record<string, string> {
+  return Object.fromEntries([
+    ["entrega", entregaPedida?.pedidaEn ?? ""],
+    ...censo.pacientes.flatMap((p) => [
+      [`e:${p.estancia_id}`, `${p.cama} ${p.estadoEfectivo}`],
+      ...p.pendientes.map((x) => [`p:${x.id}`, `${p.cama} ${x.tipo} ${x.descripcion}`]),
+    ]),
+    ...(estado?.tomas ?? [])
+      .filter((t) => t.vigente)
+      .map((t) => [`t:${t.pendienteId}`, t.persona.id]),
+    ...(estado?.aplazamientos ?? []).map((a) => [`a:${a.pendienteId}`, a.en]),
+    ...activos.map((p) => [`j:${p.pendienteId}`, `${p.loTiene?.id} ${p.noSePudo?.en}`]),
+  ]);
+}
+
 // ── Pantalla ───────────────────────────────────────────────────────────────────
 function Modo({ censo, estado, prioritarios, nombre, version }: PropsModo) {
   const router = useRouter();
@@ -191,6 +213,8 @@ function Modo({ censo, estado, prioritarios, nombre, version }: PropsModo) {
   /** Pasos (egresar…) que dije «No ahora» en esta visita: no se guardan (no son pendientes). */
   const [saltados, setSaltados] = useState<ReadonlySet<string>>(() => new Set());
   // Lo que se tocó en esta pantalla (`propio.ts`): con el mismo enlace puede haber otra abierta.
+  const [tocados, setTocados] = useState<ReadonlySet<string>>(() => new Set());
+  const tocar = (ids: string[]) => setTocados((x) => new Set([...x, ...ids]));
   /** Las tandas que se empezaron aquí, y el paciente en que se vio que abrían. */
   const [tandas, setTandas] = useState<ReadonlyMap<string, string>>(() => new Map());
   const [intentos, setIntentos] = useState<ReadonlyMap<string, Intento>>(() => new Map());
@@ -322,11 +346,32 @@ function Modo({ censo, estado, prioritarios, nombre, version }: PropsModo) {
     quien,
     pantalla ? `mesa:${dispositivo}` : null,
   );
+  const cambios = useCambios(
+    loQueSeLeyo(censo, estado, prioritarios),
+    (x) => {
+      const [parte, id] = [x.slice(0, 2), x.slice(2)];
+      if (parte === "e:")
+        return censo.pacientes.some(
+          (p) => p.estancia_id === id && p.pendientes.some((y) => loHizo(piso, y.id)),
+        );
+      return parte === "p:"
+        ? intentos.has(id) || loHizo(piso, id)
+        : tocados.has(id) || intentos.has(id);
+    },
+    [
+      dispositivo,
+      ...saltados,
+      ...intentos.keys(),
+      guardados.length,
+      tocados.size,
+      ...censo.pacientes.flatMap((p) => p.pendientes.map((x) => x.id).filter(piso.oculto)),
+    ].join(),
+    ocupado || accionesPrioritario.ocupado,
+  );
   // Las tandas cambian de contenido en su lugar; lo que se mueve de lugar lo cuida `BajoElDedo`.
   const recorrida = useRecorrida(
     cola.map((t) => [t.clave, ...t.tareas.map((x) => x.id)].join()).join(";"),
-    ahora,
-    dispositivo,
+    cambios,
   );
 
   if (!pantalla) {
@@ -358,6 +403,7 @@ function Modo({ censo, estado, prioritarios, nombre, version }: PropsModo) {
       if (a.href) router.push(a.href);
       return;
     }
+    tocar(ids);
     guardarAccion(
       iniciar,
       {
@@ -414,6 +460,8 @@ function Modo({ censo, estado, prioritarios, nombre, version }: PropsModo) {
   const tanda = enCurso;
 
   const comun = {
+    cambios,
+    alTocarPrioritario: (p: Prioritario) => intentar([p.pendienteId]),
     pantalla,
     ahora,
     ocupado,
@@ -525,6 +573,7 @@ function Modo({ censo, estado, prioritarios, nombre, version }: PropsModo) {
         pantalla={pantalla}
         cola={cola}
         ahora={ahora}
+        cambios={cambios}
         alEmpezar={(visto, t) => {
           if (actosDeLista.empezar(visto, t)) setVerTodos(false);
         }}
@@ -541,6 +590,8 @@ interface Actos {
 }
 
 interface Comun {
+  cambios: Cambios;
+  alTocarPrioritario: (p: Prioritario) => void;
   pantalla: PantallaModo;
   ahora: string;
   ocupado: boolean;
@@ -1202,6 +1253,7 @@ function HojaTodos({
   pantalla,
   cola,
   ahora,
+  cambios,
   alEmpezar,
 }: {
   abierta: boolean;
@@ -1209,6 +1261,7 @@ function HojaTodos({
   pantalla: PantallaModo;
   cola: Tanda[];
   ahora: string;
+  cambios: Cambios;
   alEmpezar: (visto: string, t: Tanda) => void;
 }) {
   return (
@@ -1218,7 +1271,7 @@ function HojaTodos({
       titulo="Todos los pendientes del piso"
       tamano="mediano"
     >
-      <BajoElDedo datos={ahora} className="contents">
+      <BajoElDedo cambios={cambios} className="contents">
         <div className="flex flex-col gap-5 pb-4" data-hoja-todos="">
           {pantalla.enCurso?.actual ? (
             <Grupo titulo={`Lo tuyo, en curso · ${pantalla.enCurso.titulo}`}>
@@ -1365,6 +1418,8 @@ function RenglonPaso({
 
 // ── Escritorio: la mesa de trabajo ──────────────────────────────────────────────
 function Mesa({
+  cambios,
+  alTocarPrioritario,
   pantalla,
   ahora,
   ocupado,
@@ -1432,8 +1487,13 @@ function Mesa({
 
   const accion = sel ? accionDe(sel) : null;
   return (
-    <BajoElDedo datos={ahora} className="flex flex-col gap-3 px-6 pb-6">
-      <FranjaPrioritarios lectura={prioritarios} ahora={ahora} alAbrirFicha={alAbrirFicha} />
+    <BajoElDedo cambios={cambios} className="flex flex-col gap-3 px-6 pb-6">
+      <FranjaPrioritarios
+        lectura={prioritarios}
+        ahora={ahora}
+        alAbrirFicha={alAbrirFicha}
+        alTocar={alTocarPrioritario}
+      />
       {/* Lo que el jefe o un médico de base le asignó (0595). */}
       <FranjaAsignados alAbrir={alAbrirFicha} />
       <div className="grid grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)_minmax(0,1fr)] items-start gap-3">

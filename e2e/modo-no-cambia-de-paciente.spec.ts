@@ -965,6 +965,7 @@ for (const ms of [100, 300]) {
   ] as const)
     test(`iPad: ${caso} y a los ${ms} ms tocar sí empieza`, async ({ browser }) => {
       const e = await escenario(["solicitar_ambulancia", "transfundir", "curacion"]);
+      await e.actualizados();
       if (a === FRANJA) await priorizar(e);
       const { page } = await modoEn(browser, e, IPAD);
       await page.setViewportSize(de);
@@ -982,6 +983,135 @@ for (const ms of [100, 300]) {
       await expect.poll(() => tomados(e)).toBe(1);
       await page.context().close();
     });
+}
+
+/** Toca `uno` y, `ms` después, lo que se vea en `dos`. */
+const tocarDos = (page: Page, uno: string, dos: string, ms: number) =>
+  page.evaluate(
+    async ([uno, dos, ms]) => {
+      const tocar = (cual: string) => {
+        const b = [...document.querySelectorAll<HTMLElement>(cual)].find((x) => x.offsetParent)!;
+        const r = b.getBoundingClientRect();
+        const [clientX, clientY] = [r.x + r.width / 2, r.y + r.height / 2];
+        b.dispatchEvent(
+          new MouseEvent("click", { bubbles: true, cancelable: true, clientX, clientY }),
+        );
+      };
+      tocar(uno);
+      await new Promise((r) => setTimeout(r, ms));
+      tocar(dos);
+    },
+    [uno, dos, ms] as const,
+  );
+const resueltos = (e: Escenario) => e.pacientes.filter((_, n) => e.estado(n) === "resuelto").length;
+
+// Lo que cambia al guardar la propia persona tampoco frena lo que sigue.
+for (const ms of [0, 100, 300]) {
+  for (const [aparato, viewport] of APARATOS)
+    test(`${aparato}: «Empezar» y a los ${ms} ms de verlo, «Hecho» sí cuenta`, async ({
+      browser,
+    }) => {
+      const e = await escenario("solicitar_ambulancia");
+      await e.actualizados();
+      const { page, boton } = await modoEn(browser, e, viewport);
+      const toco = await tocarAlVerlo(
+        page,
+        `${ZONA(viewport)} [data-hacer]:not(:disabled)`,
+        ms,
+        false,
+      );
+      await boton.click();
+      await toco();
+      await expect.poll(() => resueltos(e)).toBe(1);
+      await page.context().close();
+    });
+
+  test(`computadora: «Hecho» y a los ${ms} ms «Empezar» lo que sigue sí empieza`, async ({
+    browser,
+  }) => {
+    const e = await escenario(["solicitar_ambulancia", "transfundir", "curacion"]);
+    await e.actualizados();
+    const m = await modoEn(browser, e, COMPUTADORA);
+    await m.boton.click();
+    await expect(m.zona.locator("[data-hacer]")).toBeEnabled(EN_VIVO);
+    await m.page.waitForTimeout(800);
+    await tocarDos(m.page, "[data-caja=mio] [data-hacer]", MESA.replace(":nth-child(2)", ""), ms);
+    await expect
+      .poll(() => [0, 1, 2].filter((n) => /\|1$/.test(e.huella(n))).length, EN_VIVO)
+      .toBe(2);
+    await m.page.context().close();
+  });
+
+  for (const [aparato, viewport] of APARATOS)
+    test(`${aparato}: «Más tarde» y a los ${ms} ms de cerrarse la hoja, «Empezar» lo que sigue sí empieza`, async ({
+      browser,
+    }) => {
+      const e = await escenario(["solicitar_ambulancia", "transfundir", "curacion"]);
+      await e.actualizados();
+      const { page, zona } = await modoEn(browser, e, viewport);
+      const cama = /30[123]/.exec((await zona.innerText())!)![0];
+      await zona.locator("[data-no-ahora]").click();
+      await page.getByRole("dialog").locator("[data-mas-tarde]").waitFor();
+      await page.waitForTimeout(800);
+      await page.evaluate(
+        ([zona, cama, ms]) => {
+          const mirar = () => {
+            const b = [...document.querySelectorAll<HTMLElement>(`${zona} [data-empezar]`)].find(
+              (x) => x.offsetParent,
+            );
+            const sigue =
+              b &&
+              !document.querySelector(zona)!.textContent!.includes(cama) &&
+              !document.querySelector("dialog[open]");
+            if (!sigue) return void requestAnimationFrame(mirar);
+            setTimeout(() => {
+              const r = b.getBoundingClientRect();
+              const [clientX, clientY] = [r.x + r.width / 2, r.y + r.height / 2];
+              b.dispatchEvent(
+                new MouseEvent("click", { bubbles: true, cancelable: true, clientX, clientY }),
+              );
+            }, ms);
+          };
+          requestAnimationFrame(mirar);
+        },
+        [ZONA(viewport), cama, ms] as const,
+      );
+      await page.getByRole("dialog").locator("[data-mas-tarde]").click();
+      await expect.poll(() => tomados(e), EN_VIVO).toBe(1);
+      expect(e.huella(Number(cama[2]) - 1)).toBe("abierto|1|0");
+      await page.context().close();
+    });
+
+  test(`computadora, prioritario: «Voy yo» y a los ${ms} ms de verlo, «Hecho» sí cuenta`, async ({
+    browser,
+  }) => {
+    const e = await escenario("solicitar_ambulancia", undefined, "A");
+    await priorizar(e);
+    const { page } = await modoEn(browser, e, COMPUTADORA);
+    const franja = "[data-modo-escritorio] [data-franja-prioritarios]";
+    await page.evaluate(
+      ([franja, ms]) => {
+        const mirar = () => {
+          const b = [...document.querySelectorAll<HTMLButtonElement>(`${franja} button`)].find(
+            (x) => x.textContent?.trim() === "Hecho" && !x.disabled,
+          );
+          if (!b) return void requestAnimationFrame(mirar);
+          setTimeout(() => {
+            const r = b.getBoundingClientRect();
+            const [clientX, clientY] = [r.x + r.width / 2, r.y + r.height / 2];
+            b.dispatchEvent(
+              new MouseEvent("click", { bubbles: true, cancelable: true, clientX, clientY }),
+            );
+          }, ms);
+        };
+        requestAnimationFrame(mirar);
+      },
+      [franja, ms] as const,
+    );
+    await page.locator(`${franja} [data-voy-yo]:visible`).first().click();
+    await expect.poll(() => e.estado(0), EN_VIVO).toBe("resuelto");
+    await page.context().close();
+  });
 }
 
 // Lo mismo, y en ese momento otra persona cierra uno: ahí sí se frena.
