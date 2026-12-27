@@ -447,6 +447,8 @@ test("Mi paciente está en piso: cómo va, sin cama ni diagnóstico, y su turno 
     agregado: "1M1990OR",
   });
 
+  psql(`update public.pacientes set fecha_nacimiento = app.curp_fecha_nacimiento('${CURP}')
+         where servicio_id = '${servicioId}' and nss = '0000000014'`);
   await entrarPaciente(tel, conQr, "María Girasol Nube");
   await tel.getByRole("button", { name: /^Mi paciente está en piso/ }).click();
   await tel.getByLabel(/Teléfono/).fill("5500000014");
