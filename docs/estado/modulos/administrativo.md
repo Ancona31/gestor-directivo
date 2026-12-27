@@ -57,33 +57,24 @@ Comprobado leyendo el código de `develop` (58f6b8ac) y los documentos. No se ab
 - **Acceso:** personas, ausencias, guardias de cada residente y rol. **Piso:** letras de guardia, entregas y pacientes a cargo. **Quirófano:** cirugías, festivos, salas y el tablero del jefe. **Base:** fechas, zona de cada hospital, avisos en vivo y guardados.
 - De él usarán: Quirófano, la ausencia y el suplente al programar; Piso, quién cubre a un ausente.
 
-RELEVO 27-dic-2026 (segunda parte)
+RELEVO 27-dic-2026 (tercera parte)
 Pedido en curso y en qué paso va: **117**, construir la agenda, en cuatro PR chicos y en este orden:
-1. Base: PR 323, rama `claude/agenda-1-base`, ya con `develop` (1399) adentro. Pedida la revisión a Acceso y avisado Piso de «la cubre». Falta: `bd:todo` completo en verde (corre en una copia local, `scratchpad/todo.log`), el CI, el visto de Acceso y el número final de la 1560, que da el PM al pasar la revisión.
-2. Calendario día, semana y mes: en curso, rama `claude/agenda-2-calendario` (salida de la 1). Revisa Quirófano; avisar a Base por `bloques.ts`.
-3. Capturar: ausencia con suplente y la lista de sus cirugías, festivo y evento. Revisa Acceso.
+1. Base: PR 323, rama `claude/agenda-1-base`. Corregido lo que marcó Acceso (`e08d6af99`); falta su visto y el número final de la 1560, que da el PM. `bd:todo` completo pasó 340 de 340 antes de esa corrección; después, solo lo tocado.
+2. Calendario día, semana y mes: PR 325, rama `claude/agenda-2-calendario`, sale de la 1. Falta el visto de Quirófano, el de Acceso en `canje.ts` y `proxy.ts`, y ver pasar los e2e (corrida a mano 52038242065).
+3. Capturar: ausencia con suplente y la lista de sus cirugías, festivo y evento. En curso, rama `claude/agenda-3-capturar`, sale de la 2. Revisa Acceso.
 4. Avisos: buscar suplente, guardia con poca gente y R1 (el recordatorio en el calendario también va aquí). Revisa Quirófano.
 Al final, si se complica: el suplente de fuera con acceso solo por sus fechas, acordado con Acceso. Y días después de publicar la 1: quitar el permiso directo de `ausentismos`.
 
-Pedido siguiente: **118**, UNA maqueta (turnos, canal con pacientes y conflictos), mientras se revisa el PR 1; la agenda va primero y nada se construye hasta que Ángel la apruebe. Lo más simple que funcione. Decidido: QR afuera de jefatura o de consulta externa; el recorrido guía (fecha de cirugía, problema con la incapacidad, queja y con qué médico, y sacar turno); se piden nombre, afiliación y CURP del paciente aunque vaya el familiar, sin dirección; turnos por día, no se apartan ni desde casa, por orden de llegada, y el jefe puede pasar a otro; la tele dice «Turno 14 · María G.»; la queja queda con folio aunque no pase con el jefe, sin prometer respuesta y sin mensajes de ida y vuelta; el documento del conflicto se entrega al terminar con el jefe; los conflictos por médico solo los ve el jefe. Entrega: un enlace con pacientes ficticios, pantallas del paciente (teléfono), la tele y la del jefe (computadora). Una parte del pedido va solo por mensaje: releer el mensaje del PM del 27-dic, no se escribe aquí.
-Orden de Ángel (27-dic): el límite de tokens ya no es motivo para pausar ni atrasar.
+El PR 3 también corrige, porque Acceso lo pidió: Personas (`FichaPersona.tsx`) y Plantilla no mandan lo visto ni la clave al registrar o quitar una ausencia, y su «Deshacer» pierde suplente, días cubiertos y suplentes de guardia.
+
+**118**, maqueta de turnos, canal y quejas: hecha, https://claude.ai/artifact/GBdWyw8fKVBPLXmUwV3oAg. Espera a Ángel; nada se construye hasta que la apruebe. Al aprobarse, copiarla a `docs/especificacion/origen/maquetas/`. Preguntas que lleva: si el turno solo se saca con el QR de la tele o la tablet, el texto del documento y a los cuántos minutos avisa. Una parte del pedido va solo por mensaje, no se escribe aquí.
 
 Reglas del PM para el 117: sin ayudantes que no hagan falta, solo las pruebas de lo tocado, subir la rama en cada avance y escribirle al terminar cada PR o si algo detiene. Migraciones con número provisional.
 Maqueta aprobada: https://claude.ai/artifact/XHhC9EPLUgpdMUkiKBBzfX; copia en `docs/especificacion/origen/maquetas/administrativo-calendario.html`. En teléfono, solo funcional.
 
-PR 2, lo que ya está escrito:
-- `src/lib/dominio/agenda-calendario.ts` con su prueba: periodos, textos, lo de cada día, barras de varios días, «+n» y la rejilla por hora.
-- `src/lib/datos/agenda-calendario.ts`: `leerCalendario` junta `leerAgenda` y `leerTableroServicio`; el nombre del paciente no llega a la pantalla.
-- `src/componentes/calendario/servicio/calendario-servicio.css`: estilos de la maqueta (prefijo `ca-`).
-PR 2, lo que falta:
-- Componentes en esa carpeta: `CalendarioServicio` (vista, fecha y capas), mes, semana y día por hora, listas del teléfono y el detalle (`Popover` en computadora, `Hoja` en teléfono, como `BurbujaEvento`). Corte en 768 px.
-- Página `src/app/(personal)/administrativo/page.tsx`: patrón de `quirofano/page.tsx`, con `ProveedorReloj` (zona de `leerZonaDeLaUnidad`) y `enVivo={{ enQuirofano: { cirugias } }}`, para que los avisos de Piso no relean de más. Abre en Mes, en hoy.
-- Al moverse: lo ya leído cambia con `history.replaceState(null, "", url)`; otro mes, `router.replace` en una transición, con la pantalla anterior atenuada.
-- Menú: `RUTA_CALENDARIO = "/administrativo"` en `bloques.ts` (pasa a `BLOQUES`, sin pestañas en el teléfono), píldora «todos» en `barra-modulos.ts` (y en `CON_MARCO`), renglón en «Más», `RUTAS_PERSONAL` y `PISO_DEL_JEFE` en `lib/acceso/canje.ts`, el `matcher` de `src/proxy.ts`. La computadora del piso (tipo nulo) no lo ve. Ajustar `bloques.test.ts`, `barra-modulos.test.ts` y `e2e/barra-lateral-modulos.spec.ts`.
-- Sin capturar nada: tocar un día abre Día. Revisar en navegador, claro y oscuro, computadora y teléfono.
-Decisiones mías de este PR: la cirugía pasada que nadie cerró dice «Sin cerrar», no «Realizada»; la rejilla se alarga si algo cae fuera de 07:00 a 20:00; el evento ocupa una hora (solo se guarda su inicio).
+Decisiones mías del PR 2: la cirugía pasada que nadie cerró dice «Sin cerrar», no «Realizada»; la rejilla se alarga si algo cae fuera de 07:00 a 20:00; el evento ocupa una hora (solo se guarda su inicio).
 
 Lo que se intentó y no sirvió: `docs/maquetas/agenda-servicio.html` no consta aprobada; solo referencia. `src/componentes/calendario/` (FullCalendar) no da la maqueta: solo lo usa la muestra.
 Preguntas abiertas, de Ángel por el PM: si se contesta por escrito y cuándo se imprime el documento. Sin verificar, para la fase 12: un director que ve todos los servicios y un coordinador que solo ve lo quirúrgico.
 Para probar en local: Postgres con clave `postgres`, `BD_LOCAL=<nombre> npm run bd:reiniciar`, y una copia de la base (`create database … template …`) por prueba, a la vez. Los tipos salen sin Docker: `npx supabase@3.4.0 gen types typescript --db-url … --schema public --schema app`, quitando `dearmor`, `gen_random_uuid`, `gen_salt` y `pgp_armor_headers` de `public`.
-Primer paso de la siguiente sesión: ver `bd:todo` y el CI del PR 323; seguir con lo que falta del PR 2 y luego la maqueta del 118.
+Primer paso de la siguiente sesión: leer mensajes, ver las revisiones y el CI de 323 y 325, y seguir con el PR 3.
