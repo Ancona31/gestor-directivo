@@ -38,6 +38,10 @@ alter table public.contrato_claves
 alter table public.solicitud_material_renglones
   add column terminacion text not null default ''
     check (terminacion ~ '^(\.\d{2}){0,2}$' and (terminacion = '' or tipo = 'pieza'));
+drop index public.solicitud_material_renglones_pieza;
+create unique index solicitud_material_renglones_pieza on public.solicitud_material_renglones
+  (servicio_id, opcion_id, clave, terminacion, app.medida_material_comparable(medida), app.medida_material_comparable(complemento))
+  where clave is not null;
 alter table public.material_usado_renglones
   add column terminacion text not null default '' check (terminacion ~ '^(\.\d{2}){0,2}$');
 comment on column public.contrato_claves.terminacion is 'Lo que la clave del contrato trae después de la del catálogo («.00.01»); vacío, nada (1458).';
@@ -105,10 +109,16 @@ begin
              and (k.terminacion = q.terminacion
                   or ('' in (k.terminacion, q.terminacion)
                       and not exists (select from public.contrato_claves o
-                                       where o.contrato_id = c.id and o.servicio_id = j.servicio_id and o.clave = q.k and o.id <> k.id)
+                                       where o.contrato_id = c.id and o.servicio_id = j.servicio_id and o.clave = q.k and o.id <> k.id
+                                         and o.activo)
                       and not exists (select from pg_temp.cotejo_excel o
                                        where o.principal and o.k = q.k and o.fila <> q.fila
-                                         and (q.terminacion = '' or o.terminacion = k.terminacion or o.orden < q.orden))))
+                                         and (q.terminacion = '' or o.terminacion = k.terminacion
+                                              -- La primera que no tenga ya el suyo (uno apagado, si se deshizo una carga).
+                                              or o.orden < q.orden
+                                                 and not exists (select from public.contrato_claves e
+                                                                  where e.contrato_id = c.id and e.servicio_id = j.servicio_id
+                                                                    and e.clave = q.k and e.terminacion = o.terminacion)))))
            order by q.fila, k.terminacion = q.terminacion desc) x
    where x.fila = r.fila;
 
