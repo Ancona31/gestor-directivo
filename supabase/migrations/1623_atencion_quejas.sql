@@ -169,15 +169,13 @@ language plpgsql security definer set search_path = pg_catalog, public, pg_temp 
 declare
   c record;
 begin
-  select x.* into c from (
-      select k.unidad_id, k.servicio_id, k.persona_id, k.medico_id, k.anio, k.numero, k.fecha, k.vence,
-             k.tipo, k.detalle, k.empresa, k.de, k.a
-        from public.atencion_comprobantes k where k.token_hash = p_hash
-      union all
-      select q.unidad_id, q.servicio_id, q.persona_id, q.medico_id, q.anio, q.numero, q.cambio_fecha, q.cambio_vence,
-             'cambio', q.cambio_motivo, null, null, null
-        from public.atencion_quejas q where q.token_hash = p_hash) x
-    join public.servicios s on s.id = x.servicio_id and s.unidad_id = x.unidad_id and s.activo;
+  select k.unidad_id, k.servicio_id, k.persona_id, k.medico_id, k.anio, k.numero, k.fecha, k.vence, k.tipo, k.detalle, k.empresa, k.de, k.a into c
+    from public.atencion_comprobantes k join public.servicios s on s.id = k.servicio_id and s.unidad_id = k.unidad_id and s.activo
+   where k.token_hash = p_hash
+  union all
+  select q.unidad_id, q.servicio_id, q.persona_id, q.medico_id, q.anio, q.numero, q.cambio_fecha, q.cambio_vence, 'cambio', q.cambio_motivo, null, null, null
+    from public.atencion_quejas q join public.servicios s on s.id = q.servicio_id and s.unidad_id = q.unidad_id and s.activo
+   where q.token_hash = p_hash;
   if not found then
     return jsonb_build_object('estado', case when app.oficial_enlace_inventado(p_ip) then 'no_disponible' else 'espera' end);
   end if;

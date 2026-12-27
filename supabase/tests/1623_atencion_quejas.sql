@@ -1,0 +1,151 @@
+-- 1623 · Quejas: el folio de cada una, su caso y su turno, la solicitud de cambio de médico con su código y lo que ve el jefe.
+-- Con dos hospitales (a y b) y otro servicio del «a» (e): por la dirección de uno no se lee ni se toca nada de los demás.
+begin;
+\ir lib/dos_hospitales.sql
+
+create function pg_temp.error_de(consulta text) returns text language plpgsql as $$
+begin
+  begin
+    execute consulta;
+  exception when others then
+    return sqlstate;
+  end;
+  return 'bien';
+end $$;
+create function pg_temp.canal(h text) returns bytea language sql as $$ select sha256(convert_to('canal ' || h, 'UTF8')) $$;
+create function pg_temp.medico(h text) returns uuid language sql as $$
+  select id from public.personal where servicio_id = pg_temp.id_de(h) and tipo = 'medico_base' and activo order by id limit 1 $$;
+create temp table visto (que text primary key, id uuid);
+grant all on visto to public;
+grant execute on all functions in schema pg_temp to public;
+
+set local session_replication_role = replica;
+delete from public.atencion_comprobantes;
+delete from public.atencion_casos;
+delete from public.atencion_quejas;
+delete from public.atencion_personas;
+delete from public.turnos;
+delete from public.turnos_jornadas;
+delete from privado.atencion_enlaces;
+set local session_replication_role = origin;
+update public.configuracion_servicio set turnos_atencion = '{"dias":[1,2,3,4,5,6,7],"abre":"00:00","cierra":"24:00","cupo":1}';
+insert into privado.atencion_enlaces (id, unidad_id, servicio_id, token_hash, version_clave)
+select gen_random_uuid(), s.unidad_id, s.id, pg_temp.canal(h), 1 from unnest(array['a', 'b', 'e']) h join public.servicios s on s.id = pg_temp.id_de(h);
+insert into visto
+select que, (app.atencion_entrar(pg_temp.canal(h), nombre, '1234567890', x || app.digito_verificador_curp(x), '10.0.0.1') ->> 'persona')::uuid
+  from (values ('maria', 'a', 'María Gaviota Luna', 'XAAX900101HYNXXX0'), ('hijo', 'a', 'Beto Gaviota Luna', 'XABX900101HYNXXX0'),
+               ('maria_b', 'b', 'María Gaviota Luna', 'XAAX900101HYNXXX0')) v(que, h, nombre, x);
+
+-- ── El paciente ────────────────────────────────────────────────────────────────
+do $$
+declare
+  k bytea := pg_temp.canal('a');
+  m uuid := (select id from visto where que = 'maria');
+  h uuid := (select id from visto where que = 'hijo');
+  mb uuid := (select id from visto where que = 'maria_b');
+  d uuid := pg_temp.medico('a');
+  x bytea := sha256('solicitud');
+  q uuid;
+  r jsonb;
+  malo text;
+begin
+  assert pg_temp.error_de(format('select app.atencion_queja(%L, %L, %L, ''No me recibió'')', k, m, d)) = '22023', 'primero, el teléfono';
+  perform app.atencion_contacto(k, m, '5550000014', null);
+  perform app.atencion_contacto(k, h, '5550000077', null);
+  perform app.atencion_contacto(pg_temp.canal('b'), mb, '5550000014', null);
+  foreach malo in array array[format('%L, ''''', d), format('%L, %L', d, repeat('x', 601)), 'null, ''No me recibió''', format('%L, ''No me recibió''', pg_temp.medico('b')),
+    format('%L, ''No me recibió''', (select id from public.personal where servicio_id = pg_temp.id_de('a') and tipo = 'residente' limit 1))] loop
+    assert pg_temp.error_de(format('select app.atencion_queja(%L, %L, %s)', k, m, malo)) = '22023', malo;
+  end loop;
+  assert pg_temp.error_de(format('select app.atencion_turno_queja(%L, %L)', k, m)) = '22023', 'sin queja no hay turno por una queja';
+  assert app.atencion_queja(k, m, d, ' No me recibió ') = '{"estado": "listo"}' and app.atencion_queja(k, m, d, 'No me recibió') = '{"estado": "listo"}';
+  assert (select count(*) = 1 and min(numero) = 1 and min(texto) = 'No me recibió' from public.atencion_quejas), 'mandarla dos veces es una sola';
+  assert app.atencion_queja(k, h, d, 'Esperé cuatro horas') = '{"estado": "listo"}';
+  assert app.atencion_queja(pg_temp.canal('b'), mb, pg_temp.medico('b'), 'No me recibió') = '{"estado": "listo"}';
+  assert (select array_agg(servicio_id::text || numero order by servicio_id, numero) = (select array_agg(v order by v) from unnest(array[pg_temp.id_de('a')::text || 1, pg_temp.id_de('a')::text || 2, pg_temp.id_de('b')::text || 1]) v)
+            from public.atencion_quejas), 'cada servicio cuenta las suyas';
+  assert (select count(*) = 2 and bool_and(queja_id is not null and turno_id is null) from public.atencion_casos where motivo = 'conflicto' and servicio_id = pg_temp.id_de('a'));
+
+  -- Otra más: queda la nueva en su caso, y las dos en la cuenta.
+  assert app.atencion_queja(k, m, d, 'Tampoco hoy') = '{"estado": "listo"}';
+  assert (select count(*) from public.atencion_quejas where persona_id = m) = 2;
+  assert (select count(*) = 1 and min(texto) = 'Tampoco hoy' from public.atencion_casos where persona_id = m);
+
+  -- Lo que lee el paciente.
+  r := app.atencion_inicio(k, m);
+  assert (select array_agg(y order by y) from jsonb_object_keys(r) y)
+    = '{abre,cambio,cerrados,comprobantes,config,cupo,dados,hoy,medicos,mensaje,nombre,quedan,queja,respuesta,telefono,textos,turno}', r::text;
+  assert (select array_agg(y order by y) from jsonb_object_keys(r -> 'queja') y) = '{anio,cambio,id,medico,numero}';
+  assert r -> 'queja' ->> 'numero' = '3' and r -> 'queja' -> 'cambio' = 'false' and r -> 'cambio' = 'null', r::text;
+
+  -- La solicitud de cambio: solo de una queja suya, y ya hecha no cambia.
+  q := (r -> 'queja' ->> 'id')::uuid;
+  assert pg_temp.error_de(format('select app.atencion_cambio_de_medico(%L, %L, %L, '''', %L, 1)', k, m, q, x)) = '22023';
+  assert pg_temp.error_de(format('select app.atencion_cambio_de_medico(%L, %L, %L, ''Otra opinión'', %L, 1)', k, h, q, x)) = '22023', 'la queja de otro, no';
+  assert pg_temp.error_de(format('select app.atencion_cambio_de_medico(%L, %L, %L, ''Otra opinión'', %L, 1)', pg_temp.canal('b'), mb, q, x)) = '22023', 'ni la de otro hospital';
+  assert app.atencion_cambio_de_medico(pg_temp.canal('b'), m, q, 'Otra opinión', x, 1) is null and app.atencion_queja(pg_temp.canal('e'), m, d, 'Una queja') is null
+    and app.atencion_turno_queja(pg_temp.canal('b'), m) is null, 'por la dirección de otro servicio no es nadie';
+  assert app.atencion_cambio_de_medico(k, m, q, ' Quiero otra opinión ', x, 1) = '{"estado": "listo"}';
+  assert app.atencion_cambio_de_medico(k, m, q, 'Otra cosa', sha256('otra'), 1) = '{"estado": "listo"}';
+  r := app.atencion_inicio(k, m);
+  assert r -> 'queja' -> 'cambio' = 'true' and r -> 'cambio' = jsonb_build_object('id', q, 'version_clave', 1), r::text;
+  r := app.atencion_documento(x, '10.0.0.1');
+  assert (select array_agg(y order by y) from jsonb_object_keys(r -> 'documento') y) = '{a,agregado,anio,de,detalle,empresa,fecha,medico,nss,numero,paciente,tipo,vence}', r::text;
+  assert r -> 'documento' ->> 'tipo' = 'cambio' and r -> 'documento' ->> 'detalle' = 'Quiero otra opinión' and r -> 'documento' ->> 'numero' = '3'
+     and r::text not like '%Tampoco hoy%', 'la solicitud no enseña la queja: ' || r;
+  assert app.atencion_documento(sha256('otra'), '10.0.0.1') = '{"estado": "no_disponible"}';
+
+  -- Hablar con el jefe: un solo turno, y no hay para el que sigue.
+  assert app.atencion_turno_queja(k, m) ->> 'turno' = '1' and app.atencion_turno_queja(k, m) ->> 'turno' = '1';
+  assert app.atencion_turno_queja(k, h) = '{"estado": "listo", "turno": null}';
+  assert (select count(*) = 1 and bool_and(turno_id is not null) from public.atencion_casos where persona_id = m);
+
+  -- El folio empieza cada año.
+  update public.atencion_quejas set anio = anio + 1 where servicio_id = pg_temp.id_de('b');
+  assert app.atencion_queja(pg_temp.canal('b'), mb, pg_temp.medico('b'), 'Otra') = '{"estado": "listo"}';
+  assert (select array_agg(numero) = '{1,1}' from public.atencion_quejas where servicio_id = pg_temp.id_de('b'));
+end $$;
+
+-- ── El jefe ────────────────────────────────────────────────────────────────────
+select pg_temp.entrar('a', 'jefe');
+set local role authenticated;
+do $$
+declare
+  r jsonb := app.atencion_del_dia();
+  c jsonb := r -> 'turnos' -> 0 -> 'caso';
+begin
+  assert c ->> 'motivo' = 'conflicto' and c -> 'queja' ->> 'medico' is not null and c -> 'queja' -> 'cambio' = 'true' and c -> 'queja' ->> 'version_clave' = '1', c::text;
+  assert jsonb_array_length(r -> 'casa') = 1 and r -> 'casa' -> 0 -> 'queja' -> 'cambio' = 'false';
+  assert r -> 'quejas' ->> 'total' = '3' and jsonb_array_length(r -> 'quejas' -> 'mes') = 3 and r -> 'quejas' -> 'mes' -> 0 ->> 'motivo' = 'Quiero otra opinión', r::text;
+  assert (select count(*) from public.atencion_quejas) = 3;
+  assert pg_temp.error_de('insert into public.atencion_quejas default values') = '42501';
+  assert pg_temp.error_de('select app.atencion_turno_queja(''\x00'', null)') = '42501', 'lo público solo lo llama el servidor';
+end $$;
+reset role;
+
+-- Vencida: ni el código ni el jefe la abren; la queja sigue.
+update public.atencion_quejas set cambio_fecha = cambio_fecha - 40, cambio_vence = cambio_vence - 40, fecha = fecha - 40 where cambio_motivo is not null;
+do $$
+declare
+  h text;
+  r jsonb;
+begin
+  assert app.atencion_documento(sha256('solicitud'), '10.0.0.1') = '{"estado": "no_disponible"}';
+  assert app.atencion_inicio(pg_temp.canal('a'), (select id from visto where que = 'maria')) -> 'cambio' = 'null';
+  perform pg_temp.entrar('a', 'jefe');
+  r := app.atencion_del_dia();
+  assert r -> 'turnos' -> 0 -> 'caso' -> 'queja' -> 'version_clave' = 'null' and r -> 'quejas' ->> 'total' = '3' and jsonb_array_length(r -> 'quejas' -> 'mes') = 2, 'solo las del mes: ' || r;
+  -- El otro hospital, el otro servicio y quien no es jefe.
+  foreach h in array array['b', 'e'] loop
+    perform pg_temp.entrar(h, 'jefe');
+    execute 'set local role authenticated';
+    assert (select count(*) from public.atencion_quejas) = case h when 'b' then 2 else 0 end;
+    assert (select count(*) from jsonb_array_elements(app.atencion_del_dia() -> 'quejas' -> 'mes')) = case h when 'b' then 2 else 0 end;
+    execute 'reset role';
+  end loop;
+  perform pg_temp.entrar('a', 'residente');
+  execute 'set local role authenticated';
+  assert (select count(*) from public.atencion_quejas) = 0, 'solo el jefe';
+  execute 'reset role';
+end $$;
+rollback;
