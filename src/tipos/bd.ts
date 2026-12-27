@@ -310,6 +310,9 @@ export type Database = {
 "atencion_quiere_fecha":
 { Args: { "p_canal": string,"p_persona": string }; Returns: Json
                            },
+"atencion_suspendida_fallecio":
+{ Args: { "c": Omit<Database["public"]['Tables']["cirugias"]['Row'], Database["public"]['Tables']["cirugias"]['ComputedFields']>,"p": Omit<Database["public"]['Tables']["atencion_personas"]['Row'], Database["public"]['Tables']["atencion_personas"]['ComputedFields']> }; Returns: boolean
+                           },
 "atencion_suspendidas":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },

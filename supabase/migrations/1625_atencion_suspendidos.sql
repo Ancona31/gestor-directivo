@@ -10,7 +10,9 @@ alter table public.atencion_casos drop constraint atencion_casos_texto;
 alter table public.atencion_casos add constraint atencion_casos_texto
   check (texto is not null or opcion is not null or motivo::text in ('fecha_cirugia', 'suspendida'));
 
--- app.atencion_cirugia_de (1624) también dice cómo va una cirugía en particular, sin buscar al paciente por sus datos.
+-- app.atencion_cirugia_de (1624) también dice cómo va una cirugía en particular, sin buscar al paciente por sus datos: con
+-- p_cirugia contesta la de cualquier persona del servicio, así que quien la llama ya comprobó de quién es. Si falleció, en ese
+-- expediente o en otro de la persona, no contesta.
 do $$
 declare
   v text := pg_get_functiondef('app.atencion_cirugia_de(public.atencion_personas)'::regprocedure);
@@ -22,6 +24,8 @@ begin
     else array(select x.paciente_id from public.cirugias x where x.id = p_cirugia and x.servicio_id = p.servicio_id) end'),
     ('where x.servicio_id = p.servicio_id and x.paciente_id = any (v_pacientes) and x.origen <> ''urgencia''',
      'where x.servicio_id = p.servicio_id and x.paciente_id = any (v_pacientes) and x.origen <> ''urgencia'' and (p_cirugia is null or x.id = p_cirugia)'),
+    ('app.atencion_defuncion(p.unidad_id, v_pacientes)',
+     'app.atencion_defuncion(p.unidad_id, case when p_cirugia is null then v_pacientes else v_pacientes || array(select app.atencion_pacientes_de(p)) end)'),
     -- De una en particular se contesta esa o nada, nunca lo de otra estancia suya.
     ('if c.id is null and (e.id is null or', 'if c.id is null and (p_cirugia is not null or e.id is null or')) t(antes, ahora)
   loop
@@ -66,6 +70,12 @@ language sql stable security definer set search_path = pg_catalog, public, pg_te
    order by p.actualizado_en desc, p.id limit 1
 $$;
 
+-- Falleció, según cualquiera de los expedientes de la persona o el de la cirugía: ya no se le escribe.
+create function app.atencion_suspendida_fallecio(c public.cirugias, p public.atencion_personas) returns boolean
+language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+  select app.atencion_defuncion(c.unidad_id, array(select app.atencion_pacientes_de(p)) || c.paciente_id)
+$$;
+
 -- Lo último que el jefe le escribió desde que se suspendió.
 create function app.atencion_dicho_al_suspendido(c public.cirugias, p_persona uuid) returns text
 language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
@@ -83,6 +93,7 @@ declare
   c public.cirugias;
   p public.atencion_personas;
   k public.atencion_casos;
+  v_cirugia jsonb;
   salida jsonb := '[]';
 begin
   for c in
@@ -92,13 +103,17 @@ begin
                       and s.tipo = 'suspendida' and s.resuelta_en is null and s.anulada_en is null)
   loop
     p := app.atencion_persona_suspendida(c);
+    p.servicio_id := c.servicio_id;
+    p.unidad_id := c.unidad_id;
+    v_cirugia := app.atencion_cirugia_de(p, c.id);
+    if app.atencion_suspendida_fallecio(c, p) then
+      p.id := null;
+    end if;
     k := null;
     k.persona_id := p.id;
     k.servicio_id := c.servicio_id;
-    p.servicio_id := c.servicio_id;
-    p.unidad_id := c.unidad_id;
     salida := salida || jsonb_build_array(coalesce(app.atencion_caso_json(k), '{}') || jsonb_build_object('id', c.id, 'persona', p.id, 'varios', app.atencion_cuantos_entraron(c) > 1,
-      'respuesta', app.atencion_dicho_al_suspendido(c, p.id), 'cirugia', app.atencion_cirugia_de(p, c.id)));
+      'respuesta', app.atencion_dicho_al_suspendido(c, p.id), 'cirugia', v_cirugia));
   end loop;
   return salida;
 end $$;
@@ -124,8 +139,8 @@ begin
     raise exception 'Ya no está suspendida' using errcode = 'P0002';
   end if;
   p := app.atencion_persona_suspendida(c);
-  -- Solo a quien vio el jefe: si entró alguien más con esos datos, no se escribe.
-  if p.id is null or p.id is distinct from p_persona then
+  -- Solo a quien vio el jefe: si entró alguien más con esos datos, o ya falleció, no se escribe.
+  if p.id is null or p.id is distinct from p_persona or app.atencion_suspendida_fallecio(c, p) then
     return app.guardado_listo(p_clave, '{"otro": true}');
   end if;
   -- Dos a la vez: uno espera al otro.
@@ -143,6 +158,6 @@ comment on function app.fn_contestar_suspendida(uuid, uuid, text, text, uuid) is
 
 -- ── Permisos ──────────────────────────────────────────────────────────────────
 revoke all on function app.atencion_cirugia_de(public.atencion_personas, uuid), app.atencion_persona_suspendida(public.cirugias),
-  app.atencion_dicho_al_suspendido(public.cirugias, uuid), app.atencion_suspendidas(), app.fn_contestar_suspendida(uuid, uuid, text, text, uuid), app.atencion_cuantos_entraron(public.cirugias)
+  app.atencion_dicho_al_suspendido(public.cirugias, uuid), app.atencion_suspendidas(), app.fn_contestar_suspendida(uuid, uuid, text, text, uuid), app.atencion_cuantos_entraron(public.cirugias), app.atencion_suspendida_fallecio(public.cirugias, public.atencion_personas)
   from public, anon, authenticated, service_role;
 grant execute on function app.atencion_suspendidas(), app.fn_contestar_suspendida(uuid, uuid, text, text, uuid) to authenticated;

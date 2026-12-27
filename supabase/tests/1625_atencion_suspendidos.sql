@@ -147,6 +147,27 @@ begin
 end $$;
 rollback to traslado;
 
+-- ── Falleció con otro expediente suyo: ni cómo va, ni su contacto, ni se le escribe ──
+savepoint defuncion;
+set local session_replication_role = replica;
+update public.pacientes o set unidad_id = x.unidad_id, nombre_completo = x.nombre_completo, nss = x.nss, agregado = '1F1990PE', curp = null, fecha_nacimiento = null, fusionado_en_id = null
+  from public.pacientes x where x.id = pg_temp.id_de('a') and o.id = pg_temp.id_de('e');
+set local session_replication_role = origin;
+select pg_temp.entrar('a', 'jefe');
+do $$
+declare x jsonb := app.atencion_suspendidas() -> 0;
+begin
+  assert x -> 'cirugia' ->> 'estado' = 'suspendida' and x ->> 'telefono' = '5550000014', 'con dos expedientes y vivo, igual que antes: ' || x;
+  set local session_replication_role = replica;
+  update public.estancias set unidad_id = pg_temp.id_de('a'), paciente_id = pg_temp.id_de('e'), invalidada_en = null, egreso_en = now(), egreso_tipo = 'defuncion' where id = pg_temp.id_de('e');
+  set local session_replication_role = origin;
+  x := app.atencion_suspendidas() -> 0;
+  assert x -> 'cirugia' = 'null' and x -> 'persona' = 'null' and x -> 'telefono' is null, x::text;
+  assert app.fn_contestar_suspendida(pg_temp.id_de('a'), (select id from visto where que = 'a'), 'Venga mañana', 'Le llamamos hoy') = '{"otro": true}', 'no se le escribe';
+end $$;
+reset role;
+rollback to defuncion;
+
 -- ── Ni el vecino ni quien no es jefe ──────────────────────────────────────────
 select pg_temp.entrar('b', 'jefe');
 set local role authenticated;
