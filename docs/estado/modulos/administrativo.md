@@ -57,15 +57,31 @@ Comprobado leyendo el código de `develop` (58f6b8ac) y los documentos. No se ab
 - **Acceso:** personas, ausencias, guardias de cada residente y rol. **Piso:** letras de guardia, entregas y pacientes a cargo. **Quirófano:** cirugías, festivos, salas y el tablero del jefe. **Base:** fechas, zona de cada hospital, avisos en vivo y guardados.
 - De él usarán: Quirófano, la ausencia y el suplente al programar; Piso, quién cubre a un ausente.
 
-RELEVO 27-dic-2026 (tercera parte)
+RELEVO 27-dic-2026 (cuarta parte)
 Pedido en curso y en qué paso va: **117**, construir la agenda, en cuatro PR chicos y en este orden:
 1. Base: PR 323, rama `claude/agenda-1-base`. Acceso lo pasó en `e08d6af99`. Número final: **1409**; entra después del 302 (1406), 321 (1407) y 318 (1408). Falta renombrar la migración, su prueba y toda mención de «1560» a 1409, y dejarlo listo sin subir: el PM avisa cuando entre el 318, y entonces se trae `develop` y se sube una sola vez. Cuidado con `src/tipos/bd.ts` y las pruebas 999 y 1487, que también cambia el 324 de Acceso. `bd:todo` pasó 340 de 340 antes de la corrección; repetirlo al traer `develop`.
-2. Calendario día, semana y mes: PR 325, rama `claude/agenda-2-calendario`; entra después del 323. Acceso ya dio el visto a `canje.ts` y `proxy.ts`. Falta la revisión de Quirófano y ver pasar los e2e (corrida a mano del CI, 52038242065).
+2. Calendario día, semana y mes: PR 325, rama `claude/agenda-2-calendario`; entra después del 323. Acceso ya dio el visto a `canje.ts` y `proxy.ts`. **Quirófano no lo pasa en `53cd872f0`; corregir esto antes que nada y mandarle el sha:**
+   - Media: de madrugada, una cirugía que no empieza o sigue en sala sale «Sin cerrar», la pastilla del mes dice «falta cerrar» y se apaga «Médico ausente» (también en `cirugiasDelAusente`). Arreglo: `Mirada` lleva además `minuto` (el de ahora, de `useMinutoDe(hoy)`; nulo al hidratar cuenta como 00:00). «Sin cerrar» solo si su día ya pasó **y** `dia + inicio + duracion` ya pasó; «Médico ausente» mientras no haya terminado. Tocan `estadoCirugia`, `conMedicoAusente` (`src/lib/dominio/agenda-calendario.ts`), `piezas.tsx:100`, `Detalle.tsx:191` y `:355`, `PorHora.tsx:89` y `CalendarioServicio`. Con su caso en la prueba.
+   - Leve: una tentativa de un día pasado sigue «Tentativa».
+   - Decir en el PR que las suspendidas y canceladas no se enseñan, a propósito.
+   Falta ver pasar los e2e (corrida a mano 52038242065).
 3. Capturar: ausencia con suplente y la lista de sus cirugías, festivo y evento. En curso, rama `claude/agenda-3-capturar`, sale de la 2. Revisa Acceso.
 4. Avisos: buscar suplente, guardia con poca gente y R1 (el recordatorio en el calendario también va aquí). Revisa Quirófano.
 Al final, si se complica: el suplente de fuera con acceso solo por sus fechas, acordado con Acceso. Y días después de publicar la 1: quitar el permiso directo de `ausentismos`.
 
-El PR 3 también corrige, porque Acceso lo pidió: Personas (`FichaPersona.tsx`) y Plantilla no mandan lo visto ni la clave al registrar o quitar una ausencia, y su «Deshacer» pierde suplente, días cubiertos y suplentes de guardia.
+El PR 3 también corrige lo que pidió Acceso, y **ya está hecho y subido**: la migración 1561 (provisional) hace que `fn_quitar_ausencia` conteste lo que había, con su prueba de dos hospitales; `quitarAusencia` y `regresarAusencia` están en `src/lib/datos/agenda.ts`; Personas y Plantilla mandan lo visto y la clave con `useGuardadosDePersona`. En verde: 1560, 1561, tipos, lint, verificar y las pruebas de `src/lib/datos`.
+
+PR 3, lo que falta y cómo se decidió:
+- Las acciones van en `src/lib/servidor/agenda.ts` (los componentes no pueden importar de `src/app`); mover ahí `quitarAusencia` y `regresarAusencia`, que hoy están en `jefatura/acciones.ts`, para tener una sola copia.
+- `src/lib/datos/agenda-captura.ts`: leer personas activas con grado, las cuatro recientes y las vacaciones del año; leer varios meses en una sola acción (el calendario pequeño los pide y se juntan en pantalla); pasar una cirugía a otro cirujano; cambiarla de día.
+- `src/lib/dominio/agenda-captura.ts`, puro y con pruebas: días hábiles, guardias de una persona con lo que se está capturando (equipo del día = los que cubren más los que faltan), candidatos a suplente, fines de semana pegados y hueco libre.
+- Otro cirujano: `guardarDatos` manda los tres datos; leer sangre y notas de `cirugias` en el servidor, y comparar ahí el cirujano visto.
+- Cambiar de día: leer la programación (sala, turno, espacio, duración), la semana destino con `leerMiServicioSemana` y sus lugares con `destinosDeTurno`; primero la misma sala y turno, luego las otras; guardar con `mover`. Pide confirmar si es festivo. Deshacer la regresa a su lugar. Las que no son de sala propia se cambian en Quirófano.
+- Festivo: `cambiarFestivo(fecha, nombre o nada, lo visto)` lee el cambio vigente y su versión en el servidor y usa las operaciones que ya hay. Deshacer es lo mismo con el nombre anterior.
+- Evento: hace falta una función nueva en la 1561 para deshacer sin perder los días quitados: regresar un evento quitado, o devolver un día a su serie y quitar el evento aparte que nació de «Solo este día».
+- Deshacer un cambio de ausencia: lo de antes sale de lo visto; también regresa a los suplentes de guardia que se soltaron al acortarla. Deshacer una nueva: primero regresa los suplentes de guardia que había y luego la quita.
+- Si chocan los suplentes de guardia al guardar la ausencia, la base no dice qué día: se avisa, se sueltan los elegidos y se vuelve a leer.
+- Guardar con `guardarAccion` (su clave ya es la misma mientras se repita lo mismo), `useVisto`, `<ChoqueDeGuardado>` y `Notificacion` con Deshacer.
 
 **118**, maqueta de turnos, canal y quejas: hecha, https://claude.ai/artifact/GBdWyw8fKVBPLXmUwV3oAg. Espera a Ángel; nada se construye hasta que la apruebe. No se construye la tablet: a quien no trae teléfono lo agrega el jefe (PM). Decidido por el PM: el texto del documento queda como está y el aviso sale a los 20 minutos. Falta que Ángel diga si el turno solo se saca con el QR de la tele. Al aprobarse, copiarla a `docs/especificacion/origen/maquetas/`. Una parte del pedido va solo por mensaje, no se escribe aquí.
 
@@ -87,4 +103,4 @@ Decisiones mías del PR 2: la cirugía pasada que nadie cerró dice «Sin cerrar
 Lo que se intentó y no sirvió: `docs/maquetas/agenda-servicio.html` no consta aprobada; solo referencia. `src/componentes/calendario/` (FullCalendar) no da la maqueta: solo lo usa la muestra.
 Preguntas abiertas, de Ángel por el PM: si se contesta por escrito y cuándo se imprime el documento. Sin verificar, para la fase 12: un director que ve todos los servicios y un coordinador que solo ve lo quirúrgico.
 Para probar en local: Postgres con clave `postgres`, `BD_LOCAL=<nombre> npm run bd:reiniciar`, y una copia de la base (`create database … template …`) por prueba, a la vez. Los tipos salen sin Docker: `npx supabase@3.4.0 gen types typescript --db-url … --schema public --schema app`, quitando `dearmor`, `gen_random_uuid`, `gen_salt` y `pgp_armor_headers` de `public`.
-Primer paso de la siguiente sesión: leer mensajes; renombrar a 1409 en la rama del 323, sin subir hasta el aviso del PM; ver los e2e y la revisión del 325; seguir con el PR 3, del que solo está la rama.
+Primer paso de la siguiente sesión: leer mensajes; corregir las dos fallas del 325 y avisar a Quirófano; seguir con las hojas del PR 3. La 1409 está lista en un commit local de la rama del 323, sin subir hasta el aviso del PM: si se pierde, es solo renombrar la 1560.
