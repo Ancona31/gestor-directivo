@@ -1,4 +1,4 @@
--- 1454 · Material: repetir «agregar» no dice «listo» si ya lo quitaron con fecha.
+-- 1412 · Material: repetir «agregar» no dice «listo» si ya lo quitaron con fecha.
 --
 -- Quitar una clave de un contrato que ya empezó, o pasarla a otro proveedor, no la da de baja: le pone la fecha en que deja de estar
 -- (`pasa_en`). `app.contrato_sigue_con` solo miraba `activo`, así que repetir «agregar contrato» o «agregar grupos» (se perdió la

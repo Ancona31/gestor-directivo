@@ -1,4 +1,4 @@
--- 1454 · Repetir «agregar contrato» o «agregar grupos» (se perdió la respuesta) cuando otra persona ya quitó lo suyo con fecha: se
+-- 1412 · Repetir «agregar contrato» o «agregar grupos» (se perdió la respuesta) cuando otra persona ya quitó lo suyo con fecha: se
 -- rechaza y dice quién. Con fecha futura sigue vigente y no choca; hoy y pasada, sí. Sin cambios contesta lo mismo y no escribe.
 -- Con la protección encendida y apagada, y con un hospital vecino que usa las mismas claves de guardado. Todo inventado.
 begin;
