@@ -226,7 +226,7 @@ Orden del pase: 1) programación quirúrgica del día; 2) pendientes del piso; 3
 
 Lo mismo fuera del pase:
 - **Censo del jefe:** «Agregar pendiente» se queda en el paciente con el que se abrió; si egresó, lo dice, no guarda y conserva lo escrito.
-- **Modo pendientes en computadora:** lo elegido va por paciente, no por lugar. Si otra persona lo cierra, Enter y N no hacen nada hasta escoger otro. Lo que acaba de cambiar solo no recibe toques por 0.45 s, también en el teléfono.
+- **Modo pendientes en computadora:** lo elegido va por paciente, no por lugar. Si otra persona lo cierra, Enter y N no hacen nada hasta escoger otro. Lo que acaba de cambiar solo no recibe toques por 0.45 s, también en el teléfono. Solo cuenta como propio lo que quedó guardado: cancelar «No ahora» o un guardado que falla no abre el paso al de otro paciente.
 - **Pendientes en teléfono:** quien entra o sale espera a que la tarjeta se detenga; al deslizar no se salta a nadie.
 - **Pendientes en iPad:** si la cama que se ve se queda sin pendientes por otra persona, el panel lo dice y no pasa a otra cama.
 - **«Qué vigilar» en la entrega:** lo escrito justo antes de «Siguiente» se guarda en su paciente.

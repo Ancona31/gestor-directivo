@@ -26,7 +26,7 @@ const IPAD = { width: 820, height: 1180 };
 const EN_VIVO = { timeout: 30_000 };
 
 /** Pacientes en 301, 302, 303…, cada uno con un solo pendiente abierto del mismo tipo. */
-async function escenario(tipo: string, texto?: string, letras = "ABC") {
+async function escenario(tipo: string | string[], texto?: string, letras = "ABC") {
   const s = Math.random().toString(16).slice(2, 8);
   const otro = `Residente Dos ${s}`;
   const j = await sembrarJefatura({
@@ -62,7 +62,7 @@ async function escenario(tipo: string, texto?: string, letras = "ABC") {
            where estancia_id = '${id}' and estado = 'abierto'`);
     const p = await pedir(d, "fn_crear_pendiente", {
       p_estancia: id,
-      p_tipo: tipo,
+      p_tipo: typeof tipo === "string" ? tipo : tipo[n],
       ...(texto ? { p_descripcion: texto } : {}),
     });
     pacientes.push({ id, nombre, pendiente: (p as { id: string }).id });
@@ -76,11 +76,16 @@ async function escenario(tipo: string, texto?: string, letras = "ABC") {
     });
   const estado = (n: number) =>
     psql(`select estado from public.pendientes where id = '${pacientes[n].pendiente}'`);
+  /** Su estado, cuántas veces se dejó para más tarde y cuántas lo tomó alguien. */
+  const huella = (n: number) =>
+    psql(`select estado || '|' || (select count(*) from public.pendiente_aplazamientos where pendiente_id = p.id)
+                 || '|' || (select count(*) from public.pendiente_tomas where pendiente_id = p.id)
+            from public.pendientes p where id = '${pacientes[n].pendiente}'`);
   /** Los abiertos del paciente, sin el sembrado. */
   const agregados = (n: number) =>
     psql(`select coalesce(string_agg(descripcion, ','), '') from public.pendientes
            where estancia_id = '${pacientes[n].id}' and estado = 'abierto' and id <> '${pacientes[n].pendiente}'`);
-  return { j, pacientes, egresar, estado, agregados };
+  return { j, pacientes, egresar, estado, huella, agregados };
 }
 type Escenario = Awaited<ReturnType<typeof escenario>>;
 
@@ -182,6 +187,168 @@ test("modo pendientes: egresan al paciente con «No se pudo» y nota abierta; la
   ).toBe("0");
   await page.context().close();
 });
+
+/** El modo como lo ve cada aparato, ya hidratado. */
+async function modoEn(browser: Browser, e: Escenario, viewport: typeof COMPUTADORA) {
+  const page = await comoResidente(browser, e, viewport);
+  await page.goto("/pendientes?vista=modo");
+  const zona = page.locator(
+    viewport === COMPUTADORA ? "[data-caja=mio]" : "[data-modo-telefono] main",
+  );
+  await esperarHidratacion(zona.locator("[data-empezar]"));
+  await sinAviso(page);
+  return { page, zona };
+}
+
+/** El dedo o la tecla que ya venía: actúa `ms` después de que `cama` deja de ser lo que sigue. */
+async function alCambiar(page: Page, zona: string, cama: string, ms: number, que: string) {
+  await page.evaluate(
+    ([zona, cama, ms, que]) => {
+      const w = window as unknown as { __actuo?: boolean };
+      w.__actuo = false;
+      const actuar = () => {
+        if (que === "clic")
+          document
+            .querySelector<HTMLElement>(`${zona} [data-hacer], ${zona} [data-empezar]`)
+            ?.click();
+        else {
+          (document.activeElement as HTMLElement | null)?.blur();
+          document.body.dispatchEvent(new KeyboardEvent("keydown", { key: que, bubbles: true }));
+        }
+        w.__actuo = true;
+      };
+      const mirar = () => {
+        const el = document.querySelector(`${zona} [data-hacer], ${zona} [data-empezar]`);
+        const donde = el?.closest("[data-tarea], [data-propuesta], [data-caja=mio]");
+        if (!donde || donde.textContent!.includes(cama)) return void requestAnimationFrame(mirar);
+        if (ms) setTimeout(actuar, ms);
+        else actuar();
+      };
+      requestAnimationFrame(mirar);
+    },
+    [zona, cama, ms, que] as const,
+  );
+  return () =>
+    page.waitForFunction(() => (window as unknown as { __actuo?: boolean }).__actuo, null, EN_VIVO);
+}
+
+/** Tira el siguiente guardado de ese pendiente (la lectura del modo sigue). */
+async function tirarElSiguiente(page: Page, pendiente: string) {
+  let cayo = () => {};
+  const listo = new Promise<void>((r) => (cayo = r));
+  await page.route("**/pendientes**", async (ruta) => {
+    const p = ruta.request();
+    if (p.method() !== "POST" || !p.postData()?.includes(pendiente)) return ruta.fallback();
+    await ruta.abort("failed");
+    cayo();
+  });
+  return async () => {
+    await listo;
+    await page.unroute("**/pendientes**");
+  };
+}
+
+for (const [aparato, viewport] of [
+  ["teléfono", TELEFONO],
+  ["iPad", IPAD],
+] as const)
+  for (const [caso, ms] of [
+    ["«No ahora» cancelado", 0],
+    ["«No ahora» cancelado", 200],
+    ["un «Hecho» que falla", 200],
+    ["un «Hecho» deshecho", 200],
+  ] as const)
+    test(`modo en ${aparato}, tras ${caso}: egresan al de «Ahora»; el toque a los ${ms} ms no completa el de otro`, async ({
+      browser,
+    }) => {
+      const e = await escenario("solicitar_ambulancia");
+      const { page, zona } = await modoEn(browser, e, viewport);
+      await zona.locator("[data-empezar]").click();
+      const tarea = zona.locator("[data-tarea]");
+      await expect(tarea).toContainText("la 301", EN_VIVO);
+      await expect(zona.locator("[data-hacer]")).toBeEnabled();
+      if (caso.includes("cancelado")) {
+        await zona.locator("[data-no-ahora]").click();
+        await expect(page.getByRole("dialog")).toBeVisible();
+        await page.keyboard.press("Escape");
+        await expect(page.getByRole("dialog")).toHaveCount(0);
+      } else {
+        const cae = caso.includes("falla")
+          ? await tirarElSiguiente(page, e.pacientes[0].pendiente)
+          : null;
+        await zona.locator("[data-hacer]").click();
+        await cae?.();
+        if (!cae) {
+          await expect(tarea).toContainText("la 302");
+          await page.getByRole("button", { name: "Deshacer", exact: true }).click();
+        }
+        await expect(tarea).toContainText("la 301", EN_VIVO);
+        await page.waitForTimeout(1_000);
+      }
+      const huella = [e.huella(1), e.huella(2)];
+      const actuo = await alCambiar(page, "[data-modo-telefono] main", "la 301", ms, "clic");
+      await e.egresar(0);
+      await actuo();
+      await page.waitForTimeout(2_000);
+      expect([e.huella(1), e.huella(2)]).toEqual(huella);
+      // Pasado el momento, el mismo botón sirve.
+      await zona.locator("[data-hacer]").click();
+      await expect.poll(() => e.estado(1)).toBe("resuelto");
+      expect(e.estado(2)).toBe("abierto");
+      await page.context().close();
+    });
+
+// Dos urgentes que no se juntan: dos propuestas, de un paciente cada una.
+const DOS_PROPUESTAS = ["solicitar_ambulancia", "transfundir"];
+for (const [aparato, viewport, caso, que, ms] of [
+  ["computadora", COMPUTADORA, "N y Escape", "Enter", 2_000],
+  ["computadora", COMPUTADORA, "N y Escape", "n", 2_000],
+  ["computadora", COMPUTADORA, "N y Escape", "clic", 0],
+  ["computadora", COMPUTADORA, "N y Escape", "clic", 200],
+  ["computadora", COMPUTADORA, "«Empezar» sin red", "Enter", 2_000],
+  ["computadora", COMPUTADORA, "«Empezar» sin red", "n", 2_000],
+  ["computadora", COMPUTADORA, "«Empezar» sin red", "clic", 200],
+  ["iPad", IPAD, "«No ahora» cancelado", "clic", 200],
+  ["iPad", IPAD, "«Empezar» sin red", "clic", 0],
+  ["iPad", IPAD, "«Empezar» sin red", "clic", 200],
+  ["teléfono", TELEFONO, "«No ahora» cancelado", "clic", 200],
+  ["teléfono", TELEFONO, "«Empezar» sin red", "clic", 200],
+] as const)
+  test(`modo en ${aparato}, propuesta tras ${caso}: egresan al que sigue; «${que}» a los ${ms} ms no toma el de otro`, async ({
+    browser,
+  }) => {
+    const e = await escenario(DOS_PROPUESTAS, undefined, "AB");
+    const { page, zona } = await modoEn(browser, e, viewport);
+    const propuesta = zona.locator("[data-propuesta]");
+    const cama = /30[12]/.exec((await propuesta.textContent())!)![0];
+    const n = Number(cama[2]) - 1;
+    const otra = 1 - n;
+    if (caso.includes("red")) {
+      const cae = await tirarElSiguiente(page, e.pacientes[n].pendiente);
+      await zona.locator("[data-empezar]").click();
+      await cae();
+      await expect(zona.locator("[data-empezar]")).toBeEnabled();
+      await page.waitForTimeout(1_000);
+    } else {
+      if (viewport === COMPUTADORA) await page.keyboard.press("n");
+      else await zona.locator("[data-no-ahora]").click();
+      await expect(page.getByRole("dialog")).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+    }
+    const selector = viewport === COMPUTADORA ? "[data-caja=mio]" : "[data-modo-telefono] main";
+    const actuo = await alCambiar(page, selector, cama, ms, que);
+    await e.egresar(n);
+    await actuo();
+    await page.waitForTimeout(2_000);
+    expect(e.huella(otra)).toBe("abierto|0|0");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(propuesta).toContainText(`30${otra + 1}`);
+    // Con un toque a propósito, sí.
+    await zona.locator("[data-empezar]").click();
+    await expect.poll(() => e.huella(otra)).toBe("abierto|0|1");
+    await page.context().close();
+  });
 
 async function aPendientes(browser: Browser, e: Escenario, viewport: typeof COMPUTADORA) {
   const page = await comoResidente(browser, e, viewport);

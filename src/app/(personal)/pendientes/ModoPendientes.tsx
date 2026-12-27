@@ -49,7 +49,8 @@ import {
   TituloDeGrupo,
 } from "../_piso/AjustesDelPendiente";
 import { siguienteElegido, type Elegido, type Objetivo } from "@/lib/dominio/pendientera/elegido";
-import { RECIEN_MOVIDO_MS } from "../_piso/se-asienta";
+import { actosPropios } from "@/lib/dominio/pendientera/propio";
+import { useRecienCambio } from "./recien-cambio";
 import { esDeImagen, umbralEsperaCama } from "@/lib/dominio/censo";
 import { aplazarAccion, latidoModoAccion, tomarTandaAccion } from "./acciones";
 import { useDispositivo, usePantallaModo } from "./usar-modo";
@@ -226,26 +227,20 @@ function Modo({ censo, estado, prioritarios, nombre, version }: PropsModo) {
   const enCurso = pantalla?.enCurso?.actual ? pantalla.enCurso : null;
 
   // Si lo que se ve cambió solo (otra persona lo cerró, egresó), el toque que ya venía no cuenta.
-  const aLaVista = interrumpe?.p.pendienteId ?? enCurso?.actual?.id ?? propuesta?.clave ?? null;
-  // La primera pintura y el cambio de aparato (se sabe al hidratar) no son cambios de otra persona.
-  const de = pantalla ? dispositivo : null;
-  const cambio = useRef({ aLaVista, de, en: Number.NEGATIVE_INFINITY });
-  const propio = useRef(false);
-  useLayoutEffect(() => {
-    const antes = cambio.current;
-    if (antes.aLaVista === aLaVista && antes.de === de) return;
-    cambio.current = {
-      aLaVista,
-      de,
-      en: propio.current || antes.de !== de ? Number.NEGATIVE_INFINITY : performance.now(),
-    };
-    propio.current = false;
-  }, [aLaVista, de]);
-  function recienCambio(): boolean {
-    if (performance.now() - cambio.current.en < RECIEN_MOVIDO_MS) return true;
-    propio.current = true;
-    return false;
-  }
+  const actosDe = (id: string) => actosPropios(id, estado, piso.oculto, saltados);
+  const actosDeTodos = (ids: string[]) => Object.fromEntries(ids.map((id) => [id, actosDe(id)]));
+  const aLaVista = interrumpe
+    ? { clave: interrumpe.p.pendienteId, ids: [interrumpe.p.pendienteId] }
+    : enCurso?.actual
+      ? { clave: enCurso.actual.id, ids: [enCurso.actual.id] }
+      : propuesta
+        ? { clave: `tanda:${propuesta.clave}`, ids: propuesta.tareas.map((t) => t.id) }
+        : null;
+  const recienCambio = useRecienCambio(
+    aLaVista && { clave: aLaVista.clave, actos: actosDeTodos(aLaVista.ids) },
+    pantalla ? dispositivo : null,
+    actosDe,
+  );
 
   if (!pantalla) {
     return (
@@ -355,6 +350,7 @@ function Modo({ censo, estado, prioritarios, nombre, version }: PropsModo) {
           />
           {interrumpe ? (
             <PantallaPrioritario
+              recienCambio={recienCambio}
               key={interrumpe.p.pendienteId}
               sel={interrumpe}
               ahora={ahora}
@@ -397,6 +393,7 @@ function Modo({ censo, estado, prioritarios, nombre, version }: PropsModo) {
           {...comun}
           cola={cola}
           enCurso={tanda}
+          actosDe={actosDe}
           prioritarios={visibles}
           alAbrirFicha={(e, p) => router.push(`/censo?paciente=${e}${p ? `&pendiente=${p}` : ""}`)}
         />
@@ -776,7 +773,9 @@ function PantallaPrioritario({
   ahora,
   enPausa,
   acciones,
+  recienCambio,
 }: {
+  recienCambio: () => boolean;
   sel: NonNullable<ReturnType<typeof elQueSeMuestra>>;
   ahora: string;
   enPausa: PantallaModo["enCurso"];
@@ -820,7 +819,12 @@ function PantallaPrioritario({
         </p>
       ) : null}
       <Pie>
-        <div className="flex justify-center [&_[data-botones-prioritario]]:w-full [&_[data-botones-prioritario]]:flex-col [&_[data-botones-prioritario]>button]:w-full">
+        <div
+          onClickCapture={(e) => {
+            if (recienCambio()) e.stopPropagation();
+          }}
+          className="flex justify-center [&_[data-botones-prioritario]]:w-full [&_[data-botones-prioritario]]:flex-col [&_[data-botones-prioritario]>button]:w-full"
+        >
           <BotonesPrioritario p={p} boton={boton} relleno acciones={acciones} />
         </div>
       </Pie>
@@ -1034,6 +1038,12 @@ function HojaTodos({
   ahora: string;
   alEmpezar: (t: Tanda) => void;
 }) {
+  // Los renglones se recorren si otra persona se lleva uno: igual que en la pantalla.
+  const recorridos = useRecienCambio(
+    { clave: cola.flatMap((t) => t.tareas.map((x) => x.id)).join(), actos: {} },
+    String(abierta),
+    () => [],
+  );
   return (
     <Hoja
       abierto={abierta}
@@ -1060,7 +1070,11 @@ function HojaTodos({
                     {t.razones[0] ? ` · ${t.razones[0]}` : ""}
                   </small>
                 </div>
-                <Boton variante="gris" tamano="compacto" onClick={() => alEmpezar(t)}>
+                <Boton
+                  variante="gris"
+                  tamano="compacto"
+                  onClick={() => recorridos() || alEmpezar(t)}
+                >
                   Empezar
                 </Boton>
               </li>
@@ -1180,9 +1194,6 @@ function RenglonPaso({
   );
 }
 
-/** Cómo se suelta un paso mío cuando fui yo. */
-const HECHO_POR_MI = new Set(["hecho", "paso", "mas_tarde", "no_se_pudo"]);
-
 // ── Escritorio: la mesa de trabajo ──────────────────────────────────────────────
 function Mesa({
   pantalla,
@@ -1195,8 +1206,10 @@ function Mesa({
   cola,
   enCurso,
   prioritarios,
+  actosDe,
   alAbrirFicha,
 }: Comun & {
+  actosDe: (pendienteId: string) => readonly string[];
   cola: Tanda[];
   enCurso: PantallaModo["enCurso"];
   prioritarios: LecturaPrioritarios;
@@ -1208,25 +1221,21 @@ function Mesa({
   const propuesta = enCurso ? null : (cola[0] ?? null);
   // Lo elegido va por su id, nunca por su lugar. Si se va porque lo hizo quien mira, sigue el que
   // toca; si lo cerró otra persona (o egresó), el teclado no hace nada hasta que se escoja otro.
-  const piso = usePiso();
   const pasos: Objetivo[] = abiertos.map((p) => ({
     clave: p.pendienteId,
     pacientes: [p.tarea!.paciente.estanciaId],
+    actos: { [p.pendienteId]: actosDe(p.pendienteId) },
   }));
   if (propuesta)
     pasos.push({
       clave: `tanda:${propuesta.clave}`,
       pacientes: propuesta.tareas.map((t) => t.paciente.estanciaId),
+      actos: Object.fromEntries(propuesta.tareas.map((t) => [t.id, actosDe(t.id)])),
     });
   const [elegido, setElegido] = useState<Elegido | null>(() =>
     pasos[0] ? { ...pasos[0], lugar: 0, suelto: false } : null,
   );
-  const [mio, setMio] = useState<string | null>(null);
-  const deLaTanda = (clave: string) => enCurso?.pasos.find((p) => p.pendienteId === clave);
-  const vigente = siguienteElegido(elegido, pasos, (clave) => {
-    const motivo = deLaTanda(clave)?.toma.soltadaMotivo;
-    return motivo ? HECHO_POR_MI.has(motivo) : piso.oculto(clave) || mio === clave;
-  });
+  const vigente = siguienteElegido(elegido, pasos, actosDe);
   if (vigente !== elegido) setElegido(vigente);
   const suelto = vigente?.suelto ?? false;
   const escoger = (n: number) => {
@@ -1236,18 +1245,6 @@ function Mesa({
   const sel = suelto
     ? null
     : (abiertos.find((p) => p.pendienteId === vigente?.clave)?.tarea ?? null);
-  const hacerlo = (t: Tarea) => {
-    setMio(vigente?.clave ?? null);
-    hacer(t);
-  };
-  const empezarla = (t: Tanda) => {
-    setMio(vigente?.clave ?? null);
-    empezar(t);
-  };
-  const noAhora = (tareas: Tarea[], titulo: string) => {
-    setMio(vigente?.clave ?? null);
-    pedirNoAhora(tareas, titulo);
-  };
   const sigue = enCurso ? cola : cola.slice(1);
 
   // Atajos: ↑ ↓ mover · Enter hacer · N no ahora (fuera de campos y de hojas abiertas).
@@ -1270,12 +1267,12 @@ function Mesa({
       } else if (e.key === "Enter") {
         if (destino?.closest("button,a")) return;
         e.preventDefault();
-        if (sel) hacerlo(sel);
-        else if (propuesta) empezarla(propuesta);
+        if (sel) hacer(sel);
+        else if (propuesta) empezar(propuesta);
       } else if (e.key === "n" || e.key === "N") {
         e.preventDefault();
-        if (sel) noAhora([sel], conCama(sel));
-        else if (propuesta) noAhora(propuesta.tareas, propuesta.titulo);
+        if (sel) pedirNoAhora([sel], conCama(sel));
+        else if (propuesta) pedirNoAhora(propuesta.tareas, propuesta.titulo);
       }
     }
     window.addEventListener("keydown", tecla);
@@ -1316,7 +1313,7 @@ function Mesa({
                   <Boton
                     tamano="compacto"
                     icono={accion.icono}
-                    onClick={() => hacerlo(sel)}
+                    onClick={() => hacer(sel)}
                     disabled={ocupado}
                     data-hacer=""
                   >
@@ -1326,7 +1323,7 @@ function Mesa({
                   <Boton
                     tamano="compacto"
                     variante="gris"
-                    onClick={() => noAhora([sel], conCama(sel))}
+                    onClick={() => pedirNoAhora([sel], conCama(sel))}
                     data-no-ahora=""
                   >
                     No ahora{" "}
@@ -1354,7 +1351,7 @@ function Mesa({
               <div className="flex gap-2">
                 <Boton
                   tamano="compacto"
-                  onClick={() => empezarla(propuesta)}
+                  onClick={() => empezar(propuesta)}
                   cargando={ocupado}
                   data-empezar=""
                 >
@@ -1366,7 +1363,7 @@ function Mesa({
                 <Boton
                   tamano="compacto"
                   variante="gris"
-                  onClick={() => noAhora(propuesta.tareas, propuesta.titulo)}
+                  onClick={() => pedirNoAhora(propuesta.tareas, propuesta.titulo)}
                   data-no-ahora=""
                 >
                   No ahora{" "}
@@ -1397,7 +1394,7 @@ function Mesa({
                       {t.razones[0] ?? t.donde}
                     </small>
                   </div>
-                  <Boton tamano="compacto" variante="gris" onClick={() => empezarla(t)}>
+                  <Boton tamano="compacto" variante="gris" onClick={() => empezar(t)}>
                     Empezar
                   </Boton>
                 </li>
