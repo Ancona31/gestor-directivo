@@ -10,8 +10,8 @@ export PGUSER="${PGUSER:-postgres}" PGPASSWORD="${PGPASSWORD:-postgres}" PGDATAB
 q() { psql -X -q -At -v ON_ERROR_STOP=1 -v VERBOSITY=verbose "$@"; }
 TMP="$(mktemp -d)"
 fallas=0
-read -r UA SA UB SB ANA BETO CARLA P_ANA P_BETO P_CARLA <<<"$(q -c \
-  "select string_agg(gen_random_uuid()::text, ' ') from generate_series(1, 10)")"
+read -r UA SA UB SB ANA BETO CARLA P_ANA P_BETO P_CARLA JEFA P_JEFA <<<"$(q -c \
+  "select string_agg(gen_random_uuid()::text, ' ') from generate_series(1, 12)")"
 
 limpiar() {
   local salida=$?
@@ -24,7 +24,7 @@ SQL
     echo "  ✗ limpieza: $(grep -m1 -oE 'Quedaron.*|ERROR.*' "$TMP/barrido")"
     salida=1
   fi
-  q -c "delete from auth.users where id in ('$ANA', '$BETO', '$CARLA')" >/dev/null || salida=1
+  q -c "delete from auth.users where id in ('$ANA', '$BETO', '$CARLA', '$JEFA')" >/dev/null || salida=1
   rm -rf "$TMP"
   exit "$salida"
 }
@@ -38,10 +38,12 @@ insert into public.servicios (id, unidad_id, nombre, clave) values
 insert into public.configuracion_servicio (servicio_id, unidad_id) values ('$SA', '$UA'), ('$SB', '$UB');
 insert into public.camas (unidad_id, servicio_id, identificador)
   select u, s, 'S' || n from (values ('$UA'::uuid, '$SA'::uuid), ('$UB', '$SB')) x (u, s), generate_series(1, 40) n;
-insert into auth.users (id, is_anonymous) values ('$ANA', true), ('$BETO', true), ('$CARLA', true);
+insert into auth.users (id, is_anonymous) values ('$ANA', true), ('$BETO', true), ('$CARLA', true), ('$JEFA', false);
 insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo) values
   ('$P_ANA', '$UA', '$SA', 'residente', 'Ana Ficticia'), ('$P_BETO', '$UA', '$SA', 'residente', 'Beto Ficticio'),
   ('$P_CARLA', '$UB', '$SB', 'residente', 'Carla Vecina');
+insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, auth_user_id)
+  values ('$P_JEFA', '$UA', '$SA', 'jefe', 'Jefa Ficticia', '$JEFA');
 insert into public.residentes (personal_id, unidad_id, servicio_id, grado) values
   ('$P_ANA', '$UA', '$SA', 'R2'), ('$P_BETO', '$UA', '$SA', 'R3'), ('$P_CARLA', '$UB', '$SB', 'R1');
 insert into public.sesiones_dispositivo
@@ -156,6 +158,43 @@ nuevo "$ANA" true
 pide "$ANA" "app.fn_valoracion_no_apta('$V', 'Anemia', 'revalora', null, '[{\"que\": \"esperar\"}]')" >/dev/null; listo
 choca "ya está en condiciones" "$(nueva_curacion)" "app.fn_ya_en_condiciones('$E', $(con))" pendientes
 
+dos_sin_poder() { # una valoración que espera dos estudios que no se pudieron → D1 y D2, la que sigue y la siguiente
+  nuevo "$ANA" true
+  pide "$ANA" "app.fn_pendiente_solicitar('$V')" >/dev/null
+  pide "$ANA" "app.fn_valoracion_no_apta('$V', 'Anemia', 'revalora', null, '[{\"que\": \"otro\", \"texto\": \"Ecocardiograma\"}, {\"que\": \"otro\", \"texto\": \"Espirometría\"}]')" >/dev/null
+  local h
+  for h in $(q -c "select id from public.pendientes where estancia_id = '$E' and estado = 'abierto' and descripcion in ('Ecocardiograma', 'Espirometría') order by descripcion"); do
+    pide "$ANA" "app.fn_decidir_pendiente('$h', 'no_aplica', 'El equipo no sirve')" >/dev/null
+  done
+  read -r D1 D2 <<<"$(q -c "select string_agg(id::text, ' ' order by orden) from public.valoracion_decisiones
+                             where estancia_id = '$E' and sobre = 'no_se_pudo' and decision is null and anulada_en is null")"
+  [[ -n "$D2" ]] || { echo "  ✗ no quedaron dos decisiones: $D1"; exit 1; }
+}
+quedo() { q -c "select coalesce(decision, 'abierta') from public.valoracion_decisiones where id = '$1'"; }
+dos_sin_poder; listo
+choca "no se pudo: A y B deciden el mismo primero" "app.fn_decidir_no_se_pudo('$V', 'revalorar_asi')" \
+  "app.fn_decidir_no_se_pudo('$V', 'otra_forma', p_decision_vista => '$D1')" decisiones
+[[ "$(quedo "$D1") $(quedo "$D2")" == "revalorar_asi abierta" ]] && bien "el segundo estudio sigue sin decidir" \
+  || mal "quedaron: $(quedo "$D1") $(quedo "$D2")"
+pide "$ANA" "app.fn_decidir_no_se_pudo('$V', 'revalorar_asi', p_decision_vista => '$D2')" | grep -q '"repetida": false' \
+  && [[ "$(quedo "$D2")" == revalorar_asi ]] && bien "y con el segundo a la vista, se decide" || mal "el segundo no se decidió"
+
+no_candidato() {
+  nuevo "$ANA" true
+  pide "$ANA" "app.fn_pendiente_solicitar('$V')" >/dev/null
+  pide "$ANA" "app.fn_valoracion_no_apta('$V', 'Riesgo cardiovascular', 'no_candidato')" >/dev/null
+  D1="$(q -c "select id from public.valoracion_decisiones where estancia_id = '$E' and sobre = 'no_candidato' and anulada_en is null")"
+  [[ -n "$D1" ]] || { echo "  ✗ no llegó a la jefatura"; exit 1; }
+}
+# La jefa en dos equipos: aquí también cuenta lo de uno mismo.
+no_candidato
+PRIMERO="app.fn_decidir_no_candidato('$V', 'otra_opinion', null, 'Cardiología', p_decision_vista => '$D1')"
+{ como "$JEFA"; echo "begin; select $PRIMERO; select pg_sleep(0.6); commit;"; } | q >"$TMP/uno" 2>&1 &
+sleep 0.25
+R="$(pide "$JEFA" "app.fn_decidir_no_candidato('$V', 'se_va_sin_operarse', p_decision_vista => '$D1')")"; wait
+[[ "$(cat "$TMP/uno")" == *'"repetida": false'* && "$R" == *PT409* && "$R" == *'"dato": "decisiones"'* && "$R" == *'Jefa Ficticia'* \
+  && "$(quedo "$D1")" == otra_opinion ]] && bien "no es candidato: vale la primera decisión" || mal "no es candidato: $(cat "$TMP/uno") $R"
+
 echo "Repetir por mala señal, mientras Beto cambia algo"
 nuevo "$ANA" false; listo
 K="$(q -c 'select gen_random_uuid()')"
@@ -171,6 +210,18 @@ sleep 0.15
 R="$(pide "$ANA" "$GUARDA")"; wait
 [[ "$(cat "$TMP/uno")" == *'"repetido": false'* && "$R" == *'"repetido": true'* ]] \
   && bien "egreso enviado dos veces a la vez: uno solo" || mal "egreso repetido: $R"
+
+dos_sin_poder
+K="$(q -c 'select gen_random_uuid()')"
+for vista in ", p_decision_vista => '$D1'" ""; do
+  [[ -n "$vista" ]] || { dos_sin_poder; K="$(q -c 'select gen_random_uuid()')"; }
+  GUARDA="app.fn_decidir_no_se_pudo('$V', 'revalorar_asi', '$K'$vista)"
+  { como "$ANA"; echo "begin; select $GUARDA; select pg_sleep(0.5); commit;"; } | q >"$TMP/uno" 2>&1 &
+  sleep 0.2
+  R="$(pide "$ANA" "$GUARDA")"; wait
+  [[ "$(cat "$TMP/uno")" == *'"repetida": false'* && "$R" == *'"repetida": true'* && "$(quedo "$D1") $(quedo "$D2")" == "revalorar_asi abierta" ]] \
+    && bien "no se pudo, enviado dos veces a la vez${vista:+ con la que se vio}: decide uno solo" || mal "no se pudo repetido: $R"
+done
 
 echo "El otro hospital"
 nuevo "$ANA" false; listo

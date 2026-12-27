@@ -143,7 +143,7 @@ export function EmbudoValoracion({
                 : await decidirNoSePudoAccion(pendienteId, a.nsp ?? "", clave, decisionId).catch(
                     noSabemos,
                   );
-              if (!r.ok) return { ok: false, codigo: "dato", error: r.error };
+              if (!r.ok) return noGuardo(r);
               const titulo = plan
                 ? plan.decision === "se_va_sin_operarse"
                   ? "Se va sin operarse"

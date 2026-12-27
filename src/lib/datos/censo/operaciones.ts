@@ -740,10 +740,10 @@ export async function decidirNoCandidato(
     nota?: string;
     pasaA?: string;
     clave?: string;
+    /** La que se vio: si ya se decidió o la que sigue es otra, la base no guarda (1446). */
     decisionId?: string | null;
   },
 ): Promise<RespuestaDecision> {
-  await exigirQueSigaSinDecidir(cliente, d.decisionId, d.clave);
   return respuestaDecision(
     await llamar(
       cliente,
@@ -754,46 +754,10 @@ export async function decidirNoCandidato(
         p_nota: d.nota,
         p_pasa_a: d.pasaA,
         p_clave: d.clave,
+        p_decision_vista: d.decisionId ?? undefined,
       }),
     ),
   );
-}
-
-/**
- * Que la decisión que se vio siga abierta y sea la que la base tomaría: en «no se pudo», la primera; en «no es candidato», la
- * última. Repetir un envío (`clave`) que ya se guardó sí pasa.
- */
-async function exigirQueSigaSinDecidir(
-  cliente: ClienteSupabase,
-  decisionId: string | null | undefined,
-  clave?: string,
-): Promise<void> {
-  if (!decisionId) return;
-  const vista = await cliente
-    .from("valoracion_decisiones")
-    .select("orden, tras_orden, madre_id, sobre, decision, anulada_en, clave_idempotencia")
-    .eq("id", decisionId)
-    .maybeSingle();
-  if (vista.error) throw errorCenso(vista.error);
-  const v = vista.data;
-  if (v?.clave_idempotencia && v.clave_idempotencia === clave) return;
-  if (v && v.decision === null && v.anulada_en === null) {
-    const abiertas = cliente
-      .from("valoracion_decisiones")
-      .select("id")
-      .eq("madre_id", v.madre_id)
-      .eq("sobre", v.sobre)
-      .is("decision", null)
-      .is("anulada_en", null)
-      .gte("tras_orden", v.tras_orden)
-      .limit(1);
-    const otra = await (v.sobre === "no_se_pudo"
-      ? abiertas.lt("orden", v.orden)
-      : abiertas.gt("orden", v.orden));
-    if (otra.error) throw errorCenso(otra.error);
-    if (!otra.data?.length) return;
-  }
-  throw new ErrorCenso("regla", "Eso ya se decidió. No se guardó nada: revisa qué sigue.");
 }
 
 /** «No se pudo: … ¿Qué hacemos?». */
@@ -802,15 +766,19 @@ export async function decidirNoSePudo(
   pendienteId: string,
   decision: string,
   clave?: string,
-  /** La que se vio. La base decide la primera que sigue abierta, que puede ser ya otra. */
+  /** La que se vio: si ya se decidió o la que sigue es otra, la base no guarda (1446). */
   decisionId?: string | null,
 ): Promise<RespuestaDecision> {
-  await exigirQueSigaSinDecidir(cliente, decisionId, clave);
   return respuestaDecision(
     await llamar(
       cliente,
       "fn_decidir_no_se_pudo",
-      sinVacios({ p_pendiente: pendienteId, p_decision: decision, p_clave: clave }),
+      sinVacios({
+        p_pendiente: pendienteId,
+        p_decision: decision,
+        p_clave: clave,
+        p_decision_vista: decisionId ?? undefined,
+      }),
     ),
   );
 }

@@ -280,6 +280,71 @@ begin
   assert r #>> '{valor,repetido}' = 'true', 'egreso repetido: ' || r;
 end $$;
 
+-- Con dos estudios que no se pudieron, solo se decide el que se vio. Se arma y se regresa todo.
+do $$
+declare
+  v_vpo uuid := pg_temp.vpo('dos'); d uuid[]; h uuid; r jsonb; v_nc uuid; v_dec uuid; q text; quien text;
+begin
+  perform pg_temp.soy('ana');
+  perform app.fn_pendiente_solicitar(v_vpo);
+  perform app.fn_valoracion_no_apta(v_vpo, 'Anemia', 'revalora', null, '[{"que": "otro", "texto": "Ecocardiograma"}, {"que": "otro", "texto": "Espirometría"}]');
+  for h in select id from public.pendientes where estancia_id = pg_temp.e('dos') and estado = 'abierto'
+              and descripcion in ('Ecocardiograma', 'Espirometría') loop
+    perform app.fn_decidir_pendiente(h, 'no_aplica', 'El equipo no sirve');
+  end loop;
+  d := array(select id from public.valoracion_decisiones where madre_id = v_vpo and decision is null and anulada_en is null order by orden);
+  assert cardinality(d) = 2, 'dos por decidir: ' || d::text;
+  q := 'app.fn_decidir_no_se_pudo(%L, ''revalorar_asi'', %L, %L)';
+  -- La primera, sí; la segunda antes que la primera, no: la base tomaría la primera.
+  r := pg_temp.prueba('select ' || format(q, v_vpo, null, d[1]));
+  assert r #>> '{valor,decision_id}' = d[1]::text, 'la que se vio: ' || r;
+  r := pg_temp.prueba('select ' || format(q, v_vpo, null, d[2]));
+  assert r ->> 'pista' = 'dato_cambio' and (r ->> 'detalle')::jsonb #>> '{datos,0,ahora,id}' = d[1]::text, 'tomaría otra: ' || r;
+  -- Ya la decidió otra persona, o uno mismo en otro equipo: dice qué y quién, y la segunda queda sin decidir.
+  foreach quien in array array['beto', 'ana'] loop
+    r := pg_temp.tras(quien, format(q, v_vpo, null, d[1]), format(q, v_vpo, null, d[1]), 'dos');
+    assert r ->> 'codigo' = 'PT409' and r ->> 'pista' = 'dato_cambio' and (r ->> 'intacto')::boolean, 'ya se decidió: ' || r;
+    assert (r ->> 'detalle')::jsonb #>> '{datos,0,ahora,decision}' = 'revalorar_asi'
+       and (r ->> 'detalle')::jsonb #>> '{datos,0,por,nombre}' = initcap(quien) || ' Ficticia', 'dice qué y quién: ' || r;
+  end loop;
+  -- Sin la que se vio, como antes: toma la que sigue.
+  r := pg_temp.tras('beto', format(q, v_vpo, null, d[1]), format(q, v_vpo, null, null), 'dos');
+  assert r #>> '{valor,decision_id}' = d[2]::text, 'sin la que se vio: ' || r;
+  -- La misma clave otra vez contesta lo que ya quedó.
+  r := pg_temp.tras('ana', format(q, v_vpo, pg_temp.k('c-nsp'), d[1]), format(q, v_vpo, pg_temp.k('c-nsp'), d[1]), 'dos');
+  assert r #>> '{valor,repetida}' = 'true' and r #>> '{valor,decision_id}' = d[1]::text, 'repetida: ' || r;
+  -- Deshecha: la que se vio ya no vale.
+  r := pg_temp.tras('beto', format('app.fn_deshacer_decision((%s ->> ''decision_id'')::uuid)', format(q, v_vpo, null, d[1])),
+    format(q, v_vpo, null, d[1]), 'dos');
+  assert r ->> 'pista' = 'dato_cambio', 'deshecha: ' || r;
+  -- La decisión de otro hospital no se encuentra, ni con la valoración propia.
+  foreach quien in array array['carla', 'dora'] loop
+    perform pg_temp.soy(quien);
+    r := pg_temp.prueba('select ' || format(q, v_vpo, null, d[1]));
+    assert r ->> 'codigo' = 'P0002', quien || ': ' || r;
+  end loop;
+
+  -- «No es candidato»: la jefatura.
+  perform pg_temp.soy('ana');
+  perform pg_temp.ingresa('cuatro', 6, true, 'V4');
+  v_nc := pg_temp.vpo('cuatro');
+  perform app.fn_pendiente_solicitar(v_nc);
+  perform app.fn_valoracion_no_apta(v_nc, 'Riesgo cardiovascular', 'no_candidato');
+  select id into v_dec from public.valoracion_decisiones where madre_id = v_nc and anulada_en is null;
+  perform pg_temp.soy('jefa');
+  q := 'app.fn_decidir_no_candidato(%L, %L, null, ''Cardiología'', %L, %L)';
+  foreach quien in array array['otra_opinion', 'se_va_sin_operarse'] loop
+    r := pg_temp.prueba('select ' || format(q, v_nc, quien, null, v_dec));
+    assert r #>> '{valor,decision}' = quien, 'no es candidato: ' || r;
+    r := pg_temp.prueba(format('with x as materialized (select %s as a) select %s from x where a is not null',
+      format(q, v_nc, quien, pg_temp.k('c-nc'), v_dec), format(q, v_nc, 'otra_opinion', null, v_dec)));
+    assert r ->> 'pista' = 'dato_cambio' and (r ->> 'detalle')::jsonb #>> '{datos,0,ahora,decision}' = quien, 'ya se decidió: ' || r;
+  end loop;
+  r := pg_temp.prueba('select ' || format(q, v_nc, 'otra_opinion', null, d[1]));
+  assert r ->> 'pista' = 'dato_cambio', 'la de otra valoración: ' || r;
+  raise notice '1446: solo se decide la que se vio';
+end $$;
+
 -- La vecina (otro hospital y otro servicio) no ve ni toca, y lo suyo no cuenta como visto ni como cambio.
 do $$
 declare
@@ -312,12 +377,14 @@ begin
   end loop;
   for f in select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
             where n.nspname = 'app' and p.proname = any ('{fn_egresar_censo,fn_egresar_cambio_servicio,fn_a_cargo_otro_servicio,
-              fn_manejo_conjunto,fn_pasa_a_otro_servicio,fn_actualizacion_diaria,fn_ya_en_condiciones,fn_valoracion_no_apta,fn_agregar_pedido}')
+              fn_manejo_conjunto,fn_pasa_a_otro_servicio,fn_actualizacion_diaria,fn_ya_en_condiciones,fn_valoracion_no_apta,fn_agregar_pedido,
+              fn_decidir_no_candidato,fn_decidir_no_se_pudo}')
             group by p.proname
            having count(*) <> 1 or not bool_and(has_function_privilege('authenticated', p.oid, 'execute'))
                   or bool_or(has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('service_role', p.oid, 'execute')) loop
     raise exception '%: dos versiones, o cambiaron sus permisos', f;
   end loop;
-  assert not has_function_privilege('authenticated', 'app.revisar_lo_visto(public.estancias, jsonb, uuid)', 'execute');
+  assert not has_function_privilege('authenticated', 'app.revisar_lo_visto(public.estancias, jsonb, uuid)', 'execute')
+     and not has_function_privilege('authenticated', 'app.revisar_decision(text, uuid, uuid)', 'execute');
 end $$;
 rollback;

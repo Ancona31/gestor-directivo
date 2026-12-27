@@ -11,6 +11,10 @@
 --    o lo guardado sin conexión) hace lo mismo que antes.
 --  · De los pendientes cuentan los abiertos que no se vieron; que otra persona ya haya cerrado uno no estorba. En el egreso, uno
 --    que se decide de uno en uno está visto, y si queda alguno sin decidir se dice cuál, como siempre (0593).
+--  · fn_decidir_no_candidato y fn_decidir_no_se_pudo reciben cuál decisión se vio (p_decision_vista). Con dos estudios que no se
+--    pudieron en la misma valoración, lo contestado para uno ya no queda en el otro: si ya se decidió, o la que sigue es otra, no
+--    se guarda. Aquí también cuenta lo de uno mismo. Apartan al paciente antes de mirar la clave: enviado dos veces a la vez,
+--    contesta lo que ya quedó en vez de decidir la siguiente.
 --  · Lo que cambió la misma persona no se le pregunta (1419). Un guardado repetido con su clave se contesta antes de comparar.
 --
 -- Varias unidades: el servicio sale de la sesión en la primera línea y todo se busca dentro de él.
@@ -120,20 +124,56 @@ begin
   perform app.choque_de_dato(app.pendientes_sin_ver(e, p_visto));
 end $$;
 
+-- ¿Sigue sin decidir la decisión que se vio, y es la que se tomaría? Con el paciente ya apartado.
+create function app.revisar_decision(p_sobre text, p_pendiente uuid, p_vista uuid) returns void
+language plpgsql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+declare
+  v_servicio uuid := app.exigir_captura();
+  m public.pendientes;
+  v public.valoracion_decisiones;
+  s public.valoracion_decisiones;
+begin
+  if p_vista is null then
+    return;
+  end if;
+  select * into v from public.valoracion_decisiones x where x.id = p_vista and x.servicio_id = v_servicio;
+  if v.id is null then
+    raise exception 'Decisión no encontrada' using errcode = 'P0002';
+  end if;
+  if v.decision is not null or v.anulada_en is not null then
+    perform app.choque_de_dato(jsonb_build_object('dato', 'decisiones',
+      'ahora', jsonb_build_object('id', v.id, 'tipo', v.tipo, 'decision', case when v.anulada_en is null then v.decision end),
+      'por', app.guardado_quien(coalesce(v.anulada_por, v.decidida_por)), 'en', coalesce(v.anulada_en, v.decidida_en)));
+  end if;
+  select * into m from public.pendientes x where x.id = p_pendiente and x.servicio_id = v_servicio and x.estado = 'abierto';
+  if p_sobre = 'no_se_pudo' then
+    s := app.hilo_no_se_pudo(m);
+  elsif app.hilo_fase(m) = 'jefatura' then
+    s := app.hilo_decision_de((app.hilo_vuelta_madre(m)).id);
+  end if;
+  -- Sin ninguna que siga, lo dice la función como siempre.
+  if s.id <> v.id then
+    perform app.choque_de_dato(jsonb_build_object('dato', 'decisiones',
+      'ahora', jsonb_build_object('id', s.id, 'tipo', s.tipo, 'decision', s.decision), 'por', null, 'en', s.creado_en));
+  end if;
+end $$;
+
 revoke all on function app.choque_de_dato(jsonb), app.pendientes_sin_ver(public.estancias, jsonb, jsonb),
-  app.revisar_ultimo(text, jsonb, jsonb, jsonb), app.revisar_lo_visto(public.estancias, jsonb, uuid)
+  app.revisar_ultimo(text, jsonb, jsonb, jsonb), app.revisar_lo_visto(public.estancias, jsonb, uuid),
+  app.revisar_decision(text, uuid, uuid)
   from public, anon, authenticated, service_role;
 
 -- ── Las funciones ──────────────────────────────────────────────────────────────
--- Cada una parte de su versión vigente: se le agrega p_visto al final y la comparación en su lugar; la firma anterior se quita.
+-- Cada una parte de su versión vigente: se le agrega lo visto (p_param) al final y la comparación en su lugar; la firma anterior se quita.
 -- Si el texto donde entra ya no está, o está dos veces, la migración se detiene. p_cambios: pares {antes, después}.
-create function pg_temp.con_lo_visto(p_firma text, p_cambios text[], p_comentario text) returns void language plpgsql as $$
+create function pg_temp.con_lo_visto(p_firma text, p_cambios text[], p_comentario text, p_param text default 'p_visto jsonb')
+returns void language plpgsql as $$
 declare
   v_fn regprocedure := p_firma::regprocedure;
   d text := pg_get_functiondef(v_fn);
   v_nombre text := split_part(p_firma, '(', 1);
-  v_nueva text := left(p_firma, -1) || ', jsonb)';
-  v_cambios text[] := array[array[E')\n RETURNS jsonb', E', p_visto jsonb DEFAULT NULL::jsonb)\n RETURNS jsonb']] || p_cambios;
+  v_nueva text := left(p_firma, -1) || ', ' || split_part(p_param, ' ', 2) || ')';
+  v_cambios text[] := array[array[E')\n RETURNS jsonb', format(E', %s DEFAULT NULL)\n RETURNS jsonb', p_param)]] || p_cambios;
 begin
   for i in 1 .. array_length(v_cambios, 1) loop
     if (length(d) - length(replace(d, v_cambios[i][1], ''))) / length(v_cambios[i][1]) <> 1 then
@@ -211,4 +251,16 @@ select pg_temp.con_lo_visto('app.fn_agregar_pedido(uuid, jsonb)',
   array[['  v_hijos := app.hilo_crear_pedidos(', E'  perform app.revisar_lo_visto(e, p_visto, n.id);\n  v_hijos := app.hilo_crear_pedidos(']],
   'guardado: compara la respuesta de la valoración y los pendientes con lo que se veía (app.revisar_lo_visto)');
 
-drop function pg_temp.con_lo_visto(text, text[], text);
+select pg_temp.con_lo_visto(f.firma,
+  array[
+    [E'  if p_clave is not null then\n',
+     E'  -- 1446 · El paciente se aparta antes: el mismo envío, dos veces a la vez, contesta lo que ya quedó.\n'
+     || E'  perform from public.estancias x join public.pendientes y on y.estancia_id = x.id and y.servicio_id = x.servicio_id\n'
+     || E'    where y.id = p_pendiente and y.servicio_id = v_servicio for update of x;\n  if p_clave is not null then\n'],
+    [E'  m := app.hilo_tomar_madre(',
+     format(E'  perform app.revisar_decision(%L, p_pendiente, p_decision_vista);\n  m := app.hilo_tomar_madre(', f.sobre)]],
+  'guardado: solo decide la que se vio, si sigue sin decidir (app.revisar_decision)', 'p_decision_vista uuid')
+  from (values ('app.fn_decidir_no_candidato(uuid, text, text, text, uuid)', 'no_candidato'),
+               ('app.fn_decidir_no_se_pudo(uuid, text, uuid)', 'no_se_pudo')) f (firma, sobre);
+
+drop function pg_temp.con_lo_visto(text, text[], text, text);

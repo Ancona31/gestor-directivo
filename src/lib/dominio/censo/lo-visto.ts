@@ -172,7 +172,8 @@ export function vistoDelEmbudoValido(x: unknown): Record<string, unknown> | unde
 
 /** ¿No se guardó porque cambió algo de lo que enseña el embudo? El motivo corregido y el egreso se dicen aparte. */
 export const cambioLoVisto = (c: Choque | null | undefined): boolean =>
-  c?.tipo === "cambio" && c.datos.some((d) => (COMPARA as readonly string[]).includes(d.dato));
+  c?.tipo === "cambio" &&
+  c.datos.some((d) => ([...COMPARA, "decisiones"] as readonly string[]).includes(d.dato));
 
 /** Lo que se guardó con el borrador; null si no trae todo (uno de antes). */
 export function vigenteValido(x: unknown): Vigente | null {
