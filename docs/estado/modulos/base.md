@@ -81,9 +81,8 @@ Reparto confirmado por el Project Manager el 24-dic. `P` = `src/app/(personal)`,
   - Medido: con los datos de la barra retrasados 6 s, lo guardado en la ficha se ve en 0.2 s; no se cambió nada. Sin medir en Configuración.
 - **Refuerzos de separación, hechos** (`base/refuerzos-de-separacion`, carpeta `menores`, sale del 321; sin PR todavía): 1486 mira también lo del otro servicio y trae altas; 1487 cuenta por grupo con huella (`lib/separacion_por_grupo.sql`); `1488_tareas_en_un_servicio.sql` corre cada tarea en un solo servicio. Con contraprueba, y las que siembran con la hora actual, a 12 horas y días distintos. Al entrar el 321: unir develop, poner los renglones que dé la 1487, abrir el PR (sin migración; revisa Rendimiento).
 - **Trampa:** una prueba que siembra con `now()` puede pasar solo a cierta hora. Se comprueba con un Postgres aparte bajo `libfaketimeMT` (`FAKETIME=+13h`).
-- **321, unido** (1407). **PR 336** (`base/refuerzos-de-separacion`, 7b038e84, carpeta `menores`): los cuatro refuerzos, solo pruebas; lo revisa Rendimiento después del 333. Si otro PR entra antes y cambia funciones, unir develop y poner los renglones que enseñe la 1487.
-  - Pasa con Rendimiento en 7b038e84. Por orden del PM (04:14) se subió 307ccfca: trae `develop` con la 1410 y `1488_tareas_por_servicio.sh` falla si una tarea programada no la corre la 1488 (`SIN_CORRER=3`). Probado en local con contraprueba. **Falta:** CI en verde y avisarle; lo une sin otra revisión.
-  - Sin hacer, menor: que la 1488 note también los filtros sobre `servicios` y de la colegiada que hoy no revisa.
+- **321 (1407) y 336 (refuerzos de separación), unidos.** La 1488 avisa si una tarea programada no se corre en un solo servicio (`SIN_CORRER=3`).
+  - Menor para mi siguiente PR: que la 1488 note también los filtros sobre `servicios` y de la colegiada que hoy no revisa.
 - **Revisiones hechas:** 322 y 324, unidos. El 321 local ya trae el 322.
 - **314, unido.** Sus menores:
   - **PR 333** (`base/menor-programar-una-vez`, eeb47d66, carpeta `direccion`): lo cancelado en Mi servicio no se vuelve a tomar con «atrás». CI en verde; espera la revisión de Rendimiento.
