@@ -20,7 +20,13 @@ const ARCHIVO = "33333333-3333-4333-8333-333333333333";
 const lugar = { archivo_id: ARCHIVO, bucket: "evidencia", ruta: "a/otro/2026/12/x.jpg" };
 
 function sesion(respuesta: { data?: unknown; error?: unknown }) {
-  const rpc = vi.fn(async (..._: unknown[]) => ({ data: null, error: null, ...respuesta }));
+  const rpc = vi.fn<(...datos: unknown[]) => Promise<{ data?: unknown; error?: unknown }>>(
+    async () => ({
+      data: null,
+      error: null,
+      ...respuesta,
+    }),
+  );
   const cliente = {
     schema: () => ({ rpc }),
     auth: { getClaims: async () => ({ data: { claims: { sub: "persona" } } }) },

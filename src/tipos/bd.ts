@@ -14913,19 +14913,7 @@ isOneToOne: false
                 }
           }
           Functions: {
-            "dearmor":
-{ Args: { "": string }; Returns: string
-                           },
-"gen_random_uuid":
-{ Args: Record<PropertyKey, never>; Returns: string
-                           },
-"gen_salt":
-{ Args: { "": string }; Returns: string
-                           },
-"pgp_armor_headers":
-{ Args: { "": string }; Returns: Record<string, unknown>[]
-                           },
-"show_limit":
+            "show_limit":
 { Args: Record<PropertyKey, never>; Returns: number
                            },
 "show_trgm":
