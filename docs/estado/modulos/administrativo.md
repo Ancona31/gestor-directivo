@@ -56,7 +56,13 @@ Comprobado leyendo el código de `develop` (58f6b8ac) y los documentos. No se ab
 - **Acceso:** personas, ausencias, guardias de cada residente y rol. **Piso:** letras de guardia, entregas y pacientes a cargo. **Quirófano:** cirugías, festivos, salas y el tablero del jefe. **Base:** fechas, zona de cada hospital, avisos en vivo y guardados.
 - De él usarán: Quirófano, la ausencia y el suplente al programar; Piso, quién cubre a un ausente.
 
-RELEVO 27-dic-2026 (cuadragésima quinta parte, 20:25 UTC). Lo más nuevo; si algo de abajo no coincide, vale esto.
+RELEVO 27-dic-2026 (cuadragésima sexta parte, 21:00 UTC). Lo más nuevo; si algo de abajo no coincide, vale esto.
+- **123 (lista en la tele, 1468): PR 398** sobre `develop`, `dbc8577db`; la pasó Acceso. El PM la une después del 373, la 6 y la 7: ahí se junta `develop` (chocará en `Atencion.tsx`, `dominio/atencion.ts`, `datos/atencion.ts`, 999, 1486 y la prueba de funciones concedidas). El PM confirmó los 20 minutos después de la hora si alguien espera.
+- **373 (1456): `2ccdf46c1`** en `claude/atencion-revision`, en revisión de Acceso por el cambio de la 1456. Se sube una sola vez a `claude/atencion-5-fecha`, base `develop`, cuando Acceso lo pase y el PM avise que entró el 378.
+- **6 (`ee3c74701`) y 7 (`4cc29a1ee`)**, en `claude/atencion-revision-6` y `-7`: corregidas, en segunda vuelta con Piso y Acceso. Ángel aprobó la pantalla «¿A quién le escribe?». Si la revisión cambia algo que se vea, captura antes.
+- **397 de Piso (1462): revisado, pasa.** Cambia por reemplazo la lista de médicos de `app.atencion_inicio`; probado encima de la 1456 a la 1458. Pendiente del PM: si en la queja el suplente de fuera sigue saliendo unos días después de terminar.
+
+RELEVO 27-dic-2026 (cuadragésima quinta parte, 20:25 UTC).
 - **380 y 368 ya entraron** a `develop` (368 en `52cdb741c`).
 - **373 (parte 5, 1456):** Acceso pasó `e197e3f03`. Se sube a `claude/atencion-5-fecha`, base `develop`, una sola vez, **cuando el PM avise que entró el 378**. Antes: en `wt-a5` traer develop (primero la punta `aa2997964`, luego `-s ours` de `52cdb741c`, luego develop) y un arreglo en `app.atencion_cirugia_de`: una cirugía suspendida por el egreso (`egreso_estancia_id`/`salida_estancia_id`, 1424) ya no se anuncia como «se está reprogramando». Con prueba, y sha a Acceso por ese cambio.
 - **Parte 6 (1457), `ceb826e30`:** la pasó Quirófano. Piso pidió una corrección (está en su mensaje; no se escribe aquí). Además el PM: en «Suspendidos» regresa el aviso «Entró más de una persona con sus datos», nunca se toma sola a la última y el jefe elige a quién le escribe; **captura al PM antes**, porque elegir no se vio en la maqueta. Plan: la base entrega todas las entradas posibles, la ficha las lista, y `fn_contestar_suspendida` revisa que la elegida sea una de ellas.
