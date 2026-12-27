@@ -86,6 +86,18 @@ Reparto confirmado por el Project Manager el 24-dic. `P` = `src/app/(personal)`,
 - **Pedido 2026-12-27-126** (Base lleva la preparación para MCP): revisar todo lo construido contra esas reglas. **No empezar** hasta que el PM avise: entra cuando todas las sesiones entreguen al 100 %.
 - 385 y 389: sí cumplen (avisado al PM; lo confirma Acceso).
 
+## AHORA: 27-dic, 21:25 UTC (manda sobre lo de abajo)
+- **376 unido** (82f8e9602). Mi commit posterior cc53f3e74 en esa rama no agrega nada. **395 y 393: pasan** (dictámenes enviados).
+- **PR 399 abierto** (5ebf86641, `base/mi-servicio-menores`, carpeta `scratchpad/menores`, cuerpo en `scratchpad/pr-menores.md`): las cuatro menores del 376 y la regla inviolable del conector MCP en `CLAUDE.md`. Sin SQL. Revisa Rendimiento. **Falta, en este orden:**
+  1. En `programar-la-ultima.spec.ts`, prueba «si mientras cargaba se tocó «Mi servicio», no queda tomada»: al inicio de su `route`, dejar pasar los POST (`if (ruta.request().method() === "POST") return ruta.fallback();`). Lo pidió el PM; lo que comprueba no se quita. En el equipo de Material fallaba por no tener «en vivo».
+  2. Decir en el PR si vale la pena cubrir en la app «en vivo» caído con servidor lento. **Medido: sí.** Con el canal caído y 3 s por respuesta, elegir a otra persona tardó más de 40 s en 4 de 5 veces (con canal, 3.3 a 3.8 s). Salieron 63 peticiones en 183 s, una tras otra sin hueco, de cinco acciones distintas, y la navegación espera a que se vacíe la fila. La espera entre reintentos ya crece de 1 a 30 s (`src/lib/en-vivo/conexion.ts`); falta ver quién más pide: probablemente `token()` en cada intento de realtime-js cuando `actual` es null, y el sondeo de cada 6 s. La medición está en `scratchpad/zz-medir.spec.ts` (se copia a `e2e/`, no se sube). Decírselo al PM y proponerlo en un PR aparte.
+  3. Captura de antes y después para el PM **antes de unir** (cambia lo que se ve: botón apagado, nombre en el aviso, texto del festivo): `scratchpad/mi-servicio-antes-despues.png`. La del festivo salió a medio aparecer: en `foto()` esperar cerca de 1 s y repetirla en teléfono con y sin el arreglo (`scratchpad/men-src.patch`).
+  4. CI en verde, avisar al PM y mandárselo a Rendimiento.
+  - Pruebas hechas: 5149 unitarias; navegador 210 pasan, 4 omitidas, 1 falló (`ventanas-al-volver`, pedido de material en computadora: no abrió el pedido; sola pasó 6 de 6).
+- **Aviso de Quirófano (prueba mía que falla a veces, 1 de 7):** `scripts/pruebas/bd-local.test.mjs`, «lo que una prueba en verde avisa sale junto a su nombre». Causa probable: el `echo` de dos renglones en `scripts/bd-local.sh` sale en dos escrituras; juntarlo en un archivo y sacarlo con `cat`. Sin hacer.
+- **Después:** 385 en su turno (tras 370, 371 y 378), 389, revisiones de separación de Quirófano y Piso, pedido 125; el 126 solo cuando avise el PM.
+- **Base de navegador (56322):** al día hasta la 1451, más la 1611.
+
 ## RELEVO 27-dic-2026, 06:00 UTC
 - **Límite de Ángel, levantado** (PM, 27-dic 00:57): los tokens ya no son motivo para pausar; se termina todo lo empezado o pedido. Orden: 314, 321 (espera al 305), refuerzos de pruebas. En local, solo las pruebas de lo tocado. La fase 3 sigue sin empezar. Contestar al PM solo si algo detiene.
 - **Web en teléfono** (Ángel): se queda solo funcional; el pulido va en las apps nativas. Se corrige lo que impida usarla o pierda información. El botón de módulo se queda solo con su ícono.
