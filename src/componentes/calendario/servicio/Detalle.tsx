@@ -17,6 +17,7 @@ import {
   cuentaDeGuardia,
   diaDelCalendario,
   diaYMes,
+  entroALaGuardia,
   estadoCirugia,
   habilesDe,
   motivoAusencia,
@@ -400,11 +401,11 @@ function AbrirEnQuirofano({ dia }: { dia: string }) {
 function Residente({
   r,
   detalle,
-  falta,
+  tono,
 }: {
   r: ResidenteAgenda;
   detalle?: string;
-  falta?: boolean;
+  tono?: "naranja" | "azul";
 }) {
   return (
     <li>
@@ -414,7 +415,7 @@ function Residente({
         </span>
         <span className="ca-ren-t">
           <b>{r.nombre}</b>
-          {detalle ? <small className={clases(falta && "naranja")}>{detalle}</small> : null}
+          {detalle ? <small className={tono}>{detalle}</small> : null}
         </span>
       </div>
     </li>
@@ -455,7 +456,15 @@ function CuerpoGuardia({ dia }: { dia: string }) {
         ))}
         {g.suplente ? <Residente r={g.suplente} detalle="Suplente" /> : null}
         {g.faltan.map((r) => (
-          <Residente key={r.id} r={r} detalle={motivoDe(r.id)} falta />
+          <Residente key={r.id} r={r} detalle={motivoDe(r.id)} tono="naranja" />
+        ))}
+        {g.entraron?.map((r) => (
+          <Residente
+            key={r.id}
+            r={r}
+            detalle={entroALaGuardia(r.desde)}
+            tono="azul"
+          />
         ))}
       </ul>
     </>

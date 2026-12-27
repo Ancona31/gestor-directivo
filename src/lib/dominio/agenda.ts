@@ -64,6 +64,8 @@ export interface GuardiaAgenda {
   cubren: ResidenteAgenda[];
   faltan: (ResidenteAgenda & { hasta: string })[];
   suplente: ResidenteAgenda | null;
+  /** En un día que ya pasó: los de hoy que todavía no estaban. No cuentan como integrantes de ese día. */
+  entraron?: (ResidenteAgenda & { desde: string })[];
   /** Quedan menos del mínimo o nadie de grado alto. */
   corta?: boolean;
 }

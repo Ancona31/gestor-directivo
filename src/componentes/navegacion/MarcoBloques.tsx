@@ -10,6 +10,7 @@ import { BarraQuirofano } from "@/componentes/quirofano/telefono/BarraQuirofano"
 import {
   BLOQUE_DEL_PERSONAL,
   padreDeRuta,
+  pestanasDeAdministrativo,
   pestanasDeQuirofano,
   vistaDeRuta,
 } from "@/lib/navegacion/bloques";
@@ -68,11 +69,11 @@ export function MarcoBloques({
   const esJefe = persona?.esJefe ?? soloJefatura;
   // Quirófano tiene su propia barra (Mi servicio, Colegiada, Solicitudes, Más), según quién mira.
   const enQuirofano = vista.tipo === "bloque" && vista.bloque.clave === "quirofano";
-  // Administrativo es una sola pantalla: sin pestañas (la píldora regresa a los demás módulos).
-  const sinPestanas = vista.tipo === "bloque" && vista.bloque.pestanas.length === 0;
-  const pestanas =
-    pantallaCompleta || sinPestanas
-      ? null
+  const enAdministrativo = vista.tipo === "bloque" && vista.bloque.clave === "administrativo";
+  const pestanas = pantallaCompleta
+    ? null
+    : enAdministrativo
+      ? pestanasDeAdministrativo(esJefe)
       : enQuirofano
         ? persona
           ? pestanasDeQuirofano(persona.tipo, esJefe)
