@@ -185,7 +185,7 @@ La última en `develop` es la 1446; la 1417, la 1423, la 1435 y la 1449 no se us
 | 1464 | 1464 | Base | PR 389, separación entre hospitales; lo pasa Acceso en 9624d9714; después del 385 |
 | 1471 | 1472 | Acceso | Cierre de fases 1 y 2: `rol_del_servicio` (1471, revisa Piso) y 13 funciones (1472, revisa Base) |
 | 1465 | 1465 | Acceso | PR 391, suplente de fuera que queda como médico de base; aprobado por Ángel; revisa Administrativo |
-| 1466 | 1466 | Material | Separación entre hospitales, su parte; revisa Base |
+| 1466 | 1466 | Material | PR 392, separación entre hospitales, su parte; lo pasa Base en 0474e9931; espera la consulta |
 | 1467 | 1467 | Administrativo | Separación entre hospitales, su parte; revisa Base |
 | 1468 | 1468 | Administrativo | Lista y pasos del turno en la tele (123), si lleva migración; revisa Acceso |
 | 1469 | 1470 | Quirófano | 121: los días que cubre la colegiada (1469, construida; revisa Material) y la copia de la programación (1470, en construcción); detrás del 378 |
