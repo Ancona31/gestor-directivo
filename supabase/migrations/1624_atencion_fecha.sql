@@ -214,7 +214,7 @@ begin
     $x$),
     ('app.atencion_caso_json(public.atencion_casos)', $x$'antes', (select$x$, $x$'veces', c.veces, 'cirugia', app.atencion_cirugia_de(p),
            $x$),
-    -- Con fecha, o ya operado, no la busca.
+    -- Con fecha, o ya operado, no la busca. Si sus datos cambiaron en el expediente y ya no se encuentra, sigue en la lista.
     ('app.atencion_del_dia()', $x$    'casa', (select coalesce(jsonb_agg(app.atencion_caso_json(c) order by c.escrito_en), '[]') from public.atencion_casos c
               where $x$, '')) t(firma, antes_de, mas)
   loop
@@ -226,7 +226,10 @@ begin
       execute replace(v, f.antes_de, f.mas || f.antes_de);
     else
       execute replace(v, f.antes_de, $x$    'casa', (select coalesce(jsonb_agg(d.caso order by d.caso ->> 'escrito_en'), '[]') from public.atencion_casos c, app.atencion_caso_json(c) d(caso)
-              where not (c.motivo = 'fecha_cirugia' and coalesce(d.caso -> 'cirugia' ->> 'estado', 'con_fecha') = 'con_fecha') and $x$);
+              where not (c.motivo = 'fecha_cirugia'
+                         and case when d.caso -> 'cirugia' ->> 'estado' is null
+                                  then exists (select from public.atencion_personas q, app.atencion_pacientes_de(q) where q.id = c.persona_id and q.servicio_id = c.servicio_id)
+                                  else d.caso -> 'cirugia' ->> 'estado' = 'con_fecha' end) and $x$);
     end if;
   end loop;
 end $$;
