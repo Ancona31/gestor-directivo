@@ -4394,6 +4394,9 @@ export type Database = {
 "mesa_item_json":
 { Args: { "p_ref_id": string,"p_ref_tipo": string,"p_unidad": string,"p_ver": boolean }; Returns: Json
                            },
+"mesa_item_suspendida":
+{ Args: { "p_propia": boolean,"p_unidad": string,"p_ver": boolean,"x": Json }; Returns: Json
+                           },
 "mesa_jornada":
 { Args: { "p_fecha": string }; Returns: Database["public"]['Enums']["jornada_quirofano"]
                            },
@@ -6303,6 +6306,31 @@ export type Database = {
 "suplente_de_fuera":
 { Args: { "j": Omit<Database["public"]['Tables']["personal"]['Row'], Database["public"]['Tables']["personal"]['ComputedFields']>,"p_fuera": Json }; Returns: string
                            },
+"suspendidas_de":
+{ Args: { "p_servicio": string,"p_unidad": string }; Returns: Json
+                           },
+"suspension_abierta":
+{ Args: { "p_ref_id": string,"p_ref_tipo": string,"p_unidad": string }; Returns: Database["public"]['Tables']["cirugia_suspensiones"]['Row']
+                          SetofOptions: {
+        from: "*"
+        to: "cirugia_suspensiones"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"suspension_exigir":
+{ Args: { "p_abierta": string,"p_deshacer": Json }; Returns: undefined
+                           },
+"suspension_regresar":
+{ Args: { "p": Omit<Database["public"]['Tables']["programaciones_quirofano"]['Row'], Database["public"]['Tables']["programaciones_quirofano"]['ComputedFields']> }; Returns: undefined
+                           },
+"suspension_resolver":
+{ Args: { "p_ref_id": string,"p_ref_tipo": string,"p_unidad": string }; Returns: Database["public"]['Tables']["cirugia_suspensiones"]['Row']
+                          SetofOptions: {
+        from: "*"
+        to: "cirugia_suspensiones"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "suspension_salio_en":
 { Args: { "s": Omit<Database["public"]['Tables']["cirugia_suspensiones"]['Row'], Database["public"]['Tables']["cirugia_suspensiones"]['ComputedFields']> }; Returns: string
                            },
