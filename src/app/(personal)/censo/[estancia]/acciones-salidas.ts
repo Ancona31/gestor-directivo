@@ -58,6 +58,7 @@ import type {
   EstadoEstancia,
   ValorActualizacion,
   VigilarEntrega,
+  MotivoCorregido,
 } from "@/lib/dominio/censo";
 import type { MotivoSinCirugia, OperacionSalida, PlanEgreso } from "@/lib/dominio/censo/salidas";
 
@@ -182,6 +183,7 @@ export async function actualizarHoyAccion(
   nota: string,
   clave: string,
   sinCirugia: MotivoSinCirugia | null = null,
+  motivo: MotivoCorregido | null = null,
 ): Promise<RespuestaSalida<{ estado: EstadoEstancia; actualizacionId: string }>> {
   return entregar(
     await actualizarHoyCaso(
@@ -191,6 +193,7 @@ export async function actualizarHoyAccion(
       nota,
       clave,
       sinCirugia,
+      motivo,
       AL_CAPTURAR,
     ),
   );

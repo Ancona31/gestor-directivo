@@ -30,7 +30,12 @@ import {
   type RespuestaHilo,
 } from "@/lib/datos/censo";
 import { capturaConNombre, type ClienteDeCaptura } from "@/lib/datos/censo/exigir-captura";
-import type { ResultadoValoracion, TipoValoracion } from "@/lib/dominio/censo";
+import {
+  motivoCorregido,
+  type MotivoCorregido,
+  type ResultadoValoracion,
+  type TipoValoracion,
+} from "@/lib/dominio/censo";
 import { leerResidentesParaAsignar, type ResidenteParaPedir } from "./residentes-para-asignar";
 import type { Resultado } from "./acciones";
 
@@ -442,9 +447,12 @@ export async function yaEnCondicionesAccion(
   estanciaId: string,
   nota?: string,
   clave?: string,
+  motivo?: MotivoCorregido | null,
 ): Promise<Resultado<{ actualizacionId: string; cerrados: number }>> {
   if (!UUID.test(estanciaId)) return { ok: false, error: "Paciente desconocido." };
-  return conCaptura((c) => yaEnCondiciones(c, estanciaId, limpio(nota, 1000), claveValida(clave)));
+  return conCaptura((c) =>
+    yaEnCondiciones(c, estanciaId, limpio(nota, 1000), claveValida(clave), motivoCorregido(motivo)),
+  );
 }
 
 export async function deshacerEnCondicionesAccion(actualizacionId: string): Promise<Resultado> {

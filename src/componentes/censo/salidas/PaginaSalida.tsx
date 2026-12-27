@@ -32,7 +32,7 @@ import {
   fueraSinCama,
   horaCorta,
   dondeEspera,
-  motivoManejoConjunto,
+  motivoPorCorregir,
   esPiezaDelProtocolo,
   protocoloPendiente,
   queYDonde,
@@ -358,6 +358,7 @@ async function pantallaDelEmbudo(
     ...identidad(f),
     estado: f.estadoEfectivo,
     estadoMotivo: f.estado_motivo,
+    motivo: motivoPorCorregir(f),
     comparteCama: f.comparteCama,
     espacio: `salidas:${captura.personalId ?? "jefe"}`,
     protocoloPendiente: protocoloPendiente(f),
@@ -528,16 +529,8 @@ async function pantallaDelEmbudo(
       return (
         <EmbudoActualizar
           p={p}
-          aCargoDeOtro={
-            f.manejo_conjunto
-              ? [
-                  textoManejoConjunto(f.manejo_conjunto),
-                  motivoManejoConjunto(f.manejo_conjunto)?.toLowerCase(),
-                ]
-                  .filter(Boolean)
-                  .join(": ")
-              : null
-          }
+          // Su motivo sale en su renglón, para corregirlo.
+          aCargoDeOtro={f.manejo_conjunto ? textoManejoConjunto(f.manejo_conjunto) : null}
         />
       );
     case "grave":

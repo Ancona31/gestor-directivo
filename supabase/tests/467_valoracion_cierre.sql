@@ -119,7 +119,7 @@ begin
   foreach f in array array['app.fn_decidir_no_candidato(uuid, text, text, text, uuid)',
                            'app.fn_decidir_no_se_pudo(uuid, text, uuid)', 'app.fn_deshacer_decision(uuid)',
                            'app.fn_pedir_revaloracion(uuid, public.tipo_valoracion, text, uuid)',
-                           'app.fn_deshacer_pedir_revaloracion(uuid)', 'app.fn_ya_en_condiciones(uuid, text, uuid)',
+                           'app.fn_deshacer_pedir_revaloracion(uuid)', 'app.fn_ya_en_condiciones(uuid, text, uuid, text, text)',
                            'app.fn_deshacer_en_condiciones(uuid)', 'app.fn_todavia_no_en_condiciones(uuid, jsonb)',
                            'app.urgencia_de(uuid)'] loop
     assert has_function_privilege('authenticated', f, 'EXECUTE') and not has_function_privilege('anon', f, 'EXECUTE'), f;

@@ -21,6 +21,7 @@ import {
   rutaPasaASuCargo,
   textoEgresoCambioServicio,
   type EstadoVisible,
+  type MotivoPorCorregir,
   type ValorActualizacion,
 } from "@/lib/dominio/censo";
 import {
@@ -111,6 +112,8 @@ export interface PacienteSalida {
   /** El que se ve (puede ser «Completar protocolo»). */
   estado: EstadoVisible;
   estadoMotivo: string | null;
+  /** El motivo escrito, para corregirlo en «Actualizar hoy» (1442); null si no hay. */
+  motivo?: MotivoPorCorregir | null;
   /** Espacio de borradores de quien captura (`salidas:<persona>`). */
   espacio: string;
   /**
@@ -568,12 +571,27 @@ export function EmbudoActualizar({
   const borrador = useBorradorSalida(p, "actualizar", "Actualizar hoy");
   const router = useRouter();
   const [nota, setNota] = useState("");
+  // El motivo que se está corrigiendo, con el que se veía al empezar (`visto`): si otra persona lo
+  // cambia mientras tanto, la base avisa. Null: nadie ha tocado el renglón.
+  const [motivo, setMotivo] = useState<{ texto: string; visto: string | null } | null>(null);
+  const corregido =
+    p.motivo && motivo && motivo.texto.trim() !== p.motivo.texto.trim()
+      ? { texto: motivo.texto, visto: motivo.visto ?? p.motivo.visto }
+      : null;
+  // No se guardó: con los datos frescos ya se ve el motivo de ahora, y lo escrito sigue ahí.
+  const ponerAlDia = () => {
+    if (!corregido) return;
+    router.refresh();
+    setMotivo((m) => m && { ...m, visto: null });
+  };
   const clave = useRef(nuevaClave());
+  // Con su renglón a la vista, la ayuda no lo repite.
+  const motivoEnAyuda = p.motivo ? null : p.estadoMotivo;
   const pasos = useCallback(
     (a: Respuestas) =>
       pasosActualizar(
         aCargoDeOtro,
-        p.estadoMotivo,
+        motivoEnAyuda,
         a,
         p.protocoloPendiente,
         p.estado,
@@ -582,7 +600,7 @@ export function EmbudoActualizar({
       ),
     [
       aCargoDeOtro,
-      p.estadoMotivo,
+      motivoEnAyuda,
       p.protocoloPendiente,
       p.estado,
       p.esperaCondiciones,
@@ -600,15 +618,32 @@ export function EmbudoActualizar({
           pasos={pasos}
           unaPregunta
           arribaDeOpciones={
-            <CampoEmbudo
-              etiqueta="Nota (opcional)"
-              etiquetaVisible
-              valor={nota}
-              alCambiar={setNota}
-              placeholder="p. ej. afebril, tolera la vía oral"
-              nombreCampo="nota-actualizacion"
-              style={{ fontSize: 17 }}
-            />
+            <>
+              {p.motivo ? (
+                <CampoEmbudo
+                  etiqueta={["Motivo", p.motivo.quien].filter(Boolean).join(" · ")}
+                  etiquetaVisible
+                  valor={motivo?.texto ?? p.motivo.texto}
+                  alCambiar={(texto) => {
+                    const visto = p.motivo?.visto ?? null;
+                    setMotivo((m) => ({ texto, visto: m?.visto ?? visto }));
+                  }}
+                  crece
+                  maxLength={p.motivo.tope}
+                  nombreCampo="motivo-estado"
+                  style={{ fontSize: 17 }}
+                />
+              ) : null}
+              <CampoEmbudo
+                etiqueta="Nota (opcional)"
+                etiquetaVisible
+                valor={nota}
+                alCambiar={setNota}
+                placeholder="p. ej. afebril, tolera la vía oral"
+                nombreCampo="nota-actualizacion"
+                style={{ fontSize: 17 }}
+              />
+            </>
           }
           alGuardar={async (a, o) => {
             // El valor es la respuesta de «¿Cómo sigue?» (con el candado, la opción inmediata
@@ -620,9 +655,13 @@ export function EmbudoActualizar({
             }
             if ((a.u ?? o?.valor) === EN_CONDICIONES) {
               // Entrega 6: la pelota vuelve a nosotros; la actualización del día queda «Mejoró».
-              const r = await yaEnCondicionesAccion(p.estanciaId, nota, clave.current).catch(
-                noSabemos,
-              );
+              const r = await yaEnCondicionesAccion(
+                p.estanciaId,
+                nota,
+                clave.current,
+                corregido,
+              ).catch(noSabemos);
+              if (!r.ok) ponerAlDia();
               if (r.ok)
                 listo({
                   titulo: "Ya está en condiciones",
@@ -657,7 +696,9 @@ export function EmbudoActualizar({
               nota,
               clave.current,
               sinCirugia,
+              corregido,
             ).catch(noSabemos);
+            if (!r.ok) ponerAlDia();
             if (r.ok)
               listo({
                 titulo: `Actualizado · ${ETIQUETA_VALOR_ACTUALIZACION[v]}`,

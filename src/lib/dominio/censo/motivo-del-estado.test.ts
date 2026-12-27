@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { partesDelMotivo, motivoDelRenglon, motivoPorActualizar } from "./motivo-del-estado";
+import {
+  motivoCorregido,
+  motivoDelRenglon,
+  motivoPorActualizar,
+  motivoPorCorregir,
+  partesDelMotivo,
+} from "./motivo-del-estado";
 
 describe("partesDelMotivo: quién y motivo, por su inicio conocido", () => {
   it.each([
@@ -71,5 +77,48 @@ describe("la frase de quien espera la actualización de hoy", () => {
       enEvolucion: false,
       frase: "Manejo conjunto con Medicina Interna",
     });
+  });
+});
+
+describe("el motivo que se corrige en «Actualizar hoy»", () => {
+  it("quién lo pidió se queda; se corrige lo demás, tal como está escrito", () => {
+    const visto = "Por petición del médico de base: para impregnación";
+    expect(motivoPorCorregir({ motivoGuardado: visto })).toEqual({
+      quien: "Por petición del médico de base",
+      texto: "para impregnación",
+      visto,
+      tope: 300 - "Por petición del médico de base: ".length,
+    });
+    expect(motivoPorCorregir({ motivoGuardado: "Manejo médico" })).toEqual({
+      quien: null,
+      texto: "Manejo médico",
+      visto: "Manejo médico",
+      tope: 300,
+    });
+  });
+
+  it("en manejo conjunto, el motivo de la marca y no el del estado", () => {
+    const c = { servicio: "Medicina Interna", motivo: "TEP" };
+    expect(motivoPorCorregir({ manejo_conjunto: c, motivoGuardado: "Manejo médico" })).toEqual({
+      quien: "Manejo conjunto con Medicina Interna",
+      texto: "TEP",
+      visto: "Medicina Interna: TEP",
+      tope: 300,
+    });
+    expect(
+      motivoPorCorregir({ manejo_conjunto: { ...c, motivo: null }, motivoGuardado: "x" }),
+    ).toBeNull();
+  });
+
+  it("sin motivo escrito no hay renglón; del navegador solo pasa lo que tiene la forma", () => {
+    for (const t of [null, undefined, " "])
+      expect(motivoPorCorregir({ motivoGuardado: t })).toBeNull();
+    expect(motivoCorregido({ texto: " fiebre ", visto: "a " })).toEqual({
+      texto: "fiebre",
+      visto: "a ",
+    });
+    expect(motivoCorregido({ texto: "", visto: "a" })).toEqual({ texto: "", visto: "a" });
+    for (const v of [null, undefined, "x", { texto: "x" }, { texto: 1, visto: "a" }])
+      expect(motivoCorregido(v)).toBeUndefined();
   });
 });

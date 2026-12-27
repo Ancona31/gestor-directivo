@@ -89,7 +89,7 @@ grant select, insert, update on k to authenticated;
 
 do $$
 begin
-  assert has_function_privilege('authenticated', 'app.fn_actualizacion_diaria(uuid, public.valor_actualizacion, text, uuid, text)', 'EXECUTE');
+  assert has_function_privilege('authenticated', 'app.fn_actualizacion_diaria(uuid, public.valor_actualizacion, text, uuid, text, text, text)', 'EXECUTE');
   assert has_function_privilege('authenticated', 'app.fn_anular_actualizacion(uuid)', 'EXECUTE');
   assert has_function_privilege('authenticated', 'app.uso_actualizaciones(date, date)', 'EXECUTE');
   assert not has_function_privilege('anon', 'app.fn_anular_actualizacion(uuid)', 'EXECUTE');

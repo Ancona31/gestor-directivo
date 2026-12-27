@@ -1535,7 +1535,7 @@ export type Database = {
 { Args: { "p_activo": boolean,"p_clave"?: string,"p_id": string,"p_version": number,"p_visto"?: Json }; Returns: number
                            },
 "fn_actualizacion_diaria":
-{ Args: { "p_clave_idempotencia"?: string,"p_estancia": string,"p_nota"?: string,"p_origen"?: string,"p_valor": Database["public"]['Enums']["valor_actualizacion"] }; Returns: Json
+{ Args: { "p_clave_idempotencia"?: string,"p_estancia": string,"p_motivo"?: string,"p_motivo_visto"?: string,"p_nota"?: string,"p_origen"?: string,"p_valor": Database["public"]['Enums']["valor_actualizacion"] }; Returns: Json
                            },
 "fn_actualizar_agregado":
 { Args: { "p_agregado": string,"p_agregado_nuevo": string,"p_clave_idempotencia": string,"p_nss": string }; Returns: Json
@@ -2926,7 +2926,7 @@ export type Database = {
 { Args: Record<PropertyKey, never>; Returns: string
                            },
 "fn_ya_en_condiciones":
-{ Args: { "p_clave"?: string,"p_estancia": string,"p_nota"?: string }; Returns: Json
+{ Args: { "p_clave"?: string,"p_estancia": string,"p_motivo"?: string,"p_motivo_visto"?: string,"p_nota"?: string }; Returns: Json
                            },
 "formato_de_primer_tiempo":
 { Args: { "p": Omit<Database["public"]['Tables']["pendientes"]['Row'], Database["public"]['Tables']["pendientes"]['ComputedFields']> }; Returns: string
@@ -10833,14 +10833,14 @@ isOneToOne: false
                   ]
                 },"pendiente_actualizaciones": {
                   Row: {
-                    "anulada_en": string | null,"anulada_por": string | null,"clave_idempotencia": string | null,"creado_en": string,"creado_por": string | null,"estancia_id": string,"fecha_bitacora": string,"id": string,"origen": string | null,"pendiente_id": string | null,"secuencia": number,"servicio_id": string,"texto": string | null,"unidad_id": string,"valor": Database["public"]['Enums']["valor_actualizacion"] | null
+                    "anulada_en": string | null,"anulada_por": string | null,"clave_idempotencia": string | null,"creado_en": string,"creado_por": string | null,"estancia_id": string,"fecha_bitacora": string,"id": string,"motivo_antes": string | null,"motivo_de": string | null,"motivo_despues": string | null,"origen": string | null,"pendiente_id": string | null,"secuencia": number,"servicio_id": string,"texto": string | null,"unidad_id": string,"valor": Database["public"]['Enums']["valor_actualizacion"] | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "anulada_en"?: string | null,"anulada_por"?: string | null,"clave_idempotencia"?: string | null,"creado_en"?: string,"creado_por"?: string | null,"estancia_id": string,"fecha_bitacora": string,"id"?: string,"origen"?: string | null,"pendiente_id"?: string | null,"secuencia"?: never,"servicio_id": string,"texto"?: string | null,"unidad_id": string,"valor"?: Database["public"]['Enums']["valor_actualizacion"] | null
+                    "anulada_en"?: string | null,"anulada_por"?: string | null,"clave_idempotencia"?: string | null,"creado_en"?: string,"creado_por"?: string | null,"estancia_id": string,"fecha_bitacora": string,"id"?: string,"motivo_antes"?: string | null,"motivo_de"?: string | null,"motivo_despues"?: string | null,"origen"?: string | null,"pendiente_id"?: string | null,"secuencia"?: never,"servicio_id": string,"texto"?: string | null,"unidad_id": string,"valor"?: Database["public"]['Enums']["valor_actualizacion"] | null
                   }
                   Update: {
-                    "anulada_en"?: string | null,"anulada_por"?: string | null,"clave_idempotencia"?: string | null,"creado_en"?: string,"creado_por"?: string | null,"estancia_id"?: string,"fecha_bitacora"?: string,"id"?: string,"origen"?: string | null,"pendiente_id"?: string | null,"secuencia"?: never,"servicio_id"?: string,"texto"?: string | null,"unidad_id"?: string,"valor"?: Database["public"]['Enums']["valor_actualizacion"] | null
+                    "anulada_en"?: string | null,"anulada_por"?: string | null,"clave_idempotencia"?: string | null,"creado_en"?: string,"creado_por"?: string | null,"estancia_id"?: string,"fecha_bitacora"?: string,"id"?: string,"motivo_antes"?: string | null,"motivo_de"?: string | null,"motivo_despues"?: string | null,"origen"?: string | null,"pendiente_id"?: string | null,"secuencia"?: never,"servicio_id"?: string,"texto"?: string | null,"unidad_id"?: string,"valor"?: Database["public"]['Enums']["valor_actualizacion"] | null
                   }
                   Relationships: [
                     {

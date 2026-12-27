@@ -13,6 +13,7 @@ import { SIN_COMPROBAR, TEXTO_SIN_COMPROBAR, comprobar } from "@/lib/acceso/sin-
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import {
   LUGARES_ESPERA,
+  motivoCorregido,
   MOTIVOS_SIN_PROTOCOLO,
   RENGLONES_PROTOCOLO,
   type RenglonTipo,
@@ -24,6 +25,7 @@ import type {
   DecisionPendiente,
   EstadoEstancia,
   MedioEgreso,
+  MotivoCorregido,
   SalidaOperado,
   TipoEgreso,
   ValorActualizacion,
@@ -421,6 +423,7 @@ export async function actualizarHoyCaso(
   nota: string,
   clave: string,
   sinCirugia: MotivoSinCirugia | null = null,
+  motivo: MotivoCorregido | null = null,
   opciones?: OpcionesSalida,
 ): Promise<ResultadoSalida<{ estado: EstadoEstancia; actualizacionId: string }>> {
   if (!VALORES.includes(valor)) return falla("Elige cómo sigue.");
@@ -430,6 +433,7 @@ export async function actualizarHoyCaso(
         nota: texto(nota, 500),
         clave: UUID.test(clave) ? clave : undefined,
         origen: "embudo",
+        motivo: motivoCorregido(motivo),
       }),
     );
     return { estado: r.estado, actualizacionId: r.actualizacion.id };

@@ -86,6 +86,8 @@ export interface PacienteDelCenso extends FilaCenso {
    * Para mandar a la base, `estadoGuardado` (reglas.ts).
    */
   estadoEfectivo: EstadoVisible;
+  /** `estado_motivo` como está en la base, para corregirlo (1442). */
+  motivoGuardado?: string | null;
   siguientePaso: SiguientePaso;
   alertasLab: AlertaLab[];
   alertaTiempo: AlertaTiempo | null;
@@ -417,6 +419,7 @@ export function armarCenso(
         estado === "en_evolucion" && f.estado !== "en_evolucion"
           ? motivoDelEstado({ ...f, estadoEfectivo: estado })
           : motivoVigente(f.estado_motivo),
+      motivoGuardado: f.estado_motivo,
       numero: i + 1,
       estadoEfectivo: estado,
       siguientePaso: siguientePaso(f, ahora),

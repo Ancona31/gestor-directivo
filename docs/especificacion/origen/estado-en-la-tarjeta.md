@@ -39,11 +39,22 @@ propuso y lo aprobó; [Claude] lo decidió el escritor (a confirmar); [No se hab
   cambia en vivo mientras hay un dedo en la pantalla, espera a que lo suelten.
 - [Claude] «Programado» lleva su fecha y turno junto al chip; «Prealta (24 h)» dice «24 h».
 
-## Por decidir
+## Corregir el motivo (27 dic 2026, 1442)
 
-- Cambiar a mano el motivo escrito: «Actualizar hoy» no lo permite. Su nota se guarda aparte
-  (`pendiente_actualizaciones`) y el motivo solo cambia al pasar a «listo para alta» o al empeorar
-  quien ya podía irse. Ninguna pantalla lo edita hoy; no se construyó nada para eso.
+Prueba: `e2e/corregir-motivo.spec.ts` y `supabase/tests/1442_corregir_motivo.sql`.
+
+- [Ángel] «Sí, poder corregirlo» (por el Project Manager).
+- [Aceptada] En «Actualizar hoy» el motivo sale ya escrito en su propio renglón. Sin tocarlo no
+  cambia nada ni suma toques; corregido, se guarda con la opción que se toque. La nota va aparte.
+- [Aceptada] «Deshacer» lo regresa con lo demás. Si otra persona ya lo cambió, sale el aviso.
+- [Aceptada] «Ya puede irse» y «Empeoró» escriben su motivo automático solo si no se corrigió.
+- [Aceptada] «Por petición del médico de base» y el manejo conjunto se conservan: solo se corrige el
+  texto. En manejo conjunto se corrige el motivo de la marca, que es el que se leía ahí.
+- [Claude] Borrado: con la opción que escribe su motivo, queda el automático. En lo demás, las reglas
+  de antes: «en evolución» y «alta demorada» lo exigen; los otros estados y la marca, no.
+- [Claude] La línea de ayuda ya no repite el motivo, porque está en su renglón. Sin motivo escrito no
+  hay renglón.
+- [Claude] Si después de corregirlo otra persona lo cambia, «Deshacer» no pisa el de ella.
 
 ## No se habló
 

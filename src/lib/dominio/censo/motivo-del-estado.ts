@@ -31,6 +31,54 @@ export function partesDelMotivo(frase: string | null | undefined): MotivoDelEsta
   return m ? { quien: m[1], motivo: conMayuscula(m[2]) } : { quien: null, motivo: conMayuscula(t) };
 }
 
+/** El motivo que se corrige en «Actualizar hoy» (1442). */
+export interface MotivoPorCorregir {
+  /** Se conserva: quién lo pidió o con qué servicio; null si no lo dice. */
+  quien: string | null;
+  /** Lo que se corrige, tal como está escrito. */
+  texto: string;
+  /** Lo que la base debe tener para aceptar el cambio; si no, otra persona ya lo cambió. */
+  visto: string;
+  /** Cuántas letras caben (300 en la base, con los inicios). */
+  tope: number;
+}
+
+/** Lo que manda la app al corregirlo: el texto nuevo («» si se borró) y el que se veía. */
+export type MotivoCorregido = Pick<MotivoPorCorregir, "texto" | "visto">;
+
+/** Lo que llega del navegador, si tiene la forma; el largo y lo demás los decide la base. */
+export function motivoCorregido(v: unknown): MotivoCorregido | undefined {
+  const m = v as Partial<MotivoCorregido> | null | undefined;
+  return typeof m?.texto === "string" && typeof m.visto === "string"
+    ? { texto: m.texto.trim(), visto: m.visto }
+    : undefined;
+}
+
+/**
+ * Manejo conjunto: el motivo de la marca, que es el que se lee. Si no, el del estado como está en
+ * la base. Null si no hay un motivo escrito que corregir.
+ */
+export function motivoPorCorregir(p: {
+  manejo_conjunto?: Pick<ManejoConjunto, "servicio" | "motivo"> | null;
+  motivoGuardado?: string | null;
+}): MotivoPorCorregir | null {
+  const c = p.manejo_conjunto;
+  if (c)
+    return motivoManejoConjunto(c)
+      ? {
+          quien: `Manejo conjunto con ${c.servicio}`,
+          texto: c.motivo!,
+          visto: `${c.servicio}: ${c.motivo}`,
+          tope: 300,
+        }
+      : null;
+  const visto = p.motivoGuardado;
+  if (!visto?.trim()) return null;
+  const m = INICIOS.exec(visto);
+  const texto = m ? m[2] : visto;
+  return { quien: m?.[1] ?? null, texto, visto, tope: 300 - (visto.length - texto.length) };
+}
+
 /**
  * La frase de quien espera la actualización de hoy: en manejo conjunto, con quién y por qué (manda
  * sobre el estado, como en `siguientePaso`); si no, el motivo de «En evolución».

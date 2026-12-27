@@ -321,7 +321,7 @@ begin
     ('app.fn_deshacer_decision(uuid)', '{authenticated}'),
     ('app.fn_pedir_revaloracion(uuid, public.tipo_valoracion, text, uuid)', '{authenticated}'),
     ('app.fn_deshacer_pedir_revaloracion(uuid)', '{authenticated}'),
-    ('app.fn_ya_en_condiciones(uuid, text, uuid)', '{authenticated}'),
+    ('app.fn_ya_en_condiciones(uuid, text, uuid, text, text)', '{authenticated}'),
     ('app.fn_deshacer_en_condiciones(uuid)', '{authenticated}'),
     ('app.fn_todavia_no_en_condiciones(uuid, jsonb)', '{authenticated}'),
     -- Invocadora: la RLS de quien lee decide (como censo_valoracion_vigente).
@@ -371,7 +371,7 @@ begin
     ('app.fn_cancelar_pendiente(uuid, text)', '{authenticated}'),
     ('app.fn_envio_tercer_nivel(uuid, boolean, timestamptz, text, text)', '{authenticated}'),
     ('app.fn_a_cargo_otro_servicio(uuid, text, text)', '{authenticated}'),
-    ('app.fn_actualizacion_diaria(uuid, public.valor_actualizacion, text, uuid, text)', '{authenticated}'),
+    ('app.fn_actualizacion_diaria(uuid, public.valor_actualizacion, text, uuid, text, text, text)', '{authenticated}'),
     -- «Sigue igual» de un toque, «Deshacer» de la actualización y su medición (0340)
     ('app.fn_anular_actualizacion(uuid)', '{authenticated}'),
     ('app.uso_actualizaciones(date, date)', '{authenticated}'),
