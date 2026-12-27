@@ -1,4 +1,4 @@
--- 1650 · Quién entró a la guardia después de un día que ya pasó. Dos hospitales: el vecino no sale.
+-- 1435 · Quién entró a la guardia después de un día que ya pasó. Dos hospitales: el vecino no sale.
 begin;
 \ir lib/dos_hospitales.sql
 
@@ -52,5 +52,5 @@ begin
     end loop;
   end loop;
 end $$;
-do $$ begin raise notice '1650: quién entró después a la guardia ✓'; end $$;
+do $$ begin raise notice '1435: quién entró después a la guardia ✓'; end $$;
 rollback;
