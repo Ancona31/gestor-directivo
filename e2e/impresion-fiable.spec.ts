@@ -1084,3 +1084,114 @@ for (const vista of [TELEFONO, ESCRITORIO]) {
     await ctx.close();
   });
 }
+
+// ── Pedido 115: cerrar mientras se prepara cancela; lo que llega tarde no se imprime ni se marca ──
+
+/** Detiene la respuesta de una ruta hasta que se suelta. */
+async function detener(page: Page, patron: string, cual: (pedido: string) => boolean) {
+  let soltar = () => {};
+  let llego = () => {};
+  const espera = new Promise<void>((r) => (soltar = r));
+  const pedido = new Promise<void>((r) => (llego = r));
+  await page.route(patron, async (ruta) => {
+    if (!cual(ruta.request().postData() ?? "")) return ruta.fallback();
+    const r = await ruta.fetch();
+    llego();
+    await espera;
+    await ruta.fulfill({ response: r }).catch(() => {});
+  });
+  return { soltar, pedido };
+}
+
+test("escritorio: se cierra la solicitud mientras se prepara y se abre la de otro paciente; no sale ni se marca nada", async ({
+  browser,
+}) => {
+  const e = await escenario(["321", "322"]);
+  const [uno, dos] = [
+    await e.crear("321", "actualizar_labs"),
+    await e.crear("322", "actualizar_labs"),
+  ];
+  const ctx = await contexto(browser, ESCRITORIO, [simularImpresora]);
+  const page = await entrar(ctx, e.j.servicioId, e.j.residente);
+  await page.goto("/pendientes");
+  const circulo = (id: string) => page.locator(`[data-vigente="${id}"] [data-circulo]:visible`);
+  await esperarHidratacion(circulo(uno));
+  const hoja = page.getByRole("dialog", { name: /Imprimir solicitud/ });
+  const imprimir = hoja.locator("[data-imprimir-formato]");
+  const previa = hoja.locator("[data-hoja-previa]").first();
+  await circulo(uno).click();
+  await expect(imprimir).toBeEnabled({ timeout: 45_000 });
+  const red = await detener(page, "**/api/formatos", (p) => p.includes('"modo":"emitir"'));
+  await imprimir.click();
+  await red.pedido;
+  await hoja.getByRole("button", { name: "Cerrar", exact: true }).click();
+  await expect(hoja).toBeHidden();
+  await circulo(dos).click();
+  await expect(previa).toBeVisible({ timeout: 45_000 });
+  red.soltar();
+  await page.waitForTimeout(6_000);
+  expect((await impresiones(page)).llamadas).toBe(0);
+  expect([solicitud(uno), solicitud(dos)]).toEqual(["ninguna", "ninguna"]);
+  // La del segundo sigue abierta y sale la suya.
+  await expect(hoja).toBeVisible();
+  await imprimir.click();
+  // (Folio 2: la cancelada ya había tomado el suyo en el servidor.)
+  await expect.poll(() => solicitud(dos), { timeout: 45_000 }).toBe("impresa 2");
+  expect(solicitud(uno)).toBe("ninguna");
+  await ctx.close();
+});
+
+test("escritorio: se cierra «Imprimir solicitudes» mientras se preparan; no salen ni se marcan", async ({
+  browser,
+}) => {
+  const e = await escenario(["323", "324"]);
+  const varias = [await e.crear("323", "actualizar_labs"), await e.crear("324", "actualizar_labs")];
+  const ctx = await contexto(browser, ESCRITORIO, [simularImpresora]);
+  const page = await entrar(ctx, e.j.servicioId, e.j.residente);
+  await page.goto("/pendientes");
+  const abrir = page.locator('[data-documento="solicitudes"]');
+  await esperarHidratacion(abrir);
+  await abrir.click();
+  const hoja = page.getByRole("dialog", { name: "Imprimir solicitudes" });
+  const red = await detener(page, "**/api/formatos/todas", () => true);
+  await hoja.locator("[data-imprimir-todas-boton]").click();
+  await red.pedido;
+  await page.keyboard.press("Escape");
+  await expect(hoja).toBeHidden();
+  red.soltar();
+  await page.waitForTimeout(6_000);
+  expect((await impresiones(page)).llamadas).toBe(0);
+  expect(varias.map(solicitud)).toEqual(["ninguna", "ninguna"]);
+  await ctx.close();
+});
+
+/** Las hojas para el papel (300 ppp) tardan 4 s; las de la vista previa, lo de siempre. */
+function papelLento() {
+  const original = HTMLCanvasElement.prototype.toBlob;
+  HTMLCanvasElement.prototype.toBlob = function (...args) {
+    window.setTimeout(() => original.apply(this, args), this.width > 2_400 ? 4_000 : 0);
+  };
+}
+
+test("escritorio: se cierra «Imprimir censo» mientras se preparan las hojas; no abre el diálogo", async ({
+  browser,
+}) => {
+  const e = await escenario(["325"]);
+  const ctx = await contexto(browser, ESCRITORIO, [simularImpresora, papelLento]);
+  const page = await entrar(ctx, e.j.servicioId, e.j.residente);
+  await page.goto("/censo");
+  const modal = await abrirCenso(page, false);
+  await previaLista(modal);
+  await modal.locator("[data-imprimir-modal]").click();
+  await page.waitForTimeout(500);
+  await page.keyboard.press("Escape");
+  await expect(modal).toBeHidden();
+  await page.waitForTimeout(8_000);
+  expect((await impresiones(page)).llamadas).toBe(0);
+  // Abierto otra vez, sí imprime.
+  const otra = await abrirCenso(page, false);
+  await previaLista(otra);
+  await otra.locator("[data-imprimir-modal]").click();
+  await expect.poll(async () => (await impresiones(page)).llamadas, { timeout: 45_000 }).toBe(1);
+  await ctx.close();
+});

@@ -194,6 +194,9 @@ export function HojaSolicitud({
   const [emitida, setEmitida] = useState<Emitida | null>(null);
   const [aviso, setAviso] = useState<{ mensaje: string; tono: "info" | "atencion" } | null>(null);
   const control = useRef<AbortController | null>(null);
+  // Cada vez que se abre o se cierra: lo que se preparaba para la de antes no se imprime, no marca su
+  // pendiente ni se mete en la de otro paciente (pedido 115).
+  const vez = useRef(0);
   const clave = useRef<string>("");
   const claveMarca = useRef<string>("");
   const temporizador = useRef<number | null>(null);
@@ -252,6 +255,7 @@ export function HojaSolicitud({
   // Al abrir: lo marcado de entrada y la primera vista previa (sin folio: abrir y cerrar no gasta
   // folios; el folio sale al tocar «Imprimir»).
   useEffect(() => {
+    vez.current++;
     if (!abierta) return;
     clave.current = crypto.randomUUID();
     claveMarca.current = crypto.randomUUID();
@@ -303,6 +307,7 @@ export function HojaSolicitud({
   };
 
   const cerrar = () => {
+    vez.current++;
     control.current?.abort();
     if (temporizador.current) window.clearTimeout(temporizador.current);
     setCargando(false);
@@ -325,6 +330,7 @@ export function HojaSolicitud({
   /** La hoja salió: con `ciclo`, el pendiente pasa a «recabar» (0540); después, `alImpreso`. */
   const salio = async (e: Emitida) => {
     if (!abierta) return;
+    const esta = vez.current;
     let cambio = true;
     if (abierta.ciclo && abierta.pendienteId && !reimpresion && e.id) {
       setFase("marcando");
@@ -332,6 +338,7 @@ export function HojaSolicitud({
         siFallaLaAccion(() => ({ ok: false as const, error: SIN_CONEXION })),
       );
       if (!r.ok) {
+        if (vez.current !== esta) return;
         setError(r.error);
         setFase("reintentar");
         return;
@@ -355,11 +362,13 @@ export function HojaSolicitud({
     const archivo = new File([e.blob], e.nombre, { type: "application/pdf" });
     setAviso(null);
     setError(null);
+    const esta = vez.current;
     const r = await compartir(archivo, e.nombre);
     if (r === "compartido") {
       await salio(e);
       return;
     }
+    if (vez.current !== esta) return;
     setFase("compartir");
     setAviso(
       r === "cancelado"
@@ -392,17 +401,22 @@ export function HojaSolicitud({
     setFase("preparando");
     setAviso(null);
     setError(null);
+    const esta = vez.current;
     try {
-      if ((await imprimirHojas(await hojasParaPapel(e))) === "abierto") {
+      const hojas = await hojasParaPapel(e);
+      if (vez.current !== esta) return;
+      if ((await imprimirHojas(hojas)) === "abierto") {
         await salio(e);
         return;
       }
+      if (vez.current !== esta) return;
       setAviso({
         mensaje:
           "El navegador no abrió el diálogo de impresión, así que no se marcó como hecho. Toca «Imprimir otra vez», o abre o descarga la hoja:",
         tono: "atencion",
       });
     } catch {
+      if (vez.current !== esta) return;
       setAviso({
         mensaje:
           "No se pudo preparar la hoja para imprimir, así que no se marcó como hecho. Ábrela o descárgala:",
@@ -439,6 +453,7 @@ export function HojaSolicitud({
     setFase("preparando");
     setError(null);
     setAviso(null);
+    const esta = vez.current;
     try {
       const r = await pedirPDF(
         abierta.hojaId
@@ -452,12 +467,14 @@ export function HojaSolicitud({
               clave: clave.current,
             },
       );
+      if (vez.current !== esta) return;
       soltarEmitida();
       const e: Emitida = { ...r, url: URL.createObjectURL(r.blob) };
       emitidaActual.current = e;
       setEmitida(e);
       entregar(e, false);
     } catch (e) {
+      if (vez.current !== esta) return;
       setFase("captura");
       setError(
         e instanceof TypeError

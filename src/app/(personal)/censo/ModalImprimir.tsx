@@ -199,7 +199,11 @@ export function useModalImprimir({
     if (abierto) void generar(opciones);
   }, [alDia, abierto, generar, opciones]);
 
+  /** Cada cierre: lo que se estaba preparando para el papel ya no se imprime (pedido 115). */
+  const cierres = useRef(0);
   const cerrar = useCallback(() => {
+    cierres.current++;
+    setImprimiendo(false);
     control.current?.abort();
     setCargando(false);
     setAbierto(false);
@@ -307,10 +311,14 @@ export function useModalImprimir({
     }
     setImprimiendo(true);
     setEntrega(null);
+    const abierta = cierres.current;
     try {
       const hojas = hojasParaImprimir(blob);
       papelUrgente.current = hojas.catch(() => null);
-      const r = await imprimirHojas(await hojas);
+      const listas = await hojas;
+      if (cierres.current !== abierta) return;
+      const r = await imprimirHojas(listas);
+      if (cierres.current !== abierta) return;
       setEntrega(
         r === "abierto"
           ? {
@@ -324,12 +332,13 @@ export function useModalImprimir({
             },
       );
     } catch {
+      if (cierres.current !== abierta) return;
       setEntrega({
         mensaje: "No se pudo abrir el diálogo de impresión. Ábrelo o descárgalo para imprimirlo:",
         tono: "atencion",
       });
     } finally {
-      setImprimiendo(false);
+      if (cierres.current === abierta) setImprimiendo(false);
     }
   };
 

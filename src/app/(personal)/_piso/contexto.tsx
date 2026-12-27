@@ -1342,7 +1342,10 @@ export function ProveedorPiso({
           return null;
         }}
         alImpreso={({ folio, formato, paciente, pendienteId, ciclo, cambio }) => {
-          setSolicitud(null);
+          // Solo la que salió: si mientras se marcaba ya se abrió la de otro, esa se queda.
+          setSolicitud((s) =>
+            (s?.pendienteId ?? null) === pendienteId && s?.paciente === paciente ? null : s,
+          );
           // Imprimir cumplió el primer tiempo (0401): el pendiente pasa a «recabar».
           if (ciclo && pendienteId) {
             iniciar(() => router.refresh());

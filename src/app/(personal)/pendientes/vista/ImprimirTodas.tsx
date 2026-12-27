@@ -119,12 +119,16 @@ export function ImprimirTodas({
   }
 
   const vivo = useRef(abierta);
+  /** Cada cierre: lo que se estaba preparando ya no se imprime ni se marca (pedido 115). */
+  const cierres = useRef(0);
   useEffect(() => {
+    if (!abierta) cierres.current++;
     vivo.current = abierta;
   }, [abierta]);
   useEffect(
     () => () => {
       vivo.current = false;
+      cierres.current++;
       if (actual.current) URL.revokeObjectURL(actual.current.url);
       limpiarImpresion();
     },
@@ -218,8 +222,13 @@ export function ImprimirTodas({
       return;
     }
     setFase("preparando");
+    const antes = cierres.current;
     try {
       const hojas = await dibujarHojas(l.blob, { ppp: PPP_PAPEL, maxLado: MAX_LADO_PAPEL });
+      if (cierres.current !== antes) {
+        liberarHojas(hojas);
+        return setFase("listo");
+      }
       const r = await imprimirHojas(hojas);
       window.setTimeout(() => liberarHojas(hojas), 60_000);
       if (r === "abierto") return salio(l, true);
@@ -250,6 +259,7 @@ export function ImprimirTodas({
   /** Pide el PDF de una tanda y lo entrega. `dialogo`: la anterior salió con el diálogo de impresión. */
   const preparar = async (tandas: Hoja[][], cual: number, dialogo = false): Promise<void> => {
     const estas = tandas[cual];
+    const antes = cierres.current;
     setTanda({ cual, de: tandas.length });
     setFase("preparando");
     setError(null);
@@ -299,6 +309,7 @@ export function ImprimirTodas({
       if (actual.current) URL.revokeObjectURL(actual.current.url);
       actual.current = l;
       setListo(l);
+      if (cierres.current !== antes) return setFase("listo");
       if (dialogo && !esperaAlDialogo()) return setFase("siguiente");
       await entregar(l, false);
     } catch (e) {

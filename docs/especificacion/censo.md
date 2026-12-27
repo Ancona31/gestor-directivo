@@ -112,7 +112,7 @@ Igual para el residente, el jefe y el médico de base.
 
 - **El círculo hace lo que sigue, en un toque:** completa; si pide foto, abre la cámara y al guardarla queda hecho; si falta pedirlo, lleva a Imprimir; si falta su resultado, a Capturar. Lo que tiene su pantalla (programar, cerrar la cirugía) lleva ahí.
 - **Tocar la tarjeta la abre ahí mismo**, una a la vez, con sus fotos y tres botones: **Completar** (o Imprimir, o Capturar) · **Foto** · **Asignar**. Elegir a quién ya lo asigna. Debajo, discreto: la foto de la galería y la nota.
-- **Lo hecho se queda un momento en su lugar** (1.6 s desde el último que se completó): un segundo toque en el mismo punto no completa al paciente siguiente, y quien completa varios seguidos los encuentra donde los vio. Al asentarse la lista, lo que se movió no recibe toques por 0.45 s. Con teclado, el foco pasa al pendiente que sigue, también si otra persona cierra la tarjeta abierta. **Igual en el pase de visita:** un segundo toque no completa otro pendiente del mismo paciente; lo que cerró otra persona espera también, sin decir «Hecho».
+- **Lo hecho se queda un momento en su lugar** (1.6 s desde el último que se completó): un segundo toque en el mismo punto no completa al paciente siguiente, y quien completa varios seguidos los encuentra donde los vio. Al asentarse la lista, lo que se movió no recibe toques por 0.45 s. Con teclado, el foco pasa al pendiente que sigue; si lo cerró otra persona, solo a otro del mismo paciente. Dejar apretada una tecla no completa uno tras otro. **Igual en el pase de visita:** un segundo toque no completa otro pendiente del mismo paciente; lo que cerró otra persona espera también, sin decir «Hecho».
 - **Todo con «Deshacer», 10 minutos y solo lo propio:** completar, imprimir, capturar (anula esos números y su hoja), asignar (regresa a quien lo tenía) y la foto (se anula). Está en el aviso y, al completar varios, en cada hecho reciente de la lista («N hechos»). Deshacer lo que se cerró con foto no la borra: el círculo ya no pide otra.
 - **La regla de todo «Deshacer»: regresa exactamente lo que cambió ese toque**, y lo que cambió solo por él: el permiso de programar, lo que lo detenía, la foto, la solicitud, la vuelta de una serie. Cuenta lo que había en la base, no lo que se veía al abrir la pantalla. **No se ofrece si el guardado no cambió nada** (ya lo tenía esa persona, ya estaba hecho).
 - **Si algo de eso cambió después, no toca nada: dice qué cambió y quién**, y nunca «Se deshizo». Cuenta como cambio que otra persona:
@@ -206,6 +206,13 @@ Orden del pase: 1) programación quirúrgica del día; 2) pendientes del piso; 3
 - Mientras se ve a un egresado, los atajos no hacen nada; solo las flechas, que son escoger. Tocar la pantalla no basta. «Visto» dice «Siguiente» y no marca. Al escoger a otro, el egresado sale de la lista y lo escrito se va con él.
 - Una tecla sostenida no completa pendientes uno tras otro.
 - Al deslizar en el teléfono, los ingresos y egresos de otros entran cuando la tarjeta se detiene.
+
+Lo mismo fuera del pase:
+- **Censo del jefe:** «Agregar pendiente» se queda en el paciente con el que se abrió; si egresó, lo dice, no guarda y conserva lo escrito.
+- **Modo pendientes en computadora:** lo elegido va por paciente, no por lugar. Si otra persona lo cierra, Enter y N no hacen nada hasta escoger otro. Lo que acaba de cambiar solo no recibe toques por 0.45 s, también en el teléfono.
+- **Pendientes en iPad:** si la cama que se ve se queda sin pendientes por otra persona, el panel lo dice y no pasa a otra cama.
+- **«Qué vigilar» en la entrega:** lo escrito justo antes de «Siguiente» se guarda en su paciente.
+- **Imprimir (censo, solicitud y todas las solicitudes):** cerrar mientras se prepara cancela: lo que llegue tarde no se imprime, no marca el pendiente ni aparece en la hoja de otro. Si el servidor ya había apartado el folio, ese folio queda sin usar.
 
 Entrega de guardia guiada: recorre ingresos, listos para egreso, egresados, cirugías realizadas y suspendidas (verificar que estén registradas), pendientes prioritarios y actualizaciones diarias faltantes; ayuda a marcar egresables (posoperados de más de 24 h en buenas condiciones). Vista tarjeta en celular, un paciente a la vez.
 

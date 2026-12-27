@@ -225,16 +225,20 @@ function Modo({ censo, estado, prioritarios, nombre, version }: PropsModo) {
 
   // Si lo que se ve cambió solo (otra persona lo cerró, egresó), el toque que ya venía no cuenta.
   const aLaVista = interrumpe?.p.pendienteId ?? enCurso?.actual?.id ?? propuesta?.clave ?? null;
-  const cambio = useRef({ aLaVista, en: Number.NEGATIVE_INFINITY });
+  const lista = pantalla !== null;
+  const cambio = useRef({ aLaVista, lista, en: Number.NEGATIVE_INFINITY });
   const propio = useRef(false);
   useLayoutEffect(() => {
-    if (cambio.current.aLaVista === aLaVista) return;
+    const antes = cambio.current;
+    if (antes.aLaVista === aLaVista && antes.lista === lista) return;
     cambio.current = {
       aLaVista,
-      en: propio.current ? Number.NEGATIVE_INFINITY : performance.now(),
+      lista,
+      // Lo primero que se pinta no cambió: apenas llegó.
+      en: propio.current || !antes.lista ? Number.NEGATIVE_INFINITY : performance.now(),
     };
     propio.current = false;
-  }, [aLaVista]);
+  }, [aLaVista, lista]);
   function recienCambio(): boolean {
     if (performance.now() - cambio.current.en < RECIEN_MOVIDO_MS) return true;
     propio.current = true;
