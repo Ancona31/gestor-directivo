@@ -28,7 +28,7 @@ create table public.atencion_personas (
   nombre text not null check (nombre = trim(nombre) and length(nombre) between 5 and 120),
   nombre_clave text not null,
   nss char(10) not null check (nss ~ '^[0-9]{10}$'),
-  agregado text check (app.agregado_valido(agregado)),
+  agregado text check (agregado is null or app.agregado_valido(agregado)),
   curp char(18) not null check (app.curp_valida(curp::text)),
   telefono text check (telefono ~ '^[0-9]{10}$'),
   telefono_antes text check (telefono_antes ~ '^[0-9]{10}$'),
