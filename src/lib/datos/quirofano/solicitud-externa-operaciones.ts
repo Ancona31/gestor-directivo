@@ -6,6 +6,7 @@
  */
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import { codigoDeSqlstate } from "@/lib/datos/errores";
+import { choqueDeError, type Choque } from "@/lib/dominio/guardado";
 import { errorComplemento } from "@/lib/dominio/complemento";
 import {
   BYTES_POR_ARCHIVO,
@@ -199,28 +200,55 @@ export async function retirarSolicitud(
   return { ok: true };
 }
 
+export interface EnvioEstudios {
+  /** La fecha de cada estudio que se actualiza («AAAA-MM-DD»). */
+  fechas: Partial<Record<PuntoProtocolo, string>>;
+  /** La que tenían al abrir. */
+  visto: Partial<Record<PuntoProtocolo, string>>;
+  clave: string;
+}
+
+export type ResultadoEstudios =
+  | {
+      ok: true;
+      /** Lo que sigue faltando de lo que pidieron al suspenderla. */
+      faltan: PuntoProtocolo[];
+      /** Con esto quedó completa y se le avisó a la jefatura. */
+      avisada: boolean;
+    }
+  | { ok: false; error: string; sesionVencida?: boolean; choque?: Choque | null };
+
 /**
- * La fecha del estudio nuevo (1264): solo quien mandó la solicitud y mientras no se opere. La base
- * revisa que no sea futura, ni anterior a la que había, ni ya vencida, y conserva la anterior.
+ * Las fechas de los estudios nuevos, uno o varios de una vez (1490): quien mandó la solicitud o la
+ * jefatura, mientras no se opere ni esté internado. La base revisa cada fecha y conserva la anterior.
  */
-export async function renovarEstudio(
+export async function renovarEstudios(
   cliente: ClienteSupabase,
   cirugiaId: string,
-  punto: PuntoProtocolo,
-  fecha: string,
-): Promise<Hecho> {
-  if (!UUID.test(cirugiaId) || !PUNTOS.includes(punto)) return { ok: false, error: NO_SE_PUDO };
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha))
+  { fechas, visto, clave }: EnvioEstudios,
+): Promise<ResultadoEstudios> {
+  if (!UUID.test(cirugiaId) || !UUID.test(clave)) return { ok: false, error: NO_SE_PUDO };
+  const puntos = PUNTOS.filter((p) => fechas[p] !== undefined);
+  if (!puntos.length || puntos.some((p) => !/^\d{4}-\d{2}-\d{2}$/.test(fechas[p]!)))
     return { ok: false, error: "Pon la fecha del estudio nuevo." };
-  const { error } = await cliente.schema("app").rpc("fn_renovar_estudio_externa", {
+  const solo = (x: EnvioEstudios["fechas"]) => Object.fromEntries(puntos.map((p) => [p, x[p]!]));
+  const { data, error } = await cliente.schema("app").rpc("fn_renovar_estudios_externa", {
     p_cirugia: cirugiaId,
-    p_punto: punto,
-    p_fecha: fecha,
+    p_fechas: solo(fechas),
+    p_visto: solo(visto),
+    p_clave: clave,
   });
   if (error) {
+    const choque = choqueDeError(error);
     if (codigoDeSqlstate(error.code) === "sin_permiso")
-      return { ok: false, error: "Solo quien la mandó pone la fecha del estudio." };
-    return { ok: false, ...mensaje(error) };
+      return { ok: false, error: "Solo quien la mandó o la jefatura actualizan sus estudios." };
+    return { ok: false, ...mensaje(error), choque };
   }
-  return { ok: true };
+  const r = data as { faltan?: unknown; avisada?: unknown } | null;
+  const faltan = Array.isArray(r?.faltan) ? r.faltan : [];
+  return {
+    ok: true,
+    faltan: PUNTOS.filter((p) => faltan.includes(p)),
+    avisada: r?.avisada === true,
+  };
 }

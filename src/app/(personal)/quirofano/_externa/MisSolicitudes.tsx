@@ -1,9 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { Aviso, Boton, EstadoVacio, Hoja, Icono, clases } from "@/componentes/ui";
-import { ElegirFotoOPdf } from "@/componentes/fotos/ElegirFotoOPdf";
-import { RecorteDocumento } from "@/componentes/fotos/RecorteDocumento";
+import { useState, type ReactNode } from "react";
+import { Boton, EstadoVacio, Hoja, Icono, clases } from "@/componentes/ui";
 import { CodigoYTexto } from "@/componentes/quirofano/CodigoYTexto";
 import { PalabrasEnteras } from "@/componentes/quirofano/PalabrasEnteras";
 import { PildoraIncapacidad } from "@/componentes/quirofano/Piezas";
@@ -11,61 +9,25 @@ import { RetirarSolicitud } from "@/componentes/quirofano/RetirarSolicitud";
 import "@/componentes/quirofano/formulario/formulario.css";
 import "@/componentes/quirofano/quirofano.css";
 import {
-  TOPE_MIS_SOLICITUDES,
-  type ArchivoDeSolicitud,
-  type MiSolicitud,
-} from "@/lib/datos/quirofano/solicitud-externa";
-import type { SolicitudServicio } from "@/lib/dominio/quirofano/concentrado";
+  ETIQUETA_ESTADO,
+  esActiva,
+  textoInternado,
+  type SolicitudServicio,
+  type TramoConcentrado,
+} from "@/lib/dominio/quirofano/concentrado";
 import { fechaCorta, fechaDiaMes, fechaLarga, mayuscula } from "@/lib/dominio/quirofano/dia";
 import {
   agruparSolicitudes,
-  estudiosPorRenovar,
-  queNecesita,
-  renglonesDeSolicitudes,
   TITULO_GRUPO,
   type GrupoSolicitudes,
 } from "@/lib/dominio/quirofano/mis-solicitudes";
 import { nssCompleto } from "@/lib/dominio/nss";
-import {
-  ARCHIVOS_POR_PUNTO,
-  ETIQUETA_ESTADO_SOLICITUD,
-  ETIQUETA_RETIRADA,
-  MENSAJE_ARCHIVOS,
-  NOMBRE_RUTA,
-  estadoVisible,
-  sePuedeRetirar,
-  textoEnCola,
-  textoRetiro,
-  type EstadoVisibleSolicitud,
-} from "@/lib/dominio/quirofano/solicitud-externa";
-import { TITULO_RECORTE, modoDeRecorteQuirofano } from "@/lib/dominio/quirofano/recorte-fotos";
+import { NOMBRE_RUTA, textoEnCola } from "@/lib/dominio/quirofano/solicitud-externa";
 import { ETIQUETA_TURNO } from "@/lib/dominio/quirofano/tipos";
-import {
-  NOMBRE_PUNTO,
-  PUNTOS_PROTOCOLO,
-  type PuntoProtocolo,
-  type VigenciasMeses,
-} from "@/lib/dominio/quirofano/vigencias";
-import {
-  abrirArchivoExterna,
-  archivosDeSolicitudAccion,
-  retirarSolicitudExterna,
-} from "@/lib/servidor/quirofano/solicitud-externa";
-import { Concentrado, Detalle, type VistaMias } from "../_solicitudes/Concentrado";
-import { archivoRecortado, esArchivoAdmitido, subirArchivoDePunto } from "./archivos";
-import { RenovarEstudio } from "./RenovarEstudio";
-
-const etiquetaEstado = (e: EstadoVisibleSolicitud) =>
-  e === "retirada" ? ETIQUETA_RETIRADA : ETIQUETA_ESTADO_SOLICITUD[e];
-
-/** «AAAA-MM-DD» del instante en la zona de la unidad. */
-function diaEnZona(instante: string, zona: string): string {
-  try {
-    return new Intl.DateTimeFormat("en-CA", { timeZone: zona }).format(new Date(instante));
-  } catch {
-    return instante.slice(0, 10);
-  }
-}
+import type { VigenciasMeses } from "@/lib/dominio/quirofano/vigencias";
+import { retirarSolicitudExterna } from "@/lib/servidor/quirofano/solicitud-externa";
+import { Archivos, Concentrado, type VistaMias } from "../_solicitudes/Concentrado";
+import { BarraGuardar, PanelEstudios, useEstudios } from "./Estudios";
 
 function horaEnZona(instante: string, zona: string): string {
   try {
@@ -80,36 +42,47 @@ function horaEnZona(instante: string, zona: string): string {
   }
 }
 
+/** «Retirada el 3 de diciembre por la jefatura · Se resolvió sin cirugía»; null si no se retiró. */
+function textoRetiro(s: SolicitudServicio): string | null {
+  const porJefatura = s.cerradaPor === "jefatura";
+  if (s.estado !== "retirada" && !porJefatura) return null;
+  return [
+    `Retirada${s.cerradaEl ? ` el ${fechaDiaMes(s.cerradaEl)}` : ""}${porJefatura ? " por la jefatura" : ""}`,
+    s.motivo,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
 /** «En cola desde…», «Programada para el jueves 17 de diciembre, turno matutino, 08:30». */
-function textoEstado(s: MiSolicitud, espera: number, zona: string): string {
-  if (s.retiro) return textoRetiro(s.retiro, diaEnZona(s.retiro.en, zona));
-  if (s.estado === "en_cola") return textoEnCola(s.enviadaEl, s.esperaDiasHabiles ?? 0, espera);
+function textoEstado(s: SolicitudServicio, espera: number, zona: string): string {
+  const retiro = textoRetiro(s);
+  if (retiro) return retiro;
+  if (s.estado === "en_cola") return textoEnCola(s.enviadaEl, s.espera, espera);
   if (s.estado === "programada") {
-    if (!s.programada) return "Programada. La fecha la verás aquí en cuanto quede en el tablero.";
+    if (!s.fechaCirugia) return "Programada. La fecha la verás aquí en cuanto quede en el tablero.";
     const turno =
-      s.programada.turno && s.programada.turno in ETIQUETA_TURNO
-        ? `, turno ${ETIQUETA_TURNO[s.programada.turno as keyof typeof ETIQUETA_TURNO].toLowerCase()}`
+      s.turno && s.turno in ETIQUETA_TURNO
+        ? `, turno ${ETIQUETA_TURNO[s.turno as keyof typeof ETIQUETA_TURNO].toLowerCase()}`
         : "";
-    const hora = s.programada.inicio ? `, ${horaEnZona(s.programada.inicio, zona)}` : "";
-    return `Programada para el ${fechaLarga(s.programada.fecha)}${turno}${hora}`;
+    const hora = s.inicio ? `, ${horaEnZona(s.inicio, zona)}` : "";
+    return `Programada para el ${fechaLarga(s.fechaCirugia)}${turno}${hora}`;
   }
   if (s.estado === "suspendida")
-    return s.suspension
-      ? `Suspendida: ${s.suspension.causa}${s.suspension.queFalta ? `. Falta: ${s.suspension.queFalta}` : ""}. La jefatura la reprograma sin volver a capturar.`
-      : "Suspendida. La jefatura la reprograma sin volver a capturar.";
-  if (s.estado === "realizada") return "Ya se operó.";
-  return s.suspension ? `Cancelada: ${s.suspension.causa}.` : "Cancelada.";
+    return `Suspendida${s.suspendidaEl ? ` el ${fechaDiaMes(s.suspendidaEl)}` : ""}${s.motivo ? `: ${s.motivo}` : ""}. La jefatura la reprograma sin volver a capturar.`;
+  if (s.estado === "operada") return "Ya se operó.";
+  return s.motivo ? `Cancelada: ${s.motivo}.` : "Cancelada.";
 }
 
 /**
  * «Mis solicitudes»: los pacientes que mandó quien mira. En la computadora, la misma tabla, los
  * mismos filtros y el mismo panel que «Solicitudes» de la jefatura (Ángel, 26-dic; es el componente
  * `Concentrado`); en el teléfono (menos de 640), en grupos. Al tocar uno se ven sus archivos del
- * protocolo y se pueden subir los que faltaron; si un estudio venció, se pone la fecha del nuevo
- * (1264); mientras no tenga fecha, se retira con su motivo (QX).
+ * protocolo, se actualizan los estudios que faltan o vencieron (1490) y, mientras no tenga fecha,
+ * se retira con su motivo (QX).
  */
 export function MisSolicitudes({
-  solicitudes,
+  inicial,
   hoy,
   espera,
   prolongada,
@@ -117,7 +90,8 @@ export function MisSolicitudes({
   zona,
   nueva,
 }: {
-  solicitudes: MiSolicitud[];
+  /** Las abiertas y las cerradas de los últimos 3 meses. */
+  inicial: TramoConcentrado;
   hoy: string;
   espera: number;
   prolongada: number;
@@ -126,22 +100,6 @@ export function MisSolicitudes({
   /** El botón «Nueva solicitud». */
   nueva: ReactNode;
 }) {
-  const inicial = useMemo(
-    () => ({
-      desde: "",
-      meses: 0,
-      anteriores: 0,
-      solicitudes: renglonesDeSolicitudes(solicitudes, { hoy, zona, espera, vigencias }),
-    }),
-    [solicitudes, hoy, zona, espera, vigencias],
-  );
-  const porCirugia = useMemo(
-    () => new Map(solicitudes.map((s) => [s.cirugiaId, s])),
-    [solicitudes],
-  );
-  const propias = (lista: SolicitudServicio[]) =>
-    lista.flatMap((s) => porCirugia.get(s.cirugiaId) ?? []);
-
   const mias: VistaMias = {
     nueva,
     vacia: (
@@ -151,18 +109,10 @@ export function MisSolicitudes({
         descripcion="Usa «Solicitar cirugía» para mandar a un paciente de la consulta a la cola."
       />
     ),
-    necesita: (renglon) => {
-      const s = porCirugia.get(renglon.cirugiaId);
-      return s ? queNecesita(s, hoy, vigencias) : [];
-    },
-    nota:
-      solicitudes.length >= TOPE_MIS_SOLICITUDES
-        ? `Se ven las ${TOPE_MIS_SOLICITUDES} más recientes.`
-        : null,
     tarjetas: (lista, ordenElegido, alAbrir) => (
       <div className="flex flex-col gap-4 pb-6">
         <GruposTelefono
-          grupos={agruparSolicitudes(propias(lista), hoy, vigencias, ordenElegido)}
+          grupos={agruparSolicitudes(lista, hoy, ordenElegido)}
           hoy={hoy}
           espera={espera}
           prolongada={prolongada}
@@ -174,46 +124,20 @@ export function MisSolicitudes({
         </p>
       </div>
     ),
-    panel: (renglon, alCerrar, alRetirar) => {
-      const s = porCirugia.get(renglon.cirugiaId);
-      return s ? (
-        <DetalleEnPanel
+    retirar: (s, alRetirar) => <RetirarPropia s={s} alRetirar={alRetirar} />,
+    hoja: (s, alCerrar, alRetirar) =>
+      s ? (
+        <HojaDetalle
           key={s.solicitudId}
           s={s}
-          renglon={renglon}
           hoy={hoy}
           vigencias={vigencias}
+          espera={espera}
           zona={zona}
           alCerrar={alCerrar}
           alRetirar={alRetirar}
         />
-      ) : null;
-    },
-    hoja: (renglon, alCerrar, alRetirar) => {
-      const s = renglon ? (porCirugia.get(renglon.cirugiaId) ?? null) : null;
-      return (
-        <Hoja
-          abierto={s !== null}
-          alCerrar={alCerrar}
-          titulo={s?.paciente ?? ""}
-          tituloLargo
-          descripcion={s ? `NSS ${nssCompleto(s.nss)} · ${s.agregado}` : undefined}
-          tamano="mediano"
-        >
-          {s ? (
-            <DetalleSolicitud
-              key={s.solicitudId}
-              s={s}
-              hoy={hoy}
-              vigencias={vigencias}
-              espera={espera}
-              zona={zona}
-              alRetirar={alRetirar}
-            />
-          ) : null}
-        </Hoja>
-      );
-    },
+      ) : null,
   };
 
   return (
@@ -231,19 +155,17 @@ export function MisSolicitudes({
 }
 
 /** «Mié 23 dic · 08:00», «12 de 20 días hábiles», «Suspendida · faltó material». */
-function estadoCorto(s: MiSolicitud, espera: number, zona: string): string {
-  if (s.retiro) return textoRetiro(s.retiro, diaEnZona(s.retiro.en, zona));
-  if (s.estado === "en_cola") return `${s.esperaDiasHabiles ?? 0} de ${espera} días hábiles`;
+function estadoCorto(s: SolicitudServicio, espera: number, zona: string): string {
+  const retiro = textoRetiro(s);
+  if (retiro) return retiro;
+  if (s.estado === "en_cola") return `${s.espera} de ${espera} días hábiles`;
   if (s.estado === "programada") {
-    if (!s.programada) return "Programada";
-    return [
-      mayuscula(fechaCorta(s.programada.fecha)),
-      s.programada.inicio ? horaEnZona(s.programada.inicio, zona) : null,
-    ]
+    if (!s.fechaCirugia) return "Programada";
+    return [mayuscula(fechaCorta(s.fechaCirugia)), s.inicio ? horaEnZona(s.inicio, zona) : null]
       .filter(Boolean)
       .join(" · ");
   }
-  return [etiquetaEstado(s.estado), s.suspension?.causa].filter(Boolean).join(" · ");
+  return [ETIQUETA_ESTADO[s.estado], s.motivo].filter(Boolean).join(" · ");
 }
 
 /**
@@ -258,12 +180,12 @@ function GruposTelefono({
   zona,
   alAbrir,
 }: {
-  grupos: GrupoSolicitudes<MiSolicitud>[];
+  grupos: GrupoSolicitudes[];
   hoy: string;
   espera: number;
   prolongada: number;
   zona: string;
-  alAbrir: (s: MiSolicitud) => void;
+  alAbrir: (s: SolicitudServicio) => void;
 }) {
   return (
     <div className="flex flex-col gap-5">
@@ -283,7 +205,7 @@ function GruposTelefono({
                   onClick={() => alAbrir(s)}
                   className="flex min-h-11 w-full items-center gap-3 px-4 py-3 text-left active:bg-resaltado"
                   data-solicitud={s.cirugiaId}
-                  data-estado={estadoVisible(s)}
+                  data-estado={s.estado}
                 >
                   <span className="flex min-w-0 flex-1 flex-col items-start gap-1">
                     <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -313,12 +235,17 @@ function GruposTelefono({
                         {t}
                       </span>
                     ))}
+                    {s.estudios?.piso ? (
+                      <span className="rounded-lg bg-relleno px-2.5 py-1 text-pie font-semibold text-texto-secundario">
+                        {textoInternado(s.estudios.piso)}
+                      </span>
+                    ) : null}
                     <span
                       className={clases(
                         "rounded-lg px-2.5 py-1 text-pie font-semibold",
-                        s.estado === "programada" && !s.retiro
+                        s.estado === "programada"
                           ? "bg-verde-suave text-verde-texto"
-                          : s.estado === "suspendida" && !s.retiro
+                          : s.estado === "suspendida"
                             ? "bg-naranja-suave text-naranja-texto"
                             : "bg-relleno text-texto-secundario",
                       )}
@@ -342,184 +269,10 @@ function GruposTelefono({
   );
 }
 
-/**
- * Los estudios y archivos de una solicitud propia: lo mismo en la hoja del teléfono y en el panel.
- * `antes` (lo que necesita y la fecha del estudio nuevo) es null si no hay nada que decir.
- */
-function useEstudiosPropios(
-  s: MiSolicitud,
-  hoy: string,
-  vigencias: VigenciasMeses,
-): { antes: ReactNode; archivos: ReactNode } {
-  const [archivos, setArchivos] = useState<ArchivoDeSolicitud[] | null>(null);
-  const [guardado, setGuardado] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [subiendo, setSubiendo] = useState<PuntoProtocolo | null>(null);
-  const [recarga, setRecarga] = useState(0);
-  // Foto recién elegida, en el paso de recorte (el mismo de Piso); el PDF se sube tal cual.
-  const [recortar, setRecortar] = useState<{ punto: PuntoProtocolo; original: File } | null>(null);
-
-  useEffect(() => {
-    let vigente = true;
-    archivosDeSolicitudAccion(s.solicitudId).then((r) => {
-      if (!vigente) return;
-      if (r.ok) setArchivos(r.valor);
-      else setError(r.error);
-    });
-    return () => {
-      vigente = false;
-    };
-  }, [s.solicitudId, recarga]);
-
-  async function ver(id: string) {
-    const r = await abrirArchivoExterna(id);
-    if (r.ok) window.open(r.valor.url, "_blank", "noopener,noreferrer");
-    else setError(r.error);
-  }
-
-  async function subir(punto: PuntoProtocolo, f: File) {
-    if (!esArchivoAdmitido(f)) {
-      setError("Sube un PDF o una imagen.");
-      return;
-    }
-    setError(null);
-    setSubiendo(punto);
-    const e = await subirArchivoDePunto(s.solicitudId, punto, f);
-    setSubiendo(null);
-    if (e) setError(e);
-    setRecarga((n) => n + 1);
-  }
-
-  // Como en Piso: la foto pasa por el recorte; el PDF, directo.
-  function elegir(punto: PuntoProtocolo, f: File) {
-    if (f.type.startsWith("image/")) setRecortar({ punto, original: f });
-    else void subir(punto, f);
-  }
-
-  const deEstePunto = (k: PuntoProtocolo) =>
-    (archivos ?? []).filter((a) => a.punto === k && !a.anulado);
-
-  // Lo que el médico tiene que resolver: arriba de todo.
-  const necesita = queNecesita(s, hoy, vigencias);
-  const porRenovar = s.protocolo ? estudiosPorRenovar(s, hoy, vigencias) : [];
-  return {
-    antes:
-      necesita.length || guardado || porRenovar.length ? (
-        <div className="flex flex-col gap-5">
-          {necesita.length ? (
-            <Aviso tono="error" titulo="Necesita algo de ti">
-              {necesita.map((t) => (
-                <span key={t} className="block">
-                  {t}
-                </span>
-              ))}
-            </Aviso>
-          ) : null}
-          {guardado ? (
-            <Aviso tono="exito" anunciar="cortes">
-              {guardado}
-            </Aviso>
-          ) : null}
-          {porRenovar.map(({ punto }) => (
-            <RenovarEstudio
-              key={punto}
-              cirugiaId={s.cirugiaId}
-              punto={punto}
-              anterior={s.protocolo![punto]}
-              hoy={hoy}
-              vigencias={vigencias}
-              cabenArchivos={
-                archivos !== null &&
-                subiendo === null &&
-                deEstePunto(punto).length < ARCHIVOS_POR_PUNTO
-              }
-              alAdjuntar={(f) => elegir(punto, f)}
-              alGuardar={setGuardado}
-            />
-          ))}
-        </div>
-      ) : null,
-    archivos: (
-      <div className="flex flex-col gap-2">
-        {archivos === null && !error ? (
-          <p className="text-pie text-texto-secundario">Cargando…</p>
-        ) : null}
-        {archivos !== null
-          ? PUNTOS_PROTOCOLO.map((k) => {
-              const delPunto = deEstePunto(k);
-              return (
-                <div
-                  key={k}
-                  className="flex flex-wrap items-center gap-2 rounded-xl bg-relleno/60 px-3 py-2"
-                  data-archivos-punto={k}
-                >
-                  {/* Con ancho mínimo: si el nombre y los botones no caben juntos, los botones bajan
-                      al siguiente renglón en vez de encimarse sobre el nombre. */}
-                  <span className="min-w-40 flex-1 text-subencabezado text-texto">
-                    {NOMBRE_PUNTO[k]}
-                  </span>
-                  {delPunto.map((a, i) => (
-                    <button
-                      key={a.archivoId}
-                      type="button"
-                      onClick={() => ver(a.archivoId)}
-                      className="relative inline-flex min-h-[32px] items-center gap-1 rounded-full bg-superficie px-2.5 max-md:min-h-11 max-md:px-3.5 text-pie font-semibold text-acento"
-                    >
-                      <Icono nombre="documento" tamano={14} />
-                      Ver {delPunto.length > 1 ? i + 1 : ""}
-                    </button>
-                  ))}
-                  {delPunto.length < ARCHIVOS_POR_PUNTO &&
-                  (s.estado === "en_cola" ||
-                    s.estado === "programada" ||
-                    s.estado === "suspendida") ? (
-                    subiendo === k ? (
-                      <span
-                        className="inline-flex min-h-[32px] items-center px-2.5 text-pie text-texto-secundario"
-                        aria-live="polite"
-                      >
-                        Subiendo…
-                      </span>
-                    ) : (
-                      <ElegirFotoOPdf
-                        etiqueta={`Subir ${NOMBRE_PUNTO[k].toLowerCase()}`}
-                        deshabilitado={subiendo !== null}
-                        data-subir-despues={k}
-                        alElegir={([f]) => elegir(k, f)}
-                      />
-                    )
-                  ) : null}
-                </div>
-              );
-            })
-          : null}
-        <p className="text-pie text-texto-secundario">{MENSAJE_ARCHIVOS}</p>
-        <RecorteDocumento
-          foto={recortar?.original ?? null}
-          titulo={recortar ? TITULO_RECORTE[recortar.punto] : undefined}
-          modoInicial={recortar ? modoDeRecorteQuirofano(recortar.punto) : undefined}
-          ladoSalida={2000}
-          alUsar={(recortada) => {
-            setRecortar(null);
-            if (recortar)
-              void subir(recortar.punto, archivoRecortado(recortada, recortar.original.name));
-          }}
-          alCancelar={() => setRecortar(null)}
-        />
-        {error ? (
-          <Aviso tono="error" anunciar="urgente">
-            {error}
-          </Aviso>
-        ) : null}
-      </div>
-    ),
-  };
-}
-
-/** «Retirar solicitud», con su motivo; nada si ya tiene fecha o ya se cerró. */
-function RetirarPropia({ s, alRetirar }: { s: MiSolicitud; alRetirar: () => void }) {
+/** «Retirar solicitud», con su motivo; solo mientras está en la cola. */
+function RetirarPropia({ s, alRetirar }: { s: SolicitudServicio; alRetirar: () => void }) {
   const [retirando, setRetirando] = useState(false);
-  if (!sePuedeRetirar(s)) return null;
+  if (s.estado !== "en_cola") return null;
   return retirando ? (
     <RetirarSolicitud
       paciente={s.paciente}
@@ -545,87 +298,60 @@ function RetirarPropia({ s, alRetirar }: { s: MiSolicitud; alRetirar: () => void
   );
 }
 
-/** En la computadora: el panel de «Solicitudes» con lo propio del médico. */
-function DetalleEnPanel({
-  s,
-  renglon,
-  hoy,
-  vigencias,
-  zona,
-  alCerrar,
-  alRetirar,
-}: {
-  s: MiSolicitud;
-  renglon: SolicitudServicio;
-  hoy: string;
-  vigencias: VigenciasMeses;
-  zona: string;
-  alCerrar: () => void;
-  alRetirar: () => void;
-}) {
-  const { antes, archivos } = useEstudiosPropios(s, hoy, vigencias);
-  return (
-    <Detalle
-      s={renglon}
-      hoy={hoy}
-      zona={zona}
-      vigencias={vigencias}
-      alCerrar={alCerrar}
-      propio={{
-        antes,
-        archivos,
-        final: sePuedeRetirar(s) ? <RetirarPropia s={s} alRetirar={alRetirar} /> : null,
-      }}
-    />
-  );
-}
-
-/** En el teléfono: el contenido de la hoja. */
-function DetalleSolicitud({
+/** En el teléfono: el detalle en una hoja, con «Guardar» fijo abajo. */
+function HojaDetalle({
   s,
   hoy,
   vigencias,
   espera,
   zona,
+  alCerrar,
   alRetirar,
 }: {
-  s: MiSolicitud;
+  s: SolicitudServicio;
   hoy: string;
   vigencias: VigenciasMeses;
   espera: number;
   zona: string;
+  alCerrar: () => void;
   alRetirar: () => void;
 }) {
-  const { antes, archivos } = useEstudiosPropios(s, hoy, vigencias);
+  const estudios = useEstudios(s, { hoy, zona, vigencias });
   return (
-    <div className="flex flex-col gap-5 pb-4" data-detalle-solicitud="">
-      {antes}
-      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-subencabezado">
-        <dt className="text-texto-secundario">Estado</dt>
-        <dd className="text-texto">{textoEstado(s, espera, zona)}</dd>
-        <dt className="text-texto-secundario">Diagnóstico</dt>
-        <dd className="text-texto" data-diagnostico="">
-          <CodigoYTexto codigo={s.diagnosticoCie10} texto={s.diagnostico} />
-        </dd>
-        <dt className="text-texto-secundario">Operación</dt>
-        <dd className="text-texto" data-procedimiento="">
-          <CodigoYTexto codigo={s.procedimientoCie9} texto={s.procedimiento} />
-        </dd>
-        <dt className="text-texto-secundario">Prioridad</dt>
-        <dd className="text-texto">{s.prioritaria ? "Prioritario" : "Puede esperar"}</dd>
-        <dt className="text-texto-secundario">Ruta</dt>
-        <dd className="text-texto">{NOMBRE_RUTA[s.ruta]}</dd>
-        <dt className="text-texto-secundario">La mandaste</dt>
-        <dd className="text-texto">el {fechaDiaMes(s.enviadaEl)}</dd>
-      </dl>
-
-      <section className="flex flex-col gap-2" aria-label="Archivos del protocolo">
-        <h3 className="text-pie font-semibold tracking-[0.02em] text-texto-secundario uppercase">
-          Archivos del protocolo
-        </h3>
-        {archivos}
-      </section>
-      <RetirarPropia s={s} alRetirar={alRetirar} />
-    </div>
+    <Hoja
+      abierto
+      alCerrar={alCerrar}
+      titulo={s.paciente}
+      tituloLargo
+      descripcion={`NSS ${nssCompleto(s.nss)} · ${s.agregado}`}
+      tamano="mediano"
+      acciones={estudios.hayAlgo ? <BarraGuardar e={estudios} /> : undefined}
+    >
+      <div className="flex flex-col gap-5 pb-4">
+        {esActiva(s) ? <PanelEstudios e={estudios} /> : null}
+        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-subencabezado">
+          <dt className="text-texto-secundario">Estado</dt>
+          <dd className="text-texto">{textoEstado(s, espera, zona)}</dd>
+          <dt className="text-texto-secundario">Diagnóstico</dt>
+          <dd className="text-texto" data-diagnostico="">
+            <CodigoYTexto codigo={s.diagnosticoCie10} texto={s.diagnostico} />
+          </dd>
+          <dt className="text-texto-secundario">Operación</dt>
+          <dd className="text-texto" data-procedimiento="">
+            <CodigoYTexto codigo={s.procedimientoCie9} texto={s.procedimiento} />
+          </dd>
+          <dt className="text-texto-secundario">Prioridad</dt>
+          <dd className="text-texto">{s.prioritaria ? "Prioritario" : "Puede esperar"}</dd>
+          <dt className="text-texto-secundario">Ruta</dt>
+          <dd className="text-texto">{NOMBRE_RUTA[s.ruta]}</dd>
+          <dt className="text-texto-secundario">La mandaste</dt>
+          <dd className="text-texto">el {fechaDiaMes(s.enviadaEl)}</dd>
+        </dl>
+        {esActiva(s) && !s.estudios?.piso ? null : (
+          <Archivos solicitudId={s.solicitudId} hay={s.archivos} />
+        )}
+        <RetirarPropia s={s} alRetirar={alRetirar} />
+      </div>
+    </Hoja>
   );
 }
