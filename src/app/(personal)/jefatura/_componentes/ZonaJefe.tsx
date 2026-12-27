@@ -33,7 +33,7 @@ import { duracionCorta, rutaDecision, type ValoracionDelJefe } from "@/lib/domin
  */
 
 export type ClaveCelda =
-  "solicitudes" | "prioritarios" | "decisiones" | "accesos" | "altas" | "entrega";
+  "solicitudes" | "prioritarios" | "decisiones" | "accesos" | "completas" | "altas" | "entrega";
 
 export interface EntregaDeLaZona {
   /**
@@ -199,6 +199,18 @@ export function ZonaJefe({
         ),
       });
     }
+    if (accesos.completas.length)
+      celdas.push({
+        clave: "completas",
+        icono: "bisturi",
+        color: "azul",
+        titulo:
+          accesos.completas.length === 1
+            ? "1 suspendida con sus estudios"
+            : `${accesos.completas.length} suspendidas con sus estudios`,
+        detalle: "por reprogramar",
+        panel: <AvisosAcceso avisos={accesos.completas} pines={[]} cuando={cuando} />,
+      });
     if (accesos.otros.length) {
       // «Alta del paciente de la cama 311» (0083): la cama, para el resumen de la celda.
       const camas = accesos.otros.map((a) => a.titulo.match(/cama (\S+)$/)?.[1]).filter(Boolean);

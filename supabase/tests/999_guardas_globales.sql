@@ -1235,7 +1235,7 @@ begin
     ('app.fn_baja_colegiada(uuid)', '{authenticated}'),
     ('app.fn_estrenar_colegiada()', '{authenticated}'),
     ('app.fn_nombrar_moderador(uuid, uuid)', '{authenticated}'),
-    ('app.fn_quitar_moderador(uuid)', '{authenticated}'),
+    ('app.fn_quitar_moderador(uuid, uuid, bytea, integer, uuid, integer)', '{authenticated}'),
     ('app.fn_alta_moderador(text, uuid)', '{authenticated}'),
     ('app.personas_de_la_colegiada()', '{authenticated}'),
     ('app.moderadores_de_la_colegiada()', '{authenticated}'),
@@ -1666,13 +1666,21 @@ begin
     ('app.semaforo_espera(integer, integer)', '{}'),
     ('app.solicitud_externa_fija()', '{}'),  -- disparador
     ('app.externa_solicitante(uuid)', '{}'),
+    ('app.solicitud_externa_estudio_fijo()', '{}'),  -- disparador (1416)
+    ('app.suspension_quitar_aviso()', '{}'),  -- disparador (1416)
+    ('app.estancia_de_externa(uuid)', '{}'),
+    ('app.estudio_externa_desde(uuid, text)', '{}'),
+    ('app.faltan_de_externa(uuid)', '{}'),
+    ('app.pendientes_de_externa(uuid)', '{}'),
+    ('app.estudios_de_externa(uuid)', '{}'),
+    ('app.ve_solicitudes(boolean)', '{}'),
     ('app.vigencias_externa()', '{authenticated}'),
     ('app.fn_configurar_vigencias_externa(integer, integer, integer, integer, integer)', '{authenticated}'),
     ('app.fn_solicitar_externa(jsonb, jsonb, jsonb, jsonb, jsonb, uuid)', '{authenticated}'),
     -- Retirar la solicitud (QX, 0891): quien la mandó (sin fecha) o la jefatura.
     ('app.fn_retirar_externa(uuid, text, integer)', '{authenticated}'),
     -- La fecha del estudio nuevo (1264): solo quien la mandó, mientras no se opere.
-    ('app.fn_renovar_estudio_externa(uuid, text, date)', '{authenticated}'),
+    ('app.fn_renovar_estudios_externa(uuid, jsonb, jsonb, uuid)', '{authenticated}'),
     ('app.fn_reservar_archivo_externa(uuid, text, text, bigint)', '{authenticated}'),
     ('app.archivos_de_solicitud_externa(uuid)', '{authenticated}'),
     ('app.cola_externa()', '{authenticated}'),
@@ -1680,10 +1688,10 @@ begin
     -- Concentrado de solicitudes de la jefatura (E4D, 0995).
     ('app.solicitudes_del_servicio(date, date)', '{authenticated}'),
     -- Las cerradas, por tramos de 3 meses (1298): internas sin grant; carga, «Ver más» y buscador.
-    ('app.solicitudes_servicio_detalle(date, date, uuid[])', '{}'),
-    ('app.solicitudes_servicio_cierres()', '{}'),
-    ('app.concentrado_solicitudes(integer)', '{authenticated}'),
-    ('app.concentrado_buscar(text, integer)', '{authenticated}'),
+    ('app.solicitudes_servicio_detalle(date, date, uuid[], boolean)', '{}'),
+    ('app.solicitudes_servicio_cierres(boolean)', '{}'),
+    ('app.concentrado_solicitudes(integer, boolean)', '{authenticated}'),
+    ('app.concentrado_buscar(text, integer, boolean)', '{authenticated}'),
     -- 0930–0931 · Quirófano, publicar el día y sus impresos (Q3A): internas sin grant; publicar,
     -- emitir y leer con la sesión.
     ('app.candado_publicar(uuid, date)', '{}'),
@@ -1735,7 +1743,7 @@ begin
     ('app.quirofano_cumplir_pendiente_cierre(public.cirugias, uuid, text)', '{}'),
     ('app.cierre_de_cirugia(uuid)', '{authenticated}'),
     ('app.fn_cerrar_cirugia(uuid, jsonb, text, uuid)', '{authenticated}'),
-    ('app.fn_suspender(uuid, text, text, text, text, text, uuid)', '{authenticated}'),
+    ('app.fn_suspender(uuid, text, text, text, text, text, uuid, text[])', '{authenticated}'),
     ('app.fn_reprogramar(uuid, uuid, timestamptz, integer, boolean, uuid)', '{authenticated}'),
     ('app.cola_suspendidas()', '{authenticated}'),
     ('app.sin_cierre_registrado()', '{authenticated}'),
@@ -1875,7 +1883,7 @@ begin
     ('app.directorio_colegiada()', '{authenticated}'),
     ('app.fn_agregar_personas_colegiada(jsonb)', '{authenticated}'),
     ('app.fn_guardar_persona_colegiada(uuid, jsonb, integer)', '{authenticated}'),
-    ('app.fn_quitar_persona_colegiada(uuid)', '{authenticated}'),
+    ('app.fn_quitar_persona_colegiada(uuid, uuid, bytea, integer, uuid, integer)', '{authenticated}'),
     ('app.colegiada_destinatarios_enlace(uuid)', '{}'),
     ('app.colegiada_acta_fija()', '{}'),  -- disparador
     ('app.colegiada_cirugia_json(public.programaciones_quirofano)', '{}'),
@@ -1897,12 +1905,14 @@ begin
     ('app.fn_quitar_foto_acta(uuid)', '{authenticated}'),
     ('app.foto_acta(uuid)', '{authenticated}'),
     ('app.colegiada_enlace_caduca(public.colegiada_ciclos)', '{}'),
-    ('app.colegiada_enlace_json(uuid, public.colegiada_ciclos)', '{}'),
     ('app.colegiada_clave_publica(bytea, uuid)', '{}'),
-    ('app.enlace_publico_de(uuid)', '{authenticated}'),
-    ('app.fn_enlace_publico(text, uuid, uuid, bytea, integer)', '{authenticated}'),
     ('app.fn_enlace_envio_automatico(boolean)', '{authenticated}'),
     ('app.programacion_publica(bytea, text)', '{service_role}'),
+    ('app.programacion_publica_huella(bytea, text)', '{service_role}'),
+    ('app.programacion_publica_semana(bytea, public.colegiada_ciclos)', '{}'),
+    ('app.colegiada_enlace_de(bytea)', '{}'),
+    ('app.colegiada_enlace_semanas(uuid, uuid, uuid)', '{}'),
+    ('app.colegiada_enlace_huella(uuid, uuid, uuid, uuid)', '{}'),
     -- 1002 · Identidad (logos) del acta de la colegiada: quien ve la colegiada, solo lectura (E4G).
     ('app.identidad_de_la_colegiada()', '{authenticated}'),
     -- 1007 · Autorregistro de la colegiada (piezas de Quirófano para Acceso). La ficha recibe la
@@ -2143,7 +2153,7 @@ begin
     ('app.oficial_paquete(uuid,date)', '{}'),
     ('app.oficial_momento(uuid)', '{}'),
     -- La dirección pública de la programación (1334 y 1394).
-    ('app.fn_programacion_enlace(text, uuid, bytea, integer, uuid, integer)', '{authenticated}'),
+    ('app.fn_programacion_enlace(text, uuid, bytea, integer, uuid, integer, text)', '{authenticated}'),
     ('app.programacion_enlace_de(bytea)', '{}'),
     ('app.programacion_enlace_vigentes(uuid, date[], date)', '{}'),
     ('app.programacion_enlace_huella(uuid, uuid, date[], date)', '{}'),

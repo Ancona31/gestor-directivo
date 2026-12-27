@@ -20,6 +20,7 @@
 import { errorComplemento } from "../complemento";
 import type { GrupoCausa, TipoNoRealizada } from "./causas";
 import { causasDe } from "./causas";
+import type { PuntoProtocolo } from "./vigencias";
 
 export type Herida = "limpia" | "limpia_contaminada" | "contaminada" | "sucia_infectada";
 
@@ -112,6 +113,8 @@ export interface EstadoCierre {
   grupo: GrupoCausa | null;
   causa: string | null;
   nota: string;
+  /** Consulta externa suspendida: los estudios que faltan para reprogramarla (1416). */
+  faltan: PuntoProtocolo[];
 }
 
 export interface InicioCierre {
@@ -165,6 +168,7 @@ export function estadoInicial(d: InicioCierre): EstadoCierre {
     grupo: null,
     causa: null,
     nota: "",
+    faltan: [],
   };
 }
 
@@ -491,5 +495,6 @@ export function datosNoRealizada(e: EstadoCierre) {
     causa: e.causa,
     detalle: e.tipo === "cancelada" ? nota : null,
     queFalta: e.tipo === "suspendida" ? nota : null,
+    faltan: e.tipo === "suspendida" ? e.faltan : [],
   };
 }
