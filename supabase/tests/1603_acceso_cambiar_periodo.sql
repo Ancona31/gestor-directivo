@@ -104,15 +104,27 @@ begin
   -- Falta Uno esos dos días.
   update public.residentes set rotante = false, inicio_rotacion = null, fin_rotacion = null where personal_id = a1;
   update public.guardia_asignaciones set anulado_en = now() where residente_id = a1 and anulado_en is null;
-  perform app.guardar_rotacion(pg_temp.k('sa'), h - 5, array[pg_temp.k('g-aB')], null);
+  perform app.guardar_rotacion(pg_temp.k('sa'), h - 9, array[pg_temp.k('g-aB')], null);
   insert into public.guardia_asignaciones (unidad_id, servicio_id, residente_id, guardia_id, desde)
-  values (pg_temp.k('ua'), pg_temp.k('sa'), a1, pg_temp.k('g-aB'), h - 1);
+  values (pg_temp.k('ua'), pg_temp.k('sa'), a1, pg_temp.k('g-aB'), h - 3);
   insert into public.ausentismos (unidad_id, servicio_id, personal_id, tipo, desde, hasta)
-  values (pg_temp.k('ua'), pg_temp.k('sa'), a1, 'vacaciones', h - 1, h + 5);
+  values (pg_temp.k('ua'), pg_temp.k('sa'), a1, 'vacaciones', h - 3, h + 5);
   set local role authenticated;
   assert pg_temp.falla(format(q, a2, h + 4, h + 12)) ->> 'pista' = 'suple_antes';
   reset role;
   delete from public.suplencias_guardia where residente_id = a2 and dia = pg_temp.dia();
+  -- La de anoche lo detiene mientras la entrega.
+  insert into public.suplencias_guardia (unidad_id, servicio_id, dia, residente_id)
+  values (pg_temp.k('ua'), pg_temp.k('sa'), pg_temp.dia() - 1, a2);
+  if now() < app.limite_entrega(pg_temp.k('sa'), pg_temp.dia()) then
+    set local role authenticated;
+    assert pg_temp.falla(format(q, a2, h + 4, h + 12)) ->> 'pista' = 'suple_antes';
+  else
+    set local role authenticated;
+    perform app.fn_cambiar_periodo(a2, true, h + 4, h + 12);
+  end if;
+  reset role;
+  delete from public.suplencias_guardia where residente_id = a2 and dia = pg_temp.dia() - 1;
   set local role authenticated;
   assert pg_temp.falla(format(q, a2, h + 6, h + 12)) ->> 'pista' = 'suple_antes';
   perform app.fn_cambiar_periodo(a2, true, h + 5, h + 12);

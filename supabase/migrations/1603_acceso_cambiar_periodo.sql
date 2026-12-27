@@ -5,6 +5,7 @@
 --   para las pantallas que solo enseñan el último día.
 -- · Su primer día nuevo no se encima con una rotación anterior, ni lo deja fuera de una guardia: la suya de hoy o las que suple.
 -- · Quien ya terminó no cambia sus fechas: vuelve con fn_reactivar_rotacion, que guarda su periodo anterior.
+-- · cierre_de_periodo: suplir cuenta como estar de guardia solo si ese día de verdad falta alguien y él está, como en la agenda.
 -- · Si todavía no entra a su guardia, la guardia lo espera a su primer día. Quien ya está en una no puede empezar después de hoy.
 --
 -- Varias unidades: el servicio sale de la sesión; el día, del reloj de su hospital.
@@ -61,10 +62,11 @@ begin
                                        and a.desde <= v_dia and (a.hasta is null or a.hasta >= v_dia)) then
       raise exception 'Ya está en una guardia' using errcode = '22023', hint = 'ya_en_guardia';
     end if;
-    -- Solo las suplencias que la agenda enseña: si ya no falta nadie, ese día no lo espera.
+    -- Solo las suplencias que la agenda enseña: si ya no falta nadie, ese día no lo espera. La de anoche, hasta que la entrega.
     if p_inicio > v_hoy and exists (
       select from public.suplencias_guardia s
-       where s.residente_id = p_residente and s.servicio_id = j.servicio_id and s.dia >= v_dia and s.dia < p_inicio
+       where s.residente_id = p_residente and s.servicio_id = j.servicio_id and s.dia >= v_dia - 1 and s.dia < p_inicio
+         and (s.dia >= v_dia or now() < app.limite_entrega(j.servicio_id, s.dia + 1))
          and app.agenda_guardia(j.servicio_id, s.dia, '{}', false) #>> '{suplente,id}' = p_residente::text) then
       raise exception 'Suple una guardia antes de ese día' using errcode = '22023', hint = 'suple_antes';
     end if;
@@ -90,3 +92,38 @@ comment on function app.fn_cambiar_periodo(uuid, boolean, date, date, jsonb, uui
   'guardado: compara {"rotacion": {"rotante", "inicio", "fin"}} (p_visto); p_clave evita repetirlo. Devuelve lo que había.';
 revoke all on function app.fn_cambiar_periodo(uuid, boolean, date, date, jsonb, uuid) from public, anon, authenticated, service_role;
 grant execute on function app.fn_cambiar_periodo(uuid, boolean, date, date, jsonb, uuid) to authenticated;
+
+-- Igual que en la 1434, salvo la suplencia. En plpgsql y sin cobertura_personas: corre en cada lectura de quien entrega.
+create or replace function app.cierre_de_periodo(p_persona uuid, p_fin date, out cierra_en timestamptz, out de_guardia boolean)
+language plpgsql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+declare
+  v_servicio uuid := (select r.servicio_id from public.residentes r where r.personal_id = p_persona);
+begin
+  if v_servicio is null or p_fin is null then
+    return;
+  end if;
+  -- De guardia: la suya cubre ese día y no está ausente, o ese día suple a alguien que falta.
+  de_guardia :=
+    exists (select from app.guardia_del_dia(v_servicio, p_fin) d
+              join public.guardia_asignaciones a on a.guardia_id = d.guardia_id and a.servicio_id = v_servicio
+               and a.residente_id = p_persona and a.anulado_en is null
+               and a.desde <= p_fin and (a.hasta is null or a.hasta >= p_fin)
+             where not exists (select from public.ausentismos x
+                                where x.personal_id = p_persona and x.servicio_id = v_servicio and x.anulado_en is null
+                                  and p_fin between x.desde and x.hasta and p_fin <> all (x.cubre_dias)))
+    or (exists (select from public.suplencias_guardia s
+                 where s.servicio_id = v_servicio and s.dia = p_fin and s.residente_id = p_persona)
+        and not exists (select from public.ausentismos x
+                         where x.personal_id = p_persona and x.servicio_id = v_servicio and x.anulado_en is null
+                           and p_fin between x.desde and x.hasta)
+        and exists (select from app.guardia_del_dia(v_servicio, p_fin) d
+                      join public.guardia_asignaciones a on a.guardia_id = d.guardia_id and a.servicio_id = v_servicio
+                       and a.anulado_en is null and a.desde <= p_fin and (a.hasta is null or a.hasta >= p_fin)
+                      join public.personal p on p.id = a.residente_id and p.servicio_id = v_servicio and p.activo
+                      join public.residentes r on r.personal_id = p.id and r.servicio_id = v_servicio
+                       and (r.fin_rotacion is null or r.fin_rotacion >= p_fin)
+                      join public.ausentismos x on x.personal_id = p.id and x.servicio_id = v_servicio and x.anulado_en is null
+                       and p_fin between x.desde and x.hasta and p_fin <> all (x.cubre_dias)));
+  cierra_en := case when de_guardia then app.limite_entrega(v_servicio, p_fin + 1)
+                    else (p_fin + 1)::timestamp at time zone coalesce(app.zona_horaria_servicio(v_servicio), 'UTC') end;
+end $$;

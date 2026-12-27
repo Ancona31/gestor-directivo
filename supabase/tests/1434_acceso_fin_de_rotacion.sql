@@ -61,15 +61,39 @@ begin
   assert pg_temp.guardia('a', h - 1) = 'A' and pg_temp.guardia('a', h) is null;
   perform pg_temp.soy('ana');
   assert (app.residente_activo(pg_temp.k('sa'), pg_temp.k('res-a1'))).id is null, 'ya no se le asigna nada';
-  -- Ausente ese día: no estuvo de guardia. Si suplió a alguien, sí.
+  -- Ausente ese día: no estuvo de guardia.
   insert into public.ausentismos (unidad_id, servicio_id, personal_id, tipo, desde, hasta)
   values (pg_temp.k('ua'), pg_temp.k('sa'), pg_temp.k('res-a1'), 'vacaciones', h - 3, h - 1);
   assert not pg_temp.entra('a');
+  update public.ausentismos set anulado_en = now() where personal_id = pg_temp.k('res-a1');
+  -- Suplir cuenta como estar de guardia, si ese día falta alguien y él está.
+  perform pg_temp.rota('a', h - 1, false);
   insert into public.suplencias_guardia (unidad_id, servicio_id, dia, residente_id)
   values (pg_temp.k('ua'), pg_temp.k('sa'), h - 1, pg_temp.k('res-a1'));
+  insert into public.guardia_asignaciones (unidad_id, servicio_id, residente_id, guardia_id, desde)
+  values (pg_temp.k('ua'), pg_temp.k('sa'), pg_temp.k('res-a2'), pg_temp.k('g-aA'), h - 9);
+  assert not pg_temp.entra('a'), 'no falta nadie';
+  insert into public.ausentismos (unidad_id, servicio_id, personal_id, tipo, desde, hasta)
+  values (pg_temp.k('ua'), pg_temp.k('sa'), pg_temp.k('res-a2'), 'vacaciones', h - 3, h - 1);
+  assert pg_temp.entra('a');
+  update public.ausentismos set cubre_dias = array[h - 1] where personal_id = pg_temp.k('res-a2');
+  assert not pg_temp.entra('a'), 'ese día sí vino';
+  update public.ausentismos set cubre_dias = '{}' where personal_id = pg_temp.k('res-a2');
+  update public.personal set activo = false where id = pg_temp.k('res-a2');
+  assert not pg_temp.entra('a'), 'ya no es del servicio';
+  update public.personal set activo = true where id = pg_temp.k('res-a2');
+  update public.residentes set rotante = true, fin_rotacion = h - 2 where personal_id = pg_temp.k('res-a2');
+  assert not pg_temp.entra('a'), 'ya había terminado su rotación';
+  update public.residentes set rotante = false, fin_rotacion = null where personal_id = pg_temp.k('res-a2');
+  insert into public.ausentismos (unidad_id, servicio_id, personal_id, tipo, desde, hasta)
+  values (pg_temp.k('ua'), pg_temp.k('sa'), pg_temp.k('res-a1'), 'vacaciones', h - 1, h - 1);
+  assert not pg_temp.entra('a'), 'él tampoco estaba';
+  update public.ausentismos set anulado_en = now() where personal_id = pg_temp.k('res-a1') and anulado_en is null;
   assert pg_temp.entra('a');
   delete from public.suplencias_guardia where servicio_id = pg_temp.k('sa');
-  delete from public.ausentismos where personal_id = pg_temp.k('res-a1');
+  delete from public.ausentismos where personal_id in (pg_temp.k('res-a1'), pg_temp.k('res-a2'));
+  update public.guardia_asignaciones set anulado_en = now() where residente_id = pg_temp.k('res-a2') and anulado_en is null;
+  perform pg_temp.rota('a', h - 1, true);
   -- La hora de corte es la del servicio.
   update public.configuracion_servicio set banderas = jsonb_set(banderas, '{censo}', '{"entrega_hora_corte": "07:30"}')
    where servicio_id = pg_temp.k('sa');
