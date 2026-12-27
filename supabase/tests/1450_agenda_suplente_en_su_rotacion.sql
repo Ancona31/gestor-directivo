@@ -1,4 +1,4 @@
--- 1567 · El suplente de guardia cuenta solo dentro de su rotación, y quien ya hizo la guardia la entrega aunque quiten la ausencia.
+-- 1450 · El suplente de guardia cuenta solo dentro de su rotación, y quien ya hizo la guardia la entrega aunque quiten la ausencia.
 -- Dos hospitales con el mismo caso: lo que pasa en uno no toca al vecino.
 begin;
 \ir lib/acceso_dos_hospitales.sql
@@ -124,8 +124,9 @@ begin
   delete from public.ausentismos where servicio_id = pg_temp.k('sa');
   update public.suplencias_guardia set residente_id = null where servicio_id = pg_temp.k('sa');
   update public.residentes set inicio_rotacion = h - 9, fin_rotacion = h + 9 where personal_id = uno;
+  perform app.proteger_guardados(pg_temp.k('sa'), 'acceso', true);
   perform pg_temp.soy('ana');
-  x := pg_temp.falta('a', h + 1, h + 4, array[h + 1, h + 2, h + 3]);
+  x := pg_temp.falta('a', h + 1, h + 4, array[h + 1, h + 3]);
   -- Lo que se ve choca, como siempre: quien vio «nadie» y hay uno que sí cuenta.
   assert pg_temp.falla(format(q, h + 1, tres, nadie)) ->> 'codigo' = 'PT409', 'el que cuenta sí choca';
   update public.residentes set fin_rotacion = h where personal_id = uno;
@@ -134,19 +135,28 @@ begin
   -- Desde la guardia y desde la ausencia. El otro servicio no se entera.
   perform app.fn_suplente_de_guardia(h + 1, tres, nadie);
   assert pg_temp.guardia('a', h + 1) #>> '{suplente,id}' = tres::text;
-  perform app.fn_guardar_ausencia(x, pg_temp.k('res-a2'), jsonb_build_object('hasta', h + 3), jsonb_build_object(h + 2, tres),
-    jsonb_build_object('hasta', h + 4, 'guardias', jsonb_build_object(h + 2, null)));
-  assert pg_temp.guardia('a', h + 2) #>> '{suplente,id}' = tres::text;
+  perform app.fn_guardar_ausencia(x, pg_temp.k('res-a2'), jsonb_build_object('hasta', h + 5), jsonb_build_object(h + 3, tres),
+    jsonb_build_object('hasta', h + 4, 'guardias', jsonb_build_object(h + 3, null)));
+  assert pg_temp.guardia('a', h + 3) #>> '{suplente,id}' = tres::text;
+  -- La suplencia que ya no cuenta no detiene que se recorra su inicio; la que sí cuenta, sí.
+  update public.guardia_asignaciones set anulado_en = now() where residente_id in (uno, tres) and anulado_en is null;
+  update public.residentes set rotante = true, inicio_rotacion = h - 2, fin_rotacion = h + 9 where personal_id = tres;
+  assert pg_temp.falla(format('select app.fn_cambiar_periodo(%L, true, %L, %L)', tres, h + 5, h + 30)) ->> 'pista' = 'suple_antes', 'la que cuenta';
+  update public.residentes set inicio_rotacion = h + 4, fin_rotacion = h + 9 where personal_id = tres;
+  assert pg_temp.guardia('a', h + 1) -> 'suplente' = 'null';
+  perform app.fn_cambiar_periodo(tres, true, h + 5, h + 30);
+  update public.residentes set rotante = false, inicio_rotacion = null, fin_rotacion = null where personal_id = tres;
+  assert pg_temp.guardia('a', h + 1) #>> '{suplente,id}' = tres::text;
   -- Dado de baja, igual.
   update public.personal set activo = false where id = tres;
   update public.residentes set fin_rotacion = h + 9 where personal_id = uno;
   assert pg_temp.guardia('a', h + 1) -> 'suplente' = 'null';
   perform app.fn_suplente_de_guardia(h + 1, uno, nadie);
   assert pg_temp.guardia('a', h + 1) #>> '{suplente,id}' = uno::text;
-  -- El que se quedó para entregar la de anoche, si la ausencia vuelve con otro suplente.
   assert app.agenda_visto_de_guardia(pg_temp.k('sb'), h + 1, 'null') = 'null', 'lo de un servicio no se mezcla con el de otro';
   delete from public.ausentismos where servicio_id = pg_temp.k('sa');
   update public.suplencias_guardia set residente_id = null where servicio_id = pg_temp.k('sa');
+  perform app.proteger_guardados(pg_temp.k('sa'), 'acceso', false);
 end $$;
 
 -- ── Solo dentro de su rotación ────────────────────────────────────────────────
@@ -187,5 +197,5 @@ begin
   assert pg_temp.suplente('b', b - 1) = pg_temp.k('res-b1') and pg_temp.suplente('a', h + 1) = uno;
   assert not app.rota_ese_dia(pg_temp.k('sb'), uno, h);
 end $$;
-do $$ begin raise notice '1567: el suplente, en su rotación ✓'; end $$;
+do $$ begin raise notice '1450: el suplente, en su rotación ✓'; end $$;
 rollback;

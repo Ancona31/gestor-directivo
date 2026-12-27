@@ -1,5 +1,4 @@
--- 1567 · En la guardia solo suple quien ese día está en su rotación, y quien ya la hizo alcanza a entregarla (pedido 117).
--- (Número provisional: el definitivo lo da el Project Manager al unir.)
+-- 1450 · En la guardia solo suple quien ese día está en su rotación, y quien ya la hizo alcanza a entregarla (pedido 117).
 --
 -- · Si al suplente le acortan la rotación, deja de contar en la agenda ese día y sale el aviso de siempre: falta gente en la
 --   guardia. Nada se borra: si se la regresan, vuelve a contar. A quien está fuera de sus fechas ya no se le puede poner.
@@ -76,15 +75,14 @@ begin
   end loop;
 end $$;
 
--- Una fecha de la ausencia justo antes de ese cambio.
-create function app.era_entonces(b auditoria.cambios, p_campo text, p_ahora date) returns date
+-- Una fecha de esa ausencia justo antes de un cambio: la que guardó él o el siguiente que la movió; si ninguno, la de ahora.
+create function app.ausencia_antes_de(p_servicio uuid, p_ausencia uuid, p_cambio bigint, p_campo text, p_ahora date) returns date
 language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
-  select coalesce(b.antes ->> p_campo,
-                  (select n.antes ->> p_campo from auditoria.cambios n
-                    where n.tabla = b.tabla and n.registro_id = b.registro_id and n.servicio_id = b.servicio_id and n.operacion = 'U' and n.id > b.id
-                      and p_campo = any (n.campos) order by n.id limit 1), p_ahora::text)::date
+  select coalesce((select b.antes ->> p_campo from auditoria.cambios b
+                    where b.tabla = 'public.ausentismos' and b.registro_id = p_ausencia and b.servicio_id = p_servicio and b.operacion = 'U'
+                      and b.id >= p_cambio and p_campo = any (b.campos) order by b.id limit 1)::date, p_ahora)
 $$;
-revoke all on function app.era_entonces(auditoria.cambios, text, date) from public, anon, authenticated, service_role;
+revoke all on function app.ausencia_antes_de(uuid, uuid, bigint, text, date) from public, anon, authenticated, service_role;
 
 -- ¿Ese día falta, o faltaba cuando esa guardia ya había empezado y después le quitaron o le acortaron la ausencia? Si ese día
 -- «la cubre», sí vino.
@@ -99,7 +97,7 @@ language sql stable security definer set search_path = pg_catalog, public, pg_te
                         where b.tabla = 'public.ausentismos' and b.registro_id = x.id and b.servicio_id = p_servicio and b.operacion = 'U'
                           and b.campos && '{desde,hasta,anulado_en}' and b.antes ->> 'anulado_en' is null
                           and app.dia_de_guardia_de(p_servicio, b.ocurrido_en) >= p_dia
-                          and p_dia between app.era_entonces(b, 'desde', x.desde) and app.era_entonces(b, 'hasta', x.hasta)
+                          and p_dia between app.ausencia_antes_de(p_servicio, x.id, b.id, 'desde', x.desde) and app.ausencia_antes_de(p_servicio, x.id, b.id, 'hasta', x.hasta)
                           and p_dia <> all (x.cubre_dias))))
 $$;
 revoke all on function app.falto_ese_dia(uuid, uuid, date) from public, anon, authenticated, service_role;
