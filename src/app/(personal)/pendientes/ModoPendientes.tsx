@@ -48,7 +48,6 @@ import {
   RenglonCampo,
   TituloDeGrupo,
 } from "../_piso/AjustesDelPendiente";
-import { umbralEsperaCama } from "@/lib/dominio/censo";
 import { siguienteElegido, type Elegido, type Objetivo } from "@/lib/dominio/pendientera/elegido";
 import { RECIEN_MOVIDO_MS } from "../_piso/se-asienta";
 import { esDeImagen, umbralEsperaCama } from "@/lib/dominio/censo";

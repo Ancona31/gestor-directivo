@@ -116,11 +116,7 @@ Igual para el residente, el jefe y el médico de base.
 - **Tocar la tarjeta la abre ahí mismo**, una a la vez, con sus fotos y tres botones: **Completar** (o Imprimir, o Capturar) · **Foto** · **Asignar**. Elegir a quién ya lo asigna. Debajo, discreto: la foto de la galería y la nota.
 <<<<<<< HEAD
 - **Lo hecho se queda un momento en su lugar** (1.6 s desde el último que se completó): un segundo toque en el mismo punto no completa al paciente siguiente, y quien completa varios seguidos los encuentra donde los vio. Al asentarse la lista, lo que se movió no recibe toques por 0.45 s. Con teclado, el foco pasa al pendiente que sigue; si lo cerró otra persona, solo a otro del mismo paciente. Dejar apretada una tecla no completa uno tras otro. **Igual en el pase de visita:** un segundo toque no completa otro pendiente del mismo paciente; lo que cerró otra persona espera también, sin decir «Hecho».
-- **Todo con «Deshacer», 10 minutos y solo lo propio:** completar, imprimir, capturar (anula esos números y su hoja), asignar (regresa a quien lo tenía) y la foto (se anula). Está en el aviso y, al completar varios, en cada hecho reciente de la lista («N hechos»). Deshacer lo que se cerró con foto no la borra: el círculo ya no pide otra.
-=======
-- **Lo hecho se queda un momento en su lugar** (1.6 s desde el último que se completó): un segundo toque en el mismo punto no completa al paciente siguiente, y quien completa varios seguidos los encuentra donde los vio. Al asentarse la lista, lo que se movió no recibe toques por 0.45 s. Con teclado, el foco pasa al pendiente que sigue, también si otra persona cierra la tarjeta abierta. **Igual en el pase de visita:** un segundo toque no completa otro pendiente del mismo paciente; lo que cerró otra persona espera también, sin decir «Hecho».
 - **Todo con «Deshacer», 10 minutos y solo lo propio:** completar, imprimir, capturar (anula esos números y su hoja), asignar (regresa a quien lo tenía) y la foto (se anula). Está en el aviso y, al completar varios, en cada hecho reciente de la lista («N hechos»). Deshacer un pendiente cualquiera que pedía foto no la borra: el círculo ya no pide otra. **En las imágenes, la foto y el pendiente regresan juntos** (abajo).
->>>>>>> origin/develop
 - **La regla de todo «Deshacer»: regresa exactamente lo que cambió ese toque**, y lo que cambió solo por él: el permiso de programar, lo que lo detenía, la foto, la solicitud, la vuelta de una serie. Cuenta lo que había en la base, no lo que se veía al abrir la pantalla. **No se ofrece si el guardado no cambió nada** (ya lo tenía esa persona, ya estaba hecho).
 - **Si algo de eso cambió después, no toca nada: dice qué cambió y quién**, y nunca «Se deshizo». Cuenta como cambio que otra persona:
   - lo volvió a completar, a abrir o a pedir, o **agregó otro igual que sigue abierto** (los dos se siguen viendo, cada uno como está);
@@ -227,7 +223,6 @@ Orden del pase: 1) programación quirúrgica del día; 2) pendientes del piso; 3
 - Una tecla sostenida no completa pendientes uno tras otro.
 - Al deslizar en el teléfono, los ingresos y egresos de otros entran cuando la tarjeta se detiene.
 
-<<<<<<< HEAD
 - Con la ficha abierta encima del pase, si egresan a ese paciente la ficha lo dice, quita sus acciones y nada de ella actúa; lo escrito se puede leer. El egresado ya no cuenta en «N de N vistos» y su tarjeta dice «Egresó».
 
 Lo mismo fuera del pase:
@@ -238,8 +233,6 @@ Lo mismo fuera del pase:
 - **«Qué vigilar» en la entrega:** lo escrito justo antes de «Siguiente» se guarda en su paciente.
 - **Imprimir (censo, solicitud y todas las solicitudes):** cerrar mientras se prepara cancela: lo que llegue tarde no se imprime, no marca el pendiente ni aparece en la hoja de otro. Si el servidor ya había apartado el folio, ese folio queda sin usar.
 
-=======
->>>>>>> origin/develop
 Entrega de guardia guiada: recorre ingresos, listos para egreso, egresados, cirugías realizadas y suspendidas (verificar que estén registradas), pendientes prioritarios y actualizaciones diarias faltantes; ayuda a marcar egresables (posoperados de más de 24 h en buenas condiciones). Vista tarjeta en celular, un paciente a la vez.
 
 ### 13 bis. Los números de «Cómo va la guardia» (Ángel, 25-dic; 1312)
