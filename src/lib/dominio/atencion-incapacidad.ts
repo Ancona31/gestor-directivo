@@ -243,6 +243,11 @@ export const DE_LA_HOJA: Record<
   },
 };
 
+/** La solicitud de cambio de médico tratante, también de texto fijo. */
+export const TITULO_CAMBIO = "Solicitud de cambio de médico tratante";
+/** «2026-118»: empieza cada año. */
+export const folioDeQueja = (anio: number, numero: number) => `${anio}-${numero}`;
+
 /** Todo lo que sale en la hoja: en el teléfono, al abrir su código, impresa y en PDF. Es la lista completa. */
 export interface Hoja {
   /** «INSTITUCIÓN · OTRA». */
@@ -257,9 +262,10 @@ export interface Hoja {
   medico: string;
   paciente: string;
   afiliacion: string;
-  refiere: string;
-  datos: { rotulo: string; valor: string }[];
-  nota: string;
+  /** Lo del comprobante; o, si pide cambiar de médico, por qué. */
+  cuerpo:
+    | { refiere: string; datos: { rotulo: string; valor: string }[]; nota: string }
+    | { motivo: string };
   vence: string;
   qr: TrazoQR;
 }
@@ -273,14 +279,32 @@ export function enLetra(fecha: string): string {
 export const folioDeComprobante = (anio: number, numero: number) =>
   `INC-${anio}-${String(numero).padStart(3, "0")}`;
 
+function delComprobante(tipo: TipoDeComprobante, d: Record<string, unknown>) {
+  const fijo = DE_LA_HOJA[tipo];
+  const [de, a] = [siHay(d.de), siHay(d.a)];
+  return {
+    refiere: fijo.refiere,
+    datos: [
+      { rotulo: "Corrección que solicita", valor: siHay(d.detalle) },
+      {
+        rotulo: "Días sin cobertura que refiere",
+        valor:
+          de && a ? (de === a ? `El ${enLetra(de)}` : `Del ${enLetra(de)} al ${enLetra(a)}`) : null,
+      },
+      { rotulo: "Razón social de su empresa", valor: siHay(d.empresa) },
+      { rotulo: tipo === "st2" ? "Presenta, obligatorio" : "Presenta", valor: fijo.presenta },
+    ].flatMap(({ rotulo, valor }) => (valor ? { rotulo, valor } : [])),
+    nota: fijo.nota,
+  };
+}
+
 /** Lo que contesta app.atencion_documento, ya con sus palabras. */
 export function armarHoja(datos: unknown, qr: TrazoQR): LaHoja {
   const o = objeto(datos);
   if (o.estado !== "abierta") return { estado: o.estado === "espera" ? "espera" : "no_disponible" };
   const [d, i] = [objeto(o.documento), objeto(o.identidad)];
-  const tipo = d.tipo as TipoDeComprobante;
-  const fijo = DE_LA_HOJA[tipo];
-  const [de, a] = [siHay(d.de), siHay(d.a)];
+  const tipo = d.tipo as TipoDeComprobante | "cambio";
+  const [anio, numero] = [Number(d.anio), Number(d.numero)];
   return {
     estado: "abierta",
     hoja: {
@@ -288,28 +312,13 @@ export function armarHoja(datos: unknown, qr: TrazoQR): LaHoja {
       hospital: String(i.unidad),
       servicio: String(i.servicio),
       logos: { principal: !!siHay(i.logo), secundario: !!siHay(i.logo_secundario) },
-      titulo: fijo.titulo,
-      folio: folioDeComprobante(Number(d.anio), Number(d.numero)),
+      titulo: tipo === "cambio" ? TITULO_CAMBIO : DE_LA_HOJA[tipo].titulo,
+      folio: tipo === "cambio" ? folioDeQueja(anio, numero) : folioDeComprobante(anio, numero),
       fecha: enLetra(String(d.fecha)),
       medico: String(d.medico),
       paciente: String(d.paciente),
       afiliacion: afiliacionLegible(String(d.nss), d.agregado),
-      refiere: fijo.refiere,
-      datos: [
-        { rotulo: "Corrección que solicita", valor: siHay(d.detalle) },
-        {
-          rotulo: "Días sin cobertura que refiere",
-          valor:
-            de && a
-              ? de === a
-                ? `El ${enLetra(de)}`
-                : `Del ${enLetra(de)} al ${enLetra(a)}`
-              : null,
-        },
-        { rotulo: "Razón social de su empresa", valor: siHay(d.empresa) },
-        { rotulo: tipo === "st2" ? "Presenta, obligatorio" : "Presenta", valor: fijo.presenta },
-      ].flatMap(({ rotulo, valor }) => (valor ? { rotulo, valor } : [])),
-      nota: fijo.nota,
+      cuerpo: tipo === "cambio" ? { motivo: String(d.detalle) } : delComprobante(tipo, d),
       vence: enLetra(String(d.vence)),
       qr,
     },
