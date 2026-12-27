@@ -72,7 +72,9 @@ describe("egresar a quien tiene cirugía programada", () => {
     expect(h).toContain("Ya no se quiere operar");
     expect(h).toContain("Cambiar motivo");
     expect(h).toContain("Egresar y cancelar cirugía");
+    // Ya contestada con «Ya se fue»: no se pregunta, pero se ve.
     expect(h).not.toContain("¿Ya está la ambulancia?");
+    expect(h).toContain("Ya se fue en ella");
   });
   it("si su cirugía cambió desde entonces: la alerta otra vez, y lo dice", () => {
     const h = pinta([cirugia], { ...dicho, igual: false });

@@ -615,6 +615,16 @@ function Hoja({
           {c.lista
             .filter((x) => !YA_DICHO.test(x.id) && !x.sinResumen)
             .map((x) => renglon(x.id, x.resumen, textoRespuesta(x, c.a)))}
+          {conMedio && ctx.yaSeFue && v.medio === "ambulancia" ? (
+            // Ya contestada con «Ya se fue»: no se pregunta, pero se ve.
+            <FilaLista
+              className="[&>div]:py-0"
+              titulo={<span className="text-pie text-texto-secundario">Ambulancia</span>}
+              detalle={
+                <span className="text-cuerpo font-semibold text-texto">Ya se fue en ella</span>
+              }
+            />
+          ) : null}
         </Lista>
         {conMedio ? (
           <Eleccion
