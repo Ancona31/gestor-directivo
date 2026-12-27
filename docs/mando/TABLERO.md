@@ -162,11 +162,10 @@ Las preguntas sin prisa de cada módulo están en su relevo, en `docs/estado/mod
 
 ## Números de migración apartados
 
-La última en `develop` es la 1432; la 1417 y la 1423 no se usan. El número se da al abrir el PR; lo que no está aquí usa uno provisional.
+La última en `develop` es la 1433; la 1417 y la 1423 no se usan. El número se da al abrir el PR; lo que no está aquí usa uno provisional.
 
 | Del | Al | Sesión | Pedido |
 |---|---|---|---|
-| 1433 | 1433 | Piso | PR 358, «Pasar a laboratorios» (98, segundo) |
 | 1434 | 1434 | Acceso | PR 360, fin de rotación y «Reactivar» (120, 2 de 4) |
 | 1438 | 1438 | Administrativo | PR 369, «Entró a la guardia el…» (120), después del 377; revisa Piso. La 1435 queda sin usar |
 | Por dar | Por dar | Administrativo | PR 343, suplente de fuera (hoy 1562); espera el sí de Ángel a las capturas |
