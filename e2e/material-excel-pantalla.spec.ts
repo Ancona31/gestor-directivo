@@ -321,3 +321,36 @@ test("con dudas o sin claves válidas no se puede seguir", async ({ page }) => {
   await asiEstaBien(page).click();
   await expect(page.getByText(/por decidir/).first()).toBeVisible();
 });
+
+test("clave con terminación: se guarda completa; y se dice qué renglones no se leyeron", async ({
+  page,
+}) => {
+  const { claves, cargas } = await preparar(page);
+  const [[una, textoUna], [dos, textoDos]] = claves;
+  await subir(page, {
+    nombre: "Con terminación",
+    filas: [
+      ["CLAVE", "DESCRIPCIÓN", "PRECIO UNITARIO"],
+      ["PLACAS", null, null],
+      [`${una}.00.01`, textoUna, 100],
+      [`${dos}.00.01`, textoDos, 200],
+      ["TOTAL", null, 300],
+      ["060.725.1642.00.01", "Pieza de prueba", 100],
+    ],
+  });
+  await expect(ejemplos(page).first()).toContainText(`${una}.00.01`);
+  await expect(ejemplos(page).first()).toContainText("«.00.01» se guarda, pero no se compara");
+  await expect(page.getByText("Se saltaron 3 renglones: filas 2, 5 y 6.")).toBeVisible();
+  await expect(page.getByText("Hay claves después de la fila 5")).toBeVisible();
+  if (process.env.CAPTURA_113)
+    await page.screenshot({ path: process.env.CAPTURA_113, fullPage: true });
+  await asiEstaBien(page).click();
+  await expect(page.getByText("Todo decidido")).toBeVisible();
+  await aplicar(page).click();
+  await expect.poll(cargas, { timeout: 20_000 }).not.toBe("");
+  expect(
+    psql(`select string_agg(r.clave || ' ' || r.clave_excel, ',' order by r.fila)
+            from public.importacion_renglones r where r.clave_excel like '%.00.01' and r.importacion_id =
+                 (select id from public.importaciones_contrato order by creado_en desc limit 1)`),
+  ).toBe(`${una} ${una}.00.01,${dos} ${dos}.00.01`);
+});
