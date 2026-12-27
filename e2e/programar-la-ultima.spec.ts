@@ -56,10 +56,11 @@ const ir = (page: Page, ruta: string) =>
 const elAviso = (page: Page, texto: string | RegExp) =>
   page.getByRole("status").filter({ hasText: texto, visible: true }).first();
 /** Solo a mano: MS_CAPTURAS=<carpeta>. */
-const foto = (page: Page, equipo: string, nombre: string) =>
-  process.env.MS_CAPTURAS
-    ? page.screenshot({ path: `${process.env.MS_CAPTURAS}/${nombre}-${equipo}.png` })
-    : undefined;
+async function foto(page: Page, equipo: string, nombre: string) {
+  if (!process.env.MS_CAPTURAS) return;
+  await page.waitForTimeout(1_000);
+  await page.screenshot({ path: `${process.env.MS_CAPTURAS}/${nombre}-${equipo}.png` });
+}
 /** El toque a «Programar» de esa persona. */
 async function programar(page: Page, id: string) {
   await (await abrirSolicitud(page, id)).click();
@@ -458,6 +459,8 @@ for (const [equipo, viewport] of [
       await page.waitForTimeout(1_500);
       // Las dos tardan: Next alcanza a pintar la primera antes que «Mi servicio».
       await page.route(/\/quirofano(\?.*)?$/, async (ruta) => {
+        // Solo las pantallas: lo demás (como pedir el canal en vivo) no se retrasa.
+        if (ruta.request().method() === "POST") return ruta.fallback();
         const respuesta = await ruta.fetch();
         await new Promise((r) => setTimeout(r, 3_000));
         await ruta.fulfill({ response: respuesta }).catch(() => undefined);
