@@ -56,6 +56,15 @@ Comprobado leyendo el código de `develop` (58f6b8ac) y los documentos. No se ab
 - **Acceso:** personas, ausencias, guardias de cada residente y rol. **Piso:** letras de guardia, entregas y pacientes a cargo. **Quirófano:** cirugías, festivos, salas y el tablero del jefe. **Base:** fechas, zona de cada hospital, avisos en vivo y guardados.
 - De él usarán: Quirófano, la ausencia y el suplente al programar; Piso, quién cubre a un ausente.
 
+RELEVO 27-dic-2026 (cuadragésima segunda parte, 17:55 UTC). **Manda sobre lo de abajo donde no coincidan.**
+- **384 (1448):** Ángel aprobó las capturas (https://claude.ai/artifact/GA54oGMysCTJQpTJrNzMMr). Listo en `claude/atencion-revision-8` (`79317b56c`). Acceso ve solo lo nuevo; se sube a `claude/atencion-8-anuncios`, una vez, cuando el PM avise que entró el 346. Trae en `bd.ts` dos funciones del 343 que faltan en `develop`: sin eso falla la revisión de tipos de la corrida completa.
+- **Maqueta de la tele con la lista (123):** https://claude.ai/artifact/Dm3SuuD7c5g8wrf5fL6cj8, ya con «Pase», «En atención» y «Terminado», y «No llegó». Ángel: «el aviso de pase, debe … evolucionar a que está en curso y luego ya presentarse con el nuevo turno». Espera su sí; nada se construye antes.
+- **368 (1455):** aprobado y revisado; en su turno, `develop`, descripción y una sola subida.
+- **373 (1456), partes 6 (1457) y 7 (1458):** hay un cambio pedido por el PM a las 17:20 y 17:26 (parte A, **solo por mensaje**, no se escribe aquí). Va en el 373, sin número nuevo, y la 6 y la 7 lo heredan. Propuesta mandada a Acceso a las 17:46; falta su respuesta. Puntas de hoy: `d981c4a86`, `d436ec884`, `5e6d63239`; la 6 no se revisa hasta rehacerla. Las 6 pruebas de navegador de Atención pasan con las partes 4 a 7 juntas.
+- **Llave de `incapacidades` (1467, pedido de Base):** rama `claude/llave-incapacidades`, apenas creada. La revisa Base; avisarle con el sha.
+- **380 (1450):** a medio traer `develop`; choca con el 343 ya unido en `agenda-captura.ts` (datos y dominio) y `agenda.ts`. Se queda con lo de los dos.
+- **Pruebas de navegador:** la pila completa corre aquí. Al cambiar de rama: `bash scripts/supabase-local.sh reiniciar` directo (con `npm run supabase:local -- reiniciar` NO reinicia) y comprobar la última migración; luego `tipos-verificar`: los tipos escritos a mano fallaban (`(string)[]` para arreglos).
+
 RELEVO 27-dic-2026 (cuadragésima primera parte, 17:15 UTC). Este estado se sube a `claude/administrativo-relevo`, sin PR, para no repetir el CI del 343
 **Orden del PM: 343 y 120, sin atrasarlos; mientras, el 118.** Avisar solo al terminar un PR, al detenerse o si hace falta una decisión.
 
