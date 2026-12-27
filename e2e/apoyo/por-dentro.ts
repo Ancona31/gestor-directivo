@@ -1,0 +1,23 @@
+import { psql } from "./supabase";
+
+const literal = (v: unknown) =>
+  v === null
+    ? "null"
+    : `'${(typeof v === "object" ? JSON.stringify(v) : String(v)).replace(/'/g, "''")}'`;
+
+/**
+ * Llama una función de Quirófano que ya no tiene pantalla (1566: la app no la puede llamar), a nombre de
+ * esa persona y con todas sus reglas. Solo para preparar el escenario de una prueba.
+ */
+export function porDentro<T>(personal: string, funcion: string, datos: Record<string, unknown>): T {
+  const args = Object.entries(datos).map(([k, v]) => `${k} => ${literal(v)}`);
+  const salida = psql(`begin;
+    select set_config('request.jwt.claim.sub', x.auth_user_id::text, true) is null,
+           set_config('request.jwt.claims', json_build_object('sub', x.auth_user_id)::text, true) is null
+      from public.personal x where x.id = '${personal}';
+    select 'por-dentro:' || app.${funcion}(${args.join(", ")});
+    commit;`);
+  const linea = salida.split("\n").find((l) => l.startsWith("por-dentro:"));
+  if (!linea) throw new Error(`${funcion} no contestó: ${salida}`);
+  return JSON.parse(linea.slice("por-dentro:".length)) as T;
+}

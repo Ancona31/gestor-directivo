@@ -15,6 +15,7 @@ import {
   sinFestivosDeFabrica,
 } from "./apoyo/supabase";
 import { quitarSesion } from "./apoyo/sesion";
+import { porDentro } from "./apoyo/por-dentro";
 
 /**
  * El código se pide al programar (1138; Ángel, 18-dic: «Pedirlo al programar»). Un paciente de
@@ -155,8 +156,8 @@ async function sembrar(): Promise<Escenario> {
   const { data: inicio } = await jefe
     .schema("app")
     .rpc("instante_quirofano", { p_fecha: lunes, p_minuto: 18 * 60 });
-  const { data, error } = await jefe.schema("app").rpc("fn_programar", {
-    p_cirugia: null as unknown as string,
+  const r = porDentro<{ cirugia_id: string }>(j.jefe, "fn_programar", {
+    p_cirugia: null,
     p_estancia: estanciaProg,
     p_sala: salas[0],
     p_inicio: String(inicio),
@@ -165,8 +166,7 @@ async function sembrar(): Promise<Escenario> {
     p_procedimiento_cie9: "79.32",
     p_procedimiento_texto: "Temporal",
   });
-  expect(error).toBeNull();
-  const cirugiaProg = uuid((data as { cirugia_id: string }).cirugia_id);
+  const cirugiaProg = uuid(r.cirugia_id);
   psql(`update public.cirugias set procedimiento_planeado_cie9 = null,
                                    procedimiento_planeado_texto = '${TRATAMIENTO}'
          where id = '${cirugiaProg}'`);

@@ -9,6 +9,7 @@
 -- 6. El día de cierre es el mismo que da el renglón completo, y la lectura de antes no cambió.
 -- Ninguna prueba depende de la hora del día: las fechas salen de app.hoy_de_la_unidad.
 begin;
+\ir lib/sin_pantalla.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 

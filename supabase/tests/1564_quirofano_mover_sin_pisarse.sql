@@ -3,6 +3,7 @@
 -- regresa a lo que ese guardado reemplazó y no pisa a otro; repetir contesta lo mismo
 -- si nadie lo cambió (caso por caso, en 1473_quirofano_mover_repetir.sql); apagado, como antes.
 begin;
+\ir lib/sin_pantalla.sql
 \ir lib/quirofano_dos_personas.sql
 \ir lib/quirofano_mover.sql
 insert into t select 'cx' || n, pg_temp.externa('a', n, '47.09', 'De prueba ' || n) from generate_series(1, 7) n;

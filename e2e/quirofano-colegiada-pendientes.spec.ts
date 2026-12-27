@@ -16,6 +16,7 @@ import {
   type Jefatura,
 } from "./apoyo/supabase";
 import { cajaVisible } from "./apoyo/caja-visible";
+import { porDentro } from "./apoyo/por-dentro";
 
 /**
  * E4K · Las cirugías pendientes del médico de la colegiada (maqueta aceptada por Ángel el
@@ -519,7 +520,7 @@ test.describe("cero colisiones con datos pesados", () => {
       const { data: inicio } = await jefe
         .schema("app")
         .rpc("instante_quirofano", { p_fecha: e.lunes, p_minuto: minuto });
-      const { error } = await jefe.schema("app").rpc("fn_cargar_colegiada", {
+      porDentro(e.j.jefe, "fn_cargar_colegiada", {
         p_cirugia: {
           servicio_hospital_id: e.uro,
           paciente,
@@ -536,7 +537,6 @@ test.describe("cero colisiones con datos pesados", () => {
         p_inicio: String(inicio),
         p_clave: randomUUID(),
       });
-      expect(error).toBeNull();
     }
     for (const ancho of [390, 820, 1280, 1440])
       for (const tema of ["light", "dark"] as const) {
