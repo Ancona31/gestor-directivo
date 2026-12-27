@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { registrarImpreso } from "@/app/(personal)/_piso/acciones-visor-adjuntos";
 import { LectorPDF, papel } from "@/componentes/pdf";
 import type { Adjunto } from "@/lib/dominio/censo";
@@ -8,16 +8,21 @@ import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { useAccionesDeArchivo } from "./fotos/acciones-de-archivo";
 import { useAbrirArchivo } from "./fotos/ConservarFotos";
 
-/** En papel también sale de la plataforma: sin su registro no se imprime. Devuelve qué falló. */
-async function imprimir(a: Adjunto, documento: Blob): Promise<string | null> {
+/**
+ * En papel también sale de la plataforma: sin su registro no se imprime. Devuelve qué falló; con
+ * `senal` (se cerró o se pasó a otro documento) no se abre nada ni hay qué decir.
+ */
+async function imprimir(a: Adjunto, documento: Blob, senal: AbortSignal): Promise<string | null> {
   const r = await registrarImpreso(a.archivo_id).catch(
     siFallaLaAccion(() => ({
       ok: false as const,
       error: "No hubo respuesta del servidor. Revisa la conexión.",
     })),
   );
+  if (senal.aborted) return null;
   if (!r.ok) return r.error;
-  return (await papel.imprimir(documento).catch(() => null)) === "abierto"
+  const salio = await papel.imprimir(documento, senal).catch(() => null);
+  return salio === "abierto" || senal.aborted
     ? null
     : "No se abrió la ventana de imprimir. Descárgalo para imprimirlo.";
 }
@@ -47,7 +52,21 @@ export default function DocumentoPdf({
 }) {
   const abrir = useAbrirArchivo();
   const [blob, setBlob] = useState<Blob | null>(null);
-  const acciones = useAccionesDeArchivo({ adjunto, blob, esJefe, alAnulado, imprimir });
+  const id = adjunto?.archivo_id;
+  // Preparar las hojas tarda segundos: al cerrar o pasar a otro documento, ya no se imprimen.
+  const impresion = useRef<AbortController | null>(null);
+  useEffect(() => () => impresion.current?.abort(), [id]);
+  const acciones = useAccionesDeArchivo({
+    adjunto,
+    blob,
+    esJefe,
+    alAnulado,
+    imprimir: (a, documento) => {
+      impresion.current?.abort();
+      impresion.current = new AbortController();
+      return imprimir(a, documento, impresion.current.signal);
+    },
+  });
   const sacar = acciones.puedeCompartir ? "compartir" : "descargar";
   return (
     <>

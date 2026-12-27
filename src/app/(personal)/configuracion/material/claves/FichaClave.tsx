@@ -17,6 +17,7 @@ import { congelar, vistoTrasChoque, type Choque, type Visto } from "@/lib/domini
 import { agregarOtroNombre, quitarOtroNombre, validarNombreCorto } from "@/lib/material/claves";
 import type { FichaClave as Ficha } from "@/lib/material/lectura";
 import { loQueSeManda } from "@/lib/material/repetir";
+import { nombreAlReleer, type NombreSinGuardar } from "@/lib/material/tras-rechazo";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { apartarChoque, esViejo, conDeshacer, type ConChoque } from "@/lib/material/guardado";
 import type { Resultado } from "@/lib/datos/material/comun";
@@ -30,6 +31,7 @@ import type {
 } from "@/lib/datos/material/claves";
 import { fichaDeClave, guardarClave, marcarEquivalencia } from "../acciones";
 import { TarjetaDeChoque } from "../proveedores/TarjetaDeChoque";
+import { useAlMomento } from "../_comun/useAlMomento";
 import { BarraInferior } from "../sistemas/piezas";
 import { useBusquedaClaves } from "./useBusquedaClaves";
 
@@ -67,7 +69,7 @@ interface Pendiente {
   titulo?: string;
   descripcion?: string;
   /** El nombre corto, si es lo que chocó, como estaba al escribirlo: es lo único escrito a mano. */
-  nombreVisto?: Pick<VistoClave, "nombre_corto">;
+  nombreVisto?: NombreSinGuardar;
   poner: () => void;
 }
 /** El nombre corto que hay ahora, según el choque («» = el de fábrica). */
@@ -109,10 +111,12 @@ export function FichaClave({
   const [buscandoEquivalente, setBuscandoEquivalente] = useState(false);
   const [textoEquivalente, setTextoEquivalente] = useState("");
   /**
-   * El nombre que chocó y se cerró con la X: sigue en el campo, sin guardar, con lo que se vio al escribirlo. Aunque la
-   * ficha se ponga al día por otro cambio, no se pierde ni pisa en silencio: al guardarlo vuelve a chocar.
+   * El nombre que chocó y se cerró con la X, o que se escribió mientras se releía la ficha: sigue en el campo, sin guardar,
+   * con lo que se vio al escribirlo. Aunque la ficha se ponga al día por otro cambio, no se pierde ni pisa en silencio: al
+   * guardarlo vuelve a chocar.
    */
-  const [sinGuardar, setSinGuardar] = useState<Pick<VistoClave, "nombre_corto"> | null>(null);
+  const [sinGuardar, setSinGuardar] = useState<NombreSinGuardar | null>(null);
+  const enPantalla = useAlMomento(borrador);
   // Al llegar otra clave u otra versión, el campo parte de lo guardado.
   const [deFicha, setDeFicha] = useState(`${ficha.clave}:${ficha.version}:${ficha.nombreCorto}`);
   const llave = `${ficha.clave}:${ficha.version}:${ficha.nombreCorto}`;
@@ -152,14 +156,33 @@ export function FichaClave({
           : `${ficha.nombreCortoFabrica} (de fábrica)`
         : String(valor ?? "");
 
-  /** Tras «Dejar lo de ahora» o un deshacer tardío: la ficha como está. */
-  function releer(conNombre = !sinGuardar) {
+  const nombreDe = (f: Ficha): NombreSinGuardar & { texto: string } => ({
+    nombre_corto: estadoGuardado(f).nombreCorto,
+    version: f.version,
+    texto: f.nombreCorto,
+  });
+  /** Una ficha más nueva: el campo enseña el nombre de ahora, salvo lo que se escribió mientras llegaba. */
+  function ponerAlDia(
+    f: Ficha,
+    mandado: string | null,
+    visto: NombreSinGuardar = sinGuardar ?? nombreDe(ficha),
+    guardo = false,
+  ) {
+    const escrito = enPantalla.current;
+    const queda = nombreAlReleer({ escrito, mandado, guardo, visto, ahora: nombreDe(f) });
+    setSinGuardar(queda);
+    if (!queda) {
+      setBorrador(f.nombreCorto);
+      setErrorNombre(null);
+    }
+    alCambiar(f);
+  }
+  /** Tras «Dejar lo de ahora», un rechazo o un deshacer tardío: la ficha como está. */
+  function releer(mandado = sinGuardar ? null : borrador, visto?: NombreSinGuardar) {
     void fichaDeClave(ficha.clave)
       .catch(siFallaLaAccion(SIN_CONEXION))
       .then((r) => {
-        if (!r.ok) return;
-        alCambiar(r.valor);
-        if (conNombre) setBorrador(r.valor.nombreCorto);
+        if (r.ok) ponerAlDia(r.valor, mandado, visto);
       });
   }
   async function deshacerCon(
@@ -186,10 +209,14 @@ export function FichaClave({
     const guardada = vistoDe(estadoGuardado(ficha));
     const delNombre = cambio.nombreCorto !== guardada.nombre_corto;
     const visto =
-      loVisto ?? (delNombre && sinGuardar ? congelar({ ...guardada, ...sinGuardar }) : guardada);
+      loVisto ??
+      (delNombre && sinGuardar
+        ? congelar({ ...guardada, nombre_corto: sinGuardar.nombre_corto })
+        : guardada);
+    const version = delNombre && sinGuardar ? sinGuardar.version : ficha.version;
     guardar<ConChoque<ClaveGuardada>>(
       () =>
-        guardarClave(ficha.clave, cambio, ficha.version, {
+        guardarClave(ficha.clave, cambio, version, {
           visto,
           clave: claveDe(loQueSeManda(cambio, visto, tras)),
         })
@@ -198,7 +225,8 @@ export function FichaClave({
             if (esViejo(r)) {
               // Otra persona ya lo cambió y no se sabe qué: se enseña, y volver a guardar es otro guardado.
               guardado({});
-              releer();
+              if (delNombre) releer(borrador);
+              else releer();
             }
             return apartarChoque(r);
           }),
@@ -210,7 +238,7 @@ export function FichaClave({
             mio: { nombre_corto: cambio.nombreCorto },
             visto: { ...visto },
             descripcion: ficha.clave,
-            nombreVisto: { nombre_corto: visto.nombre_corto },
+            nombreVisto: { nombre_corto: visto.nombre_corto, version },
             poner: () =>
               cambiar(cambio, mensaje, alTerminar, vistoTrasChoque(visto, choque), choque),
           });
@@ -219,11 +247,8 @@ export function FichaClave({
         const { ficha: nueva, reemplazo } = r.valor;
         setPendiente(null);
         guardado({});
-        if (delNombre) {
-          setSinGuardar(null);
-          setBorrador(nueva.nombreCorto);
-        }
-        alCambiar(nueva);
+        if (delNombre) ponerAlDia(nueva, borrador, nombreDe(nueva), true);
+        else ponerAlDia(nueva, null);
         // Lo visto es lo que este guardado dejó: lo que otro cambió después no se toca.
         return conDeshacer(mensaje, reemplazo, ({ antes, dejo, version }) =>
           deshacerCon(
@@ -347,7 +372,7 @@ export function FichaClave({
         const { ficha: nueva, reemplazo } = r.valor;
         setPendiente(null);
         guardado({});
-        alCambiar(nueva);
+        ponerAlDia(nueva, null);
         if (veredicto === "misma") {
           setBuscandoEquivalente(false);
           setTextoEquivalente("");
@@ -405,9 +430,10 @@ export function FichaClave({
           const suelto = pendiente?.nombreVisto ? nombreDeAhora(pendiente.choque) : null;
           setPendiente(null);
           if (suelto === null) return releer();
+          const queda = suelto || ficha.nombreCortoFabrica;
           setSinGuardar(null);
-          setBorrador(suelto || ficha.nombreCortoFabrica);
-          releer(true);
+          setBorrador(queda);
+          releer(queda, { nombre_corto: suelto || null, version: ficha.version });
         }}
         alPoner={() => pendiente?.poner()}
       />

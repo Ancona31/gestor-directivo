@@ -7,6 +7,7 @@ import { limpiarTexto } from "@/lib/material/claves";
 import {
   CLAVES_JUEGO_MAX,
   dejarEnJuego,
+  juegoTrasRechazo,
   NOMBRE_JUEGO_MAX,
   nombreOcupado,
   type ClaveDeJuego,
@@ -16,6 +17,7 @@ import {
 } from "@/lib/material/sistemas";
 import { apartarChoque, esViejo, type ConChoque } from "@/lib/material/guardado";
 import { loQueSeManda } from "@/lib/material/repetir";
+import { versionDeLoVisto } from "@/lib/material/tras-rechazo";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { useCambios } from "../../../jefatura/_componentes/useCambios";
 import { ConfirmarAjuste, FilaAjuste, Grupo } from "../proveedores/piezas";
@@ -56,11 +58,20 @@ export function EditorJuego({
   // El juego como estaba al abrirlo, aunque la lista se vuelva a leer mientras se cambia.
   const { visto, clave, guardado } = useVisto(juego?.id ?? "nuevo", vistoDeJuego(juego));
   const [choque, setChoque] = useState<Choque | null>(null);
+  /** Lo que se mandó y se rechazó sin decir qué cambió, hasta que la lista traiga el juego de ahora. */
+  const [rechazado, setRechazado] = useState<{ nombre: string; version: number } | null>(null);
   const [nombre, setNombre] = useState(juego?.nombre ?? "");
   const [claves, setClaves] = useState<ClaveDeJuego[]>(juego?.claves ?? []);
   const [texto, setTexto] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [ajustar, setAjustar] = useState(false);
+  if (rechazado && juego && juego.version !== rechazado.version) {
+    const queda = juegoTrasRechazo({ nombre, claves }, visto, juego, rechazado.nombre);
+    setRechazado(null);
+    setNombre(queda.nombre);
+    setClaves(queda.claves);
+    guardado(queda.visto);
+  }
   const activo = juego?.activo ?? true;
   const choca = nombreOcupado(nombre, juegos, juego?.id ?? null);
   const puestas = new Set(claves.map((c) => c.clave));
@@ -87,17 +98,19 @@ export function EditorJuego({
       return setError("Un juego completo no puede quedar vacío: agrégale al menos una pieza.");
     setError(null);
     const lista = claves.map((c) => c.clave);
+    const version = juego ? versionDeLoVisto(desde, vistoDeJuego(juego), juego.version) : 0;
     guardar<ConChoque<JuegoMaterial>>(
       () =>
-        guardarJuego(juego?.id ?? null, n, lista, juego?.version ?? 0, {
+        guardarJuego(juego?.id ?? null, n, lista, version, {
           visto: juego ? desde : null,
           clave: clave(loQueSeManda({ n, lista }, juego ? desde : null, tras)),
         })
           .catch(siFallaLaAccion(SIN_CONEXION))
           .then((r) => {
             if (esViejo(r)) {
-              // La lista se vuelve a leer sola; guardar otra vez ya es otro guardado.
+              // La lista se vuelve a leer sola y al llegar se junta; guardar otra vez ya es otro guardado.
               guardado(desde);
+              setRechazado({ nombre, version });
             }
             return apartarChoque(r);
           }),

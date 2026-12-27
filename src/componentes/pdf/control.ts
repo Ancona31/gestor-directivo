@@ -268,8 +268,13 @@ export class ControlLector {
     } catch (e) {
       // Cancelada: ya no se veía. Lo demás es de esa hoja: se dice en ella y las otras siguen.
       if (this.enCurso === turno && (e as Error)?.name !== "RenderingCancelledException") {
-        this.fallidas.add(i);
-        this.caja(i)?.setAttribute("data-fallo", "");
+        const previo = this.dibujos.get(i);
+        // Si solo falló al volverla nítida, se queda la que había y no se repite a ese tamaño.
+        if (previo) previo.escala = escala;
+        else {
+          this.fallidas.add(i);
+          this.caja(i)?.setAttribute("data-fallo", "");
+        }
       }
     }
     if (this.enCurso !== turno) return vaciar(lienzo);

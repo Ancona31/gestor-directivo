@@ -103,15 +103,40 @@ async function prepararPdfjs() {
   await r.blob();
 }
 
+const DANADO: Estado = {
+  fase: "falla",
+  titulo: "No se pudo abrir el archivo",
+  texto: "Puede estar dañado. Descárgalo para abrirlo con otra aplicación.",
+  conArchivo: true,
+};
+
+/** Lo que mide cada hoja. Una dañada toma la medida de otra y se dice en ella; null: ninguna sirve. */
+async function medidasDe(doc: PDFDocumentProxy): Promise<Medida[] | null> {
+  const leidas = await Promise.all(
+    Array.from({ length: doc.numPages }, (_, i) =>
+      doc.getPage(i + 1).then(
+        (hoja): Medida | null => {
+          const { width, height } = hoja.getViewport({ scale: 1 });
+          return width > 0 && height > 0 ? { ancho: width, alto: height } : null;
+        },
+        () => null,
+      ),
+    ),
+  );
+  const alguna = leidas.find((m) => m !== null);
+  return alguna ? leidas.map((m) => m ?? alguna) : null;
+}
+
 function fallaDe(e: unknown, conArchivo: boolean): Estado {
   const nombre = e instanceof Error ? e.name : "";
-  if (conArchivo && /^(InvalidPDF|Password)Exception$/.test(nombre))
+  if (conArchivo && nombre === "PasswordException")
     return {
       fase: "falla",
-      titulo: "No se pudo abrir el archivo",
-      texto: "Puede estar dañado. Descárgalo para abrirlo con otra aplicación.",
+      titulo: "Este archivo tiene contraseña",
+      texto: "Descárgalo para abrirlo con otra aplicación.",
       conArchivo,
     };
+  if (conArchivo && nombre === "InvalidPDFException") return DANADO;
   if (!navigator.onLine)
     return {
       fase: "falla",
@@ -172,13 +197,8 @@ function Documento({
         tarea = await abrirPdf(new Uint8Array(await archivo.arrayBuffer()));
         if (senal.aborted) return void tarea.destroy();
         const doc = await tarea.promise;
-        const medidas = await Promise.all(
-          Array.from({ length: doc.numPages }, async (_, i) => {
-            const { width, height } = (await doc.getPage(i + 1)).getViewport({ scale: 1 });
-            return { ancho: width, alto: height };
-          }),
-        );
-        if (!senal.aborted) setEstado({ fase: "listo", doc, medidas });
+        const medidas = await medidasDe(doc);
+        if (!senal.aborted) setEstado(medidas ? { fase: "listo", doc, medidas } : DANADO);
       } catch (e) {
         if (!senal.aborted) setEstado(fallaDe(e, archivo !== null));
       }
