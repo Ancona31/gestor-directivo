@@ -1,4 +1,4 @@
--- 1405 · Acceso: lo que faltaba antes de encender la protección de guardados.
+-- 1410 · Acceso: lo que faltaba antes de encender la protección de guardados.
 --
 --  A. app.fn_configurar_servicio: camas censables, horario de atención de la jefatura y umbrales, con la regla «esto es
 --     lo que vi». Cada dato se compara solo: lo que otra persona haya cambiado en lo demás no estorba.

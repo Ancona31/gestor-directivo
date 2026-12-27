@@ -32,7 +32,7 @@ interface Ajuste {
 const SIN_DATOS = {};
 
 /**
- * Guardar camas, umbrales y horario de la jefatura con la regla de «esto es lo que vi» (1405): la clave contra
+ * Guardar camas, umbrales y horario de la jefatura con la regla de «esto es lo que vi» (1410): la clave contra
  * repetidos, la tarjeta si otra persona cambió antes el mismo dato y «Deshacer», que solo regresa lo propio.
  */
 export function useAjustesDelServicio({

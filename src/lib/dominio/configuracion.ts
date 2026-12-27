@@ -176,7 +176,7 @@ export function errorCamas(valor: number | null): string | null {
 }
 
 /**
- * Lo que se guarda de una vez, con el nombre de cada dato en app.fn_configurar_servicio (1405): «camas», los cuatro del
+ * Lo que se guarda de una vez, con el nombre de cada dato en app.fn_configurar_servicio (1410): «camas», los cuatro del
  * horario de la jefatura (los cuatro en null: sin turnos) o la clave de un umbral. Solo va lo que se toca.
  */
 export type DatosDelServicio = Record<string, number | string | number[] | null>;
