@@ -379,3 +379,11 @@ Palabras de Ángel, en `docs/especificacion/origen/material-de-osteosintesis.md`
 - **105: PR 332** en `ff99ef12` (1457), pedida la revisión a Quirófano; dicho a Quirófano y a Piso cómo llamarlo. La prueba pasa 8 de 8. Montaje apagado.
 - **Al unirse el 320 antes que el 332:** en el 332 hay que traer `develop`, y en la prueba 1454 cambiar `fn_marcar_vale_impreso(uuid, uuid)` por la de tres datos. El número del 332 va después del 320.
 - **Sigue:** las respuestas de las revisiones; luego las que lleguen de otros (Ajustes de Quirófano, 82 y 72 de Piso). Hay un recordatorio programado para las 03:06 UTC.
+
+### 02:55 UTC del 27-dic
+- **327 unido** (1404). **329, 318 y 330: pasan**; ya enviados a Piso, Quirófano y PM.
+- **320, 326 y 332 pasaron con Quirófano.** Ya renombradas aquí a 1412 (`/home/user/wt/m2`), 1413 (`m3`) y 1414 (`v105`), con `develop` de las 02:45; **sin subir**. Entran en ese orden, después del 328 (1411): el PM avisa para traer `develop` y subirlas. Las tres juntas pasan en una base local, con 999, 1486 y 1487. Al traer lo unido:
+  - en el 326, choque en este archivo (van los dos renglones) y en los `import` de `e2e/material-guardados.spec.ts` (van todos);
+  - en el 332, choque en `guardados-permitidos.json`, y en la prueba 1412 cambiar `fn_marcar_vale_impreso(uuid, uuid)` por `(uuid, uuid, uuid)`.
+- **Ángel (02:25, por el PM): la misma clave con terminación .01 y .02 «Son piezas distintas».** PR aparte: guardarlas separadas, cada una con su precio y su terminación a la vista, también al pedir material y en la hoja de consumo; al volver a subir un contrato guardado, no se duplican ni se pierde lo pedido; en los contratos donde ya se juntó alguna, avisar que conviene subirlos de nuevo, sin cambiar nada solo. Lo revisa Quirófano.
+- **Diseño del PR de terminaciones:** columna `terminacion` ('' si no trae) en `contrato_claves`, y en los renglones del pedido y de lo usado. La base la saca de `clave_excel`. Todas las terminaciones de una clave son del mismo contrato a la vez (límite por decir al PM): así «quién la trae» sigue siendo por clave. El renglón guardado sin terminación toma la primera del Excel y conserva su id. El Excel de Ángel no trae terminaciones.
