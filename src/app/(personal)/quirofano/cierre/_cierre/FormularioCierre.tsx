@@ -55,7 +55,7 @@ import {
 import { CapturaMaterialUsado } from "@/componentes/material";
 import { claveDeEnvio, SIN_CONEXION } from "@/componentes/material/fuentes";
 import { cirujanosDelDia, conCirujanoDeLaLista } from "@/lib/dominio/quirofano/cirujanos";
-import { fechaEnZona } from "@/lib/dominio/fechas";
+import { fechaEn } from "@/lib/dominio/fechas";
 import {
   borradorDeUsado,
   cargaDeUsado,
@@ -194,7 +194,7 @@ export function FormularioCierre({
     }),
   );
   // El suplente de fuera solo se ofrece si suplía el día que se operó, o si la cirugía ya era suya.
-  const dia = fechaEnZona(new Date(escrito.entrada), c.zona);
+  const dia = fechaEn(new Date(escrito.entrada), c.zona);
   const cirujanos = cirujanosDelDia(c.cirujanos, dia, c.cirujano_id);
   const e = conCirujanoDeLaLista(escrito, cirujanos);
   const router = useRouter();
