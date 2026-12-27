@@ -11,7 +11,9 @@ import type {
   PendienteDeLaCaptura,
 } from "@/lib/dominio/censo";
 import type { HistoricoCrudo } from "@/lib/dominio/historico-labs";
+import type { Json } from "@/tipos/bd";
 import { errorCenso } from "./errores";
+import type { VistoParaLaBase } from "./operaciones";
 
 async function rpc<T>(
   cliente: ClienteSupabase,
@@ -56,6 +58,8 @@ export async function capturarBateria(
   clave: string,
   /** El pendiente que se recaba (0593): la base cierra ESE pendiente con lo suyo. */
   pendienteId?: string | null,
+  /** Lo que se veía: si otra persona lo cambió, no se guarda (1463). Sin él, solo agrega la toma. */
+  visto?: VistoParaLaBase,
 ): Promise<ResultadoBateria> {
   const r = await rpc<{
     bateria_id: string;
@@ -76,6 +80,7 @@ export async function capturarBateria(
     p_con_hora: entrada.conHora,
     ...(entrada.contexto ? { p_contexto: entrada.contexto } : {}),
     ...(pendienteId ? { p_pendiente: pendienteId } : {}),
+    ...(visto ? { p_visto: visto as unknown as Json } : {}),
   });
   return {
     bateriaId: r.bateria_id,

@@ -353,11 +353,16 @@ export function EmbudoProtocolo({
         datos: p,
         claves,
         pendientes: paciente.porCerrar,
+        visto: vigente.loQueSeVio(),
       });
       if (r.ok) {
         guardado = true;
         quitarBorrador(espacio, paciente.estanciaId);
         router.replace(`/censo/ingresar/listo?e=${paciente.estanciaId}&r=protocolo`);
+        return;
+      }
+      if (r.cambio) {
+        setError({ codigo: "dato", texto: vigente.cambioAlGuardar() });
         return;
       }
       if (r.codigo === "regla") {

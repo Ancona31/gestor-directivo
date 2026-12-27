@@ -26,6 +26,7 @@ import {
   iniciarManejoConjunto,
   marcarCirugiaMayor,
   marcarSalidaOperado,
+  decidirPendiente,
   resolverPendiente,
   pacientePorNss,
   urgenciaDelIngreso,
@@ -61,6 +62,7 @@ import {
   type DatosProtocolo,
   type FaltaProtocolo,
 } from "@/lib/dominio/censo/ingreso";
+import { cambioLoVisto, vistoDelEmbudoValido } from "@/lib/dominio/censo";
 import { validarNssCaptura } from "@/lib/dominio/nss";
 import { leerZonaDeLaUnidad } from "./zona";
 import { cerrarEstudioDeImagen, prepararEstudioDeImagen } from "./estudios-de-imagen";
@@ -469,6 +471,13 @@ export interface ClavesProtocolo {
   vpa: string;
 }
 
+/** `cambio`: no se guardó porque otra persona cambió algo de lo que se veía. */
+export type RespuestaProtocolo = Resultado<
+  { estado: EstadoEstancia },
+  CodigoFalla,
+  { cambio?: boolean }
+>;
+
 /** Completar protocolo: lo capturado (batería, estudios ya hechos, valoraciones) en su orden. */
 export async function guardarProtocoloCompleto(
   cliente: ClienteSupabase,
@@ -479,9 +488,12 @@ export async function guardarProtocoloCompleto(
     claves: ClavesProtocolo;
     /** El pendiente abierto que cierra cada valoración: si otra persona ya lo cerró, la base no la guarda. */
     pendientes?: { vpo: string | null; vpa: string | null };
+    /** Lo que se veía: con cada parte, la base no guarda si otra persona lo cambió (1463). Una versión anterior no lo manda. */
+    visto?: unknown;
   },
-): Promise<Respuesta<{ estado: EstadoEstancia }>> {
+): Promise<RespuestaProtocolo> {
   const { estanciaId, falta, datos, claves } = entrada ?? ({} as typeof entrada);
+  const visto = vistoDelEmbudoValido(entrada?.visto);
   if (
     !UUID.test(String(estanciaId)) ||
     !claves ||
@@ -513,10 +525,12 @@ export async function guardarProtocoloCompleto(
         estanciaId,
         entradaDeBateria(datos.bateria, { soloFijos: renglones, zona }),
         claves.labs,
+        null,
+        visto,
       );
     } else if (datos.labsModo === "tomados") {
       const id = await pendienteAbierto(cliente, estanciaId, "labs_prequirurgicos");
-      if (id) await resolverPendiente(cliente, id, "Se tomaron; falta el resultado");
+      if (id) await decidirPendiente(cliente, id, "hecho", "Se tomaron; falta el resultado", visto);
     }
     for (const [hecho, tipo] of [
       [datos.ecg, "ecg"],
@@ -525,7 +539,7 @@ export async function guardarProtocoloCompleto(
     ] as const) {
       if (hecho !== true) continue;
       const id = await pendienteAbierto(cliente, estanciaId, tipo);
-      if (id) await resolverPendiente(cliente, id, "Ya está");
+      if (id) await decidirPendiente(cliente, id, "hecho", "Ya está", visto);
     }
     for (const tipo of ["vpo", "vpa"] as const) {
       const v = datos[tipo];
@@ -540,6 +554,7 @@ export async function guardarProtocoloCompleto(
               : (tipo === "vpo" ? datos.vpoNota : datos.vpaNota)?.trim() || undefined,
           clave: tipo === "vpo" ? claves.vpo : claves.vpa,
           pendiente: entrada.pendientes?.[tipo] ?? undefined,
+          visto,
         });
     }
     const { data: e } = await cliente
@@ -549,7 +564,7 @@ export async function guardarProtocoloCompleto(
       .maybeSingle();
     return { ok: true, valor: { estado: (e?.estado ?? "recien_ingresado") as EstadoEstancia } };
   } catch (e) {
-    return { ok: false, ...falla(e) };
+    return { ok: false, ...falla(e), cambio: e instanceof ErrorCenso && cambioLoVisto(e.choque) };
   }
 }
 

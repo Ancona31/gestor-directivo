@@ -122,7 +122,7 @@ grant execute on all functions in schema pg_temp to public;
 do $$
 begin
   assert not has_function_privilege('authenticated', 'app.texto_pendiente_normalizado(text)', 'EXECUTE');
-  assert has_function_privilege('authenticated', 'app.fn_decidir_pendiente(uuid, public.decision_pendiente, text)', 'EXECUTE');
+  assert has_function_privilege('authenticated', 'app.fn_decidir_pendiente(uuid, public.decision_pendiente, text, jsonb)', 'EXECUTE');
 end $$;
 
 -- Pacientes.

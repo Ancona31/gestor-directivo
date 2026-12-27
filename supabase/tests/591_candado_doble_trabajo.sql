@@ -89,10 +89,10 @@ begin
   assert not has_function_privilege('authenticated', 'app.pendiente_ya_cerrado_por_mi(public.pendientes)', 'EXECUTE');
   assert not has_function_privilege('authenticated', 'app.solicitud_ya_registrada_por_mi(public.pendientes)', 'EXECUTE');
   assert has_function_privilege('authenticated',
-    'app.fn_capturar_valoracion(uuid, public.tipo_valoracion, public.resultado_valoracion, date, text, text, uuid, uuid)',
+    'app.fn_capturar_valoracion(uuid, public.tipo_valoracion, public.resultado_valoracion, date, text, text, uuid, uuid, jsonb)',
     'EXECUTE');
   assert not has_function_privilege('anon',
-    'app.fn_capturar_valoracion(uuid, public.tipo_valoracion, public.resultado_valoracion, date, text, text, uuid, uuid)',
+    'app.fn_capturar_valoracion(uuid, public.tipo_valoracion, public.resultado_valoracion, date, text, text, uuid, uuid, jsonb)',
     'EXECUTE');
   -- «hace cuánto», sin zona horaria.
   assert app.hace_cuanto(now()) = 'hace un momento';

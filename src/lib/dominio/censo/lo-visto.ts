@@ -154,18 +154,54 @@ export interface LaboratoriosVistos {
   pedido: "por_pedir" | "pedidos" | null;
 }
 type LaboratorioVisto = { id: string; valor: number };
-/** El estudio que sigue pendiente. */
-export type EstudioAbierto = { id: string; tipo: "ecg" | "rx_lesion" | "rx_torax" };
+/** El estudio que sigue pendiente. `pedido`: ya se pidió y falta que esté; un borrador de antes no lo dice. */
+export type EstudioAbierto = {
+  id: string;
+  tipo: "ecg" | "rx_lesion" | "rx_torax";
+  pedido?: boolean;
+};
 
 /** De eso, lo que enseña un embudo: va con su guardado, y la base no guarda si otra persona cambió algo (1459). */
 export type LoVistoDelEmbudo = Visto<Partial<Vigente>>;
 
 /** Los nombres que puede traer: los de `Vigente` que la base compara. */
-const COMPARA: readonly (keyof Vigente)[] = ["cama", "estado", "pendientes", "hoy", "valoracion"];
+const COMPARA: readonly (keyof Vigente)[] = [
+  "cama",
+  "estado",
+  "pendientes",
+  "hoy",
+  "valoracion",
+  "vpo",
+  "vpa",
+  "labs",
+  "estudios",
+];
 const soloId = (x: unknown): { id: string } | null => {
   const id = texto(objeto(x).id);
   return id ? { id } : null;
 };
+const LABORATORIOS = ["hb", "tp", "plaquetas", "glucosa", "tsh"] as const;
+function labsVistos(x: unknown): Record<string, unknown> | undefined {
+  const o = objeto(x);
+  const { valores } = o;
+  if (!valores || typeof valores !== "object") return undefined;
+  const pedido = o.pedido === "por_pedir" || o.pedido === "pedidos" ? o.pedido : null;
+  return {
+    valores: Object.fromEntries(
+      LABORATORIOS.flatMap((k) => {
+        const v = soloId((valores as Objeto)[k]);
+        return v ? [[k, v]] : [];
+      }),
+    ),
+    pedido,
+  };
+}
+const estudiosVistos = (x: readonly unknown[]) =>
+  x.flatMap((y) => {
+    const v = soloId(y);
+    const { pedido } = objeto(y);
+    return v ? [{ ...v, ...(typeof pedido === "boolean" && { pedido }) }] : [];
+  });
 
 /**
  * Lo que llega del navegador, con la forma que conoce la base; undefined si no viene nada (una versión anterior): se guarda sin
@@ -180,6 +216,11 @@ export function vistoDelEmbudoValido(x: unknown): Record<string, unknown> | unde
     else if (d === "estado") Object.assign(v, estadoVistoValido(o));
     else if (d === "pendientes") {
       if (Array.isArray(o[d])) v[d] = o[d].filter((p) => typeof p === "string");
+    } else if (d === "labs") {
+      const labs = labsVistos(o[d]);
+      if (labs) v[d] = labs;
+    } else if (d === "estudios") {
+      if (Array.isArray(o[d])) v[d] = estudiosVistos(o[d]);
     } else v[d] = soloId(o[d]);
   }
   return Object.keys(v).length ? v : undefined;

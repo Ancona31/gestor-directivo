@@ -104,7 +104,9 @@ function decirAhora(d: DatoVigente, v: Vigente): string {
   }
   if (d === "labs") return `Ahora: ${decirLabs(v.labs)}`;
   if (d === "estudios") {
-    const faltan = (v.estudios ?? []).map((x) => ETIQUETA_PENDIENTE[x.tipo]);
+    const faltan = (v.estudios ?? []).map(
+      (x) => `${ETIQUETA_PENDIENTE[x.tipo]}${x.pedido ? " (ya se pidió)" : ""}`,
+    );
     return `Ahora: ${faltan.length ? `faltan ${faltan.join(", ")}` : "ninguno pendiente"}`;
   }
   if (d === "decisiones") {

@@ -540,6 +540,7 @@ export async function capturarValoracion(
     clave?: string;
     /** El pendiente VPO/VPA que esta captura cierra: candado contra el doble trabajo (0591). */
     pendiente?: string;
+    visto?: VistoParaLaBase;
   },
 ): Promise<Valoracion> {
   return llamar(
@@ -554,6 +555,7 @@ export async function capturarValoracion(
       p_riesgo: v.riesgo,
       p_nota: v.nota,
       p_clave_idempotencia: v.clave,
+      p_visto: v.visto as unknown as Json | undefined,
     }),
   );
 }
@@ -1497,11 +1499,17 @@ export async function decidirPendiente(
   pendienteId: string,
   decision: DecisionPendiente,
   nota?: string,
+  visto?: VistoParaLaBase,
 ): Promise<{ pendiente: Pendiente; siguiente: Pendiente | null; repetido?: boolean }> {
   return (await llamar(
     cliente,
     "fn_decidir_pendiente",
-    sinVacios({ p_pendiente: pendienteId, p_decision: decision, p_nota: nota }),
+    sinVacios({
+      p_pendiente: pendienteId,
+      p_decision: decision,
+      p_nota: nota,
+      p_visto: visto as unknown as Json | undefined,
+    }),
   )) as unknown as { pendiente: Pendiente; siguiente: Pendiente | null; repetido?: boolean };
 }
 

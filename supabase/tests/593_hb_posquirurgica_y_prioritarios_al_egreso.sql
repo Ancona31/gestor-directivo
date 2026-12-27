@@ -92,7 +92,7 @@ grant select, insert, update on k to authenticated;
 do $$
 declare
   f text;
-  sig constant text := 'app.fn_capturar_bateria(uuid, timestamptz, uuid, jsonb, jsonb, boolean, public.contexto_laboratorio, uuid, uuid)';
+  sig constant text := 'app.fn_capturar_bateria(uuid, timestamptz, uuid, jsonb, jsonb, boolean, public.contexto_laboratorio, uuid, uuid, jsonb)';
 begin
   assert has_function_privilege('authenticated', sig, 'EXECUTE');
   assert not has_function_privilege('anon', sig, 'EXECUTE');
