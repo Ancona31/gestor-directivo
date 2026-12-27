@@ -11,6 +11,7 @@ import type { MotivoSinProtocolo } from "@/lib/dominio/censo/sin-protocolo";
 import type { MotivoSinCirugia } from "@/lib/dominio/censo/salidas";
 import type { Database, Json } from "@/tipos/bd";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
+import { vistoDelEmbudoValido } from "@/lib/dominio/censo";
 import type { Visto } from "@/lib/dominio/guardado";
 import type {
   AntecedenteVisto,
@@ -77,6 +78,8 @@ async function llamar<N extends keyof FuncionesApp>(
 
 /** Lo que se veía al guardar (`vistoDelEmbudoValido`): la base no guarda si otra persona lo cambió. Sin él, no compara (1459). */
 export type VistoParaLaBase = Record<string, unknown>;
+/** Lo visto tal como llega de quien llama, con la forma que conoce la base. */
+const loVisto = (x: unknown) => vistoDelEmbudoValido(x) as unknown as Json | undefined;
 
 const sinVacios = <T extends Record<string, unknown>>(o: T) =>
   Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && v !== null)) as T;
@@ -636,7 +639,7 @@ export async function valoracionNoApta(
     pasaA?: string;
     pedidos: readonly PedidoDelHilo[];
     clave?: string;
-    visto?: VistoParaLaBase;
+    visto?: unknown;
   },
 ): Promise<RespuestaHilo> {
   return respuestaHilo(
@@ -650,7 +653,7 @@ export async function valoracionNoApta(
         p_pasa_a: d.pasaA,
         p_pedidos: pedidosJson(d.pedidos),
         p_clave: d.clave,
-        p_visto: d.visto as unknown as Json | undefined,
+        p_visto: loVisto(d.visto),
       }),
     ),
   );
@@ -682,7 +685,7 @@ export async function agregarPedido(
   cliente: ClienteSupabase,
   nodoId: string,
   pedidos: readonly PedidoDelHilo[],
-  visto?: VistoParaLaBase,
+  visto?: unknown,
 ): Promise<{ hijos: RespuestaHilo["hijos"]; fase: string | null }> {
   const r = (await llamar(
     cliente,
@@ -690,7 +693,7 @@ export async function agregarPedido(
     sinVacios({
       p_nodo: nodoId,
       p_pedidos: pedidosJson(pedidos),
-      p_visto: visto as unknown as Json | undefined,
+      p_visto: loVisto(visto),
     }),
   )) as Record<string, unknown> | null;
   return {
@@ -821,7 +824,7 @@ export async function yaEnCondiciones(
   nota?: string,
   clave?: string,
   motivo?: MotivoCorregido | null,
-  visto?: VistoParaLaBase,
+  visto?: unknown,
 ): Promise<{ actualizacionId: string; cerrados: number }> {
   const r = (await llamar(
     cliente,
@@ -832,7 +835,7 @@ export async function yaEnCondiciones(
       p_clave: clave,
       p_motivo: motivo?.texto,
       p_motivo_visto: motivo?.visto ?? undefined,
-      p_visto: visto as unknown as Json | undefined,
+      p_visto: loVisto(visto),
     }),
   )) as Record<string, unknown> | null;
   return {

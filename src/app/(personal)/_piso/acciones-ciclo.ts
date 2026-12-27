@@ -35,7 +35,6 @@ import { sinRespuestaDeLaBase } from "@/lib/datos/censo/errores";
 import {
   motivoCorregido,
   NOTA_CON_FOTO,
-  vistoDelEmbudoValido,
   type LoVistoDelEmbudo,
   type MotivoCorregido,
   type ResultadoValoracion,
@@ -363,7 +362,7 @@ export async function valoracionNoAptaAccion(
       pasaA: limpio(d.pasaA, 80),
       pedidos: pedidosLimpios(d.pedidos),
       clave: claveValida(clave),
-      visto: vistoDelEmbudoValido(visto),
+      visto,
     }),
   );
 }
@@ -399,7 +398,7 @@ export async function agregarPedidoAccion(
   if (!UUID.test(nodoId)) return { ok: false, error: "Pendiente desconocido." };
   const limpios = pedidosLimpios(pedidos);
   if (!limpios.length) return { ok: false, error: "Marca lo que pidió." };
-  return conCaptura((c) => agregarPedido(c, nodoId, limpios, vistoDelEmbudoValido(visto)));
+  return conCaptura((c) => agregarPedido(c, nodoId, limpios, visto));
 }
 
 /** «Deshacer» de una respuesta del hilo: 10 min, quien la capturó o el jefe (la base decide). */
@@ -502,7 +501,7 @@ export async function yaEnCondicionesAccion(
       limpio(nota, 1000),
       claveValida(clave),
       motivoCorregido(motivo),
-      vistoDelEmbudoValido(visto),
+      visto,
     ),
   );
 }
