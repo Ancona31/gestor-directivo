@@ -97,6 +97,7 @@ const TEXTOS_AUSENCIA = {
   persona_de_baja: "Esa persona está de baja.",
   nadie_falta: "Ese día no falta nadie en la guardia.",
   suplente_no_disponible: "Ese residente está ausente o ya está en la guardia. Elige otro.",
+  fuera_de_su_rotacion: "Ese día ese residente no está en su rotación. Elige otro.",
   fuera_incompleto: "Revisa el nombre y la matrícula del suplente.",
   duplicado: "Esa matrícula ya la tiene alguien del hospital. Revísala.",
 };
