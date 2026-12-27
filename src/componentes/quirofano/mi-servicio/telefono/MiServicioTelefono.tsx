@@ -9,7 +9,6 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
-  useTransition,
   type CSSProperties,
   type ReactNode,
 } from "react";
@@ -171,6 +170,7 @@ import { reacomodar } from "@/lib/dominio/quirofano/mi-servicio/cola";
 import { PendientesMs } from "../PendientesMs";
 import { useAdelantos } from "../useAdelantos";
 import { useAlSoltarLlegada } from "../useAlSoltarLlegada";
+import { useEnCurso } from "../useEnCurso";
 import {
   SelectorDias,
   VistaDiaTel,
@@ -202,6 +202,8 @@ export function useModoMs(): ModoPantalla {
 type Aviso = {
   titulo: string;
   mensaje?: string;
+  /** De qué paciente es: puede haber ya otra tomada. */
+  deQuien?: string;
   tono: "verde" | "naranja" | "rojo" | "acento";
   deshacer?: boolean;
   /** Se queda hasta que se toca o llega otro. */
@@ -301,15 +303,23 @@ export function MiServicioTelefono({
       revisar?: () => void,
       /** La que ya se veía en su lugar regresó: el motivo se queda hasta que se lea. */
       regreso = false,
+      deQuien?: string,
     ) =>
       seQueda(r)
         ? avisar({
             titulo: r.mensaje,
+            deQuien,
             tono: "naranja",
             fijo: true,
             revisar: r.pista === SIN_SABER ? revisar : undefined,
           })
-        : avisar({ titulo: "No se pudo", mensaje: r.mensaje, tono: "rojo", fijo: regreso }),
+        : avisar({
+            titulo: "No se pudo",
+            mensaje: r.mensaje,
+            deQuien,
+            tono: "rojo",
+            fijo: regreso,
+          }),
     [avisar],
   );
   /** Lo que se ve: lo leído con lo que se está guardando ya en su lugar. */
@@ -369,7 +379,7 @@ export function MiServicioTelefono({
   const [pideCodigo, setPideCodigo] = useState<PideCodigo | null>(null);
   const [errorFicha, setErrorFicha] = useState<string | null>(null);
   const [pila, setPila] = useState<PasoDeshacer[]>([]);
-  const [ocupado, iniciar] = useTransition();
+  const [ocupado, iniciar] = useEnCurso();
   const conCodigo = useRef(new Set<string>());
   const cuerpo = useRef<HTMLDivElement>(null);
 
@@ -424,10 +434,22 @@ export function MiServicioTelefono({
   const dudas = useRef(new Set<string>());
   /**
    * Guarda sin afirmar lo que no se sabe (si se pierde la respuesta, primero mira si quedó), en su turno,
-   * y vuelve a leer. Con `adelanto`, la cirugía ya se ve en su lugar. Llamarla FUERA de una transición: lo
-   * que se pinta adentro espera a que termine.
+   * y vuelve a leer. Con `adelanto`, la cirugía ya se ve en su lugar.
    */
   const leida = datos.lectura;
+  const deQuien = useCallback(
+    (op: OpComprobable): string | undefined => {
+      const p =
+        op.op === "programar"
+          ? [...cola.piso, ...cola.externa, ...cola.suspendidas].find((x) => x.ref.id === op.ref.id)
+              ?.paciente
+          : "programacionId" in op && lectura
+            ? cirugiaPorId(lectura, op.programacionId)?.paciente
+            : undefined;
+      return p && (p.nombre ?? p.iniciales);
+    },
+    [cola, lectura],
+  );
   const guardar = useCallback(
     <T extends object>(
       op: OpComprobable,
@@ -442,10 +464,11 @@ export function MiServicioTelefono({
           pista: o.pista,
           dudas: dudas.current,
           soloRevisar: o.soloRevisar,
-          alRevisar: () => avisar({ titulo: REVISANDO, tono: "naranja", fijo: true }),
+          alRevisar: () =>
+            avisar({ titulo: REVISANDO, deQuien: deQuien(op), tono: "naranja", fijo: true }),
         }),
       ),
-    [leida, enFila, avisar],
+    [leida, enFila, avisar, deQuien],
   );
   /** Cómo se pinta esa operación mientras se guarda; null si no mueve nada a la vista. */
   const adelantoDe = useCallback(
@@ -561,7 +584,7 @@ export function MiServicioTelefono({
           hacer: () => void deshacerRef.current(paso, true),
         });
       else if (seQueda(r)) {
-        fallo(r, () => void deshacerRef.current(paso, sinProtocolo, true));
+        fallo(r, () => void deshacerRef.current(paso, sinProtocolo, true), false, deQuien(inv));
         if (r.pista === NO_QUEDO) setPila((p) => apilar(p, paso));
       } else
         avisar({
@@ -570,7 +593,7 @@ export function MiServicioTelefono({
           tono: "rojo",
         });
     },
-    [correr, avisar, fallo],
+    [correr, avisar, fallo, deQuien],
   );
   const deshacerRef = useRef(deshacer);
   useEffect(() => {
@@ -657,7 +680,8 @@ export function MiServicioTelefono({
       if (!seQueda(r)) soltarClave(clave);
       if (!r.ok) {
         // Ya llegó otra de «Programar»: de esta solo se dice por qué no quedó.
-        if (suya !== llegadaDeAhora.current && !seQueda(r)) return fallo(r, undefined, true);
+        if (suya !== llegadaDeAhora.current && !seQueda(r))
+          return fallo(r, undefined, true, deQuien(op));
         if (r.codigo === "festivo")
           return setPregunta({
             titulo: `Es ${lectura.festivos[lugar.fecha] ?? "día festivo"}`,
@@ -688,6 +712,7 @@ export function MiServicioTelefono({
           r,
           () => programarItem(item, lugar, duracionMin, { ...o, clave, soloRevisar: true }),
           true,
+          deQuien(op),
         );
       }
       hecho(
@@ -741,7 +766,12 @@ export function MiServicioTelefono({
             hacer: () => moverA(m, lugar, { festivoOk: true }),
           });
         setErrorFicha(r.mensaje);
-        return fallo(r, () => moverA(m, lugar, { ...o, soloRevisar: true }), true);
+        return fallo(
+          r,
+          () => moverA(m, lugar, { ...o, soloRevisar: true }),
+          true,
+          m.c.paciente.nombre ?? m.c.paciente.iniciales,
+        );
       }
       setErrorFicha(null);
       hecho(
@@ -814,7 +844,12 @@ export function MiServicioTelefono({
       );
       if (!r.ok) {
         setErrorFicha(r.mensaje);
-        return fallo(r, () => quitarFecha(c, { soloRevisar: true }));
+        return fallo(
+          r,
+          () => quitarFecha(c, { soloRevisar: true }),
+          false,
+          c.paciente.nombre ?? c.paciente.iniciales,
+        );
       }
       setFichaId(null);
       hecho(
@@ -856,7 +891,13 @@ export function MiServicioTelefono({
       );
       if (!r.ok) {
         setErrorFicha(r.mensaje);
-        if (seQueda(r)) fallo(r, () => duracion(c, min, { soloRevisar: true }));
+        if (seQueda(r))
+          fallo(
+            r,
+            () => duracion(c, min, { soloRevisar: true }),
+            false,
+            c.paciente.nombre ?? c.paciente.iniciales,
+          );
         return;
       }
       setAviso((a) => (a?.titulo === REVISANDO ? null : a));
@@ -1166,7 +1207,8 @@ export function MiServicioTelefono({
           undefined,
           r.avisos,
         );
-      } else fallo(r, () => void contexto.ejecutar(op, { ...o, soloRevisar: true }));
+      } else
+        fallo(r, () => void contexto.ejecutar(op, { ...o, soloRevisar: true }), false, deQuien(op));
       return r;
     },
     deshacerUltimo,
@@ -1731,6 +1773,37 @@ export function MiServicioTelefono({
 
   const fichaTurno = ficha && lectura ? turnoDeProgramacion(lectura, ficha.programacionId) : null;
 
+  // En el teléfono, el que se queda con alguien por colocar: arriba taparía los días que hay que tocar.
+  const avisoAbajo = telefono && !!tomaTelefono && !!aviso?.fijo;
+  const notificacion = (
+    <Notificacion
+      key={aviso?.n}
+      visible={!!aviso}
+      // Solo este: «Revisar» ya puso otro en su lugar.
+      alCerrar={() => setAviso((a) => (a?.n === aviso?.n ? null : a))}
+      titulo={aviso?.titulo ?? ""}
+      mensaje={aviso?.mensaje}
+      deQuien={aviso?.deQuien}
+      icono={aviso?.tono === "rojo" ? "error" : aviso?.tono === "naranja" ? "atencion" : "exito"}
+      tono={aviso?.tono ?? "verde"}
+      duracion={aviso?.fijo ? 0 : 5000}
+      posicion={avisoAbajo ? "abajo" : "pantalla"}
+      accion={
+        aviso?.deshacer
+          ? {
+              etiqueta: "Deshacer",
+              alElegir: () => {
+                setAviso(null);
+                void deshacerUltimo();
+              },
+            }
+          : aviso?.revisar
+            ? { etiqueta: "Revisar", alElegir: aviso.revisar }
+            : undefined
+      }
+    />
+  );
+
   return (
     <ContextoMs.Provider value={contexto}>
       <section
@@ -1777,6 +1850,7 @@ export function MiServicioTelefono({
         {telefono ? (
           <>
             {pantallaTelefono()}
+            {avisoAbajo ? <div className="mst-aviso-abajo">{notificacion}</div> : null}
             {tomaTelefono ?? (
               <PieTelefono>
                 {puede ? (
@@ -1969,30 +2043,7 @@ export function MiServicioTelefono({
           },
         ]}
       />
-      <Notificacion
-        key={aviso?.n}
-        visible={!!aviso}
-        // Solo este: «Revisar» ya puso otro en su lugar.
-        alCerrar={() => setAviso((a) => (a?.n === aviso?.n ? null : a))}
-        titulo={aviso?.titulo ?? ""}
-        mensaje={aviso?.mensaje}
-        icono={aviso?.tono === "rojo" ? "error" : aviso?.tono === "naranja" ? "atencion" : "exito"}
-        tono={aviso?.tono ?? "verde"}
-        duracion={aviso?.fijo ? 0 : 5000}
-        accion={
-          aviso?.deshacer
-            ? {
-                etiqueta: "Deshacer",
-                alElegir: () => {
-                  setAviso(null);
-                  void deshacerUltimo();
-                },
-              }
-            : aviso?.revisar
-              ? { etiqueta: "Revisar", alElegir: aviso.revisar }
-              : undefined
-        }
-      />
+      {avisoAbajo ? null : notificacion}
     </ContextoMs.Provider>
   );
 }

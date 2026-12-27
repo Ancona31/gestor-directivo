@@ -7,6 +7,7 @@ import {
   oirPuesta,
   olvidarPropia,
   ponerDireccion,
+  quitarDeLaBarra,
   sostener,
   verPuesta,
   vigente,
@@ -95,6 +96,23 @@ describe("la dirección que pone la pantalla sin avisarle a Next", () => {
     // Un toque nuevo a «Programar» sí la toma.
     olvidarPropia("/mesa?tomar=A1");
     expect(yaSeQuito("tomar", "a1")).toBe(false);
+  });
+
+  it("si se salió antes de que cargara, al volver a ella todavía se atiende, una vez", () => {
+    olvidarPropia("/mesa?tomar=A1");
+    volverA("/otra");
+    volverA("/mesa?tomar=A1");
+    expect(yaSeQuito("tomar", "a1")).toBe(false);
+    quitarDeLaBarra("tomar");
+    volverA("/otra");
+    volverA("/mesa");
+    estarEn("/mesa?tomar=A1");
+    expect(yaSeQuito("tomar", "a1")).toBe(true);
+    // Si después se eligió a otra, la de antes ya no.
+    olvidarPropia("/mesa?tomar=A1");
+    olvidarPropia("/mesa?tomar=B2");
+    volverA("/mesa?tomar=A1");
+    expect(yaSeQuito("tomar", "a1")).toBe(true);
   });
 
   it("avisa a quien la oye, hasta que deja de oír", () => {

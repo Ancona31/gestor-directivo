@@ -99,6 +99,22 @@ async function guardarCodigoLento(page: Page, id: string) {
   return soltar;
 }
 
+/** El guardado de esa cirugía no contesta hasta `soltar`: sigue su camino o se corta sin salir. */
+async function retenerGuardado(page: Page, id: string) {
+  let soltar: (que: "sigue" | "se corta") => void = () => {};
+  let ocurrio = false;
+  const espera = new Promise<"sigue" | "se corta">((r) => (soltar = r));
+  await page.route("**/*", async (ruta) => {
+    const r = ruta.request();
+    if (!esAccion(r) || !r.postData()?.includes(id) || !r.postData()?.includes('"lugar"'))
+      return ruta.fallback();
+    ocurrio = true;
+    if ((await espera) === "sigue") await ruta.continue().catch(() => undefined);
+    else await ruta.abort().catch(() => undefined);
+  });
+  return { soltar, ocurrio: () => ocurrio };
+}
+
 /** Otra persona del servicio la programa desde su cuenta. */
 async function programarPorOtra(e: Escenario, id: string) {
   const otra = await clienteJefe(e.j);
@@ -311,6 +327,90 @@ for (const [equipo, viewport] of [
         }
         expect(estado(e.cx.maria)).not.toBe("programada");
       });
+
+    test("«atrás» mientras carga y luego «adelante»: queda tomada quien estaba", async ({
+      page,
+    }) => {
+      const e = await sembrarMiServicio();
+      await entrarJefe(page, e.j);
+      await page.goto("/quirofano/solicitudes");
+      await expect(
+        page.locator(`[data-solicitud="${e.cx.maria}"]`).filter({ visible: true }).first(),
+      ).toBeVisible(T);
+      await page.waitForTimeout(1_500);
+      await page.route(/\/quirofano\?.*programar=/, async (ruta) => {
+        const respuesta = await ruta.fetch();
+        await new Promise((r) => setTimeout(r, 4_000));
+        await ruta.fulfill({ response: respuesta }).catch(() => undefined);
+      });
+      await programar(page, e.cx.maria);
+      await expect.poll(() => new URL(page.url()).pathname, T).toBe("/quirofano");
+      await page.goBack();
+      await page.waitForTimeout(500);
+      await page.goForward();
+      await tomada(page, "maria");
+      await ponerla(page);
+      await expect.poll(() => estado(e.cx.maria), T).toBe("programada");
+    });
+
+    test("mientras se guarda, «atrás» responde", async ({ page }) => {
+      const e = await sembrarMiServicio();
+      await entrarJefe(page, e.j);
+      await page.goto("/quirofano/solicitudes");
+      await programar(page, e.cx.maria);
+      await tomada(page, "maria");
+      const { ocurrio, soltar } = await retenerGuardado(page, e.cx.maria);
+      await ponerla(page);
+      await expect.poll(ocurrio, T).toBe(true);
+      while (new URL(page.url()).pathname === "/quirofano") {
+        await page.goBack();
+        await page.waitForTimeout(500);
+      }
+      await expect(
+        page.locator(`[data-solicitud="${e.cx.karla}"]`).filter({ visible: true }).first(),
+      ).toBeVisible({ timeout: 5_000 });
+      soltar("sigue");
+      await expect.poll(() => estado(e.cx.maria), T).toBe("programada");
+    });
+
+    test("si no quedó guardada y ya hay otra tomada, el aviso dice de quién es", async ({
+      page,
+    }) => {
+      const e = await sembrarMiServicio();
+      await entrarJefe(page, e.j);
+      await page.goto("/quirofano/solicitudes");
+      await programar(page, e.cx.maria);
+      await tomada(page, "maria");
+      const { ocurrio, soltar } = await retenerGuardado(page, e.cx.maria);
+      await ponerla(page);
+      await expect.poll(ocurrio, T).toBe(true);
+      await abrir(page, "/quirofano/solicitudes");
+      await programar(page, e.cx.karla);
+      await tomada(page, "karla");
+      soltar("se corta");
+      const aviso = page
+        .getByRole("status")
+        .filter({ hasText: "No quedó guardado", visible: true })
+        .first();
+      await expect(aviso).toBeVisible(T);
+      await expect(aviso).toContainText(NOMBRES.maria[0]);
+      await tomada(page, "karla");
+      if (viewport.width < 700) {
+        const a = (await aviso.boundingBox())!;
+        const dias = page.getByRole("button", { name: /^(Lun|Mar|Mié|Jue|Vie) .* libres/ });
+        for (const d of await dias.filter({ visible: true }).all()) {
+          const b = (await d.boundingBox())!;
+          expect(b.y + b.height).toBeLessThan(a.y);
+        }
+        expect(await dias.filter({ visible: true }).count()).toBeGreaterThan(0);
+        const calendario = (await page.locator("[data-qt-calendario]").boundingBox())!;
+        expect(calendario.y + calendario.height).toBeLessThanOrEqual(a.y);
+      }
+      // Con el aviso a la vista, se puede colocar a la otra.
+      await ponerla(page);
+      await expect.poll(() => estado(e.cx.karla), T).toBe("programada");
+      expect(estado(e.cx.maria)).not.toBe("programada");
+    });
 
     test("otra persona la programa a la vez: no se programa a nadie más", async ({ page }) => {
       const e = await sembrarMiServicio();

@@ -258,6 +258,8 @@ function MiServicioEscritorio({
     /** Se queda hasta que se toca o llega otro. */
     fijo?: boolean;
     revisar?: () => void;
+    /** De qué paciente es: puede haber ya otra tomada. */
+    deQuien?: string;
   } | null>(null);
   const avisar = useCallback(
     (texto: string, deshacer = false) => setAviso((a) => ({ texto, n: (a?.n ?? 0) + 1, deshacer })),
@@ -268,8 +270,8 @@ function MiServicioEscritorio({
     avisar,
   );
   const { hoy, zona, vista, dia } = carga;
-  const avisarFijo = (texto: string, revisar?: () => void) =>
-    setAviso((a) => ({ texto, n: (a?.n ?? 0) + 1, deshacer: false, fijo: true, revisar }));
+  const avisarFijo = (texto: string, revisar?: () => void, deQuien?: string) =>
+    setAviso((a) => ({ texto, n: (a?.n ?? 0) + 1, deshacer: false, fijo: true, revisar, deQuien }));
   /** Lo que se ve: lo leído con lo que se está guardando ya en su lugar. */
   const { lectura, cola, acomodar, tarjetaDeCola, correr, claveDe, soltarClave, guardando } =
     useAdelantos({
@@ -464,6 +466,13 @@ function MiServicioEscritorio({
     // Si a medio preguntar llega otra de «Programar», esta ya no se programa.
     const suya = llegadaDeAhora.current;
     const llegoOtra = () => suya !== llegadaDeAhora.current;
+    const paciente =
+      op.op === "programar"
+        ? (op.item ?? itemDe(op.ref.id))?.paciente
+        : "programacionId" in op
+          ? cirugiaDe(op.programacionId)?.paciente
+          : undefined;
+    const deQuien = paciente && (paciente.nombre ?? paciente.iniciales);
     // El código que falta se pide en el mismo paso (1138). A una que ya es cirugía (suspendida o de
     // consulta externa) se le guarda antes de darle lugar; a la de Piso lo guarda programar.
     if (op.op === "programar" && op.item?.sinCodigo && !op.codigos && !opciones.soloRevisar) {
@@ -476,7 +485,7 @@ function MiServicioEscritorio({
       if (op.ref.tipo === "cirugia") {
         const fallo = await ponerCodigo(op.ref.id, op.item, falta, captura, llegoOtra);
         if (fallo) {
-          if (fallo === CORTE_AL_PONER_CODIGO) avisarFijo(fallo);
+          if (fallo === CORTE_AL_PONER_CODIGO) avisarFijo(fallo, undefined, deQuien);
           else if (fallo !== "Sin código" || !llegoOtra()) avisar(fallo);
           return { ok: false, mensaje: fallo, codigo: null };
         }
@@ -588,7 +597,7 @@ function MiServicioEscritorio({
             pista: opciones.deshaciendo && pistaDePaso(opciones.deshaciendo),
             dudas: dudas.current,
             soloRevisar: opciones.soloRevisar,
-            alRevisar: () => avisarFijo(REVISANDO),
+            alRevisar: () => avisarFijo(REVISANDO, undefined, deQuien),
           });
         } finally {
           setOcupado(false);
@@ -655,6 +664,7 @@ function MiServicioEscritorio({
       avisarFijo(
         r.mensaje,
         sinSaber ? () => void ejecutar(op, { ...opciones, soloRevisar: true }) : undefined,
+        deQuien,
       );
       if (r.pista === NO_QUEDO && deshaciendo) setPila((p) => apilar(p, deshaciendo));
       return r;
@@ -665,7 +675,7 @@ function MiServicioEscritorio({
           ? "Ya no se puede deshacer: ese lugar se ocupó"
           : r.mensaje;
       // La que ya se veía en su lugar regresó: el motivo se queda hasta que se lea.
-      if (adelanto) avisarFijo(motivo);
+      if (adelanto) avisarFijo(motivo, undefined, deQuien);
       else avisar(motivo);
       return r;
     }
@@ -1390,6 +1400,7 @@ function MiServicioEscritorio({
           // Solo este: «Revisar» ya puso otro en su lugar.
           alCerrar={() => setAviso((a) => (a?.n === aviso?.n ? null : a))}
           titulo={aviso?.texto ?? ""}
+          deQuien={aviso?.deQuien}
           icono="info"
           duracion={aviso?.fijo ? 0 : aviso?.deshacer ? 5000 : 3200}
           posicion="pantalla"
