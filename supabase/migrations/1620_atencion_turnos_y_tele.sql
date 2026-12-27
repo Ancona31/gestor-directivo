@@ -266,6 +266,7 @@ declare
   e privado.tele_enlaces;
   v jsonb;
   v_jornada uuid;
+  v_ahora jsonb;
 begin
   select * into e from privado.tele_enlaces x where x.token_hash = p_hash;
   -- El freno es para quien prueba direcciones que nunca existieron; la vigente pasa siempre (1394).
@@ -277,10 +278,15 @@ begin
   end if;
   v := app.turnos_del_servicio(e.servicio_id);
   select x.id into v_jornada from public.turnos_jornadas x where x.servicio_id = e.servicio_id and x.fecha = (v ->> 'hoy')::date;
+  select jsonb_build_object('numero', t.numero, 'quien', app.nombre_para_la_tele(t.nombre)) into v_ahora from public.turnos t
+   where t.servicio_id = e.servicio_id and t.jornada_id = v_jornada and t.llamado_en is not null and t.cerrado_en is null;
+  -- La jefatura cerró el día: pasó su hora y ya no hay nadie con el jefe. Quien no pasó deja de salir.
+  if v_ahora is null and (now() at time zone app.zona_horaria_servicio(e.servicio_id))::time >= (v -> 'config' ->> 'cierra')::time then
+    v_jornada := null;
+  end if;
   return v || jsonb_build_object(
     'estado', 'abierta',
-    'ahora', (select jsonb_build_object('numero', t.numero, 'quien', app.nombre_para_la_tele(t.nombre)) from public.turnos t
-               where t.servicio_id = e.servicio_id and t.jornada_id = v_jornada and t.llamado_en is not null and t.cerrado_en is null),
+    'ahora', v_ahora,
     'siguen', (select coalesce(jsonb_agg(jsonb_build_object('numero', s.numero, 'quien', app.nombre_para_la_tele(s.nombre)) order by s.numero), '[]')
                  from (select t.numero, t.nombre from public.turnos t
                         where t.servicio_id = e.servicio_id and t.jornada_id = v_jornada and t.llamado_en is null and t.cerrado_en is null

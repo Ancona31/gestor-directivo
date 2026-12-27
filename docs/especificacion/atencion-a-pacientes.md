@@ -106,6 +106,7 @@ Cuatro partes: Pacientes, Quejas, Textos y Tele.
 
 ## 6. La tele
 - A un lado, siempre fijos: el turno que pasa, los que siguen y el QR. «Turno 14 · María G.»; nunca a qué viene. (Á)
+- Al cerrar la jefatura el día deja de enseñar turnos y nombres: quedan los anuncios y el horario. Cierra cuando pasó su hora y el jefe ya no tiene a nadie. (PM)
 - Al otro, anuncios que cambian solos, con «gráficos discretos» y «un poquito de color»; «algo que no sea solo texto plano». El jefe los escribe, los prende o apaga, o sube una imagen. Ningún anuncio lleva pacientes. (Á)
 - Un anuncio del sistema, que no se borra: «Quedan 6 de 20 turnos» o «Ya no hay turnos hoy», con el mensaje del jefe. (Á)
 
