@@ -54,9 +54,13 @@ export async function pedirMaterial(
 ): Promise<Resultado<MaterialPedido>> {
   return conCaptura((c) => pedido.pedirMaterial(c, destino, carga, version, clave, visto));
 }
-/** El vale salió a imprimir. */
-export async function marcarValeImpreso(destino: DestinoMaterial) {
-  return conCaptura((c) => pedido.marcarValeImpreso(c, destino));
+/** El vale salió a imprimir. `clave`: el id de esta impresión. */
+export async function marcarValeImpreso(destino: DestinoMaterial, clave?: string) {
+  return conCaptura((c) => pedido.marcarValeImpreso(c, destino, clave));
+}
+/** «No se imprimió» y «Dejar sin imprimir»: quita solo esa impresión. */
+export async function quitarValeImpreso(clave: string) {
+  return conCaptura((c) => pedido.quitarValeImpreso(c, clave));
 }
 /** «No requiere», mientras no haya pedido (la respuesta de Piso, 0968, y su pendiente). */
 export async function noRequiereMaterial(

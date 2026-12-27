@@ -21,6 +21,7 @@ import {
   type PedidoVisto,
   type PiezaDelBuscador,
   type ValeMaterial,
+  type Impresion,
 } from "@/lib/material/pedido";
 import {
   detalleSistemaDe,
@@ -197,16 +198,44 @@ export async function pedirMaterial(
   });
 }
 
-/** El vale salió a imprimir: queda en su pedido y en el historial de Piso (1291). */
+const impresionDe = (v: unknown): Impresion => {
+  const { impreso, impresion } = pedidoDe(v);
+  return { impreso, impresion };
+};
+
+/**
+ * El vale salió a imprimir: queda en su pedido y en el historial de Piso (1291). `clave`: el id de esta impresión, lo pone
+ * la pantalla; con ella no se anota dos veces y se puede quitar (`quitarValeImpreso`).
+ */
 export async function marcarValeImpreso(
   cliente: ClienteSupabase,
   destino: DestinoMaterial,
-): Promise<Salida<undefined>> {
+  clave?: string,
+): Promise<Salida<Impresion>> {
   const args = argsDe(destino);
-  if (!args) return mal(DATOS);
-  const { error } = await cliente.schema("app").rpc("fn_marcar_vale_impreso", args);
+  if (!args || (clave !== undefined && !esId(clave))) return mal(DATOS);
+  const { data, error } = await cliente
+    .schema("app")
+    .rpc("fn_marcar_vale_impreso", { ...args, p_clave: clave });
   if (error) return fallo(error, mensaje(error, NO_SE_PUDO));
-  return lectura({ ok: true, valor: undefined });
+  return lectura({ ok: true, valor: impresionDe(data) });
+}
+
+/**
+ * No se imprimió: quita solo esa impresión y dice cómo queda (la anterior, si la había). null: ya no estaba; hay que
+ * volver a leer el pedido. No reabre el pendiente ni toca el material (1414).
+ */
+export async function quitarValeImpreso(
+  cliente: ClienteSupabase,
+  clave: string,
+): Promise<Salida<Impresion | null>> {
+  if (!esId(clave)) return mal(DATOS);
+  const { data, error } = await cliente
+    .schema("app")
+    .rpc("fn_quitar_vale_impreso", { p_clave: clave });
+  if (error) return fallo(error, mensaje(error, NO_SE_PUDO));
+  const quitada = (data as { quitada?: boolean } | null)?.quitada === true;
+  return lectura({ ok: true, valor: quitada ? impresionDe(data) : null });
 }
 
 /** «¿Requiere material?» como se veía; null: sin contestar. */

@@ -218,6 +218,6 @@ select pg_temp.en_otro(e, c.caso, c.destino, c.orden)
 
 -- «Ya se imprimió el vale» no lleva lo visto: su razón va en el comentario que lee el verificador.
 do $$ begin
-  assert obj_description('app.fn_marcar_vale_impreso(uuid, uuid)'::regprocedure) ~ 'guardado: \S.{9,}', 'el vale dice por qué no lleva lo visto';
+  assert obj_description('app.fn_marcar_vale_impreso(uuid, uuid, uuid)'::regprocedure) ~ 'guardado: \S.{9,}', 'el vale dice por qué no lleva lo visto';
 end $$;
 rollback;
