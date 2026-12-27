@@ -323,7 +323,8 @@ function TarjetaActa({
     } else if (r?.choque) {
       // «Dejar…»: se enseña la de la otra persona. Con la X, la elegida sigue aquí para volver a intentarlo.
       if (r.dejo) soltar();
-    } else return avisar({ titulo: r?.error ?? "No se pudo guardar la foto.", tono: "rojo" });
+    } else avisar({ titulo: r?.error ?? "No se pudo guardar la foto.", tono: "rojo" });
+    // También tras un error: si solo se perdió la respuesta, la foto ya quedó y se enseña.
     await alCambiar();
   }
   return (
@@ -505,7 +506,14 @@ function TarjetaActa({
           </span>
           {progreso === null ? (
             <>
-              <Boton variante="gris" tamano="compacto" onClick={soltar}>
+              <Boton
+                variante="gris"
+                tamano="compacto"
+                onClick={() => {
+                  soltar();
+                  void alCambiar();
+                }}
+              >
                 Descartar
               </Boton>
               <Boton tamano="compacto" onClick={() => void poner(elegida)}>

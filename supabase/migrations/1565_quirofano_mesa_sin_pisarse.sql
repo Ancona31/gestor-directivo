@@ -451,7 +451,7 @@ begin
       raise exception 'Esa cirugía ya tiene lugar' using errcode = 'P0001', hint = 'estado';
     end if;
     if viva.id is not null and app.programacion_vista(viva) -> 'lugar' = app.lugar_json(p_sala, p_fecha, p_turno, p_espacio, p_completo) then
-      return app.mesa_respuesta(viva, '[]'::jsonb) || jsonb_build_object('repetido', true, 'cambio', false,
+      return app.mesa_respuesta(viva, app.aviso_se_queda(viva, p_duracion_min)) || jsonb_build_object('repetido', true, 'cambio', false,
         'quedo', app.programacion_vista(viva));
     end if;
   else
@@ -487,8 +487,9 @@ begin
       '{"lugar": ["sala_id", "fecha", "turno", "espacio", "turno_completo"]}');
     if viva.id is not null then
       -- «Poner el mío»: ya se vio dónde está; se mueve de ahí.
-      return app.fn_mesa_mover(viva.id, null, p_sala, p_fecha, p_turno, p_espacio::smallint, p_completo, p_forzar,
-                               app.programacion_vista(viva)) || '{"repetido": false}';
+      r := app.fn_mesa_mover(viva.id, null, p_sala, p_fecha, p_turno, p_espacio::smallint, p_completo, p_forzar,
+                             app.programacion_vista(viva));
+      return r || jsonb_build_object('repetido', false, 'avisos', (r -> 'avisos') || app.aviso_se_queda(viva, p_duracion_min));
     end if;
   end if;
   if not coalesce((pr ->> 'completo')::boolean, false) then

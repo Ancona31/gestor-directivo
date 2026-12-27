@@ -1538,6 +1538,8 @@ begin
     ('app.fn_cambiar_invitacion()', '{authenticated}'),
     ('app.solicitudes_de_mi_servicio()', '{authenticated}'),
     ('app.fn_autorizar_solicitudes(uuid[], jsonb)', '{authenticated}'),
+    -- 1422 · Acceso: autorizar a un residente con su grado, su guardia y su periodo.
+    ('app.fn_autorizar_residente(uuid, text, uuid, date, date, jsonb)', '{authenticated}'),
     ('app.fn_rechazar_solicitudes(uuid[], jsonb)', '{authenticated}'),
     ('app.mantener_registro_servicio(uuid)', '{}'),
     -- 1101 · Acceso: registro con enlace, la colegiada.
@@ -2165,6 +2167,7 @@ begin
     ('app.deshacer_visto(jsonb,boolean)', '{}'),
     ('app.programacion_fijar_hora(uuid,uuid,timestamp with time zone,uuid)', '{}'),
     ('app.lugar_ahora(programaciones_quirofano,jsonb)', '{}'),
+    ('app.aviso_se_queda(programaciones_quirofano,integer,jsonb)', '{}'),
     ('app.lugar_json(uuid,date,turno_quirurgico,integer,boolean)', '{}'),
     ('app.lugar_visto(jsonb)', '{}'),
     ('app.ms_turno_ordenado(uuid,uuid,uuid,date,turno_quirurgico)', '{}'),
@@ -2266,6 +2269,7 @@ begin
     ('app.fn_quitar_evento(uuid,date,jsonb,uuid)', '{authenticated}'),
     ('app.fn_marcar_sin_vacaciones(date,date,text,uuid)', '{authenticated}'),
     ('app.fn_quitar_sin_vacaciones(uuid)', '{authenticated}'),
+    ('app.fn_regresar_evento(uuid,date,uuid,jsonb)', '{authenticated}'),
     ('app.fn_guardar_reglas_residentes(jsonb,jsonb,uuid)', '{authenticated}'),
     ('app.fn_decidir_r1(integer,text,jsonb,uuid)', '{authenticated}'),
     ('app.agenda_ausencia_datos(ausentismos)', '{}'),

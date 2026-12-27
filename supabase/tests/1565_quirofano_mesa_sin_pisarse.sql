@@ -88,6 +88,13 @@ begin
   f := pg_temp.falla(pg_temp.pon('g1', 1, 'matutino', 1, cola)) #> '{detalle,datos,0,ahora}';
   execute pg_temp.pon('g1', 1, 'matutino', 1, jsonb_build_object('lugar', f)::text, 'c2') into r;
   assert pg_temp.esta(a) = '+1 matutino 1' and pg_temp.lugar(r #> '{antes,lugar}') = '+0 matutino 1' and pg_temp.vivas(pg_temp.t('g1')) = 1, r::text;
+  assert r -> 'avisos' = '[]', 'mandó el mismo tiempo: ' || r;
+  -- En ese mismo lugar o en otro, con otro tiempo: se queda el que tenía, y se dice.
+  execute replace(pg_temp.pon('g1', 1, 'matutino', 1, cola), 'false, 60', 'false, 90') into r;
+  assert r #>> '{avisos,0,clave}' = 'se_queda' and not (r ->> 'cambio')::boolean and pg_temp.min(a) = 60, r::text;
+  execute replace(pg_temp.pon('g1', 1, 'vespertino', 1, jsonb_build_object('lugar', pg_temp.v(a) -> 'lugar')::text), 'false, 60', 'false, 90') into r;
+  assert r #>> '{avisos,0,texto}' = 'Se queda el tiempo de sala que ya tenía.' and pg_temp.min(a) = 60, r::text;
+  execute pg_temp.mueve(a, 1, 'matutino', 1, pg_temp.v(a)) into r;
   -- Dani deshace haberla apartado: no la quita; de Ana solo se dice el nombre, y nada del paciente.
   perform pg_temp.soy('dani');
   assert pg_temp.choca(pg_temp.pon('g1', 0, 'matutino', 1, cola, 'c1')) = '+1 matutino 1|Ana' and pg_temp.esta(a) = '+1 matutino 1', 'ni al repetir';
