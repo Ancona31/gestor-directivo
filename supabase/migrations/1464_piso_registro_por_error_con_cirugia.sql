@@ -1,6 +1,6 @@
 -- 1464 · Piso: «Retirar por error» y «Anular ingreso» también quitan la cirugía programada (pedido 2026-12-27-124; docs/especificacion/censo.md §10).
 -- Número provisional. Va después de la 1461 y de la de Quirófano que hace que app.egreso_quitar_cirugias acepte un registro
--- retirado o anulado con el motivo «registro_error» (cancelada, sin contar como suspendida; la externa solo se separa). Sin ella, retirar y anular se rechazan.
+-- retirado o anulado con el motivo «registro_error» (cancelada, sin contar como suspendida; la externa solo se separa). Sin ella, esta se detiene.
 --
 --  · fn_retirar_del_censo hace lo que hacía fn_retirar_por_error y quita la cirugía en el mismo guardado, todo o nada; contesta qué
 --    se quitó. fn_retirar_por_error la llama y contesta lo de siempre. fn_anular_ingreso recibe p_cirugia y hace lo mismo.
@@ -15,6 +15,14 @@
 --  · La urgencia del ingreso anulado se quita como antes (0977) y no se puede regresar: ahí, «Deshacer» es solo del jefe, como hoy.
 --
 -- Varias unidades: el servicio sale de la sesión en la primera línea y todo se busca dentro de él.
+
+-- Sin la pieza de Quirófano, retirar y anular se rechazarían siempre: también la semilla y la demo. Mejor no entrar.
+do $$
+begin
+  if position('registro_error' in pg_get_functiondef('app.egreso_quitar_cirugias(uuid, text, text)'::regprocedure)) = 0 then
+    raise exception '1464: falta la migración de Quirófano con la que app.egreso_quitar_cirugias acepta «registro_error» (retirar por error y anular el ingreso). Aplícala antes que esta';
+  end if;
+end $$;
 
 -- Por cuáles se pregunta. La de consulta externa sigue como estaba, y la urgencia de un ingreso anulado la quita Quirófano (0977).
 create function app.registro_error_se_cancela(c public.cirugias, p_anular boolean) returns boolean

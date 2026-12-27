@@ -39,7 +39,6 @@ test("se ofrece solo los días que suple, y lo suyo no cambia", async ({ page })
   const e = await sembrarMiServicio();
   const lunes = deFuera(e, "Lunes Ficticio", `'${e.lunes}'`, `'${e.lunes}'`);
   const hoy = `app.hoy_de_la_unidad('${e.unidadId}')`;
-  deFuera(e, "Hoy Ficticio", hoy, `${hoy} + 1`);
   await entrarJefe(page, e.j);
 
   // La ficha: el lunes sí; el miércoles no.
@@ -67,6 +66,8 @@ test("se ofrece solo los días que suple, y lo suyo no cambia", async ({ page })
   await expect(cirujano().locator("option:checked")).toHaveText("Lunes Ficticio");
 
   // La urgencia: hoy sí; si entró ayer, no, y se vuelve a preguntar.
+  // Hasta aquí: en domingo o lunes se encimaría con la del lunes, que ya se anuló.
+  deFuera(e, "Hoy Ficticio", hoy, `${hoy} + 1`);
   await page.goto("/quirofano/urgencia");
   await page
     .locator("label")

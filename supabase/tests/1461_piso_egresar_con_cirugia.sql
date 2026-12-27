@@ -95,6 +95,46 @@ begin
   end loop;
 end $$;
 
+-- ── 3 bis. En lista de espera, sin fecha: también pide motivo, sale de la lista y al deshacer vuelve ──
+create function pg_temp.a_la_espera(n text) returns void language plpgsql as $$
+begin
+  perform pg_temp.interna(n, 'propia-a', 12);
+  perform set_config('app.mesa_escribe', '1', true);
+  update public.programaciones_quirofano set liberada_en = now(), liberada_motivo = 'desprogramada' where cirugia_id = pg_temp.t('c-' || n);
+  perform set_config('app.mesa_escribe', '', true);
+  update public.cirugias set estado = 'en_cola', programacion_actual_id = null where id = pg_temp.t('c-' || n);
+end $$;
+do $$
+declare f jsonb; r jsonb; m record;
+begin
+  perform pg_temp.a_la_espera('espera');
+  perform pg_temp.pide_material('espera', true);
+  r := app.cirugias_para_egreso(pg_temp.t('e-espera'));
+  assert r #>> '{cirugias,0,que}' = 'Clavo espera' and r #> '{cirugias,0,fecha}' = 'null' and r #> '{cirugias,0,sala}' = 'null'
+     and not (r ->> 'por_cerrar')::boolean and jsonb_array_length(r -> 'cirugias') = 1, r::text;
+  -- La base lo exige, también a quien no pasa por la pantalla.
+  f := pg_temp.falla($q$select pg_temp.egresa('espera', 'alta')$q$);
+  assert f ->> 'pista' = 'falta_motivo_cirugia', f::text;
+  f := pg_temp.falla($q$select pg_temp.egresa('espera', 'alta', p_cirugia => '{"motivo": "no_quiere", "vistas": []}')$q$);
+  assert f ->> 'pista' = 'cirugia_cambio', f::text;
+  assert pg_temp.esta('espera') = 'libre|en_cola|en el censo', pg_temp.esta('espera');
+  for m in select * from (values ('alta', 'no_quiere'), ('traslado', null), ('defuncion', null)) x (tipo, motivo) loop
+    r := pg_temp.egresa('espera', m.tipo, m.motivo);
+    assert r #>> '{quirofano,quitadas,0,que}' = 'Clavo espera' and (r #>> '{quirofano,quitadas,0,material,cancelado}')::boolean
+       and pg_temp.esta('espera') = 'libre|' || case m.tipo when 'defuncion' then 'cancelada' else 'suspendida' end || '|egresado', m.tipo || r::text;
+    assert app.ms_cola()::text not like '%' || pg_temp.t('c-espera') || '%', 'sigue en la lista';
+    r := pg_temp.deshace('espera');
+    assert r #>> '{quirofano,cirugias,0,resultado}' = 'por_programar' and r #>> '{quirofano,cirugias,0,motivo}' = 'sin_lugar'
+       and pg_temp.esta('espera') = 'libre|en_cola|en el censo', m.tipo || r::text;
+  end loop;
+  -- La vecina no la ve ni la quita.
+  perform pg_temp.soy('carla');
+  assert pg_temp.falla(format('select app.cirugias_para_egreso(%L)', pg_temp.t('e-espera'))) ->> 'codigo' = 'P0002';
+  assert pg_temp.falla(format('select app.fn_egresar_censo(%L, ''alta'', ''propios_medios'', p_pendientes => ''no_aplican'')', pg_temp.t('e-espera'))) ->> 'codigo' = 'P0002';
+  perform pg_temp.soy('ana');
+  assert pg_temp.esta('espera') = 'libre|en_cola|en el censo', pg_temp.esta('espera');
+end $$;
+
 -- ── 4. Lo que no se guarda: el paciente sigue en el censo y su cirugía en su lugar ───────────────
 do $$
 declare

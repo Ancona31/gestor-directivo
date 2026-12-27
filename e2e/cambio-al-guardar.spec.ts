@@ -189,7 +189,7 @@ const CASOS: Caso[] = [
       psql(
         `select coalesce(string_agg(servicio_conjunto, ','), '') from public.manejos_conjuntos where estancia_id = '${d.id}'`,
       ),
-    queda: "Medicina Interna",
+    queda: "Medicina interna",
   },
   {
     nombre: "actualizar",
