@@ -1885,6 +1885,9 @@ export type Database = {
 "fn_configurar_rango_lab":
 { Args: { "p_clave": string,"p_maximo": number,"p_minimo": number }; Returns: Json
                            },
+"fn_configurar_servicio":
+{ Args: { "p_clave"?: string,"p_nuevo": Json,"p_visto"?: Json }; Returns: Json
+                           },
 "fn_configurar_tratante_modo":
 { Args: { "p_modo": string }; Returns: string
                            },
@@ -2967,7 +2970,7 @@ export type Database = {
             }[]
                            },
 "fn_turno_jefe":
-{ Args: { "p_curp"?: string,"p_motivo": Database["public"]['Enums']["motivo_turno"],"p_nombre": string,"p_nss"?: string }; Returns: Database["public"]['Tables']["turnos"]['Row']
+{ Args: { "p_clave"?: string,"p_curp"?: string,"p_motivo": Database["public"]['Enums']["motivo_turno"],"p_nombre": string,"p_nss"?: string }; Returns: Database["public"]['Tables']["turnos"]['Row']
                           SetofOptions: {
         from: "*"
         to: "turnos"
@@ -7666,17 +7669,11 @@ isOneToOne: false
                   }
                   Relationships: [
                     {
-      foreignKeyName: "colegiada_miembros_creado_por_fkey"
-      columns: ["creado_por"]
+      foreignKeyName: "colegiada_miembros_creado_por_unidad_id_fkey"
+      columns: ["creado_por","unidad_id"]
 isOneToOne: false
       referencedRelation: "personal"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "colegiada_miembros_creado_por_fkey"
-      columns: ["creado_por"]
-isOneToOne: false
-      referencedRelation: "personal_lista"
-      referencedColumns: ["id"]
+      referencedColumns: ["id","unidad_id"]
     },{
       foreignKeyName: "colegiada_miembros_personal_id_servicio_id_tipo_fkey"
       columns: ["personal_id","servicio_id","tipo"]
@@ -8640,17 +8637,11 @@ isOneToOne: false
                   }
                   Relationships: [
                     {
-      foreignKeyName: "envios_codigo_pedido_por_fkey"
-      columns: ["pedido_por"]
+      foreignKeyName: "envios_codigo_pedido_por_unidad_id_fkey"
+      columns: ["pedido_por","unidad_id"]
 isOneToOne: false
       referencedRelation: "personal"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "envios_codigo_pedido_por_fkey"
-      columns: ["pedido_por"]
-isOneToOne: false
-      referencedRelation: "personal_lista"
-      referencedColumns: ["id"]
+      referencedColumns: ["id","unidad_id"]
     },{
       foreignKeyName: "envios_codigo_personal_id_servicio_id_fkey"
       columns: ["personal_id","servicio_id"]
@@ -8976,17 +8967,11 @@ isOneToOne: false
                   }
                   Relationships: [
                     {
-      foreignKeyName: "eventos_acceso_personal_id_fkey"
-      columns: ["personal_id"]
+      foreignKeyName: "eventos_acceso_personal_id_unidad_id_fkey"
+      columns: ["personal_id","unidad_id"]
 isOneToOne: false
       referencedRelation: "personal"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "eventos_acceso_personal_id_fkey"
-      columns: ["personal_id"]
-isOneToOne: false
-      referencedRelation: "personal_lista"
-      referencedColumns: ["id"]
+      referencedColumns: ["id","unidad_id"]
     },{
       foreignKeyName: "eventos_acceso_servicio_id_fkey"
       columns: ["servicio_id"]
@@ -10738,29 +10723,17 @@ isOneToOne: false
                   }
                   Relationships: [
                     {
-      foreignKeyName: "moderadores_colegiada_anulado_por_fkey"
-      columns: ["anulado_por"]
+      foreignKeyName: "moderadores_colegiada_anulado_por_unidad_id_fkey"
+      columns: ["anulado_por","unidad_id"]
 isOneToOne: false
       referencedRelation: "personal"
-      referencedColumns: ["id"]
+      referencedColumns: ["id","unidad_id"]
     },{
-      foreignKeyName: "moderadores_colegiada_anulado_por_fkey"
-      columns: ["anulado_por"]
-isOneToOne: false
-      referencedRelation: "personal_lista"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "moderadores_colegiada_nombrado_por_fkey"
-      columns: ["nombrado_por"]
+      foreignKeyName: "moderadores_colegiada_nombrado_por_unidad_id_fkey"
+      columns: ["nombrado_por","unidad_id"]
 isOneToOne: false
       referencedRelation: "personal"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "moderadores_colegiada_nombrado_por_fkey"
-      columns: ["nombrado_por"]
-isOneToOne: false
-      referencedRelation: "personal_lista"
-      referencedColumns: ["id"]
+      referencedColumns: ["id","unidad_id"]
     },{
       foreignKeyName: "moderadores_colegiada_personal_id_personal_servicio_id_fkey"
       columns: ["personal_id","personal_servicio_id"]
@@ -12336,17 +12309,11 @@ isOneToOne: false
                   }
                   Relationships: [
                     {
-      foreignKeyName: "proveedores_miembros_creado_por_fkey"
-      columns: ["creado_por"]
+      foreignKeyName: "proveedores_miembros_creado_por_servicio_id_fkey"
+      columns: ["creado_por","servicio_id"]
 isOneToOne: false
       referencedRelation: "personal"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "proveedores_miembros_creado_por_fkey"
-      columns: ["creado_por"]
-isOneToOne: false
-      referencedRelation: "personal_lista"
-      referencedColumns: ["id"]
+      referencedColumns: ["id","servicio_id"]
     },{
       foreignKeyName: "proveedores_miembros_personal_id_servicio_id_tipo_fkey"
       columns: ["personal_id","servicio_id","tipo"]
@@ -12534,17 +12501,11 @@ isOneToOne: false
       referencedRelation: "servicios"
       referencedColumns: ["id","unidad_id"]
     },{
-      foreignKeyName: "rol_tratante_ultimo_personal_id_fkey"
-      columns: ["ultimo_personal_id"]
+      foreignKeyName: "rol_tratante_ultimo_personal_id_servicio_id_fkey"
+      columns: ["ultimo_personal_id","servicio_id"]
 isOneToOne: false
       referencedRelation: "personal"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "rol_tratante_ultimo_personal_id_fkey"
-      columns: ["ultimo_personal_id"]
-isOneToOne: false
-      referencedRelation: "personal_lista"
-      referencedColumns: ["id"]
+      referencedColumns: ["id","servicio_id"]
     },{
       foreignKeyName: "rol_tratante_unidad_id_fkey"
       columns: ["unidad_id"]
