@@ -6,6 +6,7 @@ import {
   Avatar,
   Boton,
   ControlSegmentado,
+  EnlaceTransicion,
   EstadoVacio,
   Icono,
   Notificacion,
@@ -25,6 +26,8 @@ import {
   type SolicitudBandeja,
   type SolicitudesVistas,
 } from "@/lib/acceso/registro";
+import { aunNoEntra, type PersonaAcceso } from "@/lib/acceso/accesos-jefatura";
+import { rutaFichaPersona } from "@/lib/navegacion/configuracion";
 import { haceCuanto } from "@/lib/dominio/censo/antiguedad";
 import { aLasSiete, fechaCorta, iniciales, TIPOS_PERSONAL } from "@/lib/dominio/plantilla";
 import { diaDeGuardiaEn, fechaEn } from "@/lib/dominio/fechas";
@@ -73,6 +76,7 @@ export function BandejaSolicitudes({
   generadoEn,
   alError,
   de = "jefatura",
+  personas,
 }: {
   solicitudes: SolicitudBandeja[];
   /** Las activas del servicio, para dársela al residente. El moderador no la necesita. */
@@ -85,6 +89,8 @@ export function BandejaSolicitudes({
    * las de la colegiada de su unidad, 1101). Elige las acciones; nunca llega un servicio del cliente.
    */
   de?: "jefatura" | "colegiada";
+  /** Las del servicio, para abrir la ficha de quien se parece. El moderador no las tiene. */
+  personas?: readonly PersonaAcceso[];
 }) {
   const id = useId();
   const zona = useZona();
@@ -284,6 +290,7 @@ export function BandejaSolicitudes({
               <Renglon
                 key={s.id}
                 s={s}
+                personas={personas}
                 enUno={s.categoria === "residente" && !s.rotante && guardias.length <= 4}
                 controles={
                   s.categoria === "residente" ? (
@@ -383,6 +390,7 @@ export function BandejaSolicitudes({
                   <Renglon
                     key={s.id}
                     s={s}
+                    personas={personas}
                     enUno={s.categoria === "residente" && !s.rotante && guardias.length <= 4}
                     controles={
                       s.categoria === "residente" ? (
@@ -423,8 +431,8 @@ export function BandejaSolicitudes({
                 ))}
               </ul>
               <p className="px-4 pt-1 pb-3 text-pie text-texto-secundario">
-                Su PIN se borra al no autorizar: si la autorizas, le das un código desde «⋯». A los
-                30 días se limpia también el nombre y desaparecen de aquí.
+                Su PIN se borra al no autorizar: si la autorizas, le das un código desde su ficha. A
+                los 30 días se limpia también el nombre y desaparecen de aquí.
               </p>
             </>
           ) : null}
@@ -478,6 +486,7 @@ const categoriaDe = (s: SolicitudBandeja, servicio: string) =>
 
 function Renglon({
   s,
+  personas = [],
   detalle,
   saliendo,
   anio,
@@ -486,6 +495,7 @@ function Renglon({
   enUno = false,
 }: {
   s: SolicitudBandeja;
+  personas?: readonly PersonaAcceso[];
   detalle: string;
   saliendo: boolean;
   anio: number;
@@ -497,6 +507,13 @@ function Renglon({
 }) {
   const zona = useZona();
   const p = s.parecido;
+  // Su ficha solo si ese nombre es de una sola persona del servicio.
+  const suyas = p && !p.esSolicitud ? personas.filter((x) => x.nombre === p.nombre) : [];
+  const el = suyas.length === 1 ? suyas[0]! : null;
+  const ruta =
+    el && (el.grupo === "residente" || el.grupo === "medico_base")
+      ? rutaFichaPersona(el.grupo, el.id)
+      : null;
   const grupo = p?.tipo ? (TIPOS_PERSONAL[p.tipo as TipoPersonal] ?? null) : null;
   const desde = p?.desde ? fechaCorta(fechaEn(new Date(p.desde), zona), anio) : null;
   return (
@@ -542,7 +559,19 @@ function Renglon({
               <b className="block font-semibold">Se parece a {p.nombre}</b>
               {p.esSolicitud
                 ? "Otra solicitud que espera. Puede ser la misma persona dos veces."
-                : `${[grupo, desde ? `en el servicio desde el ${desde}` : null].filter(Boolean).join(" · ")}. Si es esa persona y olvidó su PIN, no la autorices: mándale un código desde «⋯».`}
+                : `${[grupo, desde ? `en el servicio desde el ${desde}` : null].filter(Boolean).join(" · ")}. ${
+                    aunNoEntra(el)
+                      ? "Ya está en la lista y aún no entra. Si es la misma persona, no la autorices: mándale otro código y conserva su lugar."
+                      : "Si es la misma persona y olvidó su PIN, no la autorices: restablece su PIN."
+                  }`}
+              {ruta ? (
+                <EnlaceTransicion
+                  href={ruta}
+                  className="mt-0.5 flex min-h-11 w-fit items-center font-semibold underline underline-offset-2"
+                >
+                  Abrir su ficha
+                </EnlaceTransicion>
+              ) : null}
             </span>
           </span>
         </span>

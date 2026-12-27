@@ -7,7 +7,7 @@ import {
   escribirPin,
   sembrarHospital,
 } from "./apoyo/entrada";
-import { esperarResultado, llenarPersonas } from "./apoyo/agregar-personas";
+import { entregarCodigos, esperarResultado, sembrarSinEntrar } from "./apoyo/agregar-personas";
 import { sembrarFoto } from "./apoyo/fotos-perfil";
 import {
   darPin,
@@ -23,7 +23,7 @@ import {
 } from "./apoyo/supabase";
 
 // Jefatura › Accesos (tanda 3 I de Acceso; docs/especificacion/acceso.md §3, §4.5, §6.4 y §7;
-// maqueta J, K y F): agregar personas → hoja de códigos → la persona entra con su código; código
+// maqueta J, K y F): quien falta por entrar → hoja de códigos → la persona entra con su código; código
 // de 10 minutos con la huella del jefe (autenticador virtual); anular; cerrar sus equipos; quitar su
 // foto; y otra unidad no ve nada. Datos ficticios; la foto es una imagen generada (nunca una
 // persona real).
@@ -73,7 +73,7 @@ async function entrarConPin(context: BrowserContext, hospital: string, nombre: s
   return page;
 }
 
-test("agregar personas: vista previa, hoja de códigos y la persona entra con su código", async ({
+test("sin «Agregar»: a quien falta por entrar se le entrega su código, con su hoja, y entra con él", async ({
   page,
   browser,
 }) => {
@@ -82,35 +82,20 @@ test("agregar personas: vista previa, hoja de códigos y la persona entra con su
   const sufijo = j.jefe.split(" ").at(-1)!;
   const nueva = `Dra. Wendy Recién Llegada ${sufijo}`;
   const otra = `Dr. Alan Nuevo Ingreso ${sufijo}`;
+  await sembrarSinEntrar(j.servicioId, [
+    { tipo: "residente", nombre: nueva },
+    { tipo: "residente", nombre: otra },
+  ]);
   await entrarJefe(page, j);
   await expect(page).toHaveURL(/\/jefatura$/);
   await abrirAccesos(page);
 
-  await page.locator("[data-agregar-personas]:visible").click();
-  const alta = page.getByRole("dialog", { name: "Agregar personas" });
-  await expect(alta.getByRole("button", { name: "Residente" })).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
-  await alta.getByLabel("Termina el").fill("2099-01-31");
-  // Un renglón por persona; quien ya está no se agrega. Sin teléfono: se comparten a mano.
-  await llenarPersonas(alta, [{ nombre: nueva }, { nombre: otra }, { nombre: j.residente }]);
-  await alta.getByRole("button", { name: "Vista previa (3)" }).click();
+  // Nadie se agrega a mano: cada quien se registra con el enlace.
+  await expect(page.getByRole("button", { name: /^Agregar(?! proveedores)/ })).toHaveCount(0);
+  await expect(page.locator("[data-invitar]")).toBeVisible();
+  await entregarCodigos(page);
 
-  const previa = page.getByRole("dialog", { name: "Revisa antes de enviar" });
-  await expect(previa.getByText("Ya está en la plantilla; no se agrega")).toBeVisible();
-  await expect(previa.getByText("Sin teléfono · se comparte a mano")).toHaveCount(2);
-  await expect(
-    previa.getByText(
-      "2 residentes · terminan el 31 ene 2099. A las 2 se lo compartes tú o imprimes su hoja.",
-    ),
-  ).toBeVisible();
-  await previa.getByRole("button", { name: "Agregar sin enviar (imprimir hoja)" }).click();
-
-  const resultado = await esperarResultado(page, "2 personas agregadas");
-  await expect(
-    resultado.getByText("Ningún código se ha entregado todavía. 1 ya estaba en la plantilla."),
-  ).toBeVisible();
+  const resultado = await esperarResultado(page, "2 códigos nuevos");
   await resultado.getByRole("button", { name: "Imprimir hoja (2)" }).click();
 
   const hoja = page.getByRole("dialog", { name: "Hoja de códigos" });
@@ -142,9 +127,6 @@ test("agregar personas: vista previa, hoja de códigos y la persona entra con su
     renglon.getByText("Falta entregar su código").filter({ visible: true }),
   ).toBeVisible();
   const persona = await idDe(j.servicioId, nueva);
-  expect(psql(`select fin_rotacion from public.residentes where personal_id = '${persona}'`)).toBe(
-    "2099-01-31",
-  );
 
   // La persona, en su teléfono: «Tengo un código» → «Hola» → crear su PIN.
   const tel = await equipoNuevo(browser);

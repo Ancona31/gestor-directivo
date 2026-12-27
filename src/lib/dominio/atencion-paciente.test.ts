@@ -1,0 +1,133 @@
+import { describe, expect, it } from "vitest";
+import {
+  antesDeUsted,
+  errorDeCorreo,
+  errorDeDatos,
+  errorDeTelefono,
+  esRutaPaciente,
+  leerInicio,
+  leerPeticion,
+  soloTelefono,
+} from "./atencion-paciente";
+import { TEXTOS_DE_FABRICA } from "./atencion-incapacidad";
+import { digitoVerificadorCurp } from "./curp";
+import { generarNssDePrueba } from "./nss";
+
+const CURP = `XAAX900101HYNXXX0${digitoVerificadorCurp("XAAX900101HYNXXX0")}`;
+const NSS = generarNssDePrueba(1);
+const bien = { nombre: "María Prueba Sol", afiliacion: NSS, curp: CURP };
+
+describe("lo que escribe el paciente", () => {
+  it("sus datos: el número con o sin agregado, y dice cuál está mal", () => {
+    expect(errorDeDatos(bien)).toBeNull();
+    expect(
+      errorDeDatos({ ...bien, afiliacion: `${NSS.slice(0, 4)} ${NSS.slice(4)} 1f1980or` }),
+    ).toBe(null);
+    expect(errorDeDatos({ ...bien, nombre: " María " })?.campo).toBe("nombre");
+    for (const afiliacion of ["", "123", `${NSS} 1X1980OR`, "abc"])
+      expect(errorDeDatos({ ...bien, afiliacion })?.campo).toBe("afiliacion");
+    expect(errorDeDatos({ ...bien, curp: "ABC" })?.texto).toMatch(/18/);
+    expect(errorDeDatos({ ...bien, curp: `${bien.curp.slice(0, 17)}?` })?.campo).toBe("curp");
+  });
+
+  it("teléfono: diez números, ni uno más, y cuántos faltan", () => {
+    expect(soloTelefono("55 0000-0014 99")).toBe("5500000014");
+    expect(errorDeTelefono("5500000014")).toBeNull();
+    expect(errorDeTelefono("550000001")).toBe("Falta 1 número.");
+    expect(errorDeTelefono("5500")).toBe("Faltan 6 números.");
+    expect(errorDeTelefono("")).toMatch(/10 números/);
+  });
+
+  it("correo: vacío sí; si no, dice qué falta", () => {
+    for (const c of ["", "  ", "ana@ejemplo.mx"]) expect(errorDeCorreo(c)).toBeNull();
+    expect(errorDeCorreo("ana")).toMatch(/Falta el @/);
+    expect(errorDeCorreo("ana@")).toMatch(/después del @/);
+    expect(errorDeCorreo("@ejemplo.mx")).toMatch(/antes del @/);
+    expect(errorDeCorreo("ana@ejemplo")).toMatch(/final/);
+    expect(errorDeCorreo("a b@ejemplo.mx")).toMatch(/espacios/);
+    expect(errorDeCorreo("a@b@ejemplo.mx")).toMatch(/un solo @/);
+  });
+});
+
+describe("lo que lee el paciente", () => {
+  const ninguna = () => null;
+  const base = {
+    nombre: "María Prueba Sol",
+    telefono: "0014",
+    respuesta: { texto: "Venga el lunes.", en: "2026-12-24T10:00:00Z", respondido_por: "x" },
+    turno: { numero: 12, quien: "María S.", pasa: false, antes: 1, motivo: "otro" },
+    nss: NSS,
+    hoy: "2026-12-28",
+    config: { dias: [1, 2, 3, 4, 5], abre: "08:00", cierra: "11:00", cupo: 20 },
+    mensaje: null,
+    cerrados: [],
+    cupo: 20,
+    quedan: 5,
+    abre: false,
+    medicos: [{ id: "m", nombre: "Dr. Prueba", curp: "x" }],
+  };
+
+  it("solo lo de la lista, aunque la base mande de más", () => {
+    expect(leerInicio(base, true, ninguna)).toEqual({
+      nombre: base.nombre,
+      telefono: "0014",
+      respuesta: { texto: "Venga el lunes.", en: "2026-12-24T10:00:00Z" },
+      turno: { numero: 12, quien: "María S.", pasa: false, antes: 1 },
+      haySuTurno: true,
+      sinTurno: null,
+      medicos: [{ id: "m", nombre: "Dr. Prueba" }],
+      textos: TEXTOS_DE_FABRICA,
+      comprobantes: [],
+    });
+    expect(leerInicio(null, true, ninguna)).toBeNull();
+  });
+
+  it("el turno, solo con el QR de hoy y si queda", () => {
+    const casa = leerInicio(base, false, ninguna)!;
+    expect([casa.haySuTurno, casa.sinTurno]).toEqual([false, expect.stringContaining("con el QR")]);
+    const lleno = leerInicio({ ...base, quedan: 0 }, true, ninguna)!;
+    expect(lleno.haySuTurno).toBe(false);
+    expect(lleno.sinTurno).toBe("Por hoy ya no hay turnos. Regrese mañana desde las 8:00.");
+    const temprano = leerInicio({ ...base, abre: true }, true, ninguna)!;
+    expect(temprano.haySuTurno).toBe(false);
+    expect(temprano.sinTurno).toContain("Vuelva a las 8:00");
+  });
+
+  it("cuántos van antes", () => {
+    expect([0, 1, 3].map(antesDeUsted)).toEqual(["Es el siguiente", "1 persona", "3 personas"]);
+  });
+});
+
+it("lo que llega de fuera entra con su forma o no entra", () => {
+  expect(leerPeticion(null)).toBeNull();
+  expect(leerPeticion({ que: "borrar", token: "x" })).toBeNull();
+  expect(leerPeticion({ que: "escribir", token: 1, texto: {}, conTurno: "sí" })).toEqual({
+    que: "escribir",
+    token: "",
+    sesion: null,
+    texto: "",
+    conTurno: false,
+  });
+});
+
+it("su ruta", () => {
+  expect(["/atencion/x", "/atencion", "/atenciones"].map(esRutaPaciente)).toEqual([
+    true,
+    true,
+    false,
+  ]);
+  const base = { token: "", sesion: null };
+  expect(leerPeticion({ que: "turno", opcion: "otra" })).toBeNull();
+  expect(leerPeticion({ que: "turno", opcion: "pago" })).toEqual({
+    ...base,
+    que: "turno",
+    opcion: "pago",
+  });
+  expect(leerPeticion({ que: "comprobante", tipo: "pago", datos: {} })).toBeNull();
+  expect(leerPeticion({ que: "comprobante", tipo: "st2", datos: { medico: "m", de: 3 } })).toEqual({
+    ...base,
+    que: "comprobante",
+    tipo: "st2",
+    datos: { medico: "m", detalle: "", empresa: "", de: "", a: "" },
+  });
+});

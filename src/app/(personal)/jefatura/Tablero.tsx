@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { RUTA_GUARDIAS } from "@/lib/navegacion/configuracion";
 import {
   clases,
   EnlaceTransicion,
@@ -34,7 +35,6 @@ import { ImprimirReporteDelPiso } from "./_componentes/ImprimirReporteDelPiso";
 import { ZonaJefe } from "./_componentes/ZonaJefe";
 import type { LecturaPrioritarios } from "@/lib/dominio/prioritarios";
 
-const RUTA_GUARDIAS = "/jefatura/guardias";
 const RUTA_SERVICIO = "/jefatura/servicio";
 const RUTA_INGRESAR = "/censo/ingresar";
 /** Médicos tratantes que se listan; el resto se cuenta (el detalle sigue en el censo). */

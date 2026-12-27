@@ -10,7 +10,7 @@ import {
   type GuardiaCatalogo,
   type PersonaFicha,
 } from "../../../jefatura/datos";
-import { leerAccesos } from "../../../jefatura/accesos/datos";
+import { leerAccesos, type LecturaAccesos } from "../../../jefatura/accesos/datos";
 
 /**
  * Lecturas de Personas y acceso (entrega 2A): las MISMAS de Plantilla, Residentes y Accesos, con la
@@ -29,26 +29,33 @@ export interface LecturaPersonas {
   fotos: Record<string, string>;
   /** Catálogo de guardias (residentes). */
   guardias: GuardiaCatalogo[];
+  /** La que cubre ahora y la que recibe en el siguiente relevo (residentes); null sin rotación. */
+  cubre: GuardiaCatalogo | null;
+  sigue: GuardiaCatalogo | null;
+  /** El día de las 07:00 siguientes: desde ahí vale un cambio de guardia. */
+  relevo: string;
   /** Ids de quienes moderan la colegiada; null si quien mira no puede verlo. */
   moderadores: string[] | null;
   /** Quien mira es el jefe titular (solo él nombra suplente). */
   titular: boolean;
   telegram: boolean;
   datosHoja: DatosHoja;
-  /** Todos los nombres del personal (el alta los marca como «ya está»). */
-  existentes: string[];
+  /** El enlace con el que se registra quien falta; null si no se pudo leer. */
+  invitacion: LecturaAccesos["invitacion"];
+  /** El momento de la lectura, para las fechas de los códigos. */
+  generadoEn: string;
   hoy: string;
 }
 
 export async function leerPersonas(clase: ClaseLista): Promise<LecturaPersonas> {
   const tipo = clase === "medicos" ? "medico_base" : "residente";
   const { cliente, jefe } = await jefeDeLaPeticion();
-  const [{ personas, hoy }, accesos, guardias, moderadores] = await Promise.all([
+  const [{ personas, hoy, relevo }, accesos, guardias, moderadores] = await Promise.all([
     leerPlantilla(),
     leerAccesos(),
     clase === "residentes"
-      ? leerGuardias(1).then((g) => g.catalogo)
-      : Promise.resolve([] as GuardiaCatalogo[]),
+      ? leerGuardias(2)
+      : Promise.resolve({ catalogo: [] as GuardiaCatalogo[], calendario: [] }),
     leerIdsDeModeradores(cliente),
   ]);
   const suyas = personas.filter((p) => p.tipo === tipo);
@@ -56,12 +63,17 @@ export async function leerPersonas(clase: ClaseLista): Promise<LecturaPersonas> 
     cliente,
     suyas.map((p) => p.id),
   );
+  const guardiaDelDia = (i: number) =>
+    guardias.catalogo.find((g) => g.id === guardias.calendario[i]?.guardia?.id) ?? null;
   return {
     clase,
     personas: suyas,
     accesos: Object.fromEntries(accesos.personas.map((p) => [p.id, p])),
     fotos,
-    guardias,
+    guardias: guardias.catalogo,
+    cubre: guardiaDelDia(0),
+    sigue: guardiaDelDia(1),
+    relevo,
     moderadores,
     titular: jefe.titular,
     telegram: accesos.telegram,
@@ -71,7 +83,8 @@ export async function leerPersonas(clase: ClaseLista): Promise<LecturaPersonas> 
       codigoHospital: accesos.direccion.codigo,
       origen: accesos.origen,
     },
-    existentes: accesos.personas.map((p) => p.nombre),
+    invitacion: accesos.invitacion,
+    generadoEn: accesos.generadoEn,
     hoy,
   };
 }

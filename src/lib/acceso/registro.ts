@@ -10,7 +10,7 @@
 import { haceCuanto } from "@/lib/dominio/censo/antiguedad";
 import { codigoDeSqlstate } from "@/lib/datos/errores";
 import { sumarDias } from "@/lib/dominio/guardias";
-import { GRADOS, type Grado } from "@/lib/dominio/plantilla";
+import { fechaCorta, GRADOS, type Grado } from "@/lib/dominio/plantilla";
 import { quienYCuando, type Choque } from "@/lib/dominio/guardado";
 import { RUTA_SOLICITUDES } from "@/lib/navegacion/configuracion";
 
@@ -241,6 +241,13 @@ export interface AltaDeResidente {
   /** Solo el rotante: primer y último día de su rotación. */
   inicio: string | null;
   fin: string | null;
+}
+
+/** El primer día no puede caer en su rotación anterior (`terminoAntes`, su último día), ni en una de antes. */
+export function seEncima(inicio: string, terminoAntes: string | null, anio: number): string | null {
+  return inicio && terminoAntes && inicio <= terminoAntes
+    ? `Empieza después del ${fechaCorta(terminoAntes, anio)}, cuando terminó la anterior.`
+    : null;
 }
 
 /** Qué está mal en el periodo (null si nada o si aún falta un día). */

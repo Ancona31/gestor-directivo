@@ -201,7 +201,9 @@ test("la tardía, antes y después de las 07:00: se lee y se recibe; pasadas las
   const renglon = page.locator("[data-atencion='por-recibir']");
   await expect(renglon.locator("[data-recibido]")).toBeVisible();
   // «Ver la entrega»: la de la guardia que la debía, con su nombre; nada que entregar ahí.
-  await renglon.getByRole("link", { name: "Ver la entrega" }).click();
+  const verla = renglon.getByRole("link", { name: "Ver la entrega" });
+  await esperarHidratacion(verla);
+  await verla.click();
   await expect(page).toHaveURL(/ver=por-recibir$/);
   let e = await hastaElFinal(page, null);
   await expect(e.pregunta).toHaveText(`Guardia ${debe} entrega a Guardia ${recibe}`);
@@ -213,6 +215,9 @@ test("la tardía, antes y después de las 07:00: se lee y se recibe; pasadas las
   await paso(page).locator("#f-recibido").click();
   await expect(page.getByText("Esa entrega es de un relevo anterior").first()).toBeVisible();
   expect(entregado(j)).toBe(`${debe}>${recibe}|true|-`);
+  // A la de ahora se va con un toque, sin cerrar antes el aviso.
+  await paso(page).getByRole("link", { name: "Ver la entrega de ahora" }).click();
+  await expect(e.pregunta).toHaveText(`Guardia ${recibe} entrega a Guardia ${sigue}`);
 
   await page.goto("/hoy");
   await expect(page.locator('[data-seccion="guardia"]')).toContainText(
@@ -230,6 +235,69 @@ test("la tardía, antes y después de las 07:00: se lee y se recibe; pasadas las
     /Sin acuse/,
   );
 });
+
+for (const caso of ["ya no se acepta", "se recibe"] as const)
+  test(`la tardía, si ${caso}: la pantalla no cambia sola y otro toque ahí mismo no entrega la guardia`, async ({
+    page,
+  }) => {
+    const { j, quien } = await conTresGuardias();
+    seranLas(j, 6);
+    const debe = letra(j, -1);
+    const recibe = letra(j, 0);
+    const sigue = letra(j, 1);
+    await yaEntregada(j, quien[debe]);
+    await entrar(page, j, quien[recibe]);
+    const { pregunta } = await hastaElFinal(page, "/hoy/entrega?ver=por-recibir");
+    const suya = `Guardia ${debe} entrega a Guardia ${recibe}`;
+    const entregar = page.getByRole("button", { name: "Entregar guardia" });
+    await expect(pregunta).toHaveText(suya);
+    // Su lugar, ya quieto: mientras la pantalla entra, el botón se mueve.
+    await paso(page).locator("#f-recibido").click({ trial: true });
+    const boton = (await paso(page).locator("#f-recibido").boundingBox())!;
+    const tocar = () => page.mouse.click(boton.x + boton.width / 2, boton.y + boton.height / 2);
+
+    if (caso === "ya no se acepta") {
+      // Dan las 07:00 y nadie toca nada; se va a otra aplicación y vuelve.
+      seranLas(j, 7, 6);
+      await page.evaluate(() => {
+        document.dispatchEvent(new Event("visibilitychange"));
+        window.dispatchEvent(new Event("focus"));
+      });
+      await page.waitForTimeout(3_000);
+      await expect(pregunta).toHaveText(suya);
+      await expect(paso(page).locator("#f-recibido")).toBeVisible();
+    }
+    // Doble toque, y uno más cuando la respuesta ya llegó.
+    await tocar();
+    await page.waitForTimeout(150);
+    await tocar();
+    const aviso = page.locator("[data-acuse-rechazado]");
+    const recibida = page.locator("[data-acuse-entrega='recibida']");
+    await expect(caso === "se recibe" ? recibida : aviso).toBeVisible();
+    await page.waitForTimeout(3_000);
+    await tocar();
+    await page.waitForTimeout(1_000);
+    await expect(pregunta).toHaveText(suya);
+    await expect(entregar).toHaveCount(0);
+    await expect(page.locator("#f-recibido")).toHaveCount(0);
+    const recibio = caso === "se recibe" ? quien[recibe] : "-";
+    expect(entregado(j)).toBe(`${debe}>${recibe}|true|${recibio}`);
+
+    if (caso === "se recibe") await expect(aviso).toHaveCount(0);
+    else {
+      // El aviso sigue a la vista hasta que se cierra con su botón; cerrarlo no cambia de entrega.
+      await expect(aviso).toBeInViewport();
+      await expect(aviso).toContainText("Esa entrega es de un relevo anterior");
+      await aviso.getByRole("button", { name: "Cerrar" }).click();
+      await expect(aviso).toHaveCount(0);
+      await expect(pregunta).toHaveText(suya);
+    }
+    // A la suya va con un toque.
+    await paso(page).getByRole("link", { name: "Ver la entrega de ahora" }).click();
+    await expect(pregunta).toHaveText(`Guardia ${recibe} entrega a Guardia ${sigue}`);
+    await expect(entregar).toBeVisible();
+    expect(entregado(j)).toBe(`${debe}>${recibe}|true|${recibio}`);
+  });
 
 test("solo la ve quien la recibe; y si a él le entregan a tiempo mientras se debe otra, también la recibe", async ({
   page,

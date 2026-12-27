@@ -79,7 +79,7 @@ begin
   select string_agg(c.relname, ', ' order by c.relname) into v
     from pg_class c
    where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p') and c.relname not in (select tabla from cuentan)
-     and c.relname <> 'turnos'  -- las visitas a la jefatura: quien pide una cita no es un paciente del hospital
+     and c.relname not in ('turnos', 'atencion_personas')  -- las visitas a la jefatura y quien le escribe: no son pacientes del hospital
      and exists (select from pg_attribute a where a.attrelid = c.oid and not a.attisdropped and a.attname ~ '^(nss|paciente_(nombre|texto))$')
      and not exists (select from pg_constraint k where k.conrelid = c.oid and k.contype = 'f' and k.confrelid = 'public.pacientes'::regclass);
   assert v is null, 'Guardan pacientes o cirugías: agrégalas a app.unidad_zona_fija y a `cuentan` (o di aquí por qué no): ' || v;

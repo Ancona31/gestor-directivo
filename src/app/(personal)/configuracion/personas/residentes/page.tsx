@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: `${PESTANA.etiqueta} · Configuració
 
 /**
  * Personas y acceso › Residentes (entrega 2A): la lista angosta y la ficha única de cada persona.
- * `?persona=`: la que se ve en la ficha (escritorio).
+ * `?persona=`: la que se ve en la ficha (escritorio). `?guardia=`: el grupo al que llega la lista.
  */
 export default function Pagina({ searchParams }: PageProps<"/configuracion/personas/residentes">) {
   return (
@@ -36,7 +36,11 @@ async function Contenido({
   return (
     <PantallaPersonas actual="residentes" esperan={esperan}>
       <RelojDelServicio>
-        <ListaPersonas lectura={lectura} seleccion={seleccion} />
+        <ListaPersonas
+          lectura={lectura}
+          seleccion={seleccion}
+          guardia={lectura.guardias.find((g) => g.id === q.guardia)?.id ?? null}
+        />
       </RelojDelServicio>
     </PantallaPersonas>
   );

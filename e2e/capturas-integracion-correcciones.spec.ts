@@ -247,7 +247,7 @@ for (const ancho of ANCHOS) {
     await foto(page, ancho, "10-tablero-altas-recientes", true);
     // Interior: un destino de Configuración. A 390 lleva «‹ Configuración»; a 1280 no (la barra
     // lateral ya lo lista): se comprueba que no se duplique ni tape el encabezado.
-    await page.goto("/jefatura/guardias");
+    await page.goto("/configuracion/personas/residentes/guardias");
     await foto(page, ancho, "11-pantalla-interior-con-atras");
     await ctx.close();
   });
