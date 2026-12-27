@@ -453,8 +453,10 @@ insert into al_azar values  -- Contestan un código nuevo cada vez.
   ('fn_cambiar_direccion_hospital'), ('fn_cambiar_invitacion'), ('fn_crear_enlace_piso'), ('generar_codigo_telegram_jefe');
 create function pg_temp.contestan() returns table (firma text, quien text, r text) language sql as $$
   select set_config('pruebas.clave', pg_temp.id_de('c')::text, true);
-  select f.firma, p.quien, regexp_replace((pg_temp.probar('a', p.quien, pg_temp.llamada(row(f.*)::funciones, pg_temp.id_de('a')))).contesta, '"(secuencia|cambio_id)": \d+', '', 'g')
-    from todas_las_funciones f, personas p $$;
+  -- Lo que cambió del otro hospital o del otro servicio también cuenta: puede contestar igual y haberles cambiado algo.
+  select set_config('pruebas.ajeno', '^(b{8}|e{8})-', true);
+  select f.firma, p.quien, coalesce('cambia ' || nullif(x.cambio, '') || ' · ', '') || regexp_replace(x.contesta, '"(secuencia|cambio_id)": \d+', '', 'g')
+    from todas_las_funciones f, personas p, pg_temp.probar('a', p.quien, pg_temp.llamada(row(f.*)::funciones, pg_temp.id_de('a'))) x $$;
 create function pg_temp.quitar(marca text) returns void language plpgsql as $$
 declare t regclass;
 begin

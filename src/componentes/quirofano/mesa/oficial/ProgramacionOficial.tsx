@@ -35,6 +35,7 @@ import {
   ponerAnestesiologoAccion,
   ponerProcedenciaAccion,
 } from "@/lib/servidor/quirofano/mesa/oficial";
+import { BurbujaAlergias } from "../../alergias/BurbujaAlergias";
 import {
   HojaAnestesiologo,
   HojaCambios,
@@ -633,7 +634,10 @@ function Grupo({
             onClick={() => alFicha(x)}
             data-fila-oficial={x.programacionId}
           >
-            <span className="po-h">{x.inicio}</span>
+            <span className="po-h">
+              {x.inicio}
+              <BurbujaAlergias alergias={x.alergias} lugar="hora" />
+            </span>
             <span className="po-t">
               <b>{x.paciente ?? "Sin nombre"}</b>
               <small>{[x.servicio, x.procedencia, x.cirujano].filter(Boolean).join(" · ")}</small>

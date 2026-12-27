@@ -69,8 +69,8 @@ evidencia de que la cirugía hace falta.
    (PDF fuera).
 2. **Columnas.** La app propone hoja, fila de encabezados y qué columna es clave, descripción,
    grupo y precio; jefatura confirma («Así está bien»). Mientras falte la columna de la clave o la de
-   la descripción, quede una duda, no salga ningún renglón o casi ninguno traiga una clave válida, ese
-   botón no se puede tocar y junto a él dice qué falta. Las palabras del encabezado dicen qué columna
+   la descripción, quede una duda o ningún renglón salga con una clave válida, ese botón no se puede
+   tocar y junto a él dice qué falta. Si salen válidas menos de 1 de cada 5, avisa y deja seguir. Las palabras del encabezado dicen qué columna
    puede ser y los renglones de abajo, cuál es (CLAVES, CÓDIGO, DESC o GEN/ESP solo cuentan si abajo hay
    claves o textos). Entre hojas, primero las que sí sacan claves. Con varios precios se toma el unitario
    solo si el encabezado lo dice («unitario», «P.U.») o el que dice «sin IVA»; un máximo, un mínimo o un
@@ -88,21 +88,34 @@ evidencia de que la cirugía hace falta.
    totales, partida en una sola celda combinada, **clave partida en tres columnas** (grupo,
    genérico, específico) a veces sin ceros a la izquierda, descripciones muy largas, mínimos y
    máximos por hospital en otra hoja.
+   Dice cuántos renglones con algo escrito se saltó y en qué filas (títulos, notas, totales); si después de los
+   totales quedan claves, avisa aparte. Una clave con terminación (060.725.5338.00.01) se compara con la parte del
+   catálogo, se guarda completa y se ve en los ejemplos.
 3. **Cotejo contra el catálogo nacional, por clave y por descripción** (palabras y medidas en
    común). Cajas con conteo:
-   - **Cuadran.**
-   - **La descripción es de otra pieza** (la clave existe, pero el texto es de otra): el caso de
-     «cobran una clave con otra descripción».
+   - **Cuadran:** solo si se cumplen las tres (migración 1404):
+     1. El catálogo trae el 75 % de lo que dice el contrato, o el contrato trae el 90 % de lo que dice el
+        catálogo con todos sus números.
+     2. Todos los números del contrato están en el catálogo. «3.5mm» es «3.5 mm».
+     3. Ninguna otra clave del catálogo corresponde mejor, igual o casi igual (a 0.05 o menos, en una escala de
+        0 a 1). No compite una clave a la que le falte un número del contrato. Si el contrato copia palabra por
+        palabra lo que dice la clave, solo cuenta el empate exacto.
+   - **La descripción no coincide** (la clave existe, pero el texto es de otra): el caso de
+     «cobran una clave con otra descripción». Aquí cae también **todo lo dudoso**: un número que no
+     coincide y los empates. Nunca se acepta solo.
    - **La clave no está en el catálogo** (error de dígito, o clave de una versión anterior).
    - **Precio fuera de lo esperado** (más de 3 veces o menos de un tercio del año anterior).
    - **Clave o grupo que ya trae otro proveedor.**
    Cada diferencia se ve lado a lado, **«El contrato dice» / «El catálogo dice»**, con lo que no
-   coincide marcado y, si aplica, «Esa descripción corresponde a la clave…». Acciones: «Homologar
+   coincide marcado y, si aplica, «Esa descripción corresponde a la clave…» o, si no hay una segura,
+   «También puede ser la clave…». Acciones: «Homologar
    con el catálogo» · «Es otra clave» (con sugerencia) · «Excepción» (con nota; queda quién y
    cuándo) · «Dejar fuera». En precio: solo excepción o dejar fuera.
    Las que **no están en el catálogo** se pueden dejar fuera juntas: un botón enseña cuáles son (y a
    qué clave se parecen), se confirma y queda «Deshacer» a la vista hasta aplicar. Lo demás se decide
    siempre una por una; nada se homologa en bloque.
+   Los porcentajes salieron de un solo contrato: con otro proveedor hay que volver a medir. Cambiar la
+   regla solo afecta los cotejos nuevos; lo aplicado queda como estaba.
 4. **Aplicar**, todo o nada, solo cuando no queda ninguna por decidir. Muestra el resumen, los
    **pedidos abiertos que cambian de proveedor** y qué sistemas quedaron completos o con piezas no
    contratadas. Se puede deshacer. Las decisiones quedan en «Discrepancias resueltas» del contrato,

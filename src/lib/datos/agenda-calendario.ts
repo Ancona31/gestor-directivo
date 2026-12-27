@@ -1,5 +1,5 @@
 /**
- * Lectura del Calendario del servicio: la agenda (1560) y, del tablero de Quirófano, las cirugías y
+ * Lectura del Calendario del servicio: la agenda (1409) y, del tablero de Quirófano, las cirugías y
  * los festivos. El servicio sale de la sesión. De cada cirugía pasa solo lo que se enseña: el nombre
  * del paciente y lo clínico se quedan en el servidor.
  */

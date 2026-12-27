@@ -1,5 +1,5 @@
 /**
- * Agenda del servicio (fase 11): lo que devuelve app.agenda_del_servicio (1560) y lo que se ve al
+ * Agenda del servicio (fase 11): lo que devuelve app.agenda_del_servicio (1409) y lo que se ve al
  * abrir cada cosa que se guarda. Puro: sin React ni red. Fechas «AAAA-MM-DD» y horas «HH:MM» del
  * hospital. Festivos y cirugías se leen aparte (app.tablero_servicio).
  *

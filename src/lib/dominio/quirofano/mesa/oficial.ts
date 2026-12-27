@@ -4,6 +4,7 @@
  * se libera cada día (`app.oficial_paquete`), qué cambió contra la copia liberada y quién puede; aquí
  * solo se agrupa y se pone en llano, igual para la pantalla y el papel. Sin Next ni React.
  */
+import type { AlergiasQx } from "../alergias";
 import { paredEnZona } from "@/lib/dominio/fechas";
 import { textoQuedan } from "./suma";
 import { diaCorto } from "./textos";
@@ -87,6 +88,8 @@ export interface FilaOficial {
   faltan?: string[];
   /** Desde la versión 2: qué cambió contra la anterior. */
   marca?: { tipo: "nueva" | "cambio" | "quitada"; de?: string | null; a?: string | null };
+  /** Solo en la pantalla y en las del servicio de quien mira; la hoja y el enlace no las llevan. */
+  alergias?: AlergiasQx;
 }
 
 export interface CambioOficial {
