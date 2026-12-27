@@ -172,9 +172,7 @@ export function ActaConAnexo({ acta }: { acta: ActaMesa }) {
                 </>
               }
               detalle={`${x.iniciales || "—"} · ${f.nombre ?? f.servicio}`}
-              lado={
-                x.subidaEn ? `desde ${diaYMes(paredEn(new Date(x.subidaEn), e.zona))}` : null
-              }
+              lado={x.subidaEn ? `desde ${diaYMes(paredEn(new Date(x.subidaEn), e.zona))}` : null}
             />
           )),
         )}
