@@ -170,6 +170,139 @@ begin
   reset role;
 end $$;
 
+-- ── Fuera de su rotación no abre nada, entre como entre ────────────────────────
+-- Todas las formas de sesión con su nombre: las abiertas dejan de servir en ese momento, y solo las suyas.
+create temp table formas (n text primary key, id uuid, fijo boolean, compartida boolean, origen text, recordado boolean);
+insert into formas select n, pg_temp.k('forma-' || n), fijo, compartida, origen, recordado
+  from (values ('pin', true, false, 'pin', false), ('recordada', true, false, 'pin', true), ('huella', true, false, 'passkey', true),
+               ('codigo', true, false, 'codigo', false), ('enlace', true, false, 'enlace', false),
+               ('equipo', false, false, 'enlace', false), ('piso', false, true, 'piso', false)) x(n, fijo, compartida, origen, recordado);
+insert into auth.users (id, is_anonymous) select id, true from formas union all select pg_temp.k('forma-vecina'), true;
+insert into privado.enlaces_acceso (id, servicio_id, unidad_id, ambito, token_hash)
+select pg_temp.k('enlace-' || h), pg_temp.k('s' || h), pg_temp.k('u' || h), 'personal'::public.ambito_acceso, sha256(convert_to('1601-' || h, 'UTF8'))
+  from (values ('a'), ('b')) x(h);
+insert into public.sesiones_dispositivo
+  (id, servicio_id, unidad_id, ambito, personal_declarado_id, nombre_fijo, compartida, origen, recordado, enlace_id)
+select id, pg_temp.k('sa'), pg_temp.k('ua'), 'personal'::public.ambito_acceso, pg_temp.k('res-a1'), fijo, compartida, origen, recordado,
+       case when origen in ('enlace', 'piso') then pg_temp.k('enlace-a') end from formas
+union all select pg_temp.k('forma-vecina'), pg_temp.k('sb'), pg_temp.k('ub'), 'personal'::public.ambito_acceso, pg_temp.k('res-b1'),
+       false, false, 'enlace', false, pg_temp.k('enlace-b');
+insert into privado.actividad_sesiones (sesion_id, actividad_en, desbloqueada_en)
+select id, now(), now() from formas union all select pg_temp.k('forma-vecina'), now(), now();
+-- Cuántas formas leen algo del servicio; y si cada una coincide con lo que se espera.
+create function pg_temp.abren() returns text language plpgsql as $$
+declare f record; v text[] := '{}'; v_id uuid;
+begin
+  for f in select n from pg_temp.formas order by n loop
+    v_id := pg_temp.k('forma-' || f.n);
+    perform set_config('request.jwt.claim.sub', v_id::text, true);
+    if app.servicio_id() is not null or (app.sesion()).id is not null or exists (select from public.personal)
+       or exists (select from public.personal_lista) or exists (select from public.guardias) then
+      v := v || f.n;
+    end if;
+  end loop;
+  return array_to_string(v, ' ');
+end $$;
+grant select on formas to authenticated;
+grant execute on function pg_temp.abren() to public;
+do $$
+declare
+  h date;
+  todas constant text := 'codigo enlace equipo huella pin piso recordada';
+  f record;
+begin
+  perform pg_temp.son_las('a', 8), pg_temp.son_las('b', 8);
+  h := pg_temp.hoy('a');
+  perform pg_temp.rota('b', pg_temp.hoy('b') + 9, false);
+  -- A media rotación, y mientras entrega su última guardia, abren todas.
+  perform pg_temp.rota('a', h + 5, false);
+  set local role authenticated;
+  assert pg_temp.abren() = todas, pg_temp.abren();
+  reset role;
+  perform pg_temp.rota('a', h - 1, true);
+  set local role authenticated;
+  assert pg_temp.abren() = todas, pg_temp.abren();
+  reset role;
+  -- Llega la hora de corte: ninguna. La vecina sigue.
+  perform pg_temp.son_las('a', 10);
+  h := pg_temp.hoy('a');
+  perform pg_temp.rota('a', h - 1, true);
+  set local role authenticated;
+  assert pg_temp.abren() = '', pg_temp.abren();
+  for f in select n from pg_temp.formas loop
+    perform pg_temp.soy('x');
+    perform set_config('request.jwt.claim.sub', pg_temp.k('forma-' || f.n)::text, true);
+    assert pg_temp.falla(format('select app.declarar_personal(%L)', pg_temp.k('res-a2'))) ->> 'codigo' = '42501', f.n;
+    assert pg_temp.falla('select app.fn_quitar_mi_foto()') ->> 'codigo' = '42501', f.n;
+  end loop;
+  perform set_config('request.jwt.claim.sub', pg_temp.k('forma-vecina')::text, true);
+  assert app.servicio_id() = pg_temp.k('sb') and exists (select from public.personal_lista);
+  -- Un equipo sin dueño no toma el nombre de quien terminó, ni el de una persona de otro hospital.
+  reset role;
+  update public.sesiones_dispositivo set personal_declarado_id = null where id = pg_temp.k('forma-equipo');
+  set local role authenticated;
+  perform set_config('request.jwt.claim.sub', pg_temp.k('forma-equipo')::text, true);
+  assert pg_temp.falla(format('select app.declarar_personal(%L)', pg_temp.k('res-a1'))) ->> 'codigo' = '42501';
+  assert pg_temp.falla(format('select app.declarar_personal(%L)', pg_temp.k('res-b1'))) ->> 'codigo' = '42501';
+  -- Antes de su primer día, igual: ni sin dueño ni con su nombre.
+  reset role;
+  perform pg_temp.rota('a', h + 41, false);
+  set local role authenticated;
+  assert pg_temp.falla(format('select app.declarar_personal(%L)', pg_temp.k('res-a1'))) ->> 'codigo' = '42501';
+  reset role;
+  update public.sesiones_dispositivo set personal_declarado_id = pg_temp.k('res-a1') where id = pg_temp.k('forma-equipo');
+  set local role authenticated;
+  assert pg_temp.abren() = '', pg_temp.abren();
+  reset role;
+end $$;
+
+-- ── Reactivado mientras entrega su última guardia ──────────────────────────────
+do $$
+declare
+  h date;
+  v_visto jsonb;
+  a1 constant uuid := pg_temp.k('res-a1');
+begin
+  perform pg_temp.son_las('a', 8);
+  h := pg_temp.hoy('a');
+  perform pg_temp.rota('a', h - 1, true);
+  v_visto := jsonb_build_object('rotacion', jsonb_build_object('rotante', true, 'inicio', h - 41, 'fin', h - 1), 'guardia', null);
+  set local role authenticated;
+  perform pg_temp.soy('ana');
+  perform app.fn_reactivar_rotacion(a1, h + 10, h + 40, null, v_visto);
+  -- La termina de entregar con su nombre; a él ya no se le asigna nada.
+  assert pg_temp.en_lista();
+  reset role;
+  assert (app.residente_activo(pg_temp.k('sa'), a1)).id is null;
+  set local role authenticated;
+  assert pg_temp.abren() = 'codigo enlace equipo huella pin piso recordada', pg_temp.abren();
+  perform set_config('request.jwt.claim.sub', pg_temp.k('forma-pin')::text, true);
+  reset role;
+  assert (app.residente_activo(pg_temp.k('sa'), a1)).id = a1
+     and app.es_de_la_guardia(pg_temp.k('sa'), a1, pg_temp.k('g-aA'), h - 1);
+  -- Pasada la hora de corte, hasta su primer día.
+  update public.rotaciones_residente set anulado_en = now() where residente_id = a1 and anulado_en is null;
+  perform pg_temp.son_las('a', 10);
+  h := pg_temp.hoy('a');
+  perform pg_temp.rota('a', h - 1, true);
+  v_visto := jsonb_build_object('rotacion', jsonb_build_object('rotante', true, 'inicio', h - 41, 'fin', h - 1), 'guardia', null);
+  set local role authenticated;
+  perform pg_temp.soy('ana');
+  perform app.fn_reactivar_rotacion(a1, h + 10, h + 40, null, v_visto);
+  assert not pg_temp.en_lista() and pg_temp.abren() = '', pg_temp.abren();
+  -- La guardia que se le dé empieza en su primer día.
+  perform pg_temp.soy('ana');
+  perform app.fn_asignar_guardia(a1, pg_temp.k('g-aB'), null, '{"guardia": null}');
+  assert pg_temp.guardia('a', h) is null and pg_temp.guardia('a', h + 9) is null and pg_temp.guardia('a', h + 10) = 'B';
+  perform app.fn_asignar_guardia(a1, pg_temp.k('g-aC'), null, jsonb_build_object('guardia', pg_temp.k('g-aB')));
+  assert pg_temp.guardia('a', h) is null and pg_temp.guardia('a', h + 10) = 'C';
+  reset role;
+  update public.rotaciones_residente set anulado_en = now() where residente_id = a1 and anulado_en is null;
+end $$;
+
+delete from privado.actividad_sesiones where sesion_id in (select id from formas);
+delete from public.sesiones_dispositivo where id in (select id from formas);
+
 -- ── Reactivar a la misma persona ───────────────────────────────────────────────
 do $$
 declare
@@ -213,7 +346,7 @@ begin
   f := pg_temp.falla(format(q, pg_temp.k('res-a1'), h + 10, h + 40, pg_temp.k('g-aB'), v_visto));
   assert f ->> 'codigo' = 'PT409' and f ->> 'pista' = 'dato_cambio' and f #>> '{detalle,datos,0,dato}' = 'guardia'
      and f #>> '{detalle,datos,0,por,nombre}' = 'Ana Ficticia', f::text;
-  assert jsonb_array_length(pg_temp.fila('public.rotaciones_residente', 'true')) = 1;
+  assert jsonb_array_length(pg_temp.fila('public.rotaciones_residente', 'anulado_en is null')) = 1;
 
   -- «Deshacer»: como estaba. Si otra persona ya le cambió la guardia, no.
   v_puso := jsonb_build_object('rotacion', jsonb_build_object('rotante', true, 'inicio', h + 10, 'fin', h + 40), 'guardia', pg_temp.k('g-aC'));
