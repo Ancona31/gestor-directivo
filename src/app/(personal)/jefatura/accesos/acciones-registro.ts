@@ -106,7 +106,7 @@ export async function autorizarSolicitudes(ids: string[], visto?: Visto<Solicitu
 const FECHA = /^\d{4}-\d{2}-\d{2}$/;
 const fecha = (x: unknown): string | null => (typeof x === "string" && FECHA.test(x) ? x : null);
 
-/** Tocar una guardia (o «Asignar después»): autoriza a un residente con su grado y su periodo (1423). */
+/** Tocar una guardia (o «Asignar después»): autoriza a un residente con su grado y su periodo (1422). */
 export async function autorizarAlResidente(
   id: string,
   alta: AltaDeResidente,
