@@ -78,6 +78,7 @@ export function AgregarTurno({
       >
         <Campo
           etiqueta="Nombre del paciente"
+          placeholder="Nombre y apellidos"
           value={nombre}
           onChange={(e) => setNombre(e.currentTarget.value)}
           autoComplete="off"
