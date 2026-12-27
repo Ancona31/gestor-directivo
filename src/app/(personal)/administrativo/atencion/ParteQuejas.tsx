@@ -15,7 +15,7 @@ import {
 } from "@/componentes/ui";
 import type { Resultado } from "@/lib/datos/jefatura/comun";
 import { diaYMes } from "@/lib/dominio/agenda-calendario";
-import { juntas, porMedico, type Queja, type Quejas } from "@/lib/dominio/atencion";
+import { porMedico, type Queja, type Quejas } from "@/lib/dominio/atencion";
 import { congelar } from "@/lib/dominio/guardado";
 import { MESES } from "@/lib/dominio/historial-censos";
 import { inicioDeMes, sumarMeses, tituloMes } from "@/lib/dominio/quirofano/dia";
@@ -47,17 +47,14 @@ export function ParteQuejas({
   const elMes = pedido ?? desde;
   const primero = inicioDeMes(quejas.primera ?? quejas.desde);
   const [medico, setMedico] = useState<string | null>(null);
-  const [abierta, setAbierta] = useState<Queja[] | null>(null);
+  const [abierta, setAbierta] = useState<Queja | null>(null);
   // La última que se abrió: mientras la hoja se va, sigue diciendo lo mismo.
-  const [ultima, setUltima] = useState<Queja[] | null>(null);
+  const [ultima, setUltima] = useState<Queja | null>(null);
   if (abierta && abierta !== ultima) setUltima(abierta);
 
   const medicos = porMedico(mes);
   const elegido = medicos.find((m) => m.id === medico) ?? null;
-  const renglones = juntas(mes);
-  const visibles = elegido
-    ? renglones.filter((g) => g.some((q) => q.medicoId === elegido.id))
-    : renglones;
+  const visibles = elegido ? mes.filter((q) => q.medicoId === elegido.id) : mes;
   const nombreDelMes = MESES[Number(desde.slice(5, 7)) - 1];
   const cuando = (q: Queja) => (q.fecha === hoy ? "hoy" : diaYMes(q.fecha));
 
@@ -82,7 +79,7 @@ export function ParteQuejas({
     else setError(r.error);
   };
 
-  /** Un toque quita el renglón; «Deshacer» lo regresa. */
+  /** Un toque la quita; «Deshacer» la regresa. */
   const descartar = (queja: string) => {
     const envio = (descartada: boolean) => {
       const cambio = { nuevo: { descartada }, visto: congelar({ descartada: !descartada }) };
@@ -171,7 +168,7 @@ export function ParteQuejas({
       </div>
       {mes.length ? (
         <Lista
-          titulo={elegido?.medico ?? `${nombreDelMes} · ${renglones.length}`}
+          titulo={elegido?.medico ?? `${nombreDelMes} · ${mes.length}`}
           accion={
             elegido ? (
               <Boton variante="plano" tamano="compacto" onClick={() => setMedico(null)}>
@@ -180,12 +177,12 @@ export function ParteQuejas({
             ) : undefined
           }
         >
-          {visibles.map((g) => (
+          {visibles.map((q) => (
             <FilaLista
-              key={g[0].grupo}
-              titulo={g[0].nombre}
-              detalle={`${folios(g)} · ${cuando(g[0])} · ${enLista([...new Set(g.map((q) => q.medico))])}${g.some((q) => q.motivo) ? " · pide cambiar de médico" : ""}`}
-              onClick={() => setAbierta(g)}
+              key={q.id}
+              titulo={q.nombre}
+              detalle={`${q.folio} · ${cuando(q)} · ${q.medico}${q.motivo ? " · pide cambiar de médico" : ""}`}
+              onClick={() => setAbierta(q)}
             />
           ))}
         </Lista>
@@ -195,37 +192,39 @@ export function ParteQuejas({
       <Hoja
         abierto={abierta !== null}
         alCerrar={() => setAbierta(null)}
-        titulo={ultima ? `${ultima.length > 1 ? "Quejas" : "Queja"} ${folios(ultima)}` : ""}
+        titulo={ultima ? `Queja ${ultima.folio}` : ""}
         justa
       >
         {ultima ? (
           <div className="flex flex-col gap-4">
             <div>
-              <h2 className="text-titulo-2 font-bold [overflow-wrap:anywhere]">
-                {ultima[0].nombre}
-              </h2>
+              <h2 className="text-titulo-2 font-bold [overflow-wrap:anywhere]">{ultima.nombre}</h2>
               <p className="text-subencabezado text-texto-secundario tabular-nums">
-                {ultima[0].afiliacion}
+                {ultima.afiliacion}
               </p>
             </div>
-            {ultima.length > 1 ? (
-              <p className="text-subencabezado text-texto-secundario">
-                Son del mismo paciente, el mismo día. Cuentan como una.
-              </p>
+            <div className="flex flex-wrap gap-2">
+              <Insignia tono="rojo">{ultima.medico}</Insignia>
+              <Insignia>{ultima.fecha === hoy ? "Hoy" : diaYMes(ultima.fecha)}</Insignia>
+            </div>
+            <Cita>{ultima.texto}</Cita>
+            {ultima.motivo ? (
+              <section className="flex flex-col gap-2">
+                <h3 className="text-encabezado font-semibold">Pide cambiar de médico</h3>
+                <Cita>{ultima.motivo}</Cita>
+              </section>
             ) : null}
-            {ultima.map((q) => (
-              <Una
-                key={q.id}
-                queja={q}
-                cuando={q.fecha === hoy ? "Hoy" : diaYMes(q.fecha)}
-                folio={ultima.length > 1}
-              />
-            ))}
+            {ultima.telefono ? (
+              <dl>
+                <Telefono numero={ultima.telefono} />
+              </dl>
+            ) : null}
+            {ultima.solicitud ? <VerSolicitud token={ultima.solicitud} /> : null}
             <Boton
               variante="gris"
               ancho="completo"
               cargando={ocupado}
-              onClick={() => descartar(ultima[0].id)}
+              onClick={() => descartar(ultima.id)}
             >
               Descartar
             </Boton>
@@ -235,42 +234,6 @@ export function ParteQuejas({
     </div>
   );
 }
-
-const enLista = (partes: string[]) => new Intl.ListFormat("es-MX").format(partes);
-const folios = (g: Queja[]) => enLista(g.map((q) => q.folio));
-
-/** Una queja: con quién, qué pasó y, si lo pide, el cambio de médico. */
-const Una = ({
-  queja: q,
-  cuando,
-  folio,
-}: {
-  queja: Queja;
-  cuando: string;
-  /** Con el suyo arriba, si va con otra. */
-  folio: boolean;
-}) => (
-  <section aria-label={`Queja ${q.folio}`} className="flex flex-col gap-4">
-    {folio ? <h3 className="text-titulo-3 font-semibold tabular-nums">{q.folio}</h3> : null}
-    <div className="flex flex-wrap gap-2">
-      <Insignia tono="rojo">{q.medico}</Insignia>
-      <Insignia>{cuando}</Insignia>
-    </div>
-    <Cita>{q.texto}</Cita>
-    {q.motivo ? (
-      <div className="flex flex-col gap-2">
-        <h3 className="text-encabezado font-semibold">Pide cambiar de médico</h3>
-        <Cita>{q.motivo}</Cita>
-      </div>
-    ) : null}
-    {q.telefono ? (
-      <dl>
-        <Telefono numero={q.telefono} />
-      </dl>
-    ) : null}
-    {q.solicitud ? <VerSolicitud token={q.solicitud} /> : null}
-  </section>
-);
 
 const FlechaDeMes = ({
   hacia,

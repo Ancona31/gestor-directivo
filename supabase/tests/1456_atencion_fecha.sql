@@ -255,6 +255,9 @@ declare
   d uuid := (select id from public.personal where servicio_id = pg_temp.id_de('a') and tipo = 'medico_base' and activo limit 1);
   r jsonb;
   j jsonb;
+  hoy date;
+  baja uuid;
+  kb bytea;
 begin
   assert uno <> otro and (app.atencion_entrar(k, 'alta nube  ROSA', '2345678901', c2, '10.9.0.3', sha256('uno')) ->> 'persona')::uuid = uno, 'en el mismo aparato es la misma';
   assert (select curp = c2 from public.atencion_personas where id = uno), 'la última que escribió';
@@ -285,27 +288,29 @@ begin
   assert r ->> 'turno' is not null and app.atencion_inicio(k, otro) -> 'turno' = 'null', 'no lo sabe hasta que lo pide';
   assert app.atencion_escribir(k, otro, 'otro', 'Lo del segundo', true) = r, 'el mismo turno';
   assert exists (select from jsonb_array_elements(app.atencion_del_dia() -> 'casa') x where x ->> 'texto' = 'Lo del segundo'), 'y lo que escribió sigue a la vista';
-  assert app.atencion_queja(k, uno, d, 'No me recibió', (app.atencion_inicio(k, uno) ->> 'hoy')::date) ->> 'estado' = 'listo'
-     and app.atencion_queja(k, uno, d, 'Tampoco hoy', (app.atencion_inicio(k, uno) ->> 'hoy')::date) = '{"estado": "ya"}'
-     and app.atencion_queja(k, otro, d, 'Tampoco hoy', (app.atencion_inicio(k, uno) ->> 'hoy')::date) ->> 'estado' = 'listo';
-  j := app.atencion_quejas_del_mes();
-  assert j ->> 'total' = '1' and jsonb_array_length(j -> 'mes') = 2 and j -> 'mes' -> 0 -> 'grupo' = j -> 'mes' -> 1 -> 'id' and j -> 'mes' -> 1 -> 'grupo' = j -> 'mes' -> 1 -> 'id', 'el jefe ve las dos y cuentan como una: ' || j;
-  -- Descartar y deshacer, las dos. Lo que se descartó antes no regresa con lo de ahora.
-  perform app.fn_descartar_queja((j -> 'mes' -> 0 ->> 'id')::uuid, true, '{"descartada": false}');
-  assert app.atencion_quejas_del_mes() ->> 'total' = '0' and app.atencion_quejas_del_mes() -> 'mes' = '[]';
-  update public.atencion_quejas set descartada_en = descartada_en - interval '1 hour' where id = (j -> 'mes' -> 1 ->> 'id')::uuid;
-  perform app.fn_descartar_queja((j -> 'mes' -> 0 ->> 'id')::uuid, false, '{"descartada": true}');
-  assert jsonb_array_length(app.atencion_quejas_del_mes() -> 'mes') = 1;
-  update public.atencion_quejas set descartada_en = null, descartada_por = null;
-  for i in 1..6 loop
-    nadie := (app.atencion_entrar(k, 'Rosa Nube Alta', '2345678901', c, '10.8.' || i || '.1', sha256(convert_to('muchos' || i, 'UTF8'))) ->> 'persona')::uuid;
-    perform app.atencion_contacto(k, nadie, '5550000099', null);
-    r := app.atencion_queja(k, nadie, d, 'Otra más', (app.atencion_inicio(k, uno) ->> 'hoy')::date);
-  end loop;
-  assert r = '{"estado": "espera"}' and (select count(*) from public.atencion_quejas) = 5, r::text;
-  delete from public.atencion_quejas where persona_id = uno;
-  update public.atencion_personas set creado_en = now() - interval '2 days' where id = uno;
-  assert app.atencion_queja(k, uno, d, 'La suya', (app.atencion_inicio(k, uno) ->> 'hoy')::date) ->> 'estado' = 'listo';
+  -- Una queja al día por paciente, desde cualquier teléfono y aunque escriba otra CURP, y una por teléfono, aunque ponga a otro paciente.
+  hoy := (app.atencion_inicio(k, uno) ->> 'hoy')::date;
+  baja := (app.atencion_entrar(k, 'Luis Nube Mar', '3456789012', c, '10.9.0.1', sha256('uno')) ->> 'persona')::uuid;
+  perform app.atencion_contacto(k, baja, '5550000014', null);
+  assert app.atencion_queja(k, uno, d, 'No me recibió', hoy) ->> 'estado' = 'listo';
+  assert app.atencion_queja(k, uno, d, 'Tampoco hoy', hoy) = '{"estado": "ya"}'
+     and app.atencion_queja(k, otro, d, 'No me recibió', hoy) = '{"estado": "ya"}'
+     and app.atencion_queja(k, baja, d, 'Tampoco hoy', hoy) = '{"estado": "ya"}';
+  assert (select count(*) from public.atencion_quejas) = 1 and app.atencion_quejas_del_mes() ->> 'total' = '1';
+  update public.atencion_quejas set descartada_en = now(), descartada_por = (select id from public.personal where servicio_id = pg_temp.id_de('a') limit 1);
+  assert app.atencion_queja(k, otro, d, 'Otra', hoy) = '{"estado": "ya"}', 'la descartada también cuenta';
+  -- El mismo teléfono con otro nombre de la misma afiliación, tampoco; otro paciente en otro teléfono, sí, y al otro día también.
+  nadie := (app.atencion_entrar(k, 'Luis Nube Mar', '3456789012', c, '10.9.0.7', sha256('tercero')) ->> 'persona')::uuid;
+  perform app.atencion_contacto(k, nadie, '5550000077', null);
+  assert app.atencion_queja(k, nadie, d, 'La mía', hoy) ->> 'estado' = 'listo';
+  update public.atencion_quejas set fecha = fecha - 1;
+  assert app.atencion_queja(k, otro, d, 'La de hoy', hoy) ->> 'estado' = 'listo';
+  -- El mismo teléfono en el otro hospital no estorba.
+  kb := pg_temp.canal('b');
+  baja := (app.atencion_entrar(kb, 'Rosa Nube Alta', '2345678901', c, '10.9.0.1', sha256('otro')) ->> 'persona')::uuid;
+  perform app.atencion_contacto(kb, baja, '5550000014', null);
+  assert app.atencion_queja(kb, baja, (select id from public.personal where servicio_id = pg_temp.id_de('b') and tipo = 'medico_base' and activo limit 1),
+                            'Aquí también', (app.atencion_inicio(kb, baja) ->> 'hoy')::date) ->> 'estado' = 'listo';
   r := jsonb_build_object('turno', app.atencion_inicio(k, uno) #> '{turno,numero}');
   assert (app.fn_turno_jefe('ROSA nube alta', 'otro', '2345678901')).numero = (r ->> 'turno')::integer;
   assert (app.fn_turno_jefe('Rosa Nube', 'otro', '2345678901')).numero <> (r ->> 'turno')::integer;

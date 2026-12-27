@@ -120,7 +120,7 @@ describe("lo que lee el paciente", () => {
   it("el turno, solo con el QR de hoy y si queda", () => {
     const casa = leerInicio(base, false, ninguna)!;
     expect([casa.haySuTurno, casa.sinTurno]).toEqual([false, expect.stringContaining("con el QR")]);
-    const lleno = leerInicio({ ...base, quedan: 0 }, true, ninguna)!;
+    const lleno = leerInicio({ ...base, dados: base.cupo, quedan: 0 }, true, ninguna)!;
     expect(lleno.haySuTurno).toBe(false);
     expect(lleno.sinTurno).toBe("Por hoy ya no hay turnos. Regrese mañana desde las 8:00.");
     const temprano = leerInicio({ ...base, abre: true }, true, ninguna)!;

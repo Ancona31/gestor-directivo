@@ -1,4 +1,4 @@
--- 1455 · Atención a pacientes, 4 de 8: «Tuve un problema con mi médico», la solicitud de cambio de médico tratante y las Quejas
+-- 1451 · Atención a pacientes, 4 de 8: «Tuve un problema con mi médico», la solicitud de cambio de médico tratante y las Quejas
 -- del jefe (docs/especificacion/atencion-a-pacientes.md §3.5, §4 y §5).
 --
 --  · atencion_quejas: cada queja con su folio, que empieza cada año, y el médico. Si pide cambiar de médico, ahí mismo quedan el

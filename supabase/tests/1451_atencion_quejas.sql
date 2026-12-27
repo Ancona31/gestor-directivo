@@ -1,4 +1,4 @@
--- 1455 · Quejas: solo con el QR de hoy y una por paciente al día; su turno, la solicitud de cambio de médico con su código, lo que ve
+-- 1451 · Quejas: solo con el QR de hoy y una por paciente al día; su turno, la solicitud de cambio de médico con su código, lo que ve
 -- el jefe y descartarla.
 -- Con dos hospitales (a y b) y otro servicio del «a» (e): por la dirección de uno no se lee ni se toca nada de los demás.
 begin;
@@ -38,9 +38,9 @@ update public.configuracion_servicio set turnos_atencion = '{"dias":[1,2,3,4,5,6
 insert into privado.atencion_enlaces (id, unidad_id, servicio_id, token_hash, version_clave)
 select gen_random_uuid(), s.unidad_id, s.id, pg_temp.canal(h), 1 from unnest(array['a', 'b', 'e']) h join public.servicios s on s.id = pg_temp.id_de(h);
 insert into visto
-select que, (app.atencion_entrar(pg_temp.canal(h), nombre, '1234567890', x || app.digito_verificador_curp(x), '10.0.0.1', sha256(convert_to(que, 'UTF8'))) ->> 'persona')::uuid
+select que, (app.atencion_entrar(pg_temp.canal(h), nombre, '1234567890', x || app.digito_verificador_curp(x), '10.0.0.1') ->> 'persona')::uuid
   from (values ('maria', 'a', 'María Gaviota Luna', 'XAAX900101HYNXXX0'), ('hijo', 'a', 'Beto Gaviota Luna', 'XABX900101HYNXXX0'),
-               ('maria_e', 'e', 'María Gaviota Luna', 'XAAX900101HYNXXX0'), ('maria_b', 'b', 'María Gaviota Luna', 'XAAX900101HYNXXX0')) v(que, h, nombre, x);
+               ('maria_otro_nombre', 'a', 'Mari Gaviota', 'XAAX900101HYNXXX0'), ('maria_e', 'e', 'María Gaviota Luna', 'XAAX900101HYNXXX0'), ('maria_b', 'b', 'María Gaviota Luna', 'XAAX900101HYNXXX0')) v(que, h, nombre, x);
 
 -- ── El paciente ────────────────────────────────────────────────────────────────
 do $$
@@ -48,6 +48,7 @@ declare
   k bytea := pg_temp.canal('a');
   kb bytea := pg_temp.canal('b');
   m uuid := (select id from visto where que = 'maria');
+  m2 uuid := (select id from visto where que = 'maria_otro_nombre');
   h uuid := (select id from visto where que = 'hijo');
   mb uuid := (select id from visto where que = 'maria_b');
   me uuid := (select id from visto where que = 'maria_e');
@@ -61,6 +62,7 @@ declare
 begin
   assert pg_temp.error_de(format('select app.atencion_queja(%L, %L, %L, ''No me recibió'', %L)', k, m, d, hoy)) = '22023', 'primero, el teléfono';
   perform app.atencion_contacto(k, m, '5550000014', null);
+  perform app.atencion_contacto(k, m2, '5550000014', null);
   perform app.atencion_contacto(k, h, '5550000077', null);
   perform app.atencion_contacto(kb, mb, '5550000014', null);
   perform app.atencion_contacto(pg_temp.canal('e'), me, '5550000014', null);
@@ -79,8 +81,8 @@ begin
   -- Una página que se quedó abierta desde ayer: el reloj del hospital manda, aunque sea la misma queja.
   assert app.atencion_queja(k, m, d, 'No me recibió', hoy - 1) = '{"estado": "qr"}';
 
-  -- Una al día.
-  assert app.atencion_queja(k, m, d, 'Y otra cosa', hoy) = '{"estado": "ya"}' and app.atencion_queja(k, m, d, 'No me vio', hoy) = '{"estado": "ya"}';
+  -- Una por paciente al día: ni otra, ni escribiendo su nombre de otro modo.
+  assert app.atencion_queja(k, m, d, 'Y otra cosa', hoy) = '{"estado": "ya"}' and app.atencion_queja(k, m2, d, 'No me recibió', hoy) = '{"estado": "ya"}';
   assert (select count(*) from public.atencion_quejas) = 1;
   -- La de otro paciente, la de otro servicio y la de otro hospital no estorban, y cada servicio lleva su cuenta.
   assert app.atencion_queja(k, h, d, 'Esperé cuatro horas', hoy) ->> 'estado' = 'listo';
@@ -134,7 +136,7 @@ begin
 end $$;
 
 -- ── El jefe ────────────────────────────────────────────────────────────────────
--- Las tres del «a», de este mes: la prueba también corre el día 1. Dos son del mismo paciente y cuentan como una.
+-- Las tres del «a», de este mes: la prueba también corre el día 1.
 update public.atencion_quejas set fecha = pg_temp.hoy('a') where servicio_id = pg_temp.id_de('a');
 select pg_temp.entrar('a', 'jefe');
 set local role authenticated;
@@ -150,7 +152,7 @@ declare
 begin
   assert c ->> 'motivo' = 'conflicto' and c -> 'queja' ->> 'medico' is not null and c -> 'queja' -> 'cambio' = 'true' and c -> 'queja' ->> 'version_clave' = '1', c::text;
   assert r -> 'casa' = '[]', 'las quejas no se mezclan con los pacientes: ' || (r -> 'casa');
-  assert r -> 'quejas' ->> 'total' = '2' and jsonb_array_length(r -> 'quejas' -> 'mes') = 3 and r -> 'quejas' -> 'mes' -> 0 ->> 'motivo' = 'Quiero otra opinión', r::text;
+  assert r -> 'quejas' ->> 'total' = '3' and jsonb_array_length(r -> 'quejas' -> 'mes') = 3 and r -> 'quejas' -> 'mes' -> 0 ->> 'motivo' = 'Quiero otra opinión', r::text;
   assert pg_temp.error_de(format('select app.fn_contestar_caso(%L, ''Ya lo vi'')', c ->> 'id')) = '22023', 'una queja no se contesta por escrito';
   assert (select count(*) from public.atencion_quejas) = 3;
   assert pg_temp.error_de('insert into public.atencion_quejas default values') = '42501' and pg_temp.error_de('update public.atencion_quejas set descartada_en = now()') = '42501';
@@ -160,8 +162,8 @@ begin
   assert pg_temp.error_de(format('select app.fn_descartar_queja(%L, null)', q)) = '22023';
   assert app.fn_descartar_queja(q, true, no, clave) = jsonb_build_object('antes', no) and app.fn_descartar_queja(q, true, no, clave) = jsonb_build_object('antes', no);
   r := app.atencion_quejas_del_mes();
-  assert r ->> 'total' = '1' and jsonb_array_length(r -> 'mes') = 1 and r::text not like '%' || q || '%', r::text;
-  assert (select count(*) = 3 and count(*) filter (where descartada_en is not null and descartada_por is not null) = 2 from public.atencion_quejas);
+  assert r ->> 'total' = '2' and jsonb_array_length(r -> 'mes') = 2 and r::text not like '%' || q || '%', r::text;
+  assert (select count(*) = 3 and count(*) filter (where descartada_en is not null and descartada_por is not null) = 1 from public.atencion_quejas);
   -- Deshacer: regresa como estaba.
   assert app.fn_descartar_queja(q, false, si) = jsonb_build_object('antes', si);
   assert app.atencion_quejas_del_mes() -> 'mes' -> 0 ->> 'id' = q::text;
@@ -182,8 +184,8 @@ declare
   m uuid := (select id from visto where que = 'maria');
 begin
   -- La descartada sí cuenta para su única del día, su número no se repite y su solicitud sigue abriendo.
-  update public.atencion_quejas set fecha = fecha - 1 where persona_id = m and numero = 1;
-  assert (select count(*) from public.atencion_quejas where persona_id = m and descartada_en is not null) = 2;
+  assert (select count(*) from public.atencion_quejas where persona_id = m and descartada_en is not null) = 1;
+  update public.atencion_quejas set fecha = fecha - 1 where persona_id = m and descartada_en is null;
   assert app.atencion_queja(k, m, pg_temp.medico('a'), 'Una más', pg_temp.hoy('a')) = '{"estado": "ya"}';
   assert app.atencion_documento(sha256('solicitud'), '10.0.0.1') ->> 'estado' = 'abierta';
   perform pg_temp.ya_es_otro_dia('a');
@@ -204,7 +206,7 @@ begin
   assert (select bool_and(app.atencion_su_queja(pg_temp.canal('a'), q.persona_id, q.id) -> 'version_clave' = 'null') from public.atencion_quejas q where q.servicio_id = pg_temp.id_de('a'));
   perform pg_temp.entrar('a', 'jefe');
   r := app.atencion_del_dia();
-  assert r -> 'turnos' -> 0 -> 'caso' -> 'queja' -> 'version_clave' = 'null' and r -> 'quejas' ->> 'total' = '3' and jsonb_array_length(r -> 'quejas' -> 'mes') = 3, format('solo las del mes: %s', r);
+  assert r -> 'turnos' -> 0 -> 'caso' -> 'queja' -> 'version_clave' = 'null' and r -> 'quejas' ->> 'total' = '4' and jsonb_array_length(r -> 'quejas' -> 'mes') = 3, 'solo las del mes: ' || r;
   -- Otro mes: solo las suyas. El que no llega es el de hoy.
   assert r -> 'quejas' = app.atencion_quejas_del_mes() and app.atencion_quejas_del_mes('2200-01-01') = r -> 'quejas';
   r := app.atencion_quejas_del_mes((r -> 'quejas' ->> 'primera')::date);
@@ -250,7 +252,7 @@ begin
   assert v_turno = '3' and app.atencion_turno_queja(k, h, (select id from public.atencion_quejas where persona_id = h)) ->> 'turno' = v_turno;
   assert (select array_agg(motivo::text) = '{incapacidad}' from public.atencion_casos where persona_id = h);
   r := app.atencion_del_dia();
-  assert r -> 'turnos' -> 1 -> 'caso' ->> 'motivo' = 'incapacidad' and r -> 'casa' = '[]' and r -> 'quejas' ->> 'total' = '3', format('la queja no se pierde ni se mezcla: %s', r);
+  assert r -> 'turnos' -> 1 -> 'caso' ->> 'motivo' = 'incapacidad' and r -> 'casa' = '[]' and r -> 'quejas' ->> 'total' = '4', 'la queja no se pierde ni se mezcla: ' || r;
   -- Lo demás sigue igual: uno abierto por motivo, y se contesta por escrito.
   assert app.atencion_escribir(k, h, 'otro', 'Una duda', false) ->> 'estado' = 'listo' and app.atencion_escribir(k, h, 'otro', 'Otra duda', false) ->> 'estado' = 'listo';
   r := app.atencion_del_dia() -> 'casa';

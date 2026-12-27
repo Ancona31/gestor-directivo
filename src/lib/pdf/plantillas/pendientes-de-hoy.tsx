@@ -204,6 +204,7 @@ export function PlantillaPendientesDeHoy({ datos }: { datos: DatosPendientesDeHo
       membrete={{ color: NEGRO, logo: null, unidad: datos.unidad, servicio: datos.servicio }}
       leyenda={datos.leyenda}
       generadoEn={datos.generadoEn}
+      zona={lista.zona}
       tamano="carta"
       orientacion="vertical"
       monocromo

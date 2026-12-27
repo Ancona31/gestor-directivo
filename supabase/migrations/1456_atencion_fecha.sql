@@ -306,7 +306,7 @@ begin
   for f in select * from (values
     ('app.tomar_turno(uuid, text, text, text, public.motivo_turno, public.canal_turno, boolean)', 't.curp is not distinct from v_curp',
      'app.nombre_clave(t.nombre) = app.nombre_clave(p_nombre)', true),
-    ('app.atencion_queja(bytea, uuid, uuid, text, date)', 'x.nss = p.nss and x.curp = p.curp', 'x.id = p.id', true),
+    ('app.atencion_queja(bytea, uuid, uuid, text, date)', 'x.nss = p.nss and x.curp = p.curp', '(x.nss = p.nss and (x.curp = p.curp or x.nombre_clave = p.nombre_clave) or x.aparato = p.aparato)', true),
     ('app.atencion_queja(bytea, uuid, uuid, text, date)', 'El paciente es su afiliación y su CURP, aunque escriba su nombre de otro modo.', 'Una al día.', true),
     ('app.atencion_inicio(bytea, uuid)', $x$t.nss = p.nss and t.curp = p.curp and t.cerrado_en is null
                  and exists (select from public.atencion_casos c where c.turno_id = t.id and c.servicio_id = t.servicio_id and c.persona_id = p.id)$x$,
@@ -319,22 +319,6 @@ begin
      $x$'telefono_antes', p.telefono_antes, 'telefono_otro', (select q.telefono from public.atencion_personas q
                          where q.id in (select app.atencion_las_mismas(p)) and q.servicio_id = p.servicio_id and q.telefono <> p.telefono
                          order by q.actualizado_en desc limit 1)$x$, true),
-    -- Dos del mismo paciente el mismo día cuentan como una.
-    ('app.fn_descartar_queja(uuid, boolean, jsonb, uuid)', '     where q.id = p_queja and q.servicio_id = j.servicio_id and (q.descartada_en is not null) <> p_descartada;',
-     '      from public.atencion_quejas x join public.atencion_personas p on p.id = x.persona_id and p.servicio_id = x.servicio_id
-     where x.id = p_queja and x.servicio_id = j.servicio_id and q.servicio_id = x.servicio_id and q.fecha = x.fecha
-       and q.persona_id in (select app.atencion_las_mismas(p)) and q.descartada_en is not distinct from x.descartada_en
-       and (q.descartada_en is not null) <> p_descartada;', true),
-    ('app.atencion_queja(bytea, uuid, uuid, text, date)', '  insert into public.atencion_quejas (', $x$  if p.creado_en > now() - interval '1 day' and not app.atencion_cabe('atencion_queja:' || p.servicio_id || ':' || p.nss || ':' || p.nombre_clave, 5, interval '1 day') then
-    return '{"estado": "espera"}';
-  end if;
-$x$, false),
-    ('app.atencion_quejas_del_mes(date)', $x$'total', (select count(*) from public.atencion_quejas q where$x$, $x$'total', (select count(distinct (q.fecha, p.nss, p.nombre_clave)) from public.atencion_quejas q
-                join public.atencion_personas p on p.id = q.persona_id and p.servicio_id = q.servicio_id where$x$, true),
-    ('app.atencion_quejas_del_mes(date)', $x$'nombre', p.nombre,$x$, $x$'grupo', (select o.id from public.atencion_quejas o
-                       where o.servicio_id = q.servicio_id and o.persona_id in (select app.atencion_las_mismas(p)) and o.fecha = q.fecha and o.descartada_en is null
-                       order by o.numero limit 1),
-                     'nombre', p.nombre,$x$, true),
     ('app.atencion_caso_json(public.atencion_casos)', 'x.persona_id = p.id and', 'x.persona_id in (select app.atencion_las_mismas(p)) and', true),
     ('app.atencion_inicio(bytea, uuid)', $x$'comprobantes', (select$x$, $x$'cirugia', (select jsonb_build_object('estado', x -> 'estado', 'fecha', x -> 'fecha', 'faltan', x -> 'faltan', 'pidio', app.atencion_pidio_hoy(p))
                   from app.atencion_cirugia_de(p) x where x is not null and p.telefono is not null),
