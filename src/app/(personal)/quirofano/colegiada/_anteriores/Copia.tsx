@@ -2,23 +2,9 @@ import { notFound, unstable_rethrow } from "next/navigation";
 import { CopiaColegiada } from "@/componentes/quirofano/copia/CopiaColegiada";
 import { Pantalla } from "@/componentes/ui";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
-import {
-  leerColegiadaGuardada,
-  leerCopiasDeColegiadas,
-  registrarConsultaDeCopia,
-} from "@/lib/datos/quirofano/copias";
-import { colegiadaVecina, vecinasDe, type CopiaDeColegiada } from "@/lib/dominio/quirofano/copias";
+import { abrirColegiadaGuardada } from "@/lib/datos/quirofano/copias";
+import { colegiadaVecina, type CopiaDeColegiada } from "@/lib/dominio/quirofano/copias";
 import { FallaLectura } from "../../../jefatura/_componentes/FallaLectura";
-
-async function leer(cliente: ClienteSupabase, ciclo: string) {
-  const [colegiada, copias] = await Promise.all([
-    leerColegiadaGuardada(cliente, ciclo),
-    leerCopiasDeColegiadas(cliente),
-  ]);
-  if (!colegiada) return null;
-  await registrarConsultaDeCopia(cliente, "colegiada_guardada", colegiada.copia.id);
-  return { ...colegiada, vecinas: vecinasDe(copias, colegiada.copia.id) };
-}
 
 /** La copia de una colegiada, en cualquiera de las dos entradas a la mesa (`ruta`: su lista). */
 export async function CopiaDeLaColegiada({
@@ -30,9 +16,9 @@ export async function CopiaDeLaColegiada({
   ciclo: string;
   ruta: string;
 }) {
-  let leida: Awaited<ReturnType<typeof leer>> | undefined;
+  let leida: Awaited<ReturnType<typeof abrirColegiadaGuardada>> | undefined;
   try {
-    leida = await leer(cliente, ciclo);
+    leida = await abrirColegiadaGuardada(cliente, ciclo);
   } catch (e) {
     unstable_rethrow(e);
   }

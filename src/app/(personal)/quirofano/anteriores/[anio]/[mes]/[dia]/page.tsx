@@ -3,11 +3,7 @@ import { notFound, unstable_rethrow } from "next/navigation";
 import { Suspense } from "react";
 import { CopiaMiServicio } from "@/componentes/quirofano/copia/CopiaMiServicio";
 import { Pantalla } from "@/componentes/ui";
-import {
-  leerDiaGuardado,
-  leerVecinasDelDia,
-  registrarConsultaDeCopia,
-} from "@/lib/datos/quirofano/copias";
+import { abrirDiaGuardado } from "@/lib/datos/quirofano/copias";
 import {
   diaDeRuta,
   diaVecino,
@@ -52,9 +48,9 @@ async function Contenido({
     href: rutaDelMesAnterior(Number(p.anio), mes),
     texto: mayuscula(MESES[mes - 1]),
   };
-  let leido: Awaited<ReturnType<typeof leerDelDia>> | undefined;
+  let leido: Awaited<ReturnType<typeof abrirDiaGuardado>> | undefined;
   try {
-    leido = await leerDelDia(cliente, fecha);
+    leido = await abrirDiaGuardado(cliente, fecha);
   } catch (e) {
     unstable_rethrow(e);
   }
@@ -66,8 +62,8 @@ async function Contenido({
       {leido ? (
         <div className="qy-pantalla" data-ms-pantalla="">
           <CopiaMiServicio
-            copia={leido.dia.copia}
-            lectura={leido.dia.lectura}
+            copia={leido.copia}
+            lectura={leido.lectura}
             volver={volver}
             anterior={enlace(leido.vecinas.anterior)}
             siguiente={enlace(leido.vecinas.siguiente)}
@@ -83,14 +79,4 @@ async function Contenido({
       )}
     </MarcoPiso>
   );
-}
-
-async function leerDelDia(cliente: Parameters<typeof leerDiaGuardado>[0], fecha: string) {
-  const [dia, vecinas] = await Promise.all([
-    leerDiaGuardado(cliente, fecha),
-    leerVecinasDelDia(cliente, fecha),
-  ]);
-  if (!dia) return null;
-  await registrarConsultaDeCopia(cliente, "programacion_guardada", dia.copia.id);
-  return { dia, vecinas };
 }

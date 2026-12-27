@@ -7,7 +7,7 @@
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import type { AlergiasDeLaBase, AlergiasQx } from "@/lib/dominio/quirofano/alergias";
 import { alergiasDe } from "@/lib/dominio/quirofano/alergias";
-import type { CopiaDeColegiada, CopiaDeDia } from "@/lib/dominio/quirofano/copias";
+import { vecinasDe, type CopiaDeColegiada, type CopiaDeDia } from "@/lib/dominio/quirofano/copias";
 import { esFecha } from "@/lib/dominio/quirofano/dia";
 import type { LecturaMesa } from "@/lib/dominio/quirofano/mesa/tipos";
 import type { LecturaMiServicio } from "@/lib/dominio/quirofano/mi-servicio/tipos";
@@ -205,4 +205,26 @@ export function registrarConsultaDeCopia(
     .schema("app")
     .rpc("registrar_lectura", { objeto_tipo: tipo, objeto_id: id, accion: "ver" })
     .then(nada, nada);
+}
+
+/** Abrir la copia de un día: ella, sus vecinas y la consulta en la bitácora. null: ese día no tiene. */
+export async function abrirDiaGuardado(cliente: ClienteSupabase, fecha: string) {
+  const [dia, vecinas] = await Promise.all([
+    leerDiaGuardado(cliente, fecha),
+    leerVecinasDelDia(cliente, fecha),
+  ]);
+  if (!dia) return null;
+  await registrarConsultaDeCopia(cliente, "programacion_guardada", dia.copia.id);
+  return { ...dia, vecinas };
+}
+
+/** Lo mismo con la de una colegiada. */
+export async function abrirColegiadaGuardada(cliente: ClienteSupabase, cicloId: string) {
+  const [colegiada, copias] = await Promise.all([
+    leerColegiadaGuardada(cliente, cicloId),
+    leerCopiasDeColegiadas(cliente),
+  ]);
+  if (!colegiada) return null;
+  await registrarConsultaDeCopia(cliente, "colegiada_guardada", colegiada.copia.id);
+  return { ...colegiada, vecinas: vecinasDe(copias, colegiada.copia.id) };
 }
