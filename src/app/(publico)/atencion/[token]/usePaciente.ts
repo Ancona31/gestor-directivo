@@ -4,6 +4,7 @@ import type {
   PeticionDelPaciente,
   RespuestaAlPaciente,
 } from "@/lib/dominio/atencion-paciente";
+import { casilla } from "@/lib/navegacion/pestana";
 
 type SinSobre<T> = T extends unknown ? Omit<T, "token" | "sesion"> : never;
 /** Lo que se pide; la dirección y la sesión se ponen aquí. */
@@ -13,23 +14,13 @@ export type Pedir = (p: Pedido) => Promise<{ lo: LoDelPaciente | null; error: st
 const PACIENCIA_MS = 15_000;
 const SIN_RED = "No se pudo. Revise su internet y vuelva a intentar.";
 /** La sesión vive en la pestaña: al cerrarla se acaba, y dos pestañas pueden ser de dos pacientes. */
-const CAJON = "argus:atencion";
+const CASILLA = casilla("argus:atencion");
 const guardada = (token: string) => {
-  try {
-    const [de, sesion] = (sessionStorage.getItem(CAJON) ?? "").split(" ");
-    return de === token && sesion ? sesion : null;
-  } catch {
-    return null;
-  }
+  const [de, sesion] = (CASILLA.leer() ?? "").split(" ");
+  return de === token && sesion ? sesion : null;
 };
-const guardar = (token: string, sesion: string | null) => {
-  try {
-    if (sesion) sessionStorage.setItem(CAJON, `${token} ${sesion}`);
-    else sessionStorage.removeItem(CAJON);
-  } catch {
-    // Sin permiso para guardar: la sesión dura lo que dure la página.
-  }
-};
+const guardar = (token: string, sesion: string | null) =>
+  sesion ? CASILLA.poner(`${token} ${sesion}`) : CASILLA.quitar();
 
 /** El sello del QR se lee una vez y se quita de la barra: no se queda en el historial ni al compartir la página. */
 function tomarSello(): string | null {
