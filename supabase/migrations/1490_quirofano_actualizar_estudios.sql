@@ -425,17 +425,17 @@ grant execute on function app.fn_renovar_estudios_externa(uuid, jsonb, jsonb, uu
 comment on function app.fn_renovar_estudios_externa(uuid, jsonb, jsonb, uuid) is
   'Actualiza las fechas de estudios (laboratorios, vpo, vpa) de una solicitud externa sin operar: quien la mandó o la jefatura. Avisa una vez si a una suspendida ya no le falta nada.';
 
--- Al reprogramarla o anular la suspensión, el aviso ya no hace falta.
+-- En cuanto deja de estar suspendida (se reprograma, se anula la suspensión o se retira), el aviso ya no hace falta.
 create function app.suspension_quitar_aviso() returns trigger
 language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
 begin
   update public.notificaciones n set resuelta_en = now()
-   where n.servicio_id = new.servicio_id and n.clave_dedupe = 'externa_completa:' || new.id and n.resuelta_en is null;
+   where n.servicio_id = new.servicio_id and n.tipo = 'externa_completa' and n.recurso_id = new.id and n.resuelta_en is null;
   return null;
 end $$;
 revoke all on function app.suspension_quitar_aviso() from public, anon, authenticated, service_role;
-create trigger quitar_aviso after update of resuelta_en, anulada_en on public.cirugia_suspensiones
-  for each row when (new.tipo = 'suspendida' and (new.resuelta_en is not null or new.anulada_en is not null))
+create trigger quitar_aviso_completa after update of estado on public.cirugias
+  for each row when (old.estado = 'suspendida' and new.estado <> 'suspendida')
   execute function app.suspension_quitar_aviso();
 
 -- ── 5. Archivos: 3 por estudio vigente; los de antes, aparte ───────────────────────────────────

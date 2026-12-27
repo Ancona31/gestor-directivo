@@ -321,9 +321,10 @@ test.describe("con la jefatura, a 1280 px", () => {
 
     // La jefatura: el aviso en su tablero la abre tomada para reprogramar.
     await entrarJefe(page, e.j);
-    const revisar = page.getByRole("button", { name: /^Revisar: .*estudios/i }).first();
-    if (CAPTURAS) await page.screenshot({ path: `${CAPTURAS}/aviso-tablero.png` });
-    await revisar.click();
+    const aviso = page.locator('[data-decision="externa-completa"]');
+    await expect(aviso).toContainText(`Ya no le falta nada: ${e.paciente}`);
+    if (CAPTURAS) await page.screenshot({ path: `${CAPTURAS}/aviso-tablero.png`, fullPage: true });
+    await aviso.getByRole("link", { name: "Reprogramar" }).click();
     await expect(page).toHaveURL(/\/quirofano/, { timeout: 30_000 });
     await expect(page.locator("body")).toContainText(e.paciente, { timeout: 30_000 });
   });

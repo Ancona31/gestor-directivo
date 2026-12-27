@@ -36,7 +36,12 @@ describe("casos de uso de Quirófano con un cliente recibido", () => {
 
   it("suspender manda los estudios que faltan, solo si se marcaron", async () => {
     rpc.mockResolvedValue({ data: { causa_texto: "x" }, error: null });
-    const d = { tipo: "suspendida", causa: "falta_insumos", detalle: null, queFalta: null } as const;
+    const d = {
+      tipo: "suspendida",
+      causa: "falta_insumos",
+      detalle: null,
+      queFalta: null,
+    } as const;
     await noRealizada(cliente, ID, { ...d, faltan: ["vpa", "laboratorios"] }, "mano", CLAVE);
     expect(rpc.mock.lastCall?.[1]).toMatchObject({ p_faltan: ["laboratorios", "vpa"] });
     await noRealizada(cliente, ID, { ...d, faltan: [] }, "mano", CLAVE);

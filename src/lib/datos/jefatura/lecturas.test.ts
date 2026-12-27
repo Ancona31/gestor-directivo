@@ -161,8 +161,8 @@ describe("lectores de la jefatura", () => {
       ["a2", null],
       ["a3", { tipo: "revisar", href: "/jefatura/dispositivos" }],
     ]);
-    expect(r.otros.map((a) => [a.id, a.accion])).toEqual([
-      ["a4", null],
+    expect(r.otros.map((a) => [a.id, a.accion])).toEqual([["a4", null]]);
+    expect(r.completas.map((a) => [a.id, a.accion])).toEqual([
       ["a5", { tipo: "revisar", href: "/quirofano?programar=c1" }],
     ]);
     expect(r.pinesSinAviso).toEqual([

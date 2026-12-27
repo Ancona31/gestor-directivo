@@ -4,8 +4,8 @@
 -- 2. Quién: quien la mandó, el jefe y su suplente. Ni otro médico, ni un residente, ni nadie de la vecina.
 -- 3. Varios en un solo guardado: todos o ninguno. Repetir con la misma clave contesta lo mismo.
 -- 4. Dos personas: si otra puso otra fecha, se dice y no se pisa; en puntos distintos, los dos quedan.
--- 5. Suspendida: lo marcado al suspender falta hasta que hay uno nuevo; un solo aviso, que se quita al reprogramarla o anular la
---    suspensión. Con nota libre sola, o si lo completa la jefatura, no se avisa.
+-- 5. Suspendida: lo marcado al suspender falta hasta que hay uno nuevo; un solo aviso, que se quita al reprogramarla o
+--    retirarla. Con nota libre sola, o si lo completa la jefatura, no se avisa.
 -- 6. Internado con protocolo: se lee de Piso y aquí no se captura.
 -- 7. Archivos: 3 por estudio vigente; los de antes quedan como anteriores, con su fecha.
 -- 8. «Mis solicitudes»: solo las suyas, y nunca una fecha propuesta.
@@ -335,20 +335,21 @@ begin
   perform pg_temp.a_su_hora();
   r := pg_temp.act('cs', '{"vpo": -1}');
   assert r = '{"faltan": [], "avisada": false}' and pg_temp.avisos('cs') = 0, r::text;
-  -- Otra vez, lo completa quien la mandó, y se anula la suspensión.
+  -- Otra vez, lo completa quien la mandó, y se retira.
   perform app.fn_reprogramar(pg_temp.k('cs'), pg_temp.k('s1'), pg_temp.t('a1', pg_temp.hoy('a1') + 15, 480), 120);
   perform app.fn_suspender(pg_temp.k('cs'), 'suspendida', 'falta_insumos', p_faltan => '{vpo}');
   perform pg_temp.a_su_hora();
   perform pg_temp.como(pg_temp.u('d5'));
   r := pg_temp.act('cs', '{"vpo": 0}');
   assert r = '{"faltan": [], "avisada": true}' and pg_temp.avisos('cs') = 1, r::text;
+  -- La jefatura la retira: el aviso no se queda.
+  perform pg_temp.cuenta(pg_temp.u('f1'));
+  perform app.fn_retirar_externa(pg_temp.k('cs'), 'Se operó en otro hospital');
+  assert pg_temp.avisos('cs') = 0 and pg_temp.avisos('cs', false) = 2;
 end $$;
 reset role;
-update public.cirugia_suspensiones set anulada_en = now(), anulada_motivo = 'Se anotó por error'
- where cirugia_id = pg_temp.k('cs') and resuelta_en is null and anulada_en is null;
 do $$
 begin
-  assert pg_temp.avisos('cs') = 0, 'anular la suspensión quita el aviso';
   assert pg_temp.error_de(format('update public.solicitud_externa_estudios set fecha = fecha + 1 where solicitud_id = %L', pg_temp.k('sa')))
          like 'P0001:%no se edita%';
 end $$;

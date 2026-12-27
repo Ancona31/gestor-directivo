@@ -948,7 +948,7 @@ export function FormularioCierre({
                         }))
                       }
                     >
-                      <span className="cz-ck" aria-hidden="true" />
+                      <span className="cz-ck" data-varios="" aria-hidden="true" />
                       {NOMBRE_PUNTO[k]}
                     </button>
                   ))}

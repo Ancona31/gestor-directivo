@@ -91,8 +91,8 @@ Formulario corto, lista de ajustes:
   - Se ve quién lo actualizó y cuándo, si no fue quien la mandó.
   - **Suspendida:** al suspender una de consulta externa se marca, si se quiere, qué estudio falta, junto
     a «Nota». Quien la mandó lo ve en «Necesita algo de ti». Al completarlo todo, la jefatura recibe un
-    solo aviso en su tablero, que la abre para reprogramar; se quita solo al reprogramarla o al anular la
-    suspensión. No se avisa de lo que la jefatura misma completó.
+    solo aviso en su tablero, que la abre para reprogramar; se quita solo al reprogramarla o
+    retirarla. No se avisa de lo que la jefatura misma completó.
   - **Internada con protocolo:** los estudios se leen de Piso; aquí no se capturan.
   - **Dos personas:** si la otra puso una fecha más nueva, queda la suya y se dice; si no, se elige cuál.
 
