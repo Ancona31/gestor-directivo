@@ -76,6 +76,7 @@ export function EmbudoValoracion({
       render={(listo, salir) => (
         <EmbudoPasos
           borrador={borrador}
+          revisa={["valoracion", "pendientes"]}
           titulo={() => TITULO[contexto.modo](contexto)}
           resuelto={<Resuelto p={p} />}
           iconoResuelto="estetoscopio"

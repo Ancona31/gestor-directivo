@@ -451,6 +451,7 @@ export function EmbudoSalida({
         <EmbudoPasos
           borrador={borrador}
           visto={v.enBorrador}
+          revisa={["estado"]}
           titulo={() => "Salida del operado"}
           resuelto={<Resuelto p={p} />}
           pasos={pasos}
@@ -789,6 +790,7 @@ export function EmbudoActualizar({
       render={(listo, salir) => (
         <EmbudoPasos
           borrador={borrador}
+          revisa={["estado", "pendientes", "hoy"]}
           titulo={() => "Actualizar hoy"}
           resuelto={<Resuelto p={p} />}
           pasos={pasos}
@@ -915,7 +917,7 @@ export function EmbudoGrave({
       render={(listo, salir) => (
         <EmbudoPasos
           borrador={borrador}
-          avisa={["cama", "grave"]}
+          revisa={["grave"]}
           titulo={() => (motivoActual ? "Motivo de gravedad" : "Marcar grave")}
           resuelto={<Resuelto p={p} />}
           iconoResuelto="atencion"

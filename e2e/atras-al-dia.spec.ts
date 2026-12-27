@@ -99,6 +99,8 @@ const opcion = (page: Page, n: string | RegExp) =>
     .getByRole("button", { name: n })
     .locator("visible=true")
     .first();
+const pregunta = (page: Page) =>
+  page.locator("[data-paso]:not([data-saliente]) [data-pregunta]").locator("visible=true").first();
 const tarjeta = (page: Page, titulo: string) => page.getByRole("dialog", { name: titulo });
 const grave = (id: string) =>
   psql(
@@ -244,6 +246,31 @@ test("«atrás» a egreso y se elige antes de que llegue lo de ahora: no egresa,
   await expect(cambio(page, "estado")).toBeVisible(T);
   await expect(pantalla).toContainText("Algo del paciente cambió mientras elegías", T);
   expect((await estancia(d.estanciaId))?.egreso_en).toBeNull();
+  // «Alta» venía puesta porque estaba listo: ya no lo está, y se pregunta.
+  await expect(pregunta(page)).toHaveText("¿Cómo egresa?");
+});
+
+test("«atrás» a egreso de quien ya no está listo: pregunta cómo egresa y guarda a la primera", async ({
+  page,
+}) => {
+  const d = await sembrar({ estado: "listo_para_alta", pendientes: [] });
+  const pantalla = await abrirIrYVolver(page, d, "egreso", () =>
+    d.enOtroEquipo("fn_cambiar_estado", {
+      p_estancia: d.estanciaId,
+      p_estado: "en_evolucion",
+      p_motivo: "Dolor de prueba",
+    }),
+  );
+  await expect(cambio(page, "estado")).toBeVisible(T);
+  await expect(pregunta(page)).toHaveText("¿Cómo egresa?");
+  await expect(opcion(page, /^Alta(?! vol)/)).toHaveAttribute("aria-pressed", "false");
+  await page.waitForTimeout(1_500); // ya lo vio
+  await opcion(page, /^Alta(?! vol)/).click();
+  await expect(pregunta(page)).toHaveText("¿Cómo se va?");
+  await opcion(page, "Por sus medios").click();
+  await expect(pregunta(page)).toHaveText("Revisa y confirma");
+  await pantalla.getByRole("button", { name: /^Egresar/ }).click();
+  await expect.poll(async () => (await estancia(d.estanciaId))?.egreso_en, T).not.toBeNull();
 });
 
 test("«atrás» a «Sale de la unidad»: pregunta por la cama que tiene ahora", async ({ page }) => {

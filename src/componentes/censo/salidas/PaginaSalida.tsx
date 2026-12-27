@@ -23,6 +23,7 @@ import {
 } from "@/lib/datos/censo";
 import { exigirCaptura } from "@/lib/datos/censo/exigir-captura";
 import { leerDatosParaIngreso } from "@/lib/datos/censo/ingreso";
+import { leerVigente } from "@/lib/datos/censo/vigente";
 import { losQueEsperanSuFoto } from "@/lib/datos/censo/estudios-de-imagen";
 import {
   accionProtocolo,
@@ -39,6 +40,7 @@ import {
   textoEsperaHilo,
   textoManejoConjunto,
   type FilaCenso,
+  type Vigente,
 } from "@/lib/dominio/censo";
 import {
   EmbudoActualizar,
@@ -334,24 +336,19 @@ interface PropsCuerpo {
 /** Lee el censo y pinta el embudo con la hora del servidor y la zona del hospital. */
 async function Cuerpo(props: PropsCuerpo) {
   const { cliente, captura } = await exigirCaptura();
+  const valoracion = props.valoracion?.pendiente || null;
   let censo: CensoDelDia;
+  let ahora: Vigente | null;
   try {
+    // Antes que el censo: si algo cambia entre las dos lecturas, se avisa de más y no de menos.
+    ahora = await leerVigente(cliente, props.estancia, valoracion);
     censo = await leerCensoDelDia(cliente);
   } catch {
     return <SinRespuestaDelServidor />;
   }
-  const f = censo.pacientes.find((x) => x.estancia_id === props.estancia);
-  const ahora = f
-    ? {
-        cama: { cama: f.cama, ajena: camaAjena(f) },
-        estado: { estado: f.estado, motivo: f.estado_motivo ?? null },
-        grave: { grave: f.grave === true, motivo: f.grave_motivo ?? null },
-        pendientes: f.pendientes.map((x) => x.id),
-      }
-    : null;
   return (
     <ProveedorReloj instante={censo.generadoEn} zona={censo.zonaHoraria}>
-      <ProveedorVigente ahora={ahora}>
+      <ProveedorVigente de={ahora && { estanciaId: props.estancia, valoracion, ahora }}>
         {await pantallaDelEmbudo(props, censo, cliente, captura)}
       </ProveedorVigente>
     </ProveedorReloj>
