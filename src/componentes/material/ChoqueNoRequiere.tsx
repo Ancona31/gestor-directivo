@@ -1,6 +1,6 @@
 "use client";
 
-import { ChoqueDeGuardado } from "@/componentes/ui";
+import { ChoqueDeGuardado, useZona } from "@/componentes/ui";
 import type { Choque } from "@/lib/dominio/guardado";
 
 /** Alguien contestó «Sí requiere» mientras la persona decía «No requiere»: quién, cuándo y cuál queda. */
@@ -20,9 +20,11 @@ export function ChoqueNoRequiere({
   alPoner: () => void;
   alCerrar: () => void;
 }) {
+  const zona = useZona();
   return (
     <ChoqueDeGuardado
       modo="elegir"
+      zona={zona}
       choque={choque}
       titulo="Ya contestaron que sí requiere"
       descripcion={`Material · ${paciente}`}
