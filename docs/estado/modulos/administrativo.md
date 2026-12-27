@@ -56,6 +56,23 @@ Comprobado leyendo el código de `develop` (58f6b8ac) y los documentos. No se ab
 - **Acceso:** personas, ausencias, guardias de cada residente y rol. **Piso:** letras de guardia, entregas y pacientes a cargo. **Quirófano:** cirugías, festivos, salas y el tablero del jefe. **Base:** fechas, zona de cada hospital, avisos en vivo y guardados.
 - De él usarán: Quirófano, la ausencia y el suplente al programar; Piso, quién cubre a un ausente.
 
+RELEVO 27-dic-2026 (decimoctava parte)
+**Orden del PM: 331 → 337 → 343, sin atrasarlos; mientras esperan pruebas, construir el 118 en `claude/atencion-1-base`; el detalle de guardia del 120, después del 331.**
+
+**118, PR 1 (turnos y tele), en `claude/atencion-1-base`.** Especificación aceptada: `docs/especificacion/atencion-a-pacientes.md`.
+- **Hecho y subido:** migración 1620 con su prueba en verde (llamar y cerrar, límite de un día, mensaje, dirección de la tele, días cerrados y minutos del aviso), `src/tipos/bd.ts` a mano, `src/lib/dominio/atencion.ts`, `src/lib/datos/atencion.ts`, `src/lib/servidor/atencion.ts` y `src/lib/servidor/privilegiado/enlace-de-la-tele.ts`. El código de app no ha pasado `lint` ni `tsc`.
+- **Falta:**
+  - Pública: `src/app/api/atencion/tele/route.ts` (POST con el token, `ipDelCliente`, `responder` y `esRobot` como en `api/quirofano/dia/leer.ts`), `src/app/(publico)/tele/[token]` que pregunta cada 5 segundos y a los 2 minutos sin red se tapa. En `src/proxy.ts`, `esRutaTele` con sin rastro y sin marco; `/tele` en `RUTAS_APARIENCIA_DE_FABRICA`. La recarga por versión nueva ya la hace la app sola.
+  - Jefe: `src/app/(personal)/administrativo/atencion` (página, acciones, lista «Afuera», caso, «Agregar turno», «Horario de turnos», parte Tele). `useCambios` y `useTarjetaDeChoque` se importan de `jefatura/_componentes`. En «Horario», cada parte lleva su clave, que se conserva al reintentar; si choca, `parte` dice cuál.
+  - Navegación: `RUTA_ATENCION` en `bloques.ts` (solo jefe), `CON_MARCO` de `barra-modulos.ts` y pestañas del teléfono para el jefe. Avisar a Base.
+  - `/jefatura/turnos`: quitar la lista de hoy y «Dar un turno fuera de cupo», que se mudan; `turnoFueraDeCupo` debe usar el `MotivoTurno` nuevo. Actualizar `e2e/jefatura.spec.ts`.
+  - Pruebas unitarias y un e2e; `npm run lint`, tipos, `npm run verificar`, `bd:todo` y PR a `develop` (revisa Acceso).
+- **Decidido:** hasta el PR 2 no hay QR, así que la tele dice «Pida el suyo en jefatura». Los filtros por motivo llegan con los demás motivos. Cierre 24:00 se captura como 00:00. El mensaje vacío usa el de fábrica, que salta los días con límite 0. En el PR hay que decir que «Que pase» fuera de orden lo pidió Ángel y la maqueta no lo enseñaba, y que el grupo 38 de `separacion_por_grupo.sql` pasó de 42/11 a 44/13 por `tele_de_turnos`.
+
+**331:** la corrida completa 52069194944 (`b76f2617c`) seguía con los e2e a las 07:05 UTC; lo demás, en verde, con la 1403 07:05. Al terminar, decirle al PM si pasaron `administrativo-captura` y `administrativo-direccion-al-volver`, y si las otras dos fallan igual en `develop` (52068415537).
+
+**Después:** PR 2 a 8 del 118 en el orden de la especificación §9; 120 («Entró a la guardia el 26 dic»), PR chico tras el 331; 343 espera el número final de la 1562.
+
 RELEVO 27-dic-2026 (decimoséptima parte)
 **Orden del PM (27-dic, 06:23 UTC): 331 → 337 → 343, sin atrasarlos; mientras esperan pruebas, construir el 118 en otra rama; el detalle de guardia del 120, después del 331.**
 
