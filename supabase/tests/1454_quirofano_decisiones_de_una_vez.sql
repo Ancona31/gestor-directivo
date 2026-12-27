@@ -1,4 +1,4 @@
--- 1453 · Decisiones que se hacen una sola vez, con dos hospitales: la gana la primera persona y a la segunda se le dice quién
+-- 1454 · Decisiones que se hacen una sola vez, con dos hospitales: la gana la primera persona y a la segunda se le dice quién
 -- y a qué hora. «Abrir la carga» abre solo la semana que se veía; «ya no está lista» no quita del lugar nuevo la que otra
 -- persona ya movió.
 -- Ana, Beto y Dora moderan; Dani y su suplente, Edu, son de Cirugía

@@ -1,10 +1,10 @@
--- 1453 · Quirófano: decisiones de una vez (fase 1 de guardados, piezas 13 y 14; docs/propuestas/fase-1-guardados.md).
+-- 1454 · Quirófano: decisiones de una vez (fase 1 de guardados, piezas 13 y 14; docs/propuestas/fase-1-guardados.md).
 --
 --  · Autorizar, responder, cerrar, suspender, iniciar la junta… las gana la primera persona. Eso no cambia: a la segunda ya se
 --    le rechazaba, pero sin decirle quién ni cuándo. Ahora el mensaje lo dice, con el nombre y la hora del hospital.
 --  · «Abrir la carga ahora» abre la semana que se veía (p_semana). Antes abría «la que sigue»: dos personas a la vez, o repetir
 --    un toque cuya respuesta se perdió, abrían también la siguiente.
---  · «Ya no está lista» compara el lugar que se veía (p_visto, como en 1452): si ya la movieron, no se quita del nuevo:
+--  · «Ya no está lista» compara el lugar que se veía (p_visto, como en 1453): si ya la movieron, no se quita del nuevo:
 --    se dice quién y cuándo.
 --  · Las 20 funciones que ya no llama ninguna pantalla dejan de poder llamarse desde la app; las otras funciones las siguen
 --    usando por dentro. No se borran.
@@ -34,7 +34,7 @@ declare
 begin
   for i in 1 .. cardinality(p_cambios) by 2 loop
     if (length(def) - length(replace(def, p_cambios[i], ''))) <> length(p_cambios[i]) then
-      raise exception '% cambió: revisa 1453 (%)', p_f, p_cambios[i];
+      raise exception '% cambió: revisa 1454 (%)', p_f, p_cambios[i];
     end if;
     def := replace(def, p_cambios[i], p_cambios[i + 1]);
   end loop;
@@ -194,7 +194,7 @@ begin
     n := n + 1;
   end loop;
   if n <> 20 then
-    raise exception 'Se esperaban 20 funciones y hay %: revisa 1453', n;
+    raise exception 'Se esperaban 20 funciones y hay %: revisa 1454', n;
   end if;
 end $mig$;
 
@@ -223,7 +223,7 @@ begin
     ) z (dice, nombres), unnest(z.nombres) n loop
     f := array(select p.oid::regprocedure from pg_proc p where p.pronamespace = 'app'::regnamespace and p.proname = x.n);
     if cardinality(f) <> 1 then
-      raise exception 'app.%: se esperaba una y hay %; revisa 1453', x.n, cardinality(f);
+      raise exception 'app.%: se esperaba una y hay %; revisa 1454', x.n, cardinality(f);
     end if;
     execute format('comment on function %s is %L', f[1], 'guardado: ' || x.dice);
   end loop;

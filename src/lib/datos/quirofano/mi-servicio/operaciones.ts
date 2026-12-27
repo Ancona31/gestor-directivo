@@ -111,7 +111,7 @@ function colocada(d: unknown): ColocadaMs {
   };
 }
 
-/** Sin pisar lo de otra persona (1451): lo que se veía, la clave contra repetidos y, al deshacer, lo reemplazado. */
+/** Sin pisar lo de otra persona (1452): lo que se veía, la clave contra repetidos y, al deshacer, lo reemplazado. */
 interface SinPisar {
   visto?: Visto<object>;
   clave?: string;
