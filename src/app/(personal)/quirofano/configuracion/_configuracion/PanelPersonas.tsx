@@ -708,7 +708,7 @@ function Editor({
   editable: boolean;
   sinPisar: ReturnType<typeof useChoque>["guardar"];
   avisar: (a: DatosAviso) => void;
-  recargar: () => Promise<void>;
+  recargar: () => Promise<unknown>;
   alGuardada: (p: PersonaColegiada) => void;
   alOcupar: (ocupado: boolean) => void;
   alAtras: () => void;
