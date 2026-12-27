@@ -7,7 +7,6 @@ import { trazoQr } from "@/lib/acceso/qr";
 import { compartirEnlace } from "@/lib/dominio/quirofano/compartir-enlace";
 import {
   avisoDeChoque,
-  direccionCorta,
   ENLACE_ANTERIOR,
   type AccionEnlaceDia,
   type EnlaceDia,
@@ -16,6 +15,7 @@ import {
 } from "@/lib/dominio/quirofano/mesa/enlace-dia";
 import { noSabemosSi } from "@/lib/dominio/quirofano/mesa/textos";
 import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
+import { DireccionCorta } from "./DireccionCorta";
 import "./oficial.css";
 
 export interface PedidoCompartir {
@@ -211,7 +211,7 @@ export function HojaCompartir({
                   <button type="button" onClick={() => void copiar()} data-copiar-dia="">
                     <span>
                       Copiar enlace
-                      <small className="po-url">{direccionCorta(url)}</small>
+                      <small className="po-url"><DireccionCorta url={url} /></small>
                     </span>
                     <Icono nombre="copiar" tamano={18} />
                   </button>
@@ -293,7 +293,7 @@ function QrDelDia({ url }: { url: string }) {
       <div>
         <b>Para abrirla en un celular</b>
         <small>Se escanea o se manda el enlace. Se guarda una sola vez.</small>
-        <small className="po-url">{direccionCorta(url)}</small>
+        <small className="po-url"><DireccionCorta url={url} /></small>
       </div>
     </div>
   );

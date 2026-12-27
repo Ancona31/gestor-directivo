@@ -5,6 +5,7 @@ import { HojaImprimirPDF } from "@/componentes/impresion/HojaImprimirPDF";
 import { Boton, Icono } from "@/componentes/ui";
 import { ElegirFotoOPdf } from "@/componentes/fotos/ElegirFotoOPdf";
 import { RecorteDocumento } from "@/componentes/fotos/RecorteDocumento";
+import { DireccionCorta } from "@/componentes/quirofano/mesa/oficial/DireccionCorta";
 import { HojaCompartir } from "@/componentes/quirofano/mesa/oficial/HojaCompartir";
 import type { Actas, ResumenActa } from "@/lib/datos/quirofano/colegiada-directorio";
 import {
@@ -12,7 +13,7 @@ import {
   problemaFotoActa,
   textoSemana,
 } from "@/lib/dominio/quirofano/acta-colegiada";
-import { direccionCorta, type EnlaceDia } from "@/lib/dominio/quirofano/mesa/enlace-dia";
+import type { EnlaceDia } from "@/lib/dominio/quirofano/mesa/enlace-dia";
 import { noSabemosSi } from "@/lib/dominio/quirofano/mesa/textos";
 import { crearClaves } from "@/componentes/quirofano/mesa/claves";
 import { TITULO_RECORTE, modoDeRecorteQuirofano } from "@/lib/dominio/quirofano/recorte-fotos";
@@ -84,7 +85,7 @@ export function EnlaceYActas({
                     : "Encendido, siempre el mismo"}
                 <small className={enlace.url ? "po-url" : undefined}>
                   {enlace.url
-                    ? direccionCorta(enlace.url)
+                    ? <DireccionCorta url={enlace.url} />
                     : !enlace.visto
                       ? enlace.deSemana
                         ? "El que se repartió para la semana sigue abriendo hasta que termina. Compártelo y cámbialo para que deje de servir"

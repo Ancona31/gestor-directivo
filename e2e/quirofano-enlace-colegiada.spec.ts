@@ -12,7 +12,7 @@ import { haySupabase, ipDePrueba, motivoSinSupabase, psql } from "./apoyo/supaba
  *  1. Antes del cierre no enseña nada; al autorizarse aparece solo, y la semana que termina deja de verse. Con dos
  *     semanas autorizadas abre la primera y se puede elegir la otra. Al taparse y volver, se sigue donde se estaba.
  *  2. Apagarlo y encenderlo no lo cambia; cambiarlo por otro, sí. La página abierta se tapa sola.
- *  3. Al quitar a alguien, «Cambiar también el enlace» sale marcado; con dos moderadores o sin respuesta, se dice
+ *  3. Al quitar a alguien o a un moderador, «Cambiar también el enlace» sale marcado; con dos moderadores o sin respuesta, se dice
  *     cómo quedó y nada se hace dos veces.
  * Datos ficticios. Nada depende del día ni de la hora en que corra. CAPTURAS_ENLACE=<carpeta> guarda las pantallas.
  */
@@ -128,6 +128,11 @@ test("siempre la misma dirección: antes del cierre nada, aparece sola y cada se
   expect(ruta).toMatch(/^\/programacion\/[A-Za-z0-9_-]{43}$/);
   await revisar(page, "1280-hoja");
   await page.setViewportSize(CELULAR);
+  // Con las letras más anchas que le pueden tocar, la dirección no se parte a media palabra.
+  await hoja(page)
+    .locator(".po-url span")
+    .last()
+    .evaluate((n) => (n.firstChild!.nodeValue = "WWWW…"));
   await revisar(page, "390-hoja");
   await page.setViewportSize(COMPUTADORA);
 
@@ -307,4 +312,52 @@ test("dos moderadores: al quitar a alguien también se cambia el enlace, y se di
   await cambiar(b.page);
   await expect(hoja(b.page).getByRole("status")).toContainText("Lo apagó");
   expect(enlaces(e)).toBe("5|0");
+});
+
+test("quitar a un moderador: también se ofrece cambiar el enlace, y se dice cómo quedó", async ({
+  page,
+}) => {
+  const e = await sembrarMiServicio();
+  const [uno, dos] = [e.j.medicos[1], e.j.medicos[2]];
+  for (const nombre of [uno, dos])
+    psql(`insert into public.moderadores_colegiada (unidad_id, servicio_id, personal_id, personal_servicio_id)
+          select unidad_id, servicio_id, id, servicio_id from public.personal
+           where servicio_id = '${e.servicioId}' and nombre_completo = '${nombre}'`);
+  const moderan = () =>
+    psql(`select count(*) from public.moderadores_colegiada
+           where unidad_id = '${e.unidadId}' and anulado_en is null`);
+  await page.setViewportSize(COMPUTADORA);
+  await entrarJefe(page, e.j);
+  await abrirHoja(page);
+  const primera = await direccion(page);
+
+  const alerta = page.getByRole("alertdialog");
+  const casilla = alerta.getByRole("checkbox", { name: "Cambiar también el enlace" });
+  const pedirQuitar = async (nombre: string) => {
+    await page.goto("/colegiada");
+    await page.getByRole("button", { name: `Acciones para ${nombre}` }).click();
+    await page.getByRole("menuitem", { name: "Quitar moderador" }).click();
+    await expect(casilla).toBeChecked();
+  };
+  const dice = (texto: RegExp) =>
+    expect(page.getByRole("status").filter({ hasText: texto }).last()).toBeVisible({
+      timeout: 15_000,
+    });
+
+  await pedirQuitar(uno);
+  await revisar(page, "1280-quitar-moderador");
+  await alerta.getByRole("button", { name: "Quitar", exact: true }).click();
+  await dice(/ya no modera[\s\S]*El enlace cambió: reparte el nuevo/);
+  expect(moderan()).toBe("1");
+  expect(enlaces(e)).toBe("2|1");
+
+  // Desmarcada: se quita y el enlace queda igual.
+  await pedirQuitar(dos);
+  await casilla.uncheck();
+  await alerta.getByRole("button", { name: "Quitar", exact: true }).click();
+  await dice(/ya no modera/);
+  expect(moderan()).toBe("0");
+  expect(enlaces(e)).toBe("2|1");
+  await abrirHoja(page);
+  expect(await direccion(page)).not.toBe(primera);
 });
