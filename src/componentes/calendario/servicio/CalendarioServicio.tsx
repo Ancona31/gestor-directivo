@@ -7,16 +7,22 @@ import { useReloj } from "@/componentes/RelojDelHospital";
 import { useDireccionPropia } from "@/componentes/navegacion/useDireccionPropia";
 import {
   CAPAS_CALENDARIO,
+  fechaValida,
   moverFecha,
   periodoDeVista,
   tituloPeriodo,
   TODAS_LAS_CAPAS,
   VISTAS_CALENDARIO,
+  vistaValida,
   type Calendario,
+  type CapaCalendario,
   type Capas,
   type VistaCalendario,
 } from "@/lib/dominio/agenda-calendario";
 import { useConsultaMedia } from "../useConsultaMedia";
+import type { AvisoAgenda } from "@/lib/dominio/agenda-avisos";
+import { Avisos } from "./Avisos";
+import { useCaptura } from "./captura/useCaptura";
 import { claveDe, ProveedorCalendario, useMinutoDe, type Elegido } from "./contexto";
 import { Detalle } from "./Detalle";
 import { DiaTelefono, MesTelefono, SemanaTelefono } from "./Listas";
@@ -28,31 +34,51 @@ import "./calendario-servicio.css";
 const rutaDe = (vista: VistaCalendario, fecha: string) => `?vista=${vista}&fecha=${fecha}`;
 
 /**
- * El Calendario del servicio (Administrativo): Día, Semana y Mes, con sus capas. Solo enseña. Se lee
- * de mes en mes: dentro del mes leído todo cambia en el acto; al pasar a otro, se ven sus días de una
+ * El Calendario del servicio (Administrativo): Día, Semana y Mes, con sus capas. El jefe o su
+ * suplente capturan aquí mismo; los demás solo ven. Se lee de mes en mes: dentro del mes leído todo cambia en el acto; al pasar a otro, se ven sus días de una
  * vez y lo suyo llega enseguida.
  */
 export function CalendarioServicio({
   calendario,
+  avisos,
+  avisosSinCirugias = false,
   esJefe,
+  puedeFestivos = false,
   vistaInicial,
   fechaInicial,
 }: {
   calendario: Calendario;
+  /** Lo que el jefe tiene por resolver; nulo si no se pudo leer. */
+  avisos: AvisoAgenda[] | null;
+  /** En los avisos faltan las cirugías de los ausentes: no se pudieron leer. */
+  avisosSinCirugias?: boolean;
   esJefe: boolean;
+  /** Los festivos son de todo el hospital: solo quien configura Quirófano. */
+  puedeFestivos?: boolean;
   vistaInicial: VistaCalendario;
   fechaInicial: string;
 }) {
   const router = useRouter();
   const { hoy } = useReloj();
   const minuto = useMinutoDe(hoy);
-  const [vista, setVista] = useState(vistaInicial);
-  const [fecha, setFecha] = useState(fechaInicial);
+  const { poner, consulta } = useDireccionPropia();
+  const suVista = vistaValida(consulta.get("vista")) ?? vistaInicial;
+  const suFecha = fechaValida(consulta.get("fecha")) ?? fechaInicial;
+  const [vista, setVista] = useState(suVista);
+  const [fecha, setFecha] = useState(suFecha);
   const [capas, setCapas] = useState<Capas>(TODAS_LAS_CAPAS);
   const [elegido, setElegido] = useState<Elegido | null>(null);
   const ancla = useRef<HTMLElement | null>(null);
   const [leyendo, iniciar] = useTransition();
-  const { poner } = useDireccionPropia();
+  // Se ve lo que dice la dirección, también al volver con «atrás»: lo que leyó el servidor puede ser de otro
+  // día. Mientras se lee, manda lo último que se tocó.
+  const direccion = consulta.toString();
+  const [pedida, setPedida] = useState(direccion);
+  if (pedida !== direccion && !leyendo) {
+    setPedida(direccion);
+    setVista(suVista);
+    setFecha(suFecha);
+  }
   // Al hidratar no se sabe: se pintan las dos y el estilo enseña la que toca.
   const ancho = useConsultaMedia("(min-width: 768px)");
 
@@ -87,6 +113,14 @@ export function CalendarioServicio({
     [estaLeido, leer, poner],
   );
 
+  // Lo que se guardó se ve: su día y su capa.
+  const irA = (dia: string, capa: CapaCalendario) => {
+    setCapas((x) => ({ ...x, [capa]: true }));
+    const p = periodoDeVista(vista, fecha);
+    if (dia < p.desde || dia > p.hasta) ir(vista, dia);
+  };
+  const { captura, elementos } = useCaptura({ calendario, hoy, puedeFestivos, irA });
+
   const abierto = elegido && claveDe(elegido);
   const valor = useMemo(
     () => ({
@@ -100,9 +134,18 @@ export function CalendarioServicio({
         setElegido((antes) => (antes && claveDe(antes) === claveDe(e) ? null : e));
       },
       verDia: (dia: string) => ir("dia", dia),
+      captura: esJefe ? captura : null,
     }),
-    [calendario, capas, esJefe, hoy, minuto, leido, abierto, ir],
+    [calendario, capas, esJefe, hoy, minuto, leido, abierto, ir, captura],
   );
+
+  const falla = !calendario.quirofano
+    ? "No se pudieron leer las cirugías ni los festivos."
+    : !avisos
+      ? "No se pudo leer lo que falta por resolver."
+      : avisosSinCirugias
+        ? "No se pudieron leer las cirugías por resolver."
+        : null;
 
   return (
     <ProveedorCalendario valor={valor}>
@@ -143,6 +186,19 @@ export function CalendarioServicio({
                 anchoCompleto
               />
             </div>
+            {esJefe ? (
+              <Boton
+                tamano="compacto"
+                className="ca-agregar"
+                onClick={() => {
+                  const dia = vista === "dia" || ancho === false ? fecha : hoy;
+                  captura.agregar({ dia, puesto: dia !== hoy });
+                }}
+              >
+                <Icono nombre="mas" tamano={17} grosor={2.4} />
+                Agregar
+              </Boton>
+            ) : null}
           </div>
           <div className="ca-capas" role="group" aria-label="Capas">
             {CAPAS_CALENDARIO.map((c) => (
@@ -160,13 +216,14 @@ export function CalendarioServicio({
             ))}
           </div>
         </header>
-        {calendario.quirofano ? null : (
+        {esJefe && avisos ? <Avisos avisos={avisos} /> : null}
+        {falla === null ? null : (
           <p
             role="status"
             className="mb-2.5 flex flex-wrap items-center gap-2 rounded-[13px] bg-naranja-suave px-3 py-2 text-[0.875rem] font-medium text-naranja-texto"
           >
             <Icono nombre="atencion" tamano={17} />
-            No se pudieron leer las cirugías ni los festivos.
+            {falla}
             <button
               type="button"
               className="min-h-8 font-semibold underline max-md:min-h-toque"
@@ -207,6 +264,7 @@ export function CalendarioServicio({
         telefono={ancho === false}
         alCerrar={() => setElegido(null)}
       />
+      {esJefe ? elementos : null}
     </ProveedorCalendario>
   );
 }

@@ -1,4 +1,4 @@
-import type { Page, Request, Response } from "@playwright/test";
+import { expect, type Page, type Request, type Response } from "@playwright/test";
 
 /** ¿Es la llamada a una acción del servidor (POST con su identificador)? */
 export const esAccion = (r: Request) => r.method() === "POST" && !!r.headers()["next-action"];
@@ -12,6 +12,40 @@ export function releeLaPagina(r: Response, ruta: string): boolean {
   const h = r.request().headers();
   if (r.request().method() === "GET") return !!h["rsc"] && !h["next-router-prefetch"];
   return esAccion(r.request()) && Number(r.headers()["x-action-revalidated"] ?? 0) > 0;
+}
+
+/** ¿Es la relectura de `ruta` por `router.refresh()`, y no lo que Next adelanta de un enlace? */
+export const esRelectura = (r: Request, ruta: string) =>
+  r.method() === "GET" &&
+  new URL(r.url()).pathname === ruta &&
+  !!r.headers()["rsc"] &&
+  !r.headers()["next-router-prefetch"];
+
+/**
+ * Sigue desde ahora las peticiones que cumplan `cual`. Lo que devuelve espera a que haya contestado
+ * al menos una y no quede ninguna en camino. Con los eventos y no con `response().finished()`: el
+ * Chromium del CI a veces da por cancelada, ya con todo su contenido, una petición que contestó, y
+ * entonces ese no termina nunca. Que terminen no dice que se pintó: eso se comprueba en la pantalla.
+ */
+export function seguirPeticiones(page: Page, cual: (r: Request) => boolean) {
+  const enCamino = new Set<Request>();
+  let contestadas = 0;
+  const empieza = (r: Request) => void (cual(r) && enCamino.add(r));
+  const contesta = (r: Response) => void (enCamino.has(r.request()) && contestadas++);
+  const acaba = (r: Request) => void enCamino.delete(r);
+  page.on("request", empieza);
+  page.on("response", contesta);
+  page.on("requestfinished", acaba);
+  page.on("requestfailed", acaba);
+  return async (timeout = 20_000) => {
+    await expect
+      .poll(() => (contestadas ? `${enCamino.size} en camino` : "ninguna contestó"), { timeout })
+      .toBe("0 en camino");
+    page.off("request", empieza);
+    page.off("response", contesta);
+    page.off("requestfinished", acaba);
+    page.off("requestfailed", acaba);
+  };
 }
 
 /**
