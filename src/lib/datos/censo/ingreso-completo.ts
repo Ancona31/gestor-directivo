@@ -62,7 +62,7 @@ import {
   type DatosProtocolo,
   type FaltaProtocolo,
 } from "@/lib/dominio/censo/ingreso";
-import { cambioLoVisto, vistoDelEmbudoValido } from "@/lib/dominio/censo";
+import { cambioLoVisto } from "@/lib/dominio/censo";
 import { validarNssCaptura } from "@/lib/dominio/nss";
 import { leerZonaDeLaUnidad } from "./zona";
 import { cerrarEstudioDeImagen, prepararEstudioDeImagen } from "./estudios-de-imagen";
@@ -328,12 +328,21 @@ export async function confirmarIngresoCompleto(
           await capturarBateria(cliente, estanciaId, a.entrada, claves.bateria);
           break;
         case "valoracion":
-          await capturarValoracion(cliente, estanciaId, {
-            tipo: a.valoracion,
-            resultado: a.resultado,
-            nota: a.nota ?? undefined,
-            clave: a.valoracion === "vpo" ? claves.vpo : claves.vpa,
-          });
+          // Recién ingresado no tiene valoraciones: si al reintentar ya hay una de otra persona, no se tapa (1463).
+          try {
+            await capturarValoracion(cliente, estanciaId, {
+              tipo: a.valoracion,
+              resultado: a.resultado,
+              nota: a.nota ?? undefined,
+              clave: a.valoracion === "vpo" ? claves.vpo : claves.vpa,
+              visto: { [a.valoracion]: null },
+            });
+          } catch (e) {
+            if (!(e instanceof ErrorCenso) || !cambioLoVisto(e.choque)) throw e;
+            avisos.push(
+              `No se guardó la ${a.valoracion.toUpperCase()}: otra persona ya la contestó. Revísala en la ficha.`,
+            );
+          }
           break;
         case "espera_cama":
           // Espera cama: dónde (urgencias, recuperación u otro) y desde cuándo. La espera la abrió
@@ -493,7 +502,7 @@ export async function guardarProtocoloCompleto(
   },
 ): Promise<RespuestaProtocolo> {
   const { estanciaId, falta, datos, claves } = entrada ?? ({} as typeof entrada);
-  const visto = vistoDelEmbudoValido(entrada?.visto);
+  const visto = entrada?.visto;
   if (
     !UUID.test(String(estanciaId)) ||
     !claves ||

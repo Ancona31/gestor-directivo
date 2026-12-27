@@ -142,7 +142,7 @@ export function loQueCambio(
 }
 
 /** Un cambio cuenta como visto si la pantalla ya lo enseñó este rato, sin nada contestado. */
-const PARA_VERLO_MS = 1_000;
+export const PARA_VERLO_MS = 1_000;
 const TOPE_LECTURA_MS = 8_000;
 
 export const SIN_LEER =
@@ -196,11 +196,11 @@ export function memoriaDeLoVisto(primera: Lectura) {
 }
 
 /** Lo que la base dice en este momento; null si ya no está en el censo. Lanza si no se pudo leer. */
-async function leerAhora({
+export async function leerAhora({
   estanciaId,
   valoracion,
   protocolo,
-}: DelPaciente): Promise<Vigente | null> {
+}: Omit<DelPaciente, "ahora">): Promise<Vigente | null> {
   const consulta = new URLSearchParams({ estancia: estanciaId });
   if (valoracion) consulta.set("valoracion", valoracion);
   if (protocolo) consulta.set("protocolo", "1");

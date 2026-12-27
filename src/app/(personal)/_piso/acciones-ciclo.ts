@@ -226,6 +226,8 @@ export async function capturarValoracionAccion(
   nota?: string,
   pendienteId?: string,
   clave?: string,
+  /** La respuesta que se veía: si ya hay otra, la base no guarda (1463). */
+  visto?: unknown,
 ): Promise<Resultado<{ valoracionId: string }>> {
   if (
     !UUID.test(estanciaId) ||
@@ -247,6 +249,7 @@ export async function capturarValoracionAccion(
       nota: texto,
       clave: claveValida(clave) ?? crypto.randomUUID(),
       pendiente: pendienteId,
+      visto,
     });
     return { valoracionId: v.id };
   });

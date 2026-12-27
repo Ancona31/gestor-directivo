@@ -3,7 +3,7 @@ import type { ClienteSupabase } from "@/lib/datos/cookies";
 import { datosEnBlanco, type DatosEmbudoIngreso } from "@/lib/dominio/censo/ingreso";
 import { confirmarIngresoCompleto, type ClavesIngreso } from "./ingreso-completo";
 
-type ErrorBase = { code?: string; message: string; hint?: string };
+type ErrorBase = { code?: string; message: string; hint?: string; details?: string };
 
 /** Cliente falso: anota cada llamada a la base en orden y responde lo que se le indique por RPC. */
 function clienteFalso(rpcs: Record<string, { data?: unknown; error?: ErrorBase }> = {}) {
@@ -245,6 +245,30 @@ describe("ingreso completo (sin pantalla)", () => {
     });
     expect(r2.ok).toBe(true);
     expect(r2.ok && r2.valor.avisos?.[0]).toMatch(/estudio de la lesión/);
+  });
+
+  it("1463: si otra persona ya contestó la valoración, no se tapa, se avisa y el ingreso termina", async () => {
+    const choque = {
+      code: "PT409",
+      message: "Otra persona ya lo cambió",
+      hint: "dato_cambio",
+      details: JSON.stringify({ datos: [{ dato: "vpo", ahora: null }] }),
+    };
+    const conVpo = datos({
+      agregado: "2F1940OR",
+      estudios: ["vpo"],
+      vpo: "apto",
+    });
+    const { cliente, args } = clienteFalso({
+      fn_ingresar_paciente: ingresoCreado,
+      fn_capturar_valoracion: { error: choque },
+    });
+    const r = await confirmarIngresoCompleto(cliente, "servicio-1", { claves, datos: conVpo });
+    expect(args.fn_capturar_valoracion).toMatchObject({ p_visto: { vpo: null } });
+    expect(r.ok && r.valor.avisos).toEqual([
+      "No se guardó la VPO: otra persona ya la contestó. Revísala en la ficha.",
+    ]);
+    expect(r.ok && r.valor.hechos).toContain("valoracion:vpo");
   });
 
   it("con pasos posteriores: los hace en el orden del plan y los devuelve como hechos", async () => {

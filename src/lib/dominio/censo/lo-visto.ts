@@ -146,7 +146,7 @@ export interface DecisionVista {
   /** null: sin decidir. «jefe»: se le pasó a la jefatura. */
   decision: DecisionTomada | "jefe" | null;
 }
-type ValoracionVista = { id: string; resultado: ResultadoValoracion; nota: string | null };
+export type ValoracionVista = { id: string; resultado: ResultadoValoracion; nota: string | null };
 export interface LaboratoriosVistos {
   /** Lo último de cada uno, y de qué toma. */
   valores: Partial<Record<"hb" | "tp" | "plaquetas" | "glucosa" | "tsh", LaboratorioVisto>>;

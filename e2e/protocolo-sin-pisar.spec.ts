@@ -269,6 +269,45 @@ test("otra persona lo completa todo: lo contestado sigue para decidir, y con «A
   expect(d.mias("valoraciones")).toBe(0);
 });
 
+test.describe("desde el pendiente, en la ficha", () => {
+  const abrir = async (page: Page) => {
+    const d = await armar();
+    await entrarComoResidente(page, d.s);
+    await page.goto(`/censo/paciente/${d.id}`);
+    const leida = page.waitForResponse((r) => r.url().includes("/api/censo/vigente"), T);
+    await page.getByRole("button", { name: /VPO/ }).first().click();
+    const hoja = page.locator("dialog[open]", { has: page.locator("[data-hoja-cierre]") });
+    await expect(hoja).toBeVisible(T);
+    return { d, leida, hoja, apto: hoja.getByRole("button", { name: "Apto", exact: true }) };
+  };
+
+  test("«Apto» guarda en un toque si nadie contestó", async ({ page }) => {
+    const { d, apto, hoja } = await abrir(page);
+    await apto.click();
+    await expect(hoja).toBeHidden(T);
+    expect(d.mias("valoraciones")).toBe(1);
+  });
+
+  test("un «No apto» del mismo instante se dice y no queda tapado", async ({ page }) => {
+    const { d, leida, hoja, apto } = await abrir(page);
+    await leida;
+    await d.otra("fn_capturar_valoracion", {
+      p_estancia: d.id,
+      p_tipo: "vpo",
+      p_resultado: "no_apto",
+      p_nota: "Tos, anotó la segunda",
+    });
+    await apto.click();
+    await expect(hoja).toContainText("No se guardó nada", T);
+    await expect(hoja).toContainText("Última VPO: No apto · Tos, anotó la segunda", T);
+    expect(d.mias("valoraciones")).toBe(0);
+    await page.waitForTimeout(1_200);
+    await apto.click();
+    await expect(hoja).toBeHidden(T);
+    expect(d.mias("valoraciones")).toBe(1);
+  });
+});
+
 /**
  * El cambio entra DESPUÉS de la lectura previa y ANTES del guardado: solo la base puede verlo (1463). Se detiene el guardado ya
  * enviado, la otra persona captura lo suyo y se suelta.

@@ -141,6 +141,15 @@ pide "$ANA" "$(valora vpo apto "p_pendiente => '$V', $(con)")" | grep -q ERROR &
 nuevo "$ANA" true
 pide "$ANA" "app.fn_decidir_pendiente('$V', 'no_aplica', 'No la necesita')" >/dev/null; listo
 choca "VPO: tampoco si no había pendiente abierto" "$(valora vpo no_apto)" "$(valora vpo apto "$(con)")" vpo
+echo "La hoja del pendiente (lista, pase, uno por uno, ficha) y el ingreso que se reintenta mandan solo esa respuesta"
+nuevo "$ANA" true; listo; VISTO='{"vpo": null}'
+choca "«Apto» desde el pendiente: el «No apto» no queda tapado" "$(valora vpo no_apto)" "$(valora vpo apto "p_pendiente => '$V', $(con)")" vpo
+visto; VISTO="$(q -c "select jsonb_build_object('vpo', '$VISTO'::jsonb -> 'vpo')")"; ULTIMO="$(q -c "select max(id) from auditoria.cambios")"
+choca "tampoco un segundo «No apto» sobre el que sí se vio" "$(valora vpo no_apto)" "$(valora vpo apto "p_pendiente => '$V', $(con)")" vpo
+[[ "$(resultados)" == "no_apto no_apto" ]] && bien "lo vigente es el «No apto»" || mal "quedó: $(resultados)"
+nuevo "$ANA" true; listo; VISTO='{"vpa": null}'
+choca "VPA al reintentar el ingreso, sin decir cuál pendiente" "$(valora vpa no_apto)" "$(valora vpa apto "$(con)")" vpa
+
 nuevo "$ANA" true; listo
 choca "VPO: cambió la VPA" "$(valora vpa no_apto)" "$(valora vpo apto "$(con)")" vpa
 
