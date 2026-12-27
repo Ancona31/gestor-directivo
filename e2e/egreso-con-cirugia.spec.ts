@@ -144,12 +144,12 @@ for (const t of [
     // La sala de la colegiada, abierta a los servicios.
     psql(`insert into public.sala_semana_tipo (unidad_id, servicio_id, sala_id, dia_semana, turno, asignacion)
           values ('${e.unidadId}', '${e.servicioId}', '${e.sala3}', 2, 'matutino', 'colegiada')`);
-    // El día, ya liberado, y su enlace público (la base guarda solo la huella).
+    // El día, ya liberado, y la dirección pública (la base guarda solo la huella).
     const token = randomBytes(32).toString("base64url");
     psql(`update public.programaciones_quirofano set estado = 'programada' where unidad_id = '${e.unidadId}' and liberada_en is null;
           select app.oficial_guardar(p, '${e.dia(1)}', app.oficial_ahora('${e.unidadId}')) is null from public.personal p where p.id = '${e.jefePersonal}';
-          insert into privado.oficial_enlaces (id, unidad_id, servicio_id, dias, token_hash, version_clave, caduca_en)
-            values (gen_random_uuid(), '${e.unidadId}', '${e.servicioId}', array['${e.dia(1)}'::date], sha256('${token}'::bytea), 1, now() + interval '30 days')`);
+          insert into privado.programacion_enlaces (id, unidad_id, servicio_id, token_hash, version_clave, creado_por)
+            values (gen_random_uuid(), '${e.unidadId}', '${e.servicioId}', sha256('${token}'::bytea), 1, '${e.jefePersonal}')`);
 
     // Una se suspendió antes, por otra causa: espera nueva fecha.
     const jefe = await clienteJefe(e.j);
@@ -199,9 +199,12 @@ for (const t of [
       if (r.url().includes("/api/quirofano/dia")) recibido.push(r.text().catch(() => ""));
     });
     await publico.goto(`/dia/${token}`);
-    const fila = (n: string) => publico.locator(".dp-f", { hasText: n });
+    // La tabla o las tarjetas, según el ancho: la otra está en la página sin verse.
+    const quitadas = publico.locator("[data-quitada]").filter({ visible: true });
+    const fila = (n: string) =>
+      publico.locator("[data-lugar]", { hasText: n }).filter({ visible: true });
     await expect(fila(propia.nombre)).toBeVisible({ timeout: 30_000 });
-    await expect(publico.locator("[data-quitada]")).toHaveCount(0);
+    await expect(quitadas).toHaveCount(0);
 
     // 1. Se egresan los dos.
     expect(egresar(e, propia.estancia).quitadas).toMatchObject([
@@ -216,8 +219,10 @@ for (const t of [
     await sana(suspendidas, `${t.nombre}-1-suspendidas`);
     await expect(chip(page, propia.prog)).toHaveCount(0, { timeout: 15_000 });
     await expect(enMesa).toHaveCount(0, { timeout: 15_000 });
-    await expect(publico.locator("[data-quitada]")).toHaveCount(2, { timeout: 30_000 });
-    await expect(fila(propia.nombre)).toContainText("YA NO VA");
+    await expect(quitadas).toHaveCount(2, { timeout: 30_000 });
+    const yaNoVa = publico.getByText("YA NO VA", { exact: true }).filter({ visible: true });
+    await expect(yaNoVa).toHaveCount(2);
+    await expect(fila(propia.nombre).locator("del").first()).toBeAttached();
     await expect(fila(propia.nombre)).toContainText("341");
     await expect(aviso).toHaveCount(2, { timeout: 20_000 });
     const suyo = aviso.filter({ hasText: propia.nombre });
@@ -275,8 +280,9 @@ for (const t of [
     await expect(enMesa).toBeVisible({ timeout: 15_000 });
     await expect(chip(page, otra)).toBeVisible();
     await expect(chip(page, propia.prog)).toHaveCount(0);
-    await expect(publico.locator("[data-quitada]")).toHaveCount(0, { timeout: 30_000 });
-    await expect(fila(colegiada.nombre)).not.toContainText("YA NO VA");
+    await expect(quitadas).toHaveCount(0, { timeout: 30_000 });
+    await expect(yaNoVa).toHaveCount(0);
+    await expect(fila(colegiada.nombre)).toBeVisible();
     await jefatura.reload();
     await expect(aviso).toContainText(`Egreso deshecho: ${propia.nombre}`, { timeout: 20_000 });
     await expect(aviso).toContainText("Su lugar ya se ocupó: quedó por programar");
