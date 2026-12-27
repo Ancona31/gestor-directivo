@@ -140,6 +140,7 @@ Regla de Ángel (27-dic-2026): primero se entrega todo lo que está en curso; de
 | Corrida completa en verde y encender la protección de guardados, módulo por módulo. Acceso puede ir antes, en cuanto salga la corrida | Rendimiento y Ángel |
 | Revisión de todo lo construido contra las reglas de MCP (126) | Base; lo de Base, Rendimiento |
 | Crear la sesión **Seguridad**, ya aprobada: intenta atacar la app y lo que halle lo corrige cada dueño. Propuesto: empezar por la entrada de pacientes, luego toda la app y, antes del piloto, la prueba para tumbarla. Los hallazgos, solo por mensaje | Seguridad (por crear) |
+| Que «Migraciones a staging» corte y reintente sola una descarga detenida, en vez de esperar 15 minutos (pasó una vez, con la 1450) | Rendimiento |
 | Lo de Acceso en pausa desde el 11-dic | Acceso y Base |
 | «Resumen del caso» y lista de 80, 90 o 100 días esperando cirugía | Administrativo |
 | Reporte rápido del jefe | Administrativo |
@@ -186,11 +187,10 @@ Las preguntas sin prisa de cada módulo están en su relevo, en `docs/estado/mod
 
 ## Números de migración apartados
 
-La última en `develop` es la 1450; la 1417, la 1423, la 1435 y la 1449 no se usan. El número se da al abrir el PR; lo que no está aquí usa uno provisional.
+La última en `develop` es la 1451; la 1417, la 1423, la 1435 y la 1449 no se usan. El número se da al abrir el PR; lo que no está aquí usa uno provisional.
 
 | Del | Al | Sesión | Pedido |
 |---|---|---|---|
-| 1451 | 1451 | Administrativo | PR 368, quejas (118, 4 de 8), justo después del 380; aprobado por Ángel; lo pasa Acceso en af30c4d10, con un renglón de prueba por corregir |
 | 1456 | 1456 | Administrativo | PR 373, fecha de cirugía (118, 5 de 8); con respuesta; siguen las partes 6 y 7 |
 | 1457 | 1458 | Administrativo | Partes 6 y 7 del 118, después del 373; las pasa Piso; Acceso ve lo último de la 6 |
 | 1459 | 1459 | Piso | El hueco que quedó del 364; falta navegador |
