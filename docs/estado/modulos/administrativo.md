@@ -56,7 +56,16 @@ Comprobado leyendo el código de `develop` (58f6b8ac) y los documentos. No se ab
 - **Acceso:** personas, ausencias, guardias de cada residente y rol. **Piso:** letras de guardia, entregas y pacientes a cargo. **Quirófano:** cirugías, festivos, salas y el tablero del jefe. **Base:** fechas, zona de cada hospital, avisos en vivo y guardados.
 - De él usarán: Quirófano, la ausencia y el suplente al programar; Piso, quién cubre a un ausente.
 
-RELEVO 27-dic-2026 (cuadragésima sexta parte, 21:00 UTC). Lo más nuevo; si algo de abajo no coincide, vale esto.
+RELEVO 27-dic-2026 (cuadragésima séptima parte, 21:50 UTC). Lo más nuevo; si algo de abajo no coincide, vale esto.
+- **Pedido en curso del PM:** el 378 ya entró (`eb50ee19b`). Subir, uno por uno: **373 → 6 (1457) → 7 (1458) → 398 (1468)**, y avisarle en verde con el sha.
+- **373:** `develop` ya unido en `wt-a5`, `b0e4a1f0a`; solo chocó `separacion_por_grupo.sql`. Las SQL (999, 1486, 1487, 1488 y las de atención) pasan. Corriendo: navegador, unitarias, lint, guardados y vaciar (`run5.sh`). Falta: subirlo una vez a `claude/atencion-5-fecha`, cambiar la base del PR a `develop`, poner la descripción (`373.md`, en el scratchpad) y suscribirse. Nada de lo que pasó Acceso cambió.
+- **6 y 7: las pasaron Piso y Acceso** (`2dcd48634`, `077d06e7f`). La unión del 373 en `wt-a6` está a medias: solo falta `separacion_por_grupo.sql` (tomar la del 373 y poner los renglones que diga la 1487). Al hacerla, en la 6:
+  - «Reprogramar» de una suspendida que estaba en una sala de la colegiada (`colegiada === true` en `app.cola_suspendidas`) va a `/quirofano/colegiada?programar=<cirugía>`; Quirófano revisa.
+  - Dos menores de «Otro asunto» (`Paciente.tsx`): si se acaban los turnos mientras escribe, no borrar su texto; y con turno ya sacado, el mensaje general, no `sinTurno`. Mandar el sha a Piso y Acceso.
+- **398 (1468):** en verde y pasado por Acceso; va al último, juntando `develop`.
+- **Trampa:** si el contenedor se reinicia, Postgres y Docker quedan apagados: `service postgresql start` y `dockerd` en segundo plano. La base `b4d` es `develop` hasta la 1455.
+
+RELEVO 27-dic-2026 (cuadragésima sexta parte, 21:00 UTC).
 - **123 (lista en la tele, 1468): PR 398** sobre `develop`, `dbc8577db`; la pasó Acceso y su CI está en verde. El PM la une después del 373, la 6 y la 7: ahí se junta `develop` (chocará en `Atencion.tsx`, `dominio/atencion.ts`, `datos/atencion.ts`, 999, 1486 y la prueba de funciones concedidas). El PM confirmó los 20 minutos después de la hora si alguien espera.
 - **373 (1456): `2ccdf46c1`** en `claude/atencion-revision`, **la pasó Acceso**; unitarias, build y navegador en verde ahí. Se sube una sola vez a `claude/atencion-5-fecha`, base `develop`, cuando el PM avise que entró el 378. Con el 370 ya choca `separacion_por_grupo.sql`: unir, sacar los números de nuevo y repetir pruebas.
 - **6 (`2dcd48634`) y 7 (`077d06e7f`)**, en `claude/atencion-revision-6` y `-7`: las pasaron Piso y Acceso en la versión anterior; falta que los dos vean la última corrección (nada se da por enviado si no se guardó). Ángel aprobó la pantalla «¿A quién le escribe?». Si la revisión cambia algo que se vea, captura antes.
