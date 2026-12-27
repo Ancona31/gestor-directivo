@@ -331,7 +331,7 @@ function MiServicioEscritorio({
     const nueva = tomadaAlLlegar();
     setTomada(nueva);
     setReabrir(false);
-    setCajon(!nueva);
+    setCajon(!!programarInicial && !nueva);
     setPestana(pestanaAlLlegar());
     setHoja(null);
     setConfirmar(null);

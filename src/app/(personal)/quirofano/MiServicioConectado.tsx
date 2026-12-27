@@ -43,10 +43,12 @@ export function MiServicioConectado({
     const primera = !montada.current;
     montada.current = true;
     const id = new URLSearchParams(window.location.search).get("programar")?.toLowerCase();
-    if (!id || id !== programarInicial) return;
-    const nueva = !yaSeQuito("programar", id);
-    quitarDeLaBarra("programar");
-    if (nueva && !primera) setLlegada((x) => ({ n: x.n + 1, id }));
+    const llego = !!id && id === programarInicial;
+    const nueva = llego && !yaSeQuito("programar", id);
+    if (llego) quitarDeLaBarra("programar");
+    // Next pudo armarla oculta, con una que se dejó cargando: al verse por primera vez, solo vale la de la barra.
+    const quien = nueva ? id : null;
+    if (primera ? llegada.id !== quien : nueva) setLlegada((x) => ({ n: x.n + 1, id: quien }));
   });
   /** Ya se soltó o se programó: si la pantalla se vuelve a montar (girar la tableta), no se toma otra vez. */
   const alSoltarLlegada = useCallback(
