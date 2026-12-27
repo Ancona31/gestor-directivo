@@ -12,7 +12,7 @@ import {
   Icono,
   Insignia,
 } from "@/componentes/ui";
-import { TIPOS_AUSENCIA, TURNOS_LABORALES, iniciales } from "@/lib/dominio/plantilla";
+import { entraA, TIPOS_AUSENCIA, TURNOS_LABORALES, iniciales } from "@/lib/dominio/plantilla";
 import type { TurnoLaboral } from "@/lib/dominio/plantilla";
 import { pestanaPersonas, rutaFichaPersona } from "@/lib/navegacion/configuracion";
 import type { PersonaFicha } from "../../../jefatura/datos";
@@ -25,9 +25,9 @@ const ESCRITORIO = "(min-width: 1024px)";
 
 const ORDEN_GRADO: Record<string, number> = { R4: 0, R3: 1, R2: 2, R1: 3 };
 
-function subtitulo(p: PersonaFicha): string {
+function subtitulo(p: PersonaFicha, hoy: string): string {
   if (p.tipo === "residente")
-    return [p.grado ?? "Sin grado", p.guardia ? `guardia ${p.guardia.nombre}` : null]
+    return [p.grado ?? "Sin grado", p.guardia ? `guardia ${p.guardia.nombre}` : entraA(p, hoy)]
       .filter(Boolean)
       .join(" · ");
   return p.turno ? TURNOS_LABORALES[p.turno as TurnoLaboral] : "Sin turno";
@@ -53,7 +53,7 @@ export function ListaPersonas({
   modo?: "lista" | "ficha";
 }) {
   const router = useRouter();
-  const { clase, personas, accesos, fotos } = lectura;
+  const { clase, personas, accesos, fotos, hoy } = lectura;
   const pestana = pestanaPersonas(clase);
   const [busqueda, setBusqueda] = useState("");
   const [agregar, setAgregar] = useState(false);
@@ -143,12 +143,12 @@ export function ListaPersonas({
             <span
               className={clases(
                 "text-pie",
-                p.tipo === "residente" && !p.guardia
+                p.tipo === "residente" && !p.guardia && !p.proximaGuardia
                   ? "font-semibold text-naranja-texto"
                   : "text-texto-secundario",
               )}
             >
-              {subtitulo(p)}
+              {subtitulo(p, hoy)}
             </span>
           </span>
           <span className="flex shrink-0 flex-col items-end gap-1">
