@@ -157,14 +157,14 @@ Las preguntas sin prisa de cada módulo están en su relevo, en `docs/estado/mod
 
 ## Números de migración apartados
 
-La última en `develop` es la 1394. El número se da al abrir el PR; lo que no está aquí usa uno provisional.
+La última en `develop` es la 1395. El número se da al abrir el PR; lo que no está aquí usa uno provisional.
 
 | Del | Al | Sesión | Pedido |
 |---|---|---|---|
-| 1395 | 1395 | Acceso | PR 304, menores del 295 (antes 1393); entra después del 300 |
-| 1399 | 1399 | Acceso | PR 310, pedido 110; entra después del 304; revisa Base |
-| 1400 | 1400 | Acceso | Registrar «impreso» en documentos; en teléfono sigue «compartido» |
-| 1401 | 1401 | Acceso | Para cerrar fases 1 y 2: camas y horario sin rechazos de más, turno fuera de cupo repetido, hora propia en el historial y llaves con servicio |
-| 1402 | 1402 | Acceso | Quitar la escritura directa, días después de encender |
+| 1399 | 1399 | Acceso | PR 310, pedido 110; sigue ahora; ya pasó con Base |
+| 1403 | 1403 | Piso | PR 305, entrega de guardia (75); entra después del 310 |
+| 1404 | 1404 | Acceso | Registrar «impreso» en documentos (antes 1400); en teléfono sigue «compartido» |
+| 1405 | 1405 | Acceso | Antes 1401. Para cerrar fases 1 y 2: camas y horario sin rechazos de más, turno fuera de cupo repetido, hora propia en el historial y llaves con servicio |
+| Por dar | Por dar | Acceso | Quitar la escritura directa, días después de encender |
 
-El 1316, el 1319, el 1335, el 1359, el 1360, del 1346 al 1350, el 1364, el 1365 del 1368 al 1371, del 1377 al 1380, el 1383, el 1384, el 1389 y el 1390 no se usan. Sin número todavía: Ajustes de Quirófano (22), el egreso de un programado en Quirófano y Piso (73 y 72) y la lista del pedido 60 de Acceso y Piso. Con provisional, y el final lo da el PM con el PR revisado y en verde: 98, 302 y 305 de Piso; 21 y 74 de Material; 113. El ambiente de pruebas rechaza una migración con número menor a la última publicada. Libres: 1393, 1396 a 1398 (solo antes de unir el 310) y del 1403 en adelante: el número se da al ir a unir, en el orden en que cada PR quede listo.
+El 1316, el 1319, el 1335, el 1359, el 1360, del 1346 al 1350, el 1364, el 1365 del 1368 al 1371, del 1377 al 1380, el 1383, el 1384, el 1389 y el 1390 no se usan. Sin número todavía: Ajustes de Quirófano (22), el egreso de un programado en Quirófano y Piso (73 y 72) y la lista del pedido 60 de Acceso y Piso. Con provisional, y el final lo da el PM con el PR revisado y en verde: 98, 302 y 305 de Piso; 21 y 74 de Material; 113. El ambiente de pruebas rechaza una migración con número menor a la última publicada. Libres: del 1406 en adelante: el número se da al ir a unir, en el orden en que cada PR quede listo.
