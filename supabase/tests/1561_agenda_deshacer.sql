@@ -25,6 +25,9 @@ begin
 end $$;
 create function pg_temp.suplente(d date) returns text language sql as $$
   select g #>> '{suplente,id}' from jsonb_array_elements(app.agenda_del_servicio(d, d) -> 'guardias') g $$;
+create function pg_temp.dias(evento uuid) returns text language sql as $$
+  select string_agg(e ->> 'dia', ' ' order by e ->> 'dia')
+    from jsonb_array_elements(app.agenda_del_servicio('2030-01-01', '2030-01-31') -> 'eventos') e where e ->> 'id' = evento::text $$;
 create temp table memoria (h text primary key, id uuid) on commit drop;
 grant all on memoria to authenticated;
 grant execute on all functions in schema pg_temp to authenticated;
@@ -81,6 +84,53 @@ begin
   de_base := app.fn_guardar_ausencia(null, pg_temp.id_de('a', 4),
     jsonb_build_object('tipo', 'vacaciones', 'desde', '2030-01-07', 'hasta', '2030-01-11', 'suplente', pg_temp.id_de('a', 2))) ->> 'id';
   assert app.fn_quitar_ausencia(de_base) #>> '{datos,suplente}' = pg_temp.id_de('a', 2)::text, 'contesta el suplente';
+end $$;
+
+-- Eventos: quitar todo, quitar un día y «Solo este día» se deshacen; los días que ya faltaban siguen faltando.
+do $$
+declare
+  dato jsonb := '{"tipo": "clase", "nombre": null, "dia": "2030-01-02", "hora": "13:00", "semanal": true}';
+  suelto jsonb := '{"tipo": "junta", "nombre": null, "dia": "2030-01-17", "hora": "09:00", "semanal": false}';
+  e uuid := app.fn_guardar_evento(null, dato) ->> 'id';
+  otro uuid;
+  dias text := '2030-01-02 2030-01-16 2030-01-23 2030-01-30';
+begin
+  perform app.fn_quitar_evento(e, '2030-01-09');
+  perform app.fn_quitar_evento(e);
+  assert pg_temp.dias(e) is null, 'quitado';
+  perform app.fn_regresar_evento(e);
+  perform app.fn_regresar_evento(e);
+  assert pg_temp.dias(e) = dias, 'regresa sin el día que ya faltaba: ' || pg_temp.dias(e);
+  perform app.fn_quitar_evento(e, '2030-01-23');
+  perform app.fn_regresar_evento(e, '2030-01-23');
+  assert pg_temp.dias(e) = dias, 'regresa ese día';
+  otro := app.fn_guardar_evento(e, suelto, '2030-01-16') ->> 'id';
+  assert pg_temp.dias(otro) = '2030-01-17', 'queda aparte';
+  -- Otra persona cambió el aparte: no se le quita.
+  perform app.fn_guardar_evento(otro, '{"hora": "10:00"}');
+  begin
+    perform app.fn_regresar_evento(e, '2030-01-16', otro, suelto);
+    raise exception 'lo quitó sin avisar';
+  exception when sqlstate 'PT409' then null;
+  end;
+  perform app.fn_regresar_evento(e, '2030-01-16', otro, suelto || '{"hora": "10:00"}');
+  assert pg_temp.dias(e) = dias and pg_temp.dias(otro) is null, 'vuelve a la serie y se quita el aparte';
+  -- Ni el vecino, ni quien no es jefe.
+  perform app.fn_quitar_evento(e);
+  perform pg_temp.entrar('b', 'jefe');
+  begin
+    perform app.fn_regresar_evento(e);
+    raise exception 'el vecino lo regresó';
+  exception when no_data_found then null;
+  end;
+  perform pg_temp.entrar('a', 'residente');
+  begin
+    perform app.fn_regresar_evento(e);
+    raise exception 'lo regresó un residente';
+  exception when insufficient_privilege then null;
+  end;
+  perform pg_temp.entrar('a', 'jefe');
+  assert pg_temp.dias(e) is null, 'sigue quitado';
 end $$;
 
 -- Nada de lo anterior movió al vecino.

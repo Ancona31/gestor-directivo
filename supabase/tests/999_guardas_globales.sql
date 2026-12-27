@@ -2156,6 +2156,7 @@ begin
     ('app.fn_quitar_evento(uuid,date,jsonb,uuid)', '{authenticated}'),
     ('app.fn_marcar_sin_vacaciones(date,date,text,uuid)', '{authenticated}'),
     ('app.fn_quitar_sin_vacaciones(uuid)', '{authenticated}'),
+    ('app.fn_regresar_evento(uuid,date,uuid,jsonb)', '{authenticated}'),
     ('app.fn_guardar_reglas_residentes(jsonb,jsonb,uuid)', '{authenticated}'),
     ('app.fn_decidir_r1(integer,text,jsonb,uuid)', '{authenticated}'),
     ('app.agenda_ausencia_datos(ausentismos)', '{}'),
