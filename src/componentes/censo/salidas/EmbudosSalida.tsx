@@ -489,15 +489,18 @@ export function EmbudoSalida({
               }
             />
           )}
-          alGuardar={async (a) => {
+          alGuardar={async (a, _, loVisto) => {
             const guardar = async (
               ops: ReturnType<typeof planSalida>,
               visto: LoVistoDeGrave,
             ): Promise<ResultadoGuardado> => {
               const r = await registrarSalidaDelOperadoAccion(p.estanciaId, cirugiaId, ops, {
                 visto,
+                loVisto,
                 clave: v.clave(ops),
               }).catch(noSabemos);
+              // Otra persona le cambió el estado: no se guardó nada; se ve lo de ahora y se vuelve a tocar (1473).
+              if (!r.ok && cambioLoVisto(r.choque)) return aGuardado(r);
               if (!r.ok)
                 return conChoque(r, (choque) => {
                   const grave = ops.find((o) => o.tipo === "grave");

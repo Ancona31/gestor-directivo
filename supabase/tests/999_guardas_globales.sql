@@ -413,7 +413,7 @@ begin
     ('app.fn_egresar_censo(uuid, public.tipo_egreso, public.medio_egreso, text, text, jsonb, text, timestamptz, text, uuid, jsonb)', '{authenticated}'),
     ('app.fn_preparar_cirugia(uuid, date)', '{authenticated}'),
     ('app.fn_marcar_preparacion(uuid, public.tarea_preparacion, boolean)', '{authenticated}'),
-    ('app.fn_salida_operado(uuid, public.salida_operado, text, uuid)', '{authenticated}'),
+    ('app.fn_salida_operado(uuid, public.salida_operado, text, uuid, jsonb, text, uuid)', '{authenticated}'),
     ('app.fn_cambiar_cama(uuid, text, boolean, integer, boolean, jsonb, uuid)', '{authenticated}'),
     ('app.censo_del_dia()', '{authenticated}'),
     -- Embudo de ingreso (0071)
