@@ -95,20 +95,19 @@ for (const caso of [
       await expect(campo(page)).toHaveCount(0);
       const bloque = page.locator('[data-buscador-cie="cie9"]');
       await expect(bloque.getByText("81.05", { exact: true })).toBeVisible();
-      // El nombre del catálogo, no lo tecleado; el complemento vacío y con el cursor.
+      // El nombre del catálogo, no lo tecleado; el complemento trae lo escrito, con el cursor al final.
       const nombre = bloque.locator("[data-nombre-catalogo]");
       await expect(nombre).not.toHaveText(escrito);
       await expect(nombre).toHaveText(/fusi[oó]n/i);
       const complemento = bloque.getByLabel("Complemento");
-      await expect(complemento).toHaveValue("");
+      const puesto = "Instrumentación transpedicular de T9 a T11";
+      await expect(complemento).toHaveValue(puesto);
       await expect(complemento).toBeFocused();
-      // Lo escrito se ofrece; con un toque pasa al complemento (y el ofrecimiento se va).
-      const ofrecido = bloque.locator("[data-resto-complemento]");
-      await expect(ofrecido).toContainText(`También escribiste: ${escrito}`);
+      // Sin botón: se sigue tecleando donde se quedó.
+      await expect(bloque.getByRole("button", { name: "Añadir al complemento" })).toHaveCount(0);
       expect(await colisiones(page)).toEqual([]);
-      await ofrecido.getByRole("button", { name: "Añadir al complemento" }).click();
-      await expect(complemento).toHaveValue(escrito);
-      await expect(ofrecido).toHaveCount(0);
+      await page.keyboard.type(" con barras");
+      await expect(complemento).toHaveValue(`${puesto} con barras`);
       expect(await colisiones(page)).toEqual([]);
     });
   });
