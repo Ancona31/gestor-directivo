@@ -110,7 +110,34 @@ No se capturan INR ni TTPa. Hb posquirúrgica: < 10 solo rojo y una notificació
 - **Fuera del catálogo** (proBNP) también se ve y cierra su pendiente; sin rango, no se juzga: el Censo nunca dice «En rango» por él. «Sin laboratorios» solo sale si no hay ninguno.
 - **Solo la foto:** «Solo tengo la foto» lo cierra y dice «Solo foto: no cuenta para los avisos». Lo marcado con botón sigue pidiendo su número.
 - **Un solo guardado** cierra el pendiente y crea el laboratorio; «Deshacer» regresa las dos cosas y el «Corregir…» que nació.
-- **Los que ya estaban abiertos** se cierran igual. Lo cerrado antes como texto no se tocó.
+- **Los que ya estaban abiertos** se cierran igual. Lo cerrado antes como texto no se convirtió solo: se pasa a mano (abajo).
+
+#### «Pasar a laboratorios»: lo que ya se había cerrado como texto (1441)
+
+- **Se ve donde se buscan los laboratorios:** ficha, Resultados del pase, histórico y su PDF, con el título «Anotados como texto», el día en que se anotó y quién. Dice «No cuentan para los avisos hasta pasarlos a laboratorios». El Censo no lo enseña.
+- **Lo pasa una persona, en la ficha o en el pase.** Tres toques: «Pasar a laboratorios», el día y «Guardar». Se revisan el estudio, el número y la unidad.
+- **El día de la toma se elige siempre.** Se ofrecen, por su fecha, el día en que se anotó y los dos anteriores, y «Otra fecha». No puede ser posterior al día en que se anotó.
+- **Varios estudios en un texto** salen separados y se confirma cada uno; lo que no se confirme se queda como texto. El mismo estudio dos veces se pasa por separado, cada uno con su día.
+- **Al pasarlo cuenta como uno nuevo:** los mismos avisos, el mismo «Corregir…» y detiene igual. El pendiente ya cerrado no cambia.
+- **«Deshacer», o anular ese laboratorio,** lo regresa a como estaba. Repetir no duplica, y si dos personas pasan lo mismo a la vez, solo entra uno.
+- **Con pura foto:** se abre con «Ver foto» y se escribe a mano.
+- **Egresados:** solo se ve; no se puede pasar.
+- **Nada se convierte solo ni en masa.**
+
+**Antes del piloto**, por cada servicio, se corre esta consulta de solo lectura para saber qué quedó cerrado como texto. No trae nombres ni resultados. En pruebas no la corre nadie.
+
+```sql
+select p.estancia_id, p.id, p.cerrado_en
+  from public.pendientes p
+ where p.servicio_id = :servicio
+   and p.tipo = 'lab_especial'
+   and p.estado = 'resuelto'
+   and p.cierre_decision = 'hecho'
+   and not app.pendiente_se_deshizo(p)
+ order by p.cerrado_en;
+```
+
+Trae todo laboratorio pedido que se cerró, también el que ya entró a Laboratorios: es la lista por revisar. Lo de cada paciente se pasa en su ficha.
 
 ## 7. Pendientes
 

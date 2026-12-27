@@ -106,8 +106,8 @@ completa lo del 11 dic.
 5. [Aceptada] Con pura foto se dice que ese resultado no cuenta para los avisos.
 6. [Aceptada] «Sin laboratorios» del Censo deja de salir cuando solo hay estudios no básicos.
 7. [Aceptada] Los pendientes que ya estaban abiertos también se cierran como laboratorio. Lo ya cerrado
-   como texto se verá en Laboratorios con «Pasar a laboratorios», uno por uno; nada de conversión en
-   masa (otro cambio, después de este).
+   como texto se ve en Laboratorios con «Pasar a laboratorios», uno por uno; nada de conversión en
+   masa (1441).
 8. [Piso] Ya no se cierra solo con texto. Un resultado en palabras («Negativo») sí se captura, con su
    día; va hasta 40 caracteres, como los demás de Laboratorios (la nota admitía 300).
 9. [Piso] Lo marcado con botón sigue pidiendo su número, con foto o sin ella (11 dic). «Solo tengo la
@@ -121,6 +121,12 @@ completa lo del 11 dic.
     siempre y dice que se confirme con una de laboratorio; no detiene ni saca de «Listo para programar».
 13. [Piso] Un estudio pedido con otras palabras va a su renglón solo si es seguro; si se parece o no se
     reconoce, se pregunta. Un resultado que trae el nombre de uno con renglón («Hb 8.5») pasa a su renglón.
+14. [Aceptada] «Pasar a laboratorios»: tres toques, el día se elige siempre y, mientras no se pase, dice que
+    no cuenta para los avisos. Varios estudios en un texto se confirman uno por uno. En egresados solo se ve.
+15. [Piso] Los días se ofrecen por su fecha (el que se anotó y los dos anteriores), no como «Hoy» o «Ayer»;
+    la toma no puede ser posterior al día en que se anotó.
+16. [Piso] El título es «Anotados como texto», porque ahí también está lo escrito a mano, no solo lo que pidió
+    quien valoró. En el histórico solo se ve; el Censo no lo enseña.
 
 ## Lo descartado o no hablado
 

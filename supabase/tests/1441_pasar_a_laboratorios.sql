@@ -252,10 +252,12 @@ do $$
 declare e uuid := pg_temp.k('e'); p uuid := pg_temp.k('foto'); j jsonb;
 begin
   perform app.fn_decidir_pendiente(p, 'hecho', null);
-  j := app.labs_en_texto(e) -> 0;
+  -- Por su pendiente: hay otro anotado en el mismo instante y su orden no es fijo.
+  select x into j from jsonb_array_elements(app.labs_en_texto(e)) x where x ->> 'pendiente_id' = p::text;
   assert (j ->> 'solo_foto')::boolean and j -> 'partes' = '["Sodio", "potasio"]' and jsonb_array_length(j -> 'fotos') = 1, j::text;
   perform pg_temp.pasar(p, '{}', '[{"nombre": "Sodio", "valor": "130", "unidad": "mEq/L", "de": "Sodio"}]', gen_random_uuid(), 0);
-  assert app.labs_en_texto(e) #> '{0,partes}' = '["potasio"]', (app.labs_en_texto(e) -> 0)::text;
+  select x into j from jsonb_array_elements(app.labs_en_texto(e)) x where x ->> 'pendiente_id' = p::text;
+  assert j -> 'partes' = '["potasio"]', j::text;
 end $$;
 
 -- ── 6. El vecino no ve ni toca nada; sin sesión, menos ──────────────────────────────────
