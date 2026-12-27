@@ -49,12 +49,17 @@ function pedir() {
  * @param inicial La ventana que ya leyó la pantalla (null: no hay); `undefined` para pedirla.
  * @param ahoraServidor Instante de la lectura del servidor: el primer pintado coincide con el del
  *   servidor (sin él, el acceso nace oculto y aparece al montar si toca).
+ * @param semilla Para la barra, que no se vuelve a montar: con qué empieza (lo que leyó el layout), y
+ *   la ruta. Sigue lo que lean las pantallas y, al cambiar de ruta, la pide si ya no sirve.
  */
 export function useEntregaAbierta(
   inicial?: VentanaEntrega | null,
   ahoraServidor?: string | null,
+  semilla?: { ventana: VentanaEntrega | null | undefined; ruta: string },
 ): boolean {
-  const [desdeTienda, setDesdeTienda] = useState<VentanaEntrega | null>(null);
+  const [desdeTienda, setDesdeTienda] = useState<VentanaEntrega | null>(semilla?.ventana ?? null);
+  const deInicio = semilla?.ventana;
+  const ruta = semilla?.ruta;
   const [ahora, setAhora] = useState<number | null>(() =>
     ahoraServidor ? Date.parse(ahoraServidor) : null,
   );
@@ -68,11 +73,13 @@ export function useEntregaAbierta(
     const tomar = () => setDesdeTienda(guardada?.ventana ?? null);
     oyentes.add(tomar);
     if (sirve(guardada, Date.now())) tomar();
+    // Lo que leyó el layout vale una vez, si nadie había leído nada.
+    else if (!guardada && deInicio !== undefined) sembrar(deInicio);
     else pedir();
     return () => {
       oyentes.delete(tomar);
     };
-  }, [inicial]);
+  }, [inicial, deInicio, ruta]);
 
   // El reloj: al montar, la hora de este aparato; luego, otra vez justo al abrir o cerrar.
   useEffect(() => {

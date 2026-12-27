@@ -892,8 +892,10 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
               const ok = await subida.subir(
                 { estanciaId: r.valor.estanciaId, pendienteId },
                 f,
-                async () => {
-                  const c = await cerrarEstudioConFotosAccion(pendienteId).catch(noSabemos);
+                async (guardado) => {
+                  const c = await cerrarEstudioConFotosAccion(pendienteId, true, guardado).catch(
+                    noSabemos,
+                  );
                   return c.ok ? { ok: true } : { ok: false, error: c.error };
                 },
               );

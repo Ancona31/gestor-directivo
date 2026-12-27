@@ -35,6 +35,8 @@ export interface ElementoCotejo {
     nombreCorto: string;
     descripcion: string;
     digito: boolean;
+    /** Otra clave corresponde igual o casi igual: no hay una segura. */
+    empate: boolean;
     precio: number | null;
     empresa: string | null;
   } | null;
@@ -130,7 +132,7 @@ export const TIPOS_DIFERENCIA = TIPOS_COTEJO.filter((t) => t !== "cuadra");
 
 export const ETIQUETA_TIPO: Record<TipoCotejo, string> = {
   cuadra: "Cuadran",
-  otra: "La descripción es de otra pieza",
+  otra: "La descripción no coincide",
   noesta: "La clave no está en el catálogo",
   precio: "Precio fuera de lo esperado",
   grupo: "Grupo que ya trae otro proveedor",
@@ -222,6 +224,7 @@ export function elementoDe(f: Record<string, unknown>): ElementoCotejo {
           nombreCorto: texto(sug.nombre_corto) || texto(sug.clave),
           descripcion: texto(sug.descripcion),
           digito: sug.digito === true,
+          empate: sug.empate === true,
           precio: numeroONulo(sug.precio),
           empresa: textoONulo(sug.empresa),
         }
@@ -364,6 +367,30 @@ export function decisionValida(tipo: TipoCotejo, d: Decision): boolean {
   return true;
 }
 
+/** Las claves que no están en el catálogo y faltan por decidir: se pueden dejar fuera juntas. */
+export const sinCatalogoPorDecidir = (elementos: readonly ElementoCotejo[]) =>
+  elementos.filter((e) => e.tipo === "noesta" && e.pendiente).sort((a, b) => a.fila - b.fila);
+
+export function dejarFueraJuntas(
+  decisiones: Readonly<Record<string, Decision>>,
+  ids: readonly string[],
+): Record<string, Decision> {
+  return {
+    ...decisiones,
+    ...Object.fromEntries(ids.map((id) => [id, { decision: "fuera" as const }])),
+  };
+}
+
+/** «Deshacer»: esas vuelven a quedar por decidir; las que ya se decidieron de otra forma, no. */
+export function regresarJuntas(
+  decisiones: Readonly<Record<string, Decision>>,
+  ids: readonly string[],
+): Record<string, Decision> {
+  return Object.fromEntries(
+    Object.entries(decisiones).filter(([id, d]) => !ids.includes(id) || d.decision !== "fuera"),
+  );
+}
+
 /** Solo las decisiones válidas de elementos que existen, como las espera la base. */
 export function decisionesParaEnviar(
   decisiones: Readonly<Record<string, Decision>>,
@@ -395,7 +422,10 @@ const recortar = (w: string) => w.replace(/^[./]+|[./]+$/g, "");
 
 /** Las fichas de un texto (palabras y medidas que cuentan para comparar). */
 export function fichas(t: string): Set<string> {
-  const base = sinAcentos(t.replace(/°/g, " grados ").toLowerCase()).replace(/(\d),(\d)/g, "$1.$2");
+  const base = sinAcentos(t.replace(/°/g, " grados ").toLowerCase())
+    .replace(/(\d),(\d)/g, "$1.$2")
+    // El número pegado a su unidad se separa: «3.5mm», «x40».
+    .replace(/(\d)(?=[a-z])|([a-z])(?=\d)/g, "$& ");
   const salida = new Set<string>();
   for (const w of base.split(/[^a-z0-9./]+/)) {
     const f = fichaDePalabra(recortar(w));
@@ -416,16 +446,8 @@ export function resaltar(t: string, otro: string): Trozo[] {
   const trozos: Trozo[] = [];
   for (const parte of t.split(/(\s+)/)) {
     if (!parte) continue;
-    const f = /^\s+$/.test(parte)
-      ? ""
-      : fichaDePalabra(
-          recortar(
-            sinAcentos(parte.replace(/°/g, "").toLowerCase())
-              .replace(/(\d),(\d)/g, "$1.$2")
-              .replace(/[^a-z0-9./]+/g, ""),
-          ),
-        );
-    trozos.push({ texto: parte, marca: !!f && !VACIAS.has(f) && !del.has(f) });
+    const suyas = [...fichas(parte.replace(/°/g, ""))];
+    trozos.push({ texto: parte, marca: suyas.some((f) => !del.has(f)) });
   }
   // Un espacio entre dos palabras marcadas va dentro de la marca; luego se juntan los iguales.
   trozos.forEach((x, i) => {

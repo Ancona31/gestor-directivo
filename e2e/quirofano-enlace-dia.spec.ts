@@ -30,11 +30,17 @@ test.skip(!haySupabase, motivoSinSupabase);
 test.setTimeout(240_000);
 const CAPTURAS = process.env.CAPTURAS_ENLACE ?? "";
 
+/** De todos los pacientes: no debe viajar en el enlace. */
+const ALERGIA = "Alergia ficticia que no sale";
+
 let e: Escenario;
 test.beforeAll(async () => {
   conRelojDeLaOficial();
   e = await sembrarMiServicio();
   soloLasDeManana(e);
+  psql(
+    `update public.pacientes set sin_alergias_conocidas = false, alergias = '{"${ALERGIA}"}' where unidad_id = '${e.unidadId}'`,
+  );
 });
 test.beforeEach(async ({ context }) => {
   await context.setExtraHTTPHeaders({ "x-forwarded-for": ipDePrueba() });
@@ -99,7 +105,17 @@ async function sinExcluidos(recibido: string, unidad: string) {
   const no = excluidos(unidad);
   expect(no.length, "la prueba tiene qué buscar").toBeGreaterThan(2);
   for (const v of no) expect(recibido.includes(v), `llegó «${v}»`).toBe(false);
-  for (const campo of ["nss", "agregado", "edad", "sexo", "diagnostico", "cie10", "cie9"])
+  expect(recibido, "llegaron las alergias").not.toContain(ALERGIA);
+  for (const campo of [
+    "alergias",
+    "nss",
+    "agregado",
+    "edad",
+    "sexo",
+    "diagnostico",
+    "cie10",
+    "cie9",
+  ])
     expect(recibido, `llegó el campo ${campo}`).not.toMatch(new RegExp(`\\\\?"${campo}\\\\?":`));
 }
 

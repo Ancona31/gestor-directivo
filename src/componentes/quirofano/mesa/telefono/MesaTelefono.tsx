@@ -10,6 +10,7 @@ import {
   useTransition,
   type ReactNode,
 } from "react";
+import { useDireccionPropia } from "@/componentes/navegacion/useDireccionPropia";
 import { Alerta, Icono, Modal, Notificacion } from "@/componentes/ui";
 import { paredEnZona } from "@/lib/dominio/fechas";
 import { lunesDe, sumarDias } from "@/lib/dominio/quirofano/dia";
@@ -28,7 +29,7 @@ import type {
   ResultadoMesa,
   TurnoMesa,
 } from "@/lib/dominio/quirofano/mesa/tipos";
-import { RUTA_QUIROFANO, RUTA_QUIROFANO_COLEGIADA } from "@/lib/navegacion/bloques";
+import { RUTA_QUIROFANO } from "@/lib/navegacion/bloques";
 import { fallaDeAccionCallada, llamarAccion } from "@/lib/navegacion/acciones";
 import { leerAvisosMesaAccion } from "@/lib/servidor/quirofano/mesa/extemporanea";
 import {
@@ -194,13 +195,14 @@ export function MesaTelefono({
   const [enLista, setEnLista] = useState(vistaInicial === "todos" && veLista);
   const ruta = usePathname() ?? "";
   const conMiServicio = ruta.startsWith(RUTA_QUIROFANO);
+  const { poner: ponerDireccion } = useDireccionPropia();
   const verLista = (si: boolean) => {
     setEnLista(si);
     // En la dirección: al desplegar el teléfono, la mesa de pantalla grande abre en lo mismo.
     const url = new URL(window.location.href);
     if (si) url.searchParams.set("vista", "todos");
     else url.searchParams.delete("vista");
-    window.history.replaceState(null, "", url);
+    ponerDireccion(url);
   };
   const [pedido, setPedido] = useState<string | null>(diaInicial ?? null);
   const dia =
@@ -716,7 +718,6 @@ export function MesaTelefono({
     <Contexto.Provider value={contexto}>
       <div className="mt" data-mesa-telefono="" data-rol={rol}>
         <CabeceraTelefono
-          ruta={RUTA_QUIROFANO_COLEGIADA}
           siglas={mio?.abreviatura}
           titulo="Colegiada"
           inicio={inicio}

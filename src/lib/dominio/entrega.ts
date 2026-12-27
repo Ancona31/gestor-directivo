@@ -116,6 +116,31 @@ export function textoPeriodoDelRelevo(corte: string | null | undefined): string 
   return `Guardia del ${diaCorto(antes)} 07:00 al ${diaCorto(corte)} 07:00`;
 }
 
+/** La otra entrega que le hicieron a la guardia de quien mira (1403), en Hoy y en la entrega. */
+export const RUTA_ENTREGA_POR_RECIBIR = "/hoy/entrega?ver=por-recibir";
+
+/**
+ * «La Guardia A entregó tarde, a las 05:30» y «Guardia A → Guardia B · guardia del 1 dic 07:00 al
+ * 2 dic 07:00»: de qué guardia es esa entrega. `hora` ya en la zona de la unidad.
+ */
+export function textosPorRecibir(
+  e: {
+    corte: string;
+    entrega: { nombre: string } | null;
+    recibe: { nombre: string } | null;
+    tarde: boolean;
+  },
+  hora: string,
+): { titulo: string; detalle: string } {
+  const de = e.entrega?.nombre ?? "";
+  return {
+    titulo: e.tarde
+      ? `La Guardia ${de} entregó tarde, a las ${hora}`
+      : `La Guardia ${de} entregó el piso a las ${hora}`,
+    detalle: `Guardia ${de} → Guardia ${e.recibe?.nombre ?? ""} · ${textoPeriodoDelRelevo(e.corte).replace(/^Guardia/, "guardia")}`,
+  };
+}
+
 // ── Hora de corte a la vista durante la entrega (defecto D7) ────────────────────
 
 export interface CorteDeLaEntrega {
