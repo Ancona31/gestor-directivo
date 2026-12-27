@@ -20,7 +20,7 @@ import { PREFIJO_DEL_PACIENTE, qrDelDia } from "./entrada-del-paciente";
 import { comoBytea, esFaltaDePimienta, pimientas } from "./pimienta";
 
 /**
- * Las direcciones fijas que maneja el jefe, la de la tele de turnos (1432) y la del paciente (1621), con el mismo trato que las de Quirófano (1394): el token es
+ * Las direcciones fijas que maneja el jefe, la de la tele de turnos (1432) y la del paciente (1439), con el mismo trato que las de Quirófano (1394): el token es
  * HMAC-SHA256(pimienta del servidor, «argus:tele-de-turnos:<id>»), la base guarda SOLO su sha256 y, como sale del id, la misma
  * dirección se puede volver a copiar cuando sea.
  *

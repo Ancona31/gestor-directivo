@@ -169,3 +169,42 @@ export function siguienteNombreGuardia(existentes: readonly string[]): string {
   }
   return `G${existentes.length + 1}`;
 }
+
+/** «Hoy cubre la A; mañana, la B». Antes de las 07:00 el relevo es hoy mismo. Sin rotación, eso dice. */
+export function quienCubre(
+  cubre: string | null | undefined,
+  sigue: string | null | undefined,
+  relevoHoy: boolean,
+): string {
+  if (!cubre) return "Sin rotación";
+  if (!sigue) return `Hoy cubre la ${cubre}`;
+  return relevoHoy
+    ? `Cubre la ${cubre}; hoy a las 07:00, la ${sigue}`
+    : `Hoy cubre la ${cubre}; mañana, la ${sigue}`;
+}
+
+/**
+ * Los residentes por guardia, en el orden del catálogo: en cada una, quienes la integran hoy y, después, quienes entran a
+ * ella sin tener otra (`cuenta` son solo los de hoy). «Sin guardia» va primero y solo si a alguien le falta. Una guardia
+ * vacía sale si está activa y `vacias`.
+ */
+export function gruposPorGuardia<
+  P extends { guardia: { id: string } | null; proximaGuardia: { id: string } | null },
+  G extends { id: string; activa: boolean },
+>(
+  personas: readonly P[],
+  guardias: readonly G[],
+  vacias = true,
+): { guardia: G | null; personas: P[]; cuenta: number }[] {
+  const sin = personas.filter((p) => !p.guardia && !p.proximaGuardia);
+  return [
+    ...(sin.length ? [{ guardia: null, personas: sin, cuenta: sin.length }] : []),
+    ...guardias.flatMap((guardia) => {
+      const hoy = personas.filter((p) => p.guardia?.id === guardia.id);
+      const entran = personas.filter((p) => !p.guardia && p.proximaGuardia?.id === guardia.id);
+      return hoy.length || entran.length || (vacias && guardia.activa)
+        ? [{ guardia, personas: [...hoy, ...entran], cuenta: hoy.length }]
+        : [];
+    }),
+  ];
+}

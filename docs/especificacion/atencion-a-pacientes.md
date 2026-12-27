@@ -113,7 +113,7 @@ Cuatro partes: Pacientes, Quejas, Textos y Tele.
 - Un anuncio del sistema, que no se borra: «Quedan 6 de 20 turnos» o «Ya no hay turnos hoy», con el mensaje del jefe. (Á)
 - Cambian cada 7 segundos, con marcas de cuántos son. Sin ninguno sale «Jefatura del servicio»; con el del sistema apagado y sin turnos, «Por hoy ya no hay turnos» y el mensaje van junto al QR. (Á, maqueta)
 - En Jefe → Tele, cada uno se ve como sale: se cambia, se borra (con Deshacer) o se apaga. Cinco dibujos para escoger, hasta 60 letras y una segunda línea de 80, o una imagen, que va sola. Hasta 20. (Á, maqueta; el tope, propuesta) La imagen de un anuncio borrado deja de verse y, un día después, se borra al subir otra.
-- Las imágenes se guardan en un almacén privado, vueltas a hacer en JPG y sin datos de la cámara; la tele las pide con su dirección y solo recibe las que enseña hoy. (1627)
+- Las imágenes se guardan en un almacén privado, vueltas a hacer en JPG y sin datos de la cámara; la tele las pide con su dirección y solo recibe las que enseña hoy. (1455)
 
 ## 7. Se quitó: no se construye
 El documento anterior de la queja, que se imprimía y firmaba; la tablet; el turno desde casa o para otro día; la lista de espera; el chat; prometer respuesta o resultado; estados «resuelto, pendiente o canalizado», hora estimada y estadística de espera; «incapacidad original» en cualquier parte.
@@ -137,4 +137,4 @@ Cada uno sirve por sí solo, con sus pruebas de dos hospitales.
 | 7 | Mi paciente está en piso | Acceso, Piso |
 | 8 | Anuncios de la tele, con plantillas e imagen | Acceso |
 
-Migraciones provisionales, de la 1620 a la 1659. El número final lo da el PM al unir.
+Migraciones provisionales, de la 1432 a la 1659. El número final lo da el PM al unir.

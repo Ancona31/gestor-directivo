@@ -1,4 +1,4 @@
--- 1622 · Incapacidad: los comprobantes del paciente, su código, el turno por no haberse resuelto y los textos del jefe. Con dos
+-- 1440 · Incapacidad: los comprobantes del paciente, su código, el turno por no haberse resuelto y los textos del jefe. Con dos
 -- hospitales (a y b) y otro servicio del «a» (e): por la dirección de uno no se lee ni se toca nada de los demás.
 begin;
 \ir lib/dos_hospitales.sql

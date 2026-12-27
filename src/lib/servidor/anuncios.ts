@@ -3,7 +3,7 @@ import { tipoDeImagenPorContenido } from "@/lib/acceso/recorte-circulo";
 import type { SesionJefe } from "@/lib/datos/jefatura/comun";
 
 /**
- * Las imágenes de los anuncios de la tele (1627). Se guarda siempre un JPG hecho aquí, sin metadatos, y solo lo sube el servidor
+ * Las imágenes de los anuncios de la tele (1455). Se guarda siempre un JPG hecho aquí, sin metadatos, y solo lo sube el servidor
  * (privilegiado/imagen-de-anuncio.ts). El jefe la lee con su sesión: la política pide que un anuncio suyo la use.
  */
 

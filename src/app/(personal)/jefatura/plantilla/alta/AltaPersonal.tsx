@@ -1,5 +1,6 @@
 "use client";
 
+import { RUTA_GUARDIAS } from "@/lib/navegacion/configuracion";
 import { useState, useTransition } from "react";
 import {
   Aviso,
@@ -165,7 +166,7 @@ export function AltaPersonal({
           descripcion="Todo residente pertenece a una guardia. Crea las guardias del servicio y vuelve a dar de alta."
           accion={
             <EnlaceTransicion
-              href="/jefatura/guardias"
+              href={RUTA_GUARDIAS}
               transicion="despedir"
               className={clasesBoton({ tamano: "grande" })}
             >

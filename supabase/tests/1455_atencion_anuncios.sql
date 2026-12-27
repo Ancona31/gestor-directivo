@@ -1,4 +1,4 @@
--- 1627 · Los anuncios de la tele de turnos. Con dos hospitales (a y b) y otro servicio del «a» (e): ni se ven, ni se tocan, ni
+-- 1455 · Los anuncios de la tele de turnos. Con dos hospitales (a y b) y otro servicio del «a» (e): ni se ven, ni se tocan, ni
 -- salen en la tele de los demás; tampoco sus imágenes.
 begin;
 \ir lib/dos_hospitales.sql

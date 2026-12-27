@@ -4,11 +4,14 @@ import {
   altaMedicoBase,
   altaResidente,
   anularSuplencia,
-  asignarGuardia,
+  cambiarGuardia,
+  cambiarPeriodo,
   cambiarRotacion,
   crearGuardia,
+  deshacerReactivacion,
   guardarDias,
   nombrarSuplente,
+  reactivarRotacion,
   type SesionJefe,
 } from "./operaciones";
 import { CHOQUE } from "./comun";
@@ -70,10 +73,72 @@ describe("guardados de personas", () => {
     });
   });
 
+  it("reactivar: manda el periodo, la guardia y lo visto; cada pista tiene su texto", async () => {
+    const visto = congelar({
+      rotacion: { rotante: true, inicio: null, fin: "2026-12-15" },
+      guardia: null,
+    });
+    const lo = { visto, clave: "c1" };
+    const alta = { inicio: "2027-01-05", fin: "2027-02-05", guardia: null };
+    const { s, rpc } = sesion({ igual: false, anterior: "t1" });
+    expect((await reactivarRotacion(s, "r1", alta, lo)).resultado).toEqual({
+      ok: true,
+      valor: { igual: false, anterior: "t1" },
+    });
+    expect(rpc).toHaveBeenCalledWith("fn_reactivar_rotacion", {
+      p_residente: "r1",
+      p_inicio: alta.inicio,
+      p_fin: alta.fin,
+      p_guardia: undefined,
+      p_visto: visto,
+      p_clave: "c1",
+    });
+    const contesta = async (hint: string | undefined, code: string) => {
+      const e = sesion(null, { code, message: "x", hint });
+      const r = (await reactivarRotacion(e.s, "r1", alta, lo)).resultado;
+      return r.ok ? "" : r.error;
+    };
+    expect(await contesta("periodo", "22023")).toMatch(/primer y el último día/);
+    expect(await contesta("guardia", "22023")).toMatch(/ya no está activa/);
+    expect(await contesta("sigue_rotando", "22023")).toMatch(/todavía no termina/);
+    expect(await contesta(undefined, "P0002")).toMatch(/ya no está activo/);
+    expect((await deshacerReactivacion(s, "t1", lo)).resultado.ok).toBe(true);
+    const choca = await deshacerReactivacion(sesion(null, CHOCA("guardia", "g2")).s, "t1", lo);
+    expect(choca).toMatchObject({ refrescar: true, resultado: { ok: false, error: CHOQUE } });
+  });
+
+  it("la ficha guarda el periodo completo, contesta lo que había y dice por qué no se pudo", async () => {
+    const visto = congelar({ rotacion: { rotante: false, inicio: null, fin: null } });
+    const lo = { visto, clave: "c1" };
+    const nuevo = { rotante: true, inicio: "2027-01-05", fin: "2027-02-05" };
+    const { s, rpc } = sesion({ ...visto.rotacion, igual: false });
+    expect((await cambiarPeriodo(s, "r1", nuevo, lo)).resultado).toEqual({
+      ok: true,
+      valor: { ...visto.rotacion, igual: false },
+    });
+    expect(rpc).toHaveBeenCalledWith("fn_cambiar_periodo", {
+      p_residente: "r1",
+      p_rotante: true,
+      p_inicio: nuevo.inicio,
+      p_fin: nuevo.fin,
+      p_visto: visto,
+      p_clave: "c1",
+    });
+    const falla = async (hint: string) => {
+      const e = sesion(null, { code: "22023", message: "x", hint });
+      const r = (await cambiarPeriodo(e.s, "r1", nuevo, lo)).resultado;
+      return r.ok ? "" : r.error;
+    };
+    expect(await falla("ya_en_guardia")).toMatch(/Ya está en una guardia/);
+    expect(await falla("periodo")).toMatch(/primer y el último día/);
+    expect((await cambiarPeriodo(s, "r1", { ...nuevo, fin: "mal" }, lo)).resultado.ok).toBe(false);
+    expect(rpc).toHaveBeenCalledTimes(1);
+  });
+
   it("el choque llega a la pantalla con quién y cuándo, y se refresca lo que se ve", async () => {
     const casos = [
       await cambiarRotacion(sesion(null, CHOCA("rotacion", { fin: null })).s, "r1", true, null),
-      await asignarGuardia(sesion(null, CHOCA("guardia", "g2")).s, "r1", "g3"),
+      await cambiarGuardia(sesion(null, CHOCA("guardia", "g2")).s, "r1", "g3"),
       await nombrarSuplente(
         sesion(null, CHOCA("suplencia", { desde: "2027-01-10", hasta: "2027-01-12" })).s,
         "m1",

@@ -14,7 +14,7 @@ const { direccionDelDocumento, direccionNueva, leerDocumento, logoDelDocumento }
 const ID = "11111111-1111-4111-8111-111111111111";
 const RUTA = `${ID}/logo-principal-${ID}.png`;
 
-describe("la hoja del paciente, por su dirección (1622)", () => {
+describe("la hoja del paciente, por su dirección (1440)", () => {
   beforeEach(() => {
     vi.stubEnv("ACCESO_PIMIENTA", Buffer.alloc(32, 7).toString("base64"));
     vi.stubEnv("ACCESO_PIMIENTA_ANTERIOR", "");
