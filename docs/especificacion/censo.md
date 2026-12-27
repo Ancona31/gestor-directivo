@@ -207,6 +207,7 @@ Orden del pase: 1) programación quirúrgica del día; 2) pendientes del piso; 3
 - Una tecla sostenida no completa pendientes uno tras otro.
 - Al deslizar en el teléfono, los ingresos y egresos de otros entran cuando la tarjeta se detiene.
 
+<<<<<<< HEAD
 Lo mismo fuera del pase:
 - **Censo del jefe:** «Agregar pendiente» se queda en el paciente con el que se abrió; si egresó, lo dice, no guarda y conserva lo escrito.
 - **Modo pendientes en computadora:** lo elegido va por paciente, no por lugar. Si otra persona lo cierra, Enter y N no hacen nada hasta escoger otro. Lo que acaba de cambiar solo no recibe toques por 0.45 s, también en el teléfono.
@@ -214,6 +215,8 @@ Lo mismo fuera del pase:
 - **«Qué vigilar» en la entrega:** lo escrito justo antes de «Siguiente» se guarda en su paciente.
 - **Imprimir (censo, solicitud y todas las solicitudes):** cerrar mientras se prepara cancela: lo que llegue tarde no se imprime, no marca el pendiente ni aparece en la hoja de otro. Si el servidor ya había apartado el folio, ese folio queda sin usar.
 
+=======
+>>>>>>> origin/develop
 Entrega de guardia guiada: recorre ingresos, listos para egreso, egresados, cirugías realizadas y suspendidas (verificar que estén registradas), pendientes prioritarios y actualizaciones diarias faltantes; ayuda a marcar egresables (posoperados de más de 24 h en buenas condiciones). Vista tarjeta en celular, un paciente a la vez.
 
 ### 13 bis. Los números de «Cómo va la guardia» (Ángel, 25-dic; 1312)
