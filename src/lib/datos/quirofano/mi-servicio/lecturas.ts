@@ -45,7 +45,10 @@ export async function leerMiServicioSemana(
       ? leerPublicaciones(cliente, d.lunes, sumarDias(d.lunes, 6)).catch(() => null)
       : null,
   ]);
-  return { ...conLoDeSuPaciente(lectura, alergias, vistas), publicaciones: publicaciones?.dias ?? {} };
+  return {
+    ...conLoDeSuPaciente(lectura, alergias, vistas),
+    publicaciones: publicaciones?.dias ?? {},
+  };
 }
 
 type ConDueno = { programacionId: string; servicioHospitalId: string };
@@ -72,9 +75,7 @@ function conLoDeSuPaciente(
 ): LecturaMiServicio {
   const suya = esDelServicio(l);
   const con = <T extends ConDueno>(c: T): T =>
-    suya(c)
-      ? { ...c, alergias: alergias(c.programacionId), vistaEn: vistas(c.programacionId) }
-      : c;
+    suya(c) ? { ...c, alergias: alergias(c.programacionId), vistaEn: vistas(c.programacionId) } : c;
   return {
     ...l,
     turnos: l.turnos.map((t) => ({
