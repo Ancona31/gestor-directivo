@@ -17,6 +17,7 @@ import {
   cuentaDeGuardia,
   diaDelCalendario,
   diaYMes,
+  entroALaGuardia,
   estadoCirugia,
   habilesDe,
   motivoAusencia,
@@ -461,7 +462,7 @@ function CuerpoGuardia({ dia }: { dia: string }) {
           <Residente
             key={r.id}
             r={r}
-            detalle={`Entró a la guardia el ${diaYMes(r.desde)}`}
+            detalle={entroALaGuardia(r.desde)}
             tono="azul"
           />
         ))}

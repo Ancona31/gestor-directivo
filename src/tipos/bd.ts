@@ -51,6 +51,9 @@ export type Database = {
 "agenda_del_servicio":
 { Args: { "p_desde": string,"p_hasta": string }; Returns: Json
                            },
+"agenda_entraron_despues":
+{ Args: { "p_dia": string,"p_guardia": Json,"p_servicio": string }; Returns: Json
+                           },
 "agenda_evento_datos":
 { Args: { "e": Omit<Database["public"]['Tables']["eventos_servicio"]['Row'], Database["public"]['Tables']["eventos_servicio"]['ComputedFields']> }; Returns: Json
                            },
