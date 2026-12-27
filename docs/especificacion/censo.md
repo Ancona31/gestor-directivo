@@ -246,7 +246,7 @@ Botón de egreso con tipo: alta, defunción, traslado a otra unidad, alta volunt
 - **Si tiene cirugía programada** (Ángel, 26-dic; 1460; todo en `egresar-con-cirugia.md`): una alerta dice el día y pide el motivo, y la hoja «Egreso» dice qué se cancela antes de confirmar. Sin cirugía, el egreso es el de siempre, sin un toque más.
   - **El motivo dice qué egreso es** y no se vuelve a preguntar, tampoco para cerrar su protocolo: «Ya no se quiere operar» y «Ya no necesita cirugía» son alta; «Otra causa» se escribe, o pasa a otro servicio.
   - **Al egresar, su cirugía se cancela en el mismo guardado**, todo o nada; en ambulancia, cuando de verdad se va. Todo «Deshacer» la regresa a su lugar si sigue libre; si otra persona ya lo ocupó, queda por programar.
-  - **No se guarda, y se dice,** si su cirugía cambió mientras se veía. Si su hora ya pasó y nadie la cerró, primero se cierra.
+  - **No se guarda, y se dice,** si otra persona movió, quitó o programó su cirugía mientras se egresaba. Si su hora ya pasó y nadie la cerró, primero se cierra.
 
 ## 11. Columnas
 
