@@ -189,11 +189,10 @@ Las preguntas sin prisa de cada módulo están en su relevo, en `docs/estado/mod
 
 ## Números de migración apartados
 
-La última en `develop` es la 1455; la 1417, la 1423, la 1435 y la 1449 no se usan. El número se da al abrir el PR; lo que no está aquí usa uno provisional.
+La última en `develop` es la 1456; la 1417, la 1423, la 1435 y la 1449 no se usan. El número se da al abrir el PR; lo que no está aquí usa uno provisional.
 
 | Del | Al | Sesión | Pedido |
 |---|---|---|---|
-| 1456 | 1456 | Administrativo | PR 373, fecha de cirugía (118, 5 de 8); con respuesta; siguen las partes 6 y 7 |
 | 1457 | 1458 | Administrativo | Partes 6 y 7 del 118, después del 373; las pasa Piso; Acceso ve lo último de la 6 |
 | 1459 | 1459 | Piso | El hueco que quedó del 364; falta navegador |
 | 1460 | 1460 | Base | PR 385, pedido 122; revisa Acceso; después del 378 |
