@@ -6,11 +6,19 @@
  * la línea), lado a lado y alternar (un toque cambia). Arriba se elige la vista o la foto y, si hay
  * varios controles, contra cuál (por omisión, el más reciente). Es la capa negra del visor único
  * (f1): las fotos que ya se abrieron en la tarjeta no se vuelven a abrir (ProveedorImagenes).
+ * En las tres formas, las dos fotos se amplían y se mueven juntas con la pieza única de zoom (pedido
+ * 91). Por eso el deslizador se corre de su manija y no de toda la foto, y «Alternar» espera a saber
+ * que el toque no era doble.
  */
-import { useState } from "react";
+import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { clases, Icono } from "@/componentes/ui";
 import { BotonRedondo, CapaNegra, PPP_GRANDE } from "@/componentes/censo/fotos/Galeria";
 import { useImagen } from "@/componentes/censo/fotos/imagenes";
+import type { ControlZoom } from "@/componentes/fotos/zoom/control";
+import { ControlesZoom } from "@/componentes/fotos/zoom/ControlesZoom";
+import { teclaDeZoom } from "@/componentes/fotos/zoom/eventos";
+import { LienzoZoom, VistaZoom } from "@/componentes/fotos/zoom/Capas";
+import { useZoom } from "@/componentes/fotos/zoom/useZoom";
 import type { Adjunto } from "@/lib/dominio/censo";
 import {
   NOMBRE_MOMENTO,
@@ -90,26 +98,20 @@ export function Segmentos<T extends string>({
   );
 }
 
-function Imagen({
-  foto,
-  alt,
-  className,
-}: {
-  foto: Adjunto | null;
-  alt: string;
-  className?: string;
-}) {
+function Imagen({ foto, alt, zoom }: { foto: Adjunto | null; alt: string; zoom: ControlZoom }) {
   const carga = useImagen(foto, foto !== null, PPP_GRANDE);
   if (!foto) return null;
   return carga?.url ? (
-    // eslint-disable-next-line @next/next/no-img-element -- imagen en memoria (blob:)
-    <img
-      src={carga.url}
-      alt={alt}
-      draggable={false}
-      data-foto-comparativa=""
-      className={clases("pointer-events-none size-full object-contain select-none", className)}
-    />
+    <LienzoZoom zoom={zoom} className="absolute inset-0">
+      {/* eslint-disable-next-line @next/next/no-img-element -- imagen en memoria (blob:) */}
+      <img
+        src={carga.url}
+        alt={alt}
+        draggable={false}
+        data-foto-comparativa=""
+        className="pointer-events-none size-full object-contain select-none"
+      />
+    </LienzoZoom>
   ) : (
     <span className="grid size-full place-items-center text-pie text-white/60">
       {carga?.error ?? "Abriendo la foto…"}
@@ -124,6 +126,64 @@ function Pie({ que, foto, lesion }: { que: string; foto: Adjunto; lesion: boolea
       {cuando(foto)}
       {foto.creado_por?.nombre ? ` · subió ${foto.creado_por.nombre}` : ""}
     </p>
+  );
+}
+
+/** La línea que separa el antes del después: se corre de la manija (dedo, ratón o ← →). */
+function Manija({ x, alMover }: { x: number; alMover: (x: number) => void }) {
+  // Cuánto se tomó a un lado del centro: la línea no salta al tomarla.
+  const toma = useRef<number | null>(null);
+  const caja = (e: PointerEvent<HTMLDivElement>) =>
+    e.currentTarget.parentElement!.getBoundingClientRect();
+  const acotado = (v: number) => alMover(Math.max(0, Math.min(100, v)));
+  const teclear = (e: KeyboardEvent<HTMLDivElement>) => {
+    const paso = { ArrowLeft: -4, ArrowDown: -4, ArrowRight: 4, ArrowUp: 4 }[e.key];
+    const extremo = { Home: 0, End: 100 }[e.key];
+    if (paso === undefined && extremo === undefined) return;
+    e.preventDefault();
+    acotado(extremo ?? x + paso!);
+  };
+  return (
+    <div
+      role="slider"
+      tabIndex={0}
+      aria-label="Deslizador antes y después: a la izquierda la lesión, a la derecha el control"
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={Math.round(x)}
+      data-sin-zoom=""
+      data-manija-comparativa=""
+      onPointerDown={(e) => {
+        if (e.button > 0) return;
+        const c = caja(e);
+        toma.current = e.clientX - (c.left + (c.width * x) / 100);
+        e.currentTarget.setPointerCapture(e.pointerId);
+      }}
+      onPointerMove={(e) => {
+        if (toma.current === null) return;
+        const c = caja(e);
+        acotado(((e.clientX - toma.current - c.left) / c.width) * 100);
+      }}
+      onPointerUp={() => (toma.current = null)}
+      onPointerCancel={() => (toma.current = null)}
+      onKeyDown={teclear}
+      className="absolute inset-y-0 w-11 -translate-x-1/2 cursor-ew-resize touch-none"
+      style={{ left: `${x}%` }}
+    >
+      <span
+        aria-hidden="true"
+        className="absolute inset-y-0 left-1/2 w-0.5 -translate-x-1/2 bg-white"
+      />
+      <span
+        aria-hidden="true"
+        className="absolute top-1/2 left-1/2 grid size-9 -translate-1/2 place-items-center rounded-full bg-white text-black shadow-lg"
+      >
+        <span className="flex items-center">
+          <Icono nombre="chevron-derecha" tamano={13} grosor={2.8} className="rotate-180" />
+          <Icono nombre="chevron-derecha" tamano={13} grosor={2.8} />
+        </span>
+      </span>
+    </div>
   );
 }
 
@@ -158,6 +218,10 @@ export function ComparativaPlacas({
   const despues = NOMBRE_MOMENTO[control?.momento ?? "control"].corto;
   const hayAmbas = L !== null && C !== null;
   const forma: ModoComparar = hayAmbas ? modo : "lado";
+  const zoom = useZoom(
+    abierta && opcion ? `${forma}|${opcion.clave}|${control?.pendienteId ?? ""}` : null,
+    forma === "alternar" ? { alTocar: () => setVerDespues((v) => !v) } : {},
+  );
 
   return (
     <CapaNegra
@@ -165,6 +229,7 @@ export function ComparativaPlacas({
       alCerrar={alCerrar}
       etiqueta="Antes y después"
       datos={{ "data-comparativa-placas": "" }}
+      alTecla={(e) => teclaDeZoom(e, zoom)}
     >
       {opcion ? (
         <div className="mx-auto flex h-full max-w-6xl flex-col gap-2.5 pt-[max(0.75rem,var(--zona-superior))] pr-[max(0.75rem,env(safe-area-inset-right))] pb-[max(0.75rem,env(safe-area-inset-bottom))] pl-[max(0.75rem,env(safe-area-inset-left))]">
@@ -227,9 +292,13 @@ export function ComparativaPlacas({
                       Después de la cirugía
                     </p>
                   )}
-                  <div className="flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-xl bg-white/6">
+                  <VistaZoom
+                    zoom={lado.foto ? zoom : undefined}
+                    className="flex min-h-0 flex-1 items-center justify-center rounded-xl bg-white/6"
+                  >
                     {lado.foto ? (
                       <Imagen
+                        zoom={zoom}
                         foto={lado.foto}
                         alt={`${lado.que} · ${opcion.etiqueta} · ${cuando(lado.foto)}`}
                       />
@@ -242,7 +311,7 @@ export function ComparativaPlacas({
                         Cuando se suba la radiografía de control, aparece aquí junto a la lesión.
                       </span>
                     )}
-                  </div>
+                  </VistaZoom>
                 </figure>
               ))}
             </div>
@@ -256,52 +325,29 @@ export function ComparativaPlacas({
                   <b className="text-sistema-verde">{despues}</b> · {cuando(C)}
                 </span>
               </p>
-              <div
-                className="relative min-h-0 flex-1 overflow-hidden rounded-xl bg-white/6"
+              <VistaZoom
+                zoom={zoom}
+                className="min-h-0 flex-1 rounded-xl bg-white/6"
                 data-deslizador-comparativa=""
               >
                 <div className="absolute inset-0">
-                  <Imagen foto={L} alt={`Lesión · ${opcion.etiqueta} · ${cuando(L)}`} />
+                  <Imagen zoom={zoom} foto={L} alt={`Lesión · ${opcion.etiqueta} · ${cuando(L)}`} />
                 </div>
                 <div className="absolute inset-0" style={{ clipPath: `inset(0 0 0 ${x}%)` }}>
-                  <Imagen foto={C} alt={`${despues} · ${opcion.etiqueta} · ${cuando(C)}`} />
+                  <Imagen
+                    zoom={zoom}
+                    foto={C}
+                    alt={`${despues} · ${opcion.etiqueta} · ${cuando(C)}`}
+                  />
                 </div>
-                <span className="absolute top-2 left-3 text-pie font-semibold text-sistema-naranja">
+                <span className="pointer-events-none absolute top-2 left-3 text-pie font-semibold text-sistema-naranja">
                   Antes
                 </span>
-                <span className="absolute top-2 right-3 text-pie font-semibold text-sistema-verde">
+                <span className="pointer-events-none absolute top-2 right-3 text-pie font-semibold text-sistema-verde">
                   Después
                 </span>
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-y-0 w-0.5 -translate-x-1/2 bg-white"
-                  style={{ left: `${x}%` }}
-                />
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute top-1/2 grid size-9 -translate-1/2 place-items-center rounded-full bg-white text-black shadow-lg"
-                  style={{ left: `${x}%` }}
-                >
-                  <span className="flex items-center">
-                    <Icono
-                      nombre="chevron-derecha"
-                      tamano={13}
-                      grosor={2.8}
-                      className="rotate-180"
-                    />
-                    <Icono nombre="chevron-derecha" tamano={13} grosor={2.8} />
-                  </span>
-                </span>
-                <input
-                  type="range"
-                  min={0}
-                  max={100}
-                  value={x}
-                  onChange={(e) => setX(Number(e.target.value))}
-                  aria-label="Deslizador antes y después: a la izquierda la lesión, a la derecha el control"
-                  className="absolute inset-0 size-full cursor-ew-resize opacity-0"
-                />
-              </div>
+                <Manija x={x} alMover={setX} />
+              </VistaZoom>
             </div>
           ) : L && C ? (
             <div className="flex min-h-0 flex-1 flex-col">
@@ -310,31 +356,36 @@ export function ComparativaPlacas({
                 foto={verDespues ? C : L}
                 lesion={!verDespues}
               />
-              <button
-                type="button"
-                onClick={() => setVerDespues((v) => !v)}
-                aria-label={`Alternar entre antes y después: se ve ${verDespues ? "después" : "antes"}`}
+              <VistaZoom
+                zoom={zoom}
                 data-alternar-comparativa={verDespues ? "despues" : "antes"}
-                className="relative min-h-0 flex-1 overflow-hidden rounded-xl bg-white/6"
+                className="min-h-0 flex-1 rounded-xl bg-white/6"
               >
                 {/* Las dos montadas: el cambio es instantáneo, sin volver a abrir. */}
-                <span className={clases("absolute inset-0", verDespues && "invisible")}>
-                  <Imagen foto={L} alt={`Lesión · ${opcion.etiqueta}`} />
-                </span>
-                <span className={clases("absolute inset-0", !verDespues && "invisible")}>
-                  <Imagen foto={C} alt={`${despues} · ${opcion.etiqueta}`} />
-                </span>
-                <span
+                <div className={clases("absolute inset-0", verDespues && "invisible")}>
+                  <Imagen zoom={zoom} foto={L} alt={`Lesión · ${opcion.etiqueta}`} />
+                </div>
+                <div className={clases("absolute inset-0", !verDespues && "invisible")}>
+                  <Imagen zoom={zoom} foto={C} alt={`${despues} · ${opcion.etiqueta}`} />
+                </div>
+                {/* Con teclado o lector de pantalla se alterna desde aquí; con el dedo, en la foto. */}
+                <button
+                  type="button"
+                  onClick={() => setVerDespues((v) => !v)}
+                  aria-label={`Alternar entre antes y después: se ve ${verDespues ? "después" : "antes"}`}
                   className={clases(
-                    "absolute top-2 left-3 text-pie font-semibold",
+                    "absolute top-0 left-0 min-h-11 px-3 text-pie font-semibold",
                     verDespues ? "text-sistema-verde" : "text-sistema-naranja",
                   )}
                 >
                   {verDespues ? "Después" : "Antes"} · toca para cambiar
-                </span>
-              </button>
+                </button>
+              </VistaZoom>
             </div>
           ) : null}
+          <div className="flex justify-center">
+            <ControlesZoom zoom={zoom} oscuro />
+          </div>
         </div>
       ) : null}
     </CapaNegra>

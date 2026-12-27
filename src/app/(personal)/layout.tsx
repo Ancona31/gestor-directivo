@@ -5,6 +5,7 @@ import { ZonaDeLaUnidad } from "@/componentes/ui";
 import { CABECERA_ZONA } from "@/lib/datos/sesion";
 import { VigiladorSesion } from "./_acceso/VigiladorSesion";
 import { CuidaMemoria } from "./_piso/AlInstante";
+import { AlVolver } from "./_piso/AlVolver";
 import { BarraSigue } from "./_piso/BarraSigue";
 import { SubidasEnCurso } from "./_piso/SubidasEnCurso";
 import { PastillaPase } from "./hoy/pase/PastillaPase";
@@ -36,6 +37,10 @@ export default function LayoutPersonal({ children }: { children: ReactNode }) {
       </Suspense>
       <Suspense fallback={null}>
         <CuidaMemoria />
+      </Suspense>
+      {/* «Atrás» a una pantalla sin en vivo: se relee en su lugar. */}
+      <Suspense fallback={null}>
+        <AlVolver />
       </Suspense>
       {/* Fotos y documentos que siguen subiendo con su hoja ya cerrada. */}
       <Suspense fallback={null}>
