@@ -37,6 +37,13 @@ async function entrarPaciente(page: Page, ruta: string, nombre: string) {
   await page.getByLabel("Nombre completo").fill(nombre);
   await page.getByLabel("Número de afiliación").fill("0000 00 0014");
   await page.getByLabel("CURP").fill(CURP);
+  // Se abre ahí mismo y se cierra, sin perder lo escrito ni estorbar para entrar.
+  const aviso = page.getByText("Dar sus datos es voluntario.");
+  await expect(aviso).toBeHidden();
+  await page.getByText("Aviso de privacidad", { exact: true }).click();
+  await expect(aviso).toBeVisible();
+  await page.getByText("Aviso de privacidad", { exact: true }).click();
+  await expect(aviso).toBeHidden();
   await page.getByRole("button", { name: "Entrar" }).click();
   await expect(page.getByRole("heading", { name: "¿Qué necesita?" })).toBeVisible();
 }

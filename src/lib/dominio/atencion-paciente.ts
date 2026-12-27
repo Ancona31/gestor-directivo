@@ -29,10 +29,12 @@ import { normalizarAgregado, validarAgregado } from "./agregado";
 import { normalizarCurp, validarCurp } from "./curp";
 import { validarNssCaptura } from "./nss";
 
-/**
- * El renglón de privacidad de la entrada, antes de pedir los datos. Null: todavía no hay texto y no sale nada; lo decide Ángel.
- */
-export const AVISO_DE_PRIVACIDAD: string | null = null;
+/** Lo que abre «Aviso de privacidad», debajo de los datos. Es el texto que aprobó Ángel (27-dic): no se cambia ni se le agrega. */
+export const AVISO_DE_PRIVACIDAD = [
+  "Esta es una herramienta de la jefatura de servicio para brindarle una mejor atención, con más calidad y rapidez.",
+  "Los datos que usted escribe aquí se usan para hacer las consultas correspondientes en los servicios del hospital, como laboratorio y rayos X, acceder a los resultados y darle mejor información sobre usted o su paciente. También ayudan a mejorar la calidad de la atención.",
+  "Dar sus datos es voluntario. Si prefiere no darlos, no podrá usar esta herramienta: puede esperar a ser atendido o acudir a las áreas de atención al paciente, como el TAOD, para resolver directamente su problema.",
+];
 
 export const RUTA_PACIENTE = "/atencion";
 export const RUTA_DOCUMENTO = `${RUTA_PACIENTE}/documento`;

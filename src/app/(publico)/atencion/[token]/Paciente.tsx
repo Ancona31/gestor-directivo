@@ -282,7 +282,6 @@ function Datos({ pedir, alEntrar }: { pedir: Pedir; alEntrar: () => void }) {
       <div>
         <Titulo>Datos del paciente</Titulo>
         <Ayuda>Si usted es un familiar, ponga los datos del paciente.</Ayuda>
-        {AVISO_DE_PRIVACIDAD ? <Ayuda>{AVISO_DE_PRIVACIDAD}</Ayuda> : null}
       </div>
       <Campo
         etiqueta="Nombre completo"
@@ -297,6 +296,22 @@ function Datos({ pedir, alEntrar }: { pedir: Pedir; alEntrar: () => void }) {
         maxLength={30}
       />
       <Campo etiqueta="CURP" {...campo("curp")} autoCapitalize="characters" maxLength={24} />
+      <details className="group text-subencabezado text-texto-secundario">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1 [&::-webkit-details-marker]:hidden">
+          Aviso de privacidad
+          <Icono
+            nombre="chevron-derecha"
+            tamano={14}
+            grosor={2.6}
+            className="text-texto-terciario transition-transform group-open:rotate-90 motion-reduce:transition-none"
+          />
+        </summary>
+        <div className="flex flex-col gap-3 pb-2">
+          {AVISO_DE_PRIVACIDAD.map((parrafo) => (
+            <p key={parrafo}>{parrafo}</p>
+          ))}
+        </div>
+      </details>
       {aviso}
       <Final>
         <Boton type="submit" tamano="grande" ancho="completo" cargando={enviando}>
