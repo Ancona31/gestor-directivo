@@ -3,16 +3,35 @@ import { alergiasDe, etiquetaAlergias, textosDeAlergias, type AlergiasQx } from 
 
 const paciente = (alergias: string[], sin = false) => ({ alergias, sin_alergias_conocidas: sin });
 
+const contestada = { internado: true, preguntaAbierta: false };
+
 describe("las alergias de una cirugía", () => {
+  it("con la pregunta abierta otra vez, lo de antes sale por confirmar, como en Piso", () => {
+    const abierta = { internado: true, preguntaAbierta: true };
+    const ninguna = alergiasDe({ ...abierta, paciente: paciente([], true) });
+    expect(ninguna).toEqual({ porConfirmar: [] });
+    expect(textosDeAlergias(ninguna)).toMatchObject({
+      estado: "por-confirmar",
+      titulo: "Por confirmar: Sin alergias conocidas",
+    });
+    expect(textosDeAlergias(ninguna).texto).not.toContain("Ya se preguntó");
+    const una = alergiasDe({ ...abierta, paciente: paciente(["Penicilina"]) });
+    expect(textosDeAlergias(una).estado).toBe("tiene");
+    expect(etiquetaAlergias(una)).toBe("Alergia por confirmar: Penicilina");
+    expect(alergiasDe({ ...abierta, paciente: paciente([]) })).toBeNull();
+    // Internado y sin poder leer su pregunta: no se da por contestada.
+    expect(alergiasDe({ internado: true, paciente: paciente([], true) })).toBe("no_leido");
+  });
+
   it("dice cada estado con lo que hay en la base", () => {
-    expect(alergiasDe({ internado: true, paciente: paciente(["Penicilina", "Látex"]) })).toEqual([
+    expect(alergiasDe({ ...contestada, paciente: paciente(["Penicilina", "Látex"]) })).toEqual([
       "Penicilina",
       "Látex",
     ]);
-    expect(alergiasDe({ internado: true, paciente: paciente([], true) })).toEqual([]);
-    expect(alergiasDe({ internado: true, paciente: paciente([]) })).toBeNull();
+    expect(alergiasDe({ ...contestada, paciente: paciente([], true) })).toEqual([]);
+    expect(alergiasDe({ ...contestada, paciente: paciente([]) })).toBeNull();
     expect(alergiasDe({ internado: false, paciente: paciente([]) })).toBe("sin_dato");
-    expect(alergiasDe({ internado: true, paciente: null })).toBe("no_leido");
+    expect(alergiasDe({ ...contestada, paciente: null })).toBe("no_leido");
   });
 
   it("sin internamiento, lo que ya se sabía de antes sí se dice", () => {

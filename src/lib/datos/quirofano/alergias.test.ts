@@ -4,16 +4,27 @@ import { leerAlergias } from "./alergias";
 
 function cliente(respuesta: () => Promise<unknown>) {
   const pedir = vi.fn(respuesta);
+  const consulta = { eq: () => consulta, in: pedir };
   return {
     pedir,
     c: {
-      from: () => ({ select: () => ({ in: pedir }) }),
+      from: () => ({ select: () => consulta }),
     } as unknown as ClienteSupabase,
   };
 }
-const fila = (id: string, estancia: string | null, alergias: string[], sin = false) => ({
+const fila = (
+  id: string,
+  estancia: string | null,
+  alergias: string[],
+  sin = false,
+  abiertas: { id: string }[] = [],
+) => ({
   id,
-  cirugias: { estancia_id: estancia, pacientes: { alergias, sin_alergias_conocidas: sin } },
+  cirugias: {
+    estancia_id: estancia,
+    estancias: estancia ? { pendientes: abiertas } : null,
+    pacientes: { alergias, sin_alergias_conocidas: sin },
+  },
 });
 
 describe("leer las alergias de las programaciones", () => {
@@ -25,18 +36,27 @@ describe("leer las alergias de las programaciones", () => {
         fila("c", null, []),
         fila("d", "e4", [], true),
         { id: "e", cirugias: null },
+        fila("g", "e7", [], true, [{ id: "p" }]),
       ],
       error: null,
     }));
-    const de = await leerAlergias(c, ["a", "b", "c", "d", "e", "f"]);
+    const de = await leerAlergias(c, ["a", "b", "c", "d", "e", "f", "g"]);
     expect(pedir).toHaveBeenCalledTimes(1);
     expect(de("a")).toEqual(["Penicilina", "Látex"]);
     expect(de("b")).toBeNull();
     expect(de("c")).toBe("sin_dato");
     expect(de("d")).toEqual([]);
-    // A medias, no se da por que no tiene; la que la sesión no puede ver no se enseña.
+    expect(de("g")).toEqual({ porConfirmar: [] });
+    // A medias, no se da por que no tiene.
     expect(de("e")).toBe("no_leido");
-    expect(de("f")).toBeUndefined();
+    expect(de("f")).toBe("no_leido");
+  });
+
+  it("en una lista con las de otros servicios, la que no vuelve no se enseña", async () => {
+    const { c } = cliente(async () => ({ data: [fila("a", "e1", [])], error: null }));
+    const de = await leerAlergias(c, ["a", "x"], { conAjenas: true });
+    expect(de("a")).toBeNull();
+    expect(de("x")).toBeUndefined();
   });
 
   it("si falla, ninguna queda como que no tiene; sin nada que leer, no pregunta", async () => {

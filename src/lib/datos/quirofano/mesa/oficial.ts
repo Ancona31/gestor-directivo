@@ -166,6 +166,7 @@ async function conAlergias(cliente: ClienteSupabase, l: LecturaOficial): Promise
   const alergias = await leerAlergias(
     cliente,
     l.dias.flatMap((d) => (d.filas ?? []).map((f) => f.programacionId)),
+    { conAjenas: true },
   );
   return {
     ...l,

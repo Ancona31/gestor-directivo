@@ -36,7 +36,9 @@ function dibujo(estado: EstadoAlergias, etiqueta: string): ReactNode {
         forma="icono"
         tamano="chico"
         tipo="alergia"
-        detalle={etiqueta.replace(/^Alergia: /, "")}
+        detalle={etiqueta
+          .replace(/^Alergia: /, "")
+          .replace(/^Alergia por confirmar: (.*)$/, "$1, por confirmar")}
         sinTitulo
       />
     );
@@ -47,7 +49,7 @@ function dibujo(estado: EstadoAlergias, etiqueta: string): ReactNode {
           <path d="M12 3.2 19 6v5.6c0 4.4-3 7.7-7 9.2-4-1.5-7-4.8-7-9.2V6Z" />
           <path d="m9 11.8 2.2 2.2 4-4.4" />
         </svg>
-      ) : estado === "sin-preguntar" ? (
+      ) : estado === "sin-preguntar" || estado === "por-confirmar" ? (
         "?"
       ) : (
         "s/d"

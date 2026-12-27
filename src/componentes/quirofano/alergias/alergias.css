@@ -38,7 +38,7 @@
   color: var(--color-naranja-texto);
   font: 700 12px/1 var(--font-sans, system-ui);
 }
-.aqx-d[data-estado="sin-preguntar"] {
+.aqx-d:is([data-estado="sin-preguntar"], [data-estado="por-confirmar"]) {
   border: 1.5px solid;
   border-radius: 50%;
   background: var(--color-naranja-suave);

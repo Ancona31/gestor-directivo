@@ -380,6 +380,47 @@ test("si Piso cambia la alergia, la burbuja cambia sola", async ({ browser }) =>
   }
 });
 
+test("con la pregunta abierta otra vez en Piso, sale por confirmar; al confirmarla cambia sola", async ({
+  browser,
+}) => {
+  const abrirPregunta = (estancia: string) =>
+    psql(`insert into public.pendientes (unidad_id, servicio_id, estancia_id, tipo, origen, creado_por)
+          select x.unidad_id, x.servicio_id, x.id, 'preguntar_alergias', 'manual', q.id
+            from public.estancias x join public.personal q on q.servicio_id = x.servicio_id
+             and q.nombre_completo = '${e.j.residente}' where x.id = '${estancia}'
+             and not exists (select from public.pendientes y where y.estancia_id = x.id
+                              and y.tipo = 'preguntar_alergias' and y.estado = 'abierto')`);
+  abrirPregunta(e.piso);
+  abrirPregunta(sinPreguntar);
+  const { ctx, page } = await abrir(browser, PC);
+  await abrirDia(page);
+  await expect(marca(chip(page, p.ninguna))).toHaveAttribute("data-alergias", "por-confirmar");
+  await expect(chip(page, p.ninguna)).toHaveAccessibleName(/Por confirmar: Sin alergias conocidas/);
+  await tocar(page, icono(chip(page, p.ninguna)));
+  await expect(abierta(page)).toContainText("Falta confirmarlo en Piso");
+  await expect(abierta(page)).not.toContainText("Ya se preguntó");
+  await capturar(page, "por-confirmar");
+  await page.keyboard.press("Escape");
+  await expect(chip(page, p.sinPreguntar)).toHaveAccessibleName(/Alergia por confirmar: Látex/);
+  await page.waitForTimeout(2_000);
+  const { error } = await (
+    await dispositivoDe(e.servicioId, e.j.residente)
+  )
+    .schema("app")
+    .rpc("fn_contestar_antecedente", {
+      p_estancia: e.piso,
+      p_pregunta: "alergias",
+      p_respuesta: [],
+      p_visto: { alergias: [] },
+      p_clave: randomUUID(),
+    } as never);
+  expect(error).toBeNull();
+  await expect(marca(chip(page, p.ninguna))).toHaveAttribute("data-alergias", "ninguna", {
+    timeout: 20_000,
+  });
+  await ctx.close();
+});
+
 test("otro servicio y las tarjetas de quien modera: sin burbuja, y el dato ajeno no viaja", async ({
   browser,
 }) => {

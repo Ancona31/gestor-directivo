@@ -44,7 +44,7 @@
 - **Alergias** (maqueta aprobada por Ángel, dic-2026): la burbuja del Censo de Piso (18 px) en Día, Semana,
   Mes de teléfono y la franja «En la colegiada», junto a la hora; en el detalle, al final del nombre; en
   «Cirugías» de un servicio, junto a la hora (tabla) o al final del nombre (teléfono). El Mes de computadora
-  solo cuenta: no lleva. Rojo «!»: tiene, y al tocarla salen todas; naranja «?»: sin preguntar; «s/d»: sin
+  solo cuenta: no lleva. Rojo «!»: tiene, y al tocarla salen todas; naranja «?»: sin preguntar, o «sin alergias» dicho antes que Piso aún no confirma («Por confirmar»); «s/d»: sin
   internamiento, o no se pudo leer (lo dice); escudo gris: sin alergias conocidas. Un hueco solo quiere decir
   «aquí no se muestra» (las suspendidas y canceladas en renglón chico de computadora las dicen en su aviso).
   - No mueve ni tapa nada: si no cabe junto a la hora, va tras las etiquetas; si no, al hueco más cercano.
