@@ -320,3 +320,15 @@ Palabras de Ángel, en `docs/especificacion/origen/material-de-osteosintesis.md`
 - **El 113 lleva también** (PM, 00:16): con pocas claves válidas avisa y deja seguir (`b1dc47dd`); decir cuántos renglones se saltó; claves con terminación (060.725.5338.00.01): se toma la parte del catálogo, se conserva la completa y se ve en los ejemplos.
 - **PR 320, cierre de fase 1** (`3a521cda`, 1396 provisional): abierto; revisa Quirófano. Al quedar en verde y revisado, pedir número al PM. Además de lo anterior, agregar una clave quitada con fecha la regresa.
 - **Orden del PM:** 315 (revisado, espera arreglo), 320, 302 de Piso (`a75365e2`, comprobar las 6 fallas y su 1398), 74 y 113. Quirófano pidió además revisar el 318 (`619add1a`, su 1487 provisional).
+
+## RELEVO 27-dic-2026 (00:41 UTC): vale este resumen sobre lo de arriba
+**Orden del PM (00:16, no contestar):** 315 de Quirófano, PR chico (320), 302 de Piso, 74 y 113. Ángel está cerca de su límite semanal: cerrar primero lo que tiene PR, gastar poco, sin ayudantes de más. Teléfono en web: solo que funcione.
+- **PR 320** (`material-fase1-cierre`, `3a521cda`, `/home/user/wt/m2`): cierre de fase 1, 1396 provisional. Revisa Quirófano. En verde y revisado: pedir número al PM con un REPORTE. Encender Material lo hace Ángel cuando el PM lo diga.
+- **302 de Piso** (`a75365e2`): en comprobación. Solo las seis fallas: «Deshacer» cortado, clave por pendiente en el historial, qué fotos entraron con cada cierre (su 1398, con dos hospitales), «Ya tiene 1 foto guardada» y TAC. El resultado va a Piso, `session_01SFKuRTpUWrqjzvWLP2onoG`.
+- **318 de Quirófano** (`619add1a`, pedido 96, su 1487 provisional): falta. Mirar: nunca detiene ni cambia lo editado a mano (`BuscadorCie.tsx`, `complemento-escrito.ts`); `fn_solicitar_externa` lee el lado escrito y acepta el de una página vieja; `app.exigir_complemento` la comparte Piso; el lado se ve en Mi servicio, mesa, oficial, hojas y enlace fijo.
+- **315 de Quirófano** (`fcc80094`): no pasó por una media (la fecha solo propuesta sale firme). Al llegar su sha, comprobar solo eso.
+- **247 de Quirófano:** comprobar cuando mande sha.
+- **74** (`material-egreso-programado`, `c8be2d7a`, `/home/user/wt/m3`, 1455 provisional): traer `develop`, correr 1486 y 1487, probar egresar y deshacer en pantalla, y abrir PR.
+- **113** (`material-cotejo-descripciones`, `734879ad`, `/home/user/wt/v273b`, 1398 provisional, choca con la de Piso): sale de c2b83337; traer `develop` con el 311 aplastado y `b1dc47dd`. Sumar: cuántos renglones se saltó; claves con terminación (se toma la del catálogo, se conserva la completa, se ve en los ejemplos); título de la caja «La descripción es de otra pieza». Nada del contrato real en GitHub.
+- **105 (vale)** después. De Base: para cambiar la dirección sin navegar se usa `useDireccionPropia` (PR 314).
+- **Trampas:** tras un reinicio del contenedor hay que encender Postgres. El montaje deja `.next` a medias mientras compila y `tsc` da errores falsos. En la búsqueda de «Agregar clave», una ya quitada ofrece «Volver a ponerla», no «Agregar».
