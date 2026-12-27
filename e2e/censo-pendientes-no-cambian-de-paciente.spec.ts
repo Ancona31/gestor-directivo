@@ -113,8 +113,10 @@ async function mesaConTanda(browser: Browser, e: Escenario) {
   await page.goto("/pendientes?vista=modo");
   const mesa = page.locator("[data-modo-escritorio]");
   await expect(mesa.locator("[data-propuesta]")).toContainText("Solicitar ambulancias (3)");
-  await mesa.locator("[data-caja=mio] [data-empezar]").click();
-  await expect(mesa.locator("[data-caja=mio]")).toContainText("Lo mío, en curso", EN_VIVO);
+  const empezar = mesa.locator("[data-caja=mio] [data-empezar]");
+  await esperarHidratacion(empezar);
+  await empezar.click();
+  await expect(mesa.locator("[data-caja=mio]")).toContainText("Lo mío, en curso · ", EN_VIVO);
   await expect(mesa.locator("[data-hacer]")).toBeEnabled();
   await page.waitForTimeout(1_000);
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
