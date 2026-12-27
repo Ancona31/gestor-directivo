@@ -27,6 +27,7 @@ insert into valores values
   ('fn_anotar_pendiente', '{"p_datos": {"paciente": "Paciente Nuevo", "nss": "9900000003", "agregado": "1M1980OR", "edad": 40, "diagnostico_cie10": "S72.0", "procedimiento_cie9": "79.35", "cirujano": "Alguien", "diagnostico": "Fractura de cadera derecha", "procedimiento": "Osteosíntesis", "duracion_min": 60, "material": false}}'),
   ('fn_anular_pendiente', '{"p_motivo": "repetido"}'),
   ('fn_asignar_guardia', '{"p_residente": "$5"}'),
+  ('fn_cambiar_guardia', '{"p_residente": "$5"}'),
   ('fn_autorizar_solicitudes_colegiada', '{"p_ids": "{$2}"}'),
   ('fn_baja_colegiada', '{"p_persona": "$6"}'),
   ('fn_baja_proveedor', '{"p_persona": "$7"}'),
