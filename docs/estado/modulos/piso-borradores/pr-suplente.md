@@ -18,9 +18,10 @@ Migración provisional: 1563. Va después de la 1562 y antes que la app.
 ## Cómo se probó
 
 - **Base, en una propia:** la 1563 nueva, con dos hospitales a 25 horas de diferencia y los días de antes, primero, en medio, último y después; también el mismo trato con una baja. Además 999, 1486, 1487 (sin cambio en sus cuentas), 1562, 016, 071, 076, 180, 593, 630, 1005, 1133, 1134, 1140, 1240, 1242, 1243, 1260, 1324, 1331, 1345, 1409 y 1417.
-- **App:** tipos, lint de lo tocado y 4691 pruebas unitarias, bien.
-- **`verificar`:** queda un aviso de `guardados-permitidos.json` que viene de la rama del #343, no de este cambio; se quita al unir `develop`.
-- **Falta:** `build`, navegador y la batería completa de la base.
+- **Con `develop` unido (por la rama del #343):** 1563, 1562, 999, 1486, 1487 (ningún grupo cambia), 1488 y 076.
+- **App:** `verificar`, tipos, lint de lo tocado y `build`, bien. Unitarias: 4691 antes de unir; después, las del censo y las de `scripts`.
+- **Navegador, sobre el commit final:** 65 de 66 de ingreso, reasignar, carga por médico, ingreso tras cirugía, mis pacientes, acceso y jefatura. La que falla pide WebKit, que no está instalado aquí. La nueva `e2e/piso-suplente-de-fuera.spec.ts` pasa a 390 y a 1280.
+- **Falta:** la batería completa de la base (la corre GitHub en este PR).
 
 ## Conteo de toques (si es flujo de médico o residente)
 
