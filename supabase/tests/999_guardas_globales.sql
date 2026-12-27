@@ -1405,7 +1405,7 @@ begin
     ('app.material_revisar(jsonb, jsonb, jsonb, jsonb, boolean)', '{}'),
     ('app.material_pedido_protegido(uuid, public.solicitudes_material, public.solicitud_material_pedidos, jsonb, text, jsonb, boolean)', '{}'),
     ('app.material_usado_valores(jsonb)', '{}'),
-    -- 1455: el pedido de un paciente programado que egresa (internas: las llama Quirófano).
+    -- 1413: el pedido de un paciente programado que egresa (internas: las llama Quirófano).
     ('app.material_tomar_cirugia(uuid, uuid, uuid)', '{}'),
     ('app.material_al_quitar_cirugia(uuid)', '{}'),
     ('app.material_al_regresar_cirugia(uuid)', '{}'),
@@ -1460,7 +1460,7 @@ begin
     ('app.proximos_por_programar()', '{authenticated}'),
     ('app.fn_responder_material(uuid, date, uuid[], uuid[], text, jsonb, uuid)', '{authenticated}'),
     ('app.concentrado_material_proveedor(date)', '{authenticated}'),
-    ('app.cirugias_canceladas_del_proveedor()', '{authenticated}'),  -- 1455
+    ('app.cirugias_canceladas_del_proveedor()', '{authenticated}'),  -- 1413
     -- 1289 · Material, etapa D: el día y la zona de su hospital, para su página.
     ('app.dia_del_proveedor()', '{authenticated}'),
     ('app.pedidos_que_cambian(text, jsonb)', '{authenticated}'),
