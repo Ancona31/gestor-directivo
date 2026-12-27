@@ -170,9 +170,11 @@ La última en `develop` es la 1419; la 1417 no se usa. El número se da al abrir
 | 1421 | 1421 | Piso | Orden del historial de laboratorios, para que la 1486 no falle a ratos; revisa Quirófano |
 | 1422 | 1422 | Material | PR 344, terminaciones de clave; lo pasa Quirófano |
 | 1423 | 1423 | Acceso | PR 353, registro y autorizar con grado, guardia y periodo (120, 1 de 4) |
-| 1424 | 1424 | Piso | PR chico: «Corregir» un laboratorio con la misma regla de la captura |
+| 1424 | 1424 | Quirófano | PR 345, egreso de un programado (73) |
+| 1425 | 1429 | Quirófano | PR 342, Ajustes (22), cinco migraciones |
+| Por dar | Por dar | Piso | PR chico: «Corregir» un laboratorio con la misma regla de la captura |
 | Por dar | Por dar | Acceso | Quitar la escritura directa, días después de encender |
 | 1600 | 1619 | Acceso | Provisionales del 120 |
 | 1620 | 1659 | Administrativo | Provisionales del 118 |
 
-El 1316, el 1319, el 1335, el 1359, el 1360, del 1346 al 1350, el 1364, el 1365 del 1368 al 1371, del 1377 al 1380, el 1383, el 1384, el 1389 y el 1390 no se usan. Sin número todavía: Ajustes de Quirófano (22), el egreso de un programado en Quirófano y Piso (73 y 72) y la lista del pedido 60 de Acceso y Piso. Con provisional, y el final lo da el PM con el PR revisado y en verde: 98, 302 y 305 de Piso; 21 y 74 de Material; 113. El ambiente de pruebas rechaza una migración con número menor a la última publicada. Libres: del 1425 en adelante: el número se da al ir a unir, en el orden en que cada PR quede listo.
+El 1316, el 1319, el 1335, el 1359, el 1360, del 1346 al 1350, el 1364, el 1365 del 1368 al 1371, del 1377 al 1380, el 1383, el 1384, el 1389 y el 1390 no se usan. Sin número todavía: Ajustes de Quirófano (22), el egreso de un programado en Quirófano y Piso (73 y 72) y la lista del pedido 60 de Acceso y Piso. Con provisional, y el final lo da el PM con el PR revisado y en verde: 98, 302 y 305 de Piso; 21 y 74 de Material; 113. El ambiente de pruebas rechaza una migración con número menor a la última publicada. Libres: del 1430 en adelante: el número se da al ir a unir, en el orden en que cada PR quede listo.
