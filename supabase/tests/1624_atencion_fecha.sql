@@ -177,6 +177,13 @@ begin
   update public.pacientes set nombre_completo = 'GAVIOTA LUNA MARÍA' where id = pg_temp.id_de('a');
   update public.cirugias set estado = 'programada' where id = pg_temp.id_de('a');
   update public.programaciones_quirofano set inicio = now() + interval '3 days', fin = now() + interval '73 hours' where id = pg_temp.id_de('a');
+  -- Tras una defunción, aquí o en otro servicio del hospital, no se le anuncia la cirugía, y al jefe no le sale que la busca.
+  assert pg_temp.va('a') ->> 'estado' = 'con_fecha' and jsonb_array_length(app.atencion_del_dia() -> 'casa') = 0;
+  update public.estancias set egreso_tipo = 'defuncion', paciente_id = pg_temp.id_de('a') where id = pg_temp.id_de('e');
+  assert pg_temp.va('a') = 'null' and pg_temp.va('b') <> 'null' and app.atencion_del_dia() -> 'casa' = '[]', pg_temp.va('a')::text;
+  assert pg_temp.error_de('select pg_temp.quiere(''a'')') = '22023';
+  update public.estancias set egreso_tipo = 'traslado' where id = pg_temp.id_de('e');
+  assert pg_temp.va('a') ->> 'estado' = 'con_fecha', 'el traslado de otra estancia no cuenta';
   set local session_replication_role = origin;
   update public.programaciones_quirofano set autorizacion = 'por_autorizar' where id = pg_temp.id_de('a');
   assert pg_temp.va('a') ->> 'estado' = 'espera', 'sin autorizar todavía no es su fecha';
