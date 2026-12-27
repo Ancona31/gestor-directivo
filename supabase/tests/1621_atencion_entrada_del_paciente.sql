@@ -212,6 +212,8 @@ begin
     exit when r ? 'estado';
   end loop;
   assert r = '{"estado": "espera"}', 'el freno: ' || r;
+  assert not exists (select from privado.limites_intentos where clave like '%1234567890%')
+     and exists (select from privado.limites_intentos where clave ~ '^atencion:[0-9a-f]{64}$'), 'la cuenta no guarda de quién es';
   assert pg_temp.entra('a', 'María Gaviota Luna', '1234567890', pg_temp.curp('A'), '10.7.7.7') = (select id from visto where que = 'maria');
 end $$;
 
