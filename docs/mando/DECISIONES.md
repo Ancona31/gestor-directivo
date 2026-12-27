@@ -4,6 +4,7 @@ La más nueva arriba. Solo escribe el PM. Si una cambia, no se borra: se marca �
 
 | Fecha | Decisión | A qué afecta |
 |---|---|---|
+| 27-dic-2026 | «Sí, mandar los dos»: 1) la maqueta de la lista de turnos «está bien», y el turno pasa por «Pase», «En atención» y «Terminado», para «saber que el paciente ya está adentro, que está siendo atendido, y cuándo es que ya terminó»; el jefe marca cada paso con un toque. Ve la maqueta con ese cambio antes de construir. 2) Contestó la pregunta pendiente del 118; el detalle lo tienen Administrativo y Acceso, solo por mensaje. No se agrega ningún campo de captura | Administrativo y Acceso |
 | 27-dic-2026 | La lista de turnos de la tele «sí se puede apagar, pero ese debe salir por default»: viene encendida, no se borra, y el jefe la prende o la apaga. Precisa el renglón de abajo | Administrativo |
 | 27-dic-2026 | Tele: «un anuncio que no se puede quitar, donde se ve la lista como tal de los espacios vacíos y cómo se van llenando con la gente», para ver cuántos turnos quedan y quiénes se anotaron. Solo cuando se llena sale solo «por el momento ya no tenemos citas con el jefe», con el QR para resolver su duda por el sistema. Primero maqueta. Cambia el anuncio del sistema que se podía apagar | Administrativo |
 | 27-dic-2026 | «Aprobar quejas»: las pantallas con el cambio de abajo (https://claude.ai/artifact/5U4iWYDAWohTAKpMc3D3Y5) | Administrativo y Acceso |
