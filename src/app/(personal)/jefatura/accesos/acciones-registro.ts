@@ -1,10 +1,15 @@
 "use server";
 
 import { refresh } from "next/cache";
-import { TOPE_PENDIENTES, type SolicitudesVistas } from "@/lib/acceso/registro";
+import {
+  esGrado,
+  TOPE_PENDIENTES,
+  type AltaDeResidente,
+  type SolicitudesVistas,
+} from "@/lib/acceso/registro";
 import { comprobar, NO_SE_PUDO_COMPROBAR, SIN_COMPROBAR } from "@/lib/acceso/sin-comprobar";
 import type { Resultado as ResultadoJefatura } from "@/lib/datos/jefatura/comun";
-import { resolverSolicitudes } from "@/lib/datos/jefatura/solicitudes";
+import { autorizarResidente, resolverSolicitudes } from "@/lib/datos/jefatura/solicitudes";
 import { clienteServidor } from "@/lib/datos/servidor";
 import { jefeVigente } from "@/lib/datos/sesion";
 import { congelar, type Visto } from "@/lib/dominio/guardado";
@@ -96,6 +101,31 @@ export async function rechazarSolicitudesColegiada(
 /** «Autorizar» (uno o varios): entran a Personal con su PIN ya creado. Devuelve cuántas. */
 export async function autorizarSolicitudes(ids: string[], visto?: Visto<SolicitudesVistas>) {
   return resolver("jefatura", "autorizar", ids, visto);
+}
+
+const FECHA = /^\d{4}-\d{2}-\d{2}$/;
+const fecha = (x: unknown): string | null => (typeof x === "string" && FECHA.test(x) ? x : null);
+
+/** Tocar una guardia (o «Asignar después»): autoriza a un residente con su grado y su periodo (1600). */
+export async function autorizarAlResidente(
+  id: string,
+  alta: AltaDeResidente,
+  visto?: Visto<SolicitudesVistas>,
+): Promise<ResultadoJefatura<number>> {
+  const guardia = alta?.guardia ?? null;
+  if (!idsLimpios([id]) || !esGrado(alta?.grado) || (guardia !== null && !UUID.test(guardia)))
+    return { ok: false, error: "Solicitud no válida." };
+  const s = await conJefatura();
+  if (s === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
+  if (!s) return { ok: false, error: SIN_SESION };
+  const r = await autorizarResidente(s.cliente, {
+    id,
+    alta: { grado: alta.grado, guardia, inicio: fecha(alta.inicio), fin: fecha(alta.fin) },
+    visto: vistoLimpio(visto),
+    sinSesion: SIN_SESION,
+  });
+  if (r.refrescar) refresh();
+  return r.resultado;
 }
 
 /** «No autorizar»: su PIN se borra en ese momento. */

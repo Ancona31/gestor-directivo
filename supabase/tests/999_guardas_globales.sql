@@ -1507,6 +1507,8 @@ begin
     ('app.fn_cambiar_invitacion()', '{authenticated}'),
     ('app.solicitudes_de_mi_servicio()', '{authenticated}'),
     ('app.fn_autorizar_solicitudes(uuid[], jsonb)', '{authenticated}'),
+    -- 1600 · Acceso: autorizar a un residente con su grado, su guardia y su periodo.
+    ('app.fn_autorizar_residente(uuid, text, uuid, date, date, jsonb)', '{authenticated}'),
     ('app.fn_rechazar_solicitudes(uuid[], jsonb)', '{authenticated}'),
     ('app.mantener_registro_servicio(uuid)', '{}'),
     -- 1101 · Acceso: registro con enlace, la colegiada.

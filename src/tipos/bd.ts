@@ -1764,6 +1764,9 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
+"fn_autorizar_residente":
+{ Args: { "p_fin"?: string,"p_grado": string,"p_guardia"?: string,"p_id": string,"p_inicio"?: string,"p_visto"?: Json }; Returns: number
+                             },
 "fn_autorizar_solicitudes":
 { Args: { "p_ids": (string)[],"p_visto"?: Json }; Returns: number
                            },
@@ -12504,14 +12507,14 @@ isOneToOne: false
                   ]
                 },"residentes": {
                   Row: {
-                    "actualizado_en": string,"creado_en": string,"fin_rotacion": string | null,"grado": string | null,"matricula": string | null,"personal_id": string,"rotante": boolean,"servicio_id": string,"tipo": Database["public"]['Enums']["tipo_personal"],"unidad_id": string,"version": number
+                    "actualizado_en": string,"creado_en": string,"fin_rotacion": string | null,"grado": string | null,"inicio_rotacion": string | null,"matricula": string | null,"personal_id": string,"rotante": boolean,"servicio_id": string,"tipo": Database["public"]['Enums']["tipo_personal"],"unidad_id": string,"version": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "actualizado_en"?: string,"creado_en"?: string,"fin_rotacion"?: string | null,"grado"?: string | null,"matricula"?: string | null,"personal_id": string,"rotante"?: boolean,"servicio_id": string,"tipo"?: Database["public"]['Enums']["tipo_personal"],"unidad_id": string,"version"?: number
+                    "actualizado_en"?: string,"creado_en"?: string,"fin_rotacion"?: string | null,"grado"?: string | null,"inicio_rotacion"?: string | null,"matricula"?: string | null,"personal_id": string,"rotante"?: boolean,"servicio_id": string,"tipo"?: Database["public"]['Enums']["tipo_personal"],"unidad_id": string,"version"?: number
                   }
                   Update: {
-                    "actualizado_en"?: string,"creado_en"?: string,"fin_rotacion"?: string | null,"grado"?: string | null,"matricula"?: string | null,"personal_id"?: string,"rotante"?: boolean,"servicio_id"?: string,"tipo"?: Database["public"]['Enums']["tipo_personal"],"unidad_id"?: string,"version"?: number
+                    "actualizado_en"?: string,"creado_en"?: string,"fin_rotacion"?: string | null,"grado"?: string | null,"inicio_rotacion"?: string | null,"matricula"?: string | null,"personal_id"?: string,"rotante"?: boolean,"servicio_id"?: string,"tipo"?: Database["public"]['Enums']["tipo_personal"],"unidad_id"?: string,"version"?: number
                   }
                   Relationships: [
                     {

@@ -160,9 +160,9 @@ begin
   -- Datos mal formados.
   assert pg_temp.error_de(format('select pg_temp.pedir(%L, %L, %L, %L, %L, %L, 9)', a, pg_temp.u('55'), 'Xy', 'residente', 'R1', false)) = '22023', 'nombre corto';
   assert pg_temp.error_de(format('select pg_temp.pedir(%L, %L, %L, %L, %L, %L, 9)', a, pg_temp.u('55'), 'Nombre Bien', 'jefe', null, false)) = '22023', 'categoría';
-  assert pg_temp.error_de(format('select pg_temp.pedir(%L, %L, %L, %L, %L, %L, 9)', a, pg_temp.u('55'), 'Nombre Bien', 'residente', null, false)) = '22023', 'residente sin año';
-  assert pg_temp.error_de(format('select pg_temp.pedir(%L, %L, %L, %L, %L, %L, 9)', a, pg_temp.u('55'), 'Nombre Bien', 'residente', 'R2', true)) = '22023', 'año y rotante';
-  assert pg_temp.error_de(format('select pg_temp.pedir(%L, %L, %L, %L, %L, %L, 9)', a, pg_temp.u('55'), 'Nombre Bien', 'medico_base', 'R2', false)) = '22023', 'base con año';
+  assert pg_temp.error_de(format('select pg_temp.pedir(%L, %L, %L, %L, %L, %L, 9)', a, pg_temp.u('55'), 'Nombre Bien', 'residente', null, false)) = '22023', 'residente sin grado';
+  assert pg_temp.error_de(format('select pg_temp.pedir(%L, %L, %L, %L, %L, %L, 9)', a, pg_temp.u('55'), 'Nombre Bien', 'residente', 'R9', true)) = '22023', 'grado que no existe';
+  assert pg_temp.error_de(format('select pg_temp.pedir(%L, %L, %L, %L, %L, %L, 9)', a, pg_temp.u('55'), 'Nombre Bien', 'medico_base', 'R2', false)) = '22023', 'base con grado';
   assert pg_temp.error_de(format('select app.fn_registrar_solicitud(%L, %L, %L, %L, %L, false, %L, %L)', a, pg_temp.u('55'), 'Nombre Bien', 'medico_base', null, 'nopin', pg_temp.equipo(9))) = '22023', 'PIN';
   -- Un id que ya es de alguien no sirve.
   assert pg_temp.error_de(format('select pg_temp.pedir(%L, %L, %L, %L, %L, %L, 9)', a, pg_temp.u('c1'), 'Nombre Bien', 'medico_base', null, false)) = '22023', 'id de alguien';
@@ -256,8 +256,9 @@ end $$;
 
 -- Autorizar (un toque): Mariana. Idempotente.
 do $$ begin
-  assert app.fn_autorizar_solicitudes(array[pg_temp.u('51')]) = 1;
-  assert app.fn_autorizar_solicitudes(array[pg_temp.u('51')]) = 0, 'lo ya resuelto se salta';
+  assert pg_temp.error_de(format('select app.fn_autorizar_solicitudes(array[%L]::uuid[])', pg_temp.u('51'))) = '22023', 'con su guardia (1600)';
+  assert app.fn_autorizar_residente(pg_temp.u('51'), 'R2') = 1;
+  assert app.fn_autorizar_residente(pg_temp.u('51'), 'R2') = 0 and app.fn_autorizar_solicitudes(array[pg_temp.u('51')]) = 0, 'lo ya resuelto se salta';
   -- No autorizar: Emilio.
   assert app.fn_rechazar_solicitudes(array[pg_temp.u('52')]) = 1;
   assert app.fn_rechazar_solicitudes(array[pg_temp.u('52')]) = 0;
@@ -304,7 +305,7 @@ reset role;
 set local role authenticated;
 select pg_temp.como(pg_temp.u('f1'));
 do $$ begin
-  assert app.fn_autorizar_solicitudes(array[pg_temp.u('52')]) = 1;
+  assert app.fn_autorizar_residente(pg_temp.u('52'), 'R3', p_inicio => current_date, p_fin => current_date + 60) = 1;
 end $$;
 reset role;
 do $$ begin

@@ -5,6 +5,7 @@ import {
   avisoDeSolicitudes,
   codigoDeInvitacion,
   esDeColegiada,
+  desdeQueVale,
   gradoYRotante,
   idsParaTodos,
   mensajeAlAutorizar,
@@ -12,6 +13,7 @@ import {
   nombreBuscable,
   ofreceAutorizar,
   primerNombre,
+  problemaPeriodo,
   problemaSolicitud,
   serviciosPara,
   solicitudDeFila,
@@ -19,6 +21,7 @@ import {
   unirNombres,
   type SolicitudBandeja,
 } from "./registro";
+import { aLasSiete } from "@/lib/dominio/plantilla";
 
 // Datos ficticios.
 const base: SolicitudBandeja = {
@@ -44,40 +47,57 @@ describe("código del enlace", () => {
 });
 
 describe("formulario", () => {
-  it("pide nombre, categoría y, si es residente, su año", () => {
-    expect(problemaSolicitud({ nombre: "  ", categoria: null, anio: null })).toMatch(/nombre/);
-    expect(problemaSolicitud({ nombre: "123", categoria: "residente", anio: "R1" })).toMatch(
+  const vacio = { nombre: "Ana Uno", categoria: null, grado: null, rotante: false };
+
+  it("pide nombre, categoría y, si es residente, su grado; al rotante también", () => {
+    expect(problemaSolicitud({ ...vacio, nombre: "  " })).toMatch(/nombre/);
+    expect(problemaSolicitud({ ...vacio, nombre: "123", categoria: "medico_base" })).toMatch(
       /nombre/,
     );
-    expect(problemaSolicitud({ nombre: "Ana Uno", categoria: null, anio: null })).toMatch(
-      /categoría/,
-    );
-    expect(problemaSolicitud({ nombre: "Ana Uno", categoria: "residente", anio: null })).toMatch(
-      /año/,
-    );
-    expect(problemaSolicitud({ nombre: "Ana Uno", categoria: "residente", anio: "R3" })).toBeNull();
-    expect(
-      problemaSolicitud({ nombre: "Luis Cámara", categoria: "medico_base", anio: null }),
-    ).toBeNull();
+    expect(problemaSolicitud(vacio)).toMatch(/categoría/);
+    expect(problemaSolicitud({ ...vacio, categoria: "residente" })).toMatch(/grado/);
+    expect(problemaSolicitud({ ...vacio, categoria: "residente", rotante: true })).toMatch(/grado/);
+    expect(problemaSolicitud({ ...vacio, categoria: "residente", grado: "R8" })).toBeNull();
+    expect(problemaSolicitud({ ...vacio, categoria: "medico_base" })).toBeNull();
   });
 
-  it("el dato extra va como grado o rotante, nunca los dos", () => {
-    expect(gradoYRotante({ categoria: "residente", anio: "R2" })).toEqual({
-      grado: "R2",
-      rotante: false,
-    });
-    expect(gradoYRotante({ categoria: "residente", anio: "Rotante" })).toEqual({
-      grado: null,
-      rotante: true,
-    });
-    expect(gradoYRotante({ categoria: "medico_base", anio: "R2" })).toEqual({
+  it("el grado y si es rotante van juntos, solo de un residente", () => {
+    const r = { grado: "R3", rotante: true } as const;
+    expect(gradoYRotante({ categoria: "residente", ...r })).toEqual(r);
+    expect(gradoYRotante({ categoria: "medico_base", ...r })).toEqual({
       grado: null,
       rotante: false,
     });
+  });
+
+  it("el periodo de la rotación", () => {
+    expect(problemaPeriodo("2026-12-27", "", "2026-12-27")).toBeNull();
+    expect(problemaPeriodo("2026-12-20", "2026-12-27", "2026-12-27")).toBeNull();
+    expect(problemaPeriodo("2026-12-30", "2026-12-28", "2026-12-27")).toMatch(/después/);
+    expect(problemaPeriodo("2026-12-01", "2026-12-26", "2026-12-27")).toMatch(/ya pasó/);
+  });
+
+  it("la guardia vale desde las 07:00 siguientes, o desde su primer día si es después", () => {
+    expect(desdeQueVale("2026-12-31", null)).toBe("2027-01-01");
+    expect(desdeQueVale("2026-12-27", "2026-12-20")).toBe("2026-12-28");
+    expect(desdeQueVale("2026-12-27", "2027-01-04")).toBe("2027-01-04");
+    // A las 03:00 del 28 la guardia sigue siendo la del 27: entra hoy mismo a las 07:00.
+    expect(aLasSiete("2026-12-28", "2026-12-28")).toBe("hoy a las 07:00");
+    expect(aLasSiete("2026-12-28", "2026-12-27")).toBe("mañana a las 07:00");
+    expect(aLasSiete("2027-01-04", "2026-12-27")).toBe("el 4 ene 2027 a las 07:00");
+  });
+
+  it("al autorizar, lo que rechaza la base de un residente se dice en claro", () => {
+    const dice = (hint: string) => mensajeAlAutorizar({ code: "22023", message: "x", hint }, "E");
+    expect(dice("periodo")).toMatch(/rotación/);
+    expect(dice("guardia")).toMatch(/ya no está activa/);
+    expect(dice("residente_con_guardia")).toMatch(/uno por uno/);
+    expect(dice("otra")).toMatch(/Vuelve a intentarlo/);
   });
 
   it("textos de la categoría y el saludo", () => {
     expect(textoCategoria(base)).toBe("Residente R2");
+    expect(textoCategoria({ ...base, rotante: true })).toBe("Residente rotante R2");
     expect(textoCategoria({ ...base, grado: null, rotante: true })).toBe("Residente rotante");
     expect(
       textoCategoria({ categoria: "medico_base", grado: null, rotante: false }, "Ortopedia"),
@@ -176,7 +196,12 @@ describe("colegiada (segunda entrega)", () => {
   });
 
   it("pide su servicio del hospital", () => {
-    const d = { nombre: "Andrea Poot", categoria: "colegiada_medico" as const, anio: null };
+    const d = {
+      nombre: "Andrea Poot",
+      categoria: "colegiada_medico" as const,
+      grado: null,
+      rotante: false,
+    };
     expect(problemaSolicitud(d)).toMatch(/servicio del hospital/);
     expect(problemaSolicitud({ ...d, servicioHospital: "a" })).toBeNull();
   });

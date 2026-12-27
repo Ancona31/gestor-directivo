@@ -14,27 +14,31 @@ import {
 } from "@/componentes/ui";
 import {
   avisoAlResolver,
+  desdeQueVale,
   idsParaTodos,
   SEGUNDOS_DESHACER,
   esDeColegiada,
   textoCategoria,
   textoEstadoSolicitud,
   unirNombres,
+  type AltaDeResidente,
   type SolicitudBandeja,
   type SolicitudesVistas,
 } from "@/lib/acceso/registro";
 import { haceCuanto } from "@/lib/dominio/censo/antiguedad";
-import { fechaCorta, iniciales, TIPOS_PERSONAL } from "@/lib/dominio/plantilla";
-import { fechaEn } from "@/lib/dominio/fechas";
+import { aLasSiete, fechaCorta, iniciales, TIPOS_PERSONAL } from "@/lib/dominio/plantilla";
+import { diaDeGuardiaEn, fechaEn } from "@/lib/dominio/fechas";
 import { congelar, vistoTrasChoque, type Visto } from "@/lib/dominio/guardado";
 import { cuandoPaso } from "@/lib/acceso/cuando";
 import type { TipoPersonal } from "@/lib/dominio/plantilla";
 import {
+  autorizarAlResidente,
   autorizarSolicitudes,
   autorizarSolicitudesColegiada,
   rechazarSolicitudes,
   rechazarSolicitudesColegiada,
 } from "./acciones-registro";
+import { AutorizarResidente } from "./AutorizarResidente";
 import { useTarjetaDeChoque } from "../_componentes/useTarjetaDeChoque";
 import { noSabemos } from "@/lib/navegacion/acciones";
 
@@ -48,6 +52,8 @@ interface Pendiente {
   nombre: string;
   /** Cómo estaba cada una al tocarla: aunque la lista se refresque, es lo que se comparará. */
   visto: Visto<SolicitudesVistas>;
+  /** Un residente se autoriza solo, con su grado, su guardia y su periodo. */
+  alta?: AltaDeResidente;
 }
 
 const vistas = (xs: readonly SolicitudBandeja[]): Visto<SolicitudesVistas> =>
@@ -55,19 +61,22 @@ const vistas = (xs: readonly SolicitudBandeja[]): Visto<SolicitudesVistas> =>
 
 /**
  * «Esperan tu autorización» (maqueta acceso-registro.html, pantalla 4), arriba de «Personal».
- * «Autorizar» y «No autorizar» de un toque; «Autorizar a todos» con confirmación (se salta los
- * posibles duplicados). Durante 5 s se puede deshacer: lo tocado se manda al terminar ese tiempo, al
+ * «Autorizar» y «No autorizar» de un toque; al residente, tocando su guardia (o «Asignar después»).
+ * «Autorizar a los de base» con confirmación (se salta los posibles duplicados). Durante 5 s se puede deshacer: lo tocado se manda al terminar ese tiempo, al
  * tocar otra cosa o al salir de la página (si se pierde, la solicitud sigue pendiente). Debajo,
  * las no autorizadas de los últimos 30 días.
  */
 export function BandejaSolicitudes({
   solicitudes,
+  guardias = [],
   servicio,
   generadoEn,
   alError,
   de = "jefatura",
 }: {
   solicitudes: SolicitudBandeja[];
+  /** Las activas del servicio, para dársela al residente. El moderador no la necesita. */
+  guardias?: readonly { id: string; nombre: string }[];
   servicio: string;
   generadoEn: string;
   alError: (texto: string) => void;
@@ -80,7 +89,8 @@ export function BandejaSolicitudes({
   const id = useId();
   const zona = useZona();
   const ahora = new Date(generadoEn);
-  const anio = Number(fechaEn(ahora, zona).slice(0, 4));
+  const hoy = fechaEn(ahora, zona);
+  const anio = Number(hoy.slice(0, 4));
   const [filtro, setFiltro] = useState<Filtro>("");
   const [todos, setTodos] = useState(false);
   const [verRechazadas, setVerRechazadas] = useState(false);
@@ -103,9 +113,11 @@ export function BandejaSolicitudes({
         filtro === "colegiada" ? esDeColegiada(s.categoria) : s.categoria === filtro,
       )
     : pendientes;
-  const paraTodos = idsParaTodos(visibles);
+  const paraTodos = idsParaTodos(visibles, de);
   const nombresTodos = visibles.filter((s) => paraTodos.includes(s.id)).map((s) => s.nombre);
-  const saltadas = visibles.filter((s) => s.parecido).map((s) => s.nombre);
+  const saltadas = visibles
+    .filter((s) => s.parecido && (de === "colegiada" || s.categoria === "medico_base"))
+    .map((s) => s.nombre);
 
   function mandar(p: Pendiente) {
     const accion =
@@ -116,7 +128,8 @@ export function BandejaSolicitudes({
         : p.accion === "autorizar"
           ? autorizarSolicitudes
           : rechazarSolicitudes;
-    void accion(p.ids, p.visto).then(
+    const alta = p.alta;
+    void (alta ? autorizarAlResidente(p.ids[0]!, alta, p.visto) : accion(p.ids, p.visto)).then(
       (r) => {
         if (r.ok && r.valor >= p.ids.length) return;
         // No todo quedó como se pidió: lo que sigue ahí se vuelve a ver, como está ahora.
@@ -173,6 +186,21 @@ export function BandejaSolicitudes({
     setEnCurso(null);
   }
 
+  function autorizar(s: SolicitudBandeja, alta: AltaDeResidente) {
+    // Con el reloj de este momento: la página pudo quedarse abierta toda la noche.
+    const ya = new Date();
+    const guardia = guardias.find((g) => g.id === alta.guardia);
+    const desde = desdeQueVale(diaDeGuardiaEn(ya, zona), alta.inicio);
+    hacer({
+      ids: [s.id],
+      accion: "autorizar",
+      texto: `${s.nombre}: acceso autorizado; ${guardia ? `entra a la ${guardia.nombre} ${aLasSiete(desde, fechaEn(ya, zona))}` : "queda sin guardia"}`,
+      nombre: s.nombre,
+      visto: vistas([s]),
+      alta,
+    });
+  }
+
   // Al salir de la página (o de la pantalla) lo tocado se manda.
   useEffect(() => {
     const salir = () => confirmar();
@@ -211,7 +239,8 @@ export function BandejaSolicitudes({
             onClick={() => setTodos(true)}
             data-autorizar-todos=""
           >
-            Autorizar a todos ({paraTodos.length})
+            {de === "colegiada" ? "Autorizar a todos" : "Autorizar a los de base"} (
+            {paraTodos.length})
           </Boton>
         ) : null}
       </div>
@@ -255,7 +284,18 @@ export function BandejaSolicitudes({
               <Renglon
                 key={s.id}
                 s={s}
-                detalle={`${textoCategoria(s, servicio)} · ${haceCuanto(s.creadaEn, ahora)}`}
+                controles={
+                  s.categoria === "residente" ? (
+                    <AutorizarResidente
+                      s={s}
+                      guardias={guardias}
+                      hoy={hoy}
+                      bloqueado={saliendo.has(s.id)}
+                      alAutorizar={(alta) => autorizar(s, alta)}
+                    />
+                  ) : null
+                }
+                detalle={`${categoriaDe(s, servicio)} · ${haceCuanto(s.creadaEn, ahora)}`}
                 saliendo={saliendo.has(s.id)}
                 anio={anio}
                 acciones={
@@ -277,23 +317,25 @@ export function BandejaSolicitudes({
                     >
                       No autorizar
                     </Boton>
-                    <button
-                      type="button"
-                      disabled={saliendo.has(s.id)}
-                      onClick={() =>
-                        hacer({
-                          ids: [s.id],
-                          accion: "autorizar",
-                          texto: `${s.nombre} autorizada`,
-                          nombre: s.nombre,
-                          visto: vistas([s]),
-                        })
-                      }
-                      aria-label={`Autorizar a ${s.nombre}`}
-                      className="relative inline-flex h-9 items-center justify-center rounded-full bg-verde px-3.5 text-subencabezado font-semibold text-sobre-verde transition-transform duration-(--duracion-corta) active:scale-[0.97] disabled:opacity-40 motion-reduce:transition-none"
-                    >
-                      Autorizar
-                    </button>
+                    {s.categoria === "residente" ? null : (
+                      <button
+                        type="button"
+                        disabled={saliendo.has(s.id)}
+                        onClick={() =>
+                          hacer({
+                            ids: [s.id],
+                            accion: "autorizar",
+                            texto: `${s.nombre} autorizada`,
+                            nombre: s.nombre,
+                            visto: vistas([s]),
+                          })
+                        }
+                        aria-label={`Autorizar a ${s.nombre}`}
+                        className="relative inline-flex h-9 items-center justify-center rounded-full bg-verde px-3.5 text-subencabezado font-semibold text-sobre-verde transition-transform duration-(--duracion-corta) active:scale-[0.97] disabled:opacity-40 motion-reduce:transition-none"
+                      >
+                        Autorizar
+                      </button>
+                    )}
                   </>
                 }
               />
@@ -303,8 +345,10 @@ export function BandejaSolicitudes({
       </div>
       {pendientes.length ? (
         <p className="px-4 text-pie text-pretty text-texto-secundario">
-          Las solicitudes sin respuesta caducan a los 14 días. Quien envía solicitudes no puede ver
-          esta lista ni la del personal.
+          {guardias.length && visibles.some((s) => s.categoria === "residente")
+            ? `Al tocar una guardia, el residente queda autorizado y entra a ella ${aLasSiete(desdeQueVale(diaDeGuardiaEn(ahora, zona), null), hoy)}. Si su rotación empieza después, entra ese día. `
+            : ""}
+          Las solicitudes sin respuesta caducan a los 14 días.
         </p>
       ) : null}
 
@@ -338,27 +382,40 @@ export function BandejaSolicitudes({
                   <Renglon
                     key={s.id}
                     s={s}
-                    detalle={`${textoCategoria(s, servicio)} · no autorizada ${s.resueltaEn ? cuandoPaso(s.resueltaEn, ahora, zona) : ""}`}
+                    controles={
+                      s.categoria === "residente" ? (
+                        <AutorizarResidente
+                          s={s}
+                          guardias={guardias}
+                          hoy={hoy}
+                          bloqueado={saliendo.has(s.id)}
+                          alAutorizar={(alta) => autorizar(s, alta)}
+                        />
+                      ) : null
+                    }
+                    detalle={`${categoriaDe(s, servicio)} · no autorizada ${s.resueltaEn ? cuandoPaso(s.resueltaEn, ahora, zona) : ""}`}
                     saliendo={saliendo.has(s.id)}
                     anio={anio}
                     acciones={
-                      <Boton
-                        variante="tintado"
-                        tamano="compacto"
-                        disabled={saliendo.has(s.id)}
-                        onClick={() =>
-                          hacer({
-                            ids: [s.id],
-                            accion: "autorizar",
-                            texto: `${s.nombre} autorizada`,
-                            nombre: s.nombre,
-                            visto: vistas([s]),
-                          })
-                        }
-                        className="col-span-2"
-                      >
-                        Autorizar de todos modos
-                      </Boton>
+                      s.categoria === "residente" ? null : (
+                        <Boton
+                          variante="tintado"
+                          tamano="compacto"
+                          disabled={saliendo.has(s.id)}
+                          onClick={() =>
+                            hacer({
+                              ids: [s.id],
+                              accion: "autorizar",
+                              texto: `${s.nombre} autorizada`,
+                              nombre: s.nombre,
+                              visto: vistas([s]),
+                            })
+                          }
+                          className="col-span-2"
+                        >
+                          Autorizar de todos modos
+                        </Boton>
+                      )
                     }
                   />
                 ))}
@@ -413,18 +470,25 @@ export function BandejaSolicitudes({
   );
 }
 
+/** Al residente se le ve el grado en su botón, no dos veces. */
+const categoriaDe = (s: SolicitudBandeja, servicio: string) =>
+  textoCategoria(s.categoria === "residente" ? { ...s, grado: null } : s, servicio);
+
 function Renglon({
   s,
   detalle,
   saliendo,
   anio,
   acciones,
+  controles = null,
 }: {
   s: SolicitudBandeja;
   detalle: string;
   saliendo: boolean;
   anio: number;
   acciones: ReactNode;
+  /** Lo del residente (grado, periodo y guardia), debajo de su nombre. */
+  controles?: ReactNode;
 }) {
   const zona = useZona();
   const p = s.parecido;
@@ -453,6 +517,16 @@ function Renglon({
       >
         {acciones}
       </span>
+      {controles ? (
+        <span
+          className={clases(
+            "col-span-2 pt-1.5 @[640px]:col-start-2 @[640px]:col-end-4",
+            saliendo && "invisible",
+          )}
+        >
+          {controles}
+        </span>
+      ) : null}
       {p ? (
         <span className="col-span-2 mt-1 @[640px]:col-start-2 @[640px]:col-end-4" data-parecido="">
           <span className="flex items-start gap-2.5 rounded-[12px] bg-naranja-suave px-3 py-2.5 text-subencabezado text-pretty text-naranja-texto">

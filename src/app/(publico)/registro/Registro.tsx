@@ -11,6 +11,7 @@ import {
   Campo,
   clases,
   clasesBoton,
+  ControlSegmentado,
   Icono,
   IconoRecuadro,
   type ColorSistema,
@@ -20,7 +21,6 @@ import { FlujoCrearPin } from "@/app/(personal)/_acceso/FlujoCrearPin";
 import { RUTA_ENTRADA } from "@/lib/acceso/rutas-acceso";
 import {
   mensajeRegistro,
-  OPCIONES_ANIO,
   primerNombre,
   problemaSolicitud,
   textoCategoria,
@@ -30,12 +30,11 @@ import {
   type CategoriaSolicitud,
   type MiSolicitud,
   type ServicioDelHospital,
-  type OpcionAnio,
 } from "@/lib/acceso/registro";
 import { cuandoPaso } from "@/lib/acceso/cuando";
 import { TEXTO_HOSPITAL_SIN_LEER, TEXTO_REGISTRO_SIN_LEER } from "@/lib/acceso/sin-comprobar";
-import { iniciales } from "@/lib/dominio/plantilla";
-import { enviarSolicitud, retirarMiSolicitud } from "@/lib/servidor/registro";
+import { GRADOS, iniciales, type Grado } from "@/lib/dominio/plantilla";
+import { pedirAcceso, retirarMiSolicitud } from "@/lib/servidor/registro";
 import { Entrada } from "../entrada/Entrada";
 import { noHuboRespuesta, guardarAccion } from "@/lib/navegacion/acciones";
 
@@ -366,21 +365,25 @@ function Formulario({
   const [paso, setPaso] = useState<"datos" | "pin">("datos");
   const [nombre, setNombre] = useState("");
   const [categoria, setCategoria] = useState<CategoriaSolicitud | null>(null);
-  const [anio, setAnio] = useState<OpcionAnio | null>(null);
+  const [grado, setGrado] = useState<Grado | null>(null);
+  const [rotante, setRotante] = useState(false);
   const [servicioHospital, setServicioHospital] = useState<string | null>(null);
-  const datos = { nombre, categoria, anio, servicioHospital };
+  const datos = { nombre, categoria, grado, rotante, servicioHospital };
   const listo = !problemaSolicitud(datos);
   const elegido = servicios.find((x) => x.id === servicioHospital) ?? null;
   const resumenCategoria = textoCategoria({
     categoria: categoria ?? "residente",
-    grado: anio && anio !== "Rotante" ? anio : null,
-    rotante: anio === "Rotante",
+    grado,
+    rotante,
     servicioHospital: elegido?.nombre ?? null,
   });
 
   function elegir(c: CategoriaSolicitud) {
     setCategoria(c);
-    if (c !== "residente") setAnio(null);
+    if (c !== "residente") {
+      setGrado(null);
+      setRotante(false);
+    }
     // Un servicio que solo asiste no vale para un médico: se vuelve a elegir.
     if (!serviciosPara(c, servicios).some((x) => x.id === servicioHospital))
       setServicioHospital(null);
@@ -415,13 +418,7 @@ function Formulario({
         />
         <FlujoCrearPin
           alGuardar={async (pin) => {
-            const r = await enviarSolicitud(
-              nombre,
-              categoria ?? "",
-              anio,
-              pin,
-              servicioHospital,
-            ).catch(noHuboRespuesta);
+            const r = await pedirAcceso(datos, pin).catch(noHuboRespuesta);
             const mensaje = typeof r === "string" ? mensajeRegistro(r) : r.mensaje;
             if (mensaje) return mensaje;
             alEnviar();
@@ -478,20 +475,34 @@ function Formulario({
             alElegir={() => elegir("residente")}
           />
           {categoria === "residente" ? (
-            <div className="flex flex-col gap-2 pr-3.5 pb-3.5 pl-12" data-dato-extra="anio">
-              <span id={`${id}-anio`} className="text-pie text-texto-secundario">
-                ¿Qué año?
+            <div className="flex flex-col gap-2 pr-3.5 pb-3.5 pl-12" data-dato-extra="grado">
+              <ControlSegmentado
+                etiqueta="¿Eres del servicio o rotante?"
+                opciones={[
+                  { valor: "", etiqueta: "Del servicio" },
+                  { valor: "rotante", etiqueta: "Rotante" },
+                ]}
+                valor={rotante ? "rotante" : ""}
+                alCambiar={(v) => setRotante(v === "rotante")}
+                anchoCompleto
+              />
+              <span id={`${id}-grado`} className="pt-1 text-pie text-texto-secundario">
+                ¿Qué grado?
               </span>
-              <div role="group" aria-labelledby={`${id}-anio`} className="flex flex-wrap gap-1.5">
-                {OPCIONES_ANIO.map((o) => (
+              <div
+                role="group"
+                aria-labelledby={`${id}-grado`}
+                className="grid grid-cols-4 gap-1.5"
+              >
+                {GRADOS.map((o) => (
                   <button
                     key={o}
                     type="button"
-                    aria-pressed={anio === o}
-                    onClick={() => setAnio(o)}
+                    aria-pressed={grado === o}
+                    onClick={() => setGrado(o)}
                     className={clases(
-                      "min-h-9 min-w-12 rounded-full px-3 text-subencabezado font-semibold transition-colors duration-(--duracion-corta) motion-reduce:transition-none",
-                      anio === o ? "bg-acento-solido text-sobre-acento" : "bg-relleno text-texto",
+                      "min-h-11 rounded-full px-3 text-subencabezado font-semibold transition-colors duration-(--duracion-corta) motion-reduce:transition-none",
+                      grado === o ? "bg-acento-solido text-sobre-acento" : "bg-relleno text-texto",
                     )}
                   >
                     {o}

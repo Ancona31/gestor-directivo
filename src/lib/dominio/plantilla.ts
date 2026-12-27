@@ -4,6 +4,8 @@
  * 0016, 0030), para avisar antes de enviar.
  */
 
+import { sumarDias } from "./guardias";
+
 export type TipoPersonal =
   | "jefe"
   | "medico_base"
@@ -146,6 +148,26 @@ export function fechaCorta(iso: string, anioReferencia?: number): string {
   const [a, m, d] = iso.split("-").map(Number);
   if (!a || !m || !d) return iso;
   return `${d} ${MESES[m - 1]}${anioReferencia !== undefined && a !== anioReferencia ? ` ${a}` : ""}`;
+}
+
+/** Cuándo vale un cambio de guardia que empieza ese día: «mañana a las 07:00», «el 3 ene a las 07:00». */
+export function aLasSiete(dia: string, hoy: string): string {
+  const cuando =
+    dia <= hoy
+      ? "hoy"
+      : dia === sumarDias(hoy, 1)
+        ? "mañana"
+        : `el ${fechaCorta(dia, Number(hoy.slice(0, 4)))}`;
+  return `${cuando} a las 07:00`;
+}
+
+/** «Entra a la A mañana a las 07:00», o null si no tiene una guardia por empezar. */
+export function entraA(
+  p: { proximaGuardia: { nombre: string; desde: string } | null },
+  hoy: string,
+): string | null {
+  const g = p.proximaGuardia;
+  return g ? `Entra a la ${g.nombre} ${aLasSiete(g.desde, hoy)}` : null;
 }
 
 /** "del 1 al 15 dic", "del 28 dic al 3 ene 2027", "solo el 5 dic". */
