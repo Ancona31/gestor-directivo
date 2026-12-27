@@ -1,4 +1,4 @@
-/** Un festivo que otra persona ya cambió (1465): cómo se veía ese día y cómo se dice. Puro. */
+/** Un festivo que otra persona ya cambió (1427): cómo se veía ese día y cómo se dice. Puro. */
 import { congelar, type DatoCambiado, type Visto } from "@/lib/dominio/guardado";
 import { fechaLarga, mayuscula } from "./dia";
 
