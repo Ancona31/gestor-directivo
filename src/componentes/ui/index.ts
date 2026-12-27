@@ -169,7 +169,14 @@ export { Inspector, type PropsInspector } from "./Inspector";
 export { PantallaEmpujada, type PropsPantallaEmpujada } from "./PantallaEmpujada";
 export { TablaDatos, copiarTexto, type ColumnaDatos, type PropsTablaDatos } from "./TablaDatos";
 export { Pantalla, BotonBarra, type PropsPantalla } from "./Pantalla";
-export { ProveedorMarco, PildoraDelMarco, useMarco, type ContextoMarco } from "./contexto-marco";
+export {
+  ContextoJefatura,
+  HuecoDePildora,
+  ProveedorMarco,
+  useMarco,
+  useMarcoCubierto,
+  type ContextoMarco,
+} from "./contexto-marco";
 export { MarcaAutoria, type LugarMarca } from "./MarcaAutoria";
 export { ResortePresion } from "./ResortePresion";
 export {

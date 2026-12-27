@@ -397,8 +397,10 @@ test("computadora compartida: al cambiar de persona no queda nada de lo que vio 
       await expect(persona).toBeVisible({ timeout: 3_000 });
     }).toPass({ timeout: 20_000 });
     await persona.click();
+    // Al desbloquear se vuelve a donde se iba; al entrar por el enlace, a /hoy.
+    const destino = new URL(page.url()).searchParams.get("siguiente") ?? "/hoy";
     await page.getByLabel("Tu PIN").fill(pin);
-    await expect(page).toHaveURL(/\/hoy$/, { timeout: 20_000 });
+    await expect(page).toHaveURL((u) => u.pathname === destino, { timeout: 20_000 });
   };
   await entrar(uno, "135792");
   await expect(page.getByText(uno).locator("visible=true").first()).toBeVisible();
@@ -424,7 +426,11 @@ test("computadora compartida: al cambiar de persona no queda nada de lo que vio 
                desbloqueada_en = now() - interval '20 min'
           from public.sesiones_dispositivo s
          where s.id = a.sesion_id and s.servicio_id = '${d.s.servicioId}' and s.compartida; commit;`);
-  await pestana(page, "/hoy").click();
+  // Sale con el toque o, si el en vivo compara otra vez justo entonces, sola y volviendo a /censo:
+  // las dos están bien. Si sale sola, el enlace ya no está para tocarlo.
+  await pestana(page, "/hoy")
+    .click({ timeout: 5_000 })
+    .catch(() => {});
   await expect(page).toHaveURL(/\/desbloquear/, { timeout: 20_000 });
   await page.evaluate((nombre) => {
     const w = window as unknown as { __vio: boolean };
@@ -437,6 +443,10 @@ test("computadora compartida: al cambiar de persona no queda nada de lo que vio 
   }, uno);
   await pantallasLentas(page, 1_500);
   await entrar(dos, "246813");
+  if (!page.url().endsWith("/hoy")) {
+    await pestana(page, "/hoy").click();
+    await expect(page).toHaveURL(/\/hoy$/, { timeout: 20_000 });
+  }
   await expect(page.getByText(dos).locator("visible=true").first()).toBeVisible({
     timeout: 20_000,
   });
