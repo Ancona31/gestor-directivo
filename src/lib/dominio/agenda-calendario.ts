@@ -1,6 +1,6 @@
 /**
  * El Calendario del servicio (fase 11): cómo se acomoda en Día, Semana y Mes lo que ya leyó la base
- * (`Agenda` de la 1560, más cirugías y festivos del tablero). Puro: sin React ni red. Fechas
+ * (`Agenda` de la 1409, más cirugías y festivos del tablero). Puro: sin React ni red. Fechas
  * «AAAA-MM-DD» y minutos del día, siempre del hospital. Solo enseña: no decide ni guarda nada.
  */
 import { nombreCorto } from "@/lib/acceso/nombres";

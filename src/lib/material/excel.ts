@@ -66,7 +66,7 @@ export interface Lectura {
 export interface RenglonExcel {
   /** Fila del Excel (desde 1), para decir «Renglón 14». */
   fila: number;
-  /** La clave tal como venía («60 · 725 · 1543»). */
+  /** La clave completa, tal como venía («60 · 725 · 1543», «060.725.5338.00.01»). */
   claveExcel: string;
   /** Canónica «060.725.1543», o null si no se pudo armar. */
   clave: string | null;
@@ -84,8 +84,10 @@ export interface ResultadoLectura {
   renglones: RenglonExcel[];
   /** Fila (desde 1) de los totales que se apartaron, si había. */
   filaTotales: number | null;
-  /** Renglones de título o en blanco que se saltaron dentro de la tabla. */
-  apartados: number;
+  /** Filas (desde 1) con algo escrito que no se leyeron: títulos, notas, totales y lo que les sigue. */
+  apartados: number[];
+  /** Cuántas claves válidas quedaron después de los totales, sin leer. */
+  clavesTrasTotales: number;
   grupos: number;
 }
 
@@ -378,6 +380,16 @@ function digitos(v: Celda | undefined): string {
   return /^[\d\s.]+$/.test(t) ? t.replace(/\D/g, "") : "";
 }
 
+/** «060.725.5338.00.01»: la clave del catálogo y su terminación, uno o dos pares de dígitos. */
+const CON_TERMINACION =
+  /^(\d{2,3}\s*[.\-_/ ]\s*\d{2,3}\s*[.\-_/ ]\s*\d{3,4})((?:\s*[.\-_/ ]\s*\d{2}){1,2})$/;
+
+/** La terminación que trae la clave además de lo del catálogo («.00.01»), o null. */
+export function terminacionDe(fila: readonly Celda[], cols: ClaveColumnas): string | null {
+  if (cols.tipo === "tres") return null;
+  return CON_TERMINACION.exec(textoCelda(fila[cols.col]))?.[2].trim() ?? null;
+}
+
 /** Lo que traía cada parte de la clave (grupo, genérico y específico), sin reponer ceros; null si no se arma. */
 export function partesDeClave(
   fila: readonly Celda[],
@@ -389,7 +401,8 @@ export function partesDeClave(
     return ok ? [g, ge, e] : null;
   }
   const v = fila[cols.col];
-  const t = typeof v === "number" ? String(Math.round(v)) : textoCelda(v);
+  const entera = typeof v === "number" ? String(Math.round(v)) : textoCelda(v);
+  const t = CON_TERMINACION.exec(entera)?.[1] ?? entera;
   const m = /^(\d{1,3})\s*[.\-_/ ]\s*(\d{1,3})\s*[.\-_/ ]\s*(\d{1,4})$/.exec(t);
   if (m) return [m[1], m[2], m[3]];
   // Junta: con 9 dígitos, perdió el primer cero.
@@ -470,7 +483,9 @@ function claveFormada(f: readonly Celda[], cols: ClaveColumnas): string | null {
   const { clave, claveExcel } = claveDeRenglon(f, cols);
   if (!clave) return null;
   if (cols.tipo === "una")
-    return /^\d{1,2}\s*[.\-_/ ]\s*\d{1,2}\s*[.\-_/ ]\s*(19|20)\d\d$/.test(claveExcel)
+    return /^\d{1,2}\s*[.\-_/ ]\s*\d{1,2}\s*[.\-_/ ]\s*(19|20)\d\d(\s*[.\-_/ ]\s*\d\d){0,2}$/.test(
+      claveExcel,
+    )
       ? null
       : clave;
   const d = cols.cols.map((c) => digitos(f[c]).length);
@@ -885,11 +900,36 @@ export function impideSeguir(l: Lectura, leido: ResultadoLectura): string | null
   if (falta) return `Falta señalar la columna ${falta}`;
   const total = leido.renglones.length;
   if (!total) return "Con esas columnas no sale ningún renglón con clave";
-  const validas = leido.renglones.filter((r) => r.clave).length;
-  if (!casiNinguna(validas, total)) return null;
-  return validas
-    ? `Solo ${validas} de ${total} renglones ${validas === 1 ? "sale" : "salen"} con una clave válida: revisa la columna de la clave`
+  return leido.renglones.some((r) => r.clave)
+    ? null
     : "Ningún renglón sale con una clave válida: revisa la columna de la clave";
+}
+
+/**
+ * Salen pocas claves válidas: se avisa y se puede seguir (el libro puede traer muchos renglones sin
+ * clave, y señalar otra columna no lo arregla). null si no hace falta o si `impideSeguir` ya lo dice.
+ */
+export function avisoDePocasClaves(l: Lectura, leido: ResultadoLectura): string | null {
+  const total = leido.renglones.length;
+  const validas = leido.renglones.filter((r) => r.clave).length;
+  if (impideSeguir(l, leido) || !casiNinguna(validas, total)) return null;
+  return `Solo ${validas} de ${total} renglones ${validas === 1 ? "sale" : "salen"} con una clave válida: revisa que la columna sea la correcta`;
+}
+
+const FILAS_A_DECIR = 5;
+
+/** «Se saltaron 7 renglones sin clave (títulos, notas o totales): filas 4, 9, 12, 20, 31 y 2 más.» */
+export function avisoDeSaltados(leido: ResultadoLectura): string | null {
+  const n = leido.apartados.length;
+  if (!n) return null;
+  const sinClave = leido.clavesTrasTotales ? "" : " sin clave (títulos, notas o totales)";
+  const dichas = leido.apartados.slice(0, FILAS_A_DECIR).map(String);
+  if (n > FILAS_A_DECIR) dichas.push(`${n - FILAS_A_DECIR} más`);
+  const ultima = dichas.pop();
+  const filas = dichas.length ? `${dichas.join(", ")} y ${ultima}` : ultima;
+  return n === 1
+    ? `Se saltó 1 renglón${sinClave}: la fila ${filas}.`
+    : `Se saltaron ${n} renglones${sinClave}: filas ${filas}.`;
 }
 
 /** Los renglones de la tabla con el acomodo confirmado. */
@@ -899,11 +939,12 @@ export function leerRenglones(libro: LibroLeido, l: Lectura): ResultadoLectura {
   const a = l.acomodo;
   const renglones: RenglonExcel[] = [];
   let filaTotales: number | null = null;
-  let apartados = 0;
+  const apartados: number[] = [];
+  let clavesTrasTotales = 0;
   let grupoActual = "";
   let regionActual = "";
   let titulo = "";
-  if (!a.clave) return { renglones, filaTotales, apartados, grupos: 0 };
+  if (!a.clave) return { renglones, filaTotales, apartados, clavesTrasTotales, grupos: 0 };
   for (let r = l.datos; r < filas.length; r++) {
     const f = filas[r] ?? [];
     if (vacia(f)) continue;
@@ -913,18 +954,18 @@ export function leerRenglones(libro: LibroLeido, l: Lectura): ResultadoLectura {
     if (!clave) {
       const textos = f.map((v) => normalizarEncabezado(textoCelda(v))).filter((t) => t);
       if (textos.some((t) => ES_TOTAL.test(t))) {
+        apartados.push(r + 1);
         if (renglones.length) {
           filaTotales = r + 1;
           break;
         }
-        apartados++;
         continue;
       }
       // Un título dentro de la tabla («MIEMBRO TORÁCICO»): sin clave, sin precio.
       if (!claveExcel || (precio === null && !/\d/.test(claveExcel))) {
         const distintos = new Set(f.map((v) => textoCelda(v)).filter((t) => t));
         if (distintos.size === 1) titulo = [...distintos][0];
-        apartados++;
+        apartados.push(r + 1);
         continue;
       }
     }
@@ -948,10 +989,16 @@ export function leerRenglones(libro: LibroLeido, l: Lectura): ResultadoLectura {
       registro: texto(a.registro, 60),
     });
   }
+  for (let r = filaTotales ?? filas.length; r < filas.length; r++) {
+    if (vacia(filas[r])) continue;
+    apartados.push(r + 1);
+    if (claveFormada(filas[r], a.clave)) clavesTrasTotales++;
+  }
   return {
     renglones,
     filaTotales,
     apartados,
+    clavesTrasTotales,
     grupos: new Set(renglones.map((x) => normalizarEncabezado(x.grupo))).size,
   };
 }
