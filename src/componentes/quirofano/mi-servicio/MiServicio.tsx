@@ -173,8 +173,6 @@ export interface ExtrasMiServicio {
   enVivo?: (vigilado: VigiladoMs) => ReactNode;
   /** Quien mira, para la escucha del teléfono. */
   yo?: string | null;
-  /** Lo que depende de la cola al día (el regreso a quien mandó a programar). */
-  conCola?: (cola: CargaMiServicio["cola"]) => ReactNode;
 }
 
 /**
@@ -202,7 +200,6 @@ export function MiServicio({
         rutaAjustes={extras.rutaAjustes}
         oficial={extras.oficial}
         yo={extras.yo}
-        conCola={extras.conCola}
       />
     );
   return <MiServicioEscritorio carga={carga} urgencias={urgencias} {...extras} />;
@@ -240,7 +237,6 @@ function MiServicioEscritorio({
   rutaAjustes = null,
   oficial = null,
   enVivo,
-  conCola,
 }: {
   carga: CargaMiServicio;
   urgencias: ReactNode;
@@ -1296,7 +1292,6 @@ function MiServicioEscritorio({
         {hojaAbierta}
         {deMemoria ? <DeMemoriaMs /> : null}
         {enVivo?.(vigilado)}
-        {conCola?.(cola)}
         {leyenda ? <Leyenda alCerrar={() => setLeyenda(false)} /> : null}
         <Alerta
           abierto={!!confirmar}

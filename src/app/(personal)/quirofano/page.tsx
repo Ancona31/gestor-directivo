@@ -15,6 +15,7 @@ import type { UrgenciasDeLaGuardia as DatosUrgencias } from "@/lib/datos/quirofa
 import { capturaDeLaPeticion, leerQuien } from "../_piso/datos";
 import { CargandoPiso, MarcoPiso } from "../_piso/MarcoPiso";
 import { MiServicioConectado } from "./MiServicioConectado";
+import { RegresoAtencion } from "./RegresoAtencion";
 import { BotonUrgencias } from "./_mi-servicio/BotonesBarra";
 import { UrgenciasDeLaGuardia } from "./_urgencias/UrgenciasDeLaGuardia";
 
@@ -86,7 +87,6 @@ async function Contenido({
           yo={captura.personalId}
           solicitaExterna={puedeSolicitarExterna(quien.tipo)}
           programarInicial={programar}
-          regreso={typeof busqueda.regreso === "string" ? busqueda.regreso : null}
           rutaAjustes={quien.esJefe ? grupoQuirofano("salas").href : null}
           inicioBarra={<HuecoDePildora />}
           urgencias={
@@ -101,6 +101,7 @@ async function Contenido({
           }
         />
       </div>
+      <RegresoAtencion de={busqueda.regreso} cola={carga.cola} />
     </MarcoPiso>
   );
 }

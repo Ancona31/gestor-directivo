@@ -5,9 +5,9 @@ import { RUTA_ATENCION } from "@/lib/navegacion/bloques";
 
 /**
  * `?regreso=<cirugía o estancia>`: el jefe llegó desde «Atención a pacientes» a programar a ese paciente. Mientras siga por
- * programar, un botón para volver; al programarlo o salir de aquí, se quita solo. Va encima de «Colocar a …».
+ * programar, un botón para volver; al programarlo o salir de aquí, se quita solo (en el teléfono, cuando se relee la página). Va encima de «Colocar a …».
  */
-export function RegresoAtencion({ de, cola }: { de: string | null; cola: ColaMs }) {
+export function RegresoAtencion({ de, cola }: { de: unknown; cola: ColaMs }) {
   const sigue = [...cola.piso, ...cola.externa, ...cola.suspendidas].some((x) => x.ref.id === de);
   if (!sigue) return null;
   return (
