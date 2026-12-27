@@ -41,6 +41,18 @@
   (`material-de-osteosintesis.md` §7 ter). «Elegir material» sale también en la cola cuando es lo que detiene; «Retirar de la cola», al tomar una
   de consulta externa.
 - Médicos de base y residentes ven; programan la jefatura y su suplente.
+- **Alergias** (maqueta aprobada por Ángel, dic-2026): la burbuja del Censo de Piso (18 px) en Día, Semana,
+  Mes de teléfono y la franja «En la colegiada», junto a la hora; en el detalle, al final del nombre; en
+  «Cirugías» de un servicio, junto a la hora (tabla) o al final del nombre (teléfono). El Mes de computadora
+  solo cuenta: no lleva. Rojo «!»: tiene, y al tocarla salen todas; naranja «?»: sin preguntar, o «sin alergias» de antes sin confirmar («Por confirmar», con el día en que se contestó: su pregunta está abierta en Piso o el paciente no está internado; cuenta su internamiento abierto aunque la cirugía no esté ligada); «s/d»: sin
+  internamiento, o no se pudo leer (lo dice); escudo gris: sin alergias conocidas. Un hueco solo quiere decir
+  «aquí no se muestra» (las suspendidas y canceladas en renglón chico de computadora las dicen en su aviso).
+  - No mueve ni tapa nada: si no cabe junto a la hora, va tras las etiquetas; si no, al hueco más cercano.
+  - Tocar fuera solo la cierra; tocarla no abre la cirugía; arrastrar desde ella mueve la tarjeta y la quita.
+  - Solo las del propio servicio, con sus permisos de siempre: las de otro no viajan al navegador. No salen en
+    «Cirugías» de quien modera (se proyecta), en el enlace ni en papel. En la colegiada:
+    `quirofano-colegiada-mesa.md` §13.
+  - Se contesta en Piso; si cambia ahí, la burbuja cambia sola.
 
 ## 3. Prestar y ofrecer
 

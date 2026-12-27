@@ -75,7 +75,10 @@ async function Pase({ searchParams }: Pick<PageProps<"/hoy/pase">, "searchParams
           />
         </ProveedorReloj>
       ) : (
-        <Pantalla titulo="Pase de visita">
+        <Pantalla
+          titulo="Pase de visita"
+          volver={{ href: "/hoy", etiqueta: "Resumen", soloTelefono: true }}
+        >
           <ErrorCarga mensaje={censo.error} />
         </Pantalla>
       )}

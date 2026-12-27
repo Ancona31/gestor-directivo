@@ -1,4 +1,4 @@
--- 1560 (número provisional) · Agenda del servicio, base (fase 11, pedido 117).
+-- 1409 (número provisional) · Agenda del servicio, base (fase 11, pedido 117).
 -- Contexto: docs/especificacion/administrativo.md §1 (lo que confirmó Ángel) y §2.
 --
 -- Qué agrega:
