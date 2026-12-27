@@ -1,4 +1,4 @@
--- Pruebas de 1455: el pedido de una cirugía que se quita al egresar al paciente. Todo se hace en los dos hospitales: A (a1/b1)
+-- Pruebas de 1413: el pedido de una cirugía que se quita al egresar al paciente. Todo se hace en los dos hospitales: A (a1/b1)
 -- y B (a2/b2). En cada uno: jefa f, residente d y las personas de tres empresas: p (Primera), s (Segunda) y t (Tercera, sin
 -- material en los pedidos). pg_temp.egresa y pg_temp.deshace hacen lo de Quirófano alrededor de las dos piezas, en su orden y
 -- con las comprobaciones del final del guardado. Todo inventado.
@@ -10,7 +10,7 @@ begin;
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 
-create function pg_temp.u(n text) returns uuid language sql immutable as $$ select md5('1455-' || n)::uuid $$;
+create function pg_temp.u(n text) returns uuid language sql immutable as $$ select md5('1413-' || n)::uuid $$;
 create temp table k (nombre text primary key, id uuid not null);
 create function pg_temp.k(n text) returns uuid language sql security definer as $$ select id from k where nombre = n $$;
 create function pg_temp.guarda(n text, i uuid) returns void language sql security definer as $$

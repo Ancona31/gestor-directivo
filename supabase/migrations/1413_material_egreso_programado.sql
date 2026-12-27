@@ -1,4 +1,4 @@
--- 1455 · Material: el pedido de una cirugía que se quita porque egresa el paciente (pedido 2026-12-26-74).
+-- 1413 · Material: el pedido de una cirugía que se quita porque egresa el paciente (pedido 2026-12-26-74).
 -- Ángel: «al proveedor, pues solamente un aviso discreto, que tal cirugía se canceló. Y ya.»
 --
 --  1. solicitudes_material: `apartada_en`, `apartada_dia` y `regresada_en`. Un pedido apartado queda anulado, y por eso nadie lo
@@ -27,9 +27,9 @@ alter table public.solicitudes_material
   add constraint solicitudes_material_apartada check (
     case when apartada_en is null then apartada_dia is null else anulada_en is not null and cirugia_id is not null end);
 comment on column public.solicitudes_material.apartada_en is
-  'El egreso quitó su cirugía y el pedido espera por si se deshace. Mientras, está anulado: no es vigente para nadie (1455).';
-comment on column public.solicitudes_material.apartada_dia is 'El día que tenía al apartarse; nulo, sin fecha (1455).';
-comment on column public.solicitudes_material.regresada_en is 'Cuándo regresó por última vez al deshacerse un egreso (1455).';
+  'El egreso quitó su cirugía y el pedido espera por si se deshace. Mientras, está anulado: no es vigente para nadie (1413).';
+comment on column public.solicitudes_material.apartada_dia is 'El día que tenía al apartarse; nulo, sin fecha (1413).';
+comment on column public.solicitudes_material.regresada_en is 'Cuándo regresó por última vez al deshacerse un egreso (1413).';
 create unique index solicitudes_material_apartada_una on public.solicitudes_material (servicio_id, cirugia_id)
   where apartada_en is not null;
 
@@ -41,7 +41,7 @@ declare
 begin
   foreach cambio slice 1 in array p_cambios loop
     if (length(def) - length(replace(def, cambio[1], ''))) / length(cambio[1]) <> 1 then
-      raise exception '% cambió: revisa 1455 (%)', p_funcion, cambio[1];
+      raise exception '% cambió: revisa 1413 (%)', p_funcion, cambio[1];
     end if;
     def := replace(def, cambio[1], cambio[2]);
   end loop;
@@ -52,12 +52,12 @@ do $$
 begin
   execute pg_temp.parchar('app.solicitud_material_fija()', array[
     [$v$  if old.anulada_en is not null then$v$,
-     $v$  -- 1455: la apartada por un egreso sí deja de estarlo.
+     $v$  -- 1413: la apartada por un egreso sí deja de estarlo.
   if old.anulada_en is not null and not (old.apartada_en is not null and new.apartada_en is null) then$v$]
   ]);
   execute pg_temp.parchar('app.fn_pedir_material(uuid, uuid, jsonb, text, integer, uuid, jsonb)', array[
     [$v$  if (d.c).id is null and (d.e).egreso_en is not null then$v$,
-     $v$  -- 1455: lo que esta persona tenía enfrente, o ya había guardado, se apartó con el egreso.
+     $v$  -- 1413: lo que esta persona tenía enfrente, o ya había guardado, se apartó con el egreso.
   if m.id is null and exists (
        select from public.solicitudes_material x
         where x.servicio_id = v_servicio and x.cirugia_id = (d.c).id and x.apartada_en is not null
@@ -72,7 +72,7 @@ begin
   execute pg_temp.parchar('app.material_tras_mover()', array[
     [$v$and x.anulada_en is null and x.estado = 'confirmado';$v$,
      $v$and x.anulada_en is null and x.estado = 'confirmado'
-          and x.regresada_en is distinct from now();  -- 1455$v$]
+          and x.regresada_en is distinct from now();  -- 1413$v$]
   ]);
 end $$;
 
@@ -216,7 +216,7 @@ end $$;
 revoke all on function app.cirugias_canceladas_del_proveedor() from public, anon, authenticated, service_role;
 grant execute on function app.cirugias_canceladas_del_proveedor() to authenticated;
 comment on function app.cirugias_canceladas_del_proveedor() is
-  'Proveedor: qué cirugías con su material se cancelaron. Discreto: ni el motivo ni que el paciente egresó (1455).';
+  'Proveedor: qué cirugías con su material se cancelaron. Discreto: ni el motivo ni que el paciente egresó (1413).';
 
 -- ── 6. Lo solicitado es solo lo de material ─────────────────────────────────────────────────────
 do $$
@@ -224,7 +224,7 @@ begin
   execute pg_temp.parchar('app.material_solicitado_de(public.estancias)', array[
     [$v$             where x.estancia_id = e.id and x.servicio_id = e.servicio_id and x.deshecha_en is null
 $v$, $v$             where x.estancia_id = e.id and x.servicio_id = e.servicio_id and x.deshecha_en is null
-               and q.tipo = 'material_osteosintesis' and q.estado <> 'cancelado'  -- 0642, repuesto en 1455
+               and q.tipo = 'material_osteosintesis' and q.estado <> 'cancelado'  -- 0642, repuesto en 1413
 $v$]
   ]);
 end $$;

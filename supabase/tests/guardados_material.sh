@@ -546,7 +546,7 @@ choque_de() { # quién, respuesta: ¿dice que cambió y que fue esa persona?
   [[ "$2" == *"ERROR:  PT409"* && "$2" == *"HINT:  dato_cambio"* && "$2" == *"\"nombre\": \"$1\""* ]] && echo t
 }
 
-echo "El egreso de un paciente programado (1455)"
+echo "El egreso de un paciente programado (1413)"
 # Lo que hace Quirófano alrededor de las dos piezas, como dueño de la base: ninguna sesión de la app puede llamarlas.
 egresa() { # aparta el pedido, suelta la fecha y suspende
   echo "1; reset role; ${1:-} select app.material_al_quitar_cirugia('$CIRUGIA');

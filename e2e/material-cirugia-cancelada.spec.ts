@@ -16,7 +16,7 @@ import {
  * Se cancela una cirugía con material ya confirmado: su proveedor deja de verla y le queda un aviso
  * discreto; otra empresa no se entera; al deshacer, el aviso se quita y todo vuelve igual. Aquí se hace lo
  * de Quirófano alrededor de las dos piezas de Material, en su orden. Datos ficticios. La regla de la base se
- * prueba en supabase/tests/1455. Con CAPTURAS_CANCELADA=<carpeta> guarda las pantallas.
+ * prueba en supabase/tests/1413. Con CAPTURAS_CANCELADA=<carpeta> guarda las pantallas.
  */
 test.skip(!haySupabase, motivoSinSupabase);
 test.setTimeout(180_000);
