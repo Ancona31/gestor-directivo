@@ -2177,6 +2177,8 @@ begin
     ('app.agenda_ausencia_datos(ausentismos)', '{}'),
     -- 1562 · Suplente de fuera: piezas internas.
     ('app.es_de_fuera(uuid)', '{}'),
+    -- 1563 · El suplente de fuera en Piso: pieza interna.
+    ('app.de_fuera_en_fechas(uuid,uuid)', '{}'),
     ('app.suplente_de_fuera(personal, jsonb)', '{}'),
     ('app.agenda_evento_datos(eventos_servicio)', '{}'),
     ('app.agenda_evento_sin_dia(eventos_servicio,date,jsonb)', '{}'),

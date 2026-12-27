@@ -1912,11 +1912,21 @@ export interface CargaPorMedico {
     en_evolucion: number;
     temporales: number;
   }[];
+  /** De baja, o suplentes de fuera sin fechas hoy (1563): llevan pacientes, pero no se ofrecen. */
+  ya_no_estan: {
+    id: string;
+    nombre: string;
+    pacientes: number;
+    graves: number;
+    en_evolucion: number;
+    temporales: number;
+  }[];
 }
 
 /** Solo el jefe: pacientes que lleva cada médico de base hoy (para decidir reasignaciones). */
 export async function leerCargaPorMedico(cliente: ClienteSupabase): Promise<CargaPorMedico> {
-  return (await llamar(cliente, "carga_por_medico", {})) as unknown as CargaPorMedico;
+  const r = (await llamar(cliente, "carga_por_medico", {})) as unknown as CargaPorMedico;
+  return { ...r, ya_no_estan: r.ya_no_estan ?? [] };
 }
 
 // ── Otro servicio (0151) ───────────────────────────────────────────────────────

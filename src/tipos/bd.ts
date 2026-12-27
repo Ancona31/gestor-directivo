@@ -1114,6 +1114,9 @@ export type Database = {
 "datos_tocados":
 { Args: { "p_datos": Json,"p_visto": Json }; Returns: Json
                            },
+"de_fuera_en_fechas":
+{ Args: { "p_persona": string,"p_servicio": string }; Returns: boolean
+                           },
 "declarar_personal":
 { Args: { "personal": string }; Returns: undefined
                            },

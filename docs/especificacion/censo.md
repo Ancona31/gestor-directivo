@@ -78,6 +78,10 @@ Semáforo de "listo para programar": verde (listo), amarillo (le falta algo), ro
 
 Asignación automática al ingresar, en orden rotativo entre los médicos de base activos (orden fijado en la plantilla). Un solo rol para el servicio. El ausente se salta. El reingreso se asigna igual que cualquier ingreso de su vía (por rol) y solo se marca «Reingreso» (decisión del 3 de diciembre de 2026, `docs/decisiones/2026-12-03-reingreso-y-cuelgue-del-ingreso.md`). El de consulta externa conserva al médico que lo ingresó. El jefe puede reasignar; el cambio manual no mueve el rol.
 
+- **Suplente de fuera** (27-dic; 1563): se ofrece y se acepta como médico tratante solo del primer al último día de la ausencia que suple, con el día de su servicio. No entra al rol.
+- **Al terminar, igual que una baja:** sus pacientes siguen a su nombre, a la vista de todos, hasta que el jefe los reasigne; sus pendientes siguen abiertos.
+- **«Carga por médico»** (Jefatura) también cuenta a quien ya no está, solo si aún lleva pacientes, con la nota «Ya no está en el servicio». Al reasignar no se ofrece.
+
 ## 6. Laboratorios
 
 Todos opcionales, capturables al ingreso y después desde el censo, siempre con fecha. Solo de referencia; nunca bloquean.
