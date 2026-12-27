@@ -113,6 +113,8 @@ for (const t of [
     }) => {
       await context.setExtraHTTPHeaders({ "x-forwarded-for": ipDePrueba() });
       const e = await sembrar();
+      // El detalle: una hoja en el teléfono; en la computadora, el panel de «Solicitudes».
+      const encima = t.telefono ? "dialog[open]" : "[data-detalle]";
       const medir = async (nombre: string) => {
         for (const ancho of t.medir)
           for (const colorScheme of ["light", "dark"] as const) {
@@ -126,7 +128,7 @@ for (const t of [
                 path: `${CAPTURAS}/renovar-${nombre}-${ancho}-${colorScheme}.png`,
               });
             }
-            expect(await colisiones(page, "dialog[open]"), donde).toEqual([]);
+            expect(await colisiones(page, encima), donde).toEqual([]);
             if (t.telefono)
               expect(await toquesChicos(page, "dialog[open]"), `${donde}: toques`).toEqual([]);
           }
@@ -137,9 +139,9 @@ for (const t of [
       await page.goto(`/e/${await crearEnlacePersona(e.j.servicioId, e.medico)}`);
       await expect(page).toHaveURL(/\/hoy$/);
       await page.goto("/quirofano/mis-solicitudes");
-      const fila = page.locator(`[data-solicitud="${e.solicitud}"]:visible`);
+      const fila = page.locator(`[data-solicitud="${e.cirugia}"]:visible`);
       await expect(fila.locator("[data-necesita]")).toHaveText("Laboratorios vencidos");
-      await fila.click();
+      await fila.click({ position: { x: 24, y: 18 } });
       const detalle = page.locator("[data-detalle-solicitud]");
       const renovar = detalle.locator('[data-renovar-estudio="laboratorios"]');
       await expect(renovar).toBeVisible();

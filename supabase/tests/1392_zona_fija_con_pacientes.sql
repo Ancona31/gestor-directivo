@@ -101,7 +101,7 @@ begin
   end loop;
 end $$;
 set local session_replication_role = origin;
--- 1400: vacío, pero con una semana de la colegiada abierta, tampoco; cerrada, sí.
+-- 1407: vacío, pero con una semana de la colegiada abierta, tampoco; cerrada, sí.
 do $$
 begin
   assert exists (select from public.colegiada_ciclos where unidad_id = pg_temp.id_de('a') and cerrada_en is null), 'falta una semana abierta en «a»';
@@ -125,7 +125,7 @@ begin
   assert pg_temp.cambiar('a', 'America/Merida') = 'cambiada', 'con la clave de servicio también se corrige';
 end $$;
 
--- ── Quien guarda con la hora la lee ya apartada (1400): si la están corrigiendo, espera y toma la nueva ──
+-- ── Quien guarda con la hora la lee ya apartada (1407): si la están corrigiendo, espera y toma la nueva ──
 do $$
 declare v text;
 begin

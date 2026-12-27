@@ -1,4 +1,4 @@
--- 1400 · Base: la hora del hospital, también para quien ya estaba guardando cuando se corrige.
+-- 1407 · Base: la hora del hospital, también para quien ya estaba guardando cuando se corrige.
 -- Origen: menores de la revisión de 1392 (Rendimiento, 26-dic-2026).
 --
 -- 1. `fn_ingresar_paciente` y la apertura de la semana de la colegiada apartan la unidad (for key share) antes de leer su hora.
