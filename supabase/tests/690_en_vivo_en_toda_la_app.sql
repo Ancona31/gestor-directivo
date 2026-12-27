@@ -104,8 +104,8 @@ declare
     'ausentismos', 'suplencias_guardia', 'eventos_servicio', 'fechas_sin_vacaciones', 'reglas_residentes', 'decisiones_r1',
     -- 1432: los turnos de la jefatura.
     'turnos', 'turnos_jornadas',
-    -- 1439: lo que piden los pacientes.
-    'atencion_casos', 'atencion_personas',
+    -- 1439 y 1440: lo que piden los pacientes.
+    'atencion_casos', 'atencion_personas', 'atencion_comprobantes',
     -- 0700: la confirmación de una subida (archivos) avisa a los pacientes que la adjuntan.
     'archivos'];
   v_faltan text[];

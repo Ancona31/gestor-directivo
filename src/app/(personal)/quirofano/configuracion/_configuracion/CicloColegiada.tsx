@@ -1,8 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Interruptor } from "@/componentes/ui";
 import { EncabezadoCiclo, useEstadoColegiada } from "@/componentes/quirofano/EncabezadoCiclo";
+import { useChoque } from "@/componentes/quirofano/useChoque";
+import { congelar } from "@/lib/dominio/guardado";
+import {
+  textosAlQuitarJunta,
+  textosDeJunta,
+  vistaDeJunta,
+  vistoDeJunta,
+} from "@/lib/dominio/quirofano/choque-junta";
 import {
   DIAS_JUNTA,
   HORAS_JUNTA,
@@ -24,6 +32,8 @@ import {
   quitarJuntaAccion,
   type CambiosJunta,
 } from "@/lib/servidor/quirofano/colegiada";
+import { SIN_SABER_SI_SE_GUARDO } from "@/lib/dominio/quirofano/sin-respuesta";
+import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { Pie, Titulo, Valor } from "./Piezas";
 import { useAviso } from "./estado";
 // También la usa /colegiada (el moderador sin jefatura edita ahí sus juntas): lleva su hoja.
@@ -35,6 +45,12 @@ const APERTURAS = [
   { clave: "2-08:00", apertura: "dia", dia: 2, hora: "08:00" },
   { clave: "al_cerrar", apertura: "al_cerrar", dia: null, hora: null },
 ] as const;
+
+const sinRespuesta = (): Awaited<ReturnType<typeof guardarJuntaAccion>> => ({
+  ok: false,
+  error: SIN_SABER_SI_SE_GUARDO,
+  codigo: null,
+});
 
 const mayuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
@@ -63,8 +79,15 @@ export function CicloColegiada({
   const [guardando, setGuardando] = useState<string | null>(null);
   const puede = estado.permisos.configurar;
   const varias = estado.juntas.length > 1;
+  const choque = useChoque(estado.zona);
+  const nombreDe = (j: Junta) =>
+    varias ? `Junta ${estado.juntas.findIndex((x) => x.id === j.id) + 1}` : "La junta";
+  // Una lista desplegada sigue enseñando lo de cuando se abrió, aunque la pantalla se ponga al día.
+  const alAbrir = useRef<Junta | null>(null);
 
   async function guardar(j: Junta | null, cambios: CambiosJunta, llave: string) {
+    const vista = j && alAbrir.current?.id === j.id ? alAbrir.current : j;
+    alAbrir.current = null;
     if (j) {
       const nueva = { ...j, ...cambios };
       const error = validarJunta(
@@ -74,10 +97,22 @@ export function CicloColegiada({
       if (error) return avisar({ titulo: "No se guardó", mensaje: error, tono: "naranja" });
     }
     setGuardando(llave);
-    const r = await guardarJuntaAccion(j?.id ?? null, cambios, j?.version ?? null);
+    const r = await choque.guardar({
+      envio: [j?.id ?? null, cambios],
+      visto: vista ? vistoDeJunta(vista, cambios) : congelar({}),
+      lanzar: (visto, clave) =>
+        guardarJuntaAccion(j?.id ?? null, cambios, j?.version ?? null, {
+          visto: j ? visto : undefined,
+          clave,
+        }).catch(siFallaLaAccion(sinRespuesta)),
+      textos: (c, visto) =>
+        textosDeJunta(c, { ...j!, ...cambios }, visto, j ? nombreDe(j) : "La junta"),
+    });
     // Sigue ocupado hasta tener la versión nueva: otro cambio con la vieja chocaría.
     await recargar();
     setGuardando(null);
+    // Se dejó lo de la otra persona: ya se enseña.
+    if (!r.ok && r.choque) return;
     if (!r.ok) return avisar({ titulo: "No se guardó", mensaje: r.error, tono: "naranja" });
     avisar({
       titulo: j ? "Guardado" : "Se agregó otra junta",
@@ -87,10 +122,17 @@ export function CicloColegiada({
 
   async function quitar(j: Junta) {
     setGuardando(`quitar-${j.id}`);
-    const r = await quitarJuntaAccion(j.id, j.version);
+    const r = await choque.guardar({
+      envio: [j.id, "quitar"],
+      visto: congelar({ junta: vistaDeJunta(j) }),
+      lanzar: (visto, clave) =>
+        quitarJuntaAccion(j.id, j.version, { visto, clave }).catch(siFallaLaAccion(sinRespuesta)),
+      textos: (c, visto) => textosAlQuitarJunta(c, visto, nombreDe(j)),
+    });
     // Sigue ocupado hasta tener la versión nueva: otro cambio con la vieja chocaría.
     await recargar();
     setGuardando(null);
+    if (!r.ok && r.choque) return;
     if (!r.ok) return avisar({ titulo: "No se quitó", mensaje: r.error, tono: "naranja" });
     avisar({ titulo: "Junta quitada" });
   }
@@ -124,6 +166,7 @@ export function CicloColegiada({
   return (
     <div className="qc-config">
       {aviso}
+      {choque.tarjeta}
       <EncabezadoCiclo estado={estado} recargar={recargar} />
       {plegable ? (
         <div className="cq-grupo qc-plegable">
@@ -162,7 +205,17 @@ export function CicloColegiada({
             const aperturaPropia = !APERTURAS.some((a) => a.clave === claveApertura);
             const ocupado = guardando !== null;
             return (
-              <div key={j.id} className="qc-junta" data-junta={i + 1}>
+              <div
+                key={j.id}
+                className="qc-junta"
+                data-junta={i + 1}
+                onPointerDownCapture={() => {
+                  alAbrir.current = j;
+                }}
+                onBlurCapture={() => {
+                  alAbrir.current = null;
+                }}
+              >
                 <div className="cq-grupo" role="group" aria-label={nombre}>
                   {varias ? (
                     <div className="cq-fila">
