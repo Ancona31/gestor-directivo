@@ -169,12 +169,47 @@ begin
   for m in select * from (values ('alta', 'no_quiere'), ('traslado', null), ('defuncion', null)) x (tipo, motivo) loop
     r := pg_temp.egresa('espera', m.tipo, m.motivo);
     assert r #>> '{quirofano,quitadas,0,que}' = 'Clavo espera' and (r #>> '{quirofano,quitadas,0,material,cancelado}')::boolean
-       and pg_temp.esta('espera') = 'libre|' || case m.tipo when 'defuncion' then 'cancelada' else 'suspendida' end || '|egresado', m.tipo || r::text;
+       and pg_temp.esta('espera') = 'libre|cancelada|egresado', m.tipo || r::text;
+    assert (select c.veces_suspendida = 0 from public.cirugias c where c.id = pg_temp.t('c-espera'))
+       and (select (x.tipo, x.causa) = ('cancelada', case m.tipo when 'defuncion' then 'defuncion' else 'egreso_' || coalesce(m.motivo, m.tipo) end)
+              from public.cirugia_suspensiones x where x.cirugia_id = pg_temp.t('c-espera') and x.anulada_en is null), m.tipo;
     assert app.ms_cola()::text not like '%' || pg_temp.t('c-espera') || '%', 'sigue en la lista';
     r := pg_temp.deshace('espera');
     assert r #>> '{quirofano,cirugias,0,resultado}' = 'por_programar' and r #>> '{quirofano,cirugias,0,motivo}' = 'sin_lugar'
        and pg_temp.esta('espera') = 'libre|en_cola|en el censo', m.tipo || r::text;
   end loop;
+  -- Con dos en el mismo egreso, una con lugar y otra de consulta externa sin él: cada una queda como le toca.
+  perform pg_temp.interna('dos', 'propia-a', 26);
+  insert into t values ('c-ext', pg_temp.externa('a', 4, '47.09', 'De prueba'));
+  set local session_replication_role = replica;
+  update public.cirugias set paciente_id = (select paciente_id from public.estancias where id = pg_temp.t('e-dos')), estancia_id = pg_temp.t('e-dos')
+   where id = pg_temp.t('c-ext');
+  set local session_replication_role = origin;
+  perform pg_temp.soy('ana');
+  assert (select x.estado = 'en_cola' from app.mis_solicitudes() x where x.cirugia_id = pg_temp.t('c-ext'));
+  r := app.cirugias_para_egreso(pg_temp.t('e-dos'));
+  assert jsonb_array_length(r -> 'cirugias') = 2 and not (r ->> 'por_cerrar')::boolean, r::text;
+  r := pg_temp.egresa('dos', 'alta', 'no_quiere');
+  assert (select string_agg(x ->> 'tipo' || (x -> 'fecha' = 'null')::text, ' ' order by x ->> 'tipo') from jsonb_array_elements(r #> '{quirofano,quitadas}') x)
+         = 'canceladatrue suspendidafalse', r::text;
+  assert (select string_agg(c.estado || '|' || c.veces_suspendida, ' ' order by c.origen::text) from public.cirugias c
+           where c.id in (pg_temp.t('c-dos'), pg_temp.t('c-ext'))) = 'cancelada|0 suspendida|1';
+  assert app.cola_suspendidas()::text not like '%' || pg_temp.t('c-ext') || '%' and app.ms_cola()::text not like '%' || pg_temp.t('c-ext') || '%';
+  -- El aviso al jefe habla solo de la que dejó un lugar.
+  assert (select string_agg(x.cuerpo, ' ') from public.notificaciones x where x.recurso_id = pg_temp.t('e-dos') and x.tipo = 'cirugia_egreso') like 'Clavo dos. %Quedó libre: %'
+     and (select count(*) = 1 from public.notificaciones x where x.recurso_id = pg_temp.t('e-dos') and x.tipo = 'cirugia_egreso' and x.cuerpo not like '%De prueba%');
+  assert (select x.estado = 'cancelada' from app.mis_solicitudes() x where x.cirugia_id = pg_temp.t('c-ext'));
+  assert (select not x.abierta and x.cerrada_el = app.hoy_de_la_unidad(pg_temp.k('ua')) from app.solicitudes_servicio_cierres() x
+           join public.solicitudes_externa y on y.id = x.solicitud_id where y.cirugia_id = pg_temp.t('c-ext'));
+  -- Mientras siga egresado no toma fecha ni vuelve a la lista.
+  assert pg_temp.falla(format('select app.fn_ms_programar(''cirugia'', %L, %L, %L, ''matutino'', 1::smallint, p_sin_protocolo => true, p_festivo_ok => true)',
+                              pg_temp.t('c-ext'), pg_temp.t('propia-a'), pg_temp.dia('ua') + 27)) is not null;
+  assert pg_temp.falla(format('update public.cirugias set estado = ''en_cola'' where id = %L', pg_temp.t('c-ext'))) ->> 'pista' = 'paciente_egresado';
+  r := pg_temp.deshace('dos');
+  assert (select string_agg(c.estado || '|' || c.veces_suspendida, ' ' order by c.origen::text) from public.cirugias c
+           where c.id in (pg_temp.t('c-dos'), pg_temp.t('c-ext'))) = 'en_cola|0 programada|0', r::text;
+  assert (select x.estado = 'en_cola' from app.mis_solicitudes() x where x.cirugia_id = pg_temp.t('c-ext'));
+
   -- La vecina no la ve ni la quita.
   perform pg_temp.soy('carla');
   assert pg_temp.falla(format('select app.cirugias_para_egreso(%L)', pg_temp.t('e-espera'))) ->> 'codigo' = 'P0002';
