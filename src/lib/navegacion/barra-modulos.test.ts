@@ -64,6 +64,7 @@ describe("la píldora del teléfono", () => {
       "/quirofano/solicitudes",
       "/quirofano/mas",
       "/administrativo",
+      "/administrativo/atencion",
     ])
       expect(pildoraDeRuta(r), r).toBe("todos");
   });
