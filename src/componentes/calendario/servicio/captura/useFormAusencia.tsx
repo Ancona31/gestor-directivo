@@ -256,12 +256,7 @@ export function useFormAusencia({
               guardarEnAgenda({
                 nombre: "Deshacer la ausencia",
                 accion: deshacerAusenciaNueva,
-                args: (clave) => [
-                  id,
-                  quien.id,
-                  { visto: congelar(datos), clave },
-                  { puse, habia: antesG },
-                ],
+                args: (clave) => [id, { visto: congelar(datos), clave }, { puse, habia: antesG }],
                 alGuardar: () => {
                   t.cerrar();
                   return { mensaje: "Se quitó la ausencia" };

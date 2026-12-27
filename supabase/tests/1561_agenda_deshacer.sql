@@ -93,15 +93,20 @@ declare
   suelto jsonb := '{"tipo": "junta", "nombre": null, "dia": "2030-01-17", "hora": "09:00", "semanal": false}';
   e uuid := app.fn_guardar_evento(null, dato) ->> 'id';
   otro uuid;
+  de_quien uuid;
+  k uuid := gen_random_uuid();
   dias text := '2030-01-02 2030-01-16 2030-01-23 2030-01-30';
 begin
   perform app.fn_quitar_evento(e, '2030-01-09');
-  perform app.fn_quitar_evento(e);
+  assert app.fn_quitar_evento(e, null, null, k) = jsonb_build_object('id', e, 'quitado', true), 'dice que lo quitó';
+  assert app.fn_quitar_evento(e, null, null, k) ->> 'quitado' = 'true', 'repetir por mala señal contesta lo mismo';
+  assert app.fn_quitar_evento(e) = jsonb_build_object('id', e), 'ya quitado por otra persona: nada que deshacer';
   assert pg_temp.dias(e) is null, 'quitado';
   perform app.fn_regresar_evento(e);
   perform app.fn_regresar_evento(e);
   assert pg_temp.dias(e) = dias, 'regresa sin el día que ya faltaba: ' || pg_temp.dias(e);
-  perform app.fn_quitar_evento(e, '2030-01-23');
+  assert app.fn_quitar_evento(e, '2030-01-23') ->> 'quitado' = 'true', 'dice que quitó ese día';
+  assert app.fn_quitar_evento(e, '2030-01-23') = jsonb_build_object('id', e), 'el día ya no estaba: nada que deshacer';
   perform app.fn_regresar_evento(e, '2030-01-23');
   assert pg_temp.dias(e) = dias, 'regresa ese día';
   otro := app.fn_guardar_evento(e, suelto, '2030-01-16') ->> 'id';
@@ -115,6 +120,32 @@ begin
   end;
   perform app.fn_regresar_evento(e, '2030-01-16', otro, suelto || '{"hora": "10:00"}');
   assert pg_temp.dias(e) = dias and pg_temp.dias(otro) is null, 'vuelve a la serie y se quita el aparte';
+  perform app.fn_regresar_evento(e, '2030-01-16', otro, suelto);
+  assert pg_temp.dias(e) = dias and pg_temp.dias(otro) is null, 'repetirlo por mala señal deja lo mismo';
+
+  -- Otra persona ya quitó el aparte: el día no regresa a la serie.
+  otro := app.fn_guardar_evento(e, suelto, '2030-01-16') ->> 'id';
+  perform app.fn_quitar_evento(otro);
+  begin
+    perform app.fn_regresar_evento(e, '2030-01-16', otro, suelto);
+    raise exception 'regresó un día que otra persona quitó';
+  exception when no_data_found then null;
+  end;
+  assert pg_temp.dias(e) = '2030-01-02 2030-01-23 2030-01-30', 'ese día sigue sin evento: ' || pg_temp.dias(e);
+  perform app.fn_regresar_evento(e, '2030-01-16');
+
+  -- Otra persona movió la serie al jueves: no se quita el aparte ni se pierde la semana. Con y sin aparte.
+  otro := app.fn_guardar_evento(e, suelto, '2030-01-16') ->> 'id';
+  perform app.fn_guardar_evento(e, '{"dia": "2030-01-03"}');
+  foreach de_quien in array array[otro, null] loop
+    begin
+      perform app.fn_regresar_evento(e, '2030-01-16', de_quien, suelto);
+      raise exception 'lo dio por regresado';
+    exception when no_data_found then null;
+    end;
+  end loop;
+  assert pg_temp.dias(otro) = '2030-01-17' and pg_temp.dias(e) = '2030-01-03 2030-01-24 2030-01-31', 'todo sigue igual: ' || pg_temp.dias(e);
+
   -- Ni el vecino, ni quien no es jefe.
   perform app.fn_quitar_evento(e);
   perform pg_temp.entrar('b', 'jefe');
