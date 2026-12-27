@@ -1,4 +1,4 @@
--- 1572 · Copia guardada de la programación (pedido 121; docs/especificacion/quirofano-colegiada.md).
+-- 1470 · Copia guardada de la programación (pedido 121; docs/especificacion/quirofano-colegiada.md).
 --
 -- · public.programaciones_guardadas: Mi servicio, UNA copia por servicio y día, tomada sola a las
 --   23:59 del día anterior en la zona del hospital.
@@ -182,7 +182,7 @@ create table public.programaciones_guardadas (
   check (tomado_en >= programado_para)
 );
 comment on table public.programaciones_guardadas is
-  'Copia de la programación de Mi servicio, una por servicio y día, tomada a las 23:59 del día anterior (1572). La escribe solo app.guardar_programaciones; no cambia ni se borra.';
+  'Copia de la programación de Mi servicio, una por servicio y día, tomada a las 23:59 del día anterior (1470). La escribe solo app.guardar_programaciones; no cambia ni se borra.';
 
 create table public.colegiadas_guardadas (
   id uuid primary key default gen_random_uuid(),
@@ -208,7 +208,7 @@ create table public.colegiadas_guardadas (
   check (tomado_en >= programado_para)
 );
 comment on table public.colegiadas_guardadas is
-  'Copia de la mesa de cada colegiada como quedó a las 23:59 de su último día (1572). La escribe solo app.guardar_programaciones; se lee con app.colegiada_guardada. No cambia ni se borra.';
+  'Copia de la mesa de cada colegiada como quedó a las 23:59 de su último día (1470). La escribe solo app.guardar_programaciones; se lee con app.colegiada_guardada. No cambia ni se borra.';
 create index colegiadas_guardadas_unidad_desde on public.colegiadas_guardadas (unidad_id, desde desc);
 
 create or replace function app.copia_programacion_fija() returns trigger

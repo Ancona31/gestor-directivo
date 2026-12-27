@@ -129,8 +129,8 @@ begin
     ('eventos_acceso', 'registro de solo inserción de los eventos del acceso (desbloqueos, PIN, passkeys); ya es la bitácora de lo que registra'),
     ('fotos_ocupacion', 'cálculo derivado que escriben solo la tarea programada y la reconstrucción (0244); no es captura de nadie y se rehace cada hora el día en curso'),
     ('censos_diarios', 'copia inmutable de solo inserción que escribe solo la tarea programada (0680); no es captura de nadie, no cambia ni se borra'),
-    ('programaciones_guardadas', 'copia inmutable de solo inserción que escribe solo la tarea programada (1572); no es captura de nadie, no cambia ni se borra'),
-    ('colegiadas_guardadas', 'copia inmutable de solo inserción que escribe solo la tarea programada (1572); no es captura de nadie, no cambia ni se borra'),
+    ('programaciones_guardadas', 'copia inmutable de solo inserción que escribe solo la tarea programada (1470); no es captura de nadie, no cambia ni se borra'),
+    ('colegiadas_guardadas', 'copia inmutable de solo inserción que escribe solo la tarea programada (1470); no es captura de nadie, no cambia ni se borra'),
     ('exportaciones_censos', 'registro inmutable de solo inserción de cada exportación del historial de censos (0691); ya es la bitácora de lo que registra'),
     ('depuraciones_censos', 'registro permanente e inmutable de solo inserción de cada depuración del historial de censos (0691); ya es la bitácora de lo que registra'),
     ('rol_tratante', 'puntero técnico del rol que mueve app.asignar_medico_rol; cada asignación queda en la auditoría de estancias (medico_tratante_id)'),
@@ -1056,7 +1056,7 @@ begin
     ('app.congelar_censo(uuid)', '{}'),
     ('app.tomar_censo_diario_servicio(uuid)', '{}'),
     ('app.tomar_censos_diarios()', '{}'),
-    -- Copia guardada de la programación (1572).
+    -- Copia guardada de la programación (1470).
     ('app.ms_dias(jsonb, date, date)', '{}'),
     ('app.mesa_dias(jsonb, date, date, jsonb)', '{}'),
     ('app.copia_alergias(uuid, uuid[])', '{}'),

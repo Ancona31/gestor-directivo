@@ -58,7 +58,7 @@ function contextoDe(l: LecturaMesa, copia: CopiaDeColegiada): ContextoMesa {
 }
 
 /**
- * La copia guardada de una colegiada (1572): la misma mesa con los días que cubrió, en su orden y en
+ * La copia guardada de una colegiada (1470): la misma mesa con los días que cubrió, en su orden y en
  * solo lectura. Bajo 700 px, como la mesa de siempre, va el calendario de teléfono.
  */
 export function CopiaColegiada({

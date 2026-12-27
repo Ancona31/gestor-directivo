@@ -12,7 +12,7 @@ import { fechaEnPalabras } from "@/lib/dominio/historial-censos";
 import { FallaLectura } from "../../../jefatura/_componentes/FallaLectura";
 
 /**
- * «Colegiadas anteriores» (1572): una copia de cada colegiada del hospital, como quedó al terminar su
+ * «Colegiadas anteriores» (1470): una copia de cada colegiada del hospital, como quedó al terminar su
  * último día. La misma lista en las dos entradas a la mesa (`ruta`).
  */
 export async function ListadoDeColegiadas({

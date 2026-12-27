@@ -138,7 +138,7 @@ lista; y lo del 10-dic de no llevar Mes al teléfono.
   servicio y Más. El icono de arriba a la izquierda cambia de bloque (sin jefatura: Piso y Quirófano).
 - En ningún lado se muestra el nombre del catálogo: diagnóstico y cirugía son lo que se escribió.
 
-## Programaciones anteriores (1572)
+## Programaciones anteriores (1470)
 
 De cada día se guarda sola UNA copia de «Mi servicio», a las 23:59 de la noche anterior, en la hora de
 su hospital, aunque nadie la haya liberado ni impreso. Ya no cambia ni se borra. Se llega por el menú

@@ -20,7 +20,7 @@ import {
 } from "./apoyo/supabase";
 
 /**
- * La copia guardada de la programación (1572): se llega por el menú de «Mi servicio» y por el reloj de
+ * La copia guardada de la programación (1470): se llega por el menú de «Mi servicio» y por el reloj de
  * la colegiada, se ve como quedó aunque después cambie, y nada se puede tocar. Datos ficticios. Las
  * copias se toman con la misma función de la tarea, a las 23:59 que les tocaría.
  */
