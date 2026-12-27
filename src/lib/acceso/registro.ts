@@ -8,6 +8,9 @@
  */
 
 import { haceCuanto } from "@/lib/dominio/censo/antiguedad";
+import { codigoDeSqlstate } from "@/lib/datos/errores";
+import { sumarDias } from "@/lib/dominio/guardias";
+import { GRADOS, type Grado } from "@/lib/dominio/plantilla";
 import { quienYCuando, type Choque } from "@/lib/dominio/guardado";
 import { RUTA_SOLICITUDES } from "@/lib/navegacion/configuracion";
 
@@ -62,17 +65,14 @@ export function serviciosPara(
   if (categoria === "colegiada_asistente") return [...servicios];
   return [];
 }
-export type GradoSolicitud = "R1" | "R2" | "R3" | "R4";
-
-/** El dato extra del residente: su año o «Rotante» (un toque). */
-export const OPCIONES_ANIO = ["R1", "R2", "R3", "R4", "Rotante"] as const;
-export type OpcionAnio = (typeof OPCIONES_ANIO)[number];
 
 export interface DatosSolicitud {
   nombre: string;
   categoria: CategoriaSolicitud | null;
-  /** Solo residentes: R1–R4 o «Rotante». */
-  anio: OpcionAnio | null;
+  /** Solo residentes: R1 a R8. Un rotante también lo dice. */
+  grado: Grado | null;
+  /** Solo residentes: viene de otro servicio u hospital por un tiempo. */
+  rotante: boolean;
   /** Solo la colegiada: su servicio del hospital (de la lista cerrada). */
   servicioHospital?: string | null;
 }
@@ -96,21 +96,24 @@ export function problemaSolicitud(d: DatosSolicitud): string | null {
   if (nombre.length < 3 || !/\p{L}/u.test(nombre)) return "Escribe tu nombre completo.";
   if (nombre.length > 200) return "El nombre es demasiado largo.";
   if (!d.categoria) return "Elige tu categoría.";
-  if (d.categoria === "residente" && !d.anio) return "Elige tu año de residencia.";
+  if (d.categoria === "residente" && !d.grado) return "Elige tu grado.";
   if (esDeColegiada(d.categoria) && !d.servicioHospital) return "Elige tu servicio del hospital.";
   return null;
 }
 
-/** Lo que va a la base: grado y rotante del dato extra. */
-export function gradoYRotante(d: Pick<DatosSolicitud, "categoria" | "anio">): {
-  grado: GradoSolicitud | null;
+/** Lo que va a la base: el grado y si es rotante, solo de un residente. */
+export function gradoYRotante(d: Pick<DatosSolicitud, "categoria" | "grado" | "rotante">): {
+  grado: Grado | null;
   rotante: boolean;
 } {
-  if (d.categoria !== "residente" || !d.anio) return { grado: null, rotante: false };
-  return d.anio === "Rotante" ? { grado: null, rotante: true } : { grado: d.anio, rotante: false };
+  return d.categoria === "residente"
+    ? { grado: d.grado, rotante: d.rotante }
+    : { grado: null, rotante: false };
 }
 
-/** «Residente R2», «Residente rotante», «Médico de base de Ortopedia». */
+export const esGrado = (x: unknown): x is Grado => GRADOS.includes(x as Grado);
+
+/** «Residente R2», «Residente rotante R3», «Médico de base de Ortopedia». */
 export function textoCategoria(
   s: {
     categoria: string;
@@ -125,7 +128,7 @@ export function textoCategoria(
   if (s.categoria === "colegiada_asistente")
     return s.servicioHospital ? `Asistente · ${s.servicioHospital}` : "Asistente de la colegiada";
   if (s.categoria === "residente")
-    return s.rotante ? "Residente rotante" : s.grado ? `Residente ${s.grado}` : "Residente";
+    return ["Residente", s.rotante ? "rotante" : null, s.grado].filter(Boolean).join(" ");
   return servicio ? `Médico de base de ${servicio}` : "Médico de base";
 }
 
@@ -213,9 +216,44 @@ export function ofreceAutorizar(
   );
 }
 
-/** «Autorizar a todos» se salta los posibles duplicados. */
-export function idsParaTodos(solicitudes: readonly SolicitudBandeja[]): string[] {
-  return solicitudes.filter((s) => s.estado === "pendiente" && !s.parecido).map((s) => s.id);
+/**
+ * «Autorizar a los de base» se salta los posibles duplicados. A los residentes se les autoriza uno por
+ * uno, con su guardia. El moderador, en la suya, autoriza a todos los de la colegiada.
+ */
+export function idsParaTodos(
+  solicitudes: readonly SolicitudBandeja[],
+  de: "jefatura" | "colegiada" = "jefatura",
+): string[] {
+  return solicitudes
+    .filter(
+      (s) =>
+        s.estado === "pendiente" &&
+        !s.parecido &&
+        (de === "colegiada" ? esDeColegiada(s.categoria) : s.categoria === "medico_base"),
+    )
+    .map((s) => s.id);
+}
+
+/** Lo que Jefatura decide al autorizar a un residente. Sin guardia: se le asigna después. */
+export interface AltaDeResidente {
+  grado: Grado;
+  guardia: string | null;
+  /** Solo el rotante: primer y último día de su rotación. */
+  inicio: string | null;
+  fin: string | null;
+}
+
+/** Qué está mal en el periodo (null si nada o si aún falta un día). */
+export function problemaPeriodo(inicio: string, fin: string, hoy: string): string | null {
+  if (!inicio || !fin) return null;
+  if (fin < inicio) return "El último día va después del primero.";
+  return fin < hoy ? "El último día ya pasó." : null;
+}
+
+/** Desde qué día vale la guardia que se da ahora: las 07:00 siguientes o el primer día de su rotación. */
+export function desdeQueVale(diaDeGuardia: string, inicio: string | null): string {
+  const siguiente = sumarDias(diaDeGuardia, 1);
+  return inicio && inicio > siguiente ? inicio : siguiente;
 }
 
 /** «Mariana Euán Pech, Andrea Poot Chan y Emilio Tun Cauich» (con «y N más» desde la cuarta). */
@@ -341,16 +379,26 @@ export function solicitudDeFila(f: FilaSolicitud): SolicitudBandeja {
   };
 }
 
+const DE_RESIDENTE: Record<string, string> = {
+  falta_grado: "Elige su grado antes de autorizar.",
+  periodo: "Revisa el primer y el último día de su rotación.",
+  guardia: "Esa guardia ya no está activa. Elige otra.",
+  residente_con_guardia:
+    "A los residentes se les autoriza uno por uno, con su guardia. Actualiza la página.",
+};
+
 /**
  * Los errores de la colegiada al autorizar (Quirófano 1007, Acceso 1101), en palabras llanas: la
  * unidad ya no tiene colegiada, o su servicio del hospital ya no está o solo asiste.
  */
 export function mensajeAlAutorizar(
-  error: { code?: string; message?: string },
+  error: { code?: string; message?: string; hint?: string | null },
   sinSesion: string,
 ): string {
-  if (error.code === "42501") return sinSesion;
+  if (codigoDeSqlstate(error.code) === "sin_permiso") return sinSesion;
   const m = error.message ?? "";
+  const p = error.hint ? DE_RESIDENTE[error.hint] : undefined;
+  if (p) return p;
   if (error.code === "P0002" && /no tiene colegiada/.test(m))
     return "El hospital ya no tiene programación colegiada: no se puede autorizar a esta persona.";
   if (error.code === "P0002") return "Esa persona no quedó en la colegiada. Vuelve a intentarlo.";

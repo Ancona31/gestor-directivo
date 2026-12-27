@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { RUTA_QUIROFANO } from "@/lib/navegacion/bloques";
 import { grupoQuirofano } from "@/lib/navegacion/configuracion";
+import { EnVivoConfiguracion } from "../../../quirofano/configuracion/_configuracion/EnVivoConfiguracion";
 import {
   leerContexto,
   MarcoConfiguracion,
@@ -37,7 +38,12 @@ async function Contenido({
       subtitulo={GRUPO.etiqueta}
       marco={(cuerpo) => <PantallaQuirofano grupo="servicios">{cuerpo}</PantallaQuirofano>}
     >
-      {(config) => <ServiciosHospital inicial={config} primeraVez={q.primera === "1"} />}
+      {(config) => (
+        <>
+          <EnVivoConfiguracion {...ctx.vigilado} />
+          <ServiciosHospital inicial={config} primeraVez={q.primera === "1"} />
+        </>
+      )}
     </MarcoConfiguracion>
   );
 }
