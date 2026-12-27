@@ -11,6 +11,7 @@
  * umbral de «prolongada» son los configurados del servicio (`app.vigencias_externa`); sin ellos,
  * los de fábrica.
  */
+import type { CirujanoParaElegir } from "../cirujanos";
 import { esTipoSangre, type Sangre } from "../sangre";
 import type { HorarioTurno, TurnoQuirurgico } from "../tiempo";
 import type { EstadoMaterial } from "../tipos";
@@ -123,7 +124,7 @@ export interface TableroBd {
   cirugias: CirugiaBd[];
   /** 1141: suspendidas y canceladas de hoy y de días pasados, en el lugar que tenían. */
   no_realizadas?: NoRealizadaFilaBd[];
-  cirujanos: { id: string; nombre: string }[];
+  cirujanos: CirujanoParaElegir[];
   /** `tipo` solo le llega al jefe, a su suplente y a la propia persona (0270); a los demás, null. */
   ausencias: { personal_id: string; desde: string; hasta: string; tipo: string | null }[];
 }

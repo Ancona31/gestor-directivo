@@ -78,7 +78,12 @@ export interface TurnosDeHoy {
   /** Los días próximos en que no se dan turnos aunque toque. */
   cerrados: string[];
   cupo: number;
+  /** Los que ya se dieron, sin los de fuera de cupo. */
+  dados: number;
+  /** 0 también si hoy no toca o ya pasó la hora. */
   quedan: number;
+  /** Hoy toca, pero todavía no es hora. */
+  porAbrir: boolean;
 }
 
 export interface TurnoAfuera {
@@ -168,6 +173,10 @@ export interface Atencion extends TurnosDeHoy {
   /** Lo que cambió de Incapacidad; cada opción null, la de fábrica. */
   textos: Record<Opcion, TextoDeOpcion | null>;
   quejas: Quejas;
+  /** Si sale en la tele el que se escribe solo. */
+  delDiaSale: boolean;
+  /** Los que escribió, primero el más nuevo. */
+  anuncios: AnuncioDelJefe[];
 }
 
 export interface Quejas {
@@ -195,8 +204,6 @@ export interface Queja {
   nombre: string;
   afiliacion: string;
   telefono: string | null;
-  /** El mismo en las del mismo paciente y el mismo día. */
-  grupo: string;
 }
 
 /** Arma la dirección de una hoja con su id y la versión de la clave (privilegiado/documento-del-paciente.ts). */
@@ -207,11 +214,27 @@ export interface EnLaTele {
   quien: string;
 }
 
-/** El anuncio que se escribe solo. */
-export interface AnuncioDelDia {
-  dibujo: "reloj" | "aviso";
-  titulo: string;
-  texto: string;
+export const DIBUJOS = {
+  fecha: "Calendario",
+  piso: "Cama",
+  reloj: "Reloj",
+  papeles: "Papeles",
+  aviso: "Aviso",
+} as const;
+export type Dibujo = keyof typeof DIBUJOS;
+
+/** Un anuncio de la tele. Con imagen no lleva letras: lo que diga ya lo trae. */
+export type Anuncio = {
+  dibujo: Dibujo;
+  titulo: string | null;
+  texto: string | null;
+  /** El id de la suya. */
+  imagen: string | null;
+};
+export interface AnuncioDelJefe {
+  id: string;
+  sale: boolean;
+  contenido: Anuncio;
 }
 
 /** Un QR dibujado: `lado` módulos y el trazo de los oscuros. */
@@ -227,7 +250,10 @@ export type LoDeLaTele =
       estado: "abierta";
       ahora: EnLaTele | null;
       siguen: EnLaTele[];
-      anuncio: AnuncioDelDia;
+      /** Los que salen, uno tras otro. */
+      anuncios: Anuncio[];
+      /** Ahora no se dan turnos y ningún anuncio lo dice: va junto al QR. */
+      sinTurnos: string | null;
       /** El de hoy, ya trazado; null, no se pudo armar y no sale. */
       qr: TrazoQR | null;
       quedan: boolean;
@@ -245,7 +271,9 @@ export function leerTurnosDeHoy(o: Objeto): TurnosDeHoy {
     mensaje: typeof o.mensaje === "string" ? o.mensaje : null,
     cerrados: Array.isArray(o.cerrados) ? o.cerrados.map(String) : [],
     cupo: Number(o.cupo),
+    dados: Number(o.dados) || 0,
     quedan: Number(o.quedan),
+    porAbrir: o.abre === true,
   };
 }
 
@@ -261,19 +289,11 @@ export const siHay = (x: unknown) => (typeof x === "string" ? x : null);
 const solicitudDe = (q: Objeto, direccion: DireccionDeHoja) =>
   q.version_clave ? direccion(String(q.id), Number(q.version_clave)) : null;
 
-/** Las del mismo paciente y el mismo día van en un solo renglón y cuentan como una; en cada uno, primero la primera. */
-export function juntas(quejas: Queja[]): Queja[][] {
-  const grupos = new Map<string, Queja[]>();
-  for (const q of quejas) grupos.set(q.grupo, [q, ...(grupos.get(q.grupo) ?? [])]);
-  return [...grupos.values()];
-}
-
 /** Cuántas de cada médico, primero quien tiene más. */
 export function porMedico(quejas: Queja[]): { id: string; medico: string; cuantas: number }[] {
   const todos = new Map<string, { id: string; medico: string; cuantas: number }>();
-  for (const grupo of juntas(quejas))
-    for (const [id, medico] of new Map(grupo.map((q) => [q.medicoId, q.medico])))
-      todos.set(id, { id, medico, cuantas: (todos.get(id)?.cuantas ?? 0) + 1 });
+  for (const { medicoId: id, medico } of quejas)
+    todos.set(id, { id, medico, cuantas: (todos.get(id)?.cuantas ?? 0) + 1 });
   return [...todos.values()].sort(
     (a, b) => b.cuantas - a.cuantas || a.medico.localeCompare(b.medico, "es"),
   );
@@ -380,6 +400,13 @@ export function leerSuspendidos(
     .sort((a, b) => b.suspension!.fecha.localeCompare(a.suspension!.fecha));
 }
 
+const leerAnuncio = (a: Objeto): Anuncio => ({
+  dibujo: Object.hasOwn(DIBUJOS, String(a.dibujo)) ? (a.dibujo as Dibujo) : "aviso",
+  titulo: siHay(a.titulo),
+  texto: siHay(a.texto),
+  imagen: siHay(a.imagen),
+});
+
 /** Lo que contesta app.atencion_del_dia. */
 export function leerAtencion(datos: unknown, direccion: DireccionDeHoja = () => null): Atencion {
   const o = objeto(datos);
@@ -402,6 +429,12 @@ export function leerAtencion(datos: unknown, direccion: DireccionDeHoja = () => 
     suspendidos: [],
     respuestas: Array.isArray(o.respuestas) ? o.respuestas.map(String) : null,
     textos: leerTextosGuardados(o.textos),
+    delDiaSale: o.anuncio_del_dia !== false,
+    anuncios: lista(o.anuncios).map((a) => ({
+      id: String(a.id),
+      sale: a.sale === true,
+      contenido: leerAnuncio(a),
+    })),
     quejas: leerQuejas(o.quejas, direccion),
   };
 }
@@ -426,7 +459,6 @@ export function leerQuejas(datos: unknown, direccion: DireccionDeHoja = () => nu
       nombre: String(q.nombre),
       afiliacion: afiliacionLegible(String(q.nss), q.agregado),
       telefono: siHay(q.telefono),
-      grupo: siHay(q.grupo) ?? String(q.id),
     })),
   };
 }
@@ -436,13 +468,19 @@ export function leerTele(datos: unknown, qr: TrazoQR | null): LoDeLaTele {
   const o = objeto(datos);
   if (o.estado !== "abierta") return { estado: o.estado === "espera" ? "espera" : "no_disponible" };
   const deLaTele = (t: Objeto): EnLaTele => ({ numero: Number(t.numero), quien: String(t.quien) });
+  const hoy = leerTurnosDeHoy(o);
+  const delDia = o.anuncio_del_dia !== false;
   return {
     estado: "abierta",
     ahora: o.ahora ? deLaTele(objeto(o.ahora)) : null,
     siguen: lista(o.siguen).map(deLaTele),
-    anuncio: anuncioDelDia(leerTurnosDeHoy(o), qr !== null),
+    anuncios: [
+      ...(delDia ? [anuncioDelDia(hoy, qr !== null)] : []),
+      ...lista(o.anuncios).map(leerAnuncio),
+    ],
+    sinTurnos: delDia ? null : porQueSinTurno(hoy),
     qr,
-    quedan: Number(o.quedan) > 0,
+    quedan: hoy.quedan > 0 && !hoy.porAbrir,
   };
 }
 
@@ -450,6 +488,9 @@ export function leerTele(datos: unknown, qr: TrazoQR | null): LoDeLaTele {
 export const horaCorta = (hora: string): string => hora.replace(/^0(?=\d:)/, "");
 
 const diaDeLaSemana = (fecha: string) => new Date(`${fecha}T00:00:00Z`).getUTCDay() || 7;
+
+/** «las 8:00», «la 1:00». */
+const aLas = (hora: string) => `${hora.startsWith("01") ? "la" : "las"} ${horaCorta(hora)}`;
 
 /** «Martes 12 de enero». */
 export const diaCompleto = (fecha: string) =>
@@ -484,23 +525,47 @@ export function mensajeDeFabrica({ config, hoy, cerrados }: TurnosDeHoy): string
         : i < 7
           ? nombre
           : `${nombre} ${Number(fecha.slice(8))} de ${MESES[Number(fecha.slice(5, 7)) - 1].toLowerCase()}`;
-    return `Regrese ${cual} desde ${config.abre.startsWith("01") ? "la" : "las"} ${horaCorta(config.abre)}.`;
+    return `Regrese ${cual} desde ${aLas(config.abre)}.`;
   }
   return "Pregunte en jefatura cuándo hay turnos.";
 }
 
-/** «Quedan 6 de 20 turnos» o «Ya no hay turnos hoy». */
-export function anuncioDelDia(t: TurnosDeHoy, conQr = true): AnuncioDelDia {
-  if (t.config && t.quedan > 0)
+/** Por qué no quedan: que hoy no toque o ya haya pasado la hora no es que se hayan acabado. Null, sí quedan. */
+function sinTurnosHoy(
+  t: TurnosDeHoy,
+): "Hoy no hay turnos" | "La hora de turnos ya pasó" | "Ya no hay turnos hoy" | null {
+  if (!t.config || (t.cupo === 0 && t.dados === 0)) return "Hoy no hay turnos";
+  if (t.quedan > 0) return null;
+  return t.dados < t.cupo ? "La hora de turnos ya pasó" : "Ya no hay turnos hoy";
+}
+
+/** Lo mismo en un renglón, con cuándo regresar; null, ahora sí se dan. */
+export function porQueSinTurno(t: TurnosDeHoy): string | null {
+  const titulo = sinTurnosHoy(t);
+  if (titulo)
+    return `${titulo === "Ya no hay turnos hoy" ? "Por hoy ya no hay turnos" : titulo}. ${t.mensaje ?? mensajeDeFabrica(t)}`;
+  return t.porAbrir
+    ? `Los turnos se dan ${horarioCorto(t.config!)}. Vuelva a ${aLas(t.config!.abre)}.`
+    : null;
+}
+
+/** «Quedan 6 de 20 turnos», «Hoy hay 20 turnos» si todavía no abre, o por qué no hay. */
+export function anuncioDelDia(t: TurnosDeHoy, conQr = true): Anuncio {
+  const titulo = sinTurnosHoy(t);
+  if (titulo)
+    return { dibujo: "aviso", titulo, imagen: null, texto: t.mensaje ?? mensajeDeFabrica(t) };
+  if (t.porAbrir)
     return {
       dibujo: "reloj",
-      titulo: `${t.quedan === 1 ? "Queda" : "Quedan"} ${t.quedan} de ${t.cupo} turnos`,
-      texto: `${conQr ? "Sáquelo con el QR" : "Pida el suyo en jefatura"}, ${horarioCorto(t.config)}.`,
+      titulo: `Hoy hay ${t.quedan} ${t.quedan === 1 ? "turno" : "turnos"}`,
+      imagen: null,
+      texto: `Se dan ${horarioCorto(t.config!)}${conQr ? ", con el QR" : ", en jefatura"}.`,
     };
   return {
-    dibujo: "aviso",
-    titulo: "Ya no hay turnos hoy",
-    texto: t.mensaje ?? mensajeDeFabrica(t),
+    dibujo: "reloj",
+    titulo: `${t.quedan === 1 ? "Queda" : "Quedan"} ${t.quedan} de ${t.cupo} turnos`,
+    imagen: null,
+    texto: `${conQr ? "Sáquelo con el QR" : "Pida el suyo en jefatura"}, ${horarioCorto(t.config!)}.`,
   };
 }
 
@@ -512,7 +577,7 @@ export function resumenDeTurnos(t: TurnosDeHoy): string {
   if (t.cupo === 0) return "Hoy no hay turnos";
   return t.quedan > 0
     ? `${horarioCorto(t.config).slice(3)} · quedan ${t.quedan} de ${t.cupo}`
-    : `Ya no hay turnos · ${t.cupo} de ${t.cupo}`;
+    : `Ya no hay turnos · ${t.dados} de ${t.cupo}`;
 }
 
 // ── Guardar el horario ────────────────────────────────────────────────────────
@@ -610,3 +675,38 @@ export const escribirRespuestas = (_: string, valor: unknown) =>
 export const NOMBRES_DE_RESPUESTAS: NombresDeDatos = {
   respuestas: { nombre: "Mis respuestas", cambio: "Las respuestas ya cambiaron" },
 };
+
+// ── Los anuncios de la tele ───────────────────────────────────────────────────
+
+export const LARGO_ANUNCIO = 60;
+export const LARGO_SEGUNDA = 80;
+/** Lo que pesa, a lo más, la imagen que se manda. */
+export const BYTES_DE_LA_IMAGEN = 4_000_000;
+
+/** Como se guarda: sin espacios de sobra, y con imagen sin letras. */
+export function limpiarAnuncio(a: Anuncio): Anuncio {
+  const o = (t: string | null) => (a.imagen ? null : t?.trim() || null);
+  return { ...a, titulo: o(a.titulo), texto: o(a.texto) };
+}
+
+/** Lo que cambia de un anuncio: lo que dice, si sale o si se borró. Cada parte choca por su lado. */
+export type ParteDeAnuncio = { contenido: Anuncio } | { sale: boolean } | { retirado: boolean };
+/** `visto` null: es nuevo. */
+export interface CambioDeAnuncio {
+  id: string;
+  nuevo: ParteDeAnuncio;
+  visto: Visto<ParteDeAnuncio> | null;
+  clave: string;
+}
+export interface CambioDelDia {
+  nuevo: { sale: boolean };
+  visto: Visto<{ sale: boolean }>;
+  clave: string;
+}
+export const NOMBRES_DE_ANUNCIO: NombresDeDatos = {
+  contenido: { nombre: "Anuncio", cambio: "El anuncio ya cambió" },
+};
+export function escribirAnuncio(_: string, valor: unknown): string {
+  const a = leerAnuncio(objeto(valor));
+  return a.imagen ? "Una imagen" : [a.titulo, a.texto].filter(Boolean).join("\n");
+}

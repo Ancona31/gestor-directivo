@@ -174,6 +174,7 @@ export function PlantillaHistoricoLabs({ datos }: { datos: DatosHistoricoImpreso
       membrete={{ color: "#000000", logo: null, unidad: datos.unidad, servicio: datos.servicio }}
       leyenda={datos.leyenda}
       generadoEn={datos.generadoEn}
+      zona={h.zona}
       tamano="carta"
       orientacion="horizontal"
       monocromo

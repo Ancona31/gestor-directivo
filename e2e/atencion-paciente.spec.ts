@@ -348,7 +348,7 @@ test("Queja: solo con el QR de hoy, una al día; pide otro médico, solo la ve e
   await otra.getByRole("button", { name: "Enviar" }).click();
   await expect(otra.getByText("Hoy ya recibimos una queja suya")).toBeVisible();
 
-  // Desde otro teléfono se recibe igual, y el jefe ve las dos en un renglón.
+  // Desde otro teléfono, tampoco: es una al día.
   const segundo = await browser.newContext({
     viewport: { width: 390, height: 844 },
     extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
@@ -369,9 +369,7 @@ test("Queja: solo con el QR de hoy, una al día; pide otro médico, solo la ve e
   await aparte.getByLabel("¿Con qué médico?").selectOption({ label: medicos[0] });
   await aparte.getByLabel("Cuéntenos qué pasó").fill("Tampoco me recibió");
   await aparte.getByRole("button", { name: "Enviar" }).click();
-  await expect(
-    aparte.getByRole("heading", { name: "Sentimos mucho lo que le pasó" }),
-  ).toBeVisible();
+  await expect(aparte.getByText("Hoy ya recibimos una queja suya")).toBeVisible();
   await segundo.close();
 
   // Sin turno no está en Pacientes. Con él, sí, y no se contesta por escrito.
@@ -393,10 +391,10 @@ test("Queja: solo con el QR de hoy, una al día; pide otro médico, solo la ve e
   await expect(page.getByRole("button", { name: "Mes anterior" })).toBeDisabled();
   await expect(page.getByRole("button", { name: "Mes siguiente" })).toBeDisabled();
   await page.getByRole("button", { name: /pide cambiar de médico/ }).click();
-  const queja = page.getByRole("dialog", { name: /^Quejas \d{4}-1 y \d{4}-2$/ });
+  const queja = page.getByRole("dialog", { name: /^Queja \d{4}-1$/ });
   await expect(queja.getByText("No me explicó por qué cambió mi fecha")).toBeVisible();
   await expect(queja.getByText("Quiero otra opinión")).toBeVisible();
-  await expect(queja.getByText("Tampoco me recibió")).toBeVisible();
+  await expect(page.getByText("Tampoco me recibió")).toHaveCount(0);
   await queja.getByRole("button", { name: "Ver solicitud" }).click();
   const vista = page.getByRole("dialog", { name: "Solicitud de cambio de médico" });
   await expect(vista.locator("canvas, img").first()).toBeVisible({ timeout: 30_000 });
