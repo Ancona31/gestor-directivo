@@ -162,11 +162,10 @@ Las preguntas sin prisa de cada módulo están en su relevo, en `docs/estado/mod
 
 ## Números de migración apartados
 
-La última en `develop` es la 1420; la 1417 no se usa. El número se da al abrir el PR; lo que no está aquí usa uno provisional.
+La última en `develop` es la 1421; la 1417 no se usa. El número se da al abrir el PR; lo que no está aquí usa uno provisional.
 
 | Del | Al | Sesión | Pedido |
 |---|---|---|---|
-| 1421 | 1421 | Piso | Orden del historial de laboratorios, para que la 1486 no falle a ratos; revisa Quirófano |
 | 1422 | 1422 | Material | PR 344, terminaciones de clave; lo pasa Quirófano |
 | 1423 | 1423 | Acceso | PR 353, registro y autorizar con grado, guardia y periodo (120, 1 de 4) |
 | 1424 | 1424 | Quirófano | PR 345, egreso de un programado (73) |
