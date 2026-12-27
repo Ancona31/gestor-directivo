@@ -52,13 +52,14 @@ async function hojas(page: Page, formas: readonly ("v" | "h")[], ruido = 0): Pro
 }
 const pdfDe = (h: Buffer[]) => Buffer.from(pdfDeJpegs(h.map((bytes) => ({ bytes }))));
 
+const l = (s: string) => Buffer.from(s, "latin1");
+
 /** Un PDF de escáner: una hoja por imagen, con los formatos que PDF.js decodifica aparte. */
 function pdfDeEscaner(): Buffer {
   const imagenes = [
     { filtro: "JPXDecode", color: "DeviceRGB", bits: 8, datos: JPX },
     { filtro: "JBIG2Decode", color: "DeviceGray", bits: 1, datos: JBIG2 },
   ];
-  const l = (s: string) => Buffer.from(s, "latin1");
   const objetos: Buffer[] = [
     l("<< /Type /Catalog /Pages 2 0 R >>"),
     l("<< /Type /Pages /Count 2 /Kids [3 0 R 6 0 R] >>"),
@@ -81,6 +82,11 @@ function pdfDeEscaner(): Buffer {
       l(`<< /Length ${dibuja.length} >>\nstream\n${dibuja}\nendstream`),
     );
   }
+  return archivoPdf(objetos);
+}
+
+/** El archivo con esos objetos, numerados desde 1; el 1 es el catálogo. */
+function archivoPdf(objetos: Buffer[]): Buffer {
   let archivo = l("%PDF-1.7\n");
   const lugares: number[] = [];
   objetos.forEach((o, i) => {
@@ -95,6 +101,16 @@ function pdfDeEscaner(): Buffer {
     ),
   ]);
 }
+/** Un PDF sin hojas, y uno de dos al que le falta la segunda. */
+const sinHojas = () =>
+  archivoPdf([l("<< /Type /Catalog /Pages 2 0 R >>"), l("<< /Type /Pages /Count 0 /Kids [] >>")]);
+const conHojaRota = () =>
+  archivoPdf([
+    l("<< /Type /Catalog /Pages 2 0 R >>"),
+    l("<< /Type /Pages /Count 2 /Kids [3 0 R 9 0 R] >>"),
+    l("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R >>"),
+    l("<< /Length 26 >>\nstream\n1 0 0 rg 0 0 612 792 re f \nendstream"),
+  ]);
 const JPX =
   "/0//UQAvAAAAAABAAAAAQAAAAAAAAAAAAAAAQAAAAEAAAAAAAAAAAAADBwEBBwEBBwEB/1IADAAAAAEABQQEAAH/XAATQEBISFBISFBISFBISFBISFD/ZAAlAAFDcmVhdGVkIGJ5IE9wZW5KUEVHIHZlcnNpb24gMi41LjT/kAAKAAAAAAAyAAH/k8+0EAHXiUPPtBAIhZ9Tz7QQCIWfU4CAgICAgICAgICAgICAgP/Z";
 const JBIG2 =
@@ -354,6 +370,80 @@ test("en la computadora: teclas, Ctrl con la rueda, arrastrar e imprimir con su 
   await ctx.close();
 });
 
+test("cerrar o pasar a otro documento cancela la impresión que se preparaba", async ({
+  browser,
+  page: taller,
+}) => {
+  const { j, d, estanciaId } = await servicio();
+  await subir(d, estanciaId, "Documento Alfa", pdfDe(await hojas(taller, ["v", "v", "v"])), 3);
+  await subir(d, estanciaId, "Documento Beta", pdfDe(await hojas(taller, ["v", "v"])), 2);
+  const { ctx, page } = await entrar(browser, j, false);
+  type Ventana = { impresas: number[]; pedidas: number; pasar?: () => void; detener: boolean };
+  // Preparar las hojas se detiene cuando la prueba lo pide.
+  await page.addInitScript(() => {
+    const w = window as unknown as Ventana;
+    w.impresas = [];
+    w.pedidas = 0;
+    w.detener = false;
+    window.print = () => {
+      window.dispatchEvent(new Event("beforeprint"));
+      w.impresas.push(document.querySelectorAll("div[data-impresion-argus] img").length);
+      window.dispatchEvent(new Event("afterprint"));
+    };
+    const original = HTMLCanvasElement.prototype.toBlob;
+    HTMLCanvasElement.prototype.toBlob = function (...a) {
+      w.pedidas += 1;
+      if (w.detener) w.pasar = () => original.apply(this, a);
+      else original.apply(this, a);
+    };
+  });
+  const ficha = await abrirFicha(page);
+  const ventana = () =>
+    page.evaluate(() => {
+      const { impresas, pedidas } = window as unknown as Ventana;
+      return { impresas, pedidas };
+    });
+  const lector = (n: string) => page.getByRole("dialog", { name: n });
+  const imprimir = async (n: string) => {
+    await lector(n).getByRole("button", { name: "Imprimir" }).click();
+    await page
+      .getByRole("alertdialog", { name: "Datos sensibles de un paciente" })
+      .getByRole("button", { name: "Continuar" })
+      .click();
+  };
+  for (const salida of ["cerrar", "flecha"] as const) {
+    await ficha.getByRole("button", { name: /^Abrir Documento Alfa/ }).click();
+    const alfa = lector("Documento Alfa");
+    await expect(alfa.locator("[data-hoja-actual]")).toHaveText("Hoja 1 de 3");
+    const antes = await ventana();
+    await page.evaluate(() => void ((window as unknown as Ventana).detener = true));
+    await imprimir("Documento Alfa");
+    await expect.poll(async () => (await ventana()).pedidas).toBe(antes.pedidas + 1);
+    if (salida === "cerrar") {
+      await alfa.getByRole("button", { name: "Cerrar" }).click();
+      await ficha.getByRole("button", { name: /^Abrir Documento Beta/ }).click();
+    } else {
+      const otra = alfa.getByRole("button", { name: /^(Siguiente|Anterior)$/ });
+      await otra.and(page.locator(":not([aria-disabled])")).click();
+    }
+    const beta = lector("Documento Beta");
+    await expect(beta.locator("[data-hoja-actual]")).toHaveText("Hoja 1 de 2");
+    await page.evaluate(() => {
+      const w = window as unknown as Ventana;
+      w.detener = false;
+      w.pasar?.();
+    });
+    await page.waitForTimeout(1_500);
+    expect((await ventana()).impresas).toEqual(antes.impresas);
+    // Beta sí se imprime, con sus hojas.
+    await imprimir("Documento Beta");
+    await expect.poll(async () => (await ventana()).impresas).toEqual([...antes.impresas, 2]);
+    await beta.getByRole("button", { name: "Cerrar" }).click();
+    await expect(beta).toBeHidden();
+  }
+  await ctx.close();
+});
+
 test("dice cuánto va, se cancela, y explica lo que no abre", async ({ browser, page: taller }) => {
   const { j, d, estanciaId } = await servicio();
   const pesado = pdfDe(await hojas(taller, ["v", "v", "v"], 90));
@@ -361,6 +451,8 @@ test("dice cuánto va, se cancela, y explica lo que no abre", async ({ browser, 
   await subir(d, estanciaId, "Expediente pesado", pesado, 3);
   await subir(d, estanciaId, "Archivo roto", Buffer.from("%PDF-1.4\nesto no es un documento"), 1);
   await subir(d, estanciaId, "Hojas de escáner", pdfDeEscaner(), 2);
+  await subir(d, estanciaId, "Archivo vacío", sinHojas(), 1);
+  await subir(d, estanciaId, "Con hoja rota", conHojaRota(), 2);
   const { ctx, page } = await entrar(browser, j, true);
   const ficha = await abrirFicha(page);
 
@@ -381,6 +473,18 @@ test("dice cuánto va, se cancela, y explica lo que no abre", async ({ browser, 
   await expect.poll(() => colorDe(page, 2, 0.25)).toEqual([0, 0, 0]);
   await expect.poll(() => colorDe(page, 2, 0.75)).toEqual([255, 255, 255]);
   await escaner.getByRole("button", { name: "Cerrar" }).tap();
+
+  // Sin hojas se dice; con una dañada, las demás se leen.
+  await ficha.getByRole("button", { name: /^Abrir Archivo vacío/ }).click();
+  const vacio = page.getByRole("dialog", { name: "Archivo vacío" });
+  await expect(vacio.getByText("Puede estar dañado")).toBeVisible();
+  await vacio.getByRole("button", { name: "Cerrar" }).tap();
+  await ficha.getByRole("button", { name: /^Abrir Con hoja rota/ }).click();
+  const rota = page.getByRole("dialog", { name: "Con hoja rota" });
+  await expect(rota.locator("[data-hoja-actual]")).toHaveText("Hoja 1 de 2");
+  await expect.poll(() => colorDe(page, 1)).toEqual([255, 0, 0]);
+  await expect(rota.locator('[data-hoja="2"]')).toHaveAttribute("data-fallo", "");
+  await rota.getByRole("button", { name: "Cerrar" }).tap();
 
   await red(2_000);
   const abrir = ficha.getByRole("button", { name: /^Abrir Expediente pesado/ });
