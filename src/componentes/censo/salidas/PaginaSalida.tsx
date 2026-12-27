@@ -24,6 +24,8 @@ import {
 import { exigirCaptura } from "@/lib/datos/censo/exigir-captura";
 import { leerDatosParaIngreso } from "@/lib/datos/censo/ingreso";
 import { leerVigente } from "@/lib/datos/censo/vigente";
+import { leerCirugiasDelEgreso } from "@/lib/datos/censo/egreso-con-cirugia";
+import type { CirugiaDelEgreso } from "@/lib/dominio/censo/egreso-con-cirugia";
 import { losQueEsperanSuFoto } from "@/lib/datos/censo/estudios-de-imagen";
 import {
   accionProtocolo,
@@ -57,6 +59,7 @@ import {
   type IdentidadSalida,
   type PacienteSalida,
 } from "./EmbudosSalida";
+import { EgresoConCirugia } from "./EgresoConCirugia";
 import { EmbudoIniciarProtocolo } from "./EmbudoIniciarProtocolo";
 import { EmbudoProgramar } from "./EmbudoProgramar";
 import { EmbudoValoracion } from "./EmbudoValoracion";
@@ -67,6 +70,7 @@ import {
   cuando,
   salePeseAlPrioritario,
   TIPOS_EGRESO_INICIAL,
+  type ContextoEgreso,
   type TipoEgresoInicial,
 } from "./flujo-salidas";
 
@@ -490,39 +494,49 @@ async function pantallaDelEmbudo(
             )}
           />
         );
-      return (
-        <EmbudoEgreso
-          p={p}
-          contexto={{
-            estado: f.estadoEfectivo,
-            ambulanciaSugerida: f.ambulanciaSugerida,
-            diagnostico: p.diagnostico,
-            unidadesDestino: censo.config.unidades_destino,
-            ingresoEn: f.ingreso_en,
-            // La vuelta de un pendiente que se repite (0599) no se decide: termina con el egreso
-            // (salvo que el jefe la haya marcado prioritaria, que sigue mandando).
-            pendientes: f.pendientes.flatMap((x, i) =>
-              marcaDeSerie(x.datos) && !x.prioritario
-                ? []
-                : [
-                    {
-                      id: x.id,
-                      texto: f.pendientesTexto[i] ?? x.descripcion ?? x.tipo,
-                      protocolo: esPiezaDelProtocolo(x.tipo, f.operado),
-                      prioritario: !!x.prioritario,
-                      sinSuFoto: sinSuFoto.has(x.id),
-                    },
-                  ],
-            ),
-            protocoloPendiente: protocoloPendiente(f),
-            tipoInicial,
-            // Pasa a otro servicio: el del manejo conjunto si lo hay; su cama de ahora.
-            servicioInicial: servicioInicial ?? f.manejo_conjunto?.servicio ?? null,
-            servicios: tipoInicial === "cambio_servicio" ? await serviciosDe(cliente) : undefined,
-            camaActual: f.cama,
-            yaSeFue,
-          }}
-        />
+      let cirugias: CirugiaDelEgreso[];
+      try {
+        cirugias = await leerCirugiasDelEgreso(cliente, f.estancia_id);
+      } catch {
+        return <SinRespuestaDelServidor />;
+      }
+      const contexto: ContextoEgreso = {
+        estado: f.estadoEfectivo,
+        ambulanciaSugerida: f.ambulanciaSugerida,
+        diagnostico: p.diagnostico,
+        unidadesDestino: censo.config.unidades_destino,
+        ingresoEn: f.ingreso_en,
+        // La vuelta de un pendiente que se repite (0599) no se decide: termina con el egreso
+        // (salvo que el jefe la haya marcado prioritaria, que sigue mandando).
+        pendientes: f.pendientes.flatMap((x, i) =>
+          marcaDeSerie(x.datos) && !x.prioritario
+            ? []
+            : [
+                {
+                  id: x.id,
+                  texto: f.pendientesTexto[i] ?? x.descripcion ?? x.tipo,
+                  protocolo: esPiezaDelProtocolo(x.tipo, f.operado),
+                  prioritario: !!x.prioritario,
+                  sinSuFoto: sinSuFoto.has(x.id),
+                },
+              ],
+        ),
+        protocoloPendiente: protocoloPendiente(f),
+        tipoInicial,
+        // Pasa a otro servicio: el del manejo conjunto si lo hay; su cama de ahora.
+        servicioInicial: servicioInicial ?? f.manejo_conjunto?.servicio ?? null,
+        servicios:
+          tipoInicial === "cambio_servicio" || cirugias.length
+            ? await serviciosDe(cliente)
+            : undefined,
+        camaActual: f.cama,
+        yaSeFue,
+      };
+      // Con cirugía programada, la alerta dice el día y pide el motivo (1446); sin ella, nada cambia.
+      return cirugias.length ? (
+        <EgresoConCirugia p={p} contexto={contexto} cirugias={cirugias} />
+      ) : (
+        <EmbudoEgreso p={p} contexto={contexto} />
       );
     }
     case "alta-demorada":

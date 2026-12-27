@@ -118,6 +118,7 @@ import {
   textoRespuesta,
   valor,
   type MotivoSinCirugia,
+  type PlanEgreso,
   type ContextoEgreso,
   type ContextoOtroServicio,
   type ContextoSalida,
@@ -547,6 +548,32 @@ export function EmbudoSalida({
 }
 
 // ── Egreso ─────────────────────────────────────────────────────────────────────
+/** Se quiso egresar y la ambulancia todavía no está: se quedó en alta demorada. `ademas`: qué más no cambió. */
+export function hechoSinAmbulancia(
+  p: PacienteSalida,
+  plan: PlanEgreso,
+  estado: EstadoVisible,
+  ademas?: string,
+): DatosHecho {
+  return {
+    titulo: "Alta demorada · sin ambulancia",
+    excluir: ["egresar"],
+    detalle: `${p.nombre} sigue en piso${plan.ambulancia === "no_solicitada" ? "; quedó «Solicitar ambulancia»" : ""}${ademas ? `; ${ademas}` : ""}. Cuenta días-cama perdidos.`,
+    icono: "pausa",
+    color: "naranja",
+    deshacer:
+      estado !== "alta_demorada"
+        ? {
+            hacer: () =>
+              deshacerConSinCirugia(p, plan.sinCirugia ?? null, () =>
+                regresarEstado(p, { estado: "alta_demorada", motivo: "Sin ambulancia" }),
+              ),
+          }
+        : null,
+    textoDeshecho: `Sigue en ${ETIQUETA_ESTADO[estado].toLowerCase()}`,
+  };
+}
+
 export function EmbudoEgreso({ p, contexto }: { p: PacienteSalida; contexto: ContextoEgreso }) {
   const borrador = useBorradorSalida(p, "egreso", "Egreso");
   const router = useRouter();
@@ -623,26 +650,7 @@ export function EmbudoEgreso({ p, contexto }: { p: PacienteSalida; contexto: Con
               const defuncion = plan.tipo === "defuncion";
               const cambio = plan.tipo === "cambio_servicio";
               if (!r.valor.egresado || !egresaDeVerdad(plan))
-                listo({
-                  titulo: "Alta demorada · sin ambulancia",
-                  excluir: ["egresar"],
-                  detalle: `${p.nombre} sigue en piso${plan.ambulancia === "no_solicitada" ? "; quedó «Solicitar ambulancia»" : ""}. Cuenta días-cama perdidos.`,
-                  icono: "pausa",
-                  color: "naranja",
-                  deshacer:
-                    contexto.estado !== "alta_demorada"
-                      ? {
-                          hacer: () =>
-                            deshacerConSinCirugia(p, plan.sinCirugia ?? null, () =>
-                              regresarEstado(p, {
-                                estado: "alta_demorada",
-                                motivo: "Sin ambulancia",
-                              }),
-                            ),
-                        }
-                      : null,
-                  textoDeshecho: `Sigue en ${ETIQUETA_ESTADO[contexto.estado].toLowerCase()}`,
-                });
+                listo(hechoSinAmbulancia(p, plan, contexto.estado));
               else
                 listo({
                   titulo: defuncion

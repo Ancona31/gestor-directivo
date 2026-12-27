@@ -67,6 +67,7 @@ import type {
   VigilarEntrega,
   MotivoCorregido,
 } from "@/lib/dominio/censo";
+import type { CirugiaDeRegreso, CirugiaQuitada } from "@/lib/dominio/censo/egreso-con-cirugia";
 import type { MotivoSinCirugia, OperacionSalida, PlanEgreso } from "@/lib/dominio/censo/salidas";
 
 /**
@@ -137,6 +138,7 @@ export async function egresarAccion(
     egresoEn: string | null;
     egreso: string | null;
     registradoDespues: boolean;
+    quitadas: CirugiaQuitada[] | null;
   }>
 > {
   return entregar(await egresarCaso(await clienteServidor(), estanciaId, plan, clave, AL_CAPTURAR));
@@ -144,12 +146,12 @@ export async function egresarAccion(
 
 /**
  * Deshacer ese egreso: el que contestó `egresarAccion` o el que se ve en «Egresos de hoy». Contesta la cama con la que
- * volvió (null: en espera). El de otra persona, solo confirmado; pasado el corte de las 07:00, solo el jefe (1376).
+ * volvió (null: en espera) y qué pasó con su cirugía (1446). El de otra persona, solo confirmado; pasado el corte de las 07:00, solo el jefe (1376).
  */
 export async function deshacerEseEgresoAccion(
   estanciaId: string,
   d: EgresoQueSeDeshace,
-): Promise<RespuestaSalida<{ cama: string | null }>> {
+): Promise<RespuestaSalida<{ cama: string | null; cirugias: CirugiaDeRegreso[] }>> {
   return entregar(await deshacerEgresoCaso(await clienteServidor(), estanciaId, d, AL_CAPTURAR));
 }
 
