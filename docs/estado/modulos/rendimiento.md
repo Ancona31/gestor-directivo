@@ -89,7 +89,7 @@ RELEVO 27-dic-2026 (tarde; manda sobre lo de 12:15 que sigue abajo)
 - **Pedido del Project Manager (27-dic, 16:58 UTC), después del 376 y del 339:** medir los guardados de Material con la protección encendida y apagada, contra la meta de la fase 1, en la base local. Es lo que falta para encenderla en Material. Juntarlo con lo que estaba en `r-material/PAUSA.md`.
 - **REGLA INVIOLABLE de Ángel (27-dic, 18:17 UTC, por el Project Manager):** «todas las contrucciones se deben hacer acorde para que sean compatibles con el conector mcp». Son las reglas de `CLAUDE.md`, «Listo para el conector MCP». Toda revisión lleva el renglón «Compatible con MCP: sí / no»; sin un sí no se une. Va en la del 339 y la del 376.
 - **Pedido 126, sin empezar:** revisar contra esas reglas lo que construyó Base, solo cuando el Project Manager avise.
-- **Completa:** la pido yo solo cuando el Project Manager avise; faltan el 339, el 346 de Quirófano (pone en `bd.ts` dos funciones del 343; sin él los tipos fallan en `develop`) y el 388 (17:47 UTC).
+- **Completa:** la pido yo solo cuando el Project Manager avise; faltan el 339 y el 388, los dos de Piso. Lo de `bd.ts` ya entró con el 384 (66e3f6f1; 18:25 UTC).
 - **333, 359, 362, 365, 375, 377 y 379:** unidos.
 
 RELEVO 27-dic-2026 (12:15 UTC)
