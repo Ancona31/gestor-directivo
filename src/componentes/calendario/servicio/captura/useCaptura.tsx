@@ -4,6 +4,7 @@ import { useState, type ReactNode } from "react";
 import {
   cambiarAusencia,
   cambiarFestivo,
+  decidirR1,
   marcarSinVacaciones,
   ponerSuplenteDeGuardia,
   quitarAusencia,
@@ -16,6 +17,7 @@ import type {
   AusenciaAgenda,
   DatosAusenciaAgenda,
   DatosEvento,
+  DecisionR1,
   EventoAgenda,
   FechasSinVacaciones,
   GuardiaAgenda,
@@ -28,6 +30,7 @@ import {
   type CapaCalendario,
 } from "@/lib/dominio/agenda-calendario";
 import { escribirAusencia, escribirEvento, textoEvento } from "@/lib/dominio/agenda-captura";
+import { textoR1 } from "@/lib/dominio/agenda-avisos";
 import { congelar, vistoTrasChoque, type Visto } from "@/lib/dominio/guardado";
 import { Hojas, type PonerSuplentes } from "./Hojas";
 import type { InicioAlta, PasoCaptura, Taller } from "./taller";
@@ -50,6 +53,8 @@ export interface Captura {
   quitarEvento: (e: EventoAgenda, soloDia: boolean) => void;
   quitarFestivo: (dia: string, nombre: string) => void;
   quitarSinVacaciones: (f: FechasSinVacaciones) => void;
+  /** Qué hacer con las guardias al entrar los R1; `antes`, lo que decía. */
+  decidirR1: (anio: number, decision: DecisionR1, antes: DecisionR1 | null) => void;
 }
 
 const datosDe = (a: AusenciaAgenda): DatosAusenciaAgenda => ({
@@ -250,6 +255,41 @@ export function useCaptura({
             }),
         }),
       }),
+
+    decidirR1: (anio, decision, antes) => {
+      const escribir = (_: string, v: unknown) => textoR1((v as DecisionR1 | null) ?? null);
+      const intentar = (visto: Visto<{ decision: DecisionR1 | null }>) =>
+        guardarEnAgenda({
+          nombre: "Decidir las guardias de los R1",
+          accion: decidirR1,
+          args: (clave) => [anio, decision, { visto, clave }],
+          alChocar: (choque) => ({
+            modo: "elegir",
+            titulo: "Las guardias de marzo ya se decidieron",
+            descripcion: "Entran los R1 el 1 mar",
+            escribir,
+            tuyo: textoR1(decision),
+            textoDejar: "Dejar lo de ahora",
+            textoPoner: "Poner lo mío",
+            alPoner: () => intentar(vistoTrasChoque(visto, choque)),
+          }),
+          alGuardar: () => ({
+            mensaje: textoR1(decision),
+            deshacer: () =>
+              guardarEnAgenda({
+                nombre: "Deshacer la decisión de los R1",
+                accion: decidirR1,
+                args: (clave) => [
+                  anio,
+                  visto.decision,
+                  { visto: congelar<{ decision: DecisionR1 | null }>({ decision }), clave },
+                ],
+                alGuardar: () => ({ mensaje: "Volvió a como estaba" }),
+              }),
+          }),
+        });
+      intentar(congelar({ decision: antes }));
+    },
 
     quitarSinVacaciones: ({ id, desde, hasta, motivo }) =>
       guardarEnAgenda({

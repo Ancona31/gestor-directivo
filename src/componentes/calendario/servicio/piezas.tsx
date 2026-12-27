@@ -16,6 +16,7 @@ import {
   type BarraAcomodada,
   type DiaCalendario,
 } from "@/lib/dominio/agenda-calendario";
+import { textoR1, textoR1Corto } from "@/lib/dominio/agenda-avisos";
 import { fechaLarga } from "@/lib/dominio/quirofano/dia";
 import { claveDe, useCalendario, type Elegido } from "./contexto";
 
@@ -64,6 +65,22 @@ export function PastillaFestivo({ d, icono = false }: { d: DiaCalendario; icono?
   );
 }
 
+/** El recordatorio de los R1. */
+export function PastillaR1({ d, larga = false }: { d: DiaCalendario; larga?: boolean }) {
+  if (!d.r1) return null;
+  const { anio, decision } = d.r1;
+  return (
+    <Pastilla
+      elegido={{ tipo: "r1", anio }}
+      clase={decision ? "" : "plazo"}
+      etiqueta={textoR1(decision)}
+    >
+      <IconoChico nombre={decision ? "cheque" : "campana"} />
+      <span>{larga ? textoR1(decision) : textoR1Corto(decision)}</span>
+    </Pastilla>
+  );
+}
+
 /** Las pastillas de un día en Mes, en orden de importancia. Cada una con su clave. */
 export function usePastillasDelDia(): (d: DiaCalendario) => { clave: string; nodo: ReactNode }[] {
   const { mirada } = useCalendario();
@@ -83,6 +100,7 @@ export function usePastillasDelDia(): (d: DiaCalendario) => { clave: string; nod
         </Pastilla>
       ),
     }));
+    if (d.r1) r.push({ clave: "r1", nodo: <PastillaR1 d={d} /> });
     if (d.festivo) r.push({ clave: "festivo", nodo: <PastillaFestivo d={d} /> });
     for (const e of d.eventos)
       r.push({
