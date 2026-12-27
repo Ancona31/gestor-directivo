@@ -1,7 +1,7 @@
 -- 1473 · La salida del operado no se guarda encima de lo que no se vio, y quien operó suplía ese día. Dos hospitales, y todo
 -- se repite en los dos.
 -- 1. Con lo visto al día, guarda. 2. Si Beto cambió el estado, a Ana se le dice qué hay y quién, y no queda nada.
--- 3. Lo que cambió ella misma no se le pregunta. 4. Grave va en el mismo guardado: los dos o ninguno. 5. El envío repetido.
+-- 3. Lo que cambió ella misma no se le pregunta. 4. Grave va en el mismo guardado: los dos o ninguno. 5. El envío repetido, también si en medio lo egresaron.
 -- 6. Sin lo visto, como antes. 7. Al ingresar a un operado: el de fuera, solo si suplía el día de la cirugía. 8. La vecina.
 begin;
 
@@ -125,6 +125,16 @@ begin
     f := pg_temp.falla(format('select app.fn_salida_operado(%L, %L, p_visto => %L, p_clave => %L)', e, 'alta', v, k));
     assert f like '22023|clave_usada|%', 'con otros datos no se da por guardado: ' || f;
 
+    -- Y si en medio lo egresó Beto: el envío repetido contesta lo guardado; uno nuevo dice quién lo egresó y cuándo.
+    perform pg_temp.soy('beto' || h);
+    perform app.fn_egresar_censo(e, 'alta', 'propios_medios', null, 'no_aplican');
+    perform pg_temp.soy('ana' || h);
+    r2 := app.fn_salida_operado(e, 'prealta', p_visto => v, p_clave => k);
+    assert r2 = r, 'lo que ya quedó, aunque después egresara: ' || r2;
+    f := pg_temp.falla(format('select app.fn_salida_operado(%L, %L, p_visto => %L, p_clave => %L)', e, 'alta', v, gen_random_uuid()));
+    assert f like 'P0001|egresado|%' and f like '%Beto ' || h || '%' and f like '%"en": "%', 'dice quién lo egresó y cuándo: ' || f;
+    assert pg_temp.quedo(e) like '1 %', 'y no guarda otra: ' || pg_temp.quedo(e);
+
     -- 6. Sin lo visto, como antes.
     e := pg_temp.k('e-cinco' || h);
     perform pg_temp.soy('beto' || h);
@@ -138,6 +148,10 @@ begin
     assert f like '22023|cirujano|Ese médico no suplía ese día%', f;
     f := pg_temp.falla(pg_temp.ingreso(1, 'fuera' || h, now() - interval '5 days'));
     assert f is null, 'el día que suplía, aunque se capture tarde: ' || f;
+    f := pg_temp.falla(pg_temp.ingreso(5, 'fuera' || h, now() - interval '3 days'));
+    assert f is null, 'operado su última noche e ingresado al día siguiente: ' || f;
+    f := pg_temp.falla(pg_temp.ingreso(6, 'fuera' || h, now() - interval '2 days'));
+    assert f like '22023|cirujano|%', 'dos días después, ya no: ' || f;
     f := pg_temp.falla(pg_temp.ingreso(2, 'base' || h, now()));
     assert f is null, 'los del servicio, siempre: ' || f;
     f := pg_temp.falla(pg_temp.ingreso(3, 'baja' || h, now()));

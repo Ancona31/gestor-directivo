@@ -3,11 +3,12 @@
 --    otra persona ya le cambió el estado, no se guarda nada y se contesta qué hay, quién y cuándo (PT409, dato_cambio).
 --  · p_grave: por qué está grave, si se marca ahí mismo. Va en el mismo guardado: o quedan los dos, o ninguno. Compara como
 --    app.fn_marcar_grave (1419).
---  · p_clave: el mismo envío repetido contesta lo que ya quedó, antes de comparar.
+--  · p_clave: el mismo envío repetido contesta lo que ya quedó, antes de comparar y aunque después lo egresaran.
+--  · Si ya egresó, dice quién y cuándo (app.avisar_egreso, 1309).
 --  · Sin ellos hace lo mismo que antes: así la llaman el cierre, el ingreso tras la cirugía y «¿Cómo sale?» (1262, 1261, 1381),
 --    que ya miran lo suyo.
 -- Y al ingresar a un operado: el médico de fuera (1446) puede ser quien operó solo si suplía el día de la cirugía, no el día
--- en que se captura (1448). El de una cirugía ya registrada no se vuelve a mirar.
+-- en que se captura (1448); si no se sabe la hora de la cirugía, el día del ingreso o el anterior. El de una cirugía ya registrada no se vuelve a mirar.
 
 drop function app.fn_salida_operado(uuid, public.salida_operado, text, uuid);
 create function app.fn_salida_operado(
@@ -17,7 +18,7 @@ create function app.fn_salida_operado(
 language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
 declare
   v_servicio uuid := app.exigir_captura();
-  e public.estancias := app.censo_tomar_estancia(p_estancia);
+  e public.estancias;
   cfg jsonb := app.config_censo(v_servicio);
   v_motivo text := left(nullif(trim(p_motivo), ''), 300);
   v_grave text := nullif(trim(p_grave), '');
@@ -27,6 +28,10 @@ declare
   v_mayor boolean;
   v_sugerir boolean;
 begin
+  select * into e from public.estancias x where x.id = p_estancia and x.servicio_id = v_servicio for update;
+  if e.id is null then
+    raise exception 'Paciente no encontrado en el censo' using errcode = 'P0002';
+  end if;
   if p_salida is null then
     raise exception 'Falta la salida del operado (alta, prealta o en evolución)' using errcode = '22023';
   end if;
@@ -38,6 +43,7 @@ begin
   if v_repetido is not null then
     return v_repetido;
   end if;
+  perform app.avisar_egreso(e.id);  -- después de lo repetido: lo que ya quedó guardado se contesta aunque luego egresara
   perform app.revisar_lo_visto(e, p_visto);
   select * into c from public.cirugias x
    where x.estancia_id = e.id and x.servicio_id = v_servicio and x.estado = 'realizada'
@@ -86,7 +92,10 @@ begin
     raise exception 'La función % ya no es la que se esperaba', f;
   end if;
   execute replace(v, a, a || $x$    if v_cirujano is distinct from v_cx.cirujano_id
-       and not app.opera_ese_dia(v_servicio, v_cirujano, app.fecha_local(coalesce(v_cx.entrada_quirofano, v_ingreso), v_zona)) then
+       and not app.opera_ese_dia(v_servicio, v_cirujano, app.fecha_local(coalesce(v_cx.entrada_quirofano, v_ingreso), v_zona))
+       -- Sin la hora de la cirugía, pudo operarse la noche anterior al ingreso.
+       and (v_cx.entrada_quirofano is not null
+            or not app.opera_ese_dia(v_servicio, v_cirujano, app.fecha_local(v_ingreso, v_zona) - 1)) then
       raise exception 'Ese médico no suplía ese día: elige a otro' using errcode = '22023', hint = 'cirujano';
     end if;
 $x$);
