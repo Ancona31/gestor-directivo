@@ -24,6 +24,8 @@ export type PasoCaptura =
       tipo: "cirugias";
       persona: { id: string; nombre: string };
       fechas: { desde: string; hasta: string };
+      /** Es un suplente de fuera: solo las de los días que no entra. */
+      sinAcceso?: boolean;
     };
 
 /** Lo que comparten las hojas. */

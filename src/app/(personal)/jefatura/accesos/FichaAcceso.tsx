@@ -19,6 +19,7 @@ import {
   insigniasDe,
   TEXTO_EVENTO,
   textoGrupo,
+  textoSinCodigo,
   tipoDeCodigoPara,
   type AccionAcceso,
   type PersonaAcceso,
@@ -129,7 +130,9 @@ function Contenido({
     registro: EventoDePersona[];
   } | null>(null);
   const [, iniciar] = useTransition();
-  const anio = Number(fechaEn(new Date(), zona).slice(0, 4));
+  const hoy = fechaEn(new Date(), zona);
+  const anio = Number(hoy.slice(0, 4));
+  const sinCodigo = textoSinCodigo(p, hoy, anio);
   const tipo = tipoDeCodigoPara(p);
   const volver = () => (vistaInicial === "ficha" ? setVista("ficha") : alCerrar());
 
@@ -228,29 +231,33 @@ function Contenido({
       ) : null}
       {piso ? (
         <Lista pie="Solo sirve para alguien que ya está en la plantilla. No da de alta a nadie.">
-          <FilaLista
-            icono="enviar"
-            colorIcono="azul"
-            titulo={
-              <span className="text-acento">
-                {tipo === "alta"
-                  ? "Mandar otro código de alta"
-                  : "Mandar código para crear PIN nuevo"}
-              </span>
-            }
-            detalle={
-              telegram && tapado
-                ? `Por Telegram al ${tapado}`
-                : tapado
-                  ? "Se lo compartes tú"
-                  : "Sin teléfono: se lo compartes tú"
-            }
-            chevron
-            onClick={() => {
-              setError(null);
-              setVista("codigo");
-            }}
-          />
+          {sinCodigo ? (
+            <FilaLista icono="reloj" colorIcono="gris" titulo={sinCodigo} />
+          ) : (
+            <FilaLista
+              icono="enviar"
+              colorIcono="azul"
+              titulo={
+                <span className="text-acento">
+                  {tipo === "alta"
+                    ? "Mandar otro código de alta"
+                    : "Mandar código para crear PIN nuevo"}
+                </span>
+              }
+              detalle={
+                telegram && tapado
+                  ? `Por Telegram al ${tapado}`
+                  : tapado
+                    ? "Se lo compartes tú"
+                    : "Sin teléfono: se lo compartes tú"
+              }
+              chevron
+              onClick={() => {
+                setError(null);
+                setVista("codigo");
+              }}
+            />
+          )}
           <FilaLista
             icono="telefono"
             colorIcono="gris"
@@ -293,7 +300,8 @@ function Contenido({
               onClick={() => alPedir("cerrar_equipos", p)}
             />
           ) : null}
-          {p.estado === "termina_rotacion" || (p.grupo === "residente" && p.fin) ? (
+          {(p.estado === "termina_rotacion" && p.fuera === undefined) ||
+          (p.grupo === "residente" && p.fin) ? (
             <FilaLista
               icono="calendario"
               colorIcono="gris"

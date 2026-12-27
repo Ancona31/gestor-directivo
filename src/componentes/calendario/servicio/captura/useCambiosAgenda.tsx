@@ -22,6 +22,8 @@ export interface CambioAgenda<A extends unknown[], T> {
   /** La tarjeta si otra persona cambió lo mismo; nula, solo se avisa. */
   alChocar?: (choque: Choque) => TarjetaDeChoque | null;
   alFallar?: (error: string, choque?: Choque) => void;
+  /** Falta que digan si se trata de esta persona; se pregunta en la hoja, sin aviso. */
+  alConfirmar?: (persona: { id: string; nombre: string }) => void;
 }
 
 export type GuardarAgenda = <A extends unknown[], T>(cambio: CambioAgenda<A, T>) => void;
@@ -60,6 +62,7 @@ export function useCambiosAgenda(): {
           const { mensaje, deshacer } = c.alGuardar(r.valor);
           return avisar({ titulo: mensaje, deshacer });
         }
+        if (r.confirmar && c.alConfirmar) return c.alConfirmar(r.confirmar);
         const t = r.choque && c.alChocar?.(r.choque);
         if (r.choque && t) abrir(r.choque, t);
         else avisar({ titulo: r.error, error: true });

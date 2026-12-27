@@ -297,7 +297,7 @@ function CeldaTelefono({
     cirugias && textoCirugias(cirugias),
     d.ausencias.length &&
       `${d.ausencias.length} ${d.ausencias.length === 1 ? "ausencia" : "ausencias"}`,
-    d.alertas.length && "médico ausente con cirugía",
+    d.alertas.length && "cirugía por resolver",
     falta && "sin suplente",
   ];
   return (

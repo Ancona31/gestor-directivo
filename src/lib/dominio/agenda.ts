@@ -6,6 +6,7 @@
  * Los campos opcionales son solo del jefe: a los demás la base no se los envía.
  */
 import type { TipoAusencia } from "./plantilla";
+import { sumarDias } from "./quirofano/dia";
 
 /** Lo que la agenda pide de una vez, a lo más (62 días de diferencia). */
 export const DIAS_MAXIMOS_AGENDA = 62;
@@ -109,6 +110,41 @@ export interface DatosAusenciaAgenda {
   /** Personal id del médico de base que lo suple; nulo, todavía nadie. */
   suplente: string | null;
   cubre: string[];
+}
+
+/** Un suplente que no es del servicio: se da de alta con la ausencia y solo entra en esas fechas. */
+export interface SuplenteDeFuera {
+  nombre: string;
+  matricula: string;
+  /** El id de quien ya tenía esa matrícula, si el jefe confirmó que es la misma persona. */
+  misma?: string;
+}
+
+/** Los días que entra un suplente de fuera: los de ahora; si no, los que siguen; si no, los últimos. */
+export interface PeriodoDeFuera {
+  desde: string;
+  hasta: string;
+  cuando: "ahora" | "despues" | "antes";
+  /** El primer día que se le puede dar su código, que dura 7 días (app.persona_para_codigo, 1562). */
+  codigoDesde: string;
+}
+
+export function periodoDeFuera(
+  suple: readonly { desde: string; hasta: string }[],
+  hoy: string,
+): PeriodoDeFuera | null {
+  const en = (cuando: PeriodoDeFuera["cuando"], p?: { desde: string; hasta: string }) =>
+    p ? { desde: p.desde, hasta: p.hasta, cuando, codigoDesde: sumarDias(p.desde, -6) } : null;
+  const orden = [...suple].sort((a, b) => a.desde.localeCompare(b.desde));
+  const ahora = orden.filter((p) => p.desde <= hoy && p.hasta >= hoy);
+  return (
+    en("ahora", ahora.sort((a, b) => b.hasta.localeCompare(a.hasta))[0]) ??
+    en(
+      "despues",
+      orden.find((p) => p.desde > hoy),
+    ) ??
+    en("antes", orden.sort((a, b) => b.hasta.localeCompare(a.hasta))[0])
+  );
 }
 
 /** Suplente de guardia de cada día: residente, o nulo para quitarlo. */

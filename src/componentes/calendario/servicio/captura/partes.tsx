@@ -188,6 +188,7 @@ export function RenglonGuardia({
 }
 
 export const TODAVIA_SIN = "";
+export const DE_FUERA = "fuera";
 
 /** A quién poner de suplente: médicos de base, con quien ya falta esos días. */
 export function opcionesDeSuplente(
@@ -195,10 +196,12 @@ export function opcionesDeSuplente(
   l: Leido,
   persona: string,
   { desde, hasta }: { desde: string; hasta: string },
+  /** El que ya estaba: si es de fuera, solo se ofrece en su propia ausencia. */
+  actual: string | null = null,
 ): OpcionCaptura[] {
   return [
     ...para.personas
-      .filter((p) => !esResidente(p) && p.id !== persona)
+      .filter((p) => !esResidente(p) && p.id !== persona && (!p.deFuera || p.id === actual))
       .map((p) => {
         const a = l.ausencias.find(
           (x) => x.persona.id === p.id && x.desde <= hasta && x.hasta >= desde,
@@ -208,9 +211,12 @@ export function opcionesDeSuplente(
           etiqueta: p.nombre,
           nota: a
             ? `Ausente ${textoDelAl(a.desde > desde ? a.desde : desde, a.hasta < hasta ? a.hasta : hasta)}`
-            : null,
+            : p.deFuera
+              ? "De fuera del servicio"
+              : null,
         };
       }),
+    { valor: DE_FUERA, etiqueta: "De fuera del servicio" },
     { valor: TODAVIA_SIN, etiqueta: "Todavía sin suplente" },
   ];
 }

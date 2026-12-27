@@ -293,7 +293,7 @@ export function Accesos({
   }
 
   function opciones(p: PersonaAcceso): OpcionMenu[] {
-    const lista: OpcionMenu[] = accionesDe(p).map((a) => ({
+    const lista: OpcionMenu[] = accionesDe(p, hoy).map((a) => ({
       etiqueta: etiquetaAccion(a, p),
       alElegir: () => pedir(a, p),
     }));

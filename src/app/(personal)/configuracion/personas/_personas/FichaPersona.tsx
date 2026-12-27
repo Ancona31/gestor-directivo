@@ -21,6 +21,7 @@ import {
   nombreTres,
   textoEnvio,
   textoUltimoIngreso,
+  textoSinCodigo,
   tipoDeCodigoPara,
   type PersonaAcceso,
 } from "@/lib/acceso/accesos-jefatura";
@@ -301,6 +302,9 @@ export function FichaPersona({
   }
 
   const estadoAcceso = acceso ? insigniasDe(acceso, anio) : [];
+  const sinCodigo = acceso && textoSinCodigo(acceso, hoy, anio);
+  // Al suplente de fuera que hoy no puede tener código no le falta nada: se dicen sus fechas.
+  const faltaPin = sinPin(acceso) && !sinCodigo;
   const envio = acceso && !acceso.ultimoIngreso ? textoEnvio(acceso, new Date(), zona) : null;
   const tipoCodigo = acceso ? tipoDeCodigoPara(acceso) : "alta";
   const nEquipos = equipos?.length ?? acceso?.equipos ?? p.dispositivos;
@@ -435,13 +439,13 @@ export function FichaPersona({
         estado={
           !p.activo
             ? "Ya no entra"
-            : sinPin(acceso)
+            : faltaPin
               ? "Falta su PIN"
               : acceso
-                ? (estadoAcceso[0]?.texto ?? "Activo")
+                ? (estadoAcceso.at(-1)?.texto ?? "Activo")
                 : "Activo"
         }
-        atencion={p.activo && (sinPin(acceso) || Boolean(p.pinBloqueadoHasta))}
+        atencion={p.activo && (faltaPin || Boolean(p.pinBloqueadoHasta))}
         abierta
       >
         {acceso ? (
@@ -455,25 +459,29 @@ export function FichaPersona({
                 (sinPin(acceso) ? "Aún no lo crea" : textoUltimoIngreso(acceso, new Date(), zona))
               }
             />
-            <FilaLista
-              icono="enviar"
-              colorIcono="azul"
-              titulo={
-                <span className="text-acento">
-                  {tipoCodigo === "alta"
-                    ? "Mandar otro código de alta"
-                    : "Mandar código para crear PIN nuevo"}
-                </span>
-              }
-              detalle={
-                telegram && acceso.telefonoTapado
-                  ? `Por Telegram al ${acceso.telefonoTapado}`
-                  : acceso.telefonoTapado
-                    ? "Se lo compartes tú"
-                    : "Sin teléfono: se lo compartes tú"
-              }
-              onClick={() => setVistaAcceso("codigo")}
-            />
+            {sinCodigo ? (
+              <FilaLista icono="reloj" colorIcono="gris" titulo={sinCodigo} />
+            ) : (
+              <FilaLista
+                icono="enviar"
+                colorIcono="azul"
+                titulo={
+                  <span className="text-acento">
+                    {tipoCodigo === "alta"
+                      ? "Mandar otro código de alta"
+                      : "Mandar código para crear PIN nuevo"}
+                  </span>
+                }
+                detalle={
+                  telegram && acceso.telefonoTapado
+                    ? `Por Telegram al ${acceso.telefonoTapado}`
+                    : acceso.telefonoTapado
+                      ? "Se lo compartes tú"
+                      : "Sin teléfono: se lo compartes tú"
+                }
+                onClick={() => setVistaAcceso("codigo")}
+              />
+            )}
             <FilaLista
               icono="telefono"
               colorIcono="gris"

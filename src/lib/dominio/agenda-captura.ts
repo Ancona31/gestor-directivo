@@ -9,6 +9,7 @@ import type {
   GuardiaAgenda,
   ReglasResidentes,
   ResidenteAgenda,
+  SuplenteDeFuera,
   SuplentesDeGuardia,
   DatosEvento,
 } from "./agenda";
@@ -30,6 +31,8 @@ export interface PersonaCaptura {
   nombre: string;
   tipo: "jefe" | "medico_base" | "residente";
   grado: string | null;
+  /** No es del servicio: solo entra en las ausencias que suple. */
+  deFuera?: boolean;
 }
 
 export interface ParaCapturar {
@@ -56,9 +59,10 @@ const porGrado = <T extends { grado: string | null; nombre: string }>(a: T, b: T
 
 /** A quién elegir: con texto, los que lo llevan en el nombre; sin él, recientes, médicos y residentes. */
 export function personasParaElegir(
-  { personas, recientes }: ParaCapturar,
+  { personas: todas, recientes }: ParaCapturar,
   texto: string,
 ): { titulo: string | null; personas: PersonaCaptura[] }[] {
+  const personas = todas.filter((p) => !p.deFuera);
   const q = llano(texto.trim());
   if (q) return [{ titulo: null, personas: personas.filter((p) => llano(p.nombre).includes(q)) }];
   const ultimas = recientes.flatMap((id) => personas.filter((p) => p.id === id));
@@ -404,11 +408,20 @@ export const enPalabras = (
 
 export const textoGuardias = (n: number): string => `${n} ${n === 1 ? "guardia" : "guardias"}`;
 
-/** Las cirugías por operar de una persona en esas fechas, en orden. */
+/** ¿Entra ese día? El de fuera, solo si suple a alguien. */
+export const entraEl = (l: Leido, p: Pick<PersonaCaptura, "id" | "deFuera">, dia: string) =>
+  !p.deFuera || l.ausencias.some((a) => a.suplente?.id === p.id && dentro(a, dia));
+
+/** Lo mismo que pide la base para darlo de alta (app.suplente_de_fuera, 1562). */
+export const fueraListo = ({ nombre, matricula }: SuplenteDeFuera): boolean =>
+  nombre.trim().length >= 3 && /^\d{5,12}$/.test(matricula.replace(/[\s.-]/g, ""));
+
+/** Las cirugías por operar de una persona en esas fechas, en orden. `sinAcceso`: solo de los días que no entra. */
 export const cirugiasPorOperar = (
   l: Leido,
   persona: string,
   fechas: { desde: string; hasta: string },
+  sinAcceso = false,
 ): CirugiaCalendario[] =>
   l.cirugias
     .filter(
@@ -416,7 +429,8 @@ export const cirugiasPorOperar = (
         c.cirujanoId === persona &&
         c.dia >= l.hoy &&
         c.estado !== "realizada" &&
-        dentro(fechas, c.dia),
+        dentro(fechas, c.dia) &&
+        !(sinAcceso && entraEl(l, { id: persona, deFuera: true }, c.dia)),
     )
     .sort((a, b) => a.dia.localeCompare(b.dia) || a.inicio - b.inicio);
 

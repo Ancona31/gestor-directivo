@@ -842,6 +842,16 @@ li + li > .ca-ren::before {
   font-weight: 600;
   color: var(--color-texto-secundario);
 }
+.ca-fuera,
+.ca-fuera > div {
+  display: grid;
+  gap: 0.625rem;
+}
+@media (min-width: 480px) {
+  .ca-fuera > div {
+    grid-template-columns: 1fr 1fr;
+  }
+}
 .ca-opciones {
   display: grid;
   gap: 8px;

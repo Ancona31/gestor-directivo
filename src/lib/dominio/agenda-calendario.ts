@@ -53,6 +53,8 @@ export interface CirugiaCalendario {
 
 export interface Calendario {
   agenda: Agenda;
+  /** Suplentes que no son del servicio: solo entran en las ausencias que suplen. */
+  deFuera?: string[];
   /** Nulo: no se pudieron leer las cirugías ni los festivos. */
   quirofano: {
     cirugias: CirugiaCalendario[];
@@ -294,13 +296,24 @@ export interface DiaCalendario {
   r1: { anio: number; decision: DecisionR1 | null } | null;
 }
 
+const porOperar = (c: CirugiaCalendario, mirada: Mirada) =>
+  mirada.esJefe && (c.dia >= mirada.hoy || !yaTermino(c, mirada)) && c.estado !== "realizada";
+
 /** ¿El cirujano está ausente ese día y aún no se opera? */
 const conMedicoAusente = (c: CirugiaCalendario, agenda: Agenda, mirada: Mirada) =>
-  mirada.esJefe &&
-  (c.dia >= mirada.hoy || !yaTermino(c, mirada)) &&
-  c.estado !== "realizada" &&
-  c.cirujanoId !== null &&
+  porOperar(c, mirada) &&
   agenda.ausencias.some((a) => a.persona.id === c.cirujanoId && toca(a, c.dia));
+
+/** ¿Es de un suplente de fuera que ese día no suple a nadie? Entonces no tiene acceso. */
+export const conMedicoSinAcceso = (
+  c: CirugiaCalendario,
+  { agenda, deFuera = [] }: Calendario,
+  mirada: Mirada,
+): boolean =>
+  porOperar(c, mirada) &&
+  c.cirujanoId !== null &&
+  deFuera.includes(c.cirujanoId) &&
+  !agenda.ausencias.some((a) => a.suplente?.id === c.cirujanoId && toca(a, c.dia));
 
 /** Un día con las capas encendidas. */
 export function diaDelCalendario(
@@ -314,7 +327,9 @@ export function diaDelCalendario(
   const cirugias = (capas.cirugias ? (quirofano?.cirugias ?? []) : [])
     .filter((x) => x.dia === dia)
     .sort((a, b) => a.inicio - b.inicio || a.sala.localeCompare(b.sala, "es"));
-  const alertas = cirugias.filter((x) => conMedicoAusente(x, agenda, mirada));
+  const alertas = cirugias.filter(
+    (x) => conMedicoAusente(x, agenda, mirada) || conMedicoSinAcceso(x, c, mirada),
+  );
   return {
     dia,
     festivo: (capas.festivos && quirofano?.festivos[dia]) || null,

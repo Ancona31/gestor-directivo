@@ -14,10 +14,17 @@ import { choqueDeError, quienLoCambio, quienYCuando, type Choque } from "@/lib/d
 /**
  * `choque`: otra persona cambió antes el mismo dato (qué hay, quién y cuándo), para la tarjeta. `viejo`: también lo
  * cambió, pero no hay un dato que enseñar (se retiró, se dio de baja): el error ya lo dice y volver a guardar es otro
- * guardado, con otra clave.
+ * guardado, con otra clave. `confirmar`: no se guardó; falta que digan si se trata de esta persona.
  */
 export type Resultado<T = undefined> =
-  { ok: true; valor: T } | { ok: false; error: string; choque?: Choque; viejo?: true };
+  | { ok: true; valor: T }
+  | {
+      ok: false;
+      error: string;
+      choque?: Choque;
+      viejo?: true;
+      confirmar?: { id: string; nombre: string };
+    };
 
 /** Lo que devuelve un caso de uso: el resultado tal cual y si quien llama debe refrescar. */
 export interface Salida<T = undefined> {

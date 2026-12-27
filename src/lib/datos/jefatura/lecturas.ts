@@ -3,8 +3,10 @@ import type { EnvioDeCodigo, EstadoAcceso, PersonaAcceso } from "@/lib/acceso/ac
 import { empresasDe, empresasParaAcceso, type EmpresaProveedora } from "@/lib/acceso/proveedor";
 import { solicitudDeFila, type SolicitudBandeja } from "@/lib/acceso/registro";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
+import { leerDeFuera, leerLoQueSuplen } from "@/lib/datos/agenda";
 import { leerEmpresas } from "@/lib/datos/material/lecturas";
 import { diaDeGuardiaEn, fechaEn } from "@/lib/dominio/fechas";
+import { periodoDeFuera } from "@/lib/dominio/agenda";
 import { sumarDias } from "@/lib/dominio/guardias";
 import type {
   ActividadSemanal,
@@ -305,17 +307,23 @@ export interface LugarRol {
 
 /** Médicos de base activos con su lugar en el rol (app.rol_del_servicio). */
 export async function leerRol(cliente: ClienteSupabase): Promise<LugarRol[]> {
-  const { data, error } = await cliente.schema("app").rpc("rol_del_servicio", {});
-  if (error || !data) falla("el rol", error);
-  return data.map((r) => ({
-    id: r.personal_id,
-    nombre: r.nombre_completo,
-    ordenRol: r.orden_rol,
-    ausente: r.ausente,
-    ausenteHasta: r.ausente_hasta,
-    ultimo: r.ultimo,
-    siguiente: r.siguiente,
-  }));
+  const [{ data, error }, deFuera] = await Promise.all([
+    cliente.schema("app").rpc("rol_del_servicio", {}),
+    leerDeFuera(cliente),
+  ]);
+  if (error || !data || !deFuera) falla("el rol", error);
+  // El suplente de fuera no entra al rol (1562).
+  return data
+    .filter((r) => !deFuera.includes(r.personal_id))
+    .map((r) => ({
+      id: r.personal_id,
+      nombre: r.nombre_completo,
+      ordenRol: r.orden_rol,
+      ausente: r.ausente,
+      ausenteHasta: r.ausente_hasta,
+      ultimo: r.ultimo,
+      siguiente: r.siguiente,
+    }));
 }
 
 // ── Configuración ─────────────────────────────────────────────────────────────
@@ -798,24 +806,36 @@ function envio(
 export async function leerAccesosDelServicio(
   cliente: ClienteSupabase,
 ): Promise<AccesosDelServicio> {
-  const [filas, resumen, direccion, residentes, colegiada, proveedores, invitacion, material] =
-    await Promise.all([
-      cliente.schema("app").rpc("accesos_del_servicio"),
-      cliente.schema("app").rpc("resumen_accesos_del_servicio"),
-      cliente.schema("app").rpc("direccion_del_hospital"),
-      cliente.from("residentes").select("personal_id, grado"),
-      cliente.schema("app").rpc("personas_de_la_colegiada"),
-      cliente.schema("app").rpc("proveedores_del_servicio"),
-      cliente.schema("app").rpc("invitacion_de_mi_servicio"),
-      // Si Material no responde, Accesos sigue: quedan las empresas de las cuentas y, al guardar, el
-      // servidor vuelve a buscar la empresa.
-      leerEmpresas(cliente).catch(() => null),
-    ]);
+  const [
+    filas,
+    resumen,
+    direccion,
+    residentes,
+    colegiada,
+    proveedores,
+    invitacion,
+    material,
+    suplen,
+  ] = await Promise.all([
+    cliente.schema("app").rpc("accesos_del_servicio"),
+    cliente.schema("app").rpc("resumen_accesos_del_servicio"),
+    cliente.schema("app").rpc("direccion_del_hospital"),
+    cliente.from("residentes").select("personal_id, grado"),
+    cliente.schema("app").rpc("personas_de_la_colegiada"),
+    cliente.schema("app").rpc("proveedores_del_servicio"),
+    cliente.schema("app").rpc("invitacion_de_mi_servicio"),
+    // Si Material no responde, Accesos sigue: quedan las empresas de las cuentas y, al guardar, el
+    // servidor vuelve a buscar la empresa.
+    leerEmpresas(cliente).catch(() => null),
+    leerLoQueSuplen(cliente),
+  ]);
+  if (!suplen) falla("los suplentes de fuera", null);
   if (filas.error || !filas.data) falla("los accesos", filas.error);
   if (resumen.error) falla("el resumen de accesos", resumen.error);
   if (direccion.error) falla("la dirección del hospital", direccion.error);
   const grado = new Map((residentes.data ?? []).map((r) => [r.personal_id, r.grado]));
 
+  const hoy = resumen.data?.[0]?.hoy ?? "";
   const personas = filas.data.map((f): PersonaAcceso => ({
     id: f.personal_id,
     nombre: f.nombre,
@@ -824,7 +844,10 @@ export async function leerAccesosDelServicio(
     estado: estado(f.estado),
     codigo: codigo(f.codigo_tipo, f.codigo_vence_en),
     vencioEn: f.codigo_vencio_en ?? null,
-    fin: f.fin_acceso,
+    fin: suplen.has(f.personal_id) ? null : f.fin_acceso,
+    fuera: suplen.has(f.personal_id)
+      ? periodoDeFuera(suplen.get(f.personal_id) ?? [], hoy)
+      : undefined,
     ultimoIngreso: f.ultimo_ingreso,
     equipos: f.equipos ?? 0,
     faltaFoto: f.falta_foto === true,

@@ -447,5 +447,33 @@ begin
   return v_id;
 end $$;
 
+-- «X de Y con PIN»: el de fuera solo cuenta mientras entra.
+create or replace function app.resumen_accesos_del_servicio()
+returns table(total integer, con_pin integer, enlaces_hasta date, hoy date, plazo_iniciado boolean, con_enlace integer)
+language plpgsql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+declare
+  v_servicio uuid := app.servicio_id();
+  v_unidad uuid := app.unidad_id();
+begin
+  if v_servicio is null or not app.es_jefe() then
+    raise exception 'Solo el jefe del servicio o su suplente' using errcode = '42501';
+  end if;
+  return query
+    select count(*)::integer,
+           count(*) filter (where exists (select from privado.pines k
+                                           where k.personal_id = p.id and k.hash is not null
+                                             and k.version = 2 and k.apagado_en is null))::integer,
+           app.enlaces_hasta(v_servicio),
+           app.hoy_del_servicio(v_servicio),
+           app.enlaces_hasta(v_servicio) is not null,
+           count(*) filter (where exists (select from privado.enlaces_acceso e
+                                           where e.personal_id = p.id and e.servicio_id = v_servicio
+                                             and e.revocado_en is null and not e.para_piso))::integer
+      from public.personal p
+     where p.servicio_id = v_servicio and p.unidad_id = v_unidad and p.activo
+       and p.tipo in ('medico_base', 'residente')
+       and not (app.es_de_fuera(p.id) and app.fin_de_acceso(p.id) < app.hoy_del_servicio(v_servicio));
+end $$;
+
 revoke all on function app.es_de_fuera(uuid) from public, anon, authenticated, service_role;
 revoke all on function app.suplente_de_fuera(public.personal, jsonb) from public, anon, authenticated, service_role;

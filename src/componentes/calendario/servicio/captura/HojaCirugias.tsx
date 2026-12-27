@@ -17,6 +17,7 @@ import {
 import {
   ausenteEl,
   cirugiasPorOperar,
+  entraEl,
   esHabil,
   esResidente,
   festivoDe,
@@ -43,6 +44,7 @@ export function HojaCirugias({
   t,
   persona,
   fechas,
+  sinAcceso = false,
 }: { t: Taller } & Omit<Extract<PasoCaptura, { tipo: "cirugias" }>, "tipo">) {
   const { guardarEnAgenda } = t;
   const { leido, pedir, estan, fallo, releer } = useLeido(t.calendario);
@@ -59,7 +61,7 @@ export function HojaCirugias({
     if (t.abierta) pedir(porLeer.split(","));
   }, [t.abierta, pedir, porLeer]);
 
-  const ahora = cirugiasPorOperar(leido, persona.id, fechas);
+  const ahora = cirugiasPorOperar(leido, persona.id, fechas, sinAcceso);
   const nuevas = ahora.filter((c) => !vistas.some((v) => v.id === c.id));
   if (nuevas.length)
     setVistas(
@@ -168,7 +170,9 @@ export function HojaCirugias({
           tono={faltan.length ? "rojo" : undefined}
           icono={faltan.length ? "atencion" : "exito"}
         >
-          Tiene {textoCirugias(vistas.length)} en esas fechas
+          {sinAcceso
+            ? `Ya no tiene acceso y tiene ${textoCirugias(vistas.length)}`
+            : `Tiene ${textoCirugias(vistas.length)} en esas fechas`}
           {faltan.length && faltan.length < vistas.length
             ? ` · ${faltan.length === 1 ? "falta" : "faltan"} ${faltan.length}`
             : ""}
@@ -257,6 +261,9 @@ function Tarjeta({
   alMover: (dia: string, festivoOk?: boolean) => void;
 }) {
   const medico = c.cirujanoId ?? "";
+  const cirujano = para?.personas.find((p) => p.id === medico);
+  const noPuede = (dia: string) =>
+    !!ausenteEl(leido, medico, dia) || (!!cirujano && !entraEl(leido, cirujano, dia));
   const suplente = ausenteEl(leido, medico, c.dia)?.suplente;
   const puede = suplente && !ausenteEl(leido, suplente.id, c.dia) ? suplente : null;
   const deQuirofano = para?.quirofano[medico] ?? [];
@@ -314,7 +321,13 @@ function Tarjeta({
           etiqueta="Otro cirujano"
           ocupado={ocupado}
           opciones={para.personas
-            .filter((p) => !esResidente(p) && p.id !== medico && p.id !== puede?.id)
+            .filter(
+              (p) =>
+                !esResidente(p) &&
+                p.id !== medico &&
+                p.id !== puede?.id &&
+                entraEl(leido, p, c.dia),
+            )
             .map((p) => {
               const ausente = notaDeAusencia(leido, p.id, c.dia);
               return {
@@ -344,13 +357,11 @@ function Tarjeta({
                 d > leido.hoy &&
                 deQuirofano.includes(diaSemana(d) || 7) &&
                 esHabil(leido, d) &&
-                !ausenteEl(leido, medico, d)
+                !noPuede(d)
                   ? "punto"
                   : null
               }
-              deshabilitado={(d) =>
-                ocupado || d < leido.hoy || d === c.dia || !!ausenteEl(leido, medico, d)
-              }
+              deshabilitado={(d) => ocupado || d < leido.hoy || d === c.dia || noPuede(d)}
               alElegir={(d) => alMover(d)}
             />
           </div>

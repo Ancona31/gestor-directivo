@@ -11,7 +11,10 @@ import {
   telefonoLegible,
 } from "@/lib/acceso/mensaje-codigo";
 import type { TelefonoVisto } from "@/lib/acceso/guardado-datos";
+import { leerLoQueSuplen } from "@/lib/datos/agenda";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
+import { periodoDeFuera } from "@/lib/dominio/agenda";
+import { fechaEn } from "@/lib/dominio/fechas";
 import { guardarTelefono } from "@/lib/datos/jefatura/datos-personas";
 import type { Choque } from "@/lib/dominio/guardado";
 import type { Proteccion } from "@/lib/dominio/guardado-personas";
@@ -727,9 +730,17 @@ export async function leerTelefono(
  * (0822 lo impide; sería una base rota), «no_leido» si la lectura de la dirección falló (otra vez
  * puede salir) o null si la persona ya no la administra quien llama.
  */
-type DatosMensajeDe = (
-  personaId: string,
-) => { nombre: string; servicio: string; direccion: string } | "sin_direccion" | "no_leido" | null;
+type DatosMensajeDe = (personaId: string) =>
+  | {
+      nombre: string;
+      servicio: string;
+      direccion: string;
+      /** Suplente de fuera: los días que entra. */
+      suple?: { desde: string; hasta: string }[];
+    }
+  | "sin_direccion"
+  | "no_leido"
+  | null;
 
 /**
  * Nombre de cada persona, su servicio y la dirección del hospital, con la sesión de quien llama
@@ -740,12 +751,13 @@ async function datosParaLosMensajes(cliente: ClienteSupabase): Promise<DatosMens
   const app = cliente.schema("app");
   // Jefatura: su gente de Piso. Moderador: su colegiada (42501 a quien no modera: lista vacía).
   // Proveedores: solo la jefatura (42501 a los demás: lista vacía).
-  const [piso, dirPiso, colegiada, dirColegiada, proveedores] = await Promise.all([
+  const [piso, dirPiso, colegiada, dirColegiada, proveedores, suplen] = await Promise.all([
     app.rpc("accesos_del_servicio"),
     app.rpc("direccion_del_hospital"),
     app.rpc("personas_de_la_colegiada"),
     app.rpc("hospital_de_la_colegiada"),
     app.rpc("proveedores_del_servicio"),
+    leerLoQueSuplen(cliente),
   ]);
   const dp = dirPiso.data?.[0];
   const dc = dirColegiada.data?.[0];
@@ -754,9 +766,14 @@ async function datosParaLosMensajes(cliente: ClienteSupabase): Promise<DatosMens
       piso.data?.find((p) => p.personal_id === personaId) ??
       proveedores.data?.find((p) => p.personal_id === personaId && p.activo);
     if (dePiso) {
-      if (dirPiso.error) return "no_leido";
+      if (dirPiso.error || !suplen) return "no_leido";
       return dp?.codigo
-        ? { nombre: dePiso.nombre, servicio: dp.servicio, direccion: `${origen}/h/${dp.codigo}` }
+        ? {
+            nombre: dePiso.nombre,
+            servicio: dp.servicio,
+            direccion: `${origen}/h/${dp.codigo}`,
+            suple: suplen.get(personaId),
+          }
         : "sin_direccion";
     }
     const deColegiada = colegiada.data?.find((p) => p.personal_id === personaId);
@@ -824,10 +841,13 @@ export async function mensajesParaCompartir(
     if (datos === "sin_direccion") return { ok: false, error: SIN_DIRECCION };
     if (datos === "no_leido") return { ok: false, error: NO_LEIDO };
     if (!datos) return { ok: false, error: YA_NO_ADMINISTRAS };
+    const { suple = [], ...suyos } = datos;
+    const dias = periodoDeFuera(suple, fechaEn(new Date(), d.zona));
     return {
       ok: true,
       mensaje: mensajeParaCompartir({
-        ...datos,
+        ...suyos,
+        desde: dias?.cuando === "despues" ? dias.desde : null,
         codigo: d.codigo,
         tipo: d.tipo,
         venceEn: d.venceEn,
