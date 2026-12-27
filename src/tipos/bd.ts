@@ -309,8 +309,8 @@ export type Database = {
 "atencion_pidio_hoy":
 { Args: { "p": Omit<Database["public"]['Tables']["atencion_personas"]['Row'], Database["public"]['Tables']["atencion_personas"]['ComputedFields']> }; Returns: boolean
                            },
- "atencion_posibles_de":
- { Args: { "p": Omit<Database["public"]['Tables']["atencion_personas"]['Row'], Database["public"]['Tables']["atencion_personas"]['ComputedFields']> }; Returns: string[]
+"atencion_posibles_de":
+{ Args: { "p": Omit<Database["public"]['Tables']["atencion_personas"]['Row'], Database["public"]['Tables']["atencion_personas"]['ComputedFields']> }; Returns: string[]
                            },
 "atencion_queja":
 { Args: { "p_canal": string,"p_dia": string,"p_medico": string,"p_persona": string,"p_texto": string }; Returns: Json
