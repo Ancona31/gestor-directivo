@@ -354,3 +354,9 @@ Palabras de Ángel, en `docs/especificacion/origen/material-de-osteosintesis.md`
   4. Luego: pruebas, `1398` en base nueva con 1486 y 1487, navegador del Excel, el archivo real solo en consola con conteos, y PR. Decir que los porcentajes salen de un solo contrato, sin nada de su contenido. Revisa Quirófano.
 - **Después, 105 (vale):** «No se imprimió» quita solo esa marca y reabre la impresión; «Dejar sin imprimir» solo la quita.
 - **Trampa:** pasar `PGPASSWORD` a `dropdb` y `createdb`, o se quedan esperando. El montaje no tiene dónde guardar archivos ni avisos en vivo: fallan las pruebas que suben fotos y las de acomodo con «Sin conexión».
+
+### 02:20 UTC del 27-dic
+- **PR 320** en `1115346e`: Quirófano halló una media (la clave quitada con fecha y pedida en otro grupo regresaba al viejo); corregida, falta que la compruebe.
+- **PR 326** (74, `4f713221`) y **PR 327** (113, `ef560385`, provisional 1456): abiertos, con Quirófano. El Excel de Ángel se lee completo (199 de 199, solo conteos).
+- **318 pasa** en `606ac8ac`. Quirófano quitará «Pedir otra vez» en su PR de Ajustes, después del 320.
+- **Sigue el 105 (vale).**
