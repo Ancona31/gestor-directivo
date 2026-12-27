@@ -1457,6 +1457,7 @@ begin
     ('app.material_nombre_de(uuid, text)', '{}'),
     ('app.pedido_material(uuid, uuid)', '{authenticated}'),
     ('app.estados_material(uuid[], uuid[])', '{authenticated}'),
+    ('app.vale_impreso_mio(uuid)', '{authenticated}'),
     ('app.vale_material(uuid, uuid)', '{authenticated}'),
     ('app.fn_marcar_opcion_material(uuid, text, integer, jsonb, uuid)', '{authenticated}'),
     ('app.proveedor_de_la_sesion()', '{}'),

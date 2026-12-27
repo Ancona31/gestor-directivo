@@ -122,7 +122,8 @@ insert into valores values
   ('registrar_lectura', '{"accion": "ver"}'),
   ('suyo_o_del_jefe', '{"p_personal": "$5"}'),
   ('telefono_de', '{"p_persona": "$5"}'),
-  ('vale_material', '{"p_estancia": null}');
+  ('vale_material', '{"p_estancia": null}'),
+  ('vale_impreso_mio', '{"p_pedido": "$2"}');
 
 -- Fechas: «$ayer» y «$pasado» (pasado mañana).
 update valores set datos = replace(replace(datos::text, '$ayer', to_char(now() - interval '1 day', 'YYYY-MM-DD')), '$pasado', to_char(now() + interval '2 days', 'YYYY-MM-DD'))::jsonb;
@@ -207,6 +208,10 @@ insert into renglones values
   ('fotos_perfil', '{"id": 2, "personal_id": 5, "ruta": "2", "bytes": 1, "confirmada_en": "now"}'),
   ('privado.solicitudes_acceso', '{"id": 2, "categoria": "colegiada_medico", "nombre": "Solicitante", "equipo": "\\x0000000000000000000000000000000000000000000000000000000000000000", "personal_id": null}'),
   ('privado.enlaces_acceso', '{"id": 2, "ambito": "personal", "personal_id": 5}'),
+  -- Una solicitud recién impresa por quien pregunta.
+  ('solicitudes_material', '{"id": 2, "cirugia_id": 2, "cirugia_otro_id": null, "estancia_id": null, "pendiente_id": null, "clave_idempotencia": 2}'),
+  ('solicitud_material_pedidos', jsonb_build_object('impreso_en', now()) || '{"id": 2, "solicitud_id": 2, "folio": 9002, "clave_idempotencia": 2, "anulado_en": null,
+     "impreso_por": 5, "impresiones": [{"id": "12345678-1234-4123-8123-123456789012"}]}'),
   ('sesiones_dispositivo', '{"id": 9, "ambito": "personal", "personal_declarado_id": 5, "nombre_fijo": true, "origen": "enlace", "enlace_id": 2}'),
   ('auditoria.cambios', '{"tabla": "public.estancias", "operacion": "U"}');
 

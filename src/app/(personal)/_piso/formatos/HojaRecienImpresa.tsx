@@ -11,16 +11,18 @@ import type { PendienteDeHoja } from "../CicloPendiente";
 /** Lo que se hace con una impresión que no salió. `reabrir`: vuelve a abrir la impresión en ese toque. */
 export type AlNoSalio = (p: PendienteDeHoja, reabrir: boolean) => void;
 
-/** «No se imprimió» y «Dejar pendiente», del mismo peso. */
+/** «No se imprimió» y «Dejar pendiente», del mismo peso. En el vale, `dejar` dice «Dejar sin imprimir». */
 export function BotonesNoSalio({
   texto,
   alElegir,
+  dejar = "Dejar pendiente",
   chicos = false,
   deshabilitado = false,
 }: {
   /** El pendiente, para quien no ve la pantalla. */
   texto: string;
   alElegir: (reabrir: boolean) => void;
+  dejar?: string;
   /** En el renglón: discretos, con su zona de toque completa. */
   chicos?: boolean;
   deshabilitado?: boolean;
@@ -30,7 +32,7 @@ export function BotonesNoSalio({
       {(
         [
           ["No se imprimió", true],
-          ["Dejar pendiente", false],
+          [dejar, false],
         ] as const
       ).map(([etiqueta, reabrir]) => (
         <button

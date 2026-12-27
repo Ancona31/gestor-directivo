@@ -44,10 +44,12 @@ export const YA_LLEGO_MATERIAL = "Ya llegó el material";
 export interface MaterialGuardado {
   folio: number;
   impresoEn: string | null;
+  /** La impresión que quien mira puede quitar: la última, suya y de menos de 10 minutos (1414, 1443). */
+  impresion: string | null;
 }
 
 /** «Vale impreso · M-000005» o, si no se ha impreso, «Material guardado». */
-export const textoMaterialGuardado = (m: MaterialGuardado): string =>
+export const textoMaterialGuardado = (m: Omit<MaterialGuardado, "impresion">): string =>
   m.impresoEn ? `Vale impreso · ${folioDeVale(m.folio)}` : "Material guardado";
 
 /** Lo que se sabe de las cirugías de un paciente (`FilaPaciente`), para decidir si lleva material. */

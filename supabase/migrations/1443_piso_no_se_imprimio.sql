@@ -292,3 +292,25 @@ revoke all on function app.quien_cambio_tras_pedir(public.pendientes, timestampt
   app.fn_no_se_imprimio(uuid, uuid), app.solicitud_json(uuid)
   from public, anon, authenticated, service_role;
 grant execute on function app.fn_no_se_imprimio(uuid, uuid) to authenticated;
+
+-- El vale de material (1414) también se corrige desde las listas de Piso: con qué se cumplió su pendiente trae la impresión
+-- que quien mira puede quitar. La regla es la de Material; aquí se busca por su id, dentro del servicio de la sesión.
+create function app.vale_impreso_mio(p_pedido uuid) returns uuid
+language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+  select app.material_impresion_mia(x) from public.solicitud_material_pedidos x
+   where x.id = p_pedido and x.servicio_id = app.servicio_id() and x.unidad_id = app.unidad_id()
+$$;
+revoke all on function app.vale_impreso_mio(uuid) from public, anon, authenticated, service_role;
+grant execute on function app.vale_impreso_mio(uuid) to authenticated;
+
+do $$
+declare
+  f constant regprocedure := 'app.resultado_de_pendiente(public.pendientes)'::regprocedure;
+  viejo constant text := $v$jsonb_build_object('folio', x.folio, 'impreso_en', x.impreso_en)$v$;
+  def text := pg_get_functiondef(f);
+begin
+  if (length(def) - length(replace(def, viejo, ''))) / length(viejo) <> 1 then
+    raise exception 'app.resultado_de_pendiente cambió: revisa 1443';
+  end if;
+  execute replace(def, viejo, $v$jsonb_build_object('folio', x.folio, 'impreso_en', x.impreso_en, 'impresion', app.vale_impreso_mio(x.id))$v$);
+end $$;

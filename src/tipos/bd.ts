@@ -6075,6 +6075,9 @@ export type Database = {
 "uso_servicio_hospital":
 { Args: { "p_servicio": string }; Returns: Json
                            },
+"vale_impreso_mio":
+{ Args: { "p_pedido": string }; Returns: string
+                           },
 "vale_material":
 { Args: { "p_cirugia": string,"p_estancia": string }; Returns: Json
                            },

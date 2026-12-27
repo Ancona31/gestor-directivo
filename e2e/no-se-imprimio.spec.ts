@@ -367,6 +367,48 @@ test("«Formatos»: con varios pregunta de cuál; sin ninguno, imprime y no avan
   await ctx.close();
 });
 
+test("el vale de material se corrige desde Pendientes, sin reabrir el pendiente", async ({
+  browser,
+}) => {
+  const e = await escenario(["414"]);
+  const id = await e.crear("414", "material_osteosintesis");
+  const estancia = uuid(e.estancias["414"]);
+  const d = await dispositivoDe(e.j.servicioId, e.j.residente);
+  const pedido = await d.schema("app").rpc("fn_pedir_material", {
+    p_estancia: estancia,
+    p_opciones: [{ renglones: [{ tipo: "pieza", clave: "060.725.1642" }] }],
+  } as never);
+  if (pedido.error) throw new Error(`material: ${pedido.error.message}`);
+  const marcado = await d
+    .schema("app")
+    .rpc("fn_marcar_vale_impreso", { p_estancia: estancia, p_clave: randomUUID() } as never);
+  if (marcado.error) throw new Error(`vale: ${marcado.error.message}`);
+  const vale = () =>
+    psql(`select jsonb_array_length(x.impresiones) || ' ' || p.estado
+            from public.pendientes p, public.solicitud_material_pedidos x
+            join public.solicitudes_material m on m.id = x.solicitud_id
+           where p.id = '${uuid(id)}' and m.estancia_id = '${estancia}' and x.anulado_en is null`);
+  expect(vale()).toBe("1 resuelto");
+  const ctx = await contexto(browser);
+  const page = await entrar(ctx, e.j.servicioId, e.j.residente);
+  await page.goto("/pendientes");
+  const hechos = page.getByRole("button", { name: /1 hecho/ }).first();
+  await esperarHidratacion(hechos);
+  if (!(await page.locator("[data-vale-no-salio]:visible").count())) await hechos.click();
+  const botones = page.locator("[data-vale-no-salio]:visible").first();
+  await expect(botones.getByRole("button", { name: /Ya la entregué/ })).toHaveCount(0);
+  // Vuelve a abrir la impresión: queda una sola, la nueva.
+  await botones.locator("[data-no-se-imprimio]").click();
+  await expect.poll(() => cuantasImpresiones(page), { timeout: 45_000 }).toBe(1);
+  await expect.poll(vale).toBe("1 resuelto");
+  await page.mouse.move(300, 400);
+  await page.mouse.move(420, 420);
+  // Y desde el renglón, ya con la nueva, se deja sin imprimir.
+  await botones.locator("[data-dejar-pendiente]").click();
+  await expect.poll(vale).toBe("0 resuelto");
+  await ctx.close();
+});
+
 /** Las hojas para el papel (300 ppp) tardan 4 s; las de la vista previa, lo de siempre. */
 function papelLento() {
   const original = HTMLCanvasElement.prototype.toBlob;

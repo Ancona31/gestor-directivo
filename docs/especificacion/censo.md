@@ -180,7 +180,7 @@ En un paciente ya operado (en Quirófano o ingresado como posquirúrgico, tambi�
   - **«Imprimir todas»:** ninguna se imprimió, o elegir cuáles.
   - **Si algo cambió después** (una foto, resultados, otra persona a cargo, «No se pudo»), no se toca ni se imprime nada: dice qué y quién. El historial guarda quién dijo que no se imprimió y cuándo.
   - La que regresó dice «la hoja ya tiene folio…» y sale con esa misma; «Cambiar lo que se pide» hace otra con folio nuevo.
-- **«Ya la entregué sin imprimir»** está en la hoja de cada solicitud (también si ya tiene folio), en «Imprimir todas» y en «Formatos». En el vale de material no.
+- **«Ya la entregué sin imprimir»** está en la hoja de cada solicitud (también si ya tiene folio), en «Imprimir todas» y en «Formatos». En el vale de material no: ahí, por 10 minutos y a quien lo imprimió, el renglón ya hecho trae «No se imprimió» y «Dejar sin imprimir», que no reabren el pendiente.
 - **Imprimir desde «Formatos» avanza el pendiente** que esa hoja cumple. Si puede ser de varios, o la hoja trae solo una parte, pregunta de cuál es antes de registrarla; si no es de ninguno, se imprime y no avanza nada.
 - **Cerrar una hoja de imprimir mientras se prepara la cancela:** no abre la impresión ni marca nada. Lo que ya llegó a la impresión salió, y se marca aunque la hoja se haya cerrado.
 - **«Imprimir todas» y cada «Imprimir» de esa hoja** pasan la solicitud a «recabar», la imprima quien la imprima. Si una no se pudo marcar, las demás siguen, se dice cuál faltó y «Marcar las que faltaron» lo intenta sin volver a imprimir. Con más de 40 salen por tandas, una tras otra: en Chrome y Edge sin tocar nada más; en Safari, Firefox y el teléfono, un toque por tanda.

@@ -117,6 +117,7 @@ import {
   solicitarSinImprimirAccion,
 } from "./acciones-ciclo";
 import { HojaHilo, type HiloAbierto } from "./HojaHilo";
+import { ValeDelPiso, type ValeQueNoSalio } from "./ValeDelPiso";
 import { PanelMaterial, type MaterialDePaciente } from "./PanelMaterial";
 import { CONFIG_LABS_FABRICA, type ConfigLabs } from "@/lib/dominio/historico-labs";
 import { CapturarLabs } from "./LabsPorBateria";
@@ -326,6 +327,8 @@ interface ValorPiso {
    * todos sus pendientes de material abren el mismo pedido.
    */
   elegirMaterial: (m: { estanciaId: string; paciente?: string; escrito?: string | null }) => void;
+  /** El vale de material que no salió: lo quita (y lo vuelve a abrir). El pendiente no cambia. */
+  valeNoSalio: (v: ValeQueNoSalio) => void;
   /** Sube cada vez que se guarda material: quien lo enseña lo vuelve a leer. */
   versionMaterial: number;
   /** «No se imprimió»: regresar una impresión, varias, y las que salieron juntas la última vez. */
@@ -622,6 +625,16 @@ export function ProveedorPiso({
     },
     [pacientes],
   );
+  // Un vale que no salió: `n` lo vuelve a montar en cada toque.
+  const [vale, setVale] = useState<{ de: ValeQueNoSalio; n: number } | null>(null);
+  const valeNoSalio = useCallback(
+    (de: ValeQueNoSalio) => setVale((v) => ({ de, n: (v?.n ?? 0) + 1 })),
+    [],
+  );
+  const alCambiarVale = () => {
+    setVersionMaterial((v) => v + 1);
+    iniciar(() => router.refresh());
+  };
   const imprimirSolicitud = useCallback(
     (x: SolicitudAbierta) => {
       setFormatosDe(null);
@@ -1302,6 +1315,7 @@ export function ProveedorPiso({
       umbralEspera,
       imprimirSolicitud,
       elegirMaterial,
+      valeNoSalio,
       versionMaterial,
       impresion,
       abrirFormatos,
@@ -1336,6 +1350,7 @@ export function ProveedorPiso({
       umbralEspera,
       imprimirSolicitud,
       elegirMaterial,
+      valeNoSalio,
       versionMaterial,
       impresion,
       abrirFormatos,
@@ -1638,8 +1653,10 @@ export function ProveedorPiso({
           key={material.n}
           de={material.de}
           alGuardar={() => setVersionMaterial((v) => v + 1)}
+          alImprimir={alCambiarVale}
         />
       ) : null}
+      {vale ? <ValeDelPiso key={vale.n} de={vale.de} alCambiar={alCambiarVale} /> : null}
       <HojaHilo
         abierto={hiloAbierto}
         alCerrar={() => setHiloAbierto(null)}

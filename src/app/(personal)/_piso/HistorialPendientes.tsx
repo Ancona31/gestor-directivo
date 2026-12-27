@@ -63,6 +63,7 @@ import { HojaLabEspecial } from "./HojaLabEspecial";
 import { useDetallesPersonal } from "./detalles-personal";
 import { fechaCorta, iconoDePendiente } from "./piezas";
 import { BloqueDesdeElPase, DetalleResultado, ResultadoEnRenglon } from "./ResultadoDePendiente";
+import { BotonesDelVale } from "./ValeDelPiso";
 import { guardarAccion } from "@/lib/navegacion/acciones";
 import { SIN_RESPUESTA } from "@/lib/navegacion/leer-api";
 
@@ -306,6 +307,7 @@ export function DetallePendiente({
   const [agregando, setAgregando] = useState(false);
   const nota = r ? notaDelCierre(r.cierre_nota, r.resultado) : null;
   const guardado = r ? leerResultado(r.resultado)?.material : null;
+  const impresionDelVale = r?.se_deshizo ? null : guardado?.impresion;
   const deshecho = r?.se_deshizo ?? r?.deshecho;
 
   function deshacer() {
@@ -515,6 +517,21 @@ export function DetallePendiente({
             ) : null}
             {/* Lo que se registró al cerrar (t1): valores, valoración, hoja. */}
             {r.se_deshizo ? null : <DetalleResultado r={r} alVerEstudios={alVerEstudios} />}
+            {impresionDelVale ? (
+              <BotonesDelVale
+                impresion={impresionDelVale}
+                texto={texto}
+                alElegir={(reabrir) => {
+                  alCerrar();
+                  piso.valeNoSalio({
+                    estanciaId,
+                    paciente: paciente ?? "",
+                    impresion: impresionDelVale,
+                    reabrir,
+                  });
+                }}
+              />
+            ) : null}
             {!fotos.length && conFoto && e !== "anulado" && !r.se_deshizo ? (
               <Lista>
                 <FilaLista

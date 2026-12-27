@@ -11,6 +11,7 @@ import {
   enEsperaDelHilo,
   fotoAlRecabar,
   impresionQueRegresa,
+  leerResultado,
   MINUTOS_RECIEN_IMPRESA,
   recienImpresa,
   type SolicitudPendiente,
@@ -36,6 +37,7 @@ import { contextoPendiente, usePiso } from "../../_piso/contexto";
 import { BotonesNoSalio } from "../../_piso/formatos/HojaRecienImpresa";
 import { RenglonAntecedente } from "../../_piso/RenglonAntecedente";
 import { LineaResultado } from "../../_piso/ResultadoDePendiente";
+import { BotonesDelVale } from "../../_piso/ValeDelPiso";
 import { useVista } from "./contexto-vista";
 import { PanelDePendiente, type PasoDePendiente } from "./PanelDePendiente";
 
@@ -191,6 +193,9 @@ export function RenglonPendiente({
   const tiempo = abierto
     ? tiempoDelPedido({ ...p, hojaRegresada: vigente?.x.hojaRegresada }, v.zona, v.generadoEn)
     : null;
+  // El vale de material recién impreso (1414): se puede quitar sin reabrir el pendiente.
+  const impresionDelVale =
+    s === "hecho" && !optimista && !quieto ? leerResultado(p.resultado)?.material?.impresion : null;
   const cierre = optimista ? "Hecho · ahora" : textoCierre(p, v.zona, v.fecha);
   const queda = quieto || paciente?.egresado ? null : quedaParaDeshacer(p, v.yo, v.generadoEn);
   const nota = notaDelCierre(p.nota, p.resultado);
@@ -437,6 +442,22 @@ export function RenglonPendiente({
                 resultado={p.resultado}
                 notaYaVisible
               />
+            ) : null}
+            {impresionDelVale ? (
+              <div className="pt-1.5">
+                <BotonesDelVale
+                  impresion={impresionDelVale}
+                  texto={texto}
+                  alElegir={(reabrir) =>
+                    piso.valeNoSalio({
+                      estanciaId: p.estanciaId,
+                      paciente: paciente?.nombre ?? "",
+                      impresion: impresionDelVale,
+                      reabrir,
+                    })
+                  }
+                />
+              </div>
             ) : null}
           </div>
           {queda ? (

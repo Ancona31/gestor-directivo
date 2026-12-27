@@ -182,7 +182,9 @@ export function leerResultado(crudo: unknown): ResultadoPendiente | null {
     actualizacion:
       a && texto(a.texto) && texto(a.en) ? { texto: texto(a.texto)!, en: texto(a.en)! } : null,
     material:
-      m && typeof m.folio === "number" ? { folio: m.folio, impresoEn: texto(m.impreso_en) } : null,
+      m && typeof m.folio === "number"
+        ? { folio: m.folio, impresoEn: texto(m.impreso_en), impresion: texto(m.impresion) }
+        : null,
     fotos: typeof c.fotos === "number" && c.fotos > 0 ? Math.floor(c.fotos) : 0,
     nota: texto(c.nota),
     agregados: lista(c.agregados).flatMap((g): AgregadoResultado[] => {
