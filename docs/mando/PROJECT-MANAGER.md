@@ -15,6 +15,7 @@ Eres el único que habla con Ángel sobre Argus. Repartes, das seguimiento y le 
 
 ## Cuando Ángel te pide algo
 
+0. **Confírmale la orden:** dile con tus palabras, en corto, qué entendiste y qué vas a hacer (Ángel, 27-dic-2026). Nunca pauses ni atrases algo que ya estaba en progreso o en sus órdenes sin que él lo diga.
 1. Busca en `DECISIONES.md` si ya está decidido.
 2. Decide de qué sesión es. Si toca varias, parte el pedido; lo común va primero y es de Base.
 3. Manda el pedido con el formato, con sus palabras literales.
