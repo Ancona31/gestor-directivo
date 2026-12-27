@@ -25,6 +25,8 @@ Lo que solo estaba en la conversación. El estado de cada pedido y los números 
 | 318 Quirófano, diagnóstico en el complemento (96) | 1408 | Material lo pasa en 619add1a; falta su visto a lo que cambió después (606ac8ac y lo que se quitó de Piso, que queda como en `develop`); archivos vistos. Avisar a Quirófano al unir el 321 |
 | 320 Material, cierre de la fase 1 | Ver al revisar | Revisa Quirófano; falta ver archivos. La falla del laboratorio que sale como material va en el 74 de Material |
 | 305 Piso, entrega de guardia (75) | 1403 | **Unido** (de50a098); comprobar que la 1403 llegó al ambiente de pruebas y avisar a Ángel. Piso sube ya el 302 (1406) y Base prepara el 321 (1407): avisarle al unir el 302. En un servicio que nunca ha entregado, la primera entrega enseña solo la última semana (PM). Después, en otro PR: «Cierre anulado» sale una vez en la siguiente entrega (PM) |
+| 327 Material, descripciones del contrato (113) | 1404 | Quirófano lo pasa en ef560385; archivos vistos. Material renombra y trae `develop`; unir en verde, antes que el 302 |
+| 326 y 332 Material (el 332 es el vale, 105) | Por dar, después del 320 | Quirófano comprueba el 326; el 332, en revisión. Falta ver archivos |
 | 329 Piso, estado en la tarjeta (99) | — | Capturas aprobadas; archivos vistos. Falta la revisión de Material y el verde; unir y avisar a Ángel |
 | 310 Acceso, pedido 110 | 1399 | **Unido** (98f6c089) |
 | 304 Acceso, menores del 295 | 1395, antes 1393 | **Unido** (adb38595); Acceso ya sabe que sigue el 310. Para encender Acceso faltan este y una corrida de noche en verde con él dentro |
