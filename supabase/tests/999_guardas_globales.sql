@@ -476,6 +476,15 @@ begin
     ('app.tomar_turno(uuid, text, text, text, public.motivo_turno, public.canal_turno, boolean)', '{}'),
     ('app.fn_tomar_turno(text, text, text, public.motivo_turno, public.canal_turno)', '{authenticated}'),
     ('app.fn_turno_jefe(text, public.motivo_turno, text, text, uuid)', '{authenticated}'),
+    -- 1432: turnos de la jefatura y la tele.
+    ('app.nombre_para_la_tele(text)', '{}'),
+    ('app.turnos_del_servicio(uuid)', '{}'),
+    ('app.atencion_del_dia()', '{authenticated}'),
+    ('app.fn_pasar_turno(uuid, uuid, uuid)', '{authenticated}'),
+    ('app.fn_limite_de_turnos(date, integer, jsonb, uuid)', '{authenticated}'),
+    ('app.fn_mensaje_de_turnos(text, jsonb, uuid)', '{authenticated}'),
+    ('app.fn_enlace_de_la_tele(text, uuid, bytea, integer, uuid)', '{authenticated}'),
+    ('app.tele_de_turnos(bytea, text)', '{service_role}'),
     -- Archivos (0018)
     ('app.bucket_de_tipo_archivo(public.tipo_archivo)', '{authenticated,service_role}'),
     ('app.mimes_de_tipo_archivo(public.tipo_archivo)', '{authenticated,service_role}'),

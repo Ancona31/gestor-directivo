@@ -10,6 +10,7 @@ import {
   destinosDeQuirofanoMas,
   nombreVista,
   padreDeRuta,
+  pestanasDeAdministrativo,
   pestanasDeQuirofano,
   quirofanoEnMas,
   puedeSolicitarExterna,
@@ -25,6 +26,7 @@ import {
   seccionesDelPersonal,
   RUTA_URGENCIA,
   vistaDeRuta,
+  RUTA_ATENCION,
   RUTA_CALENDARIO,
   calendarioEnMas,
 } from "./bloques";
@@ -417,11 +419,22 @@ describe("«Quirófano» en la barra lateral del personal (decisión del jefe, 1
     expect(calendarioEnMas({ esJefe: false, tipo: null })).toBeNull();
     // El jefe (y su suplente) lo tienen en su selector: sin repetirlo en «Más».
     expect(calendarioEnMas({ esJefe: true, tipo: "medico_base" })).toBeNull();
-    expect(vistaDeRuta(`${RUTA_CALENDARIO}?vista=dia`)).toMatchObject({
-      tipo: "bloque",
-      bloque: { clave: "administrativo", pestanas: [] },
-    });
+    for (const r of [`${RUTA_CALENDARIO}?vista=dia`, RUTA_ATENCION])
+      expect(vistaDeRuta(r)).toMatchObject({
+        tipo: "bloque",
+        bloque: { clave: "administrativo" },
+      });
+    expect(padreDeRuta(RUTA_ATENCION)).toBeNull();
     expect(padreDeRuta(RUTA_CALENDARIO)).toBeNull();
+  });
+
+  it("Atención a pacientes, solo el jefe y su suplente; en el teléfono, en su barra de abajo", () => {
+    const { destinos } = BLOQUES.find((b) => b.clave === "administrativo")!;
+    const deJefe = [RUTA_CALENDARIO, RUTA_ATENCION];
+    expect(destinosDe(destinos, "jefe", true).map((d) => d.href)).toEqual(deJefe);
+    expect(pestanasDeAdministrativo(true)?.map((d) => d.href)).toEqual(deJefe);
+    expect(pestanasDeAdministrativo(false)).toBeNull();
+    expect(destinoActivo(destinos, RUTA_ATENCION)).toBe(RUTA_ATENCION);
   });
 
   it("nadie que no sea jefe ve Configuración, ni otros bloques; Piso no cambia", () => {
