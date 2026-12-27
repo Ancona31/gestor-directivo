@@ -1,0 +1,134 @@
+# Atención a pacientes · especificación final
+
+27-dic-2026. Pedido 118. Junta turnos, conflictos y consultas de pacientes en un solo canal con jefatura. Ángel aprobó la maqueta completa el 27-dic: «Aprobar las dos». Maqueta: https://claude.ai/artifact/GBdWyw8fKVBPLXmUwV3oAg, versión `1798351577-ab57`. **No se construye nada que no esté en ella.**
+
+Sustituye lo de «Turnos de jefatura» y «Conflictos y autoconsulta» de `administrativo.md`. Origen: `origen/administrativo.md` §6. Donde se contradigan, vale este documento.
+
+**(Á)** lo dijo o aprobó Ángel. **(PM)** lo decidió el Project Manager y se puede deshacer.
+
+## 1. Para qué
+- Lo que más tiempo le quita al jefe es la gente que «todo mundo manda a jefatura»: más del 80 % de su jornada. (Á)
+- «no solamente es turnos, sino es el canal completo por donde se comunica jefatura con los pacientes». (Á)
+- Lo más simple que funcione: sin pasos ni opciones de más. (Á)
+
+## 2. Reglas que no se rompen
+- **Dos canales separados.** El paciente nunca ve información clínica, la operación ni la causa interna de una suspensión. Ve frases fijas de Argus y lo que el jefe le contestó. Lo que se le manda se arma con una **lista de lo permitido**, no quitando lo prohibido. (Á)
+- **Sin chat.** El paciente escribe una vez y lee la respuesta al volver a entrar; no contesta. (Á)
+- **Lo público** (entrada, página del paciente, documentos con QR y tele) cumple lo acordado por mensaje con el PM sobre identidad, contacto e intentos repetidos. Aquí solo va la regla: el detalle se pregunta al PM y no se escribe en el repositorio.
+- Nada de otro servicio ni de otro hospital. El servicio, el hospital y los logos nunca van escritos fijos.
+- Nada se manda solo ni se conecta con sistemas del IMSS.
+- Las quejas y el conteo por médico **solo los ve el jefe**. (Á)
+
+## 3. El paciente, en su teléfono
+
+### 3.1 Entrada
+- Pide nombre completo, número de afiliación y CURP **del paciente**, aunque lo llene un familiar. Sin dirección. (Á)
+- Dos formas de llegar: con el **QR de la tele**, que cambia cada día y es lo único que deja sacar turno; o desde casa, con la **dirección fija**, para todo lo demás. (Á)
+- Inicio, «¿Qué necesita?», con cinco opciones: *Mi paciente está en piso*, *Incapacidad*, *Tuve un problema con mi médico*, *Mi fecha de cirugía* y *Otro asunto*. (Á)
+- En el inicio salen también la última respuesta de jefatura, su turno si tiene uno, sus documentos y su teléfono.
+
+### 3.2 Datos de contacto
+- Teléfono obligatorio y correo opcional. Se piden una sola vez, la primera vez que pide atención o consulta su fecha, y se pueden corregir. El jefe los ve en el caso. (Á)
+- «el formulario de telefono a 10 digitos debe de detectar unicamente 10 digitos y no mas como ahora, el correo debe de estar en formato correcto». (Á) No deja escribir letras ni más de diez; con menos, no sigue y dice cuántos faltan. El correo avisa mientras se escribe: «Falta el @…», «Falta lo que va después del @…». Vacío sí se puede.
+- Las dos cosas se comprueban también en la base.
+
+### 3.3 Mi paciente está en piso
+- «Así va …»: qué ya está, qué falta, fecha probable de su cirugía y la hora del último cambio. Sale solo de lo ya capturado; nadie escribe nada extra. (Á)
+- Frases fijas: Estudios de laboratorio, Radiografías, Valoración antes de la cirugía, Material para la cirugía.
+- Si no está en piso: «Hoy no aparece en piso. Pregunte en el módulo de informes».
+
+### 3.4 Incapacidad
+Los textos de *a dónde ir*, *qué llevar* y las indicaciones se cambian en Jefe → Textos. Los del comprobante son fijos. Al final de cada opción: «¿Ya fue y no se resolvió?» y el turno con el jefe.
+
+1. **No me han pagado mi incapacidad.** Solo la explicación, sin documento: (Á, texto del PM aprobado)
+   «Lamentamos la demora con su pago. El pago de su incapacidad no se tramita en este servicio ni con su médico tratante: lo revisa el área de Prestaciones Económicas. Acuda a la ventanilla de Prestaciones Económicas de su clínica familiar o de esta unidad y explique que su incapacidad no ha sido pagada; ahí le dirán en qué va su pago y qué sigue. Si no sabe dónde está la ventanilla o necesita más detalles, acuda al módulo de TAOD de este hospital, donde le orientarán.»
+2. **Mi incapacidad tiene un error.** Pide médico tratante, un solo campo «¿Qué está mal y cómo debe decir?» («se pide que se diga el error y luego que corregir, creo que es un poco redundante») y la razón social de su empresa. Lleva «una copia o foto de la incapacidad» con el error. (Á)
+3. **Me hacen falta días de incapacidad.** Pide médico, del día al día y razón social. «el paciente debe llevar las ultimas 3 incapacidades, en foto o en copia». (Á)
+4. **No me dieron mi formato ST-2**, de alta por riesgo de trabajo. Pide médico. «debera presentar de manera obligatoria ademas la copia de su ST7 ya calificada por salud en el trabajo». (Á)
+
+En las tres últimas va con su médico tratante en los días y el horario de su consulta, y pregunta los días a la asistente médica. Sale un **comprobante** que se descarga o imprime, y se puede corregir. (Á)
+
+### 3.5 Tuve un problema con mi médico
+- Elige al médico y cuenta qué pasó. Queda registrada con folio que empieza cada año (2026-118). No cuenta como queja nada de Incapacidad. (Á)
+- Después de enviarla: «Sentimos mucho lo que le pasó. Gracias por decírnoslo. Todos los días nos esforzamos por darle un mejor servicio. Su queja quedó registrada con el folio …». (Á)
+- Aviso: «Si el problema está relacionado con la expedición de incapacidades, le recomendamos sacar turno con el jefe». (Á)
+- Dos salidas: (Á)
+  - **Hablar con el jefe:** turno, si queda para hoy. Si no, o si está en su casa, que venga en el horario de jefatura y lo saque allá.
+  - **Cambiar de médico tratante:** escribe el motivo y sale el documento, sin firma de jefatura. «Enséñela en el módulo de TAOD y Trato Digno. Ahí le ayudan con su cita».
+
+### 3.6 Mi fecha de cirugía
+- En qué paso va (Solicitud, Estudios, Fecha, Cirugía), qué le falta y la fecha probable, con «Puede cambiar sin previo aviso, incluso un día antes». (Á)
+- Con fecha: «Esté atento al teléfono… Trabajo social le llamará para confirmar su cirugía». (Á)
+- Sin fecha: «Quiero mi fecha», una vez al día. (Á)
+- Suspendida: «Jefatura está revisando su caso», luego «Se está reprogramando» y después la fecha nueva. Si depende de él, qué traer y con quién ir. Nunca la causa interna. (Á)
+
+### 3.7 Otro asunto
+- Antes de escribir le enseña los cuatro temas: «Antes, vea si es uno de estos». Si no, escribe por qué quiere hablar con el jefe: con el QR saca turno; desde casa, se envía. (Á)
+
+### 3.8 Su turno
+- Número, cuántas personas hay antes, y «Vale solo por hoy. Esté pendiente de la pantalla». No se aparta para otro día. (Á)
+
+## 4. Los cuatro documentos
+- Uno solo de diseño: en el teléfono y en hoja carta. «el header del documento debe ser un membrete similar a los documentos oficiales como solicitudes de servicio de la unidad»: institución, hospital y servicio en grande, con los dos logos que ya se suben en Configuración (hospital a la izquierda, servicio a la derecha). Sin logo, solo el nombre y sin hueco. Sin escudos ni claves de formato inventados. (Á)
+- Se parte de `src/lib/pdf/plantillas/formatos/piezas.tsx`. Con el nombre de hospital más largo, sigue en una hoja.
+- QR pequeño: abre **solo ese documento**, con dirección imposible de adivinar, y vence a los 30 días. (Á el QR; PM el plazo)
+- Quien no tenga impresora lo imprime en el módulo de TAOD con ese QR. (Á)
+
+**Solicitud de cambio de médico tratante** («esta bien el documento»), con el mismo folio de la queja:
+> Yo, [nombre], con número de afiliación […], paciente del servicio de [servicio], deseo cambiar de médico tratante para recibir una segunda opinión. Actualmente me atiende: [médico]. Motivo: […]
+> **Para el Técnico de Atención y Orientación al Derechohabiente (TAOD).** El servicio de [servicio] solicita su apoyo para dar seguimiento a la queja de este paciente y resolver su cambio de médico tratante. Favor de acompañarlo con el asistente médico del servicio para que se le asigne una cita de primera vez prioritaria, lo antes posible, con otro médico según disponibilidad.
+
+**Comprobantes de incapacidad**, con folio aparte (INC-2026-043): *Solicitud de corrección de incapacidad*, *Solicitud de días de incapacidad* y *Solicitud de formato ST-2*.
+> [Médico] · Servicio de [servicio]. De la manera más atenta le solicitamos su apoyo para dar solución a [nombre], con número de afiliación […], quien **refiere** que su incapacidad tiene un error / le faltan días de incapacidad / no recibió su formato ST-2.
+> Corrección que solicita / Días sin cobertura que refiere · Razón social de su empresa · Presenta
+> Atentamente, Jefatura de Servicio
+
+| | Presenta | Nota para el paciente |
+|---|---|---|
+| Error | Copia o foto de la incapacidad con el error | La corrección está sujeta a la disponibilidad de su médico tratante, quien le indicará cuándo acudir para realizarla. |
+| Días | Sus últimas 3 incapacidades, en foto o copia | La revisión de sus días está sujeta a la disponibilidad de su médico tratante, quien le indicará cuándo acudir. |
+| ST-2 | **Obligatorio:** copia de la ST-7, ya calificada por Salud en el Trabajo | La entrega de su formato está sujeta a la disponibilidad de su médico tratante, quien le indicará cuándo acudir. |
+
+## 5. El jefe: «Atención a pacientes», en Administrativo
+Cuatro partes: Pacientes, Quejas, Textos y Tele.
+
+- **Pacientes.** Una lista con filtro por motivo: Suspendidos, Buscan fecha, Incapacidad, Quejas, Otros y En piso. Arriba los que están afuera, por orden de turno, con «Siguiente paciente»; puede tocar a otro. Abajo, los suspendidos sin fecha nueva y los que escribieron desde su casa. Quien solo consultó no sale. (Á)
+- **El caso:** motivo, lo que escribió, en qué va su cirugía, su médico, días de espera, si está listo o qué falta, cuántas veces pidió su fecha, contacto, y visitas anteriores con lo que se acordó. (Á)
+- **Contestar:** con sus propias respuestas, que crea, cambia y borra, o con un texto directo. Siempre a la vista: «Esto lo lee el paciente o su familiar». (Á)
+- **Buscan fecha:** primero quien lleva más días; desde ahí se programa. (Á)
+- **Suspendidos:** la **misma lista que Quirófano**, piso y externos sin fecha nueva, primero los de hoy; salen al reprogramar, retirar o cancelar. La causa real, solo para él. (Á)
+- **Reprogramar:** abre lo que ya existe en Quirófano (`/quirofano?programar=<cirugía>`) con el paciente elegido y un botón temporal, «Regresar a Atención a pacientes», que se quita al programar o salir. De sala de la colegiada, abre la mesa. Si algo lo detiene, dice por qué. No hay otra forma de programar. (Á)
+- **Turnos:** horario, límite por día y el límite de un solo día. Solo el jefe agrega un turno fuera de cupo, y queda marcado; así entra también quien no trae teléfono. Sin tablet. (Á; PM)
+- Si lleva 20 minutos con el mismo paciente, la pantalla avisa «¿sigues aquí?» sin sonido. (Á el aviso; PM el tiempo)
+- **Quejas:** cuántas van en el año, por médico y una por una. (Á)
+- **Textos:** los de Incapacidad.
+- **Quirófano, ojito** junto al nombre si el paciente ya vio esa fecha; al tocarlo, cuándo. Al mover la cirugía se apaga solo, sin preguntar nada. (Á)
+
+## 6. La tele
+- A un lado, siempre fijos: el turno que pasa, los que siguen y el QR. «Turno 14 · María G.»; nunca a qué viene. (Á)
+- Al otro, anuncios que cambian solos, con «gráficos discretos» y «un poquito de color»; «algo que no sea solo texto plano». El jefe los escribe, los prende o apaga, o sube una imagen. Ningún anuncio lleva pacientes. (Á)
+- Un anuncio del sistema, que no se borra: «Quedan 6 de 20 turnos» o «Ya no hay turnos hoy», con el mensaje del jefe. (Á)
+
+## 7. Se quitó: no se construye
+El documento anterior de la queja, que se imprimía y firmaba; la tablet; el turno desde casa o para otro día; la lista de espera; el chat; prometer respuesta o resultado; estados «resuelto, pendiente o canalizado», hora estimada y estadística de espera; «incapacidad original» en cualquier parte.
+
+## 8. Lo que ya hay y se aprovecha
+- `turnos`, `turnos_jornadas`, `app.tomar_turno`, `app.fn_turno_jefe` y el horario de `/jefatura/turnos` (0031, 1372, 1410): número por orden, cupo, hora del hospital y un solo turno abierto por paciente. No hay cómo llamar ni cerrar.
+- Direcciones públicas que se pueden volver a copiar sin guardarlas (1394, 1415) y frenos por origen (0825).
+- Membrete y logos de los formatos impresos; reprogramar y suspendidos de Quirófano.
+
+## 9. Reparto en PR
+Cada uno sirve por sí solo, con sus pruebas de dos hospitales.
+
+| | Qué queda funcionando | Revisa |
+|---|---|---|
+| 1 | Turnos: el jefe agrega, llama y cierra; límite de un día; aviso de 20 minutos; la tele enseña los turnos y cuántos quedan | Acceso |
+| 2 | Entrada del paciente, contacto, turno con el QR, «Otro asunto» y respuestas del jefe | Acceso |
+| 3 | Incapacidad: los cuatro casos, tres comprobantes con QR y Textos | Acceso, Quirófano |
+| 4 | Quejas con folio, por médico, y el documento de cambio de médico | Acceso, Quirófano |
+| 5 | Mi fecha de cirugía, «Buscan fecha» y el ojito en Quirófano | Acceso, Quirófano |
+| 6 | Suspendidos y Reprogramar, con el regreso | Quirófano |
+| 7 | Mi paciente está en piso | Acceso, Piso |
+| 8 | Anuncios de la tele, con plantillas e imagen | Acceso |
+
+Migraciones provisionales, de la 1620 a la 1659. El número final lo da el PM al unir.
