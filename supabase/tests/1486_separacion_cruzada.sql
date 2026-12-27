@@ -132,6 +132,7 @@ insert into sin_comparar values
   ('fn_configurar_formatos', 'guarda un ajuste del servicio de la sesión: no recibe ids'),
   ('fn_configurar_identidad', 'guarda un ajuste del servicio de la sesión: no recibe ids'),
   ('fn_configurar_impreso_censo', 'guarda un ajuste del servicio de la sesión: no recibe ids'),
+  ('fn_configurar_servicio', 'guarda un ajuste del servicio de la sesión: no recibe ids'),
   ('fn_guardar_reglas_residentes', 'guarda un ajuste del servicio de la sesión: no recibe ids'),
   ('fn_guardar_filas_impreso', 'guarda un ajuste de quien la llama: no recibe ids'),
   ('fn_guardar_impreso_censo', 'guarda un ajuste de quien la llama: no recibe ids'),
@@ -174,6 +175,14 @@ insert into renglones values
   ('pacientes', '{"id": 2, "nombre_completo": "Otro paciente", "provisional": true, "fusionado_en_id": null}'),
   ('estancias', '{"id": 2, "paciente_id": 2, "clave_idempotencia": 2, "cama": "OTRA", "edad_al_ingreso": 30, "reingreso_de_id": null,
      "ingreso_de_cirugia_id": null, "suplente_cirujano_id": null, "suplente_de_id": null}'),
+  -- Dos que ya salieron, hoy y ayer: sin ellos, las listas de egresos salen vacías y no prueban nada.
+  ('pacientes', '{"id": 4, "nombre_completo": "Paciente de Alta", "provisional": true, "fusionado_en_id": null}'),
+  ('estancias', jsonb_build_object('ingreso_en', now() - interval '9 days', 'egreso_en', now(), 'egreso_capturado_en', now()) || '{"id": 4, "paciente_id": 4,
+     "clave_idempotencia": 4, "cama": "SALE", "edad_al_ingreso": 30, "reingreso_de_id": null, "ingreso_de_cirugia_id": null, "suplente_cirujano_id": null, "suplente_de_id": null,
+     "egreso_tipo": "alta", "egreso_registrado_por": 5}'),
+  ('estancias', jsonb_build_object('ingreso_en', now() - interval '9 days', 'egreso_en', now() - interval '1 day', 'egreso_capturado_en', now() - interval '1 day') || '{"id": 5,
+     "paciente_id": 4, "clave_idempotencia": 5, "cama": "SALE", "edad_al_ingreso": 30, "reingreso_de_id": null, "ingreso_de_cirugia_id": null, "suplente_cirujano_id": null,
+     "suplente_de_id": null, "egreso_tipo": "alta", "egreso_registrado_por": 5}'),
   ('pendientes', '{"id": 2, "tipo": "ecg", "origen": "manual", "anterior_id": null}'),
   ('pendientes', '{"id": 3, "tipo": "programar_cirugia", "origen": "manual", "anterior_id": null}'),
   ('pendientes', '{"id": 4, "tipo": "rx_lesion", "origen": "manual", "anterior_id": null, "estado": "cancelado", "cerrado_en": "now",
@@ -273,9 +282,9 @@ begin
   return format('%s%s::%s', p || ' => ', v, t);
 end $$;
 
--- La llamada con `id` en el parámetro `cual` (0 = en todos) y `resto` en los demás.
+-- La llamada con `id` en el parámetro `cual` (0 = en todos) y `resto` en los demás. Los renglones, ordenados: sin eso la base los da en cualquier orden.
 create function pg_temp.llamada(f funciones, id uuid, cual int default 0, resto uuid default null) returns text language sql as $$
-  select format('select jsonb_agg(to_jsonb(x))::text from app.%I(%s) x', f.nombre,
+  select format('select jsonb_agg(to_jsonb(x) order by to_jsonb(x)::text)::text from app.%I(%s) x', f.nombre,
                 string_agg(pg_temp.valor(f, i, case when cual not in (0, i) then resto
                                                     when current_setting('pruebas.ajeno') ~ 'e' and f.nombre || '.' || f.params[i] in (select funcion from del_hospital) then pg_temp.id_de('a')
                                                     else id end), ', ' order by i))
@@ -392,7 +401,7 @@ begin
 end $$;
 
 -- ───────────── Tablas y vistas ─────────────
--- Leer: ningún renglón con un id del otro hospital. Escribir directo: la app no alcanza ningún renglón suyo.
+-- Leer: ningún renglón con un id del otro hospital ni, salvo lo de todo el hospital, del otro servicio. Escribir directo: la app no alcanza ningún renglón suyo.
 do $$
 declare
   p record;
@@ -401,6 +410,10 @@ declare
   propios int;
   vistas regclass[] := '{}';
   todas regclass[] := '{}';
+  -- Quirófano y colegiada son de todo el hospital: ahí sí se ve lo del otro servicio.
+  del_hospital regclass[] := '{cirugias_otros_servicios, colegiada_asistencias, colegiada_compromisos, colegiada_juntas, colegiada_pausas,
+    colegiada_personas, colegiada_solicitudes_cambio, colegiada_suspendidas_mano, sala_excepciones, sala_semana_tipo, sala_servicios_permitidos,
+    salas, servicios_hospital}';
   v text;
 begin
   for t in
@@ -418,7 +431,8 @@ begin
     for p in select quien from personas order by n loop
       perform pg_temp.entrar('a', p.quien);
       set local role authenticated;
-      execute format('select count(*) filter (where x::text ~ ''bbbbbbbb-''), count(*) from (select %s from %s) x', t.leer, t.tabla) into ajenos, propios;
+      execute format('select count(*) filter (where x::text ~ %L), count(*) from (select %s from %s) x',
+                     case when t.tabla = any (del_hospital) then 'b{8}-' else '(b{8}|e{8})-' end, t.leer, t.tabla) into ajenos, propios;
       if ajenos > 0 then
         v := concat_ws(', ', v, format('%s lee %s', p.quien, t.tabla));
       end if;
@@ -439,7 +453,7 @@ begin
       reset role;
     end loop;
   end loop;
-  assert v is null, 'Renglones de otro hospital al alcance: ' || v;
+  assert v is null, 'Renglones de otro hospital o de otro servicio al alcance: ' || v;
   select string_agg(x::text, ', ') into v
     from unnest(todas) x join pg_class c on c.oid = x where x <> all (vistas) and c.relnamespace <> 'storage'::regnamespace;
   assert v is null, 'Nadie del propio hospital ve renglones, así que no prueban nada. Siémbralos en `renglones`: ' || v;
@@ -469,6 +483,10 @@ begin
 end $$;
 -- Con todos, sin el otro hospital y sin el otro servicio.
 create temp table con_todos on commit drop as select * from pg_temp.contestan();
+do $$ begin
+  assert (select count(distinct firma) from con_todos where firma in ('app.egresos_de_hoy()', 'app.egresos_de_la_guardia()') and r ~ '"cama": "SALE"') = 2,
+    'Las listas de egresos salen vacías: no prueban nada';
+end $$;
 do $$ begin perform pg_temp.quitar('(b{8}|f{8})-'); end $$;
 create temp table sin_el_otro on commit drop as select * from pg_temp.contestan();
 do $$ begin perform pg_temp.quitar('e{8}-'); end $$;
