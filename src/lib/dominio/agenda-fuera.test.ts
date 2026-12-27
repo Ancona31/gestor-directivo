@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { accionesDe, insigniasDe, textoSinCodigo } from "@/lib/acceso/accesos-jefatura";
+import {
+  accionesDe,
+  cuentaParaElPin,
+  diasDeLaHoja,
+  insigniasDe,
+  leFaltaSuPin,
+  textoSinCodigo,
+} from "@/lib/acceso/accesos-jefatura";
 import { mensajeParaCompartir } from "@/lib/acceso/mensaje-codigo";
 import { periodoDeFuera } from "./agenda";
 import { fueraListo, personasParaElegir, type PersonaCaptura } from "./agenda-captura";
@@ -51,7 +58,32 @@ describe("suplente de fuera", () => {
     const pasado = p("2026-12-01", "2026-12-05", "falta_pin");
     expect(dice(pasado)).toEqual(["De fuera, sin acceso"]);
     expect(accionesDe(pasado, HOY)).toEqual(["telefono"]);
+
+    // Solo se reclama su PIN a quien hoy puede tener código, y solo cuenta en sus días.
+    expect([actual, cerca, lejos, pasado].map((x) => leFaltaSuPin(x, HOY))).toEqual([
+      false,
+      true,
+      false,
+      false,
+    ]);
+    expect([actual, cerca, lejos, pasado].map(cuentaParaElPin)).toEqual([
+      true,
+      false,
+      false,
+      false,
+    ]);
+    // El código de PIN nuevo dura minutos: desde su primer día.
+    const conPin = p("2026-12-26", "2026-12-28", "termina_rotacion");
+    expect(accionesDe(conPin, HOY)).toEqual(["telefono", "cerrar_equipos"]);
+    expect(textoSinCodigo(conPin, HOY, 2026)).toBe("Su código se manda desde el 26 dic");
+    // La hoja impresa dice desde qué día entra.
+    expect(diasDeLaHoja(cerca)).toEqual({ fin: "2026-12-28", desde: "2026-12-26" });
+    expect(diasDeLaHoja(actual)).toEqual({ fin: "2026-12-22", desde: null });
+
     // Al del servicio no le cambia nada.
+    expect(leFaltaSuPin({ estado: "falta_pin" }, HOY)).toBe(true);
+    expect(cuentaParaElPin({})).toBe(true);
+    expect(diasDeLaHoja({ fin: "2027-02-28" })).toEqual({ fin: "2027-02-28", desde: null });
     expect(textoSinCodigo({}, HOY)).toBeNull();
   });
 

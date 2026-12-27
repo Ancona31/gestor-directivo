@@ -22,6 +22,9 @@ create or replace function pg_temp.dia(s text) returns date
 language sql stable security definer as $$ select app.dia_de_guardia_de(pg_temp.u(s), now()) - 1 $$;
 create or replace function pg_temp.t(s text, corrimiento interval) returns timestamptz
 language sql stable security definer as $$ select app.inicio_de_guardia(pg_temp.u(s), pg_temp.dia(s)) + corrimiento $$;
+-- Lo que pasó hoy, después de las 07:00: a esa hora o, si todavía no llega, `antes` de ahora. Nada queda registrado en el futuro.
+create or replace function pg_temp.hoy(s text, corrimiento interval, antes interval) returns timestamptz
+language sql stable security definer as $$ select least(pg_temp.t(s, '24 hours') + corrimiento, now() - antes) $$;
 -- Cuál relevo se lee: 0, la primera entrega (hasta las 07:00 de en medio); 1, la segunda (desde ellas); 2, la de hoy.
 create or replace function app.periodo_de_la_entrega()
 returns table (corte date, desde timestamptz, hasta timestamptz)
@@ -187,14 +190,15 @@ update public.estancias e set creado_en = pg_temp.t(k.s, '5 hours 30 minutes') f
 update public.cirugia_urgencias u set solicitada_en = u.entrada_en from k where k.id = u.cirugia_id;
 update public.cirugia_urgencias u set solicitada_en = pg_temp.t(k.s, '5 hours 40 minutes') from k where k.id = u.cirugia_id and k.nombre = 'cx reoperación';
 update public.cirugias c set cerrada_en = c.salida_quirofano + interval '10 minutes' from k where k.id = c.id and c.estado = 'realizada';
-update public.cirugias c set cerrada_en = pg_temp.t(k.s, '24 hours') + interval '3 hours' from k where k.id = c.id and k.nombre = 'cx muy tarde';
+update public.cirugias c set cerrada_en = pg_temp.hoy(k.s, '3 hours', '0') from k where k.id = c.id and k.nombre = 'cx muy tarde';
 -- Se cerraron 03:10, antes de entregar (07:20); se anularon 09:00 y se volvieron a cerrar 10:00. «cambió dos», otra vez al día
 -- siguiente. «antes de entregar» se anuló 04:00: la primera la entregó sin cerrar.
 update public.cirugia_cierres_anulados x
-   set anulado_en = pg_temp.t(k.s, case when k.nombre = 'cx antes de entregar' then '-3 hours' when x.cierre ->> 'sangrado_ml' = '400' then '26 hours' else '2 hours' end::interval),
+   set anulado_en = case when x.cierre ->> 'sangrado_ml' = '400' then pg_temp.hoy(k.s, '2 hours', '1 minute')
+                         else pg_temp.t(k.s, case k.nombre when 'cx antes de entregar' then '-3 hours' else '2 hours' end::interval) end,
        cierre = x.cierre || jsonb_build_object('cerrada_en', pg_temp.t(k.s, case x.cierre ->> 'sangrado_ml' when '400' then '3 hours' else '-3 hours -50 minutes' end::interval))
   from k where k.id = x.cirugia_id;
-update public.cirugias c set cerrada_en = pg_temp.t(k.s, case c.sangrado_ml when 600 then '27 hours' else '3 hours' end::interval)
+update public.cirugias c set cerrada_en = case c.sangrado_ml when 600 then pg_temp.hoy(k.s, '3 hours', '0') else pg_temp.t(k.s, '3 hours') end
   from k where k.id = c.id and c.estado = 'realizada' and exists (select from public.cirugia_cierres_anulados x where x.cirugia_id = c.id);
 -- La unidad de quirófano y su sala, para la primera de «dos».
 insert into public.salas (id, unidad_id, servicio_id, nombre)
@@ -216,11 +220,18 @@ select pg_temp.u('8' || right(s, 1)), v.unidad_id, v.id, gen_random_uuid(), pg_t
        (select id from public.guardias where servicio_id = v.id and nombre = 'P'), (select id from public.guardias where servicio_id = v.id and nombre = 'Q')
   from unnest(array['b1', 'b2']) s join public.servicios v on v.id = pg_temp.u(s)
 union all
--- La segunda entregó hoy a las 07:20.
-select pg_temp.u('7' || right(s, 1)), v.unidad_id, v.id, gen_random_uuid(), pg_temp.t(s, '0'), 3, pg_temp.t(s, '24 hours') + interval '20 minutes', pg_temp.dia(s) + 1,
+-- La segunda entregó hoy a las 07:20 o, si todavía no son, hace dos minutos.
+select pg_temp.u('7' || right(s, 1)), v.unidad_id, v.id, gen_random_uuid(), pg_temp.t(s, '0'), 3, pg_temp.hoy(s, '20 minutes', '2 minutes'), pg_temp.dia(s) + 1,
        (select id from public.guardias where servicio_id = v.id and nombre = 'Q'), (select id from public.guardias where servicio_id = v.id and nombre = 'P')
   from unnest(array['b1', 'b2']) s join public.servicios v on v.id = pg_temp.u(s);
 set local session_replication_role = origin;
+-- Con cualquier reloj: nada de lo registrado hasta aquí es del futuro.
+do $$
+begin
+  assert not exists (select from k join public.cirugias c on c.id = k.id where greatest(c.cerrada_en, c.salida_quirofano) > now())
+     and not exists (select from k join public.cirugia_cierres_anulados x on x.cirugia_id = k.id where x.anulado_en > now())
+     and not exists (select from public.entregas_guardia e where e.servicio_id in (pg_temp.u('b1'), pg_temp.u('b2')) and e.entregada_en > now()), 'del futuro';
+end $$;
 
 create or replace function pg_temp.comprobar(s text) returns void
 language plpgsql as $$
@@ -304,7 +315,7 @@ begin
 end $$;
 grant execute on function pg_temp.comprobar(text) to public;
 do $$
-declare s text;
+declare s text; quien integer;
 begin
   -- Si nadie de la anterior entregó y ya no puede, TODO lo suyo pasa a la siguiente, también lo que cerró antes de sus
   -- 07:00; si la dio por entregada el jefe, igual. Mientras todavía pueda entregarla, la enseña ella.
@@ -321,15 +332,18 @@ begin
     perform set_config('role', 'postgres', true);
     delete from public.entregas_guardia where id = pg_temp.u('8' || right(s, 1));
     perform set_config('role', 'authenticated', true);
-    assert jsonb_array_length(pg_temp.aparte(1, 'cruza')) = 1 and jsonb_array_length(pg_temp.aparte(1, 'cruza y otra')) = 1, 'no entregada';
+    -- Si la segunda entregó antes de las 07:00, la primera todavía podía: entonces no las trae ella, sino la siguiente.
+    quien := case when pg_temp.hoy(s, '20 minutes', '2 minutes') < pg_temp.t(s, '24 hours') then 2 else 1 end;
+    assert jsonb_array_length(pg_temp.aparte(quien, 'cruza')) = 1 and jsonb_array_length(pg_temp.aparte(quien, 'cruza y otra')) = 1
+       and pg_temp.aparte(3 - quien, 'cruza') = '[]' and pg_temp.aparte(3 - quien, 'cruza y otra') = '[]', 'no entregada';
     perform set_config('role', 'postgres', true);
     -- La misma cirugía, un día después: su guardia todavía puede entregar.
     delete from public.entregas_guardia where id = pg_temp.u('7' || right(s, 1));
-    update public.cirugias set entrada_quirofano = entrada_quirofano + interval '1 day', salida_quirofano = salida_quirofano + interval '1 day', cerrada_en = now() where id = pg_temp.k(s, 'cx cruza');
+    update public.cirugias set entrada_quirofano = entrada_quirofano + interval '1 day', salida_quirofano = least(salida_quirofano + interval '1 day', now()), cerrada_en = now() where id = pg_temp.k(s, 'cx cruza');
     perform set_config('role', 'authenticated', true);
     assert pg_temp.k(s, 'cx cruza') = any (pg_temp.ensena(1)) and pg_temp.aparte(2, 'cruza') = '[]', 'la enseña ella';
     perform set_config('role', 'postgres', true);
-    update public.cirugias set entrada_quirofano = entrada_quirofano - interval '1 day', salida_quirofano = salida_quirofano - interval '1 day' where id = pg_temp.k(s, 'cx cruza');
+    update public.cirugias set entrada_quirofano = entrada_quirofano - interval '1 day', salida_quirofano = pg_temp.t(s, '1 hour') where id = pg_temp.k(s, 'cx cruza');
     set local session_replication_role = origin;
   end loop;
 end $$;

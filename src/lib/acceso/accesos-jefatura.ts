@@ -247,19 +247,47 @@ export function tipoDeCodigoPara(p: Pick<PersonaAcceso, "estado">): "alta" | "pi
     : "pin";
 }
 
-/** ¿Se le puede dar un código? Al de fuera, desde unos días antes de entrar y hasta que termina. */
-export const recibeCodigo = ({ fuera }: Pick<PersonaAcceso, "fuera">, hoy: string): boolean =>
-  fuera === undefined || (!!fuera && fuera.cuando !== "antes" && fuera.codigoDesde <= hoy);
+/**
+ * Desde qué día se le puede dar un código al de fuera: el de alta, que dura 7 días, desde unos días
+ * antes de entrar; el de PIN nuevo, que dura minutos, desde su primer día.
+ */
+const codigoDesde = (fuera: PeriodoDeFuera, estado?: EstadoAcceso): string =>
+  estado && tipoDeCodigoPara({ estado }) === "pin" ? fuera.desde : fuera.codigoDesde;
+
+/** ¿Se le puede dar un código hoy? Al de fuera, solo cerca de sus días y hasta que termina. */
+export const recibeCodigo = (
+  { fuera, estado }: Pick<PersonaAcceso, "fuera"> & { estado?: EstadoAcceso },
+  hoy: string,
+): boolean =>
+  fuera === undefined || (!!fuera && fuera.cuando !== "antes" && codigoDesde(fuera, estado) <= hoy);
+
+/** Aún no tiene un PIN que sirva y hoy se le puede dar su código: lo que se le reclama al jefe. */
+export const leFaltaSuPin = (
+  p: Pick<PersonaAcceso, "estado" | "fuera"> | null | undefined,
+  hoy: string,
+): boolean => !!p && tipoDeCodigoPara(p) === "alta" && recibeCodigo(p, hoy);
+
+/** ¿Cuenta en «X de Y ya crearon su PIN»? El de fuera, solo en sus días (como la base, 1562). */
+export const cuentaParaElPin = (p: Pick<PersonaAcceso, "fuera"> | null | undefined): boolean =>
+  p?.fuera === undefined || p.fuera?.cuando === "ahora";
+
+/** Los días que lleva la hoja de códigos: hasta cuándo entra y, si aún no empieza, desde cuándo. */
+export const diasDeLaHoja = (
+  p: Pick<PersonaAcceso, "fin" | "fuera"> | null | undefined,
+): { fin: string | null; desde: string | null } => ({
+  fin: p?.fuera?.hasta ?? p?.fin ?? null,
+  desde: p?.fuera?.cuando === "despues" ? p.fuera.desde : null,
+});
 
 /** Por qué no se le puede dar un código todavía; nulo si sí se puede. */
 export function textoSinCodigo(
-  p: Pick<PersonaAcceso, "fuera">,
+  p: Pick<PersonaAcceso, "fuera"> & { estado?: EstadoAcceso },
   hoy: string,
   anio?: number,
 ): string | null {
   if (recibeCodigo(p, hoy)) return null;
   return p.fuera?.cuando === "despues"
-    ? `Su código se manda desde el ${fechaCorta(p.fuera.codigoDesde, anio)}`
+    ? `Su código se manda desde el ${fechaCorta(codigoDesde(p.fuera, p.estado), anio)}`
     : "Ya no suple a nadie: no tiene acceso";
 }
 

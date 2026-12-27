@@ -208,7 +208,8 @@ export function useAccionesDeArchivo({
       {nota !== null
         ? (() => {
             // Con un visor abierto el resto de la página está inerte: el aviso va dentro del
-            // <dialog> de encima para verse y poder cerrarse.
+            // <dialog> de encima para verse y poder cerrarse. Nunca en la alerta de «Continuar»: si falla
+            // enseguida, todavía se está cerrando y se lo llevaría con ella.
             const n = (
               <Notificacion
                 visible
@@ -221,7 +222,11 @@ export function useAccionesDeArchivo({
             );
             const destino =
               typeof document !== "undefined"
-                ? [...document.querySelectorAll("dialog[open]:not([data-cerrando])")].at(-1)
+                ? [
+                    ...document.querySelectorAll(
+                      "dialog[open]:not([data-cerrando], [role=alertdialog])",
+                    ),
+                  ].at(-1)
                 : null;
             return destino ? createPortal(n, destino) : n;
           })()

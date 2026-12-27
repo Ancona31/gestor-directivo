@@ -56,14 +56,14 @@ Comprobado leyendo el código de `develop` (58f6b8ac) y los documentos. No se ab
 - **Acceso:** personas, ausencias, guardias de cada residente y rol. **Piso:** letras de guardia, entregas y pacientes a cargo. **Quirófano:** cirugías, festivos, salas y el tablero del jefe. **Base:** fechas, zona de cada hospital, avisos en vivo y guardados.
 - De él usarán: Quirófano, la ausencia y el suplente al programar; Piso, quién cubre a un ausente.
 
-RELEVO 27-dic-2026 (decimotercera parte)
+RELEVO 27-dic-2026 (decimocuarta parte)
 Pedido en curso: **117**, construir la agenda, en PR chicos y en este orden:
 1. Base: PR 323, **unido**, 1409.
 2. Calendario: PR 325, **unido** (`f15b7eb38`), sin migración.
 3. Capturar: PR 331, rama `claude/agenda-3-capturar`, en `5f3dd215f`: con `develop`, su migración ya es **1417**, y se agregó «al volver con «atrás» se ve lo que dice la dirección» (pedido de Quirófano; `CalendarioServicio` y `e2e/administrativo-direccion-al-volver.spec.ts`, lanzado a mano en CI, sin ver pasar). Acceso y Quirófano lo pasaron antes de esto. **Espera su turno por el número: el PM avisa.**
 4. Avisos: PR 337, rama `claude/agenda-4-avisos`, en `ff4ad9ce6`, con la 3 nueva. **Quirófano lo pasó en `94c462414`.** Se une después del 331.
-5. **Suplente de fuera (en curso):** rama `claude/agenda-5-suplente-fuera`, con la 4 nueva; sin PR abierto. Escrito: migración 1562 (provisional), su prueba y la app. Ver «PR 5, cómo va».
-Falta avisar al PM que el 331 y el 337 quedaron listos (en cuanto su CI esté en verde).
+5. **Suplente de fuera:** PR 343, con `develop` al día y las dos correcciones de Acceso (`d4fa3ed78`). Esperan el CI y el visto de Acceso; al tenerlos, avisar al PM: pide número final para la 1562 y mandar las capturas de lo que no está en la maqueta («Es la misma persona» y el aviso «ya no tiene acceso»). Piso y Quirófano ya saben lo suyo; la rama de Piso `piso/suplente-de-fuera` sale de esta y ya pasó mi revisión.
+El PM ya sabe que el 331 y el 337 quedaron listos; el 331 espera el turno que dé el PM.
 Días después de publicar la 1: quitar el permiso directo de `ausentismos`.
 El PM dijo: los e2e largos no se esperan, corren de noche; el aviso de los R1 en la lista se queda.
 
@@ -107,14 +107,14 @@ PR 5, suplente de fuera. Lo decidido por Ángel: se da de alta como médico de b
 PR 5, cómo va:
 - **Base, hecha:** 1562 con su prueba (pasa), 999 y 1487 (`sin_nada` 1797 y `sin_servicio` 3287: son búsquedas por el id de la persona ya comprobada y la de matrícula, que es de todo el hospital; decirlo en el PR). También `resumen_accesos_del_servicio`: el de fuera sin acceso no cuenta en «X de Y con PIN». Esto último falta en la prueba.
 - **App, hecha y en verde (tipos, lint, unitarias de `src/lib`):** `captura/DeFuera.tsx` (nombre, matrícula y «Es la misma persona»), en Agregar, Cambiar ausencia y Poner suplente; `Resultado` lleva `confirmar`; aviso «ya no tiene acceso y tiene…» y «Resolver»; detalle «de fuera, acceso hasta el…»; en Personal, `insigniasDe`, `recibeCodigo` y `textoSinCodigo` (`accesos-jefatura.ts`) y el mensaje del código con su primer día. El rol no lo lista (`leerRol` lo filtra).
-- **Falta:** verlo en el navegador (muestra con datos ficticios, no se sube) y mandar capturas al PM: «Es la misma persona», el aviso y Personal no están en la maqueta; `bd:todo` completo; abrir el PR; revisión de Acceso; avisar a Quirófano y a Piso (abajo).
+- **Falta:** Personal no se vio en el navegador. Aparte: antes de su primer día, quien ya tiene PIN lee «Tu acceso terminó».
 - **Para Quirófano y Piso:** fuera de sus fechas todavía se ofrece como cirujano al programar, como tratante (`medico_tratante_valido`, `carga_por_medico`) y para pendientes. La regla: `not app.es_de_fuera(id)` o que ese día supla a alguien.
 
 Falla ajena, ya avisada al PM: «base-de-datos-horas (07:05)» falla en `1403_entrega_todo_lo_operado.sql:335`, de Piso (PR 305). Comprobado en local con el reloj a las 07:05: falla igual sin las migraciones de la agenda.
 
 Decisiones del PR 3: si chocan los suplentes de guardia al guardar, la base no dice qué día: se avisa, se sueltan los elegidos y se vuelve a leer. Una cirugía que cambia a un festivo se confirma en la misma hoja. Al apagar «se repite» de una serie no se ofrece Deshacer: se perderían los días quitados. «De fuera del servicio» no se pone hasta acordar el acceso por fechas con Acceso. No se crean operaciones nuevas de cirugía. El aviso con «Deshacer» va dentro de la hoja abierta: fuera no se podría tocar.
 
-**118, tercera vuelta: hecha y avisada al PM el 27-dic**, mismo enlace; espera a Ángel. Dudas enviadas: días que sirve el QR de la solicitud (30 en la maqueta), si la solicitud lleva el folio de la queja (así está) y otra que va solo por mensaje. Al aprobarse, copiarla a `docs/especificacion/origen/maquetas/`.
+**118, cuarta vuelta: hecha y avisada al PM el 27-dic**, mismo enlace; espera a Ángel (el documento de cambio de médico ya lo aprobó). Cambios: teléfono de exactamente 10 números, correo con formato correcto (al construir, los dos se comprueban también en la base), una sola frase sobre incapacidades y el logo. Duda enviada: hoy el logo es del hospital, no de cada servicio. Dudas enviadas: días que sirve el QR de la solicitud (30 en la maqueta), si la solicitud lleva el folio de la queja (así está) y otra que va solo por mensaje. Al aprobarse, copiarla a `docs/especificacion/origen/maquetas/`.
 
 **118**, segunda vuelta, maqueta «Atención a pacientes» (paciente, tele, jefe y ojito en Quirófano, conectados): hecha y avisada al PM el 27-dic, mismo enlace https://claude.ai/artifact/GBdWyw8fKVBPLXmUwV3oAg. Espera a Ángel; nada se construye hasta su sí. Dudas enviadas: si los suspendidos le salen solos al jefe (así está), si lo que contesta el jefe queda como «lo que se acordó» (así está) y qué papeles se piden de verdad (los de la maqueta son de ejemplo). Al aprobarse, copiarla a `docs/especificacion/origen/maquetas/`. Una parte del pedido va solo por mensaje, no se escribe aquí.
 

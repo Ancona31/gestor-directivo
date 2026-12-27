@@ -1026,9 +1026,6 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
-"contrato_sigue_con":
-{ Args: { "p_contrato": string,"p_grupos": Json,"p_servicio": string }; Returns: boolean
-                           },
 "contratos_de_claves_en":
 { Args: { "p_fecha": string,"p_servicio": string }; Returns: {
               "clave": string,"contrato_clave_id": string,"contrato_id": string,"empresa_id": string,"en_extension": boolean
@@ -1428,6 +1425,9 @@ export type Database = {
                            },
 "exigir_complemento":
 { Args: { "p_catalogo": string,"p_codigo": string,"p_hint"?: string,"p_texto": string }; Returns: undefined
+                           },
+"exigir_contrato_con":
+{ Args: { "p_contrato": string,"p_grupos": Json,"p_servicio": string }; Returns: undefined
                            },
 "exigir_jefatura_de_material":
 { Args: Record<PropertyKey, never>; Returns: Database["public"]['Tables']["personal"]['Row']
@@ -2789,6 +2789,9 @@ export type Database = {
 "fn_registrar_exportacion_censos":
 { Args: { "p_desde": string,"p_hasta": string,"p_tomado_hasta": string }; Returns: Json
                            },
+"fn_registrar_impreso":
+{ Args: { "p_archivo": string }; Returns: Json
+                           },
 "fn_registrar_logo":
 { Args: { "p_ranura": string,"p_ruta": string }; Returns: Json
                            },
@@ -3507,7 +3510,7 @@ export type Database = {
                            },
 "lecturas_del_servicio":
 { Args: { "desde"?: string,"hasta"?: string,"limite"?: number }; Returns: {
-              "accion": "ver"|"exportar"|"reimprimir"|"compartir"|"miniatura","ambito": string,"id": number,"ip": unknown,"navegador": string,"objeto_id": string,"objeto_tipo": string,"ocurrido_en": string,"personal_declarado_id": string,"personal_nombre": string,"sesion_id": string
+              "accion": "ver"|"exportar"|"reimprimir"|"compartir"|"miniatura"|"imprimir","ambito": string,"id": number,"ip": unknown,"navegador": string,"objeto_id": string,"objeto_tipo": string,"ocurrido_en": string,"personal_declarado_id": string,"personal_nombre": string,"sesion_id": string
             }[]
                            },
 "liberar_frenos_de_persona":

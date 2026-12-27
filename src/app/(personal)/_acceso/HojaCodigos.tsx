@@ -34,6 +34,8 @@ export interface TiraCodigo {
   venceEn: string;
   /** Fin de rotación (AAAA-MM-DD), si es rotante. */
   fin?: string | null;
+  /** Primer día que entra (AAAA-MM-DD), si aún no llega: el suplente de fuera. */
+  desde?: string | null;
   /**
    * El renglón bajo el nombre, si no es «grupo · servicio». La colegiada lleva su servicio de origen
    * («Médico · Colegiada · Urología»), no el anfitrión.
@@ -118,7 +120,10 @@ export function HojaCodigos({ tiras, datos }: { tiras: TiraCodigo[]; datos: Dato
             <div className="text-[18px] font-bold tracking-[-0.01em]">{t.nombre}</div>
             <div className="mb-2 text-[#333]">
               {t.linea ?? `${t.grupo} · ${datos.servicio}`}
-              {t.fin ? ` · hasta el ${diaYMes(`${t.fin}T12:00:00Z`, zona)}` : ""}
+              {t.desde ? ` · desde el ${diaYMes(`${t.desde}T12:00:00Z`, zona)}` : ""}
+              {t.fin
+                ? `${t.desde ? "" : " ·"} hasta el ${diaYMes(`${t.fin}T12:00:00Z`, zona)}`
+                : ""}
             </div>
             <div>Tu código:</div>
             <div
