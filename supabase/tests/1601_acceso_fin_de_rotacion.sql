@@ -1,0 +1,207 @@
+-- 1601 · Fin de la rotación: el acceso termina al acabar el último día o, si ese día está de guardia, a la hora de corte
+-- del siguiente; sale solo de su guardia y de la lista; se reactiva a la misma persona y se deshace; con el reloj de cada
+-- hospital, sin ver ni tocar al vecino.
+begin;
+\ir lib/acceso_dos_hospitales.sql
+alter table public.unidades disable trigger zona_de_mexico;
+alter table public.unidades disable trigger zona_fija;
+-- Pone el reloj de un hospital a esa hora (now() no se mueve: se mueve su huso).
+create function pg_temp.son_las(h text, hora integer) returns void language sql as $$
+  update public.unidades u set zona_horaria = case when o < 0 then 'Etc/GMT+' || -o else 'Etc/GMT-' || o end
+    from (select (hora - extract(hour from now() at time zone 'UTC')::integer + 36) % 24 - 12 as o) x
+   where u.id = pg_temp.k('u' || h) $$;
+create function pg_temp.hoy(h text) returns date language sql stable security definer set search_path = pg_catalog as
+  $$ select app.hoy_del_servicio(pg_temp.k('s' || h)) $$;
+-- El residente Uno de cada hospital, rotante hasta p_fin, en la guardia que cubre ese día o en otra.
+create function pg_temp.rota(h text, p_fin date, p_de_guardia boolean) returns void language plpgsql security definer
+  set search_path = pg_catalog as $$
+declare v_quien uuid := pg_temp.k('res-' || h || '1');
+begin
+  update public.guardia_asignaciones set anulado_en = now() where residente_id = v_quien and anulado_en is null;
+  update public.guardia_rotaciones set anulado_en = now() where servicio_id = pg_temp.k('s' || h) and anulado_en is null;
+  insert into public.guardia_rotaciones (unidad_id, servicio_id, desde, ancla, orden)
+  values (pg_temp.k('u' || h), pg_temp.k('s' || h), p_fin - 60, p_fin, array[pg_temp.k('g-' || h || 'A'), pg_temp.k('g-' || h || 'B')]);
+  insert into public.guardia_asignaciones (unidad_id, servicio_id, residente_id, guardia_id, desde)
+  values (pg_temp.k('u' || h), pg_temp.k('s' || h), v_quien, pg_temp.k('g-' || h || case when p_de_guardia then 'A' else 'B' end), p_fin - 40);
+  update public.residentes set rotante = true, inicio_rotacion = p_fin - 40, fin_rotacion = p_fin where personal_id = v_quien;
+end $$;
+-- ¿Entra? Lo que dicen su sesión, la lista para elegir nombre y su último día.
+create function pg_temp.entra(h text) returns boolean language plpgsql security definer set search_path = pg_catalog as $$
+declare
+  v_quien uuid := pg_temp.k('res-' || h || '1');
+  v boolean := app.fin_de_acceso(v_quien) >= app.hoy_del_servicio(pg_temp.k('s' || h));
+  v_sesion text := (select app.estado_de_sesion(s) from public.sesiones_dispositivo s where s.personal_declarado_id = v_quien);
+begin
+  assert v_sesion is null or (v_sesion <> 'cerrada') = v, 'la sesión y la fecha dicen lo mismo';
+  return v;
+end $$;
+create function pg_temp.guardia(h text, dia date) returns text language sql stable security definer set search_path = pg_catalog as
+  $$ select app.guardia_de(pg_temp.k('res-' || h || '1'), dia) $$;
+create function pg_temp.pista(q text) returns text language sql as $$ select pg_temp.falla(q) ->> 'pista' $$;
+create function pg_temp.en_lista() returns boolean language sql as
+  $$ select exists (select from public.personal_lista l where l.id = pg_temp.k('res-a1')) $$;
+grant execute on all functions in schema pg_temp to public;
+select pg_temp.telefono_de_residente();
+
+-- ── Hasta cuándo entra ─────────────────────────────────────────────────────────
+do $$
+declare h date;
+begin
+  -- Las 08:00 del día siguiente: con guardia su último día, entrega; sin ella, ya no entra.
+  perform pg_temp.son_las('a', 8), pg_temp.son_las('b', 8);
+  h := pg_temp.hoy('a');
+  perform pg_temp.rota('a', h - 1, true), pg_temp.rota('b', pg_temp.hoy('b') - 1, false);
+  assert pg_temp.entra('a') and not pg_temp.entra('b'), 'solo quien estuvo de guardia';
+  assert (app.cierre_de_rotacion(pg_temp.k('res-a1'))).cierra_en = app.limite_entrega(pg_temp.k('sa'), h);
+  assert (app.cierre_de_rotacion(pg_temp.k('res-b1'))).cierra_en = pg_temp.hoy('b')::timestamp at time zone app.zona_horaria_servicio(pg_temp.k('sb'));
+  -- Entrega su guardia, sigue siendo residente para lo suyo y se ve en la lista; ya no está en ninguna guardia.
+  perform pg_temp.soy('res');
+  assert app.es_de_la_guardia(pg_temp.k('sa'), pg_temp.k('res-a1'), pg_temp.k('g-aA'), h - 1);
+  assert (app.residente_activo(pg_temp.k('sa'), pg_temp.k('res-a1'))).id is not null;
+  assert pg_temp.guardia('a', h - 1) = 'A' and pg_temp.guardia('a', h) is null;
+  perform pg_temp.soy('ana');
+  assert (app.residente_activo(pg_temp.k('sa'), pg_temp.k('res-a1'))).id is null, 'ya no se le asigna nada';
+  -- Ausente ese día: no estuvo de guardia. Si suplió a alguien, sí.
+  insert into public.ausentismos (unidad_id, servicio_id, personal_id, tipo, desde, hasta)
+  values (pg_temp.k('ua'), pg_temp.k('sa'), pg_temp.k('res-a1'), 'vacaciones', h - 3, h - 1);
+  assert not pg_temp.entra('a');
+  insert into public.suplencias_guardia (unidad_id, servicio_id, dia, residente_id)
+  values (pg_temp.k('ua'), pg_temp.k('sa'), h - 1, pg_temp.k('res-a1'));
+  assert pg_temp.entra('a');
+  delete from public.suplencias_guardia where servicio_id = pg_temp.k('sa');
+  delete from public.ausentismos where personal_id = pg_temp.k('res-a1');
+  -- La hora de corte es la del servicio.
+  update public.configuracion_servicio set banderas = jsonb_set(banderas, '{censo}', '{"entrega_hora_corte": "07:30"}')
+   where servicio_id = pg_temp.k('sa');
+  assert not pg_temp.entra('a');
+  update public.configuracion_servicio set banderas = banderas - 'censo' where servicio_id = pg_temp.k('sa');
+  assert pg_temp.entra('a');
+
+  -- De madrugada, de guardia: entra. A las 10:00, ya no, ni dos días después.
+  perform pg_temp.son_las('a', 3);
+  h := pg_temp.hoy('a');
+  perform pg_temp.rota('a', h - 1, true);
+  assert pg_temp.entra('a');
+  perform pg_temp.son_las('a', 10);
+  h := pg_temp.hoy('a');
+  perform pg_temp.rota('a', h - 1, true);
+  assert not pg_temp.entra('a');
+  perform pg_temp.son_las('a', 8);
+  h := pg_temp.hoy('a');
+  perform pg_temp.rota('a', h - 2, true);
+  assert not pg_temp.entra('a');
+  -- Su último día entra todo el día, con guardia o sin ella.
+  perform pg_temp.son_las('a', 23);
+  perform pg_temp.rota('a', pg_temp.hoy('a'), false);
+  assert pg_temp.entra('a');
+end $$;
+
+-- ── La lista de nombres y el aviso ─────────────────────────────────────────────
+do $$
+declare
+  h date;
+  v jsonb;
+begin
+  perform pg_temp.son_las('a', 8);
+  h := pg_temp.hoy('a');
+  perform pg_temp.rota('a', h - 1, true);
+  perform app.mantener_accesos_servicio(pg_temp.k('sa'));
+  assert not exists (select from public.notificaciones where servicio_id = pg_temp.k('sa') and tipo = 'rotante_por_vencer'), 'ya terminó: no se avisa';
+  assert exists (select from public.sesiones_dispositivo where id = pg_temp.k('c-res') and revocada_en is null);
+  set local role authenticated;
+  perform pg_temp.soy('ana');
+  assert pg_temp.en_lista(), 'mientras entrega';
+  assert (select l.guardia from public.personal_lista l where l.id = pg_temp.k('res-a1')) is null;
+  select to_jsonb(x) into v from app.rotaciones_del_servicio() x;
+  assert v @> jsonb_build_object('residente_id', pg_temp.k('res-a1'), 'de_guardia', true, 'anteriores', '[]'::jsonb), v::text;
+  perform pg_temp.soy('caro');
+  assert pg_temp.falla('select * from app.rotaciones_del_servicio()') ->> 'codigo' = '42501';
+  reset role;
+  perform pg_temp.rota('a', h - 1, false);
+  set local role authenticated;
+  perform pg_temp.soy('ana');
+  assert not pg_temp.en_lista(), 'terminó: sale de la lista';
+  reset role;
+  perform pg_temp.rota('a', h + 3, false);
+  perform app.mantener_accesos_servicio(pg_temp.k('sa'));
+  assert (select count(*) from public.notificaciones where servicio_id = pg_temp.k('sa') and tipo = 'rotante_por_vencer'
+           and titulo like '%' || to_char(h + 3, 'DD/MM/YYYY')) = 1;
+end $$;
+
+-- ── Reactivar a la misma persona ───────────────────────────────────────────────
+do $$
+declare
+  h date;
+  r jsonb;
+  f jsonb;
+  v_clave uuid := gen_random_uuid();
+  v_visto jsonb;
+  v_puso jsonb;
+  q text := 'select app.fn_reactivar_rotacion(%L, %L, %L, %L, %L)';
+begin
+  perform pg_temp.son_las('a', 12);
+  h := pg_temp.hoy('a');
+  perform pg_temp.rota('a', h - 5, true);
+  perform pg_temp.proteger(true);
+  v_visto := jsonb_build_object('rotacion', jsonb_build_object('rotante', true, 'inicio', h - 45, 'fin', h - 5), 'guardia', null);
+  set local role authenticated;
+  perform pg_temp.soy('ana');
+  -- Un periodo que no es: al revés, ya pasado, encima del anterior o a medias. Y una guardia ajena.
+  assert pg_temp.pista(format(q, pg_temp.k('res-a1'), h + 5, h + 4, null, v_visto)) = 'periodo';
+  assert pg_temp.pista(format(q, pg_temp.k('res-a1'), h - 4, h - 1, null, v_visto)) = 'periodo';
+  assert pg_temp.pista(format(q, pg_temp.k('res-a1'), h - 5, h + 9, null, v_visto)) = 'periodo';
+  assert pg_temp.pista(format(q, pg_temp.k('res-a1'), null, h + 9, null, v_visto)) = 'periodo';
+  assert pg_temp.pista(format(q, pg_temp.k('res-a1'), h, h + 9, pg_temp.k('g-bA'), v_visto)) = 'guardia';
+  assert pg_temp.pista(format(q, pg_temp.k('res-a2'), h, h + 9, null,
+    '{"rotacion": {"rotante": false, "inicio": null, "fin": null}, "guardia": null}')) = 'sigue_rotando';
+  assert pg_temp.pista(format(q, pg_temp.k('res-a1'), h, h + 9, null, '{}')) = 'falta_visto';
+
+  r := app.fn_reactivar_rotacion(pg_temp.k('res-a1'), h + 10, h + 40, pg_temp.k('g-aC'), v_visto, v_clave);
+  assert r ->> 'igual' = 'false' and r ->> 'anterior' is not null, r::text;
+  assert pg_temp.guardia('a', h - 5) = 'A', 'lo pasado se conserva';
+  assert pg_temp.guardia('a', h) is null and pg_temp.guardia('a', h + 9) is null and pg_temp.guardia('a', h + 10) = 'C';
+  assert pg_temp.fila('public.residentes', format('personal_id = %L', pg_temp.k('res-a1'))) -> 0
+         @> jsonb_build_object('rotante', true, 'inicio_rotacion', h + 10, 'fin_rotacion', h + 40, 'grado', 'R1');
+  assert (select x.anteriores from app.rotaciones_del_servicio() x where x.residente_id = pg_temp.k('res-a1'))
+         = jsonb_build_array(jsonb_build_object('inicio', h - 45, 'fin', h - 5));
+  -- La misma clave contesta lo mismo; otro que pide lo mismo, «igual»; otro que pide otra cosa, se le enseña.
+  assert app.fn_reactivar_rotacion(pg_temp.k('res-a1'), h + 10, h + 40, pg_temp.k('g-aC'), v_visto, v_clave) = r;
+  perform pg_temp.soy('beto');
+  assert app.fn_reactivar_rotacion(pg_temp.k('res-a1'), h + 10, h + 40, pg_temp.k('g-aC'), v_visto) ->> 'igual' = 'true';
+  f := pg_temp.falla(format(q, pg_temp.k('res-a1'), h + 10, h + 40, pg_temp.k('g-aB'), v_visto));
+  assert f ->> 'codigo' = 'PT409' and f ->> 'pista' = 'dato_cambio' and f #>> '{detalle,datos,0,dato}' = 'guardia'
+     and f #>> '{detalle,datos,0,por,nombre}' = 'Ana Ficticia', f::text;
+  assert jsonb_array_length(pg_temp.fila('public.rotaciones_residente', 'true')) = 1;
+
+  -- «Deshacer»: como estaba. Si otra persona ya le cambió la guardia, no.
+  v_puso := jsonb_build_object('rotacion', jsonb_build_object('rotante', true, 'inicio', h + 10, 'fin', h + 40), 'guardia', pg_temp.k('g-aC'));
+  perform app.fn_asignar_guardia(pg_temp.k('res-a1'), pg_temp.k('g-aB'), h + 10);
+  perform pg_temp.soy('ana');
+  f := pg_temp.falla(format('select app.fn_deshacer_reactivacion(%L, %L)', r ->> 'anterior', v_puso));
+  assert f ->> 'pista' = 'dato_cambio' and f #>> '{detalle,datos,0,dato}' = 'guardia', f::text;
+  perform app.fn_asignar_guardia(pg_temp.k('res-a1'), pg_temp.k('g-aC'), h + 10);
+  v_clave := gen_random_uuid();
+  assert app.fn_deshacer_reactivacion((r ->> 'anterior')::uuid, v_puso, v_clave) = '{"igual": false}';
+  assert app.fn_deshacer_reactivacion((r ->> 'anterior')::uuid, v_puso, v_clave) = '{"igual": false}', 'la misma clave';
+  assert app.fn_deshacer_reactivacion((r ->> 'anterior')::uuid, v_puso) = '{"igual": true}';
+  assert pg_temp.fila('public.residentes', format('personal_id = %L', pg_temp.k('res-a1'))) -> 0
+         @> jsonb_build_object('inicio_rotacion', h - 45, 'fin_rotacion', h - 5);
+  assert pg_temp.guardia('a', h - 5) = 'A' and pg_temp.guardia('a', h + 10) is null;
+  assert (select x.anteriores from app.rotaciones_del_servicio() x where x.residente_id = pg_temp.k('res-a1')) = '[]';
+  -- Y otra vez, sin guardia: queda para después. Dado de baja, primero se le reactiva.
+  r := app.fn_reactivar_rotacion(pg_temp.k('res-a1'), h, h, null, v_visto);
+  assert r ->> 'igual' = 'false' and pg_temp.entra('a') and pg_temp.guardia('a', h + 1) is null;
+  perform app.fn_baja_persona(pg_temp.k('res-a2'));
+  assert pg_temp.falla(format(q, pg_temp.k('res-a2'), h, h + 9, null, v_visto)) ->> 'codigo' = 'P0002';
+
+  -- La vecina y quien no tiene jefatura.
+  perform pg_temp.soy('vera');
+  assert pg_temp.falla(format(q, pg_temp.k('res-a1'), h, h + 9, null, v_visto)) ->> 'codigo' = 'P0002';
+  assert pg_temp.falla(format('select app.fn_deshacer_reactivacion(%L)', r ->> 'anterior')) ->> 'codigo' = 'P0002';
+  assert not exists (select from app.rotaciones_del_servicio() x where x.residente_id = pg_temp.k('res-a1'));
+  assert not app.sigue_en_rotacion(pg_temp.k('res-a1'));
+  perform pg_temp.soy('caro');
+  assert pg_temp.falla(format(q, pg_temp.k('res-a1'), h, h + 9, null, v_visto)) ->> 'codigo' = '42501';
+  assert pg_temp.falla('select * from public.rotaciones_residente') ->> 'codigo' = '42501';
+end $$;
+rollback;
