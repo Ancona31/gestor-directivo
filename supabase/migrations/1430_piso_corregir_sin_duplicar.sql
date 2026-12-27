@@ -1,4 +1,4 @@
--- 1423 · «Corregir» un estudio agregado sigue la misma regla que capturarlo.
+-- 1430 · «Corregir» un estudio agregado sigue la misma regla que capturarlo.
 --
 -- Un estudio que tiene su renglón (Hb, glucosa, creatinina…) se guarda en su renglón, con cualquiera de sus nombres:
 -- ahí es donde cuenta para los avisos. Capturar ya lo pedía (1418); corregir, solo con los nombres básicos.
@@ -90,7 +90,7 @@ $n$)
   loop
     def := pg_get_functiondef(c.funcion::regprocedure);
     if (length(def) - length(replace(def, c.viejo, ''))) / length(c.viejo) <> 1 then
-      raise exception '% cambió: revisa 1423', c.funcion;
+      raise exception '% cambió: revisa 1430', c.funcion;
     end if;
     execute replace(def, c.viejo, c.nuevo);
   end loop;

@@ -1,4 +1,4 @@
--- 1423 · Corregir un estudio agregado sigue la regla de la captura: el que tiene su renglón no se guarda aparte, con
+-- 1430 · Corregir un estudio agregado sigue la regla de la captura: el que tiene su renglón no se guarda aparte, con
 -- ninguno de sus nombres. Lo ya guardado conserva su nombre y se puede seguir corrigiendo. Dos hospitales.
 begin;
 \ir lib/dos_hospitales.sql

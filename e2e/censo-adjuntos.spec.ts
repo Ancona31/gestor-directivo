@@ -166,7 +166,7 @@ test("laboratorios: los cinco fijos siempre; agregar, corregir y anular uno pers
   await corregir.getByRole("button", { name: "Guardar corrección" }).click();
   await expect(labs.getByRole("button", { name: /^Troponina I: 0\.04 ng\/mL/ })).toBeVisible();
 
-  // 1423: el nombre de un estudio con renglón no se guarda aparte; lo escrito se queda y se puede arreglar.
+  // 1430: el nombre de un estudio con renglón no se guarda aparte; lo escrito se queda y se puede arreglar.
   await labs.getByRole("button", { name: /^Troponina I: 0\.04/ }).click();
   const nombreDelLab = corregir.getByRole("textbox", { name: "Laboratorio" });
   await nombreDelLab.fill("Glucemia");

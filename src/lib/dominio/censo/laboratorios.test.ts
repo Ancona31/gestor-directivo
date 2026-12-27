@@ -88,7 +88,7 @@ describe("laboratorios personalizados (ronda 3)", () => {
     ).toBeNull();
   });
 
-  it("corregir sigue la regla de la captura (mismos casos que 1423_corregir_sin_duplicar.sql)", () => {
+  it("corregir sigue la regla de la captura (mismos casos que 1430_corregir_sin_duplicar.sql)", () => {
     const ingreso = new Date("2026-11-28T10:00:00Z");
     const ahora = new Date("2026-11-30T10:00:00Z");
     const corrige = (antes: [string, string], nombre: string, valor: string) =>

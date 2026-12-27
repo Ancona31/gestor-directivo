@@ -101,7 +101,7 @@ export function esLaboratorioFijo(nombre: string, valor?: string | null): boolea
 /** Avisan en su renglón: si un nombre solo se les parece, se pregunta. Los demás se guardan aparte. */
 const SIN_AVISO: readonly string[] = ["creatinina", "inr", "ttpa", "pcr", "procalcitonina"];
 
-/** Espejo de app.lab_otro_motivo (1423): por qué no se guarda como «otro»; null si se puede. */
+/** Espejo de app.lab_otro_motivo (1430): por qué no se guarda como «otro»; null si se puede. */
 function motivoDeOtro(nombre: string, valor: string): "fijo" | "dudoso" | null {
   if (esLaboratorioFijo(nombre, valor)) return "fijo";
   return /[0-9]/.test(`${nombre} ${valor}`) &&
