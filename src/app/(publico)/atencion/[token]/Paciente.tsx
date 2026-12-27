@@ -161,7 +161,7 @@ export function Paciente({ token }: { token: string }) {
         return (
           <>
             <Atras alVolver={ir("antes")} />
-            <Solo titulo="Otro asunto" texto={SIN_INFORMACION} />
+            <Solo titulo="Otro asunto" texto={inicio.sinTurno ?? SIN_INFORMACION} />
           </>
         );
       return (
