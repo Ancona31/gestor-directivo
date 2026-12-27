@@ -226,6 +226,9 @@ export type Database = {
 "atencion_caso_json":
 { Args: { "c": Omit<Database["public"]['Tables']["atencion_casos"]['Row'], Database["public"]['Tables']["atencion_casos"]['ComputedFields']> }; Returns: Json
                            },
+"atencion_cirugia_de":
+{ Args: { "p": Omit<Database["public"]['Tables']["atencion_personas"]['Row'], Database["public"]['Tables']["atencion_personas"]['ComputedFields']> }; Returns: Json
+                           },
 "atencion_comprobante":
 { Args: { "p_a": string,"p_canal": string,"p_de": string,"p_detalle": string,"p_empresa": string,"p_hash": string,"p_id": string,"p_medico": string,"p_persona": string,"p_tipo": string,"p_version": number }; Returns: Json
                            },
@@ -253,6 +256,9 @@ export type Database = {
 "atencion_inicio":
 { Args: { "p_canal": string,"p_persona": string }; Returns: Json
                            },
+"atencion_pacientes_de":
+{ Args: { "p": Omit<Database["public"]['Tables']["atencion_personas"]['Row'], Database["public"]['Tables']["atencion_personas"]['ComputedFields']> }; Returns: (string)[]
+                           },
 "atencion_persona_de":
 { Args: { "p_canal": string,"p_persona": string }; Returns: Database["public"]['Tables']["atencion_personas"]['Row']
                           SetofOptions: {
@@ -261,13 +267,22 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
+"atencion_pidio_hoy":
+{ Args: { "p": Omit<Database["public"]['Tables']["atencion_personas"]['Row'], Database["public"]['Tables']["atencion_personas"]['ComputedFields']> }; Returns: boolean
+                           },
 "atencion_queja":
 { Args: { "p_canal": string,"p_medico": string,"p_persona": string,"p_texto": string }; Returns: Json
+                           },
+"atencion_quiere_fecha":
+{ Args: { "p_canal": string,"p_persona": string }; Returns: Json
                            },
 "atencion_turno_incapacidad":
 { Args: { "p_canal": string,"p_opcion": string,"p_persona": string }; Returns: Json
                            },
 "atencion_turno_queja":
+{ Args: { "p_canal": string,"p_persona": string }; Returns: Json
+                           },
+"atencion_vio_fecha":
 { Args: { "p_canal": string,"p_persona": string }; Returns: Json
                            },
 "ausentes":
@@ -1616,6 +1631,11 @@ export type Database = {
                            },
 "fecha_merida":
 { Args: { "instante": string }; Returns: string
+                           },
+"fechas_vistas":
+{ Args: { "p_programaciones": (string)[] }; Returns: {
+              "programacion_id": string,"vista_en": string
+            }[]
                            },
 "festivos_de":
 { Args: { "p_desde": string,"p_hasta": string }; Returns: {
@@ -6681,14 +6701,14 @@ isOneToOne: false
                   ]
                 },"atencion_casos": {
                   Row: {
-                    "actualizado_en": string,"atendido_en": string | null,"creado_en": string,"escrito_en": string,"id": string,"motivo": Database["public"]['Enums']["motivo_turno"],"opcion": string | null,"persona_id": string,"queja_id": string | null,"respondido_en": string | null,"respondido_por": string | null,"respuesta": string | null,"servicio_id": string,"texto": string | null,"turno_id": string | null,"unidad_id": string
+                    "actualizado_en": string,"atendido_en": string | null,"creado_en": string,"escrito_en": string,"id": string,"motivo": Database["public"]['Enums']["motivo_turno"],"opcion": string | null,"persona_id": string,"queja_id": string | null,"respondido_en": string | null,"respondido_por": string | null,"respuesta": string | null,"servicio_id": string,"texto": string | null,"turno_id": string | null,"unidad_id": string,"veces": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "actualizado_en"?: string,"atendido_en"?: string | null,"creado_en"?: string,"escrito_en"?: string,"id"?: string,"motivo": Database["public"]['Enums']["motivo_turno"],"opcion"?: string | null,"persona_id": string,"queja_id"?: string | null,"respondido_en"?: string | null,"respondido_por"?: string | null,"respuesta"?: string | null,"servicio_id": string,"texto"?: string | null,"turno_id"?: string | null,"unidad_id": string
+                    "actualizado_en"?: string,"atendido_en"?: string | null,"creado_en"?: string,"escrito_en"?: string,"id"?: string,"motivo": Database["public"]['Enums']["motivo_turno"],"opcion"?: string | null,"persona_id": string,"queja_id"?: string | null,"respondido_en"?: string | null,"respondido_por"?: string | null,"respuesta"?: string | null,"servicio_id": string,"texto"?: string | null,"turno_id"?: string | null,"unidad_id": string,"veces"?: number
                   }
                   Update: {
-                    "actualizado_en"?: string,"atendido_en"?: string | null,"creado_en"?: string,"escrito_en"?: string,"id"?: string,"motivo"?: Database["public"]['Enums']["motivo_turno"],"opcion"?: string | null,"persona_id"?: string,"queja_id"?: string | null,"respondido_en"?: string | null,"respondido_por"?: string | null,"respuesta"?: string | null,"servicio_id"?: string,"texto"?: string | null,"turno_id"?: string | null,"unidad_id"?: string
+                    "actualizado_en"?: string,"atendido_en"?: string | null,"creado_en"?: string,"escrito_en"?: string,"id"?: string,"motivo"?: Database["public"]['Enums']["motivo_turno"],"opcion"?: string | null,"persona_id"?: string,"queja_id"?: string | null,"respondido_en"?: string | null,"respondido_por"?: string | null,"respuesta"?: string | null,"servicio_id"?: string,"texto"?: string | null,"turno_id"?: string | null,"unidad_id"?: string,"veces"?: number
                   }
                   Relationships: [
                     {
@@ -6773,6 +6793,44 @@ isOneToOne: false
       referencedColumns: ["id","unidad_id"]
     },{
       foreignKeyName: "atencion_comprobantes_unidad_id_fkey"
+      columns: ["unidad_id"]
+isOneToOne: false
+      referencedRelation: "unidades"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"atencion_fechas_vistas": {
+                  Row: {
+                    "fecha": string,"id": string,"programacion_id": string,"servicio_id": string,"unidad_id": string,"vista_en": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "fecha": string,"id"?: string,"programacion_id": string,"servicio_id": string,"unidad_id": string,"vista_en"?: string
+                  }
+                  Update: {
+                    "fecha"?: string,"id"?: string,"programacion_id"?: string,"servicio_id"?: string,"unidad_id"?: string,"vista_en"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "atencion_fechas_vistas_programacion_id_servicio_id_fkey"
+      columns: ["programacion_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "programaciones_quirofano"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "atencion_fechas_vistas_servicio_id_fkey"
+      columns: ["servicio_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "atencion_fechas_vistas_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "atencion_fechas_vistas_unidad_id_fkey"
       columns: ["unidad_id"]
 isOneToOne: false
       referencedRelation: "unidades"

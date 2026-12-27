@@ -4,6 +4,7 @@
  */
 import {
   horaCorta,
+  leerFaltas,
   horarioCorto,
   leerTurnosDeHoy,
   lista,
@@ -11,6 +12,8 @@ import {
   objeto,
   siHay,
   type DireccionDeHoja,
+  type EstadoDeCirugia,
+  type Falta,
 } from "./atencion";
 import {
   COMPROBANTE_VACIO,
@@ -101,7 +104,7 @@ export const LARGO_CAMBIO = 400;
 
 /**
  * Todo lo que sale de aquí al paciente. Es la lista completa: lo que contestó el jefe, su turno, sus últimos cuatro números, los
- * médicos del servicio para elegir al suyo, lo que se lee en Incapacidad y sus comprobantes.
+ * médicos del servicio para elegir al suyo, lo que se lee en Incapacidad, sus comprobantes y en qué paso va su cirugía.
  */
 export interface InicioDelPaciente {
   nombre: string;
@@ -122,6 +125,15 @@ export interface InicioDelPaciente {
   queja: { folio: string; medico: string; cambio: boolean } | null;
   /** La dirección de su solicitud de cambio de médico, mientras no vence. */
   cambio: string | null;
+  /** En qué paso va su cirugía; null, no se encontró. */
+  cirugia: {
+    estado: EstadoDeCirugia;
+    /** Solo el día. */
+    fecha: string | null;
+    faltan: Falta[];
+    /** Hoy ya dijo que la quiere. */
+    pidio: boolean;
+  } | null;
   /** «De 8:00 a 11:00»; null, el servicio no da turnos. */
   horario: string | null;
 }
@@ -140,6 +152,9 @@ export type PeticionDelPaciente = { token: string; sesion: string | null } & (
   | { que: "turno"; opcion: Opcion | "queja" }
   | { que: "queja"; medico: string; texto: string }
   | { que: "cambio"; texto: string }
+  /** Abrió «Mi fecha de cirugía». */
+  | { que: "fecha" }
+  | { que: "quiero" }
 );
 
 export interface RespuestaAlPaciente {
@@ -192,6 +207,9 @@ export function leerPeticion(cuerpo: unknown): PeticionDelPaciente | null {
       return { ...base, que: "queja", medico: letras(o.medico), texto: letras(o.texto) };
     case "cambio":
       return { ...base, que: "cambio", texto: letras(o.texto) };
+    case "fecha":
+    case "quiero":
+      return { ...base, que: o.que };
     default:
       return null;
   }
@@ -213,6 +231,7 @@ export function leerInicio(
   const [respuesta] = lista([o.respuesta].filter(Boolean));
   const [queja] = lista([o.queja].filter(Boolean));
   const [cambio] = lista([o.cambio].filter(Boolean));
+  const [cirugia] = lista([o.cirugia].filter(Boolean));
   const abierto = !!t.config && t.quedan > 0;
   return {
     nombre: String(o.nombre),
@@ -237,6 +256,14 @@ export function leerInicio(
         }
       : null,
     cambio: cambio ? direccion(String(cambio.id), Number(cambio.version_clave)) : null,
+    cirugia: cirugia
+      ? {
+          estado: cirugia.estado as EstadoDeCirugia,
+          fecha: siHay(cirugia.fecha),
+          faltan: leerFaltas(cirugia.faltan),
+          pidio: cirugia.pidio === true,
+        }
+      : null,
     horario: t.config ? horarioCorto(t.config).replace("de", "De") : null,
     conQr,
     haySuTurno: conQr && abierto && o.abre !== true,

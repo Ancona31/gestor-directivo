@@ -121,7 +121,7 @@ begin
     end if;
   end if;
   return jsonb_build_object(
-    'id', c.id, 'programacion_id', g.id, 'estancia', e.id is not null,
+    'id', coalesce(c.id, e.id), 'programacion_id', g.id,
     'estado', case when g.id is not null then 'con_fecha' when c.estado = 'suspendida' then 'suspendida' else 'espera' end,
     'fecha', (g.inicio at time zone v_zona)::date, 'inicio', g.inicio,
     'faltan', to_jsonb(array(select x from unnest(array['lab', 'rx', 'val', 'mat']) x where x = any (v_faltan))),

@@ -14,6 +14,7 @@ import {
   type DatosDelPaciente,
   type InicioDelPaciente,
 } from "@/lib/dominio/atencion-paciente";
+import { Fecha } from "./Fecha";
 import { DeSuIncapacidad, QuePaso } from "./Incapacidad";
 import { Cambio, Folio, Queja, Solicitud, Venga } from "./Queja";
 import { Atras, Ayuda, enfocar, Final, Opcion, Solo, Tarjeta, Titulo, useEnvio } from "./piezas";
@@ -34,9 +35,10 @@ type Paso =
   | "folio"
   | "venga"
   | "cambio"
-  | "solicitud";
+  | "solicitud"
+  | "fecha";
 /** A dónde iba cuando se le pidió su teléfono. */
-type Sigue = "escribe" | "queja" | "sacar";
+type Sigue = "escribe" | "queja" | "sacar" | "fecha";
 
 /** Lo del paciente: una cosa por pantalla, con letra grande. El orden y los textos son los de la maqueta aprobada. */
 export function Paciente({ token }: { token: string }) {
@@ -95,8 +97,14 @@ export function Paciente({ token }: { token: string }) {
         <Contacto
           pedir={pedir}
           nuevo={inicio.telefono !== null}
-          sigue={sigue !== null}
-          alVolver={ir(sigue === "sacar" ? "opcion" : "inicio")}
+          sigue={sigue !== null && !inicio.telefono}
+          alVolver={ir(
+            sigue === "sacar"
+              ? "opcion"
+              : sigue === "fecha" && inicio.telefono
+                ? "fecha"
+                : "inicio",
+          )}
           alGuardar={sigue === "sacar" ? () => sacarTurno() : ir(sigue ?? "inicio")}
         />
       );
@@ -110,6 +118,7 @@ export function Paciente({ token }: { token: string }) {
           </div>
           <Incapacidad onClick={ir("incapacidad")} />
           <Problema onClick={conTelefono("queja")} />
+          <MiFecha onClick={conTelefono("fecha")} />
           <Final>
             <Boton
               variante="gris"
@@ -193,6 +202,19 @@ export function Paciente({ token }: { token: string }) {
     case "solicitud":
       if (!inicio.cambio) break;
       return <Solicitud token={inicio.cambio} alTerminar={ir("inicio")} />;
+    case "fecha":
+      return (
+        <Fecha
+          cirugia={inicio.cirugia}
+          telefono={inicio.telefono}
+          pedir={pedir}
+          alVolver={ir("inicio")}
+          alCambiarTelefono={() => {
+            setSigue("fecha");
+            setPaso("contacto");
+          }}
+        />
+      );
     case "enviado":
       return (
         <>
@@ -219,6 +241,7 @@ export function Paciente({ token }: { token: string }) {
       alPedir={ir("antes")}
       alVerIncapacidad={ir("incapacidad")}
       alDecirProblema={conTelefono("queja")}
+      alVerFecha={conTelefono("fecha")}
       alVerCambio={ir("solicitud")}
       alVerComprobante={verOpcion}
       alCambiarTelefono={() => {
@@ -305,6 +328,16 @@ const Problema = ({ onClick }: { onClick: () => void }) => (
   />
 );
 
+const MiFecha = ({ onClick }: { onClick: () => void }) => (
+  <Opcion
+    icono="calendario"
+    color="azul"
+    titulo="Mi fecha de cirugía"
+    detalle="En qué paso va"
+    onClick={onClick}
+  />
+);
+
 const dia = new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short" });
 
 function Inicio({
@@ -313,6 +346,7 @@ function Inicio({
   alPedir,
   alVerIncapacidad,
   alDecirProblema,
+  alVerFecha,
   alVerCambio,
   alVerComprobante,
   alCambiarTelefono,
@@ -322,6 +356,7 @@ function Inicio({
   alPedir: () => void;
   alVerIncapacidad: () => void;
   alDecirProblema: () => void;
+  alVerFecha: () => void;
   alVerCambio: () => void;
   alVerComprobante: (o: OpcionDeIncapacidad) => void;
   alCambiarTelefono: () => void;
@@ -354,6 +389,7 @@ function Inicio({
       ) : null}
       <Incapacidad onClick={alVerIncapacidad} />
       <Problema onClick={alDecirProblema} />
+      <MiFecha onClick={alVerFecha} />
       <Opcion
         icono="personas"
         color="indigo"

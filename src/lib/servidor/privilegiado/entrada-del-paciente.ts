@@ -243,6 +243,14 @@ export async function atenderAlPaciente(
       }),
       "Elija a su médico y cuéntenos qué pasó.",
     );
+  if (p.que === "fecha" || p.que === "quiero")
+    return segun(
+      await app.rpc(p.que === "fecha" ? "atencion_vio_fecha" : "atencion_quiere_fecha", {
+        p_canal,
+        p_persona: persona,
+      }),
+      "Vuelva a abrir su fecha.",
+    );
   if (p.que === "cambio") {
     // La de su última queja: cuál es lo dice la base, no la pantalla.
     const queja = siHay(objeto((await loSuyo()).queja).id);
