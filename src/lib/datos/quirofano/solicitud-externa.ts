@@ -67,6 +67,14 @@ export async function leerColaExterna(cliente: ClienteSupabase): Promise<FilaCol
   return (data ?? []) as FilaColaExterna[];
 }
 
+export interface FechaProgramada {
+  fecha: string;
+  turno: string | null;
+  inicio: string | null;
+  /** Todavía no es firme: la solicitud sigue en la cola y esta fecha no se enseña al médico. */
+  propuesta: boolean;
+}
+
 export interface MiSolicitud {
   solicitudId: string;
   cirugiaId: string;
@@ -87,7 +95,7 @@ export interface MiSolicitud {
   prioritaria: boolean;
   ruta: "ambulatoria" | "con_ingreso";
   /** Si ya tiene fecha (Q2A): día quirúrgico, turno e inicio. */
-  programada: { fecha: string; turno: string | null; inicio: string | null } | null;
+  programada: FechaProgramada | null;
   archivos: number;
   /** Retiro lógico (QX, 0891): quién, cuándo y por qué; null si sigue viva. */
   retiro: RetiroSolicitud | null;
@@ -139,6 +147,16 @@ export async function leerMisSolicitudes(cliente: ClienteSupabase): Promise<MiSo
   );
   return (data ?? []).map((r) => {
     const p = r.programada as Record<string, unknown> | null;
+    const programada: FechaProgramada | null =
+      p && typeof p.fecha === "string"
+        ? {
+            fecha: p.fecha,
+            turno: typeof p.turno === "string" ? p.turno : null,
+            inicio: typeof p.inicio === "string" ? p.inicio : null,
+            // Solo es firme si la base lo dice.
+            propuesta: p.estado !== "programada",
+          }
+        : null;
     return {
       solicitudId: r.solicitud_id,
       cirugiaId: r.cirugia_id,
@@ -150,7 +168,11 @@ export async function leerMisSolicitudes(cliente: ClienteSupabase): Promise<MiSo
       diagnosticoCie10: r.diagnostico_cie10 ?? "",
       procedimiento: r.procedimiento ?? "",
       procedimientoCie9: r.procedimiento_cie9 ?? "",
-      estado: r.estado as EstadoSolicitud,
+      // Aquí se decide, para que computadora y teléfono digan lo mismo.
+      estado:
+        r.estado === "en_cola" && programada && !programada.propuesta
+          ? "programada"
+          : (r.estado as EstadoSolicitud),
       enviadaEl: r.enviada_el,
       esperaDiasHabiles: r.espera_dias_habiles ?? null,
       incapacidad:
@@ -160,14 +182,7 @@ export async function leerMisSolicitudes(cliente: ClienteSupabase): Promise<MiSo
       prolongada: r.prolongada === true,
       prioritaria: r.prioritaria,
       ruta: r.ruta === "con_ingreso" ? "con_ingreso" : "ambulatoria",
-      programada:
-        p && typeof p.fecha === "string"
-          ? {
-              fecha: p.fecha,
-              turno: typeof p.turno === "string" ? p.turno : null,
-              inicio: typeof p.inicio === "string" ? p.inicio : null,
-            }
-          : null,
+      programada,
       archivos: r.archivos ?? 0,
       retiro: retiroDe(r.retiro),
       suspension: suspensionDe(r.suspension),

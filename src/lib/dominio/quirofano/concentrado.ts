@@ -246,7 +246,8 @@ export function pasaFiltros(
     const t = s.incapacidad?.tipo;
     if (!t || !((f.rt && t === "RT") || (f.eg && t === "EG"))) return false;
   }
-  if (f.vence && !protocoloDe(s, hoy)?.alerta) return false;
+  // Una viva sin fechas (no se pudieron leer) no se esconde: podría estar por vencer.
+  if (f.vence && !(s.protocolo ? protocoloDe(s, hoy)?.alerta : esActiva(s))) return false;
   return coincideBusqueda(s, f.q);
 }
 

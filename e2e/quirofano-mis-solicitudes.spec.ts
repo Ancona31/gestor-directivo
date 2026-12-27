@@ -443,3 +443,36 @@ test.describe("filtros en el teléfono", () => {
     await expect(enEspera.first()).toHaveAttribute("data-solicitud", d.id.larga);
   });
 });
+
+test("con fecha propuesta, computadora y teléfono dicen lo mismo: en cola, sin la fecha", async ({
+  page,
+}) => {
+  const { j, id } = await sembrado();
+  // Un lugar apartado que todavía no es firme.
+  const propuesta = uuid(
+    psql(`insert into public.programaciones_quirofano (unidad_id, servicio_id, servicio_hospital_id, sala_id,
+            fecha, turno, inicio, fin, cirugia_id, estado, espacio, origen, colocada_en)
+          select c.unidad_id, c.servicio_id, h.id, s.id, d.dia, 'matutino',
+                 (d.dia + interval '10 hours') at time zone app.zona_horaria_unidad(c.unidad_id),
+                 (d.dia + interval '11 hours') at time zone app.zona_horaria_unidad(c.unidad_id),
+                 c.id, 'propuesta', 2, 'apartado', now()
+            from public.cirugias c
+            join public.salas s on s.servicio_id = c.servicio_id
+            join public.servicios_hospital h on h.servicio_argus_id = c.servicio_id and h.quitado_en is null
+           cross join lateral (select app.hoy_de_la_unidad(c.unidad_id) + 26 as dia) d
+           where c.id = '${id.simple}' limit 1 returning id`),
+  );
+  try {
+    expect(psql(`select estado from public.cirugias where id = '${id.simple}'`)).toBe("en_cola");
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await entrar(page, j);
+    await expect(una(page, id.simple)).toHaveAttribute("data-estado", "en_cola");
+    await expect(una(page, id.simple)).not.toContainText("Programada");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(una(page, id.simple)).toHaveAttribute("data-estado", "en_cola");
+    await expect(una(page, id.simple)).toContainText("días hábiles");
+  } finally {
+    psql(`update public.programaciones_quirofano set liberada_en = now(), liberada_motivo = 'suspendida'
+           where id = '${propuesta}'`);
+  }
+});

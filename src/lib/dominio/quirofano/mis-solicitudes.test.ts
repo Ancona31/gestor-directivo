@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { MiSolicitud } from "@/lib/datos/quirofano/solicitud-externa";
-import { ordenar } from "./concentrado";
+import { FILTROS_VACIOS, ordenar, pasaFiltros } from "./concentrado";
 import {
   agruparSolicitudes,
   estudiosPorRenovar,
@@ -141,12 +141,28 @@ describe("una solicitud propia como renglón de «Solicitudes»", () => {
 
   it("con fecha: programada, y la espera que la base no manda no se inventa", () => {
     const r = uno({
-      programada: { fecha: "2027-01-05", turno: "matutino", inicio: null },
+      estado: "programada",
+      programada: { fecha: "2027-01-05", turno: "matutino", inicio: null, propuesta: false },
       esperaDiasHabiles: null,
     });
     expect(r).toMatchObject({ estado: "programada", fechaCirugia: "2027-01-05", espera: null });
     expect(r.semaforo).toBeNull();
     expect(uno({ estado: "realizada" }).estado).toBe("operada");
+  });
+
+  it("con fecha propuesta sigue en cola, sin fecha, hasta que sea firme", () => {
+    const programada = { fecha: "2027-01-05", turno: "matutino", inicio: null, propuesta: true };
+    const r = uno({ programada });
+    expect(r).toMatchObject({ estado: "en_cola", espera: 17, fechaCirugia: null, turno: null });
+    // En teléfono, igual: en espera.
+    expect(agruparSolicitudes([mia({ programada })], HOY, VIG)[0].clave).toBe("en_espera");
+  });
+
+  it("si no se leyó el protocolo, «Vigencia por vencer» no la esconde", () => {
+    const f = { ...FILTROS_VACIOS, vence: true };
+    expect(pasaFiltros(uno({ protocolo: null }), f, HOY)).toBe(true);
+    expect(pasaFiltros(uno(), f, HOY)).toBe(false);
+    expect(pasaFiltros(uno({ estado: "realizada", protocolo: null }), f, HOY)).toBe(false);
   });
 
   it("la que quitó la jefatura es cancelada; la que quitó el médico, retirada", () => {

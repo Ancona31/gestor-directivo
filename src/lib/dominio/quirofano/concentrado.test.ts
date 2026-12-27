@@ -201,10 +201,10 @@ describe("protocolo con las vigencias del servicio", () => {
 });
 
 describe("lo que no se sabe no se supone («Mis solicitudes»)", () => {
-  it("sin fechas del protocolo no hay protocolo ni alerta", () => {
+  it("sin fechas del protocolo no hay alerta, y «Vigencia por vencer» no la esconde", () => {
     const x = s({ protocolo: null });
     expect(leerProtocolo(x, HOY)).toBeNull();
-    expect(pasaFiltros(x, { ...FILTROS_VACIOS, vence: true }, HOY)).toBe(false);
+    expect(pasaFiltros(x, { ...FILTROS_VACIOS, vence: true }, HOY)).toBe(true);
     expect(pasaFiltros(x, FILTROS_VACIOS, HOY)).toBe(true);
   });
 

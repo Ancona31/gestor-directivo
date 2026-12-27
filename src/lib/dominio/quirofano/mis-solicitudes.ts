@@ -179,10 +179,10 @@ function renglonDeSolicitud(
         ? s.retiro?.porMi
           ? "retirada"
           : "cancelada"
-        : visible === "en_cola" && s.programada
-          ? "programada"
-          : visible;
+        : visible;
   const enCola = estado === "en_cola";
+  // Una fecha propuesta puede cambiar: el médico no la ve hasta que sea firme.
+  const firme = s.programada?.propuesta ? null : s.programada;
   const p = s.protocolo;
   return {
     solicitudId: s.solicitudId,
@@ -210,9 +210,9 @@ function renglonDeSolicitud(
     enviadaEl: s.enviadaEl,
     enviadaEn: s.enviadaEl,
     programadaEl: null,
-    fechaCirugia: s.programada?.fecha ?? null,
-    turno: s.programada?.turno ?? null,
-    inicio: s.programada?.inicio ?? null,
+    fechaCirugia: firme?.fecha ?? null,
+    turno: firme?.turno ?? null,
+    inicio: firme?.inicio ?? null,
     propuesta: false,
     sala: null,
     operadaEl: null,
