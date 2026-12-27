@@ -243,11 +243,11 @@ export const DE_LA_HOJA: Record<
   },
 };
 
-/** La solicitud de cambio de médico tratante, también de texto fijo. Lleva el mismo folio que su queja. */
+/** La solicitud de cambio de médico tratante, también de texto fijo. */
 export const TITULO_CAMBIO = "Solicitud de cambio de médico tratante";
-/** «2026-118-K7QX»: lo último es al azar, y es lo que se le pide para volver a verla. */
+/** «2026-118-K7QX»: lo último es al azar, y es lo que se le pide para volver a verla. Su solicitud pasa por otras manos: va sin eso. */
 export const folioDeQueja = (q: { anio?: unknown; numero?: unknown; clave?: unknown }) =>
-  [q.anio, q.numero, q.clave].map(String).join("-");
+  [q.anio, q.numero, q.clave].filter((x) => x != null).join("-");
 
 /** Todo lo que sale en la hoja: en el teléfono, al abrir su código, impresa y en PDF. Es la lista completa. */
 export interface Hoja {
