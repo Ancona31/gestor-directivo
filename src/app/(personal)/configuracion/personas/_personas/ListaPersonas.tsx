@@ -21,7 +21,10 @@ import {
   Icono,
   Insignia,
   Lista,
+  Notificacion,
+  useZona,
 } from "@/componentes/ui";
+import { aunNoEntra, sinPin, textoDeSuCodigo } from "@/lib/acceso/accesos-jefatura";
 import {
   empiezaEl,
   entraA,
@@ -35,13 +38,13 @@ import type { TurnoLaboral } from "@/lib/dominio/plantilla";
 import { gruposPorGuardia, quienCubre } from "@/lib/dominio/guardias";
 import { pestanaPersonas, RUTA_GUARDIAS, rutaFichaPersona } from "@/lib/navegacion/configuracion";
 import type { PersonaFicha } from "../../../jefatura/datos";
-import { AgregarPersonas } from "../../../jefatura/accesos/AgregarPersonas";
+import { EnlaceDeRegistro } from "../../../jefatura/accesos/InvitarConEnlace";
 import { ReactivarRotacion } from "../../../jefatura/accesos/ReactivarRotacion";
 import { LetraDeGuardia, LetrasDeGuardia } from "../../../jefatura/_componentes/LetraDeGuardia";
 import { useCambios } from "../../../jefatura/_componentes/useCambios";
 import { useGuardadosDePersona } from "../../../jefatura/_componentes/useGuardadosDePersona";
 import type { LecturaPersonas } from "./datos";
-import { FichaPersona, sinPin } from "./FichaPersona";
+import { FichaPersona } from "./FichaPersona";
 
 /** Ancho desde el que la lista y la ficha van lado a lado (como la pantalla de escritorio). */
 const ESCRITORIO = "(min-width: 1024px)";
@@ -60,7 +63,7 @@ function subtitulo(p: PersonaFicha, hoy: string): string {
 
 /**
  * Médicos de base o Residentes (Configuración › Personas y acceso, entrega 2A): arriba «N de M ya
- * crearon su PIN» y un solo «Agregar» (el alta de Accesos: pide lo mínimo y manda el código); la
+ * crearon su PIN», con «Ver a los N que faltan», y el enlace con el que se registra quien falta; la
  * lista angosta y, en escritorio, la ficha ancha de quien se elige. En el teléfono, tocar a la
  * persona abre su ficha (su propia página, con «‹ Médicos de base» o «‹ Residentes»).
  *
@@ -84,7 +87,10 @@ export function ListaPersonas({
   const { clase, personas, accesos, fotos, hoy } = lectura;
   const pestana = pestanaPersonas(clase);
   const [busqueda, setBusqueda] = useState("");
-  const [agregar, setAgregar] = useState(false);
+  const [verFaltan, setVerFaltan] = useState(false);
+  const [nota, setNota] = useState<{ texto: string; mal?: boolean } | null>(null);
+  const zona = useZona();
+  const leido = useMemo(() => new Date(lectura.generadoEn), [lectura.generadoEn]);
   const panel = useRef<HTMLDivElement>(null);
 
   const [reactivar, setReactivar] = useState<string | null>(null);
@@ -139,7 +145,10 @@ export function ListaPersonas({
     !q || `${p.nombre} ${p.matricula ?? ""}`.toLowerCase().includes(q);
   const visibles = activas.filter(coincide);
   const terminados = terminaron.filter(coincide);
-  const conPin = activas.filter((p) => accesos[p.id] && !sinPin(accesos[p.id])).length;
+  const faltantes = activas.filter((p) => !accesos[p.id] || sinPin(accesos[p.id]));
+  const conPin = activas.length - faltantes.length;
+  // Al entrar la última, la lista vuelve sola a enseñar a todos.
+  const soloFaltan = verFaltan && faltantes.length > 0;
   const porcentaje = activas.length ? Math.round((conPin / activas.length) * 100) : 0;
 
   // La ficha de una persona abierta en escritorio: a la pestaña, con ella elegida (lista y ficha).
@@ -236,9 +245,14 @@ export function ListaPersonas({
             <span className={clases("text-pie", pasaA ? "text-acento" : "text-texto-secundario")}>
               {subtitulo(p, hoy)}
             </span>
+            {p.activo && !termino && a && aunNoEntra(a) ? (
+              <span className="text-pie text-naranja-texto" data-aun-no-entra="">
+                Aún no entra · {textoDeSuCodigo(a, leido, zona)}
+              </span>
+            ) : null}
           </span>
           <span className="flex shrink-0 flex-col items-end gap-1">
-            {p.activo && !termino && sinPin(a) ? <Insignia tono="naranja">Sin PIN</Insignia> : null}
+            {p.activo && !termino && sinPin(a) && !aunNoEntra(a) ? <Insignia tono="naranja">Sin PIN</Insignia> : null}
             {p.ausenteHoy ? (
               <Insignia tono="naranja" icono="calendario">
                 {TIPOS_AUSENCIA[p.ausenteHoy.tipo]}
@@ -314,14 +328,21 @@ export function ListaPersonas({
             </b>{" "}
             ya crearon su PIN
           </span>
-          <Boton
-            icono="mas"
-            tamano="compacto"
-            onClick={() => setAgregar(true)}
-            data-agregar-personas=""
-          >
-            Agregar
-          </Boton>
+          {faltantes.length ? (
+            <Boton
+              variante="tintado"
+              tamano="compacto"
+              aria-pressed={soloFaltan}
+              onClick={() => setVerFaltan(!soloFaltan)}
+              data-ver-faltan=""
+            >
+              {soloFaltan
+                ? "Ver a todos"
+                : faltantes.length === 1
+                  ? "Ver a quien falta"
+                  : `Ver a los ${faltantes.length} que faltan`}
+            </Boton>
+          ) : null}
         </div>
         <span
           className="h-2 overflow-hidden rounded-full bg-relleno-fuerte"
@@ -378,7 +399,7 @@ export function ListaPersonas({
                 titulo={
                   clase === "medicos" ? "Aún no hay médicos de base" : "Aún no hay residentes"
                 }
-                descripcion="Agrégalos con «Agregar»: les llega su código para entrar."
+                descripcion="Que se registren con el enlace de arriba: te llegan a Solicitudes."
               />
             ) : visibles.length === 0 ? (
               <p className="px-4 py-3 text-cuerpo text-texto-secundario">Nadie con ese nombre.</p>
@@ -438,13 +459,13 @@ export function ListaPersonas({
         </div>
       </div>
 
-      <AgregarPersonas
-        abierta={agregar}
-        alCerrar={() => setAgregar(false)}
-        existentes={lectura.existentes}
-        telegram={lectura.telegram}
-        datosHoja={lectura.datosHoja}
-        grupoInicial={clase === "medicos" ? "medico_base" : "residente"}
+      <Notificacion
+        visible={nota !== null}
+        alCerrar={() => setNota(null)}
+        titulo={nota?.texto ?? ""}
+        icono={nota?.mal ? "atencion" : "cheque"}
+        tono={nota?.mal ? "naranja" : "verde"}
+        duracion={2600}
       />
     </div>
   );

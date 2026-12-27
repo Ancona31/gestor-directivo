@@ -8,7 +8,8 @@ import { aLasSiete, fechaCorta, iniciales, periodo } from "@/lib/dominio/plantil
 import { useCambios } from "../_componentes/useCambios";
 import { useGuardadosDePersona } from "../_componentes/useGuardadosDePersona";
 import type { GuardiaCatalogo, PersonaFicha } from "../datos";
-import { FECHA, TOQUE } from "./AutorizarResidente";
+import { TOQUE } from "./AutorizarResidente";
+import { CamposPeriodo } from "./CamposPeriodo";
 
 /**
  * «Reactivar rotación» (maqueta del pedido 120): vuelve la misma persona, con su historial y su PIN.
@@ -140,46 +141,15 @@ function Periodo({
         </span>
       </div>
       <div className="esquina-continua flex flex-col gap-3.5 rounded-grupo bg-superficie p-4">
-        <div className="grid grid-cols-2 gap-2.5">
-          <span className="flex min-w-0 flex-col gap-1">
-            <label htmlFor={`${id}-inicio`} className="text-pie text-texto-secundario">
-              Rota del
-            </label>
-            <input
-              id={`${id}-inicio`}
-              type="date"
-              value={inicio}
-              disabled={ocupado}
-              aria-describedby={`${id}-problema`}
-              onChange={(e) => setInicio(e.target.value)}
-              className={clases(FECHA, "w-full min-w-0")}
-            />
-          </span>
-          <span className="flex min-w-0 flex-col gap-1">
-            <label htmlFor={`${id}-fin`} className="text-pie text-texto-secundario">
-              al
-            </label>
-            <input
-              id={`${id}-fin`}
-              type="date"
-              aria-label="Último día de su rotación"
-              value={fin}
-              min={inicio > hoy ? inicio : hoy}
-              disabled={ocupado}
-              aria-invalid={problema !== null}
-              aria-describedby={`${id}-problema`}
-              onChange={(e) => setFin(e.target.value)}
-              className={clases(FECHA, "w-full min-w-0")}
-            />
-          </span>
-          <span
-            id={`${id}-problema`}
-            role="status"
-            className="col-span-2 text-pie text-rojo-texto empty:hidden"
-          >
-            {problema}
-          </span>
-        </div>
+        <CamposPeriodo
+          inicio={inicio}
+          fin={fin}
+          hoy={hoy}
+          problema={problema}
+          ocupado={ocupado}
+          alInicio={setInicio}
+          alFin={setFin}
+        />
         {guardias.length ? (
           <div role="group" aria-labelledby={`${id}-guardia`} className="flex flex-col gap-1.5">
             <span id={`${id}-guardia`} className="text-pie text-texto-secundario">

@@ -35,6 +35,7 @@ insert into valores values
   ('fn_cambiar_cama', '{"p_cama": "AJENA", "p_intercambiar": true}'),
   ('fn_cambiar_datos_colegiada', '{"p_persona": "$6", "p_grupo": "colegiada_medico"}'),
   ('fn_cambiar_datos_proveedor', '{"p_persona": "$7"}'),
+  ('fn_cambiar_periodo', '{"p_residente": "$5"}'),
   ('fn_cambiar_rotacion', '{"p_residente": "$5"}'),
   ('fn_capturar_bateria', '{"p_fijos": {"hb": 12}, "p_otros": []}'),
   ('fn_capturar_laboratorios', '{"p_hb": 12}'),

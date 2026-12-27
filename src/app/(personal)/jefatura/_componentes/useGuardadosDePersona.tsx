@@ -33,6 +33,7 @@ import {
 import {
   anularSuplencia,
   cambiarGuardia,
+  cambiarPeriodo,
   cambiarRotacion,
   darDeBajaOReactivar,
   deshacerReactivacion,
@@ -86,6 +87,8 @@ export function useGuardadosDePersona({
   /** Dar de baja o reactivar. No choca: o sigue como se vio, o ya está como se quiere. */
   cambiarA: (p: PersonaFicha, activo: boolean, alTerminar?: () => void) => void;
   rotacion: (p: PersonaFicha) => (rotante: boolean, fin: string | null) => void;
+  /** El periodo completo: primer y último día, o de planta (sin fechas). */
+  periodoDeRotacion: (p: PersonaFicha) => (nuevo: PeriodoVisto["rotacion"]) => void;
   /** «Reactivar»: otro periodo para quien ya terminó. `mensaje`: qué se dice al quedar. */
   reactivar: (
     p: PersonaFicha,
@@ -259,6 +262,67 @@ export function useGuardadosDePersona({
       rotacion: { rotante: p.rotante, fin: p.finRotacion },
     });
     return (rotante: boolean, fin: string | null) => intentar(rotante, fin, visto);
+  }
+
+  function periodoDeRotacion(p: PersonaFicha) {
+    const { clave, soltar } = clavesDeGuardado();
+    const alAbrirla = { rotante: p.rotante, inicio: p.inicioRotacion, fin: p.finRotacion };
+    const escribir = (_: string, valor: unknown) => escribirPeriodo(valor, anio);
+    const intentar = (
+      nuevo: PeriodoVisto["rotacion"],
+      visto: Visto<Pick<PeriodoVisto, "rotacion">>,
+    ) => {
+      const tuyo = escribirPeriodo(nuevo, anio);
+      guardarCambio(
+        vigilar(
+          () => cambiarPeriodo(p.id, nuevo, { visto, clave: clave([nuevo, visto]) }),
+          (choque) => ({
+            modo: "elegir",
+            titulo: "La rotación ya cambió",
+            descripcion: p.nombre,
+            escribir,
+            tuyo,
+            alAbrir: `Al abrir decía «${escribirPeriodo(alAbrirla, anio)}»`,
+            textoDejar: "Dejar lo de ahora",
+            textoPoner: "Poner lo mío",
+            alPoner: () => {
+              soltar(choque);
+              intentar(nuevo, vistoTrasChoque(visto, choque));
+            },
+          }),
+        ),
+        ({ igual, ...antes }) => {
+          const claveDeshacer = crypto.randomUUID();
+          const puesto = loPusisteALas();
+          return {
+            mensaje:
+              nuevo.rotante && nuevo.inicio && nuevo.fin
+                ? `${p.nombre} rota ${periodo(nuevo.inicio, nuevo.fin, anio)}. Al terminar se da de baja solo.`
+                : `${p.nombre} es de planta.`,
+            // Si ya estaba así, no hay nada suyo que deshacer.
+            deshacer: igual
+              ? undefined
+              : vigilar(
+                  () =>
+                    cambiarPeriodo(p.id, antes, {
+                      visto: congelar({ rotacion: nuevo }),
+                      clave: claveDeshacer,
+                    }),
+                  () => ({
+                    modo: "deshacer",
+                    descripcion: `Rotación · ${p.nombre}`,
+                    escribir,
+                    tuyo,
+                    cuandoTuyo: puesto,
+                  }),
+                ),
+          };
+        },
+        alTerminar,
+      );
+    };
+    const visto = congelar<Pick<PeriodoVisto, "rotacion">>({ rotacion: alAbrirla });
+    return (nuevo: PeriodoVisto["rotacion"]) => intentar(nuevo, visto);
   }
 
   const nombreDe = (id: unknown) => guardias.find((g) => g.id === id)?.nombre;
@@ -451,5 +515,5 @@ export function useGuardadosDePersona({
       );
   }
 
-  return { dato, cambiarA, rotacion, reactivar, guardia, dias, suplencia, tarjeta };
+  return { dato, cambiarA, rotacion, periodoDeRotacion, reactivar, guardia, dias, suplencia, tarjeta };
 }

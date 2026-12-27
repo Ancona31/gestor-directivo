@@ -106,8 +106,49 @@ export async function cambiarRotacion(
   return bien({ rotante: antes.rotante, fin: antes.fin, igual: antes.igual });
 }
 
-const PISTAS_REACTIVAR: Record<string, string> = {
+const PISTAS_PERIODO: Record<string, string> = {
   periodo: "Revisa el primer y el último día de su rotación.",
+  ya_termino: "Su rotación ya terminó. Vuelve con «Reactivar rotación».",
+  ya_en_guardia: "Ya está en una guardia: su primer día no puede ser después de hoy.",
+};
+
+/**
+ * El periodo completo de su rotación, desde la ficha: primer y último día, o de planta (sin fechas).
+ * La guardia que lo espera se mueve con su primer día. Devuelve lo que había, para deshacer
+ * (app.fn_cambiar_periodo, 1603).
+ */
+export async function cambiarPeriodo(
+  s: SesionJefe,
+  personaId: string,
+  periodo: PeriodoVisto["rotacion"],
+  proteccion: Proteccion<Pick<PeriodoVisto, "rotacion">>,
+): Promise<Salida<PeriodoVisto["rotacion"] & { igual: boolean }>> {
+  const { rotante, inicio, fin } = periodo;
+  if ([inicio, fin].some((d) => d !== null && !FECHA.test(d))) return mal(PISTAS_PERIODO.periodo);
+  const { data, error } = await s.cliente.schema("app").rpc("fn_cambiar_periodo", {
+    p_residente: personaId,
+    p_rotante: rotante,
+    // La base acepta null (de planta); el tipo generado no lo dice.
+    p_inicio: inicio as string,
+    p_fin: fin as string,
+    p_visto: proteccion.visto,
+    p_clave: proteccion.clave,
+  });
+  if (error)
+    return (
+      malPorChoque(error) ??
+      mal(
+        PISTAS_PERIODO[error.hint ?? ""] ??
+          (codigoDeSqlstate(error.code) === "no_encontrado"
+            ? "Ese residente ya no está activo en el servicio."
+            : mensajeDeBase(error)),
+      )
+    );
+  return bien(data as unknown as PeriodoVisto["rotacion"] & { igual: boolean });
+}
+
+const PISTAS_REACTIVAR: Record<string, string> = {
+  periodo: PISTAS_PERIODO.periodo,
   guardia: "Esa guardia ya no está activa. Elige otra.",
   sigue_rotando: "Su rotación todavía no termina. Actualiza la página.",
 };

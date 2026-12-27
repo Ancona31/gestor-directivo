@@ -224,6 +224,17 @@ export async function cambiarRotacion(
   return entregar(await casos.cambiarRotacion(s, personaId, rotante, fin, proteccion));
 }
 
+/** El periodo completo de su rotación, o de planta (1603). */
+export async function cambiarPeriodo(
+  personaId: string,
+  periodo: PeriodoVisto["rotacion"],
+  proteccion: Proteccion<Pick<PeriodoVisto, "rotacion">>,
+): Promise<Resultado<PeriodoVisto["rotacion"] & { igual: boolean }>> {
+  const s = await jefe();
+  if ("ok" in s) return s;
+  return entregar(await casos.cambiarPeriodo(s, personaId, periodo, proteccion));
+}
+
 /** «Reactivar»: vuelve a rotar la misma persona, con otro periodo (1601). */
 export async function reactivarRotacion(
   personaId: string,

@@ -58,6 +58,7 @@ export function MandarCodigo({
   alCancelar,
   alAviso,
   alImprimir,
+  restablecer = false,
 }: {
   persona: PersonaDelCodigo;
   tipo: TipoCodigo;
@@ -70,6 +71,8 @@ export function MandarCodigo({
   alAviso: (texto: string) => void;
   /** El de alta, a la hoja impresa (respaldo). */
   alImprimir?: (codigo: string, venceEn: string) => void;
+  /** Desde «Restablecer PIN» de la ficha de Jefatura: dice qué pasa con el PIN de ahora. */
+  restablecer?: boolean;
 }) {
   const zona = useZona();
   const [vista, setVista] = useState<Vista>("confirmar");
@@ -189,7 +192,11 @@ export function MandarCodigo({
               foto={foto}
             />
           }
-          titulo={pin ? `¿Mandar un código a ${corto}?` : `¿Mandar otro código a ${corto}?`}
+          titulo={
+            pin
+              ? `¿${restablecer ? "Dar" : "Mandar"} un código a ${corto}?`
+              : `¿Mandar otro código a ${corto}?`
+          }
         />
         <GrupoValores>
           <FilaValor
@@ -209,7 +216,9 @@ export function MandarCodigo({
           />
         </GrupoValores>
         <p className="-mt-3 px-4 text-pie text-texto-secundario">
-          {pin
+          {pin && restablecer
+            ? "Antes de darlo, confirma que es quien te lo pide. Su PIN de ahora sirve hasta que cree el nuevo. Tú no ves ni escribes ninguno de los dos."
+            : pin
             ? "Antes de mandarlo, confirma que es quien te lo pide. Queda registrado quién lo mandó y cuándo, y se le avisa en sus equipos."
             : "Su código anterior deja de servir."}
         </p>

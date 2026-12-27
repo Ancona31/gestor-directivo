@@ -10,7 +10,7 @@ import {
   type GuardiaCatalogo,
   type PersonaFicha,
 } from "../../../jefatura/datos";
-import { leerAccesos } from "../../../jefatura/accesos/datos";
+import { leerAccesos, type LecturaAccesos } from "../../../jefatura/accesos/datos";
 
 /**
  * Lecturas de Personas y acceso (entrega 2A): las MISMAS de Plantilla, Residentes y Accesos, con la
@@ -40,8 +40,10 @@ export interface LecturaPersonas {
   titular: boolean;
   telegram: boolean;
   datosHoja: DatosHoja;
-  /** Todos los nombres del personal (el alta los marca como «ya está»). */
-  existentes: string[];
+  /** El enlace con el que se registra quien falta; null si no se pudo leer. */
+  invitacion: LecturaAccesos["invitacion"];
+  /** El momento de la lectura, para las fechas de los códigos. */
+  generadoEn: string;
   hoy: string;
 }
 
@@ -81,7 +83,8 @@ export async function leerPersonas(clase: ClaseLista): Promise<LecturaPersonas> 
       codigoHospital: accesos.direccion.codigo,
       origen: accesos.origen,
     },
-    existentes: accesos.personas.map((p) => p.nombre),
+    invitacion: accesos.invitacion,
+    generadoEn: accesos.generadoEn,
     hoy,
   };
 }

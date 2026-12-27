@@ -54,6 +54,8 @@ export interface PersonaFicha {
   tipo: TipoPersonal;
   nombre: string;
   activo: boolean;
+  /** Desde cuándo está en la lista. */
+  agregadoEn: string;
   telegram: string | null;
   /** Datos propios: medicos_base o residentes (0171). Nulos si no aplican a su tipo. */
   matricula: string | null;
@@ -119,7 +121,7 @@ export async function leerPlantilla(
   ] = await Promise.all([
     cliente
       .from("personal")
-      .select("id, tipo, nombre_completo, activo, requiere_segundo_factor")
+      .select("id, tipo, nombre_completo, activo, requiere_segundo_factor, creado_en")
       .order("nombre_completo"),
     cliente.from("medicos_base").select("personal_id, matricula, turno, orden_rol"),
     cliente
@@ -215,6 +217,7 @@ export async function leerPlantilla(
       tipo: p.tipo,
       nombre: p.nombre_completo,
       activo: p.activo,
+      agregadoEn: p.creado_en,
       telegram: telegramDe.get(p.id) ?? null,
       matricula: m?.matricula ?? r?.matricula ?? null,
       turno: m?.turno ?? null,
