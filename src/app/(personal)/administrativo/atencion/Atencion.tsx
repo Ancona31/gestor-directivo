@@ -427,7 +427,7 @@ function Detalle({ caso: c }: { caso: Caso }) {
   return (
     <>
       {c.texto ? <Cita>{c.texto}</Cita> : null}
-      <dl className="grid gap-2">
+      <dl className="grid grid-cols-[repeat(auto-fit,minmax(8.25rem,1fr))] gap-2">
         {x ? <Dato nombre="Su cirugía">{comoVa(x, zona)}</Dato> : null}
         {medico ? <Dato nombre="Su médico">{medico}</Dato> : null}
         {x && !x.inicio ? (

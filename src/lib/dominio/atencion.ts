@@ -115,8 +115,8 @@ export interface Caso {
   correo: string | null;
   /** La que está por operarse; null, no se sabe de ninguna. */
   cirugia: {
-    /** Con lo que se programa en Quirófano: la cirugía o, internado sin ella, la estancia. */
-    id: string;
+    /** Con lo que se programa en Quirófano: la cirugía o, internado sin ella, la estancia; null, ya está puesta. */
+    id: string | null;
     estado: EstadoDeCirugia;
     /** Cuándo, si ya tiene fecha. */
     inicio: string | null;
@@ -267,7 +267,7 @@ function leerCaso(c: Objeto, hoy: string, direccion: DireccionDeHoja): Caso {
     correo: siHay(c.correo),
     cirugia: cx
       ? {
-          id: String(cx.id),
+          id: siHay(cx.id),
           estado: cx.estado as EstadoDeCirugia,
           inicio: siHay(cx.inicio),
           faltan: leerFaltas(cx.faltan),
