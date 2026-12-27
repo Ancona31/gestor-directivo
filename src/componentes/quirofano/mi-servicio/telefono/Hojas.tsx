@@ -21,6 +21,7 @@ import { textoQuedan } from "@/lib/dominio/quirofano/mesa/suma";
 import { destinosDeTurno } from "@/lib/dominio/quirofano/mi-servicio/destinos";
 import { claveDestino } from "@/lib/dominio/quirofano/mi-servicio/filas";
 import { textoColocada, textoMarca, textoSubida } from "@/lib/dominio/quirofano/mi-servicio/fechas";
+import type { CirujanoParaElegir } from "@/lib/dominio/quirofano/cirujanos";
 import type {
   CirugiaMs,
   ColaMs,
@@ -554,7 +555,7 @@ function Accion({
 interface PropsFichaTel {
   sinComoSale: readonly string[];
   sinIngresar: readonly string[];
-  cirujanos: readonly { id: string; nombre: string }[];
+  cirujanos: readonly CirujanoParaElegir[];
   cirugia: CirugiaMs | null;
   lectura: LecturaMiServicio;
   ocupado: boolean;

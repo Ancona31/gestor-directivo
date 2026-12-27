@@ -21,6 +21,7 @@ import {
   type DatosFicha,
   type TextosDelChoque,
 } from "@/lib/dominio/quirofano/mi-servicio/datos-ficha";
+import { cirujanosDelDia, type CirujanoParaElegir } from "@/lib/dominio/quirofano/cirujanos";
 import type { CirugiaMs, ItemColaMs } from "@/lib/dominio/quirofano/mi-servicio/tipos";
 import { MaterialDeFicha } from "@/app/(personal)/_material/MaterialDeFicha";
 import { MaterialEnCola } from "@/app/(personal)/_material/MaterialEnCola";
@@ -223,7 +224,7 @@ export function DatosFichaMs({
   alGuardar,
 }: {
   cirugia: CirugiaMs;
-  cirujanos: readonly { id: string; nombre: string }[];
+  cirujanos: readonly CirujanoParaElegir[];
   editable: boolean;
   zona: string;
   alGuardar: () => void;
@@ -288,7 +289,7 @@ function EditarDatos({
   alGuardar,
 }: {
   cirugia: CirugiaMs;
-  cirujanos: readonly { id: string; nombre: string }[];
+  cirujanos: readonly CirujanoParaElegir[];
   zona: string;
   alCerrar: () => void;
   alGuardar: () => void;
@@ -396,7 +397,8 @@ function EditarDatos({
   const [ultima, setUltima] = useState(tarjeta);
   if (tarjeta && tarjeta !== ultima) setUltima(tarjeta);
   const vista = tarjeta ?? ultima;
-  const deLaLista = (id: string | null) => !id || cirujanos.some((x) => x.id === id);
+  const seOfrecen = cirujanosDelDia(cirujanos, c.fecha);
+  const deLaLista = (id: string | null) => !id || seOfrecen.some((x) => x.id === id);
   // El que ya tenía, o el que otra persona puso y se dejó.
   const fuera = [...new Set([c.cirujanoId ?? null, visto.cirujano])].filter((id) => !deLaLista(id));
   return (
@@ -414,7 +416,7 @@ function EditarDatos({
               {id === c.cirujanoId ? c.cirujano || "Cirujano actual" : nombreDe(id!)}
             </option>
           ))}
-          {cirujanos.map((x) => (
+          {seOfrecen.map((x) => (
             <option key={x.id} value={x.id}>
               {x.nombre}
             </option>

@@ -52,6 +52,7 @@ import { fallaDeAccionCallada, siFallaLaAccion } from "@/lib/navegacion/acciones
 import { completarPedido, marcarValeImpreso } from "../../_material/acciones";
 import { fuentesDePedir } from "../../_material/fuentes";
 import { Eleccion } from "../_externa/Eleccion";
+import { cirujanosDelDia, conCirujanoDeLaLista } from "@/lib/dominio/quirofano/cirujanos";
 import { ImprimirPaquete } from "./ImprimirPaquete";
 
 /** La urgencia ya registrada y qué pasó con su material (null: no requiere). */
@@ -85,7 +86,13 @@ export function FormularioUrgencia({
   /** La jefatura ve además quién trae cada pieza. */
   esJefe: boolean;
 }) {
-  const [f, setF] = useState<Formulario>(() => formularioUrgenciaVacio(cirujanoDeFabrica(base)));
+  const [escrito, setF] = useState<Formulario>(() =>
+    formularioUrgenciaVacio(cirujanoDeFabrica(base)),
+  );
+  // El suplente de fuera solo se ofrece los días que suple: si cambia el día, se vuelve a elegir.
+  const dia = (escrito.entrada || horaLocal(base.ahora, base.zona)).slice(0, 10);
+  const cirujanos = useMemo(() => cirujanosDelDia(base.cirujanos, dia), [base.cirujanos, dia]);
+  const f = useMemo(() => conCirujanoDeLaLista(escrito, cirujanos), [escrito, cirujanos]);
   const [busqueda, setBusqueda] = useState("");
   const [intentado, setIntentado] = useState(false);
   const [guardando, setGuardando] = useState(false);
@@ -552,7 +559,7 @@ export function FormularioUrgencia({
         <Lista titulo="Cirujano, sangre y material">
           <FilaSelector
             etiqueta="Cirujano"
-            opciones={base.cirujanos}
+            opciones={cirujanos}
             valor={f.cirujanoId}
             invalido={marca(!f.cirujanoId)}
             alCambiar={(cirujanoId) => cambiar((x) => ({ ...x, cirujanoId }))}

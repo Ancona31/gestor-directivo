@@ -4,6 +4,7 @@
  * y residente leen; cualquier otro (o un id ajeno) da error y aquí null o [].
  */
 import type { ClienteSupabase } from "@/lib/datos/cookies";
+import type { CirujanoParaElegir } from "@/lib/dominio/quirofano/cirujanos";
 import {
   SIN_INGRESAR,
   type ComoSeQueda,
@@ -77,7 +78,7 @@ export interface CierreBd {
   procedimiento: string;
   procedimiento_cie9: string;
   cirujano_id: string | null;
-  cirujanos: { id: string; nombre: string }[];
+  cirujanos: CirujanoParaElegir[];
   mayor: boolean;
   material: {
     clave: string | null;
