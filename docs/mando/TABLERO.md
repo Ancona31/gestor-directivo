@@ -168,14 +168,14 @@ La última en `develop` es la 1432; la 1417 y la 1423 no se usan. El número se 
 |---|---|---|---|
 | 1433 | 1433 | Piso | PR 358, «Pasar a laboratorios» (98, segundo) |
 | 1434 | 1434 | Acceso | PR 360, fin de rotación y «Reactivar» (120, 2 de 4) |
-| 1435 | 1435 | Administrativo | PR 369, «Entró a la guardia el…» (120); revisa Piso |
+| 1438 | 1438 | Administrativo | PR 369, «Entró a la guardia el…» (120), después del 377; revisa Piso. La 1435 queda sin usar |
 | Por dar | Por dar | Administrativo | PR 343, suplente de fuera (hoy 1562); espera el sí de Ángel a las capturas |
 | Por dar | Por dar | Quirófano | PR 363, 370 y 371, partes 3 a 5 de la fase 1 (22), en ese orden y detrás del 342; el 370 lleva dos y el 371 una (hoy 1564 a 1566). Material ya pasó el 363 en caf31751 y revisa los otros dos; falta saber si sus capturas de la colegiada cambian lo que se ve |
 | 1436 | 1436 | Acceso | PR 372, residentes por guardia (120, 3 de 4); lo pasan Piso y Base en 9c573e943 |
-| 1437 | 1437 | Acceso | PR 377, sin «Agregar» y «Restablecer PIN» (120, 4 de 4); lo pasa Piso, falta Base |
+| 1437 | 1437 | Acceso | PR 377, sin «Agregar» y «Restablecer PIN» (120, 4 de 4); lo pasan Piso y Base en 5daa3c8fe. **Se une solo este,** con las tres migraciones: contiene al 360 y al 372, que se cierran sin unir |
 | Por dar | Por dar | Material | PR 344, terminaciones de clave (hoy 1422 en su rama); lo pasa Quirófano; espera el sí de Ángel a las capturas |
 | Por dar | Por dar | Acceso | Quitar la escritura directa, días después de encender |
 | 1600 | 1619 | Acceso | Provisionales del 120 |
 | 1620 | 1659 | Administrativo | Provisionales del 118 |
 
-El 1316, el 1319, el 1335, el 1359, el 1360, del 1346 al 1350, el 1364, el 1365 del 1368 al 1371, del 1377 al 1380, el 1383, el 1384, el 1389 y el 1390 no se usan. Sin número todavía: Ajustes de Quirófano (22), el egreso de un programado en Quirófano y Piso (73 y 72) y la lista del pedido 60 de Acceso y Piso. Con provisional, y el final lo da el PM con el PR revisado y en verde: 98, 302 y 305 de Piso; 21 y 74 de Material; 113. El ambiente de pruebas rechaza una migración con número menor a la última publicada. Libres: del 1438 en adelante: el número se da al ir a unir, en el orden en que cada PR quede listo.
+El 1316, el 1319, el 1335, el 1359, el 1360, del 1346 al 1350, el 1364, el 1365 del 1368 al 1371, del 1377 al 1380, el 1383, el 1384, el 1389 y el 1390 no se usan. Sin número todavía: Ajustes de Quirófano (22), el egreso de un programado en Quirófano y Piso (73 y 72) y la lista del pedido 60 de Acceso y Piso. Con provisional, y el final lo da el PM con el PR revisado y en verde: 98, 302 y 305 de Piso; 21 y 74 de Material; 113. El ambiente de pruebas rechaza una migración con número menor a la última publicada. Libres: del 1439 en adelante: el número se da al ir a unir, en el orden en que cada PR quede listo.
