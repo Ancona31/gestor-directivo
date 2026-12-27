@@ -55,7 +55,8 @@ describe("las alergias de una cirugía", () => {
     expect(textosDeAlergias(ninguna)).toEqual({
       estado: "por-confirmar",
       titulo: "Por confirmar: Sin alergias conocidas",
-      texto: "Se contestó el 3 de noviembre de 2026. Falta confirmarlo en Piso, en su ficha.",
+      texto:
+        "Se preguntó por última vez el 3 de noviembre de 2026. Falta confirmarlo en Piso, en su ficha.",
     });
     const una = de(["Penicilina"], false, aqui);
     expect(textosDeAlergias(una).estado).toBe("tiene");
@@ -68,11 +69,11 @@ describe("las alergias de una cirugía", () => {
     const ninguna = de([], true, antes);
     expect(ninguna).toEqual({ porConfirmar: [], internado: false, el: "2026-11-06" });
     expect(textosDeAlergias(ninguna).texto).toBe(
-      "Se contestó el 6 de noviembre de 2026. Falta confirmarlo al internarse.",
+      "Se preguntó por última vez el 6 de noviembre de 2026. Falta confirmarlo al internarse.",
     );
     expect(de(["Sulfas"], false, antes)).toEqual(["Sulfas"]);
     // Sin saber cuándo, no se inventa la fecha.
-    expect(textosDeAlergias(de([], true, [])).texto).toMatch(/^Se contestó antes\./);
+    expect(textosDeAlergias(de([], true, [])).texto).toMatch(/^Se preguntó antes\./);
     // Un internamiento anulado no cuenta.
     expect(de([], true, [estancia({ invalidada_en: "2026-12-21T00:00:00Z" })])).toEqual({
       porConfirmar: [],
@@ -84,6 +85,13 @@ describe("las alergias de una cirugía", () => {
     const p = paciente([], true, [egresada()]);
     expect(alergiasDe({ paciente: p, operadaEn: "vieja" })).toEqual([]);
     expect(alergiasDe({ paciente: p, operadaEn: null })).toMatchObject({ porConfirmar: [] });
+    // Si egresó sin contestar su pregunta, ahí no se preguntó nada.
+    const cancelada: Pregunta = { estado: "cancelado", cerrado_en: "2026-11-09T18:00:00Z" };
+    const sin = (...pendientes: Pregunta[]) =>
+      alergiasDe({ paciente: paciente([], true, [egresada({ pendientes })]), operadaEn: "vieja" });
+    expect(sin(cancelada)).toEqual({ porConfirmar: [], internado: false });
+    expect(sin(resuelta("2026-11-05T18:00:00Z"), cancelada)).toMatchObject({ porConfirmar: [] });
+    expect(sin(cancelada, resuelta("2026-11-10T18:00:00Z"))).toEqual([]);
   });
 
   it("solo «Sin alergias conocidas» puede leerse como que no tiene", () => {

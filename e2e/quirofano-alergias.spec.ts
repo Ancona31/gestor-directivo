@@ -451,7 +451,7 @@ test("externo ya programado: «sin alergias» de antes sale por confirmar, tambi
       p_diagnostico_cie10: "S52.5",
       p_diagnostico_texto: "Fractura de radio distal izquierdo",
       p_lado: "izquierdo",
-      p_requiere_protocolo: true,
+      p_requiere_protocolo: false,
       p_sin_contestar: ["alergias"],
     } as never);
   expect(error).toBeNull();
