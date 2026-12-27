@@ -48,9 +48,14 @@ export function VigilarTarjeta({
   const temporizador = useRef<number | null>(null);
   const campo = useRef<HTMLInputElement | null>(null);
 
+  // Lo escrito que aún espera se guarda también si la tarjeta se va sin soltar el campo (Safari no lo
+  // suelta al tocar «Siguiente»): siempre en este paciente.
+  const porGuardar = useRef<(() => void) | null>(null);
   useEffect(
     () => () => {
       if (temporizador.current) window.clearTimeout(temporizador.current);
+      temporizador.current = null;
+      porGuardar.current?.();
     },
     [],
   );
@@ -78,6 +83,7 @@ export function VigilarTarjeta({
   }
 
   async function guardar(siguiente: { etiquetas: string[]; texto: string }) {
+    porGuardar.current = null;
     if (!alGuardar) return;
     const n = ++turno.current;
     setEstado("guardando");
@@ -104,6 +110,7 @@ export function VigilarTarjeta({
     const t = v.slice(0, MAX_TEXTO_VIGILAR);
     setTexto(t);
     if (temporizador.current) window.clearTimeout(temporizador.current);
+    porGuardar.current = () => void guardar({ etiquetas, texto: t });
     temporizador.current = window.setTimeout(() => {
       temporizador.current = null;
       void guardar({ etiquetas, texto: t });

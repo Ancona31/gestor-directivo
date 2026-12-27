@@ -228,6 +228,22 @@ test("computadora: egresan al paciente con «¿Para cuándo?» abierta; no inici
   await page.context().close();
 });
 
+test("computadora: egresan al paciente antes de tocar «Dar de alta»; no queda el botón de otro", async ({
+  browser,
+}) => {
+  const e = await escenario();
+  psql(`update public.pendientes set estado = 'resuelto', cerrado_en = now(), cierre_decision = 'hecho'
+         where estado = 'abierto'
+           and estancia_id in (${e.pacientes.map((p) => `'${p.id}'`).join()})`);
+  const page = await abrir(browser, e, "computadora", 2);
+  const alta = page.getByRole("button", { name: "Dar de alta" });
+  await expect(alta).toBeVisible();
+  await egresaOtraPersona(page, e, 2);
+  await seVe(page, e, 2);
+  await expect(alta).toHaveCount(0);
+  await page.context().close();
+});
+
 for (const aparato of ["computadora", "telefono"] as const)
   test(`${aparato}: egresan al paciente justo antes de tocar «Visto»; no marca al siguiente`, async ({
     browser,

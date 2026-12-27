@@ -49,6 +49,8 @@ import {
   TituloDeGrupo,
 } from "../_piso/AjustesDelPendiente";
 import { umbralEsperaCama } from "@/lib/dominio/censo";
+import { siguienteElegido, type Elegido, type Objetivo } from "@/lib/dominio/pendientera/elegido";
+import { RECIEN_MOVIDO_MS } from "../_piso/se-asienta";
 import { aplazarAccion, latidoModoAccion, tomarTandaAccion } from "./acciones";
 import { useDispositivo, usePantallaModo } from "./usar-modo";
 import { enviarAccion, fallaDeAccionCallada, guardarAccion } from "@/lib/navegacion/acciones";
@@ -217,6 +219,28 @@ function Modo({ censo, estado, prioritarios, nombre, version }: PropsModo) {
     router.push(`/censo?paciente=${estanciaId}${pendienteId ? `&pendiente=${pendienteId}` : ""}`),
   );
 
+  const cola = (pantalla?.cola ?? []).filter((t) => !t.tareas.every((x) => saltados.has(x.id)));
+  const propuesta = cola[0] ?? null;
+  const enCurso = pantalla?.enCurso?.actual ? pantalla.enCurso : null;
+
+  // Si lo que se ve cambió solo (otra persona lo cerró, egresó), el toque que ya venía no cuenta.
+  const aLaVista = interrumpe?.p.pendienteId ?? enCurso?.actual?.id ?? propuesta?.clave ?? null;
+  const cambio = useRef({ aLaVista, en: Number.NEGATIVE_INFINITY });
+  const propio = useRef(false);
+  useLayoutEffect(() => {
+    if (cambio.current.aLaVista === aLaVista) return;
+    cambio.current = {
+      aLaVista,
+      en: propio.current ? Number.NEGATIVE_INFINITY : performance.now(),
+    };
+    propio.current = false;
+  }, [aLaVista]);
+  function recienCambio(): boolean {
+    if (performance.now() - cambio.current.en < RECIEN_MOVIDO_MS) return true;
+    propio.current = true;
+    return false;
+  }
+
   if (!pantalla) {
     return (
       <Marco nombre={nombre} dispositivo={dispositivo}>
@@ -227,11 +251,8 @@ function Modo({ censo, estado, prioritarios, nombre, version }: PropsModo) {
     );
   }
 
-  const cola = pantalla.cola.filter((t) => !t.tareas.every((x) => saltados.has(x.id)));
-  const propuesta = cola[0] ?? null;
-  const enCurso = pantalla.enCurso?.actual ? pantalla.enCurso : null;
-
   function empezar(t: Tanda) {
+    if (recienCambio()) return;
     const ids = t.tareas.flatMap((x) => (x.pendiente ? [x.pendiente.id] : []));
     if (!ids.length) {
       const a = accionDe(t.tareas[0]);
@@ -262,6 +283,7 @@ function Modo({ censo, estado, prioritarios, nombre, version }: PropsModo) {
   }
 
   function hacer(t: Tarea) {
+    if (recienCambio()) return;
     const a = accionDe(t);
     if (a.href) {
       router.push(a.href);
@@ -277,6 +299,7 @@ function Modo({ censo, estado, prioritarios, nombre, version }: PropsModo) {
   }
 
   function pedirNoAhora(tareas: Tarea[], titulo: string) {
+    if (recienCambio()) return;
     const pendientes = tareas.filter((x) => x.pendiente);
     if (!pendientes.length) {
       setSaltados(new Set([...saltados, ...tareas.map((x) => x.id)]));
@@ -326,6 +349,7 @@ function Modo({ censo, estado, prioritarios, nombre, version }: PropsModo) {
           />
           {interrumpe ? (
             <PantallaPrioritario
+              key={interrumpe.p.pendienteId}
               sel={interrumpe}
               ahora={ahora}
               enPausa={tanda}
@@ -1149,6 +1173,9 @@ function RenglonPaso({
   );
 }
 
+/** Cómo se suelta un paso mío cuando fui yo. */
+const HECHO_POR_MI = new Set(["hecho", "paso", "mas_tarde", "no_se_pudo"]);
+
 // ── Escritorio: la mesa de trabajo ──────────────────────────────────────────────
 function Mesa({
   pantalla,
@@ -1171,17 +1198,52 @@ function Mesa({
   const abiertos = (enCurso?.pasos ?? []).filter(
     (p) => (p.estado === "actual" || p.estado === "pendiente") && p.tarea,
   );
-  const [elegido, setElegido] = useState(0);
-  const i = Math.min(elegido, Math.max(0, abiertos.length - 1));
-  const sel = abiertos[i]?.tarea ?? null;
   const propuesta = enCurso ? null : (cola[0] ?? null);
+  // Lo elegido va por su id, nunca por su lugar. Si se va porque lo hizo quien mira, sigue el que
+  // toca; si lo cerró otra persona (o egresó), el teclado no hace nada hasta que se escoja otro.
+  const piso = usePiso();
+  const pasos: Objetivo[] = abiertos.map((p) => ({
+    clave: p.pendienteId,
+    pacientes: [p.tarea!.paciente.estanciaId],
+  }));
+  if (propuesta)
+    pasos.push({
+      clave: `tanda:${propuesta.clave}`,
+      pacientes: propuesta.tareas.map((t) => t.paciente.estanciaId),
+    });
+  const [elegido, setElegido] = useState<Elegido | null>(() =>
+    pasos[0] ? { ...pasos[0], lugar: 0, suelto: false } : null,
+  );
+  const [mio, setMio] = useState<string | null>(null);
+  const deLaTanda = (clave: string) => enCurso?.pasos.find((p) => p.pendienteId === clave);
+  const vigente = siguienteElegido(elegido, pasos, (clave) => {
+    const motivo = deLaTanda(clave)?.toma.soltadaMotivo;
+    return motivo ? HECHO_POR_MI.has(motivo) : piso.oculto(clave) || mio === clave;
+  });
+  if (vigente !== elegido) setElegido(vigente);
+  const suelto = vigente?.suelto ?? false;
+  const escoger = (n: number) => {
+    const o = pasos[n];
+    if (o) setElegido({ ...o, lugar: n, suelto: false });
+  };
+  const sel = suelto
+    ? null
+    : (abiertos.find((p) => p.pendienteId === vigente?.clave)?.tarea ?? null);
+  const hacerlo = (t: Tarea) => {
+    setMio(vigente?.clave ?? null);
+    hacer(t);
+  };
+  const empezarla = (t: Tanda) => {
+    setMio(vigente?.clave ?? null);
+    empezar(t);
+  };
+  const noAhora = (tareas: Tarea[], titulo: string) => {
+    setMio(vigente?.clave ?? null);
+    pedirNoAhora(tareas, titulo);
+  };
   const sigue = enCurso ? cola : cola.slice(1);
 
   // Atajos: ↑ ↓ mover · Enter hacer · N no ahora (fuera de campos y de hojas abiertas).
-  const vivo = useRef({ sel, propuesta, n: abiertos.length });
-  useEffect(() => {
-    vivo.current = { sel, propuesta, n: abiertos.length };
-  });
   useEffect(() => {
     function tecla(e: KeyboardEvent) {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
@@ -1189,25 +1251,29 @@ function Mesa({
       const destino = e.target as HTMLElement | null;
       if (destino?.closest("input,textarea,select,[contenteditable],dialog")) return;
       if (document.querySelector("dialog[open]")) return;
-      const v = vivo.current;
       if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-        if (!v.n) return;
+        if (!pasos.length || !vigente) return;
         e.preventDefault();
-        setElegido((x) => Math.max(0, Math.min(v.n - 1, x + (e.key === "ArrowDown" ? 1 : -1))));
+        if (suelto && e.repeat) return;
+        const n = vigente.lugar + (suelto ? 0 : e.key === "ArrowDown" ? 1 : -1);
+        escoger(Math.max(0, Math.min(pasos.length - 1, n)));
+      } else if (e.repeat || suelto) {
+        // Dejarla apretada no hace uno tras otro.
+        return;
       } else if (e.key === "Enter") {
         if (destino?.closest("button,a")) return;
         e.preventDefault();
-        if (v.sel) hacer(v.sel);
-        else if (v.propuesta) empezar(v.propuesta);
+        if (sel) hacerlo(sel);
+        else if (propuesta) empezarla(propuesta);
       } else if (e.key === "n" || e.key === "N") {
         e.preventDefault();
-        if (v.sel) pedirNoAhora([v.sel], conCama(v.sel));
-        else if (v.propuesta) pedirNoAhora(v.propuesta.tareas, v.propuesta.titulo);
+        if (sel) noAhora([sel], conCama(sel));
+        else if (propuesta) noAhora(propuesta.tareas, propuesta.titulo);
       }
     }
     window.addEventListener("keydown", tecla);
     return () => window.removeEventListener("keydown", tecla);
-  }, [hacer, empezar, pedirNoAhora]);
+  });
 
   const accion = sel ? accionDe(sel) : null;
   return (
@@ -1233,18 +1299,17 @@ function Mesa({
                     paso={p}
                     elegido={p.tarea !== null && p.tarea === sel}
                     alElegir={() => {
-                      const k = abiertos.findIndex((x) => x.pendienteId === p.pendienteId);
-                      if (k >= 0) setElegido(k);
+                      escoger(abiertos.findIndex((x) => x.pendienteId === p.pendienteId));
                     }}
                   />
                 ))}
               </ul>
               {sel && accion ? (
-                <div className="flex flex-wrap items-center gap-2 pt-2">
+                <div key={sel.id} className="flex flex-wrap items-center gap-2 pt-2">
                   <Boton
                     tamano="compacto"
                     icono={accion.icono}
-                    onClick={() => hacer(sel)}
+                    onClick={() => hacerlo(sel)}
                     disabled={ocupado}
                     data-hacer=""
                   >
@@ -1254,17 +1319,25 @@ function Mesa({
                   <Boton
                     tamano="compacto"
                     variante="gris"
-                    onClick={() => pedirNoAhora([sel], conCama(sel))}
+                    onClick={() => noAhora([sel], conCama(sel))}
                     data-no-ahora=""
                   >
                     No ahora{" "}
                     <kbd className="rounded bg-relleno-fuerte px-1 text-[0.6875rem]">N</kbd>
                   </Boton>
                 </div>
+              ) : suelto ? (
+                <p role="status" className="pt-2 text-subencabezado text-texto-secundario">
+                  Ese paso ya no está pendiente. Escoge otro para seguir.
+                </p>
               ) : null}
             </>
           ) : propuesta ? (
-            <div className="flex flex-col gap-3" data-propuesta={propuesta.clave}>
+            <div
+              key={propuesta.clave}
+              className="flex flex-col gap-3"
+              data-propuesta={propuesta.clave}
+            >
               <span className={KICKER}>Sigue</span>
               <b className="text-titulo-3 font-bold text-texto">{propuesta.titulo}</b>
               <span className="-mt-2 text-subencabezado text-texto-secundario">
@@ -1274,19 +1347,25 @@ function Mesa({
               <div className="flex gap-2">
                 <Boton
                   tamano="compacto"
-                  onClick={() => empezar(propuesta)}
+                  onClick={() => empezarla(propuesta)}
                   cargando={ocupado}
                   data-empezar=""
                 >
-                  Empezar <kbd className="rounded bg-white/25 px-1 text-[0.6875rem]">Enter</kbd>
+                  Empezar{" "}
+                  {suelto ? null : (
+                    <kbd className="rounded bg-white/25 px-1 text-[0.6875rem]">Enter</kbd>
+                  )}
                 </Boton>
                 <Boton
                   tamano="compacto"
                   variante="gris"
-                  onClick={() => pedirNoAhora(propuesta.tareas, propuesta.titulo)}
+                  onClick={() => noAhora(propuesta.tareas, propuesta.titulo)}
                   data-no-ahora=""
                 >
-                  No ahora <kbd className="rounded bg-relleno-fuerte px-1 text-[0.6875rem]">N</kbd>
+                  No ahora{" "}
+                  {suelto ? null : (
+                    <kbd className="rounded bg-relleno-fuerte px-1 text-[0.6875rem]">N</kbd>
+                  )}
                 </Boton>
               </div>
             </div>
@@ -1311,7 +1390,7 @@ function Mesa({
                       {t.razones[0] ?? t.donde}
                     </small>
                   </div>
-                  <Boton tamano="compacto" variante="gris" onClick={() => empezar(t)}>
+                  <Boton tamano="compacto" variante="gris" onClick={() => empezarla(t)}>
                     Empezar
                   </Boton>
                 </li>

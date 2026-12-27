@@ -79,6 +79,7 @@ function useFilas(p: PacienteDelCenso, raiz: RefObject<HTMLElement | null>) {
   const { enSuLugar, props } = useSeAsienta(
     raiz,
     conocidas.filas.map(({ x }) => ({ id: x.id, estado: abierto(x) ? "abierto" : "cerrado" })),
+    piso.oculto,
   );
   const porId = new Map(conocidas.filas.map((f) => [f.x.id, f]));
   const filas = ordenarPendientesDelPase(

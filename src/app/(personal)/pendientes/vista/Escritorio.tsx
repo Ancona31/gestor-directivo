@@ -99,6 +99,11 @@ export function Tablero({
         marcar(xs[n], true);
         return;
       }
+      // Dejarla apretada no completa uno tras otro.
+      if (e.repeat) {
+        if (e.key === " ") e.preventDefault();
+        return;
+      }
       // Con el foco en un botón, Espacio e Intro son suyos.
       const enBoton = t?.tagName === "BUTTON" || t?.tagName === "A";
       if (!actual || (enBoton && (e.key === " " || e.key === "Enter"))) return;

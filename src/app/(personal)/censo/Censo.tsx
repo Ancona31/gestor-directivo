@@ -588,7 +588,7 @@ function Contenido({
   useAbrirAsignado(abrirAsignado);
   const [densidad, setDensidad] = useState<"compacta" | "comoda">("compacta");
   const buscador = useRef<HTMLInputElement>(null);
-  const [agregarA, setAgregarA] = useState<{ id: string; abierto: boolean } | null>(null);
+  const [agregarA, setAgregarA] = useState<{ p: PacienteDelCenso; abierto: boolean } | null>(null);
   // Orden de columnas del servicio: la cama fija al inicio; solo el jefe las mueve.
   const ordenColumnas = useOrdenColumnas(censo.config.orden_columnas, esJefe);
   const { orden } = ordenColumnas;
@@ -606,7 +606,7 @@ function Contenido({
   const zona = censo.zonaHoraria;
   const columnas = useMemo(() => crearColumnas(ctx, zona), [ctx, zona]);
   const columnaTarea = useMemo(
-    () => columnaTareaJefe((p) => setAgregarA({ id: p.estancia_id, abierto: true })),
+    () => columnaTareaJefe((p) => setAgregarA({ p, abierto: true })),
     [],
   );
   const columnasVista = useMemo(() => {
@@ -737,6 +737,9 @@ function Contenido({
   );
 
   const elegido = activa ? (pacientes.find((p) => p.estancia_id === activa) ?? null) : null;
+
+  // «Agregar pendiente» del jefe: siempre a quien se le abrió, aunque ya no venga en la lectura.
+  const agregarAhora = pacientes.find((x) => x.estancia_id === agregarA?.p.estancia_id);
 
   const abrirEnEscritorio = useCallback((p: PacienteDelCenso) => setActiva(p.estancia_id), []);
   // El orden de la tabla en la vista oficial vive aquí (no dentro de la tabla) para que la tarjeta
@@ -1368,16 +1371,13 @@ function Contenido({
         </div>
       </div>
 
-      {esJefe && pacientes.length > 0 ? (
+      {esJefe && agregarA ? (
         <AgregarPendiente
-          abierto={agregarA?.abierto ?? false}
+          abierto={agregarA.abierto}
           // Se queda en ese paciente: si no se guardó, lo escrito regresa a su hoja.
           alCerrar={() => setAgregarA((a) => a && { ...a, abierto: false })}
-          p={
-            pacientes.find((x) => x.estancia_id === agregarA?.id) ??
-            pacientes[0] ??
-            censo.pacientes[0]
-          }
+          p={agregarAhora ?? agregarA.p}
+          egresado={!agregarAhora}
         />
       ) : null}
 

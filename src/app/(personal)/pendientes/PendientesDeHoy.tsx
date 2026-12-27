@@ -143,7 +143,7 @@ function Vista({ lectura, censo, rol, filtroPedido, conModo }: PropsPendientesDe
     [lectura, piso],
   );
   const raiz = useRef<HTMLDivElement>(null);
-  const { enSuLugar, props: asentada } = useSeAsienta(raiz, pedidos);
+  const { enSuLugar, props: asentada } = useSeAsienta(raiz, pedidos, piso.oculto);
   const disposicion: Disposicion = disp?.disposicion ?? "celular";
   const conBusqueda = disposicion !== "celular";
   const armada = useMemo(
@@ -385,7 +385,12 @@ function Vista({ lectura, censo, rol, filtroPedido, conModo }: PropsPendientesDe
                   <ListaPorTipo grupos={armada.grupos} />
                 )
               ) : disposicion === "ipad" ? (
-                <DosPaneles grupos={armada.grupos} vista={vista} pie={egresados} />
+                <DosPaneles
+                  consulta={`${filtro} ${busqueda}`}
+                  grupos={armada.grupos}
+                  vista={vista}
+                  pie={egresados}
+                />
               ) : (
                 <Tablero
                   grupos={armada.grupos}

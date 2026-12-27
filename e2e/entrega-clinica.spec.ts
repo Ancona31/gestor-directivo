@@ -129,6 +129,34 @@ test("graves primero, sin portadas; «Qué vigilar» de un toque queda guardado 
   await otro.close();
 });
 
+// Pedido 115: Safari no suelta el campo al tocar un botón; el clic sin quitar el foco lo repite.
+test("«Qué vigilar» escrito justo antes de «Siguiente» se guarda en su paciente", async ({
+  page,
+}) => {
+  const { s, grave, ingreso, graveId } = await conUnGrave();
+  test.skip(!cierreAbiertoEnBD(s.servicioId), "La base está fuera del horario de la entrega");
+  await relojEnVentanaEntrega(page, s.servicioId);
+  await entrarComoResidente(page, s);
+  await page.goto("/hoy/entrega");
+  const tarjeta = actual(page).locator("[data-tarjeta-entrega]");
+  await expect(tarjeta).toContainText(grave);
+  const abrir = tarjeta.locator("[data-vigilar-abrir]");
+  await esperarHidratacion(abrir);
+  await abrir.click();
+  await tarjeta.locator("[data-vigilar-texto]").fill("Hb de control a las 12");
+  await actual(page)
+    .getByRole("button", { name: "Siguiente" })
+    .first()
+    .evaluate((b: HTMLElement) => b.click());
+  await expect(tarjeta).toContainText(ingreso);
+  await expect
+    .poll(() =>
+      psql(`select string_agg(estancia_id || '|' || coalesce(texto, ''), ',')
+              from public.entrega_vigilar where servicio_id = '${uuid(s.servicioId)}'`),
+    )
+    .toBe(`${graveId}|Hb de control a las 12`);
+});
+
 test("fuera del horario (04:30): se lee, con la última entrega; sin «Qué vigilar» ni «Entregar guardia»", async ({
   page,
 }) => {

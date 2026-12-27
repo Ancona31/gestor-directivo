@@ -250,6 +250,7 @@ export function RenglonPendiente({
         ref={refRenglon}
         data-pedido-hoy={p.pedidoId}
         data-vigente={p.id}
+        data-paciente={p.estanciaId}
         data-situacion={s}
         data-activo={activo ? "" : undefined}
         tabIndex={compacto ? -1 : undefined}
@@ -299,6 +300,7 @@ export function RenglonPendiente({
       data-quieto={quieto ? "" : undefined}
       data-pedido-hoy={p.pedidoId}
       data-vigente={p.id}
+      data-paciente={p.estanciaId}
       data-situacion={s}
       data-activo={activo ? "" : undefined}
       tabIndex={compacto ? -1 : undefined}

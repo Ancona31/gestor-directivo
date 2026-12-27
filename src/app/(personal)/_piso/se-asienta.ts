@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
   type FocusEvent,
+  type KeyboardEvent,
   type MouseEvent,
   type RefObject,
 } from "react";
@@ -26,27 +27,36 @@ const VACIO: ReadonlySet<string> = new Set();
 /**
  * La lista de Pendientes y la del pase no se mueven bajo el dedo: lo hecho espera un momento donde estaba y, al irse, lo que
  * cambió de lugar no se puede tocar enseguida. El foco del teclado nunca se pierde: si se va el renglón o el botón
- * donde estaba (también porque lo cerró otra persona), pasa a ese renglón o al que sigue.
+ * donde estaba, pasa a ese renglón o al que sigue. Si lo cerró otra persona (o egresó), solo a otro del mismo
+ * paciente: la tecla que ya venía no puede caer en uno que nadie escogió. Dejar apretada una tecla no completa.
  */
 export function useSeAsienta(
   raiz: RefObject<HTMLElement | null>,
   pedidos: readonly { id: string; estado: string }[],
+  /** ¿Lo cerró quien mira? */
+  mio: (id: string) => boolean,
 ): {
   enSuLugar: ReadonlySet<string>;
   /** Van en la raíz de la lista. */
   props: {
     onClickCapture: (e: MouseEvent) => void;
     onFocusCapture: (e: FocusEvent) => void;
-    onKeyDownCapture: () => void;
+    onKeyDownCapture: (e: KeyboardEvent) => void;
   };
 } {
   const [enSuLugar, setEnSuLugar] = useState<ReadonlySet<string>>(VACIO);
   const abiertos = pedidos.filter((p) => p.estado === "abierto").map((p) => p.id);
   const clave = abiertos.join();
   const [antes, setAntes] = useState({ clave, abiertos });
+  const [deOtro, setDeOtro] = useState<ReadonlySet<string>>(VACIO);
+  const [salieron, setSalieron] = useState(0);
   if (antes.clave !== clave) {
     setAntes({ clave, abiertos });
     const recien = pedidos.filter((p) => p.estado !== "abierto" && antes.abiertos.includes(p.id));
+    const ajenos = antes.abiertos.filter((id) => !abiertos.includes(id) && !mio(id));
+    if (ajenos.length) setDeOtro(new Set([...deOtro, ...ajenos]));
+    // Egresó o lo llevaron a otro servicio: su lugar lo toma otro en el acto.
+    if (ajenos.some((id) => !pedidos.some((p) => p.id === id))) setSalieron(salieron + 1);
     if (recien.length) setEnSuLugar(new Set([...enSuLugar, ...recien.map((p) => p.id)]));
   }
 
@@ -63,10 +73,19 @@ export function useSeAsienta(
     return () => window.clearTimeout(reloj);
   }, [enSuLugar, raiz]);
 
+  useLayoutEffect(() => {
+    if (!salieron) return;
+    movidos.current = {
+      ids: new Set(renglones(raiz.current).map((r) => r.dataset.vigente!)),
+      hasta: performance.now() + RECIEN_MOVIDO_MS,
+    };
+  }, [salieron, raiz]);
+
   // Solo el del teclado: tras un toque o un clic, mover el foco haría que Espacio completara al siguiente.
   const foco = useRef<{
     el: HTMLElement;
     id: string;
+    paciente: string | undefined;
     orden: string[];
     teclado: boolean;
   } | null>(null);
@@ -95,23 +114,27 @@ export function useSeAsienta(
     const ahi = renglones(raiz.current);
     for (const id of [f.id, ...f.orden.slice(i + 1), ...f.orden.slice(0, i).reverse()]) {
       const r = ahi.find((x) => x.dataset.vigente === id && !x.closest("[data-cerrados]"));
+      if (r && deOtro.has(f.id) && r.dataset.paciente !== f.paciente) continue;
       // En el escritorio el foco es del renglón (sus atajos); en lo demás, de su círculo.
       const a = r?.hasAttribute("tabindex")
         ? r
         : r?.querySelector<HTMLElement>("[data-circulo], [data-abrir-pendiente], a, button");
       if (a) return a.focus({ preventScroll: true });
     }
+    if (deOtro.has(f.id)) return;
     raiz.current?.querySelector<HTMLElement>("[data-plegados]")?.focus({ preventScroll: true });
   });
 
   const onFocusCapture = useCallback(
     (e: FocusEvent) => {
       const el = e.target as HTMLElement;
-      const id = el.closest<HTMLElement>("[data-vigente]")?.dataset.vigente;
+      const renglon = el.closest<HTMLElement>("[data-vigente]");
+      const id = renglon?.dataset.vigente;
       foco.current = id
         ? {
             el,
             id,
+            paciente: renglon.dataset.paciente,
             orden: renglones(raiz.current).map((r) => r.dataset.vigente!),
             teclado: el.matches(":focus-visible"),
           }
@@ -119,7 +142,15 @@ export function useSeAsienta(
     },
     [raiz],
   );
-  const onKeyDownCapture = useCallback(() => {
+  const onKeyDownCapture = useCallback((e: KeyboardEvent) => {
+    const t = e.target as HTMLElement;
+    if (
+      e.repeat &&
+      e.key === "Enter" &&
+      t.closest("[data-vigente]") &&
+      !t.closest("input, textarea")
+    )
+      e.preventDefault();
     if (foco.current) foco.current.teclado = true;
   }, []);
   const onClickCapture = useCallback((e: MouseEvent) => {
