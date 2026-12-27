@@ -52,7 +52,7 @@ import {
   pedidoDeEgreso,
   serviciosDe,
   type PedidoDeEgreso,
-} from "./datos-del-egreso";
+} from "@/lib/datos/censo/egreso";
 import { EgresoDelPaciente } from "./EgresoDelPaciente";
 import { EmbudoIniciarProtocolo } from "./EmbudoIniciarProtocolo";
 import { EmbudoProgramar } from "./EmbudoProgramar";

@@ -18,7 +18,7 @@ import {
 import { navegarConTransicion } from "@/componentes/ui";
 import { consultaDelEgreso } from "@/lib/dominio/censo";
 import { leerApi } from "@/lib/navegacion/leer-api";
-import type { EgresoSobreLaFicha } from "./datos-del-egreso";
+import type { EgresoSobreLaFicha } from "@/lib/datos/censo/egreso";
 
 // Los embudos no se cargan con cada ficha: solo al egresar.
 const traer = () => import("./EgresoSobreLaFicha");

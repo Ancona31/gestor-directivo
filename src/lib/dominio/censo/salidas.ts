@@ -12,6 +12,8 @@ import type {
   MedioEgreso,
   DecisionPendiente,
 } from "./tipos";
+import type { EstadoVisto, GraveVisto } from "./lo-visto";
+import type { MotivoPorCorregir } from "./motivo-del-estado";
 import { instanteDePared } from "../corte-guardia";
 import { fechaEnZona, paredEnZona } from "../fechas";
 import { ahoraDelServidor } from "../reloj";
@@ -255,6 +257,53 @@ export interface PendienteParaEgreso {
   /** Se pidió «Con foto» y aún no la tiene (1315): la base no lo deja como hecho al egresar. */
   sinSuFoto?: boolean;
 }
+
+/** Lo mínimo del paciente que ven todos los embudos (línea de lo ya resuelto). */
+export interface PacienteSalida {
+  estanciaId: string;
+  nombre: string;
+  cama: string | null;
+  /** La cama es de otro servicio (0151). */
+  camaAjena: boolean;
+  /** Con quién tiene anotada la misma cama (1376): se corrige cambiando de cama a uno. */
+  comparteCama?: string | null;
+  /** Fuera de la unidad sin cama (0191): la cama que se liberó, o "" si no tenía. */
+  fueraSinCama?: string | null;
+  /** Espera cama (0193, 0410): «en urgencias (Pasillo 1)», «en recuperación» y desde cuándo. */
+  espera?: { lugar: string; desde: string; aproximada?: boolean | null } | null;
+  diagnostico: string;
+  /** El que se ve (puede ser «Completar protocolo»). */
+  estado: EstadoVisible;
+  estadoMotivo: string | null;
+  /** El motivo escrito, para corregirlo en «Actualizar hoy» (1431); null si no hay. */
+  motivo?: MotivoPorCorregir | null;
+  /** Los que guarda la base, no los que se ven: con ellos se compara al guardar (1419). */
+  estadoVisto: EstadoVisto;
+  graveVisto: GraveVisto;
+  /** Espacio de borradores de quien captura (`salidas:<persona>`). */
+  espacio: string;
+  /**
+   * Protocolo prequirúrgico abierto y sin operarse (0421): para irse pide antes por qué se va sin
+   * operarse (la base lo exige igual).
+   */
+  protocoloPendiente?: boolean;
+  /**
+   * Una revaloración espera a que mejore (pendiente «en condiciones» abierto): «Actualizar hoy»
+   * ofrece «Ya está en condiciones de revalorar». El texto dice qué pasa al elegirla.
+   */
+  esperaCondiciones?: string | null;
+  /**
+   * Pendientes vivos que no son del protocolo, en texto (Ángel, 4 dic): con alguno, «Ya puede
+   * irse» avisa «Este paciente todavía tiene pendientes» y los muestra en lugar de guardarse.
+   */
+  pendientesVivos?: readonly string[];
+}
+
+/** Quién es y dónde está: lo que dice la línea de arriba del embudo. */
+export type IdentidadSalida = Pick<
+  PacienteSalida,
+  "estanciaId" | "nombre" | "cama" | "camaAjena" | "fueraSinCama" | "espera" | "diagnostico"
+>;
 
 export interface ContextoEgreso {
   estado: EstadoVisible;

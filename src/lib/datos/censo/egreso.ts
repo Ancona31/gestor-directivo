@@ -1,9 +1,10 @@
 /**
  * Lo que necesita el egreso de un paciente (servidor): lo mismo para su página y para abrirlo sobre la ficha (1461).
  */
-import { leerServiciosInterconsulta, type CensoDelDia } from "@/lib/datos/censo";
+import { leerCensoDelDia, leerServiciosInterconsulta, type CensoDelDia } from "@/lib/datos/censo";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import { leerCirugiasDelEgreso, type LoDeSuCirugia } from "@/lib/datos/censo/egreso-con-cirugia";
+import { leerVigente } from "@/lib/datos/censo/vigente";
 import { losQueEsperanSuFoto } from "@/lib/datos/censo/estudios-de-imagen";
 import {
   camaAjena,
@@ -17,13 +18,14 @@ import {
   type Vigente,
 } from "@/lib/dominio/censo";
 import { marcaDeSerie } from "@/lib/dominio/pendientes-recurrentes";
-import type { IdentidadSalida, PacienteSalida } from "./EmbudosSalida";
 import {
   salePeseAlPrioritario,
   TIPOS_EGRESO_INICIAL,
   type ContextoEgreso,
+  type IdentidadSalida,
+  type PacienteSalida,
   type TipoEgresoInicial,
-} from "./flujo-salidas";
+} from "@/lib/dominio/censo/salidas";
 
 /** Catálogo de interconsultas; si falla o está vacío, el embudo usa los de fábrica. */
 export async function serviciosDe(cliente: ClienteSupabase) {
@@ -161,4 +163,19 @@ export async function leerEgreso(
       yaSeFue,
     },
   };
+}
+
+/** Todo lo que se abre sobre la ficha; null si ya no está en el censo o si algo no lo deja salir. */
+export async function leerEgresoSobreLaFicha(
+  cliente: ClienteSupabase,
+  estanciaId: string,
+  personalId: string | null,
+  pedido: PedidoDeEgreso,
+): Promise<EgresoSobreLaFicha | null> {
+  // Antes que el censo: si algo cambia entre las dos lecturas, se avisa de más y no de menos.
+  const ahora = await leerVigente(cliente, estanciaId, null);
+  const censo = await leerCensoDelDia(cliente);
+  const f = censo.pacientes.find((x) => x.estancia_id === estanciaId);
+  const e = f ? await leerEgreso(cliente, censo, f, pedido) : null;
+  return f && e && !("bloqueo" in e) ? { ...e, ahora, p: pacienteDeSalida(f, personalId) } : null;
 }

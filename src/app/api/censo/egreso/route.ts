@@ -1,13 +1,6 @@
 import type { NextRequest } from "next/server";
-import {
-  leerEgreso,
-  pacienteDeSalida,
-  pedidoDeEgreso,
-  type EgresoSobreLaFicha,
-} from "@/componentes/censo/salidas/datos-del-egreso";
 import { esUuid } from "@/lib/archivos/ids";
-import { leerCensoDelDia } from "@/lib/datos/censo";
-import { leerVigente } from "@/lib/datos/censo/vigente";
+import { leerEgresoSobreLaFicha, pedidoDeEgreso } from "@/lib/datos/censo/egreso";
 import { peticionInvalida, quienLee, responder } from "../respuestas";
 
 /**
@@ -22,17 +15,8 @@ export async function GET(peticion: NextRequest) {
   const quien = await quienLee();
   if (quien instanceof Response) return quien;
   try {
-    // Antes que el censo: si algo cambia entre las dos lecturas, se avisa de más y no de menos.
-    const ahora = await leerVigente(quien.cliente, estancia, null);
-    const censo = await leerCensoDelDia(quien.cliente);
-    const f = censo.pacientes.find((x) => x.estancia_id === estancia);
-    const e = f
-      ? await leerEgreso(quien.cliente, censo, f, pedidoDeEgreso(Object.fromEntries(consulta)))
-      : null;
-    const valor: EgresoSobreLaFicha | null =
-      f && e && !("bloqueo" in e)
-        ? { ...e, ahora, p: pacienteDeSalida(f, quien.personalId) }
-        : null;
+    const pedido = pedidoDeEgreso(Object.fromEntries(consulta));
+    const valor = await leerEgresoSobreLaFicha(quien.cliente, estancia, quien.personalId, pedido);
     return responder({ ok: true, valor }, 200, quien.cabeceras);
   } catch (e) {
     console.error(`[egreso] no se leyó: ${e instanceof Error ? e.message : e}`);

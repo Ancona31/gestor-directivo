@@ -2,7 +2,7 @@
 
 /** El egreso con lo que ya se leyó, sobre la ficha: salir es quitarlo de encima (EgresoEnLaFicha.tsx). */
 import { useEffect, useMemo, useRef } from "react";
-import type { EgresoSobreLaFicha as Datos } from "./datos-del-egreso";
+import type { EgresoSobreLaFicha as Datos } from "@/lib/datos/censo/egreso";
 import { EgresoDelPaciente } from "./EgresoDelPaciente";
 import { SalirDelEmbudo } from "./EmbudosSalida";
 import { ProveedorVigente } from "./vigente";
