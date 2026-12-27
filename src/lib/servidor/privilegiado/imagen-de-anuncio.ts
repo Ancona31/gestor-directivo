@@ -4,7 +4,7 @@ import { ALMACEN, comoAnuncio, rutaDe } from "../anuncios";
 import { clientePrivilegiado } from "./cliente";
 
 /**
- * Sube la imagen de un anuncio de la tele (1455) con la clave de servicio: en su almacén la app no tiene permiso de subir, así
+ * Sube la imagen de un anuncio de la tele (1448) con la clave de servicio: en su almacén la app no tiene permiso de subir, así
  * nada entra sin rehacerse. Sin ids libres: recibe la sesión del jefe ya comprobada, la carpeta es la de su servicio y el
  * nombre se inventa aquí.
  *

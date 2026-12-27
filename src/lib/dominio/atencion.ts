@@ -56,7 +56,12 @@ export interface TurnosDeHoy {
   /** Los días próximos en que no se dan turnos aunque toque. */
   cerrados: string[];
   cupo: number;
+  /** Los que ya se dieron, sin los de fuera de cupo. */
+  dados: number;
+  /** 0 también si hoy no toca o ya pasó la hora. */
   quedan: number;
+  /** Hoy toca, pero todavía no es hora. */
+  porAbrir: boolean;
 }
 
 export interface TurnoAfuera {
@@ -157,7 +162,7 @@ export type LoDeLaTele =
       siguen: EnLaTele[];
       /** Los que salen, uno tras otro. */
       anuncios: Anuncio[];
-      /** Ya no hay turnos y ningún anuncio lo dice: va junto al QR. */
+      /** Ahora no se dan turnos y ningún anuncio lo dice: va junto al QR. */
       sinTurnos: string | null;
       /** El de hoy, ya trazado; null, no se pudo armar y no sale. */
       qr: TrazoQR | null;
@@ -176,7 +181,9 @@ export function leerTurnosDeHoy(o: Objeto): TurnosDeHoy {
     mensaje: typeof o.mensaje === "string" ? o.mensaje : null,
     cerrados: Array.isArray(o.cerrados) ? o.cerrados.map(String) : [],
     cupo: Number(o.cupo),
+    dados: Number(o.dados) || 0,
     quedan: Number(o.quedan),
+    porAbrir: o.abre === true,
   };
 }
 
@@ -263,12 +270,9 @@ export function leerTele(datos: unknown, qr: TrazoQR | null): LoDeLaTele {
       ...(delDia ? [anuncioDelDia(hoy, qr !== null)] : []),
       ...lista(o.anuncios).map(leerAnuncio),
     ],
-    sinTurnos:
-      delDia || hoy.quedan > 0
-        ? null
-        : `Por hoy ya no hay turnos. ${hoy.mensaje ?? mensajeDeFabrica(hoy)}`,
+    sinTurnos: delDia ? null : porQueSinTurno(hoy),
     qr,
-    quedan: hoy.quedan > 0,
+    quedan: hoy.quedan > 0 && !hoy.porAbrir,
   };
 }
 
@@ -276,6 +280,9 @@ export function leerTele(datos: unknown, qr: TrazoQR | null): LoDeLaTele {
 export const horaCorta = (hora: string): string => hora.replace(/^0(?=\d:)/, "");
 
 const diaDeLaSemana = (fecha: string) => new Date(`${fecha}T00:00:00Z`).getUTCDay() || 7;
+
+/** «las 8:00», «la 1:00». */
+const aLas = (hora: string) => `${hora.startsWith("01") ? "la" : "las"} ${horaCorta(hora)}`;
 
 /** «Regrese mañana desde las 8:00.»; si mañana no se atiende, el día que sigue. */
 export function mensajeDeFabrica({ config, hoy, cerrados }: TurnosDeHoy): string {
@@ -290,25 +297,47 @@ export function mensajeDeFabrica({ config, hoy, cerrados }: TurnosDeHoy): string
         : i < 7
           ? nombre
           : `${nombre} ${Number(fecha.slice(8))} de ${MESES[Number(fecha.slice(5, 7)) - 1].toLowerCase()}`;
-    return `Regrese ${cual} desde ${config.abre.startsWith("01") ? "la" : "las"} ${horaCorta(config.abre)}.`;
+    return `Regrese ${cual} desde ${aLas(config.abre)}.`;
   }
   return "Pregunte en jefatura cuándo hay turnos.";
 }
 
-/** «Quedan 6 de 20 turnos» o «Ya no hay turnos hoy». */
+/** Por qué no quedan: que hoy no toque o ya haya pasado la hora no es que se hayan acabado. Null, sí quedan. */
+function sinTurnosHoy(
+  t: TurnosDeHoy,
+): "Hoy no hay turnos" | "La hora de turnos ya pasó" | "Ya no hay turnos hoy" | null {
+  if (!t.config || (t.cupo === 0 && t.dados === 0)) return "Hoy no hay turnos";
+  if (t.quedan > 0) return null;
+  return t.dados < t.cupo ? "La hora de turnos ya pasó" : "Ya no hay turnos hoy";
+}
+
+/** Lo mismo en un renglón, con cuándo regresar; null, ahora sí se dan. */
+export function porQueSinTurno(t: TurnosDeHoy): string | null {
+  const titulo = sinTurnosHoy(t);
+  if (titulo)
+    return `${titulo === "Ya no hay turnos hoy" ? "Por hoy ya no hay turnos" : titulo}. ${t.mensaje ?? mensajeDeFabrica(t)}`;
+  return t.porAbrir
+    ? `Los turnos se dan ${horarioCorto(t.config!)}. Vuelva a ${aLas(t.config!.abre)}.`
+    : null;
+}
+
+/** «Quedan 6 de 20 turnos», «Hoy hay 20 turnos» si todavía no abre, o por qué no hay. */
 export function anuncioDelDia(t: TurnosDeHoy, conQr = true): Anuncio {
-  if (t.config && t.quedan > 0)
+  const titulo = sinTurnosHoy(t);
+  if (titulo)
+    return { dibujo: "aviso", titulo, imagen: null, texto: t.mensaje ?? mensajeDeFabrica(t) };
+  if (t.porAbrir)
     return {
       dibujo: "reloj",
-      titulo: `${t.quedan === 1 ? "Queda" : "Quedan"} ${t.quedan} de ${t.cupo} turnos`,
+      titulo: `Hoy hay ${t.quedan} ${t.quedan === 1 ? "turno" : "turnos"}`,
       imagen: null,
-      texto: `${conQr ? "Sáquelo con el QR" : "Pida el suyo en jefatura"}, ${horarioCorto(t.config)}.`,
+      texto: `Se dan ${horarioCorto(t.config!)}${conQr ? ", con el QR" : ", en jefatura"}.`,
     };
   return {
-    dibujo: "aviso",
-    titulo: "Ya no hay turnos hoy",
+    dibujo: "reloj",
+    titulo: `${t.quedan === 1 ? "Queda" : "Quedan"} ${t.quedan} de ${t.cupo} turnos`,
     imagen: null,
-    texto: t.mensaje ?? mensajeDeFabrica(t),
+    texto: `${conQr ? "Sáquelo con el QR" : "Pida el suyo en jefatura"}, ${horarioCorto(t.config!)}.`,
   };
 }
 
@@ -320,7 +349,7 @@ export function resumenDeTurnos(t: TurnosDeHoy): string {
   if (t.cupo === 0) return "Hoy no hay turnos";
   return t.quedan > 0
     ? `${horarioCorto(t.config).slice(3)} · quedan ${t.quedan} de ${t.cupo}`
-    : `Ya no hay turnos · ${t.cupo} de ${t.cupo}`;
+    : `Ya no hay turnos · ${t.dados} de ${t.cupo}`;
 }
 
 // ── Guardar el horario ────────────────────────────────────────────────────────
