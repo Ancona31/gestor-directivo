@@ -507,3 +507,82 @@ for (const ms of [100, 300])
     expect(estadoDe(tocado)).toBe("abierto");
     await page.context().close();
   });
+
+// Uso real: un dato nuevo del primero le agrega una línea y su renglón tapa donde estaba el segundo.
+for (const [aparato, viewport] of [
+  ["computadora", COMPUTADORA],
+  ["iPad", IPAD],
+  ["teléfono", TELEFONO],
+] as const)
+  for (const pantalla of ["Censo", "Resumen de piso"] as const)
+    for (const ms of [0, 200])
+      test(`${pantalla} en ${aparato}: el renglón de la 301 crece; el toque que iba a la 302 a los ${ms} ms no abre la 301`, async ({
+        browser,
+      }) => {
+        const e = await escenario(
+          "otro",
+          viewport === TELEFONO
+            ? "Avisar al familiar"
+            : "Avisar al familiar que traiga ropa para mañana",
+        );
+        const page = await comoResidente(browser, e, viewport);
+        await page.goto(pantalla === "Censo" ? "/censo" : "/hoy");
+        await sinAviso(page);
+        if (pantalla === "Resumen de piso") {
+          const grupo = page.locator("[data-grupo] button:visible").first();
+          await esperarHidratacion(grupo);
+          await grupo.click();
+          await expect(page.getByRole("dialog")).toBeVisible();
+        }
+        const renglon = (n: number) =>
+          page
+            .locator("li:visible, tbody tr:visible")
+            .filter({ hasText: e.pacientes[n].nombre })
+            .last();
+        await expect(renglon(1)).toBeVisible();
+        await esperarHidratacion(renglon(1));
+        await page.waitForTimeout(2_500);
+        await renglon(0).evaluate(
+          (uno: HTMLElement, [dos, ms]) => {
+            const alto = uno.offsetHeight;
+            const r = [...uno.parentElement!.children].find((x) => x.textContent?.includes(dos))!;
+            const c = r.getBoundingClientRect();
+            const [clientX, clientY] = [c.x + 160, c.y + 14];
+            const mirar = () => {
+              if (uno.offsetHeight <= alto) return void requestAnimationFrame(mirar);
+              setTimeout(() => {
+                const t = document.elementFromPoint(clientX, clientY)!;
+                (window as unknown as { __cayo?: string }).__cayo = uno.contains(t)
+                  ? "301"
+                  : "otro";
+                t.dispatchEvent(
+                  new MouseEvent("click", { bubbles: true, cancelable: true, clientX, clientY }),
+                );
+              }, ms);
+            };
+            requestAnimationFrame(mirar);
+          },
+          [e.pacientes[1].nombre, ms] as const,
+        );
+        if (pantalla === "Censo") await e.conjunto(0);
+        else {
+          // Con la lista abierta lo ajeno espera; entra junto con lo primero que la persona guarda.
+          await e.asignar(0);
+          await page.waitForTimeout(4_000);
+          expect(await page.evaluate(() => (window as unknown as { __cayo?: string }).__cayo)).toBe(
+            undefined,
+          );
+          await renglon(2)
+            .getByRole("button", { name: /^Resolver: / })
+            .click();
+        }
+        const cayo = () => page.evaluate(() => (window as unknown as { __cayo?: string }).__cayo);
+        await expect.poll(cayo, EN_VIVO).toBe("301");
+        await page.waitForTimeout(1_500);
+        const ficha = page.locator("[data-tarjeta-paciente]:visible");
+        await expect(ficha).toHaveCount(0);
+        // Pasado el momento, la 302 sí se abre.
+        await renglon(1).click({ position: { x: 160, y: 14 } });
+        await expect(ficha.first()).toHaveAttribute("data-tarjeta-paciente", e.pacientes[1].id);
+        await page.context().close();
+      });

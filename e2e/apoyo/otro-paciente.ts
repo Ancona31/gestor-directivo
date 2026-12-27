@@ -1,7 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { expect, type Browser, type Page } from "@playwright/test";
 import { nssFicticio } from "./censo";
-import { crearEnlacePersona, dispositivoDe, ipDePrueba, psql, sembrarJefatura } from "./supabase";
+import {
+  clienteAnonimo,
+  crearEnlacePersona,
+  dispositivoDe,
+  ipDePrueba,
+  psql,
+  sembrarJefatura,
+} from "./supabase";
 
 /** Pedido 115: varios pacientes con lo mismo pendiente y otra persona que los egresa. Datos ficticios. */
 export const COMPUTADORA = { width: 1280, height: 860 };
@@ -73,6 +80,30 @@ export async function escenario(
       p_tipo: t,
       ...(descripcion ? { p_descripcion: descripcion } : {}),
     });
+  /** Otra persona lo pasa a manejo conjunto: su renglón gana una línea. */
+  const conjunto = (n: number) =>
+    pedir(otra, "fn_manejo_conjunto", {
+      p_estancia: pacientes[n].id,
+      p_servicio: "Medicina Interna",
+      p_motivo: "Control de presión",
+      p_origen: "pasa",
+      p_clave: randomUUID(),
+    });
+  /** El jefe asigna su pendiente al otro residente: el renglón dice quién lo pidió y para quién. */
+  const asignar = async (n: number) => {
+    const jefe = clienteAnonimo();
+    const { error } = await jefe.auth.signInWithPassword({
+      email: j.correo,
+      password: j.contrasena,
+    });
+    if (error) throw new Error(error.message);
+    await pedir(jefe as unknown as typeof d, "fn_asignar_pendiente", {
+      p_pendiente: pacientes[n].pendiente,
+      p_para: psql(
+        `select id from public.personal where servicio_id = '${j.servicioId}' and nombre_completo = '${otro}'`,
+      ),
+    });
+  };
   const resolver = (n: number) =>
     pedir(otra, "fn_resolver_pendiente", { p_pendiente: pacientes[n].pendiente });
   /** Quien mira ya los llevaba en una tanda. */
@@ -102,6 +133,8 @@ export async function escenario(
     pacientes,
     egresar,
     agregar,
+    conjunto,
+    asignar,
     resolver,
     tomarTodos,
     actualizados,

@@ -15,6 +15,9 @@ import { usePiso } from "./contexto";
 /** El toque que ya venía en camino cuando otra persona movió la lista no puede caer en otro renglón. */
 const DE_PASO_MS = 600;
 
+/** Lo que tarda en acomodarse la pantalla al girarla, al salir el teclado o al abrir una hoja. */
+const SE_ACOMODA_MS = 300;
+
 /** Menos que esto no saca al dedo de su botón. */
 const CASI_NADA_PX = 8;
 
@@ -44,10 +47,11 @@ const dentro = ([x, y, ancho, alto]: Caja, [px, py]: readonly [number, number], 
 const sinPunto = (e: MouseEvent) => !e.detail && !e.clientX && !e.clientY;
 
 /**
- * Con datos nuevos, los renglones que cambiaron de lugar (o acaban de aparecer) no reciben toques por un
- * momento; los que no se movieron, sí. Lo que mueve la propia persona (abrir una tarjeta, plegar, filtrar) no
- * trae datos nuevos y no espera; tampoco el pendiente que regresa con su «Deshacer», ni el que quedó donde no
- * había ningún renglón: ahí no venía un toque para otro. `datos`: lo que se leyó; cuenta cuando cambia.
+ * Con datos nuevos, por un momento no recibe toques el renglón que cambió de lugar (o acaba de aparecer), ni la
+ * parte de otro que creció donde antes había uno distinto; lo que ya era suyo, sí. Lo que mueve la propia persona
+ * (abrir una tarjeta, plegar, filtrar) no trae datos nuevos y no espera; tampoco el pendiente que regresa con su
+ * «Deshacer», ni el que quedó donde no había ningún renglón: ahí no venía un toque para otro. `datos`: lo que se
+ * leyó; cuenta cuando cambia.
  */
 export function useRecienMovidos(
   raiz: RefObject<HTMLElement | null>,
@@ -56,24 +60,23 @@ export function useRecienMovidos(
 ): (e: MouseEvent) => void {
   const { regreso } = usePiso();
   const antes = useRef<{ datos: readonly unknown[]; donde: Lugares } | null>(null);
-  const movidos = useRef<{ son: Set<Element>; vistas: Lugares[]; hasta: number }>({
-    son: new Set(),
-    vistas: [],
-    hasta: 0,
-  });
+  const cambios = useRef<{ movidos: Set<Element>; habia: Lugares; hasta: number }[]>([]);
   // Lo que se abre o crece dentro de un renglón recorre a los demás sin que esto se vuelva a pintar.
   const crece = useRef<ResizeObserver | null>(null);
   useEffect(() => {
     if (typeof ResizeObserver === "undefined") return;
-    const o = new ResizeObserver(() => {
+    const otraVez = () => {
       if (antes.current) antes.current.donde = medir(raiz.current, renglon);
-    });
+    };
+    const o = new ResizeObserver(otraVez);
+    window.addEventListener("resize", otraVez);
     crece.current = o;
     o.observe(document.body);
     for (const r of antes.current?.donde.keys() ?? []) o.observe(r);
     return () => {
       crece.current = null;
       o.disconnect();
+      window.removeEventListener("resize", otraVez);
     };
   }, [raiz, renglon]);
   useLayoutEffect(() => {
@@ -82,32 +85,41 @@ export function useRecienMovidos(
     for (const r of donde.keys()) if (!previo?.donde.has(r)) crece.current?.observe(r);
     antes.current = { datos, donde };
     if (!previo || previo.datos.every((d, i) => Object.is(d, datos[i]))) return;
-    const son = [...donde].flatMap(([r, [x, y]]) => {
-      const era = previo.donde.get(r);
-      return era && Math.hypot(x - era[0], y - era[1]) < CASI_NADA_PX ? [] : [r];
-    });
-    if (!son.length) return;
-    const ahora = performance.now();
-    const { son: ya, vistas, hasta } = movidos.current;
-    const siguen = ahora < hasta;
-    movidos.current = {
-      son: new Set(siguen ? [...son, ...ya] : son),
-      vistas: [...(siguen ? vistas : []), previo.donde],
-      hasta: ahora + DE_PASO_MS,
+    const habia = previo.donde;
+    const igual = (n: Element, desde: number, hasta: number) => {
+      const [es, era] = [donde.get(n)!.slice(desde, hasta), habia.get(n)?.slice(desde, hasta)];
+      return era && Math.hypot(es[0] - era[0], es[1] - era[1]) < CASI_NADA_PX;
     };
+    const renglones = [...donde.keys()];
+    if (renglones.every((n) => igual(n, 0, 2) && igual(n, 2, 4))) return;
+    const ahora = performance.now();
+    cambios.current = [
+      ...cambios.current.filter((c) => ahora < c.hasta),
+      {
+        movidos: new Set(renglones.filter((n) => !igual(n, 0, 2))),
+        habia,
+        hasta: ahora + DE_PASO_MS,
+      },
+    ];
   });
   return useCallback(
     (e: MouseEvent) => {
-      const { son, vistas, hasta } = movidos.current;
-      if (performance.now() > hasta) return;
-      const r = (e.target as HTMLElement).closest<HTMLElement>(renglon);
-      if (!r || !son.has(r) || regreso(r.dataset.vigente)) return;
+      const ahora = performance.now();
+      const vigentes = cambios.current.filter((c) => ahora < c.hasta);
+      const r = vigentes.length && (e.target as HTMLElement).closest<HTMLElement>(renglon);
+      if (!r || regreso(r.dataset.vigente)) return;
       const punto = puntoEn(e, r);
-      // Su propio renglón también cuenta: si se movió, ahí puede haber otro de sus botones.
-      const habia = vistas.some((v) =>
-        [...v].some(([x, caja]) => (x === r || !x.contains(r)) && dentro(caja, punto)),
-      );
-      if (!habia && !sinPunto(e)) return;
+      const deOtro = vigentes.some(({ movidos, habia }) => {
+        const movido = movidos.has(r);
+        if (sinPunto(e)) return movido;
+        return [...habia].some(
+          ([n, caja]) =>
+            dentro(caja, punto) &&
+            // El suyo cuenta si se movió: ahí puede haber otro de sus botones. Los que lo contienen, no.
+            (n === r ? movido : !n.contains(r) && (movido || !r.contains(n))),
+        );
+      });
+      if (!deOtro) return;
       e.preventDefault();
       e.stopPropagation();
     },
@@ -157,15 +169,32 @@ function queHabia(vista: Vista, punto: readonly [number, number]) {
 
 /**
  * Un clic solo cuenta si su renglón (o su botón) ya estaba bajo ese punto desde hace un momento. Así, el que
- * ya venía no cae en otro sin importar qué lo movió: un aviso arriba, un título que creció, la lista. Deslizar
- * la página no cuenta como mover, y lo que la propia persona abre tampoco. El teclado no apunta a un lugar.
+ * ya venía no cae en otro sin importar qué lo movió: un aviso arriba, un título que creció, la lista. Lo que mueve
+ * la propia persona no cuenta: deslizar, abrir algo, girar, el teclado o el tamaño de la ventana. Si en ese
+ * momento también llegaron `datos` nuevos, sí. El teclado no apunta a un lugar.
  */
-export function BajoElDedo({ className, children }: { className: string; children: ReactNode }) {
+export function BajoElDedo({
+  datos,
+  className,
+  children,
+}: {
+  /** Cuándo se leyó lo que se ve: cambia cada vez que llega algo. */
+  datos: string;
+  className: string;
+  children: ReactNode;
+}) {
   const raiz = useRef<HTMLDivElement>(null);
   const ahora = useRef<Vista>(new Map());
   const antes = useRef<{ vista: Vista; hasta: number }[]>([]);
   const abre = useRef(false);
-  const mirar = useCallback(() => {
+  const pantalla = useRef("");
+  const seAcomoda = useRef(Number.NEGATIVE_INFINITY);
+  const mirar = useCallback((cambios?: readonly MutationRecord[], llego = false) => {
+    const t = performance.now();
+    const mide = [innerWidth, innerHeight, visualViewport?.height].join();
+    if (mide !== pantalla.current || cambios?.some((c) => c.attributeName === "open"))
+      seAcomoda.current = t + SE_ACOMODA_MS;
+    pantalla.current = mide;
     const vista: Vista = new Map(
       [...(raiz.current?.querySelectorAll<HTMLElement>(BOTON) ?? [])]
         .filter((b) => b.offsetParent)
@@ -177,31 +206,37 @@ export function BajoElDedo({ className, children }: { className: string; childre
       [...vista].every(([b, caja]) => previa.get(b)?.every((n, i) => n === caja[i]));
     if (igual) return;
     ahora.current = vista;
-    const t = performance.now();
     if (abre.current) antes.current = [];
-    else
+    else if (llego || t > seAcomoda.current)
       antes.current = [
         ...antes.current.filter((v) => t - v.hasta < DE_PASO_MS),
         { vista: previa, hasta: t },
       ];
   }, []);
+  const { lista } = useAsignados();
+  useLayoutEffect(() => mirar(undefined, true), [mirar, datos, lista]);
   useLayoutEffect(() => {
     mirar();
     antes.current = [];
     // Lo que empuja puede estar fuera de aquí: se mira toda la página.
-    const cambia = new MutationObserver(mirar);
+    const cambia = new MutationObserver((c) => mirar(c));
     cambia.observe(document.body, {
       subtree: true,
       childList: true,
       characterData: true,
       attributeFilter: ["class", "style", "hidden", "open"],
     });
-    const crece = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(mirar);
+    const crece = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => mirar());
+    const mide = () => mirar();
+    window.addEventListener("resize", mide);
+    window.visualViewport?.addEventListener("resize", mide);
     crece?.observe(document.body);
     if (raiz.current) crece?.observe(raiz.current);
     return () => {
       cambia.disconnect();
       crece?.disconnect();
+      window.removeEventListener("resize", mide);
+      window.visualViewport?.removeEventListener("resize", mide);
     };
   }, [mirar]);
   function alTocar(e: MouseEvent) {
@@ -233,14 +268,18 @@ export function BajoElDedo({ className, children }: { className: string; childre
   );
 }
 
-/** Lo que cambió en su mismo lugar (de quién es): `true` mientras el toque que ya venía pueda caer en eso. */
-export function useRecorrida(ids: string): () => boolean {
-  const antes = useRef(ids);
+/**
+ * Lo que cambió en su mismo lugar (de quién es): `true` mientras el toque que ya venía pueda caer en eso. Si solo
+ * cambió por girar la pantalla (otro `aparato` con lo leído a la misma hora), no.
+ */
+export function useRecorrida(ids: string, leido = "", aparato = ""): () => boolean {
+  const antes = useRef({ ids, leido, aparato });
   const desde = useRef(Number.NEGATIVE_INFINITY);
   useLayoutEffect(() => {
-    if (antes.current === ids) return;
-    antes.current = ids;
+    const a = antes.current;
+    antes.current = { ids, leido, aparato };
+    if (a.ids === ids || (a.aparato !== aparato && a.leido === leido)) return;
     desde.current = performance.now();
-  }, [ids]);
+  }, [ids, leido, aparato]);
   return useCallback(() => performance.now() - desde.current < DE_PASO_MS, []);
 }

@@ -366,7 +366,7 @@ type PropsFranja = {
 export function FranjaPrioritarios(props: PropsFranja) {
   const pedida = props.lectura.entregaPedida;
   return (
-    <BajoElDedo className="contents">
+    <BajoElDedo datos={props.ahora} className="contents">
       {pedida ? (
         <FranjaEntregaPedida pedida={pedida} ahora={props.ahora} soloLectura={props.soloLectura} />
       ) : null}

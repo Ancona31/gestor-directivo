@@ -10,6 +10,7 @@ import {
   type Escenario,
 } from "./apoyo/otro-paciente";
 import { modoCompartir, simularCompartir, simularImpresora } from "./apoyo/impresion";
+import { esRelectura } from "./apoyo/red";
 import { esperarHidratacion } from "./apoyo/reposo";
 import {
   clienteAnonimo,
@@ -899,3 +900,133 @@ test("computadora, prioritarios: al abrir la cola, el siguiente clic ya sirve", 
     .toEqual(["abierto|0|0", "abierto|0|1"]);
   await page.context().close();
 });
+
+const ACOSTADO = { width: 1180, height: 820 };
+const CON_TECLADO = { width: 820, height: 760 };
+const HOJA = "[data-hoja-todos] li[data-tanda]:nth-child(2) button";
+const MESA = "[data-modo-escritorio] [data-caja=sigue] li[data-tanda]:nth-child(2) button";
+const FRANJA = "[data-tablero] [data-franja-prioritarios] [data-voy-yo]";
+
+/** Toca `cual` donde se ve, `ms` después de que aparece o de que cambia el tamaño de la pantalla. */
+async function tocarAlVerlo(page: Page, cual: string, ms: number, alGirar: boolean) {
+  await page.evaluate(
+    ([cual, ms, alGirar]) => {
+      const w = window as unknown as { __toco?: boolean };
+      w.__toco = false;
+      const [ancho, alto] = [innerWidth, innerHeight];
+      const mirar = () => {
+        const giro = innerWidth !== ancho || innerHeight !== alto;
+        const ver = () =>
+          [...document.querySelectorAll<HTMLElement>(cual)].find((b) => b.offsetParent);
+        if ((alGirar && !giro) || !ver()) return void requestAnimationFrame(mirar);
+        setTimeout(() => {
+          const b = ver()!;
+          b.scrollIntoView({ block: "nearest" });
+          const r = b.getBoundingClientRect();
+          const [clientX, clientY] = [r.x + r.width / 2, r.y + r.height / 2];
+          b.dispatchEvent(
+            new MouseEvent("click", { bubbles: true, cancelable: true, clientX, clientY }),
+          );
+          w.__toco = true;
+        }, ms);
+      };
+      requestAnimationFrame(mirar);
+    },
+    [cual, ms, alGirar] as const,
+  );
+  return () =>
+    page.waitForFunction(() => (window as unknown as { __toco?: boolean }).__toco, null, EN_VIVO);
+}
+const tomados = (e: Escenario) =>
+  e.pacientes.filter((_, n) => e.huella(n) === "abierto|0|1").length;
+
+// Lo que mueve la propia persona no frena su siguiente toque.
+for (const ms of [100, 300]) {
+  for (const [aparato, viewport] of APARATOS)
+    test(`${aparato}: abrir «Ver todos» y a los ${ms} ms tocar «Empezar» sí empieza`, async ({
+      browser,
+    }) => {
+      const e = await escenario(["solicitar_ambulancia", "transfundir", "curacion"]);
+      const { page } = await modoEn(browser, e, viewport);
+      const toco = await tocarAlVerlo(page, HOJA, ms, false);
+      await page.locator("[data-ver-todos]:visible").first().click();
+      await toco();
+      await expect.poll(() => tomados(e)).toBe(1);
+      await page.context().close();
+    });
+
+  for (const [caso, a, de, despues] of [
+    ["girar con «Ver todos» abierta", HOJA, IPAD, ACOSTADO],
+    ["girar de regreso con «Ver todos» abierta", HOJA, ACOSTADO, IPAD],
+    ["el teclado con «Ver todos» abierta", HOJA, IPAD, CON_TECLADO],
+    ["girar en «Lo que sigue»", MESA, IPAD, ACOSTADO],
+    ["girar en Resumen de piso", FRANJA, IPAD, ACOSTADO],
+    ["girar de regreso en Resumen de piso", FRANJA, ACOSTADO, IPAD],
+  ] as const)
+    test(`iPad: ${caso} y a los ${ms} ms tocar sí empieza`, async ({ browser }) => {
+      const e = await escenario(["solicitar_ambulancia", "transfundir", "curacion"]);
+      if (a === FRANJA) await priorizar(e);
+      const { page } = await modoEn(browser, e, IPAD);
+      await page.setViewportSize(de);
+      if (a === FRANJA) {
+        await page.goto("/hoy");
+        await sinAviso(page);
+        await esperarHidratacion(page.locator(`${FRANJA}:visible`).first());
+      }
+      await page.waitForTimeout(800);
+      if (a === HOJA) await page.locator("[data-ver-todos]:visible").first().click();
+      await page.waitForTimeout(1_200);
+      const toco = await tocarAlVerlo(page, a, ms, true);
+      await page.setViewportSize(despues);
+      await toco();
+      await expect.poll(() => tomados(e)).toBe(1);
+      await page.context().close();
+    });
+}
+
+// Lo mismo, y en ese momento otra persona cierra uno: ahí sí se frena.
+for (const que of ["girar", "abrir la hoja"] as const)
+  for (const ms of [0, 200])
+    test(`iPad: ${que} a la vez que egresan al del segundo renglón; el toque a los ${ms} ms no empieza el que sube`, async ({
+      browser,
+    }) => {
+      const e = await escenario(["solicitar_ambulancia", "transfundir", "curacion"]);
+      const { page } = await modoEn(browser, e, IPAD);
+      const verTodos = page.locator("[data-ver-todos]:visible").first();
+      const renglon = page.locator("[data-hoja-todos] li[data-tanda]").nth(1);
+      await verTodos.click();
+      const cama = /30[123]/.exec((await renglon.textContent())!)![0];
+      const n = Number(cama[2]) - 1;
+      if (que === "abrir la hoja") {
+        await page.keyboard.press("Escape");
+        await expect(renglon).toBeHidden();
+      }
+      await page.waitForTimeout(1_200);
+      // Lo nuevo ya llegó al aparato, pero se pinta justo después de girar o de abrir.
+      let soltar = () => {};
+      const suelta = new Promise<void>((r) => (soltar = r));
+      let llego = () => {};
+      const leido = new Promise<void>((r) => (llego = r));
+      await page.route("**/pendientes?**", async (ruta) => {
+        if (!esRelectura(ruta.request(), "/pendientes")) return ruta.continue();
+        const r = await ruta.fetch();
+        llego();
+        await suelta;
+        await ruta.fulfill({ response: r });
+      });
+      await e.egresar(n);
+      await leido;
+      if (que === "girar") await page.setViewportSize(ACOSTADO);
+      else await verTodos.click();
+      const actuo = await alCambiar(
+        { page, boton: renglon.getByRole("button"), viewport: IPAD },
+        cama,
+        ms,
+        "toque",
+        { zona: "[data-hoja-todos] li[data-tanda]:nth-child(2)" },
+      );
+      soltar();
+      await actuo();
+      for (const x of [0, 1, 2].filter((x) => x !== n)) expect(e.huella(x)).toBe("abierto|0|0");
+      await page.context().close();
+    });

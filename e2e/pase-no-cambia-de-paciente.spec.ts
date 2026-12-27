@@ -4,6 +4,7 @@ import { nssFicticio } from "./apoyo/censo";
 import { esRelectura, seguirPeticiones } from "./apoyo/red";
 import { esperarHidratacion } from "./apoyo/reposo";
 import {
+  clienteAnonimo,
   crearEnlacePersona,
   dispositivoDe,
   haySupabase,
@@ -76,7 +77,28 @@ async function escenario() {
                  from public.pendientes where estancia_id = e.id) || '; ' || e.estado
          from public.estancias e where e.id = '${pacientes[n].id}'`,
     );
-  return { j, pacientes, egresar, base };
+  const agregar = async (n: number, descripcion: string) =>
+    (
+      (await pedir(d, "fn_crear_pendiente", {
+        p_estancia: pacientes[n].id,
+        p_tipo: "otro",
+        p_descripcion: descripcion,
+      })) as { id: string }
+    ).id;
+  /** El jefe se lo asigna al otro residente: el renglón pasa a decir quién lo pidió y para quién. */
+  const asignar = async (pendiente: string) => {
+    const jefe = clienteAnonimo();
+    const s = await jefe.auth.signInWithPassword({ email: j.correo, password: j.contrasena });
+    if (s.error) throw new Error(s.error.message);
+    const para = psql(
+      `select id from public.personal where servicio_id = '${j.servicioId}' and nombre_completo = '${otro}'`,
+    );
+    await pedir(jefe as unknown as typeof d, "fn_asignar_pendiente", {
+      p_pendiente: pendiente,
+      p_para: para,
+    });
+  };
+  return { j, pacientes, egresar, base, agregar, asignar };
 }
 type Escenario = Awaited<ReturnType<typeof escenario>>;
 
@@ -409,3 +431,60 @@ test("computadora: la tarjeta del que egresó dice «Egresó», no su estado de 
   await expect(tarjeta(page).locator("[data-chip-estado]")).toHaveText("Egresó");
   await page.context().close();
 });
+
+// Al asignarlo, el renglón crece una línea y no llega al círculo de abajo. Aquí crece mucho más, a propósito: el
+// texto de un pendiente no se edita en la app, se cambia en la base y la asignación lo trae.
+for (const aparato of ["computadora", "ipad", "telefono"] as const)
+  for (const ms of [0, 200, 400])
+    test(`${aparato}: el renglón del 1.º crece; el toque al 2.º a los ${ms} ms no completa el 1.º`, async ({
+      browser,
+    }) => {
+      const e = await escenario();
+      for (const x of ["Avisar al familiar", "Pedir ropa"]) await e.agregar(2, x);
+      const page = await abrir(browser, e, aparato, 2);
+      const renglones = tarjeta(page).locator("[data-caja-pendientes] [data-vigente]");
+      const ids = await renglones.evaluateAll((r) =>
+        r.slice(1).map((x) => (x as HTMLElement).dataset.vigente!),
+      );
+      const estado = (id: string) =>
+        psql(`select estado from public.pendientes where id = '${id}'`);
+      await page.evaluate(
+        ([uno, dos, ms]) => {
+          const circulo = (id: string) =>
+            [
+              ...document.querySelectorAll<HTMLElement>(`[data-vigente="${id}"] [data-circulo]`),
+            ].find((x) => x.offsetParent && x.closest("[data-actual]"))!;
+          const centro = (id: string) => {
+            const c = circulo(id).getBoundingClientRect();
+            return [c.x + c.width / 2, c.y + c.height / 2] as const;
+          };
+          const [clientX, clientY] = centro(dos);
+          const mirar = () => {
+            if (centro(dos)[1] - clientY < 8) return void requestAnimationFrame(mirar);
+            setTimeout(() => {
+              const b = document.elementFromPoint(clientX, clientY)!;
+              (window as unknown as { __cayo?: boolean }).__cayo = circulo(uno).contains(b);
+              b.dispatchEvent(
+                new MouseEvent("click", { bubbles: true, cancelable: true, clientX, clientY }),
+              );
+            }, ms);
+          };
+          requestAnimationFrame(mirar);
+        },
+        [ids[0], ids[1], ms] as const,
+      );
+      psql(`set session_replication_role = replica;
+            update public.pendientes set actualizado_en = now(),
+                   descripcion = repeat('Avisar al familiar que traiga ropa y zapatos. ', ${aparato === "telefono" ? 4 : 6})
+             where id = '${ids[0]}'`);
+      await e.asignar(ids[0]);
+      const cayo = () => page.evaluate(() => (window as unknown as { __cayo?: boolean }).__cayo);
+      await expect.poll(cayo, { timeout: 30_000 }).toBe(true);
+      await page.waitForTimeout(1_500);
+      expect(ids.map(estado)).toEqual(ids.map(() => "abierto"));
+      // Pasado el momento, el segundo sí se completa.
+      await renglones.nth(2).locator("[data-circulo]").click();
+      await expect.poll(() => estado(ids[1])).toBe("resuelto");
+      expect(estado(ids[0])).toBe("abierto");
+      await page.context().close();
+    });

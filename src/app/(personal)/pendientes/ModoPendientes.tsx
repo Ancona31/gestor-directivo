@@ -325,6 +325,8 @@ function Modo({ censo, estado, prioritarios, nombre, version }: PropsModo) {
   // Las tandas cambian de contenido en su lugar; lo que se mueve de lugar lo cuida `BajoElDedo`.
   const recorrida = useRecorrida(
     cola.map((t) => [t.clave, ...t.tareas.map((x) => x.id)].join()).join(";"),
+    ahora,
+    dispositivo,
   );
 
   if (!pantalla) {
@@ -1216,7 +1218,7 @@ function HojaTodos({
       titulo="Todos los pendientes del piso"
       tamano="mediano"
     >
-      <BajoElDedo className="contents">
+      <BajoElDedo datos={ahora} className="contents">
         <div className="flex flex-col gap-5 pb-4" data-hoja-todos="">
           {pantalla.enCurso?.actual ? (
             <Grupo titulo={`Lo tuyo, en curso · ${pantalla.enCurso.titulo}`}>
@@ -1430,7 +1432,7 @@ function Mesa({
 
   const accion = sel ? accionDe(sel) : null;
   return (
-    <BajoElDedo className="flex flex-col gap-3 px-6 pb-6">
+    <BajoElDedo datos={ahora} className="flex flex-col gap-3 px-6 pb-6">
       <FranjaPrioritarios lectura={prioritarios} ahora={ahora} alAbrirFicha={alAbrirFicha} />
       {/* Lo que el jefe o un médico de base le asignó (0595). */}
       <FranjaAsignados alAbrir={alAbrirFicha} />
