@@ -314,3 +314,9 @@ Palabras de Ángel, en `docs/especificacion/origen/material-de-osteosintesis.md`
 ### 00:25 UTC del 27-dic
 - **PR 311: pasa con Quirófano** en `2b9d82e0`. Después subí un arreglo suyo a `b1dc47dd`: con menos de 1 de cada 5 claves válidas avisa y deja seguir (antes bloqueaba sin salida). 294 unitarias y 4 de navegador. Falta `verificar`, que Quirófano mire solo eso y la aprobación de Ángel.
 - **Por decidir (Quirófano se lo pasó al PM):** si todas las claves traen terminación (060.725.5338.00.01), ninguna es válida y se bloquea.
+
+### 00:39 UTC del 27-dic
+- **311 unido** (00:16, `2b9d82e0`); Ángel aprobó las capturas. **`b1dc47dd` no entró**: sigue en la rama `material-excel-encabezados` y se lleva al 113 (cherry-pick).
+- **El 113 lleva también** (PM, 00:16): con pocas claves válidas avisa y deja seguir (`b1dc47dd`); decir cuántos renglones se saltó; claves con terminación (060.725.5338.00.01): se toma la parte del catálogo, se conserva la completa y se ve en los ejemplos.
+- **PR 320, cierre de fase 1** (`3a521cda`, 1396 provisional): abierto; revisa Quirófano. Al quedar en verde y revisado, pedir número al PM. Además de lo anterior, agregar una clave quitada con fecha la regresa.
+- **Orden del PM:** 315 (revisado, espera arreglo), 320, 302 de Piso (`a75365e2`, comprobar las 6 fallas y su 1398), 74 y 113. Quirófano pidió además revisar el 318 (`619add1a`, su 1487 provisional).
