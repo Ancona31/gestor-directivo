@@ -109,7 +109,7 @@ test.describe("escritorio", () => {
     const { u, dias } = await estrenar(page, j);
     await page.goto(RUTA);
     await page.getByRole("button", { name: "Abrir la carga ahora" }).click();
-    await expect(page.getByText("Se abrió la carga preliminar")).toBeVisible();
+    await expect(page.locator(".qc-fase")).toHaveText("Carga preliminar");
     const abiertas = () =>
       psql(
         `select string_agg(rango::text, ' ' order by rango) from public.colegiada_ciclos where unidad_id = '${u}'`,

@@ -80,6 +80,12 @@ abre la carga preliminar; rango que cubre (de fábrica la semana siguiente compl
 domingo; editable); hora de corte de la carga; hora límite para cerrar. Lo normal es una junta por
 semana; se puede configurar más de una, cada una con su rango.
 
+Al elegir el día de la junta se ofrece cubrir **los siete días que siguen**, aunque crucen dos semanas
+(junta en jueves: de viernes a jueves). Lunes a domingo sigue igual para quien no lo cambie. Lo ya
+abierto o cerrado no se mueve: la colegiada que sigue empieza después del último día repartido, sin
+empalmarse y sin dejar días sin cubrir. Si una semana de la mesa toca dos colegiadas, cada día sigue
+la fase de la suya. [Ángel, 27-dic-2026]
+
 | Momento | Empieza | Quién mueve | Estado de las cirugías |
 |---|---|---|---|
 | **Carga preliminar** | Sola, el día configurado | Cada servicio lo suyo; el moderador todo | Propuestas |

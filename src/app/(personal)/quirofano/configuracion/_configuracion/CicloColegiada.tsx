@@ -269,26 +269,6 @@ export function CicloColegiada({
                       </select>
                     </Valor>
                   </label>
-                  <label className="cq-fila">
-                    <span className="cq-k">
-                      Hora de la junta
-                      <small>A esta hora empieza «En sesión» y se corta la carga</small>
-                    </span>
-                    <Valor texto={j.hora}>
-                      <select
-                        className="cq-campo qc-selector"
-                        value={j.hora}
-                        disabled={!puede || ocupado}
-                        onChange={(e) => void guardar(j, { hora: e.target.value }, `hora-${j.id}`)}
-                      >
-                        {[...new Set([...HORAS_JUNTA, j.hora])].sort().map((h) => (
-                          <option key={h} value={h}>
-                            {h}
-                          </option>
-                        ))}
-                      </select>
-                    </Valor>
-                  </label>
                   {puede && !varias && !conSiete && ofrece === j.id ? (
                     <div
                       className="cq-fila qc-ofrece"
@@ -314,6 +294,26 @@ export function CicloColegiada({
                       </span>
                     </div>
                   ) : null}
+                  <label className="cq-fila">
+                    <span className="cq-k">
+                      Hora de la junta
+                      <small>A esta hora empieza «En sesión» y se corta la carga</small>
+                    </span>
+                    <Valor texto={j.hora}>
+                      <select
+                        className="cq-campo qc-selector"
+                        value={j.hora}
+                        disabled={!puede || ocupado}
+                        onChange={(e) => void guardar(j, { hora: e.target.value }, `hora-${j.id}`)}
+                      >
+                        {[...new Set([...HORAS_JUNTA, j.hora])].sort().map((h) => (
+                          <option key={h} value={h}>
+                            {h}
+                          </option>
+                        ))}
+                      </select>
+                    </Valor>
+                  </label>
                   <label className="cq-fila">
                     <span className="cq-k">
                       Días que reparte
