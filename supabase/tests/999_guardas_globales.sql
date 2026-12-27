@@ -504,6 +504,12 @@ begin
     ('app.atencion_identidad(uuid)', '{}'),
     ('app.atencion_documento(bytea, text)', '{service_role}'),
     ('app.fn_textos_de_incapacidad(jsonb, jsonb, uuid)', '{authenticated}'),
+    -- 1447: los anuncios de la tele.
+    ('app.ruta_de_anuncio(uuid, uuid)', '{}'),
+    ('app.puede_con_anuncio(text)', '{authenticated}'),
+    ('app.configurar_almacenamiento_anuncios()', '{}'),
+    ('app.fn_anuncio(uuid, jsonb, jsonb, uuid)', '{authenticated}'),
+    ('app.fn_anuncio_del_dia(boolean, jsonb, uuid)', '{authenticated}'),
     ('app.fn_enlace_del_paciente(text, uuid, bytea, integer, uuid)', '{authenticated}'),
     ('app.fn_contestar_caso(uuid, text, text, uuid)', '{authenticated}'),
     ('app.fn_respuestas_de_atencion(jsonb, jsonb, uuid)', '{authenticated}'),
@@ -2426,11 +2432,11 @@ begin
   end if;
   execute $q$
     select string_agg(id, ', ') from storage.buckets
-     where id in ('evidencia', 'snapshots', 'temporal', 'respaldos', 'identidad') and public$q$ into culpables;
+     where id in ('evidencia', 'snapshots', 'temporal', 'respaldos', 'identidad', 'anuncios') and public$q$ into culpables;
   assert culpables is null, 'Buckets de la app públicos: ' || culpables;
   execute $q$select count(*)::text from storage.buckets
-               where id in ('evidencia', 'snapshots', 'temporal', 'respaldos', 'identidad')$q$ into culpables;
-  assert culpables = '5', 'Faltan buckets de la app (hay ' || culpables || ' de 5)';
+               where id in ('evidencia', 'snapshots', 'temporal', 'respaldos', 'identidad', 'anuncios')$q$ into culpables;
+  assert culpables = '6', 'Faltan buckets de la app (hay ' || culpables || ' de 6)';
 
   select string_agg(p.polname, ', ') into culpables
     from pg_policy p
@@ -2470,7 +2476,9 @@ begin
 
   create temp table servicio_permitido (tabla text, columna text, privilegio text) on commit drop;
   insert into servicio_permitido values
-    ('archivos', 'id', 'SELECT'), ('archivos', 'bucket', 'SELECT'), ('archivos', 'ruta', 'SELECT');
+    ('archivos', 'id', 'SELECT'), ('archivos', 'bucket', 'SELECT'), ('archivos', 'ruta', 'SELECT'),
+    ('atencion_anuncios', 'servicio_id', 'SELECT'), ('atencion_anuncios', 'imagen', 'SELECT'),
+    ('atencion_anuncios', 'retirado', 'SELECT'), ('atencion_anuncios', 'actualizado_en', 'SELECT');
 
   select string_agg(format('%s.%s %s', c.relname, a.attname, p.privilegio), ', ' order by 1) into culpables
     from pg_class c join pg_namespace n on n.oid = c.relnamespace
