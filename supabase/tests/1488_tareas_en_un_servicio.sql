@@ -1,6 +1,6 @@
 -- Cada tarea programada recorre los servicios y, por cada uno, llama a una función (1488_tareas_por_servicio.sh). Aquí esa función
 -- corre solo para el hospital «a»: tiene que cambiar algo suyo y nada de «e», su otro servicio, ni del hospital vecino («b» y «f»).
--- Las funciones salen del código de las tareas, así que una tarea nueva entra sola.
+-- Las funciones salen del código de las tareas, así que una tarea nueva entra sola; si no la reconoce, falla 1488_tareas_por_servicio.sh.
 begin;
 \ir lib/dos_hospitales.sql
 
@@ -44,10 +44,7 @@ begin
   return 1;
 end $$;
 
-create temp table tareas on commit drop as
-  select distinct t.proname::text as tarea, m[1] as funcion, m[3] as por
-    from pg_proc t, regexp_matches(regexp_replace(t.prosrc, '--[^\n]*', '', 'g'), '\mapp\.(\w+)\((\w+)\.(id|unidad_id)\M', 'g') m
-   where t.pronamespace = 'app'::regnamespace and t.prosrc ~* 'exception when others then\s+raise warning' and t.prosrc ~* 'for \w+ in select [^;]* from public\.(servicios|unidades|quirofano_unidad)';
+\ir lib/tareas_por_servicio.sql
 
 create temp table hallazgos (funcion text, de text, tablas text) on commit drop;
 do $$
