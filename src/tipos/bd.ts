@@ -1484,6 +1484,9 @@ export type Database = {
               "clave": string,"contrato_id": string,"empresa": string,"empresa_id": string,"en_extension": boolean,"equivalente": string
             }[]
                            },
+"es_de_fuera":
+{ Args: { "p_persona": string }; Returns: boolean
+                           },
 "es_de_la_guardia":
 { Args: { "dia": string,"guardia": string,"persona": string,"servicio": string }; Returns: boolean
                            },
@@ -6209,6 +6212,9 @@ export type Database = {
                            },
 "suple_ese_dia":
 { Args: { "p_dia": string,"p_persona": string,"p_servicio": string }; Returns: boolean
+                           },
+"suplente_de_fuera":
+{ Args: { "j": Omit<Database["public"]['Tables']["personal"]['Row'], Database["public"]['Tables']["personal"]['ComputedFields']>,"p_fuera": Json }; Returns: string
                            },
 "suspension_salio_en":
 { Args: { "s": Omit<Database["public"]['Tables']["cirugia_suspensiones"]['Row'], Database["public"]['Tables']["cirugia_suspensiones"]['ComputedFields']> }; Returns: string
