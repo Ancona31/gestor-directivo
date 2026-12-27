@@ -56,7 +56,7 @@ begin
   select y.* into e from public.estancias y
    where y.servicio_id = p.servicio_id and y.paciente_id in (select app.atencion_pacientes_de(p)) and y.egreso_en is null and y.invalidada_en is null
    order by y.ingreso_en desc limit 1;
-  if e.id is null or app.atencion_defuncion(e.unidad_id, array(select app.atencion_pacientes_de(p))) then
+  if e.id is null or app.atencion_fallecio(p) then
     return null;
   end if;
   -- Fuera de la unidad, en espera de cama o en cama de otro servicio no se dice nada de su cirugía.
