@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { Boton, ControlSegmentado, Icono } from "@/componentes/ui";
 import { useReloj } from "@/componentes/RelojDelHospital";
+import { useDireccionPropia } from "@/componentes/navegacion/useDireccionPropia";
 import {
   CAPAS_CALENDARIO,
   moverFecha,
@@ -51,6 +52,7 @@ export function CalendarioServicio({
   const [elegido, setElegido] = useState<Elegido | null>(null);
   const ancla = useRef<HTMLElement | null>(null);
   const [leyendo, iniciar] = useTransition();
+  const { poner } = useDireccionPropia();
   // Al hidratar no se sabe: se pintan las dos y el estilo enseña la que toca.
   const ancho = useConsultaMedia("(min-width: 768px)");
 
@@ -79,10 +81,10 @@ export function CalendarioServicio({
       setElegido(null);
       setVista(v);
       setFecha(f);
-      if (estaLeido(v, f)) window.history.replaceState(null, "", rutaDe(v, f));
+      if (estaLeido(v, f)) poner(rutaDe(v, f));
       else leer(v, f);
     },
-    [estaLeido, leer],
+    [estaLeido, leer, poner],
   );
 
   const abierto = elegido && claveDe(elegido);

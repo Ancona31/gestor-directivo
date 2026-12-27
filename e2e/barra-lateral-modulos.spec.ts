@@ -172,6 +172,7 @@ test("tira plegada: un módulo cerrado es un ícono que lo abre, más la pantall
   await esperarHidratacion(cabeza(page, "piso"));
   await cabeza(page, "piso").click();
   await cabeza(page, "quirofano").click();
+  await cabeza(page, "administrativo").click();
   await page.getByRole("button", { name: "Plegar la barra lateral" }).click();
   await expect(lateral(page).getByRole("button", { name: "Abrir Piso" })).toBeVisible();
   await expect(enlace(page, "Censo")).toBeVisible();
