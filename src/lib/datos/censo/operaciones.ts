@@ -1280,7 +1280,13 @@ export async function marcarSalidaOperado(
   cliente: ClienteSupabase,
   estanciaId: string,
   salida: SalidaOperado,
-  opciones: { motivo?: string; cirugiaId?: string; grave?: string; visto?: unknown; clave?: string } = {},
+  opciones: {
+    motivo?: string;
+    cirugiaId?: string;
+    grave?: string;
+    visto?: unknown;
+    clave?: string;
+  } = {},
 ): Promise<{
   estado: EstadoEstancia;
   prealtaHasta: string | null;

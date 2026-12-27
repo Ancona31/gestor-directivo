@@ -500,7 +500,8 @@ export function EmbudoSalida({
                 clave: v.clave(ops),
               }).catch(noSabemos);
               // Otra persona le cambió el estado: no se guardó nada; se ve lo de ahora y se vuelve a tocar (1473).
-              if (!r.ok && cambioLoVisto(r.choque)) return aGuardado(r);
+              const sinVer = aGuardado(r);
+              if (!sinVer.ok && sinVer.cambio) return sinVer;
               if (!r.ok)
                 return conChoque(r, (choque) => {
                   const grave = ops.find((o) => o.tipo === "grave");
