@@ -492,3 +492,4 @@ Rama `material-terminaciones` (ya subida, sin PR; `/home/user/wt/vdev`; contiene
 - **Recordatorio** único: 10:45 UTC (`trig_014grmQhj6g1mMk6srciD3PA`).
 - **Después, sin prisa:** `app.fn_marcar_material` y `viejo` en `completarPedido`; preguntar al PM antes de abrir ese PR.
 - **10:05 UTC:** página de capturas del 344 lista y enlace enviado al PM: https://claude.ai/artifact/5tsxSvKCXU9akVxE884Xf8. La prueba temporal y el montaje `cap344` ya se borraron. Texto del 365 al día y pruebas ajenas en rojo dichas al PM. Falta: `verificar` del 365 y el «pasa» de Rendimiento.
+- **10:30 UTC, 370 y 371 de Quirófano** (`7725d1ab2` y `e88cf36de`): en revisión, copias `/home/user/wt/r370` y `r371`, bases `t370` y `t371`; código leído. Las SQL del 370, en verde. Faltan las del 371, los guiones a la vez (`conc37x.txt` del scratchpad) y el navegador (`e371.txt`); luego contestar a Quirófano pasa o no pasa por cada uno, con el sha.
