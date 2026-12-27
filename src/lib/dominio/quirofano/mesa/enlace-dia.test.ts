@@ -1,14 +1,21 @@
 import { describe, expect, it } from "vitest";
 import {
+  avisoDeChoque,
+  avisoDeNovedades,
+  camaPublica,
   cambiosPublicos,
-  cuandoCaduca,
   direccionCorta,
   esRobotDeVistaPrevia,
   esRutaDiaPublico,
-  gruposPublicos,
+  etiquetaDia,
+  filtroPosible,
+  novedades,
+  opcionesPublicas,
   programacionDelDia,
-  serviciosPublicos,
-  versionPublica,
+  rangoPublico,
+  salasPublicas,
+  SIN_FILTRO,
+  type EnlaceDia,
   type ProgramacionDelDia,
 } from "./enlace-dia";
 
@@ -16,6 +23,7 @@ import {
 const fila = (x: object = {}) => ({
   sala: "Sala 1",
   turno: "matutino",
+  horario: "07:30–14:00",
   inicio: "08:00",
   fin: "09:59",
   servicio: "TyO",
@@ -48,7 +56,7 @@ const dia = (d: ProgramacionDelDia) => {
   return d.dias[0];
 };
 
-describe("programación pública del día", () => {
+describe("programación pública", () => {
   it("aunque la base mandara de más, solo pasa lo de la maqueta", () => {
     const d = programacionDelDia({
       ...base([
@@ -78,38 +86,105 @@ describe("programación pública del día", () => {
     expect(programacionDelDia({ estado: "espera" })).toEqual({ estado: "espera" });
   });
 
-  it("agrupa por sala y turno y filtra por servicio", () => {
+  it("agrupa por sala y, dentro, por turno con su horario", () => {
     const d = dia(
       programacionDelDia(
         base([
           fila(),
           fila({ servicio: "CIR" }),
-          fila({ turno: "vespertino" }),
-          fila({ sala: "Sala 2", turno: null }),
+          fila({ turno: "vespertino", horario: "14:00–20:30" }),
+          fila({ sala: "Sala 2", turno: null, horario: null }),
         ]),
       ),
     );
-    expect(gruposPublicos(d).map((g) => [g.titulo, g.filas.length])).toEqual([
-      ["Sala 1 · Matutino", 2],
-      ["Sala 1 · Vespertino", 1],
-      ["Sala 2 · Fuera de turno", 1],
+    const leer = (filtro = SIN_FILTRO) =>
+      salasPublicas(d, filtro).map((s) => [
+        s.sala,
+        ...s.turnos.map((t) => `${t.titulo} ${t.horario} ${t.filas.length}`),
+      ]);
+    expect(leer()).toEqual([
+      ["Sala 1", "Matutino 07:30–14:00 2", "Vespertino 14:00–20:30 1"],
+      ["Sala 2", "Fuera de turno null 1"],
     ]);
-    expect(gruposPublicos(d, "CIR").map((g) => g.filas.length)).toEqual([1]);
-    expect(serviciosPublicos([d])).toEqual(["TyO", "CIR"]);
+    expect(leer({ ...SIN_FILTRO, servicio: "CIR" })).toEqual([
+      ["Sala 1", "Matutino 07:30–14:00 1"],
+    ]);
+    expect(leer({ ...SIN_FILTRO, sala: "Sala 2" })).toHaveLength(1);
+    expect(leer({ ...SIN_FILTRO, soloCambios: true })).toEqual([]);
+    expect(opcionesPublicas(d)).toEqual({
+      salas: ["Sala 1", "Sala 2"],
+      servicios: ["CIR", "TyO"],
+    });
+    // Lo elegido que ya no viene se suelta; lo demás se queda.
+    expect(filtroPosible(d, { sala: "Sala 9", servicio: "TyO", soloCambios: true })).toEqual({
+      sala: null,
+      servicio: "TyO",
+      soloCambios: false,
+    });
   });
 
-  it("dice la versión y resume lo que cambió", () => {
-    const de = (filas: object[], version = 2) => dia(programacionDelDia(base(filas, { version })));
-    expect(versionPublica(de([fila()], 1), "America/Mexico_City")).toBe(
-      "Versión 1 · liberada mié 13 ene, 14:06",
+  it("dice de qué días es, según lo liberado de verdad", () => {
+    expect(rangoPublico(["2027-01-18"])).toBe("del lunes 18 de enero");
+    expect(rangoPublico(["2027-01-15", "2027-01-16", "2027-01-17", "2027-01-18"])).toBe(
+      "del viernes 15 al lunes 18 de enero",
     );
+    expect(rangoPublico(["2027-01-31", "2027-02-01"])).toBe(
+      "del domingo 31 de enero al lunes 1 de febrero",
+    );
+    expect(rangoPublico(["2027-01-15", "2027-01-18", "2027-01-19"])).toBe(
+      "del viernes 15, lunes 18 y martes 19 de enero",
+    );
+    expect(rangoPublico(["2027-01-29", "2027-02-01"])).toBe(
+      "del viernes 29 de enero y lunes 1 de febrero",
+    );
+    expect(rangoPublico([])).toBe("");
+    const e = (f: string) => Object.values(etiquetaDia(f, "2027-01-15")).join(" ");
+    expect(["2027-01-15", "2027-01-16", "2027-01-18"].map(e)).toEqual([
+      "Hoy 15 ene",
+      "Mañana 16 ene",
+      "Lunes 18 ene",
+    ]);
+  });
+
+  it("de la cama solo el número; de fuera, EXT; sin cama, un guion", () => {
+    expect(["Cama 221", "Cama 12-B", "Externo", null].map(camaPublica)).toEqual([
+      { texto: "221", voz: null },
+      { texto: "12-B", voz: null },
+      { texto: "EXT", voz: "externo" },
+      { texto: "–", voz: "sin cama asignada" },
+    ]);
+  });
+
+  it("dice qué acaba de salir y si es lo que se está viendo", () => {
+    const d = (fecha: string, version: number) =>
+      dia(programacionDelDia(base([], { fecha, version })));
+    const antes = [d("2027-01-15", 1), d("2027-01-18", 1)];
+    expect(novedades(antes, [d("2027-01-18", 1)])).toEqual([]);
+    const nuevas = novedades(antes, [d("2027-01-18", 2), d("2027-01-19", 1)]);
+    expect(nuevas).toEqual([
+      { fecha: "2027-01-18", version: 2 },
+      { fecha: "2027-01-19", version: 1 },
+    ]);
+    expect(avisoDeNovedades([nuevas[0]], "2027-01-18")).toEqual({
+      titulo: "Acaba de salir la versión 2 del lunes 18",
+      detalle: "Ya es la que estás viendo.",
+    });
+    expect(avisoDeNovedades(nuevas, "2027-01-15")).toEqual({
+      titulo: "Acaba de salir la versión 2 del lunes 18 y la del martes 19",
+      detalle: "Elige ese día arriba para verla.",
+    });
+    expect(avisoDeNovedades([], "2027-01-18")).toBeNull();
+  });
+
+  it("resume lo que cambió", () => {
+    const de = (filas: object[], version = 2) => dia(programacionDelDia(base(filas, { version })));
     expect(cambiosPublicos(de([fila()]))).toBeNull();
     const marca = (tipo: string, antes?: string) => fila({ marca: { tipo, antes } });
     expect(
       cambiosPublicos(de([marca("cambio", "10:30"), marca("quitada"), marca("nueva"), fila()])),
     ).toEqual({
       titulo: "3 cambios contra la versión 1",
-      detalle: "Una cambió de hora, una ya no va y una es nueva.",
+      detalle: "Una cambió de hora, una es nueva y una ya no va.",
     });
     expect(cambiosPublicos(de([marca("cambio", "Sala 2"), marca("cambio", "10:30")], 3))).toEqual({
       titulo: "2 cambios contra la versión 2",
@@ -162,14 +237,46 @@ describe("programación pública del día", () => {
       expect(esRobotDeVistaPrevia(persona), persona).toBe(false);
   });
 
-  it("cuándo caduca y qué ruta es", () => {
-    expect(cuandoCaduca(["2027-01-14"])).toBe("Caduca el jueves 14 a las 23:59.");
-    expect(cuandoCaduca(["2027-01-16", "2027-01-18"])).toBe("Caduca el lunes 18 a las 23:59.");
+  it("qué ruta es", () => {
     expect(["/dia/x", "/dia", "/diario", "/"].map(esRutaDiaPublico)).toEqual([
       true,
       true,
       false,
       false,
     ]);
+  });
+});
+
+describe("aviso cuando otro moderador movió el enlace", () => {
+  const ahora = Date.parse("2026-12-26T16:44:00Z");
+  const visto = { id: "a", movimiento: 1 };
+  const enlace = (x: Partial<EnlaceDia>, tu = false): EnlaceDia => ({
+    visto: { id: "a", movimiento: 3 },
+    apagado: false,
+    url: null,
+    sinCopia: false,
+    choque: {
+      por: { nombre: "Dra. Ana Cámara", tipo: null, grado: null, tu },
+      en: "2026-12-26T16:42:00Z",
+    },
+    ...x,
+  });
+  const aviso = (e: EnlaceDia) => avisoDeChoque(e, visto, "America/Tijuana", ahora);
+
+  it("dice qué hizo, quién y a qué hora del hospital", () => {
+    expect(aviso(enlace({ apagado: true }))).toMatch(
+      /^Lo apagó .*Cámara · 08:42, hace 2 min\. Así está ahora\.$/,
+    );
+    expect(aviso(enlace({}))).toMatch(/^Lo encendió .*Cámara · /);
+    expect(aviso(enlace({ visto: { id: "b", movimiento: 0 } }))).toMatch(/^Lo cambió por otro /);
+  });
+
+  it("si fue uno mismo no culpa a otra persona; sin nombre no lo inventa", () => {
+    expect(aviso(enlace({ apagado: true }, true))).toBe(
+      "Ya lo apagaste tú · 08:42, hace 2 min. Así está ahora.",
+    );
+    expect(aviso(enlace({ choque: { por: null, en: null } }))).toBe(
+      "Alguien lo cambió mientras lo veías. Así está ahora.",
+    );
   });
 });

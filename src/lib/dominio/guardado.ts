@@ -99,6 +99,12 @@ export function choqueDeError(error: {
     : null;
 }
 
+/** {por, en} como lo manda la base. */
+export function leerQuienYCuando(x: unknown): { por: QuienCambio | null; en: string | null } {
+  const o = objeto(x);
+  return { por: leerQuien(o?.por), en: instante(o?.en) };
+}
+
 /**
  * Quién y cuándo, si la base rechaza lo repetido sin un dato que enseñar (se retiró, se canceló: app.repetido_ya_no). Para el
  * mensaje, con `quienYCuando`. Null si no lo dice.
