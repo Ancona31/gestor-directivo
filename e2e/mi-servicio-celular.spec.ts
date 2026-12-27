@@ -19,6 +19,8 @@ import {
 } from "./apoyo/supabase";
 import { quitarSesion } from "./apoyo/sesion";
 import { cajaVisible } from "./apoyo/caja-visible";
+import { abierta, icono } from "./apoyo/alergias";
+import { esperarHidratacion } from "./apoyo/reposo";
 
 /**
  * «Mi servicio» en el teléfono (maqueta «Quirófano en celular», 23-dic):
@@ -29,7 +31,8 @@ import { cajaVisible } from "./apoyo/caja-visible";
  *  3. Deslizar: la Semana cambia el día elegido y la tira pasa de semana.
  *  4. A 360 (también en un teléfono bajito), con «sin código» presente, la barra de abajo no tapa ningún
  *     espacio ni destino: ni al desplazar, ni al arrastrar, ni al colocar.
- *  5. La barra y «Más» dicen solo lo que cada quien puede abrir.
+ *  5. Con el dedo, el centro de una tarjeta con alergias abre la cirugía.
+ *  6. La barra y «Más» dicen solo lo que cada quien puede abrir.
  * Datos ficticios; nada depende de la hora.
  */
 test.skip(!haySupabase, motivoSinSupabase);
@@ -187,6 +190,31 @@ for (const ancho of [360, 390, 430] as const)
       await revisar(page, n("mas"));
       await ctx.close();
     });
+
+for (const ancho of [360, 390, 430] as const)
+  test(`${ancho}: tocar con el dedo el centro de una tarjeta con alergias abre la cirugía`, async ({
+    browser,
+  }) => {
+    // Con el dedo el navegador busca el botón más cercano: el ratón no lo descubre.
+    const { ctx, page } = await abrir(browser, ancho);
+    for (const vista of ["dia", "semana"] as const) {
+      await page.goto(`/quirofano?vista=${vista}&fecha=${e.dia(0)}`);
+      for (const quien of ["ana", "luis"] as const) {
+        const tarjeta = page.locator(`[data-ms-chip='${e.prog[quien]}']:visible`);
+        await esperarHidratacion(tarjeta);
+        await expect(icono(tarjeta)).toHaveCount(1);
+        await quieto(page);
+        await tarjeta.scrollIntoViewIfNeeded();
+        const c = await cajaVisible(tarjeta);
+        await page.touchscreen.tap(c.x + c.width / 2, c.y + c.height / 2);
+        await expect(page.locator("[data-ms-ficha]"), `${vista} ${quien}`).toBeVisible();
+        await expect(abierta(page)).toHaveCount(0);
+        await page.keyboard.press("Escape");
+        await expect(page.locator("dialog[open]")).toHaveCount(0);
+      }
+    }
+    await ctx.close();
+  });
 
 const vivo = (cx: string) =>
   psql(`select coalesce(string_agg(fecha || '|' || turno || '|' || espacio, ','), '')

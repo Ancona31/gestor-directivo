@@ -8,7 +8,7 @@ import {
   type AlergiasQx,
   type EstadoAlergias,
 } from "@/lib/dominio/quirofano/alergias";
-import { lugarLibre, zonaDeToque, type Caja } from "./acomodo";
+import { fueraDelCentro, lugarLibre, zonaDeToque, type Caja } from "./acomodo";
 import "./alergias.css";
 
 /**
@@ -135,7 +135,10 @@ function acomodar(e: HTMLElement): (() => void) | null {
   const natural = { left: suya.left - dx * escala, top: suya.top - dy * escala };
   const preferido = preferidoDe(e, caja, medida, escala);
   if (!preferido) return null;
-  const sitio = lugarLibre(preferido, medida, borde, loQueSeVe(caja, e));
+  const ocupados = loQueSeVe(caja, e);
+  const abre = caja.matches("button, a");
+  const libre = lugarLibre(preferido, medida, borde, ocupados);
+  const sitio = abre ? fueraDelCentro(libre, medida, borde, ocupados, TOQUE * escala) : libre;
   const donde: Caja = {
     ...sitio,
     right: sitio.left + medida.ancho,
@@ -144,7 +147,7 @@ function acomodar(e: HTMLElement): (() => void) | null {
   const otros = [...caja.querySelectorAll("button")]
     .filter((b) => !e.contains(b))
     .map((b) => b.getBoundingClientRect());
-  const z = zonaDeToque(donde, borde, otros, TOQUE * escala, caja.matches("button, a"));
+  const z = zonaDeToque(donde, borde, otros, TOQUE * escala, abre);
   // La zona cuelga del disparador, que puede ser algo menor (el filo de la esquina).
   const d = e.querySelector("[data-burbuja-disparador]")!.getBoundingClientRect();
   const [mx, my] = [sitio.left - suya.left, sitio.top - suya.top];

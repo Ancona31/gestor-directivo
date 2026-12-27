@@ -28,6 +28,7 @@ import { horaDe } from "@/lib/acceso/cuando";
 import { fechaHoraEn } from "@/lib/dominio/fechas";
 import {
   DIAS_SEMANA,
+  entraA,
   fechaCorta,
   GRADOS,
   iniciales,
@@ -44,11 +45,9 @@ import { anularCodigos } from "@/lib/servidor/codigos-jefatura";
 import { crearInstalacionSuplente } from "@/lib/servidor/jefatura";
 import { ImprimirHojaCodigos, type DatosHoja, type TiraCodigo } from "../../../_acceso/HojaCodigos";
 import {
-  anularAusencia,
   anularSuplencia,
   cerrarDispositivosDe,
   desbloquearPin,
-  registrarAusencia,
   revocarDispositivo,
   revocarEnlacePersona,
   type CampoPersona,
@@ -327,7 +326,7 @@ export function FichaPersona({
               ? ["Médico de base", datosHoja.servicio].filter(Boolean).join(" · ")
               : [
                   p.grado ? `Residente ${p.grado}` : "Residente",
-                  p.guardia ? `guardia ${p.guardia.nombre}` : null,
+                  p.guardia ? `guardia ${p.guardia.nombre}` : entraA(p, hoy),
                 ]
                   .filter(Boolean)
                   .join(" · ")}
@@ -365,9 +364,9 @@ export function FichaPersona({
               : "Sin turno"
             : p.guardia
               ? `${p.grado ?? "Sin grado"} · guardia ${p.guardia.nombre}`
-              : "Sin guardia"
+              : (entraA(p, hoy) ?? "Sin guardia")
         }
-        atencion={!esBase && !p.guardia && p.activo}
+        atencion={!esBase && !p.guardia && !p.proximaGuardia && p.activo}
       >
         <FilaLista
           titulo="Nombre"
@@ -416,6 +415,8 @@ export function FichaPersona({
               valor={
                 p.guardia ? (
                   `Guardia ${p.guardia.nombre}`
+                ) : p.proximaGuardia ? (
+                  entraA(p, hoy)
                 ) : (
                   <span className="font-semibold text-naranja-texto">Sin guardia</span>
                 )
@@ -738,20 +739,7 @@ export function FichaPersona({
                       etiqueta: "Quitar ausencia",
                       icono: "basura",
                       destructiva: true,
-                      alElegir: () =>
-                        guardar(
-                          () => anularAusencia(a.id),
-                          () => ({
-                            mensaje: `Se quitó la ausencia de ${p.nombre} (${periodo(a.desde, a.hasta, anio)}).`,
-                            deshacer: () =>
-                              registrarAusencia({
-                                personaId: p.id,
-                                tipo: a.tipo,
-                                desde: a.desde,
-                                hasta: a.hasta,
-                              }),
-                          }),
-                        ),
+                      alElegir: () => protegidos.quitarAusencia(p, a),
                     },
                   ]}
                 />

@@ -94,6 +94,11 @@ guarda "$BETO" "app.fn_egresar_censo('$E', 'alta', 'propios_medios', p_pendiente
 es "egresa: nada lo detiene" "$(detenciones)" "nada"
 guarda "$BETO" "app.fn_deshacer_egreso('$E', null)" >/dev/null
 es "se deshace el egreso: sigue detenido" "$(estado) $(condicion)" "$DETENIDO"
+P="$(q -c "select id from public.pendientes where estancia_id = '$E' and estado = 'abierto' and datos ? 'detencion_id'")"
+guarda "$ANA" "$(hecho)" >/dev/null
+es "de regreso, al completarlo queda listo" "$(estado) $(detenciones)" "listo_para_programar nada"
+guarda "$ANA" "$(deshaz)" >/dev/null
+es "y al deshacerlo, detenido otra vez" "$(estado) $(condicion)" "$DETENIDO"
 
 # Una captura que retira el «Corregir Hb» por el que estaba detenido.
 listo

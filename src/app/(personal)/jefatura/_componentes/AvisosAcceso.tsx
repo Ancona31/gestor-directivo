@@ -14,6 +14,7 @@ const ICONOS: Record<string, { icono: NombreIcono; color: ColorSistema }> = {
   rafaga_cambios: { icono: "atencion", color: "rojo" },
   externa_completa: { icono: "calendario", color: "verde" },
   egreso_alta: { icono: "cama", color: "azul" },
+  cirugia_egreso: { icono: "calendario", color: "azul" },
   pin_bloqueado: { icono: "candado", color: "naranja" },
   rotante_por_vencer: { icono: "calendario", color: "naranja" },
   recuperacion_jefe: { icono: "candado", color: "rojo" },

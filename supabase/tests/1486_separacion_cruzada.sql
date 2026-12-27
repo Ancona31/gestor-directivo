@@ -44,6 +44,7 @@ insert into valores values
   ('fn_dar_codigo_pin', '{"p_persona": "$5"}'),
   ('fn_desbloquear_piso', '{"persona": "$5"}'),
   ('fn_deshacer_salida_unidad', '{"p_que": "salida"}'),
+  ('fn_deshacer_en_censo', '{"p_deshace": "$2"}'),
   ('fn_deshacer_antecedente', '{"p_pregunta": "alergias"}'),
   ('fn_destino_tras_cirugia', '{"p_destino": "casa"}'),
   ('fn_deshacer_respuesta_de_imagen', '{"p_pendiente": "$4"}'),
@@ -57,6 +58,7 @@ insert into valores values
   ('fn_guardar_empresa_proveedora', '{"p_correo": "correo@ejemplo.invalid", "p_nombre": "Empresa Nueva"}'),
   ('fn_guardar_juego_material', '{"p_claves": "{060.046.0315}"}'),
   ('fn_guardar_sala', '{"p_datos": {"orden": 2}}'),
+  ('fn_guardar_servicio_hospital', '{"p_datos": {"opera": true}}'),
   ('fn_guardar_sistema_material', '{"p_renglones": [{"clave": "060.046.0315", "cantidad": 1, "tipo": "pieza", "juego_id": "$1"}], "p_region": "Cadera", "p_para": "Fractura"}'),
   ('fn_ingresar_paciente', '{"p_diagnostico_cie10": "S72.0", "p_diagnostico_texto": "Fractura de cadera", "p_medico_tratante_id": "$4", "p_cirugia_id": null, "p_lado": "derecho", "p_nss": "9900000009", "p_agregado": "1M1980OR"}'),
   ('fn_intercambiar', '{"p_b": "$2"}'),
@@ -113,6 +115,7 @@ insert into valores values
   ('fn_solicitar_externa', '{"p_paciente": {"nss": "9900000044", "agregado": "1M1980OR", "nombre": "Paciente Ajeno", "edad": "40"}, "p_cirugia": {"diagnostico_cie10": "S72.0", "diagnostico_texto": "Fractura de cadera derecha", "lado": "derecho", "procedimiento_cie9": "79.35", "procedimiento_texto": "Osteosíntesis", "procedimiento_id": "$2", "prioritaria": true, "ruta": "ambulatoria"}, "p_material": {"requiere": false}, "p_incapacidad": {"tiene": false}, "p_protocolo": {"laboratorios": {"ok": true, "fecha": "$ayer"}, "vpo": {"ok": true, "fecha": "$ayer"}, "vpa": {"ok": true, "fecha": "$ayer"}}}'),
   ('fn_solicitar_urgencia', '{"p_paciente": {"estancia_id": "$1"}, "p_datos": {"entrada_en": "now", "diagnostico_cie10": "S72.0", "procedimiento_cie9": "79.35", "motivo": "infeccion", "diagnostico_texto": "Fractura de cadera derecha", "procedimiento_texto": "Osteosíntesis", "cirujano_id": "$4"}}'),
   ('fn_suspender', '{"p_tipo": "suspendida", "p_causa": "falta_insumos"}'),
+  ('fn_usar_cama_apartada', '{"p_de": "$2", "p_cama": "OTRA"}'),
   ('fotos_de', '{"p_personas": "{$5}"}'),
   ('historial_de', '{"tabla": "estancias"}'),
   ('nota_vigente', '{"p_tipo": "preguntar_alergias", "p_decision": "hecho"}'),
@@ -166,7 +169,7 @@ create temp table del_hospital on commit drop as
     fn_quitar_servicio_hospital fn_rechazar_solicitudes_colegiada fn_recorrer fn_recorrer_colegiada fn_resolver_cambio
     fn_revisar_compromiso fn_solicitar_cambio fn_solicitar_pendiente mesa_acta_datos mesa_bandeja mesa_cirugias mesa_cola mesa_compromisos
     mesa_configuracion mesa_configuracion_salas mesa_mes mesa_oficial mesa_presentes panel_colegiada mesa_semana quirofano_version
-    solicitudes_de_mi_colegiada tablero_colegiado tramos_quirofano uso_servicio_hospital', '\s+') funcion;
+    fn_sala_renombrar solicitudes_de_mi_colegiada tablero_colegiado tramos_quirofano uso_servicio_hospital', '\s+') funcion;
 
 -- Renglones aparte del 1, uno por servicio: un id se da con su número.
 create temp table renglones (tabla text, datos jsonb, solo_ajenos boolean default false) on commit drop;
@@ -207,6 +210,7 @@ insert into renglones values
   ('privado.solicitudes_acceso', '{"id": 2, "categoria": "colegiada_medico", "nombre": "Solicitante", "equipo": "\\x0000000000000000000000000000000000000000000000000000000000000000", "personal_id": null}'),
   ('privado.enlaces_acceso', '{"id": 2, "ambito": "personal", "personal_id": 5}'),
   ('sesiones_dispositivo', '{"id": 9, "ambito": "personal", "personal_declarado_id": 5, "nombre_fijo": true, "origen": "enlace", "enlace_id": 2}'),
+  ('privado.guardados_recibidos', '{"clave": 2, "personal_id": 5, "operacion": "cama"}'),
   ('auditoria.cambios', '{"tabla": "public.estancias", "operacion": "U"}');
 
 insert into renglones values  -- Los tienen todos menos el «a»: lo que él busque con esos textos no debe encontrar nada.
@@ -225,6 +229,8 @@ begin
       if r.h in ('a', 'b') then raise; end if;
     end;
   end loop;
+  -- El guardado de una cama dice de qué estancia fue: la 1 de su servicio.
+  update privado.guardados_recibidos set resultado = jsonb_build_object('estancia_id', left(clave::text, 35) || '1') where operacion = 'cama';
   perform pg_temp.enlazar();
 end $$;
 set local session_replication_role = origin;

@@ -22,6 +22,7 @@ import type {
   Turno,
   TurnoMesa,
 } from "@/lib/dominio/quirofano/mesa/tipos";
+import { esAvisoDeFalta, textoDeFalta } from "@/lib/dominio/quirofano/texto-falta";
 
 export { TURNOS };
 
@@ -165,12 +166,14 @@ export function avisosNaranjas(c: CirugiaMesa): string[] {
   if (!c.protocolo.completo)
     out.push(
       c.protocolo.falta.length
-        ? `Ya no está lista: falta ${c.protocolo.falta.join(", ")}`
+        ? `Ya no está lista: ${textoDeFalta(c.protocolo.falta, "sigue")}`
         : "Ya no está lista",
     );
   if (c.protocolo.material === "sin_confirmar") out.push("Material sin confirmar");
   if (c.forzada) out.push("Puede no caber en el turno");
-  for (const a of c.avisos) if (!out.includes(a)) out.push(a);
+  // «Ya no está lista» ya se dijo arriba.
+  for (const a of c.avisos)
+    if (!out.includes(a) && (c.protocolo.completo || !esAvisoDeFalta(a))) out.push(a);
   return out;
 }
 
@@ -187,7 +190,7 @@ export function textoEstado(c: CirugiaMesa): string {
 
 /** «Falta: VPO, labs» o null si la cirugía está lista para apartar. */
 export function faltaDe(i: Pick<ItemCola, "protocolo">): string | null {
-  return i.protocolo.completo ? null : `Falta: ${i.protocolo.falta.join(", ") || "protocolo"}`;
+  return i.protocolo.completo ? null : textoDeFalta(i.protocolo.falta, "lista", "protocolo");
 }
 
 /** La cola en su orden, solo lo de quien mira (el moderador: lo que la sala admite). */

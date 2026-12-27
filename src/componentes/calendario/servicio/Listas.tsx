@@ -20,6 +20,7 @@ import {
   type CirugiaCalendario,
   type DiaCalendario,
 } from "@/lib/dominio/agenda-calendario";
+import { textoR1 } from "@/lib/dominio/agenda-avisos";
 import { fechaLarga, lunesDe, mayuscula } from "@/lib/dominio/quirofano/dia";
 import { claveDe, useCalendario, useMinutoDe, type Elegido } from "./contexto";
 
@@ -95,6 +96,14 @@ function SinHora({ d, conAlertas = true }: { d: DiaCalendario; conAlertas?: bool
   const n = g ? cuentaDeGuardia(g) : null;
   return (
     <>
+      {d.r1 ? (
+        <Renglon
+          elegido={{ tipo: "r1", anio: d.r1.anio }}
+          icono={d.r1.decision ? "cheque" : "campana"}
+          color={d.r1.decision ? "gris" : "naranja"}
+          titulo={textoR1(d.r1.decision)}
+        />
+      ) : null}
       {d.festivo ? (
         <Renglon
           elegido={{ tipo: "festivo", dia: d.dia }}
@@ -282,6 +291,7 @@ function CeldaTelefono({
   const etiqueta = [
     fechaLarga(d.dia),
     d.guardia && `guardia ${d.guardia.guardia.nombre}${d.guardia.corta ? ", falta gente" : ""}`,
+    d.r1 && textoR1(d.r1.decision),
     d.festivo,
     d.eventos.length && `${d.eventos.length} ${d.eventos.length === 1 ? "evento" : "eventos"}`,
     cirugias && textoCirugias(cirugias),
@@ -308,6 +318,14 @@ function CeldaTelefono({
       <b>{Number(d.dia.slice(8))}</b>
       <span className="ca-puntos">
         {d.alertas.length ? <Icono nombre="atencion" tamano={11} grosor={3} /> : null}
+        {d.r1 ? (
+          <Icono
+            nombre={d.r1.decision ? "cheque" : "campana"}
+            tamano={11}
+            grosor={3}
+            className="p-r1"
+          />
+        ) : null}
         {d.guardia ? (
           <em className={clases(d.guardia.corta && "corta")}>{d.guardia.guardia.nombre}</em>
         ) : null}

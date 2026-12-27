@@ -173,14 +173,19 @@ caso mover-deshacer "Beto la pasó a otro día; Ana deshace su cambio y la regre
 
 vigencia() { q -c "select quirofano ->> 'vigencia_$1' from public.configuracion_servicio where servicio_id = '$S'"; }
 primero ana "app.fn_configurar_vigencias_externa(6, 3, 3, 20, null)"
-primero ana "app.fn_configurar_vigencias_externa(9, 3, 3, 20, null)"
-beto "app.fn_configurar_vigencias_externa(6, 3, 4, 20, null)" >/dev/null
+primero ana "app.fn_configurar_vigencias_externa(9, 3, 3, 20, null, '{\"vpo\":6}')"
+beto "app.fn_configurar_vigencias_externa(6, 3, 4, 20, null, '{\"laboratorios\":3}')" >/dev/null
 caso vigencias-externa "Ana cambia la preoperatoria; Beto, los laboratorios: vuelve la preoperatoria de antes" \
   "$([[ "$(vigencia vpo_meses) $(vigencia labs_meses)" == "9 4" ]] && echo t || echo f)"
+a_la_vez "app.fn_configurar_vigencias_externa(12, 3, 4, 20, null, '{\"vpo\":9}')" \
+  "app.fn_configurar_vigencias_externa(1, 3, 4, 20, null, '{\"vpo\":9}')"
+caso vigencias-a-la-vez "los dos cambian la misma vigencia en el mismo momento: queda la segunda" \
+  "$([[ "$(<"$TMP/beto")" == "RECHAZO PT409"* && "$(vigencia vpo_meses)" == 12 ]] && echo t || echo f)"
 
 F="$(dia 7)"
-primero ana "app.fn_ms_cerrar_fecha('$SALA', '$F', null, 'Fumigación')"
-beto "app.fn_ms_cerrar_fecha('$SALA', '$F', null, 'Falla del aire')" >/dev/null
+primero ana "app.fn_ms_cerrar_fecha('$SALA', '$F', null, 'Fumigación', '{\"cierre\":null}')"
+beto "app.fn_ms_cerrar_fecha('$SALA', '$F', null, 'Falla del aire', '{\"cierre\":null}')" >"$TMP/beto"
+caso cerrar-fecha-avisa "a Beto se le dice que cerró y su motivo se tira" "$([[ "$(<"$TMP/beto")" == "RECHAZO PT409"* ]] && echo t || echo f)"
 caso cerrar-fecha-primero "Beto pisa el motivo de la fecha que Ana ya cerró" \
   "$(quedo "select array_agg(motivo) = array['Fumigación'] from public.sala_excepciones where sala_id = '$SALA' and fecha = '$F' and anulada_en is null")"
 
@@ -217,20 +222,31 @@ echo "Servicios del hospital"
 SOBRA="$(servicio "quitado_en is null and servicio_argus_id is null and id not in ('$TYO', '$URO', '$CG') order by nombre limit 1")"
 LISTA="$(q -c "select string_agg(quote_literal(id), ',') from public.servicios_hospital
   where unidad_id = '$U' and quitado_en is null and id <> '$SOBRA'")"
+VISTO="$(q -c "select jsonb_build_object('marcados', jsonb_agg(id)) from public.servicios_hospital where unidad_id = '$U' and quitado_en is null")"
 NUEVO="$(entra ana "app.fn_guardar_servicio_hospital(null, '{\"nombre\":\"Clínica Nueva\",\"abreviatura\":\"Cnv\"}', null)")"
-beto "app.fn_elegir_servicios_hospital(array[$LISTA]::uuid[])" >/dev/null
+beto "app.fn_elegir_servicios_hospital(array[$LISTA]::uuid[], '$VISTO')" >/dev/null
 caso servicios-elegir "Ana agrega un servicio; Beto desmarca otro y el de Ana se quita" \
   "$(quedo "select (select quitado_en is null from public.servicios_hospital where id = '$NUEVO')
      and (select quitado_en is not null from public.servicios_hospital where id = '$SOBRA')")"
 
-primero ana "app.fn_guardar_servicio_hospital('$CG', '{\"nombre\":\"Cirugía de Ana\"}', null)"
-beto "app.fn_guardar_servicio_hospital('$CG', '{\"nombre\":\"Cirugía de Beto\"}', null)" >/dev/null
+# Los dos quitan, a la vez, uno distinto.
+VISTO="$(q -c "select jsonb_build_object('marcados', jsonb_agg(id)) from public.servicios_hospital where unidad_id = '$U' and quitado_en is null")"
+menos() { echo "select array(select x::uuid from jsonb_array_elements_text('$VISTO'::jsonb -> 'marcados') x where x <> '$1')"; }
+a_la_vez "app.fn_elegir_servicios_hospital(($(menos "$NUEVO")), '$VISTO')" "app.fn_elegir_servicios_hospital(($(menos "$CG")), '$VISTO')"
+caso servicios-a-la-vez "los dos desmarcan uno distinto en el mismo momento y vuelve el de Ana" \
+  "$(quedo "select count(*) = 2 from public.servicios_hospital where id in ('$NUEVO', '$CG') and quitado_en is not null")"
+primero ana "app.fn_elegir_servicios_hospital(($(menos "$NUEVO")), jsonb_build_object('marcados', ($(menos "$CG"))))"
+
+NOMBRE="$(q -c "select jsonb_build_object('nombre', nombre) from public.servicios_hospital where id = '$CG'")"
+primero ana "app.fn_guardar_servicio_hospital('$CG', '{\"nombre\":\"Cirugía de Ana\"}', null, '$NOMBRE')"
+beto "app.fn_guardar_servicio_hospital('$CG', '{\"nombre\":\"Cirugía de Beto\"}', null, '$NOMBRE')" >/dev/null
 caso servicio-nombre "los dos cambian el nombre del servicio: queda el segundo" \
   "$(quedo "select nombre = 'Cirugía de Ana' from public.servicios_hospital where id = '$CG'")"
 
 V="$(version servicios_hospital "$URO")"
-primero ana "app.fn_mesa_guardar_servicio('$URO', '{\"icono\":\"rinon\"}', $V)"
-beto "app.fn_mesa_guardar_servicio('$URO', '{\"abreviatura\":\"Urg\"}', $V)" >/dev/null
+DEL_SERVICIO="$(q -c "select jsonb_build_object('icono', icono, 'abreviatura', abreviatura) from public.servicios_hospital where id = '$URO'")"
+primero ana "app.fn_mesa_guardar_servicio('$URO', '{\"icono\":\"rinon\"}', $V, '$DEL_SERVICIO')"
+beto "app.fn_mesa_guardar_servicio('$URO', '{\"abreviatura\":\"Urg\"}', $V, '$DEL_SERVICIO')" >/dev/null
 caso servicio-icono-siglas "Ana cambia el icono y a Beto se le rechazan las siglas" \
   "$(quedo "select icono = 'rinon' and abreviatura = 'Urg' from public.servicios_hospital where id = '$URO'")"
 
@@ -239,29 +255,46 @@ abiertos() { # menos <condición>
   q -c "select jsonb_agg(jsonb_build_object('dia', dia_semana, 'turno', turno)) from public.sala_semana_tipo
          where sala_id = '$SALA' and asignacion <> 'sin_turno' and not ($1)"
 }
+visto() { echo "jsonb_build_object('abiertos', '$1'::jsonb)"; }
 cerrado() { q -c "select coalesce(bool_and(asignacion = 'sin_turno'), false) from public.sala_semana_tipo where sala_id = '$SALA' and ($1)"; }
 SAB="dia_semana = 6 and turno ="; DOM="dia_semana = 7 and turno ="
-V="$(version salas "$SALA")"; X="$(abiertos "$SAB 'nocturno'")"; Y="$(abiertos "$DOM 'nocturno'")"
-primero ana "app.fn_mesa_guardar_dias_sala('$SALA', '$X', $V)"
-beto "app.fn_mesa_guardar_dias_sala('$SALA', '$Y', $V)" >/dev/null
-caso sala-dias "Ana cierra un turno y a Beto se le rechaza cerrar otro" "$(cerrado "dia_semana in (6, 7) and turno = 'nocturno'")"
+V="$(version salas "$SALA")"; X="$(abiertos "$SAB 'matutino'")"; Y="$(abiertos "$DOM 'matutino'")"
+ABRIO="$(abiertos false)"
+a_la_vez "app.fn_mesa_guardar_dias_sala('$SALA', '$X', $V, $(visto "$ABRIO"))" "app.fn_mesa_guardar_dias_sala('$SALA', '$Y', $V, $(visto "$ABRIO"))"
+caso sala-dias "Ana cierra un turno y a Beto se le rechaza cerrar otro" "$(cerrado "dia_semana in (6, 7) and turno = 'matutino'")"
 
-ANTES="$(abiertos false)"
-primero ana "app.fn_mesa_guardar_dias_sala('$SALA', '$(abiertos "$SAB 'vespertino'")', $(version salas "$SALA"))"
-primero beto "app.fn_mesa_guardar_dias_sala('$SALA', '$(abiertos "$DOM 'vespertino'")', $(version salas "$SALA"))"
-ana "app.fn_mesa_guardar_dias_sala('$SALA', '$ANTES')" >/dev/null
-caso sala-dias-deshacer "Ana deshace su cierre y reabre el turno que cerró Beto" "$(cerrado "$DOM 'vespertino'")"
+ANTES="$(abiertos false)"; DEJO="$(abiertos "$SAB 'vespertino'")"
+primero ana "app.fn_mesa_guardar_dias_sala('$SALA', '$DEJO', null, $(visto "$ANTES"))"
+primero beto "app.fn_mesa_guardar_dias_sala('$SALA', '$(abiertos "$DOM 'vespertino'")', null, $(visto "$DEJO"))"
+primero ana "app.fn_mesa_guardar_dias_sala('$SALA', '$ANTES', null, $(visto "$DEJO"))"
+caso sala-dias-deshacer "Ana deshace su cierre y reabre el turno que cerró Beto" \
+  "$([[ "$(cerrado "$DOM 'vespertino'")" == t ]] && quedo "select asignacion <> 'sin_turno' from public.sala_semana_tipo where sala_id = '$SALA' and $SAB 'vespertino'" || echo f)"
 
-primero ana "app.fn_mesa_guardar_permitidos('$SALA', false, '[\"$TYO\",\"$URO\"]', $(version salas "$SALA"))"
-primero beto "app.fn_mesa_guardar_permitidos('$SALA', false, '[\"$TYO\",\"$URO\",\"$CG\"]', $(version salas "$SALA"))"
-ana "app.fn_mesa_guardar_permitidos('$SALA', true, null)" >/dev/null
+servicios() { echo "{\"todos\":false,\"servicios\":[\"${1// /\",\"}\"]}"; }
+usan() { # servicios separados por espacio, visto
+  echo "app.fn_mesa_guardar_permitidos('$SALA', false, '$(servicios "$1")'::jsonb -> 'servicios', null, '$2')"
+}
+TODOS='{"todos":true,"servicios":[]}'
+primero ana "$(usan "$TYO $URO" "$TODOS")"
+primero beto "$(usan "$TYO $URO $CG" "$(servicios "$TYO $URO")")"
+ana "app.fn_mesa_guardar_permitidos('$SALA', true, null, null, '$(servicios "$TYO $URO")')" >"$TMP/ana"
+caso sala-servicios-deshacer-avisa "a Ana se le dice que deshizo" "$([[ "$(<"$TMP/ana")" == "RECHAZO PT409"* ]] && echo t || echo f)"
 caso sala-servicios-deshacer "Ana deshace su lista y se pierde el servicio que agregó Beto" \
   "$(quedo "select s.admite = 'lista' and exists (select from public.sala_servicios_permitidos p
        where p.sala_id = s.id and p.servicio_hospital_id = '$CG' and p.anulado_en is null)
      from public.salas s where s.id = '$SALA'")"
+VISTO="$(servicios "$TYO $URO $CG")"
+a_la_vez "$(usan "$TYO $URO" "$VISTO")" "$(usan "$URO $CG" "$VISTO")"
+caso sala-servicios-a-la-vez "los dos quitan uno distinto en el mismo momento y vuelve el de Ana" \
+  "$(quedo "select array_agg(servicio_hospital_id) = array['$URO']::uuid[] from public.sala_servicios_permitidos where sala_id = '$SALA' and anulado_en is null")"
 
-primero ana "app.fn_guardar_sala('$SALA', '{\"nombre\":\"Sala de Ana\"}', null)"
-beto "app.fn_guardar_sala('$SALA', '{\"nombre\":\"Sala de Beto\"}', null)" >/dev/null
+a_la_vez "app.fn_guardar_festivo('$D', 'Fumigación', 'agregado', null, '{\"festivo\":null}')" \
+  "app.fn_guardar_festivo('$D', 'Aniversario', 'agregado', null, '{\"festivo\":null}')"
+caso festivo-a-la-vez "los dos agregan el mismo día en el mismo momento: queda el segundo, o se rechaza sin decir qué hay" \
+  "$([[ "$(<"$TMP/beto")" == "RECHAZO PT409: Alguien lo cambió"* ]] && quedo "select nombre = 'Fumigación' from public.festivos where unidad_id = '$U' and fecha = '$D' and anulado_en is null" || echo f)"
+
+primero ana "app.fn_sala_renombrar('$SALA', 'Sala de Ana', '{\"nombre\":\"Colegiada\"}')"
+beto "app.fn_sala_renombrar('$SALA', 'Sala de Beto', '{\"nombre\":\"Colegiada\"}')" >/dev/null
 caso sala-nombre "los dos cambian el nombre de la sala: queda el segundo" \
   "$(quedo "select nombre = 'Sala de Ana' from public.salas where id = '$SALA'")"
 
@@ -281,27 +314,37 @@ los_dos_turnos() { # sala (null: el hospital)
        and h.turno in ('matutino', 'vespertino') and h.primera = (x -> 'horario' ->> 'primera')::time + interval '30 min'"
 }
 MAT="$(horario matutino)"; VES="$(horario vespertino)"; IGUAL="$(horario '')"
-primero ana "app.fn_mesa_guardar_horario(null, '$MAT', null)"
-beto "app.fn_mesa_guardar_horario(null, '$VES', null)" >/dev/null
+VMAT='{"entre_semana:matutino:primera":"08:00"}'; VVES='{"entre_semana:vespertino:primera":"15:00"}'
+primero ana "app.fn_mesa_guardar_horario(null, '$MAT', null, '$VMAT', gen_random_uuid())"
+beto "app.fn_mesa_guardar_horario(null, '$VES', null, '$VVES', gen_random_uuid())" >/dev/null
 caso horario-primera-vez "Ana cambia el matutino; Beto, el vespertino: vuelve el matutino de antes" "$(los_dos_turnos null)"
 
 sin_horario; primero ana "app.fn_mesa_guardar_horario(null, '$IGUAL', null)"; V="$(version_horario)"
-primero ana "app.fn_mesa_guardar_horario(null, '$MAT', $V)"
-beto "app.fn_mesa_guardar_horario(null, '$VES', $V)" >/dev/null
+primero ana "app.fn_mesa_guardar_horario(null, '$MAT', $V, '$VMAT')"
+beto "app.fn_mesa_guardar_horario(null, '$VES', $V, '$VVES')" >/dev/null
 caso horario-turnos-distintos "Ana cambia el matutino y a Beto se le rechaza el vespertino" "$(los_dos_turnos null)"
 
 sin_horario; primero ana "app.fn_mesa_guardar_horario(null, '$IGUAL', null)"; V="$(version_horario)"
-a_la_vez "app.fn_mesa_guardar_horario(null, '$MAT', $V)" "app.fn_mesa_guardar_horario(null, '$VES', $V)"
+a_la_vez "app.fn_mesa_guardar_horario(null, '$MAT', $V, '$VMAT')" "app.fn_mesa_guardar_horario(null, '$VES', $V, '$VVES')"
 caso horario-a-la-vez "los dos guardan en el mismo momento con la misma versión y se pierde lo de uno" "$(los_dos_turnos null)"
 
+# La primera vez no hay renglón que apartar.
 sin_horario
-primero ana "app.fn_mesa_guardar_horario('$SALA', '$MAT', null)"
-beto "app.fn_mesa_guardar_horario('$SALA', '$VES', null)" >/dev/null
+a_la_vez "app.fn_mesa_guardar_horario(null, '$MAT', null, '$VMAT')" "app.fn_mesa_guardar_horario(null, '$VES', null, '$VVES')"
+caso horario-primera-a-la-vez "los dos lo guardan por primera vez en el mismo momento y se pierde lo de uno" "$(los_dos_turnos null)"
+sin_horario
+a_la_vez "app.fn_mesa_guardar_horario(null, '$MAT', null, '$VMAT')" "app.fn_mesa_guardar_horario(null, '${MAT/08:30/09:00}', null, '$VMAT')"
+caso horario-mismo-dato-a-la-vez "los dos cambian la misma hora por primera vez en el mismo momento: queda la segunda" \
+  "$([[ "$(<"$TMP/beto")" == "RECHAZO PT409"* ]] && quedo "select app.mesa_horario_vigente('$U', null) ->> 'entre_semana:matutino:primera' = '08:30'" || echo f)"
+
+sin_horario
+a_la_vez "app.fn_mesa_guardar_horario('$SALA', '$MAT', null, '${VMAT/\{/\{\"propio\":false,}')" \
+  "app.fn_mesa_guardar_horario('$SALA', '$VES', null, '${VVES/\{/\{\"propio\":false,}')"
 caso horario-de-sala "Ana estrena el horario propio de la sala; Beto también y se pierde el matutino de Ana" "$(los_dos_turnos "'$SALA'")"
 
 primero ana "app.fn_mesa_guardar_reglas(2::smallint, 180::smallint, null, 120::smallint)"
-primero ana "app.fn_mesa_guardar_reglas(3::smallint, 180::smallint, null, 120::smallint)"
-beto "app.fn_mesa_guardar_reglas(2::smallint, 180::smallint, null, 150::smallint)" >/dev/null
+a_la_vez "app.fn_mesa_guardar_reglas(3::smallint, 180::smallint, null, 120::smallint, '{\"espacios\":2}')" \
+  "app.fn_mesa_guardar_reglas(2::smallint, 180::smallint, null, 150::smallint, '{\"tiempo_sala\":120}')"
 caso reglas "Ana pone 3 espacios; Beto cambia el tiempo de sala y vuelven a 2" \
   "$(quedo "select espacios_por_turno = 3 and tiempo_sala_min = 150 from public.quirofano_unidad where unidad_id = '$U'")"
 
