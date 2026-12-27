@@ -194,6 +194,7 @@ insert into vaciar_clase (tabla, clase, motivo) values
   ('public.depuraciones_censos', 'vaciar', 'depuraciones del historial de censos (0691): van con el historial que se vacía'),
   ('public.rol_tratante', 'vaciar', 'turno del rol de tratantes (el siguiente vuelve al primero)'),
   ('public.atencion_casos', 'vaciar', 'lo que piden los pacientes a jefatura (1439)'),
+  ('public.atencion_comprobantes', 'vaciar', 'comprobantes de incapacidad de los pacientes (1440)'),
   ('public.atencion_personas', 'vaciar', 'pacientes que usan su entrada: afiliación, CURP y teléfono (1439)'),
   ('public.turnos', 'vaciar', 'turnos de consulta (NSS y nombre)'),
   ('public.turnos_jornadas', 'vaciar', 'jornadas de turnos (contador del día)'),
