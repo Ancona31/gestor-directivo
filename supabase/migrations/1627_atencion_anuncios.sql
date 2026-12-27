@@ -2,7 +2,8 @@
 --
 --  · atencion_anuncios: los que escribe el jefe, con un dibujo o con una imagen suya. Borrar solo lo retira.
 --  · configuracion_servicio.anuncio_del_dia: si sale el que se escribe solo («Quedan 6 de 20 turnos»). De fábrica, sí.
---  · Las imágenes, en el almacén privado «anuncios», carpeta de su servicio: las sube y las lee solo el jefe; la tele, por su dirección.
+--  · Las imágenes, en el almacén privado «anuncios», carpeta de su servicio: las sube solo el servidor, ya rehechas; las lee el jefe mientras
+--    un anuncio las use, y la tele, por su dirección.
 --
 -- Firmas:
 --   app.fn_anuncio(p_id, p_nuevo jsonb, p_visto jsonb, p_clave) → jsonb [jefatura]. {contenido: {dibujo, titulo, texto, imagen}, sale,
@@ -49,14 +50,14 @@ language sql immutable parallel safe set search_path = pg_catalog, pg_temp as $$
   select p_servicio::text || '/anuncio-' || p_imagen::text || '.jpg'
 $$;
 
--- Para las políticas: la carpeta es la del servicio de la sesión, con la forma exacta, y es su jefe.
+-- Para la política: es de un anuncio vigente del servicio de la sesión, y es su jefe.
 create function app.puede_con_anuncio(p_ruta text) returns boolean
 language plpgsql stable security definer set search_path = pg_catalog, public, pg_temp as $$
 declare
   v_servicio uuid := app.servicio_id();
 begin
   return coalesce(auth.uid() is not null and app.es_jefe()
-    and p_ruta ~ ('^' || v_servicio::text || '/anuncio-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.jpg$'), false);
+    and exists (select from public.atencion_anuncios a where a.servicio_id = v_servicio and not a.retirado and p_ruta = app.ruta_de_anuncio(v_servicio, a.imagen)), false);
 end $$;
 
 create procedure app.configurar_almacenamiento_anuncios()
@@ -71,11 +72,8 @@ begin
   on conflict (id) do update
     set public = false, file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
   drop policy if exists gestor_anuncios_leer on storage.objects;
-  drop policy if exists gestor_anuncios_subir on storage.objects;
   create policy gestor_anuncios_leer on storage.objects for select to authenticated
     using (bucket_id = 'anuncios' and split_part(name, '/', 1) = (select app.servicio_id())::text and app.puede_con_anuncio(name));
-  create policy gestor_anuncios_subir on storage.objects for insert to authenticated
-    with check (bucket_id = 'anuncios' and split_part(name, '/', 1) = (select app.servicio_id())::text and app.puede_con_anuncio(name));
 end $$;
 call app.configurar_almacenamiento_anuncios();
 
@@ -114,7 +112,7 @@ begin
     return app.guardado_listo(p_clave, jsonb_build_object('antes', v_ahora));
   end if;
   n := jsonb_populate_record(a, p_nuevo - 'contenido' || coalesce(p_nuevo -> 'contenido', '{}'));
-  if n.imagen is distinct from a.imagen and n.imagen is not null then
+  if n.imagen is not null and (n.imagen is distinct from a.imagen or a.retirado and not n.retirado) then
     if to_regclass('storage.objects') is null then
       raise exception 'Storage no está disponible' using errcode = '55000';
     end if;
@@ -125,7 +123,7 @@ begin
   end if;
   if (a.id is null or a.retirado and not n.retirado)
      and (select count(*) >= 20 from public.atencion_anuncios x where x.servicio_id = j.servicio_id and not x.retirado) then
-    raise exception 'Ya hay 20 anuncios. Borra uno para agregar otro.' using errcode = 'P0001';
+    raise exception 'Ya hay 20 anuncios. Borra uno para agregar otro.' using errcode = 'P0001', hint = 'tope_anuncios';
   end if;
   begin
     if a.id is null then

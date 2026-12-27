@@ -35,13 +35,8 @@ begin
   assert (select not public and allowed_mime_types = array['image/jpeg'] and file_size_limit = 2097152 from storage.buckets where id = 'anuncios');
 end $$;
 
-select pg_temp.entrar('b', 'jefe');
-set local role authenticated;
-do $$
-begin
-  assert pg_temp.subir(pg_temp.foto('b', (select id from visto where que = 'foto_b'))) = 'bien';
-end $$;
-reset role;
+-- Las sube el servidor.
+do $$ begin assert pg_temp.subir(pg_temp.foto('b', (select id from visto where que = 'foto_b'))) = 'bien'; end $$;
 
 -- ── El jefe ────────────────────────────────────────────────────────────────────
 select pg_temp.entrar('a', 'jefe');
@@ -66,15 +61,20 @@ begin
     assert pg_temp.error_de(format('select app.fn_anuncio(gen_random_uuid(), %L)', malo)) = '22023', malo::text;
   end loop;
 
-  -- La imagen: en su carpeta y con la forma exacta; sin subirla no se guarda, y va sola.
+  -- La imagen: sin subirla no se guarda, y va sola. Subirla directo, sin pasar por el servidor, no se puede ni en su carpeta.
   assert pg_temp.error_de(format('select app.fn_anuncio(%L, %L)', a2, pg_temp.dice(null, null, f))) = 'P0002', 'primero se sube';
-  assert pg_temp.subir(pg_temp.foto('a', f)) = 'bien';
-  assert pg_temp.subir(pg_temp.foto('b', gen_random_uuid())) = '42501' and pg_temp.subir(pg_temp.foto('e', gen_random_uuid())) = '42501', 'la carpeta de otro';
-  assert pg_temp.subir(pg_temp.id_de('a') || '/anuncio-x.jpg') = '42501' and pg_temp.subir(pg_temp.foto('a', gen_random_uuid()) || '/x.jpg') = '42501';
+  assert pg_temp.subir(pg_temp.foto('a', f)) = '42501' and pg_temp.subir(pg_temp.foto('b', gen_random_uuid())) = '42501';
+  execute 'reset role';
+  assert pg_temp.subir(pg_temp.foto('a', f)) = 'bien' and pg_temp.subir(pg_temp.foto('a', gen_random_uuid())) = 'bien' and pg_temp.subir(pg_temp.foto('e', gen_random_uuid())) = 'bien';
+  execute 'set local role authenticated';
+  assert (select count(*) from storage.objects where bucket_id = 'anuncios') = 0, 'la que ningún anuncio usa no se lee';
   assert pg_temp.error_de(format('select app.fn_anuncio(%L, %L)', a2, pg_temp.dice('Uno', null, f))) = '22023', 'con imagen no lleva letras';
   assert pg_temp.error_de(format('select app.fn_anuncio(%L, %L)', a2, pg_temp.dice(null, null, (select id from visto where que = 'foto_b')))) = 'P0002', 'la imagen de otro hospital, no';
   perform app.fn_anuncio(a2, pg_temp.dice(null, null, f));
   assert (select count(*) from storage.objects where bucket_id = 'anuncios') = 1, 'solo ve las suyas';
+  perform app.fn_anuncio(a2, '{"retirado": true}', '{"retirado": false}');
+  assert (select count(*) from storage.objects where bucket_id = 'anuncios') = 0, 'borrado el anuncio, tampoco su imagen';
+  perform app.fn_anuncio(a2, '{"retirado": false}', '{"retirado": true}');
 
   -- Cambia, apaga y borra; y se puede regresar.
   perform app.fn_anuncio(a1, pg_temp.dice('Hoy se atiende hasta la 1', 'Llegue antes', dibujo => 'reloj'), pg_temp.dice('Hoy se atiende hasta las 12'));

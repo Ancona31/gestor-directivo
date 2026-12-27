@@ -1,7 +1,17 @@
 import sharp from "sharp";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SesionJefe } from "@/lib/datos/jefatura/comun";
-import { comoAnuncio, leerImagen, RUTA_ANUNCIO, subirImagen } from "./anuncios";
+
+const almacen = {
+  upload: vi.fn(),
+  list: vi.fn(),
+  remove: vi.fn(),
+};
+vi.mock("./privilegiado/cliente", () => ({
+  clientePrivilegiado: () => ({ storage: { from: () => almacen } }),
+}));
+const { comoAnuncio, leerImagen, RUTA_ANUNCIO } = await import("./anuncios");
+const { subirImagen, TOPE_IMAGENES } = await import("./privilegiado/imagen-de-anuncio");
 
 const SERVICIO = "11111111-1111-4111-8111-111111111111";
 const png = () =>
@@ -9,15 +19,29 @@ const png = () =>
     .png()
     .toBuffer();
 
-function sesion() {
-  const upload = vi.fn(async (ruta: string, foto: Buffer) => (void [ruta, foto], { error: null }));
+const foto = (imagen: string, dias: number) => ({
+  name: `anuncio-${imagen}.jpg`,
+  created_at: new Date(Date.now() - dias * 86_400_000).toISOString(),
+});
+
+function sesion(usadas: string[] = []) {
   const download = vi.fn(async (ruta: string) => ({ data: new Blob([ruta]) }));
+  const or = async () => ({ data: usadas.map((imagen) => ({ imagen })), error: null });
   const s = {
-    cliente: { storage: { from: () => ({ upload, download }) } },
+    cliente: {
+      storage: { from: () => ({ download }) },
+      from: () => ({ select: () => ({ not: () => ({ or }) }) }),
+    },
     jefe: { servicioId: SERVICIO },
   } as unknown as SesionJefe;
-  return { s, upload, download };
+  return { s, download };
 }
+
+beforeEach(() => {
+  almacen.upload.mockReset().mockResolvedValue({ error: null });
+  almacen.list.mockReset().mockResolvedValue({ data: [], error: null });
+  almacen.remove.mockReset().mockResolvedValue({ error: null });
+});
 
 describe("la imagen de un anuncio", () => {
   it("queda en JPG, cabe en la tele y lo transparente es blanco", async () => {
@@ -33,19 +57,43 @@ describe("la imagen de un anuncio", () => {
   it("lo que no es una foto no pasa", async () => {
     expect(await comoAnuncio(Buffer.from("<svg xmlns='http://www.w3.org/2000/svg'/>"))).toBeNull();
     expect(await comoAnuncio(new Uint8Array())).toBeNull();
-    const { s, upload } = sesion();
+    const { s } = sesion();
     expect(await subirImagen(s, Buffer.from("hola"))).toEqual({ error: "ilegible" });
-    expect(upload).not.toHaveBeenCalled();
+    expect(almacen.upload).not.toHaveBeenCalled();
   });
 
   it("siempre en la carpeta del servicio del jefe", async () => {
-    const { s, upload, download } = sesion();
+    const { s, download } = sesion();
     const r = await subirImagen(s, await png());
     if (!("imagen" in r)) throw new Error(r.error);
-    expect(upload.mock.calls[0][0]).toBe(`${SERVICIO}/anuncio-${r.imagen}.jpg`);
-    expect(upload.mock.calls[0][0]).toMatch(RUTA_ANUNCIO);
+    expect(almacen.upload.mock.calls[0][0]).toBe(`${SERVICIO}/anuncio-${r.imagen}.jpg`);
+    expect(almacen.upload.mock.calls[0][0]).toMatch(RUTA_ANUNCIO);
     expect(await leerImagen(s, `../${r.imagen}`)).toBeNull();
     expect(download).not.toHaveBeenCalled();
     expect(await leerImagen(s, r.imagen)).not.toBeNull();
+  });
+
+  it("al subir borra las que nadie usa, con un día de margen", async () => {
+    const { s } = sesion(["usada"]);
+    almacen.list.mockResolvedValue({
+      data: [foto("usada", 9), foto("vieja", 2), foto("de-hoy", 0)],
+      error: null,
+    });
+    expect(await subirImagen(s, await png())).toHaveProperty("imagen");
+    expect(almacen.list.mock.calls[0][0]).toBe(SERVICIO);
+    expect(almacen.remove.mock.calls).toEqual([[[`${SERVICIO}/anuncio-vieja.jpg`]]]);
+  });
+
+  it("con demasiadas, o sin saber cuáles se usan, no sube ni borra", async () => {
+    const { s } = sesion();
+    almacen.list.mockResolvedValue({
+      data: Array.from({ length: TOPE_IMAGENES }, (_, i) => foto(String(i), 0)),
+      error: null,
+    });
+    expect(await subirImagen(s, await png())).toEqual({ error: "muchas" });
+    almacen.list.mockResolvedValue({ data: null, error: {} });
+    expect(await subirImagen(s, await png())).toEqual({ error: "sin_subir" });
+    expect(almacen.upload).not.toHaveBeenCalled();
+    expect(almacen.remove).not.toHaveBeenCalled();
   });
 });

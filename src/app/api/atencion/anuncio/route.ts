@@ -3,8 +3,9 @@ import { SIN_COMPROBAR, TEXTO_SIN_COMPROBAR } from "@/lib/acceso/sin-comprobar";
 import { comprobarJefe, type SesionJefe } from "@/lib/datos/jefatura/comun";
 import { clienteServidor } from "@/lib/datos/servidor";
 import { BYTES_DE_LA_IMAGEN } from "@/lib/dominio/atencion";
-import { leerImagen, subirImagen } from "@/lib/servidor/anuncios";
-import { imagenJpg } from "./imagen";
+import { leerImagen } from "@/lib/servidor/anuncios";
+import { subirImagen } from "@/lib/servidor/privilegiado/imagen-de-anuncio";
+import { cuerpoHasta, imagenJpg } from "./imagen";
 
 /**
  * La imagen de un anuncio de la tele (1627), solo para el jefe y su suplente:
@@ -22,13 +23,15 @@ export async function POST(peticion: NextRequest) {
   const demasiado = () => error(413, "La imagen pesa mucho. Usa una más chica.");
   if (Number(peticion.headers.get("content-length") ?? 0) > BYTES_DE_LA_IMAGEN) return demasiado();
   return conJefe(async (s) => {
-    const bytes = new Uint8Array(await peticion.arrayBuffer());
-    if (bytes.length > BYTES_DE_LA_IMAGEN) return demasiado();
+    const bytes = await cuerpoHasta(peticion.body, BYTES_DE_LA_IMAGEN);
+    if (!bytes) return demasiado();
     const r = await subirImagen(s, bytes);
     if ("imagen" in r) return NextResponse.json(r, { headers: { "Cache-Control": "no-store" } });
-    return r.error === "ilegible"
-      ? error(400, "No se pudo abrir esa imagen. Usa una foto en JPG o PNG.")
-      : error(503, "No se pudo subir la imagen. Vuelve a intentarlo.");
+    if (r.error === "ilegible")
+      return error(400, "No se pudo abrir esa imagen. Usa una foto en JPG o PNG.");
+    if (r.error === "muchas")
+      return error(429, "Ya se subieron muchas imágenes hoy. Vuelve a intentarlo mañana.");
+    return error(503, "No se pudo subir la imagen. Vuelve a intentarlo.");
   });
 }
 

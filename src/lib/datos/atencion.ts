@@ -174,9 +174,10 @@ export async function guardarAnuncio({ cliente }: SesionJefe, a: CambioDeAnuncio
     p_clave: a.clave,
   });
   if (!error) return bien(undefined);
-  const codigo = codigoDeSqlstate(error.code);
-  if (codigo === "regla") return mal("Ya hay 20 anuncios. Borra uno para agregar otro.");
-  if (codigo === "no_encontrado") return malRefrescando("Ese anuncio ya no está.");
+  if (error.hint === "tope_anuncios")
+    return mal("Ya hay 20 anuncios. Borra uno para agregar otro.");
+  if (codigoDeSqlstate(error.code) === "no_encontrado")
+    return malRefrescando("Ese anuncio ya no está.");
   return malPorChoque(error) ?? mal(mensajeDeBase(error));
 }
 
