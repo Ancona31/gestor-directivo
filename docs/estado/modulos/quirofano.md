@@ -418,3 +418,7 @@ Buscado en todo `src/` y en las 1,687 funciones vigentes de la base local. Ni un
   - **Mover (`wt-mover`, 7725d1ab2, sin subir):** `bd:todo` completo en verde (372 de 372). Falta el build y sus e2e (`cierre2b.sh`, espera al quinto PR porque comparten la base de navegador 63322; `m2-build.log`, `m2-e2e.log`).
   - **Colegiada (caf317513, sin subir):** build y e2e en curso (`cierre2a.sh`; `c2-build.log`, `c2-e2e.log`). En verde, llenar «@PRUEBAS@» en `pr-colegiada.md`, subir y abrir el PR (revisa Material).
   - **Quinto PR (`wt-decisiones`, `qx-fase1-decisiones`, d311b3119, sin subir), código terminado:** migración provisional 1566, con su prueba de dos hospitales; tipos, verificar y formato en verde. Corren `bd:todo` (base `dec_todo`, `dec-bd.log`), build y e2e (`dec-e2e.sh`; `d2-build.log`, `d2-e2e.log`). Falta traer la punta de mover (7725d1ab2; en `separacion_por_grupo.sql`, `regrupo.sh`), unitarias completas, llenar «@PRUEBAS@» en `pr-decisiones.md` y abrir su PR, detrás del de mover.
+- **27-dic, 09:20 UTC (manda sobre lo anterior):**
+  - **Colegiada: PR 363 abierto** (`qx-fase1-colegiada`, caf317513), detrás del 342. Revisión pedida a Material; falta su CI. e2e 20 de 20.
+  - **Mover:** 4977 unitarias, tipos, lint, verificar y formato en verde; faltan build y e2e.
+  - **118, parte 5 (Administrativo):** el ojito de «ya vio su fecha» lo pone Administrativo; `ChipMs.tsx`, `FichaMs.tsx`, `telefono/Vistas.tsx` y `telefono/Hojas.tsx`, solo después del 342. Aquí se revisa. Su botón «Programar» abre `/quirofano?programar=<cirugía>`, como Solicitudes.
