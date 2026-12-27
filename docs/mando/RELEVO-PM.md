@@ -26,9 +26,9 @@ Lo que solo estaba en la conversación. El estado de cada pedido y los números 
 | 304 Acceso, menores del 295 | 1395, antes 1393 | **Unido** (adb38595); Acceso ya sabe que sigue el 310. Para encender Acceso faltan este y una corrida de noche en verde con él dentro |
 | 306 Quirófano, selector «Médico de base» y palomear al poner la fecha (86 y 92) | — | **Unido** (40e6c9e74); lo pasó Material |
 | 303 Acceso, lector de PDF (91) | — | No pasa (a76aa9b9), solo por imprimir: puede imprimir el PDF del paciente anterior. Corregido en f74b3cea; Rendimiento comprueba eso. Leer está bien; Ángel lo probó en iPhone: «Se lee bien». En Android, un escaneo pesado usa mucha memoria: queda anotado |
-| 317 Piso, 115 | — | Rendimiento lo prueba en vivo; unir en cuanto pase; ver archivos |
+| 317 Piso, 115 | — | **Unido** (f02378a0); lo pasó Rendimiento. Lo que halló va en el segundo PR del 115 |
 | 267 Base, tocar otro módulo responde | — | **Unido** (976ae9b6); lo pasó Rendimiento. Sigue el 309, que trae `develop` |
-| Piso, atajos sobre otro paciente (115) | — | **Urgente**, por abrir; revisa Rendimiento; unir en cuanto cumpla y contarle a Ángel |
+| Piso, segundo del 115: Censo, Pendientes, entrega e imprimir | — | **Urgente**, por abrir; revisa Rendimiento; unir en cuanto cumpla y contarle a Ángel |
 | 309 Base, barra lateral y flotante fija (88) | — | Rápidas en verde (a180eced), archivos vistos. En teléfono entra como está, solo con su ícono (Ángel). Trae `develop` con el 267. **Unido** (cf574fd6); avisar a Ángel cuando Vercel lo publique |
 | 313 Base, «Sin conexión» (66) | — | **Unido** (5cc0a8c2) |
 | 321 Base, menores del 260 | Provisional | Archivos vistos; Rendimiento lo pasa en 34f8fa12. Al entrar el 305, avisar a Base y darle número. Para la guía de alta de un hospital (fase 16): confirmar la hora antes de estrenar quirófano |
