@@ -184,7 +184,9 @@ async function quitarConEnlace(
     visto && claves ? { visto, nuevo: enlaceNuevo("colegiada", claves) } : null,
   );
   if (!r.ok) return r;
-  return { ...r, enlace: "enlace" in r.datos ? armar("colegiada", r.datos, claves, "") : null };
+  // La dirección nueva no viaja: quien se quita a sí mismo no debe recibirla, y se reparte desde Configuración.
+  const enlace = "enlace" in r.datos ? armar("colegiada", r.datos, claves, "") : null;
+  return { ...r, enlace: enlace && { ...enlace, url: null } };
 }
 
 /** Lo que ve quien abre el enlace. Un token con otra forma no llega a la base. `ip`: para el freno. */

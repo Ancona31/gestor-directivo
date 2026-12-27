@@ -157,7 +157,7 @@ describe("la dirección pública de la programación (1394)", () => {
     expect(await quitarDeLaColegiada(con.cliente, ID, visto)).toMatchObject({
       ok: true,
       yaQuitada: null,
-      enlace: { visto: { id: ID, movimiento: 0 }, apagado: false, choque: null },
+      enlace: { visto: { id: ID, movimiento: 0 }, apagado: false, choque: null, url: null },
     });
     expect(con.rpc.mock.calls[1][1]).toMatchObject({ p_visto: ID, p_movimiento: 3, p_version: version_clave }); // prettier-ignore
 
