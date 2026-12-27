@@ -79,6 +79,7 @@ Nada de esto se le manda al módulo hasta que Ángel lo decida. Va un bloque a l
 ## Pendiente de contarle
 
 - Avisarle cuando entre el enlace fijo de la programación (300), para abrirlo en su iPhone, y el Excel (311), para probarlo otra vez; luego, con el contrato de otra delegación.
+- El 27-dic a las 00:42 UTC preguntó qué puede probar: se le dio la lista (Excel, barra lateral, estudios que se palomean, médico de base, enlace fijo, zoom, sin red y lo anterior), empezando por el Excel. Todo publicado y comprobado. Falta que diga cómo le fue.
 - El 26-dic a las 22:55 UTC se le dio la lista de lo que ya puede probar; lo primero que se le recomendó fue completar pendientes en su iPhone. No ha contestado.
 - Cuando se una cada cosa de su lista de 14, decirle que ya la puede probar. Completar con un toque ya se le avisó.
 - De las seis fallas reales que hallaron hoy las pruebas largas, tres ya entraron; las otras van en el 247, el 267 y el 281.
