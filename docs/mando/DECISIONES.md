@@ -4,6 +4,7 @@ La más nueva arriba. Solo escribe el PM. Si una cambia, no se borra: se marca �
 
 | Fecha | Decisión | A qué afecta |
 |---|---|---|
+| 27-dic-2026 | Tele: «un anuncio que no se puede quitar, donde se ve la lista como tal de los espacios vacíos y cómo se van llenando con la gente», para ver cuántos turnos quedan y quiénes se anotaron. Solo cuando se llena sale solo «por el momento ya no tenemos citas con el jefe», con el QR para resolver su duda por el sistema. Primero maqueta. Cambia el anuncio del sistema que se podía apagar | Administrativo |
 | 27-dic-2026 | «Aprobar quejas»: las pantallas con el cambio de abajo (https://claude.ai/artifact/5U4iWYDAWohTAKpMc3D3Y5) | Administrativo y Acceso |
 | 27-dic-2026 | Quejas: «Ver mi queja» **no se aprobó**; el folio es «para un control interno, no para el paciente», y la queja es para que «se siente escuchado y poderle dirigir». «Sí, solo con el QR»: la queja se manda solo estando en el hospital, con el QR del día, que «se tiene que renovar diario»: una dirección guardada de otro día no manda quejas. Propuesto por el PM con eso, sin objeción: una por paciente al día, en su propia parte, con «Descartar» para que no cuente, y sin respuesta escrita del jefe a una queja | Administrativo y Acceso |
 | 27-dic-2026 | «Aprobar maqueta»: dónde se consultan las copias de la programación y que la colegiada pueda cubrir los siete días que siguen a la junta (https://claude.ai/artifact/S2M2uGkTCKATZA8fddbx8K) | Quirófano |
