@@ -21,7 +21,7 @@ import {
 } from "@/lib/dominio/quirofano/colegiada-personas";
 import type { EnlaceDia, EnlaceVisto } from "@/lib/dominio/quirofano/mesa/enlace-dia";
 
-/** `choque`: otra persona ya cambió ese dato; qué hay, quién y cuándo (1470). `codigo`: cambió, sin decir qué. */
+/** `choque`: otra persona ya cambió ese dato; qué hay, quién y cuándo (1444). `codigo`: cambió, sin decir qué. */
 export type Fallo = {
   ok: false;
   error: string;

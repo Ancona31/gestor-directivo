@@ -52,7 +52,7 @@ export interface ServicioDirectorio {
 }
 
 export interface Directorio {
-  /** La zona del hospital (1470). */
+  /** La zona del hospital (1444). */
   zona: string | null;
   estrenado: boolean;
   servicios: ServicioDirectorio[];

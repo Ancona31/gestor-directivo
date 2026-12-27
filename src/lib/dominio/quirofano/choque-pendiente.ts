@@ -1,4 +1,4 @@
-/** Una cirugía pendiente de la colegiada que otra persona ya cambió (1468): cómo se veía y cómo se dice. Puro. */
+/** Una cirugía pendiente de la colegiada que otra persona ya cambió (1443): cómo se veía y cómo se dice. Puro. */
 import { congelar, type DatoCambiado, type Visto } from "@/lib/dominio/guardado";
 import type { PendienteColegiada } from "./colegiada/pendientes";
 import { textoSangre, type Sangre } from "./sangre";

@@ -17,7 +17,7 @@ import {
 } from "./apoyo/supabase";
 
 /**
- * Dos personas y la misma junta de la colegiada (1466 y siguientes), con el interruptor encendido solo en el hospital de
+ * Dos personas y la misma junta de la colegiada (1441 y siguientes), con el interruptor encendido solo en el hospital de
  * la prueba: Ana, jefa, y Beto, su suplente y moderador, cada quien con su cuenta y su navegador. En lo mismo se dice qué
  * hay, quién y cuándo, y se elige; lo distinto se queda de los dos. Datos ficticios.
  */

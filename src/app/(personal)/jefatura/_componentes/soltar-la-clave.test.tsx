@@ -77,7 +77,7 @@ const ficha = () =>
     useGuardadosDePersona({
       cambios: { guardar: ((a: () => unknown) => a()) as never, limpiar: () => {} },
       guardias: [],
-      anio: 2026,
+      hoy: "2026-12-27",
       cerrarPregunta: () => {},
     }),
   );

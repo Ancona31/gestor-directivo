@@ -52,7 +52,7 @@ function mensaje(r: ResultadoPin, donde: "piso" | "propio", pausadoHasta: string
     case "apagado":
       return "Por seguridad apagamos este PIN. Hubo muchos intentos fallidos. Crea uno nuevo.";
     case "terminado":
-      return "Tu acceso terminó. Si es un error, habla con la jefatura.";
+      return "Hoy no tienes acceso: terminó tu periodo o todavía no empieza. Si es un error, habla con la jefatura.";
     case "configuracion":
       return PIN_NO_DISPONIBLE;
     default:

@@ -9,7 +9,7 @@ import type { ClienteSupabase } from "@/lib/datos/cookies";
 import type { Visto } from "@/lib/dominio/guardado";
 import type { FotoVista } from "@/lib/dominio/quirofano/choque-acta";
 
-/** Lo visto al abrir y la clave contra repetidos (1467). */
+/** Lo visto al abrir y la clave contra repetidos (1442). */
 export interface VistoYClave<T extends object> {
   visto?: Visto<T>;
   clave?: string;
@@ -17,7 +17,7 @@ export interface VistoYClave<T extends object> {
 
 /**
  * Reserva el archivo de la foto del acta firmada (app.fn_reservar_foto_acta: moderador). Con lo visto, si el acta ya
- * cambió lo dice sin reservar (1467).
+ * cambió lo dice sin reservar (1442).
  */
 export function reservarFotoActaEnLaBase(
   cliente: ClienteSupabase,

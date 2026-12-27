@@ -1,5 +1,6 @@
 import { codigoDeSqlstate } from "@/lib/datos/errores";
 import type {
+  PeriodoVisto,
   Proteccion,
   Rotacion,
   RotacionVista,
@@ -103,6 +104,102 @@ export async function cambiarRotacion(
     );
   const antes = data as unknown as Rotacion & { igual: boolean };
   return bien({ rotante: antes.rotante, fin: antes.fin, igual: antes.igual });
+}
+
+const PISTAS_PERIODO: Record<string, string> = {
+  periodo: "Revisa el primer y el último día de su rotación.",
+  ya_termino: "Su rotación ya terminó. Vuelve con «Reactivar rotación».",
+  ya_en_guardia: "Ya está en una guardia: su primer día no puede ser después de hoy.",
+  suple_antes: "Suple una guardia antes de ese día: cambia primero quién la suple.",
+  encimada: "Se encima con su rotación anterior: empieza después de que terminó.",
+};
+
+/**
+ * El periodo completo de su rotación, desde la ficha: primer y último día, o de planta (sin fechas).
+ * La guardia que lo espera se mueve con su primer día. Devuelve lo que había, para deshacer
+ * (app.fn_cambiar_periodo, 1437).
+ */
+export async function cambiarPeriodo(
+  s: SesionJefe,
+  personaId: string,
+  periodo: PeriodoVisto["rotacion"],
+  proteccion: Proteccion<Pick<PeriodoVisto, "rotacion">>,
+): Promise<Salida<PeriodoVisto["rotacion"] & { igual: boolean }>> {
+  const { rotante, inicio, fin } = periodo;
+  if ([inicio, fin].some((d) => d !== null && !FECHA.test(d))) return mal(PISTAS_PERIODO.periodo);
+  const { data, error } = await s.cliente.schema("app").rpc("fn_cambiar_periodo", {
+    p_residente: personaId,
+    p_rotante: rotante,
+    // La base acepta null (de planta); el tipo generado no lo dice.
+    p_inicio: inicio as string,
+    p_fin: fin as string,
+    p_visto: proteccion.visto,
+    p_clave: proteccion.clave,
+  });
+  if (error)
+    return (
+      malPorChoque(error) ??
+      mal(
+        PISTAS_PERIODO[error.hint ?? ""] ??
+          (codigoDeSqlstate(error.code) === "no_encontrado"
+            ? "Ese residente ya no está activo en el servicio."
+            : mensajeDeBase(error)),
+      )
+    );
+  return bien(data as unknown as PeriodoVisto["rotacion"] & { igual: boolean });
+}
+
+const PISTAS_REACTIVAR: Record<string, string> = {
+  periodo: PISTAS_PERIODO.periodo,
+  guardia: "Esa guardia ya no está activa. Elige otra.",
+  sigue_rotando: "Su rotación todavía no termina. Actualiza la página.",
+};
+
+/**
+ * Vuelve a rotar la misma persona, con otro periodo y su guardia (o ninguna, para después):
+ * app.fn_reactivar_rotacion, 1434. `anterior`: el periodo que se guardó, para deshacer.
+ */
+export async function reactivarRotacion(
+  s: SesionJefe,
+  personaId: string,
+  alta: { inicio: string; fin: string; guardia: string | null },
+  proteccion: Proteccion<PeriodoVisto>,
+): Promise<Salida<{ igual: boolean; anterior: string | null }>> {
+  if (!FECHA.test(alta.inicio) || !FECHA.test(alta.fin)) return mal(PISTAS_REACTIVAR.periodo);
+  const { data, error } = await s.cliente.schema("app").rpc("fn_reactivar_rotacion", {
+    p_residente: personaId,
+    p_inicio: alta.inicio,
+    p_fin: alta.fin,
+    p_guardia: alta.guardia ?? undefined,
+    p_visto: proteccion.visto,
+    p_clave: proteccion.clave,
+  });
+  if (error)
+    return (
+      malPorChoque(error) ??
+      mal(
+        PISTAS_REACTIVAR[error.hint ?? ""] ??
+          (codigoDeSqlstate(error.code) === "no_encontrado"
+            ? "Ese residente ya no está activo en el servicio."
+            : mensajeDeBase(error)),
+      )
+    );
+  return bien(data as unknown as { igual: boolean; anterior: string | null });
+}
+
+/** «Deshacer» una reactivación: regresa el periodo que había (app.fn_deshacer_reactivacion, 1434). */
+export async function deshacerReactivacion(
+  s: SesionJefe,
+  anterior: string,
+  proteccion: Proteccion<PeriodoVisto>,
+): Promise<Salida> {
+  const { error } = await s.cliente.schema("app").rpc("fn_deshacer_reactivacion", {
+    p_anterior: anterior,
+    p_visto: proteccion.visto,
+    p_clave: proteccion.clave,
+  });
+  if (error) return malPorChoque(error) ?? mal(mensajeDeBase(error));
+  return bien(undefined);
 }
 
 /** Quita el bloqueo del PIN de alguien (5 intentos fallidos) al instante. */

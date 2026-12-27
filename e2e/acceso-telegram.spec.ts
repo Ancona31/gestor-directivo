@@ -2,8 +2,11 @@ import { randomBytes } from "node:crypto";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import {
   compartirCodigoDe,
+  entregarCodigos,
   esperarResultado,
   llenarPersonas,
+  ponerTelefono,
+  sembrarSinEntrar,
   simularMenuDeCompartir,
   textosCompartidos,
 } from "./apoyo/agregar-personas";
@@ -82,19 +85,12 @@ async function accion(page: Page, nombre: string, etiqueta: string | RegExp) {
   await page.getByRole("menuitem", { name: etiqueta }).click();
 }
 
-function ponerTelefono(personaId: string, telefono: string) {
-  psql(`insert into privado.telefonos_personal (personal_id, unidad_id, servicio_id, telefono, actualizado_por)
-        select p.id, p.unidad_id, p.servicio_id, '${telefono}',
-               (select j.id from public.personal j where j.servicio_id = p.servicio_id and j.tipo = 'jefe' limit 1)
-          from public.personal p where p.id = '${personaId}'`);
-}
-
 function envios(personaId: string): string {
   return psql(`select coalesce(string_agg(canal || ':' || estado, ',' order by creado_en), '')
                  from public.envios_codigo where personal_id = '${personaId}'`);
 }
 
-test("agregar con teléfonos: revisión al escribir, envío con resultados mixtos, reintento, compartir y la lista", async ({
+test("entregar los códigos que faltan: resultados mixtos, reintento, compartir y la lista", async ({
   page,
 }) => {
   const j = await sembrarJefatura();
@@ -107,67 +103,20 @@ test("agregar con teléfonos: revisión al escribir, envío con resultados mixto
     dora: `Dra. Dora Pendiente ${s}`,
     eva: `Dra. Eva Sin Teléfono ${s}`,
   };
+  await sembrarSinEntrar(j.servicioId, [
+    { tipo: "medico_base", nombre: p.ana, telefono: "9995550101" },
+    { tipo: "medico_base", nombre: p.beto, telefono: "9995550191" },
+    { tipo: "medico_base", nombre: p.ciro, telefono: "9995550192" },
+    { tipo: "medico_base", nombre: p.dora, telefono: "9995550194" },
+    { tipo: "medico_base", nombre: p.eva },
+  ]);
   await simularMenuDeCompartir(page);
   await entrarJefe(page, j);
   await page.goto("/jefatura/accesos");
-  await page.locator("[data-agregar-personas]:visible").click();
-  const alta = page.getByRole("dialog", { name: "Agregar personas" });
-  await alta.getByRole("button", { name: "Médico de base" }).click();
-  await expect(alta.getByLabel("Termina el")).toHaveCount(0);
-
-  // Revisión al escribir: un número de más, uno de menos y un repetido no dejan avanzar.
-  await llenarPersonas(alta, [
-    { nombre: p.ana, telefono: "9995550101" },
-    { nombre: p.beto, telefono: "999 555 01911" },
-    { nombre: p.ciro, telefono: "999555019" },
-    { nombre: p.dora, telefono: "9995550101" },
-    { nombre: p.eva },
-  ]);
-  const renglones = alta.locator("[data-renglon-persona]");
-  await expect(renglones.nth(1).getByText("Sobra 1 número.")).toBeVisible();
-  await expect(renglones.nth(2).getByText("Falta 1 número.")).toBeVisible();
-  await expect(renglones.nth(0).getByText(`Mismo teléfono que ${p.dora}.`)).toBeVisible();
-  await expect(renglones.nth(3).getByText(`Mismo teléfono que ${p.ana}.`)).toBeVisible();
-  await expect(
-    renglones.nth(4).getByText("Sin teléfono: le compartes el código tú."),
-  ).toBeVisible();
-  await expect(alta.getByText("Corrige 4 renglones para continuar.")).toBeVisible();
-  await expect(alta.getByRole("button", { name: "Vista previa (5)" })).toBeDisabled();
-  // El teléfono se escribe con su formato (999 555 0101).
-  await expect(renglones.nth(0).getByLabel(/^Teléfono de /)).toHaveValue("999 555 0101");
-  await renglones
-    .nth(1)
-    .getByLabel(/^Teléfono de /)
-    .fill("9995550191");
-  await renglones
-    .nth(2)
-    .getByLabel(/^Teléfono de /)
-    .fill("9995550192");
-  await renglones
-    .nth(3)
-    .getByLabel(/^Teléfono de /)
-    .fill("9995550194");
-  await expect(renglones.nth(0).getByText("10 números ✓")).toBeVisible();
-  await expect(alta.getByText(/^Corrige /)).toHaveCount(0);
-  // «×» quita un renglón y vuelve a ponerse.
-  await alta.getByRole("button", { name: "Agregar otra persona" }).click();
-  await expect(renglones).toHaveCount(6);
-  await alta.getByRole("button", { name: "Quitar a esta persona" }).click();
-  await expect(renglones).toHaveCount(5);
-  await alta.getByRole("button", { name: "Vista previa (5)" }).click();
-
-  const previa = page.getByRole("dialog", { name: "Revisa antes de enviar" });
-  await expect(previa.getByText("+52 999 555 0101")).toBeVisible();
-  await expect(previa.getByText("Sin teléfono · se comparte a mano")).toBeVisible();
-  await expect(
-    previa.getByText(
-      "5 médicos de base. A 4 se les enviará su código por Telegram; a 1 se lo compartes tú o imprimes su hoja.",
-    ),
-  ).toBeVisible();
-  await previa.getByRole("button", { name: "Agregar y enviar códigos" }).click();
+  await entregarCodigos(page);
 
   // Resultado: entregados y los que faltan, con su motivo.
-  const resultado = await esperarResultado(page, "5 personas agregadas");
+  const resultado = await esperarResultado(page, "5 códigos nuevos");
   const entregados = resultado.getByRole("region", { name: "Entregados" });
   const faltan = resultado.getByRole("region", { name: "Faltan por entregar" });
   await expect(entregados.getByText(p.ana)).toBeVisible();
@@ -175,7 +124,7 @@ test("agregar con teléfonos: revisión al escribir, envío con resultados mixto
   await expect(faltan.locator("li", { hasText: p.beto })).toContainText(
     "Ese número no tiene Telegram",
   );
-  await expect(faltan.locator("li", { hasText: p.ciro })).toContainText("999 555 0192");
+  await expect(faltan.locator("li", { hasText: p.ciro })).toContainText("···· 0192");
   await expect(faltan.locator("li", { hasText: p.eva })).toContainText("Sin teléfono");
   await expect(
     resultado.getByText(
@@ -235,14 +184,13 @@ test("en computadora: copiar el mensaje; «Mandar otro código de alta» y «Mej
   sembrarHospital(j.servicioId);
   const s = randomBytes(2).toString("hex");
   const gil = `Dr. Gil Copia ${s}`;
+  await sembrarSinEntrar(j.servicioId, [
+    { tipo: "residente", nombre: gil, telefono: "9995550291" },
+  ]);
   await entrarJefe(page, j);
   await page.goto("/jefatura/accesos");
-  await page.locator("[data-agregar-personas]:visible").click();
-  const alta = page.getByRole("dialog", { name: "Agregar personas" });
-  await llenarPersonas(alta, [{ nombre: gil, telefono: "9995550291" }]);
-  await alta.getByRole("button", { name: "Vista previa (1)" }).click();
-  await page.getByRole("button", { name: "Agregar y enviar códigos" }).click();
-  const resultado = await esperarResultado(page, "1 persona agregada");
+  await entregarCodigos(page);
+  const resultado = await esperarResultado(page, "1 código nuevo");
   // Sin menú de compartir: «copia el mensaje» (si el mensaje aún se prepara, se vuelve a tocar).
   await expect(async () => {
     await resultado.getByRole("button", { name: `Compartir el código de ${gil}` }).click();
@@ -373,6 +321,72 @@ test("cambiar y quitar el teléfono desde la ficha", async ({ page }) => {
   await expect(page.getByRole("menuitem", { name: "Agregar teléfono" })).toBeVisible();
 });
 
+/** El moderador, con la colegiada recién estrenada y «Agregar personas» abierto. */
+async function abrirAltaColegiada(page: Page) {
+  await page.goto("/colegiada");
+  await page.getByRole("button", { name: "Estrenar la colegiada" }).click();
+  await page.getByRole("button", { name: "Agregar personas" }).first().click();
+  return page.getByRole("dialog", { name: "Agregar personas" });
+}
+
+test("colegiada: los teléfonos se revisan al escribir, y no se avanza con uno mal", async ({
+  browser,
+}) => {
+  const j = await sembrarJefatura();
+  sembrarHospital(j.servicioId);
+  const s = randomBytes(2).toString("hex");
+  const p = {
+    ana: `Dra. Ana Primera ${s}`,
+    beto: `Dr. Beto Segundo ${s}`,
+    ciro: `Dr. Ciro Tercero ${s}`,
+    dora: `Dra. Dora Cuarta ${s}`,
+    eva: `Dra. Eva Sin Teléfono ${s}`,
+  };
+  const { contexto, page } = await entrarJefeConHuella(browser, j);
+  const alta = await abrirAltaColegiada(page);
+  // Un número de más, uno de menos y un repetido no dejan avanzar.
+  await llenarPersonas(alta, [
+    { nombre: p.ana, telefono: "9995550101" },
+    { nombre: p.beto, telefono: "999 555 01911" },
+    { nombre: p.ciro, telefono: "999555019" },
+    { nombre: p.dora, telefono: "9995550101" },
+    { nombre: p.eva },
+  ]);
+  const renglones = alta.locator("[data-renglon-persona]");
+  await expect(renglones.nth(1).getByText("Sobra 1 número.")).toBeVisible();
+  await expect(renglones.nth(2).getByText("Falta 1 número.")).toBeVisible();
+  await expect(renglones.nth(0).getByText(`Mismo teléfono que ${p.dora}.`)).toBeVisible();
+  await expect(renglones.nth(3).getByText(`Mismo teléfono que ${p.ana}.`)).toBeVisible();
+  await expect(
+    renglones.nth(4).getByText("Sin teléfono: le compartes el código tú."),
+  ).toBeVisible();
+  await expect(alta.getByText("Corrige 4 renglones para continuar.")).toBeVisible();
+  await expect(alta.getByRole("button", { name: "Vista previa (5)" })).toBeDisabled();
+  // El teléfono se escribe con su formato (999 555 0101).
+  await expect(renglones.nth(0).getByLabel(/^Teléfono de /)).toHaveValue("999 555 0101");
+  await renglones
+    .nth(1)
+    .getByLabel(/^Teléfono de /)
+    .fill("9995550191");
+  await renglones
+    .nth(2)
+    .getByLabel(/^Teléfono de /)
+    .fill("9995550192");
+  await renglones
+    .nth(3)
+    .getByLabel(/^Teléfono de /)
+    .fill("9995550194");
+  await expect(renglones.nth(0).getByText("10 números ✓")).toBeVisible();
+  await expect(alta.getByText(/^Corrige /)).toHaveCount(0);
+  // «×» quita un renglón y vuelve a ponerse.
+  await alta.getByRole("button", { name: "Agregar otra persona" }).click();
+  await expect(renglones).toHaveCount(6);
+  await alta.getByRole("button", { name: "Quitar a esta persona" }).click();
+  await expect(renglones).toHaveCount(5);
+  await expect(alta.getByRole("button", { name: "Vista previa (5)" })).toBeEnabled();
+  await contexto.close();
+});
+
 test("colegiada: el moderador agrega con teléfonos y envía igual que la jefatura", async ({
   browser,
 }) => {
@@ -382,10 +396,7 @@ test("colegiada: el moderador agrega con teléfonos y envía igual que la jefatu
   const vic = `Dr. Víctor Telegram ${s}`;
   const zoe = `Enf. Zoe Sin Telegram ${s}`;
   const { contexto, page } = await entrarJefeConHuella(browser, j);
-  await page.goto("/colegiada");
-  await page.getByRole("button", { name: "Estrenar la colegiada" }).click();
-  await page.getByRole("button", { name: "Agregar personas" }).first().click();
-  const alta = page.getByRole("dialog", { name: "Agregar personas" });
+  const alta = await abrirAltaColegiada(page);
   await llenarPersonas(alta, [
     { nombre: vic, telefono: "9995550141" },
     { nombre: zoe, telefono: "9995550391" },

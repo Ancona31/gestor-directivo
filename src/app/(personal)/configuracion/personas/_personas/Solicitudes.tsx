@@ -22,6 +22,7 @@ export function Solicitudes({
     | "faltan"
     | "invitacion"
     | "solicitudes"
+    | "personas"
     | "guardias"
     | "origen"
     | "direccion"
@@ -63,6 +64,7 @@ export function Solicitudes({
         servicio={direccion.servicio}
         generadoEn={lectura.generadoEn}
         alError={alError}
+        personas={lectura.personas}
       />
 
       {invitacion ? (

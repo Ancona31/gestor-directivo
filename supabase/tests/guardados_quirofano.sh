@@ -510,7 +510,7 @@ a_la_vez "app.fn_revisar_compromiso('$K', 'no_cumplido', null, '{\"estado\":\"pe
 caso compromiso-a-la-vez "los dos lo marcan en el mismo momento, distinto: queda el segundo" \
   "$([[ "$(<"$TMP/beto")" == "RECHAZO PT409"* ]] && quedo "select estado = 'no_cumplido' from public.colegiada_compromisos where id = '$K'" || echo f)"
 
-# Acta y enlace de la semana (1467).
+# Acta y enlace de la semana (1442).
 C="$(q -c "select id from public.colegiada_ciclos where unidad_id = '$U' and cerrada_en is not null")"
 foto() { q -c "insert into public.archivos (id, unidad_id, servicio_id, tipo, bucket, ruta, mime, bytes, sha256, recurso_tipo, recurso_id, subido_en)
   select x, '$U', '$S', 'otro', 'evidencia', '$S/otro/2026/12/' || x || '.jpg', 'image/jpeg', 1000, sha256(x::text::bytea), 'colegiada_acta', '$ACTA', now()

@@ -26,7 +26,7 @@ export type ResultadoColegiada<T = object> =
       mensaje: string;
       codigo: CodigoColegiada | null;
       pista?: string | null;
-      /** Otra persona ya cambió ese dato: qué hay, quién y cuándo (1468). */
+      /** Otra persona ya cambió ese dato: qué hay, quién y cuándo (1443). */
       choque?: Choque | null;
       /** Los nombres del catálogo de los códigos que chocan, por código; solo para enseñarlos. */
       nombres?: Record<string, string>;
