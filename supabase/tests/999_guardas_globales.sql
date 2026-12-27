@@ -512,6 +512,7 @@ begin
     -- 1624: «Mi fecha de cirugía». La comprueba y la contesta la base; Quirófano solo lee cuáles ya vieron.
     ('app.atencion_pacientes_de(public.atencion_personas)', '{}'),
     ('app.atencion_cirugia_de(public.atencion_personas)', '{}'),
+    ('app.atencion_defuncion(uuid, uuid[])', '{}'),
     ('app.atencion_pidio_hoy(public.atencion_personas)', '{}'),
     ('app.atencion_vio_fecha(bytea, uuid)', '{service_role}'),
     ('app.atencion_quiere_fecha(bytea, uuid)', '{service_role}'),
