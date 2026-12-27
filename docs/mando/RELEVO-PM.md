@@ -23,7 +23,8 @@ Lo que solo estaba en la conversación. El estado de cada pedido y los números 
 | 310 Acceso, pedido 110 | 1399 | Rápidas en verde (3bdf13b3), archivos vistos y Base lo pasa; entra después del 304, o antes si el 304 se atora |
 | 304 Acceso, menores del 295 | 1395, antes 1393 | **Unido** (adb38595); Acceso ya sabe que sigue el 310. Para encender Acceso faltan este y una corrida de noche en verde con él dentro |
 | 306 Quirófano, selector «Médico de base» y palomear al poner la fecha (86 y 92) | — | **Unido** (40e6c9e74); lo pasó Material |
-| 303 Acceso, lector de PDF (91) | — | Encima del 299. Rápidas en verde (e32f9ba1) y archivos vistos; Ángel lo probó en iPhone: «Se lee bien»; sin probar en Android de verdad; falta la revisión de Rendimiento |
+| 303 Acceso, lector de PDF (91) | — | No pasa (a76aa9b9), solo por imprimir: puede imprimir el PDF del paciente anterior. Acceso corrige y Rendimiento comprueba eso. Leer está bien; Ángel lo probó en iPhone: «Se lee bien». En Android, un escaneo pesado usa mucha memoria: queda anotado |
+| 317 Piso, 115 | — | Rendimiento lo prueba en vivo; unir en cuanto pase; ver archivos |
 | 267 Base, tocar otro módulo responde | — | **Unido** (976ae9b6); lo pasó Rendimiento. Sigue el 309, que trae `develop` |
 | Piso, atajos sobre otro paciente (115) | — | **Urgente**, por abrir; revisa Rendimiento; unir en cuanto cumpla y contarle a Ángel |
 | 309 Base, barra lateral y flotante fija (88) | — | Rápidas en verde (a180eced), archivos vistos. En teléfono entra como está, solo con su ícono (Ángel). Trae `develop` con el 267. **Unido** (cf574fd6); avisar a Ángel cuando Vercel lo publique |
