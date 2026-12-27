@@ -415,6 +415,7 @@ function MiServicioEscritorio({
     item: PedirCodigoMs["item"],
     faltaba: FaltaCodigo,
     captura: CapturaCodigos,
+    llegoOtra: () => boolean,
   ): Promise<string | null> => {
     let falta = faltaba;
     let c = captura;
@@ -431,6 +432,13 @@ function MiServicioEscritorio({
       });
       if (r.fin === "listo") return null;
       if (r.fin === "no_se_sabe") return CORTE_AL_PONER_CODIGO;
+      const faltaDiagnostico =
+        r.fin === "error" && !falta.diagnostico && /diagn[oó]stico/i.test(r.mensaje);
+      // Ya llegó otra de «Programar»: de esta no se pregunta nada más.
+      if (llegoOtra()) {
+        refrescar();
+        return r.fin === "error" && !faltaDiagnostico ? r.mensaje : "Sin código";
+      }
       if (r.fin === "cerro") {
         const otra = await capturarCodigo(item, falta, c, r.ahora);
         if (!otra) {
@@ -440,7 +448,7 @@ function MiServicioEscritorio({
         c = otra;
         continue;
       }
-      if (falta.diagnostico || !/diagn[oó]stico/i.test(r.mensaje)) return r.mensaje;
+      if (!faltaDiagnostico) return r.mensaje;
       const mas = await capturarCodigo(item, { operacion: false, diagnostico: true });
       if (!mas) return "Sin código";
       c = { ...c, diagnostico: mas.diagnostico };
@@ -466,14 +474,17 @@ function MiServicioEscritorio({
       const captura = await capturarCodigo(op.item, falta);
       if (!captura) return { ok: false, mensaje: "Sin código", codigo: null };
       if (op.ref.tipo === "cirugia") {
-        const fallo = await ponerCodigo(op.ref.id, op.item, falta, captura);
+        const fallo = await ponerCodigo(op.ref.id, op.item, falta, captura, llegoOtra);
         if (fallo) {
           if (fallo === CORTE_AL_PONER_CODIGO) avisarFijo(fallo);
-          else avisar(fallo);
+          else if (fallo !== "Sin código" || !llegoOtra()) avisar(fallo);
           return { ok: false, mensaje: fallo, codigo: null };
         }
       } else op = { ...op, codigos: codigosMs(falta, captura) };
-      if (llegoOtra()) return { ok: false, mensaje: "Sin programar", codigo: null };
+      if (llegoOtra()) {
+        refrescar();
+        return { ok: false, mensaje: "Sin programar", codigo: null };
+      }
     }
     const clave =
       op.op === "programar" ? claveDe({ ...op, duracionMin: op.duracionMin }) : undefined;

@@ -396,9 +396,12 @@ export function MiServicioTelefono({
   }
   /** La llegada de ahora, para lo que se quedó a medias con la anterior: ya no pregunta nada. */
   const llegadaDeAhora = useRef(llegada);
+  /** La hoja del código que sigue abierta: si se cerró mientras se guardaba, esa cirugía ya no se programa. */
+  const pideAhora = useRef(pideCodigo);
   useLayoutEffect(() => {
     llegadaDeAhora.current = llegada;
-  }, [llegada]);
+    pideAhora.current = pideCodigo;
+  }, [llegada, pideCodigo]);
   useAlSoltarLlegada(
     programar,
     tomada && tomada.tipo !== "mover" ? tomada.item.ref.id : null,
@@ -607,10 +610,7 @@ export function MiServicioTelefono({
         ref: item.ref,
         complemento: item.complemento,
         falta: { operacion: true, diagnostico: false },
-        seguir: () => {
-          conCodigo.current.add(item.ref.id);
-          programarItem(item, lugar, duracionMin, o);
-        },
+        seguir: () => programarItem(item, lugar, duracionMin, o),
       });
       return;
     }
@@ -1942,9 +1942,11 @@ export function MiServicioTelefono({
             alCambiar={() => void datos.recargar()}
             alCancelar={() => setPideCodigo(null)}
             alListo={() => {
-              const x = pideCodigo;
+              // Su código ya quedó, aunque no siga: no se vuelve a pedir.
+              if (pideCodigo.falta.operacion) conCodigo.current.add(pideCodigo.ref.id);
+              if (pideAhora.current !== pideCodigo) return void datos.recargar();
               setPideCodigo(null);
-              x.seguir();
+              pideCodigo.seguir();
             }}
           />
         </Modal>
