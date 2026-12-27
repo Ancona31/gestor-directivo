@@ -6225,9 +6225,6 @@ export type Database = {
 "suspension_salio_en":
 { Args: { "s": Omit<Database["public"]['Tables']["cirugia_suspensiones"]['Row'], Database["public"]['Tables']["cirugia_suspensiones"]['ComputedFields']> }; Returns: string
                            },
-"suplente_de_fuera":
-{ Args: { "j": Omit<Database["public"]['Tables']["personal"]['Row'], Database["public"]['Tables']["personal"]['ComputedFields']>,"p_fuera": Json }; Returns: string
-                           },
 "suyo_o_del_jefe":
 { Args: { "p_personal": string }; Returns: boolean
                            },
