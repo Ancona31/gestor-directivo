@@ -2,12 +2,12 @@
 
 import { useMemo, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { Boton, Hoja, Icono } from "@/componentes/ui";
+import { Boton, Hoja, Icono, useZona } from "@/componentes/ui";
 import { fragmentoDelQr } from "@/lib/acceso/codigos";
 import { trazoQr } from "@/lib/acceso/qr";
 import type { Directorio } from "@/lib/dominio/quirofano/colegiada-personas";
 import { diaCorto } from "@/lib/dominio/quirofano/mesa/textos";
-import { fechaMerida } from "@/lib/dominio/fechas";
+import { fechaEn } from "@/lib/dominio/fechas";
 import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
 import { marcarPresenteAccion, servicioOtroAccion } from "@/lib/servidor/quirofano/mesa/junta";
 import { leerDirectorioJuntaAccion } from "@/lib/servidor/quirofano/colegiada";
@@ -297,6 +297,7 @@ function QrRegistro({ listo, hoja }: { listo: Listo; hoja: DatosHojaRegistro }) 
     direccion && listo.codigo
       ? `${direccion}${fragmentoDelQr(listo.personaId, listo.codigo)}`
       : null;
+  const zona = useZona();
   const qr = useMemo(() => (valor ? trazoQr(valor) : null), [valor]);
   if (!listo.codigo)
     return (
@@ -315,7 +316,8 @@ function QrRegistro({ listo, hoja }: { listo: Listo; hoja: DatosHojaRegistro }) 
   const margen = 2;
   const lado = qr.lado + margen * 2;
   const visible = direccion.replace(/^https?:\/\//, "");
-  const hoy = fechaMerida(new Date());
+  const hoy = fechaEn(new Date(), zona);
+  const vence = listo.venceEn && fechaEn(new Date(listo.venceEn), zona);
   return (
     <div
       className="flex flex-wrap items-center gap-4 rounded-[18px] bg-relleno-suave p-4"
@@ -336,8 +338,8 @@ function QrRegistro({ listo, hoja }: { listo: Listo; hoja: DatosHojaRegistro }) 
         <span className="text-pie text-acento break-words">{visible}</span>
         <span className="text-pie text-texto-secundario">
           Código <b className="font-mono tracking-wider text-texto">{listo.codigo}</b>
-          {listo.venceEn ? ` · vale hasta el ${diaCorto(listo.venceEn.slice(0, 10))}` : ""}
-          {listo.venceEn && listo.venceEn.slice(0, 10) === hoy ? " (hoy)" : ""} · una sola vez
+          {vence ? ` · vale hasta el ${diaCorto(vence)}` : ""}
+          {vence === hoy ? " (hoy)" : ""} · una sola vez
         </span>
         <span className="text-leyenda text-texto-terciario">
           Después, su PIN y sus equipos los ve en Colegiada › Mi acceso.

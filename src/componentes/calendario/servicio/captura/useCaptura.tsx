@@ -21,6 +21,8 @@ import type {
   EventoAgenda,
   FechasSinVacaciones,
   GuardiaAgenda,
+  PersonaAgenda,
+  SuplenteDeFuera,
 } from "@/lib/dominio/agenda";
 import {
   conDia,
@@ -45,8 +47,11 @@ export interface Captura {
   cambiarAusencia: (a: AusenciaAgenda) => void;
   quitarAusencia: (a: AusenciaAgenda) => void;
   ponerSuplente: (a: AusenciaAgenda) => void;
-  /** Sus cirugías por operar en esas fechas. */
-  resolver: (a: AusenciaAgenda) => void;
+  /** Sus cirugías por operar en esas fechas; con `sinAcceso`, solo las de los días que no entra. */
+  resolver: (
+    de: { persona: PersonaAgenda; desde: string; hasta: string },
+    sinAcceso?: boolean,
+  ) => void;
   ponerSuplenteDeGuardia: (dias: string[]) => void;
   quitarSuplenteDeGuardia: (g: GuardiaAgenda) => void;
   cambiarEvento: (e: EventoAgenda) => void;
@@ -89,7 +94,10 @@ export function useCaptura({
     ...calendario.agenda.ausencias.flatMap((a) => [a.persona, ...(a.suplente ? [a.suplente] : [])]),
   ];
 
-  const suplente: PonerSuplentes["suplente"] = (a, nuevo) => {
+  const suplente: PonerSuplentes["suplente"] = (a, elegido) => {
+    const { preguntar, ...fuera } = typeof elegido === "object" && elegido ? elegido : {};
+    const nuevo = typeof elegido === "string" ? elegido : null;
+    const deFuera = "nombre" in fuera ? (fuera as SuplenteDeFuera) : null;
     const intentar = (visto: Visto<{ suplente: string | null }>) =>
       guardarEnAgenda({
         nombre: "Poner suplente",
@@ -97,24 +105,25 @@ export function useCaptura({
         args: (clave) => [
           a.id,
           a.persona.id,
-          { suplente: nuevo },
+          deFuera ? { fuera: deFuera } : { suplente: nuevo },
           { visto: congelar({ ...visto, guardias: {} }), clave },
         ],
+        alConfirmar: preguntar,
         alChocar: (choque) => ({
           modo: "elegir",
           titulo: "La ausencia ya cambió",
           descripcion: a.persona.nombre,
           escribir: escribirAusencia(personas),
-          tuyo: nuevo ? "Poner al suplente que elegiste" : "Sin suplente",
+          tuyo: elegido ? "Poner al suplente que elegiste" : "Sin suplente",
           textoDejar: "Dejar lo de ahora",
           textoPoner: "Poner lo mío",
           alDejar: cerrar,
           alPoner: () => intentar(vistoTrasChoque(visto, choque)),
         }),
-        alGuardar: () => {
+        alGuardar: ({ suplente: alta }) => {
           cerrar();
           return {
-            mensaje: nuevo ? "Suplente guardado" : "Quedó sin suplente",
+            mensaje: elegido ? "Suplente guardado" : "Quedó sin suplente",
             deshacer: () =>
               guardarEnAgenda({
                 nombre: "Deshacer el suplente",
@@ -123,7 +132,7 @@ export function useCaptura({
                   a.id,
                   a.persona.id,
                   { suplente: visto.suplente },
-                  { visto: congelar({ suplente: nuevo, guardias: {} }), clave },
+                  { visto: congelar({ suplente: alta ?? nuevo, guardias: {} }), clave },
                 ],
                 alGuardar: () => ({ mensaje: "El suplente volvió a como estaba" }),
               }),
@@ -172,8 +181,8 @@ export function useCaptura({
     agregar: (inicio) => abrir({ tipo: "alta", ...inicio }),
     cambiarAusencia: (ausencia) => abrir({ tipo: "ausencia", ausencia }),
     ponerSuplente: (ausencia) => abrir({ tipo: "suplente", ausencia }),
-    resolver: ({ persona, desde, hasta }) =>
-      abrir({ tipo: "cirugias", persona, fechas: { desde, hasta } }),
+    resolver: ({ persona, desde, hasta }, sinAcceso) =>
+      abrir({ tipo: "cirugias", persona, fechas: { desde, hasta }, sinAcceso }),
     ponerSuplenteDeGuardia: (dias) => abrir({ tipo: "guardias", dias }),
     quitarSuplenteDeGuardia: (g) => deGuardia(g, null),
     cambiarEvento: (evento) => abrir({ tipo: "evento", evento }),
