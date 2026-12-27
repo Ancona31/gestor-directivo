@@ -59,8 +59,8 @@ Comprobado leyendo el código de `develop` (58f6b8ac) y los documentos. No se ab
 
 RELEVO 27-dic-2026
 Pedido en curso y en qué paso va: **117**, construir la agenda, en cuatro PR chicos y en este orden:
-1. Base (tablas, funciones, lectura y capa de datos): escrita y probada, rama `claude/agenda-1-base`, PR abierto. Revisa Acceso.
-2. Calendario día, semana y mes con capas, en Administrativo. Revisa Quirófano.
+1. Base (tablas, funciones, lectura y capa de datos): escrita y probada, rama `claude/agenda-1-base`, PR 323, sin ver su CI. El PM y Acceso ya están avisados. Revisa Acceso.
+2. Calendario día, semana y mes con capas, en Administrativo: en curso, rama `claude/agenda-2-calendario`, salida de la 1 (al unirse la 1, ponerla al día con `develop`). Solo se leyó; falta escribir todo. Revisa Quirófano.
 3. Capturar: ausencia con suplente y la lista de sus cirugías, festivo y evento. Revisa Acceso.
 4. Avisos: buscar suplente, guardia con poca gente y R1. Revisa Quirófano.
 Al final, si se complica: el suplente de fuera con acceso solo por sus fechas, acordado con Acceso.
@@ -70,4 +70,11 @@ Después, con maqueta y cuando avise el PM: turnos, canal con pacientes y confli
 Decidido para turnos: no pedir la dirección; quien no está en Argus puede sacar turno, pero no consultar; el jefe puede pasar a otro antes; si el paciente deja algo escrito, la pantalla le dice claro que no se le contesta por ahí.
 Lo que se intentó y no sirvió: `docs/maquetas/agenda-servicio.html` no consta aprobada; solo referencia.
 Preguntas abiertas, de Ángel por el PM: si se contesta por escrito y cuándo se imprime el documento. Sin verificar, para la fase 12: un director que ve todos los servicios y un coordinador que solo ve lo quirúrgico.
-Primer paso de la siguiente sesión: ver si el PR 1 ya se unió y seguir con el 2.
+Plan del PR 2 (lo leído, para no repetirlo):
+- La maqueta dibuja su propio calendario (renglones 395 a 640 de su archivo: `pastillas`, `carriles`, `mesAncho`, `semanaAncha`, `diaAncho` y las listas del teléfono). `src/componentes/calendario/` es FullCalendar y solo lo usa la muestra; el censo y otros toman de ahí `useConsultaMedia`. Hacer componentes propios.
+- Datos: `leerAgenda` (62 días, alcanza para las 6 semanas del mes) más `app.tablero_servicio` para cirugías y festivos. Las cirugías vienen desde un día antes: acomodarlas con su día quirúrgico.
+- Menú: en `src/lib/navegacion/bloques.ts` pasar «administrativo» de `BLOQUES_PRONTO` a `BLOQUES` (es de Base: avisar), con el destino Calendario. Médicos y residentes también lo ven; en la maqueta, sin avisos, sin «Agregar» y sin motivo. Hay pruebas en `bloques.test.ts`. En el teléfono no tienen selector de módulo: entran por «Más», como a Quirófano (`quirofanoEnMas`).
+- Mes: cirugías juntas («3 cx»), la del ausente aparte en rojo, ausencias y fechas sin vacaciones como barras de varios días (3 carriles) y «+n» si no caben. Semana y Día por hora, de 07:00 a 20:00. La letra de la guardia sale naranja si queda corta, solo para el jefe.
+- Este PR solo lee: «Agregar», «Cambiar» y «Quitar» van en el 3 y los avisos en el 4.
+Para probar en local: Postgres con clave `postgres`, `BD_LOCAL=<nombre> npm run bd:reiniciar`, y una copia de la base (`create database … template …`) por prueba, a la vez. Los tipos salen sin Docker: `npx supabase@3.4.0 gen types typescript --db-url … --schema public --schema app`, quitando `dearmor`, `gen_random_uuid`, `gen_salt` y `pgp_armor_headers` de `public`.
+Primer paso de la siguiente sesión: ver el CI del PR 323 y seguir con el 2.
