@@ -5,6 +5,7 @@ La más nueva arriba. Solo escribe el PM. Si una cambia, no se borra: se marca �
 | Fecha | Decisión | A qué afecta |
 |---|---|---|
 | 26-dic-2026 | «como la fecha de los labs y la vpo y vpa es obligatoria quiero que al llenarla se palomee dicho estudio»: en el protocolo, al solicitar cirugía | Quirófano |
+| 27-dic-2026 | Respuestas al paciente: el jefe hace y cambia sus propias plantillas, «en base a mis necesidades», y también puede escribirle un texto directo a un paciente. Tele: «sí está bien», turnos fijos y anuncios que van pasando; con plantillas de anuncio, «gráficos discretos», «un poquito de color» y poder subir una imagen. «Todo lo vamos a ver en la maqueta primero antes de mandar a construir nada» | Administrativo |
 | 27-dic-2026 | «Sí, respuestas hechas»: el jefe le contesta al paciente con respuestas ya hechas, de un toque; él las ve al volver a entrar y no puede responder. Sin chat | Administrativo |
 | 27-dic-2026 | «Sí, una sola lista»: la pantalla del jefe es una sola lista de pacientes con filtro por motivo; arriba los que están afuera, con turno, y abajo los que escribieron desde su casa; al tocar a uno se abre su caso | Administrativo |
 | 27-dic-2026 | Canal con pacientes, a iterar: la fecha probable sí se enseña, sin esperar a la programación oficial, con el aviso de que «se puede cambiar de manera imprevista, inclusive un día antes». En la programación, «un pequeño símbolo» le dice a la jefatura que el paciente ya consultó su fecha, para «cambiarlas mucho menos», sin agregar complejidad | Administrativo y Quirófano |
