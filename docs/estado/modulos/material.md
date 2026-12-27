@@ -576,3 +576,4 @@ Rama `material-terminaciones` (ya subida, sin PR; `/home/user/wt/vdev`; contiene
 - **Faltan de la orden:** las revisiones de separación que mande Base. Con eso y lo anterior, Material queda listo para encenderse; lo enciende Ángel.
 - **Montajes y bases** `navhora`, `nav388` y `mat_sep`: borrados.
 - **18:08 UTC. Base pasó el 390 y el 392.** 390 reportado al PM para unir. Al 392 le falta `base-de-datos (pruebas)`: en verde, REPORTE al PM. Si el 389 de Base entra antes, traer `develop` y poner «llave» en **77** en la 1487.
+- **18:08 UTC. 390 unido** (copia `hora` borrada). **392 en verde y pasado por Base**, reportado al PM; falta que lo una.
