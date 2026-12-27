@@ -5,6 +5,7 @@ import {
   type Atencion,
   type ParteDelHorario,
 } from "@/lib/dominio/atencion";
+import type { TextosGuardados } from "@/lib/dominio/atencion-incapacidad";
 import type { Visto } from "@/lib/dominio/guardado";
 import type { Json } from "@/tipos/bd";
 import {
@@ -142,6 +143,22 @@ export async function guardarRespuestas(
     p_respuestas: r.nuevo.respuestas,
     p_visto: r.visto as unknown as Json,
     p_clave: r.clave,
+  });
+  return error ? (malPorChoque(error) ?? mal(mensajeDeBase(error))) : bien(undefined);
+}
+
+/** Solo las opciones que cambió. `visto`: cómo estaban; null, la de fábrica. */
+export interface TextosDelJefe {
+  nuevo: TextosGuardados;
+  visto: Visto<TextosGuardados>;
+  clave: string;
+}
+
+export async function guardarTextos({ cliente }: SesionJefe, t: TextosDelJefe): Promise<Salida> {
+  const { error } = await cliente.schema("app").rpc("fn_textos_de_incapacidad", {
+    p_nuevo: t.nuevo as unknown as Json,
+    p_visto: t.visto as unknown as Json,
+    p_clave: t.clave,
   });
   return error ? (malPorChoque(error) ?? mal(mensajeDeBase(error))) : bien(undefined);
 }

@@ -9,6 +9,7 @@ import {
   leerPeticion,
   soloTelefono,
 } from "./atencion-paciente";
+import { TEXTOS_DE_FABRICA } from "./atencion-incapacidad";
 import { digitoVerificadorCurp } from "./curp";
 import { generarNssDePrueba } from "./nss";
 
@@ -49,6 +50,7 @@ describe("lo que escribe el paciente", () => {
 });
 
 describe("lo que lee el paciente", () => {
+  const ninguna = () => null;
   const base = {
     nombre: "María Prueba Sol",
     telefono: "0014",
@@ -62,27 +64,31 @@ describe("lo que lee el paciente", () => {
     cupo: 20,
     quedan: 5,
     abre: false,
+    medicos: [{ id: "m", nombre: "Dr. Prueba", curp: "x" }],
   };
 
   it("solo lo de la lista, aunque la base mande de más", () => {
-    expect(leerInicio(base, true)).toEqual({
+    expect(leerInicio(base, true, ninguna)).toEqual({
       nombre: base.nombre,
       telefono: "0014",
       respuesta: { texto: "Venga el lunes.", en: "2026-12-24T10:00:00Z" },
       turno: { numero: 12, quien: "María S.", pasa: false, antes: 1 },
       haySuTurno: true,
       sinTurno: null,
+      medicos: [{ id: "m", nombre: "Dr. Prueba" }],
+      textos: TEXTOS_DE_FABRICA,
+      comprobantes: [],
     });
-    expect(leerInicio(null, true)).toBeNull();
+    expect(leerInicio(null, true, ninguna)).toBeNull();
   });
 
   it("el turno, solo con el QR de hoy y si queda", () => {
-    const casa = leerInicio(base, false)!;
+    const casa = leerInicio(base, false, ninguna)!;
     expect([casa.haySuTurno, casa.sinTurno]).toEqual([false, expect.stringContaining("con el QR")]);
-    const lleno = leerInicio({ ...base, quedan: 0 }, true)!;
+    const lleno = leerInicio({ ...base, quedan: 0 }, true, ninguna)!;
     expect(lleno.haySuTurno).toBe(false);
     expect(lleno.sinTurno).toBe("Por hoy ya no hay turnos. Regrese mañana desde las 8:00.");
-    const temprano = leerInicio({ ...base, abre: true }, true)!;
+    const temprano = leerInicio({ ...base, abre: true }, true, ninguna)!;
     expect(temprano.haySuTurno).toBe(false);
     expect(temprano.sinTurno).toContain("Vuelva a las 8:00");
   });
@@ -110,4 +116,18 @@ it("su ruta", () => {
     true,
     false,
   ]);
+  const base = { token: "", sesion: null };
+  expect(leerPeticion({ que: "turno", opcion: "otra" })).toBeNull();
+  expect(leerPeticion({ que: "turno", opcion: "pago" })).toEqual({
+    ...base,
+    que: "turno",
+    opcion: "pago",
+  });
+  expect(leerPeticion({ que: "comprobante", tipo: "pago", datos: {} })).toBeNull();
+  expect(leerPeticion({ que: "comprobante", tipo: "st2", datos: { medico: "m", de: 3 } })).toEqual({
+    ...base,
+    que: "comprobante",
+    tipo: "st2",
+    datos: { medico: "m", detalle: "", empresa: "", de: "", a: "" },
+  });
 });

@@ -12,7 +12,13 @@ import {
   leerLaTele as leerConToken,
 } from "@/lib/servidor/privilegiado/enlace-de-la-tele";
 
+import {
+  leerDocumento as documentoConToken,
+  logoDelDocumento as logoConToken,
+  type CualLogo,
+} from "@/lib/servidor/privilegiado/documento-del-paciente";
 import { atenderAlPaciente as atender } from "@/lib/servidor/privilegiado/entrada-del-paciente";
+import type { LaHoja } from "@/lib/dominio/atencion-incapacidad";
 
 /** Puerta de las pantallas a la tele y a la entrada del paciente (1432 y 1439); lo que usa la clave vive en privilegiado/. */
 
@@ -51,4 +57,45 @@ export async function atenderAlPaciente(
   ip: string | null,
 ): Promise<RespuestaAlPaciente> {
   return atender(p, ip);
+}
+
+/** La hoja de un paciente, por su dirección (1440; sin cuenta). */
+export async function leerDocumento(
+  token: string,
+  ip: string | null,
+  origen: string,
+): Promise<LaHoja> {
+  return documentoConToken(token, ip, origen);
+}
+
+export async function logoDelDocumento(
+  token: string,
+  ip: string | null,
+  cual: CualLogo,
+): Promise<ArrayBuffer | null> {
+  return logoConToken(token, ip, cual);
+}
+
+/** La misma hoja en PDF, tamaño carta, con los logos de Configuración; null, ya no abre. */
+export async function documentoEnPDF(
+  token: string,
+  ip: string | null,
+  origen: string,
+): Promise<{ bytes: Buffer; nombre: string } | null> {
+  const la = await documentoConToken(token, ip, origen);
+  if (la.estado !== "abierta") return null;
+  const logo = async (cual: CualLogo) => {
+    const png = la.hoja.logos[cual] ? await logoConToken(token, ip, cual).catch(() => null) : null;
+    return png ? `data:image/png;base64,${Buffer.from(png).toString("base64")}` : null;
+  };
+  const [principal, secundario] = await Promise.all([logo("principal"), logo("secundario")]);
+  const [{ createElement }, { renderizarPDF }, { HojaDelPaciente }] = await Promise.all([
+    import("react"),
+    import("@/lib/pdf/renderizar"),
+    import("@/lib/pdf/plantillas/hoja-del-paciente"),
+  ]);
+  const bytes = await renderizarPDF(
+    createElement(HojaDelPaciente, { hoja: la.hoja, logos: { principal, secundario } }),
+  );
+  return { bytes, nombre: `${la.hoja.folio}.pdf` };
 }
