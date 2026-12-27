@@ -85,10 +85,10 @@ Reparto confirmado por el Project Manager el 24-dic. `P` = `src/app/(personal)`,
   - Menor para mi siguiente PR: que la 1488 note también los filtros sobre `servicios` y de la colegiada que hoy no revisa.
 - **Revisiones hechas:** 322 y 324, unidos. El 321 local ya trae el 322.
 - **314, unido.** Sus menores:
-  - **PR 333** (`base/menor-programar-una-vez`, eeb47d66, carpeta `direccion`): lo cancelado en Mi servicio no se vuelve a tomar con «atrás». CI en verde; espera la revisión de Rendimiento.
+  - **PR 333, pedido 119, urgente** (`base/menor-programar-una-vez`, carpeta `direccion`): «Programar» toma siempre a la última elegida y suelta a la anterior, aunque Mi servicio ya estuviera abierto (Next conserva la pantalla armada). `MiServicioConectado` cuenta cada llegada; las dos vistas se ponen al día con ella. Prueba nueva `e2e/programar-la-ultima.spec.ts`: computadora, iPad acostado y de pie, y teléfono. Lo revisa Rendimiento; Quirófano comprueba que no cambie nada más. Avisar al PM en verde.
   - **De Quirófano, no tocar** (PM): en la mesa y en Oficial la barra dice una cosa y se ve otra. **Solo anotado:** «atrás/adelante» cada 30 ms.
 - **Trampa:** las pruebas de navegador corren lo compilado (`next start`): `npm run build` antes de cada una.
-- **Navegador local:** la base 56322 sigue en la 1395 y Docker ya está encendido. Para probar develop faltan la 1399 y la 1403.
+- **Navegador local:** la base 56322 está en la 1412.
 - **Menores de teléfono del 309, solo anotados:** con el menú de la píldora abierto, «Atrás» cambia la pantalla y el menú se queda encima; cada `refresh()` suma consultas de la barra.
 - **«Marcar grave»** pierde lo escrito al ir y volver con «atrás»: ya venía; el PM lo pasa a Piso.
 - **Regla de Ángel:** para unir bastan `cambios`, `guardas`, `verificar` y, con SQL, `base-de-datos` en verde, más la revisión. Las grandes corren de noche: no esperarlas; las de navegador de lo tocado, en local.
