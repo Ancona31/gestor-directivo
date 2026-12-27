@@ -162,12 +162,11 @@ Las preguntas sin prisa de cada módulo están en su relevo, en `docs/estado/mod
 
 ## Números de migración apartados
 
-La última en `develop` es la 1418; la 1417 no se usa. El número se da al abrir el PR; lo que no está aquí usa uno provisional.
+La última en `develop` es la 1419; la 1417 no se usa. El número se da al abrir el PR; lo que no está aquí usa uno provisional.
 
 | Del | Al | Sesión | Pedido |
 |---|---|---|---|
 | 1420 | 1420 | Administrativo | PR 331, captura en la agenda (117); entra después del 319 y del 338 |
-| 1419 | 1419 | Piso | PR 338, el 82 (cama; código terminado en `piso/guardados-cama`, revisa Material) |
 | 1421 | 1421 | Piso | Orden del historial de laboratorios, para que la 1486 no falle a ratos; revisa Quirófano |
 | 1422 | 1422 | Material | PR 344, terminaciones de clave; lo pasa Quirófano |
 | 1423 | 1423 | Piso | PR chico: «Corregir» un laboratorio con la misma regla de la captura |
