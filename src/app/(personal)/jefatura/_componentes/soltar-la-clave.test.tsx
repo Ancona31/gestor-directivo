@@ -78,6 +78,7 @@ const ficha = () =>
       cambios: { guardar: ((a: () => unknown) => a()) as never, limpiar: () => {} },
       guardias: [],
       anio: 2026,
+      hoy: "2026-12-20",
       cerrarPregunta: () => {},
     }),
   );

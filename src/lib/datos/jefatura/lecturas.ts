@@ -74,7 +74,7 @@ export interface PersonaFicha {
   /** Guardia vigente hoy; null = sin guardia asignada (pendiente para el jefe) o ya terminó su rotación. */
   guardia: GuardiaDePersona | null;
   /** Sin guardia hoy, pero ya con una que empieza otro día (al autorizar vale desde las 07:00 siguientes). */
-  proximaGuardia: { nombre: string; desde: string } | null;
+  proximaGuardia: { id: string; nombre: string; desde: string } | null;
   dias: Record<ActividadSemanal, number[]>;
   /** Ausencias vigentes o por venir (no anuladas), de la más próxima a la más lejana. */
   ausencias: AusenciaFicha[];
@@ -229,7 +229,9 @@ export async function leerPlantilla(
       rotacionesAnteriores: (rotacion?.anteriores ??
         []) as unknown as PersonaFicha["rotacionesAnteriores"],
       guardia: g ? { id: g.id, nombre: g.nombre, activa: g.activa } : null,
-      proximaGuardia: proxima?.g ? { nombre: proxima.g.nombre, desde: proxima.desde } : null,
+      proximaGuardia: proxima?.g
+        ? { id: proxima.g.id, nombre: proxima.g.nombre, desde: proxima.desde }
+        : null,
       dias: { quirofano: diasDe("quirofano"), consulta: diasDe("consulta") },
       ausencias: suyas,
       ausenteHoy: suyas.find((a) => a.desde <= hoy && hoy <= a.hasta) ?? null,

@@ -148,6 +148,7 @@ export function FichaPersona({
     cambios: { guardar, limpiar },
     guardias,
     anio,
+    hoy,
     cerrarPregunta: () => setEdicion(null),
   });
   const [confirmar, setConfirmar] = useState<"baja" | "equipos" | "revocar" | "foto" | null>(null);

@@ -68,11 +68,14 @@ export function useGuardadosDePersona({
   cambios: { guardar: guardarCambio, limpiar },
   guardias,
   anio,
+  hoy,
   cerrarPregunta,
 }: {
   cambios: Pick<ReturnType<typeof useCambios>, "guardar" | "limpiar">;
   guardias: readonly GuardiaCatalogo[];
   anio: number;
+  /** Hoy en el hospital, YYYY-MM-DD. */
+  hoy: string;
   cerrarPregunta: () => void;
 }): {
   /** `titulo`: cómo se llama el dato en esa pantalla. */
@@ -309,7 +312,9 @@ export function useGuardadosDePersona({
 
   function guardia(p: PersonaFicha) {
     const { clave, soltar } = clavesDeGuardado();
-    const anterior = p.guardia;
+    // Antes de su primer día se le da la guardia en la que empieza.
+    const primerDia = p.inicioRotacion && p.inicioRotacion > hoy ? p.inicioRotacion : null;
+    const anterior = primerDia ? p.proximaGuardia : p.guardia;
     const escribir = (_: string, id: unknown) => escribirGuardia(id);
     const intentar = (id: string, visto: Visto<GuardiaVista>) => {
       const tuyo = escribir("", id);
@@ -340,7 +345,9 @@ export function useGuardadosDePersona({
           // La que había al guardar este intento: tras un choque es la que puso la otra persona.
           const antes = guardias.find((g) => g.id === visto.guardia && g.activa);
           return {
-            mensaje: `${p.nombre} pasa a la guardia ${nombreDe(id) ?? ""} desde hoy.`,
+            mensaje: primerDia
+              ? `${p.nombre} entra a la guardia ${nombreDe(id) ?? ""} el ${fechaCorta(primerDia, anio)}, su primer día.`
+              : `${p.nombre} pasa a la guardia ${nombreDe(id) ?? ""} desde hoy.`,
             // Si ya estaba así, no hay nada suyo que deshacer.
             deshacer:
               antes && !r.igual

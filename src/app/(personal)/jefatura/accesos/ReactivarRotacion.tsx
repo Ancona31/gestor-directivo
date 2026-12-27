@@ -34,6 +34,7 @@ export function ReactivarRotacion({
     cambios: { guardar, limpiar },
     guardias,
     anio: Number(hoy.slice(0, 4)),
+    hoy,
     cerrarPregunta: alCerrar,
   });
   return (

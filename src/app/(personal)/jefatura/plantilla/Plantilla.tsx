@@ -267,6 +267,7 @@ export function Plantilla({
     cambios: { guardar, limpiar },
     guardias,
     anio,
+    hoy,
     cerrarPregunta: () => setEdicion(null),
   });
 

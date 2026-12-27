@@ -572,6 +572,9 @@ export type Database = {
 "cierre_de_cirugia":
 { Args: { "p_cirugia": string }; Returns: Json
                            },
+"cierre_de_periodo":
+{ Args: { "p_fin": string,"p_persona": string }; Returns: Record<string, unknown>
+                           },
 "cierre_de_rotacion":
 { Args: { "p_persona": string }; Returns: Record<string, unknown>
                            },
@@ -1154,6 +1157,9 @@ export type Database = {
                            },
 "demoras_de_alta":
 { Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"dentro_de_su_rotacion":
+{ Args: { "persona": string }; Returns: boolean
                            },
 "depuracion_censos_posible":
 { Args: { "p_anio": number,"p_mes": number }; Returns: Json
