@@ -60,7 +60,7 @@ declare
   m uuid := pg_temp.entra('a', 'María Gaviota Luna', '1234567890', c);
 begin
   assert app.curp_valida(c), 'la CURP de prueba vale: ' || c;
-  assert m is not null and pg_temp.entra('a', '  MARIA  gaviota luna ', '1234 56 7890 1F1990OR', lower(c)) = m, 'es la misma aunque lo escriba distinto';
+  assert m is not null and pg_temp.entra('a', '  MARIA  gaviota luna ', '1234 56 7890 1F1990OR', lower(c)) = m and pg_temp.entra('a', 'Gaviota Luna María', '1234567890', c) = m, 'es la misma aunque lo escriba distinto';
   assert (select agregado from public.atencion_personas where id = m) = '1F1990OR';
   assert pg_temp.entra('a', 'Otra Gaviota Luna', '1234567890', c) <> m, 'con otro nombre es otra';
   assert pg_temp.entra('b', 'María Gaviota Luna', '1234567890', c) <> m and pg_temp.entra('e', 'María Gaviota Luna', '1234567890', c) <> m, 'cada servicio, lo suyo';
