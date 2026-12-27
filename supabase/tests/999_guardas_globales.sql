@@ -1540,7 +1540,7 @@ begin
     ('app.fn_autorizar_solicitudes(uuid[], jsonb)', '{authenticated}'),
     -- 1422 · Acceso: autorizar a un residente con su grado, su guardia y su periodo.
     ('app.fn_autorizar_residente(uuid, text, uuid, date, date, jsonb)', '{authenticated}'),
-    -- 1601 · Acceso: el fin de la rotación y reactivarla.
+    -- 1434 · Acceso: el fin de la rotación y reactivarla.
     ('app.cierre_de_rotacion(uuid)', '{}'),
     ('app.cierre_de_periodo(uuid, date)', '{}'),
     ('app.sin_empezar(uuid)', '{}'),

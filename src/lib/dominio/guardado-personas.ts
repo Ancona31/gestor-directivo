@@ -25,7 +25,7 @@ export interface Rotacion {
 
 /** Donde la pantalla solo enseña la fecha, `rotante` no se manda: no se compara lo que no se vio. */
 export type RotacionVista = { rotacion: { rotante?: boolean; fin: string | null } };
-/** Su periodo y su guardia: lo que se compara al reactivar su rotación (app.rotacion_como_esta, 1601). */
+/** Su periodo y su guardia: lo que se compara al reactivar su rotación (app.rotacion_como_esta, 1434). */
 export type PeriodoVisto = {
   rotacion: { rotante: boolean; inicio: string | null; fin: string | null };
   guardia: string | null;

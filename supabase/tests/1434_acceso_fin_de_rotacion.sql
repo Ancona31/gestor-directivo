@@ -1,4 +1,4 @@
--- 1601 · Fin de la rotación: el acceso termina al acabar el último día o, si ese día está de guardia, a la hora de corte
+-- 1434 · Fin de la rotación: el acceso termina al acabar el último día o, si ese día está de guardia, a la hora de corte
 -- del siguiente; sale solo de su guardia y de la lista; se reactiva a la misma persona y se deshace; con el reloj de cada
 -- hospital, sin ver ni tocar al vecino.
 begin;
@@ -179,7 +179,7 @@ insert into formas select n, pg_temp.k('forma-' || n), fijo, compartida, origen,
                ('equipo', false, false, 'enlace', false), ('piso', false, true, 'piso', false)) x(n, fijo, compartida, origen, recordado);
 insert into auth.users (id, is_anonymous) select id, true from formas union all select pg_temp.k('forma-vecina'), true;
 insert into privado.enlaces_acceso (id, servicio_id, unidad_id, ambito, token_hash)
-select pg_temp.k('enlace-' || h), pg_temp.k('s' || h), pg_temp.k('u' || h), 'personal'::public.ambito_acceso, sha256(convert_to('1601-' || h, 'UTF8'))
+select pg_temp.k('enlace-' || h), pg_temp.k('s' || h), pg_temp.k('u' || h), 'personal'::public.ambito_acceso, sha256(convert_to('1434-' || h, 'UTF8'))
   from (values ('a'), ('b')) x(h);
 insert into public.sesiones_dispositivo
   (id, servicio_id, unidad_id, ambito, personal_declarado_id, nombre_fijo, compartida, origen, recordado, enlace_id)

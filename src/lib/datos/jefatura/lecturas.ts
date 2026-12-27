@@ -67,7 +67,7 @@ export interface PersonaFicha {
   rotante: boolean;
   /** Primer día de su rotación (1600); null: de planta, o rotante de antes. */
   inicioRotacion: string | null;
-  /** Último día de su rotación: después sale solo de su guardia y de la lista (1601). */
+  /** Último día de su rotación: después sale solo de su guardia y de la lista (1434). */
   finRotacion: string | null;
   /** Cuándo deja de entrar, si su rotación tiene último día. */
   cierre: CierreDeRotacion | null;

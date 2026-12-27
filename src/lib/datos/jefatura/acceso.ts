@@ -114,7 +114,7 @@ const PISTAS_REACTIVAR: Record<string, string> = {
 
 /**
  * Vuelve a rotar la misma persona, con otro periodo y su guardia (o ninguna, para después):
- * app.fn_reactivar_rotacion, 1601. `anterior`: el periodo que se guardó, para deshacer.
+ * app.fn_reactivar_rotacion, 1434. `anterior`: el periodo que se guardó, para deshacer.
  */
 export async function reactivarRotacion(
   s: SesionJefe,
@@ -144,7 +144,7 @@ export async function reactivarRotacion(
   return bien(data as unknown as { igual: boolean; anterior: string | null });
 }
 
-/** «Deshacer» una reactivación: regresa el periodo que había (app.fn_deshacer_reactivacion, 1601). */
+/** «Deshacer» una reactivación: regresa el periodo que había (app.fn_deshacer_reactivacion, 1434). */
 export async function deshacerReactivacion(
   s: SesionJefe,
   anterior: string,

@@ -171,7 +171,7 @@ export function entraA(
   return g ? `Entra a la ${g.nombre} ${aLasSiete(g.desde, hoy)}` : null;
 }
 
-/** «empieza el 5 ene»: aún no llega su primer día (antes no entra ni sale en la lista, 1601) y su guardia no lo dice ya. */
+/** «empieza el 5 ene»: aún no llega su primer día (antes no entra ni sale en la lista, 1434) y su guardia no lo dice ya. */
 export function empiezaEl(
   p: { inicioRotacion: string | null; proximaGuardia: unknown },
   hoy: string,
@@ -181,7 +181,7 @@ export function empiezaEl(
     : null;
 }
 
-/** ¿Ya terminó su rotación? Sale solo de su guardia y no se cuenta; se le puede reactivar (1601). */
+/** ¿Ya terminó su rotación? Sale solo de su guardia y no se cuenta; se le puede reactivar (1434). */
 export function terminoRotacion(p: { finRotacion: string | null }, hoy: string): boolean {
   return p.finRotacion !== null && p.finRotacion < hoy;
 }
@@ -198,7 +198,7 @@ export function textoPeriodo(
     : `Rotante hasta el ${fechaCorta(p.finRotacion, anio)}`;
 }
 
-/** Cuándo se cierra el acceso de un rotante (app.cierre_de_rotacion, 1601). */
+/** Cuándo se cierra el acceso de un rotante (app.cierre_de_rotacion, 1434). */
 export interface CierreDeRotacion {
   /** Instante en que deja de entrar. */
   en: string;
