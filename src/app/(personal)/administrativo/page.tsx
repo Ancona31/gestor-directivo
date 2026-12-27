@@ -90,6 +90,7 @@ async function Contenido({
         <CalendarioServicio
           calendario={calendario}
           avisos={avisos || null}
+          avisosSinCirugias={!!porResolver && !porResolver.quirofano}
           esJefe={quien.esJefe}
           puedeFestivos={puedeFestivos}
           vistaInicial={vistaValida(busqueda.vista) ?? "mes"}

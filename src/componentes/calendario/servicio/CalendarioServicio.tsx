@@ -39,6 +39,7 @@ const rutaDe = (vista: VistaCalendario, fecha: string) => `?vista=${vista}&fecha
 export function CalendarioServicio({
   calendario,
   avisos,
+  avisosSinCirugias = false,
   esJefe,
   puedeFestivos = false,
   vistaInicial,
@@ -47,6 +48,8 @@ export function CalendarioServicio({
   calendario: Calendario;
   /** Lo que el jefe tiene por resolver; nulo si no se pudo leer. */
   avisos: AvisoAgenda[] | null;
+  /** En los avisos faltan las cirugías de los ausentes: no se pudieron leer. */
+  avisosSinCirugias?: boolean;
   esJefe: boolean;
   /** Los festivos son de todo el hospital: solo quien configura Quirófano. */
   puedeFestivos?: boolean;
@@ -125,9 +128,11 @@ export function CalendarioServicio({
 
   const falla = !calendario.quirofano
     ? "No se pudieron leer las cirugías ni los festivos."
-    : avisos
-      ? null
-      : "No se pudo leer lo que falta por resolver.";
+    : !avisos
+      ? "No se pudo leer lo que falta por resolver."
+      : avisosSinCirugias
+        ? "No se pudieron leer las cirugías por resolver."
+        : null;
 
   return (
     <ProveedorCalendario valor={valor}>

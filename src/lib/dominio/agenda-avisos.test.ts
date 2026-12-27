@@ -71,11 +71,26 @@ describe("la siguiente quincena", () => {
     expect(siguienteQuincena("2026-12-15")).toEqual({ desde: "2026-12-16", hasta: "2026-12-31" });
     expect(siguienteQuincena("2026-12-16")).toEqual({ desde: "2027-01-01", hasta: "2027-01-15" });
     expect(siguienteQuincena("2028-02-01")).toEqual({ desde: "2028-02-16", hasta: "2028-02-29" });
-    expect(ventanaDeAvisos(HOY)).toEqual({ desde: HOY, hasta: "2027-01-15" });
+    expect(ventanaDeAvisos(HOY)).toEqual({ desde: "2026-12-27", hasta: "2027-01-15" });
   });
 });
 
 describe("lo que hay por resolver", () => {
+  it("de madrugada cuenta la cirugía de la noche, que es del día anterior, y nada más de ayer", () => {
+    const ayer = "2026-12-27";
+    const c = calendario({
+      ausencias: [ausencia("a", "Dra. Nora Ficción", "2026-12-20", ayer)],
+      cirugias: [
+        { ...cirugia("1", "p-a", ayer), inicio: 1500 },
+        { ...cirugia("2", "p-a", ayer), inicio: 480 },
+      ],
+      guardias: [guardia(ayer, true)],
+    });
+    const a = avisosDeLaAgenda(c, { esJefe: true, hoy: HOY, minuto: 20 });
+    expect(a.map((x) => [x.tipo, x.dia])).toEqual([["cirugias", ayer]]);
+    expect(avisosDeLaAgenda(c, { esJefe: true, hoy: HOY, minuto: 600 })).toEqual([]);
+  });
+
   it("un médico ausente con cirugías va primero, uno por ausencia y con sus días", () => {
     const a = ausencia("a", "Dra. Nora Ficción", "2026-12-28", "2027-01-05");
     const c = (...dias: string[]) =>

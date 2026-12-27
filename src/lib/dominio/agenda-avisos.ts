@@ -45,9 +45,12 @@ export function siguienteQuincena(hoy: string): { desde: string; hasta: string }
     : { desde: otro, hasta: sumarDias(otro, 14) };
 }
 
-/** Lo que se lee para avisar; no depende del mes a la vista. */
+/**
+ * Lo que se lee para avisar; no depende del mes a la vista. Desde ayer: la cirugía de la 01:00 es del
+ * día anterior. Lo demás se cuenta desde hoy.
+ */
 export const ventanaDeAvisos = (hoy: string) => ({
-  desde: hoy,
+  desde: sumarDias(hoy, -1),
   hasta: siguienteQuincena(hoy).hasta,
 });
 
