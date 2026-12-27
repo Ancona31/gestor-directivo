@@ -157,7 +157,6 @@
       "fn_emitir_hoja_del_dia",
       "fn_emitir_hojas_quirurgicas",
       "fn_enlace_envio_automatico",
-      "fn_enlace_publico",
       "fn_estrenar_quirofano",
       "fn_generar_anexo",
       "fn_guardar_compromiso",
@@ -224,7 +223,6 @@
       "fn_quitar_foto_acta",
       "fn_quitar_junta",
       "fn_quitar_pendiente",
-      "fn_quitar_persona_colegiada",
       "fn_quitar_sala",
       "fn_quitar_servicio_hospital",
       "fn_recorrer",
@@ -244,7 +242,6 @@
       "fn_solicitar_urgencia",
       "fn_suspender"
     ],
-    "material": ["fn_marcar_vale_impreso"],
     "acceso": [
       "fn_actualizar_envio",
       "fn_cambiar_pin",
@@ -258,14 +255,11 @@
       "fn_quitar_foto",
       "fn_quitar_logo",
       "fn_registrar_logo",
-      "fn_restablecer_pin",
-      "fn_turno_jefe"
+      "fn_restablecer_pin"
     ]
   },
   "directas": {
     "src/lib/datos/jefatura/acceso.ts": 2,
-    "src/lib/datos/jefatura/configuracion.ts": 1,
-    "src/lib/datos/jefatura/plantilla.ts": 2,
     "src/lib/servidor/acceso-personal.ts": 2
   }
 }

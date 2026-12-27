@@ -2,7 +2,7 @@
  * «Mis solicitudes»: qué necesita algo del médico y los grupos del teléfono (maqueta de celular,
  * 23-dic): lo que necesita algo, lo que ya tiene fecha y lo que solo espera. Lógica sin pantalla.
  *
- * Necesita algo del médico (1490): lo que pidieron al suspenderla, o un estudio vencido (o que vence
+ * Necesita algo del médico (1416): lo que pidieron al suspenderla, o un estudio vencido (o que vence
  * antes de su cirugía). Ya internado, no: sus estudios se capturan en Piso. Las cerradas (operada,
  * cancelada, retirada) van al final.
  */

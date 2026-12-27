@@ -604,7 +604,7 @@ export interface AvisosAcceso {
   solicitudes: SolicitudBandeja[];
   /** Avisos que no son de acceso (alta de un paciente): en el tablero, nunca en Accesos. */
   otros: AvisoAcceso[];
-  /** Suspendidas de consulta externa que ya tienen sus estudios (1490): «Pide tu decisión». */
+  /** Suspendidas de consulta externa que ya tienen sus estudios (1416): «Pide tu decisión». */
   completas: AvisoAcceso[];
   /** PIN bloqueados ahora sin aviso pendiente (ya leído o anterior). */
   pinesSinAviso: PinBloqueado[];

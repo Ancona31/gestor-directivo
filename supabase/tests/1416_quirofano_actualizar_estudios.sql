@@ -1,4 +1,4 @@
--- Pruebas de 1490 (Quirófano: «Actualizar estudios» de una solicitud externa y «Mis solicitudes» completas). Dos unidades:
+-- Pruebas de 1416 (Quirófano: «Actualizar estudios» de una solicitud externa y «Mis solicitudes» completas). Dos unidades:
 -- A (Ortopedia A) y B (Ortopedia B), la vecina, en otra zona horaria.
 -- 1. Forma: servicio de la sesión en la primera línea, permisos, sin delete; lo registrado no se edita.
 -- 2. Quién: quien la mandó, el jefe y su suplente. Ni otro médico, ni un residente, ni nadie de la vecina.

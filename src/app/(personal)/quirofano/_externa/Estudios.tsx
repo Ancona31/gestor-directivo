@@ -67,7 +67,7 @@ const sin = <T,>(x: PorPunto<T>, puntos: readonly PuntoProtocolo[]): PorPunto<T>
   Object.fromEntries(Object.entries(x).filter(([p]) => !puntos.includes(p as PuntoProtocolo)));
 
 /**
- * Actualizar los estudios de una solicitud viva (Ángel, 26-dic; maqueta solicitudes-estudios; 1490):
+ * Actualizar los estudios de una solicitud viva (Ángel, 26-dic; maqueta solicitudes-estudios; 1416):
  * uno o varios de una vez, con su archivo si se tiene. Lo usan quien la mandó («Mis solicitudes») y
  * la jefatura («Solicitudes»). A quien la mandó se le abren solos los que faltan o ya no valen.
  *

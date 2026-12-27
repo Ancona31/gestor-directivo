@@ -66,7 +66,7 @@ export interface ArchivoDeSolicitud {
   bytes: number;
   subidoEn: string;
   anulado: boolean;
-  /** La fecha que tenía el estudio cuando se subió (1490). */
+  /** La fecha que tenía el estudio cuando se subió (1416). */
   fecha: string;
   /** Es de un estudio que ya se actualizó. */
   anterior: boolean;

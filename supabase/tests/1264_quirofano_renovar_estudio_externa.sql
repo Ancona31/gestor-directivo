@@ -2,7 +2,7 @@
 -- unidades: A (Ortopedia A) y B (Ortopedia B), la vecina, en otra zona horaria.
 -- 1. Forma: servicio de la sesión en la primera línea, permisos, sin delete.
 -- 2. La vecina (jefe y médico) no la encuentra; ni otro médico, ni un residente cambian
---    la de otro (la jefatura sí, desde la 1490).
+--    la de otro (la jefatura sí, desde la 1416).
 -- 3. La fecha: ni futura, ni anterior a la que había, ni de un estudio ya vencido; punto inválido.
 -- 4. Quien la mandó la pone: el aviso desaparece en la cola y en «Solicitudes» del jefe; repetir no
 --    cambia nada; quedan la fecha anterior, quién y cuándo; la huella de A se mueve y la de B no.

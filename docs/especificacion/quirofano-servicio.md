@@ -81,7 +81,7 @@ Formulario corto, lista de ajustes:
   de ti, Con fecha, En espera, Terminadas); «Filtros y orden» ordena dentro de cada grupo. Es una
   sola pieza (`Concentrado`), no una copia. También enseña material, sangre, sala, historial y espera.
   Una fecha solo propuesta sale «En cola», sin la fecha.
-- **Actualizar estudios** (Ángel, 26-dic; 1490): mientras no se opere, quien mandó la solicitud, desde
+- **Actualizar estudios** (Ángel, 26-dic; 1416): mientras no se opere, quien mandó la solicitud, desde
   «Mis solicitudes», o la jefatura, desde «Solicitudes», pone la fecha del estudio nuevo (Hoy, Ayer u
   otra) y su archivo, si lo tiene. Se pueden varios en un solo «Guardar». A quien la mandó se le abren
   solos los que vencieron o se pidieron. La fecha no puede ser futura, anterior a la que había ni ya

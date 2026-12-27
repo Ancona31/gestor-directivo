@@ -35,7 +35,7 @@ import { confirmarSubida, urlDeLectura } from "@/lib/servidor/archivos";
  *  - buscarOperacionExterna(texto)                 buscador CIE-9 (lo usa el ingreso de Piso).
  *  - guardarVigenciasExterna(valores, version)      jefe y suplente.
  *  - retirarSolicitudExterna(cirugia, motivo, version)  quien la mandó (sin fecha) o la jefatura.
- *  - renovarEstudiosExterna(cirugia, envio)          las fechas de los estudios nuevos (1490).
+ *  - renovarEstudiosExterna(cirugia, envio)          las fechas de los estudios nuevos (1416).
  * El archivo nunca pasa por aquí: el navegador lo sube directo a Storage.
  *
  * Aquí solo se comprueba la sesión y se refresca: validación, llamada a la base y mensajes viven en
@@ -158,7 +158,7 @@ export async function retirarSolicitudExterna(
   return r;
 }
 
-/** Las fechas de los estudios nuevos (1490); la base decide quién y qué fechas. */
+/** Las fechas de los estudios nuevos (1416); la base decide quién y qué fechas. */
 export async function renovarEstudiosExterna(
   cirugiaId: string,
   envio: casos.EnvioEstudios,

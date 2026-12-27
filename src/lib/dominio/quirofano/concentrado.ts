@@ -42,7 +42,7 @@ export interface EventoSolicitud {
   inicio?: string | null;
 }
 
-/** Lo de los estudios de una solicitud viva (1490). */
+/** Lo de los estudios de una solicitud viva (1416). */
 export interface EstudiosSolicitud {
   /** Los que pidieron de nuevo al suspenderla y siguen sin llegar. */
   faltan: PuntoProtocolo[];

@@ -19,13 +19,13 @@ export { RUTA_CONFIGURACION } from "./configuracion";
  * Médicos y residentes solo tienen el bloque Piso, sin selector, sin Inicio y sin Configuración.
  *
  * Agregar un bloque = declararlo en BLOQUES (orden del selector). Los que aún no existen
- * (Administrativo, Indicadores) van en BLOQUES_PRONTO: el jefe los ve atenuados, con
+ * (Indicadores) van en BLOQUES_PRONTO: el jefe los ve atenuados, con
  * «pronto», sin llevar a ningún lado (decisión 29 del 2 dic, que sustituye la del 30-nov de
  * ocultarlos). Al construir uno, pasa de BLOQUES_PRONTO a BLOQUES.
  * Reglas puras: sin React ni red; las usan los marcos, las pruebas y el proxy.
  */
 
-export type ClaveBloque = "piso" | "quirofano";
+export type ClaveBloque = "piso" | "quirofano" | "administrativo";
 
 export interface Bloque {
   clave: ClaveBloque;
@@ -243,6 +243,18 @@ const QUIROFANO_MAS: DestinoNavegacion = {
   icono: "mas-opciones",
 };
 
+/**
+ * Administrativo (fase 11): el Calendario del servicio, para todo el servicio. La computadora del piso
+ * no lo ve: no dice quién mira, y la base solo se lo da a una persona.
+ */
+export const RUTA_CALENDARIO = "/administrativo";
+const ADMINISTRATIVO_CALENDARIO: DestinoNavegacion = {
+  href: RUTA_CALENDARIO,
+  etiqueta: "Calendario",
+  icono: "calendario",
+  color: "azul",
+};
+
 export const BLOQUES: readonly Bloque[] = [
   {
     clave: "piso",
@@ -282,6 +294,15 @@ export const BLOQUES: readonly Bloque[] = [
     ],
     rutas: [RUTA_QUIROFANO],
   },
+  {
+    clave: "administrativo",
+    etiqueta: "Administrativo",
+    icono: "personas",
+    destinos: [ADMINISTRATIVO_CALENDARIO],
+    // Una sola pantalla: en el teléfono no hay entre qué elegir, y la píldora regresa a los demás.
+    pestanas: [],
+    rutas: [RUTA_CALENDARIO],
+  },
 ];
 
 export const BLOQUE_DEL_PERSONAL: Bloque = BLOQUES[0];
@@ -302,6 +323,7 @@ export function destinosDe(
       (d.href !== RUTA_AJUSTES_QUIROFANO || esJefe) &&
       (d.href !== RUTA_QUIROFANO_COLEGIADA || esJefe) &&
       (d.href !== RUTA_SOLICITUDES_SERVICIO || esJefe) &&
+      (d.href !== RUTA_CALENDARIO || esJefe || !!tipo) &&
       (!SOLO_QUIEN_SOLICITA.has(d.href) || puedeSolicitarExterna(tipo)) &&
       (d.href !== RUTA_VIGENCIAS_EXTERNA || (!esJefe && puedeSolicitarExterna(tipo))),
   );
@@ -350,13 +372,22 @@ export function quirofanoEnMas(persona: { esJefe: boolean }): DestinoNavegacion 
   return persona.esJefe ? null : { ...QUIROFANO_MI_SERVICIO, etiqueta: "Quirófano" };
 }
 
+/** «Calendario» en «Más», por lo mismo que Quirófano: quien no es jefe no tiene selector de bloques. */
+export function calendarioEnMas(persona: {
+  esJefe: boolean;
+  tipo?: "jefe" | "medico_base" | "residente" | null;
+}): DestinoNavegacion | null {
+  if (persona.esJefe) return null;
+  return destinosDe([ADMINISTRATIVO_CALENDARIO], persona.tipo)[0] ?? null;
+}
+
 /**
  * Barra lateral de quien no es jefe (decisión del jefe, 11 dic: «que tengan su propio botón en la
  * barra lateral así como el jefe, pero solo verán lo que tienen autorizado»). Mismo patrón que el
  * Inicio del jefe: una sección por bloque con sus destinos, ya filtrados por rol (`destinosDe` sin
  * jefatura): el médico de base ve en Quirófano Mi servicio, Solicitar cirugía, Mis solicitudes y
  * Vigencias; el residente y la computadora del piso, solo Mi servicio. Así entran a Quirófano y
- * regresan a Piso desde la barra. Nunca Configuración ni la colegiada; ningún otro bloque. En el
+ * regresan a Piso desde la barra. Administrativo: el Calendario. Nunca Configuración ni la colegiada. En el
  * teléfono no cambia nada (pestañas de Piso; «Más» → Quirófano).
  */
 export function seccionesDelPersonal(
@@ -369,14 +400,13 @@ export function seccionesDelPersonal(
 
 /** Un bloque del servicio que aún no existe: se ve atenuado, con «pronto», y no navega. */
 export interface BloquePronto {
-  clave: "administrativo" | "indicadores";
+  clave: "indicadores";
   etiqueta: string;
   icono: NombreIcono;
 }
 
 /** Los que faltan, en el orden de los cuatro bloques del tablero (maqueta tablero-del-servicio v2). */
 export const BLOQUES_PRONTO: readonly BloquePronto[] = [
-  { clave: "administrativo", etiqueta: "Administrativo", icono: "personas" },
   { clave: "indicadores", etiqueta: "Indicadores", icono: "grafica" },
 ];
 

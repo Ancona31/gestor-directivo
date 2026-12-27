@@ -290,7 +290,7 @@ export function decisionesDeValoraciones(
   }));
 }
 
-/** Suspendidas de consulta externa a las que ya no les falta ningún estudio (1490). */
+/** Suspendidas de consulta externa a las que ya no les falta ningún estudio (1416). */
 export function decisionesCompletas(
   avisos: { id: string; titulo: string; cuerpo: string | null; creado: string; href: string }[],
   hoy: string,

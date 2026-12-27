@@ -219,7 +219,7 @@ export type ResultadoEstudios =
   | { ok: false; error: string; sesionVencida?: boolean; choque?: Choque | null };
 
 /**
- * Las fechas de los estudios nuevos, uno o varios de una vez (1490): quien mandó la solicitud o la
+ * Las fechas de los estudios nuevos, uno o varios de una vez (1416): quien mandó la solicitud o la
  * jefatura, mientras no se opere ni esté internado. La base revisa cada fecha y conserva la anterior.
  */
 export async function renovarEstudios(

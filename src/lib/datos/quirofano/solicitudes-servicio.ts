@@ -1,7 +1,7 @@
 /**
  * Lectura del concentrado de solicitudes de la jefatura (E4D), con el cliente de la sesión. El
  * servicio y la unidad los pone la base (nunca el cliente); solo el jefe y su suplente la leen (los
- * demás, 42501). Con `mias` (1490), las que mandó quien mira, para «Mis solicitudes».
+ * demás, 42501). Con `mias` (1416), las que mandó quien mira, para «Mis solicitudes».
  *
  * Las abiertas llegan siempre; las cerradas, por tramos de 3 meses según el día en que se cerraron
  * (1298, `app.concentrado_solicitudes`). Lo que no se cargó se cuenta (`anteriores`) y el buscador

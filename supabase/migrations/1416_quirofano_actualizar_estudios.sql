@@ -1,4 +1,4 @@
--- 1490 · Quirófano: «Actualizar estudios» de una solicitud de consulta externa, y «Mis solicitudes» completas.
+-- 1416 · Quirófano: «Actualizar estudios» de una solicitud de consulta externa, y «Mis solicitudes» completas.
 -- (Número provisional: se fija al integrar.) Origen: pedido 86, aprobado por Ángel el 26-dic-2026.
 --
 --  · app.fn_renovar_estudios_externa sustituye a app.fn_renovar_estudio_externa (1264): varios estudios en un solo guardado, por
@@ -34,7 +34,7 @@ create table public.solicitud_externa_estudios (
   foreign key (registrado_por, servicio_id) references public.personal (id, servicio_id)
 );
 comment on table public.solicitud_externa_estudios is
-  'Quirófano (1490): cada estudio actualizado de una solicitud externa: fecha de antes, fecha nueva, quién y cuándo. Solo se agrega.';
+  'Quirófano (1416): cada estudio actualizado de una solicitud externa: fecha de antes, fecha nueva, quién y cuándo. Solo se agrega.';
 create index solicitud_externa_estudios_solicitud
   on public.solicitud_externa_estudios (servicio_id, solicitud_id, punto, registrado_en desc);
 
@@ -62,7 +62,7 @@ alter table public.cirugia_suspensiones add column faltan text[]
     faltan is null or (tipo = 'suspendida' and cardinality(faltan) between 1 and 3
                        and faltan <@ array['laboratorios', 'vpo', 'vpa']));
 comment on column public.cirugia_suspensiones.faltan is
-  'Los estudios que faltan para reprogramar una externa suspendida (laboratorios, vpo, vpa), marcados al suspender (1490).';
+  'Los estudios que faltan para reprogramar una externa suspendida (laboratorios, vpo, vpa), marcados al suspender (1416).';
 
 CREATE OR REPLACE FUNCTION app.suspension_fija()
  RETURNS trigger
@@ -125,7 +125,7 @@ begin
     raise exception 'Ese estudio no existe' using errcode = '22023';
   end if;
   c := app.cirugia_para_cerrar(p_cirugia, v_servicio);
-  -- 1490: los estudios que faltan, solo en consulta externa (los de Piso los lleva su protocolo).
+  -- 1416: los estudios que faltan, solo en consulta externa (los de Piso los lleva su protocolo).
   if p_tipo = 'suspendida' and c.origen = 'externa' and cardinality(p_faltan) > 0 then
     v_faltan := array(select x from unnest(array['laboratorios', 'vpo', 'vpa']) x where x = any (p_faltan));
   end if;
@@ -471,7 +471,7 @@ begin
     into v_por_punto, v_bytes
     from public.archivos a2
    where a2.servicio_id = v_servicio and a2.recurso_id = s.id and a2.recurso_tipo like 'solicitud\_externa\_%'
-     and a2.creado_en > app.estudio_externa_desde(s.id, substr(a2.recurso_tipo, 19))  -- 1490: los de antes no cuentan
+     and a2.creado_en > app.estudio_externa_desde(s.id, substr(a2.recurso_tipo, 19))  -- 1416: los de antes no cuentan
      and a2.anulado_en is null and (a2.subido_en is not null or a2.creado_en > now() - interval '2 hours');
   if v_por_punto >= 3 then
     raise exception 'Ya hay 3 archivos en este punto' using errcode = '22023', hint = 'cuota_archivos';
@@ -531,7 +531,7 @@ begin
   -- hasta el día anterior a su vencimiento (vigencias.ts): el día de la cirugía ya no vale.
   select x.* into se from public.solicitudes_externa x
    where x.cirugia_id = p_cirugia and x.servicio_id = v_servicio;
-  -- 1490: el que ya está internado sigue la regla de Piso.
+  -- 1416: el que ya está internado sigue la regla de Piso.
   select x.* into e from app.estancia_de_externa(p_cirugia) x;
   if se.id is not null and e.id is null then
     select * into c from app.config_externa(v_servicio);
@@ -655,7 +655,7 @@ begin
   with base as (
     select se.id as solicitud_id, cx.id as cirugia_id, cx.version, pa.id as paciente_id,
            pa.nombre_completo as paciente, se.edad::integer as edad, pa.nss, pa.agregado,
-           -- 1490: a quien la mandó, una fecha solo propuesta le sigue diciendo «en cola».
+           -- 1416: a quien la mandó, una fecha solo propuesta le sigue diciendo «en cola».
            case when p_mias and cx.estado = 'programada' and p.id is null then 'en_cola' else cx.estado end as estado_cirugia,
            se.declarado_por as medico_id, pm.nombre_completo as medico,
            se.declarado_por = v_yo as mia, cx.cirujano_id, pc.nombre_completo as cirujano,
@@ -685,7 +685,7 @@ begin
       left join public.personal pc on pc.id = cx.cirujano_id and pc.servicio_id = v_servicio
       left join public.programaciones_quirofano p
         on p.cirugia_id = cx.id and p.servicio_id = v_servicio and p.unidad_id = v_unidad and p.liberada_en is null
-       and (not p_mias or p.estado = 'programada')  -- 1490: a quien la mandó, solo la fecha firme
+       and (not p_mias or p.estado = 'programada')  -- 1416: a quien la mandó, solo la fecha firme
       left join lateral (
         select s.tipo, s.causa, s.que_falta, s.registrada_en from public.cirugia_suspensiones s
          where s.cirugia_id = cx.id and s.servicio_id = v_servicio and s.unidad_id = v_unidad
@@ -702,7 +702,7 @@ begin
          where x.cirugia_id = cx.id and x.servicio_id = v_servicio and x.unidad_id = v_unidad
          order by (x.anulada_en is null) desc, x.creado_en desc limit 1) m on true
      where se.servicio_id = v_servicio and se.unidad_id = v_unidad
-       and (not p_mias or se.declarado_por = v_yo)  -- 1490
+       and (not p_mias or se.declarado_por = v_yo)  -- 1416
        and (p_desde is null or se.enviada_el >= p_desde)
        and (p_hasta is null or se.enviada_el <= p_hasta)
        and (p_solicitudes is null or se.id = any (p_solicitudes))  -- 1298

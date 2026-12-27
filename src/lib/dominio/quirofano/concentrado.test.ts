@@ -198,7 +198,7 @@ describe("protocolo con las vigencias del servicio", () => {
   });
 });
 
-describe("los estudios que faltan y los de Piso (1490)", () => {
+describe("los estudios que faltan y los de Piso (1416)", () => {
   const vence = { ...FILTROS_VACIOS, vence: true };
   it("lo que pidieron al suspenderla cuenta como vencido, aunque siga vigente", () => {
     const x = s({ estado: "suspendida", estudios: { faltan: ["vpa"], por: {}, piso: null } });

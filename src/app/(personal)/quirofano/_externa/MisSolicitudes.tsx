@@ -78,7 +78,7 @@ function textoEstado(s: SolicitudServicio, espera: number, zona: string): string
  * «Mis solicitudes»: los pacientes que mandó quien mira. En la computadora, la misma tabla, los
  * mismos filtros y el mismo panel que «Solicitudes» de la jefatura (Ángel, 26-dic; es el componente
  * `Concentrado`); en el teléfono (menos de 640), en grupos. Al tocar uno se ven sus archivos del
- * protocolo, se actualizan los estudios que faltan o vencieron (1490) y, mientras no tenga fecha,
+ * protocolo, se actualizan los estudios que faltan o vencieron (1416) y, mientras no tenga fecha,
  * se retira con su motivo (QX).
  */
 export function MisSolicitudes({

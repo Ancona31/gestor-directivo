@@ -113,7 +113,7 @@ export interface EstadoCierre {
   grupo: GrupoCausa | null;
   causa: string | null;
   nota: string;
-  /** Consulta externa suspendida: los estudios que faltan para reprogramarla (1490). */
+  /** Consulta externa suspendida: los estudios que faltan para reprogramarla (1416). */
   faltan: PuntoProtocolo[];
 }
 

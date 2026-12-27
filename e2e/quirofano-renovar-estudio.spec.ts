@@ -18,7 +18,7 @@ import {
 import { quitarSesion } from "./apoyo/sesion";
 
 /**
- * «Actualizar estudios» (1490): desde «Mis solicitudes» quien la mandó pone la fecha de uno o varios
+ * «Actualizar estudios» (1416): desde «Mis solicitudes» quien la mandó pone la fecha de uno o varios
  * estudios nuevos y, si los tiene, sus archivos, en un solo «Guardar»; la jefatura, igual, desde
  * «Solicitudes». Lo que la suspensión marcó como faltante, su aviso a la jefatura, dos personas a la
  * vez y la internada, que se lee de Piso. A 390 y 1280, midiendo también 360 y 430, en claro y

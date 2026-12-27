@@ -229,9 +229,10 @@ export function ChoqueDeGuardado(actuales: PropsChoqueDeGuardado) {
             nota={quienYCuando(c.egreso, zona, ahora)}
           />
         ) : (
-          c?.datos.map((d) => (
+          c?.datos.map((d, i) => (
             <Renglon
-              key={d.dato}
+              // Un mismo dato puede venir varias veces: el nombre de cada guardia.
+              key={`${d.dato}-${i}`}
               dato="ahora"
               etiqueta="Ahora"
               valor={escribir(d.dato, d.ahora) || "Sin dato"}
