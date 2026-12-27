@@ -48,6 +48,21 @@ update public.colegiada_ciclos c
   from public.colegiada_juntas j
  where j.id = c.junta_id and j.unidad_id = c.unidad_id;
 alter table public.colegiada_ciclos enable trigger user;
+alter table public.colegiada_ciclos alter column dia_junta set not null;
+
+-- Si no viene, el día que marca la configuración de su junta.
+create function app.colegiada_poner_dia_junta() returns trigger
+language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
+begin
+  if new.dia_junta is null then
+    select new.semana - 7 + (j.dia_semana - 1) into new.dia_junta
+      from public.colegiada_juntas j where j.id = new.junta_id and j.unidad_id = new.unidad_id;
+  end if;
+  return new;
+end $$;
+revoke all on function app.colegiada_poner_dia_junta() from public, anon, authenticated, service_role;
+create trigger dia_junta before insert on public.colegiada_ciclos
+  for each row execute function app.colegiada_poner_dia_junta();
 alter table public.colegiada_ciclos
   drop constraint colegiada_ciclos_check,
   drop constraint colegiada_ciclos_unidad_id_junta_id_semana_key,

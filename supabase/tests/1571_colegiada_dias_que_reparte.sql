@@ -215,6 +215,11 @@ begin
   perform app.colegiada_al_dia(l.unidad, app.instante_en_unidad(l.unidad, l.lunes + 14, 480));
   assert (select array_agg(rango order by rango) from public.colegiada_ciclos where unidad_id = l.unidad)
          = array[daterange(l.lunes + 7, l.lunes + 14), daterange(l.lunes + 14, l.lunes + 18), daterange(l.lunes + 18, l.lunes + 25)];
+  -- Una puesta sin su día de junta toma el de la configuración.
+  insert into public.colegiada_ciclos (unidad_id, servicio_id, junta_id, semana, rango, carga_desde, junta_en, limite_en)
+    values (l.unidad, pg_temp.u('b1'), l.junta, l.lunes + 70, daterange(l.lunes + 70, l.lunes + 77), t, t, t + interval '1 hour');
+  assert (select dia_junta = l.lunes + 66 from public.colegiada_ciclos where unidad_id = l.unidad and semana = l.lunes + 70);
+  delete from public.colegiada_ciclos where unidad_id = l.unidad and semana = l.lunes + 70;
   -- La misma junta no abre dos veces.
   assert app.colegiada_al_dia(l.unidad, app.instante_en_unidad(l.unidad, l.lunes + 14, 481)) = 0;
   update public.colegiada_ciclos set carga_desde = now() - interval '9 days', junta_en = now() - interval '8 days',

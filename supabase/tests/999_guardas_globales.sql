@@ -2229,6 +2229,7 @@ begin
     ('app.colegiada_arranque(public.colegiada_ciclos)', '{}'),
     ('app.colegiada_de_semana(uuid,date)', '{}'),
     ('app.colegiada_dias_semana(smallint[])', '{}'),
+    ('app.colegiada_poner_dia_junta()', '{}'),
     ('app.colegiada_proximo_de(uuid,public.colegiada_juntas,timestamptz)', '{}'),
     ('app.colegiada_rango_libre(uuid,smallint[],date,daterange)', '{}'),
     ('app.colegiada_siete_que_siguen(smallint)', '{}'),
