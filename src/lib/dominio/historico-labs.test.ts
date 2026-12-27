@@ -349,3 +349,22 @@ describe("último y anterior (labs_ultimos)", () => {
     expect(ultimoLab({}, "hb", cfg)).toBeNull();
   });
 });
+
+describe("lo anotado como texto (pedido 98)", () => {
+  it("va aparte: no es una toma, y sin nada la lista queda vacía", () => {
+    const texto = {
+      pendiente_id: "p1",
+      pedido: "Troponina",
+      para: null,
+      anotado_en: "2026-12-05T18:00:00Z",
+      por: "Residente Prueba",
+      solo_foto: false,
+      partes: ["Troponina 0.8 ng/mL"],
+      fotos: [],
+    };
+    const h = armarHistorico(crudo({ en_texto: [texto] }));
+    expect(h.enTexto).toEqual([texto]);
+    expect(h.tomas).toEqual(armarHistorico(crudo()).tomas);
+    expect(armarHistorico(crudo()).enTexto).toEqual([]);
+  });
+});

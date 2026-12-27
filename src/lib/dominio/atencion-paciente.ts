@@ -1,6 +1,6 @@
 /**
  * Atención a pacientes, del lado del paciente (docs/especificacion/atencion-a-pacientes.md §3): lo que escribe para entrar, su
- * contacto y todo lo que puede leer. Puro. La base vuelve a comprobar cada dato (1621).
+ * contacto y todo lo que puede leer. Puro. La base vuelve a comprobar cada dato (1439).
  */
 import {
   horaCorta,

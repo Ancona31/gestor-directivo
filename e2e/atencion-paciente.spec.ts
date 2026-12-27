@@ -12,7 +12,7 @@ import { digitoVerificadorCurp } from "../src/lib/dominio/curp";
 import { trazoQR } from "../src/lib/pdf/trazo-qr";
 
 /**
- * La entrada del paciente (1621, 118): con el QR de la tele saca turno; con la dirección fija escribe y lee lo que le contestó
+ * La entrada del paciente (1439, 118): con el QR de la tele saca turno; con la dirección fija escribe y lee lo que le contestó
  * el jefe, pero no saca turno. Nadie lee lo de otro.
  */
 test.skip(!haySupabase, motivoSinSupabase);

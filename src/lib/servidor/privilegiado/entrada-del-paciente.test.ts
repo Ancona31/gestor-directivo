@@ -39,7 +39,7 @@ async function entrar(token: string, sello: string | null) {
 }
 const conTurno = () => llamadas("atencion_escribir").at(-1).p_con_turno;
 
-describe("la entrada del paciente (1621)", () => {
+describe("la entrada del paciente (1439)", () => {
   beforeEach(() => {
     base = { id: CANAL, hoy: HOY };
     direcciones.length = 0;

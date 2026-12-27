@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 };
 
 /**
- * Lo del paciente, en su teléfono (1621; docs/especificacion/atencion-a-pacientes.md §3): entra con sus datos, sin cuenta. La
+ * Lo del paciente, en su teléfono (1439; docs/especificacion/atencion-a-pacientes.md §3): entra con sus datos, sin cuenta. La
  * dirección es siempre la misma; el QR de la tele le agrega el sello del día, que deja sacar turno. Cambiada o inventada se
  * ven igual. Sin caché, sin Referer, fuera de buscadores y nunca dentro de otra página (lo pone el proxy). Los datos no vienen
  * aquí: se piden aparte (api/atencion/paciente).

@@ -1,4 +1,4 @@
--- 1621 · La entrada del paciente: identificarse, contacto, «Otro asunto», el turno con el QR y lo que contesta el jefe. Con dos
+-- 1439 · La entrada del paciente: identificarse, contacto, «Otro asunto», el turno con el QR y lo que contesta el jefe. Con dos
 -- hospitales (a y b) y otro servicio del «a» (e): por la dirección de uno no se lee ni se toca nada de los demás.
 begin;
 \ir lib/dos_hospitales.sql
@@ -253,5 +253,5 @@ begin
     assert pg_temp.error_de('select app.fn_enlace_del_paciente(''leer'')') = '42501', h || ' no puede';
   end loop;
 end $$;
-do $$ begin raise notice '1621: entrada del paciente ✓'; end $$;
+do $$ begin raise notice '1439: entrada del paciente ✓'; end $$;
 rollback;

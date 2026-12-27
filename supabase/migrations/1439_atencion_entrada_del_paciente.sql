@@ -1,4 +1,4 @@
--- 1621 · Atención a pacientes, 2 de 8: la entrada del paciente, su contacto, «Otro asunto», el turno con el QR del día y lo que
+-- 1439 · Atención a pacientes, 2 de 8: la entrada del paciente, su contacto, «Otro asunto», el turno con el QR del día y lo que
 -- contesta el jefe (docs/especificacion/atencion-a-pacientes.md §3.1, §3.2, §3.7, §3.8 y §5).
 --
 --  · atencion_personas: quien escribe, tal como se identificó. Con otro nombre, afiliación o CURP es otra: nadie lee lo ajeno.

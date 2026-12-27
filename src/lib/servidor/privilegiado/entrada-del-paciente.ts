@@ -19,7 +19,7 @@ import { hashDeToken } from "./enlace-colegiada";
 import { comoBytea, esFaltaDePimienta, pimientas } from "./pimienta";
 
 /**
- * La entrada del paciente (1621; docs/especificacion/atencion-a-pacientes.md §3), sin cuenta.
+ * La entrada del paciente (1439; docs/especificacion/atencion-a-pacientes.md §3), sin cuenta.
  *
  *  - La dirección es fija, una por servicio hasta que el jefe la cambie: HMAC-SHA256(pimienta, «argus:atencion:<id>»). La base guarda solo su sha256.
  *  - El QR de la tele es esa dirección más el sello del día: vale solo esa fecha del hospital. Es lo único que deja sacar turno.
