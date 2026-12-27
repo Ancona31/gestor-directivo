@@ -12,6 +12,8 @@ const base = vi.hoisted(() => ({
   /** El jefe confirma su PIN justo al leer su cuenta. */
   confirmaAlLeer: null as { id: string } | null,
   cuenta: null as EstadoCuenta | null,
+  /** Quién se eligió en un equipo sin PIN (app.sesion). */
+  elegido: null as string | null,
   /** Qué lectura falla (null: ninguna). */
   falla: null as "dispositivo" | "jefe" | "cuenta" | null,
   /** Cada lectura del estado del dispositivo: ¿contó como uso? */
@@ -27,6 +29,7 @@ vi.mock("@/lib/datos/sesion", async (original) => ({
     if (base.falla === "dispositivo") throw new Error("sin respuesta");
     return base.dispositivo;
   },
+  sesionVigente: async () => ({ personal_declarado_id: base.elegido }),
   jefeVigente: async () => {
     if (base.falla === "jefe") throw new Error("sin respuesta");
     return base.jefe;
@@ -93,6 +96,7 @@ beforeEach(() => {
   base.jefe = null;
   base.confirmaAlLeer = null;
   base.cuenta = null;
+  base.elegido = null;
   base.falla = null;
   base.marcas = [];
   base.usosDeCuenta = 0;
@@ -491,6 +495,19 @@ describe("proxy: de quién es la pestaña", () => {
     expect(await anota("/hoy")).toBe(SIN_NOMBRE);
     base.dispositivo = residente({ nombreFijo: false, personaId: null });
     expect(await anota("/hoy", {}, "ana")).toBe(SIN_NOMBRE);
+  });
+
+  it("donde se elige el nombre sin PIN, es de quien se eligió", async () => {
+    base.dispositivo = residente();
+    base.elegido = "beto";
+    const ana = (await anota("/hoy"))!;
+    base.dispositivo = residente({ nombreFijo: false, personaId: null });
+    const beto = await anota("/hoy", { rsc: "1" }, ana);
+    expect(beto).toMatch(/^[\w-]{22}$/);
+    expect(beto).not.toBe(ana);
+    expect(await anota("/hoy", { rsc: "1" }, beto!)).toBeUndefined();
+    base.elegido = "ana";
+    expect(await anota("/hoy", { rsc: "1" }, beto!)).not.toBe(beto);
   });
 
   it("la computadora del piso: bloqueada no es de nadie; abierta sin respuesta, de quien puso el PIN", async () => {
