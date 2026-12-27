@@ -160,11 +160,10 @@ Las preguntas sin prisa de cada módulo están en su relevo, en `docs/estado/mod
 
 ## Números de migración apartados
 
-La última en `develop` es la 1407. El número se da al abrir el PR; lo que no está aquí usa uno provisional.
+La última en `develop` es la 1408. El número se da al abrir el PR; lo que no está aquí usa uno provisional.
 
 | Del | Al | Sesión | Pedido |
 |---|---|---|---|
-| 1408 | 1408 | Quirófano | PR 318, diagnóstico en el complemento (96); entra después del 321 |
 | 1409 | 1409 | Administrativo | PR 323, base de la agenda (117); entra después del 318 |
 | 1411 | 1411 | Acceso | PR 328, registrar «impreso» en documentos; entra después del 324; en teléfono sigue «compartido» |
 | 1410 | 1410 | Acceso | PR 324 (era 1405); entra después del 323. Para cerrar fases 1 y 2: camas y horario sin rechazos de más, turno fuera de cupo repetido, hora propia en el historial y llaves con servicio |
