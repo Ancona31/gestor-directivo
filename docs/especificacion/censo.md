@@ -249,6 +249,13 @@ Botón de egreso con tipo: alta, defunción, traslado a otra unidad, alta volunt
   - **No se guarda, y se dice,** si otra persona movió, quitó o programó su cirugía mientras se egresaba. Si su hora ya pasó y nadie la cerró, primero se cierra.
   - **En ambulancia que todavía no está,** no se cancela nada, pero el motivo queda anotado: al irse se abre directo la hoja, con el motivo puesto y «Cambiar». Si su cirugía cambió desde entonces, se avisa y se vuelve a preguntar. «Deshacer» la alta demorada, cancelar el alta o cambiar de estado lo quita. Si se deshace el egreso, vuelve a su alta demorada con el motivo que tenía. Si otra persona lo corrige mientras alguien egresa con el de antes, no se guarda y se dice.
   - **Desde su ficha, la alerta sale sobre ella** y «Cancelar» la deja como estaba. Desde Resumen de piso, Pendientes, la barra «Sigue», otro embudo o un enlace directo, sale sobre la pantalla del egreso: ahí no hay una ficha abierta detrás.
+- **«Retirar por error» y «Anular ingreso» también quitan su cirugía** (Ángel, 27-dic; 1464), en el mismo guardado y todo o nada. No son un egreso: no cuentan en ninguna estadística.
+  - **La que se pidió en ese ingreso se cancela** con el motivo «Registro por error»: deja libre la sala, cancela el material y no cuenta como suspendida. También la que espera fecha.
+  - **La que ya venía de consulta externa conserva fecha, sala y material:** solo se separa del ingreso. Esto vale solo aquí; todo egreso de verdad la cancela.
+  - **Antes de confirmar, la misma tarjeta del egreso** dice qué se cancela. En «Retirar por error», el motivo se escribe ahí mismo: los mismos toques. En «Anular ingreso», uno más, solo si hay cirugía. Sin cirugía, todo sigue igual. «Cancelar» no cambia nada.
+  - **No se guarda, y se dice,** si la cirugía cambió mientras se veía. Al retirar, si su hora ya pasó y nadie la cerró, primero se cierra.
+  - **«Deshacer», en el aviso o en la tarjeta «Se canceló»:** el jefe, en los dos casos (después, con «Restituir» en Jefatura); quien anuló, solo lo suyo y durante el mismo plazo de anular, contado desde que anuló. La cirugía regresa si su lugar sigue libre; si no, queda por programar. La de consulta externa se vuelve a ligar si nadie la cambió. Lo que otra persona cambió después no se toca.
+  - **Anular un ingreso que venía de una urgencia** la quita como antes (0977) y no se puede regresar: ahí «Deshacer» es solo del jefe.
 
 ## 11. Columnas
 
