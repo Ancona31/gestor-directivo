@@ -634,11 +634,23 @@ test("varios seguidos en puntos distintos: ninguno se frena, y cada uno trae su 
   const filas = renglon(page, "Avisar al familiar");
   await expect(filas).toHaveCount(5);
   const puntos = await Promise.all([0, 1, 2, 3].map((i) => circulo(filas.nth(i)).boundingBox()));
-  const alturas = () =>
-    page
-      .locator("[data-pedido-hoy]")
-      .evaluateAll((rs) => rs.map((r) => Math.round(r.getBoundingClientRect().top)).join());
-  const antes = await alturas();
+  // Dónde están los renglones en cada cuadro que se pinta, sin repetir: a la base se le pregunta desde afuera y, con
+  // la máquina cargada, la lista ya se asentó cuando contesta.
+  await page.evaluate(() => {
+    const vistas: string[] = [];
+    const mirar = () => {
+      const renglones = [...document.querySelectorAll("[data-pedido-hoy]")];
+      const alturas = renglones.map((r) => Math.round(r.getBoundingClientRect().top)).join();
+      if (alturas !== vistas.at(-1)) vistas.push(alturas);
+      requestAnimationFrame(mirar);
+    };
+    mirar();
+    Object.assign(window, { vistas });
+  });
+  const vistas = () =>
+    page.evaluate(() => (window as unknown as { vistas: string[] }).vistas.slice());
+  const [antes] = await vistas();
+  expect(antes.split(",")).toHaveLength(5);
   const inicio = Date.now();
   for (const c of puntos) {
     await page.touchscreen.tap(c!.x + c!.width / 2, c!.y + c!.height / 2);
@@ -648,10 +660,10 @@ test("varios seguidos en puntos distintos: ninguno se frena, y cada uno trae su 
   await expect
     .poll(() => ids.map(cadena).join())
     .toBe("resuelto,resuelto,resuelto,resuelto,abierto");
-  // Nada se movió, tampoco al llegar lo que contestó la base.
-  expect(await alturas()).toBe(antes);
-  // La lista se asienta; en «4 hechos», cada uno el suyo.
+  // La lista se asienta de una vez. Hasta ese momento nada se movió, tampoco al llegar lo que contestó la base.
   await expect(filas).toHaveCount(1);
+  expect(await vistas()).toEqual([antes, antes.split(",")[0]]);
+  // En «4 hechos», cada uno el suyo.
   await page.locator("[data-plegados]").click();
   const suyos = page.locator("[data-cerrados] [data-deshacer-hecho]");
   await expect(suyos).toHaveCount(4);
