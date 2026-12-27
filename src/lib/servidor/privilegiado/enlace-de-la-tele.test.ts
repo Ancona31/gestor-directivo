@@ -22,7 +22,7 @@ function sesion(data: object) {
   return { s: { cliente: { schema: () => ({ rpc }) } } as unknown as SesionJefe, rpc };
 }
 
-describe("la dirección de la tele (1620)", () => {
+describe("la dirección de la tele (1432)", () => {
   beforeEach(() => {
     rpcPrivilegiado.mockReset();
     vi.stubEnv("ACCESO_PIMIENTA", BYTES.toString("base64"));

@@ -356,7 +356,7 @@ for PROTEGE in true false; do
     [[ $fallas != 0 ]] || echo "  ✓ protección $PROTEGE · $G: ${TODAS[*]} × nada, otro hospital, dos veces, rehecho${PASA[*]:+, ${PASA[*]}} ($((BIEN - C)))"
     [[ $ANTES_FALLAS == 0 ]] || fallas=1
     # En el CI autovacuum está apagado: sin estadísticas ni limpieza, lo de los cientos de guardados se busca de la peor manera.
-    if ((RENGLONES++ % 10 == 0)); then q -c 'vacuum analyze' >/dev/null; fi
+    if ((RENGLONES++ % 10 == 0)); then q -c 'vacuum (analyze, parallel 0)' >/dev/null; fi
   done
 done
 es "el otro hospital quedó igual" "$(de_carla)" "$CARLA_ANTES"

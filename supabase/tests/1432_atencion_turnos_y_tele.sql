@@ -1,4 +1,4 @@
--- 1620 · Turnos de la jefatura y la tele: llamar, cerrar, límite de un día, mensaje y dirección fija. Con dos hospitales (a y b)
+-- 1432 · Turnos de la jefatura y la tele: llamar, cerrar, límite de un día, mensaje y dirección fija. Con dos hospitales (a y b)
 -- y otro servicio del «a» (e): ninguno ve ni toca lo de los demás.
 begin;
 \ir lib/dos_hospitales.sql
@@ -204,4 +204,4 @@ do $$ begin assert app.atencion_del_dia() ? 'turnos', 'el suplente, sí'; end $$
 reset role;
 
 rollback;
-\echo '1620: turnos y tele ✓'
+\echo '1432: turnos y tele ✓'

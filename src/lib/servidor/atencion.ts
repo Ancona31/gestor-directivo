@@ -5,7 +5,7 @@ import {
   leerLaTele as leerConToken,
 } from "@/lib/servidor/privilegiado/enlace-de-la-tele";
 
-/** Puerta de las pantallas a la dirección de la tele (1620); lo privilegiado vive en privilegiado/enlace-de-la-tele.ts. */
+/** Puerta de las pantallas a la dirección de la tele (1432); lo privilegiado vive en privilegiado/enlace-de-la-tele.ts. */
 
 /** Lo que enseña quien abre `/tele/<token>` (sin sesión). */
 export async function leerLaTele(token: string, ip: string | null): Promise<LoDeLaTele> {

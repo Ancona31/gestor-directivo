@@ -14,7 +14,7 @@ import { hashDeToken } from "./enlace-colegiada";
 import { comoBytea, esFaltaDePimienta, pimientas } from "./pimienta";
 
 /**
- * La dirección fija de la tele de turnos (1620), con el mismo trato que las de Quirófano (1394): el token es
+ * La dirección fija de la tele de turnos (1432), con el mismo trato que las de Quirófano (1394): el token es
  * HMAC-SHA256(pimienta del servidor, «argus:tele-de-turnos:<id>»), la base guarda SOLO su sha256 y, como sale del id, la misma
  * dirección se puede volver a copiar cuando sea.
  *

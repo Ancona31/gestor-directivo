@@ -4,7 +4,7 @@ import { leerLaTele } from "@/lib/servidor/atencion";
 import { esRobot, responder } from "../../quirofano/dia/leer";
 
 /**
- * Lo que enseña la tele de turnos (1620), solo mientras su dirección abre. El token va en el cuerpo, no en la dirección, para
+ * Lo que enseña la tele de turnos (1432), solo mientras su dirección abre. El token va en el cuerpo, no en la dirección, para
  * que no quede en los registros. Sin caché. A un robot, nada.
  */
 export async function POST(peticion: NextRequest) {

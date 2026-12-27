@@ -54,7 +54,7 @@ async function pedirAcceso(
   page: Page,
   codigo: string,
   nombre: string,
-  categoria: { residente: string } | "base",
+  categoria: { residente: string; rotante?: boolean } | "base",
 ) {
   await page.goto(`/r/${codigo}`);
   await expect(page).toHaveURL(/\/registro$/);
@@ -66,6 +66,13 @@ async function pedirAcceso(
     await page.getByRole("radio", { name: /^Médico de base de/ }).click();
   } else {
     await page.getByRole("radio", { name: /^Residente/ }).click();
+    if (categoria.rotante)
+      await page
+        .locator("label")
+        .filter({ hasText: /^Rotante$/ })
+        .click();
+    // Sin grado no se sigue, tampoco un rotante.
+    await expect(page.getByRole("button", { name: "Continuar" })).toBeDisabled();
     await page.getByRole("button", { name: categoria.residente, exact: true }).click();
   }
   await page.getByRole("button", { name: "Continuar" }).click();
@@ -114,9 +121,13 @@ test("enlace → registro con PIN → aviso del tablero → autorizar → entra 
   await expect(page).toHaveURL(/\/configuracion\/personas$/);
   const bandeja = page.locator("[data-bandeja-solicitudes]");
   await expect(bandeja.getByText(nombre)).toBeVisible();
-  // «Autorizar» (1 toque); 5 s para deshacer y se manda.
-  await bandeja.getByRole("button", { name: `Autorizar a ${nombre}` }).click();
-  await expect(page.getByText(`${nombre} autorizada`)).toBeVisible();
+  // «Asignar después» (1 toque) autoriza sin guardia; 5 s para deshacer y se manda.
+  await bandeja
+    .getByRole("button", { name: `Asignar después la guardia de ${nombre} y autorizar` })
+    .click();
+  await expect(
+    page.getByText(`${nombre}: acceso autorizado; queda sin guardia`, { exact: true }),
+  ).toBeVisible();
   await expect.poll(() => estadoDe(nombre), { timeout: 15_000 }).toBe("autorizada");
   await page.reload();
   await expect(page.getByText("Nadie espera autorización")).toBeVisible();
@@ -147,6 +158,58 @@ test("enlace → registro con PIN → aviso del tablero → autorizar → entra 
   await otro.page.getByRole("button", { name: "Empezar" }).click();
   await expect(otro.page).toHaveURL(/\/hoy$/);
   await otro.contexto.close();
+});
+
+test("rotante: dice su grado; Jefatura lo corrige, pone su periodo y su guardia, y se ve cuándo entra", async ({
+  page,
+  browser,
+}) => {
+  const j = await sembrarJefatura();
+  const sufijo = j.jefe.split(" ").at(-1)!;
+  const nombre = `Emilio Tun Cauich ${sufijo}`;
+  await entrarJefe(page, j);
+  const codigo = await enlaceDeAccesos(page);
+  const telefono = await equipoNuevo(browser);
+  await pedirAcceso(telefono.page, codigo, nombre, { residente: "R5", rotante: true });
+  await expect(telefono.page.getByText(/Residente rotante R5/)).toBeVisible();
+  await telefono.contexto.close();
+
+  await page.goto("/configuracion/personas");
+  const renglon = page.locator("[data-solicitud]").filter({ hasText: nombre });
+  const enA = renglon.getByRole("button", { name: `A: autorizar a ${nombre} en esta guardia` });
+  // Sin su último día no se autoriza; con el periodo al revés, tampoco, y se dice.
+  await expect(enA).toBeDisabled();
+  const dia = (n: number) =>
+    psql(
+      `select ((now() at time zone app.zona_horaria_servicio('${j.servicioId}'))::date + ${n})::text`,
+    );
+  await expect(renglon.getByLabel("Rota del")).toHaveValue(dia(0));
+  await renglon.getByLabel("Rota del").fill(dia(10));
+  await renglon.getByLabel("Último día de su rotación").fill(dia(5));
+  await expect(renglon.getByText("El último día va después del primero.")).toBeVisible();
+  await expect(enA).toBeDisabled();
+  await renglon.getByLabel("Último día de su rotación").fill(dia(40));
+  // El grado llega puesto y se corrige tocándolo.
+  await renglon.getByRole("button", { name: `Grado de ${nombre}: R5. Cambiar` }).click();
+  await page.getByRole("menuitem", { name: "R4" }).click();
+  if (process.env.CAPTURAS)
+    for (const width of [1280, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.screenshot({ path: `${process.env.CAPTURAS}/rotante-${width}.png` });
+    }
+  await enA.click();
+  await expect.poll(() => estadoDe(nombre), { timeout: 15_000 }).toBe("autorizada");
+  expect(
+    psql(`select concat_ws(' ', r.grado, r.rotante, r.inicio_rotacion, r.fin_rotacion, g.nombre, a.desde)
+            from public.personal p join public.residentes r on r.personal_id = p.id
+            join public.guardia_asignaciones a on a.residente_id = p.id and a.anulado_en is null
+            join public.guardias g on g.id = a.guardia_id where p.nombre_completo = '${nombre}'`),
+  ).toBe(`R4 t ${dia(10)} ${dia(40)} A ${dia(10)}`);
+  // En la lista no sale «Sin guardia»: dice cuándo entra.
+  await page.goto("/configuracion/personas/residentes");
+  await expect(page.locator("[data-persona]").filter({ hasText: nombre })).toContainText(
+    /R4 · Entra a la A el .* a las 07:00/,
+  );
 });
 
 test("«No autorizar»: la persona lo ve al volver y su PIN se borra", async ({ page, browser }) => {

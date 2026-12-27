@@ -1,4 +1,4 @@
--- 1620 · Atención a pacientes, 1 de 8: los turnos de la jefatura y la tele (docs/especificacion/atencion-a-pacientes.md §5 y §6).
+-- 1432 · Atención a pacientes, 1 de 8: los turnos de la jefatura y la tele (docs/especificacion/atencion-a-pacientes.md §5 y §6).
 -- Sigue a 0031, 1372 y 1410, que ya daban el número por orden y con cupo: aquí se llama, se cierra y se enseña afuera.
 --
 --  · Límite de un solo día: turnos_jornadas.cupo; nulo, el del horario. Con 0 ese día no se dan turnos.

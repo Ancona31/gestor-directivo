@@ -86,7 +86,7 @@ export async function proxy(request: NextRequest) {
     throw e;
   });
   // Los enlaces públicos (sin sesión) también van sin caché, sin Referer y fuera de buscadores: el de
-  // la programación de la semana (E4C), el de la programación oficial (1394) y la tele de turnos (1620).
+  // la programación de la semana (E4C), el de la programación oficial (1394) y la tele de turnos (1432).
   if (
     esRutaSinRastro(request.nextUrl.pathname) ||
     esRutaProgramacionPublica(request.nextUrl.pathname) ||
