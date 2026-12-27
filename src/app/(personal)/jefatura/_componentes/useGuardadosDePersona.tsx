@@ -300,10 +300,15 @@ export function useGuardadosDePersona({
           const claveDeshacer = crypto.randomUUID();
           const puesto = loPusisteALas();
           return {
-            mensaje:
-              nuevo.rotante && nuevo.inicio && nuevo.fin
-                ? `${p.nombre} rota ${periodo(nuevo.inicio, nuevo.fin, anio)}. Al terminar se da de baja solo.`
-                : `${p.nombre} es de planta.`,
+            mensaje: !nuevo.rotante
+              ? `${p.nombre} es de planta.`
+              : !nuevo.fin
+                ? `${p.nombre} es rotante, sin fecha de fin.`
+                : `${p.nombre} rota ${
+                    nuevo.inicio
+                      ? periodo(nuevo.inicio, nuevo.fin, anio)
+                      : `hasta el ${fechaCorta(nuevo.fin, anio)}`
+                  }. Al terminar se da de baja solo.`,
             // Si ya estaba así, no hay nada suyo que deshacer.
             deshacer: igual
               ? undefined

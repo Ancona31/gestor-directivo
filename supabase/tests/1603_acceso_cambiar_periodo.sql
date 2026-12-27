@@ -78,6 +78,7 @@ reset role;
 do $$
 declare
   h constant date := pg_temp.hoy();
+  a1 constant uuid := pg_temp.k('res-a1');
   a2 constant uuid := pg_temp.k('res-a2');
   q constant text := 'select app.fn_cambiar_periodo(%L, true, %L, %L)';
 begin
@@ -100,12 +101,26 @@ begin
   update public.residentes set inicio_rotacion = h - 3 where personal_id = a2;
   insert into public.suplencias_guardia (unidad_id, servicio_id, dia, residente_id)
   values (pg_temp.k('ua'), pg_temp.k('sa'), pg_temp.dia(), a2), (pg_temp.k('ua'), pg_temp.k('sa'), h + 5, a2);
+  -- Falta Uno esos dos días.
+  update public.residentes set rotante = false, inicio_rotacion = null, fin_rotacion = null where personal_id = a1;
+  update public.guardia_asignaciones set anulado_en = now() where residente_id = a1 and anulado_en is null;
+  perform app.guardar_rotacion(pg_temp.k('sa'), h - 5, array[pg_temp.k('g-aB')], null);
+  insert into public.guardia_asignaciones (unidad_id, servicio_id, residente_id, guardia_id, desde)
+  values (pg_temp.k('ua'), pg_temp.k('sa'), a1, pg_temp.k('g-aB'), h - 1);
+  insert into public.ausentismos (unidad_id, servicio_id, personal_id, tipo, desde, hasta)
+  values (pg_temp.k('ua'), pg_temp.k('sa'), a1, 'vacaciones', h - 1, h + 5);
   set local role authenticated;
   assert pg_temp.falla(format(q, a2, h + 4, h + 12)) ->> 'pista' = 'suple_antes';
   reset role;
   delete from public.suplencias_guardia where residente_id = a2 and dia = pg_temp.dia();
   set local role authenticated;
   assert pg_temp.falla(format(q, a2, h + 6, h + 12)) ->> 'pista' = 'suple_antes';
+  perform app.fn_cambiar_periodo(a2, true, h + 5, h + 12);
+  -- Si a quien suplía lo dieron de baja, la agenda ya no enseña esa suplencia y no lo detiene.
+  reset role;
+  update public.personal set activo = false where id = a1;
+  set local role authenticated;
+  perform app.fn_cambiar_periodo(a2, true, h + 6, h + 12);
   perform app.fn_cambiar_periodo(a2, true, h + 5, h + 12);
   -- No se encima con una rotación anterior, tampoco al volver de planta.
   reset role;
@@ -117,7 +132,10 @@ begin
   perform app.fn_cambiar_periodo(a2, true, h - 9, h + 12);
   perform app.fn_cambiar_periodo(a2, false, null, null);
   assert pg_temp.falla(format(q, a2, null, h + 12)) ->> 'pista' = 'encimada';
+  -- Sin ninguna fecha no se encima: «Deshacer» regresa a quien no las tenía.
+  perform app.fn_cambiar_periodo(a2, true, null, null);
   perform app.fn_cambiar_periodo(a2, true, h - 9, h + 12);
+  perform app.fn_cambiar_periodo(a2, true, null, null, pg_temp.r(true, h - 9, h + 12));
   reset role;
   update public.residentes set inicio_rotacion = h - 9, fin_rotacion = h - 1 where personal_id = a2;
   set local role authenticated;

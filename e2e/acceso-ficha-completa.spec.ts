@@ -125,6 +125,7 @@ for (const [equipo, viewport] of [
       await guardar.click();
       await expect.poll(enBase).toBe(`t ${enDias(j, 0)} ${enDias(j, 40)}`);
       await expect(hoja).toHaveCount(0);
+      await expect(page.getByText(`${j.residente} rota del `)).toBeVisible();
       await foto(page, `${equipo}-6-rotacion-guardada`);
       await ficha.getByRole("button", { name: "Deshacer" }).click();
       await expect.poll(enBase).toBe("f");
@@ -139,6 +140,7 @@ for (const [equipo, viewport] of [
       await guardar.click();
       await expect.poll(enBase).toBe(`t ${enDias(j, 25)}`);
       await expect(hoja).toHaveCount(0);
+      await expect(page.getByText(`${j.residente} rota hasta el `)).toBeVisible();
 
       // El jefe nunca ve ni escribe el PIN: solo manda un código para que la persona cree otro.
       await ficha.getByRole("button", { name: /^Restablecer PIN/ }).click();

@@ -49,9 +49,11 @@ begin
   end if;
   -- Solo si cambia: quien ya tenía ese primer día puede mover el último.
   if coalesce(p_rotante, false) and (p_inicio is distinct from r.inicio_rotacion or not r.rotante) then
-    if exists (select from public.rotaciones_residente x
-                where x.residente_id = p_residente and x.servicio_id = j.servicio_id and x.anulado_en is null
-                  and x.fin >= coalesce(p_inicio, '-infinity')) then
+    -- Sin ninguna fecha no hay nada que encimar: así vuelve, al deshacer, quien no las tenía.
+    if (p_inicio is not null or p_fin is not null) and exists (
+      select from public.rotaciones_residente x
+       where x.residente_id = p_residente and x.servicio_id = j.servicio_id and x.anulado_en is null
+         and x.fin >= coalesce(p_inicio, '-infinity')) then
       raise exception 'Se encima con una rotación anterior' using errcode = '22023', hint = 'encimada';
     end if;
     if p_inicio > v_hoy and exists (select from public.guardia_asignaciones a
@@ -59,9 +61,11 @@ begin
                                        and a.desde <= v_dia and (a.hasta is null or a.hasta >= v_dia)) then
       raise exception 'Ya está en una guardia' using errcode = '22023', hint = 'ya_en_guardia';
     end if;
-    if exists (select from public.suplencias_guardia s
-                where s.residente_id = p_residente and s.servicio_id = j.servicio_id and s.dia >= v_dia and s.dia < p_inicio
-                  and p_inicio > v_hoy) then
+    -- Solo las suplencias que la agenda enseña: si ya no falta nadie, ese día no lo espera.
+    if p_inicio > v_hoy and exists (
+      select from public.suplencias_guardia s
+       where s.residente_id = p_residente and s.servicio_id = j.servicio_id and s.dia >= v_dia and s.dia < p_inicio
+         and app.agenda_guardia(j.servicio_id, s.dia, '{}', false) #>> '{suplente,id}' = p_residente::text) then
       raise exception 'Suple una guardia antes de ese día' using errcode = '22023', hint = 'suple_antes';
     end if;
   end if;
