@@ -170,6 +170,8 @@ create function pg_temp.datos_de(h text, letra text default 'a') returns table (
     ('telegram_entrantes', jsonb_build_object('resultado', 'prueba')),
     ('telegram_vinculos', jsonb_build_object('chat_id', n, 'paciente_id', null)),
     ('turnos', jsonb_build_object('canal', 'jefe')),
+    -- Hoy, en la hora de cada hospital.
+    ('turnos_jornadas', jsonb_build_object('fecha', (now() at time zone case pg_temp.hospital_de(h) when 'a' then 'America/Mexico_City' else 'America/Tijuana' end)::date)),
     ('valoracion_decisiones', jsonb_build_object('hijo_id', null)),
     ('valoracion_pedidos', jsonb_build_object('hijo_id', 2)),
     ('valoracion_vueltas', jsonb_build_object('siguiente', 'revalora', 'motivo', 'Dato ' || h)),

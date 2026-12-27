@@ -35,18 +35,8 @@ Origen de cada punto: `docs/especificacion/origen/administrativo.md` (**O**), `d
 - Guardias en rotación fija, una por día, de 07:00 a 07:00. (G)
 - Al entrar los R1: «Yo decido cada año» si se rearman las guardias o solo cambia quien entra y sale. La agenda lo recuerda antes. (26-dic)
 
-### Turnos de jefatura (fase 12)
-- Por orden de llegada, sin fichas prioritarias, con QR o tablet, horario y cupo por día. (O §6.4)
-- Un botón único de «siguiente paciente» y un aviso «¿sigues aquí?» sin sonido. (O §6.4)
-- El jefe ve a qué viene cada quien; la tele no lo muestra. (O §6.4)
-- La tele dice número e inicial. No se saca turno desde casa. Cada día empieza de cero, sin apartar turno. (26-dic)
-- Al acabarse las fichas, la tele lo dice con un mensaje que escribe el jefe y ofrece un enlace o QR. No hay lista de espera. Solo el jefe mete un turno fuera de cupo. (O §6.4)
-
-### Conflictos y autoconsulta (fase 12)
-- Se piden nombre, afiliación y CURP del paciente. Dice a qué viene; si es conflicto, lo escribe y elige al médico. (O §6.2 y §6.3)
-- Se le contesta en tercera persona y solo con estados simples. Programado: la fecha tentativa, con la leyenda de que puede cambiar. Suspendida: sin motivo, y que acuda con su médico tratante. (`docs/decisiones/2026-11-28-censo.md`, «Autoconsulta» y tercera ronda; manda sobre E-10 en lo de la fecha)
-- Los conflictos por médico solo los ve el jefe. (E-12)
-- Se genera un documento impreso que el paciente se lleva. (O §6.3)
+### Atención a pacientes: turnos, conflictos y autoconsulta (fase 12)
+- Maqueta aprobada por Ángel el 27-dic-2026. Todo lo aprobado está en `atencion-a-pacientes.md`, que manda sobre lo que se dijo antes de turnos, conflictos y autoconsulta, también en la parte 3 de este documento.
 
 ### Incapacidades y COCOIT (fase 12)
 - Días naturales desde la fecha de inicio. Un apartado para quienes esperan cirugía y se acercan a los 100 días; aviso a los 80 y a los 90. (O §1, P Parte XI)
