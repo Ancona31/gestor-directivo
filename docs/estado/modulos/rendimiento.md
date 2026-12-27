@@ -80,14 +80,13 @@ Ninguna tabla. `scripts/rendimiento/`: los guiones para repetir todo esto; cómo
 Usa la app completa y los datos de demostración. Todos los módulos usan sus metas y mediciones para cerrar una fase.
 
 ## Relevo
-RELEVO 27-dic-2026 (10:45 UTC)
+RELEVO 27-dic-2026 (12:10 UTC)
 - **En curso, por orden:** (1) 333 en 4039e542, lo prueba un ayudante en `dev259` (evidencia `r333b`): dictamen a Base y al Project Manager. (2) PR de la prueba 137. (3) Corrida de noche de las 07:30 UTC: un solo reporte al Project Manager al terminar (qué falló, de quién es, si algo es de la app). (4) 339 cuando Piso mande el sha nuevo. (5) Retomar Material (`r-material/PAUSA.md`). (6) Propuesta para que dos PR en verde no se rompan juntos: ya van tres casos (295 con 296, tipos del 332, 324 con 325). (7) `gentio.mjs` antes del PR 4 de la fase 3 de Base. (8) El 66 de Base, aún no llega.
-- **333, entregada: pasa en 2df3c761** (10:45 UTC). Base lo sube al PR; con el sha final, comparar contra 2df3c761 y no repetir todo si solo une `develop`.
-- **339 en 3a6de95c, EN CURSO:** lo corre un ayudante; guiones en `r339c`. Primero la franja roja del jefe sobre «Lo que sigue». Piso no cambia el sha hasta el resultado.
-- **362 (9bfad2ab) y 365 (09c71158), entregadas: pasan.** Menor en el 365: «datos del contrato, apagada» no comprueba la relectura; Material la corrige en su siguiente PR.
-- **359 y 364 los revisa Material** (orden del Project Manager, 10:26 UTC). Del 364 solo compruebo al final tres fallas: aviso falso en egreso, borrador retomado que pisa lo ajeno, y el aviso que se salta tras un rechazo. Guiones en `r364`.
-- **Completa 52079673707 (b5e9f33f), ROJA, ya reportada.** Causas: 364, 359, 362, 365. Inestables con Piso: `ficha-secciones-plegables:410`, `entrega-todo-lo-operado:190`, `censo-contraido:276`. Cuando el Project Manager avise que 364 y 359 están unidos, lanzar otra completa a mano; en verde, se enciende Acceso.
-- **La programada no ha salido:** revisar a las 12:00 UTC y, si no, avisar al Project Manager en una línea.
+- **333, 359, 362, 365 y 375: unidos.** La completa 52079673707 salió roja y ya se reportó; de sus causas solo falta el 364.
+- **339 (3a6de95c), entregada: no pasa.** Con Piso: (1) grave, la franja roja de la entrega; (2) media nueva, el toque se pierde tras «Deshacer» (0.1 a 0.5 s). Con el sha nuevo repetir esas dos, el renglón que cambia de alto, «Lo que sigue» y el uso normal; guiones en `r339c`, `specs/deshacer339.spec.ts`.
+- **376 (Base, 3e90eacd, menores del 333):** leído, sin correr. Con Base seis dudas; la 1 posible grave (iPad de pie y teléfono, pregunta de festivo sin nombre con otra ya tomada). Esperar su sha; guiones en `r376` (`plan.sh`).
+- **364 lo revisa Material;** yo compruebo al final tres fallas, ya confirmadas por Piso (aviso falso en egreso, borrador retomado que pisa lo ajeno, aviso saltado tras un rechazo). Esperar el sha; guiones en `r364`. Unido el 364, el Project Manager avisa y lanzo otra completa a mano; en verde, se enciende Acceso.
+- **La programada del 27-dic no salió;** avisado. Si la del 28 tampoco sale, proponer cómo asegurarla.
 - **357 (la prueba 137), unido.** Corrida completa lanzada a mano por encargo del Project Manager: 52079673707, sobre b5e9f33f. Mandar un solo reporte al terminar; con ella en verde se enciende Acceso. La programada nunca ha salido: su primera noche era la del 27-dic.
 - **Rojas conocidas de la noche:** la 137, y `terminar-a-la-vista:47` a 1024 × 480 (Acceso: el renglón «Administrativo» queda recortado, no tapado; por confirmar). Inestables vistas: `al-instante:380`, `guardado-sin-dudas:144`. Los tipos del 332 los corrigió el 348.
 - **Trampas:** la base local es una sola, así que las pruebas en vivo van una tras otra; recompilar `.next` al cambiar de sha. `pr240` puede estar en a85e4c34. Aviso diario de la corrida: 03:30 de Mérida.
