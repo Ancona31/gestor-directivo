@@ -1,32 +1,10 @@
 /**
- * Llamadas de la SESIÓN (cliente de quien pide) que usan privilegiado/enlace-colegiada.ts y
- * privilegiado/foto-acta.ts antes de tocar la clave de servicio (E4C, 0992–0993). Viven aquí para que
- * lo privilegiado quede en lo privilegiado: primero la base comprueba al moderador (o a quien ve la
- * colegiada) y que el ciclo o el acta son de SU unidad; solo con su respuesta actúa la clave.
+ * Llamadas de la SESIÓN (cliente de quien pide) que usa privilegiado/foto-acta.ts antes de tocar la
+ * clave de servicio (E4C, 0992). Viven aquí para que lo privilegiado quede en lo privilegiado: primero
+ * la base comprueba al moderador (o a quien ve la colegiada) y que el acta es de SU unidad; solo con su
+ * respuesta actúa la clave.
  */
 import type { ClienteSupabase } from "@/lib/datos/cookies";
-
-/** El enlace público de una colegiada (app.enlace_publico_de: moderador). */
-export function enlaceEnLaBase(cliente: ClienteSupabase, cicloId: string) {
-  return cliente.schema("app").rpc("enlace_publico_de", { p_ciclo: cicloId });
-}
-
-/**
- * Crear, cambiar o apagar el enlace (app.fn_enlace_publico: moderador). «al_cerrar» (1007): crear
- * solo si el ciclo nunca tuvo enlace; el que el moderador apagó sigue apagado.
- */
-export function cambiarEnlaceEnLaBase(
-  cliente: ClienteSupabase,
-  accion: "crear" | "cambiar" | "apagar" | "al_cerrar",
-  cicloId: string,
-  nuevo?: { id: string; hash: string; version: number },
-) {
-  return cliente.schema("app").rpc("fn_enlace_publico", {
-    p_accion: accion,
-    p_ciclo: cicloId,
-    ...(nuevo ? { p_id: nuevo.id, p_hash: nuevo.hash, p_version: nuevo.version } : {}),
-  });
-}
 
 /** Reserva el archivo de la foto del acta firmada (app.fn_reservar_foto_acta: moderador). */
 export function reservarFotoActaEnLaBase(

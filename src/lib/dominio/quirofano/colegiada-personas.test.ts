@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  avisoAlQuitar,
   buscarServicio,
   correoLimpio,
   directorioDeLaBase,
@@ -210,5 +211,28 @@ describe("pegar una lista", () => {
     expect(buscarServicio("", SERVICIOS)).toBeNull();
     expect(iniciales("Dra. Ana Chablé Pech")).toBe("AC");
     expect(sinTitulo("Enf. Luis Pat")).toBe("Luis Pat");
+  });
+});
+
+describe("lo que se dice al quitar a alguien", () => {
+  const ahora = Date.parse("2026-12-26T16:44:00Z");
+  const en = "2026-12-26T16:42:00Z";
+  const por = { nombre: "Dra. Ana Cámara", tipo: null, grado: null, tu: false };
+  const aviso = (ya: Parameters<typeof avisoAlQuitar>[1], enlace: string | null) =>
+    avisoAlQuitar("Luz Prueba", ya, enlace, "America/Tijuana", ahora);
+
+  it("la quité yo, también si repito", () => {
+    const mio = { titulo: "Se quitó a Luz Prueba.", mensaje: "Ya no entra a la colegiada." };
+    expect(aviso(null, null)).toEqual(mio);
+    expect(aviso({ por: { ...por, tu: true }, en }, null)).toEqual(mio);
+    expect(aviso(null, "El enlace cambió: reparte el nuevo.").mensaje).toBe(
+      "Ya no entra a la colegiada. El enlace cambió: reparte el nuevo.",
+    );
+  });
+
+  it("ya la había quitado otra persona: quién y cuándo", () => {
+    const r = aviso({ por, en }, null);
+    expect(r.titulo).toBe("Ya se había quitado a Luz Prueba.");
+    expect(r.mensaje).toMatch(/Cámara · 08:42, hace 2 min\.$/);
   });
 });
