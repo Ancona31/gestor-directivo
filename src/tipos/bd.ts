@@ -230,8 +230,13 @@ export type Database = {
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
 "atencion_enlace_de":
-{ Args: { "p_canal": string }; Returns: Record<string, unknown>
-                           },
+{ Args: { "p_canal": string }; Returns: unknown
+                          SetofOptions: {
+        from: "*"
+        to: "atencion_enlaces"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "atencion_entrar":
 { Args: { "p_canal": string,"p_curp": string,"p_ip": string,"p_nombre": string,"p_nss": string }; Returns: Json
                            },
@@ -249,6 +254,9 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
+"atencion_turno_para":
+{ Args: { "p_motivo": Database["public"]['Enums']["motivo_turno"],"p_persona": string,"t": Omit<Database["public"]['Tables']["turnos"]['Row'], Database["public"]['Tables']["turnos"]['ComputedFields']> }; Returns: string
+                           },
 "ausentes":
 { Args: { "p_desde": string,"p_hasta": string }; Returns: {
               "desde": string,"hasta": string,"motivo": string,"nombre": string,"personal_id": string,"tipo_personal": string

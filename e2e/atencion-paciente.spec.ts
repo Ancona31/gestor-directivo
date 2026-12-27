@@ -53,6 +53,8 @@ test("con el QR saca turno; desde su casa escribe y lee la respuesta", async ({
          where servicio_id = '${j.servicioId}'`);
   await entrarJefe(page, j);
   await page.goto("/administrativo/atencion");
+  // La página llega por partes: hasta que se ve, el toque se pierde.
+  await expect(page.getByText("Tele", { exact: true })).toBeVisible();
   await page.getByText("Tele", { exact: true }).click({ force: true });
   await page.getByRole("button", { name: "Crear la dirección" }).first().click();
   const direccion = page.locator("[data-direccion=tele]");
