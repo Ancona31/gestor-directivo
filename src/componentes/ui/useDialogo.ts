@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, type KeyboardEvent } from "react";
+import { mostrarDialogo, olvidarTurno } from "./orden-de-dialogos";
 import { prefiereMenosMovimiento } from "./resorte";
 
 const enfocables =
@@ -21,9 +22,10 @@ export function useDialogo(abierto: boolean) {
       d.removeAttribute("data-cerrando");
       const escena = document.querySelector<HTMLElement>("[data-escena]");
       if (escena) escena.style.transformOrigin = `50% ${window.scrollY + window.innerHeight / 2}px`;
-      d.showModal();
+      mostrarDialogo(d);
       return;
     }
+    if (!abierto) olvidarTurno(d);
     if (!abierto && d.open) {
       if (prefiereMenosMovimiento()) {
         d.close();
