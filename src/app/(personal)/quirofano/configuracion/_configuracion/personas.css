@@ -238,28 +238,6 @@
 }
 
 /* ── Enlace público y actas (E4C) ────────────────────────────────────────── */
-.ea-url {
-  overflow-wrap: anywhere;
-  font-variant-numeric: tabular-nums;
-}
-.ea-tramo {
-  display: inline-block;
-  max-width: 100%;
-}
-.ea-tap {
-  width: 100%;
-  text-align: left;
-}
-.ea-tap:active {
-  background: var(--color-superficie-presionada);
-}
-.ea-tap:disabled {
-  opacity: 0.5;
-}
-.ea-tap > svg {
-  margin-left: auto;
-  color: var(--color-texto-terciario);
-}
 .ea-actas {
   display: flex;
   flex-direction: column;
