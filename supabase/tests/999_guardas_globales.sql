@@ -1613,6 +1613,11 @@ begin
     ('app.fn_cambiar_guardia(uuid, uuid, jsonb, uuid, date)', '{authenticated}'),
     -- 1437 · Acceso: el periodo completo de la rotación, desde la ficha.
     ('app.suple_ese_dia(uuid, uuid, date)', '{}'),
+    -- 1450 · Agenda: el suplente cuenta solo dentro de su rotación.
+    ('app.agenda_visto_de_guardia(uuid, date, jsonb)', '{}'),
+    ('app.ausencia_antes_de(uuid, uuid, bigint, text, date)', '{}'),
+    ('app.rota_ese_dia(uuid, uuid, date)', '{}'),
+    ('app.falto_ese_dia(uuid, uuid, date)', '{}'),
     ('app.fn_cambiar_periodo(uuid, boolean, date, date, jsonb, uuid)', '{authenticated}'),
     ('app.fn_deshacer_reactivacion(uuid, jsonb, uuid)', '{authenticated}'),
     ('app.fn_rechazar_solicitudes(uuid[], jsonb)', '{authenticated}'),
