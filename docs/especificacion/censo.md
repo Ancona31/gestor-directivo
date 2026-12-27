@@ -102,6 +102,9 @@ No se capturan INR ni TTPa. Hb posquirúrgica: < 10 solo rojo y una notificació
 - **Es un laboratorio, no un texto.** Lo que pide la VPO o la VPA y el «Laboratorio» escrito en «Agregar pendiente» se capturan en «Capturar laboratorios», con lo que falta ya puesto. Se ve en Laboratorios, histórico, pase, Censo y su hoja, protocolo y revaloración, y **detiene igual** (Hb y glucosa con los cortes del servicio). Cambia lo del 6-dic.
 - **Tres toques:** abrir el pendiente, elegir el día y «Guardar». El día nunca viene puesto. La unidad, solo si no hay duda.
 - **Lo que no está claro se pregunta:** «Hb pre» → ¿es la hemoglobina u otro estudio?; un número sin unidad → «¿En qué unidad?», con «Sin unidad».
+- **Se reconoce con otras palabras:** «QS de 6 elementos», «Hemograma», «BH/QS», «tiempos» van a sus renglones; «prequirúrgicos» y «perfil preoperatorio» piden Hb, TP, plaquetas y glucosa. Lo que se parece («Azúcar en sangre») o no se reconoce se pregunta: «¿Qué resultado es?». La tabla de formas está en `supabase/tests/1440_resultado_del_valorador.sql` y se comprueba igual en la base y en la pantalla.
+- **Un «Hb 8.5» escrito como resultado de otro estudio** no se guarda en texto: pasa a su renglón y la persona lo revisa antes de guardar. La base también lo rechaza.
+- **Glucosa capilar: solo avisa** (Ángel, 26-dic). Con el mismo corte del servicio que la de laboratorio sale el aviso que ya existe, al tratante y al jefe, y pide confirmarla con una glucosa de laboratorio. No detiene ni saca de «Listo para programar»; corregida o anulada, el aviso se retira.
 - **Fuera del catálogo** (proBNP) también se ve y cierra su pendiente; sin rango, no se juzga: el Censo nunca dice «En rango» por él. «Sin laboratorios» solo sale si no hay ninguno.
 - **Solo la foto:** «Solo tengo la foto» lo cierra y dice «Solo foto: no cuenta para los avisos». Lo marcado con botón sigue pidiendo su número.
 - **Un solo guardado** cierra el pendiente y crea el laboratorio; «Deshacer» regresa las dos cosas y el «Corregir…» que nació.
@@ -231,6 +234,25 @@ Una guardia va de 07:00 a 07:00, en la hora de la unidad. Mientras la pasada no 
 - **Ingresos y egresos:** los que entraron o salieron en la guardia. «Con pendientes» y «sin cama» son de este momento, y la pantalla lo dice («ahora»).
 - **Pase de hoy:** vistos hoy, de los internados ahora; «pendientes nuevos» son los agregados a mano hoy, sin los anulados.
 - **De este momento, y así se rotulan:** Ocupación, Salidas y Pendientes.
+
+### 13 ter. La entrega enseña todo lo que se operó (Ángel, 26-dic; 1403)
+
+«debe mostrar todo, a final de cuentas es una cirugía. No es como que esté limitado a un paciente. Te tiene que mostrar todo lo que se hizo pues en la guardia.»
+
+- **Un solo conjunto:** el de 13 bis. La entrega toma de ahí lo que ya entró a quirófano: lo realizado y la urgencia sin cerrar. La cuenta sale en la revisión final («Cirugías · 5 realizadas · 1 por operar») y es la misma, con las mismas palabras, de «Cómo va la guardia» y de «Cirugías hoy» del tablero del jefe. Cuenta también lo programado que no ha entrado; eso no trae renglón. La realizada sin ninguna hora se cuenta, pero tampoco trae renglón. Solo cuando hay diferencia, debajo de la cuenta dice por qué: «2 sin renglón: 1 programada que no ha entrado y 1 sin hora».
+- **La urgencia sin cerrar es «por operar» en las tres pantallas, nunca operada** (26-dic). Sigue saliendo: su tarjeta va en «Por operar», no en «Posoperados», y dice a qué hora entró y que falta registrar cómo terminó. La de quien no se internó, en «Por operar, sin internarse».
+- **En la tarjeta del paciente**, todas sus cirugías de la guardia, en orden de entrada. Cada una dice cuándo entró, la sala si tuvo, cuál fue, quién operó, si hubo complicaciones (y cuál) y cuánto sangró. Si la urgencia no se ha cerrado, lo dice. La que nunca se ligó a su ingreso sale en la tarjeta de ese paciente.
+- **En la revisión final, sin agregar toques:**
+  - «Operados sin internarse»: con los mismos datos de su cirugía.
+  - «De guardias anteriores»: cada una dice de qué guardia es y no cuenta otra vez.
+    - Si su guardia ya había entregado, la que se cerró después.
+    - Si su guardia nunca entregó, o el jefe la dio por entregada, **todas** sus cirugías, también las que cerró a tiempo (26-dic). Salen en la siguiente entrega que se haga. Con varias guardias seguidas sin entregar salen todas, cada una con el nombre de la suya. Mientras esa guardia todavía pueda entregar, las enseña ella.
+    - Cada una sale una sola vez y no se pierde; lo que ya dijo una entrega hecha no cambia. La que se dijo sin cerrar vuelve a salir cuando se cierra.
+    - En un servicio que nunca ha entregado, lo de la última semana.
+  - **Cierre anulado y vuelto a cerrar** (26-dic): si dice lo mismo que ya se entregó, no sale. Si algo cambió, sale una vez en la siguiente entrega como «Corregida después de entregarse». Quién lo cerró y a qué hora se capturó no cuentan como cambio.
+- **Ingreso posquirúrgico sin su cirugía registrada:** sale operado en la guardia en que ingresó, aunque se capture cuando el paciente ya entró a otra cirugía.
+- **Las horas** son las del hospital. Los datos del paciente son los de ahora. De una entrega ya cerrada se guarda lo de siempre (cuántos pacientes, cuántos por sección y los pendientes que quedaron) y no cambia.
+- **«Cirugías hoy» del jefe:** las de la guardia en curso, de 07:00 a 07:00. Las suspendidas se dicen aparte y no suman. El calendario de abajo sigue siendo la programación del día.
 
 ## 14. Encabezado y estadística del día
 
