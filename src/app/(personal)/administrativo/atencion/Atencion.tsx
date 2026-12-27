@@ -443,7 +443,7 @@ function Ficha({
               {s ? "Reprogramar" : "Programar"}
             </EnlaceTransicion>
           ) : null}
-          {c && s?.contesta !== false ? (
+          {c && (!s || s.persona) ? (
             <Boton variante={t || programar ? "gris" : "tintado"} onClick={alContestar}>
               Contestar
             </Boton>
@@ -498,6 +498,11 @@ function Detalle({ caso: c }: { caso: Caso }) {
           <Dato nombre="Pidió su fecha">{enVeces(c.veces)}</Dato>
         ) : null}
         <Telefono numero={c.telefono} antes={c.telefonoAntes} />
+        {c.suspension?.varios ? (
+          <Dato nombre="Teléfono">
+            Entró más de una persona con sus datos. Búscalo en su expediente.
+          </Dato>
+        ) : null}
         {c.correo ? <Dato nombre="Correo">{c.correo}</Dato> : null}
       </dl>
       {c.antes.length ? (

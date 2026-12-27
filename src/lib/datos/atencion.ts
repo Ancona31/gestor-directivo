@@ -22,7 +22,7 @@ import {
   type Salida,
   type SesionJefe,
 } from "./jefatura/comun";
-import { leerColaSuspendidas } from "./quirofano/cierre";
+import type { SuspendidaBd } from "./quirofano/cierre";
 import { guardarConfiguracion } from "./jefatura/configuracion";
 
 /**
@@ -37,13 +37,14 @@ export async function leerAtencion(
 ): Promise<Atencion> {
   const [{ data, error }, cola, suyos] = await Promise.all([
     cliente.schema("app").rpc("atencion_del_dia"),
-    leerColaSuspendidas(cliente),
+    cliente.schema("app").rpc("cola_suspendidas"),
     cliente.schema("app").rpc("atencion_suspendidas"),
   ]);
-  const falla = error ?? suyos.error;
+  const falla = error ?? cola.error ?? suyos.error;
   if (falla) throw new Error(`No se pudieron leer los turnos: ${falla.message}`);
   const atencion = leer(data, direccion);
-  return { ...atencion, suspendidos: leerSuspendidos(cola, suyos.data, atencion.hoy) };
+  const lista = (cola.data ?? []) as unknown as SuspendidaBd[];
+  return { ...atencion, suspendidos: leerSuspendidos(lista, suyos.data, atencion.hoy) };
 }
 
 /** Las quejas de otro mes; `mes`, cualquiera de sus días. */
@@ -139,6 +140,8 @@ export interface ContestarCaso {
   /** El caso o, si es de los suspendidos, su cirugía. */
   caso: string;
   suspendida: boolean;
+  /** De los suspendidos, a quién se le contesta: el que se veía al abrir. */
+  persona: string | null;
   texto: string;
   visto: string | null;
   clave: string;
@@ -148,10 +151,15 @@ export async function contestarCaso({ cliente }: SesionJefe, c: ContestarCaso): 
   const app = cliente.schema("app");
   const lo = { p_texto: c.texto, p_visto: c.visto ?? undefined, p_clave: c.clave };
   const { data, error } = await (c.suspendida
-    ? app.rpc("fn_contestar_suspendida", { p_cirugia: c.caso, ...lo })
+    ? app.rpc("fn_contestar_suspendida", { p_cirugia: c.caso, p_persona: c.persona!, ...lo })
     : app.rpc("fn_contestar_caso", { p_caso: c.caso, ...lo }));
   if (error) return mal(mensajeDeBase(error));
-  if ((data as { choque?: true }).choque)
+  const queda = data as { choque?: true; otro?: true };
+  if (queda.otro)
+    return malRefrescando(
+      "No se envió: entró otra persona con los datos de este paciente. Confirma quién es en su expediente.",
+    );
+  if (queda.choque)
     return malRefrescando(
       "Alguien más ya le contestó. Abre el caso otra vez para ver qué le dijo.",
     );
