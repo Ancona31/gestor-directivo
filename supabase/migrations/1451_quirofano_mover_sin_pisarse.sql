@@ -901,7 +901,7 @@ begin
    where x.servicio_id = v_servicio and x.cirugia_id = p.cirugia_id and x.anulada_en is null
    order by x.creado_en desc limit 1;
   v_avisos := v_avisos
-              || app.quirofano_aviso_cirujano(v_servicio, (select x.cirujano_id from public.cirugias x where x.id = p.cirugia_id), p.fecha)
+              || app.quirofano_aviso_cirujano(v_servicio, (select coalesce(x.cirujano_id, (select e.medico_tratante_id from public.estancias e where e.id = x.estancia_id and e.servicio_id = v_servicio)) from public.cirugias x where x.id = p.cirugia_id), p.fecha)
               || app.quirofano_aviso_vigencia(p.cirugia_id, p.fecha)
               || case when m.id is not null and m.estado <> 'confirmado'
                       then jsonb_build_array(jsonb_build_object('clave', 'material_sin_confirmar', 'texto',
