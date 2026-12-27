@@ -208,7 +208,7 @@ La última en `develop` es la 1456; la 1417, la 1423, la 1435 y la 1449 no se us
 | 1466 | 1466 | Material | PR 392, separación entre hospitales, su parte; lo pasa Base en 0474e9931; espera la consulta |
 | 1467 | 1467 | Administrativo | PR 393, separación entre hospitales, su parte; lo pasa Base en 8d79016c7, con MCP sí |
 | 1468 | 1468 | Administrativo | Lista y pasos del turno en la tele (123), si lleva migración; revisa Acceso |
-| 1469 | 1470 | Quirófano | 121: los días que cubre la colegiada (1469, construida; revisa Material) y la copia de la programación (1470, en construcción); detrás del 378 |
+| 1469 | 1470 | Quirófano | 121: los días que cubre la colegiada (1469, PR 400; lo pasa Material en d2ffe0f38, con MCP sí; archivos por ver) y la copia de la programación (1470, construida; lleva una falla menor de la parte 1: compromisos, la semana en que la junta cambia de día); en su turno |
 | Por dar | Por dar | Acceso | Quitar la escritura directa, días después de encender |
 | 1600 | 1619 | Acceso | Provisionales del 120 |
 | 1620 | 1659 | Administrativo | Provisionales del 118 |
