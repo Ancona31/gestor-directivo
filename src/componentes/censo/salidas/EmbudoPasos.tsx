@@ -128,6 +128,8 @@ export interface PropsEmbudoPasos {
   };
   /** Lo que la base no compara al guardar y aquí se revisa justo antes (vigente.tsx). Sin ella, todo si no hay `visto`. */
   revisa?: readonly DatoVigente[];
+  /** De eso, lo que con estas respuestas la base sí mira al guardar, y dice mejor qué falta. */
+  loMiraLaBase?: (a: Respuestas) => readonly DatoVigente[];
 }
 
 type Guardar = (f: () => Promise<ResultadoGuardado>) => Promise<ResultadoGuardado>;
@@ -168,6 +170,7 @@ export function EmbudoPasos({
   borrador,
   visto,
   revisa,
+  loMiraLaBase,
 }: PropsEmbudoPasos) {
   const ruta = usePathname();
   const [a, setA] = useState<Respuestas>(inicial);
@@ -316,13 +319,14 @@ export function EmbudoPasos({
       setDir(-1);
       return;
     }
-    await correr(() => alGuardar(respuestas, inmediata));
+    await correr(() => alGuardar(respuestas, inmediata), false, loMiraLaBase?.(respuestas));
   }
 
   /** Un guardado a la vez. `aparte`: su error no va en el embudo, lo dice quien lo pidió. */
   async function correr(
     hacer: () => Promise<ResultadoGuardado>,
     aparte = false,
+    sinMirar?: readonly DatoVigente[],
   ): Promise<ResultadoGuardado> {
     const falla = { ok: false, codigo: "red", error: TEXTO_SIN_RESPUESTA } as const;
     if (enviandoRef.current) return falla;
@@ -332,7 +336,7 @@ export function EmbudoPasos({
     setAvisosFijos(vigente.cambios);
     let guardado = false;
     try {
-      const no = await vigente.revisar();
+      const no = await vigente.revisar(sinMirar);
       const r: ResultadoGuardado = no ? { ok: false, codigo: "dato", error: no } : await hacer();
       guardado = r.ok;
       if (r.ok) olvidarBorrador();

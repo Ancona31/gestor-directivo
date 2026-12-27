@@ -387,3 +387,22 @@ test("interconsulta que otra persona contesta mientras tanto: no se contesta dos
   await expect(page.getByText("Ya no está abierta").locator("visible=true")).toBeVisible(T);
   expect(vueltas(d)).toBe(antes);
 });
+
+test("egreso: «Ya no aplican» no se lleva un pendiente que otra persona agregó mientras tanto", async ({
+  page,
+}) => {
+  const d = await armar({ estado: "listo_para_alta", pendientes: ["curacion"] });
+  await entrarComoResidente(page, d.s);
+  await page.goto(`/censo/${d.id}/egreso`);
+  await esperarHidratacion(pantalla(page).getByRole("button").first());
+  await toca(page, "Por sus medios");
+  await expect(pregunta(page)).toHaveText("Tiene 1 pendiente abierto");
+  await d.otra("fn_crear_pendiente", { p_estancia: d.id, p_tipo: "rx_control" });
+  await toca(page, "Ya no aplican");
+  await expect(aviso(page, "pendientes")).toContainText("Ahora: 2 abiertos", T);
+  await expect(pantalla(page)).toContainText(NO_SE_GUARDO);
+  expect(estancia(d.id, "egreso_tipo")).toBe("");
+  await expect(pregunta(page)).toHaveText("Tiene 2 pendientes abiertos");
+  await toca(page, "Ya no aplican");
+  await expect.poll(() => estancia(d.id, "egreso_tipo"), T).toBe("alta");
+});

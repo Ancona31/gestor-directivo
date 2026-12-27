@@ -129,6 +129,7 @@ export function memoriaDeLoVisto(primera: Lectura) {
     },
     seVio: () => void (vista = pantalla),
     loVisto: () => vista?.vigente ?? null,
+    enPantalla: () => pantalla.vigente,
     retomar: (l: Lectura | null) => void (vista = l),
     seRechazo: () => void (rechazo = Date.now()),
     /** ¿Hay algo que no se ha visto? `leida`: la firma de lo que la base dice en este momento. Con decirlo, queda avisado. */
@@ -238,7 +239,7 @@ export function useVigente({
       if (v || !comparado || revisados.length) memoria.retomar(v && lectura(v));
     },
     /** null: se puede guardar. Si no, por qué no. */
-    revisar: async (): Promise<string | null> => {
+    revisar: async (sinMirar: readonly DatoVigente[] = []): Promise<string | null> => {
       if (!(await esperarLoDeAhora(TOPE_LECTURA_MS))) return SIN_LEER;
       // La lectura trajo otra pantalla (ya egresó, ya se contestó): eso es lo que se ve.
       if (!montado.current) return CAMBIO_AL_ELEGIR;
@@ -253,7 +254,10 @@ export function useVigente({
         }
         // Ya no está en el censo: la base dice qué pasó.
         if (!enLaBase) return null;
-        leida = lectura(enLaBase).firma;
+        // Lo que la base sí mira con lo contestado no se adelanta aquí.
+        const enPantalla = memoria.enPantalla();
+        const suelto = enPantalla && sinMirar.map((d) => [d, enPantalla[d]] as const);
+        leida = lectura({ ...enLaBase, ...(suelto && Object.fromEntries(suelto)) }).firma;
       }
       const sinVer = memoria.sinVer(leida);
       if (!sinVer) return null;

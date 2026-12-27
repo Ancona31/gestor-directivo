@@ -577,6 +577,8 @@ export function EmbudoEgreso({ p, contexto }: { p: PacienteSalida; contexto: Con
           // «Deshacer» en la barra (la base lo deshace hasta el corte, 0215). Los demás egresos
           // (defunción, traslado, voluntaria, en evolución) conservan «Revisa y confirma».
           sinRevision={(a) => egresoSinRevision(contexto.estado, inicial, a)}
+          // Uno por uno: la base no egresa con uno sin decidir, y dice cuál es. «Ya no aplican» se lleva todos: aquí se miran.
+          loMiraLaBase={(a) => (a.pend === "uno_por_uno" ? ["pendientes"] : [])}
           textoConfirmar={textoConfirmarEgreso}
           sobrio={(a) => a.tipo === "defuncion"}
           debajoDelPrimero={
