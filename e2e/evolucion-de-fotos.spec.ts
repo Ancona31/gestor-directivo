@@ -15,6 +15,7 @@ import {
   sembrarJefatura,
   type Jefatura,
 } from "./apoyo/supabase";
+import { dedosEn, puntoDe } from "./apoyo/dedos";
 import { abrirBloque } from "./apoyo/tarjeta";
 
 /**
@@ -481,6 +482,209 @@ test("la serie con foto: ficha, un renglón en completados, tira con hueco, viso
   );
   await f.locator("[data-espacio-adjuntos]").scrollIntoViewIfNeeded();
   await captura(page, "08-espacio-aviso-telefono-390-claro");
+  await page.context().close();
+});
+
+const porcentaje = (capa: Locator) => capa.locator("[data-porcentaje-zoom]");
+/** Dónde y de qué tamaño se ve una foto. */
+const verFoto = (l: Locator) =>
+  l.evaluate((i) => {
+    const r = i.getBoundingClientRect();
+    return { x: r.x, y: r.y, ancho: r.width, alto: r.height };
+  });
+
+/** La evolución de la serie, abierta sobre la tarjeta. */
+async function abrirEvolucion(page: Page, e: Escena) {
+  const f = await ficha(page, e);
+  await f.locator(`[data-linea-serie="${e.serieId}"]`).getByRole("button").first().click();
+  const hoja = page
+    .locator("dialog[open]:not([data-tarjeta-paciente])")
+    .filter({ has: page.locator("[data-evolucion]") });
+  await expect(hoja).toBeVisible();
+  return { f, hoja };
+}
+
+test("zoom con los dedos (pedido 91): pellizcar, doble toque, mover, pasar de foto y bajar para cerrar", async ({
+  browser,
+}) => {
+  const semilla = await browser.newPage();
+  const e = await escena(semilla);
+  await semilla.close();
+  const page = await entrar(browser, e.j, { ancho: 390, alto: 844 });
+  const { f, hoja } = await abrirEvolucion(page, e);
+  const lugarHoja = () => verFoto(hoja.locator("[data-evolucion]"));
+  await hoja.getByRole("button", { name: "Ver en grande" }).click();
+  const v = visor(page);
+  const foto = v.locator("img[data-foto-visor='lista']");
+  await expect(foto).toBeVisible({ timeout: 20_000 });
+  const atras = await lugarHoja();
+  const vista = v.locator("[data-visor-vista]");
+  const posicion = v.locator("[data-visor-posicion]");
+  const dedos = await dedosEn(page);
+  const quieta = async () => {
+    let antes = "";
+    await expect
+      .poll(async () => {
+        const ahora = JSON.stringify(await verFoto(foto));
+        const igual = ahora === antes;
+        antes = ahora;
+        return igual;
+      })
+      .toBe(true);
+    return verFoto(foto);
+  };
+
+  await test.step("pellizcar amplía hacia los dedos", async () => {
+    const antes = await quieta();
+    const p = await puntoDe(vista, 0.35, 0.45);
+    await dedos.pellizcar(p, 80, 200);
+    await expect(porcentaje(v)).toHaveText("250 %");
+    const luego = await quieta();
+    // El punto entre los dedos no se mueve (salvo lo que la orilla obligue: aquí, nada a lo alto).
+    expect((p.y - luego.y) / luego.alto).toBeCloseTo((p.y - antes.y) / antes.alto, 2);
+    expect((p.x - luego.x) / luego.ancho).toBeCloseTo((p.x - antes.x) / antes.ancho, 2);
+  });
+
+  await test.step("ampliada, un dedo la mueve y no cambia de foto ni cierra", async () => {
+    const antes = await quieta();
+    const p = await puntoDe(vista, 0.6, 0.4);
+    await dedos.deslizar(p, { x: p.x - 60, y: p.y + 40 }, { quieto: true });
+    const luego = await quieta();
+    expect(luego.x - antes.x).toBeLessThan(-35);
+    expect(luego.y - antes.y).toBeGreaterThan(20);
+    await expect(posicion).toHaveText("4 de 4");
+    // Lanzada, se detiene en la orilla: la foto siempre llena la vista a lo ancho.
+    await dedos.deslizar(p, { x: p.x + 150, y: p.y }, { pasos: 4 });
+    const caja = (await vista.boundingBox())!;
+    expect((await quieta()).x).toBeLessThanOrEqual(caja.x + 1);
+  });
+
+  await test.step("doble toque: regresa a 100 % y vuelve a ampliar", async () => {
+    await dedos.tocarDosVeces(await puntoDe(vista));
+    await expect(porcentaje(v)).toHaveText("100 %");
+    await page.waitForTimeout(400);
+    await dedos.tocarDosVeces(await puntoDe(vista, 0.3, 0.5));
+    await expect(porcentaje(v)).toHaveText("250 %");
+    await v.getByRole("button", { name: "Regresar a 100 %" }).tap();
+    await expect(porcentaje(v)).toHaveText("100 %");
+    await quieta();
+  });
+
+  await test.step("sin ampliar, deslizar pasa de foto; el toque que sigue cuenta", async () => {
+    const p = await puntoDe(vista, 0.3, 0.5);
+    await dedos.deslizar(p, { x: p.x + 200, y: p.y });
+    await expect(posicion).toHaveText("3 de 4");
+    await v.getByRole("button", { name: "Siguiente" }).tap();
+    await expect(posicion).toHaveText("4 de 4");
+    await expect(foto).toBeVisible();
+    await quieta();
+  });
+
+  await test.step("bajar poco regresa; bajar cierra solo la foto", async () => {
+    const p = await puntoDe(vista, 0.5, 0.3);
+    await dedos.deslizar(p, { x: p.x, y: p.y + 60 }, { quieto: true, soltar: false });
+    expect(await v.evaluate((d) => getComputedStyle(d).backgroundColor)).toMatch(/0\.\d+\)$/);
+    expect(await lugarHoja()).toEqual(atras);
+    await dedos.manda("touchEnd", []);
+    const regreso = await quieta();
+    const caja = (await vista.boundingBox())!;
+    expect(regreso.y).toBeGreaterThanOrEqual(caja.y - 1);
+    await expect(v).toBeVisible();
+
+    await dedos.deslizar(p, { x: p.x, y: p.y + 260 });
+    await expect(v).toHaveCount(0);
+    await expect(hoja).toBeVisible();
+    await expect(f).toBeVisible();
+    expect(await lugarHoja()).toEqual(atras);
+    // Al volver a abrir, el negro está entero.
+    await hoja.getByRole("button", { name: "Ver en grande" }).click();
+    await expect(foto).toBeVisible();
+    expect(await v.evaluate((d) => getComputedStyle(d).backgroundColor)).toBe("rgb(0, 0, 0)");
+    await v.getByRole("button", { name: "Cerrar" }).tap();
+    await expect(v).toHaveCount(0);
+    await expect(hoja).toBeVisible();
+  });
+
+  await test.step("al comparar, las dos se mueven juntas", async () => {
+    await hoja.getByRole("button", { name: "Comparar dos" }).click();
+    const c = comparar(page);
+    await expect(c.locator("img[data-foto-comparar]")).toHaveCount(2, { timeout: 20_000 });
+    const izquierda = c.locator("[data-comparar-figura='izquierda'] img");
+    const derecha = c.locator("[data-comparar-figura='derecha'] img");
+    await dedos.pellizcar(await puntoDe(izquierda), 60, 150);
+    await expect(porcentaje(c)).toHaveText("250 %");
+    const p = await puntoDe(c.locator("[data-comparar-figura='derecha']"), 0.5, 0.4);
+    await dedos.deslizar(p, { x: p.x - 40, y: p.y - 30 }, { quieto: true });
+    await page.waitForTimeout(600);
+    const giro = (l: Locator) =>
+      l.evaluate((i) => (i.parentElement as HTMLElement).style.transform);
+    expect(await giro(izquierda)).toMatch(/scale\(2\.5/);
+    // El mismo lugar, salvo el redondeo de cada una.
+    const numeros = (t: string) => (t.match(/-?\d+(\.\d+)?/g) ?? []).map(Number);
+    const [izq, der] = [numeros(await giro(izquierda)), numeros(await giro(derecha))];
+    expect(der).toHaveLength(izq.length);
+    for (const [i, n] of izq.entries()) expect(Math.abs(der[i] - n)).toBeLessThan(0.1);
+    // Cambiar una foto regresa las dos a 100 %.
+    await c.locator("[data-comparar-lado='izquierda']").selectOption({ index: 1 });
+    await expect(porcentaje(c)).toHaveText("100 %");
+    // Bajar el dedo aquí no cierra ni mueve la hoja de atrás.
+    await dedos.deslizar(p, { x: p.x, y: p.y + 250 });
+    await expect(c).toBeVisible();
+    expect(await lugarHoja()).toEqual(atras);
+  });
+  await page.context().close();
+});
+
+test("zoom en la computadora (pedido 91): rueda, doble clic, arrastrar, teclas y botones", async ({
+  browser,
+}) => {
+  const semilla = await browser.newPage();
+  const e = await escena(semilla);
+  await semilla.close();
+  const page = await entrar(browser, e.j, { ancho: 1280, alto: 860 });
+  const { hoja } = await abrirEvolucion(page, e);
+  await hoja.getByRole("button", { name: "Ver en grande" }).click();
+  const v = visor(page);
+  const foto = v.locator("img[data-foto-visor='lista']");
+  await expect(foto).toBeVisible({ timeout: 20_000 });
+  const posicion = v.locator("[data-visor-posicion]");
+  const vista = v.locator("[data-visor-vista]");
+  const mas = v.getByRole("button", { name: "Acercar" });
+  for (const n of [150, 200, 300, 400]) {
+    await mas.click();
+    await expect(porcentaje(v)).toHaveText(`${n} %`);
+  }
+  // En el tope no pasa de 400 %.
+  await expect(mas).toHaveAttribute("aria-disabled", "true");
+  await page.keyboard.press("+");
+  await expect(porcentaje(v)).toHaveText("400 %");
+  // Ampliada, las flechas mueven la foto; a 100 %, cambian de foto.
+  const antes = await verFoto(foto);
+  await page.keyboard.press("ArrowDown");
+  await expect.poll(async () => (await verFoto(foto)).y).toBeLessThan(antes.y - 60);
+  await page.keyboard.press("ArrowLeft");
+  await expect(posicion).toHaveText("4 de 4");
+  await page.keyboard.press("0");
+  await expect(porcentaje(v)).toHaveText("100 %");
+  await page.keyboard.press("ArrowLeft");
+  await expect(posicion).toHaveText("3 de 4");
+  await page.waitForTimeout(500);
+  const p = await puntoDe(vista);
+  await page.mouse.move(p.x, p.y);
+  await page.mouse.wheel(0, -300);
+  await expect(porcentaje(v)).not.toHaveText("100 %");
+  await page.mouse.dblclick(p.x, p.y);
+  await expect(porcentaje(v)).toHaveText("100 %");
+  await page.waitForTimeout(400);
+  await page.mouse.dblclick(p.x, p.y);
+  await expect(porcentaje(v)).toHaveText("250 %");
+  // Pasar de foto regresa a 100 %.
+  await v.getByRole("button", { name: "Siguiente" }).click();
+  await expect(posicion).toHaveText("4 de 4");
+  await expect(porcentaje(v)).toHaveText("100 %");
+  await page.keyboard.press("Escape");
+  await expect(v).toHaveCount(0);
+  await expect(hoja).toBeVisible();
   await page.context().close();
 });
 

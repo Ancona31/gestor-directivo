@@ -124,7 +124,8 @@ export interface TableroBd {
   /** 1141: suspendidas y canceladas de hoy y de días pasados, en el lugar que tenían. */
   no_realizadas?: NoRealizadaFilaBd[];
   cirujanos: { id: string; nombre: string }[];
-  ausencias: { personal_id: string; desde: string; hasta: string; tipo: string }[];
+  /** `tipo` solo le llega al jefe, a su suplente y a la propia persona (0270); a los demás, null. */
+  ausencias: { personal_id: string; desde: string; hasta: string; tipo: string | null }[];
 }
 
 export interface MaterialPisoBd {

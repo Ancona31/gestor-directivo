@@ -210,12 +210,13 @@ Los trabajos:
   `e2e/apoyo/omitidos.ts` los detecta solos, sin lista.
 - **supabase**: pruebas SQL contra el Supabase local, `src/tipos/bd.ts` al día y primer arranque.
 - **base-de-datos**: Postgres 16 de servicio, en dos máquinas: `scripts/bd-local.sh todo` en una; la demo,
-  vaciar y el worker en la otra.
+  vaciar y el worker en la otra. En la corrida rápida, las pruebas van sin
+  autovacuum y se limpia cada 10 (`BD_LIMPIAR_CADA`); en la completa, con él.
 - **base-de-datos-horas**: la misma suite con el reloj en tres horas, y la demo en cinco; una máquina
   por hora y otra para la demo (`scripts/bd-reloj.sh`).
 
-En los dos últimos, `BD_APARTE=1` corre las pruebas lentas (`supabase/tests/aparte.txt`) en una copia de
-la base, a la vez que las demás. Al final se imprime cuántas corrieron y falla si faltó alguna.
+En los dos últimos, `BD_CARRILES=4` reparte las pruebas entre cuatro copias de la base, a la vez. Al
+final se imprime cuántas corrieron y falla si faltó alguna.
 
 Un commit nuevo cancela la corrida anterior de su PR. Cerrar o unir un PR cancela solo la suya; esa
 corrida sale como omitida.

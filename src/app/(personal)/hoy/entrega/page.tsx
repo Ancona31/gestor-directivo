@@ -5,7 +5,11 @@ import { ProveedorReloj } from "@/componentes/RelojDelHospital";
 import { CargandoEmbudo, ErrorAlCargar } from "@/componentes/censo/ingreso/Estados";
 import { Reiniciable } from "@/componentes/censo/salidas/EmbudosSalida";
 import { EntregaGuardia } from "@/componentes/censo/salidas/EntregaGuardia";
-import { leerEgresosDeLaGuardia, leerEntregaDeGuardia } from "@/lib/datos/censo";
+import {
+  leerEgresosDeLaGuardia,
+  leerEntregaDeGuardia,
+  leerEntregaPorRecibir,
+} from "@/lib/datos/censo";
 import { leerGuardiaEn, leerUltimaEntrega, relevoDeLaEntrega } from "@/lib/datos/guardias";
 import { fotosDelServicio } from "@/lib/servidor/fotos-perfil";
 import { capturaDeLaPeticion, cargarPrioritarios, leerQuien } from "../../_piso/datos";
@@ -16,7 +20,7 @@ export const metadata: Metadata = { title: "Entrega de guardia" };
  * Entrega de guardia (`app.entrega_de_guardia()`): una tarjeta por paciente, graves primero, sin
  * portadas (entrevista del 2 dic, punto 10). Fuera del horario se lee, con la última entrega.
  */
-export default function PaginaEntrega() {
+export default function PaginaEntrega({ searchParams }: PageProps<"/hoy/entrega">) {
   return (
     <Suspense
       fallback={
@@ -25,20 +29,26 @@ export default function PaginaEntrega() {
         </main>
       }
     >
-      <Contenido />
+      <Contenido busqueda={searchParams} />
     </Suspense>
   );
 }
 
-async function Contenido() {
+async function Contenido({ busqueda }: { busqueda: PageProps<"/hoy/entrega">["searchParams"] }) {
   const { cliente } = await capturaDeLaPeticion();
+  // La otra entrega que le hicieron a su guardia (1403). Cuál es lo dice la base: si ya la recibió o
+  // ya pasó su hora, se ve la propia.
+  const otra =
+    (await busqueda).ver === "por-recibir"
+      ? await leerEntregaPorRecibir(cliente).catch(() => null)
+      : null;
   const [quien, entrega, guardia, egresos, ultima, prioritarios, zona] = await Promise.all([
     leerQuien(),
-    leerEntregaDeGuardia(cliente).catch(() => null),
+    otra?.entrega ?? leerEntregaDeGuardia(cliente).catch(() => null),
     // De guardia a guardia (0185): la que entrega y la que recibe según la rotación (app.guardia_en).
-    leerGuardiaEn(cliente).catch(() => null),
+    otra?.guardia ?? leerGuardiaEn(cliente).catch(() => null),
     // Egresos de la guardia con su hora real y la marca «registrado después» (0221).
-    leerEgresosDeLaGuardia(cliente).catch(() => null),
+    otra?.egresos ?? leerEgresosDeLaGuardia(cliente).catch(() => null),
     // Historial fuera del horario: la última entrega cerrada y su acuse (0330).
     leerUltimaEntrega(cliente).catch(() => null),
     // Prioritarios del jefe abiertos (0380): encabezan la entrega.
@@ -66,6 +76,8 @@ async function Contenido() {
     <ProveedorReloj instante={entrega.generado_en} zona={zona}>
       <Reiniciable>
         <EntregaGuardia
+          key={otra ? "por-recibir" : "propia"}
+          porRecibir={!!otra}
           entrega={entrega}
           relevo={relevo}
           fotos={fotos}

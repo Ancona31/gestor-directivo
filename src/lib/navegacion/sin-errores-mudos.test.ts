@@ -190,6 +190,8 @@ const CAPTURAN = new Set([
   "formularioEnPie",
   // src/app/(personal)/_piso/mandar-pendiente.ts: se la pasa a guardarAccion o a desenlaceDe.
   "envioDe",
+  // src/app/(personal)/_piso/contexto.tsx: el «Deshacer» de los avisos; se la pasa a guardarAccion.
+  "conDeshacer",
   // src/app/(personal)/jefatura/_componentes/useGuardadosDePersona.tsx: el `guardar` de useCambios que recibe.
   "guardarCambio",
   // src/lib/acceso/passkey-cliente.ts

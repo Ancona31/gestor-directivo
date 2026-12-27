@@ -237,46 +237,59 @@ Aprobada por Ángel sobre la maqueta «Programación oficial» (22-dic). Pantall
   toques: la franja y, en su hoja, «Liberar e imprimir», viendo antes cuántas cirugías van y qué les
   falta. Estados: aún no es hora («se libera a las 14:00», imprime el borrador) · falta liberar ·
   atrasada, en rojo (ya empezó el día sin liberar) · con cambios («Sacar versión 2») · ya liberada
-  («Compartir», el enlace público del día). Sin cirugías por delante, no sale. Si desde
+  («Compartir», la dirección pública). Sin cirugías por delante, no sale. Si desde
   las 14:00 faltan la de hoy y la de mañana, pide la de mañana y la de hoy se libera desde la misma
   hoja. No tiene «×». Mientras se arrastra una cirugía no cambia y, en el
   celular, mientras se coloca o se mueve una por toques, se quita para dejar ver el calendario. Qué falta liberar es la misma cuenta
   del tablero del jefe (`porLiberarOficial`); las palabras, en `mesa/franja.ts`.
-- **Enlace público del día** (1334; maqueta aprobada por Ángel el 25-dic, «Con nombre completo»). La
-  programación oficial liberada, en `/dia/<token>`, sin cuenta, solo lectura y hecha para el celular. No
-  es el enlace semanal de la colegiada, que no cambia.
-  - **Qué enseña y nada más:** día, hospital, versión y hora en que se liberó; de cada cirugía, hora, sala,
-    turno, nombre completo, cama o externo, procedimiento, servicio, cirujano y anestesiólogo. NSS,
-    agregado, edad, sexo, diagnóstico y códigos no salen de la base (`app.oficial_fila_publica` copia
-    campo por campo) y la página tampoco los pasaría (`mesa/enlace-dia.ts`).
-  - **Uno por liberación.** Los días que se liberan juntos llevan un solo enlace. Antes de liberar no
-    existe; nace la primera vez que un moderador abre «Compartir». Caduca al terminar el último día, en la
-    hora de la unidad; cada día se quita al terminar.
-  - **La última versión liberada**, siempre en el mismo enlace. Si hay cambios sin liberar lo avisa sin
-    decir cuáles; con la versión nueva, los marca («CAMBIÓ», «NUEVA», «YA NO VA»). Si lo que cambió no se
-    enseña ahí (el diagnóstico, por ejemplo), no lo marca ni lo menciona. Se actualiza sola: una versión nueva, en segundos; el aviso de cambios sin liberar, cada
-    2 minutos.
-  - **El moderador** lo comparte, lo cambia por otro o lo apaga desde la franja, desde la programación
-    oficial (cualquier día liberado que no ha terminado) o al cerrar la hoja de impresión de lo recién
-    liberado. Encenderlo otra vez da uno nuevo: el anterior no vuelve. Si otra persona ya lo cambió,
-    «Cambiar» y «Apagar» no tocan el nuevo y lo dicen. La app no lo manda a nadie ni lo promete.
-  - **Al apagarse o terminar, deja de verse:** a la medianoche de la unidad la página se vacía sola, aunque
-    no haya red. A la vista, pregunta cada 20 segundos si sigue vigente (`programacion_del_dia_huella`, sin
-    datos) y, si se apagó o se cambió, se vacía. Al salir de ella se vacía y al volver comprueba antes de
-    enseñar nada. Si en 2 minutos no logra preguntar (sin red), se vacía con «Sin conexión» y
-    «Reintentar»; al volver la red y seguir vigente, regresa sola, en el mismo lugar. Los datos no vienen en
-    el código de la página: se piden aparte y al vaciarse no queda ninguno en ella.
+- **La dirección pública de la programación** (1394, sobre 1334; maqueta aprobada por Ángel el 26-dic: «la
+  misma dirección de siempre»). En `/dia/<token>`, sin cuenta, sin clave y solo lectura. No es el enlace
+  semanal de la colegiada, que no cambia.
+  - **Siempre la misma.** Una por hospital (la de quien libera), con las cirugías de todos los servicios. Enseña lo
+    último liberado, de hoy en adelante en la hora de la unidad; no caduca y no guarda historial: un día que
+    terminó no se vuelve a ver. Sin nada liberado abre y lo dice. Nace la primera vez que un moderador abre
+    «Compartir»; antes de la primera liberación no existe.
+  - **El moderador** la comparte (con su QR en computadora), la apaga y la enciende: vuelve la misma. Solo
+    «Cambiarlo por otro» da otra, y avisa que la dirección guardada y el QR anterior dejan de servir. También
+    se cambia estando apagada: sale una nueva, ya encendida, y la apagada no vuelve a abrir. La app no la manda
+    a nadie.
+  - **Varios moderadores.** Si alguien la apagó, la encendió o la cambió después de lo que se tenía a la vista
+    (aunque haya quedado igual), no se toca nada: la hoja enseña cómo quedó, quién lo hizo y a qué hora del
+    hospital. Si se perdió la respuesta y se repite, y lo propio sigue, contesta como la primera vez, sin crear
+    otra.
+  - **Los enlaces de un día repartidos antes de 1394** siguen abriendo lo suyo hasta que terminan y dicen que
+    se pida el nuevo; ya no nacen más. Con la dirección apagada tampoco abren; al cambiarla se apagan.
+  - **Qué enseña y nada más:** logo y nombre del hospital, de qué día a qué día, versión y hora en que se
+    liberó; de cada cirugía, sala, turno y su horario, hora, nombre completo, cama, cirugía, servicio,
+    cirujano y anestesiólogo. NSS, agregado, edad, sexo, diagnóstico, códigos y alergias no salen de la base
+    (`app.oficial_fila_publica` copia campo por campo) y la página tampoco los pasaría (`mesa/enlace-dia.ts`).
+  - **Por sala.** Desde 768 de ancho, tabla con la sala, el turno y su horario a la izquierda; el nombre de la
+    sala va una vez, con sus turnos debajo. Desde 1200, cada dato en su columna. En el teléfono, una tarjeta
+    por sala. «Cama» lleva solo la clave; de fuera, «EXT»; sin cama, un guion. Se elige el día, el servicio y
+    (en ancho) la sala. Abre en claro, salvo que el aparato pida oscuro. El verde es `--color-institucional`
+    (#1F4E3D), el mismo de los impresos.
+  - **Cambios.** Con una versión nueva marca «CAMBIÓ», «NUEVA» y «YA NO VA», y «Ver solo los cambios». Si hay
+    cambios sin liberar lo avisa sin decir cuáles. Lo que cambió y no se enseña ahí (el diagnóstico, por
+    ejemplo) no se menciona. Si sale otra versión mientras se mira, entra sola en segundos, lo dice y no
+    mueve lo que se está leyendo; el aviso de cambios sin liberar, cada 2 minutos.
+  - **Imprimir** (el día que se ve o todos): carta horizontal, siempre clara, con logo y encabezado en cada
+    hoja, cada día en hoja nueva y «Hoja 1 de 5». Una sala que cabe completa no se parte; si no cabe, sigue en
+    la otra y repite su nombre. Los filtros de la pantalla no cuentan.
+  - **Al apagarse, deja de verse.** A la vista, pregunta cada 20 segundos si sigue vigente
+    (`programacion_del_dia_huella`, sin datos) y, si se apagó o se cambió, se vacía. A la medianoche de la
+    unidad se vacía sola, aunque no haya red, y vuelve a leer. Al salir de ella se vacía (menos mientras se
+    imprime) y al volver comprueba antes de enseñar nada. Si en 2 minutos no logra preguntar, se vacía con
+    «Sin conexión» y «Reintentar». Los datos no vienen en el código de la página: se piden aparte.
   - **Rápido desde un teléfono:** la primera lectura se pide desde el principio y se pinta sin esperar al
-    programa de la página (`adelanto.ts`): en 4G lento, nombres a la vista en menos de un segundo. Ese adelanto se quita solo a
-    los 15 segundos si el programa no toma el control, con «Reintentar». Con el enlace apagado, o si no llegó
-    respuesta, también lo dice sin el programa, con las mismas palabras. La página no se puede mostrar dentro
-    de otra. Sin
-    JavaScript, la página lo dice.
-  - **Protección:** la base guarda solo la huella del token (tabla `privado.oficial_enlaces`). El vigente
-    abre siempre; el freno por origen es para quien prueba enlaces que nunca existieron, y los apagados o
-    caducados no cuentan. Cada lectura con datos queda registrada. Al robot que arma la vista previa de un
-    mensaje se le entrega solo el título. Sin caché, sin Referer, fuera de buscadores y la vista previa de los
-    mensajes sin hospital, día ni pacientes. Apagado, caducado e inexistente se ven igual.
+    programa de la página (`adelanto.ts`). Ese adelanto se quita solo a los 15 segundos si el programa no toma
+    el control, con «Reintentar». Con el enlace apagado, o si no llegó respuesta, también lo dice sin el
+    programa, con las mismas palabras. El logo se pide aparte y no detiene los nombres. Sin JavaScript, la
+    página lo dice.
+  - **Protección:** la base guarda solo la huella del token (`privado.programacion_enlaces`). El vigente abre
+    siempre; el freno por origen es para quien prueba enlaces que nunca existieron. Cada lectura con datos
+    queda registrada. Al robot que arma la vista previa de un mensaje se le entrega solo el título. Sin caché,
+    sin Referer, fuera de buscadores y nunca dentro de otra página, también en `api/quirofano/dia`. Apagada,
+    cambiada e inexistente se ven igual.
 - **Cuándo se libera.** De lunes a jueves, a las 14:00, el día siguiente; el viernes a las 14:00, el
   sábado, el domingo y el lunes en un paquete (jornada acumulada). Con festivos (los de la unidad), el
   último día hábil libera todo hasta el siguiente día hábil, incluido. La hora es la de la unidad.

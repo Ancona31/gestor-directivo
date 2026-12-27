@@ -1,11 +1,18 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Boton, Esqueleto } from "@/componentes/ui";
-import type { ProgramacionDelDia } from "@/lib/dominio/quirofano/mesa/enlace-dia";
+import { flushSync } from "react-dom";
+import { Boton, Esqueleto, Icono } from "@/componentes/ui";
+import {
+  avisoDeNovedades,
+  novedades,
+  type ProgramacionDelDia,
+  type ProgramacionPublicada,
+} from "@/lib/dominio/quirofano/mesa/enlace-dia";
 import { ID_ADELANTO } from "./adelanto";
 import { AvisoDelDia } from "./AvisoDelDia";
-import { DiaPublicado } from "./DiaPublicado";
+import { DiaPublicado, elDia, INICIO, type Vista } from "./DiaPublicado";
+import { Hojas } from "./Hojas";
 
 /** Con la pantalla a la vista: apagado el enlace, en menos de 30 segundos deja de verse. */
 const COMPROBAR_MS = 20_000;
@@ -17,8 +24,10 @@ const RELEER_MS = 120_000;
 const ESPERA_MS = 60_000;
 /** Una petición sin respuesta no se queda esperando. */
 const PACIENCIA_MS = 8_000;
-
-type Publicada = Extract<ProgramacionDelDia, { estado: "publicada" }>;
+/** El menú de imprimir de un teléfono tapa la página: mientras, no se vacía, pero tampoco para siempre. */
+const IMPRIMIENDO_MS = 120_000;
+/** Lo que se espera al logo antes de imprimir sin él. */
+const LOGO_MS = 3_000;
 
 /** undefined: no se pudo saber. */
 async function pedir<T>(token: string, que: "huella" | "programacion"): Promise<T | undefined> {
@@ -49,23 +58,54 @@ async function delAdelanto(): Promise<ProgramacionDelDia | undefined> {
     : r;
 }
 
+/** Lo que tapa el encabezado de la tabla al desplazar. */
+const BAJO_EL_ENCABEZADO = 56;
+/** Dónde están en la pantalla las cirugías que se están leyendo. */
+function queSeLee(): { lugar: string; arriba: number }[] {
+  return [...document.querySelectorAll<HTMLElement>("[data-lugar]")]
+    .map((e) => ({ lugar: e.dataset.lugar!, caja: e.getBoundingClientRect() }))
+    .filter(
+      ({ caja }) =>
+        caja.height > 0 && caja.top >= BAJO_EL_ENCABEZADO && caja.top < window.innerHeight,
+    )
+    .map(({ lugar, caja }) => ({ lugar, arriba: caja.top }));
+}
+/** Deja en el mismo lugar la primera que siga ahí: lo que entró o salió arriba no la mueve. */
+function noMover(antes: { lugar: string; arriba: number }[]) {
+  const ahora = [...document.querySelectorAll<HTMLElement>("[data-lugar]")].filter(
+    (e) => e.offsetHeight > 0,
+  );
+  for (const a of antes) {
+    const e = ahora.find((x) => x.dataset.lugar === a.lugar);
+    if (!e) continue;
+    window.scrollBy({ top: e.getBoundingClientRect().top - a.arriba, behavior: "instant" });
+    return;
+  }
+}
+
 /**
  * La programación solo mientras su enlace abre. Los datos no vienen en la página: se piden aparte y viven
  * en memoria, así que al taparla salen también de su código.
  *  - a la medianoche de la unidad se tapa sola, aunque no haya red, y vuelve a leer;
  *  - a la vista, pregunta cada 20 segundos: si se apagó, se tapa; si salió otra versión, la lee. Si en 2
  *    minutos no logra preguntar, se tapa; al volver la red y seguir vigente, regresa sola;
- *  - al salir de la página se tapa, y al volver comprueba antes de enseñar nada, en el mismo lugar.
+ *  - al salir de la página se tapa, y al volver comprueba antes de enseñar nada, en el mismo lugar;
+ *  - si sale otra versión mientras se mira, entra sola, lo dice, y lo que se está leyendo no se mueve.
  */
 export function Vigente({ token }: { token: string }) {
   const [leida, setLeida] = useState<ProgramacionDelDia | null>(null);
   const [tapada, setTapada] = useState(false);
   const [sinRed, setSinRed] = useState(false);
-  const [servicio, setServicio] = useState<string | null>(null);
+  const [vista, setVista] = useState<Vista>(INICIO);
+  const [nuevas, setNuevas] = useState<{ fecha: string; version: number }[]>([]);
+  /** Los días que se están imprimiendo. */
+  const [papel, setPapel] = useState<string[] | null>(null);
   const turno = useRef(0);
   const actual = useRef({ leida: null as ProgramacionDelDia | null, en: 0, vence: Infinity });
   const lugar = useRef<number | null>(null);
   const limite = useRef<number | undefined>(undefined);
+  const leyendo = useRef<{ lugar: string; arriba: number }[] | null>(null);
+  const imprimiendo = useRef(0);
 
   const tapar = useCallback(() => {
     lugar.current ??= window.scrollY;
@@ -90,6 +130,14 @@ export function Vigente({ token }: { token: string }) {
     if (!r) {
       setSinRed(true);
       return false;
+    }
+    const previa = actual.current.leida;
+    if (previa?.estado === "publicada" && r.estado === "publicada") {
+      const salieron = novedades(previa.dias, r.dias);
+      if (salieron.length) {
+        leyendo.current = queSeLee();
+        setNuevas(salieron);
+      }
     }
     const ahora = Date.now();
     const vence = r.estado === "publicada" ? ahora + r.faltanMs : Infinity;
@@ -120,13 +168,22 @@ export function Vigente({ token }: { token: string }) {
 
   useEffect(() => {
     const inicio = window.setTimeout(async () => {
-      setServicio(window.adelantoDelDia?.servicio ?? null);
+      const { fecha, sala, servicio, soloCambios } = window.adelantoDelDia?.tocado ?? {};
+      setVista({
+        fecha: fecha ?? null,
+        filtro: {
+          sala: sala || null,
+          servicio: servicio || null,
+          soloCambios: soloCambios ?? false,
+        },
+      });
       // Entre que llegó el adelanto y ahora pudo pasar un rato: se pregunta si sigue vigente.
       if (await leer()) await comprobar();
     });
     const aLaVista = () => document.visibilityState === "visible";
     const cada = window.setInterval(() => aLaVista() && void comprobar(), COMPROBAR_MS);
     const alSalir = () => {
+      if (Date.now() < imprimiendo.current) return;
       turno.current++;
       tapar();
     };
@@ -149,7 +206,7 @@ export function Vigente({ token }: { token: string }) {
     };
   }, [leer, comprobar, tapar]);
 
-  const publicada: Publicada | null = leida?.estado === "publicada" ? leida : null;
+  const publicada: ProgramacionPublicada | null = leida?.estado === "publicada" ? leida : null;
   // La medianoche: no depende de la red ni de la hora que tenga el celular.
   useEffect(() => {
     if (!publicada) return;
@@ -161,6 +218,41 @@ export function Vigente({ token }: { token: string }) {
   }, [publicada, leer, tapar]);
 
   const seVe = publicada !== null && !tapada;
+  // Imprimir: se arman las hojas y se quitan al terminar. Con el teclado o el menú del navegador, todos los días.
+  const fechas = publicada?.dias.map((d) => d.fecha).join() ?? "";
+  useEffect(() => {
+    if (!seVe || !fechas) return;
+    const antes = () => {
+      imprimiendo.current = Date.now() + IMPRIMIENDO_MS;
+      flushSync(() => setPapel((p) => p ?? fechas.split(",")));
+    };
+    const despues = () => {
+      imprimiendo.current = 0;
+      setPapel(null);
+      if (document.visibilityState !== "visible") tapar();
+    };
+    window.addEventListener("beforeprint", antes);
+    window.addEventListener("afterprint", despues);
+    return () => {
+      window.removeEventListener("beforeprint", antes);
+      window.removeEventListener("afterprint", despues);
+    };
+  }, [seVe, fechas, tapar]);
+  const entendido = () => {
+    leyendo.current = queSeLee();
+    setNuevas([]);
+  };
+  const imprimir = async (cuales: string[]) => {
+    flushSync(() => setPapel(cuales));
+    const logos = [...document.querySelectorAll<HTMLImageElement>(".dp-hojas img")];
+    if (logos.some((l) => !l.complete))
+      await Promise.race([
+        Promise.all(logos.map((l) => l.decode().catch(() => undefined))),
+        new Promise((r) => window.setTimeout(r, LOGO_MS)),
+      ]);
+    imprimiendo.current = Date.now() + IMPRIMIENDO_MS;
+    window.print();
+  };
   // Antes de que se vea este cuadro: el adelanto sale justo cuando entra lo mismo, sin parpadeo.
   useLayoutEffect(() => {
     if (!leida && !sinRed) return;
@@ -168,13 +260,44 @@ export function Vigente({ token }: { token: string }) {
     document.getElementById(ID_ADELANTO)?.replaceChildren();
   }, [leida, sinRed]);
   useLayoutEffect(() => {
+    if (leyendo.current && lugar.current === null) noMover(leyendo.current);
+    leyendo.current = null;
+  }, [leida, nuevas]);
+  useLayoutEffect(() => {
     if (!seVe || lugar.current === null) return;
     window.scrollTo({ top: lugar.current, behavior: "instant" });
     lugar.current = null;
   }, [seVe]);
 
-  if (publicada && seVe)
-    return <DiaPublicado datos={publicada} elegido={servicio} alElegir={setServicio} />;
+  if (publicada && seVe) {
+    const aviso = avisoDeNovedades(nuevas, elDia(publicada, vista.fecha)?.fecha ?? "");
+    return (
+      <>
+        <DiaPublicado
+          datos={publicada}
+          token={token}
+          vista={vista}
+          aviso={
+            aviso ? (
+              <div className="dp-av" data-version-nueva="">
+                <Icono nombre="repetir" tamano={22} />
+                <p>
+                  <b>{aviso.titulo}</b>
+                  {aviso.detalle}
+                </p>
+                <button type="button" className="dp-boton" onClick={entendido}>
+                  Entendido
+                </button>
+              </div>
+            ) : null
+          }
+          alCambiar={setVista}
+          alImprimir={(cuales) => void imprimir(cuales)}
+        />
+        {papel ? <Hojas datos={publicada} token={token} fechas={papel} /> : null}
+      </>
+    );
+  }
   if (leida && leida.estado !== "publicada") return <AvisoDelDia estado={leida.estado} />;
   if (sinRed)
     return (

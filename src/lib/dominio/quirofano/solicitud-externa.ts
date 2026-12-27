@@ -118,6 +118,15 @@ export function fechaEnLlano(fecha: string): string {
   return `${fechaDiaMes(fecha)} de ${fecha.slice(0, 4)}`;
 }
 
+/**
+ * Un estudio del protocolo según su fecha: con fecha queda palomeado y sin ella, no (Ángel, 26-dic).
+ * Toda captura pasa por aquí: así nunca hay paloma sin fecha ni fecha sin paloma. Si la fecha vale lo
+ * dice `faltaDelPunto`.
+ */
+export function puntoConFecha(fecha: string): PuntoFormulario {
+  return { ok: Boolean(fecha), fecha };
+}
+
 /** Problema de un punto del protocolo (o null si está completo y vigente hoy). */
 export function faltaDelPunto(
   punto: PuntoProtocolo,
@@ -127,9 +136,8 @@ export function faltaDelPunto(
 ): string | null {
   const n = NOMBRE_PUNTO[punto];
   const fecha = FECHA.test(p.fecha) ? p.fecha : "";
-  if (!p.ok && !fecha) return `${n}: palomita y fecha`;
-  if (!p.ok) return `${n}: falta la palomita`;
   if (!fecha) return `${n}: falta la fecha`;
+  if (!p.ok) return `${n}: falta la palomita`;
   if (fecha > hoy) return `${n}: la fecha no puede ser después de hoy`;
   if (fecha < "2000-01-01") return `${n}: la fecha no es válida`;
   const vence = venceEl(fecha, vigencias[punto]);

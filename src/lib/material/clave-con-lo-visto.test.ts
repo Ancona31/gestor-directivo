@@ -10,7 +10,12 @@ const CARPETAS = [
   "src/componentes/material",
 ];
 /** Solo agregan, sin nada visto que comparar: la base revisa que lo agregado siga ahí. */
-const SOLO_AGREGAN = ["clave({ desde, monto: m.valor, nota })"];
+const SOLO_AGREGAN = [
+  "clave({ desde, monto: m.valor, nota })",
+  "clave([proveedor, contrato])",
+  "clave(lista)",
+  "clave([proveedor, contrato, lista])",
+];
 
 it("toda clave contra repetidos de Material incluye lo visto", () => {
   const sinVisto = CARPETAS.flatMap((c) =>
@@ -19,7 +24,7 @@ it("toda clave contra repetidos de Material incluye lo visto", () => {
       .flatMap((f) =>
         [
           ...readFileSync(join(c, f), "utf8").matchAll(
-            /(?<![\w])clave(?:De)?\((?!destino\)|\s*loQueSeManda\()/g,
+            /(?<![\w])clave(?:De)?\((?!destino\)|(?:\s*envioHecho\.current,)?\s*loQueSeManda\()/g,
           ),
         ]
           .map((m) => ({ f, texto: m.input.slice(m.index, m.index + 80) }))

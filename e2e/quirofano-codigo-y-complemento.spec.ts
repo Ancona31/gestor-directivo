@@ -106,7 +106,6 @@ async function eleccion(page: Page, grupo: string, opcion: string) {
 
 async function palomear(page: Page, punto: "laboratorios" | "vpo" | "vpa", f: string) {
   const fila = page.locator(`[data-punto="${punto}"]`);
-  await fila.getByRole("checkbox").click();
   await fila.locator(`[data-fecha="${punto}"]`).fill(f);
 }
 
@@ -463,10 +462,10 @@ test.describe("Mis solicitudes (1280)", () => {
               join public.pacientes x on x.id = c.paciente_id where x.nombre_completo = '${sinComplemento}'`),
     ).toBe("t");
 
-    const fila = (nombre: string) => page.locator("[data-solicitud]", { hasText: nombre });
+    const fila = (nombre: string) => page.locator("tr[data-solicitud]", { hasText: nombre });
     const detalle = page.locator("[data-detalle-solicitud]");
     async function abrir(nombre: string) {
-      await fila(nombre).click();
+      await fila(nombre).click({ position: { x: 24, y: 18 } });
       await expect(detalle).toBeVisible();
     }
     async function cerrar() {
@@ -477,40 +476,40 @@ test.describe("Mis solicitudes (1280)", () => {
     // ── Con complemento: código + complemento (lista y detalle) ─────────────────────────────────
     await page.goto("/quirofano/mis-solicitudes");
     await expect(page.locator("[data-mis-solicitudes]")).toBeVisible();
-    await expect(fila(conComplemento).locator("[data-procedimiento]")).toHaveText(
-      /^81\.08\s+Artrodesis L4-L5 con TLIF$/,
+    await expect(fila(conComplemento).locator(".cs-c-cx")).toHaveText(
+      /^(CIE-9 )?81\.08\s*Artrodesis L4-L5 con TLIF$/,
     );
-    await expect(fila(conComplemento).locator("[data-codigo-cie]")).toHaveText("81.08");
+    await expect(fila(conComplemento).locator(".cs-c-cx .cs-cod")).toHaveText("81.08");
     await abrir(conComplemento);
-    await expect(detalle.locator("[data-diagnostico]")).toHaveText(
-      /^M48\.0\s+Estenosis L4-L5 Schizas C$/,
+    await expect(detalle.locator(".cs-bloque").nth(0)).toHaveText(
+      /^CIE-10 M48\.0\s*Estenosis L4-L5 Schizas C$/,
     );
-    await expect(detalle.locator("[data-procedimiento]")).toHaveText(
-      /^81\.08\s+Artrodesis L4-L5 con TLIF$/,
+    await expect(detalle.locator(".cs-bloque").nth(1)).toHaveText(
+      /^(CIE-9 )?81\.08\s*Artrodesis L4-L5 con TLIF$/,
     );
     await foto(page, "07-mis-solicitudes-detalle-con-complemento");
-    await sinColisiones(page, "mis solicitudes · detalle con complemento");
+    await sinColisiones(page, "mis solicitudes · detalle con complemento", "[data-detalle]");
     await cerrar();
 
     // ── Sin complemento (elegido de la lista del servicio): el nombre OFICIAL, nunca el de la lista ─
     const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    await expect(fila(sinComplemento).locator("[data-procedimiento]")).toHaveText(
-      new RegExp(`^79\\.35\\s+${esc(cat9("79.35"))}$`),
+    await expect(fila(sinComplemento).locator(".cs-c-cx")).toHaveText(
+      new RegExp(`^(CIE-9 )?79\\.35\\s*${esc(cat9("79.35"))}$`),
     );
     await expect(fila(sinComplemento)).not.toContainText(propio);
     await abrir(sinComplemento);
-    await expect(detalle.locator("[data-diagnostico]")).toHaveText(
-      new RegExp(`^S52\\.5\\s+${esc(cat10("S52.5"))}$`),
+    await expect(detalle.locator(".cs-bloque").nth(0)).toHaveText(
+      new RegExp(`^CIE-10 S52\\.5\\s*${esc(cat10("S52.5"))}$`),
     );
-    await expect(detalle.locator("[data-procedimiento]")).toHaveText(
-      new RegExp(`^79\\.35\\s+${esc(cat9("79.35"))}$`),
+    await expect(detalle.locator(".cs-bloque").nth(1)).toHaveText(
+      new RegExp(`^(CIE-9 )?79\\.35\\s*${esc(cat9("79.35"))}$`),
     );
     await expect(detalle).not.toContainText(propio);
     await foto(page, "08-mis-solicitudes-detalle-sin-complemento");
-    await sinColisiones(page, "mis solicitudes · detalle sin complemento");
+    await sinColisiones(page, "mis solicitudes · detalle sin complemento", "[data-detalle]");
     await cerrar();
     await foto(page, "09-mis-solicitudes");
-    await sinColisiones(page, "mis solicitudes · lista");
+    await sinColisiones(page, "mis solicitudes · lista", "[data-concentrado]");
   });
 });
 

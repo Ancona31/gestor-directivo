@@ -202,7 +202,7 @@ begin
     assert (select attnotnull from pg_attribute where attrelid = t::regclass and attname = 'servicio_id'), t;
   end loop;
   foreach f in array array['app.cotejo_excel_material(uuid, jsonb, jsonb)',
-                           'app.fn_aplicar_excel_material(uuid, integer, uuid, jsonb, jsonb, jsonb)',
+                           'app.fn_aplicar_excel_material(uuid, integer, uuid, jsonb, jsonb, jsonb, jsonb)',
                            'app.fn_deshacer_excel_material(uuid, integer)',
                            'app.carga_excel_material(uuid)', 'app.cargas_excel_material(uuid)',
                            'app.acomodo_excel_material(uuid)'] loop
