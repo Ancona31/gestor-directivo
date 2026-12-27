@@ -176,6 +176,10 @@ begin
    where x.servicio_id = p.servicio_id and x.paciente_id = any (v_pacientes) and x.origen <> 'urgencia'
      and x.estado in ('programada', 'suspendida', 'en_cola')
      and not exists (select from public.estancias t where t.id = x.estancia_id and t.servicio_id = x.servicio_id and t.egreso_tipo = 'traslado' and t.invalidada_en is null)
+     -- La que quitó un egreso ya no espera fecha (1424).
+     and not (x.estado = 'suspendida' and exists (select from public.cirugia_suspensiones s
+                where s.cirugia_id = x.id and s.servicio_id = x.servicio_id and s.resuelta_en is null and s.anulada_en is null
+                  and coalesce(s.egreso_estancia_id, s.salida_estancia_id) is not null))
    order by case when (y.inicio at time zone v_zona)::date >= v_hoy then y.inicio end, y.id is not null, array_position(array['programada', 'suspendida', 'en_cola'], x.estado::text), x.solicitada_en desc limit 1;
   select x.* into e from public.estancias x
    where x.servicio_id = p.servicio_id and x.paciente_id = any (v_pacientes) and x.egreso_en is null and x.invalidada_en is null
