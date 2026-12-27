@@ -5,6 +5,7 @@ La más nueva arriba. Solo escribe el PM. Si una cambia, no se borra: se marca �
 | Fecha | Decisión | A qué afecta |
 |---|---|---|
 | 26-dic-2026 | «como la fecha de los labs y la vpo y vpa es obligatoria quiero que al llenarla se palomee dicho estudio»: en el protocolo, al solicitar cirugía | Quirófano |
+| 27-dic-2026 | Maqueta de turnos, canal y quejas: **no aprobada**. El flujo del paciente «resuelve poco»; la tele puede mostrar también anuncios del servicio y de cómo funciona, «como en los bancos»; en la parte del jefe «no solamente es turnos, sino es el canal completo por donde se comunica jefatura con los pacientes». «Vamos a iterarlo tú y yo aquí antes de pasarle nada a la sesión de administrativo» | Administrativo |
 | 27-dic-2026 | «Solo avisa»: una glucosa capilar alta enseña el aviso, pero no detiene la programación; la de laboratorio sí detiene, como hoy | Piso y Quirófano |
 | 27-dic-2026 | «Aprobar tarjetas»: las capturas del estado con su chip, color y motivo completo en las tres pantallas, y «Actualizar hoy» en «Sin actualizar hoy» (https://claude.ai/artifact/1Ctp2mioR7uBoRV22gMWsi) | Piso |
 | 27-dic-2026 | «Sí, poder corregirlo»: en «Actualizar hoy», el motivo de por qué sigue en evolución sale ya escrito y se puede corregir; la nota del día sigue aparte | Piso |
