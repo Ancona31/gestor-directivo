@@ -228,6 +228,7 @@ declare
   x public.suplencias_guardia;
   v_ahora jsonb;
   v_nuevo jsonb := jsonb_build_object('residente', p_residente);
+  v_guardia jsonb;
   v_columnas constant jsonb := '{"residente": ["residente_id"]}';
 begin
   if p_dia is null then
@@ -249,6 +250,17 @@ begin
        where p.id = p_residente and p.servicio_id = j.servicio_id and p.unidad_id = j.unidad_id and p.activo) then
     raise exception 'Ese residente no es del servicio' using errcode = 'P0002';
   end if;
+  if p_residente is not null then
+    v_guardia := app.cobertura_guardia(j.servicio_id, p_dia);
+    if jsonb_array_length(v_guardia -> 'faltan') = 0 then
+      raise exception 'Ese día no falta nadie en la guardia' using errcode = 'P0001', hint = 'nadie_falta';
+    end if;
+    if v_guardia -> 'cubren' @> jsonb_build_array(jsonb_build_object('id', p_residente))
+       or exists (select from public.ausentismos a where a.servicio_id = j.servicio_id and a.personal_id = p_residente
+                    and a.anulado_en is null and p_dia between a.desde and a.hasta) then
+      raise exception 'Ese residente está ausente o ya está en la guardia' using errcode = 'P0001', hint = 'suplente_no_disponible';
+    end if;
+  end if;
   update public.suplencias_guardia s set residente_id = p_residente where s.id = x.id and s.servicio_id = j.servicio_id;
 end $$;
 
@@ -256,6 +268,9 @@ end $$;
 create function app.agenda_soltar_suplentes(j public.personal, p_desde date, p_hasta date) returns void
 language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
 begin
+  -- Siempre por día: dos guardados a la vez se esperan, no se traban.
+  perform 1 from public.suplencias_guardia s
+    where s.servicio_id = j.servicio_id and s.dia between p_desde and p_hasta order by s.dia for update;
   update public.suplencias_guardia s set residente_id = null
    where s.servicio_id = j.servicio_id and s.dia between p_desde and p_hasta and s.residente_id is not null
      and not exists (select from app.guardia_del_dia(j.servicio_id, s.dia) g
@@ -356,6 +371,10 @@ begin
            suplente_id = v_suplente, cubre_dias = v_cubre
      where x.id = a.id and x.servicio_id = j.servicio_id;
   end if;
+  perform 1 from public.suplencias_guardia s
+    where s.servicio_id = j.servicio_id
+      and (s.dia between least(v_desde, a.desde) and greatest(v_hasta, a.hasta) or p_guardias ? to_char(s.dia, 'YYYY-MM-DD'))
+    order by s.dia for update;
   for g in select key::date dia, value::uuid residente from jsonb_each_text(p_guardias) order by 1 loop
     if p_visto is not null and not coalesce(p_visto -> 'guardias' ? to_char(g.dia, 'YYYY-MM-DD'), false) then
       raise exception 'Falta lo que se vio de: guardias' using errcode = '22023', hint = 'falta_visto';
