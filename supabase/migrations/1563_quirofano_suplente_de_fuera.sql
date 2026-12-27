@@ -4,12 +4,11 @@
 --   3. Ponerlo a mano en otro día no se guarda. Lo ya programado con él no cambia.
 -- El día es el del calendario de la unidad, el mismo con el que se cierra su acceso.
 
-create function app.opera_ese_dia(p_persona uuid, p_dia date) returns boolean
+create function app.opera_ese_dia(p_servicio uuid, p_persona uuid, p_dia date) returns boolean
 language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
   select not app.es_de_fuera(p_persona)
       or exists (select from public.ausentismos a
-                   join public.personal p on p.id = a.suplente_id and p.servicio_id = a.servicio_id
-                  where a.suplente_id = p_persona and a.anulado_en is null and p_dia between a.desde and a.hasta)
+                  where a.servicio_id = p_servicio and a.suplente_id = p_persona and a.anulado_en is null and p_dia between a.desde and a.hasta)
 $$;
 
 -- Un renglón de esas listas. `suple`: solo del de fuera, las fechas en que se ofrece.
@@ -21,7 +20,7 @@ language sql stable security definer set search_path = pg_catalog, public, pg_te
              from public.ausentismos a
             where a.suplente_id = x.id and a.servicio_id = x.servicio_id and a.anulado_en is null)) else '{}' end
 $$;
-revoke all on function app.opera_ese_dia(uuid, date), app.cirujano_para_elegir(public.personal)
+revoke all on function app.opera_ese_dia(uuid, uuid, date), app.cirujano_para_elegir(public.personal)
   from public, anon, authenticated, service_role;
 
 -- Como en 0902, más el de fuera.
@@ -41,7 +40,7 @@ language sql stable security definer set search_path = pg_catalog, public, pg_te
     select jsonb_build_array(jsonb_build_object('clave', 'cirujano_ausente', 'texto',
              p.nombre_completo || ' no suple ese día: elige a otro cirujano.'))
       from public.personal p
-     where p.id = p_cirujano and p.servicio_id = p_servicio and not app.opera_ese_dia(p.id, p_fecha)), '[]'::jsonb)
+     where p.id = p_cirujano and p.servicio_id = p_servicio and not app.opera_ese_dia(p_servicio, p.id, p_fecha)), '[]'::jsonb)
 $$;
 
 -- Lo demás cambia un solo lugar de cada función, desde su versión vigente.
@@ -65,12 +64,12 @@ begin
     ('app.programar_efectos(public.programaciones_quirofano, jsonb, text, uuid, uuid)',
      $a$cirujano_id = (p_d ->> 'cirujano')::uuid,$a$,
      $a$cirujano_id = case when cirujano_id is distinct from (p_d ->> 'cirujano')::uuid
-                                                   and not app.opera_ese_dia((p_d ->> 'cirujano')::uuid, p.fecha)
+                                                   and not app.opera_ese_dia(p.servicio_id, (p_d ->> 'cirujano')::uuid, p.fecha)
                                                  then cirujano_id else (p_d ->> 'cirujano')::uuid end,$a$),
     ('app.mesa_crear_programacion(uuid, text, uuid, uuid, uuid, date, public.turno_quirurgico, integer, boolean, timestamptz, timestamptz, public.estado_programacion, text, text, text, boolean, uuid, uuid, uuid)',
      $a$y.servicio_id = c.servicio_id and y.activo))$a$,
      $a$y.servicio_id = c.servicio_id and y.activo
-                                                     and app.opera_ese_dia(y.id, p.fecha)))$a$),
+                                                     and app.opera_ese_dia(c.servicio_id, y.id, p.fecha)))$a$),
     -- Si quedó sin cirujano por eso, se dice de quién se trata.
     ('app.fn_ms_programar(text, uuid, uuid, date, public.turno_quirurgico, smallint, boolean, integer, uuid, jsonb, text, boolean, boolean, jsonb, uuid)',
      $a$(select x.cirujano_id from public.cirugias x where x.id = p.cirugia_id)$a$,
@@ -79,13 +78,13 @@ begin
     ('app.fn_ms_datos(uuid, integer, uuid, jsonb, text, jsonb, uuid)',
      $a$  if 'sangre' = any (v_toca) and p_sangre is not null$a$,
      $a$  if 'cirujano' = any (v_toca) and v_repetido is null and p_cirujano is distinct from x.cirujano_id
-     and not app.opera_ese_dia(p_cirujano, p.fecha) then
+     and not app.opera_ese_dia(p.servicio_id, p_cirujano, p.fecha) then
     raise exception 'Ese médico no suple ese día: elige a otro' using errcode = '22023', hint = 'cirujano';
   end if;
   if 'sangre' = any (v_toca) and p_sangre is not null$a$),
     ('app.fn_solicitar_urgencia(jsonb, jsonb, uuid)',
      $a$  -- Sangre: 0 a 10 paquetes;$a$,
-     $a$  if not app.opera_ese_dia(v_cirujano, (v_entrada at time zone app.zona_horaria_unidad(v_unidad))::date) then
+     $a$  if not app.opera_ese_dia(v_servicio, v_cirujano, (v_entrada at time zone app.zona_horaria_unidad(v_unidad))::date) then
     raise exception 'Ese médico no suple ese día: elige a otro' using errcode = '22023', hint = 'cirujano';
   end if;
 
@@ -94,7 +93,7 @@ begin
      $a$  -- Cirugía mayor.
 $a$,
      $a$  if v_cirujano is distinct from c.cirujano_id
-     and not app.opera_ese_dia(v_cirujano, (v_entrada at time zone app.zona_horaria_unidad(v_unidad))::date) then
+     and not app.opera_ese_dia(v_servicio, v_cirujano, (v_entrada at time zone app.zona_horaria_unidad(v_unidad))::date) then
     raise exception 'Ese médico no suplía ese día: elige a otro' using errcode = '22023', hint = 'cirujano';
   end if;
   -- Cirugía mayor.

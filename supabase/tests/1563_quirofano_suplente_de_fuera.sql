@@ -168,7 +168,7 @@ reset role;
 
 do $$
 begin
-  assert not has_function_privilege('authenticated', 'app.opera_ese_dia(uuid, date)', 'execute')
+  assert not has_function_privilege('authenticated', 'app.opera_ese_dia(uuid, uuid, date)', 'execute')
      and not has_function_privilege('authenticated', 'app.cirujano_para_elegir(public.personal)', 'execute'), 'son piezas internas';
 end $$;
 rollback;

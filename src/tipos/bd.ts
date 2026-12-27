@@ -625,6 +625,9 @@ export type Database = {
 "cirugias_sin_codigo":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"cirujano_para_elegir":
+{ Args: { "x": Omit<Database["public"]['Tables']["personal"]['Row'], Database["public"]['Tables']["personal"]['ComputedFields']> }; Returns: Json
+                           },
 "clave_de_cama":
 { Args: { "p_cama": string,"p_servicio": string }; Returns: string
                            },
@@ -1314,6 +1317,9 @@ export type Database = {
 { Args: { "p_claves": (string)[],"p_fecha": string,"p_servicio": string }; Returns: {
               "clave": string,"contrato_id": string,"empresa": string,"empresa_id": string,"en_extension": boolean,"equivalente": string
             }[]
+                           },
+"es_de_fuera":
+{ Args: { "p_persona": string }; Returns: boolean
                            },
 "es_de_la_guardia":
 { Args: { "dia": string,"guardia": string,"persona": string,"servicio": string }; Returns: boolean
@@ -2752,7 +2758,7 @@ export type Database = {
                            },
 "fn_quitar_sin_vacaciones":
 { Args: { "p_id": string }; Returns: undefined
-                            },
+                           },
 "fn_quitar_vale_impreso":
 { Args: { "p_clave": string }; Returns: Json
                            },
@@ -4544,6 +4550,9 @@ export type Database = {
 "oficial_publicar_servicios":
 { Args: { "p_fecha": string,"p_quien": string,"p_unidad": string }; Returns: number
                            },
+"opera_ese_dia":
+{ Args: { "p_dia": string,"p_persona": string,"p_servicio": string }; Returns: boolean
+                           },
 "operacion_capturada":
 { Args: { "p_cie9": string,"p_texto": string }; Returns: Json
                            },
@@ -5818,6 +5827,9 @@ export type Database = {
                            },
 "sumar_al_minuto":
 { Args: { "p_clave": string }; Returns: undefined
+                           },
+"suplente_de_fuera":
+{ Args: { "j": Omit<Database["public"]['Tables']["personal"]['Row'], Database["public"]['Tables']["personal"]['ComputedFields']>,"p_fuera": Json }; Returns: string
                            },
 "suyo_o_del_jefe":
 { Args: { "p_personal": string }; Returns: boolean
@@ -13149,14 +13161,14 @@ isOneToOne: false
                   ]
                 },"solicitud_material_pedidos": {
                   Row: {
-                    "actualizado_en": string,"anulado_en": string | null,"clave_idempotencia": string | null,"creado_en": string,"creado_por": string | null,"dia": string | null,"dia_antes": string | null,"folio": number,"hora_cambio_en": string | null,"id": string,"impresiones": Json,"impreso_en": string | null,"impreso_por": string | null,"inicio": string | null,"inicio_antes": string | null,"observaciones": string | null,"sala_antes": string | null,"sala_id": string | null,"servicio_id": string,"solicitud_id": string,"turno": Database["public"]['Enums']["turno_quirurgico"] | null,"turno_antes": Database["public"]['Enums']["turno_quirurgico"] | null,"unidad_id": string,"version": number
+                    "actualizado_en": string,"anulado_en": string | null,"clave_idempotencia": string | null,"creado_en": string,"creado_por": string | null,"dia": string | null,"dia_antes": string | null,"folio": number,"hora_cambio_en": string | null,"id": string,"impresiones": NonNullable<Json>,"impreso_en": string | null,"impreso_por": string | null,"inicio": string | null,"inicio_antes": string | null,"observaciones": string | null,"sala_antes": string | null,"sala_id": string | null,"servicio_id": string,"solicitud_id": string,"turno": Database["public"]['Enums']["turno_quirurgico"] | null,"turno_antes": Database["public"]['Enums']["turno_quirurgico"] | null,"unidad_id": string,"version": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "actualizado_en"?: string,"anulado_en"?: string | null,"clave_idempotencia"?: string | null,"creado_en"?: string,"creado_por"?: string | null,"dia"?: string | null,"dia_antes"?: string | null,"folio": number,"hora_cambio_en"?: string | null,"id"?: string,"impresiones"?: Json,"impreso_en"?: string | null,"impreso_por"?: string | null,"inicio"?: string | null,"inicio_antes"?: string | null,"observaciones"?: string | null,"sala_antes"?: string | null,"sala_id"?: string | null,"servicio_id": string,"solicitud_id": string,"turno"?: Database["public"]['Enums']["turno_quirurgico"] | null,"turno_antes"?: Database["public"]['Enums']["turno_quirurgico"] | null,"unidad_id": string,"version"?: number
+                    "actualizado_en"?: string,"anulado_en"?: string | null,"clave_idempotencia"?: string | null,"creado_en"?: string,"creado_por"?: string | null,"dia"?: string | null,"dia_antes"?: string | null,"folio": number,"hora_cambio_en"?: string | null,"id"?: string,"impresiones"?: NonNullable<Json>,"impreso_en"?: string | null,"impreso_por"?: string | null,"inicio"?: string | null,"inicio_antes"?: string | null,"observaciones"?: string | null,"sala_antes"?: string | null,"sala_id"?: string | null,"servicio_id": string,"solicitud_id": string,"turno"?: Database["public"]['Enums']["turno_quirurgico"] | null,"turno_antes"?: Database["public"]['Enums']["turno_quirurgico"] | null,"unidad_id": string,"version"?: number
                   }
                   Update: {
-                    "actualizado_en"?: string,"anulado_en"?: string | null,"clave_idempotencia"?: string | null,"creado_en"?: string,"creado_por"?: string | null,"dia"?: string | null,"dia_antes"?: string | null,"folio"?: number,"hora_cambio_en"?: string | null,"id"?: string,"impresiones"?: Json,"impreso_en"?: string | null,"impreso_por"?: string | null,"inicio"?: string | null,"inicio_antes"?: string | null,"observaciones"?: string | null,"sala_antes"?: string | null,"sala_id"?: string | null,"servicio_id"?: string,"solicitud_id"?: string,"turno"?: Database["public"]['Enums']["turno_quirurgico"] | null,"turno_antes"?: Database["public"]['Enums']["turno_quirurgico"] | null,"unidad_id"?: string,"version"?: number
+                    "actualizado_en"?: string,"anulado_en"?: string | null,"clave_idempotencia"?: string | null,"creado_en"?: string,"creado_por"?: string | null,"dia"?: string | null,"dia_antes"?: string | null,"folio"?: number,"hora_cambio_en"?: string | null,"id"?: string,"impresiones"?: NonNullable<Json>,"impreso_en"?: string | null,"impreso_por"?: string | null,"inicio"?: string | null,"inicio_antes"?: string | null,"observaciones"?: string | null,"sala_antes"?: string | null,"sala_id"?: string | null,"servicio_id"?: string,"solicitud_id"?: string,"turno"?: Database["public"]['Enums']["turno_quirurgico"] | null,"turno_antes"?: Database["public"]['Enums']["turno_quirurgico"] | null,"unidad_id"?: string,"version"?: number
                   }
                   Relationships: [
                     {

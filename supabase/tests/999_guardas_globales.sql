@@ -2188,7 +2188,7 @@ begin
     ('app.es_de_fuera(uuid)', '{}'),
     ('app.suplente_de_fuera(personal, jsonb)', '{}'),
     -- 1563 · Suplente de fuera en Quirófano: piezas internas.
-    ('app.opera_ese_dia(uuid, date)', '{}'),
+    ('app.opera_ese_dia(uuid, uuid, date)', '{}'),
     ('app.cirujano_para_elegir(personal)', '{}'),
     ('app.agenda_evento_datos(eventos_servicio)', '{}'),
     ('app.agenda_evento_sin_dia(eventos_servicio,date,jsonb)', '{}'),
