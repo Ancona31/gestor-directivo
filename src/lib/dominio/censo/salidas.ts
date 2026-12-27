@@ -338,7 +338,7 @@ export function notaPrioritarioAlEgreso(tipo: string | null | undefined): string
 export function sinCirugiaDelEgreso(a: Respuestas, c: ContextoEgreso): MotivoSinCirugia | null {
   if (!c.protocoloPendiente) return null;
   if (a.tipo === "alta_voluntaria" || a.tipo === "traslado") return a.tipo;
-  // «Manejo conservador», o lo que se eligió en la alerta de la cirugía programada (1447).
+  // «Manejo conservador», o lo que se eligió en la alerta de la cirugía programada (1460).
   if (a.tipo === "alta" && esMotivoSinCirugia(a.sin_cirugia) && !egresoPorMotivo(a.sin_cirugia))
     return a.sin_cirugia;
   return null;
@@ -537,7 +537,7 @@ export interface PlanEgreso {
   egresoEn?: string;
   /** Se va sin operarse con el protocolo abierto: se cierra antes de egresar (0421). */
   sinCirugia?: MotivoSinCirugia;
-  /** Su cirugía programada: el motivo y lo que se veía de ella (1447). Sin ella: no se veía ninguna. */
+  /** Su cirugía programada: el motivo y lo que se veía de ella (1460). Sin ella: no se veía ninguna. */
   cirugia?: CirugiaDelPlan;
 }
 
@@ -606,7 +606,7 @@ export type MotivoSinCirugia =
   | "manejo_conservador"
   | "alta_voluntaria"
   | "traslado"
-  /** Los dos siguientes, solo desde la alerta de la cirugía programada (1447). */
+  /** Los dos siguientes, solo desde la alerta de la cirugía programada (1460). */
   | "no_quiere"
   | "otra_causa";
 export const MOTIVOS_SIN_CIRUGIA: readonly MotivoSinCirugia[] = [

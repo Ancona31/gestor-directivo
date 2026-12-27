@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { causaConGrupo } from "../quirofano/causas";
 import { AHORA_EGRESO, sinCirugiaDelEgreso, type ContextoEgreso } from "./salidas";
 import {
+  avisoCirugiaCambio,
   cirugiaPrincipal,
   conElMotivo,
   detalleDeLaAlerta,
@@ -206,6 +207,13 @@ describe("lo que se dice al terminar", () => {
       ]),
     );
     expect(new Set(mal.renglones.map((r) => r.clave)).size).toBe(mal.renglones.length);
+  });
+
+  it("si la programan o la quitan mientras se egresa, lo dice y que no se guardó", () => {
+    expect(avisoCirugiaCambio(true).titulo).toContain("programar su cirugía");
+    expect(avisoCirugiaCambio(false).titulo).toBe("Ya no tiene cirugía programada");
+    for (const t of [true, false])
+      expect(avisoCirugiaCambio(t).detalle).toContain("No se guardó nada");
   });
 
   it("un motivo que la app no conoce se dice con la frase de la base", () => {

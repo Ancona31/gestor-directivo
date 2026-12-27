@@ -13,7 +13,7 @@ import { estancia, pacienteEn } from "./apoyo/salidas";
 import { haySupabase, idDe, ipDePrueba, motivoSinSupabase, psql } from "./apoyo/supabase";
 
 /**
- * Piso: egresar a un paciente con cirugía programada (1447, maqueta docs/maquetas/egresar-con-cirugia).
+ * Piso: egresar a un paciente con cirugía programada (1460, maqueta docs/maquetas/egresar-con-cirugia).
  *  1. Cancelar no cambia nada; con el motivo se egresa y se cancela; «Deshacer» la regresa a su lugar.
  *  2. Otra persona programa ahí antes de «Deshacer»: esa se queda y la del paciente pasa a por programar.
  *  3. En ambulancia que todavía no está: no se cancela nada.
@@ -210,6 +210,26 @@ test("la movieron mientras se veía la alerta: no se guarda y se enseña el día
   // Ya con el día nuevo a la vista, se guarda.
   await hoja(page).getByRole("button", { name: "Egresar y cancelar cirugía" }).click();
   await expect(egresado(page)).toBeVisible();
+});
+
+test("la quitaron mientras se veía la alerta: no se egresa, se dice y se pregunta de nuevo", async ({
+  page,
+}) => {
+  const e = await sembrarMiServicio();
+  const p = await programado(e, "Paciente Prueba Seis", "346");
+  await entrarJefe(page, e.j);
+  await abrir(page, p.id);
+  await alerta(page).getByRole("button", { name: "Ya no se quiere operar" }).click();
+  const jefe = await clienteJefe(e.j);
+  const { error } = await jefe
+    .schema("app")
+    .rpc("fn_suspender", { p_cirugia: p.cx, p_tipo: "suspendida", p_causa: "falta_insumos" });
+  expect(error).toBeNull();
+  await hoja(page).getByRole("button", { name: "Egresar y cancelar cirugía" }).click();
+  await expect(page.locator("[data-prueba=cirugia-cambio]:visible")).toContainText(
+    "Ya no tiene cirugía programada",
+  );
+  expect(await estancia(p.id)).toMatchObject({ egreso_tipo: null });
 });
 
 test("hoy, con la hora pasada y sin cerrar: manda a cerrarla; sin cirugía, el egreso de siempre", async ({

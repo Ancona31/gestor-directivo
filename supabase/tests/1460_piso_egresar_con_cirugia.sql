@@ -1,4 +1,4 @@
--- 1447 · Egresar a quien tiene cirugía programada, con las funciones que llama la pantalla de Piso. Dos hospitales (A: Ana, jefa, y
+-- 1460 · Egresar a quien tiene cirugía programada, con las funciones que llama la pantalla de Piso. Dos hospitales (A: Ana, jefa, y
 -- Beto, suplente; B: Carla, la vecina). Todo ficticio.
 --  1. Permisos y lectura. 2. La prueba clave: egresar, programar a otra en ese lugar y deshacer. 3. Cada motivo, y qué egreso es.
 --  4. Lo que no se guarda: sin motivo, cambió mientras tanto, por cerrar. Todo o nada. 5. En ambulancia. 6. Repetido.
@@ -168,6 +168,18 @@ begin
   assert pg_temp.falla(format($q$select pg_temp.egresa('no', 'alta', p_cirugia => %L)$q$, jsonb_set(v, '{vistas,0,fecha}', '"2020-01-01"'))) ->> 'pista' = 'cirugia_cambio';
   assert pg_temp.esta('no') = antes and abiertos = (select count(*) from public.pendientes where estancia_id = pg_temp.t('e-no') and estado = 'abierto'),
     'algo se quedó guardado: ' || pg_temp.esta('no');
+
+  -- La que se veía ya no está: la suspendió otra persona. Tampoco se egresa sin decirlo, aunque el egreso ya diga su motivo.
+  perform pg_temp.interna('quitada', 'propia-a', 21);
+  v := pg_temp.visto('quitada', 'no_quiere');
+  perform pg_temp.soy('beto');
+  perform app.fn_suspender(pg_temp.t('c-quitada'), 'suspendida', 'falta_insumos');
+  perform pg_temp.soy('ana');
+  for f in select pg_temp.falla(format($q$select pg_temp.egresa('quitada', %L, p_cirugia => %L)$q$, x, v)) from unnest(array['alta', 'traslado']) x loop
+    assert f ->> 'pista' = 'cirugia_cambio' and f #> '{detalle,cirugias}' = '[]', f::text;
+  end loop;
+  assert pg_temp.esta('quitada') = 'libre|suspendida|en el censo', pg_temp.esta('quitada');
+  assert (pg_temp.egresa('quitada', 'alta', p_cirugia => '{"vistas": []}') ->> 'egresado')::boolean;
 
   -- Hoy, con la hora pasada y sin cerrar: primero se cierra. Nada se egresa.
   perform pg_temp.interna('paso', 'propia-a', p_inicio => now() - interval '1 minute');

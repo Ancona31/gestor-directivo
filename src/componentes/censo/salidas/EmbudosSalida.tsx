@@ -577,7 +577,16 @@ export function hechoSinAmbulancia(
   };
 }
 
-export function EmbudoEgreso({ p, contexto }: { p: PacienteSalida; contexto: ContextoEgreso }) {
+export function EmbudoEgreso({
+  p,
+  contexto,
+  aviso,
+}: {
+  p: PacienteSalida;
+  contexto: ContextoEgreso;
+  /** Lo que cambió con su cirugía mientras se egresaba (1460). */
+  aviso?: ReactNode;
+}) {
   const borrador = useBorradorSalida(p, "egreso", "Egreso");
   const router = useRouter();
   // La misma al reintentar: si otra persona ya lo regresó, no lo vuelve a sacar (1376).
@@ -618,6 +627,7 @@ export function EmbudoEgreso({ p, contexto }: { p: PacienteSalida; contexto: Con
           loMiraLaBase={(a) => (a.pend === "uno_por_uno" ? ["pendientes"] : [])}
           textoConfirmar={textoConfirmarEgreso}
           sobrio={(a) => a.tipo === "defuncion"}
+          arribaDeOpciones={aviso}
           debajoDelPrimero={
             contexto.estado !== "alta_demorada" && contexto.tipoInicial !== "cambio_servicio" ? (
               <Link

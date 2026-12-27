@@ -1,5 +1,5 @@
 /**
- * Lo que quedó al egresar a quien tenía cirugía programada, y al deshacerlo (1447). Vive fuera de las pantallas, como la barra
+ * Lo que quedó al egresar a quien tenía cirugía programada, y al deshacerlo (1460). Vive fuera de las pantallas, como la barra
  * «Sigue»: el embudo guarda, regresa a donde estaba la persona y la tarjeta se abre ahí.
  */
 import { useSyncExternalStore } from "react";

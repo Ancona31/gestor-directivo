@@ -1,5 +1,5 @@
 /**
- * Egresar a un paciente con cirugía programada (docs/especificacion/egresar-con-cirugia.md, 1447): la alerta dice el día y pide el
+ * Egresar a un paciente con cirugía programada (docs/especificacion/egresar-con-cirugia.md, 1460): la alerta dice el día y pide el
  * motivo; el motivo dice qué egreso es. Aquí, lo que no depende de la pantalla: qué se pregunta, qué se manda y qué se dice de lo
  * que quedó. Las reglas son de la base (Quirófano, 1424). Puro.
  */
@@ -215,6 +215,14 @@ export function detalleDeLaAlerta(
     : null;
   return [paciente, donde, mas].filter(Boolean).join(" · ");
 }
+
+/** La programaron o la quitaron mientras se egresaba: se dice, y se vuelve a contestar. */
+export const avisoCirugiaCambio = (tiene: boolean) => ({
+  titulo: tiene ? "Otra persona acaba de programar su cirugía" : "Ya no tiene cirugía programada",
+  detalle: tiene
+    ? "No se guardó nada. Elige el motivo del egreso."
+    : "Cambió mientras lo egresabas. No se guardó nada: vuelve a contestar.",
+});
 
 /** «No cambia nada: sigue programado». */
 export const alCancelar = (c: CirugiaDelEgreso) =>

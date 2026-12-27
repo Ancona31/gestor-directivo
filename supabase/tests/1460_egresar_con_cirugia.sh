@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Egresar y deshacer con cirugía programada (1447) a la vez que otra persona toca ese lugar: dos conexiones psql de verdad y las
+# Egresar y deshacer con cirugía programada (1460) a la vez que otra persona toca ese lugar: dos conexiones psql de verdad y las
 # funciones que llama la pantalla de Piso. Quien llega segundo espera a que el primero termine de guardar.
 # Uso: BD_LOCAL=<base> supabase/tests/1447_egresar_con_cirugia.sh   (la base ya con migraciones)
 # Crea una unidad con ids al azar y la borra al terminar (lib/barrer_unidades.sql). Todo inventado.
@@ -9,6 +9,8 @@
 #   c) otra persona mueve la cirugía y, mientras, se egresa con lo que se veía antes: no se guarda nada y se dice.
 #   d) se egresa y, mientras, otra persona mueve la cirugía: se queda el egreso.
 #   e) el mismo egreso llega dos veces a la vez: se guarda una.
+#   f) otra persona la quita y, mientras, se egresa: no se guarda nada y se dice.
+#   g) otra persona programa una nueva y, mientras, se egresa a quien no tenía: tampoco se guarda.
 set -euo pipefail
 
 BD="${BD_LOCAL:-gestor_local}"
@@ -83,7 +85,7 @@ begin
   v_e := (app.fn_ingresar_paciente(p_clave_idempotencia => gen_random_uuid(),
     p_nombre_completo => 'Egreso Ficticio $N', p_via_ingreso => 'urgencias', p_nss => (9801446500 + $N)::text, p_agregado => '1M1990OR',
     p_diagnostico_cie10 => 'T14.2', p_diagnostico_texto => 'Fractura ficticia', p_ingreso_en => now() - interval '2 days',
-    p_comorbilidades => '{}', p_sin_alergias_conocidas => true, p_anticoagulante => false, p_requiere_protocolo => false) ->> 'estancia_id')::uuid;
+    p_comorbilidades => '{}', p_sin_alergias_conocidas => true, p_anticoagulante => false, p_requiere_protocolo => ${PROTOCOLO:-false}) ->> 'estancia_id')::uuid;
   select * into e from public.estancias where id = v_e;
   insert into public.cirugias (unidad_id, servicio_id, paciente_id, estancia_id, origen, procedimiento_planeado_cie9, procedimiento_planeado_texto,
                                diagnostico_cie10, diagnostico_texto)
@@ -133,7 +135,7 @@ estado() {
 }
 revisa() { # <nombre> <cómo debe quedar> <lo que se contesta al primero> <al segundo>
   if grep -q 40P01 "$TMP/uno" "$TMP/dos"; then falla "$1: se trabaron (40P01)"
-  elif ((ESPERA < 500)); then falla "$1: el segundo no esperó ($ESPERA ms), no fue a la vez; «$(cut -c1-300 "$TMP/dos")»"
+  elif ((ESPERA < 500)); then falla "$1: el segundo no esperó ($ESPERA ms), no fue a la vez; primero «$(cut -c1-300 "$TMP/uno")», segundo «$(cut -c1-300 "$TMP/dos")»"
   elif [[ "$(estado)" != "$2" ]] || ! grep -qE "$3" "$TMP/uno" || ! grep -qE "$4" "$TMP/dos"; then
     falla "$1: primero «$(cut -c1-300 "$TMP/uno")», segundo «$(cut -c1-300 "$TMP/dos")», quedó $(estado)"
   else bien "$1"; fi
@@ -162,5 +164,21 @@ revisa "d) se egresa y otra persona la mueve" "suspendida|0|egresado|0|1" "." "^
 programado
 a_la_vez "$CA" "$EGRESA" "$CA" "$EGRESA"
 revisa "e) el mismo egreso dos veces" "suspendida|0|egresado|0|1" "." '"repetido": true'
+
+programado
+a_la_vez "$CB" "app.fn_suspender('$C', 'suspendida', 'falta_insumos')" "$CA" "$EGRESA"
+revisa "f) otra persona la quita y se egresa" "suspendida|0|en el censo|0|1" "." "^RECHAZO P0001: Su cirugía programada cambió"
+
+PROTOCOLO=true programado  # con su protocolo completo, para poder programarle otra
+como "$CA" "app.fn_capturar_laboratorios(p_estancia => '$E', p_hb => 13.1, p_tp_seg => 12, p_plaquetas => 240000, p_tomado_en => now()) is null" >/dev/null
+como "$CA" "app.fn_capturar_valoracion(p_estancia => '$E', p_tipo => 'vpa', p_resultado => 'apto') is null" >/dev/null
+como "$CB" "app.fn_ms_desprogramar('$P')" >/dev/null
+q -c "update public.pendientes set estado = 'cancelado', cierre_decision = 'no_aplica', cerrado_en = now() where estancia_id = '$E' and estado = 'abierto';
+  update public.cirugias set estado = 'cancelada' where id = '$C';
+  update public.estancias set estado = 'listo_para_programar' where id = '$E'" >/dev/null
+a_la_vez "$CB" "app.fn_ms_programar('estancia', '$E', '$PROPIA', '$D', 'matutino', 1::smallint, false, 90, p_sin_protocolo => true, p_festivo_ok => true,
+  p_codigos => '{\"procedimiento_cie9\": \"79.35\", \"procedimiento_texto\": \"Clavo nuevo\", \"diagnostico_cie10\": \"S72.0\", \"diagnostico_texto\": \"Fractura ficticia\"}')" \
+  "$CA" "${EGRESA%, p_cirugia*}, p_cirugia => '{\"motivo\": \"no_quiere\", \"vistas\": []}')"
+revisa "g) otra persona programa una nueva y se egresa" "cancelada|0|en el censo|1|0" '"estado"' "^RECHAZO P0001: Su cirugía programada cambió"
 
 exit $fallas

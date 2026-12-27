@@ -48,7 +48,6 @@ import {
   EmbudoActualizar,
   EmbudoAltaDemorada,
   EmbudoCama,
-  EmbudoEgreso,
   EmbudoGrave,
   EmbudoOtroServicio,
   EmbudoRegresa,
@@ -59,7 +58,7 @@ import {
   type IdentidadSalida,
   type PacienteSalida,
 } from "./EmbudosSalida";
-import { EgresoConCirugia } from "./EgresoConCirugia";
+import { EgresoDelPaciente } from "./EgresoDelPaciente";
 import { EmbudoIniciarProtocolo } from "./EmbudoIniciarProtocolo";
 import { EmbudoProgramar } from "./EmbudoProgramar";
 import { EmbudoValoracion } from "./EmbudoValoracion";
@@ -533,12 +532,8 @@ async function pantallaDelEmbudo(
         camaActual: f.cama,
         yaSeFue,
       };
-      // Con cirugía programada, la alerta dice el día y pide el motivo (1447); sin ella, nada cambia.
-      return cirugias.length ? (
-        <EgresoConCirugia p={p} contexto={contexto} cirugias={cirugias} />
-      ) : (
-        <EmbudoEgreso p={p} contexto={contexto} />
-      );
+      // Con cirugía programada, la alerta dice el día y pide el motivo (1460); sin ella, nada cambia.
+      return <EgresoDelPaciente p={p} contexto={contexto} cirugias={cirugias} />;
     }
     case "alta-demorada":
       return <EmbudoAltaDemorada p={p} />;
