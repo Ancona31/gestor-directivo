@@ -357,6 +357,18 @@ test("en la computadora: teclas, Ctrl con la rueda, arrastrar e imprimir con su 
            where objeto_id = '${censo}' and accion in ('imprimir', 'compartir')`),
   ).toBe("imprimir");
 
+  // Sin red falla enseguida: lo que dice no se va con la alerta que se cierra.
+  await ctx.setOffline(true);
+  await lector.getByRole("button", { name: "Imprimir" }).click();
+  await aviso.getByRole("button", { name: "Continuar" }).click();
+  const falla = page.getByText("No hubo respuesta del servidor. Revisa la conexión.");
+  await expect(falla).toBeVisible();
+  await expect(aviso).toBeHidden();
+  await page.waitForTimeout(1500);
+  await expect(falla).toBeVisible();
+  await ctx.setOffline(false);
+  await expect(falla).toBeHidden();
+
   // Descargar, con su aviso y el nombre neutro.
   await lector.getByRole("button", { name: "Descargar" }).click();
   const [descarga] = await Promise.all([
