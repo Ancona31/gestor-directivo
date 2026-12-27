@@ -104,7 +104,9 @@ begin
   -- Le mueven su primer día a más tarde: el cambio sigue sin empezar y se puede deshacer.
   reset role;
   update public.residentes set inicio_rotacion = h + 20 where personal_id = pg_temp.k('res-a2');
-  update public.guardia_asignaciones set desde = h + 20 where residente_id = pg_temp.k('res-a2') and anulado_en is null;
+  update public.guardia_asignaciones set anulado_en = now() where residente_id = pg_temp.k('res-a2') and anulado_en is null;
+  insert into public.guardia_asignaciones (unidad_id, servicio_id, residente_id, guardia_id, desde)
+  values (pg_temp.k('ua'), pg_temp.k('sa'), pg_temp.k('res-a2'), pg_temp.k('g-aB'), h + 20);
   set local role authenticated;
   assert (app.fn_cambiar_guardia(pg_temp.k('res-a2'), pg_temp.k('g-aA'), jsonb_build_object('guardia', pg_temp.k('g-aB')), null,
     h + 10) ->> 'desde')::date = h + 20;
