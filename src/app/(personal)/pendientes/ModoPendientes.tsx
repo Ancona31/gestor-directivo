@@ -40,8 +40,8 @@ import {
   FranjaPrioritarios,
   useAccionesPrioritario,
 } from "../_piso/Prioritarios";
-import { FranjaAsignados, useAsignados } from "../_piso/Asignados";
-import { useRecorrida } from "../_piso/recien-movido";
+import { FranjaAsignados } from "../_piso/Asignados";
+import { BajoElDedo, useRecorrida } from "../_piso/recien-movido";
 import {
   GrupoAjustes,
   RejillaDeCasillas,
@@ -184,7 +184,6 @@ function Modo({ censo, estado, prioritarios, nombre, version }: PropsModo) {
   const piso = usePiso();
   const { lugarAviso } = piso;
   const [dispositivo, setDispositivo] = useDispositivo();
-  const { lista: asignados } = useAsignados();
   const pantalla = usePantallaModo(censo, estado, piso.oculto, dispositivo);
   const [ocupado, iniciar] = useTransition();
   const [verTodos, setVerTodos] = useState(false);
@@ -323,15 +322,9 @@ function Modo({ censo, estado, prioritarios, nombre, version }: PropsModo) {
     quien,
     pantalla ? `mesa:${dispositivo}` : null,
   );
-  // Lo que va arriba empuja la mesa entera; las listas, además, se recorren solas.
-  const arriba = [...visibles.activos, ...asignados].map((p) => p.pendienteId).join();
-  const empujada = useRecorrida(arriba);
+  // Las tandas cambian de contenido en su lugar; lo que se mueve de lugar lo cuida `BajoElDedo`.
   const recorrida = useRecorrida(
-    [
-      arriba,
-      enCurso?.pasos.length ?? 0,
-      ...cola.map((t) => [t.clave, ...t.tareas.map((x) => x.id)].join()),
-    ].join(";"),
+    cola.map((t) => [t.clave, ...t.tareas.map((x) => x.id)].join()).join(";"),
   );
 
   if (!pantalla) {
@@ -505,7 +498,7 @@ function Modo({ censo, estado, prioritarios, nombre, version }: PropsModo) {
           key={dispositivo}
           {...comun}
           {...actosCon((visto) =>
-            visto === enLaMesa.elegido.clave ? enLaMesa.listo() && !empujada() : enLista(visto),
+            visto === enLaMesa.elegido.clave ? enLaMesa.listo() : enLista(visto),
           )}
           // La tecla no apunta a un lugar: solo cuenta que siga elegido.
           conTecla={actosCon((visto) => visto === enLaMesa.elegido.clave && enLaMesa.listo())}
@@ -1223,57 +1216,59 @@ function HojaTodos({
       titulo="Todos los pendientes del piso"
       tamano="mediano"
     >
-      <div className="flex flex-col gap-5 pb-4" data-hoja-todos="">
-        {pantalla.enCurso?.actual ? (
-          <Grupo titulo={`Lo tuyo, en curso · ${pantalla.enCurso.titulo}`}>
-            {pantalla.enCurso.pasos.map((p) => (
-              <RenglonPaso key={p.pendienteId} paso={p} />
-            ))}
+      <BajoElDedo className="contents">
+        <div className="flex flex-col gap-5 pb-4" data-hoja-todos="">
+          {pantalla.enCurso?.actual ? (
+            <Grupo titulo={`Lo tuyo, en curso · ${pantalla.enCurso.titulo}`}>
+              {pantalla.enCurso.pasos.map((p) => (
+                <RenglonPaso key={p.pendienteId} paso={p} />
+              ))}
+            </Grupo>
+          ) : null}
+          <Grupo titulo="Lo que sigue, en orden">
+            {cola.length ? (
+              cola.map((t) => (
+                <li key={t.clave} className="flex items-center gap-3 py-2.5" data-tanda={t.clave}>
+                  <div className="flex min-w-0 flex-1 flex-col">
+                    <b className="text-subencabezado font-semibold text-texto">{t.titulo}</b>
+                    <small className="text-pie text-texto-secundario">
+                      {t.donde}
+                      {t.razones[0] ? ` · ${t.razones[0]}` : ""}
+                    </small>
+                  </div>
+                  <Boton
+                    variante="gris"
+                    tamano="compacto"
+                    onClick={() => alEmpezar(`renglon:${t.clave}`, t)}
+                  >
+                    Empezar
+                  </Boton>
+                </li>
+              ))
+            ) : (
+              <li className="py-2 text-subencabezado text-texto-secundario">Nada más por ahora.</li>
+            )}
           </Grupo>
-        ) : null}
-        <Grupo titulo="Lo que sigue, en orden">
-          {cola.length ? (
-            cola.map((t) => (
-              <li key={t.clave} className="flex items-center gap-3 py-2.5" data-tanda={t.clave}>
-                <div className="flex min-w-0 flex-1 flex-col">
-                  <b className="text-subencabezado font-semibold text-texto">{t.titulo}</b>
-                  <small className="text-pie text-texto-secundario">
-                    {t.donde}
-                    {t.razones[0] ? ` · ${t.razones[0]}` : ""}
-                  </small>
-                </div>
-                <Boton
-                  variante="gris"
-                  tamano="compacto"
-                  onClick={() => alEmpezar(`renglon:${t.clave}`, t)}
-                >
-                  Empezar
-                </Boton>
-              </li>
-            ))
-          ) : (
-            <li className="py-2 text-subencabezado text-texto-secundario">Nada más por ahora.</li>
-          )}
-        </Grupo>
-        {pantalla.deOtroLugar.length ? (
-          <Grupo titulo="Lo lleva quien está en otro lugar">
-            {pantalla.deOtroLugar.map(({ tanda, quien }) => (
-              <li key={tanda.clave} className="py-2 text-subencabezado text-texto-secundario">
-                {tanda.titulo} · {quien?.nombre ?? "nadie todavía"}
-              </li>
-            ))}
-          </Grupo>
-        ) : null}
-        {pantalla.equipo.length ? (
-          <Grupo titulo="El equipo, ahora">
-            {pantalla.equipo.map((c) => (
-              <li key={c.persona.id} className="py-2 text-subencabezado text-texto-secundario">
-                {lineaCompanero(c, ahora) ?? `${c.persona.nombre} · con el modo abierto`}
-              </li>
-            ))}
-          </Grupo>
-        ) : null}
-      </div>
+          {pantalla.deOtroLugar.length ? (
+            <Grupo titulo="Lo lleva quien está en otro lugar">
+              {pantalla.deOtroLugar.map(({ tanda, quien }) => (
+                <li key={tanda.clave} className="py-2 text-subencabezado text-texto-secundario">
+                  {tanda.titulo} · {quien?.nombre ?? "nadie todavía"}
+                </li>
+              ))}
+            </Grupo>
+          ) : null}
+          {pantalla.equipo.length ? (
+            <Grupo titulo="El equipo, ahora">
+              {pantalla.equipo.map((c) => (
+                <li key={c.persona.id} className="py-2 text-subencabezado text-texto-secundario">
+                  {lineaCompanero(c, ahora) ?? `${c.persona.nombre} · con el modo abierto`}
+                </li>
+              ))}
+            </Grupo>
+          ) : null}
+        </div>
+      </BajoElDedo>
     </Hoja>
   );
 }
@@ -1435,7 +1430,7 @@ function Mesa({
 
   const accion = sel ? accionDe(sel) : null;
   return (
-    <div className="flex flex-col gap-3 px-6 pb-6">
+    <BajoElDedo className="flex flex-col gap-3 px-6 pb-6">
       <FranjaPrioritarios lectura={prioritarios} ahora={ahora} alAbrirFicha={alAbrirFicha} />
       {/* Lo que el jefe o un médico de base le asignó (0595). */}
       <FranjaAsignados alAbrir={alAbrirFicha} />
@@ -1642,7 +1637,7 @@ function Mesa({
         </span>
         <span>Lo del compañero se ve con unos 10 segundos de retraso</span>
       </p>
-    </div>
+    </BajoElDedo>
   );
 }
 

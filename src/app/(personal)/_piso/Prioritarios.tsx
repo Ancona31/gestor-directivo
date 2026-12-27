@@ -28,7 +28,7 @@ import {
   tomarPrioritarioAccion,
   versionPrioritariosAccion,
 } from "./acciones-prioritarios";
-import { useRecorrida } from "./recien-movido";
+import { BajoElDedo, useRecorrida } from "./recien-movido";
 import { useLlegando } from "./AlInstante";
 import { useDeshacerALaVista } from "./deshacer-a-la-vista";
 import { usePiso } from "./contexto";
@@ -67,7 +67,8 @@ export function useAccionesPrioritario(
   {
     alTocar,
     alGuardar,
-  }: { alTocar?: (p: Prioritario) => void; alGuardar?: (p: Prioritario) => void } = {},
+    alFallar,
+  }: Partial<Record<"alTocar" | "alGuardar" | "alFallar", (p: Prioritario) => void>> = {},
 ) {
   const piso = usePiso();
   const router = useRouter();
@@ -79,6 +80,7 @@ export function useAccionesPrioritario(
     alTocar?.(p);
     iniciar(async () => {
       const r = await tomarPrioritarioAccion(p.id).catch(siFallaLaAccion(() => null));
+      if (!r?.ok || !r.valor.tomada) alFallar?.(p);
       if (!r) {
         piso.avisar({
           titulo: "No hubo conexión",
@@ -364,12 +366,12 @@ type PropsFranja = {
 export function FranjaPrioritarios(props: PropsFranja) {
   const pedida = props.lectura.entregaPedida;
   return (
-    <>
+    <BajoElDedo className="contents">
       {pedida ? (
         <FranjaEntregaPedida pedida={pedida} ahora={props.ahora} soloLectura={props.soloLectura} />
       ) : null}
       <FranjaCola {...props} />
-    </>
+    </BajoElDedo>
   );
 }
 
@@ -419,23 +421,28 @@ function FranjaEntregaPedida({
 
 /**
  * Lo que cambió sin tocarlo aquí: la lista, o «Voy yo» que pasa a «Hecho» en el mismo punto porque se tocó en
- * otro aparato. Lo que se tomó en esta pantalla no espera.
+ * otro aparato. Lo que se tomó en esta pantalla no espera; lo que se quiso tomar y no se guardó, sí.
  */
-function useCambioAjeno(prioritarios: readonly Prioritario[], mas = "") {
+function useCambioAjeno(prioritarios: readonly Prioritario[]) {
   const [aqui, setAqui] = useState<ReadonlySet<string>>(() => new Set());
   const clave = (p: Prioritario) =>
     `${p.pendienteId}${p.loTengo && !aqui.has(p.pendienteId) ? ":en otro" : ""}`;
-  const recorrida = useRecorrida([mas, ...prioritarios.map(clave)].join());
+  const recorrida = useRecorrida(prioritarios.map(clave).join());
   const alTocar = (p: Prioritario) => setAqui((s) => new Set(s).add(p.pendienteId));
-  return { recorrida, alTocar };
+  const alFallar = (p: Prioritario) =>
+    setAqui((s) => new Set([...s].filter((id) => id !== p.pendienteId)));
+  return { recorrida, alTocar, alFallar };
 }
 
 function FranjaCola({ lectura, ahora, alAbrirFicha: abrir, soloLectura = false }: PropsFranja) {
-  const { recorrida, alTocar } = useCambioAjeno(lectura.activos, lectura.entregaPedida?.pedidaEn);
+  const { recorrida, alTocar, alFallar } = useCambioAjeno(lectura.activos);
   const alAbrirFicha: PropsFranja["alAbrirFicha"] = (...a) => {
     if (!recorrida()) abrir(...a);
   };
-  const acciones = useAccionesPrioritario(alAbrirFicha, false, () => !recorrida(), { alTocar });
+  const acciones = useAccionesPrioritario(alAbrirFicha, false, () => !recorrida(), {
+    alTocar,
+    alFallar,
+  });
   const [abierta, setAbierta] = useState(false);
   const idCola = useId();
   const visibles = {
@@ -608,8 +615,11 @@ export function BloquePrioritarioFicha({
   /** Acciones del jefe (quitar prioridad). */
   extremo?: (p: Prioritario) => ReactNode;
 }) {
-  const { recorrida, alTocar } = useCambioAjeno(prioritarios);
-  const acciones = useAccionesPrioritario(undefined, true, () => !recorrida(), { alTocar });
+  const { recorrida, alTocar, alFallar } = useCambioAjeno(prioritarios);
+  const acciones = useAccionesPrioritario(undefined, true, () => !recorrida(), {
+    alTocar,
+    alFallar,
+  });
   const visibles = prioritarios.filter((p) => !acciones.oculto(p.pendienteId));
   if (visibles.length === 0) return null;
   return (

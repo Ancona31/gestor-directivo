@@ -18,20 +18,21 @@ const DE_PASO_MS = 600;
 /** Menos que esto no saca al dedo de su botón. */
 const CASI_NADA_PX = 8;
 
-type Lugares = Map<Element, readonly [x: number, y: number]>;
-/** Dónde está cada renglón en la página, sin contar lo deslizado ni lo que se anima. */
-function medir(raiz: HTMLElement | null, renglon: string): Lugares {
-  const donde: Lugares = new Map();
-  for (const r of raiz?.querySelectorAll<HTMLElement>(renglon) ?? []) {
-    let [x, y] = [0, 0];
-    for (let n: HTMLElement | null = r; n; n = n.offsetParent as HTMLElement | null) {
-      x += n.offsetLeft;
-      y += n.offsetTop;
-    }
-    donde.set(r, [x, y]);
+type Lugar = readonly [x: number, y: number];
+type Lugares = Map<Element, Lugar>;
+/** Dónde está en la página, sin contar lo deslizado ni lo que se anima. */
+function lugarDe(e: HTMLElement): Lugar {
+  let [x, y] = [0, 0];
+  for (let n: HTMLElement | null = e; n; n = n.offsetParent as HTMLElement | null) {
+    x += n.offsetLeft;
+    y += n.offsetTop;
   }
-  return donde;
+  return [x, y];
 }
+const medir = (raiz: HTMLElement | null, renglon: string): Lugares =>
+  new Map(
+    [...(raiz?.querySelectorAll<HTMLElement>(renglon) ?? [])].map((r) => [r, lugarDe(r)] as const),
+  );
 
 /**
  * Con datos nuevos, los renglones que cambiaron de lugar (o acaban de aparecer) no reciben toques por un
@@ -110,7 +111,102 @@ export function SinToquesDePaso({
   );
 }
 
-/** Los botones de una lista que se recorre sola: `true` mientras el toque que ya venía pueda caer en otro. */
+const BOTON = "button, a";
+type Caja = readonly [...Lugar, ancho: number, alto: number];
+type Vista = Map<Element | string, Caja>;
+/** «Empezar» y «Hecho» de lo elegido son el mismo botón: de quién es lo cuida `useElegido`. */
+const cual = (b: HTMLElement) =>
+  b.matches("[data-hacer], [data-empezar]")
+    ? "principal"
+    : b.matches("[data-no-ahora]")
+      ? "no-ahora"
+      : b;
+
+/**
+ * Un clic solo cuenta si su botón ya estaba bajo ese punto desde hace un momento. Así, el que ya venía no cae
+ * en otro renglón sin importar qué lo movió: un aviso arriba, un título que creció, la lista. Deslizar la
+ * página no cuenta como mover, y lo que la propia persona abre tampoco. El teclado no apunta a un lugar.
+ */
+export function BajoElDedo({ className, children }: { className: string; children: ReactNode }) {
+  const raiz = useRef<HTMLDivElement>(null);
+  const ahora = useRef<Vista>(new Map());
+  const antes = useRef<{ vista: Vista; hasta: number }[]>([]);
+  const abre = useRef(false);
+  const mirar = useCallback(() => {
+    const vista: Vista = new Map(
+      [...(raiz.current?.querySelectorAll<HTMLElement>(BOTON) ?? [])]
+        .filter((b) => b.offsetParent)
+        .map((b) => [cual(b), [...lugarDe(b), b.offsetWidth, b.offsetHeight]] as const),
+    );
+    const previa = ahora.current;
+    const igual =
+      vista.size === previa.size &&
+      [...vista].every(([b, caja]) => previa.get(b)?.every((n, i) => n === caja[i]));
+    if (igual) return;
+    ahora.current = vista;
+    const t = performance.now();
+    if (abre.current) antes.current = [];
+    else
+      antes.current = [
+        ...antes.current.filter((v) => t - v.hasta < DE_PASO_MS),
+        { vista: previa, hasta: t },
+      ];
+  }, []);
+  useLayoutEffect(() => {
+    mirar();
+    antes.current = [];
+    // Lo que empuja puede estar fuera de aquí: se mira toda la página.
+    const cambia = new MutationObserver(mirar);
+    cambia.observe(document.body, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+      attributeFilter: ["class", "style", "hidden", "open"],
+    });
+    const crece = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(mirar);
+    crece?.observe(document.body);
+    if (raiz.current) crece?.observe(raiz.current);
+    return () => {
+      cambia.disconnect();
+      crece?.disconnect();
+    };
+  }, [mirar]);
+  function alTocar(e: MouseEvent) {
+    const b = (e.target as HTMLElement).closest<HTMLElement>(BOTON);
+    const yo = raiz.current;
+    // Las hojas que se abren desde aquí van aparte.
+    if (!b || !yo?.contains(b) || b.closest("dialog") !== yo.closest("dialog")) return;
+    if (!e.detail && !e.clientX && !e.clientY) return;
+    mirar();
+    const [t, r, [x, y]] = [performance.now(), b.getBoundingClientRect(), lugarDe(b)];
+    const [px, py] = [x + e.clientX - r.left, y + e.clientY - r.top];
+    const otro = antes.current.some(({ vista, hasta }) => {
+      if (t - hasta >= DE_PASO_MS) return false;
+      const c = vista.get(cual(b));
+      return (
+        !c ||
+        px < c[0] - CASI_NADA_PX ||
+        px > c[0] + c[2] + CASI_NADA_PX ||
+        py < c[1] - CASI_NADA_PX ||
+        py > c[1] + c[3] + CASI_NADA_PX
+      );
+    });
+    if (otro) {
+      e.preventDefault();
+      e.stopPropagation();
+    } else if (b.getAttribute("aria-expanded") === "false") {
+      abre.current = true;
+      setTimeout(() => (abre.current = false));
+    }
+  }
+  return (
+    <div ref={raiz} className={className} onClickCapture={alTocar}>
+      {children}
+    </div>
+  );
+}
+
+/** Lo que cambió en su mismo lugar (de quién es): `true` mientras el toque que ya venía pueda caer en eso. */
 export function useRecorrida(ids: string): () => boolean {
   const antes = useRef(ids);
   const desde = useRef(Number.NEGATIVE_INFINITY);

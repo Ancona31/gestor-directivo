@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import {
   COMPUTADORA,
@@ -10,7 +11,13 @@ import {
 } from "./apoyo/otro-paciente";
 import { modoCompartir, simularCompartir, simularImpresora } from "./apoyo/impresion";
 import { esperarHidratacion } from "./apoyo/reposo";
-import { clienteAnonimo, haySupabase, motivoSinSupabase, psql } from "./apoyo/supabase";
+import {
+  clienteAnonimo,
+  haySupabase,
+  horaLocalDelServicio,
+  motivoSinSupabase,
+  psql,
+} from "./apoyo/supabase";
 
 /**
  * Modo pendientes (pedido 115): cada acción × computadora, iPad y teléfono × cancelada, sin red, error
@@ -166,13 +173,17 @@ async function fallaTodo(page: Page, falla: Falla, ruta: string | null = null) {
   return () => listo;
 }
 
-/** El jefe los marca como prioritarios. */
-async function priorizar(e: Escenario) {
+async function comoJefe(e: Escenario) {
   const c = clienteAnonimo();
   const s = await c.auth.signInWithPassword({ email: e.j.correo, password: e.j.contrasena });
   if (s.error) throw new Error(s.error.message);
+  return c.schema("app");
+}
+/** El jefe los marca como prioritarios. */
+async function priorizar(e: Escenario) {
+  const jefe = await comoJefe(e);
   for (const p of e.pacientes) {
-    const r = await c.schema("app").rpc("fn_prioridad_marcar", { p_pendiente: p.pendiente });
+    const r = await jefe.rpc("fn_prioridad_marcar", { p_pendiente: p.pendiente });
     if (r.error) throw new Error(r.error.message);
   }
 }
@@ -721,3 +732,170 @@ for (const [aparato, viewport] of APARATOS)
       if (viewport === COMPUTADORA || (await seguir.isVisible())) await escogerYHacer(m, e);
       await page.context().close();
     });
+
+/** Cinco pendientes, cada uno en su renglón; la app le pone la cama al título. */
+async function cincoRenglones(browser: Browser, texto: string) {
+  const e = await escenario("otro", texto, "ABCDE");
+  horaLocalDelServicio(e.j.servicioId, 12); // ya se puede pedir la entrega
+  await e.actualizados();
+  // En la app el texto no se edita: aquí solo sirve para que el renglón cambie de alto.
+  const renombrar = (n: number, texto: string) =>
+    psql(`set session_replication_role = replica;
+          update public.pendientes set descripcion = '${texto}', actualizado_en = now()
+           where id = '${e.pacientes[n].pendiente}'`);
+  const { page } = await modoEn(browser, e, COMPUTADORA);
+  const renglones = page.locator("[data-caja=sigue] li[data-tanda]");
+  await expect(renglones).toHaveCount(4);
+  /** De quién es el renglón (0 es el primero). */
+  const de = async (i: number) =>
+    Number(/30([1-5])/.exec((await renglones.nth(i).locator("b").textContent())!)![1]) - 1;
+  const nadieLosTomo = () =>
+    expect(e.pacientes.map((_, n) => e.huella(n))).toEqual(Array(5).fill("abierto|0|0"));
+  const empezar = (i: number) => renglones.nth(i).getByRole("button", { name: "Empezar" });
+  return { e, page, renombrar, de, nadieLosTomo, empezar };
+}
+
+// Nada cambió en la lista: la mesa entera bajó, o un renglón creció y bajó a los de abajo.
+for (const ms of [0, 100, 200, 400]) {
+  for (const i of [1, 2])
+    test(`computadora, «Lo que sigue»: el jefe pide la entrega y la mesa baja; el clic al ${i + 1}.º a los ${ms} ms no toma la de otro`, async ({
+      browser,
+    }) => {
+      const { e, page, de, nadieLosTomo, empezar } = await cincoRenglones(
+        browser,
+        "Avisar al familiar",
+      );
+      const jefe = await comoJefe(e);
+      const actuo = await alCambiar(
+        { page, boton: empezar(i), viewport: COMPUTADORA },
+        "Entregar la guardia",
+        ms,
+        "toque",
+        { sale: false, zona: "[data-modo-escritorio]" },
+      );
+      const pedida = await jefe.rpc("fn_pedir_entrega", {
+        p_nota: "",
+        p_clave_idempotencia: randomUUID(),
+      });
+      expect(pedida.error).toBeNull();
+      await actuo();
+      await expect(
+        page.locator("[data-modo-escritorio] [data-franja-entrega-pedida]"),
+      ).toBeVisible();
+      nadieLosTomo();
+      // Pasado el momento, el clic a propósito sí la toma.
+      const suya = await de(i);
+      await empezar(i).click();
+      await expect.poll(() => e.huella(suya)).toBe("abierto|0|1");
+      await page.context().close();
+    });
+
+  test(`computadora, «Lo que sigue»: un título crece y baja a los de abajo; el clic a los ${ms} ms no toma la de otro`, async ({
+    browser,
+  }) => {
+    const { e, page, renombrar, de, nadieLosTomo, empezar } = await cincoRenglones(
+      browser,
+      "Avisar al familiar",
+    );
+    const actuo = await alCambiar(
+      { page, boton: empezar(2), viewport: COMPUTADORA },
+      "apósito",
+      ms,
+      "toque",
+      { sale: false, zona: "[data-caja=sigue]" },
+    );
+    const crece = await de(0);
+    renombrar(
+      crece,
+      "Avisar al familiar que hoy retiran el apósito, revisan la herida y anotan cuánto drenó",
+    );
+    await actuo();
+    nadieLosTomo();
+    const suya = await de(2);
+    await empezar(2).click();
+    await expect.poll(() => e.huella(suya)).toBe("abierto|0|1");
+    await page.context().close();
+  });
+
+  test(`computadora, prioritario: «Voy yo» sin red y luego lo toman en el otro; el clic a los ${ms} ms no lo da por hecho`, async ({
+    browser,
+  }) => {
+    const e = await escenario("solicitar_ambulancia", undefined, "A");
+    await priorizar(e);
+    const zona = "[data-modo-escritorio] [data-franja-prioritarios]";
+    const enModo = async () => {
+      // A este ancho, «Hecho» queda donde estaba «Voy yo»; más ancho, ahí queda «No se pudo».
+      const page = await comoResidente(browser, e, COMPUTADORA);
+      await page.setViewportSize({ width: 1100, height: 860 });
+      await page.goto("/pendientes?vista=modo");
+      const boton = page.locator(`${zona} [data-voy-yo]:visible`).first();
+      await esperarHidratacion(boton);
+      await page.waitForTimeout(800);
+      await sinAviso(page);
+      return { page, boton, viewport: COMPUTADORA };
+    };
+    const m = await enModo();
+    const dos = await enModo();
+    const cae = await fallaTodo(m.page, "sin red");
+    await m.boton.click();
+    await cae();
+    await m.page.unroute("**/*");
+    await expect(m.page.getByText("No hubo conexión").first()).toBeVisible();
+    await expect(m.boton).toBeEnabled();
+    expect(e.huella(0)).toBe("abierto|0|0");
+    const actuo = await alCambiar(m, "Voy yo", ms, "toque", { zona });
+    await dos.boton.click();
+    await actuo();
+    expect(e.estado(0)).toBe("abierto");
+    for (const x of [m, dos]) await x.page.context().close();
+  });
+}
+
+test("computadora: lo que la propia persona desliza o abre no frena su clic", async ({
+  browser,
+}) => {
+  const { e, page, de } = await cincoRenglones(browser, "Avisar al familiar");
+  await page.setViewportSize({ width: 1280, height: 420 });
+  await page.waitForTimeout(800);
+  const suya = await de(3);
+  const actuo = await page.evaluate(() => {
+    scrollTo(0, 1e6);
+    const b = document.querySelectorAll<HTMLElement>("[data-caja=sigue] li[data-tanda] button")[3];
+    const r = b.getBoundingClientRect();
+    const [clientX, clientY] = [r.x + r.width / 2, r.y + r.height / 2];
+    document
+      .elementFromPoint(clientX, clientY)!
+      .dispatchEvent(
+        new MouseEvent("click", { bubbles: true, cancelable: true, clientX, clientY }),
+      );
+    return scrollY;
+  });
+  expect(actuo).toBeGreaterThan(0);
+  await expect.poll(() => e.huella(suya)).toBe("abierto|0|1");
+  await page.context().close();
+});
+
+test("computadora, prioritarios: al abrir la cola, el siguiente clic ya sirve", async ({
+  browser,
+}) => {
+  const e = await escenario("solicitar_ambulancia", undefined, "AB");
+  await priorizar(e);
+  const { page } = await modoEn(browser, e, COMPUTADORA);
+  const franja = page.locator("[data-modo-escritorio] [data-franja-prioritarios]");
+  await franja.locator("[data-y-mas]").evaluate((mas: HTMLElement) => {
+    const caja = mas.closest("[data-franja-prioritarios]")!;
+    const clic = (b: Element) => {
+      const r = b.getBoundingClientRect();
+      const [clientX, clientY] = [r.x + r.width / 2, r.y + r.height / 2];
+      b.dispatchEvent(
+        new MouseEvent("click", { bubbles: true, cancelable: true, clientX, clientY }),
+      );
+    };
+    clic(mas);
+    setTimeout(() => clic(caja.querySelector("[data-cola-prioritarios] [data-voy-yo]")!), 100);
+  });
+  await expect
+    .poll(() => [0, 1].map((n) => e.huella(n)).sort())
+    .toEqual(["abierto|0|0", "abierto|0|1"]);
+  await page.context().close();
+});
