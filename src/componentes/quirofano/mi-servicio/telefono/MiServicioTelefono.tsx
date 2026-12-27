@@ -42,6 +42,7 @@ import { textoHoras } from "@/lib/dominio/quirofano/mesa/cadena";
 import type { ItemCola, PacienteMesa } from "@/lib/dominio/quirofano/mesa/tipos";
 import {
   apilar,
+  completarPaso,
   cambiarIdEnPila,
   idCreado,
   inverso,
@@ -50,17 +51,12 @@ import {
 } from "@/lib/dominio/quirofano/mi-servicio/deshacer";
 import { destinosValidos, type Destino } from "@/lib/dominio/quirofano/mi-servicio/destinos";
 import { claveDestino } from "@/lib/dominio/quirofano/mi-servicio/filas";
-import {
-  pistaDePaso,
-  type OpComprobable,
-  type PistaMs,
-} from "@/lib/dominio/quirofano/mi-servicio/comprobar";
+import { pistaDePaso, type PistaMs } from "@/lib/dominio/quirofano/mi-servicio/comprobar";
 import {
   adelantoDeMover,
   adelantoDeProgramar,
   type Adelanto,
 } from "@/lib/dominio/quirofano/mi-servicio/adelanto";
-import { completarPaso } from "@/lib/dominio/quirofano/mi-servicio/prestamos";
 import { ordenTrasSoltar } from "@/lib/dominio/quirofano/mi-servicio/reordenar";
 import type {
   CirugiaMs,
@@ -169,6 +165,9 @@ import { useDatosMs, useMesMs } from "./useDatosMs";
 import { reacomodar } from "@/lib/dominio/quirofano/mi-servicio/cola";
 import { PendientesMs } from "../PendientesMs";
 import { useAdelantos } from "../useAdelantos";
+import { useSinPisar, type ConVisto, type LoVisto } from "../useSinPisar";
+import { vistoDeLugar } from "@/lib/dominio/quirofano/lugar";
+import type { OpSinPisar } from "@/lib/dominio/quirofano/mi-servicio/sin-pisar";
 import { useAlSoltarLlegada } from "../useAlSoltarLlegada";
 import { useEnCurso } from "../useEnCurso";
 import { trasElDobleToque } from "../util";
@@ -243,7 +242,8 @@ type SoloRevisar = { soloRevisar?: boolean };
 type OpcionesProgramar = SoloRevisar & {
   festivoOk?: boolean;
   sinProtocolo?: boolean;
-  clave?: string;
+  /** Lo que ya se enseñó en la tarjeta: sigue valiendo tras confirmar. */
+  visto?: LoVisto;
 };
 
 export interface PropsMiServicioTelefono {
@@ -346,8 +346,6 @@ export function MiServicioTelefono({
     acomodar,
     tarjetaDeCola,
     correr: enFila,
-    claveDe,
-    soltarClave,
     guardando: hayGuardando,
   } = useAdelantos({
     lectura: datos.lectura,
@@ -355,6 +353,7 @@ export function MiServicioTelefono({
     releer: datos.recargar,
     alFallarCola: fallo,
   });
+  const { sinPisar, tarjeta: tarjetaDeLugar } = useSinPisar(lectura?.zona ?? carga.zona);
   /** Nada se imprime ni se deshace sobre lo que aún no es firme. */
   const guardando = hayGuardando || datos.deMemoria;
   const hoy = lectura?.hoy ?? carga.hoy;
@@ -455,7 +454,7 @@ export function MiServicioTelefono({
    */
   const leida = datos.lectura;
   const deQuien = useCallback(
-    (op: OpComprobable): string | undefined => {
+    (op: OpSinPisar): string | undefined => {
       const p =
         op.op === "programar"
           ? [...cola.piso, ...cola.externa, ...cola.suspendidas].find((x) => x.ref.id === op.ref.id)
@@ -469,23 +468,31 @@ export function MiServicioTelefono({
   );
   const guardar = useCallback(
     <T extends object>(
-      op: OpComprobable,
-      lanzar: (version: (c: CirugiaMs) => number) => Promise<ResultadoMs<T>>,
-      o: SoloRevisar & { pista?: PistaMs; adelanto?: Adelanto | null } = {},
+      op: OpSinPisar,
+      lanzar: (version: (c: CirugiaMs) => number, v: ConVisto) => Promise<ResultadoMs<T>>,
+      o: SoloRevisar & {
+        pista?: PistaMs;
+        adelanto?: Adelanto | null;
+        nombre?: string;
+        deshaciendo?: boolean;
+        visto?: LoVisto;
+      } = {},
     ) =>
       enFila(o.soloRevisar ? null : (o.adelanto ?? null), (version) =>
-        conComprobacion({
-          op,
-          lanzar: () => lanzar(version),
-          antes: leida,
-          pista: o.pista,
-          dudas: dudas.current,
-          soloRevisar: o.soloRevisar,
-          alRevisar: () =>
-            avisar({ titulo: REVISANDO, deQuien: deQuien(op), tono: "naranja", fijo: true }),
-        }),
+        sinPisar(op, { lectura, ...o }, (v) =>
+          conComprobacion({
+            op,
+            lanzar: () => lanzar(version, v),
+            antes: leida,
+            pista: o.pista,
+            dudas: dudas.current,
+            soloRevisar: o.soloRevisar,
+            alRevisar: () =>
+              avisar({ titulo: REVISANDO, deQuien: deQuien(op), tono: "naranja", fijo: true }),
+          }),
+        ),
       ),
-    [leida, enFila, avisar, deQuien],
+    [leida, lectura, enFila, sinPisar, avisar, deQuien],
   );
   /** Cómo se pinta esa operación mientras se guarda; null si no mueve nada a la vista. */
   const adelantoDe = useCallback(
@@ -508,9 +515,14 @@ export function MiServicioTelefono({
 
   /** Corre una operación (también las de «Deshacer» y las de préstamos) y vuelve a leer. */
   const correr = useCallback(
-    async (op: OpMs, o: SoloRevisar & { pista?: PistaMs } = {}): Promise<ResultadoMs<object>> => {
-      const clave = op.op === "programar" ? claveDe(op) : crypto.randomUUID();
-      const lanzar = (version: (c: CirugiaMs) => number): Promise<ResultadoMs<object>> => {
+    async (
+      op: OpMs,
+      o: SoloRevisar & { pista?: PistaMs; deshaciendo?: boolean } = {},
+    ): Promise<ResultadoMs<object>> => {
+      const lanzar = (
+        version: (c: CirugiaMs) => number,
+        v: ConVisto,
+      ): Promise<ResultadoMs<object>> => {
         // «Deshacer» va sin versión: la base mira si todavía se puede.
         const conVersion = (id: string, vista?: number) => {
           const c = vista === undefined || !lectura ? null : cirugiaPorId(lectura, id);
@@ -521,6 +533,8 @@ export function MiServicioTelefono({
             return desprogramarMsAccion({
               programacionId: op.programacionId,
               version: conVersion(op.programacionId, op.version),
+              deshacer: op.deshacer,
+              ...v,
             }).catch(sinRespuesta);
           case "programar": {
             const d = {
@@ -528,11 +542,16 @@ export function MiServicioTelefono({
               duracionMin: op.duracionMin,
               sinProtocolo: op.sinProtocolo,
               festivoOk: op.festivoOk,
-              clave,
+              ...v,
             };
             return cola.suspendidas.some((x) => x.ref.id === op.ref.id)
               ? reprogramarMsAccion({ cirugiaId: op.ref.id, ...d }).catch(sinRespuesta)
-              : programarMsAccion({ ref: op.ref, codigos: op.codigos, ...d }).catch(sinRespuesta);
+              : programarMsAccion({
+                  ref: op.ref,
+                  codigos: op.codigos,
+                  deshacer: op.deshacer,
+                  ...d,
+                }).catch(sinRespuesta);
           }
           case "mover":
             return moverMsAccion({
@@ -540,6 +559,8 @@ export function MiServicioTelefono({
               version: conVersion(op.programacionId, op.version),
               lugar: op.lugar,
               festivoOk: op.festivoOk,
+              deshacer: op.deshacer,
+              ...v,
             }).catch(sinRespuesta);
           case "ordenarTurno":
             return ordenarTurnoMsAccion({
@@ -549,15 +570,18 @@ export function MiServicioTelefono({
               orden: op.orden,
               arrastrada: op.arrastrada,
               versiones: op.versiones,
+              espacios: op.espacios,
+              ...v,
             }).catch(sinRespuesta);
           case "duracion":
             return cambiarDuracionMsAccion({
               programacionId: op.programacionId,
               version: conVersion(op.programacionId, op.version),
               duracionMin: op.duracionMin,
+              ...v,
             }).catch(sinRespuesta);
           case "recuperar":
-            return recuperarMsAccion({ prestamoId: op.prestamoId }).catch(sinRespuesta);
+            return recuperarMsAccion({ prestamoId: op.prestamoId, ...v }).catch(sinRespuesta);
           case "prestar":
             return prestarMsAccion({
               salaId: op.salaId,
@@ -565,15 +589,13 @@ export function MiServicioTelefono({
               turno: op.turno,
               espacio: op.espacio,
               completo: op.completo,
-              clave,
+              ...v,
             }).catch(sinRespuesta);
         }
       };
-      const r = await guardar(op, lanzar, { ...o, adelanto: adelantoDe(op) });
-      if (!seQueda(r)) soltarClave(clave);
-      return r;
+      return guardar(op, lanzar, { ...o, adelanto: adelantoDe(op) });
     },
-    [lectura, cola, guardar, adelantoDe, claveDe, soltarClave],
+    [lectura, cola, guardar, adelantoDe],
   );
 
   const deshacer = useCallback(
@@ -588,12 +610,14 @@ export function MiServicioTelefono({
           : inv.op === "mover"
             ? { ...inv, festivoOk: true }
             : inv,
-        { pista: pistaDePaso(paso), soloRevisar },
+        { pista: pistaDePaso(paso), soloRevisar, deshaciendo: true },
       );
       if (r.ok) {
         const x = idCreado(paso, r);
         if (x) setPila((p) => cambiarIdEnPila(p, x.viejo, x.nuevo));
         avisar({ titulo: "Deshecho", deQuien: quien, tono: "acento" });
+      } else if (r.choque) {
+        // La tarjeta ya dijo qué hay y quién la cambió.
       } else if (
         (r.codigo === "sin_protocolo" || r.codigo === "labs_alterados") &&
         !sinProtocolo &&
@@ -679,10 +703,10 @@ export function MiServicioTelefono({
       return;
     }
     const op = { op: "programar", ref: item.ref, lugar, duracionMin } as const;
-    const clave = o.clave ?? claveDe(op);
+    const visto = o.visto ?? {};
     const guardado = guardar(
       op,
-      () =>
+      (_version, v) =>
         item.cola === "suspendidas"
           ? reprogramarMsAccion({
               cirugiaId: item.ref.id,
@@ -690,7 +714,7 @@ export function MiServicioTelefono({
               duracionMin,
               festivoOk: o.festivoOk,
               sinProtocolo: o.sinProtocolo,
-              clave,
+              ...v,
             }).catch(sinRespuesta)
           : programarMsAccion({
               ref: item.ref,
@@ -698,10 +722,12 @@ export function MiServicioTelefono({
               duracionMin,
               festivoOk: o.festivoOk,
               sinProtocolo: o.sinProtocolo,
-              clave,
+              ...v,
             }).catch(sinRespuesta),
       {
         soloRevisar: o.soloRevisar,
+        visto,
+        nombre: item.paciente.nombre ?? item.paciente.iniciales,
         adelanto: adelantoDeProgramar(
           crypto.randomUUID(),
           item,
@@ -718,8 +744,8 @@ export function MiServicioTelefono({
     const suya = llegadaDeAhora.current;
     iniciar(async () => {
       const r = await guardado;
-      if (!seQueda(r)) soltarClave(clave);
       if (!r.ok) {
+        if (r.choque) return;
         // Ya llegó otra de «Programar»: de esta solo se dice por qué no quedó.
         if (suya !== llegadaDeAhora.current && !seQueda(r))
           return fallo(r, undefined, true, deQuien(op));
@@ -728,7 +754,7 @@ export function MiServicioTelefono({
             titulo: `Es ${lectura.festivos[lugar.fecha] ?? "día festivo"}`,
             mensaje: preguntaDe(nombreDe(item.paciente), "Se puede, pero confírmalo."),
             etiqueta: "Programar",
-            hacer: () => programarItem(item, lugar, duracionMin, { ...o, festivoOk: true, clave }),
+            hacer: () => programarItem(item, lugar, duracionMin, { ...o, festivoOk: true, visto }),
           });
         if (r.codigo === "sin_protocolo" || r.codigo === "labs_alterados")
           return setPregunta({
@@ -740,7 +766,7 @@ export function MiServicioTelefono({
             ),
             etiqueta: "Programar",
             hacer: () =>
-              programarItem(item, lugar, duracionMin, { ...o, sinProtocolo: true, clave }),
+              programarItem(item, lugar, duracionMin, { ...o, sinProtocolo: true, visto }),
           });
         if (r.codigo === "procedimiento" || r.codigo === "diagnostico")
           return setPideCodigo({
@@ -751,23 +777,26 @@ export function MiServicioTelefono({
               operacion: r.codigo === "procedimiento",
               diagnostico: r.codigo === "diagnostico",
             },
-            seguir: () => programarItem(item, lugar, duracionMin, { ...o, clave: undefined }),
+            seguir: () => programarItem(item, lugar, duracionMin, { ...o, visto }),
           });
         return fallo(
           r,
-          () => programarItem(item, lugar, duracionMin, { ...o, clave, soloRevisar: true }),
+          () => programarItem(item, lugar, duracionMin, { ...o, visto, soloRevisar: true }),
           true,
           deQuien(op),
         );
       }
       hecho(
-        {
-          tipo: "programar",
-          programacionId: r.programacionId,
-          ref: item.ref,
-          lugar,
-          duracionMin,
-        },
+        completarPaso(
+          {
+            tipo: "programar",
+            programacionId: r.programacionId,
+            ref: item.ref,
+            lugar,
+            duracionMin,
+          },
+          r,
+        ),
         "Programada",
         `${sala(lugar.salaId)} · ${r.inicio ? textoHorasIso(r.inicio, r.fin, lectura.zona) : ""}`,
         r.avisos,
@@ -776,8 +805,14 @@ export function MiServicioTelefono({
     });
   }
 
-  function moverA(m: Moviendo, lugar: LugarMs, o: SoloRevisar & { festivoOk?: boolean } = {}) {
+  function moverA(
+    m: Moviendo,
+    lugar: LugarMs,
+    o: SoloRevisar & { festivoOk?: boolean; visto?: LoVisto } = {},
+  ) {
     if (!lectura) return;
+    // Como se veía al tomarla: puede ser de otra semana, que esta lectura ya no trae.
+    const visto = o.visto ?? { current: vistoDeLugar(m.c) };
     const antes = turnoDeProgramacion(lectura, m.c.programacionId);
     const desde: LugarMs = {
       salaId: m.c.salaId,
@@ -788,15 +823,18 @@ export function MiServicioTelefono({
     };
     const guardado = guardar(
       { op: "mover", programacionId: m.c.programacionId, lugar },
-      (version) =>
+      (version, v) =>
         moverMsAccion({
           programacionId: m.c.programacionId,
           version: version(m.c),
           lugar,
           festivoOk: o.festivoOk,
+          ...v,
         }).catch(sinRespuesta),
       {
         soloRevisar: o.soloRevisar,
+        visto,
+        nombre: m.c.paciente.nombre ?? m.c.paciente.iniciales,
         adelanto: adelantoDeMover(crypto.randomUUID(), m.c, lugar),
       },
     );
@@ -805,6 +843,7 @@ export function MiServicioTelefono({
     iniciar(async () => {
       const r = await guardado;
       if (!r.ok) {
+        if (r.choque) return;
         // Ya llegó otra de «Programar»: de esta solo se dice por qué no quedó.
         if (suya !== llegadaDeAhora.current && !seQueda(r))
           return fallo(r, undefined, true, nombreDe(m.c.paciente));
@@ -813,7 +852,7 @@ export function MiServicioTelefono({
             titulo: `Es ${lectura.festivos[lugar.fecha] ?? "día festivo"}`,
             mensaje: preguntaDe(nombreDe(m.c.paciente), "Se puede, pero confírmalo."),
             etiqueta: "Mover",
-            hacer: () => moverA(m, lugar, { festivoOk: true }),
+            hacer: () => moverA(m, lugar, { festivoOk: true, visto }),
           });
         setErrorFicha(r.mensaje);
         return fallo(
@@ -825,7 +864,10 @@ export function MiServicioTelefono({
       }
       setErrorFicha(null);
       hecho(
-        { tipo: "mover", programacionId: m.c.programacionId, desde, hacia: lugar },
+        completarPaso(
+          { tipo: "mover", programacionId: m.c.programacionId, desde, hacia: lugar },
+          r,
+        ),
         lugar.salaId === desde.salaId && lugar.fecha === desde.fecha && lugar.turno === desde.turno
           ? lugar.completo
             ? "Ocupa el turno completo"
@@ -849,23 +891,28 @@ export function MiServicioTelefono({
     iniciar(async () => {
       const r = await guardar(
         { op: "ordenarTurno", ...lugar, orden },
-        () => ordenarTurnoMsAccion({ ...lugar, orden, arrastrada }).catch(sinRespuesta),
+        (_version, v) =>
+          ordenarTurnoMsAccion({ ...lugar, orden, arrastrada, ...v }).catch(sinRespuesta),
         o,
       );
       if (!r.ok) {
+        if (r.choque) return;
         setErrorFicha(r.mensaje);
         return fallo(r, () => ordenar(t, antes, orden, arrastrada, { soloRevisar: true }));
       }
       setErrorFicha(null);
       hecho(
-        {
-          tipo: "ordenar",
-          salaId: t.salaId,
-          fecha: t.fecha,
-          turno: t.turno,
-          antes,
-          despues: orden,
-        },
+        completarPaso(
+          {
+            tipo: "ordenar",
+            salaId: t.salaId,
+            fecha: t.fecha,
+            turno: t.turno,
+            antes,
+            despues: orden,
+          },
+          r,
+        ),
         "Orden del turno cambiado",
       );
     });
@@ -887,35 +934,42 @@ export function MiServicioTelefono({
     iniciar(async () => {
       const r = await guardar(
         { op: "desprogramar", programacionId: c.programacionId },
-        (version) =>
-          desprogramarMsAccion({ programacionId: c.programacionId, version: version(c) }).catch(
-            sinRespuesta,
-          ),
+        (version, v) =>
+          desprogramarMsAccion({
+            programacionId: c.programacionId,
+            version: version(c),
+            ...v,
+          }).catch(sinRespuesta),
         o,
       );
       if (!r.ok) {
+        // Con la X la ficha sigue; al dejar lo de ahora se vuelve a leer y se ve.
+        if (r.choque) return;
         setErrorFicha(r.mensaje);
         return fallo(r, () => quitarFecha(c, { soloRevisar: true }), false, nombreDe(c.paciente));
       }
       setFichaId(null);
       hecho(
         lugar
-          ? {
-              tipo: "desprogramar",
-              programacionId: c.programacionId,
-              ref:
-                c.ref.tipo === "estancia"
-                  ? { tipo: "estancia", id: c.ref.id }
-                  : { tipo: "cirugia", id: c.cirugiaId },
-              lugar: {
-                salaId: lugar.turno.salaId,
-                fecha: lugar.turno.fecha,
-                turno: lugar.turno.turno,
-                espacio: lugar.espacio,
-                completo: c.turnoCompleto,
+          ? completarPaso(
+              {
+                tipo: "desprogramar",
+                programacionId: c.programacionId,
+                ref:
+                  c.ref.tipo === "estancia"
+                    ? { tipo: "estancia", id: c.ref.id }
+                    : { tipo: "cirugia", id: c.cirugiaId },
+                lugar: {
+                  salaId: lugar.turno.salaId,
+                  fecha: lugar.turno.fecha,
+                  turno: lugar.turno.turno,
+                  espacio: lugar.espacio,
+                  completo: c.turnoCompleto,
+                },
+                duracionMin: c.duracionMin,
               },
-              duracionMin: c.duracionMin,
-            }
+              r,
+            )
           : null,
         "Volvió a «Por programar»",
         undefined,
@@ -930,15 +984,17 @@ export function MiServicioTelefono({
     iniciar(async () => {
       const r = await guardar(
         { op: "duracion", programacionId: c.programacionId, duracionMin: min },
-        (version) =>
+        (version, v) =>
           cambiarDuracionMsAccion({
             programacionId: c.programacionId,
             version: version(c),
             duracionMin: min,
+            ...v,
           }).catch(sinRespuesta),
         o,
       );
       if (!r.ok) {
+        if (r.choque) return;
         setErrorFicha(r.mensaje);
         if (seQueda(r))
           fallo(r, () => duracion(c, min, { soloRevisar: true }), false, nombreDe(c.paciente));
@@ -1251,7 +1307,7 @@ export function MiServicioTelefono({
           undefined,
           r.avisos,
         );
-      } else
+      } else if (!r.choque)
         fallo(r, () => void contexto.ejecutar(op, { ...o, soloRevisar: true }), false, deQuien(op));
       return r;
     },
@@ -2047,6 +2103,7 @@ export function MiServicioTelefono({
         ) : null}
       </HojaHojasDelDia>
       {tarjetaDeCola}
+      {tarjetaDeLugar}
       {pideCodigo ? (
         <Modal
           abierto
