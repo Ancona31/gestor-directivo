@@ -214,16 +214,18 @@ begin
   end if;
   if exists (select from public.publicaciones_dia d$d$),
     -- 5. El enlace público del día.
-    ('app.programacion_del_dia(bytea, text)', $a$app.oficial_al_dia(e.unidad_id, d.f, l.contenido -> 'filas', null)$a$,
+    ('app.programacion_del_dia(bytea, text)', $a$app.oficial_al_dia(e.unidad_id, l.fecha, l.contenido -> 'filas', null)$a$,
      $d$app.oficial_quitadas_por_egreso(e.unidad_id, l.contenido -> 'filas',
-                              app.oficial_al_dia(e.unidad_id, d.f, l.contenido -> 'filas', null))$d$),
-    ('app.oficial_enlace_huella(uuid)', $a$x.fecha = any (e.dias) group by x.fecha) l), '')$a$,
-     $d$x.fecha = any (e.dias) group by x.fecha) l), '')
+                              app.oficial_al_dia(e.unidad_id, l.fecha, l.contenido -> 'filas', null))$d$),
+    ('app.programacion_enlace_huella(uuid, uuid, date[], date)', $a$order by l.fecha), '')$a$,
+     $d$order by l.fecha), '')
          -- 1485: la página abierta se relee cuando un egreso quita o regresa una.
          || coalesce((select ':' || md5(string_agg(s.id::text, ',' order by s.id)) from public.cirugia_suspensiones s
-                        join public.programaciones_quirofano p on p.id = s.programacion_id and p.servicio_id = s.servicio_id and p.unidad_id = s.unidad_id
-                       where p.unidad_id = e.unidad_id and p.servicio_id = any (app.servicios_del_hospital(e.unidad_id)) and p.fecha = any (e.dias) and s.egreso_estancia_id is not null
-                         and s.anulada_en is null), '')$d$)
+                        join public.programaciones_quirofano p
+                          on p.id = s.programacion_id and p.servicio_id = s.servicio_id and p.unidad_id = s.unidad_id
+                       where p.unidad_id = p_unidad and p.servicio_id = any (app.servicios_del_hospital(p_unidad))
+                         and p.fecha in (select w.fecha from app.programacion_enlace_vigentes(p_unidad, p_dias, p_hoy) w)
+                         and s.egreso_estancia_id is not null and s.anulada_en is null), '')$d$)
   ) v (f, antes, despues)
   loop
     def := pg_get_functiondef(x.f::regprocedure);

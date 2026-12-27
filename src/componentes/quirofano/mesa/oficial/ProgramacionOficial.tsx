@@ -2,6 +2,7 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, useTransition } from "react";
+import { useDireccionPropia } from "@/componentes/navegacion/useDireccionPropia";
 import { Boton, ControlSegmentado, Icono } from "@/componentes/ui";
 import { EnlaceTransicion } from "@/componentes/ui/navegacion-transicion";
 import {
@@ -34,6 +35,7 @@ import {
   ponerAnestesiologoAccion,
   ponerProcedenciaAccion,
 } from "@/lib/servidor/quirofano/mesa/oficial";
+import { BurbujaAlergias } from "../../alergias/BurbujaAlergias";
 import {
   HojaAnestesiologo,
   HojaCambios,
@@ -72,6 +74,7 @@ export function ProgramacionOficial({
 }) {
   const router = useRouter();
   const ruta = usePathname();
+  const { poner } = useDireccionPropia();
   const [yendo, iniciar] = useTransition();
   const [sel, setSel] = useState(l.dia);
   const [pedido, setPedido] = useState(l.dia);
@@ -112,7 +115,7 @@ export function ProgramacionOficial({
       (semanaDe(l.dia).includes(fecha) || l.paquete.includes(fecha));
     if (leido) {
       setSel(fecha);
-      window.history.replaceState(null, "", `${ruta}?dia=${fecha}`);
+      poner(`${ruta}?dia=${fecha}`);
       return;
     }
     iniciar(() => router.push(`${ruta}?dia=${fecha}`));
@@ -211,12 +214,12 @@ export function ProgramacionOficial({
         </span>
       ) : null}
       <span className="po-accs">
-        {dia.versiones.length && f >= l.hoy ? (
+        {dia.versiones.length ? (
           <button
             type="button"
             className="po-otra"
-            onClick={() => guardar.abrirCompartir({ dia: f })}
-            aria-label="Compartir el enlace del día"
+            onClick={() => guardar.abrirCompartir({})}
+            aria-label="Compartir la programación"
             data-abrir-compartir=""
           >
             <Icono nombre="compartir" tamano={20} />
@@ -404,9 +407,7 @@ export function ProgramacionOficial({
       ) : null}
       {papel ? <HojaPapel key={`papel-${papel.n}`} pedido={papel} lectura={l} fecha={f} /> : null}
       {choque.tarjeta}
-      {compartir ? (
-        <HojaCompartir key={`enlace-${compartir.n}`} pedido={compartir} hoy={l.hoy} />
-      ) : null}
+      {compartir ? <HojaCompartir key={`enlace-${compartir.n}`} pedido={compartir} /> : null}
       {guardar.notificacion}
     </div>
   );
@@ -633,7 +634,10 @@ function Grupo({
             onClick={() => alFicha(x)}
             data-fila-oficial={x.programacionId}
           >
-            <span className="po-h">{x.inicio}</span>
+            <span className="po-h">
+              {x.inicio}
+              <BurbujaAlergias alergias={x.alergias} lugar="hora" />
+            </span>
             <span className="po-t">
               <b>{x.paciente ?? "Sin nombre"}</b>
               <small>{[x.servicio, x.procedencia, x.cirujano].filter(Boolean).join(" · ")}</small>

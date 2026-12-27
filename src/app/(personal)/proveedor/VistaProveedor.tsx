@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { Avatar, Aviso, Boton, EstadoVacio, Icono } from "@/componentes/ui";
 import type { FalloProveedor, PaginaDelProveedor } from "@/lib/datos/material/proveedor";
@@ -12,7 +12,7 @@ import { leFaltaContestar } from "@/lib/material/proveedor";
 import { AvisosDeAcceso } from "./AvisosDeAcceso";
 import { Cirugias, type Confirmar } from "./Cirugias";
 import { Concentrado } from "./Concentrado";
-import { ir } from "./navegacion";
+import { useIr } from "./navegacion";
 import { Proximos } from "./Proximos";
 import "./proveedor.css";
 
@@ -36,7 +36,8 @@ export function VistaProveedor({
   confirmar: Confirmar;
 }) {
   const router = useRouter();
-  const ver = useSearchParams().get("ver");
+  const { ir, consulta } = useIr();
+  const ver = consulta.get("ver");
   const seccion: Seccion = ver === "concentrado" || ver === "proximos" ? ver : "cirugias";
 
   useEffect(() => {
@@ -100,6 +101,7 @@ export function VistaProveedor({
             <Cirugias
               dia={pagina.valor.dia}
               solicitudes={pagina.valor.solicitudes}
+              canceladas={pagina.valor.canceladas}
               confirmar={confirmar}
               releer={() => router.refresh()}
             />

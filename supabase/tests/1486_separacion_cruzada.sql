@@ -53,6 +53,8 @@ insert into valores values
   ('fn_emitir_formato', '{"p_formato": "consentimiento", "p_contenido": {}}'),
   ('fn_emitir_hojas_quirurgicas', '{"p_fecha": "tomorrow"}'),
   ('fn_enlace_publico', '{"p_accion": "apagar"}'),
+  ('fn_guardar_ausencia', '{"p_datos": {"tipo": "otro"}, "p_guardias": {}}'),
+  ('fn_guardar_evento', '{"p_datos": {"hora": "09:00"}, "p_solo_dia": null}'),
   ('fn_guardar_empresa_proveedora', '{"p_correo": "correo@ejemplo.invalid", "p_nombre": "Empresa Nueva"}'),
   ('fn_guardar_juego_material', '{"p_claves": "{060.046.0315}"}'),
   ('fn_guardar_sala', '{"p_datos": {"orden": 2}}'),
@@ -60,6 +62,7 @@ insert into valores values
   ('fn_ingresar_paciente', '{"p_diagnostico_cie10": "S72.0", "p_diagnostico_texto": "Fractura de cadera", "p_medico_tratante_id": "$4", "p_cirugia_id": null, "p_lado": "derecho", "p_nss": "9900000009", "p_agregado": "1M1980OR"}'),
   ('fn_intercambiar', '{"p_b": "$2"}'),
   ('fn_intercambiar_colegiada', '{"p_b": "$2"}'),
+  ('fn_suplente_de_guardia', '{"p_residente": "$5"}'),
   ('fn_ligar_proveedor_material', '{"p_persona": "$7"}'),
   ('fn_marcar_aviso_colegiada', '{"p_aviso": "$2"}'),
   ('fn_marcar_aviso_proveedor', '{"p_aviso": "$3"}'),
@@ -129,6 +132,8 @@ insert into sin_comparar values
   ('fn_configurar_formatos', 'guarda un ajuste del servicio de la sesión: no recibe ids'),
   ('fn_configurar_identidad', 'guarda un ajuste del servicio de la sesión: no recibe ids'),
   ('fn_configurar_impreso_censo', 'guarda un ajuste del servicio de la sesión: no recibe ids'),
+  ('fn_configurar_servicio', 'guarda un ajuste del servicio de la sesión: no recibe ids'),
+  ('fn_guardar_reglas_residentes', 'guarda un ajuste del servicio de la sesión: no recibe ids'),
   ('fn_guardar_filas_impreso', 'guarda un ajuste de quien la llama: no recibe ids'),
   ('fn_guardar_impreso_censo', 'guarda un ajuste de quien la llama: no recibe ids'),
   ('fn_guardar_vista_censo', 'guarda un ajuste de quien la llama: no recibe ids'),
@@ -136,7 +141,7 @@ insert into sin_comparar values
   ('fn_anotar_pendiente', 'solo crea; no recibe ids'),
   ('fn_solicitar_externa', 'solo crea; un procedimiento que no es del servicio se ignora'),
   ('fn_alta_proveedores_en_bloque', 'solo crea; la referencia es un dato que guarda, no busca con ella'),
-  ('fn_oficial_enlace', 'el id que recibe es el del enlace nuevo; busca por el hospital de la sesión'),
+  ('fn_programacion_enlace', 'el id que recibe es el del enlace nuevo; el visto solo se compara con el del hospital de la sesión'),
   ('registrar_lectura', 'anota en la bitácora propia el id que recibe; no busca con él'),
   ('declarar_personal', 'ya no declara a nadie: siempre rechaza'),
   ('fn_marcar_impedimentos', 'ya no se usa: siempre rechaza'),
@@ -158,7 +163,7 @@ create temp table del_hospital on commit drop as
     fn_mesa_guardar_dias_sala fn_mesa_guardar_horario fn_mesa_guardar_permitidos fn_mesa_guardar_servicio fn_mesa_liberar
     fn_mesa_mover fn_mesa_no_listo fn_mesa_pedir_lugar fn_mesa_poner_anestesiologo fn_mesa_poner_procedencia fn_mesa_presente
     fn_mesa_requisitos fn_mover_colegiada fn_mover_programacion.p_sala fn_ms_cerrar_fecha fn_ms_ofrecer fn_ms_ordenar_turno fn_ms_prestar
-    fn_ms_programar fn_ms_quitar_cierre fn_ms_restaurar_sala fn_nombrar_moderador fn_oficial_enlace fn_programar.p_sala fn_quitar_junta fn_quitar_sala
+    fn_ms_programar fn_ms_quitar_cierre fn_ms_restaurar_sala fn_nombrar_moderador fn_programacion_enlace fn_programar.p_sala fn_quitar_junta fn_quitar_sala
     fn_quitar_servicio_hospital fn_rechazar_solicitudes_colegiada fn_recorrer fn_recorrer_colegiada fn_resolver_cambio
     fn_revisar_compromiso fn_solicitar_cambio fn_solicitar_pendiente mesa_acta_datos mesa_bandeja mesa_cirugias mesa_cola mesa_compromisos
     mesa_configuracion mesa_configuracion_salas mesa_mes mesa_oficial mesa_presentes panel_colegiada mesa_semana quirofano_version
@@ -170,6 +175,14 @@ insert into renglones values
   ('pacientes', '{"id": 2, "nombre_completo": "Otro paciente", "provisional": true, "fusionado_en_id": null}'),
   ('estancias', '{"id": 2, "paciente_id": 2, "clave_idempotencia": 2, "cama": "OTRA", "edad_al_ingreso": 30, "reingreso_de_id": null,
      "ingreso_de_cirugia_id": null, "suplente_cirujano_id": null, "suplente_de_id": null}'),
+  -- Dos que ya salieron, hoy y ayer: sin ellos, las listas de egresos salen vacías y no prueban nada.
+  ('pacientes', '{"id": 4, "nombre_completo": "Paciente de Alta", "provisional": true, "fusionado_en_id": null}'),
+  ('estancias', jsonb_build_object('ingreso_en', now() - interval '9 days', 'egreso_en', now(), 'egreso_capturado_en', now()) || '{"id": 4, "paciente_id": 4,
+     "clave_idempotencia": 4, "cama": "SALE", "edad_al_ingreso": 30, "reingreso_de_id": null, "ingreso_de_cirugia_id": null, "suplente_cirujano_id": null, "suplente_de_id": null,
+     "egreso_tipo": "alta", "egreso_registrado_por": 5}'),
+  ('estancias', jsonb_build_object('ingreso_en', now() - interval '9 days', 'egreso_en', now() - interval '1 day', 'egreso_capturado_en', now() - interval '1 day') || '{"id": 5,
+     "paciente_id": 4, "clave_idempotencia": 5, "cama": "SALE", "edad_al_ingreso": 30, "reingreso_de_id": null, "ingreso_de_cirugia_id": null, "suplente_cirujano_id": null,
+     "suplente_de_id": null, "egreso_tipo": "alta", "egreso_registrado_por": 5}'),
   ('pendientes', '{"id": 2, "tipo": "ecg", "origen": "manual", "anterior_id": null}'),
   ('pendientes', '{"id": 3, "tipo": "programar_cirugia", "origen": "manual", "anterior_id": null}'),
   ('pendientes', '{"id": 4, "tipo": "rx_lesion", "origen": "manual", "anterior_id": null, "estado": "cancelado", "cerrado_en": "now",
@@ -269,9 +282,9 @@ begin
   return format('%s%s::%s', p || ' => ', v, t);
 end $$;
 
--- La llamada con `id` en el parámetro `cual` (0 = en todos) y `resto` en los demás.
+-- La llamada con `id` en el parámetro `cual` (0 = en todos) y `resto` en los demás. Los renglones, ordenados: sin eso la base los da en cualquier orden.
 create function pg_temp.llamada(f funciones, id uuid, cual int default 0, resto uuid default null) returns text language sql as $$
-  select format('select jsonb_agg(to_jsonb(x))::text from app.%I(%s) x', f.nombre,
+  select format('select jsonb_agg(to_jsonb(x) order by to_jsonb(x)::text)::text from app.%I(%s) x', f.nombre,
                 string_agg(pg_temp.valor(f, i, case when cual not in (0, i) then resto
                                                     when current_setting('pruebas.ajeno') ~ 'e' and f.nombre || '.' || f.params[i] in (select funcion from del_hospital) then pg_temp.id_de('a')
                                                     else id end), ', ' order by i))
@@ -388,7 +401,7 @@ begin
 end $$;
 
 -- ───────────── Tablas y vistas ─────────────
--- Leer: ningún renglón con un id del otro hospital. Escribir directo: la app no alcanza ningún renglón suyo.
+-- Leer: ningún renglón con un id del otro hospital ni, salvo lo de todo el hospital, del otro servicio. Escribir directo: la app no alcanza ningún renglón suyo.
 do $$
 declare
   p record;
@@ -397,6 +410,10 @@ declare
   propios int;
   vistas regclass[] := '{}';
   todas regclass[] := '{}';
+  -- Quirófano y colegiada son de todo el hospital: ahí sí se ve lo del otro servicio.
+  del_hospital regclass[] := '{cirugias_otros_servicios, colegiada_asistencias, colegiada_compromisos, colegiada_juntas, colegiada_pausas,
+    colegiada_personas, colegiada_solicitudes_cambio, colegiada_suspendidas_mano, sala_excepciones, sala_semana_tipo, sala_servicios_permitidos,
+    salas, servicios_hospital}';
   v text;
 begin
   for t in
@@ -414,7 +431,8 @@ begin
     for p in select quien from personas order by n loop
       perform pg_temp.entrar('a', p.quien);
       set local role authenticated;
-      execute format('select count(*) filter (where x::text ~ ''bbbbbbbb-''), count(*) from (select %s from %s) x', t.leer, t.tabla) into ajenos, propios;
+      execute format('select count(*) filter (where x::text ~ %L), count(*) from (select %s from %s) x',
+                     case when t.tabla = any (del_hospital) then 'b{8}-' else '(b{8}|e{8})-' end, t.leer, t.tabla) into ajenos, propios;
       if ajenos > 0 then
         v := concat_ws(', ', v, format('%s lee %s', p.quien, t.tabla));
       end if;
@@ -435,7 +453,7 @@ begin
       reset role;
     end loop;
   end loop;
-  assert v is null, 'Renglones de otro hospital al alcance: ' || v;
+  assert v is null, 'Renglones de otro hospital o de otro servicio al alcance: ' || v;
   select string_agg(x::text, ', ') into v
     from unnest(todas) x join pg_class c on c.oid = x where x <> all (vistas) and c.relnamespace <> 'storage'::regnamespace;
   assert v is null, 'Nadie del propio hospital ve renglones, así que no prueban nada. Siémbralos en `renglones`: ' || v;
@@ -449,8 +467,10 @@ insert into al_azar values  -- Contestan un código nuevo cada vez.
   ('fn_cambiar_direccion_hospital'), ('fn_cambiar_invitacion'), ('fn_crear_enlace_piso'), ('generar_codigo_telegram_jefe');
 create function pg_temp.contestan() returns table (firma text, quien text, r text) language sql as $$
   select set_config('pruebas.clave', pg_temp.id_de('c')::text, true);
-  select f.firma, p.quien, regexp_replace((pg_temp.probar('a', p.quien, pg_temp.llamada(row(f.*)::funciones, pg_temp.id_de('a')))).contesta, '"(secuencia|cambio_id)": \d+', '', 'g')
-    from todas_las_funciones f, personas p $$;
+  -- Lo que cambió del otro hospital o del otro servicio también cuenta: puede contestar igual y haberles cambiado algo.
+  select set_config('pruebas.ajeno', '^(b{8}|e{8})-', true);
+  select f.firma, p.quien, coalesce('cambia ' || nullif(x.cambio, '') || ' · ', '') || regexp_replace(x.contesta, '"(secuencia|cambio_id)": \d+', '', 'g')
+    from todas_las_funciones f, personas p, pg_temp.probar('a', p.quien, pg_temp.llamada(row(f.*)::funciones, pg_temp.id_de('a'))) x $$;
 create function pg_temp.quitar(marca text) returns void language plpgsql as $$
 declare t regclass;
 begin
@@ -463,6 +483,10 @@ begin
 end $$;
 -- Con todos, sin el otro hospital y sin el otro servicio.
 create temp table con_todos on commit drop as select * from pg_temp.contestan();
+do $$ begin
+  assert (select count(distinct firma) from con_todos where firma in ('app.egresos_de_hoy()', 'app.egresos_de_la_guardia()') and r ~ '"cama": "SALE"') = 2,
+    'Las listas de egresos salen vacías: no prueban nada';
+end $$;
 do $$ begin perform pg_temp.quitar('(b{8}|f{8})-'); end $$;
 create temp table sin_el_otro on commit drop as select * from pg_temp.contestan();
 do $$ begin perform pg_temp.quitar('e{8}-'); end $$;

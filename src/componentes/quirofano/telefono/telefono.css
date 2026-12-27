@@ -52,8 +52,17 @@
   align-items: center;
   gap: 4px;
   flex: none;
-  padding: 4px 4px 2px 8px;
+  /* La fila de 44 px queda centrada a 30 px de la franja del sistema, como la barra de las demás
+     pantallas: ahí está la píldora de módulos, que no se mueve de una a otra. */
+  padding: 8px 4px 0 max(16px, env(safe-area-inset-left));
   background: var(--color-superficie);
+}
+/* Siglas del servicio (colegiada), junto a la píldora. */
+.qt-siglas {
+  flex: none;
+  color: var(--color-acento);
+  font-size: 14px;
+  font-weight: 700;
 }
 .qt-seg {
   flex: 1 1 0;

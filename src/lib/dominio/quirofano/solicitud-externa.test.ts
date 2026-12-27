@@ -7,8 +7,7 @@ import {
   faltasSolicitud,
   fechaEnLlano,
   formularioVacio,
-  ladoDistinto,
-  pideLado,
+  puntoConFecha,
   pacienteDeColaExterna,
   textoEnCola,
   type FilaColaExterna,
@@ -53,45 +52,35 @@ describe("faltasSolicitud", () => {
     expect(l).toContain("La prioridad");
     expect(l).toContain("Si es ambulatoria o con ingreso");
     expect(l.slice(-3)).toEqual([
-      "Laboratorios: palomita y fecha",
-      "Valoración preoperatoria: palomita y fecha",
-      "Valoración preanestésica: palomita y fecha",
+      "Laboratorios: falta la fecha",
+      "Valoración preoperatoria: falta la fecha",
+      "Valoración preanestésica: falta la fecha",
     ]);
   });
 
-  it("el lado: se pide si el diagnóstico lo admite, nunca se deduce del complemento", () => {
+  it("el lado no se pide ni se manda aparte: va en lo escrito y la base lo lee de ahí", () => {
     const f = completo();
     f.diagnostico = {
       codigo: { codigo: "S52.3", descripcion: "Fractura de radio", admiteLado: true },
-      texto: "Fractura de radio derecho",
+      texto: "Fractura de radio",
     };
-    expect(pideLado(f)).toBe(true);
-    expect(faltasSolicitud(f, HOY, VIGENCIAS_DE_FABRICA)).toEqual([
-      "El lado: derecho, izquierdo o bilateral",
-    ]);
-    f.lado = "izquierdo";
     expect(faltasSolicitud(f, HOY, VIGENCIAS_DE_FABRICA)).toEqual([]);
-    expect(cargaSolicitud(f).p_cirugia.lado).toBe("izquierdo");
-    // El complemento dice otro: se avisa, no se cambia.
-    expect(ladoDistinto(f)).toBe("derecho");
-    f.lado = "derecho";
-    expect(ladoDistinto(f)).toBeNull();
-    // Un código que no lo admite no lo pide ni lo manda.
-    f.diagnostico.codigo = { codigo: "M48.0", descripcion: "Estenosis", admiteLado: false };
-    expect(cargaSolicitud(f).p_cirugia.lado).toBeNull();
+    f.diagnostico.texto = "Fractura de radio derecho";
+    expect(faltasSolicitud(f, HOY, VIGENCIAS_DE_FABRICA)).toEqual([]);
+    expect(cargaSolicitud(f).p_cirugia.diagnostico_texto).toBe("Fractura de radio derecho");
+    expect(cargaSolicitud(f).p_cirugia).not.toHaveProperty("lado");
   });
 
   it("completo y vigente: nada", () => {
     expect(faltasSolicitud(completo(), HOY, VIGENCIAS_DE_FABRICA)).toEqual([]);
   });
 
-  it("1136: el complemento es obligatorio y no puede ser solo el nombre oficial", () => {
+  it("1136: el complemento es obligatorio; puede ser igual al nombre oficial (26-dic)", () => {
     const f = completo();
     const sin = { ...f, diagnostico: { ...f.diagnostico, texto: " " } };
     expect(faltasSolicitud(sin, HOY, VIGENCIAS_DE_FABRICA)).toEqual([
       expect.stringMatching(/^Falta el complemento del diagnóstico/),
     ]);
-    // Opción de la lista del servicio: su nombre oficial es nombreCatalogo; su nombre común sí vale.
     const op = { codigo: { ...f.operacion.codigo!, nombreCatalogo: "Reducción abierta radio" } };
     expect(
       faltasSolicitud(
@@ -99,7 +88,7 @@ describe("faltasSolicitud", () => {
         HOY,
         VIGENCIAS_DE_FABRICA,
       ),
-    ).toEqual([expect.stringMatching(/^El complemento de la operación no puede ser solo/)]);
+    ).toEqual([]);
     expect(
       faltasSolicitud({ ...f, operacion: { ...op, texto: "RAFI" } }, HOY, VIGENCIAS_DE_FABRICA),
     ).toEqual([]);
@@ -126,6 +115,16 @@ describe("faltasSolicitud", () => {
     expect(faltasSolicitud(f, HOY, { ...VIGENCIAS_DE_FABRICA, laboratorios: 2 })).toEqual([
       "Laboratorios: venció el 1 de diciembre de 2026; hace falta una nueva",
     ]);
+  });
+
+  it("poner la fecha palomea; borrarla quita la paloma; una vencida o futura no se da por buena", () => {
+    const v = VIGENCIAS_DE_FABRICA;
+    expect(puntoConFecha("")).toEqual({ ok: false, fecha: "" });
+    expect(puntoConFecha("2026-12-01")).toEqual({ ok: true, fecha: "2026-12-01" });
+    expect(faltaDelPunto("vpa", puntoConFecha("2026-12-01"), HOY, v)).toBeNull();
+    expect(faltaDelPunto("vpa", puntoConFecha("2026-12-31"), HOY, v)).toContain("después de hoy");
+    expect(faltaDelPunto("vpa", puntoConFecha("2026-01-01"), HOY, v)).toContain("venció el");
+    expect(faltaDelPunto("vpa", puntoConFecha(""), HOY, v)).toContain("falta la fecha");
   });
 
   it("palomita sin fecha, fecha sin palomita y fecha futura", () => {

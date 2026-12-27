@@ -126,11 +126,45 @@ Después: agenda del servicio con ausencias y guardias, estadística por cirujan
   rodilla, cadera, mano); el complemento es para que el médico lo identifique y para el expediente.
 - [Aceptada] Se guardan **solo el código y el complemento**; el nombre oficial vive una vez en el
   catálogo y se obtiene por el código. Nunca un código con el nombre de otro.
-- Buscador (CIE-10 y CIE-9, igual): al elegir se ve el código con su nombre del catálogo; el
-  complemento es aparte, **opcional**, y empieza vacío; lo tecleado en la búsqueda se ofrece con
-  un toque («También escribiste: … · Añadir al complemento»), nunca se escribe solo. «Cambiar»
-  reemplaza código y nombre; lo que escribió el médico se queda (lo puede borrar él).
+- Buscador (CIE-10 y CIE-9, igual): al elegir se ve el código con su nombre del catálogo y, aparte,
+  el complemento, obligatorio (1136). Lo que lleva y el lado: sección siguiente. «Cambiar» reemplaza
+  código y nombre; lo que el médico editó se queda (lo puede borrar él).
 - Se muestra código + complemento; sin complemento, código + nombre del catálogo (pantallas e
   impresos: hoja quirúrgica, hoja del día, paquete de urgencia, acta).
 - Construcción: migraciones 1134–1135 (las columnas `*_texto` conservan su nombre porque Piso las
   lee, y significan el complemento).
+
+### Lo escrito ya es el complemento, y el lado se lee de ahí (Ángel, 26-dic)
+
+**Cambia lo del 18-dic** («nunca se escribe solo», con su botón «Añadir al complemento») y **quita la
+pregunta «¿De qué lado?»** de la solicitud de consulta externa.
+
+- [Ángel] «Aquí se tiene que reteclear el complemento, si bien es cierto que hay un botón que dice
+  añadir al complemento, eso solo agrega clics; en la parte del complemento debe aparecer lo escrito ya
+  listo para completar el complemento o agregar más caracteres según sea el caso, esto aplica tanto para
+  el diagnóstico como para el procedimiento».
+- [Ángel] «Hay una pregunta que dice ¿de qué lado? Esto a pesar de seleccionarlo no veo que aparezca en
+  ningún lado, o le damos un uso o se elimina, sugiero que se elimine […] y qué pasa si le elige algo que
+  no tiene nada, como apendicitis o diverticulosis».
+- [Aprobada] «Propuesta 1 con aviso», y «Aprobar la lista» de los códigos que avisan.
+- **Dónde:** las pantallas de Quirófano que usan el buscador: solicitar, programar («Falta el código» y
+  «Sin código»), urgencia, «No, fue otra» del cierre y pendientes de la colegiada.
+- [Ángel] «Dejar Piso igual»: ni su diagnóstico, ni su pregunta del lado, ni la cirugía de urgencia que
+  se registra al ingresar cambian.
+- **Al elegir**, lo tecleado queda en el complemento con mayúscula inicial y el cursor al final. Una
+  palabra a medias se completa con el nombre del código; las siglas se respetan. Si se buscó por código,
+  queda vacío. Se acepta un complemento igual al nombre del código.
+- **Al cambiar de código:** si nadie tocó el texto, entra lo nuevo; si ya se editó, no se pisa y se dice
+  «Cambió solo el código. Lo que escribiste se quedó igual.»
+- **El lado se lee de lo escrito.** Si el diagnóstico dice derecha o izquierda y su código amerita lado,
+  la operación lo trae puesto, a la vista, con su porqué («"derecha" se puso solo porque lo dice el
+  diagnóstico. Bórralo si no va.»). Si se borra, no vuelve.
+- **Si ninguno lo dice** y el código lo amerita: «No dice de qué lado.» con Derecha, Izquierda y Ambos.
+  Si dicen lados contrarios: «El diagnóstico y la operación dicen lados distintos. Revísalo.» Ningún
+  aviso detiene.
+- **Qué códigos avisan:** solo los de `quirofano-codigos-con-lado.md`. Es una lista de Quirófano, aparte
+  de `admite_lado`, que es de Piso.
+- Lo que se lee se guarda en `cirugias.lado` y sigue llegando a Piso. Lo ya guardado no cambia. Una
+  página vieja abierta, que todavía manda el lado, sigue funcionando.
+- Construcción: migración 1408; `src/lib/dominio/quirofano/complemento-escrito.ts` y
+  `codigos-con-lado.json` (la única lista).

@@ -7,7 +7,6 @@
   "src/app/(personal)/configuracion/material/proveedores/page.tsx": 2,
   "src/app/(personal)/jefatura/datos-tablero-servicio.ts": 2,
   "src/app/(personal)/jefatura/servicio/CensoServicio.tsx": 2,
-  "src/app/(personal)/jefatura/servicio/Servicio.tsx": 2,
   "src/app/api/pdf/demo/censo/route.ts": 1,
   "src/app/muestra-calendario/datos.ts": 2,
   "src/app/muestra/guardados/Guardados.tsx": 2,
@@ -35,7 +34,7 @@
   "src/lib/dominio/fechas.ts": 12,
   "src/lib/dominio/guardias.ts": 3,
   "src/lib/dominio/quincenas.ts": 2,
-  "src/lib/dominio/tablero.ts": 9,
+  "src/lib/dominio/tablero.ts": 8,
   "src/lib/pdf/DocumentoPDF.tsx": 2,
   "src/lib/pdf/plantillas/censo.tsx": 2
 }

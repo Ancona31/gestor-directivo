@@ -438,6 +438,9 @@ begin
     ('app.fn_deshacer_foto(uuid)', '{authenticated}'),
     ('app.fn_deshacer_bateria(uuid)', '{authenticated}'),
     ('app.fn_deshacer_hecho(uuid, uuid)', '{authenticated}'),
+    -- 1406 · Completar con foto y su «Deshacer», juntos.
+    ('app.fn_cerrar_con_fotos(uuid, uuid[], text, uuid)', '{authenticated}'),
+    ('app.fn_deshacer_con_fotos(uuid, uuid)', '{authenticated}'),
     ('app.pendiente_deshecho(public.pendientes)', '{authenticated}'),
     ('app.pendiente_se_deshizo(public.pendientes)', '{authenticated}'),
     ('app.pendiente_se_deshizo_json(public.pendientes)', '{}'),
@@ -472,7 +475,7 @@ begin
     ('app.turnos_atencion_validos(jsonb)', '{authenticated,service_role}'),
     ('app.tomar_turno(uuid, text, text, text, public.motivo_turno, public.canal_turno, boolean)', '{}'),
     ('app.fn_tomar_turno(text, text, text, public.motivo_turno, public.canal_turno)', '{authenticated}'),
-    ('app.fn_turno_jefe(text, public.motivo_turno, text, text)', '{authenticated}'),
+    ('app.fn_turno_jefe(text, public.motivo_turno, text, text, uuid)', '{authenticated}'),
     -- Archivos (0018)
     ('app.bucket_de_tipo_archivo(public.tipo_archivo)', '{authenticated,service_role}'),
     ('app.mimes_de_tipo_archivo(public.tipo_archivo)', '{authenticated,service_role}'),
@@ -509,6 +512,7 @@ begin
     ('app.fn_alta_camas(text[])', '{authenticated}'),
     ('app.fn_editar_cama(uuid, text, integer)', '{authenticated}'),
     ('app.fn_activar_cama(uuid, boolean)', '{authenticated}'),
+    ('app.fn_configurar_servicio(jsonb, jsonb, uuid)', '{authenticated}'),
     ('app.fn_configurar_tratante_modo(text)', '{authenticated}'),
     ('app.carga_por_medico()', '{authenticated}'),
     -- Ronda 3 (0077–0078): laboratorios personalizados y adjuntos
@@ -542,6 +546,7 @@ begin
     ('app.pendientes_con_foto(public.tipo_archivo)', '{authenticated,service_role}'),
     ('app.fn_editar_adjunto(uuid, public.modalidad_estudio, text, text, date, integer)', '{authenticated}'),
     ('app.fn_registrar_compartido(uuid)', '{authenticated}'),
+    ('app.fn_registrar_impreso(uuid)', '{authenticated}'),
     ('app.adjunto_json(public.adjuntos, public.archivos)', '{authenticated}'),
     ('app.adjuntos_de_estancia(uuid)', '{authenticated}'),
     ('app.adjuntos_de_paciente(uuid)', '{authenticated}'),
@@ -720,6 +725,17 @@ begin
     ('app.recien_ingresado_hasta(uuid, timestamptz)', '{}'),
     ('app.guardia_anterior_del_piso()', '{authenticated}'),
     ('app.cirugias_de_la_guardia(date)', '{authenticated}'),  -- 1312
+    -- 1403 · Todo lo que se operó y la entrega tardía: solo leen, con el servicio de la sesión.
+    ('app.cirugias_de_la_entrega(date)', '{authenticated}'),
+    ('app.datos_por_recibir()', '{authenticated}'),
+    ('app.entrega_de_guardia_en(date)', '{authenticated}'),
+    ('app.entrega_por_recibir()', '{authenticated}'),
+    ('app.lo_que_dice_el_cierre(public.cirugias)', '{}'),
+    ('app.entrega_resuelta(uuid, date, timestamptz)', '{}'),
+    ('app.estado_por_recibir(uuid, uuid, timestamptz)', '{}'),
+    ('app.inicio_del_dia_de_guardia(date)', '{authenticated}'),
+    ('app.relevo_por_recibir(uuid, uuid, timestamptz)', '{}'),
+    ('app.vigilar_del_corte(date)', '{authenticated}'),
     ('app.relevo_con_residentes(uuid, date, uuid, uuid)', '{}'),
     ('app.fn_dar_por_entregada(uuid)', '{authenticated}'),
     ('app.fn_pedir_entrega(text, uuid)', '{authenticated}'),
@@ -1391,9 +1407,14 @@ begin
     ('app.material_revisar(jsonb, jsonb, jsonb, jsonb, boolean)', '{}'),
     ('app.material_pedido_protegido(uuid, public.solicitudes_material, public.solicitud_material_pedidos, jsonb, text, jsonb, boolean)', '{}'),
     ('app.material_usado_valores(jsonb)', '{}'),
+    -- 1413: el pedido de un paciente programado que egresa (internas: las llama Quirófano).
+    ('app.material_tomar_cirugia(uuid, uuid, uuid)', '{}'),
+    ('app.material_al_quitar_cirugia(uuid)', '{}'),
+    ('app.material_al_regresar_cirugia(uuid)', '{}'),
+    ('app.material_respuestas_de(uuid, uuid)', '{}'),
     ('app.material_usado_protegido(uuid, public.material_usado, uuid, boolean, jsonb, jsonb, boolean)', '{}'),
     ('app.material_texto_con_fecha(uuid, timestamptz)', '{}'),
-    ('app.contrato_sigue_con(uuid, uuid, jsonb)', '{}'),
+    ('app.exigir_contrato_con(uuid, uuid, jsonb)', '{}'),
     ('app.precios_contrato_material(uuid)', '{authenticated}'),
     ('app.material_pedido_de(uuid, uuid)', '{}'),
     ('app.material_cuando(public.solicitudes_material)', '{}'),
@@ -1441,6 +1462,7 @@ begin
     ('app.proximos_por_programar()', '{authenticated}'),
     ('app.fn_responder_material(uuid, date, uuid[], uuid[], text, jsonb, uuid)', '{authenticated}'),
     ('app.concentrado_material_proveedor(date)', '{authenticated}'),
+    ('app.cirugias_canceladas_del_proveedor()', '{authenticated}'),  -- 1413
     -- 1289 · Material, etapa D: el día y la zona de su hospital, para su página.
     ('app.dia_del_proveedor()', '{authenticated}'),
     ('app.pedidos_que_cambian(text, jsonb)', '{authenticated}'),
@@ -2135,15 +2157,16 @@ begin
     ('app.oficial_habil_junto(uuid,date,integer)', '{}'),
     ('app.oficial_paquete(uuid,date)', '{}'),
     ('app.oficial_momento(uuid)', '{}'),
-    -- Enlace público de la programación del día (1334).
-    ('app.oficial_liberados_juntos(uuid, date)', '{}'),
-    ('app.oficial_enlace_json(uuid, date[])', '{}'),
-    ('app.oficial_enlace_de(date)', '{authenticated}'),
-    ('app.fn_oficial_enlace(text, date, uuid, bytea, integer, uuid)', '{authenticated}'),
+    -- La dirección pública de la programación (1334 y 1394).
+    ('app.fn_programacion_enlace(text, uuid, bytea, integer, uuid, integer)', '{authenticated}'),
+    ('app.programacion_enlace_de(bytea)', '{}'),
+    ('app.programacion_enlace_vigentes(uuid, date[], date)', '{}'),
+    ('app.programacion_enlace_huella(uuid, uuid, date[], date)', '{}'),
+    ('app.programacion_logo_de(uuid, uuid)', '{}'),
     ('app.oficial_fila_publica(jsonb, jsonb, date)', '{}'),
     ('app.programacion_del_dia(bytea, text)', '{service_role}'),
     ('app.programacion_del_dia_huella(bytea, text)', '{service_role}'),
-    ('app.oficial_enlace_huella(uuid)', '{}'),
+    ('app.programacion_del_dia_logo(bytea, text)', '{service_role}'),
     ('app.oficial_enlace_inventado(text)', '{}'),
     ('app.mesa_anestesiologo_de(uuid,date,uuid,turno_quirurgico,uuid,timestamp with time zone)', '{}'),
     ('app.oficial_filas(uuid,date)', '{}'),
@@ -2162,7 +2185,27 @@ begin
     ('app.fn_mesa_papel_oficial(date[],integer,text)', '{authenticated}'),
     ('app.oficial_aviso(jsonb)', '{}'),
     ('app.mesa_avisos_1175()', '{}'),
-    ('app.fn_mesa_avisos_vistos_1175(uuid[])', '{}');
+    ('app.fn_mesa_avisos_vistos_1175(uuid[])', '{}'),
+    -- 1409 · Agenda del servicio: guardar es del jefe; la lectura, de todo el servicio.
+    ('app.agenda_del_servicio(date,date)', '{authenticated}'),
+    ('app.fn_guardar_ausencia(uuid,uuid,jsonb,jsonb,jsonb,uuid)', '{authenticated}'),
+    ('app.fn_quitar_ausencia(uuid,jsonb,uuid)', '{authenticated}'),
+    ('app.fn_suplente_de_guardia(date,uuid,jsonb,uuid)', '{authenticated}'),
+    ('app.fn_guardar_evento(uuid,jsonb,date,jsonb,uuid)', '{authenticated}'),
+    ('app.fn_quitar_evento(uuid,date,jsonb,uuid)', '{authenticated}'),
+    ('app.fn_marcar_sin_vacaciones(date,date,text,uuid)', '{authenticated}'),
+    ('app.fn_quitar_sin_vacaciones(uuid)', '{authenticated}'),
+    ('app.fn_guardar_reglas_residentes(jsonb,jsonb,uuid)', '{authenticated}'),
+    ('app.fn_decidir_r1(integer,text,jsonb,uuid)', '{authenticated}'),
+    ('app.agenda_ausencia_datos(ausentismos)', '{}'),
+    ('app.agenda_evento_datos(eventos_servicio)', '{}'),
+    ('app.agenda_evento_sin_dia(eventos_servicio,date,jsonb)', '{}'),
+    ('app.agenda_exigir_datos(jsonb,text[],boolean)', '{}'),
+    ('app.agenda_guardia(uuid,date,jsonb,boolean)', '{}'),
+    ('app.agenda_poner_suplente_guardia(personal,date,uuid,jsonb,boolean)', '{}'),
+    ('app.agenda_revisar_quitar(text,uuid,jsonb,jsonb,jsonb)', '{}'),
+    ('app.agenda_soltar_suplentes(personal,date,date)', '{}'),
+    ('app.reglas_residentes_de(uuid)', '{}');
 
   select string_agg(firma, ', ') into culpables
     from lista_blanca where to_regprocedure(firma) is null;
@@ -2607,9 +2650,10 @@ begin
     -- Días quirúrgicos y de consulta (jefe): alta y anulación. Igual: la app usa su función.
     ('asignaciones_semanales', 'INSERT', '{unidad_id,servicio_id,personal_id,dia_semana,actividad}', 'fn_guardar_dias'),
     ('asignaciones_semanales', 'UPDATE', '{anulado_en}', 'fn_guardar_dias'),
-    -- Ausencias (jefe): alta y anulación.
-    ('ausentismos', 'INSERT', '{unidad_id,servicio_id,personal_id,tipo,desde,hasta}', 'registrarAusencia'),
-    ('ausentismos', 'UPDATE', '{anulado_en}', 'anularAusencia'),
+    -- Ausencias (jefe): la app ya usa fn_guardar_ausencia y fn_quitar_ausencia (1409). Lo directo se quita unos días
+    -- después de publicarlo, para no cortar a quien tenga la app abierta de antes.
+    ('ausentismos', 'INSERT', '{unidad_id,servicio_id,personal_id,tipo,desde,hasta}', 'fn_guardar_ausencia'),
+    ('ausentismos', 'UPDATE', '{anulado_en}', 'fn_quitar_ausencia'),
     -- Avisos: marcar leído (el jefe los del servicio; el dispositivo los suyos).
     ('notificaciones', 'UPDATE', '{leida_en}', 'marcarAvisoJefe / marcarAvisoLeido / cerrarMiDispositivo'),
     -- Dispositivos (jefe): revocar.

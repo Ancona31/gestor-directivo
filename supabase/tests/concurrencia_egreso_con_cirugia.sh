@@ -23,12 +23,9 @@ falla() { echo "  ✗ $*"; fallas=1; }
 bien() { echo "  ✓ $*"; }
 U="$(uuid)"; S="$(uuid)"; CA="$(uuid)"; CB="$(uuid)"; ANA="$(uuid)"; BETO="$(uuid)"
 CORRIDA="egr-${S:0:8}"
-# Las piezas de Material, vacías si esta base todavía no las tiene; se quitan al terminar.
-PROPIAS="$(q -c "select to_regprocedure('app.material_al_quitar_cirugia(uuid)') is null")"
 
 limpiar() {
   q -c "drop function if exists app.prueba_egresar, app.prueba_deshacer" >/dev/null 2>&1 || true
-  [[ "$PROPIAS" != t ]] || q -c "drop function if exists app.material_al_quitar_cirugia(uuid), app.material_al_regresar_cirugia(uuid)" >/dev/null 2>&1 || true
   q <<SQL >/dev/null 2>&1 || true
 set session_replication_role = replica;
 delete from auditoria.cambios where cadena_id = '$S';
@@ -49,10 +46,6 @@ soy() { echo "select set_config('request.jwt.claim.sub', '$1', false) || set_con
 lee() { local r; r="$(psql -X -q -At -v VERBOSITY=verbose 2>&1 || true)"; if [[ "$r" == *"ERROR:  "* ]]; then r="${r#*ERROR:  }"; echo "RECHAZO ${r%%$'\n'*}"; else echo "${r##*$'\n'}"; fi; }
 como() { { soy "$1"; echo "set role authenticated; select $2;"; } | lee; }
 
-[[ "$PROPIAS" != t ]] || q <<'SQL'
-create function app.material_al_quitar_cirugia(p_cirugia uuid) returns uuid language sql as 'select null::uuid';
-create function app.material_al_regresar_cirugia(p_cirugia uuid) returns text language sql as 'select null::text';
-SQL
 q >/dev/null <<SQL
 begin;
 insert into public.unidades (id, nombre) values ('$U', 'Hospital egreso con cirugía');

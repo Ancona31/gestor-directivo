@@ -11,9 +11,7 @@
 -- de fábrica modera) por las funciones de la app; las pendientes y sus palomitas se escriben
 -- directo (en la app las anota el médico de cada servicio con su PIN). NSS 99 CC 8 NNNNN.
 -- Para «Mi servicio» por bloques (S6): la Sala demo 1 nace como sala propia de su servicio (un solo
--- chip) y su cola de consulta externa trae seis cirugías FICTICIAS (una con el protocolo vencido, para
--- ver el aviso; una larga). No se programa ninguna ni se presta nada: eso se prueba en la pantalla.
--- NSS 99 CC 9 NNNNN. Una corrida nueva no repite las pendientes de una anterior que sigan vivas.
+-- chip); su cola de consulta externa la siembra solicitudes-externa.sql, al final.
 -- Sus propios pacientes de Piso listos para programar salen solos en su cola. Si algo de esto no
 -- se puede (p. ej. el jefe no es el titular de la colegiada), el bloque se salta con un aviso y lo
 -- demás de la demo queda igual. Idempotente: salas por nombre, pendientes con id por corrida,
@@ -31,17 +29,6 @@ declare
   v_id uuid;
   v_n int := 0;
   v_jefe_personal uuid := (select jefe from demo_ctx);
-  v_pa uuid;
-  -- Cola de consulta externa del servicio: paciente, edad, dx (CIE-10, texto), operación (CIE-9, texto), minutos,
-  -- días desde sus laboratorios.
-  v_propias jsonb := '[
-    ["Consuelo Baas Tamay", 63, "M17.1", "Gonartrosis derecha", "81.54", "Rodilla derecha", 150, 12],
-    ["Rodolfo Canché Uitz", 34, "M23.2", "Lesión meniscal izquierda", "80.6", "Rodilla izquierda, artroscópica", 90, 9],
-    ["Patricia Tun Ek", 51, "M75.1", "Lesión del manguito rotador", "83.63", "Hombro derecho", 120, 15],
-    ["Gaspar Uc Chi", 28, "S62.6", "Fractura de falange", "79.33", "Mano derecha, clavillos", 60, 5],
-    ["Efraín Cetina Uc", 69, "T84.0", "Aflojamiento de prótesis", "81.53", "Revisión de cadera izquierda", 300, 20],
-    ["Leticia Pech Moo", 45, "M23.5", "Inestabilidad de rodilla", "81.45", "Ligamento cruzado anterior izquierdo", 120, 900]
-  ]';
   r record;
   -- abreviatura, paciente, edad, diagnóstico (CIE-10, texto), operación (CIE-9, texto), minutos, listo
   v_pend jsonb := '[
@@ -152,35 +139,6 @@ begin
     on conflict do nothing;
   end loop;
 
-  -- «Mi servicio»: la cola de consulta externa del servicio (nadie las programa aquí).
-  v_n := 0;
-  for x in select * from jsonb_array_elements(v_propias) loop
-    v_n := v_n + 1;
-    v_id := pg_temp.demo_clave('mi-servicio:externa:' || v_n);
-    v_pa := pg_temp.demo_clave('mi-servicio:paciente:' || v_n);
-    continue when exists (select from public.cirugias k join public.pacientes p on p.id = k.paciente_id
-                           where k.servicio_id = v_anf and p.nombre_completo = x ->> 0
-                             and p.nss ~ '^99[0-9]{2}9[0-9]{5}$' and k.estado in ('en_cola', 'programada'));
-    insert into public.pacientes (id, unidad_id, servicio_id, nss, agregado, nombre_completo)
-    values (v_pa, c.unidad, v_anf, '99' || lpad(c.corrida::text, 2, '0') || '9' || lpad(v_n::text, 5, '0'),
-            '1M1970OR', x ->> 0)
-    on conflict (id) do nothing;
-    insert into public.cirugias (id, unidad_id, servicio_id, paciente_id, origen, diagnostico_cie10, diagnostico_texto,
-                                 procedimiento_planeado_cie9, procedimiento_planeado_texto)
-    values (v_id, c.unidad, v_anf, v_pa, 'externa', x ->> 2, x ->> 3, x ->> 4, x ->> 5)
-    on conflict (id) do nothing;
-    insert into public.solicitudes_externa (unidad_id, servicio_id, cirugia_id, edad, labs_fecha, vpo_fecha, vpa_fecha,
-                                            declarado_por, declarado_en, enviada_el, clave_idempotencia)
-    select c.unidad, v_anf, v_id, (x ->> 1)::int, v_hoy - (x ->> 7)::int, v_hoy - 10, v_hoy - 8, v_jefe_personal,
-           now(), v_hoy, pg_temp.demo_clave('mi-servicio:solicitud:' || v_n)
-     where not exists (select from public.solicitudes_externa k where k.cirugia_id = v_id);
-    insert into public.mesa_cirugia_datos (unidad_id, servicio_id, ref_tipo, ref_id, servicio_hospital_id, duracion_min)
-    select c.unidad, v_anf, 'cirugia', v_id, h.id, (x ->> 6)::int
-      from public.servicios_hospital h
-     where h.unidad_id = c.unidad and h.servicio_argus_id = v_anf and h.quitado_en is null
-    on conflict do nothing;
-  end loop;
-
   -- Lo apartado (solo si sigue pendiente y la sala existe).
   for x in select * from jsonb_array_elements(v_lugares) loop
     v_id := pg_temp.demo_clave('mesa:pendiente:' || (x ->> 0));
@@ -197,3 +155,5 @@ begin
     end;
   end loop;
 end $$;
+
+\ir solicitudes-externa.sql

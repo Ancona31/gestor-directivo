@@ -428,14 +428,20 @@ export async function leerOcupacion(s: SesionJefe) {
   return data?.[0] ?? null;
 }
 
-/** Nombre del servicio del jefe. */
-export async function leerServicio(s: SesionJefe) {
-  const { data } = await s.cliente
+/** Nombre de un servicio, con el id que sale de la sesión; null si no se pudo leer. */
+export async function leerNombreDelServicio(cliente: SesionJefe["cliente"], servicioId: string) {
+  const { data } = await cliente
     .from("servicios")
     .select("nombre")
-    .eq("id", s.jefe.servicioId)
+    .eq("id", servicioId)
     .maybeSingle();
-  return { jefe: s.jefe, servicio: data?.nombre ?? "Servicio" };
+  return data?.nombre ?? null;
+}
+
+/** Nombre del servicio del jefe. */
+export async function leerServicio(s: SesionJefe) {
+  const nombre = await leerNombreDelServicio(s.cliente, s.jefe.servicioId);
+  return { jefe: s.jefe, servicio: nombre ?? "Servicio" };
 }
 
 // ── Dispositivos ──────────────────────────────────────────────────────────────

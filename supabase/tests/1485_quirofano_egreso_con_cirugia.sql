@@ -10,15 +10,6 @@
 begin;
 \ir lib/quirofano_dos_personas.sql
 
--- Las piezas de Material, vacías si esta base todavía no las tiene.
-do $$
-begin
-  if to_regprocedure('app.material_al_quitar_cirugia(uuid)') is null then
-    create function app.material_al_quitar_cirugia(p_cirugia uuid) returns uuid language sql as 'select null::uuid';
-    create function app.material_al_regresar_cirugia(p_cirugia uuid) returns text language sql as 'select null::text';
-  end if;
-end $$;
-
 insert into public.servicios (id, unidad_id, nombre, clave) values (pg_temp.k('sc'), pg_temp.k('ua'), 'Cirugía', 'qx-dos-c');
 insert into public.configuracion_servicio (servicio_id, unidad_id) values (pg_temp.k('sc'), pg_temp.k('ua'));
 update public.servicios_hospital set servicio_argus_id = pg_temp.k('sc')
@@ -673,7 +664,7 @@ begin
   assert (select egreso_en is null from public.estancias where id = e);
 end $$;
 
--- ── 11 bis. Con las piezas de verdad de Material, si esta base las tiene: el pedido de la programada y el de la que ya estaba
+-- ── 11 bis. Con las piezas de verdad de Material (1413): el pedido de la programada y el de la que ya estaba
 --    suspendida se apartan y regresan como estaban, y siguen al pendiente que Piso volvió a abrir.
 \ir lib/egreso_de_piso.sql
 create function pg_temp.pedido(n text) returns text language sql as $$
@@ -683,10 +674,6 @@ do $$
 declare
   e uuid; r jsonb; antes text; antes2 text; v_captura timestamptz;
 begin
-  if not exists (select from pg_attribute where attrelid = 'public.solicitudes_material'::regclass and attname = 'apartada_en') then
-    raise notice 'Esta base todavía no tiene las piezas de Material: no se probó con las de verdad';
-    return;
-  end if;
   e := pg_temp.programado('R1', 'propia-a', 23, 'matutino', 1);
   perform pg_temp.cirugia('R2', e, 'propia-a', 23, 'matutino', 2);
   insert into public.solicitudes_material (unidad_id, servicio_id, origen, cirugia_id, estancia_id, nombre, estado, solicitada_por, confirmada_en, confirmada_por, confirmada_via)

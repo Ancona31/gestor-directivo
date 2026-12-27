@@ -68,23 +68,54 @@ evidencia de que la cirugía hace falta.
 1. **Archivo.** Se lee en el navegador; no se guarda el archivo, solo sus renglones. Solo Excel
    (PDF fuera).
 2. **Columnas.** La app propone hoja, fila de encabezados y qué columna es clave, descripción,
-   grupo y precio; jefatura confirma («Así está bien»). El acomodo se recuerda por proveedor. Debe
-   aguantar: varias hojas (algunas ocultas o que no son tabla), títulos y celdas combinadas, fila de
+   grupo y precio; jefatura confirma («Así está bien»). Mientras falte la columna de la clave o la de
+   la descripción, quede una duda o ningún renglón salga con una clave válida, ese botón no se puede
+   tocar y junto a él dice qué falta. Si salen válidas menos de 1 de cada 5, avisa y deja seguir. Las palabras del encabezado dicen qué columna
+   puede ser y los renglones de abajo, cuál es (CLAVES, CÓDIGO, DESC o GEN/ESP solo cuentan si abajo hay
+   claves o textos). Entre hojas, primero las que sí sacan claves. Con varios precios se toma el unitario
+   solo si el encabezado lo dice («unitario», «P.U.») o el que dice «sin IVA»; un máximo, un mínimo o un
+   total nunca se toma solo. Si dos columnas de clave, descripción, precio o cantidad máxima no traen lo
+   mismo, el campo queda «Sin reconocer» y hay que señalarlo o elegir «No viene». Sin columna de precio
+   se sigue como siempre. El acomodo se recuerda por proveedor y se reconoce por los encabezados: sirve
+   aunque la hoja cambie de nombre o la fila se mueva. Si cambió un encabezado señalado, esa columna no se
+   adivina: se propone de nuevo o queda «Sin reconocer»; lo guardado sin encabezados no se usa. Los
+   encabezados se buscan en las primeras 60 filas, primero en las hojas a la vista. Antes de confirmar se
+   ven hasta tres renglones del archivo (si hay, uno al que se le agregaron ceros; de grupos distintos):
+   de qué hoja y fila salió, cómo venía la clave, cómo quedó, su descripción y su precio; cambian al
+   señalar otra columna. Debajo, una línea: con qué catálogo se comparan y que nada se guarda hasta
+   aplicar. Debe aguantar: encabezados
+   abreviados (GPO · GEN · ESP, CLAVES, DESC), varias hojas (algunas ocultas o que no son tabla), títulos y celdas combinadas, fila de
    totales, partida en una sola celda combinada, **clave partida en tres columnas** (grupo,
    genérico, específico) a veces sin ceros a la izquierda, descripciones muy largas, mínimos y
    máximos por hospital en otra hoja.
+   Dice cuántos renglones con algo escrito se saltó y en qué filas (títulos, notas, totales); si después de los
+   totales quedan claves, avisa aparte. Una clave con terminación (060.725.5338.00.01) se compara con la parte del
+   catálogo, se guarda completa y se ve en los ejemplos.
 3. **Cotejo contra el catálogo nacional, por clave y por descripción** (palabras y medidas en
    común). Cajas con conteo:
-   - **Cuadran.**
-   - **La descripción es de otra pieza** (la clave existe, pero el texto es de otra): el caso de
-     «cobran una clave con otra descripción».
+   - **Cuadran:** solo si se cumplen las tres (migración 1404):
+     1. El catálogo trae el 75 % de lo que dice el contrato, o el contrato trae el 90 % de lo que dice el
+        catálogo con todos sus números.
+     2. Todos los números del contrato están en el catálogo. «3.5mm» es «3.5 mm».
+     3. Ninguna otra clave del catálogo corresponde mejor, igual o casi igual (a 0.05 o menos, en una escala de
+        0 a 1). No compite una clave a la que le falte un número del contrato. Si el contrato copia palabra por
+        palabra lo que dice la clave, solo cuenta el empate exacto.
+   - **La descripción no coincide** (la clave existe, pero el texto es de otra): el caso de
+     «cobran una clave con otra descripción». Aquí cae también **todo lo dudoso**: un número que no
+     coincide y los empates. Nunca se acepta solo.
    - **La clave no está en el catálogo** (error de dígito, o clave de una versión anterior).
    - **Precio fuera de lo esperado** (más de 3 veces o menos de un tercio del año anterior).
    - **Clave o grupo que ya trae otro proveedor.**
    Cada diferencia se ve lado a lado, **«El contrato dice» / «El catálogo dice»**, con lo que no
-   coincide marcado y, si aplica, «Esa descripción corresponde a la clave…». Acciones: «Homologar
+   coincide marcado y, si aplica, «Esa descripción corresponde a la clave…» o, si no hay una segura,
+   «También puede ser la clave…». Acciones: «Homologar
    con el catálogo» · «Es otra clave» (con sugerencia) · «Excepción» (con nota; queda quién y
    cuándo) · «Dejar fuera». En precio: solo excepción o dejar fuera.
+   Las que **no están en el catálogo** se pueden dejar fuera juntas: un botón enseña cuáles son (y a
+   qué clave se parecen), se confirma y queda «Deshacer» a la vista hasta aplicar. Lo demás se decide
+   siempre una por una; nada se homologa en bloque.
+   Los porcentajes salieron de un solo contrato: con otro proveedor hay que volver a medir. Cambiar la
+   regla solo afecta los cotejos nuevos; lo aplicado queda como estaba.
 4. **Aplicar**, todo o nada, solo cuando no queda ninguna por decidir. Muestra el resumen, los
    **pedidos abiertos que cambian de proveedor** y qué sistemas quedaron completos o con piezas no
    contratadas. Se puede deshacer. Las decisiones quedan en «Discrepancias resueltas» del contrato,
@@ -149,6 +180,14 @@ excluye queda marcada «excluida» y un contrato vivo puede seguir usándola.
   contraria la quita. También caduca si cambia el día o el proveedor.
 - **Cambiar el pedido:** la opción que queda igual conserva su respuesta; la que cambia en piezas,
   medidas o cantidades vuelve a «Solicitado».
+- **Solo cuenta lo pedido como material** (1413): un laboratorio u otro pendiente pedido no sale como material en la ficha ni crea un
+  pedido al programar. Lo que ya había nacido así, sin elegirse ni confirmarse, quedó anulado.
+- **Se egresa a un paciente programado** (1413): su pedido se aparta y deja de contar para todos. Si se deshace
+  y la cirugía recupera su día, vuelve igual: piezas, respuestas y lo marcado a mano (a otra hora, con «Hora
+  nueva»). Si no lo recupera, o cambió quién trae una pieza, queda «Solicitado». Si entre tanto alguien pidió otro,
+  vale ese. Solo el egreso aparta; las demás suspensiones siguen igual. Si la cirugía ya estaba suspendida, su pedido
+  también se aparta y, al deshacer, regresa con lo contestado y lo marcado. La que quitó un egreso no se reprograma: el
+  camino es deshacerlo. Si alguien ya la cambió, su pedido no regresa.
 - **Cambia el día:** vuelve a «Solicitado». **Cambia la hora, el turno o la sala:** sigue confirmado,
   con aviso. **El mismo día** no se pide confirmación: vale el papel.
 - **Vale:** uno por paciente, con sus opciones en orden y su folio propio, con prefijo para no
@@ -188,6 +227,9 @@ excluye queda marcada «excluida» y un contrato vivo puede seguir usándola.
   la sesión terminada, sus marcas siguen a la vista.
 - **Concentrado:** «Esta semana» o «Hasta un mes»; suma todas las opciones y cuenta aparte lo pedido sin
   número; se imprime.
+- **Cirugía cancelada** (Ángel, 26-dic: «solamente un aviso discreto, que tal cirugía se canceló. Y ya.»): un
+  renglón gris arriba de la lista, con el paciente y el día, solo para quien llevaba material en ella. No dice el
+  motivo ni que se egresó. Se quita si se deshace o al pasar ese día. La que ya no tenía fecha no se avisa.
 - **Próximos por programar:** aparte y discreto, solo lectura, con los textos de Ángel y «Sin fecha». Sale
   desde que se guarda en Piso.
 - **Ligar la cuenta con su empresa:** alta en un paso: en Accesos, al dar el acceso (o en «Cambiar

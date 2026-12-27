@@ -50,6 +50,8 @@ export const RUTAS_PERSONAL = [
   // Quirófano del servicio (0850): jefe, suplente, médicos de base y residentes. La colegiada y el
   // proveedor siguen confinados en su pantalla (proxy).
   "/quirofano",
+  // Administrativo (fase 11): el Calendario, para todo el servicio.
+  "/administrativo",
 ] as const;
 
 export {
@@ -100,6 +102,7 @@ const PISO_DEL_JEFE = [
   "/pendientes",
   "/tema",
   "/quirofano",
+  "/administrativo",
   "/configuracion",
 ] as const;
 
@@ -234,4 +237,10 @@ export const CABECERAS_SIN_RASTRO: Readonly<Record<string, string>> = {
   Pragma: "no-cache",
   Expires: "0",
   "X-Robots-Tag": "noindex, nofollow",
+};
+
+/** Solo se abre como página, nunca dentro de otra (la programación pública). */
+export const CABECERAS_SIN_MARCO: Readonly<Record<string, string>> = {
+  "Content-Security-Policy": "frame-ancestors 'none'",
+  "X-Frame-Options": "DENY",
 };

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { FilaLista, Lista, Pantalla } from "@/componentes/ui";
 import {
+  calendarioEnMas,
   quirofanoEnMas,
   RUTA_MODO_PENDIENTES,
   RUTA_MODO_UNO_POR_UNO,
@@ -36,6 +37,7 @@ export default function PaginaMas() {
 async function Contenido() {
   const quien = await leerQuien();
   const quirofano = quirofanoEnMas(quien);
+  const calendario = calendarioEnMas(quien);
   return (
     <MarcoPiso activo="/mas" quien={quien}>
       <Pantalla titulo="Más">
@@ -69,6 +71,16 @@ async function Contenido() {
                 icono={quirofano.icono}
                 colorIcono={quirofano.color}
                 titulo={quirofano.etiqueta}
+              />
+            ) : null}
+            {calendario ? (
+              <FilaLista
+                href={calendario.href}
+                transicion="pestana"
+                icono={calendario.icono}
+                colorIcono={calendario.color}
+                titulo={calendario.etiqueta}
+                detalle="Guardias, cirugías, ausencias y eventos"
               />
             ) : null}
             {/* Mi cuenta (Configuración, entrega 2A): reúne «Mi acceso» y «Tema». */}
