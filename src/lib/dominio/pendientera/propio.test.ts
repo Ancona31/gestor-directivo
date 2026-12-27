@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { actosPropios, loHizoQuienMira, loQueConsta, type EstaPantalla } from "./propio";
+import {
+  actosPropios,
+  loHizoQuienMira,
+  loQueConsta,
+  soloSeConfirmo,
+  type EstaPantalla,
+} from "./propio";
 import type { AplazamientoModo, EstadoModo, TomaModo } from "./tipos";
 
 const YO = { id: "yo", nombre: "Yo", grado: "R1" };
@@ -85,5 +91,23 @@ describe("propio es lo que se tocó en esta pantalla", () => {
       false,
     );
     expect(loHizoQuienMira({}, () => ["hecho"])).toBe(false);
+  });
+});
+
+describe("soloSeConfirmo", () => {
+  const mio = (id: string) => id === "1";
+  const antes = { "": "resto", "1": "abierto", "2": "abierto" };
+  it("la base confirma lo que se completó aquí: cambia o ya no viene", () => {
+    expect(soloSeConfirmo(antes, { ...antes, "1": "resuelto" }, mio)).toBe(true);
+    expect(soloSeConfirmo(antes, { "": "resto", "2": "abierto" }, mio)).toBe(true);
+  });
+  it("con algo ajeno a la vez, no", () => {
+    expect(soloSeConfirmo(antes, { ...antes, "1": "resuelto", "2": "otro" }, mio)).toBe(false);
+    expect(soloSeConfirmo(antes, { ...antes, "1": "resuelto", "": "cama" }, mio)).toBe(false);
+    expect(soloSeConfirmo(antes, { ...antes, "1": "resuelto", "3": "abierto" }, mio)).toBe(false);
+  });
+  it("uno que no estaba o nada distinto, no", () => {
+    expect(soloSeConfirmo({}, { "1": "abierto" }, mio)).toBe(false);
+    expect(soloSeConfirmo(antes, antes, mio)).toBe(false);
   });
 });

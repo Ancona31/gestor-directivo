@@ -112,6 +112,13 @@ function detalleDelCenso(p: PacienteDelCenso): string {
   return [`${p.paciente.edad} a`, dx].filter(Boolean).join(" · ");
 }
 
+/** Lo leído, para saber si una lectura solo confirma lo que se completó aquí. */
+const partesDe = (l: PropsPendientesDeHoy["lectura"]) =>
+  Object.fromEntries([
+    ["", JSON.stringify(l?.pacientes)],
+    ...(l?.pedidos ?? []).map((p) => [p.id, JSON.stringify(p)] as const),
+  ]);
+
 function Vista({ lectura, censo, rol, filtroPedido, conModo }: PropsPendientesDeHoy) {
   const piso = usePiso();
   const disp = useDisposicion();
@@ -143,7 +150,13 @@ function Vista({ lectura, censo, rol, filtroPedido, conModo }: PropsPendientesDe
     [lectura, piso],
   );
   const raiz = useRef<HTMLDivElement>(null);
-  const { enSuLugar, props: asentada } = useSeAsienta(raiz, pedidos, piso.oculto, lectura);
+  const { enSuLugar, props: asentada } = useSeAsienta(
+    raiz,
+    pedidos,
+    piso.oculto,
+    lectura,
+    partesDe,
+  );
   const disposicion: Disposicion = disp?.disposicion ?? "celular";
   const conBusqueda = disposicion !== "celular";
   const armada = useMemo(

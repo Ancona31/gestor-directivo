@@ -2,6 +2,7 @@
 
 import { usePiso } from "./contexto";
 import { useRecienMovidos } from "./recien-movido";
+import { soloSeConfirmo } from "@/lib/dominio/pendientera/propio";
 import {
   useCallback,
   useEffect,
@@ -38,14 +39,16 @@ const VACIO: ReadonlySet<string> = new Set();
  * paciente: la tecla que ya venía no puede caer en uno que nadie escogió. Si lo que hizo quien mira no se
  * guardó, el pendiente vuelve y el foco con él. Dejar apretada una tecla no completa.
  */
-export function useSeAsienta(
+export function useSeAsienta<L>(
   raiz: RefObject<HTMLElement | null>,
   /** `estanciaId`: donde hay varios pacientes (la del pase es de uno). */
   pedidos: readonly { id: string; estado: string; estanciaId?: string }[],
   /** ¿Lo cerró quien mira? */
   mio: (id: string) => boolean,
   /** Lo leído: si con lo nuevo un renglón cambió de lugar, el toque que ya venía no es para él. */
-  datos: unknown,
+  datos: L,
+  /** Lo leído de cada pendiente, por su id, y lo demás aparte. */
+  partes: (datos: L) => Readonly<Record<string, string>>,
 ): {
   enSuLugar: ReadonlySet<string>;
   /** Van en la raíz de la lista. */
@@ -201,7 +204,9 @@ export function useSeAsienta(
     if (foco.current) foco.current.teclado = true;
   }, []);
   const { regreso } = usePiso();
-  const alMoverseConDatos = useRecienMovidos(raiz, [datos], "[data-vigente], li");
+  const alMoverseConDatos = useRecienMovidos(raiz, [datos], "[data-vigente], li", ([previos]) =>
+    soloSeConfirmo(partes(previos as L), partes(datos), mio),
+  );
   const onClickCapture = useCallback(
     (e: MouseEvent) => {
       alMoverseConDatos(e);

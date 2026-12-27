@@ -79,3 +79,16 @@ export function loHizoQuienMira(antes: Actos, ahora: (id: string) => readonly st
     vistos.every(([id, habia]) => ahora(id).some((acto) => !habia.includes(acto)))
   );
 }
+
+/**
+ * Entre dos lecturas, ¿solo cambió lo que quien mira acaba de completar aquí? Es la base confirmándolo (su
+ * renglón crece con quién y a qué hora), no algo ajeno. Uno que no estaba, aunque sea por un «Deshacer», no es eso.
+ */
+export function soloSeConfirmo(
+  antes: Readonly<Record<string, string>>,
+  ahora: Readonly<Record<string, string>>,
+  loCompleto: (id: string) => boolean,
+): boolean {
+  const cambio = Object.keys({ ...antes, ...ahora }).filter((id) => antes[id] !== ahora[id]);
+  return cambio.length > 0 && cambio.every((id) => id in antes && loCompleto(id));
+}

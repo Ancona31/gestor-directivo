@@ -55,12 +55,13 @@ const sinPunto = (e: MouseEvent) => !e.detail && !e.clientX && !e.clientY;
  * parte de otro que creció donde antes había uno distinto; lo que ya era suyo, sí. Lo que mueve la propia persona
  * (abrir una tarjeta, plegar, filtrar) no trae datos nuevos y no espera; tampoco el pendiente que regresa con su
  * «Deshacer», ni el que quedó donde no había ningún renglón: ahí no venía un toque para otro. `datos`: lo que se
- * leyó; cuenta cuando cambia.
+ * leyó; cuenta cuando cambia, salvo que `esPropio` diga que solo confirma lo que se hizo aquí.
  */
 export function useRecienMovidos(
   raiz: RefObject<HTMLElement | null>,
   datos: readonly unknown[],
   renglon: string,
+  esPropio?: (antes: readonly unknown[]) => boolean,
 ): (e: MouseEvent) => void {
   const { regreso } = usePiso();
   const antes = useRef<{ datos: readonly unknown[]; donde: Lugares } | null>(null);
@@ -93,6 +94,7 @@ export function useRecienMovidos(
     for (const r of donde.keys()) if (!previo?.donde.has(r)) crece.current?.observe(r);
     antes.current = { datos, donde };
     if (!previo || previo.datos.every((d, i) => Object.is(d, datos[i]))) return;
+    if (esPropio?.(previo.datos)) return;
     const habia = previo.donde;
     const igual = (n: Element, desde: number, hasta: number) => {
       const [es, era] = [donde.get(n)!.slice(desde, hasta), habia.get(n)?.slice(desde, hasta)];
