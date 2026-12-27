@@ -12,11 +12,19 @@ import {
   Icono,
   Insignia,
 } from "@/componentes/ui";
-import { entraA, TIPOS_AUSENCIA, TURNOS_LABORALES, iniciales } from "@/lib/dominio/plantilla";
+import {
+  entraA,
+  fechaCorta,
+  terminoRotacion,
+  TIPOS_AUSENCIA,
+  TURNOS_LABORALES,
+  iniciales,
+} from "@/lib/dominio/plantilla";
 import type { TurnoLaboral } from "@/lib/dominio/plantilla";
 import { pestanaPersonas, rutaFichaPersona } from "@/lib/navegacion/configuracion";
 import type { PersonaFicha } from "../../../jefatura/datos";
 import { AgregarPersonas } from "../../../jefatura/accesos/AgregarPersonas";
+import { ReactivarRotacion } from "../../../jefatura/accesos/ReactivarRotacion";
 import type { LecturaPersonas } from "./datos";
 import { FichaPersona, sinPin } from "./FichaPersona";
 
@@ -26,6 +34,8 @@ const ESCRITORIO = "(min-width: 1024px)";
 const ORDEN_GRADO: Record<string, number> = { R4: 0, R3: 1, R2: 2, R1: 3 };
 
 function subtitulo(p: PersonaFicha, hoy: string): string {
+  if (p.finRotacion && terminoRotacion(p, hoy))
+    return `Terminó su rotación el ${fechaCorta(p.finRotacion, Number(hoy.slice(0, 4)))}`;
   if (p.tipo === "residente")
     return [p.grado ?? "Sin grado", p.guardia ? `guardia ${p.guardia.nombre}` : entraA(p, hoy)]
       .filter(Boolean)
@@ -59,25 +69,33 @@ export function ListaPersonas({
   const [agregar, setAgregar] = useState(false);
   const panel = useRef<HTMLDivElement>(null);
 
+  const [reactivar, setReactivar] = useState<string | null>(null);
+
   const activas = useMemo(
     () =>
       personas
-        .filter((p) => p.activo)
+        .filter((p) => p.activo && !terminoRotacion(p, hoy))
         .sort(
           (a, b) =>
             (ORDEN_GRADO[a.grado ?? ""] ?? 9) - (ORDEN_GRADO[b.grado ?? ""] ?? 9) ||
             a.nombre.localeCompare(b.nombre, "es"),
         ),
-    [personas],
+    [personas, hoy],
+  );
+  // Quien terminó su rotación sale solo de aquí: no se cuenta y se le puede reactivar.
+  const terminaron = useMemo(
+    () => personas.filter((p) => p.activo && terminoRotacion(p, hoy)),
+    [personas, hoy],
   );
   const bajas = useMemo(() => personas.filter((p) => !p.activo), [personas]);
   const [elegida, setElegida] = useState<string | null>(() => seleccion ?? activas[0]?.id ?? null);
   const persona = personas.find((p) => p.id === elegida) ?? activas[0] ?? null;
 
   const q = busqueda.trim().toLowerCase();
-  const visibles = q
-    ? activas.filter((p) => `${p.nombre} ${p.matricula ?? ""}`.toLowerCase().includes(q))
-    : activas;
+  const coincide = (p: PersonaFicha) =>
+    !q || `${p.nombre} ${p.matricula ?? ""}`.toLowerCase().includes(q);
+  const visibles = activas.filter(coincide);
+  const terminados = terminaron.filter(coincide);
   const conPin = activas.filter((p) => accesos[p.id] && !sinPin(accesos[p.id])).length;
   const porcentaje = activas.length ? Math.round((conPin / activas.length) * 100) : 0;
 
@@ -109,16 +127,34 @@ export function ListaPersonas({
       datosHoja={lectura.datosHoja}
       hoy={lectura.hoy}
       conNombre={modo === "lista"}
+      alReactivarRotacion={() => setReactivar(persona.id)}
     />
   ) : null;
+  const hojaReactivar =
+    clase === "residentes" ? (
+      <ReactivarRotacion
+        persona={terminaron.find((p) => p.id === reactivar) ?? null}
+        foto={reactivar ? (fotos[reactivar] ?? null) : null}
+        guardias={lectura.guardias}
+        hoy={hoy}
+        alCerrar={() => setReactivar(null)}
+      />
+    ) : null;
 
-  if (modo === "ficha") return <div className="pb-8">{ficha}</div>;
+  if (modo === "ficha")
+    return (
+      <div className="flex flex-col gap-3 pb-8">
+        {hojaReactivar}
+        {ficha}
+      </div>
+    );
 
   const renglon = (p: PersonaFicha) => {
     const a = accesos[p.id];
     const actual = persona?.id === p.id;
+    const termino = terminoRotacion(p, hoy);
     return (
-      <li key={p.id} className="relative">
+      <li key={p.id} className={clases("relative", p.activo && termino && "flex items-center")}>
         <EnlaceTransicion
           href={rutaFichaPersona(p.tipo === "residente" ? "residente" : "medico_base", p.id)}
           transicion="avanzar"
@@ -126,7 +162,7 @@ export function ListaPersonas({
           aria-current={actual ? "true" : undefined}
           data-persona={p.id}
           className={clases(
-            "flex min-h-[3.75rem] w-full items-center gap-3 rounded-[12px] px-3 py-2 text-left active:bg-resaltado [@media(hover:hover)]:hover:bg-superficie-presionada/60",
+            "flex min-h-[3.75rem] w-full min-w-0 items-center gap-3 rounded-[12px] px-3 py-2 text-left active:bg-resaltado [@media(hover:hover)]:hover:bg-superficie-presionada/60",
             actual && "lg:bg-acento-suave",
           )}
         >
@@ -143,7 +179,7 @@ export function ListaPersonas({
             <span
               className={clases(
                 "text-pie",
-                p.tipo === "residente" && !p.guardia && !p.proximaGuardia
+                p.tipo === "residente" && !p.guardia && !p.proximaGuardia && !termino
                   ? "font-semibold text-naranja-texto"
                   : "text-texto-secundario",
               )}
@@ -152,7 +188,7 @@ export function ListaPersonas({
             </span>
           </span>
           <span className="flex shrink-0 flex-col items-end gap-1">
-            {p.activo && sinPin(a) ? <Insignia tono="naranja">Sin PIN</Insignia> : null}
+            {p.activo && !termino && sinPin(a) ? <Insignia tono="naranja">Sin PIN</Insignia> : null}
             {p.ausenteHoy ? (
               <Insignia tono="naranja" icono="calendario">
                 {TIPOS_AUSENCIA[p.ausenteHoy.tipo]}
@@ -166,12 +202,24 @@ export function ListaPersonas({
             className="shrink-0 text-texto-cuaternario lg:hidden"
           />
         </EnlaceTransicion>
+        {p.activo && termino ? (
+          <Boton
+            variante="tintado"
+            tamano="compacto"
+            onClick={() => setReactivar(p.id)}
+            aria-label={`Reactivar rotación de ${p.nombre}`}
+            className="mx-2 shrink-0"
+          >
+            Reactivar
+          </Boton>
+        ) : null}
       </li>
     );
   };
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
+      {hojaReactivar}
       <div className="esquina-continua flex flex-col gap-2 rounded-grupo bg-superficie px-4 py-3">
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
           <span className="text-cuerpo text-texto" data-contador-pin="">
@@ -234,6 +282,25 @@ export function ListaPersonas({
               </ul>
             )}
           </nav>
+          {terminados.length ? (
+            <section aria-labelledby="terminaron-rotacion" data-terminaron="">
+              <div className="flex items-baseline justify-between gap-3 px-4 pb-1.5">
+                <h2
+                  id="terminaron-rotacion"
+                  className="text-subencabezado font-semibold text-texto"
+                >
+                  Terminaron su rotación
+                </h2>
+                <span className="shrink-0 text-pie text-texto-secundario">No se cuentan</span>
+              </div>
+              <ul
+                role="list"
+                className="esquina-continua flex list-none flex-col rounded-grupo bg-superficie p-1"
+              >
+                {terminados.map(renglon)}
+              </ul>
+            </section>
+          ) : null}
           {bajas.length ? (
             <details className="group">
               <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-4 text-subencabezado text-texto-secundario [&::-webkit-details-marker]:hidden">

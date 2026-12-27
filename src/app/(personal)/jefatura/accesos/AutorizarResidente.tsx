@@ -10,9 +10,9 @@ import {
 } from "@/lib/acceso/registro";
 import { GRADOS, type Grado } from "@/lib/dominio/plantilla";
 
-const FECHA =
+export const FECHA =
   "min-h-11 rounded-[10px] bg-relleno px-3 text-subencabezado text-texto tabular-nums disabled:opacity-40";
-const TOQUE =
+export const TOQUE =
   "inline-flex min-h-11 items-center justify-center rounded-[10px] text-subencabezado font-semibold transition-transform duration-(--duracion-corta) active:scale-[0.97] disabled:opacity-40 motion-reduce:transition-none";
 
 /**

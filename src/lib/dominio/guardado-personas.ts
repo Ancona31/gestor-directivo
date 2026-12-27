@@ -5,6 +5,7 @@
 import type { Visto } from "@/lib/dominio/guardado";
 import {
   fechaCorta,
+  textoPeriodo,
   TURNOS_LABORALES,
   type TipoPersonal,
   type TurnoLaboral,
@@ -24,6 +25,11 @@ export interface Rotacion {
 
 /** Donde la pantalla solo enseña la fecha, `rotante` no se manda: no se compara lo que no se vio. */
 export type RotacionVista = { rotacion: { rotante?: boolean; fin: string | null } };
+/** Su periodo y su guardia: lo que se compara al reactivar su rotación (app.rotacion_como_esta, 1601). */
+export type PeriodoVisto = {
+  rotacion: { rotante: boolean; inicio: string | null; fin: string | null };
+  guardia: string | null;
+};
 export type DiasVistos = { dias: number[] };
 export type GuardiaVista = { guardia: string | null };
 /** Las suplencias (sus ids) que la ficha enseñaba de esa persona. */
@@ -60,6 +66,20 @@ export function textoRotacion(r: RotacionVista["rotacion"], anio?: number): stri
   if (r.fin) return `Rotante hasta el ${fechaCorta(r.fin, anio)}`;
   if (r.rotante === undefined) return "Sin fecha de fin";
   return r.rotante ? "Rotante sin fecha" : "De planta";
+}
+
+/** El periodo que contesta la base en un choque: «Rotante del 5 ene al 5 feb». */
+export function escribirPeriodo(valor: unknown, anio: number): string {
+  if (!valor || typeof valor !== "object") return "";
+  const v = valor as Partial<PeriodoVisto["rotacion"]>;
+  return textoPeriodo(
+    {
+      rotante: v.rotante === true,
+      inicioRotacion: v.inicio ?? null,
+      finRotacion: v.fin ?? null,
+    },
+    anio,
+  );
 }
 
 /** Lo mismo, con el valor que contesta la base en un choque. */

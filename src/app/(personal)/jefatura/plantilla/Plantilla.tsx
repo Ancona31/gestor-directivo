@@ -33,6 +33,7 @@ import {
   iniciales,
   listaDias,
   periodo,
+  terminoRotacion,
   TIPOS_AUSENCIA,
   TIPOS_PERSONAL,
   TURNOS_LABORALES,
@@ -291,12 +292,19 @@ export function Plantilla({
           {
             clave: "sin-guardia",
             titulo: "Sin guardia asignada",
-            personas: visibles.filter((p) => !p.guardia),
+            personas: visibles.filter((p) => !p.guardia && !terminoRotacion(p, hoy)),
             atencion: true,
+          },
+          {
+            clave: "terminaron",
+            titulo: "Terminaron su rotación",
+            personas: visibles.filter((p) => terminoRotacion(p, hoy)),
           },
         ].filter((g) => g.personas.length > 0);
   const sinGuardia =
-    clase === "residentes" ? personas.filter((p) => p.activo && !p.guardia).length : 0;
+    clase === "residentes"
+      ? personas.filter((p) => p.activo && !p.guardia && !terminoRotacion(p, hoy)).length
+      : 0;
 
   function abrirEnEscritorio(p: PersonaFicha) {
     const barra = document.querySelector("header.vidrio-herramientas");

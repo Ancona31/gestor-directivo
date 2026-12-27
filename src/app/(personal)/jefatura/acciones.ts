@@ -7,6 +7,7 @@ import type {
   CampoVisto,
   DiasVistos,
   GuardiaVista,
+  PeriodoVisto,
   Proteccion,
   Rotacion,
   RotacionVista,
@@ -219,6 +220,26 @@ export async function cambiarRotacion(
   const s = await jefe();
   if ("ok" in s) return s;
   return entregar(await casos.cambiarRotacion(s, personaId, rotante, fin, proteccion));
+}
+
+/** «Reactivar»: vuelve a rotar la misma persona, con otro periodo (1601). */
+export async function reactivarRotacion(
+  personaId: string,
+  alta: { inicio: string; fin: string; guardia: string | null },
+  proteccion: Proteccion<PeriodoVisto>,
+): Promise<Resultado<{ igual: boolean; anterior: string | null }>> {
+  const s = await jefe();
+  if ("ok" in s) return s;
+  return entregar(await casos.reactivarRotacion(s, personaId, alta, proteccion));
+}
+
+export async function deshacerReactivacion(
+  anterior: string,
+  proteccion: Proteccion<PeriodoVisto>,
+): Promise<Resultado> {
+  const s = await jefe();
+  if ("ok" in s) return s;
+  return entregar(await casos.deshacerReactivacion(s, anterior, proteccion));
 }
 
 // ── Guardias (0172–0174) ─────────────────────────────────────────────────────

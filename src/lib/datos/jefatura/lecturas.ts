@@ -6,12 +6,14 @@ import type { ClienteSupabase } from "@/lib/datos/cookies";
 import { leerEmpresas } from "@/lib/datos/material/lecturas";
 import { diaDeGuardiaEn, fechaEn } from "@/lib/dominio/fechas";
 import { sumarDias } from "@/lib/dominio/guardias";
-import type {
-  ActividadSemanal,
-  Grado,
-  TipoAusencia,
-  TipoPersonal,
-  TurnoLaboral,
+import {
+  terminoRotacion,
+  type CierreDeRotacion,
+  type ActividadSemanal,
+  type Grado,
+  type TipoAusencia,
+  type TipoPersonal,
+  type TurnoLaboral,
 } from "@/lib/dominio/plantilla";
 import type { EntregasNoHechasMes } from "@/lib/dominio/tablero";
 import type { SesionJefe } from "./comun";
@@ -61,9 +63,15 @@ export interface PersonaFicha {
   // Residente
   grado: Grado | null;
   rotante: boolean;
-  /** Fin de rotación: desde el día siguiente su acceso se apaga solo (0080, 0171). */
+  /** Primer día de su rotación (1600); null: de planta, o rotante de antes. */
+  inicioRotacion: string | null;
+  /** Último día de su rotación: después sale solo de su guardia y de la lista (1601). */
   finRotacion: string | null;
-  /** Guardia vigente hoy; null = sin guardia asignada (pendiente para el jefe). */
+  /** Cuándo deja de entrar, si su rotación tiene último día. */
+  cierre: CierreDeRotacion | null;
+  /** Los periodos en que rotó antes, del más viejo al más reciente. */
+  rotacionesAnteriores: { inicio: string | null; fin: string }[];
+  /** Guardia vigente hoy; null = sin guardia asignada (pendiente para el jefe) o ya terminó su rotación. */
   guardia: GuardiaDePersona | null;
   /** Sin guardia hoy, pero ya con una que empieza otro día (al autorizar vale desde las 07:00 siguientes). */
   proximaGuardia: { nombre: string; desde: string } | null;
@@ -107,13 +115,16 @@ export async function leerPlantilla(
     enlaces,
     bloqueos,
     suplencias,
+    rotaciones,
   ] = await Promise.all([
     cliente
       .from("personal")
       .select("id, tipo, nombre_completo, activo, requiere_segundo_factor")
       .order("nombre_completo"),
     cliente.from("medicos_base").select("personal_id, matricula, turno, orden_rol"),
-    cliente.from("residentes").select("personal_id, matricula, grado, rotante, fin_rotacion"),
+    cliente
+      .from("residentes")
+      .select("personal_id, matricula, grado, rotante, inicio_rotacion, fin_rotacion"),
     cliente
       .from("guardia_asignaciones")
       .select("residente_id, guardia_id, desde, hasta")
@@ -145,6 +156,7 @@ export async function leerPlantilla(
       .is("anulado_en", null)
       .gte("hasta", hoy)
       .order("desde"),
+    cliente.schema("app").rpc("rotaciones_del_servicio"),
   ]);
   if (personal.error || !personal.data) falla("la plantilla", personal.error);
   if (base.error) falla("los médicos de base", base.error);
@@ -155,6 +167,7 @@ export async function leerPlantilla(
   if (ausencias.error) falla("las ausencias", ausencias.error);
   if (sesiones.error) falla("los dispositivos", sesiones.error);
   if (enlaces.error) falla("los enlaces", enlaces.error);
+  if (rotaciones.error) falla("las rotaciones", rotaciones.error);
 
   const baseDe = new Map((base.data ?? []).map((m) => [m.personal_id, m]));
   const residenteDe = new Map((residentes.data ?? []).map((r) => [r.personal_id, r]));
@@ -170,6 +183,7 @@ export async function leerPlantilla(
       .filter((a) => a.desde > diaGuardia)
       .map((a) => [a.residente_id, { g: guardiaPorId.get(a.guardia_id), desde: a.desde }]),
   );
+  const rotacionDe = new Map((rotaciones.data ?? []).map((x) => [x.residente_id, x]));
   const enlaceDe = new Map((enlaces.data ?? []).map((e) => [e.personal_id, e]));
   const telegramDe = new Map((telegram.data ?? []).map((t) => [t.personal_id, t.telegram_usuario]));
   const personas = personal.data.map((p): PersonaFicha => {
@@ -190,8 +204,11 @@ export async function leerPlantilla(
         .sort((a, b) => a - b);
     const m = baseDe.get(p.id);
     const r = residenteDe.get(p.id);
-    const g = guardiaDe.get(p.id);
-    const proxima = g ? undefined : proximaDe.get(p.id);
+    const finRotacion = r?.fin_rotacion ?? null;
+    const termino = terminoRotacion({ finRotacion }, hoy);
+    const g = termino ? undefined : guardiaDe.get(p.id);
+    const proxima = g || termino ? undefined : proximaDe.get(p.id);
+    const rotacion = rotacionDe.get(p.id);
     const enlace = enlaceDe.get(p.id);
     return {
       id: p.id,
@@ -204,7 +221,13 @@ export async function leerPlantilla(
       ordenRol: m?.orden_rol ?? null,
       grado: (r?.grado as Grado | null | undefined) ?? null,
       rotante: r?.rotante ?? false,
-      finRotacion: r?.fin_rotacion ?? null,
+      inicioRotacion: r?.inicio_rotacion ?? null,
+      finRotacion,
+      cierre: rotacion?.cierra_en
+        ? { en: rotacion.cierra_en, deGuardia: rotacion.de_guardia }
+        : null,
+      rotacionesAnteriores: (rotacion?.anteriores ??
+        []) as unknown as PersonaFicha["rotacionesAnteriores"],
       guardia: g ? { id: g.id, nombre: g.nombre, activa: g.activa } : null,
       proximaGuardia: proxima?.g ? { nombre: proxima.g.nombre, desde: proxima.desde } : null,
       dias: { quirofano: diasDe("quirofano"), consulta: diasDe("consulta") },

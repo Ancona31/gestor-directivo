@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { ordenConLoDeOtros, textoAusencia } from "./plantilla";
+import {
+  cuandoCierra,
+  ordenConLoDeOtros,
+  terminoRotacion,
+  textoAusencia,
+  textoPeriodo,
+} from "./plantilla";
 
 describe("ordenConLoDeOtros (los mismos casos de app.mezclar_orden)", () => {
   const caso = (visto: string, ahora: string, mio: string) =>
@@ -28,5 +34,41 @@ describe("textoAusencia", () => {
     expect(textoAusencia(null)).toBe("Ausente");
     expect(textoAusencia(undefined)).toBe("Ausente");
     expect(textoAusencia("")).toBe("Ausente");
+  });
+});
+
+describe("fin de la rotación", () => {
+  const zona = "America/Merida";
+  const p = { rotante: true, inicioRotacion: "2026-12-01", finRotacion: "2026-12-30" };
+
+  it("termina al pasar su último día; sin fecha, nunca", () => {
+    expect(terminoRotacion(p, "2026-12-30")).toBe(false);
+    expect(terminoRotacion(p, "2026-12-31")).toBe(true);
+    expect(terminoRotacion({ finRotacion: null }, "2026-12-31")).toBe(false);
+  });
+
+  it("dice el periodo con lo que se sabe de él", () => {
+    expect(textoPeriodo(p, 2026)).toBe("Rotante del 1 al 30 dic");
+    expect(textoPeriodo({ ...p, inicioRotacion: null }, 2026)).toBe("Rotante hasta el 30 dic");
+    expect(textoPeriodo({ ...p, inicioRotacion: null, finRotacion: null }, 2026)).toBe(
+      "Rotante sin fecha",
+    );
+    expect(textoPeriodo({ rotante: false, inicioRotacion: null, finRotacion: null }, 2026)).toBe(
+      "De planta",
+    );
+  });
+
+  it("de guardia su último día, entra hasta la hora de corte del siguiente", () => {
+    const cierre = { en: "2026-12-31T15:00:00Z", deGuardia: true };
+    expect(cuandoCierra({ finRotacion: p.finRotacion, cierre }, 2026, zona)).toBe(
+      "el 31 dic a las 09:00",
+    );
+    expect(
+      cuandoCierra(
+        { finRotacion: p.finRotacion, cierre: { ...cierre, deGuardia: false } },
+        2026,
+        zona,
+      ),
+    ).toBe("al terminar el 30 dic");
   });
 });

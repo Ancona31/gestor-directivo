@@ -1,5 +1,6 @@
 import { codigoDeSqlstate } from "@/lib/datos/errores";
 import type {
+  PeriodoVisto,
   Proteccion,
   Rotacion,
   RotacionVista,
@@ -103,6 +104,59 @@ export async function cambiarRotacion(
     );
   const antes = data as unknown as Rotacion & { igual: boolean };
   return bien({ rotante: antes.rotante, fin: antes.fin, igual: antes.igual });
+}
+
+const PISTAS_REACTIVAR: Record<string, string> = {
+  periodo: "Revisa el primer y el último día de su rotación.",
+  guardia: "Esa guardia ya no está activa. Elige otra.",
+  sigue_rotando: "Su rotación todavía no termina. Actualiza la página.",
+};
+
+/**
+ * Vuelve a rotar la misma persona, con otro periodo y su guardia (o ninguna, para después):
+ * app.fn_reactivar_rotacion, 1601. `anterior`: el periodo que se guardó, para deshacer.
+ */
+export async function reactivarRotacion(
+  s: SesionJefe,
+  personaId: string,
+  alta: { inicio: string; fin: string; guardia: string | null },
+  proteccion: Proteccion<PeriodoVisto>,
+): Promise<Salida<{ igual: boolean; anterior: string | null }>> {
+  if (!FECHA.test(alta.inicio) || !FECHA.test(alta.fin)) return mal(PISTAS_REACTIVAR.periodo);
+  const { data, error } = await s.cliente.schema("app").rpc("fn_reactivar_rotacion", {
+    p_residente: personaId,
+    p_inicio: alta.inicio,
+    p_fin: alta.fin,
+    p_guardia: alta.guardia ?? undefined,
+    p_visto: proteccion.visto,
+    p_clave: proteccion.clave,
+  });
+  if (error)
+    return (
+      malPorChoque(error) ??
+      mal(
+        PISTAS_REACTIVAR[error.hint ?? ""] ??
+          (codigoDeSqlstate(error.code) === "no_encontrado"
+            ? "Ese residente ya no está activo en el servicio."
+            : mensajeDeBase(error)),
+      )
+    );
+  return bien(data as unknown as { igual: boolean; anterior: string | null });
+}
+
+/** «Deshacer» una reactivación: regresa el periodo que había (app.fn_deshacer_reactivacion, 1601). */
+export async function deshacerReactivacion(
+  s: SesionJefe,
+  anterior: string,
+  proteccion: Proteccion<PeriodoVisto>,
+): Promise<Salida> {
+  const { error } = await s.cliente.schema("app").rpc("fn_deshacer_reactivacion", {
+    p_anterior: anterior,
+    p_visto: proteccion.visto,
+    p_clave: proteccion.clave,
+  });
+  if (error) return malPorChoque(error) ?? mal(mensajeDeBase(error));
+  return bien(undefined);
 }
 
 /** Quita el bloqueo del PIN de alguien (5 intentos fallidos) al instante. */
