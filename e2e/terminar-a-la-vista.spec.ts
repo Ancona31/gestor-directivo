@@ -73,6 +73,25 @@ test("computadora del piso: «Terminar» a la vista en todas, sin tapar ningún 
       if (ancho >= 768) expect(await tapados(page), `${ruta} a ${ancho}`).toEqual([]);
     }
   }
+  // Ventana ancha y muy baja: en el pase no hay barra lateral.
+  for (const [width, height] of [
+    [911, 430],
+    [1024, 480],
+  ]) {
+    await page.setViewportSize({ width, height });
+    for (const ruta of ["/hoy/pase", "/hoy"]) {
+      await page.goto(ruta);
+      await expect(boton).toHaveCount(1);
+      await expect(boton).toBeInViewport({ ratio: 1 });
+      await page.waitForLoadState("networkidle");
+      await expect(boton).toHaveCount(1);
+      if (process.env.CAPTURAS)
+        await page.screenshot({
+          path: `${process.env.CAPTURAS}/${width}${ruta.replaceAll("/", "-")}.png`,
+        });
+      expect(await tapados(page), `${ruta} a ${width} × ${height}`).toEqual([]);
+    }
+  }
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/quirofano");
   await esperarHidratacion(boton);
