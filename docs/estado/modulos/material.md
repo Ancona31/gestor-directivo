@@ -306,3 +306,7 @@ Palabras de Ángel, en `docs/especificacion/origen/material-de-osteosintesis.md`
 ### 00:06 UTC del 27-dic
 - **PR 311** (`2b9d82e0`): `verificar` y `guardas` en verde, sin conflictos; REPORTE enviado al PM. Faltan la revisión de Quirófano y la aprobación de Ángel.
 - **113** (`material-cotejo-descripciones`, `734879ad`): construido, sin PR; `bd:todo` 340 de 340, 4,392 unitarias, navegador del Excel 3 de 3. Al retomarlo, después del 311: traer su `excel.ts`, repetir lo del Excel y cambiar el título de la caja «La descripción es de otra pieza», que ahora también junta dudas (p. ej. «Revisa si es la misma pieza»). En los empates ya dice «También puede ser la clave…». Decir en el PR que los porcentajes salen de un solo contrato. La 1398 es provisional (archivo, prueba y tres documentos).
+
+### 00:15 UTC del 27-dic
+- **Quirófano comprueba el 311** en `2b9d82e0`; falta su resultado.
+- **Revisé el 315** (Quirófano, pedido 86, `fcc80094`): no pasa por una media. Al médico le sale como firme una fecha solo propuesta en la colegiada. Falta comprobar su arreglo, solo eso.
