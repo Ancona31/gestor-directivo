@@ -200,7 +200,7 @@ insert into renglones values
   ('pendiente_tomas', '{"id": 2, "pendiente_id": 2, "persona_id": 5, "origen": "modo", "tanda_clave": 2}'),
   ('laboratorios', '{"id": 2, "clave_idempotencia": 2, "hb": 6, "contexto": "prequirurgico"}'),
   ('cat_procedimientos', '{"id": 2, "nombre": "Osteosíntesis de prueba", "cie9mc": "79.35"}'),
-  ('cirugias', '{"id": 2, "origen": "externa", "estado": "en_cola", "estancia_id": null, "programacion_actual_id": null}'),
+  ('cirugias', '{"id": 2, "origen": "externa", "estado": "en_cola", "estancia_id": null, "separada_estancia_id": null, "programacion_actual_id": null}'),
   ('solicitudes_externa', '{"id": 2, "cirugia_id": 2, "clave_idempotencia": 2}'),
   ('programaciones_quirofano', '{"id": 2, "clave_idempotencia": 2, "cirugia_id": null, "turno": "matutino", "espacio": 2, "estado": "propuesta", "fecha": "tomorrow"}'::jsonb
      -- Empieza al terminar la primera, a cualquier hora que corra la prueba: comparten sala y no se enciman.
