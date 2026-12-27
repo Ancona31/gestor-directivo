@@ -59,6 +59,7 @@ const cirugia = (id: string, extra: Partial<CirugiaCalendario> = {}): CirugiaCal
   inicio: 480,
   duracion: 120,
   sala: "Sala 1",
+  salaPropia: true,
   estado: "programada",
   cirujanoId: "p-a",
   cirujano: "Dra. Nora Ficción Rey",

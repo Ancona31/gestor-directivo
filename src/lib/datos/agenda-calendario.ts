@@ -17,6 +17,7 @@ function cirugiaDelCalendario(c: CirugiaBd): CirugiaCalendario {
     inicio: c.inicio_min,
     duracion: c.duracion_min,
     sala: c.sala,
+    salaPropia: c.sala_propia,
     estado: c.estado,
     cirujanoId: c.cirujano_id,
     cirujano: c.cirujano,

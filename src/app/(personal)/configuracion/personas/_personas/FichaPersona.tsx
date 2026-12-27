@@ -44,11 +44,9 @@ import { anularCodigos } from "@/lib/servidor/codigos-jefatura";
 import { crearInstalacionSuplente } from "@/lib/servidor/jefatura";
 import { ImprimirHojaCodigos, type DatosHoja, type TiraCodigo } from "../../../_acceso/HojaCodigos";
 import {
-  anularAusencia,
   anularSuplencia,
   cerrarDispositivosDe,
   desbloquearPin,
-  registrarAusencia,
   revocarDispositivo,
   revocarEnlacePersona,
   type CampoPersona,
@@ -738,20 +736,7 @@ export function FichaPersona({
                       etiqueta: "Quitar ausencia",
                       icono: "basura",
                       destructiva: true,
-                      alElegir: () =>
-                        guardar(
-                          () => anularAusencia(a.id),
-                          () => ({
-                            mensaje: `Se quitó la ausencia de ${p.nombre} (${periodo(a.desde, a.hasta, anio)}).`,
-                            deshacer: () =>
-                              registrarAusencia({
-                                personaId: p.id,
-                                tipo: a.tipo,
-                                desde: a.desde,
-                                hasta: a.hasta,
-                              }),
-                          }),
-                        ),
+                      alElegir: () => protegidos.quitarAusencia(p, a),
                     },
                   ]}
                 />
