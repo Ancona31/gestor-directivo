@@ -143,6 +143,7 @@ insert into sin_comparar values
   ('fn_solicitar_externa', 'solo crea; un procedimiento que no es del servicio se ignora'),
   ('fn_alta_proveedores_en_bloque', 'solo crea; la referencia es un dato que guarda, no busca con ella'),
   ('fn_enlace_de_la_tele', 'el id que recibe es el de la dirección nueva; la vista solo se compara con la del servicio de la sesión'),
+  ('fn_enlace_del_paciente', 'el id que recibe es el de la dirección nueva; la vista solo se compara con la del servicio de la sesión'),
   ('fn_limite_de_turnos', 'guarda un ajuste del servicio de la sesión: no recibe ids'),
   ('fn_mensaje_de_turnos', 'guarda un ajuste del servicio de la sesión: no recibe ids'),
   ('fn_textos_de_incapacidad', 'guarda un ajuste del servicio de la sesión: no recibe ids'),

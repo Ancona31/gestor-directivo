@@ -142,6 +142,15 @@ begin
   assert app.tele_de_turnos(sha256('tele vieja'), '10.0.0.1') = '{"estado": "no_disponible"}', 'cambiada: la anterior ya no enseña';
   assert app.tele_de_turnos(sha256('inventada'), '10.0.0.1') = '{"estado": "no_disponible"}';
   assert (select count(*) from privado.tele_enlaces where cambiado_en is null) = 2;
+  -- Pasada la hora, mientras el jefe sigue con alguien la tele sigue; al quedar solo, ya no enseña a nadie.
+  update public.configuracion_servicio set turnos_atencion = turnos_atencion || '{"cierra": "00:01"}';
+  assert pg_temp.tele('a') -> 'ahora' ->> 'numero' = '6' and jsonb_array_length(pg_temp.tele('a') -> 'siguen') = 1;
+  r := pg_temp.tele('b');
+  -- En el primer minuto del día todavía no cierra.
+  assert r ->> 'estado' = 'abierta' and r -> 'ahora' = 'null' and r ? 'config'
+     and (r -> 'siguen' = '[]' or (now() at time zone app.zona_horaria_servicio(pg_temp.id_de('b')))::time < '00:01'), 'cerrado el día: ' || r;
+  update public.configuracion_servicio set turnos_atencion = turnos_atencion || '{"cierra": "24:00"}';
+  assert jsonb_array_length(pg_temp.tele('b') -> 'siguen') = 1;
   -- El jefe del b no pasa ni ve al paciente del a.
   perform pg_temp.entrar('b', 'jefe');
   assert app.fn_pasar_turno(a, null) = '{"choque": true}';

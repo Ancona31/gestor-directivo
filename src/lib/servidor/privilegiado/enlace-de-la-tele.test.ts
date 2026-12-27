@@ -6,7 +6,8 @@ const rpcPrivilegiado = vi.fn();
 vi.mock("./cliente", () => ({
   clientePrivilegiado: () => ({ schema: () => ({ rpc: rpcPrivilegiado }) }),
 }));
-const { enlaceDeLaTele, leerLaTele, tokenDeLaTele } = await import("./enlace-de-la-tele");
+const { enlaceDeLaTele, enlaceDelPaciente, leerLaTele, tokenDeLaTele } =
+  await import("./enlace-de-la-tele");
 const { tokenDelDia } = await import("./enlace-del-dia");
 const { versionDePimienta } = await import("./pimienta");
 
@@ -45,6 +46,17 @@ describe("la dirección de la tele (1620)", () => {
     const args = rpc.mock.calls[0][1];
     expect(args).toMatchObject({ p_accion: "cambiar", p_visto: ID, p_version: version_clave });
     expect(JSON.stringify(args)).not.toContain(tokenDeLaTele(String(args.p_id), BYTES));
+  });
+
+  it("la del paciente es otra dirección, sin el sello del día", async () => {
+    const enlace = { id: ID, version_clave: versionDePimienta(BYTES) };
+    const { s, rpc } = sesion({ enlace, hospital: "H", servicio: "S" });
+    const { resultado } = await enlaceDelPaciente(s, "leer", null, ORIGEN);
+    if (!resultado.ok) throw new Error(resultado.error);
+    expect(resultado.valor).toMatchObject({ id: ID, hospital: "H", servicio: "S" });
+    expect(resultado.valor.url).toMatch(/^https:\/\/ejemplo\.mx\/atencion\/[\w-]{43}$/);
+    expect(resultado.valor.url).not.toContain(tokenDeLaTele(ID, BYTES));
+    expect(rpc.mock.calls[0][0]).toBe("fn_enlace_del_paciente");
   });
 
   it("mirarla no crea nada; con una clave que ya no está, no hay qué copiar", async () => {
