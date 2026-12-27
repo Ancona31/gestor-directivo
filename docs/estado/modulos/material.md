@@ -341,3 +341,16 @@ Palabras de Ángel, en `docs/especificacion/origen/material-de-osteosintesis.md`
 ### 01:55 UTC del 27-dic
 - **74: PR 326** abierto en `4f713221` (1455 provisional), con `develop` al día. Pedida la revisión a Quirófano. Ya incluye el arreglo de `material_solicitado_de` (la 1318 había quitado el filtro por tipo) y anula los pedidos que nacieron de un laboratorio. Piso todavía no llama las piezas del egreso: desde su pantalla no se puede probar aún.
 - **Sigue el 113** en `/home/user/wt/v273b`.
+
+## RELEVO 27-dic-2026 (02:00 UTC): vale este resumen sobre lo de arriba
+**Orden vigente:** la de Ángel de las 00:57 (el límite de uso ya no es motivo para pausar). Sigue: 320, 74, 113 y 105. No contestar al PM salvo terminado, detenido o decisión.
+- **PR 320** (`3a521cda`, 1396 provisional, `/home/user/wt/m2`): en verde; falta la revisión de Quirófano. Al pasar: REPORTE al PM pidiendo el número final.
+- **PR 326, pedido 74** (`4f713221`, 1455 provisional, `/home/user/wt/m3`): abierto, revisión pedida a Quirófano. Trae también el arreglo de `material_solicitado_de`. Igual: verde y revisado, REPORTE pidiendo número.
+- **Revisiones hechas:** 302, 315 y 318 pasan. 247 cerrado.
+- **113 en curso** (`material-cotejo-descripciones`, `/home/user/wt/v273b`, 1398 provisional y choca con la de Piso; pedir otro): ya trae `develop` y el aviso de pocas claves (`0e540f7b`). **Diseño decidido, por escribir:**
+  1. *Renglones saltados:* `leerRenglones` devuelve las filas con contenido que no leyó (títulos, notas, encabezado repetido, total y lo que sigue). En «Columnas», bajo los ejemplos: cuántos se saltó y en qué filas. Aparte y en naranja, cuántos con clave quedaron **después** de la fila de totales, que hoy se pierden sin aviso.
+  2. *Terminación:* solo la clave en una celda con separadores, 3-3-4 y uno o dos pares de dos dígitos (`060.725.5338.00.01`). `clave` es la del catálogo; `claveExcel` ya guarda la completa (hasta 60) y así viaja a la base. En los ejemplos se prefiere un renglón que la traiga y dice que la terminación se guarda y no se compara. La clave junta de 14 dígitos no se toma: se confunde con un código de barras.
+  3. *Título de la caja* `otra`: «La descripción no coincide» (`cotejo.ts`, `SubirExcel.test.tsx`, `e2e/material-excel-pantalla.spec.ts:188`, especificación).
+  4. Luego: pruebas, `1398` en base nueva con 1486 y 1487, navegador del Excel, el archivo real solo en consola con conteos, y PR. Decir que los porcentajes salen de un solo contrato, sin nada de su contenido. Revisa Quirófano.
+- **Después, 105 (vale):** «No se imprimió» quita solo esa marca y reabre la impresión; «Dejar sin imprimir» solo la quita.
+- **Trampa:** pasar `PGPASSWORD` a `dropdb` y `createdb`, o se quedan esperando. El montaje no tiene dónde guardar archivos ni avisos en vivo: fallan las pruebas que suben fotos y las de acomodo con «Sin conexión».
