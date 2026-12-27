@@ -461,3 +461,5 @@ Rama `material-terminaciones` (ya subida, sin PR; `/home/user/wt/vdev`; contiene
 - **345:** Quirófano manda sha nuevo en un rato, con `que` y `develop`. **347** de Piso: esperar sha.
 - **Recordatorio** del 344: 07:38 UTC.
 - **07:20 UTC:** 344 en `780ade714` (solo trae `develop` sobre `0613c8130`, que quedó en verde y con 42 de 42 en navegador); texto del PR al día. Falta el «pasa» de Quirófano. **350** contestado «pasa» en `5bd86d4e3`; copia borrada.
+- **07:15 UTC:** la revisión del 344 en `0613c8130` halló una falla media (al intercambiar una terminación con un renglón apagado, este se llevaba el precio de la otra). **Corregida en `ea07fbaea`** con su prueba; Quirófano repasa solo ese commit. Pregunta que va en el REPORTE al PM: si el contrato trae la clave sola además de otras, no elegir hoy equivale a la sola y toma su precio, porque la base no distingue «no eligió».
+- **345** contestado «pasa» en `c4c4e8305`; copia y bases borradas.
