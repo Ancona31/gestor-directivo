@@ -22,7 +22,7 @@ export interface LugarTel {
   completo: boolean;
 }
 
-/** Lo que contestó la base (1452). `protegido`: ella compara si otra persona ya la cambió. */
+/** Lo que contestó la base (1453). `protegido`: ella compara si otra persona ya la cambió. */
 interface Contestado {
   quedo?: Reemplazo["quedo"];
   antes?: Antes | null;

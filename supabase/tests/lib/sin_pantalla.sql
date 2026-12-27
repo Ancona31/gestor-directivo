@@ -1,4 +1,4 @@
--- Las 20 funciones de Quirófano que ya no llama ninguna pantalla perdieron el permiso de la app (1453). Estas pruebas las usan
+-- Las 20 funciones de Quirófano que ya no llama ninguna pantalla perdieron el permiso de la app (1454). Estas pruebas las usan
 -- para preparar sus casos y para comprobar lo que hacen por dentro: se les da solo aquí, dentro de su transacción. Se carga con
 -- «\ir» después de begin. Que la app no las pueda llamar lo comprueba 999.
 do $$

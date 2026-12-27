@@ -2122,7 +2122,7 @@ begin
     ('app.fn_mesa_llegue(uuid)', '{authenticated}'),
     ('app.fn_mesa_mover(uuid,integer,uuid,date,turno_quirurgico,smallint,boolean,boolean,jsonb,uuid,jsonb)', '{authenticated}'),
     ('app.fn_mesa_no_listo(uuid,text,text,uuid,jsonb)', '{authenticated}'),
-    -- 1453: el mensaje de quién y cuándo ya lo hizo. Interna.
+    -- 1454: el mensaje de quién y cuándo ya lo hizo. Interna.
     ('app.ya_lo_hizo(uuid, uuid, timestamptz, text, text, uuid)', '{}'),
     ('app.fn_mesa_pedir_lugar(uuid,text,uuid,uuid)', '{authenticated}'),
     ('app.fn_mesa_presente(uuid,uuid,boolean,text)', '{authenticated}'),
