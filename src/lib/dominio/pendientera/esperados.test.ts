@@ -97,6 +97,14 @@ describe("cada acto propio justifica un cambio", () => {
     expect(leer(no, con1(jefe("yo")), dicho, libre)).toEqual(["mío", "!"]);
     expect(leer(voy, libre, con1(jefe("yo")), dicho)).toEqual(["mío", "!"]);
   });
+  it("«Voy yo» aquí y «No se pudo» en el otro aparato: ajeno, y no se lleva al prioritario que sigue", () => {
+    const voy = con({ acto: "voy_yo", id: "1" });
+    const libres = { ...base, "j:1": jefe(null), "j:2": jefe(null) };
+    const mio = { ...libres, "j:1": jefe("yo") };
+    const dicho = { ...libres, "j:1": jefe(null, { noSePudo: "11:00" }) };
+    expect(leer(voy, libres, mio, dicho)).toEqual(["mío", "!"]);
+    expect(leer(voy, libres, dicho)).toEqual(["!"]);
+  });
   it("imprimir: aparece su solicitud, una vez", () => {
     const pedido = con({ acto: "pedido", id: "1" });
     const llevo = { ...base, "t:1": "yo" };

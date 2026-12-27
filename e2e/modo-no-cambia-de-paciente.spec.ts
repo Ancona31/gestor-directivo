@@ -1234,3 +1234,64 @@ for (const [que, cambia] of [
         expect([1, 2, 3, 4].map((n) => e.huella(n))).toEqual(Array(4).fill("abierto|0|0"));
         await page.context().close();
       });
+
+for (const ms of [0, 150, 350])
+  test(`teléfono, franja de Resumen: «Voy yo» aquí y «No se pudo» en el otro aparato; el toque a los ${ms} ms no toma el de otro`, async ({
+    browser,
+  }) => {
+    const e = await escenario("solicitar_ambulancia", undefined, "AB");
+    await e.actualizados();
+    await priorizar(e);
+    const page = await comoResidente(browser, e, TELEFONO);
+    await page.goto("/hoy");
+    const franja = page.locator("[data-franja-prioritarios]:visible").first();
+    await esperarHidratacion(franja.locator("[data-voy-yo]").first());
+    await page.waitForTimeout(800);
+    await sinAviso(page);
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(franja).toContainText("301");
+    await franja.locator("[data-voy-yo]").first().click();
+    const hecho = franja.locator("[data-hecho-prioritario]");
+    await expect(hecho).toBeEnabled(EN_VIVO);
+    await page.waitForTimeout(3_500);
+    const caja = (await hecho.boundingBox())!;
+    // Toca donde estaba «Hecho», `ms` después de que ese botón ya es de otro.
+    await page.evaluate(
+      ([x, y, ms]) => {
+        const w = window as unknown as { __toco?: boolean };
+        w.__toco = false;
+        const era = document.elementFromPoint(x, y);
+        const mirar = () => {
+          if (era?.isConnected && document.elementFromPoint(x, y) === era)
+            return void requestAnimationFrame(mirar);
+          setTimeout(() => {
+            document
+              .elementFromPoint(x, y)
+              ?.dispatchEvent(
+                new MouseEvent("click", {
+                  bubbles: true,
+                  cancelable: true,
+                  clientX: x,
+                  clientY: y,
+                }),
+              );
+            w.__toco = true;
+          }, ms);
+        };
+        requestAnimationFrame(mirar);
+      },
+      [caja.x + caja.width / 2, caja.y + caja.height / 2, ms] as const,
+    );
+    await e.noSePudo(0);
+    await page.waitForFunction(
+      () => (window as unknown as { __toco?: boolean }).__toco,
+      null,
+      EN_VIVO,
+    );
+    await page.waitForTimeout(1_500);
+    expect(e.huella(1)).toBe("abierto|0|0");
+    // Pasado el momento, tomarlo a propósito sí se puede.
+    await franja.locator("[data-voy-yo]").first().click();
+    await expect.poll(() => e.huella(1)).toBe("abierto|0|1");
+    await page.context().close();
+  });

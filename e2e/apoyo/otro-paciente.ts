@@ -119,6 +119,15 @@ export async function escenario(
       p_clase: "mas_tarde",
       p_clave: randomUUID(),
     });
+  /** Quien mira, desde su otro aparato, dice que su prioritario no se pudo. */
+  const noSePudo = (n: number) =>
+    pedir(d, "fn_prioridad_no_se_pudo", {
+      p_prioridad: psql(
+        `select id from public.pendiente_prioridades
+          where pendiente_id = '${pacientes[n].pendiente}' and retirada_en is null`,
+      ),
+      p_motivo: "paciente_no_disponible",
+    });
   /** Ya actualizados hoy: el modo solo propone sus pendientes. */
   const actualizados = async () => {
     for (const p of pacientes)
@@ -145,6 +154,7 @@ export async function escenario(
     resolver,
     tomarTodos,
     masTarde,
+    noSePudo,
     actualizados,
     estado,
     huella,
