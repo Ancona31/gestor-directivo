@@ -333,8 +333,10 @@ end $$;
 reset role;
 
 -- ── 7. Los enlaces de una semana que ya se repartieron (0993) ────────────────────────────────────
-insert into privado.colegiada_enlaces (id, unidad_id, servicio_id, ciclo_id, token_hash, version_clave, creado_por, caduca_en)
-select pg_temp.u(x.id), pg_temp.u('a1'), pg_temp.u('b1'), c.id, pg_temp.hash(x.id), 7, pg_temp.u('e1'), app.colegiada_enlace_caduca(c)
+-- Creados en su semana: la de esta puede haber terminado ya, según el día en que corre la prueba.
+insert into privado.colegiada_enlaces (id, unidad_id, servicio_id, ciclo_id, token_hash, version_clave, creado_por, creado_en, caduca_en)
+select pg_temp.u(x.id), pg_temp.u('a1'), pg_temp.u('b1'), c.id, pg_temp.hash(x.id), 7, pg_temp.u('e1'),
+       app.colegiada_enlace_caduca(c) - interval '3 days', app.colegiada_enlace_caduca(c)
   from (values ('d0', '10'), ('d1', '11')) x (id, ciclo) join public.colegiada_ciclos c on c.id = pg_temp.u(x.ciclo);
 set local role authenticated;
 do $$

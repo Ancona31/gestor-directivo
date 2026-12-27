@@ -111,6 +111,7 @@ create function pg_temp.datos_de(h text, letra text default 'a') returns table (
     ('altas_diferidas', jsonb_build_object('grave', false, 'estado_previo', 'prealta')),
     ('cambios_de_servicio', jsonb_build_object('servicio_destino', 'Medicina interna', 'motivo', 'Dato ' || h)),
     ('censos_diarios', jsonb_build_object('contenido', '{"censo": []}'::jsonb)),
+    ('solicitud_externa_estudios', jsonb_build_object('antes', current_date - 30, 'fecha', current_date - 1)),
     ('cirugia_suspensiones', jsonb_build_object('causa', (app.causas_de('suspendida'))[1], 'grupo', app.causa_grupo((app.causas_de('suspendida'))[1]),
        'reprogramada_en_id', null)),
     ('cirugia_urgencias', jsonb_build_object('folio_texto', 'UR-261201-0' || n)),

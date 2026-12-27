@@ -104,6 +104,7 @@ beforeEach(() => {
     avisos: [],
     solicitudes: [],
     otros: [],
+    completas: [],
     pinesSinAviso: [],
     total: 0,
     dispositivosNuevos: 0,
