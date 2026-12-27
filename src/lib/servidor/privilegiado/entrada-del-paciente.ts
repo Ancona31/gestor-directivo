@@ -213,6 +213,13 @@ export async function atenderAlPaciente(
   if (p.que === "turno") {
     // Sin el QR de hoy no hay turno; la pantalla ya lo dice.
     if (!conQr || (p.opcion === "queja" && !queja)) return responder();
+    if (p.opcion === "piso") {
+      const r = await app.rpc("atencion_turno_piso", { p_canal, p_persona: persona });
+      // Si ya no está en piso, se vuelve a leer cómo va: el teléfono ya lo puso.
+      return r.error && codigoDeSqlstate(r.error.code) === "dato_invalido"
+        ? responder()
+        : segun(r, "");
+    }
     return segun(
       p.opcion === "queja"
         ? await app.rpc("atencion_turno_queja", {
@@ -220,13 +227,11 @@ export async function atenderAlPaciente(
             p_persona: persona,
             p_queja: queja!,
           })
-        : p.opcion === "piso"
-          ? await app.rpc("atencion_turno_piso", { p_canal, p_persona: persona })
-          : await app.rpc("atencion_turno_incapacidad", {
-              p_canal,
-              p_persona: persona,
-              p_opcion: p.opcion,
-            }),
+        : await app.rpc("atencion_turno_incapacidad", {
+            p_canal,
+            p_persona: persona,
+            p_opcion: p.opcion,
+          }),
       "Ponga primero su teléfono.",
     );
   }
