@@ -1,4 +1,4 @@
--- 1442 · Piso: «Actualizar hoy» deja corregir el motivo escrito.
+-- 1431 · Piso: «Actualizar hoy» deja corregir el motivo escrito.
 -- Origen: Ángel, 27-dic («Sí, poder corregirlo»); docs/especificacion/origen/estado-en-la-tarjeta.md.
 --
 --  · app.fn_actualizacion_diaria y app.fn_ya_en_condiciones reciben el motivo corregido y el que la persona vio. Sin
@@ -23,10 +23,10 @@ alter table public.pendiente_actualizaciones
     motivo_de is null and motivo_antes is null and motivo_despues is null
     or motivo_de in ('estado', 'conjunto') and motivo_antes is distinct from motivo_despues);
 comment on column public.pendiente_actualizaciones.motivo_de is
-  'Qué motivo corrigió esta actualización (1442): el del estado o el del manejo conjunto. Vacío: ninguno.';
+  'Qué motivo corrigió esta actualización (1431): el del estado o el del manejo conjunto. Vacío: ninguno.';
 
 comment on column public.pendiente_actualizaciones.motivo_enviado is
-  'El motivo como lo mandó la persona (1442), para reconocer la misma petición repetida. Vacío: no tocó el renglón.';
+  'El motivo como lo mandó la persona (1431), para reconocer la misma petición repetida. Vacío: no tocó el renglón.';
 
 -- El motivo que ve la persona: en manejo conjunto, con quién y por qué; si no, el del estado.
 create function app.motivo_a_la_vista(p_estancia uuid) returns text
@@ -342,7 +342,7 @@ begin
      where id = e.id and servicio_id = v_servicio
     returning * into e;
   end if;
-  -- El motivo que corrigió ese toque (1442) regresa al de antes. Donde cambió el estado, ya regresó con él. Si después
+  -- El motivo que corrigió ese toque (1431) regresa al de antes. Donde cambió el estado, ya regresó con él. Si después
   -- cambió el estado o terminó el manejo conjunto, se queda como está.
   if a.motivo_de = 'conjunto' then
     update public.manejos_conjuntos set motivo = a.motivo_antes

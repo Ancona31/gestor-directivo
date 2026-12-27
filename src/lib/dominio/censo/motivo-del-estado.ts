@@ -34,7 +34,7 @@ export function partesDelMotivo(frase: string | null | undefined): MotivoDelEsta
   return m ? { quien: m[1], motivo: m[2] } : { quien: null, motivo: tal(t) };
 }
 
-/** El motivo que se corrige en «Actualizar hoy» (1442). */
+/** El motivo que se corrige en «Actualizar hoy» (1431). */
 export interface MotivoPorCorregir {
   /** Se conserva: quién lo pidió o con qué servicio; null si no lo dice. */
   quien: string | null;

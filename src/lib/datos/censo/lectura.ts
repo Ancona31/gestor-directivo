@@ -86,7 +86,7 @@ export interface PacienteDelCenso extends FilaCenso {
    * Para mandar a la base, `estadoGuardado` (reglas.ts).
    */
   estadoEfectivo: EstadoVisible;
-  /** `estado_motivo` como está en la base, para corregirlo (1442). */
+  /** `estado_motivo` como está en la base, para corregirlo (1431). */
   motivoGuardado?: string | null;
   siguientePaso: SiguientePaso;
   alertasLab: AlertaLab[];

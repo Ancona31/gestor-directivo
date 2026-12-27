@@ -13,7 +13,7 @@ import {
 } from "./apoyo/supabase";
 
 /**
- * «Actualizar hoy» deja corregir el motivo escrito (Ángel, 27 dic; 1442): sale ya escrito, se guarda
+ * «Actualizar hoy» deja corregir el motivo escrito (Ángel, 27 dic; 1431): sale ya escrito, se guarda
  * con la opción que se toque y «Deshacer» lo regresa. Sin tocarlo, todo sigue igual. Si otra persona
  * lo cambió, avisa. CAPTURAS_MOTIVO=<carpeta> guarda las capturas.
  */

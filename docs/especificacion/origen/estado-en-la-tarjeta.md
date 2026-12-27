@@ -39,9 +39,9 @@ propuso y lo aprobó; [Claude] lo decidió el escritor (a confirmar); [No se hab
   cambia en vivo mientras hay un dedo en la pantalla, espera a que lo suelten.
 - [Claude] «Programado» lleva su fecha y turno junto al chip; «Prealta (24 h)» dice «24 h».
 
-## Corregir el motivo (27 dic 2026, 1442)
+## Corregir el motivo (27 dic 2026, 1431)
 
-Prueba: `e2e/corregir-motivo.spec.ts` y `supabase/tests/1442_corregir_motivo.sql`.
+Prueba: `e2e/corregir-motivo.spec.ts` y `supabase/tests/1431_corregir_motivo.sql`.
 
 - [Ángel] «Sí, poder corregirlo» (por el Project Manager).
 - [Aceptada] En «Actualizar hoy» el motivo sale ya escrito en su propio renglón. Sin tocarlo no

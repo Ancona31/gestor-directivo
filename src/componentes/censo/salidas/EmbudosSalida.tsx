@@ -142,7 +142,7 @@ export interface PacienteSalida {
   /** El que se ve (puede ser «Completar protocolo»). */
   estado: EstadoVisible;
   estadoMotivo: string | null;
-  /** El motivo escrito, para corregirlo en «Actualizar hoy» (1442); null si no hay. */
+  /** El motivo escrito, para corregirlo en «Actualizar hoy» (1431); null si no hay. */
   motivo?: MotivoPorCorregir | null;
   /** Los que guarda la base, no los que se ven: con ellos se compara al guardar (1419). */
   estadoVisto: EstadoVisto;

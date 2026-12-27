@@ -29,7 +29,7 @@ export interface EstadoVisto {
 }
 export type LoVistoDeEstado = Visto<{ estado: EstadoVisto }>;
 
-/** El motivo que se corrige en «Actualizar hoy», como lo dice la base; null si no había (1442). */
+/** El motivo que se corrige en «Actualizar hoy», como lo dice la base; null si no había (1431). */
 export type LoVistoDeMotivo = Visto<{ motivo: string | null }>;
 
 export interface GraveVisto {

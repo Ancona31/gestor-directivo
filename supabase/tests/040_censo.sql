@@ -503,7 +503,7 @@ begin
   assert (app.fn_actualizacion_diaria(pg_temp.k('mayor'), 'sigue_igual', 'Anticoagulado, estable',
             '00000000-0000-0000-0000-00000000add1') #>> '{actualizacion,id}') = a.id::text;
   assert pg_temp.error_de(format($q$select app.fn_actualizacion_diaria(%L, 'mejoro', 'Otra vez', '00000000-0000-0000-0000-00000000add1')$q$,
-                                 pg_temp.k('mayor'))) like 'PT409:%', 'la misma clave con otra cosa no dice «ya estaba» (1442)';
+                                 pg_temp.k('mayor'))) like 'PT409:%', 'la misma clave con otra cosa no dice «ya estaba» (1431)';
   f := pg_temp.fila('mayor');
   assert (f #>> '{actualizacion,hoy}')::boolean
      and f #>> '{actualizacion,texto}' = 'Anticoagulado, estable', f::text;

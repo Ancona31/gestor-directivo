@@ -1182,7 +1182,7 @@ export async function reabrirManejoConjunto(
 /**
  * Actualización diaria de un toque (sigue igual / mejoró / empeoró / ya puede irse → listo para
  * alta; a cargo de otro servicio también "regresa a Ortopedia") con nota opcional y, si se corrigió,
- * el motivo (1442).
+ * el motivo (1431).
  */
 export async function registrarActualizacionDiaria(
   cliente: ClienteSupabase,

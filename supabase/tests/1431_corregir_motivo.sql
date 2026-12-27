@@ -1,9 +1,9 @@
--- 1442 · «Actualizar hoy» corrige el motivo escrito: junto con la opción, sin perder quién lo pidió, con «Deshacer» y
+-- 1431 · «Actualizar hoy» corrige el motivo escrito: junto con la opción, sin perder quién lo pidió, con «Deshacer» y
 -- sin pisar lo que otra persona cambió. Dos hospitales y otro servicio del mismo hospital: la vecina no ve ni toca
 -- nada. Todo inventado.
 begin;
 
-create function pg_temp.k(n text) returns uuid language sql immutable as $$ select md5('1442-' || n)::uuid $$;
+create function pg_temp.k(n text) returns uuid language sql immutable as $$ select md5('1431-' || n)::uuid $$;
 create function pg_temp.soy(n text) returns void language sql as
   $$ select set_config('request.jwt.claim.sub', pg_temp.k(n)::text, true) $$;
 create function pg_temp.falla(q text) returns jsonb language plpgsql as $$
@@ -19,10 +19,10 @@ end $$;
 -- ua: Ortopedia (Ana y Beto) y Cirugía (Dora). ub: Ortopedia (Carla).
 insert into public.unidades (id, nombre) values (pg_temp.k('ua'), 'Hospital A'), (pg_temp.k('ub'), 'Hospital B');
 insert into public.servicios (id, unidad_id, nombre, clave) values
-  (pg_temp.k('sa'), pg_temp.k('ua'), 'Ortopedia', 'm1442-a'), (pg_temp.k('sd'), pg_temp.k('ua'), 'Cirugía', 'm1442-d'),
-  (pg_temp.k('sb'), pg_temp.k('ub'), 'Ortopedia', 'm1442-b');
+  (pg_temp.k('sa'), pg_temp.k('ua'), 'Ortopedia', 'm1431-a'), (pg_temp.k('sd'), pg_temp.k('ua'), 'Cirugía', 'm1431-d'),
+  (pg_temp.k('sb'), pg_temp.k('ub'), 'Ortopedia', 'm1431-b');
 insert into public.configuracion_servicio (servicio_id, unidad_id)
-  select id, unidad_id from public.servicios where clave like 'm1442-%';
+  select id, unidad_id from public.servicios where clave like 'm1431-%';
 create temp table gente (n text, u text, s text, t text default 'residente');
 insert into gente values ('ana', 'ua', 'sa'), ('beto', 'ua', 'sa'), ('dora', 'ua', 'sd'), ('carla', 'ub', 'sb');
 insert into gente values ('dina', 'ua', 'sd', 'medico_base'), ('ciro', 'ub', 'sb', 'medico_base');

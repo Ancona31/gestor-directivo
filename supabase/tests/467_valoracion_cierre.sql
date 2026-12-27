@@ -319,7 +319,7 @@ begin
   -- Deshacer: vuelve a esperar al paciente.
   r2 := app.fn_deshacer_en_condiciones(pg_temp.k('d_act'));
   assert r2 ->> 'reabiertos' = '1' and pg_temp.fase(m) = 'espera' and pg_temp.hijo(m, 'en_condiciones') is not null, r2;
-  -- Con el motivo corregido (1442): se guarda junto y se deshace junto. Se regresa al final, para no mover lo que sigue.
+  -- Con el motivo corregido (1431): se guarda junto y se deshace junto. Se regresa al final, para no mover lo que sigue.
   begin
     perform app.fn_cambiar_estado(pg_temp.k('d'), 'en_evolucion', 'Por petición del médico de base: para vigilar');
     assert pg_temp.error_de(format($q$select app.fn_ya_en_condiciones('%s', p_motivo => 'x', p_motivo_visto => 'lo de antes')$q$,
