@@ -1,4 +1,4 @@
--- 1451 y 1452 · Repetir un guardado del lugar, el tiempo, el orden o un préstamo cuya respuesta se perdió, con dos hospitales
+-- 1452 y 1453 · Repetir un guardado del lugar, el tiempo, el orden o un préstamo cuya respuesta se perdió, con dos hospitales
 -- (lib/quirofano_mover.sql). Lo mismo para cada función con clave de «Mi servicio» y de la mesa:
 --  1. Si nadie cambió nada, contesta lo mismo y no escribe.   2. Tampoco estorba que Beto cambie OTRO dato o la recorra.
 --  3. Si Beto cambió ESE dato, choca y dice qué hay y que fue él; no escribe. 4. Si quedó en el mismo valor, no choca.

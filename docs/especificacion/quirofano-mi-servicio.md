@@ -54,7 +54,7 @@
     `quirofano-colegiada-mesa.md` §13.
   - Se contesta en Piso; si cambia ahí, la burbuja cambia sola.
 
-### Dos personas a la vez (1451, con el interruptor de guardados encendido)
+### Dos personas a la vez (1452, con el interruptor de guardados encendido)
 
 - Se compara el lugar que se veía, no la versión: que una se recorra porque movieron otra, o que le cambien el tiempo, no estorba
   para moverla. Sin choque, los mismos toques.

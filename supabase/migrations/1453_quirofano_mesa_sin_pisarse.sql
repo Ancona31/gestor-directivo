@@ -1,11 +1,11 @@
--- 1452 · Quirófano: apartar, mover, regresar a la cola, tiempo, subir y adelantar en la mesa sin pisarse (fase 1 de
+-- 1453 · Quirófano: apartar, mover, regresar a la cola, tiempo, subir y adelantar en la mesa sin pisarse (fase 1 de
 -- guardados, pieza 10; docs/propuestas/fase-1-guardados.md). Parte de las versiones vigentes (la de regresar a la cola, con
--- lo de 1445); la misma regla y las mismas piezas que «Mi servicio» (1451).
+-- lo de 1445); la misma regla y las mismas piezas que «Mi servicio» (1452).
 --
 -- Antes: «Deshacer» un movimiento o un tiempo regresaba lo de antes aunque otra persona ya lo hubiera cambiado, y cambiar
 -- el tiempo de una le rechazaba a otra persona mover la de junto.
 --
---  · p_visto: el lugar o el tiempo que se veía, como en 1451; en apartar, null (estaba en la cola). En el lote va en cada
+--  · p_visto: el lugar o el tiempo que se veía, como en 1452; en apartar, null (estaba en la cola). En el lote va en cada
 --    cirugía («visto»). Se contesta «antes», «quedo», «cambio» y «protegido» (si se comparó): con eso, la pantalla sabe
 --    si al deshacer puede dejarle la comparación a la base.
 --  · p_deshacer: el «antes» de lo que se deshace; la que tenía hora fija la recupera.
