@@ -81,10 +81,10 @@ Usa la app completa y los datos de demostración. Todos los módulos usan sus me
 
 ## Relevo
 RELEVO 27-dic-2026 (tarde; manda sobre lo de 12:15 que sigue abajo)
-- **339 (0bf70bebe), en prueba, va primero:** ayudante `a668e3a1589c2f86e`, evidencia en `r339c`. Ya con Piso: en el Pase, si un renglón crece, el toque al 2.º completa al que creció (6 de 6, mismo paciente). La franja y dos aparatos, bien. Falta el resto y el dictamen a Piso y al Project Manager.
-- **Completa programada 52124742527 (ace7595de), roja y ya reportada:** el 377 (Acceso) cambió nombre y puertos en `supabase/config.toml`; no corrió ninguna prueba de pantalla. Acceso debe regresarlos antes de otra completa. La programada sí sale, pero salió 7 h tarde.
+- **339 (0bf70bebe), entregada: no pasa.** Tres medias con Piso: renglón que crece en el Pase; el toque propio se pierde hasta 0.45 s tras abrir la cola o girar el iPad; `impresion-fiable:194` y `:845` (12 de 12, probable misma causa, `BajoElDedo`). Con el sha nuevo repetir eso y que lo demás siga bien; evidencia en `r339c`.
+- **Completa programada 52124742527 (ace7595de), roja y ya reportada:** el 377 (Acceso) cambió nombre y puertos en `supabase/config.toml`; no corrió ninguna prueba de pantalla. Acceso debe regresarlos antes de otra completa. La programada sí sale, pero salió 7 h tarde. Lo corrige el 381 (4db6028b6), que ya revisé: pasa.
 - **No lanzar otra completa** hasta que el Project Manager avise que entraron el 364 y el 339; comprobar antes que `config.toml` ya tenga 54321 y 54322.
-- **364:** mis tres puntos pasan en 1ad2bc406; va en 9ebc65e68. Falta medir la lectura extra al guardar (egreso y grave, mediana de 10, contra `develop`, sin red simulada y con 150 ms); avisar solo si pasa de su meta.
+- **364 (9ebc65e68), en prueba** con `a668e3a1589c2f86e`: repite mis tres puntos (pasaban en 1ad2bc406) y mide la lectura extra al guardar contra `develop`; avisar de la medición solo si pasa de su meta.
 - **376 (Base), a la mitad:** retomar con `a333601eb5979fb6a` sobre 13eaa2836 (rama `base/menor-programar-afinar-respaldo`) cuando el 339 suelte el equipo, y mandar el resto junto a Base. En 9325f3397 la grave quedó cerrada, 32 de 32.
 - **333, 359, 362, 365, 375, 377 y 379:** unidos.
 
