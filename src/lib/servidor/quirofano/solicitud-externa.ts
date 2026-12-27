@@ -35,7 +35,7 @@ import { confirmarSubida, urlDeLectura } from "@/lib/servidor/archivos";
  *  - buscarOperacionExterna(texto)                 buscador CIE-9 (lo usa el ingreso de Piso).
  *  - guardarVigenciasExterna(valores, version)      jefe y suplente.
  *  - retirarSolicitudExterna(cirugia, motivo, version)  quien la mandó (sin fecha) o la jefatura.
- *  - renovarEstudioExterna(cirugia, punto, fecha)    la fecha del estudio nuevo, solo quien la mandó.
+ *  - renovarEstudiosExterna(cirugia, envio)          las fechas de los estudios nuevos (1416).
  * El archivo nunca pasa por aquí: el navegador lo sube directo a Storage.
  *
  * Aquí solo se comprueba la sesión y se refresca: validación, llamada a la base y mensajes viven en
@@ -158,16 +158,16 @@ export async function retirarSolicitudExterna(
   return r;
 }
 
-/** La fecha del estudio nuevo de una solicitud propia (1264); la base decide quién y qué fecha. */
-export async function renovarEstudioExterna(
+/** Las fechas de los estudios nuevos (1416); la base decide quién y qué fechas. */
+export async function renovarEstudiosExterna(
   cirugiaId: string,
-  punto: PuntoProtocolo,
-  fecha: string,
-): Promise<Hecho> {
+  envio: casos.EnvioEstudios,
+): Promise<casos.ResultadoEstudios> {
   const s = await capturaConNombre();
   if (s === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
   if (!s) return { ok: false, error: SESION_VENCIDA, sesionVencida: true };
-  const r = await casos.renovarEstudio(s.cliente, cirugiaId, punto, fecha);
-  if (r.ok) refresh();
+  const r = await casos.renovarEstudios(s.cliente, cirugiaId, envio);
+  // Si otra persona se adelantó, lo de arriba también tiene que enseñar lo suyo.
+  if (r.ok || ("choque" in r && r.choque)) refresh();
   return r;
 }

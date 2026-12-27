@@ -335,6 +335,8 @@ const RESULTADOS: { pantalla: string; ancho: number; fallas: string[] }[] = [];
 /** Mide y captura la pantalla en los tres anchos, claro y oscuro. */
 async function medir(page: Page, nombre: string, { anchos = ANCHOS as readonly number[] } = {}) {
   const era = page.viewportSize()!;
+  // El aviso de lo recién hecho va encima unos segundos: se mide la pantalla cuando ya se fue.
+  await expect(page.locator('[role="status"][tabindex="0"]')).toHaveCount(0, { timeout: 15_000 });
   for (const ancho of anchos) {
     await page.setViewportSize({ width: ancho, height: ancho === 360 ? 740 : 844 });
     for (const tema of ["light", "dark"] as const) {

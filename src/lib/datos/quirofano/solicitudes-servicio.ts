@@ -1,7 +1,7 @@
 /**
  * Lectura del concentrado de solicitudes de la jefatura (E4D), con el cliente de la sesión. El
  * servicio y la unidad los pone la base (nunca el cliente); solo el jefe y su suplente la leen (los
- * demás, 42501).
+ * demás, 42501). Con `mias` (1416), las que mandó quien mira, para «Mis solicitudes».
  *
  * Las abiertas llegan siempre; las cerradas, por tramos de 3 meses según el día en que se cerraron
  * (1298, `app.concentrado_solicitudes`). Lo que no se cargó se cuenta (`anteriores`) y el buscador
@@ -11,6 +11,7 @@ import type { ClienteSupabase } from "@/lib/datos/cookies";
 import type {
   CerradaPor,
   EstadoConcentrado,
+  EstudiosSolicitud,
   EventoSolicitud,
   MedicoDeBase,
   SolicitudServicio,
@@ -18,6 +19,7 @@ import type {
 } from "@/lib/dominio/quirofano/concentrado";
 import type { Database, Json } from "@/tipos/bd";
 import { textoParaMostrar } from "@/lib/dominio/quirofano/cie";
+import { PUNTOS_PROTOCOLO } from "@/lib/dominio/quirofano/vigencias";
 
 const ESTADOS: readonly EstadoConcentrado[] = [
   "en_cola",
@@ -62,6 +64,30 @@ function historialDe(v: Json): EventoSolicitud[] {
   });
 }
 
+function estudiosDe(v: Json | undefined): EstudiosSolicitud | null {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return null;
+  const faltan = Array.isArray(v.faltan) ? v.faltan : [];
+  const por = objeto(v.por ?? null);
+  const piso = v.piso ? objeto(v.piso) : null;
+  return {
+    faltan: PUNTOS_PROTOCOLO.filter((p) => faltan.includes(p)),
+    por: Object.fromEntries(
+      PUNTOS_PROTOCOLO.flatMap((p) => {
+        const q = objeto(por[p] ?? null);
+        const nombre = texto(q.nombre);
+        const en = texto(q.en);
+        return nombre && en ? [[p, { nombre, en }]] : [];
+      }),
+    ),
+    piso: piso && {
+      cama: texto(piso.cama),
+      laboratorios: texto(piso.laboratorios),
+      vpo: texto(piso.vpo),
+      vpa: texto(piso.vpa),
+    },
+  };
+}
+
 /** Un renglón tal como lo arma la base (las lecturas de 1298 lo mandan dentro de un JSON). */
 type Fila = Database["app"]["Functions"]["solicitudes_del_servicio"]["Returns"][number];
 
@@ -77,10 +103,11 @@ const entero = (v: Json | undefined) => (typeof v === "number" ? v : 0);
 export async function leerConcentrado(
   cliente: ClienteSupabase,
   meses = 0,
+  mias = false,
 ): Promise<TramoConcentrado> {
   const { data, error } = await cliente
     .schema("app")
-    .rpc("concentrado_solicitudes", { p_meses: meses });
+    .rpc("concentrado_solicitudes", { p_meses: meses, p_mias: mias });
   if (error) throw new Error("No se pudieron leer las solicitudes del servicio.");
   const r = objeto(data);
   return {
@@ -96,10 +123,11 @@ export async function buscarEnAnteriores(
   cliente: ClienteSupabase,
   buscado: string,
   meses: number,
+  mias = false,
 ): Promise<{ total: number; solicitudes: SolicitudServicio[] }> {
   const { data, error } = await cliente
     .schema("app")
-    .rpc("concentrado_buscar", { p_texto: buscado, p_meses: meses });
+    .rpc("concentrado_buscar", { p_texto: buscado, p_meses: meses, p_mias: mias });
   if (error) throw new Error("No se pudo buscar en las solicitudes anteriores.");
   const r = objeto(data);
   return { total: entero(r.total), solicitudes: solicitudesDe(filasDe(r.filas)) };
@@ -193,6 +221,7 @@ function solicitudesDe(filas: Fila[]): SolicitudServicio[] {
           vpo: { fecha: r.vpo_fecha, vence: r.vpo_vence },
           vpa: { fecha: r.vpa_fecha, vence: r.vpa_vence },
         },
+        estudios: estudiosDe(r.estudios),
         archivos: r.archivos ?? 0,
         requiereMaterial: r.requiere_material === true,
         material:

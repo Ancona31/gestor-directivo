@@ -479,12 +479,11 @@ test.describe("Mis solicitudes (1280)", () => {
     );
     await expect(fila(conComplemento).locator(".cs-c-cx .cs-cod")).toHaveText("81.08");
     await abrir(conComplemento);
-    await expect(detalle.locator(".cs-bloque").nth(0)).toHaveText(
-      /^CIE-10 M48\.0\s*Estenosis L4-L5 Schizas C$/,
-    );
-    await expect(detalle.locator(".cs-bloque").nth(1)).toHaveText(
-      /^(CIE-9 )?81\.08\s*Artrodesis L4-L5 con TLIF$/,
-    );
+    // El mismo detalle que la jefatura: el nombre oficial y, aparte, el complemento.
+    await expect(detalle.locator(".cs-bloque").nth(0)).toContainText("CIE-10 M48.0");
+    await expect(detalle.locator(".cs-bloque").nth(1)).toContainText("CIE-9 81.08");
+    await expect(detalle.locator(".cs-comp").nth(0)).toContainText("Estenosis L4-L5 Schizas C");
+    await expect(detalle.locator(".cs-comp").nth(1)).toContainText("Artrodesis L4-L5 con TLIF");
     await foto(page, "07-mis-solicitudes-detalle-con-complemento");
     await sinColisiones(page, "mis solicitudes · detalle con complemento", "[data-detalle]");
     await cerrar();

@@ -194,17 +194,24 @@ test("«Mis solicitudes»: renovar un estudio con la respuesta perdida conserva 
   await page.goto("/quirofano/mis-solicitudes");
   const cirugia = psql(`select cirugia_id from public.solicitudes_externa where id = '${data}'`);
   await page.locator(`[data-solicitud="${cirugia}"]:visible`).click({ position: { x: 24, y: 18 } });
-  const renovar = page.locator('[data-renovar-estudio="laboratorios"]');
+  const renovar = page.locator('[data-estudio="laboratorios"][data-abierto]');
   await expect(renovar).toBeVisible();
   await renovar.getByRole("button", { name: "Ayer" }).click();
-  const guardar = renovar.locator("[data-guardar-estudio]");
-  await expect(guardar).toBeVisible();
+  const guardar = page.locator("[data-guardar]:visible");
   const perdida = await perderLaSiguienteRespuesta(page, "laboratorios");
   await guardar.click();
   await perdida.ocurrio;
-  await expect(renovar.getByRole("alert")).toContainText("No sabemos si se guardó");
+  await expect(page.locator("[data-detalle-solicitud]").getByRole("alert")).toContainText(
+    "No sabemos si se guardó",
+  );
   await expect(guardar).toBeEnabled();
-  await expect(renovar).toContainText("vigente hasta el");
+  await expect(renovar).toContainText("Vigente hasta el");
+  // Repetirlo no lo pone dos veces ni choca consigo mismo.
+  await guardar.click();
+  await expect(renovar).toHaveCount(0);
+  expect(
+    psql(`select count(*) from public.solicitud_externa_estudios where solicitud_id = '${data}'`),
+  ).toBe("1");
 });
 
 test("festivos: respuesta perdida y sin red no tumban la pantalla ni borran lo escrito", async ({
