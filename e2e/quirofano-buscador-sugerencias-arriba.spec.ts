@@ -73,21 +73,17 @@ for (const caso of [
       await expect(page.locator(BLOQUE).getByText("83.42", { exact: true })).toBeVisible();
       expect(await colisiones(page, BLOQUE)).toEqual([]);
 
-      // 1134 (código y complemento): queda el código con su nombre del catálogo; el complemento,
-      // vacío y con el cursor (se sigue tecleando ahí); lo escrito se ofrece, no se mete solo.
+      // 1134 (código y complemento): queda el código con su nombre del catálogo. Lo escrito
+      // ya es el complemento (Ángel, 26-dic), con el cursor al final: se sigue tecleando ahí.
       const bloque = page.locator(BLOQUE);
       const nombre = bloque.locator("[data-nombre-catalogo]");
       const complemento = bloque.getByLabel("Complemento");
-      const ofrecido = bloque.locator("[data-resto-complemento]");
       await expect(nombre).toHaveText("Otra tendonectomía");
-      await expect(complemento).toHaveValue("");
+      await expect(complemento).toHaveValue("SAFENECTOMIA");
       await expect(complemento).toBeFocused();
-      await expect(ofrecido).toContainText("También escribiste: SAFENECTOMIA");
-      await page.keyboard.type("Pierna izquierda");
-      await expect(complemento).toHaveValue("Pierna izquierda");
-      await ofrecido.getByRole("button", { name: "Añadir al complemento" }).click();
-      await expect(complemento).toHaveValue("Pierna izquierda; SAFENECTOMIA");
-      await expect(ofrecido).toHaveCount(0);
+      await expect(bloque.getByRole("button", { name: "Añadir al complemento" })).toHaveCount(0);
+      await page.keyboard.type(" pierna izquierda");
+      await expect(complemento).toHaveValue("SAFENECTOMIA pierna izquierda");
 
       // «Cambiar»: el campo de búsqueda vacío y con el cursor; Esc vuelve sin tocar nada.
       await bloque.getByRole("button", { name: "Cambiar" }).click();
@@ -104,9 +100,8 @@ for (const caso of [
       await expect(nombre).toHaveText("Sinovectomía, rodilla");
       await expect(bloque.getByText("83.42", { exact: true })).toHaveCount(0);
       await expect(bloque.getByText("Otra tendonectomía")).toHaveCount(0);
-      await expect(complemento).toHaveValue("Pierna izquierda; SAFENECTOMIA");
-      // Un código tecleado no se ofrece como complemento.
-      await expect(ofrecido).toHaveCount(0);
+      // Lo editado no se pisa; un código tecleado no entra al complemento.
+      await expect(complemento).toHaveValue("SAFENECTOMIA pierna izquierda");
       expect(await colisiones(page, BLOQUE)).toEqual([]);
     });
   });
