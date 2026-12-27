@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Icono, Interruptor, Modal } from "@/componentes/ui";
 import { yLista } from "@/lib/dominio/quirofano/tramos";
 import { hhmm, textoHoras } from "@/lib/dominio/quirofano/mesa/cadena";
-import { duracionDe, ordenarCola } from "@/lib/dominio/quirofano/mesa/cola";
+import { duracionDe, ordenarCola, textoDeSuspendida } from "@/lib/dominio/quirofano/mesa/cola";
 import { vistoDeLugar } from "@/lib/dominio/quirofano/lugar";
 import { rotuloTurno } from "@/lib/dominio/quirofano/mesa/horario";
 import type { CirugiaMesa, ItemCola, TurnoMesa } from "@/lib/dominio/quirofano/mesa/tipos";
@@ -329,7 +329,11 @@ export function HojaCola({ turno, espacio, extra, cambiar = null, alCerrar }: Pr
                   />
                   {guardando === i.ref.id ? "Guardando…" : j.texto}
                 </span>
-                {i.subidaEn ? (
+                {i.suspendida ? (
+                  <span className="mesa-eli-n4" data-suspendida="">
+                    {textoDeSuspendida(i.suspendida)}
+                  </span>
+                ) : i.subidaEn ? (
                   <span className="mesa-eli-n4" data-subida="">
                     Subida {momentoCorto(i.subidaEn, m.zona)}
                   </span>

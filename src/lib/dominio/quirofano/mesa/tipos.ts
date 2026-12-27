@@ -229,6 +229,13 @@ export interface ItemCola {
   /** 1204: la última vez que recibió lugar y quién (si ya lo tuvo). */
   colocadaEn?: string | null;
   colocadaPor?: string | null;
+  /** 1567: está suspendida; apartarla la reprograma. La causa y lo que falta, solo si es del servicio de quien mira. */
+  suspendida?: Suspendida | null;
+}
+export interface Suspendida {
+  fecha: string;
+  causa: string | null;
+  falta: string | null;
 }
 export interface FilaEquilibrio {
   servicioHospitalId: string;

@@ -3,6 +3,7 @@
 import { IconoTurnoCompleto } from "../TiempoDeSala";
 import { useState } from "react";
 import { Hoja, Interruptor } from "@/componentes/ui";
+import { textoDeSuspendida } from "@/lib/dominio/quirofano/mesa/cola";
 import { textoQuedan } from "@/lib/dominio/quirofano/mesa/suma";
 import { lugarTexto } from "@/lib/dominio/quirofano/mesa/textos";
 import type { ItemCola, LecturaMesa, TurnoMesa } from "@/lib/dominio/quirofano/mesa/tipos";
@@ -134,6 +135,11 @@ export function HojaColaTelefono({
                     {i.complemento || (i.codigo ? "Sin complemento" : "Sin código")}
                     {i.codigo ? <span className="mt-cod"> {i.codigo}</span> : null}
                   </span>
+                  {i.suspendida ? (
+                    <span className="mt-l3" data-suspendida="">
+                      {textoDeSuspendida(i.suspendida)}
+                    </span>
+                  ) : null}
                   {ocupado && elegida === i.ref.id ? (
                     <span className="mt-cabe">Guardando…</span>
                   ) : falta ? (

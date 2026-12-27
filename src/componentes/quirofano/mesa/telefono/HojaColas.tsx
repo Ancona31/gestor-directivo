@@ -2,7 +2,7 @@
 
 import { Hoja, Icono } from "@/componentes/ui";
 import { EnlaceTransicion } from "@/componentes/ui/navegacion-transicion";
-import { ordenarCola } from "@/lib/dominio/quirofano/mesa/cola";
+import { ordenarCola, textoDeSuspendida } from "@/lib/dominio/quirofano/mesa/cola";
 import { espaciosDeServicio } from "@/lib/dominio/quirofano/mesa/contadores";
 import { diaCorto } from "@/lib/dominio/quirofano/mesa/textos";
 import type {
@@ -196,6 +196,11 @@ function Renglon({
           {i.complemento || (i.codigo ? "Sin complemento" : "Sin código")}
           {i.codigo ? <span className="mt-cod"> {i.codigo}</span> : null}
         </span>
+        {i.suspendida ? (
+          <span className="mt-l3" data-suspendida="">
+            {textoDeSuspendida(i.suspendida)}
+          </span>
+        ) : null}
         {falta ? (
           <span className="mt-falta">{falta}</span>
         ) : (

@@ -17,6 +17,7 @@ import { paredEnZona } from "@/lib/dominio/fechas";
 import { lunesDe, sumarDias } from "@/lib/dominio/quirofano/dia";
 import { avisosEnLista } from "@/lib/dominio/quirofano/mesa/extemporanea";
 import type { LecturaOficial } from "@/lib/dominio/quirofano/mesa/oficial";
+import { deLaCola, YA_NO_ESTA } from "@/lib/dominio/quirofano/mesa/cola";
 import { permisosMesa } from "@/lib/dominio/quirofano/mesa/permisos";
 import type { LecturaCirugias } from "@/lib/dominio/quirofano/mesa/cirugias";
 import { diaCorto, noSabemosSi } from "@/lib/dominio/quirofano/mesa/textos";
@@ -48,6 +49,7 @@ import {
 import { useLectura } from "../autorizar/usar-lectura";
 import { CirugiasSemana, veLasCirugias, type Regreso } from "../CirugiasSemana";
 import { FranjaLiberar } from "../oficial/FranjaLiberar";
+import { useAlSoltarLlegada } from "../../mi-servicio/useAlSoltarLlegada";
 import { CapturaCodigo, faltaCodigoDe } from "../CapturaCodigo";
 import { crearClaves } from "../claves";
 import { Contexto, type ContextoMesa, type OpcionesEjecutar } from "../contexto";
@@ -111,6 +113,12 @@ export interface PropsMesaTelefono {
   oficial?: LecturaOficial | null;
   /** «Todas las cirugías» de la semana leída: llegan detrás de la mesa. */
   cirugias?: Promise<LecturaCirugias | null> | null;
+  /** `?programar=<cirugía>` («Reprogramar»): llega tomada; si algo la detiene, se abre la cola, que dice por qué. */
+  programar?: string | null;
+  /** Sube con cada llegada con la mesa ya armada. */
+  llegada?: number;
+  /** La que llegó ya no está tomada. */
+  alSoltarLlegada?: () => void;
 }
 
 /** «Junta jue 24, 12:00», «Empezó 12:02», «Semana 28 dic–3 ene»… con su píldora. */
@@ -181,6 +189,9 @@ export function MesaTelefono({
   enlaceSubir = null,
   regreso = null,
   rutaConfiguracion,
+  programar = null,
+  llegada = 0,
+  alSoltarLlegada,
 }: PropsMesaTelefono) {
   const semana = useSemana(inicial, zona);
   const { lectura, hoy } = semana;
@@ -211,15 +222,26 @@ export function MesaTelefono({
       : lectura.dias.includes(hoy)
         ? hoy
         : lectura.dias[0];
-  const [hoja, setHoja] = useState<HojaTel>(null);
+  const alLlegar = (): { tomada?: Tomada; hoja?: HojaTel; aviso?: string | null } => {
+    if (!programar) return {};
+    const item = deLaCola(cola, programar);
+    if (!item) return { aviso: YA_NO_ESTA };
+    const p = permisosMesa(inicial.fase, rol, { esSuyo: true, turnoDeSuServicio: false });
+    if (!item.protocolo.completo || !p.apartar) return { hoja: "colas", aviso: p.motivo };
+    return { tomada: { tipo: "cola", item, duracionMin: duracionDe(item), completo: false } };
+  };
+  const [llego] = useState(alLlegar);
+  const [hoja, setHoja] = useState<HojaTel>(llego.hoja ?? null);
   const [destino, setDestino] = useState<{ t: TurnoMesa; espacio: number } | null>(null);
   const [fichaId, setFichaId] = useState<string | null>(null);
   const [pedir, setPedir] = useState<CirugiaMesa | null>(null);
-  const [tomada, setTomada] = useState<Tomada | null>(null);
+  const [tomada, setTomada] = useState<Tomada | null>(llego.tomada ?? null);
   const [arrastrada, setArrastrada] = useState<Tomada | null>(null);
   const [moviendo, setMoviendo] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [notif, setNotif] = useState<Notif | null>(null);
+  const [notif, setNotif] = useState<Notif | null>(
+    llego.aviso ? { titulo: llego.aviso, tono: "naranja", n: 1 } : null,
+  );
   const [confirmar, setConfirmar] = useState<Confirmar | null>(null);
   const [bandeja, setBandeja] = useState<BandejaMesa | null>(null);
   // 1185: el código que le falta a la elegida, antes de apartarla.
@@ -237,6 +259,26 @@ export function MesaTelefono({
     setLeida(lectura);
     setMoviendo(null);
   }
+  const [llegadaVista, setLlegadaVista] = useState(llegada);
+  if (llegada !== llegadaVista) {
+    setLlegadaVista(llegada);
+    const x = alLlegar();
+    setTomada(x.tomada ?? null);
+    setHoja(x.hoja ?? null);
+    setNotif((a) => (x.aviso ? { titulo: x.aviso, tono: "naranja", n: (a?.n ?? 0) + 1 } : null));
+    setDestino(null);
+    setFichaId(null);
+    setPedir(null);
+    setConfirmar(null);
+    setCodigoPara(null);
+    setEnLista(vistaInicial === "todos" && veLista);
+    if (vista === "mes") setVista("dia");
+  }
+  useAlSoltarLlegada(
+    programar,
+    tomada?.tipo === "cola" ? tomada.item.ref.id : null,
+    alSoltarLlegada,
+  );
 
   // Lo que le piden y lo que le proponen (de todas las semanas), al abrir y en cada refresco.
   useEffect(() => {
