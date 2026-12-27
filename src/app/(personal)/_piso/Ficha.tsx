@@ -235,26 +235,20 @@ export function textoDiagnostico(p: PacienteDelCenso): string {
 }
 
 /** Línea gris de identidad: "58 años · Hombre · 12 días · En evolución". */
-export function lineaIdentidad(
-  p: PacienteDelCenso,
-  reloj: Pick<Reloj, "ahora" | "zona">,
-  egresado = false,
-): string {
+export function lineaIdentidad(p: PacienteDelCenso, reloj: Pick<Reloj, "ahora" | "zona">): string {
   return [
     `${p.paciente.edad} años`,
     textoSexo(p.paciente.sexo, true),
     `${p.dias_estancia} ${p.dias_estancia === 1 ? "día" : "días"}`,
     // Programado: con la fecha de su cirugía (Ángel, 3 dic).
-    egresado
-      ? "Egresó"
-      : textoEstadoConFecha(
-          ETIQUETA_ESTADO[p.estadoEfectivo],
-          p.estadoEfectivo,
-          p.cirugia?.fecha_programada,
-          reloj.ahora(),
-          true,
-          reloj.zona,
-        ),
+    textoEstadoConFecha(
+      ETIQUETA_ESTADO[p.estadoEfectivo],
+      p.estadoEfectivo,
+      p.cirugia?.fecha_programada,
+      reloj.ahora(),
+      true,
+      reloj.zona,
+    ),
   ]
     .filter(Boolean)
     .join(" · ");
@@ -1644,7 +1638,7 @@ export function Ficha({
                   {p.paciente.nombre}
                 </h2>
                 <p className="text-subencabezado text-texto-secundario">
-                  {lineaIdentidad(p, reloj, egresado)}
+                  {lineaIdentidad(p, reloj)}
                 </p>
                 <MarcaComparteCama p={p} />
               </div>
@@ -1668,19 +1662,16 @@ export function Ficha({
                 {p.recienIngresado ? <MarcaRecienIngresado /> : null}
                 <span className="min-w-0 truncate">
                   <span className="font-semibold text-texto" suppressHydrationWarning>
-                    {egresado
-                      ? "Egresó"
-                      : textoEstadoProgramado(
-                          ETIQUETA_ESTADO[p.estadoEfectivo],
-                          p.estadoEfectivo,
-                          p.quirofano,
-                          p.cirugia?.fecha_programada,
-                          abiertaEn,
-                          false,
-                        )}
+                    {textoEstadoProgramado(
+                      ETIQUETA_ESTADO[p.estadoEfectivo],
+                      p.estadoEfectivo,
+                      p.quirofano,
+                      p.cirugia?.fecha_programada,
+                      abiertaEn,
+                      false,
+                    )}
                   </span>
-                  {!egresado &&
-                  p.estado_motivo &&
+                  {p.estado_motivo &&
                   (p.estadoEfectivo === p.estado || noAptoVigente(p.valoraciones))
                     ? ` · ${p.estado === "alta_demorada" ? causaDeDemora(p.estado_motivo) : p.estado_motivo}`
                     : ""}

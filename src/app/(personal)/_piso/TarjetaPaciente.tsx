@@ -714,7 +714,11 @@ function Contenido({
           ) : null}
           <div
             ref={contenido}
-            className="will-change-transform"
+            // El estado de antes ya no vale: lo dice el aviso de arriba.
+            className={clases(
+              "will-change-transform",
+              egresado && "[&_[data-estado-ficha]]:hidden",
+            )}
             onClickCapture={egresado ? sinActuar : undefined}
             onSubmitCapture={egresado ? sinActuar : undefined}
             onKeyDownCapture={egresado ? (e) => e.key === "Enter" && sinActuar(e) : undefined}

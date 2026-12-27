@@ -32,7 +32,8 @@ const VACIO: ReadonlySet<string> = new Set();
  */
 export function useSeAsienta(
   raiz: RefObject<HTMLElement | null>,
-  pedidos: readonly { id: string; estado: string }[],
+  /** `estanciaId`: donde hay varios pacientes (la del pase es de uno). */
+  pedidos: readonly { id: string; estado: string; estanciaId?: string }[],
   /** ¿Lo cerró quien mira? */
   mio: (id: string) => boolean,
 ): {
@@ -46,17 +47,19 @@ export function useSeAsienta(
 } {
   const [enSuLugar, setEnSuLugar] = useState<ReadonlySet<string>>(VACIO);
   const abiertos = pedidos.filter((p) => p.estado === "abierto").map((p) => p.id);
+  const pacientes = pedidos.map((p) => p.estanciaId);
   const clave = abiertos.join();
-  const [antes, setAntes] = useState({ clave, abiertos });
+  const [antes, setAntes] = useState({ clave, abiertos, pacientes });
   const [deOtro, setDeOtro] = useState<ReadonlySet<string>>(VACIO);
   const [salieron, setSalieron] = useState(0);
   if (antes.clave !== clave) {
-    setAntes({ clave, abiertos });
+    setAntes({ clave, abiertos, pacientes });
     const recien = pedidos.filter((p) => p.estado !== "abierto" && antes.abiertos.includes(p.id));
     const ajenos = antes.abiertos.filter((id) => !abiertos.includes(id) && !mio(id));
     if (ajenos.length) setDeOtro(new Set([...deOtro, ...ajenos]));
-    // Egresó o lo llevaron a otro servicio: su lugar lo toma otro en el acto.
-    if (ajenos.some((id) => !pedidos.some((p) => p.id === id))) setSalieron(salieron + 1);
+    // Egresó o lo llevaron a otro servicio: su lugar lo toma otro en el acto. (Al deshacer, el mismo
+    // pendiente vuelve con otro id: eso no mueve a nadie.)
+    if (antes.pacientes.some((p) => !pacientes.includes(p))) setSalieron(salieron + 1);
     if (recien.length) setEnSuLugar(new Set([...enSuLugar, ...recien.map((p) => p.id)]));
   }
 

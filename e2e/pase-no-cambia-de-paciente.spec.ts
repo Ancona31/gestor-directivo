@@ -331,7 +331,7 @@ test("computadora: egresan al de la ficha abierta; lo dice, no actúa y lo escri
   await expect(hoja).toBeHidden();
   await expect(ficha.locator("[data-ya-egreso]")).toContainText(yaEgreso(e, 2));
   await expect(ficha.locator("[data-acciones-ficha]")).toHaveCount(0);
-  await expect(ficha.locator("[data-cuerpo-tarjeta]").getByText("En evolución")).toHaveCount(0);
+  await expect(ficha.locator("[data-estado-ficha]")).toBeHidden();
   await expect(ficha.locator("[data-riel-tarjeta]")).toContainText("0 de 4 vistos");
   // Sus renglones se leen, pero tocarlos no abre ni guarda nada.
   const renglon = ficha.locator('[id^="pendiente-"] button:visible').first();
