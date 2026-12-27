@@ -603,15 +603,22 @@ function CeldaPendientes({ p, k }: { p: PacienteCenso; k: Kit }) {
 
 type LabDelGrupo = { clave: ClaveLab; valor: number; nivel?: NivelLabCenso };
 
-function gruposLab(p: PacienteCenso): [string, LabDelGrupo[]][] {
-  const grupos = new Map<string, LabDelGrupo[]>();
+type OtrosDelGrupo = NonNullable<PacienteCenso["otrosLaboratorios"]>;
+type GrupoLab = { labs: LabDelGrupo[]; otros: OtrosDelGrupo };
+
+function gruposLab(p: PacienteCenso): [string, GrupoLab][] {
+  const grupos = new Map<string, GrupoLab>();
+  const grupo = (fecha: string) => {
+    const g = grupos.get(fecha) ?? { labs: [], otros: [] };
+    grupos.set(fecha, g);
+    return g;
+  };
   for (const clave of ORDEN_LABS) {
     const med = p.laboratorios[clave];
     if (!med) continue;
-    const lista = grupos.get(med.fecha) ?? [];
-    lista.push({ clave, valor: med.valor, nivel: med.nivel });
-    grupos.set(med.fecha, lista);
+    grupo(med.fecha).labs.push({ clave, valor: med.valor, nivel: med.nivel });
   }
+  for (const o of p.otrosLaboratorios ?? []) grupo(o.fecha).otros.push(o);
   return [...grupos.entries()].sort((a, b) => (a[0] < b[0] ? 1 : -1));
 }
 
@@ -626,7 +633,7 @@ function CeldaLaboratorios({ p, k }: { p: PacienteCenso; k: Kit }) {
   if (grupos.length === 0) return <Text style={k.e.centro}>Sin laboratorios</Text>;
   return (
     <View>
-      {grupos.map(([fecha, labs]) => (
+      {grupos.map(([fecha, { labs, otros }]) => (
         <View key={fecha} style={k.e.piezas}>
           <Text style={[k.e.texto, TABULAR, { marginRight: 2 }]}>{`${fechaCorta(fecha)}:`}</Text>
           {labs.map(({ clave, valor, nivel }) => {
@@ -655,6 +662,14 @@ function CeldaLaboratorios({ p, k }: { p: PacienteCenso; k: Kit }) {
               </Text>
             );
           })}
+          {otros.map((o) => (
+            <Text
+              key={o.texto}
+              style={[k.e.texto, TABULAR, { marginRight: 2.2 }, o.fuera ? k.e.alarma : {}]}
+            >
+              {o.texto}
+            </Text>
+          ))}
         </View>
       ))}
     </View>
