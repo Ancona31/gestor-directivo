@@ -1,0 +1,286 @@
+"use client";
+
+/**
+ * Lo que el paciente tiene ahora, según la última lectura de la pantalla. Con «atrás» el embudo se enseña con lo de antes y se
+ * relee en su lugar (AlVolver.tsx): si algo cambió, EmbudoPasos lo dice y no guarda sobre lo que nadie vio.
+ */
+import { useRouter } from "next/navigation";
+import { createContext, useContext, useEffect, useRef, useState, useTransition } from "react";
+import type { ReactNode } from "react";
+import { empezarActualizacion, esperarLoDeAhora } from "@/app/(personal)/_piso/actualizando";
+import {
+  ETIQUETA_VALOR_ACTUALIZACION,
+  escribirDatoDeCama,
+  vigenteValido,
+  type DecisionVista,
+  type Vigente,
+} from "@/lib/dominio/censo";
+import { FallaDeLectura, leerApi } from "@/lib/navegacion/leer-api";
+import { releer } from "@/lib/navegacion/direccion-de-la-pantalla";
+
+export type DatoVigente = keyof Vigente;
+/** Lo que la base no compara: lo revisa el embudo justo antes de guardar. */
+const TODO_LO_QUE_CUENTA: readonly DatoVigente[] = ["cama", "estado", "pendientes"];
+
+interface DelPaciente {
+  estanciaId: string;
+  /** El pendiente de la valoración que se contesta. */
+  valoracion: string | null;
+  ahora: Vigente;
+}
+const Contexto = createContext<DelPaciente | null>(null);
+
+export function ProveedorVigente({
+  de,
+  children,
+}: {
+  de: DelPaciente | null;
+  children: ReactNode;
+}) {
+  return <Contexto value={de}>{children}</Contexto>;
+}
+
+/** Como lo titula la tarjeta de choque. */
+const YA_CAMBIO: Record<DatoVigente, string> = {
+  cama: "Ya lo cambiaron de cama",
+  estado: "Ya cambió su estado",
+  grave: "Ya cambiaron si está grave",
+  pendientes: "Cambiaron sus pendientes",
+  hoy: "Ya lo actualizaron",
+  valoracion: "Ya contestaron esta valoración",
+  decisiones: "Ya se decidió",
+};
+const RESPUESTA: Record<string, string> = {
+  no_apto: "No apta",
+  sin_pendientes: "Por su parte se puede operar",
+  pidio_y_vuelve: "Pidió algo y vuelve a valorar",
+  pidio_y_no_vuelve: "Pidió algo más y ya no vuelve",
+};
+
+const DECISION: Record<NonNullable<DecisionVista["decision"]>, string> = {
+  se_va_sin_operarse: "Se va sin operarse",
+  otra_opinion: "Otra opinión",
+  se_opera_con_riesgo: "Se opera aceptando el riesgo",
+  otra_forma: "Se pide de otra forma",
+  revalorar_asi: "Se pide la revaloración así",
+  jefe: "Lo decide el jefe",
+};
+
+function decirAhora(d: DatoVigente, v: Vigente): string {
+  if (d === "hoy") {
+    const hoy = [v.hoy?.valor && ETIQUETA_VALOR_ACTUALIZACION[v.hoy.valor], v.hoy?.texto];
+    return `Ahora: ${hoy.filter(Boolean).join(" · ") || "sin actualizar"}`;
+  }
+  if (d === "valoracion") {
+    const x = v.valoracion;
+    return x
+      ? `Ahora: ${[x.quien, RESPUESTA[x.respuesta], x.motivo].filter(Boolean).join(" · ")}`
+      : "Ahora: sin respuesta";
+  }
+  if (d === "decisiones") {
+    const x = v.decisiones?.findLast((y) => y.decision);
+    return x?.decision
+      ? `Ahora: ${x.tipo.toUpperCase()} · ${DECISION[x.decision]}`
+      : "Ahora: sin decidir";
+  }
+  if (d !== "pendientes") return `Ahora: ${escribirDatoDeCama(d, v[d])}`;
+  const n = v.pendientes.length;
+  return n === 0 ? "Ahora: ninguno abierto" : `Ahora: ${n} ${n === 1 ? "abierto" : "abiertos"}`;
+}
+
+/** Para comparar. Los pendientes, sin su orden: marcar uno como prioritario los reacomoda y no cambia cuáles son. */
+export function firmaDe(v: Vigente, d: DatoVigente): string {
+  return JSON.stringify(d === "pendientes" ? [...v.pendientes].sort() : v[d]);
+}
+
+/** Lo que cambió desde que se abrió, con lo que hay ahora. */
+export function loQueCambio(
+  alAbrir: Vigente | null,
+  ahora: Vigente | null,
+  datos: readonly DatoVigente[],
+): { dato: DatoVigente; titulo: string; ahora: string }[] {
+  if (!alAbrir || !ahora) return [];
+  return datos
+    .filter((d) => firmaDe(alAbrir, d) !== firmaDe(ahora, d))
+    .map((d) => ({
+      dato: d,
+      titulo: YA_CAMBIO[d],
+      ahora: decirAhora(d, ahora),
+    }));
+}
+
+/** Un cambio cuenta como visto si la pantalla ya lo enseñó este rato, sin nada contestado. */
+const PARA_VERLO_MS = 1_000;
+const TOPE_LECTURA_MS = 8_000;
+
+export const SIN_LEER =
+  "No se pudo leer cómo está ahora el paciente. No se guardó nada: revisa la conexión e intenta de nuevo.";
+export const CAMBIO_AL_ELEGIR =
+  "Algo del paciente cambió mientras elegías. No se guardó nada: revísalo y vuelve a tocar.";
+
+export const SIN_SABER =
+  "No se sabe si algo del paciente cambió desde que empezaste. No se guardó nada: revísalo y vuelve a tocar.";
+
+/** Lo que enseña la pantalla, y su firma. */
+interface Lectura {
+  vigente: Vigente | null;
+  firma: string;
+}
+
+/** Qué versión se vio, para no guardar sobre una que no. Sin React. */
+export function memoriaDeLoVisto(primera: Lectura) {
+  let pantalla = primera;
+  /** null: no se sabe (un borrador de antes). */
+  let vista: Lectura | null = primera;
+  /** Cuándo la base dijo que no: la lectura que trae esa respuesta ya va avisada, y ninguna otra. */
+  let rechazo: number | null = null;
+  /** La firma de la única versión que ya se avisó. */
+  let avisada: string | null = null;
+  return {
+    llego(l: Lectura) {
+      if (l.vigente !== pantalla.vigente && rechazo !== null) {
+        if (Date.now() - rechazo < TOPE_LECTURA_MS) avisada = l.firma;
+        rechazo = null;
+      }
+      pantalla = l;
+    },
+    seVio: () => void (vista = pantalla),
+    loVisto: () => vista?.vigente ?? null,
+    enPantalla: () => pantalla.vigente,
+    retomar: (l: Lectura | null) => void (vista = l),
+    seRechazo: () => void (rechazo = Date.now()),
+    /** ¿Hay algo que no se ha visto? `leida`: la firma de lo que la base dice en este momento. Con decirlo, queda avisado. */
+    sinVer(leida: string = pantalla.firma): "cambio" | "no_se_sabe" | null {
+      const antes = vista;
+      const dicha = avisada;
+      vista = pantalla;
+      avisada = leida;
+      if (!antes) return "no_se_sabe";
+      return pantalla.firma === leida && (leida === antes.firma || leida === dicha)
+        ? null
+        : "cambio";
+    },
+  };
+}
+
+/** Lo que la base dice en este momento; null si ya no está en el censo. Lanza si no se pudo leer. */
+async function leerAhora(estanciaId: string, valoracion: string | null): Promise<Vigente | null> {
+  const consulta = new URLSearchParams({ estancia: estanciaId });
+  if (valoracion) consulta.set("valoracion", valoracion);
+  const r = await leerApi(`/api/censo/vigente?${consulta}`, AbortSignal.timeout(TOPE_LECTURA_MS));
+  const { valor } = (await r.json()) as { valor: unknown };
+  const v = vigenteValido(valor);
+  if (valor !== null && !v) throw new Error("La lectura llegó incompleta");
+  return v;
+}
+
+/**
+ * `contestando`: ya hay algo elegido, o se está guardando. `visto`: el dato que la base compara al guardar; se pone al día solo
+ * cuando el cambio ya se vio, y si no, la base avisa y se elige en la tarjeta. `revisa`: lo que la base no compara; se lee otra
+ * vez justo antes de guardar, y si no es lo que se vio, se enseña y no se guarda.
+ */
+export function useVigente({
+  contestando,
+  revisa,
+  visto,
+}: {
+  contestando: boolean;
+  revisa?: readonly DatoVigente[];
+  visto?: { valor: object; ahora: object; alDia: () => void };
+}) {
+  const router = useRouter();
+  const de = useContext(Contexto);
+  const ahora = de?.ahora ?? null;
+  const revisados = revisa ?? (visto ? [] : TODO_LO_QUE_CUENTA);
+  const datos = [
+    ...new Set<DatoVigente>([
+      "cama",
+      ...revisados,
+      ...((visto ? Object.keys(visto.valor) : []) as DatoVigente[]),
+    ]),
+  ];
+  const lectura = (v: Vigente | null): Lectura => ({
+    vigente: v,
+    firma: JSON.stringify(v && revisados.map((d) => firmaDe(v, d))),
+  });
+  const { firma } = lectura(ahora);
+  const [alAbrir, setAlAbrir] = useState(ahora);
+  const [memoria] = useState(() => memoriaDeLoVisto(lectura(ahora)));
+  const montado = useRef(false);
+  const alDia = useRef(visto?.alDia);
+  useEffect(() => {
+    memoria.llego({ vigente: ahora, firma });
+  }, [memoria, ahora, firma]);
+  useEffect(() => {
+    alDia.current = visto?.alDia;
+  });
+  useEffect(() => {
+    montado.current = true;
+    return () => void (montado.current = false);
+  }, []);
+
+  const atrasado = !!visto && JSON.stringify(visto.valor) !== JSON.stringify(visto.ahora);
+  const deAhora = visto ? JSON.stringify(visto.ahora) : "";
+  useEffect(() => {
+    if (contestando) return;
+    const t = window.setTimeout(() => {
+      memoria.seVio();
+      if (atrasado) alDia.current?.();
+    }, PARA_VERLO_MS);
+    return () => window.clearTimeout(t);
+  }, [memoria, contestando, firma, atrasado, deAhora]);
+
+  // Poner la pantalla al día; el siguiente guardado espera a que llegue.
+  const [releyendo, iniciar] = useTransition();
+  const terminar = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    if (!releyendo) return;
+    return () => terminar.current?.();
+  }, [releyendo]);
+  useEffect(() => () => terminar.current?.(), []);
+  const ponerAlDia = () => {
+    terminar.current?.();
+    terminar.current = empezarActualizacion();
+    iniciar(() => void releer(router));
+  };
+
+  return {
+    cambios: loQueCambio(alAbrir, ahora, datos),
+    /** Va en el borrador: con qué a la vista se contestó. */
+    loVisto: memoria.loVisto,
+    /** Al retomar un borrador. `comparado`: trae lo que la base compara al guardar. */
+    retomar: (guardado: unknown, comparado: boolean) => {
+      if (!ahora) return;
+      const v = vigenteValido(guardado);
+      if (v) setAlAbrir(v);
+      if (v || !comparado || revisados.length) memoria.retomar(v && lectura(v));
+    },
+    /** null: se puede guardar. Si no, por qué no. */
+    revisar: async (sinMirar: readonly DatoVigente[] = []): Promise<string | null> => {
+      if (!(await esperarLoDeAhora(TOPE_LECTURA_MS))) return SIN_LEER;
+      // La lectura trajo otra pantalla (ya egresó, ya se contestó): eso es lo que se ve.
+      if (!montado.current) return CAMBIO_AL_ELEGIR;
+      let leida: string | undefined;
+      if (de && revisados.length) {
+        let enLaBase: Vigente | null;
+        try {
+          enLaBase = await leerAhora(de.estanciaId, de.valoracion);
+        } catch (e) {
+          // La sesión terminó, o el equipo ya es de otra persona: eso es lo que se dice.
+          return e instanceof FallaDeLectura && e.sesionVencida ? e.message : SIN_LEER;
+        }
+        // Ya no está en el censo: la base dice qué pasó.
+        if (!enLaBase) return null;
+        // Lo que la base sí mira con lo contestado no se adelanta aquí.
+        const enPantalla = memoria.enPantalla();
+        const suelto = enPantalla && sinMirar.map((d) => [d, enPantalla[d]] as const);
+        leida = lectura({ ...enLaBase, ...(suelto && Object.fromEntries(suelto)) }).firma;
+      }
+      const sinVer = memoria.sinVer(leida);
+      if (!sinVer) return null;
+      ponerAlDia();
+      return sinVer === "no_se_sabe" ? SIN_SABER : CAMBIO_AL_ELEGIR;
+    },
+    seRechazo: memoria.seRechazo,
+  };
+}
