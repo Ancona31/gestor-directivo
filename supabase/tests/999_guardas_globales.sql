@@ -510,6 +510,9 @@ begin
     ('app.configurar_almacenamiento_anuncios()', '{}'),
     ('app.fn_anuncio(uuid, jsonb, jsonb, uuid)', '{authenticated}'),
     ('app.fn_anuncio_del_dia(boolean, jsonb, uuid)', '{authenticated}'),
+    -- 1468: la lista de turnos en la tele, «Ya entró» y «Terminó».
+    ('app.fn_paso_del_turno(uuid, text, uuid)', '{authenticated}'),
+    ('app.fn_lista_en_tele(boolean, jsonb, uuid)', '{authenticated}'),
     ('app.fn_enlace_del_paciente(text, uuid, bytea, integer, uuid)', '{authenticated}'),
     ('app.fn_contestar_caso(uuid, text, text, uuid)', '{authenticated}'),
     ('app.fn_respuestas_de_atencion(jsonb, jsonb, uuid)', '{authenticated}'),
