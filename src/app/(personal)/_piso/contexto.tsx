@@ -37,7 +37,6 @@ import {
   PREGUNTA_DE_PENDIENTE,
   residenteCorto,
   seRecabaConUnToque,
-  textoPendiente,
   tiempoDe,
   type AsignacionPendiente,
   type EstudiosDelPendiente,
@@ -48,8 +47,6 @@ import {
   type SolicitudPendiente,
   impresionQueRegresa,
   recienImpresa,
-  formatoDelPrimerTiempo,
-  enEsperaDelHilo,
   UMBRAL_ANTIGUEDAD_FABRICA,
   UMBRAL_FUERA_FABRICA,
   UMBRAL_ESPERA_FABRICA,
@@ -91,11 +88,8 @@ import {
 import { mostrarSigue } from "./barra-sigue";
 import { useAnunciaDeshacer } from "./deshacer-a-la-vista";
 import { FICHA_FORMATO, folioImpreso, formatoAlCompletar, seEmite } from "@/lib/dominio/formatos";
-import {
-  HojaSolicitud,
-  type PendientePorPedir,
-  type SolicitudAbierta,
-} from "./formatos/HojaSolicitud";
+import { porPedirConHoja } from "@/lib/dominio/formatos-pendiente";
+import { HojaSolicitud, type SolicitudAbierta } from "./formatos/HojaSolicitud";
 import { useImpresiones, type Impresiones } from "./formatos/useImpresiones";
 import { HojaRecienImpresa, NoSalioLaHoja } from "./formatos/HojaRecienImpresa";
 import { HojaFormatos, type FormatosAbiertos } from "./formatos/HojaFormatos";
@@ -1443,26 +1437,12 @@ export function ProveedorPiso({
   };
 
   /** Lo que el paciente tiene en «Falta pedir», con la hoja de cada uno: «Formatos» lo avanza. */
-  const porPedirDe = (estanciaId: string): PendientePorPedir[] =>
-    [...abiertosPorId.values()].flatMap(({ x, estancia }) => {
-      const formato = formatoDelPrimerTiempo(x);
-      return estancia === estanciaId &&
-        formato &&
-        seEmite(formato) &&
-        tiempoDe(x) === "pedir" &&
-        !ocultos.has(x.id) &&
-        !enEsperaDelHilo(x.hilo)
-        ? [
-            {
-              id: x.id,
-              formato,
-              texto: textoPendiente(x),
-              pidio: x.creado_por?.nombre ?? null,
-              desde: x.nacio_en ?? x.creado_en,
-            },
-          ]
-        : [];
-    });
+  const porPedirDe = (estanciaId: string) =>
+    porPedirConHoja(
+      [...abiertosPorId.values()].flatMap(({ x, estancia }) =>
+        estancia === estanciaId && !ocultos.has(x.id) ? [x] : [],
+      ),
+    );
 
   /** «Reimprimir solicitud» desde una hoja de cierre: la misma hoja, con su folio. */
   const reimprimir = (p: PendienteDeHoja) => {
@@ -1546,12 +1526,8 @@ export function ProveedorPiso({
         porPedir={formatosDe ? porPedirDe(formatosDe.estanciaId) : []}
         alElegir={(x) =>
           imprimirSolicitud(
-            x.hojaId
-              ? x
-              : {
-                  ...x,
-                  porPedir: porPedirDe(x.estanciaId).filter((y) => y.formato === x.formato),
-                },
+            // Lo que se acaba de dar por hecho y aún se guarda ya no cuenta.
+            x.hojaId ? x : { ...x, desdeFormatos: { omitir: [...ocultos] } },
           )
         }
       />

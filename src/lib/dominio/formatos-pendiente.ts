@@ -3,14 +3,66 @@
  * el pendiente). Los formatos no son por estudio (una hoja sirve para laboratorio y para rayos X), así
  * que se compara lo marcado en la hoja con lo que implica cada pendiente en «Falta pedir». Puro.
  */
-import type {
-  Contenido,
-  ContenidoEstudios,
-  ContenidoReferencia,
-  ContenidoServicios,
-  ContenidoTransfusion,
-  Formato,
+import {
+  enEsperaDelHilo,
+  formatoDelPrimerTiempo,
+  textoPendiente,
+  tiempoDe,
+  type PendienteAbierto,
+} from "@/lib/dominio/censo";
+import {
+  seEmite,
+  type Contenido,
+  type ContenidoEstudios,
+  type ContenidoReferencia,
+  type ContenidoServicios,
+  type ContenidoTransfusion,
+  type Formato,
 } from "./formatos";
+
+/** Un pendiente en «Falta pedir», con la hoja que lo cumple. */
+export interface PendientePorPedir {
+  id: string;
+  formato: Formato;
+  texto: string;
+  pidio: string | null;
+  desde: string;
+}
+
+/** Los que están en «Falta pedir» y tienen hoja que emitir: los que «Formatos» puede avanzar. */
+export function porPedirConHoja(
+  pendientes: readonly Pick<
+    PendienteAbierto,
+    | "id"
+    | "tipo"
+    | "descripcion"
+    | "datos"
+    | "creado_en"
+    | "nacio_en"
+    | "creado_por"
+    | "asignacion"
+    | "solicitud"
+    | "hilo"
+  >[],
+): PendientePorPedir[] {
+  return pendientes.flatMap((x) => {
+    const formato = formatoDelPrimerTiempo(x);
+    return formato && seEmite(formato) && tiempoDe(x) === "pedir" && !enEsperaDelHilo(x.hilo)
+      ? [
+          {
+            id: x.id,
+            formato,
+            texto: textoPendiente(x),
+            pidio: x.creado_por?.nombre ?? null,
+            desde: x.nacio_en ?? x.creado_en,
+          },
+        ]
+      : [];
+  });
+}
+
+/** De cuál es la hoja: de uno, hay que preguntar, o de ninguno. */
+export type Avance<T = PendientePorPedir> = { avanza: T } | { pregunta: T[] } | null;
 
 const llano = (x: string | undefined) =>
   (x ?? "")
@@ -75,7 +127,7 @@ export function queAvanza<T extends { id: string }>(
   hoja: Contenido,
   candidatos: readonly T[],
   implica: Readonly<Record<string, Contenido>>,
-): { avanza: T } | { pregunta: T[] } | null {
+): Avance<T> {
   const posibles = candidatos.flatMap((x) => {
     const c = implica[x.id] ? cubreAlPendiente(formato, hoja, implica[x.id]) : null;
     return c ? [{ x, c }] : [];

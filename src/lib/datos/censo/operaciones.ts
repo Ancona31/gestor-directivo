@@ -1060,13 +1060,35 @@ export interface DeVarias<T> {
   fallas: { id: string; error: string }[];
 }
 
+/** Una de varias, con su clave: repetirla no la hace dos veces. */
+export interface PedidoDeVarias {
+  id: string;
+  clave: string;
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const esUuid = (x: unknown): x is string => typeof x === "string" && UUID.test(x);
+const MAX_VARIAS = 400;
+
+/** Lo que se pide de varias, limpio. Si una no se entiende, no se hace ninguna. */
+function variasValidas(l: unknown): PedidoDeVarias[] {
+  if (
+    !Array.isArray(l) ||
+    !l.length ||
+    l.length > MAX_VARIAS ||
+    !l.every((x) => esUuid(x?.id) && esUuid(x.clave))
+  )
+    throw new ErrorCenso("dato_invalido", "No se entendió cuáles.");
+  return l.map((x) => ({ id: x.id, clave: x.clave }));
+}
+
 /** Una por una. Sin respuesta de la base se cae: no se sabe en qué quedó y se repite con sus claves. */
 async function cadaUna<T>(
-  pedidos: readonly { id: string; clave: string }[],
-  hacer: (p: { id: string; clave: string }) => Promise<T>,
+  pedidos: readonly PedidoDeVarias[],
+  hacer: (p: PedidoDeVarias) => Promise<T>,
 ): Promise<DeVarias<T>> {
   const r: DeVarias<T> = { hechas: [], fallas: [] };
-  for (const p of pedidos) {
+  for (const p of variasValidas(pedidos)) {
     try {
       r.hechas.push(await hacer(p));
     } catch (e) {
@@ -1080,7 +1102,7 @@ async function cadaUna<T>(
 /** Las hojas que salieron juntas: `id` es el de la hoja (`marcarSolicitudImpresa`). */
 export const marcarSolicitudesImpresas = (
   cliente: ClienteSupabase,
-  hojas: readonly { id: string; clave: string }[],
+  hojas: readonly PedidoDeVarias[],
 ) =>
   cadaUna(hojas, async (h) => ({
     hojaId: h.id,
@@ -1090,14 +1112,11 @@ export const marcarSolicitudesImpresas = (
 /** «Ya las entregué sin imprimir»: `id` es el del pendiente. */
 export const solicitarVariasSinImprimir = (
   cliente: ClienteSupabase,
-  pendientes: readonly { id: string; clave: string }[],
+  pendientes: readonly PedidoDeVarias[],
 ) => cadaUna(pendientes, (p) => solicitarSinImprimir(cliente, p.id, p.clave));
 
 /** Las que no salieron: `id` es el de la solicitud (`noSeImprimio`). Regresa los ids que sí volvieron. */
-export const noSeImprimieron = (
-  cliente: ClienteSupabase,
-  solicitudes: readonly { id: string; clave: string }[],
-) =>
+export const noSeImprimieron = (cliente: ClienteSupabase, solicitudes: readonly PedidoDeVarias[]) =>
   cadaUna(solicitudes, async (s) => {
     await noSeImprimio(cliente, s.id, s.clave);
     return s.id;

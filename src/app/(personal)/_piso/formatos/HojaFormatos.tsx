@@ -11,7 +11,8 @@ import {
   type Formato,
 } from "@/lib/dominio/formatos";
 import { hojasEmitidasAccion, type HojaEmitida } from "./acciones";
-import type { PendientePorPedir, SolicitudAbierta } from "./HojaSolicitud";
+import type { PendientePorPedir } from "@/lib/dominio/formatos-pendiente";
+import type { SolicitudAbierta } from "./HojaSolicitud";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 
 const NO_SE_LEYO = { ok: false as const, error: "No hubo conexión. Cierra y vuelve a abrir." };

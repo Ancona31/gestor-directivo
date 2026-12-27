@@ -30,6 +30,7 @@ import {
   solicitarVariasSinImprimir,
   valoracionNoApta,
   type PedidoDelHilo,
+  type PedidoDeVarias,
   type RespuestaHilo,
 } from "@/lib/datos/censo";
 import { capturaConNombre, type ClienteDeCaptura } from "@/lib/datos/censo/exigir-captura";
@@ -120,38 +121,19 @@ export async function marcarSolicitudImpresaAccion(
   });
 }
 
-/** Cada una con su clave, para que repetirlo no la haga dos veces. */
-export interface PedidoDeVarias {
-  id: string;
-  clave: string;
-}
-
-const MAX_VARIAS = 400;
-const validas = (l: unknown): PedidoDeVarias[] | null =>
-  Array.isArray(l) &&
-  l.length > 0 &&
-  l.length <= MAX_VARIAS &&
-  l.every((x) => typeof x?.id === "string" && UUID.test(x.id) && UUID.test(x.clave ?? ""))
-    ? l.map((x) => ({ id: x.id, clave: x.clave }))
-    : null;
-const NO_SE_ENTENDIO = { ok: false as const, error: "No se entendió cuáles." };
-
 /** Las hojas que salieron juntas: cada pendiente pasa a «recabar». Una que falle no detiene a las demás. */
 export async function marcarImpresasAccion(hojas: PedidoDeVarias[]) {
-  const l = validas(hojas);
-  return l ? conCaptura((c) => marcarSolicitudesImpresas(c, l), true, true) : NO_SE_ENTENDIO;
+  return conCaptura((c) => marcarSolicitudesImpresas(c, hojas), true, true);
 }
 
 /** «Ya las entregué sin imprimir», de varios pendientes. */
 export async function entregadasSinImprimirAccion(pendientes: PedidoDeVarias[]) {
-  const l = validas(pendientes);
-  return l ? conCaptura((c) => solicitarVariasSinImprimir(c, l), true, true) : NO_SE_ENTENDIO;
+  return conCaptura((c) => solicitarVariasSinImprimir(c, pendientes), true, true);
 }
 
 /** «No se imprimió»: regresa esas impresiones (o entregas) y nada más (1443). */
 export async function noSeImprimioAccion(solicitudes: PedidoDeVarias[]) {
-  const l = validas(solicitudes);
-  return l ? conCaptura((c) => noSeImprimieron(c, l), true, true) : NO_SE_ENTENDIO;
+  return conCaptura((c) => noSeImprimieron(c, solicitudes), true, true);
 }
 
 /**

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Boton, clases, FilaLista, Hoja, IndicadorActividad, Lista, Modal } from "@/componentes/ui";
 import { haceCuanto, type HojaRegresada } from "@/lib/dominio/censo";
-import { queAvanza } from "@/lib/dominio/formatos-pendiente";
+import type { Avance } from "@/lib/dominio/formatos-pendiente";
 import {
   FICHA_FORMATO,
   LIMITE,
@@ -40,7 +40,8 @@ import { VisorPDF } from "@/componentes/impresion/VisorPDF";
 import { marcarSolicitudImpresaAccion } from "../acciones-ciclo";
 import { AvisoPapel } from "../AvisoPapel";
 import { RenglonInterruptor, useRenglonAbierto, type RenglonAbierto } from "../AjustesDelPendiente";
-import { prepararFormatoAccion, type Preparado } from "./acciones";
+import type { Preparado } from "@/lib/servidor/formatos-avance";
+import { pendienteDeLaHojaAccion, prepararFormatoAccion } from "./acciones";
 import {
   alternar,
   cambiarRenglon,
@@ -80,22 +81,16 @@ export interface SolicitudAbierta {
   texto?: string;
   /** Ya tiene su hoja con folio («No se imprimió»): sale esa misma, sin registrar otra. */
   previa?: HojaRegresada | null;
-  /** Desde «Formatos», sin pendiente: los que esta hoja podría avanzar. */
-  porPedir?: readonly PendientePorPedir[];
+  /**
+   * Desde «Formatos», sin pendiente: el servidor dice cuál avanza lo que se va marcando. `omitir`: los
+   * que se acaban de dar por hechos y aún se guardan.
+   */
+  desdeFormatos?: { omitir: readonly string[] };
   /**
    * Una salida discreta, al pie (la revaloración: «Todavía no está en condiciones»). Devuelve un
    * error o null; sin error, la hoja se cierra.
    */
   aparte?: { texto: string; hacer: () => Promise<string | null> };
-}
-
-/** Un pendiente en «Falta pedir», con la hoja que lo cumple. */
-export interface PendientePorPedir {
-  id: string;
-  formato: Formato;
-  texto: string;
-  pidio: string | null;
-  desde: string;
 }
 
 const RUTA = "/api/formatos";
@@ -230,6 +225,12 @@ export function HojaSolicitud({
   const original = useRef<{ blob: Blob; nombre: string } | null>(null);
   /** «¿De cuál pendiente es?», antes de registrar la hoja: nace ligada a su pendiente. */
   const [pregunta, setPregunta] = useState<"imprimir" | "entregada" | null>(null);
+  /** De qué pendiente es la hoja, como lo contestó el servidor para lo último que se marcó. */
+  const [avance, setAvance] = useState<Avance>(null);
+  const [conAvance, setConAvance] = useState(false);
+  const decision = useRef<{ de: Contenido; r: ReturnType<typeof pendienteDeLaHojaAccion> } | null>(
+    null,
+  );
   const ocupado = fase === "preparando" || fase === "marcando";
 
   const soltarEmitida = useCallback(() => {
@@ -279,26 +280,52 @@ export function HojaSolicitud({
     [abierta],
   );
 
+  /** Pregunta al servidor de qué pendiente es la hoja con ese contenido: una vez por contenido. */
+  const decidir = useCallback(
+    (c: Contenido) => {
+      if (!abierta?.desdeFormatos) return null;
+      if (decision.current?.de === c) return decision.current.r;
+      const esta = {
+        de: c,
+        r: pendienteDeLaHojaAccion(
+          abierta.estanciaId,
+          abierta.formato,
+          c,
+          abierta.desdeFormatos.omitir,
+        ).catch(siFallaLaAccion(() => ({ ok: false as const, error: SIN_CONEXION }))),
+      };
+      decision.current = esta;
+      void esta.r.then((r) => {
+        // Se siguió marcando, o ya es otra hoja.
+        if (decision.current !== esta) return;
+        if (!r.ok) decision.current = null;
+        setAvance(r.ok ? r.valor : null);
+        setConAvance(r.ok);
+      });
+      return esta.r;
+    },
+    [abierta],
+  );
+
   /** Lo que la hoja trae marcado de entrada, con su vista previa. */
   const prepararCaptura = useCallback(
     async (vigente: () => boolean) => {
       if (!abierta) return;
-      const r = await prepararFormatoAccion(
-        abierta.estanciaId,
-        abierta.formato,
-        abierta.pendienteId ?? null,
-        abierta.porPedir?.map((x) => x.id) ?? [],
-      ).catch(siFallaLaAccion(() => ({ ok: false as const, error: SIN_CONEXION })));
+      const r = await prepararFormatoAccion(abierta.estanciaId, abierta.formato, {
+        pendienteId: abierta.pendienteId,
+        desdeFormatos: Boolean(abierta.desdeFormatos),
+        omitir: abierta.desdeFormatos?.omitir,
+      }).catch(siFallaLaAccion(() => ({ ok: false as const, error: SIN_CONEXION })));
       if (!vigente()) return;
       if (!r.ok) {
         setError(r.error);
         return;
       }
-      // Con un solo pendiente por pedir, abre con lo suyo: es a lo que se viene.
-      const { implica } = r.valor;
-      const solo = abierta.porPedir?.length === 1 ? implica[abierta.porPedir[0].id] : undefined;
-      const inicial = solo ?? r.valor.contenido;
+      const inicial = r.valor.contenido;
       setPreparado(r.valor);
+      decision.current = { de: inicial, r: Promise.resolve({ ok: true, valor: r.valor.avance }) };
+      setAvance(r.valor.avance);
+      setConAvance(true);
       setContenido(inicial);
       void generar(inicial);
     },
@@ -324,6 +351,9 @@ export function HojaSolicitud({
     setFase("captura");
     setAviso(null);
     setPregunta(null);
+    decision.current = null;
+    setAvance(null);
+    setConAvance(false);
     setConPrevia(Boolean(abierta.previa));
     if (abierta.previa) {
       void generar(null, abierta.previa.id);
@@ -352,7 +382,10 @@ export function HojaSolicitud({
   const cambiar = (c: Contenido) => {
     setContenido(c);
     if (temporizador.current) window.clearTimeout(temporizador.current);
-    temporizador.current = window.setTimeout(() => void generar(c), 450);
+    temporizador.current = window.setTimeout(() => {
+      void generar(c);
+      void decidir(c);
+    }, 450);
   };
 
   const cerrar = () => {
@@ -380,10 +413,7 @@ export function HojaSolicitud({
     abierta?.ciclo && abierta.pendienteId
       ? { id: abierta.pendienteId, texto: abierta.texto }
       : null;
-  const posible =
-    !suyo && abierta?.porPedir && contenido && preparado
-      ? queAvanza(abierta.formato, contenido, abierta.porPedir, preparado.implica)
-      : null;
+  const posible = !suyo && abierta?.desdeFormatos ? avance : null;
 
   /** La hoja salió: su pendiente pasa a «recabar» (0540); después, `alImpreso`. */
   const salio = async (e: Emitida, senal: AbortSignal) => {
@@ -560,8 +590,26 @@ export function HojaSolicitud({
         avanza: suyo,
       });
     }
-    if (posible && "pregunta" in posible) return setPregunta("imprimir");
-    void registrar(suyo ?? posible?.avanza ?? null);
+    if (suyo || !abierta.desdeFormatos) return void registrar(suyo);
+    void segunSuPendiente("imprimir");
+  };
+
+  /** Desde «Formatos»: sigue con lo que el servidor contestó para lo marcado, o pregunta de cuál es. */
+  const segunSuPendiente = async (que: "imprimir" | "entregada") => {
+    if (!contenido) return;
+    const senal = papel.senal();
+    setError(null);
+    if (que === "imprimir") setFase("preparando");
+    else setSinImprimir(true);
+    const r = await decidir(contenido);
+    if (que === "entregada") setSinImprimir(false);
+    if (senal.aborted) return;
+    if (que === "imprimir") setFase("captura");
+    if (!r) return;
+    if (!r.ok) return setError(r.error);
+    if (r.valor && "pregunta" in r.valor) return setPregunta(que);
+    if (que === "imprimir") void registrar(r.valor?.avanza ?? null);
+    else if (r.valor) void entregada(r.valor.avanza);
   };
 
   /** «Ya la entregué sin imprimir». */
@@ -575,10 +623,8 @@ export function HojaSolicitud({
     setSinImprimir(false);
     if (e) setError(e);
   };
-  /** El de «Ya la entregué»: con la hoja ya registrada, el suyo. */
-  const entregable = emitida
-    ? emitida.avanza
-    : (suyo ?? (posible && "avanza" in posible ? posible.avanza : null));
+  /** El de «Ya la entregué»: con la hoja ya registrada, el suyo. Desde «Formatos», el que se decida. */
+  const entregable = emitida ? emitida.avanza : suyo;
   const preguntaEntregada = !emitida && posible && "pregunta" in posible;
 
   const f = abierta ? FICHA_FORMATO[abierta.formato] : null;
@@ -602,13 +648,13 @@ export function HojaSolicitud({
 
   // Botones del pie según la fase. Siempre hay una salida sin marcar nada.
   const salida =
-    !reimpresion && alSinImprimir && (entregable || preguntaEntregada) ? (
+    !reimpresion && alSinImprimir && (entregable || (!emitida && posible)) ? (
       <Boton
         variante="plano"
         cargando={sinImprimir}
         disabled={ocupado}
         data-sin-imprimir=""
-        onClick={() => (entregable ? void entregada(entregable) : setPregunta("entregada"))}
+        onClick={() => void (entregable ? entregada(entregable) : segunSuPendiente("entregada"))}
       >
         Ya la entregué sin imprimir
       </Boton>
@@ -789,7 +835,7 @@ export function HojaSolicitud({
                 </p>
               ) : null}
             </div>
-            {abierta.porPedir && contenido && preparado && !emitida ? (
+            {abierta.desdeFormatos && contenido && conAvance && !emitida ? (
               <p
                 role="status"
                 className="text-subencabezado text-texto-secundario"

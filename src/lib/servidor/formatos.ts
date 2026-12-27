@@ -37,7 +37,7 @@ import {
   type PersonaFormato,
 } from "@/lib/dominio/formatos";
 import type { Proteccion } from "@/lib/dominio/guardado-personas";
-import { CICLO_DE_SOLICITUD } from "@/lib/dominio/censo";
+import { CICLO_DE_SOLICITUD, type NodoHilo, type TipoPendiente } from "@/lib/dominio/censo";
 import { redaccionDelHilo } from "@/lib/dominio/censo/hilo";
 import { leerHilos, leerSolicitudesYHojas } from "@/lib/datos/censo/lectura";
 import { leerDetalleYaHecho, mensajeYaHecho, yaHechoDeHint } from "@/lib/dominio/censo/ya-hecho";
@@ -61,7 +61,8 @@ export class ErrorFormato extends Error {
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const uuid = (x: unknown): string | null => (typeof x === "string" && UUID.test(x) ? x : null);
+export const uuid = (x: unknown): string | null =>
+  typeof x === "string" && UUID.test(x) ? x : null;
 
 export type ModoFormato = "vista" | "emitir" | "reimprimir_vista" | "reimprimir" | "blanco";
 const MODOS: readonly ModoFormato[] = [
@@ -430,6 +431,17 @@ export async function leerPendienteDeFormato(
     .eq("estancia_id", estanciaId)
     .maybeSingle();
   if (!data || !pendienteAdmiteFormato(data.tipo, formato)) return null;
+  return comoPendienteDeFormato(data, formato, async () =>
+    (await leerHilos(cliente)).nodos.get(data.id),
+  );
+}
+
+/** Lo mismo, con la fila ya leída. `hilo` solo se pide si la hoja se redacta con él. */
+export async function comoPendienteDeFormato(
+  data: { id: string; tipo: TipoPendiente; descripcion: string | null; datos: unknown },
+  formato: Formato,
+  hilo: () => Promise<NodoHilo | undefined> | NodoHilo | undefined,
+): Promise<PendienteDeFormato> {
   const delHilo =
     ["vpo", "vpa", "interconsulta", "estudio_gabinete"].includes(data.tipo) &&
     formato === "servicios"
@@ -439,7 +451,7 @@ export async function leerPendienteDeFormato(
             descripcion: data.descripcion,
             datos: (data.datos ?? {}) as Record<string, unknown>,
           },
-          (await leerHilos(cliente)).nodos.get(data.id),
+          await hilo(),
         )
       : null;
   return {
