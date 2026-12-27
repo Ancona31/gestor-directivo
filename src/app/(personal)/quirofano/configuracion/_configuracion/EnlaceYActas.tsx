@@ -1,10 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { HojaImprimirPDF } from "@/componentes/impresion/HojaImprimirPDF";
 import { Boton, Icono } from "@/componentes/ui";
 import { ElegirFotoOPdf } from "@/componentes/fotos/ElegirFotoOPdf";
 import { RecorteDocumento } from "@/componentes/fotos/RecorteDocumento";
+import { useChoque } from "@/componentes/quirofano/useChoque";
 import { DireccionCorta } from "@/componentes/quirofano/mesa/oficial/DireccionCorta";
 import { HojaCompartir } from "@/componentes/quirofano/mesa/oficial/HojaCompartir";
 import type { Actas, ResumenActa } from "@/lib/datos/quirofano/colegiada-directorio";
@@ -14,6 +15,7 @@ import {
   textoSemana,
 } from "@/lib/dominio/quirofano/acta-colegiada";
 import type { EnlaceDia } from "@/lib/dominio/quirofano/mesa/enlace-dia";
+import { textosDeFoto, vistoDeLaFoto } from "@/lib/dominio/quirofano/choque-acta";
 import { noSabemosSi } from "@/lib/dominio/quirofano/mesa/textos";
 import { crearClaves } from "@/componentes/quirofano/mesa/claves";
 import { TITULO_RECORTE, modoDeRecorteQuirofano } from "@/lib/dominio/quirofano/recorte-fotos";
@@ -21,13 +23,14 @@ import { comprimirFoto } from "@/lib/archivos/comprimir";
 import { subirConProgreso } from "@/app/(personal)/_piso/subida";
 import {
   confirmarFotoActaAccion,
+  descartarFotoActaAccion,
   generarAnexoAccion,
   leerActasAccion,
   prepararFotoActaAccion,
   quitarFotoActaAccion,
   verFotoActaAccion,
 } from "@/lib/servidor/quirofano/acta-colegiada";
-import { fallaDeAccion, siFallaLaAccion } from "@/lib/navegacion/acciones";
+import { fallaDeAccion, fallaDeAccionCallada, siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { useAviso } from "./estado";
 import { Pie, Titulo } from "./Piezas";
 import "./personas.css";
@@ -61,6 +64,7 @@ export function EnlaceYActas({
   const [enlace, setEnlace] = useState(enlaceInicial);
   const [actas, setActas] = useState(actasIniciales);
   const { avisar, aviso } = useAviso();
+  const choque = useChoque(zona);
   /** Cada vez que se abre lee cómo está ahora. */
   const [compartir, setCompartir] = useState(0);
 
@@ -72,6 +76,7 @@ export function EnlaceYActas({
   return (
     <>
       {aviso}
+      {choque.tarjeta}
       {enlace ? (
         <>
           <Titulo>Enlace público de la programación</Titulo>
@@ -188,6 +193,19 @@ function BotonImprimir({
   );
 }
 
+interface FotoElegida {
+  id: string;
+  foto: Blob;
+  mime: string;
+  /** «Tu foto», o el nombre del PDF. */
+  nombre: string;
+  vista: string | null;
+  /** La foto del acta como se veía al elegirla. */
+  visto: ReturnType<typeof vistoDeLaFoto>;
+}
+/** Lo que vale una subida sin ponerse es media hora (privilegiado/foto-acta.ts). */
+const SUBIDA_VIGENTE_MS = 25 * 60_000;
+
 function TarjetaActa({
   a,
   zona,
@@ -207,46 +225,106 @@ function TarjetaActa({
   const [progreso, setProgreso] = useState<number | null>(null);
   // Foto recién elegida, en el paso de recorte: lo que se sube es solo el acta, enderezada.
   const [recortar, setRecortar] = useState<File | null>(null);
+  // La que se eligió y aún no queda en el acta: se cerró la tarjeta o se cortó la conexión.
+  const [elegida, setElegida] = useState<FotoElegida | null>(null);
+  /** Su archivo, si ya subió. */
+  const subida = useRef<{ ficha: string; en: number } | null>(null);
+  const vista = elegida?.vista;
+  useEffect(() => () => (vista ? URL.revokeObjectURL(vista) : undefined), [vista]);
   const semana = textoSemana(a.desde, a.hasta);
+  const choque = useChoque(zona);
 
-  async function subir(f: File) {
+  async function elegir(f: File) {
     let foto: Blob = f;
-    if (f.type !== "application/pdf") {
+    const visto = vistoDeLaFoto(a.foto);
+    const esFoto = f.type !== "application/pdf";
+    if (esFoto) {
       // Como una página de documento de Piso (Adjuntos.tsx, SubirDocumento).
       setProgreso(0);
       const jpeg = await comprimirFoto(f, { ladoMaximo: 1600, calidad: 0.72 }).catch(() => null);
-      if (!jpeg) {
-        setProgreso(null);
+      setProgreso(null);
+      if (!jpeg)
         return avisar({ titulo: "No se pudo preparar la foto. Tómala de nuevo.", tono: "rojo" });
-      }
       foto = jpeg;
     }
     const mime = foto.type || f.type;
     // Antes de subir: el mensaje claro si pesa de más (la base lo vuelve a revisar).
     const problema = problemaFotoActa(mime, foto.size);
-    if (problema) {
-      setProgreso(null);
-      return avisar({ titulo: problema, tono: "rojo" });
-    }
-    setProgreso(0);
-    const r = await prepararFotoActaAccion(a.id, mime, foto.size).catch(fallaDeAccion);
-    if (!r?.ok) {
-      setProgreso(null);
-      return avisar({ titulo: r?.error ?? "No se pudo subir la foto.", tono: "rojo" });
-    }
-    try {
-      await subirConProgreso(r.urlFirmada, foto, mime, setProgreso);
-    } catch {
-      setProgreso(null);
-      return avisar({
-        titulo: "No se pudo subir la foto. Revisa la conexión y vuelve a intentarlo.",
-        tono: "rojo",
-      });
-    }
-    const c = await confirmarFotoActaAccion(a.id, r.ficha).catch(fallaDeAccion);
-    setProgreso(null);
-    if (!c?.ok) return avisar({ titulo: c?.error ?? "No se pudo subir la foto.", tono: "rojo" });
-    avisar({ titulo: "Foto del acta guardada." });
+    if (problema) return avisar({ titulo: problema, tono: "rojo" });
+    const x: FotoElegida = {
+      id: crypto.randomUUID(),
+      foto,
+      mime,
+      nombre: esFoto ? "Tu foto" : f.name,
+      vista: esFoto ? URL.createObjectURL(foto) : null,
+      visto,
+    };
+    subida.current = null;
+    setElegida(x);
+    await poner(x);
+  }
+
+  /** Da de baja lo que ya se había subido y no se va a poner. */
+  function descartar() {
+    const ficha = subida.current?.ficha;
+    subida.current = null;
+    if (ficha) void descartarFotoActaAccion(a.id, ficha).catch(fallaDeAccionCallada);
+  }
+  // Al irse de la pantalla no se deja un archivo suelto.
+  const alIrse = useEffectEvent(descartar);
+  useEffect(() => () => alIrse(), []);
+  function soltar() {
+    descartar();
+    setElegida(null);
+  }
+
+  /** Sube la elegida, si aún no está arriba, y la pone. Repetirlo no la sube otra vez. */
+  async function poner(x: FotoElegida) {
+    if (subida.current && Date.now() - subida.current.en > SUBIDA_VIGENTE_MS) descartar();
+    const r = await choque.guardar({
+      envio: [a.id, x.id],
+      visto: x.visto,
+      lanzar: async (visto, clave) => {
+        if (!subida.current) {
+          setProgreso(0);
+          // Compara antes de reservar: si ya hay otra foto, se pregunta sin haber subido nada.
+          const p = await prepararFotoActaAccion(a.id, x.mime, x.foto.size, visto).catch(
+            fallaDeAccion,
+          );
+          if (!p?.ok) {
+            setProgreso(null);
+            return p;
+          }
+          try {
+            await subirConProgreso(p.urlFirmada, x.foto, x.mime, setProgreso);
+          } catch {
+            setProgreso(null);
+            void descartarFotoActaAccion(a.id, p.ficha).catch(fallaDeAccionCallada);
+            return {
+              ok: false as const,
+              error: "No se pudo subir. Revisa la conexión y vuelve a intentarlo.",
+            };
+          }
+          subida.current = { ficha: p.ficha, en: Date.now() };
+        }
+        setProgreso(1);
+        const c = await confirmarFotoActaAccion(a.id, subida.current.ficha, { visto, clave }).catch(
+          fallaDeAccion,
+        );
+        setProgreso(null);
+        return c;
+      },
+      textos: (d) => textosDeFoto(d, "poner", `Acta núm. ${a.numero}`),
+    });
+    if (r?.ok) {
+      subida.current = null;
+      setElegida(null);
+      avisar({ titulo: "Foto del acta guardada." });
+    } else if (r?.choque) {
+      // «Dejar…»: se enseña la de la otra persona. Con la X, la elegida sigue aquí para volver a intentarlo.
+      if (r.dejo) soltar();
+    } else avisar({ titulo: r?.error ?? "No se pudo guardar la foto.", tono: "rojo" });
+    // También tras un error: si solo se perdió la respuesta, la foto ya quedó y se enseña.
     await alCambiar();
   }
   return (
@@ -346,7 +424,7 @@ function TarjetaActa({
             Ver foto
           </Boton>
         ) : null}
-        {moderador ? (
+        {moderador && !elegida ? (
           a.foto ? (
             <Boton
               variante="plano"
@@ -354,9 +432,16 @@ function TarjetaActa({
               disabled={ocupado}
               onClick={async () => {
                 setOcupado(true);
-                const r = await quitarFotoActaAccion(a.id).catch(fallaDeAccion);
+                const r = await choque.guardar({
+                  envio: [a.id, "quitar", a.foto],
+                  visto: vistoDeLaFoto(a.foto),
+                  lanzar: (visto, clave) =>
+                    quitarFotoActaAccion(a.id, { visto, clave }).catch(fallaDeAccion),
+                  textos: (d) => textosDeFoto(d, "quitar", `Acta núm. ${a.numero}`),
+                });
                 setOcupado(false);
-                if (!r?.ok) avisar({ titulo: r?.error ?? "No se pudo.", tono: "rojo" });
+                if (!r?.ok && !r?.choque)
+                  avisar({ titulo: r?.error ?? "No se pudo.", tono: "rojo" });
                 await alCambiar();
               }}
             >
@@ -381,7 +466,7 @@ function TarjetaActa({
                   alElegir={([f]) => {
                     // La foto (cámara o galería) pasa por el recorte; el PDF, tal cual.
                     if (f.type.startsWith("image/")) setRecortar(f);
-                    else void subir(f);
+                    else void elegir(f);
                   }}
                 />
               )}
@@ -392,14 +477,52 @@ function TarjetaActa({
                 ladoSalida={1600}
                 alUsar={(b) => {
                   setRecortar(null);
-                  void subir(new File([b], "acta-firmada.jpg", { type: "image/jpeg" }));
+                  void elegir(new File([b], "acta-firmada.jpg", { type: "image/jpeg" }));
                 }}
                 alCancelar={() => setRecortar(null)}
               />
             </>
           )
         ) : null}
+        {choque.tarjeta}
       </div>
+      {elegida ? (
+        <div className="cq-fila" data-foto-elegida="">
+          {elegida.vista ? (
+            // eslint-disable-next-line @next/next/no-img-element -- vista previa local (blob:)
+            <img
+              src={elegida.vista}
+              alt=""
+              className="size-11 shrink-0 rounded-[8px] bg-relleno-fuerte object-cover"
+            />
+          ) : (
+            <Icono nombre="clip" tamano={18} className="text-texto-secundario" />
+          )}
+          <span className="cq-k">
+            <span className="break-words">{elegida.nombre}</span>
+            <small aria-live="polite" className="tabular-nums">
+              {progreso !== null ? `Subiendo… ${Math.round(progreso * 100)} %` : "Sin guardar"}
+            </small>
+          </span>
+          {progreso === null ? (
+            <>
+              <Boton
+                variante="gris"
+                tamano="compacto"
+                onClick={() => {
+                  soltar();
+                  void alCambiar();
+                }}
+              >
+                Descartar
+              </Boton>
+              <Boton tamano="compacto" onClick={() => void poner(elegida)}>
+                Guardar foto
+              </Boton>
+            </>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   );
 }

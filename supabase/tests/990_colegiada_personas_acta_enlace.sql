@@ -151,11 +151,11 @@ begin
   assert exists (select from pg_trigger where tgname = 'auditar' and tgrelid = 'public.colegiada_personas'::regclass);
   assert exists (select from pg_trigger where tgname = 'auditar' and tgrelid = 'public.colegiada_actas'::regclass);
   foreach f in array array['app.directorio_colegiada()', 'app.fn_agregar_personas_colegiada(jsonb)',
-                           'app.fn_guardar_persona_colegiada(uuid, jsonb, integer)',
+                           'app.fn_guardar_persona_colegiada(uuid, jsonb, integer, jsonb, uuid)',
                            'app.fn_quitar_persona_colegiada(uuid, uuid, bytea, integer, uuid, integer)', 'app.actas_colegiada()',
                            'app.acta_colegiada(uuid, text)', 'app.fn_generar_anexo(uuid, uuid)',
-                           'app.fn_reservar_foto_acta(uuid, text, bigint)', 'app.fn_poner_foto_acta(uuid, uuid)',
-                           'app.fn_quitar_foto_acta(uuid)', 'app.foto_acta(uuid)',
+                           'app.fn_reservar_foto_acta(uuid, text, bigint, jsonb)', 'app.fn_poner_foto_acta(uuid, uuid, jsonb, uuid)',
+                           'app.fn_quitar_foto_acta(uuid, jsonb, uuid)', 'app.foto_acta(uuid)',
                            'app.fn_programacion_enlace(text, uuid, bytea, integer, uuid, integer, text)',
                            'app.fn_enlace_envio_automatico(boolean)'] loop
     assert has_function_privilege('authenticated', f, 'EXECUTE'), f;

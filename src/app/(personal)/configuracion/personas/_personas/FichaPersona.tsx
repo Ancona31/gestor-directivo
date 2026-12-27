@@ -18,12 +18,14 @@ import {
   aunNoEntra,
   cuandoFue,
   diaCorto,
+  diasDeLaHoja,
   insigniasDe,
   nombreTres,
   sinPin,
   textoDeSuCodigo,
   textoEnvio,
   textoUltimoIngreso,
+  textoSinCodigo,
   tipoDeCodigoPara,
   type PersonaAcceso,
 } from "@/lib/acceso/accesos-jefatura";
@@ -292,7 +294,11 @@ export function FichaPersona({
   }
 
   const estadoAcceso = acceso ? insigniasDe(acceso, anio) : [];
-  const faltaEntrar = p.activo && !termino && aunNoEntra(acceso);
+  const sinCodigo = acceso && textoSinCodigo(acceso, hoy, anio);
+  // Al suplente de fuera que hoy no puede tener código no le falta nada: se dicen sus fechas.
+  const faltaPin = sinPin(acceso) && !sinCodigo;
+  const deFuera = Boolean(acceso && acceso.fuera !== undefined);
+  const faltaEntrar = p.activo && !termino && !sinCodigo && aunNoEntra(acceso);
   const envio = acceso && !acceso.ultimoIngreso ? textoEnvio(acceso, new Date(), zona) : null;
   const tipoCodigo = acceso ? tipoDeCodigoPara(acceso) : "alta";
   const nEquipos = equipos?.length ?? acceso?.equipos ?? p.dispositivos;
@@ -341,7 +347,10 @@ export function FichaPersona({
               </Insignia>
             ) : null}
             {faltaEntrar ? <Insignia tono="naranja">Aún no entra</Insignia> : null}
-            {(termino || faltaEntrar ? [] : estadoAcceso).map((i) => (
+            {(termino || (faltaEntrar && !deFuera)
+              ? []
+              : estadoAcceso.slice(faltaEntrar ? -1 : 0)
+            ).map((i) => (
               <Insignia key={i.texto} tono={TONO_INSIGNIA[i.tono]}>
                 {i.texto}
               </Insignia>
@@ -513,13 +522,13 @@ export function FichaPersona({
               ? porCerrar
                 ? "Se cierra hoy"
                 : "Cerrado"
-              : sinPin(acceso)
+              : faltaPin
                 ? "Falta su PIN"
                 : acceso
-                  ? (estadoAcceso[0]?.texto ?? "Activo")
+                  ? (estadoAcceso.at(deFuera ? -1 : 0)?.texto ?? "Activo")
                   : "Activo"
         }
-        atencion={p.activo && !termino && (sinPin(acceso) || Boolean(p.pinBloqueadoHasta))}
+        atencion={p.activo && !termino && (faltaPin || Boolean(p.pinBloqueadoHasta))}
         abierta
       >
         {acceso ? (
@@ -540,7 +549,9 @@ export function FichaPersona({
                       .join(" · "))
               }
             />
-            {termino ? null : (
+            {termino ? null : sinCodigo ? (
+              <FilaLista icono="reloj" colorIcono="gris" titulo={sinCodigo} />
+            ) : (
               <FilaLista
                 icono="enviar"
                 colorIcono="azul"
@@ -905,7 +916,7 @@ export function FichaPersona({
                 grupo: esBase ? "Médico de base" : "Residente",
                 codigo,
                 venceEn,
-                fin: x.fin,
+                ...diasDeLaHoja(x),
               },
             ]);
             setHojaAbierta(true);

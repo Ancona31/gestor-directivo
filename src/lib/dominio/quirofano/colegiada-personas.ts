@@ -52,6 +52,8 @@ export interface ServicioDirectorio {
 }
 
 export interface Directorio {
+  /** La zona del hospital (1444). */
+  zona: string | null;
   estrenado: boolean;
   servicios: ServicioDirectorio[];
   personas: PersonaColegiada[];
@@ -86,6 +88,7 @@ export function directorioDeLaBase(datos: unknown): Directorio {
   const servicios = Array.isArray(d.servicios) ? d.servicios : [];
   const personas = Array.isArray(d.personas) ? d.personas : [];
   return {
+    zona: typeof d.zona === "string" ? d.zona : null,
     estrenado: d.estrenado === true,
     servicios: servicios.map((x) => {
       const s = x as Record<string, unknown>;
