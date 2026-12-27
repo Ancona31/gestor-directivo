@@ -7,7 +7,7 @@ import { ETIQUETA_ESTADO } from "./etiquetas";
 import { textoEsperaCama } from "./espera";
 import type { LugarEspera } from "./espera";
 import type { DecisionTomada } from "./hilo";
-import type { EstadoEstancia, ValorActualizacion } from "./tipos";
+import type { EstadoEstancia, ResultadoValoracion, ValorActualizacion } from "./tipos";
 
 /** La cama es un solo dato: cuál, y si es de otro servicio. */
 export interface CamaVista {
@@ -134,6 +134,11 @@ export interface Vigente {
   valoracion: { id: string; quien: string; respuesta: string; motivo: string | null } | null;
   /** Lo que se decide de sus valoraciones, la última decidida al final. Solo se lee al contestar una. */
   decisiones: readonly DecisionVista[] | null;
+  /** Lo que se captura en «Completar protocolo»; solo ahí se lee. */
+  vpo?: ValoracionVista | null;
+  vpa?: ValoracionVista | null;
+  labs?: LaboratoriosVistos;
+  estudios?: readonly EstudioAbierto[];
 }
 export interface DecisionVista {
   id: string;
@@ -141,6 +146,16 @@ export interface DecisionVista {
   /** null: sin decidir. «jefe»: se le pasó a la jefatura. */
   decision: DecisionTomada | "jefe" | null;
 }
+type ValoracionVista = { id: string; resultado: ResultadoValoracion; nota: string | null };
+export interface LaboratoriosVistos {
+  /** Lo último de cada uno, y de qué toma. */
+  valores: Partial<Record<"hb" | "tp" | "plaquetas" | "glucosa" | "tsh", LaboratorioVisto>>;
+  /** Su pendiente: null si no está abierto. */
+  pedido: "por_pedir" | "pedidos" | null;
+}
+type LaboratorioVisto = { id: string; valor: number };
+/** El estudio que sigue pendiente. */
+export type EstudioAbierto = { id: string; tipo: "ecg" | "rx_lesion" | "rx_torax" };
 
 /** De eso, lo que enseña un embudo: va con su guardado, y la base no guarda si otra persona cambió algo (1459). */
 export type LoVistoDelEmbudo = Visto<Partial<Vigente>>;
@@ -191,5 +206,11 @@ export function vigenteValido(x: unknown): Vigente | null {
     hoy: o.hoy as Vigente["hoy"],
     valoracion: o.valoracion as Vigente["valoracion"],
     decisiones: (o.decisiones ?? null) as Vigente["decisiones"],
+    ...(o.labs !== undefined && {
+      vpo: o.vpo as Vigente["vpo"],
+      vpa: o.vpa as Vigente["vpa"],
+      labs: o.labs as Vigente["labs"],
+      estudios: o.estudios as Vigente["estudios"],
+    }),
   };
 }

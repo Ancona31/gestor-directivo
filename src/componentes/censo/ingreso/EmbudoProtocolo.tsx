@@ -47,12 +47,15 @@ import {
   type ConfigCenso,
   type ResultadoValoracion,
   type TipoPendiente,
+  type Vigente,
 } from "@/lib/dominio/censo";
 import { guardarProtocolo, type ClavesProtocolo } from "@/app/(personal)/censo/ingresar/acciones";
 import {
   definicionProtocolo,
   definicionesLabs,
+  faltaConLoContestado,
   formatoLab,
+  guardaAlgoDelProtocolo,
   minusculaInicial,
   protocoloEnBlanco,
   renglonesProtocolo,
@@ -75,6 +78,7 @@ import {
   esRenglonClasico,
   type FijoBateria,
 } from "@/lib/dominio/censo";
+import { useVigente } from "@/componentes/censo/salidas/vigente";
 import { tituloDeError, TEXTO_SIN_RESPUESTA } from "@/lib/navegacion/acciones";
 
 const VERSION = 1;
@@ -98,6 +102,8 @@ export interface PacienteProtocolo {
   demasLabs?: { nombre: string; valor: string; fecha: string; fuera: boolean }[];
   valoraciones: { vpo: ResultadoValoracion | null; vpa: ResultadoValoracion | null };
   pendientes: TipoPendiente[];
+  /** El abierto que cierra cada valoración. */
+  porCerrar: { vpo: string | null; vpa: string | null };
   grave: boolean;
   impedimentos: string[];
 }
@@ -106,7 +112,13 @@ interface Contenido {
   p: DatosProtocolo;
   flujo: EstadoFlujo;
   claves: ClavesProtocolo;
+  /** Cómo estaba el paciente al contestar. Un borrador de antes no los trae. */
+  vigente?: Vigente | null;
+  labsQueFaltaban?: ClaveLab[];
 }
+/** El resumen es largo: el error queda al final y hay que llevarlo a la vista. */
+const aLaVista = (n: HTMLElement | null) => n?.scrollIntoView({ block: "nearest" });
+const REVISA = ["vpo", "vpa", "labs", "estudios"] as const;
 
 interface Estado {
   p: DatosProtocolo;
@@ -120,10 +132,11 @@ interface Estado {
 
 export function EmbudoProtocolo({
   paciente,
-  falta,
+  falta: faltaAhora,
   config: cfg,
   espacio,
   otros = [],
+  siNada,
 }: {
   paciente: PacienteProtocolo;
   falta: FaltaProtocolo;
@@ -135,11 +148,12 @@ export function EmbudoProtocolo({
    * nunca dice «Tiene protocolo completo».
    */
   otros?: readonly { texto: string }[];
+  /** Ya no hay qué capturar: se enseña esto, salvo que haya algo contestado sin guardar. */
+  siNada?: React.ReactNode;
 }) {
   const router = useRouter();
-  const def = useMemo(() => definicionProtocolo(falta), [falta]);
   const labsDef = useMemo(() => definicionesLabs(cfg), [cfg]);
-  const primero = def.pasos(protocoloEnBlanco())[0];
+  const primero = definicionProtocolo(() => faltaAhora).pasos(protocoloEnBlanco())[0];
   const [abierto, setAbierto] = useState(true);
   const [claves, setClaves] = useState<ClavesProtocolo>(() => ({
     labs: nuevaClave(),
@@ -163,6 +177,9 @@ export function EmbudoProtocolo({
     | { tipo: "kp"; texto: string }
     | { tipo: "esperar"; notaYa?: boolean; riesgo?: Estado["riesgo"] }
     | { tipo: "reiniciar"; estado: Estado };
+  const [labsQueFaltaban, setLabsQueFaltaban] = useState(faltaAhora.labs);
+  const faltaCon = (p: DatosProtocolo) => faltaConLoContestado(faltaAhora, p, labsQueFaltaban);
+  const def = definicionProtocolo(faltaCon);
   function reductor(e: Estado, a: Accion): Estado {
     const entrar = (flujo: EstadoFlujo, dir: 1 | -1, p = e.p): Estado => ({
       ...e,
@@ -212,7 +229,12 @@ export function EmbudoProtocolo({
   }));
   const { p, flujo } = e;
   const paso = flujo.actual;
+  const falta = faltaCon(p);
   const ocupado = e.ocupado || enviando || confirmando;
+  const hayAlgo = Object.keys(flujo.marcas).length > 0;
+  const vigente = useVigente({ contestando: hayAlgo || ocupado, revisa: REVISA });
+  /** Mientras se guarda no se avisa de lo que cambió: puede ser lo propio. */
+  const [avisosFijos, setAvisosFijos] = useState<typeof vigente.cambios | null>(null);
 
   // Borrador: uno por paciente; se retoma solo al volver a abrir su protocolo.
   useEffect(() => {
@@ -220,6 +242,8 @@ export function EmbudoProtocolo({
     if (b && estadoFlujoValido(b.datos.flujo)) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- sessionStorage solo existe en el navegador
       setClaves(b.datos.claves);
+      setLabsQueFaltaban(b.datos.labsQueFaltaban ?? faltaAhora.labs);
+      vigente.retomar(b.datos.vigente, false);
       enviar({
         tipo: "reiniciar",
         estado: {
@@ -236,7 +260,6 @@ export function EmbudoProtocolo({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const hayAlgo = Object.keys(flujo.marcas).length > 0;
   useEffect(() => {
     if (!hayAlgo || !abierto) return;
     const t = window.setTimeout(() => {
@@ -246,11 +269,12 @@ export function EmbudoProtocolo({
         version: VERSION,
         titulo: "Borrador · Protocolo",
         detalle: `${paciente.nombre} · ${faltan ? `faltan ${faltan}` : "en el resumen"}`,
-        datos: { p, flujo, claves },
+        datos: { p, flujo, claves, vigente: vigente.loVisto(), labsQueFaltaban },
       });
     }, 250);
     return () => window.clearTimeout(t);
-  }, [hayAlgo, abierto, p, flujo, claves, def, espacio, paciente]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- lo demás se lee al guardarlo
+  }, [hayAlgo, abierto, p, flujo, claves, labsQueFaltaban, espacio, paciente]);
   useEffect(
     () => () => {
       if (temporizador.current !== null) window.clearTimeout(temporizador.current);
@@ -315,17 +339,31 @@ export function EmbudoProtocolo({
     enviandoRef.current = true;
     setEnviando(true);
     setError(null);
+    setAvisosFijos(vigente.cambios);
+    let guardado = false;
     try {
+      const no = await vigente.revisar();
+      if (no) {
+        setError({ codigo: "dato", texto: no });
+        return;
+      }
       const r = await guardarProtocolo({
         estanciaId: paciente.estanciaId,
         falta,
         datos: p,
         claves,
+        pendientes: paciente.porCerrar,
       });
       if (r.ok) {
+        guardado = true;
         quitarBorrador(espacio, paciente.estanciaId);
         router.replace(`/censo/ingresar/listo?e=${paciente.estanciaId}&r=protocolo`);
         return;
+      }
+      if (r.codigo === "regla") {
+        // La base ya dijo por qué no: se pone al día y con eso se decide.
+        vigente.seRechazo();
+        vigente.ponerAlDia();
       }
       setError({ codigo: r.codigo, texto: r.error });
     } catch {
@@ -340,6 +378,7 @@ export function EmbudoProtocolo({
     } finally {
       enviandoRef.current = false;
       setEnviando(false);
+      if (!guardado) setAvisosFijos(null);
     }
   }
 
@@ -350,7 +389,7 @@ export function EmbudoProtocolo({
     const nuevo = renglones.includes(k) ? nuevos[k] : undefined;
     if (typeof nuevo === "number") return k === "plaquetas" ? nuevo * 1000 : nuevo;
     // Una toma vencida (0155) falta para el protocolo: no cuenta en el semáforo de "cómo queda".
-    if (falta.labs.includes(k)) return null;
+    if (faltaAhora.labs.includes(k)) return null;
     return paciente.labs[k]?.valor ?? null;
   };
   const abiertos = paciente.pendientes.filter(
@@ -382,7 +421,7 @@ export function EmbudoProtocolo({
     cfg,
   );
   const quedan: { texto: string }[] = [];
-  const labsFaltan = falta.labs.filter((k) => typeof nuevos[k] !== "number");
+  const labsFaltan = faltaAhora.labs.filter((k) => typeof nuevos[k] !== "number");
   if (labsFaltan.length)
     quedan.push({
       texto:
@@ -395,6 +434,11 @@ export function EmbudoProtocolo({
       quedan.push({ texto: ETIQUETA_PENDIENTE[t] });
 
   const RES = ETIQUETA_RESULTADO_VALORACION;
+  /** La que ya capturó otra persona, si ya no falta. */
+  const yaDada = (k: "vpo" | "vpa") => {
+    const r = paciente.valoraciones[k];
+    return r && !faltaAhora[k] ? RES[r] : null;
+  };
   const pantalla = (): {
     seccion?: string;
     pregunta: string;
@@ -404,7 +448,7 @@ export function EmbudoProtocolo({
   } => {
     switch (paso) {
       case "pl": {
-        const nombres = falta.labs.map((k) =>
+        const nombres = (faltaAhora.labs.length ? faltaAhora : falta).labs.map((k) =>
           k === "tp" ? "TP" : k === "tsh" ? "TSH" : labsDef[k].nombre.toLowerCase(),
         );
         const y =
@@ -771,7 +815,7 @@ export function EmbudoProtocolo({
                   <FilaResumen
                     id="s-vpo"
                     clave="VPO"
-                    valor={p.vpo && p.vpo !== "pedir" ? RES[p.vpo] : "—"}
+                    valor={p.vpo && p.vpo !== "pedir" ? RES[p.vpo] : (yaDada("vpo") ?? "—")}
                     detalle={
                       p.vpo === "no_apto"
                         ? p.vpoNota?.trim() || "Sin motivo"
@@ -781,7 +825,8 @@ export function EmbudoProtocolo({
                     }
                     tono={p.vpo === "no_apto" ? "rojo" : undefined}
                     etiqueta={
-                      !p.vpo || p.vpo === "pedir" || (p.vpo !== "apto" && !p.vpoNota?.trim())
+                      ((!p.vpo || p.vpo === "pedir") && !yaDada("vpo")) ||
+                      (p.vpo && p.vpo !== "pedir" && p.vpo !== "apto" && !p.vpoNota?.trim())
                         ? "pendiente"
                         : null
                     }
@@ -796,7 +841,7 @@ export function EmbudoProtocolo({
                   <FilaResumen
                     id="s-vpa"
                     clave="VPA"
-                    valor={p.vpa && p.vpa !== "pedir" ? RES[p.vpa] : "—"}
+                    valor={p.vpa && p.vpa !== "pedir" ? RES[p.vpa] : (yaDada("vpa") ?? "—")}
                     detalle={
                       p.vpa === "no_apto"
                         ? p.vpaNota?.trim() || "Sin motivo"
@@ -806,7 +851,8 @@ export function EmbudoProtocolo({
                     }
                     tono={p.vpa === "no_apto" ? "rojo" : undefined}
                     etiqueta={
-                      !p.vpa || p.vpa === "pedir" || (p.vpa !== "apto" && !p.vpaNota?.trim())
+                      ((!p.vpa || p.vpa === "pedir") && !yaDada("vpa")) ||
+                      (p.vpa && p.vpa !== "pedir" && p.vpa !== "apto" && !p.vpaNota?.trim())
                         ? "pendiente"
                         : null
                     }
@@ -820,7 +866,7 @@ export function EmbudoProtocolo({
               </GrupoResumen>
               <PendientesResumen pendientes={quedan} />
               {error ? (
-                <div className="mt-4">
+                <div key={error.texto} ref={aLaVista} className="mt-4">
                   <Aviso
                     tono={
                       error.codigo === "dato" || error.codigo === "regla" ? "atencion" : "error"
@@ -848,6 +894,7 @@ export function EmbudoProtocolo({
       }
     }
   };
+  if (siNada && !guardaAlgoDelProtocolo(p)) return siNada;
   const v = pantalla();
 
   return (
@@ -881,6 +928,13 @@ export function EmbudoProtocolo({
       }}
       ocupado={enviando}
     >
+      {(avisosFijos ?? vigente.cambios).map((x) => (
+        <div key={x.dato} data-cambio={x.dato} className="mb-3">
+          <Aviso tono="atencion" titulo={x.titulo} anunciar="cortes">
+            {x.ahora}
+          </Aviso>
+        </div>
+      ))}
       {v.contenido}
     </EmbudoGuiado>
   );

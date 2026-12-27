@@ -34,6 +34,7 @@ import {
 } from "@/lib/datos/censo";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import type { Resultado } from "@/lib/datos/errores";
+import { errorCenso } from "./errores";
 import { sesionDeCaptura } from "./sesion";
 import {
   leerCirugiasLigables,
@@ -181,7 +182,7 @@ async function pendienteAbierto(
   estanciaId: string,
   tipo: TipoPendiente,
 ): Promise<string | null> {
-  const { data } = await cliente
+  const { data, error } = await cliente
     .from("pendientes")
     .select("id")
     .eq("estancia_id", estanciaId)
@@ -189,6 +190,7 @@ async function pendienteAbierto(
     .eq("estado", "abierto")
     .limit(1)
     .maybeSingle();
+  if (error) throw errorCenso(error);
   return data?.id ?? null;
 }
 
@@ -475,6 +477,8 @@ export async function guardarProtocoloCompleto(
     falta: FaltaProtocolo;
     datos: DatosProtocolo;
     claves: ClavesProtocolo;
+    /** El pendiente abierto que cierra cada valoración: si otra persona ya lo cerró, la base no la guarda. */
+    pendientes?: { vpo: string | null; vpa: string | null };
   },
 ): Promise<Respuesta<{ estado: EstadoEstancia }>> {
   const { estanciaId, falta, datos, claves } = entrada ?? ({} as typeof entrada);
@@ -535,6 +539,7 @@ export async function guardarProtocoloCompleto(
               ? undefined
               : (tipo === "vpo" ? datos.vpoNota : datos.vpaNota)?.trim() || undefined,
           clave: tipo === "vpo" ? claves.vpo : claves.vpa,
+          pendiente: entrada.pendientes?.[tipo] ?? undefined,
         });
     }
     const { data: e } = await cliente

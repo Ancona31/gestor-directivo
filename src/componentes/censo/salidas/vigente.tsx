@@ -9,6 +9,8 @@ import { createContext, useContext, useEffect, useRef, useState, useTransition }
 import type { ReactNode } from "react";
 import { empezarActualizacion, esperarLoDeAhora } from "@/app/(personal)/_piso/actualizando";
 import {
+  ETIQUETA_PENDIENTE,
+  ETIQUETA_RESULTADO_VALORACION,
   ETIQUETA_VALOR_ACTUALIZACION,
   escribirDatoDeCama,
   vigenteValido,
@@ -28,6 +30,8 @@ interface DelPaciente {
   estanciaId: string;
   /** El pendiente de la valoración que se contesta. */
   valoracion: string | null;
+  /** En «Completar protocolo»: se lee también lo que ahí se captura. */
+  protocolo?: boolean;
   ahora: Vigente;
 }
 const Contexto = createContext<DelPaciente | null>(null);
@@ -50,6 +54,10 @@ const YA_CAMBIO: Record<DatoVigente, string> = {
   pendientes: "Cambiaron sus pendientes",
   hoy: "Ya lo actualizaron",
   valoracion: "Ya contestaron esta valoración",
+  vpo: "Ya contestaron la VPO",
+  vpa: "Ya contestaron la VPA",
+  labs: "Cambiaron sus laboratorios",
+  estudios: "Cambiaron sus estudios",
   decisiones: "Ya se decidió",
 };
 const RESPUESTA: Record<string, string> = {
@@ -58,6 +66,17 @@ const RESPUESTA: Record<string, string> = {
   pidio_y_vuelve: "Pidió algo y vuelve a valorar",
   pidio_y_no_vuelve: "Pidió algo más y ya no vuelve",
 };
+
+const LABORATORIO = { hb: "Hb", tp: "TP", plaquetas: "Plaquetas", glucosa: "Glucosa", tsh: "TSH" };
+
+function decirLabs(l: Vigente["labs"]): string {
+  const valores = (Object.keys(LABORATORIO) as (keyof typeof LABORATORIO)[]).flatMap((k) => {
+    const x = l?.valores[k];
+    return x ? [`${LABORATORIO[k]} ${x.valor.toLocaleString("es-MX")}`] : [];
+  });
+  const pedido = l?.pedido && { por_pedir: "falta pedirlos", pedidos: "ya se pidieron" }[l.pedido];
+  return [...valores, pedido].filter(Boolean).join(" · ") || "sin resultados";
+}
 
 const DECISION: Record<NonNullable<DecisionVista["decision"]>, string> = {
   se_va_sin_operarse: "Se va sin operarse",
@@ -78,6 +97,15 @@ function decirAhora(d: DatoVigente, v: Vigente): string {
     return x
       ? `Ahora: ${[x.quien, RESPUESTA[x.respuesta], x.motivo].filter(Boolean).join(" · ")}`
       : "Ahora: sin respuesta";
+  }
+  if (d === "vpo" || d === "vpa") {
+    const x = v[d];
+    return `Ahora: ${x ? [ETIQUETA_RESULTADO_VALORACION[x.resultado], x.nota].filter(Boolean).join(" · ") : "sin resultado"}`;
+  }
+  if (d === "labs") return `Ahora: ${decirLabs(v.labs)}`;
+  if (d === "estudios") {
+    const faltan = (v.estudios ?? []).map((x) => ETIQUETA_PENDIENTE[x.tipo]);
+    return `Ahora: ${faltan.length ? `faltan ${faltan.join(", ")}` : "ninguno pendiente"}`;
   }
   if (d === "decisiones") {
     const x = v.decisiones?.findLast((y) => y.decision);
@@ -166,9 +194,14 @@ export function memoriaDeLoVisto(primera: Lectura) {
 }
 
 /** Lo que la base dice en este momento; null si ya no está en el censo. Lanza si no se pudo leer. */
-async function leerAhora(estanciaId: string, valoracion: string | null): Promise<Vigente | null> {
+async function leerAhora({
+  estanciaId,
+  valoracion,
+  protocolo,
+}: DelPaciente): Promise<Vigente | null> {
   const consulta = new URLSearchParams({ estancia: estanciaId });
   if (valoracion) consulta.set("valoracion", valoracion);
+  if (protocolo) consulta.set("protocolo", "1");
   const r = await leerApi(`/api/censo/vigente?${consulta}`, AbortSignal.timeout(TOPE_LECTURA_MS));
   const { valor } = (await r.json()) as { valor: unknown };
   const v = vigenteValido(valor);
@@ -266,7 +299,7 @@ export function useVigente({
       if (de && revisados.length) {
         let enLaBase: Vigente | null;
         try {
-          enLaBase = await leerAhora(de.estanciaId, de.valoracion);
+          enLaBase = await leerAhora(de);
         } catch (e) {
           // La sesión terminó, o el equipo ya es de otra persona: eso es lo que se dice.
           return e instanceof FallaDeLectura && e.sesionVencida ? e.message : SIN_LEER;
@@ -295,5 +328,6 @@ export function useVigente({
       return CAMBIO_AL_ELEGIR;
     },
     seRechazo: memoria.seRechazo,
+    ponerAlDia,
   };
 }

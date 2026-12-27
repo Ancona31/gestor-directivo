@@ -14,7 +14,7 @@ function cliente(tablas: Record<string, Partial<Respuesta>>) {
     pedidas.push(tabla);
     const r: Respuesta = { data: null, error: null, ...tablas[tabla] };
     const q: Record<string, unknown> = {};
-    for (const m of ["select", "eq", "is", "order", "limit", "or"])
+    for (const m of ["select", "eq", "in", "is", "order", "limit", "or"])
       q[m] = (...a: unknown[]) => {
         if (m === "or" || m === "is") filtros.push(`${tabla}: ${a.join(" ")}`);
         return q;
@@ -88,5 +88,61 @@ describe("leerVigente", () => {
       [tabla]: { data: null, error: { code: "08006", message: "sin red" } },
     });
     await expect(leerVigente(c, ID, VPO)).rejects.toThrow();
+  });
+
+  describe("de «Completar protocolo»", () => {
+    const lab = (id: string, x: object) => ({
+      id,
+      hb: null,
+      tp: null,
+      plaquetas: null,
+      glucosa: null,
+      tsh: null,
+      ...x,
+    });
+    const TODO = {
+      estancias: { data: FILA },
+      valoraciones: {
+        data: [
+          { id: "v2", tipo: "vpo", resultado: "apto", nota: null },
+          { id: "v1", tipo: "vpo", resultado: "no_apto", nota: "Tos" },
+        ],
+      },
+      laboratorios: {
+        data: [lab("l2", { hb: 12 }), lab("l1", { hb: 9, plaquetas: 200000 })],
+      },
+      pendientes: {
+        data: [
+          { id: "a", tipo: "ecg" },
+          { id: "b", tipo: "labs_prequirurgicos" },
+        ],
+      },
+      pendiente_solicitudes: { data: [{ id: "s" }] },
+    };
+    it("lo último de cada cosa y lo que sigue pendiente", async () => {
+      expect(await leerVigente(cliente(TODO).c, ID, null, true)).toMatchObject({
+        vpo: { id: "v2", resultado: "apto", nota: null },
+        vpa: null,
+        labs: {
+          valores: { hb: { id: "l2", valor: 12 }, plaquetas: { id: "l1", valor: 200000 } },
+          pedido: "pedidos",
+        },
+        estudios: [{ id: "a", tipo: "ecg" }],
+      });
+    });
+    it("los demás embudos no lo leen", async () => {
+      const { c, pedidas } = cliente(TODO);
+      expect(await leerVigente(c, ID)).not.toHaveProperty("labs");
+      expect(pedidas).not.toContain("laboratorios");
+    });
+    it.each(["valoraciones", "laboratorios", "pendiente_solicitudes"])(
+      "si no se pudo leer %s, falla entera",
+      async (tabla) => {
+        const mal = { data: null, error: { code: "08006", message: "sin red" } };
+        await expect(
+          leerVigente(cliente({ ...TODO, [tabla]: mal }).c, ID, null, true),
+        ).rejects.toThrow();
+      },
+    );
   });
 });
