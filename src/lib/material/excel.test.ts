@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  avisoDePocasClaves,
   acomodoGuardadoDe,
   acomodoParaGuardar,
   claveDeRenglon,
@@ -582,7 +583,7 @@ describe("los datos deciden qué columna es", () => {
     );
   });
 
-  it("casi ninguna clave válida tampoco deja seguir", () => {
+  it("pocas claves válidas: avisa y deja seguir", () => {
     const x = leer(
       hoja(
         "A",
@@ -591,8 +592,9 @@ describe("los datos deciden qué columna es", () => {
         10,
       ),
     );
-    expect(impideSeguir(x.l!, x.r!)).toBe(
-      "Solo 1 de 10 renglones sale con una clave válida: revisa la columna de la clave",
+    expect(impideSeguir(x.l!, x.r!)).toBeNull();
+    expect(avisoDePocasClaves(x.l!, x.r!)).toBe(
+      "Solo 1 de 10 renglones sale con una clave válida: revisa que la columna sea la correcta",
     );
   });
 

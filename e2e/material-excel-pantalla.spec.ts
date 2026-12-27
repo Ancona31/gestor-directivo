@@ -303,4 +303,21 @@ test("con dudas o sin claves válidas no se puede seguir", async ({ page }) => {
   await expect(asiEstaBien(page)).toHaveAccessibleDescription(
     "Ningún renglón sale con una clave válida: revisa la columna de la clave",
   );
+
+  // Con pocas claves válidas avisa, pero deja seguir.
+  await subir(page, {
+    nombre: "Con renglones sin clave",
+    filas: [
+      ["CLAVE", "DESCRIPCIÓN", "PRECIO UNITARIO"],
+      [claves[0][0], claves[0][1], 100],
+      ...Array.from({ length: 9 }, (_, i): Celda[] => [
+        `S/C ${i + 1}`,
+        `Pieza sin clave ${i + 1}`,
+        50,
+      ]),
+    ],
+  });
+  await expect(asiEstaBien(page)).toHaveAccessibleDescription(/^Solo 1 de 10 renglones sale/);
+  await asiEstaBien(page).click();
+  await expect(page.getByText(/por decidir/).first()).toBeVisible();
 });

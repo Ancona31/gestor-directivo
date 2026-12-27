@@ -44,6 +44,7 @@ import {
   colsDeClave,
   columnasDe,
   ETIQUETA_CAMPO,
+  avisoDePocasClaves,
   faltaParaLeer,
   FILAS_DE_ENCABEZADO,
   impideSeguir,
@@ -235,7 +236,8 @@ export function SubirExcel({
         );
       setArchivo({ nombre: f.name, libro });
       setLectura(l);
-      setCambiar(impideSeguir(l, leerRenglones(libro, l)) !== null);
+      const r = leerRenglones(libro, l);
+      setCambiar((impideSeguir(l, r) ?? avisoDePocasClaves(l, r)) !== null);
       olvidarCotejo();
     } catch (e) {
       setArchivo(null);
@@ -406,6 +408,7 @@ export function SubirExcel({
   const faltan = elementos ? pendientes(elementos) : 0;
   /** Por qué todavía no se puede tocar «Así está bien»; se quita solo al corregirlo. */
   const impide = lectura && leido ? impideSeguir(lectura, leido) : null;
+  const pocas = lectura && leido ? avisoDePocasClaves(lectura, leido) : null;
 
   return (
     <div
@@ -508,13 +511,13 @@ export function SubirExcel({
               ) : null}
               <Barra
                 texto={
-                  impide ? (
+                  impide || pocas ? (
                     <span
                       id={idImpide}
                       className="inline-flex items-center gap-1.5 text-naranja-texto"
                     >
                       <Icono nombre="atencion" tamano={15} grosor={2.4} className="shrink-0" />
-                      {impide}
+                      {impide ?? pocas}
                     </span>
                   ) : null
                 }
@@ -535,7 +538,7 @@ export function SubirExcel({
                   tamano="grande"
                   onClick={confirmarColumnas}
                   disabled={!!impide}
-                  aria-describedby={impide ? idImpide : undefined}
+                  aria-describedby={impide || pocas ? idImpide : undefined}
                   cargando={ocupado}
                   textoCargando="Comparando…"
                 >
