@@ -373,9 +373,9 @@ Palabras de Ángel, en `docs/especificacion/origen/material-de-osteosintesis.md`
   - Las dos ramas (105 y 320) ponen el comentario de `fn_marcar_vale_impreso`: el 320 usa la de dos datos; si la 1454 corre después de la 1457, falla. La del 105 debe ir con número mayor.
 - **Trampa:** hay un montaje encendido en `v105` (base `v105w`); apagarlo con `montar.sh abajo`.
 
-### 02:35 UTC del 27-dic (cambia lo del relevo de las 02:06)
+### 02:16 UTC del 27-dic (cambia lo del relevo de las 02:06)
 - **327 (113):** REPORTE enviado al PM pidiendo número (hoy 1456) y la decisión de las dos terminaciones de una misma clave.
 - **320** en `5a24ccba` (1454): corregido el caso de «pasar a este proveedor». **326** en `36646410` (1455): la limpieza respeta lo elegido y deja el material de verdad en la cirugía. Los dos esperan que Quirófano compruebe solo eso; al pasar y quedar en verde, REPORTE pidiendo número.
 - **105: PR 332** en `ff99ef12` (1457), pedida la revisión a Quirófano; dicho a Quirófano y a Piso cómo llamarlo. La prueba pasa 8 de 8. Montaje apagado.
 - **Al unirse el 320 antes que el 332:** en el 332 hay que traer `develop`, y en la prueba 1454 cambiar `fn_marcar_vale_impreso(uuid, uuid)` por la de tres datos. El número del 332 va después del 320.
-- **Sigue:** las respuestas de las revisiones; luego las que lleguen de otros (Ajustes de Quirófano, 82 y 72 de Piso). Hay un recordatorio programado para las 03:25 UTC.
+- **Sigue:** las respuestas de las revisiones; luego las que lleguen de otros (Ajustes de Quirófano, 82 y 72 de Piso). Hay un recordatorio programado para las 03:06 UTC.
