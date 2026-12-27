@@ -97,12 +97,31 @@ export function lugarLibre(
   return preferido;
 }
 
-/** Aire entre la zona de toque y el centro de la tarjeta. */
-const aireDelCentro = (lado: number) => lado / 11;
+/**
+ * Aire entre la zona de toque y el centro de la tarjeta. Con el dedo, el navegador busca el botón más cercano
+ * hasta unos 10 px fuera de su zona: con menos aire, tocar el centro abre las alergias.
+ */
+const aireDelCentro = (lado: number) => lado / 4;
+
+/** De `lado` alrededor de `centro`, sin salirse. Donde no cabe (un renglón del detalle), centrada. */
+const tramo = (centro: number, desde: number, hasta: number, lado: number): [number, number] => {
+  const inicio =
+    hasta - desde < lado
+      ? centro - lado / 2
+      : Math.min(Math.max(centro - lado / 2, desde), hasta - lado);
+  return [inicio, inicio + lado];
+};
+
+/** Cuánto queda entre una zona y el centro de la tarjeta; negativo, lo tapa. */
+const delCentro = (z: Caja, caja: Caja): number => {
+  const mx = (caja.left + caja.right) / 2;
+  const my = (caja.top + caja.bottom) / 2;
+  return Math.max(z.left - mx, mx - z.right, z.top - my, my - z.bottom);
+};
 
 /**
- * Si la burbuja cae justo a media tarjeta, su zona de toque taparía el centro, donde se toca para abrir la
- * cirugía: se recorre lo mínimo a la derecha, en su mismo renglón, si ahí hay lugar.
+ * Si la burbuja cae a media tarjeta, su zona de toque quedaría encima o muy cerca del centro, donde se toca
+ * para abrir la cirugía: se recorre lo mínimo a la derecha, en su mismo renglón, si ahí hay lugar.
  */
 export function fueraDelCentro(
   sitio: Punto,
@@ -112,12 +131,11 @@ export function fueraDelCentro(
   lado: number,
 ): Punto {
   const mx = (caja.left + caja.right) / 2;
+  const my = (caja.top + caja.bottom) / 2;
   const aire = aireDelCentro(lado);
   const aMedias = sitio.left < mx + aire && sitio.left + medida.ancho > mx - aire;
-  // En una tarjeta alta, la zona de un renglón de arriba o de abajo ni llega al centro.
-  const lejos =
-    Math.abs(sitio.top + medida.alto / 2 - (caja.top + caja.bottom) / 2) >= lado / 2 + aire &&
-    caja.bottom - caja.top >= 2 * lado;
+  const [arriba, abajo] = tramo(sitio.top + medida.alto / 2, caja.top, caja.bottom, lado);
+  const lejos = Math.max(arriba - my, my - abajo) >= aire;
   if (!aMedias || lejos || mx + aire + lado > caja.right) return sitio;
   const otro = { left: mx + aire, top: sitio.top };
   const c = cajaDe(otro, medida);
@@ -145,44 +163,34 @@ export function zonaDeToque(
     if (b.left >= burbuja.right) limite.right = Math.min(limite.right, b.left);
     else if (b.right <= burbuja.left) limite.left = Math.max(limite.left, b.right);
   }
-  // Donde no caben los 44 (un renglón del detalle), centrada en la burbuja: ahí no hay otra cosa que tocar.
-  const en = (centro: number, desde: number, hasta: number): [number, number] => {
-    const inicio =
-      hasta - desde < lado
-        ? centro - lado / 2
-        : Math.min(Math.max(centro - lado / 2, desde), hasta - lado);
-    return [inicio, inicio + lado];
-  };
-  let [left, right] = en(cx, limite.left, limite.right);
-  let [top, bottom] = en(cy, limite.top, limite.bottom);
-  const mx = (caja.left + caja.right) / 2;
-  const my = (caja.top + caja.bottom) / 2;
+  const [left, right] = tramo(cx, limite.left, limite.right, lado);
+  const [top, bottom] = tramo(cy, limite.top, limite.bottom, lado);
+  let zona: Caja = { left, top, right, bottom };
   const aire = aireDelCentro(lado);
-  // El navegador redondea la orilla al píxel: rozar el centro también es taparlo.
-  const roce = aire / 4;
-  if (
-    centroLibre &&
-    left < mx + roce &&
-    mx - roce < right &&
-    top < my + roce &&
-    my - roce < bottom
-  ) {
+  if (centroLibre && delCentro(zona, caja) < aire) {
+    const mx = (caja.left + caja.right) / 2;
+    const my = (caja.top + caja.bottom) / 2;
     if (burbuja.left >= mx + aire && mx + aire + lado <= limite.right)
-      [left, right] = [mx + aire, mx + aire + lado];
+      zona = { ...zona, left: mx + aire, right: mx + aire + lado };
     else if (burbuja.right <= mx - aire && mx - aire - lado >= limite.left)
-      [left, right] = [mx - aire - lado, mx - aire];
-    // A media tarjeta y sin lugar a los lados, se acorta. Abrir la cirugía va primero.
-    else if (burbuja.bottom <= my) bottom = Math.max(burbuja.bottom, my - aire);
-    else if (burbuja.top >= my) top = Math.min(burbuja.top, my + aire);
-    // A medio alto, de un lado del centro.
-    else if (burbuja.left >= mx) left = Math.min(burbuja.left, mx + aire);
-    else if (burbuja.right <= mx) right = Math.max(burbuja.right, mx - aire);
+      zona = { ...zona, left: mx - aire - lado, right: mx - aire };
+    else {
+      // Sin lugar a los lados, se acorta por donde el centro queda más libre. Abrir la cirugía va primero.
+      const valor = (z: Caja) =>
+        Math.min(delCentro(z, caja), aire) * 10_000 + (z.right - z.left) * (z.bottom - z.top);
+      zona = [
+        { ...zona, bottom: Math.min(zona.bottom, Math.max(burbuja.bottom, my - aire)) },
+        { ...zona, top: Math.max(zona.top, Math.min(burbuja.top, my + aire)) },
+        { ...zona, left: Math.max(zona.left, Math.min(burbuja.left, mx + aire)) },
+        { ...zona, right: Math.min(zona.right, Math.max(burbuja.right, mx - aire)) },
+      ].reduce((a, b) => (valor(b) > valor(a) ? b : a));
+    }
   }
   // Asomada, la burbuja misma también se toca.
   return {
-    left: Math.min(left, burbuja.left),
-    top: Math.min(top, burbuja.top),
-    right: Math.max(right, burbuja.right),
-    bottom: Math.max(bottom, burbuja.bottom),
+    left: Math.min(zona.left, burbuja.left),
+    top: Math.min(zona.top, burbuja.top),
+    right: Math.max(zona.right, burbuja.right),
+    bottom: Math.max(zona.bottom, burbuja.bottom),
   };
 }
