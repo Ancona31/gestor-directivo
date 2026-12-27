@@ -142,7 +142,8 @@ describe("lo pedido con texto", () => {
     expect(de("Solicitar proBNP urgente")).toEqual([{ nombre: "proBNP", unidad: "pg/mL" }]);
     expect(de("Ferritina sérica")).toEqual([{ nombre: "Ferritina sérica", unidad: "ng/mL" }]);
     expect(de("Troponina I")).toEqual([{ nombre: "Troponina I", unidad: "" }]);
-    expect(de("Anticuerpos raros")).toEqual([{ nombre: "Anticuerpos raros", unidad: "" }]);
+    expect(de("Ceruloplasmina")).toEqual([{ nombre: "Ceruloplasmina", unidad: "" }]);
+    expect(de("Anticuerpos raros")).toBe("duda");
     expect(de("Electrolitos séricos")).toEqual([
       { nombre: "Sodio", unidad: "mEq/L" },
       { nombre: "Potasio", unidad: "mEq/L" },

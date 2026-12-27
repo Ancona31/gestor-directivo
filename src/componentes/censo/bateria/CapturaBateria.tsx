@@ -24,6 +24,7 @@ import {
   filtrarSugerencias,
   limpiarNumero,
   numeroDeTexto,
+  preguntaDelOtro,
   restarDias,
   textoCorto,
   textoFecha,
@@ -80,6 +81,8 @@ export interface PropsCapturaBateria {
   unidades?: Partial<Record<FijoBateria, string>>;
   /** Entre el día y los renglones: lo pedido que hay que aclarar (pedido 98). */
   preguntas?: ReactNode;
+  /** Quien la usa enseña también los renglones de `asignados` (la ficha y lo pedido). */
+  masRenglones?: boolean;
 }
 
 const nuevoId = () =>
@@ -104,6 +107,7 @@ export function CapturaBateria({
   ampliados = [],
   unidades,
   preguntas,
+  masRenglones = false,
 }: PropsCapturaBateria) {
   const base = useId();
   const lista = useRef<HTMLDivElement>(null);
@@ -365,6 +369,15 @@ export function CapturaBateria({
               alCambiar((x) => ({ ...x, otros: x.otros.filter((y) => y.id !== o.id) }))
             }
             alTecla={alTecla}
+            admite={(k) => masRenglones || renglones.includes(k) || ampliados.includes(k)}
+            alPasar={(k) =>
+              alCambiar((x) => ({
+                ...x,
+                valores: { ...x.valores, [k]: x.valores[k]?.trim() || limpiarNumero(o.valor) },
+                otros: x.otros.filter((y) => y.id !== o.id),
+                asignados: { ...x.asignados, [k]: o.de ?? null },
+              }))
+            }
           />
         ))}
         {sinOtros ? null : (
@@ -492,6 +505,8 @@ function OtroRenglon({
   alCambiar,
   alQuitar,
   alTecla,
+  admite,
+  alPasar,
 }: {
   o: OtroBateria;
   n: number;
@@ -499,7 +514,11 @@ function OtroRenglon({
   alCambiar: (c: Partial<OtroBateria>) => void;
   alQuitar: () => void;
   alTecla: (e: React.KeyboardEvent<HTMLInputElement>) => void;
+  admite: (k: FijoBateria) => boolean;
+  /** Era un estudio con renglón: su número va ahí. */
+  alPasar: (k: FijoBateria) => void;
 }) {
+  const seParece = preguntaDelOtro(o);
   const coincidencias = (o.nombre ? filtrarSugerencias(sugerencias, o.nombre) : [...sugerencias])
     .filter((s) => s.nombre.toLowerCase() !== (textoCorto(o.nombre) ?? "").toLowerCase())
     .slice(0, 4);
@@ -569,7 +588,27 @@ function OtroRenglon({
           <Icono nombre="cruz" tamano={14} grosor={2.2} />
         </button>
       </div>
-      {faltaUnidad ? (
+      {seParece.length ? (
+        <div
+          className="flex flex-wrap items-center gap-1.5"
+          role="group"
+          aria-label={`¿Qué resultado es ${o.nombre}?`}
+        >
+          <span className="text-pie text-texto-secundario">¿Qué resultado es?</span>
+          {seParece.filter(admite).map((k) => (
+            <button key={k} type="button" onClick={() => alPasar(k)} className={CHIP_UNIDAD}>
+              {RENGLONES_FIJOS[k].nombre}
+            </button>
+          ))}
+          <button
+            type="button"
+            onClick={() => alCambiar({ confirmado: textoCorto(o.nombre) ?? "" })}
+            className={CHIP_UNIDAD}
+          >
+            Otro estudio
+          </button>
+        </div>
+      ) : faltaUnidad ? (
         <div
           className="flex flex-wrap items-center gap-1.5"
           role="group"

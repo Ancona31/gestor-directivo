@@ -154,26 +154,136 @@ begin
 end $$;
 grant execute on all functions in schema pg_temp to public;
 
--- ── 0. Qué se reconoce solo y qué no (espejo: estudios-pendiente.test.ts) ─────────
+-- ── 0. Qué se reconoce solo y qué no (la misma tabla, en lectura-de-laboratorios.test.ts) ─────────
 do $$
-declare t text; v jsonb;
+declare r record; v jsonb;
 begin
-  for t, v in select * from (values
-    ('Glucosa central', '{"estudios": ["glucosa"]}'::jsonb),
-    ('Solicitar glucosa en ayuno', '{"estudios": ["glucosa"]}'),
-    ('Biometría hemática', '{"estudios": ["hb"]}'),
-    ('Química sanguínea', '{"estudios": ["glucosa", "creatinina"]}'),
-    ('creatinina sérica', '{"estudios": ["creatinina"]}'),
-    ('glucosa y HbA1c', '{"estudios": ["glucosa"], "raro": "HbA1c"}'),
-    ('proBNP, Hb; sodio', '{"estudios": ["hb"], "raro": "proBNP, sodio"}'),
-    ('factor V y VIII', '{"raro": "factor V y VIII"}'),
-    ('Vitamina 1,25', '{"raro": "Vitamina 1,25"}'),
-    ('Hb pre', '{"raro": "Hb pre"}'),
-    ('Proteína C', '{"raro": "Proteína C"}'),
-    ('Hemoglobina glucosilada', '{"raro": "Hemoglobina glucosilada"}'),
-    ('PCR de tuberculosis', '{"raro": "PCR de tuberculosis"}')) x loop
-    assert app.lab_pedido_completo('{"escrito": true}', t) = v || '{"escrito": true, "del_texto": true}',
-      t || ': ' || app.lab_pedido_completo('{"escrito": true}', t)::text;
+  for r in select * from (values
+-- texto · estudios con renglón · lo demás · lo que se pregunta de lo demás («?»: no se reconoce)
+    ('Química sanguínea de 6 elementos', 'glucosa,creatinina', '', ''),
+    ('QS de 3 elementos', 'glucosa,creatinina', '', ''),
+    ('Química sanguínea', 'glucosa,creatinina', '', ''),
+    ('Química sanguínea completa', 'glucosa,creatinina', '', ''),
+    ('Química de 24', 'glucosa,creatinina', '', ''),
+    ('QS6', 'glucosa,creatinina', '', ''),
+    ('QS 12', 'glucosa,creatinina', '', ''),
+    ('QS-3', 'glucosa,creatinina', '', ''),
+    ('QS III', 'glucosa,creatinina', '', ''),
+    ('QS 6 E', 'glucosa,creatinina', '', ''),
+    ('Química clínica 27 parámetros', 'glucosa,creatinina', '', ''),
+    ('Hemograma', 'hb', '', ''),
+    ('Hemograma completo', 'hb', '', ''),
+    ('BHC', 'hb', '', ''),
+    ('BH completa', 'hb', '', ''),
+    ('B.H. y Q.S.', 'hb,glucosa,creatinina', '', ''),
+    ('T.P., T.P.T.', 'tp,ttpa', '', ''),
+    ('Biometría hemática completa con diferencial', 'hb', '', ''),
+    ('Citometría hemática', 'hb', '', ''),
+    ('Nueva hemoglobina de control', 'hb', '', ''),
+    ('Repetir Hb en 24 horas', 'hb', '', ''),
+    ('BH/QS', 'hb,glucosa,creatinina', '', ''),
+    ('BH, QS, TP, TTP, INR', 'hb,tp,glucosa,creatinina,inr,ttpa', '', ''),
+    ('BH QS TP TTPa INR', 'hb,tp,glucosa,creatinina,inr,ttpa', '', ''),
+    ('BH + QS + tiempos', 'hb,tp,glucosa,creatinina,ttpa', '', ''),
+    ('BH con QS y ES', 'hb,glucosa,creatinina', 'ES', ''),
+    ('Hb/Hto', 'hb', 'Hto', ''),
+    ('Hto', 'hb', 'Hto', ''),
+    ('TP/INR', 'tp,inr', '', ''),
+    ('TP-INR', 'tp,inr', '', ''),
+    ('Tiempos de coagulación', 'tp,ttpa', '', ''),
+    ('Tiempo de protrombina y TPT', 'tp,ttpa', '', ''),
+    ('Perfil de coagulación', 'tp,ttpa', '', ''),
+    ('Perfil preoperatorio', 'hb,tp,plaquetas,glucosa', '', ''),
+    ('Prequirúrgicos', 'hb,tp,plaquetas,glucosa', '', ''),
+    ('Laboratorios preoperatorios completos', 'hb,tp,plaquetas,glucosa', '', ''),
+    ('Rutina preoperatoria', 'hb,tp,plaquetas,glucosa', '', ''),
+    ('Cuenta de plaquetas', 'plaquetas', '', ''),
+    ('Función renal', 'creatinina', '', ''),
+    ('Pruebas de función renal', 'creatinina', '', ''),
+    ('Urea y creatinina', 'creatinina', 'Urea', ''),
+    ('Glucemia', 'glucosa', '', ''),
+    ('Glucosa central', 'glucosa', '', ''),
+    ('Solicitar glucosa en ayuno', 'glucosa', '', ''),
+    ('Glucosa sérica 260 mg/dL', '', 'Glucosa sérica 260 mg/dL', 'glucosa'),
+    ('Perfil tiroideo', 'tsh', '', ''),
+    ('Proteína C reactiva', 'pcr', '', ''),
+    ('HbA1c', '', 'HbA1c', ''),
+    ('Hb A1c', '', 'Hb A1c', ''),
+    ('Hemoglobina glucosilada', '', 'Hemoglobina glucosilada', ''),
+    ('glucosa y HbA1c', 'glucosa', 'HbA1c', ''),
+    ('BH HbA1c', 'hb', 'HbA1c', ''),
+    ('Azúcar en sangre', '', 'Azúcar en sangre', 'glucosa'),
+    ('Azúcar', '', 'Azúcar', 'glucosa'),
+    ('Gluc', '', 'Gluc', 'glucosa'),
+    ('Glocosa', '', 'Glocosa', 'glucosa'),
+    ('Hb pre', '', 'Hb pre', 'hb'),
+    ('Hb pre y glucosa', 'glucosa', 'Hb pre', 'hb'),
+    ('proBNP y azúcar en sangre', '', 'proBNP,azúcar en sangre', 'glucosa'),
+    ('Proteína C', '', 'Proteína C', 'pcr'),
+    ('PCR de tuberculosis', '', 'PCR de tuberculosis', 'pcr'),
+    ('Glucosa posprandial', '', 'Glucosa posprandial', 'glucosa'),
+    ('Curva de tolerancia a la glucosa', '', 'Curva de tolerancia a la glucosa', 'glucosa'),
+    ('Glucosa en orina', '', 'Glucosa en orina', ''),
+    ('Depuración de creatinina', '', 'Depuración de creatinina', ''),
+    ('Glucosa capilar', '', 'Glucosa capilar', ''),
+    ('Glucemia capilar', '', 'Glucemia capilar', ''),
+    ('Dxtx', '', 'Dxtx', ''),
+    ('Glucosa central y capilar', 'glucosa', 'capilar', ''),
+    ('BH y glucosa capilar', 'hb', 'glucosa capilar', ''),
+    ('Electrolitos séricos', '', 'Electrolitos séricos', ''),
+    ('Sodio y potasio', '', 'Sodio y potasio', ''),
+    ('TGO/TGP', '', 'TGO/TGP', ''),
+    ('TGO/TGP y glucosa', 'glucosa', 'TGO,TGP', ''),
+    ('Pruebas de función hepática', '', 'Pruebas de función hepática', ''),
+    ('Perfil de lípidos', '', 'Perfil de lípidos', ''),
+    ('Gasometría arterial', '', 'Gasometría arterial', ''),
+    ('EGO', '', 'EGO', ''),
+    ('BH, QS, examen general de orina', 'hb,glucosa,creatinina', 'examen general de orina', ''),
+    ('Grupo y Rh', '', 'Grupo y Rh', ''),
+    ('Troponina T de alta sensibilidad', '', 'Troponina T de alta sensibilidad', ''),
+    ('proBNP, Hb; sodio', 'hb', 'proBNP,sodio', ''),
+    ('factor V y VIII', '', 'factor V y VIII', ''),
+    ('Vitamina 1,25', '', 'Vitamina 1,25', '?'),
+    ('Estudio Juárez', '', 'Estudio Juárez', '?'),
+    ('Paraclínicos', '', 'Paraclínicos', ''),
+    ('Laboratorios de control', '', 'Laboratorios de control', ''),
+    ('creatinina sérica', 'creatinina', '', '')
+    -- fin de la tabla de formas
+    ) x (texto, estudios, demas, pregunta) loop
+    v := app.lab_pedido_completo('{"escrito": true}', r.texto);
+    assert coalesce((select string_agg(k, ',' order by o) from jsonb_array_elements_text(v -> 'estudios') with ordinality y (k, o)), '')
+             = (select coalesce(string_agg(k, ',' order by array_position(app.estudios_de_pendiente(), k)), '')
+                  from regexp_split_to_table(nullif(r.estudios, ''), ',') k)
+           and replace(coalesce(v ->> 'raro', ''), ', ', ',') = r.demas, r.texto || ': ' || v::text;
+    -- Lo demás se pregunta si se parece a uno con renglón, o si no se reconoce.
+    assert r.pregunta = coalesce((select string_agg(case when app.estudios_parecidos(z) <> '{}'
+                                                         then array_to_string(app.estudios_parecidos(z), ',') else '?' end, ',' order by o)
+                                    from unnest(app.lab_piezas(v ->> 'raro')) with ordinality y (z, o)
+                                   where not (app.lab_leer(z) ->> 'reconocido')::boolean), ''), r.texto || ' pregunta: ' || v::text;
+  end loop;
+  for r in select * from (values
+    ('Hb 8.5', 'hb'),
+    ('glucosa 260', 'glucosa'),
+    ('Glucosa: 260 mg/dL', 'glucosa'),
+    ('gluc 260', 'glucosa'),
+    ('hemoglobina 8', 'hb'),
+    ('260 de glucosa', 'glucosa'),
+    ('Hb 8.5, glucosa 260', 'hb,glucosa'),
+    ('azúcar 260', 'glucosa'),
+    ('plaquetas 90 mil', 'plaquetas'),
+    ('Hb8.5', 'hb'),
+    ('HbA1c 9.1', ''),
+    ('Hb glucosilada 9', ''),
+    ('glucosa en orina 100', ''),
+    ('Dxtx 260', ''),
+    ('1:160', ''),
+    ('1450', ''),
+    ('PCR negativo', ''),
+    ('14 pg/mL', ''),
+    ('Se vieron 3 cristales', '')
+    -- fin de la tabla de resultados
+    ) x (texto, estudios) loop
+    assert array_to_string(app.lab_valor_nombra(r.texto), ',') = r.estudios, r.texto || ': ' || app.lab_valor_nombra(r.texto)::text;
   end loop;
   -- Lo marcado con botón no cambia; su campo de texto, si trae un estudio seguro, va con los marcados.
   assert app.lab_pedido_completo('{"estudios": ["hb"]}', 'Labs: Hb') = '{"estudios": ["hb"]}';
@@ -326,7 +436,115 @@ begin
          like 'P0001:%Falta capturar: TSH%', 'ni con foto (11 dic)';
 end $$;
 
--- ── 5. Los que ya estaban abiertos al llegar la migración: aprenden qué piden y se cierran igual ──
+-- ── 5. Con otras palabras (lo que halló Quirófano): ninguno llega a «Listo» sin pasar por su renglón ──
+do $$
+declare e uuid; p uuid; c record; n int := 0;
+begin
+  perform pg_temp.entra(1, 1);
+  for c in select * from (values
+    ('Química sanguínea de 6 elementos', '260', '{"glucosa": 260, "creatinina": 1}'::jsonb, 'glucosa_alta'),
+    ('QS de 3 elementos', '260', '{"glucosa": 260, "creatinina": 1}', 'glucosa_alta'),
+    ('Azúcar en sangre', '260', '{"glucosa": 260, "de": {"glucosa": "Azúcar en sangre"}}', 'glucosa_alta'),
+    ('Hemograma', 'Hb 8.5', '{"hb": 8.5}', 'hb_baja'),
+    ('BH/QS', '13', '{"hb": 13, "glucosa": 260, "creatinina": 1}', 'glucosa_alta'),
+    ('Estudio Juárez', '260', '{"glucosa": 260, "de": {"glucosa": "Estudio Juárez"}}', 'glucosa_alta'),
+    ('Paraclínicos', 'glucosa 260', '{"glucosa": 260, "de": {"glucosa": "Paraclínicos"}}', 'glucosa_alta')
+    ) x (pide, valor, bien, motivo) loop
+    n := n + 1;
+    e := pg_temp.ingresar('Palabras ' || n, '98000001' || lpad(n::text, 2, '0'), null);
+    perform pg_temp.completar(e);
+    p := pg_temp.pide_la_vpo(e, c.pide);
+    -- En un solo renglón con el nombre que se pidió, ya no entra.
+    assert pg_temp.error_de(format('select pg_temp.captura(%L, %L, %L, %L)', e, p, '{}',
+             jsonb_build_array(jsonb_build_object('nombre', c.pide, 'valor', c.valor, 'de', c.pide)))) like '22023:%', c.pide;
+    if c.pide = 'BH/QS' then
+      perform pg_temp.captura(e, p, '{"hb": 13}');
+      assert (pg_temp.p(p)).estado = 'abierto', 'BH/QS: con la Hb sola falta la glucosa';
+    end if;
+    perform pg_temp.captura(e, p, c.bien, en => clock_timestamp());
+    assert (pg_temp.p(p)).estado = 'resuelto', c.pide || ': ' || (pg_temp.p(p)).datos::text;
+    perform pg_temp.vpo_apta(e);
+    assert (select estado <> 'listo_para_programar' from public.estancias where id = e) and c.motivo = any (pg_temp.motivos(e)),
+      c.pide || ': ' || pg_temp.motivos(e)::text;
+  end loop;
+  -- Lo que de verdad es otro estudio se guarda si la persona lo dijo; sin protocolo no se exige decirlo.
+  p := pg_temp.escrito(e, 'Hemoglobina fetal');
+  assert pg_temp.error_de(format('select pg_temp.captura(%L, %L, %L, %L)', e, p, '{}',
+           '[{"nombre": "Hemoglobina fetal", "valor": "2", "unidad": "%", "de": "Hemoglobina fetal"}]')) like '22023:%Di qué resultado%';
+  perform pg_temp.captura(e, p, '{}', '[{"nombre": "Hemoglobina fetal", "valor": "2", "unidad": "%", "de": "Hemoglobina fetal", "confirmado": true}]');
+  assert (pg_temp.p(p)).estado = 'resuelto';
+  -- Un nombre con renglón no entra ni diciéndolo.
+  assert pg_temp.error_de(format('select pg_temp.captura(%L, null, %L, %L)', e, '{}',
+           '[{"nombre": "Hemograma", "valor": "8.5", "confirmado": true}]')) like '22023:%renglón%';
+end $$;
+
+-- ── 6. Glucosa capilar: solo avisa, con el corte de cada servicio (A 190, B 300) ───────────────────
+reset role;
+create or replace function pg_temp.avisos(est uuid) returns text
+language sql security definer as $$
+  select coalesce(string_agg(titulo, ' | ' order by creado_en), 'nada') from public.notificaciones
+   where recurso_id = est and tipo = 'labs_alterados_programado' and destinatario_id is null and resuelta_en is null
+$$;
+create or replace function pg_temp.capilar(est uuid, pendiente uuid, valor text, unidad text default 'mg/dL') returns jsonb
+language sql as $$
+  select pg_temp.captura(est, pendiente, '{}', jsonb_build_array(jsonb_build_object('nombre', 'Glucosa capilar', 'valor', valor,
+           'unidad', unidad) || case when pendiente is not null then '{"de": "Glucosa capilar"}'::jsonb else '{}' end), en => clock_timestamp())
+$$;
+grant execute on all functions in schema pg_temp to public;
+set local role authenticated;
+do $$
+declare e uuid; p uuid; r jsonb; l uuid; cuerpo text;
+begin
+  perform pg_temp.entra(1, 1);
+  e := pg_temp.guardar('cap', pg_temp.ingresar('Capilar', '9800000120', null));
+  perform pg_temp.completar(e);
+  p := pg_temp.pide_la_vpo(e, 'Glucosa capilar');
+  r := pg_temp.capilar(e, p, '260');
+  assert (pg_temp.p(p)).cierre_nota = 'Glucosa capilar 260 mg/dL', (pg_temp.p(p))::text;
+  perform pg_temp.vpo_apta(e);
+  assert (pg_temp.est('cap')).estado = 'listo_para_programar', 'no detiene: ' || (pg_temp.est('cap')).estado::text;
+  assert pg_temp.corregir(e) = 'nada' and not 'glucosa_alta' = any (pg_temp.motivos(e)), 'ni deja pendiente';
+  assert pg_temp.avisos(e) like 'Glucosa capilar 260 mg/dL · %', pg_temp.avisos(e);
+  -- Corregida a la baja se retira su aviso; de vuelta arriba, avisa otra vez.
+  l := (r #>> '{otros,0}')::uuid;
+  perform app.fn_corregir_laboratorio_personalizado(l, 'Glucosa capilar', '160', 'mg/dL');
+  assert pg_temp.avisos(e) = 'nada', pg_temp.avisos(e);
+  perform app.fn_corregir_laboratorio_personalizado(l, 'Glucosa capilar', '210', 'mg/dL');
+  assert pg_temp.avisos(e) like 'Glucosa capilar 210%', pg_temp.avisos(e);
+  perform app.fn_anular_laboratorio_personalizado(l, 'Se repitió');
+  assert pg_temp.avisos(e) = 'nada';
+  -- Igual al corte o abajo, no; en mmol/L se convierte.
+  perform pg_temp.capilar(e, null, '190');
+  assert pg_temp.avisos(e) = 'nada', 'igual no avisa';
+  perform pg_temp.capilar(e, null, '10', 'mmol/L');
+  assert pg_temp.avisos(e) = 'nada', '180: no';
+  r := pg_temp.capilar(e, null, '15', 'mmol/L');
+  assert pg_temp.avisos(e) like 'Glucosa capilar 270%', pg_temp.avisos(e);
+  perform app.fn_deshacer_bateria((r ->> 'bateria_id')::uuid);
+  assert pg_temp.avisos(e) = 'nada', 'deshacer retira el aviso';
+  -- La de laboratorio sigue deteniendo.
+  perform pg_temp.captura(e, null, '{"glucosa": 260}', en => clock_timestamp());
+  assert (pg_temp.est('cap')).estado <> 'listo_para_programar' and 'glucosa_alta' = any (pg_temp.motivos(e));
+
+  perform pg_temp.entra(9, 9);
+  e := pg_temp.guardar('capb', pg_temp.ingresar('Capilar B', '9800000121', null));
+  perform pg_temp.completar(e);
+  perform pg_temp.vpo_apta(e);
+  perform pg_temp.capilar(e, null, '260');
+  assert pg_temp.avisos(e) = 'nada', 'B: su corte es 300';
+  perform pg_temp.capilar(e, null, '301');
+  assert pg_temp.avisos(e) like 'Glucosa capilar 301%' and (pg_temp.est('capb')).estado = 'listo_para_programar';
+end $$;
+reset role;
+do $$
+begin
+  assert (select bool_and(cuerpo like '%Confírmala con una glucosa de laboratorio.%') and count(*) >= 2 from public.notificaciones
+           where clave_dedupe like 'censo:glucosa_capilar:%');
+  assert not exists (select from public.notificaciones n join public.estancias e on e.id = n.recurso_id
+                      where n.clave_dedupe like 'censo:glucosa_capilar:%' and e.servicio_id <> n.servicio_id);
+end $$;
+
+-- ── 7. Los que ya estaban abiertos al llegar la migración: aprenden qué piden y se cierran igual ──
 reset role;
 do $$
 declare e uuid := pg_temp.k('m'); p uuid; c uuid;

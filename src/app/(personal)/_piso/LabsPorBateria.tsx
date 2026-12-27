@@ -36,6 +36,7 @@ import {
   nombreDelEstudio,
   opcionalesDelPedido,
   otrosConValor,
+  pasarASusRenglones,
   problemaBateria,
   renglonesDeLaFicha,
   renglonesHabituales,
@@ -48,6 +49,7 @@ import {
   type EstudiosDelPendiente,
   type FijoBateria,
   type LabPersonalizado,
+  type PiezaPedida,
   type SugerenciaLaboratorio,
   type TipoPendiente,
 } from "@/lib/dominio/censo";
@@ -453,6 +455,22 @@ function PreguntaDeEstudio({
   );
 }
 
+const enBlanco = (piezas: readonly PiezaPedida[]): BorradorBateria => ({
+  ...bateriaEnBlanco(),
+  otros: piezas.flatMap((x) =>
+    x.clase === "renglones"
+      ? x.renglones.map((r, i) => ({
+          id: `${x.pieza}:${i}`,
+          nombre: r.nombre,
+          valor: "",
+          unidad: r.unidad,
+          de: x.pieza,
+          ...(x.todos ? { sinSaltar: true } : {}),
+        }))
+      : [],
+  ),
+});
+
 /**
  * La batería en la ficha: los cinco habituales siempre (decisión del 30-nov), "Agregar otro" y la
  * foto opcional de la hoja. Un solo "Guardar". Lo capturado (y la clave) se conserva si falla.
@@ -495,7 +513,10 @@ export function CapturarLabs({
   const [respuestas, setRespuestas] = useState<Record<string, FijoBateria | "otro">>({});
   const abierta = piezas.find((x) => x.clase === "abierta")?.pieza;
   const contestados = Object.values(respuestas).filter((r) => r !== "otro");
-  const pedidos = pedido ? estudiosOrdenados([...pedido.faltan, ...contestados]) : [];
+  const [b, setB] = useState<BorradorBateria>(() => enBlanco(piezas));
+  const pedidos = pedido
+    ? estudiosOrdenados([...pedido.faltan, ...contestados, ...Object.keys(b.asignados ?? {})])
+    : [];
   const renglones = pedido && !abierta ? pedidos : renglonesHabituales(true);
   const ampliados = !pedido
     ? RENGLONES_AMPLIADOS
@@ -507,22 +528,6 @@ export function CapturarLabs({
   const cfg = piso.configLabs;
   const reloj = useReloj();
   const { cuidar, confirmando } = useCuidarDia();
-  const enBlanco = (): BorradorBateria => ({
-    ...bateriaEnBlanco(),
-    otros: piezas.flatMap((x) =>
-      x.clase === "renglones"
-        ? x.renglones.map((r, i) => ({
-            id: `${x.pieza}:${i}`,
-            nombre: r.nombre,
-            valor: "",
-            unidad: r.unidad,
-            de: x.pieza,
-            ...(x.todos ? { sinSaltar: true } : {}),
-          }))
-        : [],
-    ),
-  });
-  const [b, setB] = useState<BorradorBateria>(enBlanco);
   function contestar(pieza: string, r: FijoBateria | "otro") {
     const antes = respuestas[pieza];
     if (antes === r) return;
@@ -539,6 +544,7 @@ export function CapturarLabs({
           valor: "",
           unidad: "",
           de: pieza,
+          confirmado: nombreDelEstudio(pieza),
         });
       return { ...x, valores, otros };
     });
@@ -562,7 +568,7 @@ export function CapturarLabs({
     }
   }
   function limpiar() {
-    setB(enBlanco());
+    setB(enBlanco(piezas));
     setRespuestas({});
     setClave(crypto.randomUUID());
     setHoja(null);
@@ -629,6 +635,13 @@ export function CapturarLabs({
       setError(`Elige qué resultado es «${sinContestar.pieza}»`);
       return;
     }
+    // «Hb 8.5» escrito como texto: a su renglón, donde sí avisa; la persona lo ve antes de guardar.
+    const pasado = pasarASusRenglones(b);
+    if (pasado) {
+      setB(pasado.borrador);
+      setError(pasado.aviso);
+      return;
+    }
     const problema = problemaBateria(
       b,
       new Date(p.ingreso_en),
@@ -652,11 +665,12 @@ export function CapturarLabs({
             ? {
                 abierta,
                 pedidos: pedido.faltan,
-                de: Object.fromEntries(
-                  Object.entries(respuestas).flatMap(([pieza, k]) =>
+                de: Object.fromEntries([
+                  ...Object.entries(respuestas).flatMap(([pieza, k]) =>
                     k === "otro" ? [] : [[k, pieza]],
                   ),
-                ),
+                  ...Object.entries(b.asignados ?? {}).filter(([, pieza]) => pieza),
+                ]),
               }
             : {}),
         }),
@@ -757,6 +771,7 @@ export function CapturarLabs({
             }}
             renglones={renglones}
             ampliados={ampliados}
+            masRenglones
             unidades={{ pcr: unidadDe("pcr", cfg) }}
             juzgar={(k, v) => {
               // La glucosa en tres bandas (0711): rojo o amarillo, con sus límites.
