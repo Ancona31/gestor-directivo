@@ -1,4 +1,4 @@
--- Pruebas de 1571 (Colegiada: qué días reparte cada junta). Dos unidades, A y B, con zonas distintas.
+-- Pruebas de 1469 (Colegiada: qué días reparte cada junta). Dos unidades, A y B, con zonas distintas.
 -- 1. Reglas: días seguidos, nunca antes del día siguiente a la junta, sin encimarse con otra junta aunque
 --    crucen la semana.
 -- 2. Al cambiar solo el día: los siete que siguen se recorren con la junta; lunes a domingo se queda igual.

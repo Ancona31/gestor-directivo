@@ -1,4 +1,4 @@
--- 1571 · Colegiada: qué días reparte cada junta, aunque crucen dos semanas.
+-- 1469 · Colegiada: qué días reparte cada junta, aunque crucen dos semanas.
 --
 --  · Los días se siguen contando desde el lunes de la semana siguiente a la junta, y ahora admiten negativos:
 --    con la junta en jueves, «los siete que siguen» van de -3 a 3, de viernes a jueves. Nunca antes del día
