@@ -102,6 +102,7 @@ import {
 import { PendientesMs } from "./PendientesMs";
 import { useAdelantos } from "./useAdelantos";
 import { useSinPisar, type ConVisto, type LoVisto } from "./useSinPisar";
+import { useAlSoltarLlegada } from "./useAlSoltarLlegada";
 import { DeMemoriaMs } from "./DeMemoriaMs";
 import { useCargaMs, type VigiladoMs } from "./useCargaMs";
 import {
@@ -165,6 +166,10 @@ export interface ExtrasMiServicio {
   solicitaExterna?: boolean;
   /** `?programar=<estancia|cirugía>`: llega tomada. */
   programarInicial?: string | null;
+  /** Sube con cada «Programar» que llega con la pantalla ya armada: se suelta la anterior y se toma la nueva. */
+  llegada?: number;
+  /** La que llegó ya no está tomada. */
+  alSoltarLlegada?: () => void;
   /** Lo que va al inicio de la barra (la píldora del marco en tableta). */
   inicioBarra?: ReactNode;
   /** El engrane: «Salas y horario» de Configuración (quien puede configurar; si no, no sale). */
@@ -198,6 +203,8 @@ export function MiServicio({
         carga={carga}
         urgencias={urgencias}
         programar={extras.programarInicial}
+        llegada={extras.llegada}
+        alSoltarLlegada={extras.alSoltarLlegada}
         solicitaExterna={extras.solicitaExterna}
         rutaAjustes={extras.rutaAjustes}
         oficial={extras.oficial}
@@ -235,6 +242,8 @@ function MiServicioEscritorio({
   urgencias,
   solicitaExterna = false,
   programarInicial = null,
+  llegada = 0,
+  alSoltarLlegada,
   inicioBarra,
   rutaAjustes = null,
   oficial = null,
@@ -283,11 +292,10 @@ function MiServicioEscritorio({
   const puede = !!lectura?.puedeProgramar;
 
   // La que llega de «Programar» del censo o de Solicitudes (?programar=): tomada.
-  const [tomada, setTomada] = useState<TomadaMs | null>(() => {
+  const tomadaAlLlegar = (): TomadaMs | null => {
     if (!programarInicial) return null;
-    const i = [...carga.cola.piso, ...carga.cola.externa, ...carga.cola.suspendidas].find(
-      (x) => x.ref.id === programarInicial,
-    );
+    const { piso, externa, suspendidas } = deLaPagina.cola;
+    const i = [...piso, ...externa, ...suspendidas].find((x) => x.ref.id === programarInicial);
     // Si algo la detiene no se toma: la cola se abre para decir por qué.
     return i && !porQueNoSeToma(i)
       ? {
@@ -297,7 +305,8 @@ function MiServicioEscritorio({
           completo: false,
         }
       : null;
-  });
+  };
+  const [tomada, setTomada] = useState(tomadaAlLlegar);
   const [hoja, setHoja] = useState<HojaMs | null>(null);
   const [pila, setPila] = useState<PasoDeshacer[]>([]);
   const [ocupado, setOcupado] = useState(false);
@@ -309,22 +318,41 @@ function MiServicioEscritorio({
   const [pedirCodigo, setPedirCodigo] = useState<PedirCodigoMs | null>(null);
   const [cajon, setCajon] = useState(() => !!programarInicial && !tomada);
   const [reabrir, setReabrir] = useState(false);
-  const { poner } = useDireccionPropia();
-  // `?programar=` ya tomada: fuera de la dirección (recargar no la vuelve a tomar). En el teléfono esta
-  // vista también se monta un instante, antes de saber el ancho.
-  useEffect(() => {
-    if (!programarInicial) return;
-    const u = new URL(window.location.href);
-    if (!u.searchParams.has("programar")) return;
-    u.searchParams.delete("programar");
-    poner(u);
-  }, [programarInicial, poner]);
-  const [pestana, setPestana] = useState<PestanaCola>(() => {
+  // Mantiene la dirección propia: `?programar=` se quita al llegar (MiServicioConectado).
+  useDireccionPropia();
+  const pestanaAlLlegar = (): PestanaCola => {
     const id = programarInicial;
-    if (id && carga.cola.externa.some((i) => i.ref.id === id)) return "externa";
-    if (id && carga.cola.suspendidas.some((i) => i.ref.id === id)) return "suspendidas";
+    if (id && deLaPagina.cola.externa.some((i) => i.ref.id === id)) return "externa";
+    if (id && deLaPagina.cola.suspendidas.some((i) => i.ref.id === id)) return "suspendidas";
     return "piso";
-  });
+  };
+  const [pestana, setPestana] = useState(pestanaAlLlegar);
+  const [llegadaVista, setLlegadaVista] = useState(llegada);
+  if (llegada !== llegadaVista) {
+    setLlegadaVista(llegada);
+    const nueva = tomadaAlLlegar();
+    setTomada(nueva);
+    setReabrir(false);
+    setCajon(!!programarInicial && !nueva);
+    setPestana(pestanaAlLlegar());
+    setHoja(null);
+    setConfirmar(null);
+    setPedirCodigo(null);
+  }
+  /** La llegada de ahora, para lo que se quedó a medias con la anterior: ya no sigue. */
+  const llegadaDeAhora = useRef(llegada);
+  /** Contestan «no» a lo que se estaba preguntando. */
+  const dejarPregunta = useRef<(() => void)[]>([]);
+  useLayoutEffect(() => {
+    if (llegadaDeAhora.current === llegada) return;
+    llegadaDeAhora.current = llegada;
+    for (const dejar of dejarPregunta.current.splice(0)) dejar();
+  }, [llegada]);
+  useAlSoltarLlegada(
+    programarInicial,
+    tomada?.tipo === "cola" ? tomada.item.ref.id : null,
+    alSoltarLlegada,
+  );
   const [arrastre, setArrastre] = useState<{
     origen: OrigenArrastreMs;
     destinos: Map<string, Destino>;
@@ -354,16 +382,20 @@ function MiServicioEscritorio({
   const releerPantalla = useReleerPantalla();
   const [ordenes, setOrdenes] = useState(ORDENES_INICIALES);
   const preguntar = (c: Omit<Confirmar, "resolver">) =>
-    new Promise<boolean>((resolver) => setConfirmar({ ...c, resolver }));
+    new Promise<boolean>((resolver) => {
+      dejarPregunta.current = [() => resolver(false)];
+      setConfirmar({ ...c, resolver });
+    });
   const capturarCodigo = (
     item: PedirCodigoMs["item"],
     falta: FaltaCodigo,
     inicial?: CapturaCodigos,
     ahora?: CodigosDejados,
   ) =>
-    new Promise<CapturaCodigos | null>((resolver) =>
-      setPedirCodigo({ item, falta, inicial, ahora, resolver }),
-    );
+    new Promise<CapturaCodigos | null>((resolver) => {
+      dejarPregunta.current = [() => resolver(null)];
+      setPedirCodigo({ item, falta, inicial, ahora, resolver });
+    });
 
   const todas = useMemo(() => (lectura ? cirugiasDeLectura(lectura) : []), [lectura]);
   const cirugiaDe = useCallback(
@@ -385,6 +417,7 @@ function MiServicioEscritorio({
     item: PedirCodigoMs["item"],
     faltaba: FaltaCodigo,
     captura: CapturaCodigos,
+    llegoOtra: () => boolean,
   ): Promise<string | null> => {
     let falta = faltaba;
     let c = captura;
@@ -401,6 +434,13 @@ function MiServicioEscritorio({
       });
       if (r.fin === "listo") return null;
       if (r.fin === "no_se_sabe") return CORTE_AL_PONER_CODIGO;
+      const faltaDiagnostico =
+        r.fin === "error" && !falta.diagnostico && /diagn[oó]stico/i.test(r.mensaje);
+      // Ya llegó otra de «Programar»: de esta no se pregunta nada más.
+      if (llegoOtra()) {
+        refrescar();
+        return r.fin === "error" && !faltaDiagnostico ? r.mensaje : "Sin código";
+      }
       if (r.fin === "cerro") {
         const otra = await capturarCodigo(item, falta, c, r.ahora);
         if (!otra) {
@@ -410,7 +450,7 @@ function MiServicioEscritorio({
         c = otra;
         continue;
       }
-      if (falta.diagnostico || !/diagn[oó]stico/i.test(r.mensaje)) return r.mensaje;
+      if (!faltaDiagnostico) return r.mensaje;
       const mas = await capturarCodigo(item, { operacion: false, diagnostico: true });
       if (!mas) return "Sin código";
       c = { ...c, diagnostico: mas.diagnostico };
@@ -423,6 +463,9 @@ function MiServicioEscritorio({
     opciones: OpcionesEjecutarMs = {},
   ): Promise<ResultadoMs<object>> => {
     let op = op0;
+    // Si a medio preguntar llega otra de «Programar», esta ya no se programa.
+    const suya = llegadaDeAhora.current;
+    const llegoOtra = () => suya !== llegadaDeAhora.current;
     // El código que falta se pide en el mismo paso (1138). A una que ya es cirugía (suspendida o de
     // consulta externa) se le guarda antes de darle lugar; a la de Piso lo guarda programar.
     if (op.op === "programar" && op.item?.sinCodigo && !op.codigos && !opciones.soloRevisar) {
@@ -433,13 +476,17 @@ function MiServicioEscritorio({
       const captura = await capturarCodigo(op.item, falta);
       if (!captura) return { ok: false, mensaje: "Sin código", codigo: null };
       if (op.ref.tipo === "cirugia") {
-        const fallo = await ponerCodigo(op.ref.id, op.item, falta, captura);
+        const fallo = await ponerCodigo(op.ref.id, op.item, falta, captura, llegoOtra);
         if (fallo) {
           if (fallo === CORTE_AL_PONER_CODIGO) avisarFijo(fallo);
-          else avisar(fallo);
+          else if (fallo !== "Sin código" || !llegoOtra()) avisar(fallo);
           return { ok: false, mensaje: fallo, codigo: null };
         }
       } else op = { ...op, codigos: codigosMs(falta, captura) };
+      if (llegoOtra()) {
+        refrescar();
+        return { ok: false, mensaje: "Sin programar", codigo: null };
+      }
     }
     const lanzar = (
       o: OpMs,
@@ -573,7 +620,7 @@ function MiServicioEscritorio({
       };
       let x = await intentar(op);
       // Confirmaciones de la base: festivo, Piso sin protocolo o labs alterados, código.
-      for (let vuelta = 0; !x.ok && vuelta < 3; vuelta++) {
+      for (let vuelta = 0; !x.ok && vuelta < 3 && !llegoOtra(); vuelta++) {
         if (x.codigo === "festivo" && (op.op === "programar" || op.op === "mover")) {
           const si = await preguntar({
             titulo: "Día festivo",
