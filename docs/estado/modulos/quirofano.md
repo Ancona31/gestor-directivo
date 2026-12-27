@@ -227,3 +227,5 @@ Buscado en todo `src/` y en las 1,687 funciones vigentes de la base local. Ni un
 - **305 corregido, 9940a1518 (1403 provisional):** comprobándolo el ayudante revisor, solo lo cambiado. Piso pregunta si la cuenta «realizadas», que puede pasar a los renglones, parece bien.
 - **Solicitudes de demostración, aprobado, después del límite:** acción aparte en `scripts/demo.sh` y su flujo, que solo agregue solicitudes y no las duplique.
 - **247:** cerrarlo sin unir ni borrar la rama, con una línea que diga que sigue en Ajustes; antes confirmar que todo está ahí y agregar lo de `/colegiada`.
+- **101 / PR 305: pasa en 9940a1518;** avisados Piso y el Project Manager (quien decide si un cierre anulado sin volver a cerrar se avisa en la siguiente entrega).
+- **Alergias:** `develop` unido y el texto del enlace fijo incluido; tipos, lint, formato, verificar y build bien; corriendo sus dos e2e. Después: abrir el PR.
