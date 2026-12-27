@@ -1,5 +1,6 @@
 "use client";
 
+import { useZona } from "@/componentes/ui";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   colaSinAdelantos,
@@ -142,7 +143,7 @@ export function useAdelantos({
 
   // ── La cola a mano ──
   const dudas = useRef(new Set<string>());
-  const { guardar: guardarSinPisar, tarjeta: tarjetaDeCola } = useChoque(lectura?.zona);
+  const { guardar: guardarSinPisar, tarjeta: tarjetaDeCola } = useChoque(useZona());
   const guardarOrden = async (
     p: ColaAcomodable,
     ids: readonly string[],
