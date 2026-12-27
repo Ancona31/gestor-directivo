@@ -12,6 +12,7 @@ import type {
   CerradaPor,
   EstadoConcentrado,
   EventoSolicitud,
+  MedicoDeBase,
   SolicitudServicio,
   TramoConcentrado,
 } from "@/lib/dominio/quirofano/concentrado";
@@ -102,6 +103,25 @@ export async function buscarEnAnteriores(
   if (error) throw new Error("No se pudo buscar en las solicitudes anteriores.");
   const r = objeto(data);
   return { total: entero(r.total), solicitudes: solicitudesDe(filasDe(r.filas)) };
+}
+
+/**
+ * Los médicos de base del servicio, activos y de baja (la RLS solo da los del servicio de la
+ * sesión), para el selector «Médico de base».
+ */
+export async function leerMedicosDeBase(cliente: ClienteSupabase): Promise<MedicoDeBase[]> {
+  const { data, error } = await cliente
+    .from("personal")
+    .select("id, nombre_completo, activo, medicos_base!medicos_base_personal(matricula)")
+    .eq("tipo", "medico_base")
+    .order("nombre_completo");
+  if (error) throw new Error("No se pudieron leer los médicos de base del servicio.");
+  return data.map((p) => ({
+    id: p.id,
+    nombre: p.nombre_completo,
+    matricula: [p.medicos_base].flat()[0]?.matricula ?? null,
+    activo: p.activo,
+  }));
 }
 
 function solicitudesDe(filas: Fila[]): SolicitudServicio[] {

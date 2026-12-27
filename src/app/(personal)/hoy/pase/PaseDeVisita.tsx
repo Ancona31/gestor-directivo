@@ -33,7 +33,7 @@ import {
   Icono,
   Pantalla,
 } from "@/componentes/ui";
-import { useCarril } from "@/componentes/ui/useCarril";
+import { useCarril, useLugarEnLista } from "@/componentes/ui/useCarril";
 import type { CensoDelDia, PacienteDelCenso } from "@/lib/datos/censo";
 import {
   iniciarProtocoloALaVista,
@@ -42,12 +42,7 @@ import {
   umbralEsperaCama,
   firmaDeAntecedentes,
 } from "@/lib/dominio/censo";
-import {
-  cambiosDePase,
-  firmasDePendientes,
-  indiceTrasCambio,
-  SIN_CAMBIOS,
-} from "@/lib/dominio/pase/en-vivo";
+import { cambiosDePase, firmasDePendientes, SIN_CAMBIOS } from "@/lib/dominio/pase/en-vivo";
 import {
   esMio,
   filtrarPase,
@@ -232,22 +227,19 @@ function PaseDeEstaVisita({
   const faltan = lista.filter((p) => !vistoMio(p.estancia_id)).length;
 
   // ── Paciente actual (lista.length = la tarjeta del final) ──
-  const [indice, setIndice] = useState(() => {
-    const i = pacienteInicial ? lista.findIndex((p) => p.estancia_id === pacienteInicial) : -1;
-    return Math.max(0, i);
-  });
   // Datos frescos con otros pacientes en la lista (ingresó, egresó, se reasignó): se sigue en el
-  // MISMO paciente por su id. Un cambio de filtro ya acomodó el índice (cambiarFiltro).
+  // MISMO paciente por su id. Un cambio de filtro acomoda el índice por su cuenta (cambiarFiltro).
   const idsLista = useMemo(() => lista.map((p) => p.estancia_id), [lista]);
-  const claveLista = idsLista.join(" ");
-  const [listaVista, setListaVista] = useState({ ids: idsLista, clave: claveLista, filtro });
-  if (listaVista.clave !== claveLista || listaVista.filtro !== filtro) {
-    setListaVista({ ids: idsLista, clave: claveLista, filtro });
-    if (listaVista.filtro === filtro) {
-      const n = indiceTrasCambio(listaVista.ids, idsLista, indice);
-      if (n !== indice) setIndice(n);
-    }
-  }
+  const {
+    indice,
+    lista: claveLista,
+    setIndice,
+    ponerEn,
+  } = useLugarEnLista(
+    idsLista,
+    () => Math.max(0, pacienteInicial ? idsLista.indexOf(pacienteInicial) : -1),
+    true,
+  );
   const actual: PacienteDelCenso | null = lista[indice] ?? null;
   const alFinal = indice >= lista.length;
 
@@ -428,7 +420,10 @@ function PaseDeEstaVisita({
     setCongelados(nuevos);
     setFiltro(f);
     const i = id ? siguiente.findIndex((p) => p.estancia_id === id) : -1;
-    setIndice(Math.max(0, i));
+    ponerEn(
+      siguiente.map((p) => p.estancia_id),
+      Math.max(0, i),
+    );
   }
 
   function salir() {

@@ -72,6 +72,8 @@ export const RUTAS_APARIENCIA_DE_FABRICA = [
   "/instalar",
   "/recuperar-jefe",
   "/e",
+  // La programación pública: en claro, salvo que el aparato pida oscuro.
+  "/dia",
 ] as const;
 
 export function rutaDeFabrica(ruta: string): boolean {
