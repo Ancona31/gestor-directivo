@@ -24,18 +24,30 @@ Cada función parte de su versión vigente: si el texto donde entra la comparaci
 
 También: `concurrencia_clinico.sh`, caso e), acepta «Ya pasó el corte de las 07:00» solo si la ráfaga cruzó el corte según la base, y la lista de errores que imprime usa el mismo filtro.
 
+## Compatible con MCP: sí
+
+- **La regla está en la base.** Quien llame a esas funciones, sea la web u otro proceso, recibe el mismo rechazo.
+- **Cada guardado es una función de `src/lib/datos/censo/`** que recibe el `cliente` y datos planos, sin Next. Lo visto se limpia ahí dentro (`operaciones.ts`, `salidas.ts`), no en la acción: `mandar-lo-visto.test.ts`.
+- **La acción** solo crea el cliente, comprueba la sesión y entrega lo visto tal cual.
+- **La unidad y el servicio** salen de la sesión; lo visto no los trae y los ids de otro servicio no se encuentran.
+- `verificar-capas` pasa sin subir ninguna excepción.
+
 ## Lo que queda
 
 - **Salida del operado** (`fn_salida_operado`): sigue sin comparar el estado. La llaman tres funciones de Quirófano; no se tocó.
-- Falta probarlo en el navegador.
-- «Todavía no está en condiciones» (`fn_todavia_no_en_condiciones`) tampoco compara.
+- «Todavía no está en condiciones» (`fn_todavia_no_en_condiciones`) no compara: solo agrega pedidos, no cierra ni cambia nada de otra persona.
+- **Orden de publicación:** la migración antes que la app. App vieja con base nueva: guarda como antes. App nueva con base vieja: no guarda y lo dice.
 
 ## Cómo se probó
 
 - `1459_guardar_lo_visto.sql`: dos hospitales y otro servicio; cada función contra cada dato que otra persona puede cambiar, claves repetidas, dos estudios en la misma valoración, permisos y firmas únicas.
 - `1459_guardar_lo_visto.sh`: dos conexiones de verdad, una prueba por función. «A y B deciden el mismo primero»: vale la primera y el segundo estudio sigue sin decidir. Con las comparaciones anuladas a propósito, falla.
 - `concurrencia_clinico.sh`: sin cruzar el corte, el rechazo cuenta como raro; cruzándolo, no.
-- Con develop al día (#364 y #366): `npm run bd:todo` 379 de 379, unitarias 5006 de 5006, tipos iguales al generador, lint y `verificar`.
+- Con `develop` hasta el #371 (011bf52c9): `npm run bd:todo` 394 de 394, unitarias 5178 de 5178, tipos, formato, lint sin errores, `verificar` y `build`.
+- Navegador, Chromium, una sola tanda: 146 de 155. `cambio-al-guardar.spec.ts` (nueva), 9 de 9: el cambio ajeno entra después de la lectura previa y antes del guardado; se ve el aviso, lo escrito sigue, la base queda igual y con otro toque se guarda. Las 9 que fallan:
+  - `borrador-retomado` :264 y :297: la mayúscula de «Motivo de la segunda», que corrige el #388.
+  - `corregir-motivo` :186, :231 y :256, en 390 y 1280: esperan el aviso de antes del #364. No se pisa nada; sale «Ya cambió su estado» desde la lectura previa, que esta rama no cambia. No se han corrido en `develop` para confirmarlo; las atiende el #388.
+  - `egresos-de-hoy` :297: abre WebKit, que no está instalado donde se corrió.
 - Se pusieron al día las firmas en 215, 340, 460, 467, 556, 670 y 999. En la 1487 los números por grupo se mueven porque cambian las firmas: comparada función por función, ninguna sube y dos bajan (`fn_a_cargo_otro_servicio` y `fn_manejo_conjunto`, a cero).
 
 ## Conteo de toques (si es flujo de médico o residente)
