@@ -260,6 +260,9 @@ export type Database = {
 "avisar_ya_egresado":
 { Args: { "p_estancia": string }; Returns: undefined
                            },
+"aviso_se_queda":
+{ Args: { "p": Omit<Database["public"]['Tables']["programaciones_quirofano"]['Row'], Database["public"]['Tables']["programaciones_quirofano"]['ComputedFields']>,"p_codigos"?: Json,"p_duracion_min": number }; Returns: Json
+                           },
 "avisos_de":
 { Args: { "cfg": Json,"labs": Json,"p_vpa": Json,"p_vpo": Json }; Returns: Json
                            },
