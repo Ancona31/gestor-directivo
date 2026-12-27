@@ -3,7 +3,7 @@
 -- Quitar una clave de un contrato que ya empezó, o pasarla a otro proveedor, no la da de baja: le pone la fecha en que deja de estar
 -- (`pasa_en`). `app.contrato_sigue_con` solo miraba `activo`, así que repetir «agregar contrato» o «agregar grupos» (se perdió la
 -- respuesta) contestaba «listo» con la clave ya quitada. La sustituye `app.exigir_contrato_con`, que además dice quién la quitó y cuándo.
--- Con fecha futura sigue vigente: no choca. Encendido o apagado, igual.
+-- «Agregar grupos» lo comprueba también la primera vez. Con fecha futura sigue vigente: no choca. Encendido o apagado, igual.
 
 create function app.exigir_contrato_con(p_servicio uuid, p_contrato uuid, p_grupos jsonb)
 returns void
@@ -160,6 +160,8 @@ begin
     raise exception 'Elige al menos un grupo' using errcode = '22023';
   end if;
   perform app.poner_grupos_contrato_material(j, c.id, p_grupos);
+  -- Lo que ya se había quitado con fecha no vuelve solo: se dice, en vez de contestar «listo».
+  perform app.exigir_contrato_con(j.servicio_id, c.id, p_grupos);
   update public.contratos_material x set actualizado_por = j.id where x.id = c.id
   returning x.version into v_version;
   perform app.guardado_listo(p_clave, jsonb_build_object('version', v_version));

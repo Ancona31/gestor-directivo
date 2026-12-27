@@ -143,6 +143,38 @@ select pg_temp.probar(e, q, c.caso, c.sigue)
                ('clave hoy', false), ('clave ayer', false), ('grupo hoy', false), ('grupo ayer', false),
                ('baja', false), ('contrato', false)) c (caso, sigue);
 
+-- Agregar por primera vez (otra clave de guardado) lo que ya se había quitado con fecha: tampoco dice «listo» ni escribe.
+create function pg_temp.primera(encendida boolean, caso text, sigue boolean) returns void language plpgsql as $$
+declare
+  t constant text := format('%s, por primera vez, %s: ', case when encendida then 'encendida' else 'apagada' end, caso);
+  q text; antes text; r text;
+begin
+  perform app.proteger_guardados(pg_temp.k('sa'), 'material', encendida);
+  perform pg_temp.soy('ana-a');
+  execute pg_temp.alta('a');
+  execute pg_temp.grupos('a');
+  perform pg_temp.soy('beto-a');
+  perform pg_temp.cambia(caso, 'Grupo dos');
+  perform pg_temp.soy('ana-a');
+  antes := pg_temp.hay('a');
+  q := replace(pg_temp.grupos('a'), pg_temp.k('clave grupos')::text, pg_temp.k('otra')::text);
+  r := pg_temp.falla(q);
+  if sigue then
+    assert r = 'ok', t || 'se agrega: ' || r;
+    assert (select g.activo and k.activo from public.contrato_grupos g join public.contrato_claves k on k.grupo_id = g.id
+             where g.servicio_id = pg_temp.k('sa') and g.nombre = 'Grupo dos'), t || 'y queda puesto';
+  else
+    assert r = 'PT409:conflicto_version:Ficticia beto-a', t || 'contesta ' || r;
+    assert pg_temp.hay('a') = antes, t || 'no escribe';
+  end if;
+  raise exception 'deshacer' using errcode = 'ZZ001';
+exception when sqlstate 'ZZ001' then null;
+end $$;
+select pg_temp.primera(e, c.caso, c.sigue)
+  from unnest(array[true, false]) e,
+       (values ('nada', true), ('clave mañana', true), ('grupo mañana', true), ('baja', true),
+               ('clave hoy', false), ('clave ayer', false), ('grupo hoy', false), ('grupo ayer', false)) c (caso, sigue);
+
 -- «Ya se imprimió el vale» no lleva lo visto: su razón va en el comentario que lee el verificador.
 do $$ begin
   assert obj_description('app.fn_marcar_vale_impreso(uuid, uuid)'::regprocedure) ~ 'guardado: \S.{9,}', 'el vale dice por qué no lleva lo visto';
