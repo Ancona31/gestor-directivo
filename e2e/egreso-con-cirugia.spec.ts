@@ -148,8 +148,8 @@ for (const t of [
     const token = randomBytes(32).toString("base64url");
     psql(`update public.programaciones_quirofano set estado = 'programada' where unidad_id = '${e.unidadId}' and liberada_en is null;
           select app.oficial_guardar(p, '${e.dia(1)}', app.oficial_ahora('${e.unidadId}')) is null from public.personal p where p.id = '${e.jefePersonal}';
-          insert into privado.programacion_enlaces (id, unidad_id, servicio_id, token_hash, version_clave, creado_por)
-            values (gen_random_uuid(), '${e.unidadId}', '${e.servicioId}', sha256('${token}'::bytea), 1, '${e.jefePersonal}')`);
+          insert into privado.programacion_enlaces (id, unidad_id, servicio_id, que, token_hash, version_clave, creado_por)
+            values (gen_random_uuid(), '${e.unidadId}', '${e.servicioId}', 'programacion', sha256('${token}'::bytea), 1, '${e.jefePersonal}')`);
 
     // Una se suspendió antes, por otra causa: espera nueva fecha.
     const jefe = await clienteJefe(e.j);
