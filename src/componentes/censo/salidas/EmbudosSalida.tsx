@@ -290,6 +290,8 @@ function useVistoDelEmbudo<T extends object>(
     clave,
     enBorrador: {
       valor: visto,
+      ahora,
+      alDia: () => void guardado(ahora),
       retomar: (x: unknown) => {
         const v = valido(x);
         if (v) guardado(v);
@@ -456,6 +458,7 @@ export function EmbudoSalida({
         <EmbudoPasos
           borrador={borrador}
           visto={v.enBorrador}
+          revisa={["estado"]}
           titulo={() => "Salida del operado"}
           resuelto={<Resuelto p={p} />}
           pasos={pasos}
@@ -581,6 +584,8 @@ export function EmbudoEgreso({ p, contexto }: { p: PacienteSalida; contexto: Con
           // «Deshacer» en la barra (la base lo deshace hasta el corte, 0215). Los demás egresos
           // (defunción, traslado, voluntaria, en evolución) conservan «Revisa y confirma».
           sinRevision={(a) => egresoSinRevision(contexto.estado, inicial, a)}
+          // Uno por uno: la base no egresa con uno sin decidir, y dice cuál es. «Ya no aplican» se lleva todos: aquí se miran.
+          loMiraLaBase={(a) => (a.pend === "uno_por_uno" ? ["pendientes"] : [])}
           textoConfirmar={textoConfirmarEgreso}
           sobrio={(a) => a.tipo === "defuncion"}
           debajoDelPrimero={
@@ -811,6 +816,7 @@ export function EmbudoActualizar({
       render={(listo, salir) => (
         <EmbudoPasos
           borrador={borrador}
+          revisa={["estado", "pendientes", "hoy"]}
           titulo={() => "Actualizar hoy"}
           resuelto={<Resuelto p={p} />}
           pasos={pasos}
@@ -954,6 +960,7 @@ export function EmbudoGrave({
       render={(listo, salir) => (
         <EmbudoPasos
           borrador={borrador}
+          revisa={["grave"]}
           titulo={() => (motivoActual ? "Motivo de gravedad" : "Marcar grave")}
           resuelto={<Resuelto p={p} />}
           iconoResuelto="atencion"
@@ -1042,8 +1049,8 @@ export function EmbudoCama({
 }) {
   const router = useRouter();
   const v = useCamaVista(p);
-  // Todo lo que se pregunta y se dice es con la cama que se veía al abrir.
-  const { cama: antes, ajena } = v.visto.cama;
+  // «Ahora» es la que tiene ahora; al guardar se compara con la que se vio (`v.visto`).
+  const { ajena } = v.visto.cama;
   // Lo elegido para una cama de aquí no se retoma si ya está en otro servicio, ni al revés.
   const borrador = useBorradorSalida(
     p,
@@ -1051,7 +1058,7 @@ export function EmbudoCama({
     "Cambio de cama",
   );
   const ahora = [
-    antes ?? (ajena ? "sin cama" : "espera cama"),
+    p.cama ?? (p.camaAjena ? "sin cama" : "espera cama"),
     p.comparteCama ? `la comparte con ${p.comparteCama}` : null,
   ]
     .filter(Boolean)
