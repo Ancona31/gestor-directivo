@@ -397,7 +397,7 @@ test.describe("con teclado y con filtros, a 1280 px", () => {
       await entrar(page, d.j, d.j.medicos[2]);
       await expect(page.getByText("Aún no mandas pacientes")).toBeVisible();
       await captura(page, `${ancho}-${tema}-ninguna`);
-      expect(await colisiones(page)).toEqual([]);
+      expect(await colisiones(page, "[data-concentrado]")).toEqual([]);
       const nueva = page.getByRole("link", { name: "Nueva solicitud" });
       await expect(nueva).toBeVisible();
       await expect(nueva).toHaveAttribute("href", "/quirofano/solicitar");
