@@ -7,7 +7,7 @@
  * estudios, cada uno se confirma; lo que no se confirme se queda como texto.
  */
 import { useId, useState } from "react";
-import { Aviso, Boton, Icono, Modal, clases } from "@/componentes/ui";
+import { Aviso, Boton, Icono, Modal, clases, useVisto } from "@/componentes/ui";
 import { OtroRenglon } from "@/componentes/censo/bateria/CapturaBateria";
 import { VisorAdjuntos } from "@/componentes/censo/VisorAdjuntos";
 import { useReloj } from "@/componentes/RelojDelHospital";
@@ -30,6 +30,10 @@ import { diaCorto } from "@/lib/dominio/historico-labs";
 import { pasarALaboratoriosAccion } from "./acciones-adjuntos";
 import { deshacerBateriaAccion } from "./acciones";
 import { usePiso } from "./contexto";
+
+const SIN_DATOS = {};
+const YA_NO_ESTA =
+  "Se había guardado, pero después alguien lo deshizo, lo anuló o lo corrigió. Revísalo en Laboratorios; si vuelves a tocar «Guardar», se guarda de nuevo.";
 
 const llaveDe = (t: LabEnTexto) => `${t.pendiente_id}:${t.anotado_en}:${t.solo_foto}`;
 
@@ -149,7 +153,8 @@ function PasarALaboratorios({
   const [partes, setPartes] = useState(() => partesDelTexto(t));
   const [fecha, setFecha] = useState<string | null>(null);
   const [otraFecha, setOtraFecha] = useState(false);
-  const [clave] = useState(() => crypto.randomUUID());
+  // La misma clave mientras se repita lo mismo; si se corrige algo, ya es otro guardado.
+  const { clave, soltarClave } = useVisto(llaveDe(t), SIN_DATOS);
   const [error, setError] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const dias = diasDelTexto(t, reloj.zona);
@@ -178,13 +183,21 @@ function PasarALaboratorios({
     setError(null);
     setOcupado(true);
     try {
+      const entrada = entradaDelTexto(partes, fecha, { ahora, zona: reloj.zona });
       const r = await pasarALaboratoriosAccion(
-        t.pendiente_id,
-        entradaDelTexto(partes, fecha, { ahora, zona: reloj.zona }),
-        clave,
+        { pendiente_id: t.pendiente_id, anotado_en: t.anotado_en },
+        entrada,
+        // El día, no la hora: esa cambia sola en cada intento.
+        clave([fecha, entrada.fijos, entrada.otros]),
       );
       if (!r.ok) {
         if (r.sesionVencida) revisar(r);
+        // Lo de atrás pudo cambiar: se vuelve a leer sin cerrar la hoja ni perder lo escrito.
+        else alCambiar?.();
+        if (r.viejo) {
+          soltarClave();
+          return setError(YA_NO_ESTA);
+        }
         return setError(r.error);
       }
       const { bateriaId } = r.valor;

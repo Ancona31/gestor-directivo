@@ -836,9 +836,9 @@ begin
     -- 1441 (pedido 98): lo cerrado como texto se lee con la sesión de quien mira; solo la última escribe.
     ('app.lab_texto_de_cierre(jsonb, text)', '{authenticated}'),
     ('app.lab_partes_en_texto(public.pendientes)', '{authenticated}'),
-    ('app.lab_parte_pasada_por(uuid, uuid, text)', '{authenticated}'),
+    ('app.lab_parte_pasada_por(uuid, uuid, timestamptz, text)', '{authenticated}'),
     ('app.labs_en_texto(uuid)', '{authenticated}'),
-    ('app.fn_pasar_a_laboratorios(uuid, timestamptz, uuid, jsonb, jsonb)', '{authenticated}'),
+    ('app.fn_pasar_a_laboratorios(uuid, timestamptz, timestamptz, uuid, jsonb, jsonb)', '{authenticated}'),
     ('app.lab_piezas(text)', '{authenticated}'),
     ('app.lab_frase(text)', '{}'),
     ('app.lab_sin_unidades(text)', '{}'),

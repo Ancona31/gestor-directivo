@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
 import { textoDePdf } from "./apoyo/impresion";
+import { perderLaSiguienteRespuesta } from "./apoyo/red";
 import { pacienteEn } from "./apoyo/salidas";
 import {
   crearEnlacePersona,
@@ -264,6 +265,126 @@ for (const tam of [TELEFONO, ESCRITORIO]) {
   });
 }
 
+/** Los laboratorios que valen, salvo los del ingreso: «260 · Troponina 0.8». */
+const valen = (e: string) =>
+  psql(`select coalesce(string_agg(x, ' · ' order by x), 'nada') from (
+    select trim(concat_ws(' ', l.glucosa::float, l.hb::float)) from public.laboratorios l
+     where l.estancia_id = '${uuid(e)}' and l.anulado_en is null and l.plaquetas is null
+    union all
+    select l.nombre || ' ' || l.valor from public.laboratorios_personalizados l
+     where l.estancia_id = '${uuid(e)}' and l.anulado_en is null) y (x)`);
+const guardar = (hoja: Locator) =>
+  hoja.getByRole("button", { name: "Guardar", exact: true }).click();
+
+test("si se perdió la respuesta y se corrige algo, no dice que quedó lo que no quedó", async ({
+  browser,
+}) => {
+  const c = await sembrar("Paciente Prueba Respuesta Perdida");
+  const id = await cerradoComoTexto(c, "Labs de control", "Glucosa 260, Hb 6.5");
+  const page = await entrar(browser, c, ESCRITORIO, c.j.residente);
+  const labs = await abrirBloque(await ficha(page, c), "laboratorios");
+  await renglon(labs, id)
+    .getByRole("button", { name: /^Pasar a laboratorios/ })
+    .click();
+  const hoja = hojaDePasar(page);
+  await hoja.getByRole("button", { name: "Confirmar Glucosa 260" }).click();
+  await hoja.locator("[data-dia-toma]").first().click();
+  const { ocurrio } = await perderLaSiguienteRespuesta(page, '"fijos"');
+  await guardar(hoja);
+  await expect(hoja.getByRole("alert")).toContainText("Lo que escribiste sigue aquí", {
+    timeout: 30_000,
+  });
+  await ocurrio;
+  expect(valen(c.estanciaId)).toBe("260");
+
+  // Corrige el número y confirma otro: se le dice cuál ya quedó y no se guarda nada a medias.
+  await hoja.locator('[data-renglon="glucosa"] input').fill("268");
+  await hoja.getByRole("button", { name: "Confirmar Glucosa 260" }).click();
+  await hoja.getByRole("button", { name: "Confirmar Hb 6.5" }).click();
+  await guardar(hoja);
+  await expect(hoja.getByRole("alert")).toHaveText(
+    "Ya pasaste «Glucosa 260» a laboratorios. Para guardar lo demás, quita su confirmación",
+  );
+  await expect(page.getByText("Ya está en Laboratorios")).toHaveCount(0);
+  expect(valen(c.estanciaId)).toBe("260");
+  // Lo escrito sigue ahí, aunque lo de atrás ya se volvió a leer.
+  await expect(renglon(labs, id)).not.toContainText("Glucosa", { timeout: 20_000 });
+  await expect(hoja.locator('[data-renglon="glucosa"] input')).toHaveValue("268");
+  await foto(page, "ya-pasado");
+
+  await hoja.getByRole("button", { name: "Confirmar Glucosa 260" }).click();
+  await guardar(hoja);
+  await expect(hoja).toBeHidden({ timeout: 30_000 });
+  await expect(page.getByText("Ya está en Laboratorios").first()).toBeVisible();
+  expect(valen(c.estanciaId)).toBe("260 · 6.5");
+  await page.context().close();
+});
+
+test("si lo anularon antes de repetir, lo dice; repetir lo mismo sin cambios no duplica", async ({
+  browser,
+}) => {
+  const c = await sembrar("Paciente Prueba Ya No Esta");
+  const id = await cerradoComoTexto(c, "Troponina", "Troponina 0.8 ng/mL");
+  const page = await entrar(browser, c, ESCRITORIO, c.j.residente);
+  const labs = await abrirBloque(await ficha(page, c), "laboratorios");
+  await renglon(labs, id)
+    .getByRole("button", { name: /^Pasar a laboratorios/ })
+    .click();
+  const hoja = hojaDePasar(page);
+  await hoja.locator("[data-dia-toma]").first().click();
+  const alerta = hoja.getByRole("alert");
+  await perderLaSiguienteRespuesta(page, '"fijos"');
+  await guardar(hoja);
+  await expect(alerta).toContainText("Lo que escribiste sigue aquí", { timeout: 30_000 });
+  await c.rpc("fn_anular_laboratorio_personalizado", {
+    p_laboratorio: psql(`select id from public.laboratorios_personalizados
+       where estancia_id = '${c.estanciaId}' and anulado_en is null`),
+    p_motivo: "Era de otro paciente",
+  });
+  await guardar(hoja);
+  await expect(alerta).toContainText("después alguien lo deshizo, lo anuló o lo corrigió");
+  expect(valen(c.estanciaId)).toBe("nada");
+  await foto(page, "ya-no-esta");
+  // Es otro guardado. Si también se pierde y se repite igual, queda uno solo.
+  await perderLaSiguienteRespuesta(page, '"fijos"');
+  await guardar(hoja);
+  await expect(alerta).toContainText("Lo que escribiste sigue aquí", { timeout: 30_000 });
+  await guardar(hoja);
+  await expect(hoja).toBeHidden({ timeout: 30_000 });
+  await expect(page.getByText("Ya está en Laboratorios").first()).toBeVisible();
+  expect(valen(c.estanciaId)).toBe("Troponina 0.8");
+  await page.context().close();
+});
+
+test("el mismo texto anotado dos veces son dos, y se pasa uno por uno", async ({ browser }) => {
+  const c = await sembrar("Paciente Prueba Dos Lactatos");
+  const id = await cerradoComoTexto(c, "Lactato", "Lactato 2 mmol/L");
+  await c.rpc("fn_agregar_resultado_pendiente", {
+    p_pendiente: id,
+    p_texto: "Lactato 2 mmol/L",
+    p_clave_idempotencia: randomUUID(),
+  });
+  const page = await entrar(browser, c, ESCRITORIO, c.j.residente);
+  const labs = await abrirBloque(await ficha(page, c), "laboratorios");
+  const renglones = labs.locator(`[data-lab-en-texto="${id}"]`).filter({ visible: true });
+  await expect(renglones).toHaveCount(2);
+  await renglones.first().scrollIntoViewIfNeeded();
+  await foto(page, "dos-veces");
+  for (const quedan of [1, 0]) {
+    await renglones
+      .first()
+      .getByRole("button", { name: /^Pasar a laboratorios/ })
+      .click();
+    const hoja = hojaDePasar(page);
+    await hoja.locator("[data-dia-toma]").first().click();
+    await guardar(hoja);
+    await expect(hoja).toBeHidden({ timeout: 30_000 });
+    await expect(renglones).toHaveCount(quedan, { timeout: 20_000 });
+  }
+  expect(valen(c.estanciaId)).toBe("Lactato 2 · Lactato 2");
+  await page.context().close();
+});
+
 test("en el histórico y su PDF solo se ve; al egresado ya no se le pasa", async ({ browser }) => {
   const c = await sembrar("Paciente Prueba Texto Egresado");
   const id = await cerradoComoTexto(c, "Troponina", "Troponina 0.8 ng/mL");
@@ -291,6 +412,7 @@ test("en el histórico y su PDF solo se ve; al egresado ya no se le pasa", async
   await expect(
     c.rpc("fn_pasar_a_laboratorios", {
       p_pendiente: id,
+      p_anotado_en: psql(`select cerrado_en from public.pendientes where id = '${id}'`),
       p_tomado_en: new Date().toISOString(),
       p_clave_idempotencia: randomUUID(),
       p_fijos: {},

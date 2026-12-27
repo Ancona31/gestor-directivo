@@ -102,12 +102,22 @@ language sql as $$
                              || case when (j ->> 'solo_foto')::boolean then ' (foto)' else '' end, ' | ' order by n), 'nada')
     from jsonb_array_elements(app.labs_en_texto(est)) with ordinality x (j, n)
 $$;
+-- `anotado`: cuál de las veces que se anotó; si no se dice, la del cierre.
 create or replace function pg_temp.pasar(p uuid, fijos jsonb, otros jsonb default '[]', clave uuid default gen_random_uuid(),
-                                         hace int default 2) returns jsonb
-language sql as $$ select app.fn_pasar_a_laboratorios(p, now() - make_interval(days => hace), clave, fijos, otros) $$;
-create or replace function pg_temp.falla(p uuid, fijos jsonb, otros jsonb default '[]', hace int default 2) returns text
+                                         hace int default 2, anotado timestamptz default null) returns jsonb
 language sql as $$
-  select pg_temp.error_de(format('select app.fn_pasar_a_laboratorios(%L, now() - make_interval(days => %s), gen_random_uuid(), %L, %L)', p, hace, fijos, otros))
+  select app.fn_pasar_a_laboratorios(p, coalesce(anotado, (select x.cerrado_en from public.pendientes x where x.id = p)),
+                                     now() - make_interval(days => hace), clave, fijos, otros)
+$$;
+create or replace function pg_temp.falla(p uuid, fijos jsonb, otros jsonb default '[]', hace int default 2,
+                                         clave uuid default gen_random_uuid(), anotado timestamptz default null) returns text
+language sql as $$
+  select pg_temp.error_de(format('select pg_temp.pasar(%L, %L, %L, %L, %s, %L)', p, fijos, otros, clave, hace, anotado))
+$$;
+create or replace function pg_temp.valen(b uuid) returns int
+language sql as $$
+  select ((select count(*) from public.laboratorios l where l.bateria_id = b and l.anulado_en is null)
+          + (select count(*) from public.laboratorios_personalizados l where l.bateria_id = b and l.anulado_en is null))::int
 $$;
 grant execute on all functions in schema pg_temp to public;
 
@@ -197,8 +207,12 @@ begin
   assert (select count(*) from public.laboratorios_del_texto) = 1;
   assert pg_temp.falla(p, '{}', o) like 'P0001: Ya pasaste %', 'con otra clave tampoco';
   -- La clave no sirve para otro pendiente.
-  assert pg_temp.error_de(format('select app.fn_pasar_a_laboratorios(%L, now() - interval ''3 days'', %L, %L, %L)', pg_temp.k('varios'), c, '{}', o))
-         like '22023: Clave de idempotencia ya usada%';
+  assert pg_temp.falla(pg_temp.k('varios'), '{}', o, 3, c) = '22023: Esa clave ya se usó con otros datos';
+  -- Ni la de otra captura, aunque sea del mismo paciente.
+  c := gen_random_uuid();
+  perform app.fn_capturar_bateria(e, now() - interval '3 days', c, '{"tsh": 2}');
+  assert pg_temp.falla(pg_temp.k('varios'), '{"glucosa": 260, "de": {"glucosa": "Glucosa 260 mg/dL"}}', '[]', 3, c)
+         = '22023: Esa clave ya se usó con otros datos';
   perform pg_temp.guardar('btropo', (r ->> 'bateria_id')::uuid);
 end $$;
 
@@ -235,6 +249,83 @@ begin
   select id into l from public.laboratorios_personalizados where estancia_id = e and nombre = 'Troponina';
   perform app.fn_anular_laboratorio_personalizado(l, 'Era de otro día');
   assert pg_temp.texto(e) like '%Troponina 0.8 ng/mL%', pg_temp.texto(e);
+end $$;
+
+-- ── 4b. Se perdió la respuesta: repetir no dice que quedó lo que no quedó ─────────────────────────
+do $$
+declare
+  e uuid; p uuid; c uuid := gen_random_uuid(); c2 uuid := gen_random_uuid(); r jsonb; l uuid; m text;
+  z text;
+  de constant text := '"de": {"glucosa": "Glucosa 260", "hb": "Hb 6.5"}';
+  uno constant jsonb := '{"glucosa": 260, "de": {"glucosa": "Glucosa 260"}}';
+  tropo constant jsonb := '[{"nombre": "Troponina", "valor": "0.8", "unidad": "ng/mL", "de": "Troponina 0.8"}]';
+begin
+  perform pg_temp.entra(1, 1);
+  select u.zona_horaria into z from public.unidades u where u.id = '00000000-0000-0000-0000-0000009800a1';
+  e := pg_temp.guardar('e2', pg_temp.ingresar('Respuesta Perdida', '9800000013', null));
+  p := pg_temp.guardar('perdida', pg_temp.viejo(e, 'Labs de control', 'Glucosa 260, Hb 6.5, Troponina 0.8', 3));
+  r := pg_temp.pasar(p, uno, '[]', c, 3);
+  -- Otros datos con la misma clave: se rechaza y no se guarda nada de lo nuevo.
+  m := pg_temp.falla(p, ('{"glucosa": 268, "hb": 6.5, ' || de || '}')::jsonb, '[]', 3, c);
+  assert m = '22023: Esa clave ya se usó con otros datos', m;
+  assert pg_temp.falla(p, uno, '[]', 4, c) = m, 'otro día también son otros datos';
+  -- Con otra clave, que es lo que manda la pantalla: dice cuál ya quedó y cómo seguir.
+  m := pg_temp.falla(p, ('{"glucosa": 268, "hb": 6.5, ' || de || '}')::jsonb, '[]', 3);
+  assert m = 'P0001: Ya pasaste «Glucosa 260» a laboratorios. Para guardar lo demás, quita su confirmación', m;
+  assert pg_temp.falla(p, uno, '[]', 3) = 'P0001: Ya pasaste «Glucosa 260» a laboratorios. Revísalo ahí';
+  assert pg_temp.texto(e) = 'Hb 6.5, Troponina 0.8' and pg_temp.valen((r ->> 'bateria_id')::uuid) = 1, pg_temp.texto(e);
+  -- Lo mismo, a otra hora del mismo día: contesta igual.
+  assert (app.fn_pasar_a_laboratorios(p, (select cerrado_en from public.pendientes where id = p),
+            app.fecha_local(now() - interval '3 days', z)::timestamp at time zone z, c, uno) ->> 'repetido')::boolean;
+  -- Se deshizo: la misma clave ya no contesta que está, y dice quién y cuándo.
+  perform app.fn_deshacer_bateria((r ->> 'bateria_id')::uuid);
+  assert pg_temp.falla(p, uno, '[]', 3, c) like 'PT409:%', pg_temp.falla(p, uno, '[]', 3, c);
+  assert pg_temp.valen((r ->> 'bateria_id')::uuid) = 0 and pg_temp.texto(e) like 'Glucosa 260, %';
+  -- Con otra clave entra de nuevo.
+  perform pg_temp.pasar(p, uno, '[]', gen_random_uuid(), 3);
+  -- Lo corrigió o lo anuló otra persona: tampoco.
+  r := pg_temp.pasar(p, '{}', tropo, c2, 3);
+  l := (r #>> '{otros,0}')::uuid;
+  assert (pg_temp.pasar(p, '{}', tropo, c2, 3) ->> 'repetido')::boolean;
+  perform pg_temp.entra(3, 3);
+  perform app.fn_corregir_laboratorio_personalizado(l, 'Troponina', '0.9', 'ng/mL');
+  perform pg_temp.entra(1, 1);
+  assert pg_temp.falla(p, '{}', tropo, 3, c2) like 'PT409:%', 'ya no es lo que guardó';
+  perform pg_temp.entra(3, 3);
+  perform app.fn_anular_laboratorio_personalizado(l, 'Era de otro paciente');
+  perform pg_temp.entra(1, 1);
+  begin
+    perform pg_temp.pasar(p, '{}', tropo, c2, 3);
+    raise exception 'Debió fallar';
+  exception when sqlstate 'PT409' then
+    get stacked diagnostics m = pg_exception_detail;
+    assert m::jsonb #>> '{por,nombre}' = 'Dra. Base Prueba' and m::jsonb ->> 'en' is not null, m;
+  end;
+end $$;
+
+-- ── 4c. El mismo texto anotado dos veces son dos resultados ───────────────────────────────────
+do $$
+declare
+  e uuid; p uuid; j jsonb; a1 timestamptz; a2 timestamptz;
+  o constant jsonb := '[{"nombre": "Lactato", "valor": "2", "unidad": "mmol/L", "de": "Lactato 2"}]';
+begin
+  e := pg_temp.guardar('e3', pg_temp.ingresar('Dos Lactatos', '9800000014', null));
+  p := pg_temp.viejo(e, 'Lactato', 'Lactato 2, lactato 2', 2);
+  assert pg_temp.texto(e) = 'Lactato 2', 'dos veces en la misma nota es uno';
+  perform app.fn_agregar_resultado_pendiente(p, 'Lactato 2', gen_random_uuid());
+  j := app.labs_en_texto(e);
+  assert pg_temp.texto(e) = 'Lactato 2 | Lactato 2', pg_temp.texto(e);
+  a2 := (j #>> '{0,anotado_en}')::timestamptz; a1 := (j #>> '{1,anotado_en}')::timestamptz;
+  assert a1 = now() - interval '2 days' and a2 > a1, j::text;
+  -- El de hoy se pasa con su día; el de hace dos días sigue ahí y no admite una toma posterior.
+  perform pg_temp.pasar(p, '{}', o, gen_random_uuid(), 0, a2);
+  j := app.labs_en_texto(e);
+  assert pg_temp.texto(e) = 'Lactato 2' and (j #>> '{0,anotado_en}')::timestamptz = a1, j::text;
+  assert pg_temp.falla(p, '{}', o, 0, gen_random_uuid(), a1) like '22023: Se anotó el %';
+  assert pg_temp.falla(p, '{}', o, 2, gen_random_uuid(), a1 - interval '1 hour') like '22023:%no es de este pendiente%';
+  perform pg_temp.pasar(p, '{}', o, gen_random_uuid(), 2, a1);
+  assert pg_temp.texto(e) = 'nada';
+  assert (select count(*) from public.laboratorios_personalizados where estancia_id = e and anulado_en is null) = 2;
 end $$;
 
 -- ── 5. Solo foto: se avisa y se captura a mano ──────────────────────────────────────────
@@ -297,7 +388,7 @@ begin
   assert (select relrowsecurity and relforcerowsecurity from pg_class where oid = 'public.laboratorios_del_texto'::regclass);
   assert not has_table_privilege('anon', 'public.laboratorios_del_texto', 'SELECT');
   assert not has_table_privilege('authenticated', 'public.laboratorios_del_texto', 'INSERT, UPDATE, DELETE');
-  assert not has_function_privilege('anon', 'app.fn_pasar_a_laboratorios(uuid, timestamptz, uuid, jsonb, jsonb)', 'EXECUTE');
+  assert not has_function_privilege('anon', 'app.fn_pasar_a_laboratorios(uuid, timestamptz, timestamptz, uuid, jsonb, jsonb)', 'EXECUTE');
   assert pg_temp.error_de('update public.laboratorios_del_texto set parte = ''x''') like '%';
 end $$;
 rollback;

@@ -33,6 +33,7 @@ import type {
   Adjunto,
   EntradaBateria,
   LabAbierto,
+  LabEnTexto,
   LabPersonalizado,
   ModalidadEstudio,
   PendienteDeLaCaptura,
@@ -57,15 +58,21 @@ const SESION_VENCIDA = "Tu sesión terminó. Vuelve a entrar para seguir.";
 type Cliente = ClienteDeCaptura;
 
 /**
- * Mensaje claro de la base; "cuota" marca el límite de adjuntos del internamiento. Lo que no es
+ * Mensaje claro de la base; "cuota" marca el límite de adjuntos del internamiento;
+ * "viejo", que lo guardado ya cambió. Lo que no es
  * un error del censo se diagnostica por paso (errores-adjuntos.ts) y queda en el registro del
  * servidor, para saber en staging qué falló sin pedirle capturas a nadie.
  */
 function mensaje(
   e: unknown,
   paso: PasoAdjunto,
-): { error: string; cuota?: boolean; sesionVencida?: boolean } {
-  if (e instanceof ErrorCenso) return { error: e.message, cuota: e.codigo === "cuota_adjuntos" };
+): { error: string; cuota?: boolean; sesionVencida?: boolean; viejo?: boolean } {
+  if (e instanceof ErrorCenso)
+    return {
+      error: e.message,
+      cuota: e.codigo === "cuota_adjuntos",
+      viejo: e.codigo === "conflicto_version",
+    };
   const texto = e instanceof Error ? e.message : String(e);
   const d = diagnosticarAdjunto(texto, paso);
   if (!d.cuota) console.error(`[adjuntos] falló ${d.paso} (${d.codigo}): ${texto}`);
@@ -76,7 +83,7 @@ async function conSesion<T>(
   hacer: (c: Cliente) => Promise<T>,
   refrescar = false,
   paso: PasoAdjunto = "lectura",
-): Promise<Resultado<T> & { cuota?: boolean }> {
+): Promise<Resultado<T> & { cuota?: boolean; viejo?: boolean }> {
   // Leer no pide nombre; lo que escribe (refresca o sube) sí (0252).
   const escribe = refrescar || paso !== "lectura";
   const s = escribe ? await capturaConNombre() : await capturaVigente();
@@ -90,7 +97,7 @@ async function conSesion<T>(
     const m = mensaje(e, paso);
     return m.sesionVencida
       ? { ok: false, error: m.error, sesionVencida: true }
-      : { ok: false, error: m.error, cuota: m.cuota };
+      : { ok: false, error: m.error, cuota: m.cuota, viejo: m.viejo };
   }
 }
 
@@ -167,16 +174,11 @@ export async function capturarBateriaAccion(
 
 /** «Pasar a laboratorios» (pedido 98): una persona revisó estudio, número, unidad y día. */
 export async function pasarALaboratoriosAccion(
-  pendienteId: string,
+  texto: Pick<LabEnTexto, "pendiente_id" | "anotado_en">,
   entrada: EntradaBateria,
   clave: string,
-): Promise<Resultado<{ bateriaId: string }>> {
-  return conSesion(
-    async (c) => ({
-      bateriaId: (await pasarALaboratorios(c, pendienteId, entrada, clave)).bateriaId,
-    }),
-    true,
-  );
+) {
+  return conSesion((c) => pasarALaboratorios(c, texto, entrada, clave), true);
 }
 
 export interface DatosLab {

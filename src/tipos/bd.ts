@@ -2652,7 +2652,7 @@ export type Database = {
 { Args: { "p_cama"?: string,"p_conserva"?: boolean,"p_estancia": string,"p_motivo": string,"p_servicio": string }; Returns: Json
                            },
 "fn_pasar_a_laboratorios":
-{ Args: { "p_clave_idempotencia": string,"p_fijos"?: Json,"p_otros"?: Json,"p_pendiente": string,"p_tomado_en": string }; Returns: Json
+{ Args: { "p_anotado_en": string,"p_clave_idempotencia": string,"p_fijos"?: Json,"p_otros"?: Json,"p_pendiente": string,"p_tomado_en": string }; Returns: Json
                            },
 "fn_pase_anular_visto":
 { Args: { "p_visto": string }; Returns: Json
@@ -3531,7 +3531,7 @@ export type Database = {
 { Args: { "p_nombre": string,"p_valor": string }; Returns: undefined
                            },
 "lab_parte_pasada_por":
-{ Args: { "p_parte": string,"p_pendiente": string,"p_servicio": string }; Returns: string
+{ Args: { "p_anotado_en": string,"p_parte": string,"p_pendiente": string,"p_servicio": string }; Returns: string
                            },
 "lab_partes_en_texto":
 { Args: { "p": Omit<Database["public"]['Tables']["pendientes"]['Row'], Database["public"]['Tables']["pendientes"]['ComputedFields']> }; Returns: {
@@ -9891,14 +9891,14 @@ isOneToOne: false
                   ]
                 },"laboratorios_del_texto": {
                   Row: {
-                    "creado_en": string,"id": string,"laboratorio_id": string | null,"parte": string,"pasado_por": string,"pendiente_id": string,"personalizado_id": string | null,"servicio_id": string,"unidad_id": string
+                    "anotado_en": string,"creado_en": string,"id": string,"laboratorio_id": string | null,"parte": string,"pasado_por": string,"pendiente_id": string,"personalizado_id": string | null,"servicio_id": string,"unidad_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "creado_en"?: string,"id"?: string,"laboratorio_id"?: string | null,"parte": string,"pasado_por": string,"pendiente_id": string,"personalizado_id"?: string | null,"servicio_id": string,"unidad_id": string
+                    "anotado_en": string,"creado_en"?: string,"id"?: string,"laboratorio_id"?: string | null,"parte": string,"pasado_por": string,"pendiente_id": string,"personalizado_id"?: string | null,"servicio_id": string,"unidad_id": string
                   }
                   Update: {
-                    "creado_en"?: string,"id"?: string,"laboratorio_id"?: string | null,"parte"?: string,"pasado_por"?: string,"pendiente_id"?: string,"personalizado_id"?: string | null,"servicio_id"?: string,"unidad_id"?: string
+                    "anotado_en"?: string,"creado_en"?: string,"id"?: string,"laboratorio_id"?: string | null,"parte"?: string,"pasado_por"?: string,"pendiente_id"?: string,"personalizado_id"?: string | null,"servicio_id"?: string,"unidad_id"?: string
                   }
                   Relationships: [
                     {

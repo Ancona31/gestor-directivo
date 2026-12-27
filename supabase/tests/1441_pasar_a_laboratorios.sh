@@ -17,7 +17,7 @@ viejo() { # texto → P: un «Laboratorio» cerrado como antes, solo con su text
                cerrado_en = now() - interval '2 days' where id = '$P'" >/dev/null
 }
 pasa() { # fijos otros clave
-  echo "app.fn_pasar_a_laboratorios('$P', now() - interval '3 days', '$3', '$1', '$2')"
+  echo "app.fn_pasar_a_laboratorios('$P', (select cerrado_en from public.pendientes where id = '$P'), now() - interval '3 days', '$3', '$1', '$2')"
 }
 glucosa() { pasa "{\"glucosa\": $1, \"de\": {\"glucosa\": \"Glucosa 260\"}}" '[]' "$2"; }
 probnp() { pasa '{}' '[{"nombre": "proBNP", "valor": "1450", "unidad": "pg/mL", "de": "proBNP 1450"}]' "$1"; }

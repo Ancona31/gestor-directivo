@@ -121,6 +121,8 @@ No se capturan INR ni TTPa. Hb posquirúrgica: < 10 solo rojo y una notificació
 - **Varios estudios en un texto** salen separados y se confirma cada uno; lo que no se confirme se queda como texto. El mismo estudio dos veces se pasa por separado, cada uno con su día.
 - **Al pasarlo cuenta como uno nuevo:** los mismos avisos, el mismo «Corregir…» y detiene igual. El pendiente ya cerrado no cambia.
 - **«Deshacer», o anular ese laboratorio,** lo regresa a como estaba. Repetir no duplica, y si dos personas pasan lo mismo a la vez, solo entra uno.
+- **Si se pierde la respuesta:** repetir lo mismo contesta que ya está solo si sigue como se guardó; si ya se deshizo, se anuló o se corrigió, lo dice. Si se corrige algo en la hoja y se vuelve a guardar, dice cuál ya había quedado y no guarda nada a medias. Lo escrito sigue ahí.
+- **El mismo texto anotado en dos momentos son dos resultados:** se ven en dos renglones y se pasa cada uno con su día.
 - **Con pura foto:** se abre con «Ver foto» y se escribe a mano.
 - **Egresados:** solo se ve; no se puede pasar.
 - **Nada se convierte solo ni en masa.**

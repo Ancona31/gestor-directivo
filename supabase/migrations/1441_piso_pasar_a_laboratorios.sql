@@ -5,9 +5,12 @@
 -- convierte solo ni en masa: una persona revisa estudio, número, unidad y día de la toma, y entonces entra por
 -- app.fn_capturar_bateria, con los mismos efectos que uno nuevo.
 --
---  · El pendiente cerrado no se toca. `laboratorios_del_texto` dice de qué parte del texto salió cada laboratorio; una parte
+--  · El pendiente cerrado no se toca. `laboratorios_del_texto` dice de qué parte del texto, y de cuál de las veces que se anotó
+--    (`anotado_en`), salió cada laboratorio; lo mismo anotado dos días son dos resultados. Una parte
 --    está pasada mientras ese laboratorio valga. Por eso «Deshacer» (app.fn_deshacer_bateria) o anularlo la regresa sola.
---  · Dos personas a la vez: la estancia se toma con candado y a la segunda se le dice quién la pasó. La misma clave no repite.
+--  · Dos personas a la vez: la estancia se toma con candado y a la segunda se le dice quién la pasó.
+--  · La misma clave (1308): con los mismos datos no repite; con otros se rechaza; y si lo que guardó ya se deshizo, se anuló o se
+--    corrigió, lo dice en vez de contestar que ya está.
 --  · Egresados: se ve, no se pasa (app.censo_tomar_estancia lo rechaza).
 
 alter table public.laboratorios add constraint laboratorios_id_servicio unique (id, servicio_id);
@@ -18,6 +21,7 @@ create table public.laboratorios_del_texto (
   unidad_id uuid not null references public.unidades (id),
   servicio_id uuid not null references public.servicios (id),
   pendiente_id uuid not null,
+  anotado_en timestamptz not null,
   parte text not null check (length(parte) between 1 and 300),
   laboratorio_id uuid,
   personalizado_id uuid,
@@ -90,17 +94,19 @@ language sql stable set search_path = pg_catalog, public, pg_temp as $$
                      join public.archivos a on a.id = j.archivo_id and a.servicio_id = j.servicio_id
                     where j.pendiente_id = p.id and j.servicio_id = p.servicio_id
                       and a.subido_en is not null and a.anulado_en is null))
-  select distinct on (lower(f.parte)) f.parte, f.en, f.por, f.foto, f.o::int
+  -- Lo mismo escrito dos veces en una nota es uno; anotado en otro momento, otro.
+  select distinct on (f.en, lower(f.parte)) f.parte, f.en, f.por, f.foto, f.o::int
     from fuentes f
    where p.tipo = 'lab_especial' and p.estado = 'resuelto' and p.cierre_decision = 'hecho' and not app.pendiente_se_deshizo(p)
-   order by lower(f.parte), f.en, f.o
+   order by f.en, lower(f.parte), f.o
 $$;
 
--- Quién pasó esa parte, si su laboratorio sigue valiendo.
-create function app.lab_parte_pasada_por(p_pendiente uuid, p_servicio uuid, p_parte text) returns uuid
+-- Quién pasó esa parte de esa anotación, si su laboratorio sigue valiendo.
+create function app.lab_parte_pasada_por(p_pendiente uuid, p_servicio uuid, p_anotado_en timestamptz, p_parte text) returns uuid
 language sql stable set search_path = pg_catalog, public, pg_temp as $$
   select t.pasado_por from public.laboratorios_del_texto t
-   where t.pendiente_id = p_pendiente and t.servicio_id = p_servicio and lower(t.parte) = lower(p_parte)
+   where t.pendiente_id = p_pendiente and t.servicio_id = p_servicio and t.anotado_en = p_anotado_en
+     and lower(t.parte) = lower(p_parte)
      and (exists (select from public.laboratorios l
                    where l.id = t.laboratorio_id and l.servicio_id = t.servicio_id and l.anulado_en is null)
           or exists (select from public.laboratorios_personalizados l
@@ -125,13 +131,15 @@ language sql stable set search_path = pg_catalog, public, pg_temp as $$
                                 and a.subido_en is not null and a.anulado_en is null)) as j
             from public.pendientes p cross join lateral app.lab_partes_en_texto(p) x
            where p.estancia_id = p_estancia and p.servicio_id = app.servicio_id() and p.tipo = 'lab_especial'
-             and p.estado = 'resuelto' and app.lab_parte_pasada_por(p.id, p.servicio_id, x.parte) is null
+             and p.estado = 'resuelto' and app.lab_parte_pasada_por(p.id, p.servicio_id, x.anotado_en, x.parte) is null
            group by p.id, p.descripcion, p.datos, p.servicio_id, x.anotado_en, x.anotado_por, x.solo_foto) g
 $$;
 
+-- `p_anotado_en`: de cuál de las veces que se anotó en ese pendiente.
 -- `p_fijos` y `p_otros` son los de app.fn_capturar_bateria; cada resultado dice de qué parte del texto salió (`de`).
 create function app.fn_pasar_a_laboratorios(
-  p_pendiente uuid, p_tomado_en timestamptz, p_clave_idempotencia uuid, p_fijos jsonb default '{}', p_otros jsonb default '[]'
+  p_pendiente uuid, p_anotado_en timestamptz, p_tomado_en timestamptz, p_clave_idempotencia uuid, p_fijos jsonb default '{}',
+  p_otros jsonb default '[]'
 ) returns jsonb
 language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
 declare
@@ -141,14 +149,18 @@ declare
   v_estancia uuid;
   v_de jsonb;
   v_partes text[];
-  v_anotado timestamptz;
   v_por uuid;
   v_bateria uuid;
+  v_previo jsonb;
+  v_sigue text;
   r jsonb;
   t text;
 begin
   if p_clave_idempotencia is null then
     raise exception 'Falta la clave de la captura' using errcode = '22023';
+  end if;
+  if p_tomado_en is null then
+    raise exception 'Falta el día de la toma' using errcode = '22023';
   end if;
   if jsonb_typeof(p_fijos) is distinct from 'object' or jsonb_typeof(p_otros) is distinct from 'array'
      or jsonb_typeof(coalesce(p_fijos -> 'de', '{}')) <> 'object'
@@ -164,15 +176,21 @@ begin
   perform app.censo_tomar_estancia(v_estancia);
   select * into p from public.pendientes x where x.id = p_pendiente and x.servicio_id = v_servicio for share;
 
-  select b.id into v_bateria from public.baterias_laboratorio b
-   where b.clave_idempotencia = p_clave_idempotencia and b.servicio_id = v_servicio;
-  if v_bateria is not null then
-    if not exists (select from public.laboratorios_del_texto y
-                     left join public.laboratorios l on l.id = y.laboratorio_id and l.servicio_id = y.servicio_id
-                     left join public.laboratorios_personalizados o on o.id = y.personalizado_id and o.servicio_id = y.servicio_id
-                    where y.pendiente_id = p.id and y.servicio_id = v_servicio and v_bateria in (l.bateria_id, o.bateria_id)) then
-      raise exception 'Clave de idempotencia ya usada' using errcode = '22023';
-    end if;
+  -- La misma clave: el día cuenta, no la hora, que cambia sola en cada intento.
+  v_previo := app.guardado_repetido(p_clave_idempotencia, 'pasar_a_laboratorios', jsonb_build_object(
+    'pendiente', p.id, 'anotado', p_anotado_en, 'dia', app.fecha_local(p_tomado_en, v_zona), 'fijos', p_fijos, 'otros', p_otros));
+  if v_previo is not null then
+    -- Lo suyo sigue como lo guardó, o se dice que ya no (1367).
+    perform app.repetido_se_retiro(true, y.tabla, y.id, y.columnas)
+       from (select 'public.laboratorios' as tabla, l.id, array['anulado_en'] as columnas
+               from public.laboratorios l
+              where l.bateria_id = (v_previo ->> 'bateria_id')::uuid and l.servicio_id = v_servicio and l.anulado_en is not null
+             union all
+             select 'public.laboratorios_personalizados', l.id, array['anulado_en', 'nombre', 'valor', 'unidad', 'tomado_en']
+               from public.laboratorios_personalizados l
+              where l.bateria_id = (v_previo ->> 'bateria_id')::uuid and l.servicio_id = v_servicio
+                and (l.anulado_en is not null or l.corregido_por is not null)
+              limit 1) y;
     return app.fn_capturar_bateria(v_estancia, p_tomado_en, p_clave_idempotencia);
   end if;
 
@@ -184,20 +202,20 @@ begin
   if app.pendiente_se_deshizo(p) then
     raise exception 'Ese pendiente se deshizo y sigue abierto: captúralo ahí' using errcode = 'P0001';
   end if;
+  v_sigue := case when cardinality(v_partes) > 1 then '. Para guardar lo demás, quita su confirmación' else '. Revísalo ahí' end;
   foreach t in array v_partes loop
-    v_por := app.lab_parte_pasada_por(p.id, v_servicio, t);
+    v_por := app.lab_parte_pasada_por(p.id, v_servicio, p_anotado_en, t);
     if v_por = app.personal_actual() then
-      raise exception 'Ya pasaste «%» a laboratorios', t using errcode = 'P0001';
+      raise exception 'Ya pasaste «%» a laboratorios%', t, v_sigue using errcode = 'P0001';
     elsif v_por is not null then
-      perform app.rechazar_por_cambio(app.persona_breve(v_por, v_servicio), 'ya pasó «' || t || '» a laboratorios');
+      perform app.rechazar_por_cambio(app.persona_breve(v_por, v_servicio), 'ya pasó «' || t || '» a laboratorios' || v_sigue);
     end if;
-    if not exists (select from app.lab_partes_en_texto(p) x where x.parte = t) then
+    if not exists (select from app.lab_partes_en_texto(p) x where x.parte = t and x.anotado_en = p_anotado_en) then
       raise exception 'Ese resultado no es de este pendiente: vuelve a abrir la ficha' using errcode = '22023';
     end if;
   end loop;
-  select min(x.anotado_en) into v_anotado from app.lab_partes_en_texto(p) x where x.parte = any (v_partes);
-  if app.fecha_local(p_tomado_en, v_zona) > app.fecha_local(v_anotado, v_zona) then
-    raise exception 'Se anotó el %: la toma no puede ser después', app.fecha_dia_mes(app.fecha_local(v_anotado, v_zona))
+  if app.fecha_local(p_tomado_en, v_zona) > app.fecha_local(p_anotado_en, v_zona) then
+    raise exception 'Se anotó el %: la toma no puede ser después', app.fecha_dia_mes(app.fecha_local(p_anotado_en, v_zona))
       using errcode = '22023', hint = 'fecha_toma';
   end if;
 
@@ -205,13 +223,17 @@ begin
   r := app.fn_capturar_bateria(v_estancia, p_tomado_en, p_clave_idempotencia, p_fijos - 'de',
                                (select coalesce(jsonb_agg(x - 'de' order by o), '[]') from jsonb_array_elements(p_otros) with ordinality y (x, o)));
   v_bateria := (r ->> 'bateria_id')::uuid;
+  if (r ->> 'repetido')::boolean then -- esa clave es de otra captura
+    raise exception 'Esa clave ya se usó con otros datos' using errcode = '22023', hint = 'clave_usada';
+  end if;
   if exists (select from public.laboratorios l cross join unnest(app.estudios_de_pendiente()) k
               where l.bateria_id = v_bateria and l.servicio_id = v_servicio
                 and app.estudio_valor(l, k) is not null and not v_de ? k) then
     raise exception 'Falta decir de qué texto sale cada resultado' using errcode = '22023';
   end if;
-  insert into public.laboratorios_del_texto (unidad_id, servicio_id, pendiente_id, parte, laboratorio_id, personalizado_id, pasado_por)
-  select p.unidad_id, v_servicio, p.id, y.parte, y.fijo, y.otro, app.personal_actual()
+  insert into public.laboratorios_del_texto (unidad_id, servicio_id, pendiente_id, anotado_en, parte, laboratorio_id, personalizado_id,
+                                             pasado_por)
+  select p.unidad_id, v_servicio, p.id, p_anotado_en, y.parte, y.fijo, y.otro, app.personal_actual()
     from (select d.value as parte, l.id as fijo, null::uuid as otro
             from jsonb_each_text(v_de) d
             join public.laboratorios l on l.bateria_id = v_bateria and l.servicio_id = v_servicio and app.estudio_valor(l, d.key) is not null
@@ -221,13 +243,14 @@ begin
             join jsonb_array_elements_text(r -> 'otros') with ordinality i (id, o) on i.o = x.o) y;
   -- Una parte sin su laboratorio se perdería de vista.
   foreach t in array v_partes loop
-    if app.lab_parte_pasada_por(p.id, v_servicio, t) is null then
+    if app.lab_parte_pasada_por(p.id, v_servicio, p_anotado_en, t) is null then
       raise exception 'Falta el resultado de «%»', t using errcode = '22023';
     end if;
   end loop;
+  perform app.guardado_listo(p_clave_idempotencia, jsonb_build_object('bateria_id', v_bateria));
   return r;
 end $$;
-comment on function app.fn_pasar_a_laboratorios(uuid, timestamptz, uuid, jsonb, jsonb) is
+comment on function app.fn_pasar_a_laboratorios(uuid, timestamptz, timestamptz, uuid, jsonb, jsonb) is
   'guardado: crea laboratorios nuevos y no pisa nada; con la estancia tomada, la parte que otra persona ya pasó se rechaza diciendo quién.';
 
 -- El histórico (ficha, pase y su PDF) lleva lo que sigue como texto.
@@ -249,8 +272,8 @@ do $$
 declare
   f text;
 begin
-  foreach f in array array['app.fn_pasar_a_laboratorios(uuid, timestamptz, uuid, jsonb, jsonb)', 'app.labs_en_texto(uuid)',
-                           'app.lab_partes_en_texto(public.pendientes)', 'app.lab_parte_pasada_por(uuid, uuid, text)',
+  foreach f in array array['app.fn_pasar_a_laboratorios(uuid, timestamptz, timestamptz, uuid, jsonb, jsonb)', 'app.labs_en_texto(uuid)',
+                           'app.lab_partes_en_texto(public.pendientes)', 'app.lab_parte_pasada_por(uuid, uuid, timestamptz, text)',
                            'app.lab_texto_de_cierre(jsonb, text)', 'app.lab_piezas(text)', 'app.raros_faltantes(jsonb)',
                            'app.lab_especial_completo(jsonb)', 'app.lab_especial_resumen(jsonb)'] loop
     execute format('revoke all on function %s from public, anon, authenticated, service_role', f);
