@@ -97,6 +97,11 @@ export interface EstadoEntrega {
   /** El jefe puede darla por entregada (0581). */
   puedo_dar_por_entregada?: boolean;
   cerrada: EntregaRegistrada | null;
+  /**
+   * La otra entrega que le hicieron a la guardia de quien mira y todavía puede acusar (1403): la
+   * tardía de la guardia anterior, junto a la propia, de 05:00 a 07:00; `hasta`: las 07:00.
+   */
+  por_recibir?: EstadoEntrega | null;
 }
 
 export interface GuardiaEn {
