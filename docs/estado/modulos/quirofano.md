@@ -259,3 +259,5 @@ Buscado en todo `src/` y en las 1,687 funciones vigentes de la base local. Ni un
   - **311:** Material lleva b1dc47dd4 (ya visto, pasa) en su pedido 113.
   - **Trampa de pruebas:** los paneles de «Solicitudes» entran con animación: medir ya abiertos. Para poner alergias por SQL, `sin_alergias_conocidas = false` en el mismo cambio.
   - **319 de Piso, revisado en 85cbd7e6b: no pasa** (01:20 UTC). Se le mandaron dos correcciones; al llegar el sha, comprobar solo esas. La prueba usada se rehace con el arranque de su 1440. Sigue el 320 de Material.
+  - **320 de Material, revisado en 3a521cda8: no pasa todavía** (una media: agregar a otro grupo una clave quitada con fecha la regresa al grupo viejo). Al llegar el sha, comprobar solo eso.
+  - **Orden de Ángel (27-dic):** el límite de tokens ya no pausa nada. Sigue: 312, 315, 318, 86 B, 111, Ajustes, 73 (cuando entre el 74) y las solicitudes de demostración por otros médicos.
