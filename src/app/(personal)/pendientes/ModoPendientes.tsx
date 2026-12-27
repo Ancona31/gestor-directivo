@@ -349,7 +349,7 @@ function Modo({ censo, estado, prioritarios, nombre, version }: PropsModo) {
     empezar: (t: Tanda) => unaVez.listo() && empezar(t),
     hacer: (t: Tarea) => unaVez.listo() && hacer(t),
     pedirNoAhora: (ts: Tarea[], titulo: string) => unaVez.listo() && pedirNoAhora(ts, titulo),
-    alSeguir: unaVez.elegido.suelto ? () => unaVez.escoger(0) : undefined,
+    alSeguir: unaVez.elegido.suelto ? () => unaVez.seguirCon(0) : undefined,
   };
 
   return (
@@ -1310,7 +1310,7 @@ function Mesa({
   const propuesta = enCurso ? null : (cola[0] ?? null);
   const pasos: Objetivo[] = abiertos.map((p) => deTareas(p.pendienteId, [p.tarea!]));
   if (propuesta) pasos.push(deTanda(propuesta));
-  const { elegido, escoger, listo } = useElegido(pasos, quien, "mesa");
+  const { elegido, escoger, seguirCon, listo } = useElegido(pasos, quien, "mesa");
   const { suelto } = elegido;
   const sel = suelto
     ? null
@@ -1433,7 +1433,7 @@ function Mesa({
                   <SeguirCon
                     compacto
                     que={conQuien(propuesta.tareas)}
-                    alSeguir={() => escoger(elegido.lugar)}
+                    alSeguir={() => seguirCon(elegido.lugar)}
                   />
                 </div>
               ) : (

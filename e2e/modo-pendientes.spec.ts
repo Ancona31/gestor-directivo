@@ -204,6 +204,9 @@ test("un prioritario del jefe interrumpe el modo en el acto; la tanda queda en p
   await expect(pri).toContainText("Interconsulta a Hematología");
   await expect(pri).toContainText("No se puede dejar para más tarde");
   await expect(pri.locator("[data-en-pausa]")).toContainText("Solicitar ambulancias (2) · 1 de 2");
+  // Entró solo: primero lo escoge (el toque que ya venía no lo toma).
+  await tocar(pri.locator("[data-seguir-con]"));
+  await page.waitForTimeout(600);
   // Solo «Voy yo» (y, ya mío, «Hecho» y «No se pudo»): nada de «No ahora».
   await expect(pri.locator("[data-no-ahora]")).toHaveCount(0);
   await tocar(pri.locator("[data-voy-yo]"));

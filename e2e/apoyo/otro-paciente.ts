@@ -15,7 +15,10 @@ export async function escenario(
   letras = "ABC",
   pedido = false,
 ) {
-  const s = Math.random().toString(16).slice(2, 8);
+  // Solo letras: que nunca parezca una cama.
+  const s = randomUUID()
+    .replace(/[^a-f]/g, "")
+    .padEnd(6, "x");
   const otro = `Residente Dos ${s}`;
   const j = await sembrarJefatura({
     otrosResidentes: [{ nombre: otro, grado: "R1", guardia: "A" }],
