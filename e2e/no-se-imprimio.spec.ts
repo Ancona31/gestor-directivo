@@ -194,7 +194,8 @@ test("el círculo pregunta los primeros 10 minutos; a los 11 recaba, y la pregun
   await expect(panel).toContainText("Ya lo recabé");
   await expect(panel.locator("[data-no-se-imprimio]")).toBeVisible();
 
-  psql(`update public.pendiente_solicitudes
+  psql(`set session_replication_role = replica;
+        update public.pendiente_solicitudes
            set desde = desde - interval '11 minutes', creado_en = creado_en - interval '11 minutes'
          where pendiente_id = '${uuid(id)}'`);
   await page.reload();
