@@ -148,4 +148,25 @@ begin
   assert (select count(*) from public.atencion_quejas) = 0, 'solo el jefe';
   execute 'reset role';
 end $$;
+
+-- Quien ya tiene turno por otra cosa: es el mismo turno, y su queja sigue en la lista del jefe.
+set local session_replication_role = replica;
+delete from public.atencion_casos where servicio_id = pg_temp.id_de('a');
+delete from public.turnos where servicio_id = pg_temp.id_de('a');
+set local session_replication_role = origin;
+update public.configuracion_servicio set turnos_atencion = turnos_atencion || '{"cupo": 5}';
+do $$
+declare
+  k bytea := pg_temp.canal('a');
+  m uuid := (select id from visto where que = 'maria');
+  v_turno text := app.atencion_turno_incapacidad(k, m, 'pago') ->> 'turno';
+  r jsonb;
+begin
+  assert v_turno is not null and app.atencion_turno_queja(k, m) ->> 'turno' = v_turno and app.atencion_turno_queja(k, m) ->> 'turno' = v_turno;
+  assert app.atencion_inicio(k, m) -> 'turno' ->> 'numero' = v_turno;
+  perform pg_temp.entrar('a', 'jefe');
+  r := app.atencion_del_dia();
+  assert r -> 'turnos' -> 0 -> 'caso' ->> 'motivo' = 'incapacidad' and jsonb_array_length(r -> 'casa') = 1
+     and r -> 'casa' -> 0 ->> 'motivo' = 'conflicto', 'la queja no se esconde: ' || r;
+end $$;
 rollback;

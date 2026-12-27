@@ -158,7 +158,7 @@ begin
     return '{"estado": "listo", "turno": null}';
   end;
   insert into public.atencion_casos as c (unidad_id, servicio_id, persona_id, motivo, texto, queja_id, turno_id)
-  values (p.unidad_id, p.servicio_id, p.id, 'conflicto', q.texto, q.id, t.id)
+  values (p.unidad_id, p.servicio_id, p.id, 'conflicto', q.texto, q.id, app.atencion_turno_para(t, p.id, 'conflicto'))
   on conflict (servicio_id, persona_id, motivo) where atendido_en is null and respondido_en is null
   do update set turno_id = excluded.turno_id;
   return jsonb_build_object('estado', 'listo', 'turno', t.numero);
