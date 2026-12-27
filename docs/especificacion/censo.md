@@ -99,6 +99,20 @@ Todos opcionales, capturables al ingreso y después desde el censo, siempre con 
 
 No se capturan INR ni TTPa. Hb posquirúrgica: < 10 solo rojo y una notificación breve; < 8 alerta "valorar transfusión". Se sugiere Hb posquirúrgica cuando el sangrado transquirúrgico fue > 100 ml.
 
+### Lo que pide quien valora y lo escrito a mano (Ángel, 26-dic: «Sí, propuesta 3»; pedido 98)
+
+- **Es un laboratorio, no un texto.** Lo que pide la VPO o la VPA y el «Laboratorio» escrito en «Agregar pendiente» se capturan en «Capturar laboratorios», con lo que falta ya puesto. Se ve en Laboratorios, histórico, pase, Censo y su hoja, protocolo y revaloración, y **detiene igual** (Hb y glucosa con los cortes del servicio). Cambia lo del 6-dic.
+- **Tres toques:** abrir el pendiente, elegir el día y «Guardar». El día nunca viene puesto. La unidad, solo si no hay duda.
+- **Lo que no está claro se pregunta:** «Hb pre» → ¿es la hemoglobina u otro estudio?; un número sin unidad → «¿En qué unidad?», con «Sin unidad».
+- **Se reconoce con otras palabras:** «QS de 6 elementos», «Hemograma», «BH/QS», «tiempos» van a sus renglones; «prequirúrgicos» y «perfil preoperatorio» piden Hb, TP, plaquetas y glucosa. Lo que se parece («Azúcar en sangre») o no se reconoce se pregunta: «¿Qué resultado es?». La tabla de formas está en `supabase/tests/1418_resultado_del_valorador.sql` y se comprueba igual en la base y en la pantalla.
+- **Un «Hb 8.5» escrito como resultado de otro estudio** no se guarda en texto: pasa a su renglón y la persona lo revisa antes de guardar. La base también lo rechaza. La hora («a las 10:30»), una dilución (1:80) y lo que es de orina, LCR o capilar solo quitan su tramo: el resto se sigue leyendo y lo demás se queda con su nombre.
+- **Dos muestras son dos estudios:** «glucosa capilar y central» o «glucosa en orina y sangre» piden también la de laboratorio. La biometría nunca es de orina: «BH orina» pide la Hb y, aparte, la orina.
+- **Glucosa capilar: solo avisa** (Ángel, 26-dic). Con el mismo corte del servicio que la de laboratorio sale el aviso que ya existe, al tratante y al jefe, y pide confirmarla con una glucosa de laboratorio. También si se escribe como resultado de otro («Laboratorios de control»: «glucosa capilar 400»). No detiene ni saca de «Listo para programar»; corregida o anulada, el aviso se retira.
+- **Fuera del catálogo** (proBNP) también se ve y cierra su pendiente; sin rango, no se juzga: el Censo nunca dice «En rango» por él. «Sin laboratorios» solo sale si no hay ninguno.
+- **Solo la foto:** «Solo tengo la foto» lo cierra y dice «Solo foto: no cuenta para los avisos». Lo marcado con botón sigue pidiendo su número.
+- **Un solo guardado** cierra el pendiente y crea el laboratorio; «Deshacer» regresa las dos cosas y el «Corregir…» que nació.
+- **Los que ya estaban abiertos** se cierran igual. Lo cerrado antes como texto no se tocó.
+
 ## 7. Pendientes
 
 - **Automáticos al ingresar:** laboratorios prequirúrgicos, electrocardiograma, tele de tórax. Si tiene más de 45 años o alguna comorbilidad: valoraciones.
@@ -284,6 +298,12 @@ El número de camas censables del servicio lo captura el jefe en la configuraci�
 - **«S 6» y «S6» son la misma cama** (1376): al comparar no cuentan mayúsculas ni espacios de ningún tipo; se sigue viendo como se escribió. Si el catálogo tiene «1 A» y «1A», son dos.
 - **Ningún «Deshacer» deja a dos en una cama** (1376): si la suya ya es de otro, a ese no se le mueve y el que regresa queda en espera de cama, con aviso. Vale para el egreso y para «Pasa a otro servicio» y «Regresa a Ortopedia». Decidido el 26-dic: antes, deshacer «Pasa a otro servicio» con la cama tomada se rechazaba.
 - **«Liberar la S6» solo libera la S6** (1376): si el paciente ya está en otra cama, no cambia nada y lo dice. En «Liberar y usar», si esa cama quedó libre, el aviso ofrece usarla.
+- **Al deshacer un egreso, los pendientes vuelven en el orden que tenían** (1419). Pasado el corte, el motivo se elige siempre desde la lista; lo escrito en «Otro» no se pierde al cerrar.
+- **Si dos personas cambian lo mismo** (1419; siempre, con la protección encendida o apagada): al cambiar de cama, liberar, «Sale de la unidad», «Regresó», «Cambiar dónde espera», «Alta demorada», «Traslado a otra unidad» (su estado) y grave en la salida del operado, quien llega después ve qué hay, quién lo puso y a qué hora, y elige. Se compara solo lo que ese guardado cambia, con lo que se veía al abrir, también si se retoma tras un bloqueo. Lo que cambió uno mismo, el protocolo que avanza y la prealta que cumple su hora no se preguntan. Una pantalla de la versión anterior guarda como antes. A quien ya está en otro servicio no se le ofrece una cama de aquí, sino «Regresarlo a Ortopedia».
+- **«Deshacer» una cama** (1419, siempre): regresa la que ese guardado reemplazó y, si era la primera, también su médico tratante del rol. Si algo cambió después, o esa cama ya es de otro, no toca nada y enseña qué y quién. Si no cambió nada, no se ofrece. 10 minutos; el propio, o el jefe.
+- **Repetir un guardado del que no llegó respuesta** (1367 y 1419): si lo suyo sigue, contesta como la primera vez; si otra persona ya lo cambió, enseña lo que hay, quién y cuándo. Vale para la cama y su «Deshacer», liberar, salir, regresar y dónde espera.
+- **«Liberar y usar»** (1419): cambian los dos pacientes o ninguno, también al deshacer.
+- **Dónde espera cama** (1419): lugar y detalle son un solo dato. Quien solo anota la hora no borra lo que otra persona puso.
 
 ### Dirección del censo impreso (28-nov-2026, sustituye las precisiones anteriores de tinta)
 

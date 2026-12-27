@@ -99,11 +99,10 @@ export function useRegresarEgreso(zona: string | null | undefined) {
 
   function pedir(e: EgresoDeHoy) {
     if (e.deshacer === "directo") return regresar(e);
-    // Escape o la X no pierden el motivo ya escrito: al volver a tocar el mismo egreso, sigue ahí.
-    if (pedido?.estancia_id !== e.estancia_id || egresoVisto(pedido) !== egresoVisto(e)) {
-      setOtro(false);
+    // Siempre se abre en la lista de motivos. Escape o la X no pierden el que se escribió: en el mismo egreso, sigue en «Otro».
+    setOtro(false);
+    if (pedido?.estancia_id !== e.estancia_id || egresoVisto(pedido) !== egresoVisto(e))
       setMotivo("");
-    }
     setPedido(e);
     setAbierto(true);
   }
@@ -154,7 +153,7 @@ export function useRegresarEgreso(zona: string | null | undefined) {
         titulo={pregunta}
         descripcion={`${detalle} Ya pasó el corte: elige el motivo.`}
         tamano="chico"
-        cerrarConVelo={!motivo}
+        cerrarConVelo={!otro || !motivo}
         acciones={
           otro ? (
             <Boton
