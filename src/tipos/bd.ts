@@ -250,7 +250,7 @@ export type Database = {
 { Args: { "p_canal": string,"p_correo": string,"p_persona": string,"p_telefono": string }; Returns: Json
                            },
 "atencion_defuncion":
-{ Args: { "p_pacientes": string[],"p_unidad": string }; Returns: boolean
+{ Args: { "p_pacientes": (string)[],"p_unidad": string }; Returns: boolean
                            },
 "atencion_del_dia":
 { Args: Record<PropertyKey, never>; Returns: Json
