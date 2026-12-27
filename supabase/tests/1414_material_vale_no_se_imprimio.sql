@@ -1,4 +1,4 @@
--- Pruebas de 1457 (Material: «No se imprimió» y «Dejar sin imprimir» en la solicitud). Dos unidades: A (a1/b1): jefa
+-- Pruebas de 1414 (Material: «No se imprimió» y «Dejar sin imprimir» en la solicitud). Dos unidades: A (a1/b1): jefa
 -- e1, médico de base c5, residentes c6 y c7; B (a2/b2), la vecina: jefe e2 y residente c8. Todo inventado.
 begin;
 set constraints all immediate;
