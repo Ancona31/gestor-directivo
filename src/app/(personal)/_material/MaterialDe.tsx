@@ -4,9 +4,10 @@ import { useState } from "react";
 import { rutaDelVale, TarjetaMaterial } from "@/componentes/material";
 import type { DestinoMaterial } from "@/lib/datos/material/pedido";
 import { SIN_CONEXION } from "@/componentes/material/fuentes";
-import type { PedidoMaterial } from "@/lib/material/pedido";
+import type { Impresion, PedidoMaterial } from "@/lib/material/pedido";
 import { fallaDeAccionCallada, siFallaLaAccion } from "@/lib/navegacion/acciones";
-import { leerPedido, marcarOpcion, marcarValeImpreso } from "./acciones";
+import { leerPedido, marcarOpcion } from "./acciones";
+import { fuentesDeVale } from "./ImprimirVale";
 import { PanelConVale, type ParaQuien } from "./PanelConVale";
 import { useReleerPantalla } from "./useReleerPantalla";
 
@@ -55,17 +56,20 @@ export function MaterialDe({
   }
 
   // Sin volver a leer: refrescaría la ficha con la hoja de imprimir todavía abierta.
-  const yaImpreso = () => setPedido((p) => ({ ...p, impreso: true }));
+  const impresion = (i: Impresion | null) => {
+    if (i) setPedido((p) => ({ ...p, ...i }));
+    else void releer();
+  };
 
   return (
     <>
       <TarjetaMaterial
         pedido={pedido}
         paciente={quien.paciente}
-        rutaVale={rutaDelVale(destino)}
-        alImprimirVale={() => {
-          void marcarValeImpreso(destino).catch(fallaDeAccionCallada);
-          yaImpreso();
+        vale={{
+          ruta: rutaDelVale(destino),
+          fuentes: fuentesDeVale(destino),
+          alCambiar: impresion,
         }}
         alPedir={soloLectura ? undefined : () => setAbierto(true)}
         alNoRequerir={soloLectura ? undefined : alNoRequerir}
@@ -90,7 +94,7 @@ export function MaterialDe({
         }}
         alFallar={() => void releer()}
         releePantalla={false}
-        alImprimir={yaImpreso}
+        alImprimir={impresion}
       />
     </>
   );
