@@ -7,12 +7,12 @@ import {
   type EnlaceDia,
   type EnlaceVisto,
   type ProgramacionDelDia,
+  type QueEnlace,
 } from "@/lib/dominio/quirofano/mesa/enlace-dia";
 import type { ResultadoMesa } from "@/lib/dominio/quirofano/mesa/tipos";
 import {
-  enlaceDelModerador,
+  huellaDeLaColegiada,
   leerProgramacionPublica as leerConToken,
-  type ResultadoEnlace,
 } from "@/lib/servidor/privilegiado/enlace-colegiada";
 import {
   enlaceDelDia,
@@ -22,7 +22,7 @@ import {
 } from "@/lib/servidor/privilegiado/enlace-del-dia";
 
 /**
- * Puerta de las pantallas a los enlaces públicos: el de la colegiada (E4C) y el de la programación (1394). Lo privilegiado
+ * Puerta de las pantallas a los enlaces públicos: el de la colegiada (1489) y el de la programación (1394). Lo privilegiado
  * vive en privilegiado/enlace-colegiada.ts y privilegiado/enlace-del-dia.ts: allí se valida primero (la forma del token, o la sesión del
  * moderador) y solo entonces actúa la clave.
  */
@@ -35,13 +35,9 @@ export async function programacionDelEnlace(
   return leerConToken(token, ip);
 }
 
-/** El enlace de una colegiada como lo ve su moderador (a los demás: sin permiso). */
-export async function enlaceDeLaColegiada(
-  cliente: ClienteSupabase,
-  cicloId: string,
-  origen: string,
-): Promise<ResultadoEnlace> {
-  return enlaceDelModerador(cliente, cicloId, "leer", origen);
+/** ¿Sigue abriendo `/programacion/<token>`, y con qué huella? Null: ya no. */
+export async function huellaDelEnlace(token: string, ip: string | null): Promise<string | null> {
+  return huellaDeLaColegiada(token, ip);
 }
 
 /** Lo que ve quien abre `/dia/<token>`: lo último liberado (1394), sin sesión. */
@@ -65,13 +61,15 @@ export async function logoDelEnlace(token: string, ip: string | null): Promise<A
   return logoDelDia(token, ip);
 }
 
-/** La dirección de siempre para su moderador: la comparte, la enciende, la cambia o la apaga. */
+/** Una de las direcciones de siempre para su moderador: la mira, la comparte, la enciende, la cambia o la apaga. */
 export async function enlaceDelDiaDelModerador(
   cliente: ClienteSupabase,
-  d: { accion: AccionEnlaceDia; visto?: EnlaceVisto | null },
+  d: { accion: AccionEnlaceDia; visto?: EnlaceVisto | null; que?: QueEnlace },
   origen: string,
 ): Promise<ResultadoMesa<{ enlace: EnlaceDia }>> {
+  const que = d?.que ?? "programacion";
   if (!ACCIONES_ENLACE_DIA.includes(d?.accion)) return DATOS;
+  if (que !== "programacion" && que !== "colegiada") return DATOS;
   if (d.visto && !(esId(d.visto.id) && Number.isInteger(d.visto.movimiento))) return DATOS;
-  return enlaceDelDia(cliente, { accion: d.accion, visto: d.visto ?? null }, origen);
+  return enlaceDelDia(cliente, { que, accion: d.accion, visto: d.visto ?? null }, origen);
 }

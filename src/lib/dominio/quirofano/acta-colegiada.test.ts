@@ -7,6 +7,7 @@ import {
   huellaCaptura,
   problemaFotoActa,
   programacionPublicaDeLaBase,
+  semanaCorta,
   tableroPorDia,
   textoCambio,
   textoCopiarTodo,
@@ -108,31 +109,42 @@ describe("programación pública", () => {
   it("nunca deja pasar la cama y reconoce los estados sin datos", () => {
     const p = programacionPublicaDeLaBase({
       estado: "publicada",
+      huella: "h1",
+      faltan_ms: 5000,
       unidad: "H",
-      desde: "2026-12-14",
-      hasta: "2026-12-20",
-      salas: [{ id: "s1", nombre: "Sala 1" }],
-      turnos: [],
-      cirugias: [CIRUGIA],
-      cambios: [],
+      semanas: [
+        {
+          desde: "2026-12-14",
+          hasta: "2026-12-20",
+          salas: [{ id: "s1", nombre: "Sala 1" }],
+          turnos: [],
+          cirugias: [CIRUGIA],
+          cambios: [],
+        },
+        { desde: "2026-12-21", hasta: "2026-12-27" },
+      ],
     });
-    expect(p.estado).toBe("publicada");
-    if (p.estado === "publicada") expect(p.cirugias[0].cama).toBeNull();
-    expect(programacionPublicaDeLaBase({ estado: "sin_autorizar", cirugias: [CIRUGIA] })).toEqual({
-      estado: "sin_autorizar",
-    });
+    expect(p).toMatchObject({ estado: "publicada", huella: "h1", faltanMs: 5000 });
+    if (p.estado === "publicada") {
+      expect(p.semanas.map((s) => [s.unidad, s.desde])).toEqual([
+        ["H", "2026-12-14"],
+        ["H", "2026-12-21"],
+      ]);
+      expect(p.semanas[0].cirugias[0].cama).toBeNull();
+    }
+    expect(
+      programacionPublicaDeLaBase({ estado: "sin_autorizar", huella: "h0", semanas: [CIRUGIA] }),
+    ).toEqual({ estado: "sin_autorizar", huella: "h0" });
     expect(programacionPublicaDeLaBase({ estado: "otra" })).toEqual({ estado: "no_disponible" });
     expect(programacionPublicaDeLaBase(null)).toEqual({ estado: "no_disponible" });
   });
   it("da cada dato para copiar y la palomita se invalida si cambia", () => {
     const p = programacionPublicaDeLaBase({
       estado: "publicada",
-      desde: "2026-12-14",
-      hasta: "2026-12-20",
-      cirugias: [CIRUGIA],
+      semanas: [{ desde: "2026-12-14", hasta: "2026-12-20", cirugias: [CIRUGIA] }],
     });
     if (p.estado !== "publicada") throw new Error("no");
-    const c = p.cirugias[0];
+    const c = p.semanas[0].cirugias[0];
     const datos = datosParaCopiar(c, "Sala 1");
     expect(datos.map((d) => d.etiqueta)).toEqual([
       "Nombre completo",
@@ -169,17 +181,26 @@ describe("programación pública", () => {
     );
     const p = programacionPublicaDeLaBase({
       estado: "publicada",
-      desde: "2026-12-14",
-      hasta: "2026-12-20",
-      salas: ["Sala 1"],
-      cirugias: [{ ...sinIds, clave: "0123456789abcdef", sala: "Sala 1" }],
-      cambios: [{ clave: "0123456789abcdef", tipo: "movida", en: "2026-12-15T16:30:00Z" }],
+      semanas: [
+        {
+          desde: "2026-12-14",
+          hasta: "2026-12-20",
+          salas: ["Sala 1"],
+          cirugias: [{ ...sinIds, clave: "0123456789abcdef", sala: "Sala 1" }],
+          cambios: [{ clave: "0123456789abcdef", tipo: "movida", en: "2026-12-15T16:30:00Z" }],
+        },
+      ],
     });
     if (p.estado !== "publicada") throw new Error("no");
-    expect(p.salas).toEqual([{ id: "Sala 1", nombre: "Sala 1" }]);
-    expect(p.cirugias[0]).toMatchObject({ id: "0123456789abcdef", salaId: "Sala 1", cama: null });
-    expect(p.cambios[0].programacionId).toBe("0123456789abcdef");
-    expect(tableroPorDia({ ...p, cirugias: p.cirugias })[1].salas[0].sala.nombre).toBe("Sala 1");
+    const [s] = p.semanas;
+    expect(s.salas).toEqual([{ id: "Sala 1", nombre: "Sala 1" }]);
+    expect(s.cirugias[0]).toMatchObject({ id: "0123456789abcdef", salaId: "Sala 1", cama: null });
+    expect(s.cambios[0].programacionId).toBe("0123456789abcdef");
+    expect(tableroPorDia(s)[1].salas[0].sala.nombre).toBe("Sala 1");
+  });
+  it("nombra la semana para elegirla", () => {
+    expect(semanaCorta("2026-12-14", "2026-12-20")).toBe("14 al 20 dic");
+    expect(semanaCorta("2026-12-28", "2027-01-03")).toBe("28 dic al 3 ene");
   });
   it("el token tiene forma fija", () => {
     expect(TOKEN_ENLACE.test("a".repeat(43))).toBe(true);

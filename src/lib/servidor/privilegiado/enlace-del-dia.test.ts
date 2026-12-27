@@ -9,7 +9,7 @@ vi.mock("./cliente", () => ({
     throw new Error("No debió usar la clave");
   },
 }));
-const { enlaceDelDia, leerProgramacionDelDia, logoDelDia, tokenDelDia } =
+const { enlaceDelDia, leerProgramacionDelDia, logoDelDia, quitarDeLaColegiada, tokenDelDia } =
   await import("./enlace-del-dia");
 const { tokenDeEnlace } = await import("./enlace-colegiada");
 const { versionDePimienta } = await import("./pimienta");
@@ -38,8 +38,12 @@ describe("la dirección pública de la programación (1394)", () => {
     } as unknown as ClienteSupabase;
     return { cliente, rpc };
   }
-  const pedir = (c: ClienteSupabase, accion: "compartir" | "encender" | "apagar" | "cambiar") =>
-    enlaceDelDia(c, { accion, visto: { id: ID, movimiento: 3 } }, "https://ejemplo.mx/");
+  const visto = { id: ID, movimiento: 3 };
+  const pedir = (
+    c: ClienteSupabase,
+    accion: "compartir" | "encender" | "apagar" | "cambiar" | "leer" | "al_cerrar",
+    que: "programacion" | "colegiada" = "programacion",
+  ) => enlaceDelDia(c, { que, accion, visto }, "https://ejemplo.mx/");
 
   it("el token tiene forma fija y no sirve para el enlace semanal", () => {
     expect(tokenDelDia(ID, BYTES)).toMatch(TOKEN_ENLACE);
@@ -84,6 +88,7 @@ describe("la dirección pública de la programación (1394)", () => {
     });
     // Ni siquiera manda una nueva a la base.
     expect(c.rpc.mock.calls[1][1]).toEqual({
+      p_que: "programacion",
       p_accion: "encender",
       p_visto: ID,
       p_movimiento: 3,
@@ -113,6 +118,61 @@ describe("la dirección pública de la programación (1394)", () => {
     const c = clienteDe(false);
     expect(await pedir(c.cliente, "compartir")).toMatchObject({ codigo: "sin_permiso" });
     expect(c.rpc.mock.calls.map(([n]) => n)).toEqual(["es_moderador"]);
+  });
+
+  it("la de la colegiada va por su ruta, con su token, y dice el envío automático", async () => {
+    const version_clave = versionDePimienta(BYTES);
+    const c = clienteDe(
+      true,
+      { id: ID, version_clave, apagado: false },
+      { envio_automatico: true },
+    );
+    expect(await pedir(c.cliente, "al_cerrar", "colegiada")).toMatchObject({
+      enlace: {
+        url: `https://ejemplo.mx/programacion/${tokenDeEnlace(ID, BYTES)}`,
+        envioAutomatico: true,
+      },
+    });
+    const [, args] = c.rpc.mock.calls[1];
+    expect(args).toMatchObject({ p_que: "colegiada", p_accion: "al_cerrar" });
+    expect(JSON.stringify(args)).not.toContain(tokenDeEnlace(String(args?.p_id), BYTES));
+  });
+
+  it("mirarla no manda una nueva, ni hace falta la clave del servidor", async () => {
+    vi.stubEnv("ACCESO_PIMIENTA", "");
+    const c = clienteDe(true, null, { envio_automatico: false });
+    expect(await pedir(c.cliente, "leer", "colegiada")).toMatchObject({
+      enlace: { visto: null, apagado: false, url: null, sinCopia: false },
+    });
+    expect(c.rpc.mock.calls[1][1]).not.toHaveProperty("p_id");
+  });
+
+  it("quitar a alguien manda el enlace nuevo solo si se pidió, y dice quién ya la había quitado", async () => {
+    const version_clave = versionDePimienta(BYTES);
+    const con = clienteDe(
+      true,
+      { id: ID, version_clave, apagado: false, movimiento: 0 },
+      { ya_quitada: null },
+    );
+    expect(await quitarDeLaColegiada(con.cliente, ID, visto)).toMatchObject({
+      ok: true,
+      yaQuitada: null,
+      enlace: { visto: { id: ID, movimiento: 0 }, apagado: false, choque: null },
+    });
+    expect(con.rpc.mock.calls[1][1]).toMatchObject({ p_visto: ID, p_movimiento: 3, p_version: version_clave }); // prettier-ignore
+
+    const en = "2026-12-26T16:42:00+00:00";
+    const por = { nombre: "Ana Cámara Ficticia", tu: false };
+    const rpc = vi.fn(async (nombre: string, args?: object) => {
+      void args;
+      return { data: nombre === "es_moderador" ? true : { ya_quitada: { por, en } }, error: null };
+    });
+    const sin = { ...con.cliente, schema: () => ({ rpc }) } as unknown as ClienteSupabase;
+    expect(await quitarDeLaColegiada(sin, ID, null)).toMatchObject({
+      yaQuitada: { por, en },
+      enlace: null,
+    });
+    expect(rpc.mock.calls[1][1]).toEqual({ p_personal: ID });
   });
 
   it("un token con otra forma no usa la clave de servicio", async () => {

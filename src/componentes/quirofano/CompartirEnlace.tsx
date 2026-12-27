@@ -1,11 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { Boton, copiarTexto, Modal } from "@/componentes/ui";
-import type { EnlaceTrasCierre } from "@/lib/dominio/quirofano/acta-colegiada";
+import { Boton, copiarTexto, Modal, useZona } from "@/componentes/ui";
+import { enlaceDelDiaAccion } from "@/app/(personal)/quirofano/colegiada/enlace-dia-acciones";
 import { compartirEnlace } from "@/lib/dominio/quirofano/compartir-enlace";
-import { fallaDeAccion } from "@/lib/navegacion/acciones";
-import { enlacePublicoAccion } from "@/lib/servidor/quirofano/acta-colegiada";
+import { avisoDeChoque, type EnlaceDia } from "@/lib/dominio/quirofano/mesa/enlace-dia";
+import { noSabemosSi } from "@/lib/dominio/quirofano/mesa/textos";
+import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
 
 /**
  * «Copiar» y «Compartir» del enlace público de la programación (quirofano-colegiada.md §6.7: el
@@ -14,7 +15,7 @@ import { enlacePublicoAccion } from "@/lib/servidor/quirofano/acta-colegiada";
  */
 export function BotonesEnlace({
   url,
-  titulo = "Programación quirúrgica",
+  titulo = "Programación de la colegiada",
   alAviso,
   ancho,
 }: {
@@ -69,42 +70,44 @@ export function BotonesEnlace({
 
 /**
  * El resumen al cerrar la colegiada: cuántas quedaron autorizadas y, si el enlace público está
- * encendido, «Copiar enlace» y «Compartir» ahí mismo (el envío automático llega después). Si el
- * moderador lo apagó para esa colegiada, cerrar no lo enciende (decidido por Ángel, 16-dic-2026):
- * el resumen lo dice en una línea y ofrece «Encender enlace»; encendido, aparecen los dos botones.
+ * encendido, «Copiar enlace» y «Compartir» ahí mismo. Es siempre el mismo (1489). Si el
+ * moderador lo apagó, cerrar no lo enciende (decidido por Ángel, 16-dic-2026): el resumen lo dice en una línea y ofrece «Encender enlace»; encendido, aparecen los dos botones.
  * Solo cierra el moderador, que es quien puede encenderlo (la base lo vuelve a comprobar).
  */
 export function ResumenCierre({
   abierto,
   autorizadas,
-  cicloId,
   enlace,
   alCerrar,
   alAviso,
 }: {
   abierto: boolean;
   autorizadas: number;
-  cicloId: string | null;
-  enlace: EnlaceTrasCierre | null;
+  /** Null: no se pudo saber cómo quedó. */
+  enlace: EnlaceDia | null;
   alCerrar: () => void;
   alAviso: (titulo: string, tono?: "verde" | "rojo") => void;
 }) {
-  // La dirección del enlace que se encendió desde aquí (de ESTE cierre).
-  const [encendido, setEncendido] = useState<{ de: EnlaceTrasCierre; url: string } | null>(null);
+  // Cómo quedó el enlace después de tocarlo aquí (en ESTE cierre).
+  const [tocado, setTocado] = useState<{ de: EnlaceDia; ahora: EnlaceDia } | null>(null);
   const [ocupado, setOcupado] = useState(false);
-  const url = (encendido && encendido.de === enlace ? encendido.url : null) ?? enlace?.url ?? null;
+  const zona = useZona();
+  const e = tocado && tocado.de === enlace ? tocado.ahora : enlace;
+  const url = e?.url ?? null;
 
   const encender = async () => {
-    if (!cicloId || !enlace) return;
+    if (!enlace || !e) return;
     setOcupado(true);
-    const r = await enlacePublicoAccion(cicloId, "crear").catch(fallaDeAccion);
+    const r = await enlaceDelDiaAccion({
+      que: "colegiada",
+      accion: "encender",
+      visto: e.visto,
+    }).catch(fallaDeAccionCallada);
     setOcupado(false);
-    if (!r?.ok || !r.enlace.url) {
-      alAviso(r && !r.ok ? r.error : "No se pudo. Vuelve a intentarlo.", "rojo");
-      return;
-    }
-    setEncendido({ de: enlace, url: r.enlace.url });
-    alAviso("Enlace encendido");
+    if (!r?.ok) return alAviso(r?.mensaje ?? noSabemosSi("se encendió"), "rojo");
+    setTocado({ de: enlace, ahora: r.enlace });
+    if (r.enlace.choque) alAviso(avisoDeChoque(r.enlace, e.visto, zona), "rojo");
+    else alAviso("Enlace encendido. Es el mismo de siempre");
   };
 
   return (
@@ -134,7 +137,7 @@ export function ResumenCierre({
             </p>
             <BotonesEnlace url={url} alAviso={alAviso} ancho="completo" />
           </>
-        ) : enlace?.apagado ? (
+        ) : e?.apagado ? (
           <>
             <p className="mb-3 text-pie text-texto-secundario" data-enlace-apagado="">
               El enlace está apagado.
@@ -143,7 +146,6 @@ export function ResumenCierre({
               ancho="completo"
               variante="tintado"
               cargando={ocupado}
-              disabled={!cicloId}
               onClick={() => void encender()}
             >
               Encender enlace

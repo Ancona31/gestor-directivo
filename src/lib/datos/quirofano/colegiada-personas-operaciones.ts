@@ -8,11 +8,14 @@
  */
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import { codigoDeSqlstate } from "@/lib/datos/errores";
+import type { EnlaceNuevo } from "@/lib/datos/quirofano/mesa/enlace-dia";
+import type { QuienCambio } from "@/lib/dominio/guardado";
 import {
   personaDeLaBase,
   type Envio,
   type PersonaColegiada,
 } from "@/lib/dominio/quirofano/colegiada-personas";
+import type { EnlaceDia, EnlaceVisto } from "@/lib/dominio/quirofano/mesa/enlace-dia";
 
 export type Fallo = { ok: false; error: string };
 export const NO_SE_PUDO = "No se pudo. Vuelve a intentarlo.";
@@ -102,15 +105,37 @@ export async function guardarPersona(
   return { ok: true, persona: personaDeLaBase(data) };
 }
 
-/** «Quitar»: deja de entrar a la colegiada y de recibir el enlace. Lo que hizo queda. */
+/** Lo que contesta «Quitar». */
+export interface PersonaQuitada {
+  ok: true;
+  /** Ya la había quitado otra persona: aquí no se tocó nada, ni el enlace. */
+  yaQuitada: { por: QuienCambio | null; en: string | null } | null;
+  /** Si se pidió cambiar el enlace: cómo quedó, con `choque` si ya no era el que se veía. */
+  enlace: EnlaceDia | null;
+}
+
+/**
+ * «Quitar»: deja de entrar a la colegiada; lo que hizo queda. Con `enlace`, en el mismo guardado se cambia por
+ * otro el enlace que se tenía a la vista (1489). Repetirlo contesta como la primera vez.
+ */
 export async function quitarPersona(
   cliente: ClienteSupabase,
   personalId: string,
-): Promise<{ ok: true } | Fallo> {
+  enlace: { visto: EnlaceVisto; nuevo: EnlaceNuevo } | null,
+): Promise<{ ok: true; datos: Record<string, unknown> } | Fallo> {
   if (!UUID.test(personalId)) return { ok: false, error: "Revisa los datos." };
-  const { error } = await cliente
-    .schema("app")
-    .rpc("fn_quitar_persona_colegiada", { p_personal: personalId });
-  if (error) return fallo(error);
-  return { ok: true };
+  const { data, error } = await cliente.schema("app").rpc("fn_quitar_persona_colegiada", {
+    p_personal: personalId,
+    ...(enlace
+      ? {
+          p_visto: enlace.visto.id,
+          p_movimiento: enlace.visto.movimiento,
+          p_id: enlace.nuevo.id,
+          p_hash: enlace.nuevo.hash,
+          p_version: enlace.nuevo.version,
+        }
+      : {}),
+  });
+  if (error || !data) return fallo(error);
+  return { ok: true, datos: data as Record<string, unknown> };
 }

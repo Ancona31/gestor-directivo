@@ -8,9 +8,11 @@ import { compartirEnlace } from "@/lib/dominio/quirofano/compartir-enlace";
 import {
   avisoDeChoque,
   direccionCorta,
+  ENLACE_ANTERIOR,
   type AccionEnlaceDia,
   type EnlaceDia,
   type EnlaceVisto,
+  type QueEnlace,
 } from "@/lib/dominio/quirofano/mesa/enlace-dia";
 import { noSabemosSi } from "@/lib/dominio/quirofano/mesa/textos";
 import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
@@ -21,12 +23,40 @@ export interface PedidoCompartir {
   recien?: string;
 }
 
+/** Lo que dice de cada dirección fija. */
+const TEXTOS: Record<QueEnlace, { titulo: string; manda: string; nota: string; cambiar: string }> =
+  {
+    programacion: {
+      titulo: "Compartir la programación",
+      manda: "Programación quirúrgica",
+      nota: "Siempre es el mismo enlace, mientras no lo cambies por otro. Quien lo tenga lo abre sin cuenta, solo para leer, y ve nombres completos. Cada día deja de verse cuando termina.",
+      cambiar: "La dirección guardada y el QR de ahora dejan de servir, para todos",
+    },
+    colegiada: {
+      titulo: "Compartir la colegiada",
+      manda: "Programación de la colegiada",
+      nota: "Siempre es el mismo enlace, mientras no lo cambies por otro. Quien lo tenga lo abre sin cuenta, solo para leer, y ve nombres, NSS y diagnósticos. Enseña las semanas autorizadas hasta que terminan; antes del cierre no muestra nada.",
+      cambiar: ENLACE_ANTERIOR,
+    },
+  };
+
 /**
  * «Compartir la programación» (maqueta aprobada por Ángel el 26-dic): la dirección pública, siempre la misma,
  * solo para moderadores. Se crea la primera vez que se abre. La app no la manda a nadie: la comparte la persona
  * desde su celular o la copia. Apagarla y encenderla no la cambia; solo «Cambiarlo por otro».
+ *
+ * `que`: la de la programación (1394) o la semanal de la colegiada (1489). `alCambiar`: cómo quedó, cada vez;
+ * que no cambie entre dibujos.
  */
-export function HojaCompartir({ pedido }: { pedido: PedidoCompartir }) {
+export function HojaCompartir({
+  pedido = {},
+  que = "programacion",
+  alCambiar,
+}: {
+  pedido?: PedidoCompartir;
+  que?: QueEnlace;
+  alCambiar?: (e: EnlaceDia) => void;
+}) {
   const [abierta, setAbierta] = useState(true);
   const [e, setE] = useState<EnlaceDia | null>(null);
   const [ocupado, setOcupado] = useState<AccionEnlaceDia | null>("compartir");
@@ -51,6 +81,7 @@ export function HojaCompartir({ pedido }: { pedido: PedidoCompartir }) {
       setOcupado(null);
       if (!r?.ok) return setAviso({ texto: r?.mensaje ?? noSabemosSi(), mal: true });
       setE(r.enlace);
+      alCambiar?.(r.enlace);
       setAviso(
         r.enlace.choque
           ? { texto: avisoDeChoque(r.enlace, antes, zona), mal: true }
@@ -59,21 +90,21 @@ export function HojaCompartir({ pedido }: { pedido: PedidoCompartir }) {
             : null,
       );
     },
-    [zona],
+    [zona, alCambiar],
   );
   const hacer = (accion: AccionEnlaceDia, exito?: string) => {
     const visto = e?.visto ?? null;
     setOcupado(accion);
     setAviso(null);
-    void enlaceDelDiaAccion({ accion, visto })
+    void enlaceDelDiaAccion({ que, accion, visto })
       .catch(fallaDeAccionCallada)
       .then((r) => recibir(r, exito, visto));
   };
   useEffect(() => {
-    void enlaceDelDiaAccion({ accion: "compartir" })
+    void enlaceDelDiaAccion({ que, accion: "compartir" })
       .catch(fallaDeAccionCallada)
       .then((r) => recibir(r));
-  }, [recibir]);
+  }, [que, recibir]);
 
   const url = e?.url ?? null;
   // Se abre con un toque: aquí ya hay ventana.
@@ -86,16 +117,12 @@ export function HojaCompartir({ pedido }: { pedido: PedidoCompartir }) {
     );
   const compartir = async () => {
     if (!url) return;
-    const r = await compartirEnlace(
-      { titulo: "Programación quirúrgica", url },
-      navigator,
-      copiarTexto,
-    );
+    const r = await compartirEnlace({ titulo: TEXTOS[que].manda, url }, navigator, copiarTexto);
     if (r === "copiado") setAviso({ texto: "Enlace copiado", mal: false });
     else if (r === "fallo") setAviso({ texto: "No se pudo compartir el enlace.", mal: true });
   };
 
-  const cambiarlo = (que: string) => (
+  const cambiarlo = (detalle: string) => (
     <button
       type="button"
       disabled={ocupado !== null}
@@ -104,7 +131,7 @@ export function HojaCompartir({ pedido }: { pedido: PedidoCompartir }) {
     >
       <span>
         Cambiarlo por otro
-        <small>{que}</small>
+        <small>{detalle}</small>
       </span>
       <Icono nombre="repetir" tamano={18} />
     </button>
@@ -115,7 +142,7 @@ export function HojaCompartir({ pedido }: { pedido: PedidoCompartir }) {
       <Hoja
         abierto={abierta}
         alCerrar={() => setAbierta(false)}
-        titulo="Compartir la programación"
+        titulo={TEXTOS[que].titulo}
         estiloTitulo="grande"
         justa
         acciones={
@@ -201,7 +228,7 @@ export function HojaCompartir({ pedido }: { pedido: PedidoCompartir }) {
                     <Icono nombre="chevron-derecha" tamano={15} />
                   </a>
                 ) : null}
-                {cambiarlo("La dirección guardada y el QR de ahora dejan de servir, para todos")}
+                {cambiarlo(TEXTOS[que].cambiar)}
                 <button
                   type="button"
                   disabled={ocupado !== null}
@@ -219,7 +246,7 @@ export function HojaCompartir({ pedido }: { pedido: PedidoCompartir }) {
               </div>
               <p className="po-nota">
                 {url
-                  ? "Siempre es el mismo enlace, mientras no lo cambies por otro. Quien lo tenga lo abre sin cuenta, solo para leer, y ve nombres completos. Cada día deja de verse cuando termina."
+                  ? TEXTOS[que].nota
                   : "El enlace sigue abriendo, pero ya no se puede volver a copiar. Cámbialo por otro para compartirlo."}
               </p>
             </>

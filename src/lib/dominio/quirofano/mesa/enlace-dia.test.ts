@@ -268,7 +268,10 @@ describe("aviso cuando otro moderador movió el enlace", () => {
       /^Lo apagó .*Cámara · 08:42, hace 2 min\. Así está ahora\.$/,
     );
     expect(aviso(enlace({}))).toMatch(/^Lo encendió .*Cámara · /);
-    expect(aviso(enlace({ visto: { id: "b", movimiento: 0 } }))).toMatch(/^Lo cambió por otro /);
+    const otro = { id: "b", movimiento: 0 };
+    expect(aviso(enlace({ visto: otro }))).toMatch(/^Lo cambió por otro /);
+    // El que se cambió estando apagado nace apagado.
+    expect(aviso(enlace({ visto: otro, apagado: true }))).toMatch(/^Lo cambió por otro /);
   });
 
   it("si el nuevo ya se movió, no atribuye el cambio a quien lo movió al último", () => {

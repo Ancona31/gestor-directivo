@@ -1,35 +1,44 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { Suspense } from "react";
-import { Esqueleto, IconoRecuadro } from "@/componentes/ui";
-import { ipDelCliente } from "@/lib/servidor/origen";
-import { programacionDelEnlace } from "@/lib/servidor/quirofano/programacion-publica";
-import { ProgramacionPublica } from "./ProgramacionPublica";
+import { Esqueleto } from "@/componentes/ui";
+import { esRobotDeVistaPrevia } from "@/lib/dominio/quirofano/mesa/enlace-dia";
+import { Vigente } from "./Vigente";
 import "./programacion.css";
 
+/** Es también la vista previa de los mensajes: ni hospital, ni semana, ni pacientes. */
 export const metadata: Metadata = {
   title: "Programación quirúrgica",
+  description: "Se abre con el enlace.",
   robots: { index: false, follow: false, nocache: true },
   referrer: "no-referrer",
 };
 
 /**
- * Enlace público de la programación de la colegiada (E4C; especificación §6.7; maqueta
- * quirofano-colegiada.html, `vPub`): sin cuenta ni clave, solo lectura. Antes del cierre no muestra
- * NADA («aún no está autorizada»); apagado, caducado, ajeno o inventado se ven igual («ya no está
- * activo»). Después del cierre: la semana autorizada con botón de copiar en cada dato, para
- * capturar a mano en el sistema institucional.
+ * Enlace público de la programación de la colegiada (E4C; especificación §6.7; maqueta quirofano-colegiada.html,
+ * `vPub`), en una dirección que es siempre la misma (1489): sin cuenta ni clave, solo lectura. Enseña las semanas
+ * autorizadas que no han terminado, con botón de copiar en cada dato, para capturar a mano en el sistema
+ * institucional. Antes del cierre no muestra NADA («aún no está autorizada»); apagado, cambiado, ajeno o inventado
+ * se ven igual. Los de una semana, repartidos antes, sirven hasta que termina.
  *
- * El token es la única llave: el servidor valida su forma y, solo entonces, con la clave de
- * servicio pregunta a la base (privilegiado/enlace-colegiada.ts), que busca por su hash, aplica el
- * freno por origen y devuelve solo lo publicado. Sin caché, sin Referer, fuera de buscadores (las
- * cabeceras las pone el proxy).
+ * Aquí no viene ningún dato: se piden aparte (api/quirofano/programacion) y se quitan cuando el enlace deja de
+ * abrir. El token es la única llave: el servidor valida su forma y, solo entonces, con la clave de servicio pregunta
+ * a la base (privilegiado/enlace-colegiada.ts), que busca por su hash, aplica el freno por origen y devuelve solo lo
+ * publicado. Sin caché, sin Referer, fuera de buscadores y nunca dentro de otra página (las cabeceras las pone el
+ * proxy). Al robot de la vista previa se le entrega solo el título.
  *
  * FRONTERA: la app no llena ni envía nada a PHEDS ni a ningún sistema del IMSS. Solo copiar.
  */
 export default function Pagina({ params }: PageProps<"/programacion/[token]">) {
   return (
     <main className="pp mx-auto flex w-full max-w-6xl flex-1 flex-col p-gutter pb-10">
+      <noscript>
+        <style>{".pp > :not(noscript) { display: none }"}</style>
+        <div className="pp-vacio">
+          <h1>Programación quirúrgica</h1>
+          <p>Para verla, activa JavaScript en tu navegador y vuelve a abrir el enlace.</p>
+        </div>
+      </noscript>
       <Suspense fallback={<Esqueleto forma="bloque" className="mt-8 h-64 w-full" />}>
         <Contenido params={params} />
       </Suspense>
@@ -39,22 +48,7 @@ export default function Pagina({ params }: PageProps<"/programacion/[token]">) {
 
 async function Contenido({ params }: { params: Promise<{ token: string }> }) {
   const [{ token }, cabeceras] = await Promise.all([params, headers()]);
-  const datos = await programacionDelEnlace(token, ipDelCliente(cabeceras));
-  if (datos.estado === "publicada") return <ProgramacionPublica datos={datos} />;
-  const texto =
-    datos.estado === "sin_autorizar"
-      ? { titulo: "La colegiada de esta semana aún no está autorizada", sub: null }
-      : datos.estado === "espera"
-        ? { titulo: "Demasiadas consultas", sub: "Espera un minuto y vuelve a abrir el enlace." }
-        : {
-            titulo: "Este enlace ya no está activo",
-            sub: "Pide el enlace nuevo a quien te lo compartió.",
-          };
-  return (
-    <div className="pp-vacio" data-estado-publico={datos.estado}>
-      <IconoRecuadro icono="candado" color="gris" className="size-14! rounded-[14px]!" />
-      <h1>{texto.titulo}</h1>
-      {texto.sub ? <p>{texto.sub}</p> : null}
-    </div>
-  );
+  if (esRobotDeVistaPrevia(cabeceras.get("user-agent")))
+    return <h1 data-vista-previa="">Programación quirúrgica</h1>;
+  return <Vigente token={token} />;
 }
