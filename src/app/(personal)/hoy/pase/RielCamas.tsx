@@ -32,7 +32,7 @@ export function RielCamas({
   alElegir,
   cambiados,
 }: {
-  lista: PacienteDelCenso[];
+  lista: readonly PacienteDelCenso[];
   indice: number;
   marcas: (p: PacienteDelCenso) => MarcasCama;
   alElegir: (i: number) => void;

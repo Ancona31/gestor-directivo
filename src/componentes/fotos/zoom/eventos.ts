@@ -14,7 +14,7 @@ export const SIN_SUBIR = {
 };
 
 /** + − 0 y, ampliada, las flechas (las de un campo, un menú o una barra son suyas). */
-export function teclaDeZoom(e: KeyboardEvent, zoom: ControlZoom): boolean {
+export function teclaDeZoom(e: KeyboardEvent, zoom: Pick<ControlZoom, "tecla">): boolean {
   if (e.ctrlKey || e.metaKey || e.altKey) return false;
   if ((e.target as Element).closest("select, input, textarea, [role='slider']")) return false;
   if (!zoom.tecla(e.key)) return false;

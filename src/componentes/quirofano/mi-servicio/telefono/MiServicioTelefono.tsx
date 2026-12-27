@@ -22,6 +22,7 @@ import {
   Notificacion,
   type ElementoMenu,
 } from "@/componentes/ui";
+import { useDireccionPropia } from "@/componentes/navegacion/useDireccionPropia";
 import { EnlaceTransicion, useNavegar } from "@/componentes/ui/navegacion-transicion";
 import type { CargaMiServicio } from "@/lib/datos/quirofano/mi-servicio/carga";
 import { colorDe } from "@/lib/dominio/quirofano/colores";
@@ -73,7 +74,6 @@ import type {
 import type { Turno } from "@/lib/dominio/quirofano/mesa/tipos";
 import {
   RUTA_MIS_SOLICITUDES,
-  RUTA_QUIROFANO,
   RUTA_QUIROFANO_COLEGIADA,
   RUTA_SOLICITAR_EXTERNA,
 } from "@/lib/navegacion/bloques";
@@ -363,14 +363,15 @@ export function MiServicioTelefono({
   const conCodigo = useRef(new Set<string>());
   const cuerpo = useRef<HTMLDivElement>(null);
 
+  const { poner } = useDireccionPropia();
   // `?programar=` ya tomado: fuera de la dirección (recargar no lo repite).
   useEffect(() => {
     if (!programar) return;
     const url = new URL(window.location.href);
     if (!url.searchParams.has("programar")) return;
     url.searchParams.delete("programar");
-    window.history.replaceState(null, "", url.pathname + url.search + url.hash);
-  }, [programar]);
+    poner(url);
+  }, [programar, poner]);
 
   // La semana del día que se ve. El Mes del plegable no la pide; el del teléfono sí (lista del día).
   const lunesVer = lunesDe(dia);
@@ -1709,7 +1710,6 @@ export function MiServicioTelefono({
       >
         {telefono ? (
           <CabeceraTelefono
-            ruta={RUTA_QUIROFANO}
             titulo="Mi servicio"
             vista={vistaReal}
             alVista={(v) => setVistaCruda(v as VistaTel)}

@@ -1263,11 +1263,8 @@
 /* La pantalla de atrás se retrae un poco mientras hay una alerta, hoja de
    acciones o menú abiertos (las Hojas la mueven ellas mismas, con el dedo). */
 [data-escena] {
-  transition:
-    scale var(--duracion-lenta) var(--ease-resorte),
-    padding-left var(--duracion-media) var(--ease-salida);
+  transition: scale var(--duracion-lenta) var(--ease-resorte);
 }
-
 /* Ancho de la barra lateral (tableta y escritorio) y el espacio que el contenido y lo fijo le
    dejan a la izquierda: una sola variable para todos (--reserva-barra-lateral; 0 en el teléfono).
    Plegada, tira de 60 px solo con íconos; la variante `plegada:` sigue las mismas reglas.
@@ -1305,6 +1302,47 @@
      compensación medida por JavaScript (la medida de WebKit era la que la despegaba). */
   bottom: calc(env(safe-area-inset-bottom, 0px) + 0.625rem);
   left: calc(env(safe-area-inset-left, 0px) + 0.625rem);
+}
+
+/* La barra de módulos es una sola, fija, en el layout: cada pantalla solo le deja su lugar.
+   Computadora y tableta: con jefatura, 3.375rem arriba (con el rol ya sabido, también mientras la
+   pantalla carga, aunque ella todavía no sepa quién mira). Teléfono: el hueco de la píldora, de su
+   mismo tamaño, en la barra de cada pantalla. */
+@media (width >= 48rem) {
+  [data-escena][data-jefe],
+  :root:has([data-barra-superior]) [data-escena][data-marco] {
+    --alto-barra-superior: calc(var(--zona-superior) + 3.375rem);
+    --relleno-superior: 0px;
+    padding-top: var(--alto-barra-superior);
+  }
+}
+[data-hueco-pildora] {
+  flex: none;
+  width: 3.125rem;
+  height: 2.25rem;
+}
+/* Barra lateral: un módulo cerrado deja a la vista solo su encabezado y la pantalla actual. Por
+   atributo, no por estado de React: lo pone el guion de la barra antes del primer pintado. */
+[data-modulo][data-cerrado] li:not([data-actual]) {
+  display: none;
+}
+
+/* El ancho de la barra lateral se anima solo al plegarla o desplegarla (BotonPlegarBarra pone
+   `data-plegando`). Al girar el teléfono o cambiar el tamaño de la ventana, nada se desliza. */
+:root[data-plegando]:not([data-efectos="minimo"]) {
+  [data-escena] {
+    transition:
+      scale var(--duracion-lenta) var(--ease-resorte),
+      padding-left var(--duracion-media) var(--ease-salida);
+  }
+  [data-barra-lateral] {
+    transition:
+      width var(--duracion-media) var(--ease-salida),
+      padding var(--duracion-media) var(--ease-salida);
+  }
+  [data-barra-superior] {
+    transition: left var(--duracion-media) var(--ease-salida);
+  }
 }
 
 /* Franja superior que pinta el sistema encima del contenido en la app instalada (hora, batería y,
@@ -1372,6 +1410,12 @@ html[data-menu-abierto] [data-escena] {
   }
   :where([data-escena]):has([data-pase-telefono]) {
     scale: none !important;
+  }
+  /* Y ocupa toda la ventana, también con el teléfono acostado: sin las barras del layout. */
+  :root:has([data-pase-telefono])
+    [data-en-pase]
+    > :is([data-barra-lateral], [data-barra-superior]) {
+    display: none;
   }
 }
 
@@ -1924,32 +1968,45 @@ html[data-menu-abierto] [data-escena] {
 
 /* Transiciones de navegación (View Transitions API con tipos: Chromium 125+,
    Safari 18.2+; sin soporte, navegación directa). Las barras de pestañas y la
-   lateral tienen nombre propio y se quedan quietas.
+   lateral tienen nombre propio y se quedan quietas; la de módulos y la lateral, además, son las
+   mismas en todas las pantallas (viven en el layout) y no se funden nunca de una a otra.
    pestana: fundido breve · avanzar/volver: empuje lateral de iOS con paralaje ·
    presentar/despedir: pantalla completa que sube y baja. */
 ::view-transition-group(barra-pestanas),
+::view-transition-group(barra-modulos),
 ::view-transition-group(barra-lateral) {
   animation-duration: 0s;
 }
-/* Entre pestañas la barra no se funde: se ve la barra nueva (viva) desde el primer
-   cuadro, así la lente sigue deslizándose desde donde estaba (9A). */
-html:active-view-transition-type(pestana)::view-transition-old(barra-pestanas),
-html:active-view-transition-type(pestana)::view-transition-old(barra-lateral) {
+::view-transition-old(barra-modulos),
+::view-transition-old(barra-lateral) {
   animation: none;
   opacity: 0;
 }
-html:active-view-transition-type(pestana)::view-transition-new(barra-pestanas),
-html:active-view-transition-type(pestana)::view-transition-new(barra-lateral) {
+::view-transition-new(barra-modulos),
+::view-transition-new(barra-lateral) {
   animation: none;
   opacity: 1;
 }
-/* Al presentar o despedir una pantalla completa, las barras ceden y vuelven después. */
+/* Entre pestañas la barra no se funde: se ve la barra nueva (viva) desde el primer
+   cuadro, así la lente sigue deslizándose desde donde estaba (9A). */
+html:active-view-transition-type(pestana)::view-transition-old(barra-pestanas) {
+  animation: none;
+  opacity: 0;
+}
+html:active-view-transition-type(pestana)::view-transition-new(barra-pestanas) {
+  animation: none;
+  opacity: 1;
+}
+/* Al presentar o despedir una pantalla completa, las barras ceden y vuelven después (la de módulos
+   y la lateral, solo si la otra pantalla no las tiene). */
 html:active-view-transition-type(presentar)::view-transition-old(barra-pestanas),
-html:active-view-transition-type(presentar)::view-transition-old(barra-lateral) {
+html:active-view-transition-type(presentar)::view-transition-old(barra-lateral):only-child,
+html:active-view-transition-type(presentar)::view-transition-old(barra-modulos):only-child {
   animation: 120ms ease-in both vt-fundir-sale;
 }
 html:active-view-transition-type(despedir)::view-transition-new(barra-pestanas),
-html:active-view-transition-type(despedir)::view-transition-new(barra-lateral) {
+html:active-view-transition-type(despedir)::view-transition-new(barra-lateral):only-child,
+html:active-view-transition-type(despedir)::view-transition-new(barra-modulos):only-child {
   animation: 220ms ease-out 260ms both vt-fundir-entra;
 }
 /* Como en iOS, cambiar de pestaña no "cruza" dos pantallas: la vieja se va al instante
@@ -2555,8 +2612,9 @@ kbd.tecla {
   }
 }
 /* Visor de fotos (f1): la capa negra se funde (no sube como hoja: la foto manda). */
+/* `backwards` y no `both`: con la animación retenida, Chrome deja de desplazar con el dedo lo de adentro. */
 dialog.capa-fotos[open] {
-  animation: fundir var(--duracion-media) var(--ease-salida) both;
+  animation: fundir var(--duracion-media) var(--ease-salida) backwards;
 }
 dialog.capa-fotos[data-cerrando] {
   animation: fundir var(--duracion-rapida) var(--ease-entrada) reverse both;

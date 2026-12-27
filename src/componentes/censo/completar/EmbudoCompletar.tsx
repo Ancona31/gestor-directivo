@@ -205,10 +205,16 @@ function Recorrido({
     if (ocupado || !fotos.length || !pendienteImagen) return;
     setError(null);
     const ok = await guardando(() =>
-      subida.subir({ estanciaId: p.estanciaId, pendienteId: pendienteImagen }, fotos, async () => {
-        const c = await cerrarEstudioConFotosAccion(pendienteImagen, false).catch(noSabemos);
-        return c.ok ? { ok: true } : { ok: false, error: c.error };
-      }),
+      subida.subir(
+        { estanciaId: p.estanciaId, pendienteId: pendienteImagen },
+        fotos,
+        async (guardado) => {
+          const c = await cerrarEstudioConFotosAccion(pendienteImagen, false, guardado).catch(
+            noSabemos,
+          );
+          return c.ok ? { ok: true } : { ok: false, error: c.error };
+        },
+      ),
     );
     if (!ok) return;
     for (const f of fotos) URL.revokeObjectURL(f.url);

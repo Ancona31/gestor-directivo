@@ -110,10 +110,10 @@ No se capturan INR ni TTPa. Hb posquirúrgica: < 10 solo rojo y una notificació
 
 Igual para el residente, el jefe y el médico de base.
 
-- **El círculo hace lo que sigue, en un toque:** completa; si pide foto, abre la cámara y al guardarla queda hecho; si falta pedirlo, lleva a Imprimir; si falta su resultado, a Capturar. Lo que tiene su pantalla (programar, cerrar la cirugía) lleva ahí.
+- **El círculo hace lo que sigue, en un toque:** completa; si pide foto, abre la cámara y al guardarla queda hecho; si falta pedirlo, lleva a Imprimir; si falta su resultado, a Capturar; si es una imagen por recabar, abre su hoja de fotos. Lo que tiene su pantalla (programar, cerrar la cirugía) lleva ahí.
 - **Tocar la tarjeta la abre ahí mismo**, una a la vez, con sus fotos y tres botones: **Completar** (o Imprimir, o Capturar) · **Foto** · **Asignar**. Elegir a quién ya lo asigna. Debajo, discreto: la foto de la galería y la nota.
 - **Lo hecho se queda un momento en su lugar** (1.6 s desde el último que se completó): un segundo toque en el mismo punto no completa al paciente siguiente, y quien completa varios seguidos los encuentra donde los vio. Al asentarse la lista, lo que se movió no recibe toques por 0.45 s. Con teclado, el foco pasa al pendiente que sigue, también si otra persona cierra la tarjeta abierta. **Igual en el pase de visita:** un segundo toque no completa otro pendiente del mismo paciente; lo que cerró otra persona espera también, sin decir «Hecho».
-- **Todo con «Deshacer», 10 minutos y solo lo propio:** completar, imprimir, capturar (anula esos números y su hoja), asignar (regresa a quien lo tenía) y la foto (se anula). Está en el aviso y, al completar varios, en cada hecho reciente de la lista («N hechos»). Deshacer lo que se cerró con foto no la borra: el círculo ya no pide otra.
+- **Todo con «Deshacer», 10 minutos y solo lo propio:** completar, imprimir, capturar (anula esos números y su hoja), asignar (regresa a quien lo tenía) y la foto (se anula). Está en el aviso y, al completar varios, en cada hecho reciente de la lista («N hechos»). Deshacer un pendiente cualquiera que pedía foto no la borra: el círculo ya no pide otra. **En las imágenes, la foto y el pendiente regresan juntos** (abajo).
 - **La regla de todo «Deshacer»: regresa exactamente lo que cambió ese toque**, y lo que cambió solo por él: el permiso de programar, lo que lo detenía, la foto, la solicitud, la vuelta de una serie. Cuenta lo que había en la base, no lo que se veía al abrir la pantalla. **No se ofrece si el guardado no cambió nada** (ya lo tenía esa persona, ya estaba hecho).
 - **Si algo de eso cambió después, no toca nada: dice qué cambió y quién**, y nunca «Se deshizo». Cuenta como cambio que otra persona:
   - lo volvió a completar, a abrir o a pedir, o **agregó otro igual que sigue abierto** (los dos se siguen viendo, cada uno como está);
@@ -138,10 +138,23 @@ Igual para el residente, el jefe y el médico de base.
 
 1. **Asignar es del jefe y del médico de base**, como antes. Al residente no se le enseña «Asignar».
 2. **En la ficha, en Resumen de piso y en el pase tampoco les sale primero «Asignar»:** tocar un pendiente hace lo que sigue (completar, imprimir, capturar) y asignar es su botón aparte.
-3. **Recabar algo sin números y sin foto** (la placa, la firma, un electrocardiograma): el círculo lo completa directo, con «Deshacer», sin abrir hoja; la nota queda al abrir la tarjeta. Si pide foto o números sigue como estaba: también los paquetes de «Transfundir», la valoración y el laboratorio especial, que pide su resultado.
+3. **Recabar algo sin números y que no es una imagen** (la firma, los donadores, una interconsulta): el círculo lo completa directo, con «Deshacer», sin abrir hoja; la nota queda al abrir la tarjeta. Si pide foto o números sigue como estaba: también los paquetes de «Transfundir», la valoración y el laboratorio especial, que pide su resultado. **Las imágenes abren su hoja de fotos** (Ángel, el mismo 26-dic: «aquí debe de darse una opción de tomar foto o selección de foto de galería para que la imagen quede guardada»; ver «Recabar una imagen»).
 4. **Quien tomó una foto la deshace en 10 minutos**, solo la suya y si el pendiente no quedó hecho con ella. Se anula, no se borra, y queda quién y cuándo. Lo limita la base (app.fn_deshacer_foto).
 
 Alergias, crónicas y anticoagulante se contestan en su renglón (§1).
+
+### Recabar una imagen (Ángel, 26-dic)
+
+Vale para la radiografía de control (también la que nace de la cirugía, la tomografía o radiografía escrita a mano y la que pide el valorador), la de la lesión, la tele de tórax, el electrocardiograma y el estudio de gabinete, también en cada vuelta de una serie.
+
+- **Ya solicitada, tocarla abre su hoja de fotos** desde cualquier lugar: el círculo y «Completar» en Pendientes, el pase, Resumen de piso, la ficha, Prioritarios, el modo pendientes («Tomar foto») y «Completarlo yo». Cámara o galería; **al guardar queda hecha**. La lesión y el control llevan AP, lateral o cortes, y abren en el tipo que se pidió (un «TAC de tobillo», en TAC); las demás, una foto.
+- **La foto no es obligatoria.** Abajo, discretas: **«Ya está, sin foto»**, **«No aplica…»** (a quien puede) y «Reimprimir solicitud» si se imprimió. Con una foto ya elegida se apagan. Si se pidió «Con foto», no se ofrece «Ya está, sin foto» y la hoja lo dice. **Si ya tiene foto** (otro aparato, o se cayó la red antes de cerrar), la hoja dice «Ya tiene 1 foto guardada» y lo primero es **«Ya está, con su foto»**: no invita a tomarla otra vez ni a cerrar sin ella. «Sin foto, con nota» queda al abrir la tarjeta.
+- **La hoja y el aviso llevan el nombre del pendiente** («TAC de tobillo»), no «Fotos del control».
+- **La cámara de la tarjeta hace lo mismo:** la foto de una radiografía la deja hecha; la del electrocardiograma y la de gabinete, solo si ya se pidieron (antes puede ser la de su solicitud).
+- **«Deshacer» regresa las dos cosas, la foto y el pendiente**, en el aviso, en la lista y en el historial: solo las fotos de ese guardado; las que ya tenía y las de otra persona se quedan. Si alguien cambió algo después (también si anuló o reclasificó la foto), no toca ninguna de las dos y dice qué y quién.
+- **Cuáles son las fotos de ese guardado lo anota la base al cerrar** (1406, `datos.fotos_del_cierre`), no se deduce por la hora. Las dos cosas regresan en una sola operación, en los 10 minutos desde que se cerró. Lo que se cerró sin esa anotación (antes de la 1406, o con «Ya está, con su foto») se reabre y dice **«La foto se queda»**. Al reabrir, la anotación no se hereda.
+- **Si se corta la red al cerrar o al deshacer,** queda el aviso «No sabemos si se guardó» con «Reintentar», que termina lo que falte sin repetir lo hecho.
+- La foto queda donde se ven las del paciente: «Resultado de la cirugía» y Estudios y documentos.
 
 ### Las dos imágenes del operado (Ángel, 25-dic; 1314)
 
@@ -201,6 +214,12 @@ El censo de cada día muestra las cirugías de la bitácora previa: planeada vs 
 
 Orden del pase: 1) programación quirúrgica del día; 2) pendientes del piso; 3) graves; 4) urgencias (ingresos y egresos); 5) altas efectivas (antes de las 10:00 y de las 18:00); 6) eventualidades de la guardia.
 
+**Nadie cambia de paciente sin escogerlo** (pedido 115, 26-dic). Lo que se teclea, se toca o se guarda en el pase cae siempre en el paciente que se está viendo:
+- Si otra persona lo egresa (o lo saca del filtro), su tarjeta y la hoja abierta se quedan con lo escrito; al egresado se le dice «ya egresó» y no se guarda nada en otro.
+- Mientras se ve a un egresado, los atajos no hacen nada; solo las flechas, que son escoger. Tocar la pantalla no basta. «Visto» dice «Siguiente» y no marca. Al escoger a otro, el egresado sale de la lista y lo escrito se va con él.
+- Una tecla sostenida no completa pendientes uno tras otro.
+- Al deslizar en el teléfono, los ingresos y egresos de otros entran cuando la tarjeta se detiene.
+
 Entrega de guardia guiada: recorre ingresos, listos para egreso, egresados, cirugías realizadas y suspendidas (verificar que estén registradas), pendientes prioritarios y actualizaciones diarias faltantes; ayuda a marcar egresables (posoperados de más de 24 h en buenas condiciones). Vista tarjeta en celular, un paciente a la vez.
 
 ### 13 bis. Los números de «Cómo va la guardia» (Ángel, 25-dic; 1312)
@@ -215,6 +234,25 @@ Una guardia va de 07:00 a 07:00, en la hora de la unidad. Mientras la pasada no 
 - **Ingresos y egresos:** los que entraron o salieron en la guardia. «Con pendientes» y «sin cama» son de este momento, y la pantalla lo dice («ahora»).
 - **Pase de hoy:** vistos hoy, de los internados ahora; «pendientes nuevos» son los agregados a mano hoy, sin los anulados.
 - **De este momento, y así se rotulan:** Ocupación, Salidas y Pendientes.
+
+### 13 ter. La entrega enseña todo lo que se operó (Ángel, 26-dic; 1403)
+
+«debe mostrar todo, a final de cuentas es una cirugía. No es como que esté limitado a un paciente. Te tiene que mostrar todo lo que se hizo pues en la guardia.»
+
+- **Un solo conjunto:** el de 13 bis. La entrega toma de ahí lo que ya entró a quirófano: lo realizado y la urgencia sin cerrar. La cuenta sale en la revisión final («Cirugías · 5 realizadas · 1 por operar») y es la misma, con las mismas palabras, de «Cómo va la guardia» y de «Cirugías hoy» del tablero del jefe. Cuenta también lo programado que no ha entrado; eso no trae renglón. La realizada sin ninguna hora se cuenta, pero tampoco trae renglón. Solo cuando hay diferencia, debajo de la cuenta dice por qué: «2 sin renglón: 1 programada que no ha entrado y 1 sin hora».
+- **La urgencia sin cerrar es «por operar» en las tres pantallas, nunca operada** (26-dic). Sigue saliendo: su tarjeta va en «Por operar», no en «Posoperados», y dice a qué hora entró y que falta registrar cómo terminó. La de quien no se internó, en «Por operar, sin internarse».
+- **En la tarjeta del paciente**, todas sus cirugías de la guardia, en orden de entrada. Cada una dice cuándo entró, la sala si tuvo, cuál fue, quién operó, si hubo complicaciones (y cuál) y cuánto sangró. Si la urgencia no se ha cerrado, lo dice. La que nunca se ligó a su ingreso sale en la tarjeta de ese paciente.
+- **En la revisión final, sin agregar toques:**
+  - «Operados sin internarse»: con los mismos datos de su cirugía.
+  - «De guardias anteriores»: cada una dice de qué guardia es y no cuenta otra vez.
+    - Si su guardia ya había entregado, la que se cerró después.
+    - Si su guardia nunca entregó, o el jefe la dio por entregada, **todas** sus cirugías, también las que cerró a tiempo (26-dic). Salen en la siguiente entrega que se haga. Con varias guardias seguidas sin entregar salen todas, cada una con el nombre de la suya. Mientras esa guardia todavía pueda entregar, las enseña ella.
+    - Cada una sale una sola vez y no se pierde; lo que ya dijo una entrega hecha no cambia. La que se dijo sin cerrar vuelve a salir cuando se cierra.
+    - En un servicio que nunca ha entregado, lo de la última semana.
+  - **Cierre anulado y vuelto a cerrar** (26-dic): si dice lo mismo que ya se entregó, no sale. Si algo cambió, sale una vez en la siguiente entrega como «Corregida después de entregarse». Quién lo cerró y a qué hora se capturó no cuentan como cambio.
+- **Ingreso posquirúrgico sin su cirugía registrada:** sale operado en la guardia en que ingresó, aunque se capture cuando el paciente ya entró a otra cirugía.
+- **Las horas** son las del hospital. Los datos del paciente son los de ahora. De una entrega ya cerrada se guarda lo de siempre (cuántos pacientes, cuántos por sección y los pendientes que quedaron) y no cambia.
+- **«Cirugías hoy» del jefe:** las de la guardia en curso, de 07:00 a 07:00. Las suspendidas se dicen aparte y no suman. El calendario de abajo sigue siendo la programación del día.
 
 ## 14. Encabezado y estadística del día
 

@@ -10,6 +10,7 @@ import { textoColocada, textoMarca } from "@/lib/dominio/quirofano/mi-servicio/f
 import type { CirugiaMs } from "@/lib/dominio/quirofano/mi-servicio/tipos";
 import { ETIQUETA_TIEMPO_SALA } from "@/lib/dominio/quirofano/tiempo-sala";
 import { RUTA_CIERRE } from "@/lib/navegacion/bloques";
+import { BurbujaAlergias } from "../alergias/BurbujaAlergias";
 import { RanuraRequisitos } from "../mesa/RanuraRequisitos";
 import { BotonTurnoCompleto, PasoDuracion } from "../mesa/TiempoDeSala";
 import { diaCortoTitulo, jornadaDeFecha } from "../mesa/util";
@@ -98,7 +99,12 @@ export function FichaMs({ cirugia: c, alCerrar }: { cirugia: CirugiaMs; alCerrar
     <Modal
       abierto
       alCerrar={alCerrar}
-      titulo={`${nombre}${c.paciente.edad !== null ? ` · ${c.paciente.edad} a` : ""}`}
+      titulo={
+        <>
+          {`${nombre}${c.paciente.edad !== null ? ` · ${c.paciente.edad} a` : ""}`}
+          <BurbujaAlergias alergias={c.alergias} lugar="titulo" />
+        </>
+      }
       descripcion={`${sala} · ${diaCortoTitulo(c.fecha).toLowerCase()} · ${c.turno ? rotuloTurno(c.turno, jornadaDeFecha(c.fecha)) : "fuera de turno"} · ${textoHoras(c.inicioMin, c.finMin)}`}
       acciones={
         <div className="ms-ficha-acc">

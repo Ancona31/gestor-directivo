@@ -4,7 +4,7 @@ import {
   EnlaceTransicion,
   Icono,
   IconoRecuadro,
-  PildoraDelMarco,
+  HuecoDePildora,
   type ColorSistema,
   type NombreIcono,
 } from "@/componentes/ui";
@@ -104,7 +104,7 @@ function Encabezado({ servicio, generadoEn }: { servicio: string; generadoEn: st
   return (
     <header className="flex flex-col">
       <div className="mb-1 flex min-h-9 items-center justify-between gap-2 md:hidden">
-        <PildoraDelMarco />
+        <HuecoDePildora />
         <AvisoDatosPrueba />
       </div>
       <div className="flex flex-col md:flex-row md:flex-wrap md:items-baseline md:gap-x-3 md:px-1 md:pt-1.5">
@@ -152,12 +152,13 @@ function Cifras({ d }: { d: Omit<DatosTableroServicio, "huellaEnVivo"> }) {
         naranja={Boolean(cx?.suspendidas)}
         detalle={
           !cx
-            ? "Quirófano sin configurar"
-            : cx.total
+            ? "No se pudo leer"
+            : cx.total || cx.suspendidas
               ? [
                   cx.realizadas
                     ? plural(cx.realizadas, "realizada", "realizadas")
                     : "ninguna realizada",
+                  cx.porOperar ? `${cx.porOperar} por operar` : null,
                   cx.suspendidas ? plural(cx.suspendidas, "suspendida", "suspendidas") : null,
                 ]
                   .filter(Boolean)

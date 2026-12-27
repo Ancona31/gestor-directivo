@@ -1,7 +1,6 @@
 import { Suspense, type ReactNode } from "react";
 import { Esqueleto, Pantalla } from "@/componentes/ui";
 import { MarcoBloques } from "@/componentes/navegacion/MarcoBloques";
-import { RUTA_MI_ACCESO } from "@/lib/acceso/rutas-acceso";
 import { ContadorEngrane } from "../jefatura/_componentes/Contadores";
 import {
   capturaDeLaPeticion,
@@ -60,7 +59,6 @@ export function MarcoPiso({
       servicio={servicio}
       fecha={esJefe ? fechaLarga(new Date().toISOString()) : ""}
       contador={esJefe ? <ContadorEngrane /> : null}
-      rutaMiAcceso={RUTA_MI_ACCESO}
       denso={denso}
       pantallaCompleta={pantallaCompleta}
     >
