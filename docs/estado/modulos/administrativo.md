@@ -56,7 +56,7 @@ Comprobado leyendo el código de `develop` (58f6b8ac) y los documentos. No se ab
 - **Acceso:** personas, ausencias, guardias de cada residente y rol. **Piso:** letras de guardia, entregas y pacientes a cargo. **Quirófano:** cirugías, festivos, salas y el tablero del jefe. **Base:** fechas, zona de cada hospital, avisos en vivo y guardados.
 - De él usarán: Quirófano, la ausencia y el suplente al programar; Piso, quién cubre a un ausente.
 
-RELEVO 27-dic-2026 (trigésima parte, 12:26 UTC)
+RELEVO 27-dic-2026 (trigésima primera parte, 13:35 UTC)
 **Orden del PM: 343 y 120, sin atrasarlos; mientras, el 118.** Avisar solo al terminar un PR, al detenerse o si hace falta una decisión.
 
 **Reglas nuevas del PM (10:45):** no lanzar corridas completas a mano (solo Rendimiento, sobre `develop`) ni cancelar las que hay. Cada parte del 118 se sube a su PR **una sola vez**, cuando ya la pasaron sus revisores. Mientras, lo corregido va en ramas sin PR y sin CI: `claude/atencion-revision` es la punta de la parte 5 y trae las anteriores; `claude/atencion-revision-6`, la de la 6; `claude/atencion-revision-7`, la de la 7. El PM está de acuerdo.
@@ -66,16 +66,16 @@ RELEVO 27-dic-2026 (trigésima parte, 12:26 UTC)
 **120: PR 369** (`claude/agenda-6-entro-a-la-guardia`, `73d777ea4`, migración **1435**): Piso lo pasó en `bba62c6bc`; después se puso el `offset 0` que recomendó (1435, 1409 y 999 pasan). CI en verde y PM avisado; Piso confirma solo ese último commit. Entra después del 360 (1434). Traer `develop` una sola vez, cuando el PM avise.
 
 **118** (`docs/especificacion/atencion-a-pacientes.md`), en orden y cada PR sobre la rama del anterior:
-- **356** (1): **el PM ya pidió subirlo (12:19): entró el 347 (1431).** En `claude/atencion-1-base` local ya está `develop` (`154cac34f`) y la 1620 renombrada a **1432**, sin subir. Tipos, `verificar` y formato pasan; corre en local la base nueva (`b356`) con 1432, 690, 999, 1486, 1487, 1309, lint y unitarias. Si pasa: subir una vez y avisar al PM **en un renglón** cuando todas las rápidas, incluidas las dos de base, estén en verde.
-- **366** (2) y **367** (3): pasan con Acceso y Quirófano; CI en verde. Su número, conforme entren.
+- **356** (1): **unido** (1432).
+- **366** (2) y **367** (3): pasan con Acceso y Quirófano. Al día en local, uno sobre otro y con `develop` hasta el 356 (`079cf028b` y `09f438939`), sin subir: el PM da el número después del 372 y avisa cuándo. Se pueden usar sin el 368 ni el 373: lo que falta no sale.
 - **368** (4): pasa con los dos, salvo una decisión de Ángel que lleva el PM (no se escribe aquí). Local: pasar a otros meses en Quejas (`app.atencion_quejas_del_mes`); se sube junto con esa decisión.
-- **373** (5): Quirófano pasó hasta `87d0b06f1` (estado `pasada`; quien ya se operó sale de «Buscan fecha») y corre su SQL; Acceso, avisado. Espera otra decisión de Ángel que lleva el PM (no se escribe aquí).
+- **373** (5): pasa con Quirófano y Acceso; punta local `c80ee5468` en `claude/atencion-revision` (nada tras una defunción o un traslado; al volver, la cirugía nueva). Espera otra decisión de Ángel que lleva el PM (no se escribe aquí).
 - **Corrida completa 52096615047 (parte 5): lo rojo de Atención ya está corregido en local, desde la parte 2 hasta la 6, sin subir a sus PR.** La prueba del navegador tocaba «Tele» antes de que se viera la pantalla; la ficha se dibujaba dos veces, una oculta; `bd.ts` no era igual a lo que genera el CI (`atencion_turno_para`, `atencion_enlace_de`, `atencion_pacientes_de` y el orden alfabético); la fecha sembrada de `atencion_fechas_vistas` va en la zona de su hospital (1486 pasa a las 00:10 y a las 23:50 del 31-dic). Las partes 2 y 3 lo suben junto con `develop`. `atras-al-dia` también salió roja y no toca nada de esto.
 - El renglón de privacidad está previsto en `AVISO_DE_PRIVACIDAD` (`atencion-paciente.ts`), nulo: el texto lo decide Ángel; no inventarlo.
 - «Falta verla pasar» se quita de los cinco PR cuando `atencion-paciente` pase en una completa; `atencion-turnos` ya pasó.
 - **Ojito:** va en `FranjaColegiada`. En `ChipMs`, `FichaMs`, `telefono/Vistas` y `telefono/Hojas`, cuando entre el 342, con `fueraDelCentro` del 359.
 
-**Parte 6 (Suspendidos y Reprogramar): corregida, `8f66305d7`, en `claude/atencion-revision-6`.** Acceso revisa lo corregido; Quirófano no ha contestado. Ya pasada, abrir el PR una vez, sobre la rama de la parte 5.
+**Parte 6 (Suspendidos y Reprogramar): `e3322f15c`, en `claude/atencion-revision-6`.** Pasa con Acceso y Quirófano. Abrir su PR una sola vez, cuando suba el 373, sobre su rama.
 - Lo corregido: se le contesta a quien vio el jefe (`p_persona`); el caso guarda `cirugia_id`; «Antes» ya sale; el nombre vale en cualquier orden (1621, parte 2, bajado a todas); si falla la lista de Quirófano, la página da error. Dos frases nuevas para el jefe, avisadas al PM.
 - 1625: `app.atencion_suspendidas()` agrega a la lista de Quirófano (`app.cola_suspendidas`) cómo va cada una, el contacto y lo que se le ha dicho; `app.fn_contestar_suspendida` le escribe. «Contestar» solo sale si el paciente ya entró a la página y dejó su teléfono.
 - «Reprogramar» y «Programar» abren `/quirofano?programar=<id>&regreso=<id>`. Mi servicio quita `programar` de la dirección; por eso `regreso` lleva el id. `RegresoAtencion.tsx` va en `quirofano/page.tsx` y se quita cuando el paciente ya no está en la cola.
@@ -83,10 +83,10 @@ RELEVO 27-dic-2026 (trigésima parte, 12:26 UTC)
 - De sala de la colegiada: lo hace Quirófano (`colegiada` en `app.cola_suspendidas`, la cola de la mesa y `programar` en `/quirofano/colegiada`). Cuando entre, usar `colegiada === true` → `/quirofano/colegiada?programar=<cirugía>`; antes no.
 - Pasan 1620 a 1625, 690, 999, 1486, 1487, guardados, unitarias, lint, tipos, capas y build; visto en 1280, 820 y 390. La prueba del navegador se amplió y falta verla correr.
 
-**Parte 7 («Mi paciente está en piso»): construida, `b4a165758`, en `claude/atencion-revision-7`, en revisión con Acceso y Piso.** Sin PR.
-- 1626: `app.atencion_en_piso` (qué ya está, qué falta, fecha y hora del último cambio) y `app.atencion_turno_piso`. «Ya está» es solo lo que consta; lo que el jefe dejó pasar no sale en ninguna lista. Nada antes de dejar el teléfono.
-- El PM aprobó: sin cirugía pendiente, «[Nombre] está en piso. Pregunte cómo sigue en el módulo de informes» (esa frase sí está en la maqueta), y pedir el teléfono una sola vez.
-- Pasan 1620 a 1626, 690, 999, 1487, unitarias (4960) y tipos; el build pasó antes de los últimos ajustes. Falta: repetir build, 1486 y `probar-vaciar.sh` en la última punta, y ver su prueba de navegador. `verificar` sale rojo solo porque la rama no trae el `develop` nuevo.
+**Parte 7 («Mi paciente está en piso»): `486efad0b`, en `claude/atencion-revision-7`, en su tercera vuelta con Piso.** Sin PR; no se une antes de la respuesta de Ángel que espera el PM.
+- 1626: `app.atencion_en_piso` lee las reglas de Piso (`protocolo_juicio`, `protocolo_propuesto_de`, `material_destino`, `material_estado_de`), nunca una copia. Lo decidido por el PM está en la especificación §3.3.
+- «Mi fecha de cirugía», si está internado, usa la misma lista y la misma cirugía.
+- Pasan 1621 a 1626, 690, 999, 1486, 1487, tipos y unitarias. Falta: build y `probar-vaciar.sh` en la última punta, y ver su prueba de navegador.
 
 **Parte 8 (anuncios de la tele): apenas leída la maqueta**, sin código. Es la última. Revisa Acceso.
 - Maqueta (pestaña Tele): tarjetas con cada anuncio, interruptor «Sale en la tele» o «Apagado», lápiz y basura; el del sistema dice «Automático» y no se borra. «Nuevo anuncio» o «Cambiar anuncio»: cinco dibujos (calendario, cama, reloj, papeles, aviso), «Anuncio» (60 letras), «Segunda línea, si hace falta» (80), «Usar una imagen mía» y «No ponga nombres ni datos de pacientes». En la tele cambian cada 7 segundos, con marcas abajo; sin ninguno prendido, «Jefatura del servicio». Con el del sistema apagado y sin turnos, el aviso va junto al QR.
@@ -97,6 +97,8 @@ El CI corre `1309_guardados_revisados.sh`: toda función nueva que guarda del je
 Al unir, los PR entran aplastados. Para no pelear conflictos: unir primero la punta de la rama del PR, comprobar que da lo mismo que lo unido, y luego `git merge -s ours` del commit aplastado. Al traer una parte a la siguiente chocan siempre `Atencion.tsx` y `999_guardas_globales.sql`: van las dos listas juntas. Si una función cambia de grupo en la 1487, se copian los renglones que pide en `lib/separacion_por_grupo.sql`.
 
 Trampas: en las hojas, `guardar` de `useCambios` se recibe como `guardarCambio`; `sessionStorage` solo por `casilla()`; un efecto no debe cambiar el estado en el mismo paso; las pantallas de muestra nunca se suben; `src/tipos/bd.ts` se edita a mano, porque aquí no hay Docker.
+
+**Pedido chico (dentro del 117), después del 360 y del 377 de Acceso:** en la agenda solo cuenta como suplente quien ese día está dentro de su rotación, y `fn_suplente_de_guardia` no acepta a uno fuera de sus fechas. Si queda sin quien supla, sale el aviso de «falta gente en la guardia» que ya existe. Un PR con migración; prueba con dos hospitales. Revisa Piso.
 
 Días después de publicar la 1409: quitar la escritura directa en `ausentismos`.
 - Lo acordado por mensaje sobre identidad, contacto e intentos no se escribe aquí: se pregunta al PM.
