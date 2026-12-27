@@ -368,7 +368,9 @@ export function useGuardadosDePersona({
           // La que había al guardar este intento: tras un choque es la que puso la otra persona.
           const antes = visto.guardia ?? null;
           // Sin guardia solo regresa quien hoy no tiene ninguna.
-          const regresa = antes ? guardias.some((g) => g.id === antes && g.activa) : !p.guardia;
+          const regresa = antes
+            ? antes === p.guardia?.id || guardias.some((g) => g.id === antes && g.activa)
+            : !p.guardia;
           const nombre = nombreDe(id) ?? "";
           return {
             mensaje: r.vuelve
@@ -380,10 +382,8 @@ export function useGuardadosDePersona({
                 ? vigilar(
                     () => {
                       puesta.current.delete(p.id);
-                      return cambiarGuardia(p.id, antes, {
-                        visto: congelar({ guardia: id }),
-                        clave: claveDeshacer,
-                      });
+                      const lo = { visto: congelar({ guardia: id }), clave: claveDeshacer };
+                      return cambiarGuardia(p.id, antes, lo, r.desde);
                     },
                     () => ({
                       modo: "deshacer",

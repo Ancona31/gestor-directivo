@@ -63,8 +63,33 @@ begin
   perform pg_temp.pasa('res-a1', 'aB', 'aC');
   perform pg_temp.soy('beto');
   assert pg_temp.falla(format('select pg_temp.pasa(%L, %L, %L, %L)', 'res-a1', 'aC', 'aA', c)) ->> 'pista' = 'dato_cambio';
+
+  -- «Deshacer»: mientras el cambio no empieza. Después ya no: sería otro cambio, para mañana.
+  perform pg_temp.soy('ana');
+  assert pg_temp.falla($q$select app.fn_cambiar_guardia(pg_temp.k('res-a1'), pg_temp.k('g-aA'),
+    jsonb_build_object('guardia', pg_temp.k('g-aB')), null, pg_temp.dia('a'))$q$) ->> 'codigo' = '22023', 'ya empezó';
+  assert pg_temp.va('res-a1') = 'A>B', 'no cambió nada';
+  perform app.fn_cambiar_guardia(pg_temp.k('res-a1'), pg_temp.k('g-aA'), jsonb_build_object('guardia', pg_temp.k('g-aB')), null,
+    pg_temp.dia('a') + 1);
+  assert pg_temp.va('res-a1') = 'A>A';
+  perform pg_temp.pasa('res-a1', 'aB', 'aA');
 end $$;
 reset role;
+
+-- La de hoy ya se desactivó y hay un cambio por venir: se puede volver a ella, y a otra desactivada no.
+do $$ begin
+  update public.guardias set activa = false where id in (pg_temp.k('g-aA'), pg_temp.k('g-aC'));
+  set local role authenticated;
+  perform pg_temp.soy('ana');
+  assert pg_temp.falla($q$select pg_temp.pasa('res-a1', 'aC', 'aB')$q$) ->> 'codigo' = '22023';
+  perform pg_temp.pasa('res-a1', 'aA', 'aB');
+  reset role;
+  update public.guardias set activa = true where id in (pg_temp.k('g-aA'), pg_temp.k('g-aC'));
+  set local role authenticated;
+  assert pg_temp.va('res-a1') = 'A>A';
+  perform pg_temp.pasa('res-a1', 'aB', 'aA');
+  reset role;
+end $$;
 
 -- El rotante: desde su primer día, y no si termina antes.
 do $$
@@ -100,7 +125,7 @@ begin
   perform pg_temp.soy('caro');
   assert pg_temp.falla($q$select pg_temp.pasa('res-a1', 'aB')$q$) ->> 'codigo' = '42501', 'sin jefatura';
   reset role;
-  assert not has_function_privilege('anon', 'app.fn_cambiar_guardia(uuid, uuid, jsonb, uuid)', 'execute')
-     and not has_function_privilege('service_role', 'app.fn_cambiar_guardia(uuid, uuid, jsonb, uuid)', 'execute');
+  assert not has_function_privilege('anon', 'app.fn_cambiar_guardia(uuid, uuid, jsonb, uuid, date)', 'execute')
+     and not has_function_privilege('service_role', 'app.fn_cambiar_guardia(uuid, uuid, jsonb, uuid, date)', 'execute');
 end $$;
 rollback;

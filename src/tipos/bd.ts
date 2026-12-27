@@ -1844,7 +1844,7 @@ export type Database = {
 { Args: { "p_alta": string,"p_dias"?: number,"p_fecha"?: string }; Returns: Json
                            },
 "fn_cambiar_guardia":
-{ Args: { "p_clave"?: string,"p_guardia": string,"p_residente": string,"p_visto"?: Json }; Returns: Json
+{ Args: { "p_clave"?: string,"p_deshace"?: string,"p_guardia": string,"p_residente": string,"p_visto"?: Json }; Returns: Json
                            },
 "fn_cambiar_invitacion":
 { Args: Record<PropertyKey, never>; Returns: string

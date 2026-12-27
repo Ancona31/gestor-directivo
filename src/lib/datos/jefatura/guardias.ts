@@ -167,13 +167,15 @@ export interface GuardiaCambiada {
 
 /**
  * Cambia la guardia de un residente desde las 07:00 siguientes, o desde su primer día (la anterior queda en su historia).
- * Null solo deshace: quita la que estaba por empezar a quien hoy no tiene ninguna.
+ * Null solo deshace: quita la que estaba por empezar a quien hoy no tiene ninguna. `deshace`: el día desde el que
+ * valía el cambio que se deshace; si ya empezó, la base lo rechaza.
  */
 export async function cambiarGuardia(
   s: SesionJefe,
   residenteId: string,
   guardiaId: string | null,
   proteccion?: Proteccion<GuardiaVista>,
+  deshace?: string,
 ): Promise<Salida<GuardiaCambiada>> {
   const { data, error } = await s.cliente.schema("app").rpc("fn_cambiar_guardia", {
     p_residente: residenteId,
@@ -181,6 +183,7 @@ export async function cambiarGuardia(
     p_guardia: guardiaId as string,
     p_visto: proteccion?.visto,
     p_clave: proteccion?.clave,
+    p_deshace: deshace,
   });
   if (error || !data)
     return error ? (malPorChoque(error) ?? malGuardia(error)) : mal("No se pudo guardar.");

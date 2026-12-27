@@ -4,16 +4,19 @@
 -- · fn_cambiar_guardia: hoy sigue en su guardia y desde el día de guardia siguiente está en la nueva; si su rotación aún no
 --   empieza, desde su primer día. Compara contra la que ya tendría ese día. Volver a la de hoy la deja como estaba.
 -- · p_guardia nula solo deshace: quita la que estaba por empezar a quien hoy no tiene ninguna.
+-- · p_deshace: el día desde el que valía el cambio que se deshace. Cuando ese día ya empezó no hay qué deshacer: sería otro
+--   cambio, para mañana.
 -- · fn_asignar_guardia (vale el mismo día) se queda para las páginas abiertas antes de esta versión.
 --
 -- Varias unidades: el servicio sale de la sesión; un residente o una guardia ajena no existe.
-create function app.fn_cambiar_guardia(p_residente uuid, p_guardia uuid, p_visto jsonb default null, p_clave uuid default null)
+create function app.fn_cambiar_guardia(p_residente uuid, p_guardia uuid, p_visto jsonb default null, p_clave uuid default null,
+  p_deshace date default null)
 returns jsonb
 language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
 declare
   v_servicio uuid := app.exigir_jefe_guardias();
   v_previo jsonb := app.guardado_repetido(p_clave, 'cambiar_guardia', jsonb_build_object(
-    'residente', p_residente, 'guardia', p_guardia, 'visto', p_visto));
+    'residente', p_residente, 'guardia', p_guardia, 'visto', p_visto, 'deshace', p_deshace));
   v_desde date := app.dia_de_guardia_de(v_servicio, now()) + 1;
   v_nuevo jsonb := jsonb_build_object('guardia', p_guardia);
   v_columnas constant jsonb := '{"guardia": ["guardia_id"]}';
@@ -39,11 +42,15 @@ begin
   select * into hoy from public.guardia_asignaciones x
    where x.residente_id = p_residente and x.servicio_id = v_servicio and x.anulado_en is null
      and x.desde < v_desde and (x.hasta is null or x.hasta >= v_desde - 1);
+  if p_deshace < v_desde then
+    raise exception 'Ese cambio ya empezó a valer. Para moverlo, elige su guardia.' using errcode = '22023';
+  end if;
   if r.fin_rotacion < v_desde then
     raise exception 'Su rotación termina antes de que valga el cambio' using errcode = '22023';
   end if;
   if (p_guardia is null and hoy.id is not null)
-     or (p_guardia is not null and not exists (select from public.guardias g
+     -- A la de hoy se puede volver aunque ya se haya desactivado: es quitar lo que estaba por venir.
+     or (p_guardia is not null and p_guardia is distinct from hoy.guardia_id and not exists (select from public.guardias g
           where g.id = p_guardia and g.servicio_id = v_servicio and g.activa)) then
     raise exception 'Elige una guardia activa del servicio' using errcode = '22023';
   end if;
@@ -68,7 +75,7 @@ begin
   return app.guardado_listo(p_clave, jsonb_build_object(
     'id', v_id, 'desde', v_desde, 'igual', a.guardia_id is not distinct from p_guardia, 'vuelve', hoy.guardia_id is not distinct from p_guardia));
 end $$;
-comment on function app.fn_cambiar_guardia(uuid, uuid, jsonb, uuid) is
+comment on function app.fn_cambiar_guardia(uuid, uuid, jsonb, uuid, date) is
   'guardado: compara la guardia que tendría desde las 07:00 siguientes (p_visto {"guardia"}); p_clave evita repetirlo.';
-revoke all on function app.fn_cambiar_guardia(uuid, uuid, jsonb, uuid) from public, anon, authenticated, service_role;
-grant execute on function app.fn_cambiar_guardia(uuid, uuid, jsonb, uuid) to authenticated;
+revoke all on function app.fn_cambiar_guardia(uuid, uuid, jsonb, uuid, date) from public, anon, authenticated, service_role;
+grant execute on function app.fn_cambiar_guardia(uuid, uuid, jsonb, uuid, date) to authenticated;
