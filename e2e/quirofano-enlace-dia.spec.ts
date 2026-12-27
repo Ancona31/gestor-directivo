@@ -273,7 +273,7 @@ test("celular: se libera, se comparte y quien lo abre ve solo lo de la maqueta",
     expect(respuesta.headers()["content-security-policy"]).toBe("frame-ancestors 'none'");
     await expect(inactivo(muerto.page)).toBeVisible();
     await expect(muerto.page.locator("main")).toContainText(
-      "Pide el nuevo a quien te lo compartió",
+      "Pide el actual a quien te lo compartió",
     );
     await revisar(muerto.page, `${ancho}-10-apagado-sin-programa`);
     await muerto.page.unrouteAll({ behavior: "ignoreErrors" });
