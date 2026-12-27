@@ -310,3 +310,47 @@ test("teléfono: egresan al de antes mientras se desliza; no se salta a nadie", 
   await expect(tarjeta(page)).toBeInViewport({ ratio: 0.8 });
   await page.context().close();
 });
+
+test("computadora: egresan al de la ficha abierta; lo dice, no actúa y lo escrito sigue", async ({
+  browser,
+}) => {
+  const e = await escenario();
+  const page = await abrir(browser, e, "computadora", 2);
+  await tarjeta(page).getByRole("button", { name: /ficha/i }).first().click();
+  const ficha = page.locator("dialog[data-tarjeta-paciente]");
+  await expect(ficha.locator("[data-acciones-ficha]")).toBeVisible();
+  await expect(ficha.locator("[data-riel-tarjeta]")).toContainText("0 de 5 vistos");
+  await ficha.locator("[data-agregar-pendiente]").first().click();
+  const hoja = page.getByRole("dialog", { name: "Agregar pendiente" });
+  const campo = hoja.getByRole("textbox", { name: "Pendiente" });
+  await campo.fill(TEXTO);
+  await egresaOtraPersona(page, e, 2);
+  await expect(campo).toHaveValue(TEXTO);
+  await expect(hoja).toContainText(yaEgreso(e, 2));
+  await page.keyboard.press("Escape");
+  await expect(hoja).toBeHidden();
+  await expect(ficha.locator("[data-ya-egreso]")).toContainText(yaEgreso(e, 2));
+  await expect(ficha.locator("[data-acciones-ficha]")).toHaveCount(0);
+  await expect(ficha.locator("[data-cuerpo-tarjeta]").getByText("En evolución")).toHaveCount(0);
+  await expect(ficha.locator("[data-riel-tarjeta]")).toContainText("0 de 4 vistos");
+  // Sus renglones se leen, pero tocarlos no abre ni guarda nada.
+  const renglon = ficha.locator('[id^="pendiente-"] button:visible').first();
+  await renglon.click();
+  await page.waitForTimeout(1_000);
+  await expect(page.locator("dialog[open]")).toHaveCount(1);
+  // Pasar al que sigue funciona, y ahí todo vuelve a servir.
+  await ficha.locator("[data-tarjeta-siguiente]").click();
+  await expect(ficha.locator("[data-ya-egreso]")).toHaveCount(0);
+  await expect(ficha.locator("[data-acciones-ficha]")).toBeVisible();
+  await page.context().close();
+});
+
+test("computadora: la tarjeta del que egresó dice «Egresó», no su estado de antes", async ({
+  browser,
+}) => {
+  const e = await escenario();
+  const page = await abrir(browser, e, "computadora", 2);
+  await egresaOtraPersona(page, e, 2);
+  await expect(tarjeta(page).locator("[data-chip-estado]")).toHaveText("Egresó");
+  await page.context().close();
+});

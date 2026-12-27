@@ -242,9 +242,9 @@ function PaseDeEstaVisita({
     () => new Set(censo.pacientes.map((p) => p.estancia_id)),
     [censo.pacientes],
   );
-  const faltan = lista.filter(
-    (p) => internados.has(p.estancia_id) && !vistoMio(p.estancia_id),
-  ).length;
+  const siguen = lista.filter((p) => internados.has(p.estancia_id));
+  const delPiso = siguen.length;
+  const faltan = siguen.filter((p) => !vistoMio(p.estancia_id)).length;
 
   // ── Paciente actual (lista.length = la tarjeta del final) ──
   // Datos frescos con otros pacientes en la lista (ingresó, egresó, se reasignó): se sigue en el
@@ -843,11 +843,14 @@ function PaseDeEstaVisita({
   const listaTarjeta = useMemo(
     () => ({
       titulo: "Pase de visita",
-      subtitulo: `${lista.length - faltan} de ${lista.length} vistos`,
+      // Quien egresó sigue a la vista, pero ya no cuenta.
+      subtitulo: `${delPiso - faltan} de ${delPiso} vistos`,
       pacientes: lista,
       visto: (id: string) => vistoMio(id) !== null,
+      egresado: (id: string) => !internados.has(id),
+      detalle: (p: PacienteDelCenso) => (internados.has(p.estancia_id) ? undefined : "Egresó"),
     }),
-    [lista, faltan, vistoMio],
+    [lista, delPiso, faltan, vistoMio, internados],
   );
   const elegirEnTarjeta = useCallback(
     (id: string) => {

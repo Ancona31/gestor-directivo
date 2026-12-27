@@ -225,20 +225,20 @@ function Modo({ censo, estado, prioritarios, nombre, version }: PropsModo) {
 
   // Si lo que se ve cambió solo (otra persona lo cerró, egresó), el toque que ya venía no cuenta.
   const aLaVista = interrumpe?.p.pendienteId ?? enCurso?.actual?.id ?? propuesta?.clave ?? null;
-  const lista = pantalla !== null;
-  const cambio = useRef({ aLaVista, lista, en: Number.NEGATIVE_INFINITY });
+  // La primera pintura y el cambio de aparato (se sabe al hidratar) no son cambios de otra persona.
+  const de = pantalla ? dispositivo : null;
+  const cambio = useRef({ aLaVista, de, en: Number.NEGATIVE_INFINITY });
   const propio = useRef(false);
   useLayoutEffect(() => {
     const antes = cambio.current;
-    if (antes.aLaVista === aLaVista && antes.lista === lista) return;
+    if (antes.aLaVista === aLaVista && antes.de === de) return;
     cambio.current = {
       aLaVista,
-      lista,
-      // Lo primero que se pinta no cambió: apenas llegó.
-      en: propio.current || !antes.lista ? Number.NEGATIVE_INFINITY : performance.now(),
+      de,
+      en: propio.current || antes.de !== de ? Number.NEGATIVE_INFINITY : performance.now(),
     };
     propio.current = false;
-  }, [aLaVista, lista]);
+  }, [aLaVista, de]);
   function recienCambio(): boolean {
     if (performance.now() - cambio.current.en < RECIEN_MOVIDO_MS) return true;
     propio.current = true;
@@ -391,6 +391,7 @@ function Modo({ censo, estado, prioritarios, nombre, version }: PropsModo) {
       {/* Escritorio: la mesa de trabajo. */}
       <div className="hidden lg:block" data-modo-escritorio="">
         <Mesa
+          key={dispositivo}
           {...comun}
           cola={cola}
           enCurso={tanda}

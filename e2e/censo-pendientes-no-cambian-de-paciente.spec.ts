@@ -21,11 +21,12 @@ test.skip(!haySupabase, motivoSinSupabase);
 test.describe.configure({ timeout: 180_000 });
 
 const COMPUTADORA = { width: 1280, height: 860 };
+const TELEFONO = { width: 390, height: 844 };
 const IPAD = { width: 820, height: 1180 };
 const EN_VIVO = { timeout: 30_000 };
 
-/** Tres pacientes en 301, 302 y 303, cada uno con un solo pendiente abierto del mismo tipo. */
-async function escenario(tipo: string, texto?: string) {
+/** Pacientes en 301, 302, 303…, cada uno con un solo pendiente abierto del mismo tipo. */
+async function escenario(tipo: string, texto?: string, letras = "ABC") {
   const s = Math.random().toString(16).slice(2, 8);
   const otro = `Residente Dos ${s}`;
   const j = await sembrarJefatura({
@@ -39,7 +40,7 @@ async function escenario(tipo: string, texto?: string) {
     return r.data as unknown;
   };
   const pacientes: { id: string; nombre: string; pendiente: string }[] = [];
-  for (const [n, letra] of [..."ABC"].entries()) {
+  for (const [n, letra] of [...letras].entries()) {
     const nombre = `Paciente Prueba ${letra} ${s}`;
     const r = await pedir(d, "fn_ingresar_paciente", {
       p_clave_idempotencia: randomUUID(),
@@ -86,7 +87,8 @@ type Escenario = Awaited<ReturnType<typeof escenario>>;
 async function contexto(browser: Browser, viewport: { width: number; height: number }) {
   const ctx = await browser.newContext({
     viewport,
-    hasTouch: viewport === IPAD,
+    hasTouch: viewport !== COMPUTADORA,
+    isMobile: viewport === TELEFONO,
     extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
     serviceWorkers: "block",
   });
@@ -283,3 +285,56 @@ test("Censo del jefe: egresan al paciente con «Agregar pendiente» abierta; no 
   await expect(campo).toHaveValue("Retirar sonda");
   await page.context().close();
 });
+
+/** Un dedo de verdad en el carrusel de Pendientes, a la altura `y`. */
+async function dedoEn(page: Page, y: number) {
+  const cdp = await page.context().newCDPSession(page);
+  const mandar = (type: "touchStart" | "touchMove" | "touchEnd", x?: number) =>
+    cdp.send("Input.dispatchTouchEvent", {
+      type,
+      touchPoints: x === undefined ? [] : [{ x, y }],
+    });
+  return {
+    poner: (x: number) => mandar("touchStart", x),
+    soltar: () => mandar("touchEnd"),
+    async mover(de: number, a: number) {
+      for (let x = de; x >= a; x -= 15) {
+        await mandar("touchMove", x);
+        await page.waitForTimeout(16);
+      }
+    },
+  };
+}
+
+for (const [quien, n] of [
+  ["al de antes", 0],
+  ["al que se ve", 1],
+] as const)
+  test(`Pendientes en teléfono: egresan ${quien} a medio deslizar; queda en el que sigue, sin saltarse a nadie`, async ({
+    browser,
+  }) => {
+    const e = await escenario("otro", "Avisar al familiar", "ABCDE");
+    const page = await aPendientes(browser, e, TELEFONO);
+    const donde = page.locator("[data-donde]");
+    await page.locator("[data-cama-siguiente]").click();
+    await expect(donde).toContainText("Cama 302");
+    await page.waitForTimeout(1_000);
+    const cabecera = page.locator(`[data-tarjeta-cama]`).nth(1);
+    const dedo = await dedoEn(page, (await cabecera.boundingBox())!.y + 24);
+    await dedo.poner(340);
+    await dedo.mover(330, 200);
+    const leyo = page.waitForResponse(
+      (r) => new URL(r.url()).pathname === "/pendientes" && !!r.request().headers()["rsc"],
+      EN_VIVO,
+    );
+    await e.egresar(n);
+    await (await leyo).finished();
+    await page.waitForTimeout(600);
+    await dedo.mover(190, 60);
+    await dedo.soltar();
+    await page.waitForTimeout(1_500);
+    await expect(donde).toContainText("Cama 303");
+    await expect(page.locator("[data-tarjeta-cama]")).toHaveCount(4);
+    await expect(page.locator("[data-tarjeta-cama]").nth(1)).toBeInViewport({ ratio: 0.8 });
+    await page.context().close();
+  });

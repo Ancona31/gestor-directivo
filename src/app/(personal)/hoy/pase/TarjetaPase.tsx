@@ -284,7 +284,16 @@ export function TarjetaPase({
 
   const chips = (
     <div className="flex flex-wrap gap-1.5">
-      <ChipEstado estado={p.estadoEfectivo} corto={!mesa} />
+      {egresado ? (
+        <span
+          data-chip-estado="egresado"
+          className="rounded-[7px] bg-relleno px-[7px] py-[2px] text-pie leading-[18px] font-semibold text-texto-secundario"
+        >
+          Egresó
+        </span>
+      ) : (
+        <ChipEstado estado={p.estadoEfectivo} corto={!mesa} />
+      )}
       {p.recienIngresado ? <MarcaRecienIngresado className="leading-[22px]" /> : null}
       <MarcaPorCompletar
         faltan={faltanDelIngreso(p)}

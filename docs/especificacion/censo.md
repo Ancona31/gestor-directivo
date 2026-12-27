@@ -208,9 +208,12 @@ Orden del pase: 1) programación quirúrgica del día; 2) pendientes del piso; 3
 - Al deslizar en el teléfono, los ingresos y egresos de otros entran cuando la tarjeta se detiene.
 
 <<<<<<< HEAD
+- Con la ficha abierta encima del pase, si egresan a ese paciente la ficha lo dice, quita sus acciones y nada de ella actúa; lo escrito se puede leer. El egresado ya no cuenta en «N de N vistos» y su tarjeta dice «Egresó».
+
 Lo mismo fuera del pase:
 - **Censo del jefe:** «Agregar pendiente» se queda en el paciente con el que se abrió; si egresó, lo dice, no guarda y conserva lo escrito.
 - **Modo pendientes en computadora:** lo elegido va por paciente, no por lugar. Si otra persona lo cierra, Enter y N no hacen nada hasta escoger otro. Lo que acaba de cambiar solo no recibe toques por 0.45 s, también en el teléfono.
+- **Pendientes en teléfono:** quien entra o sale espera a que la tarjeta se detenga; al deslizar no se salta a nadie.
 - **Pendientes en iPad:** si la cama que se ve se queda sin pendientes por otra persona, el panel lo dice y no pasa a otra cama.
 - **«Qué vigilar» en la entrega:** lo escrito justo antes de «Siguiente» se guarda en su paciente.
 - **Imprimir (censo, solicitud y todas las solicitudes):** cerrar mientras se prepara cancela: lo que llegue tarde no se imprime, no marca el pendiente ni aparece en la hoja de otro. Si el servidor ya había apartado el folio, ese folio queda sin usar.

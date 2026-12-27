@@ -235,20 +235,26 @@ export function textoDiagnostico(p: PacienteDelCenso): string {
 }
 
 /** Línea gris de identidad: "58 años · Hombre · 12 días · En evolución". */
-export function lineaIdentidad(p: PacienteDelCenso, reloj: Pick<Reloj, "ahora" | "zona">): string {
+export function lineaIdentidad(
+  p: PacienteDelCenso,
+  reloj: Pick<Reloj, "ahora" | "zona">,
+  egresado = false,
+): string {
   return [
     `${p.paciente.edad} años`,
     textoSexo(p.paciente.sexo, true),
     `${p.dias_estancia} ${p.dias_estancia === 1 ? "día" : "días"}`,
     // Programado: con la fecha de su cirugía (Ángel, 3 dic).
-    textoEstadoConFecha(
-      ETIQUETA_ESTADO[p.estadoEfectivo],
-      p.estadoEfectivo,
-      p.cirugia?.fecha_programada,
-      reloj.ahora(),
-      true,
-      reloj.zona,
-    ),
+    egresado
+      ? "Egresó"
+      : textoEstadoConFecha(
+          ETIQUETA_ESTADO[p.estadoEfectivo],
+          p.estadoEfectivo,
+          p.cirugia?.fecha_programada,
+          reloj.ahora(),
+          true,
+          reloj.zona,
+        ),
   ]
     .filter(Boolean)
     .join(" · ");
@@ -282,7 +288,14 @@ const LABS: { clave: EstudioLab; nombre: string; unidad: string; fmt: (v: number
  * que se resuelven con un toque → lo demás plegado en "Más". La misma en la pantalla empujada
  * (teléfono) y en el inspector (escritorio).
  */
-export function Ficha({ p }: { p: PacienteDelCenso }) {
+export function Ficha({
+  p,
+  egresado = false,
+}: {
+  p: PacienteDelCenso;
+  /** Egresó con la ficha abierta (pedido 115): se lee, pero no ofrece qué hacer. */
+  egresado?: boolean;
+}) {
   const piso = usePiso();
   const router = useRouter();
   const detalles = useDetallesPersonal();
@@ -735,13 +748,14 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
   // La barra «Sigue» ofrece lo siguiente de la ficha que está a la vista.
   const resolverRef = useRef<() => void>(() => undefined);
   useEffect(() => {
+    if (egresado) return;
     registrarPaso(p.estancia_id, {
       paso,
       ruta: rutaSiguientePaso(paso.accion, p.estancia_id),
       alTocar: paso.accion === "resolver_pendientes" ? () => resolverRef.current() : undefined,
     });
     return () => registrarPaso(p.estancia_id, null);
-  }, [p.estancia_id, paso]);
+  }, [p.estancia_id, paso, egresado]);
 
   /** Paso "resolver pendientes": uno solo se resuelve en un toque; varios, se va a la lista. */
   function resolverDesdePaso() {
@@ -942,7 +956,7 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
     );
   }
 
-  const botonPaso = (
+  const botonPaso = egresado ? null : (
     <BotonSiguientePaso
       paso={paso}
       estanciaId={p.estancia_id}
@@ -1537,14 +1551,18 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
             />
             <FilaLista
               titulo="Estado"
-              valor={ETIQUETA_ESTADO[p.estadoEfectivo]}
+              valor={egresado ? "Egresó" : ETIQUETA_ESTADO[p.estadoEfectivo]}
               detalle={
-                [
-                  p.estado === "alta_demorada" ? causaDeDemora(p.estado_motivo) : p.estado_motivo,
-                  `desde ${fechaCorta(p.estado_desde)}`,
-                ]
-                  .filter(Boolean)
-                  .join(" · ") || undefined
+                egresado
+                  ? undefined
+                  : [
+                      p.estado === "alta_demorada"
+                        ? causaDeDemora(p.estado_motivo)
+                        : p.estado_motivo,
+                      `desde ${fechaCorta(p.estado_desde)}`,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ") || undefined
               }
             />
             {p.estudios_imagen.length > 0 ? (
@@ -1626,7 +1644,7 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
                   {p.paciente.nombre}
                 </h2>
                 <p className="text-subencabezado text-texto-secundario">
-                  {lineaIdentidad(p, reloj)}
+                  {lineaIdentidad(p, reloj, egresado)}
                 </p>
                 <MarcaComparteCama p={p} />
               </div>
@@ -1650,16 +1668,19 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
                 {p.recienIngresado ? <MarcaRecienIngresado /> : null}
                 <span className="min-w-0 truncate">
                   <span className="font-semibold text-texto" suppressHydrationWarning>
-                    {textoEstadoProgramado(
-                      ETIQUETA_ESTADO[p.estadoEfectivo],
-                      p.estadoEfectivo,
-                      p.quirofano,
-                      p.cirugia?.fecha_programada,
-                      abiertaEn,
-                      false,
-                    )}
+                    {egresado
+                      ? "Egresó"
+                      : textoEstadoProgramado(
+                          ETIQUETA_ESTADO[p.estadoEfectivo],
+                          p.estadoEfectivo,
+                          p.quirofano,
+                          p.cirugia?.fecha_programada,
+                          abiertaEn,
+                          false,
+                        )}
                   </span>
-                  {p.estado_motivo &&
+                  {!egresado &&
+                  p.estado_motivo &&
                   (p.estadoEfectivo === p.estado || noAptoVigente(p.valoraciones))
                     ? ` · ${p.estado === "alta_demorada" ? causaDeDemora(p.estado_motivo) : p.estado_motivo}`
                     : ""}
@@ -1847,24 +1868,26 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
               </div>
             ) : null}
             {/* Las acciones a la mano, bajo el botón azul (como en la ficha de antes). */}
-            <AccionesFicha
-              p={p}
-              // La alta demorada guardada egresa con «Ya se fue» de su tarjeta (un solo botón, p20).
-              egresarEsPrincipal={paso.accion === "egresar" || esDemoraGuardada(p)}
-              alAgregar={() => setModalAgregar(true)}
-              alDarDeAlta={darDeAltaALaVista ? () => setParaCuando(true) : undefined}
-              alAgregarPrioritario={
-                piso.esJefe
-                  ? () =>
-                      setHojaPrioritario({
-                        tipo: "crear",
-                        estanciaId: p.estancia_id,
-                        p,
-                        operado: p.operado,
-                      })
-                  : undefined
-              }
-            />
+            {egresado ? null : (
+              <AccionesFicha
+                p={p}
+                // La alta demorada guardada egresa con «Ya se fue» de su tarjeta (un solo botón, p20).
+                egresarEsPrincipal={paso.accion === "egresar" || esDemoraGuardada(p)}
+                alAgregar={() => setModalAgregar(true)}
+                alDarDeAlta={darDeAltaALaVista ? () => setParaCuando(true) : undefined}
+                alAgregarPrioritario={
+                  piso.esJefe
+                    ? () =>
+                        setHojaPrioritario({
+                          tipo: "crear",
+                          estanciaId: p.estancia_id,
+                          p,
+                          operado: p.operado,
+                        })
+                    : undefined
+                }
+              />
+            )}
             {/* Debajo de todo, para no mover el botón azul ni las acciones: discreto, no otro botón. */}
             {enlaceActualizarHoy(p, pasoDelDia) ? (
               <EnlaceTransicion
@@ -2050,7 +2073,12 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
         pendientes={p.pendientes}
         alCerrar={() => setHojaPrioritario(null)}
       />
-      <AgregarPendiente abierto={modalAgregar} alCerrar={() => setModalAgregar(false)} p={p} />
+      <AgregarPendiente
+        abierto={modalAgregar}
+        alCerrar={() => setModalAgregar(false)}
+        p={p}
+        egresado={egresado}
+      />
       <CorregirDiagnostico abierto={modalDx} alCerrar={() => setModalDx(false)} p={p} />
       <HojaParaCuando abierto={paraCuando} alCerrar={() => setParaCuando(false)} p={p} />
       {piso.esJefe ? (

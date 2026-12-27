@@ -14,12 +14,14 @@
  *    quien la abrió. Entra con el resorte de la app (compositor); con «reducir movimiento», funde.
  */
 import { usePathname } from "next/navigation";
+import { yaEgreso } from "@/lib/dominio/pase/en-vivo";
 import {
   useEffect,
   useLayoutEffect,
   useRef,
   useState,
   type KeyboardEvent,
+  type SyntheticEvent,
   type PointerEvent as EventoPuntero,
 } from "react";
 import { flushSync } from "react-dom";
@@ -70,9 +72,11 @@ export interface ListaTarjeta {
   /** Los pacientes en el orden de la pantalla de donde se abrió. */
   pacientes: readonly PacienteDelCenso[];
   /** El renglón gris bajo el nombre (por omisión: diagnóstico · estado). */
-  detalle?: (p: PacienteDelCenso) => string;
+  detalle?: (p: PacienteDelCenso) => string | undefined;
   /** Pase de visita: la palomita de visto. */
   visto?: (estanciaId: string) => boolean;
+  /** Ya egresó, aunque siga a la vista: la ficha lo dice y no actúa. */
+  egresado?: (estanciaId: string) => boolean;
 }
 
 export function TarjetaPaciente({
@@ -315,6 +319,18 @@ function teclaPropia(t: HTMLElement | null): boolean {
   );
 }
 
+/**
+ * En la ficha de quien ya egresó, ni un botón, ni un enlace, ni Intro hacen nada; plegar sí. Las hojas
+ * que ya estaban abiertas encima se dejan cerrar.
+ */
+function sinActuar(e: SyntheticEvent<HTMLElement>) {
+  const t = e.target as HTMLElement;
+  if (t.closest("dialog") !== e.currentTarget.closest("dialog")) return;
+  if (t.closest("[data-seccion-ficha] > h3 > button")) return;
+  e.preventDefault();
+  e.stopPropagation();
+}
+
 function Contenido({
   p,
   lista,
@@ -341,6 +357,8 @@ function Contenido({
   );
   const pos = posicionEnLista(ids, p.estancia_id);
   const [listaAbierta, setListaAbierta] = useState(false);
+  // Egresó con la tarjeta abierta (pedido 115): lo escrito sigue ahí y se puede leer; nada actúa.
+  const egresado = lista.egresado?.(p.estancia_id) ?? false;
 
   // Esc con la lista abierta (lo despacha el <dialog>).
   useEffect(() => {
@@ -685,11 +703,26 @@ function Contenido({
           onPointerCancel={alSoltar}
           className="min-h-0 flex-1 touch-pan-y overflow-x-hidden overflow-y-auto overscroll-contain"
         >
-          <div ref={contenido} className="will-change-transform">
+          {egresado ? (
+            <p
+              role="status"
+              data-ya-egreso=""
+              className="esquina-continua mx-4 mt-3 rounded-2xl bg-relleno px-4 py-3 text-subencabezado font-semibold text-texto"
+            >
+              {yaEgreso(p.paciente.nombre)}
+            </p>
+          ) : null}
+          <div
+            ref={contenido}
+            className="will-change-transform"
+            onClickCapture={egresado ? sinActuar : undefined}
+            onSubmitCapture={egresado ? sinActuar : undefined}
+            onKeyDownCapture={egresado ? (e) => e.key === "Enter" && sinActuar(e) : undefined}
+          >
             <LimiteFicha clave={p.estancia_id}>
               <ConservarFotos clave={p.estancia_id}>
                 <LecturaDeFicha>
-                  <Ficha p={p} />
+                  <Ficha p={p} egresado={egresado} />
                 </LecturaDeFicha>
               </ConservarFotos>
             </LimiteFicha>
