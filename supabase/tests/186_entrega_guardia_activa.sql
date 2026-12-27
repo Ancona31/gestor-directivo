@@ -8,7 +8,7 @@
 --  · Quién cierra: solo residentes con asignación vigente a la guardia que entrega (rotante
 --    incluido; ausente ese día también). Rechazados con su hint: jefe y médico de base
 --    (solo_residentes), computadora del piso sin nombre, residente de la guardia que recibe, de
---    otra guardia, sin guardia y rotante vencido (otra_guardia). Pantalla vieja: relevo_cambio.
+--    otra guardia y sin guardia (otra_guardia); el rotante vencido no entra. Pantalla vieja: relevo_cambio.
 --  · app.estado_entrega() dice lo mismo que la función de cierre (puedo_cerrar) y si ya se cerró.
 --  · cierre_fuera_del_relevo ya no puede ser verdadero en filas nuevas.
 --  · Dos unidades: cada una con su relevo y sus entregas; nada cruza.
@@ -280,6 +280,11 @@ do $$
 begin
   for n in 1..8 loop
     perform pg_temp.como(('00000000-0000-0000-0000-000000018' || (600 + n))::uuid);
+    if n = 7 then
+      assert pg_temp.error_de('select app.declarar_personal(''00000000-0000-0000-0000-0000000186c7'')') like '42501:%',
+        'el rotante vencido no entra con su nombre';
+      continue;
+    end if;
     perform app.declarar_personal(('00000000-0000-0000-0000-0000000186c' || n)::uuid);
   end loop;
 end $$;
@@ -332,14 +337,17 @@ declare
   n integer;
   nombre text;
 begin
-  -- La que recibe (c4), otra guardia (c5), sin guardia (c6) y rotante vencido (c7).
-  foreach n in array array[4, 5, 6, 7] loop
+  -- La que recibe (c4), otra guardia (c5), sin guardia (c6).
+  foreach n in array array[4, 5, 6] loop
     perform pg_temp.como(('00000000-0000-0000-0000-000000018' || (600 + n))::uuid);
     nombre := (select g.nombre from public.guardias g where g.id = (select entrega from relevo_s1));
     assert pg_temp.error_de('select app.fn_entregar_guardia(gen_random_uuid(), 3)')
       = format('42501: La entrega la cierra la Guardia %s [otra_guardia]', nombre),
       format('c%s: %s', n, pg_temp.error_de('select app.fn_entregar_guardia(gen_random_uuid(), 3)'));
   end loop;
+  -- El rotante vencido (c7) no tiene sesión con su nombre.
+  perform pg_temp.como('00000000-0000-0000-0000-000000018607');
+  assert pg_temp.error_de('select app.fn_entregar_guardia(gen_random_uuid(), 3)') like '42501:%', 'rotante vencido';
 end $$;
 
 -- La pantalla mostraba otro relevo (p. ej. pasaron las 19:00): no se registra.

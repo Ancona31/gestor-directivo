@@ -44,7 +44,7 @@ test("teléfono 390 px", async ({ browser }) => {
   await foto(page, "390-residentes");
   await page.goto("/jefatura/accesos");
   await foto(page, "390-accesos");
-  await page.goto("/jefatura/guardias");
+  await page.goto("/configuracion/personas/residentes/guardias");
   await foto(page, "390-guardias-boton-atras");
   await page.getByText("Registrar ausencia…").click();
   await foto(page, "390-ausencia-quien");

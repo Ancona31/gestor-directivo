@@ -3,11 +3,24 @@
 import { refresh } from "next/cache";
 import { headers } from "next/headers";
 import { NO_SE_PUDO_COMPROBAR, SIN_COMPROBAR } from "@/lib/acceso/sin-comprobar";
-import { guardarHorario, pasarTurno, type ResultadoDelHorario } from "@/lib/datos/atencion";
+import {
+  contestarCaso,
+  guardarHorario,
+  guardarRespuestas,
+  pasarTurno,
+  type ContestarCaso,
+  type RespuestasDelJefe,
+  type ResultadoDelHorario,
+} from "@/lib/datos/atencion";
 import { comprobarJefe, type Resultado, type SesionJefe } from "@/lib/datos/jefatura/comun";
 import { clienteServidor } from "@/lib/datos/servidor";
-import type { AccionTele, EnlaceDeLaTele, ParteDelHorario } from "@/lib/dominio/atencion";
-import { enlaceDeLaTele } from "@/lib/servidor/atencion";
+import type {
+  AccionTele,
+  EnlaceDeLaTele,
+  EnlaceDelPaciente,
+  ParteDelHorario,
+} from "@/lib/dominio/atencion";
+import { enlaceDeLaTele, enlaceDelPaciente } from "@/lib/servidor/atencion";
 import { origenPublico } from "@/lib/servidor/origen";
 
 /** Atención a pacientes: cada acción arma la sesión del jefe, llama a su operación y refresca si hace falta. */
@@ -42,4 +55,20 @@ export async function direccionDeLaTele(
 ): Promise<Resultado<EnlaceDeLaTele>> {
   const origen = origenPublico(await headers());
   return conJefe((s) => enlaceDeLaTele(s, accion, visto, origen));
+}
+
+export async function direccionDelPaciente(
+  accion: AccionTele,
+  visto: string | null,
+): Promise<Resultado<EnlaceDelPaciente>> {
+  const origen = origenPublico(await headers());
+  return conJefe((s) => enlaceDelPaciente(s, accion, visto, origen));
+}
+
+export async function contestarPaciente(c: ContestarCaso): Promise<Resultado> {
+  return conJefe((s) => contestarCaso(s, c));
+}
+
+export async function guardarMisRespuestas(r: RespuestasDelJefe): Promise<Resultado> {
+  return conJefe((s) => guardarRespuestas(s, r));
 }

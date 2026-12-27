@@ -59,20 +59,20 @@ test.describe("teléfono", () => {
     viewport: { width: 390, height: 844 },
   });
 
-  test("32: «Registrar ausencia…» desde Guardias no traba la app (la tarjeta se cierra al navegar)", async ({
+  test("32: «Registrar ausencia…» desde «Guardias y rotación» no traba la app (la tarjeta se cierra al navegar)", async ({
     page,
   }) => {
     const j = await sembrarJefatura();
     await entrarJefe(page, j);
-    await page.goto("/jefatura/guardias");
+    await page.goto("/configuracion/personas/residentes/guardias");
     await page.getByText("Registrar ausencia…").click();
     const pregunta = page.getByRole("dialog", { name: "¿Quién se ausenta?" });
     await pregunta.getByText(j.residente, { exact: true }).click();
     await expect(page).toHaveURL(/\/jefatura\/plantilla\/[0-9a-f-]+\/ausencia\?volver=guardias$/);
     await sinDialogoAbierto(page);
     await registrarAusencia(page, j.residente);
-    await page.getByRole("link", { name: "Volver a Guardias" }).click();
-    await expect(page).toHaveURL(/\/jefatura\/guardias$/);
+    await page.getByRole("link", { name: "Volver a Guardias y rotación" }).click();
+    await expect(page).toHaveURL(/\/configuracion\/personas\/residentes\/guardias$/);
     await sinDialogoAbierto(page);
     // La página sigue respondiendo: un toque abre otra vez la tarjeta.
     await page.getByText("Registrar ausencia…").click();
@@ -108,7 +108,7 @@ test.describe("teléfono", () => {
     for (const [ruta, padre, destino] of [
       ["/jefatura/accesos", "Personas y acceso", /\/configuracion\/personas$/],
       ["/jefatura/residentes", "Personas y acceso", /\/configuracion\/personas$/],
-      ["/jefatura/guardias", "Piso", /\/configuracion\/piso$/],
+      ["/configuracion/piso/guardias", "Piso", /\/configuracion\/piso$/],
       ["/configuracion/piso", "Configuración", /\/configuracion$/],
     ] as const) {
       await page.goto(ruta);

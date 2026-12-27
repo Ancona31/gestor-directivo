@@ -12,6 +12,14 @@ export function leerMiTransicion(cliente: ClienteSupabase) {
     .then(({ data }) => data?.[0] ?? null);
 }
 
+/** El día en que empieza quien aún no puede entrar (AAAA-MM-DD), o null. */
+export function leerMiPrimerDia(cliente: ClienteSupabase) {
+  return cliente
+    .schema("app")
+    .rpc("mi_primer_dia")
+    .then(({ data }) => data ?? null);
+}
+
 /** Su foto vigente según la base (app.mi_foto: su ruta y si es obligatoria), o null. */
 export function leerMiFotoVigente(cliente: ClienteSupabase) {
   return cliente
