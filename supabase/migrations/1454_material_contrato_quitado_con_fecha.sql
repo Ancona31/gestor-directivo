@@ -147,6 +147,7 @@ declare
   c public.contratos_material;
   v_version integer;
   v_ya jsonb;
+  v_quitadas text[];
 begin
   -- Antes que la versión: la primera vez ya la cambió.
   v_ya := app.guardado_repetido(p_clave, 'agregar_grupos_contrato', jsonb_build_object('contrato', p_contrato, 'grupos', p_grupos));
@@ -159,9 +160,13 @@ begin
   if p_grupos is null or jsonb_typeof(p_grupos) <> 'array' or jsonb_array_length(p_grupos) = 0 then
     raise exception 'Elige al menos un grupo' using errcode = '22023';
   end if;
+  -- Antes de ponerlas: con «pasar a este proveedor», la línea de abajo ya les borra la fecha.
+  v_quitadas := array(select k.clave from public.contrato_claves k
+                       where k.servicio_id = j.servicio_id and k.contrato_id = c.id and k.activo
+                         and k.pasa_en <= app.hoy_del_servicio(j.servicio_id));
   perform app.poner_grupos_contrato_material(j, c.id, p_grupos);
   -- La clave que ya se había quitado con fecha vuelve, y al grupo en que se pidió, como la dada de baja (1269): agregarla es a
-  -- sabiendas. Si otro proveedor la trae en estas fechas, la línea de arriba ya lo rechazó.
+  -- sabiendas. Si otro proveedor la trae en estas fechas, la línea de arriba ya lo rechazó o, con «pasar», se la quitó.
   perform set_config('app.material_accion', 'clave vuelta a poner', true);
   update public.contrato_claves k
      set pasa_en = null, actualizado_por = j.id, grupo_id = d.grupo,
@@ -177,7 +182,7 @@ begin
                      and q.nombre_comparable = app.nombre_material_comparable(app.renglon_de_texto(z.g ->> 'nombre'))
                    order by app.clave_material_canonica(y.clave), z.n, y.n) v) d
    where k.servicio_id = j.servicio_id and k.contrato_id = c.id and k.clave = d.clave and k.activo
-     and k.pasa_en <= app.hoy_del_servicio(j.servicio_id);
+     and k.clave = any (v_quitadas);
   if found then
     perform app.recalcular_vigencias_contrato(c.id);
   end if;

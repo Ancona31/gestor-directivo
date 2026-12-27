@@ -66,6 +66,11 @@ begin
       if caso = 'clave hoy' then
         perform app.fn_quitar_clave_contrato(k.id, c.version, jsonb_build_object('activo', true), pg_temp.k('quitar'));
         assert (select x.activo and x.pasa_en = hoy from public.contrato_claves x where x.id = k.id), 'se quitó con fecha de hoy';
+      elsif caso = 'clave pasada a otro' then
+        perform app.fn_agregar_contrato_material(null, '{"nombre": "Empresa Dos"}',
+          jsonb_build_object('numero', 'LP-2', 'anio', 2026, 'vigente_desde', hoy - 5, 'vigente_hasta', hoy + 90),
+          jsonb_build_array(jsonb_build_object('nombre', 'Grupo de Dos', 'claves', jsonb_build_array(k.clave), 'pasar', true)));
+        assert (select x.activo and x.pasa_en <= hoy from public.contrato_claves x where x.id = k.id), 'Ana ya no la trae';
       else
         update public.contrato_claves x set pasa_en = hoy + (case caso when 'clave ayer' then -1 else 1 end), actualizado_por = pg_temp.k('p-beto-a')
          where x.id = k.id;
@@ -192,13 +197,15 @@ begin
   execute pg_temp.alta('a');
   execute pg_temp.grupos('a');
   perform pg_temp.cambia(caso, 'Grupo dos');
-  r := pg_temp.falla(replace(replace(pg_temp.grupos('a'), 'Grupo dos', 'Grupo uno'), pg_temp.k('clave grupos')::text, pg_temp.k('otra')::text));
+  r := pg_temp.falla(replace(replace(replace(pg_temp.grupos('a'), 'Grupo dos', 'Grupo uno'), pg_temp.k('clave grupos')::text, pg_temp.k('otra')::text),
+                             '"claves"', case when caso = 'clave pasada a otro' then '"pasar": true, "claves"' else '"claves"' end));
   assert r = 'ok', t || r;
-  select * into k from public.contrato_claves x where x.servicio_id = pg_temp.k('sa') and x.clave = '060.725.1741';
+  select * into k from public.contrato_claves x where x.clave = '060.725.1741'
+     and x.contrato_id = (select c.id from public.contratos_material c where c.servicio_id = pg_temp.k('sa') and c.numero = 'LP-1');
   select * into g from public.contrato_grupos x where x.id = k.grupo_id;
   assert g.nombre = destino and k.orden = en_otro.orden, t || format('quedó en %s, lugar %s', g.nombre, k.orden);
   assert k.activo and k.vigente_hasta > k.vigente_desde and (caso = 'clave mañana' or k.pasa_en is null and k.vigente_hasta = g.vigente_hasta), t || 'y vigente';
-  assert (select count(*) = 2 from public.contrato_claves x where x.servicio_id = pg_temp.k('sa')), t || 'sin repetirse';
+  assert (select count(*) = 2 from public.contrato_claves x where x.contrato_id = k.contrato_id), t || 'sin repetirse';
   assert pg_temp.hay('b') = de_b, t || 'la vecina no cambia';
   raise exception 'deshacer' using errcode = 'ZZ001';
 exception when sqlstate 'ZZ001' then null;
@@ -206,6 +213,7 @@ end $$;
 select pg_temp.en_otro(e, c.caso, c.destino, c.orden)
   from unnest(array[true, false]) e,
        (values ('clave hoy', 'Grupo uno', 1), ('clave ayer', 'Grupo uno', 1), ('baja', 'Grupo uno', 1),
+               ('clave pasada a otro', 'Grupo uno', 1),
                ('clave mañana', 'Grupo dos', 0), ('nada', 'Grupo dos', 0)) c (caso, destino, orden);
 
 -- «Ya se imprimió el vale» no lleva lo visto: su razón va en el comentario que lee el verificador.
