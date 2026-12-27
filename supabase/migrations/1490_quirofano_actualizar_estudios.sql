@@ -393,7 +393,10 @@ begin
      set labs_fecha = coalesce((v_nuevo ->> 'laboratorios')::date, labs_fecha),
          vpo_fecha = coalesce((v_nuevo ->> 'vpo')::date, vpo_fecha),
          vpa_fecha = coalesce((v_nuevo ->> 'vpa')::date, vpa_fecha)
-   where id = se.id and servicio_id = v_servicio and unidad_id = v_unidad;
+   where id = se.id and servicio_id = v_servicio and unidad_id = v_unidad
+     and (labs_fecha, vpo_fecha, vpa_fecha) is distinct from
+         (coalesce((v_nuevo ->> 'laboratorios')::date, labs_fecha), coalesce((v_nuevo ->> 'vpo')::date, vpo_fecha),
+          coalesce((v_nuevo ->> 'vpa')::date, vpa_fecha));
 
   -- Suspendida a la que ya no le falta nada: un aviso, una sola vez por suspensión. Si solo hay una nota libre, no se sabe qué
   -- falta y no se avisa; si lo completó la jefatura, ya lo vio.
@@ -403,7 +406,7 @@ begin
      where x.cirugia_id = c.id and x.servicio_id = v_servicio and x.tipo = 'suspendida'
        and x.anulada_en is null and x.resuelta_en is null;
     if s.id is not null and (s.faltan is not null or s.que_falta is null) then
-      select pa.nombre_completo into v_paciente from public.pacientes pa where pa.id = c.paciente_id and pa.unidad_id = v_unidad;
+      select x.paciente into v_paciente from app.solicitudes_servicio_detalle(null, null, array[se.id], true) x;
       perform app.fn_notificar(v_servicio, 'externa_completa', 'atencion',
         left('Ya no le falta nada: ' || v_paciente, 200), 'externa_completa:' || s.id,
         'Estaba suspendida y ya tiene sus estudios al día. Se puede reprogramar.', null, 'cirugia', c.id);

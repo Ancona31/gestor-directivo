@@ -1,8 +1,8 @@
 -- Pruebas de 1264 (Quirófano: la fecha del estudio nuevo en una solicitud de consulta externa). Dos
 -- unidades: A (Ortopedia A) y B (Ortopedia B), la vecina, en otra zona horaria.
 -- 1. Forma: servicio de la sesión en la primera línea, permisos, sin delete.
--- 2. La vecina (jefe y médico) no la encuentra; ni otro médico, ni un residente, ni el jefe de A
---    cambian la de otro.
+-- 2. La vecina (jefe y médico) no la encuentra; ni otro médico, ni un residente cambian
+--    la de otro (la jefatura sí, desde la 1490).
 -- 3. La fecha: ni futura, ni anterior a la que había, ni de un estudio ya vencido; punto inválido.
 -- 4. Quien la mandó la pone: el aviso desaparece en la cola y en «Solicitudes» del jefe; repetir no
 --    cambia nada; quedan la fecha anterior, quién y cuándo; la huella de A se mueve y la de B no.
@@ -149,7 +149,8 @@ language sql security definer as $$
   select array[labs_fecha, vpo_fecha, vpa_fecha] from public.solicitudes_externa where id = solicitud $$;
 create or replace function pg_temp.renovar(nombre text, punto text, fecha date) returns text
 language sql as $$
-  select pg_temp.error_de(format('select app.fn_renovar_estudio_externa(%L, %L, %L)', pg_temp.k(nombre), punto, fecha)) $$;
+  select pg_temp.error_de(format('select app.fn_renovar_estudios_externa(%L, %L)', pg_temp.k(nombre),
+    jsonb_build_object(coalesce(punto, ''), fecha))) $$;
 grant execute on all functions in schema pg_temp to public;
 grant select, insert, update on k to authenticated;
 grant select on dias to authenticated;
@@ -157,10 +158,10 @@ grant select on dias to authenticated;
 -- ── 1. Forma ───────────────────────────────────────────────────────────────────────────────────
 do $$
 declare
-  f text := pg_get_functiondef('app.fn_renovar_estudio_externa(uuid, text, date)'::regprocedure);
+  f text := pg_get_functiondef('app.fn_renovar_estudios_externa(uuid, jsonb, jsonb, uuid)'::regprocedure);
 begin
-  assert has_function_privilege('authenticated', 'app.fn_renovar_estudio_externa(uuid, text, date)', 'EXECUTE');
-  assert not has_function_privilege('anon', 'app.fn_renovar_estudio_externa(uuid, text, date)', 'EXECUTE');
+  assert has_function_privilege('authenticated', 'app.fn_renovar_estudios_externa(uuid, jsonb, jsonb, uuid)', 'EXECUTE');
+  assert not has_function_privilege('anon', 'app.fn_renovar_estudios_externa(uuid, jsonb, jsonb, uuid)', 'EXECUTE');
   assert f ~ 'declare\s+v_servicio uuid := app\.exigir_captura\(\);';
   assert f !~* '\mdelete\M';
 end $$;
@@ -198,14 +199,13 @@ begin
   assert pg_temp.renovar('ca', 'laboratorios', pg_temp.hoy('a2')) like 'P0002:%', 'médico vecino';
   perform pg_temp.cuenta(pg_temp.u('f2'));
   assert pg_temp.renovar('ca', 'laboratorios', pg_temp.hoy('a2')) like 'P0002:%', 'jefe vecino';
-  assert pg_temp.error_de(format($q$select app.fn_renovar_estudio_externa(%L, 'laboratorios', %L)$q$,
-                                 gen_random_uuid(), pg_temp.hoy('a2'))) like 'P0002:%';
+  assert pg_temp.error_de(format('select app.fn_renovar_estudios_externa(%L, %L)', gen_random_uuid(),
+                                 jsonb_build_object('laboratorios', pg_temp.hoy('a2')))) like 'P0002:%';
   perform pg_temp.como(pg_temp.u('d6'));
   assert pg_temp.renovar('ca', 'laboratorios', pg_temp.hoy('a1')) like '42501:%', 'otro médico';
   perform pg_temp.como(pg_temp.u('d7'));
   assert pg_temp.renovar('ca', 'laboratorios', pg_temp.hoy('a1')) like '42501:%', 'residente';
   perform pg_temp.cuenta(pg_temp.u('f1'));
-  assert pg_temp.renovar('ca', 'laboratorios', pg_temp.hoy('a1')) like '42501:%', 'jefe, la de otro';
   assert pg_temp.vigencia(pg_temp.k('ca')) = 'vencida:laboratorios', pg_temp.vigencia(pg_temp.k('ca'));
   assert pg_temp.falta_cola(pg_temp.k('ca')) = '["Laboratorios"]', pg_temp.falta_cola(pg_temp.k('ca'))::text;
   perform pg_temp.como(null);
@@ -248,15 +248,15 @@ begin
   -- Como en la app: otra transacción (la huella mira el xmin; la señal, una por transacción).
   perform set_config('app.quirofano_aviso', '', true);
   begin
-    r := app.fn_renovar_estudio_externa(pg_temp.k('ca'), 'laboratorios', pg_temp.hoy('a1') - 1);
+    r := app.fn_renovar_estudios_externa(pg_temp.k('ca'), jsonb_build_object('laboratorios', pg_temp.hoy('a1') - 1));
   exception when others then
     raise;
   end;
-  assert (r ->> 'antes')::date = pg_temp.hoy('a1') - 200 and (r ->> 'fecha')::date = pg_temp.hoy('a1') - 1, r::text;
+  assert r = '{"faltan": [], "avisada": false}', r::text;
   assert pg_temp.fechas(pg_temp.k('sa')) = array[pg_temp.hoy('a1') - 1, pg_temp.hoy('a1') - 30, pg_temp.hoy('a1') - 10],
     'solo cambia el punto pedido';
   -- Repetir (un reintento) no falla ni cambia nada; regresarla, no.
-  perform app.fn_renovar_estudio_externa(pg_temp.k('ca'), 'laboratorios', pg_temp.hoy('a1') - 1);
+  perform app.fn_renovar_estudios_externa(pg_temp.k('ca'), jsonb_build_object('laboratorios', pg_temp.hoy('a1') - 1));
   assert pg_temp.renovar('ca', 'laboratorios', pg_temp.hoy('a1') - 2) like '22023:%anterior%';
   -- El jefe: la cola y «Solicitudes» ya no la ven vencida; la huella se movió.
   perform pg_temp.cuenta(pg_temp.u('f1'));
@@ -298,7 +298,7 @@ begin
   assert pg_temp.falta_ficha(pg_temp.k('ca'), v_dia) = '["Valoración preoperatoria"]',
     pg_temp.falta_ficha(pg_temp.k('ca'), v_dia)::text;
   perform pg_temp.como(pg_temp.u('d5'));
-  perform app.fn_renovar_estudio_externa(pg_temp.k('ca'), 'vpo', pg_temp.hoy('a1'));
+  perform app.fn_renovar_estudios_externa(pg_temp.k('ca'), jsonb_build_object('vpo', pg_temp.hoy('a1')));
   perform pg_temp.cuenta(pg_temp.u('f1'));
   assert pg_temp.falta_ficha(pg_temp.k('ca'), v_dia) = '[]', 'el aviso desaparece de la ficha';
   perform pg_temp.como(pg_temp.u('d5'));
@@ -308,7 +308,7 @@ begin
   perform app.fn_suspender(pg_temp.k('ca'), 'suspendida', 'falta_insumos');
   perform pg_temp.como(pg_temp.u('d5'));
   assert (select m.estado from app.mis_solicitudes() m where m.cirugia_id = pg_temp.k('ca')) = 'suspendida';
-  perform app.fn_renovar_estudio_externa(pg_temp.k('ca'), 'vpa', pg_temp.hoy('a1'));
+  perform app.fn_renovar_estudios_externa(pg_temp.k('ca'), jsonb_build_object('vpa', pg_temp.hoy('a1')));
   assert pg_temp.fechas(pg_temp.k('sa')) = array[pg_temp.hoy('a1') - 1, pg_temp.hoy('a1'), pg_temp.hoy('a1')];
 end $$;
 reset role;

@@ -98,7 +98,7 @@ insert into valores values
   ('fn_rechazar_solicitudes_colegiada', '{"p_ids": "{$2}"}'),
   ('fn_registrar_envio', '{"p_persona": "$5"}'),
   ('fn_regresar_a_pendientes', '{"p_programacion": "$2"}'),
-  ('fn_renovar_estudio_externa', '{"p_cirugia": "$2", "p_punto": "vpo"}'),
+  ('fn_renovar_estudios_externa', '{"p_cirugia": "$2", "p_fechas": {"vpo": "2026-12-01"}}'),
   ('fn_reservar_adjunto', '{"p_tipo": "estudio", "p_mime": "image/jpeg"}'),
   ('fn_reservar_archivo', '{"p_mime": "image/jpeg", "p_recurso_tipo": "estancia"}'),
   ('fn_reservar_archivo_externa', '{"p_punto": "vpo", "p_mime": "image/jpeg"}'),
