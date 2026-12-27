@@ -24,7 +24,13 @@ import {
   Notificacion,
   useZona,
 } from "@/componentes/ui";
-import { aunNoEntra, sinPin, textoDeSuCodigo } from "@/lib/acceso/accesos-jefatura";
+import {
+  aunNoEntra,
+  cuentaParaElPin,
+  leFaltaSuPin,
+  sinPin,
+  textoDeSuCodigo,
+} from "@/lib/acceso/accesos-jefatura";
 import {
   empiezaEl,
   entraA,
@@ -145,11 +151,12 @@ export function ListaPersonas({
     !q || `${p.nombre} ${p.matricula ?? ""}`.toLowerCase().includes(q);
   const visibles = activas.filter(coincide);
   const terminados = terminaron.filter(coincide);
-  const faltantes = activas.filter((p) => !accesos[p.id] || sinPin(accesos[p.id]));
-  const conPin = activas.length - faltantes.length;
+  const cuentan = activas.filter((p) => cuentaParaElPin(accesos[p.id]));
+  const faltantes = cuentan.filter((p) => !accesos[p.id] || sinPin(accesos[p.id]));
+  const conPin = cuentan.length - faltantes.length;
   // Al entrar la última, la lista vuelve sola a enseñar a todos.
   const soloFaltan = verFaltan && faltantes.length > 0;
-  const porcentaje = activas.length ? Math.round((conPin / activas.length) * 100) : 0;
+  const porcentaje = cuentan.length ? Math.round((conPin / cuentan.length) * 100) : 0;
 
   // La ficha de una persona abierta en escritorio: a la pestaña, con ella elegida (lista y ficha).
   useEffect(() => {
@@ -245,14 +252,14 @@ export function ListaPersonas({
             <span className={clases("text-pie", pasaA ? "text-acento" : "text-texto-secundario")}>
               {subtitulo(p, hoy)}
             </span>
-            {p.activo && !termino && a && aunNoEntra(a) ? (
+            {p.activo && !termino && a && aunNoEntra(a) && leFaltaSuPin(a, hoy) ? (
               <span className="text-pie text-naranja-texto" data-aun-no-entra="">
                 Aún no entra · {textoDeSuCodigo(a, leido, zona)}
               </span>
             ) : null}
           </span>
           <span className="flex shrink-0 flex-col items-end gap-1">
-            {p.activo && !termino && sinPin(a) && !aunNoEntra(a) ? (
+            {p.activo && !termino && leFaltaSuPin(a, hoy) && !aunNoEntra(a) ? (
               <Insignia tono="naranja">Sin PIN</Insignia>
             ) : null}
             {p.ausenteHoy ? (
@@ -326,7 +333,7 @@ export function ListaPersonas({
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
           <span className="text-cuerpo text-texto" data-contador-pin="">
             <b className="font-redondeada text-titulo-3 tabular-nums">
-              {conPin} de {activas.length}
+              {conPin} de {cuentan.length}
             </b>{" "}
             ya crearon su PIN
           </span>
