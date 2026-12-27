@@ -128,6 +128,8 @@ export function Atencion({
           ) : null}
           <ControlSegmentado
             etiqueta="Parte"
+            // Las cuatro caben enteras en el teléfono.
+            className="max-sm:[&_label]:px-1"
             opciones={PARTES}
             valor={parte}
             alCambiar={setParte}
