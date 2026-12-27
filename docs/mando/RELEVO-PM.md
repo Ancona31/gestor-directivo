@@ -15,7 +15,7 @@ Lo que solo estaba en la conversación. El estado de cada pedido y los números 
 
 - **Ángel sigue dormido** (desde las 06:15 UTC, unas ocho horas). No ha contestado nada en ese tiempo. No hay órdenes ni decisiones nuevas suyas.
 - **Unidos esta noche:** 348, 349, 351, 319 (1418), 350, 338 (1419), 354 y 357. Publicados y comprobados en pruebas hasta el 338; los dos últimos son solo pruebas.
-- **331 unido** (208a0289, 1420): comprobar que la base y la app se publicaron y decirle a Ángel que ya puede agregar eventos, ausencias y fechas en el calendario.
+- **331 unido** (208a0289, 1420) y publicado: Ángel ya sabe que puede probar agregar eventos, ausencias y fechas en el calendario. El 352 está en 1396ebd6, con `develop`; unir al cerrar sus dos de base de datos y avisar a Material (344). En «Cambio de cama» el choque sí sale y no se pisa nada: solo está mal el texto.
 - **Orden para unir los que llevan SQL:** 352 (1421; Piso trae `develop`), 344 (1422), 353 (1423), 345 (1424), 342 (1425 a 1429), 355 (1430), 347 (1431). Al entrar cada uno, avisar al dueño del siguiente para que traiga `develop` y repita 999 y 1486 a 1488. Si uno se atora, se pasa antes el que esté listo y se cambian los números.
 - **Pruebas largas que también fallan sin el 331:** `entrega-todo-lo-operado:190`, intermitente (Piso, después de lo urgente); `material-relectura` (Material ve si es la prueba o la app); `pase-no-cambia-de-paciente` (362) y `mi-servicio-celular:109` (falta repartirla cuando llegue el reporte de Rendimiento; es de Quirófano).
 - **Detrás, sin número:** 337 (sin migración, después del 331), 343 (espera el sí de Ángel a las capturas), 346, 360, 358, 356 (turnos y tele, 118, 1 de 8; sin revisar; revisa Acceso) y 339 y 333 (sin migración, esperan a Rendimiento).
