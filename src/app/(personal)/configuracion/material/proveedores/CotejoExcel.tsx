@@ -1,15 +1,17 @@
 "use client";
 
 import { useEffect, useId, useState, type ReactNode } from "react";
-import { Boton, clases, Icono, Insignia, prefiereMenosMovimiento } from "@/componentes/ui";
+import { Boton, clases, Icono, Insignia, Modal, prefiereMenosMovimiento } from "@/componentes/ui";
 import { fechaLarga, formatoPesos, plural } from "@/lib/material/contratos";
 import {
   conteos,
+  corta,
   DECISIONES_DE,
   ETIQUETA_DECISION,
   ETIQUETA_TIPO,
   NOTA_EXCEPCION_MAX,
   resaltar,
+  sinCatalogoPorDecidir,
   tituloDe,
   vecesPrecio,
   type Decision,
@@ -40,6 +42,8 @@ export function CotejoExcel({
   actualizando,
   alElegirCaja,
   alDecidir,
+  alDejarFuera,
+  idJuntas,
   buscarClave,
   aviso,
   pie,
@@ -49,6 +53,10 @@ export function CotejoExcel({
   actualizando: boolean;
   alElegirCaja: (t: TipoCotejo) => void;
   alDecidir: (id: string, d: Decision | null) => void;
+  /** Deja fuera juntas las que no están en el catálogo (ya confirmado). */
+  alDejarFuera: (ids: string[]) => void;
+  /** El id del botón «Dejar fuera las N juntas», para regresarle el foco. */
+  idJuntas?: string;
   /** La ficha de una clave del catálogo (para «Es otra clave»). */
   buscarClave: BuscarClave;
   aviso: ReactNode;
@@ -136,11 +144,106 @@ export function CotejoExcel({
           {actual === "cuadra" ? (
             <Cuadran lista={de} />
           ) : (
-            <Tarjetas key={actual} lista={de} alDecidir={alDecidir} buscarClave={buscarClave} />
+            <>
+              {actual === "noesta" ? (
+                <FueraJuntas
+                  id={idJuntas}
+                  lista={sinCatalogoPorDecidir(de)}
+                  alDejarFuera={alDejarFuera}
+                />
+              ) : null}
+              <Tarjetas key={actual} lista={de} alDecidir={alDecidir} buscarClave={buscarClave} />
+            </>
           )}
         </section>
       </div>
       {pie}
+    </>
+  );
+}
+
+/**
+ * «Dejar fuera juntas» las que no están en el catálogo: primero se ve cuáles son y luego se confirma.
+ * Solo ellas: una clave con otra descripción se decide siempre una por una.
+ */
+function FueraJuntas({
+  id,
+  lista,
+  alDejarFuera,
+}: {
+  id?: string;
+  lista: ElementoCotejo[];
+  alDejarFuera: (ids: string[]) => void;
+}) {
+  const [abierto, setAbierto] = useState(false);
+  const parecidas = lista.filter((e) => e.sugerencia).length;
+  if (lista.length < 2) return null;
+  return (
+    <>
+      <Boton
+        id={id}
+        variante="tintado"
+        tamano="grande"
+        ancho="completo"
+        aria-haspopup="dialog"
+        onClick={() => setAbierto(true)}
+      >
+        Dejar fuera las {lista.length} juntas
+      </Boton>
+      <Modal
+        abierto={abierto}
+        alCerrar={() => setAbierto(false)}
+        titulo={`Dejar fuera ${lista.length} claves`}
+        descripcion="No están en el catálogo y no entrarán al contrato. Se puede deshacer."
+        acciones={
+          <>
+            <Boton
+              ancho="completo"
+              onClick={() => {
+                setAbierto(false);
+                alDejarFuera(lista.map((e) => e.id));
+              }}
+            >
+              Dejar fuera las {lista.length}
+            </Boton>
+            <Boton ancho="completo" variante="gris" onClick={() => setAbierto(false)}>
+              Cancelar
+            </Boton>
+          </>
+        }
+      >
+        {parecidas ? (
+          <p className="pb-1 text-subencabezado text-naranja-texto">
+            {parecidas === 1 ? "1 se parece" : `${parecidas} se parecen`} a otra clave. Si es un
+            error, corrígela antes en su tarjeta.
+          </p>
+        ) : null}
+        <ul role="list" className="flex list-none flex-col pl-0" data-fuera-juntas="">
+          {lista.map((e) => (
+            <li
+              key={e.id}
+              className="flex items-start gap-3 border-t border-separador py-2.5 first:border-t-0"
+            >
+              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <b className="text-subencabezado text-texto tabular-nums [overflow-wrap:anywhere]">
+                  {e.clave ?? (e.claveExcel || "Sin clave")}
+                </b>
+                <span className="text-pie text-texto-secundario [overflow-wrap:anywhere]">
+                  {corta(e.descripcion || "Sin descripción", 90)} · renglón {e.fila}
+                </span>
+                {e.sugerencia ? (
+                  <span className="text-pie text-naranja-texto [overflow-wrap:anywhere]">
+                    Se parece a {e.sugerencia.clave} · {e.sugerencia.nombreCorto}
+                  </span>
+                ) : null}
+              </span>
+              <span className="shrink-0 text-subencabezado text-texto tabular-nums">
+                {e.precio !== null ? formatoPesos(e.precio) : "Sin precio"}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </Modal>
     </>
   );
 }
