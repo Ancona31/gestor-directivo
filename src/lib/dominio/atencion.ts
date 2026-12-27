@@ -396,7 +396,7 @@ export const escribirCupo = (_: string, valor: unknown) =>
 export const escribirMensaje = (_: string, valor: unknown) =>
   typeof valor === "string" ? valor : "El de siempre";
 
-// ── La dirección de la tele ───────────────────────────────────────────────────
+// ── Las direcciones fijas: la tele y el paciente ───────────────────────────────────────────────────
 
 export const RUTA_TELE = "/tele";
 export const esRutaTele = (ruta: string) => ruta === RUTA_TELE || ruta.startsWith(`${RUTA_TELE}/`);
@@ -407,6 +407,11 @@ export interface EnlaceDeLaTele {
   id: string | null;
   /** Null, con `id`: se hizo con una clave que el servidor ya no tiene; hay que cambiarla. */
   url: string | null;
+}
+/** La del paciente, con lo que dice la hoja que se imprime. */
+export interface EnlaceDelPaciente extends EnlaceDeLaTele {
+  hospital: string;
+  servicio: string;
 }
 
 // ── Contestar a un paciente ───────────────────────────────────────────────────

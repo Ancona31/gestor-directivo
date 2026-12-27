@@ -2269,6 +2269,9 @@ export type Database = {
 "fn_enlace_de_la_tele":
 { Args: { "p_accion": string,"p_hash"?: string,"p_id"?: string,"p_version"?: number,"p_visto"?: string }; Returns: Json
                            },
+"fn_enlace_del_paciente":
+{ Args: { "p_accion": string,"p_hash"?: string,"p_id"?: string,"p_version"?: number,"p_visto"?: string }; Returns: Json
+                           },
 "fn_enlace_envio_automatico":
 { Args: { "p_encendido": boolean }; Returns: boolean
                            },

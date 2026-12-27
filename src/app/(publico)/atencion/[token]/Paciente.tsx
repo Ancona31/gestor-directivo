@@ -5,6 +5,7 @@ import { Boton, Campo, Icono } from "@/componentes/ui";
 import { DE_LA_HOJA, type Opcion as OpcionDeIncapacidad } from "@/lib/dominio/atencion-incapacidad";
 import {
   antesDeUsted,
+  AVISO_DE_PRIVACIDAD,
   errorDeCorreo,
   errorDeDatos,
   errorDeTelefono,
@@ -261,6 +262,7 @@ function Datos({ pedir, alEntrar }: { pedir: Pedir; alEntrar: () => void }) {
       <div>
         <Titulo>Datos del paciente</Titulo>
         <Ayuda>Si usted es un familiar, ponga los datos del paciente.</Ayuda>
+        {AVISO_DE_PRIVACIDAD ? <Ayuda>{AVISO_DE_PRIVACIDAD}</Ayuda> : null}
       </div>
       <Campo
         etiqueta="Nombre completo"

@@ -25,6 +25,7 @@ import {
   type Caso,
   type EnlaceDeLaTele,
   type Filtro,
+  type EnlaceDelPaciente,
   type TurnoAfuera,
 } from "@/lib/dominio/atencion";
 import { useCambios } from "../../jefatura/_componentes/useCambios";
@@ -49,9 +50,11 @@ const PARTES = [
 export function Atencion({
   atencion,
   tele,
+  paciente,
 }: {
   atencion: DatosDeAtencion;
   tele: EnlaceDeLaTele | null;
+  paciente: EnlaceDelPaciente | null;
 }) {
   const [parte, setParte] = useState("pacientes");
   const [hoja, setHoja] = useState<"agregar" | "horario" | null>(null);
@@ -140,7 +143,7 @@ export function Atencion({
           <SiguesAqui key={conUsted.id} turno={conUsted} minutos={atencion.avisoMin} />
         ) : null}
         {parte === "tele" ? (
-          <ParteTele atencion={atencion} tele={tele} cambios={cambios} />
+          <ParteTele atencion={atencion} tele={tele} paciente={paciente} cambios={cambios} />
         ) : parte === "quejas" ? (
           <ParteQuejas quejas={atencion.quejas} hoy={atencion.hoy} />
         ) : parte === "textos" ? (

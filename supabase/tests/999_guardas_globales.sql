@@ -507,6 +507,7 @@ begin
     ('app.atencion_queja(bytea, uuid, uuid, text)', '{service_role}'),
     ('app.atencion_cambio_de_medico(bytea, uuid, uuid, text, bytea, integer)', '{service_role}'),
     ('app.atencion_turno_queja(bytea, uuid)', '{service_role}'),
+    ('app.fn_enlace_del_paciente(text, uuid, bytea, integer, uuid)', '{authenticated}'),
     ('app.fn_contestar_caso(uuid, text, text, uuid)', '{authenticated}'),
     ('app.fn_respuestas_de_atencion(jsonb, jsonb, uuid)', '{authenticated}'),
     -- Archivos (0018)

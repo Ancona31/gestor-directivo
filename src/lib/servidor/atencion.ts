@@ -2,8 +2,15 @@ import type { Salida, SesionJefe } from "@/lib/datos/jefatura/comun";
 import type { PeticionDelPaciente, RespuestaAlPaciente } from "@/lib/dominio/atencion-paciente";
 import { leerAtencion } from "@/lib/datos/atencion";
 import type { AccionTele, Atencion, EnlaceDeLaTele, LoDeLaTele } from "@/lib/dominio/atencion";
+import type {
+  AccionTele,
+  EnlaceDeLaTele,
+  EnlaceDelPaciente,
+  LoDeLaTele,
+} from "@/lib/dominio/atencion";
 import {
   enlaceDeLaTele as conSuClave,
+  enlaceDelPaciente as delPaciente,
   leerLaTele as leerConToken,
 } from "@/lib/servidor/privilegiado/enlace-de-la-tele";
 import {
@@ -47,6 +54,16 @@ export async function enlaceDeLaTele(
   origen: string,
 ): Promise<Salida<EnlaceDeLaTele>> {
   return conSuClave(s, accion, visto, origen);
+}
+
+/** Lo mismo, con la dirección que se le da al paciente. */
+export async function enlaceDelPaciente(
+  s: SesionJefe,
+  accion: AccionTele,
+  visto: string | null,
+  origen: string,
+): Promise<Salida<EnlaceDelPaciente>> {
+  return delPaciente(s, accion, visto, origen);
 }
 
 /** Lo que hace quien abre `/atencion/<token>` (sin cuenta) y cómo queda. */

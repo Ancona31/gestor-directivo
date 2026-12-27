@@ -29,6 +29,11 @@ import { normalizarAgregado, validarAgregado } from "./agregado";
 import { normalizarCurp, validarCurp } from "./curp";
 import { validarNssCaptura } from "./nss";
 
+/**
+ * El renglón de privacidad de la entrada, antes de pedir los datos. Null: todavía no hay texto y no sale nada; lo decide Ángel.
+ */
+export const AVISO_DE_PRIVACIDAD: string | null = null;
+
 export const RUTA_PACIENTE = "/atencion";
 export const RUTA_DOCUMENTO = `${RUTA_PACIENTE}/documento`;
 export const esRutaPaciente = (ruta: string) =>

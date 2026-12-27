@@ -214,5 +214,42 @@ begin
   assert r = '{"estado": "espera"}', 'el freno: ' || r;
   assert pg_temp.entra('a', 'María Gaviota Luna', '1234567890', pg_temp.curp('A'), '10.7.7.7') = (select id from visto where que = 'maria');
 end $$;
+
+-- ── La dirección, para el jefe: la mira, la crea si falta y la cambia ──────────
+select pg_temp.entrar('a', 'jefe');
+set local role authenticated;
+do $$
+declare
+  r jsonb := app.fn_enlace_del_paciente('leer');
+  v uuid := (r -> 'enlace' ->> 'id')::uuid;
+begin
+  assert (select array_agg(x order by x) from jsonb_object_keys(r) x) = '{enlace,hospital,servicio}' and r ->> 'servicio' <> '', 'leer: ' || r;
+  assert app.fn_enlace_del_paciente('abrir', gen_random_uuid(), sha256('otra'), 1) = r, 'si ya hay, la misma que trae la tele';
+  assert app.fn_enlace_del_paciente('cambiar', gen_random_uuid(), sha256('otra'), 1, gen_random_uuid()) ? 'choque', 'no es la que se veía';
+  assert pg_temp.error_de(format('select app.fn_enlace_del_paciente(''cambiar'', null, null, 1, %L)', v)) = '22023';
+  assert pg_temp.error_de('select app.fn_enlace_del_paciente(''borrar'')') = '22023';
+  r := app.fn_enlace_del_paciente('cambiar', gen_random_uuid(), sha256('canal nueva'), 1, v);
+  assert (r -> 'enlace' ->> 'id')::uuid <> v and not r ? 'choque';
+end $$;
+reset role;
+do $$
+declare
+  m uuid := (select id from visto where que = 'maria');
+  h text;
+begin
+  assert app.atencion_canal(pg_temp.canal('a'), '10.0.0.2') = '{"estado": "no_disponible"}' and app.atencion_inicio(pg_temp.canal('a'), m) is null, 'la anterior ya no abre';
+  assert app.atencion_escribir(pg_temp.canal('a'), m, 'otro', 'Hola', true) is null, 'ni escribe';
+  assert app.atencion_inicio(sha256('canal nueva'), m) ->> 'nombre' is not null, 'lo suyo sigue, con la nueva';
+  assert app.atencion_canal_de_la_tele(sha256('tele a'), 1) ->> 'id' = (app.atencion_canal(sha256('canal nueva'), '10.0.0.2') ->> 'id'), 'el QR de la tele trae la nueva';
+  foreach h in array array['b', 'e'] loop
+    assert app.atencion_canal(pg_temp.canal(h), '10.0.0.2') ->> 'estado' = 'abierta', 'la del vecino no se tocó';
+    perform pg_temp.entrar(h, 'jefe');
+    assert app.fn_enlace_del_paciente('cambiar', gen_random_uuid(), sha256('x'), 1, (app.atencion_canal(sha256('canal nueva'), '10.0.0.2') ->> 'id')::uuid) ? 'choque', 'ni la cambia él';
+  end loop;
+  foreach h in array array['residente', 'medico_base', 'computadora', 'colegiada', 'proveedor', 'moderador'] loop
+    perform pg_temp.entrar('a', h);
+    assert pg_temp.error_de('select app.fn_enlace_del_paciente(''leer'')') = '42501', h || ' no puede';
+  end loop;
+end $$;
 do $$ begin raise notice '1621: entrada del paciente ✓'; end $$;
 rollback;
