@@ -531,9 +531,10 @@ test("Mi fecha: en espera la pide, el jefe la ve en «Buscan fecha», y con fech
   // De una sala de la colegiada se reprograma en su mesa; de una del servicio, en «Mi servicio».
   const reprogramar = page.getByRole("link", { name: "Reprogramar" });
   await expect(reprogramar).toHaveAttribute("href", `/quirofano/colegiada?programar=${cirugia}`);
-  psql(`update public.salas s set fija_servicio_hospital_id = h.id from public.servicios_hospital h
-         where s.id = '${sala}' and h.unidad_id = s.unidad_id and h.servicio_argus_id = '${servicioId}'
-           and h.quitado_en is null`);
+  psql(`update public.salas set admite = 'lista' where id = '${sala}'`);
+  psql(`insert into public.sala_servicios_permitidos (unidad_id, servicio_id, sala_id, servicio_hospital_id)
+        select h.unidad_id, '${servicioId}', '${sala}', h.id from public.servicios_hospital h
+         where h.unidad_id = '${unidadId}' and h.servicio_argus_id = '${servicioId}' and h.quitado_en is null`);
   await page.reload();
   await page.getByRole("button", { name: "Suspendidos 1" }).click();
   await page.getByRole("button", { name: /Girasol Nube María.*Suspendida hoy/ }).click();
