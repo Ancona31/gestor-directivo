@@ -1603,6 +1603,9 @@ export type Database = {
 "faltan_del_ingreso":
 { Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: (string)[]
                            },
+"falto_ese_dia":
+{ Args: { "p_dia": string,"p_persona": string,"p_servicio": string }; Returns: boolean
+                           },
 "fase_ciclo":
 { Args: { "p_ahora": string,"p_carga_desde": string,"p_cerrada_en": string,"p_junta_en": string,"p_limite_en": string,"p_pausada": boolean }; Returns: Database["public"]['Enums']["fase_ciclo"]
                            },
@@ -5800,6 +5803,9 @@ export type Database = {
 { Args: { "fecha"?: string }; Returns: {
               "ausente": boolean,"ausente_hasta": string,"nombre_completo": string,"orden_rol": number,"personal_id": string,"siguiente": boolean,"ultimo": boolean
             }[]
+                           },
+"rota_ese_dia":
+{ Args: { "p_dia": string,"p_persona": string,"p_servicio": string }; Returns: boolean
                            },
 "rotacion_como_esta":
 { Args: { "r": Omit<Database["public"]['Tables']["residentes"]['Row'], Database["public"]['Tables']["residentes"]['ComputedFields']> }; Returns: Json

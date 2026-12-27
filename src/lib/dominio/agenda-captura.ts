@@ -30,6 +30,9 @@ export interface PersonaCaptura {
   nombre: string;
   tipo: "jefe" | "medico_base" | "residente";
   grado: string | null;
+  /** Primer y último día de su rotación; sin ellos, siempre está. */
+  desde?: string | null;
+  hasta?: string | null;
 }
 
 export interface ParaCapturar {
@@ -295,6 +298,8 @@ export function candidatosDeGuardia(
     .filter(
       (p) =>
         esResidente(p) &&
+        (p.desde ?? dia) <= dia &&
+        dia <= (p.hasta ?? dia) &&
         !esDeLaGuardia(g, p.id) &&
         !ausenteEl(l, p.id, dia, b?.edita) &&
         !(b?.persona.id === p.id && dentro(b, dia)),

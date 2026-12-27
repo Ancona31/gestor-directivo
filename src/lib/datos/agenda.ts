@@ -68,6 +68,7 @@ const TEXTOS_AUSENCIA = {
   persona_de_baja: "Esa persona está de baja.",
   nadie_falta: "Ese día no falta nadie en la guardia.",
   suplente_no_disponible: "Ese residente está ausente o ya está en la guardia. Elige otro.",
+  fuera_de_su_rotacion: "Ese día ese residente no está en su rotación. Elige otro.",
 };
 
 interface IdGuardado {

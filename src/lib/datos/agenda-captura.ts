@@ -44,7 +44,7 @@ export async function leerParaCapturar({ cliente }: SesionJefe): Promise<ParaCap
       .eq("activo", true)
       .in("tipo", ["jefe", "medico_base", "residente"])
       .order("nombre_completo"),
-    cliente.from("residentes").select("personal_id, grado"),
+    cliente.from("residentes").select("personal_id, grado, inicio_rotacion, fin_rotacion"),
     cliente
       .from("ausentismos")
       .select("personal_id")
@@ -67,13 +67,15 @@ export async function leerParaCapturar({ cliente }: SesionJefe): Promise<ParaCap
   // Los días de quirófano solo son una marca en el calendario pequeño.
   const quirofano: Record<string, number[]> = {};
   for (const d of dias.data ?? []) (quirofano[d.personal_id] ??= []).push(d.dia_semana);
-  const grados = new Map(residentes.data.map((r) => [r.personal_id, r.grado]));
+  const rotan = new Map(residentes.data.map((r) => [r.personal_id, r]));
   return {
     personas: personal.data.map((p) => ({
       id: p.id,
       nombre: p.nombre_completo,
       tipo: p.tipo as AusenciaAgenda["persona"]["tipo"],
-      grado: grados.get(p.id) ?? null,
+      grado: rotan.get(p.id)?.grado ?? null,
+      desde: rotan.get(p.id)?.inicio_rotacion ?? null,
+      hasta: rotan.get(p.id)?.fin_rotacion ?? null,
     })),
     recientes: [...new Set(ultimas.data.map((a) => a.personal_id))].slice(0, RECIENTES),
     vacaciones: vacaciones.data.map((a) => ({ id: a.id, persona: a.personal_id, desde: a.desde })),
