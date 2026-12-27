@@ -417,3 +417,4 @@ Rama `material-terminaciones` (ya subida, sin PR; `/home/user/wt/vdev`; contiene
 - **Revisiones contestadas a Quirófano:** 318 pasa en `814bb468b` (ya unido); 335 no pasa en `54a1b3e05`, solo porque su tabla nueva falta en `supabase/demo/vaciar-pacientes.sql`. Cuando mande el sha, mirar solo el cambio.
 - **PR 338 de Piso:** contestado «pasa» en `01fad7331` (240 de SQL, 36 de navegador). Copia y base borradas.
 - **Recordatorio** de 320, 326 y 332: 07:36 UTC; va 1 vacío.
+- **Prueba 1288 inestable** (aviso de Rendimiento, `develop` en rojo en `1a8fa038`): un uuid al azar traía «1500» y se tomaba por precio. Corregida en la rama del 320, commit local sin subir; sale con ese PR. Al pedir que se una, decirle a Quirófano que es lo único nuevo además de `develop`.
