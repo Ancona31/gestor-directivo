@@ -10,7 +10,7 @@ La base ya no guarda sobre lo que nadie vio en egreso, otro servicio, actualizar
 - **Decisiones de una valoración:** con dos estudios que no se pudieron, lo contestado para uno ya no queda en el otro. La base recibe cuál decisión se vio y no guarda si ya se decidió, se deshizo o la que sigue es otra (aquí también cuenta lo de uno mismo). Enviada dos veces a la vez, decide una sola; antes podía decidir también la siguiente. Sustituye a la revisión que el 364 hacía antes de mandar.
 - **Una pestaña vieja** no manda lo visto y guarda como hasta ahora.
 
-Migración `1446_piso_guardar_lo_visto.sql` (la 1445 ya la usa otra rama). Agrega `p_visto`, opcional, a nueve funciones, y `p_decision_vista`, opcional, a dos; quita la firma anterior y conserva los permisos:
+Migración `1459_piso_guardar_lo_visto.sql`. Agrega `p_visto`, opcional, a nueve funciones, y `p_decision_vista`, opcional, a dos; quita la firma anterior y conserva los permisos:
 
 | Pantalla | Función |
 | -------- | ------- |
@@ -32,8 +32,8 @@ También: `concurrencia_clinico.sh`, caso e), acepta «Ya pasó el corte de las 
 
 ## Cómo se probó
 
-- `1446_guardar_lo_visto.sql`: dos hospitales y otro servicio; cada función contra cada dato que otra persona puede cambiar, claves repetidas, dos estudios en la misma valoración, permisos y firmas únicas.
-- `1446_guardar_lo_visto.sh`: dos conexiones de verdad, una prueba por función. «A y B deciden el mismo primero»: vale la primera y el segundo estudio sigue sin decidir. Con las comparaciones anuladas a propósito, falla.
+- `1459_guardar_lo_visto.sql`: dos hospitales y otro servicio; cada función contra cada dato que otra persona puede cambiar, claves repetidas, dos estudios en la misma valoración, permisos y firmas únicas.
+- `1459_guardar_lo_visto.sh`: dos conexiones de verdad, una prueba por función. «A y B deciden el mismo primero»: vale la primera y el segundo estudio sigue sin decidir. Con las comparaciones anuladas a propósito, falla.
 - `concurrencia_clinico.sh`: sin cruzar el corte, el rechazo cuenta como raro; cruzándolo, no.
 - Con develop al día (#364 y #366): `npm run bd:todo` 379 de 379, unitarias 5006 de 5006, tipos iguales al generador, lint y `verificar`.
 - Se pusieron al día las firmas en 215, 340, 460, 467, 556, 670 y 999. En la 1487 los números por grupo se mueven porque cambian las firmas: comparada función por función, ninguna sube y dos bajan (`fn_a_cargo_otro_servicio` y `fn_manejo_conjunto`, a cero).
