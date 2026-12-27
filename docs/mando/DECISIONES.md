@@ -4,6 +4,7 @@ La más nueva arriba. Solo escribe el PM. Si una cambia, no se borra: se marca �
 
 | Fecha | Decisión | A qué afecta |
 |---|---|---|
+| 27-dic-2026 | «Aprobar pantallas»: «Mi fecha de cirugía», ya con una sola queja al día (https://claude.ai/artifact/KFRfaQqZ93iNYZEmug45HX) | Administrativo y Acceso |
 | 27-dic-2026 | Seguridad: «si la vamos a crear pero recuerda la regla **primero se entrega todo lo que esta en curso y ya despues con la lista de todo lo pendiente asignamos prioridades y vemos cuales se pueden iniciar a la par**». La sesión que blinda la app contra ataques se crea entonces, no antes | PM y todas las sesiones |
 | 27-dic-2026 | Quejas: **«no , solo una queja»**: una por paciente al día, desde cualquier teléfono; no se juntan varias en un renglón. El PM entiende que también es una al día por teléfono. Cambia lo que había decidido el PM | Administrativo y Acceso |
 | 27-dic-2026 | «Aprobar los textos»: los dos avisos al cerrar una cirugía cuando el pedido de material cambió (https://claude.ai/artifact/UrJ4Zo4SBthQ4EKH5porXN) | Material y Quirófano |
