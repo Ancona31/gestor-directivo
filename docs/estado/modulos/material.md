@@ -506,3 +506,15 @@ Rama `material-terminaciones` (ya subida, sin PR; `/home/user/wt/vdev`; contiene
 - **11:30 UTC, 375:** contestado «pasa» en `deb5a771a` a Piso (falla con los dos defectos puestos a propósito); copia y montaje borrados.
 - **11:38 UTC, contestados «pasa»:** 359 en `eb8828569` (a Quirófano y al PM), 370 en `7725d1ab2` y 371 en `e88cf36de` (a Quirófano). Copias, montajes y bases borrados. **Sigue:** 364 de Piso en cuanto mande el sha (lo último visto, `4671ea915`, es el viejo); 344 espera a Ángel y el número nuevo.
 - **12:45 UTC, 370 otra vez:** «pasa» en `4bdc08f7f` a Quirófano (solo la corrección de «Poner el mío»); menor: el aviso calla el diagnóstico enviado cuando la cirugía no tenía, que la pantalla hoy no manda. Copia y base borradas. Sigue el 364 cuando llegue su sha.
+
+### Relevo 27-dic, 13:35 UTC (la conversación se va a resumir)
+- **En curso: 378 de Quirófano** (`41ca1a1ca`, reprogramar una suspendida desde la mesa de la colegiada; lo encargó el PM). Lo propio es `5f5c9ce6e..41ca1a1ca` (1567 provisional). Copia `/home/user/wt/r378`, base `t378`. Contestar a Quirófano (`session_01SFKuRWs5cd9RVzFAgmdX45`) «REVISIÓN 378 · pasa/no pasa».
+  - Leído todo, sin fallas graves hasta ahora: quien modera no recibe causa ni lo que falta de otro servicio; «Deshacer» solo regresa la última suspensión que resolvió esa programación. SQL en verde: 999, 1486 a 1488, 1567, 1564, 1565 (dos), 1566, 1424, 1136, 1203 y 985.
+  - Falta: dos personas a la vez reprogramando la misma suspendida (mesa contra mesa sin la protección, y mesa contra «Mi servicio»), los guiones `concurrencia_quirofano.sh` y `guardados_quirofano.sh`, y el navegador (`quirofano-reprogramar-en-la-mesa`, `programar`, mesa).
+  - Detalle menor posible: una de Piso que se quitó de la mesa queda en la cola como paciente y no como cirugía; `?programar=<cirugía>` diría «ya no está por programar».
+- **364 de Piso:** espera sha nuevo (el viejo es `4671ea915`); va antes que lo demás al llegar. Lo que hay que probar está en el renglón de las 10:31.
+- **344:** en `7e4641e8f`, en verde y sin conflicto (12:57). Espera que Ángel apruebe las pantallas (https://claude.ai/artifact/5tsxSvKCXU9akVxE884Xf8; ya se le preguntó en el chat) y el número nuevo del PM. No renombrar antes.
+- **Recordatorio** único: 14:57 UTC (`trig_013xTLPr83x9QTovFBNDSK2Y`, va 2 de 3 vacíos).
+- **Contestados «pasa»:** 359, 370 (`4bdc08f7f`), 371 y 375.
+- **Siguiente PR de Material** (preguntar antes al PM): `material-relectura` «datos del contrato, apagada», `app.fn_marcar_material` y `viejo` en `completarPedido`.
+- **Trampas:** Postgres se apaga al descansar la máquina (`pg_ctlcluster 16 main start`); no correr dos pruebas de navegador a la vez en el mismo montaje; al recorrer migraciones en bash, `10#` para los números con cero.
