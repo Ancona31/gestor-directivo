@@ -14,7 +14,7 @@
 --    volvió a quitar, no se deshace lo de esa otra persona.
 --  · La lista de pendientes trae la zona del hospital, para decir a qué hora se cambió.
 --  · p_clave: repetir contesta lo mismo sin guardar otra vez, si lo que dejó sigue ahí; si otra persona ya lo cambió,
---    choca, también con el interruptor apagado y sin p_visto (app.quirofano_revisar, 1463).
+--    choca, también con el interruptor apagado y sin p_visto (app.quirofano_revisar, 1425).
 --  · Sin p_visto o con el interruptor apagado, todo se guarda como antes.
 --
 -- Varias unidades: la unidad y el servicio salen de la sesión; la junta, la colegiada y la pendiente se buscan ahí antes
@@ -477,10 +477,10 @@ begin
 end $$;
 
 comment on function app.fn_guardar_junta(uuid, jsonb, integer, jsonb, uuid) is
-  'guardado: lo compara app.quirofano_revisar (1463), también al repetir';
+  'guardado: lo compara app.quirofano_revisar (1425), también al repetir';
 comment on function app.fn_editar_pendiente(uuid, jsonb, integer, jsonb, uuid) is
-  'guardado: lo compara app.quirofano_revisar (1463), también al repetir';
+  'guardado: lo compara app.quirofano_revisar (1425), también al repetir';
 comment on function app.fn_quitar_pendiente(uuid, integer, jsonb, uuid) is
-  'guardado: lo compara app.quirofano_revisar (1463), también al repetir';
+  'guardado: lo compara app.quirofano_revisar (1425), también al repetir';
 comment on function app.fn_restaurar_pendiente(uuid, jsonb, uuid) is
-  'guardado: lo compara app.quirofano_revisar (1463), también al repetir';
+  'guardado: lo compara app.quirofano_revisar (1425), también al repetir';

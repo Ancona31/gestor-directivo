@@ -12,7 +12,7 @@
 --  · La bitácora no guarda los cambios de correo ni de Telegram: de esos dos se dice qué hay, sin quién.
 --  · El directorio trae la zona del hospital, para decir a qué hora se cambió.
 --  · p_clave: repetir contesta lo mismo sin guardar otra vez, si lo que dejó sigue ahí; si otra persona ya lo cambió,
---    choca, también con el interruptor apagado y sin p_visto (app.quirofano_revisar, 1463).
+--    choca, también con el interruptor apagado y sin p_visto (app.quirofano_revisar, 1425).
 --  · Sin p_visto o con el interruptor apagado, se guarda como antes.
 --
 -- Varias unidades: la unidad sale de quien modera y la persona se busca en ella antes de comparar.

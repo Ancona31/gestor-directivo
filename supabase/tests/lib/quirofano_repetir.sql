@@ -1,4 +1,4 @@
--- Repetir un guardado cuya respuesta se perdió, para las pruebas de la colegiada; la misma regla que revisa la 1478. Se
+-- Repetir un guardado cuya respuesta se perdió, para las pruebas de la colegiada; la misma regla que revisa la 1429. Se
 -- carga con «\ir» después de quirofano_dos_personas.sql. En cada caso, y sin dejar rastro:
 --  1. Repetir sin que nadie cambie nada contesta lo mismo y no escribe.   2. Que otra persona cambie OTRO dato no estorba.
 --  3. La vecina, con la misma clave, no lo encuentra.                     4. Si cambiaron ESE dato, choca, sin escribir.
