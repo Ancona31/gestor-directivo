@@ -242,6 +242,11 @@ insert into casos (caso, quien, antes, suma, suyo, otra, cambia, choca, dato, ah
 ('días, le quitan uno que ya estaba', 'ana', $$select app.fn_guardar_dias(pg_temp.k('caro'), 'quirofano', '{1,2}')$$, null,
  $$select app.fn_guardar_dias(pg_temp.k('caro'), 'quirofano', '{1}', '{"dias": [1, 2]}', :c)$$,
  'beto', $$select app.fn_guardar_dias(pg_temp.k('caro'), 'quirofano', '{4}')$$, 'conflicto_version', null, null),
+-- Solo quedó el que otra persona había sumado, y luego lo cambió: choca, para no contestar un día que ya no está (1410).
+('días, cambian el que otra persona sumó', 'ana', $$select app.fn_guardar_dias(pg_temp.k('caro'), 'quirofano', '{1,2}')$$,
+ $$select app.fn_guardar_dias(pg_temp.k('caro'), 'quirofano', '{5}')$$,
+ $$select app.fn_guardar_dias(pg_temp.k('caro'), 'quirofano', '{1}', '{"dias": [1, 2]}', :c)$$,
+ 'beto', $$select app.fn_guardar_dias(pg_temp.k('caro'), 'quirofano', '{7}')$$, 'conflicto_version', null, null),
 -- «Quién» es quien cambió el nombre, no quien puso las guardias (1395).
 ('guardias, con otro nombre', 'ana', null, null, $$select app.fn_guardias_iniciar('{a, B}', '{"guardias": []}', :c)$$,
  'beto', $$select app.fn_guardia_renombrar(pg_temp.k('g-aA'), 'Roja')$$, 'dato_cambio', 'guardias', '["Roja", "B"]'),

@@ -16,15 +16,12 @@ describe("complemento obligatorio (común a Quirófano y Piso)", () => {
     expect(errorComplemento("cie9", null)).not.toBeNull();
   });
 
-  it("igual al nombre oficial (sin acentos, mayúsculas ni signos) no es complemento", () => {
-    const oficial = "Gonartrosis primaria bilateral";
-    expect(errorComplemento("cie10", "GONARTROSIS PRIMARIA BILATERAL", [oficial])).toMatch(
-      /^El complemento del diagnóstico no puede ser solo el nombre del código/,
-    );
-    expect(errorComplemento("cie10", "Gonartrosis grado 4 derecha", [oficial])).toBeNull();
-    expect(
-      complementoCompleto("cie9", "Artroplastia total de rodilla", ["Reemplazo total de rodilla"]),
-    ).toBe(true);
+  it("puede ser igual al nombre del código (Ángel, 26-dic); solo cuenta el largo, 3 a 300", () => {
+    expect(errorComplemento("cie10", "GONARTROSIS PRIMARIA BILATERAL")).toBeNull();
+    expect(complementoCompleto("cie9", "Artroplastia total de rodilla")).toBe(true);
+    expect(errorComplemento("cie10", "Fx")).toMatch(/^El complemento del diagnóstico es muy corto/);
+    expect(errorComplemento("cie9", "x".repeat(300))).toBeNull();
+    expect(errorComplemento("cie9", "x".repeat(301))).toMatch(/es muy largo/);
   });
 
   it("la etiqueta explica qué es y por qué es obligatorio; el código es para la estadística", () => {

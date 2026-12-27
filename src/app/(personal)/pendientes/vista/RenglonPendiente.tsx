@@ -9,6 +9,7 @@ import {
   antecedenteDe,
   destinoDePendiente,
   enEsperaDelHilo,
+  fotoAlRecabar,
   rutaFichaPendiente,
   sePalomea,
   seRecabaConUnToque,
@@ -97,9 +98,10 @@ export function RenglonPendiente({
     sePalomea(vigente.x) &&
     !enEsperaDelHilo(vigente.x.hilo);
   const simple = palomeable && accion?.etiqueta === "Hecho";
-  // Recabar algo sin números ni foto (la placa, la firma): un toque; su hoja, con la nota, en la tarjeta.
+  // Recabar: la firma o los donadores, con un toque; una imagen, su hoja de fotos. La nota, en la tarjeta.
+  const imagen = Boolean(contexto && fotoAlRecabar(contexto));
   const recaba =
-    palomeable && !contexto?.hilo && seRecabaConUnToque({ ...contexto!, tipo: p.tipo });
+    palomeable && !contexto?.hilo && (imagen || seRecabaConUnToque({ ...contexto!, tipo: p.tipo }));
   const fotos = p.fotos ?? 0;
   // Un toque y ya: se ve palomeado antes de irse a «hechos». Si pide foto y no la tiene, la cámara.
   const directo = simple && !contexto?.hilo && (!contexto?.exigeFoto || fotos > 0);
@@ -425,8 +427,14 @@ export function RenglonPendiente({
             alAsignar={alAsignar}
             compacto={compacto}
             mas={[
-              ...(recaba
-                ? [{ etiqueta: "Con nota", marca: "recabar", alTocar: () => resolver() }]
+              ...(recaba && !contexto?.exigeFoto
+                ? [
+                    {
+                      etiqueta: imagen ? "Sin foto, con nota" : "Con nota",
+                      marca: "recabar",
+                      alTocar: () => resolver({ sinFoto: "con-nota" }),
+                    },
+                  ]
                 : []),
               ...(conFoto
                 ? [

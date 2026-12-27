@@ -27,6 +27,7 @@ import {
   destinoDePendiente,
   desdeElUltimoPase,
   ETIQUETA_PENDIENTE,
+  fotoAlRecabar,
   haceCuanto,
   sePalomea,
   seRecabaConUnToque,
@@ -191,16 +192,17 @@ function useRenglon(p: PacienteDelCenso, x: PendienteAbierto) {
   const contexto = contextoPendiente(p, x);
   const destino = destinoDePendiente(x, p.estancia_id);
   // El círculo: lo que se da por hecho con un toque (sin trámite de por medio); también recabar algo
-  // sin números ni foto (la placa, la firma), como en Pendientes (Ángel, 26 dic).
+  // sin números ni foto (la firma), como en Pendientes. Una imagen abre su hoja de fotos (Ángel, 26 dic).
+  const imagen = fotoAlRecabar(x) !== null;
   const recaba =
     accion.como === "resolver" &&
     sePalomea(x) &&
     !contexto.hilo &&
-    seRecabaConUnToque({ ...x, exigeFoto: contexto.exigeFoto });
+    (imagen || seRecabaConUnToque({ ...x, exigeFoto: contexto.exigeFoto }));
   const circulo =
     recaba || (accion.como === "resolver" && accion.etiqueta === "Hecho" && sePalomea(x));
   const directo = circulo && !contexto.exigeFoto && !contexto.hilo;
-  const resolver = (opciones?: { conEvidencia?: boolean; yaLlego?: boolean; directo?: boolean }) =>
+  const resolver = (opciones?: Parameters<typeof piso.resolver>[3]) =>
     piso.resolver(x.id, texto, contexto, opciones);
   const completar = () => resolver({ directo: recaba });
   const hacer = () => {
@@ -227,6 +229,7 @@ function useRenglon(p: PacienteDelCenso, x: PendienteAbierto) {
     contexto,
     destino,
     circulo,
+    imagen,
     recaba,
     directo,
     completar,
@@ -716,9 +719,13 @@ function CuerpoPendienteAbierto({
             {r.accion.etiqueta}
           </Boton>
         )}
-        {r.recaba ? (
-          <Boton variante="gris" onClick={despues(() => r.resolver())} data-nota-detalle="">
-            Con nota…
+        {r.recaba && !r.contexto.exigeFoto ? (
+          <Boton
+            variante="gris"
+            onClick={despues(() => r.resolver({ sinFoto: "con-nota" }))}
+            data-nota-detalle=""
+          >
+            {r.imagen ? "Sin foto, con nota…" : "Con nota…"}
           </Boton>
         ) : null}
         {!r.destino ? (
