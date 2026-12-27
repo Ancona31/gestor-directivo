@@ -16,8 +16,10 @@ import {
   RUTA_INICIO_JEFE,
   iconoVista,
   nombreVista,
+  seccionesDelPersonal,
   vistaDeRuta,
 } from "@/lib/navegacion/bloques";
+import type { PersonaMarco } from "./persona";
 
 interface Opcion {
   clave: string;
@@ -40,11 +42,11 @@ interface Opcion {
  */
 export function PildoraBloque({
   activo,
-  personal = false,
+  personal = null,
 }: {
   activo: string;
-  /** Sin jefatura: solo Piso y Quirófano. */
-  personal?: boolean;
+  /** Sin jefatura: quién es, y solo ve los módulos con algo autorizado para su rol. */
+  personal?: Pick<PersonaMarco, "tipo"> | null;
 }) {
   const vista = vistaDeRuta(activo);
   const cubierta = useMarcoCubierto();
@@ -85,8 +87,9 @@ export function PildoraBloque({
       actual: vista.tipo === "configuracion",
     },
   ];
+  const suyos = personal ? seccionesDelPersonal(personal.tipo) : [];
   const opciones = personal
-    ? todas.filter((o) => o !== "separador" && BLOQUES.some((b) => b.clave === o.clave))
+    ? todas.filter((o) => o !== "separador" && suyos.some((s) => s.bloque.clave === o.clave))
     : todas;
 
   function cerrar(devolverFoco = true) {

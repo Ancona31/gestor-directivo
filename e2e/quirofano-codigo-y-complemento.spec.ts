@@ -25,8 +25,8 @@ import { quitarSesion } from "./apoyo/sesion";
  * Código y complemento (1134–1135; decisión de Ángel, 18-dic-2026). De cada cirugía se guardan el
  * CÓDIGO (CIE-10 del diagnóstico, CIE-9 de la operación) y el COMPLEMENTO del médico; el nombre del
  * catálogo no se copia. En el buscador: al elegir se ve el código con su nombre OFICIAL; el
- * complemento empieza vacío y lo tecleado se ofrece con un toque; «Cambiar» reemplaza código y
- * nombre sin tocar lo que escribió el médico. Se comprueba en la BASE y en lo que se ve: el
+ * complemento trae lo tecleado, con el cursor al final (Ángel, 26-dic); «Cambiar» reemplaza código y
+ * nombre sin tocar lo que el médico editó. Se comprueba en la BASE y en lo que se ve: el
  * concentrado, el tablero y la hoja quirúrgica (código + complemento; sin complemento —datos de
  * antes—, código + nombre OFICIAL). 1136: el complemento es OBLIGATORIO (la etiqueta dice qué es
  * y por qué); el nombre común de la lista del servicio solo sirve para encontrar el código y nunca
@@ -191,27 +191,28 @@ test.describe("solicitud de consulta externa (1280)", () => {
     const dx = bloque(page, "cie10");
     const op = bloque(page, "cie9");
     await elegir(dx, "estenosis espinal", "M48.0");
-    // El nombre del catálogo, el complemento vacío; lo escrito era el nombre: no se ofrece.
+    // El nombre del catálogo; lo escrito ya es el complemento, con el cursor al final.
     await expect(dx.locator("[data-nombre-catalogo]")).toHaveText(cat10("M48.0"));
-    await expect(dx.getByLabel("Complemento")).toHaveValue("");
+    await expect(dx.getByLabel("Complemento")).toHaveValue("Estenosis espinal");
     await expect(dx.getByLabel("Complemento")).toBeFocused();
-    await expect(dx.locator("[data-resto-complemento]")).toHaveCount(0);
+    // Una estenosis no tiene lado: ni pregunta ni aviso.
+    await expect(page.getByText("¿De qué lado?")).toHaveCount(0);
+    await expect(dx.locator("[data-aviso-lado]")).toHaveCount(0);
     // 1136: obligatorio, con su paréntesis de qué es y por qué; bajo el código, la nota.
     await expect(dx.locator("[data-explicacion-complemento]")).toHaveText(
       EXPLICACION_COMPLEMENTO.cie10,
     );
     await expect(dx.locator("[data-nota-codigo]")).toHaveText(NOTA_CODIGO.cie10);
-    await page.keyboard.type("Estenosis L4-L5 Schizas C");
+    await page.keyboard.type(" L4-L5 Schizas C");
 
     // La jerga: «RAFI de radio» → 79.32 con el nombre oficial (NO «RAFI de radio»).
     await elegir(op, "RAFI de radio", "79.32");
     await expect(op.locator("[data-nombre-catalogo]")).toHaveText(cat9("79.32"));
-    await expect(op.getByLabel("Complemento")).toHaveValue("");
-    const ofrecido = op.locator("[data-resto-complemento]");
-    await expect(ofrecido).toContainText("También escribiste: RAFI de radio");
-    await foto(page, "01-buscador-recien-elegido", page.locator('section[aria-label="Cirugía"]'));
-    await ofrecido.getByRole("button", { name: "Añadir al complemento" }).click();
     await expect(op.getByLabel("Complemento")).toHaveValue("RAFI de radio");
+    await expect(op.getByRole("button", { name: "Añadir al complemento" })).toHaveCount(0);
+    await foto(page, "01-buscador-recien-elegido", page.locator('section[aria-label="Cirugía"]'));
+    await page.keyboard.type(" distal");
+    await expect(op.getByLabel("Complemento")).toHaveValue("RAFI de radio distal");
 
     // «Cambiar» por código: el código y el nombre se reemplazan; lo escrito por el médico se queda.
     await op.getByRole("button", { name: "Cambiar" }).click();
@@ -221,8 +222,8 @@ test.describe("solicitud de consulta externa (1280)", () => {
     await expect(op.locator("[data-nombre-catalogo]")).toHaveText(cat9("81.08"));
     await expect(op.getByText("79.32", { exact: true })).toHaveCount(0);
     await expect(op.getByText(cat9("79.32"))).toHaveCount(0);
-    await expect(op.getByLabel("Complemento")).toHaveValue("RAFI de radio");
-    await expect(ofrecido).toHaveCount(0);
+    await expect(op.getByLabel("Complemento")).toHaveValue("RAFI de radio distal");
+    await expect(op.getByText("Cambió solo el código.")).toBeVisible();
     // Borra lo que ya no aplica y escribe el suyo.
     await op
       .getByLabel("Complemento")
@@ -236,45 +237,43 @@ test.describe("solicitud de consulta externa (1280)", () => {
     await sinColisiones(page, "formulario con complemento", 'section[aria-label="Cirugía"]');
     await enviar(page, conComplemento);
     expect(guardado(conComplemento)).toBe(
-      "M48.0|Estenosis L4-L5 Schizas C|81.08|Instrumentación transpedicular L4-L5 con resección del arco posterior",
+      "M48.0|Estenosis espinal L4-L5 Schizas C|81.08|Instrumentación transpedicular L4-L5 con resección del arco posterior",
     );
 
-    // ── 2. Sin complemento no se envía; el ofrecimiento lo llena con un toque ───────────────────
+    // ── 2. Sin complemento no se envía; el lo escrito al buscar ya lo llena ───────────────────────
     await page.goto("/quirofano/solicitar");
+    // Buscado por su código no hay texto que poner: el complemento queda vacío.
     await elegir(bloque(page, "cie10"), "S52.5", "S52.5");
-    await eleccion(page, "¿De qué lado?", "Derecho");
+    await expect(bloque(page, "cie10").getByLabel("Complemento")).toHaveValue("");
     await elegir(bloque(page, "cie9"), "reduccion abierta femur", "79.35");
-    await expect(bloque(page, "cie9").locator("[data-resto-complemento]")).toContainText(
-      "reduccion abierta femur",
+    await expect(bloque(page, "cie9").getByLabel("Complemento")).toHaveValue(
+      "Reducción abierta fémur",
     );
     await llenarResto(page, "4316207766", sinComplemento);
     await expect(page.getByText("Todo completo y vigente.")).toHaveCount(0);
     await page.locator("[data-enviar]").click();
     await expect(page.getByText(/Falta el complemento del diagnóstico/).first()).toBeVisible();
-    await expect(page.getByText(/Falta el complemento de la operación/).first()).toBeVisible();
-    // Solo el nombre oficial tampoco es complemento.
+    await expect(page.getByText(/Falta el complemento de la operación/)).toHaveCount(0);
+    // Igual al nombre del código ya se acepta (Ángel, 26-dic); el lado se avisa sin detener.
     await bloque(page, "cie10").getByLabel("Complemento").fill(cat10("S52.5").toUpperCase());
-    await expect(
-      page
-        .getByText(/El complemento del diagnóstico no puede ser solo el nombre del código/)
-        .first(),
-    ).toBeVisible();
+    await expect(page.getByText(/Falta el complemento|no puede ser solo el nombre/)).toHaveCount(0);
+    await expect(page.getByText("Todo completo y vigente.")).toBeVisible();
+    await expect(bloque(page, "cie9").locator('[data-aviso-lado="falta"]')).toBeVisible();
     await bloque(page, "cie10").getByLabel("Complemento").fill("Fractura de radio distal derecho");
-    await bloque(page, "cie9")
-      .locator("[data-resto-complemento]")
-      .getByRole("button", { name: "Añadir al complemento" })
-      .click();
+    await expect(bloque(page, "cie9").locator("[data-aviso-lado]")).toHaveCount(0);
+    // El lado del diagnóstico pasa solo a la operación, a la vista.
     await expect(bloque(page, "cie9").getByLabel("Complemento")).toHaveValue(
-      "reduccion abierta femur",
+      "Reducción abierta fémur derecho",
     );
+    await expect(bloque(page, "cie9").locator("[data-lado-puesto]")).toBeVisible();
     await sinColisiones(
       page,
-      "formulario con los avisos del complemento",
+      "formulario con el lado puesto solo",
       'section[aria-label="Cirugía"]',
     );
     await enviar(page, sinComplemento);
     expect(guardado(sinComplemento)).toBe(
-      "S52.5|Fractura de radio distal derecho|79.35|reduccion abierta femur",
+      "S52.5|Fractura de radio distal derecho|79.35|Reducción abierta fémur derecho",
     );
     // Un registro de antes, sin complemento: se ve con el nombre oficial.
     vaciarComplemento(sinComplemento);
@@ -287,7 +286,7 @@ test.describe("solicitud de consulta externa (1280)", () => {
     const fCon = filas.filter({ hasText: conComplemento });
     const fSin = filas.filter({ hasText: sinComplemento });
     await expect(fCon.locator(".cs-c-dx")).toContainText("M48.0");
-    await expect(fCon.locator(".cs-c-dx")).toContainText("Estenosis L4-L5 Schizas C");
+    await expect(fCon.locator(".cs-c-dx")).toContainText("Estenosis espinal L4-L5 Schizas C");
     await expect(fCon.locator(".cs-c-cx")).toContainText("81.08");
     await expect(fCon.locator(".cs-c-cx")).toContainText("Instrumentación transpedicular L4-L5");
     await expect(fSin.locator(".cs-c-dx")).toContainText("S52.5");
@@ -303,7 +302,7 @@ test.describe("solicitud de consulta externa (1280)", () => {
     await expect(detalle).toContainText(
       "Instrumentación transpedicular L4-L5 con resección del arco posterior",
     );
-    await expect(detalle).toContainText("Estenosis L4-L5 Schizas C");
+    await expect(detalle).toContainText("Estenosis espinal L4-L5 Schizas C");
     await expect(detalle.locator("[data-sin-complemento]")).toHaveCount(0);
     await page.waitForTimeout(450);
     expect(await colisiones(page, "[data-detalle]")).toEqual([]);
@@ -352,7 +351,7 @@ test.describe("solicitud de consulta externa (1280)", () => {
     // El diagnóstico, en la ficha, con su código y su complemento.
     await tCon.click();
     await expect(page.getByRole("dialog").locator("[data-ms-datos]")).toContainText(
-      /M48\.0\s*Estenosis L4-L5 Schizas C/,
+      /M48\.0\s*Estenosis espinal L4-L5 Schizas C/,
     );
     await page.keyboard.press("Escape");
     await page.mouse.move(1, 1);
@@ -379,14 +378,14 @@ test.describe("solicitud de consulta externa (1280)", () => {
     expect(hCon).toContain("CIE-9 81.08");
     expect(hCon).toContain("CIE-10 M48.0");
     expect(hCon).toContain("Instrumentación transpedicular L4-L5 con resección del arco posterior");
-    expect(hCon).toContain("Estenosis L4-L5 Schizas C");
+    expect(hCon).toContain("Estenosis espinal L4-L5 Schizas C");
     expect(hCon).not.toContain("RAFI de radio");
     const hSin = (await hoja(cirugias[sinComplemento]!)).replace(/\s+/g, " ");
     expect(hSin).toContain("CIE-9 79.35");
     expect(hSin).toContain(cat9("79.35"));
     expect(hSin).toContain("CIE-10 S52.5");
     expect(hSin).toContain(cat10("S52.5"));
-    expect(hSin).not.toContain("reduccion abierta femur");
+    expect(hSin).not.toContain("Reducción abierta fémur");
     if (process.env.CAPTURAS_DIR) {
       // La primera hoja como imagen (pdftoppm), para revisarla a ojo.
       const r = await page.request.get(
@@ -440,16 +439,15 @@ test.describe("Mis solicitudes (1280)", () => {
           values ('${q.unidadId}', '${q.servicioId}', '${propio}', '79.35', 'femur', 'mayor')`);
     await page.goto("/quirofano/solicitar");
     await elegir(bloque(page, "cie10"), "S52.5", "S52.5");
-    await eleccion(page, "¿De qué lado?", "Derecho");
     const op = bloque(page, "cie9");
     await op.getByRole("combobox").fill(propio);
     const delServicio = op.getByRole("option").filter({ hasText: "del servicio" }).first();
     await expect(delServicio).toContainText(propio);
     await delServicio.click();
     await expect(op.locator("[data-nombre-catalogo]")).toHaveText(cat9("79.35"));
-    await expect(op.getByText(propio, { exact: true })).toHaveCount(0);
-    // Su nombre común se ofrece como complemento (es como lo dice el médico).
-    await expect(op.locator("[data-resto-complemento]")).toContainText(propio);
+    await expect(op.locator("[data-nombre-catalogo]")).not.toContainText(propio);
+    // Lo que se escribió (su nombre común) ya es el complemento.
+    await expect(op.getByLabel("Complemento")).toHaveValue(propio);
     await bloque(page, "cie10").getByLabel("Complemento").fill("Fractura de radio provisional");
     await op.getByLabel("Complemento").fill("Provisional");
     await llenarResto(page, "4316207782", sinComplemento);
@@ -576,11 +574,10 @@ test.describe("cierre: no fue la planeada (390)", () => {
     // Por jerga: «RAFI de fémur» → 79.35 no; se hizo otra: «retiro de clavo centromedular de fémur».
     await elegir(op, "retiro de clavo centromedular de fémur", "78.65");
     await expect(op.locator("[data-nombre-catalogo]")).toHaveText(cat9("78.65"));
-    await expect(op.getByLabel("Complemento")).toHaveValue("");
-    await expect(op.locator("[data-resto-complemento]")).toContainText(
-      "retiro de clavo centromedular de fémur",
+    await expect(op.getByLabel("Complemento")).toHaveValue(
+      "Retiro de clavo centromedular de fémur",
     );
-    // Se equivocó: cambia por código; nada del anterior queda.
+    // Se equivocó y no había tocado el texto: cambia por código; nada del anterior queda.
     await op.getByRole("button", { name: "Cambiar" }).click();
     await elegir(op, "79.36", "79.36");
     await expect(op.locator("[data-nombre-catalogo]")).toHaveText(cat9("79.36"));
