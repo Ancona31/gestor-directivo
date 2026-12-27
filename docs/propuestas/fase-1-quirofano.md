@@ -40,12 +40,12 @@ A. Ficha, códigos y cola: piezas 1, 2 y 3 (PR 257). B. Ajustes: 4, 5, 11 y fest
 - C: Enlace y actas. Riesgo medio: cambiar el enlace deja sin entrar a quien tenía el anterior. Depende de la 1334, que cambia el enlace.
 
 ## 2. «Deshacer» que pisa
-**PR 9 · Mover en Mi servicio (1468)** · R mover y tiempo; L quitar la fecha y ordenar
+**PR 9 · Mover en Mi servicio (1452)** · R todas, también que dos personas a la vez se esperen entre sí y una falle · hecho en `qx-fase1-mover`, con pantallas
 - `fn_ms_mover`, `fn_ms_desprogramar`, `fn_ms_ordenar_turno`, `fn_ms_duracion`, `fn_ms_programar`, `fn_ms_reprogramar`, `fn_ms_prestar`, `fn_ms_recuperar`.
 - M completo. Riesgo alto: una cirugía recorre a las demás y sube su versión; lo visto es el lugar, no la versión. También quita el rechazo de más «tiempo y mover».
 - Comparte: nada; Piso solo lleva a Mi servicio para programar, pero la cama y el estado del paciente cambian con esto. Partirlo en dos si pasa de lo revisable: mover/tiempo y prestar/ordenar.
 
-**PR 10 · Mover en la mesa (1469)** · L: primero reproducirlo
+**PR 10 · Mover en la mesa (1453)** · R mover, tiempo y regresar a la cola; subir y adelantar no pierden nada · hecho en `qx-fase1-mover`, con pantallas
 - `fn_mesa_mover`, `fn_mesa_liberar`, `fn_mesa_duracion`, `fn_mesa_apartar`, `fn_mesa_apartar_lote`, `fn_mesa_subir`, `fn_mesa_adelantar`.
 - C, computadora y teléfono. Entre servicios distintos. Riesgo alto, igual que el 9.
 
@@ -59,18 +59,18 @@ A. Ficha, códigos y cola: piezas 1, 2 y 3 (PR 257). B. Ajustes: 4, 5, 11 y fest
 - C: configuración y pendientes; A: Festivos. Riesgo bajo.
 
 ## 4. Poco efecto o solo un comentario
-**PR 13 · Decisiones de una vez (1472)** · L: «gana el primero»; revisar que al segundo se le diga qué quedó y quién
+**PR 13 · Decisiones de una vez (1454)** · L: «gana el primero», y al segundo se le dice quién y a qué hora. «Abrir la carga» abre solo la semana que se veía; «ya no está lista» compara el lugar que se veía · hecho en `qx-fase1-decisiones`
 - Cierre: `fn_cerrar_cirugia`, `fn_suspender`, `fn_anular_cierre`, `fn_destino_tras_cirugia`, `fn_reprogramar`, `fn_ligar_cirugia`.
 - Mesa: `fn_mesa_autorizar`, `fn_mesa_decidir`, `fn_mesa_no_listo`, `fn_mesa_pedir_lugar`, `fn_mesa_responder_peticion`, `fn_mesa_responder_propuesta`, `fn_mesa_presente`, `fn_mesa_llegue`, `fn_mesa_liberar_oficial`, `fn_mesa_version_oficial`.
 - Ciclo: `fn_abrir_ciclo`, `fn_iniciar_junta`, `fn_cerrar_colegiada`, `fn_programar_pendiente`, `fn_solicitar_pendiente`, `fn_regresar_a_pendientes`, `fn_quitar_persona_colegiada` (llama a `fn_baja_colegiada`, de Acceso), `fn_quitar_servicio_hospital`.
 - Consulta externa: `fn_renovar_estudio_externa`, `fn_retirar_externa`.
 - **Comparte con Piso** el cierre y `fn_ligar_cirugia` (la llama `fn_urgencia_del_ingreso`). Riesgo medio por el cierre: si alguna pierde algo, sube a la parte 1 con su caso.
 
-**PR 14 · Solo comentario `guardado: …` (1473)** · riesgo bajo; antes de escribirlo se lee cada función
+**PR 14 · Solo comentario `guardado: …` (1454, junto con la 13)** · riesgo bajo; se leyó cada función · hecho en `qx-fase1-decisiones`
 - «Solo agrega» y con clave: `fn_anotar_pendiente`, `fn_solicitar_externa`, `fn_solicitar_urgencia`, `fn_generar_anexo`, `fn_emitir_hoja_del_dia`, `fn_emitir_hojas_quirurgicas`, `fn_reimprimir_hoja_quirurgica`, `fn_paquete_urgencia`.
 - «Solo agrega»: `fn_agregar_personas_colegiada` (llama a una de Acceso), `fn_mesa_agregar_apoyo`, `fn_mesa_servicio_otro`, `fn_reservar_archivo_externa`. «Repetirla deja lo mismo»: `fn_estrenar_quirofano`, `fn_mesa_avisos_vistos`.
 - Ninguna pantalla las llama: `fn_programar`, `fn_mover_programacion`, `fn_recorrer`, `fn_intercambiar`, `fn_desprogramar`, `fn_deshacer_cambio`, `fn_guardar_excepcion`, `fn_anular_excepcion`, `fn_guardar_semana_tipo`, `fn_guardar_turnos`, `fn_marcar_asistencia`, `fn_anotar_suspendida`, `fn_anular_suspendida`, `fn_cancelar_colegiada`, `fn_cargar_colegiada`, `fn_mover_colegiada`, `fn_recorrer_colegiada`, `fn_intercambiar_colegiada`, `fn_solicitar_cambio`, `fn_resolver_cambio`.
-- A estas 20 un comentario no las vuelve seguras. Se les quita el permiso a la app (salen de la lista solas); las otras funciones las siguen llamando.
+- A estas 20 un comentario no las vuelve seguras. Se les quita el permiso a la app (salen de la lista solas); las otras funciones las siguen llamando. Ninguna pantalla, tarea programada ni sembrado las usa. Las pruebas que preparaban su escenario con ellas las llaman por dentro (`e2e/apoyo/por-dentro.ts`, `supabase/tests/lib/sin_pantalla.sql`).
 
 ## Encender
 Cuando estén unidos los PR 1 a 11, en todos los servicios del hospital a la vez: comparten salas y programación. Antes, medir guardar y abrir con Rendimiento.

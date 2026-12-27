@@ -92,7 +92,7 @@ vivas() { q -c "select count(*) from public.programaciones_quirofano where unida
 echo "a) dos conexiones programan a la vez el mismo horario"
 abrir_barrera_en 0.8; sleep 0.3
 for i in 0 1; do
-  { como_jefe; esperar_barrera; echo "select app.fn_programar('${CX[$i]}', null, '$SALA', '$T1', 120) ->> 'estado';"; } \
+  { como_jefe; esperar_barrera; echo "reset role; select app.fn_programar('${CX[$i]}', null, '$SALA', '$T1', 120) ->> 'estado';"; } \
     | q_tolerante > "$TMP/a$i.out" &
 done
 wait
@@ -107,13 +107,13 @@ else
 fi
 
 echo "b) dos intercambios cruzados a la vez"
-{ como_jefe; echo "select app.fn_programar('${CX[2]}', null, '$SALA', '$T3', 60) is null;
+{ como_jefe; echo "reset role; select app.fn_programar('${CX[2]}', null, '$SALA', '$T3', 60) is null;
                    select app.fn_programar('${CX[3]}', null, '$SALA', '$T4', 120) is null;"; } | q >/dev/null
 A="$(q -c "select id from public.programaciones_quirofano where cirugia_id = '${CX[2]}' and liberada_en is null")"
 B="$(q -c "select id from public.programaciones_quirofano where cirugia_id = '${CX[3]}' and liberada_en is null")"
 abrir_barrera_en 0.8; sleep 0.3
-{ como_jefe; esperar_barrera; echo "select app.fn_intercambiar('$A', '$B') is not null;"; } | q_tolerante > "$TMP/b1.out" &
-{ como_jefe; esperar_barrera; echo "select app.fn_intercambiar('$B', '$A') is not null;"; } | q_tolerante > "$TMP/b2.out" &
+{ como_jefe; esperar_barrera; echo "reset role; select app.fn_intercambiar('$A', '$B') is not null;"; } | q_tolerante > "$TMP/b1.out" &
+{ como_jefe; esperar_barrera; echo "reset role; select app.fn_intercambiar('$B', '$A') is not null;"; } | q_tolerante > "$TMP/b2.out" &
 wait
 if cat "$TMP"/b*.out | grep -q 'deadlock'; then falla "interbloqueo"; cat "$TMP"/b*.out; else bien "sin interbloqueo"; fi
 ok=$(cat "$TMP"/b*.out | grep -c '^t$' || true)
@@ -125,11 +125,11 @@ lugar="$(q -c "select (inicio = '$T3')::text from public.programaciones_quirofan
 [[ "$lugar" == "true" ]] && bien "dos cambios cruzados la dejan donde empezó" || falla "A quedó en otro lugar"
 
 echo "c) dos conexiones mueven a la vez al mismo hueco"
-{ como_jefe; echo "select app.fn_programar('${CX[4]}', null, '$SALA', $(q -c "select quote_literal('$T1'::timestamptz + interval '3 hours')"), 30) is null;"; } | q >/dev/null
+{ como_jefe; echo "reset role; select app.fn_programar('${CX[4]}', null, '$SALA', $(q -c "select quote_literal('$T1'::timestamptz + interval '3 hours')"), 30) is null;"; } | q >/dev/null
 C="$(q -c "select id from public.programaciones_quirofano where cirugia_id = '${CX[4]}' and liberada_en is null")"
 abrir_barrera_en 0.8; sleep 0.3
-{ como_jefe; esperar_barrera; echo "select app.fn_mover_programacion('$C', '$SALA', '$T2') is not null;"; } | q_tolerante > "$TMP/c1.out" &
-{ como_jefe; esperar_barrera; echo "select app.fn_mover_programacion('$A', '$SALA', '$T2') is not null;"; } | q_tolerante > "$TMP/c2.out" &
+{ como_jefe; esperar_barrera; echo "reset role; select app.fn_mover_programacion('$C', '$SALA', '$T2') is not null;"; } | q_tolerante > "$TMP/c1.out" &
+{ como_jefe; esperar_barrera; echo "reset role; select app.fn_mover_programacion('$A', '$SALA', '$T2') is not null;"; } | q_tolerante > "$TMP/c2.out" &
 wait
 n="$(vivas "and inicio = '$T2'")"
 [[ "$n" == 1 ]] && bien "queda una en el hueco" || { falla "en el hueco: $n"; cat "$TMP"/c*.out; }
