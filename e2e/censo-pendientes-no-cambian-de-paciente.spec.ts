@@ -3,6 +3,7 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
 import { nssFicticio } from "./apoyo/censo";
 import { esperarHidratacion } from "./apoyo/reposo";
 import {
+  clienteAnonimo,
   crearEnlacePersona,
   dispositivoDe,
   haySupabase,
@@ -201,16 +202,21 @@ async function modoEn(browser: Browser, e: Escenario, viewport: typeof COMPUTADO
 }
 
 /** El dedo o la tecla que ya venía: actúa `ms` después de que `cama` deja de ser lo que sigue. */
-async function alCambiar(page: Page, zona: string, cama: string, ms: number, que: string) {
+async function alCambiar(
+  page: Page,
+  zona: string,
+  cama: string,
+  ms: number,
+  que: string,
+  boton = `${zona} [data-hacer], ${zona} [data-empezar]`,
+  donde = "[data-tarea], [data-propuesta], [data-caja=mio]",
+) {
   await page.evaluate(
-    ([zona, cama, ms, que]) => {
+    ([cama, ms, que, boton, lugar]) => {
       const w = window as unknown as { __actuo?: boolean };
       w.__actuo = false;
       const actuar = () => {
-        if (que === "clic")
-          document
-            .querySelector<HTMLElement>(`${zona} [data-hacer], ${zona} [data-empezar]`)
-            ?.click();
+        if (que === "clic") document.querySelector<HTMLElement>(boton)?.click();
         else {
           (document.activeElement as HTMLElement | null)?.blur();
           document.body.dispatchEvent(new KeyboardEvent("keydown", { key: que, bubbles: true }));
@@ -218,15 +224,15 @@ async function alCambiar(page: Page, zona: string, cama: string, ms: number, que
         w.__actuo = true;
       };
       const mirar = () => {
-        const el = document.querySelector(`${zona} [data-hacer], ${zona} [data-empezar]`);
-        const donde = el?.closest("[data-tarea], [data-propuesta], [data-caja=mio]");
+        const el = document.querySelector(boton);
+        const donde = el?.closest(lugar);
         if (!donde || donde.textContent!.includes(cama)) return void requestAnimationFrame(mirar);
         if (ms) setTimeout(actuar, ms);
         else actuar();
       };
       requestAnimationFrame(mirar);
     },
-    [zona, cama, ms, que] as const,
+    [cama, ms, que, boton, donde] as const,
   );
   return () =>
     page.waitForFunction(() => (window as unknown as { __actuo?: boolean }).__actuo, null, EN_VIVO);
@@ -349,6 +355,67 @@ for (const [aparato, viewport, caso, que, ms] of [
     await expect.poll(() => e.huella(otra)).toBe("abierto|0|1");
     await page.context().close();
   });
+
+test("modo en teléfono: egresan al del prioritario que se ve; el toque a los 200 ms no toma el prioritario de otro", async ({
+  browser,
+}) => {
+  const e = await escenario("solicitar_ambulancia", undefined, "AB");
+  const c = clienteAnonimo();
+  const s = await c.auth.signInWithPassword({ email: e.j.correo, password: e.j.contrasena });
+  if (s.error) throw new Error(s.error.message);
+  for (const p of e.pacientes) {
+    const m = await c.schema("app").rpc("fn_prioridad_marcar", { p_pendiente: p.pendiente });
+    if (m.error) throw new Error(m.error.message);
+  }
+  const page = await comoResidente(browser, e, TELEFONO);
+  await page.goto("/pendientes?vista=modo");
+  const pri = page.locator("[data-modo-telefono] [data-modo-prioritario]");
+  await esperarHidratacion(pri.locator("[data-voy-yo]"));
+  await expect(page.getByRole("button", { name: "Enterado" })).toBeVisible();
+  await sinAviso(page);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  const cama = /30[12]/.exec((await pri.textContent())!)![0];
+  const n = Number(cama[2]) - 1;
+  const otra = 1 - n;
+  const actuo = await alCambiar(
+    page,
+    "",
+    cama,
+    200,
+    "clic",
+    "[data-modo-telefono] [data-voy-yo]",
+    "[data-modo-prioritario]",
+  );
+  await e.egresar(n);
+  await actuo();
+  await page.waitForTimeout(2_000);
+  expect(e.huella(otra)).toBe("abierto|0|0");
+  await expect(pri).toContainText(`30${otra + 1}`);
+  // Con un toque a propósito, sí.
+  await pri.locator("[data-voy-yo]").click();
+  await expect.poll(() => e.huella(otra)).toBe("abierto|0|1");
+  await page.context().close();
+});
+
+test("modo en teléfono, «Ver todos»: egresan al del segundo renglón; el toque a los 200 ms no empieza el que sube a su lugar", async ({
+  browser,
+}) => {
+  const e = await escenario([...DOS_PROPUESTAS, "curacion"]);
+  const { page, zona } = await modoEn(browser, e, TELEFONO);
+  await zona.locator("[data-ver-todos]").click();
+  const segundo = page.locator("[data-hoja-todos] li[data-tanda]").nth(1);
+  const cama = /30[123]/.exec((await segundo.textContent())!)![0];
+  const boton = "[data-hoja-todos] li[data-tanda]:nth-child(2) button";
+  const actuo = await alCambiar(page, "", cama, 200, "clic", boton, "li[data-tanda]");
+  await e.egresar(Number(cama[2]) - 1);
+  await actuo();
+  await page.waitForTimeout(2_000);
+  await expect(page).toHaveURL(/\/pendientes\?vista=modo$/);
+  await expect(page.locator("[data-hoja-todos]")).toBeVisible();
+  for (const n of [0, 1, 2].filter((x) => x !== Number(cama[2]) - 1))
+    expect(e.huella(n)).toBe("abierto|0|0");
+  await page.context().close();
+});
 
 async function aPendientes(browser: Browser, e: Escenario, viewport: typeof COMPUTADORA) {
   const page = await comoResidente(browser, e, viewport);
