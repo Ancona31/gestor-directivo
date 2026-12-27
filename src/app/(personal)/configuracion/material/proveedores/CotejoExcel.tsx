@@ -423,7 +423,9 @@ function TarjetaDiferencia({
         <p className="flex items-start gap-2 rounded-[12px] bg-acento-suave px-3 py-2 text-subencabezado text-texto">
           <Icono nombre="info" tamano={15} grosor={2.4} className="mt-0.5 shrink-0 text-acento" />
           <span className="[overflow-wrap:anywhere]">
-            Esa descripción corresponde a la clave{" "}
+            {e.sugerencia.empate
+              ? "También puede ser la clave"
+              : "Esa descripción corresponde a la clave"}{" "}
             <b className="tabular-nums">{e.sugerencia.clave}</b> · {e.sugerencia.nombreCorto}
             {e.sugerencia.precio !== null && e.sugerencia.empresa
               ? ` · ${formatoPesos(e.sugerencia.precio)} con ${e.sugerencia.empresa}`
