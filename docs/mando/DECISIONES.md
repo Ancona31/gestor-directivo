@@ -4,6 +4,7 @@ La más nueva arriba. Solo escribe el PM. Si una cambia, no se borra: se marca �
 
 | Fecha | Decisión | A qué afecta |
 |---|---|---|
+| 27-dic-2026 | «Aprobar los textos»: los dos avisos al cerrar una cirugía cuando el pedido de material cambió (https://claude.ai/artifact/UrJ4Zo4SBthQ4EKH5porXN) | Material y Quirófano |
 | 27-dic-2026 | Conector MCP: **«regla inviolable que todas las contrucciones se deben hacer acorde para que sean compatibles con el conector mcp»**. La preparación la lleva Base. Se revisará todo lo construido, «pero la revision entrara despues de que todas las sesiones entreguen su trabajo al 100% terminado y validado» | Todas las sesiones; Base |
 | 27-dic-2026 | «Aprobar maqueta»: la lista de turnos en la tele, con «Pase», «está con el jefe» y «Terminado», y los toques «Siguiente paciente», «Ya entró» y «Terminó» (https://claude.ai/artifact/Dm3SuuD7c5g8wrf5fL6cj8) | Administrativo |
 | 27-dic-2026 | «Aprobar anuncios»: las pantallas de los anuncios de la tele (https://claude.ai/artifact/GA54oGMysCTJQpTJrNzMMr). La lista de turnos va aparte, con su maqueta | Administrativo |
