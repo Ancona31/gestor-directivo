@@ -1,4 +1,4 @@
--- 1451 · Mover, quitar la fecha, ordenar, tiempo, programar y prestar en «Mi servicio» sin pisarse, con dos hospitales y dos
+-- 1452 · Mover, quitar la fecha, ordenar, tiempo, programar y prestar en «Mi servicio» sin pisarse, con dos hospitales y dos
 -- servicios (lib/quirofano_mover.sql). Se compara el lugar, no la versión; tiempo y lugar no chocan entre sí; «Deshacer»
 -- regresa a lo que ese guardado reemplazó y no pisa a otro; repetir contesta lo mismo
 -- si nadie lo cambió (caso por caso, en 1473_quirofano_mover_repetir.sql); apagado, como antes.

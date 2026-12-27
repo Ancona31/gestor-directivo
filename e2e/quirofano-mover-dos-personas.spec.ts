@@ -15,7 +15,7 @@ import { esperarHidratacion } from "./apoyo/reposo";
 import { haySupabase, motivoSinSupabase, psql } from "./apoyo/supabase";
 
 /**
- * Dos personas y el lugar de la misma cirugía (1451 y 1452), en computadora y a 390 px, con el interruptor encendido
+ * Dos personas y el lugar de la misma cirugía (1452 y 1453), en computadora y a 390 px, con el interruptor encendido
  * solo en el hospital de la prueba: moverla, programarla, cambiar su tiempo, acomodar el turno y deshacer, en «Mi
  * servicio» y en la mesa. A quien llega después se le dice qué quedó y elige; «Deshacer» no pisa lo de otra persona.
  * Apagado, no hay tarjeta y tampoco se pisa. Datos ficticios; todo es de la semana que viene.
