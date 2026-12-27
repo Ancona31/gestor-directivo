@@ -51,9 +51,22 @@ export function AutorizarResidente({
     });
 
   return (
-    <span className="flex flex-wrap items-center gap-x-4 gap-y-2.5" data-autorizar-residente="">
+    <span
+      className={clases(
+        "flex flex-wrap items-center gap-x-4 gap-y-2.5",
+        !s.rotante && "@[900px]:gap-x-2",
+      )}
+      data-autorizar-residente=""
+    >
       <span className="flex items-center gap-2">
-        <span className="text-subencabezado text-texto-secundario">Grado</span>
+        <span
+          className={clases(
+            "text-subencabezado text-texto-secundario",
+            !s.rotante && "@[900px]:hidden",
+          )}
+        >
+          Grado
+        </span>
         <Menu
           etiqueta={`Grado de ${s.nombre}: ${grado ?? "falta"}. Cambiar`}
           titulo="Grado"
@@ -78,28 +91,32 @@ export function AutorizarResidente({
       </span>
       {s.rotante ? (
         <span className="flex flex-wrap items-center gap-2 text-subencabezado text-texto-secundario">
-          <label htmlFor={`${id}-inicio`}>Rota del</label>
-          <input
-            id={`${id}-inicio`}
-            type="date"
-            value={inicio}
-            disabled={bloqueado}
-            onChange={(e) => setInicio(e.target.value)}
-            className={FECHA}
-          />
-          <label htmlFor={`${id}-fin`}>al</label>
-          <input
-            id={`${id}-fin`}
-            type="date"
-            aria-label="Último día de su rotación"
-            value={fin}
-            min={inicio > hoy ? inicio : hoy}
-            disabled={bloqueado}
-            aria-invalid={problema !== null}
-            aria-describedby={`${id}-problema`}
-            onChange={(e) => setFin(e.target.value)}
-            className={FECHA}
-          />
+          <span className="flex items-center gap-2">
+            <label htmlFor={`${id}-inicio`}>Rota del</label>
+            <input
+              id={`${id}-inicio`}
+              type="date"
+              value={inicio}
+              disabled={bloqueado}
+              onChange={(e) => setInicio(e.target.value)}
+              className={FECHA}
+            />
+          </span>
+          <span className="flex items-center gap-2">
+            <label htmlFor={`${id}-fin`}>al</label>
+            <input
+              id={`${id}-fin`}
+              type="date"
+              aria-label="Último día de su rotación"
+              value={fin}
+              min={inicio > hoy ? inicio : hoy}
+              disabled={bloqueado}
+              aria-invalid={problema !== null}
+              aria-describedby={`${id}-problema`}
+              onChange={(e) => setFin(e.target.value)}
+              className={FECHA}
+            />
+          </span>
           <span id={`${id}-problema`} role="status" className="text-rojo-texto">
             {problema}
           </span>

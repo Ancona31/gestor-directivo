@@ -284,6 +284,7 @@ export function BandejaSolicitudes({
               <Renglon
                 key={s.id}
                 s={s}
+                enUno={s.categoria === "residente" && !s.rotante && guardias.length <= 4}
                 controles={
                   s.categoria === "residente" ? (
                     <AutorizarResidente
@@ -382,6 +383,7 @@ export function BandejaSolicitudes({
                   <Renglon
                     key={s.id}
                     s={s}
+                    enUno={s.categoria === "residente" && !s.rotante && guardias.length <= 4}
                     controles={
                       s.categoria === "residente" ? (
                         <AutorizarResidente
@@ -481,6 +483,7 @@ function Renglon({
   anio,
   acciones,
   controles = null,
+  enUno = false,
 }: {
   s: SolicitudBandeja;
   detalle: string;
@@ -489,6 +492,8 @@ function Renglon({
   acciones: ReactNode;
   /** Lo del residente (grado, periodo y guardia), debajo de su nombre. */
   controles?: ReactNode;
+  /** A lo ancho, todo en un renglón (el rotante no cabe: lleva su periodo). */
+  enUno?: boolean;
 }) {
   const zona = useZona();
   const p = s.parecido;
@@ -499,6 +504,7 @@ function Renglon({
       data-solicitud={s.id}
       className={clases(
         "grid grid-cols-[36px_minmax(0,1fr)] items-center gap-x-3 gap-y-1 px-4 py-3 transition-opacity duration-(--duracion-media) motion-reduce:transition-none @[640px]:grid-cols-[36px_minmax(0,1fr)_auto]",
+        enUno && "@[900px]:grid-cols-[36px_minmax(0,1fr)_auto_auto]",
         saliendo && "opacity-45",
       )}
     >
@@ -521,6 +527,7 @@ function Renglon({
         <span
           className={clases(
             "col-span-2 pt-1.5 @[640px]:col-start-2 @[640px]:col-end-4",
+            enUno && "@[900px]:col-start-4 @[900px]:col-end-5 @[900px]:pt-0",
             saliendo && "invisible",
           )}
         >
@@ -528,7 +535,7 @@ function Renglon({
         </span>
       ) : null}
       {p ? (
-        <span className="col-span-2 mt-1 @[640px]:col-start-2 @[640px]:col-end-4" data-parecido="">
+        <span className="col-span-2 mt-1 @[640px]:col-start-2 @[640px]:-col-end-1" data-parecido="">
           <span className="flex items-start gap-2.5 rounded-[12px] bg-naranja-suave px-3 py-2.5 text-subencabezado text-pretty text-naranja-texto">
             <Icono nombre="atencion" tamano={18} grosor={2} className="mt-px shrink-0" />
             <span className="min-w-0">

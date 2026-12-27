@@ -132,13 +132,18 @@ describe("bandeja", () => {
     },
   };
 
-  it("«Autorizar a todos» se salta los posibles duplicados y lo ya resuelto", () => {
+  it("«Autorizar a los de base» se salta los posibles duplicados, lo ya resuelto y a los residentes", () => {
     const rechazada = {
       ...base,
       id: "00000000-0000-0000-0000-000000000003",
       estado: "rechazada" as const,
     };
-    expect(idsParaTodos([base, parecida, rechazada])).toEqual([base.id]);
+    const deBase = { categoria: "medico_base" as const, grado: null };
+    const todas = [base, parecida, rechazada].map((s) => ({ ...s, ...deBase }));
+    expect(idsParaTodos(todas)).toEqual([base.id]);
+    expect(idsParaTodos([base, parecida, rechazada])).toEqual([]);
+    const externa = { ...base, grado: null, categoria: "colegiada_medico" as const };
+    expect(idsParaTodos([externa, ...todas], "colegiada")).toEqual([externa.id]);
   });
 
   it("une nombres con «y N más»", () => {

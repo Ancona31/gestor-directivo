@@ -27,14 +27,27 @@ const tapados = (page: Page) =>
       (x) => x.innerText.trim() === "Terminar" && x.getClientRects().length > 0,
     )!;
     const t = b.getBoundingClientRect();
+    /** La parte que se ve: sin lo que recortan las listas que se desplazan (la barra lateral, en una ventana baja). */
+    const seVe = (x: HTMLElement) => {
+      const { left, right, top, bottom, width } = x.getBoundingClientRect();
+      const r = { left, right, top, bottom, width };
+      for (let c = x.parentElement; c; c = c.parentElement) {
+        if (getComputedStyle(c).overflowY === "visible") continue;
+        const k = c.getBoundingClientRect();
+        r.top = Math.max(r.top, k.top);
+        r.bottom = Math.min(r.bottom, k.bottom);
+      }
+      return r;
+    };
     return [
       ...document.querySelectorAll<HTMLElement>("a, button, input, [role=button], [role=radio]"),
     ]
       .filter((x) => x !== b && x.checkVisibility())
       .filter((x) => {
-        const r = x.getBoundingClientRect();
+        const r = seVe(x);
         return (
           r.width > 1 &&
+          r.bottom > r.top &&
           r.left < t.right - 1 &&
           r.right > t.left + 1 &&
           r.top < t.bottom - 1 &&
