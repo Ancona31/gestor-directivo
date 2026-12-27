@@ -3498,8 +3498,11 @@ export type Database = {
 "lab_nombre_normal":
 { Args: { "p": string }; Returns: string
                            },
-"lab_otro_nuevo_valido":
-{ Args: { "p_nombre": string,"p_valor": string }; Returns: undefined
+"lab_otro_motivo":
+{ Args: { "p_nombre": string,"p_valor": string }; Returns: string
+                           },
+"lab_otro_valido":
+{ Args: { "p_confirmado"?: boolean,"p_nombre": string,"p_nombre_antes"?: string,"p_valor": string,"p_valor_antes"?: string }; Returns: undefined
                            },
 "lab_pedido_completo":
 { Args: { "p_datos": Json,"p_descripcion": string }; Returns: Json

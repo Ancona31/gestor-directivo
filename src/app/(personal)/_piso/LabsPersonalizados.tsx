@@ -100,7 +100,7 @@ export function EditarLab({
           : instanteDeToma(fecha, conHora ? hora : null, reloj.ahora(), reloj.zona).toISOString(),
     };
     const problema = problemaLaboratorio(
-      { ...datos, tomadoEn: new Date(datos.tomadoEn), corrige: !!lab },
+      { ...datos, tomadoEn: new Date(datos.tomadoEn), antes: lab },
       new Date(p.ingreso_en),
       reloj.ahora(),
     );
