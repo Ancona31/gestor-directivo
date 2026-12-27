@@ -320,11 +320,19 @@ test.describe("el médico de la colegiada anota sus cirugías sin fecha", () => 
     await emb
       .locator('[data-buscador-cie="cie10"]')
       .getByLabel("Complemento")
-      .fill("Lito renal derecho de prueba");
+      .fill("Lito renal de prueba");
     await emb
       .locator('[data-buscador-cie="cie9"]')
       .getByLabel("Complemento")
       .fill("Ureterolitotomía de prueba");
+    // El lado: se avisa, sin detener, y escrito en cualquiera de los dos ya no falta.
+    await expect(emb.locator('[data-aviso-lado="falta"]')).toBeVisible();
+    await expect(siguiente).toBeEnabled();
+    await emb
+      .locator('[data-buscador-cie="cie10"]')
+      .getByLabel("Complemento")
+      .fill("Lito renal derecho de prueba");
+    await expect(emb.locator("[data-aviso-lado]")).toHaveCount(0);
     await siguiente.click();
     await expect(emb.getByLabel("Cirujano")).toHaveValue(nombre);
     await emb

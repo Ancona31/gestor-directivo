@@ -40,6 +40,7 @@ export * from "./demora";
 export * from "./conjunto";
 export * from "./pedido";
 export * from "./agregar-pendiente";
+export * from "./motivo-del-estado";
 export * from "./motivos-protocolo";
 export * from "./sin-protocolo";
 export * from "./nombre-paciente";

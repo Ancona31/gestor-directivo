@@ -20,7 +20,7 @@
 -- 4. La vecina no ve nada de A.
 -- 5. El complemento es obligatorio al capturar (externa, urgencia, cierre «no fue la planeada»,
 --    formulario corto de la colegiada); lo que no captura no lo pide; el nombre común de la lista
---    es un complemento válido; las comunes de nombre oficial.
+--    y el oficial (1408) son complementos válidos; las comunes de nombre oficial.
 -- Sin depender de la hora: se programa a una semana (día de la unidad) y lo demás es relativo a now().
 begin;
 set constraints all immediate;
@@ -92,6 +92,17 @@ begin
     perform pg_temp.vaciar_op(pg_temp.cirugia_de(s));
   end if;
   return s;
+end $$;
+-- 1408: lo que ahora sí se acepta, sin dejarlo guardado: 'sirve' o el error.
+create or replace function pg_temp.sirve(consulta text) returns text
+language plpgsql as $$
+begin
+  begin
+    execute consulta;
+    raise exception 'sirve' using errcode = 'ZZ999';
+  exception when others then
+    return case when sqlstate = 'ZZ999' then 'sirve' else sqlstate || ': ' || sqlerrm end;
+  end;
 end $$;
 create or replace function pg_temp.error_de(consulta text) returns text
 language plpgsql as $$
@@ -443,18 +454,18 @@ do $$
 declare e text;
 begin
   perform pg_temp.como(pg_temp.u('d5'));
-  -- Consulta externa: vacío o igual al nombre oficial (sin acentos ni mayúsculas), rechazado.
+  -- Consulta externa: vacío, rechazado; igual al nombre oficial, se acepta (1408).
   e := pg_temp.error_de(format('select pg_temp.externa_con(%L, %L, %L, null)', '4316211366', '', 'RAFI de radio'));
   assert e like '22023: Falta el complemento del diagnóstico%', e;
-  e := pg_temp.error_de(format('select pg_temp.externa_con(%L, %L, %L, null)', '4316211366', upper(pg_temp.cat10('S52.3')),
-                               'RAFI de radio'));
-  assert e like '22023: El complemento del diagnóstico no puede ser solo el nombre del código%', e;
+  e := pg_temp.sirve(format('select pg_temp.externa_con(%L, %L, %L, null)', '4316211366', upper(pg_temp.cat10('S52.3')),
+                            'RAFI de radio'));
+  assert e = 'sirve', e;
   e := pg_temp.error_de(format('select pg_temp.externa_con(%L, %L, %L, null)', '4316211366', 'Fx radio', '  '));
   assert e like '22023: Falta el complemento de la operación%', e;
-  e := pg_temp.error_de(format('select pg_temp.externa_con(%L, %L, %L, null)', '4316211366', 'Fx radio',
-                               translate(pg_temp.cat9('79.32'), 'áéíóúÁÉÍÓÚ', 'aeiouAEIOU')));
-  assert e like '22023: El complemento de la operación no puede ser solo el nombre del código%', e;
-  -- La regla de Piso (complementoDeCodigoValido): de 3 a 300 letras.
+  e := pg_temp.sirve(format('select pg_temp.externa_con(%L, %L, %L, null)', '4316211366', 'Fx radio',
+                            translate(pg_temp.cat9('79.32'), 'áéíóúÁÉÍÓÚ', 'aeiouAEIOU')));
+  assert e = 'sirve', e;
+  -- De 3 a 300 letras.
   e := pg_temp.error_de(format('select pg_temp.externa_con(%L, %L, %L, null)', '4316211366', 'Fx', 'RAFI de radio'));
   assert e like '22023: El complemento del diagnóstico es muy corto%', e;
   -- (la operación ya tiene tope de 300 en su función; el diagnóstico, 500: aquí manda el de 300)
@@ -468,11 +479,11 @@ begin
                             'procedimiento_texto', '', 'motivo', 'fractura_expuesta', 'cirujano_id', pg_temp.u('c5'),
                             'entrada_en', now() - interval '1 hour'), gen_random_uuid())$q$);
   assert e like '22023: Falta el complemento de la operación%', e;
-  e := pg_temp.error_de($q$select app.fn_solicitar_urgencia('{"nombre": "Paciente Urgencia Sin", "edad": "30", "sexo": "M"}',
+  e := pg_temp.sirve($q$select app.fn_solicitar_urgencia('{"nombre": "Paciente Urgencia Sin", "edad": "30", "sexo": "M"}',
          jsonb_build_object('diagnostico_cie10', 'S52.3', 'diagnostico_texto', pg_temp.cat10('S52.3'), 'procedimiento_cie9', '79.32',
                             'procedimiento_texto', 'RAFI', 'motivo', 'fractura_expuesta', 'cirujano_id', pg_temp.u('c5'),
                             'entrada_en', now() - interval '1 hour'), gen_random_uuid())$q$);
-  assert e like '22023: El complemento del diagnóstico no puede%', e;
+  assert e = 'sirve', e;
   -- Cierre: «no fue la planeada» exige el complemento de lo que se hizo; «sí» no pide nada.
   e := pg_temp.error_de(format('select app.fn_cerrar_cirugia(%L, %L, %L, null)', pg_temp.k('urg'),
          jsonb_build_object('fue_la_planeada', false, 'procedimiento_cie9', '79.35', 'procedimiento_texto', ''), 'mano'));
@@ -480,7 +491,7 @@ begin
   e := pg_temp.error_de(format('select app.fn_cerrar_cirugia(%L, %L, %L, null)', pg_temp.k('urg'),
          jsonb_build_object('fue_la_planeada', false, 'procedimiento_cie9', '79.35',
                             'procedimiento_texto', upper(pg_temp.cat9('79.35'))), 'mano'));
-  assert e like '22023: El complemento de la operación no puede%', e;
+  assert e not like '%complemento%', e;
   e := pg_temp.error_de(format('select app.fn_cerrar_cirugia(%L, %L, %L, null)', pg_temp.k('urg'),
          jsonb_build_object('fue_la_planeada', true), 'mano'));
   assert e not like '%complemento%', e;
@@ -503,9 +514,9 @@ declare
 begin
   e := pg_temp.error_de(format('select app.colegiada_cirugia_capturada(%L)', base));
   assert e like '22023: Falta el complemento del diagnóstico%', e;
-  e := pg_temp.error_de(format('select app.colegiada_cirugia_capturada(%L)',
-                               base || jsonb_build_object('diagnostico', 'Lito izquierdo', 'procedimiento', pg_temp.cat9('55.04'))));
-  assert e like '22023: El complemento de la operación no puede%', e;
+  e := pg_temp.sirve(format('select app.colegiada_cirugia_capturada(%L)',
+                            base || jsonb_build_object('diagnostico', 'Lito izquierdo', 'procedimiento', pg_temp.cat9('55.04'))));
+  assert e = 'sirve', e;
   assert app.colegiada_cirugia_capturada(base || jsonb_build_object('diagnostico', 'Lito izquierdo',
                                                                     'procedimiento', 'NLPC izquierda')) ->> 'procedimiento'
          = 'NLPC izquierda';
