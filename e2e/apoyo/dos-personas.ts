@@ -29,7 +29,7 @@ async function cuentaDe(e: Escenario, medico: string) {
   );
   return { id, correo, contrasena };
 }
-async function cuentaDelSuplente(e: Escenario) {
+export async function cuentaDelSuplente(e: Escenario) {
   const { id, ...cuenta } = await cuentaDe(e, e.j.medicos[0]);
   nombrarSuplenteHoy(id);
   return { ...e.j, ...cuenta };
