@@ -56,7 +56,7 @@ Comprobado leyendo el código de `develop` (58f6b8ac) y los documentos. No se ab
 - **Acceso:** personas, ausencias, guardias de cada residente y rol. **Piso:** letras de guardia, entregas y pacientes a cargo. **Quirófano:** cirugías, festivos, salas y el tablero del jefe. **Base:** fechas, zona de cada hospital, avisos en vivo y guardados.
 - De él usarán: Quirófano, la ausencia y el suplente al programar; Piso, quién cubre a un ausente.
 
-RELEVO 27-dic-2026 (trigésima primera parte, 13:35 UTC)
+RELEVO 27-dic-2026 (trigésima segunda parte, 13:45 UTC)
 **Orden del PM: 343 y 120, sin atrasarlos; mientras, el 118.** Avisar solo al terminar un PR, al detenerse o si hace falta una decisión.
 
 **Reglas nuevas del PM (10:45):** no lanzar corridas completas a mano (solo Rendimiento, sobre `develop`) ni cancelar las que hay. Cada parte del 118 se sube a su PR **una sola vez**, cuando ya la pasaron sus revisores. Mientras, lo corregido va en ramas sin PR y sin CI: `claude/atencion-revision` es la punta de la parte 5 y trae las anteriores; `claude/atencion-revision-6`, la de la 6; `claude/atencion-revision-7`, la de la 7. El PM está de acuerdo.
@@ -88,7 +88,11 @@ RELEVO 27-dic-2026 (trigésima primera parte, 13:35 UTC)
 - «Mi fecha de cirugía», si está internado, usa la misma lista y la misma cirugía.
 - Pasan 1621 a 1626, 690, 999, 1486, 1487, tipos y unitarias. Falta: build y `probar-vaciar.sh` en la última punta, y ver su prueba de navegador.
 
-**Parte 8 (anuncios de la tele): apenas leída la maqueta**, sin código. Es la última. Revisa Acceso.
+**Parte 8 (anuncios de la tele): empezada**, sin código todavía. Rama local `claude/atencion-8-anuncios`, **sobre la parte 3 (367)**, no sobre la 7: así puede entrar sin esperar a la 4, la 5, la 6 ni la 7. Es la última. Revisa Acceso. Lo pensado:
+- 1627 (provisional): tabla `atencion_anuncios` (dibujo, anuncio de 60, segunda línea de 80, imagen, sale, retirado; el nuevo va primero; borrar solo la retira) y, en `configuracion_servicio`, si sale el anuncio del día (de fábrica, sí). Guardar, prender y borrar con lo que se veía y clave, como `fn_textos_de_incapacidad` (1622).
+- Imagen: almacén privado nuevo, con el patrón de 0390 (carpeta del servicio, solo el jefe sube, el servidor la vuelve a codificar). La tele la pide con su token y la clave solo baja las rutas que devolvió `app.tele_de_turnos`. La 999 cuenta los almacenes: hay que sumarlo; ver también `vaciar-pacientes.sql`.
+- `app.tele_de_turnos` agrega los anuncios prendidos y si sale el del día. De fábrica no hay anuncios escritos: los de la maqueta son ejemplos.
+- El renglón chico bajo el QR («Fecha de cirugía, piso, papeles y quejas») se pone cuando esas partes ya estén.
 - Maqueta (pestaña Tele): tarjetas con cada anuncio, interruptor «Sale en la tele» o «Apagado», lápiz y basura; el del sistema dice «Automático» y no se borra. «Nuevo anuncio» o «Cambiar anuncio»: cinco dibujos (calendario, cama, reloj, papeles, aviso), «Anuncio» (60 letras), «Segunda línea, si hace falta» (80), «Usar una imagen mía» y «No ponga nombres ni datos de pacientes». En la tele cambian cada 7 segundos, con marcas abajo; sin ninguno prendido, «Jefatura del servicio». Con el del sistema apagado y sin turnos, el aviso va junto al QR.
 - Va sobre `Tele.tsx`, `tele.css`, `componentes/atencion/Anuncio` y `app.tele_de_turnos`. Para la imagen, seguir el trato de `privilegiado/logos-colegiada.ts`.
 
