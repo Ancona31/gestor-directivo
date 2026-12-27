@@ -112,8 +112,7 @@ export function leerAtencion(datos: unknown): Atencion {
 /** Lo que contesta app.tele_de_turnos, solo con lo permitido. */
 export function leerTele(datos: unknown): LoDeLaTele {
   const o = objeto(datos);
-  if (o.estado !== "abierta")
-    return { estado: o.estado === "espera" ? "espera" : "no_disponible" };
+  if (o.estado !== "abierta") return { estado: o.estado === "espera" ? "espera" : "no_disponible" };
   const deLaTele = (t: Objeto): EnLaTele => ({ numero: Number(t.numero), quien: String(t.quien) });
   return {
     estado: "abierta",

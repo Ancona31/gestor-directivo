@@ -1,12 +1,6 @@
 import { createHmac, randomUUID } from "node:crypto";
 import { enlaceDeLaTeleEnLaBase } from "@/lib/datos/atencion";
-import {
-  bien,
-  mal,
-  mensajeDeBase,
-  type Salida,
-  type SesionJefe,
-} from "@/lib/datos/jefatura/comun";
+import { bien, mal, mensajeDeBase, type Salida, type SesionJefe } from "@/lib/datos/jefatura/comun";
 import {
   leerTele,
   RUTA_TELE,
@@ -57,7 +51,9 @@ export async function enlaceDeLaTele(
 ): Promise<Salida<EnlaceDeLaTele>> {
   const claves = lasClaves();
   if (!claves && accion !== "leer")
-    return mal("El servidor no tiene su clave para armar direcciones. Avisa a quien lo administra.");
+    return mal(
+      "El servidor no tiene su clave para armar direcciones. Avisa a quien lo administra.",
+    );
   const id = randomUUID();
   const { data, error } = await enlaceDeLaTeleEnLaBase(
     s.cliente,

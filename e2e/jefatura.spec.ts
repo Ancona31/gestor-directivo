@@ -180,23 +180,17 @@ test("camas censables: se guardan como versión nueva y se deshacen", async ({ p
   ).toBeVisible();
 });
 
-test("turnos: se encienden y el jefe da uno fuera de cupo", async ({ page }) => {
+test("turnos: se encienden y de ahí se abre «Atención a pacientes»", async ({ page }) => {
   const j = await sembrarJefatura();
   await entrar(page, j);
   await page.goto("/jefatura/turnos");
   await page.getByRole("switch", { name: "Dar turnos" }).check();
   await expect(page.getByText("Turnos encendidos. Revisa días, horario y cupo.")).toBeVisible();
   await expect(page.getByRole("button", { name: /Días\s*Lun a vie/ })).toBeVisible();
-
-  await page.getByRole("button", { name: "Dar un turno fuera de cupo…" }).click();
-  const tarjeta = page.getByRole("dialog", { name: "Turno fuera de cupo" });
-  await tarjeta.getByLabel("Nombre del paciente").fill("Paciente Ficticio Turno");
-  await tarjeta.getByText("Conflicto", { exact: true }).click();
-  await tarjeta.getByRole("button", { name: "Dar turno" }).click();
-  await expect(page.getByText(/^Turno 1 para Paciente Ficticio Turno/)).toBeVisible();
-  await expect(
-    page.getByRole("listitem").filter({ hasText: "Paciente Ficticio Turno" }),
-  ).toBeVisible();
+  // Los de hoy se atienden allá (e2e/atencion-turnos.spec.ts).
+  await page.locator('main a[href="/administrativo/atencion"]').click();
+  await expect(page).toHaveURL(/\/administrativo\/atencion$/);
+  await expect(page.getByRole("button", { name: "Agregar turno" })).toBeVisible();
 });
 
 test("turnos: el cierre puede ser 24:00 (fin del día) de un toque", async ({ page }) => {

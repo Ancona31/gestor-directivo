@@ -1,0 +1,84 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { SesionJefe } from "@/lib/datos/jefatura/comun";
+import { TOKEN_ENLACE } from "@/lib/dominio/quirofano/acta-colegiada";
+
+const rpcPrivilegiado = vi.fn();
+vi.mock("./cliente", () => ({
+  clientePrivilegiado: () => ({ schema: () => ({ rpc: rpcPrivilegiado }) }),
+}));
+const { enlaceDeLaTele, leerLaTele, tokenDeLaTele } = await import("./enlace-de-la-tele");
+const { tokenDelDia } = await import("./enlace-del-dia");
+const { versionDePimienta } = await import("./pimienta");
+
+const ID = "11111111-1111-4111-8111-111111111111";
+const BYTES = Buffer.alloc(32, 7);
+const ORIGEN = "https://ejemplo.mx/";
+
+function sesion(data: object) {
+  const rpc = vi.fn(async (nombre: string, args: Record<string, unknown>) => {
+    void [nombre, args];
+    return { data, error: null };
+  });
+  return { s: { cliente: { schema: () => ({ rpc }) } } as unknown as SesionJefe, rpc };
+}
+
+describe("la dirección de la tele (1620)", () => {
+  beforeEach(() => {
+    rpcPrivilegiado.mockReset();
+    vi.stubEnv("ACCESO_PIMIENTA", BYTES.toString("base64"));
+    vi.stubEnv("ACCESO_PIMIENTA_ANTERIOR", "");
+    return () => vi.unstubAllEnvs();
+  });
+
+  it("el token tiene forma fija y no abre otra cosa", () => {
+    expect(tokenDeLaTele(ID, BYTES)).toMatch(TOKEN_ENLACE);
+    expect(tokenDeLaTele(ID, BYTES)).not.toBe(tokenDelDia(ID, BYTES));
+  });
+
+  it("arma la vigente y a la base solo le manda la huella de la nueva", async () => {
+    const version_clave = versionDePimienta(BYTES);
+    const { s, rpc } = sesion({ enlace: { id: ID, version_clave } });
+    expect((await enlaceDeLaTele(s, "cambiar", ID, ORIGEN)).resultado).toEqual({
+      ok: true,
+      valor: { id: ID, url: `https://ejemplo.mx/tele/${tokenDeLaTele(ID, BYTES)}` },
+    });
+    const args = rpc.mock.calls[0][1];
+    expect(args).toMatchObject({ p_accion: "cambiar", p_visto: ID, p_version: version_clave });
+    expect(JSON.stringify(args)).not.toContain(tokenDeLaTele(String(args.p_id), BYTES));
+  });
+
+  it("mirarla no crea nada; con una clave que ya no está, no hay qué copiar", async () => {
+    const { s, rpc } = sesion({ enlace: { id: ID, version_clave: 1 } });
+    expect((await enlaceDeLaTele(s, "leer", null, ORIGEN)).resultado).toEqual({
+      ok: true,
+      valor: { id: ID, url: null },
+    });
+    expect(rpc.mock.calls[0][1]).toEqual({ p_accion: "leer", p_visto: undefined });
+  });
+
+  it("si otro la cambió antes, no la toca y recarga", async () => {
+    const { s } = sesion({ enlace: { id: ID, version_clave: 1 }, choque: true });
+    expect(await enlaceDeLaTele(s, "cambiar", ID, ORIGEN)).toMatchObject({
+      resultado: { ok: false },
+      refrescar: true,
+    });
+  });
+
+  it("sin su clave el servidor no arma direcciones", async () => {
+    vi.stubEnv("ACCESO_PIMIENTA", "");
+    const { s, rpc } = sesion({ enlace: null });
+    expect((await enlaceDeLaTele(s, "abrir", null, ORIGEN)).resultado.ok).toBe(false);
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("un token con otra forma no llega a la base; uno bueno va con su huella", async () => {
+    expect(await leerLaTele("corto", null)).toEqual({ estado: "no_disponible" });
+    expect(rpcPrivilegiado).not.toHaveBeenCalled();
+    rpcPrivilegiado.mockResolvedValue({ data: { estado: "no_disponible" }, error: null });
+    const token = tokenDeLaTele(ID, BYTES);
+    expect(await leerLaTele(token, "10.0.0.1")).toEqual({ estado: "no_disponible" });
+    expect(JSON.stringify(rpcPrivilegiado.mock.calls)).not.toContain(token);
+    rpcPrivilegiado.mockResolvedValue({ data: null, error: { message: "x" } });
+    await expect(leerLaTele(token, null)).rejects.toThrow();
+  });
+});

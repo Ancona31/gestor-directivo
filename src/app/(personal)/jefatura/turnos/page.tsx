@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { leerConfigTurnos } from "@/lib/dominio/turnos";
 import { NOMBRE_HORARIO_JEFATURA } from "@/lib/navegacion/configuracion";
 import { CargandoPantalla, MarcoJefatura } from "../_componentes/MarcoJefatura";
-import { leerConfiguracion, leerTurnosDeHoy } from "../datos";
+import { leerConfiguracion } from "../datos";
 import { Turnos } from "./Turnos";
 
 export const metadata: Metadata = { title: "Horario de atención de la jefatura" };
@@ -19,6 +19,6 @@ export default function PaginaTurnos() {
 }
 
 async function Contenido() {
-  const [config, turnos] = await Promise.all([leerConfiguracion(), leerTurnosDeHoy()]);
-  return <Turnos config={leerConfigTurnos(config?.turnos_atencion)} turnos={turnos} />;
+  const config = await leerConfiguracion();
+  return <Turnos config={leerConfigTurnos(config?.turnos_atencion)} />;
 }
