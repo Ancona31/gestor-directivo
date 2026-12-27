@@ -2,14 +2,16 @@
 
 import type { ReactNode } from "react";
 import { ImprimirVale as Pieza, rutaDelVale, type FuentesDeVale } from "@/componentes/material";
+import { SIN_CONEXION } from "@/componentes/material/fuentes";
 import type { DestinoMaterial } from "@/lib/datos/material/pedido";
 import type { Impresion } from "@/lib/material/pedido";
+import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { marcarValeImpreso, quitarValeImpreso } from "./acciones";
 
 /** Lo que guarda la impresión de la solicitud de una cirugía o de un paciente. */
 export const fuentesDeVale = (destino: DestinoMaterial): FuentesDeVale => ({
-  marcar: (clave) => marcarValeImpreso(destino, clave),
-  quitar: quitarValeImpreso,
+  marcar: (clave) => marcarValeImpreso(destino, clave).catch(siFallaLaAccion(SIN_CONEXION)),
+  quitar: (clave) => quitarValeImpreso(clave).catch(siFallaLaAccion(SIN_CONEXION)),
 });
 
 /**

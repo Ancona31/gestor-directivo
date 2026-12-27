@@ -4,11 +4,10 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { Boton, Icono, Notificacion } from "@/componentes/ui";
 import type { Resultado } from "@/lib/datos/material/comun";
 import type { Impresion } from "@/lib/material/pedido";
-import { siFallaLaAccion } from "@/lib/navegacion/acciones";
-import { claveDeEnvio, SIN_CONEXION } from "./fuentes";
+import { claveDeEnvio } from "./fuentes";
 import { ValeDeMaterial } from "./ValeDeMaterial";
 
-/** Lo que guarda la impresión. `clave`: el id de esa impresión. */
+/** Lo que guarda la impresión; sin red, contestan que no. `clave`: el id de esa impresión. */
 export interface FuentesDeVale {
   marcar: (clave: string) => Promise<Resultado<Impresion>>;
   /** null: ya no estaba; hay que volver a leer el pedido. */
@@ -47,7 +46,7 @@ export function useImprimirVale({ ruta, paciente, fuentes, alCambiar }: Opciones
   useEffect(() => () => soltar.current?.(), []);
 
   const enOrden = <T,>(f: () => Promise<Resultado<T>>): Promise<Resultado<T>> => {
-    const r = cola.current.then(() => f().catch(siFallaLaAccion(SIN_CONEXION)));
+    const r = cola.current.then(f);
     cola.current = r;
     return r;
   };
@@ -114,8 +113,9 @@ export function useImprimirVale({ ruta, paciente, fuentes, alCambiar }: Opciones
       };
     });
 
+  // En su propia caja: el pie de una ventana estira lo que lleva dentro, y el aviso no es un botón.
   const piezas = (
-    <>
+    <div className="contents">
       {abierta ? (
         <ValeDeMaterial
           key={abierta.vez}
@@ -153,7 +153,7 @@ export function useImprimirVale({ ruta, paciente, fuentes, alCambiar }: Opciones
               : undefined
         }
       />
-    </>
+    </div>
   );
   return { piezas, abrir: () => abrir(), noSeImprimio, dejarSinImprimir };
 }
