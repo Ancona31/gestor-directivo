@@ -48,8 +48,8 @@ async function llenar(page: Page) {
   await page.locator('[data-campo="agregado"]').fill("1M1985OR");
   await page.locator('[data-campo="nombre"]').fill("Josué Prueba Canul");
   await elegirCie(page, "CIE-10", "fractura radio", "S52");
-  await eleccion(page, "¿De qué lado?", "Derecho");
   await elegirCie(page, "CIE-9", "reduccion abierta radio", "79.");
+  await page.locator('[data-buscador-cie="cie9"] [data-poner-lado="derecho"]').click();
   await eleccion(page, "¿Requiere material de osteosíntesis?", "Sí");
   await elegirSistema(page, "DHS", "Listo");
   await eleccion(page, "¿Está incapacitado?", "Sí");

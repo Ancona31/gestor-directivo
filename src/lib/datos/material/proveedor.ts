@@ -2,12 +2,14 @@ import { codigoDeSqlstate, type ErrorDeBase } from "@/lib/datos/errores";
 import { choqueDeError, type Choque, type Visto } from "@/lib/dominio/guardado";
 import { esFecha } from "@/lib/material/contratos";
 import {
+  canceladasDe,
   concentradoDe,
   lunesDe,
   NOTA_PROVEEDOR_MAX,
   proximosDe,
   solicitudesDe,
   sumarDias,
+  type CirugiaCancelada,
   type DiaDelProveedor,
   type LoQueVio,
   type ProximoPorProgramar,
@@ -55,6 +57,8 @@ function falloDe(error: ErrorDeBase): { codigo: FalloProveedor; error: string } 
 export interface PaginaDelProveedor {
   dia: DiaDelProveedor;
   solicitudes: SolicitudDelProveedor[];
+  /** Las que se cancelaron, para avisarlo sin interrumpir. */
+  canceladas: CirugiaCancelada[];
   proximos: ProximoPorProgramar[];
   concentrado: { semana: RenglonConcentrado[]; mes: RenglonConcentrado[] };
 }
@@ -68,19 +72,22 @@ export async function leerPaginaDelProveedor(
   if (d.error) return { ok: false, codigo: falloDe(d.error).codigo };
   const dia = d.data?.[0];
   if (!dia) return { ok: false, codigo: "otro" };
-  const [solicitudes, proximos, semana, mes] = await Promise.all([
+  const [solicitudes, canceladas, proximos, semana, mes] = await Promise.all([
     app.rpc("solicitudes_del_proveedor", {}),
+    app.rpc("cirugias_canceladas_del_proveedor"),
     app.rpc("proximos_por_programar"),
     app.rpc("concentrado_material_proveedor", { p_hasta: sumarDias(lunesDe(dia.hoy), 6) }),
     app.rpc("concentrado_material_proveedor", {}),
   ]);
-  const error = solicitudes.error ?? proximos.error ?? semana.error ?? mes.error;
+  const error =
+    solicitudes.error ?? canceladas.error ?? proximos.error ?? semana.error ?? mes.error;
   if (error) return { ok: false, codigo: falloDe(error).codigo };
   return {
     ok: true,
     valor: {
       dia: { hoy: dia.hoy, tope: dia.tope, zona: dia.zona },
       solicitudes: solicitudesDe(solicitudes.data),
+      canceladas: canceladasDe(canceladas.data),
       proximos: proximosDe(proximos.data),
       concentrado: { semana: concentradoDe(semana.data), mes: concentradoDe(mes.data) },
     },

@@ -45,6 +45,7 @@ const MOTIVO: Record<string, string> = {
   incapacidad: "Incapacidad",
   permiso: "Permiso",
   comision: "Comisión",
+  curso: "Curso o congreso",
   otro: "Ausencia",
 };
 

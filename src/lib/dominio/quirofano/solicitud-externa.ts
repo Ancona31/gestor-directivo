@@ -5,12 +5,13 @@
  * la carga que recibe esa función y el adaptador de la cola (`app.cola_externa`) a los renglones
  * del tablero (`PacienteCola`).
  *
+ * El lado no se pregunta (Ángel, 26-dic): va en lo que se escribe y la base lo lee de ahí.
+ *
  * El médico de base lo envía con su sesión (nombre y PIN); los residentes no. Solo se envía
  * completo y vigente. «Prolongada» la calcula la app (incapacidad.ts); el médico no la marca.
  */
 
 import { validarAgregado } from "../agregado";
-import { ladoDeTexto } from "../censo/diagnostico";
 import { nssParaGuardar, validarNssQuirofano } from "./nss";
 import { errorComplementoDe, type OpcionCie } from "./cie";
 import { diasEntre, fechaDiaMes } from "./dia";
@@ -27,15 +28,6 @@ import {
 } from "./vigencias";
 
 export type Ruta = "ambulatoria" | "con_ingreso";
-
-/** El lado del diagnóstico: se pregunta si el código lo admite (Ángel, 23-dic); nunca se deduce. */
-export type LadoSolicitud = "derecho" | "izquierdo" | "bilateral";
-
-export const LADOS: readonly { valor: LadoSolicitud; etiqueta: string }[] = [
-  { valor: "derecho", etiqueta: "Derecho" },
-  { valor: "izquierdo", etiqueta: "Izquierdo" },
-  { valor: "bilateral", etiqueta: "Bilateral" },
-];
 
 export const NOMBRE_RUTA: Record<Ruta, string> = {
   ambulatoria: "Ambulatoria",
@@ -67,7 +59,6 @@ export interface FormularioExterna {
   nombre: string;
   edad: string;
   diagnostico: { codigo: OpcionCie | null; texto: string };
-  lado: LadoSolicitud | null;
   operacion: { codigo: OpcionCie | null; texto: string };
   sangre: { requiere: boolean; paquetes: number | null; tipo: TipoSangre | null };
   material: { requiere: boolean | null; texto: string };
@@ -84,7 +75,6 @@ export function formularioVacio(): FormularioExterna {
     nombre: "",
     edad: "",
     diagnostico: { codigo: null, texto: "" },
-    lado: null,
     operacion: { codigo: null, texto: "" },
     sangre: { requiere: false, paquetes: null, tipo: null },
     material: { requiere: null, texto: "" },
@@ -97,18 +87,6 @@ export function formularioVacio(): FormularioExterna {
       vpa: { ok: false, fecha: "" },
     },
   };
-}
-
-/** ¿Hay que preguntar el lado? Lo dice el catálogo de diagnósticos. */
-export const pideLado = (f: Pick<FormularioExterna, "diagnostico">) =>
-  f.diagnostico.codigo?.admiteLado === true;
-
-/** El complemento dice otro lado que el elegido: se avisa, no se corrige solo. */
-export function ladoDistinto(
-  f: Pick<FormularioExterna, "diagnostico" | "lado">,
-): LadoSolicitud | null {
-  const escrito = ladoDeTexto(f.diagnostico.texto);
-  return pideLado(f) && f.lado && escrito && escrito !== f.lado ? (escrito as LadoSolicitud) : null;
 }
 
 const FECHA = /^\d{4}-\d{2}-\d{2}$/;
@@ -202,7 +180,6 @@ export function faltasPorPaso(
     falta(1, "diagnóstico", "El diagnóstico: búscalo y elígelo del catálogo");
   const dx = errorComplementoDe("cie10", f.diagnostico);
   if (dx) falta(1, "complemento del diagnóstico", dx);
-  if (pideLado(f) && !f.lado) falta(1, "lado", "El lado: derecho, izquierdo o bilateral");
   if (!f.operacion.codigo)
     falta(1, "operación", "La operación planeada: búscala y elígela del catálogo");
   const op = errorComplementoDe("cie9", f.operacion);
@@ -254,7 +231,6 @@ export interface CargaSolicitud {
   p_cirugia: {
     diagnostico_cie10: string | null;
     diagnostico_texto: string;
-    lado: LadoSolicitud | null;
     procedimiento_cie9: string | null;
     procedimiento_texto: string;
     procedimiento_id: string | null;
@@ -282,7 +258,6 @@ export function cargaSolicitud(f: FormularioExterna): CargaSolicitud {
     p_cirugia: {
       diagnostico_cie10: f.diagnostico.codigo?.codigo ?? null,
       diagnostico_texto: f.diagnostico.texto.replace(/\s+/g, " ").trim(),
-      lado: pideLado(f) ? f.lado : null,
       procedimiento_cie9: f.operacion.codigo?.codigo ?? null,
       procedimiento_texto: f.operacion.texto.replace(/\s+/g, " ").trim(),
       procedimiento_id: f.operacion.codigo?.procedimientoId ?? null,
@@ -412,17 +387,7 @@ export function pacienteDeColaExterna(f: FilaColaExterna): PacienteCola {
   };
 }
 
-// ── Mis solicitudes (`app.mis_solicitudes`) ────────────────────────────────────────────────────
-
-export type EstadoSolicitud = "en_cola" | "programada" | "suspendida" | "realizada" | "cancelada";
-
-export const ETIQUETA_ESTADO_SOLICITUD: Record<EstadoSolicitud, string> = {
-  en_cola: "En cola",
-  programada: "Programada",
-  suspendida: "Suspendida",
-  realizada: "Operada",
-  cancelada: "Cancelada",
-};
+// ── Mis solicitudes ────────────────────────────────────────────────────
 
 /** «En la cola desde el 3 de diciembre · espera 5 de 20 días hábiles». */
 export function textoEnCola(enviadaEl: string, espera: number, umbral: number): string {
@@ -432,38 +397,6 @@ export function textoEnCola(enviadaEl: string, espera: number, umbral: number): 
 }
 
 // ── Retirar una solicitud (QX, 0891; decisión del jefe, 11 dic) ────────────────────────────────
-
-/** Lo que se ve de una solicitud: su estado, o «Retirada» si se sacó de la cola. */
-export type EstadoVisibleSolicitud = EstadoSolicitud | "retirada";
-
-export const ETIQUETA_RETIRADA = "Retirada";
-
-/** El retiro lógico: cuándo, por qué y si lo hizo quien mira (si no, la jefatura). */
-export interface RetiroSolicitud {
-  en: string;
-  motivo: string;
-  porMi: boolean;
-}
-
-export function estadoVisible(s: {
-  estado: EstadoSolicitud;
-  retiro: RetiroSolicitud | null;
-}): EstadoVisibleSolicitud {
-  return s.retiro ? "retirada" : s.estado;
-}
-
-/**
- * ¿Se puede retirar? Solo mientras está en la cola SIN fecha (ni programada ni propuesta). El médico
- * retira la suya así; la jefatura, cualquiera así (con fecha, primero la desprograma). La base lo
- * vuelve a decidir (app.fn_retirar_externa).
- */
-export function sePuedeRetirar(s: {
-  estado: EstadoSolicitud;
-  programada: unknown;
-  retiro?: RetiroSolicitud | null;
-}): boolean {
-  return s.estado === "en_cola" && !s.programada && !s.retiro;
-}
 
 /** Motivos de un toque (como el motivo de la maqueta: «Otro» abre el campo). */
 export const MOTIVOS_RETIRO = [
@@ -480,9 +413,4 @@ export function motivoDeRetiro(elegido: string | null, otro: string): string | n
   const texto = (elegido === "Otro" ? otro : (elegido ?? "")).trim().replace(/\s+/g, " ");
   if (!texto) return null;
   return texto.slice(0, MOTIVO_RETIRO_MAX);
-}
-
-/** «Retirada el 3 de diciembre · Se resolvió sin cirugía» (y quién, si no fue quien mira). */
-export function textoRetiro(r: RetiroSolicitud, fecha: string): string {
-  return `Retirada el ${fechaDiaMes(fecha)}${r.porMi ? "" : " por la jefatura"} · ${r.motivo}`;
 }

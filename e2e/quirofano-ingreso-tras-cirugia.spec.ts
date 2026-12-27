@@ -21,7 +21,7 @@ import { quitarSesion } from "./apoyo/sesion";
  *  3. Falleció: pide la hora; entra y egresa en el mismo acto.
  *  4. Anular: solo el jefe, con motivo; con cama, primero se retira en Piso.
  *  5. «Falta ingresarlo»: complemento de más de 300 letras, se ve entero y se acorta a mano.
- *  6. La solicitud pregunta el lado, sin deducirlo del complemento.
+ *  6. La solicitud no pregunta el lado: se lee de lo escrito, avisa si falta y llega a Piso.
  *  7. Ya internado aquí: se liga y pregunta «¿Cómo sale?».
  * Sin encimarse a 390, plegable (600 y 820) y 1366, claro y oscuro. Datos ficticios.
  */
@@ -327,42 +327,46 @@ test("ya internado aquí: se liga a su ingreso y pregunta cómo sale", async ({ 
   await expect(destino(page)).toContainText("mismo ingreso, cama 308");
 });
 
-test("solicitud externa: pregunta el lado si el diagnóstico lo admite", async ({ page }) => {
+test("solicitud externa: el lado se lee de lo escrito; si falta avisa sin detener, y llega a Piso", async ({
+  page,
+}) => {
   const e = await sembrar();
   await page.goto(`/e/${await crearEnlacePersona(e.servicioId, e.j.medicos[0])}`);
   await expect(page).toHaveURL(/\/hoy$/);
   await page.goto("/quirofano/solicitar");
   const dx = page.locator('[data-buscador-cie="cie10"]');
-  const lado = page.locator("[data-lado]");
+  const op = page.locator('[data-buscador-cie="cie9"]');
   // En el teléfono el diagnóstico va en el segundo paso.
   const paso = page.locator('[data-paso="1"]');
   await expect(async () => {
     await paso.click();
     await expect(paso).toHaveAttribute("aria-current", "step", { timeout: 500 });
   }).toPass();
-  const buscar = async (texto: string, codigo: string) => {
-    await dx.getByRole("combobox").fill(texto);
+  const buscar = async (b: typeof dx, texto: string, codigo: string) => {
+    await b.getByRole("combobox").fill(texto);
     await page.getByRole("option").filter({ hasText: codigo }).first().click();
   };
-  await buscar("coxartrosis", "M16.1");
-  await expect(lado).toBeVisible();
-  // Lo escrito no lo contesta por el médico.
-  await dx.getByLabel("Complemento").fill("Coxartrosis primaria derecha grado 4");
-  await expect(lado.locator("input:checked")).toHaveCount(0);
+  const falta = page.locator('[data-aviso-lado="falta"]');
+  await buscar(dx, "coxartrosis", "M16.1");
+  await buscar(op, "protesis total de cadera", "81.51");
+  await expect(page.getByText("¿De qué lado?")).toHaveCount(0);
+  await expect(falta).toBeVisible();
+  // Avisa, pero no cuenta como faltante al enviar.
   await page.locator("[data-enviar]").click();
-  await expect(lado.getByRole("alert")).toHaveText("Falta el lado.");
-  await lado.locator("label").filter({ hasText: "Izquierdo" }).click();
-  await expect(lado).toContainText("Escribiste «derecho» en el complemento. Revísalo.");
+  await expect(page.getByText("Falta el lado.")).toHaveCount(0);
   await revisar(page, "solicitud-lado", 'section[aria-label="Cirugía"]');
-  await lado.locator("label").filter({ hasText: "Derecho" }).click();
-  await expect(lado).not.toContainText("Revísalo");
-  // Otro diagnóstico es otra pregunta; el que no lo admite no la hace.
+  // Lados distintos: lo dice, y tampoco detiene.
+  await dx.getByLabel("Complemento").fill("Coxartrosis primaria derecha grado 4");
+  await op.getByLabel("Complemento").fill("Prótesis total de cadera izquierda");
+  await expect(page.locator('[data-aviso-lado="distintos"]')).toBeVisible();
+  await op.getByLabel("Complemento").fill("Prótesis total de cadera derecha");
+  await expect(page.locator("[data-aviso-lado]")).toHaveCount(0);
+  // El que no tiene lado no avisa.
   await dx.getByRole("button", { name: "Cambiar" }).click();
-  await buscar("fractura radio", "S52");
-  await expect(lado.locator("input:checked")).toHaveCount(0);
-  await dx.getByRole("button", { name: "Cambiar" }).click();
-  await buscar("estenosis espinal", "M48.0");
-  await expect(lado).toHaveCount(0);
+  await buscar(dx, "estenosis espinal", "M48.0");
+  await dx.getByLabel("Complemento").fill("Estenosis espinal L4-L5");
+  await op.getByLabel("Complemento").fill("Descompresión lumbar");
+  await expect(page.locator("[data-aviso-lado]")).toHaveCount(0);
 });
 
 test("se pierde la respuesta al cambiar a dónde va o al anular: no dice que no se guardó", async ({

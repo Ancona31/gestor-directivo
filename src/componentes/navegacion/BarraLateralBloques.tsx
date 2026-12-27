@@ -40,6 +40,7 @@ import {
 } from "@/lib/navegacion/bloques";
 import { NOMBRE_PRODUCTO } from "@/lib/marca";
 import { buscarAjustes, parte, parteDeRuta, PARTES } from "@/lib/navegacion/configuracion";
+import { BotonTerminar } from "./BotonTerminar";
 import { MARCADOR_BUSCAR } from "./BuscadorConfiguracion";
 import { recordarUbicacion, useUbicacion } from "./ubicacion";
 import { useEntregaAbierta } from "./ventana-entrega";
@@ -608,7 +609,7 @@ export function BarraLateralBloques({
   );
 }
 
-/** Renglón de la persona al pie de la barra (con "Mi acceso" en un dispositivo propio). */
+/** Renglón de la persona al pie de la barra (con "Mi acceso" en un dispositivo propio y «Terminar» en la computadora del piso). */
 function FilaPersona({ persona }: { persona: PersonaMarco }) {
   const contenido = (
     <>
@@ -649,8 +650,11 @@ function FilaPersona({ persona }: { persona: PersonaMarco }) {
       />
     </EnlaceTransicion>
   ) : (
-    <div className={base} title={`${persona.nombre} · ${persona.rol}`}>
-      {contenido}
-    </div>
+    <>
+      <div className={base} title={`${persona.nombre} · ${persona.rol}`}>
+        {contenido}
+      </div>
+      {persona.compartida ? <BotonTerminar enBarra /> : null}
+    </>
   );
 }

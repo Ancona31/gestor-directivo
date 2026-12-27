@@ -9,8 +9,16 @@ import {
   Hoja,
   Icono,
   Interruptor,
+  useZona,
 } from "@/componentes/ui";
 import {
+  CambiarTambienElEnlace,
+  comoQuedoElEnlace,
+  enlaceAlQuitar,
+  type EnlaceAlQuitar,
+} from "@/componentes/quirofano/mesa/oficial/CambiarTambienElEnlace";
+import {
+  avisoAlQuitar,
   envioDe,
   estadoCanal,
   faltantes,
@@ -29,6 +37,7 @@ import {
   type PersonaColegiada,
   type ServicioDirectorio,
 } from "@/lib/dominio/quirofano/colegiada-personas";
+import { noSabemosSi } from "@/lib/dominio/quirofano/mesa/textos";
 import { fallaDeAccion, fallaDeAccionCallada } from "@/lib/navegacion/acciones";
 import {
   agregarPersonasAccion,
@@ -89,7 +98,8 @@ export function PanelPersonas({
   const [elegida, setElegida] = useState<string | null>(inicial.personas[0]?.personalId ?? null);
   const [vista, setVista] = useState<"lista" | "persona">("lista");
   const [agregar, setAgregar] = useState<"una" | "varias" | null>(null);
-  const [quitar, setQuitar] = useState<PersonaColegiada | null>(null);
+  const [quitar, setQuitar] = useState<(EnlaceAlQuitar & { p: PersonaColegiada }) | null>(null);
+  const zona = useZona();
   const [codigo, setCodigo] = useState<PersonaColegiada | null>(null);
   const [telefono, setTelefono] = useState<PersonaColegiada | null>(null);
   const [cerrar, setCerrar] = useState<PersonaColegiada | null>(null);
@@ -114,6 +124,36 @@ export function PanelPersonas({
   async function recargar() {
     const d = await leerDirectorioAccion().catch(fallaDeAccionCallada);
     if (d) setDir(d);
+    return d;
+  }
+
+  async function pedirQuitar(p: PersonaColegiada) {
+    setOcupado(true);
+    const enlace = await enlaceAlQuitar();
+    setOcupado(false);
+    setQuitar({ p, ...enlace });
+  }
+
+  /** Quita y, si se pidió, cambia el enlace en el mismo guardado; dice cómo quedaron los dos. */
+  async function quitarA({ p, enlace, cambiar }: NonNullable<typeof quitar>) {
+    setQuitar(null);
+    setOcupado(true);
+    const visto = cambiar ? enlace : null;
+    const r = await quitarPersonaAccion(p.personalId, visto).catch(fallaDeAccionCallada);
+    const d = await recargar();
+    // Sin respuesta, pero ya no está: sí se quitó.
+    const sinRespuesta = !r && d && !d.personas.some((x) => x.personalId === p.personalId);
+    if (!r?.ok && !sinRespuesta) {
+      setOcupado(false);
+      avisar({ titulo: r?.error ?? noSabemosSi("se quitó"), tono: "rojo" });
+      return;
+    }
+    // Quitada de antes, o sin respuesta: el enlace se mira para decir cómo está.
+    const texto = visto && (await comoQuedoElEnlace(visto, r?.ok ? r.enlace : null, zona));
+    setOcupado(false);
+    setVista("lista");
+    setElegida(null);
+    avisar(avisoAlQuitar(p.nombre, r?.ok ? r.yaQuitada : null, texto, zona));
   }
 
   function abrir(id: string) {
@@ -321,7 +361,7 @@ export function PanelPersonas({
                 const id = persona.personalId;
                 deAcceso(() => quitarEsperaColegiada(id), "Ya puede volver a intentar con su PIN.");
               }}
-              alQuitar={() => setQuitar(persona)}
+              alQuitar={() => void pedirQuitar(persona)}
             />
           ) : (
             <div className="cq-editor">
@@ -354,33 +394,23 @@ export function PanelPersonas({
         alCerrar={() => setQuitar(null)}
         icono="persona"
         tonoIcono="rojo"
-        titulo={quitar ? `¿Quitar a ${quitar.nombre}?` : ""}
-        mensaje="Deja de recibir el enlace público y ya no puede entrar a la colegiada. Lo que hizo queda en el historial."
+        titulo={quitar ? `¿Quitar a ${quitar.p.nombre}?` : ""}
+        mensaje={
+          <>
+            Ya no puede entrar a la colegiada. Lo que hizo queda en el historial.
+            <CambiarTambienElEnlace
+              de={quitar}
+              alCambiar={(cambiar) => setQuitar((q) => q && { ...q, cambiar })}
+            />
+          </>
+        }
         acciones={[
           { etiqueta: "Cancelar", estilo: "cancelar", alElegir: () => setQuitar(null) },
           {
             etiqueta: "Quitar",
             estilo: "destructiva",
             alElegir: () => {
-              const p = quitar;
-              setQuitar(null);
-              if (!p) return;
-              setOcupado(true);
-              void (async () => {
-                const r = await quitarPersonaAccion(p.personalId).catch(fallaDeAccion);
-                setOcupado(false);
-                if (!r?.ok) {
-                  avisar({ titulo: r?.error ?? "No se pudo. Vuelve a intentarlo.", tono: "rojo" });
-                  return;
-                }
-                setVista("lista");
-                setElegida(null);
-                await recargar();
-                avisar({
-                  titulo: `Se quitó a ${p.nombre}.`,
-                  mensaje: "Ya no entra ni recibe el enlace.",
-                });
-              })();
+              if (quitar) void quitarA(quitar);
             },
           },
         ]}
@@ -864,7 +894,7 @@ function Editor({
       </div>
       <Pie>
         {textoEnvio(p)}
-        {f.length ? "" : "."} Se manda solo al cerrar la colegiada.
+        {f.length ? "" : "."} Todavía no sale ningún mensaje: el enlace lo comparte el moderador.
       </Pie>
 
       <Titulo>Acceso</Titulo>
@@ -955,7 +985,7 @@ function Editor({
           >
             Quitar de la colegiada
           </Boton>
-          <p>Deja de recibir el enlace y ya no puede entrar. Lo que hizo queda en el historial.</p>
+          <p>Ya no puede entrar a la colegiada. Lo que hizo queda en el historial.</p>
         </div>
       )}
     </section>

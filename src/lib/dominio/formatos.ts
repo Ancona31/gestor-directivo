@@ -1025,7 +1025,8 @@ export function contenidoInicial<F extends Formato>(
       // tiene renglón y el estudio escrito, en «Otros».
       const marcados =
         tipo === "lab_especial" ? estudiosDePendiente({ tipo, datos: pendiente?.datos }) : null;
-      if (marcados) {
+      // Lo que salió del texto se pide con sus palabras («Química sanguínea»), como siempre.
+      if (marcados && !marcados.delTexto) {
         const sueltos: string[] = [];
         for (const k of marcados.estudios) {
           const b = ESTUDIO_EN_CATALOGO[k];

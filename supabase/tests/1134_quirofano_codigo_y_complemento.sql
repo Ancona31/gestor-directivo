@@ -6,15 +6,14 @@
 -- (Ortopedia A, la que se prueba) y B (Ortopedia B, la vecina, en otra zona horaria).
 -- 0. Forma: disparador en las tres tablas; el complemento de las pendientes ya no es obligatorio;
 --    la función nueva es pura y sin tablas.
--- 1. Solicitud de consulta externa: con complemento, tal cual; vacío o igual al catálogo (sin
---    acentos ni mayúsculas), rechazado (1136); código inválido o sin código, rechazado. Lo que se lee: código, complemento y nombre del
+-- 1. Solicitud de consulta externa: con complemento, tal cual; vacío, rechazado (1136);
+--    igual al catálogo, se acepta y se guarda (1408); código inválido o sin código, rechazado. Lo que se lee: código, complemento y nombre del
 --    catálogo por separado; lo que se muestra, el complemento o, sin él, el nombre del catálogo.
 -- 2. Urgencia: igual.
 -- 3. Cierre (1135): «no fue la planeada» exige el código; el complemento vacío no se rellena.
 -- 4. Colegiada: el formulario corto ya no rellena; pendientes y cirugías de otros servicios
 --    guardan el complemento vacío.
--- 5. Datos existentes: el texto igual al nombre del catálogo de su código queda vacío; el distinto
---    se conserva (lo que hace la migración, fila por fila).
+-- 5. Datos existentes: el disparador ya no vacía el texto igual al nombre del catálogo (1408).
 -- 6. La vecina no ve nada de A.
 -- 7. Con 1133 (Piso pinta desde el catálogo): una cirugía SIN complemento se lee en Piso con el
 --    nombre del catálogo, nunca vacía (auxiliares de Piso y el ingreso posquirúrgico, como Piso
@@ -25,6 +24,17 @@ begin;
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 
+-- 1408: lo que ahora sí se acepta, sin dejarlo guardado: 'sirve' o el error.
+create or replace function pg_temp.sirve(consulta text) returns text
+language plpgsql as $$
+begin
+  begin
+    execute consulta;
+    raise exception 'sirve' using errcode = 'ZZ999';
+  exception when others then
+    return case when sqlstate = 'ZZ999' then 'sirve' else sqlstate || ': ' || sqlerrm end;
+  end;
+end $$;
 create or replace function pg_temp.error_de(consulta text) returns text
 language plpgsql as $$
 begin
@@ -182,13 +192,12 @@ begin
   c := pg_temp.cx(pg_temp.cirugia_de(s));
   assert c.diagnostico_texto = 'Fractura de radio distal derecho, AO 23-C2', c.diagnostico_texto;
   assert c.procedimiento_planeado_texto = 'RAFI de radio con placa volar', c.procedimiento_planeado_texto;
-  -- Lo mismo que el nombre del catálogo (con otras mayúsculas y sin acentos): no es complemento
-  -- y, desde 1136, se rechaza (antes se guardaba vacío).
-  assert pg_temp.error_de(format('select pg_temp.externa(%L, %L, %L)', '4316207774', upper(pg_temp.cat10('S52.3')),
-                                 'RAFI de radio')) like '22023:%complemento del diagnóstico%';
-  assert pg_temp.error_de(format('select pg_temp.externa(%L, %L, %L)', '4316207774', 'Fx de radio',
-                                 translate(pg_temp.cat9('79.32'), 'áéíóúÁÉÍÓÚ', 'aeiouAEIOU')))
-         like '22023:%complemento de la operación%';
+  -- Lo mismo que el nombre del catálogo: desde 1408 es un complemento y se guarda tal cual.
+  s := pg_temp.externa('4316207774', pg_temp.cat10('S52.3'), upper(pg_temp.cat9('79.32')));
+  c := pg_temp.cx(pg_temp.cirugia_de(s));
+  assert c.diagnostico_texto = pg_temp.cat10('S52.3')
+         and c.procedimiento_planeado_texto = upper(pg_temp.cat9('79.32')),
+         row(c.diagnostico_texto, c.procedimiento_planeado_texto)::text;
   -- Código obligatorio: inválido o ausente, rechazado.
   assert pg_temp.error_de(format('select pg_temp.externa(%L, %L, %L, %L, %L)', '4316207782', '', 'RAFI', 'S52.3', '79.9Z'))
          like '22023:%';
@@ -286,8 +295,7 @@ begin
   assert d like '%if v_cie9 is null then%Falta buscar la cirugía que se hizo%', 'el código es obligatorio';
   assert d not like '%v_texto := coalesce(v_texto, (select x.descripcion from public.cat_cie9%', 'no rellena';
 end $$;
--- Lo realizado guardado con el nombre del catálogo de su código (como lo dejaba el cierre) queda
--- vacío; un complemento propio, no.
+-- Lo realizado se guarda como lo escribió el médico, aunque sea el nombre del catálogo (1408).
 do $$
 declare x public.cirugias;
 begin
@@ -295,14 +303,14 @@ begin
      set procedimiento_realizado_cie9 = '79.35', procedimiento_realizado_texto = lower(pg_temp.cat9('79.35'))
    where id = (select id from ids where k = 'urg_sin');
   x := pg_temp.cx((select id from ids where k = 'urg_sin'));
-  assert x.procedimiento_realizado_cie9 = '79.35' and x.procedimiento_realizado_texto is null,
+  assert x.procedimiento_realizado_cie9 = '79.35' and x.procedimiento_realizado_texto = lower(pg_temp.cat9('79.35')),
          row(x.procedimiento_realizado_texto)::text;
   update public.cirugias set procedimiento_realizado_texto = 'Clavo centromedular bloqueado'
    where id = (select id from ids where k = 'urg_sin');
   assert (pg_temp.cx((select id from ids where k = 'urg_sin'))).procedimiento_realizado_texto = 'Clavo centromedular bloqueado';
-  -- Cambiar el código no deja el nombre de otro código: si el texto era el nombre del NUEVO, se vacía.
+  -- En blanco sí queda vacío.
   update public.cirugias set procedimiento_realizado_cie9 = '79.36',
-                             procedimiento_realizado_texto = pg_temp.cat9('79.36')
+                             procedimiento_realizado_texto = '   '
    where id = (select id from ids where k = 'urg_sin');
   assert (pg_temp.cx((select id from ids where k = 'urg_sin'))).procedimiento_realizado_texto is null;
 end $$;
@@ -351,16 +359,15 @@ begin
   select * into p from public.colegiada_pendientes where id = pg_temp.u('b7');
   assert p.diagnostico_texto is null and p.procedimiento_texto is null;
   select * into p from public.colegiada_pendientes where id = pg_temp.u('b8');
-  assert p.diagnostico_texto is null and p.procedimiento_texto = 'NLPC derecha',
+  assert p.diagnostico_texto = pg_temp.cat10('N20.0') and p.procedimiento_texto = 'NLPC derecha',
          row(p.diagnostico_texto, p.procedimiento_texto)::text;
-  -- Lo que lee la pantalla: el complemento (vacío) y el nombre del catálogo aparte.
+  -- Lo que lee la pantalla: el complemento y el nombre del catálogo aparte.
   assert app.colegiada_pendiente_json(p) ->> 'diagnostico_catalogo' = pg_temp.cat10('N20.0');
-  assert app.colegiada_pendiente_json(p) -> 'diagnostico' = 'null';
+  assert app.colegiada_pendiente_json(p) ->> 'diagnostico' = pg_temp.cat10('N20.0');
   assert app.colegiada_pendiente_json(p) ->> 'procedimiento' = 'NLPC derecha';
 end $$;
 
--- ── 5. Datos existentes: la limpieza de la migración ───────────────────────────────────────────
--- Filas «de antes» (sin la regla): el nombre del catálogo copiado y un complemento propio.
+-- ── 5. Datos existentes: el disparador no vacía lo que escribió el médico (1408) ────────────────
 alter table public.cirugias disable trigger complemento_aparte;
 update public.cirugias
    set diagnostico_texto = pg_temp.cat10('S52.3'), procedimiento_planeado_texto = upper(pg_temp.cat9('79.32'))
@@ -370,14 +377,13 @@ do $$
 declare x public.cirugias;
 begin
   x := pg_temp.cx(pg_temp.cirugia_de((select id from ids where k = 'sin')));
-  assert x.diagnostico_texto = pg_temp.cat10('S52.3'), 'la fila vieja trae el nombre copiado';
-  -- Lo mismo que hace 1134 (el disparador limpia fila por fila).
   update public.cirugias c set diagnostico_texto = c.diagnostico_texto
    where c.id in (pg_temp.cirugia_de((select id from ids where k = 'sin')),
                   pg_temp.cirugia_de((select id from ids where k = 'con')));
   x := pg_temp.cx(pg_temp.cirugia_de((select id from ids where k = 'sin')));
-  assert x.diagnostico_texto is null and x.procedimiento_planeado_texto is null,
+  assert x.diagnostico_texto = pg_temp.cat10('S52.3') and x.procedimiento_planeado_texto = upper(pg_temp.cat9('79.32')),
          row(x.diagnostico_texto, x.procedimiento_planeado_texto)::text;
+  perform pg_temp.vaciar(x.id);
   -- Distinto del catálogo: se conserva como complemento.
   x := pg_temp.cx(pg_temp.cirugia_de((select id from ids where k = 'con')));
   assert x.diagnostico_texto = 'Fractura de radio distal derecho, AO 23-C2'

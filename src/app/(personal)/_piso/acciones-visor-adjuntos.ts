@@ -4,7 +4,11 @@ import { NO_SE_PUDO_COMPROBAR, SIN_COMPROBAR } from "@/lib/acceso/sin-comprobar"
 import { anularArchivo, ErrorCenso, leerAdjuntos } from "@/lib/datos/censo";
 import { capturaVigente, type ClienteDeCaptura } from "@/lib/datos/censo/exigir-captura";
 import type { Adjunto } from "@/lib/dominio/censo";
-import { registrarAdjuntoCompartido, urlDeAdjunto } from "@/lib/servidor/adjuntos";
+import {
+  registrarAdjuntoCompartido,
+  registrarAdjuntoImpreso,
+  urlDeAdjunto,
+} from "@/lib/servidor/adjuntos";
 
 /**
  * Lo que necesitan el visor de adjuntos y la tira de estudios, desde cualquier pantalla (ficha,
@@ -55,6 +59,14 @@ export async function urlDeDescarga(
 export async function registrarCompartido(archivoId: string): Promise<ResultadoAdjuntos> {
   return conSesion(async (c) => {
     await registrarAdjuntoCompartido(c, archivoId);
+    return undefined;
+  });
+}
+
+/** Antes de abrir la ventana de imprimir: sin este registro no se imprime. */
+export async function registrarImpreso(archivoId: string): Promise<ResultadoAdjuntos> {
+  return conSesion(async (c) => {
+    await registrarAdjuntoImpreso(c, archivoId);
     return undefined;
   });
 }

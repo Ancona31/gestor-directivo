@@ -68,17 +68,20 @@ export function MarcoBloques({
   const esJefe = persona?.esJefe ?? soloJefatura;
   // Quirófano tiene su propia barra (Mi servicio, Colegiada, Solicitudes, Más), según quién mira.
   const enQuirofano = vista.tipo === "bloque" && vista.bloque.clave === "quirofano";
-  const pestanas = pantallaCompleta
-    ? null
-    : enQuirofano
-      ? persona
-        ? pestanasDeQuirofano(persona.tipo, esJefe)
-        : []
-      : esJefe
-        ? vista.tipo === "bloque"
-          ? vista.bloque.pestanas
-          : null
-        : BLOQUE_DEL_PERSONAL.pestanas;
+  // Administrativo es una sola pantalla: sin pestañas (la píldora regresa a los demás módulos).
+  const sinPestanas = vista.tipo === "bloque" && vista.bloque.pestanas.length === 0;
+  const pestanas =
+    pantallaCompleta || sinPestanas
+      ? null
+      : enQuirofano
+        ? persona
+          ? pestanasDeQuirofano(persona.tipo, esJefe)
+          : []
+        : esJefe
+          ? vista.tipo === "bloque"
+            ? vista.bloque.pestanas
+            : null
+          : BLOQUE_DEL_PERSONAL.pestanas;
 
   return (
     <div

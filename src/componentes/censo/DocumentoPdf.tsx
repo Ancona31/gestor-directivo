@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { registrarCompartido } from "@/app/(personal)/_piso/acciones-visor-adjuntos";
+import { registrarImpreso } from "@/app/(personal)/_piso/acciones-visor-adjuntos";
 import { LectorPDF, papel } from "@/componentes/pdf";
 import type { Adjunto } from "@/lib/dominio/censo";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
@@ -13,7 +13,7 @@ import { useAbrirArchivo } from "./fotos/ConservarFotos";
  * `senal` (se cerró o se pasó a otro documento) no se abre nada ni hay qué decir.
  */
 async function imprimir(a: Adjunto, documento: Blob, senal: AbortSignal): Promise<string | null> {
-  const r = await registrarCompartido(a.archivo_id).catch(
+  const r = await registrarImpreso(a.archivo_id).catch(
     siFallaLaAccion(() => ({
       ok: false as const,
       error: "No hubo respuesta del servidor. Revisa la conexión.",

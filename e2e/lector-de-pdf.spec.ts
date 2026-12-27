@@ -9,6 +9,7 @@ import {
   haySupabase,
   ipDePrueba,
   motivoSinSupabase,
+  psql,
   sembrarJefatura,
   type Jefatura,
 } from "./apoyo/supabase";
@@ -298,7 +299,7 @@ test("en la computadora: teclas, Ctrl con la rueda, arrastrar e imprimir con su 
 }) => {
   const { j, d, estanciaId } = await servicio();
   const [a, b] = [await hojas(taller, ["h", "h", "h"]), await hojas(taller, ["v"])];
-  await subir(d, estanciaId, "Censo de prueba", pdfDe(a), 3);
+  const censo = await subir(d, estanciaId, "Censo de prueba", pdfDe(a), 3);
   await subir(d, estanciaId, "Nota de prueba", pdfDe(b), 1);
   const { ctx, page } = await entrar(browser, j, false);
   await page.addInitScript(() => {
@@ -350,6 +351,23 @@ test("en la computadora: teclas, Ctrl con la rueda, arrastrar e imprimir con su 
   await expect
     .poll(() => page.evaluate(() => (window as unknown as { hojasImpresas: number }).hojasImpresas))
     .toBe(3);
+  // En la bitácora queda «imprimir», no «compartir».
+  expect(
+    psql(`select string_agg(accion::text, ',') from auditoria.lecturas
+           where objeto_id = '${censo}' and accion in ('imprimir', 'compartir')`),
+  ).toBe("imprimir");
+
+  // Sin red falla enseguida: lo que dice no se va con la alerta que se cierra.
+  await ctx.setOffline(true);
+  await lector.getByRole("button", { name: "Imprimir" }).click();
+  await aviso.getByRole("button", { name: "Continuar" }).click();
+  const falla = page.getByText("No hubo respuesta del servidor. Revisa la conexión.");
+  await expect(falla).toBeVisible();
+  await expect(aviso).toBeHidden();
+  await page.waitForTimeout(1500);
+  await expect(falla).toBeVisible();
+  await ctx.setOffline(false);
+  await expect(falla).toBeHidden();
 
   // Descargar, con su aviso y el nombre neutro.
   await lector.getByRole("button", { name: "Descargar" }).click();

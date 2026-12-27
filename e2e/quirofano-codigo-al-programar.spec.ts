@@ -200,7 +200,7 @@ const operacionDe = (estancia: string) =>
 
 /**
  * La hoja pide la operación: búsqueda inicial con el texto de Piso, «Programar» apagado y la razón;
- * se elige la primera opción, se añade lo escrito al complemento con un toque. Devuelve el código.
+ * se elige la primera opción y lo escrito ya queda en el complemento, sin otro toque. Devuelve el código.
  */
 async function pedirOperacion(page: Page, hoja: Locator): Promise<string> {
   const bloque = hoja.locator("[data-codigo-operacion]");
@@ -213,15 +213,11 @@ async function pedirOperacion(page: Page, hoja: Locator): Promise<string> {
   await expect(opcion).toBeVisible({ timeout: 15_000 });
   const codigo = (await opcion.getAttribute("data-codigo"))!;
   await opcion.click();
-  // Lo de Piso se ofrece al complemento con un toque; el complemento empieza vacío.
+  // Lo de Piso ya está en el complemento, con el cursor al final: no falta ningún toque.
   const complemento = bloque.getByRole("textbox", { name: /Complemento/ });
-  await expect(complemento).toHaveValue("");
-  await expect(programar).toBeDisabled();
-  await expect(bloque.locator("[data-resto-complemento]")).toContainText(
-    `También escribiste: ${TRATAMIENTO}`,
-  );
-  await bloque.getByRole("button", { name: "Añadir al complemento" }).click();
   await expect(complemento).toHaveValue(TRATAMIENTO);
+  await expect(complemento).toBeFocused();
+  await expect(bloque.getByRole("button", { name: "Añadir al complemento" })).toHaveCount(0);
   await expect(programar).toBeEnabled();
   return codigo;
 }

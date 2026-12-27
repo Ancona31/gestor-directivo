@@ -24,6 +24,7 @@ vi.mock("../acciones", () => ({
   asignarGuardia: guardado,
   cambiarRotacion: guardado,
   guardarDatoDePersona: guardado,
+  guardarAjustesDelServicio: guardado,
 }));
 vi.mock("../servicio/acciones-tipo", () => ({ tipoHospitalAccion: guardado }));
 vi.mock("./useTarjetaDeChoque", () => ({
@@ -43,8 +44,10 @@ vi.mock("./Pregunta", () => ({
   },
 }));
 
+import { congelar } from "@/lib/dominio/guardado";
 import type { PersonaFicha } from "../datos";
 import { TipoHospital } from "../servicio/TipoHospital";
+import { useAjustesDelServicio } from "./useAjustesDelServicio";
 import { useGuardadosDePersona } from "./useGuardadosDePersona";
 
 const regreso = (dato: string, ahora: unknown) => ({
@@ -112,6 +115,19 @@ describe("«Poner lo mío» cuando la otra persona regresó el dato", () => {
   it("la guardia", async () => {
     const guardar = ficha().guardia(persona);
     expect(await claves(() => guardar("g2"), regreso("guardia", "g1"))).toEqual(BIEN);
+  });
+  it("las camas censables", async () => {
+    let g!: ReturnType<typeof useAjustesDelServicio>;
+    function Prueba() {
+      g = useAjustesDelServicio({
+        guardar: ((a: () => unknown) => a()) as never,
+        limpiar: () => {},
+      });
+      return null;
+    }
+    renderToStaticMarkup(<Prueba />);
+    const ajuste = { nuevo: { camas: 25 }, visto: congelar({ camas: 20 }), mensaje: "" };
+    expect(await claves(() => g.guardarAjuste(ajuste), regreso("camas", 20))).toEqual(BIEN);
   });
   it("el tipo de hospital", async () => {
     const actual = { tipo: null, nivel: 2, juego: "CAISN", umbralUrgenciasHoras: null };

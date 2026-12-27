@@ -45,13 +45,21 @@ test("jefe: todos los módulos en todas las pantallas; los que faltan, con «pro
 }) => {
   const j = await sembrarJefatura();
   await entrarJefe(page, j);
-  for (const ruta of ["/jefatura", "/hoy", "/quirofano", "/quirofano/colegiada"]) {
+  for (const ruta of [
+    "/jefatura",
+    "/hoy",
+    "/quirofano",
+    "/quirofano/colegiada",
+    "/administrativo",
+  ]) {
     await page.goto(ruta);
-    await expect.poll(() => modulos(page), { message: ruta }).toEqual(["piso", "quirofano"]);
-    for (const n of ["Censo", "Colegiada", "Solicitudes", "Ajustes de quirófano"])
+    await expect
+      .poll(() => modulos(page), { message: ruta })
+      .toEqual(["piso", "quirofano", "administrativo"]);
+    for (const n of ["Censo", "Calendario", "Colegiada", "Solicitudes", "Ajustes de quirófano"])
       await expect(enlace(page, n), `${ruta}: ${n}`).toBeVisible();
     const pronto = lateral(page).locator("[data-bloque-pronto]");
-    await expect(pronto).toHaveText(["Administrativopronto", "Indicadorespronto"]);
+    await expect(pronto).toHaveText(["Indicadorespronto"]);
     await expect(pronto.locator("a, button, [tabindex]")).toHaveCount(0);
   }
   // Inicio conserva su tablero; Configuración, lo suyo: volver, buscador y siete partes.
@@ -71,7 +79,7 @@ test("médico y residente: solo los suyos y solo lo autorizado", async ({ page }
     [j.residente, ["Mi servicio"]],
   ] as const) {
     await entrar(page, j.servicioId, nombre);
-    expect(await modulos(page)).toEqual(["piso", "quirofano"]);
+    expect(await modulos(page)).toEqual(["piso", "quirofano", "administrativo"]);
     await expect(lateral(page).locator("[data-modulo='quirofano']").getByRole("link")).toHaveText([
       ...quirofano,
     ]);
@@ -164,6 +172,7 @@ test("tira plegada: un módulo cerrado es un ícono que lo abre, más la pantall
   await esperarHidratacion(cabeza(page, "piso"));
   await cabeza(page, "piso").click();
   await cabeza(page, "quirofano").click();
+  await cabeza(page, "administrativo").click();
   await page.getByRole("button", { name: "Plegar la barra lateral" }).click();
   await expect(lateral(page).getByRole("button", { name: "Abrir Piso" })).toBeVisible();
   await expect(enlace(page, "Censo")).toBeVisible();

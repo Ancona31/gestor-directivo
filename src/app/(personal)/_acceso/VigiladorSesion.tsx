@@ -9,25 +9,21 @@ import {
   useTransition,
   type ComponentProps,
 } from "react";
-import { Alerta, Boton, useZona } from "@/componentes/ui";
+import { BotonTerminar } from "@/componentes/navegacion/BotonTerminar";
+import { Alerta, useZona } from "@/componentes/ui";
 import { fechaHoraEn } from "@/lib/dominio/fechas";
 import { RUTA_DESBLOQUEAR, rutaDeAcceso } from "@/lib/acceso/rutas-acceso";
 import { crearSalida } from "@/lib/acceso/salida-por-sesion";
 import { crearVigilante, esUsoReal, EVENTOS_DE_USO } from "@/lib/acceso/vigilante-inactividad";
-import { salirConCuidado } from "@/lib/navegacion/antes-de-salir";
 import { guardarAccion } from "@/lib/navegacion/acciones";
 import { esperarRed } from "@/lib/navegacion/sin-red";
-import { dejarPestana, soltarPestana } from "@/lib/navegacion/pestana";
+import { soltarPestana } from "@/lib/navegacion/pestana";
 import {
   alPedirRevisarSesion,
   alVencerLaSesion,
   anunciarSesionCerrada,
 } from "@/lib/navegacion/sesion-cerrada";
-import {
-  bloquearAhora,
-  cerrarMiDispositivo,
-  marcarAvisoLeido,
-} from "@/lib/servidor/acceso-personal";
+import { cerrarMiDispositivo, marcarAvisoLeido } from "@/lib/servidor/acceso-personal";
 import { CubiertaSesion, destaparPantalla, taparPantalla } from "./CubiertaSesion";
 import { VigiladorCuenta } from "./VigiladorCuenta";
 
@@ -66,7 +62,8 @@ function irADesbloquear(ruta: string) {
  * (como mucho cada 30 s) y, pasado el tiempo sin uso, lleva a la pantalla de desbloqueo
  * (vigilante-inactividad.ts). Es solo comodidad: el bloqueo de verdad lo aplica la base (0080), que
  * deja de reconocer la sesión. En las pantallas de primer ingreso avisa el uso pero no saca de ahí.
- * En la computadora del piso muestra "Terminar" siempre a la vista. Con la cuenta del jefe (sin
+ * En la computadora del piso, "Terminar" siempre está a la vista: bajo el nombre en la barra lateral y,
+ * donde no hay barra, flotando arriba. Con la cuenta del jefe (sin
  * dispositivo), vigila su confirmación de 12 h desde el último uso (VigiladorCuenta, 0603).
  */
 export function VigiladorSesion() {
@@ -81,7 +78,7 @@ export function VigiladorSesion() {
 function Vigilador() {
   const ruta = usePathname();
   const [estado, setEstado] = useState<Estado | null>(null);
-  const [terminando, iniciar] = useTransition();
+  const [, iniciar] = useTransition();
   const rutaActual = useRef(ruta);
   const [atendidos, setAtendidos] = useState<string[]>([]);
   const aviso = estado?.avisos?.find((a) => !atendidos.includes(a.id)) ?? null;
@@ -235,34 +232,11 @@ function Vigilador() {
   if (!estado?.compartida || estado.estado !== "vigente" || rutaDeAcceso(ruta))
     return alertaDispositivo;
   return (
-    <div className="pointer-events-none fixed top-[max(0.75rem,var(--zona-superior))] right-4 z-40">
-      <Boton
-        variante="vidrio"
-        tamano="compacto"
-        icono="cruz"
-        className="pointer-events-auto"
-        cargando={terminando}
-        textoCargando="Terminando…"
-        onClick={() =>
-          // Sin respuesta, se avisa y se queda aquí: irse haría creer que ya terminó.
-          salirConCuidado(() =>
-            guardarAccion(
-              iniciar,
-              {
-                nombre: "Terminar",
-                accion: bloquearAhora,
-                args: () => [],
-                repetible: true,
-                sinValor: true,
-              },
-              // Quien sigue no hereda nada de la pantalla ni del nombre elegido.
-              () => dejarPestana(RUTA_DESBLOQUEAR),
-            ),
-          )
-        }
-      >
-        Terminar
-      </Boton>
+    <div
+      data-terminar-flotante=""
+      className="pointer-events-none fixed top-[max(0.75rem,var(--zona-superior))] right-4 z-40"
+    >
+      <BotonTerminar />
     </div>
   );
 }

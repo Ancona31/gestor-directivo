@@ -50,6 +50,8 @@ export const RUTAS_PERSONAL = [
   // Quirófano del servicio (0850): jefe, suplente, médicos de base y residentes. La colegiada y el
   // proveedor siguen confinados en su pantalla (proxy).
   "/quirofano",
+  // Administrativo (fase 11): el Calendario, para todo el servicio.
+  "/administrativo",
 ] as const;
 
 export {
@@ -100,6 +102,7 @@ const PISO_DEL_JEFE = [
   "/pendientes",
   "/tema",
   "/quirofano",
+  "/administrativo",
   "/configuracion",
 ] as const;
 

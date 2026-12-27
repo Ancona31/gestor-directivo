@@ -246,7 +246,8 @@ for (const ancho of [390, 639, 640, 1280, 1440]) {
           await una(page, d.id[caso]).click({ position: { x: 24, y: 18 } });
           const detalle = page.locator("[data-detalle-solicitud]");
           await expect(detalle).toHaveCount(1);
-          await expect(detalle.locator('[data-archivos-punto="vpa"]')).toBeVisible();
+          // Las cerradas ya no se actualizan.
+          await expect(detalle.locator("[data-estudio]")).toHaveCount(caso === "quitada" ? 0 : 3);
           await page.waitForTimeout(350);
           await captura(page, `${ancho}-${tema}-detalle-${caso}`);
           expect(
@@ -256,7 +257,7 @@ for (const ancho of [390, 639, 640, 1280, 1440]) {
           await expect(detalle).toContainText(
             {
               larga: "Prioritario",
-              vencida: "Laboratorios vencidos",
+              vencida: "Venció el",
               suspendida: "Falta: Gasas y suturas",
               programada: telefono ? "Programada para el" : "Programada",
               quitada: "Solicitud duplicada",
@@ -306,9 +307,9 @@ for (const ancho of [1280, 1440]) {
       const mias = await medir();
       await captura(page, `${ancho}-mias`);
       expect(mias.columnas).toEqual(
-        jefatura.columnas.filter((c) => !/^(Médico que solicita|Material · sangre)$/.test(c)),
+        jefatura.columnas.filter((c) => !/^Médico que solicita$/.test(c)),
       );
-      expect(mias.columnas).toHaveLength(7);
+      expect(mias.columnas).toHaveLength(8);
       expect(mias.filtros).toEqual(jefatura.filtros);
       expect(mias.tabla).toEqual(jefatura.tabla);
       expect(mias.fila.x).toBe(jefatura.fila.x);

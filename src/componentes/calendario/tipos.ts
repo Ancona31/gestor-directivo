@@ -29,7 +29,8 @@ export type EstadoCirugia =
   | "suspendida";
 
 /** Igual que `ausentismos.tipo`. */
-export type MotivoAusencia = "vacaciones" | "incapacidad" | "permiso" | "comision" | "otro";
+export type MotivoAusencia =
+  "vacaciones" | "incapacidad" | "permiso" | "comision" | "curso" | "otro";
 
 export type EstadoAusencia = "con_suplente" | "sin_suplente";
 

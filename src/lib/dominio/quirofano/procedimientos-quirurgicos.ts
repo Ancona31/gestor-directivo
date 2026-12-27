@@ -24,7 +24,7 @@
  * La regla vale para todas las especialidades (la colegiada usará el mismo buscador); ortopedia
  * solo sale primero (`ordenarParaQuirofano`).
  */
-import { repiteDescripcionOficial } from "../censo/diagnostico";
+import { repiteDescripcionOficial } from "@/lib/dominio/censo/diagnostico";
 import { nombreDelCatalogo, type OpcionCie } from "./cie";
 
 /** Lo que se necesita saber de un código del catálogo para decidir. */
@@ -272,13 +272,6 @@ export function restoParaComplemento(
     .filter((g) => !g.codigos.includes(elegido))
     .map((g) => (g.codigos[0] ? `${g.interpretacion} (${g.codigos[0]})` : g.interpretacion))
     .join("; ");
-}
-
-/** El complemento con lo demás añadido al final, sin pasar del tope (nada se escribe solo). */
-export function complementoConResto(actual: string, resto: string, maximo: number): string {
-  const a = actual.trim();
-  if (!resto || a.includes(resto)) return actual;
-  return (a ? `${a}; ${resto}` : resto).slice(0, maximo);
 }
 
 /**

@@ -11,6 +11,8 @@ export PGHOST="${PGHOST:-localhost}" PGPORT="${PGPORT:-5432}"
 export PGUSER="${PGUSER:-postgres}" PGPASSWORD="${PGPASSWORD:-postgres}"
 
 FALTAN=2
+# Las que 1488_tareas_en_un_servicio.sql no corre, porque no llaman a una función por servicio: tampoco puede subir.
+SIN_CORRER=3
 
 TAREAS="$(grep -rhoE "cron\.schedule\('[^']+', *'[^']+', *'[^']*app\.\w+" "$RAIZ/supabase/migrations" | grep -oE '\w+$' | sort -u | tr '\n' ' ')"
 ALTAS="$(grep -rhE "(perform|select) cron\.schedule\(" "$RAIZ/supabase/migrations" | grep -vcE "cron\.schedule\('[^']+', *'[^']+', *'[^']*app\.\w+" || true)"
@@ -31,5 +33,23 @@ if ((son > FALTAN)); then
   exit 1
 elif ((son < FALTAN)); then
   echo "✗ Ya faltan menos: baja FALTAN a $son en esta prueba."
+  exit 1
+fi
+
+sin_correr="$(psql -X -q -At -v ON_ERROR_STOP=1 -v tareas="$TAREAS" -v lib="$RAIZ/supabase/tests/lib/tareas_por_servicio.sql" -d "$BD" <<'SQL'
+begin;
+\i :lib
+select t.nombre from string_to_table(btrim(:'tareas'), ' ') t (nombre)
+ where not exists (select from tareas x where x.tarea = t.nombre);
+rollback;
+SQL
+)"
+son="$(grep -c . <<<"$sin_correr" || true)"
+[[ -z "${PRUEBAS_LISTA:-}" ]] || printf 'Sin correr:\n%s\n' "$sin_correr"
+if ((son > SIN_CORRER)); then
+  echo "✗ 1488_tareas_en_un_servicio.sql no corre una tarea nueva: pon su trabajo en una función que reciba el servicio (eran $SIN_CORRER, son $son)."
+  exit 1
+elif ((son < SIN_CORRER)); then
+  echo "✗ Ya son menos las que no corre: baja SIN_CORRER a $son en esta prueba."
   exit 1
 fi

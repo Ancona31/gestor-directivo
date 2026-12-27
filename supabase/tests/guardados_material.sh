@@ -546,6 +546,72 @@ choque_de() { # quién, respuesta: ¿dice que cambió y que fue esa persona?
   [[ "$2" == *"ERROR:  PT409"* && "$2" == *"HINT:  dato_cambio"* && "$2" == *"\"nombre\": \"$1\""* ]] && echo t
 }
 
+echo "El egreso de un paciente programado (1413)"
+# Lo que hace Quirófano alrededor de las dos piezas, como dueño de la base: ninguna sesión de la app puede llamarlas.
+egresa() { # aparta el pedido, suelta la fecha y suspende
+  echo "1; reset role; ${1:-} select app.material_al_quitar_cirugia('$CIRUGIA');
+    update public.programaciones_quirofano set liberada_en = now(), liberada_motivo = 'suspendida' where cirugia_id = '$CIRUGIA' and liberada_en is null;
+    update public.cirugias set estado = 'suspendida', programacion_actual_id = null where id = '$CIRUGIA'; ${2:-} select 1"
+}
+deshace() { # vuelve a su mismo lugar y regresa el pedido
+  echo "1; reset role; ${1:-} with p as (insert into public.programaciones_quirofano (unidad_id, servicio_id, servicio_hospital_id, cirugia_id, sala_id,
+        fecha, turno, inicio, fin, estado)
+      select x.unidad_id, x.servicio_id, x.servicio_hospital_id, x.cirugia_id, x.sala_id, x.fecha, x.turno, x.inicio, x.fin, 'programada'
+        from public.programaciones_quirofano x join public.cirugias c on c.id = x.cirugia_id and c.estado = 'suspendida'
+       where x.cirugia_id = '$CIRUGIA' order by x.liberada_en desc limit 1 returning id)
+      update public.cirugias set estado = 'programada', programacion_actual_id = p.id from p where cirugias.id = '$CIRUGIA';
+    select coalesce(app.material_al_regresar_cirugia('$CIRUGIA'), 'nada'); ${2:-} select 1"
+}
+JUNTO=("begin;" "commit;") # el segundo, que no viene ya dentro de una transacción
+apartado() { si "select anulada_en is not null and apartada_en is not null from public.solicitudes_material where id = '$SOLICITUD'"; }
+vigentes() { uno "coalesce(string_agg(id::text, ' '), 'ninguno') from public.solicitudes_material where cirugia_id = '$CIRUGIA' and anulada_en is null"; }
+otro_pedido() { echo "app.fn_pedir_material('$CIRUGIA', null, '[{\"renglones\": [{\"tipo\": \"pieza\", \"clave\": \"$K2\"}]}]', null, null, null, $1)"; }
+
+con_fecha "$K1" 780
+a_la_vez "$PROV_1" "$(responder "$(clave_pedida)" "" "'Llega temprano'" "$(lo_que_ve)")" "$ANA" "$(egresa "${JUNTO[@]}")"
+caso egreso-tras-respuesta "El proveedor contesta y, a la vez, egresa el paciente: se pierde su respuesta, o el pedido sigue vigente" \
+  "$([[ "$(respuestas)" == "$K1:confirmada:Llega temprano" && "$(vigentes)" == ninguno ]] && apartado)"
+guarda "$ANA" "$(deshace "${JUNTO[@]}")" >/dev/null
+caso egreso-deshecho "Al deshacer el egreso, el pedido no vuelve como estaba" \
+  "$([[ "$(respuestas)" == "$K1:confirmada:Llega temprano" && "$(vigentes)" == "$SOLICITUD" ]] && si "select estado = 'confirmado' from public.solicitudes_material where id = '$SOLICITUD'")"
+VE="$(lo_que_ve)"
+a_la_vez "$ANA" "$(egresa)" "$PROV_1" "$(responder "" "$(clave_pedida)" null "$VE")"
+caso respuesta-tras-egreso "El paciente egresa y, a la vez, el proveedor contesta: cambia un pedido que ya no es vigente" \
+  "$([[ "$(ultimo)" == *P0002* && "$(respuestas)" == "$K1:confirmada:Llega temprano" && "$(vigentes)" == ninguno ]] && apartado)"
+a_la_vez "$ANA" "$(deshace)" "$BETO" "$(deshace "${JUNTO[@]}")"
+caso dos-regresan "Dos deshacen a la vez: el pedido regresa dos veces, o ninguna" "$([[ "$(vigentes)" == "$SOLICITUD" && "$(respuestas)" == "$K1:confirmada:Llega temprano" ]] && echo t)"
+a_la_vez "$ANA" "$(egresa)" "$BETO" "$(egresa "${JUNTO[@]}")"
+caso dos-egresan "Dos egresan a la vez: el pedido no queda apartado una sola vez" "$([[ "$(vigentes)" == ninguno ]] && apartado)"
+
+# La jefa pide otro para esa cirugía justo cuando se deshace el egreso.
+a_la_vez "$ANA" "$(deshace)" "$JEFA" "$(otro_pedido "$VACIO")"
+caso pedir-tras-regresar "El pedido regresa y, a la vez, la jefa, que no veía ninguno, pide otro: se pisa el que regresó" \
+  "$([[ "$(ultimo)" == *PT409* && "$(vigentes)" == "$SOLICITUD" && "$(pedidas)" == "$K1" ]] && echo t)"
+guarda "$ANA" "$(egresa "${JUNTO[@]}")" >/dev/null
+a_la_vez "$JEFA" "$(otro_pedido "$VACIO")" "$ANA" "$(deshace "${JUNTO[@]}")"
+caso regresar-tras-pedir "La jefa pide otro y, a la vez, se deshace el egreso: se pisa lo que pidió" \
+  "$([[ "$(vigentes)" != ninguno && "$(vigentes)" != *"$SOLICITUD"* && "$(pedidas)" == "$K2" && "$(tail -2 "$TMP/intentos" | head -1)" == nada ]] && echo t)"
+# Las dos piezas solas: sus propios candados, sin los que pone Quirófano.
+sola() { echo "1; reset role; select coalesce(app.material_al_$1_cirugia('$CIRUGIA')::text, 'nada')"; }
+sin_error() { ! tail -3 "$TMP/intentos" | grep -q ERROR && [[ "$(tail -1 "$TMP/intentos")" == nada ]]; }
+con_fecha "$K1" 810
+a_la_vez "$ANA" "$(sola quitar)" "$BETO" "$(sola quitar)"
+caso dos-quitan "Dos apartan a la vez el mismo pedido: el segundo falla en vez de no hacer nada" "$(sin_error && apartado)"
+a_la_vez "$JEFA" "$(otro_pedido "$VACIO")" "$ANA" "$(sola regresar)"
+caso regresar-solo "La jefa pide otro y, a la vez, regresa el pedido: el egreso no se puede deshacer" \
+  "$(sin_error && [[ "$(vigentes)" != "$SOLICITUD" && "$(pedidas)" == "$K2" ]] && echo t)"
+# Con el pedido abierto desde antes, la jefa lo cambia justo cuando egresa.
+con_fecha "$K1" 840
+VE="$(pedido_que_ve)"
+a_la_vez "$ANA" "$(egresa)" "$JEFA" "$(pedir "$K1,$K2" null null null "$VE")"
+caso cambio-tras-egreso "El paciente egresa y, a la vez, la jefa cambia el pedido que tenía abierto: nace otro sin que lo vea" \
+  "$([[ "$(ultimo)" == *PT409* && "$(vigentes)" == ninguno ]] && apartado)"
+guarda "$ANA" "$(deshace "${JUNTO[@]}")" >/dev/null
+a_la_vez "$JEFA" "$(pedir "$K1,$K2" null null null "$VE")" "$ANA" "$(egresa "${JUNTO[@]}")"
+guarda "$ANA" "$(deshace "${JUNTO[@]}")" >/dev/null
+caso egreso-tras-cambio "La jefa cambia el pedido y, a la vez, egresa el paciente: al deshacer se pierde el cambio" \
+  "$([[ "$(vigentes)" == "$SOLICITUD" && "$(pedidas)" == "$K1,$K2" ]] && echo t)"
+
 echo "Claves, sistemas y juegos"
 igual_a() { # veredicto visto: ("misma", "distinta" o null)
   echo "app.fn_marcar_equivalencia('$K1', '$K2', '$1', '{\"veredicto\": $2}', '$(nueva)')"

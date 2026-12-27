@@ -518,6 +518,8 @@ begin
     'ni en la ficha';
   assert pg_temp.error_de(format($q$select app.fn_registrar_compartido('%s')$q$,
            (select valor from t where nombre = 'adj_archivo'))) = '42501', 'ni lo comparte';
+  assert pg_temp.error_de(format($q$select app.fn_registrar_impreso('%s')$q$,
+           (select valor from t where nombre = 'adj_archivo'))) = '42501', 'ni lo imprime';
 end $$;
 reset role;
 

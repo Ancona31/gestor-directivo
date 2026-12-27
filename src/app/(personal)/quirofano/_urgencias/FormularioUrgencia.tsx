@@ -510,7 +510,7 @@ export function FormularioUrgencia({
               alCambiar={(v) => cambiar((x) => ({ ...x, diagnostico: v }))}
             />
             <BuscadorProcedimiento
-              precargarComplemento={false}
+              diagnostico={{ codigo: f.diagnostico.codigo?.codigo, texto: f.diagnostico.texto }}
               buscar={buscarOperacionCie}
               codigo={f.operacion.codigo}
               texto={f.operacion.texto}

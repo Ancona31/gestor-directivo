@@ -18,11 +18,5 @@ export default function PaginaHorario() {
 
 async function Contenido() {
   const [config, turnos] = await Promise.all([leerConfiguracion(), leerTurnosDeHoy()]);
-  return (
-    <Turnos
-      version={config?.version ?? 0}
-      config={leerConfigTurnos(config?.turnos_atencion)}
-      turnos={turnos}
-    />
-  );
+  return <Turnos config={leerConfigTurnos(config?.turnos_atencion)} turnos={turnos} />;
 }
