@@ -17,9 +17,17 @@ import {
   DIAS_MAXIMOS_TOMA,
   textoCorto,
   TOMA_DEMASIADO_VIEJA,
+  valorNumerico,
   type LabPersonalizado,
 } from "./laboratorios";
 import { claveDeNombre } from "../historico-labs";
+import { estudioSeguro, LOS_QUE_AVISAN } from "./estudios-pendiente";
+import {
+  estudiosEnValor,
+  estudiosParecidos,
+  numerosEnValor,
+  restoDelValor,
+} from "./lectura-de-laboratorios";
 import { fechaEnZona } from "../fechas";
 import { ahoraDelServidor } from "../reloj";
 import type { Adjunto } from "./laboratorios";
@@ -64,6 +72,14 @@ export interface OtroBateria {
   nombre: string;
   valor: string;
   unidad: string;
+  /** La parte de lo pedido a la que contesta (pedido 98); con ella, el renglón vacío no estorba. */
+  de?: string;
+  /** Se pidió junto con otro («proBNP y troponina»): no se salta sin quitarlo. */
+  sinSaltar?: boolean;
+  /** La persona dijo que no lleva unidad. */
+  sinUnidad?: boolean;
+  /** El nombre con que la persona dijo «Otro estudio» (pedido 98): no se vuelve a preguntar. */
+  confirmado?: string;
 }
 
 /** Lo que se va llenando en pantalla (serializable: va en el borrador del embudo). */
@@ -77,6 +93,8 @@ export interface BorradorBateria {
   /** Texto tal como se tecleó, por renglón fijo. */
   valores: Partial<Record<FijoBateria, string>>;
   otros: OtroBateria[];
+  /** Renglones que salieron de lo escrito («Hb 8.5») y a qué parte de lo pedido contestan. */
+  asignados?: Partial<Record<FijoBateria, string | null>>;
 }
 
 export const bateriaEnBlanco = (): BorradorBateria => ({
@@ -323,7 +341,54 @@ export function valoresBateria(b: BorradorBateria): Partial<Record<FijoBateria, 
 
 /** Renglones agregados con algo escrito (los vacíos no se guardan). */
 export const otrosConValor = (b: BorradorBateria) =>
-  b.otros.filter((o) => textoCorto(o.nombre) || textoCorto(o.valor));
+  b.otros.filter((o) => textoCorto(o.valor) || (textoCorto(o.nombre) && (!o.de || o.sinSaltar)));
+
+/** ¿Se parece a un estudio con renglón? Con un número se pregunta («azúcar en sangre», pedido 98). */
+export function preguntaDelOtro(o: OtroBateria): FijoBateria[] {
+  const nombre = textoCorto(o.nombre);
+  if (!nombre || o.confirmado === nombre) return [];
+  // Procalcitonina «< 0.05» no avisa: pasa. «Glucosa central» «> 500» sí: se pregunta, como en la base.
+  const k = estudioSeguro(nombre);
+  if (k && !LOS_QUE_AVISAN.includes(k)) return [];
+  return /\d/.test(`${nombre} ${o.valor}`) ? estudiosParecidos(nombre) : [];
+}
+
+/**
+ * «Hb 8.5» escrito como resultado de otro estudio va a su renglón, donde sí avisa (pedido 98). Si el número no se
+ * lee sin duda, solo aparece el renglón. null si no hay nada que pasar.
+ */
+export function pasarASusRenglones(
+  b: BorradorBateria,
+): { borrador: BorradorBateria; aviso: string } | null {
+  const claves = [...new Set(b.otros.flatMap((o) => estudiosEnValor(o.valor)))];
+  if (!claves.length) return null;
+  const valores = { ...b.valores };
+  const asignados = { ...b.asignados };
+  const pasados: FijoBateria[] = [];
+  const otros = b.otros.flatMap((o) => {
+    const suyas = estudiosEnValor(o.valor);
+    if (!suyas.length) return [o];
+    const n = numerosEnValor(o.valor);
+    for (const k of suyas) asignados[k] = o.de ?? asignados[k] ?? null;
+    if (!suyas.every((k) => n[k] && !valores[k]?.trim())) return [o];
+    for (const k of suyas) {
+      const v = Number(n[k]!.replace(",", "."));
+      // Las plaquetas van en miles.
+      valores[k] = limpiarNumero(String(k === "plaquetas" && v >= 5000 ? v / 1000 : v));
+      pasados.push(k);
+    }
+    // «Hb 8.5, orina normal»: lo de la orina se queda.
+    const resto = restoDelValor(o.valor);
+    return resto ? [{ ...o, valor: resto }] : [];
+  });
+  const nombres = listaY((pasados.length ? pasados : claves).map((k) => RENGLONES_FIJOS[k].nombre));
+  return {
+    borrador: { ...b, valores, asignados, otros },
+    aviso: pasados.length
+      ? `${nombres}: ya está en su renglón. Revísalo y guarda`
+      : `Escribe ${nombres} en su renglón, solo el número`,
+  };
+}
 
 /** ¿Hay al menos un valor que guardar? */
 export const bateriaTieneValores = (b: BorradorBateria) =>
@@ -345,8 +410,17 @@ export interface EntradaBateria {
     creatinina?: number;
     pcr?: number;
     procalcitonina?: number;
+    /** Qué parte de lo pedido contesta un renglón fijo: «Hb pre» era la Hb (pedido 98). */
+    de?: Partial<Record<FijoBateria, string>>;
   };
-  otros: { nombre: string; valor: string; unidad: string | null }[];
+  otros: {
+    nombre: string;
+    valor: string;
+    unidad: string | null;
+    de?: string;
+    /** La persona dijo que no es ninguno de los que tienen renglón. */
+    confirmado?: true;
+  }[];
   contexto?: "prequirurgico" | "posquirurgico" | "control";
 }
 
@@ -394,7 +468,10 @@ export function problemaBateria(
     const nombre = textoCorto(o.nombre);
     const valor = textoCorto(o.valor);
     if (!nombre) return "Falta el nombre de un laboratorio agregado";
-    if (!valor) return `Falta el valor de ${nombre}`;
+    if (!valor)
+      return o.sinSaltar
+        ? `Falta el valor de ${nombre}: escríbelo o quita su renglón`
+        : `Falta el valor de ${nombre}`;
     if (nombre.length > LARGO_NOMBRE_LAB) return "El nombre va hasta 60 caracteres";
     if (valor.length > LARGO_VALOR_LAB) return "El valor va hasta 40 caracteres";
     if ((textoCorto(o.unidad) ?? "").length > LARGO_UNIDAD_LAB)
@@ -402,16 +479,19 @@ export function problemaBateria(
     if (esLaboratorioFijo(nombre, valor)) {
       // Los opcionales de 0710 (INR, PCR…) solo salen en «Capturar laboratorios» de la ficha; en el
       // ingreso y el protocolo se dice dónde capturarlos.
-      const k = claveDeNombre(nombre);
-      const enLista =
-        !k ||
-        !esRenglonAmpliado(k as FijoBateria) ||
-        !soloFijos ||
-        soloFijos.includes(k as FijoBateria);
+      const k = estudioSeguro(nombre) ?? (claveDeNombre(nombre) as FijoBateria | null);
+      const enLista = !k || !soloFijos || soloFijos.includes(k);
       return enLista
         ? `${nombre} ya está en la lista: escríbelo en su renglón`
         : `${nombre} tiene su renglón en la ficha del paciente: captúralo ahí, en «Capturar laboratorios»`;
     }
+    const enValor = estudiosEnValor(valor);
+    if (enValor.length)
+      return `«${valor}» lleva ${listaY(enValor.map((x) => RENGLONES_FIJOS[x].nombre))}: escríbelo en su renglón`;
+    if (preguntaDelOtro(o).length) return `Elige qué resultado es «${nombre}»`;
+    // Lo que se pidió con su texto: un número sin unidad no se da por entendido (pedido 98).
+    if (o.de && !textoCorto(o.unidad) && !o.sinUnidad && valorNumerico(valor) !== null)
+      return `¿En qué unidad viene ${nombre}? Escríbela o toca «Sin unidad»`;
     if (vistos.has(nombre.toLowerCase())) return `${nombre} está dos veces`;
     vistos.add(nombre.toLowerCase());
   }
@@ -432,6 +512,12 @@ export function entradaDeBateria(
     zona?: string | null;
     soloFijos?: readonly FijoBateria[];
     contexto?: EntradaBateria["contexto"];
+    /** Renglones fijos que contestan una parte de lo pedido (pedido 98). */
+    de?: Partial<Record<FijoBateria, string>>;
+    /** Lo pedido sin decir qué estudio: lo contesta lo que no diga otra cosa (pedido 98). */
+    abierta?: string;
+    /** Los que se pidieron por su nombre: contestan lo suyo, no lo abierto. */
+    pedidos?: readonly FijoBateria[];
   } = {},
 ): EntradaBateria {
   const ahora = opciones.ahora ?? ahoraDelServidor();
@@ -452,6 +538,12 @@ export function entradaDeBateria(
   if (usa("creatinina") !== undefined) fijos.creatinina = usa("creatinina");
   if (usa("pcr") !== undefined) fijos.pcr = usa("pcr");
   if (usa("procalcitonina") !== undefined) fijos.procalcitonina = usa("procalcitonina");
+  const deFijos: Partial<Record<FijoBateria, string>> = {};
+  for (const k of Object.keys(v) as FijoBateria[]) {
+    const de = opciones.de?.[k] ?? (opciones.pedidos?.includes(k) ? undefined : opciones.abierta);
+    if (de && usa(k) !== undefined) deFijos[k] = de;
+  }
+  if (Object.keys(deFijos).length) fijos.de = deFijos;
   return {
     tomadoEn: (tomaDeBateria(b, ahora, opciones.zona) as Date).toISOString(),
     conHora: !!b.hora,
@@ -460,6 +552,8 @@ export function entradaDeBateria(
       nombre: textoCorto(o.nombre) as string,
       valor: textoCorto(o.valor) as string,
       unidad: textoCorto(o.unidad),
+      ...((o.de ?? opciones.abierta) ? { de: o.de ?? opciones.abierta } : {}),
+      ...(o.confirmado !== undefined ? { confirmado: true as const } : {}),
     })),
     ...(opciones.contexto ? { contexto: opciones.contexto } : {}),
   };

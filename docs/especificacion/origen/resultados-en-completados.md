@@ -163,7 +163,9 @@ Contestan los dos «A confirmar con Ángel» de u1.
 ### Confirmadas, no cambian
 
 - [Ángel] El resultado del laboratorio especial es texto en el pendiente y no entra a la pestaña de
-  laboratorios.
+  laboratorios. **Ángel lo cambió el 26 dic** («Sí, propuesta 3», pedido 98): se guarda como laboratorio,
+  con el día de la toma (`labs-por-pendiente-y-listo.md`, sección C). «Agregar resultado» de lo ya
+  cerrado no cambia.
 - [Ángel] Al egreso el laboratorio especial se cierra sin pedir resultado.
 - [Ángel] «Desde el último pase» queda como se definió: desde el último «visto» de un día anterior;
   el pase de hoy no cuenta.
