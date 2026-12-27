@@ -1679,6 +1679,7 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
               {/* El buscador de procedimientos de Quirófano (solo cirugías, jerga del cirujano y
                   sugerencias), el mismo de «Solicitar cirugía de urgencia». */}
               <BuscadorProcedimiento
+                comoEnPiso
                 buscar={buscarOperacionExterna}
                 codigo={
                   d.operacion

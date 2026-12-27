@@ -273,29 +273,19 @@ export async function registrarAusencia(
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d.desde) || !/^\d{4}-\d{2}-\d{2}$/.test(d.hasta))
     return mal("Elige las fechas.");
   if (d.hasta < d.desde) return mal("La fecha final no puede ser anterior a la de inicio.");
-  const { data, error } = await s.cliente
-    .from("ausentismos")
-    .insert({
-      unidad_id: s.jefe.unidadId,
-      servicio_id: s.jefe.servicioId,
-      personal_id: d.personaId,
-      tipo: d.tipo,
-      desde: d.desde,
-      hasta: d.hasta,
-    })
-    .select("id")
-    .single();
+  const { data, error } = await s.cliente.schema("app").rpc("fn_guardar_ausencia", {
+    // El generador no sabe que admite nulo: nulo es «nueva».
+    p_id: null as unknown as string,
+    p_persona: d.personaId,
+    p_datos: { tipo: d.tipo, desde: d.desde, hasta: d.hasta, suplente: null },
+  });
   if (error || !data) return mal(error ? mensajeDeBase(error) : "No se pudo guardar.");
-  return bien({ id: data.id });
+  return bien({ id: (data as unknown as { id: string }).id });
 }
 
 /** Anula una ausencia (no se borra: queda en la bitácora). */
 export async function anularAusencia(s: SesionJefe, id: string): Promise<Salida> {
-  const { error } = await s.cliente
-    .from("ausentismos")
-    .update({ anulado_en: new Date().toISOString() })
-    .eq("id", id)
-    .is("anulado_en", null);
+  const { error } = await s.cliente.schema("app").rpc("fn_quitar_ausencia", { p_id: id });
   if (error) return mal(mensajeDeBase(error));
   return bien(undefined);
 }
