@@ -45,11 +45,13 @@ import {
 import type { FormularioUrgenciaBase } from "@/lib/datos/quirofano/urgencias";
 import {} from "@/lib/servidor/quirofano/solicitud-externa";
 import { solicitarUrgencia } from "@/lib/servidor/quirofano/urgencias";
-import { PanelPedirMaterial, rutaDelVale, ValeDeMaterial } from "@/componentes/material";
+import { PanelPedirMaterial } from "@/componentes/material";
 import { claveDeEnvio, SIN_CONEXION } from "@/componentes/material/fuentes";
+import { esViejo } from "@/lib/material/guardado";
 import { cargaDePedido, type PedidoBorrador } from "@/lib/material/pedido";
-import { fallaDeAccionCallada, siFallaLaAccion } from "@/lib/navegacion/acciones";
-import { completarPedido, marcarValeImpreso } from "../../_material/acciones";
+import { siFallaLaAccion } from "@/lib/navegacion/acciones";
+import { completarPedido } from "../../_material/acciones";
+import { ImprimirVale } from "../../_material/ImprimirVale";
 import { fuentesDePedir } from "../../_material/fuentes";
 import { Eleccion } from "../_externa/Eleccion";
 import { ImprimirPaquete } from "./ImprimirPaquete";
@@ -57,7 +59,8 @@ import { ImprimirPaquete } from "./ImprimirPaquete";
 /** La urgencia ya registrada y qué pasó con su material (null: no requiere). */
 interface Hecha {
   urgencia: Urgencia;
-  material: null | "pedido" | { error: string };
+  /** Si no quedó completo, por qué; `viejo`: ya hay otro pedido y volver a pedir no lo cambia. */
+  material: null | "pedido" | { error: string; viejo?: boolean };
 }
 
 const quitarAcentos = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
@@ -128,7 +131,7 @@ export function FormularioUrgencia({
     const r = await completarPedido(cirugiaId, cargaDePedido(pedido), claveMaterial.current).catch(
       siFallaLaAccion(SIN_CONEXION),
     );
-    return r.ok ? "pedido" : { error: r.error };
+    return r.ok ? "pedido" : { error: r.error, viejo: esViejo(r) };
   }
 
   async function guardar() {
@@ -181,25 +184,31 @@ export function FormularioUrgencia({
           {u.guardiaTexto} · entró {horaEnZona(u.entradaEn, base.zona)} · {u.paciente.nombre}
         </Aviso>
         {material && material !== "pedido" ? (
-          <Aviso tono="atencion" titulo="Falta completar el material" anunciar="urgente">
+          <Aviso
+            tono="atencion"
+            titulo={material.viejo ? "El material ya es otro" : "Falta completar el material"}
+            anunciar="urgente"
+          >
             <p>
               La urgencia ya quedó; no la registres otra vez. Su material quedó solo como «
               {f.material.texto}». {material.error}
             </p>
-            <Boton
-              className="mt-2"
-              tamano="compacto"
-              cargando={reintentando}
-              onClick={async () => {
-                setReintentando(true);
-                const otra = await pedirElMaterial(u.cirugiaId);
-                setReintentando(false);
-                setHecha({ urgencia: u, material: otra });
-              }}
-              data-reintentar-material=""
-            >
-              Pedir otra vez
-            </Boton>
+            {material.viejo ? null : (
+              <Boton
+                className="mt-2"
+                tamano="compacto"
+                cargando={reintentando}
+                onClick={async () => {
+                  setReintentando(true);
+                  const otra = await pedirElMaterial(u.cirugiaId);
+                  setReintentando(false);
+                  setHecha({ urgencia: u, material: otra });
+                }}
+                data-reintentar-material=""
+              >
+                Pedir otra vez
+              </Boton>
+            )}
           </Aviso>
         ) : null}
         <ImprimirPaquete
@@ -219,12 +228,9 @@ export function FormularioUrgencia({
           }
         />
         {material === "pedido" ? (
-          <ValeDeMaterial
-            ruta={rutaDelVale({ cirugiaId: u.cirugiaId })}
+          <ImprimirVale
+            destino={{ cirugiaId: u.cirugiaId }}
             paciente={u.paciente.nombre}
-            alImprimir={() =>
-              void marcarValeImpreso({ cirugiaId: u.cirugiaId }).catch(fallaDeAccionCallada)
-            }
             disparador={
               <BotonImprimir
                 titulo="Imprimir solicitud"
