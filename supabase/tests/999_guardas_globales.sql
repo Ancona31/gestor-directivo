@@ -1559,6 +1559,22 @@ begin
     ('app.fn_autorizar_solicitudes(uuid[], jsonb)', '{authenticated}'),
     -- 1422 · Acceso: autorizar a un residente con su grado, su guardia y su periodo.
     ('app.fn_autorizar_residente(uuid, text, uuid, date, date, jsonb)', '{authenticated}'),
+    -- 1434 · Acceso: el fin de la rotación y reactivarla.
+    ('app.cierre_de_rotacion(uuid)', '{}'),
+    ('app.cierre_de_periodo(uuid, date)', '{}'),
+    ('app.sin_empezar(uuid)', '{}'),
+    ('app.dentro_de_su_rotacion(uuid)', '{}'),
+    ('app.mi_primer_dia()', '{authenticated}'),
+    ('app.sigue_en_rotacion(uuid)', '{authenticated,service_role}'),
+    ('app.rotaciones_del_servicio()', '{authenticated}'),
+    ('app.rotacion_como_esta(residentes)', '{}'),
+    ('app.fn_reactivar_rotacion(uuid, date, date, uuid, jsonb, uuid)', '{authenticated}'),
+    -- 1436 · Acceso: el cambio de guardia desde las 07:00 siguientes.
+    ('app.fn_cambiar_guardia(uuid, uuid, jsonb, uuid, date)', '{authenticated}'),
+    -- 1437 · Acceso: el periodo completo de la rotación, desde la ficha.
+    ('app.suple_ese_dia(uuid, uuid, date)', '{}'),
+    ('app.fn_cambiar_periodo(uuid, boolean, date, date, jsonb, uuid)', '{authenticated}'),
+    ('app.fn_deshacer_reactivacion(uuid, jsonb, uuid)', '{authenticated}'),
     ('app.fn_rechazar_solicitudes(uuid[], jsonb)', '{authenticated}'),
     ('app.mantener_registro_servicio(uuid)', '{}'),
     -- 1101 · Acceso: registro con enlace, la colegiada.

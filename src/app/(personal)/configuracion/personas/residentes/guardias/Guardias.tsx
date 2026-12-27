@@ -2,6 +2,7 @@
 
 import { Fragment, useEffect, useRef, useState } from "react";
 import {
+  Avatar,
   Boton,
   EstadoVacio,
   FilaLista,
@@ -18,10 +19,14 @@ import {
   guardiaPorAncla,
   ordenDesdeAncla,
   ordenQueEmpiezaEn,
+  quienCubre,
   siguienteNombreGuardia,
   sumarDias,
 } from "@/lib/dominio/guardias";
+import { nombreBreve } from "@/lib/dominio/agenda-calendario";
+import { pestanaPersonas, rutaFichaPersona } from "@/lib/navegacion/configuracion";
 import {
+  aLasSiete,
   fechaCorta,
   moverEnRol,
   ordenConLoDeOtros,
@@ -38,12 +43,18 @@ import {
   ordenarRotacion,
   ponerGuardiaActiva,
   renombrarGuardia,
-} from "../acciones";
-import type { DiaDeGuardia, Guardias as DatosGuardias, PersonaFicha } from "../datos";
-import { Pregunta, type DefinicionPregunta } from "../_componentes/Pregunta";
-import { useCambios } from "../_componentes/useCambios";
-import { useChoqueDeCambios } from "../_componentes/useChoqueDeCambios";
+} from "../../../../jefatura/acciones";
+import type {
+  DiaDeGuardia,
+  Guardias as DatosGuardias,
+  PersonaFicha,
+} from "../../../../jefatura/datos";
+import { Pregunta, type DefinicionPregunta } from "../../../../jefatura/_componentes/Pregunta";
+import { useCambios } from "../../../../jefatura/_componentes/useCambios";
+import { useChoqueDeCambios } from "../../../../jefatura/_componentes/useChoqueDeCambios";
 
+const RESIDENTES = pestanaPersonas("residentes").href;
+const enMayuscula = (t: string) => t[0].toUpperCase() + t.slice(1);
 const DIAS = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
 const diaSemana = (fecha: string) => new Date(`${fecha}T12:00:00Z`).getUTCDay();
 
@@ -76,10 +87,13 @@ export function Guardias({
   datos,
   residentes,
   hoy,
+  relevo,
 }: {
   datos: DatosGuardias;
   residentes: PersonaFicha[];
   hoy: string;
+  /** El día de las 07:00 siguientes: mañana o, antes de esa hora, hoy. */
+  relevo: string;
 }) {
   const navegar = useNavegar();
   const [edicion, setEdicion] = useState<EdicionAbierta | null>(null);
@@ -119,8 +133,29 @@ export function Guardias({
     orden.length
       ? `Hoy cubre la Guardia ${nombreAlDia.current(guardiaPorAncla(orden, dia, datos.hoy))}; mañana a las 07:00 entrega a la Guardia ${nombreAlDia.current(guardiaPorAncla(orden, dia, sumarDias(datos.hoy, 1)))}`
       : "";
-  const miembros = (id: string) => residentes.filter((r) => r.guardia?.id === id).length;
-  const sinGuardia = residentes.filter((r) => !r.guardia && !r.proximaGuardia);
+  const miembros = (id: string) => residentes.filter((r) => r.guardia?.id === id);
+  const cuantos = (id: string) => {
+    const n = miembros(id).length;
+    return `${n} ${n === 1 ? "residente" : "residentes"}`;
+  };
+  /** «Mañana entran Elena Tun, Fabián Kú · El 5 ene entra Gloria May». */
+  const entran = (id: string) => {
+    const dias = new Map<string, string[]>();
+    for (const r of residentes)
+      if (r.proximaGuardia?.id === id)
+        dias.set(r.proximaGuardia.desde, [
+          ...(dias.get(r.proximaGuardia.desde) ?? []),
+          nombreBreve(r.nombre),
+        ]);
+    return [...dias]
+      .sort(([a], [b]) => (a < b ? -1 : 1))
+      .map(
+        ([dia, quienes]) =>
+          `${enMayuscula(cuandoEs(dia))} ${quienes.length === 1 ? "entra" : "entran"} ${quienes.join(", ")}`,
+      )
+      .join(" · ");
+  };
+  const cuandoEs = (dia: string) => aLasSiete(dia, hoy).replace(/ a las 07:00$/, "");
   const ausencias = residentes
     .flatMap((r) => r.ausencias.map((a) => ({ ...a, persona: r })))
     .sort((a, b) => (a.desde < b.desde ? -1 : 1));
@@ -132,7 +167,7 @@ export function Guardias({
   // ── Primera configuración: un toque ───────────────────────────────────────
   if (datos.catalogo.length === 0) {
     return (
-      <Pantalla titulo="Guardias" subtitulo="Rol de guardias de los residentes">
+      <Pantalla titulo="Guardias y rotación" subtitulo="Una por día, de 07:00 a 07:00">
         <div className="flex flex-col gap-6 pb-8">
           {avisos}
           <EstadoVacio
@@ -414,7 +449,7 @@ export function Guardias({
   const ordenEditado = orden ?? ordenActual;
 
   return (
-    <Pantalla titulo="Guardias" subtitulo="Una por día, de 07:00 a 07:00, en orden fijo">
+    <Pantalla titulo="Guardias y rotación" subtitulo="Una por día, de 07:00 a 07:00, en orden fijo">
       <div className="flex flex-col gap-8 pb-8">
         {avisos}
 
@@ -449,31 +484,78 @@ export function Guardias({
             <FilaLista
               icono="flecha-derecha"
               colorIcono="gris"
-              titulo={`Mañana: Guardia ${manana.guardia.nombre}`}
-              detalle={`Hoy a las 07:00 la ${hoyCubre?.guardia?.nombre ?? "—"} recibió; mañana entrega a la ${manana.guardia.nombre}.`}
+              titulo={`${relevo === hoy ? "Sigue" : "Mañana"}: Guardia ${manana.guardia.nombre}`}
+              detalle={
+                hoyCubre?.guardia
+                  ? `${enMayuscula(aLasSiete(relevo, hoy))} la ${hoyCubre.guardia.nombre} entrega a la ${manana.guardia.nombre}.`
+                  : undefined
+              }
             />
           ) : null}
         </Lista>
 
-        {sinGuardia.length ? (
-          <Lista titulo="Sin guardia asignada">
-            {sinGuardia.map((r) => (
-              <FilaLista
-                key={r.id}
-                icono="atencion"
-                colorIcono="naranja"
-                titulo={r.nombre}
-                detalle="Asígnale una guardia en su ficha"
-                href={`/jefatura/residentes?persona=${r.id}`}
-              />
-            ))}
-          </Lista>
-        ) : null}
+        {/* Catálogo */}
+        <Lista
+          titulo="Guardias del servicio"
+          pie="Toca una guardia para ver y cambiar a sus integrantes. Nada se borra: una guardia desactivada sale de la rotación y se puede reactivar."
+        >
+          {datos.catalogo.map((g) => (
+            <FilaLista
+              key={g.id}
+              href={`${RESIDENTES}?guardia=${g.id}`}
+              chevron={false}
+              inicio={<Avatar texto={g.nombre.slice(0, 2)} semilla={g.id} tamano="chico" />}
+              titulo={
+                <span className="flex flex-wrap items-center gap-2">
+                  <span>
+                    Guardia {g.nombre} · {cuantos(g.id)}
+                  </span>
+                  {g.activa ? null : <Insignia tono="gris">Desactivada</Insignia>}
+                </span>
+              }
+              detalle={
+                <>
+                  {miembros(g.id)
+                    .map((r) => `${nombreBreve(r.nombre)}${r.grado ? ` (${r.grado})` : ""}`)
+                    .join(", ") || "Nadie"}
+                  {entran(g.id) ? <span className="block text-acento">{entran(g.id)}</span> : null}
+                </>
+              }
+              extremo={
+                <Menu
+                  etiqueta={`Opciones de la guardia ${g.nombre}`}
+                  claseDisparador="relative inline-flex size-9 items-center justify-center rounded-full text-acento active:bg-relleno after:absolute after:-inset-1 after:content-['']"
+                  opciones={[
+                    { etiqueta: "Renombrar", icono: "lapiz", alElegir: () => renombrar(g.id) },
+                    g.activa
+                      ? {
+                          etiqueta: "Desactivar",
+                          icono: "pausa",
+                          destructiva: true,
+                          alElegir: () => alternar(g.id, false),
+                        }
+                      : {
+                          etiqueta: "Reactivar",
+                          icono: "deshacer",
+                          alElegir: () => alternar(g.id, true),
+                        },
+                  ]}
+                />
+              }
+            />
+          ))}
+          <FilaLista
+            accion
+            titulo={`Agregar guardia ${siguienteNombreGuardia(datos.catalogo.map((g) => g.nombre))}`}
+            deshabilitada={ocupado || activas.length >= 12}
+            onClick={agregar}
+          />
+        </Lista>
 
         {/* Rotación */}
         <Lista
           titulo="Rotación"
-          pie="Lo que ajustes rige desde la guardia que está cubriendo hoy en adelante; las entregas ya registradas no cambian."
+          pie={`${hoyCubre?.guardia ? `Hoy sigue cubriendo la ${hoyCubre.guardia.nombre}. ` : ""}Las entregas ya registradas no cambian.`}
         >
           <FilaLista
             icono="calendario"
@@ -481,7 +563,7 @@ export function Guardias({
             titulo="Arranque en Argus"
             detalle={
               hoyCubre?.guardia && manana?.guardia
-                ? `Hoy cubre la Guardia ${hoyCubre.guardia.nombre}; mañana a las 07:00 entrega a la Guardia ${manana.guardia.nombre}`
+                ? quienCubre(hoyCubre.guardia.nombre, manana.guardia.nombre, relevo === hoy)
                 : "Indica el día y la guardia con que arrancan"
             }
             valor={
@@ -497,7 +579,6 @@ export function Guardias({
               <FilaLista
                 key={id}
                 titulo={`${i + 1}. Guardia ${g?.nombre ?? "?"}`}
-                detalle={`${miembros(id)} ${miembros(id) === 1 ? "residente" : "residentes"}`}
                 accesorio={
                   <span className="flex items-center gap-1">
                     <Boton
@@ -531,52 +612,6 @@ export function Guardias({
           ) : null}
         </Lista>
 
-        {/* Catálogo */}
-        <Lista
-          titulo="Guardias del servicio"
-          pie="Nada se borra: una guardia desactivada sale de la rotación y se puede reactivar."
-        >
-          {datos.catalogo.map((g) => (
-            <FilaLista
-              key={g.id}
-              titulo={
-                <span className="flex items-center gap-2">
-                  <span className="font-semibold">Guardia {g.nombre}</span>
-                  {g.activa ? null : <Insignia tono="gris">Desactivada</Insignia>}
-                </span>
-              }
-              detalle={`${miembros(g.id)} ${miembros(g.id) === 1 ? "residente" : "residentes"}`}
-              accesorio={
-                <Menu
-                  etiqueta={`Opciones de la guardia ${g.nombre}`}
-                  claseDisparador="relative inline-flex size-9 items-center justify-center rounded-full text-acento active:bg-relleno after:absolute after:-inset-1 after:content-['']"
-                  opciones={[
-                    { etiqueta: "Renombrar", icono: "lapiz", alElegir: () => renombrar(g.id) },
-                    g.activa
-                      ? {
-                          etiqueta: "Desactivar",
-                          icono: "pausa",
-                          destructiva: true,
-                          alElegir: () => alternar(g.id, false),
-                        }
-                      : {
-                          etiqueta: "Reactivar",
-                          icono: "deshacer",
-                          alElegir: () => alternar(g.id, true),
-                        },
-                  ]}
-                />
-              }
-            />
-          ))}
-          <FilaLista
-            accion
-            titulo={`Agregar guardia ${siguienteNombreGuardia(datos.catalogo.map((g) => g.nombre))}`}
-            deshabilitada={ocupado || activas.length >= 12}
-            onClick={agregar}
-          />
-        </Lista>
-
         {/* Calendario */}
         <section aria-label="Calendario de guardias" className="flex flex-col gap-2">
           <h2 className="mx-1.5 text-[0.75rem] font-semibold tracking-[0.04em] text-texto-secundario uppercase">
@@ -602,7 +637,7 @@ export function Guardias({
                 detalle={`${TIPOS_AUSENCIA[a.tipo]} ${periodo(a.desde, a.hasta, anio)}${
                   a.persona.guardia ? ` · Guardia ${a.persona.guardia.nombre}` : ""
                 }`}
-                href={`/jefatura/residentes?persona=${a.persona.id}`}
+                href={rutaFichaPersona("residente", a.persona.id)}
               />
             ))
           )}
