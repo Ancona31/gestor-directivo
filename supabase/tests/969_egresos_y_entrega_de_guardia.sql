@@ -222,6 +222,10 @@ begin
   fin := least(now(), x.hasta) - interval '1 minute';
   paso := (fin - x.desde) / 5;
   perform pg_temp.prealta(pg_temp.k('pos'), x.desde + 2 * paso);
+  -- Su urgencia se cierra antes: con la cirugía abierta no egresa (1446).
+  perform app.fn_cerrar_cirugia(pg_temp.k('cx'), jsonb_build_object('fue_la_planeada', true, 'complicaciones', false, 'sangrado_ml', 50,
+    'mayor', true, 'herida', 'limpia', 'material', '[]'::jsonb, 'sale', 'prealta', 'cirujano_id', '00000000-0000-0000-0000-0000000966c1',
+    'entrada', x.desde + paso / 2, 'salida', x.desde + paso), 'mano', gen_random_uuid());
   r := pg_temp.egresar(pg_temp.k('pos'), x.desde + 3 * paso);
   assert (r ->> 'egresado')::boolean, r::text;
 end $$;

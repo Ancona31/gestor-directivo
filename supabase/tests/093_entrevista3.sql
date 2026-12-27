@@ -173,7 +173,7 @@ select '00000000-0000-0000-0000-0000000093aa', e.unidad_id, e.servicio_id, e.pac
   from public.estancias e where e.id = pg_temp.k('e');
 insert into public.cirugias (id, unidad_id, servicio_id, paciente_id, estancia_id, origen, estado,
                              procedimiento_planeado_texto)
-select '00000000-0000-0000-0000-0000000093ab', e.unidad_id, e.servicio_id, e.paciente_id, e.id, 'piso', 'programada',
+select '00000000-0000-0000-0000-0000000093ab', e.unidad_id, e.servicio_id, e.paciente_id, e.id, 'piso', 'en_cola',
        'RAFI'
   from public.estancias e where e.id = pg_temp.k('lado');
 set local role authenticated;

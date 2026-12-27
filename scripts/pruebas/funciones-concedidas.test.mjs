@@ -56,6 +56,9 @@ const SIN_LLAMADA_EN_SRC = {
   fn_mesa_devolver_tramos:
     "«Deshacer» los servicios de una sala ya va en un solo paso (1427): la llama por dentro " +
     "fn_mesa_guardar_permitidos; sigue concedida para las pantallas abiertas desde antes",
+  fn_deshacer_egreso:
+    "la app llama a fn_regresar_al_censo (1446), que además dice qué pasó con la cirugía; esta la llama por " +
+    "dentro y sigue concedida para la versión de la app que aún corre mientras se publica",
   fn_cargar_colegiada: MESA_RETIRO,
   fn_mover_colegiada: MESA_RETIRO,
   fn_intercambiar_colegiada: MESA_RETIRO,
