@@ -120,7 +120,7 @@ export function Guardias({
       ? `Hoy cubre la Guardia ${nombreAlDia.current(guardiaPorAncla(orden, dia, datos.hoy))}; mañana a las 07:00 entrega a la Guardia ${nombreAlDia.current(guardiaPorAncla(orden, dia, sumarDias(datos.hoy, 1)))}`
       : "";
   const miembros = (id: string) => residentes.filter((r) => r.guardia?.id === id).length;
-  const sinGuardia = residentes.filter((r) => !r.guardia);
+  const sinGuardia = residentes.filter((r) => !r.guardia && !r.proximaGuardia);
   const ausencias = residentes
     .flatMap((r) => r.ausencias.map((a) => ({ ...a, persona: r })))
     .sort((a, b) => (a.desde < b.desde ? -1 : 1));

@@ -1538,6 +1538,8 @@ begin
     ('app.fn_cambiar_invitacion()', '{authenticated}'),
     ('app.solicitudes_de_mi_servicio()', '{authenticated}'),
     ('app.fn_autorizar_solicitudes(uuid[], jsonb)', '{authenticated}'),
+    -- 1422 · Acceso: autorizar a un residente con su grado, su guardia y su periodo.
+    ('app.fn_autorizar_residente(uuid, text, uuid, date, date, jsonb)', '{authenticated}'),
     ('app.fn_rechazar_solicitudes(uuid[], jsonb)', '{authenticated}'),
     ('app.mantener_registro_servicio(uuid)', '{}'),
     -- 1101 · Acceso: registro con enlace, la colegiada.
@@ -1750,6 +1752,23 @@ begin
     ('app.material_usado_fijo()', '{}'),  -- disparador
     ('app.quirofano_sin_cierre_horas(uuid)', '{}'),
     ('app.programacion_viva_de(public.cirugias)', '{}'),
+    -- 1424: egresar con cirugía programada. Las tres piezas las llama solo la función de egreso de Piso.
+    ('app.causas_de_egreso()', '{authenticated,service_role}'),
+    ('app.apartar_internamiento(uuid, text, uuid)', '{}'),
+    ('app.oficial_quitadas_por_egreso(uuid, jsonb, jsonb)', '{}'),
+    ('app.egreso_cirugia_json(public.cirugias, public.programaciones_quirofano)', '{}'),
+    ('app.egreso_por_cerrar(public.cirugias, public.programaciones_quirofano)', '{}'),
+    ('app.egreso_material(public.cirugias)', '{}'),
+    ('app.egreso_aviso_texto(uuid, uuid)', '{}'),
+    ('app.egreso_ya_suspendidas(uuid, uuid, text, jsonb)', '{}'),
+    ('app.servicios_del_hospital(uuid)', '{}'),
+    ('app.egreso_no_se_reprograma()', '{}'),  -- disparador
+    ('app.suspension_salio_en(public.cirugia_suspensiones)', '{}'),
+    ('app.egreso_aviso_al_dia()', '{}'),
+    ('app.egreso_cirugias(uuid)', '{}'),
+    ('app.egreso_quitar_cirugias(uuid, text, text)', '{}'),
+    ('app.egreso_volver_al_lugar(public.programaciones_quirofano, uuid)', '{}'),
+    ('app.egreso_regresar_cirugias(uuid)', '{}'),
     ('app.cirugia_tope_cierre(public.cirugias)', '{}'),
     ('app.cirugia_abierta(public.cirugias)', '{}'),
     ('app.cirugia_para_cerrar(uuid, uuid)', '{}'),
@@ -2228,6 +2247,7 @@ begin
     ('app.fn_quitar_evento(uuid,date,jsonb,uuid)', '{authenticated}'),
     ('app.fn_marcar_sin_vacaciones(date,date,text,uuid)', '{authenticated}'),
     ('app.fn_quitar_sin_vacaciones(uuid)', '{authenticated}'),
+    ('app.fn_regresar_evento(uuid,date,uuid,jsonb)', '{authenticated}'),
     ('app.fn_guardar_reglas_residentes(jsonb,jsonb,uuid)', '{authenticated}'),
     ('app.fn_decidir_r1(integer,text,jsonb,uuid)', '{authenticated}'),
     ('app.agenda_ausencia_datos(ausentismos)', '{}'),

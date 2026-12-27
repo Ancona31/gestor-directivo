@@ -132,7 +132,9 @@ export function Registrado({
           <Fila k="Causa" v={s.causa_texto} />
           {s.que_falta ? <Fila k="Lo que falta" v={s.que_falta} /> : null}
           {s.detalle ? <Fila k="Nota" v={s.detalle} /> : null}
-          {s.tipo === "suspendida" ? (
+          {s.salio_en ? (
+            <Fila k="Ya no espera fecha" v="El paciente egresó" />
+          ) : s.tipo === "suspendida" ? (
             <Fila k="Reprogramada" v={s.resuelta ? "Sí" : "Todavía no"} />
           ) : null}
         </div>

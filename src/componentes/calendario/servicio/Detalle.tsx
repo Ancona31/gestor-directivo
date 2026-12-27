@@ -1,7 +1,15 @@
 "use client";
 
 import type { ReactNode, RefObject } from "react";
-import { clases, EnlaceTransicion, Hoja, Icono, Popover, type NombreIcono } from "@/componentes/ui";
+import {
+  Boton,
+  clases,
+  EnlaceTransicion,
+  Hoja,
+  Icono,
+  Popover,
+  type NombreIcono,
+} from "@/componentes/ui";
 import type { Calendario, Mirada } from "@/lib/dominio/agenda-calendario";
 import {
   cirugiasDelAusente,
@@ -20,14 +28,18 @@ import {
   textoMinuto,
   TODAS_LAS_CAPAS,
 } from "@/lib/dominio/agenda-calendario";
+import { OPCIONES_R1 } from "@/lib/dominio/agenda-avisos";
 import { TIPOS_EVENTO_AGENDA, type ResidenteAgenda } from "@/lib/dominio/agenda";
 import { rutaDiaQuirofano } from "@/lib/dominio/calendario-servicio/fuentes";
 import { fechaLarga, mayuscula, sumarDias } from "@/lib/dominio/quirofano/dia";
+import type { Captura } from "./captura/useCaptura";
 import { useCalendario, useMinutoDe, type Elegido } from "./contexto";
 
 interface Contenido {
   titulo: string;
   cuerpo: ReactNode;
+  /** Lo que el jefe puede hacer con eso. */
+  pie?: ReactNode;
 }
 
 /** El detalle de lo que se tocó: burbuja junto a la pastilla en computadora, hoja en el teléfono. */
@@ -42,9 +54,10 @@ export function Detalle({
   telefono: boolean;
   alCerrar: () => void;
 }) {
-  const { calendario, mirada } = useCalendario();
+  const { calendario, mirada, captura } = useCalendario();
   // Se arma con lo último que se leyó: si alguien lo quitó mientras estaba abierto, se cierra.
   const x = elegido && contenidoDe(elegido, calendario, mirada);
+  const pie = x && captura ? <Pie elegido={elegido} captura={captura} alTocar={alCerrar} /> : null;
   if (telefono)
     return (
       <Hoja
@@ -55,7 +68,12 @@ export function Detalle({
         detentes={["media", "completa"]}
         tituloLargo
       >
-        {x ? <div className="ca-det">{x.cuerpo}</div> : null}
+        {x ? (
+          <div className="ca-det">
+            {x.cuerpo}
+            {pie}
+          </div>
+        ) : null}
       </Hoja>
     );
   return (
@@ -78,10 +96,138 @@ export function Detalle({
             {x.titulo}
           </h3>
           {x.cuerpo}
+          {pie}
         </div>
       ) : null}
     </Popover>
   );
+}
+
+/** Los botones del jefe. El detalle se cierra al tocarlos: lo que sigue es la hoja o el aviso. */
+function Pie({
+  elegido: e,
+  captura,
+  alTocar,
+}: {
+  elegido: Elegido;
+  captura: Captura;
+  alTocar: () => void;
+}) {
+  const { calendario, mirada } = useCalendario();
+  const { agenda, quirofano } = calendario;
+  const boton = (
+    texto: string,
+    variante: "primario" | "secundario" | "gris" | "peligro-tintado",
+    hacer: () => void,
+    toda = false,
+  ) => (
+    <Boton
+      key={texto}
+      variante={variante}
+      disabled={captura.guardando}
+      className={clases(toda && "toda")}
+      onClick={() => {
+        alTocar();
+        hacer();
+      }}
+    >
+      {texto}
+    </Boton>
+  );
+  if (e.tipo === "r1") {
+    const decision = agenda.r1?.[e.anio] ?? null;
+    return (
+      <div className="ca-opciones" role="group" aria-label="Qué hacer con las guardias">
+        {OPCIONES_R1.map((o) => (
+          <button
+            key={o.valor}
+            type="button"
+            aria-pressed={decision === o.valor}
+            disabled={captura.guardando}
+            onClick={() => {
+              alTocar();
+              if (decision !== o.valor) captura.decidirR1(e.anio, o.valor, decision);
+            }}
+          >
+            <span>{o.texto}</span>
+            {decision === o.valor ? <Icono nombre="cheque" tamano={18} grosor={2.4} /> : null}
+          </button>
+        ))}
+      </div>
+    );
+  }
+  const botones: ReactNode[] = [];
+  switch (e.tipo) {
+    case "guardia": {
+      const g = agenda.guardias.find((x) => x.dia === e.dia);
+      // La de ayer sigue hasta las 07:00.
+      if (!g?.faltan.length || e.dia < sumarDias(mirada.hoy, -1)) break;
+      const poner = () => captura.ponerSuplenteDeGuardia([g.dia]);
+      if (g.suplente)
+        botones.push(
+          boton("Cambiar suplente", "gris", poner),
+          boton("Quitar suplente", "gris", () => captura.quitarSuplenteDeGuardia(g)),
+        );
+      else
+        botones.push(
+          boton("Poner suplente de guardia", g.corta ? "primario" : "secundario", poner, true),
+        );
+      break;
+    }
+    case "ausencia": {
+      const a = agenda.ausencias.find((x) => x.id === e.id);
+      if (!a) break;
+      if (cirugiasDelAusente(calendario, a, mirada).length)
+        botones.push(boton("Resolver sus cirugías", "primario", () => captura.resolver(a), true));
+      if (sinSuplente(a, mirada))
+        botones.push(
+          boton(
+            "Poner suplente",
+            botones.length ? "secundario" : "primario",
+            () => captura.ponerSuplente(a),
+            true,
+          ),
+        );
+      botones.push(
+        boton("Cambiar", "gris", () => captura.cambiarAusencia(a)),
+        boton("Quitar", "peligro-tintado", () => captura.quitarAusencia(a)),
+      );
+      break;
+    }
+    case "cirugia": {
+      const x = quirofano?.cirugias.find((y) => y.id === e.id);
+      const a =
+        x && agenda.ausencias.find((y) => cirugiasDelAusente(calendario, y, mirada).includes(x));
+      if (a) botones.push(boton("Resolver", "primario", () => captura.resolver(a), true));
+      break;
+    }
+    case "evento": {
+      const ev = agenda.eventos.find((x) => x.id === e.id && x.dia === e.dia);
+      if (!ev) break;
+      botones.push(boton("Cambiar", "gris", () => captura.cambiarEvento(ev), ev.semanal));
+      if (ev.semanal)
+        botones.push(
+          boton("Quitar este día", "gris", () => captura.quitarEvento(ev, true)),
+          boton("Quitar todas", "peligro-tintado", () => captura.quitarEvento(ev, false)),
+        );
+      else botones.push(boton("Quitar", "peligro-tintado", () => captura.quitarEvento(ev, false)));
+      break;
+    }
+    case "festivo": {
+      const nombre = quirofano?.festivos[e.dia];
+      if (nombre && captura.puedeFestivos)
+        botones.push(
+          boton("Quitar", "peligro-tintado", () => captura.quitarFestivo(e.dia, nombre)),
+        );
+      break;
+    }
+    case "sinVacaciones": {
+      const f = agenda.sin_vacaciones.find((x) => x.id === e.id);
+      if (f) botones.push(boton("Quitar", "peligro-tintado", () => captura.quitarSinVacaciones(f)));
+      break;
+    }
+  }
+  return botones.length ? <div className="ca-det-pie">{botones}</div> : null;
 }
 
 function Chip({
@@ -89,7 +235,7 @@ function Chip({
   icono,
   children,
 }: {
-  color?: "naranja" | "rojo" | "verde" | "azul" | "turquesa" | "indigo" | "morado";
+  color?: "amarillo" | "naranja" | "rojo" | "verde" | "azul" | "turquesa" | "indigo" | "morado";
   icono?: NombreIcono;
   children: ReactNode;
 }) {
@@ -111,6 +257,28 @@ function contenidoDe(e: Elegido, c: Calendario, mirada: Mirada): Contenido | nul
       return g?.guardia
         ? { titulo: `Guardia ${g.guardia.nombre}`, cuerpo: <CuerpoGuardia dia={e.dia} /> }
         : null;
+    }
+    case "r1": {
+      const decision = agenda.r1?.[e.anio];
+      return {
+        titulo: "Entran los R1 el 1 mar",
+        cuerpo: (
+          <>
+            <div className="ca-chips">
+              {decision ? (
+                <Chip color="verde" icono="exito">
+                  Resuelto
+                </Chip>
+              ) : (
+                <Chip color="amarillo" icono="campana">
+                  Decide las guardias
+                </Chip>
+              )}
+            </div>
+            {decision === "rearmar" ? <p className="dos">Se rearman en Guardias.</p> : null}
+          </>
+        ),
+      };
     }
     case "festivo": {
       const nombre = quirofano?.festivos[e.dia];

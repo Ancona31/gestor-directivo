@@ -126,10 +126,12 @@ test.describe("escritorio 1280", () => {
     await aviso.getByRole("link", { name: "Revisar" }).click();
     await expect(page).toHaveURL(/\/configuracion\/personas$/);
     await expect(page.locator("[data-insignia-solicitudes]")).toHaveText("1");
-    // Autorizar: un toque en su renglón.
+    // Autorizar: un toque en su guardia.
     const bandeja = page.locator("[data-bandeja-solicitudes]");
-    await bandeja.getByRole("button", { name: `Autorizar a ${nombre}` }).click();
-    await expect(page.getByText(`${nombre} autorizada`)).toBeVisible();
+    await bandeja.getByRole("button", { name: `A: autorizar a ${nombre} en esta guardia` }).click();
+    await expect(
+      page.getByText(new RegExp(`^${nombre}: acceso autorizado; entra a la A .* a las 07:00$`)),
+    ).toBeVisible();
     await expect
       .poll(
         () =>

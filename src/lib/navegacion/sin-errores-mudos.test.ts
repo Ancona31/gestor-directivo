@@ -194,6 +194,8 @@ const CAPTURAN = new Set([
   "conDeshacer",
   // src/app/(personal)/jefatura/_componentes/useGuardadosDePersona.tsx: el `guardar` de useCambios que recibe.
   "guardarCambio",
+  // src/componentes/calendario/servicio/captura/useCambiosAgenda.tsx: se la pasa a guardarAccion.
+  "guardarEnAgenda",
   // src/lib/acceso/passkey-cliente.ts
   "usarPasskey",
   "registrarPasskey",
