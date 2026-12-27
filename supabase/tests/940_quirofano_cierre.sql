@@ -201,7 +201,7 @@ begin
     assert not has_function_privilege('authenticated', f, 'EXECUTE'), f;
   end loop;
   foreach f in array array['app.fn_cerrar_cirugia(uuid, jsonb, text, uuid)',
-                           'app.fn_suspender(uuid, text, text, text, text, text, uuid)',
+                           'app.fn_suspender(uuid, text, text, text, text, text, uuid, text[])',
                            'app.fn_reprogramar(uuid, uuid, timestamptz, integer, boolean, uuid)',
                            'app.cirugia_de_qr(text)', 'app.cierre_de_cirugia(uuid)', 'app.cola_suspendidas()',
                            'app.sin_cierre_registrado()'] loop

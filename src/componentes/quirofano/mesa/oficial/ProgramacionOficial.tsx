@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname, useRouter } from "next/navigation";
-import { useCallback, useEffect, useState, useTransition } from "react";
+import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { useDireccionPropia } from "@/componentes/navegacion/useDireccionPropia";
 import { Boton, ControlSegmentado, Icono } from "@/componentes/ui";
 import { EnlaceTransicion } from "@/componentes/ui/navegacion-transicion";
@@ -74,19 +74,24 @@ export function ProgramacionOficial({
 }) {
   const router = useRouter();
   const ruta = usePathname();
-  const { poner } = useDireccionPropia();
+  const { poner, consulta } = useDireccionPropia();
   const [yendo, iniciar] = useTransition();
-  const [sel, setSel] = useState(l.dia);
-  const [pedido, setPedido] = useState(l.dia);
   const [vista, setVista] = useState("lista");
   const [detalle, setDetalle] = useState<Detalle | null>(null);
-  // Llegó otra semana: manda el día que se pidió.
-  if (pedido !== l.dia) {
-    setPedido(l.dia);
-    setSel(l.dia);
-  }
 
-  const dia = l.dias.find((d) => d.fecha === sel) ?? l.dias[0];
+  // Manda el día que dice la dirección: cambia sin pasar por el servidor, y al volver con «atrás» lo que
+  // leyó el servidor es de otro día.
+  const pedido = consulta.get("dia");
+  const deFecha = (fecha: string | null) => l.dias.find((d) => d.fecha === fecha);
+  const dia = deFecha(pedido) ?? deFecha(l.dia) ?? l.dias[0];
+  // Lo que se releyó ya no trae ese día (pasó la medianoche o se liberó lo que tocaba): se pide.
+  const seLee = useRef<string | null>(null);
+  const falta = pedido && pedido !== dia.fecha ? pedido : null;
+  useEffect(() => {
+    if (!falta || seLee.current === falta) return;
+    seLee.current = falta;
+    iniciar(() => router.replace(`${ruta}?dia=${falta}`));
+  }, [falta, router, ruta]);
   const f = dia.fecha;
   const s = situacionOficial(l, f);
   const faltan = faltantes(s.ambito);
@@ -114,7 +119,6 @@ export function ProgramacionOficial({
       l.dias.some((d) => d.fecha === fecha) &&
       (semanaDe(l.dia).includes(fecha) || l.paquete.includes(fecha));
     if (leido) {
-      setSel(fecha);
       poner(`${ruta}?dia=${fecha}`);
       return;
     }
