@@ -4,8 +4,10 @@
 --  · app.cirugias_para_egreso: qué cirugía tiene, para la alerta (lo mismo que app.egreso_cirugias, 1424, que es interna).
 --  · fn_egresar_censo y fn_egresar_cambio_servicio reciben p_cirugia {motivo, detalle, vistas: [{cirugia_id, sala, fecha, hora}]}.
 --    En todo egreso, y solo cuando de verdad se va, quitan su cirugía (app.egreso_quitar_cirugias) en el mismo guardado, todo o
---    nada, y contestan en «quirofano» qué se quitó. Con ambulancia que todavía no está no se quita nada. Un egreso repetido no
---    vuelve a quitar.
+--    nada, y contestan en «quirofano» qué se quitó. Un egreso repetido no vuelve a quitar.
+--  · Con ambulancia que todavía no está no se quita nada, pero el motivo queda guardado (estancia_estados.egreso_previsto) para no
+--    volver a preguntarlo cuando se vaya. Vive en el renglón abierto de su alta demorada: al deshacerla, al cancelar el alta o al
+--    cambiar de estado, ese renglón se cierra y ya no cuenta. Corregirlo es volver a guardarlo.
 --  · El motivo lo dice el tipo de egreso (defunción, traslado, alta voluntaria, otro servicio); el «alta» lo pide: ya no se quiere
 --    operar, ya no necesita cirugía u otra causa.
 --  · Si tiene una cirugía que la pantalla no enseñó, la que enseñó ya no está, o cambió de día, hora o sala, no se guarda y se dice.
@@ -26,17 +28,47 @@ language sql immutable parallel safe set search_path = pg_catalog, pg_temp as $$
          end
 $$;
 
-create function app.cirugias_para_egreso(p_estancia uuid) returns jsonb
+alter table public.estancia_estados add column egreso_previsto jsonb
+  constraint estancia_estados_egreso_previsto_check
+  check (egreso_previsto is null or estado = 'alta_demorada' and jsonb_typeof(egreso_previsto) = 'object');
+comment on column public.estancia_estados.egreso_previsto is
+  'Alta demorada sin ambulancia de quien tiene cirugía programada: el motivo del egreso, ya dicho {motivo, detalle, destino, vistas, por, en} (1461)';
+
+-- Lo que se veía de cada cirugía: para saber si es la misma y en el mismo lugar.
+create function app.egreso_vistas(p_cirugias jsonb) returns jsonb
+language sql immutable set search_path = pg_catalog, pg_temp as $$
+  select coalesce(jsonb_agg(jsonb_build_object('cirugia_id', c -> 'cirugia_id', 'sala', c -> 'sala', 'fecha', c -> 'fecha',
+                                               'hora', c -> 'hora') order by c ->> 'cirugia_id'), '[]')
+    from jsonb_array_elements(p_cirugias) c
+$$;
+
+-- El motivo ya dicho, si sigue en alta demorada.
+create function app.egreso_previsto(p_estancia uuid) returns jsonb
 language plpgsql stable security definer set search_path = pg_catalog, public, pg_temp as $$
 declare
   v_servicio uuid := app.exigir_captura();
 begin
+  return (select h.egreso_previsto from public.estancia_estados h
+           where h.estancia_id = p_estancia and h.servicio_id = v_servicio and h.hasta is null and h.estado = 'alta_demorada');
+end $$;
+
+create function app.cirugias_para_egreso(p_estancia uuid) returns jsonb
+language plpgsql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+declare
+  v_servicio uuid := app.exigir_captura();
+  v_leido jsonb;
+  v_previsto jsonb;
+begin
   if not exists (select from public.estancias e where e.id = p_estancia and e.servicio_id = v_servicio) then
     raise exception 'Paciente no encontrado en el censo' using errcode = 'P0002';
   end if;
-  return app.egreso_cirugias(p_estancia);
+  v_leido := app.egreso_cirugias(p_estancia);
+  v_previsto := app.egreso_previsto(p_estancia);
+  -- «igual»: su cirugía sigue como cuando se dijo el motivo; si no, se vuelve a avisar.
+  return v_leido || jsonb_build_object('previsto', (v_previsto - 'vistas' - 'por')
+    || jsonb_build_object('igual', v_previsto -> 'vistas' = app.egreso_vistas(v_leido -> 'cirugias')));
 end $$;
-comment on function app.cirugias_para_egreso(uuid) is 'Las cirugías abiertas de quien se va a egresar, para la alerta (1461)';
+comment on function app.cirugias_para_egreso(uuid) is 'Las cirugías abiertas de quien se va a egresar y el motivo ya dicho, para la alerta (1461)';
 revoke all on function app.cirugias_para_egreso(uuid) from public, anon, authenticated, service_role;
 grant execute on function app.cirugias_para_egreso(uuid) to authenticated;
 
@@ -60,6 +92,7 @@ declare
   v_servicio uuid := app.exigir_captura();
   v_cirugias jsonb;
   v_motivo text := case when p_tipo = 'alta' then p_cirugia ->> 'motivo' else p_tipo::text end;
+  v_previsto jsonb := app.egreso_previsto(e.id);
 begin
   if e.servicio_id is distinct from v_servicio then
     raise exception 'Paciente no encontrado en el censo' using errcode = 'P0002';
@@ -81,10 +114,39 @@ begin
   if p_tipo = 'alta' and v_motivo not in ('no_quiere', 'no_necesita', 'otra') then
     raise exception 'Elige el motivo del egreso' using errcode = '22023', hint = 'motivo';
   end if;
+  if v_motivo = 'otra' and length(trim(coalesce(p_cirugia ->> 'detalle', ''))) not between 1 and 300 then
+    raise exception 'Escribe la causa, de hasta 300 letras' using errcode = '22023', hint = 'detalle';
+  end if;
+  -- Otra persona ya había dicho otro motivo y esta pantalla no lo enseñó. Repetir lo mismo no es otro motivo.
+  if p_cirugia ? 'previsto' and v_previsto ->> 'en' is distinct from p_cirugia ->> 'previsto'
+     and (v_previsto ->> 'motivo', v_previsto ->> 'detalle')
+         is distinct from (v_motivo, case when v_motivo = 'otra' then trim(p_cirugia ->> 'detalle') end)
+     and v_previsto is not null then
+    raise exception 'Otra persona cambió el motivo del egreso. No se guardó nada: revísalo y vuelve a confirmar'
+      using errcode = 'P0001', hint = 'motivo_cambio';
+  end if;
   return v_motivo;
 end $$;
 
-revoke all on function app.egreso_revisar_vistas(jsonb, jsonb),
+-- Todavía sin ambulancia: el motivo se guarda con su alta demorada. Sin cirugía, se quita el que hubiera. Repetido, no se toca.
+create function app.egreso_guardar_motivo(e public.estancias, p_motivo text, p_detalle text, p_destino text) returns void
+language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
+declare
+  v_servicio uuid := app.exigir_captura();
+  v_nuevo jsonb;
+begin
+  if p_motivo is not null then
+    v_nuevo := jsonb_build_object('motivo', p_motivo, 'detalle', case when p_motivo = 'otra' then trim(p_detalle) end,
+      'destino', p_destino, 'vistas', app.egreso_vistas(app.egreso_cirugias(e.id) -> 'cirugias'));
+  end if;
+  update public.estancia_estados h
+     set egreso_previsto = v_nuevo || jsonb_build_object('por', app.personal_actual(), 'en', clock_timestamp())
+   where h.estancia_id = e.id and h.servicio_id = v_servicio and h.hasta is null and h.estado = 'alta_demorada'
+     and (h.egreso_previsto - 'por' - 'en') is distinct from v_nuevo;
+end $$;
+
+revoke all on function app.egreso_vistas(jsonb), app.egreso_previsto(uuid),
+  app.egreso_guardar_motivo(public.estancias, text, text, text), app.egreso_revisar_vistas(jsonb, jsonb),
   app.egreso_motivo_cirugia(public.estancias, public.tipo_egreso, jsonb) from public, anon, authenticated, service_role;
 
 -- ── Las funciones del egreso ───────────────────────────────────────────────────
@@ -119,10 +181,14 @@ select pg_temp.cambiar('fn_egresar_censo', array[
   [E')\n RETURNS jsonb', E', p_cirugia jsonb DEFAULT NULL::jsonb)\n RETURNS jsonb'],
   [E'  v_antes public.estancia_egresos_deshechos;\n',
    E'  v_antes public.estancia_egresos_deshechos;\n  v_motivo_cirugia text;\n  v_quirofano jsonb;\n'],
-  [E'  -- 0670 · El egreso cierra todo, también la VPA sin resultado',
+  [E'  -- Necesita ambulancia y no está: alta demorada',
    E'  -- 1461 · Su cirugía programada: la que se veía, y con motivo.\n'
    || E'  v_motivo_cirugia := app.egreso_motivo_cirugia(e, p_tipo, p_cirugia);\n\n'
-   || E'  -- 0670 · El egreso cierra todo, también la VPA sin resultado'],
+   || E'  -- Necesita ambulancia y no está: alta demorada'],
+  [E'    return jsonb_build_object(''estancia_id'', e.id, ''egresado'', false,',
+   E'    -- 1461 · El motivo ya dicho, para no volver a preguntarlo cuando se vaya.\n'
+   || E'    perform app.egreso_guardar_motivo(e, v_motivo_cirugia, p_cirugia ->> ''detalle'', v_destino);\n'
+   || E'    return jsonb_build_object(''estancia_id'', e.id, ''egresado'', false,'],
   [E'  return jsonb_build_object(''estancia_id'', e.id, ''egresado'', true, ''repetido'', false, ''estado'', e.estado,\n',
    E'  -- 1461 · Y se quita, en este mismo guardado; en todo egreso, que también saca de «Suspendidas».\n'
    || E'  v_quirofano := app.egreso_quitar_cirugias(e.id, v_motivo_cirugia, case when v_motivo_cirugia = ''otra'' then p_cirugia ->> ''detalle'' end);\n'

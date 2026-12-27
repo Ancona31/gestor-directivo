@@ -1,7 +1,7 @@
 -- 1461 · Egresar a quien tiene cirugía programada, con las funciones que llama la pantalla de Piso. Dos hospitales (A: Ana, jefa, y
 -- Beto, suplente; B: Carla, la vecina). Todo ficticio.
 --  1. Permisos y lectura. 2. La prueba clave: egresar, programar a otra en ese lugar y deshacer. 3. Cada motivo, y qué egreso es.
---  4. Lo que no se guarda: sin motivo, cambió mientras tanto, por cerrar. Todo o nada. 5. En ambulancia. 6. Repetido.
+--  4. Lo que no se guarda: sin motivo, cambió mientras tanto, por cerrar. Todo o nada. 5. En ambulancia, con el motivo guardado. 6. Repetido.
 --  7. Otro servicio, el protocolo abierto y la que ya estaba suspendida. 8. Cualquier «Deshacer». 9. La vecina.
 begin;
 \ir lib/quirofano_dos_personas.sql
@@ -80,7 +80,7 @@ begin
   assert not has_function_privilege('anon', 'app.cirugias_para_egreso(uuid)', 'execute')
      and not has_function_privilege('authenticated', 'app.egreso_motivo_cirugia(public.estancias, public.tipo_egreso, jsonb)', 'execute');
   perform pg_temp.interna('sin');
-  assert app.cirugias_para_egreso(pg_temp.t('e-sin')) = '{"cirugias": [], "por_cerrar": false}';
+  assert app.cirugias_para_egreso(pg_temp.t('e-sin')) = '{"cirugias": [], "por_cerrar": false, "previsto": null}';
   -- Sin cirugía programada, el egreso de siempre: ni motivo ni nada de más, aunque llegue de una versión anterior.
   r := app.fn_egresar_censo(pg_temp.t('e-sin'), 'alta', 'propios_medios', p_pendientes => 'no_aplican', p_clave => gen_random_uuid());
   assert (r ->> 'egresado')::boolean and r #> '{quirofano,quitadas}' = '[]', r::text;
@@ -209,6 +209,88 @@ begin
   assert (r ->> 'egresado')::boolean and pg_temp.esta('amb') = 'libre|suspendida|egresado', r::text;
 end $$;
 
+-- El motivo dicho cuando la ambulancia todavía no está.
+create function pg_temp.sin_ambulancia(n text, tipo text, motivo text, detalle text default null, p_previsto text default null) returns jsonb language sql as $$
+  select app.fn_egresar_censo(pg_temp.t('e-' || n), tipo::public.tipo_egreso, 'ambulancia', 'solicitada', p_destino => case when tipo = 'traslado' then 'Unidad ficticia' end,
+    p_clave => gen_random_uuid(), p_cirugia => pg_temp.visto(n, motivo, detalle) || jsonb_build_object('previsto', p_previsto)) $$;
+create function pg_temp.previsto(n text) returns jsonb language sql as $$ select nullif(app.cirugias_para_egreso(pg_temp.t('e-' || n)) -> 'previsto', 'null') $$;
+grant execute on all functions in schema pg_temp to public;
+do $$
+declare v jsonb; f jsonb; en text;
+begin
+  perform pg_temp.interna('prev', 'propia-a', 15);
+  assert pg_temp.previsto('prev') is null;
+  -- Sin motivo, o con una causa sin escribir, tampoco se guarda la demora.
+  assert pg_temp.falla($q$select pg_temp.sin_ambulancia('prev', 'alta', null)$q$) ->> 'pista' = 'falta_motivo_cirugia';
+  assert pg_temp.falla($q$select pg_temp.sin_ambulancia('prev', 'alta', 'otra', ' ')$q$) ->> 'pista' = 'detalle';
+  assert (select estado <> 'alta_demorada' from public.estancias where id = pg_temp.t('e-prev'));
+  perform pg_temp.sin_ambulancia('prev', 'alta', 'otra', ' Se va a su pueblo ');
+  v := pg_temp.previsto('prev');
+  assert v - 'en' = '{"motivo": "otra", "detalle": "Se va a su pueblo", "destino": null, "igual": true}', v::text;
+  en := v ->> 'en';
+  -- Repetirlo no lo cambia, aunque la pantalla no supiera que ya se había guardado.
+  perform pg_temp.sin_ambulancia('prev', 'alta', 'otra', 'Se va a su pueblo');
+  assert pg_temp.previsto('prev') ->> 'en' = en;
+
+  -- Se corrige; quien no vio la corrección no pone otro motivo encima, ni al volver a pedir la ambulancia ni al irse.
+  perform pg_temp.sin_ambulancia('prev', 'traslado', 'traslado', p_previsto => en);
+  v := pg_temp.previsto('prev');
+  assert v ->> 'motivo' = 'traslado' and v ->> 'destino' = 'Unidad ficticia' and v -> 'detalle' = 'null' and v ->> 'en' <> en, v::text;
+  f := pg_temp.falla(format($q$select pg_temp.sin_ambulancia('prev', 'alta', 'no_quiere', p_previsto => %L)$q$, en));
+  assert f ->> 'codigo' = 'P0001' and f ->> 'pista' = 'motivo_cambio', f::text;
+  f := pg_temp.falla(format($q$select pg_temp.egresa('prev', 'alta', p_cirugia => pg_temp.visto('prev', 'no_quiere') || '{"previsto": null}')$q$));
+  assert f ->> 'pista' = 'motivo_cambio' and pg_temp.previsto('prev') = v, f::text;
+
+  -- La mueven: el motivo sigue ahí, y se sabe que ya no es la misma.
+  perform pg_temp.soy('beto');
+  perform app.fn_ms_mover((select programacion_actual_id from public.cirugias where id = pg_temp.t('c-prev')), null, pg_temp.t('propia-a'), pg_temp.dia('ua') + 16, 'matutino', 1::smallint);
+  perform pg_temp.soy('ana');
+  assert pg_temp.previsto('prev') = v || '{"igual": false}', pg_temp.previsto('prev')::text;
+  perform pg_temp.sin_ambulancia('prev', 'traslado', 'traslado', p_previsto => v ->> 'en');
+  v := pg_temp.previsto('prev');
+  assert (v ->> 'igual')::boolean;
+
+  -- Se va, y se deshace: vuelve a su alta demorada con el motivo que tenía.
+  perform app.fn_egresar_censo(pg_temp.t('e-prev'), 'traslado', 'ambulancia', 'disponible', 'no_aplican', p_destino => 'Unidad ficticia',
+    p_clave => gen_random_uuid(), p_cirugia => pg_temp.visto('prev', 'traslado') || jsonb_build_object('previsto', v ->> 'en'));
+  assert pg_temp.esta('prev') = 'libre|suspendida|egresado', pg_temp.esta('prev');
+  perform pg_temp.deshace('prev');
+  assert pg_temp.previsto('prev') = v, pg_temp.previsto('prev')::text;
+
+  -- «Deshacer» la demora lo quita, y no vuelve con la siguiente.
+  perform app.fn_cambiar_estado(pg_temp.t('e-prev'), 'en_evolucion', 'Prueba');
+  assert pg_temp.previsto('prev') is null;
+  perform app.fn_cambiar_estado(pg_temp.t('e-prev'), 'alta_demorada', 'Sin ambulancia');
+  assert pg_temp.previsto('prev') is null;
+
+  -- Sin cirugía ya no hay motivo que guardar: se quita el que hubiera.
+  perform pg_temp.sin_ambulancia('prev', 'alta', 'no_necesita');
+  assert pg_temp.previsto('prev') ->> 'motivo' = 'no_necesita';
+  perform app.fn_suspender(pg_temp.t('c-prev'), 'suspendida', 'falta_insumos');
+  assert not (pg_temp.previsto('prev') ->> 'igual')::boolean;
+  perform pg_temp.sin_ambulancia('prev', 'alta', null, p_previsto => pg_temp.previsto('prev') ->> 'en');
+  assert pg_temp.previsto('prev') is null;
+end $$;
+-- Cancelar el alta iniciada también lo quita.
+do $$
+declare v_alta uuid; v_prog uuid;
+begin
+  perform pg_temp.interna('canc', 'propia-a', 17);
+  update public.pendientes set estado = 'cancelado', cierre_decision = 'no_aplica', cerrado_en = now() where estancia_id = pg_temp.t('e-canc') and estado = 'abierto';
+  -- El alta se inició antes de que lo programaran: con cirugía no se inicia.
+  execute 'alter table public.cirugias disable trigger user';
+  select programacion_actual_id into v_prog from public.cirugias where id = pg_temp.t('c-canc');
+  update public.cirugias set estado = 'cancelada', programacion_actual_id = null where id = pg_temp.t('c-canc');
+  v_alta := (app.fn_dar_de_alta(pg_temp.t('e-canc'), 0) ->> 'alta_id')::uuid;
+  update public.cirugias set estado = 'programada', programacion_actual_id = v_prog where id = pg_temp.t('c-canc');
+  execute 'alter table public.cirugias enable trigger user';
+  perform pg_temp.sin_ambulancia('canc', 'alta', 'no_quiere');
+  assert pg_temp.previsto('canc') ->> 'motivo' = 'no_quiere';
+  perform app.fn_cancelar_alta(v_alta);
+  assert pg_temp.previsto('canc') is null and pg_temp.esta('canc') = 'Propia|+17|08:00|programada|en el censo';
+  perform pg_temp.sin_ambulancia('canc', 'alta', 'no_quiere');
+end $$;
+
 -- ── 6. Repetido: no vuelve a quitar ni a preguntar ───────────────────────────────────────────────
 do $$
 declare r jsonb; v uuid := gen_random_uuid(); lo_visto jsonb; d jsonb; v_egreso timestamptz;
@@ -277,6 +359,7 @@ do $$
 declare antes text := pg_temp.esta('viejo'); v text; lo_visto text := pg_temp.visto('viejo', 'no_quiere')::text;
 begin
   perform pg_temp.soy('carla');
+  assert app.egreso_previsto(pg_temp.t('e-canc')) is null;
   foreach v in array array[
     format('select app.cirugias_para_egreso(%L)', pg_temp.t('e-viejo')),
     format('select app.fn_egresar_censo(%L, ''alta'', ''propios_medios'', p_pendientes => ''no_aplican'', p_cirugia => %L)', pg_temp.t('e-viejo'), lo_visto),
@@ -285,6 +368,6 @@ begin
     assert pg_temp.no_la_ve(v), v;
   end loop;
   perform pg_temp.soy('ana');
-  assert pg_temp.esta('viejo') = antes and pg_temp.esta('otro') = 'libre|suspendida|egresado';
+  assert pg_temp.previsto('canc') ->> 'motivo' = 'no_quiere' and pg_temp.esta('viejo') = antes and pg_temp.esta('otro') = 'libre|suspendida|egresado';
 end $$;
 rollback;

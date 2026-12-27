@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Egresar y deshacer con cirugía programada (1461) a la vez que otra persona toca ese lugar: dos conexiones psql de verdad y las
 # funciones que llama la pantalla de Piso. Quien llega segundo espera a que el primero termine de guardar.
-# Uso: BD_LOCAL=<base> supabase/tests/1447_egresar_con_cirugia.sh   (la base ya con migraciones)
+# Uso: BD_LOCAL=<base> supabase/tests/1461_egresar_con_cirugia.sh   (la base ya con migraciones)
 # Crea una unidad con ids al azar y la borra al terminar (lib/barrer_unidades.sql). Todo inventado.
 #
 #   a) otra persona programa en ese lugar y, mientras, se deshace el egreso: la otra se queda y la del paciente espera fecha.
@@ -11,6 +11,9 @@
 #   e) el mismo egreso llega dos veces a la vez: se guarda una.
 #   f) otra persona la quita y, mientras, se egresa: no se guarda nada y se dice.
 #   g) otra persona programa una nueva y, mientras, se egresa a quien no tenía: tampoco se guarda.
+#   h) sin ambulancia: otra persona mueve la cirugía mientras se guarda el motivo: no se guarda y se dice.
+#   i) otra persona corrige el motivo guardado y, mientras, el paciente se va con el de antes: no se guarda y se dice.
+#   j) el paciente se va con el motivo guardado y, mientras, otra persona lo corrige: se queda el egreso.
 set -euo pipefail
 
 BD="${BD_LOCAL:-gestor_local}"
@@ -180,5 +183,30 @@ a_la_vez "$CB" "app.fn_ms_programar('estancia', '$E', '$PROPIA', '$D', 'matutino
   p_codigos => '{\"procedimiento_cie9\": \"79.35\", \"procedimiento_texto\": \"Clavo nuevo\", \"diagnostico_cie10\": \"S72.0\", \"diagnostico_texto\": \"Fractura ficticia\"}')" \
   "$CA" "${EGRESA%, p_cirugia*}, p_cirugia => '{\"motivo\": \"no_quiere\", \"vistas\": []}')"
 revisa "g) otra persona programa una nueva y se egresa" "cancelada|0|en el censo|1|0" '"estado"' "^RECHAZO P0001: Su cirugía programada cambió"
+
+# Todavía sin ambulancia: el motivo se guarda, y al irse se manda con lo que se veía.
+en_ambulancia() { # <disponible o solicitada> <motivo> <motivo guardado que se veía, o vacío>
+  echo "app.fn_egresar_censo('$E', 'alta', 'ambulancia', '$1', 'no_aplican', p_clave => '$(uuid)',
+    p_cirugia => '$VISTAS'::jsonb || jsonb_build_object('motivo', '$2', 'previsto', nullif('$3', '')))"
+}
+guardado() { q -c "select coalesce(h.egreso_previsto ->> '$1', '') from public.estancia_estados h where h.estancia_id = '$E' and h.hasta is null"; }
+
+programado
+a_la_vez "$CB" "$MUEVE" "$CA" "$(en_ambulancia solicitada no_quiere '')"
+revisa "h) otra persona la mueve y se guarda el motivo sin ambulancia" "programada|1|en el censo|0|0" "." "^RECHAZO P0001: Su cirugía programada cambió"
+[[ -z "$(guardado motivo)" ]] && bien "   no quedó motivo" || falla "h) quedó un motivo"
+
+programado
+como "$CA" "$(en_ambulancia solicitada no_quiere '')" >/dev/null
+EN="$(guardado en)"
+a_la_vez "$CB" "$(en_ambulancia solicitada no_necesita "$EN")" "$CA" "$(en_ambulancia disponible no_quiere "$EN")"
+revisa "i) otra persona corrige el motivo y el paciente se va con el de antes" "programada|1|en el censo|1|0" "." "^RECHAZO P0001: Otra persona cambió el motivo"
+[[ "$(guardado motivo)" == no_necesita ]] && bien "   quedó el corregido" || falla "i) quedó «$(guardado motivo)»"
+
+programado
+como "$CA" "$(en_ambulancia solicitada no_quiere '')" >/dev/null
+EN="$(guardado en)"
+a_la_vez "$CA" "$(en_ambulancia disponible no_quiere "$EN")" "$CB" "$(en_ambulancia solicitada no_necesita "$EN")"
+revisa "j) se va con el motivo guardado y otra persona lo corrige" "suspendida|0|egresado|0|1" "." "^RECHAZO P0001:"
 
 exit $fallas
