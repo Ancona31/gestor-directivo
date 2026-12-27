@@ -44,6 +44,7 @@ insert into valores values
   ('fn_dar_codigo_pin', '{"p_persona": "$5"}'),
   ('fn_desbloquear_piso', '{"persona": "$5"}'),
   ('fn_deshacer_salida_unidad', '{"p_que": "salida"}'),
+  ('fn_deshacer_en_censo', '{"p_deshace": "$2"}'),
   ('fn_deshacer_antecedente', '{"p_pregunta": "alergias"}'),
   ('fn_destino_tras_cirugia', '{"p_destino": "casa"}'),
   ('fn_deshacer_respuesta_de_imagen', '{"p_pendiente": "$4"}'),
@@ -52,7 +53,6 @@ insert into valores values
   ('fn_egresar_censo', '{"p_medio": "ambulancia"}'),
   ('fn_emitir_formato', '{"p_formato": "consentimiento", "p_contenido": {}}'),
   ('fn_emitir_hojas_quirurgicas', '{"p_fecha": "tomorrow"}'),
-  ('fn_enlace_publico', '{"p_accion": "apagar"}'),
   ('fn_guardar_ausencia', '{"p_datos": {"tipo": "otro"}, "p_guardias": {}}'),
   ('fn_guardar_evento', '{"p_datos": {"hora": "09:00"}, "p_solo_dia": null}'),
   ('fn_guardar_empresa_proveedora', '{"p_correo": "correo@ejemplo.invalid", "p_nombre": "Empresa Nueva"}'),
@@ -101,7 +101,7 @@ insert into valores values
   ('fn_rechazar_solicitudes_colegiada', '{"p_ids": "{$2}"}'),
   ('fn_registrar_envio', '{"p_persona": "$5"}'),
   ('fn_regresar_a_pendientes', '{"p_programacion": "$2"}'),
-  ('fn_renovar_estudio_externa', '{"p_cirugia": "$2", "p_punto": "vpo"}'),
+  ('fn_renovar_estudios_externa', '{"p_cirugia": "$2", "p_fechas": {"vpo": "2026-12-01"}}'),
   ('fn_reservar_adjunto', '{"p_tipo": "estudio", "p_mime": "image/jpeg"}'),
   ('fn_reservar_archivo', '{"p_mime": "image/jpeg", "p_recurso_tipo": "estancia"}'),
   ('fn_reservar_archivo_externa', '{"p_punto": "vpo", "p_mime": "image/jpeg"}'),
@@ -114,6 +114,7 @@ insert into valores values
   ('fn_solicitar_externa', '{"p_paciente": {"nss": "9900000044", "agregado": "1M1980OR", "nombre": "Paciente Ajeno", "edad": "40"}, "p_cirugia": {"diagnostico_cie10": "S72.0", "diagnostico_texto": "Fractura de cadera derecha", "lado": "derecho", "procedimiento_cie9": "79.35", "procedimiento_texto": "Osteosíntesis", "procedimiento_id": "$2", "prioritaria": true, "ruta": "ambulatoria"}, "p_material": {"requiere": false}, "p_incapacidad": {"tiene": false}, "p_protocolo": {"laboratorios": {"ok": true, "fecha": "$ayer"}, "vpo": {"ok": true, "fecha": "$ayer"}, "vpa": {"ok": true, "fecha": "$ayer"}}}'),
   ('fn_solicitar_urgencia', '{"p_paciente": {"estancia_id": "$1"}, "p_datos": {"entrada_en": "now", "diagnostico_cie10": "S72.0", "procedimiento_cie9": "79.35", "motivo": "infeccion", "diagnostico_texto": "Fractura de cadera derecha", "procedimiento_texto": "Osteosíntesis", "cirujano_id": "$4"}}'),
   ('fn_suspender', '{"p_tipo": "suspendida", "p_causa": "falta_insumos"}'),
+  ('fn_usar_cama_apartada', '{"p_de": "$2", "p_cama": "OTRA"}'),
   ('fotos_de', '{"p_personas": "{$5}"}'),
   ('historial_de', '{"tabla": "estancias"}'),
   ('nota_vigente', '{"p_tipo": "preguntar_alergias", "p_decision": "hecho"}'),
@@ -208,6 +209,7 @@ insert into renglones values
   ('privado.solicitudes_acceso', '{"id": 2, "categoria": "colegiada_medico", "nombre": "Solicitante", "equipo": "\\x0000000000000000000000000000000000000000000000000000000000000000", "personal_id": null}'),
   ('privado.enlaces_acceso', '{"id": 2, "ambito": "personal", "personal_id": 5}'),
   ('sesiones_dispositivo', '{"id": 9, "ambito": "personal", "personal_declarado_id": 5, "nombre_fijo": true, "origen": "enlace", "enlace_id": 2}'),
+  ('privado.guardados_recibidos', '{"clave": 2, "personal_id": 5, "operacion": "cama"}'),
   ('auditoria.cambios', '{"tabla": "public.estancias", "operacion": "U"}');
 
 insert into renglones values  -- Los tienen todos menos el «a»: lo que él busque con esos textos no debe encontrar nada.
@@ -226,6 +228,8 @@ begin
       if r.h in ('a', 'b') then raise; end if;
     end;
   end loop;
+  -- El guardado de una cama dice de qué estancia fue: la 1 de su servicio.
+  update privado.guardados_recibidos set resultado = jsonb_build_object('estancia_id', left(clave::text, 35) || '1') where operacion = 'cama';
   perform pg_temp.enlazar();
 end $$;
 set local session_replication_role = origin;

@@ -11,9 +11,10 @@ import {
   textoCambio,
   textoCopiarTodo,
   textoSangreLargo,
+  semanaCorta,
   textoSemana,
   type CirugiaColegiada,
-  type ProgramacionPublica as Datos,
+  type SemanaPublica,
 } from "@/lib/dominio/quirofano/acta-colegiada";
 import { fechaLarga, mayuscula } from "@/lib/dominio/quirofano/dia";
 import { duracionCorta } from "@/lib/dominio/quirofano/tiempo";
@@ -21,7 +22,25 @@ import { PALETA_SERVICIOS } from "@/lib/dominio/quirofano/colores";
 import { codigoConTexto } from "@/lib/dominio/quirofano/cie";
 import { casilla } from "@/lib/navegacion/pestana";
 
-type Publicada = Extract<Datos, { estado: "publicada" }>;
+/** Lo que se está viendo; `dia` y `semana` sin elegir: la primera semana y su primer día con cirugías. */
+export interface VistaPublica {
+  semana: string | null;
+  vista: "semana" | "dia";
+  dia: string | null;
+  sel: string | null;
+  ficha: boolean;
+  servicio: string;
+  sala: string;
+}
+export const INICIO: VistaPublica = {
+  semana: null,
+  vista: "dia",
+  dia: null,
+  sel: null,
+  ficha: false,
+  servicio: "",
+  sala: "",
+};
 
 /** Las palomitas «Ya lo capturé» de este equipo (solo aquí: nunca salen del navegador). */
 const CAPTURADAS = casilla("argus-programacion-capturadas");
@@ -79,17 +98,23 @@ function BotonCopiar({
  * La programación autorizada de la semana (maqueta `vPub`): encabezado con quién y cuándo la
  * autorizó y cuánto lleva capturado este equipo; los cambios posteriores resaltados; Semana | Día;
  * en el día, la lista por sala y la ficha de cada cirugía con un botón de copiar por dato y «Copiar
- * todo». Nada se envía: todo es copiar y pegar a mano.
+ * todo». Nada se envía: todo es copiar y pegar a mano. Con más de una semana autorizada, abre la primera sin
+ * terminar y se puede elegir la otra.
  */
-export function ProgramacionPublica({ datos }: { datos: Publicada }) {
+export function ProgramacionPublica({
+  semanas,
+  ver,
+  alVer,
+}: {
+  semanas: readonly SemanaPublica[];
+  ver: VistaPublica;
+  alVer: (d: Partial<VistaPublica>) => void;
+}) {
+  const datos = semanas.find((s) => s.desde === ver.semana) ?? semanas[0];
   const dias = useMemo(() => diasDelRango(datos.desde, datos.hasta), [datos.desde, datos.hasta]);
   const conCirugias = dias.find((d) => datos.cirugias.some((c) => c.fecha === d)) ?? dias[0];
-  const [vista, setVista] = useState<"semana" | "dia">("dia");
-  const [dia, setDia] = useState(conCirugias);
-  const [sel, setSel] = useState<string | null>(null);
-  const [ficha, setFicha] = useState(false);
-  const [servicio, setServicio] = useState("");
-  const [sala, setSala] = useState("");
+  const { vista, sel, ficha } = ver;
+  const dia = ver.dia && dias.includes(ver.dia) ? ver.dia : conCirugias;
   const [capturadas, setCapturadas] = useState<Record<string, string>>({});
   useEffect(() => {
     // Las palomitas viven solo en este equipo: se leen al montar (el servidor no las conoce).
@@ -103,6 +128,9 @@ export function ProgramacionPublica({ datos }: { datos: Publicada }) {
     for (const c of datos.cirugias) m.set(c.servicio.abreviatura, c.servicio);
     return [...m.values()].sort((a, b) => a.abreviatura.localeCompare(b.abreviatura, "es"));
   }, [datos.cirugias]);
+  // Lo elegido, si esta semana lo tiene.
+  const servicio = servicios.some((s) => s.abreviatura === ver.servicio) ? ver.servicio : "";
+  const sala = datos.salas.some((s) => s.id === ver.sala) ? ver.sala : "";
   const filtradas = datos.cirugias.filter(
     (c) => (!servicio || c.servicio.abreviatura === servicio) && (!sala || c.salaId === sala),
   );
@@ -132,15 +160,12 @@ export function ProgramacionPublica({ datos }: { datos: Publicada }) {
       // «Ya lo capturé» pasa a la siguiente.
       const i = delDia.findIndex((x) => x.id === c.id);
       const sig = delDia.slice(i + 1).find((x) => !x.cancelada);
-      if (sig) setSel(sig.id);
+      if (sig) alVer({ sel: sig.id });
     }
   }
 
   function abrir(c: CirugiaColegiada) {
-    setDia(c.fecha);
-    setSel(c.id);
-    setVista("dia");
-    setFicha(true);
+    alVer({ dia: c.fecha, sel: c.id, vista: "dia", ficha: true });
   }
 
   const iDia = dias.indexOf(dia);
@@ -177,6 +202,22 @@ export function ProgramacionPublica({ datos }: { datos: Publicada }) {
         </div>
       </header>
 
+      {semanas.length > 1 ? (
+        <div className="pp-seg pp-semanas" role="radiogroup" aria-label="Semana">
+          {semanas.map((s) => (
+            <button
+              key={s.desde}
+              type="button"
+              role="radio"
+              aria-checked={s === datos}
+              onClick={() => alVer({ ...INICIO, semana: s.desde, vista })}
+            >
+              {semanaCorta(s.desde, s.hasta)}
+            </button>
+          ))}
+        </div>
+      ) : null}
+
       {datos.cambios.length ? (
         <div className="pp-cambios" role="note">
           <Icono nombre="lapiz" tamano={18} />
@@ -212,10 +253,7 @@ export function ProgramacionPublica({ datos }: { datos: Publicada }) {
               type="button"
               role="radio"
               aria-checked={vista === v}
-              onClick={() => {
-                setVista(v);
-                setFicha(false);
-              }}
+              onClick={() => alVer({ vista: v, ficha: false })}
             >
               {v === "semana" ? "Semana" : "Día"}
             </button>
@@ -228,10 +266,7 @@ export function ProgramacionPublica({ datos }: { datos: Publicada }) {
               className="pp-flecha"
               aria-label="Día anterior"
               disabled={iDia <= 0}
-              onClick={() => {
-                setDia(dias[iDia - 1]);
-                setFicha(false);
-              }}
+              onClick={() => alVer({ dia: dias[iDia - 1], ficha: false })}
             >
               <Icono nombre="chevron-derecha" tamano={18} className="rotate-180" />
             </button>
@@ -241,10 +276,7 @@ export function ProgramacionPublica({ datos }: { datos: Publicada }) {
               className="pp-flecha"
               aria-label="Día siguiente"
               disabled={iDia >= dias.length - 1}
-              onClick={() => {
-                setDia(dias[iDia + 1]);
-                setFicha(false);
-              }}
+              onClick={() => alVer({ dia: dias[iDia + 1], ficha: false })}
             >
               <Icono nombre="chevron-derecha" tamano={18} />
             </button>
@@ -254,7 +286,7 @@ export function ProgramacionPublica({ datos }: { datos: Publicada }) {
           <select
             aria-label="Servicio"
             value={servicio}
-            onChange={(e) => setServicio(e.target.value)}
+            onChange={(e) => alVer({ servicio: e.target.value })}
           >
             <option value="">Servicios</option>
             {servicios.map((s) => (
@@ -263,7 +295,7 @@ export function ProgramacionPublica({ datos }: { datos: Publicada }) {
               </option>
             ))}
           </select>
-          <select aria-label="Sala" value={sala} onChange={(e) => setSala(e.target.value)}>
+          <select aria-label="Sala" value={sala} onChange={(e) => alVer({ sala: e.target.value })}>
             <option value="">Salas</option>
             {datos.salas.map((s) => (
               <option key={s.id} value={s.id}>
@@ -285,11 +317,7 @@ export function ProgramacionPublica({ datos }: { datos: Publicada }) {
                 <button
                   type="button"
                   className="pp-sem-t"
-                  onClick={() => {
-                    setDia(d);
-                    setVista("dia");
-                    setFicha(false);
-                  }}
+                  onClick={() => alVer({ dia: d, vista: "dia", ficha: false })}
                 >
                   <b>{mayuscula(fechaLarga(d))}</b>
                   <span>{L.length === 1 ? "1 cirugía" : `${L.length} cirugías`}</span>
@@ -355,10 +383,7 @@ export function ProgramacionPublica({ datos }: { datos: Publicada }) {
                         <button
                           type="button"
                           className="pp-rb"
-                          onClick={() => {
-                            setSel(c.id);
-                            setFicha(true);
-                          }}
+                          onClick={() => alVer({ sel: c.id, ficha: true })}
                         >
                           <span className="pp-l1">
                             <b>{c.horaInicio}</b>
@@ -406,9 +431,9 @@ export function ProgramacionPublica({ datos }: { datos: Publicada }) {
               alMarcar={() => marcar(actual)}
               alMover={(d) => {
                 const otra = delDia[delDia.indexOf(actual) + d];
-                if (otra) setSel(otra.id);
+                if (otra) alVer({ sel: otra.id });
               }}
-              alLista={() => setFicha(false)}
+              alLista={() => alVer({ ficha: false })}
             />
           ) : null}
         </div>
@@ -417,7 +442,7 @@ export function ProgramacionPublica({ datos }: { datos: Publicada }) {
       <footer className="pp-pie">
         <b>La app no envía nada a otros sistemas; la captura es a mano.</b>
         <span>
-          Enlace de solo lectura · caduca al terminar la semana · las palomitas se guardan solo en
+          Solo lectura · cada semana deja de verse cuando termina · las palomitas se guardan solo en
           este equipo.
         </span>
         <button
@@ -458,7 +483,7 @@ function Ficha({
   c: CirugiaColegiada;
   indice: number;
   total: number;
-  cambios: Publicada["cambios"];
+  cambios: SemanaPublica["cambios"];
   zona: string | null;
   estado: "" | "ok" | "revisar";
   alMarcar: () => void;

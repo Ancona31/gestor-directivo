@@ -220,7 +220,7 @@ const PENDIENTES_DE_CAPTURA: Record<string, number> = {
   "src/app/(personal)/colegiada/AgregarPersonas.tsx": 1,
   "src/app/(personal)/configuracion/material/proveedores/AltaContrato.tsx": 2,
   "src/app/(personal)/configuracion/material/proveedores/SubirExcel.tsx": 6,
-  "src/app/(personal)/quirofano/_externa/MisSolicitudes.tsx": 3,
+  "src/app/(personal)/quirofano/_externa/MisSolicitudes.tsx": 1,
   "src/app/(personal)/quirofano/_externa/Vigencias.tsx": 1,
   "src/app/(personal)/quirofano/_mi-servicio/enVivo.ts": 1,
   "src/app/(personal)/quirofano/_solicitudes/Concentrado.tsx": 3,

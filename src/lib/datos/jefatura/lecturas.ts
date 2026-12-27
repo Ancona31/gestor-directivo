@@ -17,6 +17,7 @@ import type {
 } from "@/lib/dominio/plantilla";
 import type { EntregasNoHechasMes } from "@/lib/dominio/tablero";
 import type { SesionJefe } from "./comun";
+import { RUTA_QUIROFANO } from "@/lib/navegacion/bloques";
 
 /**
  * Lectores de la jefatura sin Next (docs/auditoria-arquitectura.md §6, punto 5): guardias, rol,
@@ -615,6 +616,8 @@ export interface AvisosAcceso {
   solicitudes: SolicitudBandeja[];
   /** Avisos que no son de acceso (alta de un paciente): en el tablero, nunca en Accesos. */
   otros: AvisoAcceso[];
+  /** Suspendidas de consulta externa que ya tienen sus estudios (1416): «Pide tu decisión». */
+  completas: AvisoAcceso[];
   /** PIN bloqueados ahora sin aviso pendiente (ya leído o anterior). */
   pinesSinAviso: PinBloqueado[];
   /** Renglones del tablero: el número del engrane. */
@@ -627,7 +630,8 @@ export interface AvisosAcceso {
 export const RUTA_DISPOSITIVOS = "/jefatura/dispositivos";
 
 /** Avisos automáticos que no son de acceso (0083): no van al tablero ni al número del engrane. */
-const TIPOS_NO_ACCESO = new Set(["egreso_alta"]);
+const EXTERNA_COMPLETA = "externa_completa";
+const TIPOS_NO_ACCESO = new Set(["egreso_alta", EXTERNA_COMPLETA]);
 
 /**
  * La bandeja del registro con enlace (app.solicitudes_de_mi_servicio, 1004): pendientes y no
@@ -659,8 +663,15 @@ export async function leerAvisosAcceso(
   if (pines.error) falla("los PIN bloqueados", pines.error);
   const avisos = todos.filter((a) => !TIPOS_NO_ACCESO.has(a.tipo));
   const otros = todos
-    .filter((a) => TIPOS_NO_ACCESO.has(a.tipo))
+    .filter((a) => TIPOS_NO_ACCESO.has(a.tipo) && a.tipo !== EXTERNA_COMPLETA)
     .map((a): AvisoAcceso => ({ ...a, accion: null }));
+  // Mi servicio abre con la cirugía tomada. Se quita solo al reprogramarla.
+  const completas = todos
+    .filter((a) => a.tipo === EXTERNA_COMPLETA && a.recursoId)
+    .map((a): AvisoAcceso => ({
+      ...a,
+      accion: { tipo: "revisar", href: `${RUTA_QUIROFANO}?programar=${a.recursoId}` },
+    }));
   const nombres = new Map((personal.data ?? []).map((p) => [p.id, p.nombre_completo]));
   const bloqueados = (pines.data ?? []).map((b) => ({
     personaId: b.personal_id,
@@ -695,6 +706,7 @@ export async function leerAvisosAcceso(
     avisos: conAccion,
     solicitudes: esperan,
     otros,
+    completas,
     pinesSinAviso,
     total: conAccion.length + pinesSinAviso.length + esperan.length,
     pinesBloqueados: bloqueados.length,

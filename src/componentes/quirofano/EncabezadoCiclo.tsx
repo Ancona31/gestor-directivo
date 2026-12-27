@@ -20,7 +20,7 @@ import {
   moverJuntaAccion,
   pausarColegiadaAccion,
 } from "@/lib/servidor/quirofano/colegiada";
-import type { EnlaceTrasCierre } from "@/lib/dominio/quirofano/acta-colegiada";
+import type { EnlaceDia } from "@/lib/dominio/quirofano/mesa/enlace-dia";
 import { ResumenCierre } from "./CompartirEnlace";
 import "./colegiada.css";
 
@@ -86,8 +86,7 @@ export function EncabezadoCiclo({
   /** El resumen tras cerrar: autorizadas y, si el enlace está encendido, copiarlo o compartirlo. */
   const [cerrada, setCerrada] = useState<{
     autorizadas: number;
-    enlace: EnlaceTrasCierre;
-    cicloId: string;
+    enlace: EnlaceDia | null;
   } | null>(null);
   const [aviso, setAviso] = useState<{ titulo: string; tono: "verde" | "rojo"; n: number } | null>(
     null,
@@ -227,8 +226,7 @@ export function EncabezadoCiclo({
                 setConfirmarCierre(false);
                 void hacer(async () => {
                   const r = await cerrarColegiadaAccion(c.id, c.version);
-                  if (r.ok)
-                    setCerrada({ autorizadas: r.autorizadas, enlace: r.enlace, cicloId: c.id });
+                  if (r.ok) setCerrada({ autorizadas: r.autorizadas, enlace: r.enlace });
                   return r;
                 });
               },
@@ -239,7 +237,6 @@ export function EncabezadoCiclo({
       <ResumenCierre
         abierto={!!cerrada}
         autorizadas={cerrada?.autorizadas ?? 0}
-        cicloId={cerrada?.cicloId ?? null}
         enlace={cerrada?.enlace ?? null}
         alCerrar={() => setCerrada(null)}
         alAviso={(titulo, tono = "verde") => setAviso({ titulo, tono, n: Date.now() })}

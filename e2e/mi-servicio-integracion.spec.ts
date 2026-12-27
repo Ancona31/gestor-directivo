@@ -165,7 +165,13 @@ test("Teléfono 390: el dedo programa, mueve y reordena; la lista se desplaza; p
   const cdp = await ctx.newCDPSession(page);
   await page.setViewportSize({ width: 390, height: 520 });
   await quieto(page);
-  await cdp.send("Input.synthesizeScrollGesture", { x: 200, y: 380, yDistance: -160 });
+  // El dedo empieza dentro del calendario, mida lo que mida lo de arriba.
+  const lista = await cajaVisible(page.locator("[data-qt-calendario]"));
+  await cdp.send("Input.synthesizeScrollGesture", {
+    x: 200,
+    y: Math.round(lista.y + lista.height - 24),
+    yDistance: -160,
+  });
   expect(await page.locator("[data-qt-calendario]").evaluate((x) => x.scrollTop)).toBeGreaterThan(
     20,
   );

@@ -71,6 +71,15 @@ export interface ProximoPorProgramar extends PacienteDelProveedor {
   texto: string;
 }
 
+/** Una cirugía que se canceló y llevaba material de su empresa: solo cuál era. */
+export interface CirugiaCancelada {
+  id: string;
+  paciente: string;
+  fecha: string;
+  urgencia: boolean;
+  turno: string | null;
+}
+
 export interface RenglonConcentrado {
   id: string;
   tipo: "pieza" | "juego";
@@ -168,6 +177,17 @@ export function solicitudesDe(v: unknown): SolicitudDelProveedor[] {
 export const proximosDe = (v: unknown): ProximoPorProgramar[] =>
   objetos(v).map((f) => ({ ...pacienteDe(f), texto: texto(f.texto) }));
 
+export const canceladasDe = (v: unknown): CirugiaCancelada[] =>
+  objetos(v)
+    .filter((f) => esFecha(f.fecha))
+    .map((f) => ({
+      id: texto(f.solicitud_id),
+      paciente: texto(f.paciente),
+      fecha: texto(f.fecha),
+      urgencia: f.urgencia === true,
+      turno: textoONulo(f.turno),
+    }));
+
 export function concentradoDe(v: unknown): RenglonConcentrado[] {
   const lista = (x: unknown) => (Array.isArray(x) ? x.map(texto).filter(Boolean) : []);
   return objetos(v).map((f, i) => ({
@@ -216,6 +236,12 @@ export function horario(s: Pick<SolicitudDelProveedor, "inicio" | "fin">, zona: 
   const hora = (iso: string | null) => (iso ? paredEnZona(new Date(iso), zona).slice(11, 16) : "");
   return [hora(s.inicio), hora(s.fin)].filter(Boolean).join("–");
 }
+
+/** «Se canceló la cirugía del lunes 15 de junio, turno matutino.» */
+export const textoDeCancelada = (c: CirugiaCancelada): string =>
+  c.urgencia
+    ? `Se canceló la urgencia del ${diaLargo(c.fecha)}.`
+    : `Se canceló la cirugía del ${diaLargo(c.fecha)}${c.turno ? `, turno ${c.turno}` : ""}.`;
 
 /** «0000 00 0121»: los diez dígitos en grupos, para leerlos sin perderse. */
 export const nssEnGrupos = (nss: string): string =>
