@@ -3,7 +3,7 @@ import type { ClienteSupabase } from "@/lib/datos/cookies";
 import { datosEnBlanco, type DatosEmbudoIngreso } from "@/lib/dominio/censo/ingreso";
 import { confirmarIngresoCompleto, type ClavesIngreso } from "./ingreso-completo";
 
-type ErrorBase = { code?: string; message: string; hint?: string };
+type ErrorBase = { code?: string; message: string; hint?: string; details?: string };
 
 /** Cliente falso: anota cada llamada a la base en orden y responde lo que se le indique por RPC. */
 function clienteFalso(rpcs: Record<string, { data?: unknown; error?: ErrorBase }> = {}) {
@@ -320,6 +320,48 @@ describe("ingreso completo (sin pantalla)", () => {
       codigo: "regla",
       error: "Regla de prueba.",
       parcial: { estanciaId: ESTANCIA, hechos: [] },
+    });
+  });
+
+  it("1444: el material va con lo que se veía y su clave; si otra persona ya contestó, se avisa y no se cambia", async () => {
+    const material = uuid(6);
+    const conMaterial = datos({ material: "si" });
+    const envio = { claves: { ...claves, material }, datos: conMaterial };
+    const bien = clienteFalso({ fn_ingresar_paciente: ingresoCreado });
+    expect(await confirmarIngresoCompleto(bien.cliente, "servicio-1", envio)).toMatchObject({
+      ok: true,
+      valor: { hechos: expect.arrayContaining(["material"]), avisos: [] },
+    });
+    expect(bien.args.fn_requiere_material).toEqual({
+      p_estancia: ESTANCIA,
+      p_requiere: true,
+      p_visto: { material: null },
+      p_clave: material,
+    });
+
+    const choca = clienteFalso({
+      fn_ingresar_paciente: ingresoCreado,
+      fn_requiere_material: {
+        error: {
+          code: "PT409",
+          message: "Alguien lo cambió",
+          hint: "dato_cambio",
+          details: JSON.stringify({
+            datos: [
+              {
+                dato: "material",
+                ahora: false,
+                por: { nombre: "Beto Ficticio", tipo: "residente", grado: "R3", tu: false },
+                en: "2026-12-26T12:00:00Z",
+              },
+            ],
+          }),
+        },
+      },
+    });
+    expect(await confirmarIngresoCompleto(choca.cliente, "servicio-1", envio)).toMatchObject({
+      ok: true,
+      valor: { avisos: [expect.stringMatching(/^No requiere material: R3 .*No se cambió\.$/)] },
     });
   });
 });

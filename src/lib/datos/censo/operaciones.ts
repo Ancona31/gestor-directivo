@@ -35,6 +35,7 @@ import type {
   CamaVista,
   EstadoVisto,
   GraveVisto,
+  ProtocoloVisto,
   MotivoDetencion,
   MotivoSemaforo,
 } from "@/lib/dominio/censo";
@@ -1862,17 +1863,24 @@ export async function urgenciaDelIngreso(
 
 /**
  * «¿Requiere material de osteosíntesis? Sí / No» (0968). Con Sí nace el pendiente
- * `material_osteosintesis` si no hay uno abierto; con No, nada. Se puede volver a contestar.
+ * `material_osteosintesis` si no hay uno abierto; con No, nada. `visto`: lo que se veía al contestar; si otra persona ya dijo
+ * otra cosa, no se guarda y se dice qué hay (1444).
  */
 export async function contestarMaterial(
   cliente: ClienteSupabase,
   estanciaId: string,
   requiere: boolean,
+  d: { visto: { material: boolean | null }; clave?: string },
 ): Promise<void> {
   await llamar(
     cliente,
-    "fn_contestar_material",
-    sinVacios({ p_estancia: estanciaId, p_requiere: requiere }),
+    "fn_requiere_material",
+    sinVacios({
+      p_estancia: estanciaId,
+      p_requiere: requiere,
+      p_visto: d.visto as unknown as Json,
+      p_clave: d.clave,
+    }),
   );
 }
 
@@ -2086,16 +2094,27 @@ export async function deshacerCambioServicio(
   return aCambio(await llamar(cliente, "fn_deshacer_cambio_servicio", { p_cambio: cambioId }));
 }
 
-/** Responde "¿Va a requerir cirugía?": Sí → protocolo; No → seguimiento con actualización diaria. */
+/**
+ * Responde "¿Va a requerir cirugía?": Sí → protocolo; No → seguimiento con actualización diaria. `material`: «¿Requiere
+ * material?», en el mismo guardado (undefined: ya estaba contestado). `visto`: lo que se veía al abrir (1444).
+ */
 export async function responderRequiereCirugia(
   cliente: ClienteSupabase,
   estanciaId: string,
   requiere: boolean,
+  d: { material?: boolean; visto: ProtocoloVisto; clave?: string },
 ): Promise<{ estado: EstadoEstancia; requiereProtocolo: boolean }> {
-  const r = (await llamar(cliente, "fn_responder_cirugia", {
-    p_estancia: estanciaId,
-    p_requiere: requiere,
-  })) as unknown as { estado: EstadoEstancia; requiere_protocolo: boolean };
+  const r = (await llamar(
+    cliente,
+    "fn_responder_cirugia",
+    sinVacios({
+      p_estancia: estanciaId,
+      p_requiere: requiere,
+      p_material: d.material,
+      p_visto: d.visto as unknown as Json,
+      p_clave: d.clave,
+    }),
+  )) as unknown as { estado: EstadoEstancia; requiere_protocolo: boolean };
   return { estado: r.estado, requiereProtocolo: r.requiere_protocolo };
 }
 
@@ -2212,11 +2231,19 @@ export async function leerProtocoloPropuesto(
   );
 }
 
-/** Nacen los marcados en su primer tiempo; idempotente por clave (doble toque). */
+/**
+ * Nacen los marcados en su primer tiempo; idempotente por clave (doble toque). `requiereMaterial`: «¿Requiere material?», en el
+ * mismo guardado (undefined: ya estaba contestado). `visto`: lo que se veía al abrir (1444).
+ */
 export async function iniciarProtocolo(
   cliente: ClienteSupabase,
   estanciaId: string,
-  d: { tipos: readonly RenglonTipo[]; clave?: string },
+  d: {
+    tipos: readonly RenglonTipo[];
+    requiereMaterial?: boolean;
+    visto: ProtocoloVisto;
+    clave?: string;
+  },
 ): Promise<{ inicioId: string; pedidos: string[]; omitidos: string[]; estado: EstadoEstancia }> {
   const r = (await llamar(
     cliente,
@@ -2225,6 +2252,8 @@ export async function iniciarProtocolo(
       p_estancia: estanciaId,
       p_tipos: [...d.tipos],
       p_clave: d.clave,
+      p_requiere_material: d.requiereMaterial,
+      p_visto: d.visto as unknown as Json,
     }),
   )) as unknown as {
     inicio_id: string;

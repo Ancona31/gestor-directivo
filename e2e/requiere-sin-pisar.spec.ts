@@ -1,0 +1,111 @@
+import { expect, test, type Locator, type Page } from "@playwright/test";
+import { dispositivoDe, haySupabase, ipDePrueba, motivoSinSupabase, psql } from "./apoyo/supabase";
+import { entrarComoResidente, sembrarCensoIngreso } from "./apoyo/censo";
+import { pacienteEn } from "./apoyo/salidas";
+
+/**
+ * «¿Va a requerir cirugía?» e «Iniciar protocolo quirúrgico» entre dos personas (1444): la que llega después ve qué hay, quién lo
+ * puso y elige. Una persona sola no ve nada nuevo. La otra persona guarda desde su equipo, sin pantalla.
+ */
+test.skip(!haySupabase, motivoSinSupabase);
+test.setTimeout(150_000);
+test.beforeEach(async ({ context }) => {
+  await context.setExtraHTTPHeaders({ "x-forwarded-for": ipDePrueba() });
+});
+
+const actual = (page: Page) => page.getByRole("dialog").locator("[data-paso]:not([data-saliente])");
+const opcion = (page: Page, n: string | RegExp) =>
+  actual(page).getByRole("button", { name: n }).first();
+const resultado = (page: Page) => page.locator("[data-prueba=resultado-salida]:visible");
+const choque = (page: Page) => page.locator("[data-prueba=choque-de-guardado]");
+const tarjeta = (page: Page, titulo: string) => page.getByRole("dialog", { name: titulo });
+const renglon = (t: Locator, cual: "ahora" | "tuyo") =>
+  t.locator(`[data-choque-renglon="${cual}"]`);
+const respuestas = (id: string) =>
+  psql(`select concat_ws(' ', requiere_protocolo, coalesce(requiere_material::text, 'sin contestar'))
+          from public.estancias where id = '${id}'`);
+
+async function conPregunta(encendida: boolean) {
+  const s = await sembrarCensoIngreso();
+  psql(`select app.proteger_guardados('${s.servicioId}', 'piso', ${encendida})`);
+  const { estanciaId } = await pacienteEn(s, { nombre: `Paciente Prueba Requiere ${s.sufijo}` });
+  const c = await dispositivoDe(s.servicioId, s.medicos[1].nombre);
+  const otra = async (fn: string, args: Record<string, unknown>) => {
+    const { error } = await c.schema("app").rpc(fn as never, args as never);
+    if (error) throw new Error(`${fn}: ${error.message}`);
+  };
+  psql(`update public.pendientes set estado = 'cancelado', cerrado_en = now(), cierre_nota = 'prueba'
+         where estancia_id = '${estanciaId}' and estado = 'abierto'`);
+  psql(`update public.estancias set requiere_protocolo = false, requiere_material = null, estado = 'en_evolucion'
+         where id = '${estanciaId}'`);
+  await otra("fn_crear_pendiente", { p_estancia: estanciaId, p_tipo: "preguntar_cirugia" });
+  return { s, estanciaId, otra };
+}
+
+for (const { ancho, encendida } of [
+  { ancho: 320, encendida: false },
+  { ancho: 1280, encendida: true },
+]) {
+  const viewport = { width: ancho, height: ancho < 1024 ? 640 : 900 };
+  const como = `${ancho} px, protección ${encendida ? "encendida" : "apagada"}`;
+
+  test(`¿requiere cirugía?, ${como}: sola no ve nada nuevo; si otra ya contestó, elige`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    const { s, estanciaId, otra } = await conPregunta(encendida);
+    await entrarComoResidente(page, s);
+    await page.goto(`/censo/${estanciaId}/requiere-cirugia`);
+    await expect(opcion(page, /^Sí, se va a operar/)).toBeVisible({ timeout: 20_000 });
+    await otra("fn_responder_cirugia", {
+      p_estancia: estanciaId,
+      p_requiere: true,
+      p_material: true,
+    });
+    await opcion(page, /^No/).click();
+    const t = tarjeta(page, "Ya contestaron si requiere cirugía");
+    await expect(renglon(t, "ahora")).toContainText("Sí requiere cirugía", { timeout: 20_000 });
+    await expect(renglon(t, "ahora")).toContainText(/Dos · \d\d:\d\d/);
+    await expect(renglon(t, "tuyo")).toContainText("No requiere cirugía");
+    expect(respuestas(estanciaId)).toBe("t true");
+    await t.getByRole("button", { name: "Poner que no" }).click();
+    await expect(resultado(page)).toHaveText("Seguimiento diario", { timeout: 20_000 });
+    expect(respuestas(estanciaId)).toMatch(/^f /);
+  });
+
+  test(`iniciar protocolo, ${como}: material de otra persona; «Deshacer» lo regresa`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    const { s, estanciaId, otra } = await conPregunta(encendida);
+    await entrarComoResidente(page, s);
+    const abrir = async () => {
+      await page.goto(`/censo/${estanciaId}/iniciar-protocolo`);
+      const b = page.locator("#o-material-no");
+      await expect(b).toBeVisible({ timeout: 20_000 });
+      await b.click();
+    };
+
+    // Una persona sola: los mismos toques y ningún aviso.
+    await abrir();
+    await page.locator("#f-iniciar-protocolo").click();
+    await expect(resultado(page)).toBeVisible({ timeout: 20_000 });
+    expect(respuestas(estanciaId)).toBe("t false");
+    await page.getByRole("button", { name: "Deshacer", exact: true }).click();
+    await expect.poll(() => respuestas(estanciaId)).toBe("f sin contestar");
+    await expect(choque(page)).toHaveCount(0);
+
+    await abrir();
+    await otra("fn_contestar_material", { p_estancia: estanciaId, p_requiere: true });
+    await page.locator("#f-iniciar-protocolo").click();
+    const t = tarjeta(page, "Ya contestaron si requiere material");
+    await expect(renglon(t, "ahora")).toContainText("Sí requiere material", { timeout: 20_000 });
+    await expect(renglon(t, "ahora")).toContainText(/Dos · \d\d:\d\d/);
+    expect(respuestas(estanciaId)).toBe("f true");
+    await t.getByRole("button", { name: /de todos modos$/ }).click();
+    await expect(resultado(page)).toBeVisible({ timeout: 20_000 });
+    expect(respuestas(estanciaId)).toBe("t false");
+    await page.getByRole("button", { name: "Deshacer", exact: true }).click();
+    await expect.poll(() => respuestas(estanciaId)).toBe("f true");
+  });
+}

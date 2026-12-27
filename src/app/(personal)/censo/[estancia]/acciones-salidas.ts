@@ -59,6 +59,7 @@ import type {
   LoVistoDeEspera,
   LoVistoDeEstado,
   LoVistoDeGrave,
+  LoVistoDeProtocolo,
   EstadoVisto,
   LugarEspera,
   MotivoSalidaUnidad,
@@ -321,32 +322,28 @@ export async function deshacerCambioServicioAccion(
 /**
  * "¿Va a requerir cirugía?" (pregunta pendiente del ingreso por otro servicio). Con «Sí» queda para
  * cirugía: «¿Requiere material de osteosíntesis?» (0968), salvo que la estancia ya lo tenga
- * contestado (entonces `requiereMaterial` no viene y no se vuelve a guardar).
+ * contestado (entonces `requiereMaterial` no viene y no se vuelve a guardar). Con lo que se veía al abrir (1444).
  */
-export async function responderCirugiaAccion(
+export async function contestarCirugiaAccion(
   estanciaId: string,
-  requiere: boolean,
-  requiereMaterial?: boolean,
+  d: { requiere: boolean; requiereMaterial?: boolean; visto: LoVistoDeProtocolo; clave: string },
 ): Promise<RespuestaSalida<{ estado: EstadoEstancia }>> {
-  return entregar(
-    await responderCirugiaCaso(
-      await clienteServidor(),
-      estanciaId,
-      requiere,
-      requiereMaterial,
-      AL_CAPTURAR,
-    ),
-  );
+  return entregar(await responderCirugiaCaso(await clienteServidor(), estanciaId, d, AL_CAPTURAR));
 }
 
 /**
  * «Iniciar protocolo quirúrgico» (0510): nacen los renglones marcados en su primer tiempo y el
  * paciente entra (o vuelve) al protocolo. Lo ya pedido no se duplica. Idempotente por clave.
  */
-export async function iniciarProtocoloAccion(
+export async function pedirProtocoloAccion(
   estanciaId: string,
   /** `requiereMaterial` null: ya estaba contestado en la estancia y no se volvió a preguntar. */
-  d: { tipos: string[]; requiereMaterial: boolean | null; clave?: string },
+  d: {
+    tipos: string[];
+    requiereMaterial: boolean | null;
+    visto: LoVistoDeProtocolo;
+    clave: string;
+  },
 ): Promise<
   RespuestaSalida<{
     inicioId: string;

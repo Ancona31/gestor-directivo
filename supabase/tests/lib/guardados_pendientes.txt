@@ -9,7 +9,6 @@ piso fecha-alta
 piso fecha-alta-deshacer
 piso grave-tras-cama
 piso otro-servicio-deshacer
-piso requiere-cirugia
 piso salida-operado
 piso salida-operado-reintento
 piso traslado

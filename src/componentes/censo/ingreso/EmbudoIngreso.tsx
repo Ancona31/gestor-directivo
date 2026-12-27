@@ -278,6 +278,7 @@ const nuevasClaves = (): ClavesIngreso => ({
   hbpq: nuevaClave(),
   vpo: nuevaClave(),
   vpa: nuevaClave(),
+  material: nuevaClave(),
 });
 
 /** Nota bajo un renglón de la batería: fuera de corte (rojo discreto) o plaquetas en miles. */
@@ -782,7 +783,11 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
     setTarjeta(false);
     setIdBorrador(b.id);
     // Borradores de antes de la batería no traen su clave.
-    setClaves({ ...c.claves, bateria: c.claves.bateria ?? nuevaClave() });
+    setClaves({
+      ...c.claves,
+      bateria: c.claves.bateria ?? nuevaClave(),
+      material: c.claves.material ?? nuevaClave(),
+    });
     setHechos(c.hechos ?? []);
     setErrorEnvio(null);
     setDxQ("");

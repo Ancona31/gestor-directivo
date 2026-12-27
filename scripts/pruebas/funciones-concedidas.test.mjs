@@ -50,6 +50,9 @@ const SIN_LLAMADA_EN_SRC = {
   fn_puede_instalar_suplente:
     "la app pregunta ya con app.fn_puede_instalar_cuenta (0810), que la incluye y la llama por " +
     "dentro; queda concedida mientras se decide retirarla",
+  fn_contestar_material:
+    "«¿Requiere material?» se guarda con app.fn_requiere_material, fn_responder_cirugia y " +
+    "fn_iniciar_protocolo (1444), que la llaman por dentro; sigue concedida para la versión anterior",
   fn_restablecer_pin:
     "«Restablecer PIN» ya no existe (especificación de Acceso §7): Jefatura › Accesos lo retiró de " +
     "la interfaz; la función sigue concedida hasta que la transición retire las de 0802",

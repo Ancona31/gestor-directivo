@@ -27,14 +27,29 @@ import {
   porPedir,
   textoBotonProtocolo,
   TITULO_ACCION_PROTOCOLO,
+  escribirDatoDeCama,
+  protocoloVistoValido,
+  type LoVistoDeProtocolo,
   type ProtocoloPropuesto,
+  type ProtocoloVisto,
   type RenglonTipo,
 } from "@/lib/dominio/censo";
 import {
   deshacerInicioProtocoloAccion,
-  iniciarProtocoloAccion,
+  pedirProtocoloAccion,
 } from "@/app/(personal)/censo/[estancia]/acciones-salidas";
-import { ConHecho, Resuelto, errorDe, type PacienteSalida } from "./EmbudosSalida";
+import {
+  ConHecho,
+  Resuelto,
+  alDeshacer,
+  choqueDe,
+  conChoque,
+  preguntarProtocolo,
+  useVistoDelEmbudo,
+  type PacienteSalida,
+} from "./EmbudosSalida";
+import type { ChoqueDelEmbudo, ResultadoGuardado } from "./EmbudoPasos";
+import { TarjetaDeChoque } from "@/componentes/censo/TarjetaDeChoque";
 import { preguntaMaterial } from "./flujo-salidas";
 import { tituloDeError, noSabemos } from "@/lib/navegacion/acciones";
 
@@ -44,12 +59,14 @@ export function EmbudoIniciarProtocolo({
   p,
   propuesta,
   materialContestado,
+  visto,
   accion,
 }: {
   p: PacienteSalida;
   propuesta: ProtocoloPropuesto;
   /** «¿Requiere material?» ya contestado en la estancia (0968); null: sin contestar. */
   materialContestado: boolean | null;
+  visto: ProtocoloVisto;
   accion: "iniciar" | "volver";
 }) {
   return (
@@ -60,6 +77,7 @@ export function EmbudoIniciarProtocolo({
           p={p}
           propuesta={propuesta}
           materialContestado={materialContestado}
+          visto={visto}
           accion={accion}
           alSalir={salir}
           alTerminar={(pedidos, inicioId) =>
@@ -71,10 +89,12 @@ export function EmbudoIniciarProtocolo({
                 pedidos.length > 0
                   ? {
                       hacer: async () =>
-                        errorDe(
+                        alDeshacer(
                           await deshacerInicioProtocoloAccion(p.estanciaId, inicioId).catch(
                             noSabemos,
                           ),
+                          p.nombre,
+                          TITULO_ACCION_PROTOCOLO[accion],
                         ),
                     }
                   : null,
@@ -91,6 +111,7 @@ function Pantalla({
   p,
   propuesta,
   materialContestado,
+  visto,
   accion,
   alSalir,
   alTerminar,
@@ -98,6 +119,7 @@ function Pantalla({
   p: PacienteSalida;
   propuesta: ProtocoloPropuesto;
   materialContestado: boolean | null;
+  visto: ProtocoloVisto;
   accion: "iniciar" | "volver";
   alSalir: () => void;
   alTerminar: (pedidos: string[], inicioId: string) => void;
@@ -122,7 +144,8 @@ function Pantalla({
     codigo: string;
     tono: "atencion" | "error";
   } | null>(null);
-  const [clave] = useState(() => crypto.randomUUID());
+  const v = useVistoDelEmbudo(p.estanciaId, visto, protocoloVistoValido);
+  const [choque, setChoque] = useState<ChoqueDelEmbudo | null>(null);
   const reloj = useReloj();
   const ahora = reloj.ahora();
   const pedir = useMemo(() => {
@@ -145,136 +168,193 @@ function Pantalla({
     });
   }
 
-  async function confirmar() {
-    if (enviando || pedir.length === 0 || requiere === null) return;
+  async function pedirlo(visto: LoVistoDeProtocolo): Promise<ResultadoGuardado> {
+    const requiereMaterial = yaContestado ? null : requiere;
+    const r = await pedirProtocoloAccion(p.estanciaId, {
+      tipos: pedir,
+      requiereMaterial,
+      visto,
+      clave: v.clave({ pedir, requiereMaterial, visto }),
+    }).catch(noSabemos);
+    if (r.ok) {
+      alTerminar(r.valor.pedidos, r.valor.inicioId);
+      return { ok: true };
+    }
+    if (!choqueDe(r) && r.codigo === "regla") v.alDia();
+    const tuyo = [
+      titulo,
+      requiereMaterial === null ? "" : escribirDatoDeCama("material", requiereMaterial),
+    ];
+    return conChoque(r, (c) =>
+      preguntarProtocolo(
+        p.nombre,
+        c,
+        visto,
+        tuyo.filter(Boolean).join(" · "),
+        accion === "iniciar" ? "Iniciarlo de todos modos" : "Pedirlo de todos modos",
+        (nuevo) => {
+          v.soltarClave(c);
+          return pedirlo(nuevo);
+        },
+      ),
+    );
+  }
+
+  async function correr(guardar: () => Promise<ResultadoGuardado>) {
+    if (enviando) return;
     setEnviando(true);
     setError(null);
-    const r = await iniciarProtocoloAccion(p.estanciaId, {
-      tipos: pedir,
-      requiereMaterial: yaContestado ? null : requiere,
-      clave,
-    }).catch(noSabemos);
+    const r = await guardar();
     setEnviando(false);
-    if (!r.ok) {
+    setChoque(r.ok ? null : (r.choque ?? null));
+    if (!r.ok && !r.choque)
       setError({
         texto: r.error,
         codigo: r.codigo,
         tono: r.codigo === "dato" || r.codigo === "regla" ? "atencion" : "error",
       });
-      return;
-    }
-    alTerminar(r.valor.pedidos, r.valor.inicioId);
   }
 
+  function confirmar() {
+    if (pedir.length === 0 || requiere === null) return;
+    void correr(() => pedirlo(v.visto));
+  }
+  const elegir = choque?.elegir;
+
   return (
-    <EmbudoGuiado
-      abierto={abierto}
-      titulo={titulo}
-      paso="protocolo"
-      direccion={0}
-      seccion={accion === "iniciar" ? "Pasa a manejo quirúrgico" : "Protocolo prequirúrgico"}
-      pregunta={accion === "iniciar" ? "¿Qué se pide del protocolo?" : "¿Qué se vuelve a pedir?"}
-      ayuda="Marcado lo que falta. Desmarca lo que ya no se ocupa."
-      posicion={{ texto: "", textoFaltan: "", fraccion: 1 }}
-      resuelto={<Resuelto p={p} />}
-      iconoResuelto="tijeras"
-      alAtras={() => !enviando && setAbierto(false)}
-      alCerrar={() => !enviando && setAbierto(false)}
-      alCerrado={alSalir}
-      ocupado={enviando}
-      pie={
-        <BotonPie
-          id="f-iniciar-protocolo"
-          icono="tijeras"
-          cargando={enviando}
-          disabled={pedir.length === 0 || !contestado}
-          onClick={() => void confirmar()}
-        >
-          {enviando ? "Guardando…" : textoBotonProtocolo(accion, pedir.length)}
-        </BotonPie>
-      }
-    >
-      <div className="flex flex-col gap-2" role="group" aria-label="Lo que lleva el protocolo">
-        {propuesta.renglones
-          .filter((r) => r.tipo !== MATERIAL)
-          .map((r) => {
-            const ya = r.estado === "abierto";
-            return (
-              <CasillaEmbudo
-                key={r.tipo}
-                data-renglon-protocolo={r.tipo}
-                data-estado={r.estado}
-                titulo={ETIQUETA_RENGLON[r.tipo]}
-                descripcion={leyendaRenglon(r, ahora, reloj.zona)}
-                marcada={!ya && marcados.has(r.tipo)}
-                disabled={ya || enviando}
-                className={ya ? "opacity-60" : undefined}
-                onClick={() => alternar(r.tipo)}
-              />
-            );
-          })}
-        <div className="mt-3" data-pregunta-material="">
-          <p className="px-1 pb-2 text-pie font-semibold text-texto-secundario">
-            ¿Requiere material de osteosíntesis?
-          </p>
-          {renglonMaterial && materialYaPedido ? (
-            <p className="px-1 text-pie text-texto-secundario" data-material-ya-pedido="">
-              Sí · {leyendaRenglon(renglonMaterial, ahora, reloj.zona)}
+    <>
+      <EmbudoGuiado
+        abierto={abierto}
+        titulo={titulo}
+        paso="protocolo"
+        direccion={0}
+        seccion={accion === "iniciar" ? "Pasa a manejo quirúrgico" : "Protocolo prequirúrgico"}
+        pregunta={accion === "iniciar" ? "¿Qué se pide del protocolo?" : "¿Qué se vuelve a pedir?"}
+        ayuda="Marcado lo que falta. Desmarca lo que ya no se ocupa."
+        posicion={{ texto: "", textoFaltan: "", fraccion: 1 }}
+        resuelto={<Resuelto p={p} />}
+        iconoResuelto="tijeras"
+        alAtras={() => !enviando && setAbierto(false)}
+        alCerrar={() => !enviando && setAbierto(false)}
+        alCerrado={alSalir}
+        ocupado={enviando}
+        pie={
+          <BotonPie
+            id="f-iniciar-protocolo"
+            icono="tijeras"
+            cargando={enviando}
+            disabled={pedir.length === 0 || !contestado}
+            onClick={confirmar}
+          >
+            {enviando ? "Guardando…" : textoBotonProtocolo(accion, pedir.length)}
+          </BotonPie>
+        }
+      >
+        <div className="flex flex-col gap-2" role="group" aria-label="Lo que lleva el protocolo">
+          {propuesta.renglones
+            .filter((r) => r.tipo !== MATERIAL)
+            .map((r) => {
+              const ya = r.estado === "abierto";
+              return (
+                <CasillaEmbudo
+                  key={r.tipo}
+                  data-renglon-protocolo={r.tipo}
+                  data-estado={r.estado}
+                  titulo={ETIQUETA_RENGLON[r.tipo]}
+                  descripcion={leyendaRenglon(r, ahora, reloj.zona)}
+                  marcada={!ya && marcados.has(r.tipo)}
+                  disabled={ya || enviando}
+                  className={ya ? "opacity-60" : undefined}
+                  onClick={() => alternar(r.tipo)}
+                />
+              );
+            })}
+          <div className="mt-3" data-pregunta-material="">
+            <p className="px-1 pb-2 text-pie font-semibold text-texto-secundario">
+              ¿Requiere material de osteosíntesis?
             </p>
-          ) : yaContestado ? (
-            <p className="px-1 text-pie text-texto-secundario" data-material-contestado="">
-              {materialContestado ? "Sí" : "No"} · ya contestado
-            </p>
-          ) : (
-            <GrupoOpcionesEmbudo etiqueta="Material de osteosíntesis">
-              <OpcionEmbudo
-                id="o-material-si"
-                titulo="Sí requiere material"
-                descripcion="Nace el pendiente «Elegir material de osteosíntesis»"
-                icono="clip"
-                color="azul"
-                seleccionada={requiere === true}
-                disabled={enviando}
-                onClick={() => {
-                  setError(null);
-                  setRequiere(true);
-                }}
-              />
-              <OpcionEmbudo
-                id="o-material-no"
-                titulo="No requiere material"
-                icono="cruz"
-                color="gris"
-                seleccionada={requiere === false}
-                disabled={enviando}
-                onClick={() => {
-                  setError(null);
-                  setRequiere(false);
-                }}
-              />
-            </GrupoOpcionesEmbudo>
-          )}
-        </div>
-        {pedir.length === 0 && !error ? (
-          <p className="px-1 pt-1 text-pie text-texto-secundario" data-nada-que-pedir="">
-            {propuesta.renglones.every((r) => r.estado === "abierto")
-              ? "Todo el protocolo ya está pedido."
-              : "Marca al menos un renglón."}
-          </p>
-        ) : null}
-        {pedir.length > 0 && !contestado && !error ? (
-          <p className="px-1 pt-1 text-pie text-texto-secundario" data-falta-material="">
-            Contesta si requiere material para continuar.
-          </p>
-        ) : null}
-        {error ? (
-          <div className="mt-2">
-            <Aviso tono={error.tono} titulo={tituloDeError(error.codigo)} anunciar="urgente">
-              {error.texto}
-            </Aviso>
+            {renglonMaterial && materialYaPedido ? (
+              <p className="px-1 text-pie text-texto-secundario" data-material-ya-pedido="">
+                Sí · {leyendaRenglon(renglonMaterial, ahora, reloj.zona)}
+              </p>
+            ) : yaContestado ? (
+              <p className="px-1 text-pie text-texto-secundario" data-material-contestado="">
+                {materialContestado ? "Sí" : "No"} · ya contestado
+              </p>
+            ) : (
+              <GrupoOpcionesEmbudo etiqueta="Material de osteosíntesis">
+                <OpcionEmbudo
+                  id="o-material-si"
+                  titulo="Sí requiere material"
+                  descripcion="Nace el pendiente «Elegir material de osteosíntesis»"
+                  icono="clip"
+                  color="azul"
+                  seleccionada={requiere === true}
+                  disabled={enviando}
+                  onClick={() => {
+                    setError(null);
+                    setRequiere(true);
+                  }}
+                />
+                <OpcionEmbudo
+                  id="o-material-no"
+                  titulo="No requiere material"
+                  icono="cruz"
+                  color="gris"
+                  seleccionada={requiere === false}
+                  disabled={enviando}
+                  onClick={() => {
+                    setError(null);
+                    setRequiere(false);
+                  }}
+                />
+              </GrupoOpcionesEmbudo>
+            )}
           </div>
-        ) : null}
-      </div>
-    </EmbudoGuiado>
+          {pedir.length === 0 && !error ? (
+            <p className="px-1 pt-1 text-pie text-texto-secundario" data-nada-que-pedir="">
+              {propuesta.renglones.every((r) => r.estado === "abierto")
+                ? "Todo el protocolo ya está pedido."
+                : "Marca al menos un renglón."}
+            </p>
+          ) : null}
+          {pedir.length > 0 && !contestado && !error ? (
+            <p className="px-1 pt-1 text-pie text-texto-secundario" data-falta-material="">
+              Contesta si requiere material para continuar.
+            </p>
+          ) : null}
+          {error ? (
+            <div className="mt-2">
+              <Aviso tono={error.tono} titulo={tituloDeError(error.codigo)} anunciar="urgente">
+                {error.texto}
+              </Aviso>
+            </div>
+          ) : null}
+        </div>
+      </EmbudoGuiado>
+      <TarjetaDeChoque
+        pregunta={
+          choque && {
+            ...choque,
+            elegir: elegir
+              ? {
+                  ...elegir,
+                  alPoner: () => void correr(elegir.poner),
+                  alDejar: () => {
+                    setChoque(null);
+                    setAbierto(false);
+                  },
+                }
+              : null,
+          }
+        }
+        guardando={enviando}
+        alCerrar={() => {
+          if (enviando) return;
+          setChoque(null);
+          if (!elegir) setAbierto(false);
+        }}
+      />
+    </>
   );
 }

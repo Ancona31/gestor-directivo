@@ -20,6 +20,7 @@ import {
   esperaVistaValida,
   estadoVistoValido,
   graveVistoValido,
+  protocoloVistoValido,
 } from "@/lib/dominio/censo";
 import type {
   EsperaCama,
@@ -27,6 +28,7 @@ import type {
   LoVistoDeEspera,
   LoVistoDeEstado,
   LoVistoDeGrave,
+  LoVistoDeProtocolo,
   EstadoVisto,
   LugarEspera,
   MotivoSalidaUnidad,
@@ -72,8 +74,6 @@ import {
   pasarAOtroServicio,
   regresarAOrtopedia,
   responderRequiereCirugia,
-  contestarMaterial,
-  leerMaterialContestado,
   iniciarProtocolo,
   deshacerInicioProtocolo,
   crearPendiente,
@@ -672,28 +672,26 @@ export async function deshacerCambioServicioCaso(
 /**
  * "¿Va a requerir cirugía?" (pregunta pendiente del ingreso por otro servicio). Con «Sí» queda para
  * cirugía: «¿Requiere material de osteosíntesis?» (0968), salvo que la estancia ya lo tenga
- * contestado (entonces `requiereMaterial` no viene y no se vuelve a guardar).
+ * contestado (entonces `requiereMaterial` no viene y no se vuelve a guardar; la base comprueba que sí lo esté). Todo en un
+ * guardado, con lo que se veía al abrir (1444).
  */
 export async function responderCirugiaCaso(
   cliente: ClienteSupabase,
   estanciaId: string,
-  requiere: boolean,
-  requiereMaterial?: boolean,
+  d: { requiere: boolean; requiereMaterial?: boolean; visto: LoVistoDeProtocolo; clave: string },
   opciones?: OpcionesSalida,
 ): Promise<ResultadoSalida<{ estado: EstadoEstancia }>> {
+  const visto = protocoloVistoValido(d?.visto);
+  if (!visto || typeof d.requiere !== "boolean") return falla(NO_SE_RECONOCE);
   return conCaptura(cliente, opciones, estanciaId, async (c) => {
-    const material = requiere === true && typeof requiereMaterial === "boolean";
-    if (requiere === true && !material) await exigirMaterialContestado(c, estanciaId);
-    const r = await responderRequiereCirugia(c, estanciaId, requiere === true);
-    if (material) await contestarMaterial(c, estanciaId, requiereMaterial);
+    const r = await responderRequiereCirugia(c, estanciaId, d.requiere, {
+      material:
+        d.requiere && typeof d.requiereMaterial === "boolean" ? d.requiereMaterial : undefined,
+      visto,
+      clave: UUID.test(d.clave) ? d.clave : undefined,
+    });
     return { estado: r.estado };
   });
-}
-
-/** Sin respuesta de material en la petición, la estancia ya debe tenerla (0968). */
-async function exigirMaterialContestado(c: ClienteSupabase, estanciaId: string) {
-  if ((await leerMaterialContestado(c, estanciaId)) === null)
-    throw new ErrorCenso("dato_invalido", "Contesta si requiere material de osteosíntesis.");
 }
 
 /**
@@ -704,7 +702,12 @@ export async function iniciarProtocoloCaso(
   cliente: ClienteSupabase,
   estanciaId: string,
   /** `requiereMaterial` null: ya estaba contestado en la estancia y no se volvió a preguntar. */
-  d: { tipos: string[]; requiereMaterial: boolean | null; clave?: string },
+  d: {
+    tipos: string[];
+    requiereMaterial: boolean | null;
+    visto: LoVistoDeProtocolo;
+    clave: string;
+  },
   opciones?: OpcionesSalida,
 ): Promise<
   ResultadoSalida<{
@@ -723,16 +726,18 @@ export async function iniciarProtocoloCaso(
     return falla("Contesta si requiere material de osteosíntesis.");
   if (d.requiereMaterial === false && tipos.includes("material_osteosintesis"))
     return falla("Dijiste que no requiere material.");
-  const clave = d.clave && UUID.test(d.clave) ? d.clave : undefined;
-  const requiereMaterial = d.requiereMaterial;
-  return conCaptura(cliente, opciones, estanciaId, async (c) => {
-    if (requiereMaterial === null) await exigirMaterialContestado(c, estanciaId);
-    const r = await iniciarProtocolo(c, estanciaId, { tipos, clave });
-    // Sí/No de material (0968): «No» queda distinto de «sin contestar»; con «Sí» el pendiente ya
-    // nació con el protocolo (o ya estaba) y no se duplica. Ya contestado: no se toca.
-    if (requiereMaterial !== null) await contestarMaterial(c, estanciaId, requiereMaterial);
-    return r;
-  });
+  const visto = protocoloVistoValido(d.visto);
+  if (!visto) return falla(NO_SE_RECONOCE);
+  // Sí/No de material (0968) en el mismo guardado (1444): «No» queda distinto de «sin contestar»; con «Sí» su pendiente no se
+  // duplica. Ya contestado: no se toca.
+  return conCaptura(cliente, opciones, estanciaId, (c) =>
+    iniciarProtocolo(c, estanciaId, {
+      tipos,
+      requiereMaterial: d.requiereMaterial ?? undefined,
+      visto,
+      clave: UUID.test(d.clave) ? d.clave : undefined,
+    }),
+  );
 }
 
 /** «Deshacer» de lo anterior (10 min, quien lo inició o el jefe). */

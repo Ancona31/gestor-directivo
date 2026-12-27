@@ -8,6 +8,8 @@ import {
   deshacerEgresoCaso,
   egresarCaso,
   guardarSalidaCaso,
+  iniciarProtocoloCaso,
+  responderCirugiaCaso,
   tercerNivelCaso,
   volverAEstadoCaso,
 } from "./salidas";
@@ -382,5 +384,76 @@ describe("estado y grave con lo que se veía (1419)", () => {
     const clave = (f.llamadas[2].args as { p_clave: string }).p_clave;
     expect(clave).toMatch(/^22222222-2222-4222-8222-2222222222/);
     expect(clave).not.toBe(CLAVE);
+  });
+});
+
+describe("requiere cirugía, material e iniciar protocolo con lo que se veía (1444)", () => {
+  const VISTO = {
+    cirugia: null,
+    material: null,
+    estado: { estado: "en_evolucion" as const, motivo: null },
+  };
+  const visto = congelar(VISTO);
+  const RESPUESTA = { data: { estado: "recien_ingresado", inicio_id: CLAVE }, error: null };
+
+  it("las dos respuestas van en un solo guardado, también si el material es «No»", async () => {
+    const f = clienteFalso({ fn_responder_cirugia: RESPUESTA });
+    const d = { requiere: true, requiereMaterial: false, visto, clave: CLAVE };
+    expect((await responderCirugiaCaso(f.cliente, ESTANCIA, d)).respuesta.ok).toBe(true);
+    expect(f.llamadas).toEqual([
+      {
+        nombre: "fn_responder_cirugia",
+        args: {
+          p_estancia: ESTANCIA,
+          p_requiere: true,
+          p_material: false,
+          p_visto: VISTO,
+          p_clave: CLAVE,
+        },
+      },
+    ]);
+  });
+
+  it("con «No» a la cirugía no se manda el material", async () => {
+    const f = clienteFalso({ fn_responder_cirugia: RESPUESTA });
+    const d = { requiere: false, requiereMaterial: true, visto, clave: CLAVE };
+    await responderCirugiaCaso(f.cliente, ESTANCIA, d);
+    expect(f.llamadas[0].args).not.toHaveProperty("p_material");
+  });
+
+  it("iniciar el protocolo también es una sola llamada; lo ya contestado no se manda", async () => {
+    const f = clienteFalso({ fn_iniciar_protocolo: RESPUESTA });
+    const d = { tipos: ["ecg", "ecg"], requiereMaterial: true, visto, clave: CLAVE };
+    await iniciarProtocoloCaso(f.cliente, ESTANCIA, d);
+    await iniciarProtocoloCaso(f.cliente, ESTANCIA, { ...d, requiereMaterial: null });
+    expect(f.nombres()).toEqual(["fn_iniciar_protocolo", "fn_iniciar_protocolo"]);
+    expect(f.llamadas[0].args).toEqual({
+      p_estancia: ESTANCIA,
+      p_tipos: ["ecg"],
+      p_requiere_material: true,
+      p_visto: VISTO,
+      p_clave: CLAVE,
+    });
+    expect(f.llamadas[1].args).not.toHaveProperty("p_requiere_material");
+  });
+
+  it("sin lo visto no se guarda", async () => {
+    const f = clienteFalso({});
+    const nada = null as never;
+    for (const r of [
+      await responderCirugiaCaso(f.cliente, ESTANCIA, {
+        requiere: true,
+        visto: nada,
+        clave: CLAVE,
+      }),
+      await iniciarProtocoloCaso(f.cliente, ESTANCIA, {
+        tipos: ["ecg"],
+        requiereMaterial: null,
+        visto: nada,
+        clave: CLAVE,
+      }),
+    ])
+      expect(r.respuesta).toMatchObject({ ok: false, codigo: "dato" });
+    expect(f.nombres()).toEqual([]);
   });
 });

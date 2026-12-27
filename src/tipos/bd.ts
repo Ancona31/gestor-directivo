@@ -548,6 +548,9 @@ export type Database = {
 "cirugia_abierta":
 { Args: { "c": Omit<Database["public"]['Tables']["cirugias"]['Row'], Database["public"]['Tables']["cirugias"]['ComputedFields']> }; Returns: boolean
                            },
+"cirugia_contestada":
+{ Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: Json
+                           },
 "cirugia_de_qr":
 { Args: { "p_codigo": string }; Returns: string
                            },
@@ -2274,7 +2277,7 @@ export type Database = {
 { Args: { "p_ciclo": string,"p_version"?: number }; Returns: Json
                            },
 "fn_iniciar_protocolo":
-{ Args: { "p_clave"?: string,"p_estancia": string,"p_material"?: string,"p_tipos": (string)[] }; Returns: Json
+{ Args: { "p_clave"?: string,"p_estancia": string,"p_material"?: string,"p_requiere_material"?: boolean,"p_tipos": (string)[],"p_visto"?: Json }; Returns: Json
                            },
 "fn_intercambiar":
 { Args: { "p_a": string,"p_b": string,"p_version_a"?: number,"p_version_b"?: number }; Returns: Json
@@ -2793,6 +2796,9 @@ export type Database = {
 "fn_reprogramar":
 { Args: { "p_cirugia": string,"p_clave"?: string,"p_duracion_min": number,"p_inicio": string,"p_sala": string,"p_sin_protocolo"?: boolean }; Returns: Json
                            },
+"fn_requiere_material":
+{ Args: { "p_clave"?: string,"p_estancia": string,"p_requiere": boolean,"p_visto": Json }; Returns: Json
+                           },
 "fn_requiere_protocolo":
 { Args: { "p_estancia": string,"p_requiere": boolean }; Returns: Database["public"]['Tables']["estancias"]['Row']
                           SetofOptions: {
@@ -2841,7 +2847,7 @@ export type Database = {
 { Args: { "p_nota"?: string,"p_pendiente": string }; Returns: Json
                            },
 "fn_responder_cirugia":
-{ Args: { "p_estancia": string,"p_requiere": boolean }; Returns: Json
+{ Args: { "p_clave"?: string,"p_estancia": string,"p_material"?: boolean,"p_requiere": boolean,"p_visto"?: Json }; Returns: Json
                            },
 "fn_responder_estudio_de_imagen":
 { Args: { "p_aplica": boolean,"p_estado"?: Database["public"]['Enums']["estado_pendiente"],"p_estancia": string,"p_pendiente"?: string,"p_tipo": Database["public"]['Enums']["tipo_pendiente"] }; Returns: Json
@@ -3627,6 +3633,9 @@ export type Database = {
                            },
 "material_dia_sin_fecha":
 { Args: { "p_servicio": string }; Returns: string
+                           },
+"material_dicho":
+{ Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: Json
                            },
 "material_es_llegada":
 { Args: { "p": Omit<Database["public"]['Tables']["pendientes"]['Row'], Database["public"]['Tables']["pendientes"]['ComputedFields']> }; Returns: boolean
@@ -5050,6 +5059,9 @@ export type Database = {
 "protocolo_labs_abiertos":
 { Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: (string)[]
                            },
+"protocolo_material":
+{ Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']>,"p_requiere": boolean }; Returns: undefined
+                           },
 "protocolo_para_programar":
 { Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: Json
                            },
@@ -5059,8 +5071,14 @@ export type Database = {
 "protocolo_propuesto_de":
 { Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: Json
                            },
+"protocolo_quien":
+{ Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']>,"p_dato": string }; Returns: Json
+                           },
 "protocolo_renglones":
 { Args: Record<PropertyKey, never>; Returns: (string)[]
+                           },
+"protocolo_revisar":
+{ Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']>,"p_estado": boolean,"p_modo": string,"p_nuevo": Json,"p_visto": Json }; Returns: undefined
                            },
 "protocolo_sugerido":
 { Args: { "via": Database["public"]['Enums']["via_ingreso"] }; Returns: boolean
@@ -12187,14 +12205,14 @@ isOneToOne: false
                   ]
                 },"protocolo_inicios": {
                   Row: {
-                    "actualizado_en": string,"cerrados": (string)[],"clave_idempotencia": string | null,"creado_en": string,"creados": (string)[],"deshecho_en": string | null,"deshecho_por": string | null,"estado_manual_previo": boolean,"estado_motivo_previo": string | null,"estado_previo": Database["public"]['Enums']["estado_estancia"],"estancia_id": string,"id": string,"iniciado_en": string,"iniciado_por": string,"material": string | null,"omitidos": (string)[],"pedidos": (string)[],"requeria_protocolo": boolean,"servicio_id": string,"unidad_id": string,"version": number
+                    "actualizado_en": string,"cerrados": (string)[],"clave_idempotencia": string | null,"creado_en": string,"creados": (string)[],"deshecho_en": string | null,"deshecho_por": string | null,"estado_manual_previo": boolean,"estado_motivo_previo": string | null,"estado_previo": Database["public"]['Enums']["estado_estancia"],"estancia_id": string,"id": string,"iniciado_en": string,"iniciado_por": string,"material": string | null,"material_previo": Json | null,"omitidos": (string)[],"pedidos": (string)[],"prealta_hasta_previa": string | null,"requeria_protocolo": boolean,"servicio_id": string,"unidad_id": string,"version": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "actualizado_en"?: string,"cerrados"?: (string)[],"clave_idempotencia"?: string | null,"creado_en"?: string,"creados"?: (string)[],"deshecho_en"?: string | null,"deshecho_por"?: string | null,"estado_manual_previo": boolean,"estado_motivo_previo"?: string | null,"estado_previo": Database["public"]['Enums']["estado_estancia"],"estancia_id": string,"id"?: string,"iniciado_en"?: string,"iniciado_por": string,"material"?: string | null,"omitidos"?: (string)[],"pedidos"?: (string)[],"requeria_protocolo": boolean,"servicio_id": string,"unidad_id": string,"version"?: number
+                    "actualizado_en"?: string,"cerrados"?: (string)[],"clave_idempotencia"?: string | null,"creado_en"?: string,"creados"?: (string)[],"deshecho_en"?: string | null,"deshecho_por"?: string | null,"estado_manual_previo": boolean,"estado_motivo_previo"?: string | null,"estado_previo": Database["public"]['Enums']["estado_estancia"],"estancia_id": string,"id"?: string,"iniciado_en"?: string,"iniciado_por": string,"material"?: string | null,"material_previo"?: Json | null,"omitidos"?: (string)[],"pedidos"?: (string)[],"prealta_hasta_previa"?: string | null,"requeria_protocolo": boolean,"servicio_id": string,"unidad_id": string,"version"?: number
                   }
                   Update: {
-                    "actualizado_en"?: string,"cerrados"?: (string)[],"clave_idempotencia"?: string | null,"creado_en"?: string,"creados"?: (string)[],"deshecho_en"?: string | null,"deshecho_por"?: string | null,"estado_manual_previo"?: boolean,"estado_motivo_previo"?: string | null,"estado_previo"?: Database["public"]['Enums']["estado_estancia"],"estancia_id"?: string,"id"?: string,"iniciado_en"?: string,"iniciado_por"?: string,"material"?: string | null,"omitidos"?: (string)[],"pedidos"?: (string)[],"requeria_protocolo"?: boolean,"servicio_id"?: string,"unidad_id"?: string,"version"?: number
+                    "actualizado_en"?: string,"cerrados"?: (string)[],"clave_idempotencia"?: string | null,"creado_en"?: string,"creados"?: (string)[],"deshecho_en"?: string | null,"deshecho_por"?: string | null,"estado_manual_previo"?: boolean,"estado_motivo_previo"?: string | null,"estado_previo"?: Database["public"]['Enums']["estado_estancia"],"estancia_id"?: string,"id"?: string,"iniciado_en"?: string,"iniciado_por"?: string,"material"?: string | null,"material_previo"?: Json | null,"omitidos"?: (string)[],"pedidos"?: (string)[],"prealta_hasta_previa"?: string | null,"requeria_protocolo"?: boolean,"servicio_id"?: string,"unidad_id"?: string,"version"?: number
                   }
                   Relationships: [
                     {

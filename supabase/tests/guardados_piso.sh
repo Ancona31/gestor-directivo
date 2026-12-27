@@ -318,9 +318,10 @@ intenta "$BETO" "app.fn_guardar_vigilar('$E', '{Dolor}', '')"
 caso vigilar "Ana: Sangrado y «Hb a las 12»; Beto toca Dolor: solo queda Dolor" \
   "$(si "select 'Sangrado' = any (etiquetas) and texto ~ 'Hb a las 12' from public.entrega_vigilar where estancia_id = '$E'")"
 nuevo G2
-guarda "$ANA" "app.fn_responder_cirugia('$E', true)" >/dev/null
-guarda "$ANA" "app.fn_contestar_material('$E', true)" >/dev/null
-intenta "$BETO" "app.fn_responder_cirugia('$E', false)"
+VIO="$(q -c "select jsonb_build_object('cirugia', false, 'material', null, 'estado', jsonb_build_object('estado', estado, 'motivo', estado_motivo))
+  from public.estancias where id = '$E'")"
+guarda "$ANA" "app.fn_responder_cirugia('$E', true, true, '$VIO', gen_random_uuid())" >/dev/null
+intenta "$BETO" "app.fn_responder_cirugia('$E', false, null, '$VIO', gen_random_uuid())"
 caso requiere-cirugia "Ana: sí requiere cirugía, con material; Beto: no. Queda sin protocolo y con material" \
   "$(queda "requiere_protocolo and requiere_material")"
 nuevo G3

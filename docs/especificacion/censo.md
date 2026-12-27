@@ -290,6 +290,10 @@ El número de camas censables del servicio lo captura el jefe en la configuraci�
 - **Repetir un guardado del que no llegó respuesta** (1367 y 1419): si lo suyo sigue, contesta como la primera vez; si otra persona ya lo cambió, enseña lo que hay, quién y cuándo. Vale para la cama y su «Deshacer», liberar, salir, regresar y dónde espera.
 - **«Liberar y usar»** (1419): cambian los dos pacientes o ninguno, también al deshacer.
 - **Dónde espera cama** (1419): lugar y detalle son un solo dato. Quien solo anota la hora no borra lo que otra persona puso.
+- **«¿Va a requerir cirugía?», «Iniciar protocolo quirúrgico» y «¿Requiere material?»** (1444; siempre, con la protección encendida o apagada): si otra persona ya contestó otra cosa, quien llega después ve qué hay, quién y a qué hora, y elige. Se compara si requiere cirugía, si requiere material y el estado que se quitaría. Contestar lo mismo que ya está no pregunta.
+- **La respuesta de material va en el mismo guardado** que la de cirugía o el inicio del protocolo (1444): se guarda todo o nada. «No» se lleva el pendiente de material abierto; si el material ya se pidió, no se guarda y se dice.
+- **Al ingresar** (1444): el material se guarda como recién contestado. Si al reintentar otra persona ya puso otra cosa, se queda la suya y el ingreso lo avisa.
+- **«Deshacer» el inicio del protocolo** (0510 y 1444): regresa el estado, si requería protocolo, la pregunta de cirugía, la respuesta de material y las horas que le quedaban de prealta. Si otra persona cambió algo de eso o ya atendió algo de lo pedido, no toca nada y dice quién. 10 minutos; quien lo inició, o el jefe.
 
 ### Dirección del censo impreso (28-nov-2026, sustituye las precisiones anteriores de tinta)
 

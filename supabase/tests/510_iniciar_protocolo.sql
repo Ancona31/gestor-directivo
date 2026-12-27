@@ -101,7 +101,7 @@ begin
   assert (select count(*) from information_schema.columns c
            where c.table_schema = 'public' and c.table_name = 'protocolo_inicios'
              and c.column_name in ('unidad_id', 'servicio_id') and c.is_nullable = 'NO') = 2;
-  foreach f in array array['app.fn_protocolo_propuesto(uuid)', 'app.fn_iniciar_protocolo(uuid, text[], text, uuid)',
+  foreach f in array array['app.fn_protocolo_propuesto(uuid)', 'app.fn_iniciar_protocolo(uuid, text[], text, uuid, boolean, jsonb)',
                            'app.fn_deshacer_inicio_protocolo(uuid)'] loop
     assert has_function_privilege('authenticated', f, 'EXECUTE') and not has_function_privilege('anon', f, 'EXECUTE'), f;
   end loop;
