@@ -188,7 +188,7 @@ test("turnos: se encienden y de ahí se abre «Atención a pacientes»", async (
   await expect(page.getByText("Turnos encendidos. Revisa días, horario y cupo.")).toBeVisible();
   await expect(page.getByRole("button", { name: /Días\s*Lun a vie/ })).toBeVisible();
   // Los de hoy se atienden allá (e2e/atencion-turnos.spec.ts).
-  await page.locator('main a[href="/administrativo/atencion"]').click();
+  await page.getByRole("link", { name: /Quién está afuera/ }).click();
   await expect(page).toHaveURL(/\/administrativo\/atencion$/);
   await expect(page.getByRole("button", { name: "Agregar turno" })).toBeVisible();
 });
