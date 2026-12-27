@@ -4,6 +4,7 @@ import { cerrarTarjeta, entrarDosPersonas, tarjetaDeChoque, TAMANOS } from "./ap
 import { uuid, type Escenario } from "./apoyo/mi-servicio-bloques";
 import { elegirCon } from "./apoyo/recorte-quirofano";
 import { abrirHospital, elegirNombre, escribirPin, sembrarHospital } from "./apoyo/entrada";
+import { perderLaSiguienteRespuesta } from "./apoyo/red";
 import { esperarHidratacion } from "./apoyo/reposo";
 import {
   darPin,
@@ -582,8 +583,16 @@ for (const [nombre, viewport] of [
       psql(`select concat_ws('|', count(*), count(x.anulado_en),
                      (select (a.foto_subida_por = '${e.jefePersonal}')::text from public.colegiada_actas a where a.id = '${actaId}'))
               from public.archivos x where x.recurso_id = '${actaId}'`);
+    // Su foto quedó, pero la respuesta se pierde: la pantalla la enseña, y «Descartar» no la quita.
+    const perdida = await perderLaSiguienteRespuesta(ana, '"clave"');
     await elegir(ana, "ana");
+    await perdida.ocurrio;
     await expect.poll(hay).toBe("1|0|true");
+    await expect(ana.locator("[data-acta]")).toContainText("Subida el");
+    await ana.locator("[data-foto-elegida]").getByRole("button", { name: "Descartar" }).click();
+    await expect(ana.locator("[data-foto-elegida]")).toHaveCount(0);
+    await expect(ana.locator("[data-acta]")).toContainText("Subida el");
+    expect(hay()).toBe("1|0|true");
     // Beto la veía vacía: se le dice antes de subir nada. Con la X, la suya sigue lista.
     await elegir(beto, "beto");
     const t = tarjetaDeChoque(beto);
