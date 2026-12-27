@@ -65,7 +65,14 @@ export type OpMs =
     })
   | (Extract<OperacionMs, { op: "desprogramar" }> & { version?: number })
   | Extract<OperacionMs, { op: "recuperar" | "prestar" }>
-  | { op: "duracion"; programacionId: string; version?: number; duracionMin: number };
+  | {
+      op: "duracion";
+      programacionId: string;
+      version?: number;
+      duracionMin: number;
+      /** El tiempo que se veía; sin él, el de la lectura. */
+      visto?: number;
+    };
 
 export interface ContextoMiServicio {
   lectura: LecturaMiServicio | null;
