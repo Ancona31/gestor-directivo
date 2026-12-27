@@ -28,8 +28,8 @@ reiniciar() {
 correr_pruebas() {
   local base="$1" registro="$TEMPORAL/$2" i archivo nombre fallas=0 ejecutar hechas=0
   for i in "${!PRUEBAS[@]}"; do
-    # «mkdir» solo le sale bien a uno: así se toma cada prueba.
-    mkdir "$TEMPORAL/tomada_$i" 2>/dev/null || continue
+    # Con «noclobber», crear el archivo solo le sale bien a uno: así se toma cada prueba («mkdir» dejó pasar a dos en GitHub).
+    (set -o noclobber && : >"$TEMPORAL/tomada_$i") 2>/dev/null || continue
     archivo="${PRUEBAS[i]}" nombre="$(basename "${PRUEBAS[i]}")"
     if [[ "$archivo" == *.sh ]]; then
       ejecutar=(env BD_LOCAL="$base" bash "$archivo")
@@ -69,7 +69,10 @@ probar() {
   # la prueba que cuenta sistemas exactos apaga el disparador (ver 1276_material_excel.sql).
   export PGOPTIONS="${PGOPTIONS:-} -c app.sin_siembra_material=on"
 
-  PRUEBAS=("$RAIZ"/supabase/tests/*.sql "$RAIZ"/supabase/tests/*.sh)
+  # La que tarda más que todas empieza primero; si no, al final se le espera sola.
+  local todas=("$RAIZ"/supabase/tests/*.sql "$RAIZ"/supabase/tests/*.sh) larga=825_acceso_frenos_escenarios.sql
+  PRUEBAS=("$RAIZ"/supabase/tests/$larga*)
+  for i in "${todas[@]}"; do [[ "$i" == */"$larga" ]] || PRUEBAS+=("$i"); done
   # Las copias, antes de empezar: copiar exige que nadie use la base.
   for ((i = 2; i <= carriles; i++)); do
     sql -d postgres -c "drop database if exists ${BD}_carril_$i with (force)" \
