@@ -1,0 +1,79 @@
+import { expect, test, type Page } from "@playwright/test";
+import {
+  crearEnlacePersona,
+  haySupabase,
+  idDe,
+  ipDePrueba,
+  psql,
+  sembrarJefatura,
+  type Jefatura,
+} from "./apoyo/supabase";
+
+/**
+ * Capturar en el calendario del servicio (fase 11, 117): el jefe pone una ausencia con suplente y un
+ * evento, los deshace, y quien no es jefe solo lee «Ausente» y no tiene «Agregar».
+ */
+test.skip(!haySupabase, "Necesita el Supabase local");
+test.use({ viewport: { width: 1280, height: 860 } });
+
+async function entrarJefe(page: Page, j: Jefatura) {
+  await page.goto("/entrar");
+  await page.getByLabel("Correo").fill(j.correo);
+  await page.getByLabel("Contraseña").fill(j.contrasena);
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await expect(page).toHaveURL(/\/jefatura$/);
+}
+
+test("el jefe captura una ausencia con suplente y un evento; los demás solo ven «Ausente»", async ({
+  page,
+  browser,
+}) => {
+  await page.setExtraHTTPHeaders({ "x-forwarded-for": ipDePrueba() });
+  const j = await sembrarJefatura();
+  const [ausente, suplente] = j.medicos;
+  await entrarJefe(page, j);
+  await page.goto("/administrativo?vista=mes");
+  const hoja = page.locator("[data-captura]");
+  const vigentes = (tabla: string) =>
+    psql(`select count(*) from public.${tabla}
+           where servicio_id = '${j.servicioId}' and anulado_en is null`);
+
+  // Ausencia de hoy, con suplente.
+  await page.getByRole("button", { name: "Agregar", exact: true }).click();
+  await hoja.getByRole("button", { name: ausente }).click();
+  await hoja.getByRole("button", { name: "Permiso", exact: true }).click();
+  await hoja.getByRole("button", { name: suplente }).click();
+  await hoja.getByRole("button", { name: "Guardar", exact: true }).click();
+  await expect(page.getByText("Ausencia guardada")).toBeVisible();
+  const suplenteId = await idDe(j.servicioId, suplente);
+  expect(
+    psql(`select tipo || ' ' || suplente_id from public.ausentismos
+           where servicio_id = '${j.servicioId}' and anulado_en is null`),
+  ).toBe(`permiso ${suplenteId}`);
+
+  // Un evento, y se deshace desde el aviso.
+  await expect(hoja).toBeHidden();
+  await page.getByRole("button", { name: "Agregar", exact: true }).click();
+  await hoja.getByRole("button", { name: "Evento", exact: true }).click();
+  await hoja.getByRole("button", { name: "Guardar", exact: true }).click();
+  await expect(page.getByText("Evento guardado")).toBeVisible();
+  expect(vigentes("eventos_servicio")).toBe("1");
+  await page.getByRole("button", { name: "Deshacer", exact: true }).click();
+  await expect(page.getByText("Se quitó el evento")).toBeVisible();
+  expect(vigentes("eventos_servicio")).toBe("0");
+
+  // Un residente: «Ausente», sin el motivo, y sin capturar.
+  const otro = await browser.newContext({
+    viewport: { width: 1280, height: 860 },
+    extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
+  });
+  const r = await otro.newPage();
+  await r.goto(`/e/${await crearEnlacePersona(j.servicioId, j.residente)}`);
+  await expect(r).toHaveURL(/\/hoy$/);
+  await r.goto("/administrativo?vista=mes");
+  await r.locator(".ca-ev.ausencia").first().click();
+  await expect(r.getByText("Ausente", { exact: true }).first()).toBeVisible();
+  await expect(r.getByRole("button", { name: "Agregar", exact: true })).toHaveCount(0);
+  await expect(r.locator("body")).not.toContainText("Permiso");
+  await otro.close();
+});

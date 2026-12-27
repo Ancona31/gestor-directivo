@@ -282,7 +282,7 @@ export function useCaptura({
     elementos: (
       <>
         {hoja ? (
-          <Hojas key={hoja.n} t={t} paso={hoja.paso} poner={{ suplente, deGuardia }} />
+          <Hojas key={`hoja-${hoja.n}`} t={t} paso={hoja.paso} poner={{ suplente, deGuardia }} />
         ) : null}
         {hoja?.abierta ? null : aviso}
         {tarjeta}

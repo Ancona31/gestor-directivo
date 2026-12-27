@@ -48,7 +48,7 @@ async function Contenido({
   const fecha = fechaValida(busqueda.fecha) ?? (zona && fechaEnZona(instante, zona));
   const periodo = fecha && periodoDeLectura(fecha);
   const calendario = periodo && (await leerCalendario(cliente, periodo.desde, periodo.hasta));
-  if (!calendario || !fecha)
+  if (!calendario || !fecha || !zona)
     return (
       <MarcoPiso activo={RUTA_CALENDARIO} quien={quien}>
         <Pantalla titulo="Calendario">

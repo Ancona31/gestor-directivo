@@ -74,7 +74,7 @@ export function useCambiosAgenda(): {
     tarjeta,
     aviso: aviso ? (
       <Notificacion
-        key={aviso.n}
+        key={`aviso-${aviso.n}`}
         visible={visible}
         alCerrar={() => setVisible(false)}
         titulo={aviso.titulo}
