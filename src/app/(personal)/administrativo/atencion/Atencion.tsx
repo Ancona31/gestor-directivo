@@ -481,6 +481,11 @@ function Detalle({ caso: c }: { caso: Caso }) {
           ) : null}
         </div>
       ) : null}
+      {c.suspension?.varios ? (
+        <Aviso tono="atencion" titulo="Entró más de una persona con sus datos">
+          Busca su teléfono en el expediente.
+        </Aviso>
+      ) : null}
       <dl className="grid grid-cols-[repeat(auto-fit,minmax(8.25rem,1fr))] gap-2">
         {x ? <Dato nombre="Su cirugía">{comoVa(x, zona)}</Dato> : null}
         {medico ? <Dato nombre="Su médico">{medico}</Dato> : null}
@@ -497,12 +502,7 @@ function Detalle({ caso: c }: { caso: Caso }) {
         {c.motivo === "fecha_cirugia" ? (
           <Dato nombre="Pidió su fecha">{enVeces(c.veces)}</Dato>
         ) : null}
-        <Telefono numero={c.telefono} antes={c.telefonoAntes} />
-        {c.suspension?.varios ? (
-          <Dato nombre="Teléfono">
-            Entró más de una persona con sus datos. Búscalo en su expediente.
-          </Dato>
-        ) : null}
+        {c.suspension?.varios ? null : <Telefono numero={c.telefono} antes={c.telefonoAntes} />}
         {c.correo ? <Dato nombre="Correo">{c.correo}</Dato> : null}
       </dl>
       {c.antes.length ? (
