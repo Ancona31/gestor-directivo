@@ -3,7 +3,7 @@ import { headers } from "next/headers";
 import { Suspense } from "react";
 import { leerAtencion } from "@/lib/datos/atencion";
 import { RUTA_ATENCION } from "@/lib/navegacion/bloques";
-import { enlaceDeLaTele } from "@/lib/servidor/atencion";
+import { enlaceDeLaTele, enlaceDelPaciente } from "@/lib/servidor/atencion";
 import { origenPublico } from "@/lib/servidor/origen";
 import { jefeDeLaPeticion } from "../../jefatura/datos";
 import { leerQuien } from "../../_piso/datos";
@@ -36,15 +36,18 @@ async function Contenido() {
   // La huella del en vivo se lee antes que los turnos.
   const quien = await leerQuien();
   const origen = origenPublico(await headers());
-  const [atencion, tele] = await Promise.all([
+  const [atencion, tele, paciente] = await Promise.all([
     leerAtencion(jefe),
     enlaceDeLaTele(jefe, "leer", null, origen)
+      .then(({ resultado: r }) => (r.ok ? r.valor : null))
+      .catch(() => null),
+    enlaceDelPaciente(jefe, "leer", null, origen)
       .then(({ resultado: r }) => (r.ok ? r.valor : null))
       .catch(() => null),
   ]);
   return (
     <MarcoPiso activo={RUTA_ATENCION} quien={quien} enVivo={{}}>
-      <Atencion atencion={atencion} tele={tele} />
+      <Atencion atencion={atencion} tele={tele} paciente={paciente} />
     </MarcoPiso>
   );
 }
