@@ -71,7 +71,7 @@ Reparto confirmado por el Project Manager el 24-dic. `P` = `src/app/(personal)`,
 ## Qué usa de otros módulos y qué usan de él
 - **Usa:** la sesión y `app.contexto_acceso()` de Acceso. **Lo usan todos:** separación, en vivo, bitácora, errores y, cuando exista, la protección de guardados.
 
-## RELEVO 27-dic-2026, 04:20 UTC
+## RELEVO 27-dic-2026, 06:00 UTC
 - **Límite de Ángel, levantado** (PM, 27-dic 00:57): los tokens ya no son motivo para pausar; se termina todo lo empezado o pedido. Orden: 314, 321 (espera al 305), refuerzos de pruebas. En local, solo las pruebas de lo tocado. La fase 3 sigue sin empezar. Contestar al PM solo si algo detiene.
 - **Web en teléfono** (Ángel): se queda solo funcional; el pulido va en las apps nativas. Se corrige lo que impida usarla o pierda información. El botón de módulo se queda solo con su ícono.
 - **Unidos:** 267, 308, 309 (pedido 88), 313 (pedido 66) y los de antes.
@@ -86,6 +86,12 @@ Reparto confirmado por el Project Manager el 24-dic. `P` = `src/app/(personal)`,
 - **Revisiones hechas:** 322 y 324, unidos. El 321 local ya trae el 322.
 - **314, unido.** Sus menores:
   - **PR 333, pedido 119, urgente** (`base/menor-programar-una-vez`, carpeta `direccion`): «Programar» toma siempre a la última elegida y suelta a la anterior, aunque Mi servicio ya estuviera abierto (Next conserva la pantalla armada). `MiServicioConectado` cuenta cada llegada; las dos vistas se ponen al día con ella. Prueba nueva `e2e/programar-la-ultima.spec.ts`: computadora, iPad acostado y de pie, y teléfono. Lo revisa Rendimiento; Quirófano comprueba que no cambie nada más. Avisar al PM en verde.
+    - Pedido del PM (04:50): también si ya estaba abierto, y desde Solicitudes, el censo o un enlace; probar en computadora, iPad y teléfono, con «atrás» y con otra persona a la vez. Quirófano no la toca.
+    - Decidido: la pantalla no se vuelve a montar (perdería avisos de guardados y el «Deshacer»); se suelta lo tomado y se cierran las hojas y preguntas de la anterior. Lo que quedó a medio preguntar no se programa. Al girar la tableta no se retoma la cancelada. Con «atrás» no se llega de nuevo (`volviendo`, en `direccion-propia.ts`).
+    - Hecho en local, **sin subir todavía** (commit en la carpeta `direccion`): con el arreglo pasan todas las de `programar-la-ultima`; con develop (carpeta `contra`) fallan. Compilar otra vez antes de repetir: hubo dos retoques chicos después del último `build`.
+    - Falta: leer `suites333.log` (Mi servicio y Quirófano, 176 pruebas), subir, poner `cuerpomenor.md` al día en el PR y avisar a Rendimiento, Quirófano y PM.
+    - Falla ajena, ya en develop: `mi-servicio-cola-y-avisos` a 820 px, «Indicadores» encimado con «Deshacer». Avisar al PM, no corregir. Por comparar con develop: `mi-servicio-integracion`, «Teléfono 390».
+    - Trampa: `networkidle` no sirve tras «atrás»: `/api/version` queda sin terminar para Playwright. Cada corrida usa el puerto dado y el siguiente.
   - **De Quirófano, no tocar** (PM): en la mesa y en Oficial la barra dice una cosa y se ve otra. **Solo anotado:** «atrás/adelante» cada 30 ms.
 - **Trampa:** las pruebas de navegador corren lo compilado (`next start`): `npm run build` antes de cada una.
 - **Navegador local:** la base 56322 está en la 1412.
