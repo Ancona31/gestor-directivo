@@ -11,7 +11,7 @@ Comprobado leyendo el código de `develop` (8c817ed); no se corrió la app ni su
 - **Impresos:** censo, pendientes de hoy, reporte del piso, histórico de laboratorios y formatos.
 - **Historial de censos** (`/jefatura/censos`, solo jefatura) y configuración del piso (`/configuracion/piso`).
 - **Todo laboratorio pedido se guarda como laboratorio** (pedido 98): también lo que pide la VPO o la VPA y lo escrito a mano, aunque se pida con otras palabras; detiene igual, y el Censo enseña los estudios no básicos. La glucosa capilar alta solo avisa.
-- **«Pasar a laboratorios»** (pedido 98, segunda parte; 1441): lo cerrado antes como texto se ve en Laboratorios, el pase y el histórico, y una persona lo pasa uno por uno; mientras no, dice que no cuenta para los avisos.
+- **«Pasar a laboratorios»** (pedido 98, segunda parte; 1433): lo cerrado antes como texto se ve en Laboratorios, el pase y el histórico, y una persona lo pasa uno por uno; mientras no, dice que no cuenta para los avisos.
 - Lo del 23 y 24-dic ya está en `develop`: pendientes que se agregan sin esperar, volver a lo ya visto, miniaturas, bloqueo que lleva al PIN. Pasó la batería completa **[doc]**.
 
 ## Qué falta o falla

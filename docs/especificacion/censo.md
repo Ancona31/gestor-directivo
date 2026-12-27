@@ -113,7 +113,7 @@ No se capturan INR ni TTPa. Hb posquirúrgica: < 10 solo rojo y una notificació
 - **Un solo guardado** cierra el pendiente y crea el laboratorio; «Deshacer» regresa las dos cosas y el «Corregir…» que nació.
 - **Los que ya estaban abiertos** se cierran igual. Lo cerrado antes como texto no se convirtió solo: se pasa a mano (abajo).
 
-#### «Pasar a laboratorios»: lo que ya se había cerrado como texto (1441)
+#### «Pasar a laboratorios»: lo que ya se había cerrado como texto (1433)
 
 - **Se ve donde se buscan los laboratorios:** ficha, Resultados del pase, histórico y su PDF, con el título «Anotados como texto», el día en que se anotó y quién. Dice «No cuentan para los avisos hasta pasarlos a laboratorios». El Censo no lo enseña.
 - **Lo pasa una persona, en la ficha o en el pase.** Tres toques: «Pasar a laboratorios», el día y «Guardar». Se revisan el estudio, el número y la unidad.

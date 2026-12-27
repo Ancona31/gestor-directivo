@@ -107,7 +107,7 @@ completa lo del 11 dic.
 6. [Aceptada] «Sin laboratorios» del Censo deja de salir cuando solo hay estudios no básicos.
 7. [Aceptada] Los pendientes que ya estaban abiertos también se cierran como laboratorio. Lo ya cerrado
    como texto se ve en Laboratorios con «Pasar a laboratorios», uno por uno; nada de conversión en
-   masa (1441).
+   masa (1433).
 8. [Piso] Ya no se cierra solo con texto. Un resultado en palabras («Negativo») sí se captura, con su
    día; va hasta 40 caracteres, como los demás de Laboratorios (la nota admitía 300).
 9. [Piso] Lo marcado con botón sigue pidiendo su número, con foto o sin ella (11 dic). «Solo tengo la
