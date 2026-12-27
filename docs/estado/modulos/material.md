@@ -562,3 +562,7 @@ Rama `material-terminaciones` (ya subida, sin PR; `/home/user/wt/vdev`; contiene
 - **Hora de Material:** los cambios de los puntos 1 a 3 y la lista ya están hechos en `/home/user/wt/hora`, sin commit; falta envolver las pruebas en `ZonaDeLaUnidad`, probar con Tijuana y abrir el PR.
 - **18:00 UTC, 388 de Piso:** contestado «no pasa» en `940e833c5` (a Piso y al PM): con toques cada 150 a 400 ms, el segundo guarda encima antes de que se vea el aviso (también en «Grave», ya en `develop`: pieza `vigente.tsx`); menor: tras «Ya lo cerró…» la pantalla no se pone al día. Al llegar el sha: ver solo eso y correr `protocolo-sin-pisar` (scratchpad `zz-388b.spec.ts`, `zz-w.spec.ts`, `zz-v.spec.ts`). La copia `/home/user/wt/r388` se queda.
 - **Hora de Material:** commit local `bd025bbca` en `/home/user/wt/hora`; lint, tipos, 5120 pruebas y verificar en verde. Falta verlo en navegador con Tijuana, subir y abrir el PR (revisa Base).
+- **17:55 UTC. 387 de Base:** contestado «pasa» en `4bc44baa7`; ya está unido.
+- **PR 390** (`1d2342dce`, rama `material-hora-del-hospital`, copia `/home/user/wt/hora`): hora del hospital en Material, sin SQL. Lo revisa Base. En navegador, 51 de 51 con hospitales en Tijuana.
+- **PR 392** (`0474e9931`, rama `material-separacion`, copia `/home/user/wt/sep`): migración **1466** (número del PM). Lo revisa Base. Avisar al PM cuando esté en verde y pasada.
+- **Sigue esperando:** el sí de Quirófano para «material usado tras anular» (`050ef86e3`), el sha nuevo del 388 de Piso y las revisiones de separación que mande Base.
