@@ -35,6 +35,7 @@ import {
   sugerirHbPosquirurgica,
   textoPendiente,
   asignacionesPorPendiente,
+  hojasRegresadasPorPendiente,
   solicitudesPorPendiente,
   hilosDeValoracion,
   motivoDelEstado,
@@ -46,6 +47,7 @@ import {
   type DemoraDeAlta,
   type HilosDeValoracion,
   ETIQUETA_ESTADO,
+  type HojaRegresada,
   type SolicitudPendiente,
   type AsignacionPendiente,
   type AlertaLab,
@@ -180,12 +182,25 @@ export async function leerAsignaciones(
 export async function leerSolicitudes(
   cliente: ClienteSupabase,
 ): Promise<Map<string, SolicitudPendiente>> {
+  return (await leerSolicitudesYHojas(cliente)).solicitudes;
+}
+
+/** Con las hojas de lo que volvió a «Falta pedir» («No se imprimió», 1443), que vienen en la misma lectura. */
+export async function leerSolicitudesYHojas(cliente: ClienteSupabase): Promise<{
+  solicitudes: Map<string, SolicitudPendiente>;
+  regresadas: Map<string, HojaRegresada>;
+}> {
+  let crudo: unknown = [];
   try {
     const { data, error } = await cliente.schema("app").rpc("solicitudes_de_pendientes");
-    return error ? new Map() : solicitudesPorPendiente(data);
+    if (!error) crudo = data;
   } catch {
-    return new Map();
+    // Sin ellas, cada pendiente se ve en su primer tiempo.
   }
+  return {
+    solicitudes: solicitudesPorPendiente(crudo),
+    regresadas: hojasRegresadasPorPendiente(crudo),
+  };
 }
 
 /**
@@ -260,7 +275,7 @@ export async function leerCensoDelDia(
     crudo,
     asignaciones,
     prioritarios,
-    solicitudes,
+    { solicitudes, regresadas },
     hilos,
     altas,
     quirofano,
@@ -271,7 +286,7 @@ export async function leerCensoDelDia(
     crudoP,
     leerAsignaciones(cliente),
     opciones.prioritarios ?? leerPrioritarios(cliente),
-    leerSolicitudes(cliente),
+    leerSolicitudesYHojas(cliente),
     opciones.hilos ?? leerHilos(cliente),
     leerAltasIniciadas(cliente),
     quirofanoP,
@@ -297,6 +312,7 @@ export async function leerCensoDelDia(
     demoras,
     porCompletar,
     sinContestar,
+    regresadas,
   );
 }
 
@@ -347,6 +363,7 @@ export function armarCenso(
   demoras: ReadonlyMap<string, DemoraDeAlta> = new Map(),
   porCompletar: ReadonlyMap<string, IngresoPorCompletar> = new Map(),
   sinContestar: SinContestar = null,
+  regresadas: ReadonlyMap<string, HojaRegresada> = new Map(),
 ): CensoDelDia {
   const config = normalizarConfig(c.config);
   const comparten = camasCompartidas(c.pacientes, c.camas_por_aclarar ?? {});
@@ -369,6 +386,7 @@ export function armarCenso(
       asignaciones.size ||
       prioritarios.size ||
       solicitudes.size ||
+      regresadas.size ||
       hilos.nodos.size ||
       recomendacionesServicios ||
       decisionesRecientes ||
@@ -388,8 +406,9 @@ export function armarCenso(
               const asignacion = asignaciones.get(x.id);
               const prioritario = prioritarios.get(x.id);
               const solicitud = solicitudes.get(x.id);
+              const hojaRegresada = regresadas.get(x.id);
               const hilo = hilos.nodos.get(x.id);
-              return asignacion || prioritario || solicitud || hilo
+              return asignacion || prioritario || solicitud || hojaRegresada || hilo
                 ? {
                     ...x,
                     ...(asignacion ? { asignacion } : {}),
@@ -400,6 +419,7 @@ export function armarCenso(
                         }
                       : {}),
                     ...(solicitud ? { solicitud } : {}),
+                    ...(hojaRegresada ? { hojaRegresada } : {}),
                     ...(hilo ? { hilo } : {}),
                   }
                 : x;

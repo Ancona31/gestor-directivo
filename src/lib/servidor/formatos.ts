@@ -39,7 +39,7 @@ import {
 import type { Proteccion } from "@/lib/dominio/guardado-personas";
 import { CICLO_DE_SOLICITUD } from "@/lib/dominio/censo";
 import { redaccionDelHilo } from "@/lib/dominio/censo/hilo";
-import { leerHilos } from "@/lib/datos/censo/lectura";
+import { leerHilos, leerSolicitudesYHojas } from "@/lib/datos/censo/lectura";
 import { leerDetalleYaHecho, mensajeYaHecho, yaHechoDeHint } from "@/lib/dominio/censo/ya-hecho";
 import { unidadImpresa } from "@/lib/dominio/identidad";
 import { marcaDePie } from "@/lib/marca";
@@ -491,6 +491,127 @@ export interface SolicitudesJuntas {
   omitidas: string[];
 }
 
+/** Lo común a un PDF de varias hojas: identidad, catálogos y los datos de cada paciente, una vez. */
+async function paraVarias(cliente: ClienteSupabase, ahora: Date) {
+  const [identidad, catalogos] = await Promise.all([
+    identidadImpresa(cliente),
+    leerCatalogos(cliente).catch(() => normalizarCatalogos(null)),
+  ]);
+  const marca = marcaDePie();
+  const porEstancia = new Map<string, DatosFormato>();
+  const hojas: HojaFormato[] = [];
+  return {
+    catalogos,
+    async datosDe(estanciaId: string) {
+      let datos = porEstancia.get(estanciaId);
+      if (!datos) {
+        datos = await leerDatosFormato(cliente, estanciaId);
+        porEstancia.set(estanciaId, datos);
+      }
+      return datos;
+    },
+    agregar(formato: Formato, datos: DatosFormato, contenido: Contenido, folio: number) {
+      hojas.push({
+        formato,
+        datos,
+        contenido,
+        identidad,
+        pie: {
+          impreso: fechaHora(ahora, datos.zona),
+          quien: quienImprime(datos.quien),
+          folio: folioImpreso(folio),
+          reimpresion: false,
+          vistaPrevia: false,
+          leyenda: LEYENDA_IMPRESO,
+        },
+        blanco: false,
+        marca,
+      });
+    },
+    async pdf() {
+      // Queda en la bitácora de lecturas: quién generó el PDF de cada paciente, cuándo y desde dónde.
+      for (const estanciaId of porEstancia.keys()) {
+        const { error } = await cliente.schema("app").rpc("registrar_lectura", {
+          objeto_tipo: "formato_impreso",
+          objeto_id: estanciaId,
+          accion: "exportar",
+        });
+        if (error)
+          throw new ErrorFormato(500, "No se pudo registrar la impresión. Vuelve a intentarlo.");
+      }
+      return renderizarPDF(
+        createElement(DocumentoFormatos, {
+          hojas,
+          titulo: "Solicitudes",
+          catalogo: catalogos.laboratorio,
+        }),
+      );
+    },
+  };
+}
+
+/** Hojas ya registradas, por su id: solo originales y, por la RLS, solo del servicio de la sesión. */
+async function leerOriginales(
+  cliente: ClienteSupabase,
+  ids: readonly string[],
+): Promise<Map<string, FilaEmitida & { pendiente_id: string | null }>> {
+  if (!ids.length) return new Map();
+  const { data, error } = await cliente
+    .from("formatos_emitidos")
+    .select("id, formato, folio, contenido, estancia_id, emitido_en, reimpresion_de, pendiente_id")
+    .in("id", [...ids])
+    .is("reimpresion_de", null);
+  if (error) throw new ErrorFormato(500, "No se pudieron leer las hojas.");
+  return new Map((data ?? []).map((f) => [f.id, f]));
+}
+
+/**
+ * Las hojas ya registradas, otra vez y sin registrar nada: «No se imprimió» (Ángel, 26 dic) vuelve a
+ * abrir la impresión con la misma hoja y el mismo folio. No es una reimpresión (no dice «Reimpresión»):
+ * ese papel nunca salió.
+ */
+export async function generarOriginales(
+  cliente: ClienteSupabase,
+  ids: readonly string[],
+  ahora = new Date(),
+): Promise<SolicitudesJuntas> {
+  const [filas, pdf] = await Promise.all([
+    leerOriginales(cliente, ids),
+    paraVarias(cliente, ahora),
+  ]);
+  const emitidas: SolicitudesJuntas["emitidas"] = [];
+  for (const id of ids) {
+    const f = filas.get(id);
+    if (!f?.pendiente_id || !esFormato(f.formato) || !seEmite(f.formato))
+      throw new ErrorFormato(404, "No se encontró la hoja en tu servicio.");
+    const datos = await pdf.datosDe(f.estancia_id);
+    pdf.agregar(f.formato, datos, normalizarContenido(f.formato, f.contenido), f.folio);
+    emitidas.push({ pendienteId: f.pendiente_id, id: f.id, folio: f.folio });
+  }
+  const listo = await pdf.pdf();
+  return {
+    pdf: listo,
+    archivo:
+      emitidas.length === 1
+        ? `${FICHA_FORMATO[filas.get(ids[0])!.formato as Formato].archivo}-${folioImpreso(emitidas[0].folio)}.pdf`
+        : "solicitudes.pdf",
+    hojas: contarHojasPDF(listo),
+    emitidas,
+    omitidas: [],
+  };
+}
+
+/** Las hojas que pide «No se imprimió», ya limpias; null si el pedido es de pendientes. */
+export function normalizarHojasPedidas(crudo: unknown): string[] | null {
+  const lista = (crudo as { hojas?: unknown } | null | undefined)?.hojas;
+  if (!Array.isArray(lista)) return null;
+  const ids = [...new Set(lista.flatMap((x) => uuid(x) ?? []))];
+  if (!ids.length) throw new ErrorFormato(400, "No hay solicitudes que imprimir.");
+  if (ids.length > MAX_SOLICITUDES_JUNTAS)
+    throw new ErrorFormato(400, `Hasta ${MAX_SOLICITUDES_JUNTAS} solicitudes a la vez.`);
+  return ids;
+}
+
 /**
  * «Imprimir todas» (p9; Ángel, 16 dic: «en las solicitudes basta imprimir una por una, pero también
  * que haya la opción de imprimir todas»): UN PDF con la hoja de cada solicitud pendiente, cada una
@@ -499,18 +620,15 @@ export interface SolicitudesJuntas {
  * «recabar» aquí: pasa cuando la hoja salió (`fn_marcar_solicitud_impresa`, 0540), como la de una.
  * Los pendientes se buscan con la sesión de quien pide (la RLS limita al servicio); servicio,
  * unidad y persona salen de la sesión. Lo que ya no está abierto o no tiene hoja se omite,
- * y el material también: se elige en su panel.
+ * y el material también: se elige en su panel. La que ya tenía su hoja con folio («No se imprimió»)
+ * sale con esa misma.
  */
 export async function generarSolicitudesJuntas(
   cliente: ClienteSupabase,
   pedidos: readonly PedidoSolicitudJunta[],
   ahora = new Date(),
 ): Promise<SolicitudesJuntas> {
-  const [identidad, catalogos] = await Promise.all([
-    identidadImpresa(cliente),
-    leerCatalogos(cliente).catch(() => normalizarCatalogos(null)),
-  ]);
-  const marca = marcaDePie();
+  const pdf = await paraVarias(cliente, ahora);
   const { data: filas, error } = await cliente
     .from("pendientes")
     .select("id, tipo, estado, estancia_id, datos")
@@ -520,8 +638,15 @@ export async function generarSolicitudesJuntas(
     );
   if (error) throw new ErrorFormato(500, "No se pudieron leer las solicitudes.");
   const porId = new Map((filas ?? []).map((f) => [f.id, f]));
-  const datosPorEstancia = new Map<string, DatosFormato>();
-  const hojas: HojaFormato[] = [];
+  const { regresadas } = await leerSolicitudesYHojas(cliente);
+  const suya = (id: string, formato: Formato) => {
+    const h = regresadas.get(id);
+    return h?.formato === formato ? h.id : null;
+  };
+  const originales = await leerOriginales(
+    cliente,
+    pedidos.flatMap((p) => regresadas.get(p.pendienteId)?.id ?? []),
+  );
   const emitidas: SolicitudesJuntas["emitidas"] = [];
   const omitidas: string[] = [];
 
@@ -541,13 +666,15 @@ export async function generarSolicitudesJuntas(
       omitidas.push(pedido.pendienteId);
       continue;
     }
-    let datos = datosPorEstancia.get(f.estancia_id);
-    if (!datos) {
-      datos = await leerDatosFormato(cliente, f.estancia_id);
-      datosPorEstancia.set(f.estancia_id, datos);
+    const datos = await pdf.datosDe(f.estancia_id);
+    const conFolio = originales.get(suya(f.id, formato) ?? "");
+    if (conFolio) {
+      pdf.agregar(formato, datos, normalizarContenido(formato, conFolio.contenido), conFolio.folio);
+      emitidas.push({ pendienteId: f.id, id: conFolio.id, folio: conFolio.folio });
+      continue;
     }
     const pendiente = await leerPendienteDeFormato(cliente, f.estancia_id, f.id, formato);
-    let contenido = contenidoInicial(formato, datos, catalogos, pendiente) as Contenido;
+    let contenido = contenidoInicial(formato, datos, pdf.catalogos, pendiente) as Contenido;
     const { data, error: errorEmitir } = await cliente.schema("app").rpc("fn_emitir_formato", {
       p_estancia: f.estancia_id,
       p_formato: formato,
@@ -561,48 +688,16 @@ export async function generarSolicitudesJuntas(
     const fila = data as unknown as FilaEmitida;
     if (esFormato(fila.formato)) contenido = normalizarContenido(fila.formato, fila.contenido);
     emitidas.push({ pendienteId: f.id, id: fila.id, folio: fila.folio });
-    hojas.push({
-      formato,
-      datos,
-      contenido,
-      identidad,
-      pie: {
-        impreso: fechaHora(ahora, datos.zona),
-        quien: quienImprime(datos.quien),
-        folio: folioImpreso(fila.folio),
-        reimpresion: false,
-        vistaPrevia: false,
-        leyenda: LEYENDA_IMPRESO,
-      },
-      blanco: false,
-      marca,
-    });
+    pdf.agregar(formato, datos, contenido, fila.folio);
   }
-  if (!hojas.length)
+  if (!emitidas.length)
     throw new ErrorFormato(409, "Ya no hay solicitudes por imprimir: se pusieron al día.");
 
-  // Queda en la bitácora de lecturas: quién generó el PDF de cada paciente, cuándo y desde dónde.
-  for (const estanciaId of datosPorEstancia.keys()) {
-    const { error: errorBitacora } = await cliente.schema("app").rpc("registrar_lectura", {
-      objeto_tipo: "formato_impreso",
-      objeto_id: estanciaId,
-      accion: "exportar",
-    });
-    if (errorBitacora)
-      throw new ErrorFormato(500, "No se pudo registrar la impresión. Vuelve a intentarlo.");
-  }
-
-  const pdf = await renderizarPDF(
-    createElement(DocumentoFormatos, {
-      hojas,
-      titulo: "Solicitudes",
-      catalogo: catalogos.laboratorio,
-    }),
-  );
+  const listo = await pdf.pdf();
   return {
-    pdf,
+    pdf: listo,
     archivo: "solicitudes.pdf",
-    hojas: contarHojasPDF(pdf),
+    hojas: contarHojasPDF(listo),
     emitidas,
     omitidas,
   };

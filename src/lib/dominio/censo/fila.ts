@@ -28,7 +28,7 @@ import type { VigenciaLabs } from "./vigencia";
 import type { MotivoSemaforo } from "./semaforo";
 import type { ColorSemaforo } from "./tipos";
 import type { AsignacionPendiente } from "./solicitud";
-import type { SolicitudPendiente } from "./ciclo";
+import type { HojaRegresada, SolicitudPendiente } from "./ciclo";
 import type { DecisionReciente, NodoHilo, RecomendacionServicio, ValoracionAnterior } from "./hilo";
 import type { AltaIniciada } from "./alta";
 import type { DemoraDeAlta } from "./demora";
@@ -107,6 +107,8 @@ export interface PendienteAbierto {
    * la junta desde `app.solicitudes_de_pendientes()`.
    */
   solicitud?: SolicitudPendiente | null;
+  /** Se imprimió y se dijo que no salió (1443): su hoja, con folio, es la que se vuelve a mandar. */
+  hojaRegresada?: HojaRegresada | null;
   /**
    * Su lugar en el hilo de una valoración (0462): la VPO/VPA viva (su fase, dueño y pelota) o lo
    * que cuelga de ella. La lectura lo junta desde `app.hilos_de_valoracion()`.

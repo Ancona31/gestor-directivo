@@ -45,6 +45,12 @@ export interface RenglonHistorial {
    * su resultado ni sus fotos. No es un «Hecho»: no se deshace ni se le agrega nada.
    */
   se_deshizo?: { por: { id: string; nombre: string | null } | null; en: string } | null;
+  /** Las veces que se imprimió y se dijo que la hoja no salió (1443): con su folio, quién y cuándo. */
+  regresadas?: {
+    folio: number | null;
+    por: { id: string; nombre: string | null } | null;
+    en: string;
+  }[];
   fotos: Adjunto[];
   /**
    * Renglón de laboratorios del protocolo hecho, pero los laboratorios requeridos ya vencieron

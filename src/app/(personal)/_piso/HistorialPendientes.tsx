@@ -44,6 +44,7 @@ import {
   fotoEsEstudio,
   resumenResultado,
   textoAdjunto,
+  folioCorto,
   textoPendiente,
   type HistorialPendientes as Historial,
   type RenglonHistorial,
@@ -457,6 +458,14 @@ export function DetallePendiente({
                   detalle={diaYHora(deshecho.en)}
                 />
               ) : null}
+              {(r.regresadas ?? []).map((x) => (
+                <FilaLista
+                  key={x.en}
+                  titulo={`No se imprimió${x.folio ? ` · ${folioCorto(x.folio)}` : ""}`}
+                  valor={x.por?.nombre ?? undefined}
+                  detalle={diaYHora(x.en)}
+                />
+              ))}
               {r.se_deshizo ? (
                 <FilaLista
                   titulo={

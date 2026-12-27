@@ -23,8 +23,11 @@ import {
   deshacerVuelta,
   ErrorCenso,
   fallaCenso,
+  marcarSolicitudesImpresas,
   marcarSolicitudImpresa,
+  noSeImprimieron,
   solicitarSinImprimir,
+  solicitarVariasSinImprimir,
   valoracionNoApta,
   type PedidoDelHilo,
   type RespuestaHilo,
@@ -86,7 +89,7 @@ const limpio = (x: unknown, max: number) =>
 export async function solicitarSinImprimirAccion(
   pendienteId: string,
   clave?: string,
-): Promise<Resultado<Cambio>> {
+): Promise<Resultado<Cambio & { solicitudId: string }>> {
   if (!UUID.test(pendienteId)) return { ok: false, error: "Pendiente desconocido." };
   return conCaptura(async (c) => {
     const s = await solicitarSinImprimir(
@@ -94,7 +97,7 @@ export async function solicitarSinImprimirAccion(
       pendienteId,
       clave && UUID.test(clave) ? clave : undefined,
     );
-    return { cambio: !s.repetida };
+    return { cambio: s.cambio, solicitudId: s.solicitudId };
   });
 }
 
@@ -105,7 +108,7 @@ export async function solicitarSinImprimirAccion(
 export async function marcarSolicitudImpresaAccion(
   formatoEmitidoId: string,
   clave?: string,
-): Promise<Resultado<Cambio>> {
+): Promise<Resultado<Cambio & { solicitudId: string }>> {
   if (!UUID.test(formatoEmitidoId)) return { ok: false, error: "Hoja desconocida." };
   return conCaptura(async (c) => {
     const s = await marcarSolicitudImpresa(
@@ -113,8 +116,42 @@ export async function marcarSolicitudImpresaAccion(
       formatoEmitidoId,
       clave && UUID.test(clave) ? clave : undefined,
     );
-    return { cambio: !s.repetida };
+    return { cambio: s.cambio, solicitudId: s.solicitudId };
   });
+}
+
+/** Cada una con su clave, para que repetirlo no la haga dos veces. */
+export interface PedidoDeVarias {
+  id: string;
+  clave: string;
+}
+
+const MAX_VARIAS = 400;
+const validas = (l: unknown): PedidoDeVarias[] | null =>
+  Array.isArray(l) &&
+  l.length > 0 &&
+  l.length <= MAX_VARIAS &&
+  l.every((x) => typeof x?.id === "string" && UUID.test(x.id) && UUID.test(x.clave ?? ""))
+    ? l.map((x) => ({ id: x.id, clave: x.clave }))
+    : null;
+const NO_SE_ENTENDIO = { ok: false as const, error: "No se entendió cuáles." };
+
+/** Las hojas que salieron juntas: cada pendiente pasa a «recabar». Una que falle no detiene a las demás. */
+export async function marcarImpresasAccion(hojas: PedidoDeVarias[]) {
+  const l = validas(hojas);
+  return l ? conCaptura((c) => marcarSolicitudesImpresas(c, l), true, true) : NO_SE_ENTENDIO;
+}
+
+/** «Ya las entregué sin imprimir», de varios pendientes. */
+export async function entregadasSinImprimirAccion(pendientes: PedidoDeVarias[]) {
+  const l = validas(pendientes);
+  return l ? conCaptura((c) => solicitarVariasSinImprimir(c, l), true, true) : NO_SE_ENTENDIO;
+}
+
+/** «No se imprimió»: regresa esas impresiones (o entregas) y nada más (1443). */
+export async function noSeImprimioAccion(solicitudes: PedidoDeVarias[]) {
+  const l = validas(solicitudes);
+  return l ? conCaptura((c) => noSeImprimieron(c, l), true, true) : NO_SE_ENTENDIO;
 }
 
 /**

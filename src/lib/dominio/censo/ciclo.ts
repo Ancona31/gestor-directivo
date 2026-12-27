@@ -162,6 +162,10 @@ export function formatoDelPrimerTiempo(p: {
 
 /** El primer tiempo de un pendiente de solicitud, ya cumplido (`app.solicitudes_de_pendientes`). */
 export interface SolicitudPendiente {
+  /** La impresión misma: lo que «No se imprimió» regresa es esta, no la última del pendiente (1443). */
+  id?: string | null;
+  /** Quien mira puede decir «No se imprimió»: quien la imprimió o el jefe (lo decide la base). */
+  regresa?: boolean;
   modo: "impresa" | "sin_imprimir";
   folio: number | null;
   formato: FormatoCiclo | null;
@@ -171,6 +175,44 @@ export interface SolicitudPendiente {
   desde: string;
   /** Quién la registró. */
   por: { id: string; nombre: string; grado: string | null } | null;
+}
+
+/** La hoja con folio de un pendiente que volvió a «Falta pedir»: es la que se vuelve a mandar (1443). */
+export interface HojaRegresada {
+  id: string;
+  folio: number | null;
+  formato: FormatoCiclo;
+  /** Quién dijo que no se imprimió, y cuándo (ISO). */
+  por: SolicitudPendiente["por"];
+  en: string;
+}
+
+/** Una impresión que se puede regresar: su id y el de su hoja. */
+export interface ImpresionQueRegresa {
+  solicitudId: string;
+  hojaId: string;
+}
+
+/** «No se imprimió», si quien mira puede decirlo; null si no se imprimió con Argus o no le toca. */
+export function impresionQueRegresa(
+  s: SolicitudPendiente | null | undefined,
+): ImpresionQueRegresa | null {
+  return s?.regresa && s.modo === "impresa" && s.id && s.formatoEmitidoId
+    ? { solicitudId: s.id, hojaId: s.formatoEmitidoId }
+    : null;
+}
+
+/** Cuánto tiempo el círculo pregunta si la hoja salió antes de dar por recabado (Ángel, 26 dic). */
+export const MINUTOS_RECIEN_IMPRESA = 10;
+
+/** Se acaba de imprimir y quien mira la puede regresar: el círculo pregunta antes de seguir. */
+export function recienImpresa(
+  s: SolicitudPendiente | null | undefined,
+  ahora: Date,
+): ImpresionQueRegresa | null {
+  const i = impresionQueRegresa(s);
+  if (!i) return null;
+  return ahora.getTime() - Date.parse(s!.desde) < MINUTOS_RECIEN_IMPRESA * 60_000 ? i : null;
 }
 
 /** El tiempo de un pendiente; null si no es de solicitud. */
@@ -332,27 +374,62 @@ export function solicitudesPorPendiente(entrada: unknown): Map<string, Solicitud
   return salida;
 }
 
+/** De la misma lectura, las hojas de lo que volvió a «Falta pedir» (`modo: "regresada"`), por pendiente. */
+export function hojasRegresadasPorPendiente(entrada: unknown): Map<string, HojaRegresada> {
+  const salida = new Map<string, HojaRegresada>();
+  if (!Array.isArray(entrada)) return salida;
+  for (const x of entrada) {
+    const f = (x ?? {}) as Record<string, unknown>;
+    if (
+      f.modo !== "regresada" ||
+      typeof f.pendiente_id !== "string" ||
+      typeof f.formato_emitido_id !== "string" ||
+      typeof f.formato !== "string" ||
+      typeof f.desde !== "string"
+    )
+      continue;
+    salida.set(f.pendiente_id, {
+      id: f.formato_emitido_id,
+      folio: typeof f.folio === "number" ? f.folio : null,
+      formato: f.formato as FormatoCiclo,
+      por: personaDeBase(f.por),
+      en: f.desde,
+    });
+  }
+  return salida;
+}
+
+/** «La hoja ya tiene folio 000412 · no se imprimió, R1 Tun»: debajo de lo que volvió a «Falta pedir». */
+export function detalleHojaRegresada(h: HojaRegresada): string {
+  const quien = quienCorto(h.por);
+  return [
+    h.folio ? `La hoja ya tiene ${folioCorto(h.folio)}` : "La hoja ya tiene folio",
+    `no se imprimió${quien ? `, ${quien}` : ""}`,
+  ].join(" · ");
+}
+
+function personaDeBase(x: unknown): SolicitudPendiente["por"] {
+  const por = x as Record<string, unknown> | null | undefined;
+  return por && typeof por.id === "string" && typeof por.nombre === "string"
+    ? { id: por.id, nombre: por.nombre, grado: typeof por.grado === "string" ? por.grado : null }
+    : null;
+}
+
 /** Una solicitud como la devuelve la base; null si no tiene la forma esperada. */
 export function solicitudDesdeBase(x: unknown): SolicitudPendiente | null {
   if (!x || typeof x !== "object") return null;
   const f = x as Record<string, unknown>;
   if (typeof f.desde !== "string") return null;
   if (f.modo !== "impresa" && f.modo !== "sin_imprimir") return null;
-  const por = f.por as Record<string, unknown> | null | undefined;
   return {
+    ...(typeof f.id === "string" ? { id: f.id } : {}),
+    ...(f.regresa === true ? { regresa: true } : {}),
     modo: f.modo,
     folio: typeof f.folio === "number" ? f.folio : null,
     formato: typeof f.formato === "string" ? (f.formato as FormatoCiclo) : null,
     formatoEmitidoId: typeof f.formato_emitido_id === "string" ? f.formato_emitido_id : null,
     desde: f.desde,
-    por:
-      por && typeof por.id === "string" && typeof por.nombre === "string"
-        ? {
-            id: por.id,
-            nombre: por.nombre,
-            grado: typeof por.grado === "string" ? por.grado : null,
-          }
-        : null,
+    por: personaDeBase(f.por),
   };
 }
 

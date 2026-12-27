@@ -32,7 +32,20 @@ export interface PropsNotificacion {
    * "Deshacer"). Se elige en el mismo toque del gesto (puede abrir la cámara). También cierra.
    */
   accionIcono?: { etiqueta: string; icono: NombreIcono; texto?: string; alElegir: () => void };
+  /**
+   * Varias salidas con su texto («No se imprimió», «Dejar pendiente»), en su propio renglón y del mismo
+   * peso. En lugar de `accion` y `accionIcono`. También cierran.
+   */
+  acciones?: readonly { etiqueta: string; icono?: NombreIcono; alElegir: () => void }[];
+  /**
+   * El tiempo cuenta desde que la persona vuelve a la página (mueve, toca o teclea): con el diálogo de
+   * impresión encima, en Safari y Firefox el aviso se iba sin que nadie lo viera.
+   */
+  desdeQueVuelve?: boolean;
 }
+
+/** Lo que dice que la persona ya está otra vez en la página. */
+const VUELVE = ["pointermove", "pointerdown", "keydown", "touchstart"] as const;
 
 const tonos = {
   acento: "bg-sistema-azul",
@@ -66,6 +79,8 @@ export function Notificacion({
   posicion = "pantalla",
   accion,
   accionIcono,
+  acciones,
+  desdeQueVuelve = false,
 }: PropsNotificacion) {
   const [montada, setMontada] = useState(visible);
   const lado = posicion === "abajo" ? 1 : -1;
@@ -121,8 +136,18 @@ export function Notificacion({
     if (visible) {
       r.ir(1, RESORTES.banner);
       if (duracion > 0) {
-        const t = window.setTimeout(alCerrar, duracion);
-        return () => window.clearTimeout(t);
+        let t = 0;
+        const contar = () => {
+          soltar();
+          t = window.setTimeout(alCerrar, duracion);
+        };
+        const soltar = () => VUELVE.forEach((x) => window.removeEventListener(x, contar, true));
+        if (desdeQueVuelve) VUELVE.forEach((x) => window.addEventListener(x, contar, true));
+        else contar();
+        return () => {
+          soltar();
+          window.clearTimeout(t);
+        };
       }
     } else if (montada) {
       r.ir(0, {
@@ -131,7 +156,7 @@ export function Notificacion({
         alReposo: () => setMontada(false),
       });
     }
-  }, [visible, montada, duracion, alCerrar]);
+  }, [visible, montada, duracion, alCerrar, desdeQueVuelve]);
 
   useEffect(() => () => resorte.current?.detener(), []);
 
@@ -221,7 +246,27 @@ export function Notificacion({
           </span>
         ) : null}
       </span>
-      {accion || accionIcono ? (
+      {acciones?.length ? (
+        <span className="flex w-full flex-wrap justify-end gap-2" data-acciones="">
+          {acciones.map((a) => (
+            <button
+              key={a.etiqueta}
+              type="button"
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                e.stopPropagation();
+                // Primero se cierra: lo que se elige puede dar otro aviso en el mismo toque.
+                alCerrar();
+                a.alElegir();
+              }}
+              className="boton-resorte relative inline-flex min-h-9 grow items-center justify-center gap-1.5 rounded-full bg-acento-suave px-3.5 text-subencabezado font-semibold text-acento after:absolute after:-inset-1 after:content-['']"
+            >
+              {a.icono ? <Icono nombre={a.icono} tamano={17} grosor={2.2} /> : null}
+              {a.etiqueta}
+            </button>
+          ))}
+        </span>
+      ) : accion || accionIcono ? (
         <span className="ml-auto flex max-w-full flex-wrap justify-end gap-2 self-center">
           {accionIcono ? (
             <button
