@@ -13,7 +13,7 @@ Comprobado leyendo el código de `develop` (58f6b8ac) y los documentos. No se ab
 - **Calendario** (`/administrativo`, PR 325 y el de capturar, sin publicar): día, semana y mes; el jefe captura ausencia con suplente y guardias, evento, festivo y fechas sin vacaciones, resuelve las cirugías del ausente y puede deshacer.
 
 ## Qué falta o falla
-- **Base de la agenda (1560, número provisional):** las reglas de residentes y la decisión de los R1 ya se guardan, pero ninguna pantalla las usa todavía.
+- **Base de la agenda (1409):** las reglas de residentes y la decisión de los R1 ya se guardan, pero ninguna pantalla las usa todavía.
 - **Residentes:** faltan el aviso de menos de 2 en la guardia, los periodos por año y el reparto.
 - **Avisos** «se va la siguiente quincena, busca suplente».
 - **Pacientes a cargo de un ausente:** nada cambia ni avisa; se reasignan uno por uno en Piso.
@@ -56,24 +56,24 @@ Comprobado leyendo el código de `develop` (58f6b8ac) y los documentos. No se ab
 - **Acceso:** personas, ausencias, guardias de cada residente y rol. **Piso:** letras de guardia, entregas y pacientes a cargo. **Quirófano:** cirugías, festivos, salas y el tablero del jefe. **Base:** fechas, zona de cada hospital, avisos en vivo y guardados.
 - De él usarán: Quirófano, la ausencia y el suplente al programar; Piso, quién cubre a un ausente.
 
-RELEVO 27-dic-2026 (duodécima parte)
-Pedido en curso: **117**, construir la agenda, en cuatro PR chicos y en este orden:
-1. Base: PR 323, **unido a `develop`** (`c32ef0558`) con la 1409.
-2. Calendario día, semana y mes: PR 325, rama `claude/agenda-2-calendario`, con `develop` y la 1409, en `bec95dd47`; no lleva migración. Pedido a Quirófano el visto de ese commit. **Avisar al PM cuando tenga CI en verde y ese visto.** Tipos, lint y 4,658 pruebas en verde.
-3. Capturar: PR 331, rama `claude/agenda-3-capturar`, sale de la 2. **Acceso lo pasó en `18b8786b8`.** **Quirófano lo pasó en `d8c927423`.** Número final de su migración: la 1561 pasa a **1417** (renombrar también su prueba). Orden del PM: 323 (1409), 325 y 331; avisa cuando entre el 318 para subir el 323.
-4. Avisos: PR 337, rama `claude/agenda-4-avisos`, sale de la 3. Quirófano pidió dos cosas en `5815d9d53`, corregidas en `94c462414`; espera su segunda vuelta.
-5. **Suplente de fuera (en curso):** rama `claude/agenda-5-suplente-fuera`, desde la 4, con el 325 nuevo ya traído (la 1560 aquí ya es 1409; la 1561 sigue). Migración por escribir: 1562 (provisional). Ver «PR 5» abajo.
+RELEVO 27-dic-2026 (decimotercera parte)
+Pedido en curso: **117**, construir la agenda, en PR chicos y en este orden:
+1. Base: PR 323, **unido**, 1409.
+2. Calendario: PR 325, **unido** (`f15b7eb38`), sin migración.
+3. Capturar: PR 331, rama `claude/agenda-3-capturar`, en `5f3dd215f`: con `develop`, su migración ya es **1417**, y se agregó «al volver con «atrás» se ve lo que dice la dirección» (pedido de Quirófano; `CalendarioServicio` y `e2e/administrativo-direccion-al-volver.spec.ts`, lanzado a mano en CI, sin ver pasar). Acceso y Quirófano lo pasaron antes de esto. **Espera su turno por el número: el PM avisa.**
+4. Avisos: PR 337, rama `claude/agenda-4-avisos`, en `ff4ad9ce6`, con la 3 nueva. **Quirófano lo pasó en `94c462414`.** Se une después del 331.
+5. **Suplente de fuera (en curso):** rama `claude/agenda-5-suplente-fuera`, con la 4 nueva; sin PR abierto. Escrito: migración 1562 (provisional), su prueba y la app. Ver «PR 5, cómo va».
+Falta avisar al PM que el 331 y el 337 quedaron listos (en cuanto su CI esté en verde).
 Días después de publicar la 1: quitar el permiso directo de `ausentismos`.
 El PM dijo: los e2e largos no se esperan, corren de noche; el aviso de los R1 en la lista se queda.
 
 PR 3, ya escrito:
-- Migración 1561 (provisional): `fn_quitar_ausencia` contesta lo que había y `fn_regresar_evento`; con su prueba de dos hospitales. Los dos pendientes de Acceso (deshacer con suplente; Personas y Plantilla avisan si otra persona cambió la ausencia), hechos.
+- Migración 1417: `fn_quitar_ausencia` contesta lo que había y `fn_regresar_evento`; con su prueba de dos hospitales. Los dos pendientes de Acceso (deshacer con suplente; Personas y Plantilla avisan si otra persona cambió la ausencia), hechos.
 - Reglas en `src/lib/dominio/agenda-captura.ts`, con pruebas; operaciones en `src/lib/datos/agenda-captura.ts`; acciones en `src/app/(personal)/administrativo/acciones.ts` (una acción con `refresh` no puede vivir en `src/lib`: lo impide `verificar-capas`).
 - Pantallas en `src/componentes/calendario/servicio/captura/`: `useCaptura` (lo que se hace en un toque y qué hoja abre), `Hojas`, `useFormAusencia`, `useFormEvento`, `useFormFechas` (festivo y sin vacaciones), `HojaCirugias`, `partes`, `useLeido`, `useCambiosAgenda` (guardar, avisar y deshacer). «Agregar» en el encabezado; el jefe agrega al tocar un día vacío o una hora.
 
 PR 3, comprobado: visto en el navegador con datos ficticios armados a mano (1280 y 390 px): ausencia con suplente y cirugías, residente con guardias, evento semanal, choque, festivo y sin vacaciones. Los e2e no corren aquí (no hay Docker): se lanzan a mano en `ci.yml`; el suyo es `e2e/administrativo-captura.spec.ts`.
 
-PR 3, lo que falta: la revisión de Quirófano, ver pasar los e2e (corrida 52045530941) y renombrar la 1561 a 1417. Al PM ya no hace falta escribirle: sabe que Acceso lo pasó.
 
 E2e, corridas a mano (una por rama, la nueva espera a la anterior; ver con `gh api …/actions/workflows/ci.yml/runs?branch=<rama>`). En la 52038242065 (rama 2, commit viejo) fallaron por el menú `quirofano-barra-personal` (3) y `barra-lateral-modulos` (tira plegada): corregidos en `dfd4d7ac0`. Fallaron también, y no parecen del calendario: `primer-arranque:145` y `rendimiento-pantallas:137` («relevo por inactividad»: el bloqueo gana al clic). Pasaron en `develop` el 26-dic (56fb7a562), antes de los PR 309, 267 y 313: comprobar si se repiten en la corrida nueva y, si sí, contárselo al PM.
 
@@ -104,6 +104,12 @@ PR 5, suplente de fuera. Lo decidido por Ángel: se da de alta como médico de b
   - No suplente de jefatura: `validar_suplencia`. No moderador: `candidatos_a_moderador` y `fn_nombrar_moderador`. Aviso de fin: `mantener_accesos_servicio`.
   - `leerParaCapturar` trae `de_fuera` para no ofrecerlos en la lista; en el calendario, sus cirugías fuera de sus fechas en rojo. Falta ver qué enseña Accesos (`accesos-jefatura.ts`, usa `fin_acceso`) y avisar a Quirófano y a Piso.
 
+PR 5, cómo va:
+- **Base, hecha:** 1562 con su prueba (pasa), 999 y 1487 (`sin_nada` 1797 y `sin_servicio` 3287: son búsquedas por el id de la persona ya comprobada y la de matrícula, que es de todo el hospital; decirlo en el PR). También `resumen_accesos_del_servicio`: el de fuera sin acceso no cuenta en «X de Y con PIN». Esto último falta en la prueba.
+- **App, hecha y en verde (tipos, lint, unitarias de `src/lib`):** `captura/DeFuera.tsx` (nombre, matrícula y «Es la misma persona»), en Agregar, Cambiar ausencia y Poner suplente; `Resultado` lleva `confirmar`; aviso «ya no tiene acceso y tiene…» y «Resolver»; detalle «de fuera, acceso hasta el…»; en Personal, `insigniasDe`, `recibeCodigo` y `textoSinCodigo` (`accesos-jefatura.ts`) y el mensaje del código con su primer día. El rol no lo lista (`leerRol` lo filtra).
+- **Falta:** verlo en el navegador (muestra con datos ficticios, no se sube) y mandar capturas al PM: «Es la misma persona», el aviso y Personal no están en la maqueta; `bd:todo` completo; abrir el PR; revisión de Acceso; avisar a Quirófano y a Piso (abajo).
+- **Para Quirófano y Piso:** fuera de sus fechas todavía se ofrece como cirujano al programar, como tratante (`medico_tratante_valido`, `carga_por_medico`) y para pendientes. La regla: `not app.es_de_fuera(id)` o que ese día supla a alguien.
+
 Falla ajena, ya avisada al PM: «base-de-datos-horas (07:05)» falla en `1403_entrega_todo_lo_operado.sql:335`, de Piso (PR 305). Comprobado en local con el reloj a las 07:05: falla igual sin las migraciones de la agenda.
 
 Decisiones del PR 3: si chocan los suplentes de guardia al guardar, la base no dice qué día: se avisa, se sueltan los elegidos y se vuelve a leer. Una cirugía que cambia a un festivo se confirma en la misma hoja. Al apagar «se repite» de una serie no se ofrece Deshacer: se perderían los días quitados. «De fuera del servicio» no se pone hasta acordar el acceso por fechas con Acceso. No se crean operaciones nuevas de cirugía. El aviso con «Deshacer» va dentro de la hoja abierta: fuera no se podría tocar.
@@ -120,4 +126,4 @@ Decisiones mías del PR 2: la cirugía pasada que nadie cerró dice «Sin cerrar
 Lo que se intentó y no sirvió: `docs/maquetas/agenda-servicio.html` no consta aprobada; solo referencia. `src/componentes/calendario/` (FullCalendar) no da la maqueta: solo lo usa la muestra.
 Preguntas abiertas, de Ángel por el PM: si se contesta por escrito y cuándo se imprime el documento. Sin verificar, para la fase 12: un director que ve todos los servicios y un coordinador que solo ve lo quirúrgico.
 Para probar en local: Postgres con clave `postgres`, `BD_LOCAL=<nombre> npm run bd:reiniciar`, y una copia de la base (`create database … template …`) por prueba, a la vez. Los tipos salen sin Docker: `npx supabase@3.4.0 gen types typescript --db-url … --schema public --schema app`, quitando `dearmor`, `gen_random_uuid`, `gen_salt` y `pgp_armor_headers` de `public`.
-Primer paso de la siguiente sesión: leer mensajes; el 325 (CI y visto de Quirófano, y avisar al PM); luego la migración 1562 del PR 5.
+Primer paso de la siguiente sesión: leer mensajes; CI del 331 y del 337 y avisar al PM; luego lo que falta del PR 5.
