@@ -3,35 +3,81 @@
  * Ángel, dic-2026). Con los textos de la ficha de Piso, que es donde se contestan. Puro.
  */
 import { textoAnotado } from "@/lib/dominio/censo/antecedentes";
+import { fechaEnZona } from "@/lib/dominio/fechas";
+import { fechaDiaMes } from "./dia";
 
 /**
  * Con algo: todas las anotadas. []: ya se preguntó y no tiene conocidas. null: sin preguntar.
  * «sin_dato»: no está internado, y sin internamiento no hay dónde contestarlo. «no_leido»: la lectura
- * no lo trajo. «porConfirmar»: lo anotado antes, con su pregunta abierta otra vez (reingresó): igual que en
- * Piso, no vale como contestado. Sin valor: no se enseña (es de otro servicio); nunca quiere decir «no tiene».
+ * no lo trajo. «porConfirmar»: lo anotado antes, con su pregunta abierta otra vez (reingresó) o sin
+ * internamiento: igual que en Piso, no vale como contestado. Sin valor: no se enseña (es de otro servicio); nunca quiere decir «no tiene».
  */
-export type AlergiasQx = string[] | { porConfirmar: string[] } | null | "sin_dato" | "no_leido";
+export type AlergiasQx =
+  | string[]
+  | {
+      porConfirmar: string[];
+      internado: boolean;
+      /** «AAAA-MM-DD» en que se contestó. */ el?: string;
+    }
+  | null
+  | "sin_dato"
+  | "no_leido";
 
 export type EstadoAlergias =
   "tiene" | "ninguna" | "por-confirmar" | "sin-preguntar" | "sin-dato" | "no-leido";
 
-/** Lo que guarda la base; `paciente` nulo: no se pudo leer. */
-export interface AlergiasDeLaBase {
-  internado: boolean;
-  /** Su pregunta de alergias está abierta en Piso; sin valor: internado, pero no se pudo leer. */
-  preguntaAbierta?: boolean;
-  paciente: { alergias: string[]; sin_alergias_conocidas: boolean } | null | undefined;
+/** Un internamiento del paciente en el servicio, con sus preguntas de alergias. */
+export interface InternamientoConPregunta {
+  id: string;
+  creado_en: string;
+  egreso_en: string | null;
+  invalidada_en: string | null;
+  pendientes: { estado: "abierto" | "resuelto" | "cancelado"; cerrado_en: string | null }[];
 }
 
-export function alergiasDe({
-  internado,
-  preguntaAbierta,
-  paciente: p,
-}: AlergiasDeLaBase): AlergiasQx {
-  if (!p || (internado && preguntaAbierta === undefined)) return "no_leido";
-  if (p.alergias.length > 0 || p.sin_alergias_conocidas)
-    return internado && preguntaAbierta ? { porConfirmar: p.alergias } : p.alergias;
-  return internado ? null : "sin_dato";
+/** Lo que guarda la base; sin algo de esto, no se pudo leer. */
+export interface AlergiasDeLaBase {
+  paciente:
+    | {
+        alergias: string[];
+        sin_alergias_conocidas: boolean;
+        estancias: InternamientoConPregunta[] | null;
+        unidades: { zona_horaria: string } | null;
+      }
+    | null
+    | undefined;
+  /** El internamiento en que se operó: lo contestado ahí vale para esa cirugía aunque ya egresó. */
+  operadaEn?: string | null;
+}
+
+/** El último día en que se contestaron: al cerrar su pregunta, o al ingresar si no se dejó pendiente. */
+function contestadasEl(estancias: InternamientoConPregunta[], zona: string | undefined) {
+  if (!zona) return undefined;
+  const cuando = estancias.flatMap((e) =>
+    e.pendientes.length
+      ? e.pendientes.flatMap((x) => (x.estado === "resuelto" && x.cerrado_en ? [x.cerrado_en] : []))
+      : [e.creado_en],
+  );
+  if (!cuando.length) return undefined;
+  return fechaEnZona(new Date(Math.max(...cuando.map((x) => Date.parse(x)))), zona);
+}
+
+/**
+ * El internamiento que cuenta es el que el paciente tiene abierto, esté o no ligada a él la cirugía. Con
+ * su pregunta abierta, o sin internamiento, lo de antes está por confirmar.
+ */
+export function alergiasDe({ paciente: p, operadaEn }: AlergiasDeLaBase): AlergiasQx {
+  if (!p?.estancias) return "no_leido";
+  const validas = p.estancias.filter((e) => !e.invalidada_en);
+  const aqui =
+    validas.find((e) => !e.egreso_en) ?? validas.find((e) => !!operadaEn && e.id === operadaEn);
+  const abierta = !!aqui?.pendientes.some((x) => x.estado === "abierto");
+  if (!p.alergias.length && !p.sin_alergias_conocidas) return aqui ? null : "sin_dato";
+  if (abierta || (!aqui && !p.alergias.length)) {
+    const el = contestadasEl(validas, p.unidades?.zona_horaria);
+    return { porConfirmar: p.alergias, internado: !!aqui, ...(el && { el }) };
+  }
+  return p.alergias;
 }
 
 export interface TextosAlergias {
@@ -64,7 +110,10 @@ export function textosDeAlergias(a: AlergiasQx): TextosAlergias {
     };
   if (!Array.isArray(a)) {
     const anotado = a.porConfirmar.map((x) => textoAnotado("alergias", [x]));
-    const texto = "Lo dicho antes. Falta confirmarlo en Piso, en su ficha.";
+    const cuando = a.el
+      ? `Se contestó el ${fechaDiaMes(a.el)} de ${a.el.slice(0, 4)}.`
+      : "Se contestó antes.";
+    const texto = `${cuando} ${a.internado ? "Falta confirmarlo en Piso, en su ficha." : "Falta confirmarlo al internarse."}`;
     // Con algo anotado se avisa como siempre; un «no» sin confirmar nunca sale como contestado.
     return anotado.length
       ? { estado: "tiene", titulo: "Alergia por confirmar", lista: anotado, texto }

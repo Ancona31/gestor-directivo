@@ -421,6 +421,68 @@ test("con la pregunta abierta otra vez en Piso, sale por confirmar; al confirmar
   await ctx.close();
 });
 
+test("externo ya programado: «sin alergias» de antes sale por confirmar, también si se interna sin ligarse", async ({
+  browser,
+}) => {
+  const deLuis = `(select c.paciente_id from public.programaciones_quirofano p join public.cirugias c
+                    on c.id = p.cirugia_id where p.id = '${p.sinDato}')`;
+  psql(`update public.pacientes set sin_alergias_conocidas = true where id = ${deLuis}`);
+  const { ctx, page } = await abrir(browser, PC);
+  await abrirDia(page);
+  const suya = chip(page, p.sinDato);
+  await expect(marca(suya)).toHaveAttribute("data-alergias", "por-confirmar");
+  await tocar(page, icono(suya));
+  await expect(abierta(page)).toContainText("Falta confirmarlo al internarse");
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(2_000);
+  const [nss, agregado, nombre] = psql(
+    `select nss || '|' || agregado || '|' || nombre_completo from public.pacientes where id = ${deLuis}`,
+  ).split("|");
+  const { data, error } = await (
+    await dispositivoDe(e.servicioId, e.j.residente)
+  )
+    .schema("app")
+    .rpc("fn_ingresar_paciente", {
+      p_clave_idempotencia: randomUUID(),
+      p_nombre_completo: nombre,
+      p_via_ingreso: "urgencias",
+      p_nss: nss,
+      p_agregado: agregado,
+      p_diagnostico_cie10: "S52.5",
+      p_diagnostico_texto: "Fractura de radio distal izquierdo",
+      p_lado: "izquierdo",
+      p_requiere_protocolo: true,
+      p_sin_contestar: ["alergias"],
+    } as never);
+  expect(error).toBeNull();
+  const estancia = uuid(String((data as { estancia_id: string }).estancia_id));
+  expect(
+    psql(`select (estancia_id is null)::text from public.cirugias
+           where programacion_actual_id = '${p.sinDato}'`),
+    "la cirugía sigue sin ligar",
+  ).toBe("true");
+  await page.reload();
+  await expect(marca(suya)).toHaveAttribute("data-alergias", "por-confirmar");
+  await tocar(page, icono(suya));
+  await expect(abierta(page)).toContainText("Falta confirmarlo en Piso");
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(2_000);
+  const r = await (
+    await dispositivoDe(e.servicioId, e.j.residente)
+  )
+    .schema("app")
+    .rpc("fn_contestar_antecedente", {
+      p_estancia: estancia,
+      p_pregunta: "alergias",
+      p_respuesta: ["Penicilina"],
+      p_visto: { alergias: [] },
+      p_clave: randomUUID(),
+    } as never);
+  expect(r.error).toBeNull();
+  await expect(marca(suya)).toHaveAttribute("data-alergias", "tiene", { timeout: 20_000 });
+  await ctx.close();
+});
+
 test("otro servicio y las tarjetas de quien modera: sin burbuja, y el dato ajeno no viaja", async ({
   browser,
 }) => {

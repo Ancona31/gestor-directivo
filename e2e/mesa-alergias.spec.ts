@@ -150,7 +150,8 @@ for (const ancho of [360, 390, 1024, 1280, 1440])
         for (const [id, estado, etiqueta] of [
           [p.tiene, "tiene", `Alergia: ${TODAS.join(", ")}`],
           [p.sinDato, "sin-dato", "Alergias: sin dato"],
-          [p.ninguna, "ninguna", "Sin alergias conocidas"],
+          // Externo: lo dicho antes no vale como contestado.
+          [p.ninguna, "por-confirmar", "Por confirmar: Sin alergias conocidas"],
         ]) {
           await expect(marca(tarjeta(page, id))).toHaveAttribute("data-alergias", estado);
           await expect(tarjeta(page, id)).toHaveAccessibleName(new RegExp(etiqueta));

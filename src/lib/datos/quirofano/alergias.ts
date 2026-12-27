@@ -8,9 +8,9 @@ import { alergiasDe, type AlergiasQx } from "@/lib/dominio/quirofano/alergias";
 
 export type AlergiasPorProgramacion = (programacionId: string) => AlergiasQx | undefined;
 
-/** Si su pregunta de alergias sigue abierta en Piso; sin valor: no se pudo leer. */
-export const hayAbierta = (e: { pendientes: unknown[] } | null | undefined): boolean | undefined =>
-  e ? e.pendientes.length > 0 : undefined;
+/** El paciente con sus internamientos y la pregunta de alergias de cada uno, para `alergiasDe`. */
+export const PACIENTE_CON_ALERGIAS =
+  "pacientes(alergias, sin_alergias_conocidas, unidades!pacientes_unidad_id_fkey(zona_horaria), estancias!estancias_paciente_id_unidad_id_fkey(id, creado_en, egreso_en, invalidada_en, pendientes!pendientes_estancia_id_servicio_id_fkey(estado, cerrado_en)))" as const;
 
 /** `conAjenas`: la lista trae también las de otros servicios; la que no vuelve no se enseña. */
 export async function leerAlergias(
@@ -23,19 +23,17 @@ export async function leerAlergias(
     const { data } = await cliente
       .from("programaciones_quirofano")
       .select(
-        "id, cirugias!programaciones_quirofano_cirugia_id_servicio_id_fkey(estancia_id, pacientes(alergias, sin_alergias_conocidas), estancias!cirugias_estancia_id_paciente_id_servicio_id_fkey(pendientes!pendientes_estancia_id_servicio_id_fkey(id)))",
+        `id, cirugias!programaciones_quirofano_cirugia_id_servicio_id_fkey(estado, estancia_id, ${PACIENTE_CON_ALERGIAS})`,
       )
-      .eq("cirugias.estancias.pendientes.tipo", "preguntar_alergias")
-      .eq("cirugias.estancias.pendientes.estado", "abierto")
+      .eq("cirugias.pacientes.estancias.pendientes.tipo", "preguntar_alergias")
       .in("id", programaciones);
     if (!data) return () => "no_leido";
     const leidas = new Map(
       data.map((p) => [
         p.id,
         alergiasDe({
-          internado: !!p.cirugias?.estancia_id,
-          preguntaAbierta: hayAbierta(p.cirugias?.estancias),
           paciente: p.cirugias?.pacientes,
+          operadaEn: p.cirugias?.estado === "realizada" ? p.cirugias.estancia_id : null,
         }),
       ]),
     );

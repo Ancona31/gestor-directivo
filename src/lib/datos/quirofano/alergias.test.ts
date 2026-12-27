@@ -12,18 +12,35 @@ function cliente(respuesta: () => Promise<unknown>) {
     } as unknown as ClienteSupabase,
   };
 }
+/** `estancia`: el internamiento abierto del paciente; `pregunta`: si la suya sigue abierta. */
 const fila = (
   id: string,
   estancia: string | null,
   alergias: string[],
   sin = false,
-  abiertas: { id: string }[] = [],
+  pregunta = false,
 ) => ({
   id,
   cirugias: {
-    estancia_id: estancia,
-    estancias: estancia ? { pendientes: abiertas } : null,
-    pacientes: { alergias, sin_alergias_conocidas: sin },
+    estado: "programada",
+    // Sin ligar: cuenta el internamiento del paciente, no el de la cirugía.
+    estancia_id: null,
+    pacientes: {
+      alergias,
+      sin_alergias_conocidas: sin,
+      unidades: { zona_horaria: "America/Tijuana" },
+      estancias: estancia
+        ? [
+            {
+              id: estancia,
+              creado_en: "2026-12-20T18:00:00Z",
+              egreso_en: null,
+              invalidada_en: null,
+              pendientes: pregunta ? [{ estado: "abierto", cerrado_en: null }] : [],
+            },
+          ]
+        : [],
+    },
   },
 });
 
@@ -36,7 +53,7 @@ describe("leer las alergias de las programaciones", () => {
         fila("c", null, []),
         fila("d", "e4", [], true),
         { id: "e", cirugias: null },
-        fila("g", "e7", [], true, [{ id: "p" }]),
+        fila("g", "e7", [], true, true),
       ],
       error: null,
     }));
@@ -46,7 +63,7 @@ describe("leer las alergias de las programaciones", () => {
     expect(de("b")).toBeNull();
     expect(de("c")).toBe("sin_dato");
     expect(de("d")).toEqual([]);
-    expect(de("g")).toEqual({ porConfirmar: [] });
+    expect(de("g")).toEqual({ porConfirmar: [], internado: true });
     // A medias, no se da por que no tiene.
     expect(de("e")).toBe("no_leido");
     expect(de("f")).toBe("no_leido");

@@ -1,42 +1,89 @@
 import { describe, expect, it } from "vitest";
-import { alergiasDe, etiquetaAlergias, textosDeAlergias, type AlergiasQx } from "./alergias";
+import {
+  alergiasDe,
+  etiquetaAlergias,
+  textosDeAlergias,
+  type AlergiasQx,
+  type InternamientoConPregunta,
+} from "./alergias";
 
-const paciente = (alergias: string[], sin = false) => ({ alergias, sin_alergias_conocidas: sin });
-
-const contestada = { internado: true, preguntaAbierta: false };
+type Pregunta = InternamientoConPregunta["pendientes"][number];
+const abierta: Pregunta = { estado: "abierto", cerrado_en: null };
+const resuelta = (cerrado_en: string): Pregunta => ({ estado: "resuelto", cerrado_en });
+const estancia = (x: Partial<InternamientoConPregunta> = {}): InternamientoConPregunta => ({
+  id: "e",
+  creado_en: "2026-12-20T18:00:00Z",
+  egreso_en: null,
+  invalidada_en: null,
+  pendientes: [],
+  ...x,
+});
+const egresada = (x: Partial<InternamientoConPregunta> = {}) =>
+  estancia({
+    id: "vieja",
+    creado_en: "2026-11-04T03:00:00Z",
+    egreso_en: "2026-11-09T18:00:00Z",
+    ...x,
+  });
+const paciente = (
+  alergias: string[],
+  sin = false,
+  estancias: InternamientoConPregunta[] | null = [estancia()],
+) => ({
+  alergias,
+  sin_alergias_conocidas: sin,
+  estancias,
+  unidades: { zona_horaria: "America/Tijuana" },
+});
+const de = (...x: Parameters<typeof paciente>) => alergiasDe({ paciente: paciente(...x) });
 
 describe("las alergias de una cirugía", () => {
+  it("dice cada estado con lo que hay en la base", () => {
+    expect(de(["Penicilina", "Látex"])).toEqual(["Penicilina", "Látex"]);
+    expect(de([], true)).toEqual([]);
+    expect(de([])).toBeNull();
+    expect(de([], false, [])).toBe("sin_dato");
+    expect(alergiasDe({ paciente: null })).toBe("no_leido");
+    expect(de([], true, null)).toBe("no_leido");
+  });
+
   it("con la pregunta abierta otra vez, lo de antes sale por confirmar, como en Piso", () => {
-    const abierta = { internado: true, preguntaAbierta: true };
-    const ninguna = alergiasDe({ ...abierta, paciente: paciente([], true) });
-    expect(ninguna).toEqual({ porConfirmar: [] });
-    expect(textosDeAlergias(ninguna)).toMatchObject({
+    const aqui = [egresada(), estancia({ pendientes: [abierta] })];
+    const ninguna = de([], true, aqui);
+    // Las 3:00 UTC del 4 son las 19:00 del 3 en la zona del hospital.
+    expect(ninguna).toEqual({ porConfirmar: [], internado: true, el: "2026-11-03" });
+    expect(textosDeAlergias(ninguna)).toEqual({
       estado: "por-confirmar",
       titulo: "Por confirmar: Sin alergias conocidas",
+      texto: "Se contestó el 3 de noviembre de 2026. Falta confirmarlo en Piso, en su ficha.",
     });
-    expect(textosDeAlergias(ninguna).texto).not.toContain("Ya se preguntó");
-    const una = alergiasDe({ ...abierta, paciente: paciente(["Penicilina"]) });
+    const una = de(["Penicilina"], false, aqui);
     expect(textosDeAlergias(una).estado).toBe("tiene");
     expect(etiquetaAlergias(una)).toBe("Alergia por confirmar: Penicilina");
-    expect(alergiasDe({ ...abierta, paciente: paciente([]) })).toBeNull();
-    // Internado y sin poder leer su pregunta: no se da por contestada.
-    expect(alergiasDe({ internado: true, paciente: paciente([], true) })).toBe("no_leido");
+    expect(de([], false, aqui)).toBeNull();
   });
 
-  it("dice cada estado con lo que hay en la base", () => {
-    expect(alergiasDe({ ...contestada, paciente: paciente(["Penicilina", "Látex"]) })).toEqual([
-      "Penicilina",
-      "Látex",
-    ]);
-    expect(alergiasDe({ ...contestada, paciente: paciente([], true) })).toEqual([]);
-    expect(alergiasDe({ ...contestada, paciente: paciente([]) })).toBeNull();
-    expect(alergiasDe({ internado: false, paciente: paciente([]) })).toBe("sin_dato");
-    expect(alergiasDe({ ...contestada, paciente: null })).toBe("no_leido");
+  it("sin internamiento, un «sin alergias» de antes está por confirmar; las anotadas se ven", () => {
+    const antes = [egresada({ pendientes: [resuelta("2026-11-06T18:00:00Z")] })];
+    const ninguna = de([], true, antes);
+    expect(ninguna).toEqual({ porConfirmar: [], internado: false, el: "2026-11-06" });
+    expect(textosDeAlergias(ninguna).texto).toBe(
+      "Se contestó el 6 de noviembre de 2026. Falta confirmarlo al internarse.",
+    );
+    expect(de(["Sulfas"], false, antes)).toEqual(["Sulfas"]);
+    // Sin saber cuándo, no se inventa la fecha.
+    expect(textosDeAlergias(de([], true, [])).texto).toMatch(/^Se contestó antes\./);
+    // Un internamiento anulado no cuenta.
+    expect(de([], true, [estancia({ invalidada_en: "2026-12-21T00:00:00Z" })])).toEqual({
+      porConfirmar: [],
+      internado: false,
+    });
   });
 
-  it("sin internamiento, lo que ya se sabía de antes sí se dice", () => {
-    expect(alergiasDe({ internado: false, paciente: paciente(["Sulfas"]) })).toEqual(["Sulfas"]);
-    expect(alergiasDe({ internado: false, paciente: paciente([], true) })).toEqual([]);
+  it("la ya operada conserva lo que se contestó en su internamiento", () => {
+    const p = paciente([], true, [egresada()]);
+    expect(alergiasDe({ paciente: p, operadaEn: "vieja" })).toEqual([]);
+    expect(alergiasDe({ paciente: p, operadaEn: null })).toMatchObject({ porConfirmar: [] });
   });
 
   it("solo «Sin alergias conocidas» puede leerse como que no tiene", () => {

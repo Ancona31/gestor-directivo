@@ -7,7 +7,7 @@ import { sumarDias } from "@/lib/dominio/quirofano/dia";
 import { compararPisoSugerido, conAcomodo } from "@/lib/dominio/quirofano/mi-servicio/cola";
 import { leerEstadosPorId } from "@/lib/datos/material/pedido";
 import { alergiasDe, type AlergiasQx } from "@/lib/dominio/quirofano/alergias";
-import { hayAbierta, leerAlergias, type AlergiasPorProgramacion } from "../alergias";
+import { leerAlergias, PACIENTE_CON_ALERGIAS, type AlergiasPorProgramacion } from "../alergias";
 import { leerColaPiso } from "../programacion";
 import { leerPublicaciones } from "../publicacion";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
@@ -194,28 +194,22 @@ async function leerDelExpediente(
   estancias: string[],
   cirugias: string[],
 ): Promise<Map<string, DelExpediente>> {
-  const PACIENTE = "pacientes(alergias, sin_alergias_conocidas)" as const;
-  const PREGUNTA = "pendientes!pendientes_estancia_id_servicio_id_fkey(id)" as const;
   const [internados, enCola] = await Promise.all([
     estancias.length
       ? cliente
           .from("estancias")
-          .select(`id, diagnostico_texto, ${PACIENTE}, ${PREGUNTA}`)
+          .select(`id, diagnostico_texto, ${PACIENTE_CON_ALERGIAS}`)
           .in("id", estancias)
-          .eq("pendientes.tipo", "preguntar_alergias")
-          .eq("pendientes.estado", "abierto")
-          .then((r) => (r.data ?? []).map((f) => ({ ...f, internado: true, estancias: f })))
+          .eq("pacientes.estancias.pendientes.tipo", "preguntar_alergias")
+          .then((r) => r.data ?? [])
       : [],
     cirugias.length
       ? cliente
           .from("cirugias")
-          .select(
-            `id, diagnostico_texto, estancia_id, ${PACIENTE}, estancias!cirugias_estancia_id_paciente_id_servicio_id_fkey(${PREGUNTA})`,
-          )
+          .select(`id, diagnostico_texto, ${PACIENTE_CON_ALERGIAS}`)
           .in("id", cirugias)
-          .eq("estancias.pendientes.tipo", "preguntar_alergias")
-          .eq("estancias.pendientes.estado", "abierto")
-          .then((r) => (r.data ?? []).map((f) => ({ ...f, internado: !!f.estancia_id })))
+          .eq("pacientes.estancias.pendientes.tipo", "preguntar_alergias")
+          .then((r) => r.data ?? [])
       : [],
   ]);
   return new Map(
@@ -223,11 +217,7 @@ async function leerDelExpediente(
       f.id,
       {
         diagnostico: f.diagnostico_texto?.trim() || null,
-        alergias: alergiasDe({
-          internado: f.internado,
-          preguntaAbierta: hayAbierta(f.estancias),
-          paciente: f.pacientes,
-        }),
+        alergias: alergiasDe({ paciente: f.pacientes }),
       },
     ]),
   );
