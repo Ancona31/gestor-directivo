@@ -291,7 +291,7 @@ export const leFaltaSuPin = (
   hoy: string,
 ): boolean => !!p && tipoDeCodigoPara(p) === "alta" && recibeCodigo(p, hoy);
 
-/** ¿Cuenta en «X de Y ya crearon su PIN»? El de fuera, solo en sus días (como la base, 1441). */
+/** ¿Cuenta en «X de Y ya crearon su PIN»? El de fuera, solo en sus días (como la base, 1446). */
 export const cuentaParaElPin = (p: Pick<PersonaAcceso, "fuera"> | null | undefined): boolean =>
   p?.fuera === undefined || p.fuera?.cuando === "ahora";
 

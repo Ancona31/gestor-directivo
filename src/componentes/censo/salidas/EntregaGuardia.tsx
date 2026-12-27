@@ -121,6 +121,8 @@ function useAcuse(cerrada: EntregaRegistrada | null, puedoRecibir: boolean, seQu
   const [acuse, setAcuse] = useState<{ por: string; en: string } | null>(null);
   const [acusando, setAcusando] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** La base ya no la acepta: tocar otra vez no sirve. Su aviso se queda hasta que se cierre. */
+  const [rechazada, setRechazada] = useState(false);
   const recibida =
     acuse ??
     (cerrada?.recibida ? { por: cerrada.recibida.por.nombre, en: cerrada.recibida.en } : null);
@@ -133,10 +135,21 @@ function useAcuse(cerrada: EntregaRegistrada | null, puedoRecibir: boolean, seQu
     if (r?.ok) setAcuse({ por: r.valor.por, en: r.valor.en });
     else {
       setError(r?.error ?? "No hubo conexión. Toca «Recibido» de nuevo.");
-      if (r && r.codigo === "regla" && !seQueda) router.refresh();
+      if (r?.codigo === "regla") {
+        setRechazada(true);
+        if (!seQueda) router.refresh();
+      }
     }
   }
-  return { recibida, puede: !!cerrada && puedoRecibir && !recibida, acusando, error, recibir };
+  return {
+    recibida,
+    puede: !!cerrada && puedoRecibir && !recibida && !rechazada,
+    acusando,
+    error,
+    rechazada,
+    recibir,
+    cerrarError: () => setError(null),
+  };
 }
 
 function TarjetaAcuse({
@@ -146,6 +159,7 @@ function TarjetaAcuse({
   titulo,
   detalle,
   ver,
+  vigente,
 }: {
   cerrada: EntregaRegistrada;
   a: ReturnType<typeof useAcuse>;
@@ -155,7 +169,23 @@ function TarjetaAcuse({
   detalle: string;
   /** Adónde se lee, si no es la de esta pantalla. */
   ver?: string;
+  /** Adónde está la entrega de ahora, si esta pantalla es de otra: se va con un toque, nunca sola. */
+  vigente?: string;
 }) {
+  // El toque es al pie y el aviso sale arriba: se trae a la vista.
+  const aviso = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (a.error) aviso.current?.scrollIntoView({ block: "nearest" });
+  }, [a.error]);
+  const irALaVigente = vigente ? (
+    <Link
+      href={vigente}
+      replace
+      className={clasesBoton({ variante: "tintado", tamano: "compacto" })}
+    >
+      Ver la entrega de ahora
+    </Link>
+  ) : null;
   const boton = (
     <Boton
       data-recibido=""
@@ -209,11 +239,27 @@ function TarjetaAcuse({
         </p>
       )}
       {a.error ? (
-        <div className="mt-2">
-          <Aviso tono="error" titulo="No quedó el acuse" anunciar="urgente">
+        <div ref={aviso} className="mt-2" data-acuse-rechazado={a.rechazada ? "" : undefined}>
+          <Aviso
+            tono="error"
+            titulo="No quedó el acuse"
+            anunciar="urgente"
+            accion={
+              a.rechazada ? (
+                <span className="flex flex-wrap items-center gap-2">
+                  {irALaVigente}
+                  <Boton variante="gris" tamano="compacto" onClick={a.cerrarError}>
+                    Cerrar
+                  </Boton>
+                </span>
+              ) : undefined
+            }
+          >
             {a.error}
           </Aviso>
         </div>
+      ) : !a.puede && irALaVigente ? (
+        <div className="mt-2">{irALaVigente}</div>
       ) : null}
     </div>
   );
@@ -221,6 +267,27 @@ function TarjetaAcuse({
 
 /** «05:30» en la zona de la unidad. */
 const horaDe = (iso: string, zona: string) => paredEn(new Date(iso), zona).slice(11, 16);
+
+type PropsEntregaGuardia = Parameters<typeof EntregaGuardia>[0];
+
+/**
+ * La entrega que se pidió. Si es la otra (1403), se queda a la vista aunque una relectura ya no la
+ * traiga (la recibió, o dieron las 07:00): si cambiara sola a la propia, «Entregar guardia» quedaría
+ * donde estaba «Recibido». A la de ahora se va con un toque.
+ */
+export function EntregaPedida({
+  pidioPorRecibir,
+  ...leida
+}: PropsEntregaGuardia & { /** La dirección pide la otra. */ pidioPorRecibir: boolean }) {
+  const [vista, setVista] = useState<PropsEntregaGuardia>(leida);
+  const [ultima, setUltima] = useState(leida.entrega);
+  if (ultima !== leida.entrega) {
+    setUltima(leida.entrega);
+    const esOtra = !leida.porRecibir || leida.estado?.cerrada?.id !== vista.estado?.cerrada?.id;
+    if (!(pidioPorRecibir && vista.porRecibir && esOtra)) setVista(leida);
+  }
+  return <EntregaGuardia key={vista.porRecibir ? "por-recibir" : "propia"} {...vista} />;
+}
 
 export function EntregaGuardia({
   entrega: leida,
@@ -449,6 +516,7 @@ export function EntregaGuardia({
           ? `Confirma que tu guardia la recibió · ${textosPorRecibir({ ...estado, tarde: false }, "").detalle}`
           : "Confirma que tu guardia la recibió."
       }
+      vigente={porRecibir ? RUTA_ENTREGA : undefined}
     />
   ) : null;
   // La otra que le hicieron a su guardia (1403): se avisa arriba; no estorba para cerrar la propia.

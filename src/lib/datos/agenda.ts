@@ -49,7 +49,7 @@ export async function leerAgenda(
   return error ? null : (data as unknown as Agenda);
 }
 
-/** Los suplentes de fuera del servicio (1441); nulo si no se pudo leer. */
+/** Los suplentes de fuera del servicio (1446); nulo si no se pudo leer. */
 export async function leerDeFuera(cliente: ClienteSupabase): Promise<string[] | null> {
   const { data, error } = await cliente
     .from("medicos_base")

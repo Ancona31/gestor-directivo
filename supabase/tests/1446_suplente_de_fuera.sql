@@ -1,4 +1,4 @@
--- Pruebas de 1441: el suplente de fuera entra solo en sus fechas y su acceso se cierra solo. Dos hospitales («a» y «b») y
+-- Pruebas de 1446: el suplente de fuera entra solo en sus fechas y su acceso se cierra solo. Dos hospitales («a» y «b») y
 -- otro servicio del «a» («e»). El reloj no se mueve: se mueven las fechas de la ausencia alrededor de hoy.
 begin;
 \ir lib/dos_hospitales.sql

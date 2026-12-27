@@ -353,7 +353,7 @@ export async function leerRol(cliente: ClienteSupabase): Promise<LugarRol[]> {
     leerDeFuera(cliente),
   ]);
   if (error || !data || !deFuera) falla("el rol", error);
-  // El suplente de fuera no entra al rol (1441).
+  // El suplente de fuera no entra al rol (1446).
   return data
     .filter((r) => !deFuera.includes(r.personal_id))
     .map((r) => ({
