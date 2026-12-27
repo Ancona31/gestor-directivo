@@ -56,10 +56,14 @@ Comprobado leyendo el código de `develop` (58f6b8ac) y los documentos. No se ab
 - **Acceso:** personas, ausencias, guardias de cada residente y rol. **Piso:** letras de guardia, entregas y pacientes a cargo. **Quirófano:** cirugías, festivos, salas y el tablero del jefe. **Base:** fechas, zona de cada hospital, avisos en vivo y guardados.
 - De él usarán: Quirófano, la ausencia y el suplente al programar; Piso, quién cubre a un ausente.
 
-RELEVO 27-dic-2026 (trigésima cuarta parte, 14:25 UTC)
+RELEVO 27-dic-2026 (trigésima quinta parte, 14:50 UTC)
 **Orden del PM: 343 y 120, sin atrasarlos; mientras, el 118.** Avisar solo al terminar un PR, al detenerse o si hace falta una decisión.
 
 **Reglas nuevas del PM (10:45):** no lanzar corridas completas a mano (solo Rendimiento, sobre `develop`) ni cancelar las que hay. Cada parte del 118 se sube a su PR **una sola vez**, cuando ya la pasaron sus revisores. Mientras, lo corregido va en ramas sin PR y sin CI: `claude/atencion-revision` es la punta de la parte 5 y trae las anteriores; `claude/atencion-revision-6`, la de la 6; `claude/atencion-revision-7`, la de la 7. El PM está de acuerdo.
+
+**Pedido en curso del PM (14:19): ya entró el 377 (1434, 1436 y 1437).** 1) Subir el **369** con la 1438 y `develop` al día. 2) A la vez, dejar listos en local el **366 (1439)** y el **367 (1440)**, que van enseguida, en ese orden; decirle si alguno lleva más de una migración (no: una cada uno). 3) Decirle si Piso ya vio la mejora de velocidad del 369 (sí: la pasó en `73d777ea4`; con 40 residentes, 62 días bajan de 134 a 75 ms). 4) Avisar en un renglón cuando todas las rápidas estén en verde. 5) El PR chico de la agenda ya puede salir de `develop`.
+- 369: `develop` unido en local (`wt-b6`), sin conflictos. Pasan 1438, 1434, 1436, 1437, 1409, 999, 690, 1486, 1487, guardados, tipos y `verificar`; faltan las unitarias y subir.
+- 366 y 367: unidos con `develop` y la 369, y renombrados, en local (`wt-a2` y `wt-a3`). Tipos y `verificar` pasan; sus pruebas SQL corren en `b2` y `b3n`. Al entrar la 369 aplastada: unir y `merge -s ours`.
 
 **343** (`claude/agenda-5-suplente-fuera`): CI en verde y `bd:todo` completo sin fallas, ya con `develop` y el 353. Acceso ya pasó esa unión. Con `develop` choca de nuevo solo `lib/separacion_por_grupo.sql`: al unir, correr la 1487 y poner sus cuentas. El PM da el número cuando Ángel apruebe las capturas; mientras, 1562.
 
@@ -83,7 +87,7 @@ RELEVO 27-dic-2026 (trigésima cuarta parte, 14:25 UTC)
 - De sala de la colegiada: lo hace Quirófano (`colegiada` en `app.cola_suspendidas`, la cola de la mesa y `programar` en `/quirofano/colegiada`). Cuando entre, usar `colegiada === true` → `/quirofano/colegiada?programar=<cirugía>`; antes no.
 - Pasan 1620 a 1625, 690, 999, 1486, 1487, guardados, unitarias, lint, tipos, capas y build; visto en 1280, 820 y 390. La prueba del navegador se amplió y falta verla correr.
 
-**Parte 7 («Mi paciente está en piso»): `4bc6929da`, en `claude/atencion-revision-7`, en su cuarta vuelta con Piso y Acceso.** Sin PR; no se une antes de la respuesta de Ángel que espera el PM.
+**Parte 7 («Mi paciente está en piso»): `4bc6929da`, en `claude/atencion-revision-7`, en su cuarta vuelta con Piso y Acceso.** Sin PR; no se une antes de la respuesta de Ángel que espera el PM. Acceso la pasó, y también el ajuste de la 6, con leves por atender (en sus mensajes); falta Piso.
 - 1626: `app.atencion_en_piso` lee las reglas de Piso (`protocolo_juicio`, `protocolo_propuesto_de`, `material_destino`, `material_estado_de`), nunca una copia. Lo decidido por el PM está en la especificación §3.3.
 - Regla del PM: «ya está» solo con un resultado o una valoración de verdad; lo de «No aplica» o por excepción del jefe no sale en ninguna lista.
 - La hora nunca retrocede y solo cambia si cambió lo que ve: `privado.atencion_piso_dicho` guarda lo último enseñado a cada persona (`app.atencion_decir_piso`). Está en `privado` para no avisarle al jefe en cada consulta. Por eso `app.atencion_inicio` es volátil.
@@ -105,7 +109,12 @@ Al unir, los PR entran aplastados. Para no pelear conflictos: unir primero la pu
 
 Trampas: en las hojas, `guardar` de `useCambios` se recibe como `guardarCambio`; `sessionStorage` solo por `casilla()`; un efecto no debe cambiar el estado en el mismo paso; las pantallas de muestra nunca se suben; `src/tipos/bd.ts` se edita a mano, porque aquí no hay Docker.
 
-**Pedido chico (dentro del 117), después del 377 de Acceso:** en la agenda solo cuenta como suplente quien ese día está dentro de su rotación, y `fn_suplente_de_guardia` no acepta a uno fuera de sus fechas. Si queda sin quien supla, sale el aviso de «falta gente en la guardia» que ya existe. Además, si Jefatura anula en la mañana la ausencia de quien faltó anoche, el suplente conserva el acceso hasta el corte de la entrega, con la misma regla del 377. Un PR con migración; prueba con dos hospitales. Revisan Piso y Acceso.
+**Pedido chico (dentro del 117), después del 377 de Acceso:** en la agenda solo cuenta como suplente quien ese día está dentro de su rotación, y `fn_suplente_de_guardia` no acepta a uno fuera de sus fechas. Si queda sin quien supla, sale el aviso de «falta gente en la guardia» que ya existe. Además, si Jefatura anula en la mañana la ausencia de quien faltó anoche, el suplente conserva el acceso hasta el corte de la entrega, con la misma regla del 377. Un PR con migración; prueba con dos hospitales. Revisan Piso y Acceso. Diseño (nada escrito aún):
+- `app.agenda_guardia`: el suplente solo cuenta si ese día cae entre su `inicio_rotacion` y su `fin_rotacion`, o en un periodo suyo de `rotaciones_residente` sin anular. Con eso `corta` ya avisa.
+- `app.agenda_poner_suplente_guardia`: el mismo candado, con pista nueva y su texto en `TEXTOS_AUSENCIA` (`lib/datos/agenda.ts`). `candidatosDeGuardia` (`lib/dominio/agenda-captura.ts`) no ofrece a quien ese día no rota; `leerParaCapturar` trae las dos fechas.
+- `app.agenda_soltar_suplentes`: no suelta al de una guardia ya empezada mientras no pase `app.limite_entrega` del día siguiente.
+- `app.suple_ese_dia` (1437): también cuenta la ausencia anulada, o acortada, cuando esa guardia ya había empezado (`app.dia_de_guardia_de(...) >= p_dia`), como ya hace con la baja; el cambio se lee en `auditoria.cambios`.
+- Correr 1409, 1420, 1434, 1437 y 1438 además de la suya.
 
 Días después de publicar la 1409: quitar la escritura directa en `ausentismos`.
 - Lo acordado por mensaje sobre identidad, contacto e intentos no se escribe aquí: se pregunta al PM.
