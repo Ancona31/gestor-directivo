@@ -42,6 +42,7 @@ export function HojaCirugias({
   persona,
   fechas,
 }: { t: Taller } & Omit<Extract<PasoCaptura, { tipo: "cirugias" }>, "tipo">) {
+  const { guardarEnAgenda } = t;
   const { leido, pedir, estan, fallo, releer } = useLeido(t.calendario);
   const { para } = useParaCapturar();
   const revisar = mesesDe(fechas.desde > t.hoy ? fechas.desde : t.hoy, fechas.hasta);
@@ -84,7 +85,7 @@ export function HojaCirugias({
   };
 
   const pasar = (c: CirugiaCalendario, a: { id: string; nombre: string }) =>
-    t.guardar({
+    guardarEnAgenda({
       nombre: "Pasar la cirugía a otro cirujano",
       accion: pasarCirugia,
       args: (clave) => [
@@ -98,7 +99,7 @@ export function HojaCirugias({
         return {
           mensaje,
           deshacer: () =>
-            t.guardar({
+            guardarEnAgenda({
               nombre: "Deshacer el cambio de cirujano",
               accion: pasarCirugia,
               args: (clave) => [
@@ -118,7 +119,7 @@ export function HojaCirugias({
   const mover = (c: CirugiaCalendario, dia: string, festivoOk = false) => {
     const nombre = festivoDe(leido, dia);
     if (nombre && !festivoOk) return setFestivo({ id: c.id, dia, nombre });
-    t.guardar({
+    guardarEnAgenda({
       nombre: "Cambiar la cirugía de día",
       accion: cambiarCirugiaDeDia,
       args: () => [c.id, dia, { dia: c.dia }, !!nombre],
@@ -130,7 +131,7 @@ export function HojaCirugias({
           mensaje,
           deshacer: antes
             ? () =>
-                t.guardar({
+                guardarEnAgenda({
                   nombre: "Deshacer el cambio de día",
                   accion: regresarCirugiaDeDia,
                   args: () => [c.id, { version, antes }],

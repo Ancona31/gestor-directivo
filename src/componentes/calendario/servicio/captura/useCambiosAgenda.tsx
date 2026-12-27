@@ -35,7 +35,7 @@ interface AvisoAgenda {
 
 /** Los guardados de la agenda: avisa lo que quedó con «Deshacer», o la tarjeta si otra persona lo cambió. */
 export function useCambiosAgenda(): {
-  guardar: GuardarAgenda;
+  guardarEnAgenda: GuardarAgenda;
   guardando: boolean;
   /** Va dentro de la hoja abierta, si hay una: fuera de ella no se podría tocar. */
   aviso: ReactNode;
@@ -50,7 +50,7 @@ export function useCambiosAgenda(): {
     setVisible(true);
   };
 
-  const guardar: GuardarAgenda = (c) => {
+  const guardarEnAgenda: GuardarAgenda = (c) => {
     setVisible(false);
     guardarAccion(
       iniciar,
@@ -69,7 +69,7 @@ export function useCambiosAgenda(): {
   };
 
   return {
-    guardar,
+    guardarEnAgenda,
     guardando,
     tarjeta,
     aviso: aviso ? (

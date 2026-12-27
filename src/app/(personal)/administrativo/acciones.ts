@@ -33,7 +33,8 @@ async function conJefe<T>(caso: (s: SesionJefe) => Promise<Salida<T>>): Promise<
 
 export async function leerParaCapturar() {
   const s = await comprobarJefe(await clienteServidor());
-  return s && s !== SIN_COMPROBAR ? captura.leerParaCapturar(s) : null;
+  if (!s || s === SIN_COMPROBAR) return null;
+  return captura.leerParaCapturar(s);
 }
 export async function leerMeses(meses: string[]) {
   return captura.leerMeses(await clienteServidor(), meses);

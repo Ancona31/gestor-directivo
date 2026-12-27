@@ -87,6 +87,7 @@ export function useFormAusencia({
   /** Es lo que se está capturando. */
   activa: boolean;
 }): FormaCaptura {
+  const { guardarEnAgenda } = t;
   const { leido, pedir, estan, fallo } = lecturas;
   const [personaId, setPersonaId] = useState(edita?.persona.id ?? null);
   const [texto, setTexto] = useState("");
@@ -242,7 +243,7 @@ export function useFormAusencia({
       lecturas.releer();
     };
     if (!edita || !alAbrir)
-      return t.guardar({
+      return guardarEnAgenda({
         nombre: "Guardar la ausencia",
         accion: crearAusencia,
         args: (clave) => [quien.id, datos, clave, puse, { guardias: antesG }],
@@ -252,7 +253,7 @@ export function useFormAusencia({
           return {
             mensaje: "Ausencia guardada",
             deshacer: () =>
-              t.guardar({
+              guardarEnAgenda({
                 nombre: "Deshacer la ausencia",
                 accion: deshacerAusenciaNueva,
                 args: (clave) => [
@@ -275,7 +276,7 @@ export function useFormAusencia({
     const intentar = (visto: Visto<DatosAusenciaAgenda>) => {
       const nuevos = loTocado<DatosAusenciaAgenda>(visto, datos);
       if (!Object.keys(nuevos).length && !Object.keys(puse).length) return t.cerrar();
-      t.guardar({
+      guardarEnAgenda({
         nombre: "Cambiar la ausencia",
         accion: cambiarAusencia,
         args: (clave) => [
@@ -309,7 +310,7 @@ export function useFormAusencia({
           return {
             mensaje: "Ausencia cambiada",
             deshacer: () =>
-              t.guardar({
+              guardarEnAgenda({
                 nombre: "Deshacer el cambio de la ausencia",
                 accion: cambiarAusencia,
                 args: (clave) => [

@@ -58,6 +58,7 @@ export function useFormEvento({
   inicio: InicioAlta;
   edita: EventoAgenda | null;
 }): FormaCaptura {
+  const { guardarEnAgenda } = t;
   const [dia, setDia] = useState(edita?.dia ?? inicio.dia);
   const [mes, setMes] = useState<string | null>(null);
   const [tipo, setTipo] = useState<TipoEventoAgenda>(edita?.tipo ?? "sesion");
@@ -80,7 +81,7 @@ export function useFormEvento({
   };
 
   function crear() {
-    t.guardar({
+    guardarEnAgenda({
       nombre: "Guardar el evento",
       accion: crearEvento,
       args: (clave) => [datos, clave],
@@ -89,7 +90,7 @@ export function useFormEvento({
         return {
           mensaje: "Evento guardado",
           deshacer: () =>
-            t.guardar({
+            guardarEnAgenda({
               nombre: "Deshacer el evento",
               accion: quitarEvento,
               args: (clave) => [id, { visto: congelar(datos), clave }],
@@ -118,7 +119,7 @@ export function useFormEvento({
     const nuevos = loTocado<DatosEvento>(visto, { ...datos, dia: suDia });
     if (!Object.keys(nuevos).length) return t.cerrar();
     const dejaDeRepetirse = visto.semanal && !semanal;
-    t.guardar({
+    guardarEnAgenda({
       nombre: "Cambiar el evento",
       accion: cambiarEvento,
       args: (clave) => [id, nuevos, { visto, clave }],
@@ -134,7 +135,7 @@ export function useFormEvento({
           deshacer: dejaDeRepetirse
             ? undefined
             : () =>
-                t.guardar({
+                guardarEnAgenda({
                   nombre: "Deshacer el cambio del evento",
                   accion: cambiarEvento,
                   args: (clave) => [
@@ -152,7 +153,7 @@ export function useFormEvento({
   function cambiarEste(e: EventoAgenda, visto: Visto<DatosEvento>) {
     const aparte = { ...datos, semanal: false };
     if (textoEvento(aparte) === textoEvento(e)) return t.cerrar();
-    t.guardar({
+    guardarEnAgenda({
       nombre: "Cambiar el evento de ese día",
       accion: cambiarUnDia,
       args: (clave) => [e.id, e.dia, aparte, { visto, clave }],
@@ -163,7 +164,7 @@ export function useFormEvento({
         return {
           mensaje: "Cambió solo ese día",
           deshacer: () =>
-            t.guardar({
+            guardarEnAgenda({
               nombre: "Deshacer el cambio de ese día",
               accion: regresarEvento,
               args: () => [e.id, e.dia, { id, visto: congelar(aparte) }],

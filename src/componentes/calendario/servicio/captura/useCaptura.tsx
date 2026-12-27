@@ -70,7 +70,7 @@ export function useCaptura({
   hoy: string;
   irA: (dia: string, capa: CapaCalendario) => void;
 }): { captura: Captura; elementos: ReactNode } {
-  const { guardar, guardando, aviso, tarjeta } = useCambiosAgenda();
+  const { guardarEnAgenda, guardando, aviso, tarjeta } = useCambiosAgenda();
   // Al cerrar se conserva lo que decía, mientras la hoja sale.
   const [hoja, setHoja] = useState<{ n: number; paso: PasoCaptura; abierta: boolean } | null>(null);
   const abrir = (paso: PasoCaptura) =>
@@ -83,7 +83,7 @@ export function useCaptura({
 
   const suplente: PonerSuplentes["suplente"] = (a, nuevo) => {
     const intentar = (visto: Visto<{ suplente: string | null }>) =>
-      guardar({
+      guardarEnAgenda({
         nombre: "Poner suplente",
         accion: cambiarAusencia,
         args: (clave) => [
@@ -108,7 +108,7 @@ export function useCaptura({
           return {
             mensaje: nuevo ? "Suplente guardado" : "Quedó sin suplente",
             deshacer: () =>
-              guardar({
+              guardarEnAgenda({
                 nombre: "Deshacer el suplente",
                 accion: cambiarAusencia,
                 args: (clave) => [
@@ -133,7 +133,7 @@ export function useCaptura({
         id,
         { visto: congelar<{ residente: string | null }>({ residente: visto }), clave },
       ] as Parameters<typeof ponerSuplenteDeGuardia>;
-    guardar({
+    guardarEnAgenda({
       nombre: "Poner suplente de guardia",
       accion: ponerSuplenteDeGuardia,
       args: poner(nuevo, antes),
@@ -144,7 +144,7 @@ export function useCaptura({
             ? `Suplente de guardia del ${conDia(g.dia)} guardado`
             : "Suplente de guardia quitado",
           deshacer: () =>
-            guardar({
+            guardarEnAgenda({
               nombre: "Deshacer el suplente de guardia",
               accion: ponerSuplenteDeGuardia,
               args: poner(antes, nuevo),
@@ -166,9 +166,9 @@ export function useCaptura({
     quitarSuplenteDeGuardia: (g) => deGuardia(g, null),
     cambiarEvento: (evento) => abrir({ tipo: "evento", evento }),
 
-    quitarAusencia(a) {
+    quitarAusencia: (a) => {
       const intentar = (visto: Visto<DatosAusenciaAgenda>) =>
-        guardar({
+        guardarEnAgenda({
           nombre: "Quitar la ausencia",
           accion: quitarAusencia,
           args: (clave) => [a.id, { visto, clave }],
@@ -188,7 +188,7 @@ export function useCaptura({
             // Si ya la había quitado otra persona, no hay nada suyo que deshacer.
             deshacer: quitada.datos
               ? () =>
-                  guardar({
+                  guardarEnAgenda({
                     nombre: "Regresar la ausencia",
                     accion: regresarAusencia,
                     args: (clave) => [quitada, clave],
@@ -200,10 +200,10 @@ export function useCaptura({
       intentar(congelar(datosDe(a)));
     },
 
-    quitarEvento(e, soloDia) {
+    quitarEvento: (e, soloDia) => {
       const dia = soloDia ? e.dia : undefined;
       const intentar = (visto: Visto<DatosEvento>) =>
-        guardar({
+        guardarEnAgenda({
           nombre: "Quitar el evento",
           accion: quitarEvento,
           args: (clave) => [e.id, { visto, clave }, dia],
@@ -220,7 +220,7 @@ export function useCaptura({
           alGuardar: () => ({
             mensaje: soloDia ? "Evento quitado ese día" : "Evento quitado",
             deshacer: () =>
-              guardar({
+              guardarEnAgenda({
                 nombre: "Regresar el evento",
                 accion: regresarEvento,
                 args: () => [e.id, dia],
@@ -232,14 +232,14 @@ export function useCaptura({
     },
 
     quitarFestivo: (dia, nombre) =>
-      guardar({
+      guardarEnAgenda({
         nombre: "Quitar el festivo",
         accion: cambiarFestivo,
         args: () => [dia, null, nombre],
         alGuardar: () => ({
           mensaje: "Festivo quitado",
           deshacer: () =>
-            guardar({
+            guardarEnAgenda({
               nombre: "Regresar el festivo",
               accion: cambiarFestivo,
               args: () => [dia, nombre, null],
@@ -249,14 +249,14 @@ export function useCaptura({
       }),
 
     quitarSinVacaciones: ({ id, desde, hasta, motivo }) =>
-      guardar({
+      guardarEnAgenda({
         nombre: "Quitar las fechas sin vacaciones",
         accion: quitarSinVacaciones,
         args: () => [id],
         alGuardar: () => ({
           mensaje: "Fechas quitadas",
           deshacer: () =>
-            guardar({
+            guardarEnAgenda({
               nombre: "Regresar las fechas sin vacaciones",
               accion: marcarSinVacaciones,
               args: (clave) => [{ desde, hasta, motivo }, clave],
@@ -269,7 +269,7 @@ export function useCaptura({
   const t: Taller = {
     calendario,
     hoy,
-    guardar,
+    guardarEnAgenda,
     guardando,
     aviso,
     abierta: !!hoja?.abierta,

@@ -24,6 +24,7 @@ interface Props {
 
 /** Un festivo de todo el hospital (los de Quirófano: cuentan en los días de espera). */
 export function useFormFestivo({ t, lecturas, inicio, activa }: Props): FormaCaptura {
+  const { guardarEnAgenda } = t;
   const { leido, pedir, estan, fallo } = lecturas;
   const [dia, setDia] = useState(inicio.dia);
   const [mes, setMes] = useState<string | null>(null);
@@ -49,7 +50,7 @@ export function useFormFestivo({ t, lecturas, inicio, activa }: Props): FormaCap
           cargando={t.guardando}
           disabled={!nuevo || !listo}
           onClick={() =>
-            t.guardar({
+            guardarEnAgenda({
               nombre: "Guardar el festivo",
               accion: cambiarFestivo,
               args: () => [dia, nuevo, ya],
@@ -59,7 +60,7 @@ export function useFormFestivo({ t, lecturas, inicio, activa }: Props): FormaCap
                 return {
                   mensaje: "Festivo guardado",
                   deshacer: () =>
-                    t.guardar({
+                    guardarEnAgenda({
                       nombre: "Deshacer el festivo",
                       accion: cambiarFestivo,
                       args: () => [dia, ya, nuevo],
@@ -99,6 +100,7 @@ export function useFormFestivo({ t, lecturas, inicio, activa }: Props): FormaCap
 
 /** Fechas en que los residentes no toman vacaciones. Solo avisa: no impide guardar. */
 export function useFormSinVacaciones({ t, lecturas, inicio, activa }: Props): FormaCaptura {
+  const { guardarEnAgenda } = t;
   const { leido, pedir } = lecturas;
   const [fechas, setFechas] = useState({
     desde: inicio.dia,
@@ -121,7 +123,7 @@ export function useFormSinVacaciones({ t, lecturas, inicio, activa }: Props): Fo
         cargando={t.guardando}
         disabled={!!encima}
         onClick={() =>
-          t.guardar({
+          guardarEnAgenda({
             nombre: "Guardar las fechas sin vacaciones",
             accion: marcarSinVacaciones,
             args: (clave) => [{ desde, hasta, motivo: motivo.trim() || null }, clave],
@@ -131,7 +133,7 @@ export function useFormSinVacaciones({ t, lecturas, inicio, activa }: Props): Fo
               return {
                 mensaje: "Fechas guardadas",
                 deshacer: () =>
-                  t.guardar({
+                  guardarEnAgenda({
                     nombre: "Deshacer las fechas sin vacaciones",
                     accion: quitarSinVacaciones,
                     args: () => [id],
