@@ -2,7 +2,7 @@
 -- (docs/especificacion/atencion-a-pacientes.md §3.6 y §5).
 --
 --  · El paciente lee en qué va su cirugía, qué le falta y la fecha probable; nunca la causa de una suspensión, la operación, la
---    hora ni la sala. Solo si sus datos son los de un paciente de ese servicio; si no, nada, sin decir por qué.
+--    hora ni la sala. Si no se encuentra, un mismo mensaje.
 --  · «Quiero mi fecha», una vez al día: queda como caso `fecha_cirugia`, con cuántas veces la ha pedido. Sale de la lista del
 --    jefe cuando ya hay fecha.
 --  · atencion_fechas_vistas: qué fecha vio y cuándo. Al mover la cirugía la fecha es otra y el ojito se apaga solo.
@@ -10,6 +10,7 @@
 -- Firmas, SOLO service_role (p_canal: la huella de la dirección del paciente; de ella sale el servicio):
 --   app.atencion_vio_fecha(p_canal bytea, p_persona uuid) → jsonb. {estado}.
 --   app.atencion_quiere_fecha(p_canal bytea, p_persona uuid) → jsonb. {estado}. Repetida el mismo día, la misma.
+--   app.atencion_entrar (1439) recibe el aparato.
 --   app.atencion_inicio (1439) agrega `cirugia`: {estado, fecha, faltan, pidio}; nulo sin teléfono o si no hay.
 -- [personal]:
 --   app.fechas_vistas(p_programaciones uuid[]) → (programacion_id, vista_en), solo de su servicio y con la fecha de ahora.
@@ -40,21 +41,106 @@ alter table public.atencion_casos add column veces smallint not null default 1 c
 alter table public.atencion_casos drop constraint atencion_casos_texto;
 alter table public.atencion_casos add constraint atencion_casos_texto check (texto is not null or opcion is not null or motivo::text = 'fecha_cirugia');
 
+-- ── Quién es ──────────────────────────────────────────────────────────────────
+create function app.nombre_clave(t text) returns text
+language sql immutable parallel safe set search_path = pg_catalog, public, pg_temp as $$
+  select string_agg(x, ' ' order by x) from regexp_split_to_table(app.nombre_busqueda(t), '\s+') x
+$$;
+
+create function app.nombre_palabras(t text) returns text[]
+language sql immutable parallel safe set search_path = pg_catalog, public, pg_temp as $$
+  select coalesce(array_agg(distinct x), '{}') from regexp_split_to_table(app.nombre_busqueda(t), '[\s.,;''’-]+') x
+   where x <> all (array['', 'DE', 'DEL', 'LA', 'LAS', 'LOS', 'Y'])
+$$;
+
+create function app.mismo_nombre(p_uno text, p_otro text) returns boolean
+language sql immutable parallel safe set search_path = pg_catalog, public, pg_temp as $$
+  select coalesce(n.corto <@ n.largo and (select count(*) >= 2 from unnest(n.corto) x where length(x) >= 2), false)
+    from (select case when cardinality(a) <= cardinality(b) then a else b end as corto, case when cardinality(a) <= cardinality(b) then b else a end as largo
+            from app.nombre_palabras(p_uno) a, app.nombre_palabras(p_otro) b) n
+$$;
+
+alter table public.atencion_personas add column aparato bytea check (length(aparato) = 32);
+comment on column public.atencion_personas.aparato is 'Huella del aparato con que entró.';
+alter table public.atencion_personas drop constraint atencion_personas_servicio_id_nss_curp_nombre_clave_key;
+alter table public.atencion_personas add constraint atencion_personas_una unique (servicio_id, nss, nombre_clave, aparato);
+
+create function app.atencion_las_mismas(p public.atencion_personas) returns setof uuid
+language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+  select q.id from public.atencion_personas q where q.servicio_id = p.servicio_id and q.nss = p.nss and q.nombre_clave = p.nombre_clave
+$$;
+
+-- El turno que pidió desde ahí: lo enseña el inicio.
+alter table public.atencion_personas add column turno_id uuid;
+alter table public.atencion_personas add constraint atencion_personas_turno foreign key (turno_id, servicio_id) references public.turnos (id, servicio_id);
+create index atencion_personas_turno on public.atencion_personas (turno_id, servicio_id) where turno_id is not null;
+create function app.atencion_tomar_turno(p public.atencion_personas, p_motivo public.motivo_turno) returns public.turnos
+language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
+declare
+  t public.turnos := app.tomar_turno(p.servicio_id, p.nss, p.curp, p.nombre, p_motivo, 'qr', false);
+begin
+  update public.atencion_personas x set turno_id = t.id where x.id = p.id and x.servicio_id = p.servicio_id and x.turno_id is distinct from t.id;
+  return t;
+end $$;
+
+drop function app.atencion_entrar(bytea, text, text, text, text);
+create function app.atencion_entrar(p_canal bytea, p_nombre text, p_nss text, p_curp text, p_ip text, p_aparato bytea default null) returns jsonb
+language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
+declare
+  e privado.atencion_enlaces := app.atencion_enlace_de(p_canal);
+  v_origen text := coalesce(app.origen_de_ip(case when p_ip ~ '^[0-9a-fA-F:.]{2,45}$' then p_ip::inet end), 'sin_ip');
+  v_nombre text := trim(regexp_replace(p_nombre, '\s+', ' ', 'g'));
+  v_junto text := upper(regexp_replace(p_nss, '[\s-]', '', 'g'));
+  -- «0000 00 0014 0F0000OR»: los 10 u 11 números y, si lo escribió, el agregado.
+  v_agregado text := substring(v_junto from '^[0-9]{10,11}([1-6][MF][0-9]{4}(?:OR|ES|PE))$');
+  v_nss text := app.nss_canonico(left(v_junto, length(v_junto) - coalesce(length(v_agregado), 0)));
+  v_curp text := app.normalizar_curp(p_curp);
+  v_clave text := app.nombre_clave(v_nombre);
+  v_persona uuid;
+begin
+  if e.id is null then
+    return jsonb_build_object('estado', case when app.oficial_enlace_inventado(p_ip) then 'no_disponible' else 'espera' end);
+  end if;
+  if length(v_nombre) not between 5 and 120 or position(' ' in v_nombre) = 0 or v_nss is null or not coalesce(app.curp_valida(v_curp), false) then
+    raise exception 'Datos no válidos' using errcode = '22023';
+  end if;
+  if not app.atencion_cabe('atencion_entrar:' || e.servicio_id || ':' || v_origen, 120, interval '10 minutes') then
+    return '{"estado": "espera"}';
+  end if;
+  select p.id into v_persona from public.atencion_personas p
+   where p.servicio_id = e.servicio_id and p.nss = v_nss and p.nombre_clave = v_clave and p.aparato = p_aparato;
+  if v_persona is null then
+    if not (app.atencion_cabe('atencion_nueva:' || e.servicio_id || ':' || v_nss || ':' || v_origen, 6, interval '1 day')
+            and app.atencion_cabe('atencion_nueva:' || e.servicio_id || ':' || v_nss, 30, interval '1 day')) then
+      return '{"estado": "espera"}';
+    end if;
+    insert into public.atencion_personas (unidad_id, servicio_id, nombre, nombre_clave, nss, agregado, curp, aparato)
+    values (e.unidad_id, e.servicio_id, v_nombre, v_clave, v_nss, v_agregado, v_curp, p_aparato)
+    on conflict (servicio_id, nss, nombre_clave, aparato) do update set nombre = excluded.nombre returning id into v_persona;
+  else
+    -- Queda lo último que escribió.
+    update public.atencion_personas p set agregado = coalesce(v_agregado, p.agregado), curp = v_curp
+     where p.id = v_persona and p.servicio_id = e.servicio_id and (p.agregado, p.curp) is distinct from (coalesce(v_agregado, p.agregado), v_curp::char(18));
+  end if;
+  return jsonb_build_object('persona', v_persona);
+end $$;
+
+-- El turno: uno abierto por paciente.
+update public.turnos t set cerrado_en = greatest(now(), t.tomado_en)
+ where t.cerrado_en is null and t.nss is not null
+   and exists (select from public.turnos o where o.jornada_id = t.jornada_id and o.nss = t.nss and o.cerrado_en is null and o.numero < t.numero
+                  and app.nombre_clave(o.nombre) = app.nombre_clave(t.nombre));
+drop index public.turnos_abierto_por_afiliacion;
+create unique index turnos_abierto_por_afiliacion on public.turnos (jornada_id, nss, app.nombre_clave(nombre))
+  where cerrado_en is null and nss is not null;
+
 -- ── Su cirugía ────────────────────────────────────────────────────────────────
--- Los pacientes que son esa persona. El nombre, en cualquier orden.
--- El paciente es del hospital: pudo registrarlo otro servicio. Quien la usa solo mira las cirugías del suyo.
+-- El paciente de esa persona. Es del hospital: pudo registrarlo otro servicio. Quien la usa solo mira las cirugías del suyo.
 create function app.atencion_pacientes_de(p public.atencion_personas) returns setof uuid
 language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
-  select pa.id from public.pacientes pa, app.curp_fecha_nacimiento(p.curp::text) nacio
-   where pa.unidad_id = p.unidad_id and pa.nss = p.nss and pa.fusionado_en_id is null
-     and (select array_agg(x order by x) from regexp_split_to_table(app.nombre_busqueda(pa.nombre_completo), '\s+') x)
-       = (select array_agg(x order by x) from regexp_split_to_table(p.nombre_clave, '\s+') x)
-     and case when pa.curp is not null then app.normalizar_curp(pa.curp) = p.curp
-              -- Sin CURP ni fecha de nacimiento en el expediente, no se le enseña nada.
-              else coalesce(pa.fecha_nacimiento = nacio, false)
-                   and coalesce(app.agregado_anio(pa.agregado) = extract(year from nacio), true)
-                   and (pa.agregado is null or substr(p.curp, 11, 1) = 'X'
-                        or substr(pa.agregado, 2, 1) = translate(substr(p.curp, 11, 1), 'HM', 'MF')) end
+  select (array_agg(pa.id))[1] from public.pacientes pa
+   where pa.unidad_id = p.unidad_id and pa.nss = p.nss and pa.fusionado_en_id is null and app.mismo_nombre(pa.nombre_completo, p.nombre)
+  having count(*) = 1
 $$;
 
 -- Ya falleció, aquí, en otro servicio del hospital o en quirófano.
@@ -188,7 +274,7 @@ begin
   insert into public.atencion_casos as c (unidad_id, servicio_id, persona_id, motivo, veces)
   values (p.unidad_id, p.servicio_id, p.id, 'fecha_cirugia',
           1 + coalesce((select x.veces from public.atencion_casos x
-                         where x.persona_id = p.id and x.servicio_id = p.servicio_id and x.motivo = 'fecha_cirugia'
+                         where x.persona_id in (select app.atencion_las_mismas(p)) and x.servicio_id = p.servicio_id and x.motivo = 'fecha_cirugia'
                          order by x.escrito_en desc limit 1), 0))
   on conflict (servicio_id, persona_id, motivo) where atendido_en is null and respondido_en is null
   do update set veces = excluded.veces, escrito_en = now();
@@ -218,20 +304,54 @@ declare
   v text;
 begin
   for f in select * from (values
+    ('app.tomar_turno(uuid, text, text, text, public.motivo_turno, public.canal_turno, boolean)', 't.curp is not distinct from v_curp',
+     'app.nombre_clave(t.nombre) = app.nombre_clave(p_nombre)', true),
+    ('app.atencion_queja(bytea, uuid, uuid, text, date)', 'x.nss = p.nss and x.curp = p.curp', 'x.id = p.id', true),
+    ('app.atencion_queja(bytea, uuid, uuid, text, date)', 'El paciente es su afiliación y su CURP, aunque escriba su nombre de otro modo.', 'Una al día.', true),
+    ('app.atencion_inicio(bytea, uuid)', $x$t.nss = p.nss and t.curp = p.curp and t.cerrado_en is null
+                 and exists (select from public.atencion_casos c where c.turno_id = t.id and c.servicio_id = t.servicio_id and c.persona_id = p.id)$x$,
+     't.id = p.turno_id and t.cerrado_en is null', true),
+    ('app.atencion_escribir(bytea, uuid, public.motivo_turno, text, boolean)', $x$app.tomar_turno(p.servicio_id, p.nss, p.curp, p.nombre, p_motivo, 'qr', false)$x$, 'app.atencion_tomar_turno(p, p_motivo)', true),
+    ('app.atencion_turno_incapacidad(bytea, uuid, text)', $x$app.tomar_turno(p.servicio_id, p.nss, p.curp, p.nombre, 'incapacidad', 'qr', false)$x$, $x$app.atencion_tomar_turno(p, 'incapacidad')$x$, true),
+    ('app.atencion_turno_queja(bytea, uuid, uuid)', $x$app.tomar_turno(p.servicio_id, p.nss, p.curp, p.nombre, 'conflicto', 'qr', false)$x$, $x$app.atencion_tomar_turno(p, 'conflicto')$x$, true),
+    -- El que dejaron desde otro aparato.
+    ('app.atencion_caso_json(public.atencion_casos)', $x$'telefono_antes', p.telefono_antes$x$,
+     $x$'telefono_antes', p.telefono_antes, 'telefono_otro', (select q.telefono from public.atencion_personas q
+                         where q.id in (select app.atencion_las_mismas(p)) and q.servicio_id = p.servicio_id and q.telefono <> p.telefono
+                         order by q.actualizado_en desc limit 1)$x$, true),
+    -- Dos del mismo paciente el mismo día cuentan como una.
+    ('app.fn_descartar_queja(uuid, boolean, jsonb, uuid)', '     where q.id = p_queja and q.servicio_id = j.servicio_id and (q.descartada_en is not null) <> p_descartada;',
+     '      from public.atencion_quejas x join public.atencion_personas p on p.id = x.persona_id and p.servicio_id = x.servicio_id
+     where x.id = p_queja and x.servicio_id = j.servicio_id and q.servicio_id = x.servicio_id and q.fecha = x.fecha
+       and q.persona_id in (select app.atencion_las_mismas(p)) and q.descartada_en is not distinct from x.descartada_en
+       and (q.descartada_en is not null) <> p_descartada;', true),
+    ('app.atencion_queja(bytea, uuid, uuid, text, date)', '  insert into public.atencion_quejas (', $x$  if p.creado_en > now() - interval '1 day' and not app.atencion_cabe('atencion_queja:' || p.servicio_id || ':' || p.nss || ':' || p.nombre_clave, 5, interval '1 day') then
+    return '{"estado": "espera"}';
+  end if;
+$x$, false),
+    ('app.atencion_quejas_del_mes(date)', $x$'total', (select count(*) from public.atencion_quejas q where$x$, $x$'total', (select count(distinct (q.fecha, p.nss, p.nombre_clave)) from public.atencion_quejas q
+                join public.atencion_personas p on p.id = q.persona_id and p.servicio_id = q.servicio_id where$x$, true),
+    ('app.atencion_quejas_del_mes(date)', $x$'nombre', p.nombre,$x$, $x$'grupo', (select o.id from public.atencion_quejas o
+                       where o.servicio_id = q.servicio_id and o.persona_id in (select app.atencion_las_mismas(p)) and o.fecha = q.fecha and o.descartada_en is null
+                       order by o.numero limit 1),
+                     'nombre', p.nombre,$x$, true),
+    ('app.atencion_caso_json(public.atencion_casos)', 'x.persona_id = p.id and', 'x.persona_id in (select app.atencion_las_mismas(p)) and', true),
     ('app.atencion_inicio(bytea, uuid)', $x$'comprobantes', (select$x$, $x$'cirugia', (select jsonb_build_object('estado', x -> 'estado', 'fecha', x -> 'fecha', 'faltan', x -> 'faltan', 'pidio', app.atencion_pidio_hoy(p))
                   from app.atencion_cirugia_de(p) x where x is not null and p.telefono is not null),
-    $x$),
+    $x$, false),
     ('app.atencion_caso_json(public.atencion_casos)', $x$'antes', (select$x$, $x$'veces', c.veces, 'cirugia', app.atencion_cirugia_de(p),
-           $x$),
+           $x$, false),
     -- Con fecha, o ya operado, no la busca. Si sus datos cambiaron en el expediente y ya no se encuentra, sigue en la lista.
     ('app.atencion_del_dia()', $x$    'casa', (select coalesce(jsonb_agg(app.atencion_caso_json(c) order by c.escrito_en), '[]') from public.atencion_casos c
-              where $x$, '')) t(firma, antes_de, mas)
+              where $x$, '', false)) t(firma, antes_de, mas, en_su_lugar)
   loop
     v := pg_get_functiondef(f.firma::regprocedure);
     if length(v) - length(replace(v, f.antes_de, '')) <> length(f.antes_de) then
       raise exception '% ya no es la que se esperaba', f.firma;
     end if;
-    if f.mas <> '' then
+    if f.en_su_lugar then
+      execute replace(v, f.antes_de, f.mas);
+    elsif f.mas <> '' then
       execute replace(v, f.antes_de, f.mas || f.antes_de);
     else
       execute replace(v, f.antes_de, $x$    'casa', (select coalesce(jsonb_agg(d.caso order by d.caso ->> 'escrito_en'), '[]') from public.atencion_casos c, app.atencion_caso_json(c) d(caso)
@@ -259,8 +379,9 @@ begin
 end $$;
 
 -- ── Permisos ──────────────────────────────────────────────────────────────────
-revoke all on function app.atencion_pacientes_de(public.atencion_personas), app.atencion_defuncion(uuid, uuid[]), app.atencion_cirugia_de(public.atencion_personas),
+revoke all on function app.nombre_clave(text), app.nombre_palabras(text), app.mismo_nombre(text, text), app.atencion_las_mismas(public.atencion_personas), app.atencion_tomar_turno(public.atencion_personas, public.motivo_turno),
+  app.atencion_entrar(bytea, text, text, text, text, bytea), app.atencion_pacientes_de(public.atencion_personas), app.atencion_defuncion(uuid, uuid[]), app.atencion_cirugia_de(public.atencion_personas),
   app.atencion_pidio_hoy(public.atencion_personas), app.atencion_vio_fecha(bytea, uuid), app.atencion_quiere_fecha(bytea, uuid),
   app.fechas_vistas(uuid[]) from public, anon, authenticated, service_role;
-grant execute on function app.atencion_vio_fecha(bytea, uuid), app.atencion_quiere_fecha(bytea, uuid) to service_role;
+grant execute on function app.atencion_entrar(bytea, text, text, text, text, bytea), app.atencion_vio_fecha(bytea, uuid), app.atencion_quiere_fecha(bytea, uuid) to service_role;
 grant execute on function app.fechas_vistas(uuid[]) to authenticated;

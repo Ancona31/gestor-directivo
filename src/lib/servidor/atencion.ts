@@ -20,7 +20,10 @@ import {
   logoDelDocumento as logoConToken,
   type CualLogo,
 } from "@/lib/servidor/privilegiado/documento-del-paciente";
-import { atenderAlPaciente as atender } from "@/lib/servidor/privilegiado/entrada-del-paciente";
+import {
+  atenderAlPaciente as atender,
+  delAparato,
+} from "@/lib/servidor/privilegiado/entrada-del-paciente";
 import { esFaltaDePimienta } from "@/lib/servidor/privilegiado/pimienta";
 import type { LaHoja } from "@/lib/dominio/atencion-incapacidad";
 
@@ -78,9 +81,11 @@ export async function enlaceDelPaciente(
 export async function atenderAlPaciente(
   p: PeticionDelPaciente,
   ip: string | null,
+  aparato: string,
 ): Promise<RespuestaAlPaciente> {
-  return atender(p, ip);
+  return atender(p, ip, aparato);
 }
+export { delAparato };
 
 /** La hoja de un paciente, por su dirección (1440; sin cuenta). */
 export async function leerDocumento(

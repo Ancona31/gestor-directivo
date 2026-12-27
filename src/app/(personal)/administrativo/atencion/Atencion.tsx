@@ -447,7 +447,7 @@ function Detalle({ caso: c }: { caso: Caso }) {
         {c.motivo === "fecha_cirugia" ? (
           <Dato nombre="Pidió su fecha">{enVeces(c.veces)}</Dato>
         ) : null}
-        <Telefono numero={c.telefono} antes={c.telefonoAntes} />
+        <Telefono numero={c.telefono} antes={c.telefonoAntes} otro={c.telefonoOtro} />
         {c.correo ? <Dato nombre="Correo">{c.correo}</Dato> : null}
       </dl>
       {c.antes.length ? (
