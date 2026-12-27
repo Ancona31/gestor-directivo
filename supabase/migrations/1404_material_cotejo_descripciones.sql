@@ -1,4 +1,4 @@
--- 1456 · Material: el cotejo del Excel marca lo dudoso y deja de marcar la misma pieza con otra redacción.
+-- 1404 · Material: el cotejo del Excel marca lo dudoso y deja de marcar la misma pieza con otra redacción.
 --
 -- Antes (1277) bastaba con que el catálogo trajera el 75 % de las palabras del contrato, sin ver si otra clave
 -- correspondía mejor: se marcaba la misma pieza con frases de más y pasaba una parecida, o una con otro número.

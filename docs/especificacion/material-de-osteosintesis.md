@@ -93,7 +93,7 @@ evidencia de que la cirugía hace falta.
    catálogo, se guarda completa y se ve en los ejemplos.
 3. **Cotejo contra el catálogo nacional, por clave y por descripción** (palabras y medidas en
    común). Cajas con conteo:
-   - **Cuadran:** solo si se cumplen las tres (migración 1456):
+   - **Cuadran:** solo si se cumplen las tres (migración 1404):
      1. El catálogo trae el 75 % de lo que dice el contrato, o el contrato trae el 90 % de lo que dice el
         catálogo con todos sus números.
      2. Todos los números del contrato están en el catálogo. «3.5mm» es «3.5 mm».
