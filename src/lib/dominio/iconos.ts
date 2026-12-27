@@ -88,6 +88,7 @@ export type NombreIcono =
   | "igual"
   | "mover"
   | "subir"
+  | "descargar"
   | "intercambio";
 
 /** Color del recuadro de un ícono (como en Ajustes). */

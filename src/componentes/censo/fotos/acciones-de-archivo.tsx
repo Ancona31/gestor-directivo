@@ -18,6 +18,8 @@ import {
   urlDeDescarga,
 } from "@/app/(personal)/_piso/acciones-visor-adjuntos";
 
+type Salida = "compartir" | "descargar" | "imprimir";
+
 const SIN_CONEXION = "No hubo respuesta del servidor. Revisa la conexión.";
 
 /**
@@ -40,6 +42,7 @@ export function useAccionesDeArchivo({
   esJefe,
   alAnulado,
   oscuro = false,
+  imprimir,
 }: {
   adjunto: Adjunto | null;
   /** Lo ya abierto (sin él, los botones esperan). */
@@ -49,8 +52,19 @@ export function useAccionesDeArchivo({
   alAnulado: (a: Adjunto) => void;
   /** Botones para fondo negro (visor de fotos). */
   oscuro?: boolean;
-}): { botones: ReactNode; capas: ReactNode; anulando: boolean } {
-  const [aviso, setAviso] = useState<"compartir" | "descargar" | null>(null);
+  /** Solo el lector de PDF ofrece «Imprimir»; devuelve qué falló. */
+  imprimir?: (a: Adjunto, blob: Blob) => Promise<string | null>;
+}): {
+  botones: ReactNode;
+  capas: ReactNode;
+  anulando: boolean;
+  /** Para quien pone sus propios botones: cada salida pasa por el mismo aviso y registro. */
+  pedir: (salida: Salida) => void;
+  pedirAnular: () => void;
+  puedeCompartir: boolean;
+  ocupado: boolean;
+} {
+  const [aviso, setAviso] = useState<Salida | null>(null);
   const [anular, setAnular] = useState(false);
   const [motivo, setMotivo] = useState("");
   const [nota, setNota] = useState<string | null>(null);
@@ -67,6 +81,10 @@ export function useAccionesDeArchivo({
     const tipo = aviso;
     setAviso(null);
     if (!adjunto || !blob) return;
+    if (tipo === "imprimir") {
+      iniciar(async () => setNota((await imprimir?.(adjunto, blob)) ?? null));
+      return;
+    }
     if (tipo === "compartir") {
       // El registro sale primero (queda aunque se cancele el menú); el menú se abre en el mismo
       // toque para no perder el permiso del gesto.
@@ -152,7 +170,7 @@ export function useAccionesDeArchivo({
         icono="escudo"
         tonoIcono="naranja"
         titulo="Datos sensibles de un paciente"
-        mensaje="Este archivo contiene información clínica. Quien lo comparte o lo descarga es responsable de su uso. Queda registrado."
+        mensaje={`Este archivo contiene información clínica. Quien lo ${aviso === "imprimir" ? "imprime" : "comparte o lo descarga"} es responsable de su uso. Queda registrado.`}
         acciones={[{ etiqueta: "Continuar", alElegir: continuar }]}
       />
       <Modal
@@ -190,7 +208,7 @@ export function useAccionesDeArchivo({
       {nota !== null
         ? (() => {
             // Con un visor abierto el resto de la página está inerte: el aviso va dentro del
-            // <dialog> abierto para verse y poder cerrarse.
+            // <dialog> de encima para verse y poder cerrarse.
             const n = (
               <Notificacion
                 visible
@@ -202,11 +220,21 @@ export function useAccionesDeArchivo({
               />
             );
             const destino =
-              typeof document !== "undefined" ? document.querySelector("dialog[open]") : null;
+              typeof document !== "undefined"
+                ? [...document.querySelectorAll("dialog[open]:not([data-cerrando])")].at(-1)
+                : null;
             return destino ? createPortal(n, destino) : n;
           })()
         : null}
     </>
   );
-  return { botones, capas, anulando: anular };
+  return {
+    botones,
+    capas,
+    anulando: anular,
+    pedir: setAviso,
+    pedirAnular: () => setAnular(true),
+    puedeCompartir,
+    ocupado,
+  };
 }
