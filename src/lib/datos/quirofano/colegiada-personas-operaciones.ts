@@ -21,8 +21,13 @@ import {
 } from "@/lib/dominio/quirofano/colegiada-personas";
 import type { EnlaceDia, EnlaceVisto } from "@/lib/dominio/quirofano/mesa/enlace-dia";
 
-/** `choque`: otra persona ya cambió ese dato; qué hay, quién y cuándo (1470). */
-export type Fallo = { ok: false; error: string; choque?: Choque | null };
+/** `choque`: otra persona ya cambió ese dato; qué hay, quién y cuándo (1470). `codigo`: cambió, sin decir qué. */
+export type Fallo = {
+  ok: false;
+  error: string;
+  codigo?: "conflicto" | "otro";
+  choque?: Choque | null;
+};
 export const NO_SE_PUDO = "No se pudo. Vuelve a intentarlo.";
 export const SIN_MODERADOR =
   "Solo el moderador de la colegiada. Si tu sesión terminó, vuelve a entrar.";
@@ -36,6 +41,7 @@ export function fallo(error: { code?: string; message?: string } | null): Fallo 
     case "conflicto_version":
       return {
         ok: false,
+        codigo: "conflicto",
         error: "Alguien cambió a esta persona mientras la veías. Vuelve a cargar.",
       };
     case "no_encontrado":

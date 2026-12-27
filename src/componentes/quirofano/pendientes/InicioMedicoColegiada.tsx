@@ -103,6 +103,8 @@ export function InicioMedicoColegiada({
     if (r && !r.ok && r.choque) return refrescar();
     if (!r || !r.ok) {
       avisar({ titulo: r?.mensaje ?? "No se pudo. Vuelve a intentarlo.", tono: "naranja" });
+      // Cambió desde que se veía: el siguiente toque va sobre lo de ahora.
+      if (r?.codigo === "conflicto") refrescar();
       return;
     }
     refrescar();
