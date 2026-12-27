@@ -460,3 +460,4 @@ Rama `material-terminaciones` (ya subida, sin PR; `/home/user/wt/vdev`; contiene
 - **PR 350 de Quirófano** (`5bd86d4e3`, sin SQL; vale y «El material ya es otro» en urgencia y solicitud externa), copia `/home/user/wt/r350`: leído, sin fallas. Corre su navegador (`e2e350.sh` → `e2e350.txt`, espera a que acabe el 344); luego contestar y borrar la copia. Detalle menor, mío: `completarPedido` (`src/lib/datos/material/pedido.ts`) puede marcar `viejo` sin que haya otro pedido, con la protección apagada, y ahí se quitaría «Pedir otra vez»; corregirlo junto con `fn_marcar_material`.
 - **345:** Quirófano manda sha nuevo en un rato, con `que` y `develop`. **347** de Piso: esperar sha.
 - **Recordatorio** del 344: 07:38 UTC.
+- **07:20 UTC:** 344 en `780ade714` (solo trae `develop` sobre `0613c8130`, que quedó en verde y con 42 de 42 en navegador); texto del PR al día. Falta el «pasa» de Quirófano. **350** contestado «pasa» en `5bd86d4e3`; copia borrada.
