@@ -572,6 +572,9 @@ export type Database = {
 "cierre_de_cirugia":
 { Args: { "p_cirugia": string }; Returns: Json
                            },
+"cierre_de_periodo":
+{ Args: { "p_fin": string,"p_persona": string }; Returns: Record<string, unknown>
+                           },
 "cierre_de_rotacion":
 { Args: { "p_persona": string }; Returns: Record<string, unknown>
                            },
@@ -1154,6 +1157,9 @@ export type Database = {
                            },
 "demoras_de_alta":
 { Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"dentro_de_su_rotacion":
+{ Args: { "persona": string }; Returns: boolean
                            },
 "depuracion_censos_posible":
 { Args: { "p_anio": number,"p_mes": number }; Returns: Json
@@ -2879,6 +2885,9 @@ export type Database = {
                            },
 "fn_regresar_a_pendientes":
 { Args: { "p_programacion": string,"p_version"?: number }; Returns: Json
+                           },
+"fn_regresar_evento":
+{ Args: { "p_aparte"?: string,"p_dia"?: string,"p_id": string,"p_visto"?: Json }; Returns: Json
                            },
 "fn_regreso_a_unidad":
 { Args: { "p_cama"?: string,"p_clave_idempotencia"?: string,"p_en_espera"?: boolean,"p_estancia": string,"p_regreso_en"?: string,"p_visto"?: Json }; Returns: Json

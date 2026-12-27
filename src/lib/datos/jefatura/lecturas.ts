@@ -40,6 +40,8 @@ export interface AusenciaFicha {
   hasta: string;
   nota: string | null;
   version: number;
+  suplente: string | null;
+  cubre: string[];
 }
 
 /** Guardia de un residente (asignación vigente hoy). */
@@ -67,7 +69,7 @@ export interface PersonaFicha {
   rotante: boolean;
   /** Primer día de su rotación (1600); null: de planta, o rotante de antes. */
   inicioRotacion: string | null;
-  /** Último día de su rotación: después sale solo de su guardia y de la lista (1601). */
+  /** Último día de su rotación: después sale solo de su guardia y de la lista (1434). */
   finRotacion: string | null;
   /** Cuándo deja de entrar, si su rotación tiene último día. */
   cierre: CierreDeRotacion | null;
@@ -141,7 +143,7 @@ export async function leerPlantilla(
       .is("anulado_en", null),
     cliente
       .from("ausentismos")
-      .select("id, personal_id, tipo, desde, hasta, nota, version")
+      .select("id, personal_id, tipo, desde, hasta, nota, version, suplente_id, cubre_dias")
       .is("anulado_en", null)
       .gte("hasta", hoy)
       .order("desde"),
@@ -198,6 +200,8 @@ export async function leerPlantilla(
         hasta: a.hasta,
         nota: a.nota,
         version: a.version,
+        suplente: a.suplente_id,
+        cubre: a.cubre_dias,
       }));
     const diasDe = (actividad: ActividadSemanal) =>
       (dias.data ?? [])

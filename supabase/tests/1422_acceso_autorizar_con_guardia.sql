@@ -1,4 +1,4 @@
--- 1600 · Autorizar a un residente con su grado, su guardia y su periodo: vale desde las 07:00 siguientes o desde su primer
+-- 1422 · Autorizar a un residente con su grado, su guardia y su periodo: vale desde las 07:00 siguientes o desde su primer
 -- día; sin guardia también; lo que otra persona resolvió distinto se dice; la vecina no ve, no toca ni presta guardias.
 begin;
 \ir lib/acceso_dos_hospitales.sql

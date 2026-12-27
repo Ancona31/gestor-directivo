@@ -256,7 +256,7 @@ end $$;
 
 -- Autorizar (un toque): Mariana. Idempotente.
 do $$ begin
-  assert pg_temp.error_de(format('select app.fn_autorizar_solicitudes(array[%L]::uuid[])', pg_temp.u('51'))) = '22023', 'con su guardia (1600)';
+  assert pg_temp.error_de(format('select app.fn_autorizar_solicitudes(array[%L]::uuid[])', pg_temp.u('51'))) = '22023', 'con su guardia (1422)';
   assert app.fn_autorizar_residente(pg_temp.u('51'), 'R2') = 1;
   assert app.fn_autorizar_residente(pg_temp.u('51'), 'R2') = 0 and app.fn_autorizar_solicitudes(array[pg_temp.u('51')]) = 0, 'lo ya resuelto se salta';
   -- No autorizar: Emilio.

@@ -12,7 +12,7 @@ import {
   sembrarServicio,
 } from "./apoyo/supabase";
 
-// Fin de la rotación (1601; maqueta del pedido 120): quien terminó sale solo de su guardia y de la cuenta, y Jefatura lo
+// Fin de la rotación (1434; maqueta del pedido 120): quien terminó sale solo de su guardia y de la cuenta, y Jefatura lo
 // reactiva con otro periodo desde la lista o desde su ficha, con «Deshacer». Datos ficticios.
 test.skip(!haySupabase, motivoSinSupabase);
 test.use({ viewport: { width: 1280, height: 900 } });

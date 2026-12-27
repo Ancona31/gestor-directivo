@@ -5,6 +5,7 @@ import { useReloj } from "@/componentes/RelojDelHospital";
 import type { Calendario, Capas, Mirada } from "@/lib/dominio/agenda-calendario";
 import { paredEn } from "@/lib/dominio/fechas";
 import { sumarDias } from "@/lib/dominio/quirofano/dia";
+import type { Captura } from "./captura/useCaptura";
 
 /** Lo que se abre al tocar: se guarda la referencia y el detalle se arma con lo último que se leyó. */
 export type Elegido =
@@ -24,6 +25,8 @@ export interface ContextoCalendario {
   abierto: string | null;
   abrir: (e: Elegido, ancla: HTMLElement) => void;
   verDia: (dia: string) => void;
+  /** Solo el jefe o su suplente; nula, el calendario nada más enseña. */
+  captura: Captura | null;
 }
 
 const Contexto = createContext<ContextoCalendario | null>(null);

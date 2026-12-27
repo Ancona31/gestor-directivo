@@ -1,4 +1,4 @@
--- 1600 · Acceso: al registrarse, el residente dice su grado (R1 a R8) aparte de si es rotante; al autorizarlo, Jefatura le
+-- 1422 · Acceso: al registrarse, el residente dice su grado (R1 a R8) aparte de si es rotante; al autorizarlo, Jefatura le
 -- da su guardia (o la deja para después) y, si es rotante, el periodo de su rotación.
 -- Origen: PEDIDO 2026-12-27-120, cuarta vuelta aprobada por Ángel el 27-dic; docs/estado/modulos/acceso.md.
 --
@@ -12,7 +12,7 @@
 -- ── 1. El primer día de la rotación ────────────────────────────────────────────
 alter table public.residentes add column inicio_rotacion date;
 comment on column public.residentes.inicio_rotacion is
-  'Primer día de la rotación (1600). Null: de planta, o rotante de antes, cuando solo se guardaba el último día.';
+  'Primer día de la rotación (1422). Null: de planta, o rotante de antes, cuando solo se guardaba el último día.';
 alter table public.residentes add constraint residentes_inicio_antes_del_fin
   check (inicio_rotacion is null or coalesce(fin_rotacion >= inicio_rotacion, false));
 
