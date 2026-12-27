@@ -188,7 +188,7 @@ function contenidoDe(e: Elegido, c: Calendario, mirada: Mirada): Contenido | nul
                 <p className="dos">{mayuscula(fechaLarga(e.dia))}</p>
                 <ul role="list" className="ca-lista">
                   {lista.map((x) => {
-                    const estado = estadoCirugia(x, mirada.hoy);
+                    const estado = estadoCirugia(x, mirada);
                     return (
                       <li key={x.id}>
                         <div className="ca-ren">
@@ -352,7 +352,7 @@ function CuerpoCirugia({ id }: { id: string }) {
   const x = calendario.quirofano?.cirugias.find((y) => y.id === id);
   if (!x) return null;
   const alerta = diaDelCalendario(calendario, TODAS_LAS_CAPAS, mirada, x.dia).alertas.includes(x);
-  const estado = estadoCirugia(x, mirada.hoy);
+  const estado = estadoCirugia(x, mirada);
   return (
     <>
       <div className="ca-chips">

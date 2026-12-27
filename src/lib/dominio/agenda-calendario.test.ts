@@ -33,8 +33,8 @@ import { DIAS_MAXIMOS_AGENDA } from "./agenda";
 import { diasEntre, sumarDias } from "./quirofano/dia";
 
 const HOY = "2026-12-26";
-const JEFE = { esJefe: true, hoy: HOY };
-const OTRO = { esJefe: false, hoy: HOY };
+const JEFE = { esJefe: true, hoy: HOY, minuto: 600 };
+const OTRO = { esJefe: false, hoy: HOY, minuto: 600 };
 
 const ausencia = (
   id: string,
@@ -214,12 +214,32 @@ describe("lo de cada día", () => {
   });
 
   it("una cirugía pasada que nadie cerró no sale como realizada", () => {
-    expect(estadoCirugia({ estado: "programada", dia: "2026-12-24" }, HOY).texto).toBe(
-      "Sin cerrar",
+    const texto = (extra: Partial<CirugiaCalendario>, mirada = JEFE) =>
+      estadoCirugia(cirugia("x", extra), mirada).texto;
+    expect(texto({ dia: "2026-12-24" })).toBe("Sin cerrar");
+    expect(texto({ dia: HOY })).toBe("Por operar");
+    expect(texto({ dia: HOY, estado: "propuesta" })).toBe("Tentativa");
+    expect(texto({ dia: "2026-12-24", estado: "propuesta" })).toBe("Tentativa");
+    expect(texto({ dia: HOY, estado: "realizada" })).toBe("Realizada");
+  });
+
+  it("de madrugada, la cirugía del día anterior sigue viva hasta que termina", () => {
+    const ayer = sumarDias(HOY, -1);
+    const deLaUna = cirugia("x", { dia: ayer, inicio: 1500, duracion: 60 });
+    const enSala = cirugia("y", { dia: ayer, inicio: 1380, duracion: 90 });
+    const c = calendario(
+      { ausencias: [ausencia("a", ayer, ayer)] },
+      { cirugias: [deLaUna, enSala] },
     );
-    expect(estadoCirugia({ estado: "programada", dia: HOY }, HOY).texto).toBe("Por operar");
-    expect(estadoCirugia({ estado: "propuesta", dia: HOY }, HOY).texto).toBe("Tentativa");
-    expect(estadoCirugia({ estado: "realizada", dia: HOY }, HOY).texto).toBe("Realizada");
+    const alertas = (minuto: number | null) =>
+      diaDelCalendario(c, TODAS_LAS_CAPAS, { ...JEFE, minuto }, ayer).alertas.map((x) => x.id);
+    for (const minuto of [null, 10])
+      for (const x of [deLaUna, enSala])
+        expect(estadoCirugia(x, { hoy: HOY, minuto }).texto).toBe("Por operar");
+    expect(alertas(10).sort()).toEqual(["x", "y"]);
+    expect(alertas(30)).toEqual(["x"]);
+    expect(estadoCirugia(deLaUna, { hoy: HOY, minuto: 120 }).texto).toBe("Sin cerrar");
+    expect(alertas(120)).toEqual([]);
   });
 
   it("nombres cortos y de eventos", () => {

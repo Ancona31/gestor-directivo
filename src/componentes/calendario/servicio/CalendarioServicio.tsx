@@ -16,7 +16,7 @@ import {
   type VistaCalendario,
 } from "@/lib/dominio/agenda-calendario";
 import { useConsultaMedia } from "../useConsultaMedia";
-import { claveDe, ProveedorCalendario, type Elegido } from "./contexto";
+import { claveDe, ProveedorCalendario, useMinutoDe, type Elegido } from "./contexto";
 import { Detalle } from "./Detalle";
 import { DiaTelefono, MesTelefono, SemanaTelefono } from "./Listas";
 import { MesAncho } from "./MesAncho";
@@ -44,6 +44,7 @@ export function CalendarioServicio({
 }) {
   const router = useRouter();
   const { hoy } = useReloj();
+  const minuto = useMinutoDe(hoy);
   const [vista, setVista] = useState(vistaInicial);
   const [fecha, setFecha] = useState(fechaInicial);
   const [capas, setCapas] = useState<Capas>(TODAS_LAS_CAPAS);
@@ -89,7 +90,7 @@ export function CalendarioServicio({
     () => ({
       calendario,
       capas,
-      mirada: { esJefe, hoy },
+      mirada: { esJefe, hoy, minuto },
       leido,
       abierto,
       abrir: (e: Elegido, boton: HTMLElement) => {
@@ -98,7 +99,7 @@ export function CalendarioServicio({
       },
       verDia: (dia: string) => ir("dia", dia),
     }),
-    [calendario, capas, esJefe, hoy, leido, abierto, ir],
+    [calendario, capas, esJefe, hoy, minuto, leido, abierto, ir],
   );
 
   return (
