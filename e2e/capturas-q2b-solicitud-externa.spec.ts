@@ -48,8 +48,8 @@ async function llenar(page: Page) {
   await page.locator('[data-campo="agregado"]').fill("1M1985OR");
   await page.locator('[data-campo="nombre"]').fill("Josué Prueba Canul");
   await elegirCie(page, "CIE-10", "fractura radio", "S52");
-  await eleccion(page, "¿De qué lado?", "Derecho");
   await elegirCie(page, "CIE-9", "reduccion abierta radio", "79.");
+  await page.locator('[data-buscador-cie="cie9"] [data-poner-lado="derecho"]').click();
   await eleccion(page, "¿Requiere material de osteosíntesis?", "Sí");
   await elegirSistema(page, "DHS", "Listo");
   await eleccion(page, "¿Está incapacitado?", "Sí");
@@ -109,7 +109,10 @@ for (const ancho of [390, 1280] as const) {
       await expect(page.locator("[data-mis-solicitudes]")).toBeVisible();
       await page.waitForTimeout(500);
       await guardarCaptura(page, `${RAIZ}/mis-solicitudes-${sufijo}`, { completa: false });
-      await page.locator("[data-solicitud]").first().click();
+      await page
+        .locator("[data-solicitud]:visible")
+        .first()
+        .click({ position: { x: 24, y: 18 } });
       await expect(page.locator('[data-archivos-punto="laboratorios"]')).toContainText("Ver");
       await page.waitForTimeout(700);
       await guardarCaptura(page, `${RAIZ}/mis-solicitudes-detalle-${sufijo}`, { completa: false });

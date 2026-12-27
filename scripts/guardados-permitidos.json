@@ -264,7 +264,6 @@
   },
   "directas": {
     "src/lib/datos/jefatura/acceso.ts": 2,
-    "src/lib/datos/jefatura/plantilla.ts": 2,
     "src/lib/servidor/acceso-personal.ts": 2
   }
 }

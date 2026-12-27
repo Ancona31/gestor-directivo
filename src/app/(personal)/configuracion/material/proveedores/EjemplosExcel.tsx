@@ -114,6 +114,11 @@ function Ejemplo({
                     {e.ceros === 1 ? "Se agregó 1 cero" : `Se agregaron ${e.ceros} ceros`}
                   </span>
                 ) : null}
+                {e.terminacion ? (
+                  <span className="text-pie text-texto-secundario">
+                    «{e.terminacion}» se guarda, pero no se compara
+                  </span>
+                ) : null}
               </>
             ) : (
               <b className="text-cuerpo text-naranja-texto">No es una clave válida</b>

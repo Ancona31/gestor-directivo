@@ -1,6 +1,6 @@
-# Administrativo · actualizado 26-dic-2026
+# Administrativo · actualizado 27-dic-2026
 
-Comprobado leyendo el código de `develop` (58f6b8ac) y los documentos. No se abrió la app ni se corrieron pruebas. La fase 11 tiene maqueta aprobada y se construye cuando Base termine la fase 3.
+Comprobado leyendo el código de `develop` (58f6b8ac) y los documentos. No se abrió la app ni se corrieron pruebas. La fase 11 tiene maqueta aprobada y está en construcción (pedido 117). Lo de la migración 1560 sí se comprobó con sus pruebas en una base local.
 
 ## Qué funciona hoy
 - **Tablero del jefe** (`/jefatura`): hoy por hora y tira de 14 días con guardia, cirugías, ausencias de médicos de base, festivos y junta de la colegiada. Solo lectura. Avisa si un cirujano ausente tiene cirugía.
@@ -13,8 +13,7 @@ Comprobado leyendo el código de `develop` (58f6b8ac) y los documentos. No se ab
 
 ## Qué falta o falla
 - **Calendario propio** de día, semana y mes, con cualquier fecha. En el menú, Administrativo sale como «pronto».
-- **Eventos del servicio** (sesión, junta, COCOIT, clase): no hay tabla.
-- **Suplente de una ausencia** y suplencia de guardia: no se guardan en ningún lado.
+- **Base de la agenda (1560, número provisional):** ya se guardan suplente, «la cubre», suplente de guardia, eventos, fechas sin vacaciones, reglas de residentes y decisión de los R1, pero ninguna pantalla los usa todavía.
 - **Al registrar una ausencia no se avisa** si ya hay cirugías o guardias en esas fechas.
 - **Residentes:** faltan el aviso de menos de 2 en la guardia, los periodos por año y el reparto.
 - **Avisos** «se va la siguiente quincena, busca suplente».
@@ -23,7 +22,9 @@ Comprobado leyendo el código de `develop` (58f6b8ac) y los documentos. No se ab
 - **Fase 12, sin nada:** conflictos, autoconsulta, COCOIT, incapacidades prolongadas, concentrados, carpeta por caso y entrega de jefatura.
 
 ## Archivos y tablas que son suyos
-Hoy ninguno. Por pedir al PM al empezar la fase 11: `src/lib/dominio/calendario-servicio/`, `src/lib/datos/tablero-servicio.ts`, `src/componentes/calendario/` (sin dueño escrito), `ausentismos` y la pantalla de ausencias (hoy de Acceso). `turnos`, `turnos_jornadas`, `incapacidades` y `/jefatura/turnos` pasan de Acceso en la fase 12 (`base.md`).
+- **Código:** `src/lib/dominio/calendario-servicio/`, `src/lib/dominio/agenda.ts`, `src/lib/datos/agenda.ts`, `src/lib/datos/tablero-servicio.ts`, `src/componentes/calendario/` y la pantalla de ausencias (`/jefatura/plantilla/[id]/ausencia`). Avisar a Acceso y a Quirófano antes de cambiar algo que les afecte.
+- **Tablas:** `ausentismos`, `suplencias_guardia`, `eventos_servicio`, `fechas_sin_vacaciones`, `reglas_residentes` y `decisiones_r1`.
+- `turnos`, `turnos_jornadas`, `incapacidades` y `/jefatura/turnos` pasan de Acceso en la fase 12 (`base.md`).
 
 ## Reglas que no se ven en el código y por qué
 - Lo decidido por Ángel está en `docs/decisiones/2026-12-01-vacaciones-quirofano-configuracion.md`, `2026-12-01-quirofano-y-agenda-rondas-1-6.md` y `2026-11-30-residentes-y-guardias.md`.
@@ -39,7 +40,12 @@ Hoy ninguno. Por pedir al PM al empezar la fase 11: `src/lib/dominio/calendario-
 - El día de guardia va de 07:00 a 07:00 y el día quirúrgico no es el de calendario: una cirugía de la 01:00 es del día anterior.
 - Hay dos tipos `EventoCalendario`: `src/componentes/calendario/tipos.ts` y `src/lib/dominio/calendario-servicio/evento.ts`.
 - Topes por lectura: guardias y tablero 62 días; ausentes 93. Un año completo no cabe.
-- `ausentismos` prohíbe encimar dos ausencias de la misma persona, se escribe sin protección de guardados y no avisa en vivo.
+- `ausentismos` prohíbe encimar dos ausencias de la misma persona. Desde 1560 se guarda con `fn_guardar_ausencia` y `fn_quitar_ausencia`; el permiso directo se quita días después de publicarlo.
+- La agenda usa el interruptor de guardados de `acceso`, porque las ausencias ya eran de ahí: se encienden juntos.
+- «La cubre» cambia `app.cobertura_personas`: también lo ven Hoy, la entrega y el calendario de guardias. El suplente de guardia **no** entra ahí: solo sale en la agenda, hasta acordarlo con Piso, porque él no podría cerrar una entrega de una guardia que no es la suya.
+- El suplente de guardia solo cuenta mientras falte alguien; al quitar o acortar la ausencia se suelta solo.
+- `sin_dias` de un evento semanal guarda los días quitados. «Solo este día» quita el día y crea otro evento aparte.
+- Sin reglas guardadas valen 2 periodos, 10 días hábiles, mínimo 2 por guardia y grado alto R3 o más (como en la maqueta).
 - Para quien no es jefe, las ausencias se leen con `app.ausentes()`, nunca de la tabla.
 - `calendario_guardias` solo responde al jefe.
 - Hora fija de Mérida en `src/lib/dominio/guardias.ts` y `src/componentes/calendario/useConsultaMedia.ts`.
@@ -51,14 +57,17 @@ Hoy ninguno. Por pedir al PM al empezar la fase 11: `src/lib/dominio/calendario-
 - **Acceso:** personas, ausencias, guardias de cada residente y rol. **Piso:** letras de guardia, entregas y pacientes a cargo. **Quirófano:** cirugías, festivos, salas y el tablero del jefe. **Base:** fechas, zona de cada hospital, avisos en vivo y guardados.
 - De él usarán: Quirófano, la ausencia y el suplente al programar; Piso, quién cubre a un ausente.
 
-RELEVO 26-dic-2026
-Pedido en curso y en qué paso va:
-- **116** (dos investigaciones, solo texto, para el PM; sin maqueta, código ni preguntas a Ángel): escrito en `docs/propuestas/administrativo-cocoit-y-reportes.md` y mandado al PM; espera respuesta. Ángel está cerca de su límite de uso: una sola pasada, sin ayudantes. Al terminar, no empezar nada hasta que escriba el PM.
-- **107** (agenda): maqueta APROBADA por Ángel (https://claude.ai/artifact/XHhC9EPLUgpdMUkiKBBzfX; copia en `docs/especificacion/origen/maquetas/administrativo-calendario.html`). Se construye al cerrar la fase 3.
-- **112** (todo el módulo, sin construir): orden aceptado por el PM: calendario; turnos; canal con pacientes; conflictos; incapacidades y COCOIT; reportes; carpeta de respaldo; entrega de jefatura y junta rápida. El expediente del médico y las gráficas son de la fase 14. La maqueta de turnos está DETENIDA y no tiene archivo: Ángel decide ese flujo con el PM.
-Rama y PR, y qué falta subir: `claude/administrativo-estado`, PR 307, solo documentos.
-Decisiones tomadas que aún no están escritas en otro lado: las siete de la agenda están en `docs/especificacion/administrativo.md`. Aceptado por el PM para turnos: no pedir la dirección; quien no está en Argus puede sacar turno, pero no consultar; el jefe puede pasar a otro antes; si el paciente deja algo escrito, la pantalla le dice claro que no se le contesta por ahí.
-Hallazgos del 116: el manual público del COCOITT (clave 2000-021-004, 2012) sesiona casos de más de 200 días y su reporte pide afiliación, unidad, diagnóstico, días, ramo, causas y acciones. El procedimiento 2660-003-056 define estancia prolongada por un valor de referencia, no por 7 días fijos. Las incapacidades solo se capturan en consulta externa.
+RELEVO 27-dic-2026
+Pedido en curso y en qué paso va: **117**, construir la agenda, en cuatro PR chicos y en este orden:
+1. Base (tablas, funciones, lectura y capa de datos): escrita y probada, rama `claude/agenda-1-base`, PR abierto. Revisa Acceso.
+2. Calendario día, semana y mes con capas, en Administrativo. Revisa Quirófano.
+3. Capturar: ausencia con suplente y la lista de sus cirugías, festivo y evento. Revisa Acceso.
+4. Avisos: buscar suplente, guardia con poca gente y R1. Revisa Quirófano.
+Al final, si se complica: el suplente de fuera con acceso solo por sus fechas, acordado con Acceso.
+Maqueta aprobada: https://claude.ai/artifact/XHhC9EPLUgpdMUkiKBBzfX; copia en `docs/especificacion/origen/maquetas/administrativo-calendario.html`. En teléfono, solo funcional.
+Reglas del PM para el 117: gastar poco, sin ayudantes, solo las pruebas de lo tocado, subir la rama en cada avance y escribirle al terminar cada PR. Migraciones con número provisional; él da el final.
+Después, con maqueta y cuando avise el PM: turnos, canal con pacientes y conflictos (112). El 116 está terminado: `docs/propuestas/administrativo-cocoit-y-reportes.md`.
+Decidido para turnos: no pedir la dirección; quien no está en Argus puede sacar turno, pero no consultar; el jefe puede pasar a otro antes; si el paciente deja algo escrito, la pantalla le dice claro que no se le contesta por ahí.
 Lo que se intentó y no sirvió: `docs/maquetas/agenda-servicio.html` no consta aprobada; solo referencia.
-Preguntas abiertas y de quién se espera respuesta: Ángel, por el PM: si se contesta por escrito y cuándo se imprime el documento. Contestado: la tele dice número e inicial; no se saca turno desde casa; cada día empieza de cero, sin apartar turno; se piden nombre, afiliación y CURP del paciente; el COCOIT no lleva registro de sesiones. Sin verificar, para la fase 12: un director que ve todos los servicios y un coordinador que solo ve lo quirúrgico.
-Primer paso de la siguiente sesión: esperar al PM.
+Preguntas abiertas, de Ángel por el PM: si se contesta por escrito y cuándo se imprime el documento. Sin verificar, para la fase 12: un director que ve todos los servicios y un coordinador que solo ve lo quirúrgico.
+Primer paso de la siguiente sesión: ver si el PR 1 ya se unió y seguir con el 2.

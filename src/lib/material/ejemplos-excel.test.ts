@@ -72,6 +72,24 @@ describe("ejemplos para comprobar cómo se leyó el Excel", () => {
     expect(e.celdas).toEqual([{ encabezado: "CLAVE", valor: String(clave) }]);
   });
 
+  it("con terminación: uno se enseña siempre, con la completa y lo que se quitó", () => {
+    const x = ejemplos([
+      ["CLAVE", "DESCRIPCIÓN"],
+      ...["060.046.0315", "060.046.0316", "060.046.0317", "060.725.5338.00.01"].map((c) => [
+        c,
+        "Pieza de prueba",
+      ]),
+    ]);
+    expect(x).toHaveLength(3);
+    expect(x[2]).toMatchObject({
+      terminacion: ".00.01",
+      ceros: 0,
+      renglon: { clave: "060.725.5338", claveExcel: "060.725.5338.00.01" },
+      celdas: [{ encabezado: "CLAVE", valor: "060.725.5338.00.01" }],
+    });
+    expect(x[0].terminacion).toBeNull();
+  });
+
   it("al señalar otra columna cambian; una clave que no se armó se ve como venía", () => {
     const filas: Celda[][] = [
       ["CLAVE", "Artículo", "DESCRIPCIÓN"],

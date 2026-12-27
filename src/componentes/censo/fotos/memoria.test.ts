@@ -21,6 +21,20 @@ describe("lo abierto en la ficha", () => {
     expect(registrar.mock.calls).toEqual([["a"]]);
   });
 
+  it("cancelada a medias, volver a abrir empieza de nuevo; ya bajada, cerrar no la suelta", async () => {
+    const { bajar, m } = armar();
+    bajar.mockImplementationOnce(() => new Promise(() => undefined));
+    const cierre = new AbortController();
+    void m.blob("a", { senal: cierre.signal });
+    cierre.abort();
+    const otro = new AbortController();
+    const b = await m.blob("a", { senal: otro.signal });
+    expect(bajar).toHaveBeenCalledTimes(2);
+    otro.abort();
+    expect(await m.blob("a")).toBe(b);
+    expect(bajar).toHaveBeenCalledTimes(2);
+  });
+
   it("sin poder registrar no se enseña; al volver la red, sí, sin bajar otra vez", async () => {
     const { bajar, registrar, m } = armar();
     await m.blob("a");
@@ -63,11 +77,11 @@ describe("lo abierto en la ficha", () => {
     const { bajar, bajarDe, registrar, m } = armar();
     m.sembrar({ a: { url: "u-a" }, b: { url: "u-b" } });
     await m.blob("a");
-    expect(bajarDe.mock.calls).toEqual([["u-a"]]);
+    expect(bajarDe.mock.calls.map(([url]) => url)).toEqual(["u-a"]);
     expect(registrar).not.toHaveBeenCalled();
     vi.advanceTimersByTime(55_000);
     await m.blob("b");
-    expect(bajar.mock.calls).toEqual([["b"]]);
+    expect(bajar.mock.calls.map(([id]) => id)).toEqual(["b"]);
   });
 
   it("una descarga fallida se puede reintentar", async () => {

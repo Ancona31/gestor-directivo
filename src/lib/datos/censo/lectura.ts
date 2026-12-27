@@ -6,6 +6,7 @@
  * necesitan las vistas lista, tabla y tablero, la entrega de guardia y el impreso.
  */
 import type { ClienteSupabase } from "@/lib/datos/cookies";
+import type { GuardiaEn } from "@/lib/datos/guardias";
 import type { QuirofanoEnPiso } from "@/lib/dominio/censo/quirofano-en-piso";
 import { leerQuirofanoEnPiso } from "./quirofano-en-piso";
 import {
@@ -54,6 +55,7 @@ import {
   type ConfigCenso,
   type ContadoresEncabezado,
   type EgresoDelDia,
+  type EgresosDeHoy,
   type EstadoVisible,
   type FilaCenso,
   type IngresoPorCompletar,
@@ -579,19 +581,52 @@ export async function leerPendientesAntiguos(
   };
 }
 
+type EntregaLeida = EntregaDeGuardiaCrudo & {
+  secciones: (EntregaDeGuardiaCrudo["secciones"][number] & { suplencias: (string | null)[] })[];
+};
+
 /**
  * Entrega de guardia en su orden fijo (ingresos, posoperados, amanecieron en alta, prealtas,
  * egresos detenidos y traslados), cada paciente con lo que se presenta y su suplencia.
  */
-export async function leerEntregaDeGuardia(cliente: ClienteSupabase): Promise<
-  EntregaDeGuardiaCrudo & {
-    secciones: (EntregaDeGuardiaCrudo["secciones"][number] & { suplencias: (string | null)[] })[];
-  }
-> {
+export async function leerEntregaDeGuardia(cliente: ClienteSupabase): Promise<EntregaLeida> {
+  const [{ data, error }, completar] = await Promise.all([
+    cliente.schema("app").rpc("entrega_de_guardia"),
+    leerLoDeLasTarjetas(cliente),
+  ]);
+  if (error) throw errorCenso(error);
+  return completar(data as unknown as EntregaDeGuardiaCrudo);
+}
+
+/** La otra entrega que le hicieron a la guardia de quien mira (app.entrega_por_recibir, 1403). */
+export interface EntregaPorRecibir {
+  entrega: EntregaLeida;
+  /** Quién entregó y quién recibe, con su estado: lo mismo que lee la entrega propia. */
+  guardia: GuardiaEn;
+  egresos: EgresosDeHoy;
+}
+
+/** null si ya la recibieron, si ya no se puede (las 07:00) o si no le toca a quien mira. */
+export async function leerEntregaPorRecibir(
+  cliente: ClienteSupabase,
+): Promise<EntregaPorRecibir | null> {
+  const [{ data, error }, completar] = await Promise.all([
+    cliente.schema("app").rpc("entrega_por_recibir"),
+    leerLoDeLasTarjetas(cliente),
+  ]);
+  if (error) throw errorCenso(error);
+  const d = data as unknown as
+    (Omit<EntregaPorRecibir, "entrega"> & { entrega: EntregaDeGuardiaCrudo }) | null;
+  return d ? { ...d, entrega: completar(d.entrega) } : null;
+}
+
+/** Lo que la tarjeta dice y la entrega no trae: se lee aparte, como en el censo. */
+async function leerLoDeLasTarjetas(
+  cliente: ClienteSupabase,
+): Promise<(e: EntregaDeGuardiaCrudo) => EntregaLeida> {
   // A quién asignó el médico de base cada pendiente (0352), como en el censo: la tarjeta dice
   // «Para ti · lo pidió…» o «Solicitado por… · para R2 Tun» con el mismo `textoPendiente`.
-  const [{ data, error }, asignaciones, solicitudes, hilos, porCompletar] = await Promise.all([
-    cliente.schema("app").rpc("entrega_de_guardia"),
+  const [asignaciones, solicitudes, hilos, porCompletar] = await Promise.all([
     leerAsignaciones(cliente),
     leerSolicitudes(cliente),
     // En qué va cada valoración viva: «VPO en espera de: …», como en la tarjeta.
@@ -599,9 +634,7 @@ export async function leerEntregaDeGuardia(cliente: ClienteSupabase): Promise<
     // «Lado por confirmar» y «Tratante por elegir», como en el censo.
     leerIngresosPorCompletar(cliente),
   ]);
-  if (error) throw errorCenso(error);
-  const e = data as unknown as EntregaDeGuardiaCrudo;
-  return {
+  return (e) => ({
     ...e,
     secciones: e.secciones.map((s0) => {
       const s = porCompletar.size
@@ -631,7 +664,7 @@ export async function leerEntregaDeGuardia(cliente: ClienteSupabase): Promise<
         suplencias: s.pacientes.map((p) => textoSuplencia(p.suplencia ?? null)),
       };
     }),
-  };
+  });
 }
 
 // ── Estancias retiradas por error o anuladas (para restituir, solo el jefe) ────

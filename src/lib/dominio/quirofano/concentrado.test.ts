@@ -12,7 +12,7 @@ import {
   opcionesMedico,
   ordenar,
   pasaFiltros,
-  protocoloDe,
+  protocoloDe as leerProtocolo,
   resumen,
   unirSolicitudes,
   type SolicitudServicio,
@@ -21,6 +21,9 @@ import {
 } from "./concentrado";
 
 const HOY = "2026-12-16";
+
+/** El protocolo de una solicitud que sí lo trae. */
+const protocoloDe = (x: SolicitudServicio, hoy: string) => leerProtocolo(x, hoy)!;
 
 let n = 0;
 function s(c: Partial<SolicitudServicio> = {}): SolicitudServicio {
@@ -194,6 +197,27 @@ describe("protocolo con las vigencias del servicio", () => {
       texto: "Vigente al 20 ene",
       tono: "normal",
     });
+  });
+});
+
+describe("lo que no se sabe no se supone («Mis solicitudes»)", () => {
+  it("sin fechas del protocolo no hay alerta, y «Vigencia por vencer» no la esconde", () => {
+    const x = s({ protocolo: null });
+    expect(leerProtocolo(x, HOY)).toBeNull();
+    expect(pasaFiltros(x, { ...FILTROS_VACIOS, vence: true }, HOY)).toBe(true);
+    expect(pasaFiltros(x, FILTROS_VACIOS, HOY)).toBe(true);
+  });
+
+  it("sin espera no cuenta como espera larga", () => {
+    expect(resumen([s({ espera: null }), s({ espera: 25 })], null, 20).largas).toBe(1);
+  });
+
+  it("sin espera va al final en los dos sentidos", () => {
+    const a = s({ espera: 5 });
+    const b = s({ espera: 30 });
+    const nada = s({ espera: null });
+    expect(ordenar([nada, a, b], { clave: "espera", dir: -1 }, "todas")).toEqual([b, a, nada]);
+    expect(ordenar([nada, b, a], { clave: "espera", dir: 1 }, "todas")).toEqual([a, b, nada]);
   });
 });
 

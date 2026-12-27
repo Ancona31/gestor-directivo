@@ -1373,3 +1373,41 @@
     right: 10px;
   }
 }
+
+/* ── «Mis solicitudes»: la misma pieza con los grupos del médico en el teléfono ─────────────────── */
+/* Lo que necesita del médico, bajo el estado. */
+.cs-est2[data-necesita] {
+  max-width: 200px;
+  color: var(--color-rojo-texto);
+  font-weight: 600;
+  white-space: normal;
+}
+@media (max-width: 639px) {
+  [data-mis-solicitudes] .cs-marco {
+    background: none;
+    box-shadow: none;
+    border-radius: 0;
+  }
+  [data-mis-solicitudes] .cs-tarjetas {
+    padding-top: 12px;
+  }
+  [data-mis-solicitudes] .cs-vacio {
+    border-radius: 12px;
+    background: var(--color-superficie);
+  }
+  [data-mis-solicitudes] .cs-pie {
+    border-top: 0;
+  }
+  /* Sin ninguna, no hay qué buscar ni qué filtrar. */
+  [data-ninguna] .cs-busca,
+  [data-ninguna] .cs-conteos,
+  [data-ninguna] .cs-filtrar {
+    display: none;
+  }
+}
+/* Al desplazar, el título no cabe entre «Mi servicio», los filtros y «Nueva»: no se deja en «Mis s…». */
+@media (max-width: 460px) {
+  [data-mis-solicitudes] .titulo-barra {
+    visibility: hidden;
+  }
+}

@@ -619,7 +619,11 @@ test("zoom con los dedos (pedido 91): pellizcar, doble toque, mover, pasar de fo
     const giro = (l: Locator) =>
       l.evaluate((i) => (i.parentElement as HTMLElement).style.transform);
     expect(await giro(izquierda)).toMatch(/scale\(2\.5/);
-    expect(await giro(derecha)).toBe(await giro(izquierda));
+    // El mismo lugar, salvo el redondeo de cada una.
+    const numeros = (t: string) => (t.match(/-?\d+(\.\d+)?/g) ?? []).map(Number);
+    const [izq, der] = [numeros(await giro(izquierda)), numeros(await giro(derecha))];
+    expect(der).toHaveLength(izq.length);
+    for (const [i, n] of izq.entries()) expect(Math.abs(der[i] - n)).toBeLessThan(0.1);
     // Cambiar una foto regresa las dos a 100 %.
     await c.locator("[data-comparar-lado='izquierda']").selectOption({ index: 1 });
     await expect(porcentaje(c)).toHaveText("100 %");

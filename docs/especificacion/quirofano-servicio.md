@@ -75,6 +75,13 @@ Formulario corto, lista de ajustes:
   meses, preanestésica 3 meses, laboratorios 3 meses. Son más largas que en Piso (laboratorios 30
   días) porque son pacientes programados, no hospitalizados; la de Piso no cambia.
 - El médico ve sus solicitudes y su estado (en cola, programada con fecha, suspendida).
+- **«Mis solicitudes»** (Ángel, 26-dic): en la computadora (640 o más de ancho) es la misma tabla, los
+  mismos filtros y el mismo panel que «Solicitudes» de la jefatura, sin el médico, con «Nueva
+  solicitud» y, bajo el estado, lo que necesita del médico. En el teléfono, en grupos (Necesita algo
+  de ti, Con fecha, En espera, Terminadas); «Filtros y orden» ordena dentro de cada grupo. Es una
+  sola pieza (`Concentrado`), no una copia. Por ahora no enseña material, sangre, sala, historial ni
+  la espera de las que ya tienen fecha o se suspendieron, y trae las 200 más recientes: la base no
+  manda más.
 - **Estudio vencido**: mientras no se opere, quien mandó la solicitud pone desde «Mis solicitudes» la
   fecha del estudio nuevo (laboratorios, preoperatoria o preanestésica): Hoy, Ayer u otra, y un
   archivo opcional. Ni futura, ni anterior a la que había, ni ya vencida. Nadie más la cambia (la
@@ -141,7 +148,7 @@ Formulario corto, lista de ajustes:
 - **Código al programar (Ángel, 18-dic: «Pedirlo al programar»; 1138).** Si a la cirugía de un
   paciente de Piso le falta el código CIE-9 de la operación (o la estancia no tiene CIE-10), la hoja
   lo pide arriba, antes de la fecha, con su complemento obligatorio; el texto de Piso es la búsqueda
-  inicial y se ofrece al complemento con un toque. Sin ellos no se programa (lo impone la base). Si
+  inicial y, al elegir el código, ya queda en el complemento (26-dic; quirofano.md). Sin ellos no se programa (lo impone la base). Si
   no falta nada, la hoja es la de siempre. Lo programado antes sin código no se inventa: el jefe lo
   ve en «N sin código» y lo completa ahí; no impide moverlo ni publicar.
 - Sala propia: queda programada. Sala colegiada o hueco disponible de otro servicio: entra como

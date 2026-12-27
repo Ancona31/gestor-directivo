@@ -34,7 +34,7 @@
   "src/lib/dominio/fechas.ts": 12,
   "src/lib/dominio/guardias.ts": 3,
   "src/lib/dominio/quincenas.ts": 2,
-  "src/lib/dominio/tablero.ts": 9,
+  "src/lib/dominio/tablero.ts": 8,
   "src/lib/pdf/DocumentoPDF.tsx": 2,
   "src/lib/pdf/plantillas/censo.tsx": 2
 }

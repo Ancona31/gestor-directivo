@@ -78,11 +78,16 @@ async function elegirCie(page: Page, catalogo: "CIE-10" | "CIE-9", texto: string
   await expect(page.getByRole("combobox", { name: new RegExp(`código ${catalogo}`) })).toHaveCount(
     0,
   );
-  // 1136: el complemento es obligatorio; si no se ofreció nada, se escribe uno.
+  // 1136: el complemento es obligatorio; lo escrito ya está puesto
   const complemento = page
     .locator(`[data-buscador-cie="${catalogo === "CIE-10" ? "cie10" : "cie9"}"]`)
     .getByLabel("Complemento");
-  if (!(await complemento.inputValue()).trim()) await complemento.fill(`${texto} de prueba`);
+  // (con los acentos del nombre del código).
+  await expect
+    .poll(async () =>
+      (await complemento.inputValue()).normalize("NFD").replace(/\p{Diacritic}/gu, ""),
+    )
+    .toBe(texto[0]!.toUpperCase() + texto.slice(1));
 }
 
 async function eleccion(page: Page, grupo: string, opcion: string) {
@@ -136,8 +141,13 @@ async function llenarHastaMaterial(page: Page, nss: string, nombre: string) {
   await page.locator('[data-campo="nombre"]').fill(nombre);
   await irAPaso(page, 1);
   await elegirCie(page, "CIE-10", "fractura radio", "S52");
-  await eleccion(page, "¿De qué lado?", "Derecho");
   await elegirCie(page, "CIE-9", "reduccion abierta radio", "79.");
+  // Ya no se pregunta el lado (Ángel, 26-dic): se avisa bajo la operación y lo pone un toque.
+  await expect(page.getByText("¿De qué lado?")).toHaveCount(0);
+  await page.locator('[data-buscador-cie="cie9"] [data-poner-lado="derecho"]').click();
+  await expect(page.locator('[data-buscador-cie="cie9"]').getByLabel("Complemento")).toHaveValue(
+    /derech[oa]$/,
+  );
   await eleccion(page, "¿Requiere material de osteosíntesis?", "Sí");
 }
 
@@ -400,15 +410,21 @@ for (const tamano of [
           "0 de 20 días hábiles",
         );
       } else {
-        await expect(lista).toContainText("En cola");
-        await expect(lista).toContainText(/En la cola desde el .+ · espera 0 de 20 días hábiles/);
+        const renglon = lista.locator("tr[data-solicitud]");
+        await expect(renglon).toContainText("En cola");
+        await expect(renglon.locator(".cs-c-sol")).toContainText("0 días háb.");
       }
       // La píldora RT sale en rojo (más de 100 días).
-      await expect(lista.locator('[data-incapacidad="RT"]')).toHaveAttribute(
-        "data-tono",
-        "prolongada",
-      );
-      await lista.locator("[data-solicitud]").first().click();
+      if (tamano.telefono)
+        await expect(lista.locator('[data-grupo] [data-incapacidad="RT"]')).toHaveAttribute(
+          "data-tono",
+          "prolongada",
+        );
+      else await expect(lista.locator("tr[data-solicitud] .cs-c-inc")).toContainText("RT");
+      await lista
+        .locator("[data-solicitud]:visible")
+        .first()
+        .click({ position: { x: 24, y: 18 } });
       const detalle = page.locator("[data-detalle-solicitud]");
       await expect(detalle.locator('[data-archivos-punto="laboratorios"]')).toContainText("Ver");
       await expect(detalle.locator('[data-archivos-punto="vpa"]')).toContainText("Ver");
@@ -725,7 +741,10 @@ test.describe("recorte de las fotos · escritorio 1280", () => {
 
     // «Mis solicitudes»: los mismos tres botones; la foto de la VPO pasa por el mismo recorte.
     await page.goto("/quirofano/mis-solicitudes");
-    await page.locator("[data-mis-solicitudes] [data-solicitud]").first().click();
+    await page
+      .locator("[data-mis-solicitudes] [data-solicitud]:visible")
+      .first()
+      .click({ position: { x: 24, y: 18 } });
     const detalle = page.locator("[data-detalle-solicitud]");
     expect(
       await tresBotonesEnOrden(detalle.locator('[data-subir-despues="vpo"]'), "mis solicitudes"),
@@ -831,9 +850,20 @@ test("recorte de las fotos sin encimados (solicitud y «Mis solicitudes»): 1440
         enviada = true;
       }
       await page.goto("/quirofano/mis-solicitudes");
-      await page.locator("[data-mis-solicitudes] [data-solicitud]").first().click();
+      await page
+        .locator("[data-mis-solicitudes] [data-solicitud]:visible")
+        .first()
+        .click({ position: { x: 24, y: 18 } });
       const detalle = page.locator("[data-detalle-solicitud]");
       await esperarHidratacion(detalle.locator('[data-subir-despues="vpa"] [data-elegir]').first());
+      // Se mide ya abierto, no mientras el panel entra.
+      await detalle.evaluate((el) =>
+        Promise.all(
+          (el.closest("[data-detalle], dialog") ?? el)
+            .getAnimations()
+            .map((x) => x.finished.catch(() => null)),
+        ),
+      );
       for (const k of ["laboratorios", "vpo", "vpa"] as const)
         fallas.push(
           ...(await tresBotonesEnOrden(

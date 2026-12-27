@@ -438,6 +438,9 @@ begin
     ('app.fn_deshacer_foto(uuid)', '{authenticated}'),
     ('app.fn_deshacer_bateria(uuid)', '{authenticated}'),
     ('app.fn_deshacer_hecho(uuid, uuid)', '{authenticated}'),
+    -- 1406 · Completar con foto y su «Deshacer», juntos.
+    ('app.fn_cerrar_con_fotos(uuid, uuid[], text, uuid)', '{authenticated}'),
+    ('app.fn_deshacer_con_fotos(uuid, uuid)', '{authenticated}'),
     ('app.pendiente_deshecho(public.pendientes)', '{authenticated}'),
     ('app.pendiente_se_deshizo(public.pendientes)', '{authenticated}'),
     ('app.pendiente_se_deshizo_json(public.pendientes)', '{}'),
@@ -721,6 +724,17 @@ begin
     ('app.recien_ingresado_hasta(uuid, timestamptz)', '{}'),
     ('app.guardia_anterior_del_piso()', '{authenticated}'),
     ('app.cirugias_de_la_guardia(date)', '{authenticated}'),  -- 1312
+    -- 1403 · Todo lo que se operó y la entrega tardía: solo leen, con el servicio de la sesión.
+    ('app.cirugias_de_la_entrega(date)', '{authenticated}'),
+    ('app.datos_por_recibir()', '{authenticated}'),
+    ('app.entrega_de_guardia_en(date)', '{authenticated}'),
+    ('app.entrega_por_recibir()', '{authenticated}'),
+    ('app.lo_que_dice_el_cierre(public.cirugias)', '{}'),
+    ('app.entrega_resuelta(uuid, date, timestamptz)', '{}'),
+    ('app.estado_por_recibir(uuid, uuid, timestamptz)', '{}'),
+    ('app.inicio_del_dia_de_guardia(date)', '{authenticated}'),
+    ('app.relevo_por_recibir(uuid, uuid, timestamptz)', '{}'),
+    ('app.vigilar_del_corte(date)', '{authenticated}'),
     ('app.relevo_con_residentes(uuid, date, uuid, uuid)', '{}'),
     ('app.fn_dar_por_entregada(uuid)', '{authenticated}'),
     ('app.fn_pedir_entrega(text, uuid)', '{authenticated}'),
@@ -2147,7 +2161,27 @@ begin
     ('app.fn_mesa_papel_oficial(date[],integer,text)', '{authenticated}'),
     ('app.oficial_aviso(jsonb)', '{}'),
     ('app.mesa_avisos_1175()', '{}'),
-    ('app.fn_mesa_avisos_vistos_1175(uuid[])', '{}');
+    ('app.fn_mesa_avisos_vistos_1175(uuid[])', '{}'),
+    -- 1409 · Agenda del servicio: guardar es del jefe; la lectura, de todo el servicio.
+    ('app.agenda_del_servicio(date,date)', '{authenticated}'),
+    ('app.fn_guardar_ausencia(uuid,uuid,jsonb,jsonb,jsonb,uuid)', '{authenticated}'),
+    ('app.fn_quitar_ausencia(uuid,jsonb,uuid)', '{authenticated}'),
+    ('app.fn_suplente_de_guardia(date,uuid,jsonb,uuid)', '{authenticated}'),
+    ('app.fn_guardar_evento(uuid,jsonb,date,jsonb,uuid)', '{authenticated}'),
+    ('app.fn_quitar_evento(uuid,date,jsonb,uuid)', '{authenticated}'),
+    ('app.fn_marcar_sin_vacaciones(date,date,text,uuid)', '{authenticated}'),
+    ('app.fn_quitar_sin_vacaciones(uuid)', '{authenticated}'),
+    ('app.fn_guardar_reglas_residentes(jsonb,jsonb,uuid)', '{authenticated}'),
+    ('app.fn_decidir_r1(integer,text,jsonb,uuid)', '{authenticated}'),
+    ('app.agenda_ausencia_datos(ausentismos)', '{}'),
+    ('app.agenda_evento_datos(eventos_servicio)', '{}'),
+    ('app.agenda_evento_sin_dia(eventos_servicio,date,jsonb)', '{}'),
+    ('app.agenda_exigir_datos(jsonb,text[],boolean)', '{}'),
+    ('app.agenda_guardia(uuid,date,jsonb,boolean)', '{}'),
+    ('app.agenda_poner_suplente_guardia(personal,date,uuid,jsonb,boolean)', '{}'),
+    ('app.agenda_revisar_quitar(text,uuid,jsonb,jsonb,jsonb)', '{}'),
+    ('app.agenda_soltar_suplentes(personal,date,date)', '{}'),
+    ('app.reglas_residentes_de(uuid)', '{}');
 
   select string_agg(firma, ', ') into culpables
     from lista_blanca where to_regprocedure(firma) is null;
@@ -2592,9 +2626,10 @@ begin
     -- Días quirúrgicos y de consulta (jefe): alta y anulación. Igual: la app usa su función.
     ('asignaciones_semanales', 'INSERT', '{unidad_id,servicio_id,personal_id,dia_semana,actividad}', 'fn_guardar_dias'),
     ('asignaciones_semanales', 'UPDATE', '{anulado_en}', 'fn_guardar_dias'),
-    -- Ausencias (jefe): alta y anulación.
-    ('ausentismos', 'INSERT', '{unidad_id,servicio_id,personal_id,tipo,desde,hasta}', 'registrarAusencia'),
-    ('ausentismos', 'UPDATE', '{anulado_en}', 'anularAusencia'),
+    -- Ausencias (jefe): la app ya usa fn_guardar_ausencia y fn_quitar_ausencia (1409). Lo directo se quita unos días
+    -- después de publicarlo, para no cortar a quien tenga la app abierta de antes.
+    ('ausentismos', 'INSERT', '{unidad_id,servicio_id,personal_id,tipo,desde,hasta}', 'fn_guardar_ausencia'),
+    ('ausentismos', 'UPDATE', '{anulado_en}', 'fn_quitar_ausencia'),
     -- Avisos: marcar leído (el jefe los del servicio; el dispositivo los suyos).
     ('notificaciones', 'UPDATE', '{leida_en}', 'marcarAvisoJefe / marcarAvisoLeido / cerrarMiDispositivo'),
     -- Dispositivos (jefe): revocar.

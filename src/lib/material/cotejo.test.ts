@@ -75,7 +75,12 @@ describe("lectura de las filas del cotejo", () => {
       pendiente: true,
     });
     expect(e.precio).toBe(15000);
-    expect(e.sugerencia).toMatchObject({ clave: "060.725.1741", digito: false, precio: 300 });
+    expect(e.sugerencia).toMatchObject({
+      clave: "060.725.1741",
+      digito: false,
+      empate: false,
+      precio: 300,
+    });
     expect(e.decision).toBeNull();
     expect(tituloDe(e)).toBe("Clavo de húmero");
     expect(elementoDe({ tipo: "x" }).tipo).toBe("cuadra");
@@ -182,6 +187,15 @@ describe("comparar textos como la base", () => {
     ).toEqual(["100", "3.5", "placa", "recta", "tornillo"]);
     expect(fichas("Placa DHS 135°").has("grado")).toBe(true);
     expect(fichas("Placa recta semitubular de 1/3 de tubo").has("1/3")).toBe(true);
+    expect([...fichas("Tornillo de 3.5mm x40, 1/3 y 135°")].sort()).toEqual([
+      "1/3",
+      "135",
+      "3.5",
+      "40",
+      "grado",
+      "tornillo",
+      "x",
+    ]);
   });
 
   it("marca las palabras que el otro texto no trae", () => {
@@ -197,6 +211,11 @@ describe("comparar textos como la base", () => {
     expect(
       resaltar("Clavo intramedular para húmero", "Placa recta").filter((x) => x.marca)[0].texto,
     ).toBe("Clavo intramedular");
+    // La medida pegada a su unidad es la misma medida.
+    expect(resaltar("Placa de 3.5mm", "Placa de 3.5 mm").some((x) => x.marca)).toBe(false);
+    expect(resaltar("Placa de 4.5mm", "Placa de 3.5 mm").filter((x) => x.marca)).toEqual([
+      { texto: "4.5mm", marca: true },
+    ]);
     expect(t.map((x) => x.texto).join("")).toBe(
       "Placas rectas semitubular de 1/3 de tubo, para tornillos de 3.5 mm.",
     );

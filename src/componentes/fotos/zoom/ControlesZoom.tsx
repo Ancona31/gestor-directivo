@@ -8,13 +8,16 @@ import type { ControlZoom } from "./control";
 
 const CIEN = () => 100;
 
+/** Lo que mueven los botones: el zoom de una foto o el del lector de PDF. */
+export type ZoomConBotones = Pick<ControlZoom, "suscribir" | "porcentaje" | "paso" | "a">;
+
 /** «− 100 % +»: un escalón menos, regresar a 100 % y un escalón más. */
 export function ControlesZoom({
   zoom,
   oscuro = false,
   className,
 }: {
-  zoom: ControlZoom;
+  zoom: ZoomConBotones;
   /** Sobre la capa negra de las fotos. */
   oscuro?: boolean;
   className?: string;
