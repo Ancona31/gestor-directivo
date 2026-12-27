@@ -276,7 +276,10 @@ test("mis solicitudes: primero lo que necesita algo del médico", async ({ brows
     await expect(grupos.nth(2)).toContainText(e.espera);
     await medir("mis-solicitudes");
     await grupos.nth(0).getByRole("button").click();
-    await expect(page.locator("[data-detalle-solicitud]")).toContainText("Laboratorios vencidos");
+    await expect(page.locator("[data-detalle-solicitud]")).toContainText("Necesita algo de ti");
+    await expect(page.locator('[data-estudio="laboratorios"][data-abierto]')).toContainText(
+      "Venció el",
+    );
     await page.waitForTimeout(400);
     await medir("mis-solicitudes-detalle", { selector: "dialog[open]" });
   });

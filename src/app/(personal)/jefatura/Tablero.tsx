@@ -725,7 +725,8 @@ function EnConstruccion({
 
 function cuandos(accesos: DatosAvisos, ahora: Date): Record<string, string> {
   const r: Record<string, string> = {};
-  for (const a of [...accesos.avisos, ...accesos.otros]) r[a.id] = cuandoCorto(a.creado, ahora);
+  for (const a of [...accesos.avisos, ...accesos.completas, ...accesos.otros])
+    r[a.id] = cuandoCorto(a.creado, ahora);
   for (const p of accesos.pinesSinAviso) r[`pin-${p.personaId}`] = `hasta las ${hora(p.hasta)}`;
   return r;
 }
