@@ -11,7 +11,7 @@ Solo escribe el PM. Lo terminado se queda hasta cerrar la fase; luego se borra d
 | Base | Separación entre hospitales, avisos en vivo, protección de guardados, cuenta del dueño | Trabajando | 267, 309 (88), 66, 89 y un PR chico con las menores del 260 | `session_01SFKuRUemeSW1rkjuQ37WxE` |
 | Piso | Pacientes, pendientes, guardias, pase de visita, infecciones y egresados | Trabajando | 98, acortar la prueba 1386, 302, 305, 99, 97, 82 con el 102 y 72 | `session_01SFKuRTpUWrqjzvWLP2onoG` (archivadas: `session_01SFKuRXH9DBpd3CVnVuTb31` y `session_01SFKuRXmfDNeWQUJhvYcqnJ`) |
 | Quirófano | Programación, mesa, colegiada, moderador | Trabajando | 300, 306, 86, 96, alergias (76), 111, 73, Ajustes, Colegiada y el 247 | `session_01SFKuRWs5cd9RVzFAgmdX45` (anterior, archivada: `session_01SFKuRV82jVAox9jgV5VHiQ`) |
-| Material | Pedidos, proveedores, contratos y hoja de consumo | Trabajando | 311 (106), 113, comprobar 304, 302 y 306; luego 1396, 74 y 105 | `session_01SFKuRW25L3oviYkABm6fqp` (anterior, archivada: `session_01SFKuRUgfVKUJ9E6H4w4WyE`) |
+| Material | Pedidos, proveedores, contratos y hoja de consumo | Contratos en espera (Ángel, 27-dic); solo catálogo nacional y flujo | Revisar 364, 379 y «Completar protocolo»; borradores de sistemas. El 344 no se une | `session_01SFKuRW25L3oviYkABm6fqp` (anterior, archivada: `session_01SFKuRUgfVKUJ9E6H4w4WyE`) |
 | Acceso | Entradas, códigos, permisos, configuración de personas | Trabajando | 110, 304, revisar 309 y 66, 1400 y 1401 | `session_01SFKuRTtaKXYrWyQCigdLBY` (anterior, archivada: `session_01SFKuRTot3azC5UUBE1FMtK`) |
 | Administrativo | Calendario del servicio, vacaciones, conflictos y contacto con pacientes, incapacidades, reportes | Trabajando, creada el 26-dic | Construir la agenda (117); luego, maqueta de turnos, canal y conflictos | `session_01SFKuRWK719pyq9otiyuVCa` |
 | Indicadores | Tablero con gráficas del manual metodológico | En espera | Fase 14 | `session_01SFKuRYBiZcGUvjX99YFA5v` |
@@ -172,7 +172,6 @@ La última en `develop` es la 1437; la 1417 y la 1423 no se usan. El número se 
 | 1441 | 1441 | Administrativo | PR 343, suplente de fuera; aprobado por Ángel; falta que Acceso vea lo nuevo |
 | 1442 | 1442 | Quirófano | PR 346, suplente de fuera en Quirófano, detrás del 343 |
 | Por dar | Por dar | Quirófano | PR 363, 370 y 371, partes 3 a 5 de la fase 1 (22), en ese orden y detrás del 342; el 370 lleva dos y el 371 una (hoy 1564 a 1566). Material ya pasó el 363 en caf31751 y revisa los otros dos; falta saber si sus capturas de la colegiada cambian lo que se ve |
-| Por dar | Por dar | Material | PR 344, terminaciones de clave (hoy 1422 en su rama); lo pasa Quirófano; espera el sí de Ángel a las capturas |
 | Por dar | Por dar | Acceso | Quitar la escritura directa, días después de encender |
 | 1600 | 1619 | Acceso | Provisionales del 120 |
 | 1620 | 1659 | Administrativo | Provisionales del 118 |
