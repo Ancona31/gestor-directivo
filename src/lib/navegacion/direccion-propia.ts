@@ -25,6 +25,8 @@ let puesta: Puesta | null = null;
 const leidaCon = new Map<string, string>();
 /** Se le está devolviendo a Next esta dirección (ver `sanar`). */
 let sanando: string | null = null;
+/** A lo que se ve se llegó con «atrás» o «adelante», no con un toque a un enlace. */
+let volviendo = false;
 const oyentes = new Set<() => void>();
 
 function fijar(p: Puesta | null) {
@@ -83,20 +85,31 @@ function sanar(leida: string) {
 export function olvidarPropia(url: string) {
   leidaCon.delete(normal(url));
   sanando = null;
+  volviendo = false;
   if (puesta?.deNext === normal(url)) fijar(null);
 }
 
 export const laPusoUnaPantalla = (url: string) => leidaCon.has(normal(url));
 
 /**
- * ¿La pantalla ya había quitado de la barra este dato, con ese valor? Al volver a ella con «atrás», Next la arma otra
- * vez con la dirección que leyó, que sí lo traía, y puede haberla escrito ya en la barra. Se pregunta al montarse.
+ * Un dato de la dirección que se atiende una sola vez (`?programar=`): ¿ya se atendió? Sí, si se volvió con «atrás», o
+ * si la pantalla ya lo quitó de la barra: Next conserva la dirección que leyó, que sí lo traía, y la escribe otra vez
+ * en cada lectura. Un toque nuevo al enlace, aunque sea el mismo, no se ha atendido.
  */
 export function yaSeQuito(dato: string, valor: string): boolean {
-  if (typeof window === "undefined" || !puesta) return false;
+  if (typeof window === "undefined") return false;
+  if (volviendo) return true;
+  if (!puesta) return false;
   if (![puesta.propia, puesta.deNext].includes(enLaBarra())) return false;
   const de = (url: string) => new URL(url, window.location.href).searchParams.get(dato);
   return de(puesta.propia) === null && de(puesta.deNext)?.toLowerCase() === valor.toLowerCase();
+}
+
+/** Quita ese dato de la barra, recién escrita por Next. */
+export function quitarDeLaBarra(dato: string) {
+  const url = new URL(window.location.href);
+  url.searchParams.delete(dato);
+  ponerDireccion(url, enLaBarra());
 }
 
 /** Next llegó a `deNext`. «sanando» y «sanada»: es la vuelta de `sanar`, antes y después. */
@@ -113,6 +126,7 @@ export function alVolverEnLaBarra() {
   const propia = enLaBarra();
   const leida = leidaCon.get(propia);
   sanando = null;
+  volviendo = true;
   fijar(leida ? { propia, deNext: leida } : null);
   if (leida) sanar(leida);
 }

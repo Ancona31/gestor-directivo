@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -169,6 +170,7 @@ import { useDatosMs, useMesMs } from "./useDatosMs";
 import { reacomodar } from "@/lib/dominio/quirofano/mi-servicio/cola";
 import { PendientesMs } from "../PendientesMs";
 import { useAdelantos } from "../useAdelantos";
+import { useAlSoltarLlegada } from "../useAlSoltarLlegada";
 import {
   SelectorDias,
   VistaDiaTel,
@@ -238,6 +240,10 @@ export interface PropsMiServicioTelefono {
   /** «N sin cierre», «N sin código» (lo arma la página). */
   /** `?programar=<estancia|cirugía>`: llega tomada (una vez). */
   programar?: string | null;
+  /** Sube con cada «Programar» que llega con la pantalla ya armada: se suelta la anterior y se toma la nueva. */
+  llegada?: number;
+  /** La que llegó ya no está tomada. */
+  alSoltarLlegada?: () => void;
   /** La programación oficial que toca, solo a moderadores (la franja «Liberar la de mañana»). */
   oficial?: LecturaOficial | null;
   /** Manda pacientes de consulta externa: «Mis solicitudes» y «Solicitar cirugía» en el menú. */
@@ -272,6 +278,8 @@ export function MiServicioTelefono({
   carga,
   urgencias = null,
   programar = null,
+  llegada = 0,
+  alSoltarLlegada,
   solicitaExterna = false,
   rutaAjustes = null,
   oficial = null,
@@ -331,24 +339,26 @@ export function MiServicioTelefono({
     lectura && lectura.dias.includes(carga.dia) ? carga.dia : carga.dia || hoy,
   );
   // `?programar=` de una detenida: la cola se abre en su pestaña para que se vea por qué.
-  const [detenidoInicial] = useState<PestanaCola | null>(() => {
+  const detenidaAlLlegar = (): PestanaCola | null => {
     if (!programar) return null;
     for (const p of ["piso", "externa", "suspendidas"] as const) {
       const i = carga.cola[p].find((x) => x.ref.id.toLowerCase() === programar.toLowerCase());
       if (i?.detenido) return p;
     }
     return null;
-  });
+  };
+  const [detenidoInicial] = useState(detenidaAlLlegar);
   const [pestana, setPestana] = useState<PestanaCola>(detenidoInicial ?? "piso");
   const [filtro, setFiltro] = useState<FiltroCola>(FILTRO_INICIAL);
   const [colaAbierta, setColaAbierta] = useState(!!detenidoInicial);
-  const [tomada, setTomada] = useState<TomadaMs | null>(() => {
+  const tomadaAlLlegar = (): TomadaMs | null => {
     if (!programar) return null;
     const i = [...carga.cola.piso, ...carga.cola.externa, ...carga.cola.suspendidas].find(
       (x) => x.ref.id.toLowerCase() === programar.toLowerCase(),
     );
     return i && !i.detenido ? { item: i, duracionMin: duracionDeItem(i), completo: false } : null;
-  });
+  };
+  const [tomada, setTomada] = useState(tomadaAlLlegar);
   const [moviendo, setMoviendo] = useState<Moviendo | null>(null);
   const [elegir, setElegir] = useState<LugarElegir | null>(null);
   const [fichaId, setFichaId] = useState<string | null>(null);
@@ -363,15 +373,37 @@ export function MiServicioTelefono({
   const conCodigo = useRef(new Set<string>());
   const cuerpo = useRef<HTMLDivElement>(null);
 
-  const { poner } = useDireccionPropia();
-  // `?programar=` ya tomado: fuera de la dirección (recargar no lo repite).
-  useEffect(() => {
-    if (!programar) return;
-    const url = new URL(window.location.href);
-    if (!url.searchParams.has("programar")) return;
-    url.searchParams.delete("programar");
-    poner(url);
-  }, [programar, poner]);
+  // Mantiene la dirección propia: `?programar=` se quita al llegar (MiServicioConectado).
+  useDireccionPropia();
+  const [llegadaVista, setLlegadaVista] = useState(llegada);
+  if (llegada !== llegadaVista) {
+    setLlegadaVista(llegada);
+    const detenida = detenidaAlLlegar();
+    setTomada(tomadaAlLlegar());
+    setMoviendo(null);
+    setColaAbierta(!!detenida);
+    setPestana(detenida ?? "piso");
+    setElegir(null);
+    setFichaId(null);
+    setPrestado(null);
+    setHojasFecha(null);
+    setPregunta(null);
+    setPideCodigo(null);
+    setErrorFicha(null);
+    // Como al abrirla: en el Mes no hay dónde ponerla.
+    setVistaCruda(vistaDeLaDireccion(modo, carga));
+    setDia(carga.dia || hoy);
+  }
+  /** La llegada de ahora, para lo que se quedó a medias con la anterior: ya no pregunta nada. */
+  const llegadaDeAhora = useRef(llegada);
+  useLayoutEffect(() => {
+    llegadaDeAhora.current = llegada;
+  }, [llegada]);
+  useAlSoltarLlegada(
+    programar,
+    tomada && tomada.tipo !== "mover" ? tomada.item.ref.id : null,
+    alSoltarLlegada,
+  );
 
   // La semana del día que se ve. El Mes del plegable no la pide; el del teléfono sí (lista del día).
   const lunesVer = lunesDe(dia);
@@ -619,10 +651,13 @@ export function MiServicioTelefono({
       setTomada(null);
       setElegir(null);
     }
+    const suya = llegadaDeAhora.current;
     iniciar(async () => {
       const r = await guardado;
       if (!seQueda(r)) soltarClave(clave);
       if (!r.ok) {
+        // Ya llegó otra de «Programar»: de esta solo se dice por qué no quedó.
+        if (suya !== llegadaDeAhora.current && !seQueda(r)) return fallo(r, undefined, true);
         if (r.codigo === "festivo")
           return setPregunta({
             titulo: `Es ${lectura.festivos[lugar.fecha] ?? "día festivo"}`,

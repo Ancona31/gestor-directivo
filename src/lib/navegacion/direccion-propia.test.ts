@@ -77,11 +77,18 @@ describe("la dirección que pone la pantalla sin avisarle a Next", () => {
     estarEn("/mesa?tomar=A1");
     expect(yaSeQuito("tomar", "a1")).toBe(false);
     ponerDireccion("/mesa", "/mesa?tomar=A1");
+    // Cada lectura de Next vuelve a escribir la suya.
+    estarEn("/mesa?tomar=A1");
+    expect(yaSeQuito("tomar", "a1")).toBe(true);
+    // Un toque a otra persona sí se atiende.
+    olvidarPropia("/mesa?tomar=B2");
+    estarEn("/mesa?tomar=B2");
+    expect(yaSeQuito("tomar", "b2")).toBe(false);
+    ponerDireccion("/mesa", "/mesa?tomar=B2");
     volverA("/otra");
-    expect(yaSeQuito("tomar", "a1")).toBe(false);
     volverA("/mesa");
     expect(yaSeQuito("tomar", "a1")).toBe(true);
-    expect(yaSeQuito("tomar", "b2")).toBe(false);
+    expect(yaSeQuito("tomar", "b2")).toBe(true);
     // Next ya escribió la que leyó, antes de que la pantalla se monte.
     estarEn("/mesa?tomar=A1");
     expect(yaSeQuito("tomar", "a1")).toBe(true);

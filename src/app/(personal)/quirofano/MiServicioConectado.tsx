@@ -1,10 +1,10 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { MiServicio } from "@/componentes/quirofano/mi-servicio/MiServicio";
 import type { CargaMiServicio } from "@/lib/datos/quirofano/mi-servicio/carga";
 import type { LecturaOficial } from "@/lib/dominio/quirofano/mesa/oficial";
-import { yaSeQuito } from "@/lib/navegacion/direccion-propia";
+import { quitarDeLaBarra, yaSeQuito } from "@/lib/navegacion/direccion-propia";
 import { useQuirofanoEnVivo } from "./_mi-servicio/enVivo";
 
 /**
@@ -30,17 +30,37 @@ export function MiServicioConectado({
   inicioBarra?: ReactNode;
   rutaAjustes: string | null;
 }) {
-  // `?programar=` se toma una vez: al volver con «atrás» no, aunque la página guardada lo traiga. Se decide aquí
-  // porque en el teléfono Mi servicio se monta dos veces.
-  const [atendida] = useState(() =>
-    programarInicial && yaSeQuito("programar", programarInicial) ? programarInicial : null,
+  // Cada toque a «Programar» es una llegada, y se atiende una vez. Next conserva esta pantalla armada al salir: la
+  // siguiente llegada la encuentra como se quedó, quizá con la anterior tomada. Con «atrás» no se llega de nuevo.
+  const [llegada, setLlegada] = useState(() => ({
+    n: 0,
+    id: programarInicial && !yaSeQuito("programar", programarInicial) ? programarInicial : null,
+  }));
+  const montada = useRef(false);
+  // Sin dependencias: la misma persona otra vez no cambia ninguna. Antes de pintar, para que nunca se vea la anterior.
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- no se repite: al atenderla, sale de la barra.
+  useLayoutEffect(() => {
+    const primera = !montada.current;
+    montada.current = true;
+    const id = new URLSearchParams(window.location.search).get("programar")?.toLowerCase();
+    if (!id || id !== programarInicial) return;
+    const nueva = !yaSeQuito("programar", id);
+    quitarDeLaBarra("programar");
+    if (nueva && !primera) setLlegada((x) => ({ n: x.n + 1, id }));
+  });
+  /** Ya se soltó o se programó: si la pantalla se vuelve a montar (girar la tableta), no se toma otra vez. */
+  const alSoltarLlegada = useCallback(
+    () => setLlegada((x) => (x.id === null ? x : { ...x, id: null })),
+    [],
   );
   return (
     <MiServicio
       carga={carga}
       yo={yo}
       enVivo={(v) => <Escucha {...v} yo={yo} />}
-      programarInicial={programarInicial === atendida ? null : programarInicial}
+      programarInicial={llegada.id}
+      llegada={llegada.n}
+      alSoltarLlegada={alSoltarLlegada}
       {...props}
     />
   );
