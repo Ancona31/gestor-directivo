@@ -398,7 +398,7 @@ totales. Si no reconoce clave o descripción, la jefatura señala hoja, fila y c
 **Cotejo (en la base, determinista).** Fichas del texto (`app.fichas_material`): sin acentos,
 plural a singular, «3,5» → «3.5», sin palabras vacías. Tipos: `otra` (el texto no
 coincide, hay un número que el catálogo no trae u otra clave corresponde igual, casi igual o mejor;
-regla completa en la migración 1398), `noesta` (aviso «parece error de un
+regla completa en la migración 1456), `noesta` (aviso «parece error de un
 dígito» si una clave del catálogo difiere en uno o en dos vecinos cambiados), `precio` (más de 3
 veces o menos de un tercio del contrato anterior más reciente del servicio), `grupo` y `clave`
 (ya los trae otro proveedor en esas fechas: «Pasarlo a este proveedor» / «Dejarlo donde está», con

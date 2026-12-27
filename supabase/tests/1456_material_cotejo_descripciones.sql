@@ -1,4 +1,4 @@
--- 1398 · El cotejo del Excel: acepta la misma pieza con otra redacción y marca lo dudoso. Las piezas y los textos son inventados.
+-- 1456 · El cotejo del Excel: acepta la misma pieza con otra redacción y marca lo dudoso. Las piezas y los textos son inventados.
 -- 1. Cada caso con su tipo y su sugerencia.
 -- 2. Mismos permisos y misma forma de las dos funciones.
 -- 3. Lo aplicado no cambia: ni con otro cotejo ni al repetir el envío.
