@@ -229,9 +229,28 @@ $v$]
   ]);
 end $$;
 
--- Al programar, ese laboratorio también nacía como pedido de material de la cirugía. Se anulan los que nadie eligió ni confirmó.
-update public.solicitudes_material m set anulada_en = now()
-  from public.pendientes p
- where p.id = m.pendiente_id and p.servicio_id = m.servicio_id and p.tipo <> 'material_osteosintesis'
-   and m.anulada_en is null and m.estado = 'solicitado' and m.confirmada_en is null
-   and not exists (select from public.solicitud_material_pedidos v where v.solicitud_id = m.id and v.servicio_id = m.servicio_id);
+-- Al programar, ese laboratorio también nacía como pedido de material de la cirugía. Se anula el que sigue tal como nació:
+-- no el que la jefatura eligió (en el panel o por texto: trae su clave u otro nombre), ni el confirmado, ni el de una
+-- cirugía ya hecha. Si en Piso sí se había pedido un material, ese queda como el de la cirugía, igual que al programarla hoy.
+do $$
+declare
+  c public.cirugias;
+begin
+  for c in
+    with quitados as (
+      update public.solicitudes_material m set anulada_en = now()
+        from public.pendientes p
+       where p.id = m.pendiente_id and p.servicio_id = m.servicio_id and p.tipo <> 'material_osteosintesis'
+         and m.anulada_en is null and m.estado = 'solicitado' and m.confirmada_en is null
+         and m.clave_idempotencia is null and m.nombre = left(coalesce(nullif(btrim(p.descripcion), ''), 'Material a medida'), 200)
+         and not exists (select from public.solicitud_material_pedidos v where v.solicitud_id = m.id and v.servicio_id = m.servicio_id)
+         and not exists (select from public.cirugias x
+                          where x.id = m.cirugia_id and x.servicio_id = m.servicio_id and x.estado = 'realizada')
+      returning m.cirugia_id, m.servicio_id)
+    select x.* from quitados q join public.cirugias x on x.id = q.cirugia_id and x.servicio_id = q.servicio_id
+     where x.estado in ('programada', 'suspendida')
+     order by x.creado_en, x.id
+  loop
+    perform app.quirofano_material_de_cirugia(c, true);
+  end loop;
+end $$;
