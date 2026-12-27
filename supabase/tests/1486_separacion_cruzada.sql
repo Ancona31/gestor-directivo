@@ -145,6 +145,7 @@ insert into sin_comparar values
   ('fn_enlace_de_la_tele', 'el id que recibe es el de la dirección nueva; la vista solo se compara con la del servicio de la sesión'),
   ('fn_limite_de_turnos', 'guarda un ajuste del servicio de la sesión: no recibe ids'),
   ('fn_mensaje_de_turnos', 'guarda un ajuste del servicio de la sesión: no recibe ids'),
+  ('fn_textos_de_incapacidad', 'guarda un ajuste del servicio de la sesión: no recibe ids'),
   ('fn_respuestas_de_atencion', 'guarda un ajuste del servicio de la sesión: no recibe ids'),
   ('fn_programacion_enlace', 'el id que recibe es el del enlace nuevo; el visto solo se compara con el del hospital de la sesión'),
   ('registrar_lectura', 'anota en la bitácora propia el id que recibe; no busca con él'),

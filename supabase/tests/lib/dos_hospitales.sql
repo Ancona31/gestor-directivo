@@ -128,6 +128,8 @@ create function pg_temp.datos_de(h text, letra text default 'a') returns table (
     ('entregas_guardia', jsonb_build_object('entrega_por', 5)),
     ('atencion_personas', jsonb_build_object('nombre', 'Paciente ' || letra, 'nss', '990000000' || n, 'agregado', '1M1980OR',
        'curp', 'XAXX800101HYNXXX0' || app.digito_verificador_curp('XAXX800101HYNXXX0'))),
+    ('atencion_comprobantes', jsonb_build_object('tipo', 'error', 'anio', 2026, 'fecha', current_date, 'vence', current_date + 30, 'detalle', 'Dato ' || h,
+       'empresa', 'Empresa ' || h, 'de', null, 'a', null, 'token_hash', sha256(convert_to('comprobante ' || letra, 'UTF8')), 'version_clave', 1)),
     ('atencion_casos', jsonb_build_object('motivo', 'otro', 'texto', 'Dato ' || h)),
     ('ausentismos', jsonb_build_object('suplente_id', null)),
     ('suplencias_guardia', jsonb_build_object('residente_id', 5)),

@@ -497,6 +497,12 @@ begin
     ('app.atencion_inicio(bytea, uuid)', '{service_role}'),
     ('app.atencion_contacto(bytea, uuid, text, text)', '{service_role}'),
     ('app.atencion_escribir(bytea, uuid, public.motivo_turno, text, boolean)', '{service_role}'),
+    -- 1622: Incapacidad.
+    ('app.atencion_comprobante(bytea, uuid, text, uuid, text, text, date, date, uuid, bytea, integer)', '{service_role}'),
+    ('app.atencion_turno_incapacidad(bytea, uuid, text)', '{service_role}'),
+    ('app.atencion_identidad(uuid)', '{}'),
+    ('app.atencion_documento(bytea, text)', '{service_role}'),
+    ('app.fn_textos_de_incapacidad(jsonb, jsonb, uuid)', '{authenticated}'),
     ('app.fn_contestar_caso(uuid, text, text, uuid)', '{authenticated}'),
     ('app.fn_respuestas_de_atencion(jsonb, jsonb, uuid)', '{authenticated}'),
     -- Archivos (0018)
