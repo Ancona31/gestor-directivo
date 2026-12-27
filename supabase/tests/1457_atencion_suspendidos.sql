@@ -252,7 +252,7 @@ begin
   assert not pg_temp.con_expediente(null, null, '1F1960OR'), 'se llama igual, pero nació otro año';
   assert not pg_temp.con_expediente(null, null, '1M1990OR'), 'se llama igual, pero es hombre';
   assert not pg_temp.con_expediente(null, '1990-01-02', '1F1990OR'), 'nació otro día';
-  assert not pg_temp.con_expediente('XBBX900101MYNXXX0' || app.digito_verificador_curp('XBBX900101MYNXXX0'), '1990-01-01', '1F1990OR'), 'tiene otra CURP';
+  assert not pg_temp.con_expediente('XEBX900101MYNXXX0' || app.digito_verificador_curp('XEBX900101MYNXXX0'), '1990-01-01', '1F1990OR'), 'tiene otra CURP';
   perform pg_temp.con_expediente(null, null, '1F1990OR');
 end $$;
 do $$
