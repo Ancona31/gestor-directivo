@@ -142,6 +142,23 @@ describe("TableroDelServicio del lado del servidor", () => {
     expect(html).toMatch(/data-resumen-prioritarios=""[^>]*>al corriente</);
   });
 
+  it("«Cirugías hoy»: las suspendidas se dicen aparte y no suman; si no se leyó, lo dice", () => {
+    const mosaico = (cirugiasHoy: DatosTableroServicio["cifras"]["cirugiasHoy"]) => {
+      const d = vacio();
+      const html = renderToStaticMarkup(
+        <TableroDelServicio d={{ ...d, cifras: { ...d.cifras, cirugiasHoy } }} />,
+      );
+      return /data-kpi="cirugias-hoy"[^]*?<\/a>/.exec(html)![0].replace(/<[^>]*>/g, "|");
+    };
+    expect(mosaico({ total: 5, realizadas: 3, porOperar: 2, suspendidas: 1 })).toMatch(
+      /\|5\|.*3 realizadas · 2 por operar · 1 suspendida/,
+    );
+    expect(mosaico({ total: 0, realizadas: 0, porOperar: 0, suspendidas: 1 })).toMatch(
+      /\|0\|.*ninguna realizada · 1 suspendida/,
+    );
+    expect(mosaico(null)).toContain("No se pudo leer");
+  });
+
   it("ingresos de la guardia previa y de la actual, y una cirugía que dice qué se opera", () => {
     // 10:00 del 17 en la zona de fábrica (UTC−6): previa = 16 07:00 → 17 07:00; actual = desde 17 07:00.
     const ingresos = ingresosDeLaGuardia({
