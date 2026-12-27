@@ -4,9 +4,11 @@ import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
 import { Icono } from "@/componentes/ui";
 import { colorDe } from "@/lib/dominio/quirofano/colores";
+import { etiquetaAlergias } from "@/lib/dominio/quirofano/alergias";
 import { hhmm, textoHoras } from "@/lib/dominio/quirofano/mesa/cadena";
 import { senalDeBloqueo, senalDeCirugia } from "@/lib/dominio/quirofano/mesa/extemporanea";
 import type { CirugiaMesa, EspacioMesa, TurnoMesa } from "@/lib/dominio/quirofano/mesa/tipos";
+import { BurbujaAlergias } from "../alergias/BurbujaAlergias";
 import { datosExtemporaneos, FlechaPorAutorizar } from "./autorizar/MarcaExtemporanea";
 import { ContadorCompromisos } from "./compromisos/ContadorCompromisos";
 import { useMesa, type ContextoMesa } from "./contexto";
@@ -338,9 +340,12 @@ export function Chip({
     c.turno ? m.turnos.get(claveTurno(c.salaId, c.fecha, c.turno)) : undefined,
     m.hoy,
   );
+  // Lo de quien modera se proyecta en la junta: ahí no salen (sí en su detalle).
+  const alergias = m.moderador ? undefined : c.alergias;
   const pista = [
     s?.nombre ?? "Servicio",
     pacienteCorto(c.paciente),
+    etiquetaAlergias(alergias),
     c.complemento,
     horas,
     `tiempo de sala ${duracionTexto(c.duracionMin)}`,
@@ -404,6 +409,7 @@ export function Chip({
           ))}
         </span>
       ) : null}
+      <BurbujaAlergias alergias={alergias} lugar="esquina" />
       {grande && s?.icono ? (
         <span className="mesa-bl-ic" aria-hidden="true">
           <IconoServicio icono={s.icono} tamano={20} etiqueta={s.nombre} />

@@ -438,6 +438,9 @@ begin
     ('app.fn_deshacer_foto(uuid)', '{authenticated}'),
     ('app.fn_deshacer_bateria(uuid)', '{authenticated}'),
     ('app.fn_deshacer_hecho(uuid, uuid)', '{authenticated}'),
+    -- 1406 · Completar con foto y su «Deshacer», juntos.
+    ('app.fn_cerrar_con_fotos(uuid, uuid[], text, uuid)', '{authenticated}'),
+    ('app.fn_deshacer_con_fotos(uuid, uuid)', '{authenticated}'),
     ('app.pendiente_deshecho(public.pendientes)', '{authenticated}'),
     ('app.pendiente_se_deshizo(public.pendientes)', '{authenticated}'),
     ('app.pendiente_se_deshizo_json(public.pendientes)', '{}'),

@@ -297,7 +297,7 @@ declare m public.manejos_conjuntos := pg_temp.marca(pg_temp.k('legado'));
 begin
   assert m.servicio_conjunto = 'Cardiología' and m.motivo = 'Infarto' and m.origen = 'migrado'
      and m.iniciado_en < now() - interval '23 hours' and m.iniciado_por = '00000000-0000-0000-0000-0000000556c1', m::text;
-  assert (pg_temp.e(pg_temp.k('legado'))).estado_motivo = 'Manejo conjunto con Cardiología: infarto';
+  assert (pg_temp.e(pg_temp.k('legado'))).estado_motivo = 'Manejo conjunto con Cardiología: Infarto';
   -- El pendiente se cierra, no se borra; ya no hay pendientes «a cargo» abiertos.
   assert (select estado = 'resuelto' and cierre_decision = 'hecho' and cerrado_por is null
             from public.pendientes where estancia_id = pg_temp.k('legado') and tipo = 'a_cargo_otro_servicio');

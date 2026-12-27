@@ -11,6 +11,7 @@ export * from "./etiquetas";
 export * from "./solicitud";
 export * from "./ya-hecho";
 export * from "./ciclo";
+export * from "./fotos-del-cierre";
 export * from "./material";
 export * from "./cirugia-programada";
 export type * from "./fila";

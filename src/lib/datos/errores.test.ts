@@ -163,9 +163,12 @@ function errorCensoAntes(error: {
   const mensaje =
     codigo === "sin_permiso" && /permission denied/i.test(error.message)
       ? "Tu sesión no tiene permiso para esta acción."
-      : codigo === "desconocido"
-        ? `No se pudo completar la operación (${error.message}).`
-        : error.message;
+      : codigo === "desconocido" && !code
+        ? // 26-dic: sin código es que la base no contestó; ya no se enseña el texto técnico.
+          "No hubo respuesta. Revisa la conexión y vuelve a intentarlo."
+        : codigo === "desconocido"
+          ? `No se pudo completar la operación (${error.message}).`
+          : error.message;
   return new ErrorCenso(codigo, mensaje, code);
 }
 
