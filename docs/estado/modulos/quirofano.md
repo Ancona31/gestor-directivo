@@ -455,3 +455,7 @@ Buscado en todo `src/` y en las 1,687 funciones vigentes de la base local. Ni un
   - **374 (e2db475bd):** al quedar en verde, y con el visto bueno de Base, avisar al Project Manager; lo une en cuanto esté. **Luego el 345 (7c13470e2)**, cuya prueba de base se repitió una vez: si vuelve a fallar por la limpieza, esperar al 374 y traer `develop`, sin repetir.
 - **27-dic, 11:35 UTC:** Administrativo, 373 corregido (8f6682925): pasa; con dos notas que no detienen (la cirugía ya hecha y sin cierre se lee «en espera»; la de fecha pasada tapa a la que sí espera). Falta su prueba de navegador. 370 y 371: CI en verde, sin comentarios.
 - **27-dic, 11:45 UTC:** en verde 345 (listo para unir, avisado), 374 (falta Base) y 359 (falta Material). El 342 no choca con `develop` tras el 333; se sube al entrar el 345.
+- **27-dic, 12:05 UTC (manda sobre lo anterior):**
+  - **345 unido (1424).**
+  - **342 subido en fcdc3124d** (1425 a 1429, `develop` hasta el 345): CI rápido en verde, 4969 unitarias; `programar-la-ultima`, el material de cada cirugía y el QR en verde en el navegador; corren las demás (`aju-e3.log`). Página con lo nuevo a la vista, enviada al Project Manager: https://claude.ai/artifact/6V55nZ3HwrVtbo66DQLS6e. Falta que lo una (se le pidió confirmar quién lo revisó).
+  - La pila `enl-supa` (63322) tiene hoy las migraciones de `wt-ajustes`; para volver a probar el 359 en el navegador hay que reiniciarla con `wt-toque`.
