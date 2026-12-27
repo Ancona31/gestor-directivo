@@ -399,8 +399,6 @@ test.describe("capturas", () => {
           await page.goto(ruta);
           await expect(page.locator("h1:visible").first()).toBeVisible();
           await page.waitForLoadState("networkidle");
-          if (nombre === "ficha-medico")
-            await page.locator('[data-seccion="datos"] summary:visible').first().click();
           await page.waitForTimeout(600);
           await page.screenshot({
             path: `${RAIZ}/${ancho}-${tema === "light" ? "claro" : "oscuro"}-${nombre}.png`,

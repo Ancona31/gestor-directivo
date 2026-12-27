@@ -2,15 +2,7 @@
  * Atención a pacientes, del lado del paciente (docs/especificacion/atencion-a-pacientes.md §3): lo que escribe para entrar, su
  * contacto y todo lo que puede leer. Puro. La base vuelve a comprobar cada dato (1439).
  */
-import {
-  horaCorta,
-  horarioCorto,
-  leerTurnosDeHoy,
-  lista,
-  mensajeDeFabrica,
-  objeto,
-  siHay,
-} from "./atencion";
+import { leerTurnosDeHoy, lista, porQueSinTurno, objeto, siHay } from "./atencion";
 import {
   COMPROBANTE_VACIO,
   conLosDeFabrica,
@@ -197,7 +189,6 @@ export function leerInicio(
   const t = leerTurnosDeHoy(o);
   const [turno] = lista([o.turno].filter(Boolean));
   const [respuesta] = lista([o.respuesta].filter(Boolean));
-  const abierto = !!t.config && t.quedan > 0;
   return {
     nombre: String(o.nombre),
     telefono: siHay(o.telefono),
@@ -213,14 +204,10 @@ export function leerInicio(
     medicos: lista(o.medicos).map((m) => ({ id: String(m.id), nombre: String(m.nombre) })),
     textos: conLosDeFabrica(leerTextosGuardados(o.textos)),
     comprobantes: leerComprobantes(o.comprobantes, direccion),
-    haySuTurno: conQr && abierto && o.abre !== true,
+    haySuTurno: conQr && !porQueSinTurno(t),
     sinTurno: !conQr
       ? "Para hablar con el jefe, saque su turno en el hospital, con el QR de la pantalla."
-      : !abierto
-        ? `Por hoy ya no hay turnos. ${t.mensaje ?? mensajeDeFabrica(t)}`
-        : o.abre === true
-          ? `Los turnos se dan ${horarioCorto(t.config!)}. Vuelva a las ${horaCorta(t.config!.abre)}.`
-          : null,
+      : porQueSinTurno(t),
   };
 }
 
