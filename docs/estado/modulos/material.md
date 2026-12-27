@@ -614,3 +614,9 @@ Rama `material-terminaciones` (ya subida, sin PR; `/home/user/wt/vdev`; contiene
 - **400 en `be1a28c30`: contestado «pasa»**, MCP sí, a Quirófano y al PM.
 - **121 parte 2 y hora del hospital (`b1d0fa4e6`):** código leído completo, sin fallas; la hora llega bien también con PIN y a quien solo modera. Solo una nota: `leerZonaDeLaUnidad` da la hora de fábrica a la sesión de la colegiada con PIN; hoy no se alcanza, porque toda acta guarda su hora desde la 0992. Pruebas corriendo sobre `b1d0fa4e6`, que trae las dos (`/home/user/wt/r400`, base `nav400`).
 - **Pedido 124 (1475)** de Quirófano, después de esas dos: rama `qx-registro-por-error`, `70c4a4f0e`; suyo solo ese commit (`git show 70c4a4f0e`). Mirar el uso de `material_al_quitar_cirugia` y `material_al_regresar_cirugia`, y el orden de la marca de anulada en la urgencia (`material_cuando` la mira). Pruebas: 1475, caso f de `concurrencia_egreso_con_cirugia.sh`, 1424, 1461, 1413, 1486–1488, 999.
+
+### 27-dic, 23:00 UTC
+- **121 parte 2 (`d30900932`) y hora del hospital (`b1d0fa4e6`): contestado «pasa»**, MCP sí, a Quirófano y al PM. Navegador 51 de 51.
+- **124 (1475, `70c4a4f0e`): contestado «no pasa»**, una falla media: la externa pierde al separarse el pedido hecho en Piso que esperaba cirugía (`cirugia_id` vacío). Arreglo probado y mandado: antes de separar, ligar a la cirugía el pedido que da `app.material_destino`. **Falta:** con el sha nuevo, ver solo ese cambio y correr 1475, 1424, 1413 y los dos casos (pedido antes de ligar; externa sin fecha).
+- `/home/user/wt/r400` (en `70c4a4f0e`) y la base `r400sql` se quedan hasta ese sha; luego se borran.
+- Siguen esperando: sha nuevo del 388, pedido 72 de Piso y el 392 (lo une el PM).
