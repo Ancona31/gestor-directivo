@@ -133,7 +133,7 @@ create function pg_temp.datos_de(h text, letra text default 'a') returns table (
     ('atencion_quejas', jsonb_build_object('anio', 2026, 'fecha', current_date, 'texto', 'Dato ' || h, 'cambio_motivo', 'Dato ' || h, 'cambio_fecha', current_date,
        'cambio_vence', current_date + 30, 'token_hash', sha256(convert_to('queja ' || letra, 'UTF8')), 'version_clave', 1)),
     ('atencion_casos', jsonb_build_object('motivo', 'conflicto', 'texto', 'Dato ' || h)),
-    ('atencion_fechas_vistas', jsonb_build_object('fecha', ((ahora + interval '1 day') at time zone coalesce(app.zona_horaria_servicio(pg_temp.id_de(h)), 'America/Mexico_City'))::date)),
+    ('atencion_fechas_vistas', jsonb_build_object('fecha', ((ahora + interval '1 day') at time zone case pg_temp.hospital_de(h) when 'a' then 'America/Mexico_City' else 'America/Tijuana' end)::date)),
     ('ausentismos', jsonb_build_object('suplente_id', null)),
     ('suplencias_guardia', jsonb_build_object('residente_id', 5)),
     ('decisiones_r1', jsonb_build_object('anio', 2026)),
