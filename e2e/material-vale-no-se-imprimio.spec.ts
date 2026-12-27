@@ -119,18 +119,19 @@ test("imprimir y corregir: desde el panel y desde la tarjeta", async ({ page }) 
   await expect.poll(() => vale(id)).toBe("false|0|solicitado");
   await expect(otraVez.locator("[data-corregir-impresion]")).toHaveCount(0);
 
-  // 3. Sin red no se dice que quedó: se dice que no se anotó y se puede repetir.
+  // 3. Si no se pudo guardar no se dice que quedó: se dice que no se anotó y se puede repetir.
+  const guardar = "**/censo**";
   await otraVez.getByRole("button", { name: "Imprimir solicitud" }).click();
   await expect(
     solicitudAbierta(page).getByRole("button", { name: "Imprimir", exact: true }),
   ).toBeEnabled({ timeout: 45_000 });
-  await page.context().setOffline(true);
+  await page.route(guardar, (r) => (r.request().method() === "POST" ? r.abort() : r.continue()));
   await imprimir(page, 1);
   await volver(page);
   const falla = page.getByRole("status").filter({ hasText: "No se anotó como impresa" });
   await expect(falla).toBeVisible({ timeout: 20_000 });
   expect(vale(id)).toBe("false|0|solicitado");
-  await page.context().setOffline(false);
+  await page.unroute(guardar);
   await falla.getByRole("button", { name: "Volver a intentar" }).click();
   await expect.poll(() => vale(id)).toBe("true|1|solicitado");
 });
