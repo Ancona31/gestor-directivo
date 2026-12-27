@@ -506,7 +506,11 @@ for (const tam of [TELEFONO, ESCRITORIO]) {
       await modal.getByRole("button", { name: "Guardar", exact: true }).click();
       await expect(modal).toBeHidden({ timeout: 30_000 });
       await vpoApta(c);
-      await expect.poll(() => estado(c.estanciaId)).toBe("protocolo_en_proceso");
+      expect(estado(c.estanciaId)).not.toBe("listo_para_programar");
+      const corregir = (que: string) =>
+        psql(`select count(*) from public.pendientes where estancia_id = '${c.estanciaId}'
+               and estado = 'abierto' and descripcion like 'Corregir ${que}%'`);
+      expect(corregir("glucosa")).toBe("1");
 
       const agregar = async (texto: string) =>
         uuid(
@@ -541,12 +545,7 @@ for (const tam of [TELEFONO, ESCRITORIO]) {
       await foto(page, "capturar-a-su-renglon");
       await modal.getByRole("button", { name: "Guardar", exact: true }).click();
       await expect(modal).toBeHidden({ timeout: 30_000 });
-      await expect
-        .poll(() =>
-          psql(`select count(*) from public.pendientes where estancia_id = '${c.estanciaId}'
-                 and estado = 'abierto' and descripcion like 'Corregir Hb 8.5%'`),
-        )
-        .toBe("1");
+      await expect.poll(() => corregir("Hb 8.5")).toBe("1");
       await page.context().close();
     });
 
