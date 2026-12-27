@@ -1,4 +1,4 @@
-/** Las juntas de la semana que otra persona ya cambió (1468): cómo se veían y cómo se dicen. Puro. */
+/** Las juntas de la semana que otra persona ya cambió (1443): cómo se veían y cómo se dicen. Puro. */
 import { congelar, type DatoCambiado, type Visto } from "@/lib/dominio/guardado";
 import { cuando, nombreDiaIso, textoApertura, textoRango, type Junta } from "./ciclo";
 import { mayuscula } from "./dia";

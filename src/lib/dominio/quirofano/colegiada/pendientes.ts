@@ -73,7 +73,7 @@ export interface ServicioDelHospital {
 
 export interface MisPendientes {
   hoy: string;
-  /** La zona del hospital (1468). */
+  /** La zona del hospital (1443). */
   zona: string | null;
   servicio: ServicioDelHospital | null;
   anotadasHoy: number;

@@ -1,4 +1,4 @@
--- 1466 · Compromisos de la junta sin pisarse, con dos hospitales (lib/quirofano_dos_personas.sql). El mismo dato choca y
+-- 1441 · Compromisos de la junta sin pisarse, con dos hospitales (lib/quirofano_dos_personas.sql). El mismo dato choca y
 -- dice qué hay y quién; «poner lo mío» entra; repetir la clave no guarda otra vez, y si otra persona ya lo cambió, choca; apagado o sin lo visto, como antes; la
 -- vecina no lo encuentra y el aviso no le dice nada; quien modera sin ser jefe, la misma regla.
 begin;

@@ -1,4 +1,4 @@
--- 1468 · Juntas de la semana y cirugías pendientes de la colegiada sin pisarse, con dos hospitales
+-- 1443 · Juntas de la semana y cirugías pendientes de la colegiada sin pisarse, con dos hospitales
 -- (lib/quirofano_dos_personas.sql). Datos distintos se guardan los dos; el mismo choca y dice qué hay y quién; «Deshacer»
 -- solo deshace lo propio; apagado o sin lo visto, como antes; la vecina no las encuentra; quien modera sin ser jefe, la misma regla.
 begin;

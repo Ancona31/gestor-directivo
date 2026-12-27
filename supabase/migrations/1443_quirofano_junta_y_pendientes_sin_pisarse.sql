@@ -1,4 +1,4 @@
--- 1468 · Quirófano: las juntas de la semana y las cirugías pendientes de la colegiada sin pisarse (fase 1 de guardados,
+-- 1443 · Quirófano: las juntas de la semana y las cirugías pendientes de la colegiada sin pisarse (fase 1 de guardados,
 -- lo que faltaba de la pieza 12; docs/propuestas/fase-1-guardados.md). Parte de las versiones vigentes; parámetros
 -- nuevos, opcionales y al final.
 --

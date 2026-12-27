@@ -1,4 +1,4 @@
--- 1471 · Mensaje claro al cancelar una de otro servicio, con dos hospitales (lib/quirofano_dos_personas.sql). La de un
+-- 1445 · Mensaje claro al cancelar una de otro servicio, con dos hospitales (lib/quirofano_dos_personas.sql). La de un
 -- internado con su protocolo completo se sigue rechazando a quien es de otro servicio, y ahora dice quién puede; su jefe y
 -- su suplente la quitan; las que hoy se pueden quitar se siguen pudiendo; quien modera sin ser jefe, igual; la vecina no la ve.
 begin;

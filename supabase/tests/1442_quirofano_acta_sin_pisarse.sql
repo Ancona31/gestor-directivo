@@ -1,4 +1,4 @@
--- 1467 · Foto del acta sin pisarse, con dos hospitales (lib/quirofano_dos_personas.sql). Quitar o reemplazar la foto solo
+-- 1442 · Foto del acta sin pisarse, con dos hospitales (lib/quirofano_dos_personas.sql). Quitar o reemplazar la foto solo
 -- afecta a la que se tenía a la vista; si ya es otra, se dice quién y cuándo. Apagado o sin lo visto, como antes; la vecina no lo encuentra; quien modera sin ser jefe, la misma regla.
 begin;
 \ir lib/quirofano_dos_personas.sql

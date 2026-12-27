@@ -512,7 +512,7 @@ export async function guardarCompromiso(
     datos: DatosCompromiso;
     version?: number;
     clave?: string;
-    /** Al corregir uno ya anotado: lo que se toca, como se veía (1466). */
+    /** Al corregir uno ya anotado: lo que se toca, como se veía (1441). */
     visto?: Visto<CompromisoVisto>;
   },
 ): Promise<ResultadoMesa<{ id: string }>> {
@@ -559,7 +559,7 @@ export async function revisarCompromiso(
     id: string;
     estado: EstadoCompromiso;
     version?: number;
-    /** Cómo se veía al tocar (1466). */
+    /** Cómo se veía al tocar (1441). */
     visto?: Visto<{ estado: EstadoCompromiso }>;
     clave?: string;
   },

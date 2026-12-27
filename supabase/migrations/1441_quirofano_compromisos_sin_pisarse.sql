@@ -1,4 +1,4 @@
--- 1466 · Quirófano: los compromisos de la junta sin pisarse (fase 1 de guardados, pieza 6;
+-- 1441 · Quirófano: los compromisos de la junta sin pisarse (fase 1 de guardados, pieza 6;
 -- docs/propuestas/fase-1-guardados.md). Parte de las versiones vigentes; parámetros nuevos, opcionales y al final.
 --
 -- Antes: Ana marca «Cumplido»; Beto, con la junta pasada abierta desde antes, marca «No cumplido» y queda lo de Beto,

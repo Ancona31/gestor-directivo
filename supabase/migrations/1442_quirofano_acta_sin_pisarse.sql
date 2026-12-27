@@ -1,4 +1,4 @@
--- 1467 · Quirófano: la foto del acta sin pisarse (fase 1 de guardados, pieza 8;
+-- 1442 · Quirófano: la foto del acta sin pisarse (fase 1 de guardados, pieza 8;
 -- docs/propuestas/fase-1-guardados.md). Parte de las versiones vigentes; parámetros nuevos, opcionales y al final.
 --
 -- Reproducido (supabase/tests/guardados_quirofano.sh): Beto, que veía el acta sin foto, reemplaza la que Ana ya subió;

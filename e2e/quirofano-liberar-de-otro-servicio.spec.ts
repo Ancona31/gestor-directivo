@@ -13,7 +13,7 @@ import {
 } from "./apoyo/supabase";
 
 /**
- * Liberar en la mesa la cirugía de un internado de otro servicio (1471): quien modera y es jefe de otro servicio no puede,
+ * Liberar en la mesa la cirugía de un internado de otro servicio (1445): quien modera y es jefe de otro servicio no puede,
  * y se le dice quién sí; no se cambia nada. En computadora y a 390 px. Datos ficticios.
  */
 test.skip(!haySupabase, motivoSinSupabase);

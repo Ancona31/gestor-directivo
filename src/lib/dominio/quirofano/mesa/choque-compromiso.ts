@@ -1,4 +1,4 @@
-/** Un compromiso de la junta que otra persona ya cambió (1466): cómo se veía y cómo se dice. Puro. */
+/** Un compromiso de la junta que otra persona ya cambió (1441): cómo se veía y cómo se dice. Puro. */
 import type { DatoCambiado } from "@/lib/dominio/guardado";
 import { ESTADO_COMPROMISO } from "./junta";
 

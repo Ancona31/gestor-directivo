@@ -1,4 +1,4 @@
--- 1471 · Quirófano: mensaje claro al cancelar una de otro servicio.
+-- 1445 · Quirófano: mensaje claro al cancelar una de otro servicio.
 --
 -- Al soltar la cirugía de un paciente internado, su «Programar» renace en Piso a nombre de quien la quitó. Si esa persona
 -- es de otro servicio, la base lo rechaza y salía el error crudo de una llave. Los permisos no cambian: la que hoy se
