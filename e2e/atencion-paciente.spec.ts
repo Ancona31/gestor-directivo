@@ -254,7 +254,9 @@ test("Queja: queda con folio, pide otro médico y solo la ve el jefe", async ({ 
   await tel.getByRole("button", { name: "Hacer mi solicitud" }).click();
   const hoja = tel.getByRole("article", { name: "Solicitud de cambio de médico tratante" });
   await expect(hoja).toContainText("Quiero otra opinión");
-  await expect(hoja).toContainText(folio);
+  // La hoja pasa por otras manos: su folio va sin lo último.
+  await expect(hoja).toContainText(folio.slice(0, -5));
+  await expect(hoja).not.toContainText(folio);
   await expect(hoja).not.toContainText("No me explicó");
   await tel.getByRole("button", { name: "Terminar" }).click();
 

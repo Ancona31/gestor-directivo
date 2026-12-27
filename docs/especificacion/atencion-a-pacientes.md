@@ -77,7 +77,7 @@ En las tres últimas va con su médico tratante en los días y el horario de su 
 - QR pequeño: abre **solo ese documento**, con dirección imposible de adivinar, y vence a los 30 días. (Á el QR; PM el plazo)
 - Quien no tenga impresora lo imprime en el módulo de TAOD con ese QR. (Á)
 
-**Solicitud de cambio de médico tratante** («esta bien el documento»), con el mismo folio de la queja:
+**Solicitud de cambio de médico tratante** («esta bien el documento»), con el folio de la queja sin sus cuatro últimas letras o números, porque la hoja pasa por otras manos (PM):
 > Yo, [nombre], con número de afiliación […], paciente del servicio de [servicio], deseo cambiar de médico tratante para recibir una segunda opinión. Actualmente me atiende: [médico]. Motivo: […]
 > **Para el Técnico de Atención y Orientación al Derechohabiente (TAOD).** El servicio de [servicio] solicita su apoyo para dar seguimiento a la queja de este paciente y resolver su cambio de médico tratante. Favor de acompañarlo con el asistente médico del servicio para que se le asigne una cita de primera vez prioritaria, lo antes posible, con otro médico según disponibilidad.
 
