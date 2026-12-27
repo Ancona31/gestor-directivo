@@ -146,3 +146,6 @@ comment on function app.fn_descartar_foto_acta(uuid, uuid) is
 
 comment on function app.fn_enlace_envio_automatico(boolean) is
   'guardado: encendido o apagado; si otra persona ya lo cambió, quedó como se quería y repetirlo deja lo mismo';
+
+comment on function app.fn_quitar_foto_acta(uuid, jsonb, uuid) is
+  'guardado: lo compara app.quirofano_revisar (1463), también al repetir';

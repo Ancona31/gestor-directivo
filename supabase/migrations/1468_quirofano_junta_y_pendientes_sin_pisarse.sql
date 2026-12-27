@@ -475,3 +475,12 @@ begin
                              where p.unidad_id = q.unidad and p.servicio_hospital_id = q.servicio_hospital
                                and p.liberada_en is null and p.fecha >= v_hoy), '[]'::jsonb));
 end $$;
+
+comment on function app.fn_guardar_junta(uuid, jsonb, integer, jsonb, uuid) is
+  'guardado: lo compara app.quirofano_revisar (1463), también al repetir';
+comment on function app.fn_editar_pendiente(uuid, jsonb, integer, jsonb, uuid) is
+  'guardado: lo compara app.quirofano_revisar (1463), también al repetir';
+comment on function app.fn_quitar_pendiente(uuid, integer, jsonb, uuid) is
+  'guardado: lo compara app.quirofano_revisar (1463), también al repetir';
+comment on function app.fn_restaurar_pendiente(uuid, jsonb, uuid) is
+  'guardado: lo compara app.quirofano_revisar (1463), también al repetir';
