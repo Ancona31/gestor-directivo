@@ -75,6 +75,7 @@ import {
 import { ESPERA_TRASLADO, YA_ESTABA_EGRESADO } from "@/lib/dominio/censo/salidas";
 import type { CamaApartada } from "./camas-apartadas";
 import {
+  codigoDe,
   EmbudoPasos,
   useGuardarAparte,
   type ChoqueDelEmbudo,
@@ -875,7 +876,7 @@ export function EmbudoActualizar({
                   },
                   textoDeshecho: "Sigue esperando a que mejore",
                 });
-              return r.ok ? { ok: true } : { ok: false, codigo: "dato", error: r.error };
+              return r.ok ? { ok: true } : { ok: false, codigo: codigoDe(r), error: r.error };
             }
             const v = (a.u ?? o?.valor) as ValorActualizacion;
             const irse = v === "puede_irse" ? egresoPorMotivo(a.sin_cirugia) : null;

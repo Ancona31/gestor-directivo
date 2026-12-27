@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { tarjetaVista } from "./apoyo/avisos";
 import {
   PIN_DE_PRUEBA,
   dispositivoDe,
@@ -101,6 +102,7 @@ for (const ancho of [320, 1280]) {
     await t.getByRole("button", { name: /^Cerrar/ }).click();
     await expect(t).toHaveCount(0);
     await opcion(page, "103").click();
+    await tarjetaVista(page);
     await t.getByRole("button", { name: "Poner la 103" }).click();
     await expect(resultado(page)).toHaveText("Cama 103", { timeout: 20_000 });
     expect(await estancia(estanciaId)).toMatchObject({ cama: "103" });
@@ -114,6 +116,7 @@ for (const ancho of [320, 1280]) {
     await abrirCama(page, estanciaId);
     await otra("fn_cambiar_cama", { p_estancia: estanciaId, p_cama: "104" });
     await opcion(page, "101").click();
+    await tarjetaVista(page);
     await t.getByRole("button", { name: "Dejar la 104" }).click();
     await page.waitForURL(/\/censo(\?|$)/);
     expect(await estancia(estanciaId)).toMatchObject({ cama: "104" });
@@ -137,6 +140,7 @@ for (const ancho of [320, 1280]) {
       await expect(renglon(t, "ahora")).toContainText("377", { timeout: 20_000 });
       await expect(renglon(t, "ahora")).toContainText(/Dos · \d\d:\d\d/);
       expect(await estancia(estanciaId)).toMatchObject({ cama: "377" });
+      await tarjetaVista(page);
       await t.getByRole("button", { name: "Poner la 355" }).click();
       await expect(resultado(page)).toHaveText("Cama 355", { timeout: 20_000 });
       expect(await estancia(estanciaId)).toMatchObject({ cama: "355" });
@@ -299,6 +303,7 @@ test("«Liberar y usar»: cambian los dos, y «Deshacer» regresa a los dos", as
   const t = tarjeta(page, "Ya lo cambiaron de cama");
   await expect(renglon(t, "ahora")).toContainText("603", { timeout: 20_000 });
   expect(await estancia(f.estanciaId)).toMatchObject({ cama: "601" });
+  await tarjetaVista(page);
   await t.getByRole("button", { name: "Poner la 601" }).click();
   await expect(resultado(page)).toHaveText("Cama 601", { timeout: 20_000 });
   expect(await estancia(estanciaId)).toMatchObject({ cama: "601" });
@@ -437,6 +442,7 @@ test("dónde espera cama: el lugar pregunta; solo la hora no borra lo de otra pe
   expect(await salidos(t)).toEqual([]);
   await foto(page, "espera-320");
   expect(donde()).toBe("recuperacion -");
+  await tarjetaVista(page);
   await t.getByRole("button", { name: "Dejar «Recuperación»" }).click();
   await expect(t).toHaveCount(0);
 
@@ -590,6 +596,7 @@ for (const encendida of [false, true])
     expect(
       psql(`select count(*) from public.salidas_operado where estancia_id = '${estanciaId}'`),
     ).toBe("0");
+    await tarjetaVista(page);
     await t.getByRole("button", { name: "Dejar lo que ya dice" }).click();
     await expect(resultado(page)).toHaveText("En evolución", { timeout: 20_000 });
     expect(await estancia(estanciaId)).toMatchObject({ grave_motivo: "Choque séptico" });

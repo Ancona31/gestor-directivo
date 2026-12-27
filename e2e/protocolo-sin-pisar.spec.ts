@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
+import { avisoVisto } from "./apoyo/avisos";
 import { entrarComoResidente, sembrarCensoIngreso } from "./apoyo/censo";
 import { esperarHidratacion } from "./apoyo/reposo";
 import { camasDelCatalogo, pacienteEn } from "./apoyo/salidas";
@@ -165,6 +166,7 @@ for (const c of CASOS) {
     await expect(aviso(page, c.dato)).toContainText(c.dice, T);
     await expect(page.locator(c.sigue[0])).toContainText(c.sigue[1]);
     // Otro toque: se guarda lo suyo.
+    await avisoVisto(page);
     await guardar(page);
     await guardado(page);
     if (c.mias) expect(c.mias(d)).toBe(1);
@@ -222,6 +224,7 @@ test("un borrador que no dice qué se veía avisa", async ({ page }) => {
   await guardar(page);
   await expect(pantalla(page)).toContainText("No se sabe si algo del paciente cambió", T);
   expect(d.mias("valoraciones")).toBe(0);
+  await avisoVisto(page);
   await guardar(page);
   await guardado(page);
   expect(d.mias("valoraciones")).toBe(1);

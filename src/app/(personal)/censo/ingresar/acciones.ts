@@ -14,13 +14,13 @@ import {
   type ClavesProtocolo,
   type IngresoHecho,
   type Respuesta,
+  type RespuestaProtocolo,
 } from "@/lib/datos/censo/ingreso-completo";
 import type { PacientePorNss } from "@/lib/datos/censo";
 import { buscarCie9 } from "@/lib/datos/quirofano/cie";
 import type { CirugiaLigable } from "@/lib/datos/quirofano/paso-externa";
 import type { OpcionCie } from "@/lib/dominio/quirofano/cie";
 import { clienteServidor } from "@/lib/datos/servidor";
-import type { EstadoEstancia } from "@/lib/dominio/censo";
 import type {
   DatosEmbudoIngreso,
   DatosProtocolo,
@@ -104,8 +104,9 @@ export async function guardarProtocolo(entrada: {
   falta: FaltaProtocolo;
   datos: DatosProtocolo;
   claves: ClavesProtocolo;
-  pendientes?: { vpo: string | null; vpa: string | null };
-}): Promise<Respuesta<{ estado: EstadoEstancia }>> {
+  pendientes: { vpo: string | null; vpa: string | null };
+  visto: unknown;
+}): Promise<RespuestaProtocolo> {
   const c = await captura();
   if (c === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
   if (!c) return { ok: false, codigo: "sesion", error: SIN_SESION };

@@ -181,3 +181,80 @@ export function vigenteValido(x: unknown): Vigente | null {
     }),
   };
 }
+
+export type DatoVigente = keyof Vigente;
+
+/** El mismo contenido da el mismo texto, venga en el orden que venga. */
+const enTexto = (x: unknown): string =>
+  JSON.stringify(x, (_, v: unknown) =>
+    v && typeof v === "object" && !Array.isArray(v)
+      ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1)))
+      : v,
+  ) ?? "";
+
+/** Para comparar. Los pendientes, sin su orden: marcar uno como prioritario los reacomoda y no cambia cuáles son. */
+export const firmaDe = (v: Partial<Vigente>, d: DatoVigente): string =>
+  enTexto(d === "pendientes" ? [...(v.pendientes ?? [])].sort() : v[d]);
+
+/** De `datos`, los que ya no son como se vieron. */
+export const loQueYaNoEsIgual = <D extends DatoVigente>(
+  visto: Partial<Vigente>,
+  ahora: Partial<Vigente>,
+  datos: readonly D[],
+): D[] => datos.filter((d) => firmaDe(visto, d) !== firmaDe(ahora, d));
+
+/** Lo que se guarda en «Completar protocolo», y por tanto lo que se compara antes. */
+export const DATOS_DEL_PROTOCOLO = ["vpo", "vpa", "labs", "estudios"] as const;
+export type DatoDelProtocolo = (typeof DATOS_DEL_PROTOCOLO)[number];
+export type ProtocoloVisto = Required<Pick<Vigente, DatoDelProtocolo>>;
+
+/** Lo que se vio, como llega de quien llama; null si falta algo: así no se sabe qué se vio. */
+export function protocoloVistoValido(x: unknown): ProtocoloVisto | null {
+  const { vpo, vpa, labs, estudios } = objeto(x);
+  const { valores } = objeto(labs);
+  if (vpo === undefined || vpa === undefined || !Array.isArray(estudios)) return null;
+  if (!valores || typeof valores !== "object") return null;
+  return { vpo, vpa, labs, estudios } as ProtocoloVisto;
+}
+
+/** Lo que ya dejó un envío anterior de lo mismo, del que no llegó respuesta. */
+export interface YaGuardado {
+  /** Ids de sus valoraciones y de sus laboratorios (por sus claves). */
+  valoraciones: readonly string[];
+  laboratorios: readonly string[];
+  /** Los pendientes que cerró, y si anotó que los laboratorios ya se tomaron. */
+  pendientes: readonly string[];
+  labsPedidos: boolean;
+}
+
+/** Lo que cambió otra persona desde que se vio. Lo que dejó este mismo envío no cuenta. */
+export function loAjenoDelProtocolo(
+  visto: ProtocoloVisto,
+  ahora: ProtocoloVisto,
+  mio: YaGuardado | null = null,
+): DatoDelProtocolo[] {
+  const cambiaron = loQueYaNoEsIgual(visto, ahora, DATOS_DEL_PROTOCOLO);
+  if (!mio) return cambiaron;
+  return cambiaron.filter((d) => {
+    if (d === "vpo" || d === "vpa") return !mio.valoraciones.includes(ahora[d]?.id ?? "");
+    if (d === "estudios") {
+      const siguen = new Set(ahora.estudios.map((x) => x.id));
+      const estaban = new Set(visto.estudios.map((x) => x.id));
+      return (
+        ahora.estudios.some((x) => !estaban.has(x.id)) ||
+        visto.estudios.some((x) => !siguen.has(x.id) && !mio.pendientes.includes(x.id))
+      );
+    }
+    const nombres = new Set([
+      ...Object.keys(visto.labs.valores),
+      ...Object.keys(ahora.labs.valores),
+    ] as (keyof LaboratoriosVistos["valores"])[]);
+    const otraToma = [...nombres].some((k) => {
+      const id = ahora.labs.valores[k]?.id;
+      return id !== visto.labs.valores[k]?.id && !mio.laboratorios.includes(id ?? "");
+    });
+    const otroPedido =
+      visto.labs.pedido !== ahora.labs.pedido && !mio.laboratorios.length && !mio.labsPedidos;
+    return otraToma || otroPedido;
+  });
+}

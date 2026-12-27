@@ -23,7 +23,7 @@ import {
   valoracionNoAptaAccion,
 } from "@/app/(personal)/_piso/acciones-ciclo";
 import { ConHecho, Resuelto, useBorradorSalida, type PacienteSalida } from "./EmbudosSalida";
-import { EmbudoPasos, type ResultadoGuardado } from "./EmbudoPasos";
+import { codigoDe, EmbudoPasos, type ResultadoGuardado } from "./EmbudoPasos";
 import {
   esCardiologia,
   loQueVaAPasar,
@@ -116,7 +116,7 @@ export function EmbudoValoracion({
                 contexto.modo === "agregar"
                   ? await agregarPedidoAccion(pendienteId, pedidosDe(a)).catch(noSabemos)
                   : await todaviaNoEnCondicionesAccion(pendienteId, pedidosDe(a)).catch(noSabemos);
-              if (!r.ok) return { ok: false, codigo: "dato", error: r.error };
+              if (!r.ok) return { ok: false, codigo: codigoDe(r), error: r.error };
               listo({
                 titulo: contexto.modo === "agregar" ? "Agregado" : `${s} en espera`,
                 detalle: `${r.valor.hijos.length} para la ${s} · ${p.nombre}`,
@@ -134,7 +134,7 @@ export function EmbudoValoracion({
                 : await decidirNoSePudoAccion(pendienteId, a.nsp ?? "", clave, decisionId).catch(
                     noSabemos,
                   );
-              if (!r.ok) return { ok: false, codigo: "dato", error: r.error };
+              if (!r.ok) return { ok: false, codigo: codigoDe(r), error: r.error };
               const titulo = plan
                 ? plan.decision === "se_va_sin_operarse"
                   ? "Se va sin operarse"
@@ -177,7 +177,7 @@ export function EmbudoValoracion({
                 : await contestarInterconsultaAccion(pendienteId, planContesto(a), clave).catch(
                     noSabemos,
                   );
-            if (!r.ok) return { ok: false, codigo: "dato", error: r.error };
+            if (!r.ok) return { ok: false, codigo: codigoDe(r), error: r.error };
             const plan = contexto.modo === "no_apto" ? planNoApto(a) : null;
             listo({
               titulo:

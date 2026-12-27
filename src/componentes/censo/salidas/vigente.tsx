@@ -8,19 +8,23 @@ import { useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useRef, useState, useTransition } from "react";
 import type { ReactNode } from "react";
 import { empezarActualizacion, esperarLoDeAhora } from "@/app/(personal)/_piso/actualizando";
+import { Aviso } from "@/componentes/ui";
 import {
   ETIQUETA_PENDIENTE,
   ETIQUETA_RESULTADO_VALORACION,
   ETIQUETA_VALOR_ACTUALIZACION,
   escribirDatoDeCama,
+  firmaDe,
+  loQueYaNoEsIgual,
   vigenteValido,
+  type DatoVigente,
   type DecisionVista,
   type Vigente,
 } from "@/lib/dominio/censo";
+import { tituloDeError } from "@/lib/navegacion/acciones";
 import { FallaDeLectura, leerApi } from "@/lib/navegacion/leer-api";
 import { releer } from "@/lib/navegacion/direccion-de-la-pantalla";
 
-export type DatoVigente = keyof Vigente;
 /** Lo que la base no compara: lo revisa el embudo justo antes de guardar. */
 const TODO_LO_QUE_CUENTA: readonly DatoVigente[] = ["cama", "estado", "pendientes"];
 
@@ -116,11 +120,6 @@ function decirAhora(d: DatoVigente, v: Vigente): string {
   return n === 0 ? "Ahora: ninguno abierto" : `Ahora: ${n} ${n === 1 ? "abierto" : "abiertos"}`;
 }
 
-/** Para comparar. Los pendientes, sin su orden: marcar uno como prioritario los reacomoda y no cambia cuáles son. */
-export function firmaDe(v: Vigente, d: DatoVigente): string {
-  return JSON.stringify(d === "pendientes" ? [...v.pendientes].sort() : v[d]);
-}
-
 /** Lo que cambió desde que se abrió, con lo que hay ahora. */
 export function loQueCambio(
   alAbrir: Vigente | null,
@@ -128,17 +127,15 @@ export function loQueCambio(
   datos: readonly DatoVigente[],
 ): { dato: DatoVigente; titulo: string; ahora: string }[] {
   if (!alAbrir || !ahora) return [];
-  return datos
-    .filter((d) => firmaDe(alAbrir, d) !== firmaDe(ahora, d))
-    .map((d) => ({
-      dato: d,
-      titulo: YA_CAMBIO[d],
-      ahora: decirAhora(d, ahora),
-    }));
+  return loQueYaNoEsIgual(alAbrir, ahora, datos).map((d) => ({
+    dato: d,
+    titulo: YA_CAMBIO[d],
+    ahora: decirAhora(d, ahora),
+  }));
 }
 
-/** Un cambio cuenta como visto si la pantalla ya lo enseñó este rato, sin nada contestado. */
-const PARA_VERLO_MS = 1_000;
+/** Un cambio cuenta como visto si la pantalla ya lo enseñó este rato. */
+export const PARA_VERLO_MS = 1_000;
 const TOPE_LECTURA_MS = 8_000;
 
 export const SIN_LEER =
@@ -160,35 +157,103 @@ export function memoriaDeLoVisto(primera: Lectura) {
   let pantalla = primera;
   /** null: no se sabe (un borrador de antes). */
   let vista: Lectura | null = primera;
-  /** Cuándo la base dijo que no: la lectura que trae esa respuesta ya va avisada, y ninguna otra. */
-  let rechazo: number | null = null;
-  /** La firma de la única versión que ya se avisó. */
-  let avisada: string | null = null;
+  /** No se guardó y se dijo por qué, pero ese aviso todavía no se ha visto: los toques de mientras no cuentan. */
+  let porVer = false;
   return {
-    llego(l: Lectura) {
-      if (l.vigente !== pantalla.vigente && rechazo !== null) {
-        if (Date.now() - rechazo < TOPE_LECTURA_MS) avisada = l.firma;
-        rechazo = null;
-      }
-      pantalla = l;
+    llego: (l: Lectura) => void (pantalla = l),
+    seVio() {
+      vista = pantalla;
+      porVer = false;
     },
-    seVio: () => void (vista = pantalla),
     loVisto: () => vista?.vigente ?? null,
     enPantalla: () => pantalla.vigente,
     retomar: (l: Lectura | null) => void (vista = l),
-    seRechazo: () => void (rechazo = Date.now()),
-    /** ¿Hay algo que no se ha visto? `leida`: la firma de lo que la base dice en este momento. Con decirlo, queda avisado. */
+    avisar: () => void (porVer = true),
+    porVer: () => porVer,
+    /** ¿Hay algo que no se ha visto? `leida`: la firma de lo que la base dice en este momento. */
     sinVer(leida: string = pantalla.firma): "cambio" | "no_se_sabe" | null {
-      const antes = vista;
-      const dicha = avisada;
-      vista = pantalla;
-      avisada = leida;
-      if (!antes) return "no_se_sabe";
-      return pantalla.firma === leida && (leida === antes.firma || leida === dicha)
-        ? null
-        : "cambio";
+      if (!vista) return "no_se_sabe";
+      return pantalla.firma === leida && leida === vista.firma ? null : "cambio";
     },
   };
+}
+
+/** Corre `hacer` cuando `nodo` lleva `PARA_VERLO_MS` seguido a la vista: pintado, dentro de la pantalla y sin cambiar de app. */
+function cuandoSeVea(nodo: HTMLElement, hacer: () => void): () => void {
+  let dentro = false;
+  let reloj: number | undefined;
+  const contar = () => {
+    window.clearTimeout(reloj);
+    if (dentro && document.visibilityState === "visible")
+      reloj = window.setTimeout(hacer, PARA_VERLO_MS);
+  };
+  const ojo = new IntersectionObserver(
+    (entradas) => {
+      const { intersectionRect: v, boundingClientRect: e } = entradas[entradas.length - 1];
+      const alto = nodo.closest("[data-paso]")?.clientHeight ?? window.innerHeight;
+      // Uno más alto que la pantalla cuenta cuando la llena.
+      const ahora = v.width >= e.width * 0.95 && v.height >= Math.min(e.height, alto) * 0.95;
+      if (ahora === dentro) return;
+      dentro = ahora;
+      contar();
+    },
+    { threshold: Array.from({ length: 21 }, (_, i) => i / 20) },
+  );
+  ojo.observe(nodo);
+  document.addEventListener("visibilitychange", contar);
+  return () => {
+    window.clearTimeout(reloj);
+    ojo.disconnect();
+    document.removeEventListener("visibilitychange", contar);
+  };
+}
+
+/** Si no se ve entero, su principio queda arriba. */
+function traerALaVista(nodo: HTMLElement) {
+  const caja = nodo.closest("[data-paso]")?.getBoundingClientRect();
+  const { top, bottom } = nodo.getBoundingClientRect();
+  if (caja && (top < caja.top || bottom > caja.bottom)) nodo.scrollIntoView({ block: "start" });
+}
+
+/** Lo que cambió y, si con eso no se guardó, por qué: juntos y arriba, para que se vean. */
+export function AvisosDeLoVigente({
+  cambios,
+  noSeGuardo,
+  alPintar,
+  visto,
+}: {
+  cambios: ReturnType<typeof loQueCambio>;
+  noSeGuardo: { codigo: string; texto: string } | null;
+  /** Estos dos, de `avisos` de `useVigente`. */
+  alPintar: (nodo: HTMLElement | null) => void;
+  visto: boolean;
+}) {
+  if (!cambios.length && !noSeGuardo) return null;
+  return (
+    <div
+      ref={alPintar}
+      data-avisos={visto ? "vistos" : "por-ver"}
+      className="mb-3 flex scroll-mt-4 flex-col gap-3"
+    >
+      {cambios.map((x) => (
+        <div key={x.dato} data-cambio={x.dato}>
+          <Aviso tono="atencion" titulo={x.titulo} anunciar="cortes">
+            {x.ahora}
+          </Aviso>
+        </div>
+      ))}
+      {noSeGuardo ? (
+        <Aviso
+          key={noSeGuardo.texto}
+          tono="atencion"
+          titulo={tituloDeError(noSeGuardo.codigo)}
+          anunciar="urgente"
+        >
+          {noSeGuardo.texto}
+        </Aviso>
+      ) : null}
+    </div>
+  );
 }
 
 /** Lo que la base dice en este momento; null si ya no está en el censo. Lanza si no se pudo leer. */
@@ -239,6 +304,9 @@ export function useVigente({
   const { firma } = lectura(ahora);
   const [alAbrir, setAlAbrir] = useState(ahora);
   const [memoria] = useState(() => memoriaDeLoVisto(lectura(ahora)));
+  /** Cuántas veces no se guardó por eso, y si ese aviso sigue sin verse. */
+  const [avisado, setAvisado] = useState({ veces: 0, porVer: false });
+  const [avisos, ponerAvisos] = useState<HTMLElement | null>(null);
   const montado = useRef(false);
   const alDia = useRef(visto?.alDia);
   useEffect(() => {
@@ -255,13 +323,28 @@ export function useVigente({
   const atrasado = !!visto && JSON.stringify(visto.valor) !== JSON.stringify(visto.ahora);
   const deAhora = visto ? JSON.stringify(visto.ahora) : "";
   useEffect(() => {
-    if (contestando) return;
+    if (contestando || avisado.porVer) return;
     const t = window.setTimeout(() => {
       memoria.seVio();
       if (atrasado) alDia.current?.();
     }, PARA_VERLO_MS);
     return () => window.clearTimeout(t);
-  }, [memoria, contestando, firma, atrasado, deAhora]);
+  }, [memoria, contestando, avisado.porVer, firma, atrasado, deAhora]);
+  // Tras un aviso, el siguiente toque cuenta cuando ese aviso ya se vio; si lo que dice cambia, el tiempo empieza de nuevo.
+  useEffect(() => {
+    if (!avisado.porVer) return;
+    const seVio = () => {
+      memoria.seVio();
+      setAvisado((x) => ({ ...x, porVer: false }));
+    };
+    if (avisos) {
+      traerALaVista(avisos);
+      return cuandoSeVea(avisos, seVio);
+    }
+    // Lo dice quien lo pidió, fuera de estos avisos.
+    const t = window.setTimeout(seVio, PARA_VERLO_MS);
+    return () => window.clearTimeout(t);
+  }, [memoria, avisado, avisos, firma, deAhora]);
 
   // Poner la pantalla al día; el siguiente guardado espera a que llegue.
   const [releyendo, iniciar] = useTransition();
@@ -277,8 +360,19 @@ export function useVigente({
     iniciar(() => void releer(router));
   };
 
+  /** No se guardó por algo que la persona no ha visto: se pone al día y se espera a que lo vea. */
+  const avisar = () => {
+    memoria.avisar();
+    setAvisado((x) => ({ veces: x.veces + 1, porVer: true }));
+    ponerAlDia();
+  };
+
   return {
     cambios: loQueCambio(alAbrir, ahora, datos),
+    /** Para `AvisosDeLoVigente`. */
+    avisos: { alPintar: ponerAvisos, visto: !avisado.porVer },
+    /** Ya se avisó y ese aviso aún no se ve: este toque no cuenta. */
+    porVer: memoria.porVer,
     /** Va en el borrador: con qué a la vista se contestó. */
     loVisto: memoria.loVisto,
     /** Al retomar un borrador. `comparado`: trae lo que la base compara al guardar. */
@@ -289,10 +383,15 @@ export function useVigente({
       if (v || !comparado || revisados.length) memoria.retomar(v && lectura(v));
     },
     /** null: se puede guardar. Si no, por qué no. */
-    revisar: async (sinMirar: readonly DatoVigente[] = []): Promise<string | null> => {
+    revisar: async (
+      sinMirar: readonly DatoVigente[] = [],
+      /** Lo que cambió puede ser lo propio, de un envío sin respuesta: lo distingue quien guarda. */
+      loRevisaQuienGuarda = false,
+    ): Promise<string | null> => {
       if (!(await esperarLoDeAhora(TOPE_LECTURA_MS))) return SIN_LEER;
       // La lectura trajo otra pantalla (ya egresó, ya se contestó): eso es lo que se ve.
       if (!montado.current) return CAMBIO_AL_ELEGIR;
+      if (loRevisaQuienGuarda && memoria.loVisto()) return null;
       let leida: string | undefined;
       if (de && revisados.length) {
         let enLaBase: Vigente | null;
@@ -311,10 +410,20 @@ export function useVigente({
       }
       const sinVer = memoria.sinVer(leida);
       if (!sinVer) return null;
-      ponerAlDia();
+      avisar();
       return sinVer === "no_se_sabe" ? SIN_SABER : CAMBIO_AL_ELEGIR;
     },
-    seRechazo: memoria.seRechazo,
-    ponerAlDia,
+    /** Tras `revisar`, lo que se vio de lo que se revisa: va con el guardado. null: no se sabe. */
+    loQueSeVio: (): Partial<Vigente> | null => {
+      const v = memoria.loVisto();
+      return v && Object.fromEntries(revisados.map((d) => [d, v[d]]));
+    },
+    /** Quien guarda vio que cambió algo de lo que se veía: se enseña lo de ahora y con eso se vuelve a tocar. */
+    cambioAlGuardar: (): string => {
+      avisar();
+      return CAMBIO_AL_ELEGIR;
+    },
+    /** La base dijo que no por cómo está ahora. */
+    seRechazo: avisar,
   };
 }
