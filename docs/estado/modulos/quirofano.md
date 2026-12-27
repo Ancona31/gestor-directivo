@@ -563,3 +563,6 @@ Buscado en todo `src/` y en las 1,687 funciones vigentes de la base local. Ni un
     - Cortes: Mi servicio pasa a teléfono bajo 1000 px (`.mst`, `calendarioDelDia` con `CalendarioTelefono`); la mesa bajo 700 px (`.mt`, `CalendarioColegiada`, sin su tira de días). `Tarjeta` sin `alTocar` ya se pinta sin botón. Tocar una cirugía no abre nada: no estaba en la maqueta.
     - Falta después: tipos (`tipos-dec.sh` al librarse una pila), pruebas, renglón en `docs/especificacion/quirofano-colegiada.md`.
   - **Después, en orden:** 346 (1447) cuando avise el Project Manager; 370, 371 y 378; salida del operado con la 1459 de Piso (aún no está en ninguna rama remota); 121 parte 2; `conCola`; ojito; lector de PDF.
+- **27-dic, 18:05 UTC (manda sobre lo anterior):**
+  - **121, parte 1, lista** (`wt-dias`, sin PR): `bd:todo` 389 de 389 y 149 de 149 de navegador. Pedido el número al Project Manager. Va detrás de 370, 371 y 378; revisa Material.
+  - **121, parte 2** (`wt-copias`): escritas las reglas, la lectura, las cinco páginas, los componentes (`src/componentes/quirofano/copia/`) y las entradas (menú «⋯», reloj de la mesa, «Más opciones»). Faltan: pruebas unitarias de `copias.ts` (dominio y datos), `e2e/quirofano-copias.spec.ts` (pila 63322, con la 1572 puesta encima), padres de navegación, `bd:todo`, `build` y el renglón en la especificación.
