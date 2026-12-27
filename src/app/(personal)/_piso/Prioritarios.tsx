@@ -67,10 +67,7 @@ export function useAccionesPrioritario(
   {
     alTocar,
     alGuardar,
-  }: Record<"alTocar" | "alGuardar", ((p: Prioritario) => void) | undefined> = {
-    alTocar: undefined,
-    alGuardar: undefined,
-  },
+  }: { alTocar?: (p: Prioritario) => void; alGuardar?: (p: Prioritario) => void } = {},
 ) {
   const piso = usePiso();
   const router = useRouter();
@@ -420,20 +417,25 @@ function FranjaEntregaPedida({
   );
 }
 
-/** «Voy yo» pasa a «Hecho» en el mismo punto, quizá desde otro aparato: ese toque tampoco cuenta. */
-const botonDe = (p: Prioritario) => (p.loTengo ? ":mio" : "");
+/**
+ * Lo que cambió sin tocarlo aquí: la lista, o «Voy yo» que pasa a «Hecho» en el mismo punto porque se tocó en
+ * otro aparato. Lo que se tomó en esta pantalla no espera.
+ */
+function useCambioAjeno(prioritarios: readonly Prioritario[], mas = "") {
+  const [aqui, setAqui] = useState<ReadonlySet<string>>(() => new Set());
+  const clave = (p: Prioritario) =>
+    `${p.pendienteId}${p.loTengo && !aqui.has(p.pendienteId) ? ":en otro" : ""}`;
+  const recorrida = useRecorrida([mas, ...prioritarios.map(clave)].join());
+  const alTocar = (p: Prioritario) => setAqui((s) => new Set(s).add(p.pendienteId));
+  return { recorrida, alTocar };
+}
 
 function FranjaCola({ lectura, ahora, alAbrirFicha: abrir, soloLectura = false }: PropsFranja) {
-  const recorrida = useRecorrida(
-    [
-      lectura.entregaPedida?.pedidaEn,
-      ...lectura.activos.map((p) => `${p.pendienteId}${botonDe(p)}`),
-    ].join(),
-  );
+  const { recorrida, alTocar } = useCambioAjeno(lectura.activos, lectura.entregaPedida?.pedidaEn);
   const alAbrirFicha: PropsFranja["alAbrirFicha"] = (...a) => {
     if (!recorrida()) abrir(...a);
   };
-  const acciones = useAccionesPrioritario(alAbrirFicha, false, () => !recorrida());
+  const acciones = useAccionesPrioritario(alAbrirFicha, false, () => !recorrida(), { alTocar });
   const [abierta, setAbierta] = useState(false);
   const idCola = useId();
   const visibles = {
@@ -606,8 +608,8 @@ export function BloquePrioritarioFicha({
   /** Acciones del jefe (quitar prioridad). */
   extremo?: (p: Prioritario) => ReactNode;
 }) {
-  const recorrida = useRecorrida(prioritarios.map((p) => `${p.pendienteId}${botonDe(p)}`).join());
-  const acciones = useAccionesPrioritario(undefined, true, () => !recorrida());
+  const { recorrida, alTocar } = useCambioAjeno(prioritarios);
+  const acciones = useAccionesPrioritario(undefined, true, () => !recorrida(), { alTocar });
   const visibles = prioritarios.filter((p) => !acciones.oculto(p.pendienteId));
   if (visibles.length === 0) return null;
   return (

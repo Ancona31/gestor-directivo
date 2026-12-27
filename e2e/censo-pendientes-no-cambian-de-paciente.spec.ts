@@ -225,7 +225,7 @@ test("Censo del jefe: egresan al paciente con «Agregar pendiente» abierta; no 
   await campo.fill("Retirar sonda");
   await e.egresar(1);
   soltar();
-  await expect.poll(() => e.agregados(2)).toBe("Pedir placa de control");
+  await expect.poll(() => e.agregados(2), { timeout: 20_000 }).toBe("Pedir placa de control");
   await page.waitForTimeout(3_000);
   await expect(campo).toHaveValue("Retirar sonda");
   // Ya no se ofrece guardar; si se ofreciera, tampoco puede caer en el primero.

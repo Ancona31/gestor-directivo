@@ -250,6 +250,8 @@ test("dos residentes a la vez: lo que toma uno sale de la propuesta del otro", a
   );
   // El otro empieza lo suyo: cada quien con su tanda.
   // Cambió sola: primero la escoge (pedido 115).
+  await expect(e2.locator("[data-seguir-con]")).toBeVisible();
+  await dos.waitForTimeout(600); // recién salido no recibe el toque que ya venía
   await e2.locator("[data-seguir-con]").click();
   await dos.waitForTimeout(600);
   await e2.locator("[data-caja=mio] [data-empezar]").click();

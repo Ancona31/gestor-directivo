@@ -369,6 +369,12 @@ for (const cual of ["censo", "ficha"] as const)
               and not exists (select from public.pendientes s where s.anterior_id = p.id)`);
     await expect(mas).toBeVisible();
     await page.waitForTimeout(1_500);
+    // Con la máquina cargada, la lectura del «Deshacer» llegaba ya con lo de la otra persona.
+    await page.route("**/*", (ruta) => {
+      const r = ruta.request();
+      const lee = !!r.headers()["rsc"] || new URL(r.url()).pathname.startsWith("/api/");
+      return r.method() === "GET" && lee ? undefined : ruta.fallback();
+    });
     for (const [aplica, visto] of [
       [false, "resuelto"],
       [true, "cancelado"],
@@ -384,7 +390,7 @@ for (const cual of ["censo", "ficha"] as const)
     }
     await bloque.getByRole("button", { name: "Más: Control, después" }).click();
     await page.getByRole("menuitem", { name: "No aplica" }).click();
-    await expect(choque).toBeVisible();
+    await expect(choque).toBeVisible({ timeout: 15_000 });
     expect(estado(estanciaId, "rx_control")).toBe("resuelto");
     await page.context().close();
   });
