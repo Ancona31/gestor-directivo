@@ -332,3 +332,8 @@ Palabras de Ángel, en `docs/especificacion/origen/material-de-osteosintesis.md`
 - **113** (`material-cotejo-descripciones`, `734879ad`, `/home/user/wt/v273b`, 1398 provisional, choca con la de Piso): sale de c2b83337; traer `develop` con el 311 aplastado y `b1dc47dd`. Sumar: cuántos renglones se saltó; claves con terminación (se toma la del catálogo, se conserva la completa, se ve en los ejemplos); título de la caja «La descripción es de otra pieza». Nada del contrato real en GitHub.
 - **105 (vale)** después. De Base: para cambiar la dirección sin navegar se usa `useDireccionPropia` (PR 314).
 - **Trampas:** tras un reinicio del contenedor hay que encender Postgres. El montaje deja `.next` a medias mientras compila y `tsc` da errores falsos. En la búsqueda de «Agregar clave», una ya quitada ofrece «Volver a ponerla», no «Agregar».
+
+### 01:35 UTC del 27-dic
+- **Revisiones enviadas, las tres pasan:** 302 de Piso (`a75365e2`), arreglo del 315 (`6d7f0f8b`) y 318 (`619add1a`, con una menor: el botón del lado corta el final si el complemento está lleno). El 247 ya se cerró.
+- **Orden de Ángel (00:57):** el límite de uso ya no es motivo para pausar nada. Sigue: 320, 74, 113 y 105.
+- **El 74 lleva también** (PM, 01:01): `app.material_solicitado_de` no filtra por tipo y un laboratorio pedido sale en la ficha como «Material de osteosíntesis · Solicitado». Comprobarlo y corregirlo con su prueba en dos hospitales. No va en el 320.
