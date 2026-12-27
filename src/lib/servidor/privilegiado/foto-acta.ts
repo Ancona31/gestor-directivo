@@ -37,7 +37,7 @@ export class ErrorFotoActa extends Error {
   constructor(
     readonly estado: 400 | 403 | 404 | 500,
     mensaje: string,
-    /** El acta ya tiene otra foto, o ya se la quitaron (1467). */
+    /** El acta ya tiene otra foto, o ya se la quitaron (1442). */
     readonly choque: Choque | null = null,
   ) {
     super(mensaje);

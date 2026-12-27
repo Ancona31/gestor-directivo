@@ -6,7 +6,7 @@ const literal = (v: unknown) =>
     : `'${(typeof v === "object" ? JSON.stringify(v) : String(v)).replace(/'/g, "''")}'`;
 
 /**
- * Llama una función de Quirófano que ya no tiene pantalla (1566: la app no la puede llamar), a nombre de
+ * Llama una función de Quirófano que ya no tiene pantalla (1453: la app no la puede llamar), a nombre de
  * la cuenta con ese correo y con todas sus reglas. Solo para preparar el escenario de una prueba.
  */
 export function porDentro<T>(correo: string, funcion: string, datos: Record<string, unknown>): T {

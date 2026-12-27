@@ -22,7 +22,7 @@ export type Resultado<T = object> =
       ok: false;
       error: string;
       codigo: CodigoError | null;
-      /** Otra persona ya cambió ese dato: qué hay, quién y cuándo (1468). */
+      /** Otra persona ya cambió ese dato: qué hay, quién y cuándo (1443). */
       choque?: Choque | null;
     };
 

@@ -33,6 +33,12 @@ const SIN_LLAMADA_EN_SRC = {
   fn_restablecer_pin:
     "«Restablecer PIN» ya no existe (especificación de Acceso §7): Jefatura › Accesos lo retiró de " +
     "la interfaz; la función sigue concedida hasta que la transición retire las de 0802",
+  fn_asignar_guardia:
+    "la app cambia la guardia con app.fn_cambiar_guardia (1436), que vale desde las 07:00 siguientes; " +
+    "queda concedida mientras se publica la versión nueva, para la anterior, y se retira en otra migración",
+  fn_agregar_personas:
+    "nadie se agrega a mano: se registra con el enlace (pedido 120); queda concedida mientras se publica " +
+    "la versión nueva, para la anterior, y se retira en otra migración",
   fn_mesa_devolver_tramos:
     "«Deshacer» los servicios de una sala ya va en un solo paso (1427): la llama por dentro " +
     "fn_mesa_guardar_permitidos; sigue concedida para las pantallas abiertas desde antes",

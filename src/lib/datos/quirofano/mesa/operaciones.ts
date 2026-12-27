@@ -99,7 +99,7 @@ function colocada(d: unknown): Colocada {
   };
 }
 
-/** Sin pisar lo de otra persona (1565): lo que se veía, la clave contra repetidos y, al deshacer, lo reemplazado. */
+/** Sin pisar lo de otra persona (1452): lo que se veía, la clave contra repetidos y, al deshacer, lo reemplazado. */
 interface SinPisar {
   visto?: Visto<object>;
   clave?: string;
@@ -572,7 +572,7 @@ export async function guardarCompromiso(
     datos: DatosCompromiso;
     version?: number;
     clave?: string;
-    /** Al corregir uno ya anotado: lo que se toca, como se veía (1466). */
+    /** Al corregir uno ya anotado: lo que se toca, como se veía (1441). */
     visto?: Visto<CompromisoVisto>;
   },
 ): Promise<ResultadoMesa<{ id: string }>> {
@@ -619,7 +619,7 @@ export async function revisarCompromiso(
     id: string;
     estado: EstadoCompromiso;
     version?: number;
-    /** Cómo se veía al tocar (1466). */
+    /** Cómo se veía al tocar (1441). */
     visto?: Visto<{ estado: EstadoCompromiso }>;
     clave?: string;
   },

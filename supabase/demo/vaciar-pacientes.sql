@@ -129,6 +129,7 @@ insert into vaciar_clase (tabla, clase, motivo) values
   -- Laboratorios, valoraciones, formatos, archivos
   ('public.laboratorios', 'vaciar', 'laboratorios'),
   ('public.laboratorios_personalizados', 'vaciar', 'laboratorios personalizados'),
+  ('public.laboratorios_del_texto', 'vaciar', 'de qué texto salió cada laboratorio que se pasó a mano (1433)'),
   ('public.baterias_laboratorio', 'vaciar', 'baterías capturadas'),
   ('public.valoraciones', 'vaciar', 'valoraciones'),
   ('public.valoracion_vueltas', 'vaciar', 'vueltas de valoración'),
@@ -208,8 +209,10 @@ insert into vaciar_clase (tabla, clase, motivo) values
   ('public.configuracion_historial', 'conservar', 'historial de la configuración'),
   ('public.personal', 'conservar', 'personal'),
   ('public.residentes', 'conservar', 'residentes'),
+  ('public.rotaciones_residente', 'conservar', 'periodos anteriores de los residentes'),
   ('public.medicos_base', 'conservar', 'médicos de base'),
   ('public.suplencias_jefatura', 'conservar', 'suplencias del jefe'),
+  ('privado.tele_enlaces', 'conservar', 'la dirección fija de la tele de turnos: solo su huella (1432)'),
   ('public.ausentismos', 'conservar', 'ausencias'),
   ('public.suplencias_guardia', 'conservar', 'suplentes de guardia'),
   ('public.eventos_servicio', 'conservar', 'eventos del servicio'),

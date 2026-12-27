@@ -1,5 +1,5 @@
 /**
- * El lugar de una cirugía sin pisar lo de otra persona (1564 y 1565), en «Mi servicio» y en la mesa: qué se vio, qué
+ * El lugar de una cirugía sin pisar lo de otra persona (1451 y 1452), en «Mi servicio» y en la mesa: qué se vio, qué
  * contestó la base (qué reemplazó ese guardado y cómo quedó, para deshacerlo) y cómo se dice. Puro.
  */
 import { congelar, type DatoCambiado, type Visto } from "@/lib/dominio/guardado";
@@ -53,7 +53,7 @@ export interface Reemplazo {
 const objeto = (v: unknown) =>
   v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
 
-/** Sin respuesta de la base (o de una anterior a la 1564), se da por cambiado. */
+/** Sin respuesta de la base (o de una anterior a la 1451), se da por cambiado. */
 export function leerReemplazo(d: unknown): Reemplazo {
   const x = objeto(d);
   const parte = (v: unknown) => {

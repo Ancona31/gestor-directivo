@@ -74,7 +74,7 @@ export interface ItemDeLote {
 }
 
 /**
- * Apartar, mover, regresar a la cola y cambiar el tiempo en la mesa sin pisar lo de otra persona (1565), en computadora
+ * Apartar, mover, regresar a la cola y cambiar el tiempo en la mesa sin pisar lo de otra persona (1452), en computadora
  * y teléfono. Si ya la cambió, enseña la tarjeta y espera. Al deshacer no se ofrece poner lo suyo: solo se dice qué hay.
  * De quien la cambió se dice su nombre y cuándo. `tarjeta` va dentro de la pantalla.
  */

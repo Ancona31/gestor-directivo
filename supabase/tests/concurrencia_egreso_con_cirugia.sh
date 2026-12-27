@@ -8,7 +8,7 @@
 #   a) quien egresa gana: la cirugía queda suspendida, su lugar libre, y a la otra persona se le contesta algo claro.
 #   b) la otra persona gana: el egreso espera y quita lo que encuentra en su lugar nuevo.
 #   c) deshacer el egreso a la vez que otra persona programa ahí: nunca quedan dos en el mismo lugar.
-#   d) lo mismo que a) con lo visto y el interruptor encendido (1564 y 1565), y lo que ahí se agregó: tiempo, orden y lote.
+#   d) lo mismo que a) con lo visto y el interruptor encendido (1451 y 1452), y lo que ahí se agregó: tiempo, orden y lote.
 #   e) «Deshacer» de Quirófano no regresa la que quitó un egreso: eso solo lo hace deshacer el egreso.
 set -euo pipefail
 

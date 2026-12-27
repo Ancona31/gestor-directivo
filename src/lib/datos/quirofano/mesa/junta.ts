@@ -68,7 +68,7 @@ export async function anularCompromiso(
   d: {
     id: string;
     version?: number;
-    /** El compromiso entero, como se veía (1466). */
+    /** El compromiso entero, como se veía (1441). */
     visto?: Visto<{ compromiso: Omit<CompromisoVisto, "general" | "programacion_id"> }>;
     clave?: string;
   },

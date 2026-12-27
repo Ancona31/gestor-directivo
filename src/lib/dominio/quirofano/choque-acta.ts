@@ -1,4 +1,4 @@
-/** La foto del acta que otra persona ya cambió (1467): cómo se veía y cómo se dice. Puro. */
+/** La foto del acta que otra persona ya cambió (1442): cómo se veía y cómo se dice. Puro. */
 import { congelar, type DatoCambiado, type Visto } from "@/lib/dominio/guardado";
 
 /** La foto se reconoce por cuándo se subió, que es lo que se ve en la pantalla. */

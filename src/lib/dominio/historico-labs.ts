@@ -9,6 +9,7 @@
  * gráfica y la tabla a partir de app.historico_laboratorios. Cambiar un rango no altera lo
  * capturado: solo cómo se marca.
  */
+import type { LabEnTexto } from "./censo/textos-de-laboratorio";
 import { paredEnZona } from "./fechas";
 import { GLUCOSA_FABRICA, TEXTO_BANDA_GLUCOSA, bandaGlucosa, type LimitesGlucosa } from "./glucosa";
 
@@ -614,6 +615,8 @@ export interface HistoricoCrudo {
   otros: OtroCrudo[];
   /** El procedimiento y su código CIE-9-MC (1137). */
   cirugias: { id: string; en: string; texto: string | null; procedimiento_cie9?: string | null }[];
+  /** Lo cerrado como texto que nadie ha pasado a laboratorios (pedido 98). */
+  en_texto?: LabEnTexto[];
 }
 
 // ── Lo que dibuja la pantalla ──────────────────────────────────────────────────
@@ -686,6 +689,8 @@ export interface Historico {
   filas: FilaTabla[];
   /** El procedimiento y su código CIE-9-MC (1137). */
   cirugias: { id: string; en: string; texto: string | null; procedimiento_cie9?: string | null }[];
+  /** Lo que solo está anotado como texto: se enseña aparte y no cuenta (pedido 98). */
+  enTexto: LabEnTexto[];
 }
 
 const idToma = (bateria: string | null, tomadoEn: string) => bateria ?? `legado:${tomadoEn}`;
@@ -852,6 +857,7 @@ export function armarHistorico(h: HistoricoCrudo): Historico {
       (a, b) => orden(a) - orden(b) || a.nombre.localeCompare(b.nombre, "es"),
     ),
     cirugias: [...(h.cirugias ?? [])].sort((a, b) => Date.parse(a.en) - Date.parse(b.en)),
+    enTexto: h.en_texto ?? [],
   };
 }
 
