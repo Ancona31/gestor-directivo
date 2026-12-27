@@ -55,6 +55,7 @@ Origen de cada punto: `docs/especificacion/origen/administrativo.md` (**O**), `d
 
 ## 2. Decidido por el Project Manager (se puede deshacer)
 - Al tocar una guardia sale quién la integra y quién falta.
+- En un día que ya pasó salen quienes estaban entonces y, al final, quien entró después: «Entró a la guardia el 26 dic». No cuenta como integrante de ese día. (120)
 - Tipos de ausencia: vacaciones, incapacidad, permiso, comisión, curso o congreso, y otro. Las captura el jefe; nadie pide permiso en la app.
 - Al guardar una ausencia sale la lista de sus cirugías, y el jefe cambia cirujano o fecha una por una.
 - El aviso de buscar suplente sale una quincena antes.

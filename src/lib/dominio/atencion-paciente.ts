@@ -1,0 +1,181 @@
+/**
+ * Atención a pacientes, del lado del paciente (docs/especificacion/atencion-a-pacientes.md §3): lo que escribe para entrar, su
+ * contacto y todo lo que puede leer. Puro. La base vuelve a comprobar cada dato (1439).
+ */
+import {
+  horaCorta,
+  horarioCorto,
+  leerTurnosDeHoy,
+  lista,
+  mensajeDeFabrica,
+  objeto,
+  siHay,
+} from "./atencion";
+import { normalizarAgregado, validarAgregado } from "./agregado";
+import { normalizarCurp, validarCurp } from "./curp";
+import { validarNssCaptura } from "./nss";
+
+/**
+ * El renglón de privacidad de la entrada, antes de pedir los datos. Null: todavía no hay texto y no sale nada; lo decide Ángel.
+ */
+export const AVISO_DE_PRIVACIDAD: string | null = null;
+
+export const RUTA_PACIENTE = "/atencion";
+export const esRutaPaciente = (ruta: string) =>
+  ruta === RUTA_PACIENTE || ruta.startsWith(`${RUTA_PACIENTE}/`);
+
+export interface DatosDelPaciente {
+  nombre: string;
+  afiliacion: string;
+  curp: string;
+}
+export type CampoDelPaciente = keyof DatosDelPaciente;
+
+/** Lo primero que falta, en palabras de quien lo escribe; null, está completo. */
+export function errorDeDatos(
+  d: DatosDelPaciente,
+): { campo: CampoDelPaciente; texto: string } | null {
+  const nombre = d.nombre.trim().replace(/\s+/g, " ");
+  if (nombre.length < 5 || !nombre.includes(" "))
+    return { campo: "nombre", texto: "Escriba el nombre completo, con apellidos." };
+  const junto = normalizarAgregado(d.afiliacion);
+  // El agregado también empieza con número: se aparta desde el final.
+  const [, numeros, agregado] = /^(.*?)(\d[MF]\d{4}[A-Z]{2})?$/.exec(junto)!;
+  if (!numeros) return { campo: "afiliacion", texto: "Escriba el número de afiliación." };
+  if (!validarNssCaptura(numeros).valido || (agregado && !validarAgregado(agregado).valido))
+    return {
+      campo: "afiliacion",
+      texto: "Revise el número: cópielo tal como viene en la cartilla.",
+    };
+  const curp = validarCurp(d.curp);
+  if (!curp.valida) {
+    const largo = normalizarCurp(d.curp).length;
+    return {
+      campo: "curp",
+      texto:
+        largo === 18
+          ? "Revise la CURP: alguna letra o número no coincide."
+          : "La CURP lleva 18 letras y números.",
+    };
+  }
+  return null;
+}
+
+export const LARGO_TELEFONO = 10;
+/** Solo números y nunca más de diez: es lo único que deja escribir. */
+export const soloTelefono = (texto: string) => texto.replace(/\D/g, "").slice(0, LARGO_TELEFONO);
+
+export function errorDeTelefono(telefono: string): string | null {
+  const faltan = LARGO_TELEFONO - soloTelefono(telefono).length;
+  if (faltan <= 0) return null;
+  if (faltan === LARGO_TELEFONO) return "Escriba su teléfono, a 10 números.";
+  return faltan === 1 ? "Falta 1 número." : `Faltan ${faltan} números.`;
+}
+
+/** Vacío sí se puede. */
+export function errorDeCorreo(correo: string): string | null {
+  const c = correo.trim();
+  if (!c) return null;
+  if (/\s/.test(c)) return "El correo no lleva espacios.";
+  const [antes, despues, ...mas] = c.split("@");
+  if (despues === undefined) return "Falta el @, como en nombre@correo.com";
+  if (mas.length) return "El correo lleva un solo @.";
+  if (!antes) return "Falta lo que va antes del @.";
+  if (!despues) return "Falta lo que va después del @, como correo.com";
+  if (!/^[^\s@]+\.[^\s@.]{2,}$/.test(despues)) return "Falta el final, como .com o .mx";
+  return c.length > 120 ? "El correo es demasiado largo." : null;
+}
+
+export const LARGO_TEXTO = 600;
+
+/** Todo lo que sale de aquí al paciente. Es la lista completa: lo que contestó el jefe, su turno y sus últimos cuatro números. */
+export interface InicioDelPaciente {
+  nombre: string;
+  /** Los últimos cuatro; null, todavía no lo deja. */
+  telefono: string | null;
+  respuesta: { texto: string; en: string } | null;
+  turno: { numero: number; quien: string; pasa: boolean; antes: number } | null;
+  /** Hay turno para hoy y entró con el QR de hoy. */
+  haySuTurno: boolean;
+  /** Por qué no puede sacarlo, si no puede. */
+  sinTurno: string | null;
+}
+
+export type LoDelPaciente =
+  | { estado: "no_disponible" | "espera" }
+  | { estado: "abierta"; servicio: string; hospital: string; inicio: InicioDelPaciente | null };
+
+/** Lo que la pantalla del paciente le pide al servidor. `sesion`: la que contestó la vez anterior. */
+export type PeticionDelPaciente = { token: string; sesion: string | null } & (
+  | { que: "abrir"; sello: string | null }
+  | { que: "entrar"; datos: DatosDelPaciente }
+  | { que: "contacto"; telefono: string; correo: string }
+  | { que: "escribir"; texto: string; conTurno: boolean }
+);
+
+export interface RespuestaAlPaciente {
+  sesion: string | null;
+  lo: LoDelPaciente;
+  /** No se hizo, y por qué. */
+  error?: string;
+  hecho?: true;
+}
+
+/** Lo que llega de fuera, ya con su forma; null, no se entiende. */
+export function leerPeticion(cuerpo: unknown): PeticionDelPaciente | null {
+  const o = objeto(cuerpo);
+  const letras = (x: unknown) => (typeof x === "string" ? x.slice(0, 1000) : "");
+  const base = { token: letras(o.token), sesion: siHay(o.sesion) };
+  const d = objeto(o.datos);
+  switch (o.que) {
+    case "abrir":
+      return { ...base, que: "abrir", sello: siHay(o.sello) };
+    case "entrar":
+      return {
+        ...base,
+        que: "entrar",
+        datos: { nombre: letras(d.nombre), afiliacion: letras(d.afiliacion), curp: letras(d.curp) },
+      };
+    case "contacto":
+      return { ...base, que: "contacto", telefono: letras(o.telefono), correo: letras(o.correo) };
+    case "escribir":
+      return { ...base, que: "escribir", texto: letras(o.texto), conTurno: o.conTurno === true };
+    default:
+      return null;
+  }
+}
+
+/** Lo que contesta app.atencion_inicio; null, no es de esta dirección. `conQr`: trae el QR de hoy. */
+export function leerInicio(datos: unknown, conQr: boolean): InicioDelPaciente | null {
+  if (!datos) return null;
+  const o = objeto(datos);
+  const t = leerTurnosDeHoy(o);
+  const [turno] = lista([o.turno].filter(Boolean));
+  const [respuesta] = lista([o.respuesta].filter(Boolean));
+  const abierto = !!t.config && t.quedan > 0;
+  return {
+    nombre: String(o.nombre),
+    telefono: siHay(o.telefono),
+    respuesta: respuesta ? { texto: String(respuesta.texto), en: String(respuesta.en) } : null,
+    turno: turno
+      ? {
+          numero: Number(turno.numero),
+          quien: String(turno.quien),
+          pasa: turno.pasa === true,
+          antes: Number(turno.antes),
+        }
+      : null,
+    haySuTurno: conQr && abierto && o.abre !== true,
+    sinTurno: !conQr
+      ? "Para hablar con el jefe, saque su turno en el hospital, con el QR de la pantalla."
+      : !abierto
+        ? `Por hoy ya no hay turnos. ${t.mensaje ?? mensajeDeFabrica(t)}`
+        : o.abre === true
+          ? `Los turnos se dan ${horarioCorto(t.config!)}. Vuelva a las ${horaCorta(t.config!.abre)}.`
+          : null,
+  };
+}
+
+/** «Es el siguiente», «1 persona», «3 personas». */
+export const antesDeUsted = (n: number) =>
+  n === 0 ? "Es el siguiente" : n === 1 ? "1 persona" : `${n} personas`;
