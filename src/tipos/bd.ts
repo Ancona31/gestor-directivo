@@ -3430,6 +3430,9 @@ export type Database = {
 "lab_canonico":
 { Args: { "p": string }; Returns: string
                            },
+"lab_capilar_en":
+{ Args: { "p": string }; Returns: number
+                           },
 "lab_clave_de_nombre":
 { Args: { "p": string }; Returns: string
                            },
@@ -3491,6 +3494,9 @@ export type Database = {
 { Args: { "p": string }; Returns: string
                            },
 "lab_sin_unidades":
+{ Args: { "p": string }; Returns: string
+                           },
+"lab_solo_de_sangre":
 { Args: { "p": string }; Returns: string
                            },
 "lab_unidad_de":
