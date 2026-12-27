@@ -16,6 +16,7 @@ import {
   duracionCorta,
   horaCorta,
   queYDonde,
+  textoCamaVista,
   type LoVistoDeCama,
 } from "@/lib/dominio/censo";
 import {
@@ -63,7 +64,7 @@ export function EmbudoFuera({
   const v = useCamaVista(p);
   const ahora = useMemo(() => reloj.ahora(), [reloj]);
   // Solo con cama propia se pregunta si se guarda (en espera o en cama ajena no hay qué guardar).
-  const cama = v.visto.cama.ajena ? null : v.visto.cama.cama;
+  const cama = p.camaAjena ? null : p.cama;
   // Si contestó por otra cama, el borrador no se retoma: se vuelve a preguntar por la que tiene.
   const borrador = useBorradorSalida(
     p,
@@ -125,7 +126,7 @@ export function EmbudoFuera({
                   const comun = {
                     choque,
                     paciente: p.nombre,
-                    tuyo: `${queYDonde({ ...plan, motivo_texto: plan.motivoTexto ?? null })} · liberar la ${cama}`,
+                    tuyo: `${queYDonde({ ...plan, motivo_texto: plan.motivoTexto ?? null })} · liberar la ${visto.cama.cama}`,
                   };
                   if (!hay?.cama) return { ...comun, elegir: null };
                   const nuevo = vistoTrasChoque(visto, choque);
@@ -137,7 +138,7 @@ export function EmbudoFuera({
                     ...comun,
                     elegir: {
                       titulo: "Ya lo cambiaron de cama",
-                      alAbrir: `Al abrir decía ${cama}`,
+                      alAbrir: `Al abrir decía ${textoCamaVista(visto.cama)}`,
                       textoDejar: `Sale y se guarda la ${hay.cama}`,
                       dejar: () => luego(true, nuevo),
                       textoPoner: `Sale y se libera la ${hay.cama}`,

@@ -2,6 +2,7 @@
 
 import { headers } from "next/headers";
 import { refresh } from "next/cache";
+import { recibeCodigo } from "@/lib/acceso/accesos-jefatura";
 import { formatearCodigo, type TipoCodigo } from "@/lib/acceso/codigos";
 import type { GrupoColegiada } from "@/lib/acceso/colegiada";
 import { esReferencia, MAXIMO_EMPRESA } from "@/lib/acceso/proveedor";
@@ -11,13 +12,16 @@ import {
   telefonoLegible,
 } from "@/lib/acceso/mensaje-codigo";
 import type { TelefonoVisto } from "@/lib/acceso/guardado-datos";
+import { leerLoQueSuplen } from "@/lib/datos/agenda";
+import { leerZonaDeLaUnidad } from "@/lib/datos/censo/zona";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
+import { periodoDeFuera } from "@/lib/dominio/agenda";
+import { fechaEn } from "@/lib/dominio/fechas";
 import { guardarTelefono } from "@/lib/datos/jefatura/datos-personas";
 import type { Choque } from "@/lib/dominio/guardado";
 import type { Proteccion } from "@/lib/dominio/guardado-personas";
 import { leer, NO_SE_PUDO_COMPROBAR, SIN_COMPROBAR, SIN_LEER } from "@/lib/acceso/sin-comprobar";
 import { clienteServidor } from "@/lib/datos/servidor";
-import { agregarPersonas, type PersonaAgregada } from "@/lib/servidor/codigos-jefatura";
 import { agregarALaColegiada, type PersonaDeLaHoja } from "@/lib/servidor/colegiada";
 import { origenPublico } from "@/lib/servidor/origen";
 import { agregarProveedores, type ProveedorAgregado } from "@/lib/servidor/proveedores";
@@ -286,70 +290,6 @@ async function enviarLosNuevos(
 }
 
 /**
- * «Agregar personas» de Jefatura › Accesos con teléfono por persona (maqueta, sección 1): alta en
- * bloque (todo o nada; errores por renglón), y a cada persona nueva con teléfono le manda su
- * código por Telegram (`porTelegram` falso: «Agregar sin enviar (imprimir hoja)»). Devuelve, en el
- * orden recibido, el código en claro de cada persona nueva (una sola vez) y cómo le fue al envío.
- */
-export async function agregarPersonasYEnviar(
-  personas: PersonaNueva[],
-  grupo: "medico_base" | "residente",
-  fin: string | null,
-  porTelegram = true,
-): Promise<{ ok: true; personas: PersonaConCodigo[] } | { ok: false; error: string }> {
-  if (!Array.isArray(personas) || personas.length === 0 || personas.length > 200)
-    return { ok: false, error: "Agrega de 1 a 200 personas." };
-  const revisados = telefonosDeLaLista(
-    personas.map((p) => p.telefono),
-    "Renglón",
-  );
-  if (!revisados.ok) return revisados;
-  const cliente = await clienteServidor();
-  // Primero la sesión: a quién queda atado el sello (la jefatura de su servicio).
-  const dueno = await duenoDelSello(cliente);
-  if (dueno === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
-  if (!dueno) return { ok: false, error: SIN_PERMISO };
-  const r = await agregarPersonas(
-    personas.map((p) => String(p.nombre ?? "")),
-    grupo,
-    fin,
-    revisados.telefonos,
-  );
-  if (!r.ok) return r;
-  const nuevos = r.personas
-    .filter((p): p is PersonaAgregada & { codigo: string; venceEn: string } =>
-      Boolean(!p.yaEstaba && p.codigo && p.venceEn),
-    )
-    .map((p) => ({
-      orden: p.orden,
-      personaId: p.persona,
-      nombre: p.nombre,
-      codigo: p.codigo,
-      venceEn: p.venceEn,
-      telefono: revisados.telefonos[p.orden - 1] ?? null,
-    }));
-  const enviados = await enviarLosNuevos(cliente, dueno, nuevos, porTelegram !== false);
-  refresh();
-  return {
-    ok: true,
-    personas: r.personas.map(
-      (p) =>
-        enviados.get(p.persona) ?? {
-          orden: p.orden,
-          personaId: p.persona,
-          nombre: p.nombre,
-          yaEstaba: true,
-          codigo: null,
-          venceEn: null,
-          telefonoTapado: null,
-          envio: null,
-          sello: null,
-        },
-    ),
-  };
-}
-
-/**
  * «Agregar personas» de la colegiada (moderador, maqueta, sección 6): lo mismo que el de la
  * jefatura, con grupo y servicio de origen para toda la lista. Las que ya estaban no vuelven.
  */
@@ -490,7 +430,23 @@ export async function entregarCodigosFaltantes(
   if (!dueno?.servicioId) return { ok: false, error: SIN_PERMISO };
   const { data, error } = await cliente.schema("app").rpc("accesos_del_servicio");
   if (error || !data) return { ok: false, error: mensajeDeError(error) };
-  const faltan = data.filter((p) => SIN_PIN.has(p.estado)).slice(0, 200);
+  const sinPin = data.filter((p) => SIN_PIN.has(p.estado));
+  // Al suplente de fuera que hoy no puede tener código se le salta: la base lo rechazaría y los que
+  // siguen se quedarían sin el suyo.
+  const suplen = await leerLoQueSuplen(cliente);
+  if (!suplen) return NO_SE_PUDO_COMPROBAR;
+  let hoy = "";
+  if (sinPin.some((p) => suplen.has(p.personal_id))) {
+    const zona = await leerZonaDeLaUnidad(cliente).catch(() => null);
+    if (!zona) return NO_SE_PUDO_COMPROBAR;
+    hoy = fechaEn(new Date(), zona);
+  }
+  const faltan = sinPin
+    .filter((p) => {
+      const suple = suplen.get(p.personal_id);
+      return recibeCodigo({ fuera: suple && periodoDeFuera(suple, hoy) }, hoy);
+    })
+    .slice(0, 200);
   if (!faltan.length) return { ok: true, personas: [], error: null };
   const creados: {
     orden: number;
@@ -727,9 +683,17 @@ export async function leerTelefono(
  * (0822 lo impide; sería una base rota), «no_leido» si la lectura de la dirección falló (otra vez
  * puede salir) o null si la persona ya no la administra quien llama.
  */
-type DatosMensajeDe = (
-  personaId: string,
-) => { nombre: string; servicio: string; direccion: string } | "sin_direccion" | "no_leido" | null;
+type DatosMensajeDe = (personaId: string) =>
+  | {
+      nombre: string;
+      servicio: string;
+      direccion: string;
+      /** Suplente de fuera: los días que entra. */
+      suple?: { desde: string; hasta: string }[];
+    }
+  | "sin_direccion"
+  | "no_leido"
+  | null;
 
 /**
  * Nombre de cada persona, su servicio y la dirección del hospital, con la sesión de quien llama
@@ -740,12 +704,13 @@ async function datosParaLosMensajes(cliente: ClienteSupabase): Promise<DatosMens
   const app = cliente.schema("app");
   // Jefatura: su gente de Piso. Moderador: su colegiada (42501 a quien no modera: lista vacía).
   // Proveedores: solo la jefatura (42501 a los demás: lista vacía).
-  const [piso, dirPiso, colegiada, dirColegiada, proveedores] = await Promise.all([
+  const [piso, dirPiso, colegiada, dirColegiada, proveedores, suplen] = await Promise.all([
     app.rpc("accesos_del_servicio"),
     app.rpc("direccion_del_hospital"),
     app.rpc("personas_de_la_colegiada"),
     app.rpc("hospital_de_la_colegiada"),
     app.rpc("proveedores_del_servicio"),
+    leerLoQueSuplen(cliente),
   ]);
   const dp = dirPiso.data?.[0];
   const dc = dirColegiada.data?.[0];
@@ -754,9 +719,14 @@ async function datosParaLosMensajes(cliente: ClienteSupabase): Promise<DatosMens
       piso.data?.find((p) => p.personal_id === personaId) ??
       proveedores.data?.find((p) => p.personal_id === personaId && p.activo);
     if (dePiso) {
-      if (dirPiso.error) return "no_leido";
+      if (dirPiso.error || !suplen) return "no_leido";
       return dp?.codigo
-        ? { nombre: dePiso.nombre, servicio: dp.servicio, direccion: `${origen}/h/${dp.codigo}` }
+        ? {
+            nombre: dePiso.nombre,
+            servicio: dp.servicio,
+            direccion: `${origen}/h/${dp.codigo}`,
+            suple: suplen.get(personaId),
+          }
         : "sin_direccion";
     }
     const deColegiada = colegiada.data?.find((p) => p.personal_id === personaId);
@@ -824,10 +794,13 @@ export async function mensajesParaCompartir(
     if (datos === "sin_direccion") return { ok: false, error: SIN_DIRECCION };
     if (datos === "no_leido") return { ok: false, error: NO_LEIDO };
     if (!datos) return { ok: false, error: YA_NO_ADMINISTRAS };
+    const { suple = [], ...suyos } = datos;
+    const dias = periodoDeFuera(suple, fechaEn(new Date(), d.zona));
     return {
       ok: true,
       mensaje: mensajeParaCompartir({
-        ...datos,
+        ...suyos,
+        desde: dias?.cuando === "despues" ? dias.desde : null,
         codigo: d.codigo,
         tipo: d.tipo,
         venceEn: d.venceEn,

@@ -25,6 +25,7 @@ import {
 import { flushSync } from "react-dom";
 import { clases, copiarTexto, EnlaceTransicion, Icono } from "@/componentes/ui";
 import { cancelPropio } from "@/componentes/ui/cancelar-dialogo";
+import { mostrarDialogo, olvidarTurno } from "@/componentes/ui/orden-de-dialogos";
 import {
   elastico,
   prefiereMenosMovimiento,
@@ -144,6 +145,7 @@ export function TarjetaPaciente({
     const d = dialogo.current;
     abiertoRef.current = abierto;
     if (!d || !montado) return;
+    if (!abierto) olvidarTurno(d);
     const r = obtener();
     const saliendo = d.hasAttribute("data-cerrando");
     if (abierto && (!d.open || saliendo)) {
@@ -162,7 +164,7 @@ export function TarjetaPaciente({
       // teléfono la cabecera, la placa y «Agregar pendiente» quedaban fuera de la vista. Visible
       // ya (con opacidad 0, la del resorte en 0) y el foco, a propósito, en el cierre de la barra.
       if (tarjeta.current) tarjeta.current.style.visibility = "visible";
-      d.showModal();
+      mostrarDialogo(d);
       enfocarInicio(d);
       abiertaEn.current = performance.now();
       anunciarTarjeta(d);

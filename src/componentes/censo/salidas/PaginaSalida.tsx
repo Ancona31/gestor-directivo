@@ -23,6 +23,7 @@ import {
 } from "@/lib/datos/censo";
 import { exigirCaptura } from "@/lib/datos/censo/exigir-captura";
 import { leerDatosParaIngreso } from "@/lib/datos/censo/ingreso";
+import { leerVigente } from "@/lib/datos/censo/vigente";
 import { losQueEsperanSuFoto } from "@/lib/datos/censo/estudios-de-imagen";
 import {
   accionProtocolo,
@@ -32,13 +33,14 @@ import {
   fueraSinCama,
   horaCorta,
   dondeEspera,
-  motivoManejoConjunto,
+  motivoPorCorregir,
   esPiezaDelProtocolo,
   protocoloPendiente,
   queYDonde,
   textoEsperaHilo,
   textoManejoConjunto,
   type FilaCenso,
+  type Vigente,
 } from "@/lib/dominio/censo";
 import {
   EmbudoActualizar,
@@ -59,6 +61,7 @@ import { EmbudoIniciarProtocolo } from "./EmbudoIniciarProtocolo";
 import { EmbudoProgramar } from "./EmbudoProgramar";
 import { EmbudoValoracion } from "./EmbudoValoracion";
 import { EmbudoFuera, EmbudoRegreso } from "./EmbudosFuera";
+import { ProveedorVigente } from "./vigente";
 import { camaApartadaDe } from "./camas-apartadas";
 import {
   cuando,
@@ -333,15 +336,21 @@ interface PropsCuerpo {
 /** Lee el censo y pinta el embudo con la hora del servidor y la zona del hospital. */
 async function Cuerpo(props: PropsCuerpo) {
   const { cliente, captura } = await exigirCaptura();
+  const valoracion = props.valoracion?.pendiente || null;
   let censo: CensoDelDia;
+  let ahora: Vigente | null;
   try {
+    // Antes que el censo: si algo cambia entre las dos lecturas, se avisa de más y no de menos.
+    ahora = await leerVigente(cliente, props.estancia, valoracion);
     censo = await leerCensoDelDia(cliente);
   } catch {
     return <SinRespuestaDelServidor />;
   }
   return (
     <ProveedorReloj instante={censo.generadoEn} zona={censo.zonaHoraria}>
-      {await pantallaDelEmbudo(props, censo, cliente, captura)}
+      <ProveedorVigente de={ahora && { estanciaId: props.estancia, valoracion, ahora }}>
+        {await pantallaDelEmbudo(props, censo, cliente, captura)}
+      </ProveedorVigente>
     </ProveedorReloj>
   );
 }
@@ -358,6 +367,7 @@ async function pantallaDelEmbudo(
     ...identidad(f),
     estado: f.estadoEfectivo,
     estadoMotivo: f.estado_motivo,
+    motivo: motivoPorCorregir(f),
     estadoVisto: { estado: f.estado, motivo: f.estado_motivo ?? null },
     graveVisto: { grave: f.grave === true, motivo: f.grave_motivo ?? null },
     comparteCama: f.comparteCama,
@@ -418,6 +428,7 @@ async function pantallaDelEmbudo(
             noSePudo: d?.hijo ? { que: textoEsperaHilo(d.hijo), nota: d.hijo.nota } : null,
             noCandidato: d?.sobre === "no_candidato" ? { quien: d.quien, motivo: d.motivo } : null,
           }}
+          decisionId={modo === "decidir" || modo === "no_se_pudo" ? (d?.decisionId ?? null) : null}
           motivoPrevio={modo === "no_apto" ? valoracion.motivo : null}
         />
       );
@@ -530,16 +541,8 @@ async function pantallaDelEmbudo(
       return (
         <EmbudoActualizar
           p={p}
-          aCargoDeOtro={
-            f.manejo_conjunto
-              ? [
-                  textoManejoConjunto(f.manejo_conjunto),
-                  motivoManejoConjunto(f.manejo_conjunto)?.toLowerCase(),
-                ]
-                  .filter(Boolean)
-                  .join(": ")
-              : null
-          }
+          // Su motivo sale en su renglón, para corregirlo.
+          aCargoDeOtro={f.manejo_conjunto ? textoManejoConjunto(f.manejo_conjunto) : null}
         />
       );
     case "grave":

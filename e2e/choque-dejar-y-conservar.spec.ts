@@ -173,7 +173,7 @@ test.describe("guardias", () => {
     const { j } = await conProteccion(page);
     await abrir(
       page,
-      "/jefatura/guardias",
+      "/configuracion/personas/residentes/guardias",
       page.getByRole("button", { name: /^Opciones de la guardia/ }),
     );
     const campo = page.getByRole("textbox", { name: "Nombre de la guardia" });
@@ -215,7 +215,7 @@ test.describe("guardias", () => {
     const { j } = await conProteccion(page);
     await abrir(
       page,
-      "/jefatura/guardias",
+      "/configuracion/personas/residentes/guardias",
       page.getByRole("button", { name: /^Opciones de la guardia/ }),
     );
     const enPantalla = async (letras: string) => {
@@ -253,7 +253,7 @@ test.describe("guardias", () => {
     const { j } = await conProteccion(page);
     await abrir(
       page,
-      "/jefatura/guardias",
+      "/configuracion/personas/residentes/guardias",
       page.getByRole("button", { name: /^Opciones de la guardia/ }),
     );
     const pregunta = page.getByRole("dialog", { name: "¿Qué guardia cubre hoy?" });
@@ -294,7 +294,7 @@ test.describe("guardias", () => {
     const { j } = await conProteccion(page);
     await abrir(
       page,
-      "/jefatura/guardias",
+      "/configuracion/personas/residentes/guardias",
       page.getByRole("button", { name: /^Opciones de la guardia/ }),
     );
     const cual = page.getByRole("dialog", { name: /^¿Con qué guardia arrancan/ });
@@ -338,7 +338,7 @@ test.describe("guardias", () => {
             delete from public.guardias where ${servicio(j)}`);
       await abrir(
         page,
-        "/jefatura/guardias",
+        "/configuracion/personas/residentes/guardias",
         page.getByRole("button", { name: "4 guardias (A–D)" }),
       );
       await expect(page.getByRole("button", { name: "4 guardias (A–D)" })).toBeVisible();
@@ -377,8 +377,7 @@ async function abrirFicha(page: Page, ruta: string): Promise<(dato: string) => L
     : page.locator("aside:visible").last();
   const renglon = (dato: string) =>
     raiz.getByRole("button", { name: new RegExp(`^${dato}`) }).first();
-  await abrir(page, ruta, enConfiguracion ? raiz.locator("summary") : renglon("Nombre"));
-  if (enConfiguracion) await raiz.locator("summary").click();
+  await abrir(page, ruta, renglon("Nombre"));
   return renglon;
 }
 
@@ -392,6 +391,10 @@ test.describe("la ficha de un residente", () => {
       const { j, residente } = await conProteccion(page);
       const renglon = await abrirFicha(page, ruta + residente);
       const pregunta = page.getByRole("dialog", { name: "Guardia", exact: true });
+      // En la ficha única se toca una letra; en la de antes, una opción de la pregunta.
+      const enLetras = ruta.startsWith("/configuracion");
+      const letra = (l: string) =>
+        page.locator("[data-letras-de]:visible").getByRole("button", { name: l, exact: true });
       const base = () =>
         psql(`select g.nombre from public.guardia_asignaciones a
                 join public.guardias g on g.id = a.guardia_id
@@ -400,12 +403,13 @@ test.describe("la ficha de un residente", () => {
       await recorrer(page, {
         escribir: async (v) => {
           primera = true;
-          await expect(renglon("Guardia")).toContainText(`Guardia ${v === 1 ? "A" : "C"}`);
+          await expect(renglon("Guardia")).toContainText(v === 1 ? "A" : "C");
           await renglon("Guardia").click();
-          await expect(pregunta).toBeVisible();
+          await expect(enLetras ? letra("B") : pregunta).toBeVisible();
         },
         guardar: async () => {
-          if (primera) await pregunta.getByText("Guardia B", { exact: true }).click();
+          if (enLetras) await letra("B").click();
+          else if (primera) await pregunta.getByText("Guardia B", { exact: true }).click();
           else await pregunta.getByRole("button", { name: "Guardar", exact: true }).click();
           primera = false;
         },
@@ -420,15 +424,25 @@ test.describe("la ficha de un residente", () => {
         base,
         ahora: "Guardia C",
         tuyo: "Guardia B",
+        // Las letras no guardan un borrador: siguen abiertas para volver a tocar.
         sigueEscrito: () =>
-          expect(pregunta.getByRole("radio", { name: "Guardia B" })).toBeChecked(),
+          enLetras
+            ? expect(letra("B")).toBeVisible()
+            : expect(pregunta.getByRole("radio", { name: "Guardia B" })).toBeChecked(),
         seVeLoOtro: async () => {
           await sinDialogos(page);
-          await expect(renglon("Guardia")).toContainText("Guardia C");
+          await expect(renglon("Guardia")).toContainText("C");
         },
         quedoLoMio: async () => {
           await sinDialogos(page);
-          await expect(renglon("Guardia")).toContainText("Guardia B");
+          // Vale desde las 07:00 siguientes: hoy sigue en la que dejó la otra persona.
+          await expect(renglon("Guardia")).toContainText("D");
+          await expect(
+            page
+              .getByText(/^Pasa a la B (hoy|mañana) a las 07:00$/)
+              .locator("visible=true")
+              .first(),
+          ).toBeVisible();
           expect(
             psql(`select g.nombre from public.guardia_asignaciones a
                     join public.guardias g on g.id = a.guardia_id
@@ -443,7 +457,12 @@ test.describe("la ficha de un residente", () => {
       const renglon = await abrirFicha(page, ruta + residente);
       const hoy = diaDeGuardia(new Date());
       const [mia, suya, suya2] = [40, 60, 80].map((n) => sumarDias(hoy, n));
-      const fecha = page.getByRole("dialog", { name: "Fin de rotación" }).locator("input");
+      // En la ficha única, la hoja del periodo; en la de antes, dos preguntas.
+      const enHoja = ruta.startsWith("/configuracion");
+      const hoja = page.locator("[data-editar-rotacion]");
+      const fecha = enHoja
+        ? hoja.getByLabel("Último día de su rotación")
+        : page.getByRole("dialog", { name: "Fin de rotación" }).locator("input");
       const base = () =>
         psql(`select rotante || ' ' || coalesce(fin_rotacion::text, '') from public.residentes
                where personal_id = '${residente}'`);
@@ -451,7 +470,11 @@ test.describe("la ficha de un residente", () => {
       await recorrer(page, {
         escribir: async () => {
           await renglon("Rotación").click();
-          await page.getByText("Rotante (con fecha de fin)", { exact: true }).click();
+          await (
+            enHoja
+              ? hoja.locator("label").filter({ hasText: /^Rotante$/ })
+              : page.getByText("Rotante (con fecha de fin)", { exact: true })
+          ).click();
           await fecha.fill(mia);
         },
         guardar: () => page.getByRole("button", { name: "Guardar", exact: true }).click(),

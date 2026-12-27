@@ -1,5 +1,7 @@
 import { diaCorto } from "./accesos-jefatura";
 import { formatearCodigo, type TipoCodigo } from "./codigos";
+import { fechaEn } from "@/lib/dominio/fechas";
+import { fechaCorta } from "@/lib/dominio/plantilla";
 
 /**
  * Mensaje para compartir un código a mano (maqueta de Telegram, sección 3: menú de compartir del
@@ -31,6 +33,8 @@ export interface DatosMensaje {
   tipo: TipoCodigo;
   /** Cuándo vence (solo se usa el de alta: «vence el 17 dic»). */
   venceEn: string;
+  /** Suplente de fuera que aún no empieza: su primer día (AAAA-MM-DD). Antes no entra. */
+  desde?: string | null;
   /** Zona IANA de su unidad. */
   zona: string;
   ahora?: Date;
@@ -47,13 +51,14 @@ export interface DatosMensaje {
  */
 export function mensajeParaCompartir(d: DatosMensaje): string {
   const ahora = d.ahora ?? new Date();
+  const anio = Number(fechaEn(ahora, d.zona).slice(0, 4));
   const paso2 =
     d.tipo === "alta"
       ? "Toca «Tengo un código» y escribe tu nombre"
       : "Toca «Olvidé mi PIN» y escribe tu nombre";
   const cierre =
     d.tipo === "alta"
-      ? `Sirve una vez y vence el ${diaCorto(d.venceEn, ahora, d.zona)}. No lo compartas.`
+      ? `Sirve una vez${d.desde ? ` desde el ${fechaCorta(d.desde, anio)}` : ""} y vence el ${diaCorto(d.venceEn, ahora, d.zona)}. No lo compartas.`
       : "Sirve una vez y dura 10 minutos.";
   return [
     `Hola, ${tratamientoYPrimerNombre(d.nombre)}. Para entrar a Argus de ${d.servicio}:`,

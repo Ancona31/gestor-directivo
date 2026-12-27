@@ -39,6 +39,11 @@ import {
   estadoVistoValido,
   graveVistoValido,
   type EstadoVisible,
+  escribirMotivo,
+  motivoQueSeManda,
+  motivoTrasAviso,
+  type MotivoEscrito,
+  type MotivoPorCorregir,
   type ValorActualizacion,
 } from "@/lib/dominio/censo";
 import {
@@ -76,7 +81,7 @@ import {
   type ResultadoGuardado,
 } from "./EmbudoPasos";
 import type { PreguntaDeChoque } from "@/componentes/censo/TarjetaDeChoque";
-import { vistoTrasChoque, type Choque } from "@/lib/dominio/guardado";
+import { clavesDeGuardado, vistoTrasChoque, type Choque } from "@/lib/dominio/guardado";
 import { FotoFormato } from "./FotoFormato";
 import { hayRutaPrevia, mostrarSigue, type HechoSigue } from "@/app/(personal)/_piso/barra-sigue";
 import {
@@ -137,6 +142,8 @@ export interface PacienteSalida {
   /** El que se ve (puede ser «Completar protocolo»). */
   estado: EstadoVisible;
   estadoMotivo: string | null;
+  /** El motivo escrito, para corregirlo en «Actualizar hoy» (1431); null si no hay. */
+  motivo?: MotivoPorCorregir | null;
   /** Los que guarda la base, no los que se ven: con ellos se compara al guardar (1419). */
   estadoVisto: EstadoVisto;
   graveVisto: GraveVisto;
@@ -283,6 +290,8 @@ function useVistoDelEmbudo<T extends object>(
     clave,
     enBorrador: {
       valor: visto,
+      ahora,
+      alDia: () => void guardado(ahora),
       retomar: (x: unknown) => {
         const v = valido(x);
         if (v) guardado(v);
@@ -449,6 +458,7 @@ export function EmbudoSalida({
         <EmbudoPasos
           borrador={borrador}
           visto={v.enBorrador}
+          revisa={["estado"]}
           titulo={() => "Salida del operado"}
           resuelto={<Resuelto p={p} />}
           pasos={pasos}
@@ -574,6 +584,8 @@ export function EmbudoEgreso({ p, contexto }: { p: PacienteSalida; contexto: Con
           // «Deshacer» en la barra (la base lo deshace hasta el corte, 0215). Los demás egresos
           // (defunción, traslado, voluntaria, en evolución) conservan «Revisa y confirma».
           sinRevision={(a) => egresoSinRevision(contexto.estado, inicial, a)}
+          // Uno por uno: la base no egresa con uno sin decidir, y dice cuál es. «Ya no aplican» se lleva todos: aquí se miran.
+          loMiraLaBase={(a) => (a.pend === "uno_por_uno" ? ["pendientes"] : [])}
           textoConfirmar={textoConfirmarEgreso}
           sobrio={(a) => a.tipo === "defuncion"}
           debajoDelPrimero={
@@ -760,12 +772,29 @@ export function EmbudoActualizar({
   const borrador = useBorradorSalida(p, "actualizar", "Actualizar hoy");
   const router = useRouter();
   const [nota, setNota] = useState("");
-  const clave = useRef(nuevaClave());
+  // El motivo que se está corrigiendo, con el que se veía al empezar: si otra persona lo cambia
+  // mientras tanto, la base avisa. Null: nadie ha tocado el renglón.
+  const [motivo, setMotivo] = useState<MotivoEscrito | null>(null);
+  const renglonMotivo = p.motivo ?? motivo?.renglon ?? null;
+  const corregido = motivoQueSeManda(motivo, p.motivo);
+  // Una sola clave mientras no haya aviso, aunque se cambie lo escrito: si lo primero quedó, la base lo dice.
+  const [claves] = useState(() => clavesDeGuardado());
+  const clave = () => claves.clave("actualizar");
+  // La base ya dijo cómo está ahora: lo que se toque después es otro guardado, con eso como lo visto.
+  // Sin respuesta no se sabe si quedó: se repite el mismo, con su clave y lo que se vio.
+  const trasAviso = (choque: Choque | undefined) => {
+    if (!choque) return;
+    claves.soltar(choque);
+    router.refresh();
+    setMotivo((m) => motivoTrasAviso(m, choque));
+  };
+  // Con su renglón a la vista, la ayuda no lo repite.
+  const motivoEnAyuda = renglonMotivo ? null : p.estadoMotivo;
   const pasos = useCallback(
     (a: Respuestas) =>
       pasosActualizar(
         aCargoDeOtro,
-        p.estadoMotivo,
+        motivoEnAyuda,
         a,
         p.protocoloPendiente,
         p.estado,
@@ -774,7 +803,7 @@ export function EmbudoActualizar({
       ),
     [
       aCargoDeOtro,
-      p.estadoMotivo,
+      motivoEnAyuda,
       p.protocoloPendiente,
       p.estado,
       p.esperaCondiciones,
@@ -787,20 +816,35 @@ export function EmbudoActualizar({
       render={(listo, salir) => (
         <EmbudoPasos
           borrador={borrador}
+          revisa={["estado", "pendientes", "hoy"]}
           titulo={() => "Actualizar hoy"}
           resuelto={<Resuelto p={p} />}
           pasos={pasos}
           unaPregunta
           arribaDeOpciones={
-            <CampoEmbudo
-              etiqueta="Nota (opcional)"
-              etiquetaVisible
-              valor={nota}
-              alCambiar={setNota}
-              placeholder="p. ej. afebril, tolera la vía oral"
-              nombreCampo="nota-actualizacion"
-              style={{ fontSize: 17 }}
-            />
+            <>
+              {renglonMotivo ? (
+                <CampoEmbudo
+                  etiqueta={["Motivo", renglonMotivo.quien].filter(Boolean).join(" · ")}
+                  etiquetaVisible
+                  valor={motivo?.texto ?? renglonMotivo.texto}
+                  alCambiar={(texto) => setMotivo((m) => escribirMotivo(m, texto, renglonMotivo))}
+                  crece
+                  maxLength={renglonMotivo.tope}
+                  nombreCampo="motivo-estado"
+                  style={{ fontSize: 17 }}
+                />
+              ) : null}
+              <CampoEmbudo
+                etiqueta="Nota (opcional)"
+                etiquetaVisible
+                valor={nota}
+                alCambiar={setNota}
+                placeholder="p. ej. afebril, tolera la vía oral"
+                nombreCampo="nota-actualizacion"
+                style={{ fontSize: 17 }}
+              />
+            </>
           }
           alGuardar={async (a, o) => {
             // El valor es la respuesta de «¿Cómo sigue?» (con el candado, la opción inmediata
@@ -812,9 +856,10 @@ export function EmbudoActualizar({
             }
             if ((a.u ?? o?.valor) === EN_CONDICIONES) {
               // Entrega 6: la pelota vuelve a nosotros; la actualización del día queda «Mejoró».
-              const r = await yaEnCondicionesAccion(p.estanciaId, nota, clave.current).catch(
+              const r = await yaEnCondicionesAccion(p.estanciaId, nota, clave(), corregido).catch(
                 noSabemos,
               );
+              if (!r.ok) trasAviso("choque" in r ? r.choque : undefined);
               if (r.ok)
                 listo({
                   titulo: "Ya está en condiciones",
@@ -847,9 +892,11 @@ export function EmbudoActualizar({
               p.estanciaId,
               v,
               nota,
-              clave.current,
+              clave(),
               sinCirugia,
+              corregido,
             ).catch(noSabemos);
+            if (!r.ok) trasAviso("choque" in r ? r.choque : undefined);
             if (r.ok)
               listo({
                 titulo: `Actualizado · ${ETIQUETA_VALOR_ACTUALIZACION[v]}`,
@@ -913,6 +960,7 @@ export function EmbudoGrave({
       render={(listo, salir) => (
         <EmbudoPasos
           borrador={borrador}
+          revisa={["grave"]}
           titulo={() => (motivoActual ? "Motivo de gravedad" : "Marcar grave")}
           resuelto={<Resuelto p={p} />}
           iconoResuelto="atencion"
@@ -1001,8 +1049,8 @@ export function EmbudoCama({
 }) {
   const router = useRouter();
   const v = useCamaVista(p);
-  // Todo lo que se pregunta y se dice es con la cama que se veía al abrir.
-  const { cama: antes, ajena } = v.visto.cama;
+  // «Ahora» es la que tiene ahora; al guardar se compara con la que se vio (`v.visto`).
+  const { ajena } = v.visto.cama;
   // Lo elegido para una cama de aquí no se retoma si ya está en otro servicio, ni al revés.
   const borrador = useBorradorSalida(
     p,
@@ -1010,7 +1058,7 @@ export function EmbudoCama({
     "Cambio de cama",
   );
   const ahora = [
-    antes ?? (ajena ? "sin cama" : "espera cama"),
+    p.cama ?? (p.camaAjena ? "sin cama" : "espera cama"),
     p.comparteCama ? `la comparte con ${p.comparteCama}` : null,
   ]
     .filter(Boolean)

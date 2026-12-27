@@ -13,10 +13,12 @@ import {
 import type { Calendario, Mirada } from "@/lib/dominio/agenda-calendario";
 import {
   cirugiasDelAusente,
+  conMedicoSinAcceso,
   conDia,
   cuentaDeGuardia,
   diaDelCalendario,
   diaYMes,
+  entroALaGuardia,
   estadoCirugia,
   habilesDe,
   motivoAusencia,
@@ -199,6 +201,11 @@ function Pie({
       const a =
         x && agenda.ausencias.find((y) => cirugiasDelAusente(calendario, y, mirada).includes(x));
       if (a) botones.push(boton("Resolver", "primario", () => captura.resolver(a), true));
+      else if (x?.cirujanoId && conMedicoSinAcceso(x, calendario, mirada)) {
+        const persona = { id: x.cirujanoId, nombre: x.cirujano ?? "Suplente de fuera" };
+        const resolver = () => captura.resolver({ persona, desde: x.dia, hasta: x.dia }, true);
+        botones.push(boton("Resolver", "primario", resolver, true));
+      }
       break;
     }
     case "evento": {
@@ -400,11 +407,11 @@ function AbrirEnQuirofano({ dia }: { dia: string }) {
 function Residente({
   r,
   detalle,
-  falta,
+  tono,
 }: {
   r: ResidenteAgenda;
   detalle?: string;
-  falta?: boolean;
+  tono?: "naranja" | "azul";
 }) {
   return (
     <li>
@@ -414,7 +421,7 @@ function Residente({
         </span>
         <span className="ca-ren-t">
           <b>{r.nombre}</b>
-          {detalle ? <small className={clases(falta && "naranja")}>{detalle}</small> : null}
+          {detalle ? <small className={tono}>{detalle}</small> : null}
         </span>
       </div>
     </li>
@@ -455,7 +462,10 @@ function CuerpoGuardia({ dia }: { dia: string }) {
         ))}
         {g.suplente ? <Residente r={g.suplente} detalle="Suplente" /> : null}
         {g.faltan.map((r) => (
-          <Residente key={r.id} r={r} detalle={motivoDe(r.id)} falta />
+          <Residente key={r.id} r={r} detalle={motivoDe(r.id)} tono="naranja" />
+        ))}
+        {g.entraron?.map((r) => (
+          <Residente key={r.id} r={r} detalle={entroALaGuardia(r.desde)} tono="azul" />
         ))}
       </ul>
     </>
@@ -494,6 +504,9 @@ function CuerpoAusencia({ id }: { id: string }) {
       {a.suplente ? (
         <p>
           Suplente: <b className="font-semibold">{a.suplente.nombre}</b>
+          {calendario.deFuera?.includes(a.suplente.id) ? (
+            <Dos> · de fuera, acceso hasta el {diaYMes(a.hasta)}</Dos>
+          ) : null}
         </p>
       ) : null}
       {pendientes.length ? (
@@ -526,7 +539,7 @@ function CuerpoCirugia({ id }: { id: string }) {
       <div className="ca-chips">
         {alerta ? (
           <Chip color="rojo" icono="atencion">
-            Médico ausente
+            {conMedicoSinAcceso(x, calendario, mirada) ? "Ya no tiene acceso" : "Médico ausente"}
           </Chip>
         ) : (
           <Chip

@@ -1,0 +1,132 @@
+"use client";
+
+import { useState, type ComponentProps, type ReactNode } from "react";
+import { Aviso, Icono, IconoRecuadro } from "@/componentes/ui";
+import type { Pedir } from "./usePaciente";
+
+export const Titulo = ({ children }: { children: ReactNode }) => (
+  <h1 className="text-titulo-1 font-bold text-balance">{children}</h1>
+);
+export const Ayuda = ({ children }: { children: ReactNode }) => (
+  <p className="mt-1.5 text-cuerpo text-texto-secundario">{children}</p>
+);
+/** Lo que se toca para seguir, siempre abajo. */
+export const Final = ({ children }: { children: ReactNode }) => (
+  <div className="mt-auto flex flex-col gap-3">{children}</div>
+);
+export const Tarjeta = ({ children, fuerte }: { children: ReactNode; fuerte?: boolean }) => (
+  <div
+    className={`esquina-continua flex flex-col gap-1.5 rounded-grupo px-5 py-6 text-center ${
+      fuerte ? "bg-acento-solido text-sobre-acento" : "bg-superficie"
+    }`}
+  >
+    {children}
+  </div>
+);
+
+export function Atras({ alVolver }: { alVolver: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={alVolver}
+      className="-mt-3 -mb-3 -ml-1.5 flex min-h-toque items-center gap-0.5 self-start text-cuerpo font-medium text-acento active:opacity-50"
+    >
+      <Icono nombre="chevron-derecha" tamano={21} grosor={2.4} className="rotate-180" />
+      Atrás
+    </button>
+  );
+}
+
+export function Solo({
+  titulo,
+  texto,
+  children,
+}: {
+  titulo: string;
+  texto: string;
+  children?: ReactNode;
+}) {
+  return (
+    <>
+      <div className="my-auto text-center" role="status">
+        <Titulo>{titulo}</Titulo>
+        <Ayuda>{texto}</Ayuda>
+      </div>
+      {children}
+    </>
+  );
+}
+
+/** Manda, y dice qué pasó sin borrar lo escrito. */
+export function useEnvio(pedir: Pedir) {
+  const [enviando, setEnviando] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  async function enviar(
+    p: Parameters<Pedir>[0],
+    alTerminar: (r: Awaited<ReturnType<Pedir>>) => void,
+  ) {
+    if (enviando) return;
+    setEnviando(true);
+    setError(null);
+    const r = await pedir(p);
+    setEnviando(false);
+    setError(r.error);
+    if (!r.error) alTerminar(r);
+  }
+  return {
+    enviando,
+    enviar,
+    aviso: error ? (
+      <Aviso tono="error" anunciar="urgente">
+        {error}
+      </Aviso>
+    ) : null,
+  };
+}
+
+/** Una cosa que se puede pedir. */
+export function Opcion({
+  icono,
+  color,
+  titulo,
+  detalle,
+  ocupada,
+  onClick,
+}: {
+  icono: ComponentProps<typeof IconoRecuadro>["icono"];
+  color: ComponentProps<typeof IconoRecuadro>["color"];
+  titulo: string;
+  detalle?: string;
+  ocupada?: boolean;
+  /** Sin él no se toca: su detalle dice dónde se hace. */
+  onClick?: () => void;
+}) {
+  const clase =
+    "esquina-continua flex min-h-20 items-center gap-3.5 rounded-grupo bg-superficie px-4 py-3 text-left";
+  const contenido = (
+    <>
+      <IconoRecuadro icono={icono} color={color} className="size-11! rounded-[13px]!" />
+      <span className="min-w-0 flex-1 text-titulo-3 font-semibold">
+        {titulo}
+        {detalle ? (
+          <small className="block text-subencabezado font-normal text-texto-secundario">
+            {detalle}
+          </small>
+        ) : null}
+      </span>
+      {onClick ? (
+        <Icono nombre="chevron-derecha" tamano={18} className="text-texto-cuaternario" />
+      ) : null}
+    </>
+  );
+  if (!onClick) return <div className={clase}>{contenido}</div>;
+  return (
+    <button type="button" onClick={onClick} disabled={ocupada} className={`boton-resorte ${clase}`}>
+      {contenido}
+    </button>
+  );
+}
+
+/** Lleva al primer campo que falta. */
+export const enfocar = (forma: HTMLFormElement, campo: string) =>
+  forma.querySelector<HTMLElement>(`[name="${campo}"]`)?.focus();

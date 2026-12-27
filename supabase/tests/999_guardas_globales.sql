@@ -321,7 +321,7 @@ begin
     ('app.fn_deshacer_decision(uuid)', '{authenticated}'),
     ('app.fn_pedir_revaloracion(uuid, public.tipo_valoracion, text, uuid)', '{authenticated}'),
     ('app.fn_deshacer_pedir_revaloracion(uuid)', '{authenticated}'),
-    ('app.fn_ya_en_condiciones(uuid, text, uuid)', '{authenticated}'),
+    ('app.fn_ya_en_condiciones(uuid, text, uuid, text, text)', '{authenticated}'),
     ('app.fn_deshacer_en_condiciones(uuid)', '{authenticated}'),
     ('app.fn_todavia_no_en_condiciones(uuid, jsonb)', '{authenticated}'),
     -- Invocadora: la RLS de quien lee decide (como censo_valoracion_vigente).
@@ -371,7 +371,7 @@ begin
     ('app.fn_cancelar_pendiente(uuid, text)', '{authenticated}'),
     ('app.fn_envio_tercer_nivel(uuid, boolean, timestamptz, text, text)', '{authenticated}'),
     ('app.fn_a_cargo_otro_servicio(uuid, text, text)', '{authenticated}'),
-    ('app.fn_actualizacion_diaria(uuid, public.valor_actualizacion, text, uuid, text)', '{authenticated}'),
+    ('app.fn_actualizacion_diaria(uuid, public.valor_actualizacion, text, uuid, text, text, text)', '{authenticated}'),
     -- «Sigue igual» de un toque, «Deshacer» de la actualización y su medición (0340)
     ('app.fn_anular_actualizacion(uuid)', '{authenticated}'),
     ('app.uso_actualizaciones(date, date)', '{authenticated}'),
@@ -476,6 +476,50 @@ begin
     ('app.tomar_turno(uuid, text, text, text, public.motivo_turno, public.canal_turno, boolean)', '{}'),
     ('app.fn_tomar_turno(text, text, text, public.motivo_turno, public.canal_turno)', '{authenticated}'),
     ('app.fn_turno_jefe(text, public.motivo_turno, text, text, uuid)', '{authenticated}'),
+    -- 1432: turnos de la jefatura y la tele.
+    ('app.nombre_para_la_tele(text)', '{}'),
+    ('app.turnos_del_servicio(uuid)', '{}'),
+    ('app.atencion_del_dia()', '{authenticated}'),
+    ('app.fn_pasar_turno(uuid, uuid, uuid)', '{authenticated}'),
+    ('app.fn_limite_de_turnos(date, integer, jsonb, uuid)', '{authenticated}'),
+    ('app.fn_mensaje_de_turnos(text, jsonb, uuid)', '{authenticated}'),
+    ('app.fn_enlace_de_la_tele(text, uuid, bytea, integer, uuid)', '{authenticated}'),
+    ('app.tele_de_turnos(bytea, text)', '{service_role}'),
+    -- 1439: la entrada del paciente.
+    ('app.atencion_caso_atendido()', '{}'),
+    ('app.atencion_enlace_de(bytea)', '{}'),
+    ('app.atencion_persona_de(bytea, uuid)', '{}'),
+    ('app.atencion_cabe(text, integer, interval)', '{}'),
+    ('app.atencion_turno_para(public.turnos, uuid, public.motivo_turno)', '{}'),
+    ('app.atencion_caso_json(public.atencion_casos)', '{}'),
+    ('app.atencion_canal(bytea, text)', '{service_role}'),
+    ('app.atencion_canal_de_la_tele(bytea, integer, uuid, bytea)', '{service_role}'),
+    ('app.atencion_entrar(bytea, text, text, text, text)', '{service_role}'),
+    ('app.atencion_inicio(bytea, uuid)', '{service_role}'),
+    ('app.atencion_contacto(bytea, uuid, text, text)', '{service_role}'),
+    ('app.atencion_escribir(bytea, uuid, public.motivo_turno, text, boolean)', '{service_role}'),
+    -- 1440: Incapacidad.
+    ('app.atencion_comprobante(bytea, uuid, text, uuid, text, text, date, date, uuid, bytea, integer)', '{service_role}'),
+    ('app.atencion_turno_incapacidad(bytea, uuid, text)', '{service_role}'),
+    ('app.atencion_identidad(uuid)', '{}'),
+    ('app.atencion_documento(bytea, text)', '{service_role}'),
+    ('app.fn_textos_de_incapacidad(jsonb, jsonb, uuid)', '{authenticated}'),
+    -- 1447: los anuncios de la tele.
+    ('app.ruta_de_anuncio(uuid, uuid)', '{}'),
+    ('app.puede_con_anuncio(text)', '{authenticated}'),
+    ('app.configurar_almacenamiento_anuncios()', '{}'),
+    ('app.fn_anuncio(uuid, jsonb, jsonb, uuid)', '{authenticated}'),
+    ('app.fn_anuncio_del_dia(boolean, jsonb, uuid)', '{authenticated}'),
+    -- 1451: Quejas y cambio de médico.
+    ('app.atencion_queja(bytea, uuid, uuid, text, date)', '{service_role}'),
+    ('app.atencion_cambio_de_medico(bytea, uuid, uuid, text, bytea, integer)', '{service_role}'),
+    ('app.atencion_turno_queja(bytea, uuid, uuid)', '{service_role}'),
+    ('app.atencion_su_queja(bytea, uuid, uuid)', '{service_role}'),
+    ('app.atencion_quejas_del_mes(date)', '{authenticated}'),
+    ('app.fn_descartar_queja(uuid, boolean, jsonb, uuid)', '{authenticated}'),
+    ('app.fn_enlace_del_paciente(text, uuid, bytea, integer, uuid)', '{authenticated}'),
+    ('app.fn_contestar_caso(uuid, text, text, uuid)', '{authenticated}'),
+    ('app.fn_respuestas_de_atencion(jsonb, jsonb, uuid)', '{authenticated}'),
     -- Archivos (0018)
     ('app.bucket_de_tipo_archivo(public.tipo_archivo)', '{authenticated,service_role}'),
     ('app.mimes_de_tipo_archivo(public.tipo_archivo)', '{authenticated,service_role}'),
@@ -834,7 +878,13 @@ begin
     ('app.lab_otro_valido(text, text, boolean, text, text)', '{}'),
     ('app.estudio_de_nombre(text)', '{}'),
     ('app.lab_sin_relleno(text)', '{}'),
-    ('app.lab_piezas(text)', '{}'),
+    -- 1433 (pedido 98): lo cerrado como texto se lee con la sesión de quien mira; solo la última escribe.
+    ('app.lab_texto_de_cierre(jsonb, text)', '{authenticated}'),
+    ('app.lab_partes_en_texto(public.pendientes)', '{authenticated}'),
+    ('app.lab_parte_pasada_por(uuid, uuid, timestamptz, text)', '{authenticated}'),
+    ('app.labs_en_texto(uuid)', '{authenticated}'),
+    ('app.fn_pasar_a_laboratorios(uuid, timestamptz, timestamptz, uuid, jsonb, jsonb)', '{authenticated}'),
+    ('app.lab_piezas(text)', '{authenticated}'),
     ('app.lab_frase(text)', '{}'),
     ('app.lab_sin_unidades(text)', '{}'),
     ('app.lab_es_capilar(text)', '{}'),
@@ -845,9 +895,9 @@ begin
     ('app.lab_capilar_en(text)', '{}'),
     ('app.glucosa_capilar_avisa()', '{}'),
     ('app.lab_pedido_completo(jsonb, text)', '{}'),
-    ('app.raros_faltantes(jsonb)', '{}'),
-    ('app.lab_especial_completo(jsonb)', '{}'),
-    ('app.lab_especial_resumen(jsonb)', '{}'),
+    ('app.raros_faltantes(jsonb)', '{authenticated}'),
+    ('app.lab_especial_completo(jsonb)', '{authenticated}'),
+    ('app.lab_especial_resumen(jsonb)', '{authenticated}'),
     ('app.lab_canonico(text)', '{}'),
     ('app.lab_responde_a(text, text)', '{}'),
     ('app.lab_especial_con_otros(public.baterias_laboratorio, uuid, jsonb)', '{}'),  -- pedido 98: el resultado del valorador
@@ -1169,6 +1219,9 @@ begin
     ('app.estado_vigente(public.estado_estancia, timestamptz, timestamptz, numeric, timestamptz)', '{authenticated,service_role}'),
     -- Nadie: las llaman funciones security definer o solo el dueño.
     ('app.fecha_bitacora(timestamptz)', '{}'),
+    ('app.motivo_a_la_vista(uuid)', '{}'),
+    ('app.motivo_choque(uuid, text, text)', '{}'),
+    ('app.actualizacion_repetida(uuid, uuid, public.valor_actualizacion, text, text, text, boolean)', '{}'),
     ('app.plantillas_mensaje()', '{}'),
     ('app.renderizar_mensaje(text, jsonb)', '{}'),
     ('app.valor_variable_valido(text, jsonb)', '{}'),
@@ -1541,6 +1594,27 @@ begin
     ('app.fn_autorizar_solicitudes(uuid[], jsonb)', '{authenticated}'),
     -- 1422 · Acceso: autorizar a un residente con su grado, su guardia y su periodo.
     ('app.fn_autorizar_residente(uuid, text, uuid, date, date, jsonb)', '{authenticated}'),
+    -- 1434 · Acceso: el fin de la rotación y reactivarla.
+    ('app.cierre_de_rotacion(uuid)', '{}'),
+    ('app.cierre_de_periodo(uuid, date)', '{}'),
+    ('app.sin_empezar(uuid)', '{}'),
+    ('app.dentro_de_su_rotacion(uuid)', '{}'),
+    ('app.mi_primer_dia()', '{authenticated}'),
+    ('app.sigue_en_rotacion(uuid)', '{authenticated,service_role}'),
+    ('app.rotaciones_del_servicio()', '{authenticated}'),
+    ('app.rotacion_como_esta(residentes)', '{}'),
+    ('app.fn_reactivar_rotacion(uuid, date, date, uuid, jsonb, uuid)', '{authenticated}'),
+    -- 1436 · Acceso: el cambio de guardia desde las 07:00 siguientes.
+    ('app.fn_cambiar_guardia(uuid, uuid, jsonb, uuid, date)', '{authenticated}'),
+    -- 1437 · Acceso: el periodo completo de la rotación, desde la ficha.
+    ('app.suple_ese_dia(uuid, uuid, date)', '{}'),
+    -- 1450 · Agenda: el suplente cuenta solo dentro de su rotación.
+    ('app.agenda_visto_de_guardia(uuid, date, jsonb)', '{}'),
+    ('app.ausencia_antes_de(uuid, uuid, bigint, text, date)', '{}'),
+    ('app.rota_ese_dia(uuid, uuid, date)', '{}'),
+    ('app.falto_ese_dia(uuid, uuid, date)', '{}'),
+    ('app.fn_cambiar_periodo(uuid, boolean, date, date, jsonb, uuid)', '{authenticated}'),
+    ('app.fn_deshacer_reactivacion(uuid, jsonb, uuid)', '{authenticated}'),
     ('app.fn_rechazar_solicitudes(uuid[], jsonb)', '{authenticated}'),
     ('app.mantener_registro_servicio(uuid)', '{}'),
     -- 1101 · Acceso: registro con enlace, la colegiada.
@@ -1872,11 +1946,14 @@ begin
     ('app.colegiada_permisos_de(public.fase_ciclo, boolean, text, uuid)', '{}'),
     ('app.colegiada_regla_carga(uuid, date, boolean)', '{}'),
     ('app.colegiada_ciclo_json(public.colegiada_ciclos, boolean, timestamptz, boolean, text, uuid)', '{}'),
-    ('app.fn_guardar_junta(uuid, jsonb, integer)', '{authenticated}'),
-    ('app.fn_quitar_junta(uuid, integer)', '{authenticated}'),
+    ('app.colegiada_otro_servicio(public.programaciones_quirofano)', '{}'),
+    ('app.colegiada_junta_vista(public.colegiada_juntas)', '{}'),
+    ('app.colegiada_pendiente_vista(public.colegiada_pendientes)', '{}'),
+    ('app.fn_guardar_junta(uuid, jsonb, integer, jsonb, uuid)', '{authenticated}'),
+    ('app.fn_quitar_junta(uuid, integer, jsonb, uuid)', '{authenticated}'),
     ('app.fn_pausar_colegiada(boolean)', '{authenticated}'),
     ('app.fn_abrir_ciclo(uuid)', '{authenticated}'),
-    ('app.fn_mover_junta(uuid, timestamptz, integer)', '{authenticated}'),
+    ('app.fn_mover_junta(uuid, timestamptz, integer, jsonb, uuid)', '{authenticated}'),
     ('app.fn_iniciar_junta(uuid, integer)', '{authenticated}'),
     ('app.fn_cerrar_colegiada(uuid, integer)', '{authenticated}'),
     ('app.estado_colegiada()', '{authenticated}'),
@@ -1903,9 +1980,9 @@ begin
     ('app.colegiada_en_directorio(uuid, uuid)', '{}'),
     ('app.colegiada_compromiso_tomar(uuid, uuid, integer)', '{}'),
     ('app.colegiada_resumen_cierre(public.colegiada_ciclos)', '{}'),
-    ('app.fn_guardar_compromiso(uuid, jsonb, integer, uuid)', '{authenticated}'),
-    ('app.fn_anular_compromiso(uuid, integer)', '{authenticated}'),
-    ('app.fn_revisar_compromiso(uuid, text, integer)', '{authenticated}'),
+    ('app.fn_guardar_compromiso(uuid, jsonb, integer, uuid, jsonb)', '{authenticated}'),
+    ('app.fn_anular_compromiso(uuid, integer, jsonb, uuid)', '{authenticated}'),
+    ('app.fn_revisar_compromiso(uuid, text, integer, jsonb, uuid)', '{authenticated}'),
     ('app.fn_marcar_asistencia(uuid, uuid, boolean)', '{authenticated}'),
     ('app.fn_anotar_suspendida(uuid, jsonb, uuid)', '{authenticated}'),
     ('app.fn_anular_suspendida(uuid)', '{authenticated}'),
@@ -1935,7 +2012,9 @@ begin
     ('app.colegiada_persona_json(uuid, public.personal, text, boolean, jsonb)', '{}'),
     ('app.directorio_colegiada()', '{authenticated}'),
     ('app.fn_agregar_personas_colegiada(jsonb)', '{authenticated}'),
-    ('app.fn_guardar_persona_colegiada(uuid, jsonb, integer)', '{authenticated}'),
+    ('app.colegiada_canales_de(text)', '{}'),
+    ('app.colegiada_envio_de(text[])', '{}'),
+    ('app.fn_guardar_persona_colegiada(uuid, jsonb, integer, jsonb, uuid)', '{authenticated}'),
     ('app.fn_quitar_persona_colegiada(uuid, uuid, bytea, integer, uuid, integer)', '{authenticated}'),
     ('app.colegiada_destinatarios_enlace(uuid)', '{}'),
     ('app.colegiada_acta_fija()', '{}'),  -- disparador
@@ -1953,9 +2032,12 @@ begin
     ('app.acta_colegiada(uuid, text)', '{authenticated}'),
     ('app.fn_generar_anexo(uuid, uuid)', '{authenticated}'),
     ('app.colegiada_acta_del_moderador(uuid)', '{}'),
-    ('app.fn_reservar_foto_acta(uuid, text, bigint)', '{authenticated}'),
-    ('app.fn_poner_foto_acta(uuid, uuid)', '{authenticated}'),
-    ('app.fn_quitar_foto_acta(uuid)', '{authenticated}'),
+    ('app.colegiada_foto_vista(public.colegiada_actas)', '{}'),
+    ('app.colegiada_foto_del_visto(jsonb)', '{}'),
+    ('app.fn_reservar_foto_acta(uuid, text, bigint, jsonb)', '{authenticated}'),
+    ('app.fn_descartar_foto_acta(uuid, uuid)', '{authenticated}'),
+    ('app.fn_poner_foto_acta(uuid, uuid, jsonb, uuid)', '{authenticated}'),
+    ('app.fn_quitar_foto_acta(uuid, jsonb, uuid)', '{authenticated}'),
     ('app.foto_acta(uuid)', '{authenticated}'),
     ('app.colegiada_enlace_caduca(public.colegiada_ciclos)', '{}'),
     ('app.colegiada_clave_publica(bytea, uuid)', '{}'),
@@ -1984,9 +2066,9 @@ begin
     ('app.colegiada_pendiente_fija()', '{}'),  -- disparador
     ('app.colegiada_pendiente_por_solicitud()', '{}'),  -- disparador
     ('app.fn_anotar_pendiente(jsonb, uuid)', '{authenticated}'),
-    ('app.fn_editar_pendiente(uuid, jsonb, integer)', '{authenticated}'),
-    ('app.fn_quitar_pendiente(uuid, integer)', '{authenticated}'),
-    ('app.fn_restaurar_pendiente(uuid)', '{authenticated}'),
+    ('app.fn_editar_pendiente(uuid, jsonb, integer, jsonb, uuid)', '{authenticated}'),
+    ('app.fn_quitar_pendiente(uuid, integer, jsonb, uuid)', '{authenticated}'),
+    ('app.fn_restaurar_pendiente(uuid, jsonb, uuid)', '{authenticated}'),
     ('app.fn_programar_pendiente(uuid, uuid, timestamp with time zone, integer, integer, uuid)', '{authenticated}'),
     ('app.fn_solicitar_pendiente(uuid, uuid, timestamp with time zone, integer, text, uuid)', '{authenticated}'),
     ('app.fn_regresar_a_pendientes(uuid, integer)', '{authenticated}'),
@@ -2029,7 +2111,7 @@ begin
     ('app.fn_mesa_autorizar(uuid,boolean,text)', '{authenticated}'),
     ('app.fn_mesa_decidir(uuid,text)', '{authenticated}'),
     ('app.fn_mesa_duracion(uuid,integer,integer,boolean)', '{authenticated}'),
-    ('app.fn_mesa_guardar_compromiso(uuid,jsonb,integer,uuid)', '{authenticated}'),
+    ('app.fn_mesa_guardar_compromiso(uuid,jsonb,integer,uuid,jsonb)', '{authenticated}'),
     ('app.fn_mesa_guardar_horario(uuid,jsonb,integer,jsonb,uuid)', '{authenticated}'),
     ('app.mesa_horario_vigente(uuid,uuid)', '{}'),
     ('app.quirofano_revisar(jsonb, text, uuid, jsonb, jsonb, jsonb, jsonb, boolean)', '{}'),
@@ -2252,10 +2334,17 @@ begin
     ('app.fn_guardar_reglas_residentes(jsonb,jsonb,uuid)', '{authenticated}'),
     ('app.fn_decidir_r1(integer,text,jsonb,uuid)', '{authenticated}'),
     ('app.agenda_ausencia_datos(ausentismos)', '{}'),
+    -- 1446 · Suplente de fuera: piezas internas.
+    ('app.es_de_fuera(uuid)', '{}'),
+    ('app.suplente_de_fuera(personal, jsonb)', '{}'),
+    -- 1448 · Suplente de fuera en Quirófano: piezas internas.
+    ('app.opera_ese_dia(uuid, uuid, date)', '{}'),
+    ('app.cirujano_para_elegir(personal)', '{}'),
     ('app.agenda_evento_datos(eventos_servicio)', '{}'),
     ('app.agenda_evento_sin_dia(eventos_servicio,date,jsonb)', '{}'),
     ('app.agenda_exigir_datos(jsonb,text[],boolean)', '{}'),
     ('app.agenda_guardia(uuid,date,jsonb,boolean)', '{}'),
+    ('app.agenda_entraron_despues(uuid,date,jsonb)', '{}'),
     ('app.agenda_poner_suplente_guardia(personal,date,uuid,jsonb,boolean)', '{}'),
     ('app.agenda_revisar_quitar(text,uuid,jsonb,jsonb,jsonb)', '{}'),
     ('app.agenda_soltar_suplentes(personal,date,date)', '{}'),
@@ -2355,11 +2444,11 @@ begin
   end if;
   execute $q$
     select string_agg(id, ', ') from storage.buckets
-     where id in ('evidencia', 'snapshots', 'temporal', 'respaldos', 'identidad') and public$q$ into culpables;
+     where id in ('evidencia', 'snapshots', 'temporal', 'respaldos', 'identidad', 'anuncios') and public$q$ into culpables;
   assert culpables is null, 'Buckets de la app públicos: ' || culpables;
   execute $q$select count(*)::text from storage.buckets
-               where id in ('evidencia', 'snapshots', 'temporal', 'respaldos', 'identidad')$q$ into culpables;
-  assert culpables = '5', 'Faltan buckets de la app (hay ' || culpables || ' de 5)';
+               where id in ('evidencia', 'snapshots', 'temporal', 'respaldos', 'identidad', 'anuncios')$q$ into culpables;
+  assert culpables = '6', 'Faltan buckets de la app (hay ' || culpables || ' de 6)';
 
   select string_agg(p.polname, ', ') into culpables
     from pg_policy p
@@ -2399,7 +2488,9 @@ begin
 
   create temp table servicio_permitido (tabla text, columna text, privilegio text) on commit drop;
   insert into servicio_permitido values
-    ('archivos', 'id', 'SELECT'), ('archivos', 'bucket', 'SELECT'), ('archivos', 'ruta', 'SELECT');
+    ('archivos', 'id', 'SELECT'), ('archivos', 'bucket', 'SELECT'), ('archivos', 'ruta', 'SELECT'),
+    ('atencion_anuncios', 'servicio_id', 'SELECT'), ('atencion_anuncios', 'imagen', 'SELECT'),
+    ('atencion_anuncios', 'retirado', 'SELECT'), ('atencion_anuncios', 'actualizado_en', 'SELECT');
 
   select string_agg(format('%s.%s %s', c.relname, a.attname, p.privilegio), ', ' order by 1) into culpables
     from pg_class c join pg_namespace n on n.oid = c.relnamespace

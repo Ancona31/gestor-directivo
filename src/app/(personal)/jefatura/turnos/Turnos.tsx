@@ -1,26 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import {
-  Alerta,
-  Avatar,
-  Boton,
-  Campo,
-  EstadoVacio,
-  FilaLista,
-  GrupoOpciones,
-  Insignia,
-  Interruptor,
-  Lista,
-  Modal,
-  Pantalla,
-  useVisto,
-  useZona,
-} from "@/componentes/ui";
-import { horaDe } from "@/lib/acceso/cuando";
+import { Alerta, FilaLista, Interruptor, Lista, Pantalla } from "@/componentes/ui";
 import { datosDelHorario, type DatosDelServicio } from "@/lib/dominio/configuracion";
 import { congelar } from "@/lib/dominio/guardado";
-import { DIAS_SEMANA, limpiarNombre } from "@/lib/dominio/plantilla";
+import { DIAS_SEMANA } from "@/lib/dominio/plantilla";
 import {
   configParaGuardar,
   describirDias,
@@ -28,8 +12,6 @@ import {
   TURNOS_INICIALES,
   type ConfigTurnos,
 } from "@/lib/dominio/turnos";
-import { darTurnoFueraDeCupo, type MotivoTurno } from "../acciones";
-import type { TurnoDelDia } from "../datos";
 import {
   Pregunta,
   type DefinicionPregunta,
@@ -37,16 +19,8 @@ import {
 } from "../_componentes/Pregunta";
 import { useAjustesDelServicio } from "../_componentes/useAjustesDelServicio";
 import { useCambios } from "../_componentes/useCambios";
+import { RUTA_ATENCION } from "@/lib/navegacion/bloques";
 import { NOMBRE_HORARIO_JEFATURA } from "@/lib/navegacion/configuracion";
-
-const MOTIVOS: Record<MotivoTurno, string> = {
-  fecha_cirugia: "Fecha de cirugía",
-  duda: "Pregunta",
-  conflicto: "Conflicto",
-  otro: "Otra cosa",
-};
-
-const SIN_DATOS = {};
 
 interface Edicion {
   titulo: string;
@@ -56,23 +30,16 @@ interface Edicion {
 
 /**
  * Turnos de atención de la jefatura: el jefe fija días, horario y cupo; al llegar al cupo o a la
- * hora se corta hasta el día siguiente. Solo el jefe mete un turno fuera de cupo (queda marcado).
+ * hora se corta hasta el día siguiente. Los turnos de hoy se atienden en «Atención a pacientes» (Administrativo).
  */
-export function Turnos({ config, turnos }: { config: ConfigTurnos | null; turnos: TurnoDelDia[] }) {
-  const zona = useZona();
+export function Turnos({ config }: { config: ConfigTurnos | null }) {
   const [edicion, setEdicion] = useState<Edicion | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const [apagar, setApagar] = useState(false);
   // El interruptor cambia al instante; el servidor lo confirma o lo regresa.
   const [encendidoOptimista, setEncendidoOptimista] = useState<boolean | null>(null);
-  const [valvula, setValvula] = useState(false);
-  const [nombre, setNombre] = useState("");
-  const [motivo, setMotivo] = useState<MotivoTurno | null>(null);
   const { guardar, ocupado, avisos, error, limpiar } = useCambios();
   const { guardarAjuste, tarjeta } = useAjustesDelServicio({ guardar, limpiar });
-  // Mientras se reintente el mismo turno, la clave es la misma y sale el mismo número.
-  const { clave, soltarClave } = useVisto("turno", SIN_DATOS);
-  const dentroDeCupo = turnos.filter((t) => !t.fueraDeCupo).length;
 
   /** `campo`: lo único que se tocó; sin él, el horario entero (encender o apagar). */
   function guardarTurnos(valor: ConfigTurnos | null, mensaje: string, campo?: keyof ConfigTurnos) {
@@ -143,27 +110,6 @@ export function Turnos({ config, turnos }: { config: ConfigTurnos | null; turnos
     });
   }
 
-  function darTurno() {
-    if (!motivo) return setAviso("Elige el motivo.");
-    setAviso(null);
-    guardar(
-      () => darTurnoFueraDeCupo(nombre, motivo, clave([limpiarNombre(nombre), motivo])),
-      (r) => ({
-        mensaje: r.fueraDeCupo
-          ? `Turno ${r.numero} para ${nombre.trim()}, marcado fuera de cupo.`
-          : `Turno ${r.numero} para ${nombre.trim()}.`,
-      }),
-      (ok) => {
-        if (ok) {
-          soltarClave();
-          setValvula(false);
-          setNombre("");
-          setMotivo(null);
-        }
-      },
-    );
-  }
-
   return (
     <Pantalla titulo={NOMBRE_HORARIO_JEFATURA} subtitulo="Atención de pacientes en la jefatura">
       <div className="flex flex-col gap-8 pb-8">
@@ -177,7 +123,7 @@ export function Turnos({ config, turnos }: { config: ConfigTurnos | null; turnos
             icono="reloj"
             colorIcono="naranja"
             titulo="Dar turnos"
-            detalle={config ? undefined : "Apagado: el kiosko no da turnos"}
+            detalle={config ? undefined : "Apagado: no se dan turnos"}
             accesorio={
               <Interruptor
                 etiquetaAccesible="Dar turnos"
@@ -212,37 +158,13 @@ export function Turnos({ config, turnos }: { config: ConfigTurnos | null; turnos
           ) : null}
         </Lista>
 
-        <Lista
-          titulo={config ? `Hoy · ${dentroDeCupo} de ${config.cupo}` : `Hoy · ${turnos.length}`}
-          pie="El panel para llamar al siguiente, el kiosko y la pantalla de la sala llegan en otra entrega."
-        >
-          {turnos.length === 0 ? (
-            <li className="px-4 py-6">
-              <EstadoVacio
-                icono="reloj"
-                titulo="Sin turnos hoy"
-                descripcion="Los turnos del día aparecen aquí en orden."
-              />
-            </li>
-          ) : (
-            turnos.map((t) => (
-              <FilaLista
-                key={t.id}
-                inicio={<Avatar texto={String(t.numero)} semilla={t.id} />}
-                titulo={
-                  <span className="flex flex-wrap items-center gap-2">
-                    <span>{t.nombre}</span>
-                    {t.fueraDeCupo ? <Insignia tono="naranja">Fuera de cupo</Insignia> : null}
-                  </span>
-                }
-                detalle={`${MOTIVOS[t.motivo as MotivoTurno] ?? t.motivo} · ${horaDe(t.tomado, zona)}`}
-              />
-            ))
-          )}
+        <Lista>
           <FilaLista
-            accion
-            titulo="Dar un turno fuera de cupo…"
-            onClick={() => (setAviso(null), setValvula(true))}
+            icono="personas"
+            colorIcono="indigo"
+            titulo="Atención a pacientes"
+            detalle="Quién está afuera, agregar un turno y la tele"
+            href={RUTA_ATENCION}
           />
         </Lista>
       </div>
@@ -257,64 +179,13 @@ export function Turnos({ config, turnos }: { config: ConfigTurnos | null; turnos
         error={aviso ?? error}
       />
 
-      <Modal
-        abierto={valvula}
-        alCerrar={() => setValvula(false)}
-        titulo="Turno fuera de cupo"
-        descripcion="Solo tú puedes darlo; queda marcado si no hay cupo o es fuera de horario."
-        tamano="chico"
-        cerrarConVelo={!ocupado}
-        acciones={
-          <>
-            <Boton
-              tamano="grande"
-              cargando={ocupado}
-              textoCargando="Dando turno…"
-              onClick={darTurno}
-            >
-              Dar turno
-            </Boton>
-            <Boton
-              variante="gris"
-              tamano="grande"
-              onClick={() => setValvula(false)}
-              disabled={ocupado}
-            >
-              Cancelar
-            </Boton>
-          </>
-        }
-      >
-        <div className="flex flex-col gap-4 pt-1">
-          <Campo
-            etiqueta="Nombre del paciente"
-            value={nombre}
-            onChange={(e) => setNombre(e.currentTarget.value)}
-            autoComplete="off"
-            placeholder="Paciente de prueba"
-          />
-          <GrupoOpciones
-            etiqueta="¿A qué viene?"
-            opciones={(Object.entries(MOTIVOS) as [MotivoTurno, string][]).map(
-              ([valor, etiqueta]) => ({
-                valor,
-                etiqueta,
-              }),
-            )}
-            valor={motivo}
-            alCambiar={(v) => setMotivo(v as MotivoTurno)}
-            error={aviso ?? error}
-          />
-        </div>
-      </Modal>
-
       <Alerta
         abierto={apagar}
         alCerrar={() => setApagar(false)}
         icono="reloj"
         tonoIcono="naranja"
         titulo="¿Apagar los turnos?"
-        mensaje="El kiosko deja de dar turnos. Los de hoy se conservan."
+        mensaje="Ya no se dan turnos. Los de hoy se conservan."
         acciones={[
           { etiqueta: "Cancelar", estilo: "cancelar", alElegir: () => setApagar(false) },
           {

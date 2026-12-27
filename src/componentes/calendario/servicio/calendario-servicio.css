@@ -706,6 +706,10 @@ li + li > .ca-ren::before {
   font-weight: 500;
   color: var(--color-naranja-texto);
 }
+.ca-ren-t small.azul {
+  font-weight: 500;
+  color: var(--color-acento);
+}
 .ca-ren-t small.rojo {
   font-weight: 500;
   color: var(--color-rojo-texto);
@@ -841,6 +845,16 @@ li + li > .ca-ren::before {
   line-height: 1.125rem;
   font-weight: 600;
   color: var(--color-texto-secundario);
+}
+.ca-fuera,
+.ca-fuera > div {
+  display: grid;
+  gap: 0.625rem;
+}
+@media (min-width: 480px) {
+  .ca-fuera > div {
+    grid-template-columns: 1fr 1fr;
+  }
 }
 .ca-opciones {
   display: grid;

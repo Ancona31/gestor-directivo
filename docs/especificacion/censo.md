@@ -66,9 +66,9 @@ Con eso el censo agrupa solo al paciente en "pendiente protocolo" o "listo para 
 | Listo para alta | Alguien contestó «Ya puede irse» en «Actualizar hoy» (o la salida del operado «alta»). Con el protocolo abierto y sin operarse, primero «¿Por qué se va sin operarse?» (candado, abajo) |
 | Alta demorada | Listo para alta por más de `alerta_listo_alta_dias` (de fábrica 1 día = **24 h**) sin egresar: se deduce al leer. La causa se anota aparte («¿Por qué no se ha ido?», «¿No puede irse aún?», o «Sin ambulancia» del egreso) y da los días-cama perdidos |
 
-**El estado a la vista** (Ángel, 26-dic): en la tarjeta del paciente, su chip de color, quién y debajo el motivo completo, nunca con «…». El mismo orden en «Sin actualizar hoy» del Resumen de piso y en la franja «Sigue» del pase. Una pieza (`componentes/censo/EstadoConMotivo.tsx`) y una regla que separa quién y motivo (`dominio/censo/motivo-del-estado.ts`); un inicio desconocido va entero. En «Sin actualizar hoy» cada paciente abre también «Actualizar hoy», el mismo flujo de la ficha. Origen: `origen/estado-en-la-tarjeta.md`.
+**El estado a la vista** (Ángel, 26-dic): en la tarjeta del paciente, su chip de color, quién y debajo el motivo completo, nunca con «…». El mismo orden en «Sin actualizar hoy» del Resumen de piso y en la franja «Sigue» del pase. Una pieza (`componentes/censo/EstadoConMotivo.tsx`) y una regla que separa quién y motivo (`dominio/censo/motivo-del-estado.ts`); un inicio desconocido va entero. En «Sin actualizar hoy» cada paciente abre también «Actualizar hoy», el mismo flujo de la ficha; ahí el motivo sale escrito y se puede corregir (1431). Origen: `origen/estado-en-la-tarjeta.md`.
 
-Reversa natural: «Actualizar hoy» sigue para quien ya puede irse; «Empeoró» lo regresa a en evolución. Deshacer una actualización (10 min) devuelve el estado que tenía.
+Reversa natural: «Actualizar hoy» sigue para quien ya puede irse; «Empeoró» lo regresa a en evolución. Deshacer una actualización (10 min) devuelve el estado que tenía. Si después alguien corrigió el motivo, no se deshace y se dice (1431).
 
 **Candado de alta** (0421): con el protocolo prequirúrgico abierto y sin cirugía realizada, ningún camino entra a listo para alta, prealta o alta demorada sin elegir por qué se va sin operarse: «Manejo conservador (no se opera)», «Alta voluntaria» o «Traslado a otra unidad». Al elegir, los pendientes del protocolo se cierran como «ya no aplica» con ese motivo (quién y cuándo; se puede deshacer); alta voluntaria y traslado siguen al embudo de egreso con ese tipo. La base lo exige (disparador), no solo la pantalla. «Alta voluntaria» también está directa en «Más» de la ficha.
 
@@ -112,7 +112,36 @@ No se capturan INR ni TTPa. Hb posquirúrgica: < 10 solo rojo y una notificació
 - **Fuera del catálogo** (proBNP) también se ve y cierra su pendiente; sin rango, no se juzga: el Censo nunca dice «En rango» por él. «Sin laboratorios» solo sale si no hay ninguno.
 - **Solo la foto:** «Solo tengo la foto» lo cierra y dice «Solo foto: no cuenta para los avisos». Lo marcado con botón sigue pidiendo su número.
 - **Un solo guardado** cierra el pendiente y crea el laboratorio; «Deshacer» regresa las dos cosas y el «Corregir…» que nació.
-- **Los que ya estaban abiertos** se cierran igual. Lo cerrado antes como texto no se tocó.
+- **Los que ya estaban abiertos** se cierran igual. Lo cerrado antes como texto no se convirtió solo: se pasa a mano (abajo).
+
+#### «Pasar a laboratorios»: lo que ya se había cerrado como texto (1433)
+
+- **Se ve donde se buscan los laboratorios:** ficha, Resultados del pase, histórico y su PDF, con el título «Anotados como texto», el día en que se anotó y quién. Dice «No cuentan para los avisos hasta pasarlos a laboratorios». El Censo no lo enseña.
+- **Lo pasa una persona, en la ficha o en el pase.** Tres toques: «Pasar a laboratorios», el día y «Guardar». Se revisan el estudio, el número y la unidad.
+- **El día de la toma se elige siempre.** Se ofrecen, por su fecha, el día en que se anotó y los dos anteriores, y «Otra fecha». No puede ser posterior al día en que se anotó.
+- **Varios estudios en un texto** salen separados y se confirma cada uno; lo que no se confirme se queda como texto. El mismo estudio dos veces se pasa por separado, cada uno con su día.
+- **Al pasarlo cuenta como uno nuevo:** los mismos avisos, el mismo «Corregir…» y detiene igual. El pendiente ya cerrado no cambia.
+- **«Deshacer», o anular ese laboratorio,** lo regresa a como estaba. Repetir no duplica, y si dos personas pasan lo mismo a la vez, solo entra uno.
+- **Si se pierde la respuesta:** repetir lo mismo contesta que ya está solo si sigue como se guardó; si ya se deshizo, se anuló o se corrigió, lo dice. Si se corrige algo en la hoja y se vuelve a guardar, dice cuál ya había quedado y no guarda nada a medias. Lo escrito sigue ahí.
+- **El mismo texto anotado en dos momentos son dos resultados:** se ven en dos renglones y se pasa cada uno con su día.
+- **Con pura foto:** se abre con «Ver foto» y se escribe a mano.
+- **Egresados:** solo se ve; no se puede pasar.
+- **Nada se convierte solo ni en masa.**
+
+**Antes del piloto**, por cada servicio, se corre esta consulta de solo lectura para saber qué quedó cerrado como texto. No trae nombres ni resultados. En pruebas no la corre nadie.
+
+```sql
+select p.estancia_id, p.id, p.cerrado_en
+  from public.pendientes p
+ where p.servicio_id = :servicio
+   and p.tipo = 'lab_especial'
+   and p.estado = 'resuelto'
+   and p.cierre_decision = 'hecho'
+   and not app.pendiente_se_deshizo(p)
+ order by p.cerrado_en;
+```
+
+Trae todo laboratorio pedido que se cerró, también el que ya entró a Laboratorios: es la lista por revisar. Lo de cada paciente se pasa en su ficha.
 
 ## 7. Pendientes
 
@@ -301,6 +330,10 @@ El número de camas censables del servicio lo captura el jefe en la configuraci�
 - **«Liberar la S6» solo libera la S6** (1376): si el paciente ya está en otra cama, no cambia nada y lo dice. En «Liberar y usar», si esa cama quedó libre, el aviso ofrece usarla.
 - **Al deshacer un egreso, los pendientes vuelven en el orden que tenían** (1419). Pasado el corte, el motivo se elige siempre desde la lista; lo escrito en «Otro» no se pierde al cerrar.
 - **Si dos personas cambian lo mismo** (1419; siempre, con la protección encendida o apagada): al cambiar de cama, liberar, «Sale de la unidad», «Regresó», «Cambiar dónde espera», «Alta demorada», «Traslado a otra unidad» (su estado) y grave en la salida del operado, quien llega después ve qué hay, quién lo puso y a qué hora, y elige. Se compara solo lo que ese guardado cambia, con lo que se veía al abrir, también si se retoma tras un bloqueo. Lo que cambió uno mismo, el protocolo que avanza y la prealta que cumple su hora no se preguntan. Una pantalla de la versión anterior guarda como antes. A quien ya está en otro servicio no se le ofrece una cama de aquí, sino «Regresarlo a Ortopedia».
+- **Al regresar con «atrás» a un embudo**, «Ahora» y la pregunta son con lo que hay en ese momento, igual que lo que se compara al guardar. Si la cama, el estado, si está grave o (en los que no comparan nada, como el egreso) sus pendientes cambiaron, se dice arriba con «Ahora: …», sin toques de más. Un cambio cuenta como visto tras un segundo en la pantalla sin haber contestado nada; si no, al guardar sale la tarjeta de choque, o se dice y no se guarda. Si se toca mientras se lee lo de ahora, se espera; si no se pudo leer, se dice y no se guarda.
+- **Un embudo a medias que se retoma tras recargar** se compara con lo que se veía al empezarlo, que se guarda con el borrador: si otra persona cambió algo, se dice arriba con «Ahora: …», lo escrito sigue ahí y el primer guardado no pasa; con otro toque, sí. Un borrador que no dice qué se veía avisa igual. Lo que venía puesto por cómo estaba el paciente y ya no aplica se vuelve a preguntar; lo que la persona contestó se conserva.
+- **Donde la base no compara**, el embudo lee cómo está el paciente justo antes de guardar: el egreso y «otro servicio», todo (si los pendientes se deciden uno por uno, la base dice cuál falta); grave, si está grave; «Actualizar», su estado, sus pendientes y lo que ya se anotó de él; una valoración, si ya la contestaron, lo que se decidió y sus pendientes. Si no se pudo leer, lo dice y no guarda. El permiso para guardar tras un aviso vale solo para lo que se avisó: si vuelve a cambiar, avisa otra vez.
+- **Lo contestado para una pregunta nunca pasa a otra.** Si dos estudios de una valoración no se pudieron y otra persona ya decidió el primero, se dice, lo contestado no se guarda y se pregunta por el segundo sin contestar. Lo de una valoración o interconsulta tampoco aparece en otra del mismo paciente.
 - **«Deshacer» una cama** (1419, siempre): regresa la que ese guardado reemplazó y, si era la primera, también su médico tratante del rol. Si algo cambió después, o esa cama ya es de otro, no toca nada y enseña qué y quién. Si no cambió nada, no se ofrece. 10 minutos; el propio, o el jefe.
 - **Repetir un guardado del que no llegó respuesta** (1367 y 1419): si lo suyo sigue, contesta como la primera vez; si otra persona ya lo cambió, enseña lo que hay, quién y cuándo. Vale para la cama y su «Deshacer», liberar, salir, regresar y dónde espera.
 - **«Liberar y usar»** (1419): cambian los dos pacientes o ninguno, también al deshacer.

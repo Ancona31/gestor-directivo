@@ -6,7 +6,8 @@ import type { Choque, Visto } from "@/lib/dominio/guardado";
 import { ETIQUETA_ESTADO } from "./etiquetas";
 import { textoEsperaCama } from "./espera";
 import type { LugarEspera } from "./espera";
-import type { EstadoEstancia } from "./tipos";
+import type { DecisionTomada } from "./hilo";
+import type { EstadoEstancia, ValorActualizacion } from "./tipos";
 
 /** La cama es un solo dato: cuál, y si es de otro servicio. */
 export interface CamaVista {
@@ -28,6 +29,9 @@ export interface EstadoVisto {
   motivo: string | null;
 }
 export type LoVistoDeEstado = Visto<{ estado: EstadoVisto }>;
+
+/** El motivo que se corrige en «Actualizar hoy», como lo dice la base; null si no había (1431). */
+export type LoVistoDeMotivo = Visto<{ motivo: string | null }>;
 
 export interface GraveVisto {
   grave: boolean;
@@ -115,4 +119,44 @@ export function esperaVistaValida(x: unknown): EsperaVista | null {
   if (d.detalle !== null && (typeof d.detalle !== "string" || d.detalle.length > 60)) return null;
   if (typeof o.desde !== "string" || Number.isNaN(Date.parse(o.desde))) return null;
   return { donde: { lugar: d.lugar as LugarEspera, detalle: d.detalle }, desde: o.desde };
+}
+
+/** Cómo está el paciente en un momento: con qué se comparan los embudos que la base no compara. */
+export interface Vigente {
+  cama: CamaVista;
+  estado: EstadoVisto;
+  grave: GraveVisto;
+  /** Sus ids, los abiertos. */
+  pendientes: readonly string[];
+  /** La última actualización diaria. */
+  hoy: { id: string; valor: ValorActualizacion | null; texto: string | null } | null;
+  /** Lo último que contestaron de la valoración que se está contestando. */
+  valoracion: { id: string; quien: string; respuesta: string; motivo: string | null } | null;
+  /** Lo que se decide de sus valoraciones, la última decidida al final. Solo se lee al contestar una. */
+  decisiones: readonly DecisionVista[] | null;
+}
+export interface DecisionVista {
+  id: string;
+  tipo: "vpo" | "vpa";
+  /** null: sin decidir. «jefe»: se le pasó a la jefatura. */
+  decision: DecisionTomada | "jefe" | null;
+}
+
+/** Lo que se guardó con el borrador; null si no trae todo (uno de antes). */
+export function vigenteValido(x: unknown): Vigente | null {
+  const o = objeto(x);
+  const cama = camaVistaValida(x)?.cama;
+  const estado = estadoVistoValido(x)?.estado;
+  const grave = graveVistoValido(x)?.grave;
+  if (!cama || !estado || !grave || !Array.isArray(o.pendientes)) return null;
+  if (o.hoy === undefined || o.valoracion === undefined) return null;
+  return {
+    cama,
+    estado,
+    grave,
+    pendientes: o.pendientes.filter((p) => typeof p === "string"),
+    hoy: o.hoy as Vigente["hoy"],
+    valoracion: o.valoracion as Vigente["valoracion"],
+    decisiones: (o.decisiones ?? null) as Vigente["decisiones"],
+  };
 }
