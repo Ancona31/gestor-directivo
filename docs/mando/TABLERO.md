@@ -131,6 +131,7 @@ Salió de los relevos. El detalle está en `docs/estado/modulos/`.
 
 | Qué | Sesión |
 |---|---|
+| Quien entró como suplente de fuera no puede darse de alta después como médico de base. Mandado a Acceso, después del 343; revisa Administrativo | Acceso |
 | Llevar a `develop` las decisiones de Ángel del 12 al 17-dic que solo están en la rama `quirofano` | Quirófano |
 | La pantalla dice que el enlace de la programación se manda solo, y no se manda | Quirófano |
 | Retirar de la base las funciones viejas que programan por hora | Quirófano, con Base |
