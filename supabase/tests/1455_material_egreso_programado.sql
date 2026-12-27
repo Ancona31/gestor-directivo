@@ -5,6 +5,7 @@
 --  1. Permisos y forma. 2. Misma fecha: todo igual. 3. Otra hora, otra fecha y sin fecha. 4. En texto. 5. En medio: cambiar,
 --  confirmar, contestar, repetir y pedir otro. 6. Contrato que cambia. 7. Pendiente que renace. 8. El aviso. 9. Urgencia.
 --  10. El hospital vecino. 11. Alguien ya la movió y el egreso no se deshizo. 12. Ya estaba suspendida antes del egreso.
+--  13. Un laboratorio pedido no es material.
 begin;
 set constraints all immediate;
 set constraints public.datos_propios deferred;
@@ -662,5 +663,42 @@ begin
     assert pg_temp.quitar(n) = pg_temp.k('m-' || n) and pg_temp.ve(n, 'p') like '0|0|%|0', pg_temp.ve(n, 'p');
     assert pg_temp.regresar(n) = 'igual' and pg_temp.foto(n) = antes, pg_temp.foto(n)::text || ' <> ' || antes::text;
   end loop;
+end $$;
+
+-- ── 13. Un laboratorio pedido no es material solicitado (0642; la 1318 lo soltó) ─────────────────
+create function pg_temp.solicitado(n text) returns jsonb language sql security definer as $$
+  select app.material_de_estancia(e) from public.estancias e where e.id = pg_temp.k(n) $$;
+create function pg_temp.pide_pendiente(n text, tipo public.tipo_pendiente, que text) returns uuid language plpgsql as $$
+declare v uuid := (app.fn_crear_pendiente(pg_temp.k(n), tipo, que, '{"escrito": true}', gen_random_uuid())).id;
+begin
+  perform app.fn_pendiente_solicitar(v, gen_random_uuid());
+  return v;
+end $$;
+do $$
+declare h text; n text; v uuid;
+begin
+  foreach h in array array['1', '2'] loop
+    n := 'lab' || h;
+    perform pg_temp.ingresa(n);
+    v := pg_temp.pide_pendiente(n, 'lab_especial', 'Urocultivo');
+    assert exists (select from public.pendiente_solicitudes s where s.pendiente_id = v and s.deshecha_en is null), 'sí se pidió';
+    assert pg_temp.solicitado(n) @> '{"requiere": false, "solicitado": false, "pendiente_id": null}', pg_temp.solicitado(n)::text;
+    -- El material que se pidió antes sigue siendo el suyo, aunque el laboratorio sea más nuevo.
+    n := 'labymat' || h;
+    perform pg_temp.ingresa(n);
+    v := pg_temp.pide_pendiente(n, 'material_osteosintesis', 'Placa ficticia');
+    perform pg_temp.pide_pendiente(n, 'lab_especial', 'Urocultivo');
+    assert pg_temp.solicitado(n) @> jsonb_build_object('solicitado', true, 'nombre', 'Placa ficticia', 'pendiente_id', v), pg_temp.solicitado(n)::text;
+    -- Al programarlo no nace un pedido de material con el nombre del laboratorio.
+    perform pg_temp.programa('lab' || h, 9);
+    assert not exists (select from public.solicitudes_material m where m.cirugia_id = pg_temp.k('c-lab' || h)), 'sin pedido';
+    perform pg_temp.programa('labymat' || h, 9);
+    assert (select m.nombre = 'Placa ficticia' from public.solicitudes_material m where m.cirugia_id = pg_temp.k('c-labymat' || h));
+  end loop;
+  -- El vecino: lo suyo es lo suyo.
+  assert pg_temp.solicitado('lab1') @> '{"solicitado": false}' and pg_temp.solicitado('labymat2') @> '{"solicitado": true}';
+  assert (select count(distinct servicio_id) = 2 from public.solicitudes_material where cirugia_id in (pg_temp.k('c-labymat1'), pg_temp.k('c-labymat2')));
+  perform pg_temp.como('d2');
+  assert pg_temp.pista_de(format('select app.pedido_material(null, %L)', pg_temp.k('labymat1'))) <> 'pasó', 'el vecino no lo abre';
 end $$;
 rollback;

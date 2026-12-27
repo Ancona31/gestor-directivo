@@ -14,6 +14,8 @@
 --  4. app.fn_pedir_material: quien tenía abierto el pedido que se apartó no crea otro sin verlo.
 --     app.material_tras_mover: el pedido en texto que regresó igual sigue confirmado.
 --  5. app.cirugias_canceladas_del_proveedor: el aviso. Se deduce del pedido apartado: si regresa, se quita solo.
+--  6. app.material_solicitado_de: solo cuenta lo pedido en un pendiente de material que no se canceló. La 1318 quitó ese
+--     renglón (0642) sin querer, y un laboratorio pedido salía en la ficha como «Material de osteosíntesis · Solicitado».
 --
 -- Varias unidades: el servicio y la unidad salen de la sesión y se filtran en cada búsqueda.
 
@@ -215,3 +217,21 @@ revoke all on function app.cirugias_canceladas_del_proveedor() from public, anon
 grant execute on function app.cirugias_canceladas_del_proveedor() to authenticated;
 comment on function app.cirugias_canceladas_del_proveedor() is
   'Proveedor: qué cirugías con su material se cancelaron. Discreto: ni el motivo ni que el paciente egresó (1455).';
+
+-- ── 6. Lo solicitado es solo lo de material ─────────────────────────────────────────────────────
+do $$
+begin
+  execute pg_temp.parchar('app.material_solicitado_de(public.estancias)', array[
+    [$v$             where x.estancia_id = e.id and x.servicio_id = e.servicio_id and x.deshecha_en is null
+$v$, $v$             where x.estancia_id = e.id and x.servicio_id = e.servicio_id and x.deshecha_en is null
+               and q.tipo = 'material_osteosintesis' and q.estado <> 'cancelado'  -- 0642, repuesto en 1455
+$v$]
+  ]);
+end $$;
+
+-- Al programar, ese laboratorio también nacía como pedido de material de la cirugía. Se anulan los que nadie eligió ni confirmó.
+update public.solicitudes_material m set anulada_en = now()
+  from public.pendientes p
+ where p.id = m.pendiente_id and p.servicio_id = m.servicio_id and p.tipo <> 'material_osteosintesis'
+   and m.anulada_en is null and m.estado = 'solicitado' and m.confirmada_en is null
+   and not exists (select from public.solicitud_material_pedidos v where v.solicitud_id = m.id and v.servicio_id = m.servicio_id);

@@ -167,6 +167,8 @@ excluye queda marcada «excluida» y un contrato vivo puede seguir usándola.
   contraria la quita. También caduca si cambia el día o el proveedor.
 - **Cambiar el pedido:** la opción que queda igual conserva su respuesta; la que cambia en piezas,
   medidas o cantidades vuelve a «Solicitado».
+- **Solo cuenta lo pedido como material** (1455): un laboratorio u otro pendiente pedido no sale como material en la ficha ni crea un
+  pedido al programar. Lo que ya había nacido así, sin elegirse ni confirmarse, quedó anulado.
 - **Se egresa a un paciente programado** (1455): su pedido se aparta y deja de contar para todos. Si se deshace
   y la cirugía recupera su día, vuelve igual: piezas, respuestas y lo marcado a mano (a otra hora, con «Hora
   nueva»). Si no lo recupera, o cambió quién trae una pieza, queda «Solicitado». Si entre tanto alguien pidió otro,
