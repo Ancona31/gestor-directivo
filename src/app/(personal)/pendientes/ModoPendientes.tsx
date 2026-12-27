@@ -51,6 +51,7 @@ import {
 import { umbralEsperaCama } from "@/lib/dominio/censo";
 import { siguienteElegido, type Elegido, type Objetivo } from "@/lib/dominio/pendientera/elegido";
 import { RECIEN_MOVIDO_MS } from "../_piso/se-asienta";
+import { esDeImagen, umbralEsperaCama } from "@/lib/dominio/censo";
 import { aplazarAccion, latidoModoAccion, tomarTandaAccion } from "./acciones";
 import { useDispositivo, usePantallaModo } from "./usar-modo";
 import { enviarAccion, fallaDeAccionCallada, guardarAccion } from "@/lib/navegacion/acciones";
@@ -152,7 +153,9 @@ function accionDe(t: Tarea): AccionTarea {
           ? { texto: "Capturar valoración", icono: "cheque" }
           : cierreDe(p.tipo) === "transfusion"
             ? { texto: "Hecho: transfundido", icono: "gota" }
-            : { texto: "Ya está", icono: "cheque" };
+            : esDeImagen(p.tipo) // abre su hoja de fotos (Ángel, 26 dic)
+              ? { texto: "Tomar foto", icono: "camara" }
+              : { texto: "Ya está", icono: "cheque" };
   if (EMBUDO_DE_PENDIENTE[p.tipo]) return { texto: "Abrir", icono: "chevron-derecha" };
   if (PREGUNTA_DE_PENDIENTE[p.tipo]) return { texto: "Contestar", icono: "pregunta" };
   return { texto: "Hecho", icono: "cheque", palomita: true };
