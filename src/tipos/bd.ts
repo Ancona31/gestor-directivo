@@ -330,6 +330,9 @@ export type Database = {
 "atencion_quiere_fecha":
 { Args: { "p_canal": string,"p_persona": string }; Returns: Json
                            },
+"atencion_sin_turno":
+{ Args: { "p": Omit<Database["public"]['Tables']["atencion_personas"]['Row'], Database["public"]['Tables']["atencion_personas"]['ComputedFields']> }; Returns: boolean
+                           },
 "atencion_su_queja":
 { Args: { "p_canal": string,"p_persona": string,"p_queja": string }; Returns: Json
                            },
