@@ -162,15 +162,14 @@ Las preguntas sin prisa de cada módulo están en su relevo, en `docs/estado/mod
 
 ## Números de migración apartados
 
-La última en `develop` es la 1415. El número se da al abrir el PR; lo que no está aquí usa uno provisional.
+La última en `develop` es la 1416; la 1417 no se usa. El número se da al abrir el PR; lo que no está aquí usa uno provisional.
 
 | Del | Al | Sesión | Pedido |
 |---|---|---|---|
-| 1416 | 1416 | Quirófano | PR 335, la segunda parte del 86 |
-| 1417 | 1417 | Administrativo | PR 331, captura en la agenda (117); entra después del 323 y del 325 |
+| 1420 | 1420 | Administrativo | PR 331, captura en la agenda (117); entra después del 319 y del 338 |
 | 1418 | 1419 | Piso | PR 319 (laboratorio de la valoración, 98) y el 82 (cama; código terminado en `piso/guardados-cama`, revisa Material) |
 | Por dar | Por dar | Acceso | Quitar la escritura directa, días después de encender |
 | 1600 | 1619 | Acceso | Provisionales del 120 |
 | 1620 | 1659 | Administrativo | Provisionales del 118 |
 
-El 1316, el 1319, el 1335, el 1359, el 1360, del 1346 al 1350, el 1364, el 1365 del 1368 al 1371, del 1377 al 1380, el 1383, el 1384, el 1389 y el 1390 no se usan. Sin número todavía: Ajustes de Quirófano (22), el egreso de un programado en Quirófano y Piso (73 y 72) y la lista del pedido 60 de Acceso y Piso. Con provisional, y el final lo da el PM con el PR revisado y en verde: 98, 302 y 305 de Piso; 21 y 74 de Material; 113. El ambiente de pruebas rechaza una migración con número menor a la última publicada. Libres: del 1420 en adelante: el número se da al ir a unir, en el orden en que cada PR quede listo.
+El 1316, el 1319, el 1335, el 1359, el 1360, del 1346 al 1350, el 1364, el 1365 del 1368 al 1371, del 1377 al 1380, el 1383, el 1384, el 1389 y el 1390 no se usan. Sin número todavía: Ajustes de Quirófano (22), el egreso de un programado en Quirófano y Piso (73 y 72) y la lista del pedido 60 de Acceso y Piso. Con provisional, y el final lo da el PM con el PR revisado y en verde: 98, 302 y 305 de Piso; 21 y 74 de Material; 113. El ambiente de pruebas rechaza una migración con número menor a la última publicada. Libres: del 1421 en adelante: el número se da al ir a unir, en el orden en que cada PR quede listo.

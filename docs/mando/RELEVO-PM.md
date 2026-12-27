@@ -14,8 +14,10 @@ Lo que solo estaba en la conversación. El estado de cada pedido y los números 
 ## Estado al 27-dic, 06:15 UTC (vale sobre lo de abajo si no coincide)
 
 - **Sin pregunta abierta con Ángel.** El 118 y el 120 están aprobados y mandados a construir.
-- **Siguiente por unir:** 335 de Quirófano (1416) en ba38d8c8: revisado y con archivos vistos; faltaban `verificar` y las dos de base de datos. Al unirlo: avisar a Administrativo (331) y a Acceso, porque corrige la prueba 1415, que falla en fin de semana; y a Ángel cuando «Actualizar estudios» esté publicado.
-- **Después, en orden:** 331 (1417; no unir hasta que Administrativo aclare sus pruebas en rojo), 337, 319 (1418), 338 (1419), 343 (número por dar; antes, enseñarle a Ángel la página de capturas que prepara Administrativo). Si el 331 se alarga, pasa antes el siguiente con otro número.
+- **335 unido** (ba38d8c8, 1416): avisar a Ángel cuando esté publicado.
+- **Ángel duerme** desde las 06:15 UTC, unas ocho horas: al despertar, decirle qué entró, enseñarle las pantallas del suplente de fuera y, si la corrida de noche salió bien, darle la orden para encender Acceso.
+- **En orden:** 319 (1418) y 338 (1419) de Piso, que ya sabe; 331 (ahora **1420**; no unir hasta que Administrativo aclare sus pruebas en rojo), 337, 343 (número por dar; antes, enseñarle a Ángel la página de capturas que prepara Administrativo). La 1417 ya no se usa.
+- **De Quirófano, en verde y con número provisional:** 345 (egreso de un programado, 73; falta que lo pase Material) y 346 (suplente de fuera; falta Administrativo; va detrás del 343). El 344 de Material (terminaciones de clave) no lo pasa Quirófano en b34d346a; Material corrige.
 - **Sin migración, en cuanto los pase Rendimiento:** 339 de Piso (falta una grave en «Empezar») y 333 de Base (119; también lo comprueba Quirófano; volver a ver archivos).
 - **Por abrir:** terminaciones de clave (Material; revisa Quirófano; que diga si conviene volver a subir los contratos), 73 de Quirófano, casilla de `/colegiada` (Acceso; revisa Quirófano), Ajustes, y los PR del 118 y del 120.
 - **Ya le dije a Ángel que puede probar:** «No se imprimió» en el vale y el enlace fijo de la colegiada. Se le avisará cuando pueda agregar eventos en el calendario (preguntó por eso), y cuando entren el 333 y el 339: se le pidió revisar mientras el nombre del paciente en «Programar» y en «Empezar».
