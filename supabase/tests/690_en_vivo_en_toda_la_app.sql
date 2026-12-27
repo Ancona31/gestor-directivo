@@ -103,8 +103,7 @@ declare
     'ausentismos', 'suplencias_guardia', 'eventos_servicio', 'fechas_sin_vacaciones', 'reglas_residentes', 'decisiones_r1',
     -- 1620: los turnos de la jefatura.
     'turnos', 'turnos_jornadas',
-    -- 1621 y 1623: lo que piden los pacientes y sus quejas.
-    'atencion_casos', 'atencion_personas', 'atencion_quejas',
+    'atencion_casos', 'atencion_personas', 'atencion_comprobantes', 'atencion_quejas',
     -- 0700: la confirmación de una subida (archivos) avisa a los pacientes que la adjuntan.
     'archivos'];
   v_faltan text[];

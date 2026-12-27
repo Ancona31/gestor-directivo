@@ -158,4 +158,40 @@ begin
   assert pg_temp.error_de($q$select app.fn_textos_de_incapacidad('{"pago": {"donde": "Aquí"}}')$q$) = '42501';
   execute 'reset role';
 end $$;
+
+-- Corrige su comprobante: el jefe lo ve en vivo, y el vecino no recibe nada. Vencido, ya no dice con quién iba.
+create function pg_temp.version(h text) returns text language plpgsql as $$
+begin
+  perform pg_temp.entrar(h, 'jefe');
+  return app.en_vivo_version();
+end $$;
+select pg_temp.version('a') as antes_a, pg_temp.version('b') as antes_b \gset
+savepoint corrige;
+update public.atencion_comprobantes set detalle = 'Dice otra cosa'
+ where persona_id = (select id from visto where que = 'maria') and tipo = 'error' and vence >= current_date;
+release corrige;
+select pg_temp.version('a') <> :'antes_a' and pg_temp.version('b') = :'antes_b' as en_vivo \gset
+\if :en_vivo
+\else
+  \echo 'Corregir un comprobante no se ve en vivo'
+  select 1/0;
+\endif
+do $$
+begin
+  perform pg_temp.entrar('a', 'jefe');
+  assert app.atencion_del_dia() -> 'turnos' -> 0 -> 'caso' ->> 'medico' is not null;
+  update public.atencion_comprobantes set fecha = fecha - 40, vence = vence - 40 where tipo = 'error' and vence >= current_date;
+  assert app.atencion_del_dia() -> 'turnos' -> 0 -> 'caso' -> 'medico' = 'null', 'el de hace meses no cuenta';
+end $$;
+
+-- Con turno de Incapacidad pide otra cosa: es el mismo turno, y lo otro queda en la lista del jefe.
+do $$
+declare
+  r jsonb;
+begin
+  assert app.atencion_escribir(pg_temp.canal('a'), (select id from visto where que = 'maria'), 'otro', 'Una carta', true) ->> 'turno' = '1';
+  perform pg_temp.entrar('a', 'jefe');
+  r := app.atencion_del_dia();
+  assert r -> 'turnos' -> 0 -> 'caso' ->> 'motivo' = 'incapacidad' and r -> 'casa' -> 0 ->> 'texto' = 'Una carta', 'nada se esconde: ' || r;
+end $$;
 rollback;
