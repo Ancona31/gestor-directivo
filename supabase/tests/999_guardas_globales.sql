@@ -546,6 +546,7 @@ begin
     ('app.pendientes_con_foto(public.tipo_archivo)', '{authenticated,service_role}'),
     ('app.fn_editar_adjunto(uuid, public.modalidad_estudio, text, text, date, integer)', '{authenticated}'),
     ('app.fn_registrar_compartido(uuid)', '{authenticated}'),
+    ('app.fn_registrar_impreso(uuid)', '{authenticated}'),
     ('app.adjunto_json(public.adjuntos, public.archivos)', '{authenticated}'),
     ('app.adjuntos_de_estancia(uuid)', '{authenticated}'),
     ('app.adjuntos_de_paciente(uuid)', '{authenticated}'),
