@@ -56,6 +56,21 @@ Comprobado leyendo el código de `develop` (58f6b8ac) y los documentos. No se ab
 - **Acceso:** personas, ausencias, guardias de cada residente y rol. **Piso:** letras de guardia, entregas y pacientes a cargo. **Quirófano:** cirugías, festivos, salas y el tablero del jefe. **Base:** fechas, zona de cada hospital, avisos en vivo y guardados.
 - De él usarán: Quirófano, la ausencia y el suplente al programar; Piso, quién cubre a un ausente.
 
+RELEVO 27-dic-2026 (cuadragésima cuarta parte, 20:00 UTC). **Manda sobre lo de abajo donde no coincidan.**
+- **Unidos:** 380 (1450), 346 (1448), 384 (1447) y 343.
+- **Números vigentes:** 368 → **1451**; Quirófano, 1452 a 1454; 373 → 1456; parte 6 → 1457; parte 7 → 1458; llave (393) → 1467; lista de la tele → 1468.
+- **368: SUBIDO** en `aa2997964` con la 1451 y sobre `develop`. Falta su CI: avisar al PM en verde. Acceso lo compara con `af30c4d10`.
+- **373 (1456): pasa con Acceso y Ángel lo aprobó**, en `06c6dfff3` (`claude/atencion-revision`). Unido con el 368 y `develop` en local, `e197e3f03` en `wt-a5`, con las pruebas de la base en verde. Falta: cuando entre el 368, traer `develop`, unitarias, build, tipos, descripción y una sola subida al PR.
+- **Regla nueva de Ángel («solo una queja»):** el detalle, por mensaje con el PM. Si algo que se ve cambia, captura antes.
+- **Partes 6 (`ff7bfa4fc`, `wt-a6`) y 7 (`114885da7`, `wt-a7`):** unidas con todo, en local, con las pruebas de la base en verde. Corriendo: unitarias, vaciar y navegador de las dos. Al terminar: subir a `claude/atencion-revision-6` y `-7` y mandar a revisión (6: Acceso, Quirófano y Piso; 7: Acceso y Piso), con la pregunta a Acceso por mensaje de los dos expedientes.
+- **123, lista en la tele (1468), empezada solo la lectura** en `wt-123`, rama `claude/atencion-lista-tele`, sin commits. Lo que hace falta:
+  - Base: `turnos.entro_en`; `configuracion_servicio.lista_en_tele` (encendida); «Ya entró» y «Terminó» como funciones con clave de guardado (`fn_pasar_turno` siempre llama al que sigue, así que «Terminó» necesita la suya); «No llegó» es quien se llamó, se cerró y nunca entró. `tele_de_turnos` agrega la lista de hoy con el estado de cada uno, sin quitar `ahora` ni `siguen`, por la tele que se quedó abierta con la versión anterior.
+  - Pantallas: `Tele.tsx` y `tele.css` (lista a dos tercios, anuncio y QR a la derecha; con la lista apagada, el acomodo de hoy), botones de `Atencion.tsx` y la tarjeta «Lista de turnos» en `Anuncios.tsx`.
+  - Con más de 20 turnos, 5 columnas y letra menor. El jefe puede llamar a otro, no siempre al que sigue: el estado sale de cada turno, no del número.
+  - Duda para el PM: en la maqueta no sale el anuncio automático de «Quedan 6 de 20»; ver si la lista lo sustituye.
+  - Dos menores del 384: `subirImagen` comprueba también el tope de peso y `guardarAnuncio` llama a `limpiarAnuncio`, no la pantalla. Copiar la maqueta a `docs/especificacion/origen/maquetas/` y poner al día §6.
+- **Trampa:** un reemplazo sobre `pg_get_functiondef` y una función `stable` leída en la misma instrucción que la que guarda ven datos viejos; en las pruebas, guardar en una instrucción y leer en otra.
+
 RELEVO 27-dic-2026 (cuadragésima tercera parte, 19:00 UTC). **Manda sobre lo de abajo donde no coincidan.**
 - **Unidos:** 384 (1447) y 343. **393** (llave, 1467) ya lo pasó Base: si entra después del 389 o el 392, juntar `develop` y ajustar el número de «llave» de la 1487. **346** de Quirófano (1448, `cd540db76`): revisado, pasa, MCP sí.
 - **380 (1450), sigue en su turno:** se sube cuando el PM avise que entró el 346. En `wt-ch`, con `develop` y el mismo código revisado en `3998a86af`; probado también encima de la 1448. Falta: traer el 346, unitarias, build, `tipos-verificar`, corregir la descripción (dice 1567) y, si da tiempo, prueba de «cambiar solo el suplente y deshacer». Mandar el sha a Piso al subirlo y al unirse.
