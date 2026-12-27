@@ -50,8 +50,8 @@ language sql stable security definer set search_path = pg_catalog, public, pg_te
      and (select array_agg(x order by x) from regexp_split_to_table(app.nombre_busqueda(pa.nombre_completo), '\s+') x)
        = (select array_agg(x order by x) from regexp_split_to_table(p.nombre_clave, '\s+') x)
      and case when pa.curp is not null then app.normalizar_curp(pa.curp) = p.curp
-              else (pa.fecha_nacimiento is not null or pa.agregado is not null)
-                   and coalesce(pa.fecha_nacimiento = nacio, true)
+              -- Sin CURP ni fecha de nacimiento en el expediente, no se le enseña nada.
+              else coalesce(pa.fecha_nacimiento = nacio, false)
                    and coalesce(app.agregado_anio(pa.agregado) = extract(year from nacio), true)
                    and (pa.agregado is null or substr(p.curp, 11, 1) = 'X'
                         or substr(pa.agregado, 2, 1) = translate(substr(p.curp, 11, 1), 'HM', 'MF')) end
