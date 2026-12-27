@@ -171,6 +171,7 @@ insert into vaciar_clase (tabla, clase, motivo) values
   ('public.publicaciones_dia', 'vaciar', 'programación publicada de cada día con la hoja del día: pacientes (Quirófano, 0930)'),
   ('public.impresos_quirofano', 'vaciar', 'hojas del día y quirúrgicas impresas: pacientes (Quirófano, 0930)'),
   ('public.cirugia_suspensiones', 'vaciar', 'cirugías suspendidas o canceladas con su causa (Quirófano, 0940)'),
+  ('public.solicitud_externa_estudios', 'vaciar', 'fechas de estudios que se actualizaron en una solicitud de consulta externa (Quirófano, 1416)'),
   ('public.cirugia_cierres_anulados', 'vaciar', 'cierres de cirugía que anuló el jefe, con lo que decían (Quirófano, 1260)'),
   ('public.cirugia_material_usado', 'vaciar', 'material que se usó en cada cirugía cerrada (Quirófano, 0940)'),
   -- 1283 y 1288 · Material: el pedido y lo usado (los contratos y el catálogo se conservan).

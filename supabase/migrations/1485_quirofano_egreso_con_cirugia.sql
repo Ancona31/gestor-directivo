@@ -163,20 +163,20 @@ begin
      $d$when x.resuelta_en is not null then 'Reprogramada'
                                     when coalesce(x.egreso_estancia_id, x.salida_estancia_id) is not null then 'Ya no se reprograma' else$d$),
     -- 3. La solicitud de consulta externa de quien ya egresó deja de esperar fecha.
-    ('app.solicitudes_servicio_detalle(date, date, uuid[])', $a$        select s.tipo, s.causa, s.que_falta, s.registrada_en from$a$,
+    ('app.solicitudes_servicio_detalle(date, date, uuid[], boolean)', $a$        select s.tipo, s.causa, s.que_falta, s.registrada_en from$a$,
      $d$        select s.tipo, s.causa, s.que_falta, s.registrada_en, app.suspension_salio_en(s) as salio_en from$d$),
-    ('app.solicitudes_servicio_detalle(date, date, uuid[])', $a$su.registrada_en as s_en,$a$,
+    ('app.solicitudes_servicio_detalle(date, date, uuid[], boolean)', $a$su.registrada_en as s_en,$a$,
      $d$su.registrada_en as s_en,
            case when cx.estado = 'suspendida' then su.salio_en end as s_salio,$d$),
-    ('app.solicitudes_servicio_detalle(date, date, uuid[])', $a$             when b.estado_cirugia = 'cancelada' then 'cancelada'$a$,
+    ('app.solicitudes_servicio_detalle(date, date, uuid[], boolean)', $a$             when b.estado_cirugia = 'cancelada' then 'cancelada'$a$,
      $d$             when b.estado_cirugia = 'cancelada' or b.s_salio is not null then 'cancelada'$d$),
-    ('app.solicitudes_servicio_detalle(date, date, uuid[])', $a$             when b.estado_cirugia = 'cancelada' then 'quirofano'$a$,
+    ('app.solicitudes_servicio_detalle(date, date, uuid[], boolean)', $a$             when b.estado_cirugia = 'cancelada' then 'quirofano'$a$,
      $d$             when b.estado_cirugia = 'cancelada' or b.s_salio is not null then 'quirofano'$d$),
-    ('app.solicitudes_servicio_detalle(date, date, uuid[])',
+    ('app.solicitudes_servicio_detalle(date, date, uuid[], boolean)',
      $a$when b.estado_cirugia = 'cancelada' and b.s_tipo = 'cancelada' then app.fecha_local(b.s_en, v_zona)$a$,
      $d$when b.s_salio is not null then app.fecha_local(b.s_salio, v_zona)
                 when b.estado_cirugia = 'cancelada' and b.s_tipo = 'cancelada' then app.fecha_local(b.s_en, v_zona)$d$),
-    ('app.solicitudes_servicio_detalle(date, date, uuid[])',
+    ('app.solicitudes_servicio_detalle(date, date, uuid[], boolean)',
      $a$'en', s.registrada_en, 'tipo', s.tipo, 'texto', app.causa_con_grupo(s.causa),$a$,
      $d$'en', s.registrada_en, 'tipo', s.tipo, 'texto', app.causa_con_grupo(s.causa)
                        || case when s.salida_estancia_id is not null then '. Dejó de esperar fecha: el paciente egresó' else '' end,$d$),
@@ -188,12 +188,12 @@ begin
                      then 'cancelada' else cx.estado end as estado, se.enviada_el,$d$),
     ('app.cierre_de_cirugia(uuid)', $a$'resuelta', s.resuelta_en is not null,$a$,
      $d$'resuelta', s.resuelta_en is not null, 'salio_en', app.suspension_salio_en(s),$d$),
-    ('app.solicitudes_servicio_cierres()', $a$cx.estado not in ('realizada', 'cancelada'),$a$,
+    ('app.solicitudes_servicio_cierres(boolean)', $a$cx.estado not in ('realizada', 'cancelada'),$a$,
      $d$cx.estado not in ('realizada', 'cancelada') and eg.id is null,$d$),
-    ('app.solicitudes_servicio_cierres()', $a$           when cx.estado = 'cancelada' then$a$,
+    ('app.solicitudes_servicio_cierres(boolean)', $a$           when cx.estado = 'cancelada' then$a$,
      $d$           when eg.id is not null then app.fecha_local(app.suspension_salio_en(eg), v_zona)
            when cx.estado = 'cancelada' then$d$),
-    ('app.solicitudes_servicio_cierres()', $a$cx.servicio_id = v_servicio and cx.unidad_id = v_unidad
+    ('app.solicitudes_servicio_cierres(boolean)', $a$cx.servicio_id = v_servicio and cx.unidad_id = v_unidad
    where$a$, $d$cx.servicio_id = v_servicio and cx.unidad_id = v_unidad
     -- 1485: su paciente ya egresó (una abierta por cirugía: cirugia_suspensiones_abierta).
     left join public.cirugia_suspensiones eg

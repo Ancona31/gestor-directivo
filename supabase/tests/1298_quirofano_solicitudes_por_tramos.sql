@@ -152,12 +152,12 @@ do $$
 declare
   f text;
 begin
-  foreach f in array array['app.concentrado_solicitudes(integer)', 'app.concentrado_buscar(text, integer)'] loop
+  foreach f in array array['app.concentrado_solicitudes(integer, boolean)', 'app.concentrado_buscar(text, integer, boolean)'] loop
     assert has_function_privilege('authenticated', f, 'EXECUTE'), f;
     assert not has_function_privilege('anon', f, 'EXECUTE'), f;
     assert pg_get_functiondef(f::regprocedure) ~ 'declare\s+v_servicio uuid := app\.servicio_id\(\);', f;
   end loop;
-  foreach f in array array['app.solicitudes_servicio_detalle(date, date, uuid[])', 'app.solicitudes_servicio_cierres()'] loop
+  foreach f in array array['app.solicitudes_servicio_detalle(date, date, uuid[], boolean)', 'app.solicitudes_servicio_cierres(boolean)'] loop
     assert not has_function_privilege('authenticated', f, 'EXECUTE'), f;
     assert not has_function_privilege('anon', f, 'EXECUTE'), f;
     assert pg_get_functiondef(f::regprocedure) ~ 'declare\s+v_servicio uuid := app\.servicio_id\(\);', f;
