@@ -11,7 +11,7 @@ const letraDe = (h: Hoja) =>
     h.servicio,
     h.medico,
     h.paciente,
-    ...h.datos.map((d) => d.valor),
+    ...("motivo" in h.cuerpo ? [h.cuerpo.motivo] : h.cuerpo.datos.map((d) => d.valor)),
   ].join("").length > 550
     ? 11.5
     : 12.5;
@@ -101,35 +101,7 @@ export function HojaDelPaciente({
           <Dato em={EM} rotulo="Folio" valor={h.folio} estilo={{ flex: 1 }} />
           <Dato em={EM} rotulo="Fecha" valor={h.fecha} estilo={{ flex: 1, borderLeft: RAYA }} />
         </View>
-        <View>
-          <B>{h.medico}</B>
-          <Text>{`Servicio de ${h.servicio}`}</Text>
-        </View>
-        <Text>
-          De la manera más atenta le solicitamos su apoyo para dar solución a <B>{h.paciente}</B>,
-          con número de afiliación <B>{h.afiliacion}</B>, quien refiere que {h.refiere}.
-        </Text>
-        <View style={{ border: RAYA }}>
-          {h.datos.map((d, i) => (
-            <Dato em={EM} key={d.rotulo} {...d} estilo={i ? { borderTop: RAYA } : {}} />
-          ))}
-        </View>
-        <View style={{ marginTop: 0.4 * EM, textAlign: "center" }}>
-          <Text>Atentamente</Text>
-          <B>Jefatura de Servicio</B>
-        </View>
-        <View
-          style={{
-            gap: 0.6 * EM,
-            marginTop: 0.3 * EM,
-            padding: EM,
-            border: `1.1 solid ${NEGRO}`,
-            borderRadius: 3,
-          }}
-        >
-          <B>Nota para el paciente</B>
-          <Text>{h.nota}</Text>
-        </View>
+        {"motivo" in h.cuerpo ? <Cambio em={EM} hoja={h} /> : <DelComprobante em={EM} hoja={h} />}
         <View style={{ flexDirection: "row", alignItems: "center", gap: 0.9 * EM }} wrap={false}>
           <Svg
             width={5.6 * EM}
@@ -140,7 +112,9 @@ export function HojaDelPaciente({
             <Path d={h.qr.d} fill={NEGRO} />
           </Svg>
           <View style={{ flex: 1, fontSize: 0.87 * EM, color: "#333333" }}>
-            <Text>Con este código se abre e imprime este comprobante.</Text>
+            <Text>
+              {`Con este código se abre e imprime ${"motivo" in h.cuerpo ? "esta solicitud" : "este comprobante"}.`}
+            </Text>
             <Text>{`Vence el ${h.vence}.`}</Text>
           </View>
         </View>
@@ -148,6 +122,91 @@ export function HojaDelPaciente({
     </Document>
   );
 }
+
+function DelComprobante({ em, hoja: { cuerpo, ...h } }: { em: number; hoja: Hoja }) {
+  if ("motivo" in cuerpo) return null;
+  return (
+    <>
+      <View>
+        <B>{h.medico}</B>
+        <Text>{`Servicio de ${h.servicio}`}</Text>
+      </View>
+      <Text>
+        De la manera más atenta le solicitamos su apoyo para dar solución a <B>{h.paciente}</B>, con
+        número de afiliación <B>{h.afiliacion}</B>, quien refiere que {cuerpo.refiere}.
+      </Text>
+      <View style={{ border: RAYA }}>
+        {cuerpo.datos.map((d, i) => (
+          <Dato em={em} key={d.rotulo} {...d} estilo={i ? { borderTop: RAYA } : {}} />
+        ))}
+      </View>
+      <View style={{ marginTop: 0.4 * em, textAlign: "center" }}>
+        <Text>Atentamente</Text>
+        <B>Jefatura de Servicio</B>
+      </View>
+      <Recuadro em={em} titulo="Nota para el paciente">
+        <Text>{cuerpo.nota}</Text>
+      </Recuadro>
+    </>
+  );
+}
+
+function Cambio({ em, hoja: { cuerpo, ...h } }: { em: number; hoja: Hoja }) {
+  if (!("motivo" in cuerpo)) return null;
+  return (
+    <>
+      <Text>
+        Yo, <B>{h.paciente}</B>, con número de afiliación <B>{h.afiliacion}</B>, paciente del
+        servicio de {h.servicio}, deseo cambiar de médico tratante para recibir una segunda opinión.
+      </Text>
+      <Text>
+        Actualmente me atiende: <B>{h.medico}</B>
+      </Text>
+      <Text>Motivo:</Text>
+      <Text
+        style={{ marginTop: -0.4 * em, paddingLeft: 0.9 * em, borderLeft: "2.3 solid #bbbbbb" }}
+      >
+        {cuerpo.motivo}
+      </Text>
+      <Recuadro
+        em={em}
+        titulo="Para el Técnico de Atención y Orientación al Derechohabiente (TAOD)"
+      >
+        <Text>
+          El servicio de {h.servicio} solicita su apoyo para dar seguimiento a la queja de este
+          paciente y resolver su cambio de médico tratante.
+        </Text>
+        <Text>
+          Favor de acompañarlo con el asistente médico del servicio para que se le asigne una cita
+          de primera vez prioritaria, lo antes posible, con otro médico según disponibilidad.
+        </Text>
+      </Recuadro>
+    </>
+  );
+}
+
+const Recuadro = ({
+  em,
+  titulo,
+  children,
+}: {
+  em: number;
+  titulo: string;
+  children: ReactNode;
+}) => (
+  <View
+    style={{
+      gap: 0.6 * em,
+      marginTop: 0.3 * em,
+      padding: em,
+      border: `1.1 solid ${NEGRO}`,
+      borderRadius: 3,
+    }}
+  >
+    <B>{titulo}</B>
+    {children}
+  </View>
+);
 
 const B = ({ children }: { children: ReactNode }) => (
   <Text style={{ fontWeight: PESO.semi }}>{children}</Text>
