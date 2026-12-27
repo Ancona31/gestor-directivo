@@ -7,6 +7,7 @@
 --    corrige el motivo de la marca, no el servicio.
 --  · «Ya puede irse» y «Empeoró» escriben su motivo automático solo si la persona no lo corrigió.
 --  · Si otra persona ya lo cambió: 40001 con la pista conflicto_version y lo que dice ahora (como 1297).
+--  · app.texto_manejo_conjunto ya no pasa a minúscula la inicial de lo escrito («TEP» quedaba «tEP»).
 --  · La actualización anota el motivo de antes y el nuevo; «Deshacer» regresa el de antes.
 --
 -- Varias unidades: cada función toma el servicio de la sesión y busca en él.
@@ -39,6 +40,14 @@ begin
   end if;
   return new;
 end $$;
+
+-- Lo escrito va tal cual (0556 le ponía minúscula a la inicial).
+create or replace function app.texto_manejo_conjunto(p_servicio text, p_motivo text) returns text
+language sql immutable parallel safe set search_path = pg_catalog, pg_temp as $$
+  select left('Manejo conjunto con ' || coalesce(nullif(trim(p_servicio), ''), 'otro servicio')
+              || case when nullif(trim(p_motivo), '') is null or lower(trim(p_motivo)) = 'manejo conjunto' then ''
+                      else ': ' || trim(p_motivo) end, 300)
+$$;
 
 drop function app.fn_actualizacion_diaria(uuid, public.valor_actualizacion, text, uuid, text);
 create function app.fn_actualizacion_diaria(p_estancia uuid, p_valor valor_actualizacion, p_nota text DEFAULT NULL::text, p_clave_idempotencia uuid DEFAULT NULL::uuid, p_origen text DEFAULT 'embudo'::text,
@@ -155,8 +164,8 @@ begin
   returning * into a;
   if v_de = 'conjunto' then
     update public.manejos_conjuntos set motivo = v_despues where id = m.id and servicio_id = v_servicio;
-    -- El estado que nació con el manejo conjunto dice lo mismo (0556).
-    if e.estado_motivo = app.texto_manejo_conjunto(m.servicio_conjunto, v_antes) then
+    -- El estado que nació con el manejo conjunto dice lo mismo (0556; las de antes, con la inicial en minúscula).
+    if lower(e.estado_motivo) = lower(app.texto_manejo_conjunto(m.servicio_conjunto, v_antes)) then
       update public.estancias set estado_motivo = app.texto_manejo_conjunto(m.servicio_conjunto, v_despues)
        where id = e.id and servicio_id = v_servicio returning * into e;
     end if;
@@ -250,7 +259,7 @@ begin
      where estancia_id = e.id and servicio_id = v_servicio and concluido_en is null
        and motivo is not distinct from a.motivo_despues
     returning * into m;
-    if m.id is not null and e.estado_motivo = app.texto_manejo_conjunto(m.servicio_conjunto, a.motivo_despues) then
+    if m.id is not null and lower(e.estado_motivo) = lower(app.texto_manejo_conjunto(m.servicio_conjunto, a.motivo_despues)) then
       update public.estancias set estado_motivo = app.texto_manejo_conjunto(m.servicio_conjunto, a.motivo_antes)
        where id = e.id and servicio_id = v_servicio returning * into e;
     end if;

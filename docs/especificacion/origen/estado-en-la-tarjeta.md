@@ -54,6 +54,8 @@ Prueba: `e2e/corregir-motivo.spec.ts` y `supabase/tests/1442_corregir_motivo.sql
   de antes: «en evolución» y «alta demorada» lo exigen; los otros estados y la marca, no.
 - [Claude] La línea de ayuda ya no repite el motivo, porque está en su renglón. Sin motivo escrito no
   hay renglón.
+- [Aceptada] Lo que escribió la persona se lee y se guarda tal cual: ya no se cambia la inicial
+  («pH bajo», «TEP»), tampoco en la frase del manejo conjunto.
 - [Claude] Si después de corregirlo otra persona lo cambia, «Deshacer» no pisa el de ella.
 
 ## No se habló

@@ -150,18 +150,23 @@ begin
   perform app.fn_manejo_conjunto(pg_temp.e('conjunto'), 'Medicina Interna', 'Descontrol de azúcar');
   v := pg_temp.hoy('conjunto', 'sigue_igual', 'Ajuste de insulina', 'Medicina Interna: Descontrol de azúcar');
   assert pg_temp.marca('conjunto') = 'Medicina Interna: Ajuste de insulina', pg_temp.marca('conjunto');
-  assert pg_temp.motivo('conjunto') = 'Manejo conjunto con Medicina Interna: ajuste de insulina', pg_temp.motivo('conjunto');
+  assert pg_temp.motivo('conjunto') = 'Manejo conjunto con Medicina Interna: Ajuste de insulina', pg_temp.motivo('conjunto');
   r := pg_temp.niega('conjunto', 'mejoro', 'Otro', 'Medicina Interna: Descontrol de azúcar');
   assert r ->> 'codigo' = '40001', r::text;
   perform app.fn_anular_actualizacion(v);
   assert pg_temp.marca('conjunto') = 'Medicina Interna: Descontrol de azúcar', pg_temp.marca('conjunto');
-  assert pg_temp.motivo('conjunto') = 'Manejo conjunto con Medicina Interna: descontrol de azúcar', pg_temp.motivo('conjunto');
+  assert pg_temp.motivo('conjunto') = 'Manejo conjunto con Medicina Interna: Descontrol de azúcar', pg_temp.motivo('conjunto');
   -- «Ya puede irse»: el estado lleva su motivo de siempre y la marca, el corregido.
   v := pg_temp.hoy('conjunto', 'puede_irse', 'Ya controlado', 'Medicina Interna: Descontrol de azúcar');
   assert pg_temp.marca('conjunto') = 'Medicina Interna: Ya controlado' and pg_temp.motivo('conjunto') = 'Ya puede irse (actualización diaria)', pg_temp.motivo('conjunto');
   perform app.fn_anular_actualizacion(v);
   assert pg_temp.marca('conjunto') = 'Medicina Interna: Descontrol de azúcar'
-     and pg_temp.motivo('conjunto') = 'Manejo conjunto con Medicina Interna: descontrol de azúcar', pg_temp.motivo('conjunto');
+     and pg_temp.motivo('conjunto') = 'Manejo conjunto con Medicina Interna: Descontrol de azúcar', pg_temp.motivo('conjunto');
+  -- Lo escrito se guarda tal cual, con sus mayúsculas; también donde la frase se guardó con la inicial en minúscula (0556).
+  update public.estancias set estado_motivo = 'Manejo conjunto con Medicina Interna: descontrol de azúcar' where id = pg_temp.e('conjunto');
+  v := pg_temp.hoy('conjunto', 'sigue_igual', 'TEP; pH bajo', 'Medicina Interna: Descontrol de azúcar');
+  assert pg_temp.marca('conjunto') = 'Medicina Interna: TEP; pH bajo' and pg_temp.motivo('conjunto') = 'Manejo conjunto con Medicina Interna: TEP; pH bajo', pg_temp.motivo('conjunto');
+  perform app.fn_anular_actualizacion(v);
   -- La marca puede ir sin motivo.
   perform pg_temp.hoy('conjunto', 'sigue_igual', '', 'Medicina Interna: Descontrol de azúcar');
   assert pg_temp.marca('conjunto') = 'Medicina Interna: —' and pg_temp.motivo('conjunto') = 'Manejo conjunto con Medicina Interna', pg_temp.motivo('conjunto');

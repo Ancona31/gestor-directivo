@@ -20,7 +20,8 @@ export interface MotivoDelEstado {
   motivo: string | null;
 }
 
-const conMayuscula = (t: string) => t.charAt(0).toLocaleUpperCase("es") + t.slice(1);
+// «no apto (VPO)» lo escribe la app (reglas.ts); lo que escribió una persona se respeta tal cual.
+const tal = (t: string) => (/^no apto \(/.test(t) ? `N${t.slice(1)}` : t);
 
 export function partesDelMotivo(frase: string | null | undefined): MotivoDelEstado {
   const t = frase?.trim();
@@ -28,7 +29,7 @@ export function partesDelMotivo(frase: string | null | undefined): MotivoDelEsta
   // El chip ya dice «Prealta»: junto a él solo falta cuánto.
   if (t === "Prealta (24 h)") return { quien: null, motivo: "24 h" };
   const m = INICIOS.exec(t);
-  return m ? { quien: m[1], motivo: conMayuscula(m[2]) } : { quien: null, motivo: conMayuscula(t) };
+  return m ? { quien: m[1], motivo: m[2] } : { quien: null, motivo: tal(t) };
 }
 
 /** El motivo que se corrige en «Actualizar hoy» (1442). */

@@ -37,7 +37,7 @@ const CAPTURAS = process.env.CAPTURAS_99;
 const QUIEN = "Por petición del médico de base";
 const LARGO =
   "para impregnación antibiótica con dos esquemas y vigilancia de la herida, en espera del cultivo de secreción y de otra cuenta de leucocitos; si baja la fiebre se retira el drenaje, se cambia a vía oral y se valora el alta con cita en siete días. FIN.";
-const MOTIVO_LARGO = `P${LARGO.slice(1)}`;
+
 const TAMANOS = [
   { ancho: 390, alto: 844 },
   { ancho: 1280, alto: 900 },
@@ -128,7 +128,7 @@ test.beforeAll(async () => {
     { ...evolucion, motivo: "Manejo médico" },
     { estado: "en_evolucion", motivo: "Manejo médico" },
   );
-  const largo = await crear("Largo", { ...evolucion, quien: QUIEN, motivo: MOTIVO_LARGO });
+  const largo = await crear("Largo", { ...evolucion, quien: QUIEN, motivo: LARGO });
   await rpc("fn_cambiar_estado", {
     p_estancia: largo,
     p_estado: "en_evolucion",
@@ -137,7 +137,7 @@ test.beforeAll(async () => {
   await crear(
     "Conjunto",
     { ...evolucion, quien: "Manejo conjunto con Medicina Interna", motivo: "Descontrol de azúcar" },
-    { otroServicio: { servicio: "Medicina Interna", motivo: "descontrol de azúcar" } },
+    { otroServicio: { servicio: "Medicina Interna", motivo: "Descontrol de azúcar" } },
   );
   await crear(
     "Protocolo",
@@ -483,12 +483,12 @@ test("teléfono: el motivo que cambia en vivo espera a que suelten el dedo y no 
   await expect(motivo).toHaveText("Manejo médico");
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   // Al soltar, el toque cae en lo que se tocó y la franja se pone al día.
-  await expect(motivo).toHaveText(MOTIVO_LARGO, { timeout: 2_000 }); // Ya había llegado.
+  await expect(motivo).toHaveText(LARGO, { timeout: 2_000 }); // Ya había llegado.
   await entero(motivo);
   await expect(tarjeta).toBeVisible();
   // Al recargar, el mismo paciente, con su motivo.
   await page.reload();
   await expect(tarjeta).toBeVisible({ timeout: 20_000 });
-  await expect(motivo).toHaveText(MOTIVO_LARGO);
+  await expect(motivo).toHaveText(LARGO);
   await ctx.close();
 });

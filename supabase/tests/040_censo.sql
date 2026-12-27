@@ -492,7 +492,7 @@ begin
     like '22023:%';
   r := app.fn_a_cargo_otro_servicio(pg_temp.k('mayor'), 'Tromboembolia pulmonar', 'Medicina interna');
   assert r ->> 'estado' = 'en_evolucion' and r #>> '{manejo_conjunto,servicio}' = 'Medicina interna', r::text;
-  assert (pg_temp.est('mayor')).estado_motivo = 'Manejo conjunto con Medicina interna: tromboembolia pulmonar';
+  assert (pg_temp.est('mayor')).estado_motivo = 'Manejo conjunto con Medicina interna: Tromboembolia pulmonar';
   assert not exists (select from public.pendientes where estancia_id = pg_temp.k('mayor')
                       and tipo = 'a_cargo_otro_servicio'), 'ya no es un pendiente';
   f := pg_temp.fila('mayor');

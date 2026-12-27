@@ -173,6 +173,7 @@ for (const t of TAMANOS) {
     await expect(page.getByText(/cambió mientras lo veías.*lo de otra persona/)).toBeVisible({
       timeout: 20_000,
     });
+    await foto(page, `aviso-${t.ancho}`);
     expect(guardado(id)).toBe(`en_evolucion|${QUIEN}: lo de otra persona`);
     await expect(renglon(page), "lo escrito no se pierde").toHaveValue("lo mío");
     await ctx.close();

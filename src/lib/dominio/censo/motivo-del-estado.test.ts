@@ -12,12 +12,12 @@ describe("partesDelMotivo: quién y motivo, por su inicio conocido", () => {
     [
       "Por petición del médico de base: para impregnación antibiótica",
       "Por petición del médico de base",
-      "Para impregnación antibiótica",
+      "para impregnación antibiótica",
     ],
     ["Manejo conjunto con Medicina Interna: TEP", "Manejo conjunto con Medicina Interna", "TEP"],
-    ["A cargo de Cirugía General: apendicitis", "A cargo de Cirugía General", "Apendicitis"],
-    ["Complicación posquirúrgica: sangrado", "Complicación posquirúrgica", "Sangrado"],
-    ["Cirugía cancelada: sin sangre", "Cirugía cancelada", "Sin sangre"],
+    ["A cargo de Cirugía General: apendicitis", "A cargo de Cirugía General", "apendicitis"],
+    ["Complicación posquirúrgica: sangrado", "Complicación posquirúrgica", "sangrado"],
+    ["Cirugía cancelada: sin sangre", "Cirugía cancelada", "sin sangre"],
   ])("«%s»", (frase, quien, motivo) => {
     expect(partesDelMotivo(frase)).toEqual({ quien, motivo });
   });
@@ -28,8 +28,13 @@ describe("partesDelMotivo: quién y motivo, por su inicio conocido", () => {
       largo.length,
     );
     expect(partesDelMotivo("Cirugía cancelada: fiebre\nplan: esperar").motivo).toBe(
-      "Fiebre\nplan: esperar",
+      "fiebre\nplan: esperar",
     );
+  });
+
+  it("lo escrito se lee tal cual, sin cambiar mayúsculas", () => {
+    expect(partesDelMotivo("pH bajo").motivo).toBe("pH bajo");
+    expect(partesDelMotivo("Por petición del médico de base: pH bajo").motivo).toBe("pH bajo");
   });
 
   it("un texto que no se reconoce va entero, sin separar", () => {

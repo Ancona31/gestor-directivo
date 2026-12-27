@@ -145,7 +145,7 @@ begin
   -- En el censo, con la marca; y pide su actualización de la guardia.
   f := pg_temp.fila(e);
   assert f #>> '{manejo_conjunto,servicio}' = 'Medicina Interna' and f #>> '{manejo_conjunto,por}' = 'Residente Prueba Uno', f::text;
-  assert (pg_temp.e(e)).estado_motivo = 'Manejo conjunto con Medicina Interna: neumonía';
+  assert (pg_temp.e(e)).estado_motivo = 'Manejo conjunto con Medicina Interna: Neumonía';
   assert pg_temp.sin_actualizar(e);
   perform app.fn_actualizacion_diaria(e, 'sigue_igual');
   assert not pg_temp.sin_actualizar(e);
@@ -182,7 +182,7 @@ begin
   perform pg_temp.como('00000000-0000-0000-0000-0000000556d1');
   perform app.declarar_personal('00000000-0000-0000-0000-0000000556c1');
   r := app.fn_reabrir_manejo_conjunto(id);
-  assert (pg_temp.marca(e)).id = id and (pg_temp.e(e)).estado_motivo = 'Manejo conjunto con Cardiología: arritmia';
+  assert (pg_temp.marca(e)).id = id and (pg_temp.e(e)).estado_motivo = 'Manejo conjunto con Cardiología: Arritmia';
 end $$;
 
 -- ── 3. Egreso por cambio de servicio ───────────────────────────────────────────
