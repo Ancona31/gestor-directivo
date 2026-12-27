@@ -1790,8 +1790,9 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
                   ) : null}
                 </p>
               ))}
-              <p className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-subencabezado text-texto-secundario">
-                {p.medico_tratante?.nombre ? <span>{p.medico_tratante.nombre} ·</span> : null}
+              {/* Sin «·» entre los dos: quedaba colgando cuando las alergias bajan de renglón. */}
+              <p className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-subencabezado text-texto-secundario">
+                {p.medico_tratante?.nombre ? <span>{p.medico_tratante.nombre}</span> : null}
                 {alergiasLinea}
               </p>
             </div>

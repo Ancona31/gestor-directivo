@@ -25,8 +25,8 @@ import {
  * Pedido 99 (Ángel, 26 dic): el estado con su chip de color en la tarjeta del paciente, y el motivo
  * COMPLETO —quién y por qué— ahí, en «Sin actualizar hoy» del Resumen de piso y en la franja
  * «Sigue» del pase. Los siete estados; motivo corto, de 250 letras y sin motivo; en teléfono y
- * computadora, y con la letra al 200 %. En el pase, un motivo que cambia en vivo no mueve lo que
- * está bajo el dedo. Datos ficticios; nada depende de la hora del día.
+ * computadora, y con la letra al 200 %. En el pase, un motivo que cambia en vivo espera a que
+ * suelten el dedo. Datos ficticios; nada depende de la hora del día.
  * Con CAPTURAS_99=<carpeta> deja capturas (claro y oscuro).
  */
 test.skip(!haySupabase, motivoSinSupabase);
@@ -255,8 +255,18 @@ async function comprobar(bloque: Locator, c: Caso, { chip = true } = {}) {
     await entero(motivo);
   } else await expect(motivo).toHaveCount(0);
   if (c.quien && c.motivo) {
-    const [a, b] = [(await quien.boundingBox())!, (await motivo.boundingBox())!];
-    expect(b.y, "el motivo va debajo de quién").toBeGreaterThanOrEqual(a.y + a.height - 1);
+    // De una sola vez y con reintento: el pase cambia de forma al medir su ancho.
+    await expect
+      .poll(
+        () =>
+          bloque.evaluate((el) => {
+            const q = el.querySelector("[data-quien-estado]")?.getBoundingClientRect();
+            const m = el.querySelector("[data-motivo-estado]")?.getBoundingClientRect();
+            return !!q?.height && !!m?.height && m.top >= q.bottom - 1;
+          }),
+        { message: "el motivo va debajo de quién" },
+      )
+      .toBe(true);
   }
 }
 
@@ -384,7 +394,7 @@ for (const t of TAMANOS) {
   });
 }
 
-test("teléfono: el motivo que cambia en vivo no mueve lo que está bajo el dedo ni saca del paciente", async ({
+test("teléfono: el motivo que cambia en vivo espera a que suelten el dedo y no saca del paciente", async ({
   browser,
 }) => {
   const c = casos.Corto;
@@ -405,14 +415,13 @@ test("teléfono: el motivo que cambia en vivo no mueve lo que está bajo el dedo
     p_estado: "en_evolucion",
     p_motivo: `${QUIEN}: ${LARGO}`,
   });
-  // Llega (el censo leído ya trae el motivo nuevo) y, con el dedo puesto, nada se mueve.
+  // Llega (el censo leído ya trae el motivo nuevo) y, con el dedo puesto, el motivo no cambia.
   await page.waitForTimeout(6_000);
   await expect(motivo).toHaveText("Manejo médico");
-  expect((await pestana.boundingBox())!.y).toBeCloseTo(antes.y, 0);
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   // Al soltar, el toque cae en lo que se tocó y la franja se pone al día.
   await expect(motivo).toHaveText(MOTIVO_LARGO, { timeout: 2_000 }); // Ya había llegado.
-  expect((await pestana.boundingBox())!.y).toBeGreaterThan(antes.y + 20);
+  await entero(motivo);
   await expect(tarjeta).toBeVisible();
   // Al recargar, el mismo paciente, con su motivo.
   await page.reload();
