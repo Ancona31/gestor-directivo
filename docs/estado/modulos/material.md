@@ -14,7 +14,7 @@ Comprobado leyendo el código de `develop` (a99701e); no se corrió la app ni su
 ## Qué falta o falla
 - **Hoja de consumo de enfermería** (fase 13): no existe. Faltan la hoja, su impresión, su foto (hay tipo de archivo `hoja_consumo`, sin pantalla) y el cotejo con lo que anotó el médico. El formato oficial no está en el repositorio.
 - **Avance de los contratos** (fase 13): el costo se guarda en `material_usado_costos`, pero ninguna pantalla lo lee.
-- **Falla al corregir lo usado:** si se anula el cierre, jefatura cambia el pedido y se vuelve a cerrar, el borrador conserva la opción anulada (`L/material/usado.ts:148`) y la base la rechaza (1288:289). Se sale eligiendo otra opción. Hallada por lectura, sin reproducir.
+- **Al corregir lo usado tras anular un cierre:** el caso de siempre ya lo arregló el 297 (repetido el 27-dic). Queda uno: con el cierre abierto mientras cambia el pedido, la base rechaza lo anotado y «Reintentar» no sirve. Arreglo listo en `material-usado-tras-anular`.
 - **Límite conocido de la 1318** (Project Manager, 26-dic): cirugía retrasada, ya con pedido, y se agrega otro pendiente que era para ella. Queda como pedido aparte, «Por programar»: los dos a la vista, pero el proveedor no ve el segundo para hoy.
 - **`/proveedor` no se actualiza en vivo**, solo al volver a la app (`VistaProveedor.tsx:41`). Fue a propósito, para no impedir el bloqueo de la sesión **[doc]**; la fase 9 pide «ve su pedido al momento».
 - **`material_usado` no avisa en vivo:** otro equipo puede seguir viendo «Falta material usado» hasta releer.
@@ -543,3 +543,4 @@ Rama `material-terminaciones` (ya subida, sin PR; `/home/user/wt/vdev`; contiene
 - **382:** Quirófano contestó «pasa» en `04225585d`; en verde, listo para que lo una el PM.
 - **Falta:** «Completar protocolo» de Piso.
 - **382 unido** (16:11 UTC). **PEDIDO del PM:** la falla «al corregir lo usado» después de anular un cierre (arriba, «Qué falta o falla»): repetirla con paciente ficticio y catálogo nacional; si no pasa, decírselo y se cierra; si pasa, PR chico, revisa Quirófano, y pedir número si lleva SQL. «Completar protocolo» de Piso va primero en cuanto llegue. Copia: `/home/user/wt/usado`.
+- **Material usado tras anular, 27-dic 16:35 UTC:** arreglo y prueba en `/home/user/wt/usado` (rama local `material-usado-tras-anular`, sin subir), en `FormularioCierre.tsx`, que es de Quirófano: **se le pidió permiso; no abrir el PR sin su sí**. La prueba falla sin el arreglo y pasa con él. Montaje `navusado`; corren cierre y material (scratchpad `eusado2.txt`). Quitar `e2e/zz-usado.spec.ts` antes del commit.
