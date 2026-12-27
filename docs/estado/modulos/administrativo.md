@@ -56,6 +56,15 @@ Comprobado leyendo el código de `develop` (58f6b8ac) y los documentos. No se ab
 - **Acceso:** personas, ausencias, guardias de cada residente y rol. **Piso:** letras de guardia, entregas y pacientes a cargo. **Quirófano:** cirugías, festivos, salas y el tablero del jefe. **Base:** fechas, zona de cada hospital, avisos en vivo y guardados.
 - De él usarán: Quirófano, la ausencia y el suplente al programar; Piso, quién cubre a un ausente.
 
+RELEVO 27-dic-2026 (cuadragésima quinta parte, 20:25 UTC). Lo más nuevo; si algo de abajo no coincide, vale esto.
+- **380 y 368 ya entraron** a `develop` (368 en `52cdb741c`).
+- **373 (parte 5, 1456):** Acceso pasó `e197e3f03`. Se sube a `claude/atencion-5-fecha`, base `develop`, una sola vez, **cuando el PM avise que entró el 378**. Antes: en `wt-a5` traer develop (primero la punta `aa2997964`, luego `-s ours` de `52cdb741c`, luego develop) y un arreglo en `app.atencion_cirugia_de`: una cirugía suspendida por el egreso (`egreso_estancia_id`/`salida_estancia_id`, 1424) ya no se anuncia como «se está reprogramando». Con prueba, y sha a Acceso por ese cambio.
+- **Parte 6 (1457), `ceb826e30`:** la pasó Quirófano. Piso pidió una corrección (está en su mensaje; no se escribe aquí). Además el PM: en «Suspendidos» regresa el aviso «Entró más de una persona con sus datos», nunca se toma sola a la última y el jefe elige a quién le escribe; **captura al PM antes**, porque elegir no se vio en la maqueta. Plan: la base entrega todas las entradas posibles, la ficha las lista, y `fn_contestar_suspendida` revisa que la elegida sea una de ellas.
+- **Parte 7 (1458), `f9c2dc162`:** la pasó Piso en lo suyo; hereda la corrección de la 6. Después de corregir: traer develop, repetir pruebas y pedir vuelta a Piso y Acceso con los sha nuevos (`claude/atencion-revision-6` y `-7`).
+- Cuando entre el 378: suspendidas de sala de la colegiada → `/quirofano/colegiada?programar=<cirugía>`; Quirófano avisa.
+- **123 (lista de turnos en la tele), 1468:** construida en `wt-123`, rama local `claude/atencion-lista-tele`, `01e0aeef6`; capturas revisadas contra la maqueta. Terminan sus pruebas; falta traer develop (368), abrir el PR sobre `develop`, avisar al PM que lleva la 1468 y pedir revisión a Acceso. Propuesta nuestra por confirmar con el PM: pasada la hora, la tele no se cierra entre un paciente y otro si alguien espera (20 minutos).
+- `fn_anuncio_del_dia` y su columna quedan sin uso desde la 1468; se quitan en una limpieza.
+
 RELEVO 27-dic-2026 (cuadragésima cuarta parte, 20:00 UTC). **Manda sobre lo de abajo donde no coincidan.**
 - **Unidos:** 380 (1450), 346 (1448), 384 (1447) y 343.
 - **Números vigentes:** 368 → **1451**; Quirófano, 1452 a 1454; 373 → 1456; parte 6 → 1457; parte 7 → 1458; llave (393) → 1467; lista de la tele → 1468.
