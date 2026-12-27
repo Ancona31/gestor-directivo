@@ -14,6 +14,12 @@ import {
   type ElementoMenu,
   useZona,
 } from "@/componentes/ui";
+import {
+  CambiarTambienElEnlace,
+  comoQuedoElEnlace,
+  enlaceAlQuitar,
+  type EnlaceAlQuitar,
+} from "@/componentes/quirofano/mesa/oficial/CambiarTambienElEnlace";
 import { useVisto } from "@/componentes/ui/useVisto";
 import { diaYMes } from "@/lib/acceso/cuando";
 import { noSabemosSi } from "@/lib/dominio/quirofano/mesa/textos";
@@ -67,10 +73,10 @@ export function Moderadores({ moderadores }: { moderadores: Moderador[] }) {
   const [ocupado, iniciar] = useTransition();
   const zona = useZona();
   const [error, setError] = useState<string | null>(null);
-  const [aviso, setAviso] = useState<string | null>(null);
+  const [aviso, setAviso] = useState<{ titulo: string; mensaje?: string } | null>(null);
   const [nombrar, setNombrar] = useState<"buscar" | "alta" | null>(null);
   const [elegido, setElegido] = useState<Candidato | null>(null);
-  const [quitar, setQuitar] = useState<Moderador | null>(null);
+  const [quitar, setQuitar] = useState<(EnlaceAlQuitar & { m: Moderador }) | null>(null);
   const [nombreAlta, setNombreAlta] = useState("");
   // La misma clave mientras se reintente la misma alta: también si la persona quedó y falta su enlace.
   const { clave, guardado, soltarClave } = useVisto("alta", {});
@@ -87,6 +93,14 @@ export function Moderadores({ moderadores }: { moderadores: Moderador[] }) {
     });
   }
 
+  function pedirQuitar(m: Moderador) {
+    setError(null);
+    iniciar(async () => {
+      const enlace = await enlaceAlQuitar();
+      setQuitar({ m, ...enlace });
+    });
+  }
+
   function acciones(m: Moderador): ElementoMenu[] {
     const lista: ElementoMenu[] = [];
     if (m.conEnlace)
@@ -100,7 +114,7 @@ export function Moderadores({ moderadores }: { moderadores: Moderador[] }) {
         etiqueta: "Quitar moderador",
         icono: "basura",
         destructiva: true,
-        alElegir: () => setQuitar(m),
+        alElegir: () => pedirQuitar(m),
       });
     return lista;
   }
@@ -262,7 +276,7 @@ export function Moderadores({ moderadores }: { moderadores: Moderador[] }) {
                     error: noSabemosSi("quedó nombrado"),
                   })),
                 );
-                if (r.ok) setAviso(`${c.nombre} ya es moderador.`);
+                if (r.ok) setAviso({ titulo: `${c.nombre} ya es moderador.` });
                 else setError(r.error);
               });
             },
@@ -273,30 +287,43 @@ export function Moderadores({ moderadores }: { moderadores: Moderador[] }) {
       <Alerta
         abierto={quitar !== null}
         alCerrar={() => setQuitar(null)}
-        titulo={quitar ? `¿Quitar a ${quitar.nombre}?` : ""}
-        mensaje="Deja de moderar la colegiada desde este momento. Si tiene cuenta en su servicio, la conserva."
+        titulo={quitar ? `¿Quitar a ${quitar.m.nombre}?` : ""}
+        mensaje={
+          <>
+            Deja de moderar la colegiada desde este momento. Si tiene cuenta en su servicio, la
+            conserva.
+            <CambiarTambienElEnlace
+              de={quitar}
+              alCambiar={(cambiar) => setQuitar((q) => q && { ...q, cambiar })}
+            />
+          </>
+        }
         acciones={[
           { etiqueta: "Cancelar", estilo: "cancelar", alElegir: () => setQuitar(null) },
           {
             etiqueta: "Quitar",
             estilo: "destructiva",
             alElegir: () => {
-              const m = quitar;
+              const q = quitar;
               setQuitar(null);
-              if (!m?.id) return;
-              const id = m.id;
+              if (!q?.m.id) return;
+              const { id, nombre } = q.m;
+              const visto = q.cambiar ? q.enlace : null;
               iniciar(async () => {
                 setError(null);
-                const r = await quitarModerador(id).catch(
+                const r = await quitarModerador(id, visto).catch(
                   siFallaLaAccion(() => ({
                     ok: false as const,
-                    error: noSabemosSi("dejó de moderar"),
+                    error: `${noSabemosSi("dejó de moderar")}${visto ? " Revisa también el enlace en Configuración › Colegiada." : ""}`,
                   })),
                 );
                 if (!r.ok) return setError(r.error);
                 // Volver a dar de alta a quien se quitó es otra alta.
                 guardado({});
-                setAviso(`${m.nombre} ya no modera.`);
+                setAviso({
+                  titulo: `${nombre} ya no modera.`,
+                  mensaje: visto ? await comoQuedoElEnlace(visto, r.enlace, zona) : undefined,
+                });
               });
             },
           },
@@ -313,10 +340,11 @@ export function Moderadores({ moderadores }: { moderadores: Moderador[] }) {
       <Notificacion
         visible={aviso !== null}
         alCerrar={() => setAviso(null)}
-        titulo={aviso ?? ""}
+        titulo={aviso?.titulo ?? ""}
+        mensaje={aviso?.mensaje}
         icono="cheque"
         tono="verde"
-        duracion={2600}
+        duracion={aviso?.mensaje ? 7000 : 2600}
       />
     </>
   );

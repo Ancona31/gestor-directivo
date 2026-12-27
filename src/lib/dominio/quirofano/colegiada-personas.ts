@@ -8,6 +8,8 @@
  * de Quirófano: cargo, servicio del hospital, correo, Telegram y por dónde recibe el enlace.
  */
 
+import { quienYCuando, type QuienCambio } from "@/lib/dominio/guardado";
+
 export type Papel = "medico" | "asistente" | "moderador";
 export type Envio = "correo" | "telegram" | "ambos" | "ninguno";
 
@@ -186,6 +188,24 @@ export function textoEnvio(p: Pick<PersonaColegiada, "envio" | "correo" | "teleg
           : "No recibe el enlace";
   const f = faltantes(p);
   return f.length ? `${base} · ${f.join(" y ")}` : base;
+}
+
+/** Lo que se dice al quitar a alguien. `enlace`: lo que pasó con el enlace público, ya en palabras; null: sigue igual. */
+export function avisoAlQuitar(
+  nombre: string,
+  yaQuitada: { por: QuienCambio | null; en: string | null } | null,
+  enlace: string | null,
+  zona: string,
+  ahora: number = Date.now(),
+): { titulo: string; mensaje: string } {
+  const antes = yaQuitada && !yaQuitada.por?.tu ? yaQuitada : null;
+  const quien = antes ? quienYCuando(antes, zona, ahora) : "";
+  return {
+    titulo: antes ? `Ya se había quitado a ${nombre}.` : `Se quitó a ${nombre}.`,
+    mensaje: [quien ? `${quien}.` : "Ya no entra a la colegiada.", enlace]
+      .filter(Boolean)
+      .join(" "),
+  };
 }
 
 /** Estado de un canal para el icono de la lista: recibe, le falta el dato o no recibe. */
