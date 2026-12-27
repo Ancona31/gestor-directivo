@@ -302,12 +302,12 @@ export type Database = {
         isSetofReturn: false
       } },
 "atencion_personas_suspendidas":
-{ Args: { "c": Omit<Database["public"]['Tables']["cirugias"]['Row'], Database["public"]['Tables']["cirugias"]['ComputedFields']> }; Returns: Database["public"]['Tables']["atencion_personas"]['Row']
+{ Args: { "c": Omit<Database["public"]['Tables']["cirugias"]['Row'], Database["public"]['Tables']["cirugias"]['ComputedFields']> }; Returns: Database["public"]['Tables']["atencion_personas"]['Row'][]
                           SetofOptions: {
         from: "cirugias"
         to: "atencion_personas"
-        isOneToOne: true
-        isSetofReturn: false
+        isOneToOne: false
+        isSetofReturn: true
       } },
 "atencion_pidio_hoy":
 { Args: { "p": Omit<Database["public"]['Tables']["atencion_personas"]['Row'], Database["public"]['Tables']["atencion_personas"]['ComputedFields']> }; Returns: boolean
