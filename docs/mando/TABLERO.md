@@ -160,11 +160,10 @@ Las preguntas sin prisa de cada módulo están en su relevo, en `docs/estado/mod
 
 ## Números de migración apartados
 
-La última en `develop` es la 1406. El número se da al abrir el PR; lo que no está aquí usa uno provisional.
+La última en `develop` es la 1407. El número se da al abrir el PR; lo que no está aquí usa uno provisional.
 
 | Del | Al | Sesión | Pedido |
 |---|---|---|---|
-| 1407 | 1407 | Base | PR 321, menores del 260; entra después del 302 |
 | 1408 | 1408 | Quirófano | PR 318, diagnóstico en el complemento (96); entra después del 321 |
 | 1409 | 1409 | Administrativo | PR 323, base de la agenda (117); entra después del 318 |
 | 1411 | 1411 | Acceso | PR 328, registrar «impreso» en documentos; entra después del 324; en teléfono sigue «compartido» |
