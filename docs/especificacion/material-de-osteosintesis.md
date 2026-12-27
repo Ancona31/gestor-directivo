@@ -68,8 +68,23 @@ evidencia de que la cirugía hace falta.
 1. **Archivo.** Se lee en el navegador; no se guarda el archivo, solo sus renglones. Solo Excel
    (PDF fuera).
 2. **Columnas.** La app propone hoja, fila de encabezados y qué columna es clave, descripción,
-   grupo y precio; jefatura confirma («Así está bien»). El acomodo se recuerda por proveedor. Debe
-   aguantar: varias hojas (algunas ocultas o que no son tabla), títulos y celdas combinadas, fila de
+   grupo y precio; jefatura confirma («Así está bien»). Mientras falte la columna de la clave o la de
+   la descripción, quede una duda, no salga ningún renglón o casi ninguno traiga una clave válida, ese
+   botón no se puede tocar y junto a él dice qué falta. Las palabras del encabezado dicen qué columna
+   puede ser y los renglones de abajo, cuál es (CLAVES, CÓDIGO, DESC o GEN/ESP solo cuentan si abajo hay
+   claves o textos). Entre hojas, primero las que sí sacan claves. Con varios precios se toma el unitario
+   solo si el encabezado lo dice («unitario», «P.U.») o el que dice «sin IVA»; un máximo, un mínimo o un
+   total nunca se toma solo. Si dos columnas de clave, descripción, precio o cantidad máxima no traen lo
+   mismo, el campo queda «Sin reconocer» y hay que señalarlo o elegir «No viene». Sin columna de precio
+   se sigue como siempre. El acomodo se recuerda por proveedor y se reconoce por los encabezados: sirve
+   aunque la hoja cambie de nombre o la fila se mueva. Si cambió un encabezado señalado, esa columna no se
+   adivina: se propone de nuevo o queda «Sin reconocer»; lo guardado sin encabezados no se usa. Los
+   encabezados se buscan en las primeras 60 filas, primero en las hojas a la vista. Antes de confirmar se
+   ven hasta tres renglones del archivo (si hay, uno al que se le agregaron ceros; de grupos distintos):
+   de qué hoja y fila salió, cómo venía la clave, cómo quedó, su descripción y su precio; cambian al
+   señalar otra columna. Debajo, una línea: con qué catálogo se comparan y que nada se guarda hasta
+   aplicar. Debe aguantar: encabezados
+   abreviados (GPO · GEN · ESP, CLAVES, DESC), varias hojas (algunas ocultas o que no son tabla), títulos y celdas combinadas, fila de
    totales, partida en una sola celda combinada, **clave partida en tres columnas** (grupo,
    genérico, específico) a veces sin ceros a la izquierda, descripciones muy largas, mínimos y
    máximos por hospital en otra hoja.
@@ -85,6 +100,9 @@ evidencia de que la cirugía hace falta.
    coincide marcado y, si aplica, «Esa descripción corresponde a la clave…». Acciones: «Homologar
    con el catálogo» · «Es otra clave» (con sugerencia) · «Excepción» (con nota; queda quién y
    cuándo) · «Dejar fuera». En precio: solo excepción o dejar fuera.
+   Las que **no están en el catálogo** se pueden dejar fuera juntas: un botón enseña cuáles son (y a
+   qué clave se parecen), se confirma y queda «Deshacer» a la vista hasta aplicar. Lo demás se decide
+   siempre una por una; nada se homologa en bloque.
 4. **Aplicar**, todo o nada, solo cuando no queda ninguna por decidir. Muestra el resumen, los
    **pedidos abiertos que cambian de proveedor** y qué sistemas quedaron completos o con piezas no
    contratadas. Se puede deshacer. Las decisiones quedan en «Discrepancias resueltas» del contrato,

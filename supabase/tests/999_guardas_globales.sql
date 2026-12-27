@@ -723,6 +723,17 @@ begin
     ('app.recien_ingresado_hasta(uuid, timestamptz)', '{}'),
     ('app.guardia_anterior_del_piso()', '{authenticated}'),
     ('app.cirugias_de_la_guardia(date)', '{authenticated}'),  -- 1312
+    -- 1403 · Todo lo que se operó y la entrega tardía: solo leen, con el servicio de la sesión.
+    ('app.cirugias_de_la_entrega(date)', '{authenticated}'),
+    ('app.datos_por_recibir()', '{authenticated}'),
+    ('app.entrega_de_guardia_en(date)', '{authenticated}'),
+    ('app.entrega_por_recibir()', '{authenticated}'),
+    ('app.lo_que_dice_el_cierre(public.cirugias)', '{}'),
+    ('app.entrega_resuelta(uuid, date, timestamptz)', '{}'),
+    ('app.estado_por_recibir(uuid, uuid, timestamptz)', '{}'),
+    ('app.inicio_del_dia_de_guardia(date)', '{authenticated}'),
+    ('app.relevo_por_recibir(uuid, uuid, timestamptz)', '{}'),
+    ('app.vigilar_del_corte(date)', '{authenticated}'),
     ('app.relevo_con_residentes(uuid, date, uuid, uuid)', '{}'),
     ('app.fn_dar_por_entregada(uuid)', '{authenticated}'),
     ('app.fn_pedir_entrega(text, uuid)', '{authenticated}'),
