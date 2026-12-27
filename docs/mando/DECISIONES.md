@@ -5,6 +5,7 @@ La más nueva arriba. Solo escribe el PM. Si una cambia, no se borra: se marca �
 | Fecha | Decisión | A qué afecta |
 |---|---|---|
 | 26-dic-2026 | «como la fecha de los labs y la vpo y vpa es obligatoria quiero que al llenarla se palomee dicho estudio»: en el protocolo, al solicitar cirugía | Quirófano |
+| 27-dic-2026 | Lo de Acceso en pausa desde el 11-dic sigue en pausa: «cuando termine todo lo pendiente vamos a ver» eso. No preguntarlo antes | Acceso |
 | 27-dic-2026 | Confirmó el repaso de sus órdenes («sí está correcto»), y «esos son trabajos que ya estabas haciendo, lo tienen que terminar»: todo lo empezado o pedido se termina, sin pausas por el límite. Creía completo lo de Acceso que quedó en pausa el 11-dic; se le preguntó si se corrige ya | Todas las sesiones |
 | 27-dic-2026 | «de ahora en adelante quiero que confirmes cada orden que yo te halla dado, para saber que haras lo que te digo». Reclamó que se detuviera por el límite algo que ya estaba en progreso y en sus órdenes: el límite solo pausa si se acaban los tokens | PM |
 | 26-dic-2026 | «deja de meter mas complejidad de la cuenta»: turnos, canal y conflictos van lo más simples que funcionen. Lo de la fecha tentativa quedó decidido; el detalle lo tiene Administrativo por mensaje. Decidido por el PM: el documento del conflicto se entrega al terminar con el jefe | Administrativo |
