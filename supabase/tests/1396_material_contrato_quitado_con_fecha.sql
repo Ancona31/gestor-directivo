@@ -143,7 +143,7 @@ select pg_temp.probar(e, q, c.caso, c.sigue)
                ('clave hoy', false), ('clave ayer', false), ('grupo hoy', false), ('grupo ayer', false),
                ('baja', false), ('contrato', false)) c (caso, sigue);
 
--- Agregar por primera vez (otra clave de guardado) lo que ya se había quitado con fecha: tampoco dice «listo» ni escribe.
+-- Agregar por primera vez (otra clave de guardado) la clave que ya se había quitado con fecha la regresa; el grupo, no, y lo dice.
 create function pg_temp.primera(encendida boolean, caso text, sigue boolean) returns void language plpgsql as $$
 declare
   t constant text := format('%s, por primera vez, %s: ', case when encendida then 'encendida' else 'apagada' end, caso);
@@ -161,7 +161,8 @@ begin
   r := pg_temp.falla(q);
   if sigue then
     assert r = 'ok', t || 'se agrega: ' || r;
-    assert (select g.activo and k.activo from public.contrato_grupos g join public.contrato_claves k on k.grupo_id = g.id
+    assert (select g.activo and k.activo and coalesce(k.pasa_en > app.hoy_del_servicio(pg_temp.k('sa')), true) and k.vigente_hasta > k.vigente_desde
+                   and (caso not in ('clave hoy', 'clave ayer') or k.pasa_en is null and k.vigente_hasta = g.vigente_hasta) from public.contrato_grupos g join public.contrato_claves k on k.grupo_id = g.id
              where g.servicio_id = pg_temp.k('sa') and g.nombre = 'Grupo dos'), t || 'y queda puesto';
   else
     assert r = 'PT409:conflicto_version:Ficticia beto-a', t || 'contesta ' || r;
@@ -173,7 +174,7 @@ end $$;
 select pg_temp.primera(e, c.caso, c.sigue)
   from unnest(array[true, false]) e,
        (values ('nada', true), ('clave mañana', true), ('grupo mañana', true), ('baja', true),
-               ('clave hoy', false), ('clave ayer', false), ('grupo hoy', false), ('grupo ayer', false)) c (caso, sigue);
+               ('clave hoy', true), ('clave ayer', true), ('grupo hoy', false), ('grupo ayer', false)) c (caso, sigue);
 
 -- «Ya se imprimió el vale» no lleva lo visto: su razón va en el comentario que lee el verificador.
 do $$ begin

@@ -269,7 +269,7 @@ describe("agregar una clave a un grupo", () => {
         /^Alguien cambió esto al mismo tiempo \(.*Canul · hace 2 min\)\./,
       ),
     });
-    // La base la da por puesta si está en otro grupo o, en un intento nuevo, si ya estaba quitada con fecha.
+    // La base la da por puesta si está en otro grupo; si llega quitada, tampoco se dice que quedó.
     for (const claves of [[{ clave: PIEZA, quitada: true }], []]) {
       const c = clienteDe({ grupo_contrato_material: grupo(claves) });
       expect((await agregar(c.cliente)).resultado).toMatchObject({ ok: false, viejo: true });
