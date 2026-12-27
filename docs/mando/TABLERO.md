@@ -172,7 +172,7 @@ La última en `develop` es la 1446; la 1417, la 1423, la 1435 y la 1449 no se us
 
 | Del | Al | Sesión | Pedido |
 |---|---|---|---|
-| 1447 | 1447 | Quirófano | PR 346, suplente de fuera en Quirófano, detrás del 343 |
+| 1448 | 1448 | Quirófano | PR 346, suplente de fuera en Quirófano, detrás del 384 |
 | 1455 | 1455 | Administrativo | PR 368, quejas (118, 4 de 8); aprobado por Ángel; lo pasa Acceso en af30c4d10, con un renglón de prueba por corregir |
 | 1456 | 1456 | Administrativo | PR 373, fecha de cirugía (118, 5 de 8); con respuesta; siguen las partes 6 y 7 |
 | 1450 | 1450 | Administrativo | PR 380, agenda: solo cuenta quien está en su rotación, y el suplente conserva su acceso hasta el corte (117); revisan Piso y Acceso |
@@ -189,7 +189,7 @@ La última en `develop` es la 1446; la 1417, la 1423, la 1435 y la 1449 no se us
 | 1467 | 1467 | Administrativo | Separación entre hospitales, su parte; revisa Base |
 | 1468 | 1468 | Administrativo | Lista y pasos del turno en la tele (123), si lleva migración; revisa Acceso |
 | 1469 | 1470 | Quirófano | 121: los días que cubre la colegiada (1469, construida; revisa Material) y la copia de la programación (1470, en construcción); detrás del 378 |
-| 1448 | 1448 | Administrativo | PR 384, anuncios de la tele (118, 8 de 8); lo pasa Acceso; hoy trae 1455 y se renumera en su turno, después del 346 |
+| 1447 | 1447 | Administrativo | PR 384, anuncios de la tele (118, 8 de 8); aprobado por Ángel; lo pasa Acceso en 79317b56c; es el siguiente en entrar |
 | 1451 | 1453 | Quirófano | PR 370 (1451 y 1452) y 371 (1453), partes 4 y 5 de la fase 1 (22); los pasa Material |
 | 1454 | 1454 | Quirófano | PR 378, reprogramar suspendidas desde la mesa; aprobado por Ángel con «Suspendida» en rojo leve en la lista; Material ve lo nuevo |
 | Por dar | Por dar | Acceso | Quitar la escritura directa, días después de encender |
