@@ -66,7 +66,38 @@ const MARCA = "data-impresion-argus";
 /** Quita lo que dejó una impresión anterior (contenedor y estilo de papel). */
 export function limpiarImpresion() {
   soltarLimpiezaDiferida?.();
+  enElDialogo = false;
   document.querySelectorAll(`[${MARCA}]`).forEach((n) => n.remove());
+}
+
+/** Ya se llamó a `print()` con las hojas que están en la página: el diálogo puede seguir abierto. */
+let enElDialogo = false;
+
+/**
+ * Se cerró la pantalla que imprimía: quita lo que se estaba preparando. Lo que ya pasó al diálogo se
+ * queda (Safari y Firefox lo tienen abierto fuera de `print()` y vuelven a usar sus hojas): se quita
+ * solo cuando la persona vuelve a tocar la página, o en la impresión siguiente.
+ */
+export function soltarImpresion() {
+  if (!enElDialogo) limpiarImpresion();
+}
+
+/**
+ * El papel de una pantalla que se puede cerrar: cerrarla cancela lo que se preparaba. Quien imprime
+ * toma `senal()` antes de esperar nada y la revisa después de cada espera; cancelada, ni imprime ni
+ * escribe en la pantalla, que ya puede ser la de otro paciente. Lo que sí llegó al diálogo salió: eso
+ * se marca aunque la pantalla se haya cerrado.
+ */
+export function controlDePapel() {
+  let turno = new AbortController();
+  return {
+    senal: () => turno.signal,
+    cerrar() {
+      turno.abort();
+      turno = new AbortController();
+      soltarImpresion();
+    },
+  };
 }
 
 let soltarLimpiezaDiferida: (() => void) | null = null;
@@ -172,6 +203,7 @@ export async function imprimirHojas(
   };
   window.addEventListener("beforeprint", alAbrir);
   window.addEventListener("afterprint", despues);
+  enElDialogo = true;
   try {
     window.print();
   } catch (e) {

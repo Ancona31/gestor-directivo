@@ -6,9 +6,9 @@ import { Aviso, Boton } from "@/componentes/ui";
 import { caminoDeEntrega, leerEntorno } from "@/componentes/impresion/camino";
 import {
   compartir,
+  controlDePapel,
   descargar,
   imprimirHojas,
-  limpiarImpresion,
   puedeCompartir,
   toqueVigente,
 } from "@/componentes/impresion/entrega";
@@ -131,19 +131,17 @@ export function ImprimirTodas({
     setError(null);
   }
 
-  const yaSalio = useRef(false);
-  const vivo = useRef(abierta);
+  // Cerrar cancela: lo que se preparaba ya no se imprime ni se marca. Cada vuelta lleva su señal.
+  const [papel] = useState(controlDePapel);
   useEffect(() => {
-    vivo.current = abierta;
-  }, [abierta]);
+    if (!abierta) papel.cerrar();
+  }, [abierta, papel]);
   useEffect(
     () => () => {
-      vivo.current = false;
+      papel.cerrar();
       if (actual.current) URL.revokeObjectURL(actual.current.url);
-      // Ya salió: en Safari y Firefox el diálogo puede seguir abierto y vuelve a usar sus hojas.
-      if (!yaSalio.current) limpiarImpresion();
     },
-    [],
+    [papel],
   );
 
   const camino = () =>
@@ -179,13 +177,13 @@ export function ImprimirTodas({
     v.motivo ||= r.valor.fallas[0]?.error ?? "";
     router.refresh();
   };
-  /** Ya salieron todas las tandas. */
-  const terminar = () => {
-    const { salieron: impresas, sinMarcar, motivo, propias, papel } = vuelta.current;
+  /** Ya salieron todas las tandas, o las que alcanzaron antes de cerrar la hoja. */
+  const terminar = (cerrada = false) => {
+    const { salieron: impresas, sinMarcar, motivo, propias, papel: suPapel } = vuelta.current;
     // Las que sí quedaron se pueden regresar aunque otra no se haya marcado.
     if (propias.length)
       piso.impresion.salieron(propias, {
-        papel: papel && propias.length === impresas ? papel : undefined,
+        papel: suPapel && propias.length === impresas ? suPapel : undefined,
       });
     if (sinMarcar.length) {
       setFaltaron(sinMarcar);
@@ -204,15 +202,15 @@ export function ImprimirTodas({
     setFaltaron([]);
     setListo(null);
     setFase("listo");
-    alTerminar();
+    if (!cerrada) alTerminar();
   };
   /** Salió esta tanda: se marca y sigue la siguiente, sin perder las que ya salieron. */
   const salio = async (
     l: Listo,
+    senal: AbortSignal,
     dialogo = false,
     dibujadas: Papel["dibujadas"] = null,
   ): Promise<void> => {
-    yaSalio.current = true;
     if (l.tandas.length === 1) vuelta.current.papel = { blob: l.blob, nombre: l.nombre, dibujadas };
     vuelta.current.salieron += l.hojas.length;
     await marcar(l.hojas);
@@ -222,11 +220,11 @@ export function ImprimirTodas({
     setListo(null);
     // Si cerró la hoja a media impresión, no se le abren más diálogos: las demás siguen por imprimir.
     if (l.cual + 1 < l.tandas.length)
-      return vivo.current ? preparar(l.tandas, l.cual + 1, dialogo) : setFase("listo");
-    terminar();
+      return senal.aborted ? terminar(true) : preparar(l.tandas, l.cual + 1, senal, dialogo);
+    terminar(senal.aborted);
   };
 
-  const entregar = async (l: Listo, conToque: boolean) => {
+  const entregar = async (l: Listo, conToque: boolean, senal: AbortSignal) => {
     setError(null);
     setAviso(null);
     const c = camino();
@@ -239,7 +237,8 @@ export function ImprimirTodas({
           return;
         }
         const r = await compartir(archivo, l.nombre);
-        if (r === "compartido") return salio(l);
+        if (r === "compartido") return salio(l, senal);
+        if (senal.aborted) return setFase("listo");
         setFase("compartir");
         setAviso(
           r === "cancelado"
@@ -258,17 +257,23 @@ export function ImprimirTodas({
     setFase("preparando");
     try {
       const hojas = await dibujarHojas(l.blob, PAPEL);
-      const r = await imprimirHojas(hojas);
+      if (senal.aborted) {
+        liberarHojas(hojas);
+        return setFase("listo");
+      }
+      const r = await imprimirHojas(hojas, senal);
       if (r === "abierto") {
         // Con una sola tanda las guarda el aviso, por si hay que abrirlas otra vez.
         if (l.tandas.length > 1) window.setTimeout(() => liberarHojas(hojas), 60_000);
-        return salio(l, true, hojas);
+        return salio(l, senal, true, hojas);
       }
       liberarHojas(hojas);
+      if (senal.aborted) return setFase("listo");
       setAviso(
         "El navegador no abrió el diálogo de impresión, así que no se marcaron como impresas. Tócalo otra vez o abre el documento.",
       );
     } catch {
+      if (senal.aborted) return setFase("listo");
       setAviso("No se pudo preparar el PDF para imprimir. Ábrelo o descárgalo.");
     }
     setFase("reintentar");
@@ -281,16 +286,21 @@ export function ImprimirTodas({
       await marcar(faltaron);
       return terminar();
     }
-    if (listo) return entregar(listo, true);
+    const senal = papel.senal();
+    if (listo) return entregar(listo, true, senal);
     vuelta.current = nuevaVuelta();
-    yaSalio.current = false;
     setSalidas(new Set());
     setLoteVisto(ids(pendientes));
-    return preparar(tandasDeSolicitudes(pendientes), 0);
+    return preparar(tandasDeSolicitudes(pendientes), 0, senal);
   };
 
   /** Pide el PDF de una tanda y lo entrega. `dialogo`: la anterior salió con el diálogo de impresión. */
-  const preparar = async (tandas: Hoja[][], cual: number, dialogo = false): Promise<void> => {
+  const preparar = async (
+    tandas: Hoja[][],
+    cual: number,
+    senal: AbortSignal,
+    dialogo = false,
+  ): Promise<void> => {
     const estas = tandas[cual];
     setTanda({ cual, de: tandas.length });
     setFase("preparando");
@@ -318,14 +328,16 @@ export function ImprimirTodas({
       if (actual.current) URL.revokeObjectURL(actual.current.url);
       actual.current = l;
       setListo(l);
+      if (senal.aborted) return vuelta.current.salieron ? terminar(true) : setFase("listo");
       if (dialogo && !esperaAlDialogo()) return setFase("siguiente");
-      await entregar(l, false);
+      await entregar(l, false, senal);
     } catch (e) {
       // Las de esta tanda se pusieron al día mientras salían las otras: sigue la que falte.
       if (e instanceof NoSeGenero && e.estado === 409 && cual > 0) {
-        if (cual + 1 < tandas.length) return preparar(tandas, cual + 1, dialogo);
-        return terminar();
+        if (cual + 1 < tandas.length) return preparar(tandas, cual + 1, senal, dialogo);
+        return terminar(senal.aborted);
       }
+      if (senal.aborted) return vuelta.current.salieron ? terminar(true) : setFase("listo");
       setFase("listo");
       if (vuelta.current.salieron)
         setAviso(`Ya salieron ${vuelta.current.salieron}. Falta el resto: tócalo otra vez.`);
@@ -384,7 +396,7 @@ export function ImprimirTodas({
         <Boton
           variante="gris"
           ancho="completo"
-          onClick={() => void preparar(listo.tandas, listo.cual + 1)}
+          onClick={() => void preparar(listo.tandas, listo.cual + 1, papel.senal())}
         >
           {`Preparar las siguientes · ${listo.cual + 2} de ${listo.tandas.length}`}
         </Boton>

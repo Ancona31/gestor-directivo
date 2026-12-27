@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Boton, Hoja } from "@/componentes/ui";
-import { compartir, imprimirHojas, limpiarImpresion, puedeCompartir } from "./entrega";
+import { compartir, controlDePapel, imprimirHojas, puedeCompartir } from "./entrega";
 import { caminoDeEntrega, leerEntorno, type Camino } from "./camino";
 import { PanelEntrega } from "./PanelEntrega";
 import { dibujarHojas, liberarHojas, type HojaDibujada } from "./pdf";
@@ -86,6 +86,7 @@ export function HojaImprimirPDF({
   const [entrega, setEntrega] = useState<Aviso | null>(null);
   const [imprimiendo, setImprimiendo] = useState(false);
   const [camino, setCamino] = useState<Camino>("imprimir");
+  const [papel] = useState(controlDePapel);
   const control = useRef<AbortController | null>(null);
   const paraImprimir = useRef<{ blob: Blob; hojas: Promise<HojaDibujada[]> } | null>(null);
   const urlActual = useRef<string | null>(null);
@@ -100,9 +101,9 @@ export function HojaImprimirPDF({
       control.current?.abort();
       if (urlActual.current) URL.revokeObjectURL(urlActual.current);
       soltar();
-      limpiarImpresion();
+      papel.cerrar();
     },
-    [soltar],
+    [soltar, papel],
   );
 
   const hojasDe = useCallback(
@@ -176,16 +177,18 @@ export function HojaImprimirPDF({
   };
   const cerrar = () => {
     control.current?.abort();
+    papel.cerrar();
     setCargando(false);
+    setImprimiendo(false);
     setAbierto(false);
     setEntrega(null);
-    limpiarImpresion();
     alCerrar?.();
   };
 
   const entregar = async () => {
     if (!vista || imprimiendo) return;
     const { blob, nombre, url } = vista;
+    const senal = papel.senal();
     if (camino !== "imprimir") {
       const pdf = new File([blob], nombre, { type: "application/pdf" });
       if (!puedeCompartir(pdf)) {
@@ -203,6 +206,7 @@ export function HojaImprimirPDF({
       setEntrega(null);
       const r = await compartir(pdf, nombre);
       if (r === "compartido") return alImprimir?.();
+      if (senal.aborted) return;
       setEntrega(
         r === "cancelado"
           ? { mensaje: "No se compartió. Toca «Imprimir» cuando quieras.", tono: "info" }
@@ -217,8 +221,9 @@ export function HojaImprimirPDF({
     setImprimiendo(true);
     setEntrega(null);
     try {
-      const r = await imprimirHojas(await hojasDe(blob));
+      const r = await imprimirHojas(await hojasDe(blob), senal);
       if (r === "abierto") alImprimir?.();
+      if (senal.aborted) return;
       setEntrega(
         r === "abierto"
           ? {
@@ -232,12 +237,13 @@ export function HojaImprimirPDF({
             },
       );
     } catch {
+      if (senal.aborted) return;
       setEntrega({
         mensaje: "No se pudo abrir el diálogo de impresión. Ábrelo o descárgalo para imprimirlo:",
         tono: "atencion",
       });
     } finally {
-      setImprimiendo(false);
+      if (!senal.aborted) setImprimiendo(false);
     }
   };
 

@@ -28,8 +28,8 @@ import {
 } from "@/lib/dominio/formatos";
 import {
   compartir,
+  controlDePapel,
   imprimirHojas,
-  limpiarImpresion,
   puedeCompartir,
   toqueVigente,
 } from "@/componentes/impresion/entrega";
@@ -135,6 +135,8 @@ interface Emitida {
   id: string | null;
   /** El pendiente que avanza al salir; null si no es de ninguno. */
   avanza: { id: string; texto?: string } | null;
+  /** Una por hoja: reintentar no la marca dos veces, y la de otra hoja no se confunde. */
+  claveMarca: string;
 }
 
 /**
@@ -177,12 +179,15 @@ export function HojaSolicitud({
   abierta,
   alCerrar,
   alImpreso,
+  alNoMarcada,
   alSinImprimir,
 }: {
   abierta: SolicitudAbierta | null;
   alCerrar: () => void;
   /** La hoja salió (y, con `ciclo`, el pendiente ya pasó a «recabar»). */
   alImpreso: (r: {
+    /** La que salió: si mientras se marcaba se abrió otra, esa se queda. */
+    de: SolicitudAbierta;
     folio: number | null;
     formato: Formato;
     paciente?: string;
@@ -195,6 +200,8 @@ export function HojaSolicitud({
     /** Lo que salió, por si hay que abrirlo otra vez. */
     papel: Papel;
   }) => void;
+  /** Salió, pero no se marcó y la hoja ya se había cerrado: aquí ya no hay dónde decirlo. */
+  alNoMarcada: (error: string) => void;
   /** «Ya la entregué sin imprimir», del pendiente que la hoja avanza. Devuelve un error o null. */
   alSinImprimir?: (s: SolicitudAbierta) => Promise<string | null>;
 }) {
@@ -209,12 +216,13 @@ export function HojaSolicitud({
   const [fase, setFase] = useState<Fase>("captura");
   const [emitida, setEmitida] = useState<Emitida | null>(null);
   const [aviso, setAviso] = useState<{ mensaje: string; tono: "info" | "atencion" } | null>(null);
+  // Abrirla o cerrarla cancela lo que se preparaba: no se imprime, no marca su pendiente ni se mete en la
+  // de otro paciente.
+  const [papel] = useState(controlDePapel);
   const control = useRef<AbortController | null>(null);
   const clave = useRef<string>("");
-  const claveMarca = useRef<string>("");
   const temporizador = useRef<number | null>(null);
   const emitidaActual = useRef<Emitida | null>(null);
-  const yaSalio = useRef(false);
   const hojasPapel = useRef<{ blob: Blob; hojas: Promise<HojaDibujada[]> } | null>(null);
   const reimpresion = Boolean(abierta?.hojaId);
   /** Sale la hoja que ya tenía folio; «Cambiar lo que se pide» la deja y hace otra. */
@@ -230,8 +238,6 @@ export function HojaSolicitud({
     const h = hojasPapel.current;
     hojasPapel.current = null;
     void h?.hojas.then(liberarHojas, () => undefined);
-    // Si la hoja ya salió, el diálogo puede seguir abierto (Safari y Firefox): sus hojas se quedan.
-    if (!yaSalio.current) limpiarImpresion();
   }, []);
 
   const generar = useCallback(
@@ -302,11 +308,10 @@ export function HojaSolicitud({
   // Al abrir: lo marcado de entrada y la primera vista previa (sin folio: abrir y cerrar no gasta
   // folios; el folio sale al tocar «Imprimir»).
   useEffect(() => {
+    papel.cerrar();
     if (!abierta) return;
     clave.current = crypto.randomUUID();
-    claveMarca.current = crypto.randomUUID();
     soltarEmitida();
-    yaSalio.current = false;
     original.current = null;
     // Se reinicia la hoja al abrirse (otro paciente u otro formato).
     // eslint-disable-next-line react-hooks/set-state-in-effect -- por dónde sale en este aparato
@@ -333,14 +338,15 @@ export function HojaSolicitud({
     return () => {
       vigente = false;
     };
-  }, [abierta, generar, prepararCaptura, soltarEmitida]);
+  }, [abierta, generar, papel, prepararCaptura, soltarEmitida]);
 
   useEffect(
     () => () => {
       control.current?.abort();
+      papel.cerrar();
       soltarEmitida();
     },
-    [soltarEmitida],
+    [papel, soltarEmitida],
   );
 
   const cambiar = (c: Contenido) => {
@@ -353,7 +359,7 @@ export function HojaSolicitud({
     control.current?.abort();
     if (temporizador.current) window.clearTimeout(temporizador.current);
     setCargando(false);
-    limpiarImpresion();
+    papel.cerrar();
     alCerrar();
   };
 
@@ -380,15 +386,16 @@ export function HojaSolicitud({
       : null;
 
   /** La hoja salió: su pendiente pasa a «recabar» (0540); después, `alImpreso`. */
-  const salio = async (e: Emitida) => {
+  const salio = async (e: Emitida, senal: AbortSignal) => {
     if (!abierta) return;
     let solicitudId: string | null = null;
     if (e.avanza && e.id) {
-      setFase("marcando");
-      const r = await marcarSolicitudImpresaAccion(e.id, claveMarca.current).catch(
+      if (!senal.aborted) setFase("marcando");
+      const r = await marcarSolicitudImpresaAccion(e.id, e.claveMarca).catch(
         siFallaLaAccion(() => ({ ok: false as const, error: SIN_CONEXION })),
       );
       if (!r.ok) {
+        if (senal.aborted) return alNoMarcada(r.error);
         setError(r.error);
         setFase("reintentar");
         return;
@@ -396,13 +403,13 @@ export function HojaSolicitud({
       if (r.valor.cambio) solicitudId = r.valor.solicitudId;
     }
     // Las hojas del papel pasan a quien puede volver a abrirlas («No se imprimió»): aquí ya no se sueltan.
-    const h = hojasPapel.current;
-    hojasPapel.current = null;
-    yaSalio.current = true;
+    const h = hojasPapel.current?.blob === e.blob ? hojasPapel.current : null;
+    if (h) hojasPapel.current = null;
     const dibujadas = (await h?.hojas.catch(() => null)) ?? null;
     // Las hojas del papel se quedan (ocultas) hasta que la persona vuelva a tocar la página: en el
     // iPad el diálogo sigue abierto y vuelve a dibujar al elegir impresora (ver entrega.ts).
     alImpreso({
+      de: abierta,
       folio: e.folio,
       formato: abierta.formato,
       paciente: abierta.paciente ?? preparado?.paciente.nombre,
@@ -419,11 +426,13 @@ export function HojaSolicitud({
     const archivo = new File([e.blob], e.nombre, { type: "application/pdf" });
     setAviso(null);
     setError(null);
+    const senal = papel.senal();
     const r = await compartir(archivo, e.nombre);
     if (r === "compartido") {
-      await salio(e);
+      await salio(e, senal);
       return;
     }
+    if (senal.aborted) return;
     setFase("compartir");
     setAviso(
       r === "cancelado"
@@ -456,17 +465,20 @@ export function HojaSolicitud({
     setFase("preparando");
     setAviso(null);
     setError(null);
+    const senal = papel.senal();
     try {
-      if ((await imprimirHojas(await hojasParaPapel(e))) === "abierto") {
-        await salio(e);
+      if ((await imprimirHojas(await hojasParaPapel(e), senal)) === "abierto") {
+        await salio(e, senal);
         return;
       }
+      if (senal.aborted) return;
       setAviso({
         mensaje:
           "El navegador no abrió el diálogo de impresión, así que no se marcó como hecho. Toca «Imprimir otra vez», o abre o descarga la hoja:",
         tono: "atencion",
       });
     } catch {
+      if (senal.aborted) return;
       setAviso({
         mensaje:
           "No se pudo preparar la hoja para imprimir, así que no se marcó como hecho. Ábrela o descárgala:",
@@ -493,9 +505,13 @@ export function HojaSolicitud({
     void imprimirEnPapel(e);
   };
 
-  const tomar = (e: Omit<Emitida, "url">) => {
+  const tomar = (e: Omit<Emitida, "url" | "claveMarca">) => {
     soltarEmitida();
-    const nueva: Emitida = { ...e, url: URL.createObjectURL(e.blob) };
+    const nueva: Emitida = {
+      ...e,
+      url: URL.createObjectURL(e.blob),
+      claveMarca: crypto.randomUUID(),
+    };
     emitidaActual.current = nueva;
     setEmitida(nueva);
     entregar(nueva, false);
@@ -507,6 +523,7 @@ export function HojaSolicitud({
     setFase("preparando");
     setError(null);
     setAviso(null);
+    const senal = papel.senal();
     try {
       const r = await pedirPDF(
         abierta.hojaId
@@ -520,8 +537,10 @@ export function HojaSolicitud({
               clave: clave.current,
             },
       );
+      if (senal.aborted) return;
       tomar({ ...r, avanza: reimpresion ? null : avanza });
     } catch (e) {
+      if (senal.aborted) return;
       setFase("captura");
       setError(porQueNoSeGenero(e, "No se pudo imprimir."));
     }

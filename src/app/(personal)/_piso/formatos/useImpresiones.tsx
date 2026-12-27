@@ -5,6 +5,7 @@ import type { NombreIcono } from "@/componentes/ui";
 import { caminoDeEntrega, leerEntorno } from "@/componentes/impresion/camino";
 import {
   compartir,
+  controlDePapel,
   descargar,
   imprimirHojas,
   puedeCompartir,
@@ -89,7 +90,15 @@ export function useImpresiones({
   const claves = useRef(new Map<string, string>());
   const ocupado = useRef(false);
   const [juntas, setJuntas] = useState<readonly HojaQueSalio[]>(() => ultimasJuntas);
-  useEffect(() => () => papel.current?.soltar(), []);
+  // Salir del Piso cancela la impresión que se estaba preparando.
+  const [enCamino] = useState(controlDePapel);
+  useEffect(
+    () => () => {
+      enCamino.cerrar();
+      papel.current?.soltar();
+    },
+    [enCamino],
+  );
 
   const recordarJuntas = useCallback((l: readonly HojaQueSalio[]) => {
     ultimasJuntas = l.length > 1 ? l : [];
@@ -286,10 +295,12 @@ export function useImpresiones({
     /** Abre la impresión con las hojas que ya tienen folio, sin registrar otra. */
     const abrir = async (todas: readonly HojaQueSalio[], vez: number, nota?: string) => {
       const [items, ...faltan] = tandasDeSolicitudes(todas);
+      const senal = enCamino.senal();
       let p = suPapel().de(items);
       try {
         if (!p) {
           const r = await pedirVarias({ hojas: items.map((x) => x.hojaId) });
+          if (senal.aborted) return;
           p = suPapel().poner(items, { blob: r.blob, nombre: r.nombre, dibujadas: null });
         }
       } catch (e) {
@@ -330,7 +341,7 @@ export function useImpresiones({
       }
       try {
         listo.dibujadas ??= await dibujarHojas(listo.blob, PAPEL);
-        if ((await imprimirHojas(listo.dibujadas)) !== "abierto")
+        if ((await imprimirHojas(listo.dibujadas, senal)) !== "abierto")
           return noAbrio(todas, listo, vez, "El navegador no abrió la impresión.");
       } catch {
         return noAbrio(todas, listo, vez, "No se pudo preparar la hoja para imprimir.");
@@ -438,7 +449,7 @@ export function useImpresiones({
     };
 
     return { salieron, regresar, entregadas, entregarVarias };
-  }, [deshacer, mostrar, recordarJuntas, revisar]);
+  }, [deshacer, enCamino, mostrar, recordarJuntas, revisar]);
 
   return useMemo(() => ({ ...impresion, juntas }), [impresion, juntas]);
 }

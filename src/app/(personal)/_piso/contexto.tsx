@@ -1546,6 +1546,11 @@ export function ProveedorPiso({
         alSinImprimir={async (x) => {
           if (!x.pendienteId) return null;
           const { pendienteId } = x;
+          // Solo la suya: si mientras tanto se abrió la de otro, esa se queda.
+          const cerrarla = () =>
+            setSolicitud((s) =>
+              s?.estanciaId === x.estanciaId && s.formato === x.formato ? null : s,
+            );
           const r = await enviarAccion({
             nombre: "Ya la entregué sin imprimir",
             sobre: `pendiente:${pendienteId}`,
@@ -1556,14 +1561,14 @@ export function ProveedorPiso({
           if (!r) return TEXTO_SIN_RESPUESTA;
           if (!r.ok) {
             if (r.yaHecho) {
-              setSolicitud(null);
+              cerrarla();
               revisar(r);
               return null;
             }
             if (r.sesionVencida) setSesionVencida(true);
             return r.error;
           }
-          setSolicitud(null);
+          cerrarla();
           const nombre = [x.texto, x.paciente].filter(Boolean).join(" · ");
           if (r.valor.cambio)
             impresion.entregadas([{ solicitudId: r.valor.solicitudId, pendienteId, nombre }]);
@@ -1576,7 +1581,16 @@ export function ProveedorPiso({
             });
           return null;
         }}
+        alNoMarcada={(error) =>
+          mostrar({
+            titulo: "Se imprimió, pero no se marcó",
+            mensaje: error,
+            icono: "atencion",
+            tono: "naranja",
+          })
+        }
         alImpreso={({
+          de,
           folio,
           formato,
           paciente,
@@ -1586,7 +1600,7 @@ export function ProveedorPiso({
           hojaId,
           papel,
         }) => {
-          setSolicitud(null);
+          setSolicitud((s) => (s === de ? null : s));
           const mensaje = [
             FICHA_FORMATO[formato].nombre,
             folio ? `folio ${folioImpreso(folio)}` : null,
