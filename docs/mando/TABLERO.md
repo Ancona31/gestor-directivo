@@ -142,6 +142,7 @@ Regla de Ángel (27-dic-2026): primero se entrega todo lo que está en curso; de
 | Crear la sesión **Seguridad**, ya aprobada: intenta atacar la app y lo que halle lo corrige cada dueño. Propuesto: empezar por la entrada de pacientes, luego toda la app y, antes del piloto, la prueba para tumbarla. Los hallazgos, solo por mensaje | Seguridad (por crear) |
 | En la queja, que el paciente pueda elegir al suplente de fuera que lo atendió hasta 30 días después de que terminó | Administrativo |
 | Que «Migraciones a staging» corte y reintente sola una descarga detenida, en vez de esperar 15 minutos (pasó una vez, con la 1450) | Rendimiento |
+| Con «en vivo» caído y el servidor lento, elegir a otra persona en «Programar» tarda más de 40 s, contra menos de 4 s. Sin SQL | Base; revisa Rendimiento |
 | Lo de Acceso en pausa desde el 11-dic | Acceso y Base |
 | «Resumen del caso» y lista de 80, 90 o 100 días esperando cirugía | Administrativo |
 | Reporte rápido del jefe | Administrativo |
