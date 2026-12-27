@@ -1,4 +1,4 @@
--- 1446 · Piso: la base no guarda encima de lo que no se vio, tampoco en egreso, otro servicio, actualizar y valoración.
+-- 1459 · Piso: la base no guarda encima de lo que no se vio, tampoco en egreso, otro servicio, actualizar y valoración.
 -- Origen: docs/propuestas/fase-1-guardados.md §3 y lo que dejó el PR 364: la pantalla lee cómo está el paciente justo antes
 -- de guardar, pero entre esa lectura y el guardado otra persona todavía puede cambiarlo.
 --
@@ -177,7 +177,7 @@ declare
 begin
   for i in 1 .. array_length(v_cambios, 1) loop
     if (length(d) - length(replace(d, v_cambios[i][1], ''))) / length(v_cambios[i][1]) <> 1 then
-      raise exception '1446: % cambió; revisa dónde entra lo visto: %', v_nombre, v_cambios[i][1];
+      raise exception '1459: % cambió; revisa dónde entra lo visto: %', v_nombre, v_cambios[i][1];
     end if;
     d := replace(d, v_cambios[i][1], v_cambios[i][2]);
   end loop;
@@ -196,12 +196,12 @@ select pg_temp.con_lo_visto(
      E'  v_antes public.estancia_egresos_deshechos;\n  v_sin_ver jsonb;\nbegin\n'],
     [E'  e := app.censo_tomar_estancia(p_estancia);\n',
      E'  e := app.censo_tomar_estancia(p_estancia);\n'
-     || E'  -- 1446 · Lo que otra persona cambió y no se vio. Lo que se decide uno por uno está visto.\n'
+     || E'  -- 1459 · Lo que otra persona cambió y no se vio. Lo que se decide uno por uno está visto.\n'
      || E'  perform app.revisar_lo_visto(e, p_visto - ''pendientes'');\n'
      || E'  v_sin_ver := app.pendientes_sin_ver(e, p_visto, case when p_pendientes = ''uno_por_uno''\n'
      || E'    and jsonb_typeof(p_decisiones) = ''array'' then p_decisiones end);\n'],
     [E'  -- Como app.fn_egresar, con la hora declarada',
-     E'  -- 1446 · Ningún pendiente se cierra sin que se haya visto.\n  perform app.choque_de_dato(v_sin_ver);\n\n'
+     E'  -- 1459 · Ningún pendiente se cierra sin que se haya visto.\n  perform app.choque_de_dato(v_sin_ver);\n\n'
      || E'  -- Como app.fn_egresar, con la hora declarada']],
   'guardado: compara estado, cama y pendientes con lo que se veía (app.revisar_lo_visto); ninguno se cierra sin verse');
 
@@ -220,7 +220,7 @@ select pg_temp.con_lo_visto('app.fn_manejo_conjunto(uuid, text, text, text, uuid
   array[
     [E'declare\n', E'declare\n  v_servicio uuid := app.exigir_captura();\n'],
     ['  m := app.manejo_conjunto_iniciar(',
-     E'  -- 1446 · El mismo envío repetido ya quedó: se contesta, no se compara.\n'
+     E'  -- 1459 · El mismo envío repetido ya quedó: se contesta, no se compara.\n'
      || E'  if p_clave is null or not exists (select from public.manejos_conjuntos x\n'
      || E'                                     where x.servicio_id = v_servicio and x.clave_idempotencia = p_clave) then\n'
      || E'    perform app.revisar_lo_visto(e, p_visto);\n  end if;\n  m := app.manejo_conjunto_iniciar('],
@@ -254,7 +254,7 @@ select pg_temp.con_lo_visto('app.fn_agregar_pedido(uuid, jsonb)',
 select pg_temp.con_lo_visto(f.firma,
   array[
     [E'  if p_clave is not null then\n',
-     E'  -- 1446 · El paciente se aparta antes: el mismo envío, dos veces a la vez, contesta lo que ya quedó.\n'
+     E'  -- 1459 · El paciente se aparta antes: el mismo envío, dos veces a la vez, contesta lo que ya quedó.\n'
      || E'  perform from public.estancias x join public.pendientes y on y.estancia_id = x.id and y.servicio_id = x.servicio_id\n'
      || E'    where y.id = p_pendiente and y.servicio_id = v_servicio for update of x;\n  if p_clave is not null then\n'],
     [E'  m := app.hilo_tomar_madre(',

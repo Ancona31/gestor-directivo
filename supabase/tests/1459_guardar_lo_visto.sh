@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Dos personas a la vez, con dos conexiones de verdad: Beto cambia algo del paciente y, antes de que confirme, Ana guarda con lo
-# que veía. Ana espera su turno y la base le dice qué cambió, quién y cuándo, sin guardar nada (1446). Una prueba por función.
-# Uso: BD_LOCAL=<base> supabase/tests/1446_guardar_lo_visto.sh   (la base ya con migraciones)
+# que veía. Ana espera su turno y la base le dice qué cambió, quién y cuándo, sin guardar nada (1459). Una prueba por función.
+# Uso: BD_LOCAL=<base> supabase/tests/1459_guardar_lo_visto.sh   (la base ya con migraciones)
 # Unidades propias de ids al azar, que se borran al terminar. Todo inventado.
 set -euo pipefail
 export PGHOST="${PGHOST:-localhost}" PGPORT="${PGPORT:-5432}"

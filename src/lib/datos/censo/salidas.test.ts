@@ -512,7 +512,7 @@ describe("estado y grave con lo que se veía (1419)", () => {
   });
 });
 
-describe("egreso, otro servicio y actualizar llevan lo que se veía (1446)", () => {
+describe("egreso, otro servicio y actualizar llevan lo que se veía (1459)", () => {
   const VISTO = {
     cama: { cama: "S7", ajena: false },
     estado: { estado: "en_evolucion", motivo: null },

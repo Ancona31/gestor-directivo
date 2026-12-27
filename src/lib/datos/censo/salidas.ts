@@ -339,7 +339,7 @@ export async function egresarCaso(
   /** Una por envío, la misma al reintentar (1376). */
   clave: string,
   opciones?: OpcionesSalida,
-  /** Lo que enseñaba el embudo: si otra persona lo cambió, no se guarda (1446). */
+  /** Lo que enseñaba el embudo: si otra persona lo cambió, no se guarda (1459). */
   visto?: unknown,
 ): Promise<
   ResultadoSalida<{

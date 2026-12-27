@@ -1,9 +1,9 @@
--- 1446 · Egreso, otro servicio, actualizar y valoración no guardan encima de lo que no se vio: dicen qué hay y quién lo puso, y
+-- 1459 · Egreso, otro servicio, actualizar y valoración no guardan encima de lo que no se vio: dicen qué hay y quién lo puso, y
 -- no cambian nada. Lo propio no se pregunta, lo repetido con su clave se contesta y sin lo visto se guarda como antes. Dos
 -- hospitales y otro servicio del mismo hospital. Todo inventado.
 begin;
 
-create function pg_temp.k(n text) returns uuid language sql immutable as $$ select md5('1446-' || n)::uuid $$;
+create function pg_temp.k(n text) returns uuid language sql immutable as $$ select md5('1459-' || n)::uuid $$;
 create function pg_temp.soy(n text) returns void language sql as
   $$ select set_config('request.jwt.claim.sub', pg_temp.k(n)::text, true) $$;
 -- Corre algo y lo regresa: qué contestó, o por qué no; nunca deja nada guardado.
@@ -25,12 +25,12 @@ end $$;
 -- ua: Ortopedia (Ana y Beto) y Cirugía (Dora). ub: Ortopedia (Carla).
 insert into public.unidades (id, nombre) values (pg_temp.k('ua'), 'Hospital A'), (pg_temp.k('ub'), 'Hospital B');
 insert into public.servicios (id, unidad_id, nombre, clave) values
-  (pg_temp.k('sa'), pg_temp.k('ua'), 'Ortopedia', 'v1446-a'), (pg_temp.k('sd'), pg_temp.k('ua'), 'Cirugía', 'v1446-d'),
-  (pg_temp.k('sb'), pg_temp.k('ub'), 'Ortopedia', 'v1446-b');
+  (pg_temp.k('sa'), pg_temp.k('ua'), 'Ortopedia', 'v1459-a'), (pg_temp.k('sd'), pg_temp.k('ua'), 'Cirugía', 'v1459-d'),
+  (pg_temp.k('sb'), pg_temp.k('ub'), 'Ortopedia', 'v1459-b');
 insert into public.configuracion_servicio (servicio_id, unidad_id)
-  select id, unidad_id from public.servicios where clave like 'v1446-%';
+  select id, unidad_id from public.servicios where clave like 'v1459-%';
 insert into public.camas (unidad_id, servicio_id, identificador)
-  select unidad_id, id, 'V' || n from public.servicios, generate_series(1, 9) n where clave like 'v1446-%';
+  select unidad_id, id, 'V' || n from public.servicios, generate_series(1, 9) n where clave like 'v1459-%';
 create temp table gente (n text, u text, s text);
 insert into gente values ('ana', 'ua', 'sa'), ('beto', 'ua', 'sa'), ('dora', 'ua', 'sd'), ('carla', 'ub', 'sb');
 insert into auth.users (id, is_anonymous) select pg_temp.k(n), true from gente;
@@ -194,7 +194,7 @@ begin
     end loop;
   end loop;
   assert n = 28, format('se probaron %s cambios', n);
-  raise notice '1446: diez guardados con % cambios de otra persona: avisan y no guardan', n;
+  raise notice '1459: diez guardados con % cambios de otra persona: avisan y no guardan', n;
 end $$;
 
 -- El egreso y sus pendientes.
@@ -342,7 +342,7 @@ begin
   end loop;
   r := pg_temp.prueba('select ' || format(q, v_nc, 'otra_opinion', null, d[1]));
   assert r ->> 'pista' = 'dato_cambio', 'la de otra valoración: ' || r;
-  raise notice '1446: solo se decide la que se vio';
+  raise notice '1459: solo se decide la que se vio';
 end $$;
 
 -- La vecina (otro hospital y otro servicio) no ve ni toca, y lo suyo no cuenta como visto ni como cambio.
@@ -363,7 +363,7 @@ begin
   r := pg_temp.prueba(format('select app.fn_egresar_censo(%L, ''alta'', ''propios_medios'', null, ''no_aplican'', p_visto => %L)',
     pg_temp.e('vecino'), pg_temp.visto('dos', '{pendientes}')));
   assert r ->> 'codigo' = 'guardó', 'su propio pendiente, que ella puso, no es un cambio: ' || r;
-  raise notice '1446: la vecina no ve ni toca nada';
+  raise notice '1459: la vecina no ve ni toca nada';
 end $$;
 
 -- Lo que llega mal formado se dice, y las firmas de antes ya no están.

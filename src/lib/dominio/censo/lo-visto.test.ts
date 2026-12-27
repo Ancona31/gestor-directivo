@@ -69,7 +69,7 @@ describe("lo visto que llega del navegador", () => {
   });
 });
 
-describe("lo que enseña un embudo, para la base (1446)", () => {
+describe("lo que enseña un embudo, para la base (1459)", () => {
   const completo = {
     cama: { cama: "S7", ajena: false },
     estado: { estado: "en_evolucion", motivo: "Fiebre" },
