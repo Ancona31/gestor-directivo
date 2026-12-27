@@ -59,13 +59,18 @@ import { fechaEnZona } from "@/lib/dominio/fechas";
 import {
   borradorDeUsado,
   cargaDeUsado,
+  conOpcionVigente,
   faltaDeUsado,
   seDijo,
   type MaterialUsadoVista,
   usadoVisto,
 } from "@/lib/material/usado";
 import { congelar } from "@/lib/dominio/guardado";
-import { buscarPiezasUsadas, guardarMaterialUsado } from "../../../_material/acciones";
+import {
+  buscarPiezasUsadas,
+  guardarMaterialUsado,
+  leerMaterialUsado,
+} from "../../../_material/acciones";
 import { MaterialTrasCerrar } from "./MaterialTrasCerrar";
 import { PreguntasSale } from "./ComoSale";
 import { PreguntaDestino } from "./Destino";
@@ -213,7 +218,9 @@ export function FormularioCierre({
   const [borrador, setBorrador] = useState(inicialUsado);
   const claveUsado = useRef<string | null>(null);
   // Lo anotado al abrir: si otra persona anotó otras piezas mientras tanto, se quedan las dos (1387).
-  const [vistoUsado] = useState(() => (vistaUsado ? congelar(usadoVisto(vistaUsado)) : undefined));
+  const [vistoUsado, setVistoUsado] = useState(() =>
+    vistaUsado ? congelar(usadoVisto(vistaUsado)) : undefined,
+  );
   const cambiar = (f: (x: EstadoCierre) => EstadoCierre) => {
     setError(null);
     setE(f);
@@ -231,7 +238,19 @@ export function FormularioCierre({
       claveUsado.current,
       vistoUsado,
     ).catch(siFallaLaAccion(SIN_CONEXION));
-    return r.ok ? null : r.error;
+    if (r.ok) return null;
+    // El pedido cambió con esta pantalla abierta y la opción elegida ya no está: «Reintentar» guarda lo mismo en la de ahora.
+    const ahora = borrador.opcionId
+      ? await leerMaterialUsado(c.cirugia_id).catch(siFallaLaAccion(SIN_CONEXION))
+      : null;
+    const vigente = ahora?.ok ? conOpcionVigente(ahora.valor, borrador) : null;
+    if (!ahora?.ok || !vigente) return r.error;
+    claveUsado.current = null;
+    setBorrador(vigente.borrador);
+    if (vistoUsado) setVistoUsado(congelar({ ...vistoUsado, opcion: ahora.valor.opcionId }));
+    return vigente.opcion
+      ? `El pedido cambió: ahora es ${vigente.opcion.nombre}. Lo que anotaste sigue aquí; toca Reintentar para guardarlo.`
+      : "El pedido cambió y esa opción ya no está. Lo que anotaste sigue aquí: toca Reintentar para guardarlo y, después, Cambiar para elegir la opción.";
   }
   const lista = faltan(e);
   const falta = e.realizada === null ? "" : textoFaltas(faltanEnCorto(e));
