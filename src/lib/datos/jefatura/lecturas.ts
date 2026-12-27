@@ -69,6 +69,8 @@ export interface PersonaFicha {
   finRotacion: string | null;
   /** Guardia vigente hoy; null = sin guardia asignada (pendiente para el jefe). */
   guardia: GuardiaDePersona | null;
+  /** Sin guardia hoy, pero ya con una que empieza otro día (al autorizar vale desde las 07:00 siguientes). */
+  proximaGuardia: { nombre: string; desde: string } | null;
   dias: Record<ActividadSemanal, number[]>;
   /** Ausencias vigentes o por venir (no anuladas), de la más próxima a la más lejana. */
   ausencias: AusenciaFicha[];
@@ -120,8 +122,8 @@ export async function leerPlantilla(
       .from("guardia_asignaciones")
       .select("residente_id, guardia_id, desde, hasta")
       .is("anulado_en", null)
-      .lte("desde", diaGuardia)
-      .or(`hasta.is.null,hasta.gte.${diaGuardia}`),
+      .or(`hasta.is.null,hasta.gte.${diaGuardia}`)
+      .order("desde", { ascending: false }),
     cliente.from("guardias").select("id, nombre, activa"),
     cliente.schema("app").rpc("personal_telegram"),
     cliente
@@ -162,7 +164,15 @@ export async function leerPlantilla(
   const residenteDe = new Map((residentes.data ?? []).map((r) => [r.personal_id, r]));
   const guardiaPorId = new Map((guardias.data ?? []).map((g) => [g.id, g]));
   const guardiaDe = new Map(
-    (asignaciones.data ?? []).map((a) => [a.residente_id, guardiaPorId.get(a.guardia_id)]),
+    (asignaciones.data ?? [])
+      .filter((a) => a.desde <= diaGuardia)
+      .map((a) => [a.residente_id, guardiaPorId.get(a.guardia_id)]),
+  );
+  // De la más lejana a la más próxima: queda la que empieza primero.
+  const proximaDe = new Map(
+    (asignaciones.data ?? [])
+      .filter((a) => a.desde > diaGuardia)
+      .map((a) => [a.residente_id, { g: guardiaPorId.get(a.guardia_id), desde: a.desde }]),
   );
   const enlaceDe = new Map((enlaces.data ?? []).map((e) => [e.personal_id, e]));
   const telegramDe = new Map((telegram.data ?? []).map((t) => [t.personal_id, t.telegram_usuario]));
@@ -187,6 +197,7 @@ export async function leerPlantilla(
     const m = baseDe.get(p.id);
     const r = residenteDe.get(p.id);
     const g = guardiaDe.get(p.id);
+    const proxima = g ? undefined : proximaDe.get(p.id);
     const enlace = enlaceDe.get(p.id);
     return {
       id: p.id,
@@ -201,6 +212,7 @@ export async function leerPlantilla(
       rotante: r?.rotante ?? false,
       finRotacion: r?.fin_rotacion ?? null,
       guardia: g ? { id: g.id, nombre: g.nombre, activa: g.activa } : null,
+      proximaGuardia: proxima?.g ? { nombre: proxima.g.nombre, desde: proxima.desde } : null,
       dias: { quirofano: diasDe("quirofano"), consulta: diasDe("consulta") },
       ausencias: suyas,
       ausenteHoy: suyas.find((a) => a.desde <= hoy && hoy <= a.hasta) ?? null,
@@ -771,12 +783,21 @@ export interface LecturaAccesos {
   invitacion: { codigo: string; recibe: boolean; esperan: number } | null;
   /** La bandeja: pendientes y no autorizadas de los últimos 30 días. */
   solicitudes: SolicitudBandeja[];
+  /** Guardias activas: al autorizar a un residente se le da una. */
+  guardias: { id: string; nombre: string }[];
 }
 
 /** Lo de Accesos que sale de la base (sin fotos, faltas, origen ni Telegram, que no son lecturas). */
 export type AccesosDelServicio = Pick<
   LecturaAccesos,
-  "personas" | "colegiada" | "proveedores" | "empresas" | "resumen" | "direccion" | "invitacion"
+  | "personas"
+  | "colegiada"
+  | "proveedores"
+  | "empresas"
+  | "resumen"
+  | "direccion"
+  | "invitacion"
+  | "guardias"
 >;
 
 const ESTADOS = new Set<EstadoAcceso>([
@@ -826,6 +847,7 @@ export async function leerAccesosDelServicio(
     colegiada,
     proveedores,
     invitacion,
+    guardias,
     material,
     suplen,
   ] = await Promise.all([
@@ -836,6 +858,7 @@ export async function leerAccesosDelServicio(
     cliente.schema("app").rpc("personas_de_la_colegiada"),
     cliente.schema("app").rpc("proveedores_del_servicio"),
     cliente.schema("app").rpc("invitacion_de_mi_servicio"),
+    cliente.from("guardias").select("id, nombre").eq("activa", true).order("creado_en"),
     // Si Material no responde, Accesos sigue: quedan las empresas de las cuentas y, al guardar, el
     // servidor vuelve a buscar la empresa.
     leerEmpresas(cliente).catch(() => null),
@@ -845,6 +868,7 @@ export async function leerAccesosDelServicio(
   if (filas.error || !filas.data) falla("los accesos", filas.error);
   if (resumen.error) falla("el resumen de accesos", resumen.error);
   if (direccion.error) falla("la dirección del hospital", direccion.error);
+  if (guardias.error) falla("las guardias", guardias.error);
   const grado = new Map((residentes.data ?? []).map((r) => [r.personal_id, r.grado]));
 
   const hoy = resumen.data?.[0]?.hoy ?? "";
@@ -933,6 +957,7 @@ export async function leerAccesosDelServicio(
       hospital: d?.hospital ?? "",
       servicio: d?.servicio ?? "",
     },
+    guardias: guardias.data ?? [],
     invitacion: invitacion.data?.[0]
       ? {
           codigo: invitacion.data[0].codigo,

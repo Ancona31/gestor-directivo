@@ -56,33 +56,39 @@ Comprobado leyendo el código de `develop` (58f6b8ac) y los documentos. No se ab
 - **Acceso:** personas, ausencias, guardias de cada residente y rol. **Piso:** letras de guardia, entregas y pacientes a cargo. **Quirófano:** cirugías, festivos, salas y el tablero del jefe. **Base:** fechas, zona de cada hospital, avisos en vivo y guardados.
 - De él usarán: Quirófano, la ausencia y el suplente al programar; Piso, quién cubre a un ausente.
 
-RELEVO 27-dic-2026 (vigésima séptima parte, 11:00 UTC)
+RELEVO 27-dic-2026 (vigésima octava parte, 11:35 UTC)
 **Orden del PM: 343 y 120, sin atrasarlos; mientras, el 118.** Avisar solo al terminar un PR, al detenerse o si hace falta una decisión.
 
-**331 (1420) y 337: unidos.** `administrativo-captura` pasó en la completa del 337 (corre en la parte 1).
-- Al unir, los PR entran aplastados. Para no pelear conflictos: unir primero la punta de la rama del PR, comprobar que da lo mismo que lo unido, y luego `git merge -s ours` del commit aplastado.
-- Antes de decir que una prueba e2e pasa, comprobar en qué parte corre con `npx playwright test --list --shard=n/4`.
+**Reglas nuevas del PM (10:45):** no lanzar corridas completas a mano (solo Rendimiento, sobre `develop`) ni cancelar las que hay. Cada parte del 118 se sube a su PR **una sola vez**, cuando ya la pasaron sus revisores. Mientras, lo corregido va en `claude/atencion-revision`, una rama sin PR y sin CI: es la punta de la parte 5 y trae la 4. El PM está de acuerdo.
 
-**343** (`claude/agenda-5-suplente-fuera`): al día con `develop`. El PM da el número cuando Ángel apruebe las capturas; mientras, sigue la 1562. Acceso revisa solo lo nuevo desde `d4fa3ed78`.
+**343** (`claude/agenda-5-suplente-fuera`): Acceso pasó lo nuevo. Ya trae `develop` con el 353 (chocó en `ListaPersonas.tsx` y `jefatura/lecturas.ts`); Acceso revisa solo esa unión. El PM da el número cuando Ángel apruebe las capturas; mientras, 1562.
 
-**120: PR 369** (`claude/agenda-6-entro-a-la-guardia`, `541dd4619`), ya con la **1435**: entra después del 360 (1434). Revisa Piso. Traer `develop` una sola vez, cuando el PM avise.
+**120: PR 369** (`claude/agenda-6-entro-a-la-guardia`, `bba62c6bc`, migración **1435**): corregido lo de Piso (corte de las 07:00, tipo, suplente repetido, prueba unitaria) y ya avisado; falta que lo vuelva a ver. Entra después del 360 (1434). Traer `develop` una sola vez, cuando el PM avise.
 
 **118** (`docs/especificacion/atencion-a-pacientes.md`), en orden y cada PR sobre la rama del anterior:
-- **356** (1), `b440bca45`: aprobado por Acceso, CI en verde. Lleva la **1432**: cuando el PM avise (después del 347, 1431), traer `develop` una sola vez y renombrar la 1620. Al cerrar el día la tele deja de enseñar turnos; mientras el jefe atienda a alguien, siguen (PM).
-- **366** (2), `d2c0ff6f8`. El renglón de privacidad está previsto en `AVISO_DE_PRIVACIDAD` (`atencion-paciente.ts`), nulo: el texto lo decide Ángel; no inventarlo.
-- **367** (3), `76e2eaebe`, y **368** (4), `c3b0ddffd`. Corregido lo que encontraron Quirófano y Acceso, ya avisados; falta que lo vuelvan a ver.
-- **373** (5: Mi fecha, «Buscan fecha», ojito), `30497257d`: revisan Acceso y Quirófano. La regla de coincidencia, solo por mensaje.
-- El PM tiene tres preguntas mías sobre el 366 y el 368. Dos no se escriben aquí; la otra: ver las quejas de otros meses, porque la maqueta aprobada enseña solo el mes en curso.
-- Un turno enseña un solo asunto: si la persona ya tenía turno por otra cosa, el caso nuevo queda en la lista del jefe (`app.atencion_turno_para`, 1621).
-- **Corrida completa de las cinco partes: 52096615047.** Al ver pasar `atencion-paciente` y `atencion-turnos`, quitar «Falta verla pasar» de los cinco PR. La anterior, 52091367169, falló en `verificar` y en la 1309, ya corregidas.
-- **Ojito:** va en `FranjaColegiada`. En `ChipMs`, `FichaMs`, `telefono/Vistas` y `telefono/Hojas` se pone cuando entre el 342, con `fueraDelCentro` del 359.
-- Después, partes 6 (suspendidos y Reprogramar), 7 (piso) y 8 (anuncios de la tele).
+- **356** (1), `b440bca45`: aprobado. Lleva la **1432**: cuando el PM avise (después del 347, 1431), traer `develop` una sola vez y renombrar la 1620.
+- **366** (2) y **367** (3): pasan con Acceso y Quirófano; CI en verde. Su número, conforme entren.
+- **368** (4): pasa con los dos, salvo una decisión de Ángel que lleva el PM (no se escribe aquí). Local, `bba01d980`: pasar a otros meses en Quejas (`app.atencion_quejas_del_mes`); Quirófano ya lo pasó y el PM tiene la captura. Se sube junto con esa decisión.
+- **373** (5): Quirófano pasó `8f6682925`. Después, `87d0b06f1`: estado `pasada`, con la frase del PM «Su cirugía estaba programada para el [fecha]. Estamos actualizando su información; vuelva a consultar más tarde» y «Quiero mi fecha»; quien ya se operó sale de «Buscan fecha». Espera otra decisión de Ángel que lleva el PM (no se escribe aquí). Falta avisar a los dos revisores de `87d0b06f1`.
+- `1486` fallaba cerca de la medianoche en la completa por el dato de `atencion_fechas_vistas` en `lib/dos_hospitales.sql`: su fecha va en la zona del hospital. Se comprueba con `scripts/bd-reloj.sh "2026-12-27 00:10"`.
+- El renglón de privacidad está previsto en `AVISO_DE_PRIVACIDAD` (`atencion-paciente.ts`), nulo: el texto lo decide Ángel; no inventarlo.
+- «Falta verla pasar» se quita de los cinco PR cuando pasen `atencion-paciente` y `atencion-turnos` (corrida 52096615047, ya lanzada).
+- **Ojito:** va en `FranjaColegiada`. En `ChipMs`, `FichaMs`, `telefono/Vistas` y `telefono/Hojas`, cuando entre el 342, con `fueraDelCentro` del 359.
+
+**Parte 6 (Suspendidos y Reprogramar), en diseño; todavía sin código.** Rama nueva sobre la parte 5.
+- La lista sale de `leerColaSuspendidas` (`src/lib/datos/quirofano/cierre.ts`), sin copiarla. La base solo agrega el contacto y la persona de `atencion_personas` ligada a ese paciente (`app.atencion_pacientes_de`).
+- Falta el filtro «Suspendidos» en `FILTROS`; el motivo `suspendida` ya existe. Fila: «Suspendida hoy · Piso, cama 7» y lo que la detiene; primero las de hoy. Causa: «Por qué se suspendió, solo para usted».
+- «Contestar» solo sirve si esa persona ya entró alguna vez a la página; si no, no hay a quién. Un caso exige `texto` salvo en `fecha_cirugia`: hay que ampliar esa regla a `suspendida`.
+- «Reprogramar» abre `/quirofano?programar=<cirugía>` y agrega el botón temporal «Regresar a Atención a pacientes», que se quita al programar o salir.
+- Por acordar con Quirófano: dónde va ese botón sin tocar `MiServicio.tsx` (abierto en el 342 y otros), y las de sala de la colegiada: la mesa no acepta `programar` y `app.cola_suspendidas` no dice si la sala era de la colegiada.
+
+Después, partes 7 (piso) y 8 (anuncios de la tele).
 
 El CI corre `1309_guardados_revisados.sh`: toda función nueva que guarda del jefe lleva «guardado: …» en su comentario. Antes de subir: `BD_LOCAL=<base> node scripts/verificar-guardados.mjs --bd`. Una acción de servidor no se pasa como propiedad a otro componente: `sin-errores-mudos.test.ts` lo rechaza.
 
-Al traer una parte a la siguiente chocan siempre `Atencion.tsx` y `999_guardas_globales.sql`: van las dos listas juntas.
+Al unir, los PR entran aplastados. Para no pelear conflictos: unir primero la punta de la rama del PR, comprobar que da lo mismo que lo unido, y luego `git merge -s ours` del commit aplastado. Al traer una parte a la siguiente chocan siempre `Atencion.tsx` y `999_guardas_globales.sql`: van las dos listas juntas. Si una función cambia de grupo en la 1487, se copian los renglones que pide en `lib/separacion_por_grupo.sql`.
 
-Trampas: en las hojas, `guardar` de `useCambios` se recibe como `guardarCambio`; `sessionStorage` solo por `casilla()`; un efecto no debe cambiar el estado en el mismo paso; la muestra de pantallas (`src/app/muestra/atencion`) nunca se sube; `src/tipos/bd.ts` se edita a mano, porque aquí no hay Docker.
+Trampas: en las hojas, `guardar` de `useCambios` se recibe como `guardarCambio`; `sessionStorage` solo por `casilla()`; un efecto no debe cambiar el estado en el mismo paso; las pantallas de muestra nunca se suben; `src/tipos/bd.ts` se edita a mano, porque aquí no hay Docker.
 
 Días después de publicar la 1409: quitar la escritura directa en `ausentismos`.
 - Lo acordado por mensaje sobre identidad, contacto e intentos no se escribe aquí: se pregunta al PM.
