@@ -3,8 +3,8 @@
 --
 --  · atencion_personas: quien escribe, tal como se identificó. Con otro nombre, afiliación o CURP es otra: nadie lee lo ajeno.
 --  · atencion_casos: lo que pidió, con su turno si lo tuvo y lo que le contestó el jefe. Uno abierto por persona y motivo.
---  · La dirección del paciente es fija, una por servicio; la base guarda solo su huella. Qué dirección trae el turno del día lo
---    comprueba el servidor (privilegiado/entrada-del-paciente.ts) antes de llamar aquí.
+--  · La dirección del paciente es fija, una por servicio, hasta que el jefe la cambie; la base guarda solo su huella. Qué
+--    dirección trae el turno del día lo comprueba el servidor (privilegiado/entrada-del-paciente.ts) antes de llamar aquí.
 --  · configuracion_servicio.atencion_respuestas: las respuestas ya escritas del jefe; nulo, las de fábrica, que pone la app.
 --  · Un mismo número de afiliación lo comparten varios de la familia: el turno abierto es uno por afiliación y CURP.
 --
@@ -16,6 +16,8 @@
 --   app.atencion_contacto(p_canal bytea, p_persona uuid, p_telefono text, p_correo text) → jsonb.
 --   app.atencion_escribir(p_canal bytea, p_persona uuid, p_motivo motivo_turno, p_texto text, p_con_turno boolean) → jsonb. {turno: n | null}.
 -- [jefatura]:
+--   app.fn_enlace_del_paciente(p_accion text, p_id uuid, p_hash bytea, p_version integer, p_visto uuid) → jsonb. Como la de la
+--     tele (1620), con {hospital, servicio} para imprimirla.
 --   app.atencion_del_dia() (1620) agrega `caso` a cada turno, `casa` (lo que nadie ha contestado) y `respuestas`.
 --   app.fn_contestar_caso(p_caso uuid, p_texto text, p_visto text, p_clave uuid) → jsonb. {choque: true} si ya se había contestado otra cosa.
 --   app.fn_respuestas_de_atencion(p_respuestas jsonb, p_visto jsonb, p_clave uuid) → jsonb. p_visto: {"respuestas": …}.
@@ -96,13 +98,18 @@ create table privado.atencion_enlaces (
   token_hash bytea not null unique check (length(token_hash) = 32),
   version_clave integer not null check (version_clave between 1 and 32767),
   creado_en timestamptz not null default now(),
+  -- Cambiada por otra: ya no abre y no vuelve.
+  cambiado_por uuid,
+  cambiado_en timestamptz,
   foreign key (servicio_id, unidad_id) references public.servicios (id, unidad_id),
-  unique (servicio_id, version_clave)
+  foreign key (cambiado_por, unidad_id) references public.personal (id, unidad_id),
+  check ((cambiado_en is null) = (cambiado_por is null))
 );
+create unique index atencion_enlaces_vigente on privado.atencion_enlaces (servicio_id, version_clave) where cambiado_en is null;
 alter table privado.atencion_enlaces enable row level security;
 alter table privado.atencion_enlaces force row level security;
 revoke all on privado.atencion_enlaces from public, anon, authenticated, service_role;
-comment on table privado.atencion_enlaces is 'La dirección fija del paciente, una por servicio y clave del servidor; todas siguen abriendo. Solo la huella.';
+comment on table privado.atencion_enlaces is 'La dirección fija del paciente, una por servicio y clave del servidor; abre hasta que el jefe la cambia. Solo la huella.';
 
 -- ── El turno: uno abierto por afiliación y CURP ───────────────────────────────
 drop index public.turnos_abierto_por_afiliacion;
@@ -156,7 +163,7 @@ create function app.atencion_enlace_de(p_canal bytea) returns privado.atencion_e
 language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
   select e.* from privado.atencion_enlaces e
     join public.servicios s on s.id = e.servicio_id and s.unidad_id = e.unidad_id and s.activo
-   where e.token_hash = p_canal
+   where e.token_hash = p_canal and e.cambiado_en is null
 $$;
 
 create function app.atencion_persona_de(p_canal bytea, p_persona uuid) returns public.atencion_personas
@@ -190,13 +197,47 @@ begin
   if t.id is null then
     return null;
   end if;
-  select * into e from privado.atencion_enlaces x where x.servicio_id = t.servicio_id and x.version_clave = p_version;
+  select * into e from privado.atencion_enlaces x where x.servicio_id = t.servicio_id and x.version_clave = p_version and x.cambiado_en is null;
   if e.id is null and p_id is not null and length(p_hash) = 32 and p_version between 1 and 32767 then
     insert into privado.atencion_enlaces (id, unidad_id, servicio_id, token_hash, version_clave)
-    values (p_id, t.unidad_id, t.servicio_id, p_hash, p_version) on conflict (servicio_id, version_clave) do nothing;
-    select * into e from privado.atencion_enlaces x where x.servicio_id = t.servicio_id and x.version_clave = p_version;
+    values (p_id, t.unidad_id, t.servicio_id, p_hash, p_version) on conflict (servicio_id, version_clave) where cambiado_en is null do nothing;
+    select * into e from privado.atencion_enlaces x where x.servicio_id = t.servicio_id and x.version_clave = p_version and x.cambiado_en is null;
   end if;
   return case when e.id is not null then jsonb_build_object('id', e.id, 'version_clave', e.version_clave) end;
+end $$;
+
+-- La misma dirección, para el jefe: la mira, la crea o la cambia. Al cambiarla dejan de abrir todas las de antes.
+create function app.fn_enlace_del_paciente(p_accion text, p_id uuid default null, p_hash bytea default null, p_version integer default null,
+                                           p_visto uuid default null) returns jsonb
+language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
+declare
+  j public.personal := app.jefatura_de_la_sesion();
+  e privado.atencion_enlaces;
+  v_choque boolean := false;
+begin
+  if coalesce(p_accion, '') not in ('leer', 'abrir', 'cambiar') then
+    raise exception 'Acción inválida' using errcode = '22023';
+  end if;
+  -- De uno en uno por servicio: dos toques a la vez, una sola dirección.
+  perform pg_advisory_xact_lock(hashtextextended('atencion_enlace:' || j.servicio_id, 0));
+  select * into e from privado.atencion_enlaces x
+   where x.servicio_id = j.servicio_id and x.unidad_id = j.unidad_id and x.cambiado_en is null
+   order by x.creado_en desc, x.id limit 1;
+  v_choque := p_accion = 'cambiar' and e.id is distinct from p_visto;
+  if (p_accion = 'abrir' and e.id is null) or (p_accion = 'cambiar' and not v_choque) then
+    if p_id is null or p_hash is null or length(p_hash) <> 32 or p_version is null or p_version not between 1 and 32767 then
+      raise exception 'Enlace inválido' using errcode = '22023';
+    end if;
+    update privado.atencion_enlaces x set cambiado_en = now(), cambiado_por = j.id
+     where x.servicio_id = j.servicio_id and x.unidad_id = j.unidad_id and x.cambiado_en is null;
+    insert into privado.atencion_enlaces (id, unidad_id, servicio_id, token_hash, version_clave)
+    values (p_id, j.unidad_id, j.servicio_id, p_hash, p_version) returning * into e;
+  end if;
+  return jsonb_build_object(
+           'hospital', (select u.nombre from public.unidades u where u.id = j.unidad_id),
+           'servicio', (select s.nombre from public.servicios s where s.id = j.servicio_id and s.unidad_id = j.unidad_id),
+           'enlace', case when e.id is not null then jsonb_build_object('id', e.id, 'version_clave', e.version_clave) end)
+         || case when v_choque then '{"choque": true}'::jsonb else '{}' end;
 end $$;
 
 -- ── El paciente ───────────────────────────────────────────────────────────────
@@ -431,9 +472,11 @@ revoke all on function app.atencion_caso_atendido(), app.atencion_enlace_de(byte
   app.atencion_canal_de_la_tele(bytea, integer, uuid, bytea), app.atencion_cabe(text, integer, interval),
   app.atencion_entrar(bytea, text, text, text, text), app.atencion_inicio(bytea, uuid), app.atencion_contacto(bytea, uuid, text, text),
   app.atencion_escribir(bytea, uuid, public.motivo_turno, text, boolean), app.atencion_caso_json(public.atencion_casos),
-  app.fn_contestar_caso(uuid, text, text, uuid), app.fn_respuestas_de_atencion(jsonb, jsonb, uuid)
+  app.fn_contestar_caso(uuid, text, text, uuid), app.fn_respuestas_de_atencion(jsonb, jsonb, uuid),
+  app.fn_enlace_del_paciente(text, uuid, bytea, integer, uuid)
   from public, anon, authenticated, service_role;
-grant execute on function app.fn_contestar_caso(uuid, text, text, uuid), app.fn_respuestas_de_atencion(jsonb, jsonb, uuid) to authenticated;
+grant execute on function app.fn_contestar_caso(uuid, text, text, uuid), app.fn_respuestas_de_atencion(jsonb, jsonb, uuid),
+  app.fn_enlace_del_paciente(text, uuid, bytea, integer, uuid) to authenticated;
 grant execute on function app.atencion_canal(bytea, text), app.atencion_canal_de_la_tele(bytea, integer, uuid, bytea),
   app.atencion_entrar(bytea, text, text, text, text), app.atencion_inicio(bytea, uuid), app.atencion_contacto(bytea, uuid, text, text),
   app.atencion_escribir(bytea, uuid, public.motivo_turno, text, boolean) to service_role;

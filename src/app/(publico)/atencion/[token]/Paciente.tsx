@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Aviso, Boton, Campo, Icono, IconoRecuadro } from "@/componentes/ui";
 import {
   antesDeUsted,
+  AVISO_DE_PRIVACIDAD,
   errorDeCorreo,
   errorDeDatos,
   errorDeTelefono,
@@ -225,6 +226,7 @@ function Datos({ pedir, alEntrar }: { pedir: Pedir; alEntrar: () => void }) {
       <div>
         <Titulo>Datos del paciente</Titulo>
         <Ayuda>Si usted es un familiar, ponga los datos del paciente.</Ayuda>
+        {AVISO_DE_PRIVACIDAD ? <Ayuda>{AVISO_DE_PRIVACIDAD}</Ayuda> : null}
       </div>
       <Campo
         etiqueta="Nombre completo"

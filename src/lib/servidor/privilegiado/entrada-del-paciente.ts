@@ -21,7 +21,7 @@ import { comoBytea, esFaltaDePimienta, pimientas } from "./pimienta";
 /**
  * La entrada del paciente (1621; docs/especificacion/atencion-a-pacientes.md §3), sin cuenta.
  *
- *  - La dirección es fija, una por servicio: HMAC-SHA256(pimienta, «argus:atencion:<id>»). La base guarda solo su sha256.
+ *  - La dirección es fija, una por servicio hasta que el jefe la cambie: HMAC-SHA256(pimienta, «argus:atencion:<id>»). La base guarda solo su sha256.
  *  - El QR de la tele es esa dirección más el sello del día: vale solo esa fecha del hospital. Es lo único que deja sacar turno.
  *  - Al entrar, el servidor firma quién es y con qué QR llegó. Esa sesión vive en la pestaña y vence sola; quien la cambie, o
  *    la lleve a otra dirección, no entra.
@@ -30,7 +30,7 @@ import { comoBytea, esFaltaDePimienta, pimientas } from "./pimienta";
  * comprueba después que sea de ese servicio.
  */
 
-const PREFIJO = "argus:atencion:";
+export const PREFIJO_DEL_PACIENTE = "argus:atencion:";
 const SELLO = "argus:atencion-dia:";
 const SESION = "argus:atencion-sesion:";
 /** Sin tocar nada. Cada paso la renueva. */
@@ -63,14 +63,14 @@ export async function qrDelDia(tele: string, hoy: string, origen: string): Promi
   let { data, error } = await app.rpc("atencion_canal_de_la_tele", buscar);
   if (!error && !data) {
     const id = randomUUID();
-    const p_hash = comoBytea(hashDeToken(firma(claves[0], PREFIJO + id)));
+    const p_hash = comoBytea(hashDeToken(firma(claves[0], PREFIJO_DEL_PACIENTE + id)));
     ({ data, error } = await app.rpc("atencion_canal_de_la_tele", { ...buscar, p_id: id, p_hash }));
   }
   if (error) throw new Error("No se pudo armar el QR.");
   if (!data) return null;
   const { id } = data as { id: string };
   return trazoQR(
-    `${origen.replace(/\/+$/, "")}${RUTA_PACIENTE}/${firma(claves[0], PREFIJO + id)}?t=${selloDelDia(claves[0], id, hoy)}`,
+    `${origen.replace(/\/+$/, "")}${RUTA_PACIENTE}/${firma(claves[0], PREFIJO_DEL_PACIENTE + id)}?t=${selloDelDia(claves[0], id, hoy)}`,
     // Menos cuadros y más grandes: se lee desde más lejos.
     "L",
   );

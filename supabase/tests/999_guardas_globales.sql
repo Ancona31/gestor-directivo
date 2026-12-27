@@ -497,6 +497,7 @@ begin
     ('app.atencion_inicio(bytea, uuid)', '{service_role}'),
     ('app.atencion_contacto(bytea, uuid, text, text)', '{service_role}'),
     ('app.atencion_escribir(bytea, uuid, public.motivo_turno, text, boolean)', '{service_role}'),
+    ('app.fn_enlace_del_paciente(text, uuid, bytea, integer, uuid)', '{authenticated}'),
     ('app.fn_contestar_caso(uuid, text, text, uuid)', '{authenticated}'),
     ('app.fn_respuestas_de_atencion(jsonb, jsonb, uuid)', '{authenticated}'),
     -- Archivos (0018)

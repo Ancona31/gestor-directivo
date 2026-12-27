@@ -24,6 +24,8 @@ Sustituye lo de «Turnos de jefatura» y «Conflictos y autoconsulta» de `admin
 ### 3.1 Entrada
 - Pide nombre completo, número de afiliación y CURP **del paciente**, aunque lo llene un familiar. Sin dirección. (Á)
 - Dos formas de llegar: con el **QR de la tele**, que cambia cada día y es lo único que deja sacar turno; o desde casa, con la **dirección fija**, para todo lo demás. (Á)
+- La dirección fija se copia, se imprime con su QR y se cambia en la parte Tele del jefe; al cambiarla, la anterior deja de abrir. La hoja dice que con ese código no se saca turno, para no confundirla con el QR del día. (PM)
+- Antes de pedir los datos va previsto un renglón de privacidad. No sale nada hasta tener el texto que decida Ángel.
 - Inicio, «¿Qué necesita?», con cinco opciones: *Mi paciente está en piso*, *Incapacidad*, *Tuve un problema con mi médico*, *Mi fecha de cirugía* y *Otro asunto*. (Á)
 - En el inicio salen también la última respuesta de jefatura, su turno si tiene uno, sus documentos y su teléfono.
 
