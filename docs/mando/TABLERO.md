@@ -171,6 +171,8 @@ La última en `develop` es la 1422; la 1417 y la 1423 no se usan. El número se 
 | 1434 | 1434 | Acceso | PR 360, fin de rotación y «Reactivar» (120, 2 de 4) |
 | 1435 | 1435 | Administrativo | PR 369, «Entró a la guardia el…» (120); revisa Piso |
 | Por dar | Por dar | Administrativo | PR 343, suplente de fuera (hoy 1562); espera el sí de Ángel a las capturas |
+| Por dar | Por dar | Quirófano | PR 363, 370 y 371, partes 3 a 5 de la fase 1 (22), en ese orden y detrás del 342; el 370 lleva dos y el 371 una (hoy 1564 a 1566); los dos los revisa Material |
+| Por dar | Por dar | Acceso | PR 372, residentes por guardia (120, 3 de 4) |
 | Por dar | Por dar | Material | PR 344, terminaciones de clave (hoy 1422 en su rama); lo pasa Quirófano; espera el sí de Ángel a las capturas |
 | 1424 | 1424 | Quirófano | PR 345, egreso de un programado (73) |
 | 1425 | 1429 | Quirófano | PR 342, Ajustes (22), cinco migraciones |
