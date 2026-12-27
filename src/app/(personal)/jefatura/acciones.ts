@@ -165,16 +165,14 @@ export async function guardarDias(
   return entregar(await casos.guardarDias(s, personaId, actividad, dias, proteccion));
 }
 
-export async function registrarAusencia(d: DatosAusencia): Promise<Resultado<{ id: string }>> {
+/** Con clave contra repetidos. Cambió de nombre con sus datos: una pantalla vieja pide recargar. */
+export async function guardarAusenciaNueva(
+  d: DatosAusencia,
+  clave: string,
+): Promise<Resultado<{ id: string }>> {
   const s = await jefe();
   if ("ok" in s) return s;
-  return entregar(await casos.registrarAusencia(s, d));
-}
-
-export async function anularAusencia(id: string): Promise<Resultado> {
-  const s = await jefe();
-  if ("ok" in s) return s;
-  return entregar(await casos.anularAusencia(s, id));
+  return entregar(await casos.registrarAusencia(s, d, clave));
 }
 
 // ── Rol ──────────────────────────────────────────────────────────────────────

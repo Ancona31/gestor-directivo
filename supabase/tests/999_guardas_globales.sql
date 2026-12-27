@@ -1538,7 +1538,7 @@ begin
     ('app.fn_cambiar_invitacion()', '{authenticated}'),
     ('app.solicitudes_de_mi_servicio()', '{authenticated}'),
     ('app.fn_autorizar_solicitudes(uuid[], jsonb)', '{authenticated}'),
-    -- 1600 · Acceso: autorizar a un residente con su grado, su guardia y su periodo.
+    -- 1423 · Acceso: autorizar a un residente con su grado, su guardia y su periodo.
     ('app.fn_autorizar_residente(uuid, text, uuid, date, date, jsonb)', '{authenticated}'),
     -- 1601 · Acceso: el fin de la rotación y reactivarla.
     ('app.cierre_de_rotacion(uuid)', '{}'),
@@ -2236,6 +2236,7 @@ begin
     ('app.fn_quitar_evento(uuid,date,jsonb,uuid)', '{authenticated}'),
     ('app.fn_marcar_sin_vacaciones(date,date,text,uuid)', '{authenticated}'),
     ('app.fn_quitar_sin_vacaciones(uuid)', '{authenticated}'),
+    ('app.fn_regresar_evento(uuid,date,uuid,jsonb)', '{authenticated}'),
     ('app.fn_guardar_reglas_residentes(jsonb,jsonb,uuid)', '{authenticated}'),
     ('app.fn_decidir_r1(integer,text,jsonb,uuid)', '{authenticated}'),
     ('app.agenda_ausencia_datos(ausentismos)', '{}'),

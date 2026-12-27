@@ -23,12 +23,15 @@ import {
   type RotacionVista,
   type SuplenciasVistas,
 } from "@/lib/dominio/guardado-personas";
+import type { DatosAusenciaAgenda } from "@/lib/dominio/agenda";
 import {
   aLasSiete,
   fechaCorta,
   listaDias,
   periodo,
+  TIPOS_AUSENCIA,
   type ActividadSemanal,
+  type TipoAusencia,
 } from "@/lib/dominio/plantilla";
 import {
   anularSuplencia,
@@ -42,7 +45,8 @@ import {
   reactivarRotacion,
   type Resultado,
 } from "../acciones";
-import type { GuardiaCatalogo, PersonaFicha } from "../datos";
+import { quitarAusencia, regresarAusencia } from "../../administrativo/acciones";
+import type { AusenciaFicha, GuardiaCatalogo, PersonaFicha } from "../datos";
 import type { useCambios } from "./useCambios";
 import { loPusisteALas, useTarjetaDeChoque, type TarjetaDeChoque } from "./useTarjetaDeChoque";
 
@@ -93,6 +97,7 @@ export function useGuardadosDePersona({
   guardia: (p: PersonaFicha) => (guardiaId: string) => void;
   dias: (p: PersonaFicha, actividad: ActividadSemanal) => (dias: number[]) => void;
   suplencia: (p: PersonaFicha) => (desde: string, hasta: string) => void;
+  quitarAusencia: (p: PersonaFicha, a: AusenciaFicha) => void;
   tarjeta: ReactNode;
 } {
   const { abrir, tarjeta } = useTarjetaDeChoque(limpiar);
@@ -451,5 +456,56 @@ export function useGuardadosDePersona({
       );
   }
 
-  return { dato, cambiarA, rotacion, reactivar, guardia, dias, suplencia, tarjeta };
+  /** Se quita en un toque: lo visto es lo que enseña la ficha. «Deshacer» la regresa con sus suplentes. */
+  function quitar(p: PersonaFicha, a: AusenciaFicha) {
+    const { clave, soltar } = clavesDeGuardado();
+    const escribir = (campo: string, valor: unknown) => {
+      if (campo === "tipo") return TIPOS_AUSENCIA[valor as TipoAusencia] ?? "Otro tipo";
+      if (campo === "suplente") return valor ? "Con otro suplente" : "Sin suplente";
+      if (campo === "cubre") return `Cubre ${(valor as string[]).length} de sus guardias`;
+      return `${campo === "desde" ? "Desde el" : "Hasta el"} ${fechaCorta(String(valor), anio)}`;
+    };
+    const intentar = (visto: Visto<DatosAusenciaAgenda>) =>
+      guardarCambio(
+        vigilar(
+          () => quitarAusencia(a.id, { visto, clave: clave(visto) }),
+          (choque) => ({
+            modo: "elegir",
+            titulo: "La ausencia ya cambió",
+            descripcion: p.nombre,
+            escribir,
+            tuyo: "Quitarla",
+            alAbrir: `Al abrir decía «${TIPOS_AUSENCIA[a.tipo]}, ${periodo(a.desde, a.hasta, anio)}»`,
+            textoDejar: "Dejarla como está",
+            textoPoner: "Quitarla",
+            alPoner: () => {
+              soltar(choque);
+              intentar(vistoTrasChoque(visto, choque));
+            },
+          }),
+        ),
+        (r) => {
+          const claveDeshacer = crypto.randomUUID();
+          return {
+            mensaje: `Se quitó la ausencia de ${p.nombre} (${periodo(a.desde, a.hasta, anio)}).`,
+            // Si ya la había quitado otra persona, no hay nada suyo que deshacer.
+            deshacer: r.datos ? () => regresarAusencia(r, claveDeshacer) : undefined,
+          };
+        },
+      );
+    const { tipo, desde, hasta, suplente, cubre } = a;
+    intentar(congelar<DatosAusenciaAgenda>({ tipo, desde, hasta, suplente, cubre }));
+  }
+
+  return {
+    dato,
+    cambiarA,
+    rotacion,
+    reactivar,
+    guardia,
+    dias,
+    suplencia,
+    quitarAusencia: quitar,
+    tarjeta,
+  };
 }
