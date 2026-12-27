@@ -392,34 +392,51 @@ begin
 end $$;
 revoke all on function app.guardar_colegiada(uuid, timestamptz) from public, anon, authenticated, service_role;
 
--- La tarea: servicio por servicio y colegiada por colegiada, cada una en su bloque (el error de una se
--- avisa y no detiene a las demás). Devuelve cuántas copias guardó.
-create or replace function app.guardar_programaciones(p_ahora timestamptz default now()) returns integer
+-- Las de un hospital que ya terminaron y no tienen copia. El error de una no detiene a las demás.
+create or replace function app.guardar_colegiadas_de_la_unidad(p_unidad uuid, p_ahora timestamptz default now()) returns integer
 language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
 declare
   r record;
   n integer := 0;
 begin
-  for r in select sv.id from public.servicios sv where sv.activo order by sv.id loop
-    begin
-      if app.guardar_programacion_del_servicio(r.id, p_ahora) then
-        n := n + 1;
-      end if;
-    exception when others then
-      raise warning 'Copia de la programación del servicio %: % (%)', r.id, sqlerrm, sqlstate;
-    end;
-  end loop;
-  -- Un día de margen a cada lado: la hora exacta, en la zona de cada hospital, la decide guardar_colegiada.
+  -- Días de margen: la hora exacta, en la zona del hospital, la decide guardar_colegiada.
   for r in select c.id from public.colegiada_ciclos c
-            where upper(c.rango) between (p_ahora at time zone 'UTC')::date - 9 and (p_ahora at time zone 'UTC')::date + 2
+            where c.unidad_id = p_unidad
+              and upper(c.rango) between (p_ahora at time zone 'UTC')::date - 9 and (p_ahora at time zone 'UTC')::date + 2
               and not exists (select from public.colegiadas_guardadas g where g.unidad_id = c.unidad_id and g.ciclo_id = c.id)
-            order by c.unidad_id, lower(c.rango) loop
+            order by lower(c.rango) loop
     begin
       if app.guardar_colegiada(r.id, p_ahora) then
         n := n + 1;
       end if;
     exception when others then
       raise warning 'Copia de la colegiada %: % (%)', r.id, sqlerrm, sqlstate;
+    end;
+  end loop;
+  return n;
+end $$;
+revoke all on function app.guardar_colegiadas_de_la_unidad(uuid, timestamptz) from public, anon, authenticated, service_role;
+
+-- La tarea: servicio por servicio y hospital por hospital, cada uno en su bloque. Devuelve cuántas guardó.
+create or replace function app.guardar_programaciones(p_ahora timestamptz default now()) returns integer
+language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
+declare
+  s record;
+  u record;
+  n integer := 0;
+begin
+  for s in select x.id from public.servicios x where x.activo order by x.id loop
+    begin
+      n := n + app.guardar_programacion_del_servicio(s.id, p_ahora)::integer;
+    exception when others then
+      raise warning 'Copia de la programación del servicio %: % (%)', s.id, sqlerrm, sqlstate;
+    end;
+  end loop;
+  for u in select x.unidad_id from public.quirofano_unidad x order by x.unidad_id loop
+    begin
+      n := n + app.guardar_colegiadas_de_la_unidad(u.unidad_id, p_ahora);
+    exception when others then
+      raise warning 'Copias de la colegiada del hospital %: % (%)', u.unidad_id, sqlerrm, sqlstate;
     end;
   end loop;
   return n;
