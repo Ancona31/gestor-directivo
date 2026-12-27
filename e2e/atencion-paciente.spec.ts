@@ -343,6 +343,9 @@ test("Mi fecha: en espera la pide, el jefe la ve en «Buscan fecha», y con fech
     agregado: "1M1990OR",
   });
 
+  // Sin CURP ni fecha de nacimiento en el expediente no se le enseña nada.
+  psql(`update public.pacientes set fecha_nacimiento = app.curp_fecha_nacimiento('${CURP}')
+         where servicio_id = '${servicioId}' and nss = '0000000014'`);
   await entrarPaciente(tel, fija, "María Girasol Nube");
   await tel.getByRole("button", { name: /^Mi fecha de cirugía/ }).click();
   await tel.getByLabel(/Teléfono/).fill("5500000014");
