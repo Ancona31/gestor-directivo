@@ -214,6 +214,12 @@ El censo de cada día muestra las cirugías de la bitácora previa: planeada vs 
 
 Orden del pase: 1) programación quirúrgica del día; 2) pendientes del piso; 3) graves; 4) urgencias (ingresos y egresos); 5) altas efectivas (antes de las 10:00 y de las 18:00); 6) eventualidades de la guardia.
 
+**Nadie cambia de paciente sin escogerlo** (pedido 115, 26-dic). Lo que se teclea, se toca o se guarda en el pase cae siempre en el paciente que se está viendo:
+- Si otra persona lo egresa (o lo saca del filtro), su tarjeta y la hoja abierta se quedan con lo escrito; al egresado se le dice «ya egresó» y no se guarda nada en otro.
+- Mientras se ve a un egresado, los atajos no hacen nada; solo las flechas, que son escoger. Tocar la pantalla no basta. «Visto» dice «Siguiente» y no marca. Al escoger a otro, el egresado sale de la lista y lo escrito se va con él.
+- Una tecla sostenida no completa pendientes uno tras otro.
+- Al deslizar en el teléfono, los ingresos y egresos de otros entran cuando la tarjeta se detiene.
+
 Entrega de guardia guiada: recorre ingresos, listos para egreso, egresados, cirugías realizadas y suspendidas (verificar que estén registradas), pendientes prioritarios y actualizaciones diarias faltantes; ayuda a marcar egresables (posoperados de más de 24 h en buenas condiciones). Vista tarjeta en celular, un paciente a la vez.
 
 ### 13 bis. Los números de «Cómo va la guardia» (Ángel, 25-dic; 1312)
