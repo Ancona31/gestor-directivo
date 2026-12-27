@@ -1851,7 +1851,7 @@ begin
     ('app.directorio_colegiada()', '{authenticated}'),
     ('app.fn_agregar_personas_colegiada(jsonb)', '{authenticated}'),
     ('app.fn_guardar_persona_colegiada(uuid, jsonb, integer)', '{authenticated}'),
-    ('app.fn_quitar_persona_colegiada(uuid)', '{authenticated}'),
+    ('app.fn_quitar_persona_colegiada(uuid, uuid, bytea, integer, uuid, integer)', '{authenticated}'),
     ('app.colegiada_destinatarios_enlace(uuid)', '{}'),
     ('app.colegiada_acta_fija()', '{}'),  -- disparador
     ('app.colegiada_cirugia_json(public.programaciones_quirofano)', '{}'),
@@ -1873,12 +1873,14 @@ begin
     ('app.fn_quitar_foto_acta(uuid)', '{authenticated}'),
     ('app.foto_acta(uuid)', '{authenticated}'),
     ('app.colegiada_enlace_caduca(public.colegiada_ciclos)', '{}'),
-    ('app.colegiada_enlace_json(uuid, public.colegiada_ciclos)', '{}'),
     ('app.colegiada_clave_publica(bytea, uuid)', '{}'),
-    ('app.enlace_publico_de(uuid)', '{authenticated}'),
-    ('app.fn_enlace_publico(text, uuid, uuid, bytea, integer)', '{authenticated}'),
     ('app.fn_enlace_envio_automatico(boolean)', '{authenticated}'),
     ('app.programacion_publica(bytea, text)', '{service_role}'),
+    ('app.programacion_publica_huella(bytea, text)', '{service_role}'),
+    ('app.programacion_publica_semana(bytea, public.colegiada_ciclos)', '{}'),
+    ('app.colegiada_enlace_de(bytea)', '{}'),
+    ('app.colegiada_enlace_semanas(uuid, uuid, uuid)', '{}'),
+    ('app.colegiada_enlace_huella(uuid, uuid, uuid, uuid)', '{}'),
     -- 1002 · Identidad (logos) del acta de la colegiada: quien ve la colegiada, solo lectura (E4G).
     ('app.identidad_de_la_colegiada()', '{authenticated}'),
     -- 1007 · Autorregistro de la colegiada (piezas de Quirófano para Acceso). La ficha recibe la
@@ -2119,7 +2121,7 @@ begin
     ('app.oficial_paquete(uuid,date)', '{}'),
     ('app.oficial_momento(uuid)', '{}'),
     -- La dirección pública de la programación (1334 y 1394).
-    ('app.fn_programacion_enlace(text, uuid, bytea, integer, uuid, integer)', '{authenticated}'),
+    ('app.fn_programacion_enlace(text, uuid, bytea, integer, uuid, integer, text)', '{authenticated}'),
     ('app.programacion_enlace_de(bytea)', '{}'),
     ('app.programacion_enlace_vigentes(uuid, date[], date)', '{}'),
     ('app.programacion_enlace_huella(uuid, uuid, date[], date)', '{}'),

@@ -79,6 +79,17 @@ $$;
 -- sha256 del token, como lo calcula el servidor.
 create or replace function pg_temp.hash(token text) returns bytea
 language sql immutable as $$ select sha256(convert_to(token, 'UTF8')) $$;
+-- El enlace fijo de la colegiada (1489), con lo que hay ahora a la vista.
+create or replace function pg_temp.visto() returns privado.programacion_enlaces
+language sql stable security definer as $$
+  select e from privado.programacion_enlaces e join public.personal p on p.unidad_id = e.unidad_id and p.auth_user_id = auth.uid()
+   where e.cambiado_en is null and e.que = 'colegiada'
+$$;
+create or replace function pg_temp.enlace(accion text, id text default null, t text default null) returns jsonb
+language sql as $$
+  select app.fn_programacion_enlace(accion, pg_temp.u(id), pg_temp.hash(t), 7, (pg_temp.visto()).id, (pg_temp.visto()).movimiento,
+                                    'colegiada')
+$$;
 
 -- ── Datos ──────────────────────────────────────────────────────────────────────────────────────
 insert into public.unidades (id, nombre, zona_horaria) values
@@ -141,11 +152,11 @@ begin
   assert exists (select from pg_trigger where tgname = 'auditar' and tgrelid = 'public.colegiada_actas'::regclass);
   foreach f in array array['app.directorio_colegiada()', 'app.fn_agregar_personas_colegiada(jsonb)',
                            'app.fn_guardar_persona_colegiada(uuid, jsonb, integer)',
-                           'app.fn_quitar_persona_colegiada(uuid)', 'app.actas_colegiada()',
+                           'app.fn_quitar_persona_colegiada(uuid, uuid, bytea, integer, uuid, integer)', 'app.actas_colegiada()',
                            'app.acta_colegiada(uuid, text)', 'app.fn_generar_anexo(uuid, uuid)',
                            'app.fn_reservar_foto_acta(uuid, text, bigint)', 'app.fn_poner_foto_acta(uuid, uuid)',
-                           'app.fn_quitar_foto_acta(uuid)', 'app.foto_acta(uuid)', 'app.enlace_publico_de(uuid)',
-                           'app.fn_enlace_publico(text, uuid, uuid, bytea, integer)',
+                           'app.fn_quitar_foto_acta(uuid)', 'app.foto_acta(uuid)',
+                           'app.fn_programacion_enlace(text, uuid, bytea, integer, uuid, integer, text)',
                            'app.fn_enlace_envio_automatico(boolean)'] loop
     assert has_function_privilege('authenticated', f, 'EXECUTE'), f;
     assert not has_function_privilege('anon', f, 'EXECUTE'), f;
@@ -173,7 +184,7 @@ begin
                                           'fn_guardar_persona_colegiada', 'fn_quitar_persona_colegiada',
                                           'actas_colegiada', 'acta_colegiada', 'fn_generar_anexo',
                                           'fn_reservar_foto_acta', 'fn_poner_foto_acta', 'fn_quitar_foto_acta',
-                                          'foto_acta', 'enlace_publico_de', 'fn_enlace_publico',
+                                          'foto_acta', 'fn_programacion_enlace',
                                           'fn_enlace_envio_automatico', 'programacion_publica')
                         and exists (select from unnest(p.proargnames) a
                                      where a in ('p_unidad', 'p_servicio', 'p_anfitrion', 'p_servicio_id')));
@@ -477,25 +488,20 @@ declare
   t text := 'token-de-prueba-990-a';
 begin
   perform pg_temp.cuenta(pg_temp.u('f1'));
-  -- El enlace se puede crear antes del cierre (no muestra nada hasta cerrar).
-  e := app.fn_enlace_publico('crear', pg_temp.id('ca'), pg_temp.u('71'), pg_temp.hash(t), 7);
-  assert e -> 'enlace' ->> 'id' = pg_temp.u('71')::text and not (e ->> 'cerrada')::boolean
-     and (e ->> 'envio_automatico')::boolean and (e ->> 'destinatarios')::int = 3, e::text;
-  -- «Crear» otra vez devuelve el mismo (uno vigente por colegiada).
-  e := app.fn_enlace_publico('crear', pg_temp.id('ca'), pg_temp.u('79'), pg_temp.hash('otro'), 7);
-  assert e -> 'enlace' ->> 'id' = pg_temp.u('71')::text, e::text;
-  assert pg_temp.error_de(format('select app.fn_enlace_publico(%L, %L, %L, %L, 7)', 'borrar', pg_temp.id('ca'),
-                                 gen_random_uuid(), pg_temp.hash('x'))) = '22023';
-  assert pg_temp.error_de(format('select app.fn_enlace_publico(%L, %L, null, null, null)', 'cambiar', pg_temp.id('ca'))) = '22023';
+  -- El enlace (1489: el mismo siempre) se puede crear antes del cierre: no muestra nada hasta cerrar.
+  e := pg_temp.enlace('compartir', '71', t);
+  assert e -> 'enlace' ->> 'id' = pg_temp.u('71')::text and (e ->> 'envio_automatico')::boolean, e::text;
+  -- Otra vez devuelve el mismo.
+  assert pg_temp.enlace('compartir', '79', 'otro') = e;
+  assert pg_temp.error_de('select pg_temp.enlace(''borrar'', ''79'', ''x'')') = '22023';
   -- Sin cerrar no hay acta ni anexo.
   assert (app.actas_colegiada() -> 'actas') = '[]';
   assert pg_temp.mensaje_de(format('select app.fn_generar_anexo(%L, null)', pg_temp.id('ca')))
          = 'La colegiada aún no se cierra: todavía no hay anexo';
   -- Solo el moderador genera el enlace y el anexo.
   perform pg_temp.cuenta(pg_temp.u('f3'));
-  assert pg_temp.error_de(format('select app.fn_enlace_publico(%L, %L, %L, %L, 7)', 'crear', pg_temp.id('ca'),
-                                 gen_random_uuid(), pg_temp.hash('x'))) = '42501';
-  assert pg_temp.error_de(format('select app.enlace_publico_de(%L)', pg_temp.id('ca'))) = '42501';
+  assert pg_temp.error_de('select pg_temp.enlace(''compartir'', ''79'', ''x'')') = '42501';
+  assert pg_temp.error_de('select pg_temp.enlace(''leer'')') = '42501';
   assert pg_temp.error_de('select app.fn_enlace_envio_automatico(false)') = '42501';
   perform pg_temp.como(pg_temp.u('dd'));
   assert pg_temp.error_de(format('select app.fn_generar_anexo(%L, null)', pg_temp.id('ca'))) = '42501';
@@ -504,7 +510,7 @@ reset role;
 do $$
 begin
   set local role service_role;
-  assert app.programacion_publica(pg_temp.hash('token-de-prueba-990-a'), '198.51.100.7') = '{"estado": "sin_autorizar"}';
+  assert app.programacion_publica(pg_temp.hash('token-de-prueba-990-a'), '198.51.100.7') - 'huella' = '{"estado": "sin_autorizar"}';
   reset role;
 end $$;
 
@@ -522,6 +528,7 @@ reset role;
 do $$
 declare
   a public.colegiada_actas;
+  h text := app.programacion_publica_huella(pg_temp.hash('token-de-prueba-990-a'), null);
 begin
   -- El acta nació sola, congelada, con el tablero ya autorizado.
   select * into a from public.colegiada_actas where ciclo_id = pg_temp.id('ca');
@@ -552,6 +559,7 @@ begin
          app.programacion_foto(p), true, 'Acuerdo con el servicio', gen_random_uuid(), pg_temp.u('e1'),
          now() + interval '1 millisecond'
     from public.programaciones_quirofano p where p.id = pg_temp.u('22');
+  assert app.programacion_publica_huella(pg_temp.hash('token-de-prueba-990-a'), null) <> h, 'la página abierta se entera';
 end $$;
 
 set local role authenticated;
@@ -656,8 +664,12 @@ begin
   set local role service_role;
   e := app.programacion_publica(pg_temp.hash('token-de-prueba-990-a'), '198.51.100.7');
   reset role;
-  assert e ->> 'estado' = 'publicada' and e ->> 'unidad' = 'Hospital de prueba A'
-     and e ->> 'autorizada_por' = 'Jefe Ortopedia A', e::text;
+  assert (select array_agg(k order by k) from jsonb_object_keys(e) k)
+         = array['estado', 'faltan_ms', 'huella', 'semanas', 'unidad', 'zona'] and jsonb_array_length(e -> 'semanas') = 1, e::text;
+  assert e::text !~ '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}', 'ningún uuid en la página: ' || e::text;
+  assert e ->> 'estado' = 'publicada' and e ->> 'unidad' = 'Hospital de prueba A', e::text;
+  e := e -> 'semanas' -> 0;
+  assert e ->> 'autorizada_por' = 'Jefe Ortopedia A', e::text;
   -- Solo lo de A (no la propuesta de B) y solo lo autorizado.
   assert jsonb_array_length(e -> 'cirugias') = 2, e::text;
   x := e -> 'cirugias' -> 0;
@@ -673,10 +685,9 @@ begin
                  'sala', 'sangre', 'servicio', 'turno'], x::text;
   assert (select array_agg(k order by k) from jsonb_object_keys(x -> 'servicio') k)
          = array['abreviatura', 'color', 'nombre'], x::text;
-  assert e::text !~ '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}', 'ningún uuid en la página: ' || e::text;
   assert (select array_agg(k order by k) from jsonb_object_keys(e) k)
-         = array['autorizada_en', 'autorizada_por', 'caduca_en', 'cambios', 'cirugias', 'desde', 'estado', 'hasta',
-                 'salas', 'turnos', 'unidad', 'zona'], e::text;
+         = array['autorizada_en', 'autorizada_por', 'caduca_en', 'cambios', 'cirugias', 'desde', 'hasta',
+                 'salas', 'turnos'], e::text;
   assert e -> 'salas' = '["Sala Colegiada A"]', e::text;
   -- El cambio posterior, resaltado (sin quién lo hizo), con la clave de su cirugía.
   assert jsonb_array_length(e -> 'cambios') = 1 and not (e -> 'cambios' -> 0 ? 'por')
@@ -713,14 +724,13 @@ declare
   e jsonb;
 begin
   perform pg_temp.cuenta(pg_temp.u('f7'));
-  e := app.enlace_publico_de(pg_temp.id('ca'));
-  assert (e ->> 'cerrada')::boolean and e -> 'enlace' ->> 'id' = pg_temp.u('71')::text
-     and (e -> 'enlace' ->> 'version_clave')::int = 7, e::text;
+  e := pg_temp.enlace('leer');
+  assert e -> 'enlace' ->> 'id' = pg_temp.u('71')::text and (e -> 'enlace' ->> 'version_clave')::int = 7, e::text;
   -- Cambiar: el viejo deja de abrir; el nuevo abre.
-  e := app.fn_enlace_publico('cambiar', pg_temp.id('ca'), pg_temp.u('72'), pg_temp.hash('token-de-prueba-990-b'), 7);
+  e := pg_temp.enlace('cambiar', '72', 'token-de-prueba-990-b');
   assert e -> 'enlace' ->> 'id' = pg_temp.u('72')::text, e::text;
   assert not (app.fn_enlace_envio_automatico(false));
-  assert not (app.enlace_publico_de(pg_temp.id('ca')) ->> 'envio_automatico')::boolean;
+  assert not (pg_temp.enlace('leer') ->> 'envio_automatico')::boolean;
 end $$;
 reset role;
 do $$
@@ -735,7 +745,7 @@ do $$
 begin
   perform pg_temp.cuenta(pg_temp.u('f1'));
   -- Apagar: nadie lo abre.
-  assert app.fn_enlace_publico('apagar', pg_temp.id('ca')) -> 'enlace' = 'null';
+  assert (pg_temp.enlace('apagar') #>> '{enlace,apagado}')::boolean;
 end $$;
 reset role;
 do $$
@@ -745,19 +755,11 @@ begin
   set local role service_role;
   assert app.programacion_publica(pg_temp.hash('token-de-prueba-990-b'), '198.51.100.9') = '{"estado": "no_disponible"}', 'apagado';
   reset role;
-  -- Caduca solo al terminar la semana que cubre.
-  insert into privado.colegiada_enlaces (id, unidad_id, servicio_id, ciclo_id, token_hash, version_clave, caduca_en)
-  values (pg_temp.u('73'), pg_temp.u('a1'), pg_temp.u('b1'), pg_temp.id('ca'), pg_temp.hash('token-de-prueba-990-c'), 7,
-          now() - interval '1 minute');
-  assert (select caduca_en from privado.colegiada_enlaces where id = pg_temp.u('71'))
-         = app.instante_en_unidad(pg_temp.u('a1'), (select upper(rango) from public.colegiada_ciclos where id = pg_temp.id('ca')), 0);
-  set local role service_role;
-  assert app.programacion_publica(pg_temp.hash('token-de-prueba-990-c'), '198.51.100.10') = '{"estado": "no_disponible"}', 'caducado';
-  -- Freno: tras 20 enlaces que no sirven desde el mismo origen, espera (también para uno bueno).
+  -- Freno: tras 20 enlaces que no sirven desde el mismo origen, espera (1489: el que existe, no).
   for i in 1 .. 20 loop
     perform app.programacion_publica(pg_temp.hash('adivina-' || i), '203.0.113.5');
   end loop;
-  assert app.programacion_publica(pg_temp.hash('token-de-prueba-990-c'), '203.0.113.5') = '{"estado": "espera"}';
+  assert app.programacion_publica(pg_temp.hash('adivina-21'), '203.0.113.5') = '{"estado": "espera"}';
   -- Otro origen sigue.
   assert app.programacion_publica(pg_temp.hash('adivina-x'), '203.0.113.6') = '{"estado": "no_disponible"}';
   reset role;
@@ -785,10 +787,7 @@ begin
       format('select app.fn_generar_anexo(%L, null)', pg_temp.id('ca')),
       format('select app.fn_reservar_foto_acta(%L, %L, 10)', pg_temp.id('aa'), 'image/jpeg'),
       format('select app.fn_poner_foto_acta(%L, %L)', pg_temp.id('aa'), pg_temp.id('fo')),
-      format('select app.fn_quitar_foto_acta(%L)', pg_temp.id('aa')),
-      format('select app.enlace_publico_de(%L)', pg_temp.id('ca')),
-      format('select app.fn_enlace_publico(%L, %L, %L, %L, 7)', 'cambiar', pg_temp.id('ca'), gen_random_uuid(),
-             pg_temp.hash('vecina'))] loop
+      format('select app.fn_quitar_foto_acta(%L)', pg_temp.id('aa'))] loop
     assert pg_temp.error_de(c) = 'P0002', c;
   end loop;
   -- Un servicio del hospital de A no es de B.
@@ -796,7 +795,7 @@ begin
            "servicio_hospital_id": "%s", "huella": "%s"}]')$q$, gen_random_uuid(), pg_temp.sh('a1', 'URO'), pg_temp.hx('v')))
          = 'Persona 1: elige su servicio del hospital';
   -- Su enlace solo muestra lo suyo: se cierra su ciclo.
-  perform app.fn_enlace_publico('crear', pg_temp.id('cb'), pg_temp.u('74'), pg_temp.hash('token-de-prueba-990-vecina'), 7);
+  perform pg_temp.enlace('compartir', '74', 'token-de-prueba-990-vecina');
   perform app.fn_iniciar_junta(pg_temp.id('cb'), null);
   perform app.fn_cerrar_colegiada(pg_temp.id('cb'), null);
   assert jsonb_array_length(app.actas_colegiada() -> 'actas') = 1;
@@ -808,13 +807,13 @@ declare
 begin
   -- A no cambió por lo que hizo B.
   assert (select foto_archivo_id from public.colegiada_actas where id = pg_temp.id('aa')) = pg_temp.id('fo');
-  assert (select count(*) from privado.colegiada_enlaces where ciclo_id = pg_temp.id('ca')) = 3;
+  assert (select count(*) from privado.programacion_enlaces where unidad_id = pg_temp.u('a1')) = 2;
   assert exists (select from public.personal where id = pg_temp.id('pm') and activo);
   set local role service_role;
   e := app.programacion_publica(pg_temp.hash('token-de-prueba-990-vecina'), '198.51.100.20');
   reset role;
-  assert e ->> 'unidad' = 'Hospital de prueba B' and jsonb_array_length(e -> 'cirugias') = 1
-     and e -> 'cirugias' -> 0 ->> 'paciente' = 'Paciente Prueba 14', e::text;
+  assert e ->> 'unidad' = 'Hospital de prueba B' and jsonb_array_length(e -> 'semanas' -> 0 -> 'cirugias') = 1
+     and e -> 'semanas' -> 0 -> 'cirugias' -> 0 ->> 'paciente' = 'Paciente Prueba 14', e::text;
 end $$;
 
 -- ── 5. Quitar a una persona (al final: deja de entrar y de recibir el enlace) ─────────────────
@@ -827,7 +826,8 @@ begin
   perform app.fn_quitar_persona_colegiada(pg_temp.id('pa'));
   d := app.directorio_colegiada();
   assert not exists (select from jsonb_array_elements(d -> 'personas') x where x ->> 'personal_id' = pg_temp.id('pa')::text);
-  assert pg_temp.error_de(format('select app.fn_quitar_persona_colegiada(%L)', pg_temp.id('pa'))) = 'P0002';
+  -- Repetirlo (se perdió la respuesta) contesta igual (1489).
+  assert app.fn_quitar_persona_colegiada(pg_temp.id('pa')) = '{"ya_quitada": null}';
 end $$;
 reset role;
 do $$

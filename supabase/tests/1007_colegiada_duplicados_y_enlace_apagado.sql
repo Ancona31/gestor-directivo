@@ -55,8 +55,6 @@ language sql stable as $$
   select jsonb_build_object('sala_id', pg_temp.k(sala), 'inicio', pg_temp.t(unidad, pg_temp.lunes(unidad) + dia, minuto),
                             'cirugia_id', pg_temp.u(cirugia), 'duracion_min', 60)
 $$;
-create or replace function pg_temp.enlaces(ciclo text) returns bigint
-language sql security definer as $$ select count(*) from privado.colegiada_enlaces e where e.ciclo_id = pg_temp.u(ciclo) $$;
 
 -- ── Datos ──────────────────────────────────────────────────────────────────────────────────────
 insert into public.unidades (id, nombre, zona_horaria) values
@@ -101,10 +99,6 @@ declare
 begin
   assert d like 'CREATE UNIQUE INDEX%(unidad_id, ((propuesta ->> ''cirugia_id''::text)))%', d;
   assert d like '%pendiente%' and d like '%agregar%' and d like '%cirugia_id%', d;
-  assert has_function_privilege('authenticated', 'app.fn_enlace_publico(text, uuid, uuid, bytea, integer)', 'EXECUTE');
-  assert not has_function_privilege('anon', 'app.fn_enlace_publico(text, uuid, uuid, bytea, integer)', 'EXECUTE');
-  assert not has_function_privilege('authenticated', 'app.colegiada_enlace_json(uuid, public.colegiada_ciclos)', 'EXECUTE');
-  assert (select prosecdef from pg_proc where oid = 'app.fn_enlace_publico(text, uuid, uuid, bytea, integer)'::regprocedure);
 end $$;
 
 -- El quirófano de las dos unidades, con una sala colegiada cada una.
@@ -199,48 +193,7 @@ begin
   end;
 end $$;
 
--- ── 2. Enlace apagado ───────────────────────────────────────────────────────────────────────────
-set local role authenticated;
-do $$
-declare
-  e jsonb;
-begin
-  perform pg_temp.cuenta(pg_temp.u('f1'));
-  -- Nunca tuvo enlace: ni apagado ni encendido; al cerrar se crea.
-  e := app.enlace_publico_de(pg_temp.u('a8'));
-  assert not (e ->> 'apagado')::boolean and e -> 'enlace' = 'null', e::text;
-  e := app.fn_enlace_publico('al_cerrar', pg_temp.u('a8'), pg_temp.u('91'), pg_temp.hash('1007-a'), 1);
-  assert e -> 'enlace' ->> 'id' = pg_temp.u('91')::text and not (e ->> 'apagado')::boolean, e::text;
-  -- Con uno vigente, al cerrar se queda ese.
-  e := app.fn_enlace_publico('al_cerrar', pg_temp.u('a8'), pg_temp.u('92'), pg_temp.hash('1007-b'), 1);
-  assert e -> 'enlace' ->> 'id' = pg_temp.u('91')::text, e::text;
-  -- El moderador lo apaga: al cerrar NO se vuelve a encender.
-  e := app.fn_enlace_publico('apagar', pg_temp.u('a8'));
-  assert (e ->> 'apagado')::boolean and e -> 'enlace' = 'null', e::text;
-  e := app.fn_enlace_publico('al_cerrar', pg_temp.u('a8'), pg_temp.u('93'), pg_temp.hash('1007-c'), 1);
-  assert (e ->> 'apagado')::boolean and e -> 'enlace' = 'null', e::text;
-  assert (app.enlace_publico_de(pg_temp.u('a8')) ->> 'apagado')::boolean;
-  -- «Encender enlace»: crear, como siempre.
-  e := app.fn_enlace_publico('crear', pg_temp.u('a8'), pg_temp.u('94'), pg_temp.hash('1007-d'), 1);
-  assert e -> 'enlace' ->> 'id' = pg_temp.u('94')::text and not (e ->> 'apagado')::boolean, e::text;
-  -- «Cambiar» deja uno vigente: no cuenta como apagado.
-  e := app.fn_enlace_publico('cambiar', pg_temp.u('a8'), pg_temp.u('95'), pg_temp.hash('1007-e'), 1);
-  assert e -> 'enlace' ->> 'id' = pg_temp.u('95')::text and not (e ->> 'apagado')::boolean, e::text;
-  -- Al cerrar, 'al_cerrar' también valida el enlace nuevo como 'crear'.
-  assert pg_temp.error_de(format('select app.fn_enlace_publico(%L, %L, null, null, null)', 'al_cerrar', pg_temp.u('a7')))
-         like '22023:%';
-  -- Solo el moderador.
-  perform pg_temp.cuenta(pg_temp.u('f3'));
-  assert pg_temp.error_de(format('select app.fn_enlace_publico(%L, %L, %L, %L, 1)', 'al_cerrar', pg_temp.u('a7'),
-           gen_random_uuid(), pg_temp.hash('1007-x'))) like '42501:%';
-end $$;
-reset role;
-do $$
-begin
-  -- 91 (apagado), 94 (apagado al cambiar) y 95; ni 92 ni 93 se crearon. a7 sigue sin enlace.
-  assert pg_temp.enlaces('a8') = 3, pg_temp.enlaces('a8')::text;
-  assert pg_temp.enlaces('a7') = 0;
-end $$;
+-- ── 2. Enlace apagado: desde 1489 lo prueba 1489_colegiada_enlace_fijo.sql ───────────────────────
 
 -- ── 3. La vecina ────────────────────────────────────────────────────────────────────────────────
 set local role authenticated;
@@ -265,23 +218,14 @@ begin
   assert (select count(*) from public.colegiada_solicitudes_cambio
            where unidad_id = pg_temp.u('a1')) = 0;
   foreach f in array array[
-      format('select app.enlace_publico_de(%L)', pg_temp.u('a8')),
-      format('select app.fn_enlace_publico(%L, %L, %L, %L, 1)', 'al_cerrar', pg_temp.u('a7'), gen_random_uuid(), pg_temp.hash('1007-v1')),
-      format('select app.fn_enlace_publico(%L, %L, %L, %L, 1)', 'crear', pg_temp.u('a8'), gen_random_uuid(), pg_temp.hash('1007-v2')),
-      format('select app.fn_enlace_publico(%L, %L)', 'apagar', pg_temp.u('a8')),
       format('select app.fn_resolver_cambio(%L, false, %L)', pg_temp.k('so2'), 'otro')] loop
     assert pg_temp.error_de(f) like 'P0002:%', f || ' → ' || pg_temp.error_de(f);
   end loop;
-  -- Su propio ciclo: al cerrar, el suyo.
-  s := app.fn_enlace_publico('al_cerrar', pg_temp.u('b7'), pg_temp.u('96'), pg_temp.hash('1007-vecina'), 1);
-  assert s -> 'enlace' ->> 'id' = pg_temp.u('96')::text and not (s ->> 'apagado')::boolean, s::text;
 end $$;
 reset role;
 do $$
 begin
   -- Nada de A cambió.
-  assert pg_temp.enlaces('a8') = 3 and pg_temp.enlaces('a7') = 0;
-  assert (select count(*) from privado.colegiada_enlaces e where e.ciclo_id = pg_temp.u('a8') and e.apagado_en is null) = 1;
   assert (select estado from public.colegiada_solicitudes_cambio where id = pg_temp.k('so2')) = 'pendiente';
   assert (select count(*) from public.colegiada_solicitudes_cambio where unidad_id = pg_temp.u('a2')) = 1;
 end $$;
