@@ -159,11 +159,12 @@ export function Turnos({
               <em>{ahora.quien}</em>
             </div>
           ) : (
-            <em>En un momento pasa el siguiente</em>
+            <em>{siguen.length ? "En un momento pasa el siguiente" : "Nadie en espera"}</em>
           )}
         </div>
         <div className="tele-siguen">
-          <h2>Siguen</h2>
+          {/* Sin nadie, ya lo dijo arriba. */}
+          {ahora || siguen.length ? <h2>Siguen</h2> : null}
           <ol>
             {siguen.map((t) => (
               <li key={t.numero}>
@@ -171,7 +172,7 @@ export function Turnos({
                 {t.quien}
               </li>
             ))}
-            {siguen.length ? null : <li>Nadie en espera</li>}
+            {ahora && !siguen.length ? <li>Nadie en espera</li> : null}
           </ol>
         </div>
         {qr || sinTurnos ? (
