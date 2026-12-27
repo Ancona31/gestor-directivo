@@ -539,13 +539,14 @@ begin
       using errcode = '22023', hint = 'laboratorio_fijo';
   end if;
   if length(p_unidad) > 20 then$n$),
-    -- «Azúcar en sangre» 260: se parece a uno que avisa. Se guarda aparte solo si la persona dijo que es otro. Con
+    -- «Azúcar en sangre» 260: se parece a uno que avisa (procalcitonina «< 0.05» no avisa: pasa). Se guarda aparte solo si la persona dijo que es otro. Con
     -- protocolo, igual con lo pedido que no se reconoce.
     ('app.fn_capturar_bateria(uuid, timestamptz, uuid, jsonb, jsonb, boolean, public.contexto_laboratorio, uuid, uuid)',
      $v$    perform app.lab_otro_nuevo_valido(v_nombre, v_valor);$v$,
      $n$    perform app.lab_otro_nuevo_valido(v_nombre, v_valor);
     if x ->> 'confirmado' is distinct from 'true' and concat_ws(' ', v_nombre, v_valor) ~ '[0-9]'
        and (app.estudios_parecidos(v_nombre) <> '{}'
+            and coalesce(app.estudio_de_nombre(v_nombre), '') not in ('creatinina', 'inr', 'ttpa', 'pcr', 'procalcitonina')
             or e.requiere_protocolo and x ->> 'de' is not null and not (app.lab_leer(x ->> 'de') ->> 'reconocido')::boolean) then
       raise exception 'Di qué resultado es «%»: si es uno que avisa, va en su renglón', v_nombre
         using errcode = '22023', hint = 'laboratorio_dudoso';
@@ -553,7 +554,8 @@ begin
     ('app.fn_agregar_laboratorio(uuid, text, text, text, timestamptz, uuid)',
      $v$ perform app.lab_otro_nuevo_valido(v_nombre, v_valor);$v$,
      $n$ perform app.lab_otro_nuevo_valido(v_nombre, v_valor);
-  if app.estudios_parecidos(v_nombre) <> '{}' and concat_ws(' ', v_nombre, v_valor) ~ '[0-9]' then
+  if app.estudios_parecidos(v_nombre) <> '{}' and concat_ws(' ', v_nombre, v_valor) ~ '[0-9]'
+     and coalesce(app.estudio_de_nombre(v_nombre), '') not in ('creatinina', 'inr', 'ttpa', 'pcr', 'procalcitonina') then
     raise exception 'Di qué resultado es «%»: captúralo en la batería de laboratorios', v_nombre
       using errcode = '22023', hint = 'laboratorio_dudoso';
   end if;$n$),

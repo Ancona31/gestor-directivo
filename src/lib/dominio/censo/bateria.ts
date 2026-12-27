@@ -21,7 +21,7 @@ import {
   type LabPersonalizado,
 } from "./laboratorios";
 import { claveDeNombre } from "../historico-labs";
-import { estudioSeguro } from "./estudios-pendiente";
+import { estudioSeguro, LOS_QUE_AVISAN } from "./estudios-pendiente";
 import { estudiosEnValor, estudiosParecidos, numerosEnValor } from "./lectura-de-laboratorios";
 import { fechaEnZona } from "../fechas";
 import { ahoraDelServidor } from "../reloj";
@@ -341,7 +341,10 @@ export const otrosConValor = (b: BorradorBateria) =>
 /** ¿Se parece a un estudio con renglón? Con un número se pregunta («azúcar en sangre», pedido 98). */
 export function preguntaDelOtro(o: OtroBateria): FijoBateria[] {
   const nombre = textoCorto(o.nombre);
-  if (!nombre || o.confirmado === nombre || estudioSeguro(nombre)) return [];
+  if (!nombre || o.confirmado === nombre) return [];
+  // Procalcitonina «< 0.05» no avisa: pasa. «Glucosa central» «> 500» sí: se pregunta, como en la base.
+  const k = estudioSeguro(nombre);
+  if (k && !LOS_QUE_AVISAN.includes(k)) return [];
   return /\d/.test(`${nombre} ${o.valor}`) ? estudiosParecidos(nombre) : [];
 }
 

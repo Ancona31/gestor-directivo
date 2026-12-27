@@ -235,6 +235,20 @@ describe("franja «Le falta»", () => {
     expect(f).toMatchObject({ tono: "naranja", rotulo: "Le falta", titulo: "Hb vigente, VPO" });
   });
 
+  it("«Actualizar hoy» lleva el motivo completo aparte, no en el renglón del rótulo", () => {
+    const siguientePaso = {
+      accion: "actualizar_hoy" as const,
+      texto: "Actualizar hoy",
+      detalle: "En evolución · x",
+      accionable: true,
+    };
+    const largo = `Por petición del médico de base: ${"a".repeat(250)}`;
+    expect(
+      franjaDe(paciente({ estancia_id: "e", siguientePaso, estado_motivo: largo })),
+    ).toMatchObject({ rotulo: "Sigue", titulo: "Actualizar hoy", detalle: null, motivo: largo });
+    expect(franjaDe(paciente({ estancia_id: "e", siguientePaso })).motivo).toBeNull();
+  });
+
   it("la lista larga se compacta: las dos primeras y «y N más»", () => {
     expect(resumirFalta("Hb vigente, VPO")).toEqual({ texto: "Hb vigente, VPO", mas: 0 });
     expect(resumirFalta("Laboratorios prequirúrgicos, ECG, Rx de tórax, VPO")).toEqual({

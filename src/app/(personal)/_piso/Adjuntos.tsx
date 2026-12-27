@@ -444,6 +444,7 @@ export function SubirEstudio({
   alSubir,
   archivoInicial,
   pendiente,
+  titulo = "Agregar estudio",
 }: {
   abierto: boolean;
   alCerrar: () => void;
@@ -453,6 +454,8 @@ export function SubirEstudio({
   alSubir: (archivoId: string | null) => void;
   archivoInicial?: File | null;
   pendiente?: { id: string; tipo: TipoPendiente } | null;
+  /** El nombre del pendiente, si es su foto. */
+  titulo?: string;
 }) {
   const piso = usePiso();
   // `imagen` se ve desde que se elige; `lista` es la que se guarda, comprimida por detrás.
@@ -586,10 +589,10 @@ export function SubirEstudio({
       <Modal
         abierto={abierto}
         alCerrar={cerrar}
-        titulo="Agregar estudio"
+        titulo={titulo}
         descripcion={
           pendiente
-            ? `${nombrePaciente} · ${ETIQUETA_PENDIENTE[pendiente.tipo]}`
+            ? nombrePaciente
             : `${nombrePaciente} · foto de la radiografía, TAC o resonancia`
         }
         cerrarConVelo={!foto}

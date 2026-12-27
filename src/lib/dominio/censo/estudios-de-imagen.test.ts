@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Adjunto, FotosDePendiente } from "./laboratorios";
 import {
+  tipoPedido,
   controlElegido,
   controlPorOmision,
   decisionDelResultado,
@@ -293,3 +294,14 @@ describe("el hueco de la lesión", () => {
     ).toBeNull();
   });
 });
+
+it.each([
+  ["TAC de tobillo", "tac"],
+  ["Tomografía de cadera", "tac"],
+  ["RMN de rodilla", "rm"],
+  ["Resonancia de columna", "rm"],
+  ["Rx de tobillo y TAC", "rx"],
+  ["Radiografía de contacto", "rx"],
+  ["Estudio de imagen", "rx"],
+  [undefined, "rx"],
+])("«%s» abre en %s", (nombre, tipo) => expect(tipoPedido(nombre)).toBe(tipo));

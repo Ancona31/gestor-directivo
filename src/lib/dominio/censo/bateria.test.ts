@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  preguntaDelOtro,
   atajoDeFecha,
   avisoCapturaLabs,
   bateriaEnBlanco,
@@ -316,5 +317,17 @@ describe("lo pedido con texto", () => {
     expect(e.otros).toEqual([
       { nombre: "Troponina", valor: "0.4", unidad: "ng/mL", de: "Troponina" },
     ]);
+  });
+});
+
+describe("un estudio que se parece a uno con renglón (pedido 98)", () => {
+  const otro = (nombre: string, valor: string, confirmado?: string) =>
+    preguntaDelOtro({ id: "o", nombre, valor, unidad: "", confirmado });
+  it("pregunta solo si puede ser uno que avisa", () => {
+    expect(otro("Azúcar en sangre", "260")).toEqual(["glucosa"]);
+    expect(otro("Glucosa central", "> 500")).toEqual(["glucosa"]);
+    expect(otro("Azúcar en sangre", "260", "Azúcar en sangre")).toEqual([]);
+    expect(otro("Procalcitonina", "< 0.05")).toEqual([]);
+    expect(otro("Ferritina", "80")).toEqual([]);
   });
 });

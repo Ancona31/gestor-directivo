@@ -387,6 +387,9 @@ begin
   perform pg_temp.captura(e, null, '{"glucosa": 110}', '[{"nombre": "nt probnp", "valor": "310", "unidad": "pg/mL"}, {"nombre": "ferritina", "valor": "80"}]',
                           en => clock_timestamp());
   assert (pg_temp.p(p)).estado = 'resuelto', (pg_temp.p(p)).datos::text;
+  -- Procalcitonina «< 0.05» no avisa: pasa. Glucosa «> 500» sí: se pregunta.
+  perform pg_temp.captura(e, null, '{}', '[{"nombre": "Procalcitonina", "valor": "< 0.05", "unidad": "ng/mL"}]');
+  assert pg_temp.error_de(format($q$select pg_temp.captura(%L, null, '{}', '[{"nombre": "Glucosa central", "valor": "> 500"}]')$q$, e)) like '22023: Di qué resultado%';
   -- El paquete se contesta con cualquiera de los suyos.
   p := pg_temp.escrito(e, 'Electrolitos séricos');
   perform pg_temp.captura(e, p, '{}', '[{"nombre": "Sodio", "valor": "128", "unidad": "mEq/L", "de": "Electrolitos séricos"},

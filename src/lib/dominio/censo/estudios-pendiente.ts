@@ -231,7 +231,7 @@ const PAQUETES: Readonly<Record<string, readonly string[]>> = {
   "perfil hepatico": ["TGO", "TGP", "Bilirrubina total"],
 };
 /** Lo que no se reconoce: ¿es alguno de los que avisan? */
-const LOS_QUE_AVISAN: readonly FijoBateria[] = ["hb", "tp", "plaquetas", "glucosa", "tsh"];
+export const LOS_QUE_AVISAN: readonly FijoBateria[] = ["hb", "tp", "plaquetas", "glucosa", "tsh"];
 
 /** Las unidades en que suele venir un estudio (la primera se pone sola si es la única). */
 export const unidadesDe = (nombre: string): readonly string[] => {
