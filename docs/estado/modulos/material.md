@@ -431,3 +431,4 @@ Rama `material-terminaciones` (ya subida, sin PR; `/home/user/wt/vdev`; contiene
 - Postgres se apaga cuando la máquina descansa: `pg_ctlcluster 16 main start`.
 - **05:14 UTC:** 326 en verde y reportado al PM; al unirse, sigue el 332. Del 342 solo faltan las de navegador (corriendo, `e2e342.sh`; `guardados_quirofano.sh` ya bien).
 - **05:30 UTC:** 326 unido. **332 subido** en `c8bc47afe` (1414), SQL en verde; faltan GitHub y navegador (`e2e332.sh`); en verde, REPORTE al PM. **Terminaciones:** `material-terminaciones` ya trae eso (`f68c287cd`), 33 archivos SQL en verde; al unirse el 332: `git merge-tree --merge-base=c8bc47afe HEAD origin/develop`, `commit-tree` con dos padres, abrir el PR y pedir la revisión a Quirófano (con lo de `FormularioCierre`).
+- **05:32 UTC:** 332 en verde (navegador 11 de 11) y reportado al PM.
