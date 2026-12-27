@@ -144,7 +144,8 @@ const numero = (fecha: string) => Number(fecha.slice(8, 10));
 /** «21 dic». */
 export const diaYMes = (fecha: string) => `${numero(fecha)} ${mesCorto(fecha)}`;
 /** «lun 21 dic». */
-const conDia = (fecha: string) => `${DIAS_SEMANA_CORTOS[diaSemana(fecha)]} ${diaYMes(fecha)}`;
+export const conDia = (fecha: string) =>
+  `${DIAS_SEMANA_CORTOS[diaSemana(fecha)]} ${diaYMes(fecha)}`;
 
 /** «del 21 al 31 dic», «del 28 dic al 3 ene» o «solo el 21 dic». */
 export function textoDelAl(desde: string, hasta: string): string {
@@ -236,6 +237,25 @@ export function textoFaltan(g: GuardiaAgenda): string {
   return `${g.faltan.length > 1 ? "Faltan" : "Falta"}: ${nombres}${
     g.suplente ? ` · suple ${nombreBreve(g.suplente.nombre)}` : ""
   }`;
+}
+
+/** «Queda 1, nadie de R3 o más»: por qué está corta. Vacío si no lo está (o si no es el jefe). */
+export function textoCorta(g: GuardiaAgenda, reglas: Agenda["reglas"]): string {
+  if (!g.corta) return "";
+  const estan = g.suplente ? [...g.cubren, g.suplente] : g.cubren;
+  if (!estan.length) return "No queda nadie";
+  const alto = reglas?.grado_alto;
+  const sinAlto = alto && !estan.some((r) => r.grado !== null && r.grado >= alto);
+  return `${estan.length === 1 ? "Queda 1" : `Quedan ${estan.length}`}${
+    sinAlto ? `, nadie de ${alto} o más` : ""
+  }`;
+}
+
+/** Las cirugías por operar de un médico ausente entre esas fechas (solo para el jefe). */
+export function cirugiasDelAusente(c: Calendario, a: AusenciaAgenda, mirada: Mirada) {
+  return (c.quirofano?.cirugias ?? []).filter(
+    (x) => x.cirujanoId === a.persona.id && toca(a, x.dia) && conMedicoAusente(x, c.agenda, mirada),
+  );
 }
 
 /** Días hábiles de una ausencia; nulo si no se leyeron los festivos de todos sus días. */
