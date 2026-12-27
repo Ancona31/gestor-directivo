@@ -56,13 +56,13 @@ Comprobado leyendo el código de `develop` (58f6b8ac) y los documentos. No se ab
 - **Acceso:** personas, ausencias, guardias de cada residente y rol. **Piso:** letras de guardia, entregas y pacientes a cargo. **Quirófano:** cirugías, festivos, salas y el tablero del jefe. **Base:** fechas, zona de cada hospital, avisos en vivo y guardados.
 - De él usarán: Quirófano, la ausencia y el suplente al programar; Piso, quién cubre a un ausente.
 
-RELEVO 27-dic-2026 (decimocuarta parte)
+RELEVO 27-dic-2026 (decimoquinta parte)
 Pedido en curso: **117**, construir la agenda, en PR chicos y en este orden:
 1. Base: PR 323, **unido**, 1409.
 2. Calendario: PR 325, **unido** (`f15b7eb38`), sin migración.
 3. Capturar: PR 331, rama `claude/agenda-3-capturar`, en `5f3dd215f`: con `develop`, su migración ya es **1417**, y se agregó «al volver con «atrás» se ve lo que dice la dirección» (pedido de Quirófano; `CalendarioServicio` y `e2e/administrativo-direccion-al-volver.spec.ts`, lanzado a mano en CI, sin ver pasar). Acceso y Quirófano lo pasaron antes de esto. **Espera su turno por el número: el PM avisa.**
 4. Avisos: PR 337, rama `claude/agenda-4-avisos`, en `ff4ad9ce6`, con la 3 nueva. **Quirófano lo pasó en `94c462414`.** Se une después del 331.
-5. **Suplente de fuera:** PR 343, con `develop` al día y las dos correcciones de Acceso (`d4fa3ed78`). Esperan el CI y el visto de Acceso; al tenerlos, avisar al PM: pide número final para la 1562 y mandar las capturas de lo que no está en la maqueta («Es la misma persona» y el aviso «ya no tiene acceso»). Piso y Quirófano ya saben lo suyo; la rama de Piso `piso/suplente-de-fuera` sale de esta y ya pasó mi revisión.
+5. **Suplente de fuera:** PR 343, visto de Acceso en `d4fa3ed78` (27-dic). Falta su CI en verde; luego avisar al PM: pide número final para la 1562 y mandarle las capturas de lo que no está en la maqueta («Es la misma persona» y «ya no tiene acceso»). Si al traer `develop` o al renumerar cambia algo más que el número, mandárselo a Acceso. La rama de Piso `piso/suplente-de-fuera` sale de esta y ya pasó mi revisión.
 El PM ya sabe que el 331 y el 337 quedaron listos; el 331 espera el turno que dé el PM.
 Días después de publicar la 1: quitar el permiso directo de `ausentismos`.
 El PM dijo: los e2e largos no se esperan, corren de noche; el aviso de los R1 en la lista se queda.
@@ -113,6 +113,10 @@ PR 5, cómo va:
 Falla ajena, ya avisada al PM: «base-de-datos-horas (07:05)» falla en `1403_entrega_todo_lo_operado.sql:335`, de Piso (PR 305). Comprobado en local con el reloj a las 07:05: falla igual sin las migraciones de la agenda.
 
 Decisiones del PR 3: si chocan los suplentes de guardia al guardar, la base no dice qué día: se avisa, se sueltan los elegidos y se vuelve a leer. Una cirugía que cambia a un festivo se confirma en la misma hoja. Al apagar «se repite» de una serie no se ofrece Deshacer: se perderían los días quitados. «De fuera del servicio» no se pone hasta acordar el acceso por fechas con Acceso. No se crean operaciones nuevas de cirugía. El aviso con «Deshacer» va dentro de la hoja abierta: fuera no se podría tocar.
+
+**118, quinta vuelta (en curso, va primero):** cada opción de Incapacidad tiene su final. «No me han pagado»: solo la indicación. «Error», «Me hacen falta días» y «ST-2»: el paciente llena sus datos y sale un comprobante para su médico (teléfono y carta, con Descargar e Imprimir), con folio propio que no cuenta como queja; dice «refiere», sin diagnóstico; en ST-2 la copia de la ST-7 calificada es obligatoria. Encabezado con los dos logos de Configuración: el del hospital y, en el segundo, el del servicio. Los textos se cambian en Jefe › Textos. Está en la maqueta del mismo enlace al terminar; avisar al PM con máximo dos dudas. No se construye hasta el sí de Ángel.
+
+**120, investigado y contestado al PM el 27-dic, sin corregir nada:** el calendario cuenta a los integrantes de la guardia igual que el censo y la entrega (`cobertura_guardia`), por día y sin tope. Quien entra hoy no sale en los días anteriores; y a un rotante con fecha de fin pasada ya no lo cuentan, pero Personas y Guardias sí lo enseñan (de Acceso). Falta que Ángel diga qué día abrió. Posible arreglo: decir en el detalle «Entró a la guardia el…».
 
 **118, cuarta vuelta: hecha y avisada al PM el 27-dic**, mismo enlace; espera a Ángel (el documento de cambio de médico ya lo aprobó). Cambios: teléfono de exactamente 10 números, correo con formato correcto (al construir, los dos se comprueban también en la base), una sola frase sobre incapacidades y el logo. Duda enviada: hoy el logo es del hospital, no de cada servicio. Dudas enviadas: días que sirve el QR de la solicitud (30 en la maqueta), si la solicitud lleva el folio de la queja (así está) y otra que va solo por mensaje. Al aprobarse, copiarla a `docs/especificacion/origen/maquetas/`.
 

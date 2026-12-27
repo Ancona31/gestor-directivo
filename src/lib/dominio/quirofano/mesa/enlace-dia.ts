@@ -1,7 +1,7 @@
 /**
  * La página pública de la programación quirúrgica (1394; maqueta aprobada por Ángel el 26-dic): lo que ve
- * quien abre la dirección, que es siempre la misma, y cómo va para el moderador. No es el enlace semanal de
- * la colegiada. Sin Next ni React.
+ * quien abre la dirección, que es siempre la misma, y cómo va para el moderador (eso, igual para el enlace
+ * semanal de la colegiada, 1415). Sin Next ni React.
  *
  * Lo que sale es lo de la maqueta y nada más. La base ya no manda afiliación, agregado, edad, sexo,
  * diagnóstico ni códigos; `programacionDelDia` copia campo por campo, así que tampoco pasarían a la
@@ -19,8 +19,13 @@ export const esRutaDiaPublico = (ruta: string) =>
 
 /* ── Para el moderador ────────────────────────────────────────────────────── */
 
-export type AccionEnlaceDia = "compartir" | "encender" | "cambiar" | "apagar";
+/** Las dos direcciones fijas: la de la programación liberada (1394) y la semanal de la colegiada (1415). */
+export type QueEnlace = "programacion" | "colegiada";
+
+/** «Leer» no la crea; las demás la mueven. */
+export type AccionEnlaceDia = "leer" | "compartir" | "encender" | "cambiar" | "apagar";
 export const ACCIONES_ENLACE_DIA: readonly AccionEnlaceDia[] = [
+  "leer",
   "compartir",
   "encender",
   "cambiar",
@@ -43,6 +48,10 @@ export interface EnlaceDia {
   sinCopia: boolean;
   /** Ya no era el que se tenía a la vista: no se tocó nada y este es el de ahora. Quién lo movió y cuándo. */
   choque: { por: QuienCambio | null; en: string | null } | null;
+  /** Solo la de la colegiada: «Enviar solo al cerrar». */
+  envioAutomatico?: boolean;
+  /** Solo la de la colegiada: aún no se crea, pero abren los que se repartieron para una semana. */
+  deSemana?: boolean;
 }
 
 /** «Lo apagó Dra. Cámara · 10:42, hace 2 min. Así está ahora.» `antes`: el que se tenía a la vista. */
@@ -54,17 +63,22 @@ export function avisoDeChoque(
 ): string {
   if (!e.choque?.por) return "Alguien lo cambió mientras lo veías. Así está ahora.";
   const { por } = e.choque;
-  // `por` es quien lo movió al último. Solo si nadie ha movido el nuevo es también quien lo cambió.
+  // `por` es quien lo movió al último. Solo si nadie ha movido el nuevo es también quien lo cambió (que nace
+  // apagado si el de antes lo estaba).
   const loCambio = e.visto?.id !== antes?.id && e.visto?.movimiento === 0;
-  const [tu, el] = e.apagado
-    ? ["lo apagaste", "Lo apagó"]
-    : loCambio
-      ? ["lo cambiaste por otro", "Lo cambió por otro"]
+  const [tu, el] = loCambio
+    ? ["lo cambiaste por otro", "Lo cambió por otro"]
+    : e.apagado
+      ? ["lo apagaste", "Lo apagó"]
       : ["lo encendiste", "Lo encendió"];
   const cuando = quienYCuando({ por: null, en: e.choque.en }, zona, ahora);
   const quien = por.tu ? `Ya ${tu} tú` : `${el} ${quienCorto(por)}`;
   return `${[quien, cuando].filter(Boolean).join(" · ")}. Así está ahora.`;
 }
+
+/** Lo que se dice junto a cambiar la dirección por otra. */
+export const ENLACE_ANTERIOR =
+  "El enlace anterior y su código QR dejan de servir: hay que repartir el nuevo";
 
 /** «argus.ejemplo/dia/k7Qm…»: para reconocerlo; se copia entero. */
 export const direccionCorta = (url: string): string =>

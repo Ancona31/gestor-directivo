@@ -4,7 +4,8 @@ import { headers } from "next/headers";
 import { clienteServidor } from "@/lib/datos/servidor";
 import { leerEstadoColegiada } from "@/lib/datos/quirofano/colegiada";
 import { origenPublico } from "@/lib/servidor/origen";
-import { trasCerrarColegiada, type EnlaceTrasCierre } from "./envio-enlace";
+import type { EnlaceDia } from "@/lib/dominio/quirofano/mesa/enlace-dia";
+import { trasCerrarColegiada } from "./envio-enlace";
 import * as casos from "@/lib/datos/quirofano/colegiada-operaciones";
 import { leerPanelPersonas } from "@/lib/datos/quirofano/colegiada-directorio";
 import { cerrarJunta as cerrarJuntaMesa } from "@/lib/datos/quirofano/mesa/operaciones";
@@ -82,13 +83,13 @@ export async function moverJuntaAccion(
 export async function cerrarColegiadaAccion(
   cicloId: string,
   versionActual?: number | null,
-): Promise<Resultado<{ autorizadas: number; enlace: EnlaceTrasCierre }>> {
+): Promise<Resultado<{ autorizadas: number; enlace: EnlaceDia | null }>> {
   const cliente = await clienteServidor();
   const r = await casos.cerrarColegiada(cliente, cicloId, versionActual);
   if (!r.ok) return r;
-  // E4C: el acta ya nació en la base (al cerrar); aquí el enlace público del ciclo y su envío
-  // (envio-enlace.ts). Nunca tumba el cierre.
-  const enlace = await trasCerrarColegiada(cliente, cicloId, origenPublico(await headers()));
+  // E4C: el acta ya nació en la base (al cerrar); aquí el enlace público (envio-enlace.ts). Nunca tumba
+  // el cierre.
+  const enlace = await trasCerrarColegiada(cliente, origenPublico(await headers()));
   return { ok: true, autorizadas: r.autorizadas, enlace };
 }
 
@@ -96,13 +97,13 @@ export async function cerrarColegiadaAccion(
 
 /**
  * Cerrar la junta desde la mesa (paso 5): lo apartado y propuesto queda confirmado y se congela el
- * acta; como el cierre del ciclo, deja creado el enlace público con su envío encargado (si el
+ * acta; como el cierre del ciclo, deja listo el enlace público (si el
  * moderador no lo apagó). El enlace nunca tumba el cierre.
  */
 export async function cerrarJuntaMesaAccion(d: Parameters<typeof cerrarJuntaMesa>[1]) {
   const cliente = await clienteServidor();
   const r = await cerrarJuntaMesa(cliente, d);
-  if (r.ok) await trasCerrarColegiada(cliente, d.cicloId, origenPublico(await headers()));
+  if (r.ok) await trasCerrarColegiada(cliente, origenPublico(await headers()));
   return r;
 }
 
