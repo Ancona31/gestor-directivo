@@ -412,7 +412,7 @@ export const textoGuardias = (n: number): string => `${n} ${n === 1 ? "guardia" 
 export const entraEl = (l: Leido, p: Pick<PersonaCaptura, "id" | "deFuera">, dia: string) =>
   !p.deFuera || l.ausencias.some((a) => a.suplente?.id === p.id && dentro(a, dia));
 
-/** Lo mismo que pide la base para darlo de alta (app.suplente_de_fuera, 1562). */
+/** Lo mismo que pide la base para darlo de alta (app.suplente_de_fuera, 1441). */
 export const fueraListo = ({ nombre, matricula }: SuplenteDeFuera): boolean =>
   nombre.trim().length >= 3 && /^\d{5,12}$/.test(matricula.replace(/[\s.-]/g, ""));
 

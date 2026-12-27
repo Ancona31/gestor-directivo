@@ -1,0 +1,164 @@
+import type { ClienteSupabase } from "@/lib/datos/cookies";
+import {
+  leerAtencion as leer,
+  type AccionTele,
+  type Atencion,
+  type ParteDelHorario,
+} from "@/lib/dominio/atencion";
+import type { TextosGuardados } from "@/lib/dominio/atencion-incapacidad";
+import type { Visto } from "@/lib/dominio/guardado";
+import type { Json } from "@/tipos/bd";
+import {
+  bien,
+  mal,
+  malPorChoque,
+  malRefrescando,
+  mensajeDeBase,
+  type Resultado,
+  type Salida,
+  type SesionJefe,
+} from "./jefatura/comun";
+import { guardarConfiguracion } from "./jefatura/configuracion";
+
+/**
+ * Atención a pacientes, del lado del jefe (1432; docs/especificacion/atencion-a-pacientes.md §5): los turnos de hoy, llamar y
+ * cerrar, el horario y la dirección de la tele. El servicio sale siempre de la sesión.
+ */
+
+export async function leerAtencion({ cliente }: SesionJefe): Promise<Atencion> {
+  const { data, error } = await cliente.schema("app").rpc("atencion_del_dia");
+  if (error) throw new Error(`No se pudieron leer los turnos: ${error.message}`);
+  return leer(data);
+}
+
+/** Cierra al que está con el jefe (`visto`; null, nadie) y llama a `turno` o, sin él, al que sigue. */
+export async function pasarTurno(
+  { cliente }: SesionJefe,
+  turno: string | null,
+  visto: string | null,
+  clave: string,
+): Promise<Salida<{ ahora: string | null }>> {
+  const { data, error } = await cliente.schema("app").rpc("fn_pasar_turno", {
+    p_turno: turno ?? undefined,
+    p_visto: visto ?? undefined,
+    p_clave: clave,
+  });
+  if (error) return mal(mensajeDeBase(error));
+  const r = data as { ahora?: string | null; choque?: true };
+  if (r.choque)
+    return malRefrescando("Alguien más ya movió los turnos. Mira cómo quedaron y vuelve a tocar.");
+  return bien({ ahora: r.ahora ?? null });
+}
+
+/** `parte`: la que no se guardó; las de antes ya quedaron. */
+export type ResultadoDelHorario = Resultado & { parte?: number };
+
+/** Cada parte por su lado y en orden; se detiene en la primera que no se pueda. */
+export async function guardarHorario(
+  s: SesionJefe,
+  partes: ParteDelHorario[],
+): Promise<{ resultado: ResultadoDelHorario; refrescar: boolean }> {
+  for (const [parte, p] of partes.entries()) {
+    const salida = await guardarParte(s, p);
+    if (!salida.resultado.ok)
+      return {
+        resultado: { ...salida.resultado, parte },
+        refrescar: salida.refrescar || parte > 0,
+      };
+  }
+  return bien(undefined);
+}
+
+async function guardarParte(s: SesionJefe, p: ParteDelHorario): Promise<Salida<unknown>> {
+  if (p.que === "horario") return guardarConfiguracion(s, p.nuevo, p);
+  const app = s.cliente.schema("app");
+  const lo = { p_visto: p.visto as unknown as Json, p_clave: p.clave };
+  // Nulo quita el límite o regresa al mensaje de fábrica; los tipos generados no lo dicen.
+  const { error } =
+    p.que === "dia"
+      ? await app.rpc("fn_limite_de_turnos", {
+          p_fecha: p.fecha,
+          p_cupo: p.nuevo.cupo as number,
+          ...lo,
+        })
+      : await app.rpc("fn_mensaje_de_turnos", { p_mensaje: p.nuevo.mensaje as string, ...lo });
+  return error ? (malPorChoque(error) ?? mal(mensajeDeBase(error))) : bien(undefined);
+}
+
+export interface TeleNueva {
+  id: string;
+  hash: string;
+  version: number;
+}
+
+/** La base guarda solo la huella; la dirección la arma privilegiado/enlace-de-la-tele.ts. */
+export function enlaceEnLaBase(
+  cliente: ClienteSupabase,
+  funcion: "fn_enlace_de_la_tele" | "fn_enlace_del_paciente",
+  accion: AccionTele,
+  visto: string | null,
+  nueva?: TeleNueva,
+) {
+  return cliente.schema("app").rpc(funcion, {
+    p_accion: accion,
+    p_visto: visto ?? undefined,
+    ...(nueva ? { p_id: nueva.id, p_hash: nueva.hash, p_version: nueva.version } : {}),
+  });
+}
+
+/** `visto`: lo que ya se le había contestado cuando se abrió; null, nada. */
+export interface ContestarCaso {
+  caso: string;
+  texto: string;
+  visto: string | null;
+  clave: string;
+}
+
+export async function contestarCaso({ cliente }: SesionJefe, c: ContestarCaso): Promise<Salida> {
+  const { data, error } = await cliente.schema("app").rpc("fn_contestar_caso", {
+    p_caso: c.caso,
+    p_texto: c.texto,
+    p_visto: c.visto ?? undefined,
+    p_clave: c.clave,
+  });
+  if (error) return mal(mensajeDeBase(error));
+  if ((data as { choque?: true }).choque)
+    return malRefrescando(
+      "Alguien más ya le contestó. Abre el caso otra vez para ver qué le dijo.",
+    );
+  return bien(undefined);
+}
+
+export interface RespuestasDelJefe {
+  nuevo: { respuestas: string[] };
+  visto: Visto<{ respuestas: string[] | null }>;
+  clave: string;
+}
+
+export async function guardarRespuestas(
+  { cliente }: SesionJefe,
+  r: RespuestasDelJefe,
+): Promise<Salida> {
+  const { error } = await cliente.schema("app").rpc("fn_respuestas_de_atencion", {
+    p_respuestas: r.nuevo.respuestas,
+    p_visto: r.visto as unknown as Json,
+    p_clave: r.clave,
+  });
+  return error ? (malPorChoque(error) ?? mal(mensajeDeBase(error))) : bien(undefined);
+}
+
+/** Solo las opciones que cambió. `visto`: cómo estaban; null, la de fábrica. */
+export interface TextosDelJefe {
+  nuevo: TextosGuardados;
+  visto: Visto<TextosGuardados>;
+  clave: string;
+}
+
+export async function guardarTextos({ cliente }: SesionJefe, t: TextosDelJefe): Promise<Salida> {
+  const { error } = await cliente.schema("app").rpc("fn_textos_de_incapacidad", {
+    p_nuevo: t.nuevo as unknown as Json,
+    p_visto: t.visto as unknown as Json,
+    p_clave: t.clave,
+  });
+  return error ? (malPorChoque(error) ?? mal(mensajeDeBase(error))) : bien(undefined);
+}

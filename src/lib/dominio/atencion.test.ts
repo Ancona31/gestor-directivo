@@ -1,0 +1,134 @@
+import { describe, expect, it } from "vitest";
+import {
+  anuncioDelDia,
+  errorDelHorario,
+  esRutaTele,
+  leerAtencion,
+  leerTele,
+  mensajeDeFabrica,
+  resumenDeTurnos,
+  type TurnosDeHoy,
+} from "./atencion";
+
+const config = { dias: [1, 2, 3, 4, 5], abre: "08:00", cierra: "11:00", cupo: 20 };
+// Lunes 28 de diciembre de 2026.
+const lunes: TurnosDeHoy = {
+  hoy: "2026-12-28",
+  config,
+  mensaje: null,
+  cerrados: [],
+  cupo: 20,
+  quedan: 6,
+};
+
+describe("lo que dice la tele", () => {
+  it("cuántos quedan y a qué hora", () => {
+    expect(anuncioDelDia(lunes)).toEqual({
+      dibujo: "reloj",
+      titulo: "Quedan 6 de 20 turnos",
+      texto: "Sáquelo con el QR, de 8:00 a 11:00.",
+    });
+    expect(anuncioDelDia(lunes, false).texto).toMatch("Pida el suyo en jefatura");
+    expect(anuncioDelDia({ ...lunes, quedan: 1 }).titulo).toBe("Queda 1 de 20 turnos");
+  });
+
+  it("cuando se acaban, lo que escribió el jefe o cuándo regresar", () => {
+    const sin = { ...lunes, quedan: 0 };
+    expect(anuncioDelDia(sin)).toEqual({
+      dibujo: "aviso",
+      titulo: "Ya no hay turnos hoy",
+      texto: "Regrese mañana desde las 8:00.",
+    });
+    expect(anuncioDelDia({ ...sin, mensaje: "Vuelva el lunes." }).texto).toBe("Vuelva el lunes.");
+  });
+
+  it("el de fábrica nunca manda a un día en que no se atiende", () => {
+    const viernes = { ...lunes, hoy: "2027-01-01" };
+    expect(mensajeDeFabrica(viernes)).toBe("Regrese el lunes desde las 8:00.");
+    expect(mensajeDeFabrica({ ...lunes, cerrados: ["2026-12-29"] })).toBe(
+      "Regrese el miércoles desde las 8:00.",
+    );
+    const soloLunes = { ...config, dias: [1], abre: "13:00" };
+    expect(mensajeDeFabrica({ ...lunes, config: soloLunes })).toBe(
+      "Regrese el lunes 4 de enero desde las 13:00.",
+    );
+    expect(mensajeDeFabrica({ ...lunes, config: null })).toBe(
+      "Pregunte en jefatura cuándo hay turnos.",
+    );
+  });
+
+  const QR = { lado: 1, d: "M0 0h1v1h-1z" };
+  it("a la tele solo sale lo de la lista, aunque la base mande de más", () => {
+    const tele = leerTele(
+      {
+        estado: "abierta",
+        ...lunes,
+        ahora: { numero: 11, quien: "Rosa M.", nombre: "Rosa Marea Sol", motivo: "conflicto" },
+        siguen: [{ numero: 12, quien: "Iván C.", nss: "0" }],
+        quedan: 6,
+      },
+      QR,
+    );
+    expect(tele).toEqual({
+      estado: "abierta",
+      ahora: { numero: 11, quien: "Rosa M." },
+      siguen: [{ numero: 12, quien: "Iván C." }],
+      anuncio: anuncioDelDia(lunes),
+      qr: QR,
+      quedan: true,
+    });
+    expect(leerTele(null, null)).toEqual({ estado: "no_disponible" });
+    expect(leerTele({ estado: "espera", ahora: {} }, null)).toEqual({ estado: "espera" });
+  });
+
+  it("su ruta", () => {
+    expect(["/tele/x", "/tele", "/telefono", "/"].map(esRutaTele)).toEqual([
+      true,
+      true,
+      false,
+      false,
+    ]);
+  });
+});
+
+describe("el jefe", () => {
+  it("lee los turnos de hoy", () => {
+    const a = leerAtencion({
+      ...lunes,
+      dias: { "2026-12-29": 5 },
+      aviso_min: 30,
+      turnos: [
+        {
+          id: "x",
+          numero: 1,
+          nombre: "Rosa Marea",
+          motivo: "piso",
+          fuera_de_cupo: true,
+          tomado_en: "2026-12-28T14:00:00Z",
+          llamado_en: null,
+        },
+      ],
+    });
+    expect(a).toMatchObject({
+      avisoMin: 30,
+      dias: { "2026-12-29": 5 },
+      turnos: [{ numero: 1, fueraDeCupo: true, llamado: null }],
+    });
+    expect(leerAtencion({ ...lunes }).avisoMin).toBe(20);
+  });
+
+  it("resume el horario", () => {
+    expect(resumenDeTurnos(lunes)).toBe("8:00 a 11:00 · quedan 6 de 20");
+    expect(resumenDeTurnos({ ...lunes, quedan: 0 })).toBe("Ya no hay turnos · 20 de 20");
+    expect(resumenDeTurnos({ ...lunes, cupo: 0, quedan: 0 })).toBe("Hoy no hay turnos");
+    expect(resumenDeTurnos({ ...lunes, config: null })).toBe("Sin horario de turnos");
+  });
+
+  it("revisa el horario antes de guardarlo", () => {
+    const bien = { config, dias: { "2026-12-29": 0 }, mensaje: "" };
+    expect(errorDelHorario(bien)).toBeNull();
+    expect(errorDelHorario({ ...bien, dias: { "2026-12-29": 501 } })).toMatch("0 a 500");
+    expect(errorDelHorario({ ...bien, mensaje: "ab" })).toMatch("3 a 80");
+    expect(errorDelHorario({ ...bien, config: { ...config, cupo: Number.NaN } })).toMatch("cupo");
+  });
+});

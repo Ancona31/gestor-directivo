@@ -65,7 +65,7 @@ RELEVO 27-dic-2026 (trigésima quinta parte, 14:50 UTC)
 - 369: `develop` unido en local (`wt-b6`), sin conflictos. Pasan 1438, 1434, 1436, 1437, 1409, 999, 690, 1486, 1487, guardados, tipos y `verificar`; faltan las unitarias y subir.
 - 366 y 367: unidos con `develop` y la 369, y renombrados, en local (`wt-a2` y `wt-a3`). Tipos y `verificar` pasan; sus pruebas SQL corren en `b2` y `b3n`. Al entrar la 369 aplastada: unir y `merge -s ours`.
 
-**343** (`claude/agenda-5-suplente-fuera`): CI en verde y `bd:todo` completo sin fallas, ya con `develop` y el 353. Acceso ya pasó esa unión. Con `develop` choca de nuevo solo `lib/separacion_por_grupo.sql`: al unir, correr la 1487 y poner sus cuentas. El PM da el número cuando Ángel apruebe las capturas; mientras, 1562.
+**343** (`claude/agenda-5-suplente-fuera`): CI en verde y `bd:todo` completo sin fallas, ya con `develop` y el 353. Acceso ya pasó esa unión. Con `develop` choca de nuevo solo `lib/separacion_por_grupo.sql`: al unir, correr la 1487 y poner sus cuentas. El PM da el número cuando Ángel apruebe las capturas; mientras, 1441.
 
 **120: PR 369** (`claude/agenda-6-entro-a-la-guardia`, local `be9ba2556` en `wt-b6`, sin subir; en el PR sigue `73d777ea4`), migración **1438**: Piso lo pasó en `bba62c6bc`; después se puso el `offset 0` que recomendó (su prueba, 1409 y 999 pasan). CI en verde. Entra después del 377 de Acceso, que lleva juntos el 360 y el 372. Traer `develop` una sola vez, cuando el PM avise.
 

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { validarAgregado } from "@/lib/dominio/agregado";
 import { validarNss } from "@/lib/dominio/nss";
 import { trazoCode128 } from "./CodigoBarras";
-import { trazoQR } from "./CodigoQR";
+import { trazoQR } from "./trazo-qr";
 import { DocumentoPDF } from "./DocumentoPDF";
 import { logoDePrueba } from "./logoDePrueba";
 import { MEMBRETE_DE_FABRICA, aclarar, colorSeguro, textoSobre } from "./membrete";

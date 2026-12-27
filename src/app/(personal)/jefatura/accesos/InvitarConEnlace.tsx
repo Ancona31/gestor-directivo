@@ -6,6 +6,7 @@ import {
   Alerta,
   Aviso,
   Boton,
+  EnlaceTransicion,
   FilaLista,
   Hoja,
   Insignia,
@@ -14,6 +15,7 @@ import {
   clases,
 } from "@/componentes/ui";
 import { trazoQr } from "@/lib/acceso/qr";
+import { RUTA_SOLICITUDES } from "@/lib/navegacion/configuracion";
 import { cambiarEnlace, recibirSolicitudes } from "./acciones-registro";
 import { guardarAccion } from "@/lib/navegacion/acciones";
 
@@ -58,30 +60,7 @@ export function InvitarConEnlace({
     setEncendido(recibe);
   }
 
-  async function copiar() {
-    try {
-      await navigator.clipboard.writeText(url);
-      alAviso("Enlace copiado.");
-    } catch {
-      alError("No se pudo copiar. Mantén presionado el enlace para copiarlo.");
-    }
-  }
-
-  async function compartir() {
-    if (typeof navigator.share === "function") {
-      try {
-        await navigator.share({
-          title: `Pide tu acceso · ${servicio}`,
-          text: "Pide tu acceso a Argus con este enlace:",
-          url,
-        });
-      } catch {
-        // Cancelado por la persona: nada.
-      }
-      return;
-    }
-    await copiar();
-  }
+  const { copiar, compartir } = useEnlace(url, servicio, alAviso, alError);
 
   function alternar(valor: boolean) {
     setEncendido(valor);
@@ -113,7 +92,7 @@ export function InvitarConEnlace({
         pie={
           encendido
             ? "Si se filtra fuera del hospital, cámbialo: el anterior deja de servir. Las solicitudes que ya llegaron se quedan. Con 30 esperando, el enlace deja de recibir hasta que revises."
-            : "Apagarlo no afecta a nadie que ya entra, ni a «Agregar personas», ni a la dirección del hospital."
+            : "Apagarlo no afecta a nadie que ya entra ni a la dirección del hospital."
         }
       >
         <li className="grid grid-cols-1 gap-4 p-4 sm:grid-cols-[200px_minmax(0,1fr)] sm:items-center">
@@ -238,6 +217,127 @@ export function InvitarConEnlace({
         ]}
       />
 
+      <ImprimirCartel
+        abierto={cartel}
+        alCerrar={() => setCartel(false)}
+        url={url}
+        host={host}
+        codigo={codigo}
+        servicio={servicio}
+        hospital={hospital}
+      />
+    </section>
+  );
+}
+
+/** Compartir el enlace (el menú del teléfono; en computadora, copia) y copiarlo. */
+function useEnlace(
+  url: string,
+  servicio: string,
+  alAviso: (texto: string) => void,
+  alError: (texto: string) => void,
+) {
+  async function copiar() {
+    try {
+      await navigator.clipboard.writeText(url);
+      alAviso("Enlace copiado.");
+    } catch {
+      alError("No se pudo copiar. Mantén presionado el enlace para copiarlo.");
+    }
+  }
+
+  async function compartir() {
+    if (typeof navigator.share === "function") {
+      try {
+        await navigator.share({
+          title: `Pide tu acceso · ${servicio}`,
+          text: "Pide tu acceso a Argus con este enlace:",
+          url,
+        });
+      } catch {
+        // Cancelado por la persona: nada.
+      }
+      return;
+    }
+    await copiar();
+  }
+
+  return { copiar, compartir };
+}
+
+/**
+ * El enlace de registro en Residentes y Médicos de base (maqueta del pedido 120): nadie se agrega a
+ * mano, quien falta se registra. El interruptor y «Cambiar enlace…» siguen en Solicitudes.
+ */
+export function EnlaceDeRegistro({
+  codigo,
+  recibe,
+  origen,
+  servicio,
+  hospital,
+  texto,
+  alAviso,
+  alError,
+}: {
+  codigo: string;
+  recibe: boolean;
+  origen: string;
+  servicio: string;
+  hospital: string;
+  /** Para quién es y qué pasa después. */
+  texto: string;
+  alAviso: (texto: string) => void;
+  alError: (texto: string) => void;
+}) {
+  const [cartel, setCartel] = useState(false);
+  const url = `${origen}/r/${codigo}`;
+  const host = origen.replace(/^https?:\/\//, "");
+  const { copiar, compartir } = useEnlace(url, servicio, alAviso, alError);
+  return (
+    <section
+      aria-label="Enlace de registro"
+      data-enlace-de-registro=""
+      className="esquina-continua grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2.5 rounded-grupo bg-superficie px-4 py-3.5 sm:gap-x-4"
+    >
+      <Qr valor={url} apagado={!recibe} className="w-24 p-2 sm:row-span-2 sm:w-28" />
+      <div className="flex min-w-0 flex-col gap-0.5 sm:self-end">
+        <p className="text-cuerpo font-semibold text-texto select-all" data-enlace-invitacion="">
+          <span className="[overflow-wrap:anywhere]">{host}/</span>
+          <wbr />
+          <span className="whitespace-nowrap">r/{codigo}</span>
+        </p>
+        <p className="text-subencabezado text-pretty text-texto-secundario">
+          {recibe ? (
+            texto
+          ) : (
+            <>
+              El enlace está apagado: no recibe solicitudes. Enciéndelo en{" "}
+              <EnlaceTransicion href={RUTA_SOLICITUDES} className="text-acento">
+                Solicitudes
+              </EnlaceTransicion>
+              .
+            </>
+          )}
+        </p>
+      </div>
+      {recibe ? (
+        <div className="col-span-2 flex flex-wrap gap-2 *:flex-auto sm:col-span-1 sm:col-start-2 sm:self-start sm:*:flex-none">
+          <Boton tamano="compacto" onClick={() => void compartir()}>
+            Compartir
+          </Boton>
+          <Boton tamano="compacto" variante="tintado" onClick={() => void copiar()}>
+            Copiar
+          </Boton>
+          <Boton
+            tamano="compacto"
+            variante="tintado"
+            onClick={() => setCartel(true)}
+            data-imprimir-cartel=""
+          >
+            Imprimir cartel
+          </Boton>
+        </div>
+      ) : null}
       <ImprimirCartel
         abierto={cartel}
         alCerrar={() => setCartel(false)}

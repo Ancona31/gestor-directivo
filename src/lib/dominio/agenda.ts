@@ -65,6 +65,8 @@ export interface GuardiaAgenda {
   cubren: ResidenteAgenda[];
   faltan: (ResidenteAgenda & { hasta: string })[];
   suplente: ResidenteAgenda | null;
+  /** En un día que ya pasó: los de hoy que todavía no estaban. No cuentan como integrantes de ese día. */
+  entraron?: (ResidenteAgenda & { desde: string })[];
   /** Quedan menos del mínimo o nadie de grado alto. */
   corta?: boolean;
 }
@@ -125,7 +127,7 @@ export interface PeriodoDeFuera {
   desde: string;
   hasta: string;
   cuando: "ahora" | "despues" | "antes";
-  /** El primer día que se le puede dar su código, que dura 7 días (app.persona_para_codigo, 1562). */
+  /** El primer día que se le puede dar su código, que dura 7 días (app.persona_para_codigo, 1441). */
   codigoDesde: string;
 }
 

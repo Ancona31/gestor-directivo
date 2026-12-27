@@ -193,7 +193,7 @@ test.describe("escritorio 1280", () => {
     // La misma barra. Además de lo del médico de base, el jefe tiene el concentrado de solicitudes,
     // la colegiada y la configuración.
     expect(await contenidoDeBarra(page)).toEqual(enPiso);
-    expect(enPiso.destinos.slice(-7)).toEqual([
+    expect(enPiso.destinos.slice(-8)).toEqual([
       "Mi servicio",
       "Solicitudes",
       "Solicitar cirugía",
@@ -201,6 +201,7 @@ test.describe("escritorio 1280", () => {
       "Colegiada",
       "Ajustes de quirófano",
       "Calendario",
+      "Atención a pacientes",
     ]);
   });
 });

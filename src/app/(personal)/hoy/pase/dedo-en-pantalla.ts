@@ -19,18 +19,29 @@ function poner(v: boolean) {
   tocando = v;
   oyentes.forEach((f) => f());
 }
-const tocar = () => {
+const tocar = (e: TouchEvent) => {
   clearTimeout(reloj);
   poner(true);
+  // Si lo que se tocó sale de la pantalla antes de soltar, el final del toque le llega solo a él.
+  const tocado = e.target;
+  const fin = (x: Event) => {
+    soltar(x as TouchEvent);
+    if ((x as TouchEvent).targetTouches.length > 0) return;
+    tocado?.removeEventListener("touchend", fin);
+    tocado?.removeEventListener("touchcancel", fin);
+  };
+  tocado?.addEventListener("touchend", fin, { passive: true });
+  tocado?.addEventListener("touchcancel", fin, { passive: true });
 };
 const soltar = (e: TouchEvent) => {
   if (e.touches.length > 0) return;
   clearTimeout(reloj);
   reloj = setTimeout(() => poner(false), TRAS_SOLTAR_MS);
 };
+export const hayDedo = () => tocando;
 const opciones = { capture: true, passive: true } as const;
 
-function suscribir(alCambiar: () => void) {
+export function seguirElDedo(alCambiar: () => void) {
   if (oyentes.size === 0) {
     document.addEventListener("touchstart", tocar, opciones);
     document.addEventListener("touchend", soltar, opciones);
@@ -50,11 +61,7 @@ function suscribir(alCambiar: () => void) {
 
 /** `valor` (texto plano), sin cambiar mientras haya un dedo en la pantalla. `de`: a quién pertenece. */
 export function useQuietoBajoElDedo<T>(valor: T, de: string): T {
-  const conDedo = useSyncExternalStore(
-    suscribir,
-    () => tocando,
-    () => false,
-  );
+  const conDedo = useSyncExternalStore(seguirElDedo, hayDedo, () => false);
   const clave = `${de}|${JSON.stringify(valor)}`;
   const [visto, setVisto] = useState({ clave, de, valor });
   const detenido = conDedo && visto.de === de;

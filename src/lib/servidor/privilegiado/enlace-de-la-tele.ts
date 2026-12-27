@@ -1,0 +1,145 @@
+import { createHmac, randomUUID } from "node:crypto";
+import { enlaceEnLaBase } from "@/lib/datos/atencion";
+import { bien, mal, mensajeDeBase, type Salida, type SesionJefe } from "@/lib/datos/jefatura/comun";
+import {
+  leerTele,
+  RUTA_TELE,
+  type AccionTele,
+  type EnlaceDeLaTele,
+  type EnlaceDelPaciente,
+  type LoDeLaTele,
+} from "@/lib/dominio/atencion";
+import { RUTA_PACIENTE } from "@/lib/dominio/atencion-paciente";
+import { TOKEN_ENLACE } from "@/lib/dominio/quirofano/acta-colegiada";
+import { clientePrivilegiado } from "./cliente";
+import { hashDeToken } from "./enlace-colegiada";
+import { PREFIJO_DEL_PACIENTE, qrDelDia } from "./entrada-del-paciente";
+import { comoBytea, esFaltaDePimienta, pimientas } from "./pimienta";
+
+/**
+ * Las direcciones fijas que maneja el jefe, la de la tele de turnos (1432) y la del paciente (1439), con el mismo trato que las de Quirófano (1394): el token es
+ * HMAC-SHA256(pimienta del servidor, «argus:tele-de-turnos:<id>»), la base guarda SOLO su sha256 y, como sale del id, la misma
+ * dirección se puede volver a copiar cuando sea.
+ *
+ * Sin ids libres:
+ *  - Jefe (`enlaceDeLaTele` y `enlaceDelPaciente`): recibe la sesión del jefe ya comprobada (`SesionJefe`); la base la vuelve a revisar y toma de
+ *    ella el servicio. Aquí no se usa la clave de servicio.
+ *  - La tele (`leerLaTele`): la «sesión» es el token. PRIMERO su forma y solo entonces, con la clave de servicio,
+ *    app.tele_de_turnos, que busca por la huella, frena por origen a quien prueba direcciones y contesta lo mismo si no
+ *    existe o se cambió.
+ */
+
+const PREFIJO = "argus:tele-de-turnos:";
+
+const tokenDe = (prefijo: string, id: string, pimienta: Buffer): string =>
+  createHmac("sha256", pimienta)
+    .update(prefijo + id)
+    .digest("base64url");
+export const tokenDeLaTele = (id: string, pimienta: Buffer) => tokenDe(PREFIJO, id, pimienta);
+
+const TELE = { prefijo: PREFIJO, ruta: RUTA_TELE, funcion: "fn_enlace_de_la_tele" } as const;
+const PACIENTE = {
+  prefijo: PREFIJO_DEL_PACIENTE,
+  ruta: RUTA_PACIENTE,
+  funcion: "fn_enlace_del_paciente",
+} as const;
+
+/** Null: a este servidor le falta su clave. */
+function lasClaves(): ReturnType<typeof pimientas> | null {
+  try {
+    return pimientas();
+  } catch (e) {
+    if (esFaltaDePimienta(e)) return null;
+    throw e;
+  }
+}
+
+export function enlaceDeLaTele(
+  s: SesionJefe,
+  accion: AccionTele,
+  visto: string | null,
+  origen: string,
+): Promise<Salida<EnlaceDeLaTele>> {
+  return enlaceDe(TELE, s, accion, visto, origen, () => ({}));
+}
+
+/** La misma que trae el QR de la tele, sin el sello del día: con ella no se saca turno. */
+export function enlaceDelPaciente(
+  s: SesionJefe,
+  accion: AccionTele,
+  visto: string | null,
+  origen: string,
+): Promise<Salida<EnlaceDelPaciente>> {
+  return enlaceDe(PACIENTE, s, accion, visto, origen, (o) => ({
+    hospital: String(o.hospital ?? ""),
+    servicio: String(o.servicio ?? ""),
+  }));
+}
+
+async function enlaceDe<Mas extends object>(
+  { prefijo, ruta, funcion }: typeof TELE | typeof PACIENTE,
+  s: SesionJefe,
+  accion: AccionTele,
+  visto: string | null,
+  origen: string,
+  mas: (o: Record<string, unknown>) => Mas,
+): Promise<Salida<EnlaceDeLaTele & Mas>> {
+  const claves = lasClaves();
+  if (!claves && accion !== "leer")
+    return mal(
+      "El servidor no tiene su clave para armar direcciones. Avisa a quien lo administra.",
+    );
+  const id = randomUUID();
+  const { data, error } = await enlaceEnLaBase(
+    s.cliente,
+    funcion,
+    accion,
+    visto,
+    claves && accion !== "leer"
+      ? {
+          id,
+          hash: comoBytea(hashDeToken(tokenDe(prefijo, id, claves.vigente.bytes))),
+          version: claves.vigente.version,
+        }
+      : undefined,
+  );
+  if (error) return mal(mensajeDeBase(error));
+  const { enlace, choque } = data as unknown as {
+    enlace: { id: string; version_clave: number } | null;
+    choque?: true;
+  };
+  if (choque)
+    return {
+      resultado: {
+        ok: false,
+        error: "Alguien más ya cambió la dirección. La que ves ahora es la nueva.",
+      },
+      refrescar: true,
+    };
+  const clave =
+    enlace && [claves?.vigente, claves?.anterior].find((x) => x?.version === enlace.version_clave);
+  return bien({
+    ...mas(data as Record<string, unknown>),
+    id: enlace?.id ?? null,
+    url:
+      enlace && clave
+        ? `${origen.replace(/\/+$/, "")}${ruta}/${tokenDe(prefijo, enlace.id, clave.bytes)}`
+        : null,
+  });
+}
+
+/** Lo que enseña la tele. Un token con otra forma no llega a la base. `ip`: para el freno. */
+export async function leerLaTele(
+  token: string,
+  ip: string | null,
+  origen: string,
+): Promise<LoDeLaTele> {
+  if (!TOKEN_ENLACE.test(token)) return { estado: "no_disponible" };
+  const hash = comoBytea(hashDeToken(token));
+  const { data, error } = await clientePrivilegiado()
+    .schema("app")
+    .rpc("tele_de_turnos", { p_hash: hash, p_ip: ip ?? "" });
+  if (error) throw new Error("No se pudo leer la tele.");
+  const { estado, hoy } = data as { estado: string; hoy?: string };
+  return leerTele(data, estado === "abierta" && hoy ? await qrDelDia(hash, hoy, origen) : null);
+}
