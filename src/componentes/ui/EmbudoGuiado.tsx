@@ -50,6 +50,7 @@ import {
 import { prefiereMenosMovimiento, RESORTES } from "./resorte";
 import { ResorteCompositor, type ObjetivoCompositor } from "./resorte-compositor";
 import { cancelPropio } from "./cancelar-dialogo";
+import { mostrarDialogo, olvidarTurno } from "./orden-de-dialogos";
 
 const ESCRITORIO = "(min-width: 1024px)";
 const esEscritorio = () =>
@@ -221,6 +222,7 @@ export function EmbudoGuiado({
   useLayoutEffect(() => {
     const d = dialogo.current;
     if (!d || !montado) return;
+    if (!abierto) olvidarTurno(d);
     const alCerrarse = () => {
       if (d.open) d.close();
       setMontado(false);
@@ -229,7 +231,7 @@ export function EmbudoGuiado({
     const r = obtener();
     if (abierto && !d.open) {
       d.inert = false;
-      d.showModal();
+      mostrarDialogo(d);
       r.fijar(0);
       r.ir(1, esEscritorio() ? RESORTES.modal : { amortiguacion: 1, respuesta: 0.4 });
     } else if (!abierto && d.open) {

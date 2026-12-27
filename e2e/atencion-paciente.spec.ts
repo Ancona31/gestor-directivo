@@ -302,7 +302,7 @@ test("Queja: solo con el QR de hoy, una al día; pide otro médico, solo la ve e
   await expect(page.getByRole("button", { name: "Que pase" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Contestar" })).toHaveCount(0);
   await page.getByText("Quejas", { exact: true }).click({ force: true });
-  await expect(page.getByText(/^quejas en \d{4}/)).toBeVisible();
+  await expect(page.getByText(/^queja en \d{4}/)).toBeVisible();
   // Las primeras son de hoy: no hay meses antes ni después.
   await expect(page.getByRole("button", { name: "Mes anterior" })).toBeDisabled();
   await expect(page.getByRole("button", { name: "Mes siguiente" })).toBeDisabled();
