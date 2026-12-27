@@ -990,12 +990,14 @@ function primerTiempo(crudo: unknown, clave: string | undefined): PrimerTiempo {
   const r = crudo as {
     pendiente_id: string;
     repetida: boolean;
-    solicitud: { id: string; clave_idempotencia: string | null };
+    solicitud: { id: string; clave_idempotencia: string | null; deshecha_en: string | null };
   };
   return {
     pendienteId: r.pendiente_id,
     solicitudId: r.solicitud.id,
-    cambio: !r.repetida || (!!clave && r.solicitud.clave_idempotencia === clave),
+    cambio:
+      !r.repetida ||
+      (!!clave && r.solicitud.clave_idempotencia === clave && !r.solicitud.deshecha_en),
   };
 }
 

@@ -5,10 +5,11 @@ import { clases, EnlaceTransicion, Icono, type NombreIcono } from "@/componentes
 import { useVisible } from "@/componentes/censo/fotos/imagenes";
 import { useMiniatura } from "@/componentes/censo/fotos/useMiniatura";
 import { VisorFotos } from "@/componentes/censo/fotos/Galeria";
-import type { Adjunto } from "@/lib/dominio/censo";
+import type { Adjunto, SolicitudPendiente } from "@/lib/dominio/censo";
 import { cuadrosDeFotos } from "@/lib/dominio/evolucion-fotos";
 import { fallaDeAccion } from "@/lib/navegacion/acciones";
 import { fotosDelPendienteAccion } from "../../_piso/acciones-adjuntos";
+import { BotonesNoSalio, NoSalioLaHoja } from "../../_piso/formatos/HojaRecienImpresa";
 import { usePiso } from "../../_piso/contexto";
 
 /** Lo que hace el círculo, y el primer botón de la tarjeta abierta: lo mismo, con el mismo nombre. */
@@ -42,6 +43,9 @@ export function PanelDePendiente({
   alAsignar,
   mas,
   compacto,
+  solicitud,
+  recien = false,
+  alNoSalio,
 }: {
   id: string;
   pendienteId: string;
@@ -57,6 +61,11 @@ export function PanelDePendiente({
   mas: { etiqueta: string; marca: string; alTocar: () => void }[];
   /** En las columnas de la computadora la tarjeta casi no tiene orilla: el último botón deja la suya. */
   compacto?: boolean;
+  /** Su impresión, si quien mira la puede regresar: «No se imprimió» y «Dejar pendiente». */
+  solicitud?: SolicitudPendiente | null;
+  /** Recién impresa: van a la vista, sin preguntar «¿No salió la hoja?». */
+  recien?: boolean;
+  alNoSalio?: (reabrir: boolean) => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   // En una tarjeta que se desplaza por dentro, lo recién abierto podía quedar debajo de la orilla.
@@ -130,6 +139,13 @@ export function PanelDePendiente({
             </button>
           ) : null}
         </div>
+      ) : null}
+      {solicitud && alNoSalio ? (
+        recien ? (
+          <BotonesNoSalio texto={texto} alElegir={alNoSalio} />
+        ) : (
+          <NoSalioLaHoja solicitud={solicitud} texto={texto} alElegir={alNoSalio} />
+        )
       ) : null}
       {mas.length ? (
         <div className="-my-1.5 flex flex-wrap gap-x-4">

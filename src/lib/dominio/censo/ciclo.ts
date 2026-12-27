@@ -227,8 +227,16 @@ export function tiempoDe(p: {
 }
 
 /** Lo que se lee de un pendiente en su primer tiempo: «Falta pedir»; el material se elige. */
-export function faltaDelPrimerTiempo(p: { tipo: TipoPendiente }): string {
-  return p.tipo === "material_osteosintesis" ? "Falta elegir" : "Falta pedir";
+export function faltaDelPrimerTiempo(p: {
+  tipo: TipoPendiente;
+  hojaRegresada?: HojaRegresada | null;
+}): string {
+  if (p.tipo === "material_osteosintesis") return "Falta elegir";
+  // Se imprimió y no salió: sale con la misma hoja, sin gastar otro folio.
+  const h = p.hojaRegresada;
+  return h
+    ? `Falta pedir · la hoja ya tiene ${h.folio ? folioCorto(h.folio) : "folio"}`
+    : "Falta pedir";
 }
 
 /** Cómo se cierra el segundo tiempo de un pendiente (labs_tomados: con los resultados). */
@@ -397,15 +405,6 @@ export function hojasRegresadasPorPendiente(entrada: unknown): Map<string, HojaR
     });
   }
   return salida;
-}
-
-/** «La hoja ya tiene folio 000412 · no se imprimió, R1 Tun»: debajo de lo que volvió a «Falta pedir». */
-export function detalleHojaRegresada(h: HojaRegresada): string {
-  const quien = quienCorto(h.por);
-  return [
-    h.folio ? `La hoja ya tiene ${folioCorto(h.folio)}` : "La hoja ya tiene folio",
-    `no se imprimió${quien ? `, ${quien}` : ""}`,
-  ].join(" · ");
 }
 
 function personaDeBase(x: unknown): SolicitudPendiente["por"] {

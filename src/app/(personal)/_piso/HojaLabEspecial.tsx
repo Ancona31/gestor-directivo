@@ -25,6 +25,7 @@ import { agregarResultadoAccion, cerrarPendienteAccion } from "./acciones-ciclo"
 import type { Resultado } from "./acciones";
 import { GrupoAjustes, RenglonCampo } from "./AjustesDelPendiente";
 import { lineaDelTiempo, type PendienteDeHoja, type QuitarDesdeHoja } from "./CicloPendiente";
+import { NoSalioLaHoja, type AlNoSalio } from "./formatos/HojaRecienImpresa";
 import { RecorteDeFoto, RenglonesDeFoto, useFotoDelPendiente } from "./FotoDelPendiente";
 
 /** Lo que se dice si la acción ni siquiera llegó (sin red). */
@@ -35,6 +36,7 @@ export function HojaLabEspecial({
   alCerrar,
   alCerrado,
   alReimprimir,
+  alNoSalio,
   alYaHecho,
   quitar,
   agregar = false,
@@ -44,6 +46,7 @@ export function HojaLabEspecial({
   /** Ya se cerró (o, con `agregar`, ya se agregó): el texto para el aviso. */
   alCerrado: (p: PendienteDeHoja, mensaje: string, cambio: boolean) => void;
   alReimprimir?: (p: PendienteDeHoja) => void;
+  alNoSalio?: AlNoSalio;
   /** Otra persona ya lo cerró (0591): la hoja se cierra y el piso lo avisa. */
   alYaHecho?: (r: Extract<Resultado, { ok: false }>) => void;
   /** «No aplica» o «Anular», con su motivo, por su propio camino (0640). */
@@ -204,6 +207,14 @@ export function HojaLabEspecial({
             <Aviso tono="error" anunciar="urgente">
               {error ?? foto.error}
             </Aviso>
+          ) : null}
+          {abierta && alNoSalio && !agregar ? (
+            <NoSalioLaHoja
+              solicitud={s}
+              texto={abierta.texto}
+              alElegir={(reabrir) => alNoSalio(abierta, reabrir)}
+              deshabilitado={guardando || subiendo}
+            />
           ) : null}
         </div>
       </Modal>

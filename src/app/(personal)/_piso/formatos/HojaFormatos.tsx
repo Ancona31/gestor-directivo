@@ -11,7 +11,7 @@ import {
   type Formato,
 } from "@/lib/dominio/formatos";
 import { hojasEmitidasAccion, type HojaEmitida } from "./acciones";
-import type { SolicitudAbierta } from "./HojaSolicitud";
+import type { PendientePorPedir, SolicitudAbierta } from "./HojaSolicitud";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 
 const NO_SE_LEYO = { ok: false as const, error: "No hubo conexión. Cierra y vuelve a abrir." };
@@ -46,18 +46,29 @@ function cuando(iso: string): string {
 }
 
 /**
- * «Formatos» de la ficha: emitir cualquiera de los de Piso sin pendiente y reimprimir lo ya emitido
+ * «Formatos» de la ficha: emitir cualquiera de los de Piso (si es de un pendiente por pedir, lo avanza) y reimprimir lo ya emitido
  * (mismo folio, leyenda «Reimpresión»). Hojas en papel que se entregan en mano.
  */
 export function HojaFormatos({
   abierta,
   alCerrar,
   alElegir,
+  porPedir,
 }: {
   abierta: FormatosAbiertos | null;
   alCerrar: () => void;
   alElegir: (s: SolicitudAbierta) => void;
+  /** Lo que el paciente tiene en «Falta pedir»: imprimir su hoja aquí también lo avanza (Ángel, 26 dic). */
+  porPedir: readonly PendientePorPedir[];
 }) {
+  const cuantos = (f: Formato) => {
+    const n = porPedir.filter((x) => x.formato === f).length;
+    return n === 0
+      ? "Sin pendiente por pedir"
+      : n === 1
+        ? "1 pendiente por pedir"
+        : `${n} pendientes por pedir`;
+  };
   const [emitidas, setEmitidas] = useState<HojaEmitida[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -103,7 +114,7 @@ export function HojaFormatos({
                 titulo={seEmite(f) ? FICHA_FORMATO[f].nombre : "Elegir material de osteosíntesis"}
                 detalle={
                   seEmite(f)
-                    ? FICHA_FORMATO[f].detalle
+                    ? `${FICHA_FORMATO[f].detalle} · ${cuantos(f)}`
                     : "Se guarda en el paciente; imprimir la solicitud es opcional"
                 }
                 chevron

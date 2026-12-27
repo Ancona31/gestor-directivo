@@ -10,6 +10,10 @@ import {
   destinoDePendiente,
   enEsperaDelHilo,
   fotoAlRecabar,
+  impresionQueRegresa,
+  MINUTOS_RECIEN_IMPRESA,
+  recienImpresa,
+  type SolicitudPendiente,
   rutaFichaPendiente,
   sePalomea,
   seRecabaConUnToque,
@@ -29,6 +33,7 @@ import {
   type Situacion,
 } from "@/lib/dominio/pendientes-de-hoy";
 import { contextoPendiente, usePiso } from "../../_piso/contexto";
+import { BotonesNoSalio } from "../../_piso/formatos/HojaRecienImpresa";
 import { RenglonAntecedente } from "../../_piso/RenglonAntecedente";
 import { LineaResultado } from "../../_piso/ResultadoDePendiente";
 import { useVista } from "./contexto-vista";
@@ -76,12 +81,14 @@ export function RenglonPendiente({
   const pregunta = PREGUNTA_DE_PENDIENTE[p.tipo];
   const contestando = !!pregunta && piso.antecedentes.abierta(p.estanciaId, pregunta);
   // Palomeado aquí y todavía sin la respuesta de la base.
+  const vigente = v.delCenso.get(p.id) ?? null;
+  // Recién impresa (10 min) y la puede regresar quien mira: el círculo pregunta antes de seguir.
+  const recien = useRecienImpresa(vigente?.x.solicitud, v.generadoEn);
   const optimista = piso.oculto(p.id) && !p.cerradoPor && !contestando;
   // Recién hecho: se queda donde estaba y del mismo alto, para que nada se mueva bajo el dedo.
   const quieto = v.enSuLugar.has(p.id) && p.estado !== "abierto";
   const refRenglon = useMismoAlto(quieto);
   const s: Situacion = optimista ? "hecho" : situacionDe(p);
-  const vigente = v.delCenso.get(p.id) ?? null;
   const paciente = v.pacienteDe(p.estanciaId);
   const texto = textoPedido(p);
   const asigna = piso.rol === "jefe" || piso.rol === "medico_base";
@@ -115,7 +122,8 @@ export function RenglonPendiente({
   };
   const resolver = (o: Parameters<typeof piso.resolver>[3] = {}) => {
     cerrarTarjeta();
-    piso.resolver(vigente!.x.id, texto, contexto!, o);
+    // La tarjeta ya lo preguntó: su botón dice «Ya lo recabé».
+    piso.resolver(vigente!.x.id, texto, contexto!, { ...o, yaRecabado: true });
   };
   const completar = () =>
     resolver(recaba ? { directo: true } : { conCamara: { yaTiene: directo } });
@@ -158,8 +166,31 @@ export function RenglonPendiente({
               : { marca: "resolver", alTocar: () => resolver({ yaLlego: true }) }),
           };
 
+  const impresa = abierto ? impresionQueRegresa(vigente?.x.solicitud) : null;
+  const recienPedida = abierto && recien && paso?.alTocar && !paciente?.egresado;
+  const noSalio = (reabrir: boolean) => {
+    if (!impresa) return;
+    cerrarTarjeta();
+    void piso.impresion.regresar(
+      [
+        {
+          ...impresa,
+          pendienteId: p.id,
+          nombre: [texto, paciente?.nombre].filter(Boolean).join(" · "),
+        },
+      ],
+      { reabrir },
+    );
+  };
+  const abrirse = (si: boolean) => {
+    alElegir?.(p.id);
+    v.abrir(si ? p.id : null);
+  };
+
   const guardia = textoGuardia(p.guardia, v.fecha);
-  const tiempo = abierto ? tiempoDelPedido(p, v.zona, v.generadoEn) : null;
+  const tiempo = abierto
+    ? tiempoDelPedido({ ...p, hojaRegresada: vigente?.x.hojaRegresada }, v.zona, v.generadoEn)
+    : null;
   const cierre = optimista ? "Hecho · ahora" : textoCierre(p, v.zona, v.fecha);
   const queda = quieto || paciente?.egresado ? null : quedaParaDeshacer(p, v.yo, v.generadoEn);
   const nota = notaDelCierre(p.nota, p.resultado);
@@ -314,7 +345,16 @@ export function RenglonPendiente({
     >
       <Marca
         s={s}
-        paso={paso}
+        paso={
+          recienPedida
+            ? {
+                verbo: "¿Salió la hoja?",
+                icono: paso.icono ?? "pregunta",
+                marca: "resolver",
+                alTocar: () => abrirse(true),
+              }
+            : paso
+        }
         enSuLugar={quieto}
         compacto={compacto}
         grande={grande}
@@ -343,8 +383,7 @@ export function RenglonPendiente({
                   aria-controls={desplegada ? idPanel : undefined}
                   onClick={() => {
                     if (quieto) return;
-                    alElegir?.(p.id);
-                    v.abrir(desplegada ? null : p.id);
+                    abrirse(!desplegada);
                   }}
                   className="rounded-md text-left after:absolute after:inset-0 after:rounded-lg after:content-['']"
                 >
@@ -365,6 +404,11 @@ export function RenglonPendiente({
               >
                 {tiempo.texto}
               </p>
+            ) : null}
+            {recienPedida && !desplegada ? (
+              <div className="pt-1.5">
+                <BotonesNoSalio texto={texto} alElegir={noSalio} chicos />
+              </div>
             ) : null}
             {simple && contexto?.exigeFoto && !fotos ? (
               <p className="text-pie text-naranja-texto" data-pide-foto="">
@@ -422,7 +466,10 @@ export function RenglonPendiente({
             pendienteId={p.id}
             texto={texto}
             fotos={fotos}
-            paso={paso}
+            paso={recienPedida ? { ...paso, verbo: "Ya lo recabé" } : paso}
+            solicitud={impresa ? vigente?.x.solicitud : null}
+            recien={Boolean(recienPedida)}
+            alNoSalio={noSalio}
             alFoto={conFoto ? () => piso.abrirCamaraDe(deFoto) : undefined}
             alAsignar={alAsignar}
             compacto={compacto}
@@ -481,6 +528,25 @@ function useMismoAlto(quieto: boolean) {
     return () => o.disconnect();
   }, [quieto]);
   return ref;
+}
+
+/** ¿Se acaba de imprimir y quien mira la puede regresar? Se apaga sola a los 10 minutos. */
+function useRecienImpresa(
+  s: SolicitudPendiente | null | undefined,
+  leido: string | undefined,
+): boolean {
+  const queda =
+    leido && recienImpresa(s, new Date(leido))
+      ? Date.parse(s!.desde) + MINUTOS_RECIEN_IMPRESA * 60_000 - Date.parse(leido)
+      : 0;
+  const [vencida, setVencida] = useState<string | null>(null);
+  const cual = s?.id ?? null;
+  useEffect(() => {
+    if (queda <= 0) return;
+    const reloj = window.setTimeout(() => setVencida(cual), queda);
+    return () => window.clearTimeout(reloj);
+  }, [queda, cual]);
+  return queda > 0 && vencida !== cual;
 }
 
 /** «Deshacer» de un hecho reciente: se va solo a los 10 minutos. No estorba al resto de la tarjeta. */

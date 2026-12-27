@@ -15,20 +15,24 @@ import {
 import { dibujarHojas, liberarHojas } from "@/componentes/impresion/pdf";
 import { tandasDeSolicitudes } from "@/lib/dominio/formatos";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
-import { marcarSolicitudImpresaAccion } from "../../_piso/acciones-ciclo";
+import { marcarImpresasAccion } from "../../_piso/acciones-ciclo";
 import { usePiso } from "../../_piso/contexto";
-
-const RUTA = "/api/formatos/todas";
-const PPP_PAPEL = 300;
-const MAX_LADO_PAPEL = 4400;
-const SIN_CONEXION = "Revisa la conexión y vuelve a intentarlo.";
+import {
+  NoSeGenero,
+  PAPEL,
+  pedirVarias,
+  porQueNoSeGenero,
+  SIN_CONEXION,
+  type Papel,
+} from "../../_piso/formatos/pedir";
+import { esperaAlDialogo, type HojaQueSalio } from "../../_piso/formatos/useImpresiones";
 
 interface Listo {
   blob: Blob;
   url: string;
   nombre: string;
   /** Hojas registradas (formatos_emitidos) y de qué son, para marcarlas impresas cuando salgan. */
-  hojas: Hoja[];
+  hojas: Emitida[];
   /** Con más de las que caben en un PDF: las tandas de esta vuelta y cuál es esta. */
   tandas: Hoja[][];
   cual: number;
@@ -37,6 +41,11 @@ interface Listo {
 interface Hoja {
   id: string;
   nombre: string;
+}
+
+/** Una hoja con folio: su `id` es el de la hoja. */
+interface Emitida extends Hoja {
+  pendienteId: string;
 }
 
 type Fase =
@@ -49,14 +58,18 @@ type Fase =
   | "marcando"
   | "faltaron";
 
-/**
- * Chrome y Edge esperan dentro de `print()` a que se cierre el diálogo: la tanda siguiente puede abrir
- * el suyo sola. Safari y Firefox no: ahí la siguiente espera un toque, que también dice que el diálogo
- * anterior ya se cerró (abrir otro le quitaría sus hojas).
- */
-const esperaAlDialogo = () => "userAgentData" in navigator;
-
 const ids = (l: readonly Hoja[]) => l.map((x) => x.id).join(",");
+
+interface Vuelta {
+  salieron: number;
+  sinMarcar: Emitida[];
+  motivo: string;
+  /** Las que marcó este toque: se pueden regresar. */
+  propias: HojaQueSalio[];
+  /** El papel, si salieron todas en uno: abrirlo otra vez no lo vuelve a pedir. */
+  papel?: Papel;
+}
+const nuevaVuelta = (): Vuelta => ({ salieron: 0, sinMarcar: [], motivo: "", propias: [] });
 
 /**
  * «Imprimir todas» (p9; Ángel, 16 dic): las solicitudes que faltan, en UN PDF (`/api/formatos/todas`:
@@ -67,6 +80,8 @@ const ids = (l: readonly Hoja[]) => l.map((x) => x.id).join(",");
  * nada y lo dice. Cada pendiente conserva su clave de impresión: reintentar no gasta folios.
  * Con más de las que caben en un PDF salen por tandas, una tras otra: en la computadora, sin tocar
  * nada más (Safari y Firefox, un toque por tanda); en el teléfono, un toque por cada hoja de compartir.
+ * El aviso del final trae «Ninguna se imprimió» y «Dejar pendientes» (`useImpresiones`). «Ya las entregué
+ * sin imprimir» las pasa a «recabar» sin hoja de Argus.
  */
 export function ImprimirTodas({
   pendientes,
@@ -86,10 +101,12 @@ export function ImprimirTodas({
   const [aviso, setAviso] = useState<string | null>(null);
   const [listo, setListo] = useState<Listo | null>(null);
   const actual = useRef<Listo | null>(null);
-  const [faltaron, setFaltaron] = useState<Hoja[]>([]);
+  const [faltaron, setFaltaron] = useState<Emitida[]>([]);
+  const [entregando, setEntregando] = useState(false);
   const claves = useRef(new Map<string, string>());
   // Una clave por hoja al marcarla impresa: reintentar no la marca dos veces.
   const clavesMarca = useRef(new Map<string, string>());
+  const clavesEntrega = useRef(new Map<string, string>());
   const claveDe = (de: Map<string, string>, id: string) => {
     let c = de.get(id);
     if (!c) {
@@ -99,11 +116,7 @@ export function ImprimirTodas({
     return c;
   };
   /** De esta vuelta: cuántas salieron y cuáles no se pudieron marcar. */
-  const vuelta = useRef<{ salieron: number; sinMarcar: Hoja[]; motivo: string }>({
-    salieron: 0,
-    sinMarcar: [],
-    motivo: "",
-  });
+  const vuelta = useRef<Vuelta>(nuevaVuelta());
   /** Las de las tandas que ya salieron: que dejen de estar en la lista no cambia lo que falta. */
   const [salidas, setSalidas] = useState<ReadonlySet<string>>(() => new Set());
   const [tanda, setTanda] = useState<{ cual: number; de: number }>({ cual: 0, de: 1 });
@@ -118,6 +131,7 @@ export function ImprimirTodas({
     setError(null);
   }
 
+  const yaSalio = useRef(false);
   const vivo = useRef(abierta);
   useEffect(() => {
     vivo.current = abierta;
@@ -126,7 +140,8 @@ export function ImprimirTodas({
     () => () => {
       vivo.current = false;
       if (actual.current) URL.revokeObjectURL(actual.current.url);
-      limpiarImpresion();
+      // Ya salió: en Safari y Firefox el diálogo puede seguir abierto y vuelve a usar sus hojas.
+      if (!yaSalio.current) limpiarImpresion();
     },
     [],
   );
@@ -135,47 +150,70 @@ export function ImprimirTodas({
     caminoDeEntrega(leerEntorno(window.matchMedia("(max-width: 639px)").matches));
 
   /** La hoja salió: cada pendiente pasa a «recabar». Uno que falle no detiene a los demás. */
-  const marcar = async (hojas: readonly Hoja[]) => {
+  const marcar = async (hojas: readonly Emitida[]) => {
     setFase("marcando");
     setError(null);
     setAviso(null);
-    const sinMarcar: Hoja[] = [];
-    let motivo = "";
-    for (const h of hojas) {
-      const r = await marcarSolicitudImpresaAccion(h.id, claveDe(clavesMarca.current, h.id)).catch(
-        siFallaLaAccion(() => ({ ok: false as const, error: SIN_CONEXION })),
-      );
-      if (!r.ok) {
-        sinMarcar.push(h);
-        motivo ||= r.error;
-      }
+    const r = await marcarImpresasAccion(
+      hojas.map((h) => ({ id: h.id, clave: claveDe(clavesMarca.current, h.id) })),
+    ).catch(siFallaLaAccion(() => ({ ok: false as const, error: SIN_CONEXION })));
+    const v = vuelta.current;
+    if (!r.ok) {
+      v.sinMarcar.push(...hojas);
+      v.motivo ||= r.error;
+      return;
     }
-    vuelta.current.sinMarcar.push(...sinMarcar);
-    vuelta.current.motivo ||= motivo;
+    for (const h of hojas) {
+      // Ya contestó: si se regresa, la misma hoja se marca otra vez con clave nueva.
+      clavesMarca.current.delete(h.id);
+      const hecha = r.valor.hechas.find((x) => x.hojaId === h.id);
+      if (!hecha) v.sinMarcar.push(h);
+      else if (hecha.cambio)
+        v.propias.push({
+          solicitudId: hecha.solicitudId,
+          hojaId: h.id,
+          pendienteId: h.pendienteId,
+          nombre: h.nombre,
+        });
+    }
+    v.motivo ||= r.valor.fallas[0]?.error ?? "";
     router.refresh();
   };
   /** Ya salieron todas las tandas. */
   const terminar = () => {
-    const { salieron: impresas, sinMarcar, motivo } = vuelta.current;
+    const { salieron: impresas, sinMarcar, motivo, propias, papel } = vuelta.current;
+    // Las que sí quedaron se pueden regresar aunque otra no se haya marcado.
+    if (propias.length)
+      piso.impresion.salieron(propias, {
+        papel: papel && propias.length === impresas ? papel : undefined,
+      });
     if (sinMarcar.length) {
       setFaltaron(sinMarcar);
       setError(motivo);
       setFase("faltaron");
       return;
     }
-    piso.avisar({
-      titulo: impresas === 1 ? "Solicitud impresa" : `${impresas} solicitudes impresas`,
-      mensaje: "Ahora a recabar",
-      icono: "imprimir",
-      tono: "verde",
-    });
+    if (!propias.length)
+      piso.avisar({
+        titulo: impresas === 1 ? "Solicitud impresa" : `${impresas} solicitudes impresas`,
+        mensaje: "Ahora a recabar",
+        icono: "imprimir",
+        tono: "verde",
+      });
+    vuelta.current = nuevaVuelta();
     setFaltaron([]);
     setListo(null);
     setFase("listo");
     alTerminar();
   };
   /** Salió esta tanda: se marca y sigue la siguiente, sin perder las que ya salieron. */
-  const salio = async (l: Listo, dialogo = false): Promise<void> => {
+  const salio = async (
+    l: Listo,
+    dialogo = false,
+    dibujadas: Papel["dibujadas"] = null,
+  ): Promise<void> => {
+    yaSalio.current = true;
+    if (l.tandas.length === 1) vuelta.current.papel = { blob: l.blob, nombre: l.nombre, dibujadas };
     vuelta.current.salieron += l.hojas.length;
     await marcar(l.hojas);
     const hechas = l.tandas.slice(0, l.cual + 1).flat();
@@ -219,10 +257,14 @@ export function ImprimirTodas({
     }
     setFase("preparando");
     try {
-      const hojas = await dibujarHojas(l.blob, { ppp: PPP_PAPEL, maxLado: MAX_LADO_PAPEL });
+      const hojas = await dibujarHojas(l.blob, PAPEL);
       const r = await imprimirHojas(hojas);
-      window.setTimeout(() => liberarHojas(hojas), 60_000);
-      if (r === "abierto") return salio(l, true);
+      if (r === "abierto") {
+        // Con una sola tanda las guarda el aviso, por si hay que abrirlas otra vez.
+        if (l.tandas.length > 1) window.setTimeout(() => liberarHojas(hojas), 60_000);
+        return salio(l, true, hojas);
+      }
+      liberarHojas(hojas);
       setAviso(
         "El navegador no abrió el diálogo de impresión, así que no se marcaron como impresas. Tócalo otra vez o abre el documento.",
       );
@@ -235,13 +277,13 @@ export function ImprimirTodas({
   const imprimir = async () => {
     if (fase === "preparando" || fase === "marcando") return;
     if (fase === "faltaron") {
-      vuelta.current.sinMarcar = [];
-      vuelta.current.motivo = "";
+      vuelta.current = { ...nuevaVuelta(), salieron: faltaron.length };
       await marcar(faltaron);
       return terminar();
     }
     if (listo) return entregar(listo, true);
-    vuelta.current = { salieron: 0, sinMarcar: [], motivo: "" };
+    vuelta.current = nuevaVuelta();
+    yaSalio.current = false;
     setSalidas(new Set());
     setLoteVisto(ids(pendientes));
     return preparar(tandasDeSolicitudes(pendientes), 0);
@@ -255,44 +297,21 @@ export function ImprimirTodas({
     setError(null);
     setAviso(null);
     try {
-      const r = await fetch(RUTA, {
-        method: "POST",
-        cache: "no-store",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          pendientes: estas.map((x) => ({
-            pendienteId: x.id,
-            clave: claveDe(claves.current, x.id),
-          })),
-        }),
+      const r = await pedirVarias({
+        pendientes: estas.map((x) => ({
+          pendienteId: x.id,
+          clave: claveDe(claves.current, x.id),
+        })),
       });
-      // Las de esta tanda se pusieron al día mientras salían las otras: sigue la que falte.
-      if (r.status === 409 && cual > 0) {
-        if (cual + 1 < tandas.length) return preparar(tandas, cual + 1, dialogo);
-        return terminar();
-      }
-      if (!r.ok) {
-        const t = r.headers.get("Content-Type")?.startsWith("text/plain")
-          ? (await r.text()).slice(0, 200)
-          : "";
-        throw new Error(t || "No se pudieron generar las solicitudes.");
-      }
-      const blob = await r.blob();
-      const de = (r.headers.get("X-Formatos-Pendientes") ?? "").split(",");
       const l: Listo = {
-        blob,
-        url: URL.createObjectURL(blob),
-        nombre:
-          /filename="([^"]+)"/.exec(r.headers.get("Content-Disposition") ?? "")?.[1] ??
-          "solicitudes.pdf",
-        hojas: (r.headers.get("X-Formatos-Emitidos") ?? "")
-          .split(",")
-          .filter(Boolean)
-          .map((id, i) => ({
-            id,
-            nombre: estas.find((x) => x.id === de[i])?.nombre ?? "Una solicitud",
-          })),
+        blob: r.blob,
+        url: URL.createObjectURL(r.blob),
+        nombre: r.nombre,
+        hojas: r.hojas.map((h) => ({
+          id: h.hojaId,
+          pendienteId: h.pendienteId,
+          nombre: estas.find((x) => x.id === h.pendienteId)?.nombre ?? "Una solicitud",
+        })),
         tandas,
         cual,
       };
@@ -302,17 +321,31 @@ export function ImprimirTodas({
       if (dialogo && !esperaAlDialogo()) return setFase("siguiente");
       await entregar(l, false);
     } catch (e) {
+      // Las de esta tanda se pusieron al día mientras salían las otras: sigue la que falte.
+      if (e instanceof NoSeGenero && e.estado === 409 && cual > 0) {
+        if (cual + 1 < tandas.length) return preparar(tandas, cual + 1, dialogo);
+        return terminar();
+      }
       setFase("listo");
       if (vuelta.current.salieron)
         setAviso(`Ya salieron ${vuelta.current.salieron}. Falta el resto: tócalo otra vez.`);
-      setError(
-        e instanceof TypeError
-          ? SIN_CONEXION
-          : e instanceof Error
-            ? e.message
-            : "No se pudieron generar las solicitudes.",
-      );
+      setError(porQueNoSeGenero(e, "No se pudieron generar las solicitudes."));
     }
+  };
+
+  /** «Ya las entregué sin imprimir»: las que faltan ahora, sin hoja de Argus. */
+  const entregadas = async () => {
+    setEntregando(true);
+    setError(null);
+    const e = await piso.impresion.entregarVarias(
+      pendientes.map((x) => ({ pendienteId: x.id, nombre: x.nombre })),
+      pendientes.map((x) => ({ id: x.id, clave: claveDe(clavesEntrega.current, x.id) })),
+    );
+    setEntregando(false);
+    if (e) return setError(e);
+    clavesEntrega.current.clear();
+    router.refresh();
+    alTerminar();
   };
 
   const ocupado = fase === "preparando" || fase === "marcando";
@@ -325,6 +358,7 @@ export function ImprimirTodas({
         icono={fase === "compartir" ? "compartir" : "imprimir"}
         ancho="completo"
         cargando={ocupado}
+        disabled={entregando}
         textoCargando={`${fase === "marcando" ? "Marcando…" : "Preparando…"}${deCuantas}`}
         onClick={() => void imprimir()}
         data-imprimir-todas-boton=""
@@ -353,6 +387,17 @@ export function ImprimirTodas({
           onClick={() => void preparar(listo.tandas, listo.cual + 1)}
         >
           {`Preparar las siguientes · ${listo.cual + 2} de ${listo.tandas.length}`}
+        </Boton>
+      ) : null}
+      {n > 1 && !ocupado && fase !== "faltaron" ? (
+        <Boton
+          variante="plano"
+          ancho="completo"
+          cargando={entregando}
+          onClick={() => void entregadas()}
+          data-entregadas-sin-imprimir=""
+        >
+          Ya las entregué sin imprimir
         </Boton>
       ) : null}
       {aviso ? (

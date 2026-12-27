@@ -29,6 +29,7 @@ import {
   ETIQUETA_PENDIENTE,
   fotoAlRecabar,
   haceCuanto,
+  impresionQueRegresa,
   sePalomea,
   seRecabaConUnToque,
   textoPendiente,
@@ -43,6 +44,7 @@ import { envioSimple } from "../../_piso/Ficha";
 import { RenglonGuardando } from "../../_piso/RenglonGuardando";
 import { lineaDelTiempo } from "../../_piso/CicloPendiente";
 import { contextoPendiente, usePiso } from "../../_piso/contexto";
+import { NoSalioLaHoja } from "../../_piso/formatos/HojaRecienImpresa";
 import { DetallePendiente } from "../../_piso/HistorialPendientes";
 import { useSeAsienta } from "../../_piso/se-asienta";
 import { useHistorialPase } from "./datos-historial";
@@ -747,6 +749,19 @@ function CuerpoPendienteAbierto({
           Ver en la ficha
         </Boton>
       </div>
+      <NoSalioLaHoja
+        solicitud={x.solicitud}
+        texto={r.texto}
+        alElegir={(reabrir) => {
+          const i = impresionQueRegresa(x.solicitud);
+          if (!i) return;
+          alCerrar();
+          void piso.impresion.regresar(
+            [{ ...i, pendienteId: x.id, nombre: `${r.texto} · ${p.paciente.nombre}` }],
+            { reabrir },
+          );
+        }}
+      />
       <p className="px-1 text-pie text-texto-secundario">
         Prioritario, «No aplica» y lo demás del pendiente están en la ficha; al cerrarla sigues en
         esta cama.

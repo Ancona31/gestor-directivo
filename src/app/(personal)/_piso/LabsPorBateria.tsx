@@ -11,7 +11,7 @@
  * abajo, "Agregar otro", foto opcional de la hoja y un solo "Guardar" (una operación atómica e
  * idempotente). Si falla, lo capturado se conserva y el mensaje lleva referencia.
  */
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { fechaEnZona } from "@/lib/dominio/fechas";
 import { horaEnZona } from "@/lib/dominio/pendientes-de-hoy";
 import { useCuidarDia, useReloj, useUltimo, type Reloj } from "@/componentes/RelojDelHospital";
@@ -419,8 +419,11 @@ export function CapturarLabs({
   alCerrar,
   alGuardar,
   estudios,
+  noSalio,
 }: {
   abierto: boolean;
+  /** «¿No salió la hoja?» (`NoSalioLaHoja`), si su solicitud se puede regresar. */
+  noSalio?: ReactNode;
   /** Solo el internamiento y su ingreso (la toma no puede ser anterior a dos años). */
   p: Pick<PacienteDelCenso, "estancia_id" | "ingreso_en"> & { paciente: { nombre: string } };
   /**
@@ -680,6 +683,7 @@ export function CapturarLabs({
             }
           />
         )}
+        {noSalio && !guardada && !ocupado ? <div className="pt-3 pb-1">{noSalio}</div> : null}
       </Modal>
       <RecorteDocumento
         foto={tomada}

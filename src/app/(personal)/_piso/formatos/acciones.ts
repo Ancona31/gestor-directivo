@@ -40,6 +40,11 @@ export interface Preparado {
   /** Hay cirugía en curso (consentimiento, hoja quirúrgica, vale). */
   conCirugia: boolean;
   /**
+   * Desde «Formatos»: lo que implica cada pendiente por pedir que podría ser de esta hoja, por su id.
+   * Con ello la pantalla sabe cuál avanza lo que se va marcando (`queAvanza`).
+   */
+  implica: Record<string, Contenido>;
+  /**
    * Lo que la hoja toma fijo del paciente y no se edita (`camposFijos`, 1137): el diagnóstico y,
    * con cirugía, el procedimiento proyectado. El servidor lo vuelve a poner al dibujar y al emitir.
    */
@@ -55,6 +60,7 @@ export async function prepararFormatoAccion(
   estanciaId: unknown,
   formato: unknown,
   pendienteId: unknown,
+  candidatos: unknown = [],
 ): Promise<Resultado<Preparado>> {
   if (typeof estanciaId !== "string" || !UUID.test(estanciaId) || !esFormato(formato))
     return { ok: false, error: "No se entendió qué imprimir." };
@@ -69,9 +75,13 @@ export async function prepararFormatoAccion(
       typeof pendienteId === "string" && UUID.test(pendienteId)
         ? await leerPendienteDeFormato(s.cliente, estanciaId, pendienteId, formato)
         : null;
-    const [datos, catalogos] = await Promise.all([
+    const ids = (Array.isArray(candidatos) ? candidatos : [])
+      .filter((x): x is string => typeof x === "string" && UUID.test(x))
+      .slice(0, 30);
+    const [datos, catalogos, posibles] = await Promise.all([
       leerDatosFormato(s.cliente, estanciaId),
       leerCatalogos(s.cliente),
+      Promise.all(ids.map((id) => leerPendienteDeFormato(s.cliente, estanciaId, id, formato))),
     ]);
     return {
       ok: true,
@@ -86,6 +96,11 @@ export async function prepararFormatoAccion(
           diagnostico: datos.estancia.diagnosticoTexto ?? "",
         },
         conCirugia: Boolean(datos.cirugia),
+        implica: Object.fromEntries(
+          posibles.flatMap((x) =>
+            x ? [[x.id, contenidoInicial(formato, datos, catalogos, x) as Contenido]] : [],
+          ),
+        ),
         fijos: camposFijos(formato, datos),
       },
     };

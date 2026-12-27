@@ -33,6 +33,7 @@ import {
   residenteCorto,
   tiempoDe,
   type AsignacionPendiente,
+  type HojaRegresada,
   type SolicitudPendiente,
   type TipoPendiente,
 } from "@/lib/dominio/censo";
@@ -46,6 +47,7 @@ import {
 import { marcarPrioritarioAccion } from "./acciones-prioritarios";
 import { RecorteDeFoto, RenglonesDeFoto, useFotoDelPendiente } from "./FotoDelPendiente";
 import { esFraseACompletar, fraseDeLaNota, FRASES_OTRO, textoDeFrase } from "./frases-del-cierre";
+import { NoSalioLaHoja, type AlNoSalio } from "./formatos/HojaRecienImpresa";
 import { RenglonPara } from "./PedirPendiente";
 import type { ResidenteParaPedir } from "./residentes-para-asignar";
 import type { Resultado } from "./acciones";
@@ -76,6 +78,7 @@ export interface PendienteDeHoja {
   texto: string;
   descripcion?: string | null;
   solicitud?: SolicitudPendiente | null;
+  hojaRegresada?: HojaRegresada | null;
   nacioEn?: string;
   creadoEn?: string;
   paciente?: string;
@@ -109,6 +112,7 @@ function BotonQuitar({ quitar, p }: { quitar?: QuitarDesdeHoja; p: PendienteDeHo
 export function lineaDelTiempo(p: {
   tipo: TipoPendiente;
   solicitud?: SolicitudPendiente | null;
+  hojaRegresada?: HojaRegresada | null;
   nacio_en?: string;
   creado_en: string;
   hilo?: NodoHilo | null;
@@ -136,6 +140,7 @@ export function HojaCierre({
   alCerrar,
   alCerrado,
   alReimprimir,
+  alNoSalio,
   alNoApto,
   alYaHecho,
   quitar,
@@ -160,6 +165,7 @@ export function HojaCierre({
     sigue?: string,
   ) => void;
   alReimprimir: (p: PendienteDeHoja) => void;
+  alNoSalio: AlNoSalio;
   /**
    * «No apto» de una VPO/VPA viva (entrega 3): en vez del motivo suelto, el embudo (¿por qué?,
    * ¿qué sigue?, ¿qué pidió?). Sin ella, «No apto» se guarda aquí con su motivo, como antes.
@@ -399,6 +405,14 @@ export function HojaCierre({
             <Aviso tono="error" anunciar="urgente">
               {error ?? foto.error}
             </Aviso>
+          ) : null}
+          {abierta ? (
+            <NoSalioLaHoja
+              solicitud={s}
+              texto={abierta.texto}
+              alElegir={(reabrir) => alNoSalio(abierta, reabrir)}
+              deshabilitado={guardando || foto.subiendo}
+            />
           ) : null}
         </div>
       </Modal>

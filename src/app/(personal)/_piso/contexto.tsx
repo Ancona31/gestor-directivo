@@ -37,13 +37,19 @@ import {
   PREGUNTA_DE_PENDIENTE,
   residenteCorto,
   seRecabaConUnToque,
+  textoPendiente,
   tiempoDe,
   type AsignacionPendiente,
   type EstudiosDelPendiente,
   type FijoBateria,
   type NodoHilo,
   type PendienteAbierto,
+  type HojaRegresada,
   type SolicitudPendiente,
+  impresionQueRegresa,
+  recienImpresa,
+  formatoDelPrimerTiempo,
+  enEsperaDelHilo,
   UMBRAL_ANTIGUEDAD_FABRICA,
   UMBRAL_FUERA_FABRICA,
   UMBRAL_ESPERA_FABRICA,
@@ -85,7 +91,13 @@ import {
 import { mostrarSigue } from "./barra-sigue";
 import { useAnunciaDeshacer } from "./deshacer-a-la-vista";
 import { FICHA_FORMATO, folioImpreso, formatoAlCompletar, seEmite } from "@/lib/dominio/formatos";
-import { HojaSolicitud, type SolicitudAbierta } from "./formatos/HojaSolicitud";
+import {
+  HojaSolicitud,
+  type PendientePorPedir,
+  type SolicitudAbierta,
+} from "./formatos/HojaSolicitud";
+import { useImpresiones, type Impresiones } from "./formatos/useImpresiones";
+import { HojaRecienImpresa, NoSalioLaHoja } from "./formatos/HojaRecienImpresa";
 import { HojaFormatos, type FormatosAbiertos } from "./formatos/HojaFormatos";
 import {
   HojaAsignar,
@@ -129,6 +141,10 @@ interface AvisoPiso {
   tono: "acento" | "verde" | "naranja" | "rojo";
   accion?: { etiqueta: string; alElegir: () => void };
   accionIcono?: { etiqueta: string; icono: NombreIcono; texto?: string; alElegir: () => void };
+  /** Varias salidas con su texto («No se imprimió», «Dejar pendiente»), en lugar de las otras dos. */
+  acciones?: { etiqueta: string; icono?: NombreIcono; alElegir: () => void }[];
+  /** Se va contando desde que la persona vuelve a la página (tras el diálogo de impresión). */
+  desdeQueVuelve?: boolean;
   /**
    * Siempre en la página, aunque haya un diálogo abierto: para avisos que se dan al cerrar una
    * hoja que puede desmontarse con los datos nuevos (p. ej. anular un pendiente). Con la tarjeta
@@ -164,6 +180,8 @@ export interface ContextoPendiente {
   descripcion?: string | null;
   /** Primer tiempo cumplido (0401): con ella el pendiente está en «recabar». */
   solicitud?: SolicitudPendiente | null;
+  /** Volvió a «Falta pedir» porque no se imprimió: su hoja con folio, la que se vuelve a mandar. */
+  hojaRegresada?: HojaRegresada | null;
   nacioEn?: string;
   creadoEn?: string;
   /** Ingreso del paciente: la toma de laboratorio no puede ser anterior (cierre con resultados). */
@@ -223,6 +241,8 @@ interface ValorPiso {
       directo?: boolean;
       /** Una imagen, sin abrir su hoja de fotos: hecho en ese toque, o la hoja con su nota. */
       sinFoto?: "directo" | "con-nota";
+      /** Ya se contestó «Ya lo recabé»: no se vuelve a preguntar si la hoja salió. */
+      yaRecabado?: boolean;
     },
   ) => void;
   /**
@@ -308,7 +328,9 @@ interface ValorPiso {
   elegirMaterial: (m: { estanciaId: string; paciente?: string; escrito?: string | null }) => void;
   /** Sube cada vez que se guarda material: quien lo enseña lo vuelve a leer. */
   versionMaterial: number;
-  /** «Formatos» de la ficha: emitir sin pendiente o reimprimir. */
+  /** «No se imprimió»: regresar una impresión, varias, y las que salieron juntas la última vez. */
+  impresion: Impresiones;
+  /** «Formatos» de la ficha: emitir (avanza su pendiente, si lo hay) o reimprimir. */
   abrirFormatos: (f: FormatosAbiertos) => void;
   /**
    * Lugar del aviso en una pantalla completa del teléfono (modo pendientes, pase de visita): un
@@ -338,6 +360,8 @@ const conAntecedentes = (p: object): p is ConAntecedentes => "comorbilidades" in
 const esEstudioConVista = (t: TipoPendiente): t is "rx_lesion" | "rx_control" =>
   t === "rx_lesion" || t === "rx_control";
 
+const deQueHoja = (h: PendienteDeHoja) => [h.texto, h.paciente].filter(Boolean).join(" · ");
+
 /** Lo que necesita una hoja del ciclo, del pendiente que se tocó. */
 function hojaDe(pendienteId: string, texto: string, de: ContextoPendiente): PendienteDeHoja {
   return {
@@ -347,6 +371,7 @@ function hojaDe(pendienteId: string, texto: string, de: ContextoPendiente): Pend
     texto,
     descripcion: de.descripcion ?? null,
     solicitud: de.solicitud ?? null,
+    hojaRegresada: de.hojaRegresada ?? null,
     nacioEn: de.nacioEn,
     creadoEn: de.creadoEn,
     paciente: de.paciente,
@@ -430,7 +455,7 @@ export function ProveedorPiso({
   const toques = useRef(0);
   const [aviso, setAviso] = useState<AvisoPiso | null>(null);
   // Con su botón («Deshacer») a la vista, el aviso de prioritarios no se abre encima.
-  useAnunciaDeshacer(Boolean(aviso?.accion));
+  useAnunciaDeshacer(Boolean(aviso?.accion || aviso?.acciones?.length));
   const [sesionVencida, setSesionVencida] = useState(false);
   const ultimaCarga = useRef(0);
   /** Cuándo llegaron los datos que se ven (cada lectura del servidor trae su lista). */
@@ -564,6 +589,8 @@ export function ProveedorPiso({
     [mostrar, router],
   );
 
+  const impresion = useImpresiones({ mostrar, revisar });
+
   const quitar = useCallback(
     (id: string) =>
       setOcultos((s) => {
@@ -644,7 +671,9 @@ export function ProveedorPiso({
     () =>
       new Map(
         (pacientes ?? []).flatMap((p) =>
-          p.pendientes.map((x) => [x.id, { x, paciente: p.paciente.nombre }] as const),
+          p.pendientes.map(
+            (x) => [x.id, { x, paciente: p.paciente.nombre, estancia: p.estancia_id }] as const,
+          ),
         ),
       ),
     [pacientes],
@@ -707,6 +736,7 @@ export function ProveedorPiso({
     },
     [imagenDe],
   );
+  const [recien, setRecien] = useState<PendienteDeHoja | null>(null);
   const [cierre, setCierre] = useState<PendienteDeHoja | null>(null);
   const [unaFoto, setUnaFoto] = useState<PendienteDeHoja | null>(null);
   const [hiloAbierto, setHiloAbierto] = useState<HiloAbierto | null>(null);
@@ -729,6 +759,8 @@ export function ProveedorPiso({
     pendiente: { id: string; tipo: TipoPendiente; texto: string };
     /** Solo estos renglones («Laboratorio» con estudios marcados, 0962). */
     estudios?: readonly FijoBateria[];
+    /** Con su solicitud: «¿No salió la hoja?». */
+    hoja: PendienteDeHoja;
   } | null>(null);
   const [diferir, setDiferir] = useState<PreguntaDiferir | null>(null);
   const preguntarSiDifiere = useCallback((p: PacienteParaDiferir, pendienteId?: string) => {
@@ -823,6 +855,7 @@ export function ProveedorPiso({
         conCamara?: { yaTiene: boolean };
         directo?: boolean;
         sinFoto?: "directo" | "con-nota";
+        yaRecabado?: boolean;
         /** Ya tiene la foto que pedía: sigue la captura. */
         conSuFoto?: boolean;
       },
@@ -913,6 +946,9 @@ export function ProveedorPiso({
           pendienteId,
           paciente: de.paciente,
           ciclo: true,
+          previa:
+            de.hojaRegresada?.formato === (de.formato ?? ciclo.formato) ? de.hojaRegresada : null,
+          texto,
           aparte: revalora
             ? {
                 texto: "Todavía no está en condiciones",
@@ -931,6 +967,11 @@ export function ProveedorPiso({
         return;
       }
       if (de && tiempo === "recabar") {
+        // Se acaba de imprimir (10 min) y quien toca la puede regresar: puede que la hoja no haya salido.
+        if (!opciones?.yaRecabado && recienImpresa(de.solicitud, new Date())) {
+          setRecien(hojaDe(pendienteId, texto, de));
+          return;
+        }
         // Una imagen: su hoja de fotos, desde donde sea (Ángel, 26 dic).
         const conFoto = opciones?.sinFoto ? null : fotoAlRecabar(de);
         if (conFoto) {
@@ -999,6 +1040,7 @@ export function ProveedorPiso({
             ingreso_en: de.ingresoEn ?? new Date(0).toISOString(),
             paciente: { nombre: de.paciente ?? "" },
             pendiente: { id: pendienteId, tipo: de.tipo, texto },
+            hoja: hojaDe(pendienteId, texto, de),
           });
           return;
         }
@@ -1011,6 +1053,7 @@ export function ProveedorPiso({
             paciente: { nombre: de.paciente ?? "" },
             pendiente: { id: pendienteId, tipo: de.tipo, texto },
             estudios: de.estudios.faltan,
+            hoja: hojaDe(pendienteId, texto, de),
           });
           return;
         }
@@ -1260,6 +1303,7 @@ export function ProveedorPiso({
       imprimirSolicitud,
       elegirMaterial,
       versionMaterial,
+      impresion,
       abrirFormatos,
       lugarAviso,
       preguntarSiDifiere,
@@ -1293,6 +1337,7 @@ export function ProveedorPiso({
       imprimirSolicitud,
       elegirMaterial,
       versionMaterial,
+      impresion,
       abrirFormatos,
       lugarAviso,
       preguntarSiDifiere,
@@ -1382,6 +1427,28 @@ export function ProveedorPiso({
     );
   };
 
+  /** Lo que el paciente tiene en «Falta pedir», con la hoja de cada uno: «Formatos» lo avanza. */
+  const porPedirDe = (estanciaId: string): PendientePorPedir[] =>
+    [...abiertosPorId.values()].flatMap(({ x, estancia }) => {
+      const formato = formatoDelPrimerTiempo(x);
+      return estancia === estanciaId &&
+        formato &&
+        seEmite(formato) &&
+        tiempoDe(x) === "pedir" &&
+        !ocultos.has(x.id) &&
+        !enEsperaDelHilo(x.hilo)
+        ? [
+            {
+              id: x.id,
+              formato,
+              texto: textoPendiente(x),
+              pidio: x.creado_por?.nombre ?? null,
+              desde: x.nacio_en ?? x.creado_en,
+            },
+          ]
+        : [];
+    });
+
   /** «Reimprimir solicitud» desde una hoja de cierre: la misma hoja, con su folio. */
   const reimprimir = (p: PendienteDeHoja) => {
     if (p.solicitud?.formatoEmitidoId && p.solicitud.formato)
@@ -1392,6 +1459,16 @@ export function ProveedorPiso({
         folio: p.solicitud.folio,
         paciente: p.paciente,
       });
+  };
+
+  /** «No se imprimió» y «Dejar pendiente» de una hoja de cierre: la hoja se va y sigue la impresión. */
+  const noSalio = (cerrar: () => void) => (h: PendienteDeHoja, reabrir: boolean) => {
+    const i = impresionQueRegresa(h.solicitud);
+    if (!i) return;
+    cerrar();
+    void impresion.regresar([{ ...i, pendienteId: h.pendienteId, nombre: deQueHoja(h) }], {
+      reabrir,
+    });
   };
 
   /** «Ya está, sin foto», «No aplica…» y «Reimprimir» de la hoja de fotos. */
@@ -1409,6 +1486,7 @@ export function ProveedorPiso({
       cerrar();
       reimprimir(h);
     },
+    alNoSalio: noSalio(cerrar),
   });
 
   return (
@@ -1428,7 +1506,9 @@ export function ProveedorPiso({
             tono={aviso?.tono}
             accion={aviso?.accion}
             accionIcono={aviso?.accionIcono}
-            duracion={aviso?.accionIcono ? 9000 : aviso?.accion ? 6000 : 3200}
+            acciones={aviso?.acciones}
+            desdeQueVuelve={aviso?.desdeQueVuelve}
+            duracion={aviso?.accionIcono || aviso?.acciones ? 9000 : aviso?.accion ? 6000 : 3200}
             posicion={
               destino?.isConnected && !(destino instanceof HTMLDialogElement) ? "abajo" : "pantalla"
             }
@@ -1448,7 +1528,17 @@ export function ProveedorPiso({
       <HojaFormatos
         abierta={formatosDe}
         alCerrar={() => setFormatosDe(null)}
-        alElegir={imprimirSolicitud}
+        porPedir={formatosDe ? porPedirDe(formatosDe.estanciaId) : []}
+        alElegir={(x) =>
+          imprimirSolicitud(
+            x.hojaId
+              ? x
+              : {
+                  ...x,
+                  porPedir: porPedirDe(x.estanciaId).filter((y) => y.formato === x.formato),
+                },
+          )
+        }
       />
       <HojaSolicitud
         abierta={solicitud}
@@ -1474,45 +1564,55 @@ export function ProveedorPiso({
             return r.error;
           }
           setSolicitud(null);
-          avisarConDeshacer(
-            "Entregada sin imprimir",
-            ["Sin hoja de Argus · ahora a recabar", x.paciente].filter(Boolean).join(" · "),
-            x.pendienteId,
-            "cheque",
-            r.valor.cambio,
-          );
+          const nombre = [x.texto, x.paciente].filter(Boolean).join(" · ");
+          if (r.valor.cambio)
+            impresion.entregadas([{ solicitudId: r.valor.solicitudId, pendienteId, nombre }]);
+          else
+            mostrar({
+              titulo: "Ya estaba pedida",
+              mensaje: nombre,
+              icono: "cheque",
+              tono: "verde",
+            });
           return null;
         }}
-        alImpreso={({ folio, formato, paciente, pendienteId, ciclo, cambio }) => {
+        alImpreso={({
+          folio,
+          formato,
+          paciente,
+          pendienteId,
+          texto,
+          solicitudId,
+          hojaId,
+          papel,
+        }) => {
           setSolicitud(null);
-          // Imprimir cumplió el primer tiempo (0401): el pendiente pasa a «recabar».
-          if (ciclo && pendienteId) {
-            iniciar(() => router.refresh());
-            avisarConDeshacer(
-              "Solicitud impresa",
+          const mensaje = [
+            FICHA_FORMATO[formato].nombre,
+            folio ? `folio ${folioImpreso(folio)}` : null,
+            pendienteId ? "ahora a recabar" : null,
+            paciente,
+          ]
+            .filter(Boolean)
+            .join(" · ");
+          // Imprimir cumplió el primer tiempo (0401): el pendiente pasa a «recabar», y se puede regresar.
+          if (pendienteId && solicitudId && hojaId) {
+            impresion.salieron(
               [
-                FICHA_FORMATO[formato].nombre,
-                folio ? `folio ${folioImpreso(folio)}` : null,
-                "ahora a recabar",
-                paciente,
-              ]
-                .filter(Boolean)
-                .join(" · "),
-              pendienteId,
-              "imprimir",
-              cambio,
+                {
+                  solicitudId,
+                  hojaId,
+                  pendienteId,
+                  nombre: [texto, paciente].filter(Boolean).join(" · "),
+                },
+              ],
+              { papel, mensaje },
             );
             return;
           }
           mostrar({
             titulo: "Solicitud impresa",
-            mensaje: [
-              FICHA_FORMATO[formato].nombre,
-              folio ? `folio ${folioImpreso(folio)}` : null,
-              paciente,
-            ]
-              .filter(Boolean)
-              .join(" · "),
+            mensaje,
             icono: "imprimir",
             tono: "verde",
             enPagina: true,
@@ -1560,6 +1660,18 @@ export function ProveedorPiso({
         }
         {...salidasDe(unaFoto, () => setUnaFoto(null))}
       />
+      <HojaRecienImpresa
+        abierta={recien}
+        alCerrar={() => setRecien(null)}
+        alRecabar={(p) => {
+          setRecien(null);
+          resolver(p.pendienteId, p.texto, registro.get(p.pendienteId) ?? p, {
+            yaRecabado: true,
+            directo: true,
+          });
+        }}
+        alNoSalio={noSalio(() => setRecien(null))}
+      />
       <HojaCierre
         abierta={cierre}
         alCerrar={() => setCierre(null)}
@@ -1580,6 +1692,7 @@ export function ProveedorPiso({
           setCierre(null);
           reimprimir(p);
         }}
+        alNoSalio={noSalio(() => setCierre(null))}
         alCerrado={(p, mensaje, deshacer, sigue) => {
           setCierre(null);
           if (!sigue) setOcultos((s) => new Set(s).add(p.pendienteId));
@@ -1640,6 +1753,7 @@ export function ProveedorPiso({
           setEspecial(null);
           reimprimir(p);
         }}
+        alNoSalio={noSalio(() => setEspecial(null))}
         alCerrado={(p, mensaje, cambio) => {
           setEspecial(null);
           setOcultos((s) => new Set(s).add(p.pendienteId));
@@ -1734,6 +1848,15 @@ export function ProveedorPiso({
           p={labs}
           pendiente={labs.pendiente}
           estudios={labs.estudios}
+          noSalio={
+            impresionQueRegresa(labs.hoja.solicitud) ? (
+              <NoSalioLaHoja
+                solicitud={labs.hoja.solicitud}
+                texto={labs.hoja.texto}
+                alElegir={(reabrir) => noSalio(() => setLabs(null))(labs.hoja, reabrir)}
+              />
+            ) : null
+          }
           sugerencias={[]}
           alCerrar={() => setLabs(null)}
           alGuardar={(cerrado) => {
@@ -1866,6 +1989,7 @@ export function contextoPendiente(
     paciente: p.paciente.nombre,
     descripcion: x.descripcion,
     solicitud: x.solicitud ?? null,
+    hojaRegresada: x.hojaRegresada ?? null,
     nacioEn: x.nacio_en,
     creadoEn: x.creado_en,
     ingresoEn: p.ingreso_en,

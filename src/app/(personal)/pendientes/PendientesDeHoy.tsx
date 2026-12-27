@@ -47,6 +47,7 @@ import { Carrusel, ListaPorTipo } from "./vista/Celular";
 import { DosPaneles } from "./vista/Ipad";
 import { Tablero } from "./vista/Escritorio";
 import { CabeceraGrupo, CuerpoGrupo } from "./vista/GrupoPendientes";
+import { ImpresasJuntas } from "./vista/ImpresasJuntas";
 import { DocumentosPendientes } from "./vista/DocumentosPendientes";
 import {
   ProveedorVista,
@@ -365,6 +366,7 @@ function Vista({ lectura, censo, rol, filtroPedido, conModo }: PropsPendientesDe
                 />
               ) : null}
 
+              <ImpresasJuntas />
               {armada.grupos.length === 0 ? (
                 <div className="flex flex-col items-center gap-1 px-6 py-10 text-center">
                   <b className="text-titulo-3 text-texto">Nada aquí</b>
