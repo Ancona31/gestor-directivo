@@ -169,11 +169,10 @@ Las preguntas sin prisa de cada módulo están en su relevo, en `docs/estado/mod
 
 ## Números de migración apartados
 
-La última en `develop` es la 1447; la 1417, la 1423, la 1435 y la 1449 no se usan. El número se da al abrir el PR; lo que no está aquí usa uno provisional.
+La última en `develop` es la 1448; la 1417, la 1423, la 1435 y la 1449 no se usan. El número se da al abrir el PR; lo que no está aquí usa uno provisional.
 
 | Del | Al | Sesión | Pedido |
 |---|---|---|---|
-| 1448 | 1448 | Quirófano | PR 346, suplente de fuera en Quirófano; es el siguiente en entrar; revisa Administrativo |
 | 1455 | 1455 | Administrativo | PR 368, quejas (118, 4 de 8); aprobado por Ángel; lo pasa Acceso en af30c4d10, con un renglón de prueba por corregir |
 | 1456 | 1456 | Administrativo | PR 373, fecha de cirugía (118, 5 de 8); con respuesta; siguen las partes 6 y 7 |
 | 1450 | 1450 | Administrativo | PR 380, agenda: solo cuenta quien está en su rotación, y el suplente conserva su acceso hasta el corte (117); revisan Piso y Acceso |
