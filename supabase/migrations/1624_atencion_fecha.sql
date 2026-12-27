@@ -89,6 +89,11 @@ begin
   if c.id is null and (e.id is null or e.estado::text not in ('recien_ingresado', 'listo_para_programar')) then
     return null;
   end if;
+  -- La cirugía puede seguir en la programación un rato después de una defunción o de un traslado: aquí ya no se anuncia.
+  if exists (select from public.estancias x where x.unidad_id = p.unidad_id and x.paciente_id = any (v_pacientes) and x.invalidada_en is null
+                and (x.egreso_tipo = 'defuncion' or (x.egreso_tipo = 'traslado' and x.id = c.estancia_id))) then
+    return null;
+  end if;
   if c.estado = 'programada' then
     select x.* into g from public.programaciones_quirofano x
      where x.id = c.programacion_actual_id and x.servicio_id = c.servicio_id and x.liberada_en is null and x.estado = 'programada'
