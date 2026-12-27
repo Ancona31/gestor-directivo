@@ -246,6 +246,7 @@ export interface PropsMiServicioTelefono {
   rutaAjustes?: string | null;
   /** Quien mira: lo suyo no se relee dos veces. */
   yo?: string | null;
+  conCola?: (cola: CargaMiServicio["cola"]) => ReactNode;
 }
 
 const vistaDeLaDireccion = (modo: ModoPantalla, carga: CargaMiServicio): VistaTel => {
@@ -276,6 +277,7 @@ export function MiServicioTelefono({
   rutaAjustes = null,
   oficial = null,
   yo = null,
+  conCola,
 }: PropsMiServicioTelefono) {
   const modo = useModoMs();
   const router = useRouter();
@@ -1766,6 +1768,7 @@ export function MiServicioTelefono({
           </div>
         )}
         {datos.deMemoria ? <DeMemoriaMs /> : null}
+        {conCola?.(cola)}
         <CapaArrastre ref={copia} titulo={levantada?.titulo ?? ""} sub={levantada?.sub ?? ""} />
       </section>
 

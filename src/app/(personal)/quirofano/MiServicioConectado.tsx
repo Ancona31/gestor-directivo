@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { MiServicio } from "@/componentes/quirofano/mi-servicio/MiServicio";
 import type { CargaMiServicio } from "@/lib/datos/quirofano/mi-servicio/carga";
 import type { LecturaOficial } from "@/lib/dominio/quirofano/mesa/oficial";
+import { RegresoAtencion } from "./RegresoAtencion";
 import { useQuirofanoEnVivo } from "./_mi-servicio/enVivo";
 
 /**
@@ -15,6 +16,7 @@ import { useQuirofanoEnVivo } from "./_mi-servicio/enVivo";
 export function MiServicioConectado({
   carga,
   yo,
+  regreso,
   ...props
 }: {
   carga: CargaMiServicio;
@@ -25,10 +27,20 @@ export function MiServicioConectado({
   urgencias: ReactNode;
   solicitaExterna: boolean;
   programarInicial: string | null;
+  /** `?regreso=`: a quién vino a programar el jefe desde Atención a pacientes. */
+  regreso: string | null;
   inicioBarra?: ReactNode;
   rutaAjustes: string | null;
 }) {
-  return <MiServicio carga={carga} yo={yo} enVivo={(v) => <Escucha {...v} yo={yo} />} {...props} />;
+  return (
+    <MiServicio
+      carga={carga}
+      yo={yo}
+      enVivo={(v) => <Escucha {...v} yo={yo} />}
+      conCola={(cola) => <RegresoAtencion de={regreso} cola={cola} />}
+      {...props}
+    />
+  );
 }
 
 function Escucha({

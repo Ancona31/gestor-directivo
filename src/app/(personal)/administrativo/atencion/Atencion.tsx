@@ -435,7 +435,7 @@ function Ficha({
           ) : null}
           {programar ? (
             <EnlaceTransicion
-              href={`${RUTA_QUIROFANO}?programar=${programar}`}
+              href={`${RUTA_QUIROFANO}?programar=${programar}&regreso=${programar}`}
               transicion="avanzar"
               className={clasesBoton()}
             >
