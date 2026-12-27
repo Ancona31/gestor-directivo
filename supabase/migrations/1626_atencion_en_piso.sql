@@ -18,6 +18,23 @@ language sql immutable set search_path = pg_catalog, pg_temp as $$
               when p_clave in ('falta_vpo', 'falta_vpa', 'falta_ecg', 'vpo', 'vpa', 'ecg') then 'val' end
 $$;
 
+-- Lo último que se le enseñó a cada quien. Privada y sin avisos: leer no le mueve nada al jefe.
+create table privado.atencion_piso_dicho (
+  persona_id uuid primary key,
+  unidad_id uuid not null,
+  servicio_id uuid not null,
+  dicho jsonb not null,
+  actualizado timestamptz not null,
+  foreign key (servicio_id, unidad_id) references public.servicios (id, unidad_id),
+  foreign key (persona_id, servicio_id) references public.atencion_personas (id, servicio_id)
+);
+create index atencion_piso_dicho_servicio on privado.atencion_piso_dicho (servicio_id, unidad_id);
+alter table privado.atencion_piso_dicho enable row level security;
+alter table privado.atencion_piso_dicho force row level security;
+revoke all on privado.atencion_piso_dicho from public, anon, authenticated, service_role;
+comment on table privado.atencion_piso_dicho is 'Qué se le enseñó por última vez al familiar en «Mi paciente está en piso» y con qué hora: la hora no retrocede ni cambia si lo que ve es lo mismo.';
+
+-- `movido`: cuándo cambió lo que se ve. `ingreso`: de cuándo es esta estancia. Los dos se quedan en app.atencion_decir_piso.
 create function app.atencion_en_piso(p public.atencion_personas) returns jsonb
 language plpgsql stable security definer set search_path = pg_catalog, public, pg_temp as $$
 declare
@@ -29,12 +46,14 @@ declare
   v_faltan text[];
   v_ya text[];
   v_grupos text[];
-  v_callado text;
+  v_antes jsonb;
+  v_callado text[] := '{}';
+  v_cirugia uuid;
 begin
   select y.* into e from public.estancias y
    where y.servicio_id = p.servicio_id and y.paciente_id in (select app.atencion_pacientes_de(p)) and y.egreso_en is null and y.invalidada_en is null
    order by y.ingreso_en desc limit 1;
-  if e.id is null or app.atencion_defuncion(e.unidad_id, array[e.paciente_id]) then
+  if e.id is null or app.atencion_defuncion(e.unidad_id, array(select app.atencion_pacientes_de(p))) then
     return null;
   end if;
   -- Fuera de la unidad, en espera de cama o en cama de otro servicio no se dice nada de su cirugía.
@@ -54,22 +73,20 @@ begin
   select coalesce(array_agg(distinct g.grupo), '{}') into v_faltan
     from jsonb_array_elements(app.protocolo_juicio(e, v_semaforo) -> 'motivos') m, app.atencion_grupo_de(m ->> 'clave') g(grupo)
    where g.grupo is not null;
-  -- «Ya está» pide que Piso lo tenga y que no le quede nada pendiente del mismo grupo. Lo que nadie pidió, no aplica o el jefe dejó pasar no sale.
+  -- «Ya está» pide un resultado o una valoración de verdad en todo lo del grupo. Lo que no aplica o el jefe dejó pasar no sale en ninguna lista.
   select coalesce(array_agg(t.grupo), '{}') into v_ya
     from (select g.grupo from jsonb_array_elements(app.protocolo_propuesto_de(e) -> 'renglones') r, app.atencion_grupo_de(r ->> 'tipo') g(grupo)
            where g.grupo is not null and r ->> 'estado' <> 'no_la_pide'
-             and not (r ->> 'estado' = 'falta'
-                      and exists (select from public.pendientes q where q.estancia_id = e.id and q.servicio_id = e.servicio_id and q.tipo::text = r ->> 'tipo'
-                                     and q.estado <> 'abierto' and q.cierre_decision = 'no_aplica' and not app.pendiente_se_deshizo(q)))
            group by g.grupo having bool_and(r ->> 'estado' = 'ya_tiene')) t;
   -- Un resultado que detiene la cirugía lo dice el médico: el laboratorio no sale en ninguna lista, y una valoración «no apto» no es «ya está».
   if app.labs_graves(app.config_censo(e.servicio_id), app.censo_labs_vigentes(e.id)) <> '[]' then
     v_faltan := array_remove(v_faltan, 'lab');
     v_ya := array_remove(v_ya, 'lab');
+    v_callado := v_callado || 'lab'::text;
   end if;
   if 'no_apto' in (app.censo_valoracion_vigente(e.id, 'vpo') ->> 'resultado', app.censo_valoracion_vigente(e.id, 'vpa') ->> 'resultado') then
     v_ya := array_remove(v_ya, 'val');
-    v_callado := 'val';
+    v_callado := v_callado || 'val'::text;
   end if;
   select * into d from app.material_destino(e.servicio_id, e.unidad_id, null, e.id);
   -- El de la cirugía que ya se hizo no cuenta.
@@ -81,10 +98,15 @@ begin
       v_faltan := v_faltan || 'mat'::text;
     end if;
   end if;
-  v_grupos := array_remove(v_faltan || v_ya, v_callado);
+  -- También cuenta lo que se le decía y ya no.
+  select a.dicho into v_antes from privado.atencion_piso_dicho a where a.persona_id = p.id and a.servicio_id = p.servicio_id;
+  v_grupos := array(select k from unnest(array['lab', 'rx', 'val', 'mat']) k
+                     where (k = any (v_faltan || v_ya) or v_antes -> 'faltan' ? k or v_antes -> 'ya' ? k) and k <> all (v_callado));
+  v_cirugia := coalesce((select g.cirugia_id from public.programaciones_quirofano g where g.id = (x ->> 'programacion_id')::uuid and g.servicio_id = e.servicio_id), (x ->> 'id')::uuid);
   return jsonb_build_object(
-    -- Cuándo cambió algo de lo que aquí se ve, en la hora del hospital. Lo que se calla no la mueve.
-    'actualizado', to_char(greatest(e.ingreso_en,
+    -- Lo que se calla no la mueve, ni la excepción del jefe que ese resultado termina.
+    'ingreso', e.ingreso_en,
+    'movido', greatest(e.ingreso_en,
       (select max(greatest(l.creado_en, l.anulado_en)) from public.laboratorios l
         where l.estancia_id = e.id and l.servicio_id = e.servicio_id and 'lab' = any (v_grupos)),
       (select max(greatest(v.creado_en, v.anulado_en)) from public.valoraciones v
@@ -92,17 +114,37 @@ begin
       (select max(greatest(q.creado_en, q.cerrado_en)) from public.pendientes q
         where q.estancia_id = e.id and q.servicio_id = e.servicio_id and app.atencion_grupo_de(q.tipo::text) = any (v_grupos)),
       (select max(greatest(z.puesta_en, z.deshecha_en, z.terminada_en)) from public.protocolo_excepciones z
-        where z.estancia_id = e.id and z.servicio_id = e.servicio_id),
-      case when 'mat' = any (v_grupos) then greatest((d.e).requiere_material_en,
+        where z.estancia_id = e.id and z.servicio_id = e.servicio_id and v_callado = '{}'),
+      case when 'mat' = any (v_grupos) then greatest(e.requiere_material_en,
         (select max(m.actualizado_en) from public.solicitudes_material m
           where m.servicio_id = e.servicio_id and (m.id = (d.m).id or m.cirugia_id = (d.c).id or (m.estancia_id = e.id and m.cirugia_id is null)))) end,
-      (select greatest(g.programada_en, g.colocada_en) from public.programaciones_quirofano g
-        where g.id = (x ->> 'programacion_id')::uuid and g.servicio_id = e.servicio_id))
-      at time zone app.zona_horaria_servicio(e.servicio_id), 'YYYY-MM-DD HH24:MI'),
+      (select max(case when g.id = (x ->> 'programacion_id')::uuid then greatest(g.programada_en, g.colocada_en) else g.liberada_en end)
+         from public.programaciones_quirofano g where g.cirugia_id = v_cirugia and g.servicio_id = e.servicio_id),
+      (select max(greatest(u.registrada_en, u.resuelta_en, u.anulada_en)) from public.cirugia_suspensiones u
+        where u.cirugia_id = v_cirugia and u.servicio_id = e.servicio_id)),
     'estado', x -> 'estado',
     'faltan', to_jsonb(array(select k from unnest(array['lab', 'rx', 'val', 'mat']) k where k = any (v_faltan))),
     'ya', to_jsonb(array(select k from unnest(array['lab', 'rx', 'val', 'mat']) k where k = any (v_ya) and k <> all (v_faltan))),
     'fecha', case when x ->> 'estado' = 'con_fecha' then x -> 'fecha' end);
+end $$;
+
+-- Lo que se le enseña, con su hora en la del hospital: solo cambia si cambió lo que ve, y nunca a una anterior.
+create function app.atencion_decir_piso(p public.atencion_personas) returns jsonb
+language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
+declare
+  v jsonb := app.atencion_en_piso(p);
+  v_dicho jsonb := v - 'movido' - 'ingreso';
+  v_hora timestamptz;
+begin
+  if v ->> 'estado' is null then
+    return v;
+  end if;
+  insert into privado.atencion_piso_dicho as a (persona_id, unidad_id, servicio_id, dicho, actualizado)
+  values (p.id, p.unidad_id, p.servicio_id, v_dicho, (v ->> 'movido')::timestamptz)
+  on conflict (persona_id) do update set dicho = excluded.dicho, actualizado = greatest(a.actualizado, excluded.actualizado)
+   where a.dicho <> excluded.dicho or a.actualizado < (v ->> 'ingreso')::timestamptz;
+  select a.actualizado into v_hora from privado.atencion_piso_dicho a where a.persona_id = p.id and a.servicio_id = p.servicio_id;
+  return v_dicho || jsonb_build_object('actualizado', to_char(v_hora at time zone app.zona_horaria_servicio(p.servicio_id), 'YYYY-MM-DD HH24:MI'));
 end $$;
 
 -- «Mi fecha de cirugía», si está internado, dice que falta lo mismo que aquí; si aquí no se dice, allá tampoco.
@@ -112,9 +154,12 @@ declare
   r record;
 begin
   for r in select * from (values
-    ($x$'queja', (select$x$, $x$'piso', case when p.telefono is not null then app.atencion_en_piso(p) end,
+    (' STABLE SECURITY DEFINER', ' VOLATILE SECURITY DEFINER'),
+    ('  v jsonb;', E'  v jsonb;\n  v_piso jsonb;'),
+    ('  v := app.turnos_del_servicio(p.servicio_id);', E'  v := app.turnos_del_servicio(p.servicio_id);\n  if p.telefono is not null then\n    v_piso := app.atencion_decir_piso(p);\n  end if;'),
+    ($x$'queja', (select$x$, $x$'piso', v_piso,
     'queja', (select$x$),
-    ($x$'faltan', x -> 'faltan', 'pidio'$x$, $x$'faltan', case when app.atencion_en_piso(p) is null then x -> 'faltan' else coalesce(app.atencion_en_piso(p) -> 'faltan', '[]') end, 'pidio'$x$)) t(antes, ahora)
+    ($x$'faltan', x -> 'faltan', 'pidio'$x$, $x$'faltan', case when v_piso is null then x -> 'faltan' else coalesce(v_piso -> 'faltan', '[]') end, 'pidio'$x$)) t(antes, ahora)
   loop
     if length(v) - length(replace(v, r.antes, '')) <> length(r.antes) then
       raise exception 'app.atencion_inicio ya no es la que se esperaba: %', r.antes;
@@ -151,5 +196,5 @@ begin
   return jsonb_build_object('estado', 'listo', 'turno', t.numero);
 end $$;
 
-revoke all on function app.atencion_grupo_de(text), app.atencion_en_piso(public.atencion_personas), app.atencion_turno_piso(bytea, uuid) from public, anon, authenticated, service_role;
+revoke all on function app.atencion_grupo_de(text), app.atencion_en_piso(public.atencion_personas), app.atencion_decir_piso(public.atencion_personas), app.atencion_turno_piso(bytea, uuid) from public, anon, authenticated, service_role;
 grant execute on function app.atencion_turno_piso(bytea, uuid) to service_role;

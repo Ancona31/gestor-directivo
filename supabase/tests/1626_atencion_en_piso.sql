@@ -48,6 +48,8 @@ update public.cirugias set estado = 'realizada', programacion_actual_id = null, 
 delete from public.laboratorios;
 delete from public.pendientes;
 delete from public.solicitudes_material;
+delete from public.cirugia_suspensiones;
+update public.programaciones_quirofano set liberada_en = null;
 delete from public.valoraciones;
 set local session_replication_role = origin;
 update public.configuracion_servicio set turnos_atencion = '{"dias":[1,2,3,4,5,6,7],"abre":"00:00","cierra":"24:00","cupo":1}';
@@ -58,6 +60,10 @@ select que, (app.atencion_entrar(pg_temp.canal(left(que, 1)), nombre, '123456789
   from (values ('a', 'María Gaviota Luna', 'XAAX900101MYNXXX0'), ('b', 'María Gaviota Luna', 'XAAX900101MYNXXX0'), ('e', 'María Gaviota Luna', 'XAAX900101MYNXXX0'),
                ('a otro', 'Mario Gaviota Luna', 'XAAX900101MYNXXX0')) v(que, nombre, x);
 
+create temp table excepcion as select to_jsonb(z) as dato from public.protocolo_excepciones z where z.estancia_id = pg_temp.id_de('a') limit 1;
+-- Como si nadie hubiera entrado antes, o con una hora ya enseñada.
+create function pg_temp.sin_ver() returns void language sql as $$ delete from privado.atencion_piso_dicho $$;
+
 do $$
 declare
   k bytea := pg_temp.canal('a');
@@ -66,6 +72,8 @@ declare
   r jsonb;
   v uuid;
   l uuid;
+  h text;
+  ahora text;
 begin
   assert pg_temp.piso('a') = 'null', 'primero, el teléfono';
   assert pg_temp.error_de(format('select app.atencion_turno_piso(%L, %L)', k, m)) = '22023', 'tampoco turno';
@@ -109,7 +117,11 @@ begin
   select unidad_id, servicio_id, estancia_id, tipo, 'cadena', 'abierto', null, null, id, jsonb_build_object('deshace', id) from public.pendientes where id = v;
   assert pg_temp.piso('a') -> 'ya' = '[]' and pg_temp.piso('a') -> 'faltan' ? 'rx', pg_temp.piso('a')::text;
   update public.pendientes set estado = 'cancelado', cierre_decision = 'no_aplica', cerrado_en = now() where anterior_id = v;
-  assert pg_temp.piso('a') -> 'ya' = '["rx"]' and not pg_temp.piso('a') -> 'faltan' ? 'rx', '«No aplica» no cuenta en contra de la que sí se hizo: ' || pg_temp.piso('a')::text;
+  assert pg_temp.piso('a') -> 'ya' = '[]' and not pg_temp.piso('a') -> 'faltan' ? 'rx', 'una hecha y otra que no aplica: ni está ni falta: ' || pg_temp.piso('a')::text;
+  -- Ni con la excepción del jefe encima.
+  insert into public.protocolo_excepciones select (jsonb_populate_record(null::public.protocolo_excepciones, (select dato from excepcion))).*;
+  assert pg_temp.piso('a') -> 'ya' = '[]' and pg_temp.piso('a') -> 'faltan' = '[]', '«No aplica» y excepción no son «ya está»: ' || pg_temp.piso('a')::text;
+  delete from public.protocolo_excepciones;
   update public.pendientes set estado = 'cancelado', cierre_decision = 'no_aplica' where tipo in ('rx_lesion', 'rx_torax') and estancia_id = a;
   assert pg_temp.piso('a') -> 'ya' = '[]' and not pg_temp.piso('a') -> 'faltan' ? 'rx', 'si ninguna aplica, ni está ni falta';
 
@@ -173,14 +185,39 @@ begin
   update public.estancias set ingreso_en = '2026-11-30 13:00+00', requiere_material_en = '2026-12-01 13:00+00', actualizado_en = now(), cama = 'C-9' where id = a;
   update public.pendientes set visto_en = now(), actualizado_en = now();
   insert into public.pendientes (unidad_id, servicio_id, estancia_id, tipo, origen, descripcion) select unidad_id, servicio_id, id, 'otro', 'manual', 'Ficticio' from public.estancias where id = a;
-  assert pg_temp.piso('a') ->> 'actualizado' = to_char(timestamptz '2026-12-01 13:40+00' at time zone app.zona_horaria_servicio(a), 'YYYY-MM-DD HH24:MI'), pg_temp.piso('a')::text;
-  -- El resultado que detiene no mueve la hora: ni cuando llega ni cuando se cierra su pendiente.
-  delete from public.pendientes where tipo = 'labs_prequirurgicos';
+  perform pg_temp.sin_ver();
+  h := to_char(timestamptz '2026-12-01 13:40+00' at time zone app.zona_horaria_servicio(a), 'YYYY-MM-DD HH24:MI');
+  assert pg_temp.piso('a') ->> 'actualizado' = h, pg_temp.piso('a')::text;
+  -- Otro igual, sin cambiar lo que ve, tampoco.
+  update public.pendientes set estado = 'resuelto', cierre_decision = 'hecho', cerrado_en = '2026-12-01 13:00+00' where tipo = 'labs_prequirurgicos';
+  perform pg_temp.sin_ver();
+  assert pg_temp.piso('a') -> 'ya' ? 'lab' and pg_temp.piso('a') ->> 'actualizado' = h, pg_temp.piso('a')::text;
   update public.laboratorios set creado_en = now();
-  assert pg_temp.piso('a') -> 'ya' ? 'lab' and pg_temp.piso('a') ->> 'actualizado' <> '2026-12-01 07:40', pg_temp.piso('a')::text;
+  assert pg_temp.piso('a') ->> 'actualizado' = h, 've lo mismo: ' || pg_temp.piso('a');
+  -- El que detiene quita el renglón y no mueve la hora: ni cuando llega, ni al cerrar su pendiente, ni al terminar la excepción del jefe.
   update public.laboratorios set hb = 7;
   perform pg_temp.hecho(a, 'labs_prequirurgicos');
-  assert pg_temp.piso('a') ->> 'actualizado' = to_char(timestamptz '2026-12-01 13:40+00' at time zone app.zona_horaria_servicio(a), 'YYYY-MM-DD HH24:MI'), pg_temp.piso('a')::text;
+  insert into public.protocolo_excepciones select (jsonb_populate_record(null::public.protocolo_excepciones, (select dato from excepcion) || jsonb_build_object('puesta_en', '2026-12-01 13:00+00', 'terminada_en', now()))).*;
+  assert not pg_temp.piso('a') -> 'ya' ? 'lab' and pg_temp.piso('a') ->> 'actualizado' = h, pg_temp.piso('a')::text;
+  perform pg_temp.sin_ver();
+  assert pg_temp.piso('a') ->> 'actualizado' = h, 'a quien entra por primera vez, tampoco: ' || pg_temp.piso('a');
+  delete from public.protocolo_excepciones;
+  -- Con el bueno, el renglón vuelve y la hora avanza; si otra vez se calla, no retrocede.
+  update public.laboratorios set hb = 14;
+  ahora := to_char(now() at time zone app.zona_horaria_servicio(a), 'YYYY-MM-DD HH24:MI');
+  assert pg_temp.piso('a') -> 'ya' ? 'lab' and pg_temp.piso('a') ->> 'actualizado' = ahora, pg_temp.piso('a')::text;
+  update public.laboratorios set hb = 7;
+  assert not pg_temp.piso('a') -> 'ya' ? 'lab' and pg_temp.piso('a') ->> 'actualizado' = ahora, 'nunca retrocede: ' || pg_temp.piso('a');
+  -- Ya no requiere material: deja de faltar, y eso sí mueve la hora.
+  update public.laboratorios set creado_en = '2026-12-01 13:00+00';
+  update public.pendientes set proceso_desde = '2026-12-01 13:00+00', nacio_en = '2026-12-01 13:00+00', creado_en = '2026-12-01 13:00+00', cerrado_en = case when cerrado_en is not null then '2026-12-01 13:00+00'::timestamptz end;
+  update public.estancias set requiere_material = true where id = a;
+  perform pg_temp.sin_ver();
+  assert pg_temp.piso('a') -> 'faltan' ? 'mat' and pg_temp.piso('a') ->> 'actualizado' = h, pg_temp.piso('a')::text;
+  update public.estancias set requiere_material = false, requiere_material_en = now() where id = a;
+  assert not pg_temp.piso('a') -> 'faltan' ? 'mat' and pg_temp.piso('a') ->> 'actualizado' = ahora, pg_temp.piso('a')::text;
+  update public.estancias set requiere_material_en = '2026-12-01 13:00+00' where id = a;
+  assert (select count(*) from privado.atencion_piso_dicho) = 1 and (select servicio_id = a from privado.atencion_piso_dicho), 'de su servicio, y nada de quien no lo ve';
 
   -- Con dos cirugías, la misma en las dos pantallas.
   update public.cirugias set servicio_id = a, paciente_id = a, estancia_id = a, origen = 'piso', estado = 'programada', cerrada_en = null, salida_quirofano = null, programacion_actual_id = id where id = any (array[a, pg_temp.id_de('e')]);
@@ -188,6 +225,22 @@ begin
          inicio = now() + case when id = a then interval '9 days' else interval '3 days' end, fin = now() + case when id = a then interval '217 hours' else interval '73 hours' end
    where id = any (array[a, pg_temp.id_de('e')]);
   assert pg_temp.piso('a') -> 'fecha' = app.atencion_inicio(k, m) -> 'cirugia' -> 'fecha' and (pg_temp.piso('a') ->> 'fecha')::date < (now() + interval '5 days')::date, pg_temp.piso('a')::text;
+
+  -- Se suspende: lo que ve cambia, y la hora con él.
+  update public.programaciones_quirofano set liberada_en = null, programada_en = '2026-12-01 13:00+00', colocada_en = null where servicio_id = a;
+  update public.cirugias set estado = 'realizada' where id = pg_temp.id_de('e');
+  perform pg_temp.sin_ver();
+  assert pg_temp.piso('a') ->> 'estado' = 'con_fecha' and pg_temp.piso('a') ->> 'actualizado' = h, pg_temp.piso('a')::text;
+  update public.cirugias set estado = 'suspendida', programacion_actual_id = null where id = a;
+  insert into public.cirugia_suspensiones (unidad_id, servicio_id, cirugia_id, tipo, causa, grupo, registrada_por, via)
+  select unidad_id, servicio_id, id, 'suspendida', (app.causas_de('suspendida'))[1], app.causa_grupo((app.causas_de('suspendida'))[1]), pg_temp.id_de('a'), 'qr' from public.cirugias where id = a;
+  assert pg_temp.piso('a') ->> 'estado' = 'suspendida' and pg_temp.piso('a') ->> 'actualizado' = ahora, pg_temp.piso('a')::text;
+
+  -- Falleció con otro expediente suyo: tampoco aparece.
+  update public.pacientes o set unidad_id = x.unidad_id, nombre_completo = x.nombre_completo, nss = x.nss, agregado = '1F1990PE', curp = null, fecha_nacimiento = null, fusionado_en_id = null from public.pacientes x where x.id = a and o.id = pg_temp.id_de('e');
+  assert pg_temp.piso('a') <> 'null';
+  update public.estancias set paciente_id = pg_temp.id_de('e'), egreso_en = now(), egreso_tipo = 'defuncion' where id = pg_temp.id_de('e');
+  assert pg_temp.piso('a') = 'null', pg_temp.piso('a')::text;
 
   -- Falleció en otro servicio del hospital y aquí nadie ha cerrado su estancia: no aparece.
   update public.estancias set paciente_id = a, egreso_en = now(), egreso_tipo = 'defuncion' where id = pg_temp.id_de('e');

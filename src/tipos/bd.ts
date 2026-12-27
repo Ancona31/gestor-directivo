@@ -238,6 +238,9 @@ export type Database = {
 "atencion_cuantos_entraron":
 { Args: { "c": Omit<Database["public"]['Tables']["cirugias"]['Row'], Database["public"]['Tables']["cirugias"]['ComputedFields']> }; Returns: number
                            },
+"atencion_decir_piso":
+{ Args: { "p": Omit<Database["public"]['Tables']["atencion_personas"]['Row'], Database["public"]['Tables']["atencion_personas"]['ComputedFields']> }; Returns: Json
+                           },
 "atencion_defuncion":
 { Args: { "p_pacientes": string[],"p_unidad": string }; Returns: boolean
                            },
