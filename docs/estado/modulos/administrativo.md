@@ -56,12 +56,12 @@ Comprobado leyendo el código de `develop` (58f6b8ac) y los documentos. No se ab
 - **Acceso:** personas, ausencias, guardias de cada residente y rol. **Piso:** letras de guardia, entregas y pacientes a cargo. **Quirófano:** cirugías, festivos, salas y el tablero del jefe. **Base:** fechas, zona de cada hospital, avisos en vivo y guardados.
 - De él usarán: Quirófano, la ausencia y el suplente al programar; Piso, quién cubre a un ausente.
 
-RELEVO 27-dic-2026 (décima parte)
+RELEVO 27-dic-2026 (undécima parte)
 Pedido en curso: **117**, construir la agenda, en cuatro PR chicos y en este orden:
-1. Base: PR 323, rama `claude/agenda-1-base`. Acceso lo pasó en `e08d6af99`. Número final: **1409**; entra después del 302 (1406), 321 (1407) y 318 (1408). El renombrado está hecho en un commit local sin subir (`5b0365037`); si se pierde, es solo renombrar la 1560 y sus menciones. El PM avisa cuando entre el 318: traer `develop`, `bd:todo` y subir una sola vez. Cuidado con `src/tipos/bd.ts` y las pruebas 999 y 1487, que también cambia el 324 de Acceso. En la prueba 1245 «1560» es un minuto: no se toca. Al traerla a las ramas 2 y 3, cambiar «1560» en `src/lib/datos/agenda-calendario.ts`, `src/lib/dominio/agenda-calendario.ts`, el 999 y este archivo.
+1. Base: PR 323, rama `claude/agenda-1-base`, **en verde en `3d5238a38`**, con `develop` (318 incluido) y su número final, 1409. Acceso ya lo había pasado. Espera a que el PM lo una. Sigue el 325: traerle la 1 y cambiar «1560» por 1409 en `src/lib/datos/agenda-calendario.ts`, `src/lib/dominio/agenda-calendario.ts`, el 999 y este archivo; luego el 331, con la 1417. En la prueba 1245 «1560» es un minuto: no se toca.
 2. Calendario día, semana y mes: PR 325, rama `claude/agenda-2-calendario`, después del 323. **Quirófano lo pasó en `0c8e0fb45`** y Acceso ya había dado el visto a `canje.ts` y `proxy.ts`. Después se le trajo `develop` (`useDireccionPropia`) y se corrigieron e2e del menú: `dfd4d7ac0`. Falta ver pasar los e2e.
-3. Capturar: PR 331, rama `claude/agenda-3-capturar`, sale de la 2. **Acceso lo pasó en `18b8786b8`.** Quirófano no lo pasó en `18b8786b8`: cinco puntos, corregidos en `d8c927423`; espera su segunda vuelta. Número final de su migración: la 1561 pasa a **1417** (renombrar también su prueba). Orden del PM: 323 (1409), 325 y 331; avisa cuando entre el 318 para subir el 323.
-4. Avisos: PR 337, rama `claude/agenda-4-avisos`, sale de la 3. Lo revisa Quirófano (pedido el 27-dic).
+3. Capturar: PR 331, rama `claude/agenda-3-capturar`, sale de la 2. **Acceso lo pasó en `18b8786b8`.** **Quirófano lo pasó en `d8c927423`.** Número final de su migración: la 1561 pasa a **1417** (renombrar también su prueba). Orden del PM: 323 (1409), 325 y 331; avisa cuando entre el 318 para subir el 323.
+4. Avisos: PR 337, rama `claude/agenda-4-avisos`, sale de la 3. Quirófano pidió dos cosas en `5815d9d53`, corregidas en `94c462414`; espera su segunda vuelta.
 5. **Suplente de fuera (en curso, sin código):** el PM lo autorizó el 27-dic; lo revisa Acceso. Rama por crear: `claude/agenda-5-suplente-fuera`, desde la 4. Ver «PR 5» abajo.
 Días después de publicar la 1: quitar el permiso directo de `ausentismos`.
 El PM dijo: los e2e largos no se esperan, corren de noche; el aviso de los R1 en la lista se queda.
@@ -85,13 +85,22 @@ PR 4, ya escrito (rama `claude/agenda-4-avisos`, sin migración):
 - Comprobado: 4,594 pruebas, `build`, lint, tipos, `verificar`, y en el navegador con datos ficticios (1280 claro y oscuro, 390 px). Falta: e2e, revisión de Quirófano.
 
 PR 5, suplente de fuera. Lo decidido por Ángel: se da de alta como médico de base solo por esas fechas, se le puede programar, y al terminar su acceso se cierra solo sin borrar lo que hizo. En la maqueta (`camposFuera`, `altaFuera`, `cerrarFuera`): opción «De fuera del servicio» entre los suplentes, con Nombre y Matrícula y el texto «Médico de base del… al…. Su acceso se cierra solo.»; en el detalle, «de fuera, acceso hasta el…». Si se agrega una pantalla que no está en la maqueta, mandar capturas al PM antes de unir.
-- Propuesta mía, **sin acordar todavía con Acceso**: reutilizar el cierre del rotante. Una marca «de fuera» en `medicos_base`, y que `app.fin_de_acceso(persona)` conteste el último día de las ausencias vigentes que suple. Así, cambiar, quitar o deshacer la ausencia mueve su acceso sin guardar otra fecha. `app.mantener_accesos_servicio` ya cierra con esa función; `app.estado_de_sesion` lee `residentes.fin_rotacion` directo y habría que cambiarla.
-- El alta iría en la misma transacción que la ausencia (`fn_guardar_ausencia`), con su clave de repetición. Su código se entregaría donde ya se entregan, en Personal: no hace falta otra pantalla.
-- Por resolver: si entra antes de la primera fecha; qué pasa con una matrícula que ya existe en el hospital (`medicos_base_matricula_unica`), sobre todo si el mismo suplente regresa otro año; no ofrecerlo al terminar sus fechas ni en el rol; el aviso `rotante_por_vencer` habla de rotación; sus cirugías después de su fecha salen en rojo («ya no tiene acceso», en la maqueta).
+- **Acordado con Acceso (27-dic); lo escribo yo y él lo revisa**, en una migración aparte y desde la última versión de cada función:
+  - Marca «de fuera» en `medicos_base`, sin escritura directa: solo la cambian funciones. Índice en `ausentismos(suplente_id)` de las no anuladas.
+  - `app.fin_de_acceso(persona)`, solo para los de fuera: si hoy (`app.hoy_del_servicio`) cae en una ausencia no anulada que suple, el último día de esa; si no, una fecha normal ya pasada (nunca nulo ni `-infinity`). `app.estado_de_sesion` pasa a usarla en sus dos lugares. `entrar_con_pin` no se toca.
+  - El alta va en la misma transacción que la ausencia (`fn_guardar_ausencia`), con su clave de repetición. No entra al rol. No se marca `activo = false` al terminar.
+  - Su código se crea en Personal desde 6 días antes y sirve desde el primer día (`persona_para_codigo`); el mensaje dice desde qué día sirve.
+  - Matrícula repetida: si es de fuera y del mismo servicio, se reusa enseñando primero el nombre que ya tiene y con un toque para confirmar, sin cambiárselo. De baja: se dice, y se reactiva en Personal. De otro servicio: se rechaza sin decir quién ni de cuál.
+  - `rotante_por_vencer` no se manda para él: excluirlo en `mantener_accesos_servicio`.
+  - Fuera de sus fechas no se ofrece como cirujano (lo ve Quirófano), tratante ni para pendientes (Piso), ni como suplente ya listo. Tampoco puede ser suplente de la jefatura ni moderador de la colegiada.
+  - Pruebas que pide, con dos hospitales: antes, primer día, último, en medio de dos ausencias y después; acortar, quitar y deshacer la ausencia con su sesión abierta; matrícula repetida en el mismo servicio, en otro y en el hospital vecino; repetir el alta sin respuesta.
+- Sus cirugías después de su fecha salen en rojo («ya no tiene acceso», en la maqueta).
 
-Falla ajena para avisarle al PM (sin avisar todavía): «base-de-datos-horas (07:05)» falla en `1403_entrega_todo_lo_operado.sql:335`, de Piso (PR 305). Comprobado en local con el reloj a las 07:05: falla igual sin las migraciones de la agenda.
+Falla ajena, ya avisada al PM: «base-de-datos-horas (07:05)» falla en `1403_entrega_todo_lo_operado.sql:335`, de Piso (PR 305). Comprobado en local con el reloj a las 07:05: falla igual sin las migraciones de la agenda.
 
 Decisiones del PR 3: si chocan los suplentes de guardia al guardar, la base no dice qué día: se avisa, se sueltan los elegidos y se vuelve a leer. Una cirugía que cambia a un festivo se confirma en la misma hoja. Al apagar «se repite» de una serie no se ofrece Deshacer: se perderían los días quitados. «De fuera del servicio» no se pone hasta acordar el acceso por fechas con Acceso. No se crean operaciones nuevas de cirugía. El aviso con «Deshacer» va dentro de la hoja abierta: fuera no se podría tocar.
+
+**118, tercera vuelta (pedida el 27-dic, sin empezar):** cambios de Ángel a la misma maqueta, mismo enlace; el pedido completo está en los mensajes del PM y en el cuaderno de la sesión (`pedido-118-v3.md`), no aquí. No detiene la agenda.
 
 **118**, segunda vuelta, maqueta «Atención a pacientes» (paciente, tele, jefe y ojito en Quirófano, conectados): hecha y avisada al PM el 27-dic, mismo enlace https://claude.ai/artifact/GBdWyw8fKVBPLXmUwV3oAg. Espera a Ángel; nada se construye hasta su sí. Dudas enviadas: si los suspendidos le salen solos al jefe (así está), si lo que contesta el jefe queda como «lo que se acordó» (así está) y qué papeles se piden de verdad (los de la maqueta son de ejemplo). Al aprobarse, copiarla a `docs/especificacion/origen/maquetas/`. Una parte del pedido va solo por mensaje, no se escribe aquí.
 
@@ -103,4 +112,4 @@ Decisiones mías del PR 2: la cirugía pasada que nadie cerró dice «Sin cerrar
 Lo que se intentó y no sirvió: `docs/maquetas/agenda-servicio.html` no consta aprobada; solo referencia. `src/componentes/calendario/` (FullCalendar) no da la maqueta: solo lo usa la muestra.
 Preguntas abiertas, de Ángel por el PM: si se contesta por escrito y cuándo se imprime el documento. Sin verificar, para la fase 12: un director que ve todos los servicios y un coordinador que solo ve lo quirúrgico.
 Para probar en local: Postgres con clave `postgres`, `BD_LOCAL=<nombre> npm run bd:reiniciar`, y una copia de la base (`create database … template …`) por prueba, a la vez. Los tipos salen sin Docker: `npx supabase@3.4.0 gen types typescript --db-url … --schema public --schema app`, quitando `dearmor`, `gen_random_uuid`, `gen_salt` y `pgp_armor_headers` de `public`.
-Primer paso de la siguiente sesión: leer mensajes, leer lo que diga Quirófano de los PR 3 y 4, avisarle al PM la falla de las 07:05 y mandarle a Acceso la propuesta del PR 5.
+Primer paso de la siguiente sesión: leer mensajes, lo que diga Quirófano del PR 4; la maqueta del 118, tercera vuelta; el PR 5; y el 325 cuando el PM una el 323.
