@@ -109,9 +109,7 @@ export function HojaEvidencia({
           if (!guardando) setNota(null);
         }}
         titulo="Agregar nota"
-        descripcion={
-          nota ? [nota.o.texto, nota.o.paciente].filter(Boolean).join(" · ") : undefined
-        }
+        descripcion={nota ? [nota.o.texto, nota.o.paciente].filter(Boolean).join(" · ") : undefined}
         tamano="chico"
         cerrarConVelo={!texto}
         acciones={

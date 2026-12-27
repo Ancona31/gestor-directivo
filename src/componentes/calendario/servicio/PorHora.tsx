@@ -22,7 +22,14 @@ import {
 } from "@/lib/dominio/agenda-calendario";
 import { DIAS_SEMANA_CORTOS, diaSemana, esFinDeSemana, lunesDe } from "@/lib/dominio/quirofano/dia";
 import { useCalendario, useMinutoDe } from "./contexto";
-import { FondoDelDia, NumeroDelDia, Pastilla, PastillaBarra, PastillaFestivo } from "./piezas";
+import {
+  FondoDelDia,
+  FondoPorHora,
+  NumeroDelDia,
+  Pastilla,
+  PastillaBarra,
+  PastillaFestivo,
+} from "./piezas";
 
 const PX_HORA_SEMANA = 46;
 const PX_HORA_DIA = 54;
@@ -188,7 +195,7 @@ export function SemanaAncha({ fecha }: { fecha: string }) {
             className={clases("ca-col", esFinDeSemana(d.dia) && "ca-fin")}
             style={{ "--ph": `${PX_HORA_SEMANA}px` } as CSSProperties}
           >
-            <FondoDelDia dia={d.dia} />
+            <FondoPorHora dia={d.dia} de={de} px={PX_HORA_SEMANA} />
             <LineaDeAhora dia={d.dia} de={de} a={a} px={PX_HORA_SEMANA} />
             {bloques.map((b) => (
               <Bloque key={claveBloque(b)} b={b} dia={d.dia} de={de} px={PX_HORA_SEMANA} angosto />
@@ -255,6 +262,7 @@ export function DiaAncho({ fecha }: { fecha: string }) {
             className="ca-col"
             style={{ "--ph": `${PX_HORA_DIA}px` } as CSSProperties}
           >
+            <FondoPorHora dia={fecha} de={de} px={PX_HORA_DIA} />
             <LineaDeAhora dia={fecha} de={de} a={a} px={PX_HORA_DIA} />
             {c.bloques.map((b) => (
               <Bloque key={claveBloque(b)} b={b} dia={fecha} de={de} px={PX_HORA_DIA} />

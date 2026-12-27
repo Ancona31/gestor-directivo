@@ -17,14 +17,17 @@ import type { ConLoVisto } from "@/lib/datos/jefatura/choque";
 import {
   DIAS_MAXIMOS_AGENDA,
   type Agenda,
+  type AusenciaQuitada,
   type AusenciaVista,
   type DatosAusenciaAgenda,
   type DatosEvento,
   type DecisionR1,
+  type EventoQuitado,
   type FechasSinVacaciones,
   type ReglasResidentes,
   type SuplentesDeGuardia,
 } from "@/lib/dominio/agenda";
+import type { Visto } from "@/lib/dominio/guardado";
 import { diasEntre } from "@/lib/dominio/quirofano/dia";
 import type { Json } from "@/tipos/bd";
 import type { ClienteSupabase } from "./cookies";
@@ -112,16 +115,27 @@ export async function cambiarAusencia(
   return error ? malAgenda(error, TEXTOS_AUSENCIA) : bien(data as unknown as IdGuardado);
 }
 
-/** Quita una ausencia; si alguien la cambió mientras se veía, choca. */
+/** Quita una ausencia; si alguien la cambió mientras se veía, choca. Contesta lo que hace falta para deshacer. */
 export async function quitarAusencia(
   s: SesionJefe,
   id: string,
   { visto, clave }: ConLoVisto<DatosAusenciaAgenda>,
-): Promise<Salida> {
-  const { error } = await s.cliente
+): Promise<Salida<AusenciaQuitada>> {
+  const { data, error } = await s.cliente
     .schema("app")
     .rpc("fn_quitar_ausencia", { p_id: id, p_visto: visto as unknown as Json, p_clave: clave });
-  return error ? malAgenda(error) : bien(undefined);
+  return error ? malAgenda(error) : bien(data as unknown as AusenciaQuitada);
+}
+
+/** Deshacer: la ausencia vuelve con su suplente, los días que cubre y los suplentes de guardia que se soltaron. */
+export async function regresarAusencia(
+  s: SesionJefe,
+  { persona, datos, guardias = {} }: AusenciaQuitada,
+  clave: string,
+): Promise<Salida<IdGuardado>> {
+  if (!persona || !datos) return mal("Ya no se puede deshacer.");
+  const visto = Object.fromEntries(Object.keys(guardias).map((dia) => [dia, null]));
+  return crearAusencia(s, persona, datos, clave, guardias, { guardias: visto });
 }
 
 /** Pone, cambia o quita (nulo) a quien suple en la guardia de un día. */
@@ -195,14 +209,35 @@ export async function quitarEvento(
   id: string,
   { visto, clave }: ConLoVisto<DatosEvento>,
   soloDia?: string,
-): Promise<Salida> {
-  const { error } = await s.cliente.schema("app").rpc("fn_quitar_evento", {
+): Promise<Salida<EventoQuitado>> {
+  const { data, error } = await s.cliente.schema("app").rpc("fn_quitar_evento", {
     p_id: id,
     p_solo_dia: soloDia,
     p_visto: visto as unknown as Json,
     p_clave: clave,
   });
-  return error ? malAgenda(error) : bien(undefined);
+  return error ? malAgenda(error) : bien(data as unknown as EventoQuitado);
+}
+
+/**
+ * Deshacer: regresa un evento quitado; con `dia`, ese día vuelve a su serie y se quita el `aparte` que
+ * nació de «Solo este día», si sigue como se dejó.
+ */
+export async function regresarEvento(
+  s: SesionJefe,
+  id: string,
+  dia?: string,
+  aparte?: { id: string; visto: Visto<DatosEvento> },
+): Promise<Salida> {
+  const { error } = await s.cliente.schema("app").rpc("fn_regresar_evento", {
+    p_id: id,
+    p_dia: dia,
+    p_aparte: aparte?.id,
+    p_visto: aparte?.visto as unknown as Json | undefined,
+  });
+  return error
+    ? malAgenda(error, { no_encontrado: "Ese evento ya cambió. Se recargó: revísalo." })
+    : bien(undefined);
 }
 
 export async function marcarSinVacaciones(
