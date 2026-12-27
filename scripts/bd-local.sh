@@ -51,7 +51,8 @@ correr_pruebas() {
     echo "$nombre" >>"$registro.hechas"
     hechas=$((hechas + 1))
     if ((${BD_LIMPIAR_CADA:-0} > 0 && hechas % ${BD_LIMPIAR_CADA:-1} == 0)); then
-      sql -d "$base" -c vacuum || fallas=1
+      # Sin paralelo: con una tabla grande pide más memoria compartida (64 MB) que la del contenedor del CI.
+      sql -d "$base" -c "vacuum (parallel 0)" || fallas=1
     fi
   done
   return $fallas

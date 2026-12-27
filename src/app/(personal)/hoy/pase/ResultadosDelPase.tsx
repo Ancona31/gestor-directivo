@@ -23,6 +23,7 @@ import { armarHistorico, type ClaveParametro } from "@/lib/dominio/historico-lab
 import { encabezadoToma, puntosSerie, tablaDeTomas } from "@/lib/dominio/pase/resultados";
 import { usePiso } from "../../_piso/contexto";
 import { DetallePendiente } from "../../_piso/HistorialPendientes";
+import { AnotadosComoTexto } from "../../_piso/TextosDeLaboratorio";
 import { useHistorialPase } from "./datos-historial";
 
 const ROTULO =
@@ -206,6 +207,17 @@ export function SeccionResultados({
           </p>
         </>
       )}
+
+      {datos.labs ? (
+        <AnotadosComoTexto
+          textos={datos.labs.en_texto ?? []}
+          ingresoEn={datos.labs.ingreso_en}
+          paciente={paciente}
+          alCambiar={releer}
+          soloVer={datos.labs.egreso_en !== null}
+          enfocable={actual}
+        />
+      ) : null}
 
       {!compacto ? (
         <ProveedorImagenes activo={actual}>

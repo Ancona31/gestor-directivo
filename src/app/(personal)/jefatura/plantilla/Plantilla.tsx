@@ -40,18 +40,16 @@ import {
   type TurnoLaboral,
 } from "@/lib/dominio/plantilla";
 import {
-  anularAusencia,
   anularSuplencia,
   cerrarDispositivosDe,
   crearEnlacePersona,
   desbloquearPin,
-  registrarAusencia,
   revocarEnlacePersona,
   type CampoPersona,
 } from "../acciones";
 import { fechaHoraEn } from "@/lib/dominio/fechas";
 import { crearInstalacionSuplente } from "@/lib/servidor/jefatura";
-import type { AusenciaFicha, GuardiaCatalogo, PersonaFicha } from "../datos";
+import type { GuardiaCatalogo, PersonaFicha } from "../datos";
 import { EnlaceNuevo } from "../_componentes/EnlaceNuevo";
 import { Pregunta, type DefinicionPregunta } from "../_componentes/Pregunta";
 import { useCambios } from "../_componentes/useCambios";
@@ -102,11 +100,18 @@ function rotacion(p: PersonaFicha, anio: number): string {
     : "Rotante sin fecha";
 }
 
+/** La suya de hoy o la que ya tiene para otro día; null si de verdad le falta. */
+function suGuardia(p: PersonaFicha, anio: number): string | null {
+  if (p.guardia) return `Guardia ${p.guardia.nombre}`;
+  const g = p.proximaGuardia;
+  return g ? `Guardia ${g.nombre} desde el ${fechaCorta(g.desde, anio)}` : null;
+}
+
 function detalleFila(p: PersonaFicha, anio: number): string {
   const partes: string[] = [];
   if (p.tipo === "residente") {
     partes.push(p.grado ?? "Sin grado");
-    partes.push(p.guardia ? `Guardia ${p.guardia.nombre}` : "Sin guardia asignada");
+    partes.push(suGuardia(p, anio) ?? "Sin guardia asignada");
     if (p.rotante) partes.push(rotacion(p, anio));
   } else {
     partes.push(p.matricula ? `Matrícula ${p.matricula}` : "Médico de base");
@@ -192,11 +197,9 @@ const columnas = (clase: ClasePlantilla, anio: number): ColumnaDatos<PersonaFich
           clave: "guardia",
           titulo: "Guardia",
           ancho: 150,
-          valor: (p) => (p.guardia ? `Guardia ${p.guardia.nombre}` : "Sin guardia"),
+          valor: (p) => suGuardia(p, anio) ?? "Sin guardia",
           celda: (p) =>
-            p.guardia ? (
-              `Guardia ${p.guardia.nombre}`
-            ) : (
+            suGuardia(p, anio) ?? (
               <Insignia tono="naranja" icono="atencion">
                 Sin guardia
               </Insignia>
@@ -291,12 +294,19 @@ export function Plantilla({
           {
             clave: "sin-guardia",
             titulo: "Sin guardia asignada",
-            personas: visibles.filter((p) => !p.guardia),
+            personas: visibles.filter((p) => !p.guardia && !p.proximaGuardia),
             atencion: true,
+          },
+          {
+            clave: "por-entrar",
+            titulo: "Entran a su guardia otro día",
+            personas: visibles.filter((p) => !p.guardia && p.proximaGuardia),
           },
         ].filter((g) => g.personas.length > 0);
   const sinGuardia =
-    clase === "residentes" ? personas.filter((p) => p.activo && !p.guardia).length : 0;
+    clase === "residentes"
+      ? personas.filter((p) => p.activo && !p.guardia && !p.proximaGuardia).length
+      : 0;
 
   function abrirEnEscritorio(p: PersonaFicha) {
     const barra = document.querySelector("header.vidrio-herramientas");
@@ -354,17 +364,6 @@ export function Plantilla({
       definicion: { tipo: "varias", valor: p.dias[actividad].map(String), opciones: OPCIONES_DIAS },
       guardar: (valor) => guardarDias((Array.isArray(valor) ? valor : []).map(Number)),
     });
-  }
-
-  function quitarAusencia(p: PersonaFicha, a: AusenciaFicha) {
-    guardar(
-      () => anularAusencia(a.id),
-      () => ({
-        mensaje: `Se quitó la ausencia de ${p.nombre} (${periodo(a.desde, a.hasta, anio)}).`,
-        deshacer: () =>
-          registrarAusencia({ personaId: p.id, tipo: a.tipo, desde: a.desde, hasta: a.hasta }),
-      }),
-    );
   }
 
   function alternarActivo(p: PersonaFicha) {
@@ -562,13 +561,11 @@ export function Plantilla({
             }
           >
             <FilaLista
-              icono={p.guardia ? "reloj-arena" : "atencion"}
-              colorIcono={p.guardia ? "indigo" : "naranja"}
+              icono={suGuardia(p, anio) ? "reloj-arena" : "atencion"}
+              colorIcono={suGuardia(p, anio) ? "indigo" : "naranja"}
               titulo="Guardia"
               valor={
-                p.guardia ? (
-                  `Guardia ${p.guardia.nombre}`
-                ) : (
+                suGuardia(p, anio) ?? (
                   <span className="font-semibold text-naranja-texto">Sin guardia asignada</span>
                 )
               }
@@ -627,7 +624,7 @@ export function Plantilla({
                       etiqueta: "Quitar ausencia",
                       icono: "basura",
                       destructiva: true,
-                      alElegir: () => quitarAusencia(p, a),
+                      alElegir: () => protegidos.quitarAusencia(p, a),
                     },
                   ]}
                 />

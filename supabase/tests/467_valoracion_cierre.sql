@@ -129,7 +129,7 @@ begin
   foreach f in array array['app.fn_decidir_no_candidato(uuid, text, text, text, uuid)',
                            'app.fn_decidir_no_se_pudo(uuid, text, uuid)', 'app.fn_deshacer_decision(uuid)',
                            'app.fn_pedir_revaloracion(uuid, public.tipo_valoracion, text, uuid)',
-                           'app.fn_deshacer_pedir_revaloracion(uuid)', 'app.fn_ya_en_condiciones(uuid, text, uuid)',
+                           'app.fn_deshacer_pedir_revaloracion(uuid)', 'app.fn_ya_en_condiciones(uuid, text, uuid, text, text)',
                            'app.fn_deshacer_en_condiciones(uuid)', 'app.fn_todavia_no_en_condiciones(uuid, jsonb)',
                            'app.urgencia_de(uuid)'] loop
     assert has_function_privilege('authenticated', f, 'EXECUTE') and not has_function_privilege('anon', f, 'EXECUTE'), f;
@@ -319,6 +319,22 @@ begin
   -- Deshacer: vuelve a esperar al paciente.
   r2 := app.fn_deshacer_en_condiciones(pg_temp.k('d_act'));
   assert r2 ->> 'reabiertos' = '1' and pg_temp.fase(m) = 'espera' and pg_temp.hijo(m, 'en_condiciones') is not null, r2;
+  -- Con el motivo corregido (1431): se guarda junto y se deshace junto. Se regresa al final, para no mover lo que sigue.
+  begin
+    perform app.fn_cambiar_estado(pg_temp.k('d'), 'en_evolucion', 'Por petición del médico de base: para vigilar');
+    assert pg_temp.error_de(format($q$select app.fn_ya_en_condiciones('%s', p_motivo => 'x', p_motivo_visto => 'lo de antes')$q$,
+                                   pg_temp.k('d'))) like 'PT409:%para vigilar%';
+    assert pg_temp.fase(m) = 'espera', 'no se guardó a medias';
+    r := app.fn_ya_en_condiciones(pg_temp.k('d'), p_motivo => 'ya compensado',
+                                  p_motivo_visto => 'Por petición del médico de base: para vigilar');
+    assert r ->> 'cerrados' = '1' and pg_temp.fase(m) = 'revalorar', r;
+    assert (select estado_motivo = 'Por petición del médico de base: ya compensado' from public.estancias where id = pg_temp.k('d'));
+    r2 := app.fn_deshacer_en_condiciones((r ->> 'actualizacion_id')::uuid);
+    assert r2 ->> 'reabiertos' = '1' and pg_temp.fase(m) = 'espera', r2;
+    assert (select estado_motivo = 'Por petición del médico de base: para vigilar' from public.estancias where id = pg_temp.k('d'));
+    raise exception 'regresa' using errcode = 'ZZ999';
+  exception when sqlstate 'ZZ999' then null;
+  end;
 end $$;
 
 -- ── 6. «Pedir revaloración» a un toque (aviso de los 30 días) ───────────────────

@@ -55,6 +55,7 @@ import {
 import { leerHistoricoLabsAccion } from "./acciones-adjuntos";
 import { useVersionEnVivo } from "./EnVivo";
 import { ErrorDeLectura, sinRespuesta } from "./HistorialPendientes";
+import { AnotadosComoTexto } from "./TextosDeLaboratorio";
 
 type Seleccion = ClaveParametro | `otro:${string}`;
 
@@ -234,6 +235,14 @@ export function HistoricoLaboratorios({
           ) : (
             <VistaTabla h={h} alImprimir={() => setImprimir(true)} />
           )}
+          {h ? (
+            <AnotadosComoTexto
+              textos={h.enTexto}
+              ingresoEn={h.ingresoEn}
+              paciente={nombre}
+              soloVer
+            />
+          ) : null}
           {h && convertidos ? (
             <p className="px-1 text-pie text-texto-secundario" data-pcr-convertida="">
               PCR capturada en {h.config.pcrUnidad === "mg/L" ? "mg/dL" : "mg/L"} se muestra

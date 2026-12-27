@@ -58,11 +58,15 @@ async function diagnosticar(contenedor: Locator): Promise<Diagnostico> {
       transformContenedor: getComputedStyle(el).transform,
       transformEscena: escena ? getComputedStyle(escena).transform : null,
       animacionesDeScript: deScript.length,
-      transicion: document
-        .getAnimations()
-        .filter((a) =>
-          (a.effect as KeyframeEffect | null)?.pseudoElement?.startsWith("::view-transition"),
-        ).length,
+      // Con `activeViewTransition`: tapa la pantalla desde que cambia el contenido, antes de animarse.
+      transicion: Math.max(
+        Number(!!(document as { activeViewTransition?: unknown }).activeViewTransition),
+        document
+          .getAnimations()
+          .filter((a) =>
+            (a.effect as KeyframeEffect | null)?.pseudoElement?.startsWith("::view-transition"),
+          ).length,
+      ),
       moviendo: document.querySelectorAll("[data-moviendo]").length,
       escenaInerte: Boolean(el.closest("[inert]")),
       reserva: reserva.getAttribute("data-reserva-inspector"),

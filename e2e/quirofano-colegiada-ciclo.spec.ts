@@ -1,4 +1,5 @@
 import { devices, expect, test, type Browser, type Page } from "@playwright/test";
+import { retenerCanal } from "./apoyo/canal";
 import { guardarCaptura } from "./apoyo/captura";
 import { colisiones } from "./apoyo/colisiones";
 import {
@@ -229,6 +230,25 @@ test.describe("escritorio 1280", () => {
     await expect(fase(page)).toHaveText("En pausa");
     await expect(fase(otro)).toHaveText("En pausa", { timeout: 15_000 });
     await otro.close();
+  });
+
+  test("/colegiada: lo que cambia justo antes de quedar conectada en vivo se ve sin recargar", async ({
+    page,
+  }) => {
+    const j = await sembrarJefatura();
+    await entrarJefe(page, j);
+    const u = await estrenar(page, j);
+    const canal = await retenerCanal(page, "/colegiada");
+    await page.goto("/colegiada");
+    await expect(fase(page)).toHaveText("Por abrir");
+    await canal.union;
+    psql(
+      `insert into public.colegiada_pausas (unidad_id, servicio_id, pausada_por)
+       select unidad_id, servicio_id, id from public.personal
+        where unidad_id = '${u}' and servicio_id = '${j.servicioId}' and tipo = 'jefe'`,
+    );
+    canal.soltar();
+    await expect(fase(page)).toHaveText("En pausa", { timeout: 15_000 });
   });
 });
 
