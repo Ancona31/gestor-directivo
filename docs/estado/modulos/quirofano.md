@@ -496,3 +496,4 @@ Buscado en todo `src/` y en las 1,687 funciones vigentes de la base local. Ni un
   - **Borradores (pedido del Project Manager): pasa, contestado, sin PR.** Ninguna pantalla de Quirófano guarda borrador en el aparato.
 - **27-dic, 14:36 UTC: suplente de fuera.** Ángel aprobó sus pantallas: el 343 (Administrativo) entra con la 1441 y nuestro 346 (`wt-fuera`, hoy 1563) justo detrás, con la **1442**. Dejarlo al día en local cuando entre el 343; avisa el Project Manager.
 - **378:** Material pasó 41ca1a1ca; le falta ver solo lo de «quitar».
+- **27-dic, 15:00 UTC (manda sobre lo anterior): 378 subido en e3af0a29c** con lo de «quitar»; todo en verde. Esperan: que Material vea solo ese cambio, el sí de Ángel y el número. Siguen 363, 370, 371 y 378 al dar números el Project Manager, y 346 (1442) al entrar el 343.
