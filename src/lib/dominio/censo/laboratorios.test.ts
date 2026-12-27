@@ -55,10 +55,6 @@ describe("laboratorios personalizados (ronda 3)", () => {
     ).toBeNull();
     expect(problemaLaboratorio({ nombre: "Hb", valor: "9" }, ingreso, ahora)).toMatch(/su renglón/);
     expect(problemaLaboratorio({ nombre: "PCR", valor: "9" }, ingreso, ahora)).toMatch(/renglón/);
-    // Corregir una PCR capturada antes como «otro» sigue permitido (la base tampoco la rechaza).
-    expect(
-      problemaLaboratorio({ nombre: "PCR", valor: "9", corrige: true }, ingreso, ahora),
-    ).toBeNull();
     expect(problemaLaboratorio({ nombre: " ", valor: "9" }, ingreso, ahora)).toMatch(/nombre/);
     expect(problemaLaboratorio({ nombre: "Lactato", valor: "" }, ingreso, ahora)).toMatch(/valor/);
     expect(
@@ -90,6 +86,36 @@ describe("laboratorios personalizados (ronda 3)", () => {
         ahora,
       ),
     ).toBeNull();
+  });
+
+  it("corregir sigue la regla de la captura (mismos casos que 1430_corregir_sin_duplicar.sql)", () => {
+    const ingreso = new Date("2026-11-28T10:00:00Z");
+    const ahora = new Date("2026-11-30T10:00:00Z");
+    const corrige = (antes: [string, string], nombre: string, valor: string) =>
+      problemaLaboratorio(
+        { nombre, valor, antes: { nombre: antes[0], valor: antes[1] } },
+        ingreso,
+        ahora,
+      );
+    const sodio: [string, string] = ["Sodio", "140"];
+    // Un nombre nuevo contesta lo mismo que uno que se agrega.
+    for (const n of ["Hgb", "BH", "Hemoglobina total", "Hb pre", "Glucemia", "Creat", "INR", "PLT"])
+      for (const v of ["8", "> 5"]) {
+        const alta = problemaLaboratorio({ nombre: n, valor: v }, ingreso, ahora);
+        expect(corrige(sodio, n, v), `${n} ${v}`).toBe(alta);
+      }
+    expect(corrige(sodio, "Glucemia", "260")).toMatch(/ya tiene su renglón/);
+    expect(corrige(sodio, "Hemoglobina total", "8")).toMatch(/^Di qué resultado es/);
+    expect(corrige(sodio, "Ácido úrico", "7")).toBeNull();
+    expect(corrige(sodio, "Glucosa capilar", "160")).toBeNull();
+    // Lo de antes conserva su nombre y se corrige.
+    expect(corrige(["Hgb", "9"], "Hgb", "9.5")).toBeNull();
+    expect(corrige(["PCR", "8"], "pcr", "9")).toBeNull();
+    expect(corrige(["Hb pre", "9"], "Hb pre", "9.5")).toBeNull();
+    expect(corrige(["Hgb", "9"], "Creat", "1")).toMatch(/ya tiene su renglón/);
+    // Un texto no pasa a ser el número de un estudio con renglón.
+    expect(corrige(["Trombocitos", "pendiente"], "Trombocitos", "90000")).toMatch(/su renglón/);
+    expect(corrige(["Trombocitos", "pendiente"], "Trombocitos", "normales")).toBeNull();
   });
 
   it("texto para el censo y filtro de sugerencias", () => {

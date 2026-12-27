@@ -1,0 +1,62 @@
+/* Los anuncios de la tele de turnos (maqueta aprobada por Ángel el 27-dic). El tamaño lo da quien lo contiene. */
+.anuncio {
+  --tono: var(--color-sistema-indigo);
+  --fuerte: color-mix(in srgb, var(--tono) 78%, var(--color-superficie));
+  --suave: color-mix(in srgb, var(--tono) 42%, var(--color-superficie));
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  padding: 5em 4.4em;
+  color: var(--color-texto);
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--tono) 10%, var(--color-superficie)),
+    color-mix(in srgb, var(--tono) 26%, var(--color-superficie))
+  );
+}
+.anuncio[data-dibujo="reloj"] {
+  --tono: var(--color-sistema-naranja);
+}
+.anuncio h2,
+.anuncio p {
+  position: relative;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.anuncio h2 {
+  font-size: 5em;
+  font-weight: 700;
+  line-height: 1.06;
+  letter-spacing: -0.04em;
+}
+.anuncio p {
+  max-width: 82%;
+  margin-top: 0.55em;
+  font-size: 2.7em;
+  font-weight: 500;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+}
+.anuncio svg {
+  position: absolute;
+  right: -1em;
+  bottom: -2em;
+  width: 28em;
+  height: 28em;
+}
+.anuncio .fuerte {
+  fill: var(--fuerte);
+}
+.anuncio .suave {
+  fill: var(--suave);
+}
+.anuncio .blanco {
+  fill: var(--color-superficie);
+}
+.anuncio .linea {
+  fill: none;
+  stroke: var(--fuerte);
+  stroke-width: 9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
