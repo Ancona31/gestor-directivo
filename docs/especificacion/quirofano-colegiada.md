@@ -225,17 +225,26 @@ de cada día) y, opcional, la foto del acta firmada.
 
 ### 6.7 Enlace público de la programación (solo lectura)
 
-- Un enlace por colegiada, sin cuenta ni clave. Antes del cierre dice «La colegiada de esta semana
-  aún no está autorizada» y no muestra nada. Después muestra el tablero autorizado (semana y día) y
+- **Siempre el mismo enlace y el mismo QR** (1415, 26-dic-2026), sin cuenta ni clave, con la misma pieza y
+  la misma hoja que el de la programación (1394). Enseña las semanas autorizadas que no han terminado;
+  si hay más de una, abre la primera y se elige la otra. Antes del cierre dice «La colegiada de esta
+  semana aún no está autorizada» y no muestra nada. Después muestra el tablero autorizado (semana y día) y
   sus cambios posteriores resaltados con fecha y hora.
 - Sirve de hoja de referencia para capturar a mano en el sistema institucional: **botón de copiar en
   cada dato** (nombre completo, NSS, edad, diagnóstico, código CIE-10, operación, código CIE-9,
   cirujano, sala, fecha, hora, duración) y «Copiar todo» por cirugía. Palomita «Ya lo capturé» por
   cirugía, guardada solo en ese equipo.
 - La app no llena ni envía nada a ningún sistema del IMSS.
-- Al cerrar la colegiada el enlace se comparte solo, por correo o Telegram, a las personas del
-  directorio. El moderador puede copiarlo, apagarlo o cambiarlo. Caduca solo al terminar la semana
-  que cubre. No aparece en buscadores.
+- El moderador lo comparte, lo apaga, lo enciende o lo cambia por otro. Apagarlo y encenderlo no lo cambia.
+  Al cambiarlo, el anterior y su QR dejan de servir y hay que repartir el nuevo: se dice ahí mismo. No
+  aparece en buscadores. La app todavía no lo manda a nadie.
+- **Al quitar a alguien del directorio,** «Cambiar también el enlace» sale marcado y se puede desmarcar.
+- **La página abierta se comprueba sola** cada 20 segundos: se tapa al apagarlo o cambiarlo, al terminar la
+  semana, a los 2 minutos sin red y al salir de ella; al volver sigue donde se estaba.
+- **Dos moderadores o repetir sin respuesta:** se compara con lo que cada quien veía; si ya cambió, no se
+  toca nada y se dice cómo quedó, quién y cuándo. Repetir contesta como la primera vez.
+- Los enlaces de una sola semana, repartidos antes, sirven hasta que termina, mientras el fijo no se apague
+  ni se cambie.
 - **Decidido por Ángel (16-dic-2026):** si el moderador apagó el enlace, cerrar no lo enciende: el
   resumen dice «El enlace está apagado» y ofrece «Encender enlace». Si nunca se apagó, se crea.
 
@@ -243,7 +252,7 @@ de cada día) y, opcional, la foto del acta firmada.
 
 **Colegiada** (lista de ajustes): día y hora de la junta · apertura de la carga · rango que cubre ·
 otra junta · pausa · moderadores · directorio (servicios y personas, con su correo o Telegram para el
-envío del enlace) · enlace público (envío automático, copiar, apagar, cambiar).
+envío del enlace) · enlace público (compartir, apagar, cambiar; envío automático, cuando exista).
 
 Configuración tiene cuatro pestañas: Colegiada · Salas y turnos · Personas · Servicios.
 

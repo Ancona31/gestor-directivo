@@ -781,9 +781,22 @@ export type Database = {
 "colegiada_enlace_caduca":
 { Args: { "c": Omit<Database["public"]['Tables']["colegiada_ciclos"]['Row'], Database["public"]['Tables']["colegiada_ciclos"]['ComputedFields']> }; Returns: string
                            },
-"colegiada_enlace_json":
-{ Args: { "c": Omit<Database["public"]['Tables']["colegiada_ciclos"]['Row'], Database["public"]['Tables']["colegiada_ciclos"]['ComputedFields']>,"p_unidad": string }; Returns: Json
+"colegiada_enlace_de":
+{ Args: { "p_hash": string }; Returns: {
+              "abre": boolean,"ciclo_id": string,"id": string,"servicio_id": string,"unidad_id": string
+            }[]
                            },
+"colegiada_enlace_huella":
+{ Args: { "p_ciclo": string,"p_id": string,"p_servicio": string,"p_unidad": string }; Returns: string
+                           },
+"colegiada_enlace_semanas":
+{ Args: { "p_ciclo": string,"p_servicio": string,"p_unidad": string }; Returns: Database["public"]['Tables']["colegiada_ciclos"]['Row'][]
+                          SetofOptions: {
+        from: "*"
+        to: "colegiada_ciclos"
+        isOneToOne: false
+        isSetofReturn: true
+      } },
 "colegiada_exigir":
 { Args: { "p_unidad": string }; Returns: string
                            },
@@ -1232,9 +1245,6 @@ export type Database = {
 { Args: { "p_token": string }; Returns: {
               "enlaces_hasta": string,"hospital": string
             }[]
-                           },
-"enlace_publico_de":
-{ Args: { "p_ciclo": string }; Returns: Json
                            },
 "enlaces_del_personal":
 { Args: Record<PropertyKey, never>; Returns: {
@@ -2151,9 +2161,6 @@ export type Database = {
 "fn_enlace_envio_automatico":
 { Args: { "p_encendido": boolean }; Returns: boolean
                            },
-"fn_enlace_publico":
-{ Args: { "p_accion": string,"p_ciclo": string,"p_hash"?: string,"p_id"?: string,"p_version"?: number }; Returns: Json
-                           },
 "fn_entregar_guardia":
 { Args: { "p_clave_idempotencia": string,"p_entrega"?: string,"p_pacientes"?: number,"p_recibe"?: string,"p_secciones"?: Json }; Returns: Json
                            },
@@ -2676,7 +2683,7 @@ export type Database = {
 { Args: { "p_prioridad": string }; Returns: Json
                            },
 "fn_programacion_enlace":
-{ Args: { "p_accion": string,"p_hash"?: string,"p_id"?: string,"p_movimiento"?: number,"p_version"?: number,"p_visto"?: string }; Returns: Json
+{ Args: { "p_accion": string,"p_hash"?: string,"p_id"?: string,"p_movimiento"?: number,"p_que"?: string,"p_version"?: number,"p_visto"?: string }; Returns: Json
                            },
 "fn_programar":
 { Args: { "p_cirugia": string,"p_cirujano"?: string,"p_clave"?: string,"p_diagnostico_cie10"?: string,"p_diagnostico_texto"?: string,"p_duracion_min": number,"p_estancia": string,"p_inicio": string,"p_notas"?: string,"p_procedimiento_cie9"?: string,"p_procedimiento_texto"?: string,"p_sala": string,"p_sangre"?: Json,"p_sin_protocolo"?: boolean }; Returns: Json
@@ -2739,13 +2746,13 @@ export type Database = {
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
 "fn_quitar_moderador":
-{ Args: { "p_id": string }; Returns: undefined
+{ Args: { "p_enlace"?: string,"p_hash"?: string,"p_id": string,"p_movimiento"?: number,"p_version"?: number,"p_visto"?: string }; Returns: Json
                            },
 "fn_quitar_pendiente":
 { Args: { "p_pendiente": string,"p_version"?: number }; Returns: Json
                            },
 "fn_quitar_persona_colegiada":
-{ Args: { "p_personal": string }; Returns: undefined
+{ Args: { "p_hash"?: string,"p_id"?: string,"p_movimiento"?: number,"p_personal": string,"p_version"?: number,"p_visto"?: string }; Returns: Json
                            },
 "fn_quitar_sala":
 { Args: { "p_sala": string }; Returns: undefined
@@ -5016,6 +5023,12 @@ export type Database = {
                            },
 "programacion_publica":
 { Args: { "p_hash": string,"p_ip": string }; Returns: Json
+                           },
+"programacion_publica_huella":
+{ Args: { "p_hash": string,"p_ip": string }; Returns: string
+                           },
+"programacion_publica_semana":
+{ Args: { "c": Omit<Database["public"]['Tables']["colegiada_ciclos"]['Row'], Database["public"]['Tables']["colegiada_ciclos"]['ComputedFields']>,"p_hash": string }; Returns: Json
                            },
 "programacion_tomar":
 { Args: { "p_programacion": string,"p_version"?: number }; Returns: Database["public"]['Tables']["programaciones_quirofano"]['Row']

@@ -10,11 +10,11 @@ Comprobado leyendo el código de `develop` (a99701e) y con sus pruebas SQL (unas
 - **Consulta externa:** pedir (`/quirofano/solicitar`), ver las propias (`/mis-solicitudes`; en computadora, la misma tabla y panel de jefatura) y concentrado para jefatura (`/solicitudes`).
 - **Urgencia** (`/quirofano/urgencia`) y **cierre** (`/quirofano/cierre/[cirugia]`, por QR o a mano): cierra, suspende o cancela, dice quién operó y a dónde va el paciente. Anular un cierre: solo jefe o suplente.
 - **Colegiada** (`/colegiada`): pendientes del médico, compromisos de apoyo, ciclo, personas, actas y configuración del moderador.
-- **Configuración** (`/configuracion/quirofano/*`): salas y horario, servicios, festivos, colegiada y vigencias. **Público:** programación autorizada (`/programacion/[token]`) y QR (`/q/[token]`).
+- **Configuración** (`/configuracion/quirofano/*`): salas y horario, servicios, festivos, colegiada y vigencias. **Público:** programación autorizada (`/programacion/[token]`), siempre la misma dirección (1415; `quirofano-colegiada.md` §6.7), y QR (`/q/[token]`).
 - **PDF:** hoja del día, hoja quirúrgica, paquete de urgencia, acta con anexos y programación oficial.
 
 ## Qué falta o falla
-- **El enlace de la programación no se envía solo, pero la pantalla dice que sí** («Se manda solo al cerrar la colegiada», `PanelPersonas.tsx:867`). `envio-enlace.ts:35` no manda nada: espera a Telegram, en pausa. Copiar y compartir a mano sí existen.
+- **El enlace de la colegiada no se envía solo** y la pantalla ya lo dice: lo reparte el moderador. `envio-enlace.ts` deja el punto donde se conectaría Telegram, en pausa.
 - **Funciones viejas por horas aún permitidas en la base:** `fn_programar`, `fn_mover_programacion`, `fn_reprogramar`. Por lectura, aceptarían una hora sin turno. Ninguna pantalla programa con ellas. No quitarlas a ciegas: `fn_reprogramar` llama a `fn_programar`.
 - **Sin pantalla:** anotar a mano una suspendida de otro servicio (`fn_anotar_suspendida`), cambiar las horas de «sin cierre» (6 de fábrica) y corregir un solo dato de un cierre (hoy se anula y se cierra otra vez).
 - **No se ven en el calendario [doc]:** suspendidas o canceladas sin turno; en computadora y plegable, tampoco las de un turno ya cerrado.
@@ -38,7 +38,7 @@ Buscado en todo `src/` y en las 1,687 funciones vigentes de la base local. Ni un
 - **Pantallas** (`src/app`): `(personal)/{quirofano,colegiada,configuracion/quirofano}`, `(publico)/{programacion,dia,q}`, `api/quirofano`. Componentes: `src/componentes/quirofano`.
 - **Lógica** (`src/lib`): `{dominio,datos,servidor}/quirofano`, `datos/colegiada`, `servidor/privilegiado/{enlace-colegiada,enlace-del-dia,logos-colegiada,foto-acta}.ts`, `en-vivo/filtro-quirofano.ts`, `pdf/plantillas/quirofano`.
 - **Tablas** (confirmar con Base): `cirugias` (compartida con Piso), `cirugias_otros_servicios`, `cirugia_*`, `solicitudes_externa`, `programaciones_quirofano`, `programacion_cambios`, `cola_orden`, `publicaciones_dia`, `impresos_quirofano`, `quirofano_*`, `salas`, `sala_*`, `servicios_hospital`, `festivos`, `cat_cie9`, `colegiada_*`, `mesa_*`, `privado.oficial_enlaces` (los de un día, ya no nacen) y `privado.programacion_enlaces`. `colegiada_miembros` y `moderadores_colegiada` nacen en Acceso.
-- **Tareas:** `colegiada_al_dia` (cada minuto) y `quirofano_sin_cierre` (cada 15). **Última migración:** 1334, de Quirófano. El número siguiente lo da el Project Manager al unir.
+- **Tareas:** `colegiada_al_dia` (cada minuto) y `quirofano_sin_cierre` (cada 15). **Última migración:** 1415, de Quirófano (número provisional). El número siguiente lo da el Project Manager al unir.
 - **Pruebas:** SQL desde la 850 y `concurrencia_*.sh`; e2e `quirofano-*`, `mesa-*`, `mi-servicio-*`.
 
 ## Reglas que no se ven en el código y por qué
@@ -75,4 +75,4 @@ Buscado en todo `src/` y en las 1,687 funciones vigentes de la base local. Ni un
 - **Revisiones hechas a Piso:** 241, 248 y 263 pasan. Esperan a Ángel: dos cirugías del mismo paciente en una guardia, la urgencia nunca ligada y el operado que no se interna.
 - **Trampas:** la base de Docker la comparten mis ramas y tiene migraciones aplicadas a mano, algunas viejas: comprobar 999 y tipos en una base limpia del Postgres del sistema (5432, `BD_LOCAL`). Al cambiar un número de migración no reemplazar a ciegas: también aparece en NSS ficticios. Tras unir `develop`, buscar marcas de choque también en los `.sh`. Al medir la página pública, tomar el tiempo dentro de ella: `waitFor` de Playwright suma hasta medio segundo.
 - **Cómo se trabaja:** lo pesado, con ayudantes que reportan en 15 renglones o menos y se comprueban en el código; al Project Manager solo se le escribe al terminar en verde, al detenerse o por una decisión. Este relevo se actualiza en la rama `qx-relevo` y se lleva a `develop` en el siguiente PR.
-- **Primer paso al retomar:** ver el CI de 244 y 257 y el reporte del ayudante de Ajustes. Después de la fase 1: el texto del enlace semanal que dice que se manda solo y llevar a `develop` las decisiones de la rama `quirofano`.
+- **Primer paso al retomar:** ver el CI de 244 y 257 y el reporte del ayudante de Ajustes. Después de la fase 1: llevar a `develop` las decisiones de la rama `quirofano`.

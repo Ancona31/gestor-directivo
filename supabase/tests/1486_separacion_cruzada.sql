@@ -52,7 +52,6 @@ insert into valores values
   ('fn_egresar_censo', '{"p_medio": "ambulancia"}'),
   ('fn_emitir_formato', '{"p_formato": "consentimiento", "p_contenido": {}}'),
   ('fn_emitir_hojas_quirurgicas', '{"p_fecha": "tomorrow"}'),
-  ('fn_enlace_publico', '{"p_accion": "apagar"}'),
   ('fn_guardar_ausencia', '{"p_datos": {"tipo": "otro"}, "p_guardias": {}}'),
   ('fn_guardar_evento', '{"p_datos": {"hora": "09:00"}, "p_solo_dia": null}'),
   ('fn_guardar_empresa_proveedora', '{"p_correo": "correo@ejemplo.invalid", "p_nombre": "Empresa Nueva"}'),
