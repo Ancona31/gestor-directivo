@@ -10,6 +10,7 @@
 --    cambiar de estado, ese renglón se cierra y ya no cuenta. Corregirlo es volver a guardarlo.
 --  · El motivo lo dice el tipo de egreso (defunción, traslado, alta voluntaria, otro servicio); el «alta» lo pide: ya no se quiere
 --    operar, ya no necesita cirugía u otra causa.
+--  · La que sigue en lista de espera, sin fecha, cuenta igual: pide motivo, sale de la lista y al deshacer vuelve a ella.
 --  · Si tiene una cirugía que la pantalla no enseñó, la que enseñó ya no está, o cambió de día, hora o sala, no se guarda y se dice.
 --  · Deshacer: app.fn_regresar_al_censo hace lo que hacía fn_deshacer_egreso, regresa la cirugía (app.egreso_regresar_cirugias) y
 --    contesta qué pasó con ella. fn_deshacer_egreso la llama y contesta lo de siempre: ningún «Deshacer» deja la cirugía fuera.
@@ -148,6 +149,27 @@ end $$;
 revoke all on function app.egreso_vistas(jsonb), app.egreso_previsto(uuid),
   app.egreso_guardar_motivo(public.estancias, text, text, text), app.egreso_revisar_vistas(jsonb, jsonb),
   app.egreso_motivo_cirugia(public.estancias, public.tipo_egreso, jsonb) from public, anon, authenticated, service_role;
+
+-- ── La que todavía no tiene fecha ───────────────────────────────────────────────
+-- Leer y quitar (1424) solo tomaban la que ya tenía fecha: la de lista de espera seguía «en espera» después del alta. Se cambia en
+-- esas dos funciones y no en app.cirugia_abierta, que en el resto del sistema sí quiere decir «con fecha» o urgencia.
+do $$
+declare
+  f regprocedure;
+  d text;
+  v record;
+begin
+  for v in select * from (values ('app.egreso_cirugias(uuid)', 'app.cirugia_abierta(c)', '(c.estado = ''en_cola'' or app.cirugia_abierta(c))'),
+                                 ('app.egreso_quitar_cirugias(uuid, text, text)', 'app.cirugia_abierta(x)', '(x.estado = ''en_cola'' or app.cirugia_abierta(x))'))
+             x (fn, antes, despues) loop
+    f := v.fn::regprocedure;
+    d := pg_get_functiondef(f);
+    if (length(d) - length(replace(d, v.antes, ''))) / length(v.antes) <> 1 then
+      raise exception '1461: % cambió; revisa cómo toma la cirugía sin fecha', v.fn;
+    end if;
+    execute replace(d, v.antes, v.despues);
+  end loop;
+end $$;
 
 -- ── Las funciones del egreso ───────────────────────────────────────────────────
 -- Cada una parte de su versión vigente, sea cual sea su firma: p_cirugia va al final. Si el texto donde entra ya no está, o está
