@@ -989,13 +989,13 @@ declare
   v_unidad uuid := (select s.unidad_id from public.servicios s where s.id = servicio);
 begin
   insert into auth.users (id, is_anonymous) values (v_disp, true);
-  -- Un enlace vigente por servicio y ámbito: se usa el que haya.
+  -- Se usa el que haya de esa persona. Sin persona ya no hay enlaces vigentes (1611): ese equipo no lee nada.
   select x.id into v_enlace from privado.enlaces_acceso x
-   where x.servicio_id = servicio and x.ambito = dispositivo.ambito order by x.id limit 1;
+   where x.servicio_id = servicio and x.ambito = dispositivo.ambito and x.personal_id is not distinct from persona order by x.id limit 1;
   if not found then
     v_enlace := gen_random_uuid();
-    insert into privado.enlaces_acceso (id, servicio_id, unidad_id, ambito, token_hash)
-      values (v_enlace, servicio, v_unidad, ambito, sha256(convert_to(v_enlace::text, 'UTF8')));
+    insert into privado.enlaces_acceso (id, servicio_id, unidad_id, ambito, token_hash, personal_id, revocado_en)
+      values (v_enlace, servicio, v_unidad, ambito, sha256(convert_to(v_enlace::text, 'UTF8')), persona, case when persona is null then now() end);
   end if;
   insert into public.sesiones_dispositivo (id, servicio_id, unidad_id, ambito, enlace_id, personal_declarado_id, nombre_fijo)
     values (v_disp, servicio, v_unidad, ambito, v_enlace, persona, persona is not null);
@@ -1283,8 +1283,8 @@ begin
     v_disp := pg_temp.dispositivo(s.id, 'quirofano', null);
     perform pg_temp.como(v_disp);
     set local role authenticated;
-    assert app.ambito() = 'quirofano', 'quirófano ' || s.id;
-    v_n := pg_temp.comparar('quirofano ' || s.id, true);
+    assert app.ambito() is null, 'quirófano sin persona ' || s.id;
+    v_n := pg_temp.comparar('quirofano ' || s.id, false);
     assert not exists (select from app.censo_filas(v_ajenas)), 'quirófano no ve estancias de otro servicio';
     reset role;
   end loop;
