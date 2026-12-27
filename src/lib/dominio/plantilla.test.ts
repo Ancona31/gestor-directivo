@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { ZONA_HORARIA } from "./fechas";
 import {
   cuandoCierra,
   ordenConLoDeOtros,
@@ -38,7 +39,7 @@ describe("textoAusencia", () => {
 });
 
 describe("fin de la rotación", () => {
-  const zona = "America/Merida";
+  const zona = ZONA_HORARIA;
   const p = { rotante: true, inicioRotacion: "2026-12-01", finRotacion: "2026-12-30" };
 
   it("termina al pasar su último día; sin fecha, nunca", () => {
