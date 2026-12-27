@@ -1,4 +1,4 @@
--- 1435 · El detalle de una guardia que ya pasó dice quién entró después (pedido 120): «Entró a la guardia el 26 dic».
+-- 1438 · El detalle de una guardia que ya pasó dice quién entró después (pedido 120): «Entró a la guardia el 26 dic».
 --
 -- El calendario enseña a quienes estaban ese día; quien llegó después parecía faltar. app.agenda_guardia (1409) agrega
 -- `entraron`: [{id, nombre, grado, desde}], los de hoy en esa guardia que ese día todavía no estaban. No cuentan como

@@ -1,4 +1,4 @@
--- 1435 · Quién entró a la guardia después de un día que ya pasó. Dos hospitales: el vecino no sale.
+-- 1438 · Quién entró a la guardia después de un día que ya pasó. Dos hospitales: el vecino no sale.
 -- En el «a» son las 15 y pico; en el «b», las 03 y pico: ahí sigue en curso la guardia de ayer.
 begin;
 \ir lib/dos_hospitales.sql
@@ -76,5 +76,5 @@ begin
   perform pg_temp.entrar('a', 'jefe');
   assert pg_temp.guardia(-5) -> 'suplente' ->> 'id' = pg_temp.id_de('a', 21)::text and pg_temp.entraron(-5) = 'Residente 25a -1', pg_temp.guardia(-5)::text;
 end $$;
-do $$ begin raise notice '1435: quién entró después a la guardia ✓'; end $$;
+do $$ begin raise notice '1438: quién entró después a la guardia ✓'; end $$;
 rollback;
