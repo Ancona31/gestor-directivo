@@ -2319,7 +2319,7 @@ begin
     -- 1446 · Suplente de fuera: piezas internas.
     ('app.es_de_fuera(uuid)', '{}'),
     ('app.suplente_de_fuera(personal, jsonb)', '{}'),
-    -- 1563 · Suplente de fuera en Quirófano: piezas internas.
+    -- 1447 · Suplente de fuera en Quirófano: piezas internas.
     ('app.opera_ese_dia(uuid, uuid, date)', '{}'),
     ('app.cirujano_para_elegir(personal)', '{}'),
     ('app.agenda_evento_datos(eventos_servicio)', '{}'),

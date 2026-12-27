@@ -1,4 +1,4 @@
--- El suplente de fuera (1562) solo opera los días que suple (pedido 117, lo de Quirófano). Número provisional.
+-- El suplente de fuera (1446) solo opera los días que suple (pedido 117, lo de Quirófano).
 --   1. Las tres listas de cirujanos (Mi servicio, urgencia y cierre) traen sus fechas; la pantalla lo ofrece según el día.
 --   2. Al programar a su paciente en un día que no suple, la cirugía queda sin cirujano y se avisa.
 --   3. Ponerlo a mano en otro día no se guarda. Lo ya programado con él no cambia.

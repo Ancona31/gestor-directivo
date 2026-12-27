@@ -1,10 +1,10 @@
--- 1563 · El suplente de fuera solo se ofrece y se guarda como cirujano los días que suple. Dos hospitales, y todo se repite
+-- 1447 · El suplente de fuera solo se ofrece y se guarda como cirujano los días que suple. Dos hospitales, y todo se repite
 -- en los dos. En cada uno: «hoy» suple alrededor de hoy; «luego», alrededor del día en que se programa.
 -- 1. Las listas traen sus fechas, y las de los demás no. 2. Programar a su paciente: con él o sin cirujano, y se avisa.
 -- 3. A mano en la ficha, en una urgencia y en el cierre. 4. Lo ya programado con él no cambia. 5. La vecina.
 begin;
 
-create function pg_temp.k(n text) returns uuid language sql immutable as $$ select md5('1563-' || n)::uuid $$;
+create function pg_temp.k(n text) returns uuid language sql immutable as $$ select md5('1447-' || n)::uuid $$;
 create function pg_temp.soy(n text) returns void language sql as $$
   select set_config('request.jwt.claim.sub', pg_temp.k(n)::text, true),
          set_config('request.jwt.claims', format('{"session_id": "%s"}', gen_random_uuid()), true) $$;
@@ -35,8 +35,8 @@ create function pg_temp.sembrar(h text, zona text) returns void language plpgsql
 declare
   u uuid := pg_temp.k('u' || h); s uuid := pg_temp.k('s' || h); v_sala uuid; v_dia date; v_hoy date; x text;
 begin
-  insert into public.unidades (id, nombre, zona_horaria) values (u, 'Hospital 1563 ' || h, zona);
-  insert into public.servicios (id, unidad_id, nombre, clave) values (s, u, 'Ortopedia', 'q1563-' || h);
+  insert into public.unidades (id, nombre, zona_horaria) values (u, 'Hospital 1447 ' || h, zona);
+  insert into public.servicios (id, unidad_id, nombre, clave) values (s, u, 'Ortopedia', 'q1447-' || h);
   insert into public.configuracion_servicio (servicio_id, unidad_id) values (s, u);
   insert into auth.users (id, is_anonymous) values (pg_temp.k('jefe' || h), false);
   insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, auth_user_id) values
