@@ -310,3 +310,7 @@ Palabras de Ángel, en `docs/especificacion/origen/material-de-osteosintesis.md`
 ### 00:15 UTC del 27-dic
 - **Quirófano comprueba el 311** en `2b9d82e0`; falta su resultado.
 - **Revisé el 315** (Quirófano, pedido 86, `fcc80094`): no pasa por una media. Al médico le sale como firme una fecha solo propuesta en la colegiada. Falta comprobar su arreglo, solo eso.
+
+### 00:25 UTC del 27-dic
+- **PR 311: pasa con Quirófano** en `2b9d82e0`. Después subí un arreglo suyo a `b1dc47dd`: con menos de 1 de cada 5 claves válidas avisa y deja seguir (antes bloqueaba sin salida). 294 unitarias y 4 de navegador. Falta `verificar`, que Quirófano mire solo eso y la aprobación de Ángel.
+- **Por decidir (Quirófano se lo pasó al PM):** si todas las claves traen terminación (060.725.5338.00.01), ninguna es válida y se bloquea.
