@@ -151,7 +151,7 @@ describe("formulario de cierre", () => {
     expect(
       faltan({ ...e, planeada: false, realizadaCie9: { codigo: "79.35", texto: "RAFI fémur" } }),
     ).toEqual([]);
-    // 1136: sin complemento, o con solo el nombre oficial, falta (con «sí, fue la planeada», nada).
+    // 1136: sin complemento, falta; igual al nombre oficial, sirve (26-dic).
     expect(
       faltan({ ...e, planeada: false, realizadaCie9: { codigo: "79.35", texto: "" } }),
     ).toEqual(["complemento de la cirugía realizada"]);
@@ -161,7 +161,7 @@ describe("formulario de cierre", () => {
         planeada: false,
         realizadaCie9: { codigo: "79.35", texto: "rafi femur", descripcion: "RAFI fémur" },
       }),
-    ).toEqual(["complemento de la cirugía realizada"]);
+    ).toEqual([]);
     expect(faltan({ ...e, complicaciones: true })).toEqual(["complicaciones"]);
     expect(faltan({ ...e, sangrado: "otro", sangradoOtro: "" })).toEqual(["sangrado"]);
     expect(faltan({ ...e, salida: e.entrada })).toEqual(["horas"]);
