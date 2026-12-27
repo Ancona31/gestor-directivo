@@ -190,7 +190,7 @@ begin
           1 + coalesce((select x.veces from public.atencion_casos x
                          where x.persona_id = p.id and x.servicio_id = p.servicio_id and x.motivo = 'fecha_cirugia'
                          order by x.escrito_en desc limit 1), 0))
-  on conflict (servicio_id, persona_id, motivo) where atendido_en is null and respondido_en is null
+  on conflict (servicio_id, persona_id, motivo, queja_id) where atendido_en is null and respondido_en is null
   do update set veces = excluded.veces, escrito_en = now();
   return '{"estado": "listo"}';
 end $$;
