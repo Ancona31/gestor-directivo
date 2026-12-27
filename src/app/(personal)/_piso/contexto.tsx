@@ -770,7 +770,7 @@ export function ProveedorPiso({
       }),
     [conDeshacer],
   );
-  /** De un hecho, con las fotos de ese mismo toque (1398). */
+  /** De un hecho, con las fotos de ese mismo toque (1406). */
   const deshacerConFotos = useCallback(
     (pendienteId: string, mensaje: string) =>
       conDeshacer({

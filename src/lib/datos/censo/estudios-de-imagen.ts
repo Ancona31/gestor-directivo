@@ -196,7 +196,7 @@ export interface CierreConFotos {
 }
 
 /**
- * Cierra el pendiente con las fotos que se acaban de guardar (1398). La base anota cuáles son, para que «Deshacer»
+ * Cierra el pendiente con las fotos que se acaban de guardar (1406). La base anota cuáles son, para que «Deshacer»
  * regrese justo eso. Sin esa función, `deAntes` cierra como siempre y, al deshacer, la foto se queda.
  */
 export async function cerrarConFotos(
@@ -216,7 +216,7 @@ export async function cerrarConFotos(
 }
 
 /**
- * «Deshacer» de cualquier hecho: regresa el pendiente y, con él, las fotos de ese mismo toque, todo o nada (1398).
+ * «Deshacer» de cualquier hecho: regresa el pendiente y, con él, las fotos de ese mismo toque, todo o nada (1406).
  * `fotoSeQueda`: no consta qué fotos eran las de ese cierre, y las que tiene ahí siguen.
  */
 export async function deshacerHechoConFotos(

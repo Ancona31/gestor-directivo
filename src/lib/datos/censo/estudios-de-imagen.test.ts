@@ -16,7 +16,7 @@ function base(contesta: Record<string, Respuesta>) {
 const NO_EXISTE = { error: { code: "PGRST202", message: "Could not find the function" } };
 const SE_CAYO = { error: { code: "", message: "TypeError: fetch failed" } };
 
-describe("la app se publicó antes que la 1398", () => {
+describe("la app se publicó antes que la 1406", () => {
   it("cerrar con foto cierra como siempre", async () => {
     const { cliente } = base({ fn_cerrar_con_fotos: NO_EXISTE });
     const antes = { pendienteId: "p", estado: "resuelto" as const, nota: "Con foto", cambio: true };

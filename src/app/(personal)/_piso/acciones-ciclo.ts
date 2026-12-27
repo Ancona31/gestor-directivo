@@ -132,7 +132,7 @@ export async function cerrarPendienteAccion(
   });
 }
 
-/** Hecho con la foto que se acaba de guardar (1398): las dos cosas juntas, para que «Deshacer» regrese las dos. */
+/** Hecho con la foto que se acaba de guardar (1406): las dos cosas juntas, para que «Deshacer» regrese las dos. */
 export async function cerrarConSuFotoAccion(
   pendienteId: string,
   archivoId: string,

@@ -30,7 +30,7 @@ interface Avance {
   confirmada?: boolean;
 }
 
-/** Las fotos ya guardadas de este envío y la clave de su cierre (1398). */
+/** Las fotos ya guardadas de este envío y la clave de su cierre (1406). */
 export interface GuardadoDeFotos {
   archivos: string[];
   clave: string;

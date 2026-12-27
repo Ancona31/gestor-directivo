@@ -1,4 +1,4 @@
--- 1398 · Piso: la foto y el cierre del pendiente van juntos. Completar con foto anota qué fotos se guardaron en ese toque,
+-- 1406 · Piso: la foto y el cierre del pendiente van juntos. Completar con foto anota qué fotos se guardaron en ese toque,
 -- y «Deshacer» regresa exactamente eso, todo o nada, en una sola operación. Antes se deducía por la hora, y a veces quitaba
 -- una foto anterior o dejaba la de ese cierre. Lo que se cerró sin esta anotación se reabre y su foto se queda.
 -- La anotación vive en el renglón cerrado: datos.fotos_del_cierre = {en, fotos: {<archivo>: <versión de su adjunto>}}.

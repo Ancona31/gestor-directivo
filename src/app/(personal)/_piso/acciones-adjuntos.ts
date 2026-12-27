@@ -287,7 +287,7 @@ export async function confirmarAdjuntoAccion(
  * Cierra el estudio de imagen (rx_lesion o rx_control) con sus fotos ya confirmadas: el embudo
  * de ingreso lo llama tras subirlas. La base comprueba que haya al menos una con vista. Con
  * `refrescar: false`, quien llama pide después los datos frescos («Completar ingreso», al salir). `guardado`: las fotos
- * de ese guardado y su clave, para que «Deshacer» regrese justo esas (1398).
+ * de ese guardado y su clave, para que «Deshacer» regrese justo esas (1406).
  */
 export async function cerrarEstudioConFotosAccion(
   pendienteId: string,

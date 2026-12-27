@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Completar con foto y su «Deshacer» van juntos (1398): regresa exactamente las fotos y el cierre de ese toque. Respuesta
+# Completar con foto y su «Deshacer» van juntos (1406): regresa exactamente las fotos y el cierre de ese toque. Respuesta
 # perdida, repetición, dos personas a la vez, fotos de antes, fotos que otra persona cambió o anuló, y dos hospitales.
-# Uso: BD_LOCAL=<base> supabase/tests/1398_foto_y_cierre_juntos.sh   (la base ya con migraciones)
+# Uso: BD_LOCAL=<base> supabase/tests/1406_foto_y_cierre_juntos.sh   (la base ya con migraciones)
 # Cada guardado es otra conexión, como `authenticated`. Unidades propias que se borran al terminar. Todo inventado.
 set -euo pipefail
 source "$(dirname "$0")/lib/completar.sh"

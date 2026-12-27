@@ -152,7 +152,7 @@ Vale para la radiografía de control (también la que nace de la cirugía, la to
 - **La hoja y el aviso llevan el nombre del pendiente** («TAC de tobillo»), no «Fotos del control».
 - **La cámara de la tarjeta hace lo mismo:** la foto de una radiografía la deja hecha; la del electrocardiograma y la de gabinete, solo si ya se pidieron (antes puede ser la de su solicitud).
 - **«Deshacer» regresa las dos cosas, la foto y el pendiente**, en el aviso, en la lista y en el historial: solo las fotos de ese guardado; las que ya tenía y las de otra persona se quedan. Si alguien cambió algo después (también si anuló o reclasificó la foto), no toca ninguna de las dos y dice qué y quién.
-- **Cuáles son las fotos de ese guardado lo anota la base al cerrar** (1398, `datos.fotos_del_cierre`), no se deduce por la hora. Las dos cosas regresan en una sola operación, en los 10 minutos desde que se cerró. Lo que se cerró sin esa anotación (antes de la 1398, o con «Ya está, con su foto») se reabre y dice **«La foto se queda»**. Al reabrir, la anotación no se hereda.
+- **Cuáles son las fotos de ese guardado lo anota la base al cerrar** (1406, `datos.fotos_del_cierre`), no se deduce por la hora. Las dos cosas regresan en una sola operación, en los 10 minutos desde que se cerró. Lo que se cerró sin esa anotación (antes de la 1406, o con «Ya está, con su foto») se reabre y dice **«La foto se queda»**. Al reabrir, la anotación no se hereda.
 - **Si se corta la red al cerrar o al deshacer,** queda el aviso «No sabemos si se guardó» con «Reintentar», que termina lo que falte sin repetir lo hecho.
 - La foto queda donde se ven las del paciente: «Resultado de la cirugía» y Estudios y documentos.
 

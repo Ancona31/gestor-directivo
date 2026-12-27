@@ -1,6 +1,6 @@
 /**
  * La foto con que se cierra un pendiente de imagen (Ángel, 26 dic): cómo se llama y qué dice su cierre. Qué fotos son las
- * de ese cierre lo anota la base (1398). Puro.
+ * de ese cierre lo anota la base (1406). Puro.
  */
 import { ETIQUETA_PENDIENTE } from "./etiquetas";
 import type { TipoPendiente } from "./tipos";

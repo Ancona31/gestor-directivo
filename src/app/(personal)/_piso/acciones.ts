@@ -206,7 +206,7 @@ export async function deshacerPendienteAccion(
 }
 
 /**
- * «Deshacer» de un hecho, con las fotos de ese mismo toque (1386, 1398). Si la base no contestó, la acción se cae a
+ * «Deshacer» de un hecho, con las fotos de ese mismo toque (1386, 1406). Si la base no contestó, la acción se cae a
  * propósito: queda el aviso «No sabemos si se guardó», con «Reintentar» y la misma clave.
  */
 export async function deshacerHechoAccion(
