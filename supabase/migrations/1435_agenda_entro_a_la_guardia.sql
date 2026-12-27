@@ -20,7 +20,8 @@ language sql stable security definer set search_path = pg_catalog, public, pg_te
   select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'nombre', x.nombre, 'grado', x.grado, 'desde', x.desde) order by x.desde, x.nombre), '[]')
     from (
       select p.id, p.nombre_completo as nombre, r.grado, min(a.desde) as desde
-        from (select app.dia_de_guardia_de(p_servicio, now()) as dia) hoy
+        -- `offset 0`: el día se calcula una vez, no en cada renglón.
+        from (select app.dia_de_guardia_de(p_servicio, now()) as dia offset 0) hoy
         join public.guardia_asignaciones a on a.servicio_id = p_servicio and a.guardia_id = (p_guardia #>> '{guardia,id}')::uuid
              and a.anulado_en is null and a.desde > p_dia and a.desde <= hoy.dia
         join public.personal p on p.id = a.residente_id and p.servicio_id = a.servicio_id and p.activo
