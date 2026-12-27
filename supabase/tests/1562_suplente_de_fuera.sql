@@ -179,6 +179,13 @@ begin
   assert r.codigo = '42501', 'ni se nombra';
 end $$;
 
+-- En «X de Y con PIN» cuenta mientras entra.
+do $$ begin
+  perform pg_temp.entrar('a', 'jefe');
+  assert pg_temp.fin(pg_temp.m('a')) >= pg_temp.hoy('a'), 'aquí todavía entra';
+  perform set_config('prueba.total', (select r.total from app.resumen_accesos_del_servicio() r)::text, true);
+end $$;
+
 -- El mantenimiento cierra su sesión vencida y no avisa que «se le vence».
 reset role;
 do $$
@@ -190,5 +197,9 @@ begin
   perform app.mantener_accesos_servicio(pg_temp.id_de('a'));
   assert (select x.revocada_en is not null from public.sesiones_dispositivo x where x.id = s), 'su sesión queda cerrada';
   assert (select p.activo from public.personal p where p.id = s), 'sigue en el servicio: lo que hizo se queda';
+end $$;
+do $$ begin
+  perform pg_temp.entrar('a', 'jefe');
+  assert (select r.total from app.resumen_accesos_del_servicio() r) = current_setting('prueba.total')::integer - 1, 'al terminar ya no cuenta';
 end $$;
 rollback;
