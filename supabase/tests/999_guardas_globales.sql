@@ -1574,6 +1574,8 @@ begin
     -- 1437 · Acceso: el periodo completo de la rotación, desde la ficha.
     ('app.suple_ese_dia(uuid, uuid, date)', '{}'),
     -- 1567 · Agenda: el suplente cuenta solo dentro de su rotación.
+    ('app.agenda_visto_de_guardia(uuid, date, jsonb)', '{}'),
+    ('app.era_entonces(auditoria.cambios, text, date)', '{}'),
     ('app.rota_ese_dia(uuid, uuid, date)', '{}'),
     ('app.falto_ese_dia(uuid, uuid, date)', '{}'),
     ('app.fn_cambiar_periodo(uuid, boolean, date, date, jsonb, uuid)', '{authenticated}'),

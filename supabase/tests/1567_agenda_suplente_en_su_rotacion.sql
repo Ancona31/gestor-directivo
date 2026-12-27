@@ -46,6 +46,9 @@ create function pg_temp.falta(h text, p_desde date, p_hasta date, suple date[]) 
 grant execute on all functions in schema pg_temp to public;
 select pg_temp.telefono_de_residente();
 insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo)
+values (pg_temp.k('res-a3'), pg_temp.k('ua'), pg_temp.k('sa'), 'residente', 'Residente Tres');
+insert into public.residentes (personal_id, unidad_id, servicio_id, grado) values (pg_temp.k('res-a3'), pg_temp.k('ua'), pg_temp.k('sa'), 'R2');
+insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo)
 values (pg_temp.k('res-b2'), pg_temp.k('ub'), pg_temp.k('sb'), 'residente', 'Residente Vecino Dos');
 insert into public.residentes (personal_id, unidad_id, servicio_id, grado) values (pg_temp.k('res-b2'), pg_temp.k('ub'), pg_temp.k('sb'), 'R1');
 
@@ -83,6 +86,14 @@ begin
   perform app.fn_guardar_ausencia(x, pg_temp.k('res-a2'), jsonb_build_object('hasta', h - 2));
   assert pg_temp.entra('a'), 'acortada';
   perform app.fn_quitar_ausencia(x);
+  -- Si la cambia dos veces en la mañana, también: primero solo el primer día y luego las dos fechas.
+  x := pg_temp.falta('a', h - 1, h + 1, array[h - 1]);
+  perform app.fn_guardar_ausencia(x, pg_temp.k('res-a2'), jsonb_build_object('desde', h));
+  assert pg_temp.entra('a'), 'el primer cambio';
+  perform app.fn_guardar_ausencia(x, pg_temp.k('res-a2'), jsonb_build_object('desde', h - 9, 'hasta', h - 7));
+  assert pg_temp.entra('a') and pg_temp.suplente('a', h - 1) = pg_temp.k('res-a1'), 'el segundo';
+  assert not app.falto_ese_dia(pg_temp.k('sa'), pg_temp.k('res-a2'), h - 5), 'ni uno de más';
+  perform app.fn_quitar_ausencia(x);
   -- Si ese día sí vino («la cubre»), no suplió a nadie.
   delete from public.ausentismos where personal_id = pg_temp.k('res-a2');
   x := pg_temp.falta('a', h - 3, h + 1, array[h - 1]);
@@ -98,6 +109,44 @@ begin
   -- Lo del vecino sigue igual, y desde aquí no se le pregunta.
   assert pg_temp.entra('b') and pg_temp.suplente('b', b - 1) = pg_temp.k('res-b1');
   assert not app.falto_ese_dia(pg_temp.k('sa'), pg_temp.k('res-b2'), b - 1) and app.falto_ese_dia(pg_temp.k('sb'), pg_temp.k('res-b2'), b - 1);
+end $$;
+
+-- ── Al que ya no cuenta se le puede cambiar, con los guardados protegidos ─────
+do $$
+declare
+  h date := pg_temp.hoy('a');
+  uno uuid := pg_temp.k('res-a1');
+  tres uuid := pg_temp.k('res-a3');
+  nadie constant jsonb := '{"residente": null}';
+  q text := 'select app.fn_suplente_de_guardia(%L, %L, %L)';
+  x uuid;
+begin
+  delete from public.ausentismos where servicio_id = pg_temp.k('sa');
+  update public.suplencias_guardia set residente_id = null where servicio_id = pg_temp.k('sa');
+  update public.residentes set inicio_rotacion = h - 9, fin_rotacion = h + 9 where personal_id = uno;
+  perform pg_temp.soy('ana');
+  x := pg_temp.falta('a', h + 1, h + 4, array[h + 1, h + 2, h + 3]);
+  -- Lo que se ve choca, como siempre: quien vio «nadie» y hay uno que sí cuenta.
+  assert pg_temp.falla(format(q, h + 1, tres, nadie)) ->> 'codigo' = 'PT409', 'el que cuenta sí choca';
+  update public.residentes set fin_rotacion = h where personal_id = uno;
+  assert pg_temp.guardia('a', h + 1) -> 'suplente' = 'null' and pg_temp.suplente('a', h + 1) = uno;
+  assert pg_temp.falla(format(q, h + 1, tres, jsonb_build_object('residente', pg_temp.k('res-a2')))) ->> 'codigo' = 'PT409', 'quien vio a otro sí choca';
+  -- Desde la guardia y desde la ausencia. El otro servicio no se entera.
+  perform app.fn_suplente_de_guardia(h + 1, tres, nadie);
+  assert pg_temp.guardia('a', h + 1) #>> '{suplente,id}' = tres::text;
+  perform app.fn_guardar_ausencia(x, pg_temp.k('res-a2'), jsonb_build_object('hasta', h + 3), jsonb_build_object(h + 2, tres),
+    jsonb_build_object('hasta', h + 4, 'guardias', jsonb_build_object(h + 2, null)));
+  assert pg_temp.guardia('a', h + 2) #>> '{suplente,id}' = tres::text;
+  -- Dado de baja, igual.
+  update public.personal set activo = false where id = tres;
+  update public.residentes set fin_rotacion = h + 9 where personal_id = uno;
+  assert pg_temp.guardia('a', h + 1) -> 'suplente' = 'null';
+  perform app.fn_suplente_de_guardia(h + 1, uno, nadie);
+  assert pg_temp.guardia('a', h + 1) #>> '{suplente,id}' = uno::text;
+  -- El que se quedó para entregar la de anoche, si la ausencia vuelve con otro suplente.
+  assert app.agenda_visto_de_guardia(pg_temp.k('sb'), h + 1, 'null') = 'null', 'lo de un servicio no se mezcla con el de otro';
+  delete from public.ausentismos where servicio_id = pg_temp.k('sa');
+  update public.suplencias_guardia set residente_id = null where servicio_id = pg_temp.k('sa');
 end $$;
 
 -- ── Solo dentro de su rotación ────────────────────────────────────────────────

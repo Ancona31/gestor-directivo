@@ -20,6 +20,16 @@ language sql stable security definer set search_path = pg_catalog, public, pg_te
 $$;
 revoke all on function app.rota_ese_dia(uuid, uuid, date) from public, anon, authenticated, service_role;
 
+-- La jefatura no ve al suplente que ya no cuenta, pero su renglón sigue ahí. Quien vio «nadie» vio eso: con lo guardado chocaría
+-- sin que nadie más lo hubiera cambiado. Regresa lo visto con ese suplente en su lugar; si vio a alguien, igual.
+create function app.agenda_visto_de_guardia(p_servicio uuid, p_dia date, p_visto jsonb) returns jsonb
+language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+  select case when p_visto = 'null' and app.agenda_guardia(p_servicio, p_dia, null, false) -> 'suplente' = 'null'
+              then coalesce((select to_jsonb(s.residente_id) from public.suplencias_guardia s where s.servicio_id = p_servicio and s.dia = p_dia), p_visto)
+              else p_visto end
+$$;
+revoke all on function app.agenda_visto_de_guardia(uuid, date, jsonb) from public, anon, authenticated, service_role;
+
 do $$
 declare
   c record;
@@ -38,7 +48,25 @@ begin
     if not app.rota_ese_dia(j.servicio_id, p_residente, p_dia) then
       raise exception ''Ese día no está en su rotación'' using errcode = ''P0001'', hint = ''fuera_de_su_rotacion'';
     end if;
-    v_guardia :=')) x (funcion, antes, ahora)
+    v_guardia :='),
+    -- Antes de mover la ausencia: es lo que se veía al abrir.
+    ('app.fn_guardar_ausencia(uuid, uuid, jsonb, jsonb, jsonb, uuid)',
+     '  -- El renglón de la persona pone en fila',
+     '  if jsonb_typeof(p_visto -> ''guardias'') = ''object'' then
+    p_visto := p_visto || jsonb_build_object(''guardias'', (select coalesce(jsonb_object_agg(x.key, app.agenda_visto_de_guardia(j.servicio_id, x.key::date, x.value)), ''{}'')
+                                                            from jsonb_each(p_visto -> ''guardias'') x where p_guardias ? x.key));
+  end if;
+  -- El renglón de la persona pone en fila'),
+    ('app.fn_suplente_de_guardia(date, uuid, jsonb, uuid)',
+     '  perform app.agenda_poner_suplente_guardia(',
+     '  if p_visto ? ''residente'' then
+    p_visto := p_visto || jsonb_build_object(''residente'', app.agenda_visto_de_guardia(j.servicio_id, p_dia, p_visto -> ''residente''));
+  end if;
+  perform app.agenda_poner_suplente_guardia('),
+    -- Quien no cuenta ese día como suplente no detiene que se recorra su inicio.
+    ('app.fn_cambiar_periodo(uuid, boolean, date, date, jsonb, uuid)',
+     '         and app.suple_ese_dia(j.servicio_id, p_residente, s.dia))',
+     '         and app.rota_ese_dia(j.servicio_id, p_residente, s.dia) and app.suple_ese_dia(j.servicio_id, p_residente, s.dia))')) x (funcion, antes, ahora)
   loop
     v := pg_get_functiondef(c.funcion::regprocedure);
     if length(v) - length(replace(v, c.antes, '')) <> length(c.antes) then
@@ -48,6 +76,16 @@ begin
   end loop;
 end $$;
 
+-- Una fecha de la ausencia justo antes de ese cambio.
+create function app.era_entonces(b auditoria.cambios, p_campo text, p_ahora date) returns date
+language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+  select coalesce(b.antes ->> p_campo,
+                  (select n.antes ->> p_campo from auditoria.cambios n
+                    where n.tabla = b.tabla and n.registro_id = b.registro_id and n.servicio_id = b.servicio_id and n.operacion = 'U' and n.id > b.id
+                      and p_campo = any (n.campos) order by n.id limit 1), p_ahora::text)::date
+$$;
+revoke all on function app.era_entonces(auditoria.cambios, text, date) from public, anon, authenticated, service_role;
+
 -- ¿Ese día falta, o faltaba cuando esa guardia ya había empezado y después le quitaron o le acortaron la ausencia? Si ese día
 -- «la cubre», sí vino.
 create function app.falto_ese_dia(p_servicio uuid, p_persona uuid, p_dia date) returns boolean
@@ -56,12 +94,12 @@ language sql stable security definer set search_path = pg_catalog, public, pg_te
     select from public.ausentismos x
      where x.personal_id = p_persona and x.servicio_id = p_servicio
        and ((x.anulado_en is null and p_dia between x.desde and x.hasta and p_dia <> all (x.cubre_dias))
-            -- En lo que había antes de cada cambio solo viene lo que cambió; lo demás sigue como está.
+            -- En lo que había antes de cada cambio solo viene lo que cambió; lo demás era lo que dice el cambio siguiente, o lo de ahora.
             or exists (select from auditoria.cambios b
                         where b.tabla = 'public.ausentismos' and b.registro_id = x.id and b.servicio_id = p_servicio and b.operacion = 'U'
                           and b.campos && '{desde,hasta,anulado_en}' and b.antes ->> 'anulado_en' is null
                           and app.dia_de_guardia_de(p_servicio, b.ocurrido_en) >= p_dia
-                          and p_dia between coalesce((b.antes ->> 'desde')::date, x.desde) and coalesce((b.antes ->> 'hasta')::date, x.hasta)
+                          and p_dia between app.era_entonces(b, 'desde', x.desde) and app.era_entonces(b, 'hasta', x.hasta)
                           and p_dia <> all (x.cubre_dias))))
 $$;
 revoke all on function app.falto_ese_dia(uuid, uuid, date) from public, anon, authenticated, service_role;
