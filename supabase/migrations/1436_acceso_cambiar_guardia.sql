@@ -1,4 +1,4 @@
--- 1602 · Acceso: el cambio de guardia de un residente vale desde las 07:00 siguientes, no desde hoy.
+-- 1436 · Acceso: el cambio de guardia de un residente vale desde las 07:00 siguientes, no desde hoy.
 -- Origen: PEDIDO 2026-12-27-120, cuarta vuelta aprobada por Ángel el 27-dic; docs/estado/modulos/acceso.md.
 --
 -- · fn_cambiar_guardia: hoy sigue en su guardia y desde el día de guardia siguiente está en la nueva; si su rotación aún no
@@ -42,7 +42,7 @@ begin
   select * into hoy from public.guardia_asignaciones x
    where x.residente_id = p_residente and x.servicio_id = v_servicio and x.anulado_en is null
      and x.desde < v_desde and (x.hasta is null or x.hasta >= v_desde - 1);
-  if p_deshace < v_desde then
+  if p_deshace <= app.dia_de_guardia_de(v_servicio, now()) then
     raise exception 'Ese cambio ya empezó a valer. Para moverlo, elige su guardia.' using errcode = '22023';
   end if;
   if r.fin_rotacion < v_desde then

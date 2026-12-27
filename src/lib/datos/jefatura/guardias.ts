@@ -153,7 +153,7 @@ export async function ordenarRotacion(
   return bien({ orden: data });
 }
 
-/** Lo que contesta app.fn_cambiar_guardia (1602). */
+/** Lo que contesta app.fn_cambiar_guardia (1436). */
 export interface GuardiaCambiada {
   /** Null: se deshizo y quedó sin guardia. */
   id: string | null;

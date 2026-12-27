@@ -1,4 +1,4 @@
--- 1602 · Cambio de guardia desde las 07:00 siguientes: hoy sigue en la suya; volver a ella la deja como estaba; dos cambios
+-- 1436 · Cambio de guardia desde las 07:00 siguientes: hoy sigue en la suya; volver a ella la deja como estaba; dos cambios
 -- seguidos dejan solo el último; «Deshacer», choque y repetido con la regla común; con la hora de cada hospital.
 begin;
 \ir lib/acceso_dos_hospitales.sql
@@ -101,6 +101,14 @@ begin
   perform pg_temp.soy('ana');
   assert (pg_temp.pasa('res-a2', 'aA', '') ->> 'desde')::date = h + 10;
   assert (pg_temp.pasa('res-a2', 'aB', 'aA') ->> 'desde')::date = h + 10 and pg_temp.renglones('res-a2') = 1;
+  -- Le mueven su primer día a más tarde: el cambio sigue sin empezar y se puede deshacer.
+  reset role;
+  update public.residentes set inicio_rotacion = h + 20 where personal_id = pg_temp.k('res-a2');
+  update public.guardia_asignaciones set desde = h + 20 where residente_id = pg_temp.k('res-a2') and anulado_en is null;
+  set local role authenticated;
+  assert (app.fn_cambiar_guardia(pg_temp.k('res-a2'), pg_temp.k('g-aA'), jsonb_build_object('guardia', pg_temp.k('g-aB')), null,
+    h + 10) ->> 'desde')::date = h + 20;
+  perform pg_temp.pasa('res-a2', 'aB', 'aA');
   reset role;
   update public.residentes set inicio_rotacion = null, fin_rotacion = pg_temp.dia('a') where personal_id = pg_temp.k('res-a2');
   set local role authenticated;
