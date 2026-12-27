@@ -92,6 +92,61 @@
   color: var(--color-texto-terciario);
 }
 
+/* ── Por resolver ── */
+.ca-avisos {
+  margin-bottom: 10px;
+  overflow: hidden;
+  border-radius: 16px;
+  background: var(--color-superficie);
+  box-shadow: var(--shadow-tarjeta);
+}
+.ca-av {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  padding: 6px 8px 6px 14px;
+  font-size: 0.875rem;
+  line-height: 1.125rem;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  text-align: left;
+}
+.ca-av + .ca-av {
+  border-top: 1px solid var(--color-separador);
+}
+.ca-av > span {
+  flex: 1;
+  min-width: 0;
+}
+.ca-av > svg {
+  flex: none;
+  color: var(--color-naranja-texto);
+}
+.ca-av.rojo > svg {
+  color: var(--color-rojo-texto);
+}
+.ca-av > svg.giro {
+  margin-right: 8px;
+  color: var(--color-texto-terciario);
+  transform: rotate(90deg);
+  transition: transform 180ms ease-out;
+}
+.ca-av[aria-expanded="true"] > svg.giro {
+  transform: rotate(-90deg);
+}
+@media (min-width: 1200px) {
+  .ca-avisos.dos {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .ca-avisos.dos .ca-av + .ca-av {
+    border-top: 0;
+    border-left: 1px solid var(--color-separador);
+  }
+}
+
 /* ── Pastillas ── */
 .ca-ev {
   position: relative;
@@ -168,6 +223,10 @@
 .ca-ev.corta {
   background: var(--color-naranja-suave);
   color: var(--color-naranja-texto);
+}
+.ca-ev.plazo {
+  background: color-mix(in srgb, var(--color-sistema-amarillo) 26%, var(--color-superficie));
+  font-weight: 600;
 }
 .ca-ev .falta {
   color: var(--color-naranja-texto);
@@ -576,6 +635,9 @@
 .ca-puntos svg {
   color: var(--color-rojo-texto);
 }
+.ca-puntos svg.p-r1 {
+  color: var(--color-amarillo-texto);
+}
 .ca-dia-t {
   display: flex;
   align-items: center;
@@ -721,6 +783,10 @@ li + li > .ca-ren::before {
   background: var(--color-naranja-suave);
   color: var(--color-naranja-texto);
 }
+.ca-chip.amarillo {
+  background: var(--color-amarillo-suave);
+  color: var(--color-amarillo-texto);
+}
 .ca-chip.rojo {
   background: var(--color-rojo-suave);
   color: var(--color-rojo-texto);
@@ -775,6 +841,35 @@ li + li > .ca-ren::before {
   line-height: 1.125rem;
   font-weight: 600;
   color: var(--color-texto-secundario);
+}
+.ca-opciones {
+  display: grid;
+  gap: 8px;
+}
+.ca-opciones button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 8px 14px;
+  border-radius: 14px;
+  background: var(--color-relleno-suave);
+  font-size: 0.9375rem;
+  line-height: 1.25rem;
+  font-weight: 600;
+  text-align: left;
+  transition: transform 160ms;
+}
+.ca-opciones span {
+  flex: 1;
+}
+.ca-opciones button:active {
+  transform: scale(0.98);
+}
+.ca-opciones [aria-pressed="true"] {
+  background: var(--color-acento-suave);
+  color: var(--color-acento);
+  box-shadow: inset 0 0 0 2px var(--color-acento-solido);
 }
 .ca-opc {
   display: flex;
