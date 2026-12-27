@@ -1,4 +1,4 @@
--- 1454 · Quirófano: «Reprogramar» desde la mesa de la colegiada.
+-- 1455 · Quirófano: «Reprogramar» desde la mesa de la colegiada.
 --
 --  · La cola de la mesa trae también las suspendidas por reprogramar, de la misma lista de «Mi servicio» (app.suspendidas_de).
 --    Quien modera ve las de otro servicio solo si su jefe las subió, como las demás, y sin la causa.
@@ -173,7 +173,7 @@ begin
                                  and (v_propia or exists (select from public.mesa_cirugia_datos d
                                                            where d.unidad_id = v_unidad and d.ref_tipo = 'cirugia'
                                                              and d.ref_id = c.id and d.subida_en is not null))), '[]'::jsonb);
-      -- 1454: las suspendidas por reprogramar, de la misma lista de «Mi servicio».
+      -- 1455: las suspendidas por reprogramar, de la misma lista de «Mi servicio».
       for r in select x from jsonb_array_elements(app.suspendidas_de(v_unidad, h.servicio_argus_id)) with ordinality z (x, o) order by o loop
         if v_propia or exists (select from public.mesa_cirugia_datos d
                                 where d.unidad_id = v_unidad and d.subida_en is not null
@@ -244,7 +244,7 @@ begin
   end if;
 end $$;
 
--- Igual que en la 1452, y con las suspendidas.
+-- Igual que en la 1453, y con las suspendidas.
 create or replace function app.mesa_apartar_interno(
   c jsonb, p_ref_tipo text, p_ref_id uuid, p_sala uuid, p_fecha date, p_turno public.turno_quirurgico, p_espacio integer,
   p_completo boolean, p_duracion_min integer, p_forzar boolean, p_clave uuid, p_visto jsonb default null) returns jsonb
@@ -284,7 +284,7 @@ begin
     raise exception 'Elige el lugar' using errcode = '22023', hint = 'lugar';
   end if;
   r := app.mesa_ref_normal(v_unidad, p_ref_tipo, p_ref_id);
-  -- 1454: apartar una suspendida la reprograma. Lo que le falta se juzga por esa cirugía, no por el paciente.
+  -- 1455: apartar una suspendida la reprograma. Lo que le falta se juzga por esa cirugía, no por el paciente.
   sus := app.suspension_abierta(v_unidad, p_ref_tipo, p_ref_id);
   if sus.id is null then
     pr := app.mesa_protocolo(v_unidad, r ->> 'tipo', (r ->> 'id')::uuid);
@@ -497,13 +497,13 @@ begin
   values (p_unidad, p.servicio_id, p.id, case when p.cirugia_otro_id is not null then 'cancelada' else 'desprogramada' end,
           app.programacion_foto(antes), null, left(p_motivo, 300), gen_random_uuid(), p_quien);
   if p.cirugia_id is not null then
-    perform app.suspension_regresar(p);  -- 1454
+    perform app.suspension_regresar(p);  -- 1455
   end if;
   return p;
 end
 $$;
 
--- Igual que en la 1451; quien regresa la suspensión es app.mesa_liberar_interno.
+-- Igual que en la 1452; quien regresa la suspensión es app.mesa_liberar_interno.
 create or replace function app.fn_ms_desprogramar(
   p_programacion uuid, p_version integer default null, p_visto jsonb default null, p_clave uuid default null,
   p_deshacer jsonb default null)
@@ -543,7 +543,7 @@ begin
   p := app.mesa_liberar_interno(v_unidad, p, v_quien, null, v_deshacer is not null);
   perform app.mesa_recalcular(v_unidad, p.sala_id, p.fecha, p.turno, v_quien);
   perform app.mesa_terminar();
-  -- 1454: si se le quitó el lugar con el que se reprogramó, volvió a suspendida.
+  -- 1455: si se le quitó el lugar con el que se reprogramó, volvió a suspendida.
   s := app.suspension_abierta(v_unidad, 'cirugia', p.cirugia_id);
   perform app.suspension_exigir(s.id, v_deshacer);
   return app.guardado_listo(p_clave, jsonb_build_object('programacion_id', p.id, 'cirugia_id', p.cirugia_id, 'liberada', true,
@@ -555,7 +555,7 @@ begin
 end
 $$;
 
--- Igual que en la 1452, y dice si volvió a suspendida.
+-- Igual que en la 1453, y dice si volvió a suspendida.
 create or replace function app.fn_mesa_liberar(
   p_programacion uuid, p_version integer default null, p_visto jsonb default null, p_clave uuid default null,
   p_deshacer jsonb default null) returns jsonb
@@ -608,7 +608,7 @@ begin
   end if;
   perform app.mesa_diferir();
   p := app.mesa_liberar_interno(v_unidad, p, v_quien, null, v_deshacer is not null);
-  v_suspendida := (app.suspension_abierta(v_unidad, 'cirugia', p.cirugia_id)).id;  -- 1454
+  v_suspendida := (app.suspension_abierta(v_unidad, 'cirugia', p.cirugia_id)).id;  -- 1455
   perform app.suspension_exigir(v_suspendida, p_deshacer);
   perform app.mesa_recalcular(v_unidad, p.sala_id, p.fecha, p.turno, v_quien);
   perform app.mesa_terminar();

@@ -1,4 +1,4 @@
--- 1451 · Mover, quitar la fecha, ordenar, tiempo, programar y prestar en «Mi servicio» sin pisarse, con dos hospitales y dos
+-- 1452 · Mover, quitar la fecha, ordenar, tiempo, programar y prestar en «Mi servicio» sin pisarse, con dos hospitales y dos
 -- servicios (lib/quirofano_mover.sql). Se compara el lugar, no la versión; tiempo y lugar no chocan entre sí; «Deshacer»
 -- regresa a lo que ese guardado reemplazó y no pisa a otro; repetir contesta lo mismo
 -- si nadie lo cambió (caso por caso, en 1473_quirofano_mover_repetir.sql); apagado, como antes.
@@ -330,7 +330,7 @@ begin
     end if;
     execute format(quita, a, d -> 'quedo', pg_temp.k('d' || c), r -> 'antes') into d;
     assert (d ->> 'suspendida')::boolean and pg_temp.como_esta(c) = h, c || ' no quedó como estaba: ' || pg_temp.cambio(h, pg_temp.como_esta(c));
-    -- Ya deshecha no se vuelve a deshacer; quitarla sin deshacer también la regresa a suspendida (1454).
+    -- Ya deshecha no se vuelve a deshacer; quitarla sin deshacer también la regresa a suspendida (1455).
     assert pg_temp.choca(format(quita, a, r -> 'quedo', null, r -> 'antes')) = 'P0001|liberada';
     execute format(q, pg_temp.t(c), pg_temp.t('propia-a'), pg_temp.dia('ua') + 3, 2, null) into r;
     execute format(quita, r ->> 'programacion_id', r -> 'quedo', null, null) into d;
@@ -405,7 +405,7 @@ begin
   o := pg_temp.como_esta('cx8');
   r := app.fn_ms_reprogramar(pg_temp.t('cx8'), pg_temp.t('propia-a'), pg_temp.dia('ua'), 'matutino', 2::smallint, p_visto => '{"lugar": null}');
   r := app.fn_ms_desprogramar((r ->> 'programacion_id')::uuid, null, r -> 'quedo', null, r -> 'antes');
-  assert (r ->> 'suspendida')::boolean and pg_temp.como_esta('cx8') = o, r::text;  -- 1454: también sin la protección.
+  assert (r ->> 'suspendida')::boolean and pg_temp.como_esta('cx8') = o, r::text;  -- 1455: también sin la protección.
 end $$;
 reset role;
 select app.proteger_guardados(pg_temp.k('sa'), 'quirofano', true);

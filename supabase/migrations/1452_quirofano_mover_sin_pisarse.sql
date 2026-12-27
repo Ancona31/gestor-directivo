@@ -1,4 +1,4 @@
--- 1451 · Quirófano: mover, quitar la fecha, ordenar, tiempo, programar y prestar en «Mi servicio» sin pisarse (fase 1 de
+-- 1452 · Quirófano: mover, quitar la fecha, ordenar, tiempo, programar y prestar en «Mi servicio» sin pisarse (fase 1 de
 -- guardados, pieza 9; docs/propuestas/fase-1-guardados.md). Parte de las versiones vigentes; parámetros nuevos, opcionales
 -- y al final.
 --
