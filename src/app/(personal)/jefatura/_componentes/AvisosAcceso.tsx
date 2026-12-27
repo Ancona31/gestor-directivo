@@ -12,6 +12,7 @@ import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
 const ICONOS: Record<string, { icono: NombreIcono; color: ColorSistema }> = {
   dispositivo_nuevo: { icono: "telefono", color: "gris" },
   rafaga_cambios: { icono: "atencion", color: "rojo" },
+  externa_completa: { icono: "calendario", color: "verde" },
   egreso_alta: { icono: "cama", color: "azul" },
   pin_bloqueado: { icono: "candado", color: "naranja" },
   rotante_por_vencer: { icono: "calendario", color: "naranja" },
