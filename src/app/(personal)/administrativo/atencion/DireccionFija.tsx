@@ -2,10 +2,10 @@
 
 import { useState, type ReactNode } from "react";
 import { Alerta, Boton, Lista } from "@/componentes/ui";
-import type { Resultado } from "@/lib/datos/jefatura/comun";
-import type { AccionTele, EnlaceDeLaTele } from "@/lib/dominio/atencion";
+import type { EnlaceDeLaTele } from "@/lib/dominio/atencion";
 import { copiarTexto } from "../../_acceso/Compartir";
 import type { useCambios } from "../../jefatura/_componentes/useCambios";
+import { direccionDeLaTele, direccionDelPaciente } from "./acciones";
 
 /** Una dirección fija del servicio, la de la tele o la del paciente: se crea una vez, se copia y se cambia. */
 export function DireccionFija({
@@ -13,7 +13,6 @@ export function DireccionFija({
   titulo,
   pie,
   enlace,
-  mover,
   instruccion,
   sinCrear,
   botones,
@@ -27,7 +26,6 @@ export function DireccionFija({
   pie: string;
   /** Null: no se pudo leer. */
   enlace: EnlaceDeLaTele | null;
-  mover: (accion: AccionTele, visto: string | null) => Promise<Resultado<EnlaceDeLaTele>>;
   instruccion: string;
   /** Lo que se lee antes de crearla. */
   sinCrear: string;
@@ -43,7 +41,8 @@ export function DireccionFija({
   const [cambiar, setCambiar] = useState(false);
   const hacer = (accion: "abrir" | "cambiar", mensaje: string) =>
     guardarCambio(
-      () => mover(accion, enlace?.id ?? null),
+      () =>
+        (cual === "tele" ? direccionDeLaTele : direccionDelPaciente)(accion, enlace?.id ?? null),
       () => ({ mensaje }),
       () => setCambiar(false),
     );
