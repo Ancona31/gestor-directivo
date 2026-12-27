@@ -17,6 +17,7 @@ import {
   aparato,
   cuandoFue,
   diaCorto,
+  diasDeLaHoja,
   insigniasDe,
   nombreTres,
   textoEnvio,
@@ -814,7 +815,7 @@ export function FichaPersona({
                 grupo: esBase ? "Médico de base" : "Residente",
                 codigo,
                 venceEn,
-                fin: x.fin,
+                ...diasDeLaHoja(x),
               },
             ]);
             setHojaAbierta(true);
