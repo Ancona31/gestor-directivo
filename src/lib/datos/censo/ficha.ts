@@ -25,7 +25,7 @@ import {
   leerFotosDePendientes,
   leerHistorialPendientes,
 } from "./adjuntos";
-import { leerBaterias } from "./baterias";
+import { leerBaterias, leerLabsEnTexto } from "./baterias";
 import { ErrorCenso } from "./errores";
 import { leerSugerenciasLaboratorio } from "./laboratorios";
 
@@ -72,12 +72,13 @@ export async function leerFicha(
     fotos: () => leerFotosDePendientes(cliente, estanciaId),
     adjuntos: () => leerAdjuntos(cliente, estanciaId),
     laboratorios: async () => {
-      const [baterias, sugerencias] = await Promise.all([
+      const [baterias, textos, sugerencias] = await Promise.all([
         leerBaterias(cliente, estanciaId),
+        leerLabsEnTexto(cliente, estanciaId),
         // Solo ayudan a escribir: sin ellas, los laboratorios se ven igual.
         leerSugerenciasLaboratorio(cliente).catch(() => []),
       ]);
-      return { baterias, sugerencias };
+      return { baterias, textos, sugerencias };
     },
   };
 

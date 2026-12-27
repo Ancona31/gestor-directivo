@@ -8,6 +8,7 @@ import type { EvolucionDeFotos } from "@/lib/dominio/evolucion-fotos";
 import type { ResumenSerie } from "@/lib/dominio/pendientes-recurrentes";
 import type { BateriaLeida } from "./bateria";
 import type { HistorialPendientes } from "./historial";
+import type { LabEnTexto } from "./textos-de-laboratorio";
 import type { Miniaturas } from "./miniaturas";
 import type { Adjunto, FotosDePendiente, SugerenciaLaboratorio } from "./laboratorios";
 
@@ -16,7 +17,12 @@ export interface DatosDeFicha {
   evolucion: EvolucionDeFotos;
   /** Los pendientes con foto (`app.fotos_de_pendientes`): de aquí salen las placas. */
   fotos: FotosDePendiente[];
-  laboratorios: { baterias: BateriaLeida[]; sugerencias: SugerenciaLaboratorio[] };
+  laboratorios: {
+    baterias: BateriaLeida[];
+    sugerencias: SugerenciaLaboratorio[];
+    /** Lo cerrado como texto que nadie ha pasado a laboratorios (pedido 98). */
+    textos: LabEnTexto[];
+  };
   adjuntos: Adjunto[];
   series: ResumenSerie[];
 }

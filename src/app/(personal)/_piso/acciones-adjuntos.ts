@@ -11,6 +11,7 @@ import {
   ErrorCenso,
   leerLaboratoriosPersonalizados,
   leerSugerenciasLaboratorio,
+  pasarALaboratorios,
 } from "@/lib/datos/censo";
 import {
   capturaConNombre,
@@ -162,6 +163,20 @@ export async function capturarBateriaAccion(
       error: `No se pudo guardar. Lo capturado sigue aquí; revisa la conexión y vuelve a intentarlo. ${ref}`,
     };
   }
+}
+
+/** «Pasar a laboratorios» (pedido 98): una persona revisó estudio, número, unidad y día. */
+export async function pasarALaboratoriosAccion(
+  pendienteId: string,
+  entrada: EntradaBateria,
+  clave: string,
+): Promise<Resultado<{ bateriaId: string }>> {
+  return conSesion(
+    async (c) => ({
+      bateriaId: (await pasarALaboratorios(c, pendienteId, entrada, clave)).bateriaId,
+    }),
+    true,
+  );
 }
 
 export interface DatosLab {

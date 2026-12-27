@@ -92,6 +92,7 @@ insert into valores values
   ('fn_programar_con_labs_alterados', '{"p_motivo": "urgencia"}'),
   ('fn_programar_sin_protocolo', '{"p_motivo": "urgencia"}'),
   ('fn_puede_instalar_cuenta', '{"persona": "$4"}'),
+  ('fn_pasar_a_laboratorios', '{"p_fijos": {"hb": 12, "de": {"hb": "Hb 12"}}, "p_otros": []}'),
   ('fn_puede_instalar_suplente', '{"persona": "$4"}'),
   ('fn_quitar_espera_colegiada', '{"persona": "$6"}'),
   ('fn_reasignar_medico_tratante', '{"p_medico": "$4"}'),

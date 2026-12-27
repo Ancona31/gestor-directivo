@@ -11,6 +11,7 @@ import {
   type Historico,
   type Toma,
 } from "@/lib/dominio/historico-labs";
+import { NOTA_EN_TEXTO, TITULO_EN_TEXTO } from "@/lib/dominio/censo/textos-de-laboratorio";
 
 /**
  * Histórico de laboratorios en papel (carta horizontal, blanco y negro): la misma tabla de la
@@ -53,6 +54,8 @@ const s = StyleSheet.create({
   marca: { fontSize: 6.2, color: TINTA.secundaria, textAlign: "right" },
   anulado: { fontSize: 7.4, color: TINTA.secundaria, textDecoration: "line-through" },
   vacio: { fontSize: 8.6, color: "#BBBBBB", textAlign: "right" },
+  enTexto: { marginTop: 8 },
+  renglonTexto: { fontSize: 8.6, marginTop: 2 },
   nota: { fontSize: 7, color: TINTA.secundaria, marginTop: 6, lineHeight: 1.3 },
 });
 
@@ -181,6 +184,22 @@ export function PlantillaHistoricoLabs({ datos }: { datos: DatosHistoricoImpreso
           <Hoja h={h} tomas={tomas} todas={h.tomas} />
         </View>
       ))}
+      {h.enTexto.length ? (
+        <View style={s.enTexto} wrap={false}>
+          <Text style={s.nombre}>{TITULO_EN_TEXTO}</Text>
+          {h.enTexto.map((t, i) => (
+            <Text key={i} style={s.renglonTexto}>
+              {t.partes.join(", ")}
+              <Text style={s.unidad}>
+                {" "}
+                · {t.solo_foto ? "solo hay foto, anotado" : "anotado"} el{" "}
+                {fechaToma(t.anotado_en, false, h.zona)}
+              </Text>
+            </Text>
+          ))}
+          <Text style={s.rango}>{NOTA_EN_TEXTO}</Text>
+        </View>
+      ) : null}
       <Text style={s.nota}>
         Lo más reciente a la izquierda. ↑ ↓ en negritas: fuera del rango normal del servicio;
         {h.filas.some((f) => f.clave === "glucosa")

@@ -7,6 +7,7 @@ import type {
   BateriaLeida,
   EntradaBateria,
   LabAbierto,
+  LabEnTexto,
   PendienteDeLaCaptura,
 } from "@/lib/dominio/censo";
 import type { HistoricoCrudo } from "@/lib/dominio/historico-labs";
@@ -87,6 +88,39 @@ export async function capturarBateria(
     pendiente: r.pendiente ?? null,
     labsAbiertos: r.labs_abiertos ?? [],
   };
+}
+
+/**
+ * «Pasar a laboratorios» (pedido 98): lo que se había cerrado como texto entra como una toma nueva, con lo mismo que
+ * una captura (avisos, «Corregir…»). Si otra persona ya pasó esa parte, la base lo dice y no guarda nada. `clave`:
+ * repetirla no duplica.
+ */
+export async function pasarALaboratorios(
+  cliente: ClienteSupabase,
+  pendienteId: string,
+  entrada: EntradaBateria,
+  clave: string,
+): Promise<{ bateriaId: string; repetido: boolean }> {
+  const r = await rpc<{ bateria_id: string; repetido: boolean }>(
+    cliente,
+    "fn_pasar_a_laboratorios",
+    {
+      p_pendiente: pendienteId,
+      p_tomado_en: entrada.tomadoEn,
+      p_clave_idempotencia: clave,
+      p_fijos: entrada.fijos,
+      p_otros: entrada.otros,
+    },
+  );
+  return { bateriaId: r.bateria_id, repetido: r.repetido };
+}
+
+/** Lo cerrado como texto que falta por pasar a laboratorios, lo último anotado primero. */
+export async function leerLabsEnTexto(
+  cliente: ClienteSupabase,
+  estanciaId: string,
+): Promise<LabEnTexto[]> {
+  return rpc(cliente, "labs_en_texto", { p_estancia: estanciaId });
 }
 
 /** Baterías del internamiento, la toma más reciente primero (app.baterias_de). */

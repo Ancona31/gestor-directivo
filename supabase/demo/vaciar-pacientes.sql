@@ -129,6 +129,7 @@ insert into vaciar_clase (tabla, clase, motivo) values
   -- Laboratorios, valoraciones, formatos, archivos
   ('public.laboratorios', 'vaciar', 'laboratorios'),
   ('public.laboratorios_personalizados', 'vaciar', 'laboratorios personalizados'),
+  ('public.laboratorios_del_texto', 'vaciar', 'de qué texto salió cada laboratorio que se pasó a mano (1441)'),
   ('public.baterias_laboratorio', 'vaciar', 'baterías capturadas'),
   ('public.valoraciones', 'vaciar', 'valoraciones'),
   ('public.valoracion_vueltas', 'vaciar', 'vueltas de valoración'),

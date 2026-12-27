@@ -135,6 +135,7 @@ create function pg_temp.datos_de(h text, letra text default 'a') returns table (
     ('guardia_rotaciones', jsonb_build_object('orden', jsonb_build_array(id))),
     ('importacion_renglones', jsonb_build_object('clave_aplicada', clave)),
     ('laboratorios', jsonb_build_object('hb', 12)),
+    ('laboratorios_del_texto', jsonb_build_object('personalizado_id', null)),
     ('labs_alterados_excepciones', jsonb_build_object('valores', '[{"clave": "hb", "valor": 8, "texto": "Hb 8"}]'::jsonb)),
     ('material_cambios_proveedor', jsonb_build_object('claves', jsonb_build_array(clave), 'empresa_nueva', 1)),
     ('material_usado_renglones', jsonb_build_object('clave', clave, 'cantidad', 1)),

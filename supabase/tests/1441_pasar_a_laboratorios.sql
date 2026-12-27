@@ -211,7 +211,7 @@ begin
   r := pg_temp.pasar(v, '{"glucosa": 260, "hb": 6.5, "de": {"glucosa": "Glucosa 260 mg/dL", "hb": "Hb 6.5"}}', '[]', gen_random_uuid(), 3);
   assert pg_temp.texto(e) = 'CK-MB 12 U/L | proBNP 1450 pg/mL', pg_temp.texto(e);
   assert pg_temp.corregir(e) ~* 'glucosa 260' and pg_temp.corregir(e) ~* 'Hb 6.5', pg_temp.corregir(e);
-  assert (select l.capturado_por = app.personal_actual() and l.tomado_en = now() - interval '3 days'
+  assert (select l.capturado_por = '00000000-0000-0000-0000-0000009800c1' and l.tomado_en = now() - interval '3 days'
             from public.laboratorios l where l.id = (r ->> 'laboratorio_id')::uuid);
   -- Lo mismo que uno nuevo: los motivos del protocolo son los de una captura igual.
   assert cardinality(pg_temp.motivos(e)) > 0, pg_temp.motivos(e)::text;
@@ -283,7 +283,7 @@ end $$;
 do $$
 declare e uuid := pg_temp.k('e'); n int; antes text := pg_temp.texto(pg_temp.k('e'));
 begin
-  perform app.fn_egresar_censo(e, 'alta_voluntaria', 'familiar', null, 'no_aplican', '[]', null, now(), 'otro', gen_random_uuid());
+  perform app.fn_egresar_censo(e, 'alta_voluntaria', 'propios_medios', null, 'no_aplican', '[]', null, now(), 'alta_voluntaria', gen_random_uuid());
   select count(*) into n from public.pendientes where estancia_id = e;
   assert pg_temp.texto(e) = antes and antes like '%Troponina%', pg_temp.texto(e);
   assert pg_temp.falla(pg_temp.k('tropo'), '{}', '[{"nombre": "Troponina", "valor": "0.8", "unidad": "ng/mL", "de": "Troponina 0.8 ng/mL"}]') ~ '^(P0|22)';

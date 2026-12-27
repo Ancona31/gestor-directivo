@@ -46,6 +46,7 @@ export * from "./sin-protocolo";
 export * from "./nombre-paciente";
 export * from "./estudios-pendiente";
 export * from "./labs-no-basicos";
+export * from "./textos-de-laboratorio";
 export * from "./recorte-fotos";
 export * from "./imagenes-del-operado";
 export * from "./pendientes-abiertos";

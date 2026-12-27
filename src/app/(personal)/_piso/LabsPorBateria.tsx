@@ -60,6 +60,7 @@ import { abrirCamara, abrirGaleria } from "./FotoDePendiente";
 import { ErrorDeLectura } from "./HistorialPendientes";
 import { useParteDeFicha } from "./LecturaDeFicha";
 import { EditarLab } from "./LabsPersonalizados";
+import { AnotadosComoTexto } from "./TextosDeLaboratorio";
 import {
   estadoValor,
   formatoValor,
@@ -278,6 +279,13 @@ export function LabsPorBateria({
           );
         })
       )}
+
+      <AnotadosComoTexto
+        textos={datos?.textos ?? []}
+        ingresoEn={p.ingreso_en}
+        paciente={p.paciente.nombre}
+        alCambiar={recargar}
+      />
 
       <CapturarLabs
         abierto={capturar}

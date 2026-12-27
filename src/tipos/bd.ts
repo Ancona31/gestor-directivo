@@ -2554,6 +2554,9 @@ export type Database = {
 "fn_pasa_a_otro_servicio":
 { Args: { "p_cama"?: string,"p_conserva"?: boolean,"p_estancia": string,"p_motivo": string,"p_servicio": string }; Returns: Json
                            },
+"fn_pasar_a_laboratorios":
+{ Args: { "p_clave_idempotencia": string,"p_fijos"?: Json,"p_otros"?: Json,"p_pendiente": string,"p_tomado_en": string }; Returns: Json
+                           },
 "fn_pase_anular_visto":
 { Args: { "p_visto": string }; Returns: Json
                            },
@@ -3406,6 +3409,14 @@ export type Database = {
 "lab_otro_nuevo_valido":
 { Args: { "p_nombre": string,"p_valor": string }; Returns: undefined
                            },
+"lab_parte_pasada_por":
+{ Args: { "p_parte": string,"p_pendiente": string,"p_servicio": string }; Returns: string
+                           },
+"lab_partes_en_texto":
+{ Args: { "p": Omit<Database["public"]['Tables']["pendientes"]['Row'], Database["public"]['Tables']["pendientes"]['ComputedFields']> }; Returns: {
+              "anotado_en": string,"anotado_por": string,"orden": number,"parte": string,"solo_foto": boolean
+            }[]
+                           },
 "lab_pedido_completo":
 { Args: { "p_datos": Json,"p_descripcion": string }; Returns: Json
                            },
@@ -3433,6 +3444,9 @@ export type Database = {
 "lab_sin_unidades":
 { Args: { "p": string }; Returns: string
                            },
+"lab_texto_de_cierre":
+{ Args: { "p_datos": Json,"p_nota": string }; Returns: string
+                           },
 "lab_unidad_de":
 { Args: { "p_clave": string,"p_unidad": string }; Returns: string
                            },
@@ -3456,6 +3470,9 @@ export type Database = {
                            },
 "labs_de_fabrica":
 { Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"labs_en_texto":
+{ Args: { "p_estancia": string }; Returns: Json
                            },
 "labs_excepcion_terminar":
 { Args: { "p_estancia": string }; Returns: undefined
@@ -9647,6 +9664,62 @@ isOneToOne: false
       referencedColumns: ["id","unidad_id"]
     },{
       foreignKeyName: "laboratorios_unidad_id_fkey"
+      columns: ["unidad_id"]
+isOneToOne: false
+      referencedRelation: "unidades"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"laboratorios_del_texto": {
+                  Row: {
+                    "creado_en": string,"id": string,"laboratorio_id": string | null,"parte": string,"pasado_por": string,"pendiente_id": string,"personalizado_id": string | null,"servicio_id": string,"unidad_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "creado_en"?: string,"id"?: string,"laboratorio_id"?: string | null,"parte": string,"pasado_por": string,"pendiente_id": string,"personalizado_id"?: string | null,"servicio_id": string,"unidad_id": string
+                  }
+                  Update: {
+                    "creado_en"?: string,"id"?: string,"laboratorio_id"?: string | null,"parte"?: string,"pasado_por"?: string,"pendiente_id"?: string,"personalizado_id"?: string | null,"servicio_id"?: string,"unidad_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "laboratorios_del_texto_laboratorio_id_servicio_id_fkey"
+      columns: ["laboratorio_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "laboratorios"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "laboratorios_del_texto_pasado_por_servicio_id_fkey"
+      columns: ["pasado_por","servicio_id"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "laboratorios_del_texto_pendiente_id_servicio_id_fkey"
+      columns: ["pendiente_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "pendientes"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "laboratorios_del_texto_personalizado_id_servicio_id_fkey"
+      columns: ["personalizado_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "laboratorios_personalizados"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "laboratorios_del_texto_servicio_id_fkey"
+      columns: ["servicio_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "laboratorios_del_texto_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "laboratorios_del_texto_unidad_id_fkey"
       columns: ["unidad_id"]
 isOneToOne: false
       referencedRelation: "unidades"
