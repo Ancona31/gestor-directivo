@@ -242,7 +242,14 @@ export function Resuelto({ p }: { p: IdentidadSalida }) {
 }
 
 export const aGuardado = (r: RespuestaSalida<unknown>): ResultadoGuardado =>
-  r.ok ? { ok: true } : { ok: false, codigo: r.codigo, error: r.error };
+  r.ok
+    ? { ok: true }
+    : {
+        ok: false,
+        codigo: r.codigo,
+        error: r.error,
+        yaSalio: r.error.startsWith(YA_ESTABA_EGRESADO),
+      };
 export const choqueDe = (r: RespuestaSalida<unknown>): Choque | null =>
   r.ok ? null : (r.choque ?? null);
 /** Lo mismo, con lo que se pregunta si otra persona cambió antes lo mismo (1419). */

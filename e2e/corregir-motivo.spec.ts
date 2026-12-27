@@ -107,15 +107,16 @@ async function abrir(page: Page, id: string) {
 }
 
 /**
- * La siguiente acción que lleve `con` se queda sin respuesta: con `llega`, el servidor sí la atiende.
+ * La siguiente acción que lleve `con` se queda sin respuesta: con `llega`, el servidor sí la atiende. `antes`: lo que pasa ya enviada, sin que la pantalla lo sepa.
  */
-async function sinRespuesta(page: Page, con: string, llega: boolean) {
+async function sinRespuesta(page: Page, con: string, llega: boolean, antes?: () => Promise<void>) {
   const esAccion = (q: Request) => q.method() === "POST" && !!q.headers()["next-action"];
   let hecha = false;
   await page.route("**/*", async (ruta) => {
     const q = ruta.request();
     if (hecha || !esAccion(q) || !q.postData()?.includes(con)) return ruta.fallback();
     hecha = true;
+    await antes?.();
     if (llega) await ruta.fetch();
     return ruta.abort("connectionreset");
   });
@@ -276,8 +277,9 @@ for (const t of TAMANOS) {
     const id = pacientes[`SinRed${t.ancho}`];
     await abrir(page, id);
     await renglon(page).fill("lo mío");
-    await otraCorrige(id, "lo de otra persona", `${QUIEN}: ${MOTIVO}`);
-    await sinRespuesta(page, "lo mío", false);
+    await sinRespuesta(page, "lo mío", false, () =>
+      otraCorrige(id, "lo de otra persona", `${QUIEN}: ${MOTIVO}`),
+    );
     await opcion(page, /^Sigue igual/).click();
     await expect(page.getByText("No llegó la respuesta")).toBeVisible({ timeout: 20_000 });
     // Tiempo para que la pantalla se ponga al día sola, si lo hace.

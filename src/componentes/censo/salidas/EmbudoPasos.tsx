@@ -79,7 +79,15 @@ export interface ChoqueDelEmbudo extends Omit<PreguntaDeChoque, "elegir"> {
 }
 
 export type ResultadoGuardado =
-  { ok: true } | { ok: false; codigo: string; error: string; choque?: ChoqueDelEmbudo };
+  | { ok: true }
+  | {
+      ok: false;
+      codigo: string;
+      error: string;
+      choque?: ChoqueDelEmbudo;
+      /** El paciente ya egresó, y el error dice quién y cuándo: releer se llevaría la pantalla con ese aviso. */
+      yaSalio?: boolean;
+    };
 
 /** De una acción del piso: «regla» si la base la rechazó por cómo está ahora el paciente. */
 export const codigoDe = (r: object) =>
@@ -418,7 +426,8 @@ export function EmbudoPasos({
       if (r.ok) olvidarBorrador();
       else {
         // La base ya dijo por qué no, y la pantalla se pone al día: con eso se vuelve a elegir.
-        if (!no && !r.choque && r.codigo === "regla") vigente.seRechazo();
+        // Lo que se guarda aparte se pone al día y lo dice por su cuenta.
+        if (!no && !r.choque && !aparte && r.codigo === "regla" && !r.yaSalio) vigente.seRechazo();
         if (!r.choque && !aparte)
           setError({ codigo: r.codigo, texto: r.error, aviso: vigente.porVer() });
       }

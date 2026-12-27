@@ -176,7 +176,7 @@ async function tocarVarias(page: Page, que: Locator, cada: number, tactil: boole
   }
   await Promise.all(toques);
 }
-/** Otra persona cambia algo justo entre la lectura y el guardado: quien lo nota es la base. */
+/** Otra persona cambia algo justo entre la lectura y el guardado: lo nota quien guarda. */
 async function alLeer(page: Page, cambiar: () => Promise<void>) {
   let ya = false;
   await page.route("**/api/censo/vigente?*", async (r) => {
@@ -257,7 +257,7 @@ for (const [ancho, alto] of [
       await expect.poll(() => valoraciones(d), T).toMatch(/,apto$/);
     });
 
-    test("VPO que otra persona cierra justo al enviar: lo dice la base, y con un toque más se guarda", async ({
+    test("VPO que otra persona cierra justo al enviar: lo nota quien guarda, y con un toque más se guarda", async ({
       page,
     }) => {
       const [c] = CASOS;
@@ -269,7 +269,7 @@ for (const [ancho, alto] of [
       await page.waitForTimeout(1_500);
       expect(valoraciones(d)).toBe("apto_con_recomendaciones");
       await avisoVisto(page);
-      await expect(avisos(page)).toContainText("Ya lo cerró");
+      await expect(avisos(page)).toContainText("No se guardó nada");
       await expect(avisos(page).locator('[data-cambio="vpo"]')).toContainText(
         "Ahora: Apto con recomendaciones",
       );

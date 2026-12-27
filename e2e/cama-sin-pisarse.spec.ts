@@ -99,6 +99,7 @@ for (const ancho of [320, 1280]) {
     expect(await estancia(estanciaId)).toMatchObject({ cama: "102" });
 
     // La X no guarda; volver a tocar vuelve a preguntar.
+    await tarjetaVista(page);
     await t.getByRole("button", { name: /^Cerrar/ }).click();
     await expect(t).toHaveCount(0);
     await opcion(page, "103").click();
@@ -226,6 +227,7 @@ test("ya está en otro servicio: no ofrece ponerle la de aquí, sino regresarlo"
   await expect(renglon(t, "ahora")).toContainText("MI-4 · Medicina interna");
   await expect(t.getByRole("button", { name: "Dejar la MI-4" })).toBeVisible();
   await expect(t.getByRole("button", { name: /402/ })).toHaveCount(0);
+  await tarjetaVista(page);
   await t.getByRole("button", { name: "Regresarlo a Ortopedia" }).click();
   await expect(page).toHaveURL(new RegExp(`/censo/${estanciaId}/regresa$`));
   expect(await estancia(estanciaId)).toMatchObject({ cama: "MI-4", cama_ajena: true });
@@ -331,6 +333,7 @@ test("sale y se libera su cama, si ya está en otra: se elige cuál, y la salida
   await page.waitForTimeout(500);
   expect(await salidos(t)).toEqual([]);
   await foto(page, "sale-320");
+  await tarjetaVista(page);
   await t.getByRole("button", { name: "Sale y se guarda la 702" }).click();
   await expect(resultado(page)).toHaveText("Fuera de la unidad", { timeout: 20_000 });
   expect(await estancia(estanciaId)).toMatchObject({ cama: "702" });
@@ -512,6 +515,7 @@ for (const encendida of [false, true]) {
     expect(await salidos(t)).toEqual([]);
     await foto(page, `estado-${modo}`);
     expect(await estancia(estanciaId)).toMatchObject({ estado: "en_evolucion" });
+    await tarjetaVista(page);
     await t.getByRole("button", { name: "Poner Alta demorada" }).click();
     await expect(resultado(page)).toHaveText("Alta demorada", { timeout: 20_000 });
 
@@ -554,6 +558,7 @@ for (const encendida of [false, true]) {
     const t = tarjeta(page, "Ya cambió su estado");
     await expect(renglon(t, "ahora")).toContainText("Alta demorada · Papeleo", { timeout: 20_000 });
     expect(await estancia(estanciaId)).toMatchObject({ envio_tercer_nivel: false });
+    await tarjetaVista(page);
     await t.getByRole("button", { name: "Registrar sin tocar su estado" }).click();
     await expect(resultado(page)).toHaveText("Traslado a otra unidad", { timeout: 20_000 });
     expect(await estancia(estanciaId)).toMatchObject({
