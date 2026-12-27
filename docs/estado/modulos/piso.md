@@ -82,6 +82,14 @@ Buscado en todo `src/` y en las funciones vigentes de una base local con las 405
 - **EN QUÉ VA (26-dic, 16:35 UTC). Orden (PM, 18:00 UTC): 283, 281 y pedido 82 (`piso/guardados-cama`); luego los pedidos 75, 72 y 60 (la pieza de Base, 290, ya está unida).** Vale esto sobre lo de abajo, también en los números: camas y egresos **1368** (PM, 17:54 UTC; la 1366 y la 1367 entran antes), completar **sin número** hasta que Acceso lo apruebe (provisional 1430), pedido 82 provisional 1431. En el 283 entra solo lo ya corregido y el título que separa los egresos de hoy; lo demás de Material va en el PR del 82. Relevo más nuevo: `piso/relevo` (sin PR; carpeta principal); se pasa al siguiente PR.**
   - **ORDEN VIGENTE (Ángel, por el PM, 27-dic, 00:57 UTC): el límite de uso ya no pausa ni atrasa nada; todo lo empezado o pedido se termina.** Orden: 115 y los PR abiertos (317, 305, 302, 319), 99 a la vez, 97, 82 con 102 y 72. Vale sobre el renglón siguiente, salvo subir cada avance a su rama. Contestar al PM solo si algo detiene.
   - **DÓNDE QUEDÓ (27-dic, 05:12 UTC). Vale esto sobre todo lo de abajo.** Unidos: 305, 302, 329 y 341. Orden del PM: 339, 319, suplente de fuera, motivo, 97; el 338 espera su aviso; después 102, segundo PR del 98, 72, 60 y guardados (2) y (3).
+    - **Agregado 27-dic, 19:05 UTC (vale sobre los de abajo):**
+      - **Orden del PM:** primero 339 y 388 (sin migración, entran sin turno; con ellos dentro se corre la completa); luego el 72 con las capturas de sus dos casos para Ángel. **361 = 1474**: listo en local y se sube solo cuando el PM avise su turno.
+      - **Regla inviolable de Ángel:** todo compatible con el conector MCP (`CLAUDE.md`); cada PR y cada revisión lleva «Compatible con MCP: sí / no», y sin un sí no se une. 339, 361, 1462, 380 y 118 (6 y 7) cumplen; 388 (cc7c04e6c local), 97 (0d4cfdaba local) y 1459 corregidos; 72 en corrección.
+      - **388:** falta navegador y subir; a Material pedirle que vea los toques rápidos, «ya hecho» y la regla de lo visto que pasó a `src/lib`.
+      - **1459:** rama en origin en 00a021604, sin PR; Quirófano ya tiene el sha. Falta navegador.
+      - **72:** Quirófano autorizó cambiar `egreso_de_piso.sql` si sigue deteniéndose cuando no halla el texto exactamente una vez; mandarle el sha.
+      - **394** pasa. **380:** la punta en GitHub (8f8b08bf3) no es lo revisado (3998a86af); avisado.
+      - `app.carga_por_medico` se suma a la lista de la hora del hospital.
     - **Agregado 27-dic, 18:20 UTC (vale sobre el bloque de abajo):**
       - **388:** Material no lo pasa en 940e833c5: con toques rápidos en «Guardar», el segundo guarda antes de que el aviso se alcance a leer; además, «ya hecho» no pone la pantalla al día. El ayudante corrige y sube él mismo en verde; luego PATCH con `pr-protocolo.md` y sha a Material, que ve solo eso.
       - **339:** el ayudante corre el navegador de la subida única.
