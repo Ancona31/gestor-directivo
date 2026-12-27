@@ -1,15 +1,34 @@
 import type { Salida, SesionJefe } from "@/lib/datos/jefatura/comun";
-import type { AccionTele, EnlaceDeLaTele, LoDeLaTele } from "@/lib/dominio/atencion";
+import type { PeticionDelPaciente, RespuestaAlPaciente } from "@/lib/dominio/atencion-paciente";
+import type {
+  AccionTele,
+  EnlaceDeLaTele,
+  EnlaceDelPaciente,
+  LoDeLaTele,
+} from "@/lib/dominio/atencion";
 import {
   enlaceDeLaTele as conSuClave,
+  enlaceDelPaciente as delPaciente,
   leerLaTele as leerConToken,
 } from "@/lib/servidor/privilegiado/enlace-de-la-tele";
 
-/** Puerta de las pantallas a la dirección de la tele (1432); lo privilegiado vive en privilegiado/enlace-de-la-tele.ts. */
+import {
+  leerDocumento as documentoConToken,
+  logoDelDocumento as logoConToken,
+  type CualLogo,
+} from "@/lib/servidor/privilegiado/documento-del-paciente";
+import { atenderAlPaciente as atender } from "@/lib/servidor/privilegiado/entrada-del-paciente";
+import type { LaHoja } from "@/lib/dominio/atencion-incapacidad";
+
+/** Puerta de las pantallas a la tele y a la entrada del paciente (1432 y 1439); lo que usa la clave vive en privilegiado/. */
 
 /** Lo que enseña quien abre `/tele/<token>` (sin sesión). */
-export async function leerLaTele(token: string, ip: string | null): Promise<LoDeLaTele> {
-  return leerConToken(token, ip);
+export async function leerLaTele(
+  token: string,
+  ip: string | null,
+  origen: string,
+): Promise<LoDeLaTele> {
+  return leerConToken(token, ip, origen);
 }
 
 /** La dirección para el jefe: la mira, la crea o la cambia. `visto`: la que tenía enfrente. */
@@ -20,4 +39,63 @@ export async function enlaceDeLaTele(
   origen: string,
 ): Promise<Salida<EnlaceDeLaTele>> {
   return conSuClave(s, accion, visto, origen);
+}
+
+/** Lo mismo, con la dirección que se le da al paciente. */
+export async function enlaceDelPaciente(
+  s: SesionJefe,
+  accion: AccionTele,
+  visto: string | null,
+  origen: string,
+): Promise<Salida<EnlaceDelPaciente>> {
+  return delPaciente(s, accion, visto, origen);
+}
+
+/** Lo que hace quien abre `/atencion/<token>` (sin cuenta) y cómo queda. */
+export async function atenderAlPaciente(
+  p: PeticionDelPaciente,
+  ip: string | null,
+): Promise<RespuestaAlPaciente> {
+  return atender(p, ip);
+}
+
+/** La hoja de un paciente, por su dirección (1440; sin cuenta). */
+export async function leerDocumento(
+  token: string,
+  ip: string | null,
+  origen: string,
+): Promise<LaHoja> {
+  return documentoConToken(token, ip, origen);
+}
+
+export async function logoDelDocumento(
+  token: string,
+  ip: string | null,
+  cual: CualLogo,
+): Promise<ArrayBuffer | null> {
+  return logoConToken(token, ip, cual);
+}
+
+/** La misma hoja en PDF, tamaño carta, con los logos de Configuración; null, ya no abre. */
+export async function documentoEnPDF(
+  token: string,
+  ip: string | null,
+  origen: string,
+): Promise<{ bytes: Buffer; nombre: string } | null> {
+  const la = await documentoConToken(token, ip, origen);
+  if (la.estado !== "abierta") return null;
+  const logo = async (cual: CualLogo) => {
+    const png = la.hoja.logos[cual] ? await logoConToken(token, ip, cual).catch(() => null) : null;
+    return png ? `data:image/png;base64,${Buffer.from(png).toString("base64")}` : null;
+  };
+  const [principal, secundario] = await Promise.all([logo("principal"), logo("secundario")]);
+  const [{ createElement }, { renderizarPDF }, { HojaDelPaciente }] = await Promise.all([
+    import("react"),
+    import("@/lib/pdf/renderizar"),
+    import("@/lib/pdf/plantillas/hoja-del-paciente"),
+  ]);
+  const bytes = await renderizarPDF(
+    createElement(HojaDelPaciente, { hoja: la.hoja, logos: { principal, secundario } }),
+  );
+  return { bytes, nombre: `${la.hoja.folio}.pdf` };
 }
