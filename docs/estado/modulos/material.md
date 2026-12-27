@@ -432,3 +432,9 @@ Rama `material-terminaciones` (ya subida, sin PR; `/home/user/wt/vdev`; contiene
 - **05:14 UTC:** 326 en verde y reportado al PM; al unirse, sigue el 332. Del 342 solo faltan las de navegador (corriendo, `e2e342.sh`; `guardados_quirofano.sh` ya bien).
 - **05:30 UTC:** 326 unido. **332 subido** en `c8bc47afe` (1414), SQL en verde; faltan GitHub y navegador (`e2e332.sh`); en verde, REPORTE al PM. **Terminaciones:** `material-terminaciones` ya trae eso (`f68c287cd`), 33 archivos SQL en verde; al unirse el 332: `git merge-tree --merge-base=c8bc47afe HEAD origin/develop`, `commit-tree` con dos padres, abrir el PR y pedir la revisión a Quirófano (con lo de `FormularioCierre`).
 - **05:32 UTC:** 332 en verde (navegador 11 de 11) y reportado al PM.
+
+### 05:45 UTC del 27-dic: PR 344 abierto
+- **320, 326 y 332:** unidos. Copias locales quitadas.
+- **Terminaciones: PR 344**, `b34d346ac`, migración provisional **1458**, copia `/home/user/wt/vdev`. Revisión pedida a Quirófano (con lo de `FormularioCierre.tsx`). Corriendo: GitHub y navegador (`e2e344.sh`, base `nav344`).
+- **Con revisión y verde, REPORTE al PM** pidiendo número final y contestando su pregunta: sí conviene volver a subir los contratos ya cargados, pero solo los que juntaron varias terminaciones (su ficha lo avisa; nada cambia solo, ni se duplica ni se pierde lo pedido). Límites: todas las terminaciones de una clave son del mismo proveedor a la vez; la hoja de consumo todavía no existe.
+- **PR 342 de Quirófano:** contestado «pasa» en `b33b86165`. Navegador 23 de 27; las 4 que esperan la conexión en vivo no corren en el montaje local y se le pidió correrlas. Copia y bases borradas.
