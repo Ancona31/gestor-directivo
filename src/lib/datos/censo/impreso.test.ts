@@ -256,6 +256,16 @@ describe("mapeo del censo al impreso", () => {
   });
   const por = (id: string) => datos.pacientes.find((p) => p.id === id)!;
 
+  it("lleva la hora del hospital del censo", () => {
+    const de = (zonaHoraria: string | null) =>
+      datosDelImpreso(
+        { ...censoVariado(), zonaHoraria },
+        { unidad: null, guardia: null, ahora: AHORA },
+      ).zona;
+    expect(de("America/Tijuana")).toBe("America/Tijuana");
+    expect(de(null)).toBeNull();
+  });
+
   it("todo el servicio, ordenado por cama, con encabezado de la sesión", () => {
     expect(datos.pacientes.map((p) => p.cama)).toEqual(["1", "2", "3", "10", "305-B", null]);
     expect(datos.membrete.unidad).toBe("Hospital Prueba");
