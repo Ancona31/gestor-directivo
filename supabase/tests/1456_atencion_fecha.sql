@@ -230,12 +230,27 @@ reset role;
 -- ── Suspendida: qué traer, nunca por qué ──────────────────────────────────────
 set local session_replication_role = replica;
 update public.cirugias set estado = 'suspendida', programacion_actual_id = null where id = pg_temp.id_de('a');
-select pg_temp.agregar('a', 'cirugia_suspensiones', '{"egreso_estancia_id": null, "tipo": "suspendida", "faltan": ["laboratorios", "vpa"], "causa": "protocolo_incompleto", "grupo": "valoracion", "via": "mano", "detalle": "Causa interna", "que_falta": null, "resuelta_en": null, "reprogramada_en_id": null, "programacion_id": null, "anulada_en": null, "anulada_motivo": null}');
+select pg_temp.agregar('a', 'cirugia_suspensiones', '{"egreso_estancia_id": null, "salida_estancia_id": null, "tipo": "suspendida", "faltan": ["laboratorios", "vpa"], "causa": "protocolo_incompleto", "grupo": "valoracion", "via": "mano", "detalle": "Causa interna", "que_falta": null, "resuelta_en": null, "reprogramada_en_id": null, "programacion_id": null, "anulada_en": null, "anulada_motivo": null}');
 set local session_replication_role = origin;
 do $$
 begin
   assert pg_temp.va('a') = '{"estado": "suspendida", "fecha": null, "faltan": ["lab", "val"], "pidio": true}', pg_temp.va('a')::text;
   assert pg_temp.error_de('select pg_temp.quiere(''a'')') = '22023', 'la suspendida ya la está viendo jefatura';
+end $$;
+-- La que quitó un egreso, o la que ya estaba suspendida al egresar, no espera fecha: no se le anuncia otra.
+do $$
+declare
+  k text;
+begin
+  foreach k in array array['egreso_estancia_id', 'salida_estancia_id'] loop
+    set local session_replication_role = replica;
+    execute format('update public.cirugia_suspensiones set %I = %L, causa = %L where cirugia_id = %L', k, pg_temp.id_de('a'),
+                   case when k = 'egreso_estancia_id' then 'egreso_no_necesita' else 'protocolo_incompleto' end, pg_temp.id_de('a'));
+    assert coalesce(pg_temp.va('a'), 'null') = 'null', k || ': ' || pg_temp.va('a')::text;
+    execute format('update public.cirugia_suspensiones set %I = null, causa = ''protocolo_incompleto'' where cirugia_id = %L', k, pg_temp.id_de('a'));
+    set local session_replication_role = origin;
+  end loop;
+  assert pg_temp.va('a') ->> 'estado' = 'suspendida', 'al deshacer el egreso, vuelve';
 end $$;
 
 -- ── Dos aparatos ─────────────────────────────────
