@@ -256,7 +256,7 @@ export type Database = {
 { Args: { "p": Omit<Database["public"]['Tables']["atencion_personas"]['Row'], Database["public"]['Tables']["atencion_personas"]['ComputedFields']> }; Returns: Json
                            },
 "atencion_defuncion":
-{ Args: { "p_pacientes": string[],"p_unidad": string }; Returns: boolean
+{ Args: { "p_pacientes": (string)[],"p_unidad": string }; Returns: boolean
                            },
 "atencion_del_dia":
 { Args: Record<PropertyKey, never>; Returns: Json
@@ -317,6 +317,9 @@ export type Database = {
       } },
 "atencion_pidio_hoy":
 { Args: { "p": Omit<Database["public"]['Tables']["atencion_personas"]['Row'], Database["public"]['Tables']["atencion_personas"]['ComputedFields']> }; Returns: boolean
+                           },
+ "atencion_posibles_de":
+ { Args: { "p": Omit<Database["public"]['Tables']["atencion_personas"]['Row'], Database["public"]['Tables']["atencion_personas"]['ComputedFields']> }; Returns: string[]
                            },
 "atencion_queja":
 { Args: { "p_canal": string,"p_dia": string,"p_medico": string,"p_persona": string,"p_texto": string }; Returns: Json
