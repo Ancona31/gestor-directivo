@@ -184,12 +184,11 @@ describe("Jefatura sobre codigoDeSqlstate = traductores de antes", () => {
     await comparar(
       CON_NULO,
       () =>
-        registrarAusencia(s, {
-          personaId: "p1",
-          tipo: "vacaciones",
-          desde: "2026-12-01",
-          hasta: "2026-12-05",
-        }),
+        registrarAusencia(
+          s,
+          { personaId: "p1", tipo: "vacaciones", desde: "2026-12-01", hasta: "2026-12-05" },
+          CLAVE,
+        ),
       (e) => malAntes(e ? mensajeDeBaseAntes(e) : "No se pudo guardar."),
     );
   });

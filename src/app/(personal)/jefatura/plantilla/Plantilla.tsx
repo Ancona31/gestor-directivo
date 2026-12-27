@@ -40,18 +40,16 @@ import {
   type TurnoLaboral,
 } from "@/lib/dominio/plantilla";
 import {
-  anularAusencia,
   anularSuplencia,
   cerrarDispositivosDe,
   crearEnlacePersona,
   desbloquearPin,
-  registrarAusencia,
   revocarEnlacePersona,
   type CampoPersona,
 } from "../acciones";
 import { fechaHoraEn } from "@/lib/dominio/fechas";
 import { crearInstalacionSuplente } from "@/lib/servidor/jefatura";
-import type { AusenciaFicha, GuardiaCatalogo, PersonaFicha } from "../datos";
+import type { GuardiaCatalogo, PersonaFicha } from "../datos";
 import { EnlaceNuevo } from "../_componentes/EnlaceNuevo";
 import { Pregunta, type DefinicionPregunta } from "../_componentes/Pregunta";
 import { useCambios } from "../_componentes/useCambios";
@@ -356,17 +354,6 @@ export function Plantilla({
     });
   }
 
-  function quitarAusencia(p: PersonaFicha, a: AusenciaFicha) {
-    guardar(
-      () => anularAusencia(a.id),
-      () => ({
-        mensaje: `Se quitó la ausencia de ${p.nombre} (${periodo(a.desde, a.hasta, anio)}).`,
-        deshacer: () =>
-          registrarAusencia({ personaId: p.id, tipo: a.tipo, desde: a.desde, hasta: a.hasta }),
-      }),
-    );
-  }
-
   function alternarActivo(p: PersonaFicha) {
     protegidos.cambiarA(p, !p.activo, () => setConfirmar(null));
   }
@@ -627,7 +614,7 @@ export function Plantilla({
                       etiqueta: "Quitar ausencia",
                       icono: "basura",
                       destructiva: true,
-                      alElegir: () => quitarAusencia(p, a),
+                      alElegir: () => protegidos.quitarAusencia(p, a),
                     },
                   ]}
                 />

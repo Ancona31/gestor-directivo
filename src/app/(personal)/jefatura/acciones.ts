@@ -12,7 +12,9 @@ import type {
   RotacionVista,
   SuplenciasVistas,
 } from "@/lib/dominio/guardado-personas";
+import type { AusenciaQuitada, DatosAusenciaAgenda } from "@/lib/dominio/agenda";
 import type { ActividadSemanal } from "@/lib/dominio/plantilla";
+import * as agenda from "@/lib/datos/agenda";
 import * as casos from "@/lib/datos/jefatura/operaciones";
 import type {
   ArranqueVisto,
@@ -161,16 +163,32 @@ export async function guardarDias(
   return entregar(await casos.guardarDias(s, personaId, actividad, dias, proteccion));
 }
 
-export async function registrarAusencia(d: DatosAusencia): Promise<Resultado<{ id: string }>> {
+export async function registrarAusencia(
+  d: DatosAusencia,
+  clave: string,
+): Promise<Resultado<{ id: string }>> {
   const s = await jefe();
   if ("ok" in s) return s;
-  return entregar(await casos.registrarAusencia(s, d));
+  return entregar(await casos.registrarAusencia(s, d, clave));
 }
 
-export async function anularAusencia(id: string): Promise<Resultado> {
+/** Contesta lo que necesita `regresarAusencia` para deshacer. */
+export async function quitarAusencia(
+  id: string,
+  lo: ConLoVisto<DatosAusenciaAgenda>,
+): Promise<Resultado<AusenciaQuitada>> {
   const s = await jefe();
   if ("ok" in s) return s;
-  return entregar(await casos.anularAusencia(s, id));
+  return entregar(await agenda.quitarAusencia(s, id, lo));
+}
+
+export async function regresarAusencia(
+  quitada: AusenciaQuitada,
+  clave: string,
+): Promise<Resultado<{ id: string }>> {
+  const s = await jefe();
+  if ("ok" in s) return s;
+  return entregar(await agenda.regresarAusencia(s, quitada, clave));
 }
 
 // ── Rol ──────────────────────────────────────────────────────────────────────
