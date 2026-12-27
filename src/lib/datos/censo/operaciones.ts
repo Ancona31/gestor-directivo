@@ -10,10 +10,13 @@
 import type { MotivoSinProtocolo } from "@/lib/dominio/censo/sin-protocolo";
 import type { Database, Json } from "@/tipos/bd";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
+import type { Visto } from "@/lib/dominio/guardado";
 import type {
+  AntecedenteVisto,
   ContextoLaboratorio,
   EstadoEstancia,
   Impedimento,
+  PreguntaAntecedente,
   ResultadoValoracion,
   SalidaOperado,
   TipoEgreso,
@@ -33,6 +36,7 @@ import {
   type ProtocoloPropuesto,
   type RenglonTipo,
 } from "@/lib/dominio/censo/protocolo-inicio";
+import { conUnReintento } from "@/lib/datos/errores";
 import { ErrorCenso, errorCenso } from "./errores";
 
 type FuncionesApp = Database["app"]["Functions"];
@@ -58,7 +62,7 @@ async function llamar<N extends keyof FuncionesApp>(
     data: unknown;
     error: { code?: string; message: string; hint?: string; details?: string } | null;
   }>;
-  const { data, error } = await rpc.call(cliente.schema("app"), nombre, args);
+  const { data, error } = await conUnReintento(() => rpc.call(cliente.schema("app"), nombre, args));
   if (error) throw errorCenso(error);
   return data as FuncionesApp[N]["Returns"];
 }
@@ -823,22 +827,77 @@ export async function crearPendiente(
   );
 }
 
+export interface AntecedenteGuardado {
+  /** Cómo queda dicho («Alergia: Penicilina»); null si ya se había recibido este mismo envío. */
+  nota: string | null;
+  /** Lo que quedó, con lo que otra persona haya anotado antes. null: sin preguntar. */
+  quedo: string[] | null;
+  /** Su pregunta quedó abierta (se quitó lo último, o alguien la abrió). */
+  abierta: boolean;
+  /** false: ya estaba igual y no se cambió nada; no hay nada propio que deshacer. */
+  cambio: boolean;
+  /** Cuándo la base leyó `quedo`: una lectura del censo anterior ya no dice lo de ahora. */
+  leidoEn: string;
+}
+
 /**
- * Contestar una pregunta del ingreso (alergias, crónicas o anticoagulante) y cerrar su pendiente
- * con la respuesta (0310). `respuesta` vacía = «Sin alergias conocidas», «No, ninguna» o «No toma».
+ * Contestar una pregunta del ingreso (alergias, crónicas o anticoagulante) y cerrar su pendiente (0310). `respuesta`
+ * vacía con `ninguna` = «Sin alergias conocidas», «Ninguna» o «No toma»; vacía sin ella = se quitó lo último y vuelve a
+ * preguntarse. Agregar suma a lo que haya; quitar pide `confirmado`, la lista que se enseñó (1345). Si otra persona cambió algo, lanza un ErrorCenso con su `choque`.
  */
 export async function contestarAntecedente(
   cliente: ClienteSupabase,
   estanciaId: string,
-  pregunta: "alergias" | "cronicas" | "anticoagulante",
+  pregunta: PreguntaAntecedente,
   respuesta: string[],
-): Promise<{ pendienteId: string | null; nota: string }> {
+  con: {
+    visto: Visto<AntecedenteVisto>;
+    ninguna: boolean;
+    clave?: string;
+    confirmado?: string[];
+  },
+): Promise<AntecedenteGuardado> {
   const r = (await llamar(cliente, "fn_contestar_antecedente", {
     p_estancia: estanciaId,
     p_pregunta: pregunta,
     p_respuesta: respuesta,
-  })) as { pendiente_id: string | null; nota: string };
-  return { pendienteId: r.pendiente_id, nota: r.nota };
+    p_visto: con.visto,
+    p_ninguna: con.ninguna,
+    ...sinVacios({ p_clave: con.clave, p_confirmado: con.confirmado }),
+  })) as {
+    nota: string | null;
+    respuesta: string[] | null;
+    abierta: boolean;
+    cambio: boolean;
+    leido_en: string;
+  };
+  return {
+    nota: r.nota,
+    quedo: r.respuesta,
+    abierta: r.abierta,
+    cambio: r.cambio,
+    leidoEn: r.leido_en,
+  };
+}
+
+/**
+ * «Deshacer» de lo que se acaba de anotar: `deshace` es la clave de ese guardado. La base regresa lo que ese guardado
+ * reemplazó, en su lugar, y conserva lo que otra persona haya anotado en medio; si alguien lo tocó después, no escribe y
+ * lanza con su `choque`.
+ */
+export async function deshacerAntecedente(
+  cliente: ClienteSupabase,
+  estanciaId: string,
+  pregunta: PreguntaAntecedente,
+  x: { deshace: string; clave: string },
+): Promise<{ quedo: string[] | null; abierta: boolean; leidoEn: string }> {
+  const r = (await llamar(cliente, "fn_deshacer_antecedente", {
+    p_estancia: estanciaId,
+    p_pregunta: pregunta,
+    p_deshace: x.deshace,
+    p_clave: x.clave,
+  })) as { respuesta: string[] | null; abierta: boolean; leido_en: string };
+  return { quedo: r.respuesta, abierta: r.abierta, leidoEn: r.leido_en };
 }
 
 /** Resolver con un toque; devuelve el encadenado ("¿ya se tomaron?") si se abrió o sigue abierto. */
@@ -846,7 +905,7 @@ export async function resolverPendiente(
   cliente: ClienteSupabase,
   pendienteId: string,
   nota?: string,
-): Promise<{ pendiente: Pendiente; siguiente: Pendiente | null }> {
+): Promise<{ pendiente: Pendiente; siguiente: Pendiente | null; repetido?: boolean }> {
   return (await llamar(
     cliente,
     "fn_resolver_pendiente",
@@ -854,21 +913,68 @@ export async function resolverPendiente(
   )) as unknown as {
     pendiente: Pendiente;
     siguiente: Pendiente | null;
+    repetido?: boolean;
   };
 }
 
 /**
  * "Deshacer" tras resolver con un toque (0070): abre uno nuevo igual, encadenado al que se cerró
  * (lo cerrado no se reabre), y cancela el "¿ya se tomaron?" que haya abierto ese cierre. Solo
- * quien lo cerró y dentro de 10 minutos. Repetirlo devuelve el mismo.
+ * quien lo cerró y dentro de 10 minutos. Repetirlo devuelve el mismo; si otra persona ya lo volvió a
+ * cerrar, lo dice y no lo reabre (1386). `clave`: la del toque, para reintentar sin deshacer de más.
  */
 export async function deshacerPendiente(
   cliente: ClienteSupabase,
   pendienteId: string,
-): Promise<{ pendiente: Pendiente; cancelado: Pendiente | null }> {
-  return (await llamar(cliente, "fn_deshacer_pendiente", {
-    p_pendiente: pendienteId,
-  })) as unknown as { pendiente: Pendiente; cancelado: Pendiente | null };
+  clave?: string,
+): Promise<void> {
+  await llamar(
+    cliente,
+    "fn_deshacer_pendiente",
+    sinVacios({ p_pendiente: pendienteId, p_clave: clave }),
+  );
+}
+
+/**
+ * «Deshacer» de un hecho de la lista (1386): lo que lo cerró, sea el toque, la captura o la valoración. La base elige.
+ */
+export async function deshacerHecho(
+  cliente: ClienteSupabase,
+  pendienteId: string,
+  clave?: string,
+): Promise<void> {
+  await llamar(
+    cliente,
+    "fn_deshacer_hecho",
+    sinVacios({ p_pendiente: pendienteId, p_clave: clave }),
+  );
+}
+
+/** «Deshacer» de asignar (1386): regresa a quien lo tenía, si nadie lo cambió después de `quedo`. */
+export async function deshacerAsignacion(
+  cliente: ClienteSupabase,
+  pendienteId: string,
+  quedo: string | null,
+  clave?: string,
+): Promise<void> {
+  await llamar(
+    cliente,
+    "fn_deshacer_asignacion",
+    sinVacios({ p_pendiente: pendienteId, p_quedo: quedo ?? undefined, p_clave: clave }),
+  );
+}
+
+/** «Deshacer» de una foto recién guardada en un pendiente (1386): se anula, no se borra. */
+export async function deshacerFoto(cliente: ClienteSupabase, archivoId: string): Promise<void> {
+  await llamar(cliente, "fn_deshacer_foto", { p_archivo: archivoId });
+}
+
+/**
+ * «Deshacer» de una captura de laboratorios (1386): anula sus números y su hoja, y lo que cerró vuelve a
+ * quedar pendiente. Solo quien la capturó y dentro de 10 minutos.
+ */
+export async function deshacerBateria(cliente: ClienteSupabase, bateriaId: string): Promise<void> {
+  await llamar(cliente, "fn_deshacer_bateria", { p_bateria: bateriaId });
 }
 
 /**
@@ -909,20 +1015,20 @@ export async function marcarSolicitudImpresa(
 /**
  * Asignar un pendiente abierto a un residente activo del servicio, o dejarlo «a quien lo tome»
  * con `para` nulo (0401). Solo el jefe (dirige; si es prioritario, con su operación) o un médico
- * de base. La base vuelve a comprobarlo todo.
+ * de base. La base vuelve a comprobarlo todo. `cambio`: false si ya lo tenía esa persona.
  */
 export async function asignarPendiente(
   cliente: ClienteSupabase,
   pendienteId: string,
   para: string | null,
   clave?: string,
-): Promise<{ asignadaA: string | null }> {
+): Promise<{ asignadaA: string | null; cambio: boolean }> {
   const r = (await llamar(
     cliente,
     "fn_asignar_pendiente",
     sinVacios({ p_pendiente: pendienteId, p_para: para ?? undefined, p_clave: clave }),
-  )) as { asignada_a: string | null };
-  return { asignadaA: r.asignada_a ?? null };
+  )) as { asignada_a: string | null; cambio?: boolean };
+  return { asignadaA: r.asignada_a ?? null, cambio: r.cambio !== false };
 }
 
 /**
@@ -1120,12 +1226,15 @@ export async function marcarSalidaOperado(
 }
 
 // ── Cama ───────────────────────────────────────────────────────────────────────
-/** cama null o "" = en espera. Ocupada: lanza cama_ocupada, salvo `intercambiar`. */
+/**
+ * cama null o "" = en espera. Ocupada: lanza cama_ocupada, salvo `intercambiar`. `deOtroServicio`: si la pantalla lo veía
+ * en una cama de otro servicio; si ya no es así, la base no la cambia y dice dónde está (1376).
+ */
 export async function cambiarCama(
   cliente: ClienteSupabase,
   estanciaId: string,
   cama: string | null,
-  opciones: { intercambiar?: boolean; version?: number } = {},
+  opciones: { intercambiar?: boolean; version?: number; deOtroServicio?: boolean } = {},
 ): Promise<{ cama: string | null; intercambiadaCon: string | null; camaDeLaOtra: string | null }> {
   const r = (await llamar(
     cliente,
@@ -1135,6 +1244,7 @@ export async function cambiarCama(
       p_cama: cama ?? "",
       p_intercambiar: opciones.intercambiar,
       p_version: opciones.version,
+      p_de_otro_servicio: opciones.deOtroServicio,
     }),
   )) as unknown as {
     cama: string | null;
@@ -1145,7 +1255,7 @@ export async function cambiarCama(
 }
 
 // ── Egreso ─────────────────────────────────────────────────────────────────────
-/** Alta, defunción, traslado o alta voluntaria. Repetir con el mismo tipo no hace nada. */
+/** Alta, defunción, traslado o alta voluntaria. Repetir la misma persona lo mismo no hace nada (1376). */
 export interface DatosEgreso {
   tipo: TipoEgreso;
   /** Obligatorio salvo defunción (no aplica). Sugerido: `ambulanciaSugerida(cie10)`. */
@@ -1168,12 +1278,18 @@ export interface DatosEgreso {
    * rechaza si es futura o anterior al ingreso y sella aparte la hora de captura (0215).
    */
   egresoEn?: string;
+  /** Se va sin operarse (0421): cierra el protocolo con ese motivo en el mismo guardado (1376). */
+  sinCirugia?: "manejo_conservador" | "alta_voluntaria" | "traslado";
+  /** La misma al repetir el envío: si otra persona ya lo regresó, no lo vuelve a sacar (1376). */
+  clave?: string;
 }
 
 /**
  * Egreso (alta, defunción, traslado, alta voluntaria) con medio y decisión sobre los pendientes;
  * nunca bloquea. Con ambulancia que aún no está: NO egresa, queda "alta demorada · Sin
- * ambulancia" (y el pendiente "Solicitar ambulancia" si no se ha pedido). Repetir no hace nada.
+ * ambulancia" (y el pendiente "Solicitar ambulancia" si no se ha pedido). Repetir lo mismo no hace
+ * nada; si ya lo egresó otra persona, o ya se guardó y alguien lo
+ * regresó, lanza y dice quién, cuándo y qué quedó (1376).
  */
 export async function egresar(
   cliente: ClienteSupabase,
@@ -1185,6 +1301,8 @@ export async function egresar(
   estado: EstadoEstancia;
   pendientesCerrados: number;
   egresoEn: string | null;
+  /** Cuál egreso es (su captura, tal como la contesta la base): va en «Deshacer». */
+  egreso: string | null;
   registradoDespues: boolean;
 }> {
   // Pasa a otro servicio (0556): su propia función (servicio que lo recibe y su cama, sin medio).
@@ -1202,6 +1320,7 @@ export async function egresar(
             decision: x.decision,
           })),
           p_egreso_en: d.egresoEn,
+          p_clave: d.clave,
         }),
       )
     : await llamar(
@@ -1219,6 +1338,8 @@ export async function egresar(
           })),
           p_destino: d.destino,
           p_egreso_en: d.egresoEn,
+          p_sin_cirugia: d.sinCirugia,
+          p_clave: d.clave,
         }),
       )) as unknown as {
     egresado: boolean;
@@ -1226,6 +1347,7 @@ export async function egresar(
     estado: EstadoEstancia;
     pendientes_cerrados: number;
     egreso_en?: string | null;
+    egreso_capturado_en?: string | null;
     registrado_despues?: boolean | null;
   };
   return {
@@ -1234,6 +1356,7 @@ export async function egresar(
     estado: r.estado,
     pendientesCerrados: r.pendientes_cerrados,
     egresoEn: r.egreso_en ?? null,
+    egreso: r.egreso_capturado_en ?? null,
     registradoDespues: r.registrado_despues === true,
   };
 }
@@ -1244,12 +1367,12 @@ export async function decidirPendiente(
   pendienteId: string,
   decision: DecisionPendiente,
   nota?: string,
-): Promise<{ pendiente: Pendiente; siguiente: Pendiente | null }> {
+): Promise<{ pendiente: Pendiente; siguiente: Pendiente | null; repetido?: boolean }> {
   return (await llamar(
     cliente,
     "fn_decidir_pendiente",
     sinVacios({ p_pendiente: pendienteId, p_decision: decision, p_nota: nota }),
-  )) as unknown as { pendiente: Pendiente; siguiente: Pendiente | null };
+  )) as unknown as { pendiente: Pendiente; siguiente: Pendiente | null; repetido?: boolean };
 }
 
 /**
@@ -1296,16 +1419,25 @@ export async function marcarPreparacion(
   });
 }
 
-/** Cualquiera hasta el siguiente corte de las 07:00; después solo el jefe y con motivo. */
+/**
+ * Deshace ese egreso (`egreso`: cuándo se registró; 1376), cualquiera hasta el siguiente corte de las 07:00; después solo
+ * el jefe y con motivo. El que registró otra persona, solo con `deOtraPersona` (se enseñó quién y cuándo, y se confirmó).
+ * Si ya se deshizo o hay otro, no cambia nada y lo dice.
+ */
 export async function deshacerEgreso(
   cliente: ClienteSupabase,
   estanciaId: string,
-  motivo?: string,
+  d: { egreso: string; motivo?: string; deOtraPersona?: boolean },
 ): Promise<Estancia> {
   return llamar(
     cliente,
     "fn_deshacer_egreso",
-    sinVacios({ p_estancia: estanciaId, p_motivo: motivo }),
+    sinVacios({
+      p_estancia: estanciaId,
+      p_motivo: d.motivo,
+      p_egreso: d.egreso,
+      p_de_otra_persona: d.deOtraPersona === true,
+    }),
   );
 }
 
@@ -1795,6 +1927,8 @@ export interface ResultadoCambioServicio {
   camaAjena: boolean;
   /** "Pasa" a una cama del otro servicio: la cama de Ortopedia que quedó libre. */
   camaLiberada: string | null;
+  /** Al deshacer: la cama a la que volvía y ya es de otro paciente; queda en espera (1376). */
+  camaPerdida: string | null;
 }
 
 const aCambio = (r: unknown): ResultadoCambioServicio => {
@@ -1804,8 +1938,10 @@ const aCambio = (r: unknown): ResultadoCambioServicio => {
     cama: string | null;
     cama_ajena: boolean;
     cama_liberada?: string | null;
+    cama_ocupada?: string | null;
   };
   return {
+    camaPerdida: x.cama_ocupada ?? null,
     cambioId: x.cambio_id,
     estado: x.estado,
     cama: x.cama,

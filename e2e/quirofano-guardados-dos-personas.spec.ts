@@ -1,21 +1,19 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
-import { cerrarTarjeta, entrarDosPersonas, tarjetaDeChoque, TAMANOS } from "./apoyo/dos-personas";
+import { expect, test, type Page, type Route } from "@playwright/test";
 import {
-  abrirCola,
-  arrastrarRaton,
-  capturar,
-  chip,
-  quieto,
-  uuid,
-  type Escenario,
-} from "./apoyo/mi-servicio-bloques";
-import { cajaVisible } from "./apoyo/caja-visible";
+  cerrarTarjeta,
+  entrarDosPersonas,
+  sinEnVivo,
+  tarjetaDeChoque,
+  TAMANOS,
+} from "./apoyo/dos-personas";
+import { capturar, chip, quieto, uuid, type Escenario } from "./apoyo/mi-servicio-bloques";
+import { colaAMano } from "./apoyo/cola-a-mano";
 import { recortes } from "./apoyo/recortes";
 import { esperarHidratacion } from "./apoyo/reposo";
 import { haySupabase, idDe, motivoSinSupabase, psql } from "./apoyo/supabase";
 
 /**
- * Dos personas y el mismo dato de una cirugía (1348), en computadora y a 390 px, con el interruptor encendido solo en el
+ * Dos personas y el mismo dato de una cirugía (1362), en computadora y a 390 px, con el interruptor encendido solo en el
  * hospital de la prueba: el código, los donadores, el anestesiólogo y la procedencia. A quien llega después se le dice
  * qué quedó y lo suyo sigue a la vista; elige. Datos ficticios; todo es de la semana que viene.
  */
@@ -29,35 +27,6 @@ const tocar = async (page: Page, id: string) => {
   await expect(chip(page, id)).toBeVisible({ timeout: 30_000 });
   await esperarHidratacion(chip(page, id));
   await chip(page, id).click();
-};
-
-const tocarCola = async (page: Page) => {
-  const pestana = page
-    .locator("[data-ms-tira-cola='externa'], [data-ms-pestana='externa']")
-    .first();
-  await expect(pestana).toBeVisible({ timeout: 30_000 });
-  await esperarHidratacion(pestana);
-  await abrirCola(page, "externa");
-};
-/** El asa de un renglón: se levanta sin esperar y se suelta arriba del otro. */
-const arrastrarDedo = async (page: Page, desde: Locator, hasta: Locator) => {
-  const cdp = await page.context().newCDPSession(page);
-  const tocarEn = (type: "touchStart" | "touchMove" | "touchEnd", x = 0, y = 0) =>
-    cdp.send("Input.dispatchTouchEvent", {
-      type,
-      touchPoints: type === "touchEnd" ? [] : [{ x, y }],
-    });
-  const a = await cajaVisible(desde);
-  const x = a.x + a.width / 2;
-  const y = a.y + a.height / 2;
-  await tocarEn("touchStart", x, y);
-  await tocarEn("touchMove", x, y - 8);
-  await expect(page.locator("body[data-ms-arrastrando]")).toHaveCount(1);
-  const b = await cajaVisible(hasta);
-  for (let i = 1; i <= 12; i++) await tocarEn("touchMove", x, y + ((b.y + 5 - y) * i) / 12);
-  await tocarEn("touchEnd");
-  await expect(page.locator("body[data-ms-arrastrando]")).toHaveCount(0);
-  await cdp.detach();
 };
 
 for (const [nombre, viewport] of TAMANOS) {
@@ -227,44 +196,9 @@ for (const [nombre, viewport] of TAMANOS) {
 
   test(`${nombre}: el orden de la cola que otra persona ya movió`, async ({ browser }) => {
     const { e, paginas, cerrar } = await entrarDosPersonas(browser, viewport, true);
-    const guardado = () =>
-      psql(`select coalesce(string_agg(cirugia_id::text, ',' order by posicion), '') from public.cola_orden
-             where servicio_id = '${e.servicioId}' and cola = 'externa' and anulado_en is null`);
-    const telefono = viewport.width < 700;
-    const abrir = async (page: Page) => {
-      await page.goto(`/quirofano?vista=${telefono ? "dia" : "semana"}&fecha=${e.dia(1)}`);
-      if (telefono) {
-        const boton = page.locator("[data-boton-por-programar]");
-        await expect(boton).toBeVisible({ timeout: 30_000 });
-        await esperarHidratacion(boton);
-        await boton.click();
-        await page.getByRole("dialog").locator("[data-ms-pestana='externa']").click();
-      } else {
-        await tocarCola(page);
-        await page.locator("[data-ms-acomodar-boton]").click();
-      }
-      await quieto(page);
-    };
-    const enPantalla = (page: Page) =>
-      page
-        .locator("[data-ms-cola-item]:visible")
-        .evaluateAll((l) => l.map((x) => x.getAttribute("data-ms-cola-item")!));
-    /** Sube la segunda (o la tercera) al primer lugar. */
-    const subir = async (page: Page, cual: number) => {
-      const ids = await enPantalla(page);
-      const fila = (id: string) => page.locator(`[data-ms-cola-item='${id}']:visible`);
-      if (telefono)
-        await arrastrarDedo(page, page.locator(`[data-ms-asa-de='${ids[cual]}']`), fila(ids[0]));
-      else {
-        const g = await arrastrarRaton(page, fila(ids[cual]), () => fila(ids[0]));
-        const b = await cajaVisible(fila(ids[0]));
-        await page.mouse.move(b.x + b.width / 2, b.y + 5, { steps: 4 });
-        await g.soltar();
-      }
-      return [ids[cual], ...ids.filter((_, k) => k !== cual)];
-    };
-    // Sin avisos en vivo, Beto sigue viendo el orden de antes.
-    await paginas[1].routeWebSocket(/\/realtime\//, () => undefined);
+    const { guardado, abrir, enPantalla, subir } = colaAMano(e, viewport.width < 700);
+    // Sin avisos en vivo ni lectura de respaldo, Beto sigue viendo el orden de antes.
+    await sinEnVivo(paginas[1]);
     await Promise.all(paginas.map(abrir));
     const deAna = await subir(paginas[0], 2);
     await expect.poll(guardado).toBe(deAna.join(","));
@@ -287,3 +221,70 @@ for (const [nombre, viewport] of TAMANOS) {
     await cerrar();
   });
 }
+
+for (const [nombre, viewport] of [
+  ["1280", { width: 1280, height: 800 }],
+  ["390", { width: 390, height: 844 }],
+] as const)
+  test(`${nombre}: donadores, apagado: se pierde la respuesta, otra persona los cambia y se repite`, async ({
+    browser,
+  }) => {
+    const { e, paginas, cerrar } = await entrarDosPersonas(browser, viewport, false);
+    const suplente = uuid(await idDe(e.servicioId, e.j.medicos[0]));
+    psql(`insert into public.moderadores_colegiada (unidad_id, servicio_id, personal_id, personal_servicio_id)
+          select '${e.unidadId}', '${e.servicioId}', x, '${e.servicioId}'
+            from unnest(array['${suplente}', '${e.jefePersonal}']::uuid[]) x on conflict do nothing`);
+    const hay = () =>
+      psql(
+        `select coalesce(max(donadores), 0) from public.mesa_cirugia_datos where ref_id = '${uuid(e.cx.rosa)}'`,
+      );
+    const [ana, beto] = paginas;
+    await sinEnVivo(ana);
+    const abrir = async (page: Page) => {
+      await page.goto(`/quirofano/colegiada?semana=${e.lunes}&vista=dia&dia=${e.dia(1)}`);
+      const suya = page.getByRole("button", { name: /R\.M\.K\./ }).first();
+      await expect(suya).toBeVisible({ timeout: 30_000 });
+      await esperarHidratacion(suya);
+      await suya.click();
+      const req = page.getByRole("dialog").locator("[data-requisitos]");
+      await expect(req.getByRole("radio", { name: "0 donadores" })).toBeVisible();
+      return req;
+    };
+    const da = await abrir(ana);
+    const dos = da.getByRole("radio", { name: "2 donadores" });
+    // La base guarda lo de Ana, pero la respuesta no llega.
+    const perder = async (ruta: Route) => {
+      if (!ruta.request().headers()["next-action"]) return ruta.fallback();
+      await ruta.fetch();
+      return ruta.abort("connectionreset");
+    };
+    await ana.route("**/*", perder);
+    await dos.click();
+    await expect.poll(hay).toBe("2");
+    await expect(da.getByRole("alert")).toBeVisible();
+    await ana.unroute("**/*", perder);
+    const db = await abrir(beto);
+    await db.getByRole("radio", { name: "1 donador" }).click();
+    await expect.poll(hay).toBe("1");
+
+    // Repite sin haberlo visto: no se guarda, y la tarjeta dice qué hay, también apagado.
+    const tarjeta = tarjetaDeChoque(ana);
+    await dos.click();
+    await expect(
+      tarjeta.getByRole("heading", { name: "Los donadores ya cambiaron" }),
+    ).toBeVisible();
+    await expect(tarjeta.locator("[data-choque-renglon=ahora]")).toContainText("1 donador");
+    expect(hay()).toBe("1");
+    await tarjeta.getByRole("button", { name: "Dejar 1 donador" }).click();
+    await expect(da.getByRole("radio", { name: "1 donador" })).toHaveAttribute(
+      "aria-checked",
+      "true",
+    );
+    expect(hay()).toBe("1");
+    // Volver a tocar guarda sobre lo de ahora.
+    await expect(tarjeta).toHaveCount(0);
+    await dos.click();
+    await expect.poll(hay).toBe("2");
+    await expect(dos).toHaveAttribute("aria-checked", "true");
+    await cerrar();
+  });

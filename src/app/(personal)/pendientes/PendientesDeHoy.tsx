@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import {
   BarraBusqueda,
   clases,
@@ -13,6 +13,7 @@ import {
 import type { CensoDelDia, PacienteDelCenso } from "@/lib/datos/censo";
 import {
   faltanDelIngreso,
+  PREGUNTA_DE_PENDIENTE,
   tituloPorCompletar,
   umbralEsperaCama,
   type PendienteAbierto,
@@ -41,6 +42,7 @@ import {
 } from "@/lib/navegacion/bloques";
 import { ProveedorPiso, usePiso } from "../_piso/contexto";
 import { IngresosPorCompletar } from "../_piso/IngresosPorCompletar";
+import { useSeAsienta } from "../_piso/se-asienta";
 import { Carrusel, ListaPorTipo } from "./vista/Celular";
 import { DosPaneles } from "./vista/Ipad";
 import { Tablero } from "./vista/Escritorio";
@@ -62,8 +64,9 @@ import {
  *  - Celular: tarjetas por cama que se deslizan de izquierda a derecha (por tipo, lista plegable).
  *  - iPad: dos paneles (camas o tipos a la izquierda; lo elegido a la derecha) y buscador.
  *  - Escritorio: tablero de tarjetas de la misma altura, plegar todo y atajos de teclado.
- * Completar, deshacer, asignar y la foto son los del piso (`piso.resolver`, `piso.asignar`,
- * `piso.tomarFoto`); la pantalla se pone al día sola (en vivo del MarcoPiso).
+ * Cada renglón (maqueta aprobada, 26 dic): el círculo completa con un toque, para los tres roles, y
+ * tocar la tarjeta la abre ahí mismo con sus fotos, Foto y Asignar. Completar, deshacer, asignar y la
+ * foto son los del piso (`piso.resolver`, `piso.asignar`, `piso.abrirCamaraDe`); la pantalla se pone al día sola (en vivo del MarcoPiso).
  */
 export interface PropsPendientesDeHoy {
   lectura: LecturaPendientesDeHoy | null;
@@ -84,6 +87,7 @@ export function PendientesDeHoy(props: PropsPendientesDeHoy) {
       esJefe={props.esJefe}
       rol={props.rol}
       pacientes={censo?.pacientes ?? []}
+      versionCenso={censo?.generadoEn}
       versionDatos={props.lectura?.generadoEn ?? censo?.generadoEn}
       cuotaAdjuntos={
         censo
@@ -115,6 +119,7 @@ function Vista({ lectura, censo, rol, filtroPedido, conModo }: PropsPendientesDe
   const [busqueda, setBusqueda] = useState("");
   const [plegadas, setPlegadas] = useState<ReadonlySet<string>>(() => new Set());
   const [egresadosAbiertos, setEgresadosAbiertos] = useState(false);
+  const [abierta, setAbierta] = useState<string | null>(null);
   const [filtro, setFiltro] = useState<FiltroDeHoy>(() =>
     filtroInicialDeHoy(
       rol,
@@ -126,13 +131,19 @@ function Vista({ lectura, censo, rol, filtroPedido, conModo }: PropsPendientesDe
   // Lo completado con un toque se ve hecho en el acto (y cuenta en el avance) hasta la lectura nueva.
   const pedidos = useMemo<PedidoDeHoy[]>(
     () =>
-      (lectura?.pedidos ?? []).map((p) =>
-        p.estado === "abierto" && piso.oculto(p.id)
+      (lectura?.pedidos ?? []).map((p) => {
+        // Una pregunta con sus opciones abiertas se queda en su lugar, aunque ya se haya contestado.
+        const pregunta = PREGUNTA_DE_PENDIENTE[p.tipo];
+        if (pregunta && piso.antecedentes.abierta(p.estanciaId, pregunta))
+          return p.estado === "resuelto" ? { ...p, estado: "abierto" } : p;
+        return p.estado === "abierto" && piso.oculto(p.id)
           ? { ...p, estado: "resuelto", decision: "hecho", cerradoEn: lectura!.generadoEn }
-          : p,
-      ),
+          : p;
+      }),
     [lectura, piso],
   );
+  const raiz = useRef<HTMLDivElement>(null);
+  const { enSuLugar, props: asentada } = useSeAsienta(raiz, pedidos);
   const disposicion: Disposicion = disp?.disposicion ?? "celular";
   const conBusqueda = disposicion !== "celular";
   const armada = useMemo(
@@ -140,10 +151,10 @@ function Vista({ lectura, censo, rol, filtroPedido, conModo }: PropsPendientesDe
       lectura
         ? armarVistaPendientes(
             { pacientes: lectura.pacientes, pedidos, yo: lectura.yo },
-            { vista, filtro, busqueda: conBusqueda ? busqueda : "" },
+            { vista, filtro, busqueda: conBusqueda ? busqueda : "", enSuLugar },
           )
         : null,
-    [lectura, pedidos, vista, filtro, busqueda, conBusqueda],
+    [lectura, pedidos, vista, filtro, busqueda, conBusqueda, enSuLugar],
   );
 
   const delCenso = useMemo<DelCenso>(() => {
@@ -160,14 +171,18 @@ function Vista({ lectura, censo, rol, filtroPedido, conModo }: PropsPendientesDe
       generadoEn: lectura?.generadoEn || undefined,
       yo: lectura?.yo ?? null,
       delCenso,
+      censoDe: (id) => delCensoPorEstancia.get(id),
       pacienteDe: (id) => pacientes.get(id),
       detalleDe: (id) => {
         const p = delCensoPorEstancia.get(id);
         return p ? detalleDelCenso(p) : null;
       },
       disposicion,
+      abierta,
+      abrir: setAbierta,
+      enSuLugar,
     };
-  }, [lectura, censo, delCenso, disposicion]);
+  }, [lectura, censo, delCenso, disposicion, abierta, enSuLugar]);
 
   // Ingresos por completar (lado y tratante no son pendientes): con «Todos» y, los propios, con
   // «Míos». No cuentan en el avance: son del ingreso, no renglones de la lista.
@@ -268,7 +283,12 @@ function Vista({ lectura, censo, rol, filtroPedido, conModo }: PropsPendientesDe
           </>
         }
       >
-        <div className="@container flex flex-col gap-3 pb-8" data-pendientes-de-hoy="">
+        <div
+          ref={raiz}
+          {...asentada}
+          className="@container flex flex-col gap-3 pb-8"
+          data-pendientes-de-hoy=""
+        >
           {porCompletar.length ? (
             <section
               aria-label="Ingresos por completar"
@@ -525,7 +545,7 @@ const ATAJOS: [string[], string][] = [
   [["↑", "↓"], "moverse"],
   [["Espacio"], "completar"],
   [["Intro"], "abrir"],
-  [["F"], "evidencia"],
+  [["F"], "foto"],
   [["/"], "buscar"],
   [["Esc"], "salir"],
 ];

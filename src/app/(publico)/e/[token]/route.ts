@@ -1,4 +1,4 @@
-import { NextResponse, type NextRequest } from "next/server";
+import { after, NextResponse, type NextRequest } from "next/server";
 import {
   ambitoConNombre,
   CABECERAS_SIN_RASTRO,
@@ -11,16 +11,19 @@ import {
   tokenConFormaValida,
 } from "@/lib/acceso/canje";
 import { RUTA_ENLACE_APAGADO } from "@/lib/acceso/rutas-acceso";
+import { leer, SIN_LEER, SIN_SABER } from "@/lib/acceso/sin-comprobar";
 import { clienteConCookies, type CookieAEscribir } from "@/lib/datos/cookies";
 import { sesionAnterior } from "@/lib/datos/acceso";
+import { sesionVigente } from "@/lib/datos/sesion";
+import { descartarCanje } from "@/lib/servidor/descartar-canje";
 import { huellaEquipo } from "@/lib/servidor/equipo";
 import {
   canjearEnlace,
+  cerrarSesionAnterior,
   claveDeIntento,
   descartarUsuarioAnonimo,
   enlaceApagado,
   registrarIntento,
-  revocarSesion,
 } from "@/lib/servidor/privilegiado/acceso";
 import {
   apuntarLimiteDeAnonimos,
@@ -28,6 +31,11 @@ import {
   cookiesDelHospital,
   esRespuestaDeLimite,
 } from "@/lib/servidor/privilegiado/entrada";
+
+/** No se pudo comprobar: se dice, sin decir si el enlace existe. */
+const RUTA_FALLA = `${RUTA_SIN_ACCESO}?motivo=${SIN_LEER}`;
+/** El enlace pudo quedar usado: no se invita a repetir sin más. */
+const RUTA_SIN_SABER = `${RUTA_SIN_ACCESO}?motivo=${SIN_SABER}`;
 
 /**
  * Canje del enlace secreto (AUDITORIA §5.2): el enlace no es la llave, es el boleto para
@@ -89,20 +97,35 @@ export async function GET(request: NextRequest, contexto: RouteContext<"/e/[toke
       throw new Error(`signInAnonymously falló: ${errorAlta?.message ?? "sin usuario"}`);
     }
 
-    const sesion = await canjearEnlace({
-      token,
-      usuarioId: alta.user.id,
-      navegador: request.headers.get("user-agent"),
-      ip,
-      reemplaza: idAnterior,
-    });
+    const usuarioId = alta.user.id;
+    let sesion: Awaited<ReturnType<typeof canjearEnlace>>;
+    try {
+      sesion = await canjearEnlace({
+        token,
+        usuarioId,
+        navegador: request.headers.get("user-agent"),
+        ip,
+        reemplaza: idAnterior,
+      });
+    } catch (error) {
+      // Pudo quedar hecho aunque no llegara la respuesta: lo dice la propia sesión nueva.
+      const hecha = await leer(sesionVigente(cliente));
+      if (hecha === SIN_LEER) {
+        // Nadie se queda con las cookies de la sesión nueva: si quedó abierta, se cierra.
+        after(() => descartarCanje(cliente, usuarioId));
+        return conCookies(redirigir(RUTA_SIN_SABER), refrescoAnterior);
+      }
+      if (hecha?.id !== usuarioId) throw error;
+      sesion = hecha;
+    }
     if (!sesion) {
       // Token inexistente, revocado o de un servicio inactivo: misma respuesta para todos.
       // No se entregan las cookies de la sesión anónima y se borra ese usuario.
       await descartarUsuarioAnonimo(alta.user.id).catch(() => undefined);
       // Transición (0808): un enlace personal de un servicio que ya apagó sus enlaces lleva a
       // «Este enlace ya no sirve», y este equipo queda recordando la dirección de su hospital.
-      const apagado = await enlaceApagado(token).catch(() => null);
+      const apagado = await leer(enlaceApagado(token));
+      if (apagado === SIN_LEER) return conCookies(redirigir(RUTA_FALLA), refrescoAnterior);
       if (apagado) {
         const fuera = conCookies(
           redirigir(`${RUTA_ENLACE_APAGADO}?hasta=${encodeURIComponent(apagado.hasta)}`),
@@ -135,7 +158,8 @@ export async function GET(request: NextRequest, contexto: RouteContext<"/e/[toke
         if (!error) personalDeclarado = anterior.personal_declarado_id;
       }
     }
-    if (idAnterior) await revocarSesion(idAnterior, sesion.id);
+    // El enlace ya se usó: si no se pudo cerrar la sesión anterior, entra igual (sus cookies ya no quedan aquí).
+    if (idAnterior) await cerrarSesionAnterior(idAnterior, usuarioId);
 
     // Transición (0808): el teléfono de un enlace personal cuya persona aún no tiene PIN de 6 pasa
     // por «Los enlaces se van a apagar…» y «Crea tu PIN» (/bienvenida).
@@ -152,7 +176,7 @@ export async function GET(request: NextRequest, contexto: RouteContext<"/e/[toke
   } catch (error) {
     // Nunca se registra el token: solo el motivo.
     console.error("Canje de enlace fallido:", error instanceof Error ? error.message : error);
-    return redirigir(RUTA_SIN_ACCESO);
+    return redirigir(RUTA_FALLA);
   }
 }
 

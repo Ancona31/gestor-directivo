@@ -21,7 +21,7 @@ import { releerPantalla } from "../../_material/acciones";
 import { canalQuirofanoAccion, versionQuirofanoAccion } from "@/lib/servidor/quirofano/en-vivo";
 
 /**
- * Quirófano en vivo (lo usan «Mi servicio» y la mesa): lo que cambian otros llega por el tema
+ * Quirófano en vivo (lo usan «Mi servicio», la mesa y «Salas y horario»): lo que cambian otros llega por el tema
  * `quirofano:<unidad>` y, sin canal, por el sondeo de la huella; entonces se pide un refresco.
  */
 
@@ -35,12 +35,14 @@ function transporteDeSiempre(): TransporteQuirofano {
  * Quirófano en vivo: un refresco cuando cambia algo de la unidad. Lo de `yo` (quien mira) dentro del
  * rango que cubre la huella no relee dos veces: se compara antes. Ningún aviso se descarta por su
  * fecha: programar en otra semana también mueve la cola, los pendientes y las bandejas a la vista.
+ * `releer`: cómo se piden los datos frescos (de siempre, `releerPantalla`); una función estable.
  */
 export function useQuirofanoEnVivo(
   huella: string | null,
   desde: string,
   hasta: string,
   yo: string | null = null,
+  releer?: () => void,
 ) {
   const [refrescando, iniciar] = useTransition();
   const huellaRef = useRef(huella);
@@ -59,6 +61,7 @@ export function useQuirofanoEnVivo(
       // hoja abierta y lo escrito. La respuesta de la acción trae la página completa y lo pone al día.
       aplicar: () =>
         iniciar(async () => {
+          if (releer) return releer();
           await releerPantalla().catch(sinConexionCallada);
         }),
       guardando: () => senales().enviosEnCurso > 0,
@@ -90,7 +93,7 @@ export function useQuirofanoEnVivo(
       document.removeEventListener("visibilitychange", alVolver);
       document.removeEventListener("close", yaMismo, true);
     };
-  }, [desde, hasta, yo]);
+  }, [desde, hasta, yo, releer]);
   useEffect(() => {
     huellaRef.current = huella;
     alDiaRef.current?.pintadaNueva();

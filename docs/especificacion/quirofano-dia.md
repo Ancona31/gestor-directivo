@@ -74,6 +74,8 @@ Barras verdes, logo e identidad de la unidad configurados en Jefatura, texto aju
 - Internado: **¿Cómo sale?** (alta, prealta o en evolución y por qué) se decide en el cierre, no en
   Piso. Si una cirugía ya cerrada se quedó sin decirlo, al abrirla en Quirófano pide solo eso y el
   tablero lo marca en su detalle («Falta decir cómo sale»).
+  - Se dice una sola vez: si mientras tanto otra persona (o Piso) ya marcó otra cosa, queda la suya y la
+    pantalla dice cuál, de quién y cuándo. Piso puede cambiarla después.
 - Consulta externa: **¿A dónde va?** viene contestado según la solicitud (§3 bis).
 - También se puede cerrar a mano desde el módulo de Quirófano.
 - Cirugía sin cierre: reglas del 30-nov (tope de 6 horas, «Sin cierre registrado», nunca se inventa
@@ -98,13 +100,15 @@ Al guardar el cierre de una cirugía de consulta externa:
   de base; si tampoco, entra igual con el tratante por elegir. Nunca queda quien llenó el cierre. En Piso,
   un residente puede elegirlo solo si está vacío («Sí, si está vacío»); cambiar uno ya puesto es solo del
   jefe.
-- **El lado** se pregunta en la solicitud de consulta externa cuando el diagnóstico lo admite. Nunca se
-  deduce en silencio: si falta, queda en blanco y Piso lo completa.
+- **El lado** ya no se pregunta en la solicitud de consulta externa (Ángel, 26-dic, «Propuesta 1 con
+  aviso»: «o le damos un uso o se elimina»; antes sí se preguntaba). Se lee de lo escrito en el diagnóstico
+  o en la operación, que siempre está a la vista; si falta y el código lo amerita, se avisa sin detener.
+  Si aun así no lo dice, queda en blanco y Piso lo completa. Detalle: `quirofano.md`.
 - Después de cerrar se puede cambiar: «Se quedó internado», o «No se quedó, se fue a casa», que retira el
   ingreso si nadie lo ha tocado.
 - **«Falta ingresarlo»:** un problema del ingreso nunca impide cerrar la cirugía. Se avisa en el cierre y en
-  la ficha de «Mi servicio», con reintento. Si el complemento de una solicitud vieja pasa de 300 letras o es
-  solo el nombre oficial, se ve entero y se escribe a mano: no se recorta ni se inventa.
+  la ficha de «Mi servicio», con reintento. Si el complemento de una solicitud vieja pasa de 300 letras,
+  se ve entero y se escribe a mano: no se recorta ni se inventa.
 
 La marca «Por completar» de la bitácora y la hoja para completar son de Piso
 (`docs/propuestas/quirofano-ingreso-contrato-piso.md`).

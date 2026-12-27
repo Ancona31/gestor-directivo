@@ -5,6 +5,7 @@ import { paredEnZona } from "@/lib/dominio/fechas";
 import { hhmm, textoHoras } from "@/lib/dominio/quirofano/mesa/cadena";
 import { rotuloTurno, TURNOS } from "@/lib/dominio/quirofano/mesa/horario";
 import type { Turno } from "@/lib/dominio/quirofano/mesa/tipos";
+import { etiquetaAlergias } from "@/lib/dominio/quirofano/alergias";
 import { textoMarca } from "@/lib/dominio/quirofano/mi-servicio/fechas";
 import { claveDestino } from "@/lib/dominio/quirofano/mi-servicio/filas";
 import {
@@ -123,6 +124,7 @@ export function tarjetaMs(
     minutos: noVa ? 0 : completo && o.turno ? o.turno.horario.L : c.duracionMin,
     hora: o.sala ? `${o.sala} · ${hora}` : hora,
     titulo: nombreDe(c.paciente),
+    alergias: c.alergias,
     diagnostico: c.diagnostico?.texto,
     cirugia: c.complemento,
     marcas,
@@ -157,6 +159,7 @@ function tarjetaColegiada(c: ColegiadaMs, p: PropsCalendarioMs, corto: boolean):
     minutos: Math.max(0, Math.round((Date.parse(c.fin) - Date.parse(c.inicio)) / 60_000)),
     hora: corto ? hora : `${hora}–${fin}`,
     titulo: quien,
+    alergias: c.alergias,
     diagnostico: corto || !apartada ? c.salaNombre : `${c.salaNombre} · apartada ${apartada}`,
     cirugia: c.complemento,
     candado: true,
@@ -166,6 +169,7 @@ function tarjetaColegiada(c: ColegiadaMs, p: PropsCalendarioMs, corto: boolean):
     etiqueta: [
       `En la colegiada, solo lectura: ${hora}–${fin}`,
       quien,
+      etiquetaAlergias(c.alergias),
       c.salaNombre,
       c.complemento,
       apartada ? `apartada ${apartada}` : null,

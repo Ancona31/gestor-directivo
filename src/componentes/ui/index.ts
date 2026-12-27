@@ -54,6 +54,7 @@ export { Hoja, type PropsHoja, type Detente } from "./Hoja";
 export { Modal, type PropsModal } from "./Modal";
 export { ChoqueDeGuardado, type PropsChoqueDeGuardado } from "./ChoqueDeGuardado";
 export { useVisto } from "./useVisto";
+export { useZona, ZonaDeLaUnidad } from "./ZonaDeLaUnidad";
 export { TarjetaModal, type PropsTarjetaModal } from "./TarjetaModal";
 export { Popover, type PropsPopover } from "./Popover";
 export { Alerta, type PropsAlerta, type AccionAlerta } from "./Alerta";
@@ -146,7 +147,6 @@ export {
   guardarBorrador,
   leerBorradores,
   quitarBorrador,
-  type Almacen,
   type Borrador,
 } from "./borradores";
 export {
@@ -169,7 +169,14 @@ export { Inspector, type PropsInspector } from "./Inspector";
 export { PantallaEmpujada, type PropsPantallaEmpujada } from "./PantallaEmpujada";
 export { TablaDatos, copiarTexto, type ColumnaDatos, type PropsTablaDatos } from "./TablaDatos";
 export { Pantalla, BotonBarra, type PropsPantalla } from "./Pantalla";
-export { ProveedorMarco, PildoraDelMarco, useMarco, type ContextoMarco } from "./contexto-marco";
+export {
+  ContextoJefatura,
+  HuecoDePildora,
+  ProveedorMarco,
+  useMarco,
+  useMarcoCubierto,
+  type ContextoMarco,
+} from "./contexto-marco";
 export { MarcaAutoria, type LugarMarca } from "./MarcaAutoria";
 export { ResortePresion } from "./ResortePresion";
 export {

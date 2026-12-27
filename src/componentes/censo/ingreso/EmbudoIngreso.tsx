@@ -9,6 +9,8 @@
 import { useRouter } from "next/navigation";
 import { SESION_VENCIDA, sesionVencida } from "./Estados";
 import { useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
+import { fechaEnZona, paredEnZona } from "@/lib/dominio/fechas";
+import { useCuidarDia, useReloj, useUltimo, type Reloj } from "@/componentes/RelojDelHospital";
 import {
   AlertaEnLinea,
   Aviso,
@@ -186,6 +188,7 @@ import {
 import {
   AtajosFecha,
   CapturaBateria,
+  atajoMarcado,
   conAtajo,
   type JuicioRenglon,
 } from "@/componentes/censo/bateria/CapturaBateria";
@@ -194,6 +197,9 @@ import {
   horaCorta,
   instanteDeHoraPasada,
   textoDia,
+  textoFecha,
+  atajoDeFecha,
+  ETIQUETA_ATAJO,
   valoresBateria,
   type BorradorBateria,
   esRenglonClasico,
@@ -201,7 +207,7 @@ import {
 } from "@/lib/dominio/censo";
 import { FotoHoja } from "@/componentes/censo/bateria/FotoHoja";
 import { RecorteDocumento } from "@/componentes/fotos/RecorteDocumento";
-import { modoDeRecorte } from "@/lib/dominio/censo";
+import { claveDeCama, modoDeRecorte } from "@/lib/dominio/censo";
 import { useFotoComoPdf } from "@/componentes/fotos/useFotoComoPdf";
 import { RanurasDeEstudio, type FotoTomada } from "@/componentes/fotos/RanurasDeEstudio";
 import { useFotosDeEstudio } from "@/componentes/fotos/useFotosDeEstudio";
@@ -214,8 +220,8 @@ import {
   type EstudioCapturado,
 } from "@/lib/dominio/censo/estudios-de-imagen";
 import { abrirCamara, abrirGaleria } from "@/app/(personal)/_piso/FotoDePendiente";
-import { liberarCamaFueraAccion } from "@/app/(personal)/censo/[estancia]/acciones-salidas";
-import { CamasApartadas } from "@/componentes/censo/salidas/CamasApartadas";
+import { liberarEsaCamaAccion } from "@/app/(personal)/censo/[estancia]/acciones-salidas";
+import { CamasApartadas, falloAlLiberar } from "@/componentes/censo/salidas/CamasApartadas";
 import { camaApartadaDe } from "@/componentes/censo/salidas/camas-apartadas";
 import {
   tituloDeError,
@@ -308,13 +314,15 @@ function riesgoBateria(
   return null;
 }
 
-const hora = (iso: string) =>
-  new Date(iso).toLocaleTimeString("es-MX", {
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-    timeZone: "America/Merida",
-  });
+const hora = (iso: string, zona: string | null) => paredEnZona(new Date(iso), zona).slice(11, 16);
+
+/** «Hoy 30 nov · 14:20»; el borrador que pasó la medianoche dice «Ayer 29 nov · 23:50». */
+function textoIngreso(iso: string, reloj: Pick<Reloj, "ahora" | "zona">): string {
+  const dia = fechaEnZona(new Date(iso), reloj.zona);
+  const atajo = atajoDeFecha(dia, reloj.ahora(), reloj.zona);
+  const fecha = textoFecha(dia).replace(/^\S+ /, "");
+  return `${atajo === "otra" ? "" : `${ETIQUETA_ATAJO[atajo]} `}${fecha} · ${hora(iso, reloj.zona)}`;
+}
 
 export interface PropsEmbudoIngreso {
   datos: DatosParaIngreso;
@@ -344,6 +352,9 @@ export function EmbudoIngreso(props: PropsEmbudoIngreso) {
 }
 
 function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: PropsEmbudoIngreso) {
+  const reloj = useReloj();
+  const { cuidar, confirmando } = useCuidarDia();
+  const [errorHora, setErrorHora] = useState<string | null>(null);
   const router = useRouter();
   const cfg = datos.config;
   const def = useMemo(() => definicionIngreso(cfg), [cfg]);
@@ -479,6 +490,7 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
   const paso = flujo.actual;
   const posicion = posicionEnFlujo(def, d, flujo);
 
+  const retomarAlAbrir = useUltimo(retomarBorrador);
   // ── Borradores: se leen al montar y se guardan en cada cambio ──
   useEffect(() => {
     const lista = borradoresVisibles(espacio);
@@ -490,7 +502,7 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
     const id = retomar ?? reanudar;
     if (id) {
       const b = lista.find((x) => x.id === id);
-      if (b) retomarBorrador(b);
+      if (b) retomarAlAbrir(b);
       else setTarjeta(true);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -699,7 +711,7 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
   const lectura = useLecturaDeCartilla(leer, alLeer);
 
   // ── Acciones de los pasos ──
-  const ocupado = e.ocupado || enviando;
+  const ocupado = e.ocupado || enviando || confirmando;
   /** Un toque: queda marcado, y a los 170 ms avanza solo (como iOS). */
   function elegir(
     cambio: (d: DatosEmbudoIngreso) => DatosEmbudoIngreso,
@@ -804,7 +816,7 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
 
   /** ✕, Escape o Atrás en el primer paso: se guarda el borrador (ya va guardándose) y se cierra. */
   function cerrar() {
-    if (enviando) return;
+    if (enviando || confirmando) return;
     guardarAhora();
     setAbierto(false);
   }
@@ -821,12 +833,19 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
     setTarjeta(true);
   }
 
-  async function confirmar() {
+  function confirmar() {
+    cuidar(
+      () => void mandar(),
+      (texto) => setErrorEnvio({ codigo: "dato", texto }),
+    );
+  }
+
+  async function mandar() {
     if (enviandoRef.current || !obligatoriosOk(d)) return;
     const conLabs =
       (conProtocolo(d) && d.via !== "posquirurgico" && d.labsModo === "capt") ||
       (d.via === "posquirurgico" && hbPosqxSugerida(d, cfg) && typeof hbpqDe(d) === "number");
-    const problema = conLabs ? problemaBateriaIngreso(d) : null;
+    const problema = conLabs ? problemaBateriaIngreso(d, reloj.ahora(), reloj.zona) : null;
     if (problema) {
       setErrorEnvio({ codigo: "dato", texto: `Laboratorios: ${problema}.` });
       return;
@@ -873,8 +892,10 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
               const ok = await subida.subir(
                 { estanciaId: r.valor.estanciaId, pendienteId },
                 f,
-                async () => {
-                  const c = await cerrarEstudioConFotosAccion(pendienteId).catch(noSabemos);
+                async (guardado) => {
+                  const c = await cerrarEstudioConFotosAccion(pendienteId, true, guardado).catch(
+                    noSabemos,
+                  );
                   return c.ok ? { ok: true } : { ok: false, error: c.error };
                 },
               );
@@ -934,15 +955,27 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
     }
   }
 
+  const avisoDeHora = errorHora ? (
+    <p role="alert" className="mx-1.5 text-pie text-rojo-texto">
+      {errorHora}
+    </p>
+  ) : null;
+
   // ── Batería de laboratorios ──
   const cambiarBateria = (c: (b: BorradorBateria) => BorradorBateria) => {
     setErrorBateria(null);
     cambiar((x) => ({ ...x, bateria: c(x.bateria) }));
   };
-  /** Continuar desde la batería: con fecha y valores que la base acepte. */
+  /**
+   * Continuar desde la batería: con fecha y valores que la base acepte. Si se acaba de elegir el día
+   * y la hora se está confirmando, espera y sigue con ese día.
+   */
   function terminarBateria(extra?: (x: DatosEmbudoIngreso) => DatosEmbudoIngreso) {
+    if (!ocupado) cuidar(() => seguirConLaBateria(extra), setErrorBateria);
+  }
+  function pasarDeLaBateria(extra?: (x: DatosEmbudoIngreso) => DatosEmbudoIngreso) {
     if (ocupado) return;
-    const problema = problemaBateriaIngreso(d);
+    const problema = problemaBateriaIngreso(d, reloj.ahora(), reloj.zona);
     if (problema) {
       setErrorBateria(problema);
       return;
@@ -950,6 +983,7 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
     setErrorBateria(null);
     listo(extra);
   }
+  const seguirConLaBateria = useUltimo(pasarDeLaBateria);
 
   // ── Pistas en vivo de identidad ──
   const agrPartes = partesAgregado(d.agregado);
@@ -1048,7 +1082,7 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
                     descripcion={[
                       // Con su código (1137), como el diagnóstico.
                       formatoProcedimiento({ cie9: c.procedimientoCie9, texto: c.procedimiento }),
-                      c.fin ? `terminó ${hora(c.fin)}` : null,
+                      c.fin ? `terminó ${hora(c.fin, reloj.zona)}` : null,
                       c.cirujano?.nombre,
                     ]
                       .filter(Boolean)
@@ -1640,6 +1674,7 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
               {/* El buscador de procedimientos de Quirófano (solo cirugías, jerga del cirujano y
                   sugerencias), el mismo de «Solicitar cirugía de urgencia». */}
               <BuscadorProcedimiento
+                comoEnPiso
                 buscar={buscarOperacionExterna}
                 codigo={
                   d.operacion
@@ -2089,18 +2124,23 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
       case "cama": {
         const escrita = camaEscrita.trim().toUpperCase();
         const camasLibres = [...datos.camasLibres, ...liberadas];
+        // «S 6» y «S6» son la misma, como en la base (1376).
+        const conocidas = datos.camasCatalogo ? [...datos.camasLibres, ...datos.camasOcupadas] : [];
+        const clave = claveDeCama(escrita, conocidas);
         const apartadas = datos.camasApartadas
           .filter((c) => !liberadas.includes(c.cama))
           .map(camaApartadaDe);
         const ocupada =
           escrita !== "" &&
-          datos.camasOcupadas.some((c) => c.toUpperCase() === escrita && !liberadas.includes(c));
+          datos.camasOcupadas.some(
+            (c) => claveDeCama(c, conocidas) === clave && !liberadas.includes(c),
+          );
         // Con catálogo, una cama escrita que no está en él se acepta pero no es censable.
         const fueraDeCatalogo =
           datos.camasCatalogo &&
           escrita !== "" &&
           !ocupada &&
-          !camasLibres.some((c) => c.toUpperCase() === escrita);
+          !camasLibres.some((c) => claveDeCama(c, conocidas) === clave);
         return {
           seccion: "Cama",
           pregunta: "¿En qué cama queda?",
@@ -2175,14 +2215,24 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
               ) : null}
               <CamasApartadas
                 apartadas={apartadas}
+                libres={camasLibres}
                 alUsar={async (c) => {
                   // Se libera ya (queda registrado quién); el ingreso la ocupa al confirmar.
-                  const r = await liberarCamaFueraAccion(c.estanciaId, crypto.randomUUID()).catch(
-                    noSabemos,
-                  );
-                  if (!r.ok) return r.error;
+                  const r = await liberarEsaCamaAccion(
+                    c.estanciaId,
+                    c.cama,
+                    crypto.randomUUID(),
+                  ).catch(noSabemos);
+                  if (!r.ok) {
+                    router.refresh();
+                    return falloAlLiberar(r);
+                  }
                   setLiberadas((x) => [...x, c.cama]);
                   elegir((x) => ({ ...x, cama: c.cama }));
+                  return null;
+                }}
+                alUsarLibre={async (cama) => {
+                  elegir((x) => ({ ...x, cama }));
                   return null;
                 }}
               />
@@ -2238,7 +2288,7 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
         };
       }
       case "llegada": {
-        const horaValida = instanteDeHoraPasada(horaLlego);
+        const horaValida = instanteDeHoraPasada(horaLlego, reloj.ahora(), reloj.zona);
         const conHora = llegoAntes || !!d.esperaLlego;
         const lugar = lugarEsperaDe(d);
         // «Otro» necesita el lugar escrito antes de seguir.
@@ -2289,14 +2339,15 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
                   titulo="Poner la hora"
                   descripcion={
                     d.esperaLlego && !llegoAntes
-                      ? `Llegó a las ${horaCorta(d.esperaLlego)}`
+                      ? `Llegó a las ${horaCorta(d.esperaLlego, reloj.ahora(), reloj.zona)}`
                       : "Llegó antes: escribe a qué hora"
                   }
                   icono="reloj"
                   color="naranja"
                   seleccionada={conHora || (!!d.esperaAproximada && llegoAntes)}
                   onClick={() => {
-                    if (d.esperaLlego && !horaLlego) setHoraLlego(horaCorta(d.esperaLlego));
+                    if (d.esperaLlego && !horaLlego)
+                      setHoraLlego(horaCorta(d.esperaLlego, reloj.ahora(), reloj.zona));
                     setLlegoAntes(true);
                   }}
                 />
@@ -2322,6 +2373,7 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
                       </>
                     }
                   />
+                  {avisoDeHora}
                   <button
                     type="button"
                     id="o-llegada-aprox"
@@ -2357,13 +2409,18 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
             <BotonPie
               id="f-ok"
               disabled={!horaValida || faltaLugar}
-              onClick={() =>
-                listo((x) => ({
-                  ...x,
-                  esperaLlego: instanteDeHoraPasada(horaLlego),
-                  esperaAproximada: false,
-                }))
-              }
+              onClick={() => {
+                setErrorHora(null);
+                cuidar(
+                  () =>
+                    listo((x) => ({
+                      ...x,
+                      esperaLlego: instanteDeHoraPasada(horaLlego, reloj.ahora(), reloj.zona),
+                      esperaAproximada: false,
+                    })),
+                  setErrorHora,
+                );
+              }}
             >
               Continuar
             </BotonPie>
@@ -2564,14 +2621,14 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
                 <div className="px-0.5 pb-1">
                   <AtajosFecha
                     etiqueta="Sí, ¿de cuándo son?"
-                    marcado={
-                      d.labsModo === "capt" && (d.bateria.fecha || d.bateria.atajo === "otra")
-                        ? d.bateria.atajo
-                        : null
-                    }
+                    marcado={d.labsModo === "capt" ? atajoMarcado(d.bateria, reloj) : null}
                     alElegir={(a) => {
                       setErrorBateria(null);
-                      elegir((x) => ({ ...x, labsModo: "capt", bateria: conAtajo(x.bateria, a) }));
+                      elegir((x) => ({
+                        ...x,
+                        labsModo: "capt",
+                        bateria: conAtajo(x.bateria, a, reloj),
+                      }));
                     }}
                   />
                 </div>
@@ -2646,6 +2703,7 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
                 variante="despues"
                 id="f-nolab"
                 onClick={() => {
+                  if (ocupado) return;
                   setErrorBateria(null);
                   if (posqx) {
                     // De vuelta a «Pedir Hb posquirúrgica» (la lista), sin lo tecleado.
@@ -2658,7 +2716,7 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
               >
                 {posqx ? "Mejor pedirla" : "Sin resultados · pedirlos"}
               </BotonPie>
-              <BotonPie id="f-ok" onClick={continuar}>
+              <BotonPie id="f-ok" cargando={confirmando} onClick={continuar}>
                 Siguiente
               </BotonPie>
             </>
@@ -2904,7 +2962,7 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
           ),
         };
       case "hora": {
-        const ahora = Date.now();
+        const ahora = reloj.ahora().getTime();
         return {
           seccion: "Ingreso",
           pregunta: "¿A qué hora ingresó?",
@@ -2924,13 +2982,17 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
                     key={String(h)}
                     tamano="chica"
                     titulo={String(t)}
-                    descripcion={hora(iso)}
+                    descripcion={hora(iso, reloj.zona)}
                     icono="reloj"
                     color="gris"
-                    onClick={() => elegir((x) => ({ ...x, ingresoEn: iso }))}
+                    onClick={() => {
+                      setErrorHora(null);
+                      cuidar(() => elegir((x) => ({ ...x, ingresoEn: iso })), setErrorHora);
+                    }}
                   />
                 );
               })}
+              {avisoDeHora}
             </GrupoOpcionesEmbudo>
           ),
         };
@@ -2995,8 +3057,8 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
               id="f-confirm"
               icono="cheque"
               disabled={!obligatoriosOk(d)}
-              cargando={enviando}
-              onClick={() => void confirmar()}
+              cargando={enviando || confirmando}
+              onClick={confirmar}
             >
               {enviando
                 ? "Ingresando…"
@@ -3082,16 +3144,16 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
           // El complemento de la solicitud de cirugía, si lo tiene (si no, se pregunta).
           complemento: c.diagnostico.texto?.trim() || limpio.complemento,
           lado: c.lado ?? (c.diagnostico.admiteLado ? ladoDeTexto(c.diagnostico.texto) : null),
-          cronicas: c.antecedentes ? c.antecedentes.comorbilidades : null,
+          cronicas: c.antecedentes?.comorbilidades ?? null,
           alergias:
             c.paciente.alergias.length || c.paciente.sinAlergiasConocidas
               ? c.paciente.alergias
               : null,
-          anticoag: c.antecedentes
-            ? c.antecedentes.anticoagulante
-              ? (c.antecedentes.anticoagulanteDetalle ?? "Otro")
-              : "no"
-            : null,
+          anticoag: c.antecedentes?.anticoagulante
+            ? (c.antecedentes.anticoagulanteDetalle ?? "Otro")
+            : c.antecedentes?.anticoagulante === false
+              ? "no"
+              : null,
         };
         return { ...y, medico: medicoPosqx(y) };
       },
@@ -3122,7 +3184,9 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
     )
       pre.push("complemento");
     if (c.lado || !c.diagnostico.admiteLado || ladoDeTexto(c.diagnostico.texto)) pre.push("lado");
-    if (c.antecedentes) pre.push("cronicas", "anticoag");
+    // Lo que nadie contestó en el internamiento anterior se pregunta.
+    if (c.antecedentes?.comorbilidades) pre.push("cronicas");
+    if (typeof c.antecedentes?.anticoagulante === "boolean") pre.push("anticoag");
     if (c.paciente.alergias.length || c.paciente.sinAlergiasConocidas) pre.push("alergias");
     return pre;
   }
@@ -3389,7 +3453,7 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
                   className={d.bateria.fecha ? "whitespace-nowrap" : "text-rojo-texto"}
                 >
                   {d.bateria.fecha
-                    ? `${textoDia(d.bateria.fecha)}${d.bateria.hora ? ` ${d.bateria.hora}` : ""}`
+                    ? `${textoDia(d.bateria.fecha, reloj.ahora(), reloj.zona)}${d.bateria.hora ? ` ${d.bateria.hora}` : ""}`
                     : "Sin fecha"}
                   {" · "}
                 </span>,
@@ -3460,7 +3524,7 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
           <FilaResumen
             id="s-hora"
             clave="Fecha y hora"
-            valor={`Hoy ${new Date(d.ingresoEn).toLocaleDateString("es-MX", { day: "numeric", month: "short", timeZone: "America/Merida" }).replace(".", "")} · ${hora(d.ingresoEn)}`}
+            valor={textoIngreso(d.ingresoEn, reloj)}
             onClick={editar("hora")}
           />
           <FilaResumen
@@ -3507,7 +3571,7 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
                 }
                 detalle={
                   cirugia?.fin
-                    ? `Terminó ${hora(cirugia.fin)}${cirugia.sangradoMl != null ? ` · sangrado ${formatoLab(cirugia.sangradoMl, 0)} ml` : ""}`
+                    ? `Terminó ${hora(cirugia.fin, reloj.zona)}${cirugia.sangradoMl != null ? ` · sangrado ${formatoLab(cirugia.sangradoMl, 0)} ml` : ""}`
                     : undefined
                 }
                 etiqueta={pendiente(!d.cirugia)}
@@ -3583,7 +3647,7 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
                   clave="Hb posquirúrgica"
                   valor={
                     typeof hbpq === "number"
-                      ? `${formatoLab(hbpq, 1)} g/dL · ${d.bateria.fecha ? textoDia(d.bateria.fecha) : "sin fecha"}`
+                      ? `${formatoLab(hbpq, 1)} g/dL · ${d.bateria.fecha ? textoDia(d.bateria.fecha, reloj.ahora(), reloj.zona) : "sin fecha"}`
                       : hbpq === "pedir"
                         ? `Se pedirá: ${pedidoHbPosqx(d).join(", ") || "Hb"}`
                         : "Se pedirá: biometría hemática"
@@ -3772,7 +3836,7 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
               clave="Cama"
               valor={
                 d.cama === "espera"
-                  ? `${textoEsperaCamaIngreso(d)}${d.esperaLlego ? ` · llegó ${horaCorta(d.esperaLlego)}` : d.esperaAproximada ? " · llegada aprox. (ingreso)" : ""}`
+                  ? `${textoEsperaCamaIngreso(d)}${d.esperaLlego ? ` · llegó ${horaCorta(d.esperaLlego, reloj.ahora(), reloj.zona)}` : d.esperaAproximada ? " · llegada aprox. (ingreso)" : ""}`
                   : (d.cama ?? "—")
               }
               etiqueta={pendiente(d.cama === null)}

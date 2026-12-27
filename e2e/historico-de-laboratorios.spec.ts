@@ -484,7 +484,8 @@ test("jefatura: unidad de la PCR, un rango y los 5 del pase cambian lo que se ve
   // «Restaurar valores de fábrica» lo devuelve todo; lo capturado no cambió.
   await rangos.getByRole("button", { name: "Restaurar valores de fábrica" }).click();
   await jefe.getByRole("button", { name: "Restaurar", exact: true }).click();
-  await expect(rangos).toContainText("60–125");
+  // El normal de ahora, no «De fábrica: 60–125», que está a la vista desde antes de guardar.
+  await expect(glu).toHaveAccessibleName(/^Glucosa: normal 60–125/);
   // Los 5 del pase son aparte: tienen su propio «Volver a los de fábrica».
   await expect(rangos.getByRole("button", { name: /^Lugar 5: Proteína C reactiva/ })).toBeVisible();
   expect(psql(`select app.config_labs('${e.j.servicioId}') ->> 'pcr_unidad'`)).toBe("mg/L");

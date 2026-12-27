@@ -7,9 +7,40 @@
 --    la sala). Volver al del hospital compara el horario propio completo, porque lo quita todo.
 --  · Reglas: igual, cada una por su lado. Nombre de la sala: choca solo el nombre.
 --  · fn_sala_renombrar: la usa la pantalla para poder deshacer. Dice qué nombre reemplazó en la base y si cambió algo.
---  · p_clave: repetir contesta lo mismo. Sin p_visto o con el interruptor apagado, todo se guarda como antes.
+--  · p_clave: repetir contesta lo mismo sin guardar otra vez, si lo que dejó sigue ahí; si otra persona ya lo cambió,
+--    choca, también con el interruptor apagado y sin p_visto (app.quirofano_revisar). Lo demás, como antes.
 --
 -- Varias unidades: la unidad sale de la sesión y la sala se busca en ella antes de comparar.
+
+-- Junta las dos: la primera vez, app.revisar_guardado; con una clave repetida (se perdió la respuesta y se manda lo mismo
+-- otra vez), la de Base (1367): lo que se vio ya no cuenta, cuenta lo que esa persona dejó. Si sigue ahí, «igual»; si no,
+-- choca, encendido o apagado.
+-- `p_con_version`: apagado, volver a guardar se rechazaría hasta releer, porque llegó la versión de lo que se vio (o ahí no
+-- se puede poner lo mío encima). Entonces no hay tarjeta que ofrecer: app.repetido_ya_no (conflicto_version).
+-- Cómo se usa, en cada función con clave (se nombra en su comentario, «guardado: …»):
+--   v_repetido := app.guardado_repetido(…);
+--   v_todo := v_repetido is not null and not v_protegido;   -- apagado o sin p_visto se guardó todo, no solo lo que se tocó
+--   v_protegido := v_protegido or v_repetido is not null;
+--   … lo de siempre, comparando con app.quirofano_revisar(v_repetido, …) …
+--   if v_repetido is not null then return v_repetido; end if;   -- antes de escribir
+-- En una lista, al repetir se pregunta antes app.lista_sigue, con lo que mandó la persona sin juntar.
+create function app.quirofano_revisar(
+  p_repetido jsonb, p_tabla text, p_registro uuid, p_visto jsonb, p_ahora jsonb, p_nuevo jsonb, p_columnas jsonb default '{}',
+  p_con_version boolean default false)
+returns text
+language plpgsql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+begin
+  if p_repetido is null then
+    return app.revisar_guardado('quirofano', p_tabla, p_registro, p_visto, p_ahora, p_nuevo, p_columnas);
+  end if;
+  if p_con_version and not app.guardados_protegidos('quirofano') then
+    perform app.repetido_ya_no(app.datos_que_ya_no(p_ahora, p_nuevo) is not null);
+  end if;
+  perform app.revisar_repetido(p_tabla, p_registro, p_ahora, p_nuevo, p_columnas);
+  return 'igual';
+end $$;
+revoke all on function app.quirofano_revisar(jsonb, text, uuid, jsonb, jsonb, jsonb, jsonb, boolean)
+  from public, anon, authenticated, service_role;
 
 -- La zona del hospital, para decir la hora del cambio.
 create or replace function app.mesa_configuracion()
@@ -73,6 +104,7 @@ declare
   v_nuevo jsonb;
   v_ultimo uuid;
   v_propio boolean;
+  v_todo boolean;
   v_repetido jsonb;
 begin
   perform app.mesa_exigir_configurar(c);
@@ -87,9 +119,8 @@ begin
     raise exception 'Revisa los datos' using errcode = '22023', hint = 'visto';
   end if;
   v_repetido := app.guardado_repetido(p_clave, 'mesa_guardar_horario', jsonb_build_array(p_sala, p_horarios));
-  if v_repetido is not null then
-    return v_repetido;
-  end if;
+  v_todo := v_repetido is not null and not v_protegido;
+  v_protegido := v_protegido or v_repetido is not null;
   if v_protegido then
     -- La primera vez no hay renglón que apartar: quien llega después espera aquí y compara con lo que quedó.
     perform pg_advisory_xact_lock(hashtextextended('mesa_horario:' || v_unidad || ':' || coalesce(p_sala::text, 'hospital'), 0));
@@ -101,22 +132,24 @@ begin
       v_propio := exists (select from public.mesa_horarios x
                            where x.unidad_id = v_unidad and x.sala_id = p_sala and x.anulado_en is null);
       if p_horarios is null and not v_propio then
-        return app.guardado_listo(p_clave, jsonb_build_object('guardados', 0, 'recalculados', 0));
+        return coalesce(v_repetido, app.guardado_listo(p_clave, jsonb_build_object('guardados', 0, 'recalculados', 0)));
       end if;
-      if p_horarios is not null and p_visto ? 'propio' then
-        perform app.revisar_guardado('quirofano', 'public.mesa_horarios', v_ultimo, p_visto,
-          jsonb_build_object('propio', v_propio), '{"propio": true}', '{"propio": ["anulado_en"]}');
+      if p_horarios is not null and (p_visto ? 'propio' or v_repetido is not null) then
+        perform app.quirofano_revisar(v_repetido, 'public.mesa_horarios', v_ultimo, p_visto,
+          jsonb_build_object('propio', v_propio), '{"propio": true}', '{"propio": ["anulado_en"]}',
+          p_version is not null);
       end if;
-      if p_horarios is null and p_visto ? 'horario' then
+      if p_horarios is null and (p_visto ? 'horario' or v_repetido is not null) then
         -- Quién: el del último cambio en un turno que ya no es como se vio.
         select x.id into v_ultimo from public.mesa_horarios x
          where x.unidad_id = v_unidad and x.sala_id = p_sala and x.anulado_en is null
          order by not exists (select from jsonb_each(v_ahora) z
                                where z.key like x.jornada || ':' || x.turno || ':%' and z.value is distinct from p_visto -> 'horario' -> z.key),
                   x.actualizado_en desc, x.id limit 1;
-        perform app.revisar_guardado('quirofano', 'public.mesa_horarios', v_ultimo, p_visto,
+        perform app.quirofano_revisar(v_repetido, 'public.mesa_horarios', v_ultimo, p_visto,
           jsonb_build_object('horario', v_ahora), '{"horario": null}',
-          '{"horario": ["papel_inicio", "papel_fin", "primera", "fin_aprovechable", "segundo_no_antes"]}');
+          '{"horario": ["papel_inicio", "papel_fin", "primera", "fin_aprovechable", "segundo_no_antes"]}',
+          p_version is not null);
       end if;
     end if;
   end if;
@@ -129,6 +162,9 @@ begin
     if p_sala is null then
       raise exception 'Faltan los horarios' using errcode = '22023';
     end if;
+    if v_repetido is not null then
+      return v_repetido;
+    end if;
     update public.mesa_horarios set anulado_en = now()
      where unidad_id = v_unidad and sala_id = p_sala and anulado_en is null;
   else
@@ -140,22 +176,25 @@ begin
       -- tiene horario que pisar: se guarda como la persona lo ve.
       if v_protegido and v_propio is not false then
         select jsonb_object_agg(x.key, i -> split_part(x.key, ':', 3)) into v_nuevo
-          from jsonb_each(p_visto) x where x.key like (i ->> 'jornada') || ':' || (i ->> 'turno') || ':%';
+          from jsonb_each(case when v_todo then v_ahora else p_visto end) x
+         where x.key like (i ->> 'jornada') || ':' || (i ->> 'turno') || ':%';
         if v_nuevo is not null then
           select x.id into v_ultimo from public.mesa_horarios x
            where x.unidad_id = v_unidad and x.sala_id is not distinct from p_sala
              and x.jornada::text = i ->> 'jornada' and x.turno::text = i ->> 'turno'
            order by x.anulado_en is not null, x.actualizado_en desc limit 1;
-          if app.revisar_guardado('quirofano', 'public.mesa_horarios', v_ultimo, p_visto, v_ahora, v_nuevo,
+          if app.quirofano_revisar(v_repetido, 'public.mesa_horarios', v_ultimo, p_visto, v_ahora, v_nuevo,
                (select jsonb_object_agg(x, jsonb_build_array(case split_part(x, ':', 3)
                          when 'papelInicio' then 'papel_inicio' when 'papelFin' then 'papel_fin' when 'fin' then 'fin_aprovechable'
-                         when 'segundo' then 'segundo_no_antes' else 'primera' end)) from jsonb_object_keys(v_nuevo) x)) = 'igual' then
+                         when 'segundo' then 'segundo_no_antes' else 'primera' end)) from jsonb_object_keys(v_nuevo) x),
+               p_version is not null) = 'igual' then
             v_nuevo := null;
           end if;
         end if;
         select i || coalesce(jsonb_object_agg(split_part(x.key, ':', 3), coalesce(v_nuevo -> x.key, x.value)), '{}') into i
           from jsonb_each(v_ahora) x where x.key like (i ->> 'jornada') || ':' || (i ->> 'turno') || ':%';
       end if;
+      continue when v_repetido is not null;
       begin
         v_j := (i ->> 'jornada')::public.jornada_quirofano;
         v_t := (i ->> 'turno')::public.turno_quirurgico;
@@ -198,7 +237,7 @@ begin
     end loop;
   end if;
   if v_protegido and p_horarios is not null and n = 0 then
-    return app.guardado_listo(p_clave, jsonb_build_object('guardados', 0, 'recalculados', 0));
+    return coalesce(v_repetido, app.guardado_listo(p_clave, jsonb_build_object('guardados', 0, 'recalculados', 0)));
   end if;
   -- Lo apartado de hoy en adelante se acomoda al horario nuevo.
   perform app.mesa_diferir();
@@ -227,6 +266,7 @@ declare
   v_protegido boolean := p_visto is not null and app.guardados_protegidos('quirofano');
   v_ahora jsonb;
   v_nuevo jsonb;
+  v_todo boolean;
   v_repetido jsonb;
 begin
   perform app.mesa_exigir_configurar(c);
@@ -243,18 +283,21 @@ begin
     raise exception 'El tiempo de sala va de 30 a 600 minutos' using errcode = '22023', hint = 'tiempo_sala';
   end if;
   v_repetido := app.guardado_repetido(p_clave, 'mesa_guardar_reglas', jsonb_build_array(p_espacios, p_extra_min, p_tiempo_sala));
-  if v_repetido is not null then
-    return v_repetido;
-  end if;
+  v_todo := v_repetido is not null and not v_protegido;
+  v_protegido := v_protegido or v_repetido is not null;
   select * into q from public.quirofano_unidad x where x.unidad_id = v_unidad for update;
   if v_protegido then
     -- Solo la regla que se tocó (la que trae p_visto); las demás se quedan como están.
     v_ahora := jsonb_build_object('espacios', q.espacios_por_turno, 'extra', q.extra_si_sobran_min, 'tiempo_sala', q.tiempo_sala_min);
     select jsonb_object_agg(x.key, x.value) into v_nuevo
       from jsonb_each(jsonb_build_object('espacios', p_espacios, 'extra', p_extra_min, 'tiempo_sala', p_tiempo_sala)) x
-     where p_visto ? x.key and x.value <> 'null';
-    perform app.revisar_guardado('quirofano', 'public.quirofano_unidad', q.id, p_visto, v_ahora, coalesce(v_nuevo, '{}'),
-      '{"espacios": ["espacios_por_turno"], "extra": ["extra_si_sobran_min"], "tiempo_sala": ["tiempo_sala_min"]}');
+     where (p_visto ? x.key or v_todo) and x.value <> 'null';
+    perform app.quirofano_revisar(v_repetido, 'public.quirofano_unidad', q.id, p_visto, v_ahora, coalesce(v_nuevo, '{}'),
+      '{"espacios": ["espacios_por_turno"], "extra": ["extra_si_sobran_min"], "tiempo_sala": ["tiempo_sala_min"]}',
+      p_version is not null);
+    if v_repetido is not null then
+      return v_repetido;
+    end if;
     v_ahora := v_ahora || coalesce(v_nuevo, '{}');
     p_espacios := (v_ahora ->> 'espacios')::smallint;
     p_extra_min := (v_ahora ->> 'extra')::smallint;
@@ -318,9 +361,14 @@ begin
     raise exception 'Revisa los datos' using errcode = '22023', hint = 'visto';
   end if;
   v_repetido := app.guardado_repetido(p_clave, 'guardar_sala', jsonb_build_array(p_sala, p_datos));
-  if v_repetido is not null then
-    return (v_repetido ->> 'sala')::uuid;
+  if v_repetido is not null and v_nueva then
+    -- Ya la había agregado: si alguien la quitó o le cambió el nombre, se le dice. Poner lo mío sería agregar otra.
+    select * into s from public.salas x where x.id = (v_repetido ->> 'sala')::uuid and x.unidad_id = v_unidad;
+    perform app.repetido_ya_no(s.id is null or s.quitada_en is not null
+                               or coalesce(s.nombre <> nullif(btrim(p_datos ->> 'nombre'), ''), false));
+    return s.id;
   end if;
+  v_protegido := v_protegido or v_repetido is not null;
   if v_nueva then
     perform pg_advisory_xact_lock(hashtextextended('quirofano_salas:' || v_unidad::text, 0));
     v_nombre := btrim(p_datos ->> 'nombre');
@@ -348,9 +396,21 @@ begin
         from generate_series(1, 7) d cross join unnest(enum_range(null::public.turno_quirurgico)) t;
   else
     s := app.sala_tomar(v_unidad, p_sala, case when not v_protegido then p_version end);
+    if v_repetido is not null then
+      -- Lo que mandó, dato por dato. La lista, sin saber qué vio, debe seguir igual.
+      perform app.quirofano_revisar(v_repetido, 'public.salas', s.id, p_visto,
+        to_jsonb(s) || jsonb_build_object('fija', s.fija_servicio_hospital_id),
+        case when p_datos ? 'nombre' then p_datos || jsonb_build_object('nombre', btrim(p_datos ->> 'nombre')) else p_datos end - 'permitidos',
+        '{"fija": ["fija_servicio_hospital_id"]}', p_version is not null);
+      perform app.repetido_ya_no(p_datos ? 'permitidos' and not app.lista_sigue(null,
+        array(select p.servicio_hospital_id::text from public.sala_servicios_permitidos p
+               where p.unidad_id = v_unidad and p.sala_id = s.id and p.anulado_en is null),
+        array(select jsonb_array_elements_text(p_datos -> 'permitidos'))));
+      return s.id;
+    end if;
     -- Se compara solo el nombre, que es lo único que la pantalla cambia aquí.
     if v_protegido and p_datos ? 'nombre'
-       and app.revisar_guardado('quirofano', 'public.salas', s.id, p_visto, jsonb_build_object('nombre', s.nombre),
+       and app.quirofano_revisar(v_repetido, 'public.salas', s.id, p_visto, jsonb_build_object('nombre', s.nombre),
              jsonb_build_object('nombre', btrim(p_datos ->> 'nombre'))) = 'igual' and p_datos - 'nombre' = '{}' then
       perform app.guardado_listo(p_clave, jsonb_build_object('sala', s.id));
       return s.id;
@@ -497,10 +557,12 @@ declare
 begin
   perform app.quirofano_exigir_configurar(v_unidad);
   v_repetido := app.guardado_repetido(p_clave, 'sala_renombrar', jsonb_build_array(p_sala, p_nombre));
+  s := app.sala_tomar(v_unidad, p_sala);
   if v_repetido is not null then
+    perform app.quirofano_revisar(v_repetido, 'public.salas', s.id, p_visto, jsonb_build_object('nombre', s.nombre),
+      jsonb_build_object('nombre', btrim(p_nombre)));
     return v_repetido;
   end if;
-  s := app.sala_tomar(v_unidad, p_sala);
   perform app.fn_guardar_sala(p_sala, jsonb_build_object('nombre', p_nombre), null, p_visto);
   return app.guardado_listo(p_clave, jsonb_build_object('antes', s.nombre, 'cambio', s.nombre is distinct from btrim(p_nombre)));
 end $$;
@@ -508,3 +570,11 @@ comment on function app.fn_sala_renombrar(uuid, text, jsonb, uuid) is
   'guardado: el nombre lo compara y lo guarda app.fn_guardar_sala, a la que llama';
 revoke all on function app.fn_sala_renombrar(uuid, text, jsonb, uuid) from public, anon, service_role;
 grant execute on function app.fn_sala_renombrar(uuid, text, jsonb, uuid) to authenticated;
+
+-- La regla la aplica app.quirofano_revisar: lo dice su comentario, para la revisión de guardados.
+comment on function app.fn_mesa_guardar_horario(uuid, jsonb, integer, jsonb, uuid) is
+  'guardado: lo compara app.quirofano_revisar (1463), también al repetir';
+comment on function app.fn_mesa_guardar_reglas(smallint, smallint, integer, smallint, jsonb, uuid) is
+  'guardado: lo compara app.quirofano_revisar (1463), también al repetir';
+comment on function app.fn_guardar_sala(uuid, jsonb, integer, jsonb, uuid) is
+  'guardado: lo compara app.quirofano_revisar (1463), también al repetir';

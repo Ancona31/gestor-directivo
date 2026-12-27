@@ -6,6 +6,7 @@
  *    su renglón). Solo si tarda: con buena red no parpadea. No estorba: los toques lo atraviesan.
  *  - «Actualizando»: se ve lo último de este módulo mientras llega lo de ahora.
  *  - «No se guardó», con lo escrito: no se quita solo. «Reintentar» manda lo mismo con la misma clave.
+ *  - «Falta guardar: Penicilina», con su paciente: alergias, crónicas y anticoagulante cuyo renglón no está a la vista.
  *  - Algo no terminó de guardarse porque la página se cerró o cambió la sesión: sin decir qué.
  */
 import { usePathname } from "next/navigation";
@@ -13,8 +14,10 @@ import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react
 import { Aviso, Boton } from "@/componentes/ui";
 import { IndicadorActividad } from "@/componentes/ui/Boton";
 import { alCambiarEnviosEnCamino, hayEnviosEnCamino } from "@/lib/navegacion/acciones";
+import { alCambiarLaRed, sinRed } from "@/lib/navegacion/sin-red";
 import { alCerrarseLaSesion } from "@/lib/navegacion/sesion-cerrada";
 import { useActualizando } from "./actualizando";
+import { AntecedenteSinRenglon, useAntecedentesSinRenglon } from "./AntecedenteSinGuardar";
 import {
   enCamino,
   olvidarSinTerminar,
@@ -66,15 +69,17 @@ export function useAvisosDeGuardado(entrando: boolean): ReactNode {
   const enviando = useSyncExternalStore(alCambiarEnviosEnCamino, hayEnviosEnCamino, () => false);
   const tarda = useTras(GUARDANDO_TRAS_MS, enviando && !suyo);
   const seDice = useYaSeDice(tarda);
-  const actualizando = useTras(ACTUALIZANDO_TRAS_MS, useActualizando());
+  // Sin red ya lo dice la cápsula «Sin conexión» (AvisoSinRed.tsx).
+  const cortada = useSyncExternalStore(alCambiarLaRed, sinRed, () => false);
+  const actualizando = useTras(ACTUALIZANDO_TRAS_MS, useActualizando() && !cortada);
   const fallidos = useEnCamino().filter((x) => x.estado === "no-guardado" && !x.enHoja);
+  const porGuardar = useAntecedentesSinRenglon();
   const [sinTerminar, setSinTerminar] = useState(false);
 
+  // Se dice a quien ya entró: mientras se entra, la marca espera a su persona (pestana.ts).
   useEffect(() => {
-    if (quedoSinTerminar()) queueMicrotask(() => setSinTerminar(true));
-  }, []);
-  useEffect(() => {
-    if (entrando && soltarPorCambioDeSesion()) queueMicrotask(() => setSinTerminar(true));
+    if (entrando) soltarPorCambioDeSesion();
+    else if (quedoSinTerminar()) queueMicrotask(() => setSinTerminar(true));
   }, [entrando]);
   useEffect(
     () =>
@@ -85,12 +90,29 @@ export function useAvisosDeGuardado(entrando: boolean): ReactNode {
   );
 
   const guardando = tarda && !seDice;
-  if (!guardando && !actualizando && fallidos.length === 0 && !sinTerminar) return null;
+  if (
+    !guardando &&
+    !actualizando &&
+    fallidos.length === 0 &&
+    porGuardar.length === 0 &&
+    !sinTerminar
+  )
+    return null;
   return (
     <>
-      {guardando || actualizando ? (
-        // Abajo, sobre las pestañas y la barra de acciones: arriba tapaba botones de la pantalla.
-        <div className="fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+7rem)] flex flex-col items-center gap-2 px-4">
+      {guardando || actualizando || porGuardar.length > 0 ? (
+        // Abajo, sobre las pestañas y la barra de acciones: arriba tapaba botones de la pantalla y, en la ficha de otro
+        // paciente, su nombre.
+        <div className="fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+min(7rem,112px)+var(--alto-sin-respuesta,0px))] flex max-h-[min(50dvh,calc(53dvh-var(--alto-sin-respuesta,0px)))] flex-col items-center gap-2 overflow-y-auto px-4 in-[dialog]:bottom-[calc(env(safe-area-inset-bottom)+1rem+var(--alto-sin-respuesta,0px))]">
+          {porGuardar.map((x) => (
+            <div
+              key={x.llave}
+              data-antecedente-por-guardar=""
+              className="pointer-events-auto w-full max-w-sm shrink-0 rounded-2xl bg-superficie shadow-lg"
+            >
+              <AntecedenteSinRenglon {...x} />
+            </div>
+          ))}
           {guardando ? (
             <p role="status" data-guardando="" className={PILDORA}>
               <IndicadorActividad />
@@ -159,8 +181,8 @@ export function useAvisosDeGuardado(entrando: boolean): ReactNode {
               </Boton>
             }
           >
-            La página se cerró o cambió la sesión mientras se guardaba un pendiente. Revísalo antes
-            de agregarlo otra vez.
+            La página se cerró o cambió la sesión mientras se guardaba. Revisa en el paciente qué
+            quedó antes de repetirlo.
           </Aviso>
         </div>
       ) : null}

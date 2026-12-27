@@ -308,6 +308,8 @@ function EditarDatos({
   const [error, setError] = useState<{ texto: string; pista?: string | null } | null>(null);
   const [tarjeta, setTarjeta] = useState<Tarjeta | null>(null);
   const huboChoque = useRef(false);
+  /** Veces que se dijo «cambió», con la tarjeta o sin ella: lo que sigue es otro guardado y lleva otra clave. */
+  const rechazos = useRef(0);
   const dudas = useRef(new Set<string>());
   const nombreDe = (id: string) =>
     cirujanos.find((x) => x.id === id)?.nombre ??
@@ -330,7 +332,7 @@ function EditarDatos({
     const tocado = vistoDeLoTocado(loVisto, nuevo);
     const tocados = Object.keys(tocado) as DatoFicha[];
     // Con lo visto: volver a poner lo mismo sobre lo de otra persona es otro guardado.
-    const llave = clave({ ...datos, tocado });
+    const llave = clave({ ...datos, tocado, rechazos: rechazos.current });
     const r = await conComprobacion({
       op: { op: "datos", ...datos, tocados },
       lanzar: () =>
@@ -353,13 +355,22 @@ function EditarDatos({
       return setTarjeta({ choque: suyo.choque, dato: suyo.cambiado.dato, textos, juntas });
     }
     setTarjeta(null);
-    if (!r.ok) return setError({ texto: r.mensaje, pista: r.pista });
+    if (!r.ok) {
+      setError({ texto: r.mensaje, pista: r.pista });
+      if (r.pista === CAMBIO) {
+        rechazos.current += 1;
+        // Lo escrito sigue aquí; la ficha se vuelve a leer con lo de ahora.
+        alGuardar();
+      }
+      return;
+    }
     alCerrar();
     alGuardar();
   };
   /** Gana lo que ya está en ese dato; lo demás que se cambió se guarda. */
   const dejar = () => {
     if (!tarjeta || tarjeta.choque.tipo === "egresado") return;
+    rechazos.current += 1;
     const queda = trasChoque(tarjeta.choque);
     const nuevo = { ...mio, [tarjeta.dato]: queda[tarjeta.dato as DatoFicha] };
     if (tarjeta.dato === "cirujano") setCirujano(queda.cirujano ?? "");
@@ -485,12 +496,15 @@ function EditarDatos({
             escribir={(dato, valor) => escribirDato(dato, valor, nombreDe) || "Sin notas"}
             guardando={ocupado}
             alPoner={() => {
-              if (tarjeta) void guardar({ loVisto: trasChoque(tarjeta.choque) });
+              if (!tarjeta) return;
+              rechazos.current += 1;
+              void guardar({ loVisto: trasChoque(tarjeta.choque) });
             }}
             alJuntar={
               vista.juntas
                 ? () => {
                     if (!tarjeta?.juntas) return;
+                    rechazos.current += 1;
                     setNotas(tarjeta.juntas);
                     void guardar({
                       loVisto: trasChoque(tarjeta.choque),

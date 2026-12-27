@@ -6,6 +6,7 @@
  * necesitan las vistas lista, tabla y tablero, la entrega de guardia y el impreso.
  */
 import type { ClienteSupabase } from "@/lib/datos/cookies";
+import type { GuardiaEn } from "@/lib/datos/guardias";
 import type { QuirofanoEnPiso } from "@/lib/dominio/censo/quirofano-en-piso";
 import { leerQuirofanoEnPiso } from "./quirofano-en-piso";
 import {
@@ -30,6 +31,7 @@ import {
   relojMeta,
   inicioRelojMeta,
   siguientePaso,
+  sinContestarDe,
   sugerirHbPosquirurgica,
   textoPendiente,
   asignacionesPorPendiente,
@@ -38,6 +40,7 @@ import {
   motivoDelEstado,
   SIN_HILOS,
   altasDesdeBase,
+  camasCompartidas,
   demorasDesdeBase,
   type AltaIniciada,
   type DemoraDeAlta,
@@ -52,9 +55,11 @@ import {
   type ConfigCenso,
   type ContadoresEncabezado,
   type EgresoDelDia,
+  type EgresosDeHoy,
   type EstadoVisible,
   type FilaCenso,
   type IngresoPorCompletar,
+  type PreguntaAntecedente,
   type RelojMeta,
   type SiguientePaso,
 } from "@/lib/dominio/censo";
@@ -70,6 +75,7 @@ import { normalizarConfigLabs, type ConfigLabs } from "@/lib/dominio/historico-l
 import { esRecienIngresado } from "@/lib/dominio/corte-guardia";
 import { leerVistosDe } from "@/lib/datos/pase";
 import { conFaltasDelIngreso, leerIngresosPorCompletar } from "./por-completar";
+import { leerAntecedentesSinContestar, type SinContestar } from "./sin-contestar";
 
 export interface PacienteDelCenso extends FilaCenso {
   /** 1, 2, 3… en el orden en que llega (cama; en espera al final). */
@@ -119,6 +125,10 @@ export interface PacienteDelCenso extends FilaCenso {
    * en la zona de la unidad (`esRecienIngresado`). Convive con el estado.
    */
   recienIngresado: boolean;
+  /** Con quién tiene anotada la misma cama (1376): nombres, o null. */
+  comparteCama: string | null;
+  /** Alergias, crónicas o anticoagulante que nadie ha contestado (`sinContestarDe`); undefined: no se sabe. */
+  antecedentes_sin_contestar: PreguntaAntecedente[] | undefined;
 }
 
 export interface CensoDelDia {
@@ -256,6 +266,7 @@ export async function leerCensoDelDia(
     quirofano,
     demoras,
     porCompletar,
+    sinContestar,
   ] = await Promise.all([
     crudoP,
     leerAsignaciones(cliente),
@@ -266,6 +277,7 @@ export async function leerCensoDelDia(
     quirofanoP,
     leerDemoras(cliente),
     opciones.porCompletar ?? leerIngresosPorCompletar(cliente),
+    leerAntecedentesSinContestar(cliente),
   ]);
   // El papel lo leen todos: ni «Para ti» ni el «visto» de quien asignó.
   if (opciones.sinParaMi)
@@ -284,6 +296,7 @@ export async function leerCensoDelDia(
     quirofano,
     demoras,
     porCompletar,
+    sinContestar,
   );
 }
 
@@ -333,8 +346,10 @@ export function armarCenso(
   quirofano: ReadonlyMap<string, QuirofanoEnPiso> = new Map(),
   demoras: ReadonlyMap<string, DemoraDeAlta> = new Map(),
   porCompletar: ReadonlyMap<string, IngresoPorCompletar> = new Map(),
+  sinContestar: SinContestar = null,
 ): CensoDelDia {
   const config = normalizarConfig(c.config);
+  const comparten = camasCompartidas(c.pacientes, c.camas_por_aclarar ?? {});
   const pacientes = c.pacientes.map((fila, i): PacienteDelCenso => {
     // Lo que falta de un ingreso que nació al cerrar su cirugía («Por completar», 1263).
     const crudo = conFaltasDelIngreso(fila, porCompletar);
@@ -451,7 +466,12 @@ export function armarCenso(
         f.ingreso && f.ingreso.puede_anular !== false ? f.ingreso.anulable_hasta : null,
       ambulanciaSugerida: f.ambulancia_sugerida ?? ambulanciaSugerida(f.diagnostico.cie10, config),
       suplenciaTexto: textoSuplencia(f.suplencia ?? null),
+      antecedentes_sin_contestar: sinContestarDe(
+        f.pendientes,
+        sinContestar ? (sinContestar.get(f.estancia_id) ?? []) : undefined,
+      ),
       recienIngresado: esRecienIngresado(f.ingreso_en, ahora, c.zona_horaria),
+      comparteCama: comparten.get(f.estancia_id) ?? null,
     };
   });
   const porEstancia = new Map(c.pacientes.map((f) => [f.estancia_id, f]));
@@ -561,19 +581,52 @@ export async function leerPendientesAntiguos(
   };
 }
 
+type EntregaLeida = EntregaDeGuardiaCrudo & {
+  secciones: (EntregaDeGuardiaCrudo["secciones"][number] & { suplencias: (string | null)[] })[];
+};
+
 /**
  * Entrega de guardia en su orden fijo (ingresos, posoperados, amanecieron en alta, prealtas,
  * egresos detenidos y traslados), cada paciente con lo que se presenta y su suplencia.
  */
-export async function leerEntregaDeGuardia(cliente: ClienteSupabase): Promise<
-  EntregaDeGuardiaCrudo & {
-    secciones: (EntregaDeGuardiaCrudo["secciones"][number] & { suplencias: (string | null)[] })[];
-  }
-> {
+export async function leerEntregaDeGuardia(cliente: ClienteSupabase): Promise<EntregaLeida> {
+  const [{ data, error }, completar] = await Promise.all([
+    cliente.schema("app").rpc("entrega_de_guardia"),
+    leerLoDeLasTarjetas(cliente),
+  ]);
+  if (error) throw errorCenso(error);
+  return completar(data as unknown as EntregaDeGuardiaCrudo);
+}
+
+/** La otra entrega que le hicieron a la guardia de quien mira (app.entrega_por_recibir, 1403). */
+export interface EntregaPorRecibir {
+  entrega: EntregaLeida;
+  /** Quién entregó y quién recibe, con su estado: lo mismo que lee la entrega propia. */
+  guardia: GuardiaEn;
+  egresos: EgresosDeHoy;
+}
+
+/** null si ya la recibieron, si ya no se puede (las 07:00) o si no le toca a quien mira. */
+export async function leerEntregaPorRecibir(
+  cliente: ClienteSupabase,
+): Promise<EntregaPorRecibir | null> {
+  const [{ data, error }, completar] = await Promise.all([
+    cliente.schema("app").rpc("entrega_por_recibir"),
+    leerLoDeLasTarjetas(cliente),
+  ]);
+  if (error) throw errorCenso(error);
+  const d = data as unknown as
+    (Omit<EntregaPorRecibir, "entrega"> & { entrega: EntregaDeGuardiaCrudo }) | null;
+  return d ? { ...d, entrega: completar(d.entrega) } : null;
+}
+
+/** Lo que la tarjeta dice y la entrega no trae: se lee aparte, como en el censo. */
+async function leerLoDeLasTarjetas(
+  cliente: ClienteSupabase,
+): Promise<(e: EntregaDeGuardiaCrudo) => EntregaLeida> {
   // A quién asignó el médico de base cada pendiente (0352), como en el censo: la tarjeta dice
   // «Para ti · lo pidió…» o «Solicitado por… · para R2 Tun» con el mismo `textoPendiente`.
-  const [{ data, error }, asignaciones, solicitudes, hilos, porCompletar] = await Promise.all([
-    cliente.schema("app").rpc("entrega_de_guardia"),
+  const [asignaciones, solicitudes, hilos, porCompletar] = await Promise.all([
     leerAsignaciones(cliente),
     leerSolicitudes(cliente),
     // En qué va cada valoración viva: «VPO en espera de: …», como en la tarjeta.
@@ -581,9 +634,7 @@ export async function leerEntregaDeGuardia(cliente: ClienteSupabase): Promise<
     // «Lado por confirmar» y «Tratante por elegir», como en el censo.
     leerIngresosPorCompletar(cliente),
   ]);
-  if (error) throw errorCenso(error);
-  const e = data as unknown as EntregaDeGuardiaCrudo;
-  return {
+  return (e) => ({
     ...e,
     secciones: e.secciones.map((s0) => {
       const s = porCompletar.size
@@ -613,7 +664,7 @@ export async function leerEntregaDeGuardia(cliente: ClienteSupabase): Promise<
         suplencias: s.pacientes.map((p) => textoSuplencia(p.suplencia ?? null)),
       };
     }),
-  };
+  });
 }
 
 // ── Estancias retiradas por error o anuladas (para restituir, solo el jefe) ────
@@ -681,7 +732,7 @@ export async function leerRegistroEstancia(
   estanciaId: string,
   limite = 30,
 ): Promise<CambioRegistro[]> {
-  const [estados, pendientes, vistos] = await Promise.all([
+  const [estados, pendientes, vistos, deshechos] = await Promise.all([
     cliente
       .from("estancia_estados")
       .select("estado, desde, motivo, manual")
@@ -690,16 +741,20 @@ export async function leerRegistroEstancia(
       .limit(limite),
     cliente
       .from("pendientes")
-      .select("tipo, descripcion, estado, cerrado_en, cierre_nota")
+      .select("id, tipo, descripcion, estado, cerrado_en, cierre_nota")
       .eq("estancia_id", estanciaId)
       .neq("estado", "abierto")
       .order("cerrado_en", { ascending: false })
       .limit(limite),
     // Vistos del pase de visita (0480). Si no se pueden leer, el registro se ve sin ellos.
     leerVistosDe(cliente, estanciaId).catch(() => []),
+    // Los cierres que se deshicieron (1386): ya no dicen nada de lo vigente.
+    cliente.schema("app").rpc("pendientes_deshechos", { p_estancia: estanciaId }),
   ]);
   if (estados.error) throw errorCenso(estados.error);
   if (pendientes.error) throw errorCenso(pendientes.error);
+  if (deshechos.error) throw errorCenso(deshechos.error);
+  const seDeshicieron = new Set<string>(deshechos.data ?? []);
   const cambios: CambioRegistro[] = [
     ...(estados.data ?? []).map((e): CambioRegistro => ({
       en: e.desde,
@@ -708,7 +763,7 @@ export async function leerRegistroEstancia(
       detalle: [e.motivo, e.manual ? "a mano" : null].filter(Boolean).join(" · ") || null,
     })),
     ...(pendientes.data ?? []).flatMap((p): CambioRegistro[] =>
-      p.cerrado_en
+      p.cerrado_en && !seDeshicieron.has(p.id)
         ? [
             {
               en: p.cerrado_en,

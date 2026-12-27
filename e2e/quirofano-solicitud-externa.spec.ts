@@ -1,4 +1,5 @@
 import { devices, expect, test, type Locator, type Page } from "@playwright/test";
+import { detenerScripts } from "./apoyo/antes-de-hidratar";
 import { colisiones } from "./apoyo/colisiones";
 import { fotoDeHoja, jpegDePdf, pasoRecorte, usarRecorte } from "./apoyo/recorte";
 import { esperarHidratacion } from "./apoyo/reposo";
@@ -77,11 +78,16 @@ async function elegirCie(page: Page, catalogo: "CIE-10" | "CIE-9", texto: string
   await expect(page.getByRole("combobox", { name: new RegExp(`código ${catalogo}`) })).toHaveCount(
     0,
   );
-  // 1136: el complemento es obligatorio; si no se ofreció nada, se escribe uno.
+  // 1136: el complemento es obligatorio; lo escrito ya está puesto
   const complemento = page
     .locator(`[data-buscador-cie="${catalogo === "CIE-10" ? "cie10" : "cie9"}"]`)
     .getByLabel("Complemento");
-  if (!(await complemento.inputValue()).trim()) await complemento.fill(`${texto} de prueba`);
+  // (con los acentos del nombre del código).
+  await expect
+    .poll(async () =>
+      (await complemento.inputValue()).normalize("NFD").replace(/\p{Diacritic}/gu, ""),
+    )
+    .toBe(texto[0]!.toUpperCase() + texto.slice(1));
 }
 
 async function eleccion(page: Page, grupo: string, opcion: string) {
@@ -135,8 +141,13 @@ async function llenarHastaMaterial(page: Page, nss: string, nombre: string) {
   await page.locator('[data-campo="nombre"]').fill(nombre);
   await irAPaso(page, 1);
   await elegirCie(page, "CIE-10", "fractura radio", "S52");
-  await eleccion(page, "¿De qué lado?", "Derecho");
   await elegirCie(page, "CIE-9", "reduccion abierta radio", "79.");
+  // Ya no se pregunta el lado (Ángel, 26-dic): se avisa bajo la operación y lo pone un toque.
+  await expect(page.getByText("¿De qué lado?")).toHaveCount(0);
+  await page.locator('[data-buscador-cie="cie9"] [data-poner-lado="derecho"]').click();
+  await expect(page.locator('[data-buscador-cie="cie9"]').getByLabel("Complemento")).toHaveValue(
+    /derech[oa]$/,
+  );
   await eleccion(page, "¿Requiere material de osteosíntesis?", "Sí");
 }
 
@@ -151,10 +162,10 @@ async function llenarTrasMaterial(page: Page) {
 
 async function palomear(page: Page, punto: "laboratorios" | "vpo" | "vpa", fecha: string) {
   const fila = page.locator(`[data-punto="${punto}"]`);
-  // En el teléfono poner la fecha ya es palomearlo.
-  const palomita = fila.getByRole("checkbox");
-  if (await palomita.count()) await palomita.click();
+  // Poner la fecha ya es palomearlo (Ángel, 26-dic).
   await fila.locator(`[data-fecha="${punto}"]`).fill(fecha);
+  const palomita = fila.getByRole("checkbox");
+  if (await palomita.count()) await expect(palomita).toBeChecked();
 }
 
 for (const tamano of [
@@ -168,6 +179,101 @@ for (const tamano of [
         ? { userAgent, deviceScaleFactor, isMobile, hasTouch, viewport: tamano.viewport }
         : { viewport: tamano.viewport },
     );
+
+    test("protocolo: la fecha palomea el estudio; nunca uno sin la otra", async ({ page }) => {
+      const j = await sembrarJefatura();
+      await entrarComo(page, j, j.medicos[0]);
+      await page.goto("/quirofano/solicitar");
+      await irAPaso(page, 2);
+      const fila = (k: string) => page.locator(`[data-punto="${k}"]`);
+      const fecha = (k: string) => page.locator(`[data-fecha="${k}"]`);
+
+      if (tamano.telefono) {
+        // Un toque por estudio con «Hoy» o «Ayer»; tocarlo otra vez lo quita.
+        const ayer = fila("laboratorios").getByRole("button", { name: "Ayer" });
+        await ayer.tap();
+        await expect(ayer).toHaveAttribute("aria-pressed", "true");
+        await expect(fila("laboratorios")).toContainText("vigente hasta");
+        await ayer.tap();
+        await expect(fecha("laboratorios")).toHaveValue("");
+        // «Otra fecha» abre el selector del teléfono; lo que se elige o se borra ahí manda.
+        await fecha("vpo").evaluate((el) =>
+          el.addEventListener("click", () => el.setAttribute("data-tocado", "")),
+        );
+        await fecha("vpo").tap();
+        await expect(fecha("vpo")).toHaveAttribute("data-tocado", "");
+        await fecha("vpo").fill(haceDias(30));
+        await expect(fila("vpo")).toContainText("vigente hasta");
+        await fecha("vpo").fill("");
+        await expect(fila("vpo")).toContainText("Vigencia: 6 meses");
+        for (const k of ["laboratorios", "vpo", "vpa"])
+          await fila(k).getByRole("button", { name: "Hoy" }).tap();
+        await expect(page.locator("[data-enviar]")).not.toHaveText(/laboratorios|preoperatoria/);
+        return;
+      }
+
+      const paloma = (k: string) => fila(k).getByRole("checkbox");
+      // Sin tocar la paloma: la fecha la pone y borrarla la quita. También la que se puso antes de
+      // que la página respondiera.
+      const soltar = await detenerScripts(page);
+      await page.reload({ waitUntil: "commit" });
+      await fecha("laboratorios").fill(haceDias(20));
+      soltar();
+      await expect(paloma("laboratorios")).toBeChecked();
+      await expect(fecha("laboratorios")).toHaveValue(haceDias(20));
+      await expect(fila("laboratorios")).toContainText("vigente hasta");
+      await fecha("laboratorios").fill("");
+      await expect(paloma("laboratorios")).not.toBeChecked();
+
+      // Palomear vacía lleva a la fecha, con su calendario, y todavía no queda palomeada.
+      await fecha("vpo").evaluate((el: HTMLInputElement) => {
+        el.showPicker = () => el.setAttribute("data-calendario", "");
+      });
+      await paloma("vpo").click();
+      await expect(fecha("vpo")).toBeFocused();
+      await expect(fecha("vpo")).toHaveAttribute("data-calendario", "");
+      await expect(paloma("vpo")).not.toBeChecked();
+      await fecha("vpo").fill(haceDias(30));
+      await expect(paloma("vpo")).toBeChecked();
+      // Quitar la paloma borra la fecha.
+      await paloma("vpo").click();
+      await expect(paloma("vpo")).not.toBeChecked();
+      await expect(fecha("vpo")).toHaveValue("");
+
+      // Solo con teclado: espacio en la paloma, se escribe la fecha, se borra una parte.
+      await fecha("vpa").evaluate((el: HTMLInputElement) => {
+        el.showPicker = () => el.setAttribute("data-calendario", "");
+      });
+      await paloma("vpa").focus();
+      await page.keyboard.press("Space");
+      await expect(fecha("vpa")).toBeFocused();
+      await expect(fecha("vpa")).not.toHaveAttribute("data-calendario", "");
+      const [a, m, d] = haceDias(10).split("-");
+      await page.keyboard.type(`${m}${d}${a}`);
+      await expect(fecha("vpa")).toHaveValue(haceDias(10));
+      await expect(paloma("vpa")).toBeChecked();
+      await page.keyboard.press("Backspace");
+      await expect(fecha("vpa")).toHaveValue("");
+      await expect(paloma("vpa")).not.toBeChecked();
+      // Tab desde la paloma llega a la fecha.
+      await paloma("vpa").focus();
+      await page.keyboard.press("Tab");
+      await expect(fecha("vpa")).toBeFocused();
+
+      // Una vencida y una futura no se dan por buenas; tras el aviso al enviar, todo sigue igual.
+      await fecha("laboratorios").fill(haceDias(200));
+      await fecha("vpo").fill(haceDias(-5));
+      await page.locator("[data-enviar]").click();
+      const faltas = page.locator("[data-faltas]");
+      await expect(faltas).toContainText("Laboratorios: venció el");
+      await expect(faltas).toContainText(
+        "Valoración preoperatoria: la fecha no puede ser después de hoy",
+      );
+      await expect(faltas).toContainText("Valoración preanestésica: falta la fecha");
+      await expect(paloma("laboratorios")).toBeChecked();
+      await expect(fecha("laboratorios")).toHaveValue(haceDias(200));
+      await expect(paloma("vpa")).not.toBeChecked();
+    });
 
     test("el médico de base la envía completa y la ve en «Mis solicitudes»", async ({ page }) => {
       const j = await sembrarJefatura();
@@ -211,7 +317,7 @@ for (const tamano of [
       await page.locator("[data-enviar]").click();
       const faltas = page.locator("[data-faltas]");
       await expect(faltas).toContainText("El NSS, de 10 dígitos");
-      await expect(faltas).toContainText("Laboratorios: palomita y fecha");
+      await expect(faltas).toContainText("Laboratorios: falta la fecha");
 
       // NSS: 10 dígitos; el 11.º (verificador) es opcional y se comprueba: si no cuadra, se dice.
       const nss = page.locator('[data-campo="nss"]');
@@ -304,15 +410,21 @@ for (const tamano of [
           "0 de 20 días hábiles",
         );
       } else {
-        await expect(lista).toContainText("En cola");
-        await expect(lista).toContainText(/En la cola desde el .+ · espera 0 de 20 días hábiles/);
+        const renglon = lista.locator("tr[data-solicitud]");
+        await expect(renglon).toContainText("En cola");
+        await expect(renglon.locator(".cs-c-sol")).toContainText("0 días háb.");
       }
       // La píldora RT sale en rojo (más de 100 días).
-      await expect(lista.locator('[data-incapacidad="RT"]')).toHaveAttribute(
-        "data-tono",
-        "prolongada",
-      );
-      await lista.locator("[data-solicitud]").first().click();
+      if (tamano.telefono)
+        await expect(lista.locator('[data-grupo] [data-incapacidad="RT"]')).toHaveAttribute(
+          "data-tono",
+          "prolongada",
+        );
+      else await expect(lista.locator("tr[data-solicitud] .cs-c-inc")).toContainText("RT");
+      await lista
+        .locator("[data-solicitud]:visible")
+        .first()
+        .click({ position: { x: 24, y: 18 } });
       const detalle = page.locator("[data-detalle-solicitud]");
       await expect(detalle.locator('[data-archivos-punto="laboratorios"]')).toContainText("Ver");
       await expect(detalle.locator('[data-archivos-punto="vpa"]')).toContainText("Ver");
@@ -412,6 +524,8 @@ test("si el material no se guarda, no se pierde lo elegido ni se duplica la ciru
     psql(`update public.sistemas_material set activo = ${v}
            where servicio_id = '${j.servicioId}' and nombre = '${SISTEMA}'`);
   activo(false);
+  // Si a la captura le faltó algo, se dice aquí qué y no treinta segundos después.
+  await expect(page.locator("[data-formulario-externa]")).toContainText("Todo completo y vigente");
   await page.locator("[data-enviar]").click();
   const enviada = page.locator("[data-solicitud-enviada]");
   await expect(enviada).toContainText("Falta completar el material", { timeout: 30_000 });
@@ -629,7 +743,10 @@ test.describe("recorte de las fotos · escritorio 1280", () => {
 
     // «Mis solicitudes»: los mismos tres botones; la foto de la VPO pasa por el mismo recorte.
     await page.goto("/quirofano/mis-solicitudes");
-    await page.locator("[data-mis-solicitudes] [data-solicitud]").first().click();
+    await page
+      .locator("[data-mis-solicitudes] [data-solicitud]:visible")
+      .first()
+      .click({ position: { x: 24, y: 18 } });
     const detalle = page.locator("[data-detalle-solicitud]");
     expect(
       await tresBotonesEnOrden(detalle.locator('[data-subir-despues="vpo"]'), "mis solicitudes"),
@@ -735,9 +852,20 @@ test("recorte de las fotos sin encimados (solicitud y «Mis solicitudes»): 1440
         enviada = true;
       }
       await page.goto("/quirofano/mis-solicitudes");
-      await page.locator("[data-mis-solicitudes] [data-solicitud]").first().click();
+      await page
+        .locator("[data-mis-solicitudes] [data-solicitud]:visible")
+        .first()
+        .click({ position: { x: 24, y: 18 } });
       const detalle = page.locator("[data-detalle-solicitud]");
       await esperarHidratacion(detalle.locator('[data-subir-despues="vpa"] [data-elegir]').first());
+      // Se mide ya abierto, no mientras el panel entra.
+      await detalle.evaluate((el) =>
+        Promise.all(
+          (el.closest("[data-detalle], dialog") ?? el)
+            .getAnimations()
+            .map((x) => x.finished.catch(() => null)),
+        ),
+      );
       for (const k of ["laboratorios", "vpo", "vpa"] as const)
         fallas.push(
           ...(await tresBotonesEnOrden(

@@ -28,6 +28,7 @@ import { formatoProcedimiento } from "@/lib/dominio/censo/diagnostico";
 import { useState, type ReactNode } from "react";
 import { clases, EnlaceTransicion } from "@/componentes/ui";
 import { ChipEstado } from "@/componentes/censo/ChipEstado";
+import { EstadoConMotivo } from "@/componentes/censo/EstadoConMotivo";
 import { lineaOperado } from "@/lib/dominio/censo/quirofano-en-piso";
 import { MarcaPorCompletar } from "@/componentes/censo/MarcaPorCompletar";
 import { MarcaRecienIngresado } from "@/componentes/censo/MarcaRecienIngresado";
@@ -44,6 +45,7 @@ import {
   textoManejoConjunto,
   textoVigencia,
 } from "@/lib/dominio/censo";
+import { yaEgreso } from "@/lib/dominio/pase/en-vivo";
 import {
   cuandoCorto,
   franjaDe,
@@ -62,6 +64,7 @@ import { BotonSigueIgual } from "../../_piso/SigueIgual";
 import { textoSexo } from "../../_piso/piezas";
 import { diaDeGuardiaEn } from "@/lib/dominio/corte-guardia";
 import { paredEnZona } from "@/lib/dominio/fechas";
+import { useQuietoBajoElDedo } from "./dedo-en-pantalla";
 import { TiraEvidencia } from "./Evidencia";
 import { SeccionPendientes } from "./PendientesDelPase";
 import { SeccionResultados } from "./ResultadosDelPase";
@@ -92,6 +95,8 @@ export interface PropsTarjeta {
   variante: VarianteTarjeta;
   /** Esta tarjeta es la de en medio (las de los lados no reciben atajos ni foco). */
   actual: boolean;
+  /** Egresó mientras se veía: se queda hasta que la persona escoja a otro. */
+  egresado: boolean;
   /** La pestaña abierta (la misma al cambiar de cama; la decide el pase). */
   seccion: SeccionTarjeta;
   alSeccion: (s: SeccionTarjeta) => void;
@@ -123,6 +128,7 @@ export function TarjetaPase({
   zona,
   variante,
   actual,
+  egresado,
   seccion,
   alSeccion,
   alAbrirFicha,
@@ -139,8 +145,17 @@ export function TarjetaPase({
   const comp = variante === "comp";
   const rol = piso.rol;
   const pendientes = p.pendientes.filter((x) => !piso.oculto(x.id));
-  const franja = franjaDe(p, ahora);
-  const sinActualizar = p.siguientePaso.accion === "actualizar_hoy" && rol !== "medico_base";
+  const franja: Franja = egresado
+    ? {
+        tono: "gris",
+        rotulo: "Egresó",
+        titulo: yaEgreso(p.paciente.nombre),
+        detalle: null,
+        recomendaciones: null,
+      }
+    : franjaDe(p, ahora);
+  const sinActualizar =
+    !egresado && p.siguientePaso.accion === "actualizar_hoy" && rol !== "medico_base";
   const hoy = diaDeGuardiaEn(ahora, zona);
   const reloj = { hoy, zona };
   const diaPared = paredEnZona(new Date(ahora), zona).slice(0, 10);
@@ -349,44 +364,6 @@ export function TarjetaPase({
     </div>
   ) : null;
 
-  // «Le falta» compacto: el rótulo y su detalle en un renglón, y lo que falta en dos como mucho
-  // (las dos primeras cosas y «… y N más»). La lista completa queda en la ficha y en `title`.
-  const falta = resumirFalta(franja.titulo);
-  const bandaFranja = (
-    <div
-      data-franja={franja.tono}
-      className={clases("rounded-[13px] px-3 py-1.5", TONO_FRANJA[franja.tono])}
-    >
-      <span className="block truncate text-leyenda-2 font-bold tracking-[0.06em] uppercase">
-        {franja.rotulo}
-        {franja.detalle ? (
-          <span className="font-semibold tracking-normal normal-case"> · {franja.detalle}</span>
-        ) : null}
-      </span>
-      {/* El «… y N más» va aparte del texto recortado: nunca lo esconde el recorte a 2 renglones. */}
-      <b
-        data-franja-titulo=""
-        title={falta.mas ? franja.titulo : undefined}
-        className="flex items-end gap-x-1 text-subencabezado leading-tight font-bold tracking-[-0.02em] text-texto"
-      >
-        <span className="line-clamp-2 min-w-0">{falta.texto}</span>
-        {falta.mas ? (
-          <span
-            data-franja-mas=""
-            className="shrink-0 font-semibold whitespace-nowrap text-texto-secundario"
-          >
-            … y {falta.mas} más
-          </span>
-        ) : null}
-      </b>
-      {franja.recomendaciones ? (
-        <small className="mt-0.5 line-clamp-2 block text-leyenda text-texto">
-          {franja.recomendaciones}
-        </small>
-      ) : null}
-    </div>
-  );
-
   const bloqueLabs = (
     <div className="flex flex-col gap-1">
       <div className="grid grid-cols-5 gap-1" role="list" aria-label="Laboratorios clave">
@@ -473,6 +450,7 @@ export function TarjetaPase({
     <SeccionPendientes
       p={p}
       actual={actual}
+      egresado={egresado}
       conTitulo={comp}
       alAbrirFicha={alAbrirFicha}
       alAgregar={alAgregar}
@@ -531,7 +509,7 @@ export function TarjetaPase({
       {chips}
       {diagnostico}
       {sigueIgual}
-      {conFranja ? bandaFranja : null}
+      {conFranja ? <BandaFranja franja={franja} de={p.estancia_id} egresado={egresado} /> : null}
     </>
   );
 
@@ -602,6 +580,61 @@ export function TarjetaPase({
         />
       ) : null}
     </article>
+  );
+}
+
+/**
+ * La franja «Le falta» / «Sigue». Con «Actualizar hoy», el motivo va completo debajo y la franja
+ * crece con él (Ángel, 26 dic); en vivo, no cambia de alto mientras haya un dedo en la pantalla.
+ */
+function BandaFranja({
+  franja: vigente,
+  de,
+  egresado,
+}: {
+  franja: Franja;
+  de: string;
+  egresado: boolean;
+}) {
+  // «Egresó» sale enseguida, también con el dedo puesto (por eso va en la clave).
+  const franja = useQuietoBajoElDedo(vigente, `${de}:${egresado}`);
+  // «Le falta» compacto: el rótulo y su detalle en un renglón, y lo que falta en dos como mucho
+  // (las dos primeras cosas y «… y N más»). La lista completa queda en la ficha y en `title`.
+  const falta = egresado ? { texto: franja.titulo, mas: 0 } : resumirFalta(franja.titulo);
+  return (
+    <div
+      data-franja={franja.tono}
+      className={clases("rounded-[13px] px-3 py-1.5", TONO_FRANJA[franja.tono])}
+    >
+      <span className="block truncate text-leyenda-2 font-bold tracking-[0.06em] uppercase">
+        {franja.rotulo}
+        {franja.detalle ? (
+          <span className="font-semibold tracking-normal normal-case"> · {franja.detalle}</span>
+        ) : null}
+      </span>
+      {/* El «… y N más» va aparte del texto recortado: nunca lo esconde el recorte a 2 renglones. */}
+      <b
+        data-franja-titulo=""
+        title={falta.mas ? franja.titulo : undefined}
+        className="flex items-end gap-x-1 text-subencabezado leading-tight font-bold tracking-[-0.02em] text-texto"
+      >
+        <span className="line-clamp-2 min-w-0">{falta.texto}</span>
+        {falta.mas ? (
+          <span
+            data-franja-mas=""
+            className="shrink-0 font-semibold whitespace-nowrap text-texto-secundario"
+          >
+            … y {falta.mas} más
+          </span>
+        ) : null}
+      </b>
+      {franja.motivo ? <EstadoConMotivo frase={franja.motivo} className="mt-0.5" /> : null}
+      {franja.recomendaciones ? (
+        <small className="mt-0.5 line-clamp-2 block text-leyenda text-texto">
+          {franja.recomendaciones}
+        </small>
+      ) : null}
+    </div>
   );
 }
 

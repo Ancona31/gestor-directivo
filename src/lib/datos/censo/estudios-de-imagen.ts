@@ -12,8 +12,11 @@ import type {
   MomentoEstudio,
   MotivoSinEstudio,
 } from "@/lib/dominio/censo/estudios-de-imagen";
+import type { Adjunto } from "@/lib/dominio/censo";
 import { pideFoto } from "@/lib/dominio/pendientes-recurrentes";
-import { errorCenso } from "./errores";
+import { conUnReintento, faltaLaFuncion } from "@/lib/datos/errores";
+import { ErrorCenso, errorCenso } from "./errores";
+import { deshacerHecho } from "./operaciones";
 
 type FuncionesApp = Database["app"]["Functions"];
 
@@ -29,7 +32,7 @@ async function llamar<N extends keyof FuncionesApp>(
     data: unknown;
     error: { code?: string; message: string; hint?: string; details?: string } | null;
   }>;
-  const { data, error } = await rpc.call(cliente.schema("app"), nombre, args);
+  const { data, error } = await conUnReintento(() => rpc.call(cliente.schema("app"), nombre, args));
   if (error) throw errorCenso(error);
   return data;
 }
@@ -163,6 +166,78 @@ export async function fotosGuardadas(
   pendienteId: string,
 ): Promise<number> {
   return Number(await llamar(cliente, "fotos_guardadas", { p_pendiente: pendienteId })) || 0;
+}
+
+/** Las fotos vivas de un pendiente, de la primera a la última (1386). */
+export async function fotosDelPendiente(
+  cliente: ClienteSupabase,
+  pendienteId: string,
+): Promise<Adjunto[]> {
+  return (await llamar(cliente, "fotos_del_pendiente", { p_pendiente: pendienteId })) as Adjunto[];
+}
+
+/** Corre `nueva`; si la base aún no tiene esa función (la app se publicó antes), `deAntes`. */
+async function oDeAntes<T>(nueva: () => Promise<T>, deAntes: () => Promise<T>): Promise<T> {
+  try {
+    return await nueva();
+  } catch (e) {
+    if (e instanceof ErrorCenso && faltaLaFuncion(e.sqlstate)) return deAntes();
+    throw e;
+  }
+}
+
+export interface CierreConFotos {
+  /** El que quedó cerrado; «cancelado»: mientras se subían, otra persona marcó «No aplica». */
+  pendienteId: string;
+  estado: "abierto" | "resuelto" | "cancelado";
+  nota: string | null;
+  /** Lo cerró este guardado: hay algo propio que deshacer. Repetirlo con la misma clave contesta lo mismo. */
+  cambio: boolean;
+}
+
+/**
+ * Cierra el pendiente con las fotos que se acaban de guardar (1406). La base anota cuáles son, para que «Deshacer»
+ * regrese justo eso. Sin esa función, `deAntes` cierra como siempre y, al deshacer, la foto se queda.
+ */
+export async function cerrarConFotos(
+  cliente: ClienteSupabase,
+  d: { pendienteId: string; archivos: readonly string[]; clave: string; nota?: string },
+  deAntes: () => Promise<CierreConFotos>,
+): Promise<CierreConFotos> {
+  return oDeAntes(async () => {
+    const r = (await llamar(cliente, "fn_cerrar_con_fotos", {
+      p_pendiente: d.pendienteId,
+      p_fotos: [...d.archivos],
+      p_clave: d.clave,
+      ...(d.nota ? { p_nota: d.nota } : {}),
+    })) as Omit<CierreConFotos, "pendienteId"> & { pendiente_id: string };
+    return { pendienteId: r.pendiente_id, estado: r.estado, nota: r.nota, cambio: r.cambio };
+  }, deAntes);
+}
+
+/**
+ * «Deshacer» de cualquier hecho: regresa el pendiente y, con él, las fotos de ese mismo toque, todo o nada (1406).
+ * `fotoSeQueda`: no consta qué fotos eran las de ese cierre, y las que tiene ahí siguen.
+ */
+export async function deshacerHechoConFotos(
+  cliente: ClienteSupabase,
+  pendienteId: string,
+  clave?: string,
+): Promise<{ fotoSeQueda: boolean }> {
+  return oDeAntes(
+    async () => {
+      const r = (await llamar(cliente, "fn_deshacer_con_fotos", {
+        p_pendiente: pendienteId,
+        ...(clave ? { p_clave: clave } : {}),
+      })) as { se_queda: boolean };
+      return { fotoSeQueda: r.se_queda };
+    },
+    async () => {
+      const fotos = await fotosGuardadas(cliente, pendienteId);
+      await deshacerHecho(cliente, pendienteId, clave);
+      return { fotoSeQueda: fotos > 0 };
+    },
+  );
 }
 
 /** De estos pendientes, los que se pidieron «Con foto» y aún no la tienen (1315). */

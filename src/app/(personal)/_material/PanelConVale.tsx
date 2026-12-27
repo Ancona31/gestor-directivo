@@ -7,7 +7,7 @@ import { Boton, Icono } from "@/componentes/ui";
 import type { DestinoMaterial, MaterialPedido } from "@/lib/datos/material/pedido";
 import { folioDeVale, type PedidoMaterial } from "@/lib/material/pedido";
 import { fallaDeAccionCallada, siFallaLaAccion } from "@/lib/navegacion/acciones";
-import { marcarValeImpreso, pedirMaterial } from "./acciones";
+import { leerPedido, marcarValeImpreso, pedirMaterial } from "./acciones";
 import { fuentesDePedir } from "./fuentes";
 import { useReleerPantalla } from "./useReleerPantalla";
 
@@ -68,18 +68,24 @@ export function PanelConVale({
     <PanelPedirMaterial
       abierto={abierto}
       alCerrar={alCerrar}
+      paciente={paciente}
+      alDejar={async () => {
+        const r = await leerPedido(destino).catch(siFallaLaAccion(SIN_CONEXION));
+        alFallar?.();
+        return r.ok ? r.valor : null;
+      }}
       descripcion={[paciente, operacion].filter(Boolean).join(" · ")}
       cie9={cie9}
       contexto={`${diagnostico} ${operacion}`}
       dia={pedido.dia}
       pedido={pedido}
       fuentes={fuentesDePedir(pedido.esJefe)}
-      alGuardar={async (carga, version, clave) => {
-        const r = await pedirMaterial(destino, carga, version, clave).catch(
+      alGuardar={async (carga, version, clave, visto) => {
+        const r = await pedirMaterial(destino, carga, version, clave, visto).catch(
           siFallaLaAccion(SIN_CONEXION),
         );
         if (r.ok) respuesta.current = r.valor;
-        else alFallar?.();
+        else if (!("choque" in r && r.choque)) alFallar?.();
         return r;
       }}
       alGuardado={() => {
@@ -98,7 +104,8 @@ export function PanelConVale({
                   <p className="mto-nota mt-0!">
                     <Icono nombre="exito" tamano={17} />
                     <span>
-                      Quedó guardado en el paciente. Solicitud {folioDeVale(guardado.folio)}.
+                      Quedó guardado en el paciente. Solicitud{" "}
+                      <span className="whitespace-nowrap">{folioDeVale(guardado.folio)}</span>.
                     </span>
                   </p>
                 </div>

@@ -195,6 +195,53 @@ export function cierreDe(t: TipoPendiente): CierreSolicitud {
   return CICLO_DE_SOLICITUD[t]?.cierre ?? "ya_esta";
 }
 
+/** Lo que se recaba y se ve en una foto: las radiografías, la tomografía y los estudios de gabinete. */
+const IMAGENES = ["rx_lesion", "rx_torax", "rx_control", "ecg", "estudio_gabinete"] as const;
+export type TipoDeImagen = (typeof IMAGENES)[number];
+export const esDeImagen = (t: TipoPendiente): t is TipoDeImagen =>
+  (IMAGENES as readonly TipoPendiente[]).includes(t);
+
+/**
+ * Recabar una imagen abre la hoja de fotos: cámara o galería, y al guardar queda hecho (Ángel, 26 dic). «vistas»: AP,
+ * lateral o cortes (lesión y control, lo que admite la base); «una»: la foto sola. null: no es una imagen por recabar.
+ */
+export function fotoAlRecabar(p: {
+  tipo: TipoPendiente;
+  solicitud?: SolicitudPendiente | null;
+}): "vistas" | "una" | null {
+  if (!esDeImagen(p.tipo) || tiempoDe(p) !== "recabar") return null;
+  return p.tipo === "rx_lesion" || p.tipo === "rx_control" ? "vistas" : "una";
+}
+
+/**
+ * ¿Guardar su foto, desde donde sea, lo deja hecho? La radiografía, siempre: la foto es el estudio. El electrocardiograma
+ * y el de gabinete, ya pedidos: antes, la foto puede ser de la solicitud.
+ */
+export const cierraConSuFoto = (p: {
+  tipo: TipoPendiente;
+  solicitud?: SolicitudPendiente | null;
+}): boolean =>
+  fotoAlRecabar(p) !== null ||
+  (p.tipo !== "ecg" && p.tipo !== "estudio_gabinete" && esDeImagen(p.tipo));
+
+/**
+ * Recabar algo sin números y que no es una imagen (la firma, los donadores): se da por recabado con un toque, sin hoja
+ * (Ángel, 26 dic). Los laboratorios, la valoración, los paquetes, el laboratorio especial y las imágenes conservan la suya.
+ */
+export function seRecabaConUnToque(p: {
+  tipo: TipoPendiente;
+  solicitud?: SolicitudPendiente | null;
+  exigeFoto?: boolean;
+}): boolean {
+  return (
+    tiempoDe(p) === "recabar" &&
+    cierreDe(p.tipo) === "ya_esta" &&
+    p.tipo !== "lab_especial" &&
+    !esDeImagen(p.tipo) &&
+    !p.exigeFoto
+  );
+}
+
 /** Texto del segundo tiempo; null si el pendiente no está en «recabar». */
 export function textoRecabar(p: {
   tipo: TipoPendiente;

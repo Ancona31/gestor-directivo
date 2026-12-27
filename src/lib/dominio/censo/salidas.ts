@@ -12,9 +12,19 @@ import type {
   MedioEgreso,
   DecisionPendiente,
 } from "./tipos";
-import { paredMerida, instanteDesdeParedMerida } from "../fechas";
+import { instanteDePared } from "../corte-guardia";
+import { fechaEnZona, paredEnZona } from "../fechas";
+import { ahoraDelServidor } from "../reloj";
+import { diasHasta, sumarDias } from "./alta";
 import { ETIQUETA_EGRESO, ETIQUETA_MEDIO_EGRESO, textoPendiente, ETIQUETA_VIA } from "./etiquetas";
-import type { MotivoDetencion, FilaCenso, SeccionEntrega } from "./fila";
+import type {
+  CirugiaAparte,
+  CirugiaDeLaEntrega,
+  EntregaDeGuardiaCrudo,
+  FilaCenso,
+  MotivoDetencion,
+  SeccionEntrega,
+} from "./fila";
 import { type SalidaDeUnidad, horaCorta, queYDonde, fueraSinCama } from "./fuera";
 import { formatoDiagnostico, formatoProcedimiento } from "./diagnostico";
 import { avisosDelIngreso, faltanDelIngreso } from "./por-completar";
@@ -24,6 +34,9 @@ import { camaAjena } from "./reglas";
 import { duracionCorta } from "./antiguedad";
 import { textoLaboratorio } from "./laboratorios";
 import { CAUSA_SIN_AMBULANCIA } from "./demora";
+
+/** Así empieza lo que contesta la base si otro egreso llegó antes (1376): quién, cuándo y qué quedó. */
+export const YA_ESTABA_EGRESADO = "Ya estaba egresado";
 
 export const OTRA = "__otra";
 export const DESPUES = "__despues";
@@ -74,28 +87,51 @@ export function destinoElegido(a: Respuestas, pre = ""): string | undefined {
   return valor(a, `${pre}ud`)?.trim() || undefined;
 }
 
-/** Fechas de un toque para el traslado a otra unidad: hoy y los tres días siguientes (Mérida). */
-export function fechasProximas(ahora: Date): { valor: string; titulo: string }[] {
-  const dia = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: "America/Merida" }); // AAAA-MM-DD
-  const bonita = (d: Date) =>
-    d.toLocaleDateString("es-MX", {
+/** Fechas de un toque para el traslado a otra unidad: hoy y los tres días siguientes (los del hospital). */
+export function fechasProximas(
+  ahora: Date,
+  zona?: string | null,
+): { valor: string; titulo: string }[] {
+  const hoy = fechaEnZona(ahora, zona);
+  return [0, 1, 2, 3].map((n) => {
+    const valor = sumarDias(hoy, n);
+    const bonita = new Date(`${valor}T12:00:00Z`).toLocaleDateString("es-MX", {
       weekday: "short",
       day: "numeric",
       month: "short",
-      timeZone: "America/Merida",
+      timeZone: "UTC",
     });
-  return [0, 1, 2, 3].map((n) => {
-    const d = new Date(ahora.getTime() + n * 86_400_000);
-    const pre = n === 0 ? "Hoy · " : n === 1 ? "Mañana · " : "";
-    return { valor: dia(d), titulo: `${pre}${bonita(d)}` };
+    return { valor, titulo: `${n === 0 ? "Hoy · " : n === 1 ? "Mañana · " : ""}${bonita}` };
   });
+}
+
+const NOMBRE_DIA: Readonly<Record<number, string>> = {
+  [-1]: "Mañana",
+  0: "Hoy",
+  1: "Ayer",
+  2: "Antier",
+};
+
+/** Un día (AAAA-MM-DD) en palabras: «Mañana», «Hoy», «Ayer», «Antier» o «vie 25 de dic». */
+export function diaEnPalabras(dia: string, ahora: Date, zona?: string | null): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dia)) return dia;
+  const hace = diasHasta(dia, fechaEnZona(ahora, zona));
+  return (
+    NOMBRE_DIA[hace] ??
+    new Date(`${dia}T12:00:00Z`).toLocaleDateString("es-MX", {
+      weekday: "short",
+      day: "numeric",
+      month: "short",
+      timeZone: "UTC",
+    })
+  );
 }
 
 export const HORAS_TERCER_NIVEL = ["07:00", "08:00", "09:00", "10:00", "12:00"] as const;
 
-/** "2026-11-30" + "08:00" → instante ISO en hora de Mérida (UTC−6, sin horario de verano). */
-export function instanteMerida(fecha: string, hora: string): string {
-  return new Date(`${fecha}T${hora}:00-06:00`).toISOString();
+/** "2026-11-30" + "08:00" → instante ISO de esa hora en la unidad (sin zona, la de fábrica). */
+export function instanteMerida(fecha: string, hora: string, zona?: string | null): string {
+  return instanteDePared(fecha, hora, zona).toISOString();
 }
 
 // ── Salida del operado ─────────────────────────────────────────────────────────
@@ -123,6 +159,8 @@ export interface ContextoSalida {
   /** "mañana 14:20" (24 h después de la salida de quirófano); la base fija el reloj. */
   prealtaEstimada: string | null;
   ahora: Date;
+  /** Zona de la unidad. */
+  zona?: string | null;
   /** Lista de unidades de destino del jefe (traslado a otra unidad). */
   unidadesDestino?: readonly string[];
   /** Servicios y cama para "A cargo de otro servicio". */
@@ -153,14 +191,14 @@ export function planOtroServicio(
   };
 }
 
-export function planTercerNivel(a: Respuestas, pre = ""): OperacionSalida[] {
+export function planTercerNivel(a: Respuestas, pre = "", zona?: string | null): OperacionSalida[] {
   const fecha = valor(a, `${pre}tf`) ?? "";
   const hora = valor(a, `${pre}th`) ?? "08:00";
   const folio = a[`${pre}tfo`];
   const ops: OperacionSalida[] = [
     {
       tipo: "tercer_nivel",
-      fecha: instanteMerida(fecha, hora),
+      fecha: instanteMerida(fecha, hora, zona),
       folio: folio && folio !== DESPUES ? folio.trim().toUpperCase() : undefined,
       destino: destinoElegido(a, pre),
     },
@@ -182,7 +220,7 @@ export function planSalida(a: Respuestas, c: ContextoSalida): OperacionSalida[] 
     if (m === "Se agravó" && a.gq === "si")
       ops.push({ tipo: "grave", motivo: valor(a, "s_gm") ?? "" });
     if (m === "A cargo de otro servicio") ops.push(planOtroServicio(a, "s_"));
-    if (m === "Espera de traslado a otra unidad") ops.push(...planTercerNivel(a, "s_"));
+    if (m === "Espera de traslado a otra unidad") ops.push(...planTercerNivel(a, "s_", c.zona));
   } else {
     ops.push({ tipo: "salida", salida });
   }
@@ -226,6 +264,8 @@ export interface ContextoEgreso {
   ingresoEn?: string;
   /** Reloj del embudo (al abrirlo): las horas relativas y «Ahora» salen de aquí. */
   ahora?: Date;
+  /** Zona de la unidad: en ella se cuentan hoy, ayer y antier. */
+  zona?: string | null;
   /** Protocolo prequirúrgico abierto y sin operarse (candado de alta, 0421). */
   protocoloPendiente?: boolean;
   /**
@@ -353,27 +393,25 @@ export function egresoSinRevision(
   );
 }
 
-/** "hoy 05:30" / "ayer 23:50" / "antier 23:50" / "27/11 23:50" (hora de Mérida) para el resumen. */
-export function textoHoraEgreso(iso: string, ahora: Date): string {
-  const pared = paredMerida(new Date(iso));
+/** "hoy 05:30" / "ayer 23:50" / "antier 23:50" / "27/11 23:50" (zona de la unidad) para el resumen. */
+export function textoHoraEgreso(iso: string, ahora: Date, zona?: string | null): string {
+  const pared = paredEnZona(new Date(iso), zona);
   const dia = pared.slice(0, 10);
   const hhmm = pared.slice(11, 16);
-  const [hoy, ayer, antier] = diasHaciaAtras(ahora);
+  const [hoy, ayer, antier] = diasHaciaAtras(ahora, zona);
   if (dia === hoy) return `hoy ${hhmm}`;
   if (dia === ayer) return `ayer ${hhmm}`;
   if (dia === antier) return `antier ${hhmm}`;
   return `${dia.slice(8, 10)}/${dia.slice(5, 7)} ${hhmm}`;
 }
 
-/** Hoy, ayer y antier (AAAA-MM-DD, calendario de Mérida). */
-function diasHaciaAtras(ahora: Date): [string, string, string] {
-  const hoy = paredMerida(ahora).slice(0, 10);
+/** Hoy, ayer y antier (AAAA-MM-DD, calendario de la unidad). */
+function diasHaciaAtras(ahora: Date, zona?: string | null): [string, string, string] {
+  const hoy = fechaEnZona(ahora, zona);
   const menos = (n: number) =>
     new Date(Date.parse(`${hoy}T12:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
   return [hoy, menos(1), menos(2)];
 }
-
-const NOMBRE_DIA = ["Hoy", "Ayer", "Antier"] as const;
 
 /**
  * Días que ofrece «Otra hora» (hasta 72 h atrás, decisión del dueño): hoy, ayer y antier, sin los
@@ -382,9 +420,10 @@ const NOMBRE_DIA = ["Hoy", "Ayer", "Antier"] as const;
 export function diasDelEgreso(
   ahora: Date,
   ingresoEn?: string,
+  zona?: string | null,
 ): { valor: string; titulo: string; descripcion: string }[] {
-  const ingreso = ingresoEn ? paredMerida(new Date(ingresoEn)).slice(0, 10) : "";
-  return diasHaciaAtras(ahora)
+  const ingreso = ingresoEn ? fechaEnZona(new Date(ingresoEn), zona) : "";
+  return diasHaciaAtras(ahora, zona)
     .map((dia, i) => ({
       valor: dia,
       titulo: NOMBRE_DIA[i],
@@ -398,37 +437,63 @@ export function diasDelEgreso(
     .filter((d) => d.valor >= ingreso);
 }
 
-/** El día elegido en «Otra hora» (hoy si no se preguntó). */
-export function diaElegido(a: Respuestas, ahora: Date): string {
-  return a.hora_dia ?? paredMerida(ahora).slice(0, 10);
+/**
+ * El día de «Otra hora». Si no se preguntó (solo podía ser hoy) y con la hora ya escrita pasó la
+ * medianoche, es el único día en que esa hora sirve; `null` si hay que preguntarlo.
+ */
+export function diaElegido(
+  a: Respuestas,
+  ahora: Date,
+  zona?: string | null,
+  ingresoEn?: string,
+): string | null {
+  if (a.hora_dia) return a.hora_dia;
+  const dias = diasDelEgreso(ahora, ingresoEn, zona);
+  if (dias.length <= 1) return fechaEnZona(ahora, zona);
+  const sirven = dias.filter(
+    (d) => !motivoHoraEgreso(horaDelDia(d.valor, a.hora_txt ?? "", zona), ahora, ingresoEn, zona),
+  );
+  return sirven.length === 1 ? sirven[0].valor : null;
 }
 
-/** «Otra hora»: el día elegido + "HH:MM" escrita (hora de Mérida) → instante; null si no es válida. */
-export function horaDelDia(dia: string, hhmm: string): Date | null {
+/** «Otra hora»: el día elegido + "HH:MM" escrita (zona de la unidad) → instante; null si no es válida. */
+export function horaDelDia(dia: string, hhmm: string, zona?: string | null): Date | null {
   const m = /^(\d{2}):(\d{2})$/.exec(hhmm.trim());
   if (!m || Number(m[1]) > 23 || Number(m[2]) > 59) return null;
-  return instanteDesdeParedMerida(`${dia}T${m[1]}:${m[2]}`);
+  return instanteDePared(dia, `${m[1]}:${m[2]}`, zona);
 }
 
 /**
  * Por qué la hora escrita no sirve (la base dice lo mismo): futura, anterior al ingreso o de hace
  * más de 72 h. null si sirve.
  */
-export function motivoHoraEgreso(t: Date | null, ahora: Date, ingresoEn?: string): string | null {
+export function motivoHoraEgreso(
+  t: Date | null,
+  ahora: Date,
+  ingresoEn?: string,
+  zona?: string | null,
+): string | null {
   if (!t) return "Escribe la hora (HH:MM).";
   if (t.getTime() > ahora.getTime()) return "Esa hora todavía no pasa: nunca una hora futura.";
   if (ingresoEn && t.getTime() < Date.parse(ingresoEn))
-    return `Es anterior al ingreso (${textoHoraEgreso(ingresoEn, ahora)}).`;
+    return `Es anterior al ingreso (${textoHoraEgreso(ingresoEn, ahora, zona)}).`;
   if (ahora.getTime() - t.getTime() > 72 * 3_600_000)
     return "No puede ser de hace más de 72 horas.";
   return null;
 }
 
 /** Instante declarado (ISO) o null si es «Ahora» (la base pone la hora del servidor). */
-export function egresoDeclarado(a: Respuestas, ahora: Date): string | null {
+export function egresoDeclarado(
+  a: Respuestas,
+  ahora: Date,
+  zona?: string | null,
+  ingresoEn?: string,
+): string | null {
   if (!a.hora || a.hora === AHORA_EGRESO) return null;
-  if (a.hora === OTRA)
-    return horaDelDia(diaElegido(a, ahora), a.hora_txt ?? "")?.toISOString() ?? null;
+  if (a.hora === OTRA) {
+    const dia = diaElegido(a, ahora, zona, ingresoEn);
+    return dia ? (horaDelDia(dia, a.hora_txt ?? "", zona)?.toISOString() ?? null) : null;
+  }
   return a.hora;
 }
 
@@ -497,7 +562,7 @@ export function planEgreso(a: Respuestas, c: ContextoEgreso): PlanEgreso {
           ? valor(a, "cs")
           : undefined,
     cama: tipo === "cambio_servicio" ? camaDestinoElegida(a, c) : undefined,
-    egresoEn: egresoDeclarado(a, c.ahora ?? new Date()) ?? undefined,
+    egresoEn: egresoDeclarado(a, c.ahora ?? ahoraDelServidor(), c.zona, c.ingresoEn) ?? undefined,
   };
 }
 
@@ -601,14 +666,8 @@ export function camaElegida(a: Respuestas): string | null {
 type FilaEntrega = FilaCenso & {
   salidas_guardia?: SalidaDeUnidad[];
   laboratorios_guardia?: { nombre: string; valor: string; unidad: string | null }[];
-  cirugia_guardia?: {
-    procedimiento: string | null;
-    procedimiento_cie9?: string | null;
-    fue_la_planeada: boolean | null;
-    sangrado_ml: number | null;
-    paciente_estable: boolean | null;
-    cirujano: string | null;
-  };
+  cirugias_guardia?: CirugiaDeLaEntrega[];
+  cirugia_guardia?: CirugiaDeLaEntrega;
   /** Sección «graves» (0330): las otras secciones donde estaría. */
   tambien?: SeccionEntrega[];
   /** Ya egresó (0969): sigue en la entrega de su guardia. */
@@ -619,13 +678,8 @@ const sexoTexto = (s: "M" | "F" | null) =>
   s === "F" ? "Femenino" : s === "M" ? "Masculino" : "Paciente";
 const fmt1 = (v: number) => v.toFixed(1);
 
-function hora(iso: string): string {
-  return new Date(iso).toLocaleTimeString("es-MX", {
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-    timeZone: "America/Merida",
-  });
+function hora(iso: string, zona?: string | null): string {
+  return paredEnZona(new Date(iso), zona).slice(11, 16);
 }
 
 function diagnosticoDe(f: FilaCenso): string {
@@ -695,12 +749,23 @@ function parrafoPorCompletar(f: FilaCenso): string[] {
   return avisos.length ? [`${avisos.join(". ")}.`] : [];
 }
 
+/** Con qué hora y zona se dicen «hoy», «ayer» y las horas de la entrega. */
+export interface RelojEntrega {
+  ahora: Date;
+  zona?: string | null;
+}
+
 /**
  * Párrafos de la tarjeta de lectura (se leen en voz alta), según la sección. Generados de los
  * datos del paciente; la primera línea es sexo y edad.
  */
-export function parrafosEntrega(f: FilaEntrega, seccion: SeccionEntrega): string[] {
-  if (seccion === "graves") return parrafosGrave(f);
+export function parrafosEntrega(
+  f: FilaEntrega,
+  seccion: SeccionEntrega,
+  reloj: RelojEntrega = { ahora: ahoraDelServidor() },
+): string[] {
+  const { ahora, zona } = reloj;
+  if (seccion === "graves") return parrafosGrave(f, reloj);
   const p: string[] = [`${sexoTexto(f.paciente.sexo)} de ${f.paciente.edad} años.`];
   // «Lado por confirmar. Tratante por elegir.»: no son pendientes; si no se dicen aquí, se pierden.
   p.push(...parrafoPorCompletar(f));
@@ -708,17 +773,17 @@ export function parrafosEntrega(f: FilaEntrega, seccion: SeccionEntrega): string
   const egreso = f.egreso ?? null;
   if (egreso)
     p.push(
-      `Ya egresó (${(ETIQUETA_EGRESO[egreso.egreso_tipo] ?? "egreso").toLowerCase()}) ${cuando(egreso.egreso_en)}.`,
+      `Ya egresó (${(ETIQUETA_EGRESO[egreso.egreso_tipo] ?? "egreso").toLowerCase()}) ${cuando(egreso.egreso_en, ahora, zona)}.`,
     );
   // Espera cama (0193, 0410): dónde y desde cuándo, primero (es lo que el que recibe debe resolver).
   if (f.espera_cama)
     p.push(
-      `Espera cama ${dondeEspera(f.espera_cama)} desde ${horaCorta(f.espera_cama.desde).replace(/^(\d)/, "las $1")}${f.espera_cama.aproximada ? ", hora aproximada del ingreso" : ""} (${tiempoEsperaDe(f.espera_cama)}).`,
+      `Espera cama ${dondeEspera(f.espera_cama)} desde ${horaCorta(f.espera_cama.desde, ahora, zona).replace(/^(\d)/, "las $1")}${f.espera_cama.aproximada ? ", hora aproximada del ingreso" : ""} (${tiempoEsperaDe(f.espera_cama)}).`,
     );
   // Fuera de la unidad: se dice primero (con su cama apartada, o sin cama si se liberó).
   if (f.fuera)
     p.push(
-      `Está fuera de la unidad: ${minusculaInicial(queYDonde(f.fuera))}, desde ${horaCorta(f.fuera.salio_en).replace(/^(\d)/, "las $1")}${fueraSinCama(f) ? ", sin cama" : ""}.`,
+      `Está fuera de la unidad: ${minusculaInicial(queYDonde(f.fuera))}, desde ${horaCorta(f.fuera.salio_en, ahora, zona).replace(/^(\d)/, "las $1")}${fueraSinCama(f) ? ", sin cama" : ""}.`,
     );
   // Manejo conjunto (0556): la marca se dice siempre (no es un pendiente).
   if (f.manejo_conjunto) {
@@ -734,7 +799,7 @@ export function parrafosEntrega(f: FilaEntrega, seccion: SeccionEntrega): string
   const dx = minusculaInicial(diagnosticoDe(f));
   if (seccion === "ingresos") {
     p.push(
-      `Ingresó por ${ETIQUETA_VIA[f.via_ingreso].toLowerCase()} a las ${hora(f.ingreso_en)} con ${dx}.`,
+      `Ingresó por ${ETIQUETA_VIA[f.via_ingreso].toLowerCase()} a las ${hora(f.ingreso_en, zona)} con ${dx}.`,
     );
     if (camaAjena(f)) {
       const servicio =
@@ -760,24 +825,15 @@ export function parrafosEntrega(f: FilaEntrega, seccion: SeccionEntrega): string
     if (falta.length) p.push(`Le falta: ${falta.join(", ")}.`);
     else if (f.requiere_protocolo === false) p.push("No requiere protocolo prequirúrgico.");
     if (otros.length) p.push(`Pendiente: ${otros.join(", ")}.`);
-  } else if (seccion === "posoperados") {
-    const c = f.cirugia_guardia;
-    // El procedimiento con su código (1137), como el diagnóstico.
-    const proc = c?.procedimiento
-      ? formatoProcedimiento({ cie9: c.procedimiento_cie9, texto: c.procedimiento })
-      : f.cirugia?.procedimiento
-        ? formatoProcedimiento({
-            cie9: f.cirugia.procedimiento_cie9,
-            texto: f.cirugia.procedimiento,
-          })
-        : "cirugía";
-    p.push(`Se operó ayer: ${minusculaInicial(proc)}${c?.cirujano ? ` (${c.cirujano})` : ""}.`);
-    const sangro = c?.sangrado_ml ?? f.cirugia?.sangrado_ml;
-    p.push(
-      `${c?.paciente_estable === false ? "Salió inestable" : "Sin complicaciones"}${sangro !== null && sangro !== undefined ? `; sangró ${sangro} ml` : ""}.`,
-    );
+  } else if (seccion === "posoperados" || seccion === "por_operar") {
+    // Todas las de la guardia, en orden de entrada (Ángel, 26 dic; 1403): cada una con lo suyo. Sin
+    // ninguna, ingresó ya operado y su cirugía no está registrada: lo que diga el censo.
+    const cirugias = f.cirugias_guardia ?? (f.cirugia_guardia ? [f.cirugia_guardia] : []);
+    if (!cirugias.length) p.push(...parrafosCirugia(null, f.cirugia, reloj));
+    for (const c of cirugias) p.push(...parrafosCirugia(c, f.cirugia, reloj));
     const s = f.cirugia?.salida;
-    if (s || !egreso)
+    // La que no se ha cerrado todavía no tiene salida que marcar.
+    if (s || (!egreso && !sinCerrar(f)))
       p.push(
         s
           ? `Salida: ${s.salida === "en_evolucion" ? "en evolución" : s.salida}${s.motivo ? ` (${minusculaInicial(s.motivo)})` : ""}.`
@@ -806,7 +862,7 @@ export function parrafosEntrega(f: FilaEntrega, seccion: SeccionEntrega): string
       egreso
         ? "Estuvo en prealta en la guardia."
         : f.prealta_hasta
-          ? `Evoluciona bien; probablemente se va ${cuando(f.prealta_hasta)}.`
+          ? `Evoluciona bien; probablemente se va ${cuando(f.prealta_hasta, ahora, zona)}.`
           : "Evoluciona bien; probablemente se va en menos de 24 h.",
     );
     if (pend.length)
@@ -815,7 +871,7 @@ export function parrafosEntrega(f: FilaEntrega, seccion: SeccionEntrega): string
     p.push(`${diagnosticoDe(f)}.`);
     if (f.fuera)
       p.push(
-        `Lleva fuera ${duracionCorta(f.fuera.salio_en, new Date())}; ${
+        `Lleva fuera ${duracionCorta(f.fuera.salio_en, ahora)}; ${
           !fueraSinCama(f)
             ? "su cama sigue apartada"
             : f.fuera.cama_liberada
@@ -825,7 +881,7 @@ export function parrafosEntrega(f: FilaEntrega, seccion: SeccionEntrega): string
       );
     for (const s of f.salidas_guardia ?? [])
       p.push(
-        `Salió a ${minusculaInicial(queYDonde(s))} ${tramoSalida(s)}${s.cerrada_en ? ` (${duracionCorta(s.salio_en, s.cerrada_en)})` : ""}.`,
+        `Salió a ${minusculaInicial(queYDonde(s))} ${tramoSalida(s, reloj)}${s.cerrada_en ? ` (${duracionCorta(s.salio_en, s.cerrada_en)})` : ""}.`,
       );
     if (pend.length)
       p.push(`Pendiente: ${pend.map((x) => minusculaInicial(textoPendiente(x))).join(", ")}.`);
@@ -844,12 +900,129 @@ export function parrafosEntrega(f: FilaEntrega, seccion: SeccionEntrega): string
   return p;
 }
 
+/** «ayer a las 14:20 en la sala 3»: cuándo entró y dónde. "" si no se sabe. */
+function cuandoYDonde(c: CirugiaDeLaEntrega, { ahora, zona }: RelojEntrega): string {
+  const en = c.entrada_quirofano;
+  const ayer = en && sumarDias(fechaEnZona(new Date(en), zona), 1) === fechaEnZona(ahora, zona);
+  return [
+    en ? (ayer ? `ayer a las ${hora(en, zona)}` : cuando(en, ahora, zona)) : null,
+    c.sala ? `en ${/sala|quir/i.test(c.sala) ? "" : "la sala "}${c.sala}` : null,
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
+/** Tiene cirugías de la guardia y ninguna se ha cerrado: está por operar, no operado. */
+export const sinCerrar = (f: { cirugias_guardia?: CirugiaDeLaEntrega[] }): boolean =>
+  !!f.cirugias_guardia?.length && f.cirugias_guardia.every((c) => c.sin_cerrar);
+
+/** Una entrega ya la dijo y su cierre cambió después. */
+const CORREGIDA = "Corregida después de entregarse";
+
+/** «5 realizadas · 1 por operar»: las palabras de «Cómo va la guardia». */
+export function cuentaDeCirugias(c: { realizadas: number; por_operar: number }): string {
+  return (
+    [
+      c.realizadas ? `${c.realizadas} ${c.realizadas === 1 ? "realizada" : "realizadas"}` : null,
+      c.por_operar ? `${c.por_operar} por operar` : null,
+    ]
+      .filter(Boolean)
+      .join(" · ") || "Ninguna"
+  );
+}
+
+/**
+ * Por qué la cuenta es mayor que los renglones: «2 sin renglón: 1 programada que no ha entrado y 1 sin
+ * hora». null si cada cirugía de la cuenta trae el suyo.
+ */
+export function cirugiasSinRenglon(
+  e: Pick<EntregaDeGuardiaCrudo, "cirugias" | "cirugias_aparte" | "secciones">,
+): string | null {
+  if (!e.cirugias) return null;
+  // Una misma cirugía cuenta una vez, aunque su paciente salga en dos secciones.
+  const conRenglon = new Map(
+    [
+      ...e.secciones.flatMap((s) => s.pacientes.flatMap((p) => p.cirugias_guardia ?? [])),
+      ...(e.cirugias_aparte ?? []).filter((c) => !c.guardia),
+    ].map((c) => [c.cirugia_id, !!c.sin_cerrar]),
+  );
+  const abiertas = [...conRenglon.values()].filter(Boolean).length;
+  const programadas = Math.max(0, e.cirugias.por_operar - abiertas);
+  const sinHora = Math.max(0, e.cirugias.realizadas - (conRenglon.size - abiertas));
+  if (!programadas && !sinHora) return null;
+  const porQue = [
+    programadas
+      ? `${programadas} ${programadas === 1 ? "programada que no ha entrado" : "programadas que no han entrado"}`
+      : null,
+    sinHora ? `${sinHora} sin hora` : null,
+  ]
+    .filter(Boolean)
+    .join(" y ");
+  return `${programadas + sinHora} sin renglón: ${porQue}`;
+}
+
+/** Cómo salió: «Sin complicaciones; sangró 50 ml», la complicación escrita, o que sigue sin cierre. */
+function comoSalio(c: CirugiaDeLaEntrega | null, sangro: number | null | undefined): string {
+  if (c?.sin_cerrar) return "Falta registrar cómo terminó";
+  const partes = [
+    c?.paciente_estable === false ? "salió inestable" : null,
+    c?.complicaciones
+      ? `con complicaciones${c.complicaciones_texto ? `: ${minusculaInicial(c.complicaciones_texto.trim().replace(/\.$/, ""))}` : ""}`
+      : null,
+  ].filter((x) => x !== null);
+  if (!partes.length) partes.push("sin complicaciones");
+  if (sangro !== null && sangro !== undefined) partes.push(`sangró ${sangro} ml`);
+  const t = partes.join("; ");
+  return t[0].toUpperCase() + t.slice(1);
+}
+
+/** Una cirugía en la tarjeta de su paciente: cuándo, dónde, cuál, quién y cómo salió. */
+function parrafosCirugia(
+  c: CirugiaDeLaEntrega | null,
+  delCenso: FilaCenso["cirugia"],
+  reloj: RelojEntrega,
+): string[] {
+  // El procedimiento con su código (1137), como el diagnóstico.
+  const proc = c?.procedimiento
+    ? formatoProcedimiento({ cie9: c.procedimiento_cie9, texto: c.procedimiento })
+    : delCenso?.procedimiento
+      ? formatoProcedimiento({ cie9: delCenso.procedimiento_cie9, texto: delCenso.procedimiento })
+      : "cirugía";
+  return [
+    `${c?.sin_cerrar ? "Entró a quirófano" : "Se operó"} ${(c && cuandoYDonde(c, reloj)) || "ayer"}: ${minusculaInicial(proc)}${c?.cirujano ? ` (${c.cirujano})` : ""}.`,
+    // Una cirugía dice su sangrado, nunca el de otra del mismo paciente.
+    `${comoSalio(c, c ? c.sangrado_ml : delCenso?.sangrado_ml)}.`,
+    ...(c?.corregida ? [`${CORREGIDA}.`] : []),
+  ];
+}
+
+/** El renglón de una cirugía que no va en una tarjeta (1403): qué se operó y su detalle. */
+export function renglonCirugiaAparte(
+  c: CirugiaAparte,
+  reloj: RelojEntrega,
+): { procedimiento: string; detalle: string } {
+  const cuandoFue = cuandoYDonde(c, reloj);
+  return {
+    procedimiento: c.procedimiento
+      ? formatoProcedimiento({ cie9: c.procedimiento_cie9, texto: c.procedimiento })
+      : "Cirugía",
+    detalle: [
+      c.corregida ? CORREGIDA : null,
+      cuandoFue && cuandoFue[0].toUpperCase() + cuandoFue.slice(1),
+      c.cirujano,
+      comoSalio(c, c.sangrado_ml),
+    ]
+      .filter(Boolean)
+      .join(" · "),
+  };
+}
+
 /**
  * Un grave (0330): sale una sola vez, en «Graves». Lo de cada sección donde también estaría
  * (ingreso, cirugía de la guardia, alta…), sin repetir renglones; si no cae en ninguna, su
  * diagnóstico y sus pendientes. Por qué está grave lo dice la línea roja de la tarjeta.
  */
-function parrafosGrave(f: FilaEntrega): string[] {
+function parrafosGrave(f: FilaEntrega, reloj: RelojEntrega): string[] {
   // El motivo de gravedad ya va en rojo arriba del texto (y el chip «Grave»): no se repite.
   const p: string[] = [`${sexoTexto(f.paciente.sexo)} de ${f.paciente.edad} años.`];
   const tambien = (f.tambien ?? []).filter((s) => s !== "graves");
@@ -870,29 +1043,34 @@ function parrafosGrave(f: FilaEntrega): string[] {
   }
   const dx = diagnosticoDe(f).toLowerCase();
   const vistos = new Set(p);
-  for (const s of tambien)
-    for (const t of parrafosEntrega(f, s).slice(1)) {
+  for (const s of tambien) {
+    // Contra lo que ya dijeron las otras secciones: dos cirugías que salieron igual se dicen las dos.
+    const deEsta: string[] = [];
+    for (const t of parrafosEntrega(f, s, reloj).slice(1)) {
       // El diagnóstico solo, si otro renglón ya lo dijo (p. ej. «Ingresó … con S72.3 - …»).
       const soloDx = t.toLowerCase() === `${dx}.`;
       if (vistos.has(t) || (soloDx && p.some((x) => x.toLowerCase().includes(dx)))) continue;
-      vistos.add(t);
+      deEsta.push(t);
       p.push(t);
     }
+    deEsta.forEach((t) => vistos.add(t));
+  }
   return p;
 }
 
 /** "de 10:30 a 12:45" (o "de ayer 23:40 a 01:10"). */
-function tramoSalida(s: SalidaDeUnidad): string {
-  const a = horaCorta(s.salio_en);
-  return s.cerrada_en ? `de ${a} a ${horaCorta(s.cerrada_en)}` : `desde ${a}`;
+function tramoSalida(s: SalidaDeUnidad, { ahora, zona }: RelojEntrega): string {
+  const a = horaCorta(s.salio_en, ahora, zona);
+  return s.cerrada_en ? `de ${a} a ${horaCorta(s.cerrada_en, ahora, zona)}` : `desde ${a}`;
 }
 
-/** "hoy a las 14:20" · "mañana a las 08:00" · "el 2 dic a las 08:00" (Mérida). */
-export function cuando(iso: string, ahora = new Date()): string {
-  const dia = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: "America/Merida" });
+/** "hoy a las 14:20" · "mañana a las 08:00" · "el 2 dic a las 08:00" (zona de la unidad). */
+export function cuando(iso: string, ahora = ahoraDelServidor(), zona?: string | null): string {
   const d = new Date(iso);
-  const h = hora(iso);
-  if (dia(d) === dia(ahora)) return `hoy a las ${h}`;
-  if (dia(d) === dia(new Date(ahora.getTime() + 86_400_000))) return `mañana a las ${h}`;
-  return `el ${d.toLocaleDateString("es-MX", { day: "numeric", month: "short", timeZone: "America/Merida" })} a las ${h}`;
+  const h = hora(iso, zona);
+  const dia = fechaEnZona(d, zona);
+  const hoy = fechaEnZona(ahora, zona);
+  if (dia === hoy) return `hoy a las ${h}`;
+  if (dia === sumarDias(hoy, 1)) return `mañana a las ${h}`;
+  return `el ${new Date(`${dia}T12:00:00Z`).toLocaleDateString("es-MX", { day: "numeric", month: "short", timeZone: "UTC" })} a las ${h}`;
 }

@@ -11,8 +11,7 @@ vi.mock("@/lib/servidor/quirofano/programacion-publica", () => ({
 import { GET } from "@/app/api/quirofano/dia/[token]/route";
 
 const TOKEN = "a".repeat(43);
-const APAGADO =
-  "La programación de ese día terminó o el enlace se apagó. Pide el nuevo a quien te lo compartió.";
+const APAGADO = "Pide el actual a quien te lo compartió.";
 
 /** La página sin su programa: solo corre el guion, con la respuesta de verdad del servidor. */
 function abrirSinPrograma(leer: () => Promise<Response>) {
@@ -59,12 +58,12 @@ describe("la página del día si su programa no carga", () => {
     programacion.mockResolvedValue({ estado: "no_disponible" });
     const p = abrirSinPrograma(delServidor);
     await p.w.adelantoDelDia!.peticion;
-    expect(p.caja.innerHTML).toContain("<h1>Este enlace ya no está activo</h1>");
+    expect(p.caja.innerHTML).toContain("<h1>Este enlace no está activo</h1>");
     expect(p.caja.innerHTML).toContain(APAGADO);
     p.ver(false);
     p.ver(true);
     await vi.advanceTimersByTimeAsync(60_000);
-    expect(p.caja.innerHTML).toContain("Este enlace ya no está activo");
+    expect(p.caja.innerHTML).toContain("Este enlace no está activo");
     // El programa, si al fin carga, usa esa misma respuesta.
     expect((await p.w.adelantoDelDia!.peticion)?.programacion).toEqual({ estado: "no_disponible" });
   });

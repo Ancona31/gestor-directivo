@@ -12,7 +12,12 @@ import {
   type Jefatura,
 } from "./apoyo/supabase";
 import { esperarHidratacion } from "./apoyo/reposo";
-import { cierreAbiertoEnBD, relojEnVentanaEntrega } from "./apoyo/entrega";
+import {
+  CLAVE_VISPERA,
+  cierreAbiertoEnBD,
+  relojEnVentanaEntrega,
+  saldarLaVispera,
+} from "./apoyo/entrega";
 
 // Residentes aparte y guardias (0171–0175) contra el Supabase local, con datos ficticios: dos
 // plantillas separadas, alta de residente con su guardia, pantalla de Guardias, la entrega de
@@ -177,6 +182,7 @@ test("entrega de guardia a guardia: un residente de la guardia que entrega la ci
   page,
 }) => {
   const { j, residenteB } = await conDosGuardias();
+  saldarLaVispera(j.servicioId);
   // La base solo acepta el cierre de las 05:00 a las 07:00 siguientes (0330, 0592).
   test.skip(!cierreAbiertoEnBD(j.servicioId), "La base está fuera del horario de la entrega");
   // El acceso a la entrega solo se ve de las 05:00 a las 07:00 siguientes (2 dic, punto 3; 0592).
@@ -249,7 +255,7 @@ test("entrega de guardia a guardia: un residente de la guardia que entrega la ci
               left join public.guardias ge on ge.id = e.guardia_entrega_id
               left join public.guardias gr on gr.id = e.guardia_recibe_id
               join public.personal p on p.id = e.entrega_por
-             where e.servicio_id = '${j.servicioId}'`),
+             where e.servicio_id = '${j.servicioId}' and e.clave_idempotencia <> '${CLAVE_VISPERA}'`),
     )
     .toBe(`${entrega}>${recibe}|true|${quienCierra}|false`);
 
@@ -310,6 +316,7 @@ test("la guardia que recibe, los médicos de base y el jefe la recorren en lectu
   page,
 }) => {
   const { j, residenteB } = await conDosGuardias();
+  saldarLaVispera(j.servicioId);
   // El acceso a la entrega solo se ve de las 05:00 a las 07:00 siguientes (2 dic, punto 3; 0592).
   await relojEnVentanaEntrega(page, j.servicioId);
   const recibe = guardiaQueRecibe(j.servicioId);
@@ -374,7 +381,8 @@ test("la guardia que recibe, los médicos de base y el jefe la recorren en lectu
   await desdeHoy.click();
   await enLectura();
   expect(
-    psql(`select count(*) from public.entregas_guardia where servicio_id = '${j.servicioId}'`),
+    psql(`select count(*) from public.entregas_guardia
+             where servicio_id = '${j.servicioId}' and clave_idempotencia <> '${CLAVE_VISPERA}'`),
   ).toBe("0");
 });
 
@@ -382,6 +390,7 @@ test("una sola entrega por relevo: ya cerrada, el botón desaparece y dice «Ya 
   page,
 }) => {
   const { j, residenteB } = await conDosGuardias();
+  saldarLaVispera(j.servicioId);
   const recibe = guardiaQueRecibe(j.servicioId);
   const entrega = recibe === "A" ? "B" : "A";
   const quienCierra = entrega === "A" ? j.residente : residenteB;
@@ -411,7 +420,8 @@ test("una sola entrega por relevo: ya cerrada, el botón desaparece y dice «Ya 
   await expect(page.getByRole("button", { name: "Entregar guardia" })).toHaveCount(0);
   // Sigue habiendo una sola (la base rechaza otra del mismo relevo: 219_entrega_unica_corte.sql).
   expect(
-    psql(`select count(*) from public.entregas_guardia where servicio_id = '${j.servicioId}'`),
+    psql(`select count(*) from public.entregas_guardia
+             where servicio_id = '${j.servicioId}' and clave_idempotencia <> '${CLAVE_VISPERA}'`),
   ).toBe("1");
 });
 
@@ -419,6 +429,7 @@ test("«Recibido» desde la tarjeta «Ahora» de Hoy: un toque, sin abrir la ent
   page,
 }) => {
   const { j, residenteB } = await conDosGuardias();
+  saldarLaVispera(j.servicioId);
   const recibe = guardiaQueRecibe(j.servicioId);
   const entrega = recibe === "A" ? "B" : "A";
   const quienCierra = entrega === "A" ? j.residente : residenteB;
@@ -472,6 +483,7 @@ test("si toda la guardia que entrega faltó, la cierra la guardia que recibe y q
   page,
 }) => {
   const { j, residenteB } = await conDosGuardias();
+  saldarLaVispera(j.servicioId);
   const recibe = guardiaQueRecibe(j.servicioId);
   const entrega = recibe === "A" ? "B" : "A";
   const deLaQueEntrega = entrega === "A" ? j.residente : residenteB;
@@ -508,7 +520,7 @@ test("si toda la guardia que entrega faltó, la cierra la guardia que recibe y q
     .poll(() =>
       psql(`select e.cerro_quien_recibe || '|' || p.nombre_completo
               from public.entregas_guardia e join public.personal p on p.id = e.entrega_por
-             where e.servicio_id = '${j.servicioId}'`),
+             where e.servicio_id = '${j.servicioId}' and e.clave_idempotencia <> '${CLAVE_VISPERA}'`),
     )
     .toBe(`true|${deLaQueRecibe}`);
   // Su cierre es el acuse (0330): queda «recibida» por quien cerró, sin otro toque.

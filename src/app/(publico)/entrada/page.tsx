@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { Esqueleto, MarcaAutoria } from "@/componentes/ui";
+import { SIN_LEER } from "@/lib/acceso/sin-comprobar";
 import { hospitalDeEsteEquipo } from "@/lib/servidor/hospital";
 import { Entrada, type VistaInicial } from "./Entrada";
 
@@ -36,9 +37,16 @@ async function Contenido({
 }) {
   await connection();
   const parametros = await searchParams;
-  const hospital = await hospitalDeEsteEquipo();
+  const leido = await hospitalDeEsteEquipo();
+  const hospital = leido === SIN_LEER ? null : leido;
   const paso = parametros.paso;
   const inicial: VistaInicial =
     paso === "olvide" ? "olvide" : paso === "codigo" ? "codigo" : "nombre";
-  return <Entrada hospital={hospital?.nombre ?? null} inicial={inicial} />;
+  return (
+    <Entrada
+      hospital={hospital?.nombre ?? null}
+      hospitalSinLeer={leido === SIN_LEER || parametros.motivo === SIN_LEER}
+      inicial={inicial}
+    />
+  );
 }

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { ProveedorReloj } from "@/componentes/RelojDelHospital";
 import { Pantalla } from "@/componentes/ui";
 import {
   capturaDeLaPeticion,
@@ -21,7 +22,7 @@ export const metadata: Metadata = { title: "Censo" };
  * Censo del día: lista agrupada por estado en el teléfono y tabla densa en escritorio (solo la
  * cama queda fija), con búsqueda, filtros y la ficha simplificada del paciente. Piso cierra con
  * tabla y lista: las vistas Tarjetas y Tablero de la maqueta se quitaron (decisión del 1 dic). El
- * filtro «Egresos» lista los egresos del día natural (solo lectura, 0221).
+ * filtro «Egresos» lista los egresos desde el último corte (1376), con «Deshacer» a quien puede (1376).
  */
 export default function PaginaCenso({ searchParams }: PageProps<"/censo">) {
   const cargando = (
@@ -69,18 +70,20 @@ async function ContenidoCenso({ searchParams }: Pick<PageProps<"/censo">, "searc
       denso
     >
       {lectura.ok ? (
-        <Censo
-          censo={lectura.datos}
-          egresos={egresos}
-          miVista={miVista}
-          estiloImpreso={estiloImpreso}
-          esJefe={quien.esJefe}
-          tipo={quien.tipo ?? null}
-          yo={captura.personalId}
-          pacienteInicial={paciente}
-          pendienteInicial={paciente ? pendiente : null}
-          misPacientesInicial={mios}
-        />
+        <ProveedorReloj instante={lectura.datos.generadoEn} zona={lectura.datos.zonaHoraria}>
+          <Censo
+            censo={lectura.datos}
+            egresos={egresos}
+            miVista={miVista}
+            estiloImpreso={estiloImpreso}
+            esJefe={quien.esJefe}
+            tipo={quien.tipo ?? null}
+            yo={captura.personalId}
+            pacienteInicial={paciente}
+            pendienteInicial={paciente ? pendiente : null}
+            misPacientesInicial={mios}
+          />
+        </ProveedorReloj>
       ) : (
         <Pantalla titulo="Censo">
           <ErrorCarga mensaje={lectura.error} />

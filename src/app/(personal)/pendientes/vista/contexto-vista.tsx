@@ -51,10 +51,17 @@ export interface ValorVista {
   generadoEn: string | undefined;
   yo: string | null;
   delCenso: DelCenso;
+  /** El paciente en el censo: de ahí sale lo que tiene anotado (alergias, crónicas…). */
+  censoDe: (estanciaId: string) => PacienteDelCenso | undefined;
   pacienteDe: (estanciaId: string) => PacienteDeHoy | undefined;
   /** «62 a · Fractura de radio distal izquierdo» (del censo), o null. */
   detalleDe: (estanciaId: string) => string | null;
   disposicion: Disposicion;
+  /** El pendiente con su tarjeta abierta: uno a la vez. */
+  abierta: string | null;
+  abrir: (pendienteId: string | null) => void;
+  /** Recién hechos que siguen un momento donde estaban (`useSeAsienta`). */
+  enSuLugar: ReadonlySet<string>;
 }
 
 const Contexto = createContext<ValorVista | null>(null);

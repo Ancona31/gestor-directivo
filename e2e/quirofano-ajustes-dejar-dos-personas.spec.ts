@@ -3,6 +3,7 @@ import {
   cerrarTarjeta,
   entrarDosPersonas,
   entrarModerador,
+  sinEnVivo,
   tarjetaDeChoque,
 } from "./apoyo/dos-personas";
 import { uuid, type Escenario } from "./apoyo/mi-servicio-bloques";
@@ -23,7 +24,6 @@ const MEDIDAS = [
   ["390", { width: 390, height: 844 }],
 ] as const;
 
-const sinEnVivo = (page: Page) => page.routeWebSocket(/\/realtime\//, () => undefined);
 const dejar = async (page: Page, nombre: string) => {
   await tarjetaDeChoque(page).getByRole("button", { name: nombre }).click();
   await expect(tarjetaDeChoque(page)).toHaveCount(0);

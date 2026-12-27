@@ -8,13 +8,14 @@
  * tras «Regresó». Al salir se contesta si su cama se guarda o se libera (0191); si se liberó,
  * "Regresó" pide cama.
  */
+import { useRouter } from "next/navigation";
 import { useCallback, useMemo, useRef } from "react";
 import { EstadoResumen } from "@/componentes/ui";
 import { duracionCorta, horaCorta, queYDonde } from "@/lib/dominio/censo";
 import {
   deshacerFueraAccion,
   regresoAUnidadAccion,
-  saleDeUnidadAccion,
+  saleDeLaUnidadAccion,
 } from "@/app/(personal)/censo/[estancia]/acciones-salidas";
 import { EmbudoPasos } from "./EmbudoPasos";
 import {
@@ -37,6 +38,7 @@ import {
   type CamaDeRegreso,
 } from "./flujo-fuera";
 import { OTRA, type Respuestas } from "./flujo-salidas";
+import { useReloj } from "@/componentes/RelojDelHospital";
 import { noSabemos } from "@/lib/navegacion/acciones";
 
 const nuevaClave = () => crypto.randomUUID();
@@ -50,14 +52,17 @@ export function EmbudoFuera({
   /** Unidades de destino que teclea el jefe (más "Otra"). */
   unidades: readonly string[];
 }) {
-  const borrador = useBorradorSalida(p, "fuera", "Sale de la unidad");
+  const reloj = useReloj();
   const clave = useRef(nuevaClave());
-  const ahora = useMemo(() => new Date(), []);
+  const ahora = useMemo(() => reloj.ahora(), [reloj]);
   // Solo con cama propia se pregunta si se guarda (en espera o en cama ajena no hay qué guardar).
   const cama = p.camaAjena ? null : p.cama;
+  const router = useRouter();
+  // Si contestó por otra cama, el borrador no se retoma: se vuelve a preguntar por la que tiene.
+  const borrador = useBorradorSalida(p, cama ? `fuera-${cama}` : "fuera", "Sale de la unidad");
   const pasos = useCallback(
-    (a: Respuestas) => pasosFuera(a, unidades, ahora, cama),
-    [unidades, ahora, cama],
+    (a: Respuestas) => pasosFuera(a, unidades, ahora, cama, reloj.zona),
+    [unidades, ahora, cama, reloj.zona],
   );
   return (
     <ConHecho
@@ -72,7 +77,7 @@ export function EmbudoFuera({
           sinRevision={() => true}
           textoConfirmar={textoConfirmarFuera}
           abajoDelResumen={(a) => {
-            const guarda = planFuera(a, ahora).guardaCama;
+            const guarda = planFuera(a, ahora, reloj.zona).guardaCama;
             return (
               <EstadoResumen
                 color="gris"
@@ -88,17 +93,23 @@ export function EmbudoFuera({
             );
           }}
           alGuardar={async (a) => {
-            const plan = planFuera(a, new Date());
+            const plan = planFuera(a, reloj.ahora(), reloj.zona);
             if (a.fh === OTRA && !plan.salioEn)
               return { ok: false, codigo: "dato", error: "Revisa la hora de salida." };
-            const r = await saleDeUnidadAccion(p.estanciaId, plan, clave.current).catch(noSabemos);
+            const r = await saleDeLaUnidadAccion(
+              p.estanciaId,
+              { ...plan, cama },
+              clave.current,
+            ).catch(noSabemos);
+            // Ya no tiene esa cama: la hoja se pone al día con la que tiene.
+            if (!r.ok && r.codigo === "regla") router.refresh();
             if (r.ok)
               listo({
                 titulo: "Fuera de la unidad",
                 detalle: [
                   p.nombre,
                   queYDonde(r.valor),
-                  `desde ${horaCorta(r.valor.salio_en)}`,
+                  `desde ${horaCorta(r.valor.salio_en, reloj.ahora(), reloj.zona)}`,
                   textoCamaAlSalir(cama, plan.guardaCama)?.replace(/^Su/, "su") ?? null,
                 ]
                   .filter(Boolean)
@@ -141,19 +152,20 @@ export function EmbudoRegreso({
   /** Vino del botón "Regresó" (hora = ahora): solo se pregunta la cama. */
   horaAhora?: boolean;
 }) {
+  const reloj = useReloj();
   const borrador = useBorradorSalida(p, "regreso", "Regresó");
   const clave = useRef(nuevaClave());
-  const ahora = useMemo(() => new Date(), []);
+  const ahora = useMemo(() => reloj.ahora(), [reloj]);
   const inicial = useMemo<Respuestas>(
     () => (pideCama && horaAhora ? { rh: AHORA } : {}),
     [pideCama, horaAhora],
   );
   const pasos = useCallback(
     (a: Respuestas) =>
-      pasosRegreso(a, ahora, salioEn, pideCama).map((x, i) =>
+      pasosRegreso(a, ahora, salioEn, pideCama, reloj.zona).map((x, i) =>
         i === 0 ? { ...x, ayuda: `${queDonde} · ${x.ayuda ?? ""}`.trim() } : x,
       ),
-    [ahora, salioEn, queDonde, pideCama],
+    [ahora, salioEn, queDonde, pideCama, reloj.zona],
   );
   return (
     <ConHecho
@@ -171,7 +183,7 @@ export function EmbudoRegreso({
             const v = a.rh ?? o?.valor;
             let regresoEn: string | null = null;
             if (v !== AHORA) {
-              regresoEn = horaElegida(a, "rh", new Date());
+              regresoEn = horaElegida(a, "rh", reloj.ahora(), reloj.zona);
               if (!regresoEn)
                 return { ok: false, codigo: "dato", error: "Revisa la hora de regreso." };
             }

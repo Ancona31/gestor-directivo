@@ -63,7 +63,8 @@ export async function altaMedicoBase(
     p_entra_al_rol: Boolean(d.entraAlRol),
     p_clave: clave,
   });
-  if (error || !data) return mal(error ? mensajeDeBase(error) : "No se pudo guardar.");
+  if (error) return malPorChoque(error) ?? mal(mensajeDeBase(error));
+  if (!data) return mal("No se pudo guardar.");
   return bien({ id: data });
 }
 
@@ -100,16 +101,18 @@ export async function altaResidente(
     p_fin_rotacion: fin,
     p_clave: clave,
   });
-  if (error || !data)
-    return mal(
-      error && codigoDeSqlstate(error.code) === "dato_invalido"
-        ? error.message.includes("guardia")
-          ? "Elige una guardia activa."
-          : "La fecha de fin ya pasó."
-        : error
+  if (error)
+    return (
+      malPorChoque(error) ??
+      mal(
+        codigoDeSqlstate(error.code) !== "dato_invalido"
           ? mensajeDeBase(error)
-          : "No se pudo guardar.",
+          : error.message.includes("guardia")
+            ? "Elige una guardia activa."
+            : "La fecha de fin ya pasó.",
+      )
     );
+  if (!data) return mal("No se pudo guardar.");
   return bien({ id: data });
 }
 
@@ -209,9 +212,12 @@ export async function cambiarActivo(
       })
     : await app.rpc("fn_baja_persona", { p_persona: id, p_clave: clave, p_cambio: deshace });
   if (error)
-    return codigoDeSqlstate(error.code) === "conflicto_version"
-      ? malRefrescando(CHOQUE)
-      : mal(mensajeDeBase(error));
+    return (
+      malPorChoque(error) ??
+      (codigoDeSqlstate(error.code) === "conflicto_version"
+        ? malRefrescando(CHOQUE)
+        : mal(mensajeDeBase(error)))
+    );
   const quedo = data as unknown as { igual: boolean; lugar: number | null; cambio: number };
   return bien({
     igual: quedo.igual,
@@ -241,10 +247,13 @@ export async function guardarDias(
     p_clave: proteccion?.clave,
   });
   if (error)
-    return mal(
-      codigoDeSqlstate(error.code) === "no_encontrado"
-        ? "No se encontró a la persona."
-        : mensajeDeBase(error),
+    return (
+      malPorChoque(error) ??
+      mal(
+        codigoDeSqlstate(error.code) === "no_encontrado"
+          ? "No se encontró a la persona."
+          : mensajeDeBase(error),
+      )
     );
   return bien(data as unknown as { anteriores: number[]; quedaron: number[] });
 }
@@ -264,29 +273,19 @@ export async function registrarAusencia(
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d.desde) || !/^\d{4}-\d{2}-\d{2}$/.test(d.hasta))
     return mal("Elige las fechas.");
   if (d.hasta < d.desde) return mal("La fecha final no puede ser anterior a la de inicio.");
-  const { data, error } = await s.cliente
-    .from("ausentismos")
-    .insert({
-      unidad_id: s.jefe.unidadId,
-      servicio_id: s.jefe.servicioId,
-      personal_id: d.personaId,
-      tipo: d.tipo,
-      desde: d.desde,
-      hasta: d.hasta,
-    })
-    .select("id")
-    .single();
+  const { data, error } = await s.cliente.schema("app").rpc("fn_guardar_ausencia", {
+    // El generador no sabe que admite nulo: nulo es «nueva».
+    p_id: null as unknown as string,
+    p_persona: d.personaId,
+    p_datos: { tipo: d.tipo, desde: d.desde, hasta: d.hasta, suplente: null },
+  });
   if (error || !data) return mal(error ? mensajeDeBase(error) : "No se pudo guardar.");
-  return bien({ id: data.id });
+  return bien({ id: (data as unknown as { id: string }).id });
 }
 
 /** Anula una ausencia (no se borra: queda en la bitácora). */
 export async function anularAusencia(s: SesionJefe, id: string): Promise<Salida> {
-  const { error } = await s.cliente
-    .from("ausentismos")
-    .update({ anulado_en: new Date().toISOString() })
-    .eq("id", id)
-    .is("anulado_en", null);
+  const { error } = await s.cliente.schema("app").rpc("fn_quitar_ausencia", { p_id: id });
   if (error) return mal(mensajeDeBase(error));
   return bien(undefined);
 }

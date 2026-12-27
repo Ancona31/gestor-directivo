@@ -23,6 +23,7 @@ import {
   SONDEO_MINIMO_MS,
   VERSION_APP,
 } from "@/lib/navegacion/version-nueva";
+import { casilla } from "@/lib/navegacion/pestana";
 
 /** Lo que se ve antes de recargar tras un error de versión: lo justo para que el aviso se lea. */
 const ESPERA_ANTES_DE_RECARGAR_MS = 1_200;
@@ -33,21 +34,9 @@ const FALLO_VISIBLE_MS = 6_000;
 /** Evento interno: cambió la ruta (lo lanza VigiaRuta). */
 const EVENTO_RUTA = "gestor:ruta";
 
-function leerSesion(clave: string): string | null {
-  try {
-    return sessionStorage.getItem(clave);
-  } catch {
-    return null;
-  }
-}
-
-function escribirSesion(clave: string, valor: string) {
-  try {
-    sessionStorage.setItem(clave, valor);
-  } catch {
-    /* Sin almacenamiento: recarga igual (a lo sumo, una vez más). */
-  }
-}
+// Sin almacenamiento: recarga igual (a lo sumo, una vez más).
+const HACIA = casilla(CLAVE_RECARGA_HACIA);
+const ULTIMA = casilla(CLAVE_ULTIMA_RECARGA);
 
 /** Recarga pendiente: por un error de versión (con aviso) o porque el sondeo vio otra versión (sola). */
 interface Pendiente {
@@ -96,9 +85,8 @@ export function AvisoVersionNueva() {
       const p = pendiente.current;
       if (!p) return;
       const ahora = Date.now();
-      escribirSesion(CLAVE_ULTIMA_RECARGA, String(ahora));
-      if (p.hacia)
-        escribirSesion(CLAVE_RECARGA_HACIA, JSON.stringify({ hacia: p.hacia, en: ahora }));
+      ULTIMA.poner(String(ahora));
+      if (p.hacia) HACIA.poner(JSON.stringify({ hacia: p.hacia, en: ahora }));
       window.location.reload();
     };
 
@@ -114,8 +102,8 @@ export function AvisoVersionNueva() {
       dejarDeEsperar();
       const ahora = Date.now();
       const sinBucle = p.hacia
-        ? puedeRecargarHacia(p.hacia, leerRecargaHacia(leerSesion(CLAVE_RECARGA_HACIA)), ahora)
-        : puedeRecargarSola(Number(leerSesion(CLAVE_ULTIMA_RECARGA) ?? Number.NaN), ahora);
+        ? puedeRecargarHacia(p.hacia, leerRecargaHacia(HACIA.leer()), ahora)
+        : puedeRecargarSola(Number(ULTIMA.leer() ?? Number.NaN), ahora);
       if (!sinBucle) {
         // Ya se recargó hacia esa versión y no llegó: no se insiste. Si fue por un error, la
         // persona ve el aviso con «Recargar»; si fue del sondeo, nada (sin aviso obligatorio).

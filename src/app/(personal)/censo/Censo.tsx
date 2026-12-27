@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ahoraDelServidor } from "@/lib/dominio/reloj";
 import {
   AlertaClinica,
   BarraBusqueda,
@@ -47,6 +48,7 @@ import {
   SIEMPRE_PRENDIDAS,
   sonApagadasDeFabrica,
   type EstadoVisible,
+  conPendientesAbiertos,
 } from "@/lib/dominio/censo";
 import {
   COLUMNA_TAREA,
@@ -112,9 +114,17 @@ import { TarjetaPaciente } from "../_piso/TarjetaPaciente";
 import { useLlevarAlPendiente } from "../_piso/llevar-al-pendiente";
 import { FranjaAsignados, MarcaParaTi, useAbrirAsignado, useAsignados } from "../_piso/Asignados";
 import { marcaParaTi } from "@/lib/dominio/asignados";
-import { CajaCama, CLASE_TEXTO_CAMA_AJENA, fechaCorta, plural, textoCama } from "../_piso/piezas";
+import {
+  CajaCama,
+  CLASE_TEXTO_CAMA_AJENA,
+  conComparteCama,
+  fechaCorta,
+  MarcaComparteCama,
+  plural,
+  textoCama,
+} from "../_piso/piezas";
 
-/** «Egresos»: los egresos del día natural, solo lectura (0221), en lugar de los internados. */
+/** «Egresos»: los egresos desde el último corte, las 07:00 (0221, 1376), en lugar de los internados. */
 type Filtro = "todos" | "pendientes" | "estancia" | "sin_actualizar" | "egresos";
 
 /*
@@ -157,7 +167,7 @@ const TAMANOS_CELDA_CAMA: TamanosCama = {
  * se ocultan. El orden del resto es el del servicio (lo dicta el jefe, 0206): aquí van en el de
  * fábrica y `ordenarSegun` las acomoda.
  */
-function crearColumnas(ctx: ContextoVista): ColumnaDatos<PacienteDelCenso>[] {
+function crearColumnas(ctx: ContextoVista, zona: string | null): ColumnaDatos<PacienteDelCenso>[] {
   const medicos = ctx.medicos;
   const lista: ColumnaDatos<PacienteDelCenso>[] = [
     {
@@ -239,6 +249,7 @@ function crearColumnas(ctx: ContextoVista): ColumnaDatos<PacienteDelCenso>[] {
           {p.espera_cama && faltanDelIngreso(p).length ? (
             <span className="text-pie text-texto-secundario">{textoEsperaCama(p.espera_cama)}</span>
           ) : null}
+          <MarcaComparteCama p={p} />
           {/* Manejo conjunto (0556): la marca a la vista, bajo el nombre. */}
           {p.manejo_conjunto ? (
             <MarcaConjunto conjunto={p.manejo_conjunto} className="self-start" />
@@ -356,7 +367,7 @@ function crearColumnas(ctx: ContextoVista): ColumnaDatos<PacienteDelCenso>[] {
             <ChipEstado
               estado={p.estadoEfectivo}
               atencion={!!p.alertaTiempo}
-              cirugia={{ fecha: p.cirugia?.fecha_programada, ahora: new Date() }}
+              cirugia={{ fecha: p.cirugia?.fecha_programada, ahora: ahoraDelServidor(), zona }}
             />
           </span>
         );
@@ -492,6 +503,7 @@ export function Censo(props: {
       esJefe={props.esJefe}
       rol={props.tipo ?? (props.esJefe ? "jefe" : null)}
       pacientes={props.censo.pacientes}
+      versionCenso={props.censo.generadoEn}
       cuotaAdjuntos={{
         archivos: props.censo.config.adjuntos_max_por_estancia,
         mb: props.censo.config.adjuntos_mb_por_estancia,
@@ -591,7 +603,8 @@ function Contenido({
   const [colapsadasOficial, setColapsadasOficial] = useState<string[]>([]);
   // Nombre corto de cada médico del censo («Dra. Cámara»), el mismo que en el impreso.
   const ctx = useMemo(() => contextoVista(censo.pacientes, yo), [censo.pacientes, yo]);
-  const columnas = useMemo(() => crearColumnas(ctx), [ctx]);
+  const zona = censo.zonaHoraria;
+  const columnas = useMemo(() => crearColumnas(ctx, zona), [ctx, zona]);
   const columnaTarea = useMemo(
     () => columnaTareaJefe((p) => setAgregarA({ id: p.estancia_id, abierto: true })),
     [],
@@ -664,16 +677,7 @@ function Contenido({
 
   // El conteo de pendientes descuenta los resueltos con un toque que aún no llegan del servidor.
   const pacientes = useMemo(
-    () =>
-      censo.pacientes.map((p) => {
-        const abiertos = p.pendientes.filter((x) => !piso.oculto(x.id));
-        if (abiertos.length === p.pendientes.length) return p;
-        return {
-          ...p,
-          pendientes: abiertos,
-          pendientesTexto: p.pendientesTexto.filter((_, i) => !piso.oculto(p.pendientes[i].id)),
-        };
-      }),
+    () => censo.pacientes.map((p) => conPendientesAbiertos(p, piso.oculto)),
     [censo.pacientes, piso],
   );
 
@@ -1315,7 +1319,7 @@ function Contenido({
               {[
                 ["Hospitalizados", c.hospitalizados],
                 ["Ingresos ayer", c.ingresos],
-                // Los de «Egresos de hoy» (día natural, 0221): el mismo número que la lista.
+                // Los de «Egresos de hoy» (desde el corte de las 07:00, 1376): el mismo número que la lista.
                 ["Egresos", egresos ? egresos.egresos.length : "—"],
                 ["Por egresar", c.pendientesDeEgresar],
                 ["Estancia > 7 d", c.estanciaProlongada.numero],
@@ -1538,7 +1542,8 @@ function FilaPaciente({ p, alAbrir }: { p: PacienteDelCenso; alAbrir: () => void
           </span>
         </span>
       }
-      detalle={
+      detalle={conComparteCama(
+        p,
         // Lo asignado a quien mira (0595) va arriba de la línea de datos: el nombre no se encoge.
         paraTi ? (
           <span className="flex min-w-0 flex-col items-start gap-0.5">
@@ -1570,8 +1575,8 @@ function FilaPaciente({ p, alAbrir }: { p: PacienteDelCenso; alAbrir: () => void
           </span>
         ) : (
           datos
-        )
-      }
+        ),
+      )}
       accesorio={
         p.pendientes.length > 0 || totalAdjuntos(p) > 0 ? (
           <span className="flex items-center gap-2">

@@ -39,8 +39,8 @@ begin
   perform pg_temp.soy('beto');
   execute pg_temp.elige(array_remove(abrio, cg), abrio);
   assert cg = any (pg_temp.marcados('ua')) and not uro = any (pg_temp.marcados('ua')) and pg_temp.t('nuevo')::text = any (pg_temp.marcados('ua'));
-  -- Repetida, su clave no vuelve a quitarlo.
-  execute pg_temp.elige(abrio, array_remove(abrio, cg), pg_temp.k('e1'));
+  -- Repetida, su clave no vuelve a quitarlo: le dice que ya está marcado (1478).
+  assert pg_temp.choque(pg_temp.elige(abrio, array_remove(abrio, cg), pg_temp.k('e1'))) like 'marcados|%|Beto';
   assert cg = any (pg_temp.marcados('ua'));
   execute pg_temp.elige(array_remove(abrio, uro), abrio);
   assert pg_temp.falla(format('select app.fn_elegir_servicios_hospital(%L, ''{"marcados": 1}'')', abrio)) ->> 'pista' = 'visto';
@@ -103,7 +103,7 @@ begin
   assert pg_temp.choque(format(q, 7, 3, 4, 20, '{"vpo": 6}', null)) = 'vpo|9|Ana';
   execute format(q, 7, 3, 4, 20, '{"vpo": 9}', null);
   perform pg_temp.soy('ana');
-  execute format(q, 9, 3, 3, 20, '{"vpo": 6}', pg_temp.k('v1'));
+  assert pg_temp.choque(format(q, 9, 3, 3, 20, '{"vpo": 6}', pg_temp.k('v1'))) = 'vpo|7|Beto';
   assert pg_temp.vigencias('sa') = '7|3|4|20', pg_temp.vigencias('sa');
   perform app.fn_configurar_vigencias_externa(6, 3, 3, 20);
   assert pg_temp.vigencias('sa') = '6|3|3|20', 'sin lo visto, como antes';
@@ -182,12 +182,12 @@ begin
   assert pg_temp.choque(format(q, '{"icono": "rodilla", "abreviatura": "Dob"}', '{"icono": "icono-1", "abreviatura": "Doa"}', null)) = 'icono|hueso|Ana';
   execute format(q, '{"abreviatura": "Dob"}', '{"abreviatura": "Doa"}', pg_temp.k('dora-s2'));
   assert pg_temp.sv('uro-a') like '%|Dob|%|hueso|t', pg_temp.sv('uro-a');
-  -- A Ana se le dice que fue ella, y su clave repetida no pisa a Ana.
+  -- A Ana se le dice que fue ella, y su clave repetida choca con lo de Ana.
   perform pg_temp.soy('ana');
   assert pg_temp.choque(format(q, '{"abreviatura": "Uro"}', '{"abreviatura": "Doa"}', null)) = 'abreviatura|Dob|Dora';
   execute format(q, '{"abreviatura": "Uro"}', '{"abreviatura": "Dob"}', null);
   perform pg_temp.soy('dora');
-  execute format(q, '{"abreviatura": "Dob"}', '{"abreviatura": "Doa"}', pg_temp.k('dora-s2'));
+  assert pg_temp.choque(format(q, '{"abreviatura": "Dob"}', '{"abreviatura": "Doa"}', pg_temp.k('dora-s2'))) = 'abreviatura|Uro|Ana';
   assert pg_temp.sv('uro-a') like '%|Uro|%', pg_temp.sv('uro-a');
   assert pg_temp.no_la_ve(format('select app.fn_mesa_guardar_servicio(%L, ''{"icono": null}'', null, ''{"icono": "y"}'')', pg_temp.t('uro-b')));
 end $$;

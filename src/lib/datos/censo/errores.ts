@@ -10,7 +10,13 @@
  * La clasificación vive en la pieza común (src/lib/datos/errores.ts, `clasificarError`); aquí
  * quedan los textos y los tipos del censo.
  */
-import { clasificarError, type CodigoError, type ErrorDeBase } from "@/lib/datos/errores";
+import { choqueDeError, type Choque } from "@/lib/dominio/guardado";
+import {
+  baseNoContesto,
+  clasificarError,
+  type CodigoError,
+  type ErrorDeBase,
+} from "@/lib/datos/errores";
 import {
   leerDetalleYaHecho,
   mensajeYaHecho,
@@ -28,6 +34,8 @@ export type CodigoErrorCenso =
   | "cuota_adjuntos"
   /** Otra persona ya lo cerró o ya cumplió su primer tiempo (0591): aviso amable, no error. */
   | "ya_hecho"
+  /** Dos guardados chocaron y este no quedó: se vuelve a intentar (1376). */
+  | "reintentar"
   | "desconocido";
 
 export class ErrorCenso extends Error {
@@ -35,18 +43,22 @@ export class ErrorCenso extends Error {
   readonly sqlstate: string | null;
   /** Con `codigo` «ya_hecho»: si ya se cerró o solo avanzó al segundo tiempo. */
   readonly yaHecho: YaHecho | null;
+  /** Otra persona cambió antes el dato, o hay que confirmar lo que se quita (1309): qué hay, quién y cuándo. */
+  readonly choque: Choque | null;
 
   constructor(
     codigo: CodigoErrorCenso,
     mensaje: string,
     sqlstate: string | null = null,
     yaHecho: YaHecho | null = null,
+    choque: Choque | null = null,
   ) {
     super(mensaje);
     this.name = "ErrorCenso";
     this.codigo = codigo;
     this.sqlstate = sqlstate;
     this.yaHecho = yaHecho;
+    this.choque = choque;
   }
 }
 
@@ -56,10 +68,18 @@ type ErrorPostgrest = ErrorDeBase & { message: string };
  * El resultado fallido de una acción con un ErrorCenso: el mensaje y, si otra persona ya lo hizo,
  * `yaHecho` para que la pantalla lo diga amable y vuelva a leer (0591).
  */
-export function fallaCenso(e: ErrorCenso): { ok: false; error: string; yaHecho?: YaHecho } {
-  return e.yaHecho
-    ? { ok: false, error: e.message, yaHecho: e.yaHecho }
-    : { ok: false, error: e.message };
+export function fallaCenso(e: ErrorCenso): {
+  ok: false;
+  error: string;
+  yaHecho?: YaHecho;
+  choque?: Choque;
+} {
+  return {
+    ok: false,
+    error: e.message,
+    ...(e.yaHecho ? { yaHecho: e.yaHecho } : {}),
+    ...(e.choque ? { choque: e.choque } : {}),
+  };
 }
 
 /**
@@ -104,11 +124,19 @@ export function errorCenso(error: ErrorPostgrest): ErrorCenso {
   const mensaje =
     codigo === "sin_permiso" && /permission denied/i.test(error.message)
       ? "Tu sesión no tiene permiso para esta acción."
-      : codigo === "desconocido"
-        ? `No se pudo completar la operación (${error.message}).`
-        : error.message;
-  return new ErrorCenso(codigo, mensaje, code);
+      : codigo === "reintentar"
+        ? "Dos personas guardaron al mismo tiempo y esto no se guardó. Inténtalo de nuevo."
+        : codigo === "desconocido" && baseNoContesto(code)
+          ? "No hubo respuesta. Revisa la conexión y vuelve a intentarlo."
+          : codigo === "desconocido"
+            ? `No se pudo completar la operación (${error.message}).`
+            : error.message;
+  return new ErrorCenso(codigo, mensaje, code, null, choqueDeError(error));
 }
+
+/** ¿Es que la base no contestó? No se sabe si quedó guardado. */
+export const sinRespuestaDeLaBase = (e: unknown): boolean =>
+  e instanceof ErrorCenso && e.codigo === "desconocido" && baseNoContesto(e.sqlstate);
 
 /**
  * Lo que responden los casos de uso del piso con la sesión de captura (salidas e ingreso): el
@@ -118,8 +146,8 @@ export type CodigoFalla = "sesion" | "dato" | "regla" | "red" | "otro";
 
 /**
  * El código grueso de un ErrorCenso (el de la red lo pone quien atrapa algo que no es ErrorCenso):
- * sin permiso → sesión · dato inválido o cama ocupada → dato · regla, no encontrado o conflicto de
- * versión → regla · lo demás → otro.
+ * sin permiso → sesión · dato inválido o cama ocupada → dato · regla, no encontrado, conflicto de
+ * versión o reintentar → regla · lo demás → otro.
  */
 export function codigoFalla(e: ErrorCenso): Exclude<CodigoFalla, "red"> {
   switch (e.codigo) {
@@ -131,6 +159,7 @@ export function codigoFalla(e: ErrorCenso): Exclude<CodigoFalla, "red"> {
     case "regla":
     case "no_encontrado":
     case "conflicto_version":
+    case "reintentar":
       return "regla";
     default:
       return "otro";

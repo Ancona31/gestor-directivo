@@ -66,7 +66,7 @@ export async function canjearEnlace(entrada: {
  * Transición (0808): si el token es de un enlace personal cuyo servicio ya apagó sus enlaces, el día
  * en que se apagaron y el código del hospital (para mandar a su dirección). null en cualquier otro
  * caso (token inventado, enlace del piso, transición aún vigente). El token es la credencial: la
- * base saca de él el servicio y la unidad.
+ * base saca de él el servicio y la unidad. Lanza si no se pudo leer.
  */
 export async function enlaceApagado(
   token: string,
@@ -75,7 +75,8 @@ export async function enlaceApagado(
     .schema("app")
     .rpc("enlace_apagado", { p_token: token });
   const fila = data?.[0];
-  if (error || !fila?.enlaces_hasta) return null;
+  if (error) throw new Error(`enlace_apagado falló: ${error.message}`);
+  if (!fila?.enlaces_hasta) return null;
   return { hasta: fila.enlaces_hasta, hospital: fila.hospital ?? null };
 }
 
@@ -89,6 +90,22 @@ export async function revocarSesion(sesionId: string, nuevaId: string): Promise<
     .schema("app")
     .rpc("revocar_sesion", { sesion: sesionId, nueva: nuevaId });
   if (error) throw new Error(`revocar_sesion falló: ${error.message}`);
+}
+
+/**
+ * Lo mismo, cuando ya entró quien sigue: dos intentos y nunca falla. Si no se pudo cerrar, quien entró
+ * no tiene nada que hacer; queda en el registro del servidor, con la sesión que siguió abierta.
+ */
+export async function cerrarSesionAnterior(sesionId: string, nuevaId: string): Promise<void> {
+  const cerrarla = () => revocarSesion(sesionId, nuevaId);
+  await cerrarla()
+    .catch(cerrarla)
+    .catch((e: unknown) =>
+      console.error(
+        `La sesión anterior de este equipo sigue abierta (${sesionId}):`,
+        e instanceof Error ? e.message : e,
+      ),
+    );
 }
 
 /**

@@ -5,9 +5,8 @@ import { Icono, type NombreIcono } from "@/componentes/ui/Icono";
 export const AVISOS_DEL_DIA = {
   no_disponible: {
     icono: "candado",
-    titulo: "Este enlace ya no está activo",
-    texto:
-      "La programación de ese día terminó o el enlace se apagó. Pide el nuevo a quien te lo compartió.",
+    titulo: "Este enlace no está activo",
+    texto: "Pide el actual a quien te lo compartió.",
   },
   espera: {
     icono: "reloj",

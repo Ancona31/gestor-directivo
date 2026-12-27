@@ -538,7 +538,7 @@ export async function ordenarCola(
   d: {
     cola: "piso" | "externa";
     ids: string[];
-    /** Cómo se veía al moverla (1349). */
+    /** Cómo se veía al moverla (1363). */
     visto?: Visto<OrdenVisto>;
     clave?: string;
   },

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  decirDeQuien,
   desenlaceDe,
   descartarSinRespuesta,
   enviarAccion,
@@ -33,6 +34,35 @@ function desactualizado() {
   e.name = "UnrecognizedActionError";
   return e;
 }
+
+describe("de quién es un envío sin respuesta", () => {
+  const A = "11111111-1111-4111-8111-111111111111";
+  const B = "22222222-2222-4222-8222-222222222222";
+  const C = "33333333-3333-4333-8333-333333333333";
+  const manda = async (nombre: string, ...ids: string[]) => {
+    await desenlaceDe({
+      nombre,
+      accion: async () => Promise.reject(new TypeError("Failed to fetch")),
+      args: () => [ids] as never,
+      repetible: true,
+    });
+    const e = enviosSinRespuesta().at(-1)!;
+    descartarSinRespuesta(e.id);
+    return e.paciente;
+  };
+  it("lo dice por los ids que manda, y calla si no lo sabe o son varios", async () => {
+    const quitar = decirDeQuien(() => [
+      { ids: [A, C], nombre: "Ana Ficticia" },
+      { ids: [B], nombre: "Beto Ficticio" },
+    ]);
+    expect(await manda("Agregar", A)).toBe("Ana Ficticia");
+    expect(await manda("Marcar hecho", C)).toBe("Ana Ficticia");
+    expect(await manda("Empezar", A, B)).toBeNull();
+    expect(await manda("Alergias (Ana Ficticia)", A)).toBeNull();
+    quitar();
+    expect(await manda("Agregar", A)).toBeNull();
+  });
+});
 
 describe("ayudante de acciones de servidor", () => {
   it("cliente desactualizado: pide la versión nueva y no el aviso de fallo", () => {
@@ -187,6 +217,15 @@ describe("guardar sin dudas", () => {
     // Volver a pausar es otro cambio: con la clave vieja, la base contestaría el de antes.
     await enviarAccion(serie("Pausar"));
     expect(llamadas[2].clave).not.toBe(llamadas[0].clave);
+  });
+
+  it("lo que esperaba detrás se nombra en el aviso", async () => {
+    const { accion } = accionDePrueba(cortada(), { ok: true, valor: "x" });
+    const p = { ...pedido(accion, "Penicilina"), detras: () => "Látex" };
+    await enviarAccion(p);
+    expect(enviosSinRespuesta()).toMatchObject([{ detras: "Látex" }]);
+    await enviarAccion(p);
+    expect(enviosSinRespuesta()).toEqual([]);
   });
 
   it("lo que no se puede repetir no ofrece reintentar", async () => {

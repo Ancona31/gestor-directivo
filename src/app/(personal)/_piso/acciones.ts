@@ -2,13 +2,19 @@
 
 import { refresh } from "next/cache";
 import { NO_SE_PUDO_COMPROBAR, SIN_COMPROBAR } from "@/lib/acceso/sin-comprobar";
+import type { Choque, Visto } from "@/lib/dominio/guardado";
 import {
   anularPendiente,
   completarDatoDelIngreso,
   contestarAntecedente,
+  deshacerAntecedente,
+  type AntecedenteGuardado,
   corregirDiagnostico,
   crearPendiente,
   leerServiciosInterconsulta,
+  deshacerAsignacion,
+  deshacerBateria,
+  deshacerFoto,
   deshacerPendiente,
   ErrorCenso,
   fallaCenso,
@@ -34,6 +40,8 @@ import {
   type AltaGuardada,
   type DiaAlta,
 } from "@/lib/datos/censo";
+import { deshacerHechoConFotos } from "@/lib/datos/censo/estudios-de-imagen";
+import { sinRespuestaDeLaBase } from "@/lib/datos/censo/errores";
 import { capturaConNombre, type ClienteDeCaptura } from "@/lib/datos/censo/exigir-captura";
 import { detalleResidente } from "@/lib/dominio/guardias";
 import {
@@ -44,6 +52,7 @@ import {
   PREGUNTAS_ANTECEDENTE,
   complementoValido,
   leerRespuestaIngreso,
+  type AntecedenteVisto,
   type PreguntaAntecedente,
   type LadoDiagnostico,
   type MotivoAnulacion,
@@ -65,6 +74,8 @@ export type Resultado<T = undefined> =
       sesionVencida?: boolean;
       /** Otra persona ya lo cerró o ya lo avanzó (0591): aviso amable y datos frescos, no error. */
       yaHecho?: YaHecho;
+      /** Alguien cambió antes el dato, o hay que confirmar lo que se quita: qué hay, quién y cuándo. */
+      choque?: Choque;
     };
 
 const SESION_VENCIDA = "Tu sesión terminó. Vuelve a entrar para seguir.";
@@ -72,17 +83,24 @@ const SESION_VENCIDA = "Tu sesión terminó. Vuelve a entrar para seguir.";
 async function conCaptura<T>(
   hacer: (cliente: ClienteDeCaptura) => Promise<T>,
   refrescar = true,
+  /** Sin respuesta de la base no se sabe si quedó: en vez de contestar que falló, la acción se cae. */
+  caerSinRespuesta = false,
 ): Promise<Resultado<T>> {
   const s = await capturaConNombre();
-  if (s === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
+  if (s === SIN_COMPROBAR) {
+    if (caerSinRespuesta) throw new Error("No se pudo comprobar la sesión");
+    return NO_SE_PUDO_COMPROBAR;
+  }
   if (!s) return { ok: false, error: SESION_VENCIDA, sesionVencida: true };
   try {
     const valor = await hacer(s.cliente);
     if (refrescar) refresh();
     return { ok: true, valor };
   } catch (e) {
+    if (caerSinRespuesta && sinRespuestaDeLaBase(e)) throw e;
     if (e instanceof ErrorCenso) {
-      if (e.codigo === "conflicto_version" || e.codigo === "ya_hecho") refresh();
+      // Con `choque`, la pantalla enseña qué hay y pide ella los datos frescos: no se le mueve lo que tiene abierto.
+      if (!e.choque && (e.codigo === "conflicto_version" || e.codigo === "ya_hecho")) refresh();
       return fallaCenso(e);
     }
     return { ok: false, error: "No se pudo guardar. Revisa la conexión y vuelve a intentarlo." };
@@ -113,31 +131,53 @@ export async function leerDetallesPersonalAccion(): Promise<Resultado<Record<str
 /** Resolver con un toque. Devuelve el encadenado ("¿ya se tomaron?") si se abrió. */
 export async function resolverPendienteAccion(
   pendienteId: string,
-): Promise<Resultado<{ siguiente: string | null }>> {
+): Promise<Resultado<{ siguiente: string | null; cambio: boolean }>> {
   return conCaptura(async (c) => {
     const r = await resolverPendiente(c, pendienteId);
-    return { siguiente: r.siguiente ? r.siguiente.id : null };
+    return { siguiente: r.siguiente ? r.siguiente.id : null, cambio: !r.repetido };
   });
 }
 
+const esLista = (x: unknown): x is string[] =>
+  Array.isArray(x) && x.every((y) => typeof y === "string");
+
 /**
- * Contestar una pregunta del ingreso desde la ficha o las listas (defecto D1): guarda la respuesta
- * donde la guarda el ingreso y cierra su pendiente. Sin respuesta no hay cierre (0310).
+ * Contestar alergias, crónicas o anticoagulante desde la ficha o las listas: guarda la respuesta donde la guarda el
+ * ingreso y cierra su pregunta (0310). Va con lo que se veía: agregar suma y quitar se confirma. Vacía es «Ninguna» solo
+ * con `ninguna`; sin ella se quitó lo último y la pregunta se abre otra vez (1345).
+ * El nombre es nuevo a propósito: la pantalla de la versión anterior (`contestarPreguntaAccion`) no manda lo que veía, y
+ * al no encontrar su acción dice «Hay una versión nueva de la app» y se recarga.
  */
-export async function contestarPreguntaAccion(
+export async function guardarAntecedenteAccion(
   estanciaId: string,
   pregunta: PreguntaAntecedente,
   respuesta: string[],
-): Promise<Resultado<{ nota: string }>> {
+  con: {
+    visto: Visto<AntecedenteVisto>;
+    ninguna: boolean;
+    clave: string;
+    confirmado?: string[];
+  },
+): Promise<Resultado<AntecedenteGuardado>> {
   if (
     !PREGUNTAS_ANTECEDENTE.includes(pregunta) ||
-    !Array.isArray(respuesta) ||
-    respuesta.some((x) => typeof x !== "string")
+    !esLista(respuesta) ||
+    !con?.visto ||
+    typeof con.ninguna !== "boolean"
   )
     return { ok: false, error: "Elige una respuesta." };
-  return conCaptura(async (c) => ({
-    nota: (await contestarAntecedente(c, estanciaId, pregunta, respuesta)).nota,
-  }));
+  return conCaptura((c) => contestarAntecedente(c, estanciaId, pregunta, respuesta, con));
+}
+
+/** «Deshacer» de lo que se acaba de anotar; conserva lo que otra persona anotó en medio (1345). */
+export async function deshacerPreguntaAccion(
+  estanciaId: string,
+  pregunta: PreguntaAntecedente,
+  x: { deshace: string; clave: string },
+): Promise<Resultado<{ quedo: string[] | null; abierta: boolean; leidoEn: string }>> {
+  if (!PREGUNTAS_ANTECEDENTE.includes(pregunta) || !x?.deshace)
+    return { ok: false, error: "Ese cambio no se puede deshacer." };
+  return conCaptura((c) => deshacerAntecedente(c, estanciaId, pregunta, x));
 }
 
 /**
@@ -155,9 +195,51 @@ export async function completarIngresoAccion(
   return conCaptura((c) => completarDatoDelIngreso(c, estanciaId, r), false);
 }
 
-export async function deshacerPendienteAccion(pendienteId: string): Promise<Resultado> {
+export async function deshacerPendienteAccion(
+  pendienteId: string,
+  clave?: string,
+): Promise<Resultado> {
   return conCaptura(async (c) => {
-    await deshacerPendiente(c, pendienteId);
+    await deshacerPendiente(c, pendienteId, clave);
+    return undefined;
+  });
+}
+
+/**
+ * «Deshacer» de un hecho, con las fotos de ese mismo toque (1386, 1406). Si la base no contestó, la acción se cae a
+ * propósito: queda el aviso «No sabemos si se guardó», con «Reintentar» y la misma clave.
+ */
+export async function deshacerHechoAccion(
+  pendienteId: string,
+  clave?: string,
+): Promise<Resultado<{ fotoSeQueda: boolean }>> {
+  return conCaptura((c) => deshacerHechoConFotos(c, pendienteId, clave), true, true);
+}
+
+/** «Deshacer» de asignar: `quedo`, a quien se le asignó (null: a quien lo tome) (1386). */
+export async function deshacerAsignacionAccion(
+  pendienteId: string,
+  quedo: string | null,
+  clave?: string,
+): Promise<Resultado> {
+  return conCaptura(async (c) => {
+    await deshacerAsignacion(c, pendienteId, quedo, clave);
+    return undefined;
+  });
+}
+
+/** «Deshacer» de la foto que se acaba de guardar en un pendiente (1386). */
+export async function deshacerFotoAccion(archivoId: string): Promise<Resultado> {
+  return conCaptura(async (c) => {
+    await deshacerFoto(c, archivoId);
+    return undefined;
+  });
+}
+
+/** «Deshacer» de la captura de laboratorios que se acaba de guardar (1386). */
+export async function deshacerBateriaAccion(bateriaId: string): Promise<Resultado> {
+  return conCaptura(async (c) => {
+    await deshacerBateria(c, bateriaId);
     return undefined;
   });
 }

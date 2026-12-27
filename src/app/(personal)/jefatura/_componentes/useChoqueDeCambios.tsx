@@ -1,9 +1,8 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { ChoqueDeGuardado, useVisto } from "@/componentes/ui";
+import { ChoqueDeGuardado, useVisto, useZona } from "@/componentes/ui";
 import { type Choque } from "@/lib/dominio/guardado";
-import { ZONA_HORARIA } from "@/lib/dominio/fechas";
 import type { Resultado } from "../acciones";
 import type { ResultadoConChoque } from "@/lib/datos/jefatura/operaciones";
 
@@ -68,7 +67,8 @@ export function useChoqueDeCambios({
   limpiar: () => void;
   escribir: (dato: string, valor: unknown) => string;
 }) {
-  const { clave, guardado } = useVisto("cambios", SIN_DATOS);
+  const zona = useZona();
+  const { clave, soltarClave, guardado } = useVisto("cambios", SIN_DATOS);
   // Se conserva al cerrar: la tarjeta sigue pintada mientras sale.
   const [conflicto, setConflicto] = useState<Conflicto | null>(null);
   const [abierta, setAbierta] = useState(false);
@@ -83,9 +83,22 @@ export function useChoqueDeCambios({
     return [
       async () => {
         const r = await p.accion(clave(p.envio));
-        if (r.ok || !r.choque || !p.alChocar) return r;
+        // Ya no hay un dato que enseñar: se dice el error y volver a tocar es otro guardado.
+        if (!r.ok && r.viejo) soltarClave();
+        if (r.ok || !r.choque) return r;
+        const choque = r.choque;
+        // Sin tarjeta se dice el error; volver a tocar, ya sabiéndolo, es otro guardado.
+        if (!p.alChocar) {
+          soltarClave(choque);
+          return r;
+        }
         choco = true;
-        abrir({ modo: "elegir", choque: r.choque, ...p.alChocar(r.choque) });
+        const eleccion = p.alChocar(choque);
+        const poner = () => {
+          soltarClave(choque);
+          eleccion.poner();
+        };
+        abrir({ modo: "elegir", choque, ...eleccion, poner });
         return { ok: true, valor: null };
       },
       (valor) => {
@@ -116,7 +129,7 @@ export function useChoqueDeCambios({
   const dato = conflicto?.choque.tipo === "cambio" ? conflicto.choque.datos[0].dato : "";
   const comun = {
     choque: abierta ? (conflicto?.choque ?? null) : null,
-    zona: ZONA_HORARIA,
+    zona,
     escribir,
     tuyo: conflicto ? escribir(dato, conflicto.tuyo) : "",
   };

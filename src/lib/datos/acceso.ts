@@ -81,6 +81,8 @@ export interface ContextoAcceso {
   referencia: string | null;
   /** Proveedor: el nombre de su empresa; null para los demás. */
   empresa: string | null;
+  /** Zona IANA de su unidad. */
+  zonaHoraria: string;
 }
 
 /**
@@ -135,6 +137,7 @@ export async function contextoAcceso(cliente: ClienteSupabase): Promise<Contexto
     esModerador: fila.es_moderador === true,
     referencia: fila.referencia ?? null,
     empresa: fila.empresa ?? null,
+    zonaHoraria: fila.zona_horaria,
   };
 }
 

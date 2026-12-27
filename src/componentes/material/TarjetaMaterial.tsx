@@ -1,18 +1,29 @@
 "use client";
 
 import { useState } from "react";
-import { Boton, Icono, Modal } from "@/componentes/ui";
+import { Boton, Icono, Modal, useVisto } from "@/componentes/ui";
+import type { Choque, Visto } from "@/lib/dominio/guardado";
 import {
+  choqueDeMarca,
   folioDeVale,
+  marcasVistas,
   notaDePedido,
+  porQueDe,
   TEXTO_NO_CAMBIA,
   textoDePedido,
+  type ChoqueEscrito,
   type EstadoPedido,
+  type MarcasVistas,
   type OpcionPedida,
+  type OtroPedido,
   type PedidoMaterial,
   type RenglonPedido,
 } from "@/lib/material/pedido";
+import { esViejo } from "@/lib/material/guardado";
+import { loQueSeManda } from "@/lib/material/repetir";
+import { fechaCorta } from "@/lib/material/contratos";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
+import { ChoqueDeMaterial } from "./ChoqueDeMaterial";
 import { InsigniaMaterial } from "./InsigniaMaterial";
 import { ValeDeMaterial } from "./ValeDeMaterial";
 import { SIN_CONEXION, type MarcarOpcion } from "./fuentes";
@@ -168,6 +179,7 @@ export function TarjetaMaterial({
             {p.solicitadaPor ? <small>Lo pidió {p.solicitadaPor}</small> : null}
           </p>
         ) : null}
+        <PorQue p={p} />
         {nota ? (
           <p className="mto-nota" data-aviso={nota.aviso || undefined}>
             <Icono nombre={nota.aviso ? "atencion" : "info"} tamano={15} />
@@ -202,6 +214,9 @@ export function TarjetaMaterial({
           </div>
         ) : null}
       </section>
+      {p.otros.map((o) => (
+        <Otro key={o.solicitudId} o={o} paciente={paciente} />
+      ))}
       <VerPedido
         abierto={viendo}
         alCerrar={() => setViendo(false)}
@@ -213,10 +228,76 @@ export function TarjetaMaterial({
           abierto={marcando}
           alCerrar={() => setMarcando(false)}
           pedido={p}
+          paciente={paciente}
           alMarcar={alMarcar}
         />
       ) : null}
     </div>
+  );
+}
+
+/** Por qué volvió a «Solicitado» o no se sabe de cuál cirugía es. */
+const PorQue = ({ p }: { p: Parameters<typeof porQueDe>[0] }) =>
+  porQueDe(p).map((x) => (
+    <p key={x} className="mto-nota" data-por-que="">
+      <Icono nombre="info" tamano={15} />
+      <span>{x}</span>
+    </p>
+  ));
+
+/** «M-000002», siempre en un renglón: el guion lo partía. */
+const Folio = ({ n }: { n: number }) => <span className="whitespace-nowrap">{folioDeVale(n)}</span>;
+
+/** Otro pedido vivo del mismo paciente, para otra cirugía: se ve completo, sin cambiarlo aquí. */
+function Otro({ o, paciente }: { o: OtroPedido; paciente: string }) {
+  const [viendo, setViendo] = useState(false);
+  return (
+    <section
+      className="mto-tarjeta mt-2"
+      aria-label="Otro pedido de material"
+      data-otro-pedido={o.solicitudId}
+    >
+      <header>
+        <InsigniaMaterial
+          grande
+          estado={o.estado}
+          opcion={o.opcionConfirmada}
+          nombre={o.opciones.find((x) => x.orden === o.opcionConfirmada)?.nombre}
+        />
+        {o.opciones.length ? (
+          <span className="mto-acciones">
+            <button
+              type="button"
+              className="mto-icono"
+              aria-label="Ver las piezas del otro pedido"
+              title="Ver las piezas del otro pedido"
+              onClick={() => setViendo(true)}
+            >
+              <Icono nombre="lista" tamano={19} />
+            </button>
+          </span>
+        ) : null}
+      </header>
+      <p className="mt-2 [overflow-wrap:anywhere]">
+        <b>{o.opciones.map((x) => x.nombre).join(" · ") || o.nombre}</b>
+        <small>
+          {["Otro pedido", o.dia ? `para el ${fechaCorta(o.dia)}` : "por programar"].join(" · ")}
+          {o.folio ? (
+            <>
+              {" · solicitud "}
+              <Folio n={o.folio} />
+            </>
+          ) : null}
+        </small>
+      </p>
+      <PorQue p={o} />
+      <VerPedido
+        abierto={viendo}
+        alCerrar={() => setViendo(false)}
+        pedido={o}
+        paciente={paciente}
+      />
+    </section>
   );
 }
 
@@ -302,7 +383,7 @@ export function VerPedido({
 }: {
   abierto: boolean;
   alCerrar: () => void;
-  pedido: PedidoMaterial;
+  pedido: PedidoMaterial | OtroPedido;
   paciente: string;
 }) {
   return (
@@ -344,7 +425,7 @@ export function VerPedido({
         {p.solicitadaPor ? <p className="mto-mini mt-3!">Lo pidió {p.solicitadaPor}</p> : null}
         {p.folio ? (
           <p className="mto-mini">
-            Solicitud {folioDeVale(p.folio)}, {p.impreso ? "impresa" : "sin imprimir"}
+            Solicitud <Folio n={p.folio} />, {p.impreso ? "impresa" : "sin imprimir"}
           </p>
         ) : null}
       </div>
@@ -356,22 +437,54 @@ function MarcarAMano({
   abierto,
   alCerrar,
   pedido: p,
+  paciente,
   alMarcar,
 }: {
   abierto: boolean;
   alCerrar: () => void;
   pedido: PedidoMaterial;
+  paciente: string;
   alMarcar: MarcarOpcion;
 }) {
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  async function marcar(o: OpcionPedida, estado: "confirmada" | "pendiente") {
+  const { visto, clave, trasChoque, guardado } = useVisto(
+    abierto ? (p.solicitudId ?? "pedido") : null,
+    marcasVistas(p),
+  );
+  const [choco, setChoco] = useState<{
+    opcion: OpcionPedida;
+    estado: "confirmada" | "pendiente";
+    choque: Choque;
+    escrito: ChoqueEscrito;
+    abierto: boolean;
+  } | null>(null);
+  async function marcar(
+    o: OpcionPedida,
+    estado: "confirmada" | "pendiente",
+    loVisto: Visto<MarcasVistas> = visto,
+    tras: Choque | null = null,
+  ) {
     setOcupado(true);
     setError(null);
-    const r = await alMarcar(o.id, estado, p.version).catch(siFallaLaAccion(SIN_CONEXION));
+    const r = await alMarcar(
+      o.id,
+      estado,
+      p.version,
+      loVisto,
+      clave(loQueSeManda([o.id, estado], loVisto, tras)),
+    ).catch(siFallaLaAccion(SIN_CONEXION));
     setOcupado(false);
-    if (r.ok) alCerrar();
-    else setError(r.error);
+    const choque = !r.ok && "choque" in r && r.choque;
+    if (choque) {
+      const escrito = choqueDeMarca(p, o.id, estado, choque);
+      return setChoco({ opcion: o, estado, choque, escrito, abierto: true });
+    }
+    setChoco((x) => x && { ...x, abierto: false });
+    if (r.ok) return alCerrar();
+    // Alguien cambió el pedido: la lista ya trae lo de ahora, y marcar de nuevo es otro guardado.
+    if (esViejo(r)) guardado(marcasVistas(p));
+    setError(r.error);
   }
   return (
     <Modal
@@ -407,6 +520,21 @@ function MarcarAMano({
             {error}
           </p>
         ) : null}
+        <ChoqueDeMaterial
+          escrito={choco?.escrito ?? null}
+          abierto={abierto && (choco?.abierto ?? false)}
+          descripcion={`Material · ${paciente}`}
+          guardando={ocupado}
+          alPoner={() =>
+            choco && void marcar(choco.opcion, choco.estado, trasChoque(choco.choque), choco.choque)
+          }
+          // No hay nada escrito: con la X se vuelve a la lista, y marcar otra vez vuelve a chocar.
+          alCerrar={() => setChoco((x) => x && { ...x, abierto: false })}
+          alDejar={() => {
+            setChoco((x) => x && { ...x, abierto: false });
+            alCerrar();
+          }}
+        />
       </div>
     </Modal>
   );

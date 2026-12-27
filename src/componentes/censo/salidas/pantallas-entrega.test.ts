@@ -7,6 +7,7 @@ import {
   alternarSugerencia,
   pantallasEntrega,
   seccionesEntrega,
+  separarPorOperar,
   textoVigilar,
   toquesDeEntrega,
   vigilarConAlgo,
@@ -48,7 +49,9 @@ describe("entrega sin portadas (entrevista del 2 dic, punto 10)", () => {
   it("sin pacientes no hay pantallas; la revisión nombra las secciones (sin «fuera» vacía)", () => {
     const e = entrega({});
     expect(pantallasEntrega(e)).toEqual([]);
-    expect(seccionesEntrega(e)).toEqual(ORDEN_ENTREGA.filter((s) => s !== "fuera"));
+    expect(seccionesEntrega(e)).toEqual(
+      ORDEN_ENTREGA.filter((s) => s !== "fuera" && s !== "por_operar"),
+    );
     expect(seccionesEntrega(entrega({ fuera: [paciente("f1")] }))).toContain("fuera");
   });
 
@@ -57,6 +60,7 @@ describe("entrega sin portadas (entrevista del 2 dic, punto 10)", () => {
       "graves",
       "ingresos",
       "posoperados",
+      "por_operar",
       "programados",
       "altas",
       "prealtas",
@@ -64,6 +68,28 @@ describe("entrega sin portadas (entrevista del 2 dic, punto 10)", () => {
       "fuera",
       "laboratorios",
     ]);
+  });
+
+  it("quien tiene su cirugía sin cerrar sale como «Por operar», no como posoperado, y sigue saliendo", () => {
+    const con = (id: string, ...abiertas: boolean[]) =>
+      paciente(id, {
+        cirugias_guardia: abiertas.map((sin_cerrar, i) => ({
+          cirugia_id: `${id}${i}`,
+          sin_cerrar,
+        })),
+      } as unknown as Partial<Paciente>);
+    const base = entrega({ posoperados: [con("a", true), con("b", false, true), paciente("c")] });
+    const e = separarPorOperar({
+      ...base,
+      secciones: base.secciones.filter((s) => s.clave !== "por_operar"),
+    });
+    expect(pantallasEntrega(e).map((x) => [x.seccion, x.paciente.estancia_id])).toEqual([
+      ["posoperados", "b"],
+      ["posoperados", "c"],
+      ["por_operar", "a"],
+    ]);
+    const sin = entrega({ posoperados: [con("b", false)] });
+    expect(seccionesEntrega(separarPorOperar(sin))).not.toContain("por_operar");
   });
 
   it("toques: 13 pacientes con pendientes = 16 (antes 24 con portadas)", () => {

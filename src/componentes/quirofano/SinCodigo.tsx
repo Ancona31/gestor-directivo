@@ -173,7 +173,10 @@ export function CompletarCodigo({
       if (r.fin !== "error" || r.dejado) setCambio(true);
       if (r.fin === "no_se_sabe") setError(SE_CORTO);
       if (r.fin === "cerro") setAhora((x) => ({ ...x, ...r.ahora }));
-      if (r.fin === "error") setError(r.mensaje);
+      if (r.fin === "error") {
+        setError(r.mensaje);
+        if (r.cambio) refrescar();
+      }
       return;
     }
     alCerrar();

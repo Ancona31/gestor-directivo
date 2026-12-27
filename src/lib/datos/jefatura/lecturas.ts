@@ -4,8 +4,8 @@ import { empresasDe, empresasParaAcceso, type EmpresaProveedora } from "@/lib/ac
 import { solicitudDeFila, type SolicitudBandeja } from "@/lib/acceso/registro";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import { leerEmpresas } from "@/lib/datos/material/lecturas";
-import { fechaMerida } from "@/lib/dominio/fechas";
-import { diaDeGuardia, sumarDias } from "@/lib/dominio/guardias";
+import { diaDeGuardiaEn, fechaEn } from "@/lib/dominio/fechas";
+import { sumarDias } from "@/lib/dominio/guardias";
 import type {
   ActividadSemanal,
   Grado,
@@ -86,9 +86,11 @@ export interface PersonaFicha {
  */
 export async function leerPlantilla(
   cliente: ClienteSupabase,
+  zona: string,
 ): Promise<{ personas: PersonaFicha[]; hoy: string }> {
-  const hoy = fechaMerida(new Date());
-  const diaGuardia = diaDeGuardia(new Date());
+  const ahora = new Date();
+  const hoy = fechaEn(ahora, zona);
+  const diaGuardia = diaDeGuardiaEn(ahora, zona);
   const [
     personal,
     base,
@@ -255,8 +257,12 @@ export interface Guardias {
 }
 
 /** Catálogo, rotación y calendario de `dias` días desde hoy (app.calendario_guardias). */
-export async function leerGuardias(cliente: ClienteSupabase, dias = 28): Promise<Guardias> {
-  const hoy = diaDeGuardia(new Date());
+export async function leerGuardias(
+  cliente: ClienteSupabase,
+  zona: string,
+  dias = 28,
+): Promise<Guardias> {
+  const hoy = diaDeGuardiaEn(new Date(), zona);
   const [catalogo, rotaciones, calendario] = await Promise.all([
     cliente.from("guardias").select("id, nombre, activa").order("creado_en"),
     cliente
@@ -422,14 +428,20 @@ export async function leerOcupacion(s: SesionJefe) {
   return data?.[0] ?? null;
 }
 
-/** Nombre del servicio del jefe. */
-export async function leerServicio(s: SesionJefe) {
-  const { data } = await s.cliente
+/** Nombre de un servicio, con el id que sale de la sesión; null si no se pudo leer. */
+export async function leerNombreDelServicio(cliente: SesionJefe["cliente"], servicioId: string) {
+  const { data } = await cliente
     .from("servicios")
     .select("nombre")
-    .eq("id", s.jefe.servicioId)
+    .eq("id", servicioId)
     .maybeSingle();
-  return { jefe: s.jefe, servicio: data?.nombre ?? "Servicio" };
+  return data?.nombre ?? null;
+}
+
+/** Nombre del servicio del jefe. */
+export async function leerServicio(s: SesionJefe) {
+  const nombre = await leerNombreDelServicio(s.cliente, s.jefe.servicioId);
+  return { jefe: s.jefe, servicio: nombre ?? "Servicio" };
 }
 
 // ── Dispositivos ──────────────────────────────────────────────────────────────
@@ -507,9 +519,9 @@ export interface TurnoDelDia {
   cerrado: boolean;
 }
 
-/** Turnos de atención de hoy (Mérida). */
+/** Turnos de atención de hoy, en la zona de la unidad. */
 export async function leerTurnosDeHoy(s: SesionJefe): Promise<TurnoDelDia[]> {
-  const hoy = fechaMerida(new Date());
+  const hoy = fechaEn(new Date(), s.jefe.zonaHoraria);
   const { data: jornada } = await s.cliente
     .from("turnos_jornadas")
     .select("id")

@@ -1,5 +1,5 @@
 /**
- * El código de la operación o del diagnóstico que otra persona ya puso (1348): qué se vio al abrir y cómo se dice. Puro.
+ * El código de la operación o del diagnóstico que otra persona ya puso (1362): qué se vio al abrir y cómo se dice. Puro.
  */
 import { congelar, type DatoCambiado, type Visto } from "@/lib/dominio/guardado";
 import { CAPTURA_VACIA, type CapturaCodigos, type FaltaCodigo } from "./codigo-al-programar";

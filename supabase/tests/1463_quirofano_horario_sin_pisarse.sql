@@ -42,10 +42,10 @@ begin
   -- La que ya está igual no se escribe otra vez.
   execute pg_temp.guarda(null, pg_temp.horario(mat || '=08:30'), jsonb_build_object(mat, '08:00')) into r;
   assert r = '{"guardados": 0, "recalculados": 0}', r::text;
-  -- «Poner lo mío»; y la clave de Ana, repetida, no lo pisa.
+  -- «Poner lo mío»; y la clave de Ana, repetida, se lo dice y no lo pisa (1478).
   execute pg_temp.guarda(null, pg_temp.horario(mat || '=09:00'), jsonb_build_object(mat, '08:30'));
   perform pg_temp.soy('ana');
-  execute pg_temp.guarda(null, pg_temp.horario(mat || '=08:30'), jsonb_build_object(mat, '08:00'), pg_temp.k('h1'));
+  assert pg_temp.choque(pg_temp.guarda(null, pg_temp.horario(mat || '=08:30'), jsonb_build_object(mat, '08:00'), pg_temp.k('h1'))) = mat || '|09:00|Beto';
   assert pg_temp.hora('ua', null, mat) = '09:00', pg_temp.hora('ua', null, mat);
   -- Lo que quedaría sin sentido entre los dos se rechaza completo.
   assert pg_temp.falla(pg_temp.guarda(null, pg_temp.horario('entre_semana:matutino:segundo=08:30'), '{"entre_semana:matutino:segundo": "10:00"}'))
@@ -124,11 +124,10 @@ begin
   execute format(q, 'Sala de Ana', '{"nombre": "Colegiada"}', null) into r;
   assert not (r ->> 'cambio')::boolean, r::text;
   execute format(q, 'Sala de Beto', '{"nombre": "Sala de Ana"}', null);
-  -- Ana deshace lo suyo: Beto ya la cambió. Y su clave, repetida, contesta lo de antes.
+  -- Ana deshace lo suyo: Beto ya la cambió. Y su clave, repetida, dice lo mismo.
   perform pg_temp.soy('ana');
   assert pg_temp.choque(format(q, 'Colegiada', '{"nombre": "Sala de Ana"}', null)) = 'nombre|Sala de Beto|Beto';
-  execute format(q, 'Sala de Ana', '{"nombre": "Colegiada"}', pg_temp.k('s1')) into r;
-  assert (r ->> 'cambio')::boolean and pg_temp.sala('sala-a') = 'Sala de Beto', pg_temp.sala('sala-a');
+  assert pg_temp.choque(format(q, 'Sala de Ana', '{"nombre": "Colegiada"}', pg_temp.k('s1'))) = 'nombre|Sala de Beto|Beto' and pg_temp.sala('sala-a') = 'Sala de Beto', pg_temp.sala('sala-a');
   -- Repetir una sala nueva por mala señal no la duplica.
   assert app.fn_guardar_sala(null, '{}', null, null, pg_temp.k('nueva')) = app.fn_guardar_sala(null, '{}', null, null, pg_temp.k('nueva'));
 end $$;
@@ -212,13 +211,13 @@ begin
   assert pg_temp.choque('select app.fn_mesa_guardar_reglas(5::smallint, 90::smallint, null, 60::smallint, ''{"espacios": 3}'')') = 'espacios|4|Ana';
   perform app.fn_mesa_guardar_reglas(3::smallint, 90::smallint, null, 75::smallint, '{"tiempo_sala": 60}');
   assert pg_temp.reglas('ua') = '4|90|75', pg_temp.reglas('ua');
-  -- Pone lo suyo tras verlo; a Ana se le dice que fue ella, y su clave repetida no pisa a Ana.
+  -- Pone lo suyo tras verlo; a Ana se le dice que fue ella, y su clave repetida choca con lo de Ana.
   execute pg_temp.guarda(null, pg_temp.horario(mat || '=09:00'), jsonb_build_object(mat, '08:30'), pg_temp.k('dora-h2'));
   perform pg_temp.soy('ana');
   assert pg_temp.choque(pg_temp.guarda(null, pg_temp.horario(mat || '=08:20'), jsonb_build_object(mat, '08:30'))) = mat || '|09:00|Dora';
   execute pg_temp.guarda(null, pg_temp.horario(mat || '=08:20'), jsonb_build_object(mat, '09:00'));
   perform pg_temp.soy('dora');
-  execute pg_temp.guarda(null, pg_temp.horario(mat || '=09:00'), jsonb_build_object(mat, '08:30'), pg_temp.k('dora-h2'));
+  assert pg_temp.choque(pg_temp.guarda(null, pg_temp.horario(mat || '=09:00'), jsonb_build_object(mat, '08:30'), pg_temp.k('dora-h2'))) = mat || '|08:20|Ana';
   assert pg_temp.hora('ua', null, mat) = '08:20', pg_temp.hora('ua', null, mat);
   -- El horario propio que no ha visto no se quita; la sala de otro hospital no la encuentra.
   perform pg_temp.soy('ana');

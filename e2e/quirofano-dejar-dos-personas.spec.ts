@@ -3,6 +3,7 @@ import {
   cerrarTarjeta,
   entrarDosPersonas,
   entrarModerador,
+  sinEnVivo,
   tarjetaDeChoque,
   TAMANOS,
 } from "./apoyo/dos-personas";
@@ -285,7 +286,7 @@ for (const [nombre, viewport] of TAMANOS) {
     const beto = paginas[1];
     await moderan(e);
     sembrarOtra(e);
-    await beto.routeWebSocket(/\/realtime\//, () => undefined);
+    await sinEnVivo(beto);
     await beto.goto(`/quirofano/colegiada/oficial?dia=${e.dia(1)}`);
     const fila = beto.locator("[data-fila-oficial]", { hasText: "Paula Ficticia" });
     await expect(fila).toBeVisible({ timeout: 30_000 });
@@ -334,7 +335,7 @@ for (const [nombre, viewport] of TAMANOS) {
     await moderan(e);
     mesaAbierta(e);
     // Sin avisos en vivo: lo que se vea nuevo lo leyó la pantalla.
-    await beto.routeWebSocket(/\/realtime\//, () => undefined);
+    await sinEnVivo(beto);
     psql(`update public.cirugias set procedimiento_planeado_cie9 = null
            where id in ('${uuid(e.cx.pedro)}', '${uuid(e.cx.karla)}')`);
     const elegir = async (cx: string, d: number, servicio?: string) => {
@@ -437,7 +438,7 @@ for (const [nombre, viewport] of TAMANOS) {
     await moderan(e);
     sembrarOtra(e);
     const mod = await entrarModerador(browser, viewport, e);
-    for (const p of [ana, mod.page]) await p.routeWebSocket(/\/realtime\//, () => undefined);
+    for (const p of [ana, mod.page]) await sinEnVivo(p);
     const abrir = async (page: Page, ruta: string) => {
       await page.goto(`${ruta}/oficial?dia=${e.dia(1)}`);
       const fila = page.locator("[data-fila-oficial]", { hasText: "Paula Ficticia" });

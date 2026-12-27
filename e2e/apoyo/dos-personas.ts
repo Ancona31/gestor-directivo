@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { expect, type Browser, type Page } from "@playwright/test";
 import { entrarJefe, sembrarMiServicio, uuid, type Escenario } from "./mi-servicio-bloques";
 import { clienteDePruebas, idDe, ipDePrueba, nombrarSuplenteHoy, psql } from "./supabase";
@@ -28,7 +29,7 @@ async function cuentaDe(e: Escenario, medico: string) {
   );
   return { id, correo, contrasena };
 }
-async function cuentaDelSuplente(e: Escenario) {
+export async function cuentaDelSuplente(e: Escenario) {
   const { id, ...cuenta } = await cuentaDe(e, e.j.medicos[0]);
   nombrarSuplenteHoy(id);
   return { ...e.j, ...cuenta };
@@ -88,11 +89,50 @@ export async function entrarDosPersonas(
   };
 }
 
+/** Las acciones que la pantalla lanza sola, sin que nadie toque nada: el canal en vivo y las huellas del sondeo. */
+const DE_FONDO = [
+  "canalQuirofanoAccion",
+  "versionQuirofanoAccion",
+  "canalEnVivoAccion",
+  "versionEnVivoAccion",
+  "versionPrioritariosAccion",
+];
+/** Sus ids en la app compilada, que es la que se prueba. */
+function idsDeFondo(): ReadonlySet<string> {
+  const { node } = JSON.parse(
+    readFileSync(".next/server/server-reference-manifest.json", "utf8"),
+  ) as { node: Record<string, { exportedName?: string }> };
+  const ids = DE_FONDO.map((nombre) => {
+    const id = Object.keys(node).find((k) => node[k].exportedName === nombre);
+    if (!id)
+      throw new Error(`No está la acción «${nombre}» en la app compilada: ¿cambió de nombre?`);
+    return id;
+  });
+  return new Set(ids);
+}
+
+/**
+ * La pantalla se queda con lo que ya leyó aunque otra persona guarde. No basta cortar los avisos en vivo:
+ *  - sin canal, compara la huella a los 5 s y luego cada 6 s, y relee sola si algo cambió (`al-dia.ts`);
+ *  - cualquier acción que le toque renovar la sesión (cada 30 s de uso en local) trae la página completa.
+ * Por eso se cortan las acciones de fondo. Lo que hace la persona, y lo que la app relee al guardar o al dejar lo de
+ * ahora, pasa igual.
+ */
+export async function sinEnVivo(page: Page) {
+  const ids = idsDeFondo();
+  await page.routeWebSocket(/\/realtime\//, () => undefined);
+  await page.route("**/*", (ruta) =>
+    ids.has(ruta.request().headers()["next-action"] ?? "")
+      ? ruta.abort("internetdisconnected")
+      : ruta.fallback(),
+  );
+}
+
 /** La tarjeta de «alguien ya lo cambió» (puede estar dentro de otra hoja). */
 export const tarjetaDeChoque = (page: Page) =>
   page
     .getByRole("dialog")
-    .filter({ has: page.getByRole("button", { name: /^Dejar / }) })
+    .filter({ has: page.getByRole("button", { name: /^Dejar/ }) })
     .last();
 
 /** La X de la tarjeta: no guarda nada y lo escrito sigue. */

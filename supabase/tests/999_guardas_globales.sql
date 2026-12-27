@@ -225,6 +225,12 @@ begin
     ('app.nombre_busqueda(text)', '{authenticated,service_role}'),
     ('app.sesion()', '{authenticated}'),
     ('app.jefe()', '{authenticated}'),
+    -- 1352–1356: la zona válida, y la sesión y el jefe con la zona de su unidad.
+    ('app.es_zona_de_mexico(text)', '{}'),
+    ('app.unidad_zona_valida()', '{}'),
+    ('app.incapacidad_cierre_en_orden()', '{}'),
+    ('app.sesion_con_zona()', '{authenticated}'),
+    ('app.jefe_con_zona()', '{authenticated}'),
     ('app.es_jefe()', '{authenticated}'),
     ('app.servicio_id()', '{authenticated}'),
     ('app.unidad_id()', '{authenticated}'),
@@ -382,12 +388,33 @@ begin
     ('app.fn_requiere_protocolo(uuid, boolean)', '{authenticated}'),
     ('app.fn_decidir_pendiente(uuid, public.decision_pendiente, text)', '{authenticated}'),
     -- Preguntas del ingreso contestadas al cerrarlas (0310, defecto D1 de la mesa de Piso)
-    ('app.fn_contestar_antecedente(uuid, text, text[])', '{authenticated}'),
-    ('app.fn_egresar_censo(uuid, public.tipo_egreso, public.medio_egreso, text, text, jsonb, text, timestamptz)', '{authenticated}'),
+    ('app.fn_contestar_antecedente(uuid, text, text[], jsonb, uuid, text[], boolean)', '{authenticated}'),
+    -- 1345: sumar sin pisar a otra persona, y deshacer solo lo propio.
+    ('app.fn_deshacer_antecedente(uuid, text, uuid, uuid)', '{authenticated}'),
+    ('app.antecedente_ultimo_cambio(public.estancias, text, bigint)', '{}'),
+    ('app.antecedente_en_bitacora(text, jsonb)', '{}'),
+    ('app.antecedente_abierto(public.estancias, text)', '{}'),
+    ('app.antecedente_preguntar(public.estancias, text)', '{}'),
+    ('app.antecedente_tocado(public.estancias, text, bigint, text[], text[])', '{}'),
+    ('app.lista_regresar(text[], text[], text[])', '{}'),
+    ('app.antecedentes_sin_contestar()', '{authenticated}'),
+    ('app.antecedente_sin_contestar(public.estancias, text)', '{}'),
+    ('app.antecedente_anotado(public.estancias, text)', '{}'),
+    ('app.antecedente_escribir(public.estancias, text, text[], boolean)', '{}'),
+    ('app.antecedente_tomar(uuid, text)', '{}'),
+    ('app.antecedente_respuesta(text[])', '{}'),
+    ('app.antecedente_paciente(public.estancias)', '{}'),
+    ('app.antecedente_servicio(public.estancias, text)', '{}'),
+    ('app.antecedente_en_palabras(public.estancias, text)', '{}'),
+    ('app.nota_vigente(uuid, text, text, text)', '{authenticated}'),
+    ('app.antecedente_nacido_tocado(public.pendientes)', '{}'),
+    ('app.antecedente_notas_sin_respuesta(uuid)', '{}'),
+    ('app.antecedente_volver_a_pedir(uuid)', '{}'),
+    ('app.fn_egresar_censo(uuid, public.tipo_egreso, public.medio_egreso, text, text, jsonb, text, timestamptz, text, uuid)', '{authenticated}'),
     ('app.fn_preparar_cirugia(uuid, date)', '{authenticated}'),
     ('app.fn_marcar_preparacion(uuid, public.tarea_preparacion, boolean)', '{authenticated}'),
     ('app.fn_salida_operado(uuid, public.salida_operado, text, uuid)', '{authenticated}'),
-    ('app.fn_cambiar_cama(uuid, text, boolean, integer)', '{authenticated}'),
+    ('app.fn_cambiar_cama(uuid, text, boolean, integer, boolean)', '{authenticated}'),
     ('app.censo_del_dia()', '{authenticated}'),
     -- Embudo de ingreso (0071)
     ('app.lado_de_texto(text)', '{authenticated,service_role}'),
@@ -404,16 +431,51 @@ begin
     ('app.paciente_por_nss(text, text)', '{authenticated}'),
     ('app.fn_actualizar_agregado(uuid, text, text, text)', '{authenticated}'),
     -- Pantallas del censo (0070)
-    ('app.fn_deshacer_pendiente(uuid)', '{authenticated}'),
+    ('app.fn_deshacer_pendiente(uuid, uuid)', '{authenticated}'),
+    -- 1386: «Deshacer» de lo propio en Pendientes, y las fotos de cada uno.
+    ('app.pendiente_siguiente(public.pendientes)', '{}'),
+    ('app.fn_deshacer_asignacion(uuid, uuid, uuid)', '{authenticated}'),
+    ('app.fn_deshacer_foto(uuid)', '{authenticated}'),
+    ('app.fn_deshacer_bateria(uuid)', '{authenticated}'),
+    ('app.fn_deshacer_hecho(uuid, uuid)', '{authenticated}'),
+    -- 1406 · Completar con foto y su «Deshacer», juntos.
+    ('app.fn_cerrar_con_fotos(uuid, uuid[], text, uuid)', '{authenticated}'),
+    ('app.fn_deshacer_con_fotos(uuid, uuid)', '{authenticated}'),
+    ('app.pendiente_deshecho(public.pendientes)', '{authenticated}'),
+    ('app.pendiente_se_deshizo(public.pendientes)', '{authenticated}'),
+    ('app.pendiente_se_deshizo_json(public.pendientes)', '{}'),
+    ('app.pendiente_con_lo_deshecho(public.pendientes)', '{authenticated}'),
+    ('app.pendientes_deshechos(uuid)', '{authenticated}'),
+    ('app.instantes_deshechos(uuid, uuid)', '{authenticated}'),
+    ('app.pendiente_vuelve_lo_que_cerro(uuid, uuid, uuid)', '{}'),
+    ('app.rechazar_si_otra_persona_anoto(public.pendientes)', '{}'),
+    ('app.rechazar_por_cambio(jsonb, text)', '{}'),
+    ('app.quien_lo_anulo(text, uuid)', '{}'),
+    ('app.quien_le_puso_algo(public.pendientes)', '{}'),
+    ('app.rechazar_si_cambio(public.pendientes)', '{}'),
+    ('app.rechazar_si_lo_rehicieron(public.pendientes)', '{}'),
+    ('app.pendiente_reabrir(uuid, uuid, jsonb)', '{}'),
+    ('app.pendiente_de_ahora(uuid, uuid)', '{}'),
+    ('app.tomas_vuelven(uuid[], uuid, uuid, timestamptz)', '{}'),
+    ('app.permisos_vuelven(uuid, uuid, timestamptz)', '{}'),
+    ('app.pendiente_deshacer_su_origen(public.pendientes)', '{}'),
+    ('app.pendiente_deshacer(uuid, uuid, uuid, boolean)', '{}'),
+    ('app.pendiente_pasar_quien_lo_tiene(uuid, uuid, uuid)', '{}'),
+    ('app.pendiente_usa_captura(public.pendientes, timestamptz, text[])', '{}'),
+    ('app.labs_prequirurgicos_completos(uuid)', '{}'),
+    ('app.rechazar_captura_usada(public.pendientes)', '{}'),
+    ('app.fotos_del_pendiente(uuid)', '{authenticated}'),
     -- Jefatura (0030–0031)
     ('app.fn_ordenar_rol(uuid[], jsonb, uuid)', '{authenticated}'),
     ('app.orden_comun(uuid[], uuid[], boolean)', '{}'),
+    ('app.orden_con_su_lugar(uuid[], uuid, uuid[])', '{}'),
+    ('app.orden_con_las_de_fuera(uuid, uuid[])', '{}'),
     ('app.mezclar_orden(uuid[], uuid[], uuid[], boolean)', '{}'),
     ('app.rol_del_servicio(date)', '{authenticated}'),
     ('app.turnos_atencion_validos(jsonb)', '{authenticated,service_role}'),
     ('app.tomar_turno(uuid, text, text, text, public.motivo_turno, public.canal_turno, boolean)', '{}'),
     ('app.fn_tomar_turno(text, text, text, public.motivo_turno, public.canal_turno)', '{authenticated}'),
-    ('app.fn_turno_jefe(text, public.motivo_turno, text, text)', '{authenticated}'),
+    ('app.fn_turno_jefe(text, public.motivo_turno, text, text, uuid)', '{authenticated}'),
     -- Archivos (0018)
     ('app.bucket_de_tipo_archivo(public.tipo_archivo)', '{authenticated,service_role}'),
     ('app.mimes_de_tipo_archivo(public.tipo_archivo)', '{authenticated,service_role}'),
@@ -450,6 +512,7 @@ begin
     ('app.fn_alta_camas(text[])', '{authenticated}'),
     ('app.fn_editar_cama(uuid, text, integer)', '{authenticated}'),
     ('app.fn_activar_cama(uuid, boolean)', '{authenticated}'),
+    ('app.fn_configurar_servicio(jsonb, jsonb, uuid)', '{authenticated}'),
     ('app.fn_configurar_tratante_modo(text)', '{authenticated}'),
     ('app.carga_por_medico()', '{authenticated}'),
     -- Ronda 3 (0077–0078): laboratorios personalizados y adjuntos
@@ -483,6 +546,7 @@ begin
     ('app.pendientes_con_foto(public.tipo_archivo)', '{authenticated,service_role}'),
     ('app.fn_editar_adjunto(uuid, public.modalidad_estudio, text, text, date, integer)', '{authenticated}'),
     ('app.fn_registrar_compartido(uuid)', '{authenticated}'),
+    ('app.fn_registrar_impreso(uuid)', '{authenticated}'),
     ('app.adjunto_json(public.adjuntos, public.archivos)', '{authenticated}'),
     ('app.adjuntos_de_estancia(uuid)', '{authenticated}'),
     ('app.adjuntos_de_paciente(uuid)', '{authenticated}'),
@@ -535,7 +599,7 @@ begin
     ('app.fn_capturar_bateria(uuid, timestamptz, uuid, jsonb, jsonb, boolean, public.contexto_laboratorio, uuid, uuid)', '{authenticated}'),
     ('app.fn_reservar_hoja_laboratorio(uuid, bigint, integer)', '{authenticated}'),
     ('app.baterias_de(uuid)', '{authenticated}'),
-    ('app.fn_deshacer_egreso(uuid, text)', '{authenticated}'),
+    ('app.fn_deshacer_egreso(uuid, text, timestamptz, boolean)', '{authenticated}'),
     ('app.crear_enlace_persona(uuid)', '{service_role}'),
     ('app.caducidad_enlace(uuid)', '{}'),
     ('app.fn_crear_enlace_persona(uuid)', '{authenticated}'),
@@ -554,6 +618,7 @@ begin
     ('app.mis_dispositivos()', '{authenticated}'),
     ('app.fn_cerrar_mi_dispositivo(uuid)', '{authenticated}'),
     ('app.mantener_accesos()', '{service_role}'),
+    ('app.mantener_accesos_de_la_hora(timestamptz)', '{}'),  -- 1373: solo la tarea programada
     ('app.fn_definir_pin(text)', '{authenticated}'),
     ('app.verificar_pin(uuid, uuid, text)', '{}'),  -- 0802: en desuso (pin_intentos)
     ('app.personal_para_piso()', '{}'),  -- 0802: retirada (la sustituye app.buscar_en_piso)
@@ -580,7 +645,7 @@ begin
     ('app.fn_guardias_iniciar(text[], jsonb, uuid)', '{authenticated}'),
     ('app.fn_guardia_crear(text, uuid)', '{authenticated}'),
     ('app.fn_guardia_renombrar(uuid, text, jsonb, uuid)', '{authenticated}'),
-    ('app.fn_guardia_activa(uuid, boolean, jsonb, uuid)', '{authenticated}'),
+    ('app.fn_guardia_activa(uuid, boolean, jsonb, uuid, boolean)', '{authenticated}'),
     ('app.fn_fijar_rotacion(date, uuid[], jsonb, uuid)', '{authenticated}'),
     ('app.apartar_guardias()', '{}'),
     ('app.rotacion_vigente(uuid)', '{}'),
@@ -660,6 +725,17 @@ begin
     ('app.recien_ingresado_hasta(uuid, timestamptz)', '{}'),
     ('app.guardia_anterior_del_piso()', '{authenticated}'),
     ('app.cirugias_de_la_guardia(date)', '{authenticated}'),  -- 1312
+    -- 1403 · Todo lo que se operó y la entrega tardía: solo leen, con el servicio de la sesión.
+    ('app.cirugias_de_la_entrega(date)', '{authenticated}'),
+    ('app.datos_por_recibir()', '{authenticated}'),
+    ('app.entrega_de_guardia_en(date)', '{authenticated}'),
+    ('app.entrega_por_recibir()', '{authenticated}'),
+    ('app.lo_que_dice_el_cierre(public.cirugias)', '{}'),
+    ('app.entrega_resuelta(uuid, date, timestamptz)', '{}'),
+    ('app.estado_por_recibir(uuid, uuid, timestamptz)', '{}'),
+    ('app.inicio_del_dia_de_guardia(date)', '{authenticated}'),
+    ('app.relevo_por_recibir(uuid, uuid, timestamptz)', '{}'),
+    ('app.vigilar_del_corte(date)', '{authenticated}'),
     ('app.relevo_con_residentes(uuid, date, uuid, uuid)', '{}'),
     ('app.fn_dar_por_entregada(uuid)', '{authenticated}'),
     ('app.fn_pedir_entrega(text, uuid)', '{authenticated}'),
@@ -701,7 +777,7 @@ begin
     ('app.fn_manejo_conjunto(uuid, text, text, text, uuid)', '{authenticated}'),
     ('app.fn_concluir_manejo_conjunto(uuid, uuid)', '{authenticated}'),
     ('app.fn_reabrir_manejo_conjunto(uuid)', '{authenticated}'),
-    ('app.fn_egresar_cambio_servicio(uuid, text, text, text, jsonb, timestamptz)', '{authenticated}'),
+    ('app.fn_egresar_cambio_servicio(uuid, text, text, text, jsonb, timestamptz, uuid)', '{authenticated}'),
     ('app.manejo_conjunto_iniciar(public.estancias, text, text, text, uuid)', '{}'),
     ('app.manejo_conjunto_json(public.manejos_conjuntos)', '{}'),
     ('app.texto_manejo_conjunto(text, text)', '{}'),
@@ -804,10 +880,26 @@ begin
     ('app.series_al_dia_todas()', '{}'),
     -- 1308–1309: la regla de los guardados; internas, las llaman las funciones de cada módulo.
     ('app.avisar_egreso(uuid)', '{}'),
+    -- Una cama, un paciente, y el egreso que se nombró (1376).
+    ('app.avisar_ya_egresado(uuid)', '{}'),
+    ('app.texto_del_egreso(uuid)', '{}'),
+    ('app.texto_quien_y_cuando(jsonb, text, text)', '{}'),
+    ('app.cama_del_servicio(uuid, text)', '{}'),
+    ('app.cama_por_aclarar(uuid, uuid, text)', '{authenticated,service_role}'),
+    ('app.apuntar_camas_por_aclarar()', '{}'),
+    ('app.clave_de_cama(uuid, text)', '{authenticated,service_role}'),
+    ('app.cama_por_aclarar_al_cambiar()', '{}'),
+    ('app.avisar_egreso_regresado(uuid, uuid, timestamptz)', '{}'),
+    ('app.pendientes_vuelven_al_deshacer(public.estancias, timestamptz)', '{}'),
+    ('app.pendientes_siguen_al_reabierto(public.estancias, jsonb, timestamptz)', '{}'),
+    ('app.pendiente_reabrir_del_egreso(public.pendientes)', '{}'),
+    ('app.pendiente_pedido_de_nuevo(public.pendientes)', '{authenticated}'),
+    ('app.solo_sigue_al_reabierto(jsonb, jsonb)', '{authenticated,service_role}'),
     ('app.guardado_ambito()', '{}'),
     ('app.guardado_choque(text,text,uuid,text[],jsonb,jsonb)', '{}'),
     ('app.guardado_listo(uuid,jsonb)', '{}'),
     ('app.guardado_quien(uuid)', '{}'),
+    ('app.autor_del_cambio(uuid, uuid, uuid, uuid, timestamptz)', '{}'),
     ('app.guardado_repetido(uuid,text,jsonb)', '{}'),
     ('app.guardado_ultimo_cambio(text,uuid,text[])', '{}'),
     ('app.guardados_protegidos(text)', '{}'),
@@ -817,6 +909,13 @@ begin
     ('app.mezclar_lista(text[],text[],text[])', '{}'),
     ('app.proteger_guardados(uuid,text,boolean)', '{}'),
     ('app.revisar_guardado(text,text,uuid,jsonb,jsonb,jsonb,jsonb)', '{}'),
+    -- 1367: repetir un guardado enseña el choque.
+    ('app.revisar_repetido(text,uuid,jsonb,jsonb,jsonb)', '{}'),
+    ('app.datos_que_ya_no(jsonb,jsonb)', '{}'),
+    ('app.lista_sigue(text[],text[],text[])', '{}'),
+    ('app.lista_como_quedo(text[],text[],text[],text[])', '{}'),
+    ('app.repetido_se_retiro(boolean,text,uuid,text[])', '{}'),
+    ('app.repetido_ya_no(boolean,uuid,timestamptz)', '{}'),
     ('app.serie_de_pendiente(uuid, uuid)', '{}'),
     ('app.serie_resumen(public.pendiente_series)', '{}'),
     ('app.serie_cadena_de_pendiente(uuid, uuid)', '{}'),
@@ -842,9 +941,9 @@ begin
     ('app.fn_agregar_resultado_pendiente(uuid, text, uuid)', '{authenticated}'),
     -- Fuera de la unidad (0166).
     -- Se guarda o se libera su cama (0191–0192).
-    ('app.fn_sale_de_unidad(uuid, text, public.motivo_salida_unidad, text, timestamptz, uuid, boolean)', '{authenticated}'),
+    ('app.fn_sale_de_unidad(uuid, text, public.motivo_salida_unidad, text, timestamptz, uuid, boolean, text)', '{authenticated}'),
     ('app.fn_regreso_a_unidad(uuid, timestamptz, uuid, text, boolean)', '{authenticated}'),
-    ('app.fn_liberar_cama_fuera(uuid, uuid)', '{authenticated}'),
+    ('app.fn_liberar_cama_fuera(uuid, uuid, text)', '{authenticated}'),
     ('app.fn_deshacer_liberar_cama(uuid)', '{authenticated}'),
     ('app.fuera_sin_cama(public.estancias)', '{authenticated,service_role}'),
     ('app.salida_tomar_cama(public.estancias, text, text)', '{}'),
@@ -1189,8 +1288,8 @@ begin
     ('app.categorias_claves_material()', '{authenticated}'),
     ('app.buscar_claves_material(text, text, integer)', '{authenticated}'),
     ('app.clave_material(text)', '{authenticated}'),
-    ('app.fn_editar_clave_material(text, text, text[], boolean, integer)', '{authenticated}'),
-    ('app.fn_marcar_equivalencia(text, text, text)', '{authenticated}'),
+    ('app.fn_editar_clave_material(text, text, text[], boolean, integer, jsonb, uuid)', '{authenticated}'),
+    ('app.fn_marcar_equivalencia(text, text, text, jsonb, uuid)', '{authenticated}'),
     -- 1271–1273 · Material: sistemas de osteosíntesis y juegos completos (comparar nombres y
     -- prefijos CIE-9 en columnas generadas y CHECK; siembra interna por servicio; lecturas para
     -- jefe, personal y quirófano; escrituras solo de la jefatura).
@@ -1204,9 +1303,9 @@ begin
     ('app.sistema_material(uuid)', '{authenticated}'),
     ('app.regiones_sistemas_material()', '{authenticated}'),
     ('app.juegos_material()', '{authenticated}'),
-    ('app.fn_guardar_sistema_material(uuid, text, text, text, jsonb, text[], integer)', '{authenticated}'),
-    ('app.fn_activar_sistema_material(uuid, boolean, integer)', '{authenticated}'),
-    ('app.fn_guardar_juego_material(uuid, text, text[], integer)', '{authenticated}'),
+    ('app.fn_guardar_sistema_material(uuid, text, text, text, jsonb, text[], integer, jsonb, uuid)', '{authenticated}'),
+    ('app.fn_activar_sistema_material(uuid, boolean, integer, jsonb, uuid)', '{authenticated}'),
+    ('app.fn_guardar_juego_material(uuid, text, text[], integer, jsonb, uuid)', '{authenticated}'),
     -- 1268–1269 · Material: proveedores y contratos a mano (piezas internas sin conceder; todo,
     -- lecturas incluidas, solo de la jefatura: hay precios).
     ('app.estado_contrato_material(public.contratos_material, date)', '{}'),
@@ -1223,14 +1322,31 @@ begin
     ('app.grupos_material_disponibles(date, date, uuid)', '{authenticated}'),
     ('app.claves_contratadas_material(date)', '{authenticated}'),
     ('app.reparto_sistemas_material(date)', '{authenticated}'),
-    ('app.fn_agregar_contrato_material(uuid, jsonb, jsonb, jsonb)', '{authenticated}'),
-    ('app.fn_guardar_empresa_proveedora(uuid, text, text, text, text, integer)', '{authenticated}'),
-    ('app.fn_guardar_contrato_material(uuid, text, integer, date, date, text, numeric, numeric, integer)', '{authenticated}'),
-    ('app.fn_agregar_grupos_contrato(uuid, jsonb, integer)', '{authenticated}'),
-    ('app.fn_quitar_grupo_contrato(uuid, integer)', '{authenticated}'),
-    ('app.fn_mover_clave_contrato(uuid, uuid, integer)', '{authenticated}'),
-    ('app.fn_poner_precio_contrato(uuid, numeric, integer)', '{authenticated}'),
-    ('app.fn_anotar_extension_contrato(uuid, date, numeric, text)', '{authenticated}'),
+    ('app.fn_agregar_contrato_material(uuid, jsonb, jsonb, jsonb, uuid)', '{authenticated}'),
+    ('app.fn_guardar_empresa_proveedora(uuid, text, text, text, text, integer, jsonb, uuid)', '{authenticated}'),
+    ('app.fn_guardar_contrato_material(uuid, text, integer, date, date, text, numeric, numeric, integer, jsonb, uuid)', '{authenticated}'),
+    ('app.fn_agregar_grupos_contrato(uuid, jsonb, integer, uuid)', '{authenticated}'),
+    ('app.fn_quitar_grupo_contrato(uuid, integer, jsonb, uuid)', '{authenticated}'),
+    ('app.fn_mover_clave_contrato(uuid, uuid, integer, jsonb, uuid)', '{authenticated}'),
+    ('app.fn_poner_precio_contrato(uuid, numeric, integer, jsonb, uuid)', '{authenticated}'),
+    ('app.fn_anotar_extension_contrato(uuid, date, numeric, text, uuid)', '{authenticated}'),
+    -- 1357 · Material: los guardados de contratos revisan dato por dato.
+    ('app.fn_ligar_proveedor_material(uuid, uuid, jsonb, uuid)', '{authenticated}'),
+    ('app.datos_tocados(jsonb, jsonb)', '{}'),
+    ('app.material_revisar_repetido(text, uuid, jsonb, jsonb, jsonb, jsonb)', '{}'),
+    ('app.contrato_apartado(public.personal, uuid, integer, boolean)', '{}'),
+    -- 1387 · Material: si una carga de Excel cambió algo.
+    ('app.carga_excel_cambio(jsonb, jsonb)', '{}'),
+    -- 1382 · Material: sistemas, juegos y claves; lo de escribir queda interno.
+    ('app.guardar_sistema_material(uuid, text, text, text, jsonb, text[], integer)', '{}'),
+    ('app.guardar_juego_material(uuid, text, text[], integer)', '{}'),
+    ('app.guardar_clave_material(text, text, text[], boolean, integer)', '{}'),
+    ('app.mezclar_renglones_material(jsonb, jsonb, jsonb, boolean, boolean)', '{}'),
+    ('app.nombres_como_renglones(text[])', '{}'),
+    ('app.clave_material_reemplazo(uuid, text, public.claves_material, integer)', '{}'),
+    ('app.choque_de_renglones(text, jsonb)', '{}'),
+    ('app.material_sigue_igual(jsonb, integer, text)', '{}'),
+    ('app.clave_de_contrato_repetida(jsonb, public.contrato_claves, integer, jsonb, boolean, date)', '{}'),
     ('app.fn_anular_extension_contrato(uuid, integer)', '{authenticated}'),
     -- 1280–1281 · Material: resolver el proveedor y aviso de cambio de proveedor (internas: las
     -- llaman las funciones security definer de Quirófano y los disparadores; nadie de la app).
@@ -1251,20 +1367,20 @@ begin
     ('app.cotejar_excel_material(public.personal, public.contratos_material, jsonb, jsonb)', '{}'),
     ('app.elementos_cotejo_excel(public.contratos_material)', '{}'),
     ('app.cotejo_excel_material(uuid, jsonb, jsonb)', '{authenticated}'),
-    ('app.fn_aplicar_excel_material(uuid, integer, uuid, jsonb, jsonb, jsonb)', '{authenticated}'),
+    ('app.fn_aplicar_excel_material(uuid, integer, uuid, jsonb, jsonb, jsonb, jsonb)', '{authenticated}'),
     ('app.fn_deshacer_excel_material(uuid, integer)', '{authenticated}'),
     ('app.carga_excel_material(uuid)', '{authenticated}'),
     ('app.cargas_excel_material(uuid)', '{authenticated}'),
     ('app.acomodo_excel_material(uuid)', '{authenticated}'),
     -- 1270, 1274, 1275 y 1282 · Material: desactivar desde la pantalla, prefijos CIE-9 de fábrica
     -- (siembra interna) y el aviso de cambio de proveedor (lectura solo de la jefatura).
-    ('app.fn_activar_empresa_proveedora(uuid, boolean, integer)', '{authenticated}'),
-    ('app.fn_activar_contrato_material(uuid, boolean, integer)', '{authenticated}'),
-    ('app.fn_quitar_clave_contrato(uuid, integer)', '{authenticated}'),
-    ('app.fn_reponer_clave_contrato(uuid, integer)', '{authenticated}'),
+    ('app.fn_activar_empresa_proveedora(uuid, boolean, integer, jsonb, uuid)', '{authenticated}'),
+    ('app.fn_activar_contrato_material(uuid, boolean, integer, jsonb, uuid)', '{authenticated}'),
+    ('app.fn_quitar_clave_contrato(uuid, integer, jsonb, uuid)', '{authenticated}'),
+    ('app.fn_reponer_clave_contrato(uuid, integer, jsonb, uuid)', '{authenticated}'),
     ('app.cie9_de_fabrica(text)', '{}'),
     ('app.sembrar_cie9_material(uuid)', '{}'),
-    ('app.fn_activar_juego_material(uuid, boolean, integer)', '{authenticated}'),
+    ('app.fn_activar_juego_material(uuid, boolean, integer, jsonb, uuid)', '{authenticated}'),
     ('app.cambios_proveedor_material(uuid)', '{authenticated}'),
     -- 1283–1288 · Material, etapa B: el pedido, el proveedor y el material usado (internas sin
     -- conceder; pedir, leer y registrar, el servicio; marcar a mano y ensayar un contrato, la jefatura;
@@ -1280,6 +1396,21 @@ begin
     ('app.material_espera_a(public.cirugias, public.estancias)', '{}'),
     ('app.material_ya_es_de_otra(public.cirugias, public.estancias)', '{}'),
     ('app.material_al_operar(public.cirugias, uuid)', '{}'),
+    ('app.material_cerrar_de_operados(uuid)', '{}'),  -- 1342
+    ('app.material_sin_senas_de_otra(public.cirugias)', '{}'),  -- 1342
+    ('app.material_al_anular_cierre(uuid, uuid, uuid)', '{}'),  -- 1343
+    ('app.material_revivir(public.cirugias)', '{}'),  -- 1343
+    ('app.material_apartados(public.cirugias, public.estancias)', '{}'),  -- 1344
+    ('app.material_esperan(public.estancias)', '{}'),  -- 1344
+    ('app.material_otros(public.cirugias, public.estancias, uuid)', '{}'),  -- 1344
+    -- 1387: el pedido, la marca, lo usado y el Excel, con la regla de los guardados (internas; los precios, la jefatura).
+    ('app.material_revisar(jsonb, jsonb, jsonb, jsonb, boolean)', '{}'),
+    ('app.material_pedido_protegido(uuid, public.solicitudes_material, public.solicitud_material_pedidos, jsonb, text, jsonb, boolean)', '{}'),
+    ('app.material_usado_valores(jsonb)', '{}'),
+    ('app.material_usado_protegido(uuid, public.material_usado, uuid, boolean, jsonb, jsonb, boolean)', '{}'),
+    ('app.material_texto_con_fecha(uuid, timestamptz)', '{}'),
+    ('app.contrato_sigue_con(uuid, uuid, jsonb)', '{}'),
+    ('app.precios_contrato_material(uuid)', '{authenticated}'),
     ('app.material_pedido_de(uuid, uuid)', '{}'),
     ('app.material_cuando(public.solicitudes_material)', '{}'),
     ('app.material_dia_sin_fecha(uuid)', '{}'),
@@ -1293,11 +1424,15 @@ begin
     ('app.material_firma_opcion(uuid, jsonb)', '{}'),
     ('app.material_renglones_de(uuid, uuid)', '{}'),
     ('app.material_poner_opciones(public.solicitudes_material, jsonb, uuid)', '{}'),
-    ('app.fn_pedir_material(uuid, uuid, jsonb, text, integer, uuid)', '{authenticated}'),
+    ('app.fn_pedir_material(uuid, uuid, jsonb, text, integer, uuid, jsonb)', '{authenticated}'),
     ('app.material_folio(integer)', '{}'),
     ('app.material_nota_de_vale(integer)', '{}'),
     ('app.fn_marcar_vale_impreso(uuid, uuid)', '{authenticated}'),
-    ('app.fn_material_no_requiere(uuid)', '{authenticated}'),
+    ('app.fn_material_no_requiere(uuid, jsonb, uuid)', '{authenticated}'),
+    -- 1341: la respuesta del proveedor, clave por clave, y quitar los pendientes de quien no requiere (internas).
+    ('app.material_respuesta_protegida(uuid, uuid[], uuid[], text, jsonb, boolean)', '{}'),
+    ('app.material_quitar_pendientes(uuid, uuid)', '{}'),
+    ('app.material_repetir_no(uuid, uuid)', '{}'),
     ('app.material_estado_de(public.cirugias, public.estancias, public.solicitudes_material)', '{}'),
     -- 1293: quién puede cambiar un pedido (interna; la leen pedido_material y fn_pedir_material).
     ('app.material_motivo_no_cambia(uuid, public.cirugias, public.estancias, public.solicitudes_material)', '{}'),
@@ -1312,7 +1447,7 @@ begin
     ('app.pedido_material(uuid, uuid)', '{authenticated}'),
     ('app.estados_material(uuid[], uuid[])', '{authenticated}'),
     ('app.vale_material(uuid, uuid)', '{authenticated}'),
-    ('app.fn_marcar_opcion_material(uuid, text, integer)', '{authenticated}'),
+    ('app.fn_marcar_opcion_material(uuid, text, integer, jsonb, uuid)', '{authenticated}'),
     ('app.proveedor_de_la_sesion()', '{}'),
     ('app.material_claves_de_empresa(uuid, uuid, uuid)', '{}'),
     ('app.material_opciones_de_empresa(uuid, uuid, uuid)', '{}'),
@@ -1320,7 +1455,7 @@ begin
     ('app.material_paciente_para_proveedor(uuid, uuid)', '{}'),
     ('app.solicitudes_del_proveedor(date, date)', '{authenticated}'),
     ('app.proximos_por_programar()', '{authenticated}'),
-    ('app.fn_responder_material(uuid, date, uuid[], uuid[], text)', '{authenticated}'),
+    ('app.fn_responder_material(uuid, date, uuid[], uuid[], text, jsonb, uuid)', '{authenticated}'),
     ('app.concentrado_material_proveedor(date)', '{authenticated}'),
     -- 1289 · Material, etapa D: el día y la zona de su hospital, para su página.
     ('app.dia_del_proveedor()', '{authenticated}'),
@@ -1328,7 +1463,7 @@ begin
     ('app.material_usado_falta(uuid, uuid)', '{}'),
     ('app.material_usado_pendiente()', '{authenticated}'),
     ('app.material_usado_de(uuid)', '{authenticated}'),
-    ('app.fn_guardar_material_usado(uuid, jsonb, integer, uuid)', '{authenticated}'),
+    ('app.fn_guardar_material_usado(uuid, jsonb, integer, uuid, jsonb)', '{authenticated}'),
     -- Acceso, auditoría de arranque (0822–0826): dirección al azar, plazo de la transición, clave
     -- equivocada, códigos por vida, frenos por origen y salud. Internas sin grants.
     ('app.agregar_tipos_evento_acceso(text[])', '{}'),
@@ -1378,6 +1513,8 @@ begin
     ('app.autor_quien(public.personal, uuid)', '{}'),
     ('app.autor_ultimo_cambio(public.personal, text, uuid, text[])', '{}'),
     ('app.autor_revisar(public.personal, uuid, jsonb, jsonb, jsonb, jsonb, jsonb)', '{}'),
+    ('app.autor_choque(public.personal, uuid, text[], jsonb, jsonb, jsonb)', '{}'),
+    ('app.autor_revisar_repetido(public.personal, uuid, jsonb, jsonb, jsonb, jsonb)', '{}'),
     ('app.autor_repetido(public.personal, uuid, text, jsonb)', '{}'),
     ('app.autor_listo(public.personal, uuid, jsonb)', '{}'),
     ('app.mezclar_renglones(text[], text[], text[], integer)', '{}'),
@@ -1581,6 +1718,7 @@ begin
     ('app.quirofano_volver_a_pedir_control(estancias, cirugias)', '{}'),
     ('app.faltan_del_ingreso(estancias)', '{}'),
     ('app.fn_destino_tras_cirugia(uuid, text, text)', '{authenticated}'),
+    ('app.fn_como_sale(uuid, public.salida_operado, text)', '{authenticated}'),  -- 1381
     ('app.fn_anular_cierre(uuid, text)', '{authenticated}'),
     ('app.ingresos_por_completar()', '{authenticated}'),
     ('app.consumir_tokens_cierre(uuid, uuid)', '{}'),
@@ -1624,7 +1762,7 @@ begin
     ('app.fn_reimprimir_hoja_quirurgica(uuid)', '{authenticated}'),
     -- 0967–0968 · Piso: ingreso posquirúrgico con su urgencia y material Sí/No.
     ('app.fn_urgencia_del_ingreso(uuid, jsonb, uuid)', '{authenticated}'),
-    ('app.fn_contestar_material(uuid, boolean, text)', '{authenticated}'),
+    ('app.fn_contestar_material(uuid, boolean, text, jsonb, uuid)', '{authenticated}'),
     ('app.material_contestado_de(public.estancias)', '{}'),
     -- 0970 · Piso: lo que tiene su pantalla no se da por hecho con un toque (interna, sin grant).
     ('app.pendiente_se_cierra_haciendo(public.pendientes)', '{}'),
@@ -1833,6 +1971,7 @@ begin
     ('app.fn_mesa_guardar_compromiso(uuid,jsonb,integer,uuid,jsonb)', '{authenticated}'),
     ('app.fn_mesa_guardar_horario(uuid,jsonb,integer,jsonb,uuid)', '{authenticated}'),
     ('app.mesa_horario_vigente(uuid,uuid)', '{}'),
+    ('app.quirofano_revisar(jsonb, text, uuid, jsonb, jsonb, jsonb, jsonb, boolean)', '{}'),
     ('app.fn_mesa_guardar_reglas(smallint,smallint,integer,smallint,jsonb,uuid)', '{authenticated}'),
     ('app.fn_mesa_guardar_servicio(uuid,jsonb,integer,jsonb,uuid)', '{authenticated}'),
     ('app.fn_mesa_liberar(uuid,integer)', '{authenticated}'),
@@ -1915,6 +2054,7 @@ begin
     ('app.fn_mesa_guardar_dias_sala(uuid,jsonb,integer,jsonb,uuid)', '{authenticated}'),
     ('app.fn_mesa_guardar_permitidos(uuid,boolean,jsonb,integer,jsonb,uuid,jsonb)', '{authenticated}'),
     ('app.sala_servicios_visto(boolean,text[])', '{}'),
+    ('app.casillas_visto(text[])', '{}'),
     ('app.fn_mesa_agregar_apoyo(text,text,text)', '{authenticated}'),
     ('app.mesa_casilla_abierta(salas,integer,turno_quirurgico,asignacion_tramo)', '{}'),
     ('app.mesa_cirugias_casilla(uuid,uuid,integer,turno_quirurgico,date)', '{}'),
@@ -2009,15 +2149,16 @@ begin
     ('app.oficial_habil_junto(uuid,date,integer)', '{}'),
     ('app.oficial_paquete(uuid,date)', '{}'),
     ('app.oficial_momento(uuid)', '{}'),
-    -- Enlace público de la programación del día (1334).
-    ('app.oficial_liberados_juntos(uuid, date)', '{}'),
-    ('app.oficial_enlace_json(uuid, date[])', '{}'),
-    ('app.oficial_enlace_de(date)', '{authenticated}'),
-    ('app.fn_oficial_enlace(text, date, uuid, bytea, integer, uuid)', '{authenticated}'),
+    -- La dirección pública de la programación (1334 y 1394).
+    ('app.fn_programacion_enlace(text, uuid, bytea, integer, uuid, integer)', '{authenticated}'),
+    ('app.programacion_enlace_de(bytea)', '{}'),
+    ('app.programacion_enlace_vigentes(uuid, date[], date)', '{}'),
+    ('app.programacion_enlace_huella(uuid, uuid, date[], date)', '{}'),
+    ('app.programacion_logo_de(uuid, uuid)', '{}'),
     ('app.oficial_fila_publica(jsonb, jsonb, date)', '{}'),
     ('app.programacion_del_dia(bytea, text)', '{service_role}'),
     ('app.programacion_del_dia_huella(bytea, text)', '{service_role}'),
-    ('app.oficial_enlace_huella(uuid)', '{}'),
+    ('app.programacion_del_dia_logo(bytea, text)', '{service_role}'),
     ('app.oficial_enlace_inventado(text)', '{}'),
     ('app.mesa_anestesiologo_de(uuid,date,uuid,turno_quirurgico,uuid,timestamp with time zone)', '{}'),
     ('app.oficial_filas(uuid,date)', '{}'),
@@ -2031,12 +2172,32 @@ begin
     ('app.fn_mesa_liberar_oficial(date[])', '{authenticated}'),
     ('app.fn_mesa_version_oficial(date,integer)', '{authenticated}'),
     ('app.fn_mesa_poner_anestesiologo(date,uuid,turno_quirurgico,uuid,text,jsonb,uuid)', '{authenticated}'),
-    -- 1348 · Quirófano sin pisarse: cómo se compara un código.
+    -- 1362 · Quirófano sin pisarse: cómo se compara un código.
     ('app.codigo_visto(text,text)', '{}'),
     ('app.fn_mesa_papel_oficial(date[],integer,text)', '{authenticated}'),
     ('app.oficial_aviso(jsonb)', '{}'),
     ('app.mesa_avisos_1175()', '{}'),
-    ('app.fn_mesa_avisos_vistos_1175(uuid[])', '{}');
+    ('app.fn_mesa_avisos_vistos_1175(uuid[])', '{}'),
+    -- 1409 · Agenda del servicio: guardar es del jefe; la lectura, de todo el servicio.
+    ('app.agenda_del_servicio(date,date)', '{authenticated}'),
+    ('app.fn_guardar_ausencia(uuid,uuid,jsonb,jsonb,jsonb,uuid)', '{authenticated}'),
+    ('app.fn_quitar_ausencia(uuid,jsonb,uuid)', '{authenticated}'),
+    ('app.fn_suplente_de_guardia(date,uuid,jsonb,uuid)', '{authenticated}'),
+    ('app.fn_guardar_evento(uuid,jsonb,date,jsonb,uuid)', '{authenticated}'),
+    ('app.fn_quitar_evento(uuid,date,jsonb,uuid)', '{authenticated}'),
+    ('app.fn_marcar_sin_vacaciones(date,date,text,uuid)', '{authenticated}'),
+    ('app.fn_quitar_sin_vacaciones(uuid)', '{authenticated}'),
+    ('app.fn_guardar_reglas_residentes(jsonb,jsonb,uuid)', '{authenticated}'),
+    ('app.fn_decidir_r1(integer,text,jsonb,uuid)', '{authenticated}'),
+    ('app.agenda_ausencia_datos(ausentismos)', '{}'),
+    ('app.agenda_evento_datos(eventos_servicio)', '{}'),
+    ('app.agenda_evento_sin_dia(eventos_servicio,date,jsonb)', '{}'),
+    ('app.agenda_exigir_datos(jsonb,text[],boolean)', '{}'),
+    ('app.agenda_guardia(uuid,date,jsonb,boolean)', '{}'),
+    ('app.agenda_poner_suplente_guardia(personal,date,uuid,jsonb,boolean)', '{}'),
+    ('app.agenda_revisar_quitar(text,uuid,jsonb,jsonb,jsonb)', '{}'),
+    ('app.agenda_soltar_suplentes(personal,date,date)', '{}'),
+    ('app.reglas_residentes_de(uuid)', '{}');
 
   select string_agg(firma, ', ') into culpables
     from lista_blanca where to_regprocedure(firma) is null;
@@ -2256,8 +2417,6 @@ insert into unicos_exentos values
   ('estancias_clave_idempotencia_key', 'clave de idempotencia global (deuda)'),
   ('laboratorios_clave_idempotencia_key', 'clave de idempotencia global (deuda)'),
   ('laboratorios_personalizados_clave_idempotencia_key', 'clave de idempotencia global (deuda)'),
-  ('pendiente_actualizaciones_clave_idempotencia_key', 'clave de idempotencia global (deuda)'),
-  ('valoraciones_clave_idempotencia_key', 'clave de idempotencia global (deuda)'),
   ('salidas_de_unidad_clave_salida_key', 'clave de idempotencia global de la salida (deuda)'),
   ('salidas_de_unidad_clave_regreso_key', 'clave de idempotencia global del regreso (deuda)'),
   -- Identidades externas que hoy son de toda la plataforma.
@@ -2314,6 +2473,12 @@ begin
                       where x.relname = e.indice and x.relnamespace = 'public'::regnamespace
                         and i.indisunique);
   assert culpables is null, 'Únicos exentos que ya no existen: ' || culpables;
+  -- La lista solo baja: sin exentas, la guarda debe señalar a cada una; la que ya cumple se quita.
+  update unicos_exentos set indice = '~' || indice;
+  select string_agg(substr(e.indice, 2), ', ') into culpables from unicos_exentos e
+   where substr(e.indice, 2) <> all (regexp_split_to_array(coalesce(pg_temp.guarda_unicos(), ''), ', |\.'));
+  update unicos_exentos set indice = substr(indice, 2);
+  assert culpables is null, 'Únicos que ya cumplen; quítalos de unicos_exentos: ' || culpables;
 end $$;
 
 -- 19. Toda política RLS de public filtra por la unidad: cada expresión que tenga (USING y WITH
@@ -2477,9 +2642,10 @@ begin
     -- Días quirúrgicos y de consulta (jefe): alta y anulación. Igual: la app usa su función.
     ('asignaciones_semanales', 'INSERT', '{unidad_id,servicio_id,personal_id,dia_semana,actividad}', 'fn_guardar_dias'),
     ('asignaciones_semanales', 'UPDATE', '{anulado_en}', 'fn_guardar_dias'),
-    -- Ausencias (jefe): alta y anulación.
-    ('ausentismos', 'INSERT', '{unidad_id,servicio_id,personal_id,tipo,desde,hasta}', 'registrarAusencia'),
-    ('ausentismos', 'UPDATE', '{anulado_en}', 'anularAusencia'),
+    -- Ausencias (jefe): la app ya usa fn_guardar_ausencia y fn_quitar_ausencia (1409). Lo directo se quita unos días
+    -- después de publicarlo, para no cortar a quien tenga la app abierta de antes.
+    ('ausentismos', 'INSERT', '{unidad_id,servicio_id,personal_id,tipo,desde,hasta}', 'fn_guardar_ausencia'),
+    ('ausentismos', 'UPDATE', '{anulado_en}', 'fn_quitar_ausencia'),
     -- Avisos: marcar leído (el jefe los del servicio; el dispositivo los suyos).
     ('notificaciones', 'UPDATE', '{leida_en}', 'marcarAvisoJefe / marcarAvisoLeido / cerrarMiDispositivo'),
     -- Dispositivos (jefe): revocar.

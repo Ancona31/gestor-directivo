@@ -13,6 +13,9 @@
  * Teclado: ← → (↑ ↓ en el riel) cambian de paciente; V visto; P pendiente; I sigue igual; 1 2 3
  * cambian de sección; H historial; Enter completa (o abre) el primer pendiente; Esc sale.
  * Movimiento reducido: el cambio de tarjeta es instantáneo.
+ * Quien se está viendo se queda en pantalla aunque egrese o lo reasignen, con lo escrito, hasta que la
+ * persona escoja a otro: ninguna tecla, botón ni hoja cae en el siguiente. Si egresó, se dice y los
+ * atajos no hacen nada, salvo las flechas (escoger).
  * La dirección lleva al paciente actual (`?paciente=`): «atrás» o la pastilla regresan a él.
  *
  * En vivo (u4; Ángel, 4 dic): lo que otra persona del servicio cambia aparece solo en 1–2 s
@@ -22,8 +25,9 @@
  * respetan la lista congelada de «Faltan de ver». Lo que cambió otra
  * persona se resalta un instante.
  */
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useDireccionPropia } from "@/componentes/navegacion/useDireccionPropia";
 import { useConsultaMedia } from "@/componentes/calendario/useConsultaMedia";
 import {
   Boton,
@@ -33,18 +37,22 @@ import {
   Icono,
   Pantalla,
 } from "@/componentes/ui";
+import { useCarril, useLugarEnLista } from "@/componentes/ui/useCarril";
 import type { CensoDelDia, PacienteDelCenso } from "@/lib/datos/censo";
 import {
   iniciarProtocoloALaVista,
   TITULO_ACCION_PROTOCOLO,
   textoEsperaCama,
   umbralEsperaCama,
+  firmaDeAntecedentes,
 } from "@/lib/dominio/censo";
 import {
+  alDia,
   cambiosDePase,
+  conElQueSeVe,
   firmasDePendientes,
-  indiceTrasCambio,
   SIN_CAMBIOS,
+  yaEgreso,
 } from "@/lib/dominio/pase/en-vivo";
 import {
   esMio,
@@ -76,6 +84,7 @@ import { ProveedorHistorialPase } from "./datos-historial";
 import { PanelHistorial } from "./HistorialDelPase";
 import { RielCamas, type MarcasCama } from "./RielCamas";
 import { diaDeGuardiaEn } from "@/lib/dominio/corte-guardia";
+import { ahoraDelServidor } from "@/lib/dominio/reloj";
 import { enSegundoPlano, guardarAccion } from "@/lib/navegacion/acciones";
 
 export interface PropsPase {
@@ -104,6 +113,7 @@ export function PaseDeVisita(props: PropsPase) {
       esJefe={props.esJefe}
       rol={props.rol}
       pacientes={censo.pacientes}
+      versionCenso={censo.generadoEn}
       versionDatos={censo.generadoEn}
       cuotaAdjuntos={{
         archivos: censo.config.adjuntos_max_por_estancia,
@@ -123,6 +133,9 @@ const ETIQUETA_FILTRO: Record<FiltroPase, string> = {
   mios: "Mis pacientes",
   faltan: "Faltan de ver",
 };
+
+/** Lo que tarda en entrar la tarjeta siguiente: en ese rato «Visto» no marca. */
+const ENTRA_LA_TARJETA_MS = 400;
 
 const cama = (p: PacienteDelCenso) =>
   p.cama ??
@@ -213,7 +226,7 @@ function PaseDeEstaVisita({
         new Set(censo.pacientes.filter((p) => !vistoMio(p.estancia_id)).map((p) => p.estancia_id)),
       );
   }
-  const lista = useMemo(
+  const deLaLectura = useMemo(
     () =>
       filtrarPase(censo.pacientes, filtro, {
         yo,
@@ -222,41 +235,52 @@ function PaseDeEstaVisita({
       }),
     [censo.pacientes, filtro, yo, vistoMio, congelados],
   );
-  const faltan = lista.filter((p) => !vistoMio(p.estancia_id)).length;
+  // Lo que se pinta: los de la lectura y quien se está viendo, aunque ya no venga en ella (más abajo).
+  const [enLista, setEnLista] = useState<readonly PacienteDelCenso[]>(deLaLectura);
+  const lista = useMemo(() => alDia(enLista, censo.pacientes), [enLista, censo.pacientes]);
+  if (lista !== enLista) setEnLista(lista);
+  const internados = useMemo(
+    () => new Set(censo.pacientes.map((p) => p.estancia_id)),
+    [censo.pacientes],
+  );
+  const faltan = lista.filter(
+    (p) => internados.has(p.estancia_id) && !vistoMio(p.estancia_id),
+  ).length;
 
   // ── Paciente actual (lista.length = la tarjeta del final) ──
-  const [indice, setIndice] = useState(() => {
-    const i = pacienteInicial ? lista.findIndex((p) => p.estancia_id === pacienteInicial) : -1;
-    return Math.max(0, i);
-  });
   // Datos frescos con otros pacientes en la lista (ingresó, egresó, se reasignó): se sigue en el
-  // MISMO paciente por su id. Un cambio de filtro ya acomodó el índice (cambiarFiltro).
+  // MISMO paciente por su id. Un cambio de filtro acomoda el índice por su cuenta (cambiarFiltro).
   const idsLista = useMemo(() => lista.map((p) => p.estancia_id), [lista]);
-  const claveLista = idsLista.join(" ");
-  const [listaVista, setListaVista] = useState({ ids: idsLista, clave: claveLista, filtro });
-  if (listaVista.clave !== claveLista || listaVista.filtro !== filtro) {
-    setListaVista({ ids: idsLista, clave: claveLista, filtro });
-    if (listaVista.filtro === filtro) {
-      const n = indiceTrasCambio(listaVista.ids, idsLista, indice);
-      if (n !== indice) setIndice(n);
-    }
-  }
+  const {
+    indice,
+    lista: claveLista,
+    setIndice,
+    ponerEn,
+  } = useLugarEnLista(
+    idsLista,
+    () => Math.max(0, pacienteInicial ? idsLista.indexOf(pacienteInicial) : -1),
+    true,
+  );
   const actual: PacienteDelCenso | null = lista[indice] ?? null;
   const alFinal = indice >= lista.length;
+  const egresado = actual !== null && !internados.has(actual.estancia_id);
 
   // La dirección y la pastilla «Volver al pase» siguen al paciente actual.
+  const ruta = usePathname();
+  const consulta = new URLSearchParams({
+    ...(actual ? { paciente: actual.estancia_id } : {}),
+    filtro,
+  }).toString();
+  const camaActual = actual ? cama(actual) : null;
   useEffect(() => {
-    const url = new URL(window.location.href);
-    if (actual) url.searchParams.set("paciente", actual.estancia_id);
-    else url.searchParams.delete("paciente");
-    url.searchParams.set("filtro", filtro);
-    if (url.href !== window.location.href) window.history.replaceState(null, "", url.href);
-    if (actual) guardarRetorno({ href: `${url.pathname}${url.search}`, cama: cama(actual) });
-  }, [actual, filtro]);
+    if (camaActual) guardarRetorno({ href: `${ruta}?${consulta}`, cama: camaActual });
+  }, [ruta, consulta, camaActual]);
+  useDireccionPropia(`${ruta}?${consulta}`);
 
   // ── Ficha encima y «＋ Pendiente» ──
   const [fichaDe, setFichaDe] = useState<string | null>(null);
-  const ficha = fichaDe ? (censo.pacientes.find((p) => p.estancia_id === fichaDe) ?? null) : null;
+  const deLaFicha = (p: PacienteDelCenso) => p.estancia_id === fichaDe;
+  const ficha = lista.find(deLaFicha) ?? censo.pacientes.find(deLaFicha) ?? null;
   const [agregando, setAgregando] = useState(false);
   // Lo ya escrito en el renglón de agregar del pase, al pedir «más opciones».
   const [textoAgregar, setTextoAgregar] = useState<string | undefined>(undefined);
@@ -266,106 +290,89 @@ function PaseDeEstaVisita({
   }, []);
   // «Dar de alta» (0530): a la vista solo con el paciente al corriente (Ángel, 4-dic).
   const [paraCuando, setParaCuando] = useState(false);
-  const altaALaVista = !!actual && !alFinal && darDeAltaALaVista(actual, piso.oculto);
+  const altaALaVista = !!actual && !alFinal && !egresado && darDeAltaALaVista(actual, piso.oculto);
   // «Iniciar protocolo quirúrgico» (t5): la misma regla que la ficha (en evolución, sin operarse y
   // sin nada del protocolo abierto). Al volver del embudo, el pase sigue en este paciente.
-  const protocoloALaVista = !!actual && !alFinal && iniciarProtocoloALaVista(actual);
+  const protocoloALaVista = !!actual && !alFinal && !egresado && iniciarProtocoloALaVista(actual);
   // ── Galería del teléfono ──
-  const carril = useRef<HTMLDivElement>(null);
-  // Dónde está (o va) el carril, al instante: no espera a que React pinte el índice nuevo. Una
-  // lectura fresca (router.refresh) que llega entre el deslizamiento y ese pintado recolocaba el
-  // carril en el paciente de antes: la tarjeta regresaba sola bajo el dedo.
-  const indiceRef = useRef(indice);
+  const telefono = ancho === false;
+  // «Visto» espera un momento a que entre la tarjeta siguiente; moverse a mano termina esa espera.
+  const avanzoVisto = useRef(false);
+  const entro = useRef(Number.NEGATIVE_INFINITY);
+  const sinEspera = useCallback(() => {
+    avanzoVisto.current = false;
+    entro.current = Number.NEGATIVE_INFINITY;
+  }, []);
+  const {
+    carril,
+    irA: llevarA,
+    aLaVista,
+    alQuedarQuieto,
+  } = useCarril({
+    activo: telefono,
+    lista: claveLista,
+    indice,
+    alinear: "centro",
+    reducido,
+    setIndice,
+    alTocar: sinEspera,
+  });
+  // Lo de la lectura entra antes de pintar, sin quitar a quien se está viendo. Si el dedo está moviendo
+  // el carril, espera a que se detenga: quitar o meter a alguien ahí cambiaba la tarjeta bajo él.
+  const destino = useMemo(
+    () => conElQueSeVe(lista, deLaLectura, actual?.estancia_id ?? null),
+    [lista, deLaLectura, actual?.estancia_id],
+  );
+  const [vuelta, setVuelta] = useState(0);
+  useLayoutEffect(() => {
+    if (destino.length === lista.length && destino.every((p, i) => p === lista[i])) return;
+    const dejar = alQuedarQuieto(() => setVuelta((v) => v + 1));
+    if (dejar) return dejar;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- depende de si el carril se mueve
+    setEnLista(destino);
+  }, [destino, lista, alQuedarQuieto, vuelta, indice]);
+  const avanzar = useCallback(
+    (n: number, instantaneo = false) =>
+      llevarA(Math.max(0, Math.min(lista.length, n)), instantaneo),
+    [llevarA, lista.length],
+  );
   const irA = useCallback(
     (n: number, instantaneo = false) => {
-      const destino = Math.max(0, Math.min(lista.length, n));
-      indiceRef.current = destino;
-      setIndice(destino);
-      const c = carril.current;
-      const el = c?.children[destino] as HTMLElement | undefined;
-      if (c && el && c.getClientRects().length > 0) {
-        c.scrollTo({
-          left: el.offsetLeft - (c.clientWidth - el.clientWidth) / 2,
-          behavior: reducido || instantaneo ? "auto" : "smooth",
-        });
-      }
+      sinEspera();
+      avanzar(n, instantaneo);
     },
-    [lista.length, reducido],
+    [avanzar, sinEspera],
   );
-  // Al montar la galería (o cambiar de lista), se coloca en el paciente actual sin animar.
-  useEffect(() => {
-    indiceRef.current = indice;
-  }, [indice]);
-  const telefono = ancho === false;
-  // Solo cuando cambia QUIÉN está en el carril (no con cada lectura fresca), y nunca con el dedo
-  // encima: al soltar, el carril se acomoda solo y el índice sale de su posición.
-  const tocando = useRef(false);
-  useEffect(() => {
-    if (!telefono || tocando.current) return;
-    const c = carril.current;
-    const el = c?.children[indiceRef.current] as HTMLElement | undefined;
-    if (c && el) c.scrollLeft = el.offsetLeft - (c.clientWidth - el.clientWidth) / 2;
-  }, [telefono, claveLista]);
-  // El dedo manda: el índice sale de la posición del carril (un cálculo por cuadro).
-  useEffect(() => {
-    const c = carril.current;
-    if (!c || !telefono) return;
-    let cuadro = 0;
-    const medir = () => {
-      cuadro = 0;
-      const centro = c.scrollLeft + c.clientWidth / 2;
-      let mejor = 0;
-      let distancia = Number.POSITIVE_INFINITY;
-      for (let n = 0; n < c.children.length; n++) {
-        const el = c.children[n] as HTMLElement;
-        const d = Math.abs(el.offsetLeft + el.clientWidth / 2 - centro);
-        if (d < distancia) {
-          distancia = d;
-          mejor = n;
-        }
-      }
-      indiceRef.current = mejor;
-      setIndice((i) => (i === mejor ? i : mejor));
-    };
-    const alDesplazar = () => {
-      if (!cuadro) cuadro = requestAnimationFrame(medir);
-    };
-    const alTocar = () => {
-      tocando.current = true;
-    };
-    const alSoltar = () => {
-      tocando.current = false;
-    };
-    c.addEventListener("scroll", alDesplazar, { passive: true });
-    c.addEventListener("touchstart", alTocar, { passive: true });
-    c.addEventListener("touchend", alSoltar, { passive: true });
-    c.addEventListener("touchcancel", alSoltar, { passive: true });
-    return () => {
-      c.removeEventListener("scroll", alDesplazar);
-      c.removeEventListener("touchstart", alTocar);
-      c.removeEventListener("touchend", alSoltar);
-      c.removeEventListener("touchcancel", alSoltar);
-      cancelAnimationFrame(cuadro);
-      tocando.current = false;
-    };
-  }, [telefono, claveLista]);
 
   // ── Visto ──
   const [aviso, setAviso] = useState("");
+  // El segundo toque de un doble toque caería en un paciente que nadie alcanzó a ver: tras avanzar con
+  // «Visto», no cuenta hasta un momento después de pintar la tarjeta siguiente.
+  useEffect(() => {
+    if (avanzoVisto.current) entro.current = performance.now();
+    avanzoVisto.current = false;
+  }, [indice]);
   const marcarVisto = useCallback(() => {
+    const ahora = performance.now();
+    if (ahora - entro.current < ENTRA_LA_TARJETA_MS) return;
+    // Nunca se marca a uno distinto del que se está viendo.
+    const seVe = aLaVista();
+    if (seVe !== null && seVe !== indice) return;
+    entro.current = ahora;
+    avanzoVisto.current = true;
     const p = lista[indice];
     if (!p) {
-      irA(0);
+      avanzar(0);
       return;
     }
-    if (vistoMio(p.estancia_id)) {
-      irA(indice + 1);
+    if (egresado || vistoMio(p.estancia_id)) {
+      avanzar(indice + 1);
       return;
     }
-    const en = new Date().toISOString();
+    const en = ahoraDelServidor().toISOString();
     setLocales((m) => new Map(m).set(p.estancia_id, { id: null, visto_en: en }));
     setAviso(`Visto: ${cama(p)}, ${p.paciente.nombre}`);
-    irA(indice + 1);
+    avanzar(indice + 1);
     const aparato: "telefono" | "computadora" | null =
       ancho === false ? "telefono" : ancho ? "computadora" : null;
     const quitarLocal = () =>
@@ -395,7 +402,7 @@ function PaseDeEstaVisita({
       },
       quitarLocal,
     );
-  }, [lista, indice, irA, vistoMio, ancho, piso]);
+  }, [lista, indice, egresado, avanzar, aLaVista, vistoMio, ancho, piso]);
 
   const deshacerVisto = useCallback(
     (p: PacienteDelCenso) => {
@@ -440,9 +447,12 @@ function PaseDeEstaVisita({
     });
     setCongelados(nuevos);
     setFiltro(f);
+    setEnLista(siguiente);
     const i = id ? siguiente.findIndex((p) => p.estancia_id === id) : -1;
-    setIndice(Math.max(0, i));
-    indiceRef.current = Math.max(0, i);
+    ponerEn(
+      siguiente.map((p) => p.estancia_id),
+      Math.max(0, i),
+    );
   }
 
   function salir() {
@@ -471,13 +481,16 @@ function PaseDeEstaVisita({
         if ((e.key === "ArrowUp" || e.key === "ArrowDown") && t?.closest("[data-caja-desplaza]"))
           return;
         e.preventDefault();
+        if (egresado && e.repeat) return;
         irA(indice + (siguiente ? 1 : -1));
         return;
       }
+      if (egresado) return;
       const tecla = e.key.toLowerCase();
       if (tecla === "v") {
         e.preventDefault();
-        marcarVisto();
+        // Dejarla apretada no recorre la lista marcando a todos.
+        if (!e.repeat) marcarVisto();
       } else if (tecla === "p" && actual) {
         e.preventDefault();
         abrirAgregar();
@@ -490,13 +503,15 @@ function PaseDeEstaVisita({
         if (panel) panel.focus({ preventScroll: true });
         else setSeccion("historial");
       } else if (tecla === "i") {
+        if (e.repeat) return;
         const b = tarjeta()?.querySelector<HTMLElement>("[data-sigue-igual] button");
         if (b) {
           e.preventDefault();
           b.click();
         }
       } else if (e.key === "Enter") {
-        if (t?.closest("button, a")) return;
+        // Dejarla apretada no completa uno tras otro.
+        if (e.repeat || t?.closest("button, a")) return;
         const b = tarjeta()?.querySelector<HTMLElement>("[data-renglon-accion]");
         if (b) {
           e.preventDefault();
@@ -519,6 +534,7 @@ function PaseDeEstaVisita({
     zona,
     variante,
     actual: i === indice,
+    egresado: !internados.has(p.estancia_id),
     seccion,
     alSeccion: setSeccion,
     alAbrirFicha: () => setFichaDe(p.estancia_id),
@@ -578,7 +594,7 @@ function PaseDeEstaVisita({
     >
       {alFinal
         ? "Volver al inicio"
-        : actual && vistoMio(actual.estancia_id)
+        : actual && (egresado || vistoMio(actual.estancia_id))
           ? "Siguiente ›"
           : "Visto ›"}
     </Boton>
@@ -588,7 +604,7 @@ function PaseDeEstaVisita({
       variante="gris"
       data-agregar-pase=""
       onClick={() => abrirAgregar()}
-      disabled={!actual}
+      disabled={!actual || egresado}
       className={clase}
       aria-keyshortcuts="P"
     >
@@ -633,7 +649,7 @@ function PaseDeEstaVisita({
 
   const vivo = (
     <p role="status" aria-live="polite" className="sr-only">
-      {aviso}
+      {egresado && actual ? yaEgreso(actual.paciente.nombre) : aviso}
     </p>
   );
 
@@ -809,8 +825,11 @@ function PaseDeEstaVisita({
       </div>
     );
 
-  // Se vuelve a leer el historial cuando cambian los pendientes de ESTE paciente (se cerró uno).
-  const firmaActual = actual ? actual.pendientes.map((x) => x.id).join(",") : "";
+  // Se vuelve a leer el historial cuando cambian los pendientes de ESTE paciente (se cerró uno) o lo
+  // anotado en sus antecedentes.
+  const firmaActual = actual
+    ? `${actual.pendientes.map((x) => x.id).join(",")}|${firmaDeAntecedentes(actual)}`
+    : "";
 
   const listaTarjeta = useMemo(
     () => ({
@@ -863,6 +882,7 @@ function PaseDeEstaVisita({
           abierto={agregando}
           alCerrar={() => setAgregando(false)}
           p={actual}
+          egresado={egresado}
           textoInicial={textoAgregar}
         />
       ) : null}
@@ -881,7 +901,7 @@ function Tira({
   vistoMio,
   alIr,
 }: {
-  lista: PacienteDelCenso[];
+  lista: readonly PacienteDelCenso[];
   indice: number;
   faltan: number;
   vistoMio: (id: string) => VistoLocal | null;
@@ -952,7 +972,7 @@ function FinDelPase({
   alIr,
   total,
 }: {
-  lista: PacienteDelCenso[];
+  lista: readonly PacienteDelCenso[];
   vistoMio: (id: string) => VistoLocal | null;
   alIr: (i: number) => void;
   total: number;

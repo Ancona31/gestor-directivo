@@ -45,7 +45,9 @@ async function contenidoDeBarra(page: Page) {
   const b = barra(page);
   await expect(b).toBeVisible();
   return {
-    secciones: (await b.locator("p:has(+ ul)").allInnerTexts()).map((t) => t.trim().toLowerCase()),
+    secciones: (await b.locator("[data-modulo] > button").allInnerTexts()).map((t) =>
+      t.trim().toLowerCase(),
+    ),
     // La entrega de guardia depende de la hora (05:00 a la hora de corte): no cuenta aquí.
     destinos: (await b.getByRole("list").getByRole("link").allInnerTexts())
       .map((t) => t.trim())
@@ -83,13 +85,14 @@ test.describe("escritorio 1280", () => {
     // Mientras carga la persona, la barra muestra un instante solo el bloque actual: se espera.
     await expect
       .poll(async () => (await contenidoDeBarra(page)).secciones)
-      .toEqual(["piso", "quirófano"]);
+      .toEqual(["piso", "quirófano", "administrativo"]);
     const enPiso = await contenidoDeBarra(page);
-    expect(enPiso.destinos.slice(-4)).toEqual([
+    expect(enPiso.destinos.slice(-5)).toEqual([
       "Mi servicio",
       "Solicitar cirugía",
       "Mis solicitudes",
       "Vigencias",
+      "Calendario",
     ]);
     // Lo de la jefatura (concentrado de solicitudes, colegiada, configuración) no es suyo.
     for (const ajeno of ["Solicitudes", "Colegiada", "Ajustes de quirófano", "Configuración"])
@@ -134,9 +137,9 @@ test.describe("escritorio 1280", () => {
     // Mientras carga la persona, la barra muestra un instante solo el bloque actual: se espera.
     await expect
       .poll(async () => (await contenidoDeBarra(page)).secciones)
-      .toEqual(["piso", "quirófano"]);
+      .toEqual(["piso", "quirófano", "administrativo"]);
     const enPiso = await contenidoDeBarra(page);
-    expect(enPiso.destinos.at(-1)).toBe("Mi servicio");
+    expect(enPiso.destinos.slice(-2)).toEqual(["Mi servicio", "Calendario"]);
     for (const ajeno of [
       "Solicitudes",
       "Solicitar cirugía",
@@ -171,34 +174,34 @@ test.describe("escritorio 1280", () => {
     await expect(page).not.toHaveURL(/\/colegiada/);
   });
 
-  test("jefe: Piso en su barra y Quirófano en su selector, con lo de la jefatura", async ({
+  test("jefe: todos sus módulos en la barra, en Piso y en Quirófano, con lo de la jefatura", async ({
     page,
   }) => {
     const j = await sembrarJefatura();
     await entrarJefe(page, j);
     await page.goto("/hoy");
-    await expect.poll(async () => (await contenidoDeBarra(page)).secciones).toEqual(["piso"]);
-    expect((await contenidoDeBarra(page)).destinos).not.toContain("Mi servicio");
+    // Decisión de Ángel (26 dic): el jefe ve siempre todos los módulos, no solo el de la pantalla.
+    await expect
+      .poll(async () => (await contenidoDeBarra(page)).secciones)
+      .toEqual(["piso", "quirófano", "administrativo"]);
+    const enPiso = await contenidoDeBarra(page);
     await page
       .getByRole("navigation", { name: "Bloque" })
       .getByRole("link", { name: "Quirófano" })
       .click();
     await expect(page).toHaveURL(/\/quirofano$/);
-    // Mientras carga, la barra aún no sabe quién mira: se espera a la definitiva. Además de lo del
-    // médico de base, el jefe tiene el concentrado de solicitudes, la colegiada y la configuración.
-    await expect
-      .poll(() => contenidoDeBarra(page))
-      .toEqual({
-        secciones: ["quirófano"],
-        destinos: [
-          "Mi servicio",
-          "Solicitudes",
-          "Solicitar cirugía",
-          "Mis solicitudes",
-          "Colegiada",
-          "Ajustes de quirófano",
-        ],
-      });
+    // La misma barra. Además de lo del médico de base, el jefe tiene el concentrado de solicitudes,
+    // la colegiada y la configuración.
+    expect(await contenidoDeBarra(page)).toEqual(enPiso);
+    expect(enPiso.destinos.slice(-7)).toEqual([
+      "Mi servicio",
+      "Solicitudes",
+      "Solicitar cirugía",
+      "Mis solicitudes",
+      "Colegiada",
+      "Ajustes de quirófano",
+      "Calendario",
+    ]);
   });
 });
 
@@ -243,7 +246,7 @@ test.describe("teléfono 390", () => {
       );
       // El selector de bloques solo le da Piso y Quirófano, y por ahí regresa.
       await page.getByRole("button", { name: /Bloque: Quirófano/ }).click();
-      await expect(page.getByRole("menuitem")).toHaveText(["Piso", "Quirófano"]);
+      await expect(page.getByRole("menuitem")).toHaveText(["Piso", "Quirófano", "Administrativo"]);
       await page.getByRole("menuitem", { name: "Piso" }).click();
       await expect(page).toHaveURL(/\/hoy$/);
     }

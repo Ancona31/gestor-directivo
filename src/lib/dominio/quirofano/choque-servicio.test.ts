@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { DatoCambiado } from "@/lib/dominio/guardado";
-import { textosDeServicio, textosDeVigencia, vistoMarcados } from "./choque-servicio";
+import {
+  textosDeMarcados,
+  textosDeServicio,
+  textosDeVigencia,
+  vistoMarcados,
+} from "./choque-servicio";
 
 const cambio = (dato: string, ahora: unknown): DatoCambiado => ({
   dato,
@@ -57,6 +62,21 @@ describe("lo que dice la tarjeta de un servicio", () => {
     const v = vistoMarcados(ids);
     ids.push("b");
     expect(v.marcados).toEqual(["a"]);
+  });
+});
+
+describe("lo que se marcó o desmarcó y otra persona regresó", () => {
+  it("solo dice lo que ya no está como se dejó", () => {
+    const nombre = (id: string) => ({ a: "Urología", c: "Oftalmología" })[id];
+    expect(
+      textosDeMarcados(cambio("marcados", ["a", "b", "x"]), ["a", "b"], ["b", "c"], nombre),
+    ).toMatchObject({
+      ahora: "Con Urología\nSin Oftalmología",
+      tuyo: "Con Oftalmología\nSin Urología",
+    });
+    expect(
+      textosDeMarcados(cambio("marcados", ["b"]), ["a", "b"], ["b", "c"], nombre),
+    ).toMatchObject({ ahora: "Sin Oftalmología", tuyo: "Con Oftalmología" });
   });
 });
 

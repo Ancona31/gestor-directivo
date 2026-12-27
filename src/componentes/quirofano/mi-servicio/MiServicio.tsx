@@ -12,6 +12,7 @@ import {
   type PointerEvent,
   type ReactNode,
 } from "react";
+import { useDireccionPropia } from "@/componentes/navegacion/useDireccionPropia";
 import { Alerta, Boton, Icono, Modal, Notificacion, type ElementoMenu } from "@/componentes/ui";
 import type { CargaMiServicio, VistaMs } from "@/lib/datos/quirofano/mi-servicio/carga";
 import type { CodigosMs } from "@/lib/datos/quirofano/mi-servicio/operaciones";
@@ -306,14 +307,16 @@ function MiServicioEscritorio({
   const [pedirCodigo, setPedirCodigo] = useState<PedirCodigoMs | null>(null);
   const [cajon, setCajon] = useState(() => !!programarInicial && !tomada);
   const [reabrir, setReabrir] = useState(false);
-  // `?programar=` ya tomada: fuera de la dirección (recargar no la vuelve a tomar).
+  const { poner } = useDireccionPropia();
+  // `?programar=` ya tomada: fuera de la dirección (recargar no la vuelve a tomar). En el teléfono esta
+  // vista también se monta un instante, antes de saber el ancho.
   useEffect(() => {
     if (!programarInicial) return;
     const u = new URL(window.location.href);
     if (!u.searchParams.has("programar")) return;
     u.searchParams.delete("programar");
-    window.history.replaceState(null, "", u.pathname + u.search + u.hash);
-  }, [programarInicial]);
+    poner(u);
+  }, [programarInicial, poner]);
   const [pestana, setPestana] = useState<PestanaCola>(() => {
     const id = programarInicial;
     if (id && carga.cola.externa.some((i) => i.ref.id === id)) return "externa";
@@ -1172,11 +1175,7 @@ function MiServicioEscritorio({
     if (hoja.tipo === "ficha") {
       const c = cirugiaDe(hoja.programacionId);
       return c && !c.guardando ? (
-        <FichaMs
-          key={`${c.programacionId}-${c.version}`}
-          cirugia={c}
-          alCerrar={() => setHoja(null)}
-        />
+        <FichaMs key={c.programacionId} cirugia={c} alCerrar={() => setHoja(null)} />
       ) : null;
     }
     if (hoja.tipo === "prestado") {

@@ -11,6 +11,7 @@ import {
 } from "@playwright/test";
 import { oirAvisos } from "./apoyo/avisos-del-canal";
 import { nssFicticio } from "./apoyo/censo";
+import { esAccion } from "./apoyo/red";
 import { esperarHidratacion } from "./apoyo/reposo";
 import {
   crearEnlacePersona,
@@ -45,6 +46,11 @@ interface Escenario {
   pacientes: { estanciaId: string; nombre: string }[];
   curacion: string;
   familiar: string;
+  ingresar: (
+    nombre: string,
+    cama: string,
+    desde: Awaited<ReturnType<typeof dispositivoDe>>,
+  ) => Promise<{ estanciaId: string }>;
 }
 
 async function escenario(): Promise<Escenario> {
@@ -54,8 +60,8 @@ async function escenario(): Promise<Escenario> {
     otrosResidentes: [{ nombre: otro, grado: "R4", guardia: "B" }],
   });
   const d = await dispositivoDe(j.servicioId, j.residente);
-  const ingresar = async (nombre: string, cama: string) => {
-    const { data, error } = await d.schema("app").rpc("fn_ingresar_paciente", {
+  const ingresar = async (nombre: string, cama: string, desde = d) => {
+    const { data, error } = await desde.schema("app").rpc("fn_ingresar_paciente", {
       p_clave_idempotencia: randomUUID(),
       p_nombre_completo: `${nombre} ${s}`,
       p_via_ingreso: "urgencias",
@@ -89,7 +95,7 @@ async function escenario(): Promise<Escenario> {
   const curacion = await crear(b.estanciaId, "curacion");
   const familiar = await crear(b.estanciaId, "otro", "Hablar con el familiar");
   await crear(c.estanciaId, "ecg");
-  return { j, otro, pacientes: [a, b, c], curacion, familiar };
+  return { j, otro, pacientes: [a, b, c], curacion, familiar, ingresar };
 }
 
 async function contexto(browser: Browser, telefono: boolean): Promise<BrowserContext> {
@@ -378,4 +384,395 @@ test("la misma persona en dos equipos: lo que guarda en uno le aparece en el otr
   expect(await sinRecargar(dos)).toBe(true);
   await ctx1.close();
   await ctx2.close();
+});
+
+test("dos guardados seguidos con lo de otra persona en medio: llegan en el orden en que se tocaron", async ({
+  browser,
+}) => {
+  const e = await escenario();
+  const [, b] = e.pacientes;
+  const ctx = await contexto(browser, false);
+  const page = await entrarPersona(ctx, e.j, e.j.residente);
+  const avisos = oirAvisos(page);
+  // Con la dirección completa el pase no la cambia al abrir: el en vivo relee yendo a la misma.
+  await page.goto(`/hoy/pase?paciente=${b.estanciaId}&filtro=todos`);
+  await expect(tarjetaActual(page)).toHaveAttribute("data-tarjeta-pase", b.estanciaId);
+  await esperarHidratacion(page.locator("[data-visto]:visible"));
+  await page.waitForTimeout(3_000); // el canal ya escucha
+
+  // El primer guardado tarda 4 s en llegar a la base.
+  let salio = () => {};
+  const primero = new Promise<void>((r) => (salio = r));
+  await page.route("**/*", async (ruta) => {
+    const r = ruta.request();
+    if (esAccion(r) && r.postData()?.includes(e.curacion)) {
+      salio();
+      await new Promise((ok) => setTimeout(ok, 4_000));
+    }
+    await ruta.fallback();
+  });
+  await tocar(renglon(page, "Curación"), false);
+  await primero;
+  const otro = await dispositivoDe(e.j.servicioId, e.otro);
+  const { error } = await otro.schema("app").rpc("fn_crear_pendiente", {
+    p_estancia: b.estanciaId,
+    p_tipo: "otro",
+    p_descripcion: "Lo de otra persona",
+  } as never);
+  expect(error).toBeNull();
+  await expect.poll(() => avisos.length, EN_VIVO).toBeGreaterThan(0);
+  await page.waitForTimeout(1_000); // la ráfaga ya se aplicó
+  await tocar(renglon(page, "Hablar con el familiar"), false);
+  const enLaBase = () =>
+    psql(`select string_agg(id::text, ',' order by cerrado_en) from public.pendientes
+           where id in ('${e.curacion}', '${e.familiar}') and cerrado_en is not null`);
+  await expect.poll(enLaBase, { timeout: 20_000 }).toContain(",");
+  expect(enLaBase()).toBe(`${e.curacion},${e.familiar}`);
+  // Y lo de la otra persona llega en cuanto se guarda lo propio.
+  await expect(tarjetaActual(page)).toContainText("Lo de otra persona", { timeout: 15_000 });
+  await ctx.close();
+});
+
+// El teléfono y una ventana baja (con teclado) usan la galería. Antes, al pasar de paciente con un
+// botón o una tecla, el pase regresaba un instante al de antes y volvía.
+for (const [nombre, ancho, alto, conDedo] of [
+  ["teléfono", 390, 844, true],
+  ["ventana de 420 de alto", 1280, 420, false],
+] as const)
+  test(`${nombre}: al pasar de paciente no regresa al de antes, y lo de otra persona llega a su tarjeta`, async ({
+    browser,
+  }) => {
+    const e = await escenario();
+    const [a, b, c] = e.pacientes.map((p) => p.estanciaId);
+    const ctx = await browser.newContext({
+      viewport: { width: ancho, height: alto },
+      hasTouch: conDedo,
+      isMobile: conDedo,
+      extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
+      serviceWorkers: "block",
+    });
+    const page = await entrarPersona(ctx, e.j, e.j.residente);
+    await abrirPase(page, a);
+    // Cada paciente que el pase da por actual, en orden.
+    await page.evaluate(() => {
+      const w = window as unknown as { __pasos: string[] };
+      w.__pasos = [];
+      const anotar = () => {
+        const id = document
+          .querySelector("[data-carril-pase] [data-actual]")
+          ?.getAttribute("data-tarjeta-pase");
+        if (id && w.__pasos.at(-1) !== id) w.__pasos.push(id);
+      };
+      anotar();
+      new MutationObserver(anotar).observe(document.querySelector("[data-carril-pase]")!, {
+        subtree: true,
+        attributeFilter: ["data-actual"],
+      });
+    });
+    const pasos = () => page.evaluate(() => (window as unknown as { __pasos: string[] }).__pasos);
+    /** El carril ya se acomodó (y se detuvo) en ese paciente. */
+    const quieto = (id: string) =>
+      expect
+        .poll(() =>
+          page.locator(`[data-carril-pase] [data-tarjeta-pase="${id}"]`).evaluate(async (t) => {
+            const carril = t.closest("[data-carril-pase]")!;
+            const x = carril.scrollLeft;
+            await new Promise((ok) => setTimeout(ok, 120));
+            const caja = carril.getBoundingClientRect();
+            const r = t.getBoundingClientRect();
+            const lejos = Math.abs(r.left + r.width / 2 - caja.left - caja.width / 2);
+            return carril.scrollLeft === x && lejos < 5;
+          }),
+        )
+        .toBe(true);
+
+    if (conDedo) await page.getByRole("button", { name: "Paciente siguiente" }).tap();
+    else await page.locator("body").press("ArrowRight");
+    await quieto(b);
+    await expect(tarjetaActual(page)).toHaveAttribute("data-tarjeta-pase", b);
+    expect(await pasos()).toEqual([a, b]);
+
+    // Dos toques seguidos avanzan dos.
+    await page.getByRole("button", { name: "Paciente anterior" }).click();
+    await quieto(a);
+    await page.getByRole("button", { name: "Paciente siguiente" }).evaluate(async (boton) => {
+      (boton as HTMLButtonElement).click();
+      await new Promise((ok) => setTimeout(ok, 90));
+      (boton as HTMLButtonElement).click();
+    });
+    await quieto(c);
+    expect(await pasos()).toEqual([a, b, a, b, c]);
+    await page.getByRole("button", { name: "Paciente anterior" }).click();
+    await quieto(b);
+
+    // Con la hoja abierta y texto a medias, lo que cambia otra persona llega a la tarjeta a la vista.
+    await page.locator("[data-agregar-pase]:visible").click();
+    const hoja = page.getByRole("dialog", { name: "Agregar pendiente" });
+    const campo = hoja.getByRole("textbox", { name: "Pendiente" });
+    await campo.fill("Texto a medias");
+    await campo.press("Home");
+    const estado = () =>
+      page.evaluate(() => {
+        const x = document.activeElement as HTMLInputElement;
+        const carril = document.querySelector("[data-carril-pase]")!.scrollLeft;
+        return { texto: x.value, cursor: x.selectionStart, carril, y: window.scrollY };
+      });
+    const antes = await estado();
+    expect(antes.texto).toBe("Texto a medias");
+    const otro = await dispositivoDe(e.j.servicioId, e.otro);
+    for (const texto of ["Avisar al familiar", "Otra cosa"]) {
+      const { error } = await otro.schema("app").rpc("fn_crear_pendiente", {
+        p_estancia: b,
+        p_tipo: "otro",
+        p_descripcion: texto,
+      } as never);
+      expect(error).toBeNull();
+      await expect(tarjetaActual(page)).toContainText(texto, EN_VIVO);
+    }
+    await expect(tarjetaActual(page)).toHaveAttribute("data-tarjeta-pase", b);
+    expect(await estado()).toEqual(antes);
+    expect(await sinRecargar(page)).toBe(true);
+    await ctx.close();
+  });
+
+for (const [nombre, telefono] of [
+  ["teléfono", true],
+  ["computadora", false],
+] as const)
+  test(`${nombre}: un doble toque en «Visto» no marca al paciente que apenas entra`, async ({
+    browser,
+  }) => {
+    const e = await escenario();
+    const [a, b, c] = e.pacientes.map((p) => p.estanciaId);
+    const ctx = await contexto(browser, telefono);
+    const page = await entrarPersona(ctx, e.j, e.j.residente);
+    await abrirPase(page, a);
+    const actual = (id: string) =>
+      expect(tarjetaActual(page)).toHaveAttribute("data-tarjeta-pase", id);
+    const boton = page.locator("[data-visto]:visible");
+    // Ya arrancó: quedó una sola vista, la de este tamaño. Antes, un toque no cuenta.
+    await expect(page.locator("[data-visto]")).toHaveCount(1);
+    const vistos = () =>
+      psql(
+        `select coalesce(string_agg(estancia_id::text, ',' order by visto_en), '')
+           from public.pase_vistos where estancia_id in ('${a}', '${b}', '${c}')`,
+      );
+
+    await boton.evaluate(async (x) => {
+      (x as HTMLButtonElement).click();
+      await new Promise((ok) => requestAnimationFrame(ok));
+      (x as HTMLButtonElement).click();
+    });
+    await actual(b);
+    // Ya a la vista, el siguiente toque sí cuenta: pasar rápido no se estorba.
+    await page.waitForTimeout(450);
+    await actual(b);
+    await expect(boton).toHaveText("Visto ›");
+    await boton.click();
+    await actual(c);
+    await expect.poll(vistos).toBe([a, b].join(","));
+
+    if (!telefono) {
+      // Dejar apretada la V tampoco recorre la lista.
+      await page.waitForTimeout(450);
+      await page.locator("body").press("ArrowLeft");
+      await page.locator("body").press("ArrowLeft");
+      await actual(a);
+      await page.waitForTimeout(450);
+      await page.keyboard.down("v");
+      await page.waitForTimeout(450);
+      await page.keyboard.down("v");
+      await actual(b);
+      await page.keyboard.up("v");
+    }
+    await expect(page).toHaveURL(new RegExp(`paciente=${telefono ? c : b}`));
+    // Pasar rápido mientras se guarda no recarga la página.
+    expect(await sinRecargar(page)).toBe(true);
+    await ctx.close();
+  });
+
+test("teléfono: girarlo o tocar mientras el carril se mueve nunca deja a la vista a uno y como actual a otro", async ({
+  browser,
+}) => {
+  test.setTimeout(300_000);
+  const e = await escenario();
+  const [a, b, c] = e.pacientes.map((p) => p.estanciaId);
+  const ctx = await contexto(browser, true);
+  const page = await entrarPersona(ctx, e.j, e.j.residente);
+  const dedo = await ctx.newCDPSession(page);
+  const derecho = page.viewportSize()!;
+  const nombre = (id: string | null | undefined) => ["a", "b", "c"][[a, b, c].indexOf(id ?? "")];
+  /** Con el carril ya quieto: a quién se ve, y a quién da por actual el pase y su dirección. */
+  const quieto = async () => {
+    const r = await page.evaluate(async () => {
+      const carril = document.querySelector("[data-carril-pase]")!;
+      for (let iguales = 0, x = carril.scrollLeft; iguales < 6;) {
+        await new Promise((ok) => setTimeout(ok, 120));
+        iguales = carril.scrollLeft === x ? iguales + 1 : 0;
+        x = carril.scrollLeft;
+      }
+      const marco = carril.getBoundingClientRect();
+      const centro = marco.left + marco.width / 2;
+      const seVe = [...carril.querySelectorAll("[data-tarjeta-pase]")].find((t) => {
+        const r = t.getBoundingClientRect();
+        return r.left < centro && r.right > centro;
+      });
+      return [
+        seVe?.getAttribute("data-tarjeta-pase"),
+        carril.querySelector("[data-actual]")?.getAttribute("data-tarjeta-pase"),
+        new URL(window.location.href).searchParams.get("paciente"),
+      ];
+    });
+    return r.map(nombre).join("");
+  };
+  const mal: string[] = [];
+  const anotar = (caso: string, r: string) => {
+    if (!/^(.)\1\1$/.test(r)) mal.push(`${caso}: ${r}`);
+  };
+
+  // Tocar la flecha y girar el teléfono: sigue en el paciente al que iba.
+  for (const espera of [0, 30, 80, 0, 30, 80]) {
+    await page.setViewportSize(derecho);
+    await abrirPase(page, a);
+    await page
+      .getByRole("button", { name: "Paciente siguiente" })
+      .evaluate((x) => (x as HTMLButtonElement).click());
+    if (espera) await page.waitForTimeout(espera);
+    await page.setViewportSize({ width: derecho.height, height: derecho.width });
+    const r = await quieto();
+    if (r !== "bbb") mal.push(`giro a los ${espera} ms: ${r}`);
+  }
+
+  // Deslizar y tocar enseguida, con el impulso todavía vivo.
+  await page.setViewportSize(derecho);
+  for (const boton of ["flecha", "visto"])
+    for (const espera of [0, 40, 100]) {
+      await abrirPase(page, a);
+      const lugar = (await (
+        boton === "visto"
+          ? page.locator("[data-visto]:visible")
+          : page.getByRole("button", { name: "Paciente siguiente" })
+      ).boundingBox())!;
+      const toque = [{ x: lugar.x + lugar.width / 2, y: lugar.y + lugar.height / 2 }];
+      const tocar = async (type: "touchStart" | "touchMove" | "touchEnd", puntos = toque) =>
+        dedo.send("Input.dispatchTouchEvent", {
+          type,
+          touchPoints: type === "touchEnd" ? [] : puntos,
+        });
+      await tocar("touchStart", [{ x: 340, y: 420 }]);
+      for (let n = 1; n <= 8; n++) {
+        await tocar("touchMove", [{ x: 340 - (250 * n) / 8, y: 420 }]);
+        await page.waitForTimeout(16);
+      }
+      await tocar("touchEnd");
+      if (espera) await page.waitForTimeout(espera);
+      await tocar("touchStart");
+      await tocar("touchEnd");
+      const r = await quieto();
+      anotar(`deslizar y ${boton} a los ${espera} ms`, r);
+    }
+  expect(mal).toEqual([]);
+  await ctx.close();
+});
+
+test("teléfono: si otra persona ingresa a alguien mientras la tarjeta se desliza, no regresa", async ({
+  browser,
+}) => {
+  const e = await escenario();
+  const [a, b, c] = e.pacientes.map((p) => p.estanciaId);
+  const ctx = await contexto(browser, true);
+  const page = await entrarPersona(ctx, e.j, e.j.residente);
+  await abrirPase(page, a);
+  await page.evaluate(() => {
+    const w = window as unknown as { __pasos: string[] };
+    w.__pasos = [];
+    const carril = document.querySelector("[data-carril-pase]")!;
+    const anotar = () => {
+      const id = carril.querySelector("[data-actual]")?.getAttribute("data-tarjeta-pase");
+      if (id && w.__pasos.at(-1) !== id) w.__pasos.push(id);
+    };
+    anotar();
+    new MutationObserver(anotar).observe(carril, {
+      subtree: true,
+      childList: true,
+      attributeFilter: ["data-actual"],
+    });
+  });
+  // De ida y vuelta sin parar, mientras entran tres pacientes a camas de antes, de en medio y de después.
+  const esperado = [a];
+  const otro = await dispositivoDe(e.j.servicioId, e.otro);
+  const siguiente = page.getByRole("button", { name: "Paciente siguiente" });
+  const anterior = page.getByRole("button", { name: "Paciente anterior" });
+  // Un toque de ida y uno de vuelta, también de un ingreso al otro: nunca se llega a «Fin», que no tiene tarjeta.
+  let toques = 0;
+  for (const [n, cama] of ["299", "3015", "305"].entries()) {
+    let entro = false;
+    const ingreso = e.ingresar(`Lucía Prueba ${"ABC"[n]}`, cama, otro).then((p) => p.estanciaId);
+    const vio = ingreso.then(async (id) => {
+      await expect(page.locator(`[data-carril-pase] [data-tarjeta-pase="${id}"]`)).toHaveCount(
+        1,
+        EN_VIVO,
+      );
+      entro = true;
+    });
+    for (const tope = toques + 40; !entro && toques < tope; toques++) {
+      const antes = await tarjetaActual(page).getAttribute("data-tarjeta-pase");
+      await (toques % 2 ? anterior : siguiente).evaluate((x) => (x as HTMLButtonElement).click());
+      await expect(tarjetaActual(page)).not.toHaveAttribute("data-tarjeta-pase", antes!);
+      esperado.push((await tarjetaActual(page).getAttribute("data-tarjeta-pase"))!);
+      await page.waitForTimeout(230);
+    }
+    await vio;
+  }
+  await page.waitForTimeout(1_000);
+  expect(await page.evaluate(() => (window as unknown as { __pasos: string[] }).__pasos)).toEqual(
+    esperado,
+  );
+  expect([b, c]).toContain(esperado[1]);
+  // Tras cada lectura, la dirección sigue siendo la del paciente a la vista.
+  expect(new URL(page.url()).searchParams.get("paciente")).toBe(esperado.at(-1));
+  expect(await sinRecargar(page)).toBe(true);
+  await ctx.close();
+});
+
+test("teléfono: el toque que cae justo cuando otra persona ingresa a alguien no se pierde", async ({
+  browser,
+}) => {
+  const e = await escenario();
+  const [a, b, c] = e.pacientes.map((p) => p.estanciaId);
+  const ctx = await contexto(browser, true);
+  const page = await entrarPersona(ctx, e.j, e.j.residente);
+  await abrirPase(page, a);
+  const otro = await dispositivoDe(e.j.servicioId, e.otro);
+  let destino = b;
+  // Entra en una cama de antes; el toque va en cuanto su tarjeta está en la página, o un poco después.
+  for (const [cama, espera] of [
+    ["299", 0],
+    ["298", 12],
+  ] as const) {
+    await page.evaluate((ms) => {
+      const carril = document.querySelector("[data-carril-pase]")!;
+      const habia = carril.querySelectorAll("[data-tarjeta-pase]").length;
+      const tocar = () =>
+        document
+          .querySelector<HTMLButtonElement>('button[aria-label="Paciente siguiente"]')!
+          .click();
+      const observador = new MutationObserver(() => {
+        if (carril.querySelectorAll("[data-tarjeta-pase]").length === habia) return;
+        observador.disconnect();
+        if (ms) setTimeout(tocar, ms);
+        else tocar();
+      });
+      observador.observe(carril, { childList: true, subtree: true });
+    }, espera);
+    const { estanciaId } = await e.ingresar(`Lucía Prueba ${cama}`, cama, otro);
+    await expect(
+      page.locator(`[data-carril-pase] [data-tarjeta-pase="${estanciaId}"]`),
+    ).toHaveCount(1, EN_VIVO);
+    await page.waitForTimeout(1_200); // ya se detuvo
+    await expect(tarjetaActual(page)).toHaveAttribute("data-tarjeta-pase", destino);
+    destino = c;
+  }
+  expect(await sinRecargar(page)).toBe(true);
+  await ctx.close();
 });

@@ -7,6 +7,7 @@
  * puesto; lo opcional, a un toque) o «Material a medida». De cada pieza, cuántas y sus medidas, las dos
  * opcionales: sin número se pide igual. Nadie elige proveedor.
  */
+import { juntarTextos, type Choque } from "@/lib/dominio/guardado";
 import { comparable, limpiarTexto } from "./claves";
 import { fechaCorta } from "./contratos";
 import { rangoDeDiametro, rangoDeLongitud } from "./rangos";
@@ -123,10 +124,34 @@ export interface PedidoMaterial {
   /** Cambió de hora, turno o sala el mismo día. */
   cambioDeHora: boolean;
   sinConfirmar: boolean;
+  /** Su cirugía es hoy (o todavía sin día); false si es otro día. Solo cuenta con `sinConfirmar` (1344). */
+  paraHoy: boolean;
   reconfirmar: boolean;
   masDeUnMes: boolean;
+  /** Se borró sola la confirmación a mano, y nadie ha vuelto a confirmar: pasó a la siguiente cirugía o cambió su día (1387). */
+  vuelvePor: "cirugia" | "fecha" | null;
+  /** Urgencia sin hora de quirófano con otro material agregado: puede ser de ella o de la siguiente (1387). */
+  sinHora: boolean;
   opciones: OpcionPedida[];
+  /** Los demás pedidos vivos del paciente, para otra cirugía (1344). Solo se ven. */
+  otros: OtroPedido[];
 }
+
+/** Otro pedido vivo del mismo paciente, aparte del principal. */
+export type OtroPedido = Pick<
+  PedidoMaterial,
+  | "estado"
+  | "nombre"
+  | "opcionConfirmada"
+  | "solicitadaPor"
+  | "folio"
+  | "impreso"
+  | "observaciones"
+  | "dia"
+  | "diaAntes"
+  | "vuelvePor"
+  | "opciones"
+> & { solicitudId: string };
 
 const texto = (v: unknown): string => (typeof v === "string" ? v : "");
 const textoONulo = (v: unknown): string | null => (typeof v === "string" && v ? v : null);
@@ -144,10 +169,16 @@ const ESTADOS: readonly EstadoPedido[] = [
   "no_requiere",
   "sin_contestar",
 ];
+/** Lo que la ficha dice de «¿Requiere material?»: lo que se manda como visto al contestar (1341). */
+export const requiereSegun = (estado: EstadoPedido): boolean | null =>
+  estado === "sin_contestar" ? null : estado !== "no_requiere";
 export const estadoDe = (v: unknown): EstadoPedido =>
   ESTADOS.find((e) => e === v) ?? "sin_contestar";
 const estadoOpcionDe = (v: unknown): EstadoOpcion =>
   v === "confirmada" || v === "sin_existencia" ? v : "pendiente";
+
+const vuelvePorDe = (v: unknown): PedidoMaterial["vuelvePor"] =>
+  v === "cirugia" || v === "fecha" ? v : null;
 
 export function renglonesPedidosDe(v: unknown): RenglonPedido[] {
   return objetos(v).map((r) => ({
@@ -161,6 +192,24 @@ export function renglonesPedidosDe(v: unknown): RenglonPedido[] {
     claves: clavesDeJuegoDe(objetos(r.claves).map((k) => ({ ...k, nombre_corto: k.nombre }))),
   }));
 }
+
+const opcionesDe = (v: unknown): OpcionPedida[] =>
+  objetos(v).map((o) => ({
+    id: texto(o.id),
+    orden: numeroONulo(o.orden) ?? 1,
+    sistemaId: textoONulo(o.sistema_id),
+    nombre: texto(o.nombre),
+    estado: estadoOpcionDe(o.estado),
+    aMano: textoONulo(o.a_mano),
+    renglones: renglonesPedidosDe(o.renglones),
+    respuestas: objetos(o.respuestas).map((r) => ({
+      empresa: textoONulo(r.empresa),
+      estado: estadoOpcionDe(r.estado),
+      nota: textoONulo(r.nota),
+      sinNada: r.completa === true,
+      faltan: Array.isArray(r.faltan) ? r.faltan.map(texto).filter(Boolean) : [],
+    })),
+  }));
 
 export function pedidoDe(v: unknown): PedidoMaterial {
   const p = (typeof v === "object" && v !== null ? v : {}) as Record<string, unknown>;
@@ -185,23 +234,25 @@ export function pedidoDe(v: unknown): PedidoMaterial {
     diaAntes: textoONulo(p.dia_antes),
     cambioDeHora: textoONulo(p.inicio_antes) !== null,
     sinConfirmar: p.sin_confirmar === true,
+    paraHoy: p.para_hoy !== false,
     reconfirmar: p.reconfirmar === true,
     masDeUnMes: p.mas_de_un_mes === true,
-    opciones: objetos(p.opciones).map((o) => ({
-      id: texto(o.id),
-      orden: numeroONulo(o.orden) ?? 1,
-      sistemaId: textoONulo(o.sistema_id),
-      nombre: texto(o.nombre),
-      estado: estadoOpcionDe(o.estado),
-      aMano: textoONulo(o.a_mano),
-      renglones: renglonesPedidosDe(o.renglones),
-      respuestas: objetos(o.respuestas).map((r) => ({
-        empresa: textoONulo(r.empresa),
-        estado: estadoOpcionDe(r.estado),
-        nota: textoONulo(r.nota),
-        sinNada: r.completa === true,
-        faltan: Array.isArray(r.faltan) ? r.faltan.map(texto).filter(Boolean) : [],
-      })),
+    vuelvePor: vuelvePorDe(p.vuelve_por),
+    sinHora: p.sin_hora === true,
+    opciones: opcionesDe(p.opciones),
+    otros: objetos(p.otros).map((o) => ({
+      solicitudId: texto(o.solicitud_id),
+      estado: estadoDe(o.estado),
+      nombre: textoONulo(o.nombre),
+      opcionConfirmada: numeroONulo(o.opcion_confirmada),
+      solicitadaPor: textoONulo(o.solicitada_por),
+      folio: numeroONulo(o.folio),
+      impreso: textoONulo(o.impreso_en) !== null,
+      observaciones: textoONulo(o.observaciones),
+      dia: textoONulo(o.dia),
+      diaAntes: textoONulo(o.dia_antes),
+      vuelvePor: vuelvePorDe(o.vuelve_por),
+      opciones: opcionesDe(o.opciones),
     })),
   };
 }
@@ -226,7 +277,9 @@ export function textoDeEstado(
   return `Confirmado · opción ${opcion}${nombre ? `: ${nombre}` : ""}`;
 }
 
-export function textoDePedido(p: PedidoMaterial): string {
+export function textoDePedido(
+  p: Pick<PedidoMaterial, "estado" | "opcionConfirmada" | "opciones">,
+): string {
   const o = p.opciones.find((x) => x.orden === p.opcionConfirmada);
   return textoDeEstado(p.estado, p.opcionConfirmada, o?.nombre ?? null);
 }
@@ -235,23 +288,40 @@ export function textoDePedido(p: PedidoMaterial): string {
 export function notaDePedido(p: PedidoMaterial): { texto: string; aviso: boolean } | null {
   // Ya se operó: nadie tiene nada que confirmar.
   if (p.operada) return null;
+  // Si su día ya pasó tampoco hay nada que confirmar, y no se dice que es hoy.
   if (p.estado === "solicitado" && p.sinConfirmar)
-    return {
-      texto: "Es para hoy: no se pide confirmación. Vale el papel.",
-      aviso: false,
-    };
+    return p.paraHoy
+      ? { texto: "Es para hoy: no se pide confirmación. Vale el papel.", aviso: false }
+      : null;
   if (p.reconfirmar && p.diaAntes)
     return p.dia
       ? {
           texto: `Cambió de día (era ${fechaCorta(p.diaAntes)}): el proveedor confirma otra vez.`,
           aviso: true,
         }
-      : { texto: "Se quedó sin fecha: se confirma otra vez cuando la tenga.", aviso: false };
+      : p.vuelvePor === "fecha"
+        ? null // Ya lo dice `porQueDe`.
+        : { texto: "Se quedó sin fecha: se confirma otra vez cuando la tenga.", aviso: false };
   if (p.cambioDeHora && p.estado === "confirmado")
     return { texto: "Cambió de hora el mismo día: sigue confirmado.", aviso: false };
   if (p.masDeUnMes && p.estado === "solicitado")
     return { texto: "Le aparece al proveedor cuando falte un mes.", aviso: false };
   return null;
+}
+
+/** Por qué está así el pedido, en pocas palabras. Lo decide la base (1387). */
+export function porQueDe(
+  p: Pick<PedidoMaterial, "vuelvePor" | "dia" | "diaAntes"> &
+    Partial<Pick<PedidoMaterial, "sinHora" | "operada">>,
+): string[] {
+  if (p.operada) return [];
+  const fecha = !p.dia ? "se quedó sin fecha" : p.diaAntes ? "cambió la fecha" : "ya tiene fecha";
+  return [
+    ...(p.sinHora ? ["Falta la hora de quirófano: no se sabe de cuál cirugía es."] : []),
+    ...(p.vuelvePor
+      ? [`Vuelve a Solicitado: ${p.vuelvePor === "cirugia" ? "cambió de cirugía" : fecha}.`]
+      : []),
+  ];
 }
 
 // ── El borrador del panel ────────────────────────────────────────────────────────────────────────
@@ -744,4 +814,326 @@ export function pedidosQueCambianDe(v: unknown): PedidoQueCambia[] {
       a: textoONulo(k.a),
     })),
   }));
+}
+
+// ── Dos personas a la vez (1387) ─────────────────────────────────────────────────────────────────
+/** El pedido como se veía al abrirlo. Una opción no cambia por dentro: basta su id. */
+export interface PedidoVisto {
+  opciones: { id: string }[];
+  observaciones: string | null;
+  confirmadas: { id: string }[];
+}
+export const pedidoVisto = (p: PedidoMaterial | null): PedidoVisto => ({
+  opciones: (p?.opciones ?? []).map((o) => ({ id: o.id })),
+  observaciones: p?.observaciones ?? null,
+  confirmadas: (p?.opciones ?? [])
+    .filter((o) => o.estado === "confirmada")
+    .map((o) => ({ id: o.id })),
+});
+
+/** Lo marcado a mano en cada opción (por su id). */
+export type MarcasVistas = Record<string, EstadoOpcion | null>;
+export const marcasVistas = (p: PedidoMaterial): MarcasVistas =>
+  Object.fromEntries(p.opciones.map((o) => [o.id, o.aMano ? o.estado : null]));
+
+/** Un choque de Material, ya escrito para su tarjeta. */
+export interface ChoqueEscrito {
+  titulo: string;
+  choque: Choque;
+  tuyo: string;
+  textoDejar: string;
+  textoPoner: string;
+  /** Los dos textos en uno, si solo chocó un texto y caben. */
+  junto: string | null;
+}
+
+interface OpcionDicha {
+  nombre: string;
+  piezas: string[];
+}
+const piezaDicha = (r: {
+  nombre: string;
+  cantidad: number | null;
+  complemento: string | null;
+}): string =>
+  [r.nombre, r.complemento].filter(Boolean).join(" ") + (r.cantidad ? ` ×${r.cantidad}` : "");
+
+/** «1. DHS con Tornillo ×4»: con el mismo sistema, solo en qué se distingue de la otra. */
+function escribirOpciones(estas: OpcionDicha[], otras: OpcionDicha[]): string {
+  return estas
+    .map((o, i) => {
+      const otra = otras[i];
+      const lleva = o.piezas.filter((x) => !otra?.piezas.includes(x));
+      const falta = otra?.piezas.filter((x) => !o.piezas.includes(x)) ?? [];
+      const en =
+        otra?.nombre !== o.nombre
+          ? ""
+          : lleva.length
+            ? ` con ${lleva.join(", ")}`
+            : falta.length
+              ? ` sin ${falta.join(", ")}`
+              : "";
+      return `${i + 1}. ${o.nombre}${en}`;
+    })
+    .join("\n");
+}
+
+/** Cuántos cambios se escriben uno por uno. */
+const CAMBIOS_A_LA_VISTA = 6;
+
+interface PiezaComparable {
+  nombre: string;
+  complemento: string | null;
+  cantidad: number | null;
+}
+interface OpcionComparable {
+  nombre: string;
+  /** Sin él (lo que contesta un choque), se busca por su nombre. */
+  sistemaId?: string | null;
+  piezas: PiezaComparable[];
+}
+const comparables = (b: PedidoBorrador): OpcionComparable[] =>
+  b.opciones.map((o) => ({ nombre: o.nombre, sistemaId: o.sistemaId, piezas: puestas(o) }));
+
+/** Lo que cambió quien lo está guardando, o lo que cambió la otra persona. */
+const VERBOS = {
+  mio: { mas: "agregas", menos: "quitas" },
+  suyo: { mas: "se agregó", menos: "se quitó" },
+};
+const mayuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+
+/**
+ * «DHS · Tornillo cortical ×5, antes ×3»: solo en qué cambian unas opciones contra como se abrieron. Con `ids`, nada
+ * más las que cambian de esas (las que ya se confirmaron). Vacío si no cambia nada.
+ */
+function cambiosDeOpciones(
+  original: PedidoMaterial | null,
+  nuevas: readonly OpcionComparable[],
+  { ids, de = "mio" }: { ids?: readonly string[]; de?: keyof typeof VERBOS } = {},
+): string {
+  const verbo = VERBOS[de];
+  const cuantas = (n: number | null) => (n === null ? "sin número" : `×${n}`);
+  const porPieza = (l: readonly PiezaComparable[]) =>
+    new Map(
+      l.map((x) => {
+        const complemento = limpiarTexto(x.complemento ?? "") || null;
+        return [piezaDicha({ ...x, complemento, cantidad: null }), x.cantidad];
+      }),
+    );
+  // Cada opción de antes con la suya de ahora; dos «Material a medida» van en su orden.
+  const antes = original?.opciones ?? [];
+  const usadas = new Set<OpcionComparable>();
+  const parejas = antes.map((o) => {
+    const suya = nuevas.find(
+      (x) =>
+        !usadas.has(x) &&
+        x.nombre === o.nombre &&
+        (x.sistemaId === undefined || x.sistemaId === o.sistemaId),
+    );
+    if (suya) usadas.add(suya);
+    return suya ?? null;
+  });
+  const enLugar = new Set<OpcionComparable>();
+  const lineas = antes.flatMap((o, i) => {
+    const suya = parejas[i];
+    if (!suya) {
+      const otra = nuevas[i];
+      const nueva = otra && !usadas.has(otra);
+      if (nueva) enLugar.add(otra);
+      if (ids && !ids.includes(o.id)) return [];
+      return [
+        nueva ? `${otra.nombre} en lugar de ${o.nombre}` : `${mayuscula(verbo.menos)} ${o.nombre}`,
+      ];
+    }
+    if (ids && !ids.includes(o.id)) return [];
+    const eran = porPieza(o.renglones);
+    const son = porPieza(suya.piezas);
+    return [
+      ...[...son].flatMap(([pieza, n]) => {
+        const era = eran.get(pieza);
+        if (era === undefined) return [`${verbo.mas} ${pieza}${n === null ? "" : ` ×${n}`}`];
+        return era === n ? [] : [`${pieza} ${cuantas(n)}, antes ${cuantas(era)}`];
+      }),
+      ...[...eran.keys()].filter((x) => !son.has(x)).map((x) => `${verbo.menos} ${x}`),
+    ].map((x) => `${o.nombre} · ${x}`);
+  });
+  if (!ids)
+    lineas.push(
+      ...nuevas
+        .filter((x) => !usadas.has(x) && !enLugar.has(x))
+        .map((x) => `${mayuscula(verbo.mas)} ${x.nombre}`),
+    );
+  const resto = lineas.length - CAMBIOS_A_LA_VISTA;
+  return [
+    ...lineas.slice(0, CAMBIOS_A_LA_VISTA),
+    ...(resto > 0 ? [`y ${resto} ${resto === 1 ? "cambio" : "cambios"} más`] : []),
+  ].join("\n");
+}
+
+/** «Dejar el de ahora»: toma del pedido recién leído solo lo que chocó; lo demás sigue como se escribió. */
+export function dejarPedidoDeAhora(
+  b: PedidoBorrador,
+  original: PedidoMaterial | null,
+  visto: PedidoVisto,
+  nuevo: PedidoMaterial,
+  choque: Choque,
+): {
+  borrador: PedidoBorrador;
+  /** Contra qué se compara lo que se siga cambiando. */
+  original: PedidoMaterial;
+  visto: PedidoVisto;
+  /** Queda algo suyo por guardar. */
+  queda: boolean;
+} {
+  const choco = (d: string) => choque.tipo !== "egresado" && choque.datos.some((x) => x.dato === d);
+  const opcionesDe = (x: PedidoBorrador) => JSON.stringify(cargaDePedido(x).opciones);
+  const suyas =
+    !choco("opciones") &&
+    !choco("confirmadas") &&
+    opcionesDe(b) !== opcionesDe(borradorDePedido(original));
+  const suyo =
+    !choco("observaciones") &&
+    limpiarTexto(b.observaciones) !== limpiarTexto(original?.observaciones ?? "");
+  const deAhora = borradorDePedido(nuevo);
+  const vistoAhora = pedidoVisto(nuevo);
+  // De lo suyo se conserva también lo visto: si alguien lo cambia mientras tanto, vuelve a avisar.
+  return {
+    borrador: {
+      ...deAhora,
+      ...(suyas ? { opciones: b.opciones } : {}),
+      ...(suyo ? { observaciones: b.observaciones } : {}),
+    },
+    original: {
+      ...nuevo,
+      ...(suyas ? { opciones: original?.opciones ?? [] } : {}),
+      ...(suyo ? { observaciones: original?.observaciones ?? null } : {}),
+    },
+    visto: {
+      ...vistoAhora,
+      ...(suyas ? { opciones: visto.opciones, confirmadas: visto.confirmadas } : {}),
+      ...(suyo ? { observaciones: visto.observaciones } : {}),
+    },
+    queda: suyas || suyo,
+  };
+}
+
+/** Lo que cambió en el pedido mientras se editaba (`original`: como se abrió), y lo que se quería guardar. */
+export function choqueDePedido(
+  b: PedidoBorrador,
+  choque: Choque,
+  original: PedidoMaterial | null = null,
+): ChoqueEscrito {
+  const base = {
+    titulo: "El pedido ya cambió",
+    choque,
+    tuyo: "",
+    textoDejar: "Dejar el de ahora",
+    textoPoner: "Poner el mío",
+    junto: null,
+  };
+  if (choque.tipo === "egresado") return base;
+  const dato = (d: string) => choque.datos.find((x) => x.dato === d);
+  const opciones = dato("opciones");
+  const observaciones = dato("observaciones");
+  const confirmadas = dato("confirmadas");
+  const mias = b.opciones.map((o) => ({
+    nombre: o.nombre,
+    piezas: puestas(o).map((x) =>
+      piezaDicha({ ...x, complemento: limpiarTexto(x.complemento) || null }),
+    ),
+  }));
+  const suyas: OpcionComparable[] = objetos(opciones?.ahora).map((o) => ({
+    nombre: texto(o.nombre),
+    piezas: objetos(o.piezas).map((r) => ({
+      nombre: texto(r.nombre),
+      cantidad: numeroONulo(r.cantidad),
+      complemento: textoONulo(r.complemento),
+    })),
+  }));
+  const deAhora = suyas.map((o) => ({ ...o, piezas: o.piezas.map(piezaDicha) }));
+  // Contra como se abrió, qué cambió cada quien. Si se abrió vacío o alguno solo cambió el orden, una contra la otra.
+  const cambiaron =
+    original?.opciones.length && suyas.length
+      ? cambiosDeOpciones(original, suyas, { de: "suyo" })
+      : "";
+  const cambio = cambiaron && cambiosDeOpciones(original, comparables(b));
+  const nota = (v: string) => (v ? `Observaciones: «${v}»` : "Sin observaciones");
+  const mia = limpiarTexto(b.observaciones).slice(0, OBSERVACIONES_MAX);
+  const suya = texto(observaciones?.ahora);
+  const junto = observaciones && choque.datos.length === 1 && mia ? juntarTextos(suya, mia) : "";
+  const soloConfirmadas = confirmadas !== undefined && choque.datos.length === 1;
+  return {
+    titulo: soloConfirmadas ? "Ya confirmaron lo que cambiaste" : base.titulo,
+    choque: {
+      ...choque,
+      datos: [
+        ...(opciones
+          ? [
+              {
+                ...opciones,
+                ahora: cambio
+                  ? cambiaron
+                  : escribirOpciones(deAhora, mias) || "Sin material pedido",
+              },
+            ]
+          : []),
+        ...(confirmadas
+          ? [
+              {
+                ...confirmadas,
+                ahora: `Confirmado: ${objetos(confirmadas.ahora)
+                  .map((o) => texto(o.nombre))
+                  .join(", ")}`,
+              },
+            ]
+          : []),
+        ...(observaciones ? [{ ...observaciones, ahora: nota(suya) }] : []),
+      ],
+    },
+    tuyo: [
+      opciones
+        ? cambio || escribirOpciones(mias, deAhora)
+        : confirmadas
+          ? cambiosDeOpciones(original, comparables(b), {
+              ids: objetos(confirmadas.ahora).map((o) => texto(o.id)),
+            }) || escribirOpciones(mias, [])
+          : null,
+      observaciones ? nota(mia) : null,
+    ]
+      .filter(Boolean)
+      .join("\n"),
+    textoDejar: soloConfirmadas ? "Dejar lo confirmado" : base.textoDejar,
+    textoPoner: soloConfirmadas ? "Cambiarlo de todos modos" : base.textoPoner,
+    junto:
+      junto && junto !== mia && junto !== suya && junto.length <= OBSERVACIONES_MAX ? junto : null,
+  };
+}
+
+const MARCA: Record<EstadoOpcion, string> = {
+  confirmada: "confirmada",
+  sin_existencia: "sin existencia",
+  pendiente: "sin marca",
+};
+/** Otra persona de la jefatura marcó antes: qué opción, cómo y cuál queda. */
+export function choqueDeMarca(
+  p: PedidoMaterial,
+  opcionId: string,
+  estado: EstadoOpcion,
+  choque: Choque,
+): ChoqueEscrito {
+  const decir = (id: string, v: unknown) => {
+    const o = p.opciones.find((x) => x.id === id);
+    return `${o ? `${o.orden}. ${o.nombre}` : "Otra opción"}: ${MARCA[estadoOpcionDe(v)]}`;
+  };
+  return {
+    titulo: "Ya lo marcaron a mano",
+    choque:
+      choque.tipo === "egresado"
+        ? choque
+        : { ...choque, datos: choque.datos.map((d) => ({ ...d, ahora: decir(d.dato, d.ahora) })) },
+    tuyo: decir(opcionId, estado),
+    textoDejar: "Dejar lo de ahora",
+    textoPoner: "Poner lo mío",
+    junto: null,
+  };
 }

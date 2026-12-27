@@ -2,13 +2,15 @@
 
 import * as casos from "@/lib/datos/material/contratos";
 import type { GrupoConCambios } from "@/lib/datos/material/contratos";
-import type { Resultado } from "@/lib/datos/material/comun";
+import type { ConVisto, Resultado } from "@/lib/datos/material/comun";
 import type {
   DatosContrato,
   DatosProveedor,
   FichaEmpresa,
   GrupoContrato,
   GrupoDisponible,
+  VistoContrato,
+  VistoEmpresa,
 } from "@/lib/material/contratos";
 import type { PedidoQueCambia } from "@/lib/material/pedido";
 import { conJefe } from "../_comun/conJefe";
@@ -49,9 +51,10 @@ export async function agregarContrato(
   proveedor: DatosProveedor | null,
   contrato: DatosContrato,
   grupos: unknown,
+  clave: string,
 ): Promise<Resultado<FichaEmpresa>> {
   return conJefe((cliente) =>
-    casos.agregarContrato(cliente, empresaId, proveedor, contrato, grupos),
+    casos.agregarContrato(cliente, empresaId, proveedor, contrato, grupos, clave),
   );
 }
 
@@ -60,8 +63,9 @@ export async function guardarEmpresa(
   id: unknown,
   datos: DatosProveedor,
   version: unknown,
+  guardado: ConVisto<VistoEmpresa>,
 ): Promise<Resultado<FichaEmpresa>> {
-  return conJefe((cliente) => casos.guardarEmpresa(cliente, id, datos, version));
+  return conJefe((cliente) => casos.guardarEmpresa(cliente, id, datos, version, guardado));
 }
 
 /** Ligar una cuenta de proveedor con esta empresa, o quitarla (ligar = false). */
@@ -69,8 +73,9 @@ export async function ligarPersona(
   empresaId: unknown,
   personaId: unknown,
   ligar: unknown,
+  guardado: ConVisto<{ empresa: string | null }>,
 ): Promise<Resultado<FichaEmpresa>> {
-  return conJefe((cliente) => casos.ligarPersona(cliente, empresaId, personaId, ligar));
+  return conJefe((cliente) => casos.ligarPersona(cliente, empresaId, personaId, ligar, guardado));
 }
 
 /** Número, año, vigencia, partida y montos de un contrato. */
@@ -79,8 +84,11 @@ export async function guardarContrato(
   empresaId: unknown,
   datos: DatosContrato,
   version: unknown,
+  guardado: ConVisto<VistoContrato>,
 ): Promise<Resultado<FichaEmpresa>> {
-  return conJefe((cliente) => casos.guardarContrato(cliente, id, empresaId, datos, version));
+  return conJefe((cliente) =>
+    casos.guardarContrato(cliente, id, empresaId, datos, version, guardado),
+  );
 }
 
 /** Antes de guardar un contrato: qué pedidos abiertos cambiarían (no queda nada hecho). */
@@ -110,8 +118,11 @@ export async function agregarGrupos(
   empresaId: unknown,
   grupos: unknown,
   version: unknown,
+  clave: string,
 ): Promise<Resultado<FichaEmpresa>> {
-  return conJefe((cliente) => casos.agregarGrupos(cliente, contratoId, empresaId, grupos, version));
+  return conJefe((cliente) =>
+    casos.agregarGrupos(cliente, contratoId, empresaId, grupos, version, clave),
+  );
 }
 
 /** Agrega claves (sin precio) a un grupo; devuelve el grupo como quedó. */
@@ -127,8 +138,9 @@ export async function quitarGrupo(
   grupoId: unknown,
   empresaId: unknown,
   version: unknown,
+  guardado: ConVisto<{ claves: string[] }>,
 ): Promise<Resultado<FichaEmpresa>> {
-  return conJefe((cliente) => casos.quitarGrupo(cliente, grupoId, empresaId, version));
+  return conJefe((cliente) => casos.quitarGrupo(cliente, grupoId, empresaId, version, guardado));
 }
 
 /** Mover una pieza a otro grupo del mismo contrato. Devuelve el grupo de donde salió. */
@@ -137,9 +149,10 @@ export async function moverClave(
   grupoDestino: unknown,
   grupoActual: unknown,
   version: unknown,
+  guardado: ConVisto<{ grupo: string }>,
 ): Promise<Resultado<GrupoContrato | null>> {
   return conJefe((cliente) =>
-    casos.moverClave(cliente, filaId, grupoDestino, grupoActual, version),
+    casos.moverClave(cliente, filaId, grupoDestino, grupoActual, version, guardado),
   );
 }
 
@@ -148,8 +161,9 @@ export async function ponerPrecio(
   filaId: unknown,
   precio: unknown,
   version: unknown,
+  guardado: ConVisto<{ precio: number | null }>,
 ): Promise<Resultado<number>> {
-  return conJefe((cliente) => casos.ponerPrecio(cliente, filaId, precio, version));
+  return conJefe((cliente) => casos.ponerPrecio(cliente, filaId, precio, version, guardado));
 }
 
 /** Anotar una extensión (desde, dinero autorizado sin IVA, nota). */
@@ -159,9 +173,10 @@ export async function anotarExtension(
   desde: unknown,
   monto: unknown,
   nota: unknown,
+  clave: unknown,
 ): Promise<Resultado<FichaEmpresa>> {
   return conJefe((cliente) =>
-    casos.anotarExtension(cliente, contratoId, empresaId, desde, monto, nota),
+    casos.anotarExtension(cliente, contratoId, empresaId, desde, monto, nota, clave),
   );
 }
 
@@ -182,8 +197,9 @@ export async function activarEmpresa(
   id: unknown,
   activo: unknown,
   version: unknown,
+  guardado: ConVisto<{ activo: boolean }>,
 ): Promise<Resultado<FichaEmpresa>> {
-  return conJefe((cliente) => casos.activarEmpresa(cliente, id, activo, version));
+  return conJefe((cliente) => casos.activarEmpresa(cliente, id, activo, version, guardado));
 }
 
 /**
@@ -195,9 +211,10 @@ export async function activarContrato(
   empresaId: unknown,
   activo: unknown,
   version: unknown,
+  guardado: ConVisto<{ activo: boolean }>,
 ): Promise<Resultado<FichaEmpresa>> {
   return conJefe((cliente) =>
-    casos.activarContrato(cliente, contratoId, empresaId, activo, version),
+    casos.activarContrato(cliente, contratoId, empresaId, activo, version, guardado),
   );
 }
 
@@ -210,6 +227,9 @@ export async function quitarClave(
   grupoId: unknown,
   quitar: unknown,
   version: unknown,
+  guardado: ConVisto<{ en_contrato: boolean }>,
 ): Promise<Resultado<GrupoConCambios>> {
-  return conJefe((cliente) => casos.quitarClave(cliente, filaId, grupoId, quitar, version));
+  return conJefe((cliente) =>
+    casos.quitarClave(cliente, filaId, grupoId, quitar, version, guardado),
+  );
 }

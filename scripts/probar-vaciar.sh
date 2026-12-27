@@ -34,6 +34,7 @@ end \$f\$;"
 # Las tablas que se conservan (independiente del guion: si el guion vaciara una, la prueba lo ve).
 CONSERVADAS="public.unidades public.servicios public.configuracion_servicio public.configuracion_historial
   public.personal public.residentes public.medicos_base public.suplencias_jefatura public.ausentismos
+  public.suplencias_guardia public.eventos_servicio public.fechas_sin_vacaciones public.reglas_residentes public.decisiones_r1
   public.asignaciones_semanales public.camas public.guardias public.guardia_rotaciones public.guardia_asignaciones
   public.cat_diagnosticos public.cat_cie9 public.cat_procedimientos public.cat_servicios_interconsulta public.estancia_esperada
   public.metas_tiempo public.preferencias_apariencia public.vistas_de_censo public.sesiones_dispositivo

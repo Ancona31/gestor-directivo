@@ -11,6 +11,7 @@ import {
   completarConSistema,
   faltaParaPedir,
   notaDePedido,
+  porQueDe,
   opcionAMedida,
   opcionDeSistema,
   otraMedida,
@@ -21,6 +22,11 @@ import {
   sugeridosPorDiagnostico,
   textoDePedido,
   valeDe,
+  choqueDeMarca,
+  choqueDePedido,
+  marcasVistas,
+  pedidoVisto,
+  dejarPedidoDeAhora,
 } from "./pedido";
 import type { DetalleSistema, FilaSistema } from "./sistemas";
 
@@ -192,11 +198,41 @@ describe("el pedido guardado", () => {
     expect(textoDePedido(PEDIDO)).toBe("Confirmado · opción 2: DCS");
   });
 
+  it("dice por qué volvió a «Solicitado» o no se sabe de cuál cirugía es, solo si la base lo dice", () => {
+    const de = (x: object) => porQueDe(pedidoDe(x));
+    expect(de({})).toEqual([]);
+    expect(de({ estado: "solicitado", reconfirmar: true, dia_antes: "2026-12-27" })).toEqual([]);
+    expect(de({ vuelve_por: "cirugia", dia: "2026-12-30" })).toEqual([
+      "Vuelve a Solicitado: cambió de cirugía.",
+    ]);
+    const fecha = { vuelve_por: "fecha", dia: "2026-12-30", dia_antes: "2026-12-27" };
+    expect(de(fecha)).toEqual(["Vuelve a Solicitado: cambió la fecha."]);
+    expect(de({ ...fecha, dia_antes: null })).toEqual(["Vuelve a Solicitado: ya tiene fecha."]);
+    expect(de({ ...fecha, dia: null })).toEqual(["Vuelve a Solicitado: se quedó sin fecha."]);
+    // Sin decir dos veces que se quedó sin fecha.
+    const sinDia = { estado: "solicitado", reconfirmar: true, dia_antes: "2026-12-27" };
+    expect(notaDePedido(pedidoDe(sinDia))?.texto).toMatch(/^Se quedó sin fecha/);
+    expect(notaDePedido(pedidoDe({ ...sinDia, vuelve_por: "fecha" }))).toBeNull();
+    expect(de({ sin_hora: true })).toEqual([
+      "Falta la hora de quirófano: no se sabe de cuál cirugía es.",
+    ]);
+    // Ya se operó: solo se ve.
+    expect(de({ vuelve_por: "cirugia", operada: true })).toEqual([]);
+    const [otro] = pedidoDe({ otros: [{ solicitud_id: "m2", ...fecha }] }).otros;
+    expect(porQueDe(otro)).toEqual(["Vuelve a Solicitado: cambió la fecha."]);
+  });
+
   it("explica el momento del pedido", () => {
     const con = (x: object) => notaDePedido({ ...PEDIDO, ...x })?.texto ?? null;
     expect(con({})).toBeNull();
     expect(con({ cambioDeHora: true })).toMatch(/sigue confirmado/);
     expect(con({ estado: "solicitado", sinConfirmar: true })).toMatch(/Es para hoy/);
+    // Ya pasó su día: ni «es para hoy» ni que el proveedor vaya a contestar.
+    const paso = { estado: "solicitado", sinConfirmar: true, paraHoy: false };
+    expect(con(paso)).toBeNull();
+    expect(con({ ...paso, reconfirmar: true, diaAntes: "2026-12-27" })).toBeNull();
+    expect(pedidoDe({ para_hoy: false }).paraHoy).toBe(false);
+    expect(pedidoDe({}).paraHoy).toBe(true);
     expect(con({ estado: "solicitado", reconfirmar: true, diaAntes: "2026-12-27" })).toBe(
       "Cambió de día (era 27 dic 2026): el proveedor confirma otra vez.",
     );
@@ -276,5 +312,240 @@ describe("elegir sistema", () => {
     expect(sugeridosPorDiagnostico(L, "Fractura transtrocantérica").map((s) => s.id)).toEqual([
       "b",
     ]);
+  });
+});
+
+describe("dos personas cambian el pedido (1387)", () => {
+  const pieza = (nombre: string, cantidad: number | null = 1) => ({
+    tipo: "pieza",
+    clave: "060.725.1642",
+    nombre,
+    cantidad,
+    complemento: null,
+  });
+  const p = pedidoDe({
+    estado: "confirmado",
+    solicitud_id: "m1",
+    version: 3,
+    observaciones: "Traer motor",
+    opciones: [
+      { id: "o1", orden: 1, nombre: "DHS", estado: "confirmada", renglones: [pieza("Placa")] },
+      {
+        id: "o2",
+        orden: 2,
+        nombre: "PFN",
+        estado: "sin_existencia",
+        a_mano: "Jefa Ficticia",
+        renglones: [],
+      },
+    ],
+  });
+  const por = { nombre: "Ana Luna", tipo: "residente", grado: "R3", tu: false };
+  const cambio = (dato: string, ahora: unknown) => ({ dato, ahora, por, en: null });
+
+  it("lo visto: qué opciones, qué estaba confirmado y qué se marcó a mano", () => {
+    expect(pedidoVisto(p)).toEqual({
+      opciones: [{ id: "o1" }, { id: "o2" }],
+      observaciones: "Traer motor",
+      confirmadas: [{ id: "o1" }],
+    });
+    expect(pedidoVisto(null)).toEqual({ opciones: [], observaciones: null, confirmadas: [] });
+    expect(marcasVistas(p)).toEqual({ o1: null, o2: "sin_existencia" });
+  });
+
+  it("con el mismo sistema, dice en qué se distinguen", () => {
+    const b = borradorDePedido(p);
+    const r = choqueDePedido(b, {
+      tipo: "cambio",
+      datos: [
+        cambio("opciones", [
+          { id: "o3", nombre: "DHS", piezas: [pieza("Placa"), pieza("Tornillo", 4)] },
+          { id: "o4", nombre: "Clavo", piezas: [] },
+        ]),
+      ],
+    });
+    expect(r.choque).toMatchObject({ datos: [{ ahora: "1. DHS con Tornillo ×4\n2. Clavo", por }] });
+    expect(r.tuyo).toBe("1. DHS sin Tornillo ×4\n2. PFN");
+    expect(r.junto).toBeNull();
+  });
+
+  it("si los dos cambian la misma opción, solo qué cambió cada quien, no las listas completas", () => {
+    const original = pedidoDe({
+      opciones: [
+        {
+          id: "o1",
+          orden: 1,
+          nombre: "DHS",
+          renglones: [pieza("Placa"), pieza("Tornillo", 4), pieza("Rondana", 2)],
+        },
+        { id: "o2", orden: 2, nombre: "PFN", renglones: [pieza("Clavo")] },
+      ],
+    });
+    const b = borradorDePedido(original);
+    const [placa, tornillo] = b.opciones[0].piezas;
+    const mio = {
+      ...b,
+      opciones: [{ ...b.opciones[0], piezas: [placa, { ...tornillo, cantidad: 6 }] }],
+    };
+    const chocan = (suyas: unknown[]) => ({
+      tipo: "cambio" as const,
+      datos: [cambio("opciones", suyas)],
+    });
+    const dhs = [pieza("Placa"), pieza("Tornillo", 5), pieza("Rondana", 2), pieza("Alambre")];
+    const r = choqueDePedido(
+      mio,
+      chocan([
+        { id: "o3", nombre: "DHS", piezas: dhs },
+        { id: "o2", nombre: "PFN", piezas: [pieza("Clavo")] },
+        { id: "o4", nombre: "Clavo largo", piezas: [] },
+      ]),
+      original,
+    );
+    expect(r.choque).toMatchObject({
+      datos: [
+        {
+          ahora: [
+            "DHS · Tornillo ×5, antes ×4",
+            "DHS · se agregó Alambre ×1",
+            "Se agregó Clavo largo",
+          ].join("\n"),
+        },
+      ],
+    });
+    expect(r.tuyo).toBe(
+      ["DHS · Tornillo ×6, antes ×4", "DHS · quitas Rondana", "Quitas PFN"].join("\n"),
+    );
+    // Quien quitó todo, y quien lo abrió vacío: ahí sí, lo que hay.
+    expect(choqueDePedido(mio, chocan([]), original).choque).toMatchObject({
+      datos: [{ ahora: "Sin material pedido" }],
+    });
+    expect(
+      choqueDePedido(mio, chocan([{ id: "o3", nombre: "DHS", piezas: dhs }]), pedidoDe({})).tuyo,
+    ).toMatch(/^1\. DHS con Tornillo ×6/);
+  });
+
+  it("lo confirmado que se iba a cambiar; y solo las observaciones se pueden juntar", () => {
+    const b = { ...borradorDePedido(p), observaciones: "Llevar gancho" };
+    const confirmado = choqueDePedido(b, {
+      tipo: "cambio",
+      datos: [cambio("confirmadas", [{ id: "o1", nombre: "DHS" }])],
+    });
+    expect(confirmado).toMatchObject({
+      titulo: "Ya confirmaron lo que cambiaste",
+      choque: { datos: [{ ahora: "Confirmado: DHS" }] },
+      tuyo: "1. DHS\n2. PFN",
+    });
+    const texto = choqueDePedido(b, {
+      tipo: "cambio",
+      datos: [cambio("observaciones", "Sin DHS")],
+    });
+    expect(texto).toMatchObject({
+      tuyo: "Observaciones: «Llevar gancho»",
+      junto: "Sin DHS\nLlevar gancho",
+    });
+  });
+
+  it("lo confirmado que cambiaste: qué pieza y cuántas, con lo de antes", () => {
+    const original = pedidoDe({
+      opciones: [
+        {
+          id: "o1",
+          orden: 1,
+          nombre: "DHS",
+          renglones: [pieza("Placa"), pieza("Tornillo", 3), pieza("Rondana", null)],
+        },
+        { id: "o2", orden: 2, nombre: "PFN", renglones: [pieza("Clavo")] },
+      ],
+    });
+    const b = borradorDePedido(original);
+    const [placa, tornillo, rondana] = b.opciones[0].piezas;
+    const lo = {
+      ...b,
+      opciones: [
+        {
+          ...b.opciones[0],
+          piezas: [
+            { ...placa, puesta: false },
+            { ...tornillo, cantidad: 5 },
+            { ...rondana, cantidad: 2 },
+            { ...placa, uid: "x", nombre: "Alambre", cantidad: 1 },
+          ],
+        },
+      ],
+    };
+    const choque = (ids: string[]) => ({
+      tipo: "cambio" as const,
+      datos: [
+        cambio(
+          "confirmadas",
+          ids.map((id) => ({ id, nombre: id })),
+        ),
+      ],
+    });
+    expect(choqueDePedido(lo, choque(["o1", "o2"]), original).tuyo).toBe(
+      [
+        "DHS · Tornillo ×5, antes ×3",
+        "DHS · Rondana ×2, antes sin número",
+        "DHS · agregas Alambre ×1",
+        "DHS · quitas Placa",
+        "Quitas PFN",
+      ].join("\n"),
+    );
+    const otro = { ...b, opciones: [{ ...b.opciones[0], nombre: "DCS", sistemaId: "s9" }] };
+    expect(choqueDePedido(otro, choque(["o1"]), original).tuyo).toBe("DCS en lugar de DHS");
+  });
+
+  it("«Dejar el de ahora» toma solo lo que chocó y conserva lo demás, con lo que se vio de ello", () => {
+    const nuevo = pedidoDe({
+      version: 9,
+      observaciones: "Sin motor",
+      opciones: [
+        { id: "o9", orden: 1, nombre: "DCS", estado: "confirmada", renglones: [pieza("X")] },
+      ],
+    });
+    const visto = pedidoVisto(p);
+    const lo = { ...borradorDePedido(p), observaciones: "Traer dos motores" };
+    lo.opciones = [lo.opciones[1]];
+
+    const porOpciones = dejarPedidoDeAhora(lo, p, visto, nuevo, {
+      tipo: "cambio",
+      datos: [cambio("opciones", [])],
+    });
+    expect(porOpciones.borrador.opciones.map((o) => o.nombre)).toEqual(["DCS"]);
+    expect(porOpciones.borrador.observaciones).toBe("Traer dos motores");
+    expect(porOpciones.visto).toEqual({
+      opciones: [{ id: "o9" }],
+      confirmadas: [{ id: "o9" }],
+      observaciones: "Traer motor",
+    });
+    expect(porOpciones).toMatchObject({ queda: true, original: { version: 9 } });
+
+    const porObservaciones = dejarPedidoDeAhora(lo, p, visto, nuevo, {
+      tipo: "cambio",
+      datos: [cambio("observaciones", "Sin motor")],
+    });
+    expect(porObservaciones.borrador.opciones).toBe(lo.opciones);
+    expect(porObservaciones.borrador.observaciones).toBe("Sin motor");
+    expect(porObservaciones.visto).toEqual({ ...visto, observaciones: "Sin motor" });
+
+    // Sin nada suyo aparte de lo que chocó, queda el pedido de ahora completo.
+    const solo = dejarPedidoDeAhora(
+      { ...borradorDePedido(p), opciones: lo.opciones },
+      p,
+      visto,
+      nuevo,
+      { tipo: "cambio", datos: [cambio("confirmadas", [{ id: "o1", nombre: "DHS" }])] },
+    );
+    expect(solo).toMatchObject({ queda: false, borrador: { observaciones: "Sin motor" } });
+    expect(solo.visto).toEqual(pedidoVisto(nuevo));
+  });
+
+  it("la marca de otra persona, por el nombre de su opción", () => {
+    const r = choqueDeMarca(p, "o1", "confirmada", {
+      tipo: "cambio",
+      datos: [cambio("o2", "confirmada")],
+    });
+    expect(r.choque).toMatchObject({ datos: [{ ahora: "2. PFN: confirmada" }] });
+    expect(r.tuyo).toBe("1. DHS: confirmada");
   });
 });

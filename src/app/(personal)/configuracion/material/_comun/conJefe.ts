@@ -1,8 +1,8 @@
 import { refresh } from "next/cache";
 import { NO_SE_PUDO_COMPROBAR, SIN_COMPROBAR } from "@/lib/acceso/sin-comprobar";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
-import { comprobarJefe, type Resultado, type Salida } from "@/lib/datos/jefatura/comun";
-import { SIN_SESION } from "@/lib/datos/material/comun";
+import { comprobarJefe } from "@/lib/datos/jefatura/comun";
+import { SIN_SESION, type Resultado, type Salida } from "@/lib/datos/material/comun";
 import { clienteServidor } from "@/lib/datos/servidor";
 
 /**

@@ -58,6 +58,7 @@ describe("acciones de festivos (0870)", () => {
       expect(await anularCambioFestivo("00000000-0000-0000-0000-000000000001", 1)).toEqual({
         ok: false,
         error: texto,
+        ...(code === "PT409" ? { codigo: "conflicto" } : {}),
       });
     }
     expect(refresh).not.toHaveBeenCalled();

@@ -2,7 +2,7 @@ import { chipDe } from "./apoyo/mi-servicio";
 import { randomUUID } from "node:crypto";
 import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
 import { colisiones } from "./apoyo/colisiones";
-import { perderLaSiguienteRespuesta } from "./apoyo/red";
+import { esAccion, perderLaSiguienteRespuesta } from "./apoyo/red";
 import { completarProtocolo, pacienteEn } from "./apoyo/salidas";
 import {
   crearEnlacePersona,
@@ -24,6 +24,8 @@ import {
  *  3. Cerrada antes de que el cierre preguntara «¿Cómo sale?» (la paciente del jefe): el tablero lo
  *     dice en su detalle («Falta decir cómo sale») y lleva a la pantalla que pide solo eso; al
  *     guardarlo, Piso deja de pedir la salida. Sin encimarse a 390 y 1280, claro y oscuro.
+ *  4. Dos personas dicen cómo sale a la vez: queda lo primero y a la otra se le dice qué quedó, de
+ *     quién y cuándo (o «listo», si dijo lo mismo). A 1280 y 390.
  * Datos ficticios; las horas se siembran relativas a «ahora».
  */
 test.skip(!haySupabase, motivoSinSupabase);
@@ -120,6 +122,19 @@ function programar(e: Escenario, estanciaId: string, inicio: string) {
   );
   psql(`select app.preparar_cirugia_interna('${cirugia}', '${dia}')`);
   return { cirugia, fecha: dia };
+}
+
+/** Como la dejó el cierre de antes de 0964: realizada, sin salida del operado; en Piso, «Programado». */
+function cerradaAntes(e: Escenario, cirugia: string) {
+  psql(`with j as (select p.id from public.personal p
+                     where p.servicio_id = '${e.servicioId}' and p.tipo = 'jefe' limit 1)
+        update public.cirugias c
+           set estado = 'realizada', cerrada_en = now() - interval '2 hours', cerrada_via = 'mano',
+               cerrada_por = (select id from j),
+               fue_la_planeada = true, complicaciones = false, sangrado_ml = 80, herida = 'limpia',
+               entrada_quirofano = now() - interval '5 hours', salida_quirofano = now() - interval '3 hours',
+               mayor_medico = true, mayor_marcada_por = (select id from j), mayor_marcada_en = now() - interval '2 hours'
+         where c.id = '${cirugia}'`);
 }
 
 const estadoEstancia = (id: string) =>
@@ -255,16 +270,7 @@ test.describe("cierre sin trabajo doble (1280)", () => {
     const nombre = `Paciente Prueba Cerrada Antes ${e.s.sufijo}`;
     const estancia = await pacienteListo(e, nombre, "313");
     const { cirugia, fecha: dia } = programar(e, estancia, "now() - interval '5 hours'");
-    // Como la dejó el cierre de antes de 0964: realizada, sin salida del operado; en Piso, «Programado».
-    psql(`with j as (select p.id from public.personal p
-                       where p.servicio_id = '${e.servicioId}' and p.tipo = 'jefe' limit 1)
-          update public.cirugias c
-             set estado = 'realizada', cerrada_en = now() - interval '2 hours', cerrada_via = 'mano',
-                 cerrada_por = (select id from j),
-                 fue_la_planeada = true, complicaciones = false, sangrado_ml = 80, herida = 'limpia',
-                 entrada_quirofano = now() - interval '5 hours', salida_quirofano = now() - interval '3 hours',
-                 mayor_medico = true, mayor_marcada_por = (select id from j), mayor_marcada_en = now() - interval '2 hours'
-           where c.id = '${cirugia}'`);
+    cerradaAntes(e, cirugia);
     expect(estadoEstancia(estancia)).toBe("programado");
     expect(pisoPide(estancia, cirugia)).toBe("0|0");
     // Así la ve Piso hoy: le sigue pidiendo la salida del operado (el trabajo doble).
@@ -348,3 +354,87 @@ test.describe("cierre sin trabajo doble (1280)", () => {
     await expect(page.locator("[data-falta-como-sale]")).toHaveCount(0);
   });
 });
+
+for (const ancho of [1280, 390])
+  test.describe(`dos personas dicen cómo sale (${ancho})`, () => {
+    test.use({ viewport: { width: ancho, height: 900 } });
+
+    /** El residente guarda y, con su envío en camino, el jefe guarda antes. */
+    async function aLaVez(page: Page, browser: Browser, delJefe: RegExp, delResidente: RegExp) {
+      const e = await sembrar();
+      const estancia = await pacienteListo(e, `Paciente Prueba Dos ${e.s.sufijo}`, "314");
+      const { cirugia } = programar(e, estancia, "now() - interval '5 hours'");
+      cerradaAntes(e, cirugia);
+      const ruta = `/quirofano/cierre/${cirugia}`;
+      const contexto = await browser.newContext({
+        viewport: { width: ancho, height: 900 },
+        extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
+      });
+      const jefe = await contexto.newPage();
+      await entrarJefe(jefe, e.j);
+      await jefe.goto(ruta);
+      await page.goto(`/e/${await crearEnlacePersona(e.servicioId, e.j.residente)}`);
+      await expect(page).toHaveURL(/\/hoy$/);
+      await page.goto(ruta);
+      await pregunta(jefe, "sale").getByRole("button", { name: delJefe }).click();
+      await pregunta(page, "sale").getByRole("button", { name: delResidente }).click();
+
+      let detenida = false;
+      await page.route("**/*", async (r) => {
+        if (detenida || !esAccion(r.request()) || !r.request().postData()?.includes(cirugia))
+          return r.fallback();
+        detenida = true;
+        await jefe.getByRole("button", { name: "Guardar" }).click();
+        // Exacto: «¿Cómo sale?», la pregunta, está desde antes de guardar.
+        await expect(jefe.getByText("Cómo sale", { exact: true })).toBeVisible();
+        await r.fallback();
+      });
+      // Los mismos toques de siempre: la respuesta y Guardar.
+      await page.getByRole("button", { name: "Guardar" }).click();
+      const registrado = page.locator("[data-cierre-registrado='realizada']");
+      await expect(registrado.getByText("Cómo sale", { exact: true })).toBeVisible();
+      expect(detenida).toBe(true);
+      const quedo = psql(
+        `select string_agg(salida || '|' || (creado_por = (select id from public.personal
+                  where servicio_id = '${e.servicioId}' and tipo = 'jefe' limit 1)), ',')
+           from public.salidas_operado where cirugia_id = '${cirugia}'`,
+      );
+      return { e, estancia, registrado, quedo, cerrar: () => contexto.close() };
+    }
+
+    test("otra cosa: queda lo del jefe y al residente se le dice", async ({ page, browser }) => {
+      const x = await aLaVez(page, browser, /^Alta/, /^Prealta/);
+      expect(x.quedo).toBe("alta|true");
+      expect(estadoEstancia(x.estancia)).toBe("listo_para_alta");
+      const aviso = x.registrado.getByRole("alert");
+      await expect(aviso).toContainText("Ya estaba dicho: Alta");
+      await expect(aviso).toContainText(
+        new RegExp(`Lo dijo ${x.e.j.jefe} · \\d{2}:\\d{2}, hace un momento`),
+      );
+      await expect(aviso).toContainText("Lo tuyo no se guardó: Prealta");
+      // La pantalla ya se puso al día y el aviso sigue ahí; ya no hay nada que guardar.
+      await expect(x.registrado.locator("[data-como-sale]")).toHaveCount(0);
+      for (const tema of ["light", "dark"] as const) {
+        await page.emulateMedia({ colorScheme: tema });
+        await page.waitForTimeout(200);
+        expect(await colisiones(page, "[data-cierre-registrado]"), `${ancho} · ${tema}`).toEqual(
+          [],
+        );
+        if (process.env.COMO_SALE_CAPTURAS)
+          await page.screenshot({
+            path: `${process.env.COMO_SALE_CAPTURAS}/otra-${ancho}-${tema}.png`,
+          });
+      }
+      await page.reload();
+      await expect(x.registrado.getByText("Cómo sale", { exact: true })).toBeVisible();
+      await expect(aviso).toHaveCount(0);
+      await x.cerrar();
+    });
+
+    test("lo mismo: una sola y los dos, listo", async ({ page, browser }) => {
+      const x = await aLaVez(page, browser, /^Prealta/, /^Prealta/);
+      expect(x.quedo).toBe("prealta|true");
+      await expect(x.registrado.getByRole("alert")).toHaveCount(0);
+      await x.cerrar();
+    });
+  });

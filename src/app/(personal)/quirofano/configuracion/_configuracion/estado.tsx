@@ -1,31 +1,31 @@
 "use client";
 
-import { useCallback, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Notificacion, type NombreIcono } from "@/componentes/ui";
 import type { ConfiguracionQuirofano } from "@/lib/datos/quirofano/configuracion";
 import { leerConfiguracionQuirofanoAccion } from "@/lib/servidor/quirofano/configuracion";
 import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
-import { useEnVivoQuirofano } from "./en-vivo";
 
 /**
  * La configuración del quirófano que se ve: la que pintó el servidor, puesta al día después de
- * cada cambio propio (una lectura) y de los de otra sesión (en vivo). Las lecturas que llegan
+ * cada cambio propio (una lectura) y cuando el servidor pinta otra (en vivo). Las lecturas que llegan
  * fuera de orden no pisan a una más nueva.
  */
 export function useConfiguracion(inicial: ConfiguracionQuirofano) {
   const [config, setConfig] = useState(inicial);
-  const [previa, setPrevia] = useState(inicial);
-  if (inicial !== previa) {
-    setPrevia(inicial);
-    setConfig(inicial);
-  }
   const turno = useRef(0);
   const recargar = useCallback(async () => {
     const mio = ++turno.current;
     const c = await leerConfiguracionQuirofanoAccion().catch(fallaDeAccionCallada);
     if (c && mio === turno.current) setConfig(c);
   }, []);
-  useEnVivoQuirofano(() => void recargar());
+  // Lo que pintó el servidor pudo leerse antes del último cambio de aquí y llegar después: se relee.
+  const pintada = useRef(inicial);
+  useEffect(() => {
+    if (pintada.current === inicial) return;
+    pintada.current = inicial;
+    void recargar();
+  }, [inicial, recargar]);
   return { config, setConfig, recargar };
 }
 

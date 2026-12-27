@@ -419,7 +419,7 @@ export async function completarCodigo(
     ref: RefCirugia;
     operacion?: { codigo: string; complemento: string };
     diagnostico?: { codigo: string; complemento: string };
-    /** Cómo estaba al abrir lo que se manda (1348). */
+    /** Cómo estaba al abrir lo que se manda (1362). */
     visto?: Visto<CodigosVistos>;
     clave?: string;
   },

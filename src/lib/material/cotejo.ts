@@ -5,6 +5,9 @@
  * cajas, se sabe qué decisión vale para cada tipo y se resalta lo que no coincide con la MISMA
  * regla de fichas de la base (app.fichas_material). Lógica pura: sin red, sin React.
  */
+import type { Choque, DatoCambiado } from "@/lib/dominio/guardado";
+import { formatoPesos, plural } from "./contratos";
+import type { ChoqueEscrito } from "./pedido";
 
 export type TipoCotejo = "cuadra" | "otra" | "noesta" | "precio" | "grupo" | "clave" | "repetida";
 export type TipoDecision = "homologar" | "otra_clave" | "excepcion" | "fuera" | "pasar" | "dejar";
@@ -32,6 +35,8 @@ export interface ElementoCotejo {
     nombreCorto: string;
     descripcion: string;
     digito: boolean;
+    /** Otra clave corresponde igual o casi igual: no hay una segura. */
+    empate: boolean;
     precio: number | null;
     empresa: string | null;
   } | null;
@@ -86,6 +91,8 @@ export interface CargaExcel {
   grupos: number;
   fuera: number;
   discrepancias: number;
+  /** false: ya estaba todo igual; no hay qué deshacer. */
+  cambio: boolean;
   decisiones: DecisionResuelta[];
 }
 
@@ -106,6 +113,8 @@ export interface ResumenCarga {
   grupos: number;
   fuera: number;
   discrepancias: number;
+  /** false: ya estaba todo igual; no hay qué deshacer. */
+  cambio: boolean;
   sistemas: SistemaDeCarga[];
 }
 
@@ -123,7 +132,7 @@ export const TIPOS_DIFERENCIA = TIPOS_COTEJO.filter((t) => t !== "cuadra");
 
 export const ETIQUETA_TIPO: Record<TipoCotejo, string> = {
   cuadra: "Cuadran",
-  otra: "La descripción es de otra pieza",
+  otra: "La descripción no coincide",
   noesta: "La clave no está en el catálogo",
   precio: "Precio fuera de lo esperado",
   grupo: "Grupo que ya trae otro proveedor",
@@ -215,6 +224,7 @@ export function elementoDe(f: Record<string, unknown>): ElementoCotejo {
           nombreCorto: texto(sug.nombre_corto) || texto(sug.clave),
           descripcion: texto(sug.descripcion),
           digito: sug.digito === true,
+          empate: sug.empate === true,
           precio: numeroONulo(sug.precio),
           empresa: textoONulo(sug.empresa),
         }
@@ -278,6 +288,7 @@ export function cargaDe(f: Record<string, unknown>): CargaExcel {
     grupos: numeroONulo(f.grupos) ?? 0,
     fuera: numeroONulo(f.fuera) ?? 0,
     discrepancias: numeroONulo(f.discrepancias) ?? 0,
+    cambio: f.cambio !== false,
     decisiones: (Array.isArray(f.decisiones) ? f.decisiones : [])
       .map((x) => objeto(x))
       .filter((x): x is Record<string, unknown> => x !== null)
@@ -297,6 +308,7 @@ export function resumenCargaDe(f: Record<string, unknown>): ResumenCarga {
     grupos: numeroONulo(f.grupos) ?? 0,
     fuera: numeroONulo(f.fuera) ?? 0,
     discrepancias: numeroONulo(f.discrepancias) ?? 0,
+    cambio: f.cambio !== false,
     sistemas: (Array.isArray(f.sistemas) ? f.sistemas : [])
       .map((x) => objeto(x))
       .filter((x): x is Record<string, unknown> => x !== null)
@@ -355,6 +367,30 @@ export function decisionValida(tipo: TipoCotejo, d: Decision): boolean {
   return true;
 }
 
+/** Las claves que no están en el catálogo y faltan por decidir: se pueden dejar fuera juntas. */
+export const sinCatalogoPorDecidir = (elementos: readonly ElementoCotejo[]) =>
+  elementos.filter((e) => e.tipo === "noesta" && e.pendiente).sort((a, b) => a.fila - b.fila);
+
+export function dejarFueraJuntas(
+  decisiones: Readonly<Record<string, Decision>>,
+  ids: readonly string[],
+): Record<string, Decision> {
+  return {
+    ...decisiones,
+    ...Object.fromEntries(ids.map((id) => [id, { decision: "fuera" as const }])),
+  };
+}
+
+/** «Deshacer»: esas vuelven a quedar por decidir; las que ya se decidieron de otra forma, no. */
+export function regresarJuntas(
+  decisiones: Readonly<Record<string, Decision>>,
+  ids: readonly string[],
+): Record<string, Decision> {
+  return Object.fromEntries(
+    Object.entries(decisiones).filter(([id, d]) => !ids.includes(id) || d.decision !== "fuera"),
+  );
+}
+
 /** Solo las decisiones válidas de elementos que existen, como las espera la base. */
 export function decisionesParaEnviar(
   decisiones: Readonly<Record<string, Decision>>,
@@ -386,7 +422,10 @@ const recortar = (w: string) => w.replace(/^[./]+|[./]+$/g, "");
 
 /** Las fichas de un texto (palabras y medidas que cuentan para comparar). */
 export function fichas(t: string): Set<string> {
-  const base = sinAcentos(t.replace(/°/g, " grados ").toLowerCase()).replace(/(\d),(\d)/g, "$1.$2");
+  const base = sinAcentos(t.replace(/°/g, " grados ").toLowerCase())
+    .replace(/(\d),(\d)/g, "$1.$2")
+    // El número pegado a su unidad se separa: «3.5mm», «x40».
+    .replace(/(\d)(?=[a-z])|([a-z])(?=\d)/g, "$& ");
   const salida = new Set<string>();
   for (const w of base.split(/[^a-z0-9./]+/)) {
     const f = fichaDePalabra(recortar(w));
@@ -407,16 +446,8 @@ export function resaltar(t: string, otro: string): Trozo[] {
   const trozos: Trozo[] = [];
   for (const parte of t.split(/(\s+)/)) {
     if (!parte) continue;
-    const f = /^\s+$/.test(parte)
-      ? ""
-      : fichaDePalabra(
-          recortar(
-            sinAcentos(parte.replace(/°/g, "").toLowerCase())
-              .replace(/(\d),(\d)/g, "$1.$2")
-              .replace(/[^a-z0-9./]+/g, ""),
-          ),
-        );
-    trozos.push({ texto: parte, marca: !!f && !VACIAS.has(f) && !del.has(f) });
+    const suyas = [...fichas(parte.replace(/°/g, ""))];
+    trozos.push({ texto: parte, marca: suyas.some((f) => !del.has(f)) });
   }
   // Un espacio entre dos palabras marcadas va dentro de la marca; luego se juntan los iguales.
   trozos.forEach((x, i) => {
@@ -470,4 +501,49 @@ export function decisionesValidas(v: unknown): Record<string, Decision> | null {
     salida[id] = d;
   }
   return salida;
+}
+
+// ── Alguien puso un precio después del cotejo (1387) ─────────────────────────────────────────────
+/** clave → su precio en el contrato al cotejar. */
+export type PreciosVistos = Record<string, number | null>;
+/** Cuántos precios se escriben uno por uno. */
+const PRECIOS_A_LA_VISTA = 6;
+
+export function choqueDePrecios(
+  elementos: readonly ElementoCotejo[],
+  choque: Choque,
+): ChoqueEscrito {
+  const datos = choque.tipo === "egresado" ? [] : choque.datos;
+  const del = (clave: string) =>
+    elementos.find((e) => (e.claveFinal ?? e.clave) === clave && !e.fuera && e.tipo !== "repetida");
+  const linea = (clave: string, precio: unknown) =>
+    `${del(clave)?.catalogo?.nombreCorto ?? clave}: ${typeof precio === "number" ? formatoPesos(precio) : "sin precio"}`;
+  const lista = (l: string[]) =>
+    [
+      ...l.slice(0, PRECIOS_A_LA_VISTA),
+      ...(l.length > PRECIOS_A_LA_VISTA
+        ? [`y ${plural(l.length - PRECIOS_A_LA_VISTA, "precio más", "precios más")}`]
+        : []),
+    ].join("\n");
+  const juntos = new Map<string, DatoCambiado[]>();
+  for (const d of datos)
+    juntos.set(d.por?.nombre ?? "", [...(juntos.get(d.por?.nombre ?? "") ?? []), d]);
+  return {
+    titulo: "Cambiaron un precio",
+    choque:
+      choque.tipo === "egresado"
+        ? choque
+        : {
+            ...choque,
+            datos: [...juntos].map(([dato, ds]) => ({
+              ...ds.reduce((a, b) => ((b.en ?? "") > (a.en ?? "") ? b : a)),
+              dato,
+              ahora: lista(ds.map((d) => linea(d.dato, d.ahora))),
+            })),
+          },
+    tuyo: lista(datos.map((d) => linea(d.dato, del(d.dato)?.precio))),
+    textoDejar: "No aplicar todavía",
+    textoPoner: "Poner los del Excel",
+    junto: null,
+  };
 }

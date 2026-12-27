@@ -10,6 +10,7 @@ import { abrevTurno, rotuloTurno, TURNOS } from "@/lib/dominio/quirofano/mesa/ho
 import { nombreCorto } from "@/lib/dominio/quirofano/mi-servicio/chip";
 import type { Destino } from "@/lib/dominio/quirofano/mi-servicio/destinos";
 import { claveDestino } from "@/lib/dominio/quirofano/mi-servicio/filas";
+import { etiquetaAlergias } from "@/lib/dominio/quirofano/alergias";
 import { textoMarca } from "@/lib/dominio/quirofano/mi-servicio/fechas";
 import {
   cirugiasDelDia,
@@ -27,6 +28,7 @@ import type {
 } from "@/lib/dominio/quirofano/mi-servicio/tipos";
 import { textoDeFalta } from "@/lib/dominio/quirofano/texto-falta";
 import { RUTA_QUIROFANO_COLEGIADA } from "@/lib/navegacion/bloques";
+import { BurbujaAlergias } from "../../alergias/BurbujaAlergias";
 import { CeldaPrestado } from "../prestamos/CeldaPrestado";
 import { EtiquetaOfrecido } from "../prestamos/Etiquetas";
 import { marcaMaterial } from "../marcaMaterial";
@@ -130,6 +132,7 @@ export function etiquetaChip(
     textoHoras(c.inicioMin, c.finMin),
     c.paciente.nombre ?? c.paciente.iniciales,
     c.paciente.edad !== null ? `${c.paciente.edad} años` : null,
+    etiquetaAlergias(c.alergias),
     c.codigo,
     c.complemento,
     c.guardando ? "guardando" : estado,
@@ -188,7 +191,10 @@ export function ChipTel({
       {tam === "dia" ? (
         <>
           <span className="mst-chip-h">
-            <span className="tabular-nums">{textoHoras(c.inicioMin, c.finMin)}</span>
+            <span className="tabular-nums">
+              {textoHoras(c.inicioMin, c.finMin)}
+              <BurbujaAlergias alergias={c.alergias} lugar="hora" />
+            </span>
             <IconosChip c={c} cambio={cambio} material={material} />
           </span>
           <span className="mst-chip-n">
@@ -203,7 +209,10 @@ export function ChipTel({
       ) : (
         <>
           <span className="mst-chip-h">
-            <span className="tabular-nums">{hhmm(c.inicioMin)}</span>
+            <span className="tabular-nums">
+              {hhmm(c.inicioMin)}
+              <BurbujaAlergias alergias={c.alergias} lugar="hora" />
+            </span>
             <IconosChip c={c} cambio={cambio} material={material} />
           </span>
           <span className="mst-chip-n">
@@ -376,16 +385,20 @@ function ChipColegiada({ c, zona, tam }: { c: ColegiadaMs; zona: string; tam: "d
   const fin = paredEnZona(new Date(new Date(c.fin).getTime() - 60_000), zona).slice(11, 16);
   const quien = c.paciente.nombre ?? c.paciente.iniciales;
   const apartada = textoMarca(c.apartadaEn, zona);
+  const alergias = etiquetaAlergias(c.alergias);
   return (
     <EnlaceTransicion
       href={enlaceColegiada(c.fecha)}
       transicion="avanzar"
       className="mst-col"
       data-ms-franja={c.programacionId}
-      aria-label={`En la colegiada: ${tam === "dia" ? `${hora}–${fin}` : hora} · ${quien} · ${c.salaNombre}${apartada ? ` · apartada ${apartada}` : ""}. Abrir la mesa`}
+      aria-label={`En la colegiada: ${tam === "dia" ? `${hora}–${fin}` : hora} · ${quien}${alergias ? ` · ${alergias}` : ""} · ${c.salaNombre}${apartada ? ` · apartada ${apartada}` : ""}. Abrir la mesa`}
     >
       <span className="mst-chip-h">
-        <span className="tabular-nums">{tam === "dia" ? `${hora}–${fin}` : hora}</span>
+        <span className="tabular-nums">
+          {tam === "dia" ? `${hora}–${fin}` : hora}
+          <BurbujaAlergias alergias={c.alergias} lugar="hora" />
+        </span>
         <Icono nombre="candado" tamano={12} className="mst-ic-gris" />
       </span>
       <span className="mst-chip-n">

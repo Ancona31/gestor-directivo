@@ -6,6 +6,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { ProveedorReloj } from "@/componentes/RelojDelHospital";
 import { marcaDeSerie } from "@/lib/dominio/pendientes-recurrentes";
 import { formatoProcedimiento } from "@/lib/dominio/censo/diagnostico";
 import { CargandoEmbudo, ErrorAlCargar } from "@/componentes/censo/ingreso/Estados";
@@ -315,15 +316,7 @@ async function Contenido({
   );
 }
 
-async function Cuerpo({
-  estancia,
-  embudo,
-  horaAhora,
-  tipoInicial,
-  servicioInicial,
-  yaSeFue,
-  valoracion,
-}: {
+interface PropsCuerpo {
   estancia: string;
   embudo: Exclude<ClaveSalida, "completar">;
   horaAhora: boolean;
@@ -335,7 +328,10 @@ async function Cuerpo({
     modo: "agregar" | "todavia_no" | "decidir" | "no_se_pudo" | null;
     motivo: string | null;
   } | null;
-}) {
+}
+
+/** Lee el censo y pinta el embudo con la hora del servidor y la zona del hospital. */
+async function Cuerpo(props: PropsCuerpo) {
   const { cliente, captura } = await exigirCaptura();
   let censo: CensoDelDia;
   try {
@@ -343,12 +339,26 @@ async function Cuerpo({
   } catch {
     return <SinRespuestaDelServidor />;
   }
+  return (
+    <ProveedorReloj instante={censo.generadoEn} zona={censo.zonaHoraria}>
+      {await pantallaDelEmbudo(props, censo, cliente, captura)}
+    </ProveedorReloj>
+  );
+}
+
+async function pantallaDelEmbudo(
+  { estancia, embudo, horaAhora, tipoInicial, servicioInicial, yaSeFue, valoracion }: PropsCuerpo,
+  censo: CensoDelDia,
+  cliente: Awaited<ReturnType<typeof exigirCaptura>>["cliente"],
+  captura: Awaited<ReturnType<typeof exigirCaptura>>["captura"],
+) {
   const f = censo.pacientes.find((x) => x.estancia_id === estancia);
   if (!f) return <NoEstaEnElCenso />;
   const p: PacienteSalida = {
     ...identidad(f),
     estado: f.estadoEfectivo,
     estadoMotivo: f.estado_motivo,
+    comparteCama: f.comparteCama,
     espacio: `salidas:${captura.personalId ?? "jefe"}`,
     protocoloPendiente: protocoloPendiente(f),
     // Entrega 6: una revaloración espera a que mejore → «Ya está en condiciones de revalorar».
@@ -433,7 +443,7 @@ async function Cuerpo({
             sugerirHb: f.sugerirHbPosquirurgica,
             sangradoMl: c.sangrado_ml,
             cirugiaMayor: !!c.mayor,
-            prealtaEstimada: cuando(prealta),
+            prealtaEstimada: cuando(prealta, new Date(censo.generadoEn), censo.zonaHoraria),
             unidadesDestino: censo.config.unidades_destino,
             otroServicio: {
               servicios: await serviciosDe(cliente),
@@ -653,7 +663,7 @@ async function Cuerpo({
         return (
           <Vacio
             titulo="Ya está fuera de la unidad"
-            descripcion={`${f.paciente.nombre} salió a las ${horaCorta(f.fuera.salio_en)}: ${queYDonde(f.fuera)}. No se cambió nada.`}
+            descripcion={`${f.paciente.nombre} salió a las ${horaCorta(f.fuera.salio_en, censo.generadoEn, censo.zonaHoraria)}: ${queYDonde(f.fuera)}. No se cambió nada.`}
             estanciaId={f.estancia_id}
           />
         );

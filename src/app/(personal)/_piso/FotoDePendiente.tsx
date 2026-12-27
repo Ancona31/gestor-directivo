@@ -63,6 +63,10 @@ export interface ObjetivoFoto {
   texto?: string;
   /** Nombre del paciente, para los avisos. */
   paciente?: string;
+  /** Cómo se llama lo que se fotografía («TAC de tobillo»): la hoja y el aviso lo dicen así. */
+  nombre?: string;
+  /** Al guardarla, el pendiente queda hecho (el círculo de lo que pide foto, y las imágenes). */
+  completar?: boolean;
 }
 
 /** De dónde sale la foto: la cámara o la galería del dispositivo. */
@@ -70,7 +74,7 @@ export type OrigenFoto = "camara" | "galeria";
 
 export interface ControlFotoPendiente {
   /** Abre la cámara o la galería (debe llamarse dentro del toque: el navegador lo exige). */
-  tomar: (o: ObjetivoFoto, origen?: OrigenFoto) => void;
+  tomar: (o: ObjetivoFoto, origen?: OrigenFoto, alElegir?: () => void) => void;
 }
 
 /**
@@ -164,8 +168,8 @@ export function abrirFoto(origen: OrigenFoto, alElegir: (f: File) => void) {
 export const FotoDePendiente = forwardRef<
   ControlFotoPendiente,
   {
-    /** Guardada. `aviso`: si toca avisar aquí (el estudio ya avisa por su cuenta). */
-    alGuardar: (o: ObjetivoFoto, aviso: boolean) => void;
+    /** Guardada, con su archivo (para deshacerla). */
+    alGuardar: (o: ObjetivoFoto, archivoId: string | null) => void;
     alGuardando: (o: ObjetivoFoto) => void;
   }
 >(function FotoDePendiente({ alGuardar, alGuardando }, ref) {
@@ -183,8 +187,11 @@ export const FotoDePendiente = forwardRef<
   );
 
   useImperativeHandle(ref, () => ({
-    tomar: (o, origen = "camara") => {
-      const elegir = (fotos: File[]) => setCaptura({ objetivo: o, fotos });
+    tomar: (o, origen = "camara", alElegir) => {
+      const elegir = (fotos: File[]) => {
+        setCaptura({ objetivo: o, fotos });
+        alElegir?.();
+      };
       if (origen === "camara") abrirCamara((f) => elegir([f]));
       // La radiografía es un estudio: una foto a la vez. Lo demás, varias juntas en un PDF.
       else abrirGaleria(elegir, !esEstudioDe(o.tipo));
@@ -194,8 +201,8 @@ export const FotoDePendiente = forwardRef<
   if (!captura) return null;
   const { objetivo, fotos } = captura;
   const foto = fotos[0];
-  const terminar = (ok: boolean) => {
-    if (ok) alGuardar(objetivo, !esEstudioDe(objetivo.tipo));
+  const terminar = (ok: boolean, archivoId: string | null = null) => {
+    if (ok) alGuardar(objetivo, archivoId);
     setCaptura(null);
     setProblema(false);
   };
@@ -209,9 +216,10 @@ export const FotoDePendiente = forwardRef<
         alCerrar={() => terminar(false)}
         estanciaId={objetivo.estanciaId}
         nombrePaciente={objetivo.paciente ?? ""}
-        alSubir={() => alGuardar(objetivo, false)}
+        alSubir={(archivoId) => alGuardar(objetivo, archivoId)}
         archivoInicial={foto}
         pendiente={{ id: objetivo.pendienteId, tipo }}
+        titulo={objetivo.nombre ?? ETIQUETA_PENDIENTE[tipo]}
       />
     );
   }
@@ -241,13 +249,13 @@ function GuardarFoto({
   problema: boolean;
   alProblema: (v: boolean) => void;
   alGuardando: (o: ObjetivoFoto) => void;
-  alTerminar: (ok: boolean) => void;
+  alTerminar: (ok: boolean, archivoId?: string | null) => void;
 }) {
   const subida = useFotoComoPdf(objetivo.estanciaId);
   const varias = fotos.length > 1;
   // Una foto sigue en el paso de recorte hasta "Usar así"; varias de la galería van directo.
   const [foto, setFoto] = useState<File | null>(varias ? null : fotos[0]);
-  const titulo = tituloFotoPendiente(objetivo.tipo, objetivo.texto);
+  const titulo = tituloFotoPendiente(objetivo.tipo, objetivo.nombre ?? objetivo.texto);
   const empezada = useRef(false);
 
   async function guardar(recortadas?: Blob | readonly Blob[]) {
@@ -256,7 +264,7 @@ function GuardarFoto({
       recortadas,
       recortadas ? { titulo, pendienteId: objetivo.pendienteId } : undefined,
     );
-    if (ok) alTerminar(true);
+    if (ok) alTerminar(true, subida.archivoGuardado());
     else alProblema(true);
   }
 

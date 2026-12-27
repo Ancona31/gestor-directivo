@@ -670,6 +670,7 @@ export function EmbudoPendiente({
                 catalogo="cie9"
                 buscar={buscarCie9ColegiadaAccion}
                 sugerir={sugerirProcedimientoColegiadaAccion}
+                diagnostico={{ codigo: f.dx.codigo?.codigo, texto: f.dx.texto }}
                 codigo={f.op.codigo}
                 texto={f.op.texto}
                 alCambiar={(op) => cambiar({ op })}

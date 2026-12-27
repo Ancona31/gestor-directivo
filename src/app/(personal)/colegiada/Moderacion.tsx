@@ -1,6 +1,5 @@
 "use client";
 
-import { unstable_rethrow } from "next/navigation";
 import { useEffect, useMemo, useState, useTransition, type ReactNode } from "react";
 import {
   Alerta,
@@ -19,10 +18,10 @@ import {
   Pantalla,
   useVisto,
   type ElementoMenu,
+  useZona,
 } from "@/componentes/ui";
 import { textoEnvio } from "@/lib/acceso/accesos-jefatura";
 import {
-  diaCorto,
   ESTADOS_COLEGIADA,
   etiquetaColegiada,
   NOMBRE_GRUPO_COLEGIADA,
@@ -39,8 +38,9 @@ import type { Resultado } from "@/lib/datos/jefatura/comun";
 import { vistoTrasChoque, type Visto } from "@/lib/dominio/guardado";
 import { noSabemosSi } from "@/lib/dominio/quirofano/mesa/textos";
 import { iniciales } from "@/lib/dominio/plantilla";
-import { cuandoCorto } from "@/lib/dominio/tablero";
+import { cuandoPaso, diaYMes } from "@/lib/acceso/cuando";
 import type { Moderador, PersonaColegiada } from "@/lib/datos/colegiada/moderacion";
+import { salirConCuidado } from "@/lib/navegacion/antes-de-salir";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import {
   bajaColegiada,
@@ -48,7 +48,7 @@ import {
   cerrarEquiposColegiada,
   quitarEsperaColegiada,
 } from "@/lib/servidor/colegiada";
-import { salirJefe } from "@/lib/servidor/jefatura";
+import { salirDeLaCuenta } from "@/app/(personal)/_acceso/salir-de-la-cuenta";
 import { CambiarTelefono } from "../_acceso/CambiarTelefono";
 import { ImprimirHojaCodigos, type TiraCodigo } from "../_acceso/HojaCodigos";
 import { MandarCodigo } from "../_acceso/MandarCodigo";
@@ -130,6 +130,7 @@ export function Moderacion({
    */
   incrustada?: boolean;
 }) {
+  const zona = useZona();
   const [ahora] = useState(() => new Date());
   const [filtro, setFiltro] = useState("");
   const [, iniciar] = useTransition();
@@ -227,23 +228,27 @@ export function Moderacion({
     if (p.estado === "codigo_anulado") return "Mándale otro código";
     if (p.estado === "falta_pin" && p.codigoVence && p.codigoTipo === "alta")
       return (
-        textoEnvio({ codigo: { tipo: "alta", venceEn: p.codigoVence }, envio: p.envio }, ahora) ??
-        "Aún no entra"
+        textoEnvio(
+          { codigo: { tipo: "alta", venceEn: p.codigoVence }, envio: p.envio },
+          ahora,
+          zona,
+        ) ?? "Aún no entra"
       );
-    if (p.estado === "codigo_vencido" && p.vencioEn) return `Venció el ${diaCorto(p.vencioEn)}`;
-    if (p.ultimoIngreso) return `Entró ${cuandoCorto(p.ultimoIngreso, ahora)}`;
+    if (p.estado === "codigo_vencido" && p.vencioEn)
+      return `Venció el ${diaYMes(p.vencioEn, zona)}`;
+    if (p.ultimoIngreso) return `Entró ${cuandoPaso(p.ultimoIngreso, ahora, zona)}`;
     return "Aún no entra";
   }
 
   const salir = () =>
-    iniciar(async () => {
-      setError(null);
-      await salirJefe().catch((e: unknown) => {
-        // Salir bien llega como una redirección: esa sigue su camino.
-        unstable_rethrow(e);
-        siFallaLaAccion(() => setError(noSabemosSi("se cerró tu sesión")))(e);
-      });
-    });
+    salirConCuidado(() =>
+      iniciar(async () => {
+        setError(null);
+        await salirDeLaCuenta().catch(
+          siFallaLaAccion(() => setError(noSabemosSi("se cerró tu sesión"))),
+        );
+      }),
+    );
 
   const botonAgregar = (
     <Boton icono="mas" tamano="compacto" onClick={() => setAgregar(true)}>

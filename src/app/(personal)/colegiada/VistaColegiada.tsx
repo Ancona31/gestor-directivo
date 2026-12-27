@@ -11,6 +11,7 @@ import {
   IconoRecuadro,
   Lista,
   Modal,
+  useZona,
 } from "@/componentes/ui";
 import {
   etiquetaColegiada,
@@ -26,7 +27,9 @@ import { RUTA_DESBLOQUEAR, RUTA_ENTRADA } from "@/lib/acceso/rutas-acceso";
 import type { AvisoColegiada, Equipo } from "@/lib/datos/colegiada-acceso";
 import { noSabemosSi } from "@/lib/dominio/quirofano/mesa/textos";
 import { iniciales } from "@/lib/dominio/plantilla";
+import { salirConCuidado } from "@/lib/navegacion/antes-de-salir";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
+import { dejarPestana } from "@/lib/navegacion/pestana";
 import { bloquearAhora, cerrarMiDispositivo, definirPin } from "@/lib/servidor/acceso-personal";
 import { cerrarEquipoDelAviso, marcarAvisoColegiada } from "@/lib/servidor/colegiada";
 import { cerrarTodosMisAccesos } from "@/lib/servidor/mi-acceso";
@@ -81,6 +84,7 @@ export function VistaColegiada({
   filaMiAcceso?: boolean;
 }) {
   const router = useRouter();
+  const zona = useZona();
   const [ahora] = useState(() => new Date());
   const [ocupado, iniciar] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -160,8 +164,8 @@ export function VistaColegiada({
         }
       >
         {equipoNuevo
-          ? `Entraste desde un equipo nuevo (${hace(a.creado, ahora)}). ¿No fuiste tú?`
-          : `${a.cuerpo ?? ""} (${hace(a.creado, ahora)})`}
+          ? `Entraste desde un equipo nuevo (${hace(a.creado, ahora, zona)}). ¿No fuiste tú?`
+          : `${a.cuerpo ?? ""} (${hace(a.creado, ahora, zona)})`}
       </Aviso>
     );
   }
@@ -292,8 +296,8 @@ export function VistaColegiada({
                 titulo={describirEquipo(d.navegador)}
                 detalle={
                   d.esEste
-                    ? `Este equipo · desde ${hace(d.creado, ahora)}`
-                    : `Desde ${hace(d.creado, ahora)}${d.ultimoUso ? ` · usado ${hace(d.ultimoUso, ahora)}` : ""}`
+                    ? `Este equipo · desde ${hace(d.creado, ahora, zona)}`
+                    : `Desde ${hace(d.creado, ahora, zona)}${d.ultimoUso ? ` · usado ${hace(d.ultimoUso, ahora, zona)}` : ""}`
                 }
                 accesorio={
                   d.esEste ? undefined : (
@@ -368,17 +372,19 @@ export function VistaColegiada({
             estilo: "destructiva",
             alElegir: () => {
               setCerrarTodo(false);
-              iniciar(async () => {
-                setError(null);
-                const r = await cerrarTodosMisAccesos().catch(
-                  siFallaLaAccion(() => ({
-                    ok: false as const,
-                    error: noSabemosSi("se cerraron tus accesos"),
-                  })),
-                );
-                if (!r.ok) return setError(r.error);
-                window.location.replace(RUTA_ENTRADA);
-              });
+              salirConCuidado(() =>
+                iniciar(async () => {
+                  setError(null);
+                  const r = await cerrarTodosMisAccesos().catch(
+                    siFallaLaAccion(() => ({
+                      ok: false as const,
+                      error: noSabemosSi("se cerraron tus accesos"),
+                    })),
+                  );
+                  if (!r.ok) return setError(r.error);
+                  dejarPestana(RUTA_ENTRADA);
+                }),
+              );
             },
           },
         ]}

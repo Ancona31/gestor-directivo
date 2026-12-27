@@ -5,7 +5,9 @@ import {
   leerConfiguracionQuirofano,
   type ConfiguracionQuirofano,
 } from "@/lib/datos/quirofano/configuracion";
+import { leerVersionQuirofano } from "@/lib/datos/quirofano/en-vivo";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
+import { sumarDias } from "@/lib/dominio/quirofano/dia";
 import { RUTA_QUIROFANO, RUTA_QUIROFANO_CONFIGURACION } from "@/lib/navegacion/bloques";
 import { capturaDeLaPeticion, leerQuien, type Quien } from "../../../_piso/datos";
 import { CargandoPiso, MarcoPiso } from "../../../_piso/MarcoPiso";
@@ -30,14 +32,21 @@ export interface ContextoConfiguracion {
   quien: Quien;
   config: ConfiguracionQuirofano | null;
   cliente: ClienteSupabase;
+  /** Con qué se compara al quedar conectada en vivo (ver `EnVivoConfiguracion`). */
+  vigilado: { huella: string | null; desde: string; hasta: string };
 }
 
 export async function leerContexto(): Promise<ContextoConfiguracion> {
   const quien = await leerQuien();
   if (!quien.esJefe) redirect(RUTA_QUIROFANO);
   const { cliente } = await capturaDeLaPeticion();
+  // Antes que los datos: lo que cambie mientras se leen también se nota. El rango es por los cierres por
+  // fecha, lo más que cuenta la huella (62 días), desde ayer: a esta hora «hoy» puede ser otro en su zona.
+  const desde = sumarDias(new Date().toISOString().slice(0, 10), -1);
+  const hasta = sumarDias(desde, 62);
+  const huella = await leerVersionQuirofano(cliente, desde, hasta);
   const config = await leerConfiguracionQuirofano(cliente);
-  return { quien, config, cliente };
+  return { quien, config, cliente, vigilado: { huella, desde, hasta } };
 }
 
 export function Pestanas({ seccion }: { seccion: ClaveSeccion }) {

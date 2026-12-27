@@ -1,8 +1,8 @@
 import { createElement } from "react";
 import { NextResponse, type NextRequest } from "next/server";
 import { AvisoDelDia } from "@/app/(publico)/dia/[token]/AvisoDelDia";
-import { DiaPublicado } from "@/app/(publico)/dia/[token]/DiaPublicado";
-import { CABECERAS_DIA_PUBLICO, CABECERAS_SIN_RASTRO } from "@/lib/acceso/canje";
+import { DiaPublicado, INICIO } from "@/app/(publico)/dia/[token]/DiaPublicado";
+import { CABECERAS_SIN_MARCO, CABECERAS_SIN_RASTRO } from "@/lib/acceso/canje";
 import {
   esRobotDeVistaPrevia,
   type ProgramacionDelDia,
@@ -11,21 +11,19 @@ import { ipDelCliente } from "@/lib/servidor/origen";
 import { programacionDelDiaDelEnlace } from "@/lib/servidor/quirofano/programacion-publica";
 
 /** El mismo dibujo de la pantalla, ya hecho, para pintarlo antes de que cargue su programa. */
-async function dibujar(programacion: ProgramacionDelDia): Promise<string> {
+async function dibujar(programacion: ProgramacionDelDia, token: string): Promise<string> {
   const { renderToStaticMarkup } = await import("react-dom/server");
   return renderToStaticMarkup(
     programacion.estado === "publicada"
-      ? createElement(DiaPublicado, { datos: programacion, elegido: null })
+      ? createElement(DiaPublicado, { datos: programacion, token, vista: INICIO })
       : createElement(AvisoDelDia, { estado: programacion.estado }),
   );
 }
 
-/** Mismas cabeceras que la página, también al fallar. */
+/** Las mismas que el proxy le pone a la página, también al fallar: por aquí no pasa (su `matcher` deja fuera la API). */
+export const CABECERAS = { ...CABECERAS_SIN_RASTRO, ...CABECERAS_SIN_MARCO };
 export const responder = (cuerpo: object, status = 200) =>
-  NextResponse.json(cuerpo, {
-    status,
-    headers: { ...CABECERAS_SIN_RASTRO, ...CABECERAS_DIA_PUBLICO },
-  });
+  NextResponse.json(cuerpo, { status, headers: CABECERAS });
 export const esRobot = (peticion: NextRequest) =>
   esRobotDeVistaPrevia(peticion.headers.get("user-agent"));
 
@@ -34,7 +32,10 @@ export async function leerElDia(peticion: NextRequest, token: string, dibujado: 
   if (esRobot(peticion)) return responder({ programacion: { estado: "no_disponible" } });
   try {
     const programacion = await programacionDelDiaDelEnlace(token, ipDelCliente(peticion.headers));
-    return responder({ programacion, html: dibujado ? await dibujar(programacion) : undefined });
+    return responder({
+      programacion,
+      html: dibujado ? await dibujar(programacion, token) : undefined,
+    });
   } catch {
     return responder({ error: true }, 503);
   }

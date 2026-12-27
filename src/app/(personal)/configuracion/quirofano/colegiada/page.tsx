@@ -7,6 +7,7 @@ import { RUTA_QUIROFANO } from "@/lib/navegacion/bloques";
 import { grupoQuirofano } from "@/lib/navegacion/configuracion";
 import { ActasYEnlace } from "../../../quirofano/configuracion/_configuracion/ActasYEnlace";
 import { CicloColegiada } from "../../../quirofano/configuracion/_configuracion/CicloColegiada";
+import { EnVivoConfiguracion } from "../../../quirofano/configuracion/_configuracion/EnVivoConfiguracion";
 import {
   leerContexto,
   MarcoConfiguracion,
@@ -51,8 +52,9 @@ async function Contenido() {
     >
       {() => (
         <div className="flex flex-col gap-8" data-configuracion-colegiada="">
+          <EnVivoConfiguracion {...ctx.vigilado} />
           {estado ? (
-            <CicloColegiada inicial={estado} />
+            <CicloColegiada inicial={estado} enVivo />
           ) : (
             <EstadoVacio
               icono="candado"

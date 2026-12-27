@@ -1,6 +1,12 @@
 import { mkdirSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
-import { cerrarTarjeta, entrarDosPersonas, tarjetaDeChoque, TAMANOS } from "./apoyo/dos-personas";
+import {
+  cerrarTarjeta,
+  entrarDosPersonas,
+  sinEnVivo,
+  tarjetaDeChoque,
+  TAMANOS,
+} from "./apoyo/dos-personas";
 import { uuid, type Escenario } from "./apoyo/mi-servicio-bloques";
 import { esperarHidratacion } from "./apoyo/reposo";
 import { haySupabase, motivoSinSupabase, psql } from "./apoyo/supabase";
@@ -37,8 +43,6 @@ async function deshacer(page: Page, texto: string) {
   await expect(aviso(page)).toContainText(texto);
   await aviso(page).getByRole("button", { name: "Deshacer" }).click();
 }
-/** Sin avisos en vivo, la pantalla sigue como se abrió. */
-const sinEnVivo = (page: Page) => page.routeWebSocket(/\/realtime\//, () => undefined);
 
 async function abrirSalas(page: Page) {
   await page.goto(`${RUTA}/salas`);
@@ -395,6 +399,8 @@ for (const [nombre, viewport] of TAMANOS) {
     const f = tarjetaDeChoque(beto);
     await expect(f.getByRole("heading", { name: "Ese día ya cambió" })).toBeVisible();
     await expect(renglon(beto, "ahora")).toContainText("Festivo: Fumigación");
+    // Con la hora del hospital.
+    await expect(renglon(beto, "ahora")).toContainText(/\d\d:\d\d, hace/);
     await capturar(beto, `choque-festivo-${nombre}`);
     await cerrarTarjeta(beto);
     await expect(beto.getByLabel("Nombre del festivo")).toHaveValue("Aniversario");

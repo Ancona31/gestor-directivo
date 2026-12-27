@@ -1,5 +1,5 @@
 /**
- * Cirujano, sangre y notas de la ficha de «Mi servicio» (1347): qué se vio al abrir, qué tocó la persona y cómo se
+ * Cirujano, sangre y notas de la ficha de «Mi servicio» (1361): qué se vio al abrir, qué tocó la persona y cómo se
  * dice en la tarjeta cuando otra ya cambió lo mismo. Puro. La regla que manda es la de la base (`fn_ms_datos`).
  */
 import {

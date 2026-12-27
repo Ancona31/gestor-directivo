@@ -17,6 +17,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
+import { useReloj } from "@/componentes/RelojDelHospital";
 import {
   Aviso,
   Boton,
@@ -26,7 +27,7 @@ import {
   Pantalla,
   clasesBoton,
 } from "@/componentes/ui";
-import { guardarAccion, noSabemos, siFallaLaAccion } from "@/lib/navegacion/acciones";
+import { decirDeQuien, guardarAccion, noSabemos, siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { RUTA_QUIROFANO } from "@/lib/navegacion/bloques";
 import { puedoProgramarAccion } from "@/lib/servidor/quirofano/programar";
 import {
@@ -63,6 +64,13 @@ export function EmbudoProgramar({
   avisos?: readonly string[];
 }) {
   const [detener, setDetener] = useState(false);
+  useEffect(
+    () =>
+      decirDeQuien(() => [
+        { ids: [p.estanciaId, ...programar.detenciones.map((d) => d.id)], nombre: p.nombre },
+      ]),
+    [p.estanciaId, p.nombre, programar.detenciones],
+  );
   return (
     <ConHecho
       estanciaId={p.estanciaId}
@@ -172,7 +180,8 @@ function EstadoProgramar({
   const { condicion, falta } = estadoProgramar(programar);
   const [error, setError] = useState<string | null>(null);
   const [ocupado, iniciar] = useTransition();
-  const [ahora] = useState(() => new Date().toISOString());
+  const reloj = useReloj();
+  const ahora = reloj.ahora().toISOString();
   const recomendaciones = recomendacionesDeFila(fila);
   const labs = avisoLabs(fila.vigencia_labs);
   // ¿Programa la sesión? Solo el rol (jefe o suplente, `app.es_jefe()`): el estado del quirófano lo
@@ -266,7 +275,7 @@ function EstadoProgramar({
                 colorIcono={d.bloquea ? "naranja" : "azul"}
                 titulo={textoDetencion(d)}
                 detalle={[
-                  leyendaDetencion(d, ahora),
+                  leyendaDetencion(d, ahora, reloj.zona),
                   d.bloquea ? "fuera de Listos" : "sigue en Listos",
                   d.por,
                 ]

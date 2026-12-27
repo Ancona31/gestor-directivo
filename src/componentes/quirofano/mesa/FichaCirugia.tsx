@@ -16,6 +16,7 @@ import {
   responderPropuestaAccion,
 } from "@/lib/servidor/quirofano/mesa/mesa";
 import { ETIQUETA_TIEMPO_SALA } from "@/lib/dominio/quirofano/tiempo-sala";
+import { BurbujaAlergias } from "../alergias/BurbujaAlergias";
 import { AccionesExtemporaneas } from "./autorizar/AccionesExtemporaneas";
 import { ChipServicio } from "./ChipServicio";
 import { CompromisosDeCirugia } from "./compromisos/BotonCompromiso";
@@ -343,6 +344,7 @@ export function FichaCirugia({ cirugia: c, lectura, alCerrar }: PropsFichaCirugi
                   P
                 </i>
               ) : null}
+              <BurbujaAlergias alergias={c.alergias} lugar="titulo" />
             </dd>
             <dt>Procedimiento</dt>
             <dd>

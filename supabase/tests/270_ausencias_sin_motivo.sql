@@ -1,7 +1,7 @@
 -- Pruebas de 0270: de las ausencias de OTRAS personas, el personal solo ve «ausente» y las fechas;
 -- el motivo (tipo) y la nota los ve el jefe (y su suplente vigente) y la propia persona.
 -- Adversaria: cada papel intenta obtener el motivo ajeno por la tabla, por app.guardia_en, por
--- app.calendario_guardias, por app.ausentes y llamando directo a las funciones internas.
+-- app.calendario_guardias, por app.ausentes, por app.tablero_servicio (1399) y llamando directo a las funciones internas.
 -- Dos unidades: la vecina no ve ni toca nada.
 --
 -- Sin depender de la hora: H = app.dia_de_guardia(now()); las ausencias cubren de H−2 a H+3, así
@@ -47,6 +47,18 @@ create or replace function pg_temp.ausentes() returns jsonb
 language sql as $$
   select coalesce(jsonb_object_agg(x.nombre, x.motivo), '{}')
     from app.ausentes(pg_temp.h() - 5, pg_temp.h() + 5) x
+$$;
+-- Lo que deja ver el tablero del servicio: {"personal_id": tipo|null}, solo de ausencias con sus fechas.
+create or replace function pg_temp.tablero() returns jsonb
+language sql as $$
+  select coalesce(jsonb_object_agg(x ->> 'personal_id', x -> 'tipo'), '{}')
+    from jsonb_array_elements(app.tablero_servicio(pg_temp.h() - 5, pg_temp.h() + 5) -> 'ausencias') x
+   where (x ->> 'desde')::date = pg_temp.h() - 2 and (x ->> 'hasta')::date = pg_temp.h() + 3
+$$;
+create or replace function pg_temp.en_tablero(uno text, dos text, base text) returns jsonb
+language sql as $$
+  select jsonb_build_object('00000000-0000-0000-0000-0000000270e1', uno, '00000000-0000-0000-0000-0000000270e2', dos,
+                            '00000000-0000-0000-0000-0000000270c4', base)
 $$;
 
 -- ── Datos ──────────────────────────────────────────────────────────────────────
@@ -166,6 +178,7 @@ begin
     '00000000-0000-0000-0000-0000000270c4', 'incapacidad · Reposo indicado'), 'jefe tabla: ' || pg_temp.filas_tabla()::text;
   assert pg_temp.ausentes() = '{"Res Uno": "permiso", "Res Dos": "vacaciones", "Dr. Base Ausente": "incapacidad"}',
     'jefe ausentes: ' || pg_temp.ausentes()::text;
+  assert pg_temp.tablero() = pg_temp.en_tablero('permiso', 'vacaciones', 'incapacidad'), 'jefe tablero: ' || pg_temp.tablero()::text;
   assert (select bool_and(d -> 'faltan' -> 0 ->> 'motivo' is not null)
             from jsonb_array_elements(app.calendario_guardias(pg_temp.h() - 1, pg_temp.h() + 1)) d),
     'jefe calendario con motivo';
@@ -190,6 +203,7 @@ begin
   assert pg_temp.motivos_guardia() = '{"Res Uno": "permiso", "Res Dos": "vacaciones"}', 'suplente guardia';
   assert (select count(*) from public.ausentismos where anulado_en is null) = 3, 'suplente tabla';
   assert pg_temp.ausentes() ->> 'Dr. Base Ausente' = 'incapacidad', 'suplente ausentes';
+  assert pg_temp.tablero() = pg_temp.en_tablero('permiso', 'vacaciones', 'incapacidad'), 'suplente tablero: ' || pg_temp.tablero()::text;
 end $$;
 reset role;
 -- Sin suplencia vigente, esa misma cuenta ya no ve nada (ni es jefe).
@@ -217,6 +231,7 @@ begin
   assert not exists (select from public.ausentismos), 'base tabla: nada ajeno';
   assert pg_temp.ausentes() = '{"Res Uno": null, "Res Dos": null, "Dr. Base Ausente": null}',
     'base ausentes: ' || pg_temp.ausentes()::text;
+  assert pg_temp.tablero() = pg_temp.en_tablero(null, null, null), 'base tablero: ' || pg_temp.tablero()::text;
   assert (select count(*) from app.ausentes(pg_temp.h(), pg_temp.h()) x
            where x.desde = pg_temp.h() - 2 and x.hasta = pg_temp.h() + 3) = 3, 'fechas completas';
   assert (select count(*) from public.ausentismos where tipo = 'vacaciones') = 0, 'ni filtrando por tipo';
@@ -250,6 +265,7 @@ begin
                                                     'incapacidad · Reposo indicado'), 'su propia fila';
   assert pg_temp.ausentes() = '{"Res Uno": null, "Res Dos": null, "Dr. Base Ausente": "incapacidad"}',
     'ausentes propio: ' || pg_temp.ausentes()::text;
+  assert pg_temp.tablero() = pg_temp.en_tablero(null, null, 'incapacidad'), 'ausente tablero: ' || pg_temp.tablero()::text;
   assert pg_temp.motivos_guardia() = '{"Res Uno": null, "Res Dos": null}';
 end $$;
 reset role;
@@ -268,6 +284,7 @@ begin
     'ni pidiendo la fila del compañero por id';
   assert pg_temp.ausentes() = '{"Res Uno": "permiso", "Res Dos": null, "Dr. Base Ausente": null}',
     'residente ausentes: ' || pg_temp.ausentes()::text;
+  assert pg_temp.tablero() = pg_temp.en_tablero('permiso', null, null), 'residente tablero: ' || pg_temp.tablero()::text;
 end $$;
 select pg_temp.debe_fallar($q$select app.calendario_guardias(current_date, current_date)$q$, 'calendario residente');
 reset role;
@@ -306,6 +323,7 @@ begin
   assert pg_temp.filas_tabla() = jsonb_build_object('00000000-0000-0000-0000-0000000270e1',
                                                     'permiso · Trámite personal');
   assert pg_temp.ausentes() ->> 'Res Dos' is null and pg_temp.ausentes() ? 'Res Dos';
+  assert pg_temp.tablero() = pg_temp.en_tablero('permiso', null, null), 'piso tablero: ' || pg_temp.tablero()::text;
 end $$;
 -- «Terminar» (como el botón): vuelve a no ver nada.
 select app.fn_bloquear_ahora();
@@ -327,6 +345,7 @@ begin
   assert not exists (select from public.ausentismos), 'quirófano tabla';
   assert pg_temp.ausentes() = '{"Res Uno": null, "Res Dos": null, "Dr. Base Ausente": null}';
 end $$;
+select pg_temp.debe_fallar($q$select app.tablero_servicio(current_date, current_date)$q$, 'quirófano compartido: sin tablero');
 reset role;
 
 -- ── 8. La unidad vecina: ni ve ni toca nada de A ───────────────────────────────
@@ -337,6 +356,7 @@ begin
   assert pg_temp.motivos_guardia() = '{"Res Vecino": "comision"}', 'B ve solo lo suyo (y lo propio con motivo)';
   assert pg_temp.filas_tabla() = jsonb_build_object('00000000-0000-0000-0000-0000000270e9', 'comision'), 'B tabla';
   assert pg_temp.ausentes() = '{"Res Vecino": "comision"}', 'B ausentes';
+  assert pg_temp.tablero() = jsonb_build_object('00000000-0000-0000-0000-0000000270e9', 'comision'), 'B tablero';
   update public.ausentismos set anulado_en = now() where servicio_id = '00000000-0000-0000-0000-0000000270b1';
   assert not found, 'B no anula ausencias de A';
 end $$;
@@ -349,6 +369,7 @@ begin
   assert pg_temp.filas_tabla() = jsonb_build_object('00000000-0000-0000-0000-0000000270e9', 'comision'),
     'el jefe de B no ve las de A';
   assert pg_temp.ausentes() = '{"Res Vecino": "comision"}';
+  assert pg_temp.tablero() = jsonb_build_object('00000000-0000-0000-0000-0000000270e9', 'comision'), 'el tablero del jefe de B no trae las de A';
   update public.ausentismos set anulado_en = now() where servicio_id = '00000000-0000-0000-0000-0000000270b1';
   assert not found, 'el jefe de B no anula las de A';
 end $$;
@@ -364,6 +385,7 @@ select pg_temp.como(null);
 set local role authenticated;
 do $$ begin assert not exists (select from public.ausentismos); end $$;
 select pg_temp.debe_fallar($q$select app.ausentes(current_date, current_date)$q$, 'sin sesión');
+select pg_temp.debe_fallar($q$select app.tablero_servicio(current_date, current_date)$q$, 'sin sesión: sin tablero');
 reset role;
 
 rollback;

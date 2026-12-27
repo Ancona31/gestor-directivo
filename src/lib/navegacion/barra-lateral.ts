@@ -12,13 +12,15 @@
 // resto: sin estado de React para el aspecto, así no hay parpadeo ni desajuste al hidratar.
 // Sin dependencias de React: lo usan el guion del <head>, el cliente y las pruebas.
 
+import type { Llave } from "./llaves";
+
 export type AnchoBarra = "angosta" | "amplia";
 export type EstadoBarra = "plegada" | "abierta";
 
-export const CLAVES_BARRA: Record<AnchoBarra, string> = {
+export const CLAVES_BARRA = {
   angosta: "gd_barra_angosta",
   amplia: "gd_barra_amplia",
-};
+} as const satisfies Record<AnchoBarra, Llave>;
 
 export const ATRIBUTOS_BARRA: Record<AnchoBarra, string> = {
   angosta: "data-barra-angosta",

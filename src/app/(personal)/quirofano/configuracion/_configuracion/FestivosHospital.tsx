@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useChoque } from "@/componentes/quirofano/useChoque";
-import { Boton, Interruptor } from "@/componentes/ui";
+import { Boton, Interruptor, useZona } from "@/componentes/ui";
 import { fechaLarga, mayuscula } from "@/lib/dominio/quirofano/dia";
 import {
   textosDeFestivo,
@@ -25,7 +25,6 @@ import {
   anularCambioFestivo,
   quitarFestivo,
 } from "@/lib/servidor/quirofano/festivos";
-import { useEnVivoQuirofano } from "./en-vivo";
 import { useAviso } from "./estado";
 import { Pie, Segmentos, Titulo } from "./Piezas";
 
@@ -50,7 +49,7 @@ export function FestivosHospital({
 }) {
   const router = useRouter();
   const { avisar, aviso } = useAviso();
-  const { guardar: sinPisar, tarjeta } = useChoque();
+  const { guardar: sinPisar, tarjeta } = useChoque(useZona());
   const [pendiente, iniciar] = useTransition();
   const [tocado, setTocado] = useState<string | null>(null);
   const [fecha, setFecha] = useState(() => (hoy.startsWith(`${anio}-`) ? hoy : `${anio}-01-02`));
@@ -59,7 +58,6 @@ export function FestivosHospital({
   const [alEscribir, setAlEscribir] = useState(cambios);
   const [error, setError] = useState<string | null>(null);
   const { fabrica, agregados } = renglonesDeFestivos(anio, cambios);
-  useEnVivoQuirofano(() => router.refresh());
 
   /** Guarda el día sin pisar lo de otra persona: «dejo» si se dejó lo que ella puso; «sigue» si solo se cerró la tarjeta. */
   async function guardarDia(
@@ -75,7 +73,11 @@ export function FestivosHospital({
       lanzar: (visto, clave) => accion({ visto, clave }).catch(siFallaLaAccion(sinRespuesta)),
       textos: (c, visto) => textosDeFestivo(c, nuevo, visto, dia),
     });
-    if (r.ok || !r.choque) return r;
+    if (r.ok) return r;
+    if (!r.choque) {
+      if (r.codigo === "conflicto") router.refresh();
+      return r;
+    }
     router.refresh();
     return r.dejo ? "dejo" : "sigue";
   }
