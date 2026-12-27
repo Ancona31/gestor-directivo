@@ -1,4 +1,4 @@
--- 1445 · El historial del paciente contesta lo mismo en cada carga: los laboratorios de una toma, quién la capturó, las
+-- 1421 · El historial del paciente contesta lo mismo en cada carga: los laboratorios de una toma, quién la capturó, las
 -- fotos, las valoraciones y la solicitud de un pendiente salen en un orden fijo aunque tengan la misma hora, sin importar
 -- cómo los busque la base. Dos hospitales: cada uno ve lo suyo y el vecino no lo puede abrir.
 begin;

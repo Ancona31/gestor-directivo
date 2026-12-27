@@ -1,4 +1,4 @@
--- 1445 · El historial del paciente trae siempre el mismo orden.
+-- 1421 · El historial del paciente trae siempre el mismo orden.
 --
 -- Una captura con biometría y creatinina guarda dos renglones con la misma hora de toma, y sin desempate la base los
 -- daba en el orden que saliera del plan de la consulta. Ahora desempata la `secuencia` (el orden en que se
@@ -39,7 +39,7 @@ begin
   loop
     def := pg_get_functiondef(c.funcion::regprocedure);
     if (length(def) - length(replace(def, c.viejo, ''))) / length(c.viejo) <> 1 then
-      raise exception '% cambió: revisa 1445 (%)', c.funcion, c.viejo;
+      raise exception '% cambió: revisa 1421 (%)', c.funcion, c.viejo;
     end if;
     execute replace(def, c.viejo, c.nuevo);
   end loop;
