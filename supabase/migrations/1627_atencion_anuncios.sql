@@ -34,6 +34,8 @@ alter table public.atencion_anuncios enable row level security;
 alter table public.atencion_anuncios force row level security;
 revoke all on public.atencion_anuncios from public, anon, authenticated;
 grant select on public.atencion_anuncios to authenticated;
+-- Para saber qué imágenes se usan antes de borrar las que sobran.
+grant select (servicio_id, imagen, retirado, actualizado_en) on public.atencion_anuncios to service_role;
 create policy atencion_anuncios_leer_jefe on public.atencion_anuncios for select to authenticated
   using (servicio_id = (select app.servicio_id()) and (select app.es_jefe()));
 call auditoria.activar('public.atencion_anuncios');

@@ -7,8 +7,16 @@ const almacen = {
   list: vi.fn(),
   remove: vi.fn(),
 };
+const usadas = vi.fn();
 vi.mock("./privilegiado/cliente", () => ({
-  clientePrivilegiado: () => ({ storage: { from: () => almacen } }),
+  clientePrivilegiado: () => ({
+    storage: { from: () => almacen },
+    from: () => ({
+      select: () => ({
+        eq: (c: string, v: string) => ({ not: () => ({ or: () => usadas(c, v) }) }),
+      }),
+    }),
+  }),
 }));
 const { comoAnuncio, leerImagen, RUTA_ANUNCIO } = await import("./anuncios");
 const { subirImagen, TOPE_IMAGENES } = await import("./privilegiado/imagen-de-anuncio");
@@ -24,13 +32,15 @@ const foto = (imagen: string, dias: number) => ({
   created_at: new Date(Date.now() - dias * 86_400_000).toISOString(),
 });
 
-function sesion(usadas: string[] = []) {
+function sesion() {
   const download = vi.fn(async (ruta: string) => ({ data: new Blob([ruta]) }));
-  const or = async () => ({ data: usadas.map((imagen) => ({ imagen })), error: null });
   const s = {
     cliente: {
       storage: { from: () => ({ download }) },
-      from: () => ({ select: () => ({ not: () => ({ or }) }) }),
+      // Como si acabara de vencer: la sesión del jefe ya no lee ninguno, y eso no puede borrar las vigentes.
+      from: () => {
+        throw new Error("las que se usan no se leen con la sesión");
+      },
     },
     jefe: { servicioId: SERVICIO },
   } as unknown as SesionJefe;
@@ -38,6 +48,7 @@ function sesion(usadas: string[] = []) {
 }
 
 beforeEach(() => {
+  usadas.mockReset().mockResolvedValue({ data: [], error: null });
   almacen.upload.mockReset().mockResolvedValue({ error: null });
   almacen.list.mockReset().mockResolvedValue({ data: [], error: null });
   almacen.remove.mockReset().mockResolvedValue({ error: null });
@@ -74,13 +85,15 @@ describe("la imagen de un anuncio", () => {
   });
 
   it("al subir borra las que nadie usa, con un día de margen", async () => {
-    const { s } = sesion(["usada"]);
+    const { s } = sesion();
+    usadas.mockResolvedValue({ data: [{ imagen: "usada" }], error: null });
     almacen.list.mockResolvedValue({
       data: [foto("usada", 9), foto("vieja", 2), foto("de-hoy", 0)],
       error: null,
     });
     expect(await subirImagen(s, await png())).toHaveProperty("imagen");
     expect(almacen.list.mock.calls[0][0]).toBe(SERVICIO);
+    expect(usadas).toHaveBeenCalledWith("servicio_id", SERVICIO);
     expect(almacen.remove.mock.calls).toEqual([[[`${SERVICIO}/anuncio-vieja.jpg`]]]);
   });
 
@@ -92,6 +105,9 @@ describe("la imagen de un anuncio", () => {
     });
     expect(await subirImagen(s, await png())).toEqual({ error: "muchas" });
     almacen.list.mockResolvedValue({ data: null, error: {} });
+    expect(await subirImagen(s, await png())).toEqual({ error: "sin_subir" });
+    almacen.list.mockResolvedValue({ data: [foto("vieja", 2)], error: null });
+    usadas.mockResolvedValue({ data: null, error: {} });
     expect(await subirImagen(s, await png())).toEqual({ error: "sin_subir" });
     expect(almacen.upload).not.toHaveBeenCalled();
     expect(almacen.remove).not.toHaveBeenCalled();

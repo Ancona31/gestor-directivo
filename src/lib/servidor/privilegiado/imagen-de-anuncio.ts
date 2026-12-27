@@ -20,13 +20,16 @@ export const TOPE_IMAGENES = 60;
 export async function subirImagen(s: SesionJefe, bytes: Uint8Array): Promise<ImagenSubida> {
   const jpg = await comoAnuncio(bytes);
   if (!jpg) return { error: "ilegible" };
-  const almacen = clientePrivilegiado().storage.from(ALMACEN);
+  const clave = clientePrivilegiado();
+  const almacen = clave.storage.from(ALMACEN);
   const ayer = new Date(Date.now() - DIA).toISOString();
   const [hay, usadas] = await Promise.all([
     almacen.list(s.jefe.servicioId, { limit: 1000 }),
-    s.cliente
+    // Con la clave y solo las de su servicio: si la sesión del jefe vence a la mitad, leería cero y se borrarían las vigentes.
+    clave
       .from("atencion_anuncios")
       .select("imagen")
+      .eq("servicio_id", s.jefe.servicioId)
       .not("imagen", "is", null)
       .or(`retirado.eq.false,actualizado_en.gt.${ayer}`),
   ]);

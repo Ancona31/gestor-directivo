@@ -2439,7 +2439,9 @@ begin
 
   create temp table servicio_permitido (tabla text, columna text, privilegio text) on commit drop;
   insert into servicio_permitido values
-    ('archivos', 'id', 'SELECT'), ('archivos', 'bucket', 'SELECT'), ('archivos', 'ruta', 'SELECT');
+    ('archivos', 'id', 'SELECT'), ('archivos', 'bucket', 'SELECT'), ('archivos', 'ruta', 'SELECT'),
+    ('atencion_anuncios', 'servicio_id', 'SELECT'), ('atencion_anuncios', 'imagen', 'SELECT'),
+    ('atencion_anuncios', 'retirado', 'SELECT'), ('atencion_anuncios', 'actualizado_en', 'SELECT');
 
   select string_agg(format('%s.%s %s', c.relname, a.attname, p.privilegio), ', ' order by 1) into culpables
     from pg_class c join pg_namespace n on n.oid = c.relnamespace
