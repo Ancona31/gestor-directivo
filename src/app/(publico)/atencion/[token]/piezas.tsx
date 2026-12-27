@@ -38,6 +38,12 @@ export function Atras({ alVolver }: { alVolver: () => void }) {
   );
 }
 
+/** Va siempre, para todos: así su presencia no dice nada de cómo salió un estudio. */
+export const Informes = () => (
+  <p className="px-2 text-center text-cuerpo text-balance text-texto-secundario">{INFORMES}</p>
+);
+export const INFORMES = "Pregunte cómo sigue en el módulo de informes.";
+
 export function Solo({
   titulo,
   texto,

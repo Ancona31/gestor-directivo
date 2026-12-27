@@ -38,7 +38,10 @@ Sustituye lo de «Turnos de jefatura» y «Conflictos y autoconsulta» de `admin
 - «Así va …»: qué ya está, qué falta, fecha probable de su cirugía y la hora del último cambio. Sale solo de lo ya capturado; nadie escribe nada extra. (Á)
 - Frases fijas: Estudios de laboratorio, Radiografías, Valoración antes de la cirugía, Material para la cirugía.
 - Si no está en piso: «Hoy no aparece en piso. Pregunte en el módulo de informes».
-- «Ya está» es lo que consta en Piso (resultados, radiografía, valoración, material confirmado). Lo que nadie pidió, o lo que el jefe dejó pasar, no sale en ninguna de las dos listas.
+- Las dos listas las dicen las reglas de Piso, siempre con lo de su estancia. «Ya está» un grupo cuando Piso tiene todo lo que pide y nada falta. Lo que nadie pidió, no aplica o el jefe dejó pasar no sale en ninguna. «Mi fecha de cirugía», si está internado, dice que falta lo mismo.
+- Un laboratorio con un valor que detiene la cirugía no sale en ninguna lista. «Pregunte cómo sigue en el módulo de informes» sale siempre, para todos. (PM)
+- Fuera de la unidad, en espera de cama o en cama de otro servicio: solo ese renglón. (PM)
+- La hora es la del último cambio de lo que ahí se dice: no cuentan la cama, otros pendientes ni que alguien lo vea.
 - Si no espera cirugía: «[Nombre] está en piso. Pregunte cómo sigue en el módulo de informes», sin decir si ya lo operaron. (PM)
 - Pide el teléfono una sola vez; sirve también para «Mi fecha de cirugía». (PM)
 - Al final, su turno con el jefe: al jefe le sale como «Familiar en piso».

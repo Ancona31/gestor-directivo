@@ -18,6 +18,16 @@ create temp table visto (que text primary key, id uuid);
 grant all on visto to public;
 create function pg_temp.piso(que text) returns jsonb language sql as $$
   select app.atencion_inicio(pg_temp.canal(left(v.que, 1)), v.id) -> 'piso' from visto v where v.que = piso.que $$;
+-- Lo que se anota en Piso.
+create function pg_temp.hecho(p_estancia uuid, p_tipo text) returns uuid language sql as $$
+  insert into public.pendientes (unidad_id, servicio_id, estancia_id, tipo, origen, estado, cierre_decision, cerrado_en)
+  select unidad_id, servicio_id, id, p_tipo::public.tipo_pendiente, 'manual', 'resuelto', 'hecho', now() from public.estancias where id = p_estancia returning id $$;
+create function pg_temp.valorado(p_estancia uuid, p_tipo text, p_resultado text) returns uuid language sql as $$
+  insert into public.valoraciones (unidad_id, servicio_id, estancia_id, tipo, resultado, fecha, nota)
+  select unidad_id, servicio_id, id, p_tipo::public.tipo_valoracion, p_resultado::public.resultado_valoracion, current_date, case when p_resultado = 'no_apto' then 'Reservado' end from public.estancias where id = p_estancia returning id $$;
+create function pg_temp.laboratorio(p_estancia uuid, p_hb numeric) returns uuid language sql as $$
+  insert into public.laboratorios (unidad_id, servicio_id, estancia_id, tomado_en, contexto, hb, tp_seg, plaquetas, glucosa, tsh)
+  select unidad_id, servicio_id, id, now(), (enum_range(null::public.contexto_laboratorio))[1], p_hb, 12, 250000, 90, 2 from public.estancias where id = p_estancia returning id $$;
 grant execute on all functions in schema pg_temp to public;
 
 set local session_replication_role = replica;
@@ -54,37 +64,104 @@ declare
   m uuid := (select id from visto where que = 'a');
   a uuid := pg_temp.id_de('a');
   r jsonb;
+  v uuid;
+  l uuid;
 begin
   assert pg_temp.piso('a') = 'null', 'primero, el teléfono';
   assert pg_temp.error_de(format('select app.atencion_turno_piso(%L, %L)', k, m)) = '22023', 'tampoco turno';
   update public.atencion_personas set telefono = '5550000014';
+  -- Fuera de la unidad, en espera de cama o en cama de otro servicio: solo que pregunte cómo sigue.
+  assert pg_temp.piso('a') = '{"estado": null}', 'fuera de la unidad: ' || pg_temp.piso('a');
+  set local session_replication_role = replica;
+  delete from public.salidas_de_unidad;
+  delete from public.esperas_de_cama;
+  insert into public.esperas_de_cama (unidad_id, servicio_id, estancia_id, desde, origen) select unidad_id, servicio_id, id, now(), 'ingreso' from public.estancias where id = a;
+  assert pg_temp.piso('a') = '{"estado": null}', 'en espera de cama';
+  delete from public.esperas_de_cama;
+  update public.estancias set cama_ajena = true where id = a;
+  assert pg_temp.piso('a') = '{"estado": null}', 'en cama de otro servicio';
+  update public.estancias set cama_ajena = false where id = a;
   r := pg_temp.piso('a');
   assert (select array_agg(x order by x) from jsonb_object_keys(r) x) = '{actualizado,estado,faltan,fecha,ya}', r::text;
   assert r ->> 'estado' = 'espera' and r -> 'fecha' = 'null' and r -> 'faltan' = '[]' and r -> 'ya' = '[]', 'con excepción del jefe no le falta, pero tampoco está: ' || r;
-  set local session_replication_role = replica;
+  -- Con la excepción y algo a medias: lo que el jefe dejó pasar no es «ya está».
+  perform pg_temp.hecho(a, 'rx_lesion');
+  perform pg_temp.valorado(a, 'vpa', 'apto');
+  assert pg_temp.piso('a') -> 'ya' = '[]' and pg_temp.piso('a') -> 'faltan' = '[]', pg_temp.piso('a')::text;
+  delete from public.valoraciones;
+  delete from public.pendientes;
   delete from public.protocolo_excepciones;
-  set local session_replication_role = origin;
   r := pg_temp.piso('a');
   assert r -> 'faltan' = '["lab", "val"]', r::text;
   assert r -> 'ya' = '[]', 'lo que nadie anotó no se da por hecho: ni la radiografía ni el material';
   assert pg_temp.piso('e') = 'null', 'en el otro servicio no está internada';
   assert pg_temp.piso('a otro') = 'null';
   -- La del otro hospital no espera cirugía: solo que está en piso.
-  r := pg_temp.piso('b');
-  assert r = '{"estado": null}', r::text;
+  assert pg_temp.piso('b') = '{"estado": null}', pg_temp.piso('b')::text;
 
-  -- La hora del último cambio, con la del hospital, y su material.
-  update public.estancias set requiere_material = true, actualizado_en = '2026-12-01 13:40+00' where id = a;
-  update public.estancias set actualizado_en = now() where id = pg_temp.id_de('b');
+  -- Radiografías: las dos; lo que se deshizo, o se cerró con «No aplica», no está.
+  update public.estancias set estudios_imagen = '{radiografia}' where id = a;
+  perform pg_temp.hecho(a, 'rx_lesion');
+  assert pg_temp.piso('a') -> 'ya' = '[]', 'falta la de tórax';
+  v := pg_temp.hecho(a, 'rx_torax');
+  assert pg_temp.piso('a') -> 'ya' = '["rx"]', pg_temp.piso('a')::text;
+  insert into public.pendientes (unidad_id, servicio_id, estancia_id, tipo, origen, estado, cierre_decision, cerrado_en, anterior_id, datos)
+  select unidad_id, servicio_id, estancia_id, tipo, 'cadena', 'abierto', null, null, id, jsonb_build_object('deshace', id) from public.pendientes where id = v;
+  assert pg_temp.piso('a') -> 'ya' = '[]' and pg_temp.piso('a') -> 'faltan' ? 'rx', pg_temp.piso('a')::text;
+  update public.pendientes set estado = 'resuelto', cierre_decision = 'no_aplica', cerrado_en = now() where anterior_id = v;
+  assert pg_temp.piso('a') -> 'ya' = '[]' and not pg_temp.piso('a') -> 'faltan' ? 'rx', 'no aplica: ni está ni falta';
+
+  -- Valoración: con todo lo que Piso pide. Un «no apto» lo dice el médico.
+  perform pg_temp.hecho(a, 'ecg');
+  perform pg_temp.valorado(a, 'vpa', 'apto');
+  assert pg_temp.piso('a') -> 'ya' = '[]', 'también le toca la preoperatoria';
+  perform pg_temp.valorado(a, 'vpo', 'apto');
+  assert pg_temp.piso('a') -> 'ya' = '["val"]', pg_temp.piso('a')::text;
+  delete from public.valoraciones where tipo = 'vpo';
+  perform pg_temp.valorado(a, 'vpo', 'no_apto');
   r := pg_temp.piso('a');
-  assert r -> 'faltan' ? 'mat' and r ->> 'actualizado' = to_char((select actualizado_en from public.estancias where id = a) at time zone 'America/Mexico_City', 'YYYY-MM-DD HH24:MI'), r::text;
-  update public.estancias set estudios_imagen = '{radiografia}' where id = any (array[a, pg_temp.id_de('b')]);
-  assert pg_temp.piso('a') -> 'ya' = '["rx"]';
-  insert into public.valoraciones (unidad_id, servicio_id, estancia_id, tipo, resultado, fecha) select unidad_id, servicio_id, id, 'vpa', 'apto', current_date from public.estancias where id = a;
-  assert pg_temp.piso('a') -> 'ya' = '["rx", "val"]', pg_temp.piso('a')::text;
-  insert into public.valoraciones (unidad_id, servicio_id, estancia_id, tipo, resultado, fecha, nota) select unidad_id, servicio_id, id, 'vpo', 'no_apto', current_date, 'Reservado' from public.estancias where id = a;
+  assert not r -> 'ya' ? 'val' and r::text not like '%apto%' and r::text not like '%Reservado%', r::text;
+
+  -- Laboratorio: completo, ya está. Con un valor que detiene no sale en ninguna lista, aunque haya otro pedido.
+  l := pg_temp.laboratorio(a, 14);
+  assert pg_temp.piso('a') -> 'ya' ? 'lab' and not pg_temp.piso('a') -> 'faltan' ? 'lab', pg_temp.piso('a')::text;
+  update public.laboratorios set hb = 7 where id = l;
+  assert not pg_temp.piso('a') -> 'ya' ? 'lab' and not pg_temp.piso('a') -> 'faltan' ? 'lab', pg_temp.piso('a')::text;
+  insert into public.pendientes (unidad_id, servicio_id, estancia_id, tipo, origen) select unidad_id, servicio_id, id, 'labs_prequirurgicos', 'manual' from public.estancias where id = a;
   r := pg_temp.piso('a');
-  assert r -> 'ya' = '["rx"]' and not r -> 'faltan' ? 'val' and r::text not like '%apto%' and r::text not like '%Reservado%', 'un «no apto» lo dice el médico: ' || r;
+  assert not r -> 'ya' ? 'lab' and not r -> 'faltan' ? 'lab', r::text;
+  assert app.atencion_inicio(k, m) -> 'cirugia' -> 'faltan' = r -> 'faltan', '«Mi fecha» dice lo mismo';
+  update public.laboratorios set hb = 14 where id = l;
+  assert not pg_temp.piso('a') -> 'ya' ? 'lab' and pg_temp.piso('a') -> 'faltan' ? 'lab', 'con unos por tomar no está: ' || pg_temp.piso('a');
+
+  -- Material: el confirmado de la cirugía que ya se hizo no es el de la siguiente.
+  update public.estancias set requiere_material = true, requiere_material_en = now() where id = a;
+  r := pg_temp.piso('a');
+  assert r -> 'faltan' ? 'mat' and app.atencion_inicio(k, m) -> 'cirugia' -> 'faltan' = r -> 'faltan', r::text;
+  insert into public.solicitudes_material (unidad_id, servicio_id, origen, estancia_id, nombre, estado, confirmada_en, confirmada_via)
+  select unidad_id, servicio_id, (enum_range(null::public.origen_material))[1], id, 'Ficticio', 'confirmado', now(), 'jefe' from public.estancias where id = a;
+  assert pg_temp.piso('a') -> 'ya' ? 'mat' and not pg_temp.piso('a') -> 'faltan' ? 'mat', pg_temp.piso('a')::text;
+  update public.cirugias set estancia_id = a, origen = 'piso', estado = 'realizada', cerrada_en = now() - interval '1 hour', salida_quirofano = now() - interval '1 hour' where id = a;
+  update public.solicitudes_material set cirugia_id = a, estancia_id = a, creado_en = now() - interval '1 day' where estancia_id = a;
+  update public.estancias set requiere_material_en = now() where id = a;
+  assert pg_temp.piso('a') ->> 'estado' = 'espera' and not pg_temp.piso('a') -> 'ya' ? 'mat', 'era de la primera: ' || pg_temp.piso('a');
+
+  -- Internado con una solicitud de consulta externa que no es de su estancia: lo que falta es lo de Piso.
+  update public.cirugias set estancia_id = null, origen = 'externa', estado = 'en_cola', cerrada_en = null, salida_quirofano = null, requiere_material = false where id = a;
+  r := pg_temp.piso('a');
+  assert r -> 'faltan' ? 'lab' and app.atencion_inicio(k, m) -> 'cirugia' -> 'faltan' = r -> 'faltan', r::text;
+  update public.cirugias set estado = 'realizada', cerrada_en = now() where id = a;
+
+  -- La hora es la de lo que aquí se dice, en la del hospital: ni la cama, ni un pendiente ajeno, ni que alguien lo vea.
+  update public.pendientes set proceso_desde = '2026-12-01 13:00+00', nacio_en = '2026-12-01 13:00+00', creado_en = '2026-12-01 13:00+00', cerrado_en = case when cerrado_en is not null then '2026-12-01 13:00+00'::timestamptz end;
+  update public.laboratorios set creado_en = '2026-12-01 13:00+00';
+  update public.valoraciones set creado_en = '2026-12-01 13:40+00';
+  update public.solicitudes_material set actualizado_en = '2026-12-01 13:00+00';
+  update public.estancias set ingreso_en = '2026-11-30 13:00+00', actualizado_en = now(), cama = 'C-9' where id = a;
+  update public.pendientes set visto_en = now(), actualizado_en = now();
+  insert into public.pendientes (unidad_id, servicio_id, estancia_id, tipo, origen, descripcion) select unidad_id, servicio_id, id, 'otro', 'manual', 'Ficticio' from public.estancias where id = a;
+  assert pg_temp.piso('a') ->> 'actualizado' = to_char(timestamptz '2026-12-01 13:40+00' at time zone app.zona_horaria_servicio(a), 'YYYY-MM-DD HH24:MI'), pg_temp.piso('a')::text;
+  set local session_replication_role = origin;
 
   -- El turno: con su paciente en piso; uno solo.
   assert pg_temp.error_de(format('select app.atencion_turno_piso(%L, %L)', pg_temp.canal('e'), (select id from visto where que = 'e'))) = '22023', 'sin paciente en piso, no';

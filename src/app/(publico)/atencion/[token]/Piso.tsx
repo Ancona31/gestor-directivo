@@ -4,7 +4,18 @@ import { useEffect, type ReactNode } from "react";
 import { Boton } from "@/componentes/ui";
 import { diaCompleto } from "@/lib/dominio/atencion";
 import type { InicioDelPaciente } from "@/lib/dominio/atencion-paciente";
-import { Atras, Ayuda, Cuidado, Final, LoSuyo, Solo, Tarjeta, Titulo } from "./piezas";
+import {
+  Atras,
+  Ayuda,
+  Cuidado,
+  Final,
+  Informes,
+  INFORMES,
+  LoSuyo,
+  Solo,
+  Tarjeta,
+  Titulo,
+} from "./piezas";
 import type { Pedir } from "./usePaciente";
 
 /** Cómo va su paciente en piso. Con fecha, abrirla cuenta como que ya la vio. */
@@ -61,12 +72,10 @@ export function Piso({
               <Cuidado>Puede cambiar sin previo aviso, incluso un día antes.</Cuidado>
             </>
           ) : null}
+          <Informes />
         </>
       ) : (
-        <Solo
-          titulo={`${nombre} está en piso`}
-          texto="Pregunte cómo sigue en el módulo de informes."
-        />
+        <Solo titulo={`${nombre} está en piso`} texto={INFORMES} />
       )}
       {aviso}
       <Final>

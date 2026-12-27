@@ -209,6 +209,7 @@ export function Paciente({ token }: { token: string }) {
       return (
         <Fecha
           cirugia={inicio.cirugia}
+          enPiso={!!inicio.piso}
           telefono={inicio.telefono}
           pedir={pedir}
           alVolver={ir("inicio")}

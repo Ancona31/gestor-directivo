@@ -4,7 +4,7 @@ import { useEffect, type ReactNode } from "react";
 import { Boton, Icono } from "@/componentes/ui";
 import { diaCompleto } from "@/lib/dominio/atencion";
 import type { InicioDelPaciente } from "@/lib/dominio/atencion-paciente";
-import { Atras, Cuidado, Final, LoSuyo, Solo, Tarjeta, Titulo, useEnvio } from "./piezas";
+import { Atras, Cuidado, Final, Informes, LoSuyo, Solo, Tarjeta, Titulo, useEnvio } from "./piezas";
 import type { Pedir } from "./usePaciente";
 
 const PASOS = ["Solicitud", "Estudios", "Fecha", "Cirugía"];
@@ -12,12 +12,15 @@ const PASOS = ["Solicitud", "Estudios", "Fecha", "Cirugía"];
 /** En qué paso va su cirugía. Con fecha, abrirla cuenta como que ya la vio. */
 export function Fecha({
   cirugia,
+  enPiso,
   telefono,
   pedir,
   alVolver,
   alCambiarTelefono,
 }: {
   cirugia: InicioDelPaciente["cirugia"];
+  /** Internado: si no le falta nada, no se dice; cómo va se lo dicen en informes. */
+  enPiso: boolean;
   telefono: string | null;
   pedir: Pedir;
   alVolver: () => void;
@@ -99,7 +102,13 @@ export function Fecha({
             </button>
           </div>
         </section>
-        {faltan.length ? <LoSuyo titulo="Falta" cuales={faltan} /> : <Nota>No le falta nada.</Nota>}
+        {faltan.length ? (
+          <LoSuyo titulo="Falta" cuales={faltan} />
+        ) : enPiso ? (
+          <Informes />
+        ) : (
+          <Nota>No le falta nada.</Nota>
+        )}
       </>
     );
 
@@ -127,6 +136,8 @@ export function Fecha({
           </Tarjeta>
           {faltan.length ? (
             <LoSuyo titulo="Falta" cuales={faltan} />
+          ) : enPiso ? (
+            <Informes />
           ) : (
             <Nota>Sus estudios ya están. No le falta nada.</Nota>
           )}

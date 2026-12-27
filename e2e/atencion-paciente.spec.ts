@@ -425,9 +425,9 @@ test("Mi paciente está en piso: cómo va, sin cama ni diagnóstico, y su turno 
   await expect(tel.getByText("Hoy no aparece en piso")).toBeVisible();
 
   psql(`insert into public.estancias (unidad_id, servicio_id, paciente_id, clave_idempotencia, via_ingreso, edad_al_ingreso, cama,
-                                      diagnostico_cie10, diagnostico_texto, requiere_protocolo, estudios_imagen)
+                                      diagnostico_cie10, diagnostico_texto, requiere_protocolo)
         select c.unidad_id, c.servicio_id, c.paciente_id, gen_random_uuid(), 'urgencias', 36, '412',
-               'M17.1', 'Gonartrosis derecha', true, '{radiografia}'
+               'M17.1', 'Gonartrosis derecha', true
           from public.cirugias c where c.id = '${cirugia}'`);
   const casa = await calle.newPage();
   await entrarPaciente(casa, fija, "María Girasol Nube");
@@ -435,6 +435,7 @@ test("Mi paciente está en piso: cómo va, sin cama ni diagnóstico, y su turno 
   await expect(casa.getByRole("heading", { name: /^Así va María/ })).toBeVisible();
   await expect(casa.getByText(/^Actualizado hoy, /)).toBeVisible();
   await expect(casa.getByText("Radiografías")).toBeVisible();
+  await expect(casa.getByText("Pregunte cómo sigue en el módulo de informes.")).toBeVisible();
   await expect(casa.locator("body")).not.toContainText("412");
   await expect(casa.locator("body")).not.toContainText("Gonartrosis");
   await expect(casa.getByRole("button", { name: "Sacar turno con el jefe" })).toHaveCount(0);
