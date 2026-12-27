@@ -1,4 +1,5 @@
 import { mkdirSync } from "node:fs";
+import { dirname } from "node:path";
 import {
   devices,
   expect,
@@ -58,10 +59,11 @@ interface Caso {
 let s: ServicioCenso;
 let aparato: Awaited<ReturnType<typeof dispositivoDe>> | undefined;
 const casos: Record<string, Caso> = {};
+const avanzan: Record<number, { id: string; nombre: string }> = {};
 
 async function rpc(fn: string, args: Record<string, unknown>) {
-  // Un solo aparato para toda la prueba: cada persona tiene un máximo.
-  aparato ??= await dispositivoDe(s.servicioId, s.residente);
+  // Con quien no entra al navegador: su enlace nuevo revocaría este aparato.
+  aparato ??= await dispositivoDe(s.servicioId, s.medicos[1].nombre);
   const { error } = await aparato.schema("app").rpc(fn as never, args as never);
   if (error) throw new Error(`${fn}: ${error.message}`);
 }
@@ -171,6 +173,19 @@ test.beforeAll(async () => {
     { estado: "alta_demorada", etiqueta: "Alta demorada", motivo: "Sin ambulancia" },
     { estado: "alta_demorada", motivo: "Sin ambulancia" },
   );
+  // Los que cambian de estado en su prueba, uno por tamaño. Aquí, y no allá: el enlace con
+  // el que la persona entra al navegador revoca el de sus aparatos.
+  for (const { ancho } of TAMANOS) {
+    const nombre = `Paciente Ficticio Avanza${ancho} ${s.sufijo}`;
+    const { estanciaId } = await pacienteEn(s, {
+      nombre,
+      cama: String(++cama),
+      ingresoHaceHoras: 72,
+      estado: "en_evolucion",
+      motivo: "Manejo médico",
+    });
+    avanzan[ancho] = { id: uuid(estanciaId), nombre };
+  }
   // En evolución desde antes de esta guardia: les falta la actualización de hoy.
   psql(`update public.estancias set estado_desde = now() - interval '30 hours'
          where servicio_id = '${uuid(s.servicioId)}' and estado = 'en_evolucion'`);
@@ -282,7 +297,7 @@ const sinDesborde = async (page: Page) =>
 
 async function foto(page: Page, nombre: string) {
   if (!CAPTURAS) return;
-  mkdirSync(CAPTURAS, { recursive: true });
+  mkdirSync(dirname(`${CAPTURAS}/${nombre}`), { recursive: true });
   for (const [tema, valor] of [
     ["claro", "clara"],
     ["oscuro", "oscura"],
@@ -390,6 +405,54 @@ for (const t of TAMANOS) {
     await comprobar(franja, casos.Largo, { chip: false });
     expect(await cruces()).toBe(0);
     await sinDesborde(page);
+    await ctx.close();
+  });
+}
+
+for (const t of TAMANOS) {
+  test(`${t.ancho}: «Actualizar hoy» desde la lista abre el flujo de la ficha y el paciente avanza`, async ({
+    browser,
+  }) => {
+    const { id, nombre } = avanzan[t.ancho];
+    const estados = () =>
+      psql(`select string_agg(e.id || ':' || e.estado, ',' order by e.id) from public.estancias e
+             where e.servicio_id = '${uuid(s.servicioId)}' and e.id <> '${id}'`);
+    const antes = estados();
+    const { ctx, page } = await entrar(browser, s.residente, t);
+    await page.goto("/hoy");
+    await page.waitForLoadState("load");
+    const cifra = page.getByRole("button", { name: /^Sin actualizar hoy: \d+/ }).first();
+    if (!(await cifra.isVisible())) await abrirSeccion(page, "atencion", "pendientes");
+    await cifra.click();
+    const lista = page.getByRole("dialog", { name: "Sin actualizar hoy" });
+    const fila = lista.locator("li").filter({ hasText: nombre });
+    await expect(fila.getByRole("button", { name: /^Sigue igual/ })).toBeVisible();
+    const actualizar = fila.getByRole("link", { name: `Actualizar hoy: ${nombre}` });
+    await expect(actualizar).toHaveText("Actualizar hoy");
+    await sinDesborde(page);
+    await foto(page, `ajuste/lista-${t.ancho}`);
+    await actualizar.click();
+    await expect(page).toHaveURL(new RegExp(`/censo/${id}/actualizar$`));
+    const flujo = page.getByRole("dialog").filter({ hasText: "¿Cómo sigue hoy?" });
+    await expect(flujo).toContainText(nombre);
+    await foto(page, `ajuste/flujo-${t.ancho}`);
+    await flujo
+      .getByRole("button", { name: /^Ya puede irse/ })
+      .or(flujo.getByRole("radio", { name: /^Ya puede irse/ }))
+      .first()
+      .click();
+    // De regreso en la lista, sin él y con los demás.
+    await expect(page).toHaveURL(/\/hoy$/, { timeout: 20_000 });
+    await expect(lista).toBeVisible();
+    await expect(fila).toHaveCount(0, { timeout: 20_000 });
+    await expect(lista.locator("li").filter({ hasText: casos.Largo.nombre })).toBeVisible();
+    expect(psql(`select estado from public.estancias where id = '${id}'`)).toBe("listo_para_alta");
+    expect(
+      psql(
+        `select valor || ':' || origen from public.pendiente_actualizaciones where estancia_id = '${id}'`,
+      ),
+    ).toBe("puede_irse:embudo");
+    expect(estados(), "a los demás no les cambió nada").toBe(antes);
     await ctx.close();
   });
 }

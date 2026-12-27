@@ -15,6 +15,10 @@ propuso y lo aprobó; [Claude] lo decidió el escritor (a confirmar); [No se hab
   paciente con estos cambios».
 - [Ángel] Al ver la maqueta (por el Project Manager): «Aprobar en las tres»: la tarjeta del
   paciente, «Sin actualizar hoy» del Resumen de piso y la franja «Sigue» del pase.
+- [Ángel] Sobre «Sin actualizar hoy», donde solo se ofrecía «Sigue igual»: «ese flujo de que ya se
+  puede ir de alta, de que mejoró, empeoró, sigue igual, ya existe. No quiero que se invente uno
+  nuevo. Solamente que conecte esa parte con dicho flujo para que el paciente pueda progresar de
+  estado». Antes pidió que ahí también se pueda «cambiar el escrito de por qué sigue en evolución».
 
 ## Cómo quedó
 
@@ -28,9 +32,18 @@ propuso y lo aprobó; [Claude] lo decidió el escritor (a confirmar); [No se hab
 - [Claude] En «Sin actualizar hoy» el motivo ocupa el ancho del renglón, debajo del nombre y de
   «Sigue igual», y tocarlo también abre al paciente. Ya no repite «falta la actualización de hoy»:
   es el título de la lista.
+- [Ángel] Cada paciente de «Sin actualizar hoy» ofrece «Actualizar hoy», que abre el mismo flujo de
+  la ficha (`/censo/<estancia>/actualizar`) con ese paciente; «Sigue igual» queda como estaba. Al
+  terminar regresa a la lista, ya sin él. Lo ve quien ve «Sigue igual».
 - [Claude] La franja del pase no lleva chip: la tarjeta del pase ya lo tiene arriba. Si el motivo
   cambia en vivo mientras hay un dedo en la pantalla, espera a que lo suelten.
 - [Claude] «Programado» lleva su fecha y turno junto al chip; «Prealta (24 h)» dice «24 h».
+
+## Por decidir
+
+- Cambiar a mano el motivo escrito: «Actualizar hoy» no lo permite. Su nota se guarda aparte
+  (`pendiente_actualizaciones`) y el motivo solo cambia al pasar a «listo para alta» o al empeorar
+  quien ya podía irse. Ninguna pantalla lo edita hoy; no se construyó nada para eso.
 
 ## No se habló
 

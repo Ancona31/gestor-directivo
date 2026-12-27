@@ -66,7 +66,7 @@ Con eso el censo agrupa solo al paciente en "pendiente protocolo" o "listo para 
 | Listo para alta | Alguien contestó «Ya puede irse» en «Actualizar hoy» (o la salida del operado «alta»). Con el protocolo abierto y sin operarse, primero «¿Por qué se va sin operarse?» (candado, abajo) |
 | Alta demorada | Listo para alta por más de `alerta_listo_alta_dias` (de fábrica 1 día = **24 h**) sin egresar: se deduce al leer. La causa se anota aparte («¿Por qué no se ha ido?», «¿No puede irse aún?», o «Sin ambulancia» del egreso) y da los días-cama perdidos |
 
-**El estado a la vista** (Ángel, 26-dic): en la tarjeta del paciente, su chip de color, quién y debajo el motivo completo, nunca con «…». El mismo orden en «Sin actualizar hoy» del Resumen de piso y en la franja «Sigue» del pase. Una pieza (`componentes/censo/EstadoConMotivo.tsx`) y una regla que separa quién y motivo (`dominio/censo/motivo-del-estado.ts`); un inicio desconocido va entero. Origen: `origen/estado-en-la-tarjeta.md`.
+**El estado a la vista** (Ángel, 26-dic): en la tarjeta del paciente, su chip de color, quién y debajo el motivo completo, nunca con «…». El mismo orden en «Sin actualizar hoy» del Resumen de piso y en la franja «Sigue» del pase. Una pieza (`componentes/censo/EstadoConMotivo.tsx`) y una regla que separa quién y motivo (`dominio/censo/motivo-del-estado.ts`); un inicio desconocido va entero. En «Sin actualizar hoy» cada paciente abre también «Actualizar hoy», el mismo flujo de la ficha. Origen: `origen/estado-en-la-tarjeta.md`.
 
 Reversa natural: «Actualizar hoy» sigue para quien ya puede irse; «Empeoró» lo regresa a en evolución. Deshacer una actualización (10 min) devuelve el estado que tenía.
 

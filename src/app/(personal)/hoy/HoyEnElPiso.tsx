@@ -3624,6 +3624,17 @@ function ListaModal({
                 <EstadoConMotivo {...f.estado} />
               </span>
             ) : null}
+            {f.sigueIgual && f.estanciaId ? (
+              // El mismo flujo de la ficha, con este paciente (Ángel, 27 dic): al terminar regresa aquí.
+              <EnlaceTransicion
+                href={`/censo/${f.estanciaId}/actualizar`}
+                transicion="presentar"
+                aria-label={`Actualizar hoy: ${f.nombre}`}
+                className="boton-resorte relative z-[1] mt-1 ml-[52px] inline-flex h-9 shrink-0 items-center rounded-full bg-acento-suave px-3.5 text-subencabezado font-semibold text-acento"
+              >
+                Actualizar hoy
+              </EnlaceTransicion>
+            ) : null}
           </li>
         );
       })}
