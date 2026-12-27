@@ -184,6 +184,17 @@ begin
   assert pg_temp.error_de('select pg_temp.quiere(''a'')') = '22023';
   update public.estancias set egreso_tipo = 'traslado' where id = pg_temp.id_de('e');
   assert pg_temp.va('a') ->> 'estado' = 'con_fecha', 'el traslado de otra estancia no cuenta';
+  -- Falleció en quirófano, en otra cirugía.
+  update public.cirugias set paciente_id = pg_temp.id_de('a'), estado = 'realizada', cerrada_en = now(), programacion_actual_id = null, destino_tras_cirugia = 'defuncion', defuncion_en = now() where id = pg_temp.id_de('e');
+  assert pg_temp.va('a') = 'null', pg_temp.va('a')::text;
+  -- Se trasladó con una programada y volvió: la nueva, que está en espera, es la que se anuncia.
+  update public.cirugias set destino_tras_cirugia = null, defuncion_en = null, estado = 'en_cola', cerrada_en = null, origen = 'externa', estancia_id = null, servicio_id = pg_temp.id_de('a') where id = pg_temp.id_de('e');
+  update public.cirugias set estancia_id = pg_temp.id_de('a') where id = pg_temp.id_de('a');
+  update public.estancias set egreso_tipo = 'traslado', egreso_en = now(), invalidada_en = null where id = pg_temp.id_de('a');
+  assert pg_temp.va('a') ->> 'estado' = 'espera', pg_temp.va('a')::text;
+  update public.cirugias set estado = 'realizada', cerrada_en = now(), servicio_id = pg_temp.id_de('e') where id = pg_temp.id_de('e');
+  assert pg_temp.va('a') = 'null', 'la del traslado no: ' || pg_temp.va('a');
+  update public.cirugias set estancia_id = null where id = pg_temp.id_de('a');
   set local session_replication_role = origin;
   update public.programaciones_quirofano set autorizacion = 'por_autorizar' where id = pg_temp.id_de('a');
   assert pg_temp.va('a') ->> 'estado' = 'espera', 'sin autorizar todavía no es su fecha';

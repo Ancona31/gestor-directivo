@@ -57,6 +57,13 @@ language sql stable security definer set search_path = pg_catalog, public, pg_te
                         or substr(pa.agregado, 2, 1) = translate(substr(p.curp, 11, 1), 'HM', 'MF')) end
 $$;
 
+-- Ya falleció, aquí, en otro servicio del hospital o en quirófano.
+create function app.atencion_defuncion(p_unidad uuid, p_pacientes uuid[]) returns boolean
+language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+  select exists (select from public.estancias x where x.unidad_id = p_unidad and x.paciente_id = any (p_pacientes) and x.invalidada_en is null and x.egreso_tipo = 'defuncion')
+      or exists (select from public.cirugias x where x.unidad_id = p_unidad and x.paciente_id = any (p_pacientes) and x.defuncion_en is not null)
+$$;
+
 -- La que está por operarse: primero la que ya tiene fecha, de hoy en adelante, y de esas la más próxima. La que ya pasó va al final, mientras Quirófano la cierra o la mueve. Internado y sin cirugía todavía, la de su protocolo.
 create function app.atencion_cirugia_de(p public.atencion_personas) returns jsonb
 language plpgsql stable security definer set search_path = pg_catalog, public, pg_temp as $$
@@ -73,7 +80,8 @@ declare
   v_puesta boolean;
   k text;
 begin
-  if cardinality(v_pacientes) = 0 then
+  -- La cirugía puede seguir en la programación un rato después de una defunción o de un traslado: aquí ya no se anuncia.
+  if cardinality(v_pacientes) = 0 or app.atencion_defuncion(p.unidad_id, v_pacientes) then
     return null;
   end if;
   select x.* into c from public.cirugias x
@@ -81,17 +89,13 @@ begin
          and y.liberada_en is null and y.estado = 'programada' and coalesce(y.autorizacion, 'autorizada') = 'autorizada'
    where x.servicio_id = p.servicio_id and x.paciente_id = any (v_pacientes) and x.origen <> 'urgencia'
      and x.estado in ('programada', 'suspendida', 'en_cola')
+     and not exists (select from public.estancias t where t.id = x.estancia_id and t.servicio_id = x.servicio_id and t.egreso_tipo = 'traslado' and t.invalidada_en is null)
    order by case when (y.inicio at time zone v_zona)::date >= v_hoy then y.inicio end, y.id is not null, array_position(array['programada', 'suspendida', 'en_cola'], x.estado::text), x.solicitada_en desc limit 1;
   select x.* into e from public.estancias x
    where x.servicio_id = p.servicio_id and x.paciente_id = any (v_pacientes) and x.egreso_en is null and x.invalidada_en is null
      and (c.id is null or x.id = c.estancia_id)
    order by x.ingreso_en desc limit 1;
   if c.id is null and (e.id is null or e.estado::text not in ('recien_ingresado', 'listo_para_programar')) then
-    return null;
-  end if;
-  -- La cirugía puede seguir en la programación un rato después de una defunción o de un traslado: aquí ya no se anuncia.
-  if exists (select from public.estancias x where x.unidad_id = p.unidad_id and x.paciente_id = any (v_pacientes) and x.invalidada_en is null
-                and (x.egreso_tipo = 'defuncion' or (x.egreso_tipo = 'traslado' and x.id = c.estancia_id))) then
     return null;
   end if;
   if c.estado = 'programada' then
@@ -255,7 +259,7 @@ begin
 end $$;
 
 -- ── Permisos ──────────────────────────────────────────────────────────────────
-revoke all on function app.atencion_pacientes_de(public.atencion_personas), app.atencion_cirugia_de(public.atencion_personas),
+revoke all on function app.atencion_pacientes_de(public.atencion_personas), app.atencion_defuncion(uuid, uuid[]), app.atencion_cirugia_de(public.atencion_personas),
   app.atencion_pidio_hoy(public.atencion_personas), app.atencion_vio_fecha(bytea, uuid), app.atencion_quiere_fecha(bytea, uuid),
   app.fechas_vistas(uuid[]) from public, anon, authenticated, service_role;
 grant execute on function app.atencion_vio_fecha(bytea, uuid), app.atencion_quiere_fecha(bytea, uuid) to service_role;
