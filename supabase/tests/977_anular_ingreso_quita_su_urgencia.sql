@@ -110,8 +110,8 @@ grant select, insert, update on k to authenticated;
 -- ── Forma: la de Quirófano sigue interna; anular el ingreso, de la sesión ─────────────────────────
 do $$
 begin
-  assert has_function_privilege('authenticated', 'app.fn_anular_ingreso(uuid, text)', 'EXECUTE');
-  assert not has_function_privilege('anon', 'app.fn_anular_ingreso(uuid, text)', 'EXECUTE');
+  assert has_function_privilege('authenticated', 'app.fn_anular_ingreso(uuid, text, jsonb)', 'EXECUTE');
+  assert not has_function_privilege('anon', 'app.fn_anular_ingreso(uuid, text, jsonb)', 'EXECUTE');
   assert not has_function_privilege('authenticated', 'app.quirofano_anular_urgencia_de_estancia(uuid)', 'EXECUTE');
 end $$;
 
@@ -156,6 +156,9 @@ begin
   perform pg_temp.como(pg_temp.u('d6'));
   r := app.fn_anular_ingreso(pg_temp.k('e1'), 'Se capturó en el paciente equivocado');
   assert (r ->> 'anulada')::boolean and not (r ->> 'repetida')::boolean, r::text;
+  -- 1464: la urgencia no se puede regresar, así que «Deshacer» no se ofrece ni se deja a quien lo anuló.
+  assert not (r ->> 'se_deshace')::boolean and r #> '{quirofano,quitadas}' = '[]', r::text;
+  assert pg_temp.error_de(format('select app.fn_deshacer_registro_error(%L)', pg_temp.k('e1'))) like '42501:%';
   c := pg_temp.cx(pg_temp.k('cx1'));
   u := pg_temp.fila(pg_temp.k('cx1'));
   assert c.estado = 'cancelada' and c.estancia_id is null, c::text;
