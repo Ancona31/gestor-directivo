@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Base de datos local para pruebas: recrea la base, aplica el sustituto de auth,
 # las migraciones en orden y, con "probar", corre supabase/tests/*.sql y *.sh.
-# BD_APARTE=1: las pruebas de supabase/tests/aparte.txt corren en una copia de la base (<base>_aparte),
-# a la vez que las demás. Son las mismas pruebas; necesita poder crear bases (no sirve en Supabase).
-# BD_LIMPIAR_CADA=10: «vacuum» cada 10 pruebas, para el CI, que corre con la limpieza automática (autovacuum)
+# BD_CARRILES=4: las pruebas se reparten entre la base y tres copias (<base>_carril_N), a la vez: cada carril toma
+# la siguiente libre. Son las mismas pruebas; necesita poder crear bases (no sirve en Supabase).
+# BD_LIMPIAR_CADA=10: «vacuum» cada 10 pruebas, en cada carril, para el CI, que corre con la limpieza automática (autovacuum)
 # apagada. Lo que cada prueba deshace deja espacio muerto: sin limpiar, las últimas tardan 2 a 4 veces más.
 set -euo pipefail
 
@@ -28,25 +28,27 @@ reiniciar() {
   done
 }
 
-# correr_pruebas <base> <registro> <archivo>...: una tras otra; «✓» o «✗» por cada una, y su nombre
-# en <registro>.hechas para comprobar al final que ninguna se quedó sin correr.
+# correr_pruebas <base> <carril>: una tras otra, las que ningún otro carril haya tomado. Imprime «✓» o «✗» por cada
+# una, y anota su nombre en <carril>.hechas para comprobar al final que ninguna se quedó sin correr.
 correr_pruebas() {
-  local base="$1" registro="$2" archivo fallas=0 ejecutar hechas=0
-  shift 2
-  for archivo in "$@"; do
+  local base="$1" registro="$TEMPORAL/$2" i archivo nombre fallas=0 ejecutar hechas=0
+  for i in "${!PRUEBAS[@]}"; do
+    # Con «noclobber», crear el archivo solo le sale bien a uno: así se toma cada prueba («mkdir» dejó pasar a dos en GitHub).
+    (set -o noclobber && : >"$TEMPORAL/tomada_$i") 2>/dev/null || continue
+    archivo="${PRUEBAS[i]}" nombre="$(basename "${PRUEBAS[i]}")"
     if [[ "$archivo" == *.sh ]]; then
       ejecutar=(env BD_LOCAL="$base" bash "$archivo")
     else
       ejecutar=(sql -d "$base" -f "$archivo")
     fi
+    # Cada resultado sale de una vez, para no revolverse con el de otro carril.
     if "${ejecutar[@]}" >"$registro" 2>&1; then
-      echo "✓ $(basename "$archivo")"
-      # Lo que una prueba en verde avisa que sigue pendiente (supabase/tests/lib/guardados.sh).
-      grep -F '⚠' "$registro" || true
+      # Con lo que una prueba en verde avisa que sigue pendiente (supabase/tests/lib/guardados.sh).
+      echo "✓ $nombre$(grep -F '⚠' "$registro" | sed '1s/^/\n/' || true)"
     else
-      echo "✗ $(basename "$archivo")"; cat "$registro"; fallas=1
+      echo "✗ $nombre"$'\n'"$(<"$registro")"; fallas=1
     fi
-    basename "$archivo" >>"$registro.hechas"
+    echo "$nombre" >>"$registro.hechas"
     hechas=$((hechas + 1))
     if ((${BD_LIMPIAR_CADA:-0} > 0 && hechas % ${BD_LIMPIAR_CADA:-1} == 0)); then
       sql -d "$base" -c vacuum || fallas=1
@@ -58,12 +60,12 @@ correr_pruebas() {
 # Pruebas .sql (transacción con rollback) y luego guiones .sh (p. ej. concurrencia con
 # varias conexiones), que reciben la base en BD_LOCAL y deben dejarla como la encontraron.
 probar() {
-  local fallas=0 archivo nombre todas=() juntas=() aparte=()
+  local fallas=0 i carriles="${BD_CARRILES:-1}"
+  [[ "$carriles" =~ ^[1-9]$ ]] || { echo "✗ BD_CARRILES debe ser de 1 a 9: $carriles" >&2; return 1; }
   # Carpeta propia de esta corrida: varios escritores (o bd-reloj.sh) pueden probar a la vez.
   TEMPORAL="$(mktemp -d)" || return 1
-  : >"$TEMPORAL/juntas.hechas"
-  PID_APARTE=""
-  trap '[[ -z "$PID_APARTE" ]] || kill "$PID_APARTE" 2>/dev/null || true; rm -rf "$TEMPORAL"' EXIT
+  PIDS=()
+  trap '((${#PIDS[@]} == 0)) || kill "${PIDS[@]}" 2>/dev/null || true; rm -rf "$TEMPORAL"' EXIT
   shopt -s nullglob
   # Las pruebas crean cientos de servicios; sin esto cada uno nacería con sus 141 sistemas de
   # material de fábrica y la corrida tardaría el doble. La prueba que sí los necesita lo apaga
@@ -72,39 +74,31 @@ probar() {
   # la prueba que cuenta sistemas exactos apaga el disparador (ver 1276_material_excel.sql).
   export PGOPTIONS="${PGOPTIONS:-} -c app.sin_siembra_material=on"
 
-  todas=("$RAIZ"/supabase/tests/*.sql "$RAIZ"/supabase/tests/*.sh)
-  if [[ "${BD_APARTE:-0}" == 1 ]]; then
-    while read -r nombre; do
-      archivo="$RAIZ/supabase/tests/$nombre"
-      [[ -f "$archivo" ]] || { echo "✗ supabase/tests/aparte.txt nombra una prueba que no existe: $nombre" >&2; return 1; }
-      aparte+=("$archivo")
-    done < <(grep -vE '^[[:space:]]*(#|$)' "$RAIZ/supabase/tests/aparte.txt")
-    ((${#aparte[@]})) || { echo "✗ supabase/tests/aparte.txt no existe o está vacío" >&2; return 1; }
-  fi
-  for archivo in "${todas[@]}"; do
-    [[ " ${aparte[*]} " == *" $archivo "* ]] || juntas+=("$archivo")
+  # La que tarda más que todas empieza primero; si no, al final se le espera sola.
+  local todas=("$RAIZ"/supabase/tests/*.sql "$RAIZ"/supabase/tests/*.sh) larga=825_acceso_frenos_escenarios.sql
+  PRUEBAS=("$RAIZ"/supabase/tests/$larga*)
+  for i in "${todas[@]}"; do [[ "$i" == */"$larga" ]] || PRUEBAS+=("$i"); done
+  # Las copias, antes de empezar: copiar exige que nadie use la base.
+  for ((i = 2; i <= carriles; i++)); do
+    sql -d postgres -c "drop database if exists ${BD}_carril_$i with (force)" \
+      -c "create database ${BD}_carril_$i template ${BD}" || return 1
   done
-
-  if ((${#aparte[@]})); then
-    sql -d postgres -c "drop database if exists ${BD}_aparte with (force)" \
-      -c "create database ${BD}_aparte template ${BD}" || return 1
-    correr_pruebas "${BD}_aparte" "$TEMPORAL/aparte" "${aparte[@]}" >"$TEMPORAL/aparte.salida" 2>&1 &
-    PID_APARTE=$!
-  fi
-  correr_pruebas "$BD" "$TEMPORAL/juntas" "${juntas[@]}" || fallas=1
-  if [[ -n "$PID_APARTE" ]]; then
-    wait "$PID_APARTE" || fallas=1
-    PID_APARTE=""
-    echo "── En su propia base, a la vez que las demás:"
-    cat "$TEMPORAL/aparte.salida"
-    sql -d postgres -c "drop database if exists ${BD}_aparte with (force)" || fallas=1
-  fi
+  for ((i = 2; i <= carriles; i++)); do
+    correr_pruebas "${BD}_carril_$i" "$i" &
+    PIDS+=($!)
+  done
+  correr_pruebas "$BD" 1 || fallas=1
+  for i in "${PIDS[@]}"; do wait "$i" || fallas=1; done
+  PIDS=()
+  for ((i = 2; i <= carriles; i++)); do
+    sql -d postgres -c "drop database if exists ${BD}_carril_$i with (force)" || fallas=1
+  done
   # Cada archivo de supabase/tests debe haber corrido, y una sola vez.
-  if ! diff <(printf '%s\n' "${todas[@]##*/}" | sort) <(sort "$TEMPORAL"/*.hechas); then
+  if ! diff <(printf '%s\n' "${PRUEBAS[@]##*/}" | sort) <(sort "$TEMPORAL"/*.hechas); then
     echo "✗ No corrieron todas las pruebas, una vez cada una (arriba, las que faltan o sobran)."
     fallas=1
   fi
-  echo "Pruebas de base: $(cat "$TEMPORAL"/*.hechas | wc -l) de ${#todas[@]} (${#aparte[@]} aparte)."
+  echo "Pruebas de base: $(cat "$TEMPORAL"/*.hechas | wc -l) de ${#PRUEBAS[@]} (carriles: $carriles)."
   return $fallas
 }
 
