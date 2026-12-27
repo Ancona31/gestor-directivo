@@ -12,6 +12,7 @@ import {
   Insignia,
   Lista,
   useVisto,
+  useZona,
 } from "@/componentes/ui";
 import { congelar, vistoTrasChoque, type Choque, type Visto } from "@/lib/dominio/guardado";
 import { agregarOtroNombre, quitarOtroNombre, validarNombreCorto } from "@/lib/material/claves";
@@ -106,6 +107,7 @@ export function FichaClave({
   alAbrir: (clave: string) => void;
 }) {
   const id = useId();
+  const zona = useZona();
   const { guardar, ocupado, avisos } = useCambios();
   /** Lo último que se tocó fue «Es la misma pieza que»: su aviso sale ahí, no junto al nombre. */
   const [enEquivalencia, setEnEquivalencia] = useState(false);
@@ -454,6 +456,7 @@ export function FichaClave({
         modo="deshacer"
         tuyo={tarde?.tuyo ?? ""}
         descripcion={ficha.nombreCorto}
+        zona={zona}
         escribir={escribir}
         alCerrar={() => {
           setTarde(null);

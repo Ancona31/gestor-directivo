@@ -2,14 +2,7 @@
 -- Solo en sus fechas se ofrece y se acepta como médico tratante: del primer al último día de la ausencia
 -- que suple, contados con el día de su servicio. Al terminar recibe el mismo trato que una baja: sus pacientes
 -- siguen siendo suyos, con su nombre, hasta que el jefe los reasigne. «Carga por médico» los enseña aparte.
-
--- Verdadera también para quien no es de fuera: esta regla no le toca.
-create function app.de_fuera_en_fechas(p_persona uuid, p_servicio uuid) returns boolean
-language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
-  select not app.es_de_fuera(p_persona)
-      or coalesce(app.fin_de_acceso(p_persona) >= app.hoy_del_servicio(p_servicio), false)
-$$;
-revoke all on function app.de_fuera_en_fechas(uuid, uuid) from public, anon, authenticated, service_role;
+-- Si hoy suple lo dice app.opera_ese_dia (1448), la misma regla con la que se ofrece como cirujano.
 
 CREATE OR REPLACE FUNCTION app.medico_tratante_valido(medico uuid, servicio uuid)
  RETURNS boolean
@@ -19,7 +12,7 @@ CREATE OR REPLACE FUNCTION app.medico_tratante_valido(medico uuid, servicio uuid
 AS $function$
   select exists (select from public.personal p
                   where p.id = medico and p.servicio_id = servicio and p.tipo = 'medico_base' and p.activo
-                    and app.de_fuera_en_fechas(p.id, servicio))
+                    and app.opera_ese_dia(servicio, p.id, app.hoy_del_servicio(servicio)))
 $function$;
 
 CREATE OR REPLACE FUNCTION app.datos_para_ingreso()
@@ -56,7 +49,7 @@ begin
                        order by app.orden_rol(p.id) nulls last, p.nombre_completo)
         from public.personal p
        where p.servicio_id = v_servicio and p.tipo = 'medico_base' and p.activo
-         and app.de_fuera_en_fechas(p.id, v_servicio)), '[]'::jsonb),
+         and app.opera_ese_dia(v_servicio, p.id, app.hoy_del_servicio(v_servicio))), '[]'::jsonb),
     -- Del catálogo de camas cuando existe; si no, las usadas en 120 días (app.camas_libres).
     'camas_libres', app.camas_libres(v_servicio),
     'camas_catalogo', exists (select from public.camas c where c.servicio_id = v_servicio and c.activa),
@@ -156,7 +149,7 @@ begin
             from public.estancias e
            where e.servicio_id = v_servicio and e.egreso_en is null and e.medico_tratante_id = p.id) c on true
        where p.servicio_id = v_servicio and p.tipo = 'medico_base' and p.activo
-         and app.de_fuera_en_fechas(p.id, v_servicio)), '[]'::jsonb),
+         and app.opera_ese_dia(v_servicio, p.id, app.hoy_del_servicio(v_servicio))), '[]'::jsonb),
     -- Ya no se ofrecen (de baja, o de fuera sin fechas hoy), pero llevan pacientes internados.
     'ya_no_estan', coalesce((
       select jsonb_agg(jsonb_build_object(
@@ -169,7 +162,7 @@ begin
                 from public.estancias e
                 join public.personal p on p.id = e.medico_tratante_id and p.servicio_id = v_servicio
                where e.servicio_id = v_servicio and e.egreso_en is null and p.tipo = 'medico_base'
-                 and not (p.activo and app.de_fuera_en_fechas(p.id, v_servicio))
+                 and not (p.activo and app.opera_ese_dia(v_servicio, p.id, app.hoy_del_servicio(v_servicio)))
                group by p.id, p.nombre_completo) x), '[]'::jsonb),
     -- Tratantes temporales que no son médicos de base (residentes que ingresaron sin cama).
     'temporales_sin_base', (select count(*) from public.estancias e

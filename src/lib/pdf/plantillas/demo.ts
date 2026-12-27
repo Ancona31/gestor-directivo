@@ -660,6 +660,7 @@ export function datosCensoDemo(fechaBitacora: string, generadoEn = new Date()): 
     fechaBitacora,
     leyenda: LEYENDA_DEMO,
     generadoEn,
+    zona: "America/Mexico_City",
     pacientes,
     cirugiasDiaPrevio: CIRUGIAS,
     contadores: {

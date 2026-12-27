@@ -59,6 +59,26 @@ test("el jefe agrega, llama y termina; la tele lo enseña y al cambiar su direcc
   await expect(tele.getByText("Rosa M.")).toBeVisible();
   await expect(tele.locator("body")).not.toContainText("Marea");
 
+  // Los anuncios: uno con letras y otro con imagen; el que se apaga deja de salir.
+  const anuncio = page.getByRole("dialog", { name: "Nuevo anuncio" });
+  await page.getByRole("button", { name: "Nuevo anuncio" }).click();
+  await anuncio.getByRole("button", { name: "Cama" }).click();
+  await anuncio.getByLabel("Anuncio", { exact: true }).fill("Hoy se atiende hasta las 12");
+  await anuncio.getByRole("button", { name: "Guardar" }).click();
+  await expect(anuncio).toBeHidden();
+  await expect(tele.locator(".tele-marcas i")).toHaveCount(2, { timeout: 15_000 });
+  await page.getByRole("button", { name: "Nuevo anuncio" }).click();
+  await anuncio.locator("input[type=file]").setInputFiles("public/iconos/icono-192.png");
+  await expect(anuncio.getByRole("button", { name: "Cambiar imagen" })).toBeVisible();
+  await anuncio.getByRole("button", { name: "Guardar" }).click();
+  await expect(anuncio).toBeHidden();
+  await expect(tele.locator(".tele-marcas i")).toHaveCount(3, { timeout: 15_000 });
+  await page.getByRole("switch", { name: /Quedan/ }).click();
+  await expect(tele.locator(".tele-marcas i")).toHaveCount(2, { timeout: 15_000 });
+  await expect(tele.getByRole("img", { name: "Anuncio con imagen" })).toBeVisible({
+    timeout: 15_000,
+  });
+
   // El que sigue, de un toque; otro, desde su caso; la tele cambia sola.
   const pase = tele.locator(".tele-pase");
   await page.getByText("Pacientes", { exact: true }).click({ force: true });
@@ -75,7 +95,7 @@ test("el jefe agrega, llama y termina; la tele lo enseña y al cambiar su direcc
   // Otra dirección: la anterior deja de enseñar y la nueva sí enseña.
   await page.getByText("Tele", { exact: true }).click({ force: true });
   await page.getByRole("button", { name: "Cambiar dirección" }).first().click();
-  await page.getByRole("button", { name: "Cambiar", exact: true }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Cambiar" }).click();
   await expect(direccion).not.toContainText(vieja);
   const nueva = new URL((await direccion.textContent())!.trim()).pathname;
   await expect(tele.getByText("Esta dirección ya no enseña los turnos")).toBeVisible({

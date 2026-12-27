@@ -314,6 +314,8 @@ export interface DatosCenso {
   guardia?: string | null;
   /** Instante de generación; por omisión, ahora. */
   generadoEn?: Date;
+  /** Zona del hospital, para la hora de generación. Sin ella (null), no se dice. */
+  zona: string | null;
 }
 
 /** Columnas del censo que se pueden mostrar, ocultar y reordenar. */
