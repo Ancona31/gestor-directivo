@@ -182,7 +182,7 @@ export function sangradoMl(e: EstadoCierre): number | null {
  */
 export function errorComplementoRealizada(e: EstadoCierre): string | null {
   if (e.planeada !== false || !e.realizadaCie9) return null;
-  return errorComplemento("cie9", e.realizadaCie9.texto, [e.realizadaCie9.descripcion]);
+  return errorComplemento("cie9", e.realizadaCie9.texto);
 }
 
 /**
