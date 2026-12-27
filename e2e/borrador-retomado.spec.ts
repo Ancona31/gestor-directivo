@@ -160,7 +160,7 @@ const CASOS: Caso[] = [
         p_servicio: "Cardiología",
       }),
     dato: "estado",
-    dice: "Manejo conjunto con Cardiología: motivo de la segunda",
+    dice: "Manejo conjunto con Cardiología: Motivo de la segunda",
     quedo: (d) => estancia(d.id, "estado_motivo").includes("Medicina interna"),
   },
   {
