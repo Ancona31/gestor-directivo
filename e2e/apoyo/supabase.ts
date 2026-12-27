@@ -247,17 +247,15 @@ export async function sembrarJefatura(
 type Ambito = Database["public"]["Enums"]["ambito_acceso"];
 
 /**
- * Crea (o regenera, revocando el anterior) el enlace de un dispositivo compartido del servicio
- * (quirófano, kiosko o pantalla). El del personal es por persona: crearEnlacePersona.
+ * Un enlace sin persona, como los que hay en la historia: apagado, porque la base ya no deja tenerlos
+ * vigentes (1611). El del personal es crearEnlacePersona; el de la computadora del piso, crearEnlacePiso.
  */
-export async function crearEnlace(
-  servicioId: string,
-  ambito: Exclude<Ambito, "personal">,
-): Promise<string> {
-  return sinError(
-    await base().schema("app").rpc("crear_enlace", { servicio: servicioId, ambito }),
-    "crear_enlace",
-  );
+export function enlaceSinPersona(servicioId: string, ambito: Ambito): string {
+  const token = tokenFalso();
+  psql(`insert into privado.enlaces_acceso (servicio_id, unidad_id, ambito, token_hash, revocado_en)
+        select s.id, s.unidad_id, '${ambito}', sha256('${token}'::bytea), now()
+          from public.servicios s where s.id = '${uuid(servicioId)}'`);
+  return token;
 }
 
 /** Enlace de la computadora compartida del piso (0080): nombre + PIN para capturar. */
