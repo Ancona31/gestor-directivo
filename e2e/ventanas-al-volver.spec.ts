@@ -110,12 +110,16 @@ for (const [equipo, viewport] of [
         .first()
         .click();
       const pedido = panelDeMaterial(page).last();
+      const observaciones = pedido.getByRole("textbox", { name: /observaciones/i });
+      await observaciones.fill("Placa larga de prueba");
       await encima(pedido);
       await salirYVolver(page, "/hoy");
       await encima(pedido);
+      await expect(observaciones).toHaveValue("Placa larga de prueba");
       // Otra vez: el orden no se gasta.
       await salirYVolver(page, "/hoy");
       await encima(pedido);
+      await expect(observaciones).toHaveValue("Placa larga de prueba");
       // Al cerrarla queda la ficha.
       await pedido.getByRole("button", { name: "Cerrar" }).first().click();
       await expect(page.locator("[data-panel-material]")).toHaveCount(0);
