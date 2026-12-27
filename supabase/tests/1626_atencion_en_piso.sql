@@ -53,8 +53,12 @@ declare
   k bytea := pg_temp.canal('a');
   m uuid := (select id from visto where que = 'a');
   a uuid := pg_temp.id_de('a');
-  r jsonb := pg_temp.piso('a');
+  r jsonb;
 begin
+  assert pg_temp.piso('a') = 'null', 'primero, el teléfono';
+  assert pg_temp.error_de(format('select app.atencion_turno_piso(%L, %L)', k, m)) = '22023', 'tampoco turno';
+  update public.atencion_personas set telefono = '5550000014';
+  r := pg_temp.piso('a');
   assert (select array_agg(x order by x) from jsonb_object_keys(r) x) = '{actualizado,estado,faltan,fecha,ya}', r::text;
   assert r ->> 'estado' = 'espera' and r -> 'fecha' = 'null' and r -> 'faltan' = '[]' and r -> 'ya' = '[]', 'con excepción del jefe no le falta, pero tampoco está: ' || r;
   set local session_replication_role = replica;
@@ -83,9 +87,7 @@ begin
   r := pg_temp.piso('a');
   assert r -> 'ya' = '["rx"]' and not r -> 'faltan' ? 'val' and r::text not like '%apto%' and r::text not like '%Reservado%', 'un «no apto» lo dice el médico: ' || r;
 
-  -- El turno: con su teléfono y su paciente en piso; uno solo.
-  assert pg_temp.error_de(format('select app.atencion_turno_piso(%L, %L)', k, m)) = '22023', 'primero, el teléfono';
-  update public.atencion_personas set telefono = '5550000014';
+  -- El turno: con su paciente en piso; uno solo.
   assert pg_temp.error_de(format('select app.atencion_turno_piso(%L, %L)', pg_temp.canal('e'), (select id from visto where que = 'e'))) = '22023', 'sin paciente en piso, no';
   assert app.atencion_turno_piso(pg_temp.canal('b'), m) is null, 'por la dirección de otro servicio no es nadie';
   assert app.atencion_turno_piso(k, m) ->> 'turno' = '1' and app.atencion_turno_piso(k, m) ->> 'turno' = '1';

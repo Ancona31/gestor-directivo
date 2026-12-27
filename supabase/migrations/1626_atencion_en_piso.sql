@@ -2,7 +2,7 @@
 --
 -- Sale solo de lo ya capturado en Piso; nadie escribe nada extra. Al familiar le llega una lista de lo permitido: qué ya está y
 -- qué falta (lab, rx, val, mat), la fecha probable y la hora del último cambio. Ni la cama, ni la operación, ni el médico.
---   app.atencion_inicio agrega `piso`: null, no aparece; {actualizado, estado, ya, faltan, fecha}; `estado` null, no espera cirugía.
+--   app.atencion_inicio agrega `piso`: null, no aparece o todavía no deja su teléfono; {actualizado, estado, ya, faltan, fecha}; `estado` null, no espera cirugía.
 --   app.atencion_turno_piso(canal, persona) [solo el servidor]: su turno con el jefe por eso.
 
 alter table public.atencion_casos drop constraint atencion_casos_texto;
@@ -66,8 +66,7 @@ begin
       at time zone app.zona_horaria_servicio(e.servicio_id), 'YYYY-MM-DD HH24:MI'),
     'estado', x -> 'estado', 'faltan', v_faltan,
     'ya', to_jsonb(array(select k from unnest(v_ya) k where not v_faltan ? k)),
-    -- Como en «Mi fecha»: la fecha, a quien ya dejó su teléfono.
-    'fecha', case when x ->> 'estado' = 'con_fecha' and p.telefono is not null then x -> 'fecha' end);
+    'fecha', case when x ->> 'estado' = 'con_fecha' then x -> 'fecha' end);
 end $$;
 
 do $$
@@ -78,7 +77,7 @@ begin
   if length(v) - length(replace(v, v_antes, '')) <> length(v_antes) then
     raise exception 'app.atencion_inicio ya no es la que se esperaba';
   end if;
-  execute replace(v, v_antes, '''piso'', app.atencion_en_piso(p),
+  execute replace(v, v_antes, '''piso'', case when p.telefono is not null then app.atencion_en_piso(p) end,
     ' || v_antes);
 end $$;
 
