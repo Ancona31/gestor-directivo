@@ -5,6 +5,7 @@ import {
   altaResidente,
   anularSuplencia,
   cambiarGuardia,
+  cambiarPeriodo,
   cambiarRotacion,
   crearGuardia,
   deshacerReactivacion,
@@ -104,6 +105,34 @@ describe("guardados de personas", () => {
     expect((await deshacerReactivacion(s, "t1", lo)).resultado.ok).toBe(true);
     const choca = await deshacerReactivacion(sesion(null, CHOCA("guardia", "g2")).s, "t1", lo);
     expect(choca).toMatchObject({ refrescar: true, resultado: { ok: false, error: CHOQUE } });
+  });
+
+  it("la ficha guarda el periodo completo, contesta lo que había y dice por qué no se pudo", async () => {
+    const visto = congelar({ rotacion: { rotante: false, inicio: null, fin: null } });
+    const lo = { visto, clave: "c1" };
+    const nuevo = { rotante: true, inicio: "2027-01-05", fin: "2027-02-05" };
+    const { s, rpc } = sesion({ ...visto.rotacion, igual: false });
+    expect((await cambiarPeriodo(s, "r1", nuevo, lo)).resultado).toEqual({
+      ok: true,
+      valor: { ...visto.rotacion, igual: false },
+    });
+    expect(rpc).toHaveBeenCalledWith("fn_cambiar_periodo", {
+      p_residente: "r1",
+      p_rotante: true,
+      p_inicio: nuevo.inicio,
+      p_fin: nuevo.fin,
+      p_visto: visto,
+      p_clave: "c1",
+    });
+    const falla = async (hint: string) => {
+      const e = sesion(null, { code: "22023", message: "x", hint });
+      const r = (await cambiarPeriodo(e.s, "r1", nuevo, lo)).resultado;
+      return r.ok ? "" : r.error;
+    };
+    expect(await falla("ya_en_guardia")).toMatch(/Ya está en una guardia/);
+    expect(await falla("periodo")).toMatch(/primer y el último día/);
+    expect((await cambiarPeriodo(s, "r1", { ...nuevo, fin: "mal" }, lo)).resultado.ok).toBe(false);
+    expect(rpc).toHaveBeenCalledTimes(1);
   });
 
   it("el choque llega a la pantalla con quién y cuándo, y se refresca lo que se ve", async () => {

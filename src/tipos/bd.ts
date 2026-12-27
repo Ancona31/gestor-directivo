@@ -1849,6 +1849,9 @@ export type Database = {
 "fn_cambiar_invitacion":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
+"fn_cambiar_periodo":
+{ Args: { "p_clave"?: string,"p_fin": string,"p_inicio": string,"p_residente": string,"p_rotante": boolean,"p_visto"?: Json }; Returns: Json
+                           },
 "fn_cambiar_pin":
 { Args: { "p_actual": string,"p_nuevo": string }; Returns: Record<string, unknown>
                            },

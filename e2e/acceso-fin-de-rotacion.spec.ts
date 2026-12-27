@@ -54,7 +54,6 @@ test("quien terminó su rotación se reactiva con otro periodo, y se deshace", a
   await terminaron.locator(`[data-persona="${id}"]`).click();
   const ficha = page.locator(`[data-ficha-persona="${id}"]`);
   await expect(ficha).toContainText("Se dio de baja al terminar su rotación.");
-  await ficha.locator('[data-seccion="datos"] summary').click();
   await expect(ficha).toContainText("Salió de su guardia al terminar");
 
   // Reactivar: su último día y un toque en la guardia.

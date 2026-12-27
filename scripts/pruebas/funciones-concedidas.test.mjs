@@ -56,6 +56,9 @@ const SIN_LLAMADA_EN_SRC = {
   fn_asignar_guardia:
     "la app cambia la guardia con app.fn_cambiar_guardia (1602), que vale desde las 07:00 siguientes; " +
     "queda concedida mientras se publica la versión nueva, para la anterior, y se retira en otra migración",
+  fn_agregar_personas:
+    "nadie se agrega a mano: se registra con el enlace (pedido 120); queda concedida mientras se publica " +
+    "la versión nueva, para la anterior, y se retira en otra migración",
   fn_cargar_colegiada: MESA_RETIRO,
   fn_mover_colegiada: MESA_RETIRO,
   fn_intercambiar_colegiada: MESA_RETIRO,

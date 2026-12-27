@@ -451,7 +451,8 @@ export const AJUSTES: readonly Ajuste[] = [
   ]),
   ...ajustes("personas", PERSONAS("medicos"), pestanaPersonas("medicos").href, [
     "Médicos de base",
-    "Agregar personas",
+    "Enlace de registro",
+    "Restablecer PIN",
     "Ya crearon su PIN",
     "Mandar código",
     "Turno laboral",

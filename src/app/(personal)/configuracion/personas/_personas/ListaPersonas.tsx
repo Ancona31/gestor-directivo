@@ -252,7 +252,9 @@ export function ListaPersonas({
             ) : null}
           </span>
           <span className="flex shrink-0 flex-col items-end gap-1">
-            {p.activo && !termino && sinPin(a) && !aunNoEntra(a) ? <Insignia tono="naranja">Sin PIN</Insignia> : null}
+            {p.activo && !termino && sinPin(a) && !aunNoEntra(a) ? (
+              <Insignia tono="naranja">Sin PIN</Insignia>
+            ) : null}
             {p.ausenteHoy ? (
               <Insignia tono="naranja" icono="calendario">
                 {TIPOS_AUSENCIA[p.ausenteHoy.tipo]}
@@ -359,6 +361,23 @@ export function ListaPersonas({
         </span>
       </div>
 
+      {lectura.invitacion ? (
+        <EnlaceDeRegistro
+          codigo={lectura.invitacion.codigo}
+          recibe={lectura.invitacion.recibe}
+          origen={lectura.datosHoja.origen}
+          servicio={lectura.datosHoja.servicio}
+          hospital={lectura.datosHoja.hospital}
+          texto={
+            clase === "residentes"
+              ? "¿Falta un residente? Que se registre con este enlace. Te llega a Solicitudes y ahí le das su guardia."
+              : "¿Falta un médico de base? Que se registre con este enlace. Te llega a Solicitudes y ahí lo autorizas."
+          }
+          alAviso={(texto) => setNota({ texto })}
+          alError={(texto) => setNota({ texto, mal: true })}
+        />
+      ) : null}
+
       {clase === "residentes" ? (
         <Lista>
           <FilaLista
@@ -401,6 +420,10 @@ export function ListaPersonas({
                 }
                 descripcion="Que se registren con el enlace de arriba: te llegan a Solicitudes."
               />
+            ) : soloFaltan ? (
+              <Grupo id="g-faltan" titulo="Aún no entran" alerta nota="Entran con su código">
+                {lista(faltantes.filter(coincide))}
+              </Grupo>
             ) : visibles.length === 0 ? (
               <p className="px-4 py-3 text-cuerpo text-texto-secundario">Nadie con ese nombre.</p>
             ) : clase === "medicos" ? (
@@ -427,12 +450,17 @@ export function ListaPersonas({
               </div>
             )}
           </nav>
-          {terminados.length ? (
+          {clase === "medicos" && activas.length ? (
+            <p className="px-4 text-pie text-texto-secundario">
+              Los datos de un jefe los cambia solo el jefe titular.
+            </p>
+          ) : null}
+          {terminados.length && !soloFaltan ? (
             <Grupo id="g-terminaron" titulo="Terminaron su rotación" nota="No se cuentan">
               {lista(terminados)}
             </Grupo>
           ) : null}
-          {bajas.length ? (
+          {bajas.length && !soloFaltan ? (
             <details className="group">
               <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-4 text-subencabezado text-texto-secundario [&::-webkit-details-marker]:hidden">
                 <span className="flex-1">Dados de baja ({bajas.length})</span>

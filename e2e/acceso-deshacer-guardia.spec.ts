@@ -93,7 +93,6 @@ async function abrirGuardia(page: Page, { j, residenteId }: Escenario, telefono:
   const zona = telefono
     ? page.locator(`[data-ficha-persona="${residenteId}"]:visible`)
     : page.getByRole("navigation", { name: "Residentes" }).locator("..");
-  if (telefono) await zona.locator('[data-seccion="datos"] summary').click();
   const boton = zona.getByRole("button", { name: `Guardia de ${j.residente}: A. Cambiar` });
   await esperarHidratacion(boton);
   await boton.click();

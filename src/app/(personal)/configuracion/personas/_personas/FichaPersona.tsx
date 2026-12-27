@@ -15,10 +15,13 @@ import {
 } from "@/componentes/ui";
 import {
   aparato,
+  aunNoEntra,
   cuandoFue,
   diaCorto,
   insigniasDe,
   nombreTres,
+  sinPin,
+  textoDeSuCodigo,
   textoEnvio,
   textoUltimoIngreso,
   tipoDeCodigoPara,
@@ -62,6 +65,7 @@ import { Pregunta, type DefinicionPregunta } from "../../../jefatura/_componente
 import { useCambios } from "../../../jefatura/_componentes/useCambios";
 import { useGuardadosDePersona } from "../../../jefatura/_componentes/useGuardadosDePersona";
 import { fichaDeAcceso, type EquipoDePersona } from "../../../jefatura/accesos/acciones";
+import { EditarRotacion } from "../../../jefatura/accesos/EditarRotacion";
 import { FichaAcceso } from "../../../jefatura/accesos/FichaAcceso";
 import { TONO_INSIGNIA } from "../../../jefatura/accesos/tonos";
 import type { GuardiaCatalogo, PersonaFicha } from "../../../jefatura/datos";
@@ -85,13 +89,6 @@ const TITULOS_CAMPO: Record<CampoPersona, string> = {
 };
 const BOTON_MENU =
   "relative inline-flex size-9 items-center justify-center rounded-full text-acento active:bg-relleno after:absolute after:-inset-1 after:content-['']";
-
-/** Estados en los que aún no hay un PIN que sirva (el contador y la insignia «Sin PIN»). */
-export function sinPin(a: Pick<PersonaAcceso, "estado"> | null | undefined): boolean {
-  return (
-    a?.estado === "falta_pin" || a?.estado === "codigo_vencido" || a?.estado === "codigo_anulado"
-  );
-}
 
 /**
  * Ficha única de una persona del servicio (Configuración › Personas y acceso, entrega 2A; maqueta
@@ -156,8 +153,13 @@ export function FichaPersona({
     cerrarPregunta: () => {
       setEdicion(null);
       setCambiarGuardia(null);
+      setGuardarPeriodo(null);
     },
   });
+  // Con «Rotación» abierta: cómo guardarla, con lo que se veía al abrirla.
+  const [guardarPeriodo, setGuardarPeriodo] = useState<ReturnType<
+    typeof protegidos.periodoDeRotacion
+  > | null>(null);
   const [confirmar, setConfirmar] = useState<"baja" | "equipos" | "revocar" | "foto" | null>(null);
   const [vistaAcceso, setVistaAcceso] = useState<"codigo" | "telefono" | null>(null);
   const [enlaceNuevo, setEnlaceNuevo] = useState<{
@@ -239,30 +241,10 @@ export function FichaPersona({
     setCambiarGuardia(() => cambiar);
   }
 
-  /** Rotación: de planta o rotante; si es rotante, su fecha de fin (opcional). */
+  /** Rotación: de planta, o rotante con su primer y su último día. */
   function editarRotacion() {
-    const guardarRotacion = protegidos.rotacion(p);
-    setEdicion({
-      titulo: "Rotación",
-      definicion: {
-        tipo: "opcion",
-        valor: p.rotante ? "rotante" : "planta",
-        opciones: [
-          { valor: "planta", etiqueta: "De planta" },
-          { valor: "rotante", etiqueta: "Rotante (con fecha de fin)" },
-        ],
-      },
-      guardar: (valor) => {
-        if (valor !== "rotante") return guardarRotacion(false, null);
-        setEdicion({
-          titulo: "Fin de rotación",
-          definicion: { tipo: "fecha", valor: p.finRotacion ?? "", minimo: hoy },
-          vaciable: true,
-          guardar: (fecha) =>
-            guardarRotacion(true, typeof fecha === "string" && fecha ? fecha : null),
-        });
-      },
-    });
+    const guardarRotacion = protegidos.periodoDeRotacion(p);
+    setGuardarPeriodo(() => guardarRotacion);
   }
 
   // Quien ya terminó no cambia su fecha: vuelve con otro periodo.
@@ -310,6 +292,7 @@ export function FichaPersona({
   }
 
   const estadoAcceso = acceso ? insigniasDe(acceso, anio) : [];
+  const faltaEntrar = p.activo && !termino && aunNoEntra(acceso);
   const envio = acceso && !acceso.ultimoIngreso ? textoEnvio(acceso, new Date(), zona) : null;
   const tipoCodigo = acceso ? tipoDeCodigoPara(acceso) : "alta";
   const nEquipos = equipos?.length ?? acceso?.equipos ?? p.dispositivos;
@@ -357,7 +340,8 @@ export function FichaPersona({
                 {TIPOS_AUSENCIA[p.ausenteHoy.tipo]} hasta el {fechaCorta(p.ausenteHoy.hasta, anio)}
               </Insignia>
             ) : null}
-            {(termino ? [] : estadoAcceso).map((i) => (
+            {faltaEntrar ? <Insignia tono="naranja">Aún no entra</Insignia> : null}
+            {(termino || faltaEntrar ? [] : estadoAcceso).map((i) => (
               <Insignia key={i.texto} tono={TONO_INSIGNIA[i.tono]}>
                 {i.texto}
               </Insignia>
@@ -381,9 +365,28 @@ export function FichaPersona({
         </div>
       ) : null}
 
+      {faltaEntrar && acceso ? (
+        <div
+          className="esquina-continua flex flex-col gap-3 rounded-grupo bg-superficie px-4 py-3.5"
+          data-aun-no-entra=""
+        >
+          <p className="text-cuerpo text-pretty text-texto">
+            Aún no entra. Se agregó el {diaCorto(p.agregadoEn, new Date(), zona)} y{" "}
+            {textoDeSuCodigo(acceso, new Date(), zona)}. Conserva su lugar
+            {esBase ? "" : " y su guardia"}: entra con su código y ahí crea su PIN.
+          </p>
+          <Boton onClick={() => setVistaAcceso("codigo")}>
+            {acceso.codigo || acceso.vencioEn || acceso.estado === "codigo_anulado"
+              ? "Mandar otro código"
+              : "Mandar código"}
+          </Boton>
+        </div>
+      ) : null}
+
       <Seccion
         id="datos"
         titulo="Datos"
+        abierta
         estado={
           esBase
             ? p.turno
@@ -527,7 +530,14 @@ export function FichaPersona({
               titulo="Estado del PIN"
               detalle={
                 envio ??
-                (sinPin(acceso) ? "Aún no lo crea" : textoUltimoIngreso(acceso, new Date(), zona))
+                (sinPin(acceso)
+                  ? "Aún no lo crea"
+                  : [
+                      "Ya lo creó",
+                      acceso.ultimoIngreso ? textoUltimoIngreso(acceso, new Date(), zona) : null,
+                    ]
+                      .filter(Boolean)
+                      .join(" · "))
               }
             />
             {termino ? null : (
@@ -536,17 +546,13 @@ export function FichaPersona({
                 colorIcono="azul"
                 titulo={
                   <span className="text-acento">
-                    {tipoCodigo === "alta"
-                      ? "Mandar otro código de alta"
-                      : "Mandar código para crear PIN nuevo"}
+                    {tipoCodigo === "alta" ? "Mandar otro código" : "Restablecer PIN"}
                   </span>
                 }
                 detalle={
-                  telegram && acceso.telefonoTapado
-                    ? `Por Telegram al ${acceso.telefonoTapado}`
-                    : acceso.telefonoTapado
-                      ? "Se lo compartes tú"
-                      : "Sin teléfono: se lo compartes tú"
+                  tipoCodigo === "alta"
+                    ? "Para su primer ingreso; dura 7 días"
+                    : "Le das un código y crea su PIN nuevo"
                 }
                 onClick={() => setVistaAcceso("codigo")}
               />
@@ -870,6 +876,14 @@ export function FichaPersona({
         guardando={ocupado}
         error={error}
       />
+      <EditarRotacion
+        persona={p}
+        guardar={guardarPeriodo}
+        hoy={hoy}
+        ocupado={ocupado}
+        error={error}
+        alCerrar={() => setGuardarPeriodo(null)}
+      />
       {protegidos.tarjeta}
 
       {acceso ? (
@@ -878,6 +892,7 @@ export function FichaPersona({
           foto={foto}
           vistaInicial={vistaAcceso ?? "codigo"}
           telegram={telegram}
+          restablecer
           alCerrar={() => setVistaAcceso(null)}
           alPedir={() => setVistaAcceso(null)}
           alAviso={avisar}

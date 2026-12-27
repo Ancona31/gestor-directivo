@@ -219,8 +219,8 @@ export function MandarCodigo({
           {pin && restablecer
             ? "Antes de darlo, confirma que es quien te lo pide. Su PIN de ahora sirve hasta que cree el nuevo. Tú no ves ni escribes ninguno de los dos."
             : pin
-            ? "Antes de mandarlo, confirma que es quien te lo pide. Queda registrado quién lo mandó y cuándo, y se le avisa en sus equipos."
-            : "Su código anterior deja de servir."}
+              ? "Antes de mandarlo, confirma que es quien te lo pide. Queda registrado quién lo mandó y cuándo, y se le avisa en sus equipos."
+              : "Su código anterior deja de servir."}
         </p>
         {avisoError}
         <div className="flex flex-col gap-2.5">
