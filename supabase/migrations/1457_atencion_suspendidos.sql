@@ -188,6 +188,9 @@ begin
     -- Al jefe no le queda un asunto que ya no puede contestar: los de antes salen de «casa» y no entran nuevos.
     ('app.atencion_escribir(bytea, uuid, public.motivo_turno, text, boolean)', 'or p.telefono is null then', 'or p.telefono is null
      or app.atencion_sin_turno(p) or (p_con_turno is not true and app.atencion_fallecio(p)) then'),
+    -- Lo suyo solo lo ve el jefe con su turno: si se acabaron mientras escribía, no se guarda.
+    ('app.atencion_escribir(bytea, uuid, public.motivo_turno, text, boolean)', '      t := null;
+', E'      if app.atencion_fallecio(p) then\n        raise exception \'Ya no hay turno\' using errcode = \'22023\';\n      end if;\n      t := null;\n'),
     ('app.atencion_del_dia()', '                and c.queja_id is null
 ', E'                and c.queja_id is null and not (d.caso -> \'cerrado\')::boolean\n'),
     -- `general`: la página contesta con su mensaje general; `con_turno`, aun así puede sacarlo.

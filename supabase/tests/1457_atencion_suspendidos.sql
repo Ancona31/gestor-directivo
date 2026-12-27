@@ -250,6 +250,15 @@ begin
   assert x -> 'turno' ->> 'numero' = '1' and x -> 'respuesta' = 'null' and x -> 'cirugia' = 'null' and x -> 'general' = 'true' and x -> 'con_turno' = 'true', x::text;
   assert pg_temp.escribe('a') -> 'turno' = '1', 'puede ser quien vive: sí saca turno';
   assert pg_temp.error_de(format('select app.atencion_escribir(%L, %L, ''otro'', ''Quiero mi fecha'', false)', pg_temp.canal('a'), (select id from visto where que = 'a'))) = '22023', 'sin turno no escribe: nadie podría contestarle';
+  -- Se acabaron mientras escribía: no se guarda ni se da por enviado. A quien no le pasa esto, sí se le guarda sin turno.
+  set local session_replication_role = replica;
+  update public.turnos set cerrado_en = now() where servicio_id in (pg_temp.id_de('a'), pg_temp.id_de('b'));
+  update public.configuracion_servicio set turnos_atencion = turnos_atencion || '{"cupo": 1}';
+  set local session_replication_role = origin;
+  create temp table antes on commit drop as select * from public.atencion_casos;
+  assert pg_temp.error_de('select pg_temp.escribe(''a'')') = '22023', 'sin turno no se guarda';
+  assert not exists (select from (table public.atencion_casos except table antes) c where c.servicio_id = pg_temp.id_de('a')), 'no quedó nada';
+  assert pg_temp.escribe('b') = '{"estado": "listo", "turno": null}', 'en el otro hospital se envía sin turno';
   assert pg_temp.de('b') -> 'general' is null, 'la del otro hospital sigue igual';
 end $$;
 select pg_temp.entrar('a', 'jefe');
