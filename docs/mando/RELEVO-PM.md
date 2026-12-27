@@ -14,7 +14,7 @@ Lo que solo estaba en la conversación. El estado de cada pedido y los números 
 ## Estado al 27-dic, 06:15 UTC (vale sobre lo de abajo si no coincide)
 
 - **Sin pregunta abierta con Ángel.** El 118 y el 120 están aprobados y mandados a construir.
-- **335 unido** (ba38d8c8, 1416): avisar a Ángel cuando esté publicado.
+- **335 unido** (ba38d8c8, 1416), ya en el ambiente de pruebas: decírselo a Ángel al despertar. El 348 de Material, tipos de la base, **unido**; lo pasó Piso.
 - **Ángel duerme** desde las 06:15 UTC, unas ocho horas: al despertar, decirle qué entró, enseñarle las pantallas del suplente de fuera y, si la corrida de noche salió bien, darle la orden para encender Acceso.
 - **En orden:** 319 (1418) y 338 (1419) de Piso, que ya sabe; 331 (ahora **1420**; no unir hasta que Administrativo aclare sus pruebas en rojo), 337, 343 (número por dar; **falta el sí de Ángel a las capturas**, https://claude.ai/artifact/4aEGWhYXm6Y7qWnkNTYXit, con las dos pantallas nuevas primero). En el 331, dos pruebas eran de la propia rama y ya se corrigieron; `terminar-a-la-vista` (Acceso) y el relevo por inactividad se comparan contra `develop`: si fallan igual ahí, no lo detienen, pero la segunda se investiga, porque puede venir del 325. La 1417 ya no se usa.
 - **De Quirófano, en verde y con número provisional:** 345 (egreso de un programado, 73; falta que lo pase Material) y 346 (suplente de fuera; falta Administrativo; va detrás del 343). El 344 de Material (terminaciones de clave) no lo pasa Quirófano en b34d346a; Material corrige.
