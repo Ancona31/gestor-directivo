@@ -477,3 +477,5 @@ Rama `material-terminaciones` (ya subida, sin PR; `/home/user/wt/vdev`; contiene
 - **Después, sin prisa:** `app.fn_marcar_material` y `viejo` en `completarPedido` (`src/lib/datos/material/pedido.ts`); preguntar al PM antes de abrir ese PR.
 - **Trampas del montaje:** al descansar la máquina se apaga Postgres (`pg_ctlcluster 16 main start`); si «arriba» falla a medias deja `montaje/estado/<base>` y el siguiente intento sale con todo saltado: borrar esa carpeta.
 - **361** contestado «pasa» en `212b6a9b2` (los dos casos a mano y navegador 11 de 11, bien); copia y bases borradas.
+- **363 de Quirófano** (colegiada, `caf317513`, detrás del 342): en revisión, copia `/home/user/wt/r363`; lo propio es `git diff origin/qx-fase1-ajustes...` (1466, 1467, 1468, 1470, 1471).
+- **09:26 UTC, 363:** leído todo; 23 SQL (con 999, 1486 a 1488) y las comprobaciones de `guardados_quirofano.sh` en verde. Un detalle menor: si se pierde la respuesta al guardar la foto del acta y se toca «Descartar», la foto quedó puesta y la pantalla dice que no hay. Falta su navegador y contestar a Quirófano.
