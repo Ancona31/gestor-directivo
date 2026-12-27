@@ -1750,7 +1750,7 @@ begin
     ('app.material_usado_fijo()', '{}'),  -- disparador
     ('app.quirofano_sin_cierre_horas(uuid)', '{}'),
     ('app.programacion_viva_de(public.cirugias)', '{}'),
-    -- 1485: egresar con cirugía programada. Las tres piezas las llama solo la función de egreso de Piso.
+    -- 1424: egresar con cirugía programada. Las tres piezas las llama solo la función de egreso de Piso.
     ('app.causas_de_egreso()', '{authenticated,service_role}'),
     ('app.apartar_internamiento(uuid, text, uuid)', '{}'),
     ('app.oficial_quitadas_por_egreso(uuid, jsonb, jsonb)', '{}'),

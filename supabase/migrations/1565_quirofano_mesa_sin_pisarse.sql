@@ -13,7 +13,7 @@
 --  · Quién ve qué no cambia: cada servicio solo toca lo suyo y el moderador, lo de todos. De quien la cambió se dice su
 --    nombre y cuándo; nada de otra cirugía.
 --  · Subir y adelantar: si ya estaba así no se vuelve a escribir (sigue a nombre de quien lo hizo primero).
---  · Candados: primero los internamientos (como el egreso, 1485), luego los turnos (todos los del lote, en orden) y luego
+--  · Candados: primero los internamientos (como el egreso, 1424), luego los turnos (todos los del lote, en orden) y luego
 --    las filas.
 --  · Sin p_visto o con el interruptor apagado, todo se guarda como antes.
 --

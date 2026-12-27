@@ -277,7 +277,7 @@ Aprobada por Ángel sobre la maqueta «Programación oficial» (22-dic). Pantall
     cambios sin liberar lo avisa sin decir cuáles. Lo que cambió y no se enseña ahí (el diagnóstico, por
     ejemplo) no se menciona. Si sale otra versión mientras se mira, entra sola en segundos, lo dice y no
     mueve lo que se está leyendo; el aviso de cambios sin liberar, cada 2 minutos.
-  - **La que quitó un egreso (1485)** sale «YA NO VA» sin esperar otra versión, con la cama que se liberó y sin decir
+  - **La que quitó un egreso (1424)** sale «YA NO VA» sin esperar otra versión, con la cama que se liberó y sin decir
     por qué. La copia liberada y la hoja impresa no cambian; la oficial la marca como cambio, igual que siempre. Si el
     egreso se deshace y vuelve a su lugar, se ve normal otra vez.
   - **Imprimir** (el día que se ve o todos): carta horizontal, siempre clara, con logo y encabezado en cada

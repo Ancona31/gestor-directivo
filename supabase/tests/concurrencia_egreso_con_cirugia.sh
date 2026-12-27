@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Egresar a un programado (1485) a la vez que otra persona cierra, suspende, mueve, quita la fecha, programa o autoriza lo
-# suyo: dos conexiones psql de verdad. El egreso ya tiene apartado al paciente cuando la otra persona guarda; antes de 1485 se
+# Egresar a un programado (1424) a la vez que otra persona cierra, suspende, mueve, quita la fecha, programa o autoriza lo
+# suyo: dos conexiones psql de verdad. El egreso ya tiene apartado al paciente cuando la otra persona guarda; antes de 1424 se
 # trababan (40P01). Uso: BD_LOCAL=<base> supabase/tests/concurrencia_egreso_con_cirugia.sh  (la base ya con migraciones)
 # Crea una unidad con ids al azar y la borra al terminar (lib/barrer_unidades.sql). Todo inventado.
 #

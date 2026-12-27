@@ -109,7 +109,7 @@ Después: agenda del servicio con ausencias y guardias, estadística por cirujan
   por programar.
 - **Enlace público del día:** «Ya no va» en menos de un minuto, sin esperar otra versión y sin decir por qué
   (`quirofano-colegiada-mesa.md` §11).
-- **Construcción (1485):** `app.egreso_cirugias`, `app.egreso_quitar_cirugias` y `app.egreso_regresar_cirugias`, internas:
+- **Construcción (1424):** `app.egreso_cirugias`, `app.egreso_quitar_cirugias` y `app.egreso_regresar_cirugias`, internas:
   las llama solo la función de egreso de Piso dentro de su guardado. El pedido lo apartan y lo regresan las piezas de
   Material. Orden de candados: internamiento, paciente, turno, cirugía.
   Las que ya estaban suspendidas vienen aparte, en `ya_suspendidas`. Al regresar, `material.resultado` dice `igual` (nada

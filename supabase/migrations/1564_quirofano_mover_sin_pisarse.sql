@@ -19,7 +19,7 @@
 --  · p_clave: repetir contesta lo mismo si lo que dejó ese guardado sigue ahí; si otra persona ya lo cambió, choca, también con
 --    el interruptor apagado o sin p_visto (app.quirofano_revisar). Con otros datos se rechaza en lugar de decir «guardado».
 --  · Sin p_visto o con el interruptor apagado, todo se guarda como antes.
---  · Candados: siempre primero el internamiento (como el egreso, 1485), luego los turnos (en orden) y luego las filas
+--  · Candados: siempre primero el internamiento (como el egreso, 1424), luego los turnos (en orden) y luego las filas
 --    (app.programacion_formar). Antes, mover o recuperar
 --    apartaban la fila primero y dos personas a la vez podían quedar esperándose.
 --
@@ -419,7 +419,7 @@ begin
     select * into s from public.cirugia_suspensiones x
      where x.servicio_id = p.servicio_id and x.cirugia_id = p.cirugia_id and x.tipo = 'suspendida' and x.anulada_en is null
      order by x.registrada_en desc, x.id limit 1 for update;
-    -- La que quitó un egreso solo la regresa deshacer el egreso (1485).
+    -- La que quitó un egreso solo la regresa deshacer el egreso (1424).
     if s.id is distinct from (v_deshacer ->> 'suspension_id')::uuid or s.resuelta_en is null or s.egreso_estancia_id is not null then
       raise exception 'Esa suspensión ya no es la última de la cirugía' using errcode = 'P0001', hint = 'estado';
     end if;
@@ -817,7 +817,7 @@ begin
   -- Requisitos de la mesa (VPO/VPA/labs): avisan, no bloquean (las reglas duras de Piso, sí).
   pr := app.mesa_protocolo(v_unidad, r ->> 'tipo', (r ->> 'id')::uuid);
   v_dur := coalesce(p_duracion_min, app.ms_duracion_sugerida(v_unidad, r ->> 'tipo', (r ->> 'id')::uuid));
-  perform app.apartar_internamiento(v_unidad, r ->> 'tipo', (r ->> 'id')::uuid);  -- 1485
+  perform app.apartar_internamiento(v_unidad, r ->> 'tipo', (r ->> 'id')::uuid);  -- 1424
   if v_protegido then
     viva := app.programacion_de_ref(v_unidad, r ->> 'tipo', (r ->> 'id')::uuid, false);
     perform app.programacion_formar(v_unidad, viva.id, p_sala, p_fecha);

@@ -16,7 +16,7 @@ import { completarProtocolo, pacienteEn } from "./apoyo/salidas";
 import { haySupabase, idDe, ipDePrueba, motivoSinSupabase, psql } from "./apoyo/supabase";
 
 /**
- * Egresar a un paciente con cirugía programada (1485), con la programación del día ya liberada. Piso
+ * Egresar a un paciente con cirugía programada (1424), con la programación del día ya liberada. Piso
  * todavía no llama estas piezas: aquí se guarda el egreso y se llama la pieza, juntos, como hará Piso.
  *  1. Sin recargar: el espacio queda libre en «Mi servicio» y en la mesa; la oficial lo marca; en el
  *     enlace público «ya no va», sin decir por qué; y al jefe le llega el aviso.

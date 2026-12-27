@@ -141,7 +141,7 @@ describe("decisionesDeSuspensiones", () => {
   });
 });
 
-describe("decisionesDeCirugiasPorEgreso (1485)", () => {
+describe("decisionesDeCirugiasPorEgreso (1424)", () => {
   it("un renglón por egreso, con su aviso completo y su propio panel", () => {
     const pared = (iso: string) => iso.slice(0, 16);
     expect(decisionesDeCirugiasPorEgreso([], "2026-12-26", pared)).toEqual([]);
