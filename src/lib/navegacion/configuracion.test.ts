@@ -27,7 +27,7 @@ describe("Configuración en siete partes", () => {
     ]);
     expect(GRUPOS_PISO.map((g) => g.etiqueta)).toEqual([
       "Camas y censo",
-      "Guardias y rol",
+      "Rol y entrega",
       "Alertas y umbrales",
       "Laboratorios",
       "Impresos y formatos",

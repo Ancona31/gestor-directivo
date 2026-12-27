@@ -1,17 +1,27 @@
+import type { Choque } from "@/lib/dominio/guardado";
 import { describe, expect, it } from "vitest";
-import { partesDelMotivo, motivoDelRenglon, motivoPorActualizar } from "./motivo-del-estado";
+import {
+  escribirMotivo,
+  motivoCorregido,
+  motivoQueSeManda,
+  motivoTrasAviso,
+  motivoDelRenglon,
+  motivoPorActualizar,
+  motivoPorCorregir,
+  partesDelMotivo,
+} from "./motivo-del-estado";
 
 describe("partesDelMotivo: quién y motivo, por su inicio conocido", () => {
   it.each([
     [
       "Por petición del médico de base: para impregnación antibiótica",
       "Por petición del médico de base",
-      "Para impregnación antibiótica",
+      "para impregnación antibiótica",
     ],
     ["Manejo conjunto con Medicina Interna: TEP", "Manejo conjunto con Medicina Interna", "TEP"],
-    ["A cargo de Cirugía General: apendicitis", "A cargo de Cirugía General", "Apendicitis"],
-    ["Complicación posquirúrgica: sangrado", "Complicación posquirúrgica", "Sangrado"],
-    ["Cirugía cancelada: sin sangre", "Cirugía cancelada", "Sin sangre"],
+    ["A cargo de Cirugía General: apendicitis", "A cargo de Cirugía General", "apendicitis"],
+    ["Complicación posquirúrgica: sangrado", "Complicación posquirúrgica", "sangrado"],
+    ["Cirugía cancelada: sin sangre", "Cirugía cancelada", "sin sangre"],
   ])("«%s»", (frase, quien, motivo) => {
     expect(partesDelMotivo(frase)).toEqual({ quien, motivo });
   });
@@ -22,8 +32,13 @@ describe("partesDelMotivo: quién y motivo, por su inicio conocido", () => {
       largo.length,
     );
     expect(partesDelMotivo("Cirugía cancelada: fiebre\nplan: esperar").motivo).toBe(
-      "Fiebre\nplan: esperar",
+      "fiebre\nplan: esperar",
     );
+  });
+
+  it("lo escrito se lee tal cual, sin cambiar mayúsculas", () => {
+    expect(partesDelMotivo("pH bajo").motivo).toBe("pH bajo");
+    expect(partesDelMotivo("Por petición del médico de base: pH bajo").motivo).toBe("pH bajo");
   });
 
   it("un texto que no se reconoce va entero, sin separar", () => {
@@ -71,5 +86,93 @@ describe("la frase de quien espera la actualización de hoy", () => {
       enEvolucion: false,
       frase: "Manejo conjunto con Medicina Interna",
     });
+  });
+});
+
+describe("el motivo que se corrige en «Actualizar hoy»", () => {
+  it("quién lo pidió se queda; se corrige lo demás, tal como está escrito", () => {
+    const visto = "Por petición del médico de base: para impregnación";
+    expect(motivoPorCorregir({ motivoGuardado: visto })).toEqual({
+      quien: "Por petición del médico de base",
+      texto: "para impregnación",
+      visto,
+      tope: 300 - "Por petición del médico de base: ".length,
+    });
+    expect(motivoPorCorregir({ motivoGuardado: "Manejo médico" })).toEqual({
+      quien: null,
+      texto: "Manejo médico",
+      visto: "Manejo médico",
+      tope: 300,
+    });
+  });
+
+  it("en manejo conjunto, el motivo de la marca y no el del estado", () => {
+    const c = { servicio: "Medicina Interna", motivo: "TEP" };
+    expect(motivoPorCorregir({ manejo_conjunto: c, motivoGuardado: "Manejo médico" })).toEqual({
+      quien: "Manejo conjunto con Medicina Interna",
+      texto: "TEP",
+      visto: "Medicina Interna: TEP",
+      tope: 300,
+    });
+    expect(
+      motivoPorCorregir({ manejo_conjunto: { ...c, motivo: null }, motivoGuardado: "x" }),
+    ).toBeNull();
+  });
+
+  it("sin motivo escrito no hay renglón; del navegador solo pasa lo que tiene la forma", () => {
+    for (const t of [null, undefined, " "])
+      expect(motivoPorCorregir({ motivoGuardado: t })).toBeNull();
+    expect(motivoCorregido({ texto: " fiebre ", visto: "a " })).toEqual({
+      texto: "fiebre",
+      visto: "a ",
+    });
+    expect(motivoCorregido({ texto: "", visto: "a" })).toEqual({ texto: "", visto: "a" });
+    expect(motivoCorregido({ texto: "x", visto: null })).toEqual({ texto: "x", visto: null });
+    for (const v of [null, undefined, "x", { texto: "x" }, { texto: 1, visto: "a" }])
+      expect(motivoCorregido(v)).toBeUndefined();
+  });
+});
+
+describe("lo que se manda al corregir el motivo", () => {
+  const hay = (t: string) => motivoPorCorregir({ motivoGuardado: t })!;
+  const antes = hay("Manejo médico");
+  const aviso = (ahora: unknown): Choque => ({
+    tipo: "cambio",
+    datos: [{ dato: "motivo", ahora, por: null, en: null }],
+  });
+
+  it("sin tocarlo, nada; escrito, con lo que se vio al empezar aunque la pantalla se refresque", () => {
+    expect(motivoQueSeManda(null, antes)).toBeNull();
+    const m = escribirMotivo(escribirMotivo(null, "lo m", antes), "lo mío", hay("lo de otra"));
+    expect(motivoQueSeManda(m, hay("lo de otra"))).toEqual({
+      texto: "lo mío",
+      visto: "Manejo médico",
+    });
+    expect(motivoQueSeManda(escribirMotivo(m, "Manejo médico ", antes), antes)).toBeNull();
+  });
+
+  it("si otra persona ya lo cambió, lo que dice el renglón se manda aunque quede como al empezar", () => {
+    const m = escribirMotivo(null, "Manejo médico", antes);
+    expect(motivoQueSeManda(m, hay("lo de otra"))).toEqual({
+      texto: "Manejo médico",
+      visto: "Manejo médico",
+    });
+    // Ya no hay motivo guardado: lo escrito no se calla.
+    expect(motivoQueSeManda(escribirMotivo(m, "lo mío", antes), null)?.texto).toBe("lo mío");
+  });
+
+  it("sin respuesta, lo visto no cambia: la base puede avisar; solo un aviso lo cambia", () => {
+    const m = escribirMotivo(null, "lo mío", antes);
+    expect(motivoTrasAviso(m, undefined)).toBe(m);
+    const visto = motivoTrasAviso(m, aviso("lo de otra"));
+    expect(motivoQueSeManda(visto, hay("lo de una tercera"))?.visto).toBe("lo de otra");
+    expect(motivoQueSeManda(motivoTrasAviso(m, aviso(null)), null)).toEqual({
+      texto: "lo mío",
+      visto: null,
+    });
+    // Tras el aviso, regresar al texto del principio también es una decisión.
+    const regresa = escribirMotivo(visto, "Manejo médico", antes);
+    expect(motivoQueSeManda(regresa, antes)?.visto).toBe("lo de otra");
+    expect(motivoTrasAviso(null, aviso("x"))).toBeNull();
   });
 });

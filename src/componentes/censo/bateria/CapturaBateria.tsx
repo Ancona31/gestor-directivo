@@ -498,7 +498,8 @@ export function conAtajo(
 const CHIP_UNIDAD =
   "boton-resorte inline-flex min-h-11 items-center rounded-full bg-relleno px-3.5 text-pie font-medium text-texto";
 
-function OtroRenglon({
+/** Un estudio con su nombre, valor y unidad; pregunta la unidad o cuál es, si no está claro. */
+export function OtroRenglon({
   o,
   n,
   sugerencias,
@@ -512,7 +513,8 @@ function OtroRenglon({
   n: number;
   sugerencias: readonly SugerenciaLaboratorio[];
   alCambiar: (c: Partial<OtroBateria>) => void;
-  alQuitar: () => void;
+  /** Sin él, el renglón no se puede quitar. */
+  alQuitar?: () => void;
   alTecla: (e: React.KeyboardEvent<HTMLInputElement>) => void;
   admite: (k: FijoBateria) => boolean;
   /** Era un estudio con renglón: su número va ahí. */
@@ -579,14 +581,18 @@ function OtroRenglon({
           onKeyDown={alTecla}
           className={clases(campo, pedido && "order-1")}
         />
-        <button
-          type="button"
-          aria-label={`Quitar ${textoCorto(o.nombre) ?? "este laboratorio"}`}
-          onClick={alQuitar}
-          className="boton-resorte inline-flex size-8 items-center justify-center rounded-full text-texto-secundario"
-        >
-          <Icono nombre="cruz" tamano={14} grosor={2.2} />
-        </button>
+        {alQuitar ? (
+          <button
+            type="button"
+            aria-label={`Quitar ${textoCorto(o.nombre) ?? "este laboratorio"}`}
+            onClick={alQuitar}
+            className="boton-resorte inline-flex size-8 items-center justify-center rounded-full text-texto-secundario"
+          >
+            <Icono nombre="cruz" tamano={14} grosor={2.2} />
+          </button>
+        ) : (
+          <span />
+        )}
       </div>
       {seParece.length ? (
         <div

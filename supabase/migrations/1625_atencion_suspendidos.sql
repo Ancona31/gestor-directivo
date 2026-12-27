@@ -10,7 +10,7 @@ alter table public.atencion_casos drop constraint atencion_casos_texto;
 alter table public.atencion_casos add constraint atencion_casos_texto
   check (texto is not null or opcion is not null or motivo::text in ('fecha_cirugia', 'suspendida'));
 
--- app.atencion_cirugia_de (1624) también dice cómo va una cirugía en particular, sin buscar al paciente por sus datos: con
+-- app.atencion_cirugia_de (1449) también dice cómo va una cirugía en particular, sin buscar al paciente por sus datos: con
 -- p_cirugia contesta la de cualquier persona del servicio, así que quien la llama ya comprobó de quién es. Si falleció, en ese
 -- expediente o en otro de la persona, no contesta.
 do $$

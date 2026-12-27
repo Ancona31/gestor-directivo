@@ -11,10 +11,11 @@ import type { Captura } from "./captura/useCaptura";
 export type Elegido =
   | { tipo: "guardia" | "festivo" | "cirugias"; dia: string }
   | { tipo: "ausencia" | "sinVacaciones" | "cirugia"; id: string }
-  | { tipo: "evento"; id: string; dia: string };
+  | { tipo: "evento"; id: string; dia: string }
+  | { tipo: "r1"; anio: number };
 
 export const claveDe = (e: Elegido) =>
-  [e.tipo, "id" in e ? e.id : "", "dia" in e ? e.dia : ""].join("|");
+  [e.tipo, "id" in e ? e.id : "", "dia" in e ? e.dia : "", "anio" in e ? e.anio : ""].join("|");
 
 export interface ContextoCalendario {
   calendario: Calendario;

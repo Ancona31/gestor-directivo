@@ -9,7 +9,7 @@ import { hashDeToken } from "./enlace-colegiada";
 import { comoBytea, pimientas } from "./pimienta";
 
 /**
- * La hoja que hace un paciente (1622; docs/especificacion/atencion-a-pacientes.md §4), abierta con su código y sin cuenta. Como
+ * La hoja que hace un paciente (1440; docs/especificacion/atencion-a-pacientes.md §4), abierta con su código y sin cuenta. Como
  * las otras direcciones públicas: el token es HMAC-SHA256(pimienta, «argus:atencion-documento:<id>») y la base guarda solo su
  * sha256. Vence sola.
  *

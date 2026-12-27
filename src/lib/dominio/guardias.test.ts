@@ -5,9 +5,11 @@ import {
   diaDeGuardia,
   diasDelRelevo,
   guardiaDelDia,
+  gruposPorGuardia,
   guardiaPorAncla,
   ordenDesdeAncla,
   ordenQueEmpiezaEn,
+  quienCubre,
   rotarOrden,
   siguienteNombreGuardia,
   type AsignacionGuardia,
@@ -142,5 +144,45 @@ describe("etiquetas", () => {
   });
   it("siguiente nombre libre", () => {
     expect(siguienteNombreGuardia(["A", "b", "D"])).toBe("C");
+  });
+});
+
+describe("residentes por guardia", () => {
+  const A = { id: "a", activa: true };
+  const B = { id: "b", activa: true };
+  const C = { id: "c", activa: false };
+  const p = (
+    id: string,
+    guardia: { id: string } | null,
+    proximaGuardia: { id: string } | null,
+  ) => ({
+    id,
+    guardia,
+    proximaGuardia,
+  });
+
+  it("cada quien sigue en la de hoy; quien no tiene, en la que entra; «Sin guardia» solo si falta", () => {
+    const pasa = p("pasa", A, B);
+    const entra = p("entra", null, B);
+    const fija = p("fija", B, null);
+    const falta = p("falta", null, null);
+    expect(gruposPorGuardia([entra, pasa, fija, falta], [A, B, C])).toEqual([
+      { guardia: null, personas: [falta], cuenta: 1 },
+      { guardia: A, personas: [pasa], cuenta: 1 },
+      { guardia: B, personas: [fija, entra], cuenta: 1 },
+    ]);
+    expect(gruposPorGuardia([fija], [A, B, C]).map((g) => g.guardia)).toEqual([A, B]);
+  });
+
+  it("una desactivada solo sale con integrantes; al buscar no salen las vacías", () => {
+    const suya = p("x", C, null);
+    expect(gruposPorGuardia([suya], [A, C]).map((g) => g.guardia)).toEqual([A, C]);
+    expect(gruposPorGuardia([suya], [A, C], false).map((g) => g.guardia)).toEqual([C]);
+  });
+
+  it("dice quién cubre y quién recibe, también antes de las 07:00", () => {
+    expect(quienCubre("A", "B", false)).toBe("Hoy cubre la A; mañana, la B");
+    expect(quienCubre("A", "B", true)).toBe("Cubre la A; hoy a las 07:00, la B");
+    expect(quienCubre(null, null, false)).toBe("Sin rotación");
   });
 });

@@ -2,8 +2,9 @@ import { randomBytes } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import {
   compartirCodigoDe,
+  entregarCodigos,
   esperarResultado,
-  llenarPersonas,
+  sembrarSinEntrar,
   simularMenuDeCompartir,
   textosCompartidos,
 } from "./apoyo/agregar-personas";
@@ -37,7 +38,7 @@ function envios(personaId: string): string {
                  from public.envios_codigo where personal_id = '${personaId}'`);
 }
 
-test("sin Telegram: agregar, compartir el código a mano, imprimir la hoja y entrar con nombre, código y PIN", async ({
+test("sin Telegram: entregar los códigos que faltan, compartir el código a mano, imprimir la hoja y entrar con nombre, código y PIN", async ({
   page,
   browser,
 }) => {
@@ -47,6 +48,12 @@ test("sin Telegram: agregar, compartir el código a mano, imprimir la hoja y ent
   const ana = `Dra. Ana Sin Telegram ${s}`;
   const beto = `Dr. Beto Sin Numero ${s}`;
 
+  // Con teléfono y sin teléfono: a los dos se les entrega igual.
+  await sembrarSinEntrar(j.servicioId, [
+    { tipo: "medico_base", nombre: ana, telefono: "9995550101" },
+    { tipo: "medico_base", nombre: beto },
+  ]);
+
   await simularMenuDeCompartir(page);
   await page.goto("/entrar");
   await page.getByLabel("Correo").fill(j.correo);
@@ -54,18 +61,9 @@ test("sin Telegram: agregar, compartir el código a mano, imprimir la hoja y ent
   await page.getByRole("button", { name: "Entrar" }).click();
   await expect(page).toHaveURL(/\/jefatura$/);
   await page.goto("/jefatura/accesos");
-  await page.locator("[data-agregar-personas]:visible").click();
-  const alta = page.getByRole("dialog", { name: "Agregar personas" });
-  await alta.getByRole("button", { name: "Médico de base" }).click();
-  // Con teléfono y sin teléfono: las dos se agregan igual.
-  await llenarPersonas(alta, [{ nombre: ana, telefono: "9995550101" }, { nombre: beto }]);
-  await alta.getByRole("button", { name: "Vista previa (2)" }).click();
-  const previa = page.getByRole("dialog", { name: "Revisa antes de enviar" });
-  // El botón no promete un envío.
-  await expect(previa.getByRole("button", { name: "Agregar y enviar códigos" })).toHaveCount(0);
-  await previa.getByRole("button", { name: "Agregar", exact: true }).click();
+  await entregarCodigos(page);
 
-  const resultado = await esperarResultado(page, "2 personas agregadas");
+  const resultado = await esperarResultado(page, "2 códigos nuevos");
   const faltan = resultado.getByRole("region", { name: "Faltan por entregar" });
   await expect(faltan.locator("li", { hasText: ana })).toBeVisible();
   await expect(faltan.locator("li", { hasText: beto })).toBeVisible();

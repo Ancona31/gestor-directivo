@@ -8,7 +8,6 @@ import type {
   Dispositivo,
   Guardias,
   LugarRol,
-  PersonaFicha,
   TurnoDelDia,
   VersionConfig,
 } from "@/lib/datos/jefatura/lecturas";
@@ -46,7 +45,7 @@ export { RUTA_DISPOSITIVOS } from "@/lib/datos/jefatura/lecturas";
  * ausencias y dispositivos. Una lectura por petición: la usan las dos plantillas, Guardias,
  * Accesos y el resumen de Configuración.
  */
-export const leerPlantilla = cache(async (): Promise<{ personas: PersonaFicha[]; hoy: string }> => {
+export const leerPlantilla = cache(async (): ReturnType<typeof lecturas.leerPlantilla> => {
   const { cliente, jefe } = await jefeDeLaPeticion();
   return lecturas.leerPlantilla(cliente, jefe.zonaHoraria);
 });
