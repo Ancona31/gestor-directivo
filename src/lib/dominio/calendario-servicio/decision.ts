@@ -290,6 +290,25 @@ export function decisionesDeValoraciones(
   }));
 }
 
+/** Suspendidas de consulta externa a las que ya no les falta ningún estudio (1416). */
+export function decisionesCompletas(
+  avisos: { id: string; titulo: string; cuerpo: string | null; creado: string; href: string }[],
+  hoy: string,
+  zona: (iso: string) => string,
+): ItemDecision[] {
+  return avisos.map((a) => ({
+    clave: `completa-${a.id}`,
+    tipo: "externa-completa",
+    bloque: "quirofano",
+    tono: "normal",
+    desde: a.creado,
+    cuando: cuandoCortoPared(zona(a.creado), hoy),
+    titulo: a.titulo,
+    detalle: a.cuerpo ?? "",
+    accion: { texto: "Reprogramar", href: a.href },
+  }));
+}
+
 /**
  * Lo de acceso que solo el jefe resuelve: quién espera autorización (registro con enlace), los
  * avisos de acceso (PIN bloqueado, dispositivo nuevo) y las altas recientes por enterar.

@@ -20,6 +20,7 @@ import {
   type ResultadoIngreso,
   type datosCierre,
 } from "@/lib/dominio/quirofano/cierre";
+import { PUNTOS_PROTOCOLO, type PuntoProtocolo } from "@/lib/dominio/quirofano/vigencias";
 
 /**
  * Casos de uso del cierre de Quirófano (Q3B, 0941) con el cliente que se reciba: validan la forma,
@@ -261,6 +262,8 @@ export interface DatosNoRealizada {
   causa: string;
   detalle: string | null;
   queFalta: string | null;
+  /** Los estudios que faltan (consulta externa suspendida). */
+  faltan?: PuntoProtocolo[];
 }
 
 /** Registra que no se realizó: suspendida (se reprograma) o cancelada (`app.fn_suspender`). */
@@ -279,6 +282,8 @@ export async function noRealizada(
   const falta = (d.queFalta ?? "").trim();
   if (detalle.length > 300 || falta.length > 300)
     return { ok: false, mensaje: "La nota cabe en 300 letras.", campo: "nota" };
+  const faltan =
+    d.tipo === "suspendida" ? PUNTOS_PROTOCOLO.filter((p) => d.faltan?.includes(p)) : [];
   try {
     const { data, error } = await cliente.schema("app").rpc("fn_suspender", {
       p_cirugia: cirugiaId,
@@ -286,6 +291,7 @@ export async function noRealizada(
       p_causa: d.causa,
       p_detalle: (detalle || null) as string,
       p_que_falta: (falta || null) as string,
+      ...(faltan.length ? { p_faltan: faltan } : {}),
       p_via: via,
       p_clave: clave,
     });
