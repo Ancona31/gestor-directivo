@@ -80,6 +80,12 @@ Reparto confirmado por el Project Manager el 24-dic. `P` = `src/app/(personal)`,
 ## Qué usa de otros módulos y qué usan de él
 - **Usa:** la sesión y `app.contexto_acceso()` de Acceso. **Lo usan todos:** separación, en vivo, bitácora, errores y, cuando exista, la protección de guardados.
 
+## Regla inviolable de Ángel (27-dic-2026): compatible con el conector MCP
+«todas las contrucciones se deben hacer acorde para que sean compatibles con el conector mcp». Manda `CLAUDE.md`, «Listo para el conector MCP». Toda revisión lleva «Compatible con MCP: sí / no»; sin un sí no se une.
+- **Pendiente en mi siguiente PR:** decir en esa sección de `CLAUDE.md` que Ángel la declaró regla inviolable el 27-dic-2026 y que lo que no cumple no se une.
+- **Pedido 2026-12-27-126** (Base lleva la preparación para MCP): revisar todo lo construido contra esas reglas. **No empezar** hasta que el PM avise: entra cuando todas las sesiones entreguen al 100 %.
+- 385 y 389: sí cumplen (avisado al PM; lo confirma Acceso).
+
 ## RELEVO 27-dic-2026, 06:00 UTC
 - **Límite de Ángel, levantado** (PM, 27-dic 00:57): los tokens ya no son motivo para pausar; se termina todo lo empezado o pedido. Orden: 314, 321 (espera al 305), refuerzos de pruebas. En local, solo las pruebas de lo tocado. La fase 3 sigue sin empezar. Contestar al PM solo si algo detiene.
 - **Web en teléfono** (Ángel): se queda solo funcional; el pulido va en las apps nativas. Se corrige lo que impida usarla o pierda información. El botón de módulo se queda solo con su ícono.
