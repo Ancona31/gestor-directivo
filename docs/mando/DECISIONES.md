@@ -5,6 +5,7 @@ La más nueva arriba. Solo escribe el PM. Si una cambia, no se borra: se marca �
 | Fecha | Decisión | A qué afecta |
 |---|---|---|
 | 26-dic-2026 | «como la fecha de los labs y la vpo y vpa es obligatoria quiero que al llenarla se palomee dicho estudio»: en el protocolo, al solicitar cirugía | Quirófano |
+| 27-dic-2026 | «Solo avisa»: una glucosa capilar alta enseña el aviso, pero no detiene la programación; la de laboratorio sí detiene, como hoy | Piso y Quirófano |
 | 27-dic-2026 | «Aprobar tarjetas»: las capturas del estado con su chip, color y motivo completo en las tres pantallas, y «Actualizar hoy» en «Sin actualizar hoy» (https://claude.ai/artifact/1Ctp2mioR7uBoRV22gMWsi) | Piso |
 | 27-dic-2026 | «Sí, poder corregirlo»: en «Actualizar hoy», el motivo de por qué sigue en evolución sale ya escrito y se puede corregir; la nota del día sigue aparte | Piso |
 | 27-dic-2026 | En «Sin actualizar hoy», la tarjeta se conecta con el flujo de actualizar que ya existe (sigue igual, mejoró, empeoró, ya puede irse), «para que el paciente pueda progresar de estado». «No quiero que se invente uno nuevo» | Piso |
