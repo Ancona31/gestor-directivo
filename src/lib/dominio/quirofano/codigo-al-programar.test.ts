@@ -37,7 +37,10 @@ describe("el código se pide al programar (1138)", () => {
         falta,
         con({ operacion: { codigo: OP, texto: "sustitucion PARCIAL de cadera" } }),
       ),
-    ).toMatch(/no puede ser solo el nombre del código/);
+    ).toBe(null);
+    expect(faltaParaProgramar(falta, con({ operacion: { codigo: OP, texto: "Bi" } }))).toMatch(
+      /muy corto/,
+    );
     expect(
       faltaParaProgramar(falta, con({ operacion: { codigo: OP, texto: "Bipolar derecha" } })),
     ).toBe(null);

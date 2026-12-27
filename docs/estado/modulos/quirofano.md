@@ -44,7 +44,7 @@ Buscado en todo `src/` y en las 1,687 funciones vigentes de la base local. Ni un
 ## Reglas que no se ven en el código y por qué
 - **Sala propia = la que atiende a un solo servicio.** Las demás son de la colegiada.
 - **Nadie publica a mano:** liberar la oficial publica el día. Un cambio de cama o de anestesiólogo no pide versión nueva.
-- **Código y complemento van aparte:** el código da la estadística; las columnas `*_texto` guardan el complemento.
+- **Código y complemento van aparte:** el código da la estadística; las columnas `*_texto` guardan el complemento. Lo escrito al buscar ya queda en el complemento y de ahí se lee el lado; no se pregunta. Qué códigos avisan si falta: `quirofano-codigos-con-lado.md` (1487).
 - **La causa decide el regreso:** del paciente o del protocolo, vuelve detenida; del hospital o del material, vuelve lista; la cancelada no vuelve (11-dic).
 - **Sangrado, tipo de herida y quién operó nunca se precargan.** Un problema con el ingreso no impide cerrar. El festivo pregunta, no bloquea.
 - **Un anfitrión por hospital:** en las tablas de la unidad, `servicio_id` es el del anfitrión, no el de quien opera.

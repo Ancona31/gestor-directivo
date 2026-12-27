@@ -367,7 +367,7 @@ export function FormularioCierre({
             <h4 className="cz-qt">{PREGUNTA_CUAL_SE_HIZO}</h4>
             <div className="cz-grp p-3">
               <BuscadorProcedimiento
-                precargarComplemento={false}
+                diagnostico={{ codigo: c.diagnostico_cie10, texto: c.diagnostico }}
                 buscar={buscarOperacionCie}
                 codigo={
                   e.realizadaCie9
