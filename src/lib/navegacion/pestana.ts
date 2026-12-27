@@ -8,8 +8,8 @@ import { anunciarSesionCerrada } from "./sesion-cerrada";
  * se queda para ella: nada lo lee ni lo pinta hasta que vuelva a entrar.
  *
  * - Quién está: la cookie COOKIE_PERSONA, un resumen que no dice quién es. La pone el proxy con lo
- *   que ya leyó para dejar pasar (sin viajes de más) y, en la computadora del piso, el PIN. Al terminar la
- *   sesión, el proxy la quita: no hay nadie.
+ *   que ya leyó para dejar pasar (solo donde se elige el nombre sin PIN pregunta quién se eligió) y,
+ *   en la computadora del piso, el PIN. Al terminar la sesión, el proxy la quita: no hay nadie.
  * - De quién es lo guardado: la marca que lleva cada almacén. Se compara antes de cada lectura, así
  *   que lo de otra persona se borra antes de poder pintarse.
  * - De quién es lo que este documento ya enseñó: `documento`. Si cambia (también desde otra pestaña),
@@ -235,11 +235,6 @@ const seBorro = () => casilla(SE_BORRO);
 /** ¿Falta decir que se borró lo que había a medias aquí? */
 export const hayQueDecirQueSeBorro = () => seBorro().leer() !== null;
 export const olvidarSeBorro = () => seBorro().quitar();
-
-/** Eligió su nombre otra persona: lo de antes ya no cuenta. */
-export function vaciarPestana() {
-  for (const donde of ["sesion", "local"] as const) vaciar(almacen(donde));
-}
 
 /**
  * En la computadora del piso, antes de mandar el PIN de `candidata`. Lo que devuelve se llama con

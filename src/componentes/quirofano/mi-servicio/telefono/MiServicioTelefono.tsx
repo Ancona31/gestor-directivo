@@ -73,7 +73,6 @@ import type {
 import type { Turno } from "@/lib/dominio/quirofano/mesa/tipos";
 import {
   RUTA_MIS_SOLICITUDES,
-  RUTA_QUIROFANO,
   RUTA_QUIROFANO_COLEGIADA,
   RUTA_SOLICITAR_EXTERNA,
 } from "@/lib/navegacion/bloques";
@@ -1709,7 +1708,6 @@ export function MiServicioTelefono({
       >
         {telefono ? (
           <CabeceraTelefono
-            ruta={RUTA_QUIROFANO}
             titulo="Mi servicio"
             vista={vistaReal}
             alVista={(v) => setVistaCruda(v as VistaTel)}

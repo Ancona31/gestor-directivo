@@ -401,6 +401,12 @@ caso repetir-alta-medico "repetir el alta del médico contesta que la matrícula
 ALTA="select app.fn_alta_moderador('Moderador Repetido', '$(uuid)')"
 caso repetir-alta-moderador "repetir el alta crea dos veces al moderador" \
   "$([[ "$(repetido moderadora "$ALTA")$(una_persona 'Moderador Repetido')" == tt ]] && echo t || echo f)"
+# La quitan mientras la moderadora repite el alta: la repetición espera y ya no contesta «listo».
+MANDATO="$(q -c "select x.id from public.moderadores_colegiada x join public.personal p on p.id = x.personal_id
+  where p.$DE_S and p.nombre_completo = 'Moderador Repetido' and x.anulado_en is null")"
+ANTES=moderadora CON=moderadora a_la_vez "select app.fn_quitar_moderador('$MANDATO')" "$ALTA"
+caso repetir-alta-moderador-quitado "se le contesta que el moderador quedó mientras se lo están quitando" \
+  "$([[ "$X" == "RECHAZO PT409"* && "$(una_persona 'Moderador Repetido')" == t ]] && echo t || echo f)"
 suplente() { # médico, desde, hasta, clave
   echo "select app.fn_nombrar_suplente($1, current_date + $2, current_date + $3, '{\"suplencias\": []}', '$4')"
 }

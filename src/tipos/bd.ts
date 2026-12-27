@@ -2501,9 +2501,6 @@ export type Database = {
 "fn_nuevo_codigo_alta":
 { Args: { "p_huella": string,"p_persona": string }; Returns: string
                            },
-"fn_oficial_enlace":
-{ Args: { "p_accion": string,"p_dia": string,"p_hash"?: string,"p_id"?: string,"p_version"?: number,"p_visto"?: string }; Returns: Json
-                           },
 "fn_olvide_con_passkey":
 { Args: { "prehash": string }; Returns: undefined
                            },
@@ -2598,6 +2595,9 @@ export type Database = {
                            },
 "fn_prioridad_tomar":
 { Args: { "p_prioridad": string }; Returns: Json
+                           },
+"fn_programacion_enlace":
+{ Args: { "p_accion": string,"p_hash"?: string,"p_id"?: string,"p_movimiento"?: number,"p_version"?: number,"p_visto"?: string }; Returns: Json
                            },
 "fn_programar":
 { Args: { "p_cirugia": string,"p_cirujano"?: string,"p_clave"?: string,"p_diagnostico_cie10"?: string,"p_diagnostico_texto"?: string,"p_duracion_min": number,"p_estancia": string,"p_inicio": string,"p_notas"?: string,"p_procedimiento_cie9"?: string,"p_procedimiento_texto"?: string,"p_sala": string,"p_sangre"?: Json,"p_sin_protocolo"?: boolean }; Returns: Json
@@ -3682,7 +3682,7 @@ export type Database = {
 { Args: { "p_mias": (string)[],"p_nota": string,"p_repetida": boolean,"p_servicio": string,"p_tengo": (string)[],"p_visto": Json }; Returns: Record<string, unknown>
                            },
 "material_revisar":
-{ Args: { "p_ahora": Json,"p_de": Json,"p_nuevo": Json,"p_visto": Json }; Returns: string
+{ Args: { "p_ahora": Json,"p_de": Json,"p_nuevo": Json,"p_repetida"?: boolean,"p_visto": Json }; Returns: string
                            },
 "material_revisar_repetido":
 { Args: { "p_ahora": Json,"p_columnas"?: Json,"p_nuevo": Json,"p_registro": string,"p_tabla": string,"p_visto": Json }; Returns: undefined
@@ -4375,17 +4375,8 @@ export type Database = {
 "oficial_cambios":
 { Args: { "p_antes": Json,"p_fecha": string,"p_hoy": Json }; Returns: Json
                            },
-"oficial_enlace_de":
-{ Args: { "p_dia": string }; Returns: Json
-                           },
-"oficial_enlace_huella":
-{ Args: { "p_id": string }; Returns: string
-                           },
 "oficial_enlace_inventado":
 { Args: { "p_ip": string }; Returns: boolean
-                           },
-"oficial_enlace_json":
-{ Args: { "p_dias": (string)[],"p_unidad": string }; Returns: Json
                            },
 "oficial_fila_publica":
 { Args: { "f": Json,"p_antes": Json,"p_fecha": string }; Returns: Json
@@ -4406,9 +4397,6 @@ export type Database = {
                            },
 "oficial_habil_junto":
 { Args: { "p_fecha": string,"p_paso": number,"p_unidad": string }; Returns: string
-                           },
-"oficial_liberados_juntos":
-{ Args: { "p_dia": string,"p_unidad": string }; Returns: (string)[]
                            },
 "oficial_lugar":
 { Args: { "f": Json,"p_fecha": string }; Returns: string
@@ -4878,8 +4866,30 @@ export type Database = {
 "programacion_del_dia_huella":
 { Args: { "p_hash": string,"p_ip": string }; Returns: string
                            },
+"programacion_del_dia_logo":
+{ Args: { "p_hash": string,"p_ip": string }; Returns: string
+                           },
+"programacion_enlace_de":
+{ Args: { "p_hash": string }; Returns: {
+              "abre": boolean,"dias": (string)[],"hoy": string,"id": string,"servicio_id": string,"unidad_id": string
+            }[]
+                           },
+"programacion_enlace_huella":
+{ Args: { "p_dias": (string)[],"p_hoy": string,"p_id": string,"p_unidad": string }; Returns: string
+                           },
+"programacion_enlace_vigentes":
+{ Args: { "p_dias": (string)[],"p_hoy": string,"p_unidad": string }; Returns: Database["public"]['Tables']["mesa_liberaciones"]['Row'][]
+                          SetofOptions: {
+        from: "*"
+        to: "mesa_liberaciones"
+        isOneToOne: false
+        isSetofReturn: true
+      } },
 "programacion_foto":
 { Args: { "p": Omit<Database["public"]['Tables']["programaciones_quirofano"]['Row'], Database["public"]['Tables']["programaciones_quirofano"]['ComputedFields']> }; Returns: Json
+                           },
+"programacion_logo_de":
+{ Args: { "p_servicio": string,"p_unidad": string }; Returns: string
                            },
 "programacion_publica":
 { Args: { "p_hash": string,"p_ip": string }; Returns: Json

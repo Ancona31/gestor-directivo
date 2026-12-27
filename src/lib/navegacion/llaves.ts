@@ -42,6 +42,9 @@ export const LLAVES = [
   // Paneles abiertos o plegados en esta pantalla.
   { llave: "gd_barra_angosta", en: "local", de: "equipo" },
   { llave: "gd_barra_amplia", en: "local", de: "equipo" },
+  // Los módulos que alguien dejó cerrados en la barra lateral. Lleva su id interno (sin nombre) para
+  // que en la computadora del piso cada quien encuentre lo suyo: por eso se queda al cambiar de persona.
+  { llave: "gd_barra_modulos:*", en: "local", de: "equipo" },
   { llave: "gd_mesa_panel", en: "local", de: "equipo" },
   { llave: "gd_mesa_equilibrio", en: "local", de: "equipo" },
   { llave: "gd_mi_servicio_panel", en: "local", de: "equipo" },
