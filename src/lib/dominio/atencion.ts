@@ -71,8 +71,10 @@ export interface TurnoAfuera {
   motivo: MotivoTurno;
   fueraDeCupo: boolean;
   tomado: string;
-  /** Desde cuándo está con el jefe; null, espera. */
+  /** Cuándo lo llamó el jefe; null, espera. */
   llamado: string | null;
+  /** Cuándo pasó con él; null, todavía no entra. */
+  entro: string | null;
   /** Lo que escribió, si sacó el turno él mismo. */
   caso: Caso | null;
 }
@@ -113,15 +115,23 @@ export interface Atencion extends TurnosDeHoy {
   respuestas: string[] | null;
   /** Lo que cambió de Incapacidad; cada opción null, la de fábrica. */
   textos: Record<Opcion, TextoDeOpcion | null>;
-  /** Si sale en la tele el que se escribe solo. */
-  delDiaSale: boolean;
+  /** Si sale en la tele la lista de turnos. */
+  listaSale: boolean;
   /** Los que escribió, primero el más nuevo. */
   anuncios: AnuncioDelJefe[];
 }
 
+/** Lo que da el jefe con quien llamó: ya entró, o ya terminó con él. */
+export type PasoDelTurno = "entro" | "termino";
+
 export interface EnLaTele {
   numero: number;
   quien: string;
+}
+const ESTADOS_DEL_TURNO = ["espera", "pasa", "dentro", "paso", "no_llego"] as const;
+/** Un turno de la lista. `dentro`: está con el jefe; `paso`: ya pasó. */
+export interface TurnoEnLista extends EnLaTele {
+  estado: (typeof ESTADOS_DEL_TURNO)[number];
 }
 
 export const DIBUJOS = {
@@ -158,16 +168,27 @@ export type LoDeLaTele =
   | { estado: "no_disponible" | "espera" }
   | {
       estado: "abierta";
-      ahora: EnLaTele | null;
-      siguen: EnLaTele[];
+      ahora: (EnLaTele & { dentro: boolean }) | null;
+      /** Alguien espera a que lo llamen. */
+      esperan: boolean;
+      /** Los turnos de hoy; null, el jefe apagó la lista. */
+      lista: TurnoEnLista[] | null;
+      cupo: number;
+      /** Los lugares que se pueden tomar en este momento. */
+      libres: number;
+      /** Hoy no se dan turnos, todavía no es hora o ya pasó. Que se hayan acabado no cuenta aquí: null, con 0 `libres`. */
+      sinTurnos: { titulo: string; texto: string } | null;
       /** Los que salen, uno tras otro. */
       anuncios: Anuncio[];
-      /** Ahora no se dan turnos y ningún anuncio lo dice: va junto al QR. */
-      sinTurnos: string | null;
       /** El de hoy, ya trazado; null, no se pudo armar y no sale. */
       qr: TrazoQR | null;
-      quedan: boolean;
     };
+
+/** Lo que hace falta para pintar la lista de turnos. */
+export type LaLista = Pick<
+  Extract<LoDeLaTele, { estado: "abierta" }>,
+  "ahora" | "cupo" | "libres" | "sinTurnos"
+> & { lista: TurnoEnLista[] };
 
 type Objeto = Record<string, unknown>;
 export const objeto = (x: unknown): Objeto =>
@@ -241,12 +262,13 @@ export function leerAtencion(datos: unknown): Atencion {
       fueraDeCupo: t.fuera_de_cupo === true,
       tomado: String(t.tomado_en),
       llamado: siHay(t.llamado_en),
+      entro: siHay(t.entro_en),
       caso: t.caso ? leerCaso(objeto(t.caso)) : null,
     })),
     casa: lista(o.casa).map(leerCaso),
     respuestas: Array.isArray(o.respuestas) ? o.respuestas.map(String) : null,
     textos: leerTextosGuardados(o.textos),
-    delDiaSale: o.anuncio_del_dia !== false,
+    listaSale: o.lista_en_tele !== false,
     anuncios: lista(o.anuncios).map((a) => ({
       id: String(a.id),
       sale: a.sale === true,
@@ -261,18 +283,22 @@ export function leerTele(datos: unknown, qr: TrazoQR | null): LoDeLaTele {
   if (o.estado !== "abierta") return { estado: o.estado === "espera" ? "espera" : "no_disponible" };
   const deLaTele = (t: Objeto): EnLaTele => ({ numero: Number(t.numero), quien: String(t.quien) });
   const hoy = leerTurnosDeHoy(o);
-  const delDia = o.anuncio_del_dia !== false;
+  const ahora = objeto(o.ahora);
   return {
     estado: "abierta",
-    ahora: o.ahora ? deLaTele(objeto(o.ahora)) : null,
-    siguen: lista(o.siguen).map(deLaTele),
-    anuncios: [
-      ...(delDia ? [anuncioDelDia(hoy, qr !== null)] : []),
-      ...lista(o.anuncios).map(leerAnuncio),
-    ],
-    sinTurnos: delDia ? null : porQueSinTurno(hoy),
+    ahora: o.ahora ? { ...deLaTele(ahora), dentro: ahora.dentro === true } : null,
+    esperan: lista(o.siguen).length > 0,
+    lista: Array.isArray(o.lista)
+      ? lista(o.lista).map((t) => ({
+          ...deLaTele(t),
+          estado: ESTADOS_DEL_TURNO.find((e) => e === t.estado) ?? "espera",
+        }))
+      : null,
+    cupo: hoy.cupo,
+    libres: hoy.porAbrir ? 0 : hoy.quedan,
+    sinTurnos: sinTurnosEnLaTele(hoy, o.cerrada === true),
+    anuncios: lista(o.anuncios).map(leerAnuncio),
     qr,
-    quedan: hoy.quedan > 0 && !hoy.porAbrir,
   };
 }
 
@@ -316,28 +342,74 @@ export function porQueSinTurno(t: TurnosDeHoy): string | null {
   const titulo = sinTurnosHoy(t);
   if (titulo)
     return `${titulo === "Ya no hay turnos hoy" ? "Por hoy ya no hay turnos" : titulo}. ${t.mensaje ?? mensajeDeFabrica(t)}`;
-  return t.porAbrir
-    ? `Los turnos se dan ${horarioCorto(t.config!)}. Vuelva a ${aLas(t.config!.abre)}.`
-    : null;
+  if (!t.porAbrir) return null;
+  const { titulo: cuando, texto } = todaviaNo(t.config!);
+  return `${cuando}. ${texto}`;
 }
 
-/** «Quedan 6 de 20 turnos», «Hoy hay 20 turnos» si todavía no abre, o por qué no hay. */
-export function anuncioDelDia(t: TurnosDeHoy, conQr = true): Anuncio {
+const todaviaNo = (c: ConfigTurnos) => ({
+  titulo: `Los turnos se dan ${horarioCorto(c)}`,
+  texto: `Vuelva a ${aLas(c.abre)}.`,
+});
+
+/** Lo que dice la tele cuando no hay lugares que enseñar. `cerrada`: pasó la hora y el jefe ya no atiende a nadie. */
+function sinTurnosEnLaTele(t: TurnosDeHoy, cerrada: boolean) {
   const titulo = sinTurnosHoy(t);
-  if (titulo)
-    return { dibujo: "aviso", titulo, imagen: null, texto: t.mensaje ?? mensajeDeFabrica(t) };
-  if (t.porAbrir)
+  if (titulo === "Hoy no hay turnos" || titulo === "La hora de turnos ya pasó" || cerrada)
     return {
-      dibujo: "reloj",
-      titulo: `Hoy hay ${t.quedan} ${t.quedan === 1 ? "turno" : "turnos"}`,
-      imagen: null,
-      texto: `Se dan ${horarioCorto(t.config!)}${conQr ? ", con el QR" : ", en jefatura"}.`,
+      titulo:
+        titulo === "Hoy no hay turnos"
+          ? "Hoy no hay turnos con el jefe"
+          : "La hora de turnos ya pasó",
+      texto: t.mensaje ?? mensajeDeFabrica(t),
     };
+  return t.porAbrir ? todaviaNo(t.config!) : null;
+}
+
+/** Lo más que cabe en la lista de la tele. */
+export const CASILLAS = 30;
+/** Hasta aquí van de cuatro en cuatro; con más, de cinco en cinco y con letra más chica. */
+export const CASILLAS_EN_CUATRO = 20;
+/**
+ * Las casillas de la lista: los turnos y, después, los lugares libres (`quien` null). Con más de 30, salen los que ya
+ * pasaron, primero el más viejo, y luego los libres del final: quien espera siempre se ve.
+ */
+export function casillasDeLaLista(
+  turnos: TurnoEnLista[],
+  libres: number,
+): (TurnoEnLista | { numero: number; estado: "libre"; quien: null })[] {
+  const ultimo = Math.max(0, ...turnos.map((t) => t.numero));
+  let sobran = turnos.length + libres - CASILLAS;
+  const seVen = turnos.filter(
+    (t) => sobran <= 0 || !["paso", "no_llego"].includes(t.estado) || sobran-- <= 0,
+  );
+  const caben = Math.max(0, Math.min(libres, CASILLAS - seVen.length));
+  return [
+    ...seVen,
+    ...Array.from({ length: caben }, (_, i) => ({
+      numero: ultimo + 1 + i,
+      estado: "libre" as const,
+      quien: null,
+    })),
+  ].slice(0, CASILLAS);
+}
+
+/** Lo mismo que enseña la tele, para verla en chico: de los que ya pasaron, al jefe solo le llega que ya no están. */
+export function listaParaElJefe(a: Atencion): LaLista {
+  const ultimo = Math.max(a.dados, ...a.turnos.map((t) => t.numero));
+  const llamado = a.turnos.find((t) => t.llamado);
   return {
-    dibujo: "reloj",
-    titulo: `${t.quedan === 1 ? "Queda" : "Quedan"} ${t.quedan} de ${t.cupo} turnos`,
-    imagen: null,
-    texto: `${conQr ? "Sáquelo con el QR" : "Pida el suyo en jefatura"}, ${horarioCorto(t.config!)}.`,
+    ahora: llamado
+      ? { numero: llamado.numero, quien: llamado.nombre, dentro: llamado.entro !== null }
+      : null,
+    lista: Array.from({ length: ultimo }, (_, i) => {
+      const t = a.turnos.find((x) => x.numero === i + 1);
+      const estado = !t ? "paso" : !t.llamado ? "espera" : t.entro ? "dentro" : "pasa";
+      return { numero: i + 1, quien: t?.nombre ?? "", estado };
+    }),
+    cupo: a.cupo,
+    libres: a.porAbrir ? 0 : a.quedan,
+    sinTurnos: sinTurnosEnLaTele(a, false),
   };
 }
 
@@ -447,6 +519,7 @@ export const LARGO_SEGUNDA = 80;
 /** Lo que pesa, a lo más, la imagen que se manda. */
 export const BYTES_DE_LA_IMAGEN = 4_000_000;
 
+export const FALTA_EL_ANUNCIO = "Escriba el anuncio";
 /** Como se guarda: sin espacios de sobra, y con imagen sin letras. */
 export function limpiarAnuncio(a: Anuncio): Anuncio {
   const o = (t: string | null) => (a.imagen ? null : t?.trim() || null);
@@ -462,7 +535,8 @@ export interface CambioDeAnuncio {
   visto: Visto<ParteDeAnuncio> | null;
   clave: string;
 }
-export interface CambioDelDia {
+/** Prender o apagar la lista de turnos. */
+export interface CambioDeLista {
   nuevo: { sale: boolean };
   visto: Visto<{ sale: boolean }>;
   clave: string;

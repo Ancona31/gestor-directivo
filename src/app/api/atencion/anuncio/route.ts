@@ -27,6 +27,7 @@ export async function POST(peticion: NextRequest) {
     if (!bytes) return demasiado();
     const r = await subirImagen(s, bytes);
     if ("imagen" in r) return NextResponse.json(r, { headers: { "Cache-Control": "no-store" } });
+    if (r.error === "pesada") return demasiado();
     if (r.error === "ilegible")
       return error(400, "No se pudo abrir esa imagen. Usa una foto en JPG o PNG.");
     if (r.error === "muchas")

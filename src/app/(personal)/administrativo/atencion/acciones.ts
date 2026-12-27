@@ -5,9 +5,10 @@ import { headers } from "next/headers";
 import { NO_SE_PUDO_COMPROBAR, SIN_COMPROBAR } from "@/lib/acceso/sin-comprobar";
 import {
   contestarCaso,
+  darPaso,
   guardarAnuncio,
-  guardarAnuncioDelDia,
   guardarHorario,
+  guardarListaEnTele,
   guardarRespuestas,
   guardarTextos,
   pasarTurno,
@@ -21,10 +22,11 @@ import { clienteServidor } from "@/lib/datos/servidor";
 import type {
   AccionTele,
   CambioDeAnuncio,
-  CambioDelDia,
+  CambioDeLista,
   EnlaceDeLaTele,
   EnlaceDelPaciente,
   ParteDelHorario,
+  PasoDelTurno,
 } from "@/lib/dominio/atencion";
 import { enlaceDeLaTele, enlaceDelPaciente } from "@/lib/servidor/atencion";
 import { origenPublico } from "@/lib/servidor/origen";
@@ -47,6 +49,14 @@ export async function llamarTurno(
   clave: string,
 ): Promise<Resultado<{ ahora: string | null }>> {
   return conJefe((s) => pasarTurno(s, turno, visto, clave));
+}
+
+export async function darPasoDelTurno(
+  turno: string,
+  paso: PasoDelTurno,
+  clave: string,
+): Promise<Resultado> {
+  return conJefe((s) => darPaso(s, turno, paso, clave));
 }
 
 export async function guardarHorarioDeTurnos(
@@ -87,6 +97,6 @@ export async function cambiarAnuncio(a: CambioDeAnuncio): Promise<Resultado> {
   return conJefe((s) => guardarAnuncio(s, a));
 }
 
-export async function cambiarAnuncioDelDia(c: CambioDelDia): Promise<Resultado> {
-  return conJefe((s) => guardarAnuncioDelDia(s, c));
+export async function cambiarListaEnTele(c: CambioDeLista): Promise<Resultado> {
+  return conJefe((s) => guardarListaEnTele(s, c));
 }

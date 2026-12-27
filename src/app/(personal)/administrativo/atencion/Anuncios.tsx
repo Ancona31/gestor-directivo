@@ -2,18 +2,19 @@
 
 import { useState, type ReactNode } from "react";
 import { Anuncio } from "@/componentes/atencion/Anuncio";
+import { ListaDeTurnos } from "@/componentes/atencion/ListaDeTurnos";
 import { Boton, Interruptor, useVisto } from "@/componentes/ui";
 import type { Resultado } from "@/lib/datos/jefatura/comun";
-import { anuncioDelDia, type Anuncio as Datos, type Atencion } from "@/lib/dominio/atencion";
+import { listaParaElJefe, type Anuncio as Datos, type Atencion } from "@/lib/dominio/atencion";
 import { congelar } from "@/lib/dominio/guardado";
 import type { useCambios } from "../../jefatura/_componentes/useCambios";
-import { cambiarAnuncio, cambiarAnuncioDelDia } from "./acciones";
+import { cambiarAnuncio, cambiarListaEnTele } from "./acciones";
 import { EditarAnuncio, type AnuncioAbierto } from "./EditarAnuncio";
 
 const SIN_DATOS = {};
-const DEL_DIA = "del-dia";
+const LISTA = "lista";
 
-/** Lo que sale en la tele: el que se escribe solo y los del jefe, cada uno prendido o apagado. */
+/** Lo que sale en la tele: la lista de turnos, que se llena sola, y los anuncios del jefe, cada uno prendido o apagado. */
 export function Anuncios({
   atencion,
   cambios,
@@ -30,9 +31,9 @@ export function Anuncios({
   const { clave, soltarClave } = useVisto("anuncios", SIN_DATOS);
   // Lo que se acaba de tocar, mientras la base contesta y llega lo nuevo.
   const [tocado, setTocado] = useState<{ id: string; sale: boolean } | null>(null);
-  const { anuncios, delDiaSale } = atencion;
+  const { anuncios, listaSale } = atencion;
   const guardado = (id: string) =>
-    id === DEL_DIA ? delDiaSale : anuncios.find((a) => a.id === id)?.sale;
+    id === LISTA ? listaSale : anuncios.find((a) => a.id === id)?.sale;
   if (tocado && guardado(tocado.id) === tocado.sale) setTocado(null);
 
   /** Contestó: volver a tocar es otro cambio, aunque sea el mismo. */
@@ -48,9 +49,7 @@ export function Anuncios({
     guardarCambio(
       async () =>
         contesto(
-          id === DEL_DIA
-            ? await cambiarAnuncioDelDia(envio)
-            : await cambiarAnuncio({ id, ...envio }),
+          id === LISTA ? await cambiarListaEnTele(envio) : await cambiarAnuncio({ id, ...envio }),
         ),
       () => null,
       (ok) => {
@@ -73,50 +72,63 @@ export function Anuncios({
     );
   }
 
-  const tarjeta = (id: string, contenido: Datos, botones: ReactNode) => (
-    <Tarjeta
-      key={id}
-      sale={tocado?.id === id ? tocado.sale : guardado(id) === true}
-      ocupado={ocupado}
-      contenido={contenido}
-      botones={botones}
-      alPrender={(sale) => prender(id, sale)}
-      alAbrir={id === DEL_DIA ? undefined : () => setAbierto({ id, era: contenido })}
-    />
-  );
+  const prendido = (id: string) => ({
+    sale: tocado?.id === id ? tocado.sale : guardado(id) === true,
+    ocupado,
+    alPrender: (sale: boolean) => prender(id, sale),
+  });
 
   return (
     <>
       <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,270px),1fr))] gap-3.5">
-        {tarjeta(
-          DEL_DIA,
-          anuncioDelDia(atencion),
-          <span className="px-2.5 text-subencabezado text-texto-secundario">Automático</span>,
-        )}
-        {anuncios.map((a) =>
-          tarjeta(
-            a.id,
-            a.contenido,
-            <>
-              <Boton
-                variante="plano"
-                tamano="compacto"
-                icono="lapiz"
-                aria-label="Cambiar"
-                onClick={() => setAbierto({ id: a.id, era: a.contenido })}
-              />
-              <Boton
-                variante="plano"
-                tamano="compacto"
-                icono="basura"
-                aria-label="Borrar"
-                className="text-rojo-texto"
-                disabled={ocupado}
-                onClick={() => borrar(a.id)}
-              />
-            </>,
-          ),
-        )}
+        <Tarjeta
+          {...prendido(LISTA)}
+          nombre="Lista de turnos"
+          mini={(apagado) => (
+            <Marco apagado={apagado}>
+              <div className="lista-mini" aria-hidden="true">
+                <ListaDeTurnos turnos={listaParaElJefe(atencion)} />
+              </div>
+            </Marco>
+          )}
+          pie={
+            <div className="min-w-0 px-2.5 py-1.5 text-subencabezado leading-tight font-semibold">
+              Lista de turnos
+              <small className="block text-pie font-normal text-texto-secundario">
+                Se llena sola
+              </small>
+            </div>
+          }
+        />
+        {anuncios.map((a) => (
+          <Tarjeta
+            key={a.id}
+            {...prendido(a.id)}
+            nombre={a.contenido.titulo ?? "Imagen"}
+            mini={(apagado) => <Miniatura contenido={a.contenido} apagado={apagado} />}
+            alAbrir={() => setAbierto({ id: a.id, era: a.contenido })}
+            pie={
+              <>
+                <Boton
+                  variante="plano"
+                  tamano="compacto"
+                  icono="lapiz"
+                  aria-label="Cambiar"
+                  onClick={() => setAbierto({ id: a.id, era: a.contenido })}
+                />
+                <Boton
+                  variante="plano"
+                  tamano="compacto"
+                  icono="basura"
+                  aria-label="Borrar"
+                  className="text-rojo-texto"
+                  disabled={ocupado}
+                  onClick={() => borrar(a.id)}
+                />
+              </>
+            }
+          />
+        ))}
       </div>
       <EditarAnuncio abierto={abierto} alCerrar={() => setAbierto(null)} cambios={cambios} />
     </>
@@ -124,22 +136,22 @@ export function Anuncios({
 }
 
 function Tarjeta({
-  contenido,
+  nombre,
+  mini,
   sale,
   ocupado,
-  botones,
+  pie,
   alPrender,
   alAbrir,
 }: {
-  contenido: Datos;
+  nombre: string;
+  mini: (apagado: boolean) => ReactNode;
   sale: boolean;
   ocupado: boolean;
-  botones: ReactNode;
+  pie: ReactNode;
   alPrender: (sale: boolean) => void;
   alAbrir?: () => void;
 }) {
-  const nombre = contenido.titulo ?? "Imagen";
-  const mini = <Miniatura contenido={contenido} apagado={!sale} />;
   return (
     <article className="esquina-continua overflow-hidden rounded-grupo bg-superficie">
       {alAbrir ? (
@@ -149,14 +161,14 @@ function Tarjeta({
           aria-label={`Cambiar: ${nombre}`}
           onClick={alAbrir}
         >
-          {mini}
+          {mini(!sale)}
         </button>
       ) : (
-        mini
+        mini(!sale)
       )}
       <div className="flex min-h-13 items-center pr-3.5 pl-1.5">
-        {botones}
-        <label className="ml-auto flex min-h-toque cursor-pointer items-center gap-2.5 text-subencabezado font-medium">
+        {pie}
+        <label className="ml-auto flex min-h-toque shrink-0 cursor-pointer items-center gap-2.5 text-subencabezado font-medium">
           <span aria-hidden="true">{sale ? "Sale en la tele" : "Apagado"}</span>
           <Interruptor
             etiquetaAccesible={`Sale en la tele: ${nombre}`}
@@ -174,7 +186,7 @@ export function Miniatura({
   contenido,
   src,
   apagado = false,
-  className = "aspect-16/10",
+  className,
 }: {
   contenido: Datos;
   /** Una imagen que todavía no se guarda. */
@@ -183,15 +195,30 @@ export function Miniatura({
   className?: string;
 }) {
   return (
-    <div
-      className={`@container relative overflow-hidden ${className} ${apagado ? "opacity-40 grayscale" : ""}`}
-    >
+    <Marco apagado={apagado} className={className}>
       <div className="anuncio-mini">
         <Anuncio
           anuncio={contenido}
           src={src ?? `/api/atencion/anuncio?imagen=${contenido.imagen}`}
         />
       </div>
-    </div>
+    </Marco>
   );
 }
+
+/** Con la forma de la tele. Apagado, se ve gris. */
+const Marco = ({
+  apagado,
+  className = "aspect-16/10",
+  children,
+}: {
+  apagado: boolean;
+  className?: string;
+  children: ReactNode;
+}) => (
+  <div
+    className={`@container relative overflow-hidden ${className} ${apagado ? "opacity-40 grayscale" : ""}`}
+  >
+    {children}
+  </div>
+);

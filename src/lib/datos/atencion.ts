@@ -1,11 +1,14 @@
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import {
+  FALTA_EL_ANUNCIO,
   leerAtencion as leer,
+  limpiarAnuncio,
   type AccionTele,
   type Atencion,
   type CambioDeAnuncio,
-  type CambioDelDia,
+  type CambioDeLista,
   type ParteDelHorario,
+  type PasoDelTurno,
 } from "@/lib/dominio/atencion";
 import type { TextosGuardados } from "@/lib/dominio/atencion-incapacidad";
 import type { Visto } from "@/lib/dominio/guardado";
@@ -48,9 +51,22 @@ export async function pasarTurno(
   });
   if (error) return mal(mensajeDeBase(error));
   const r = data as { ahora?: string | null; choque?: true };
-  if (r.choque)
-    return malRefrescando("Alguien más ya movió los turnos. Mira cómo quedaron y vuelve a tocar.");
-  return bien({ ahora: r.ahora ?? null });
+  return r.choque ? malRefrescando(YA_SE_MOVIERON) : bien({ ahora: r.ahora ?? null });
+}
+const YA_SE_MOVIERON = "Alguien más ya movió los turnos. Mira cómo quedaron y vuelve a tocar.";
+
+/** «Ya entró» o «Terminó», de quien está llamado. Al terminar no pasa nadie más. */
+export async function darPaso(
+  { cliente }: SesionJefe,
+  turno: string,
+  paso: PasoDelTurno,
+  clave: string,
+): Promise<Salida> {
+  const { data, error } = await cliente
+    .schema("app")
+    .rpc("fn_paso_del_turno", { p_turno: turno, p_paso: paso, p_clave: clave });
+  if (error) return mal(mensajeDeBase(error));
+  return (data as { choque?: true }).choque ? malRefrescando(YA_SE_MOVIERON) : bien(undefined);
 }
 
 /** `parte`: la que no se guardó; las de antes ya quedaron. */
@@ -167,9 +183,12 @@ export async function guardarTextos({ cliente }: SesionJefe, t: TextosDelJefe): 
 }
 
 export async function guardarAnuncio({ cliente }: SesionJefe, a: CambioDeAnuncio): Promise<Salida> {
+  const nuevo = "contenido" in a.nuevo ? { contenido: limpiarAnuncio(a.nuevo.contenido) } : a.nuevo;
+  if ("contenido" in nuevo && !nuevo.contenido.titulo && !nuevo.contenido.imagen)
+    return mal(FALTA_EL_ANUNCIO);
   const { error } = await cliente.schema("app").rpc("fn_anuncio", {
     p_id: a.id,
-    p_nuevo: a.nuevo as unknown as Json,
+    p_nuevo: nuevo as unknown as Json,
     p_visto: (a.visto ?? undefined) as unknown as Json,
     p_clave: a.clave,
   });
@@ -181,12 +200,12 @@ export async function guardarAnuncio({ cliente }: SesionJefe, a: CambioDeAnuncio
   return malPorChoque(error) ?? mal(mensajeDeBase(error));
 }
 
-/** Prende o apaga el que se escribe solo. */
-export async function guardarAnuncioDelDia(
+/** Prende o apaga la lista de turnos de la tele. */
+export async function guardarListaEnTele(
   { cliente }: SesionJefe,
-  c: CambioDelDia,
+  c: CambioDeLista,
 ): Promise<Salida> {
-  const { error } = await cliente.schema("app").rpc("fn_anuncio_del_dia", {
+  const { error } = await cliente.schema("app").rpc("fn_lista_en_tele", {
     p_sale: c.nuevo.sale,
     p_visto: c.visto as unknown as Json,
     p_clave: c.clave,
