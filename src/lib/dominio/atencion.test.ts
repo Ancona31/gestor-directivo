@@ -26,8 +26,9 @@ describe("lo que dice la tele", () => {
     expect(anuncioDelDia(lunes)).toEqual({
       dibujo: "reloj",
       titulo: "Quedan 6 de 20 turnos",
-      texto: "Pida el suyo en jefatura, de 8:00 a 11:00.",
+      texto: "Sáquelo con el QR, de 8:00 a 11:00.",
     });
+    expect(anuncioDelDia(lunes, false).texto).toMatch("Pida el suyo en jefatura");
     expect(anuncioDelDia({ ...lunes, quedan: 1 }).titulo).toBe("Queda 1 de 20 turnos");
   });
 
@@ -56,22 +57,28 @@ describe("lo que dice la tele", () => {
     );
   });
 
+  const QR = { lado: 1, d: "M0 0h1v1h-1z" };
   it("a la tele solo sale lo de la lista, aunque la base mande de más", () => {
-    const tele = leerTele({
-      estado: "abierta",
-      ...lunes,
-      ahora: { numero: 11, quien: "Rosa M.", nombre: "Rosa Marea Sol", motivo: "conflicto" },
-      siguen: [{ numero: 12, quien: "Iván C.", nss: "0" }],
-      quedan: 6,
-    });
+    const tele = leerTele(
+      {
+        estado: "abierta",
+        ...lunes,
+        ahora: { numero: 11, quien: "Rosa M.", nombre: "Rosa Marea Sol", motivo: "conflicto" },
+        siguen: [{ numero: 12, quien: "Iván C.", nss: "0" }],
+        quedan: 6,
+      },
+      QR,
+    );
     expect(tele).toEqual({
       estado: "abierta",
       ahora: { numero: 11, quien: "Rosa M." },
       siguen: [{ numero: 12, quien: "Iván C." }],
       anuncio: anuncioDelDia(lunes),
+      qr: QR,
+      quedan: true,
     });
-    expect(leerTele(null)).toEqual({ estado: "no_disponible" });
-    expect(leerTele({ estado: "espera", ahora: {} })).toEqual({ estado: "espera" });
+    expect(leerTele(null, null)).toEqual({ estado: "no_disponible" });
+    expect(leerTele({ estado: "espera", ahora: {} }, null)).toEqual({ estado: "espera" });
   });
 
   it("su ruta", () => {

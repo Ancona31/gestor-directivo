@@ -97,7 +97,7 @@ function Solo({ titulo, texto }: { titulo: string; texto: string }) {
 }
 
 export function Turnos({ tele }: { tele: Extract<LoDeLaTele, { estado: "abierta" }> }) {
-  const { ahora, siguen, anuncio } = tele;
+  const { ahora, siguen, anuncio, qr, quedan } = tele;
   return (
     <>
       <section className="tele-turnos">
@@ -125,6 +125,18 @@ export function Turnos({ tele }: { tele: Extract<LoDeLaTele, { estado: "abierta"
             {siguen.length ? null : <li>Nadie en espera</li>}
           </ol>
         </div>
+        {qr ? (
+          <div className="tele-qr">
+            <svg
+              viewBox={`-3 -3 ${qr.lado + 6} ${qr.lado + 6}`}
+              role="img"
+              aria-label="QR para entrar desde su teléfono"
+            >
+              <path d={qr.d} />
+            </svg>
+            <p>{quedan ? "Saque su turno aquí" : "Consulte aquí, sin turno"}</p>
+          </div>
+        ) : null}
       </section>
       <section className="tele-anuncios">
         <Anuncio anuncio={anuncio} />

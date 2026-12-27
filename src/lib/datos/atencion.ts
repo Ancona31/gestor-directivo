@@ -5,6 +5,7 @@ import {
   type Atencion,
   type ParteDelHorario,
 } from "@/lib/dominio/atencion";
+import type { Visto } from "@/lib/dominio/guardado";
 import type { Json } from "@/tipos/bd";
 import {
   bien,
@@ -90,15 +91,57 @@ export interface TeleNueva {
 }
 
 /** La base guarda solo la huella; la dirección la arma privilegiado/enlace-de-la-tele.ts. */
-export function enlaceDeLaTeleEnLaBase(
+export function enlaceEnLaBase(
   cliente: ClienteSupabase,
+  funcion: "fn_enlace_de_la_tele" | "fn_enlace_del_paciente",
   accion: AccionTele,
   visto: string | null,
   nueva?: TeleNueva,
 ) {
-  return cliente.schema("app").rpc("fn_enlace_de_la_tele", {
+  return cliente.schema("app").rpc(funcion, {
     p_accion: accion,
     p_visto: visto ?? undefined,
     ...(nueva ? { p_id: nueva.id, p_hash: nueva.hash, p_version: nueva.version } : {}),
   });
+}
+
+/** `visto`: lo que ya se le había contestado cuando se abrió; null, nada. */
+export interface ContestarCaso {
+  caso: string;
+  texto: string;
+  visto: string | null;
+  clave: string;
+}
+
+export async function contestarCaso({ cliente }: SesionJefe, c: ContestarCaso): Promise<Salida> {
+  const { data, error } = await cliente.schema("app").rpc("fn_contestar_caso", {
+    p_caso: c.caso,
+    p_texto: c.texto,
+    p_visto: c.visto ?? undefined,
+    p_clave: c.clave,
+  });
+  if (error) return mal(mensajeDeBase(error));
+  if ((data as { choque?: true }).choque)
+    return malRefrescando(
+      "Alguien más ya le contestó. Abre el caso otra vez para ver qué le dijo.",
+    );
+  return bien(undefined);
+}
+
+export interface RespuestasDelJefe {
+  nuevo: { respuestas: string[] };
+  visto: Visto<{ respuestas: string[] | null }>;
+  clave: string;
+}
+
+export async function guardarRespuestas(
+  { cliente }: SesionJefe,
+  r: RespuestasDelJefe,
+): Promise<Salida> {
+  const { error } = await cliente.schema("app").rpc("fn_respuestas_de_atencion", {
+    p_respuestas: r.nuevo.respuestas,
+    p_visto: r.visto as unknown as Json,
+    p_clave: r.clave,
+  });
+  return error ? (malPorChoque(error) ?? mal(mensajeDeBase(error))) : bien(undefined);
 }
