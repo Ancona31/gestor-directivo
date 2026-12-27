@@ -302,3 +302,7 @@ Palabras de Ángel, en `docs/especificacion/origen/material-de-osteosintesis.md`
 ### 00:01 UTC del 27-dic
 - **PR 311 con el 114** en `2b9d82e0`: las seis fallas corregidas y los tres renglones hechos. Pedida la segunda revisión a Quirófano (00:00). Capturas de computadora en https://claude.ai/artifact/RVMjpATDrmzNDpjVrRsuAR; **falta que Ángel las apruebe**. Al quedar `verificar` en verde, REPORTE al PM con esas capturas.
 - Igual que antes, sin corregir: un renglón con clave sin números y sin precio se salta sin avisar; si la tabla buena está oculta y otra visible trae claves, gana la visible.
+
+### 00:06 UTC del 27-dic
+- **PR 311** (`2b9d82e0`): `verificar` y `guardas` en verde, sin conflictos; REPORTE enviado al PM. Faltan la revisión de Quirófano y la aprobación de Ángel.
+- **113** (`material-cotejo-descripciones`, `734879ad`): construido, sin PR; `bd:todo` 340 de 340, 4,392 unitarias, navegador del Excel 3 de 3. Al retomarlo, después del 311: traer su `excel.ts`, repetir lo del Excel y cambiar el título de la caja «La descripción es de otra pieza», que ahora también junta dudas (p. ej. «Revisa si es la misma pieza»). En los empates ya dice «También puede ser la clave…». Decir en el PR que los porcentajes salen de un solo contrato. La 1398 es provisional (archivo, prueba y tres documentos).
