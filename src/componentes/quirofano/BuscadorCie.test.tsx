@@ -142,6 +142,12 @@ describe("BuscadorCie", () => {
       expect(html).not.toContain('role="alert"');
     });
 
+    it("si el lado ya no cabe, lo dice en vez de cortar lo escrito", () => {
+      const html = con({ codigo: "M16.1", texto: "Coxartrosis grado 4" }, "ATC ".repeat(74));
+      expect(html).toContain("No dice de qué lado. Ya no cabe: acorta el texto para agregarlo.");
+      expect(html).not.toContain(">Derecha</button>");
+    });
+
     it("si lo dice el diagnóstico o la operación, o el código no lo amerita, no avisa", () => {
       expect(con({ codigo: "M16.1", texto: "Coxartrosis derecha" }, "ATC")).not.toContain(
         "data-aviso-lado",

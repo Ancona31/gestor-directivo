@@ -138,12 +138,16 @@ export function ladoEnPalabra(lado: LadoDiagnostico, texto: string): string {
   return `${lado === "derecho" ? "derech" : "izquierd"}${o}`;
 }
 
-/** El texto con el lado al final (los botones «Derecha», «Izquierda» y «Ambos»). */
-export function conLadoAlFinal(texto: string, lado: LadoDiagnostico, maximo = 300): string {
+/**
+ * El texto con el lado al final (los botones «Derecha», «Izquierda» y «Ambos»). null si no cabe: nunca
+ * corta lo escrito.
+ */
+export function conLadoAlFinal(texto: string, lado: LadoDiagnostico, maximo = 300): string | null {
   const t = texto.trim();
   const palabra = ladoEnPalabra(lado, t);
   if (!t) return primeraMayuscula(palabra);
-  return `${t.slice(0, maximo - palabra.length - 1).trimEnd()} ${palabra}`;
+  const conLado = `${t} ${palabra}`;
+  return conLado.length <= maximo ? conLado : null;
 }
 
 /** Lo que se puso solo en el complemento. Mientras el texto siga igual, nadie lo ha tocado. */
@@ -176,8 +180,9 @@ export function ponerSolo(
       if (l === "derecho" || l === "izquierdo") lado = l;
     }
   }
-  return lado
-    ? { base, lado: ladoEnPalabra(lado, base), texto: conLadoAlFinal(base, lado, maximo) }
+  const conLado = lado && conLadoAlFinal(base, lado, maximo);
+  return lado && conLado
+    ? { base, lado: ladoEnPalabra(lado, base), texto: conLado }
     : { base, lado: null, texto: base };
 }
 

@@ -496,8 +496,11 @@ export function BuscadorCie({
           ladoPuesto={solo && texto === solo.texto ? solo.lado : null}
           porque={catalogo === "cie9" ? "el diagnóstico" : "el código"}
           aviso={avisoLado}
+          cabe={BOTONES_LADO.every((b) => conLadoAlFinal(texto, b.lado, maxTexto))}
           alPoner={(lado) => {
-            alCambiar({ codigo, texto: conLadoAlFinal(texto, lado, maxTexto) });
+            const conLado = conLadoAlFinal(texto, lado, maxTexto);
+            if (!conLado) return;
+            alCambiar({ codigo, texto: conLado });
             setEnfocarTexto(true);
           }}
         />
@@ -750,12 +753,15 @@ function NotasDelComplemento({
   ladoPuesto,
   porque,
   aviso,
+  cabe,
   alPoner,
 }: {
   cambioSoloCodigo: boolean;
   ladoPuesto: string | null;
   porque: string;
   aviso: "falta" | "distintos" | null;
+  /** El lado cabe sin cortar lo escrito. */
+  cabe: boolean;
   alPoner: (lado: (typeof BOTONES_LADO)[number]["lado"]) => void;
 }) {
   if (!cambioSoloCodigo && !ladoPuesto && !aviso) return null;
@@ -779,21 +785,23 @@ function NotasDelComplemento({
       {aviso === "falta" ? (
         <div className="flex flex-col gap-1.5" data-aviso-lado="falta">
           <p className="text-pie text-naranja-texto" role="status">
-            No dice de qué lado.
+            No dice de qué lado.{cabe ? "" : " Ya no cabe: acorta el texto para agregarlo."}
           </p>
-          <div className="flex flex-wrap gap-2" role="group" aria-label="Agregar el lado">
-            {BOTONES_LADO.map((b) => (
-              <Boton
-                key={b.lado}
-                variante="gris"
-                tamano="compacto"
-                onClick={() => alPoner(b.lado)}
-                data-poner-lado={b.lado}
-              >
-                {b.etiqueta}
-              </Boton>
-            ))}
-          </div>
+          {cabe ? (
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Agregar el lado">
+              {BOTONES_LADO.map((b) => (
+                <Boton
+                  key={b.lado}
+                  variante="gris"
+                  tamano="compacto"
+                  onClick={() => alPoner(b.lado)}
+                  data-poner-lado={b.lado}
+                >
+                  {b.etiqueta}
+                </Boton>
+              ))}
+            </div>
+          ) : null}
         </div>
       ) : null}
     </div>

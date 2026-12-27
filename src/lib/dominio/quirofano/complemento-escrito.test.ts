@@ -7,6 +7,7 @@ import {
   complementoAlElegir,
   complementoDeLoEscrito,
   conLadoAlFinal,
+  ponerSolo,
   seguirAlDiagnostico,
   type DiagnosticoDeLaOperacion,
 } from "./complemento-escrito";
@@ -200,8 +201,17 @@ describe("el lado", () => {
       "Fijador externo de tibia derecha",
     );
     expect(conLadoAlFinal("ATR", "bilateral")).toBe("ATR bilateral");
-    expect(conLadoAlFinal("x".repeat(300), "derecho")).toHaveLength(300);
-    expect(conLadoAlFinal("x".repeat(300), "derecho")).toMatch(/ derecha$/);
+  });
+
+  it("si el lado no cabe, no corta lo escrito", () => {
+    const justo = `${"x".repeat(285)} T9-T11`;
+    expect(conLadoAlFinal(justo, "derecho")).toBe(`${justo} derecha`);
+    expect(conLadoAlFinal(`x${justo}`, "derecho")).toBeNull();
+    // Lo mismo cuando se pone solo: se queda lo escrito, sin el lado.
+    const base = "x".repeat(300);
+    expect(
+      ponerSolo("cie9", CADERA, base, { codigo: "M16.1", texto: "Coxartrosis derecha" }),
+    ).toEqual({ base, lado: null, texto: base });
   });
 });
 
