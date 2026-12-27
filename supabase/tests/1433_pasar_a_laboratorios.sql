@@ -328,6 +328,25 @@ begin
   assert (select count(*) from public.laboratorios_personalizados where estancia_id = e and anulado_en is null) = 2;
 end $$;
 
+-- ── 4d. La regla de la captura (1430): lo que tiene su renglón va ahí; lo que solo se parece se pregunta ──
+do $$
+declare
+  e uuid := pg_temp.k('e3'); p uuid; antes int;
+  otro constant text := '[{"nombre": "%s", "valor": "%s", "de": "%s"%s}]';
+begin
+  p := pg_temp.viejo(e, 'Labs', 'Glucemia 260, Hb pre 6.5', 2);
+  select count(*) into antes from public.laboratorios_personalizados where estancia_id = e;
+  assert pg_temp.falla(p, '{}', format(otro, 'Glucemia', '260', 'Glucemia 260', '')::jsonb) like '22023: Glucemia ya tiene su renglón%';
+  assert pg_temp.falla(p, '{}', format(otro, 'Glucemia', '260', 'Glucemia 260', ', "confirmado": true')::jsonb)
+         like '22023: Glucemia ya tiene su renglón%', 'ni confirmado';
+  assert pg_temp.falla(p, '{}', format(otro, 'Hb pre', '6.5', 'Hb pre 6.5', '')::jsonb) like '22023: Di qué resultado es «Hb pre»%';
+  assert pg_temp.texto(e) = 'Glucemia 260, Hb pre 6.5'
+         and (select count(*) from public.laboratorios_personalizados where estancia_id = e) = antes, 'nada a medias';
+  perform pg_temp.pasar(p, '{}', format(otro, 'Hb pre', '6.5', 'Hb pre 6.5', ', "confirmado": true')::jsonb);
+  perform pg_temp.pasar(p, '{"glucosa": 260, "de": {"glucosa": "Glucemia 260"}}');
+  assert pg_temp.texto(e) = 'nada', pg_temp.texto(e);
+end $$;
+
 -- ── 5. Solo foto: se avisa y se captura a mano ──────────────────────────────────────────
 do $$
 declare e uuid := pg_temp.k('e'); p uuid;
