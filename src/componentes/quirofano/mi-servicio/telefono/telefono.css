@@ -141,6 +141,16 @@
   margin: 8px 16px 0;
 }
 
+/* El aviso, sobre lo que se va a colocar: ocupa su lugar y no tapa ningún espacio. */
+.mst .mst-aviso-abajo:not(:empty) {
+  flex: none;
+  padding-block: 8px;
+}
+.mst .mst-aviso-abajo > [role="status"] {
+  position: relative;
+  bottom: auto;
+}
+
 /* ── Selector de días, banda del día, avisos ──────────────────────────── */
 .mst-dias .mt-dia {
   min-height: 56px;

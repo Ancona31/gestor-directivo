@@ -9,7 +9,6 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
-  useTransition,
   type CSSProperties,
   type ReactNode,
 } from "react";
@@ -170,6 +169,8 @@ import { useSinPisar, type ConVisto, type LoVisto } from "../useSinPisar";
 import { vistoDeLugar } from "@/lib/dominio/quirofano/lugar";
 import type { OpSinPisar } from "@/lib/dominio/quirofano/mi-servicio/sin-pisar";
 import { useAlSoltarLlegada } from "../useAlSoltarLlegada";
+import { useEnCurso } from "../useEnCurso";
+import { trasElDobleToque } from "../util";
 import {
   SelectorDias,
   VistaDiaTel,
@@ -201,6 +202,8 @@ export function useModoMs(): ModoPantalla {
 type Aviso = {
   titulo: string;
   mensaje?: string;
+  /** De qué paciente es: puede haber ya otra tomada. */
+  deQuien?: string;
   tono: "verde" | "naranja" | "rojo" | "acento";
   deshacer?: boolean;
   /** Se queda hasta que se toca o llega otro. */
@@ -216,7 +219,17 @@ type Pregunta = {
   destructiva?: boolean;
   hacer: () => void;
 };
-type PideCodigo = { ref: RefMs; complemento: string; falta: FaltaCodigo; seguir: () => void };
+type PideCodigo = {
+  ref: RefMs;
+  paciente: PacienteMesa;
+  complemento: string;
+  falta: FaltaCodigo;
+  seguir: () => void;
+};
+/** Al contestarla puede haber ya otra tomada: dice de quién es. */
+const preguntaDe = (quien: string | undefined, texto: string) =>
+  quien ? `${quien}. ${texto}` : texto;
+const nombreDe = (p: PacienteMesa) => p.nombre ?? p.iniciales;
 type Moviendo = { c: CirugiaMs; completo: boolean };
 type Levantada = {
   paciente: PacienteMesa;
@@ -294,6 +307,12 @@ export function MiServicioTelefono({
     (a: Omit<Aviso, "n">) => setAviso((v) => ({ ...a, n: (v?.n ?? 0) + 1 })),
     [],
   );
+  const numeroAviso = aviso?.n;
+  /** Solo ese: «Revisar» ya puso otro en su lugar. Estable: si cambiara en cada repintado, su tiempo volvería a empezar. */
+  const cerrarAviso = useCallback(
+    () => setAviso((a) => (a?.n === numeroAviso ? null : a)),
+    [numeroAviso],
+  );
 
   const fallo = useCallback(
     (
@@ -301,15 +320,23 @@ export function MiServicioTelefono({
       revisar?: () => void,
       /** La que ya se veía en su lugar regresó: el motivo se queda hasta que se lea. */
       regreso = false,
+      deQuien?: string,
     ) =>
       seQueda(r)
         ? avisar({
             titulo: r.mensaje,
+            deQuien,
             tono: "naranja",
             fijo: true,
             revisar: r.pista === SIN_SABER ? revisar : undefined,
           })
-        : avisar({ titulo: "No se pudo", mensaje: r.mensaje, tono: "rojo", fijo: regreso }),
+        : avisar({
+            titulo: "No se pudo",
+            mensaje: r.mensaje,
+            deQuien,
+            tono: "rojo",
+            fijo: regreso,
+          }),
     [avisar],
   );
   /** Lo que se ve: lo leído con lo que se está guardando ya en su lugar. */
@@ -368,7 +395,7 @@ export function MiServicioTelefono({
   const [pideCodigo, setPideCodigo] = useState<PideCodigo | null>(null);
   const [errorFicha, setErrorFicha] = useState<string | null>(null);
   const [pila, setPila] = useState<PasoDeshacer[]>([]);
-  const [ocupado, iniciar] = useTransition();
+  const [ocupado, iniciar] = useEnCurso();
   const conCodigo = useRef(new Set<string>());
   const cuerpo = useRef<HTMLDivElement>(null);
 
@@ -423,10 +450,22 @@ export function MiServicioTelefono({
   const dudas = useRef(new Set<string>());
   /**
    * Guarda sin afirmar lo que no se sabe (si se pierde la respuesta, primero mira si quedó), en su turno,
-   * y vuelve a leer. Con `adelanto`, la cirugía ya se ve en su lugar. Llamarla FUERA de una transición: lo
-   * que se pinta adentro espera a que termine.
+   * y vuelve a leer. Con `adelanto`, la cirugía ya se ve en su lugar.
    */
   const leida = datos.lectura;
+  const deQuien = useCallback(
+    (op: OpSinPisar): string | undefined => {
+      const p =
+        op.op === "programar"
+          ? [...cola.piso, ...cola.externa, ...cola.suspendidas].find((x) => x.ref.id === op.ref.id)
+              ?.paciente
+          : "programacionId" in op && lectura
+            ? cirugiaPorId(lectura, op.programacionId)?.paciente
+            : undefined;
+      return p && nombreDe(p);
+    },
+    [cola, lectura],
+  );
   const guardar = useCallback(
     <T extends object>(
       op: OpSinPisar,
@@ -448,11 +487,12 @@ export function MiServicioTelefono({
             pista: o.pista,
             dudas: dudas.current,
             soloRevisar: o.soloRevisar,
-            alRevisar: () => avisar({ titulo: REVISANDO, tono: "naranja", fijo: true }),
+            alRevisar: () =>
+              avisar({ titulo: REVISANDO, deQuien: deQuien(op), tono: "naranja", fijo: true }),
           }),
         ),
       ),
-    [leida, lectura, enFila, sinPisar, avisar],
+    [leida, lectura, enFila, sinPisar, avisar, deQuien],
   );
   /** Cómo se pinta esa operación mientras se guarda; null si no mueve nada a la vista. */
   const adelantoDe = useCallback(
@@ -561,6 +601,8 @@ export function MiServicioTelefono({
   const deshacer = useCallback(
     async (paso: PasoDeshacer, sinProtocolo = false, soloRevisar = false) => {
       const inv = inverso(paso);
+      const suya = llegadaDeAhora.current;
+      const quien = deQuien(inv);
       // El festivo ya se había confirmado; lo clínico (sin protocolo, laboratorios) se vuelve a preguntar.
       const r = await correr(
         inv.op === "programar"
@@ -573,46 +615,67 @@ export function MiServicioTelefono({
       if (r.ok) {
         const x = idCreado(paso, r);
         if (x) setPila((p) => cambiarIdEnPila(p, x.viejo, x.nuevo));
-        avisar({ titulo: "Deshecho", tono: "acento" });
+        avisar({ titulo: "Deshecho", deQuien: quien, tono: "acento" });
       } else if (r.choque) {
         // La tarjeta ya dijo qué hay y quién la cambió.
-      } else if ((r.codigo === "sin_protocolo" || r.codigo === "labs_alterados") && !sinProtocolo)
+      } else if (
+        (r.codigo === "sin_protocolo" || r.codigo === "labs_alterados") &&
+        !sinProtocolo &&
+        suya === llegadaDeAhora.current
+      )
         setPregunta({
           titulo:
             r.codigo === "labs_alterados" ? "Laboratorios alterados" : "Sin protocolo completo",
-          mensaje: `${r.mensaje} ¿La programas de todos modos?`,
+          mensaje: preguntaDe(quien, `${r.mensaje} ¿La programas de todos modos?`),
           etiqueta: "Programar",
           hacer: () => void deshacerRef.current(paso, true),
         });
       else if (seQueda(r)) {
-        fallo(r, () => void deshacerRef.current(paso, sinProtocolo, true));
+        fallo(r, () => void deshacerRef.current(paso, sinProtocolo, true), false, quien);
         if (r.pista === NO_QUEDO) setPila((p) => apilar(p, paso));
       } else
         avisar({
           titulo: "Ya no se puede deshacer",
           mensaje: r.codigo === "ocupado" ? "Ese lugar se ocupó." : r.mensaje,
+          deQuien: quien,
           tono: "rojo",
         });
     },
-    [correr, avisar, fallo],
+    [correr, avisar, fallo, deQuien],
   );
   const deshacerRef = useRef(deshacer);
   useEffect(() => {
     deshacerRef.current = deshacer;
   }, [deshacer]);
+  /** Un toque deshace uno: el segundo de un doble toque no sigue con el de antes. */
+  const deshaciendo = useRef(false);
   const deshacerUltimo = useCallback(async () => {
     const paso = pila[pila.length - 1];
-    if (!paso) return;
+    if (!paso || deshaciendo.current) return;
+    deshaciendo.current = true;
+    const inicio = Date.now();
     setPila((p) => p.slice(0, -1));
-    await deshacer(paso);
+    try {
+      await deshacer(paso);
+    } finally {
+      await trasElDobleToque(inicio);
+      deshaciendo.current = false;
+    }
   }, [pila, deshacer]);
 
   const hecho = useCallback(
-    (paso: PasoDeshacer | null, titulo: string, mensaje?: string, avisos: string[] = []) => {
+    (
+      paso: PasoDeshacer | null,
+      titulo: string,
+      mensaje?: string,
+      avisos: string[] = [],
+      quien?: string,
+    ) => {
       if (paso) setPila((p) => apilar(p, paso));
       avisar({
         titulo,
         mensaje: [mensaje, ...avisos].filter(Boolean).join(" · ") || undefined,
+        deQuien: quien,
         tono: avisos.length ? "naranja" : "verde",
         deshacer: !!paso,
       });
@@ -632,6 +695,7 @@ export function MiServicioTelefono({
     if (item.sinCodigo && !conCodigo.current.has(item.ref.id) && !o.soloRevisar) {
       setPideCodigo({
         ref: item.ref,
+        paciente: item.paciente,
         complemento: item.complemento,
         falta: { operacion: true, diagnostico: false },
         seguir: () => programarItem(item, lugar, duracionMin, o),
@@ -683,11 +747,12 @@ export function MiServicioTelefono({
       if (!r.ok) {
         if (r.choque) return;
         // Ya llegó otra de «Programar»: de esta solo se dice por qué no quedó.
-        if (suya !== llegadaDeAhora.current && !seQueda(r)) return fallo(r, undefined, true);
+        if (suya !== llegadaDeAhora.current && !seQueda(r))
+          return fallo(r, undefined, true, deQuien(op));
         if (r.codigo === "festivo")
           return setPregunta({
             titulo: `Es ${lectura.festivos[lugar.fecha] ?? "día festivo"}`,
-            mensaje: "Se puede, pero confírmalo.",
+            mensaje: preguntaDe(nombreDe(item.paciente), "Se puede, pero confírmalo."),
             etiqueta: "Programar",
             hacer: () => programarItem(item, lugar, duracionMin, { ...o, festivoOk: true, visto }),
           });
@@ -695,7 +760,10 @@ export function MiServicioTelefono({
           return setPregunta({
             titulo:
               r.codigo === "labs_alterados" ? "Laboratorios alterados" : "Sin protocolo completo",
-            mensaje: `${r.mensaje} ¿La programas de todos modos?`,
+            mensaje: preguntaDe(
+              nombreDe(item.paciente),
+              `${r.mensaje} ¿La programas de todos modos?`,
+            ),
             etiqueta: "Programar",
             hacer: () =>
               programarItem(item, lugar, duracionMin, { ...o, sinProtocolo: true, visto }),
@@ -703,6 +771,7 @@ export function MiServicioTelefono({
         if (r.codigo === "procedimiento" || r.codigo === "diagnostico")
           return setPideCodigo({
             ref: item.ref,
+            paciente: item.paciente,
             complemento: item.complemento,
             falta: {
               operacion: r.codigo === "procedimiento",
@@ -714,6 +783,7 @@ export function MiServicioTelefono({
           r,
           () => programarItem(item, lugar, duracionMin, { ...o, visto, soloRevisar: true }),
           true,
+          deQuien(op),
         );
       }
       hecho(
@@ -730,6 +800,7 @@ export function MiServicioTelefono({
         "Programada",
         `${sala(lugar.salaId)} · ${r.inicio ? textoHorasIso(r.inicio, r.fin, lectura.zona) : ""}`,
         r.avisos,
+        nombreDe(item.paciente),
       );
     });
   }
@@ -768,19 +839,28 @@ export function MiServicioTelefono({
       },
     );
     if (!o.soloRevisar) setMoviendo(null);
+    const suya = llegadaDeAhora.current;
     iniciar(async () => {
       const r = await guardado;
       if (!r.ok) {
         if (r.choque) return;
+        // Ya llegó otra de «Programar»: de esta solo se dice por qué no quedó.
+        if (suya !== llegadaDeAhora.current && !seQueda(r))
+          return fallo(r, undefined, true, nombreDe(m.c.paciente));
         if (r.codigo === "festivo")
           return setPregunta({
             titulo: `Es ${lectura.festivos[lugar.fecha] ?? "día festivo"}`,
-            mensaje: "Se puede, pero confírmalo.",
+            mensaje: preguntaDe(nombreDe(m.c.paciente), "Se puede, pero confírmalo."),
             etiqueta: "Mover",
             hacer: () => moverA(m, lugar, { festivoOk: true, visto }),
           });
         setErrorFicha(r.mensaje);
-        return fallo(r, () => moverA(m, lugar, { ...o, soloRevisar: true }), true);
+        return fallo(
+          r,
+          () => moverA(m, lugar, { ...o, soloRevisar: true }),
+          true,
+          nombreDe(m.c.paciente),
+        );
       }
       setErrorFicha(null);
       hecho(
@@ -795,6 +875,7 @@ export function MiServicioTelefono({
           : "Movida",
         `${sala(lugar.salaId)} · ${r.inicio ? textoHorasIso(r.inicio, r.fin, lectura.zona) : ""}`,
         r.avisos,
+        nombreDe(m.c.paciente),
       );
     });
   }
@@ -865,7 +946,7 @@ export function MiServicioTelefono({
         // Con la X la ficha sigue; al dejar lo de ahora se vuelve a leer y se ve.
         if (r.choque) return;
         setErrorFicha(r.mensaje);
-        return fallo(r, () => quitarFecha(c, { soloRevisar: true }));
+        return fallo(r, () => quitarFecha(c, { soloRevisar: true }), false, nombreDe(c.paciente));
       }
       setFichaId(null);
       hecho(
@@ -893,6 +974,9 @@ export function MiServicioTelefono({
         (r as { suspendida?: boolean }).suspendida
           ? "Volvió a «Suspendidas»"
           : "Volvió a «Por programar»",
+        undefined,
+        [],
+        nombreDe(c.paciente),
       );
     });
   }
@@ -914,7 +998,8 @@ export function MiServicioTelefono({
       if (!r.ok) {
         if (r.choque) return;
         setErrorFicha(r.mensaje);
-        if (seQueda(r)) fallo(r, () => duracion(c, min, { soloRevisar: true }));
+        if (seQueda(r))
+          fallo(r, () => duracion(c, min, { soloRevisar: true }), false, nombreDe(c.paciente));
         return;
       }
       setAviso((a) => (a?.titulo === REVISANDO ? null : a));
@@ -1224,7 +1309,8 @@ export function MiServicioTelefono({
           undefined,
           r.avisos,
         );
-      } else if (!r.choque) fallo(r, () => void contexto.ejecutar(op, { ...o, soloRevisar: true }));
+      } else if (!r.choque)
+        fallo(r, () => void contexto.ejecutar(op, { ...o, soloRevisar: true }), false, deQuien(op));
       return r;
     },
     deshacerUltimo,
@@ -1789,6 +1875,46 @@ export function MiServicioTelefono({
 
   const fichaTurno = ficha && lectura ? turnoDeProgramacion(lectura, ficha.programacionId) : null;
 
+  // En el teléfono, el que se queda con alguien por colocar: arriba taparía los días que hay que tocar. Al soltarla no se
+  // mueve. El que se va solo sigue arriba: abajo dejaría sin lugar al calendario en los más chicos.
+  const [lugarAviso, setLugarAviso] = useState({ n: 0, abajo: false });
+  if (aviso) {
+    const abajo =
+      telefono &&
+      !!aviso.fijo &&
+      (!!tomaTelefono || (lugarAviso.n === aviso.n && lugarAviso.abajo));
+    if (lugarAviso.n !== aviso.n || lugarAviso.abajo !== abajo)
+      setLugarAviso({ n: aviso.n, abajo });
+  }
+  const avisoAbajo = telefono && lugarAviso.abajo;
+  const notificacion = (
+    <Notificacion
+      key={aviso?.n}
+      visible={!!aviso}
+      alCerrar={cerrarAviso}
+      titulo={aviso?.titulo ?? ""}
+      mensaje={aviso?.mensaje}
+      deQuien={aviso?.deQuien}
+      icono={aviso?.tono === "rojo" ? "error" : aviso?.tono === "naranja" ? "atencion" : "exito"}
+      tono={aviso?.tono ?? "verde"}
+      duracion={aviso?.fijo ? 0 : 5000}
+      posicion={avisoAbajo ? "abajo" : "pantalla"}
+      accion={
+        aviso?.deshacer
+          ? {
+              etiqueta: "Deshacer",
+              alElegir: () => {
+                setAviso(null);
+                void deshacerUltimo();
+              },
+            }
+          : aviso?.revisar
+            ? { etiqueta: "Revisar", alElegir: aviso.revisar }
+            : undefined
+      }
+    />
+  );
+
   return (
     <ContextoMs.Provider value={contexto}>
       <section
@@ -1835,6 +1961,7 @@ export function MiServicioTelefono({
         {telefono ? (
           <>
             {pantallaTelefono()}
+            {avisoAbajo ? <div className="mst-aviso-abajo">{notificacion}</div> : null}
             {tomaTelefono ?? (
               <PieTelefono>
                 {puede ? (
@@ -2000,6 +2127,16 @@ export function MiServicioTelefono({
             zona={lectura?.zona ?? carga.zona}
             alCambiar={() => void datos.recargar()}
             alCancelar={() => setPideCodigo(null)}
+            alFallar={(mensaje) => {
+              if (pideAhora.current !== pideCodigo)
+                avisar({
+                  titulo: "No se guardó el código",
+                  mensaje,
+                  deQuien: nombreDe(pideCodigo.paciente),
+                  tono: "naranja",
+                  fijo: true,
+                });
+            }}
             alListo={() => {
               // Su código ya quedó, aunque no siga: no se vuelve a pedir.
               if (pideCodigo.falta.operacion) conCodigo.current.add(pideCodigo.ref.id);
@@ -2028,30 +2165,7 @@ export function MiServicioTelefono({
           },
         ]}
       />
-      <Notificacion
-        key={aviso?.n}
-        visible={!!aviso}
-        // Solo este: «Revisar» ya puso otro en su lugar.
-        alCerrar={() => setAviso((a) => (a?.n === aviso?.n ? null : a))}
-        titulo={aviso?.titulo ?? ""}
-        mensaje={aviso?.mensaje}
-        icono={aviso?.tono === "rojo" ? "error" : aviso?.tono === "naranja" ? "atencion" : "exito"}
-        tono={aviso?.tono ?? "verde"}
-        duracion={aviso?.fijo ? 0 : 5000}
-        accion={
-          aviso?.deshacer
-            ? {
-                etiqueta: "Deshacer",
-                alElegir: () => {
-                  setAviso(null);
-                  void deshacerUltimo();
-                },
-              }
-            : aviso?.revisar
-              ? { etiqueta: "Revisar", alElegir: aviso.revisar }
-              : undefined
-        }
-      />
+      {avisoAbajo ? null : notificacion}
     </ContextoMs.Provider>
   );
 }
