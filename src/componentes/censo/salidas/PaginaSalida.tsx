@@ -532,7 +532,7 @@ async function pantallaDelEmbudo(
         camaActual: f.cama,
         yaSeFue,
       };
-      // Con cirugía programada, la alerta dice el día y pide el motivo (1460); sin ella, nada cambia.
+      // Con cirugía programada, la alerta dice el día y pide el motivo (1461); sin ella, nada cambia.
       return <EgresoDelPaciente p={p} contexto={contexto} cirugias={cirugias} />;
     }
     case "alta-demorada":

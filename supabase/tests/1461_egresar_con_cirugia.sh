@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Egresar y deshacer con cirugía programada (1460) a la vez que otra persona toca ese lugar: dos conexiones psql de verdad y las
+# Egresar y deshacer con cirugía programada (1461) a la vez que otra persona toca ese lugar: dos conexiones psql de verdad y las
 # funciones que llama la pantalla de Piso. Quien llega segundo espera a que el primero termine de guardar.
 # Uso: BD_LOCAL=<base> supabase/tests/1447_egresar_con_cirugia.sh   (la base ya con migraciones)
 # Crea una unidad con ids al azar y la borra al terminar (lib/barrer_unidades.sql). Todo inventado.

@@ -243,7 +243,7 @@ describe("historial del pase", () => {
     });
   });
 
-  it("la suspensión dice su motivo en palabras, no la clave (1460)", () => {
+  it("la suspensión dice su motivo en palabras, no la clave (1461)", () => {
     const de = (causa: string, detalle: string | null = null) =>
       armarHistorialPase(
         [

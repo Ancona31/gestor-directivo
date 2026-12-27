@@ -584,7 +584,7 @@ export function EmbudoEgreso({
 }: {
   p: PacienteSalida;
   contexto: ContextoEgreso;
-  /** Lo que cambió con su cirugía mientras se egresaba (1460). */
+  /** Lo que cambió con su cirugía mientras se egresaba (1461). */
   aviso?: ReactNode;
 }) {
   const borrador = useBorradorSalida(p, "egreso", "Egreso");

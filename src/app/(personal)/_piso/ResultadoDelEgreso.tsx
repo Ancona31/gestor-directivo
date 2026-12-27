@@ -2,7 +2,7 @@
 
 /**
  * Tarjeta con lo que quedó al egresar a quien tenía cirugía programada: «Se canceló», con «Deshacer»; y, al deshacer, si la cirugía
- * regresó a su lugar o quedó por programar (1460, maqueta egresar-con-cirugia c, d y e). Va en el marco del personal, encima de la
+ * regresó a su lugar o quedó por programar (1461, maqueta egresar-con-cirugia c, d y e). Va en el marco del personal, encima de la
  * pantalla a la que se regresó.
  */
 import { useId, useState, useTransition } from "react";

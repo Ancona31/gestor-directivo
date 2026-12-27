@@ -150,7 +150,7 @@ export async function egresarAccion(
 
 /**
  * Deshacer ese egreso: el que contestó `egresarAccion` o el que se ve en «Egresos de hoy». Contesta la cama con la que
- * volvió (null: en espera) y qué pasó con su cirugía (1460). El de otra persona, solo confirmado; pasado el corte de las 07:00, solo el jefe (1376).
+ * volvió (null: en espera) y qué pasó con su cirugía (1461). El de otra persona, solo confirmado; pasado el corte de las 07:00, solo el jefe (1376).
  */
 export async function deshacerEseEgresoAccion(
   estanciaId: string,
