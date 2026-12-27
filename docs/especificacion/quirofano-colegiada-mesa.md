@@ -285,7 +285,9 @@ Aprobada por Ángel sobre la maqueta «Programación oficial» (22-dic). Pantall
     «Sin conexión» y «Reintentar». Los datos no vienen en el código de la página: se piden aparte.
   - **Rápido desde un teléfono:** la primera lectura se pide desde el principio y se pinta sin esperar al
     programa de la página (`adelanto.ts`). Ese adelanto se quita solo a los 15 segundos si el programa no toma
-    el control. El logo se pide aparte y no detiene los nombres. Sin JavaScript, la página lo dice.
+    el control, con «Reintentar». Con el enlace apagado, o si no llegó respuesta, también lo dice sin el
+    programa, con las mismas palabras. El logo se pide aparte y no detiene los nombres. Sin JavaScript, la
+    página lo dice.
   - **Protección:** la base guarda solo la huella del token (`privado.programacion_enlaces`). El vigente abre
     siempre; el freno por origen es para quien prueba enlaces que nunca existieron. Cada lectura con datos
     queda registrada. Al robot que arma la vista previa de un mensaje se le entrega solo el título. Sin caché,
