@@ -9,6 +9,8 @@ import type { Page } from "@playwright/test";
  *  - encimados: dos palabras visibles cuyas cajas se cruzan;
  *  - la página se sale a lo ancho.
  * Se salta lo oculto a lectores (aria-hidden), lo solo para lectores (sr-only) y la hoja impresa.
+ * El nombre de quien entró, abajo en la barra lateral, se recorta con «…» a propósito según lo largo que
+ * sea (completo al pasar el cursor y para lectores): solo ese elemento no cuenta como recorte.
  * Con `selector`, mira solo ese bloque (si existe).
  */
 export async function colisiones(page: Page, selector?: string): Promise<string[]> {
@@ -35,6 +37,7 @@ export async function colisiones(page: Page, selector?: string): Promise<string[
         (n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim(),
       );
       if (!tieneTexto) continue;
+      if (el.matches("nav[aria-label='Secciones'] a[aria-label$=': Mi acceso'] b")) continue;
       const e = getComputedStyle(el);
       if (el.scrollWidth > el.clientWidth + 1 && e.overflowX !== "visible")
         fallas.push(`recortado: «${el.textContent?.trim().slice(0, 50)}»`);

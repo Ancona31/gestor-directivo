@@ -9,6 +9,7 @@ import { rotuloTurno } from "@/lib/dominio/quirofano/mesa/horario";
 import { textoColocada, textoMarca } from "@/lib/dominio/quirofano/mi-servicio/fechas";
 import type { CirugiaMs } from "@/lib/dominio/quirofano/mi-servicio/tipos";
 import { ETIQUETA_TIEMPO_SALA } from "@/lib/dominio/quirofano/tiempo-sala";
+import { textoDeFalta } from "@/lib/dominio/quirofano/texto-falta";
 import { RUTA_CIERRE } from "@/lib/navegacion/bloques";
 import { BurbujaAlergias } from "../alergias/BurbujaAlergias";
 import { RanuraRequisitos } from "../mesa/RanuraRequisitos";
@@ -57,6 +58,12 @@ export function FichaMs({ cirugia: c, alCerrar }: { cirugia: CirugiaMs; alCerrar
     <MaterialFichaMs cirugia={c} puede={m.puede} marca={l.generadoEn} alGuardar={m.refrescar} />
   );
   const [duracion, setDuracion] = useState(c.duracionMin);
+  // La ficha sigue abierta aunque otra persona cambie el tiempo: no se pierde lo que se está escribiendo.
+  const [leida, setLeida] = useState(c.duracionMin);
+  if (leida !== c.duracionMin) {
+    setLeida(c.duracionMin);
+    setDuracion(c.duracionMin);
+  }
   const sala = l.salas.find((s) => s.id === c.salaId)?.nombre ?? "Sala";
   const nombre = c.paciente.nombre ?? c.paciente.iniciales;
   const viva = c.estadoChip === "programada";
@@ -91,7 +98,7 @@ export function FichaMs({ cirugia: c, alCerrar }: { cirugia: CirugiaMs; alCerrar
   const avisos: string[] = [];
   if (c.protocoloIncompleto.length)
     avisos.push(
-      `Protocolo incompleto: falta ${c.protocoloIncompleto.join(", ")}. En tu sala propia queda programada con este aviso; para apartar en la colegiada sí se exige completo.`,
+      `Protocolo incompleto: ${textoDeFalta(c.protocoloIncompleto, "sigue")}. En tu sala propia queda programada con este aviso; para apartar en la colegiada sí se exige completo.`,
     );
   if (c.horaFija)
     avisos.push("Su hora se puso antes de los espacios: al moverla entra a la cadena.");

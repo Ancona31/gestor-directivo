@@ -42,6 +42,7 @@ import {
 import {
   decisionEntrega,
   decisionesAltasDetenidas,
+  decisionesDeCirugiasPorEgreso,
   decisionesCompletas,
   decisionesDeAcceso,
   decisionesDeRelojes,
@@ -430,6 +431,7 @@ export async function leerTableroDelServicio(): Promise<DatosTableroServicio> {
           zona: pared,
         })
       : []),
+    ...decisionesDeCirugiasPorEgreso(accesos?.cirugias ?? [], hoy, pared),
   ]);
 
   // Piso.

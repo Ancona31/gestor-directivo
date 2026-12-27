@@ -58,6 +58,7 @@ insert into valores values
   ('fn_guardar_empresa_proveedora', '{"p_correo": "correo@ejemplo.invalid", "p_nombre": "Empresa Nueva"}'),
   ('fn_guardar_juego_material', '{"p_claves": "{060.046.0315}"}'),
   ('fn_guardar_sala', '{"p_datos": {"orden": 2}}'),
+  ('fn_guardar_servicio_hospital', '{"p_datos": {"opera": true}}'),
   ('fn_guardar_sistema_material', '{"p_renglones": [{"clave": "060.046.0315", "cantidad": 1, "tipo": "pieza", "juego_id": "$1"}], "p_region": "Cadera", "p_para": "Fractura"}'),
   ('fn_ingresar_paciente', '{"p_diagnostico_cie10": "S72.0", "p_diagnostico_texto": "Fractura de cadera", "p_medico_tratante_id": "$4", "p_cirugia_id": null, "p_lado": "derecho", "p_nss": "9900000009", "p_agregado": "1M1980OR"}'),
   ('fn_intercambiar', '{"p_b": "$2"}'),
@@ -95,6 +96,7 @@ insert into valores values
   ('fn_programar_con_labs_alterados', '{"p_motivo": "urgencia"}'),
   ('fn_programar_sin_protocolo', '{"p_motivo": "urgencia"}'),
   ('fn_puede_instalar_cuenta', '{"persona": "$4"}'),
+  ('fn_pasar_a_laboratorios', '{"p_fijos": {"hb": 12, "de": {"hb": "Hb 12"}}, "p_otros": []}'),
   ('fn_puede_instalar_suplente', '{"persona": "$4"}'),
   ('fn_quitar_espera_colegiada', '{"persona": "$6"}'),
   ('fn_reasignar_medico_tratante', '{"p_medico": "$4"}'),
@@ -142,6 +144,9 @@ insert into sin_comparar values
   ('fn_anotar_pendiente', 'solo crea; no recibe ids'),
   ('fn_solicitar_externa', 'solo crea; un procedimiento que no es del servicio se ignora'),
   ('fn_alta_proveedores_en_bloque', 'solo crea; la referencia es un dato que guarda, no busca con ella'),
+  ('fn_enlace_de_la_tele', 'el id que recibe es el de la dirección nueva; la vista solo se compara con la del servicio de la sesión'),
+  ('fn_limite_de_turnos', 'guarda un ajuste del servicio de la sesión: no recibe ids'),
+  ('fn_mensaje_de_turnos', 'guarda un ajuste del servicio de la sesión: no recibe ids'),
   ('fn_programacion_enlace', 'el id que recibe es el del enlace nuevo; el visto solo se compara con el del hospital de la sesión'),
   ('registrar_lectura', 'anota en la bitácora propia el id que recibe; no busca con él'),
   ('declarar_personal', 'ya no declara a nadie: siempre rechaza'),
@@ -168,7 +173,7 @@ create temp table del_hospital on commit drop as
     fn_quitar_servicio_hospital fn_rechazar_solicitudes_colegiada fn_recorrer fn_recorrer_colegiada fn_resolver_cambio
     fn_revisar_compromiso fn_solicitar_cambio fn_solicitar_pendiente mesa_acta_datos mesa_bandeja mesa_cirugias mesa_cola mesa_compromisos
     mesa_configuracion mesa_configuracion_salas mesa_mes mesa_oficial mesa_presentes panel_colegiada mesa_semana quirofano_version
-    solicitudes_de_mi_colegiada tablero_colegiado tramos_quirofano uso_servicio_hospital', '\s+') funcion;
+    fn_sala_renombrar solicitudes_de_mi_colegiada tablero_colegiado tramos_quirofano uso_servicio_hospital', '\s+') funcion;
 
 -- Renglones aparte del 1, uno por servicio: un id se da con su número.
 create temp table renglones (tabla text, datos jsonb, solo_ajenos boolean default false) on commit drop;

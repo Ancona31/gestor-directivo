@@ -23,7 +23,8 @@ export async function leerAccesos(): Promise<LecturaAccesos> {
     headers(),
     leerSolicitudesDeAcceso().catch(() => [] as SolicitudBandeja[]),
   ]);
-  const { personas, colegiada, proveedores, empresas, resumen, direccion, invitacion } = base;
+  const { personas, colegiada, proveedores, empresas, resumen, direccion, invitacion, guardias } =
+    base;
   // Fotos de la gente de Piso del servicio, en un solo lote (la colegiada no tiene foto, 0809).
   const fotos = await fotosDelServicio(
     cliente,
@@ -44,5 +45,6 @@ export async function leerAccesos(): Promise<LecturaAccesos> {
     telegram: await telegramDisponible(),
     invitacion,
     solicitudes,
+    guardias,
   };
 }
