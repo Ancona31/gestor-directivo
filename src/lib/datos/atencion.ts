@@ -4,6 +4,8 @@ import {
   leerQuejas,
   type AccionTele,
   type Atencion,
+  type CambioDeAnuncio,
+  type CambioDelDia,
   type DescartarQueja,
   type DireccionDeHoja,
   type ParteDelHorario,
@@ -12,6 +14,7 @@ import {
 import type { TextosGuardados } from "@/lib/dominio/atencion-incapacidad";
 import type { Visto } from "@/lib/dominio/guardado";
 import type { Json } from "@/tipos/bd";
+import { codigoDeSqlstate } from "./errores";
 import {
   bien,
   mal,
@@ -191,6 +194,34 @@ export async function guardarTextos({ cliente }: SesionJefe, t: TextosDelJefe): 
     p_nuevo: t.nuevo as unknown as Json,
     p_visto: t.visto as unknown as Json,
     p_clave: t.clave,
+  });
+  return error ? (malPorChoque(error) ?? mal(mensajeDeBase(error))) : bien(undefined);
+}
+
+export async function guardarAnuncio({ cliente }: SesionJefe, a: CambioDeAnuncio): Promise<Salida> {
+  const { error } = await cliente.schema("app").rpc("fn_anuncio", {
+    p_id: a.id,
+    p_nuevo: a.nuevo as unknown as Json,
+    p_visto: (a.visto ?? undefined) as unknown as Json,
+    p_clave: a.clave,
+  });
+  if (!error) return bien(undefined);
+  if (error.hint === "tope_anuncios")
+    return mal("Ya hay 20 anuncios. Borra uno para agregar otro.");
+  if (codigoDeSqlstate(error.code) === "no_encontrado")
+    return malRefrescando("Ese anuncio ya no está.");
+  return malPorChoque(error) ?? mal(mensajeDeBase(error));
+}
+
+/** Prende o apaga el que se escribe solo. */
+export async function guardarAnuncioDelDia(
+  { cliente }: SesionJefe,
+  c: CambioDelDia,
+): Promise<Salida> {
+  const { error } = await cliente.schema("app").rpc("fn_anuncio_del_dia", {
+    p_sale: c.nuevo.sale,
+    p_visto: c.visto as unknown as Json,
+    p_clave: c.clave,
   });
   return error ? (malPorChoque(error) ?? mal(mensajeDeBase(error))) : bien(undefined);
 }

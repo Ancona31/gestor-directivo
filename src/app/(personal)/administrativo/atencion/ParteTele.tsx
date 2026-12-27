@@ -1,44 +1,34 @@
 "use client";
 
 import { Boton, clasesBoton } from "@/componentes/ui";
-import { Anuncio } from "@/componentes/atencion/Anuncio";
-import {
-  anuncioDelDia,
-  type Atencion,
-  type EnlaceDeLaTele,
-  type EnlaceDelPaciente,
-} from "@/lib/dominio/atencion";
+import type { Atencion, EnlaceDeLaTele, EnlaceDelPaciente } from "@/lib/dominio/atencion";
 import type { useCambios } from "../../jefatura/_componentes/useCambios";
+import { Anuncios } from "./Anuncios";
 import { DireccionFija } from "./DireccionFija";
+import type { AnuncioAbierto } from "./EditarAnuncio";
 import { HojaDelPaciente } from "./HojaDelPaciente";
 
-/** La tele de la sala, lo que sale solo y su dirección; y la dirección que se le da al paciente. */
+/** La tele de la sala: sus anuncios y su dirección; y la dirección que se le da al paciente. */
 export function ParteTele({
   atencion,
   tele,
   paciente,
   cambios,
+  anuncio,
+  setAnuncio,
 }: {
   atencion: Atencion;
   /** Null: no se pudo leer. */
   tele: EnlaceDeLaTele | null;
   paciente: EnlaceDelPaciente | null;
   cambios: ReturnType<typeof useCambios>;
+  anuncio: AnuncioAbierto | null;
+  setAnuncio: (a: AnuncioAbierto | null) => void;
 }) {
   return (
-    <div className="grid items-start gap-4 md:grid-cols-[minmax(270px,1fr)_minmax(0,1.6fr)]">
-      <figure className="esquina-continua overflow-hidden rounded-grupo bg-superficie">
-        <div className="@container relative aspect-16/10">
-          <div className="absolute inset-0 text-[1.75cqw]">
-            <Anuncio anuncio={anuncioDelDia(atencion)} />
-          </div>
-        </div>
-        <figcaption className="flex justify-between gap-3 px-4 py-3 text-subencabezado">
-          <span>Sale en la tele</span>
-          <span className="text-texto-secundario">Automático</span>
-        </figcaption>
-      </figure>
-      <div className="flex min-w-0 flex-col gap-6">
+    <div className="flex flex-col gap-6">
+      <Anuncios atencion={atencion} cambios={cambios} abierto={anuncio} setAbierto={setAnuncio} />
+      <div className="grid items-start gap-6 lg:grid-cols-2">
         <DireccionFija
           cual="tele"
           titulo="Dirección de la tele"

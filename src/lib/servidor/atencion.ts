@@ -12,6 +12,7 @@ import type {
 import {
   enlaceDeLaTele as conSuClave,
   enlaceDelPaciente as delPaciente,
+  imagenDeLaTele as imagenConToken,
   leerLaTele as leerConToken,
 } from "@/lib/servidor/privilegiado/enlace-de-la-tele";
 import {
@@ -52,6 +53,14 @@ function direccionDeLaSolicitud(id: string, version: number): string | null {
     if (esFaltaDePimienta(e)) return null;
     throw e;
   }
+}
+
+export async function imagenDeLaTele(
+  token: string,
+  ip: string | null,
+  imagen: string,
+): Promise<ArrayBuffer | null> {
+  return imagenConToken(token, ip, imagen);
 }
 
 /** La dirección para el jefe: la mira, la crea o la cambia. `visto`: la que tenía enfrente. */

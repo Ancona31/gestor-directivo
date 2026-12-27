@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
+import { renderToStaticMarkup as pintar } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
+import { ZonaDeLaUnidad } from "@/componentes/ui";
 import { pedidoDe } from "@/lib/material/pedido";
 import type { FilaSistema } from "@/lib/material/sistemas";
 import { borradorDeUsado, materialUsadoDe } from "@/lib/material/usado";
@@ -14,6 +15,10 @@ import {
 import { ChoqueDeMaterial } from "./ChoqueDeMaterial";
 import { EditorOpcion } from "./EditorOpcion";
 import { ElegirSistema } from "./ElegirSistema";
+
+/** Como en la app: todo va dentro de la hora del hospital. */
+const renderToStaticMarkup = (que: ReactNode) =>
+  pintar(<ZonaDeLaUnidad zona="America/Tijuana">{que}</ZonaDeLaUnidad>);
 
 // La tarjeta de choque se monta en un portal; aquí basta con lo que lleva dentro.
 vi.mock("@/componentes/ui/TarjetaModal", () => ({

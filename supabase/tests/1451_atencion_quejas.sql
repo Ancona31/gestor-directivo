@@ -1,4 +1,4 @@
--- 1455 · Quejas: solo con el QR de hoy y una por paciente al día; su turno, la solicitud de cambio de médico con su código, lo que ve
+-- 1451 · Quejas: solo con el QR de hoy y una por paciente al día; su turno, la solicitud de cambio de médico con su código, lo que ve
 -- el jefe y descartarla.
 -- Con dos hospitales (a y b) y otro servicio del «a» (e): por la dirección de uno no se lee ni se toca nada de los demás.
 begin;
