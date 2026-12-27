@@ -30,7 +30,7 @@ delete from public.atencion_personas;
 delete from public.atencion_fechas_vistas;
 delete from public.solicitud_externa_estudios;
 delete from privado.atencion_enlaces;
-update public.pacientes set nombre_completo = 'GAVIOTA LUNA MARÍA', nss = '1234567890', agregado = '1F1990OR', curp = null, fecha_nacimiento = null
+update public.pacientes set nombre_completo = 'GAVIOTA LUNA MARÍA', nss = '1234567890', agregado = '1F1990OR', curp = null, fecha_nacimiento = '1990-01-01'
  where id = any (array[pg_temp.id_de('a'), pg_temp.id_de('b')]);
 update public.cirugias set paciente_id = pg_temp.id_de('a') where id = pg_temp.id_de('e');
 update public.cirugias set estado = 'suspendida', programacion_actual_id = null, origen = 'externa', estancia_id = null, requiere_material = false, prioridad_solicitada = false;
@@ -150,7 +150,7 @@ rollback to traslado;
 -- ── Falleció con otro expediente suyo: ni cómo va, ni su contacto, ni se le escribe ──
 savepoint defuncion;
 set local session_replication_role = replica;
-update public.pacientes o set unidad_id = x.unidad_id, nombre_completo = x.nombre_completo, nss = x.nss, agregado = '1F1990PE', curp = null, fecha_nacimiento = null, fusionado_en_id = null
+update public.pacientes o set unidad_id = x.unidad_id, nombre_completo = x.nombre_completo, nss = x.nss, agregado = '1F1990PE', curp = null, fecha_nacimiento = '1990-01-01', fusionado_en_id = null
   from public.pacientes x where x.id = pg_temp.id_de('a') and o.id = pg_temp.id_de('e');
 set local session_replication_role = origin;
 select pg_temp.entrar('a', 'jefe');
