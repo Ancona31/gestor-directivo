@@ -43,6 +43,7 @@ import type { LecturaCirugias } from "@/lib/dominio/quirofano/mesa/cirugias";
 import { noSabemosSi } from "@/lib/dominio/quirofano/mesa/textos";
 import type { LecturaOficial } from "@/lib/dominio/quirofano/mesa/oficial";
 import { permisosMesa } from "@/lib/dominio/quirofano/mesa/permisos";
+import { textoDeFalta } from "@/lib/dominio/quirofano/texto-falta";
 import { crearClaves } from "./claves";
 import { CapturaCodigo, faltaCodigoDe } from "./CapturaCodigo";
 import { ChipServicio } from "./ChipServicio";
@@ -152,15 +153,15 @@ const ANCHO_FIJO = 1500;
 /** En la junta el moderador lo lleva fijo desde aquí (laptop amplia o proyector). */
 const ANCHO_FIJO_JUNTA = 1300;
 
+const VISTAS: readonly VistaMesaUi[] = ["semana", "dia", "mes", "todos", "compromisos"];
+
 /**
- * La vista con que se monta: la de la dirección si ya cambió sin pasar por el servidor (al plegar o
- * desplegar se monta la otra mesa y sigue en la lista de cirugías); si no, la que leyó el servidor.
+ * Manda la vista que dice la dirección: cambia sin pasar por el servidor y, al volver con «atrás» o al
+ * plegar el aparato, lo que leyó el servidor es de la anterior. Si no la dice, la que se leyó.
  */
-function vistaDeLaDireccion(leida: PropsMesa["vista"], ruta: string): PropsMesa["vista"] {
-  // Al llegar de otra pantalla la dirección aún es la de antes: manda el servidor.
-  if (typeof window === "undefined" || window.location.pathname !== ruta) return leida;
-  const v = new URLSearchParams(window.location.search).get("vista");
-  if (v === "todos") return "todos";
+function vistaDeLaDireccion(consulta: URLSearchParams, leida: PropsMesa["vista"]) {
+  const v = VISTAS.find((x) => x === consulta.get("vista"));
+  if (v) return v;
   return leida === "todos" ? "semana" : leida;
 }
 
@@ -174,7 +175,7 @@ function vistaDeLaDireccion(leida: PropsMesa["vista"], ruta: string): PropsMesa[
  */
 export function Mesa(props: PropsMesa) {
   const angosto = useSyncExternalStore(suscribirAncho, esAngosto, () => false);
-  const ruta = usePathname();
+  const { consulta } = useDireccionPropia();
   return (
     <ProveedorCompromisos lectura={props.lectura}>
       {angosto ? (
@@ -186,7 +187,7 @@ export function Mesa(props: PropsMesa) {
           cirugias={props.cirugias}
           zona={props.zona ?? null}
           inicio={props.dentroDeLaApp ? undefined : props.inicioBarra}
-          vista={vistaDeLaDireccion(props.vista, ruta)}
+          vista={vistaDeLaDireccion(consulta, props.vista)}
           dia={props.dia}
           enlaceSubir={props.enlaceSubir}
           rutaConfiguracion={props.rutaConfiguracion}
@@ -219,18 +220,18 @@ function MesaEscritorio({
 }: PropsMesa) {
   const router = useRouter();
   const ruta = usePathname();
-  const { poner } = useDireccionPropia();
+  const { poner, consulta } = useDireccionPropia();
   const [, iniciar] = useTransition();
   const hoy = hoyDado ?? lectura.generadoEn.slice(0, 10);
   const moderador = lectura.rol === "moderador";
   const juntaViva = moderador && enJunta(lectura.fase);
-  const [vista, setVista] = useState<VistaMesaUi>(() => {
-    const v = vistaDeLaDireccion(vistaInicial, ruta);
-    return v === "todos" && !veLasCirugias(lectura) ? "semana" : v;
-  });
-  const [dia, setDia] = useState(
-    diaInicial && lectura.dias.includes(diaInicial) ? diaInicial : (lectura.dias[0] ?? hoy),
-  );
+  const suVista = vistaDeLaDireccion(consulta, vistaInicial);
+  const vistaPedida = suVista === "todos" && !veLasCirugias(lectura) ? "semana" : suVista;
+  const suDia = consulta.get("dia");
+  const diaPedido = suDia && lectura.dias.includes(suDia) ? suDia : null;
+  const diaLeido = diaInicial && lectura.dias.includes(diaInicial) ? diaInicial : null;
+  const [vista, setVista] = useState<VistaMesaUi>(vistaPedida);
+  const [dia, setDia] = useState(diaPedido ?? diaLeido ?? lectura.dias[0] ?? hoy);
   const [tomada, setTomada] = useState<Tomada | null>(null);
   const [arrastrada, setArrastrada] = useState<Tomada | null>(null);
   const [moviendo, setMoviendo] = useState<string | null>(null);
@@ -265,12 +266,15 @@ function MesaEscritorio({
   const [claves] = useState(crearClaves);
   useEffect(() => claves.olvidar(), [claves, lectura]);
 
-  // Llegó otra vista o día desde la dirección (flechas, Mes): manda lo que leyó el servidor.
-  const [pedida, setPedida] = useState({ vista: vistaInicial, dia: diaInicial });
-  if (pedida.vista !== vistaInicial || pedida.dia !== diaInicial) {
-    setPedida({ vista: vistaInicial, dia: diaInicial });
-    setVista(vistaInicial === "todos" && !veLasCirugias(lectura) ? "semana" : vistaInicial);
-    if (diaInicial && lectura.dias.includes(diaInicial)) setDia(diaInicial);
+  // Cambió la dirección (flechas, Mes, «atrás») o lo que leyó el servidor: se ve lo que dice la dirección.
+  const direccion = consulta.toString();
+  const [pedida, setPedida] = useState({ vista: vistaInicial, dia: diaInicial, direccion });
+  const otraLectura = pedida.vista !== vistaInicial || pedida.dia !== diaInicial;
+  if (otraLectura || pedida.direccion !== direccion) {
+    setPedida({ vista: vistaInicial, dia: diaInicial, direccion });
+    setVista(vistaPedida);
+    const d = diaPedido ?? (otraLectura ? diaLeido : null);
+    if (d) setDia(d);
   }
   // Llegó la mesa con el cambio: lo que se soltó ya está en su lugar.
   const [leida, setLeida] = useState(lectura);
@@ -369,7 +373,7 @@ function MesaEscritorio({
         if (textos.length) avisar(textos.join(" · "));
         return true;
       }
-      avisar(r.mensaje);
+      (op.alFallar ?? avisar)(r.mensaje);
       if (r.codigo === "conflicto" || r.codigo === "ocupado" || r.codigo === "no_existe")
         refrescar();
       return false;
@@ -437,6 +441,11 @@ function MesaEscritorio({
     [lectura.lunes, recordar, router, url],
   );
   const mesVisto = mesInicio ?? inicioDeMes(dia);
+  /** Una vista de lo ya leído, con su dirección. */
+  const verVista = (v: Exclude<VistaMesaUi, "mes">) => {
+    setVista(v);
+    recordar(v === "dia" ? { vista: v, dia } : { vista: v, semana: lectura.lunes });
+  };
   const cambiarVista = (v: VistaMesaUi) => {
     setResaltar(null);
     if (v === "mes") {
@@ -450,8 +459,7 @@ function MesaEscritorio({
       }
       return;
     }
-    setVista(v);
-    recordar(v === "dia" ? { vista: v, dia } : { vista: v, semana: lectura.lunes });
+    verVista(v);
   };
   const mover = (sentido: -1 | 1) => {
     if (vista === "mes") {
@@ -679,7 +687,7 @@ function MesaEscritorio({
           setCajon(false);
           setReabrir(true);
         }
-        if (vista === "mes" || vista === "todos" || vista === "compromisos") setVista("semana");
+        if (vista === "mes" || vista === "todos" || vista === "compromisos") verVista("semana");
       }
     },
     avisar,
@@ -770,9 +778,9 @@ function MesaEscritorio({
             setDerecha(false);
             setCajon(true);
             setResaltar(null);
-            if ((n === 1 || n === 5) && moderador) setVista("todos");
+            if ((n === 1 || n === 5) && moderador) verVista("todos");
             // Paso 2: el Equilibrio va en el panel; al centro, el calendario (Semana si venía de Todos).
-            if (n === 2 && vista === "todos") setVista("semana");
+            if (n === 2 && vista === "todos") verVista("semana");
           }}
           inicio={inicioBarra}
           rutaConfiguracion={rutaConfiguracion}
@@ -1295,7 +1303,7 @@ function HojaDetalle({
             <>
               <dt>Protocolo</dt>
               <dd className="mesa-dd-no">
-                Incompleto: falta {i.protocolo.falta.join(", ")}. No se puede apartar hasta
+                Incompleto: {textoDeFalta(i.protocolo.falta, "sigue")}. No se puede apartar hasta
                 completarlo.
               </dd>
             </>

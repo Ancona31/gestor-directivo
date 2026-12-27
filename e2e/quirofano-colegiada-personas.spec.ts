@@ -108,11 +108,25 @@ function sembrarConPin(servicioId: string, nombre: string, telefono: string): st
 }
 
 const aviso = (page: Page) => page.getByRole("status").filter({ hasText: /\S/ }).last();
+/** «Compartir» del enlace público: la misma hoja que la programación (1394). */
+const hojaEnlace = (page: Page) => page.locator("[data-hoja-compartir]");
+async function abrirEnlace(page: Page) {
+  await page.locator("[data-abrir-compartir]").click();
+  await expect(hojaEnlace(page).locator("[data-cambiar-dia]")).toBeVisible();
+}
+/** Dónde abre el enlace, según la hoja; la deja cerrada. */
+async function rutaDelEnlace(page: Page) {
+  await abrirEnlace(page);
+  const url = (await page.locator("[data-ver-publica]").getAttribute("href"))!;
+  await page.keyboard.press("Escape");
+  await expect(hojaEnlace(page)).toBeHidden();
+  return new URL(url).pathname;
+}
 const ciclo = (page: Page) => page.getByRole("region", { name: "Ciclo de la colegiada" });
 
 /**
  * Abre la carga, siembra una cirugía propuesta de Urología en su semana, inicia y cierra.
- * `enlaceApagado`: antes de cerrar, el moderador ya apagó el enlace de esa colegiada; el cierre lo
+ * `enlaceApagado`: antes de cerrar, el moderador ya apagó el enlace; el cierre lo
  * respeta (decidido por Ángel, 16-dic-2026) y el resumen se queda abierto para revisarlo.
  */
 async function cerrarConUnaCirugia(page: Page, u: string, enlaceApagado = false) {
@@ -143,13 +157,13 @@ async function cerrarConUnaCirugia(page: Page, u: string, enlaceApagado = false)
   await ciclo(page).getByRole("button", { name: "Iniciar la junta" }).click();
   await page.getByRole("button", { name: "Sí, iniciar" }).click();
   await expect(ciclo(page).locator(".qc-fase")).toHaveText("En sesión");
-  if (enlaceApagado)
-    // El moderador lo tuvo y lo apagó (como el interruptor «Enlace activo»): apagar no borra.
-    psql(`insert into privado.colegiada_enlaces (id, unidad_id, servicio_id, ciclo_id, token_hash, version_clave,
-                                                creado_por, caduca_en, apagado_en, apagado_por)
-          select gen_random_uuid(), c.unidad_id, c.servicio_id, c.id, sha256(gen_random_uuid()::text::bytea), 1,
-                 c.cerrada_por, app.colegiada_enlace_caduca(c), now(), null
-            from public.colegiada_ciclos c where c.unidad_id = '${u}' and c.cerrada_en is null`);
+  if (enlaceApagado) {
+    await abrirEnlace(page);
+    await page.locator("[data-apagar-dia]").click();
+    await expect(page.locator("[data-encender-dia]")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.locator("[data-enlace-publico]")).toContainText("Apagado");
+  }
   await ciclo(page).getByRole("button", { name: "Cerrar colegiada" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Cerrar", exact: true }).click();
   await expect(ciclo(page).locator(".qc-fase")).toHaveText("Cerrada");
@@ -282,12 +296,11 @@ test.describe("escritorio 1280", () => {
 
     expect(await colisiones(page)).toEqual([]);
 
-    // Quitar: deja de entrar y de recibir el enlace.
+    // Quitar: deja de entrar. Nadie ha creado el enlace: no se ofrece cambiarlo.
     await editor.getByRole("button", { name: "Quitar de la colegiada" }).click();
-    await page
-      .getByRole("alertdialog")
-      .getByRole("button", { name: "Quitar", exact: true })
-      .click();
+    await expect(confirmar).toContainText("Ya no puede entrar a la colegiada");
+    await expect(confirmar.getByRole("checkbox")).toHaveCount(0);
+    await confirmar.getByRole("button", { name: "Quitar", exact: true }).click();
     await expect(lista.getByText("Dra. Ana Prueba Pech")).toHaveCount(0);
     expect(
       psql(
@@ -312,11 +325,8 @@ test.describe("escritorio 1280", () => {
     await expect(page.locator("[data-acta]")).toContainText("Acta núm.");
     const enlace = page.locator("[data-enlace-publico]");
     await expect(enlace).toContainText("/programacion/");
-    const url = (await enlace.locator(".ea-url").textContent())!.trim();
+    const ruta = await rutaDelEnlace(page);
     expect(psql(`select count(*) from public.colegiada_actas where unidad_id = '${u}'`)).toBe("1");
-    // «Compartir»: sin hoja de compartir (computadora) copia el enlace con su aviso.
-    await enlace.getByRole("button", { name: "Compartir" }).click();
-    await expect(aviso(page)).toContainText("Enlace copiado");
     if (CAPTURAS) await page.screenshot({ path: `${CAPTURAS}/1280-colegiada.png`, fullPage: true });
 
     // El PDF del acta (estética del censo) sale con la sesión.
@@ -333,18 +343,21 @@ test.describe("escritorio 1280", () => {
       permissions: ["clipboard-read", "clipboard-write"],
     });
     const pub = await anonimo.newPage();
-    // Las alergias no viajan en el enlace.
+    // Las alergias no viajan en el enlace: ni en la página ni en lo que pide al abrirse.
     const alergia = "Alergia ficticia que no sale";
     psql(
       `update public.pacientes set sin_alergias_conocidas = false, alergias = '{"${alergia}"}' where unidad_id = '${u}'`,
     );
-    const r = await pub.goto(new URL(url).pathname);
-    const recibido = await r!.text();
+    const datos = pub.waitForResponse((x) => x.url().endsWith("/api/quirofano/programacion"));
+    const r = await pub.goto(ruta);
+    const recibido = await (await datos).text();
     expect(recibido).toContain("Rosa Prueba");
-    expect(recibido).not.toMatch(new RegExp(`${alergia}|alergias`, "i"));
+    for (const texto of [recibido, await r!.text()])
+      expect(texto).not.toMatch(new RegExp(`${alergia}|alergias`, "i"));
     expect(r!.headers()["cache-control"]).toContain("no-store");
     expect(r!.headers()["x-robots-tag"]).toContain("noindex");
     expect(r!.headers()["referrer-policy"]).toBe("no-referrer");
+    expect(r!.headers()["x-frame-options"]).toBe("DENY");
     await expect(pub.getByRole("heading", { name: "Programación quirúrgica" })).toBeVisible();
     const ficha = pub.getByRole("region", { name: "Datos de la cirugía de Rosa Prueba Canché" });
     await expect(ficha).toContainText("12345678903");
@@ -358,12 +371,13 @@ test.describe("escritorio 1280", () => {
     if (CAPTURAS) await pub.screenshot({ path: `${CAPTURAS}/1280-publico.png`, fullPage: true });
 
     // Apagar: ya no abre para nadie (igual que uno inventado).
-    await enlace.getByRole("switch", { name: "Enlace activo" }).click();
-    await expect(aviso(page)).toContainText("Enlace apagado");
+    await abrirEnlace(page);
+    await page.locator("[data-apagar-dia]").click();
+    await expect(hojaEnlace(page)).toContainText("Enlace apagado");
     await pub.reload();
-    await expect(pub.getByRole("heading", { name: "Este enlace ya no está activo" })).toBeVisible();
+    await expect(pub.getByRole("heading", { name: "Este enlace no está activo" })).toBeVisible();
     await pub.goto(`/programacion/${"x".repeat(43)}`);
-    await expect(pub.getByRole("heading", { name: "Este enlace ya no está activo" })).toBeVisible();
+    await expect(pub.getByRole("heading", { name: "Este enlace no está activo" })).toBeVisible();
     await anonimo.close();
   });
 });
@@ -495,8 +509,8 @@ test("enlace apagado antes de cerrar: sigue apagado y se enciende desde el resum
   await cerrarConUnaCirugia(page, u, true);
   const resumen = page.getByRole("dialog", { name: "Colegiada cerrada" });
   const vigentes = () =>
-    psql(`select count(*) from privado.colegiada_enlaces e join public.colegiada_ciclos c on c.id = e.ciclo_id
-           where c.unidad_id = '${u}' and e.apagado_en is null`);
+    psql(`select count(*) from privado.programacion_enlaces
+           where unidad_id = '${u}' and que = 'colegiada' and cambiado_en is null and apagado_en is null`);
   // Cerrar no lo encendió: lo dice en una línea y ofrece encenderlo.
   await expect(resumen).toContainText("El enlace está apagado");
   await expect(resumen.getByRole("button", { name: "Encender enlace" })).toBeVisible();
@@ -557,7 +571,7 @@ test("sin elementos encimados en personas, colegiada y enlace: 1440, 1280, 820 y
   // Alguien con PIN y teléfono: su editor muestra teléfono, equipos y espera del PIN.
   sembrarConPin(j.servicioId, "Dr. Luis Prueba Canul", "9995550188");
   await preparar.reload();
-  const url = (await preparar.locator("[data-enlace-publico] .ea-url").textContent())!.trim();
+  const ruta = await rutaDelEnlace(preparar);
   await preparar.context().close();
   const fallas: string[] = [];
   for (const ancho of [1440, 1280, 820, 390])
@@ -625,7 +639,7 @@ test("sin elementos encimados en personas, colegiada y enlace: 1440, 1280, 820 y
       await page.context().close();
 
       const pub = await contexto(browser, ancho, oscuro);
-      await pub.goto(new URL(url).pathname);
+      await pub.goto(ruta);
       await expect(pub.getByRole("heading", { name: "Programación quirúrgica" })).toBeVisible();
       if (ancho < 600) await pub.getByText("Rosa Prueba Canché").first().click();
       await expect(pub.getByRole("region", { name: /Datos de la cirugía/ })).toBeVisible();

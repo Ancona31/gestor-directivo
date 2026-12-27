@@ -8,13 +8,26 @@
  */
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import { codigoDeSqlstate } from "@/lib/datos/errores";
+import type { EnlaceNuevo } from "@/lib/datos/quirofano/mesa/enlace-dia";
+import { choqueDeError, type Choque, type QuienCambio } from "@/lib/dominio/guardado";
+import type { PersonaVista } from "@/lib/dominio/quirofano/choque-persona";
+import type { Json } from "@/tipos/bd";
+import type { VistoYClave } from "./colegiada-enlace";
+import { vistoYClaveValidos } from "./mesa/comun";
 import {
   personaDeLaBase,
   type Envio,
   type PersonaColegiada,
 } from "@/lib/dominio/quirofano/colegiada-personas";
+import type { EnlaceDia, EnlaceVisto } from "@/lib/dominio/quirofano/mesa/enlace-dia";
 
-export type Fallo = { ok: false; error: string };
+/** `choque`: otra persona ya cambió ese dato; qué hay, quién y cuándo (1444). `codigo`: cambió, sin decir qué. */
+export type Fallo = {
+  ok: false;
+  error: string;
+  codigo?: "conflicto" | "otro";
+  choque?: Choque | null;
+};
 export const NO_SE_PUDO = "No se pudo. Vuelve a intentarlo.";
 export const SIN_MODERADOR =
   "Solo el moderador de la colegiada. Si tu sesión terminó, vuelve a entrar.";
@@ -28,6 +41,7 @@ export function fallo(error: { code?: string; message?: string } | null): Fallo 
     case "conflicto_version":
       return {
         ok: false,
+        codigo: "conflicto",
         error: "Alguien cambió a esta persona mientras la veías. Vuelve a cargar.",
       };
     case "no_encontrado":
@@ -77,8 +91,11 @@ export async function guardarPersona(
   personalId: string,
   cambios: CambiosPersona,
   version: number | null,
+  /** Lo que se toca, como se veía. */
+  x: VistoYClave<Partial<PersonaVista>> = {},
 ): Promise<{ ok: true; persona: PersonaColegiada } | Fallo> {
-  if (!UUID.test(personalId)) return { ok: false, error: "Revisa los datos." };
+  if (!UUID.test(personalId) || !vistoYClaveValidos(x))
+    return { ok: false, error: "Revisa los datos." };
   const d: Record<string, string | null> = {};
   if (cambios.nombre !== undefined) d.nombre = String(cambios.nombre).slice(0, 200);
   if (cambios.papel !== undefined) d.papel = cambios.papel;
@@ -97,20 +114,70 @@ export async function guardarPersona(
     p_personal: personalId,
     p_datos: d,
     p_version: version ?? undefined,
+    p_visto: x.visto as Json | undefined,
+    p_clave: x.clave,
   });
-  if (error || !data) return fallo(error);
+  if (error || !data) {
+    const choque = error && choqueDeError(error);
+    return { ...fallo(error), ...(choque && { choque }) };
+  }
   return { ok: true, persona: personaDeLaBase(data) };
 }
 
-/** «Quitar»: deja de entrar a la colegiada y de recibir el enlace. Lo que hizo queda. */
+/** Lo que contesta «Quitar». */
+export interface PersonaQuitada {
+  ok: true;
+  /** Ya la había quitado otra persona: aquí no se tocó nada, ni el enlace. */
+  yaQuitada: { por: QuienCambio | null; en: string | null } | null;
+  /** Si se pidió cambiar el enlace: cómo quedó, con `choque` si ya no era el que se veía. */
+  enlace: EnlaceDia | null;
+}
+
+type EnlacePorCambiar = { visto: EnlaceVisto; nuevo: EnlaceNuevo } | null;
+const loDelEnlace = (e: EnlacePorCambiar) =>
+  e
+    ? {
+        p_visto: e.visto.id,
+        p_movimiento: e.visto.movimiento,
+        p_hash: e.nuevo.hash,
+        p_version: e.nuevo.version,
+      }
+    : {};
+
+/**
+ * «Quitar»: deja de entrar a la colegiada; lo que hizo queda. Con `enlace`, en el mismo guardado se cambia por
+ * otro el enlace que se tenía a la vista (1415). Repetirlo contesta como la primera vez.
+ */
 export async function quitarPersona(
   cliente: ClienteSupabase,
   personalId: string,
-): Promise<{ ok: true } | Fallo> {
+  enlace: EnlacePorCambiar,
+): Promise<{ ok: true; datos: Record<string, unknown> } | Fallo> {
   if (!UUID.test(personalId)) return { ok: false, error: "Revisa los datos." };
-  const { error } = await cliente
-    .schema("app")
-    .rpc("fn_quitar_persona_colegiada", { p_personal: personalId });
-  if (error) return fallo(error);
-  return { ok: true };
+  const { data, error } = await cliente.schema("app").rpc("fn_quitar_persona_colegiada", {
+    p_personal: personalId,
+    ...loDelEnlace(enlace),
+    ...(enlace ? { p_id: enlace.nuevo.id } : {}),
+  });
+  if (error || !data) return fallo(error);
+  return { ok: true, datos: data as Record<string, unknown> };
+}
+
+/** Quita un nombramiento de moderador (el de fábrica no se quita); `enlace`, igual que arriba. */
+export async function quitarNombramiento(
+  cliente: ClienteSupabase,
+  membresiaId: string,
+  enlace: EnlacePorCambiar,
+): Promise<{ ok: true; datos: Record<string, unknown> } | Fallo> {
+  if (!UUID.test(membresiaId)) return { ok: false, error: "Revisa los datos." };
+  const { data, error } = await cliente.schema("app").rpc("fn_quitar_moderador", {
+    p_id: membresiaId,
+    ...loDelEnlace(enlace),
+    ...(enlace ? { p_enlace: enlace.nuevo.id } : {}),
+  });
+  if (error || !data)
+    return codigoDeSqlstate(error?.code) === "sin_permiso"
+      ? { ok: false, error: "Solo el moderador de la colegiada, para alguien de su colegiada." }
+      : fallo(error);
+  return { ok: true, datos: data as Record<string, unknown> };
 }

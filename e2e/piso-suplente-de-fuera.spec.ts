@@ -10,7 +10,7 @@ import {
   sembrarJefatura,
 } from "./apoyo/supabase";
 
-// El suplente de fuera en Piso (1563): se ofrece como tratante solo en sus fechas; al terminar, sus
+// El suplente de fuera en Piso (1462): se ofrece como tratante solo en sus fechas; al terminar, sus
 // pacientes siguen a su nombre y «Carga por médico» los cuenta con una nota. Datos ficticios.
 test.skip(!haySupabase, motivoSinSupabase);
 test.describe.configure({ timeout: 90_000 });
@@ -61,7 +61,7 @@ for (const ancho of [390, 1280]) {
         desde: dia(-3),
         hasta: hoy,
         suplente: null,
-        fuera: { nombre: SUPLENTE, matricula: "99001563" },
+        fuera: { nombre: SUPLENTE, matricula: "99001462" },
       },
     });
     expect(ausencia.error).toBeNull();

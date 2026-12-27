@@ -14,7 +14,7 @@ export const metadata: Metadata = { title: "Accesos · Jefatura" };
 
 /**
  * Jefatura › Accesos (docs/especificacion/acceso.md §7; maqueta J y K): quién ya entra y a quién le
- * falta, «Agregar personas» con la hoja de códigos y, en el «⋯» de cada persona, los códigos, sus
+ * falta y, en el «⋯» de cada persona, los códigos, sus
  * equipos y su foto. Arriba, los avisos de acceso sin leer; abajo, el camino a Dispositivos (la
  * computadora del piso y los dispositivos sueltos).
  */

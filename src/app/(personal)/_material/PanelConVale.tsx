@@ -1,14 +1,15 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { PanelPedirMaterial, rutaDelVale, ValeDeMaterial } from "@/componentes/material";
+import { PanelPedirMaterial } from "@/componentes/material";
 import { SIN_CONEXION } from "@/componentes/material/fuentes";
 import { Boton, Icono } from "@/componentes/ui";
 import type { DestinoMaterial, MaterialPedido } from "@/lib/datos/material/pedido";
-import { folioDeVale, type PedidoMaterial } from "@/lib/material/pedido";
-import { fallaDeAccionCallada, siFallaLaAccion } from "@/lib/navegacion/acciones";
-import { leerPedido, marcarValeImpreso, pedirMaterial } from "./acciones";
+import { folioDeVale, type Impresion, type PedidoMaterial } from "@/lib/material/pedido";
+import { siFallaLaAccion } from "@/lib/navegacion/acciones";
+import { leerPedido, pedirMaterial } from "./acciones";
 import { fuentesDePedir } from "./fuentes";
+import { ImprimirVale } from "./ImprimirVale";
 import { useReleerPantalla } from "./useReleerPantalla";
 
 /** De quién es el pedido y su operación (los sistemas de esa operación salen primero). */
@@ -52,8 +53,8 @@ export function PanelConVale({
   alFallar?: () => void;
   /** Ya guardado, relee la pantalla por detrás. `false`: de eso se encarga quien lo usa. */
   releePantalla?: boolean;
-  /** La solicitud salió a imprimir (ya quedó registrado). */
-  alImprimir?: () => void;
+  /** Se imprimió o se quitó una impresión, ya guardado. null: hay que volver a leer el pedido. */
+  alImprimir?: (i: Impresion | null) => void;
 }) {
   const [guardado, setGuardado] = useState<MaterialPedido | null>(null);
   const respuesta = useRef<MaterialPedido | null>(null);
@@ -115,13 +116,10 @@ export function PanelConVale({
                   <Boton tamano="grande" onClick={alCerrar}>
                     Listo
                   </Boton>
-                  <ValeDeMaterial
-                    ruta={rutaDelVale(destino)}
+                  <ImprimirVale
+                    destino={destino}
                     paciente={paciente}
-                    alImprimir={() => {
-                      void marcarValeImpreso(destino).catch(fallaDeAccionCallada);
-                      alImprimir?.();
-                    }}
+                    alCambiar={alImprimir}
                     disparador={
                       <Boton tamano="grande" variante="gris">
                         <Icono nombre="imprimir" tamano={17} className="mr-1.5" />

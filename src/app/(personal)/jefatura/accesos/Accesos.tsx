@@ -47,7 +47,6 @@ import { EntregarCodigos } from "../../_acceso/AgregarYEnviar";
 import { ImprimirHojaCodigos, type TiraCodigo } from "../../_acceso/HojaCodigos";
 import { cambiarRotacion, cerrarDispositivosDe, darDeBajaOReactivar } from "../acciones";
 import { cambiarDireccionHospital } from "./acciones";
-import { AgregarPersonas } from "./AgregarPersonas";
 import { useTarjetaDeChoque } from "../_componentes/useTarjetaDeChoque";
 import { BandejaSolicitudes } from "./BandejaSolicitudes";
 import { InvitarConEnlace } from "./InvitarConEnlace";
@@ -84,8 +83,7 @@ const COLUMNAS =
 /**
  * Jefatura › Accesos (maqueta J; docs/especificacion/acceso.md §7): quién ya entra, a quién le
  * falta y qué hacer. Lista con estado por persona, filtro por grupo y búsqueda, el contador de la
- * transición (con «Entregar códigos a los N que faltan»), «Agregar personas» con su hoja de
- * códigos y, en el «⋯» de cada renglón, las acciones. Tocar el nombre abre su ficha (equipos,
+ * transición (con «Entregar códigos a los N que faltan») y, en el «⋯» de cada renglón, las acciones. Tocar el nombre abre su ficha (equipos,
  * registro y el código de 10 minutos). Debajo, los proveedores de material en su propia lista
  * (maqueta acceso-telegram.html, 9A): no cuentan en «N de M» ni entran en los filtros del personal;
  * mismo menú y misma ficha (más «Cambiar datos»), y su «Agregar proveedores».
@@ -133,7 +131,6 @@ export function Accesos({
     const id = parametros.get("persona");
     return id ? { id, vista: "ficha" } : null;
   });
-  const [agregar, setAgregar] = useState(false);
   const [agregarProveedores, setAgregarProveedores] = useState(false);
   const [entregar, setEntregar] = useState(false);
   const [pendientes, setPendientes] = useState<TiraCodigo[]>([]);
@@ -311,17 +308,7 @@ export function Accesos({
 
   const envolver = (contenido: ReactNode) =>
     todo ? (
-      <Pantalla
-        titulo="Accesos"
-        subtitulo={subtitulo}
-        ancho="amplio"
-        compactoEscritorio
-        aLaDerecha={
-          <Boton icono="mas" onClick={() => setAgregar(true)} data-agregar-personas="">
-            Agregar personas
-          </Boton>
-        }
-      >
+      <Pantalla titulo="Accesos" subtitulo={subtitulo} ancho="amplio" compactoEscritorio>
         {contenido}
       </Pantalla>
     ) : (
@@ -482,8 +469,10 @@ export function Accesos({
         {todo && solicitudes.length ? (
           <BandejaSolicitudes
             solicitudes={solicitudes}
+            guardias={lectura.guardias}
             servicio={direccion.servicio}
             generadoEn={lectura.generadoEn}
+            personas={personas}
             alError={(e) => {
               setAviso(null);
               setError(e);
@@ -538,7 +527,7 @@ export function Accesos({
                     descripcion={
                       busqueda
                         ? "Revisa cómo lo escribiste."
-                        : "Agrega personas pegando la lista de nombres."
+                        : "Que se registren con el enlace de arriba."
                     }
                   />
                 </div>
@@ -635,19 +624,6 @@ export function Accesos({
         }}
         alPedir={pedir}
         alAviso={avisar}
-      />
-
-      <AgregarPersonas
-        abierta={agregar}
-        alCerrar={() => setAgregar(false)}
-        existentes={personas.map((p) => p.nombre)}
-        telegram={telegram}
-        datosHoja={{
-          hospital: direccion.hospital,
-          servicio: direccion.servicio,
-          codigoHospital: direccion.codigo,
-          origen,
-        }}
       />
 
       <AgregarProveedores

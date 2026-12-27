@@ -24,9 +24,12 @@ import {
   filtrarSugerencias,
   limpiarNumero,
   numeroDeTexto,
+  preguntaDelOtro,
   restarDias,
   textoCorto,
   textoFecha,
+  unidadesDe,
+  valorNumerico,
   type AtajoFecha,
   type BorradorBateria,
   type FijoBateria,
@@ -76,6 +79,10 @@ export interface PropsCapturaBateria {
   ampliados?: readonly FijoBateria[];
   /** Unidad propia de un renglón (la PCR, la del servicio). */
   unidades?: Partial<Record<FijoBateria, string>>;
+  /** Entre el día y los renglones: lo pedido que hay que aclarar (pedido 98). */
+  preguntas?: ReactNode;
+  /** Quien la usa enseña también los renglones de `asignados` (la ficha y lo pedido). */
+  masRenglones?: boolean;
 }
 
 const nuevoId = () =>
@@ -99,6 +106,8 @@ export function CapturaBateria({
   fechaYaElegida = false,
   ampliados = [],
   unidades,
+  preguntas,
+  masRenglones = false,
 }: PropsCapturaBateria) {
   const base = useId();
   const lista = useRef<HTMLDivElement>(null);
@@ -313,10 +322,16 @@ export function CapturaBateria({
         </div>
       </section>
 
+      {preguntas}
+
       <div ref={lista} className="flex flex-col gap-3">
         <ul
           aria-label="Laboratorios"
-          className="esquina-continua overflow-hidden rounded-[14px] bg-superficie"
+          hidden={renglones.length === 0}
+          className={clases(
+            "esquina-continua overflow-hidden rounded-[14px] bg-superficie",
+            renglones.length === 0 && "hidden",
+          )}
         >
           {renglones.map((k, i) => {
             // Con la fecha ya elegida, el embudo lleva el foco al primer renglón vacío (de lo
@@ -354,6 +369,15 @@ export function CapturaBateria({
               alCambiar((x) => ({ ...x, otros: x.otros.filter((y) => y.id !== o.id) }))
             }
             alTecla={alTecla}
+            admite={(k) => masRenglones || renglones.includes(k) || ampliados.includes(k)}
+            alPasar={(k) =>
+              alCambiar((x) => ({
+                ...x,
+                valores: { ...x.valores, [k]: x.valores[k]?.trim() || limpiarNumero(o.valor) },
+                otros: x.otros.filter((y) => y.id !== o.id),
+                asignados: { ...x.asignados, [k]: o.de ?? null },
+              }))
+            }
           />
         ))}
         {sinOtros ? null : (
@@ -471,34 +495,56 @@ export function conAtajo(
     : { ...x, atajo: a, fecha: fechaDeAtajo(a, reloj.ahora(), reloj.zona) };
 }
 
-function OtroRenglon({
+const CHIP_UNIDAD =
+  "boton-resorte inline-flex min-h-11 items-center rounded-full bg-relleno px-3.5 text-pie font-medium text-texto";
+
+/** Un estudio con su nombre, valor y unidad; pregunta la unidad o cuál es, si no está claro. */
+export function OtroRenglon({
   o,
   n,
   sugerencias,
   alCambiar,
   alQuitar,
   alTecla,
+  admite,
+  alPasar,
 }: {
   o: OtroBateria;
   n: number;
   sugerencias: readonly SugerenciaLaboratorio[];
   alCambiar: (c: Partial<OtroBateria>) => void;
-  alQuitar: () => void;
+  /** Sin él, el renglón no se puede quitar. */
+  alQuitar?: () => void;
   alTecla: (e: React.KeyboardEvent<HTMLInputElement>) => void;
+  admite: (k: FijoBateria) => boolean;
+  /** Era un estudio con renglón: su número va ahí. */
+  alPasar: (k: FijoBateria) => void;
 }) {
+  const seParece = preguntaDelOtro(o);
   const coincidencias = (o.nombre ? filtrarSugerencias(sugerencias, o.nombre) : [...sugerencias])
     .filter((s) => s.nombre.toLowerCase() !== (textoCorto(o.nombre) ?? "").toLowerCase())
     .slice(0, 4);
   const campo =
     "h-10 min-w-0 rounded-[10px] bg-relleno px-3 text-subencabezado text-texto outline-none placeholder:text-texto-cuaternario focus:shadow-[0_0_0_3px_var(--color-foco)]";
+  // Lo que se pidió con su texto (pedido 98): el nombre arriba, completo; un número sin unidad la pide.
+  const pedido = o.de !== undefined;
+  const faltaUnidad =
+    pedido && !o.unidad.trim() && !o.sinUnidad && valorNumerico(textoCorto(o.valor) ?? "") !== null;
   return (
     <div
       data-otro={o.id}
       role="group"
-      aria-label={`Otro laboratorio ${n}`}
+      aria-label={pedido ? `Resultado de ${o.nombre || o.de}` : `Otro laboratorio ${n}`}
       className="esquina-continua flex flex-col gap-2 rounded-[14px] bg-superficie p-3"
     >
-      <div className="grid grid-cols-[minmax(0,1fr)_5.5rem_4.5rem_2rem] items-center gap-1.5">
+      <div
+        className={clases(
+          "grid items-center gap-1.5",
+          pedido
+            ? "grid-cols-[minmax(0,1fr)_minmax(0,1fr)_2rem]"
+            : "grid-cols-[minmax(0,1fr)_5.5rem_4.5rem_2rem]",
+        )}
+      >
         <input
           aria-label="Nombre del laboratorio"
           data-bateria-campo="nombre"
@@ -509,7 +555,7 @@ function OtroRenglon({
           value={o.nombre}
           onChange={(e) => alCambiar({ nombre: e.target.value })}
           onKeyDown={alTecla}
-          className={campo}
+          className={clases(campo, pedido && "col-span-2 font-semibold")}
         />
         <input
           aria-label="Valor"
@@ -521,7 +567,7 @@ function OtroRenglon({
           value={o.valor}
           onChange={(e) => alCambiar({ valor: e.target.value })}
           onKeyDown={alTecla}
-          className={clases(campo, "text-right tabular-nums")}
+          className={clases(campo, "text-right tabular-nums", pedido && "order-1 font-semibold")}
         />
         <input
           aria-label="Unidad"
@@ -533,18 +579,68 @@ function OtroRenglon({
           value={o.unidad}
           onChange={(e) => alCambiar({ unidad: e.target.value })}
           onKeyDown={alTecla}
-          className={campo}
+          className={clases(campo, pedido && "order-1")}
         />
-        <button
-          type="button"
-          aria-label={`Quitar ${textoCorto(o.nombre) ?? "este laboratorio"}`}
-          onClick={alQuitar}
-          className="boton-resorte inline-flex size-8 items-center justify-center rounded-full text-texto-secundario"
-        >
-          <Icono nombre="cruz" tamano={14} grosor={2.2} />
-        </button>
+        {alQuitar ? (
+          <button
+            type="button"
+            aria-label={`Quitar ${textoCorto(o.nombre) ?? "este laboratorio"}`}
+            onClick={alQuitar}
+            className="boton-resorte inline-flex size-8 items-center justify-center rounded-full text-texto-secundario"
+          >
+            <Icono nombre="cruz" tamano={14} grosor={2.2} />
+          </button>
+        ) : (
+          <span />
+        )}
       </div>
-      {coincidencias.length > 0 ? (
+      {seParece.length ? (
+        <div
+          className="flex flex-wrap items-center gap-1.5"
+          role="group"
+          aria-label={`¿Qué resultado es ${o.nombre}?`}
+        >
+          <span className="text-pie text-texto-secundario">¿Qué resultado es?</span>
+          {seParece.filter(admite).map((k) => (
+            <button key={k} type="button" onClick={() => alPasar(k)} className={CHIP_UNIDAD}>
+              {RENGLONES_FIJOS[k].nombre}
+            </button>
+          ))}
+          <button
+            type="button"
+            onClick={() => alCambiar({ confirmado: textoCorto(o.nombre) ?? "" })}
+            className={CHIP_UNIDAD}
+          >
+            Otro estudio
+          </button>
+        </div>
+      ) : faltaUnidad ? (
+        <div
+          className="flex flex-wrap items-center gap-1.5"
+          role="group"
+          aria-label={`¿En qué unidad viene ${o.nombre}?`}
+        >
+          <span className="text-pie text-texto-secundario">¿En qué unidad?</span>
+          {unidadesDe(o.nombre).map((u) => (
+            <button
+              key={u}
+              type="button"
+              onClick={() => alCambiar({ unidad: u })}
+              className={CHIP_UNIDAD}
+            >
+              {u}
+            </button>
+          ))}
+          <button
+            type="button"
+            onClick={() => alCambiar({ sinUnidad: true })}
+            className={CHIP_UNIDAD}
+          >
+            Sin unidad
+          </button>
+        </div>
+      ) : null}
+      {!pedido && coincidencias.length > 0 ? (
         <div className="flex flex-wrap gap-1.5" role="group" aria-label="Usados en el servicio">
           {coincidencias.map((s) => (
             <button

@@ -7,6 +7,7 @@ import {
   leerEstadosPorId,
   leerParaElPanel,
   marcarValeImpreso,
+  quitarValeImpreso,
   noRequiere,
   pedirMaterialDeSolicitud,
 } from "./pedido";
@@ -174,15 +175,34 @@ describe("«No requiere» y el vale impreso", () => {
     expect(rpc).not.toHaveBeenCalled();
   });
   it("marcar el vale no refresca la ficha (su hoja sigue abierta)", async () => {
-    const { c, rpc } = con(null);
-    expect(await marcarValeImpreso(c, { cirugiaId: CIRUGIA })).toEqual({
-      resultado: { ok: true, valor: undefined },
+    const rpc = vi.fn(async () => ({
+      data: { folio: 5, impreso_en: "2026-12-27T01:00:00Z", impresion: ID },
+      error: null,
+    }));
+    const c = { schema: () => ({ rpc }) } as never;
+    expect(await marcarValeImpreso(c, { cirugiaId: CIRUGIA }, ID)).toEqual({
+      resultado: { ok: true, valor: { impreso: true, impresion: ID } },
       refrescar: false,
     });
     expect(rpc).toHaveBeenCalledWith("fn_marcar_vale_impreso", {
       p_cirugia: CIRUGIA,
       p_estancia: null,
+      p_clave: ID,
     });
+  });
+  it("quitar una impresión dice cómo quedó, o que ya no estaba", async () => {
+    const responde = (data: unknown) =>
+      ({ schema: () => ({ rpc: async () => ({ data, error: null }) }) }) as never;
+    const valor = async (data: unknown) => (await quitarValeImpreso(responde(data), ID)).resultado;
+    expect(await valor({ quitada: true, impreso_en: null, impresion: null })).toEqual({
+      ok: true,
+      valor: { impreso: false, impresion: null },
+    });
+    expect(
+      await valor({ quitada: true, impreso_en: "2026-12-27T01:00:00Z", impresion: CIRUGIA }),
+    ).toEqual({ ok: true, valor: { impreso: true, impresion: CIRUGIA } });
+    expect(await valor({ quitada: false })).toEqual({ ok: true, valor: null });
+    expect((await quitarValeImpreso(responde(null), "x")).resultado.ok).toBe(false);
   });
 });
 

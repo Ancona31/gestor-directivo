@@ -150,6 +150,9 @@ const mesCorto = (fecha: string) => MESES[Number(fecha.slice(5, 7)) - 1].slice(0
 const numero = (fecha: string) => Number(fecha.slice(8, 10));
 /** «21 dic». */
 export const diaYMes = (fecha: string) => `${numero(fecha)} ${mesCorto(fecha)}`;
+
+/** En una guardia que ya pasó, de quien llegó después. */
+export const entroALaGuardia = (desde: string) => `Entró a la guardia el ${diaYMes(desde)}`;
 /** «lun 21 dic». */
 export const conDia = (fecha: string) =>
   `${DIAS_SEMANA_CORTOS[diaSemana(fecha)]} ${diaYMes(fecha)}`;

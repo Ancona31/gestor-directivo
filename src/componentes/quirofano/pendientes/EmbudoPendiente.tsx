@@ -26,6 +26,12 @@ import {
   validarNssQuirofano,
 } from "@/lib/dominio/quirofano/nss";
 import { TIPOS_SANGRE, tipoVisible, type TipoSangre } from "@/lib/dominio/quirofano/sangre";
+import {
+  claveDe,
+  type ClaveDeGuardado,
+  type DatoCambiado,
+  type Visto,
+} from "@/lib/dominio/guardado";
 import { duracionCorta } from "@/lib/dominio/quirofano/tiempo";
 import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
 import {
@@ -38,7 +44,15 @@ import {
   editarPendienteAccion,
   type DatosPendiente,
 } from "@/lib/servidor/quirofano/colegiada-pendientes";
+import {
+  textosDePendiente,
+  vistaDeCapturada,
+  vistaDePendiente,
+  vistoDeLoTocado,
+  type PendienteVista,
+} from "@/lib/dominio/quirofano/choque-pendiente";
 import { BuscadorCie } from "../BuscadorCie";
+import { useChoque } from "../useChoque";
 import { CodigoYTexto } from "../CodigoYTexto";
 import { estiloServicio, MarcasPendiente } from "./PiezasPendiente";
 import "../quirofano.css";
@@ -88,14 +102,51 @@ const vacio = (cirujano: string): Formulario => ({
   tipo: null,
 });
 
+const deProcedencia = (v: string | null): Pick<Formulario, "lugar" | "cama"> => ({
+  lugar: v === "Externo" ? "externo" : v ? "cama" : null,
+  cama: v?.startsWith("Cama ") ? v.slice(5) : "",
+});
+
+/** Lo que dejó otra persona, de un dato, en el formulario (`nombres`: los del catálogo, por código). */
+function loDeAhora(
+  dato: keyof PendienteVista,
+  ahora: unknown,
+  nombres: Record<string, string> = {},
+): Partial<Formulario> {
+  const v = { [dato]: ahora } as unknown as PendienteVista;
+  const codigo = (c: PendienteVista["diagnostico"]) => ({
+    codigo: { codigo: c.codigo, descripcion: nombres[c.codigo] ?? "" },
+    texto: c.texto ?? "",
+  });
+  switch (dato) {
+    case "edad":
+      return { edad: String(v.edad ?? ""), edadAMano: true };
+    case "diagnostico":
+      return { dx: codigo(v.diagnostico) };
+    case "operacion":
+      return { op: codigo(v.operacion) };
+    case "material":
+      return { material: v.material !== null, materialTexto: v.material ?? "" };
+    case "sangre":
+      return {
+        sangre: !!v.sangre,
+        paquetes: v.sangre?.paquetes ?? 2,
+        tipo: (v.sangre?.tipo as TipoSangre | undefined) ?? null,
+      };
+    case "procedencia":
+      return deProcedencia(v.procedencia);
+    default:
+      return { [dato]: ahora } as Partial<Formulario>;
+  }
+}
+
 const dePendiente = (p: PendienteColegiada): Formulario => ({
   paciente: p.paciente,
   nss: p.nss,
   agregado: p.agregado,
   edad: String(p.edad),
   edadAMano: true,
-  lugar: p.procedencia === "Externo" ? "externo" : p.procedencia ? "cama" : null,
-  cama: p.procedencia?.startsWith("Cama ") ? p.procedencia.slice(5) : "",
+  ...deProcedencia(p.procedencia),
   dx: {
     codigo: { codigo: p.diagnosticoCie10, descripcion: p.diagnosticoCatalogo },
     texto: p.diagnosticoComplemento,
@@ -204,6 +255,7 @@ function vistaPrevia(f: Formulario, id: string): PendienteColegiada {
 export function EmbudoPendiente({
   servicio,
   hoy,
+  zona,
   cirujanoInicial,
   cirujanos,
   anotadasHoy: anotadasInicial,
@@ -212,6 +264,8 @@ export function EmbudoPendiente({
 }: {
   servicio: ServicioDelHospital | null;
   hoy: string;
+  /** Para la hora de «quién y cuándo». */
+  zona: string | null;
   /** El nombre del médico: el cirujano de entrada. */
   cirujanoInicial: string;
   /** Cirujanos de un toque (él y los de las pendientes de su servicio). */
@@ -225,6 +279,9 @@ export function EmbudoPendiente({
   const [f, setF] = useState<Formulario>(() =>
     editar ? dePendiente(editar) : vacio(cirujanoInicial),
   );
+  // Cómo se veía al abrir: al guardar solo va lo que se tocó.
+  const [visto, setVisto] = useState(() => (editar ? vistaDePendiente(editar) : null));
+  const choque = useChoque(zona);
   const [paso, setPaso] = useState(1);
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -232,7 +289,7 @@ export function EmbudoPendiente({
   const [anotadas, setAnotadas] = useState(anotadasInicial);
   const [total, setTotal] = useState(pendientesInicial);
   const [aviso, setAviso] = useState<{ titulo: string; n: number } | null>(null);
-  const clave = useRef<string>("");
+  const clave = useRef<ClaveDeGuardado | null>(null);
   const primerCampo = useRef<HTMLTextAreaElement>(null);
   const cambiar = (x: Partial<Formulario>) => setF((v) => ({ ...v, ...x }));
   const faltaTxt = falta(f, paso, hoy);
@@ -240,15 +297,12 @@ export function EmbudoPendiente({
   const pistaA = pistaAgregado(f.agregado, hoy);
   const edadDelAgregado = !f.edadAMano && pistaA.edad !== null;
 
-  // La clave de idempotencia de esta anotación (otra al «Anotar otra»).
-  useEffect(() => {
-    if (!clave.current) clave.current = crypto.randomUUID();
-  }, []);
   // Next 16 conserva la pantalla oculta al irse: al volver, el embudo empieza en limpio.
   useEffect(
     () => () => {
-      clave.current = "";
+      clave.current = null;
       setF(editar ? dePendiente(editar) : vacio(cirujanoInicial));
+      setVisto(editar ? vistaDePendiente(editar) : null);
       setPaso(1);
       setListo(null);
       setError(null);
@@ -259,19 +313,55 @@ export function EmbudoPendiente({
     window.scrollTo({ top: 0 });
   }, [paso, listo]);
 
+  const guardarCambios = (p: PendienteColegiada) => {
+    let escrito = f;
+    let alAbrir = visto ?? vistaDePendiente(p);
+    const tocado = () => vistoDeLoTocado(alAbrir, vistaDeCapturada(aDatos(escrito)));
+    const paso = () => {
+      const datos = aDatos(escrito);
+      return {
+        envio: [p.id, datos],
+        lanzar: (v: Visto<Partial<PendienteVista>>, clave: string) =>
+          editarPendienteAccion(p.id, datos, p.version, { visto: v, clave }).catch(
+            fallaDeAccionCallada,
+          ),
+        textos: (
+          c: DatoCambiado,
+          v: Visto<Partial<PendienteVista>>,
+          nombres?: Record<string, string>,
+        ) => textosDePendiente(c, vistaDeCapturada(datos), v, p.paciente, nombres),
+      };
+    };
+    return choque.guardar({
+      ...paso(),
+      visto: tocado(),
+      // Ese dato queda como está ahora; lo demás que se escribió se guarda.
+      alDejar: ({ dato, ahora }, nombres) => {
+        const queda = loDeAhora(dato as keyof PendienteVista, ahora, nombres);
+        escrito = { ...escrito, ...queda };
+        alAbrir = { ...alAbrir, [dato]: ahora };
+        cambiar(queda);
+        setVisto(alAbrir);
+        return Object.keys(tocado()).length ? paso() : null;
+      },
+    });
+  };
+
+  const anotar = (datos: DatosPendiente) => {
+    // La misma mientras se reintente lo mismo; si cambia lo escrito, es otra anotación.
+    clave.current = claveDe(clave.current, datos, () => crypto.randomUUID());
+    return anotarPendienteAccion({ datos, clave: clave.current.clave }).catch(fallaDeAccionCallada);
+  };
+
   const guardar = async () => {
     setOcupado(true);
     setError(null);
-    const datos = aDatos(f);
-    const r = editar
-      ? await editarPendienteAccion(editar.id, datos, editar.version).catch(fallaDeAccionCallada)
-      : await anotarPendienteAccion({
-          datos,
-          clave: clave.current || crypto.randomUUID(),
-        }).catch(fallaDeAccionCallada);
+    const r = editar ? await guardarCambios(editar) : await anotar(aDatos(f));
     setOcupado(false);
     if (!r) return setError("No se pudo. Vuelve a intentarlo.");
-    if (!r.ok) return setError(r.mensaje);
+    // Con la X, todo sigue escrito; si se dejó lo de la otra persona y no falta nada por guardar, se sale igual.
+    const dejado = "dejo" in r && r.dejo;
+    if (!r.ok && !dejado) return "choque" in r && r.choque ? undefined : setError(r.mensaje);
     if (editar) {
       router.push(RUTA_INICIO);
       router.refresh();
@@ -294,7 +384,7 @@ export function EmbudoPendiente({
 
   const anotarOtra = () => {
     const cirujano = f.cirujano;
-    clave.current = crypto.randomUUID();
+    clave.current = null;
     setF(vacio(cirujano));
     setPaso(1);
     setListo(null);
@@ -734,6 +824,7 @@ export function EmbudoPendiente({
         </p>
       ) : null}
 
+      {choque.tarjeta}
       <div className="qp-pie">
         <Boton
           type="button"

@@ -256,10 +256,13 @@ const acciones: [string, () => Promise<unknown>][] = [
   [
     "dejar en alta demorada",
     async () =>
-      (await import("@/app/(personal)/censo/[estancia]/acciones-salidas")).altaDemoradaAccion(
-        ID,
-        "ambulancia",
-      ),
+      (
+        await import("@/app/(personal)/censo/[estancia]/acciones-salidas")
+      ).dejarEnAltaDemoradaAccion(ID, {
+        causa: "ambulancia",
+        sinCirugia: null,
+        visto: congelar({ estado: { estado: "en_evolucion", motivo: null } }),
+      }),
   ],
   [
     "ingresar",
@@ -328,15 +331,6 @@ const acciones: [string, () => Promise<unknown>][] = [
   [
     "Accesos: código de PIN",
     async () => (await import("@/lib/servidor/codigos-jefatura")).darCodigoPin(ID),
-  ],
-  [
-    "Accesos: agregar personas",
-    async () =>
-      (await import("@/lib/servidor/codigos-jefatura")).agregarPersonas(
-        ["Ana Ruiz"],
-        "residente",
-        null,
-      ),
   ],
 ];
 const pedido = () => new Request("https://argus.test/x?ranura=principal");

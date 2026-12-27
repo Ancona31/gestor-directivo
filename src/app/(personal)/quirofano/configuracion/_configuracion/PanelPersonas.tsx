@@ -9,8 +9,16 @@ import {
   Hoja,
   Icono,
   Interruptor,
+  useZona,
 } from "@/componentes/ui";
 import {
+  CambiarTambienElEnlace,
+  comoQuedoElEnlace,
+  enlaceAlQuitar,
+  type EnlaceAlQuitar,
+} from "@/componentes/quirofano/mesa/oficial/CambiarTambienElEnlace";
+import {
+  avisoAlQuitar,
   envioDe,
   estadoCanal,
   faltantes,
@@ -29,6 +37,7 @@ import {
   type PersonaColegiada,
   type ServicioDirectorio,
 } from "@/lib/dominio/quirofano/colegiada-personas";
+import { noSabemosSi } from "@/lib/dominio/quirofano/mesa/textos";
 import { fallaDeAccion, fallaDeAccionCallada } from "@/lib/navegacion/acciones";
 import {
   agregarPersonasAccion,
@@ -43,7 +52,19 @@ import { cerrarEquiposColegiada, quitarEsperaColegiada } from "@/lib/servidor/co
 import { CambiarTelefono } from "../../../_acceso/CambiarTelefono";
 import { ImprimirHojaCodigos, type DatosHoja, type TiraCodigo } from "../../../_acceso/HojaCodigos";
 import { MandarCodigo } from "../../../_acceso/MandarCodigo";
-import { useAviso } from "./estado";
+import { useChoque } from "@/componentes/quirofano/useChoque";
+import { useAMedias } from "@/componentes/quirofano/useAMedias";
+import type { DatoCambiado, Visto } from "@/lib/dominio/guardado";
+import {
+  cambiosDePersona,
+  ESCRITOS_PERSONA,
+  sinElTocado,
+  textosDePersona,
+  vistoDePersona,
+  type EscritoPersona,
+  type PersonaVista,
+} from "@/lib/dominio/quirofano/choque-persona";
+import { useAviso, type DatosAviso } from "./estado";
 import { Abreviatura, Pie, Segmentos, Titulo, estiloServicio } from "./Piezas";
 import "./personas.css";
 
@@ -83,13 +104,15 @@ export function PanelPersonas({
     setDir(inicial);
   }
   const { avisar, aviso } = useAviso();
+  const choque = useChoque(dir.zona);
   const [q, setQ] = useState("");
   const [fsv, setFsv] = useState("");
   const [fpa, setFpa] = useState<FiltroPapel>("");
   const [elegida, setElegida] = useState<string | null>(inicial.personas[0]?.personalId ?? null);
   const [vista, setVista] = useState<"lista" | "persona">("lista");
   const [agregar, setAgregar] = useState<"una" | "varias" | null>(null);
-  const [quitar, setQuitar] = useState<PersonaColegiada | null>(null);
+  const [quitar, setQuitar] = useState<(EnlaceAlQuitar & { p: PersonaColegiada }) | null>(null);
+  const zona = useZona();
   const [codigo, setCodigo] = useState<PersonaColegiada | null>(null);
   const [telefono, setTelefono] = useState<PersonaColegiada | null>(null);
   const [cerrar, setCerrar] = useState<PersonaColegiada | null>(null);
@@ -114,6 +137,36 @@ export function PanelPersonas({
   async function recargar() {
     const d = await leerDirectorioAccion().catch(fallaDeAccionCallada);
     if (d) setDir(d);
+    return d;
+  }
+
+  async function pedirQuitar(p: PersonaColegiada) {
+    setOcupado(true);
+    const enlace = await enlaceAlQuitar();
+    setOcupado(false);
+    setQuitar({ p, ...enlace });
+  }
+
+  /** Quita y, si se pidió, cambia el enlace en el mismo guardado; dice cómo quedaron los dos. */
+  async function quitarA({ p, enlace, cambiar }: NonNullable<typeof quitar>) {
+    setQuitar(null);
+    setOcupado(true);
+    const visto = cambiar ? enlace : null;
+    const r = await quitarPersonaAccion(p.personalId, visto).catch(fallaDeAccionCallada);
+    const d = await recargar();
+    // Sin respuesta, pero ya no está: sí se quitó.
+    const sinRespuesta = !r && d && !d.personas.some((x) => x.personalId === p.personalId);
+    if (!r?.ok && !sinRespuesta) {
+      setOcupado(false);
+      avisar({ titulo: r?.error ?? noSabemosSi("se quitó"), tono: "rojo" });
+      return;
+    }
+    // Quitada de antes, o sin respuesta: el enlace se mira para decir cómo está.
+    const texto = visto && (await comoQuedoElEnlace(visto, r?.ok ? r.enlace : null, zona));
+    setOcupado(false);
+    setVista("lista");
+    setElegida(null);
+    avisar(avisoAlQuitar(p.nombre, r?.ok ? r.yaQuitada : null, texto, zona));
   }
 
   function abrir(id: string) {
@@ -127,28 +180,6 @@ export function PanelPersonas({
     e.preventDefault();
     setElegida(otra.personalId);
     document.getElementById(`pe-${otra.personalId}`)?.focus();
-  }
-
-  function guardar(p: PersonaColegiada, cambios: CambiosPersona) {
-    setOcupado(true);
-    void (async () => {
-      try {
-        const r = await guardarPersonaAccion(p.personalId, cambios, p.version);
-        if (r.ok)
-          setDir((d) => ({
-            ...d,
-            personas: d.personas.map((x) => (x.personalId === p.personalId ? r.persona : x)),
-          }));
-        else {
-          avisar({ titulo: r.error, tono: "rojo" });
-          await recargar();
-        }
-      } catch {
-        avisar({ titulo: "No se pudo. Vuelve a intentarlo.", tono: "rojo" });
-      } finally {
-        setOcupado(false);
-      }
-    })();
   }
 
   /** Una acción de Acceso sobre la persona (cerrar equipos, quitar espera): avisa y recarga. */
@@ -209,6 +240,7 @@ export function PanelPersonas({
   return (
     <>
       {aviso}
+      {choque.tarjeta}
       <Resumen
         r={resumen}
         alFaltantes={() => {
@@ -312,7 +344,16 @@ export function PanelPersonas({
               p={persona}
               servicios={dir.servicios}
               editable={editable && !ocupado}
-              alGuardar={(c) => guardar(persona, c)}
+              sinPisar={choque.guardar}
+              avisar={avisar}
+              recargar={recargar}
+              alGuardada={(p) =>
+                setDir((d) => ({
+                  ...d,
+                  personas: d.personas.map((x) => (x.personalId === p.personalId ? p : x)),
+                }))
+              }
+              alOcupar={setOcupado}
               alAtras={() => setVista("lista")}
               alCodigo={() => setCodigo(persona)}
               alTelefono={() => setTelefono(persona)}
@@ -321,7 +362,7 @@ export function PanelPersonas({
                 const id = persona.personalId;
                 deAcceso(() => quitarEsperaColegiada(id), "Ya puede volver a intentar con su PIN.");
               }}
-              alQuitar={() => setQuitar(persona)}
+              alQuitar={() => void pedirQuitar(persona)}
             />
           ) : (
             <div className="cq-editor">
@@ -354,33 +395,23 @@ export function PanelPersonas({
         alCerrar={() => setQuitar(null)}
         icono="persona"
         tonoIcono="rojo"
-        titulo={quitar ? `¿Quitar a ${quitar.nombre}?` : ""}
-        mensaje="Deja de recibir el enlace público y ya no puede entrar a la colegiada. Lo que hizo queda en el historial."
+        titulo={quitar ? `¿Quitar a ${quitar.p.nombre}?` : ""}
+        mensaje={
+          <>
+            Ya no puede entrar a la colegiada. Lo que hizo queda en el historial.
+            <CambiarTambienElEnlace
+              de={quitar}
+              alCambiar={(cambiar) => setQuitar((q) => q && { ...q, cambiar })}
+            />
+          </>
+        }
         acciones={[
           { etiqueta: "Cancelar", estilo: "cancelar", alElegir: () => setQuitar(null) },
           {
             etiqueta: "Quitar",
             estilo: "destructiva",
             alElegir: () => {
-              const p = quitar;
-              setQuitar(null);
-              if (!p) return;
-              setOcupado(true);
-              void (async () => {
-                const r = await quitarPersonaAccion(p.personalId).catch(fallaDeAccion);
-                setOcupado(false);
-                if (!r?.ok) {
-                  avisar({ titulo: r?.error ?? "No se pudo. Vuelve a intentarlo.", tono: "rojo" });
-                  return;
-                }
-                setVista("lista");
-                setElegida(null);
-                await recargar();
-                avisar({
-                  titulo: `Se quitó a ${p.nombre}.`,
-                  mensaje: "Ya no entra ni recibe el enlace.",
-                });
-              })();
+              if (quitar) void quitarA(quitar);
             },
           },
         ]}
@@ -620,7 +651,9 @@ function CampoAlSoltar({
   tipo = "text",
   falta,
   deshabilitado,
-  alGuardar,
+  alEscribir,
+  alSoltar,
+  alOlvidar,
 }: {
   id: string;
   etiqueta: string;
@@ -629,33 +662,26 @@ function CampoAlSoltar({
   tipo?: "text" | "email";
   falta?: boolean;
   deshabilitado?: boolean;
-  alGuardar: (v: string) => void;
+  alEscribir: (v: string) => void;
+  alSoltar: () => void;
+  alOlvidar: () => void;
 }) {
-  const [texto, setTexto] = useState(valor);
-  const [de, setDe] = useState(valor);
-  if (de !== valor) {
-    setDe(valor);
-    setTexto(valor);
-  }
   return (
     <input
       id={id}
       className="cq-campo pe-campo"
       type={tipo}
-      value={texto}
+      value={valor}
       placeholder={marcador}
       aria-label={etiqueta}
       aria-invalid={falta ? true : undefined}
       autoComplete="off"
       disabled={deshabilitado}
-      onChange={(e) => setTexto(e.target.value)}
-      onBlur={() => {
-        const v = texto.replace(/\s+/g, " ").trim();
-        if (v !== valor) alGuardar(v);
-      }}
+      onChange={(e) => alEscribir(e.target.value)}
+      onBlur={alSoltar}
       onKeyDown={(e) => {
         if (e.key === "Enter") e.currentTarget.blur();
-        if (e.key === "Escape") setTexto(valor);
+        if (e.key === "Escape") alOlvidar();
       }}
     />
   );
@@ -665,7 +691,11 @@ function Editor({
   p,
   servicios,
   editable,
-  alGuardar,
+  sinPisar,
+  avisar,
+  recargar,
+  alGuardada,
+  alOcupar,
   alAtras,
   alCodigo,
   alTelefono,
@@ -676,7 +706,11 @@ function Editor({
   p: PersonaColegiada;
   servicios: readonly ServicioDirectorio[];
   editable: boolean;
-  alGuardar: (c: CambiosPersona) => void;
+  sinPisar: ReturnType<typeof useChoque>["guardar"];
+  avisar: (a: DatosAviso) => void;
+  recargar: () => Promise<unknown>;
+  alGuardada: (p: PersonaColegiada) => void;
+  alOcupar: (ocupado: boolean) => void;
   alAtras: () => void;
   alCodigo: () => void;
   alTelefono: () => void;
@@ -692,6 +726,80 @@ function Editor({
   const correo = recibePorCorreo(p.envio);
   const tg = recibePorTelegram(p.envio);
   const f = faltantes(p);
+  const aMedias = useAMedias<EscritoPersona>({
+    nombre: p.nombre,
+    cargo: p.cargo ?? "",
+    correo: p.correo ?? "",
+    telegram: p.telegram ?? "",
+  });
+
+  /**
+   * Guarda lo que se tocó o el campo que se soltó. Al dejar un dato de otra persona se guarda lo demás que siga escrito
+   * (p. ej. lo que se conservó con la X).
+   */
+  async function guardar(tocado: CambiosPersona, campos: readonly EscritoPersona[] = []) {
+    let d = cambiosDePersona(p, tocado, aMedias.de, campos);
+    if (!Object.keys(d).length) return;
+    alOcupar(true);
+    let textos = ESCRITOS_PERSONA.map((k) => [k, aMedias.de(k)?.texto] as const);
+    const dejados: EscritoPersona[] = [];
+    const paso = () => {
+      const cambios = d;
+      return {
+        envio: [p.personalId, cambios],
+        lanzar: (visto: Visto<Partial<PersonaVista>>, clave: string) =>
+          guardarPersonaAccion(p.personalId, cambios, p.version, { visto, clave }).catch(
+            fallaDeAccionCallada,
+          ),
+        textos: (c: DatoCambiado, visto: Visto<Partial<PersonaVista>>) =>
+          textosDePersona(c, p, cambios, visto, servicios),
+      };
+    };
+    const r = await sinPisar({
+      ...paso(),
+      visto: vistoDePersona(
+        p,
+        d,
+        Object.fromEntries(ESCRITOS_PERSONA.map((k) => [k, aMedias.visto(k)])),
+      ),
+      alDejar: ({ dato, ahora }) => {
+        const campo = ESCRITOS_PERSONA.find((k) => k === dato);
+        if (campo) {
+          dejados.push(campo);
+          aMedias.dejar(campo, typeof ahora === "string" ? ahora : "");
+        }
+        tocado = sinElTocado(tocado, dato);
+        d = cambiosDePersona(
+          p,
+          tocado,
+          aMedias.de,
+          ESCRITOS_PERSONA.filter((k) => !dejados.includes(k)),
+        );
+        textos = ESCRITOS_PERSONA.map((k) => [k, aMedias.de(k)?.texto] as const);
+        return Object.keys(d).length ? paso() : null;
+      },
+    });
+    if (r?.ok) alGuardada(r.persona);
+    else {
+      if (!r?.choque)
+        avisar({ titulo: r?.error ?? "No se pudo. Vuelve a intentarlo.", tono: "rojo" });
+      // Con la X, lo escrito sigue en su casilla y lo que se elige con un toque enseña lo de ahora.
+      if (r) await recargar();
+    }
+    for (const [k, texto] of textos)
+      if (dejados.includes(k) || (r?.ok && k in d)) aMedias.quedo(k, texto, texto ?? "");
+    alOcupar(false);
+  }
+  const campo = (k: EscritoPersona) => ({
+    valor: aMedias.valor(k),
+    alEscribir: (v: string) => aMedias.escribir(k, v),
+    alSoltar: () => {
+      const y = aMedias.de(k);
+      if (y && y.texto.replace(/\s+/g, " ").trim() === y.visto) aMedias.soltar(k);
+      else void guardar({}, [k]);
+    },
+    alOlvidar: () => aMedias.soltar(k),
+  });
   return (
     <section className="cq-editor pe-editor" aria-label={`Persona: ${p.nombre}`}>
       <button type="button" className="cq-atras" onClick={alAtras}>
@@ -722,11 +830,8 @@ function Editor({
           <CampoAlSoltar
             id="pe-nombre"
             etiqueta="Nombre"
-            valor={p.nombre}
+            {...campo("nombre")}
             deshabilitado={!editable || esModerador}
-            alGuardar={(v) => {
-              if (v.length >= 3) alGuardar({ nombre: v });
-            }}
           />
         </label>
         <label className="cq-fila" htmlFor="pe-cargo">
@@ -734,10 +839,9 @@ function Editor({
           <CampoAlSoltar
             id="pe-cargo"
             etiqueta="Cargo"
-            valor={p.cargo ?? ""}
+            {...campo("cargo")}
             marcador="Jefa de Urología"
             deshabilitado={!editable}
-            alGuardar={(v) => alGuardar({ cargo: v || null })}
           />
         </label>
         <label className="cq-fila" htmlFor="pe-servicio">
@@ -752,7 +856,7 @@ function Editor({
             aria-invalid={!s ? true : undefined}
             disabled={!editable}
             onChange={(e) => {
-              if (e.target.value) alGuardar({ servicioHospitalId: e.target.value });
+              if (e.target.value) void guardar({ servicioHospitalId: e.target.value });
             }}
           >
             {!s ? <option value="">Elige…</option> : null}
@@ -806,7 +910,7 @@ function Editor({
               ]}
               valor={p.papel}
               deshabilitado={!editable || (s ? !s.opera : false)}
-              alCambiar={(v) => alGuardar({ papel: v as "medico" | "asistente" })}
+              alCambiar={(v) => void guardar({ papel: v as "medico" | "asistente" })}
             />
           </div>
         )}
@@ -823,19 +927,16 @@ function Editor({
             id="pe-correo"
             etiqueta="Correo"
             tipo="email"
-            valor={p.correo ?? ""}
+            {...campo("correo")}
             marcador="nombre@ejemplo.mx"
             falta={correo && !p.correo}
             deshabilitado={!editable}
-            alGuardar={(v) =>
-              alGuardar({ correo: v || null, envio: envioDe(correo && Boolean(v), tg) })
-            }
           />
           <Interruptor
             etiquetaAccesible="Enviar por correo"
             checked={correo}
             disabled={!editable}
-            onChange={(e) => alGuardar({ envio: envioDe(e.currentTarget.checked, tg) })}
+            onChange={(e) => void guardar({ envio: envioDe(e.currentTarget.checked, tg) })}
           />
         </div>
         <div className="cq-fila pe-canal-fila">
@@ -846,25 +947,22 @@ function Editor({
           <CampoAlSoltar
             id="pe-telegram"
             etiqueta="Usuario de Telegram"
-            valor={p.telegram ?? ""}
+            {...campo("telegram")}
             marcador="@usuario"
             falta={tg && !p.telegram}
             deshabilitado={!editable}
-            alGuardar={(v) =>
-              alGuardar({ telegram: v || null, envio: envioDe(correo, tg && Boolean(v)) })
-            }
           />
           <Interruptor
             etiquetaAccesible="Enviar por Telegram"
             checked={tg}
             disabled={!editable}
-            onChange={(e) => alGuardar({ envio: envioDe(correo, e.currentTarget.checked) })}
+            onChange={(e) => void guardar({ envio: envioDe(correo, e.currentTarget.checked) })}
           />
         </div>
       </div>
       <Pie>
         {textoEnvio(p)}
-        {f.length ? "" : "."} Se manda solo al cerrar la colegiada.
+        {f.length ? "" : "."} Todavía no sale ningún mensaje: el enlace lo comparte el moderador.
       </Pie>
 
       <Titulo>Acceso</Titulo>
@@ -955,7 +1053,7 @@ function Editor({
           >
             Quitar de la colegiada
           </Boton>
-          <p>Deja de recibir el enlace y ya no puede entrar. Lo que hizo queda en el historial.</p>
+          <p>Ya no puede entrar a la colegiada. Lo que hizo queda en el historial.</p>
         </div>
       )}
     </section>

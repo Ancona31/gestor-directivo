@@ -6,6 +6,7 @@ import {
   Avatar,
   Boton,
   ControlSegmentado,
+  EnlaceTransicion,
   EstadoVacio,
   Icono,
   Notificacion,
@@ -14,27 +15,33 @@ import {
 } from "@/componentes/ui";
 import {
   avisoAlResolver,
+  desdeQueVale,
   idsParaTodos,
   SEGUNDOS_DESHACER,
   esDeColegiada,
   textoCategoria,
   textoEstadoSolicitud,
   unirNombres,
+  type AltaDeResidente,
   type SolicitudBandeja,
   type SolicitudesVistas,
 } from "@/lib/acceso/registro";
+import { aunNoEntra, type PersonaAcceso } from "@/lib/acceso/accesos-jefatura";
+import { rutaFichaPersona } from "@/lib/navegacion/configuracion";
 import { haceCuanto } from "@/lib/dominio/censo/antiguedad";
-import { fechaCorta, iniciales, TIPOS_PERSONAL } from "@/lib/dominio/plantilla";
-import { fechaEn } from "@/lib/dominio/fechas";
+import { aLasSiete, fechaCorta, iniciales, TIPOS_PERSONAL } from "@/lib/dominio/plantilla";
+import { diaDeGuardiaEn, fechaEn } from "@/lib/dominio/fechas";
 import { congelar, vistoTrasChoque, type Visto } from "@/lib/dominio/guardado";
 import { cuandoPaso } from "@/lib/acceso/cuando";
 import type { TipoPersonal } from "@/lib/dominio/plantilla";
 import {
+  autorizarAlResidente,
   autorizarSolicitudes,
   autorizarSolicitudesColegiada,
   rechazarSolicitudes,
   rechazarSolicitudesColegiada,
 } from "./acciones-registro";
+import { AutorizarResidente } from "./AutorizarResidente";
 import { useTarjetaDeChoque } from "../_componentes/useTarjetaDeChoque";
 import { noSabemos } from "@/lib/navegacion/acciones";
 
@@ -48,6 +55,8 @@ interface Pendiente {
   nombre: string;
   /** Cómo estaba cada una al tocarla: aunque la lista se refresque, es lo que se comparará. */
   visto: Visto<SolicitudesVistas>;
+  /** Un residente se autoriza solo, con su grado, su guardia y su periodo. */
+  alta?: AltaDeResidente;
 }
 
 const vistas = (xs: readonly SolicitudBandeja[]): Visto<SolicitudesVistas> =>
@@ -55,19 +64,23 @@ const vistas = (xs: readonly SolicitudBandeja[]): Visto<SolicitudesVistas> =>
 
 /**
  * «Esperan tu autorización» (maqueta acceso-registro.html, pantalla 4), arriba de «Personal».
- * «Autorizar» y «No autorizar» de un toque; «Autorizar a todos» con confirmación (se salta los
- * posibles duplicados). Durante 5 s se puede deshacer: lo tocado se manda al terminar ese tiempo, al
+ * «Autorizar» y «No autorizar» de un toque; al residente, tocando su guardia (o «Asignar después»).
+ * «Autorizar a los de base» con confirmación (se salta los posibles duplicados). Durante 5 s se puede deshacer: lo tocado se manda al terminar ese tiempo, al
  * tocar otra cosa o al salir de la página (si se pierde, la solicitud sigue pendiente). Debajo,
  * las no autorizadas de los últimos 30 días.
  */
 export function BandejaSolicitudes({
   solicitudes,
+  guardias = [],
   servicio,
   generadoEn,
   alError,
   de = "jefatura",
+  personas,
 }: {
   solicitudes: SolicitudBandeja[];
+  /** Las activas del servicio, para dársela al residente. El moderador no la necesita. */
+  guardias?: readonly { id: string; nombre: string }[];
   servicio: string;
   generadoEn: string;
   alError: (texto: string) => void;
@@ -76,11 +89,14 @@ export function BandejaSolicitudes({
    * las de la colegiada de su unidad, 1101). Elige las acciones; nunca llega un servicio del cliente.
    */
   de?: "jefatura" | "colegiada";
+  /** Las del servicio, para abrir la ficha de quien se parece. El moderador no las tiene. */
+  personas?: readonly PersonaAcceso[];
 }) {
   const id = useId();
   const zona = useZona();
   const ahora = new Date(generadoEn);
-  const anio = Number(fechaEn(ahora, zona).slice(0, 4));
+  const hoy = fechaEn(ahora, zona);
+  const anio = Number(hoy.slice(0, 4));
   const [filtro, setFiltro] = useState<Filtro>("");
   const [todos, setTodos] = useState(false);
   const [verRechazadas, setVerRechazadas] = useState(false);
@@ -103,9 +119,11 @@ export function BandejaSolicitudes({
         filtro === "colegiada" ? esDeColegiada(s.categoria) : s.categoria === filtro,
       )
     : pendientes;
-  const paraTodos = idsParaTodos(visibles);
+  const paraTodos = idsParaTodos(visibles, de);
   const nombresTodos = visibles.filter((s) => paraTodos.includes(s.id)).map((s) => s.nombre);
-  const saltadas = visibles.filter((s) => s.parecido).map((s) => s.nombre);
+  const saltadas = visibles
+    .filter((s) => s.parecido && (de === "colegiada" || s.categoria === "medico_base"))
+    .map((s) => s.nombre);
 
   function mandar(p: Pendiente) {
     const accion =
@@ -116,7 +134,8 @@ export function BandejaSolicitudes({
         : p.accion === "autorizar"
           ? autorizarSolicitudes
           : rechazarSolicitudes;
-    void accion(p.ids, p.visto).then(
+    const alta = p.alta;
+    void (alta ? autorizarAlResidente(p.ids[0]!, alta, p.visto) : accion(p.ids, p.visto)).then(
       (r) => {
         if (r.ok && r.valor >= p.ids.length) return;
         // No todo quedó como se pidió: lo que sigue ahí se vuelve a ver, como está ahora.
@@ -173,6 +192,21 @@ export function BandejaSolicitudes({
     setEnCurso(null);
   }
 
+  function autorizar(s: SolicitudBandeja, alta: AltaDeResidente) {
+    // Con el reloj de este momento: la página pudo quedarse abierta toda la noche.
+    const ya = new Date();
+    const guardia = guardias.find((g) => g.id === alta.guardia);
+    const desde = desdeQueVale(diaDeGuardiaEn(ya, zona), alta.inicio);
+    hacer({
+      ids: [s.id],
+      accion: "autorizar",
+      texto: `${s.nombre}: acceso autorizado; ${guardia ? `entra a la ${guardia.nombre} ${aLasSiete(desde, fechaEn(ya, zona))}` : "queda sin guardia"}`,
+      nombre: s.nombre,
+      visto: vistas([s]),
+      alta,
+    });
+  }
+
   // Al salir de la página (o de la pantalla) lo tocado se manda.
   useEffect(() => {
     const salir = () => confirmar();
@@ -211,7 +245,8 @@ export function BandejaSolicitudes({
             onClick={() => setTodos(true)}
             data-autorizar-todos=""
           >
-            Autorizar a todos ({paraTodos.length})
+            {de === "colegiada" ? "Autorizar a todos" : "Autorizar a los de base"} (
+            {paraTodos.length})
           </Boton>
         ) : null}
       </div>
@@ -255,7 +290,20 @@ export function BandejaSolicitudes({
               <Renglon
                 key={s.id}
                 s={s}
-                detalle={`${textoCategoria(s, servicio)} · ${haceCuanto(s.creadaEn, ahora)}`}
+                personas={personas}
+                enUno={s.categoria === "residente" && !s.rotante && guardias.length <= 4}
+                controles={
+                  s.categoria === "residente" ? (
+                    <AutorizarResidente
+                      s={s}
+                      guardias={guardias}
+                      hoy={hoy}
+                      bloqueado={saliendo.has(s.id)}
+                      alAutorizar={(alta) => autorizar(s, alta)}
+                    />
+                  ) : null
+                }
+                detalle={`${categoriaDe(s, servicio)} · ${haceCuanto(s.creadaEn, ahora)}`}
                 saliendo={saliendo.has(s.id)}
                 anio={anio}
                 acciones={
@@ -277,23 +325,25 @@ export function BandejaSolicitudes({
                     >
                       No autorizar
                     </Boton>
-                    <button
-                      type="button"
-                      disabled={saliendo.has(s.id)}
-                      onClick={() =>
-                        hacer({
-                          ids: [s.id],
-                          accion: "autorizar",
-                          texto: `${s.nombre} autorizada`,
-                          nombre: s.nombre,
-                          visto: vistas([s]),
-                        })
-                      }
-                      aria-label={`Autorizar a ${s.nombre}`}
-                      className="relative inline-flex h-9 items-center justify-center rounded-full bg-verde px-3.5 text-subencabezado font-semibold text-sobre-verde transition-transform duration-(--duracion-corta) active:scale-[0.97] disabled:opacity-40 motion-reduce:transition-none"
-                    >
-                      Autorizar
-                    </button>
+                    {s.categoria === "residente" ? null : (
+                      <button
+                        type="button"
+                        disabled={saliendo.has(s.id)}
+                        onClick={() =>
+                          hacer({
+                            ids: [s.id],
+                            accion: "autorizar",
+                            texto: `${s.nombre} autorizada`,
+                            nombre: s.nombre,
+                            visto: vistas([s]),
+                          })
+                        }
+                        aria-label={`Autorizar a ${s.nombre}`}
+                        className="relative inline-flex h-9 items-center justify-center rounded-full bg-verde px-3.5 text-subencabezado font-semibold text-sobre-verde transition-transform duration-(--duracion-corta) active:scale-[0.97] disabled:opacity-40 motion-reduce:transition-none"
+                      >
+                        Autorizar
+                      </button>
+                    )}
                   </>
                 }
               />
@@ -303,8 +353,10 @@ export function BandejaSolicitudes({
       </div>
       {pendientes.length ? (
         <p className="px-4 text-pie text-pretty text-texto-secundario">
-          Las solicitudes sin respuesta caducan a los 14 días. Quien envía solicitudes no puede ver
-          esta lista ni la del personal.
+          {guardias.length && visibles.some((s) => s.categoria === "residente")
+            ? `Al tocar una guardia, el residente queda autorizado y entra a ella ${aLasSiete(desdeQueVale(diaDeGuardiaEn(ahora, zona), null), hoy)}. Si su rotación empieza después, entra ese día. `
+            : ""}
+          Las solicitudes sin respuesta caducan a los 14 días.
         </p>
       ) : null}
 
@@ -338,34 +390,49 @@ export function BandejaSolicitudes({
                   <Renglon
                     key={s.id}
                     s={s}
-                    detalle={`${textoCategoria(s, servicio)} · no autorizada ${s.resueltaEn ? cuandoPaso(s.resueltaEn, ahora, zona) : ""}`}
+                    personas={personas}
+                    enUno={s.categoria === "residente" && !s.rotante && guardias.length <= 4}
+                    controles={
+                      s.categoria === "residente" ? (
+                        <AutorizarResidente
+                          s={s}
+                          guardias={guardias}
+                          hoy={hoy}
+                          bloqueado={saliendo.has(s.id)}
+                          alAutorizar={(alta) => autorizar(s, alta)}
+                        />
+                      ) : null
+                    }
+                    detalle={`${categoriaDe(s, servicio)} · no autorizada ${s.resueltaEn ? cuandoPaso(s.resueltaEn, ahora, zona) : ""}`}
                     saliendo={saliendo.has(s.id)}
                     anio={anio}
                     acciones={
-                      <Boton
-                        variante="tintado"
-                        tamano="compacto"
-                        disabled={saliendo.has(s.id)}
-                        onClick={() =>
-                          hacer({
-                            ids: [s.id],
-                            accion: "autorizar",
-                            texto: `${s.nombre} autorizada`,
-                            nombre: s.nombre,
-                            visto: vistas([s]),
-                          })
-                        }
-                        className="col-span-2"
-                      >
-                        Autorizar de todos modos
-                      </Boton>
+                      s.categoria === "residente" ? null : (
+                        <Boton
+                          variante="tintado"
+                          tamano="compacto"
+                          disabled={saliendo.has(s.id)}
+                          onClick={() =>
+                            hacer({
+                              ids: [s.id],
+                              accion: "autorizar",
+                              texto: `${s.nombre} autorizada`,
+                              nombre: s.nombre,
+                              visto: vistas([s]),
+                            })
+                          }
+                          className="col-span-2"
+                        >
+                          Autorizar de todos modos
+                        </Boton>
+                      )
                     }
                   />
                 ))}
               </ul>
               <p className="px-4 pt-1 pb-3 text-pie text-texto-secundario">
-                Su PIN se borra al no autorizar: si la autorizas, le das un código desde «⋯». A los
-                30 días se limpia también el nombre y desaparecen de aquí.
+                Su PIN se borra al no autorizar: si la autorizas, le das un código desde su ficha. A
+                los 30 días se limpia también el nombre y desaparecen de aquí.
               </p>
             </>
           ) : null}
@@ -413,21 +480,40 @@ export function BandejaSolicitudes({
   );
 }
 
+/** Al residente se le ve el grado en su botón, no dos veces. */
+const categoriaDe = (s: SolicitudBandeja, servicio: string) =>
+  textoCategoria(s.categoria === "residente" ? { ...s, grado: null } : s, servicio);
+
 function Renglon({
   s,
+  personas = [],
   detalle,
   saliendo,
   anio,
   acciones,
+  controles = null,
+  enUno = false,
 }: {
   s: SolicitudBandeja;
+  personas?: readonly PersonaAcceso[];
   detalle: string;
   saliendo: boolean;
   anio: number;
   acciones: ReactNode;
+  /** Lo del residente (grado, periodo y guardia), debajo de su nombre. */
+  controles?: ReactNode;
+  /** A lo ancho, todo en un renglón (el rotante no cabe: lleva su periodo). */
+  enUno?: boolean;
 }) {
   const zona = useZona();
   const p = s.parecido;
+  // Su ficha solo si ese nombre es de una sola persona del servicio.
+  const suyas = p && !p.esSolicitud ? personas.filter((x) => x.nombre === p.nombre) : [];
+  const el = suyas.length === 1 ? suyas[0]! : null;
+  const ruta =
+    el && (el.grupo === "residente" || el.grupo === "medico_base")
+      ? rutaFichaPersona(el.grupo, el.id)
+      : null;
   const grupo = p?.tipo ? (TIPOS_PERSONAL[p.tipo as TipoPersonal] ?? null) : null;
   const desde = p?.desde ? fechaCorta(fechaEn(new Date(p.desde), zona), anio) : null;
   return (
@@ -435,6 +521,7 @@ function Renglon({
       data-solicitud={s.id}
       className={clases(
         "grid grid-cols-[36px_minmax(0,1fr)] items-center gap-x-3 gap-y-1 px-4 py-3 transition-opacity duration-(--duracion-media) motion-reduce:transition-none @[640px]:grid-cols-[36px_minmax(0,1fr)_auto]",
+        enUno && "@[900px]:grid-cols-[36px_minmax(0,1fr)_auto_auto]",
         saliendo && "opacity-45",
       )}
     >
@@ -453,15 +540,38 @@ function Renglon({
       >
         {acciones}
       </span>
+      {controles ? (
+        <span
+          className={clases(
+            "col-span-2 pt-1.5 @[640px]:col-start-2 @[640px]:col-end-4",
+            enUno && "@[900px]:col-start-4 @[900px]:col-end-5 @[900px]:pt-0",
+            saliendo && "invisible",
+          )}
+        >
+          {controles}
+        </span>
+      ) : null}
       {p ? (
-        <span className="col-span-2 mt-1 @[640px]:col-start-2 @[640px]:col-end-4" data-parecido="">
+        <span className="col-span-2 mt-1 @[640px]:col-start-2 @[640px]:-col-end-1" data-parecido="">
           <span className="flex items-start gap-2.5 rounded-[12px] bg-naranja-suave px-3 py-2.5 text-subencabezado text-pretty text-naranja-texto">
             <Icono nombre="atencion" tamano={18} grosor={2} className="mt-px shrink-0" />
             <span className="min-w-0">
               <b className="block font-semibold">Se parece a {p.nombre}</b>
               {p.esSolicitud
                 ? "Otra solicitud que espera. Puede ser la misma persona dos veces."
-                : `${[grupo, desde ? `en el servicio desde el ${desde}` : null].filter(Boolean).join(" · ")}. Si es esa persona y olvidó su PIN, no la autorices: mándale un código desde «⋯».`}
+                : `${[grupo, desde ? `en el servicio desde el ${desde}` : null].filter(Boolean).join(" · ")}. ${
+                    aunNoEntra(el)
+                      ? "Ya está en la lista y aún no entra. Si es la misma persona, no la autorices: mándale otro código y conserva su lugar."
+                      : "Si es la misma persona y olvidó su PIN, no la autorices: restablece su PIN."
+                  }`}
+              {ruta ? (
+                <EnlaceTransicion
+                  href={ruta}
+                  className="mt-0.5 flex min-h-11 w-fit items-center font-semibold underline underline-offset-2"
+                >
+                  Abrir su ficha
+                </EnlaceTransicion>
+              ) : null}
             </span>
           </span>
         </span>

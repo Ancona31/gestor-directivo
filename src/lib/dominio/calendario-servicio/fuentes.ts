@@ -8,6 +8,7 @@
  * La Agenda del servicio, cuando exista, será otra función como estas (sesiones, clases, juntas de
  * jefes) y su lista se agrega a `juntarEventos`.
  */
+import { RUTA_GUARDIAS } from "@/lib/navegacion/configuracion";
 import {
   RUTA_CIERRE,
   RUTA_QUIROFANO,
@@ -27,7 +28,7 @@ import {
   type EventoCalendario,
 } from "./evento";
 
-export const RUTA_GUARDIAS_JEFE = "/jefatura/guardias";
+export const RUTA_GUARDIAS_JEFE = RUTA_GUARDIAS;
 export const RUTA_PERSONAS = RUTA_PARTE.personas;
 
 export const rutaDiaQuirofano = (fecha: string) => `${RUTA_QUIROFANO}?vista=dia&fecha=${fecha}`;

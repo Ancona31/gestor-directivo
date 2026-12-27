@@ -1,6 +1,6 @@
 import { resolve } from "node:path";
 import { devices, expect, test, type Browser, type Page } from "@playwright/test";
-import { llenarPersonas } from "./apoyo/agregar-personas";
+import { entregarCodigos } from "./apoyo/agregar-personas";
 import { crearCodigo, sembrarHospital } from "./apoyo/entrada";
 import { sembrarFoto } from "./apoyo/fotos-perfil";
 import {
@@ -167,26 +167,11 @@ for (const tamano of ["telefono", "escritorio"] as const) {
       await foto(page, `${pre}-02-menu`, false);
       await page.keyboard.press("Escape");
 
-      await page.locator("[data-agregar-personas]:visible").click();
-      const alta = page.getByRole("dialog", { name: "Agregar personas" });
-      await alta.getByLabel("Termina el").fill("2027-01-31");
-      await llenarPersonas(alta, [
-        { nombre: "Dra. Wendy Recién Llegada" },
-        { nombre: "Dr. Alan Nuevo Ingreso" },
-        { nombre: "Dra. Bety Rotante Demo" },
-        { nombre: "Dr. Ciro Prueba Final" },
-        { nombre: "Dra. Laura Boceto Paz" },
-      ]);
-      await foto(page, `${pre}-03-agregar`, false);
-      await alta.getByRole("button", { name: /^Vista previa/ }).click();
-      const previa = page.getByRole("dialog", { name: "Revisa antes de enviar" });
-      await expect(previa).toBeVisible();
-      await foto(page, `${pre}-04-vista-previa`, false);
-      await previa.getByRole("button", { name: "Agregar sin enviar (imprimir hoja)" }).click();
+      await entregarCodigos(page);
       const resultado = page.getByRole("dialog", { name: "Códigos", exact: true });
       await resultado.getByRole("button", { name: /^Imprimir hoja/ }).click();
       const hoja = page.getByRole("dialog", { name: "Hoja de códigos" });
-      await expect(hoja.locator("[data-tira]")).toHaveCount(4);
+      await expect(hoja.locator("[data-tira]").first()).toBeVisible();
       await foto(page, `${pre}-05-hoja-de-codigos`, false);
       if (tamano === "escritorio" && tema === "light") {
         await page.emulateMedia({ media: "print" });

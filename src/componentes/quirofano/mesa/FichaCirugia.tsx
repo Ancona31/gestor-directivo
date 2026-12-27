@@ -24,6 +24,7 @@ import { useMesaOpcional } from "./contexto";
 import { BotonTurnoCompleto, PasoDuracion } from "./TiempoDeSala";
 import { RanuraRequisitos } from "./RanuraRequisitos";
 import { textoMarca } from "@/lib/dominio/quirofano/mi-servicio/fechas";
+import { textoDeFalta } from "@/lib/dominio/quirofano/texto-falta";
 import {
   claveTurno,
   duracionTexto,
@@ -58,6 +59,7 @@ const ESTADO: Record<CirugiaMesa["estado"], string> = {
 export function FichaCirugia({ cirugia: c, lectura, alCerrar }: PropsFichaCirugia) {
   const m = useMesaOpcional();
   const [confirmarLiberar, setConfirmarLiberar] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [duracion, setDuracion] = useState(c.duracionMin);
   const s = lectura.servicios.find((x) => x.id === c.servicioHospitalId);
   const sala = lectura.salas.find((x) => x.id === c.salaId)?.nombre ?? "Sala";
@@ -96,7 +98,7 @@ export function FichaCirugia({ cirugia: c, lectura, alCerrar }: PropsFichaCirugi
   if (!c.protocolo.completo)
     avisos.push({
       titulo: "Ya no está lista",
-      texto: `Falta ${c.protocolo.falta.join(", ") || "completar el protocolo"}`,
+      texto: textoDeFalta(c.protocolo.falta),
     });
   if (c.protocolo.material === "sin_confirmar")
     avisos.push({
@@ -116,7 +118,8 @@ export function FichaCirugia({ cirugia: c, lectura, alCerrar }: PropsFichaCirugi
 
   const correr = async (f: Parameters<NonNullable<typeof ejecutar>>[0], exito: string) => {
     if (!ejecutar) return;
-    if (await ejecutar(f, { exito })) alCerrar();
+    setError(null);
+    if (await ejecutar(f, { exito, alFallar: setError })) alCerrar();
   };
 
   const acciones: ReactNode[] = [];
@@ -316,8 +319,13 @@ export function FichaCirugia({ cirugia: c, lectura, alCerrar }: PropsFichaCirugi
         }
         descripcion={ESTADO[c.estado]}
         acciones={
-          acciones.length || nota ? (
+          acciones.length || nota || error ? (
             <div className="mesa-ficha-pie">
+              {error ? (
+                <p role="alert" className="text-pie font-medium text-rojo-texto">
+                  {error}
+                </p>
+              ) : null}
               {nota ? <p className="mesa-nota">{nota}</p> : null}
               {acciones.length ? <div className="mesa-ficha-botones">{acciones}</div> : null}
             </div>
