@@ -79,14 +79,11 @@ test.describe("escritorio", () => {
     await entrarJefe(page, j);
     const lateral = page.getByRole("navigation", { name: "Secciones" });
     const bloques = page.getByRole("navigation", { name: "Bloque" });
-    // Piso y Quirófano (0850); los que aún no existen se ven atenuados, con «pronto», y no son
+    // Piso, Quirófano (0850) y Administrativo; los que aún no existen se ven atenuados, con «pronto», y no son
     // enlaces (decisión 29).
-    await expect(bloques.getByRole("link")).toHaveText(["Piso", "Quirófano"]);
-    await expect(bloques.locator("[data-bloque-pronto]")).toHaveText([
-      "Administrativopronto",
-      "Indicadorespronto",
-    ]);
-    await expect(lateral.locator("[data-bloque-pronto]")).toHaveCount(2);
+    await expect(bloques.getByRole("link")).toHaveText(["Piso", "Quirófano", "Administrativo"]);
+    await expect(bloques.locator("[data-bloque-pronto]")).toHaveText(["Indicadorespronto"]);
+    await expect(lateral.locator("[data-bloque-pronto]")).toHaveCount(1);
     // Inicio lleva directo a los destinos de cada bloque.
     for (const n of ["Resumen de piso", "Censo", "Ingresar", "Entrega de guardia", "Mi servicio"]) {
       await expect(lateral.getByRole("link", { name: n, exact: true })).toBeVisible();
@@ -247,7 +244,7 @@ test.describe("teléfono", () => {
       "Inicio",
       "Piso",
       "Quirófano",
-      "Administrativopronto",
+      "Administrativo",
       "Indicadorespronto",
       "Configuración",
     ]);
