@@ -243,14 +243,16 @@ comment on function app.fn_enlace_del_paciente(text, uuid, bytea, integer, uuid)
   'guardado: cambiar compara la dirección que se veía (p_visto) con la vigente; si ya es otra, no la toca.';
 
 -- ── El paciente ───────────────────────────────────────────────────────────────
--- Cuenta una vez en esa clave y dice si todavía cabía. Interna.
+-- Cuenta una vez en esa clave y dice si todavía cabía. De la clave queda solo la huella, sin ids: así la borra la tarea diaria. Interna.
 create function app.atencion_cabe(p_clave text, p_maximo integer, p_intervalo interval) returns boolean
 language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
+declare
+  v_clave constant text := 'atencion:' || encode(sha256(convert_to(p_clave, 'UTF8')), 'hex');
 begin
-  if app.cuenta_reciente(p_clave, p_intervalo) >= p_maximo then
+  if app.cuenta_reciente(v_clave, p_intervalo) >= p_maximo then
     return false;
   end if;
-  perform app.sumar_al_minuto(p_clave);
+  perform app.sumar_al_minuto(v_clave);
   return true;
 end $$;
 
