@@ -1,3 +1,4 @@
+import { detalleResidente } from "@/lib/dominio/guardias";
 import type { ClienteSupabase } from "./cookies";
 
 /**
@@ -26,4 +27,37 @@ export async function leerNombreEnLista(
     .eq("id", personalId)
     .maybeSingle();
   return data?.nombre_completo ?? null;
+}
+
+/**
+ * «R2 · Guardia A» de cada residente del servicio, para acompañar su nombre donde se dice quién ingresó, pidió o cerró
+ * algo. Quien ya terminó su rotación no sale en la lista: lleva su última guardia. Lanza si no se puede leer.
+ */
+export async function leerDetallesDeResidentes(
+  cliente: ClienteSupabase,
+): Promise<Record<string, string>> {
+  const [lista, residentes] = await Promise.all([
+    cliente.from("personal_lista").select("id, grado, guardia").eq("tipo", "residente"),
+    cliente.from("residentes").select("personal_id, grado"),
+  ]);
+  const falla = lista.error ?? residentes.error;
+  if (falla) throw new Error(falla.message);
+  const guardia = new Map((lista.data ?? []).map((p) => [p.id, p.guardia]));
+  const faltan = (residentes.data ?? []).map((r) => r.personal_id).filter((id) => !guardia.has(id));
+  if (faltan.length) {
+    const { data, error } = await cliente
+      .from("guardia_asignaciones")
+      .select("residente_id, guardias (nombre)")
+      .in("residente_id", faltan)
+      .is("anulado_en", null)
+      .order("desde");
+    if (error) throw new Error(error.message);
+    for (const a of data ?? []) guardia.set(a.residente_id, a.guardias?.nombre ?? null);
+  }
+  const detalles: Record<string, string> = {};
+  for (const r of residentes.data ?? []) {
+    const d = detalleResidente(r.grado, guardia.get(r.personal_id) ?? null);
+    if (d) detalles[r.personal_id] = d;
+  }
+  return detalles;
 }

@@ -100,7 +100,8 @@ create function app.sigue_en_rotacion(p_persona uuid) returns boolean
 language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
   select exists (select from public.residentes r
                   where r.personal_id = p_persona and r.servicio_id = app.servicio_id()
-                    and app.fin_de_acceso(r.personal_id) >= app.hoy_del_servicio(r.servicio_id))
+                    and (r.fin_rotacion is null
+                         or app.fin_de_acceso(r.personal_id) >= app.hoy_del_servicio(r.servicio_id)))
 $$;
 revoke all on function app.sigue_en_rotacion(uuid) from public, anon, authenticated, service_role;
 grant execute on function app.sigue_en_rotacion(uuid) to authenticated, service_role;

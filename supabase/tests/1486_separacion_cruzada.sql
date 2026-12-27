@@ -210,7 +210,7 @@ insert into renglones values
   ('privado.enlaces_acceso', '{"id": 2, "ambito": "personal", "personal_id": 5}'),
   ('sesiones_dispositivo', '{"id": 9, "ambito": "personal", "personal_declarado_id": 5, "nombre_fijo": true, "origen": "enlace", "enlace_id": 2}'),
   -- Terminó su rotación: es a quien se reactiva.
-  ('personal', '{"id": 9, "tipo": "residente", "nombre_completo": "Residente que Terminó"}'),
+  ('personal', '{"id": 9, "tipo": "residente", "nombre_completo": "Residente que Terminó", "auth_user_id": null}'),
   ('residentes', '{"personal_id": 9, "grado": "R2", "rotante": true, "fin_rotacion": "2026-01-31"}'),
   ('auditoria.cambios', '{"tabla": "public.estancias", "operacion": "U"}');
 
