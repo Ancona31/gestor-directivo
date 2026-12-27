@@ -153,7 +153,7 @@ export function CicloColegiada({
 
   async function abrirAntes() {
     setGuardando("abrir");
-    const r = await abrirCicloAccion(estado.proximo?.juntaId ?? null);
+    const r = await abrirCicloAccion(estado.proximo);
     // Sigue ocupado hasta tener la versión nueva: otro cambio con la vieja chocaría.
     await recargar();
     setGuardando(null);

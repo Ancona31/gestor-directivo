@@ -158,7 +158,7 @@ export function EncabezadoCiclo({
           variante="tintado"
           tamano="compacto"
           cargando={ocupado}
-          onClick={() => void hacer(() => abrirCicloAccion(estado.proximo?.juntaId ?? null))}
+          onClick={() => void hacer(() => abrirCicloAccion(estado.proximo))}
         >
           Abrir la carga ahora
         </Boton>,

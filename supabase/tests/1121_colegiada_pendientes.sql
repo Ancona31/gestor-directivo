@@ -19,6 +19,7 @@
 -- 7. La vecina no ve ni toca nada de A.
 -- 8. Huella.
 begin;
+\ir lib/sin_pantalla.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 
