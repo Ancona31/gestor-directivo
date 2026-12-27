@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import {
   Aviso,
   Boton,
@@ -21,7 +21,6 @@ import {
   FILTROS,
   MOTIVOS,
   resumenDeTurnos,
-  telefonoLegible,
   type Atencion as DatosDeAtencion,
   type Caso,
   type EnlaceDeLaTele,
@@ -33,12 +32,15 @@ import { llamarTurno } from "./acciones";
 import { AgregarTurno } from "./AgregarTurno";
 import { Contestar } from "./Contestar";
 import { HorarioDeTurnos } from "./HorarioDeTurnos";
+import { ParteQuejas, VerSolicitud } from "./ParteQuejas";
 import { ParteTele } from "./ParteTele";
 import { ParteTextos } from "./ParteTextos";
+import { Cita, Dato, Telefono } from "./piezas";
 
 const SIN_DATOS = {};
 const PARTES = [
   { valor: "pacientes", etiqueta: "Pacientes" },
+  { valor: "quejas", etiqueta: "Quejas" },
   { valor: "textos", etiqueta: "Textos" },
   { valor: "tele", etiqueta: "Tele" },
 ];
@@ -137,6 +139,8 @@ export function Atencion({
         ) : null}
         {parte === "tele" ? (
           <ParteTele atencion={atencion} tele={tele} cambios={cambios} />
+        ) : parte === "quejas" ? (
+          <ParteQuejas quejas={atencion.quejas} hoy={atencion.hoy} />
         ) : parte === "textos" ? (
           <ParteTextos guardados={atencion.textos} cambios={cambios} />
         ) : abiertos.length === 0 ? (
@@ -345,11 +349,13 @@ function Ficha({
         </div>
       </div>
       <div className="flex flex-wrap gap-2">
-        <Insignia tono="acento">{aQueViene((t ?? c)!.motivo, c)}</Insignia>
+        <Insignia tono={c?.queja ? "rojo" : "acento"}>{aQueViene((t ?? c)!.motivo, c)}</Insignia>
+        {c?.queja?.cambio ? <Insignia tono="acento">Pide cambiar de médico</Insignia> : null}
         {t ? <Insignia>{llego(t, zona).replace("ll", "Ll")}</Insignia> : null}
         {t?.fueraDeCupo ? <Insignia tono="naranja">Fuera de cupo</Insignia> : null}
       </div>
       {c ? <Detalle caso={c} /> : null}
+      {c?.queja?.solicitud ? <VerSolicitud token={c.queja.solicitud} /> : null}
       {t?.llamado && !c ? null : (
         <div className="grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-2">
           {t && !t.llamado ? (
@@ -373,27 +379,10 @@ function Detalle({ caso: c }: { caso: Caso }) {
   const zona = useZona();
   return (
     <>
-      {c.texto ? (
-        <blockquote className="rounded-md bg-relleno px-3.5 py-3 text-subencabezado whitespace-pre-line [overflow-wrap:anywhere]">
-          {c.texto}
-        </blockquote>
-      ) : null}
+      {c.texto ? <Cita>{c.texto}</Cita> : null}
       <dl className="grid gap-2">
         {c.medico ? <Dato nombre="Su médico">{c.medico}</Dato> : null}
-        <Dato nombre="Teléfono">
-          {c.telefono ? (
-            <a href={`tel:${c.telefono}`} className="text-acento">
-              {telefonoLegible(c.telefono)}
-            </a>
-          ) : (
-            "No lo ha dejado"
-          )}
-          {c.telefonoAntes ? (
-            <small className="block text-pie font-normal text-texto-secundario">
-              {`Cambió su teléfono. Antes: ${telefonoLegible(c.telefonoAntes)}`}
-            </small>
-          ) : null}
-        </Dato>
+        <Telefono numero={c.telefono} antes={c.telefonoAntes} />
         {c.correo ? <Dato nombre="Correo">{c.correo}</Dato> : null}
       </dl>
       {c.antes.length ? (
@@ -414,13 +403,6 @@ function Detalle({ caso: c }: { caso: Caso }) {
     </>
   );
 }
-
-const Dato = ({ nombre, children }: { nombre: string; children: ReactNode }) => (
-  <div className="rounded-md bg-relleno px-3.5 py-2.5">
-    <dt className="text-pie text-texto-secundario">{nombre}</dt>
-    <dd className="text-cuerpo font-semibold tabular-nums [overflow-wrap:anywhere]">{children}</dd>
-  </div>
-);
 
 /** Con el mismo paciente desde hace rato: lo pregunta sin sonido, y otra vez después del mismo rato. */
 function SiguesAqui({ turno, minutos }: { turno: TurnoAfuera; minutos: number }) {

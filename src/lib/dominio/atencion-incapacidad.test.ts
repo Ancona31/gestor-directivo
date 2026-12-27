@@ -124,6 +124,10 @@ describe("la hoja", () => {
     if (la.estado !== "abierta") throw new Error("cerrada");
     return la.hoja;
   };
+  const suyos = (d: object = {}) => {
+    const { cuerpo } = abrir(d);
+    return "datos" in cuerpo ? cuerpo.datos : [];
+  };
 
   it("dice lo que pidió, con su folio y hasta cuándo sirve", () => {
     const h = abrir();
@@ -135,15 +139,25 @@ describe("la hoja", () => {
       afiliacion: "0000 00 0014 1F1980OR",
       logos: { principal: true, secundario: false },
     });
-    expect(h.datos.map((d) => d.valor)).toEqual([
+    expect(suyos().map((d) => d.valor)).toEqual([
       "Del 1 de diciembre de 2026 al 3 de diciembre de 2026",
       "Empresa de Prueba",
       expect.stringContaining("3 incapacidades"),
     ]);
-    expect(abrir({ a: "2026-12-01" }).datos[0].valor).toBe("El 1 de diciembre de 2026");
-    const st2 = abrir({ tipo: "st2", empresa: null, de: null, a: null });
-    expect(st2.datos.map((d) => d.rotulo)).toEqual(["Presenta, obligatorio"]);
+    expect(suyos({ a: "2026-12-01" })[0].valor).toBe("El 1 de diciembre de 2026");
+    const st2 = suyos({ tipo: "st2", empresa: null, de: null, a: null });
+    expect(st2.map((d) => d.rotulo)).toEqual(["Presenta, obligatorio"]);
     expect(folioDeComprobante(2027, 1234)).toBe("INC-2027-1234");
+  });
+
+  it("la solicitud de cambio lleva el folio de su queja y por qué, sin la queja", () => {
+    const h = abrir({ tipo: "cambio", numero: 118, detalle: "Quiero otra opinión.", queja: "x" });
+    expect(h).toMatchObject({
+      titulo: "Solicitud de cambio de médico tratante",
+      folio: "2026-118",
+      medico: "Dr. Prueba Uno",
+    });
+    expect(h.cuerpo).toEqual({ motivo: "Quiero otra opinión." });
   });
 
   it("cerrada no dice nada más", () => {
@@ -157,11 +171,14 @@ describe("la hoja", () => {
 
 it("en la lista del jefe, a qué viene y en qué filtro cae", () => {
   expect(aQueViene("incapacidad", { opcion: "st2" } as Caso)).toBe("No me dieron mi formato ST-2");
+  expect(aQueViene("conflicto", { queja: { medico: "Dr. Prueba" } } as Caso)).toBe(
+    "Queja con Dr. Prueba",
+  );
   expect(aQueViene("piso", null)).toBeTruthy();
   expect((["incapacidad", "piso", "otro", "conflicto"] as const).map(filtroDe)).toEqual([
     "incapacidad",
     "piso",
     "otro",
-    "otro",
+    "conflicto",
   ]);
 });

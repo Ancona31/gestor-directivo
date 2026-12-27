@@ -56,7 +56,10 @@ describe("la entrada del paciente (1621)", () => {
         atencion_contacto: { estado: "listo" },
         atencion_escribir: { estado: "listo", turno: 3 },
         atencion_turno_incapacidad: { estado: "listo", turno: 4 },
+        atencion_turno_queja: { estado: "listo", turno: 5 },
         atencion_comprobante: { estado: "listo" },
+        atencion_queja: { estado: "listo" },
+        atencion_cambio_de_medico: { estado: "listo" },
       }[nombre],
     }));
     return () => {
@@ -194,6 +197,35 @@ describe("la entrada del paciente (1621)", () => {
     expect(llamadas("atencion_comprobante").at(-1).p_id).toBe(OTRO);
     await pedir({ que: "comprobante", token, sesion, tipo: "st2", datos });
     expect(llamadas("atencion_comprobante")).toHaveLength(3);
+  });
+
+  it("Queja: desde cualquier lado; su turno solo con el QR, y el cambio es de la que dice la base", async () => {
+    const { token, sello } = await delQr(CANAL, HOY);
+    const { sesion: casa } = await entrar(token, null);
+    const queja = { que: "queja", token, medico: OTRO, texto: "No me explicó" } as const;
+    expect((await pedir({ ...queja, sesion: casa })).hecho).toBe(true);
+    expect(llamadas("atencion_queja")[0]).toMatchObject({ p_persona: PERSONA, p_medico: OTRO });
+    await pedir({ ...queja, sesion: null });
+    expect(llamadas("atencion_queja")).toHaveLength(1);
+    await pedir({ que: "turno", token, sesion: casa, opcion: "queja" });
+    expect(llamadas("atencion_turno_queja")).toHaveLength(0);
+    const { sesion } = await entrar(token, sello);
+    await pedir({ que: "turno", token, sesion, opcion: "queja" });
+    expect(llamadas("atencion_turno_queja")).toHaveLength(1);
+    expect(llamadas("atencion_turno_incapacidad")).toHaveLength(0);
+
+    const cambio = { que: "cambio", token, sesion, texto: "Quiero otra opinión" } as const;
+    await pedir(cambio);
+    expect(llamadas("atencion_cambio_de_medico")).toHaveLength(0);
+    const deBase = rpc.getMockImplementation()!;
+    rpc.mockImplementation(async (nombre: string) => {
+      const r = await deBase(nombre);
+      return nombre === "atencion_inicio" ? { ...r, data: { ...r.data, queja: { id: OTRO } } } : r;
+    });
+    expect((await pedir(cambio)).hecho).toBe(true);
+    const [c] = llamadas("atencion_cambio_de_medico");
+    expect(c).toMatchObject({ p_persona: PERSONA, p_queja: OTRO });
+    expect(c.p_hash).toMatch(/^\\x[0-9a-f]{64}$/);
   });
 
   it("una dirección con otra forma no llega a la base; sin la clave del servidor no hay QR", async () => {

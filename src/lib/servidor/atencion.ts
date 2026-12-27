@@ -1,17 +1,19 @@
 import type { Salida, SesionJefe } from "@/lib/datos/jefatura/comun";
 import type { PeticionDelPaciente, RespuestaAlPaciente } from "@/lib/dominio/atencion-paciente";
-import type { AccionTele, EnlaceDeLaTele, LoDeLaTele } from "@/lib/dominio/atencion";
+import { leerAtencion } from "@/lib/datos/atencion";
+import type { AccionTele, Atencion, EnlaceDeLaTele, LoDeLaTele } from "@/lib/dominio/atencion";
 import {
   enlaceDeLaTele as conSuClave,
   leerLaTele as leerConToken,
 } from "@/lib/servidor/privilegiado/enlace-de-la-tele";
-
 import {
+  direccionDelDocumento,
   leerDocumento as documentoConToken,
   logoDelDocumento as logoConToken,
   type CualLogo,
 } from "@/lib/servidor/privilegiado/documento-del-paciente";
 import { atenderAlPaciente as atender } from "@/lib/servidor/privilegiado/entrada-del-paciente";
+import { esFaltaDePimienta } from "@/lib/servidor/privilegiado/pimienta";
 import type { LaHoja } from "@/lib/dominio/atencion-incapacidad";
 
 /** Puerta de las pantallas a la tele y a la entrada del paciente (1620 y 1621); lo que usa la clave vive en privilegiado/. */
@@ -23,6 +25,18 @@ export async function leerLaTele(
   origen: string,
 ): Promise<LoDeLaTele> {
   return leerConToken(token, ip, origen);
+}
+
+/** Los turnos, los casos y las quejas, con la dirección de cada solicitud. Sin la clave del servidor, va sin ellas. */
+export async function atencionDelJefe(s: SesionJefe): Promise<Atencion> {
+  return leerAtencion(s, (id, version) => {
+    try {
+      return direccionDelDocumento(id, version);
+    } catch (e) {
+      if (esFaltaDePimienta(e)) return null;
+      throw e;
+    }
+  });
 }
 
 /** La dirección para el jefe: la mira, la crea o la cambia. `visto`: la que tenía enfrente. */

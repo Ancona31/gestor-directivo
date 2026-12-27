@@ -11,7 +11,7 @@ import {
   type PeticionDelPaciente,
   type RespuestaAlPaciente,
 } from "@/lib/dominio/atencion-paciente";
-import { lista, objeto, type TrazoQR } from "@/lib/dominio/atencion";
+import { lista, objeto, siHay, type TrazoQR } from "@/lib/dominio/atencion";
 import { errorDelComprobante } from "@/lib/dominio/atencion-incapacidad";
 import { TOKEN_ENLACE } from "@/lib/dominio/quirofano/acta-colegiada";
 import { trazoQR } from "@/lib/pdf/trazo-qr";
@@ -191,22 +191,25 @@ export async function atenderAlPaciente(
     // Sin el QR de hoy no hay turno; la pantalla ya lo dice.
     if (!conQr) return responder();
     return segun(
-      await app.rpc("atencion_turno_incapacidad", {
-        p_canal,
-        p_persona: persona,
-        p_opcion: p.opcion,
-      }),
+      p.opcion === "queja"
+        ? await app.rpc("atencion_turno_queja", { p_canal, p_persona: persona })
+        : await app.rpc("atencion_turno_incapacidad", {
+            p_canal,
+            p_persona: persona,
+            p_opcion: p.opcion,
+          }),
       "Ponga primero su teléfono.",
     );
   }
+  const loSuyo = async () => {
+    const { data, error: e } = await app.rpc("atencion_inicio", { p_canal, p_persona: persona! });
+    if (e) throw new Error("No se pudo leer su información.");
+    return objeto(data);
+  };
   if (p.que === "comprobante") {
     const mal = errorDelComprobante(p.tipo, p.datos);
     if (mal) return responder({ error: mal.texto });
-    const suyo = async () => {
-      const { data, error: e } = await app.rpc("atencion_inicio", { p_canal, p_persona: persona! });
-      if (e) throw new Error("No se pudo leer su información.");
-      return lista(objeto(data).comprobantes).find((c) => c.tipo === p.tipo);
-    };
+    const suyo = async () => lista((await loSuyo()).comprobantes).find((c) => c.tipo === p.tipo);
     const guardarCon = (id: string) => {
       const nueva = direccionNueva(id);
       return app.rpc("atencion_comprobante", {
@@ -229,6 +232,33 @@ export async function atenderAlPaciente(
     if ((r.data as { estado?: string } | null)?.estado === "otro")
       r = await guardarCon(String((await suyo())?.id));
     return segun(r, "Revise lo que escribió.");
+  }
+  if (p.que === "queja")
+    return segun(
+      await app.rpc("atencion_queja", {
+        p_canal,
+        p_persona: persona,
+        p_medico: p.medico,
+        p_texto: p.texto,
+      }),
+      "Elija a su médico y cuéntenos qué pasó.",
+    );
+  if (p.que === "cambio") {
+    // La de su última queja: cuál es lo dice la base, no la pantalla.
+    const queja = siHay(objeto((await loSuyo()).queja).id);
+    if (!queja) return responder();
+    const nueva = direccionNueva(queja);
+    return segun(
+      await app.rpc("atencion_cambio_de_medico", {
+        p_canal,
+        p_persona: persona,
+        p_queja: queja,
+        p_motivo: p.texto,
+        p_hash: nueva.hash,
+        p_version: nueva.version,
+      }),
+      "Escriba por qué quiere cambiar de médico.",
+    );
   }
   const largo = p.texto.trim().length;
   if (largo < 3 || largo > LARGO_TEXTO) return responder({ error: "Escriba qué necesita." });

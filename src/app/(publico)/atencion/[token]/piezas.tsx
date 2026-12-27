@@ -90,18 +90,21 @@ export function Opcion({
   color,
   titulo,
   detalle,
+  ocupada,
   onClick,
 }: {
   icono: ComponentProps<typeof IconoRecuadro>["icono"];
   color: ComponentProps<typeof IconoRecuadro>["color"];
   titulo: string;
   detalle?: string;
+  ocupada?: boolean;
   onClick: () => void;
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
+      disabled={ocupada}
       className="boton-resorte esquina-continua flex min-h-20 items-center gap-3.5 rounded-grupo bg-superficie px-4 py-3 text-left"
     >
       <IconoRecuadro icono={icono} color={color} className="size-11! rounded-[13px]!" />

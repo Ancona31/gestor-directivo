@@ -10,11 +10,13 @@ import {
   mensajeDeFabrica,
   objeto,
   siHay,
+  type DireccionDeHoja,
 } from "./atencion";
 import {
   COMPROBANTE_VACIO,
   conLosDeFabrica,
   esOpcion,
+  folioDeQueja,
   leerComprobantes,
   leerTextosGuardados,
   type Comprobante,
@@ -95,6 +97,7 @@ export function errorDeCorreo(correo: string): string | null {
 }
 
 export const LARGO_TEXTO = 600;
+export const LARGO_CAMBIO = 400;
 
 /**
  * Todo lo que sale de aquí al paciente. Es la lista completa: lo que contestó el jefe, su turno, sus últimos cuatro números, los
@@ -108,11 +111,19 @@ export interface InicioDelPaciente {
   turno: { numero: number; quien: string; pasa: boolean; antes: number } | null;
   /** Hay turno para hoy y entró con el QR de hoy. */
   haySuTurno: boolean;
+  /** Entró con el QR de hoy. */
+  conQr: boolean;
   /** Por qué no puede sacarlo, si no puede. */
   sinTurno: string | null;
   medicos: { id: string; nombre: string }[];
   textos: Textos;
   comprobantes: Comprobante[];
+  /** Su última queja. */
+  queja: { folio: string; medico: string; cambio: boolean } | null;
+  /** La dirección de su solicitud de cambio de médico, mientras no vence. */
+  cambio: string | null;
+  /** «De 8:00 a 11:00»; null, el servicio no da turnos. */
+  horario: string | null;
 }
 
 export type LoDelPaciente =
@@ -126,7 +137,9 @@ export type PeticionDelPaciente = { token: string; sesion: string | null } & (
   | { que: "contacto"; telefono: string; correo: string }
   | { que: "escribir"; texto: string; conTurno: boolean }
   | { que: "comprobante"; tipo: TipoDeComprobante; datos: DatosDelComprobante }
-  | { que: "turno"; opcion: Opcion }
+  | { que: "turno"; opcion: Opcion | "queja" }
+  | { que: "queja"; medico: string; texto: string }
+  | { que: "cambio"; texto: string }
 );
 
 export interface RespuestaAlPaciente {
@@ -172,7 +185,13 @@ export function leerPeticion(cuerpo: unknown): PeticionDelPaciente | null {
         },
       };
     case "turno":
-      return esOpcion(o.opcion) ? { ...base, que: "turno", opcion: o.opcion } : null;
+      return esOpcion(o.opcion) || o.opcion === "queja"
+        ? { ...base, que: "turno", opcion: o.opcion }
+        : null;
+    case "queja":
+      return { ...base, que: "queja", medico: letras(o.medico), texto: letras(o.texto) };
+    case "cambio":
+      return { ...base, que: "cambio", texto: letras(o.texto) };
     default:
       return null;
   }
@@ -185,13 +204,15 @@ export function leerPeticion(cuerpo: unknown): PeticionDelPaciente | null {
 export function leerInicio(
   datos: unknown,
   conQr: boolean,
-  direccion: (id: string, version: number) => string | null = () => null,
+  direccion: DireccionDeHoja = () => null,
 ): InicioDelPaciente | null {
   if (!datos) return null;
   const o = objeto(datos);
   const t = leerTurnosDeHoy(o);
   const [turno] = lista([o.turno].filter(Boolean));
   const [respuesta] = lista([o.respuesta].filter(Boolean));
+  const [queja] = lista([o.queja].filter(Boolean));
+  const [cambio] = lista([o.cambio].filter(Boolean));
   const abierto = !!t.config && t.quedan > 0;
   return {
     nombre: String(o.nombre),
@@ -208,6 +229,16 @@ export function leerInicio(
     medicos: lista(o.medicos).map((m) => ({ id: String(m.id), nombre: String(m.nombre) })),
     textos: conLosDeFabrica(leerTextosGuardados(o.textos)),
     comprobantes: leerComprobantes(o.comprobantes, direccion),
+    queja: queja
+      ? {
+          folio: folioDeQueja(Number(queja.anio), Number(queja.numero)),
+          medico: String(queja.medico),
+          cambio: queja.cambio === true,
+        }
+      : null,
+    cambio: cambio ? direccion(String(cambio.id), Number(cambio.version_clave)) : null,
+    horario: t.config ? horarioCorto(t.config).replace("de", "De") : null,
+    conQr,
     haySuTurno: conQr && abierto && o.abre !== true,
     sinTurno: !conQr
       ? "Para hablar con el jefe, saque su turno en el hospital, con el QR de la pantalla."

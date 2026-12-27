@@ -6,6 +6,7 @@ import type { NombresDeDatos } from "@/lib/acceso/guardado-datos";
 import type { Database } from "@/tipos/bd";
 import {
   esOpcion,
+  folioDeQueja,
   leerTextosGuardados,
   LO_FIJO,
   type Opcion,
@@ -32,17 +33,22 @@ export const MOTIVOS: Record<MotivoTurno, string> = {
 };
 /** A qué viene, con lo más que se sabe: «Mi incapacidad tiene un error». */
 export const aQueViene = (motivo: MotivoTurno, caso: Caso | null) =>
-  caso?.opcion ? LO_FIJO[caso.opcion].titulo : MOTIVOS[motivo];
+  caso?.opcion
+    ? LO_FIJO[caso.opcion].titulo
+    : caso?.queja
+      ? `Queja con ${caso.queja.medico}`
+      : MOTIVOS[motivo];
 
 /** Los filtros de la lista del jefe, en su orden. Cada motivo cae en uno. */
 export const FILTROS = [
   { valor: "incapacidad", etiqueta: "Incapacidad" },
+  { valor: "conflicto", etiqueta: "Quejas" },
   { valor: "otro", etiqueta: "Otros" },
   { valor: "piso", etiqueta: "En piso" },
 ] as const;
 export type Filtro = "todos" | (typeof FILTROS)[number]["valor"];
 export const filtroDe = (motivo: MotivoTurno): Filtro =>
-  motivo === "incapacidad" || motivo === "piso" ? motivo : "otro";
+  FILTROS.find((f) => f.valor === motivo)?.valor ?? "otro";
 
 /** Los que elige el jefe al agregar un turno. */
 export const MOTIVOS_AL_AGREGAR = ["otro", "incapacidad", "piso"] as const;
@@ -81,6 +87,8 @@ export interface Caso {
   opcion: Opcion | null;
   /** A quién dirigió su comprobante, si hizo uno. */
   medico: string | null;
+  /** Si es una queja, con quién, y si pide cambiar de médico. */
+  queja: { medico: string; cambio: boolean; solicitud: string | null } | null;
   escrito: string;
   /** Lo que ya se le contestó. */
   respuesta: string | null;
@@ -108,7 +116,34 @@ export interface Atencion extends TurnosDeHoy {
   respuestas: string[] | null;
   /** Lo que cambió de Incapacidad; cada opción null, la de fábrica. */
   textos: Record<Opcion, TextoDeOpcion | null>;
+  quejas: Quejas;
 }
+
+export interface Quejas {
+  anio: number;
+  /** Las del año. */
+  total: number;
+  /** Las de este mes, primero la última. */
+  mes: Queja[];
+}
+export interface Queja {
+  id: string;
+  folio: string;
+  fecha: string;
+  medico: string;
+  medicoId: string;
+  texto: string;
+  /** Por qué pide cambiar de médico; null, no lo pide. */
+  motivo: string | null;
+  /** La dirección de su solicitud, mientras no vence. */
+  solicitud: string | null;
+  nombre: string;
+  afiliacion: string;
+  telefono: string | null;
+}
+
+/** Arma la dirección de una hoja con su id y la versión de la clave (privilegiado/documento-del-paciente.ts). */
+export type DireccionDeHoja = (id: string, version: number) => string | null;
 
 export interface EnLaTele {
   numero: number;
@@ -166,13 +201,34 @@ export const telefonoLegible = (t: string) => t.replace(/^(..)(....)(....)$/, "$
 
 export const siHay = (x: unknown) => (typeof x === "string" ? x : null);
 
-function leerCaso(c: Objeto): Caso {
+const solicitudDe = (q: Objeto, direccion: DireccionDeHoja) =>
+  q.version_clave ? direccion(String(q.id), Number(q.version_clave)) : null;
+
+/** Cuántas de cada médico, primero quien tiene más. */
+export function porMedico(quejas: Queja[]): { id: string; medico: string; cuantas: number }[] {
+  const todos = new Map<string, { id: string; medico: string; cuantas: number }>();
+  for (const { medicoId: id, medico } of quejas)
+    todos.set(id, { id, medico, cuantas: (todos.get(id)?.cuantas ?? 0) + 1 });
+  return [...todos.values()].sort(
+    (a, b) => b.cuantas - a.cuantas || a.medico.localeCompare(b.medico, "es"),
+  );
+}
+
+function leerCaso(c: Objeto, direccion: DireccionDeHoja): Caso {
+  const [q] = lista([c.queja].filter(Boolean));
   return {
     id: String(c.id),
     motivo: c.motivo as MotivoTurno,
     texto: siHay(c.texto),
     opcion: esOpcion(c.opcion) ? c.opcion : null,
     medico: siHay(c.medico),
+    queja: q
+      ? {
+          medico: String(q.medico),
+          cambio: q.cambio === true,
+          solicitud: solicitudDe(q, direccion),
+        }
+      : null,
     escrito: String(c.escrito_en),
     respuesta: siHay(c.respuesta),
     nombre: String(c.nombre),
@@ -190,8 +246,9 @@ function leerCaso(c: Objeto): Caso {
 }
 
 /** Lo que contesta app.atencion_del_dia. */
-export function leerAtencion(datos: unknown): Atencion {
+export function leerAtencion(datos: unknown, direccion: DireccionDeHoja = () => null): Atencion {
   const o = objeto(datos);
+  const quejas = objeto(o.quejas);
   return {
     ...leerTurnosDeHoy(o),
     dias: objeto(o.dias) as Record<string, number>,
@@ -204,11 +261,28 @@ export function leerAtencion(datos: unknown): Atencion {
       fueraDeCupo: t.fuera_de_cupo === true,
       tomado: String(t.tomado_en),
       llamado: siHay(t.llamado_en),
-      caso: t.caso ? leerCaso(objeto(t.caso)) : null,
+      caso: t.caso ? leerCaso(objeto(t.caso), direccion) : null,
     })),
-    casa: lista(o.casa).map(leerCaso),
+    casa: lista(o.casa).map((c) => leerCaso(c, direccion)),
     respuestas: Array.isArray(o.respuestas) ? o.respuestas.map(String) : null,
     textos: leerTextosGuardados(o.textos),
+    quejas: {
+      anio: Number(quejas.anio),
+      total: Number(quejas.total) || 0,
+      mes: lista(quejas.mes).map((q) => ({
+        id: String(q.id),
+        folio: folioDeQueja(Number(quejas.anio), Number(q.numero)),
+        fecha: String(q.fecha),
+        medico: String(q.medico),
+        medicoId: String(q.medico_id),
+        texto: String(q.texto),
+        motivo: siHay(q.motivo),
+        solicitud: solicitudDe(q, direccion),
+        nombre: String(q.nombre),
+        afiliacion: afiliacionLegible(String(q.nss), q.agregado),
+        telefono: siHay(q.telefono),
+      })),
+    },
   };
 }
 

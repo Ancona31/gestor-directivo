@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { Suspense } from "react";
-import { leerAtencion } from "@/lib/datos/atencion";
 import { RUTA_ATENCION } from "@/lib/navegacion/bloques";
-import { enlaceDeLaTele } from "@/lib/servidor/atencion";
+import { atencionDelJefe, enlaceDeLaTele } from "@/lib/servidor/atencion";
 import { origenPublico } from "@/lib/servidor/origen";
 import { jefeDeLaPeticion } from "../../jefatura/datos";
 import { leerQuien } from "../../_piso/datos";
@@ -37,7 +36,7 @@ async function Contenido() {
   const quien = await leerQuien();
   const origen = origenPublico(await headers());
   const [atencion, tele] = await Promise.all([
-    leerAtencion(jefe),
+    atencionDelJefe(jefe),
     enlaceDeLaTele(jefe, "leer", null, origen)
       .then(({ resultado: r }) => (r.ok ? r.valor : null))
       .catch(() => null),

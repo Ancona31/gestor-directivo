@@ -3,6 +3,7 @@ import {
   leerAtencion as leer,
   type AccionTele,
   type Atencion,
+  type DireccionDeHoja,
   type ParteDelHorario,
 } from "@/lib/dominio/atencion";
 import type { TextosGuardados } from "@/lib/dominio/atencion-incapacidad";
@@ -25,10 +26,14 @@ import { guardarConfiguracion } from "./jefatura/configuracion";
  * cerrar, el horario y la dirección de la tele. El servicio sale siempre de la sesión.
  */
 
-export async function leerAtencion({ cliente }: SesionJefe): Promise<Atencion> {
+/** `direccion`: la que abre cada solicitud de cambio de médico. */
+export async function leerAtencion(
+  { cliente }: SesionJefe,
+  direccion: DireccionDeHoja,
+): Promise<Atencion> {
   const { data, error } = await cliente.schema("app").rpc("atencion_del_dia");
   if (error) throw new Error(`No se pudieron leer los turnos: ${error.message}`);
-  return leer(data);
+  return leer(data, direccion);
 }
 
 /** Cierra al que está con el jefe (`visto`; null, nadie) y llama a `turno` o, sin él, al que sigue. */

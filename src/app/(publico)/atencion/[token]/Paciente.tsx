@@ -15,20 +15,34 @@ import {
   type InicioDelPaciente,
 } from "@/lib/dominio/atencion-paciente";
 import { DeSuIncapacidad, QuePaso } from "./Incapacidad";
+import { Cambio, Folio, Queja, Solicitud, Venga } from "./Queja";
 import { Atras, Ayuda, enfocar, Final, Opcion, Solo, Tarjeta, Titulo, useEnvio } from "./piezas";
 import { usePaciente, type Pedir } from "./usePaciente";
 
 const PREGUNTAR_MS = 10_000;
 
 type Paso =
-  "inicio" | "contacto" | "antes" | "escribe" | "enviado" | "turno" | "incapacidad" | "opcion";
+  | "inicio"
+  | "contacto"
+  | "antes"
+  | "escribe"
+  | "enviado"
+  | "turno"
+  | "incapacidad"
+  | "opcion"
+  | "queja"
+  | "folio"
+  | "venga"
+  | "cambio"
+  | "solicitud";
+/** A dónde iba cuando se le pidió su teléfono. */
+type Sigue = "escribe" | "queja" | "sacar";
 
 /** Lo del paciente: una cosa por pantalla, con letra grande. El orden y los textos son los de la maqueta aprobada. */
 export function Paciente({ token }: { token: string }) {
   const { lo, sinRed, pedir, abrir } = usePaciente(token);
   const [paso, setPaso] = useState<Paso>("inicio");
-  /** Dejó su teléfono en camino a otra cosa. */
-  const [sigue, setSigue] = useState<"escribe" | "sacar" | null>(null);
+  const [sigue, setSigue] = useState<Sigue | null>(null);
   const [opcion, setOpcion] = useState<OpcionDeIncapacidad>("pago");
   const { enviando, enviar, aviso } = useEnvio(pedir);
 
@@ -62,14 +76,14 @@ export function Paciente({ token }: { token: string }) {
     setPaso("opcion");
   };
   /** Si se acabaron mientras tanto, se queda donde estaba, que ya dice por qué. */
-  const sacarTurno = () => {
-    setPaso("opcion");
-    void enviar({ que: "turno", opcion }, ({ lo: queda }) => {
+  const sacarTurno = (de: OpcionDeIncapacidad | "queja" = opcion) => {
+    setPaso(de === "queja" ? "folio" : "opcion");
+    void enviar({ que: "turno", opcion: de }, ({ lo: queda }) => {
       if (queda?.estado === "abierta" && queda.inicio?.turno) setPaso("turno");
     });
   };
   /** Lo primero que pide atención, deja su teléfono. */
-  const conTelefono = (a: "escribe" | "sacar") => () => {
+  const conTelefono = (a: Sigue) => () => {
     setSigue(a);
     if (!inicio.telefono) setPaso("contacto");
     else if (a === "sacar") sacarTurno();
@@ -83,7 +97,7 @@ export function Paciente({ token }: { token: string }) {
           nuevo={inicio.telefono !== null}
           sigue={sigue !== null}
           alVolver={ir(sigue === "sacar" ? "opcion" : "inicio")}
-          alGuardar={sigue === "sacar" ? sacarTurno : ir(sigue ?? "inicio")}
+          alGuardar={sigue === "sacar" ? () => sacarTurno() : ir(sigue ?? "inicio")}
         />
       );
     case "antes":
@@ -95,6 +109,7 @@ export function Paciente({ token }: { token: string }) {
             <Ayuda>Aquí se resuelve más rápido.</Ayuda>
           </div>
           <Incapacidad onClick={ir("incapacidad")} />
+          <Problema onClick={conTelefono("queja")} />
           <Final>
             <Boton
               variante="gris"
@@ -132,6 +147,52 @@ export function Paciente({ token }: { token: string }) {
           alEnviar={(conTurno) => setPaso(conTurno ? "turno" : "enviado")}
         />
       );
+    case "queja":
+      return (
+        <Queja
+          medicos={inicio.medicos}
+          pedir={pedir}
+          alVolver={ir("inicio")}
+          alEnviar={ir("folio")}
+        />
+      );
+    case "folio":
+      if (!inicio.queja) break;
+      return (
+        <Folio
+          queja={inicio.queja}
+          inicio={inicio}
+          aviso={aviso}
+          sacando={enviando}
+          alHablar={
+            inicio.turno ? ir("turno") : inicio.haySuTurno ? () => sacarTurno("queja") : ir("venga")
+          }
+          alCambiar={ir(inicio.queja.cambio && inicio.cambio ? "solicitud" : "cambio")}
+          alTerminar={ir("inicio")}
+        />
+      );
+    case "venga":
+      return (
+        <Venga
+          conQr={inicio.conQr}
+          horario={inicio.horario}
+          alVolver={ir("folio")}
+          alTerminar={ir("inicio")}
+        />
+      );
+    case "cambio":
+      if (!inicio.queja) break;
+      return (
+        <Cambio
+          medico={inicio.queja.medico}
+          pedir={pedir}
+          alVolver={ir("folio")}
+          alHacer={ir("solicitud")}
+        />
+      );
+    case "solicitud":
+      if (!inicio.cambio) break;
+      return <Solicitud token={inicio.cambio} alTerminar={ir("inicio")} />;
     case "enviado":
       return (
         <>
@@ -150,21 +211,22 @@ export function Paciente({ token }: { token: string }) {
       );
     case "turno":
       return <Turno turno={inicio.turno} pedir={pedir} alVolver={ir("inicio")} />;
-    default:
-      return (
-        <Inicio
-          inicio={inicio}
-          alVerTurno={ir("turno")}
-          alPedir={ir("antes")}
-          alVerIncapacidad={ir("incapacidad")}
-          alVerComprobante={verOpcion}
-          alCambiarTelefono={() => {
-            setSigue(null);
-            setPaso("contacto");
-          }}
-        />
-      );
   }
+  return (
+    <Inicio
+      inicio={inicio}
+      alVerTurno={ir("turno")}
+      alPedir={ir("antes")}
+      alVerIncapacidad={ir("incapacidad")}
+      alDecirProblema={conTelefono("queja")}
+      alVerCambio={ir("solicitud")}
+      alVerComprobante={verOpcion}
+      alCambiarTelefono={() => {
+        setSigue(null);
+        setPaso("contacto");
+      }}
+    />
+  );
 }
 
 // ── Pantallas ─────────────────────────────────────────────────────────────────
@@ -233,13 +295,25 @@ const Incapacidad = ({ onClick }: { onClick: () => void }) => (
   />
 );
 
+const Problema = ({ onClick }: { onClick: () => void }) => (
+  <Opcion
+    icono="portapapeles"
+    color="naranja"
+    titulo="Tuve un problema con mi médico"
+    detalle="Queda registrado con folio"
+    onClick={onClick}
+  />
+);
+
 const dia = new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short" });
 
 function Inicio({
-  inicio: { nombre, respuesta, turno, telefono, comprobantes },
+  inicio: { nombre, respuesta, turno, telefono, comprobantes, cambio },
   alVerTurno,
   alPedir,
   alVerIncapacidad,
+  alDecirProblema,
+  alVerCambio,
   alVerComprobante,
   alCambiarTelefono,
 }: {
@@ -247,6 +321,8 @@ function Inicio({
   alVerTurno: () => void;
   alPedir: () => void;
   alVerIncapacidad: () => void;
+  alDecirProblema: () => void;
+  alVerCambio: () => void;
   alVerComprobante: (o: OpcionDeIncapacidad) => void;
   alCambiarTelefono: () => void;
 }) {
@@ -277,6 +353,7 @@ function Inicio({
         </Boton>
       ) : null}
       <Incapacidad onClick={alVerIncapacidad} />
+      <Problema onClick={alDecirProblema} />
       <Opcion
         icono="personas"
         color="indigo"
@@ -284,6 +361,17 @@ function Inicio({
         detalle="Quiero hablar con el jefe"
         onClick={alPedir}
       />
+      {cambio ? (
+        <Boton
+          variante="gris"
+          tamano="grande"
+          ancho="completo"
+          icono="documento"
+          onClick={alVerCambio}
+        >
+          Mi cambio de médico
+        </Boton>
+      ) : null}
       {comprobantes.map((c) => (
         <Boton
           key={c.tipo}

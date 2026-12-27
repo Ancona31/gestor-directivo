@@ -73,13 +73,28 @@ describe("lo que lee el paciente", () => {
       telefono: "0014",
       respuesta: { texto: "Venga el lunes.", en: "2026-12-24T10:00:00Z" },
       turno: { numero: 12, quien: "María S.", pasa: false, antes: 1 },
+      conQr: true,
       haySuTurno: true,
       sinTurno: null,
       medicos: [{ id: "m", nombre: "Dr. Prueba" }],
       textos: TEXTOS_DE_FABRICA,
       comprobantes: [],
+      queja: null,
+      cambio: null,
+      horario: "De 8:00 a 11:00",
     });
     expect(leerInicio(null, true, ninguna)).toBeNull();
+  });
+
+  it("su última queja con su folio, y la dirección de su solicitud", () => {
+    const suya = { id: "q", anio: 2026, numero: 7, medico: "Dr. Prueba", cambio: true, texto: "x" };
+    const i = leerInicio(
+      { ...base, config: null, queja: suya, cambio: { id: "q", version_clave: 2 } },
+      true,
+      (id, version) => `${id}${version}`,
+    )!;
+    expect(i.queja).toEqual({ folio: "2026-7", medico: "Dr. Prueba", cambio: true });
+    expect([i.cambio, i.horario]).toEqual(["q2", null]);
   });
 
   it("el turno, solo con el QR de hoy y si queda", () => {
@@ -108,6 +123,12 @@ it("lo que llega de fuera entra con su forma o no entra", () => {
     texto: "",
     conTurno: false,
   });
+  expect(leerPeticion({ que: "queja", token: "x", medico: 3, texto: "a" })).toMatchObject({
+    medico: "",
+    texto: "a",
+  });
+  expect(leerPeticion({ que: "turno", token: "x", opcion: "queja" })).toBeTruthy();
+  expect(leerPeticion({ que: "turno", token: "x", opcion: "otra" })).toBeNull();
 });
 
 it("su ruta", () => {
