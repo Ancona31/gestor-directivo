@@ -129,8 +129,8 @@ begin
     ('eventos_acceso', 'registro de solo inserción de los eventos del acceso (desbloqueos, PIN, passkeys); ya es la bitácora de lo que registra'),
     ('fotos_ocupacion', 'cálculo derivado que escriben solo la tarea programada y la reconstrucción (0244); no es captura de nadie y se rehace cada hora el día en curso'),
     ('censos_diarios', 'copia inmutable de solo inserción que escribe solo la tarea programada (0680); no es captura de nadie, no cambia ni se borra'),
-    ('programaciones_guardadas', 'copia inmutable de solo inserción que escribe solo la tarea programada (1572); no es captura de nadie, no cambia ni se borra'),
-    ('colegiadas_guardadas', 'copia inmutable de solo inserción que escribe solo la tarea programada (1572); no es captura de nadie, no cambia ni se borra'),
+    ('programaciones_guardadas', 'copia inmutable de solo inserción que escribe solo la tarea programada (1470); no es captura de nadie, no cambia ni se borra'),
+    ('colegiadas_guardadas', 'copia inmutable de solo inserción que escribe solo la tarea programada (1470); no es captura de nadie, no cambia ni se borra'),
     ('exportaciones_censos', 'registro inmutable de solo inserción de cada exportación del historial de censos (0691); ya es la bitácora de lo que registra'),
     ('depuraciones_censos', 'registro permanente e inmutable de solo inserción de cada depuración del historial de censos (0691); ya es la bitácora de lo que registra'),
     ('rol_tratante', 'puntero técnico del rol que mueve app.asignar_medico_rol; cada asignación queda en la auditoría de estancias (medico_tratante_id)'),
@@ -506,6 +506,12 @@ begin
     ('app.atencion_identidad(uuid)', '{}'),
     ('app.atencion_documento(bytea, text)', '{service_role}'),
     ('app.fn_textos_de_incapacidad(jsonb, jsonb, uuid)', '{authenticated}'),
+    -- 1447: los anuncios de la tele.
+    ('app.ruta_de_anuncio(uuid, uuid)', '{}'),
+    ('app.puede_con_anuncio(text)', '{authenticated}'),
+    ('app.configurar_almacenamiento_anuncios()', '{}'),
+    ('app.fn_anuncio(uuid, jsonb, jsonb, uuid)', '{authenticated}'),
+    ('app.fn_anuncio_del_dia(boolean, jsonb, uuid)', '{authenticated}'),
     ('app.fn_enlace_del_paciente(text, uuid, bytea, integer, uuid)', '{authenticated}'),
     ('app.fn_contestar_caso(uuid, text, text, uuid)', '{authenticated}'),
     ('app.fn_respuestas_de_atencion(jsonb, jsonb, uuid)', '{authenticated}'),
@@ -1050,7 +1056,7 @@ begin
     ('app.congelar_censo(uuid)', '{}'),
     ('app.tomar_censo_diario_servicio(uuid)', '{}'),
     ('app.tomar_censos_diarios()', '{}'),
-    -- Copia guardada de la programación (1572).
+    -- Copia guardada de la programación (1470).
     ('app.ms_dias(jsonb, date, date)', '{}'),
     ('app.mesa_dias(jsonb, date, date, jsonb)', '{}'),
     ('app.copia_alergias(uuid, uuid[])', '{}'),
@@ -2357,6 +2363,12 @@ begin
     ('app.fn_guardar_reglas_residentes(jsonb,jsonb,uuid)', '{authenticated}'),
     ('app.fn_decidir_r1(integer,text,jsonb,uuid)', '{authenticated}'),
     ('app.agenda_ausencia_datos(ausentismos)', '{}'),
+    -- 1446 · Suplente de fuera: piezas internas.
+    ('app.es_de_fuera(uuid)', '{}'),
+    ('app.suplente_de_fuera(personal, jsonb)', '{}'),
+    -- 1448 · Suplente de fuera en Quirófano: piezas internas.
+    ('app.opera_ese_dia(uuid, uuid, date)', '{}'),
+    ('app.cirujano_para_elegir(personal)', '{}'),
     ('app.agenda_evento_datos(eventos_servicio)', '{}'),
     ('app.agenda_evento_sin_dia(eventos_servicio,date,jsonb)', '{}'),
     ('app.agenda_exigir_datos(jsonb,text[],boolean)', '{}'),
@@ -2461,11 +2473,11 @@ begin
   end if;
   execute $q$
     select string_agg(id, ', ') from storage.buckets
-     where id in ('evidencia', 'snapshots', 'temporal', 'respaldos', 'identidad') and public$q$ into culpables;
+     where id in ('evidencia', 'snapshots', 'temporal', 'respaldos', 'identidad', 'anuncios') and public$q$ into culpables;
   assert culpables is null, 'Buckets de la app públicos: ' || culpables;
   execute $q$select count(*)::text from storage.buckets
-               where id in ('evidencia', 'snapshots', 'temporal', 'respaldos', 'identidad')$q$ into culpables;
-  assert culpables = '5', 'Faltan buckets de la app (hay ' || culpables || ' de 5)';
+               where id in ('evidencia', 'snapshots', 'temporal', 'respaldos', 'identidad', 'anuncios')$q$ into culpables;
+  assert culpables = '6', 'Faltan buckets de la app (hay ' || culpables || ' de 6)';
 
   select string_agg(p.polname, ', ') into culpables
     from pg_policy p
@@ -2505,7 +2517,9 @@ begin
 
   create temp table servicio_permitido (tabla text, columna text, privilegio text) on commit drop;
   insert into servicio_permitido values
-    ('archivos', 'id', 'SELECT'), ('archivos', 'bucket', 'SELECT'), ('archivos', 'ruta', 'SELECT');
+    ('archivos', 'id', 'SELECT'), ('archivos', 'bucket', 'SELECT'), ('archivos', 'ruta', 'SELECT'),
+    ('atencion_anuncios', 'servicio_id', 'SELECT'), ('atencion_anuncios', 'imagen', 'SELECT'),
+    ('atencion_anuncios', 'retirado', 'SELECT'), ('atencion_anuncios', 'actualizado_en', 'SELECT');
 
   select string_agg(format('%s.%s %s', c.relname, a.attname, p.privilegio), ', ' order by 1) into culpables
     from pg_class c join pg_namespace n on n.oid = c.relnamespace

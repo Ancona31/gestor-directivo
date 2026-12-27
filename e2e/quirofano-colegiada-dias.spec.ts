@@ -10,7 +10,7 @@ import {
 } from "./apoyo/supabase";
 
 /**
- * Qué días reparte la colegiada (1571): al elegir el día de la junta se ofrece cubrir los siete que
+ * Qué días reparte la colegiada (1469): al elegir el día de la junta se ofrece cubrir los siete que
  * siguen, aunque crucen dos semanas. Datos ficticios; cada prueba siembra su hospital. La junta se
  * pone en un día distinto de hoy para que la tarea de cada minuto no abra nada sola.
  */

@@ -19,7 +19,7 @@ export const metadata: Metadata = { title: TITULO };
 const VOLVER = { href: RUTA_QUIROFANO, etiqueta: "Mi servicio" };
 
 /**
- * Programaciones anteriores (Ángel, 27-dic; 1572): la copia fija de cada día de Mi servicio, por año y
+ * Programaciones anteriores (Ángel, 27-dic; 1470): la copia fija de cada día de Mi servicio, por año y
  * mes. La ve todo el que ve Mi servicio; la RLS solo le da las de su servicio.
  */
 export default function PaginaProgramacionesAnteriores() {

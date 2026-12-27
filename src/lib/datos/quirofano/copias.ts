@@ -1,5 +1,5 @@
 /**
- * Las copias fijas de la programación (1572): la de cada día de Mi servicio (23:59 de la noche anterior)
+ * Las copias fijas de la programación (1470): la de cada día de Mi servicio (23:59 de la noche anterior)
  * y la de cada colegiada (23:59 de su último día). Aquí solo se leen: la de Mi servicio con la RLS del
  * servicio y la de la colegiada con `app.colegiada_guardada`, que pone los nombres según quién mira.
  * Guardan lo mismo que devuelven las lecturas de la pantalla y se arman con sus mismas reglas.

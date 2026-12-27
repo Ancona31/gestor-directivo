@@ -1,4 +1,4 @@
--- Pruebas de 1572 (copia guardada de la programación). Dos unidades, A y B, con zonas distintas.
+-- Pruebas de 1470 (copia guardada de la programación). Dos unidades, A y B, con zonas distintas.
 -- 1. Nadie de la app toma ni escribe copias; el contenido de la colegiada solo sale por su función.
 -- 2. Mi servicio: una por servicio y día, desde las 23:59 del día anterior en su zona; es lo que lee la
 --    pantalla de ese día; tarde, durante ese día; los pasados no se reconstruyen.
@@ -68,8 +68,8 @@ begin
 end $$;
 -- ── Datos ──────────────────────────────────────────────────────────────────────────────────────
 insert into public.unidades (id, nombre, zona_horaria) values
-  (pg_temp.u('a1'), 'Hospital de prueba A 1572', 'America/Mexico_City'),
-  (pg_temp.u('a2'), 'Hospital de prueba B 1572', 'America/Tijuana');
+  (pg_temp.u('a1'), 'Hospital de prueba A 1470', 'America/Mexico_City'),
+  (pg_temp.u('a2'), 'Hospital de prueba B 1470', 'America/Tijuana');
 insert into public.servicios (id, unidad_id, nombre, clave) values
   (pg_temp.u('b1'), pg_temp.u('a1'), 'Ortopedia A', 'ortopedia'),
   (pg_temp.u('b3'), pg_temp.u('a1'), 'Cirugía general A', 'cirugia-general'),

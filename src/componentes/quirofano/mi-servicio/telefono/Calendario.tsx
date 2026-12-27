@@ -51,7 +51,7 @@ export interface PropsCalendarioMs extends PropsInteraccion {
   /** La programada que se está arrastrando (para reordenar en su turno). */
   arrastrada: string | null;
   alVerColegiada: (fecha: string) => void;
-  /** Una copia guardada (1572): se ve igual, sin nada que tocar. */
+  /** Una copia guardada (1470): se ve igual, sin nada que tocar. */
   copia?: boolean;
 }
 

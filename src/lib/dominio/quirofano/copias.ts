@@ -1,5 +1,5 @@
 /**
- * Reglas puras de las copias fijas de la programación (1572; maqueta aprobada por Ángel, 27-dic): los
+ * Reglas puras de las copias fijas de la programación (1470; maqueta aprobada por Ángel, 27-dic): los
  * textos de cada copia, sus rutas y cómo se pasa de una a otra. Las horas se leen en la zona del
  * hospital que guardó la copia, nunca en una fija.
  */

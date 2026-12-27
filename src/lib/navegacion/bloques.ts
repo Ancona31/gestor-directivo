@@ -164,7 +164,7 @@ const QUIROFANO_CONFIGURACION: DestinoNavegacion = {
  * (decisión del 11-dic). La gente de la colegiada y el moderador sin jefatura entran por /colegiada.
  */
 export const RUTA_QUIROFANO_COLEGIADA = `${RUTA_QUIROFANO}/colegiada`;
-/** «Programaciones anteriores»: las copias guardadas de cada día de Mi servicio (1572). */
+/** «Programaciones anteriores»: las copias guardadas de cada día de Mi servicio (1470). */
 export const RUTA_ANTERIORES = `${RUTA_QUIROFANO}/anteriores`;
 /** «Colegiadas anteriores», dentro del bloque Quirófano (jefatura). */
 export const RUTA_COLEGIADAS_ANTERIORES = `${RUTA_QUIROFANO_COLEGIADA}/anteriores`;
@@ -544,7 +544,7 @@ export function padreDeRuta(ruta: string): Padre | null {
   if (dentro(r, RUTA_SOLICITAR_EXTERNA) || dentro(r, RUTA_MIS_SOLICITUDES)) {
     return { href: RUTA_QUIROFANO, etiqueta: "Mi servicio", soloTelefono: true };
   }
-  // Las copias guardadas (1572): la lista vuelve a su pantalla; un mes, a la lista; una copia, a lo suyo.
+  // Las copias guardadas (1470): la lista vuelve a su pantalla; un mes, a la lista; una copia, a lo suyo.
   if (dentro(r, RUTA_ANTERIORES)) {
     const [anio, mes, dia] = r.slice(RUTA_ANTERIORES.length + 1).split("/");
     if (!anio) return { href: RUTA_QUIROFANO, etiqueta: "Mi servicio", soloTelefono: false };

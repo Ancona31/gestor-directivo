@@ -21,7 +21,7 @@ import { MarcoPiso } from "../../../../../_piso/MarcoPiso";
 export const metadata: Metadata = { title: "Programación anterior" };
 
 /**
- * La copia de un día de Mi servicio (1572), como estaba a las 23:59 de la noche anterior. De la ruta
+ * La copia de un día de Mi servicio (1470), como estaba a las 23:59 de la noche anterior. De la ruta
  * solo llega la fecha: el servicio sale de la sesión (RLS). La consulta queda en la bitácora.
  */
 export default function PaginaDiaAnterior({

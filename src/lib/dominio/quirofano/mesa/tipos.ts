@@ -194,7 +194,7 @@ export interface LecturaMesa {
   fase: FaseMesa;
   /** La de cabecera: la que está en junta, luego la que está en carga y al final la última cerrada. */
   ciclo: CicloMesa | null;
-  /** Todas las que tocan la semana: con los días de viernes a jueves son dos (1571). */
+  /** Todas las que tocan la semana: con los días de viernes a jueves son dos (1469). */
   ciclos?: (CicloMesa & { fase: FaseMesa })[];
   rol: RolMesa;
   miServicioHospitalId: string | null;

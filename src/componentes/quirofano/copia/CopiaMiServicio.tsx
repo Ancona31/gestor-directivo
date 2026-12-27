@@ -90,7 +90,7 @@ const enTelefono = (lectura: LecturaMiServicio): PropsCalendarioMs => ({
 });
 
 /**
- * La copia guardada de un día de «Mi servicio» (1572): la misma rejilla del Día, en solo lectura. Bajo
+ * La copia guardada de un día de «Mi servicio» (1470): la misma rejilla del Día, en solo lectura. Bajo
  * 1000 px, como la pantalla de siempre, va el calendario de teléfono.
  */
 export function CopiaMiServicio({

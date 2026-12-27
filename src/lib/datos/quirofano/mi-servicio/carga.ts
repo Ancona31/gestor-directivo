@@ -5,6 +5,7 @@
  * cliente (patrón MCP); quién ve qué lo decide la base.
  */
 import type { ClienteSupabase } from "@/lib/datos/cookies";
+import type { CirujanoParaElegir } from "@/lib/dominio/quirofano/cirujanos";
 import { esFecha, lunesDe, sumarDias } from "@/lib/dominio/quirofano/dia";
 import {
   destinoDe,
@@ -50,7 +51,7 @@ export interface CargaMiServicio {
   /** Cerradas a las que les falta el material usado (1288). */
   faltaUsado: FaltaMaterialUsado[];
   /** Los médicos del servicio que pueden operar (para cambiar el cirujano en la ficha). */
-  cirujanos: { id: string; nombre: string }[];
+  cirujanos: CirujanoParaElegir[];
   /** cirugia_id de las que ya tienen su hoja quirúrgica impresa. */
   hojasImpresas: string[];
   /** cirugia_id de las operadas de un internado sin «¿Cómo sale?». */

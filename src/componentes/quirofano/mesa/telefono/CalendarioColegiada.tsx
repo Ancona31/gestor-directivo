@@ -80,7 +80,7 @@ export interface PropsCalendarioColegiada {
   alTocarMas?: (t: TurnoMesa, espacio: number) => void;
   /** Sin él, las cirugías no se tocan. */
   alTocarCirugia?: (c: CirugiaMesa) => void;
-  /** Una copia guardada (1572): se ve igual, sin nada que tocar ni contar los libres. */
+  /** Una copia guardada (1470): se ve igual, sin nada que tocar ni contar los libres. */
   copia?: boolean;
 }
 
