@@ -22,7 +22,12 @@ import {
 } from "./laboratorios";
 import { claveDeNombre } from "../historico-labs";
 import { estudioSeguro, LOS_QUE_AVISAN } from "./estudios-pendiente";
-import { estudiosEnValor, estudiosParecidos, numerosEnValor } from "./lectura-de-laboratorios";
+import {
+  estudiosEnValor,
+  estudiosParecidos,
+  numerosEnValor,
+  restoDelValor,
+} from "./lectura-de-laboratorios";
 import { fechaEnZona } from "../fechas";
 import { ahoraDelServidor } from "../reloj";
 import type { Adjunto } from "./laboratorios";
@@ -360,19 +365,21 @@ export function pasarASusRenglones(
   const valores = { ...b.valores };
   const asignados = { ...b.asignados };
   const pasados: FijoBateria[] = [];
-  const otros = b.otros.filter((o) => {
+  const otros = b.otros.flatMap((o) => {
     const suyas = estudiosEnValor(o.valor);
-    if (!suyas.length) return true;
+    if (!suyas.length) return [o];
     const n = numerosEnValor(o.valor);
     for (const k of suyas) asignados[k] = o.de ?? asignados[k] ?? null;
-    if (!suyas.every((k) => n[k] && !valores[k]?.trim())) return true;
+    if (!suyas.every((k) => n[k] && !valores[k]?.trim())) return [o];
     for (const k of suyas) {
       const v = Number(n[k]!.replace(",", "."));
       // Las plaquetas van en miles.
       valores[k] = limpiarNumero(String(k === "plaquetas" && v >= 5000 ? v / 1000 : v));
       pasados.push(k);
     }
-    return false;
+    // «Hb 8.5, orina normal»: lo de la orina se queda.
+    const resto = restoDelValor(o.valor);
+    return resto ? [{ ...o, valor: resto }] : [];
   });
   const nombres = listaY((pasados.length ? pasados : claves).map((k) => RENGLONES_FIJOS[k].nombre));
   return {

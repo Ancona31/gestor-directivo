@@ -537,11 +537,18 @@ for (const tam of [TELEFONO, ESCRITORIO]) {
       const otro = await agregar("Ceruloplasmina");
       await (await abrirPendiente(page, c, otro)).click();
       modal = hojaDeLabs(page);
-      await escribir(modal, { nombre: "Ceruloplasmina", valor: "Hb 8.5" });
+      await escribir(modal, {
+        nombre: "Ceruloplasmina",
+        valor: "Hb 8.5 a las 10:30, orina normal",
+      });
       await modal.getByRole("radio", { name: "Hoy", exact: true }).click();
       await modal.getByRole("button", { name: "Guardar", exact: true }).click();
       await expect(modal.getByText(/Hemoglobina: ya está en su renglón/)).toBeVisible();
       await expect(modal.locator('input[data-bateria-campo="hb"]')).toHaveValue("8.5");
+      // Lo demás se queda con su nombre: no se pierde.
+      await expect(
+        modal.getByRole("group", { name: "Resultado de Ceruloplasmina" }).getByLabel("Valor"),
+      ).toHaveValue("orina normal");
       await foto(page, "capturar-a-su-renglon");
       await modal.getByRole("button", { name: "Guardar", exact: true }).click();
       await expect(modal).toBeHidden({ timeout: 30_000 });

@@ -247,7 +247,47 @@ begin
     ('Estudio Juárez', '', 'Estudio Juárez', '?'),
     ('Paraclínicos', '', 'Paraclínicos', ''),
     ('Laboratorios de control', '', 'Laboratorios de control', ''),
-    ('creatinina sérica', 'creatinina', '', '')
+    ('creatinina sérica', 'creatinina', '', ''),
+    -- La biometría nunca es de orina; la Hb «en orina» se pregunta.
+    ('BH orina', 'hb', 'orina', ''),
+    ('bh nueva orina', 'hb', 'orina', ''),
+    ('orina BH', 'hb', 'orina', ''),
+    ('Hemograma LCR', 'hb', 'LCR', ''),
+    ('Hb orina', '', 'Hb orina', 'hb'),
+    ('Hemoglobina en orina', '', 'Hemoglobina en orina', 'hb'),
+    ('Hematíes en orina', '', 'Hematíes en orina', ''),
+    ('Creatinina en orina de 24 horas', '', 'Creatinina en orina de 24 horas', ''),
+    -- Capilar (o de orina) y central son dos.
+    ('glucosa capilar y central', 'glucosa', 'glucosa capilar', ''),
+    ('glucosa capilar y venosa', 'glucosa', 'glucosa capilar', ''),
+    ('glucosa capilar/central', 'glucosa', 'glucosa capilar', ''),
+    ('glucosa capilar central', 'glucosa', 'glucosa capilar', ''),
+    ('glucosa capilar y en sangre', 'glucosa', 'glucosa capilar', ''),
+    ('glucosa capilar y de laboratorio', 'glucosa', 'glucosa capilar', ''),
+    ('Dxtx y central', 'glucosa', 'Dxtx', ''),
+    ('BH, glucosa capilar y central', 'hb,glucosa', 'glucosa capilar', ''),
+    ('glucosa en orina y sangre', 'glucosa', 'glucosa en orina', ''),
+    ('glucosa en sangre y orina', 'glucosa', 'orina', ''),
+    ('glucosa en orina sangre', 'glucosa', 'glucosa en orina', ''),
+    ('azúcar en orina y en sangre', 'glucosa', 'azúcar en orina', ''),
+    ('glucosa capilar, central', '', 'glucosa capilar,central', '?'),
+    ('glucosa en orina, sangre', '', 'glucosa en orina,sangre', '?'),
+    ('Glucosa en sangre capilar', '', 'Glucosa en sangre capilar', ''),
+    ('glucosa capilar y gasometría venosa', '', 'glucosa capilar y gasometría venosa', ''),
+    -- PTT, frecuencias y horas.
+    ('PTT', 'ttpa', '', ''),
+    ('PT/PTT', 'tp,ttpa', '', ''),
+    ('Hb c/8 h', 'hb', '', ''),
+    ('Hb cada 8 horas', 'hb', '', ''),
+    ('Hb cada 8h', 'hb', '', ''),
+    ('Hb diaria', 'hb', '', ''),
+    ('Hb a las 10:30', 'hb', '', ''),
+    ('Hb a las 8 am', 'hb', '', ''),
+    ('BH c/ diferencial', 'hb', '', ''),
+    ('BH c/8 h y glucosa capilar c/6 h', 'hb', 'glucosa capilar', ''),
+    ('Glucosa capilar c/8 h', '', 'Glucosa capilar c/8 h', ''),
+    ('Sodio c/8 h', '', 'Sodio c/8 h', ''),
+    ('Hepatitis C/VIH', '', 'Hepatitis C/VIH', '')
     -- fin de la tabla de formas
     ) x (texto, estudios, demas, pregunta) loop
     v := app.lab_pedido_completo('{"escrito": true}', r.texto);
@@ -280,11 +320,60 @@ begin
     ('1450', ''),
     ('PCR negativo', ''),
     ('14 pg/mL', ''),
-    ('Se vieron 3 cristales', '')
+    ('Se vieron 3 cristales', ''),
+    -- La hora, la orina, el LCR o la capilar solo quitan su tramo.
+    ('Hb 8.5 a las 10:30', 'hb'),
+    ('10:30 Hb 8.5', 'hb'),
+    ('Hb 8.5 10:30 h', 'hb'),
+    ('Hb 8.5, glucosa 260, orina normal', 'hb,glucosa'),
+    ('orina normal, glucosa 260', 'glucosa'),
+    ('glucosa 260 orina normal', 'glucosa'),
+    ('Hb 7.9 LCR claro', 'hb'),
+    ('LCR claro Hb 7.9', 'hb'),
+    ('Hb 7.9 LCR 1:80', 'hb'),
+    ('Hb 8.5 anticuerpos 1:80', 'hb'),
+    ('Hb 8.5, glucosa capilar 260', 'hb'),
+    ('Hb 8.5 glucosa 260 capilar', 'hb'),
+    ('Dxtx 260, Hb 8.5', 'hb'),
+    ('glucosa capilar 240, central 260', 'glucosa'),
+    ('glucosa capilar 240 y glucosa 260', 'glucosa'),
+    ('glucosa 260 y capilar 240', 'glucosa'),
+    ('Hb capilar 8.5', 'hb'),
+    ('BH 8.5', 'hb'),
+    ('PTT 60', 'ttpa'),
+    ('TP 1:80', ''),
+    ('PCR 1 : 80', ''),
+    ('glucosa capilar 400', ''),
+    ('glucosa 400 capilar', ''),
+    ('glucosa: capilar 400', ''),
+    ('glucosa 100 en orina', ''),
+    ('LCR: glucosa 60', ''),
+    ('glucosa en líquido pleural 60', '')
     -- fin de la tabla de resultados
     ) x (texto, estudios) loop
     assert array_to_string(app.lab_valor_nombra(r.texto), ',') = r.estudios, r.texto || ': ' || app.lab_valor_nombra(r.texto)::text;
   end loop;
+  -- Barrido: con cualquier acompañante, en cualquier orden y con o sin coma, la Hb y la glucosa no se pierden calladas.
+  for r in select t, clave
+             from (values ('Hb', 'hb'), ('BH', 'hb'), ('Hemoglobina', 'hb'), ('glucosa central', 'glucosa')) e (e, clave),
+                  unnest(array['orina', 'en orina', 'LCR', 'capilar', 'Dxtx', 'glucosa capilar', 'c/8 h', 'cada 8 horas', 'a las 10:30', 'nueva', 'EGO']) a (a),
+                  unnest(array[' ', ', ', ' y ', '/']) s (s),
+                  lateral (values (e || s || a), (a || s || e), (a || s || e || s || 'de control')) v (t) loop
+    v := app.lab_pedido_completo('{"escrito": true}', r.t);
+    assert coalesce(v -> 'estudios' ? r.clave, false)
+        or exists (select from unnest(app.lab_piezas(v ->> 'raro')) z where not (app.lab_leer(z) ->> 'reconocido')::boolean),
+           r.t || ' se pierde: ' || v::text;
+  end loop;
+  for r in select t, clave
+             from (values ('Hb 8.5', 'hb'), ('glucosa 260', 'glucosa'), ('plaquetas 90 mil', 'plaquetas')) e (e, clave),
+                  unnest(array['orina normal', 'orina 1:80', 'LCR claro', 'LCR: glucosa 60', 'glucosa en orina 100', 'glucosa capilar 240', 'Dxtx 240',
+                               'a las 10:30', '10:30 h', 'anti-DNA 1:80', 'HbA1c 9']) a (a),
+                  unnest(array[' ', ', ', ' y ', '; ']) s (s),
+                  lateral (values (e || s || a), (a || s || e), (a || s || e || s || 'en ayuno')) v (t) loop
+    assert r.clave = any (app.lab_valor_nombra(r.t)), r.t || ' se guardaría como texto';
+  end loop;
+  assert app.lab_capilar_en('Dxtx a las 10:30: 260') = 260 and app.lab_capilar_en('Hb 8.5, 260 mg/dL por dxtx') = 260
+     and app.lab_capilar_en('glucosa 260 capilar') = 260 and app.lab_capilar_en('Hb 8.5, orina normal') is null;
   -- Lo marcado con botón no cambia; su campo de texto, si trae un estudio seguro, va con los marcados.
   assert app.lab_pedido_completo('{"estudios": ["hb"]}', 'Labs: Hb') = '{"estudios": ["hb"]}';
   assert app.lab_pedido_completo('{"estudios": ["hb"], "raro": "glucosa, proBNP"}', 'x')
@@ -525,6 +614,13 @@ begin
   assert pg_temp.avisos(e) like 'Glucosa capilar 270%', pg_temp.avisos(e);
   perform app.fn_deshacer_bateria((r ->> 'bateria_id')::uuid);
   assert pg_temp.avisos(e) = 'nada', 'deshacer retira el aviso';
+  -- Escrita como resultado de «Laboratorios de control» también avisa; la hora no es su número.
+  p := pg_temp.escrito(e, 'Laboratorios de control');
+  r := pg_temp.captura(e, p, '{}', '[{"nombre": "Laboratorios de control", "valor": "glucosa capilar 400, orina normal", "de": "Laboratorios de control"}]',
+                       en => clock_timestamp());
+  assert pg_temp.avisos(e) like 'Glucosa capilar 400 mg/dL · %', pg_temp.avisos(e);
+  perform app.fn_deshacer_bateria((r ->> 'bateria_id')::uuid);
+  assert pg_temp.avisos(e) = 'nada', pg_temp.avisos(e);
   -- La de laboratorio sigue deteniendo.
   perform pg_temp.captura(e, null, '{"glucosa": 260}', en => clock_timestamp());
   assert (pg_temp.est('cap')).estado <> 'listo_para_programar' and 'glucosa_alta' = any (pg_temp.motivos(e));

@@ -838,6 +838,8 @@ begin
     ('app.estudios_parecidos(text)', '{}'),
     ('app.lab_leer(text)', '{}'),
     ('app.lab_valor_nombra(text)', '{}'),
+    ('app.lab_solo_de_sangre(text)', '{}'),
+    ('app.lab_capilar_en(text)', '{}'),
     ('app.glucosa_capilar_avisa()', '{}'),
     ('app.lab_pedido_completo(jsonb, text)', '{}'),
     ('app.raros_faltantes(jsonb)', '{}'),
