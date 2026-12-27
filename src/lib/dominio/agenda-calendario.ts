@@ -88,10 +88,12 @@ export const TODAS_LAS_CAPAS: Capas = {
   ausencias: true,
 };
 
-/** Quién mira y qué día es hoy en el hospital. */
+/** Quién mira, y qué día y minuto es en el hospital. */
 export interface Mirada {
   esJefe: boolean;
   hoy: string;
+  /** Nulo mientras no se sabe (al hidratar): cuenta como las 00:00. */
+  minuto: number | null;
 }
 
 // ── Periodos ────────────────────────────────────────────────────────────────────────────────────
@@ -203,14 +205,21 @@ export const motivoAusencia = (a: Pick<AusenciaAgenda, "tipo">): string =>
 
 export const textoCirugias = (n: number): string => `${n} ${n === 1 ? "cirugía" : "cirugías"}`;
 
+/** ¿Ya pasó su hora de terminar? La de la 01:00 es del día quirúrgico anterior: al dar las 00:00 aún no empieza. */
+const yaTermino = (
+  c: Pick<CirugiaCalendario, "dia" | "inicio" | "duracion">,
+  { hoy, minuto }: Pick<Mirada, "hoy" | "minuto">,
+): boolean => diasEntre(c.dia, hoy) * 1440 + (minuto ?? 0) >= c.inicio + c.duracion;
+
 /** Lo que dice el estado de una cirugía. La de un día pasado que nadie cerró no se da por hecha. */
 export function estadoCirugia(
-  c: Pick<CirugiaCalendario, "estado" | "dia">,
-  hoy: string,
+  c: Pick<CirugiaCalendario, "estado" | "dia" | "inicio" | "duracion">,
+  mirada: Pick<Mirada, "hoy" | "minuto">,
 ): { texto: string; clase: "realizada" | "programada" | "tentativa" | "sin-cerrar" } {
   if (c.estado === "realizada") return { texto: "Realizada", clase: "realizada" };
-  if (c.dia < hoy) return { texto: "Sin cerrar", clase: "sin-cerrar" };
   if (c.estado === "propuesta") return { texto: "Tentativa", clase: "tentativa" };
+  if (c.dia < mirada.hoy && yaTermino(c, mirada))
+    return { texto: "Sin cerrar", clase: "sin-cerrar" };
   return { texto: "Por operar", clase: "programada" };
 }
 
@@ -281,9 +290,9 @@ export interface DiaCalendario {
 }
 
 /** ¿El cirujano está ausente ese día y aún no se opera? */
-const conMedicoAusente = (c: CirugiaCalendario, agenda: Agenda, { esJefe, hoy }: Mirada) =>
-  esJefe &&
-  c.dia >= hoy &&
+const conMedicoAusente = (c: CirugiaCalendario, agenda: Agenda, mirada: Mirada) =>
+  mirada.esJefe &&
+  (c.dia >= mirada.hoy || !yaTermino(c, mirada)) &&
   c.estado !== "realizada" &&
   c.cirujanoId !== null &&
   agenda.ausencias.some((a) => a.persona.id === c.cirujanoId && toca(a, c.dia));

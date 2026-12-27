@@ -3,6 +3,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import { clases, Icono } from "@/componentes/ui";
 import {
+  estadoCirugia,
   motivoAusencia,
   nombreBreve,
   nombreEvento,
@@ -97,7 +98,7 @@ export function usePastillasDelDia(): (d: DiaCalendario) => { clave: string; nod
       });
     const n = d.cirugias.length;
     if (n) {
-      const pasado = d.dia < mirada.hoy;
+      const pasado = d.cirugias.some((c) => estadoCirugia(c, mirada).clase === "sin-cerrar");
       const hechas = d.cirugias.every((c) => c.estado === "realizada");
       r.push({
         clave: "cirugias",

@@ -86,7 +86,7 @@ function Bloque({
     );
   }
   const { cirugia: c, alerta } = b.item;
-  const estado = estadoCirugia(c, mirada.hoy);
+  const estado = estadoCirugia(c, mirada);
   const nombre = nombreBreve(c.cirujano) || "Sin cirujano";
   return (
     <Pastilla
