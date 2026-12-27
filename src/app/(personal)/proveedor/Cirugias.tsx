@@ -1,6 +1,5 @@
 "use client";
 
-import { useSearchParams } from "next/navigation";
 import { useLayoutEffect, useRef, useState } from "react";
 import { Aviso, Boton, ControlSegmentado, Icono } from "@/componentes/ui";
 import type { RespuestaDelProveedor, ResultadoRespuesta } from "@/lib/datos/material/proveedor";
@@ -25,7 +24,7 @@ import {
 import { useOcupacion } from "@/lib/navegacion/useOcupacion";
 import { Canceladas } from "./Canceladas";
 import { DetalleCirugia, type Mensaje } from "./DetalleCirugia";
-import { ir } from "./navegacion";
+import { useIr } from "./navegacion";
 import { InsigniaProveedor } from "./piezas";
 
 /** Lo que está marcando: sobre qué pedido (`firma`) y qué tenía enfrente al empezar (`abierto`). */
@@ -69,7 +68,8 @@ export function Cirugias({
   /** Vuelve a leer la página. */
   releer: () => void;
 }) {
-  const pedida = useSearchParams().get("solicitud");
+  const { ir, consulta } = useIr();
+  const pedida = consulta.get("solicitud");
   const [vista, setVista] = useState<"dia" | "semana">("semana");
   const [enDia, setEnDia] = useState(dia.hoy);
   const [borradores, setBorradores] = useState<Record<string, Borrador | Rescatado>>({});

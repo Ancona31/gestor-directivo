@@ -44,6 +44,8 @@ import {
   colsDeClave,
   columnasDe,
   ETIQUETA_CAMPO,
+  avisoDePocasClaves,
+  avisoDeSaltados,
   faltaParaLeer,
   FILAS_DE_ENCABEZADO,
   impideSeguir,
@@ -235,7 +237,8 @@ export function SubirExcel({
         );
       setArchivo({ nombre: f.name, libro });
       setLectura(l);
-      setCambiar(impideSeguir(l, leerRenglones(libro, l)) !== null);
+      const r = leerRenglones(libro, l);
+      setCambiar((impideSeguir(l, r) ?? avisoDePocasClaves(l, r)) !== null);
       olvidarCotejo();
     } catch (e) {
       setArchivo(null);
@@ -406,6 +409,7 @@ export function SubirExcel({
   const faltan = elementos ? pendientes(elementos) : 0;
   /** Por qué todavía no se puede tocar «Así está bien»; se quita solo al corregirlo. */
   const impide = lectura && leido ? impideSeguir(lectura, leido) : null;
+  const pocas = lectura && leido ? avisoDePocasClaves(lectura, leido) : null;
 
   return (
     <div
@@ -508,13 +512,13 @@ export function SubirExcel({
               ) : null}
               <Barra
                 texto={
-                  impide ? (
+                  impide || pocas ? (
                     <span
                       id={idImpide}
                       className="inline-flex items-center gap-1.5 text-naranja-texto"
                     >
                       <Icono nombre="atencion" tamano={15} grosor={2.4} className="shrink-0" />
-                      {impide}
+                      {impide ?? pocas}
                     </span>
                   ) : null
                 }
@@ -535,7 +539,7 @@ export function SubirExcel({
                   tamano="grande"
                   onClick={confirmarColumnas}
                   disabled={!!impide}
-                  aria-describedby={impide ? idImpide : undefined}
+                  aria-describedby={impide || pocas ? idImpide : undefined}
                   cargando={ocupado}
                   textoCargando="Comparando…"
                 >
@@ -805,6 +809,7 @@ export function PasoColumnas({
   const hoja = libro.hojas[lectura.hoja];
   const falta = faltaParaLeer(lectura);
   const porSenalar = camposPorSenalar(lectura);
+  const saltados = avisoDeSaltados(leido);
   const opciones = [
     { valor: NO_VIENE, etiqueta: "No viene" },
     ...columnas.map((c) => ({
@@ -1007,9 +1012,15 @@ export function PasoColumnas({
       <p className="px-1 text-pie text-texto-secundario">
         Hoja «{hoja.nombre}», encabezados en la fila {lectura.encabezado + 1} ·{" "}
         {plural(leido.renglones.length, "renglón", "renglones")} en{" "}
-        {plural(leido.grupos, "grupo", "grupos")}.
-        {leido.filaTotales ? ` La fila de totales (${leido.filaTotales}) se aparta.` : ""}
+        {plural(leido.grupos, "grupo", "grupos")}.{saltados ? ` ${saltados}` : ""}
       </p>
+      {leido.clavesTrasTotales ? (
+        <Aviso tono="atencion" titulo={`Hay claves después de la fila ${leido.filaTotales}`}>
+          {plural(leido.clavesTrasTotales, "renglón con clave queda", "renglones con clave quedan")}{" "}
+          fuera, porque ahí termina la tabla con sus totales. Si van en el contrato, quita esa fila
+          del Excel y vuelve a subirlo.
+        </Aviso>
+      ) : null}
       {pie}
     </>
   );

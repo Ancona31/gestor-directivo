@@ -1121,6 +1121,14 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
                     contextoPendiente(p, x, true),
                   )
                 }
+                alYaEstaSinFoto={(x) =>
+                  piso.resolver(
+                    x.id,
+                    p.pendientesTexto[p.pendientes.indexOf(x)],
+                    contextoPendiente(p, x, true),
+                    { sinFoto: "directo" },
+                  )
+                }
                 alPrioritario={
                   piso.esJefe
                     ? (x) =>

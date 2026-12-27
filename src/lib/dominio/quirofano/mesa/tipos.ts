@@ -5,6 +5,7 @@
  *
  * Minutos: desde las 00:00 del día quirúrgico (`fecha`); ≥ 1440 es del día siguiente (nocturno).
  */
+import type { AlergiasQx } from "../alergias";
 import type { Choque } from "@/lib/dominio/guardado";
 
 export type Turno = "matutino" | "vespertino" | "nocturno";
@@ -108,6 +109,8 @@ export interface CirugiaMesa {
   /** 1204: la última vez que recibió lugar (apartar, programar, mover) y quién (nombre). */
   colocadaEn?: string | null;
   colocadaPor?: string | null;
+  /** Solo en las del servicio de quien mira; sin valor, no se enseñan. */
+  alergias?: AlergiasQx;
 }
 /** 1204: el préstamo de un espacio de una sala propia (lo presta su dueño a la mesa). */
 export interface PrestamoEspacioMesa {
