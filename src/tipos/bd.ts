@@ -731,6 +731,9 @@ export type Database = {
 "cirugias_sin_codigo":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"cirujano_para_elegir":
+{ Args: { "x": Omit<Database["public"]['Tables']["personal"]['Row'], Database["public"]['Tables']["personal"]['ComputedFields']> }; Returns: Json
+                           },
 "clave_de_cama":
 { Args: { "p_cama": string,"p_servicio": string }; Returns: string
                            },
@@ -4905,6 +4908,9 @@ export type Database = {
                            },
 "oficial_quitadas_por_egreso":
 { Args: { "p_filas": Json,"p_liberadas": Json,"p_unidad": string }; Returns: Json
+                           },
+"opera_ese_dia":
+{ Args: { "p_dia": string,"p_persona": string,"p_servicio": string }; Returns: boolean
                            },
 "operacion_capturada":
 { Args: { "p_cie9": string,"p_texto": string }; Returns: Json
