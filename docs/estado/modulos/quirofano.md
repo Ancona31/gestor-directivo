@@ -436,3 +436,9 @@ Buscado en todo `src/` y en las 1,687 funciones vigentes de la base local. Ni un
   - **Números del Project Manager:** 345 = 1424; 342 = 1425 a 1429. Ya puestos en local (`wt-egreso` f688a680d, `wt-ajustes` 3567f0ea3). Al avisar que entró el 353: traer `develop`, `regrupo.sh`, 999 y 1486 a 1488 (`.sql` y `.sh`), y subir una vez; primero el 345.
   - **Revisiones:** 358 (Piso) pasa. 367 y 368 (Administrativo) no pasan, contestado; al mandar su sha, revisar solo lo corregido.
   - **Falta después:** 346 al unirse el 343; tras el 344, `faltaDeUsado(borrador, vistaUsado?.terminaciones)` en `FormularioCierre.tsx` (revisa Material); revisar el ojito de Administrativo; lector de PDF de Acceso cuando se pida.
+- **27-dic, 10:55 UTC (manda sobre lo anterior):**
+  - **345: subido en 7c13470e2** (`develop` hasta el 353, 1424; la 1423 no se usa). Al quedar en verde `cambios`, `guardas`, `verificar` y las dos de base, avisar al Project Manager en un renglón.
+  - **342: armado en local** en `wt-ajustes`, encima del 345, con 1425 a 1429 y su SQL en verde. Se sube cuando el Project Manager avise. Falta entonces poner los números en su descripción (`pr-ajustes.md`).
+  - **359: e097e062d.** A medio alto, la zona de las alergias también deja libre el centro. Espera la prueba en vivo de Rendimiento.
+  - **CI:** `vacuum` en `scripts/bd-local.sh:54` puede fallar por memoria compartida; el arreglo es `vacuum (parallel 0)`. Avisado al Project Manager, que dice quién lo hace. El trabajo del 370 se repitió una vez.
+  - **371:** CI en verde.
