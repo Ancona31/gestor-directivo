@@ -58,28 +58,19 @@ export async function leerPacientesEnQuirofano(
   if (!Array.isArray(estancias) || !estancias.length || estancias.length > TOPE) return null;
   if (!estancias.every((e) => typeof e === "string" && UUID.test(e))) return null;
   try {
-    const [e, c] = await Promise.all([
-      cliente
-        .from("estancias")
-        .select("id, estado, requiere_protocolo, egreso_en")
-        .in("id", estancias),
-      cliente.from("cirugias").select("id, estancia_id, estado").in("estancia_id", estancias),
-    ]);
-    if (e.error || c.error) return null;
-    const cirugias = c.data ?? [];
-    const p = cirugias.length
-      ? await cliente
-          .from("programaciones_quirofano")
-          .select("id, cirugia_id")
-          .in(
-            "cirugia_id",
-            cirugias.map((x) => x.id),
-          )
-      : { data: [], error: null };
-    if (p.error) return null;
-    return (e.data ?? []).map((x) => {
-      const suyas = cirugias.filter((y) => y.estancia_id === x.id);
-      const ids = suyas.map((y) => y.id);
+    // Todas las cirugías del paciente, no solo las ligadas a este internamiento: la de un externo que se
+    // interna sigue sin ligar y su tarjeta también enseña lo que se contesta en Piso (sus alergias).
+    const { data, error } = await cliente
+      .from("estancias")
+      .select(
+        "id, estado, requiere_protocolo, egreso_en, pacientes!estancias_paciente_id_unidad_id_fkey(cirugias!cirugias_paciente_id_unidad_id_fkey(id, estado, programaciones_quirofano!programaciones_quirofano_cirugia_id_servicio_id_fkey(id)))",
+      )
+      .in("id", estancias);
+    if (error) return null;
+    return (data ?? []).flatMap((x) => {
+      // Sin poder leer al paciente no se sabe si tiene cirugías: se omite, para que cuente como duda.
+      if (!x.pacientes) return [];
+      const suyas = x.pacientes.cirugias;
       return {
         estancia: x.id,
         puedeSalir:
@@ -87,10 +78,7 @@ export async function leerPacientesEnQuirofano(
             !x.egreso_en &&
             (x.estado === "recien_ingresado" || x.estado === "listo_para_programar")) ||
           suyas.some((y) => y.estado !== "realizada" && y.estado !== "cancelada"),
-        ids: [
-          ...ids,
-          ...(p.data ?? []).filter((y) => ids.includes(y.cirugia_id ?? "")).map((y) => y.id),
-        ],
+        ids: suyas.flatMap((y) => [y.id, ...y.programaciones_quirofano.map((p) => p.id)]),
       };
     });
   } catch {

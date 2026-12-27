@@ -18,7 +18,7 @@ export const RE_SQL =
 /** AVISOS-DE-TERCEROS.md se publica con la app (scripts/copiar-ocr.mjs) y los .md dentro del código son
  *  casos de prueba, salvo los que solo explican la carpeta. */
 export const RE_MD_LEIDO =
-  /^AVISOS-DE-TERCEROS\.md$|^scripts\/pruebas\/casos\/.*\.md$|^(src|e2e|public|scripts|supabase|worker)\/(?!(.*\/)?(README|LEEME)\.md$).*\.md$/;
+  /^AVISOS-DE-TERCEROS\.md$|^docs\/especificacion\/quirofano-codigos-con-lado\.md$|^scripts\/pruebas\/casos\/.*\.md$|^(src|e2e|public|scripts|supabase|worker)\/(?!(.*\/)?(README|LEEME)\.md$).*\.md$/;
 
 const esTexto = (archivo) => archivo.endsWith(".md") && !RE_MD_LEIDO.test(archivo);
 

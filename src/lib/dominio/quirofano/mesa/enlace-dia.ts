@@ -54,10 +54,11 @@ export function avisoDeChoque(
 ): string {
   if (!e.choque?.por) return "Alguien lo cambió mientras lo veías. Así está ahora.";
   const { por } = e.choque;
-  const otro = e.visto?.id !== antes?.id;
+  // `por` es quien lo movió al último. Solo si nadie ha movido el nuevo es también quien lo cambió.
+  const loCambio = e.visto?.id !== antes?.id && e.visto?.movimiento === 0;
   const [tu, el] = e.apagado
     ? ["lo apagaste", "Lo apagó"]
-    : otro
+    : loCambio
       ? ["lo cambiaste por otro", "Lo cambió por otro"]
       : ["lo encendiste", "Lo encendió"];
   const cuando = quienYCuando({ por: null, en: e.choque.en }, zona, ahora);

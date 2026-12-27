@@ -7,6 +7,8 @@ import {
   cierreDe,
   detalleSolicitud,
   esDeSolicitud,
+  cierraConSuFoto,
+  fotoAlRecabar,
   seRecabaConUnToque,
   solicitudAtorada,
   solicitudesPorPendiente,
@@ -168,13 +170,31 @@ describe("pendientes de solicitud (0401)", () => {
 });
 
 describe("recabar con un toque (Ángel, 26 dic)", () => {
-  it("la placa, la firma y lo que no lleva números ni foto; lo demás conserva su hoja", () => {
-    for (const tipo of ["rx_torax", "rx_lesion", "consentimiento", "ecg", "donadores"] as const) {
+  it("la firma, los donadores y lo que no lleva números; lo demás conserva su hoja", () => {
+    for (const tipo of ["consentimiento", "donadores", "interconsulta"] as const) {
       expect(seRecabaConUnToque({ tipo, solicitud: impresa }), tipo).toBe(true);
       expect(seRecabaConUnToque({ tipo, solicitud: impresa, exigeFoto: true }), tipo).toBe(false);
       expect(seRecabaConUnToque({ tipo }), `${tipo} sin pedir`).toBe(false);
+      expect(fotoAlRecabar({ tipo, solicitud: impresa }), tipo).toBeNull();
     }
     for (const tipo of ["actualizar_labs", "vpo", "transfundir", "lab_especial"] as const)
       expect(seRecabaConUnToque({ tipo, solicitud: impresa }), tipo).toBe(false);
+  });
+
+  it("toda imagen abre su hoja de fotos, nunca se da por hecha con el toque; sin pedir, se pide", () => {
+    for (const [tipo, hoja] of [
+      ["rx_lesion", "vistas"],
+      ["rx_control", "vistas"],
+      ["rx_torax", "una"],
+      ["ecg", "una"],
+      ["estudio_gabinete", "una"],
+    ] as const) {
+      expect(seRecabaConUnToque({ tipo, solicitud: impresa }), tipo).toBe(false);
+      expect(fotoAlRecabar({ tipo, solicitud: impresa }), tipo).toBe(hoja);
+      expect(fotoAlRecabar({ tipo }), `${tipo} sin pedir`).toBeNull();
+      expect(cierraConSuFoto({ tipo, solicitud: impresa }), tipo).toBe(true);
+      // Antes de pedirlo, la foto de la radiografía ya es el estudio; la del electro puede ser de su solicitud.
+      expect(cierraConSuFoto({ tipo }), `${tipo} sin pedir`).toBe(tipo.startsWith("rx_"));
+    }
   });
 });

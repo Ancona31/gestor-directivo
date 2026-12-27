@@ -18,6 +18,7 @@ import {
   alertasLaboratorio,
   cierreDe,
   esPendienteDeDiagnostico,
+  motivoPorActualizar,
   pelotaDelPaciente,
   recomendacionesDe,
   textoResultado,
@@ -189,7 +190,9 @@ export type PacientePase = Pick<
   | "comorbilidades"
 > &
   // Para «Quién tiene la pelota» (si no vienen, la pelota sale solo de los pendientes).
-  Partial<Pick<FilaCenso, "programar" | "cirugia" | "labs_ultimos">> & {
+  Partial<
+    Pick<FilaCenso, "programar" | "cirugia" | "labs_ultimos" | "estado_motivo" | "manejo_conjunto">
+  > & {
     paciente: { nombre: string };
     siguientePaso: SiguientePaso;
     pendientesTexto: string[];
@@ -366,6 +369,8 @@ export interface Franja {
   rotulo: string;
   titulo: string;
   detalle: string | null;
+  /** «Actualizar hoy»: por qué sigue aquí, completo y debajo (`EstadoConMotivo`). */
+  motivo?: string | null;
   /** Recomendaciones escritas de VPO/VPA si está listo con recomendaciones (dos renglones). */
   recomendaciones: string | null;
 }
@@ -458,7 +463,8 @@ export function franjaDe(p: PacientePase, ahora: string | Date = new Date()): Fr
         tono: "naranja",
         rotulo: "Sigue",
         titulo: paso.texto,
-        detalle: paso.detalle,
+        detalle: null,
+        motivo: motivoPorActualizar(p),
         recomendaciones: null,
       };
     case "resolver_pendientes":
