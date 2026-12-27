@@ -752,6 +752,9 @@ export type Database = {
 "cirugias_ligables":
 { Args: { "p_agregado"?: string,"p_nss": string }; Returns: Json
                            },
+"cirugias_para_egreso":
+{ Args: { "p_estancia": string }; Returns: Json
+                           },
 "cirugias_sin_codigo":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
@@ -1414,6 +1417,9 @@ export type Database = {
 "egreso_cirugias":
 { Args: { "p_estancia": string }; Returns: Json
                            },
+"egreso_guardar_motivo":
+{ Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']>,"p_destino": string,"p_detalle": string,"p_motivo": string }; Returns: undefined
+                           },
 "egreso_material":
 { Args: { "c": Omit<Database["public"]['Tables']["cirugias"]['Row'], Database["public"]['Tables']["cirugias"]['ComputedFields']> }; Returns: Database["public"]['Tables']["solicitudes_material"]['Row']
                           SetofOptions: {
@@ -1422,14 +1428,26 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
+"egreso_motivo_cirugia":
+{ Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']>,"p_cirugia": Json,"p_tipo": Database["public"]['Enums']["tipo_egreso"] }; Returns: string
+                           },
 "egreso_por_cerrar":
 { Args: { "c": Omit<Database["public"]['Tables']["cirugias"]['Row'], Database["public"]['Tables']["cirugias"]['ComputedFields']>,"p": Omit<Database["public"]['Tables']["programaciones_quirofano"]['Row'], Database["public"]['Tables']["programaciones_quirofano"]['ComputedFields']> }; Returns: boolean
+                           },
+"egreso_previsto":
+{ Args: { "p_estancia": string }; Returns: Json
                            },
 "egreso_quitar_cirugias":
 { Args: { "p_detalle"?: string,"p_estancia": string,"p_motivo": string }; Returns: Json
                            },
 "egreso_regresar_cirugias":
 { Args: { "p_estancia": string }; Returns: Json
+                           },
+"egreso_revisar_vistas":
+{ Args: { "p_cirugia": Json,"p_cirugias": Json }; Returns: undefined
+                           },
+"egreso_vistas":
+{ Args: { "p_cirugias": Json }; Returns: Json
                            },
 "egreso_volver_al_lugar":
 { Args: { "p": Omit<Database["public"]['Tables']["programaciones_quirofano"]['Row'], Database["public"]['Tables']["programaciones_quirofano"]['ComputedFields']>,"p_quien": string }; Returns: string
@@ -2427,10 +2445,10 @@ export type Database = {
 { Args: { "p_campo": string,"p_clave"?: string,"p_persona": string,"p_valor": string,"p_visto"?: Json }; Returns: Json
                            },
 "fn_egresar_cambio_servicio":
-{ Args: { "p_cama"?: string,"p_clave"?: string,"p_decisiones"?: Json,"p_egreso_en"?: string,"p_estancia": string,"p_pendientes"?: string,"p_servicio": string,"p_visto"?: Json }; Returns: Json
+{ Args: { "p_cama"?: string,"p_cirugia"?: Json,"p_clave"?: string,"p_decisiones"?: Json,"p_egreso_en"?: string,"p_estancia": string,"p_pendientes"?: string,"p_servicio": string,"p_visto"?: Json }; Returns: Json
                            },
 "fn_egresar_censo":
-{ Args: { "p_ambulancia"?: string,"p_clave"?: string,"p_decisiones"?: Json,"p_destino"?: string,"p_egreso_en"?: string,"p_estancia": string,"p_medio"?: Database["public"]['Enums']["medio_egreso"],"p_pendientes"?: string,"p_sin_cirugia"?: string,"p_tipo": Database["public"]['Enums']["tipo_egreso"],"p_visto"?: Json }; Returns: Json
+{ Args: { "p_ambulancia"?: string,"p_cirugia"?: Json,"p_clave"?: string,"p_decisiones"?: Json,"p_destino"?: string,"p_egreso_en"?: string,"p_estancia": string,"p_medio"?: Database["public"]['Enums']["medio_egreso"],"p_pendientes"?: string,"p_sin_cirugia"?: string,"p_tipo": Database["public"]['Enums']["tipo_egreso"],"p_visto"?: Json }; Returns: Json
                            },
 "fn_elegir_servicios_hospital":
 { Args: { "p_clave"?: string,"p_marcados": (string)[],"p_visto"?: Json }; Returns: undefined
@@ -3136,6 +3154,9 @@ export type Database = {
                            },
 "fn_regresar_a_pendientes":
 { Args: { "p_programacion": string,"p_version"?: number }; Returns: Json
+                           },
+"fn_regresar_al_censo":
+{ Args: { "p_de_otra_persona"?: boolean,"p_egreso"?: string,"p_estancia": string,"p_motivo"?: string }; Returns: Json
                            },
 "fn_regresar_evento":
 { Args: { "p_aparte"?: string,"p_dia"?: string,"p_id": string,"p_visto"?: Json }; Returns: Json
@@ -9694,14 +9715,14 @@ isOneToOne: false
                   ]
                 },"estancia_estados": {
                   Row: {
-                    "ambulancia_pedida_en": string | null,"ambulancia_pedida_por": string | null,"desde": string,"estado": Database["public"]['Enums']["estado_estancia"],"estancia_id": string,"hasta": string | null,"id": string,"manual": boolean,"marcado_en": string | null,"marcado_por": string | null,"motivo": string | null,"secuencia": number,"servicio_id": string,"unidad_id": string
+                    "ambulancia_pedida_en": string | null,"ambulancia_pedida_por": string | null,"desde": string,"egreso_previsto": Json | null,"estado": Database["public"]['Enums']["estado_estancia"],"estancia_id": string,"hasta": string | null,"id": string,"manual": boolean,"marcado_en": string | null,"marcado_por": string | null,"motivo": string | null,"secuencia": number,"servicio_id": string,"unidad_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "ambulancia_pedida_en"?: string | null,"ambulancia_pedida_por"?: string | null,"desde": string,"estado": Database["public"]['Enums']["estado_estancia"],"estancia_id": string,"hasta"?: string | null,"id"?: string,"manual": boolean,"marcado_en"?: string | null,"marcado_por"?: string | null,"motivo"?: string | null,"secuencia"?: never,"servicio_id": string,"unidad_id": string
+                    "ambulancia_pedida_en"?: string | null,"ambulancia_pedida_por"?: string | null,"desde": string,"egreso_previsto"?: Json | null,"estado": Database["public"]['Enums']["estado_estancia"],"estancia_id": string,"hasta"?: string | null,"id"?: string,"manual": boolean,"marcado_en"?: string | null,"marcado_por"?: string | null,"motivo"?: string | null,"secuencia"?: never,"servicio_id": string,"unidad_id": string
                   }
                   Update: {
-                    "ambulancia_pedida_en"?: string | null,"ambulancia_pedida_por"?: string | null,"desde"?: string,"estado"?: Database["public"]['Enums']["estado_estancia"],"estancia_id"?: string,"hasta"?: string | null,"id"?: string,"manual"?: boolean,"marcado_en"?: string | null,"marcado_por"?: string | null,"motivo"?: string | null,"secuencia"?: never,"servicio_id"?: string,"unidad_id"?: string
+                    "ambulancia_pedida_en"?: string | null,"ambulancia_pedida_por"?: string | null,"desde"?: string,"egreso_previsto"?: Json | null,"estado"?: Database["public"]['Enums']["estado_estancia"],"estancia_id"?: string,"hasta"?: string | null,"id"?: string,"manual"?: boolean,"marcado_en"?: string | null,"marcado_por"?: string | null,"motivo"?: string | null,"secuencia"?: never,"servicio_id"?: string,"unidad_id"?: string
                   }
                   Relationships: [
                     {
@@ -15014,7 +15035,7 @@ isOneToOne: false
                 }
           }
           Functions: {
-            "show_limit":
+"show_limit":
 { Args: Record<PropertyKey, never>; Returns: number
                            },
 "show_trgm":

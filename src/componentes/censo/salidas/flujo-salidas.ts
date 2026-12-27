@@ -59,6 +59,13 @@ import {
   preguntaMaterial,
   preguntaAmbulancia,
 } from "@/lib/dominio/censo/salidas";
+import {
+  conElMotivo,
+  LARGO_CAUSA_EGRESO,
+  motivoElegido,
+  motivosDeLaAlerta,
+  OTRA_CAUSA,
+} from "@/lib/dominio/censo/egreso-con-cirugia";
 
 // Lo que no depende de la pantalla vive en src/lib/dominio/censo/salidas.ts; aquí se reexporta.
 export {
@@ -438,6 +445,61 @@ export function pasosOtroServicio(
       depende: ou,
       formato: (v) => `Cama ${v.toUpperCase()}`,
     });
+  return pasos;
+}
+
+/** Los que se pintan como alerta y hoja propias (EgresoConCirugia.tsx); los demás, en el embudo de siempre. */
+export const PASOS_DE_LA_ALERTA = ["qx", "qx_otra", "qx_causa"] as const;
+
+/**
+ * Egreso de quien tiene cirugía programada (1461): el motivo dice qué egreso es, así que ni «¿Cómo egresa?» ni «¿Por qué se va sin
+ * operarse?» se preguntan; cómo se va se elige en la hoja. Lo demás (unidad, servicio, pendientes, hora), igual que siempre.
+ */
+export function pasosEgresoConCirugia(
+  a: Respuestas,
+  c: ContextoEgreso,
+  precargado: Respuestas,
+  marcado?: string | null,
+): PasoSalida[] {
+  const conPrioritario = c.pendientes.some((p) => p.prioritario);
+  const pasos: PasoSalida[] = [
+    {
+      id: "qx",
+      pregunta: "¿Cuál es el motivo del egreso?",
+      resumen: "Motivo",
+      opciones: motivosDeLaAlerta(conPrioritario, marcado),
+    },
+  ];
+  const otra = a.qx === OTRA_CAUSA;
+  if (otra)
+    pasos.push({
+      id: "qx_otra",
+      pregunta: "¿Cuál es la causa?",
+      resumen: "Causa",
+      depende: "qx",
+      opciones: [
+        {
+          valor: "cambio_servicio",
+          titulo: "Pasa a otro servicio",
+          descripcion: "Sigue en el hospital, a cargo de ellos",
+        },
+        { valor: "otra", titulo: "Escribir la causa" },
+      ],
+    });
+  if (otra && a.qx_otra === "otra")
+    pasos.push({
+      id: "qx_causa",
+      pregunta: "¿Cuál es la causa?",
+      resumen: "Causa",
+      depende: "qx_otra",
+      entrada: { tipo: "texto", etiqueta: "Causa", contador: LARGO_CAUSA_EGRESO },
+    });
+  // La hora va aunque falte el motivo: así entra ya contestada («Ahora») y no se pregunta.
+  if (!motivoElegido(a)) return [...pasos, ...pasosHoraEgreso(a, c)];
+  const motivo = otra ? "qx_otra" : "qx";
+  const NO: readonly string[] = ["tipo", "sin_cirugia", "medio", "amb"];
+  for (const p of pasosEgreso(conElMotivo(a, c), c, precargado))
+    if (!NO.includes(p.id)) pasos.push(p.depende === "tipo" ? { ...p, depende: motivo } : p);
   return pasos;
 }
 

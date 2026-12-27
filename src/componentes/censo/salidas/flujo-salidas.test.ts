@@ -29,6 +29,7 @@ import {
   pasosCama,
   pasosDestino,
   pasosEgreso,
+  pasosEgresoConCirugia,
   pendientesDelEgreso,
   TIPOS_EGRESO_INICIAL,
   EGRESOS_PESE_AL_PRIORITARIO,
@@ -904,5 +905,41 @@ describe("al pasar la medianoche con el embudo abierto", () => {
     const pasos = pasosEgreso(a, { ...ingreso, ahora: DESPUES_DE_LAS_12 }, {});
     expect(faltaContestar(pasos, a)?.id).toBe("hora_dia");
     expect(paso(pasos, "hora_txt").conserva).toBe("hora_dia");
+  });
+});
+
+describe("egreso con cirugía programada (1461)", () => {
+  const pre: Respuestas = { hora: AHORA_EGRESO };
+  const pasos = (a: Respuestas, c: ContextoEgreso = egreso) =>
+    pasosEgresoConCirugia({ ...pre, ...a }, c, pre);
+  const falta = (a: Respuestas, c?: ContextoEgreso) =>
+    faltaContestar(pasos(a, c), { ...pre, ...a })?.id ?? null;
+
+  it("un motivo y a la hoja: ni «¿Cómo egresa?» ni «¿Cómo se va?» ni la hora se preguntan aparte", () => {
+    expect(falta({})).toBe("qx");
+    for (const qx of ["no_quiere", "alta_voluntaria", "no_necesita", "defuncion"])
+      expect(falta({ qx }), qx).toBeNull();
+  });
+
+  it("el traslado pregunta la unidad que lo recibe; «Otra causa», cuál, y a qué servicio o el texto", () => {
+    const c = { ...egreso, unidades: ["Hospital Uno"] };
+    expect(falta({ qx: "traslado" }, c)).not.toBeNull();
+    expect(falta({ qx: "otra_causa" })).toBe("qx_otra");
+    expect(falta({ qx: "otra_causa", qx_otra: "otra" })).toBe("qx_causa");
+    expect(falta({ qx: "otra_causa", qx_otra: "otra", qx_causa: "Se va a su pueblo" })).toBeNull();
+    expect(falta({ qx: "otra_causa", qx_otra: "cambio_servicio" })).toBe("cs");
+  });
+
+  it("con el protocolo abierto, el motivo no se vuelve a preguntar", () => {
+    const c = { ...egreso, protocoloPendiente: true };
+    for (const a of [{ qx: "no_quiere" }, { qx: "otra_causa", qx_otra: "otra", qx_causa: "X" }])
+      expect(ids(pasos(a, c))).not.toContain("sin_cirugia");
+  });
+
+  it("ningún paso depende de «¿Cómo egresa?», que aquí no existe", () => {
+    for (const a of [{ qx: "traslado" }, { qx: "otra_causa", qx_otra: "cambio_servicio" }]) {
+      const l = pasos(a);
+      for (const p of l) if (p.depende) expect(ids(l)).toContain(p.depende);
+    }
   });
 });

@@ -9,7 +9,16 @@
  */
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { useReloj } from "@/componentes/RelojDelHospital";
 import {
   CampoEmbudo,
@@ -44,7 +53,6 @@ import {
   motivoQueSeManda,
   motivoTrasAviso,
   type MotivoEscrito,
-  type MotivoPorCorregir,
   type ValorActualizacion,
 } from "@/lib/dominio/censo";
 import {
@@ -73,7 +81,12 @@ import {
   deshacerEnCondicionesAccion,
   yaEnCondicionesAccion,
 } from "@/app/(personal)/_piso/acciones-ciclo";
-import { ESPERA_TRASLADO, YA_ESTABA_EGRESADO } from "@/lib/dominio/censo/salidas";
+import {
+  ESPERA_TRASLADO,
+  YA_ESTABA_EGRESADO,
+  type IdentidadSalida,
+  type PacienteSalida,
+} from "@/lib/dominio/censo/salidas";
 import type { SalidaOperado } from "@/lib/dominio/censo/tipos";
 import type { CamaApartada } from "./camas-apartadas";
 import {
@@ -120,6 +133,7 @@ import {
   textoRespuesta,
   valor,
   type MotivoSinCirugia,
+  type PlanEgreso,
   type ContextoEgreso,
   type ContextoOtroServicio,
   type ContextoSalida,
@@ -127,52 +141,7 @@ import {
 } from "./flujo-salidas";
 import { noSabemos } from "@/lib/navegacion/acciones";
 
-/** Lo mínimo del paciente que ven todos los embudos (línea de lo ya resuelto). */
-export interface PacienteSalida {
-  estanciaId: string;
-  nombre: string;
-  cama: string | null;
-  /** La cama es de otro servicio (0151). */
-  camaAjena: boolean;
-  /** Con quién tiene anotada la misma cama (1376): se corrige cambiando de cama a uno. */
-  comparteCama?: string | null;
-  /** Fuera de la unidad sin cama (0191): la cama que se liberó, o "" si no tenía. */
-  fueraSinCama?: string | null;
-  /** Espera cama (0193, 0410): «en urgencias (Pasillo 1)», «en recuperación» y desde cuándo. */
-  espera?: { lugar: string; desde: string; aproximada?: boolean | null } | null;
-  diagnostico: string;
-  /** El que se ve (puede ser «Completar protocolo»). */
-  estado: EstadoVisible;
-  estadoMotivo: string | null;
-  /** El motivo escrito, para corregirlo en «Actualizar hoy» (1431); null si no hay. */
-  motivo?: MotivoPorCorregir | null;
-  /** Los que guarda la base, no los que se ven: con ellos se compara al guardar (1419). */
-  estadoVisto: EstadoVisto;
-  graveVisto: GraveVisto;
-  /** Espacio de borradores de quien captura (`salidas:<persona>`). */
-  espacio: string;
-  /**
-   * Protocolo prequirúrgico abierto y sin operarse (0421): para irse pide antes por qué se va sin
-   * operarse (la base lo exige igual).
-   */
-  protocoloPendiente?: boolean;
-  /**
-   * Una revaloración espera a que mejore (pendiente «en condiciones» abierto): «Actualizar hoy»
-   * ofrece «Ya está en condiciones de revalorar». El texto dice qué pasa al elegirla.
-   */
-  esperaCondiciones?: string | null;
-  /**
-   * Pendientes vivos que no son del protocolo, en texto (Ángel, 4 dic): con alguno, «Ya puede
-   * irse» avisa «Este paciente todavía tiene pendientes» y los muestra en lugar de guardarse.
-   */
-  pendientesVivos?: readonly string[];
-}
-
-/** Quién es y dónde está: lo que dice la línea de arriba del embudo. */
-export type IdentidadSalida = Pick<
-  PacienteSalida,
-  "estanciaId" | "nombre" | "cama" | "camaAjena" | "fueraSinCama" | "espera" | "diagnostico"
->;
+export type { IdentidadSalida, PacienteSalida };
 
 /** Borrador del embudo: uno por persona, paciente y embudo (reabre tras un bloqueo). */
 export function useBorradorSalida(p: PacienteSalida, clave: string, titulo: string) {
@@ -189,16 +158,21 @@ export function useBorradorSalida(p: PacienteSalida, clave: string, titulo: stri
 
 const nuevaClave = () => crypto.randomUUID();
 
+/** Un embudo abierto sobre otra pantalla, sin ruta propia: salir es quitarlo (el egreso sobre la ficha, 1461). */
+export const SalirDelEmbudo = createContext<(() => void) | null>(null);
+
 /**
  * Regresa a donde estaba (la ficha en el censo o Hoy en el piso). Si el embudo se abrió por su
  * dirección (sin pantalla previa de la app), a la ficha en el censo: «atrás» saldría de la app.
  */
 function useVolver(estanciaId: string) {
   const router = useRouter();
+  const quitar = useContext(SalirDelEmbudo);
   return useCallback(() => {
-    if (hayRutaPrevia() && window.history.length > 1) router.back();
+    if (quitar) quitar();
+    else if (hayRutaPrevia() && window.history.length > 1) router.back();
     else router.replace(`/censo?paciente=${estanciaId}`);
-  }, [router, estanciaId]);
+  }, [quitar, router, estanciaId]);
 }
 
 /**
@@ -566,7 +540,42 @@ export function EmbudoSalida({
 }
 
 // ── Egreso ─────────────────────────────────────────────────────────────────────
-export function EmbudoEgreso({ p, contexto }: { p: PacienteSalida; contexto: ContextoEgreso }) {
+/** Se quiso egresar y la ambulancia todavía no está: se quedó en alta demorada. `ademas`: qué más no cambió. */
+export function hechoSinAmbulancia(
+  p: PacienteSalida,
+  plan: PlanEgreso,
+  estado: EstadoVisible,
+  ademas?: string,
+): DatosHecho {
+  return {
+    titulo: "Alta demorada · sin ambulancia",
+    excluir: ["egresar"],
+    detalle: `${p.nombre} sigue en piso${plan.ambulancia === "no_solicitada" ? "; quedó «Solicitar ambulancia»" : ""}${ademas ? `; ${ademas}` : ""}. Cuenta días-cama perdidos.`,
+    icono: "pausa",
+    color: "naranja",
+    deshacer:
+      estado !== "alta_demorada"
+        ? {
+            hacer: () =>
+              deshacerConSinCirugia(p, plan.sinCirugia ?? null, () =>
+                regresarEstado(p, { estado: "alta_demorada", motivo: "Sin ambulancia" }),
+              ),
+          }
+        : null,
+    textoDeshecho: `Sigue en ${ETIQUETA_ESTADO[estado].toLowerCase()}`,
+  };
+}
+
+export function EmbudoEgreso({
+  p,
+  contexto,
+  aviso,
+}: {
+  p: PacienteSalida;
+  contexto: ContextoEgreso;
+  /** Lo que cambió con su cirugía mientras se egresaba (1461). */
+  aviso?: ReactNode;
+}) {
   const borrador = useBorradorSalida(p, "egreso", "Egreso");
   const router = useRouter();
   // La misma al reintentar: si otra persona ya lo regresó, no lo vuelve a sacar (1376).
@@ -607,6 +616,7 @@ export function EmbudoEgreso({ p, contexto }: { p: PacienteSalida; contexto: Con
           loMiraLaBase={(a) => (a.pend === "uno_por_uno" ? ["pendientes"] : [])}
           textoConfirmar={textoConfirmarEgreso}
           sobrio={(a) => a.tipo === "defuncion"}
+          arribaDeOpciones={aviso}
           debajoDelPrimero={
             contexto.estado !== "alta_demorada" && contexto.tipoInicial !== "cambio_servicio" ? (
               <Link
@@ -644,26 +654,7 @@ export function EmbudoEgreso({ p, contexto }: { p: PacienteSalida; contexto: Con
               const defuncion = plan.tipo === "defuncion";
               const cambio = plan.tipo === "cambio_servicio";
               if (!r.valor.egresado || !egresaDeVerdad(plan))
-                listo({
-                  titulo: "Alta demorada · sin ambulancia",
-                  excluir: ["egresar"],
-                  detalle: `${p.nombre} sigue en piso${plan.ambulancia === "no_solicitada" ? "; quedó «Solicitar ambulancia»" : ""}. Cuenta días-cama perdidos.`,
-                  icono: "pausa",
-                  color: "naranja",
-                  deshacer:
-                    contexto.estado !== "alta_demorada"
-                      ? {
-                          hacer: () =>
-                            deshacerConSinCirugia(p, plan.sinCirugia ?? null, () =>
-                              regresarEstado(p, {
-                                estado: "alta_demorada",
-                                motivo: "Sin ambulancia",
-                              }),
-                            ),
-                        }
-                      : null,
-                  textoDeshecho: `Sigue en ${ETIQUETA_ESTADO[contexto.estado].toLowerCase()}`,
-                });
+                listo(hechoSinAmbulancia(p, plan, contexto.estado));
               else
                 listo({
                   titulo: defuncion

@@ -89,6 +89,37 @@ export type ResultadoGuardado =
       cambio?: boolean;
     };
 
+/** Lo que necesita una pantalla propia (`aparte`) para contestar, regresar y guardar con este mismo motor. */
+export interface ControlDelPaso {
+  /** El paso a la vista, o `RESUMEN`. */
+  paso: string;
+  lista: readonly PasoSalida[];
+  a: Respuestas;
+  /** false mientras se contesta en la tarjeta del embudo, o al salir. */
+  abierto: boolean;
+  ocupado: boolean;
+  enviando: boolean;
+  /** Lo que cambió otra persona y el error de guardar. */
+  avisos: ReactNode;
+  elegir: (id: string, valor: string) => void;
+  /** Cambia respuestas sin avanzar. */
+  poner: (cambios: Respuestas) => void;
+  continuar: () => void;
+  editar: (id: string) => void;
+  atras: () => void;
+  cerrar: () => void;
+  guardar: () => void;
+}
+
+/** La pantalla propia, como componente: recibe el control igual que recibiría sus botones. */
+const Aparte = ({
+  pintar,
+  control,
+}: {
+  pintar: (c: ControlDelPaso) => ReactNode;
+  control: ControlDelPaso;
+}) => pintar(control);
+
 export interface PropsEmbudoPasos {
   /** Nombre del diálogo ("Salida del operado"); puede depender de lo contestado (defunción). */
   titulo: (a: Respuestas) => string;
@@ -116,6 +147,8 @@ export interface PropsEmbudoPasos {
    * `useGuardarAparte`.
    */
   debajoDelPrimero?: ReactNode;
+  /** Pasos (o `RESUMEN`) que no van en la tarjeta del embudo: los pinta quien lo usa (la alerta de la cirugía programada, 1461). */
+  aparte?: { pasos: readonly string[]; pintar: (c: ControlDelPaso) => ReactNode };
   /** `loVisto`: lo que enseña el embudo y la base compara al guardar (1459); null si no se sabe. */
   alGuardar: (
     a: Respuestas,
@@ -188,6 +221,7 @@ export function EmbudoPasos({
   abajoDelResumen,
   arribaDeOpciones,
   debajoDelPrimero,
+  aparte,
   alGuardar,
   alSalir,
   borrador,
@@ -732,6 +766,23 @@ export function EmbudoPasos({
     }
   }
 
+  const enAparte = aparte?.pasos.includes(actual ? paso : RESUMEN) ?? false;
+  // Lo pinta quien lo usa: en la tarjeta del embudo, que se va, no se repite.
+  if (enAparte) contenido = pie = null;
+  const alAtras = () => {
+    if (ocupado) return;
+    const f = retrocederFlujo(def, a, flujo);
+    if (!f) cerrar();
+    else {
+      setFlujo(f);
+      setDir(-1);
+    }
+  };
+  const alCerrado = () => {
+    olvidarBorrador();
+    alSalir();
+  };
+
   const pos = posicionEnFlujo(def, a, flujo);
   // Grave, altas y egresos no se dan por hechos: se dice que se guarda y se espera a la base.
   const posicion = enviando
@@ -762,10 +813,67 @@ export function EmbudoPasos({
       }
     : null;
 
+  const avisos = (
+    <>
+      {(avisosFijos ?? vigente.cambios).map((x) => (
+        <div key={x.dato} data-cambio={x.dato} className="mb-3">
+          <Aviso tono="atencion" titulo={x.titulo} anunciar="cortes">
+            {x.ahora}
+          </Aviso>
+        </div>
+      ))}
+      {eraPara !== null ? (
+        <div data-era-para="" className="mb-3">
+          <Aviso tono="atencion" titulo="No se guardó lo que contestaste" anunciar="cortes">
+            {`Era para: ${eraPara}. Esta es otra pregunta.`}
+          </Aviso>
+        </div>
+      ) : null}
+    </>
+  );
+
   return (
     <>
+      {aparte ? (
+        <Aparte
+          pintar={aparte.pintar}
+          control={{
+            paso: actual ? paso : RESUMEN,
+            lista,
+            a,
+            abierto: abierto && enAparte,
+            ocupado,
+            enviando: enviando || confirmando,
+            avisos: (
+              <>
+                {avisos}
+                {errorAviso}
+              </>
+            ),
+            elegir: (id, v) => {
+              const p = lista.find((x) => x.id === id);
+              const o = p?.opciones?.find((x) => x.valor === v);
+              if (p && o) elegir(p, o);
+            },
+            poner: (cambios) => {
+              if (ocupado) return;
+              setA((x) => ({ ...x, ...cambios }));
+              setError(null);
+            },
+            continuar: () => actual && continuar(actual),
+            editar,
+            atras: alAtras,
+            cerrar: () => {
+              if (enviando || confirmando) return;
+              cerrar();
+              alCerrado();
+            },
+            guardar: () => guardar(a, null),
+          }}
+        />
+      ) : null}
       <EmbudoGuiado
-        abierto={abierto}
+        abierto={abierto && !enAparte}
         titulo={titulo(a)}
         paso={paso}
         direccion={dir}
@@ -776,36 +884,15 @@ export function EmbudoPasos({
         posicion={posicion}
         resuelto={resuelto}
         iconoResuelto={iconoResuelto}
-        alAtras={() => {
-          if (ocupado) return;
-          const f = retrocederFlujo(def, a, flujo);
-          if (!f) cerrar();
-          else {
-            setFlujo(f);
-            setDir(-1);
-          }
-        }}
+        alAtras={alAtras}
         alCerrar={cerrar}
         alCerrado={() => {
-          olvidarBorrador();
-          alSalir();
+          // Pasó a una pantalla propia: no se salió.
+          if (!abierto) alCerrado();
         }}
         ocupado={enviando}
       >
-        {(avisosFijos ?? vigente.cambios).map((x) => (
-          <div key={x.dato} data-cambio={x.dato} className="mb-3">
-            <Aviso tono="atencion" titulo={x.titulo} anunciar="cortes">
-              {x.ahora}
-            </Aviso>
-          </div>
-        ))}
-        {eraPara !== null ? (
-          <div data-era-para="" className="mb-3">
-            <Aviso tono="atencion" titulo="No se guardó lo que contestaste" anunciar="cortes">
-              {`Era para: ${eraPara}. Esta es otra pregunta.`}
-            </Aviso>
-          </div>
-        ) : null}
+        {avisos}
         {contenido}
       </EmbudoGuiado>
       <TarjetaDeChoque
