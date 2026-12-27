@@ -298,3 +298,7 @@ Palabras de Ángel, en `docs/especificacion/origen/material-de-osteosintesis.md`
 - **Cierre de fase 1** (`material-fase1-cierre`, `d516603e`): terminado, sin PR (va después del 311). `app.contrato_sigue_con` se sustituyó por `app.exigir_contrato_con`. SQL y 4,382 unitarias en verde; `material-guardados` 37 de 37, pero 12 pasaron al repetir (máquina saturada). Sin comprobar: `quirofano-material` y `bd:todo` completo. Falta traer `develop` (ya trae la 1394).
 - **Por corregir en ese PR antes de abrirlo:** agregar por primera vez, con «agregar grupos», una clave o grupo ya quitado con fecha contesta «listo» y lo deja quitado (`poner_grupos_contrato_material`, 1269). Contradice «nunca listo sin guardar».
 - **Regla de Ángel (23:47):** la web en teléfono solo funcional; lo visual se anota y no se corrige. Capturas solo de computadora.
+
+### 00:01 UTC del 27-dic
+- **PR 311 con el 114** en `2b9d82e0`: las seis fallas corregidas y los tres renglones hechos. Pedida la segunda revisión a Quirófano (00:00). Capturas de computadora en https://claude.ai/artifact/RVMjpATDrmzNDpjVrRsuAR; **falta que Ángel las apruebe**. Al quedar `verificar` en verde, REPORTE al PM con esas capturas.
+- Igual que antes, sin corregir: un renglón con clave sin números y sin precio se salta sin avisar; si la tabla buena está oculta y otra visible trae claves, gana la visible.
