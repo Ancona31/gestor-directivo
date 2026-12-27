@@ -179,7 +179,7 @@ begin
               from pg_policy where polrelid = ('public.' || t)::regclass), t;
   end loop;
   foreach f in array array['app.fn_guardar_junta(uuid, jsonb, integer, jsonb, uuid)', 'app.fn_quitar_junta(uuid, integer, jsonb, uuid)',
-                           'app.fn_pausar_colegiada(boolean)', 'app.fn_abrir_ciclo(uuid)',
+                           'app.fn_pausar_colegiada(boolean)', 'app.fn_abrir_ciclo(uuid, date)',
                            'app.fn_mover_junta(uuid, timestamptz, integer, jsonb, uuid)', 'app.fn_iniciar_junta(uuid, integer)',
                            'app.fn_cerrar_colegiada(uuid, integer)', 'app.estado_colegiada()'] loop
     assert has_function_privilege('authenticated', f, 'EXECUTE'), f;

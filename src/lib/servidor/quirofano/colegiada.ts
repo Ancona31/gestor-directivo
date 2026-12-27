@@ -63,9 +63,14 @@ export async function pausarColegiadaAccion(
   return casos.pausarColegiada(await clienteServidor(), pausar);
 }
 
-/** «Abrir la carga antes»: el próximo ciclo (de esa junta, o el que abre primero). */
-export async function abrirCicloAccion(juntaId?: string | null): Promise<Resultado> {
-  return casos.abrirCiclo(await clienteServidor(), juntaId);
+/** «Abrir la carga antes»: la semana que se ve. */
+export async function abrirCicloAccion(
+  proximo?: { juntaId: string; semana: string } | null,
+): Promise<Resultado> {
+  return casos.abrirCiclo(await clienteServidor(), {
+    juntaId: proximo?.juntaId,
+    semana: proximo?.semana,
+  });
 }
 
 export async function iniciarJuntaAccion(

@@ -92,6 +92,19 @@ describe("comprobar: ¿quedó lo que se mandó guardar?", () => {
     expect(comprobar(op, antes, semana(), cola("es-a")).quedo).toBe("si");
     expect(comprobar(op, antes, semana(), cola("es-z")).quedo).toBe("no_se_sabe");
     expect(comprobar(op, antes, semana(), null).quedo).toBe("no_se_sabe");
+    // La que se había reprogramado queda en Suspendidas.
+    const enSuspendidas = {
+      piso: [],
+      externa: [],
+      suspendidas: [{ ref: { tipo: "cirugia", id: "cx-a" } }],
+    } as unknown as ColaMs;
+    const externa = semana(
+      turno([{ cirugia: { ...cirugia("a"), ref: { tipo: "cirugia", id: "cx-a" } } as never }]),
+    );
+    expect(comprobar(op, externa, semana(), enSuspendidas)).toMatchObject({
+      quedo: "si",
+      datos: { suspendida: true, cirugiaId: "cx-a" },
+    });
     // Deshacer una de otra semana: se sabe por el paso.
     const pista = pistaDePaso({
       tipo: "programar",

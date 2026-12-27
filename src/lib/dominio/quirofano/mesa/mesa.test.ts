@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { proponerEspacios } from "./acomodo";
-import { ordenarCola } from "./cola";
+import { deLaCola, ordenarCola, textoDeSuspendida } from "./cola";
 import { espaciosDeServicio, libresDeTurno } from "./contadores";
 import { equilibrio, ordenarEquilibrio } from "./equilibrio";
 import { armarEspacios } from "./espacios";
@@ -321,5 +321,27 @@ describe("textos", () => {
     expect(lugarTexto("Sala 1", "2026-12-30", "matutino", "entre_semana", 3, true, false)).toMatch(
       /extra/,
     );
+  });
+});
+
+describe("reprogramar", () => {
+  const suspendida = {
+    fecha: "2026-12-24",
+    causa: "Falta de insumos",
+    falta: "Conseguir la placa",
+  };
+  it("dice la fecha, la causa y lo que falta; si no se sabe la causa, no la inventa", () => {
+    expect(textoDeSuspendida(suspendida)).toMatch(
+      /^Suspendida .*24 dic · Falta de insumos · Falta: Conseguir la placa$/,
+    );
+    expect(textoDeSuspendida({ ...suspendida, causa: null, falta: null })).toMatch(
+      /^Suspendida [^·]*24 dic$/,
+    );
+    expect(textoDeSuspendida({ fecha: null, causa: null, falta: null })).toBe("Suspendida");
+  });
+  it("encuentra en la cola a la que se llegó a programar, sin importar mayúsculas", () => {
+    const cola = [item("a1b2", 60), item("c3d4", 60)];
+    expect(deLaCola(cola, "C3D4")?.ref.id).toBe("c3d4");
+    expect(deLaCola(cola, "e5f6")).toBeUndefined();
   });
 });
