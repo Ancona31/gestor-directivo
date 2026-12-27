@@ -38,10 +38,9 @@ import {
   guardarDatoDePersona,
   guardarDias,
   nombrarSuplente,
-  quitarAusencia,
-  regresarAusencia,
   type Resultado,
 } from "../acciones";
+import { quitarAusencia, regresarAusencia } from "../../administrativo/acciones";
 import type { AusenciaFicha, GuardiaCatalogo, PersonaFicha } from "../datos";
 import type { useCambios } from "./useCambios";
 import { loPusisteALas, useTarjetaDeChoque, type TarjetaDeChoque } from "./useTarjetaDeChoque";

@@ -26,6 +26,7 @@ import {
   type ReglasResidentes,
   type SuplentesDeGuardia,
 } from "@/lib/dominio/agenda";
+import type { Visto } from "@/lib/dominio/guardado";
 import { diasEntre } from "@/lib/dominio/quirofano/dia";
 import type { Json } from "@/tipos/bd";
 import type { ClienteSupabase } from "./cookies";
@@ -213,6 +214,25 @@ export async function quitarEvento(
     p_solo_dia: soloDia,
     p_visto: visto as unknown as Json,
     p_clave: clave,
+  });
+  return error ? malAgenda(error) : bien(undefined);
+}
+
+/**
+ * Deshacer: regresa un evento quitado; con `dia`, ese día vuelve a su serie y se quita el `aparte` que
+ * nació de «Solo este día», si sigue como se dejó.
+ */
+export async function regresarEvento(
+  s: SesionJefe,
+  id: string,
+  dia?: string,
+  aparte?: { id: string; visto: Visto<DatosEvento> },
+): Promise<Salida> {
+  const { error } = await s.cliente.schema("app").rpc("fn_regresar_evento", {
+    p_id: id,
+    p_dia: dia,
+    p_aparte: aparte?.id,
+    p_visto: aparte?.visto as unknown as Json | undefined,
   });
   return error ? malAgenda(error) : bien(undefined);
 }

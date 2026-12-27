@@ -1,0 +1,268 @@
+/**
+ * Capturar en la agenda del servicio: lo que la hoja necesita leer y los cambios que usan operaciones
+ * de otros módulos (festivos y cirugías de Quirófano). Lo demás se guarda con `./agenda`. El servicio
+ * sale siempre de la sesión.
+ */
+import {
+  bien,
+  FECHA,
+  mal,
+  malRefrescando,
+  type Salida,
+  type SesionJefe,
+} from "@/lib/datos/jefatura/comun";
+import type { ConLoVisto } from "@/lib/datos/jefatura/choque";
+import { MESES_REVISADOS, lugarLibre, type ParaCapturar } from "@/lib/dominio/agenda-captura";
+import { periodoDeLectura, type Calendario } from "@/lib/dominio/agenda-calendario";
+import type { AusenciaAgenda, DatosAusenciaAgenda, SuplentesDeGuardia } from "@/lib/dominio/agenda";
+import { congelar } from "@/lib/dominio/guardado";
+import { paredEn } from "@/lib/dominio/fechas";
+import { lunesDe } from "@/lib/dominio/quirofano/dia";
+import { festivosDeFabrica } from "@/lib/dominio/quirofano/festivos";
+import type { LugarMs } from "@/lib/dominio/quirofano/mi-servicio/tipos";
+import { cambiarAusencia, quitarAusencia } from "./agenda";
+import { leerCalendario } from "./agenda-calendario";
+import type { ClienteSupabase } from "./cookies";
+import {
+  agregarFestivo,
+  anularCambioFestivo,
+  quitarFestivo,
+  type Hecho,
+} from "./quirofano/festivos-operaciones";
+import { leerMiServicioSemana } from "./quirofano/mi-servicio/lecturas";
+import { guardarDatos, mover } from "./quirofano/mi-servicio/operaciones";
+
+const RECIENTES = 4;
+
+/** Las personas del servicio, a quién se le puso ausencia hace poco y las vacaciones para contar periodos. */
+export async function leerParaCapturar({ cliente }: SesionJefe): Promise<ParaCapturar | null> {
+  const desde = `${new Date().getUTCFullYear() - 1}-01-01`;
+  const [personal, residentes, ultimas, vacaciones, dias] = await Promise.all([
+    cliente
+      .from("personal")
+      .select("id, nombre_completo, tipo")
+      .eq("activo", true)
+      .in("tipo", ["jefe", "medico_base", "residente"])
+      .order("nombre_completo"),
+    cliente.from("residentes").select("personal_id, grado"),
+    cliente
+      .from("ausentismos")
+      .select("personal_id")
+      .is("anulado_en", null)
+      .order("creado_en", { ascending: false })
+      .limit(30),
+    cliente
+      .from("ausentismos")
+      .select("id, personal_id, desde")
+      .is("anulado_en", null)
+      .eq("tipo", "vacaciones")
+      .gte("desde", desde),
+    cliente.from("asignaciones_semanales").select("personal_id, dia_semana").is("anulado_en", null)
+      .eq("actividad", "quirofano"),
+  ]);
+  if (personal.error || residentes.error || ultimas.error || vacaciones.error) return null;
+  // Los días de quirófano solo son una marca en el calendario pequeño.
+  const quirofano: Record<string, number[]> = {};
+  for (const d of dias.data ?? []) (quirofano[d.personal_id] ??= []).push(d.dia_semana);
+  const grados = new Map(residentes.data.map((r) => [r.personal_id, r.grado]));
+  return {
+    personas: personal.data.map((p) => ({
+      id: p.id,
+      nombre: p.nombre_completo,
+      tipo: p.tipo as AusenciaAgenda["persona"]["tipo"],
+      grado: grados.get(p.id) ?? null,
+    })),
+    recientes: [...new Set(ultimas.data.map((a) => a.personal_id))].slice(0, RECIENTES),
+    vacaciones: vacaciones.data.map((a) => ({ id: a.id, persona: a.personal_id, desde: a.desde })),
+    quirofano,
+  };
+}
+
+/** Los meses que pide la hoja; nulo si alguno no se pudo leer. */
+export async function leerMeses(
+  cliente: ClienteSupabase,
+  meses: string[],
+): Promise<Calendario[] | null> {
+  if (!meses.length || meses.length > MESES_REVISADOS || !meses.every((m) => FECHA.test(m)))
+    return null;
+  const lecturas = await Promise.all(
+    meses.map((m) => {
+      const { desde, hasta } = periodoDeLectura(m);
+      return leerCalendario(cliente, desde, hasta);
+    }),
+  );
+  return lecturas.every((l) => l !== null) ? lecturas : null;
+}
+
+/**
+ * Deshacer una ausencia recién puesta: si traía suplentes de guardia, primero regresan los que había,
+ * porque al quitarla solo se sueltan los de los días en que ya no falta nadie.
+ */
+export async function deshacerAusenciaNueva(
+  s: SesionJefe,
+  id: string,
+  persona: string,
+  { visto, clave }: ConLoVisto<DatosAusenciaAgenda>,
+  guardias: { puse: SuplentesDeGuardia; habia: SuplentesDeGuardia },
+): Promise<Salida> {
+  if (Object.keys(guardias.puse).length) {
+    const { tipo } = visto;
+    const r = await cambiarAusencia(
+      s,
+      id,
+      persona,
+      { tipo },
+      { visto: congelar({ tipo, guardias: guardias.puse }), clave: crypto.randomUUID() },
+      guardias.habia,
+    );
+    if (!r.resultado.ok) return { resultado: r.resultado, refrescar: r.refrescar };
+  }
+  const r = await quitarAusencia(s, id, { visto, clave });
+  return r.resultado.ok ? bien(undefined) : { resultado: r.resultado, refrescar: r.refrescar };
+}
+
+// ── Festivos ─────────────────────────────────────────────────────────────────────────────────────
+
+const OTRO_LO_CAMBIO = "Alguien más lo cambió. Se recargó: revisa y vuelve a intentarlo.";
+
+/** Pone (o cambia de nombre) o quita el festivo de un día. `visto`: el nombre que tenía; nulo, no era festivo. */
+export async function cambiarFestivo(
+  { cliente }: SesionJefe,
+  dia: string,
+  nombre: string | null,
+  visto: string | null,
+): Promise<Salida> {
+  if (!FECHA.test(dia)) return mal("La fecha no es válida.");
+  const { data: cambio, error } = await cliente
+    .from("festivos")
+    .select("id, nombre, cambio, version")
+    .eq("fecha", dia)
+    .is("anulado_en", null)
+    .maybeSingle();
+  if (error) return mal("No se pudo. Vuelve a intentarlo.");
+  const fabrica = festivosDeFabrica(Number(dia.slice(0, 4))).find((f) => f.fecha === dia)?.nombre;
+  const ahora = cambio ? (cambio.cambio === "quitado" ? null : cambio.nombre) : (fabrica ?? null);
+  const nuevo = nombre?.replace(/\s+/g, " ").trim() ?? null;
+  if (ahora === nuevo) return bien(undefined);
+  if (ahora !== visto) return malRefrescando(OTRO_LO_CAMBIO);
+  let r: Hecho;
+  // Volver a lo de fábrica es quitar el cambio.
+  if (cambio && nuevo === (fabrica ?? null))
+    r = await anularCambioFestivo(cliente, cambio.id, cambio.version);
+  else if (nuevo === null) r = await quitarFestivo(cliente, dia, cambio?.version);
+  else r = await agregarFestivo(cliente, dia, nuevo, cambio?.version);
+  return r.ok ? bien(undefined) : mal(r.error);
+}
+
+// ── Cirugías del ausente ─────────────────────────────────────────────────────────────────────────
+
+const YA_CAMBIO = "Esa cirugía ya cambió. Se recargó: revisa y vuelve a intentarlo.";
+const NO_SE_LEYO = "No se pudo leer la cirugía. Vuelve a intentarlo.";
+
+/** Pasa una cirugía a otro cirujano. Su sangre y sus notas se quedan como están. */
+export async function pasarCirugia(
+  { cliente }: SesionJefe,
+  programacionId: string,
+  cirujanoId: string | null,
+  { visto, clave }: ConLoVisto<{ cirujano: string | null }>,
+): Promise<Salida> {
+  const { data: p, error } = await cliente
+    .from("programaciones_quirofano")
+    .select("version, cirugia_id")
+    .eq("id", programacionId)
+    .maybeSingle();
+  if (error) return mal(NO_SE_LEYO);
+  if (!p?.cirugia_id) return malRefrescando(YA_CAMBIO);
+  const { data: c, error: errorCirugia } = await cliente
+    .from("cirugias")
+    .select("cirujano_id, sangre_paquetes, sangre_tipo, notas")
+    .eq("id", p.cirugia_id)
+    .maybeSingle();
+  if (errorCirugia || !c) return mal(NO_SE_LEYO);
+  if (c.cirujano_id === cirujanoId) return bien(undefined);
+  const r = await guardarDatos(cliente, {
+    programacionId,
+    version: p.version,
+    cirujanoId,
+    sangre: c.sangre_paquetes
+      ? { paquetes: c.sangre_paquetes, tipo: c.sangre_tipo ?? "sin_tipificar" }
+      : null,
+    notas: c.notas ?? "",
+    visto: congelar({ cirujano: visto.cirujano }),
+    clave,
+  });
+  if (r.ok) return bien(undefined);
+  if (r.choque)
+    return { resultado: { ok: false, error: r.mensaje, choque: r.choque }, refrescar: true };
+  return c.cirujano_id !== visto.cirujano ? malRefrescando(YA_CAMBIO) : mal(r.mensaje);
+}
+
+export interface CirugiaMovida {
+  /** «08:00». */
+  hora: string;
+  sala: string;
+  /** Para deshacer. */
+  version: number;
+  antes: LugarMs | null;
+}
+
+/** Cambia una cirugía de día: busca lugar en las salas del servicio, primero en su misma sala y turno. */
+export async function cambiarCirugiaDeDia(
+  { cliente }: SesionJefe,
+  programacionId: string,
+  dia: string,
+  visto: { dia: string },
+  festivoOk: boolean,
+): Promise<Salida<CirugiaMovida>> {
+  if (!FECHA.test(dia)) return mal("La fecha no es válida.");
+  const { data: p, error } = await cliente
+    .from("programaciones_quirofano")
+    .select("version, sala_id, fecha, turno, espacio, turno_completo, duracion_min")
+    .eq("id", programacionId)
+    .maybeSingle();
+  if (error) return mal(NO_SE_LEYO);
+  if (!p?.sala_id || p.fecha !== visto.dia) return malRefrescando(YA_CAMBIO);
+  const semana = await leerMiServicioSemana(cliente, { lunes: lunesDe(dia) });
+  if (!semana) return mal("No se pudieron leer las salas. Vuelve a intentarlo.");
+  const libre = lugarLibre(semana, dia, {
+    programacionId,
+    salaId: p.sala_id,
+    turno: p.turno,
+    completo: p.turno_completo,
+    duracionMin: p.duracion_min ?? semana.reglas.tiempoSalaMin,
+  });
+  if ("motivo" in libre) return mal(libre.motivo);
+  const r = await mover(cliente, {
+    programacionId,
+    version: p.version,
+    lugar: libre.lugar,
+    festivoOk,
+  });
+  if (!r.ok) return mal(r.mensaje);
+  return bien({
+    hora: paredEn(new Date(r.inicio), semana.zona).slice(11, 16),
+    sala: semana.salas.find((x) => x.id === libre.lugar.salaId)?.nombre ?? "",
+    version: r.version,
+    antes:
+      p.turno && p.espacio
+        ? {
+            salaId: p.sala_id,
+            fecha: p.fecha,
+            turno: p.turno,
+            espacio: p.espacio,
+            completo: p.turno_completo,
+          }
+        : null,
+  });
+}
+
+/** Deshacer: la regresa a su lugar, si sigue como quedó. */
+export async function regresarCirugiaDeDia(
+  { cliente }: SesionJefe,
+  programacionId: string,
+  { version, antes }: Pick<CirugiaMovida, "version" | "antes">,
+): Promise<Salida> {
+  if (!antes) return mal("Regrésala desde Quirófano: estaba fuera de turno.");
+  const r = await mover(cliente, { programacionId, version, lugar: antes, festivoOk: true });
+  return r.ok ? bien(undefined) : mal(r.mensaje);
+}

@@ -12,10 +12,12 @@ import {
   TODAS_LAS_CAPAS,
   VISTAS_CALENDARIO,
   type Calendario,
+  type CapaCalendario,
   type Capas,
   type VistaCalendario,
 } from "@/lib/dominio/agenda-calendario";
 import { useConsultaMedia } from "../useConsultaMedia";
+import { useCaptura } from "./captura/useCaptura";
 import { claveDe, ProveedorCalendario, useMinutoDe, type Elegido } from "./contexto";
 import { Detalle } from "./Detalle";
 import { DiaTelefono, MesTelefono, SemanaTelefono } from "./Listas";
@@ -27,8 +29,8 @@ import "./calendario-servicio.css";
 const rutaDe = (vista: VistaCalendario, fecha: string) => `?vista=${vista}&fecha=${fecha}`;
 
 /**
- * El Calendario del servicio (Administrativo): Día, Semana y Mes, con sus capas. Solo enseña. Se lee
- * de mes en mes: dentro del mes leído todo cambia en el acto; al pasar a otro, se ven sus días de una
+ * El Calendario del servicio (Administrativo): Día, Semana y Mes, con sus capas. El jefe o su
+ * suplente capturan aquí mismo; los demás solo ven. Se lee de mes en mes: dentro del mes leído todo cambia en el acto; al pasar a otro, se ven sus días de una
  * vez y lo suyo llega enseguida.
  */
 export function CalendarioServicio({
@@ -85,6 +87,14 @@ export function CalendarioServicio({
     [estaLeido, leer],
   );
 
+  // Lo que se guardó se ve: su día y su capa.
+  const irA = (dia: string, capa: CapaCalendario) => {
+    setCapas((x) => ({ ...x, [capa]: true }));
+    const p = periodoDeVista(vista, fecha);
+    if (dia < p.desde || dia > p.hasta) ir(vista, dia);
+  };
+  const { captura, elementos } = useCaptura({ calendario, hoy, irA });
+
   const abierto = elegido && claveDe(elegido);
   const valor = useMemo(
     () => ({
@@ -98,8 +108,9 @@ export function CalendarioServicio({
         setElegido((antes) => (antes && claveDe(antes) === claveDe(e) ? null : e));
       },
       verDia: (dia: string) => ir("dia", dia),
+      captura: esJefe ? captura : null,
     }),
-    [calendario, capas, esJefe, hoy, minuto, leido, abierto, ir],
+    [calendario, capas, esJefe, hoy, minuto, leido, abierto, ir, captura],
   );
 
   return (
@@ -141,6 +152,19 @@ export function CalendarioServicio({
                 anchoCompleto
               />
             </div>
+            {esJefe ? (
+              <Boton
+                tamano="compacto"
+                className="ca-agregar"
+                onClick={() => {
+                  const dia = vista === "dia" || ancho === false ? fecha : hoy;
+                  captura.agregar({ dia, puesto: dia !== hoy });
+                }}
+              >
+                <Icono nombre="mas" tamano={17} grosor={2.4} />
+                Agregar
+              </Boton>
+            ) : null}
           </div>
           <div className="ca-capas" role="group" aria-label="Capas">
             {CAPAS_CALENDARIO.map((c) => (
@@ -205,6 +229,7 @@ export function CalendarioServicio({
         telefono={ancho === false}
         alCerrar={() => setElegido(null)}
       />
+      {esJefe ? elementos : null}
     </ProveedorCalendario>
   );
 }

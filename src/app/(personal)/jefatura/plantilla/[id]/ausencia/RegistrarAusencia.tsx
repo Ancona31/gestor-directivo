@@ -13,7 +13,8 @@ import {
 import type { DatosAusenciaAgenda } from "@/lib/dominio/agenda";
 import { clavesDeGuardado, congelar } from "@/lib/dominio/guardado";
 import { periodo, TIPOS_AUSENCIA, type TipoAusencia } from "@/lib/dominio/plantilla";
-import { quitarAusencia, registrarAusencia } from "../../../acciones";
+import { quitarAusencia } from "../../../../administrativo/acciones";
+import { registrarAusencia } from "../../../acciones";
 import { noSabemos } from "@/lib/navegacion/acciones";
 
 /**

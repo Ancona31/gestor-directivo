@@ -12,9 +12,7 @@ import type {
   RotacionVista,
   SuplenciasVistas,
 } from "@/lib/dominio/guardado-personas";
-import type { AusenciaQuitada, DatosAusenciaAgenda } from "@/lib/dominio/agenda";
 import type { ActividadSemanal } from "@/lib/dominio/plantilla";
-import * as agenda from "@/lib/datos/agenda";
 import * as casos from "@/lib/datos/jefatura/operaciones";
 import type {
   ArranqueVisto,
@@ -170,25 +168,6 @@ export async function registrarAusencia(
   const s = await jefe();
   if ("ok" in s) return s;
   return entregar(await casos.registrarAusencia(s, d, clave));
-}
-
-/** Contesta lo que necesita `regresarAusencia` para deshacer. */
-export async function quitarAusencia(
-  id: string,
-  lo: ConLoVisto<DatosAusenciaAgenda>,
-): Promise<Resultado<AusenciaQuitada>> {
-  const s = await jefe();
-  if ("ok" in s) return s;
-  return entregar(await agenda.quitarAusencia(s, id, lo));
-}
-
-export async function regresarAusencia(
-  quitada: AusenciaQuitada,
-  clave: string,
-): Promise<Resultado<{ id: string }>> {
-  const s = await jefe();
-  if ("ok" in s) return s;
-  return entregar(await agenda.regresarAusencia(s, quitada, clave));
 }
 
 // ── Rol ──────────────────────────────────────────────────────────────────────
