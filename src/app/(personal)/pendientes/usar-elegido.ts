@@ -27,16 +27,17 @@ export function useElegido(ahora: readonly Objetivo[], quien: QuienMira, de: str
   useLayoutEffect(() => {
     const antes = visto.current;
     visto.current = elegido;
-    if (antes.clave !== elegido.clave && (elegido.como === "solo" || elegido.como === "vuelve"))
-      desde.current = performance.now();
+    const otro = antes.clave !== elegido.clave && ["solo", "vuelve"].includes(elegido.como);
+    if (otro || (elegido.suelto && !antes.suelto)) desde.current = performance.now();
   }, [elegido]);
 
   const escoger = (n: number) => setGuardado({ de, v: escogido(elegido, ahora, n) });
   return {
     elegido,
     escoger,
-    /** «Seguir con»: su botón deja su lugar al que actúa. */
+    /** «Seguir con»: su botón sale donde estaba el que actúa, y le deja su lugar. */
     seguirCon: (n: number) => {
+      if (performance.now() - desde.current < RECIEN_MOVIDO_MS) return;
       desde.current = performance.now();
       escoger(n);
     },

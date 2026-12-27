@@ -192,7 +192,8 @@ function Modo({ censo, estado, prioritarios, nombre, version }: PropsModo) {
   /** Pasos (egresar…) que dije «No ahora» en esta visita: no se guardan (no son pendientes). */
   const [saltados, setSaltados] = useState<ReadonlySet<string>>(() => new Set());
   // Lo que se tocó en esta pantalla (`propio.ts`): con el mismo enlace puede haber otra abierta.
-  const [tandas, setTandas] = useState<ReadonlySet<string>>(() => new Set());
+  /** Las tandas que se empezaron aquí, y el paciente en que se vio que abrían. */
+  const [tandas, setTandas] = useState<ReadonlyMap<string, string>>(() => new Map());
   const [intentos, setIntentos] = useState<ReadonlyMap<string, Intento>>(() => new Map());
   const [guardados, setGuardados] = useState<readonly string[]>([]);
   const ahora = estado?.generadoEn ?? censo.generadoEn;
@@ -268,12 +269,16 @@ function Modo({ censo, estado, prioritarios, nombre, version }: PropsModo) {
     actosDe: (id) => actosPropios(id, estado, aqui, consta(id)),
     ultimaToma: mias.reduce((m, t) => (t.tomadaEn > m ? t.tomadaEn : m), ""),
   };
-  const objetivo = (clave: string, xs: { id: string; estanciaId: string }[]): Objetivo => ({
-    clave,
-    pacientes: xs.map((x) => x.estanciaId),
-    actos: Object.fromEntries(xs.map((x) => [x.id, quien.actosDe(x.id)])),
-    tomadoEn: mias.find((t) => t.vigente && t.pendienteId === clave)?.tomadaEn ?? null,
-  });
+  const objetivo = (clave: string, xs: { id: string; estanciaId: string }[]): Objetivo => {
+    const toma = mias.find((t) => t.vigente && t.pendienteId === clave);
+    return {
+      clave,
+      pacientes: xs.map((x) => x.estanciaId),
+      actos: Object.fromEntries(xs.map((x) => [x.id, quien.actosDe(x.id)])),
+      tomadoEn: toma?.tomadaEn ?? null,
+      abria: toma && tandas.get(toma.tanda),
+    };
+  };
   const deTareas = (clave: string, ts: Tarea[]) =>
     objetivo(
       clave,
@@ -352,6 +357,7 @@ function Modo({ censo, estado, prioritarios, nombre, version }: PropsModo) {
 
   function tomar(t: Tanda) {
     const ids = t.tareas.flatMap((x) => (x.pendiente ? [x.pendiente.id] : []));
+    const primero = t.tareas[0].paciente.estanciaId;
     if (!ids.length) {
       const a = accionDe(t.tareas[0]);
       if (a.href) router.push(a.href);
@@ -362,7 +368,7 @@ function Modo({ censo, estado, prioritarios, nombre, version }: PropsModo) {
       {
         nombre: "Empezar",
         accion: (pendientes: string[], tanda: string) => {
-          setTandas((x) => new Set(x).add(tanda));
+          setTandas((x) => new Map(x).set(tanda, primero));
           return tomarTandaAccion(pendientes, tanda);
         },
         args: (clave) => [ids, clave],

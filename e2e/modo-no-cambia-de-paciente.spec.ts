@@ -686,3 +686,34 @@ for (const [aparato, viewport] of APARATOS)
         for (const x of [m, dos]) await x.page.context().close();
       });
   });
+
+// La tanda abre en otro paciente del que se tocó: tampoco es suyo hasta que lo escoja.
+for (const [aparato, viewport] of APARATOS)
+  for (const ms of [0, 200, 1_500])
+    test(`${aparato}: egresan al de la 301 justo al dar «Empezar»; el toque a los ${ms} ms no hace la 302`, async ({
+      browser,
+    }) => {
+      const e = await escenario("solicitar_ambulancia");
+      await e.actualizados();
+      const m = await modoEn(browser, e, viewport);
+      const { page, zona } = m;
+      await expect(zona.locator("[data-propuesta]")).toContainText("301");
+      const medida = await m.boton.boundingBox();
+      // «Empezar» sale del aparato y, antes de llegar, otra persona lo egresa.
+      await page.route("**/pendientes**", async (ruta) => {
+        const p = ruta.request();
+        if (p.method() !== "POST" || !p.postData()?.includes(e.pacientes[0].pendiente))
+          return ruta.fallback();
+        await e.egresar(0);
+        await ruta.fallback();
+      });
+      const actuo = await alCambiar(m, "Empezar", ms, undefined, { medida });
+      await zona.locator("[data-empezar]").click();
+      await actuo();
+      expect(deOtros(e)).toEqual(["abierto|0|1", "abierto|0|1"]);
+      // En teléfono, «Seguir con» sale donde estaba «Empezar»: el toque que ya venía tampoco lo escoge.
+      const seguir = zona.locator("[data-seguir-con]");
+      if (viewport !== COMPUTADORA && ms < 450) await expect(seguir).toBeVisible();
+      if (viewport === COMPUTADORA || (await seguir.isVisible())) await escogerYHacer(m, e);
+      await page.context().close();
+    });

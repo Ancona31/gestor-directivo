@@ -197,3 +197,50 @@ describe("la misma persona con dos aparatos", () => {
     expect(que(recorrer([[a]], [[], nadie], [[], hecho]))).toBe("suelto");
   });
 });
+
+describe("«Empezar» abre en otro paciente del que se tocó", () => {
+  const propuesta: Objetivo = {
+    clave: "tanda:t",
+    pacientes: ["301", "302", "303"],
+    actos: { "301": [], "302": [], "303": [] },
+    tomadoEn: null,
+  };
+  const abre = (clave: string): Objetivo => ({ ...paso(clave, clave, "11"), abria: "301" });
+  const todas = { actosDe: () => ["tomado:11"], ultimaToma: "11" };
+  const sinLa301 = {
+    actosDe: (id: string) => (id === "301" ? [] : ["tomado:11"]),
+    ultimaToma: "11",
+  };
+
+  it("cerraron al primero antes o después de tomarla: suelto hasta que escoja", () => {
+    for (const q of [sinLa301, todas]) {
+      const e = recorrer([[propuesta]], [[abre("302"), abre("303")], q]);
+      expect(que(e)).toBe("suelto");
+      expect(que(siguienteElegido(e, [abre("302"), abre("303")], q))).toBe("suelto");
+      const s = escogido(e, [abre("302"), abre("303")], 0);
+      expect(que(siguienteElegido(s, [abre("302"), abre("303")], q))).toBe("302");
+    }
+  });
+  it("abre en el que se tocó: sin toques de más, y después avanza", () => {
+    const e = recorrer([[propuesta]], [[abre("301"), abre("302")], todas]);
+    expect(que(e)).toBe("301");
+    const hecho = {
+      actosDe: (id: string) => ["tomado:11", ...(id === "301" ? ["hecho"] : [])],
+      ultimaToma: "11",
+    };
+    expect(que(siguienteElegido(e, [abre("302")], hecho))).toBe("302");
+  });
+  it("igual si la lectura llega antes de saberse que la tanda era suya", () => {
+    const aun = (clave: string): Objetivo => ({
+      ...paso(clave, clave, "11"),
+      actos: { [clave]: [] },
+    });
+    const nadaAun = { actosDe: () => [], ultimaToma: "11" };
+    expect(que(recorrer([[propuesta]], [[aun("302")], nadaAun], [[abre("302")], todas]))).toBe(
+      "suelto",
+    );
+    expect(que(recorrer([[propuesta]], [[aun("301")], nadaAun], [[abre("301")], todas]))).toBe(
+      "301",
+    );
+  });
+});

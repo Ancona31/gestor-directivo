@@ -27,7 +27,7 @@ export interface EstaPantalla {
   oculto: (id: string) => boolean;
   saltados: ReadonlySet<string>;
   /** Claves de las tandas que se empezaron aquí. */
-  tandas: ReadonlySet<string>;
+  tandas: Pick<ReadonlySet<string>, "has">;
   intentos: ReadonlyMap<string, Intento>;
   /** Cuántas veces se guardó algo de ese pendiente desde aquí. */
   guardados: (id: string) => number;
