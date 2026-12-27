@@ -85,6 +85,13 @@ begin
   assert r #>> '{quirofano,cirugias,0,resultado}' = 'por_programar' and r #>> '{quirofano,cirugias,0,motivo}' = 'ocupado'
      and pg_temp.esta('ret') = 'libre|en_cola|en el censo', r::text;
   assert exists (select from public.programaciones_quirofano p where p.cirugia_id = pg_temp.t('c-otra1') and p.liberada_en is null), 'se quitó a la otra';
+
+  -- La que espera fecha también se quita, se dice antes, y al deshacer vuelve a la lista.
+  assert pg_temp.falla($q$select pg_temp.retira('ret', '{"vistas": []}')$q$) ->> 'pista' = 'cirugia_cambio';
+  r := pg_temp.retira('ret');
+  assert jsonb_array_length(r #> '{quirofano,quitadas}') = 1 and pg_temp.esta('ret') = 'libre|cancelada|egresado', r::text;
+  r := pg_temp.deshace('ret');
+  assert r #>> '{quirofano,cirugias,0,motivo}' = 'sin_lugar' and pg_temp.esta('ret') = 'libre|en_cola|en el censo', r::text;
 end $$;
 
 -- ── 3. Anular: quién lo deshace y hasta cuándo ───────────────────────────────────────────────────

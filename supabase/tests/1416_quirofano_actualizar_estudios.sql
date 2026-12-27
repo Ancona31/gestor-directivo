@@ -11,6 +11,7 @@
 -- 8. «Mis solicitudes»: solo las suyas, y nunca una fecha propuesta.
 -- Ninguna prueba depende de la hora del día.
 begin;
+\ir lib/sin_pantalla.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 

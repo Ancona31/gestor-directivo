@@ -3,6 +3,7 @@
 -- d6 y proveedora d3; B (a2/b2), la vecina, con jefe f2, residente d8 y proveedor d4. Todo inventado.
 -- Todo corre en una transacción (now() no avanza): pg_temp.pasa_una_hora() atrasa lo ya guardado.
 begin;
+\ir lib/sin_pantalla.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 

@@ -10,7 +10,7 @@
 --    cambiar de estado, ese renglón se cierra y ya no cuenta. Corregirlo es volver a guardarlo.
 --  · El motivo lo dice el tipo de egreso (defunción, traslado, alta voluntaria, otro servicio); el «alta» lo pide: ya no se quiere
 --    operar, ya no necesita cirugía u otra causa.
---  · La que sigue en lista de espera, sin fecha, cuenta igual: pide motivo, sale de la lista y al deshacer vuelve a ella.
+--  · La que sigue en lista de espera, sin fecha, cuenta igual: pide motivo, queda cancelada y al deshacer vuelve a la lista.
 --  · Si tiene una cirugía que la pantalla no enseñó, la que enseñó ya no está, o cambió de día, hora o sala, no se guarda y se dice.
 --  · Deshacer: app.fn_regresar_al_censo hace lo que hacía fn_deshacer_egreso, regresa la cirugía (app.egreso_regresar_cirugias) y
 --    contesta qué pasó con ella. fn_deshacer_egreso la llama y contesta lo de siempre: ningún «Deshacer» deja la cirugía fuera.
@@ -150,26 +150,43 @@ revoke all on function app.egreso_vistas(jsonb), app.egreso_previsto(uuid),
   app.egreso_guardar_motivo(public.estancias, text, text, text), app.egreso_revisar_vistas(jsonb, jsonb),
   app.egreso_motivo_cirugia(public.estancias, public.tipo_egreso, jsonb) from public, anon, authenticated, service_role;
 
--- ── La que todavía no tiene fecha ───────────────────────────────────────────────
+-- ── La que no tiene lugar (acordado con Quirófano) ──────────────────────────────
 -- Leer y quitar (1424) solo tomaban la que ya tenía fecha: la de lista de espera seguía «en espera» después del alta. Se cambia en
 -- esas dos funciones y no en app.cirugia_abierta, que en el resto del sistema sí quiere decir «con fecha» o urgencia.
+-- Por cada cirugía: con lugar vivo queda «suspendida»; sin él, «cancelada» (nada se suspendió, y no suma en veces_suspendida). La
+-- causa es la del egreso en las dos. Por defunción, todas «cancelada», como antes.
 do $$
 declare
-  f regprocedure;
-  d text;
   v record;
+  d text;
 begin
-  for v in select * from (values ('app.egreso_cirugias(uuid)', 'app.cirugia_abierta(c)', '(c.estado = ''en_cola'' or app.cirugia_abierta(c))'),
-                                 ('app.egreso_quitar_cirugias(uuid, text, text)', 'app.cirugia_abierta(x)', '(x.estado = ''en_cola'' or app.cirugia_abierta(x))'))
-             x (fn, antes, despues) loop
-    f := v.fn::regprocedure;
-    d := pg_get_functiondef(f);
-    if (length(d) - length(replace(d, v.antes, ''))) / length(v.antes) <> 1 then
-      raise exception '1461: % cambió; revisa cómo toma la cirugía sin fecha', v.fn;
-    end if;
-    execute replace(d, v.antes, v.despues);
+  for v in select f, array_agg(antes order by o) as antes, array_agg(despues order by o) as despues from (values
+      (1, 'app.egreso_cirugias(uuid)', 'app.cirugia_abierta(c)', '(c.estado = ''en_cola'' or app.cirugia_abierta(c))'),
+      (2, 'app.egreso_quitar_cirugias(uuid, text, text)', 'app.cirugia_abierta(x)', '(x.estado = ''en_cola'' or app.cirugia_abierta(x))'),
+      (3, 'app.egreso_quitar_cirugias(uuid, text, text)',
+       'v_tipo text := case when p_motivo = ''defuncion'' then ''cancelada'' else ''suspendida'' end;', 'v_tipo text;'),
+      (4, 'app.egreso_quitar_cirugias(uuid, text, text)', E'    p := app.programacion_viva_de(c);\n',
+       E'    p := app.programacion_viva_de(c);\n'
+       || E'    -- 1461 · Sin lugar no hay nada que suspender: se cancela.\n'
+       || E'    v_tipo := case when p_motivo = ''defuncion'' or p.id is null then ''cancelada'' else ''suspendida'' end;\n')) x (o, f, antes, despues)
+    group by f loop
+    d := pg_get_functiondef(v.f::regprocedure);
+    for i in 1 .. cardinality(v.antes) loop
+      if (length(d) - length(replace(d, v.antes[i], ''))) / length(v.antes[i]) <> 1 then
+        raise exception '1461: % cambió; revisa cómo toma la cirugía sin lugar: %', v.f, v.antes[i];
+      end if;
+      d := replace(d, v.antes[i], v.despues[i]);
+    end loop;
+    execute d;
   end loop;
 end $$;
+alter table public.cirugia_suspensiones
+  drop constraint cirugia_suspensiones_check,
+  add constraint cirugia_suspensiones_check check (
+    case when causa = 'defuncion' or egreso_estancia_id is null then causa = any (app.causas_de(tipo))
+         else (tipo = 'suspendida' or tipo = 'cancelada' and programacion_id is null)
+              and causa in ('egreso_no_quiere', 'egreso_alta_voluntaria', 'egreso_no_necesita',
+                            'egreso_traslado', 'egreso_cambio_servicio', 'egreso_otra') end);
 
 -- ── Las funciones del egreso ───────────────────────────────────────────────────
 -- Cada una parte de su versión vigente, sea cual sea su firma: p_cirugia va al final. Si el texto donde entra ya no está, o está

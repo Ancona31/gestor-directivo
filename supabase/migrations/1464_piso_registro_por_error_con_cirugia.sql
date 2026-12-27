@@ -106,7 +106,7 @@ begin
   return jsonb_build_object('estancia_id', e.id, 'repetida', false, 'registro', e.invalidada_en, 'quirofano', v_quirofano);
 end $$;
 comment on function app.fn_retirar_del_censo(uuid, text, jsonb) is
-  'Solo el jefe: retira del censo un registro hecho por error y quita su cirugía programada (1464)';
+  'guardado: compara la cirugía que se veía (p_cirugia) y, repetido, no cambia nada. Solo el jefe: retira del censo un registro hecho por error y quita su cirugía programada (1464)';
 
 create or replace function app.fn_retirar_por_error(p_estancia uuid, p_motivo text) returns public.estancias
 language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
@@ -265,7 +265,7 @@ begin
                             'quirofano', app.egreso_regresar_cirugias(e.id));
 end $$;
 comment on function app.fn_deshacer_registro_error(uuid, timestamptz) is
-  'Devuelve al censo un registro retirado por error (jefe) o anulado (jefe, o quien lo anuló en el plazo), con su cirugía (1464)';
+  'guardado: solo deshace el registro que se veía (p_registro) y no toca lo que otra persona cambió después. Devuelve al censo un registro retirado por error (jefe) o anulado (jefe, o quien lo anuló en el plazo), con su cirugía (1464)';
 
 create or replace function app.fn_restituir_estancia(p_estancia uuid, p_motivo text default null) returns public.estancias
 language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
