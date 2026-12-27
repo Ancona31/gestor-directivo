@@ -264,6 +264,7 @@ export function leerInicio(
   const [piso] = lista([o.piso].filter(Boolean));
   // Lo decide la base, y no se dice por qué.
   const general = o.general === true;
+  const sinTurno = general && o.con_turno !== true;
   return {
     nombre: String(o.nombre),
     telefono: siHay(o.telefono),
@@ -303,8 +304,8 @@ export function leerInicio(
     horario: t.config ? horarioCorto(t.config).replace("de", "De") : null,
     conQr,
     general,
-    haySuTurno: conQr && !general && !porQueSinTurno(t),
-    sinTurno: general
+    haySuTurno: conQr && !sinTurno && !porQueSinTurno(t),
+    sinTurno: sinTurno
       ? SIN_INFORMACION
       : !conQr
         ? "Para hablar con el jefe, saque su turno en el hospital, con el QR de la pantalla."
