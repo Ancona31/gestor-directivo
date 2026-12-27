@@ -304,6 +304,8 @@ for (const [ancho, alto, quien, dia] of [
     await expect(destino).toHaveAttribute("data-ms-encima", "ok");
     await tocar("touchEnd");
     await expect.poll(vivo).toBe(`${f}|${t2}|${n2}`);
+    // El aviso no lo tapa nada: se puede tocar.
+    await page.getByRole("button", { name: "Deshacer", exact: true }).click({ trial: true });
     await expect(page.locator("body[data-ms-arrastrando]")).toHaveCount(0);
     // Con la junta abierta no se presta (lo dice); lo propio sigue normal.
     await libre(t1, n1).click();
@@ -311,6 +313,10 @@ for (const [ancho, alto, quien, dia] of [
     await expect(page.getByRole("dialog")).toContainText("se presta después de la junta");
     await page.keyboard.press("Escape");
     await expect(page.locator("dialog[open]")).toHaveCount(0);
+    // «Movida · Deshacer» pasa unos segundos sobre la barra de arriba: se mide cuando ya se fue.
+    await expect(page.getByRole("button", { name: "Deshacer", exact: true })).toHaveCount(0, {
+      timeout: 15_000,
+    });
     await sinRecortes(page, `${ancho} junta`);
     await capturar(page, `${ancho}-junta`);
     await suyo.click();
