@@ -413,3 +413,8 @@ Buscado en todo `src/` y en las 1,687 funciones vigentes de la base local. Ni un
     3. **`fn_mesa_no_listo`:** comparar el lugar que se veía, como en 1565.
     4. `fn_destino_tras_cirugia`, `fn_ligar_cirugia`, `fn_mesa_presente`, `fn_mesa_llegue`, `fn_mesa_liberar_oficial`: solo comentario.
     5. **Permisos de las 20 sin pantalla:** quitar el de la app; las que las llaman por dentro siguen igual. Las usan 39 pruebas SQL (darles el permiso dentro de su transacción, con un archivo común en `supabase/tests/lib/`) y, por sesión, cinco e2e con `fn_programar` o `fn_cargar_colegiada` (pasarlas a la base). Cambian también 999, `scripts/pruebas/funciones-concedidas.test.mjs`, `guardados-permitidos.json` y `bd.ts`.
+- **27-dic, 09:10 UTC (manda sobre lo anterior):**
+  - **359 (toque de la tarjeta):** CI en verde; falta la revisión de Rendimiento.
+  - **Mover (`wt-mover`, 7725d1ab2, sin subir):** `bd:todo` completo en verde (372 de 372). Falta el build y sus e2e (`cierre2b.sh`, espera al quinto PR porque comparten la base de navegador 63322; `m2-build.log`, `m2-e2e.log`).
+  - **Colegiada (caf317513, sin subir):** build y e2e en curso (`cierre2a.sh`; `c2-build.log`, `c2-e2e.log`). En verde, llenar «@PRUEBAS@» en `pr-colegiada.md`, subir y abrir el PR (revisa Material).
+  - **Quinto PR (`wt-decisiones`, `qx-fase1-decisiones`, d311b3119, sin subir), código terminado:** migración provisional 1566, con su prueba de dos hospitales; tipos, verificar y formato en verde. Corren `bd:todo` (base `dec_todo`, `dec-bd.log`), build y e2e (`dec-e2e.sh`; `d2-build.log`, `d2-e2e.log`). Falta traer la punta de mover (7725d1ab2; en `separacion_por_grupo.sql`, `regrupo.sh`), unitarias completas, llenar «@PRUEBAS@» en `pr-decisiones.md` y abrir su PR, detrás del de mover.
