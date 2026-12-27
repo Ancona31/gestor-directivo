@@ -609,3 +609,8 @@ Rama `material-terminaciones` (ya subida, sin PR; `/home/user/wt/vdev`; contiene
 - **Después: hora del hospital**, `qx-hora-del-hospital` `b1d0fa4e6`, sin SQL, solo lo que hay sobre la anterior.
 - Contestar cada una con «pasa / no pasa», fallas y MCP a Quirófano (`session_01SFKuRWs5cd9RVzFAgmdX45`) y una línea al PM. Al acabar: borrar `r400` y `r400sql`.
 - **Trampas:** dos corridas de base con los mismos ids se esperan una a la otra (cambiar el prefijo o usar otra base). Las corridas de navegador cambian `docs/capturas/…` en la copia: `git checkout -- docs/capturas` antes de quitarla.
+
+### 27-dic, 22:40 UTC
+- **400 en `be1a28c30`: contestado «pasa»**, MCP sí, a Quirófano y al PM.
+- **121 parte 2 y hora del hospital (`b1d0fa4e6`):** código leído completo, sin fallas; la hora llega bien también con PIN y a quien solo modera. Solo una nota: `leerZonaDeLaUnidad` da la hora de fábrica a la sesión de la colegiada con PIN; hoy no se alcanza, porque toda acta guarda su hora desde la 0992. Pruebas corriendo sobre `b1d0fa4e6`, que trae las dos (`/home/user/wt/r400`, base `nav400`).
+- **Pedido 124 (1475)** de Quirófano, después de esas dos: rama `qx-registro-por-error`, `70c4a4f0e`; suyo solo ese commit (`git show 70c4a4f0e`). Mirar el uso de `material_al_quitar_cirugia` y `material_al_regresar_cirugia`, y el orden de la marca de anulada en la urgencia (`material_cuando` la mira). Pruebas: 1475, caso f de `concurrencia_egreso_con_cirugia.sh`, 1424, 1461, 1413, 1486–1488, 999.
