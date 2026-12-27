@@ -442,3 +442,9 @@ Buscado en todo `src/` y en las 1,687 funciones vigentes de la base local. Ni un
   - **359: e097e062d.** A medio alto, la zona de las alergias también deja libre el centro. Espera la prueba en vivo de Rendimiento.
   - **CI:** `vacuum` en `scripts/bd-local.sh:54` puede fallar por memoria compartida; el arreglo es `vacuum (parallel 0)`. Avisado al Project Manager, que dice quién lo hace. El trabajo del 370 se repitió una vez.
   - **371:** CI en verde.
+- **27-dic, 11:00 UTC (manda sobre lo anterior):**
+  - **PR 374 (`qx-limpieza-ci`):** el renglón de `vacuum`, encargado por el Project Manager; lo revisa Base. Avisar al Project Manager en verde; entra sin esperar turno.
+  - **345 (7c13470e2):** su CI corre; avisar en un renglón cuando `verificar` y las dos de base estén en verde. Luego, cuando el Project Manager avise, subir el 342 (local, `wt-ajustes`, 1425 a 1429).
+  - **359 (e097e062d):** lo revisa **Material**, no Rendimiento; ya tiene el sha. No depende del 333. Entra en cuanto pase y esté en verde.
+  - **370 y 371:** necesitan números (2 y 1), detrás del 363; revisa Material.
+  - **Revisiones de Administrativo:** 367 (76e2eaebe) y 368 (c3b0ddffd), leídas las correcciones y bien; 690, 999, 1309, 1486 a 1488 y 1621 a 1624 en verde sobre el 373. Falta contestar junto con el **373** (30497257d). Del 373: con fecha puesta no calcula qué falta y aun así dice «No le falta nada»; por comprobar en la base (`zz_sonda.sql` en `wt-rv`): una fecha que ya pasó y dos cirugías con fecha (toma la última solicitada, no la más próxima).
