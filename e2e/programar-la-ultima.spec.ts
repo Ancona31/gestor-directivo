@@ -1,9 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
+  chip,
+  clave,
   clienteJefe,
   entrarJefe,
   NOMBRES,
   sembrarMiServicio,
+  uuid,
   type Escenario,
 } from "./apoyo/mi-servicio-bloques";
 import { esAccion } from "./apoyo/red";
@@ -43,6 +46,15 @@ async function abrirSolicitud(page: Page, id: string) {
   await expect(boton.first()).toHaveAttribute("href", new RegExp(`programar=${id}`));
   return boton.first();
 }
+/** Como un enlace a esa dirección. */
+const ir = (page: Page, ruta: string) =>
+  page.evaluate(
+    (x) =>
+      (window as unknown as { next: { router: { push(r: string): void } } }).next.router.push(x),
+    ruta,
+  );
+const elAviso = (page: Page, texto: string | RegExp) =>
+  page.getByRole("status").filter({ hasText: texto, visible: true }).first();
 /** El toque a «Programar» de esa persona. */
 async function programar(page: Page, id: string) {
   await (await abrirSolicitud(page, id)).click();
@@ -71,8 +83,8 @@ async function ponerla(page: Page) {
   await libre.first().click();
 }
 
-/** Elige el código que faltaba y toca «Programar» (o «Guardar y seguir»); su respuesta espera hasta `soltar`. */
-async function guardarCodigoLento(page: Page, id: string) {
+/** Elige el código que faltaba y toca «Programar» (o «Guardar y seguir»); su respuesta espera hasta `soltar` (o se corta sin salir). */
+async function guardarCodigoLento(page: Page, id: string, seCorta = false) {
   let soltar = () => {};
   let ocurrio = false;
   const espera = new Promise<void>((r) => (soltar = r));
@@ -81,9 +93,10 @@ async function guardarCodigoLento(page: Page, id: string) {
     // La que guarda el código lleva la cirugía y el código elegido.
     if (!esAccion(r) || !r.postData()?.includes(id) || !r.postData()?.includes("79.35"))
       return ruta.fallback();
-    const respuesta = await ruta.fetch();
+    const respuesta = seCorta ? undefined : await ruta.fetch();
     ocurrio = true;
     await espera;
+    if (!respuesta) return ruta.abort().catch(() => undefined);
     await ruta.fulfill({ response: respuesta }).catch(() => undefined);
   });
   const bloque = page.locator("[data-codigo-operacion]").filter({ visible: true });
@@ -412,6 +425,110 @@ for (const [equipo, viewport] of [
       expect(estado(e.cx.maria)).not.toBe("programada");
     });
 
+    test("si se salió con un enlace antes de que cargara, «atrás» no la toma", async ({ page }) => {
+      const e = await sembrarMiServicio();
+      await entrarJefe(page, e.j);
+      await page.goto("/quirofano/solicitudes");
+      await page.waitForTimeout(1_500);
+      await page.route(/\/quirofano\?.*programar=/, async (ruta) => {
+        const respuesta = await ruta.fetch();
+        await new Promise((r) => setTimeout(r, 4_000));
+        await ruta.fulfill({ response: respuesta }).catch(() => undefined);
+      });
+      await programar(page, e.cx.maria);
+      await ir(page, "/hoy");
+      await expect.poll(() => new URL(page.url()).pathname, T).toBe("/hoy");
+      await page.waitForTimeout(1_000);
+      await page.goBack();
+      await expect.poll(() => new URL(page.url()).pathname, T).toBe("/quirofano");
+      await expect(page.locator("[data-ms]").filter({ visible: true }).first()).toBeVisible(T);
+      await page.waitForTimeout(6_000);
+      await expect(toma(page)).toHaveCount(0);
+    });
+
+    test("mover a un festivo y que llegue otra: no pregunta, y dice de quién era", async ({
+      page,
+    }) => {
+      const e = await sembrarMiServicio();
+      const donde = () =>
+        psql(`select fecha || '|' || turno from public.programaciones_quirofano
+               where id = '${uuid(e.prog.ana)}' and liberada_en is null`);
+      const casa = donde();
+      await entrarJefe(page, e.j);
+      await page.goto("/quirofano/solicitudes");
+      const vista = viewport.width < 700 ? "dia" : "semana";
+      await ir(page, `/quirofano?vista=${vista}&fecha=${e.dia(0)}`);
+      // En su orilla: al centro puede estar la marca de alergias.
+      await chip(page, e.prog.ana)
+        .filter({ visible: true })
+        .click({ ...T, position: { x: 12, y: 8 } });
+      await page.getByRole("dialog").getByRole("button", { name: "Mover", exact: true }).click();
+      if (vista === "dia")
+        await page
+          .getByRole("group", { name: "Día de la semana" })
+          .getByRole("button")
+          .nth(4)
+          .click();
+      const { ocurrio, soltar } = await retenerGuardado(page, uuid(e.prog.ana));
+      await page.locator(`[data-ms-libre='${clave(e.sala1, e.dia(4), "matutino", 1)}']`).click();
+      await expect.poll(ocurrio, T).toBe(true);
+      await abrir(page, "/quirofano/solicitudes");
+      await programar(page, e.cx.karla);
+      await tomada(page, "karla");
+      soltar("sigue");
+      await expect(elAviso(page, NOMBRES.ana[0])).toBeVisible(T);
+      await expect(page.getByRole("alertdialog").filter({ visible: true })).toHaveCount(0);
+      await tomada(page, "karla");
+      expect(donde()).toBe(casa);
+    });
+
+    test("si el código de la primera no se guardó, se dice de quién es", async ({ page }) => {
+      const e = await sembrarMiServicio();
+      psql(
+        `update public.cirugias set procedimiento_planeado_cie9 = null where id = '${e.cx.maria}'`,
+      );
+      await entrarJefe(page, e.j);
+      await page.goto("/quirofano/solicitudes");
+      await programar(page, e.cx.maria);
+      await tomada(page, "maria");
+      await ponerla(page);
+      const cortar = await guardarCodigoLento(page, e.cx.maria, true);
+      while (new URL(page.url()).pathname === "/quirofano") {
+        await page.goBack();
+        await page.waitForTimeout(500);
+      }
+      await programar(page, e.cx.karla);
+      await tomada(page, "karla");
+      cortar();
+      const aviso = elAviso(page, /código/);
+      await expect(aviso).toBeVisible(T);
+      await expect(aviso).toContainText(NOMBRES.maria[0]);
+      await tomada(page, "karla");
+      expect(estado(e.cx.maria)).not.toBe("programada");
+    });
+
+    test("un doble toque a «Deshacer» deshace una sola", async ({ page }) => {
+      const e = await sembrarMiServicio();
+      await entrarJefe(page, e.j);
+      await page.goto("/quirofano/solicitudes");
+      for (const quien of ["maria", "karla"] as const) {
+        await ir(page, `/quirofano?programar=${e.cx[quien]}`);
+        await tomada(page, quien);
+        await ponerla(page);
+        await expect.poll(() => estado(e.cx[quien]), T).toBe("programada");
+      }
+      const deshacer = page.locator("[data-ms-deshacer]").filter({ visible: true });
+      await expect(deshacer).toBeEnabled(T);
+      await deshacer.evaluate(async (b: HTMLButtonElement) => {
+        b.click();
+        await new Promise((r) => setTimeout(r, 120));
+        b.click();
+      });
+      await expect.poll(() => estado(e.cx.karla), T).not.toBe("programada");
+      await page.waitForTimeout(3_000);
+      expect(estado(e.cx.maria)).toBe("programada");
+    });
+
     test("otra persona la programa a la vez: no se programa a nadie más", async ({ page }) => {
       const e = await sembrarMiServicio();
       await entrarJefe(page, e.j);
@@ -494,16 +611,10 @@ test("desde un enlace con día, y con el paciente de Piso", async ({ page }) => 
   await entrarJefe(page, e.j);
   await page.goto(`/quirofano?vista=dia&fecha=${e.dia(1)}&programar=${e.cx.maria}`);
   await tomada(page, "maria");
-  const ir = (ruta: string) =>
-    page.evaluate(
-      (r) =>
-        (window as unknown as { next: { router: { push(r: string): void } } }).next.router.push(r),
-      ruta,
-    );
   // Sin salir de la pantalla: del censo o del tablero llega la estancia, no la cirugía.
-  await ir(`/quirofano?programar=${e.piso}`);
+  await ir(page, `/quirofano?programar=${e.piso}`);
   await expect(toma(page)).toContainText("Teodoro Balam Ek", T);
   await expect.poll(() => enLaBarra(page)).toBe(false);
-  await ir(`/quirofano?vista=dia&fecha=${e.dia(1)}&programar=${e.cx.karla}`);
+  await ir(page, `/quirofano?vista=dia&fecha=${e.dia(1)}&programar=${e.cx.karla}`);
   await tomada(page, "karla");
 });

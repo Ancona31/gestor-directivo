@@ -141,8 +141,8 @@
   margin: 8px 16px 0;
 }
 
-/* El aviso que se queda, sobre lo que se va a colocar: ocupa su lugar y no tapa ningún espacio. */
-.mst .mst-aviso-abajo {
+/* El aviso, sobre lo que se va a colocar: ocupa su lugar y no tapa ningún espacio. */
+.mst .mst-aviso-abajo:not(:empty) {
   flex: none;
   padding-block: 8px;
 }

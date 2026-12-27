@@ -27,7 +27,7 @@ const leidaCon = new Map<string, string>();
 let sanando: string | null = null;
 /** A lo que se ve se llegó con «atrás» o «adelante», no con un toque a un enlace. */
 let volviendo = false;
-/** Lo último que se eligió en un enlace y ninguna pantalla ha atendido (se salió antes de que cargara). */
+/** Lo que traía el último enlace que se tocó, mientras ninguna pantalla lo atienda (se salió antes de que cargara). */
 let sinAtender: URLSearchParams | null = null;
 const oyentes = new Set<() => void>();
 
@@ -86,8 +86,8 @@ function sanar(leida: string) {
 /** Empieza una navegación (no «atrás») a `url`: esa página se leerá con su dirección. */
 export function olvidarPropia(url: string) {
   leidaCon.delete(normal(url));
-  const datos = new URL(url, window.location.href).searchParams;
-  if (datos.size) sinAtender = datos;
+  // Releer la misma (al volver con «atrás») no es ir a otra.
+  if (normal(url) !== enLaBarra()) sinAtender = new URL(url, window.location.href).searchParams;
   sanando = null;
   volviendo = false;
   if (puesta?.deNext === normal(url)) fijar(null);
@@ -98,8 +98,8 @@ export const laPusoUnaPantalla = (url: string) => leidaCon.has(normal(url));
 /**
  * Un dato de la dirección que se atiende una sola vez (`?programar=`): ¿ya se atendió? Sí, si se volvió con «atrás», o
  * si la pantalla ya lo quitó de la barra: Next conserva la dirección que leyó, que sí lo traía, y la escribe otra vez
- * en cada lectura. Un toque nuevo al enlace, aunque sea el mismo, no se ha atendido. Tampoco el último que se eligió, si
- * se salió antes de que cargara y se vuelve a él.
+ * en cada lectura. Un toque nuevo al enlace, aunque sea el mismo, no se ha atendido. Tampoco el del último enlace, si se
+ * salió antes de que cargara y se vuelve a él sin tocar otro.
  */
 export function yaSeQuito(dato: string, valor: string): boolean {
   if (typeof window === "undefined") return false;

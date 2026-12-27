@@ -124,6 +124,7 @@ import {
   mapaTurnos,
   ordenarCola,
   porQueNoSeToma,
+  trasElDobleToque,
   type PestanaCola,
 } from "./util";
 import { VistaDiaMs } from "./VistaDiaMs";
@@ -262,7 +263,8 @@ function MiServicioEscritorio({
     deQuien?: string;
   } | null>(null);
   const avisar = useCallback(
-    (texto: string, deshacer = false) => setAviso((a) => ({ texto, n: (a?.n ?? 0) + 1, deshacer })),
+    (texto: string, deshacer = false, deQuien?: string) =>
+      setAviso((a) => ({ texto, n: (a?.n ?? 0) + 1, deshacer, deQuien })),
     [],
   );
   const { carga, vigilado, camino, deMemoria, ir, releer, vueltas } = useCargaMs(
@@ -486,7 +488,7 @@ function MiServicioEscritorio({
         const fallo = await ponerCodigo(op.ref.id, op.item, falta, captura, llegoOtra);
         if (fallo) {
           if (fallo === CORTE_AL_PONER_CODIGO) avisarFijo(fallo, undefined, deQuien);
-          else if (fallo !== "Sin código" || !llegoOtra()) avisar(fallo);
+          else if (fallo !== "Sin código" || !llegoOtra()) avisar(fallo, false, deQuien);
           return { ok: false, mensaje: fallo, codigo: null };
         }
       } else op = { ...op, codigos: codigosMs(falta, captura) };
@@ -609,7 +611,7 @@ function MiServicioEscritorio({
         if (x.codigo === "festivo" && (op.op === "programar" || op.op === "mover")) {
           const si = await preguntar({
             titulo: "Día festivo",
-            mensaje: x.mensaje,
+            mensaje: deQuien ? `${deQuien}. ${x.mensaje}` : x.mensaje,
             boton: "Programar así",
           });
           if (!si) {
@@ -624,7 +626,7 @@ function MiServicioEscritorio({
           const si = await preguntar({
             titulo:
               x.codigo === "sin_protocolo" ? "Sin protocolo completo" : "Laboratorios alterados",
-            mensaje: x.mensaje,
+            mensaje: deQuien ? `${deQuien}. ${x.mensaje}` : x.mensaje,
             boton: "Programar de todos modos",
           });
           if (!si) {
@@ -676,7 +678,7 @@ function MiServicioEscritorio({
           : r.mensaje;
       // La que ya se veía en su lugar regresó: el motivo se queda hasta que se lea.
       if (adelanto) avisarFijo(motivo, undefined, deQuien);
-      else avisar(motivo);
+      else avisar(motivo, false, deQuien);
       return r;
     }
     // La lista de urgencias viene con la página: solo si se tocó una de ellas.
@@ -707,14 +709,18 @@ function MiServicioEscritorio({
     if (nuevo) setPila((p) => cambiarIdEnPila(p, nuevo.viejo, nuevo.nuevo));
     const textos = [opciones.exito, ...r.avisos].filter(Boolean) as string[];
     if (textos.length || (paso && !deshaciendo))
-      avisar(textos.join(" · ") || "Listo", !!paso && !deshaciendo);
+      avisar(textos.join(" · ") || "Listo", !!paso && !deshaciendo, deQuien);
     else setAviso((a) => (a?.texto === REVISANDO ? null : a));
     return r;
   };
 
+  /** Un toque deshace uno: el segundo de un doble toque no sigue con el de antes. */
+  const deshaciendoYa = useRef(false);
   const deshacerUltimo = async () => {
     const paso = pila[pila.length - 1];
-    if (!paso) return;
+    if (!paso || deshaciendoYa.current) return;
+    deshaciendoYa.current = true;
+    const inicio = Date.now();
     setPila((p) => p.slice(0, -1));
     const inv = inverso(paso);
     // Lo que se deshace ya se había confirmado (festivo).
@@ -723,7 +729,7 @@ function MiServicioEscritorio({
         ? { ...inv, item: itemDe(inv.ref.id) ?? undefined, festivoOk: true }
         : ({ ...inv, ...(inv.op === "mover" ? { festivoOk: true } : {}) } as OpMs),
       { deshaciendo: paso, exito: "Deshecho" },
-    );
+    ).finally(() => trasElDobleToque(inicio).then(() => (deshaciendoYa.current = false)));
   };
 
   const lugarDeClave = (clave: string, completo = false): LugarMs => {

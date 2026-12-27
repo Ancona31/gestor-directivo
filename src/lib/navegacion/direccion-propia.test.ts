@@ -100,7 +100,10 @@ describe("la dirección que pone la pantalla sin avisarle a Next", () => {
 
   it("si se salió antes de que cargara, al volver a ella todavía se atiende, una vez", () => {
     olvidarPropia("/mesa?tomar=A1");
+    estarEn("/mesa?tomar=A1");
     volverA("/otra");
+    // Al volver, la pantalla se relee con su misma dirección.
+    olvidarPropia("/otra");
     volverA("/mesa?tomar=A1");
     expect(yaSeQuito("tomar", "a1")).toBe(false);
     quitarDeLaBarra("tomar");
@@ -108,7 +111,11 @@ describe("la dirección que pone la pantalla sin avisarle a Next", () => {
     volverA("/mesa");
     estarEn("/mesa?tomar=A1");
     expect(yaSeQuito("tomar", "a1")).toBe(true);
-    // Si después se eligió a otra, la de antes ya no.
+    // Si después se tocó cualquier otro enlace, la de antes ya no.
+    olvidarPropia("/mesa?tomar=A1");
+    olvidarPropia("/otra");
+    volverA("/mesa?tomar=A1");
+    expect(yaSeQuito("tomar", "a1")).toBe(true);
     olvidarPropia("/mesa?tomar=A1");
     olvidarPropia("/mesa?tomar=B2");
     volverA("/mesa?tomar=A1");
