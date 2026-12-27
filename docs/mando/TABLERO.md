@@ -162,7 +162,7 @@ Las preguntas sin prisa de cada módulo están en su relevo, en `docs/estado/mod
 
 ## Números de migración apartados
 
-La última en `develop` es la 1422; la 1417 y la 1423 no se usan. El número se da al abrir el PR; lo que no está aquí usa uno provisional.
+La última en `develop` es la 1424; la 1417 y la 1423 no se usan. El número se da al abrir el PR; lo que no está aquí usa uno provisional.
 
 | Del | Al | Sesión | Pedido |
 |---|---|---|---|
@@ -174,7 +174,6 @@ La última en `develop` es la 1422; la 1417 y la 1423 no se usan. El número se 
 | Por dar | Por dar | Quirófano | PR 363, 370 y 371, partes 3 a 5 de la fase 1 (22), en ese orden y detrás del 342; el 370 lleva dos y el 371 una (hoy 1564 a 1566). Material ya pasó el 363 en caf31751 y revisa los otros dos; falta saber si sus capturas de la colegiada cambian lo que se ve |
 | Por dar | Por dar | Acceso | PR 372, residentes por guardia (120, 3 de 4) |
 | Por dar | Por dar | Material | PR 344, terminaciones de clave (hoy 1422 en su rama); lo pasa Quirófano; espera el sí de Ángel a las capturas |
-| 1424 | 1424 | Quirófano | PR 345, egreso de un programado (73) |
 | 1425 | 1429 | Quirófano | PR 342, Ajustes (22), cinco migraciones |
 | 1430 | 1430 | Piso | PR 355: «Corregir» un laboratorio con la misma regla de la captura |
 | 1431 | 1431 | Piso | PR 347: corregir el motivo en «Actualizar hoy» |
