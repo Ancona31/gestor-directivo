@@ -34,6 +34,7 @@ import {
   type ViaIngreso,
 } from "@/lib/dominio/censo";
 import { paredEnZona } from "@/lib/dominio/fechas";
+import { causaConGrupo } from "@/lib/dominio/quirofano/causas";
 import {
   armarHistorico,
   estadoValor,
@@ -471,7 +472,11 @@ function entradaDe(
         titulo: texto(c.texto)
           ? `Se suspendió: ${formatoProcedimiento({ cie9: texto(c.procedimiento_cie9), texto: String(c.texto) })}`
           : "Cirugía suspendida",
-        detalle: [texto(c.causa), texto(c.detalle)].filter(Boolean).join(" · ") || null,
+        // El motivo en palabras, no su clave (`falta_insumos`, `egreso_traslado`).
+        detalle:
+          [texto(c.causa) && (causaConGrupo(String(c.causa)) ?? texto(c.causa)), texto(c.detalle)]
+            .filter(Boolean)
+            .join(" · ") || null,
         fuera: true,
         por,
       };
