@@ -4,6 +4,7 @@ La más nueva arriba. Solo escribe el PM. Si una cambia, no se borra: se marca �
 
 | Fecha | Decisión | A qué afecta |
 |---|---|---|
+| 27-dic-2026 | Copia fija de la programación, para consultarla después como la bitácora de Piso. Mi servicio: a las 23:59 del día anterior. Colegiada: «en la noche del último día que abarcó la junta», una sola, con la última versión; el día sale del rango de cada colegiada, no de un día fijo | Quirófano |
 | 27-dic-2026 | Acta de la colegiada: «la foto se queda como opcional con su aviso» («Sin guardar») | Quirófano |
 | 27-dic-2026 | Entrada del paciente: sus datos son obligatorios «para poder acceder a las demás opciones. Si no las pone, pues entonces no se dan opciones» | Administrativo |
 | 27-dic-2026 | El suplente de jefatura ve todas las quejas, sin excepción: «no por esconderlo se va a ir la queja» (respuesta a una pregunta del PM) | Administrativo y Acceso |
