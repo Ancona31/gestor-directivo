@@ -574,6 +574,79 @@ export function cargaDePedido(p: PedidoBorrador): CargaPedido {
   };
 }
 
+// ── Lo que se armó en un formulario, contra el pedido que ya hay ──────────────────────────────────
+/** Una opción como la compara la base (app.material_firma_opcion): sin importar el orden de las piezas. */
+const firmaDeOpcion = (
+  sistema: string | null,
+  renglones: readonly {
+    tipo: "pieza" | "juego";
+    base: string | null;
+    medida?: string | null;
+    cantidad?: number | null;
+    complemento?: string | null;
+  }[],
+): string =>
+  JSON.stringify([
+    sistema,
+    renglones
+      .map((r) =>
+        JSON.stringify([
+          r.tipo,
+          r.base,
+          medidaComparable(r.medida ?? null),
+          r.cantidad ?? null,
+          medidaComparable(r.complemento ?? null),
+        ]),
+      )
+      .sort(),
+  ]);
+
+/** Qué tiene distinto el pedido que hay de lo que se mandó; null: es lo mismo, y ya quedó. */
+export function diferenciaConLoMandado(
+  p: Pick<PedidoMaterial, "opciones" | "observaciones">,
+  carga: CargaPedido,
+): "opciones" | "observaciones" | null {
+  const hay = p.opciones.map((o) =>
+    firmaDeOpcion(
+      o.sistemaId,
+      o.renglones.map((r) => ({ ...r, base: r.tipo === "juego" ? r.juegoId : r.clave })),
+    ),
+  );
+  const mandado = carga.opciones.map((o) =>
+    firmaDeOpcion(
+      o.sistema_id,
+      o.renglones.map((r) =>
+        r.tipo === "juego" ? { tipo: r.tipo, base: r.juego_id } : { ...r, base: r.clave },
+      ),
+    ),
+  );
+  if (JSON.stringify(hay) !== JSON.stringify(mandado)) return "opciones";
+  return limpiarTexto(p.observaciones ?? "") === limpiarTexto(carga.observaciones ?? "")
+    ? null
+    : "observaciones";
+}
+
+/**
+ * Lo que se dice cuando la cirugía ya tiene otro pedido. Se lee tras «su material quedó solo como «DHS»», que es lo que
+ * enseñan la urgencia y la solicitud externa ante un error; por eso empieza con «Después». No dice que lo mío nunca llegó:
+ * pudo guardarse, perderse la respuesta y cambiarlo la jefatura.
+ */
+export function textoDeOtroPedido(
+  p: Pick<PedidoMaterial, "nombre" | "solicitadaPor" | "observaciones" | "puedeCambiar">,
+  que: "opciones" | "observaciones",
+): string {
+  const quien = p.solicitadaPor ?? "otra persona";
+  const cambiarlo = p.puedeCambiar
+    ? "Si hace falta, cámbialo en la cirugía."
+    : "Si hace falta, lo cambia la jefatura.";
+  // Quién escribió las observaciones no se sabe: `solicitadaPor` es de quien eligió el material.
+  return que === "opciones"
+    ? `Después, ${quien} dejó otro pedido para esta cirugía${p.nombre ? ` («${p.nombre}»)` : ""} y es el que vale. El que armaste aquí no está guardado. ${cambiarlo}`
+    : `Después quedó el pedido con el material que elegiste, pero ${
+        p.observaciones ? `con otras observaciones: «${p.observaciones}»` : "sin observaciones"
+      }. Las tuyas no están guardadas. ${cambiarlo}`;
+}
+
 // ── «Guardar como sistema» (solo jefatura) ───────────────────────────────────────────────────────
 /** El diámetro escrito en el campo («2.0» en un clavillo de 1.0 a 2.5) es lo que define la pieza. */
 function medidaQueDefine(x: PiezaBorrador): string | null {
