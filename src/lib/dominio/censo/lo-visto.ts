@@ -6,6 +6,7 @@ import type { Choque, Visto } from "@/lib/dominio/guardado";
 import { ETIQUETA_ESTADO } from "./etiquetas";
 import { textoEsperaCama } from "./espera";
 import type { LugarEspera } from "./espera";
+import type { DecisionTomada } from "./hilo";
 import type { EstadoEstancia, ValorActualizacion } from "./tipos";
 
 /** La cama es un solo dato: cuál, y si es de otro servicio. */
@@ -131,6 +132,14 @@ export interface Vigente {
   hoy: { id: string; valor: ValorActualizacion | null; texto: string | null } | null;
   /** Lo último que contestaron de la valoración que se está contestando. */
   valoracion: { id: string; quien: string; respuesta: string; motivo: string | null } | null;
+  /** Lo que se decide de sus valoraciones, la última decidida al final. Solo se lee al contestar una. */
+  decisiones: readonly DecisionVista[] | null;
+}
+export interface DecisionVista {
+  id: string;
+  tipo: "vpo" | "vpa";
+  /** null: sin decidir. «jefe»: se le pasó a la jefatura. */
+  decision: DecisionTomada | "jefe" | null;
 }
 
 /** De eso, lo que enseña un embudo: va con su guardado, y la base no guarda si otra persona cambió algo (1446). */
@@ -180,5 +189,6 @@ export function vigenteValido(x: unknown): Vigente | null {
     pendientes: o.pendientes.filter((p) => typeof p === "string"),
     hoy: o.hoy as Vigente["hoy"],
     valoracion: o.valoracion as Vigente["valoracion"],
+    decisiones: (o.decisiones ?? null) as Vigente["decisiones"],
   };
 }

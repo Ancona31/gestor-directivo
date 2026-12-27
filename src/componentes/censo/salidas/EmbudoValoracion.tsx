@@ -59,17 +59,20 @@ export function EmbudoValoracion({
   p,
   pendienteId,
   contexto,
+  decisionId,
   motivoPrevio,
 }: {
   p: PacienteSalida;
   pendienteId: string;
   contexto: ContextoValoracion;
+  /** Lo que se decide aquí; después puede seguir otra decisión de la misma valoración. */
+  decisionId: string | null;
   /** El motivo que ya se escribió en «¿Cómo salió?» (no se vuelve a preguntar). */
   motivoPrevio?: string | null;
 }) {
   const borrador = useBorradorSalida(
     p,
-    `valoracion-${contexto.modo}`,
+    `valoracion-${contexto.modo}-${pendienteId}`,
     TITULO[contexto.modo](contexto),
   );
   const pasos = useCallback((a: Respuestas) => pasosValoracion(a, contexto), [contexto]);
@@ -77,7 +80,16 @@ export function EmbudoValoracion({
     () => (motivoPrevio?.trim() ? { motivo: OTRA, motivo_txt: motivoPrevio.trim() } : {}),
     [motivoPrevio],
   );
-  const clave = useMemo(() => crypto.randomUUID(), []);
+  const sobre = useMemo(
+    () => ({
+      id: `${pendienteId}:${decisionId ?? ""}`,
+      texto: contexto.noSePudo?.que ?? TITULO[contexto.modo](contexto),
+    }),
+    [pendienteId, decisionId, contexto],
+  );
+  // Una por pregunta: con la misma, la base contestaría lo de la anterior.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const clave = useMemo(() => crypto.randomUUID(), [sobre.id]);
   const s = contexto.tipo.toUpperCase();
   return (
     <ConHecho
@@ -85,7 +97,8 @@ export function EmbudoValoracion({
       render={(listo, salir) => (
         <EmbudoPasos
           borrador={borrador}
-          revisa={["valoracion", "pendientes"]}
+          revisa={["valoracion", "pendientes", "decisiones"]}
+          sobre={sobre}
           titulo={() => TITULO[contexto.modo](contexto)}
           resuelto={<Resuelto p={p} />}
           iconoResuelto="estetoscopio"
@@ -124,8 +137,12 @@ export function EmbudoValoracion({
             if (contexto.modo === "decidir" || contexto.modo === "no_se_pudo") {
               const plan = contexto.modo === "decidir" ? planDecidir(a, contexto) : null;
               const r = plan
-                ? await decidirNoCandidatoAccion(pendienteId, plan, clave).catch(noSabemos)
-                : await decidirNoSePudoAccion(pendienteId, a.nsp ?? "", clave).catch(noSabemos);
+                ? await decidirNoCandidatoAccion(pendienteId, plan, clave, decisionId).catch(
+                    noSabemos,
+                  )
+                : await decidirNoSePudoAccion(pendienteId, a.nsp ?? "", clave, decisionId).catch(
+                    noSabemos,
+                  );
               if (!r.ok) return { ok: false, codigo: "dato", error: r.error };
               const titulo = plan
                 ? plan.decision === "se_va_sin_operarse"

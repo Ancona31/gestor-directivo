@@ -417,6 +417,7 @@ export async function decidirNoCandidatoAccion(
   pendienteId: string,
   d: { decision: string; nota?: string; pasaA?: string },
   clave?: string,
+  decisionId?: string | null,
 ): Promise<Resultado<RespuestaDecision>> {
   if (!UUID.test(pendienteId)) return { ok: false, error: "Valoración desconocida." };
   if (!["se_va_sin_operarse", "otra_opinion", "se_opera_con_riesgo"].includes(d.decision))
@@ -426,8 +427,10 @@ export async function decidirNoCandidatoAccion(
     return { ok: false, error: "Escribe por qué se opera aceptando el riesgo." };
   if (nota && nota.length > MAX_RECOMENDACIONES)
     return { ok: false, error: `La nota cabe en ${MAX_RECOMENDACIONES} letras.` };
+  if (decisionId && !UUID.test(decisionId)) return { ok: false, error: "Pregunta desconocida." };
   return conCaptura((c) =>
     decidirNoCandidato(c, pendienteId, {
+      decisionId,
       decision: d.decision,
       nota,
       pasaA: limpio(d.pasaA, 80),
@@ -441,11 +444,15 @@ export async function decidirNoSePudoAccion(
   pendienteId: string,
   decision: string,
   clave?: string,
+  decisionId?: string | null,
 ): Promise<Resultado<RespuestaDecision>> {
   if (!UUID.test(pendienteId)) return { ok: false, error: "Valoración desconocida." };
   if (!["otra_forma", "revalorar_asi", "jefe"].includes(decision))
     return { ok: false, error: "Elige qué hacemos." };
-  return conCaptura((c) => decidirNoSePudo(c, pendienteId, decision, claveValida(clave)));
+  if (decisionId && !UUID.test(decisionId)) return { ok: false, error: "Pregunta desconocida." };
+  return conCaptura((c) =>
+    decidirNoSePudo(c, pendienteId, decision, claveValida(clave), decisionId),
+  );
 }
 
 /** «Deshacer» de una decisión: 10 min, quien decidió o el jefe (la base decide). */

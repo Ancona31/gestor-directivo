@@ -144,6 +144,12 @@ export interface PropsEmbudoPasos {
   revisa?: readonly DatoVigente[];
   /** De eso, lo que con estas respuestas la base sí mira al guardar, y dice mejor qué falta. */
   loMiraLaBase?: (a: Respuestas) => readonly DatoVigente[];
+  /** De qué es la pregunta, si después puede seguir otra igual. Lo contestado para una nunca pasa a la siguiente. */
+  sobre?: PreguntaDe;
+}
+interface PreguntaDe {
+  id: string;
+  texto: string;
 }
 
 type Guardar = (f: () => Promise<ResultadoGuardado>) => Promise<ResultadoGuardado>;
@@ -160,7 +166,10 @@ interface BorradorSalida {
   /** Cómo estaba el paciente a la vista (vigente.tsx) y lo que venía precargado. */
   vigente?: object | null;
   precargado?: Respuestas;
+  sobre?: PreguntaDe;
 }
+
+const OTRA_PREGUNTA = "la pregunta anterior";
 
 const reducido = () =>
   typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
@@ -185,6 +194,7 @@ export function EmbudoPasos({
   visto,
   revisa,
   loMiraLaBase,
+  sobre,
 }: PropsEmbudoPasos) {
   const ruta = usePathname();
   const [a, setA] = useState<Respuestas>(inicial);
@@ -205,6 +215,9 @@ export function EmbudoPasos({
   /** Lo precargado que ya se aplicó, y lo que se soltó para volver a preguntarlo (seguir-lo-vigente.ts). */
   const [precargado, setPrecargado] = useState(inicial);
   const [soltadas, setSoltadas] = useState<Respuestas>({});
+  /** La pregunta que se contesta, y de cuál era lo que se contestó y ya no aplica. */
+  const [sobreAhora, setSobreAhora] = useState(sobre);
+  const [eraPara, setEraPara] = useState<string | null>(null);
   const [dir, setDir] = useState<1 | -1 | 0>(0);
   const [abierto, setAbierto] = useState(true);
   const [esperando, setEsperando] = useState(false);
@@ -240,12 +253,17 @@ export function EmbudoPasos({
       (x) => x.id === borrador.id,
     );
     if (!b || !estadoFlujoValido(b.datos.flujo)) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- sessionStorage solo existe en el navegador
+    vigente.retomar(b.datos.vigente, !!visto && !!b.datos.visto);
+    if (sobre && b.datos.sobre?.id !== sobre.id) {
+      quitarBorrador(borrador.espacio, borrador.id);
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- sessionStorage solo existe en el navegador
+      setEraPara(b.datos.sobre?.texto ?? OTRA_PREGUNTA);
+      return;
+    }
     setA(b.datos.a);
     setFlujo(b.datos.flujo);
     if (b.datos.precargado) setPrecargado(b.datos.precargado);
     if (b.datos.visto) visto?.retomar(b.datos.visto);
-    vigente.retomar(b.datos.vigente, !!visto && !!b.datos.visto);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const loVisto = visto?.valor;
@@ -258,12 +276,12 @@ export function EmbudoPasos({
           version: VERSION_BORRADOR_SALIDA,
           titulo: borrador.titulo,
           detalle: borrador.detalle,
-          datos: { a, flujo, visto: loVisto, vigente: loVigente(), precargado },
+          datos: { a, flujo, visto: loVisto, vigente: loVigente(), precargado, sobre: sobreAhora },
         }),
       200,
     );
     return () => window.clearTimeout(t);
-  }, [borrador, hayAlgo, a, flujo, loVisto, loVigente, precargado]);
+  }, [borrador, hayAlgo, a, flujo, loVisto, loVigente, precargado, sobreAhora]);
   useEffect(() => {
     if (!borrador || !hayAlgo) return;
     const alIrse = () => {
@@ -273,13 +291,13 @@ export function EmbudoPasos({
         version: VERSION_BORRADOR_SALIDA,
         titulo: borrador.titulo,
         detalle: borrador.detalle,
-        datos: { a, flujo, visto: loVisto, vigente: loVigente(), precargado },
+        datos: { a, flujo, visto: loVisto, vigente: loVigente(), precargado, sobre: sobreAhora },
       });
       anotarReanudar(ruta, borrador.id);
     };
     window.addEventListener("pagehide", alIrse);
     return () => window.removeEventListener("pagehide", alIrse);
-  }, [borrador, hayAlgo, a, flujo, loVisto, loVigente, precargado, ruta]);
+  }, [borrador, hayAlgo, a, flujo, loVisto, loVigente, precargado, sobreAhora, ruta]);
   const olvidarBorrador = () => {
     terminado.current = true;
     if (borrador) quitarBorrador(borrador.espacio, borrador.id);
@@ -296,6 +314,21 @@ export function EmbudoPasos({
     setSoltadas(s.soltadas);
     setA(s.a);
     setFlujo(s.f);
+  }
+  if (!ocupado && avisosFijos === null && sobre && sobreAhora?.id !== sobre.id) {
+    if (hayAlgo) setEraPara(sobreAhora?.texto ?? OTRA_PREGUNTA);
+    setSobreAhora(sobre);
+    setPrecargado(inicial);
+    setSoltadas({});
+    setA(inicial);
+    setFlujo(
+      flujoInicial(
+        pasos(inicial).map((p) => p.id),
+        inicial,
+      ),
+    );
+    setDir(0);
+    setError(null);
   }
   const errorDeDia = (texto: string) => setError({ codigo: "dato", texto });
 
@@ -766,6 +799,13 @@ export function EmbudoPasos({
             </Aviso>
           </div>
         ))}
+        {eraPara !== null ? (
+          <div data-era-para="" className="mb-3">
+            <Aviso tono="atencion" titulo="No se guardó lo que contestaste" anunciar="cortes">
+              {`Era para: ${eraPara}. Esta es otra pregunta.`}
+            </Aviso>
+          </div>
+        ) : null}
         {contenido}
       </EmbudoGuiado>
       <TarjetaDeChoque
