@@ -235,6 +235,9 @@ export type Database = {
 "atencion_contacto":
 { Args: { "p_canal": string,"p_correo": string,"p_persona": string,"p_telefono": string }; Returns: Json
                            },
+"atencion_cuantos_entraron":
+{ Args: { "c": Omit<Database["public"]['Tables']["cirugias"]['Row'], Database["public"]['Tables']["cirugias"]['ComputedFields']> }; Returns: number
+                           },
 "atencion_del_dia":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
@@ -2095,7 +2098,7 @@ export type Database = {
 { Args: { "p_clave"?: string,"p_estancia": string,"p_material"?: string,"p_requiere": boolean,"p_visto"?: Json }; Returns: Json
                            },
 "fn_contestar_suspendida":
-{ Args: { "p_cirugia": string,"p_clave"?: string,"p_texto": string,"p_visto"?: string }; Returns: Json
+{ Args: { "p_cirugia": string,"p_clave"?: string,"p_persona": string,"p_texto": string,"p_visto"?: string }; Returns: Json
                            },
 "fn_corregir_diagnostico":
 { Args: { "p_complemento": string,"p_diagnostico_cie10": string,"p_estancia": string,"p_lado"?: Database["public"]['Enums']["lado_diagnostico"],"p_version"?: number }; Returns: Json
@@ -6741,17 +6744,23 @@ isOneToOne: false
                   ]
                 },"atencion_casos": {
                   Row: {
-                    "actualizado_en": string,"atendido_en": string | null,"creado_en": string,"escrito_en": string,"id": string,"motivo": Database["public"]['Enums']["motivo_turno"],"opcion": string | null,"persona_id": string,"queja_id": string | null,"respondido_en": string | null,"respondido_por": string | null,"respuesta": string | null,"servicio_id": string,"texto": string | null,"turno_id": string | null,"unidad_id": string,"veces": number
+                    "actualizado_en": string,"atendido_en": string | null,"cirugia_id": string | null,"creado_en": string,"escrito_en": string,"id": string,"motivo": Database["public"]['Enums']["motivo_turno"],"opcion": string | null,"persona_id": string,"queja_id": string | null,"respondido_en": string | null,"respondido_por": string | null,"respuesta": string | null,"servicio_id": string,"texto": string | null,"turno_id": string | null,"unidad_id": string,"veces": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "actualizado_en"?: string,"atendido_en"?: string | null,"creado_en"?: string,"escrito_en"?: string,"id"?: string,"motivo": Database["public"]['Enums']["motivo_turno"],"opcion"?: string | null,"persona_id": string,"queja_id"?: string | null,"respondido_en"?: string | null,"respondido_por"?: string | null,"respuesta"?: string | null,"servicio_id": string,"texto"?: string | null,"turno_id"?: string | null,"unidad_id": string,"veces"?: number
+                    "actualizado_en"?: string,"atendido_en"?: string | null,"cirugia_id"?: string | null,"creado_en"?: string,"escrito_en"?: string,"id"?: string,"motivo": Database["public"]['Enums']["motivo_turno"],"opcion"?: string | null,"persona_id": string,"queja_id"?: string | null,"respondido_en"?: string | null,"respondido_por"?: string | null,"respuesta"?: string | null,"servicio_id": string,"texto"?: string | null,"turno_id"?: string | null,"unidad_id": string,"veces"?: number
                   }
                   Update: {
-                    "actualizado_en"?: string,"atendido_en"?: string | null,"creado_en"?: string,"escrito_en"?: string,"id"?: string,"motivo"?: Database["public"]['Enums']["motivo_turno"],"opcion"?: string | null,"persona_id"?: string,"queja_id"?: string | null,"respondido_en"?: string | null,"respondido_por"?: string | null,"respuesta"?: string | null,"servicio_id"?: string,"texto"?: string | null,"turno_id"?: string | null,"unidad_id"?: string,"veces"?: number
+                    "actualizado_en"?: string,"atendido_en"?: string | null,"cirugia_id"?: string | null,"creado_en"?: string,"escrito_en"?: string,"id"?: string,"motivo"?: Database["public"]['Enums']["motivo_turno"],"opcion"?: string | null,"persona_id"?: string,"queja_id"?: string | null,"respondido_en"?: string | null,"respondido_por"?: string | null,"respuesta"?: string | null,"servicio_id"?: string,"texto"?: string | null,"turno_id"?: string | null,"unidad_id"?: string,"veces"?: number
                   }
                   Relationships: [
                     {
+      foreignKeyName: "atencion_casos_cirugia"
+      columns: ["cirugia_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "cirugias"
+      referencedColumns: ["id","servicio_id"]
+    },{
       foreignKeyName: "atencion_casos_persona_id_servicio_id_fkey"
       columns: ["persona_id","servicio_id"]
 isOneToOne: false

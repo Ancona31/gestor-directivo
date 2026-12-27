@@ -192,10 +192,10 @@ describe("el jefe", () => {
     ]);
     expect(b.suspension).toEqual({
       ...{ fecha: "2026-12-28", de: "Piso, cama 7", causa: "Sin insumos\nPlaca" },
-      ...{ detiene: "Todavía no está listo", contesta: true },
+      ...{ detiene: "Todavía no está listo", persona: "p", varios: false },
     });
     expect(a).toMatchObject({ telefono: null, nombre: "Prueba a" });
-    expect(a.suspension).toMatchObject({ de: "Consulta externa", detiene: null, contesta: false });
+    expect(a.suspension).toMatchObject({ de: "Consulta externa", detiene: null, persona: null });
     expect(filtroDe("suspendida")).toBe("suspendida");
     expect([cuandoFue("2026-12-28", lunes.hoy), cuandoFue("2026-12-26", lunes.hoy)]).toEqual([
       "hoy",

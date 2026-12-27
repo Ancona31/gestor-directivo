@@ -520,10 +520,11 @@ begin
     ('app.atencion_en_piso(public.atencion_personas)', '{}'),
     ('app.atencion_turno_piso(bytea, uuid)', '{service_role}'),
     -- 1625: Suspendidos.
+    ('app.atencion_cuantos_entraron(public.cirugias)', '{}'),
     ('app.atencion_persona_suspendida(public.cirugias)', '{}'),
     ('app.atencion_dicho_al_suspendido(public.cirugias, uuid)', '{}'),
     ('app.atencion_suspendidas()', '{authenticated}'),
-    ('app.fn_contestar_suspendida(uuid, text, text, uuid)', '{authenticated}'),
+    ('app.fn_contestar_suspendida(uuid, uuid, text, text, uuid)', '{authenticated}'),
     ('app.fn_enlace_del_paciente(text, uuid, bytea, integer, uuid)', '{authenticated}'),
     ('app.fn_contestar_caso(uuid, text, text, uuid)', '{authenticated}'),
     ('app.fn_respuestas_de_atencion(jsonb, jsonb, uuid)', '{authenticated}'),

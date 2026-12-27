@@ -57,6 +57,7 @@ export function Contestar({
     const envio = {
       caso: caso.id,
       suspendida: caso.suspension !== null,
+      persona: caso.suspension?.persona ?? null,
       texto: texto.trim(),
       visto: caso.respuesta,
     };

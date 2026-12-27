@@ -53,7 +53,7 @@ begin
   assert x -> 0 -> 'persona' = 'null' and x -> 0 -> 'telefono' is null, x::text;
   assert x -> 0 -> 'cirugia' ->> 'estado' = 'suspendida' and x -> 0 -> 'cirugia' -> 'faltan' = '["lab"]' and x -> 0 -> 'cirugia' ->> 'medico' is not null
      and x -> 0 -> 'cirugia' ->> 'desde' = (current_date - 40)::text, x::text;
-  assert pg_temp.error_de(format('select app.fn_contestar_suspendida(%L, ''Le llamamos hoy'')', pg_temp.id_de('a'))) = 'P0002';
+  assert app.fn_contestar_suspendida(pg_temp.id_de('a'), null, 'Le llamamos hoy') = '{"otro": true}' and x -> 0 -> 'varios' = 'false';
 end $$;
 reset role;
 
@@ -73,17 +73,18 @@ set local role authenticated;
 do $$
 declare
   x jsonb := app.atencion_suspendidas() -> 0;
-  s text := format('select app.fn_contestar_suspendida(%L, ', pg_temp.id_de('a'));
+  s text := format('select app.fn_contestar_suspendida(%L, %L, ', pg_temp.id_de('a'), (select id from visto where que = 'a'));
 begin
   assert x ->> 'persona' = (select id::text from visto where que = 'a') and x ->> 'telefono' = '5550000014' and x ->> 'id' = pg_temp.id_de('a')::text
      and x -> 'respuesta' = 'null', x::text;
   assert pg_temp.error_de(s || '''no'')') = '22023' and pg_temp.error_de(s || quote_literal(repeat('x', 401)) || ')') = '22023';
-  assert pg_temp.error_de(format('select app.fn_contestar_suspendida(%L, ''Le llamamos hoy'')', pg_temp.id_de('b'))) = 'P0002', 'la del otro hospital';
-  assert pg_temp.error_de(format('select app.fn_contestar_suspendida(%L, ''Le llamamos hoy'')', pg_temp.id_de('e'))) = 'P0002', 'la de otro servicio';
-  assert app.fn_contestar_suspendida(pg_temp.id_de('a'), ' Le llamamos hoy ', null, pg_temp.id_de('a', 77)) = '{"listo": true}';
-  assert app.fn_contestar_suspendida(pg_temp.id_de('a'), ' Le llamamos hoy ', null, pg_temp.id_de('a', 77)) -> 'listo' = 'true', 'repetida, no escribe otra';
-  assert app.atencion_suspendidas() -> 0 ->> 'respuesta' = 'Le llamamos hoy';
-  assert app.fn_contestar_suspendida(pg_temp.id_de('a'), 'Venga mañana', null) = '{"choque": true}', 'ya se le había dicho otra cosa';
+  assert pg_temp.error_de(format('select app.fn_contestar_suspendida(%L, null, ''Le llamamos hoy'')', pg_temp.id_de('b'))) = 'P0002', 'la del otro hospital';
+  assert pg_temp.error_de(format('select app.fn_contestar_suspendida(%L, null, ''Le llamamos hoy'')', pg_temp.id_de('e'))) = 'P0002', 'la de otro servicio';
+  assert app.fn_contestar_suspendida(pg_temp.id_de('a'), (select id from visto where que = 'a'), ' Le llamamos hoy ', null, pg_temp.id_de('a', 77)) = '{"listo": true}';
+  assert app.fn_contestar_suspendida(pg_temp.id_de('a'), (select id from visto where que = 'a'), ' Le llamamos hoy ', null, pg_temp.id_de('a', 77)) -> 'listo' = 'true', 'repetida, no escribe otra';
+  x := app.atencion_suspendidas() -> 0;
+  assert x ->> 'respuesta' = 'Le llamamos hoy' and x -> 'antes' -> 0 ->> 'acuerdo' = 'Le llamamos hoy', x::text;
+  assert app.fn_contestar_suspendida(pg_temp.id_de('a'), (select id from visto where que = 'a'), 'Venga mañana', null) = '{"choque": true}', 'ya se le había dicho otra cosa';
 end $$;
 reset role;
 do $$
@@ -92,6 +93,42 @@ begin
   assert pg_temp.de('a') -> 'respuesta' ->> 'texto' = 'Le llamamos hoy' and pg_temp.de('a') -> 'cirugia' ->> 'estado' = 'suspendida';
   assert pg_temp.de('b') -> 'respuesta' = 'null' and pg_temp.de('e') -> 'respuesta' = 'null', 'solo le llega donde se le escribió';
 end $$;
+
+-- ── Si coincide más de una persona, no se elige a nadie ───────────────────────
+do $$
+declare
+  v uuid := (app.atencion_entrar(pg_temp.canal('a'), 'Luna María Gaviota', '1234567890', 'XAAX900202MYNXXX0' || app.digito_verificador_curp('XAAX900202MYNXXX0'), '10.0.0.9') ->> 'persona')::uuid;
+begin
+  insert into visto values ('otra', v);
+  assert v <> (select id from visto where que = 'a');
+  update public.atencion_personas set telefono = '5550000066' where id = v;
+end $$;
+select pg_temp.entrar('a', 'jefe');
+set local role authenticated;
+do $$
+declare
+  x jsonb := app.atencion_suspendidas() -> 0;
+begin
+  assert x -> 'persona' = 'null' and x -> 'varios' = 'true' and x -> 'telefono' is null and x -> 'respuesta' = 'null', x::text;
+  assert app.fn_contestar_suspendida(pg_temp.id_de('a'), (select id from visto where que = 'a'), 'Venga mañana', 'Le llamamos hoy') = '{"otro": true}';
+  assert app.fn_contestar_suspendida(pg_temp.id_de('a'), (select id from visto where que = 'otra'), 'Venga mañana') = '{"otro": true}';
+end $$;
+select pg_temp.entrar('b', 'jefe');
+do $$ begin assert app.atencion_suspendidas() -> 0 -> 'varios' = 'false', 'en el otro hospital solo entró una'; end $$;
+reset role;
+do $$
+begin
+  assert app.atencion_inicio(pg_temp.canal('a'), (select id from visto where que = 'otra')) -> 'respuesta' = 'null' and pg_temp.de('a') -> 'respuesta' ->> 'texto' = 'Le llamamos hoy';
+  delete from public.atencion_personas where id = (select id from visto where que = 'otra');
+end $$;
+
+-- Lo que se dijo de otra cirugía suya no cuenta para esta.
+update public.atencion_casos set cirugia_id = null;
+select pg_temp.entrar('a', 'jefe');
+set local role authenticated;
+do $$ begin assert app.atencion_suspendidas() -> 0 -> 'respuesta' = 'null' and app.atencion_suspendidas() -> 0 ->> 'telefono' = '5550000014'; end $$;
+reset role;
+update public.atencion_casos set cirugia_id = pg_temp.id_de('a');
 
 -- ── Ni el vecino ni quien no es jefe ──────────────────────────────────────────
 select pg_temp.entrar('b', 'jefe');
@@ -108,7 +145,7 @@ set local role authenticated;
 do $$
 begin
   assert pg_temp.error_de('select app.atencion_suspendidas()') = '42501';
-  assert pg_temp.error_de(format('select app.fn_contestar_suspendida(%L, ''Le llamamos hoy'')', pg_temp.id_de('a'))) = '42501';
+  assert pg_temp.error_de(format('select app.fn_contestar_suspendida(%L, null, ''Le llamamos hoy'')', pg_temp.id_de('a'))) = '42501';
 end $$;
 reset role;
 
@@ -127,7 +164,7 @@ set local role authenticated;
 do $$
 begin
   assert app.atencion_suspendidas() = '[]';
-  assert pg_temp.error_de(format('select app.fn_contestar_suspendida(%L, ''Le llamamos hoy'')', pg_temp.id_de('a'))) = 'P0002';
+  assert pg_temp.error_de(format('select app.fn_contestar_suspendida(%L, null, ''Le llamamos hoy'')', pg_temp.id_de('a'))) = 'P0002';
 end $$;
 reset role;
 rollback;

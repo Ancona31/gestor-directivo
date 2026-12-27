@@ -146,7 +146,9 @@ export interface Suspension {
   /** Por qué todavía no se puede volver a programar; null, ya se puede. */
   detiene: string | null;
   /** ¿Hay a quién escribirle? Falso: el paciente nunca ha entrado a la página. */
-  contesta: boolean;
+  persona: string | null;
+  /** Entró más de una persona con sus datos: no se sabe cuál es, y no se le contesta. */
+  varios: boolean;
 }
 
 export interface Atencion extends TurnosDeHoy {
@@ -357,7 +359,8 @@ export function leerSuspendidos(
             r.origen === "externa" ? "Consulta externa" : r.cama ? `Piso, cama ${r.cama}` : "Piso",
           causa: [s.causa_texto, s.detalle, s.que_falta].filter(Boolean).join("\n"),
           detiene: s.motivo,
-          contesta: typeof suyo.persona === "string",
+          persona: siHay(suyo.persona),
+          varios: suyo.varios === true,
         },
       };
     })
