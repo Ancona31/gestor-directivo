@@ -14,6 +14,7 @@ import {
   Modal,
   Pantalla,
   sinPrefijoFalta,
+  useZona,
   type ColorSistema,
   type NombreIcono,
 } from "@/componentes/ui";
@@ -148,7 +149,8 @@ import { AvisoSesionVencida } from "../_piso/Estados";
 import type { EstadoEntrega, GuardiaEn } from "@/lib/datos/guardias";
 import { cuadroDeLaGuardia, diaSiguiente, textoDiaDeGuardia } from "@/lib/dominio/corte-guardia";
 import { GuardiaSinEntregar } from "../_piso/GuardiaSinEntregar";
-import type { VentanaEntrega } from "@/lib/dominio/entrega";
+import { textosPorRecibir, type VentanaEntrega } from "@/lib/dominio/entrega";
+import { paredEn } from "@/lib/dominio/fechas";
 import { useEntregaAbierta } from "@/componentes/navegacion/ventana-entrega";
 import { textoDiagnostico } from "../_piso/Ficha";
 import { AvisoDatosPrueba } from "../_piso/AvisoDatosPrueba";
@@ -193,6 +195,7 @@ import {
 } from "@/lib/dominio/hoy/tablero";
 import { RUTA_PASE_VISITA } from "@/lib/navegacion/bloques";
 import {
+  AccionesPorRecibir,
   BuscadorPaciente,
   RenglonAtencion,
   RenglonSuspendida,
@@ -593,6 +596,18 @@ function Contenido({
     activos: prioritarios.activos.filter((x) => !piso.oculto(x.pendienteId)),
     soyResidente: prioritarios.soyResidente && rol !== "jefe",
   });
+  // La otra entrega que le hicieron a su guardia: la tardía, junto a la propia (Ángel, 26 dic; 1403).
+  const zona = useZona();
+  const otra = entregaAhora?.por_recibir;
+  const otraPorRecibir = otra?.cerrada
+    ? {
+        entregaId: otra.cerrada.id,
+        ...textosPorRecibir(
+          { ...otra, tarde: !!otra.cerrada.tarde },
+          paredEn(new Date(otra.cerrada.entregada_en), zona).slice(11, 16),
+        ),
+      }
+    : null;
   const ahora = tarjetaAhora({
     rol,
     miId,
@@ -622,6 +637,7 @@ function Contenido({
                 : null,
           }
         : null,
+    otraPorRecibir,
     pacientes: paraAhora,
     modo: pantallaModo ? sugerenciaDelModo(pantallaModo) : null,
     ...(rol === "jefe" ? { atorados, ahora: Date.parse(hoy.generado_en) } : {}),
@@ -1250,6 +1266,7 @@ function Contenido({
       e.recibe
         ? { vencida: Boolean(e.vencida) }
         : null,
+    porRecibir: !!otraPorRecibir && ahora.boton?.destino.tipo !== "recibir",
     graves: hoy.graves.length,
     caderas: caderas.length,
     caderasPasadas,
@@ -1300,6 +1317,19 @@ function Contenido({
             Entregar guardia
           </EnlaceTransicion>
         }
+      />,
+    );
+  }
+  if (hay("por-recibir") && otraPorRecibir) {
+    atencion.push(
+      <RenglonAtencion
+        key="por-recibir"
+        clave="por-recibir"
+        icono="portapapeles"
+        color="azul"
+        titulo={otraPorRecibir.titulo}
+        detalle={otraPorRecibir.detalle}
+        acciones={<AccionesPorRecibir entregaId={otraPorRecibir.entregaId} />}
       />,
     );
   }
