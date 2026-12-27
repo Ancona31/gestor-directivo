@@ -244,10 +244,10 @@ declare
 begin
   foreach k in array array['egreso_estancia_id', 'salida_estancia_id'] loop
     set local session_replication_role = replica;
-    execute format('update public.cirugia_suspensiones set %I = %L, causa = %L where cirugia_id = %L', k, pg_temp.id_de('a'),
-                   case when k = 'egreso_estancia_id' then 'egreso_no_necesita' else 'protocolo_incompleto' end, pg_temp.id_de('a'));
+    execute format('update public.cirugia_suspensiones set %I = %L, causa = %L, grupo = app.causa_grupo(%3$L) where cirugia_id = %2$L', k, pg_temp.id_de('a'),
+                   case when k = 'egreso_estancia_id' then 'egreso_no_necesita' else 'protocolo_incompleto' end);
     assert coalesce(pg_temp.va('a'), 'null') = 'null', k || ': ' || pg_temp.va('a')::text;
-    execute format('update public.cirugia_suspensiones set %I = null, causa = ''protocolo_incompleto'' where cirugia_id = %L', k, pg_temp.id_de('a'));
+    execute format('update public.cirugia_suspensiones set %I = null, causa = ''protocolo_incompleto'', grupo = ''valoracion'' where cirugia_id = %L', k, pg_temp.id_de('a'));
     set local session_replication_role = origin;
   end loop;
   assert pg_temp.va('a') ->> 'estado' = 'suspendida', 'al deshacer el egreso, vuelve';
