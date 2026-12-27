@@ -21,7 +21,9 @@ begin
     ('array(select app.atencion_pacientes_de(p))', 'case when p_cirugia is null then array(select app.atencion_pacientes_de(p))
     else array(select x.paciente_id from public.cirugias x where x.id = p_cirugia and x.servicio_id = p.servicio_id) end'),
     ('where x.servicio_id = p.servicio_id and x.paciente_id = any (v_pacientes) and x.origen <> ''urgencia''',
-     'where x.servicio_id = p.servicio_id and x.paciente_id = any (v_pacientes) and x.origen <> ''urgencia'' and (p_cirugia is null or x.id = p_cirugia)')) t(antes, ahora)
+     'where x.servicio_id = p.servicio_id and x.paciente_id = any (v_pacientes) and x.origen <> ''urgencia'' and (p_cirugia is null or x.id = p_cirugia)'),
+    -- De una en particular se contesta esa o nada, nunca lo de otra estancia suya.
+    ('if c.id is null and (e.id is null or', 'if c.id is null and (p_cirugia is not null or e.id is null or')) t(antes, ahora)
   loop
     if length(v) - length(replace(v, r.antes, '')) <> length(r.antes) then
       raise exception 'app.atencion_cirugia_de ya no es la que se esperaba: %', r.antes;

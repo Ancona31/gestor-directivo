@@ -130,6 +130,23 @@ do $$ begin assert app.atencion_suspendidas() -> 0 -> 'respuesta' = 'null' and a
 reset role;
 update public.atencion_casos set cirugia_id = pg_temp.id_de('a');
 
+-- ── La estancia de esa cirugía terminó en traslado y volvió a internarse: de esa no se contesta lo de la nueva ──
+savepoint traslado;
+set local session_replication_role = replica;
+update public.estancias set paciente_id = pg_temp.id_de('a'), egreso_tipo = 'traslado', invalidada_en = null where id = pg_temp.id_de('a');
+update public.cirugias set estancia_id = pg_temp.id_de('a') where id = pg_temp.id_de('a');
+update public.estancias set servicio_id = pg_temp.id_de('a'), paciente_id = pg_temp.id_de('a'), egreso_en = null, egreso_tipo = null, invalidada_en = null, estado = 'recien_ingresado' where id = pg_temp.id_de('e');
+set local session_replication_role = origin;
+do $$
+declare
+  p public.atencion_personas;
+begin
+  select x.* into p from public.atencion_personas x where x.id = (select id from visto where que = 'a');
+  assert app.atencion_cirugia_de(p) ->> 'id' = pg_temp.id_de('e')::text, app.atencion_cirugia_de(p)::text;
+  assert app.atencion_cirugia_de(p, pg_temp.id_de('a')) is null, app.atencion_cirugia_de(p, pg_temp.id_de('a'))::text;
+end $$;
+rollback to traslado;
+
 -- ── Ni el vecino ni quien no es jefe ──────────────────────────────────────────
 select pg_temp.entrar('b', 'jefe');
 set local role authenticated;
