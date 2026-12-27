@@ -234,6 +234,38 @@ select pg_temp.entrar('a', 'jefe');
 set local role authenticated;
 do $$ begin assert app.fn_contestar_caso((select id from visto where que = 'caso a'), 'Venga mañana') = '{"listo": true}'; end $$;
 reset role;
+-- Sin CURP ni fecha de nacimiento en el expediente, que es lo de casi todos: también se cierra, si nada lo contradice.
+select pg_temp.egresa('defuncion');
+create function pg_temp.con_expediente(p_curp text, p_nacio date, p_agregado text) returns boolean language plpgsql as $$
+declare p public.atencion_personas;
+begin
+  set local session_replication_role = replica;
+  update public.pacientes set curp = p_curp, fecha_nacimiento = p_nacio, agregado = p_agregado where id = pg_temp.id_de('a');
+  set local session_replication_role = origin;
+  select * into p from public.atencion_personas where id = (select id from visto where que = 'a');
+  return app.atencion_fallecio(p);
+end $$;
+do $$
+declare v_curp text := (select curp from public.atencion_personas where id = (select id from visto where que = 'a'));
+begin
+  assert pg_temp.con_expediente(null, null, '1F1990OR') and pg_temp.con_expediente(v_curp, null, '1F1960OR');
+  assert not pg_temp.con_expediente(null, null, '1F1960OR'), 'se llama igual, pero nació otro año';
+  assert not pg_temp.con_expediente(null, null, '1M1990OR'), 'se llama igual, pero es hombre';
+  assert not pg_temp.con_expediente(null, '1990-01-02', '1F1990OR'), 'nació otro día';
+  assert not pg_temp.con_expediente('XEBX900101MYNXXX0' || app.digito_verificador_curp('XEBX900101MYNXXX0'), '1990-01-01', '1F1990OR'), 'tiene otra CURP';
+  perform pg_temp.con_expediente(null, null, '1F1990OR');
+end $$;
+do $$
+declare x jsonb := pg_temp.de('a');
+begin
+  assert x -> 'turno' = 'null' and x -> 'respuesta' = 'null' and x -> 'cirugia' = 'null' and x -> 'general' = 'true', x::text;
+  assert pg_temp.de('b') -> 'general' is null, 'la del otro hospital sigue igual';
+  assert pg_temp.error_de('select pg_temp.escribe(''a'')') = '22023';
+end $$;
+select pg_temp.entrar('a', 'jefe');
+set local role authenticated;
+do $$ begin assert app.fn_contestar_caso((select id from visto where que = 'caso a'), 'Regrese mañana') = '{"cerrado": true}'; end $$;
+reset role;
 rollback to cerrada;
 
 -- ── Ni el vecino ni quien no es jefe ──────────────────────────────────────────

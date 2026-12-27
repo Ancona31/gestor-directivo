@@ -72,10 +72,25 @@ language sql stable security definer set search_path = pg_catalog, public, pg_te
    order by p.actualizado_en desc, p.id limit 1
 $$;
 
+-- Solo para saber si falleció. Más amplia que `atencion_pacientes_de`, porque aquí equivocarse nada más cierra: basta que nada del
+-- expediente lo contradiga. La mayoría no trae CURP ni fecha de nacimiento; ahí deciden el año y el sexo del agregado.
+create function app.atencion_posibles_de(p public.atencion_personas) returns setof uuid
+language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+  select pa.id from public.pacientes pa, app.curp_fecha_nacimiento(p.curp::text) nacio
+   where pa.unidad_id = p.unidad_id and pa.nss = p.nss and pa.fusionado_en_id is null
+     and (select array_agg(x order by x) from regexp_split_to_table(app.nombre_busqueda(pa.nombre_completo), '\s+') x)
+       = (select array_agg(x order by x) from regexp_split_to_table(p.nombre_clave, '\s+') x)
+     and case when pa.curp is not null then app.normalizar_curp(pa.curp) = p.curp
+              when pa.fecha_nacimiento is not null then coalesce(pa.fecha_nacimiento = nacio, true)
+              else coalesce(app.agregado_anio(pa.agregado) = extract(year from nacio), true)
+                   and (pa.agregado is null or substr(p.curp, 11, 1) = 'X'
+                        or substr(pa.agregado, 2, 1) = translate(substr(p.curp, 11, 1), 'HM', 'MF')) end
+$$;
+
 -- Falleció, según cualquiera de los expedientes de la persona o el de la cirugía: ya no se le escribe.
 create function app.atencion_suspendida_fallecio(c public.cirugias, p public.atencion_personas) returns boolean
 language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
-  select app.atencion_defuncion(c.unidad_id, array(select app.atencion_pacientes_de(p)) || c.paciente_id)
+  select app.atencion_defuncion(c.unidad_id, array(select app.atencion_posibles_de(p)) || c.paciente_id)
 $$;
 
 -- Lo último que el jefe le escribió desde que se suspendió.
@@ -164,7 +179,7 @@ comment on function app.fn_contestar_suspendida(uuid, uuid, text, text, uuid) is
 -- ── Si falleció, por ningún camino ────────────────────────────────────────────
 create function app.atencion_fallecio(p public.atencion_personas) returns boolean
 language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
-  select app.atencion_defuncion(p.unidad_id, array(select app.atencion_pacientes_de(p)))
+  select app.atencion_defuncion(p.unidad_id, array(select app.atencion_posibles_de(p)))
 $$;
 
 -- El turno que se saca desde la página. Si falleció contesta como cuando ya no hay.
@@ -190,7 +205,7 @@ begin
 ', E'                and c.queja_id is null and not (d.caso -> \'cerrado\')::boolean\n'),
     ('app.atencion_turno_incapacidad(bytea, uuid, text)', $x$app.tomar_turno(p.servicio_id, p.nss, p.curp, p.nombre, 'incapacidad', 'qr', false)$x$, $x$app.atencion_tomar_turno(p, 'incapacidad')$x$),
     ('app.atencion_turno_queja(bytea, uuid, uuid)', $x$app.tomar_turno(p.servicio_id, p.nss, p.curp, p.nombre, 'conflicto', 'qr', false)$x$, $x$app.atencion_tomar_turno(p, 'conflicto')$x$),
-    -- `general`: la página contesta con su mensaje general; no llega al teléfono.
+    -- `general`: la página contesta con su mensaje general.
     ('app.atencion_inicio(bytea, uuid)', $x$and c.persona_id = p.id)));$x$, $x$and c.persona_id = p.id)))
     || case when app.atencion_fallecio(p) then '{"cirugia": null, "respuesta": null, "turno": null, "general": true}' else '{}' end::jsonb;$x$),
     ('app.atencion_caso_json(public.atencion_casos)', $x$'veces', c.veces,$x$, $x$'veces', c.veces, 'cerrado', app.atencion_fallecio(p),$x$),
@@ -208,6 +223,6 @@ end $$;
 -- ── Permisos ──────────────────────────────────────────────────────────────────
 revoke all on function app.atencion_cirugia_de(public.atencion_personas, uuid), app.atencion_persona_suspendida(public.cirugias),
   app.atencion_dicho_al_suspendido(public.cirugias, uuid), app.atencion_suspendidas(), app.fn_contestar_suspendida(uuid, uuid, text, text, uuid), app.atencion_cuantos_entraron(public.cirugias), app.atencion_suspendida_fallecio(public.cirugias, public.atencion_personas),
-  app.atencion_fallecio(public.atencion_personas), app.atencion_tomar_turno(public.atencion_personas, public.motivo_turno)
+  app.atencion_posibles_de(public.atencion_personas), app.atencion_fallecio(public.atencion_personas), app.atencion_tomar_turno(public.atencion_personas, public.motivo_turno)
   from public, anon, authenticated, service_role;
 grant execute on function app.atencion_suspendidas(), app.fn_contestar_suspendida(uuid, uuid, text, text, uuid) to authenticated;
