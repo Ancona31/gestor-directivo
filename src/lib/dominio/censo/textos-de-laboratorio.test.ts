@@ -108,3 +108,16 @@ describe("pasar", () => {
     expect(problemaDelTexto(qs, "2026-12-24", o)).toMatch(/qué resultado es «QS»/);
   });
 });
+
+describe("con hora, orina o capilar en la misma parte", () => {
+  it("propone el número de la sangre y deja lo demás con su nombre", () => {
+    const de = (t: string) =>
+      resultadosDeParte(t, null).map((r) =>
+        r.clase === "fijo" ? `${r.clave} ${r.valor}` : `${r.otro.nombre}=${r.otro.valor}`,
+      );
+    expect(de("Hb 8.5 a las 10:30")).toEqual(["hb 8.5"]);
+    expect(de("Hb 7.9 LCR claro")).toEqual(["hb 7.9"]);
+    expect(de("glucosa capilar 260")).toEqual(["glucosa capilar=260"]);
+    expect(de("Hb 8.5 proBNP 1450")).toEqual(["hb "]);
+  });
+});

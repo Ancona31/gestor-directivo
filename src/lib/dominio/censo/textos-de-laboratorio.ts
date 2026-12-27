@@ -17,7 +17,12 @@ import {
 } from "./bateria";
 import { leerPieza, nombreDelEstudio, unidadesDe } from "./estudios-pendiente";
 import { DIAS_MAXIMOS_TOMA, type Adjunto } from "./laboratorios";
-import { estudiosEnValor, numerosEnValor, unicoSeguro } from "./lectura-de-laboratorios";
+import {
+  estudiosEnValor,
+  numerosEnValor,
+  restoDelValor,
+  unicoSeguro,
+} from "./lectura-de-laboratorios";
 import { fechaEnZona } from "@/lib/dominio/fechas";
 
 /** Una vez que se anotó un resultado como texto (app.labs_en_texto). */
@@ -101,7 +106,12 @@ export function resultadosDeParte(
   const claves = estudiosEnValor(parte);
   if (claves.length) {
     const n = numerosEnValor(parte);
-    return claves.map((k) => fijo(k, enSuRenglon(k, n[k])));
+    // «Hb 8.5 glucosa capilar 260»: lo demás con su nombre, para que no se pierda.
+    const resto = claves.every((k) => n[k]) ? restoDelValor(parte) : "";
+    return [
+      ...claves.map((k) => fijo(k, enSuRenglon(k, n[k]))),
+      ...(/[0-9]/.test(resto) && resto !== parte ? resultadosDeParte(resto, null) : []),
+    ];
   }
   const texto = parte.trim();
   const m = NOMBRE_VALOR.exec(texto);

@@ -18,7 +18,13 @@
  */
 import { nombreNormal } from "../historico-labs";
 import type { FijoBateria } from "./bateria";
-import { esCapilar, estudiosParecidos, leerTexto, unicoSeguro } from "./lectura-de-laboratorios";
+import {
+  esCapilar,
+  estudiosParecidos,
+  leerTexto,
+  sinFrecuencia,
+  unicoSeguro,
+} from "./lectura-de-laboratorios";
 
 /** Los estudios con botón, en el orden que dio Ángel (espejo de app.estudios_de_pendiente). */
 export const ESTUDIOS_DEL_PENDIENTE: readonly FijoBateria[] = [
@@ -282,7 +288,7 @@ export function leerPieza(pieza: string): PiezaPedida {
   }
   const partes = unidadesDe(pieza).length
     ? []
-    : pieza
+    : sinFrecuencia(pieza)
         .split(/\s+[ye]\s+|\s*[/+]\s*/i)
         .map((t) => t.trim())
         .filter(Boolean);

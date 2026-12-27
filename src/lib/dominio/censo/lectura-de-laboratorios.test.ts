@@ -10,7 +10,13 @@ import {
   type BorradorBateria,
 } from "./bateria";
 import { leerPieza, piezasDelPedido } from "./estudios-pendiente";
-import { esCapilar, estudiosEnValor, leerTexto, numerosEnValor } from "./lectura-de-laboratorios";
+import {
+  esCapilar,
+  estudiosEnValor,
+  leerTexto,
+  numerosEnValor,
+  restoDelValor,
+} from "./lectura-de-laboratorios";
 
 // Las tablas viven en la prueba de la base: los dos lados leen igual, forma por forma.
 const PRUEBAS = join(process.cwd(), "supabase/tests");
@@ -53,6 +59,54 @@ describe("lo pedido, igual que en la base", () => {
   });
 });
 
+/** Cada estudio con cada acompañante, en cualquier orden y con o sin coma. El mismo barrido va en la base. */
+const barrido = (estudios: string[], acompana: string[], fin: string) =>
+  estudios.flatMap((e) =>
+    acompana.flatMap((a) =>
+      [" ", ", ", " y ", "/", "; "].flatMap((s) => [e + s + a, a + s + e, a + s + e + s + fin]),
+    ),
+  );
+
+describe("barrido: la Hb y la glucosa no se pierden calladas", () => {
+  it("en lo pedido, van a su renglón o se preguntan", () => {
+    const acompana =
+      "orina|en orina|LCR|capilar|Dxtx|glucosa capilar|c/8 h|cada 8 horas|a las 10:30|nueva|EGO";
+    const perdidas = (estudios: string[], clave: "hb" | "glucosa") =>
+      barrido(estudios, acompana.split("|"), "de control").filter((t) => {
+        const leidas = piezasDelPedido(t).map(leerTexto);
+        const raros = leidas.flatMap((l) => l.raros);
+        return (
+          !leidas.some((l) => l.seguros.includes(clave)) &&
+          !raros.some((r) => leerPieza(r).clase === "duda")
+        );
+      });
+    expect(perdidas(["Hb", "BH", "Hemoglobina"], "hb")).toEqual([]);
+    expect(perdidas(["glucosa central", "glucosa venosa"], "glucosa")).toEqual([]);
+  });
+
+  it("en el resultado, su número nunca se queda en texto ni toma el de al lado", () => {
+    const acompana =
+      "orina normal|orina 1:80|LCR claro|LCR: glucosa 60|glucosa en orina 100|glucosa capilar 240|Dxtx 240|a las 10:30|10:30 h|anti-DNA 1:80|HbA1c 9";
+    for (const [e, k, n] of [
+      ["Hb 8.5", "hb", "8.5"],
+      ["glucosa 260", "glucosa", "260"],
+      ["plaquetas 90 mil", "plaquetas", "90"],
+    ] as const)
+      for (const t of barrido([e], acompana.split("|"), "en ayuno")) {
+        expect(estudiosEnValor(t), t).toEqual([k]);
+        expect([undefined, n], t).toContain(numerosEnValor(t)[k]);
+      }
+  });
+
+  it("lo que no es de su renglón se queda con su nombre", () => {
+    expect(restoDelValor("Hb 8.5, glucosa 260, orina normal")).toBe("orina normal");
+    expect(restoDelValor("Hb 7.9 LCR claro")).toBe("LCR claro");
+    expect(restoDelValor("Hb 8.5 a las 10:30")).toBe("");
+    expect(restoDelValor("Hb 8.5, glucosa capilar 400")).toBe("glucosa capilar 400");
+    expect(restoDelValor("Hb 8.5 anti-DNA 1:40")).toBe("anti-DNA 1:40");
+  });
+});
+
 describe("la red: un número con el nombre de un estudio va a su renglón", () => {
   const con = (o: Partial<BorradorBateria["otros"][number]>): BorradorBateria => ({
     ...bateriaEnBlanco(),
@@ -79,6 +133,12 @@ describe("la red: un número con el nombre de un estudio va a su renglón", () =
     expect(pasarASusRenglones(con({ valor: "plaquetas 90000" }))!.borrador.valores.plaquetas).toBe(
       "90",
     );
+  });
+
+  it("pasa el número y deja lo demás en texto", () => {
+    const r = pasarASusRenglones(con({ valor: "Hb 8.5 a las 10:30, orina normal" }))!;
+    expect(r.borrador.valores).toEqual({ hb: "8.5" });
+    expect(r.borrador.otros.map((o) => o.valor)).toEqual(["orina normal"]);
   });
 
   it("si no se lee sin duda, enseña el renglón y no guarda", () => {

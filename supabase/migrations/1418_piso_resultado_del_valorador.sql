@@ -31,7 +31,7 @@ language sql immutable parallel safe set search_path = pg_catalog, pg_temp as $$
     when n ~ '^(hb|hgb|hemoglobina|bh|bhc|biometria|biometria hematica|citometria|citometria hematica|'
             'citologia hematica|cuadro hematico|formula roja|hemograma|hemoleucograma)$' then '{hb}'::text[]
     when n ~ '^(tp|pt|protrombina|tiempo protrombina)$' then '{tp}'::text[]
-    when n ~ '^(ttp|ttpa|ttp a|tpt|tpta|aptt|tromboplastina|tiempo tromboplastina|'
+    when n ~ '^(ttp|ttpa|ttp a|tpt|tpta|aptt|ptta?|tromboplastina|tiempo tromboplastina|'
             'tiempo tromboplastina parcial( activad[oa])?|tiempo parcial tromboplastina( activad[oa])?)$' then '{ttpa}'::text[]
     when n ~ '^(tiempos|tiempos? coagulacion|coagulacion|coagulograma)$' then '{tp,ttpa}'::text[]
     when n ~ '^(inr|rin)$' then '{inr}'::text[]
@@ -62,13 +62,21 @@ language sql immutable parallel safe set search_path = pg_catalog, pg_temp as $$
             'antitrombina|toxicologico|digoxina|vancomicina|ceruloplasmina|antigeno prostatico|ape|psa)$' then '{otro}' end
 $$;
 
--- Sin «mg/dL», cuya diagonal no separa estudios; «B.H.» y «T.P.T.» son BH y TPT.
+-- Sin «mg/dL», cuya diagonal no separa estudios, ni la hora de la toma («10:30 h», «a las 8 am»); «c/8 h» es «cada 8 h» y
+-- «c/ diferencial», «con diferencial»; «B.H.» y «T.P.T.» son BH y TPT.
 create function app.lab_sin_unidades(p text) returns text
-language sql immutable parallel safe set search_path = pg_catalog, pg_temp as $$
-  select regexp_replace(regexp_replace(coalesce(p, ''),
-    '(^|[^a-z])(mg|g|ng|pg|mcg|ug|mmol|meq|ui|mui|miu|u|mil|k) *\/ *(dl|ml|l|ul|mm3)(?![a-z])', '\1 ', 'gi'),
-    '(^|[^A-Za-z])([A-Za-z])\. ?([A-Za-z])\.(?: ?([A-Za-z])\.)?', '\1\2\3\4 ', 'g')
-$$;
+language plpgsql immutable parallel safe set search_path = pg_catalog, pg_temp as $$
+declare
+  c_h constant text := '( *(hrs?|hs|h|horas?|am|pm)(?![a-z]))?';
+  t text := coalesce(p, '');
+begin
+  t := regexp_replace(t, '(^|[^a-z])(mg|g|ng|pg|mcg|ug|mmol|meq|ui|mui|miu|u|mil|k) *\/ *(dl|ml|l|ul|mm3)(?![a-z])', '\1 ', 'gi');
+  t := regexp_replace(t, '(^|[^a-z0-9:.,])((a|de) +las? +)?([01]?[0-9]|2[0-3]):[0-5][0-9](?![0-9]|:[0-9])' || c_h, '\1 ', 'gi');
+  t := regexp_replace(t, '(^|[^a-z])(a|de) +las? +[0-9]{1,2}(?![0-9]|[.,:][0-9])' || c_h, '\1 ', 'gi');
+  t := regexp_replace(t, '(^|[^a-z])c *\/ *([0-9])', '\1cada \2', 'gi');
+  t := regexp_replace(t, '(^|[^a-z])(?<!(?:hepatitis|prote[ií]na|vitamina) )c *\/ *', '\1con ', 'gi');
+  return regexp_replace(t, '(^|[^A-Za-z])([A-Za-z])\. ?([A-Za-z])\.(?: ?([A-Za-z])\.)?', '\1\2\3\4 ', 'g');
+end $$;
 
 -- La glucosa capilar solo avisa: no es la de laboratorio ni ocupa su renglón (Ángel, 26 dic).
 create function app.lab_es_capilar(p text) returns boolean
@@ -82,12 +90,15 @@ $$;
 -- Los estudios con renglón a los que se parece («Hb pre», «azúcar en sangre»): se pregunta cuál es.
 create function app.estudios_parecidos(p text) returns text[]
 language sql immutable parallel safe set search_path = pg_catalog, pg_temp as $$
-  select case when n is null or app.lab_es_capilar(p)
-                or n ~ '\m(orina|urinari[oa]s?|lcr|cefalorraquideo|liquido|sinovial|pleural|peritoneal|depuracion|aclaramiento|'
-                    'glucosilada|glicosilada|glucosidada|glicada|a1c|electroforesis|fosfato|deshidrogenasa)\M' then '{}'
+  select case when n is null or n ~ '\m(depuracion|aclaramiento|glucosilada|glicosilada|glucosidada|glicada|a1c|electroforesis|'
+                                    'fosfato|deshidrogenasa)\M' then '{}'
     else array(select k from unnest(app.estudios_de_pendiente()) k
-                where exists (select from regexp_split_to_table(n, ' ') w
-                               where w ~ case k
+                where not (k = 'glucosa' and app.lab_es_capilar(p) and n !~ '\m(central|venosa|seric[oa]|plasmatic[oa]|suero)\M')
+                  -- En orina u otro líquido solo se piden estos tres, y ahí no son los de sangre.
+                  and not (k in ('glucosa', 'creatinina', 'pcr') and fluido
+                           and n !~ '\m(central|venosa|seric[oa]|plasmatic[oa]|suero|sangre)\M')
+                  and (exists (select from regexp_split_to_table(n, ' ') w
+                               where not (fluido and w ~ '^(hemat[oi].*|eritro.*|rojos?|citometr.*|tiempos?)$') and w ~ case k
                                  when 'hb' then '^(hb|hgb|bhc?|hemogl.*|hemat[oi].*|eritro(?!p).*|rojos?|anemia|biometr.*|citometr.*|hemogr.*)$'
                                  when 'tp' then '^(tp|pt|protromb.*|coagul.*|tiempos?)$'
                                  when 'plaquetas' then '^(plaq.*|plt|trombocit.*)$'
@@ -95,12 +106,13 @@ language sql immutable parallel safe set search_path = pg_catalog, pg_temp as $$
                                  when 'creatinina' then '^(creatinin.*|creat?|cr|renal|renales|azoados|quimic.*|bioquimic.*|qs)$'
                                  when 'tsh' then '^(tsh|tiroid.*|tirotrop.*)$'
                                  when 'inr' then '^(inr|rin)$'
-                                 when 'ttpa' then '^(ttpa?|tpta?|aptt|tromboplas.*|coagul.*|tiempos)$'
+                                 when 'ttpa' then '^(ttpa?|tpta?|ptta?|aptt|tromboplas.*|coagul.*|tiempos)$'
                                  when 'pcr' then '^(pcr)$'
                                  when 'procalcitonina' then '^(procalc.*|pct)$'
                                end)
-                   or k = 'pcr' and n ~ '\mproteina c\M') end
-    from (select app.lab_nombre_normal(app.lab_sin_unidades(p))) x (n)
+                   or k = 'pcr' and n ~ '\mproteina c\M')) end
+    from (select y.n, coalesce(y.n ~ '\m(orina|urinari[oa]s?|lcr|cefalorraquideo|liquido|sinovial|pleural|peritoneal)\M', false)
+            from (select app.lab_nombre_normal(app.lab_sin_unidades(p))) y (n)) x (n, fluido)
 $$;
 
 -- Lee UNA parte de lo pedido (lo que va entre comas): {seguros, raros, reconocido, vacio}. Se separa por «/», «+», «&» y
@@ -111,7 +123,8 @@ declare
   c_sobra constant text := '^(nuev[oa]s?|nuevamente|otr[oa]s?|control|controles|tomar?|pedir|solicitar|solicito|solicita|'
     'solicitud|repetir|repeticion|hoy|manana|urgentes?|urgencias?|stat|ya|en|del?|la|el|los|las|sus?|'
     'para|por|favor|ayunas?|ayuno|basal|labs?|laboratorios?|estudios?|examen|examenes|analisis|pruebas?|'
-    'resultados?|reporte|traer|recabar|faltan?|pendientes?|ver|revisar|actualizar|actualizad[oa]s?|'
+    'resultados?|reporte|traer|recabar|faltan?|pendientes?|ver|revisar|cada|diari[oa]s?|dia|tercer|turnos?|'
+    'seriad[oa]s?|noche|tarde|[0-9]{1,2}(h|hs|hrs|am|pm)|actualizar|actualizad[oa]s?|'
     'recientes?|actual|actuales|nivel|niveles|cifras?|valor|valores|determinacion|cuenta|conteo|recuento|'
     'perfil|panel|paquete|bateria|rutina|complet[oa]s?|simple|basic[oa]s?|central|seric[oa]s?|venosa|'
     'plasmatica|sangre|suero|muestra|paraclinicos?|antes|cirugia|qx|vpo|vpa|valoracion|revaloracion|'
@@ -119,11 +132,18 @@ declare
   c_elementos constant text := '^(elem|elementos?|parametros?|determinaciones|analitos)$';
   c_cuantos constant text := '^([0-9]+|i|ii|iii|iv|v|vi|xii|xviii|xxiv|tres|cuatro|cinco|seis|siete|ocho|diez|doce|dieciocho|'
     'veinticuatro)$';
-  c_plazo constant text := '^(6|8|12|24|36|48|72)$';
-  c_horas constant text := '^(h|hs|hrs?|horas?)$';
+  c_plazo constant text := '^[0-9]{1,2}$';
+  c_horas constant text := '^(h|hs|hrs?|horas?|min|minutos|dias|am|pm)$';
   c_ruido constant text := '^(pre|pos|post|preop|preqx|preoperatoria|prequirurgica|posquirurgica|postquirurgica)$';
+  c_capilar constant text := '^(capilar|capilares|dxtx?|dextrostix|destrostix|dextrostick|destrostick|glucometria)$';
   c_otra constant text := '^(orina|urinari[oa]s?|lcr|cefalorraquideo|liquido|sinovial|pleural|peritoneal|depuracion|aclaramiento|'
     'glucosilada|glicosilada|glucosidada|glicada|a1c|electroforesis|fosfato|deshidrogenasa)$';
+  c_fluido constant text := '^(orina|urinari[oa]s?|lcr|cefalorraquideo|liquido|sinovial|pleural|peritoneal)$';
+  -- La muestra de sangre: junto a «capilar» o «en orina» son dos estudios, no uno («capilar y central»).
+  c_vena constant text := '^(central|venosa|seric[oa]|plasmatic[oa]|suero)$';
+  c_sangre constant text := '^(central|venosa|seric[oa]|plasmatic[oa]|suero|sangre)$';
+  c_biometria constant text := '^(bh|bhc|biometria|biometria hematica|citometria hematica|citologia hematica|cuadro hematico|'
+    'formula roja|hemograma|hemoleucograma)$';
   antes text[]; textos text[]; ns text[];   -- todas las palabras, con lo que las separa
   w int[] := '{}';                          -- las de la parte que se lee, y las que importan
   q int[];
@@ -132,7 +152,9 @@ declare
   v_parecidas boolean[] := '{}'; v_reconocidas boolean[] := '{}';
   s text[]; r text[]; k text[]; t text; frase text;
   conocidos int; sueltos numeric; largo int; i int; j int; g int;
-  otra boolean; abierto boolean; une boolean;
+  otra boolean; abierto boolean; une boolean; biometria boolean; fluido boolean;
+  v_otra text[] := '{}';   -- lo que las partes anteriores piden en capilar u orina
+  v_suya text[]; tambien text[];
 begin
   select array_agg(m[1] order by o), array_agg(m[2] order by o),
          array_agg(regexp_replace(app.lab_nombre_normal(m[2]), '^(qs|bh)[0-9]+e?$', '\1') order by o)
@@ -141,7 +163,7 @@ begin
                         '([^A-Za-z0-9ÁÉÍÓÚÜÑáéíóúüñ]*)([A-Za-z0-9ÁÉÍÓÚÜÑáéíóúüñ]+)', 'g') with ordinality x (m, o);
   total := coalesce(cardinality(ns), 0);
   for g in 1..total + 1 loop
-    -- «vitamina E»: al final no une nada.
+    -- «vitamina E», «grupo O»: al final no une nada; «y», «con» y «más» sobran.
     une := g <= total and g > 1 and g < total and ns[g] ~ '^(y|e|con|mas|o|u)$';
     if g > total or une or antes[g] ~ '[/+&]' then
       -- Sin las palabras que acompañan.
@@ -154,7 +176,36 @@ begin
           or ns[i] ~ c_horas and coalesce(ns[i - 1], '') ~ c_plazo and i - 1 = any (w);
         q := q || i;
       end loop;
-      if q <> '{}' then
+      -- De qué habla esta parte en capilar, orina u otro líquido.
+      select coalesce(bool_or(ns[x] ~ c_fluido), false),
+             array(select k2 from unnest('{glucosa,creatinina,pcr}'::text[]) k2
+                    where k2 = 'glucosa' and exists (select from unnest(w) z where ns[z] ~ c_capilar)
+                       or exists (select from unnest(w) z where ns[z] ~ c_fluido)
+                          and exists (select from unnest(w) z where ns[z] ~ case k2
+                                        when 'glucosa' then '^(gluc(?!ag).*|glice.*|glico.*|gloc.*|glu|azucar.*|quimic.*|bioquimic.*|qs)$'
+                                        when 'creatinina' then '^(creatinin.*|creat?|cr|renal|renales|azoados|quimic.*|bioquimic.*|qs)$'
+                                        else '^pcr$' end))
+        into fluido, v_suya from unnest(w) x;
+      -- «glucosa capilar y central»: la central también, en su renglón.
+      tambien := '{}';
+      foreach i in array w loop
+        exit when ns[i] !~ c_sobra;
+        if ns[i] ~ c_sangre or ns[i] = 'laboratorio' then
+          tambien := v_otra;
+        end if;
+      end loop;
+      if exists (select from unnest(w) with ordinality y (x, o)
+                  where ns[x] ~ case when fluido then c_sangre else c_vena end
+                    and (o = 1 or ns[w[o - 1]] !~ '^(gasometria|gases)$')) then
+        tambien := tambien || v_suya;
+      end if;
+      v_otra := v_otra || v_suya;
+      if q = '{}' and tambien <> '{}' then
+        v_seg := v_seg || tambien;
+        v_reconocidas := v_reconocidas || true;
+        v_parecidas := v_parecidas || false;
+      elsif q <> '{}' then
+        biometria := false;
         s := '{}'; r := '{}'; conocidos := 0; sueltos := 0; otra := false; abierto := false;
         j := 1;
         while j <= cardinality(q) loop
@@ -174,6 +225,7 @@ begin
               end if;
             else
               s := s || k;
+              biometria := biometria or frase ~ c_biometria;
             end if;
             largo := l;
             abierto := false;
@@ -197,25 +249,36 @@ begin
           j := j + greatest(largo, 1);
         end loop;
         s := array(select distinct unnest(s));
-        if sueltos = 0 or cardinality(s) > 1 or cardinality(s) = 1 and conocidos > 0 then
-          v_seg := v_seg || s;
+        -- «BH orina» son dos: la biometría nunca es de orina.
+        if sueltos = 0 or cardinality(s) > 1 or cardinality(s) = 1 and conocidos > 0 or biometria and otra then
+          v_seg := v_seg || s || tambien;
           v_raros := v_raros || r;
           v_reconocidas := v_reconocidas || (sueltos < 1);
           v_parecidas := v_parecidas || false;
         else
           select trim(regexp_replace(string_agg(case when o > 1 then antes[x] else '' end || textos[x], '' order by o), '\s+', ' ', 'g'))
-            into t from unnest(w) with ordinality y (x, o);
+            into t from (select x, row_number() over (order by o) as o from unnest(w) with ordinality y (x, o)
+                          -- «Glucosa en orina y sangre»: la de sangre a su renglón, y la de orina con su nombre.
+                          where tambien = '{}'
+                             or ns[x] !~ c_sangre and not (ns[x] ~ '^(en|de)$' and coalesce(ns[w[o + 1]], '') ~ c_sangre)) y;
+          v_seg := v_seg || tambien;
           v_raros := v_raros || t;
           v_parecidas := v_parecidas || (app.estudios_parecidos(t) <> '{}');
-          v_reconocidas := v_reconocidas || (otra or app.estudios_parecidos(t) = '{}' and conocidos > 0);
+          v_reconocidas := v_reconocidas || (app.estudios_parecidos(t) = '{}' and (otra or conocidos > 0));
         end if;
       end if;
       w := '{}';
     end if;
-    if g <= total and not une and not (ns[g] = 'e' and coalesce(ns[g - 1], '') ~ c_cuantos) then
+    if g <= total and not une and ns[g] !~ '^(y|con|mas)$' and not (ns[g] = 'e' and coalesce(ns[g - 1], '') ~ c_cuantos) then
       w := w || g;
     end if;
   end loop;
+  -- «glucosa capilar, central»: «central» sola no dice de qué es; se pregunta.
+  if v_reconocidas = '{}' and exists (select from unnest(ns) x where x ~ c_sangre)
+     and not exists (select from unnest(ns) x where x !~ c_sangre and x !~ '^(en|del?|la|el|y|e|con|mas|o|u)$') then
+    return jsonb_build_object('seguros', '[]'::jsonb, 'raros', jsonb_build_array(trim(regexp_replace(p, '\s+', ' ', 'g'))),
+                              'reconocido', false, 'vacio', false);
+  end if;
   -- Sin nada seguro ni dudoso que separar, tal como se escribió («factor V y VIII», «TGO/TGP»).
   if v_seg = '{}' and cardinality(v_reconocidas) > 0
      and (cardinality(v_reconocidas) = 1
@@ -234,24 +297,78 @@ language sql immutable parallel safe set search_path = pg_catalog, pg_temp as $$
     from (select app.lab_leer(p)) x (l)
 $$;
 
+-- Un resultado sin horas, diluciones (1:80) ni el tramo que es de orina, LCR o capilar: lo demás se sigue leyendo.
+create function app.lab_solo_de_sangre(p text) returns text
+language plpgsql immutable parallel safe set search_path = pg_catalog, pg_temp as $$
+declare
+  c_num constant text := '[0-9]+(?:[.,][0-9]+)?';
+  c_fin constant text := '(?= *(?:$|[,;·\n+&)]|y ))';
+  -- «…capilar 240 y central 260»: ahí sí va la de laboratorio.
+  c_sin_vena constant text := '(?![^a-z]*(?:(?:y|e|con|en|de|la) +)*(?:central|venosa|seric[oa]|plasmatic[oa]|suero|sangre|laboratorio))';
+  -- «260 de glucosa (Dxtx 240)»: con el número antes, lo que sigue es otra cosa.
+  c_no_al_reves constant text := '(?<!(?:^|[,;·\n(+]) *[0-9]+(?:[.,][0-9]+)? *(?:mg *)?(?:de +)?)(?<![0-9] *(?:mg *)?de +)';
+  t text := translate(lower(coalesce(p, '')), 'áéíóúü', 'aeiouu');
+  n text; m text; une text;
+begin
+  t := app.lab_sin_unidades(regexp_replace(t, '(^|[^0-9.,])1 *: *[0-9]+', '\1 | ', 'g'));
+  t := regexp_replace(t, '(hb|hemoglobina) *(a1c|glucosilada|glicosilada|glicada)( *[0-9.]+)?|hba1c( *[0-9.]+)?', ' | ', 'g');
+  for i in 0..1 loop
+    n := 'glucosa|glucemia|glicemia|gluc|glu|azucar' || case i when 0 then '' else '|creatinina|creat|crea|cr|pcr|proteina c reactiva' end;
+    m := case i when 0 then '(?:capilar(?:es)?|dxtx?|dextrostix|destrostix|dextrostick|destrostick|glucometria)'
+                else '(?:orina|urinari[oa]s?|lcr|cefalorraquideo|liquido|sinovial|pleural|peritoneal)'
+                     '(?: +(?:orina|urinari[oa]s?|lcr|cefalorraquideo|liquido|sinovial|pleural|peritoneal))*' end;
+    une := 'en|de|del|la|el|una|muestra|tira|por' || case i when 0 then '|sangre' else '' end;
+    -- «glucosa en orina 100»
+    if i = 0 then
+      t := regexp_replace(t, '(^|[^a-z])' || c_no_al_reves || '(?:' || n || ') *[:=(]* *(?:(?:' || une || ') +)*' || m || '(?![a-z])'
+                             || c_sin_vena || '(?:[^0-9,;a-z]*' || c_num || c_fin || ')?', '\1 ', 'g');
+      t := regexp_replace(t, '(^|[^a-z])(?:' || n || ') *[:=(]* *(?:(?:' || une || ') +)*' || m
+                             || '(?![a-z])(?![^0-9,;a-z]*[0-9])' || c_sin_vena, '\1 ', 'g');
+    else
+      t := regexp_replace(t, '(^|[^a-z])(?:' || n || ') *[:=(]* *(?:(?:' || une || ') +)+' || m || '(?![a-z])'
+                             || c_sin_vena || '(?:[^0-9,;a-z]*' || c_num || c_fin || ')?', '\1 ', 'g');
+      t := regexp_replace(t, '(^|[^a-z])' || c_no_al_reves || '(?:' || n || ') *[:=(]* *' || m || '(?![a-z])'
+                             || c_sin_vena || '(?:[^0-9,;a-z]*' || c_num || c_fin || ')?', '\1 ', 'g');
+    end if;
+    -- «glucosa 100 en orina», «glucosa 260 capilar»
+    t := regexp_replace(t, '(^|[^a-z])' || c_no_al_reves || '(?:' || n || ') *[:=]* *[<>]? *' || c_num || ' *[(]* *'
+                           || case i when 0 then '(?:(?:por|con|en|de|sangre) +)*' else '(?:en|de|del) +(?:la +)?' end
+                           || m || '(?![a-z])' || c_sin_vena || case i when 0 then c_fin else '' end, '\1 ', 'g');
+    -- «LCR: glucosa 60»
+    t := regexp_replace(t, '(^|[^a-z])' || m || '(?: *:| +con +) *(?:' || n || ')(?![a-z])(?:[^0-9,;a-z]*' || c_num || c_fin || ')?',
+                        '\1 ', 'g');
+    t := regexp_replace(t, '(^|[,;·\n+&(]|[^a-z]y ) *(?:(?:en|de|del|la) +)*' || m || '(?: +de)? *(?:' || n
+                           || ')(?![a-z])(?:[^0-9,;a-z]*' || c_num || c_fin || ')?', '\1 ', 'g');
+  end loop;
+  return t;
+end $$;
+
 -- Los estudios con renglón que nombra un resultado con números («Hb 8.5»): no se guarda como texto.
 create function app.lab_valor_nombra(p text) returns text[]
 language sql immutable parallel safe set search_path = pg_catalog, pg_temp as $$
-  select case when t !~ '[0-9]' or t ~ '[0-9] *: *[0-9]' or t ~ '(^|[^a-z])(orina|lcr|capilar|dxtx?|dextrostix)([^a-z]|$)' then '{}'
+  select case when t !~ '[0-9]' then '{}'
     else array(select k from unnest(app.estudios_de_pendiente()) k where t ~ case k
-      when 'hb' then '(^|[^a-z])(hb|hgb|hemoglobina)([^a-z]|$)'
+      -- «BH 8.5»: el número de una biometría es su hemoglobina.
+      when 'hb' then '(^|[^a-z])(hb|hgb|hemoglobina|bhc?(?= *[:=]? *[0-9]))([^a-z]|$)'
       when 'tp' then '(^|[^a-z])(tp|tiempo de protrombina|protrombina)([^a-z]|$)'
       when 'plaquetas' then '(^|[^a-z])(plaquetas|plaq|plt|trombocitos)([^a-z]|$)'
       when 'glucosa' then '(^|[^a-z])(glucosa|glucemia|glicemia|gluc|glu|azucar)([^a-z]|$)'
       when 'creatinina' then '(^|[^a-z])(creatinina|creat|crea|cr)([^a-z]|$)'
       when 'tsh' then '(^|[^a-z])(tsh)([^a-z]|$)'
       when 'inr' then '(^|[^a-z])(inr|rin)([^a-z]|$)'
-      when 'ttpa' then '(^|[^a-z])(ttpa|ttp|tpta|tpt|aptt)([^a-z]|$)'
+      when 'ttpa' then '(^|[^a-z])(ttpa|ttp|tpta|tpt|aptt|ptta|ptt)([^a-z]|$)'
       when 'pcr' then '(^|[^a-z])(pcr|proteina c reactiva)([^a-z]|$)'
       when 'procalcitonina' then '(^|[^a-z])(procalcitonina|pct)([^a-z]|$)'
       end) end
-    from (select regexp_replace(translate(lower(coalesce(p, '')), 'áéíóúü', 'aeiouu'),
-      '(hb|hemoglobina) *(a1c|glucosilada|glicosilada|glicada)( *[0-9.]+)?|hba1c( *[0-9.]+)?', ' ', 'g')) x (t)
+    from (select app.lab_solo_de_sangre(p)) x (t)
+$$;
+
+-- El número de una glucosa capilar escrita dentro de un resultado («glucosa capilar 400», «260 por Dxtx»), o null.
+create function app.lab_capilar_en(p text) returns numeric
+language sql immutable parallel safe set search_path = pg_catalog, pg_temp as $$
+  select coalesce(substring(t from '(?:^|[^a-z])(?:capilar(?:es)?|dxtx?|dextrostix|destrostix|dextrostick|destrostick|glucometria)(?![a-z])[^0-9,;]*([0-9]+(?:[.][0-9]+)?)'),
+                  substring(t from '([0-9]+(?:[.][0-9]+)?) *(?:mg)? *(?:de +)?(?:(?:glucosa|glucemia|glicemia|gluc|glu|azucar) +)?[(]*(?:(?:por|con|en|de|sangre) +)*(?:capilar(?:es)?|dxtx?|dextrostix|destrostix|dextrostick|destrostick|glucometria)(?![a-z])'))::numeric
+    from (select translate(lower(app.lab_sin_unidades(p)), 'áéíóúü', 'aeiouu')) x (t)
 $$;
 
 -- Sin las palabras que acompañan («nueva», «tomar», «de control», «urgente»).
@@ -661,11 +778,13 @@ begin
        set resuelta_en = coalesce(y.resuelta_en, now()), clave_dedupe = left(y.clave_dedupe || ':v' || new.version, 200)
      where y.servicio_id = new.servicio_id and y.clave_dedupe in (c_clave, c_clave || ':jefe');
   end if;
-  if new.anulado_en is not null or not app.lab_es_capilar(new.nombre) then
+  if new.anulado_en is not null then
     return null;
   end if;
   -- «260», «> 400», «260 mg/dL»; en mmol/L, convertida.
-  v := substring(new.valor from '[0-9]+(?:[.][0-9]+)?')::numeric
+  -- También escrita como resultado de otro: «Laboratorios de control»: «glucosa capilar 400».
+  v := case when app.lab_es_capilar(new.nombre) then substring(new.valor from '[0-9]+(?:[.][0-9]+)?')::numeric
+            else app.lab_capilar_en(new.valor) end
        * case when concat_ws(' ', new.unidad, new.valor) ~* 'mmol' then 18 else 1 end;
   v_corte := (app.config_censo(new.servicio_id) ->> 'glucosa_no_operable')::numeric;
   select * into e from public.estancias x where x.id = new.estancia_id and x.servicio_id = new.servicio_id;
@@ -703,7 +822,7 @@ declare
 begin
   foreach f in array array['app.estudio_de_nombre(text)', 'app.lab_sin_relleno(text)', 'app.lab_piezas(text)',
                            'app.lab_frase(text)', 'app.lab_sin_unidades(text)', 'app.lab_es_capilar(text)',
-                           'app.estudios_parecidos(text)', 'app.lab_leer(text)', 'app.lab_valor_nombra(text)', 'app.lab_pedido_completo(jsonb, text)', 'app.raros_faltantes(jsonb)',
+                           'app.estudios_parecidos(text)', 'app.lab_leer(text)', 'app.lab_valor_nombra(text)', 'app.lab_solo_de_sangre(text)', 'app.lab_capilar_en(text)', 'app.lab_pedido_completo(jsonb, text)', 'app.raros_faltantes(jsonb)',
                            'app.lab_especial_completo(jsonb)', 'app.lab_especial_resumen(jsonb)', 'app.lab_canonico(text)',
                            'app.lab_responde_a(text, text)', 'app.lab_especial_que_pide()', 'app.glucosa_capilar_avisa()',
                            'app.lab_especial_con_otros(public.baterias_laboratorio, uuid, jsonb)'] loop
