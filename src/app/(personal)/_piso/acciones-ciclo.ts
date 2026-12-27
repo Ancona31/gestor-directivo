@@ -35,6 +35,8 @@ import { sinRespuestaDeLaBase } from "@/lib/datos/censo/errores";
 import {
   motivoCorregido,
   NOTA_CON_FOTO,
+  vistoDelEmbudoValido,
+  type LoVistoDelEmbudo,
   type MotivoCorregido,
   type ResultadoValoracion,
   type TipoValoracion,
@@ -345,6 +347,7 @@ export async function valoracionNoAptaAccion(
   pendienteId: string,
   d: { motivo: string; siguiente: string; pasaA?: string; pedidos: unknown },
   clave?: string,
+  visto?: LoVistoDelEmbudo | null,
 ): Promise<Resultado<RespuestaHilo>> {
   if (!UUID.test(pendienteId)) return { ok: false, error: "Valoración desconocida." };
   const motivo = textoEscrito(d.motivo);
@@ -360,6 +363,7 @@ export async function valoracionNoAptaAccion(
       pasaA: limpio(d.pasaA, 80),
       pedidos: pedidosLimpios(d.pedidos),
       clave: claveValida(clave),
+      visto: vistoDelEmbudoValido(visto),
     }),
   );
 }
@@ -390,11 +394,12 @@ export async function contestarInterconsultaAccion(
 export async function agregarPedidoAccion(
   nodoId: string,
   pedidos: unknown,
+  visto?: LoVistoDelEmbudo | null,
 ): Promise<Resultado<{ hijos: RespuestaHilo["hijos"]; fase: string | null }>> {
   if (!UUID.test(nodoId)) return { ok: false, error: "Pendiente desconocido." };
   const limpios = pedidosLimpios(pedidos);
   if (!limpios.length) return { ok: false, error: "Marca lo que pidió." };
-  return conCaptura((c) => agregarPedido(c, nodoId, limpios));
+  return conCaptura((c) => agregarPedido(c, nodoId, limpios, vistoDelEmbudoValido(visto)));
 }
 
 /** «Deshacer» de una respuesta del hilo: 10 min, quien la capturó o el jefe (la base decide). */
@@ -480,10 +485,18 @@ export async function yaEnCondicionesAccion(
   nota?: string,
   clave?: string,
   motivo?: MotivoCorregido | null,
+  visto?: LoVistoDelEmbudo | null,
 ): Promise<Resultado<{ actualizacionId: string; cerrados: number }>> {
   if (!UUID.test(estanciaId)) return { ok: false, error: "Paciente desconocido." };
   return conCaptura((c) =>
-    yaEnCondiciones(c, estanciaId, limpio(nota, 1000), claveValida(clave), motivoCorregido(motivo)),
+    yaEnCondiciones(
+      c,
+      estanciaId,
+      limpio(nota, 1000),
+      claveValida(clave),
+      motivoCorregido(motivo),
+      vistoDelEmbudoValido(visto),
+    ),
   );
 }
 

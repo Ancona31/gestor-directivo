@@ -35,6 +35,8 @@ import {
   type ContextoValoracion,
 } from "./flujo-valoracion";
 import { OTRA, type Respuestas } from "./flujo-salidas";
+import { cambioLoVisto } from "@/lib/dominio/censo";
+import type { Choque } from "@/lib/dominio/guardado";
 import { noSabemos } from "@/lib/navegacion/acciones";
 
 const TITULO: Record<ContextoValoracion["modo"], (c: ContextoValoracion) => string> = {
@@ -45,6 +47,13 @@ const TITULO: Record<ContextoValoracion["modo"], (c: ContextoValoracion) => stri
   decidir: () => "Decisiones de cirugía",
   no_se_pudo: (c) => `${c.tipo.toUpperCase()} · no se pudo`,
 };
+
+const noGuardo = (r: { error: string; choque?: Choque }): ResultadoGuardado => ({
+  ok: false,
+  codigo: "dato",
+  error: r.error,
+  cambio: cambioLoVisto(r.choque),
+});
 
 export function EmbudoValoracion({
   p,
@@ -97,13 +106,13 @@ export function EmbudoValoracion({
               </TarjetaNota>
             </div>
           )}
-          alGuardar={async (a): Promise<ResultadoGuardado> => {
+          alGuardar={async (a, _, loVisto): Promise<ResultadoGuardado> => {
             if (contexto.modo === "agregar" || contexto.modo === "todavia_no") {
               const r =
                 contexto.modo === "agregar"
-                  ? await agregarPedidoAccion(pendienteId, pedidosDe(a)).catch(noSabemos)
+                  ? await agregarPedidoAccion(pendienteId, pedidosDe(a), loVisto).catch(noSabemos)
                   : await todaviaNoEnCondicionesAccion(pendienteId, pedidosDe(a)).catch(noSabemos);
-              if (!r.ok) return { ok: false, codigo: "dato", error: r.error };
+              if (!r.ok) return noGuardo(r);
               listo({
                 titulo: contexto.modo === "agregar" ? "Agregado" : `${s} en espera`,
                 detalle: `${r.valor.hijos.length} para la ${s} · ${p.nombre}`,
@@ -156,11 +165,13 @@ export function EmbudoValoracion({
             }
             const r =
               contexto.modo === "no_apto"
-                ? await valoracionNoAptaAccion(pendienteId, planNoApto(a), clave).catch(noSabemos)
+                ? await valoracionNoAptaAccion(pendienteId, planNoApto(a), clave, loVisto).catch(
+                    noSabemos,
+                  )
                 : await contestarInterconsultaAccion(pendienteId, planContesto(a), clave).catch(
                     noSabemos,
                   );
-            if (!r.ok) return { ok: false, codigo: "dato", error: r.error };
+            if (!r.ok) return noGuardo(r);
             const plan = contexto.modo === "no_apto" ? planNoApto(a) : null;
             listo({
               titulo:

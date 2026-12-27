@@ -12,13 +12,15 @@ import {
   ETIQUETA_VALOR_ACTUALIZACION,
   escribirDatoDeCama,
   vigenteValido,
+  type LoVistoDelEmbudo,
   type Vigente,
 } from "@/lib/dominio/censo";
+import { congelar } from "@/lib/dominio/guardado";
 import { FallaDeLectura, leerApi } from "@/lib/navegacion/leer-api";
 import { releer } from "@/lib/navegacion/direccion-de-la-pantalla";
 
 export type DatoVigente = keyof Vigente;
-/** Lo que la base no compara: lo revisa el embudo justo antes de guardar. */
+/** Lo que se revisa justo antes de guardar, si el embudo no dice otra cosa. */
 const TODO_LO_QUE_CUENTA: readonly DatoVigente[] = ["cama", "estado", "pendientes"];
 
 interface DelPaciente {
@@ -263,6 +265,17 @@ export function useVigente({
       if (!sinVer) return null;
       ponerAlDia();
       return sinVer === "no_se_sabe" ? SIN_SABER : CAMBIO_AL_ELEGIR;
+    },
+    /** Tras `revisar`, lo que se vio de lo que revisa: va con el guardado. null: no se sabe. */
+    loQueSeVio: (): LoVistoDelEmbudo | null => {
+      const v = memoria.loVisto();
+      return v && congelar(Object.fromEntries(revisados.map((d) => [d, v[d]])));
+    },
+    /** La base no guardó: cambió algo de lo que se veía. Se enseña lo de ahora y con eso se vuelve a tocar. */
+    cambioAlGuardar: (): string => {
+      memoria.seRechazo();
+      ponerAlDia();
+      return CAMBIO_AL_ELEGIR;
     },
     seRechazo: memoria.seRechazo,
   };

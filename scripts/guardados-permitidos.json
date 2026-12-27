@@ -1,13 +1,10 @@
 {
   "funciones": {
     "piso": [
-      "fn_a_cargo_otro_servicio",
       "fn_activar_cama",
-      "fn_actualizacion_diaria",
       "fn_actualizar_agregado",
       "fn_acusar_entrega",
       "fn_agregar_laboratorio",
-      "fn_agregar_pedido",
       "fn_alta_cama",
       "fn_alta_camas",
       "fn_anular_actualizacion",
@@ -61,8 +58,6 @@
       "fn_diferir_alta",
       "fn_editar_adjunto",
       "fn_editar_cama",
-      "fn_egresar_cambio_servicio",
-      "fn_egresar_censo",
       "fn_emitir_formato",
       "fn_entregar_guardia",
       "fn_envio_tercer_nivel",
@@ -73,7 +68,6 @@
       "fn_guardar_vista_censo",
       "fn_ingresar_paciente",
       "fn_iniciar_protocolo",
-      "fn_manejo_conjunto",
       "fn_marcar_cirugia_mayor",
       "fn_marcar_pendientes_vistos",
       "fn_marcar_preparacion",
@@ -83,7 +77,6 @@
       "fn_modo_soltar",
       "fn_modo_tomar",
       "fn_ordenar_columnas_censo",
-      "fn_pasa_a_otro_servicio",
       "fn_pase_anular_visto",
       "fn_pase_visto",
       "fn_pedir_entrega",
@@ -123,9 +116,7 @@
       "fn_serie_crear",
       "fn_series_al_dia",
       "fn_todavia_no_en_condiciones",
-      "fn_urgencia_del_ingreso",
-      "fn_valoracion_no_apta",
-      "fn_ya_en_condiciones"
+      "fn_urgencia_del_ingreso"
     ],
     "quirofano": [
       "fn_abrir_ciclo",
