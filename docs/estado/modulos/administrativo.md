@@ -56,31 +56,31 @@ Comprobado leyendo el código de `develop` (58f6b8ac) y los documentos. No se ab
 - **Acceso:** personas, ausencias, guardias de cada residente y rol. **Piso:** letras de guardia, entregas y pacientes a cargo. **Quirófano:** cirugías, festivos, salas y el tablero del jefe. **Base:** fechas, zona de cada hospital, avisos en vivo y guardados.
 - De él usarán: Quirófano, la ausencia y el suplente al programar; Piso, quién cubre a un ausente.
 
-RELEVO 27-dic-2026 (vigésima octava parte, 11:35 UTC)
+RELEVO 27-dic-2026 (vigésima novena parte, 11:55 UTC)
 **Orden del PM: 343 y 120, sin atrasarlos; mientras, el 118.** Avisar solo al terminar un PR, al detenerse o si hace falta una decisión.
 
-**Reglas nuevas del PM (10:45):** no lanzar corridas completas a mano (solo Rendimiento, sobre `develop`) ni cancelar las que hay. Cada parte del 118 se sube a su PR **una sola vez**, cuando ya la pasaron sus revisores. Mientras, lo corregido va en `claude/atencion-revision`, una rama sin PR y sin CI: es la punta de la parte 5 y trae la 4. El PM está de acuerdo.
+**Reglas nuevas del PM (10:45):** no lanzar corridas completas a mano (solo Rendimiento, sobre `develop`) ni cancelar las que hay. Cada parte del 118 se sube a su PR **una sola vez**, cuando ya la pasaron sus revisores. Mientras, lo corregido va en ramas sin PR y sin CI: `claude/atencion-revision` es la punta de la parte 5 y trae las anteriores; `claude/atencion-revision-6`, la de la 6. El PM está de acuerdo.
 
-**343** (`claude/agenda-5-suplente-fuera`): Acceso pasó lo nuevo. Ya trae `develop` con el 353 (chocó en `ListaPersonas.tsx` y `jefatura/lecturas.ts`); Acceso revisa solo esa unión. El PM da el número cuando Ángel apruebe las capturas; mientras, 1562.
+**343** (`claude/agenda-5-suplente-fuera`): CI en verde y `bd:todo` completo sin fallas, ya con `develop` y el 353. Acceso revisa solo esa unión. El PM da el número cuando Ángel apruebe las capturas; mientras, 1562.
 
-**120: PR 369** (`claude/agenda-6-entro-a-la-guardia`, `bba62c6bc`, migración **1435**): corregido lo de Piso (corte de las 07:00, tipo, suplente repetido, prueba unitaria) y ya avisado; falta que lo vuelva a ver. Entra después del 360 (1434). Traer `develop` una sola vez, cuando el PM avise.
+**120: PR 369** (`claude/agenda-6-entro-a-la-guardia`, `73d777ea4`, migración **1435**): Piso lo pasó en `bba62c6bc`; después se puso el `offset 0` que recomendó (1435, 1409 y 999 pasan). Falta avisar al PM que está listo. Entra después del 360 (1434). Traer `develop` una sola vez, cuando el PM avise.
 
 **118** (`docs/especificacion/atencion-a-pacientes.md`), en orden y cada PR sobre la rama del anterior:
 - **356** (1), `b440bca45`: aprobado. Lleva la **1432**: cuando el PM avise (después del 347, 1431), traer `develop` una sola vez y renombrar la 1620.
 - **366** (2) y **367** (3): pasan con Acceso y Quirófano; CI en verde. Su número, conforme entren.
-- **368** (4): pasa con los dos, salvo una decisión de Ángel que lleva el PM (no se escribe aquí). Local, `bba01d980`: pasar a otros meses en Quejas (`app.atencion_quejas_del_mes`); Quirófano ya lo pasó y el PM tiene la captura. Se sube junto con esa decisión.
-- **373** (5): Quirófano pasó `8f6682925`. Después, `87d0b06f1`: estado `pasada`, con la frase del PM «Su cirugía estaba programada para el [fecha]. Estamos actualizando su información; vuelva a consultar más tarde» y «Quiero mi fecha»; quien ya se operó sale de «Buscan fecha». Espera otra decisión de Ángel que lleva el PM (no se escribe aquí). Falta avisar a los dos revisores de `87d0b06f1`.
-- `1486` fallaba cerca de la medianoche en la completa por el dato de `atencion_fechas_vistas` en `lib/dos_hospitales.sql`: su fecha va en la zona del hospital. Se comprueba con `scripts/bd-reloj.sh "2026-12-27 00:10"`.
+- **368** (4): pasa con los dos, salvo una decisión de Ángel que lleva el PM (no se escribe aquí). Local: pasar a otros meses en Quejas (`app.atencion_quejas_del_mes`); se sube junto con esa decisión.
+- **373** (5): Quirófano pasó hasta `87d0b06f1` (estado `pasada`; quien ya se operó sale de «Buscan fecha») y corre su SQL; Acceso, avisado. Espera otra decisión de Ángel que lleva el PM (no se escribe aquí).
+- **Corrida completa 52096615047 (parte 5): lo rojo de Atención ya está corregido en local, desde la parte 2 hasta la 6, sin subir a sus PR.** La prueba del navegador tocaba «Tele» antes de que se viera la pantalla; la ficha se dibujaba dos veces, una oculta; `bd.ts` no era igual a lo que genera el CI (`atencion_turno_para`, `atencion_enlace_de`, `atencion_pacientes_de` y el orden alfabético); la fecha sembrada de `atencion_fechas_vistas` va en la zona de su hospital (1486 pasa a las 00:10 y a las 23:50 del 31-dic). Las partes 2 y 3 lo suben junto con `develop`. `atras-al-dia` también salió roja y no toca nada de esto.
 - El renglón de privacidad está previsto en `AVISO_DE_PRIVACIDAD` (`atencion-paciente.ts`), nulo: el texto lo decide Ángel; no inventarlo.
-- «Falta verla pasar» se quita de los cinco PR cuando pasen `atencion-paciente` y `atencion-turnos` (corrida 52096615047, ya lanzada).
+- «Falta verla pasar» se quita de los cinco PR cuando `atencion-paciente` pase en una completa; `atencion-turnos` ya pasó.
 - **Ojito:** va en `FranjaColegiada`. En `ChipMs`, `FichaMs`, `telefono/Vistas` y `telefono/Hojas`, cuando entre el 342, con `fueraDelCentro` del 359.
 
-**Parte 6 (Suspendidos y Reprogramar), en diseño; todavía sin código.** Rama nueva sobre la parte 5.
-- La lista sale de `leerColaSuspendidas` (`src/lib/datos/quirofano/cierre.ts`), sin copiarla. La base solo agrega el contacto y la persona de `atencion_personas` ligada a ese paciente (`app.atencion_pacientes_de`).
-- Falta el filtro «Suspendidos» en `FILTROS`; el motivo `suspendida` ya existe. Fila: «Suspendida hoy · Piso, cama 7» y lo que la detiene; primero las de hoy. Causa: «Por qué se suspendió, solo para usted».
-- «Contestar» solo sirve si esa persona ya entró alguna vez a la página; si no, no hay a quién. Un caso exige `texto` salvo en `fecha_cirugia`: hay que ampliar esa regla a `suspendida`.
-- «Reprogramar» abre `/quirofano?programar=<cirugía>` y agrega el botón temporal «Regresar a Atención a pacientes», que se quita al programar o salir.
-- Por acordar con Quirófano: dónde va ese botón sin tocar `MiServicio.tsx` (abierto en el 342 y otros), y las de sala de la colegiada: la mesa no acepta `programar` y `app.cola_suspendidas` no dice si la sala era de la colegiada.
+**Parte 6 (Suspendidos y Reprogramar): construida, `9ae34b222`, en `claude/atencion-revision-6`.** Falta pedir la revisión a Quirófano y a Acceso, y después abrir el PR.
+- 1625: `app.atencion_suspendidas()` agrega a la lista de Quirófano (`leerColaSuspendidas`) cómo va cada una, el contacto y lo que se le ha dicho; `app.fn_contestar_suspendida` le escribe. «Contestar» solo sale si el paciente ya entró a la página y dejó su teléfono.
+- «Reprogramar» y «Programar» abren `/quirofano?programar=<id>&regreso=<id>`. Mi servicio quita `programar` de la dirección; por eso `regreso` lleva el id. `RegresoAtencion.tsx` va en `quirofano/page.tsx` y se quita cuando el paciente ya no está en la cola.
+- Acordado con Quirófano: no tocar `MiServicio.tsx` ni `MiServicioTelefono.tsx`. En el teléfono, el botón no se quita solo hasta que ellos agreguen su aviso «ya se programó», después del 370.
+- De sala de la colegiada: lo hace Quirófano (`colegiada` en `app.cola_suspendidas`, la cola de la mesa y `programar` en `/quirofano/colegiada`). Cuando entre, usar `colegiada === true` → `/quirofano/colegiada?programar=<cirugía>`; antes no.
+- Pasan 1620 a 1625, 690, 999, 1486, 1487, guardados, unitarias, lint, tipos, capas y build; visto en 1280, 820 y 390. La prueba del navegador se amplió y falta verla correr.
 
 Después, partes 7 (piso) y 8 (anuncios de la tele).
 
