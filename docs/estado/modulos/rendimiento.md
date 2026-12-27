@@ -82,6 +82,7 @@ Usa la app completa y los datos de demostración. Todos los módulos usan sus me
 ## Relevo
 RELEVO 27-dic-2026 (tarde; manda sobre lo de 12:15 que sigue abajo)
 - **339 corregido (2a89d36a1), en prueba, va primero** con `a668e3a1589c2f86e`: lo que falló en 0bf70bebe, que lo demás siga bien y si el freno se apaga cuando el cambio es ajeno (por lectura, `aqui` no se vacía en `Prioritarios.tsx`). Compatible con MCP: sí, leído. Dictamen a Piso y al Project Manager. Evidencia en `r339c`.
+- **339 en 2a89d36a1, falla grave ya avisada a Piso y al Project Manager:** en Pendientes, tras tocar «Empezar», si el jefe hace prioritario ese pendiente o se deja para después en otro aparato, el toque toma el de otro paciente (28 de 28). `useCambios` en `ModoPendientes.tsx`: `tocados` e `intentos` no se vacían. Falta el resto y comparar con `develop`.
 - **Completa programada 52124742527 (ace7595de), roja y ya reportada:** el 377 (Acceso) cambió nombre y puertos en `supabase/config.toml`; no corrió ninguna prueba de pantalla. Acceso debe regresarlos antes de otra completa. La programada sí sale, pero salió 7 h tarde. Lo corrige el 381 (4db6028b6), que ya revisé: pasa.
 - **No lanzar otra completa** hasta que el Project Manager avise que entraron el 364 y el 339; comprobar antes que `config.toml` ya tenga 54321 y 54322.
 - **364 (9ebc65e68), entregada: pasa, ya unido** (también el 381). La lectura extra al guardar cuesta una ida y vuelta: 497 contra 346 ms con red de 150 ms. Para otra completa solo falta el 339 y el aviso del Project Manager.
