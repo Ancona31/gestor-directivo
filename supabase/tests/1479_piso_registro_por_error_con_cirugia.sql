@@ -1,8 +1,8 @@
--- 1464 · «Retirar por error» y «Anular ingreso» también quitan la cirugía programada, con las funciones que llama la pantalla de
+-- 1479 · «Retirar por error» y «Anular ingreso» también quitan la cirugía programada, con las funciones que llama la pantalla de
 -- Piso. Dos hospitales (A: Ana, jefa; Beto, suplente; Dora, médica de base sin jefatura. B: Carla, la vecina). Todo ficticio.
 --  1. Permisos. 2. Retirar, programar a otra en ese lugar y deshacer. 3. Anular: quién lo deshace y hasta cuándo. 4. Lo que no se
---  guarda: no se veía, cambió, por cerrar; todo o nada. 5. La de consulta externa. 6. La urgencia. 7. Repetido y las de antes.
---  8. No cuenta como suspendida. 9. El turno del rol. 10. La vecina.
+--  guarda: no se veía, cambió; todo o nada. Con la hora pasada, sí. 5. La de consulta externa. 6. La que ya estaba suspendida.
+--  7. Repetido y las de antes. 8. No cuenta como suspendida. 9. El turno del rol. 10. La vecina. La urgencia, en la 977.
 begin;
 \ir lib/quirofano_dos_personas.sql
 \ir lib/internados_con_cirugia.sql
@@ -15,14 +15,14 @@ insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula)
 insert into public.sesiones_dispositivo (id, servicio_id, unidad_id, ambito, personal_declarado_id, nombre_fijo, compartida, origen, recordado)
   values (pg_temp.k('dora'), pg_temp.k('sa'), pg_temp.k('ua'), 'personal', pg_temp.k('p-dora'), true, false, 'pin', true);
 
-create function pg_temp.vistas(n text, anular boolean) returns jsonb language sql as $$
+create function pg_temp.vistas(n text) returns jsonb language sql as $$
   select jsonb_build_object('vistas', (select coalesce(jsonb_agg(jsonb_build_object('cirugia_id', x -> 'cirugia_id', 'sala', x -> 'sala',
            'fecha', x -> 'fecha', 'hora', x -> 'hora')), '[]')
-    from jsonb_array_elements(app.cirugias_para_retirar(pg_temp.t('e-' || n), anular) -> 'cirugias') x)) $$;
+    from jsonb_array_elements(app.cirugias_para_retirar(pg_temp.t('e-' || n)) -> 'cirugias') x)) $$;
 create function pg_temp.retira(n text, vistas jsonb default null) returns jsonb language sql as $$
-  select app.fn_retirar_del_censo(pg_temp.t('e-' || n), 'Se capturó dos veces', coalesce(vistas, pg_temp.vistas(n, false))) $$;
+  select app.fn_retirar_del_censo(pg_temp.t('e-' || n), 'Se capturó dos veces', coalesce(vistas, pg_temp.vistas(n))) $$;
 create function pg_temp.anula(n text, vistas jsonb default null) returns jsonb language sql as $$
-  select app.fn_anular_ingreso(pg_temp.t('e-' || n), 'Prueba', coalesce(vistas, pg_temp.vistas(n, true))) $$;
+  select app.fn_anular_ingreso(pg_temp.t('e-' || n), 'Prueba', coalesce(vistas, pg_temp.vistas(n))) $$;
 create function pg_temp.deshace(n text, registro timestamptz default null) returns jsonb language sql as $$
   select app.fn_deshacer_registro_error(pg_temp.t('e-' || n), coalesce(registro, (select invalidada_en from public.estancias where id = pg_temp.t('e-' || n)))) $$;
 -- Como si lo hubiera ingresado esa persona.
@@ -46,12 +46,11 @@ insert into t select 'c-otra' || x, pg_temp.externa('a', x, '47.09', 'De prueba'
 do $$
 declare f text;
 begin
-  foreach f in array array['cirugias_para_retirar(uuid, boolean)', 'fn_retirar_del_censo(uuid, text, jsonb)',
+  foreach f in array array['cirugias_para_retirar(uuid)', 'fn_retirar_del_censo(uuid, text, jsonb)',
                            'fn_anular_ingreso(uuid, text, jsonb)', 'fn_deshacer_registro_error(uuid, timestamptz)'] loop
     assert has_function_privilege('authenticated', 'app.' || f, 'execute') and not has_function_privilege('anon', 'app.' || f, 'execute'), f;
   end loop;
-  foreach f in array array['registro_error_cirugias(uuid, boolean)',
-                           'puede_deshacer_anulado(public.estancias)'] loop
+  foreach f in array array['registro_error_cirugias(uuid)', 'puede_deshacer_anulado(public.estancias)'] loop
     assert not has_function_privilege('authenticated', 'app.' || f, 'execute'), f;
   end loop;
 end $$;
@@ -149,9 +148,9 @@ begin
   -- La pantalla no sabía que tenía cirugía: se dice, y así sale la tarjeta.
   assert pg_temp.falla($q$select pg_temp.retira('cam', '{"vistas": []}')$q$) ->> 'pista' = 'cirugia_cambio';
   assert pg_temp.falla($q$select pg_temp.anula('cam', '{"vistas": []}')$q$) ->> 'pista' = 'cirugia_cambio';
-  v := jsonb_set(pg_temp.vistas('cam', false), '{vistas,0,hora}', '"10:00"');
+  v := jsonb_set(pg_temp.vistas('cam'), '{vistas,0,hora}', '"10:00"');
   assert pg_temp.falla(format('select pg_temp.retira(''cam'', %L)', v)) ->> 'pista' = 'cirugia_cambio';
-  v := jsonb_set(pg_temp.vistas('cam', true), '{vistas,0,cirugia_id}', to_jsonb(gen_random_uuid()));
+  v := jsonb_set(pg_temp.vistas('cam'), '{vistas,0,cirugia_id}', to_jsonb(gen_random_uuid()));
   assert pg_temp.falla(format('select pg_temp.anula(''cam'', %L)', v)) ->> 'pista' = 'cirugia_cambio';
   assert pg_temp.esta('cam') = antes;
   -- Todo o nada.
@@ -159,11 +158,11 @@ begin
   assert pg_temp.falla($q$select pg_temp.retira('cam')$q$) is not null and pg_temp.falla($q$select pg_temp.anula('cam')$q$) is not null;
   assert pg_temp.esta('cam') = antes;
   execute 'drop trigger zz_truena on public.cirugia_suspensiones';
-  -- Su hora ya pasó y nadie la cerró: pudo operarse. Primero se cierra.
+  -- Su hora ya pasó y nadie la cerró: la tarjeta lo advierte, pero no se pide cerrarla.
   perform pg_temp.interna('hoy', 'sala-a', 0, now() - interval '1 hour');
   assert app.cirugias_para_retirar(pg_temp.t('e-hoy')) #>> '{cirugias,0,por_cerrar}' = 'true';
-  assert pg_temp.falla($q$select pg_temp.retira('hoy')$q$) ->> 'pista' = 'cirugia_por_cerrar';
-  assert (select egreso_en is null from public.estancias where id = pg_temp.t('e-hoy'));
+  perform pg_temp.retira('hoy');
+  assert pg_temp.esta('hoy') = 'libre|cancelada|egresado', pg_temp.esta('hoy');
 end $$;
 
 -- ── 5. La de consulta externa, de antes del ingreso: se desliga y conserva su lugar ──────────────
@@ -183,9 +182,10 @@ begin
   antes := pg_temp.esta('otra2');
   assert antes like 'Propia|+1|%|programada|en el censo', antes;
   foreach m in array array['retira', 'anula'] loop
-    assert app.cirugias_para_retirar(e, m = 'anula') = '{"cirugias": []}';  -- nada que preguntar
+    r := app.cirugias_para_retirar(e);  -- nada que preguntar; se dice que conserva su lugar
+    assert r -> 'cirugias' = '[]' and r #>> '{separadas,0,cirugia_id}' = pg_temp.t('c-otra2')::text and r #>> '{separadas,0,fecha}' is not null, r::text;
     execute format('select pg_temp.%s(''otra2'', ''{"vistas": []}'')', m) into r;
-    assert r #> '{quirofano,quitadas}' = '[]', r::text;
+    assert r #> '{quirofano,quitadas}' = '[]' and r #>> '{quirofano,separadas,0,cirugia_id}' = pg_temp.t('c-otra2')::text, r::text;
     assert (select c.estancia_id is null and c.estado = 'programada' and exists (select from public.programaciones_quirofano p
               where p.cirugia_id = c.id and p.liberada_en is null)
               and exists (select from public.solicitudes_material x where x.cirugia_id = c.id and x.estado = 'confirmado' and x.anulada_en is null)
@@ -200,7 +200,7 @@ begin
                               null, null, null, true, true);
   perform pg_temp.ligar_a_mano('ext', 'dos');
   foreach m in array array['retira', 'anula'] loop
-    assert jsonb_array_length(app.cirugias_para_retirar(pg_temp.t('e-dos'), m = 'anula') -> 'cirugias') = 1;
+    assert jsonb_array_length(app.cirugias_para_retirar(pg_temp.t('e-dos')) -> 'cirugias') = 1;
     execute format('select pg_temp.%s(''dos'')', m) into r;
     assert jsonb_array_length(r #> '{quirofano,quitadas}') = 1 and pg_temp.esta('dos') = 'libre|cancelada|egresado', r::text;
     assert (select c.estancia_id is null and c.estado = 'programada' from public.cirugias c where c.id = pg_temp.t('c-ext')), m;
@@ -217,6 +217,22 @@ begin
   perform app.fn_suspender(pg_temp.t('c-otra2'), 'cancelada', (select clave from app.causas_oficiales() where clave = any (app.causas_de('cancelada')) limit 1));
   perform pg_temp.deshace('otra2');
   assert (select c.estancia_id is null and c.estado = 'cancelada' from public.cirugias c where c.id = pg_temp.t('c-otra2'));
+end $$;
+
+-- ── 6. La que ya estaba suspendida deja de esperar fecha; al deshacer vuelve a esperar ───────────
+do $$
+declare s public.cirugia_suspensiones; d public.cirugia_suspensiones;
+begin
+  perform pg_temp.interna('sus', 'propia-a', 3);
+  perform app.fn_suspender(pg_temp.t('c-sus'), 'suspendida', (select clave from app.causas_oficiales() where clave = any (app.causas_de('suspendida')) limit 1));
+  select * into s from public.cirugia_suspensiones where cirugia_id = pg_temp.t('c-sus') and anulada_en is null;
+  assert pg_temp.esta('sus') = 'libre|suspendida|en el censo' and app.cirugias_para_retirar(pg_temp.t('e-sus')) -> 'cirugias' = '[]';
+  perform pg_temp.retira('sus');
+  select * into d from public.cirugia_suspensiones where id = s.id;
+  assert pg_temp.esta('sus') = 'libre|suspendida|egresado' and d.salida_estancia_id = pg_temp.t('e-sus')
+     and (d.causa, d.tipo, d.registrada_en) is not distinct from (s.causa, s.tipo, s.registrada_en), d::text;
+  perform pg_temp.deshace('sus');
+  assert (select x.salida_estancia_id is null and x.resuelta_en is null from public.cirugia_suspensiones x where x.id = s.id);
 end $$;
 
 -- ── 7. Repetido y las de antes ───────────────────────────────────────────────────────────────────

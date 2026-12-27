@@ -4,13 +4,17 @@
  * "Anular ingreso" mientras dure el plazo (15 min en la base; quien ingresó o el jefe), con el
  * tiempo restante dicho en palabras. Sin diálogo previo: anular es inmediato, y quien se
  * equivocó vuelve al embudo con lo capturado. Pasado el plazo desaparece (el jefe usa "Retirar
- * por error"). Con cirugía pedida en ese ingreso, sale antes la tarjeta con lo que se cancela (1464). Pieza para la ficha del recién ingresado y para el aterrizaje tras ingresar.
+ * por error"). Con cirugía pedida en ese ingreso, sale antes la tarjeta con lo que se cancela (1479). Pieza para la ficha del recién ingresado y para el aterrizaje tras ingresar.
  */
 import { lazy, Suspense, useEffect, useState, useTransition } from "react";
 import { Aviso, Boton } from "@/componentes/ui";
 import { anulableAun } from "@/lib/dominio/censo";
 import { loVistoDe, type CirugiaDelEgreso } from "@/lib/dominio/censo/egreso-con-cirugia";
-import type { RegistroQuitado } from "@/lib/dominio/censo/registro-por-error";
+import {
+  loQueConserva,
+  type CirugiasDelRegistro,
+  type RegistroQuitado,
+} from "@/lib/dominio/censo/registro-por-error";
 import { anularIngresoAccion } from "@/app/(personal)/censo/ingresar/acciones";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 
@@ -60,7 +64,10 @@ export function AnularIngreso({
   const ahora = useAhora();
   const [anulando, iniciar] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const [cirugias, setCirugias] = useState<CirugiaDelEgreso[]>([]);
+  const [{ cirugias, separadas }, setCirugias] = useState<CirugiasDelRegistro>({
+    cirugias: [],
+    separadas: [],
+  });
   const [cambio, setCambio] = useState(false);
   const [abierta, setAbierta] = useState(false);
   // Con la tarjeta abierta no se va sola al vencer el plazo: al confirmar, la base lo dice.
@@ -79,7 +86,7 @@ export function AnularIngreso({
         alAnular(r.valor, vistas);
       } else {
         setCambio(vistas.length > 0);
-        setCirugias(r.valor.cirugias);
+        setCirugias(r.valor);
         // Ya no tiene ninguna: vuelve a quedar el botón de siempre.
         setAbierta(r.valor.cirugias.length > 0);
       }
@@ -113,6 +120,7 @@ export function AnularIngreso({
             como="anular"
             paciente={paciente}
             cirugias={cirugias}
+            conserva={loQueConserva(separadas)}
             cambio={cambio}
             guardando={anulando}
             error={error}

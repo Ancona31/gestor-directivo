@@ -1,8 +1,9 @@
 "use client";
 
 /**
- * «Retirar por error» y «Anular ingreso» a quien tiene cirugía programada (1464): la misma tarjeta del egreso (1461) dice cuál es y
- * qué se cancela, antes de confirmar. Cancelar no cambia nada. La de consulta externa no sale aquí: conserva fecha, sala y material.
+ * «Retirar por error» y «Anular ingreso» a quien tiene cirugía programada (1479): la misma tarjeta del egreso (1461) dice cuál es y
+ * qué se cancela, antes de confirmar. Cancelar no cambia nada. La de consulta externa conserva fecha, sala y material, y se dice. Si ya
+ * pasó su hora sin cerrarse no se pide cerrarla, como al egresar: el registro fue un error. Solo se advierte.
  */
 import { useId, type ReactNode } from "react";
 import { Aviso, Boton, TarjetaModal } from "@/componentes/ui";
@@ -15,7 +16,7 @@ import {
   type CirugiaDelEgreso,
 } from "@/lib/dominio/censo/egreso-con-cirugia";
 import { textosDelRegistro, type ComoSeQuita } from "@/lib/dominio/censo/registro-por-error";
-import { Cancelar, Encabezado, PorCerrar, cajaDesplazable, pieFijo } from "./PiezasDeLaAlerta";
+import { Cancelar, Encabezado, cajaDesplazable, pieFijo } from "./PiezasDeLaAlerta";
 import { RenglonesCirugia } from "./RenglonesCirugia";
 
 export function RegistroConCirugia({
@@ -23,6 +24,7 @@ export function RegistroConCirugia({
   como,
   paciente,
   cirugias,
+  conserva,
   cambio,
   motivo,
   listo = true,
@@ -35,6 +37,8 @@ export function RegistroConCirugia({
   como: ComoSeQuita;
   paciente: string;
   cirugias: readonly CirugiaDelEgreso[];
+  /** Qué pasa con la de consulta externa, si tiene. */
+  conserva?: string | null;
   /** Cambió después de enseñarla: no se guardó nada. */
   cambio?: boolean;
   /** El campo del motivo, si lleva. */
@@ -62,59 +66,49 @@ export function RegistroConCirugia({
       aria-labelledby={idTitulo}
     >
       <div data-prueba="registro-con-cirugia" className="flex min-h-0 flex-1 flex-col">
-        {principal.porCerrar ? (
-          <PorCerrar
-            paciente={paciente}
-            cirugia={principal}
-            idTitulo={idTitulo}
-            antes={t.cerrarAntes}
-            alCancelar={cerrar}
-          />
-        ) : (
-          <>
-            <div data-desplazable className={cajaDesplazable}>
-              <Encabezado id={idTitulo} titulo={tituloDeLaAlerta(principal)}>
-                {detalleDeLaAlerta(paciente, principal, cirugias)}
-              </Encabezado>
-              {cambio ? (
-                <Aviso tono="atencion" titulo="Su cirugía cambió" anunciar="urgente">
-                  No se guardó nada. Revísala y vuelve a confirmar.
-                </Aviso>
-              ) : null}
-              <RenglonesCirugia
-                titulo={t.seCancela}
-                renglones={loQueSeCancela(cirugias)}
-                tono="rojo"
-              />
-              {principal.esHoy ? (
-                <p className="mx-1.5 text-pie text-texto-secundario">
-                  Queda como registro por error: no cuenta como suspendida.
-                </p>
-              ) : null}
-              {motivo}
-              {error ? (
-                <Aviso tono="error" anunciar="urgente">
-                  {error}
-                </Aviso>
-              ) : null}
-            </div>
-            <div className={pieFijo}>
-              <Boton
-                variante="peligro"
-                ancho="completo"
-                tamano="grande"
-                forma="redondeada"
-                disabled={!listo}
-                cargando={guardando}
-                textoCargando="Guardando…"
-                onClick={alConfirmar}
-              >
-                {t.boton}
-              </Boton>
-              <Cancelar texto={alCancelar(principal)} alCancelar={cerrar} disabled={guardando} />
-            </div>
-          </>
-        )}
+        <div data-desplazable className={cajaDesplazable}>
+          <Encabezado id={idTitulo} titulo={tituloDeLaAlerta(principal)}>
+            {detalleDeLaAlerta(paciente, principal, cirugias)}
+          </Encabezado>
+          {cambio ? (
+            <Aviso tono="atencion" titulo="Su cirugía cambió" anunciar="urgente">
+              No se guardó nada. Revísala y vuelve a confirmar.
+            </Aviso>
+          ) : null}
+          {cirugias.some((c) => c.porCerrar) ? (
+            <Aviso tono="atencion" titulo="Nadie la ha cerrado">
+              Si sí lo operaron, cancela aquí y cierra primero la cirugía.
+            </Aviso>
+          ) : null}
+          <RenglonesCirugia titulo={t.seCancela} renglones={loQueSeCancela(cirugias)} tono="rojo" />
+          {principal.esHoy ? (
+            <p className="mx-1.5 text-pie text-texto-secundario">
+              Queda como registro por error: no cuenta como suspendida.
+            </p>
+          ) : null}
+          {conserva ? <p className="mx-1.5 text-pie text-texto-secundario">{conserva}</p> : null}
+          {motivo}
+          {error ? (
+            <Aviso tono="error" anunciar="urgente">
+              {error}
+            </Aviso>
+          ) : null}
+        </div>
+        <div className={pieFijo}>
+          <Boton
+            variante="peligro"
+            ancho="completo"
+            tamano="grande"
+            forma="redondeada"
+            disabled={!listo}
+            cargando={guardando}
+            textoCargando="Guardando…"
+            onClick={alConfirmar}
+          >
+            {t.boton}
+          </Boton>
+          <Cancelar texto={alCancelar(principal)} alCancelar={cerrar} disabled={guardando} />
+        </div>
       </div>
     </TarjetaModal>
   );

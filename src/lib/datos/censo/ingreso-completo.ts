@@ -553,7 +553,7 @@ export async function guardarProtocoloCompleto(
 // ── Anular el ingreso (plazo de la base, 15 min; quien ingresó o el jefe) ─────
 /**
  * Anular el ingreso recién hecho (plazo de la base, 15 min; quien ingresó o el jefe), con la cirugía que se pidió en él. `vistas`: las
- * que enseñó la tarjeta; si hay alguna que no se veía, no guarda y contesta cuáles son (1464).
+ * que enseñó la tarjeta; si hay alguna que no se veía, no guarda y contesta cuáles son (1479).
  */
 export async function anularIngresoReciente(
   cliente: ClienteSupabase,

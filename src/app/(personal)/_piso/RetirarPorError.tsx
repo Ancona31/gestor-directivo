@@ -2,13 +2,14 @@
 
 /**
  * Solo el jefe: retirar del censo por error, con motivo (sin egreso). Si se pidió una cirugía en ese ingreso, sale la misma tarjeta
- * del egreso con lo que se cancela, y ahí mismo se escribe el motivo: los mismos toques que sin cirugía (1464).
+ * del egreso con lo que se cancela, y ahí mismo se escribe el motivo: los mismos toques que sin cirugía (1479).
  */
 import { lazy, Suspense, useState, useTransition } from "react";
 import { Boton, Campo, Modal } from "@/componentes/ui";
 import type { PacienteDelCenso } from "@/lib/datos/censo";
 import { tieneCirugiaPorDelante } from "@/lib/dominio/censo";
-import { loVistoDe, type CirugiaDelEgreso } from "@/lib/dominio/censo/egreso-con-cirugia";
+import { loVistoDe } from "@/lib/dominio/censo/egreso-con-cirugia";
+import { loQueConserva, type CirugiasDelRegistro } from "@/lib/dominio/censo/registro-por-error";
 import { guardarAccion, siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { leerCirugiasDelRegistroAccion, retirarPorErrorAccion } from "./acciones";
 import { usePiso } from "./contexto";
@@ -20,6 +21,8 @@ const Tarjeta = lazy(() =>
   })),
 );
 
+const NINGUNA: CirugiasDelRegistro = { cirugias: [], separadas: [] };
+
 /** Sin respuesta en este tiempo se abre igual: al guardar, la base dice si hay cirugía. */
 const TOPE_MS = 2_500;
 
@@ -28,10 +31,8 @@ export function useRetirarPorError(p: PacienteDelCenso) {
   const terminado = useRegistroQuitado();
   const [abierto, setAbierto] = useState(false);
   const [abriendo, setAbriendo] = useState(false);
-  const [cirugias, setCirugias] = useState<CirugiaDelEgreso[]>([]);
+  const [{ cirugias, separadas }, setCirugias] = useState(NINGUNA);
   const [cambio, setCambio] = useState(false);
-  /** Tiene cirugía, pero ninguna se cancela: viene de consulta externa. */
-  const [conserva, setConserva] = useState(false);
   const [motivo, setMotivo] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [guardando, iniciar] = useTransition();
@@ -40,9 +41,8 @@ export function useRetirarPorError(p: PacienteDelCenso) {
     if (abriendo) return;
     setError(null);
     setCambio(false);
-    let leidas: CirugiaDelEgreso[] | null = null;
-    const programada = tieneCirugiaPorDelante(p);
-    if (programada) {
+    let leidas = NINGUNA;
+    if (tieneCirugiaPorDelante(p)) {
       setAbriendo(true);
       const r = await Promise.race([
         leerCirugiasDelRegistroAccion(p.estancia_id).catch(siFallaLaAccion(() => null)),
@@ -51,8 +51,7 @@ export function useRetirarPorError(p: PacienteDelCenso) {
       setAbriendo(false);
       if (r?.ok) leidas = r.valor;
     }
-    setCirugias(leidas ?? []);
-    setConserva(programada && leidas?.length === 0);
+    setCirugias(leidas);
     setAbierto(true);
   }
 
@@ -74,7 +73,7 @@ export function useRetirarPorError(p: PacienteDelCenso) {
         setError(null);
         if (!r.valor.hecho) {
           setCambio(cirugias.length > 0);
-          setCirugias(r.valor.cirugias);
+          setCirugias(r.valor);
           return;
         }
         setMotivo("");
@@ -86,6 +85,7 @@ export function useRetirarPorError(p: PacienteDelCenso) {
 
   const cerrar = () => setAbierto(false);
   const conTarjeta = cirugias.length > 0;
+  const conserva = loQueConserva(separadas);
   const campo = (
     <Campo
       variante="area"
@@ -104,7 +104,7 @@ export function useRetirarPorError(p: PacienteDelCenso) {
         abierto={abierto && !conTarjeta}
         alCerrar={cerrar}
         titulo="Retirar por error"
-        descripcion={`Sale del censo sin egreso y no cuenta en ninguna estadística. Se puede restituir desde Jefatura.${conserva ? " Su cirugía viene de consulta externa: conserva su fecha, su sala y su material." : ""}`}
+        descripcion={`Sale del censo sin egreso y no cuenta en ninguna estadística. Se puede restituir desde Jefatura.${conserva ? ` ${conserva}` : ""}`}
         tamano="chico"
         cerrarConVelo={!motivo}
         acciones={
@@ -133,6 +133,7 @@ export function useRetirarPorError(p: PacienteDelCenso) {
             como="retirar"
             paciente={p.paciente.nombre}
             cirugias={cirugias}
+            conserva={conserva}
             cambio={cambio}
             motivo={campo}
             listo={!!motivo.trim()}

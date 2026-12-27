@@ -74,8 +74,13 @@ export const abiertasDe = (x: unknown): CirugiaDelEgreso[] =>
     ...lugar(c),
     esHoy: c.es_hoy === true,
     porCerrar: c.por_cerrar === true,
+    ...(c.urgencia === true ? { urgencia: true } : {}),
     material: material(c, (m) => ({ confirmado: m.confirmado === true })),
   }));
+
+/** Las de consulta externa que solo se separan del ingreso (1479). */
+export const separadasDe = (x: unknown) =>
+  crudos(x, "separadas").map((c) => ({ que: lugar(c).que, fecha: texto(c.fecha) }));
 
 /** null: era un egreso repetido y esta vez no quitó nada. */
 export const quitadasDe = (x: unknown): CirugiaQuitada[] | null =>

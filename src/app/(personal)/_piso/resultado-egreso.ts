@@ -8,7 +8,7 @@ import type { LoQueRegreso, RenglonCirugia } from "@/lib/dominio/censo/egreso-co
 
 export interface EgresadoSinCirugia {
   tipo: "egresado";
-  /** Qué deshace «Deshacer»: un egreso, o un registro retirado o anulado (1464). */
+  /** Qué deshace «Deshacer»: un egreso, o un registro retirado o anulado (1479). */
   deshace: "egreso" | "registro";
   /** Hasta cuándo se puede deshacer; null si quien lo hizo no puede. */
   plazo: string | null;
@@ -22,6 +22,8 @@ export interface EgresadoSinCirugia {
   icono: NombreIcono;
   color: ColorSistema;
   seCancelo: RenglonCirugia[];
+  /** La de consulta externa, que no se canceló (1479). */
+  conserva?: string | null;
   /** Cuál egreso o registro se deshace; null si no se sabe o no puede. */
   egreso: string | null;
   /** Material que el proveedor ya había confirmado. */

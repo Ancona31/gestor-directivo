@@ -1,18 +1,18 @@
--- 1464 · Piso: «Retirar por error» y «Anular ingreso» también quitan la cirugía programada (pedido 2026-12-27-124; docs/especificacion/censo.md §10).
--- Número provisional. Va después de la 1461 y de la de Quirófano que hace que app.egreso_quitar_cirugias acepte un registro
--- retirado o anulado con el motivo «registro_error» (cancelada, sin contar como suspendida; la externa solo se separa). Sin ella, esta se detiene.
+-- 1479 · Piso: «Retirar por error» y «Anular ingreso» también quitan la cirugía programada (pedido 2026-12-27-124; docs/especificacion/censo.md §10).
+-- Número provisional. Va después de la 1461 y de la 1475 de Quirófano, que hace que app.egreso_quitar_cirugias acepte un registro
+-- retirado o anulado con el motivo «registro_error». Sin ella, esta se detiene.
 --
 --  · fn_retirar_del_censo hace lo que hacía fn_retirar_por_error y quita la cirugía en el mismo guardado, todo o nada; contesta qué
 --    se quitó. fn_retirar_por_error la llama y contesta lo de siempre. fn_anular_ingreso recibe p_cirugia y hace lo mismo.
+--  · Ángel, 27-dic: la que se pidió dentro del ingreso (piso o urgencia) se cancela como «Registro por error»; la que ya venía de
+--    consulta externa conserva fecha, sala y material y solo se separa. Solo aquí: todo egreso de verdad cancela las dos. Quitar,
+--    separar y regresar lo hace Quirófano (1475), también con la urgencia que antes quitaba 0977: por eso ya se puede deshacer.
+--  · Aunque ya haya pasado su hora y nadie la cerrara: si el registro fue un error, no se pide cerrarla. La tarjeta lo advierte.
 --  · p_cirugia {vistas: [{cirugia_id, sala, fecha, hora}]}: lo que se veía. Si se cancelaría una que no se veía o que cambió, no se
 --    guarda y se dice (hint cirugia_cambio). Así el que no tiene cirugía no lleva ni un toque más. Sin p_cirugia no compara.
 --  · fn_deshacer_registro_error: el jefe, los dos casos; quien anuló, solo lo suyo y en el plazo de anular, contado desde que lo
 --    anuló. La cirugía vuelve a su lugar si sigue libre; si no, queda por programar (app.egreso_regresar_cirugias). fn_restituir_estancia
 --    (Jefatura) la llama.
---  · Ángel, 27-dic: la que ya venía de consulta externa conserva fecha, sala y material y solo se separa del ingreso; la que se pidió
---    dentro de él se cancela como «Registro por error». Solo aquí: todo egreso de verdad cancela las dos. Separarla y volver a
---    ligarla lo hace Quirófano dentro de las mismas funciones; Piso solo sabe por cuáles preguntar (app.registro_error_se_cancela).
---  · La urgencia del ingreso anulado se quita como antes (0977) y no se puede regresar: ahí, «Deshacer» es solo del jefe, como hoy.
 --
 -- Varias unidades: el servicio sale de la sesión en la primera línea y todo se busca dentro de él.
 
@@ -20,28 +20,23 @@
 do $$
 begin
   if position('registro_error' in pg_get_functiondef('app.egreso_quitar_cirugias(uuid, text, text)'::regprocedure)) = 0 then
-    raise exception '1464: falta la migración de Quirófano con la que app.egreso_quitar_cirugias acepta «registro_error» (retirar por error y anular el ingreso). Aplícala antes que esta';
+    raise exception '1479: falta la migración 1475 de Quirófano, con la que app.egreso_quitar_cirugias acepta «registro_error» (retirar por error y anular el ingreso). Aplícala antes que esta';
   end if;
 end $$;
 
--- Por cuáles se pregunta. La de consulta externa sigue como estaba, y la urgencia de un ingreso anulado la quita Quirófano (0977).
-create function app.registro_error_se_cancela(c public.cirugias, p_anular boolean) returns boolean
-language sql immutable set search_path = pg_catalog, public, pg_temp as $$
-  select c.origen = 'piso' or c.origen = 'urgencia' and not p_anular
-$$;
-
-create function app.registro_error_cirugias(p_estancia uuid, p_anular boolean) returns jsonb
+-- Lo que pasaría con cada una: «cirugias», las que se cancelan (por ellas se pregunta); «separadas», las que conservan todo.
+create function app.registro_error_cirugias(p_estancia uuid) returns jsonb
 language plpgsql stable security definer set search_path = pg_catalog, public, pg_temp as $$
 declare
   v_servicio uuid := app.exigir_captura();
 begin
-  return (select coalesce(jsonb_agg(x order by n), '[]')
+  return (select jsonb_build_object('cirugias', coalesce(jsonb_agg(x order by n) filter (where c.origen <> 'externa'), '[]'),
+                                    'separadas', coalesce(jsonb_agg(x order by n) filter (where c.origen = 'externa'), '[]'))
             from jsonb_array_elements(app.egreso_cirugias(p_estancia) -> 'cirugias') with ordinality z (x, n)
-            join public.cirugias c on c.id = (x ->> 'cirugia_id')::uuid and c.servicio_id = v_servicio
-           where app.registro_error_se_cancela(c, p_anular));
+            join public.cirugias c on c.id = (x ->> 'cirugia_id')::uuid and c.servicio_id = v_servicio);
 end $$;
 
-create function app.cirugias_para_retirar(p_estancia uuid, p_anular boolean default false) returns jsonb
+create function app.cirugias_para_retirar(p_estancia uuid) returns jsonb
 language plpgsql stable security definer set search_path = pg_catalog, public, pg_temp as $$
 declare
   v_servicio uuid := app.exigir_captura();
@@ -49,10 +44,10 @@ begin
   if not exists (select from public.estancias e where e.id = p_estancia and e.servicio_id = v_servicio) then
     raise exception 'Paciente no encontrado en el censo' using errcode = 'P0002';
   end if;
-  return jsonb_build_object('cirugias', app.registro_error_cirugias(p_estancia, p_anular));
+  return app.registro_error_cirugias(p_estancia);
 end $$;
-comment on function app.cirugias_para_retirar(uuid, boolean) is
-  'Las cirugías que se cancelan al retirar por error o anular el ingreso, para la tarjeta (1464)';
+comment on function app.cirugias_para_retirar(uuid) is
+  'Las cirugías que se cancelan al retirar por error o anular el ingreso, y las de consulta externa, que solo se separan (1479)';
 
 create function app.registro_error_revisar(p_cirugias jsonb, p_cirugia jsonb) returns void
 language plpgsql immutable set search_path = pg_catalog, pg_temp as $$
@@ -90,11 +85,12 @@ begin
     return jsonb_build_object('estancia_id', e.id, 'repetida', true, 'registro', e.invalidada_en, 'quirofano', null);
   end if;
   e := app.censo_tomar_estancia(p_estancia);
-  perform app.registro_error_revisar(app.registro_error_cirugias(e.id, false), p_cirugia);
+  perform app.registro_error_revisar(app.registro_error_cirugias(e.id) -> 'cirugias', p_cirugia);
   perform app.cerrar_prioritarios_al_salir(e, 'Registro retirado por error');
   update public.pendientes
      set estado = 'cancelado', cerrado_en = now(), cerrado_por = app.personal_actual(),
-         cierre_decision = 'no_aplica', cierre_nota = 'Registro retirado por error'
+         cierre_decision = 'no_aplica', cierre_nota = 'Registro retirado por error',
+         cerrado_al_egreso = coalesce(regla_clave like 'cierre\_%', false)
    where estancia_id = e.id and servicio_id = v_servicio and estado = 'abierto';
   update public.estancias
      set egreso_en = greatest(now(), ingreso_en), egreso_tipo = 'registro_invalido',
@@ -106,7 +102,7 @@ begin
   return jsonb_build_object('estancia_id', e.id, 'repetida', false, 'registro', e.invalidada_en, 'quirofano', v_quirofano);
 end $$;
 comment on function app.fn_retirar_del_censo(uuid, text, jsonb) is
-  'guardado: compara la cirugía que se veía (p_cirugia) y, repetido, no cambia nada. Solo el jefe: retira del censo un registro hecho por error y quita su cirugía programada (1464)';
+  'guardado: compara la cirugía que se veía (p_cirugia) y, repetido, no cambia nada. Solo el jefe: retira del censo un registro hecho por error y quita su cirugía programada (1479)';
 
 create or replace function app.fn_retirar_por_error(p_estancia uuid, p_motivo text) returns public.estancias
 language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
@@ -119,7 +115,7 @@ begin
   return e;
 end $$;
 
--- ── Anular el ingreso (0094, 0593 y 0977, más la cirugía) ────────────────────────────────────────
+-- ── Anular el ingreso (0094 y 0593, más la cirugía) ────────────────────────────────────────
 drop function app.fn_anular_ingreso(uuid, text);
 create function app.fn_anular_ingreso(p_estancia uuid, p_motivo text default null, p_cirugia jsonb default null) returns jsonb
 language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
@@ -130,7 +126,6 @@ declare
   v_min integer;
   v_devuelto boolean := false;
   n integer;
-  v_urgencias integer;
   v_quirofano jsonb;
 begin
   select * into e from public.estancias where id = p_estancia and servicio_id = v_servicio;
@@ -151,12 +146,13 @@ begin
     raise exception 'Ya pasaron % minutos del ingreso; el jefe puede retirarlo por error', v_min
       using errcode = 'P0001';
   end if;
-  perform app.registro_error_revisar(app.registro_error_cirugias(e.id, true), p_cirugia);
+  perform app.registro_error_revisar(app.registro_error_cirugias(e.id) -> 'cirugias', p_cirugia);
 
   perform app.cerrar_prioritarios_al_salir(e, 'Ingreso anulado');
   update public.pendientes
      set estado = 'cancelado', cerrado_en = now(), cerrado_por = app.personal_actual(),
-         cierre_decision = 'no_aplica', cierre_nota = 'Ingreso anulado'
+         cierre_decision = 'no_aplica', cierre_nota = 'Ingreso anulado',
+         cerrado_al_egreso = coalesce(regla_clave like 'cierre\_%', false)
    where estancia_id = e.id and servicio_id = v_servicio and estado = 'abierto';
   get diagnostics n = row_count;
 
@@ -170,8 +166,6 @@ begin
     end if;
   end if;
 
-  -- 0977: no hubo cirugía. Antes de soltarla (después ya no hay urgencia ligada que encontrar).
-  v_urgencias := app.quirofano_anular_urgencia_de_estancia(e.id);
   update public.estancias
      set egreso_en = greatest(now(), ingreso_en), egreso_tipo = 'registro_invalido',
          invalidada_en = now(), invalidada_tipo = 'anulado',
@@ -179,18 +173,15 @@ begin
    where id = e.id and servicio_id = v_servicio returning * into e;
   v_quirofano := app.egreso_quitar_cirugias(e.id, 'registro_error');
   perform app.registro_error_revisar(v_quirofano -> 'quitadas', p_cirugia);
-  -- Lo que ya no estaba vivo (la urgencia que se acaba de quitar, la realizada) se suelta, como antes.
-  update public.cirugias c set estancia_id = null
-   where c.estancia_id = e.id and c.servicio_id = v_servicio and c.origen <> 'piso' and c.estado in ('realizada', 'cancelada');
   return jsonb_build_object('estancia_id', e.id, 'anulada', true, 'repetida', false, 'rol_devuelto', v_devuelto,
                             'pendientes_cancelados', n, 'registro', e.invalidada_en, 'quirofano', v_quirofano,
-                            'se_deshace', v_urgencias = 0 and coalesce(app.puede_deshacer_anulado(e), false), 'deshacer_min', v_min);
+                            'se_deshace', coalesce(app.puede_deshacer_anulado(e), false), 'deshacer_min', v_min);
 end $$;
 comment on function app.fn_anular_ingreso(uuid, text, jsonb) is
-  'Anula el ingreso en sus primeros minutos (quien lo hizo o el jefe) y quita su cirugía programada (1464)';
+  'Anula el ingreso en sus primeros minutos (quien lo hizo o el jefe) y quita su cirugía programada (1479)';
 
 -- ── Deshacer ─────────────────────────────────────────────────────────────────────────────────────
--- El jefe; o quien lo anuló, en el plazo de anular contado desde entonces. Con una urgencia quitada (0977) no: no regresaría.
+-- El jefe; o quien lo anuló, en el plazo de anular contado desde entonces.
 create function app.puede_deshacer_anulado(e public.estancias) returns boolean
 language plpgsql stable security definer set search_path = pg_catalog, public, pg_temp as $$
 declare
@@ -199,11 +190,7 @@ begin
   return e.servicio_id = v_servicio and (app.es_jefe() or (
     e.invalidada_tipo = 'anulado' and e.invalidada_por = app.personal_actual()
     and now() <= e.invalidada_en
-        + make_interval(mins => coalesce((app.config_censo(v_servicio) ->> 'anular_ingreso_min')::integer, 15))
-    and not exists (select from public.cirugia_urgencias u
-                      join public.cirugias c on c.id = u.cirugia_id and c.servicio_id = u.servicio_id
-                     where u.servicio_id = v_servicio and u.unidad_id = e.unidad_id and c.paciente_id = e.paciente_id
-                       and u.anulada_motivo = 'ingreso_anulado' and u.anulada_en = e.invalidada_en)));
+        + make_interval(mins => coalesce((app.config_censo(v_servicio) ->> 'anular_ingreso_min')::integer, 15))));
 end $$;
 
 create function app.fn_deshacer_registro_error(p_estancia uuid, p_registro timestamptz default null) returns jsonb
@@ -212,6 +199,7 @@ declare
   v_servicio uuid := app.exigir_captura();
   e public.estancias;
   v_era public.estancias;
+  v_quirofano jsonb;
   n integer;
 begin
   select * into e from public.estancias where id = p_estancia and servicio_id = v_servicio for no key update;
@@ -247,12 +235,14 @@ begin
        and r.ultimo_orden is not distinct from v_era.rol_previo_orden
        and r.ultimo_personal_id is not distinct from v_era.rol_previo_personal_id;
   end if;
+  -- «Cerrar la cirugía» no se copia: Quirófano lo pone otra vez, abajo, si sigue sin cerrarse (la marca del egreso dejó libre su clave).
   insert into public.pendientes (unidad_id, servicio_id, estancia_id, tipo, descripcion, origen, anterior_id, datos,
                                  creado_por, del_jefe)
   select x.unidad_id, x.servicio_id, x.estancia_id, x.tipo, x.descripcion, 'cadena', x.id,
          x.datos || jsonb_build_object('reabre', 'ingreso_restituido'), app.personal_actual(), x.del_jefe
     from public.pendientes x
    where x.estancia_id = e.id and x.servicio_id = v_servicio and x.estado = 'cancelado' and x.cierre_nota in ('Ingreso anulado', 'Registro retirado por error')
+     and (x.regla_clave is null or x.regla_clave not like 'cierre\_%')
      and not exists (select from public.pendientes s where s.anterior_id = x.id and s.servicio_id = v_servicio and s.tipo = x.tipo)
   on conflict do nothing;
   get diagnostics n = row_count;
@@ -261,11 +251,12 @@ begin
     select * into e from public.estancias where id = e.id and servicio_id = v_servicio;
   end if;
   -- Al final, con el paciente ya en el censo: su cirugía, si su lugar sigue libre, y la externa, si nadie la cambió.
-  return jsonb_build_object('estancia_id', e.id, 'cama', e.cama, 'repetido', false,
-                            'quirofano', app.egreso_regresar_cirugias(e.id));
+  v_quirofano := app.egreso_regresar_cirugias(e.id);
+  perform app.quirofano_pendiente_sin_cierre(c.id) from public.cirugias c where c.estancia_id = e.id and c.servicio_id = v_servicio;
+  return jsonb_build_object('estancia_id', e.id, 'cama', e.cama, 'repetido', false, 'quirofano', v_quirofano);
 end $$;
 comment on function app.fn_deshacer_registro_error(uuid, timestamptz) is
-  'guardado: solo deshace el registro que se veía (p_registro) y no toca lo que otra persona cambió después. Devuelve al censo un registro retirado por error (jefe) o anulado (jefe, o quien lo anuló en el plazo), con su cirugía (1464)';
+  'guardado: solo deshace el registro que se veía (p_registro) y no toca lo que otra persona cambió después. Devuelve al censo un registro retirado por error (jefe) o anulado (jefe, o quien lo anuló en el plazo), con su cirugía (1479)';
 
 create or replace function app.fn_restituir_estancia(p_estancia uuid, p_motivo text default null) returns public.estancias
 language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
@@ -281,9 +272,8 @@ begin
   return e;
 end $$;
 
-revoke all on function app.registro_error_se_cancela(public.cirugias, boolean), app.registro_error_cirugias(uuid, boolean),
-  app.registro_error_revisar(jsonb, jsonb), app.puede_deshacer_anulado(public.estancias),
-  app.cirugias_para_retirar(uuid, boolean), app.fn_retirar_del_censo(uuid, text, jsonb), app.fn_anular_ingreso(uuid, text, jsonb),
+revoke all on function app.registro_error_cirugias(uuid), app.registro_error_revisar(jsonb, jsonb), app.puede_deshacer_anulado(public.estancias),
+  app.cirugias_para_retirar(uuid), app.fn_retirar_del_censo(uuid, text, jsonb), app.fn_anular_ingreso(uuid, text, jsonb),
   app.fn_deshacer_registro_error(uuid, timestamptz) from public, anon, authenticated, service_role;
-grant execute on function app.cirugias_para_retirar(uuid, boolean), app.fn_retirar_del_censo(uuid, text, jsonb),
+grant execute on function app.cirugias_para_retirar(uuid), app.fn_retirar_del_censo(uuid, text, jsonb),
   app.fn_anular_ingreso(uuid, text, jsonb), app.fn_deshacer_registro_error(uuid, timestamptz) to authenticated;

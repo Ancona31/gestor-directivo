@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Después de retirar por error o anular el ingreso (1464): si se canceló su cirugía, la tarjeta «Se canceló» con «Deshacer»; si no,
+ * Después de retirar por error o anular el ingreso (1479): si se canceló su cirugía, la tarjeta «Se canceló» con «Deshacer»; si no,
  * el aviso de siempre, también con «Deshacer» para quien puede.
  */
 import { useTransition } from "react";
@@ -14,6 +14,7 @@ import {
   type CirugiaDelEgreso,
 } from "@/lib/dominio/censo/egreso-con-cirugia";
 import {
+  loQueConserva,
   MOTIVO_REGISTRO_POR_ERROR,
   plazoDelRegistro,
   textosDelRegistro,
@@ -85,6 +86,7 @@ export function useRegistroQuitado() {
     vistas: readonly CirugiaDelEgreso[],
   ) => {
     const { hecho } = textosDelRegistro(como);
+    const conserva = loQueConserva(r.separadas);
     const registro = r.seDeshace ? r.registro : null;
     const quitadas =
       r.quitadas ??
@@ -95,8 +97,9 @@ export function useRegistroQuitado() {
     if (!quitadas.length) {
       piso.avisar({
         titulo: hecho,
-        mensaje:
-          como === "retirar"
+        mensaje: conserva
+          ? `${p.paciente.nombre} · ${conserva}`
+          : como === "retirar"
             ? `${p.paciente.nombre} · se restituye en Jefatura › Servicio`
             : `${p.paciente.nombre} · no cuenta en el censo ni en ninguna estadística`,
         icono: "deshacer",
@@ -121,6 +124,7 @@ export function useRegistroQuitado() {
       icono: "documento",
       color: "gris",
       seCancelo: loQueSeCancelo(quitadas, MOTIVO_REGISTRO_POR_ERROR),
+      conserva,
       egreso: registro,
       confirmados: vistas.flatMap((c) => (c.material?.confirmado ? [c.material.que] : [])),
     });

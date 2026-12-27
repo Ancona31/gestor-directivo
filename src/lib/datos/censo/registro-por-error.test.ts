@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
-import { plazoDelRegistro, textosDelRegistro } from "@/lib/dominio/censo/registro-por-error";
+import { loQueSeCancela } from "@/lib/dominio/censo/egreso-con-cirugia";
+import {
+  loQueConserva,
+  plazoDelRegistro,
+  textosDelRegistro,
+} from "@/lib/dominio/censo/registro-por-error";
 import { anularIngresoReciente } from "./ingreso-completo";
 import {
   anularIngreso,
@@ -39,13 +44,16 @@ const ABIERTA = {
 };
 const CAMBIO = { code: "P0001", message: "Su cirugía programada cambió.", hint: "cirugia_cambio" };
 
-describe("retirar por error y anular el ingreso (1464)", () => {
+describe("retirar por error y anular el ingreso (1479)", () => {
   it("retirar manda el motivo y lo que se veía, y contesta qué se canceló", async () => {
     const f = clienteFalso({
       fn_retirar_del_censo: {
         data: {
           registro: REGISTRO,
-          quirofano: { quitadas: [{ que: "Placa de tobillo", ...LUGAR, material: null }] },
+          quirofano: {
+            quitadas: [{ que: "Placa de tobillo", ...LUGAR, material: null }],
+            separadas: [{ cirugia_id: CIRUGIA, que: "Clavo", fecha: LUGAR.fecha }],
+          },
         },
       },
     });
@@ -64,6 +72,7 @@ describe("retirar por error y anular el ingreso (1464)", () => {
       hecho: true,
       registro: REGISTRO,
       quitadas: [{ que: "Placa de tobillo", ...LUGAR, material: null }],
+      separadas: [{ que: "Clavo", fecha: LUGAR.fecha }],
       seDeshace: true,
       minutos: null,
     });
@@ -72,12 +81,14 @@ describe("retirar por error y anular el ingreso (1464)", () => {
   it("si se cancelaría una que no se veía, no guarda y contesta cuáles son", async () => {
     const f = clienteFalso({
       fn_anular_ingreso: { error: CAMBIO },
-      cirugias_para_retirar: { data: { cirugias: [ABIERTA] } },
+      cirugias_para_retirar: {
+        data: { cirugias: [ABIERTA], separadas: [{ que: "Clavo", fecha: null }] },
+      },
     });
     const r = await anularIngreso(f.cliente, ESTANCIA);
     expect(f.llamadas).toEqual([
       ["fn_anular_ingreso", expect.objectContaining({ p_cirugia: { vistas: [] } })],
-      ["cirugias_para_retirar", { p_estancia: ESTANCIA, p_anular: true }],
+      ["cirugias_para_retirar", { p_estancia: ESTANCIA }],
     ]);
     expect(r).toEqual({
       hecho: false,
@@ -91,6 +102,7 @@ describe("retirar por error y anular el ingreso (1464)", () => {
           material: { que: "Placa", confirmado: true },
         },
       ],
+      separadas: [{ que: "Clavo", fecha: null }],
     });
   });
 
@@ -110,7 +122,7 @@ describe("retirar por error y anular el ingreso (1464)", () => {
     const f = clienteFalso({});
     await expect(retirarDelCenso(f.cliente, ESTANCIA, "  ")).rejects.toThrow("Escribe el motivo.");
     await expect(retirarDelCenso(f.cliente, "x", "Duplicado")).rejects.toThrow("paciente");
-    await expect(leerCirugiasDelRegistro(f.cliente, "x", false)).rejects.toThrow("paciente");
+    await expect(leerCirugiasDelRegistro(f.cliente, "x")).rejects.toThrow("paciente");
     await expect(deshacerRegistro(f.cliente, ESTANCIA, null)).rejects.toThrow("Jefatura");
     await expect(deshacerRegistro(f.cliente, ESTANCIA, "ayer")).rejects.toThrow("Jefatura");
     expect(f.llamadas).toEqual([]);
@@ -153,6 +165,20 @@ describe("retirar por error y anular el ingreso (1464)", () => {
       cama: "341",
       cirugias: [{ resultado: "por_programar", motivo: "ocupado" }],
     });
+  });
+
+  it("la de consulta externa: qué conserva; la urgencia, sin lugar, no se dice «por programar»", async () => {
+    expect(loQueConserva([])).toBeNull();
+    expect(loQueConserva([{ que: "Clavo", fecha: LUGAR.fecha }])).toBe(
+      "Su cirugía del lunes 4 de enero viene de consulta externa: conserva su fecha, su sala y su material.",
+    );
+    expect(loQueConserva([{ que: "Clavo", fecha: null }])).toBe(
+      "Clavo viene de consulta externa: no se cancela.",
+    );
+    const urgencia = { ...ABIERTA, sala: null, fecha: null, hora: null, urgencia: true };
+    const f = clienteFalso({ cirugias_para_retirar: { data: { cirugias: [urgencia] } } });
+    const { cirugias } = await leerCirugiasDelRegistro(f.cliente, ESTANCIA);
+    expect(loQueSeCancela(cirugias)[0]?.detalle).toBe("De urgencia: sale de la guardia");
   });
 
   it("los textos de la tarjeta y el plazo de quien lo quitó", () => {

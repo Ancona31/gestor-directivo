@@ -1,20 +1,17 @@
 /**
- * Un registro hecho por error (1464): «Retirar por error» (el jefe) y «Anular ingreso» (quien ingresó, en sus primeros minutos)
+ * Un registro hecho por error (1479): «Retirar por error» (el jefe) y «Anular ingreso» (quien ingresó, en sus primeros minutos)
  * sacan al paciente del censo sin egreso y, en el mismo guardado, cancelan la cirugía que se pidió en él. La que ya venía de
- * consulta externa conserva fecha, sala y material. Quién puede, hasta cuándo y qué se quita lo decide la base.
+ * consulta externa solo se separa: conserva fecha, sala y material. Quién puede, hasta cuándo y qué se quita lo decide la base.
  */
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import { conUnReintento } from "@/lib/datos/errores";
-import type {
-  CirugiaDelEgreso,
-  CirugiaDeRegreso,
-  CirugiaVista,
-} from "@/lib/dominio/censo/egreso-con-cirugia";
-import type { RegistroQuitado } from "@/lib/dominio/censo/registro-por-error";
+import type { CirugiaDeRegreso, CirugiaVista } from "@/lib/dominio/censo/egreso-con-cirugia";
+import type { CirugiasDelRegistro, RegistroQuitado } from "@/lib/dominio/censo/registro-por-error";
 import {
   abiertasDe,
   quitadasDe,
   regresadasDe,
+  separadasDe,
   vistasParaLaBase,
   vistasValidas,
 } from "./egreso-con-cirugia";
@@ -35,18 +32,17 @@ const exigirPaciente = (estanciaId: string) => {
     throw new ErrorCenso("dato_invalido", "No se reconoce al paciente.");
 };
 
-/** Las que se cancelarían: para enseñarlas antes de confirmar. */
+/** Las que se cancelarían y las que solo se separan: para decirlo antes de confirmar. */
 export async function leerCirugiasDelRegistro(
   cliente: ClienteSupabase,
   estanciaId: string,
-  anular: boolean,
-): Promise<CirugiaDelEgreso[]> {
+): Promise<CirugiasDelRegistro> {
   exigirPaciente(estanciaId);
   const { data, error } = await cliente
     .schema("app")
-    .rpc("cirugias_para_retirar", { p_estancia: estanciaId, p_anular: anular });
+    .rpc("cirugias_para_retirar", { p_estancia: estanciaId });
   if (error) throw errorCenso(error);
-  return abiertasDe(data);
+  return { cirugias: abiertasDe(data), separadas: separadasDe(data) };
 }
 
 /** Se cancelaría una que no se veía, o cambió: no se guardó nada; se contesta lo que hay ahora. */
@@ -61,16 +57,14 @@ async function quitar(
 ): Promise<RegistroQuitado> {
   const { data, error } = await conUnReintento(guardar);
   if (error?.hint === "cirugia_cambio")
-    return {
-      hecho: false,
-      cirugias: await leerCirugiasDelRegistro(cliente, estanciaId, anular),
-    };
+    return { hecho: false, ...(await leerCirugiasDelRegistro(cliente, estanciaId)) };
   if (error) throw errorCenso(error);
   const r = data as Contestado | null;
   return {
     hecho: true,
     registro: r?.registro ?? null,
     quitadas: quitadasDe(r?.quirofano),
+    separadas: separadasDe(r?.quirofano),
     // Al jefe la base siempre lo deja; a quien anuló se lo contesta.
     seDeshace: !anular || r?.se_deshace === true,
     minutos: r?.deshacer_min ?? null,

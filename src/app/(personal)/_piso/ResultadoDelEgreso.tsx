@@ -108,6 +108,9 @@ export function ResultadoDelEgreso() {
         {egresado?.seCancelo.length ? (
           <RenglonesCirugia titulo="Se canceló" renglones={egresado.seCancelo} />
         ) : null}
+        {egresado?.conserva ? (
+          <p className="mx-1.5 text-subencabezado text-texto-secundario">{egresado.conserva}</p>
+        ) : null}
         {regreso?.cirugia ? (
           <RenglonesCirugia
             titulo={regreso.cirugia.titulo}

@@ -5,6 +5,7 @@
  * el motivo; con él, la hoja «Egreso» dice qué se cancela y se confirma. Lo que falte (unidad, servicio, pendientes) se pregunta en
  * medio, en el embudo de siempre. Cancelar no cambia nada: la base quita la cirugía en el mismo guardado del egreso, y no antes.
  */
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useId, useMemo, useRef, type ReactNode } from "react";
 import { useReloj } from "@/componentes/RelojDelHospital";
@@ -17,6 +18,7 @@ import {
   Lista,
   TarjetaModal,
   clases,
+  clasesBoton,
   type NombreIcono,
 } from "@/componentes/ui";
 import { egresarAccion } from "@/app/(personal)/censo/[estancia]/acciones-salidas";
@@ -41,6 +43,7 @@ import {
 } from "@/lib/dominio/censo/egreso-con-cirugia";
 import { fechaLarga } from "@/lib/dominio/quirofano/dia";
 import { noSabemos } from "@/lib/navegacion/acciones";
+import { RUTA_CIERRE } from "@/lib/navegacion/bloques";
 import type { LoVistoDelEmbudo } from "@/lib/dominio/censo/lo-visto";
 import { YA_ESTABA_EGRESADO } from "@/lib/dominio/censo/salidas";
 import {
@@ -53,7 +56,7 @@ import {
 } from "./EmbudosSalida";
 import { EmbudoPasos, type ControlDelPaso, type ResultadoGuardado } from "./EmbudoPasos";
 import { FotoFormato } from "./FotoFormato";
-import { Cancelar, Encabezado, PorCerrar, cajaDesplazable, pieFijo } from "./PiezasDeLaAlerta";
+import { Cancelar, Encabezado, cajaDesplazable, pieFijo } from "./PiezasDeLaAlerta";
 import { RenglonesCirugia } from "./RenglonesCirugia";
 import {
   AHORA_EGRESO,
@@ -290,7 +293,6 @@ function Tarjeta({
             paciente={p.nombre}
             cirugia={principal}
             idTitulo={idTitulo}
-            antes="Antes de egresarlo"
             alCancelar={c.cerrar}
           />
         ) : hoja ? (
@@ -308,6 +310,42 @@ function Tarjeta({
         )}
       </div>
     </TarjetaModal>
+  );
+}
+
+/** Ya pasó su hora y nadie la cerró: primero se dice si se operó. */
+function PorCerrar({
+  paciente,
+  cirugia,
+  idTitulo,
+  alCancelar,
+}: {
+  paciente: string;
+  cirugia: CirugiaDelEgreso;
+  idTitulo: string;
+  alCancelar: () => void;
+}) {
+  return (
+    <>
+      <div data-desplazable className={cajaDesplazable}>
+        <Encabezado id={idTitulo} titulo={tituloDeLaAlerta(cirugia)}>
+          {detalleDeLaAlerta(paciente, cirugia)}
+        </Encabezado>
+        <p className="px-1 text-cuerpo text-texto">
+          Puede que ya lo operaran. Antes de egresarlo, cierra la cirugía. Si no se operó, ahí mismo
+          lo dices.
+        </p>
+      </div>
+      <div className={pieFijo}>
+        <Link
+          href={`${RUTA_CIERRE}/${cirugia.id}`}
+          className={clasesBoton({ ancho: "completo", tamano: "grande", forma: "redondeada" })}
+        >
+          Cerrar la cirugía
+        </Link>
+        <Cancelar texto="No cambia nada" alCancelar={alCancelar} />
+      </div>
+    </>
   );
 }
 

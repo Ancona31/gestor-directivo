@@ -46,7 +46,7 @@ const SIN_LLAMADA_EN_SRC = {
     "la app llama a fn_regresar_al_censo (1461), que además dice qué pasó con la cirugía; esta la llama por " +
     "dentro y sigue concedida para la versión de la app que aún corre mientras se publica",
   fn_retirar_por_error:
-    "la app llama a fn_retirar_del_censo (1464), que además dice qué cirugía se canceló; esta la llama por " +
+    "la app llama a fn_retirar_del_censo (1479), que además dice qué cirugía se canceló; esta la llama por " +
     "dentro y sigue concedida para la versión de la app que aún corre mientras se publica",
   fn_guardar_compromiso: MESA_RETIRO,
 };

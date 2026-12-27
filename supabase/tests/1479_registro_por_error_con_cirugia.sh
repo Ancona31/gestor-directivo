@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Retirar por error, anular el ingreso y deshacerlo (1464) a la vez que otra persona toca su cirugía: dos conexiones psql de verdad y
+# Retirar por error, anular el ingreso y deshacerlo (1479) a la vez que otra persona toca su cirugía: dos conexiones psql de verdad y
 # las funciones que llama la pantalla de Piso. Quien llega segundo espera a que el primero termine de guardar.
-# Uso: BD_LOCAL=<base> supabase/tests/1464_registro_por_error_con_cirugia.sh   (la base ya con migraciones)
+# Uso: BD_LOCAL=<base> supabase/tests/1479_registro_por_error_con_cirugia.sh   (la base ya con migraciones)
 # Crea una unidad con ids al azar y la borra al terminar (lib/barrer_unidades.sql). Todo inventado.
 #
 #   a) otra persona programa en ese lugar y, mientras, se deshace: la otra se queda y la del paciente espera fecha.
@@ -84,7 +84,7 @@ do \$x\$
 declare e public.estancias; v_e uuid; c uuid; p uuid; v timestamptz := app.instante_en_unidad('$U', '$D', 480);
 begin
   v_e := (app.fn_ingresar_paciente(p_clave_idempotencia => gen_random_uuid(),
-    p_nombre_completo => 'Registro Ficticio $N', p_via_ingreso => 'urgencias', p_nss => (9801464500 + $N)::text, p_agregado => '1M1990OR',
+    p_nombre_completo => 'Registro Ficticio $N', p_via_ingreso => 'urgencias', p_nss => (9801479500 + $N)::text, p_agregado => '1M1990OR',
     p_diagnostico_cie10 => 'T14.2', p_diagnostico_texto => 'Fractura ficticia', p_ingreso_en => now() - interval '2 days',
     p_comorbilidades => '{}', p_sin_alergias_conocidas => true, p_anticoagulante => false, p_requiere_protocolo => ${PROTOCOLO:-false}) ->> 'estancia_id')::uuid;
   select * into e from public.estancias where id = v_e;
@@ -103,7 +103,7 @@ select current_setting('mi.fila');
 SQL
   } | q | tail -1)"
   EXT="$(q -c "with p as (insert into public.pacientes (unidad_id, servicio_id, nss, agregado, nombre_completo)
-      values ('$U', '$S', '$((9801464700 + N))', '1M1990OR', 'Externa Ficticia $N') returning id)
+      values ('$U', '$S', '$((9801479700 + N))', '1M1990OR', 'Externa Ficticia $N') returning id)
     insert into public.cirugias (unidad_id, servicio_id, paciente_id, origen, procedimiento_planeado_cie9, procedimiento_planeado_texto, diagnostico_cie10, diagnostico_texto)
     select '$U', '$S', id, 'externa', '47.09', 'De prueba', 'S72.0', 'Fractura ficticia' from p returning id")"
   # Lo que se veía al abrir la tarjeta.

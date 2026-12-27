@@ -43,6 +43,8 @@ export type PasoDeshacer =
       ref: RefMs;
       lugar: LugarMs;
       duracionMin: number;
+      /** 1455: volvió a suspendida; regresarla a su lugar es reprogramarla (`ref`, su cirugía). */
+      suspendida?: boolean;
       antes?: Antes | null;
     }
   | {
@@ -91,7 +93,13 @@ interface DelLugar {
 /** La operación que deshace un paso (lo que se manda a la capa de datos). */
 export type OperacionMs =
   | ({ op: "desprogramar"; programacionId: string } & DelLugar)
-  | ({ op: "programar"; ref: RefMs; lugar: LugarMs; duracionMin: number } & DelLugar)
+  | ({
+      op: "programar";
+      ref: RefMs;
+      lugar: LugarMs;
+      duracionMin: number;
+      suspendida?: boolean;
+    } & DelLugar)
   | ({ op: "mover"; programacionId: string; lugar: LugarMs } & DelLugar)
   | {
       op: "ordenarTurno";
@@ -128,6 +136,7 @@ export function inverso(paso: PasoDeshacer): OperacionMs {
         ref: paso.ref,
         lugar: paso.lugar,
         duracionMin: paso.duracionMin,
+        suspendida: paso.suspendida,
         visto: EN_LA_COLA,
         deshacer: paso.antes,
       };
@@ -215,6 +224,9 @@ interface Contestado {
   prestamoId?: unknown;
   programacionId?: unknown;
   cambio?: boolean;
+  /** Al quitarle la fecha, volvió a suspendida (y su cirugía). */
+  suspendida?: boolean;
+  cirugiaId?: string | null;
 }
 
 /**
@@ -245,6 +257,9 @@ export function completarPaso(paso: PasoDeshacer, resultado: object): PasoDeshac
       return {
         ...paso,
         programacionId: paso.programacionId || id,
+        ...(r.suspendida && r.cirugiaId
+          ? { suspendida: true, ref: { tipo: "cirugia", id: r.cirugiaId } }
+          : {}),
         lugar: tenia ?? paso.lugar,
         duracionMin: antes?.tiempo ?? paso.duracionMin,
         antes,

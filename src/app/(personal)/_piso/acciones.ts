@@ -63,12 +63,8 @@ import {
   type TareaPreparacion,
   type YaHecho,
 } from "@/lib/dominio/censo";
-import type {
-  CirugiaDelEgreso,
-  CirugiaDeRegreso,
-  CirugiaVista,
-} from "@/lib/dominio/censo/egreso-con-cirugia";
-import type { RegistroQuitado } from "@/lib/dominio/censo/registro-por-error";
+import type { CirugiaDeRegreso, CirugiaVista } from "@/lib/dominio/censo/egreso-con-cirugia";
+import type { CirugiasDelRegistro, RegistroQuitado } from "@/lib/dominio/censo/registro-por-error";
 
 /**
  * Operaciones de un toque de las pantallas del piso. Corren con la sesión de quien toca
@@ -386,7 +382,7 @@ export async function reasignarAccion(estanciaId: string, medicoId: string): Pro
 
 /**
  * Solo el jefe, con motivo: retira al paciente del censo por error, con la cirugía que se pidió en ese ingreso. `vistas`: las que
- * enseñó la tarjeta; si hay otra, no guarda y la contesta (1464).
+ * enseñó la tarjeta; si hay otra, no guarda y la contesta (1479).
  */
 export async function retirarPorErrorAccion(
   estanciaId: string,
@@ -396,14 +392,14 @@ export async function retirarPorErrorAccion(
   return conCaptura((c) => retirarDelCenso(c, estanciaId, motivo, vistas));
 }
 
-/** Las cirugías que se cancelan al retirarlo, para enseñarlas antes (1464). Solo lee. */
+/** Las cirugías que se cancelan al retirarlo y las que conservan su lugar, para decirlo antes (1479). Solo lee. */
 export async function leerCirugiasDelRegistroAccion(
   estanciaId: string,
-): Promise<Resultado<CirugiaDelEgreso[]>> {
-  return conCaptura((c) => leerCirugiasDelRegistro(c, estanciaId, false), false);
+): Promise<Resultado<CirugiasDelRegistro>> {
+  return conCaptura((c) => leerCirugiasDelRegistro(c, estanciaId), false);
 }
 
-/** «Deshacer» de «Retirar por error» y de «Anular ingreso»: contesta su cama y qué pasó con su cirugía (1464). */
+/** «Deshacer» de «Retirar por error» y de «Anular ingreso»: contesta su cama y qué pasó con su cirugía (1479). */
 export async function deshacerRegistroAccion(
   estanciaId: string,
   registro: string | null,
