@@ -3,10 +3,14 @@ import type { SesionJefe } from "@/lib/datos/jefatura/comun";
 import { TOKEN_ENLACE } from "@/lib/dominio/quirofano/acta-colegiada";
 
 const rpcPrivilegiado = vi.fn();
+const bajar = vi.fn(async (ruta: string) => ({ data: new Blob([ruta]) }));
 vi.mock("./cliente", () => ({
-  clientePrivilegiado: () => ({ schema: () => ({ rpc: rpcPrivilegiado }) }),
+  clientePrivilegiado: () => ({
+    schema: () => ({ rpc: rpcPrivilegiado }),
+    storage: { from: () => ({ download: bajar }) },
+  }),
 }));
-const { enlaceDeLaTele, enlaceDelPaciente, leerLaTele, tokenDeLaTele } =
+const { enlaceDeLaTele, enlaceDelPaciente, imagenDeLaTele, leerLaTele, tokenDeLaTele } =
   await import("./enlace-de-la-tele");
 const { tokenDelDia } = await import("./enlace-del-dia");
 const { versionDePimienta } = await import("./pimienta");
@@ -34,6 +38,23 @@ describe("la dirección de la tele (1432)", () => {
   it("el token tiene forma fija y no abre otra cosa", () => {
     expect(tokenDeLaTele(ID, BYTES)).toMatch(TOKEN_ENLACE);
     expect(tokenDeLaTele(ID, BYTES)).not.toBe(tokenDelDia(ID, BYTES));
+  });
+
+  it("la imagen: solo una que esa tele enseña, y de la ruta que dio la base", async () => {
+    const token = tokenDeLaTele(ID, BYTES);
+    const ruta = `${ID}/anuncio-${ID}.jpg`;
+    const con = (r: string) => ({ data: { anuncios: [{ imagen: ID, ruta: r }] }, error: null });
+    rpcPrivilegiado.mockResolvedValue(con(ruta));
+    expect(new TextDecoder().decode((await imagenDeLaTele(token, null, ID))!)).toBe(ruta);
+    expect(await imagenDeLaTele(token, null, "otra")).toBeNull();
+    rpcPrivilegiado.mockResolvedValue(con("otra/cosa.jpg"));
+    expect(await imagenDeLaTele(token, null, ID)).toBeNull();
+    rpcPrivilegiado.mockResolvedValue({ data: { estado: "no_disponible" }, error: null });
+    expect(await imagenDeLaTele(token, null, ID)).toBeNull();
+    rpcPrivilegiado.mockClear();
+    expect(await imagenDeLaTele("x", null, ID)).toBeNull();
+    expect(rpcPrivilegiado).not.toHaveBeenCalled();
+    expect(bajar).toHaveBeenCalledTimes(1);
   });
 
   it("arma la vigente y a la base solo le manda la huella de la nueva", async () => {

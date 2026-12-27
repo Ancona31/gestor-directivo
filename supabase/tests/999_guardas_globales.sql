@@ -504,6 +504,19 @@ begin
     ('app.atencion_identidad(uuid)', '{}'),
     ('app.atencion_documento(bytea, text)', '{service_role}'),
     ('app.fn_textos_de_incapacidad(jsonb, jsonb, uuid)', '{authenticated}'),
+    -- 1447: los anuncios de la tele.
+    ('app.ruta_de_anuncio(uuid, uuid)', '{}'),
+    ('app.puede_con_anuncio(text)', '{authenticated}'),
+    ('app.configurar_almacenamiento_anuncios()', '{}'),
+    ('app.fn_anuncio(uuid, jsonb, jsonb, uuid)', '{authenticated}'),
+    ('app.fn_anuncio_del_dia(boolean, jsonb, uuid)', '{authenticated}'),
+    -- 1451: Quejas y cambio de médico.
+    ('app.atencion_queja(bytea, uuid, uuid, text, date)', '{service_role}'),
+    ('app.atencion_cambio_de_medico(bytea, uuid, uuid, text, bytea, integer)', '{service_role}'),
+    ('app.atencion_turno_queja(bytea, uuid, uuid)', '{service_role}'),
+    ('app.atencion_su_queja(bytea, uuid, uuid)', '{service_role}'),
+    ('app.atencion_quejas_del_mes(date)', '{authenticated}'),
+    ('app.fn_descartar_queja(uuid, boolean, jsonb, uuid)', '{authenticated}'),
     ('app.fn_enlace_del_paciente(text, uuid, bytea, integer, uuid)', '{authenticated}'),
     ('app.fn_contestar_caso(uuid, text, text, uuid)', '{authenticated}'),
     ('app.fn_respuestas_de_atencion(jsonb, jsonb, uuid)', '{authenticated}'),
@@ -1600,6 +1613,11 @@ begin
     ('app.fn_cambiar_guardia(uuid, uuid, jsonb, uuid, date)', '{authenticated}'),
     -- 1437 · Acceso: el periodo completo de la rotación, desde la ficha.
     ('app.suple_ese_dia(uuid, uuid, date)', '{}'),
+    -- 1450 · Agenda: el suplente cuenta solo dentro de su rotación.
+    ('app.agenda_visto_de_guardia(uuid, date, jsonb)', '{}'),
+    ('app.ausencia_antes_de(uuid, uuid, bigint, text, date)', '{}'),
+    ('app.rota_ese_dia(uuid, uuid, date)', '{}'),
+    ('app.falto_ese_dia(uuid, uuid, date)', '{}'),
     ('app.fn_cambiar_periodo(uuid, boolean, date, date, jsonb, uuid)', '{authenticated}'),
     ('app.fn_deshacer_reactivacion(uuid, jsonb, uuid)', '{authenticated}'),
     ('app.fn_rechazar_solicitudes(uuid[], jsonb)', '{authenticated}'),
@@ -2324,6 +2342,9 @@ begin
     -- 1446 · Suplente de fuera: piezas internas.
     ('app.es_de_fuera(uuid)', '{}'),
     ('app.suplente_de_fuera(personal, jsonb)', '{}'),
+    -- 1448 · Suplente de fuera en Quirófano: piezas internas.
+    ('app.opera_ese_dia(uuid, uuid, date)', '{}'),
+    ('app.cirujano_para_elegir(personal)', '{}'),
     ('app.agenda_evento_datos(eventos_servicio)', '{}'),
     ('app.agenda_evento_sin_dia(eventos_servicio,date,jsonb)', '{}'),
     ('app.agenda_exigir_datos(jsonb,text[],boolean)', '{}'),
@@ -2428,11 +2449,11 @@ begin
   end if;
   execute $q$
     select string_agg(id, ', ') from storage.buckets
-     where id in ('evidencia', 'snapshots', 'temporal', 'respaldos', 'identidad') and public$q$ into culpables;
+     where id in ('evidencia', 'snapshots', 'temporal', 'respaldos', 'identidad', 'anuncios') and public$q$ into culpables;
   assert culpables is null, 'Buckets de la app públicos: ' || culpables;
   execute $q$select count(*)::text from storage.buckets
-               where id in ('evidencia', 'snapshots', 'temporal', 'respaldos', 'identidad')$q$ into culpables;
-  assert culpables = '5', 'Faltan buckets de la app (hay ' || culpables || ' de 5)';
+               where id in ('evidencia', 'snapshots', 'temporal', 'respaldos', 'identidad', 'anuncios')$q$ into culpables;
+  assert culpables = '6', 'Faltan buckets de la app (hay ' || culpables || ' de 6)';
 
   select string_agg(p.polname, ', ') into culpables
     from pg_policy p
@@ -2472,7 +2493,9 @@ begin
 
   create temp table servicio_permitido (tabla text, columna text, privilegio text) on commit drop;
   insert into servicio_permitido values
-    ('archivos', 'id', 'SELECT'), ('archivos', 'bucket', 'SELECT'), ('archivos', 'ruta', 'SELECT');
+    ('archivos', 'id', 'SELECT'), ('archivos', 'bucket', 'SELECT'), ('archivos', 'ruta', 'SELECT'),
+    ('atencion_anuncios', 'servicio_id', 'SELECT'), ('atencion_anuncios', 'imagen', 'SELECT'),
+    ('atencion_anuncios', 'retirado', 'SELECT'), ('atencion_anuncios', 'actualizado_en', 'SELECT');
 
   select string_agg(format('%s.%s %s', c.relname, a.attname, p.privilegio), ', ' order by 1) into culpables
     from pg_class c join pg_namespace n on n.oid = c.relnamespace
