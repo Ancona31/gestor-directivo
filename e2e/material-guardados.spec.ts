@@ -68,10 +68,10 @@ const aviso = (page: Page) =>
     .last();
 const renglon = (page: Page, cual: "ahora" | "tuyo") =>
   aviso(page).locator(`[data-choque-renglon="${cual}"]`);
-/** La tarjeta salió, con quién y cuándo. */
+/** La tarjeta salió, con quién, a qué hora y hace cuánto. */
 async function avisa(page: Page, titulo: string, quien: string) {
   await expect(aviso(page).getByRole("heading", { name: titulo })).toBeVisible({ timeout: 20_000 });
-  await expect(renglon(page, "ahora")).toContainText(new RegExp(`${quien} · .*hace`));
+  await expect(renglon(page, "ahora")).toContainText(new RegExp(`${quien} · \\d\\d:\\d\\d, hace`));
 }
 const elegir = (page: Page, boton: string) =>
   aviso(page).getByRole("button", { name: boton, exact: true }).click();
