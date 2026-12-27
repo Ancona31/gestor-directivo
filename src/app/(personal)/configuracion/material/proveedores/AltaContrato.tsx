@@ -188,7 +188,7 @@ export function AltaContrato({
     const lista: GrupoParaContrato[] = [
       ...Object.entries(elegidos).map(([nombre, e]) => ({
         nombre,
-        claves: disponibles.find((d) => d.nombre === nombre)?.claves.map((c) => c.clave) ?? [],
+        claves: disponibles.find((d) => d.nombre === nombre)?.completas ?? [],
         pasar: e.pasar,
       })),
       ...nuevos.map((n) => ({
@@ -739,6 +739,7 @@ function ElegirGrupos({
               grupo: {
                 nombre: n.nombre,
                 claves: n.claves.map((c) => ({ ...c, tipoClave: null })),
+                completas: n.claves.map((c) => c.clave),
                 deEmpresa: "",
                 enContrato: false,
                 duenos,

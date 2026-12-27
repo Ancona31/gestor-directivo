@@ -10,6 +10,7 @@
 import { juntarTextos, type Choque } from "@/lib/dominio/guardado";
 import { comparable, limpiarTexto } from "./claves";
 import { fechaCorta } from "./contratos";
+import { claveCompleta, unicaDe, type Terminaciones } from "./terminaciones";
 import { rangoDeDiametro, rangoDeLongitud } from "./rangos";
 import {
   clavesDeJuegoDe,
@@ -45,6 +46,8 @@ export interface EstadoEnLista {
 export interface RenglonPedido {
   tipo: "pieza" | "juego";
   clave: string | null;
+  /** «.00.01»; vacío: no se eligió o la clave no lleva (1458). */
+  terminacion: string;
   juegoId: string | null;
   /** Ya con su medida: «Clavillo de Kirschner liso 2.0 mm». */
   nombre: string;
@@ -189,6 +192,7 @@ export function renglonesPedidosDe(v: unknown): RenglonPedido[] {
   return objetos(v).map((r) => ({
     tipo: r.tipo === "juego" ? "juego" : "pieza",
     clave: textoONulo(r.clave),
+    terminacion: texto(r.terminacion),
     juegoId: textoONulo(r.juego_id),
     nombre: texto(r.nombre),
     medida: textoONulo(r.medida),
@@ -335,6 +339,8 @@ export interface PiezaBorrador {
   uid: string;
   tipo: "pieza" | "juego";
   clave: string | null;
+  /** null: no se ha elegido (si su contrato trae una sola, es esa); vacío: ya se pidió sin decirla. */
+  terminacion: string | null;
   juegoId: string | null;
   nombre: string;
   medida: string | null;
@@ -372,6 +378,7 @@ const deSistema = (r: RenglonSistema): PiezaBorrador => ({
   uid: uid(),
   tipo: r.tipo,
   clave: r.tipo === "pieza" ? r.clave : null,
+  terminacion: null,
   juegoId: r.tipo === "juego" ? r.juegoId : null,
   nombre: nombreDeRenglon(r),
   medida: r.tipo === "pieza" ? r.medida : null,
@@ -418,6 +425,7 @@ export function borradorDePedido(p: PedidoMaterial | null): PedidoBorrador {
         uid: uid(),
         tipo: r.tipo,
         clave: r.clave,
+        terminacion: r.terminacion,
         juegoId: r.juegoId,
         nombre: r.nombre,
         medida: r.medida,
@@ -472,6 +480,7 @@ export function agregarPieza(o: OpcionBorrador, c: PiezaDelBuscador): OpcionBorr
         uid: uid(),
         tipo: "pieza",
         clave: c.clave,
+        terminacion: null,
         juegoId: null,
         nombre: c.nombreCorto,
         medida: null,
@@ -487,10 +496,14 @@ export function agregarPieza(o: OpcionBorrador, c: PiezaDelBuscador): OpcionBorr
   };
 }
 
+export type CambioDePieza = Partial<
+  Pick<PiezaBorrador, "puesta" | "cantidad" | "complemento" | "terminacion">
+>;
+
 export const cambiarPieza = (
   o: OpcionBorrador,
   id: string,
-  cambio: Partial<Pick<PiezaBorrador, "puesta" | "cantidad" | "complemento">>,
+  cambio: CambioDePieza,
 ): OpcionBorrador => ({
   ...o,
   piezas: o.piezas.map((x) => (x.uid === id ? { ...x, ...cambio } : x)),
@@ -510,21 +523,34 @@ export function sugerenciasDePieza(x: PiezaBorrador): string[] {
   return sugerenciasDeLlenado(x.tipoClave, x.nombre);
 }
 
-/** La misma clave otra vez, con otra medida, justo debajo. */
+/** La misma clave otra vez, con otra medida u otra terminación, justo debajo. */
 export function otraMedida(o: OpcionBorrador, id: string): { opcion: OpcionBorrador; uid: string } {
   const i = o.piezas.findIndex((x) => x.uid === id);
   if (i < 0) return { opcion: o, uid: id };
-  const nueva = { ...o.piezas[i], uid: uid(), cantidad: null, complemento: "" };
+  const nueva = { ...o.piezas[i], uid: uid(), terminacion: null, cantidad: null, complemento: "" };
   return { opcion: { ...o, piezas: o.piezas.toSpliced(i + 1, 0, nueva) }, uid: nueva.uid };
 }
 
 export const puestas = (o: OpcionBorrador): PiezaBorrador[] => o.piezas.filter((x) => x.puesta);
 
-/** Dos renglones iguales (misma clave, medida y complemento) no caben en una opción. */
+/** Pone la terminación de las piezas nuevas cuyo contrato trae una sola. Lo ya pedido no cambia. */
+export const conSuTerminacion = (p: PedidoBorrador, t: Terminaciones): PedidoBorrador => ({
+  ...p,
+  opciones: p.opciones.map((o) => ({
+    ...o,
+    piezas: o.piezas.map((x) =>
+      x.terminacion === null && unicaDe(t, x.clave)
+        ? { ...x, terminacion: unicaDe(t, x.clave) }
+        : x,
+    ),
+  })),
+});
+
+/** Dos renglones iguales (misma clave, terminación, medida y complemento) no caben en una opción. */
 export function piezaRepetida(o: OpcionBorrador): PiezaBorrador | null {
   const vistas = new Set<string>();
   for (const x of puestas(o)) {
-    const k = `${llaveBase(x)}|${medidaComparable(x.complemento)}`;
+    const k = `${llaveBase(x)}|${x.terminacion ?? ""}|${medidaComparable(x.complemento)}`;
     if (vistas.has(k)) return x;
     vistas.add(k);
   }
@@ -550,6 +576,7 @@ export interface CargaPedido {
       | {
           tipo: "pieza";
           clave: string;
+          terminacion?: string;
           medida: string | null;
           cantidad: number | null;
           complemento: string | null;
@@ -570,6 +597,7 @@ export function cargaDePedido(p: PedidoBorrador): CargaPedido {
           : {
               tipo: "pieza" as const,
               clave: x.clave ?? "",
+              ...(x.terminacion ? { terminacion: x.terminacion } : {}),
               medida: x.medida,
               cantidad: x.cantidad,
               complemento: limpiarTexto(x.complemento).slice(0, COMPLEMENTO_MAX) || null,
@@ -615,14 +643,14 @@ export function diferenciaConLoMandado(
   const hay = p.opciones.map((o) =>
     firmaDeOpcion(
       o.sistemaId,
-      o.renglones.map((r) => ({ ...r, base: r.tipo === "juego" ? r.juegoId : r.clave })),
+      o.renglones.map((r) => ({ ...r, base: r.tipo === "juego" ? r.juegoId : claveCompleta(r) })),
     ),
   );
   const mandado = carga.opciones.map((o) =>
     firmaDeOpcion(
       o.sistema_id,
       o.renglones.map((r) =>
-        r.tipo === "juego" ? { tipo: r.tipo, base: r.juego_id } : { ...r, base: r.clave },
+        r.tipo === "juego" ? { tipo: r.tipo, base: r.juego_id } : { ...r, base: claveCompleta(r) },
       ),
     ),
   );
@@ -932,10 +960,12 @@ interface OpcionDicha {
 }
 const piezaDicha = (r: {
   nombre: string;
+  terminacion?: string | null;
   cantidad: number | null;
   complemento: string | null;
 }): string =>
-  [r.nombre, r.complemento].filter(Boolean).join(" ") + (r.cantidad ? ` ×${r.cantidad}` : "");
+  [r.nombre, r.terminacion, r.complemento].filter(Boolean).join(" ") +
+  (r.cantidad ? ` ×${r.cantidad}` : "");
 
 /** «1. DHS con Tornillo ×4»: con el mismo sistema, solo en qué se distingue de la otra. */
 function escribirOpciones(estas: OpcionDicha[], otras: OpcionDicha[]): string {
@@ -962,6 +992,7 @@ const CAMBIOS_A_LA_VISTA = 6;
 
 interface PiezaComparable {
   nombre: string;
+  terminacion?: string | null;
   complemento: string | null;
   cantidad: number | null;
 }
@@ -1125,6 +1156,7 @@ export function choqueDePedido(
     nombre: texto(o.nombre),
     piezas: objetos(o.piezas).map((r) => ({
       nombre: texto(r.nombre),
+      terminacion: textoONulo(r.terminacion),
       cantidad: numeroONulo(r.cantidad),
       complemento: textoONulo(r.complemento),
     })),

@@ -78,6 +78,7 @@ describe("material usado", () => {
     b = cambiarUsada(b, b.piezas[0].uid, { usada: true, medidas: [{ valor: 6, cantidad: 1 }] });
     b = agregarUsada(b, {
       clave: "x",
+      terminacion: "",
       nombre: "Extra",
       medida: null,
       pide: null,

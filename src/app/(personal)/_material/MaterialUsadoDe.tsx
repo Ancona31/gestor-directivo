@@ -10,6 +10,7 @@ import {
   type MaterialUsadoVista,
   type PiezaRegistrada,
 } from "@/lib/material/usado";
+import { claveCompleta } from "@/lib/material/terminaciones";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { leerMaterialUsado } from "./acciones";
 import { fuentesDeUsado } from "./fuentes";
@@ -98,7 +99,7 @@ export function MaterialUsadoDe({
         ) : vista.renglones.length ? (
           <ul role="list" className="mto-usadas">
             {vista.renglones.map((r) => (
-              <Usada key={`${r.clave}|${r.medida}`} r={r} />
+              <Usada key={`${claveCompleta(r)}|${r.medida}`} r={r} />
             ))}
           </ul>
         ) : null}
@@ -125,6 +126,7 @@ function Usada({ r }: { r: PiezaRegistrada }) {
     <li>
       <span className="mto-cr">
         {r.nombre}
+        {r.terminacion ? <small>{claveCompleta(r)}</small> : null}
         {medidas ? (
           <small>{medidas}</small>
         ) : r.pide ? (

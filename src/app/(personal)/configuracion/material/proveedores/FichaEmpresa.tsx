@@ -673,6 +673,20 @@ function TarjetaContrato({
             </div>
           ) : null}
 
+          {c.juntadas ? (
+            <p
+              className="border-t border-separador px-4 py-2.5 text-subencabezado text-texto-secundario"
+              data-juntadas={c.juntadas}
+            >
+              <b className="text-texto">Conviene volver a subir su Excel.</b>{" "}
+              {c.juntadas === 1
+                ? "Trae una clave con varias terminaciones y se guardó"
+                : `Trae ${c.juntadas} claves con varias terminaciones y cada una se guardó`}{" "}
+              en un solo renglón. Al subirlo quedan separadas, cada una con su precio; lo pedido no
+              cambia.
+            </p>
+          ) : null}
+
           {c.extensiones.length ? (
             <>
               <Encabezado izquierda="Extensiones anotadas" />

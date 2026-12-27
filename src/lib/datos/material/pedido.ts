@@ -29,6 +29,7 @@ import {
   type DetalleSistema,
   type FilaSistema,
 } from "@/lib/material/sistemas";
+import { terminacionesDe, type Terminaciones } from "@/lib/material/terminaciones";
 import type { Json } from "@/tipos/bd";
 import {
   DATOS,
@@ -457,11 +458,25 @@ export async function leerQuienTrae(
   });
 }
 
+/** Las terminaciones que trae el contrato de cada clave el día de la cirugía. */
+export async function leerTerminaciones(
+  cliente: ClienteSupabase,
+  dia: string | null,
+): Promise<Salida<Terminaciones>> {
+  const { data, error } = await cliente
+    .schema("app")
+    .rpc("terminaciones_material", dia ? { p_dia: dia } : {});
+  if (error) return fallo(error, mensaje(error, NO_LEYO));
+  return lectura({ ok: true, valor: terminacionesDe(data) });
+}
+
 /** Lo que el panel de pedir necesita al abrirse, leído de una vez. */
 export interface ParaElPanel {
   sistemas: Resultado<FilaSistema[]>;
   /** null: no se pidió (no es la jefatura) o no se pudo leer. */
   quienTrae: QuienTrae | null;
+  /** null: no se pudo leer. */
+  terminaciones: Terminaciones | null;
   /** Los de las opciones ya pedidas que se pudieron leer. */
   detalles: DetalleSistema[];
 }
@@ -477,16 +492,17 @@ export async function leerParaElPanel(
   if (!que || !Array.isArray(que.sistemas) || que.sistemas.length > OPCIONES_MAX) return mal(DATOS);
   const siSePuede = <T>(r: Promise<Salida<T>>): Promise<T | null> =>
     r.then(({ resultado }) => (resultado.ok ? resultado.valor : null)).catch(() => null);
-  const [sistemas, quienTrae, ...detalles] = await Promise.all([
+  const [sistemas, quienTrae, terminaciones, ...detalles] = await Promise.all([
     sistemasParaPedir(cliente)
       .then((r) => r.resultado)
       .catch((): Resultado<never> => ({ ok: false, error: "No se pudieron leer los sistemas." })),
     que.jefatura ? siSePuede(leerQuienTrae(cliente, que.dia)) : null,
+    siSePuede(leerTerminaciones(cliente, que.dia)),
     ...que.sistemas.map((id) => siSePuede(sistemaParaPedir(cliente, id))),
   ]);
   return lectura({
     ok: true,
-    valor: { sistemas, quienTrae, detalles: detalles.filter((d) => d !== null) },
+    valor: { sistemas, quienTrae, terminaciones, detalles: detalles.filter((d) => d !== null) },
   });
 }
 

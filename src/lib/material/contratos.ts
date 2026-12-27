@@ -73,6 +73,8 @@ export interface ContratoDeEmpresa {
   /** Desde cuándo está desactivado (null = activo). */
   desactivadoEn: string | null;
   version: number;
+  /** Claves guardadas en un renglón aunque su Excel traía varias terminaciones: conviene subirlo otra vez (1458). */
+  juntadas: number;
   extensiones: ExtensionContrato[];
   grupos: GrupoResumen[];
 }
@@ -115,6 +117,8 @@ export interface ClaveDeGrupo {
   /** Id de la fila (contrato_claves). */
   id: string;
   clave: string;
+  /** «.00.01»; vacío si no lleva. Con otra es otra pieza, con su precio (1458). */
+  terminacion: string;
   nombreCorto: string;
   precio: number | null;
   pasaEn: string | null;
@@ -152,6 +156,8 @@ export interface DuenoDeGrupo {
 export interface GrupoDisponible {
   nombre: string;
   claves: ClaveDeJuego[];
+  /** Las mismas con su terminación, una por renglón: con ellas se arma otro contrato (1458). */
+  completas: string[];
   deEmpresa: string;
   enContrato: boolean;
   duenos: DuenoDeGrupo[];
@@ -228,6 +234,7 @@ export function contratoDe(c: Record<string, unknown>): ContratoDeEmpresa {
     extensionDesde: textoONulo(c.extension_desde),
     desactivadoEn: textoONulo(c.desactivado_en),
     version: numero(c.version),
+    juntadas: numero(c.juntadas),
     extensiones: objetos(c.extensiones).map((x) => ({
       id: texto(x.id),
       desde: texto(x.desde),
@@ -306,6 +313,7 @@ export function grupoContratoDe(f: Record<string, unknown>): GrupoContrato {
     claves: objetos(f.claves).map((k) => ({
       id: texto(k.id),
       clave: texto(k.clave),
+      terminacion: texto(k.terminacion),
       nombreCorto: texto(k.nombre_corto) || texto(k.clave),
       precio: numeroONulo(k.precio_unitario),
       pasaEn: textoONulo(k.pasa_en),
@@ -317,9 +325,11 @@ export function grupoContratoDe(f: Record<string, unknown>): GrupoContrato {
 }
 
 export function grupoDisponibleDe(f: Record<string, unknown>): GrupoDisponible {
+  const suyas = objetos(f.claves);
   return {
     nombre: texto(f.nombre),
-    claves: objetos(f.claves).map((c) => ({
+    completas: suyas.map((c) => texto(c.clave) + texto(c.terminacion)),
+    claves: [...new Map(suyas.map((c) => [c.clave, c])).values()].map((c) => ({
       clave: texto(c.clave),
       nombreCorto: texto(c.nombre_corto) || texto(c.clave),
       tipoClave: textoONulo(c.tipo_clave),

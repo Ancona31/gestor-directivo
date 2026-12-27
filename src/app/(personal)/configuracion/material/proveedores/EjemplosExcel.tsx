@@ -116,7 +116,7 @@ function Ejemplo({
                 ) : null}
                 {e.terminacion ? (
                   <span className="text-pie text-texto-secundario">
-                    «{e.terminacion}» se guarda, pero no se compara
+                    «{e.terminacion}» es su terminación: con otra, es otra pieza
                   </span>
                 ) : null}
               </>

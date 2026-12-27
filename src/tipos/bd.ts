@@ -940,7 +940,7 @@ export type Database = {
                            },
 "concentrado_material_proveedor":
 { Args: { "p_hasta"?: string }; Returns: {
-              "cantidad": number,"cirugias": number,"clave": string,"claves": (string)[],"complementos": (string)[],"nombre": string,"sin_numero": number,"tipo": string
+              "cantidad": number,"cirugias": number,"clave": string,"claves": (string)[],"complementos": (string)[],"nombre": string,"sin_numero": number,"terminacion": string,"tipo": string
             }[]
                            },
 "concentrado_solicitudes":
@@ -5780,6 +5780,22 @@ export type Database = {
 "telegram_colegiada":
 { Args: { "p": string,"p_quien": string }; Returns: string
                            },
+"terminacion_de_clave":
+{ Args: { "p_clave": string }; Returns: string
+                           },
+"terminaciones_de":
+{ Args: { "p_dia": string,"p_servicio": string }; Returns: {
+              "clave": string,"descripcion": string,"terminacion": string
+            }[]
+                           },
+"terminaciones_juntadas":
+{ Args: { "p_contrato": string,"p_servicio": string }; Returns: number
+                           },
+"terminaciones_material":
+{ Args: { "p_dia"?: string }; Returns: {
+              "clave": string,"descripcion": string,"terminacion": string
+            }[]
+                           },
 "texto_breve_pendiente":
 { Args: { "p": Omit<Database["public"]['Tables']["pendientes"]['Row'], Database["public"]['Tables']["pendientes"]['ComputedFields']> }; Returns: string
                            },
@@ -8071,14 +8087,14 @@ isOneToOne: false
                   ]
                 },"contrato_claves": {
                   Row: {
-                    "activo": boolean,"actualizado_en": string,"actualizado_por": string,"cantidad_maxima": number | null,"clave": string,"contrato_id": string,"creado_en": string,"creado_por": string,"fabricante": string | null,"grupo_id": string,"id": string,"marca": string | null,"orden": number,"pasa_en": string | null,"precio_unitario": number | null,"registro_sanitario": string | null,"servicio_id": string,"unidad_id": string,"version": number,"vigente_desde": string,"vigente_hasta": string
+                    "activo": boolean,"actualizado_en": string,"actualizado_por": string,"cantidad_maxima": number | null,"clave": string,"contrato_id": string,"creado_en": string,"creado_por": string,"fabricante": string | null,"grupo_id": string,"id": string,"marca": string | null,"orden": number,"pasa_en": string | null,"precio_unitario": number | null,"registro_sanitario": string | null,"servicio_id": string,"terminacion": string,"unidad_id": string,"version": number,"vigente_desde": string,"vigente_hasta": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "activo"?: boolean,"actualizado_en"?: string,"actualizado_por": string,"cantidad_maxima"?: number | null,"clave": string,"contrato_id": string,"creado_en"?: string,"creado_por": string,"fabricante"?: string | null,"grupo_id": string,"id"?: string,"marca"?: string | null,"orden": number,"pasa_en"?: string | null,"precio_unitario"?: number | null,"registro_sanitario"?: string | null,"servicio_id": string,"unidad_id": string,"version"?: number,"vigente_desde": string,"vigente_hasta": string
+                    "activo"?: boolean,"actualizado_en"?: string,"actualizado_por": string,"cantidad_maxima"?: number | null,"clave": string,"contrato_id": string,"creado_en"?: string,"creado_por": string,"fabricante"?: string | null,"grupo_id": string,"id"?: string,"marca"?: string | null,"orden": number,"pasa_en"?: string | null,"precio_unitario"?: number | null,"registro_sanitario"?: string | null,"servicio_id": string,"terminacion"?: string,"unidad_id": string,"version"?: number,"vigente_desde": string,"vigente_hasta": string
                   }
                   Update: {
-                    "activo"?: boolean,"actualizado_en"?: string,"actualizado_por"?: string,"cantidad_maxima"?: number | null,"clave"?: string,"contrato_id"?: string,"creado_en"?: string,"creado_por"?: string,"fabricante"?: string | null,"grupo_id"?: string,"id"?: string,"marca"?: string | null,"orden"?: number,"pasa_en"?: string | null,"precio_unitario"?: number | null,"registro_sanitario"?: string | null,"servicio_id"?: string,"unidad_id"?: string,"version"?: number,"vigente_desde"?: string,"vigente_hasta"?: string
+                    "activo"?: boolean,"actualizado_en"?: string,"actualizado_por"?: string,"cantidad_maxima"?: number | null,"clave"?: string,"contrato_id"?: string,"creado_en"?: string,"creado_por"?: string,"fabricante"?: string | null,"grupo_id"?: string,"id"?: string,"marca"?: string | null,"orden"?: number,"pasa_en"?: string | null,"precio_unitario"?: number | null,"registro_sanitario"?: string | null,"servicio_id"?: string,"terminacion"?: string,"unidad_id"?: string,"version"?: number,"vigente_desde"?: string,"vigente_hasta"?: string
                   }
                   Relationships: [
                     {
@@ -9953,14 +9969,14 @@ isOneToOne: false
                   ]
                 },"material_usado_renglones": {
                   Row: {
-                    "anulado_en": string | null,"cantidad": number | null,"clave": string,"creado_en": string,"creado_por": string,"id": string,"medida": string | null,"nombre": string,"orden": number,"pide": string | null,"registro_id": string,"servicio_id": string,"unidad_id": string,"valor": number | null
+                    "anulado_en": string | null,"cantidad": number | null,"clave": string,"creado_en": string,"creado_por": string,"id": string,"medida": string | null,"nombre": string,"orden": number,"pide": string | null,"registro_id": string,"servicio_id": string,"terminacion": string,"unidad_id": string,"valor": number | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "anulado_en"?: string | null,"cantidad"?: number | null,"clave": string,"creado_en"?: string,"creado_por": string,"id"?: string,"medida"?: string | null,"nombre": string,"orden": number,"pide"?: string | null,"registro_id": string,"servicio_id": string,"unidad_id": string,"valor"?: number | null
+                    "anulado_en"?: string | null,"cantidad"?: number | null,"clave": string,"creado_en"?: string,"creado_por": string,"id"?: string,"medida"?: string | null,"nombre": string,"orden": number,"pide"?: string | null,"registro_id": string,"servicio_id": string,"terminacion"?: string,"unidad_id": string,"valor"?: number | null
                   }
                   Update: {
-                    "anulado_en"?: string | null,"cantidad"?: number | null,"clave"?: string,"creado_en"?: string,"creado_por"?: string,"id"?: string,"medida"?: string | null,"nombre"?: string,"orden"?: number,"pide"?: string | null,"registro_id"?: string,"servicio_id"?: string,"unidad_id"?: string,"valor"?: number | null
+                    "anulado_en"?: string | null,"cantidad"?: number | null,"clave"?: string,"creado_en"?: string,"creado_por"?: string,"id"?: string,"medida"?: string | null,"nombre"?: string,"orden"?: number,"pide"?: string | null,"registro_id"?: string,"servicio_id"?: string,"terminacion"?: string,"unidad_id"?: string,"valor"?: number | null
                   }
                   Relationships: [
                     {
@@ -13101,14 +13117,14 @@ isOneToOne: false
                   ]
                 },"solicitud_material_renglones": {
                   Row: {
-                    "cantidad": number | null,"clave": string | null,"complemento": string | null,"creado_en": string,"id": string,"juego_id": string | null,"medida": string | null,"nombre": string,"opcion_id": string,"orden": number,"servicio_id": string,"tipo": string,"unidad_id": string
+                    "cantidad": number | null,"clave": string | null,"complemento": string | null,"creado_en": string,"id": string,"juego_id": string | null,"medida": string | null,"nombre": string,"opcion_id": string,"orden": number,"servicio_id": string,"terminacion": string,"tipo": string,"unidad_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "cantidad"?: number | null,"clave"?: string | null,"complemento"?: string | null,"creado_en"?: string,"id"?: string,"juego_id"?: string | null,"medida"?: string | null,"nombre": string,"opcion_id": string,"orden": number,"servicio_id": string,"tipo": string,"unidad_id": string
+                    "cantidad"?: number | null,"clave"?: string | null,"complemento"?: string | null,"creado_en"?: string,"id"?: string,"juego_id"?: string | null,"medida"?: string | null,"nombre": string,"opcion_id": string,"orden": number,"servicio_id": string,"terminacion"?: string,"tipo": string,"unidad_id": string
                   }
                   Update: {
-                    "cantidad"?: number | null,"clave"?: string | null,"complemento"?: string | null,"creado_en"?: string,"id"?: string,"juego_id"?: string | null,"medida"?: string | null,"nombre"?: string,"opcion_id"?: string,"orden"?: number,"servicio_id"?: string,"tipo"?: string,"unidad_id"?: string
+                    "cantidad"?: number | null,"clave"?: string | null,"complemento"?: string | null,"creado_en"?: string,"id"?: string,"juego_id"?: string | null,"medida"?: string | null,"nombre"?: string,"opcion_id"?: string,"orden"?: number,"servicio_id"?: string,"terminacion"?: string,"tipo"?: string,"unidad_id"?: string
                   }
                   Relationships: [
                     {

@@ -22,6 +22,7 @@ import {
 } from "@/lib/material/pedido";
 import { esViejo } from "@/lib/material/guardado";
 import { loQueSeManda } from "@/lib/material/repetir";
+import { claveCompleta } from "@/lib/material/terminaciones";
 import { fechaCorta } from "@/lib/material/contratos";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { ChoqueDeMaterial } from "./ChoqueDeMaterial";
@@ -386,7 +387,9 @@ function Opcion({
 }
 
 const detalle = (r: RenglonPedido) =>
-  r.tipo === "juego" ? "Juego completo" : [r.clave, r.complemento].filter(Boolean).join(" · ");
+  r.tipo === "juego"
+    ? "Juego completo"
+    : [claveCompleta(r), r.complemento].filter(Boolean).join(" · ");
 
 export function VerPedido({
   abierto,

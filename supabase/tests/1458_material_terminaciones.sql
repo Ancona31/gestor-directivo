@@ -118,6 +118,19 @@ begin
   assert fotos = (select md5(string_agg(id::text, ',' order by id)) from public.contrato_claves where contrato_id = pg_temp.id_contrato('a')),
     'se duplicó o cambió de renglón';
 
+  assert (select count(*) from app.claves_contratadas_material()) = 2, 'quién la trae sigue siendo por clave';
+
+  -- El contrato que sigue se arma con el mismo grupo y conserva las terminaciones.
+  p := (select jsonb_agg((y ->> 'clave') || (y ->> 'terminacion') order by y ->> 'clave', y ->> 'terminacion') from app.grupos_material_disponibles() g cross join jsonb_array_elements(to_jsonb(g) -> 'claves') y);
+  assert p = '["060.725.1642.00.01", "060.725.1642.00.02", "060.725.1741"]', p::text;
+  perform app.fn_agregar_contrato_material((select empresa_id from public.contratos_material where id = pg_temp.id_contrato('a')), null,
+    jsonb_build_object('numero', 'LP-1458-B', 'anio', extract(year from current_date)::integer + 1,
+                       'vigente_desde', app.hoy_del_servicio(pg_temp.k('sa')) + 101, 'vigente_hasta', app.hoy_del_servicio(pg_temp.k('sa')) + 400),
+    jsonb_build_array(jsonb_build_object('nombre', 'Grupo uno', 'claves', p)));
+  assert (select string_agg(k.clave || k.terminacion, ' ' order by k.clave, k.terminacion) from public.contrato_claves k
+            join public.contratos_material c on c.id = k.contrato_id where c.numero = 'LP-1458-B')
+         = '060.725.1642.00.01 060.725.1642.00.02 060.725.1741', 'el contrato que sigue';
+
   -- La misma clave y la misma terminación, con otro precio, sí está repetida.
   assert exists (select from app.cotejo_excel_material(pg_temp.id_contrato('a'),
                    jsonb_set(jsonb_set(pg_temp.excel(), '{1,clave_excel}', '"060.725.1642.00.01"'), '{1,precio}', '130'), '{}') where tipo = 'repetida' and pendiente);

@@ -6,6 +6,7 @@ import { fechaLarga, formatoPesos, plural } from "@/lib/material/contratos";
 import {
   conteos,
   corta,
+  claveDelCotejo,
   DECISIONES_DE,
   ETIQUETA_DECISION,
   ETIQUETA_TIPO,
@@ -226,7 +227,7 @@ function FueraJuntas({
             >
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <b className="text-subencabezado text-texto tabular-nums [overflow-wrap:anywhere]">
-                  {e.clave ?? (e.claveExcel || "Sin clave")}
+                  {claveDelCotejo(e) || "Sin clave"}
                 </b>
                 <span className="text-pie text-texto-secundario [overflow-wrap:anywhere]">
                   {corta(e.descripcion || "Sin descripción", 90)} · renglón {e.fila}
@@ -272,7 +273,7 @@ function Cuadran({ lista }: { lista: ElementoCotejo[] }) {
                       {tituloDe(e)}
                     </span>
                     <span className="text-pie text-texto-secundario [overflow-wrap:anywhere]">
-                      <span className="tabular-nums">{e.clave}</span> · {e.grupo}
+                      <span className="tabular-nums">{claveDelCotejo(e)}</span> · {e.grupo}
                     </span>
                   </span>
                   <span className="shrink-0 text-subencabezado text-texto tabular-nums">
@@ -393,7 +394,7 @@ function TarjetaDiferencia({
     sub = `Renglón ${e.fila} · ${e.grupo}`;
     cuerpo = (
       <p className="text-subencabezado text-texto-secundario [overflow-wrap:anywhere]">
-        <span className="font-semibold text-texto tabular-nums">{e.clave}</span> ·{" "}
+        <span className="font-semibold text-texto tabular-nums">{claveDelCotejo(e)}</span> ·{" "}
         {e.catalogo?.nombreCorto}. En el renglón {e.filas} viene a{" "}
         <b className="text-texto">
           {e.referencia?.precio !== null && e.referencia?.precio !== undefined

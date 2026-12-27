@@ -8,6 +8,7 @@
 import type { Choque, DatoCambiado } from "@/lib/dominio/guardado";
 import { formatoPesos, plural } from "./contratos";
 import type { ChoqueEscrito } from "./pedido";
+import { terminacionEscrita } from "./terminaciones";
 
 export type TipoCotejo = "cuadra" | "otra" | "noesta" | "precio" | "grupo" | "clave" | "repetida";
 export type TipoDecision = "homologar" | "otra_clave" | "excepcion" | "fuera" | "pasar" | "dejar";
@@ -17,6 +18,10 @@ export interface Decision {
   clave?: string;
   nota?: string;
 }
+
+/** La clave con la terminación que trae el Excel. */
+export const claveDelCotejo = (e: Pick<ElementoCotejo, "clave" | "claveExcel">): string =>
+  e.clave ? e.clave + terminacionEscrita(e.claveExcel) : e.claveExcel;
 
 export interface ElementoCotejo {
   id: string;
@@ -514,10 +519,14 @@ export function choqueDePrecios(
   choque: Choque,
 ): ChoqueEscrito {
   const datos = choque.tipo === "egresado" ? [] : choque.datos;
-  const del = (clave: string) =>
-    elementos.find((e) => (e.claveFinal ?? e.clave) === clave && !e.fuera && e.tipo !== "repetida");
+  const del = (clave: string) => {
+    const suyos = elementos.filter(
+      (e) => (e.claveFinal ?? e.clave) === clave.slice(0, 12) && !e.fuera && e.tipo !== "repetida",
+    );
+    return suyos.find((e) => terminacionEscrita(e.claveExcel) === clave.slice(12)) ?? suyos[0];
+  };
   const linea = (clave: string, precio: unknown) =>
-    `${del(clave)?.catalogo?.nombreCorto ?? clave}: ${typeof precio === "number" ? formatoPesos(precio) : "sin precio"}`;
+    `${[del(clave)?.catalogo?.nombreCorto ?? clave.slice(0, 12), clave.slice(12)].filter(Boolean).join(" ")}: ${typeof precio === "number" ? formatoPesos(precio) : "sin precio"}`;
   const lista = (l: string[]) =>
     [
       ...l.slice(0, PRECIOS_A_LA_VISTA),

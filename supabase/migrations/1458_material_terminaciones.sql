@@ -234,6 +234,20 @@ begin
     [$v$and o.id <> k.id and o.activo and oc.activo$v$, $v$and o.contrato_id <> k.contrato_id and o.activo and oc.activo$v$],
     [$v$order by k.orden, k.clave)$v$, $v$order by k.orden, k.clave, k.terminacion)$v$]
   ]);
+  -- Volver a usar un grupo en otro contrato lleva sus terminaciones.
+  execute pg_temp.parchar((select oid::regprocedure from pg_proc where pronamespace = 'app'::regnamespace and proname = 'grupos_material_disponibles'), array[
+    [$v$array_agg(x.clave order by x.orden, x.clave)$v$, $v$array_agg(x.clave || x.terminacion order by x.orden, x.clave, x.terminacion)$v$],
+    [$v$jsonb_build_object('clave', l.clave,$v$, $v$jsonb_build_object('clave', n.clave, 'terminacion', substr(l.clave, 13),$v$],
+    [$v$on n.clave = l.clave$v$, $v$on n.clave = left(l.clave, 12)$v$],
+    [$v$on m.clave = l.clave$v$, $v$on m.clave = n.clave$v$],
+    [$v$array[u.nombre_comparable], u.lista)$v$,
+     $v$array[u.nombre_comparable], array(select distinct left(y, 12) from unnest(u.lista) y))$v$]
+  ]);
+  -- «Quitar grupo» compara lo que se vio con terminación: una hermana nueva también avisa.
+  execute pg_temp.parchar((select oid::regprocedure from pg_proc where pronamespace = 'app'::regnamespace and proname = 'fn_quitar_grupo_contrato'), array[
+    [$v$jsonb_agg(k.clave order by k.orden, k.clave)$v$, $v$jsonb_agg(k.clave || k.terminacion order by k.orden, k.clave, k.terminacion)$v$],
+    [$v$coalesce(p_visto -> 'claves', '[]') ? k.clave))[1]$v$, $v$coalesce(p_visto -> 'claves', '[]') ? (k.clave || k.terminacion)))[1]$v$]
+  ]);
   -- El aviso: un Excel de este contrato traía varias terminaciones de una clave que se guardó en un solo renglón.
   execute pg_temp.parchar('app.empresa_proveedora(uuid)', array[
     [$v$                      'version', c.version,
@@ -285,6 +299,9 @@ $v$],
     [$v$r ->> 'tipo', r ->> 'clave',
 $v$, $v$r ->> 'tipo', r ->> 'clave', coalesce(r ->> 'terminacion', ''),
 $v$]
+  ]);
+  execute pg_temp.parchar((select oid::regprocedure from pg_proc where pronamespace = 'app'::regnamespace and proname = 'material_pedido_protegido'), array[
+    [$v$'complemento', r ->> 'complemento')$v$, $v$'terminacion', r ->> 'terminacion', 'complemento', r ->> 'complemento')$v$]
   ]);
   execute pg_temp.parchar('app.pedido_material(uuid, uuid)', array[
     [$v$'tipo', r.tipo, 'clave', r.clave, 'juego_id', r.juego_id,$v$,
