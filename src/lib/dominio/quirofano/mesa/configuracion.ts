@@ -2,6 +2,7 @@
  * Configuración de la colegiada (P5; mesa-decisiones §4.1, §6, §9, §15) y requisitos de una cirugía:
  * reglas puras para las pantallas. Quién puede qué lo vuelve a decidir la base.
  */
+import { textoDeFalta } from "../texto-falta";
 import { aMinutos, HORARIO_DE_FABRICA, rotuloTurno, TURNOS, validarHorario } from "./horario";
 import { textoQuedan } from "./suma";
 import type {
@@ -334,12 +335,7 @@ export function requisitosDe(ref: RefCirugia, p: ProtocoloMesa): Requisito[] {
 /** Lo que falta para poder apartar (solo lo que bloquea), en texto: «Falta: …». null si nada. */
 export function textoFaltaParaApartar(p: ProtocoloMesa): string | null {
   if (p.completo) return null;
-  // Lo de Piso ya viene redactado («Falta la valoración…»): sin repetir «Falta».
-  const items = p.falta.map((f) => {
-    const t = f.replace(/^falta(?:n)?\s+(?:el |la |los |las )?/i, "").trim();
-    return t.charAt(0).toUpperCase() + t.slice(1);
-  });
-  return items.length ? `Falta: ${items.join(", ")}` : "Falta completar el protocolo";
+  return p.falta.length ? textoDeFalta(p.falta, "lista") : "Falta completar el protocolo";
 }
 
 /** Quién palomea qué (lo vuelve a decidir la base, `fn_mesa_requisitos`). */

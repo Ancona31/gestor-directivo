@@ -245,7 +245,9 @@ export const DE_LA_HOJA: Record<
 
 /** La solicitud de cambio de médico tratante, también de texto fijo. Lleva el mismo folio que su queja. */
 export const TITULO_CAMBIO = "Solicitud de cambio de médico tratante";
-export const folioDeQueja = (anio: number, numero: number) => `${anio}-${numero}`;
+/** «2026-118-K7QX»: lo último es al azar, y es lo que se le pide para volver a verla. */
+export const folioDeQueja = (q: { anio?: unknown; numero?: unknown; clave?: unknown }) =>
+  [q.anio, q.numero, q.clave].map(String).join("-");
 
 /** Todo lo que sale en la hoja: en el teléfono, al abrir su código, impresa y en PDF. Es la lista completa. */
 export interface Hoja {
@@ -312,7 +314,7 @@ export function armarHoja(datos: unknown, qr: TrazoQR): LaHoja {
       servicio: String(i.servicio),
       logos: { principal: !!siHay(i.logo), secundario: !!siHay(i.logo_secundario) },
       titulo: tipo === "cambio" ? TITULO_CAMBIO : DE_LA_HOJA[tipo].titulo,
-      folio: tipo === "cambio" ? folioDeQueja(anio, numero) : folioDeComprobante(anio, numero),
+      folio: tipo === "cambio" ? folioDeQueja(d) : folioDeComprobante(anio, numero),
       fecha: enLetra(String(d.fecha)),
       medico: String(d.medico),
       paciente: String(d.paciente),

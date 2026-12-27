@@ -2,10 +2,9 @@
 
 import { refresh } from "next/cache";
 import {
-  OPCIONES_ANIO,
+  esGrado,
   type CategoriaSolicitud,
   type DatosSolicitud,
-  type OpcionAnio,
   type ResultadoRegistro,
 } from "@/lib/acceso/registro";
 import {
@@ -27,19 +26,18 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  * solo se limpia lo que llega del navegador.
  */
 
-export async function enviarSolicitud(
-  nombre: string,
-  categoria: string,
-  anio: string | null,
+export async function pedirAcceso(
+  enviado: DatosSolicitud,
   pin: string,
-  servicioHospital: string | null = null,
 ): Promise<ResultadoRegistro> {
+  const { nombre, categoria, grado, rotante, servicioHospital } = enviado ?? {};
   const datos: DatosSolicitud = {
     nombre: String(nombre ?? "").slice(0, 220),
     categoria: CATEGORIAS.includes(categoria as CategoriaSolicitud)
       ? (categoria as CategoriaSolicitud)
       : null,
-    anio: OPCIONES_ANIO.includes(anio as OpcionAnio) ? (anio as OpcionAnio) : null,
+    grado: esGrado(grado) ? grado : null,
+    rotante: rotante === true,
     // Un id de la lista cerrada; la base comprueba que es de la unidad del enlace.
     servicioHospital:
       typeof servicioHospital === "string" && UUID.test(servicioHospital) ? servicioHospital : null,

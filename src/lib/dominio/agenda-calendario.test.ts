@@ -7,6 +7,7 @@ import {
   cuentaDeGuardia,
   diaDelCalendario,
   diaVacio,
+  entroALaGuardia,
   estadoCirugia,
   fechaValida,
   habilesDe,
@@ -364,5 +365,11 @@ describe("por hora", () => {
     expect(columnasDelDia(c, sin, diaDelCalendario(c, sin, OTRO, "2026-12-28"))).toEqual([
       { titulo: "Eventos", items: [] },
     ]);
+  });
+});
+
+describe("el detalle de una guardia que ya pasó", () => {
+  it("dice quién llegó después y desde cuándo", () => {
+    expect(entroALaGuardia("2026-12-26")).toBe("Entró a la guardia el 26 dic");
   });
 });

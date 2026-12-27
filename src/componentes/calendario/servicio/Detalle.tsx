@@ -17,6 +17,7 @@ import {
   cuentaDeGuardia,
   diaDelCalendario,
   diaYMes,
+  entroALaGuardia,
   estadoCirugia,
   habilesDe,
   motivoAusencia,
@@ -28,6 +29,7 @@ import {
   textoMinuto,
   TODAS_LAS_CAPAS,
 } from "@/lib/dominio/agenda-calendario";
+import { OPCIONES_R1 } from "@/lib/dominio/agenda-avisos";
 import { TIPOS_EVENTO_AGENDA, type ResidenteAgenda } from "@/lib/dominio/agenda";
 import { rutaDiaQuirofano } from "@/lib/dominio/calendario-servicio/fuentes";
 import { fechaLarga, mayuscula, sumarDias } from "@/lib/dominio/quirofano/dia";
@@ -133,13 +135,35 @@ function Pie({
       {texto}
     </Boton>
   );
+  if (e.tipo === "r1") {
+    const decision = agenda.r1?.[e.anio] ?? null;
+    return (
+      <div className="ca-opciones" role="group" aria-label="Qué hacer con las guardias">
+        {OPCIONES_R1.map((o) => (
+          <button
+            key={o.valor}
+            type="button"
+            aria-pressed={decision === o.valor}
+            disabled={captura.guardando}
+            onClick={() => {
+              alTocar();
+              if (decision !== o.valor) captura.decidirR1(e.anio, o.valor, decision);
+            }}
+          >
+            <span>{o.texto}</span>
+            {decision === o.valor ? <Icono nombre="cheque" tamano={18} grosor={2.4} /> : null}
+          </button>
+        ))}
+      </div>
+    );
+  }
   const botones: ReactNode[] = [];
   switch (e.tipo) {
     case "guardia": {
       const g = agenda.guardias.find((x) => x.dia === e.dia);
       // La de ayer sigue hasta las 07:00.
       if (!g?.faltan.length || e.dia < sumarDias(mirada.hoy, -1)) break;
-      const poner = () => captura.ponerSuplenteDeGuardia(g.dia);
+      const poner = () => captura.ponerSuplenteDeGuardia([g.dia]);
       if (g.suplente)
         botones.push(
           boton("Cambiar suplente", "gris", poner),
@@ -212,7 +236,7 @@ function Chip({
   icono,
   children,
 }: {
-  color?: "naranja" | "rojo" | "verde" | "azul" | "turquesa" | "indigo" | "morado";
+  color?: "amarillo" | "naranja" | "rojo" | "verde" | "azul" | "turquesa" | "indigo" | "morado";
   icono?: NombreIcono;
   children: ReactNode;
 }) {
@@ -234,6 +258,28 @@ function contenidoDe(e: Elegido, c: Calendario, mirada: Mirada): Contenido | nul
       return g?.guardia
         ? { titulo: `Guardia ${g.guardia.nombre}`, cuerpo: <CuerpoGuardia dia={e.dia} /> }
         : null;
+    }
+    case "r1": {
+      const decision = agenda.r1?.[e.anio];
+      return {
+        titulo: "Entran los R1 el 1 mar",
+        cuerpo: (
+          <>
+            <div className="ca-chips">
+              {decision ? (
+                <Chip color="verde" icono="exito">
+                  Resuelto
+                </Chip>
+              ) : (
+                <Chip color="amarillo" icono="campana">
+                  Decide las guardias
+                </Chip>
+              )}
+            </div>
+            {decision === "rearmar" ? <p className="dos">Se rearman en Guardias.</p> : null}
+          </>
+        ),
+      };
     }
     case "festivo": {
       const nombre = quirofano?.festivos[e.dia];
@@ -355,11 +401,11 @@ function AbrirEnQuirofano({ dia }: { dia: string }) {
 function Residente({
   r,
   detalle,
-  falta,
+  tono,
 }: {
   r: ResidenteAgenda;
   detalle?: string;
-  falta?: boolean;
+  tono?: "naranja" | "azul";
 }) {
   return (
     <li>
@@ -369,7 +415,7 @@ function Residente({
         </span>
         <span className="ca-ren-t">
           <b>{r.nombre}</b>
-          {detalle ? <small className={clases(falta && "naranja")}>{detalle}</small> : null}
+          {detalle ? <small className={tono}>{detalle}</small> : null}
         </span>
       </div>
     </li>
@@ -410,7 +456,15 @@ function CuerpoGuardia({ dia }: { dia: string }) {
         ))}
         {g.suplente ? <Residente r={g.suplente} detalle="Suplente" /> : null}
         {g.faltan.map((r) => (
-          <Residente key={r.id} r={r} detalle={motivoDe(r.id)} falta />
+          <Residente key={r.id} r={r} detalle={motivoDe(r.id)} tono="naranja" />
+        ))}
+        {g.entraron?.map((r) => (
+          <Residente
+            key={r.id}
+            r={r}
+            detalle={entroALaGuardia(r.desde)}
+            tono="azul"
+          />
         ))}
       </ul>
     </>

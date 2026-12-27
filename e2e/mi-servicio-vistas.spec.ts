@@ -7,6 +7,7 @@ import {
   entrarJefe,
   espacio,
   quieto,
+  recargar,
   sembrarMiServicio,
   type Escenario,
 } from "./apoyo/mi-servicio-bloques";
@@ -241,7 +242,7 @@ test("Turno lleno: cuenta como completo, sin «+», y vuelve al acortar", async 
           update public.programaciones_quirofano set fin = inicio + interval '${min} minutes' where id = '${id}'`);
   };
   await poner(315);
-  await page.reload();
+  await recargar(page, chip(page, id));
   await chip(page, id).click();
   await page.getByRole("button", { name: "Agregar 15 minutos" }).click();
   await expect(page.locator(".ms-ficha-lleno")).toBeVisible();

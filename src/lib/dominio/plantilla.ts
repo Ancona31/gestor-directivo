@@ -4,6 +4,9 @@
  * 0016, 0030), para avisar antes de enviar.
  */
 
+import { horaDe } from "@/lib/acceso/cuando";
+import { sumarDias } from "./guardias";
+
 export type TipoPersonal =
   | "jefe"
   | "medico_base"
@@ -146,6 +149,72 @@ export function fechaCorta(iso: string, anioReferencia?: number): string {
   const [a, m, d] = iso.split("-").map(Number);
   if (!a || !m || !d) return iso;
   return `${d} ${MESES[m - 1]}${anioReferencia !== undefined && a !== anioReferencia ? ` ${a}` : ""}`;
+}
+
+/** Cuándo vale un cambio de guardia que empieza ese día: «mañana a las 07:00», «el 3 ene a las 07:00». */
+export function aLasSiete(dia: string, hoy: string): string {
+  const cuando =
+    dia <= hoy
+      ? "hoy"
+      : dia === sumarDias(hoy, 1)
+        ? "mañana"
+        : `el ${fechaCorta(dia, Number(hoy.slice(0, 4)))}`;
+  return `${cuando} a las 07:00`;
+}
+
+/** «Entra a la A mañana a las 07:00» o, si hoy tiene otra, «Pasa a la A…». Null si no tiene una guardia por empezar. */
+export function entraA(
+  p: { guardia: unknown; proximaGuardia: { nombre: string; desde: string } | null },
+  hoy: string,
+): string | null {
+  const g = p.proximaGuardia;
+  return g ? `${p.guardia ? "Pasa" : "Entra"} a la ${g.nombre} ${aLasSiete(g.desde, hoy)}` : null;
+}
+
+/** «empieza el 5 ene»: aún no llega su primer día (antes no entra ni sale en la lista, 1434) y su guardia no lo dice ya. */
+export function empiezaEl(
+  p: { inicioRotacion: string | null; proximaGuardia: unknown },
+  hoy: string,
+): string | null {
+  return p.inicioRotacion && p.inicioRotacion > hoy && !p.proximaGuardia
+    ? `empieza el ${fechaCorta(p.inicioRotacion, Number(hoy.slice(0, 4)))}`
+    : null;
+}
+
+/** ¿Ya terminó su rotación? Sale solo de su guardia y no se cuenta; se le puede reactivar (1434). */
+export function terminoRotacion(p: { finRotacion: string | null }, hoy: string): boolean {
+  return p.finRotacion !== null && p.finRotacion < hoy;
+}
+
+/** «Rotante del 1 al 30 dic», «Rotante hasta el 30 dic», «Rotante sin fecha» o «De planta». */
+export function textoPeriodo(
+  p: { rotante: boolean; inicioRotacion: string | null; finRotacion: string | null },
+  anio: number,
+): string {
+  if (!p.rotante) return "De planta";
+  if (!p.finRotacion) return "Rotante sin fecha";
+  return p.inicioRotacion
+    ? `Rotante ${periodo(p.inicioRotacion, p.finRotacion, anio)}`
+    : `Rotante hasta el ${fechaCorta(p.finRotacion, anio)}`;
+}
+
+/** Cuándo se cierra el acceso de un rotante (app.cierre_de_rotacion, 1434). */
+export interface CierreDeRotacion {
+  /** Instante en que deja de entrar. */
+  en: string;
+  /** Su último día está de guardia: entra hasta la hora de corte del siguiente, para entregarla. */
+  deGuardia: boolean;
+}
+
+/** «al terminar el 4 ene» o, si su último día está de guardia, «el 5 ene a las 09:00». */
+export function cuandoCierra(
+  p: { finRotacion: string; cierre: CierreDeRotacion | null },
+  anio: number,
+  zona: string,
+): string {
+  return p.cierre?.deGuardia
+    ? `el ${fechaCorta(sumarDias(p.finRotacion, 1), anio)} a las ${horaDe(p.cierre.en, zona)}`
+    : `al terminar el ${fechaCorta(p.finRotacion, anio)}`;
 }
 
 /** "del 1 al 15 dic", "del 28 dic al 3 ene 2027", "solo el 5 dic". */

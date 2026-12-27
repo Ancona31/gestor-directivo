@@ -3,11 +3,15 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import { HojaPorDireccion } from "@/componentes/atencion/HojaPorDireccion";
 import { Aviso, Boton, Campo, Icono, Selector } from "@/componentes/ui";
-import { LARGO_CAMBIO, LARGO_TEXTO, type InicioDelPaciente } from "@/lib/dominio/atencion-paciente";
-import { Atras, Ayuda, Final, Opcion, Tarjeta, Titulo, useEnvio } from "./piezas";
+import {
+  LARGO_CAMBIO,
+  LARGO_TEXTO,
+  type InicioDelPaciente,
+  type SuQueja,
+} from "@/lib/dominio/atencion-paciente";
+import { Atras, Ayuda, Contesto, Final, Opcion, Tarjeta, Titulo, useEnvio } from "./piezas";
 import type { Pedir } from "./usePaciente";
 
-type LaQueja = NonNullable<InicioDelPaciente["queja"]>;
 const largo = (texto: string) => texto.trim().length;
 
 export function Queja({
@@ -66,6 +70,57 @@ export function Queja({
   );
 }
 
+/** Para volver a ella. Nada dice antes si hay alguna. */
+export function PedirFolio({
+  pedir,
+  alVolver,
+  alVer,
+}: {
+  pedir: Pedir;
+  alVolver: () => void;
+  alVer: () => void;
+}) {
+  const [folio, setFolio] = useState("");
+  const { enviando, enviar, aviso } = useEnvio(pedir);
+  return (
+    <form
+      className="flex flex-1 flex-col gap-5"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void enviar({ que: "verQueja", folio }, alVer);
+      }}
+    >
+      <Atras alVolver={alVolver} />
+      <div>
+        <Titulo>¿Cuál es el folio de su queja?</Titulo>
+        <Ayuda>Bastan las últimas cuatro letras o números.</Ayuda>
+      </div>
+      <Campo
+        etiqueta="Folio"
+        autoCapitalize="characters"
+        autoCorrect="off"
+        autoComplete="off"
+        spellCheck={false}
+        maxLength={24}
+        value={folio}
+        onChange={(e) => setFolio(e.currentTarget.value)}
+      />
+      {aviso}
+      <Final>
+        <Boton
+          type="submit"
+          tamano="grande"
+          ancho="completo"
+          cargando={enviando}
+          disabled={largo(folio) < 4}
+        >
+          Ver mi queja
+        </Boton>
+      </Final>
+    </form>
+  );
+}
+
 /** Ya quedó registrada: su folio y lo que sigue. */
 export function Folio({
   queja,
@@ -76,7 +131,7 @@ export function Folio({
   alCambiar,
   alTerminar,
 }: {
-  queja: LaQueja;
+  queja: SuQueja;
   inicio: InicioDelPaciente;
   aviso: ReactNode;
   sacando: boolean;
@@ -93,7 +148,9 @@ export function Folio({
       <Tarjeta>
         <p className="text-cuerpo text-texto-secundario">Su queja quedó registrada con el folio</p>
         <p className="text-titulo-grande font-bold tabular-nums">{queja.folio}</p>
+        <p className="text-cuerpo text-texto-secundario">Guárdelo: con él vuelve a verla aquí.</p>
       </Tarjeta>
+      {queja.respuesta ? <Contesto respuesta={queja.respuesta} /> : null}
       <section className="esquina-continua flex gap-3 rounded-grupo bg-acento-suave p-4">
         <Icono nombre="documento" tamano={24} className="shrink-0 text-acento" />
         <p className="min-w-0 text-cuerpo">
@@ -118,13 +175,18 @@ export function Folio({
         ocupada={sacando}
         onClick={alHablar}
       />
-      <Opcion
-        icono="estetoscopio"
-        color="verde"
-        titulo="Cambiar de médico tratante"
-        detalle={queja.cambio ? "Su solicitud ya está lista" : "Le damos el documento aquí mismo"}
-        onClick={alCambiar}
-      />
+      {/* La que ya venció no se vuelve a hacer. */}
+      {queja.cambio && !queja.solicitud ? null : (
+        <Opcion
+          icono="estetoscopio"
+          color="verde"
+          titulo="Cambiar de médico tratante"
+          detalle={
+            queja.solicitud ? "Su solicitud ya está lista" : "Le damos el documento aquí mismo"
+          }
+          onClick={alCambiar}
+        />
+      )}
       <Final>
         <Boton variante="gris" tamano="grande" ancho="completo" onClick={alTerminar}>
           Terminar
@@ -219,7 +281,15 @@ export function Cambio({
   );
 }
 
-export const Solicitud = ({ token, alTerminar }: { token: string; alTerminar: () => void }) => (
+export const Solicitud = ({
+  token,
+  folio,
+  alTerminar,
+}: {
+  token: string;
+  folio: string;
+  alTerminar: () => void;
+}) => (
   <>
     <Titulo>Su solicitud está lista</Titulo>
     <div className="esquina-continua flex items-center gap-3 rounded-grupo bg-acento-suave px-4 py-3.5">
@@ -233,7 +303,7 @@ export const Solicitud = ({ token, alTerminar }: { token: string; alTerminar: ()
     </div>
     <HojaPorDireccion token={token} />
     <p className="px-2 text-center text-cuerpo text-texto-secundario">
-      Siempre la encuentra aquí, en la pantalla de inicio.
+      {`Para volver a verla, toque «Ver mi queja» y ponga su folio ${folio}.`}
     </p>
     <Final>
       <Boton tamano="grande" ancho="completo" onClick={alTerminar}>

@@ -5,7 +5,7 @@ import { ipDelCliente } from "@/lib/servidor/origen";
 import { esRobot, responder } from "../../quirofano/dia/leer";
 
 /**
- * La entrada del paciente (1621), sin cuenta ni cookies. La dirección, los datos y la sesión de la pestaña van en el cuerpo,
+ * La entrada del paciente (1439), sin cuenta ni cookies. La dirección, los datos y la sesión de la pestaña van en el cuerpo,
  * para que no queden en los registros. Sin caché. A un robot, nada.
  */
 export async function POST(peticion: NextRequest) {

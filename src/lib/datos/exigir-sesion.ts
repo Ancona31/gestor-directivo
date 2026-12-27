@@ -3,6 +3,7 @@ import { connection } from "next/server";
 import {
   ambitoConNombre,
   destinoTrasCanje,
+  RUTA_BIENVENIDA,
   RUTA_DESBLOQUEAR,
   RUTA_ENTRAR_JEFE,
   RUTA_JEFATURA,
@@ -21,6 +22,7 @@ export async function fueraSinSesion(cliente: ClienteSupabase): Promise<never> {
   const dispositivo = await estadoDispositivo(cliente);
   if (dispositivo?.estado === "bloqueada" || dispositivo?.estado === "requiere_pin")
     redirect(RUTA_DESBLOQUEAR);
+  if (dispositivo?.estado === "por_empezar") redirect(RUTA_BIENVENIDA);
   redirect(RUTA_SIN_ACCESO);
 }
 
