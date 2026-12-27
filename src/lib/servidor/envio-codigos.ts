@@ -22,7 +22,6 @@ import type { Choque } from "@/lib/dominio/guardado";
 import type { Proteccion } from "@/lib/dominio/guardado-personas";
 import { leer, NO_SE_PUDO_COMPROBAR, SIN_COMPROBAR, SIN_LEER } from "@/lib/acceso/sin-comprobar";
 import { clienteServidor } from "@/lib/datos/servidor";
-import { agregarPersonas, type PersonaAgregada } from "@/lib/servidor/codigos-jefatura";
 import { agregarALaColegiada, type PersonaDeLaHoja } from "@/lib/servidor/colegiada";
 import { origenPublico } from "@/lib/servidor/origen";
 import { agregarProveedores, type ProveedorAgregado } from "@/lib/servidor/proveedores";
@@ -288,70 +287,6 @@ async function enviarLosNuevos(
     return fila;
   });
   return new Map(resultados.map((r) => [r.personaId, r]));
-}
-
-/**
- * «Agregar personas» de Jefatura › Accesos con teléfono por persona (maqueta, sección 1): alta en
- * bloque (todo o nada; errores por renglón), y a cada persona nueva con teléfono le manda su
- * código por Telegram (`porTelegram` falso: «Agregar sin enviar (imprimir hoja)»). Devuelve, en el
- * orden recibido, el código en claro de cada persona nueva (una sola vez) y cómo le fue al envío.
- */
-export async function agregarPersonasYEnviar(
-  personas: PersonaNueva[],
-  grupo: "medico_base" | "residente",
-  fin: string | null,
-  porTelegram = true,
-): Promise<{ ok: true; personas: PersonaConCodigo[] } | { ok: false; error: string }> {
-  if (!Array.isArray(personas) || personas.length === 0 || personas.length > 200)
-    return { ok: false, error: "Agrega de 1 a 200 personas." };
-  const revisados = telefonosDeLaLista(
-    personas.map((p) => p.telefono),
-    "Renglón",
-  );
-  if (!revisados.ok) return revisados;
-  const cliente = await clienteServidor();
-  // Primero la sesión: a quién queda atado el sello (la jefatura de su servicio).
-  const dueno = await duenoDelSello(cliente);
-  if (dueno === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
-  if (!dueno) return { ok: false, error: SIN_PERMISO };
-  const r = await agregarPersonas(
-    personas.map((p) => String(p.nombre ?? "")),
-    grupo,
-    fin,
-    revisados.telefonos,
-  );
-  if (!r.ok) return r;
-  const nuevos = r.personas
-    .filter((p): p is PersonaAgregada & { codigo: string; venceEn: string } =>
-      Boolean(!p.yaEstaba && p.codigo && p.venceEn),
-    )
-    .map((p) => ({
-      orden: p.orden,
-      personaId: p.persona,
-      nombre: p.nombre,
-      codigo: p.codigo,
-      venceEn: p.venceEn,
-      telefono: revisados.telefonos[p.orden - 1] ?? null,
-    }));
-  const enviados = await enviarLosNuevos(cliente, dueno, nuevos, porTelegram !== false);
-  refresh();
-  return {
-    ok: true,
-    personas: r.personas.map(
-      (p) =>
-        enviados.get(p.persona) ?? {
-          orden: p.orden,
-          personaId: p.persona,
-          nombre: p.nombre,
-          yaEstaba: true,
-          codigo: null,
-          venceEn: null,
-          telefonoTapado: null,
-          envio: null,
-          sello: null,
-        },
-    ),
-  };
 }
 
 /**

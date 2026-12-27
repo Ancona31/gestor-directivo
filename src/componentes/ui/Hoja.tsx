@@ -24,6 +24,7 @@ import {
 } from "./resorte";
 import { ResorteCompositor, type EstiloCompositor } from "./resorte-compositor";
 import { cancelPropio } from "./cancelar-dialogo";
+import { mostrarDialogo, olvidarTurno } from "./orden-de-dialogos";
 
 export type Detente = "media" | "completa";
 
@@ -279,6 +280,7 @@ export function Hoja({
   useLayoutEffect(() => {
     const d = dialogo.current;
     if (!d) return;
+    if (!abierto) olvidarTurno(d);
     if (abierto && d.open && d.inert) {
       // Se pidió abrir otra vez A MEDIA SALIDA (⌘P o un toque justo al cerrar): la salida se
       // interrumpe y la hoja regresa desde donde va. Antes la salida terminaba y cerraba el
@@ -305,7 +307,7 @@ export function Hoja({
       panel.current?.getAnimations?.().forEach((x) => x.cancel());
       velo.current?.getAnimations?.().forEach((x) => x.cancel());
       d.inert = false;
-      d.showModal();
+      mostrarDialogo(d);
       if (modoTel.current && escalas.current.completa < 0.999)
         document.documentElement.style.background = "#000";
       const reducido = prefiereMenosMovimiento();

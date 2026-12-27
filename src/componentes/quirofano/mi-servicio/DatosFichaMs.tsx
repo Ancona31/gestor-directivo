@@ -309,7 +309,7 @@ function EditarDatos({
   const [error, setError] = useState<{ texto: string; pista?: string | null } | null>(null);
   const [tarjeta, setTarjeta] = useState<Tarjeta | null>(null);
   const huboChoque = useRef(false);
-  /** Veces que la base dijo «cambió»: rechaza siempre esa clave, así que volver a tocar «Guardar» lleva otra. */
+  /** Veces que se dijo «cambió», con la tarjeta o sin ella: lo que sigue es otro guardado y lleva otra clave. */
   const rechazos = useRef(0);
   const dudas = useRef(new Set<string>());
   const nombreDe = (id: string) =>
@@ -371,6 +371,7 @@ function EditarDatos({
   /** Gana lo que ya está en ese dato; lo demás que se cambió se guarda. */
   const dejar = () => {
     if (!tarjeta || tarjeta.choque.tipo === "egresado") return;
+    rechazos.current += 1;
     const queda = trasChoque(tarjeta.choque);
     const nuevo = { ...mio, [tarjeta.dato]: queda[tarjeta.dato as DatoFicha] };
     if (tarjeta.dato === "cirujano") setCirujano(queda.cirujano ?? "");
@@ -497,12 +498,15 @@ function EditarDatos({
             escribir={(dato, valor) => escribirDato(dato, valor, nombreDe) || "Sin notas"}
             guardando={ocupado}
             alPoner={() => {
-              if (tarjeta) void guardar({ loVisto: trasChoque(tarjeta.choque) });
+              if (!tarjeta) return;
+              rechazos.current += 1;
+              void guardar({ loVisto: trasChoque(tarjeta.choque) });
             }}
             alJuntar={
               vista.juntas
                 ? () => {
                     if (!tarjeta?.juntas) return;
+                    rechazos.current += 1;
                     setNotas(tarjeta.juntas);
                     void guardar({
                       loVisto: trasChoque(tarjeta.choque),

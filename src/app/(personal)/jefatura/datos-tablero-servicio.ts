@@ -42,6 +42,8 @@ import {
 import {
   decisionEntrega,
   decisionesAltasDetenidas,
+  decisionesDeCirugiasPorEgreso,
+  decisionesCompletas,
   decisionesDeAcceso,
   decisionesDeRelojes,
   decisionesDeSuspensiones,
@@ -393,6 +395,13 @@ export async function leerTableroDelServicio(): Promise<DatosTableroServicio> {
       pared,
     ),
     ...decisionesAltasDetenidas(hoyPiso?.salidas.altas_detenidas ?? []),
+    ...decisionesCompletas(
+      (accesos?.completas ?? []).flatMap((a) =>
+        a.accion?.tipo === "revisar" ? [{ ...a, href: a.accion.href }] : [],
+      ),
+      hoy,
+      pared,
+    ),
     ...(accesos
       ? decisionesDeAcceso({
           solicitudes: solicitudes
@@ -422,6 +431,7 @@ export async function leerTableroDelServicio(): Promise<DatosTableroServicio> {
           zona: pared,
         })
       : []),
+    ...decisionesDeCirugiasPorEgreso(accesos?.cirugias ?? [], hoy, pared),
   ]);
 
   // Piso.

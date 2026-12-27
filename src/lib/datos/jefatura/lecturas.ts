@@ -8,15 +8,18 @@ import { leerEmpresas } from "@/lib/datos/material/lecturas";
 import { diaDeGuardiaEn, fechaEn } from "@/lib/dominio/fechas";
 import { periodoDeFuera } from "@/lib/dominio/agenda";
 import { sumarDias } from "@/lib/dominio/guardias";
-import type {
-  ActividadSemanal,
-  Grado,
-  TipoAusencia,
-  TipoPersonal,
-  TurnoLaboral,
+import {
+  terminoRotacion,
+  type CierreDeRotacion,
+  type ActividadSemanal,
+  type Grado,
+  type TipoAusencia,
+  type TipoPersonal,
+  type TurnoLaboral,
 } from "@/lib/dominio/plantilla";
 import type { EntregasNoHechasMes } from "@/lib/dominio/tablero";
 import type { SesionJefe } from "./comun";
+import { RUTA_QUIROFANO } from "@/lib/navegacion/bloques";
 
 /**
  * Lectores de la jefatura sin Next (docs/auditoria-arquitectura.md §6, punto 5): guardias, rol,
@@ -55,6 +58,8 @@ export interface PersonaFicha {
   tipo: TipoPersonal;
   nombre: string;
   activo: boolean;
+  /** Desde cuándo está en la lista. */
+  agregadoEn: string;
   telegram: string | null;
   /** Datos propios: medicos_base o residentes (0171). Nulos si no aplican a su tipo. */
   matricula: string | null;
@@ -64,10 +69,18 @@ export interface PersonaFicha {
   // Residente
   grado: Grado | null;
   rotante: boolean;
-  /** Fin de rotación: desde el día siguiente su acceso se apaga solo (0080, 0171). */
+  /** Primer día de su rotación (1600); null: de planta, o rotante de antes. */
+  inicioRotacion: string | null;
+  /** Último día de su rotación: después sale solo de su guardia y de la lista (1434). */
   finRotacion: string | null;
-  /** Guardia vigente hoy; null = sin guardia asignada (pendiente para el jefe). */
+  /** Cuándo deja de entrar, si su rotación tiene último día. */
+  cierre: CierreDeRotacion | null;
+  /** Los periodos en que rotó antes, del más viejo al más reciente. */
+  rotacionesAnteriores: { inicio: string | null; fin: string }[];
+  /** Guardia vigente hoy; null = sin guardia asignada (pendiente para el jefe) o ya terminó su rotación. */
   guardia: GuardiaDePersona | null;
+  /** La que empieza otro día, a las 07:00: entra a ella o, si hoy tiene otra, pasa. */
+  proximaGuardia: { id: string; nombre: string; desde: string } | null;
   dias: Record<ActividadSemanal, number[]>;
   /** Ausencias vigentes o por venir (no anuladas), de la más próxima a la más lejana. */
   ausencias: AusenciaFicha[];
@@ -86,12 +99,12 @@ export interface PersonaFicha {
 
 /**
  * Plantilla completa del servicio (activos e inactivos) con sus datos propios, guardia, días,
- * ausencias y dispositivos.
+ * ausencias y dispositivos. `relevo`: el día de las 07:00 siguientes, desde el que vale un cambio de guardia.
  */
 export async function leerPlantilla(
   cliente: ClienteSupabase,
   zona: string,
-): Promise<{ personas: PersonaFicha[]; hoy: string }> {
+): Promise<{ personas: PersonaFicha[]; hoy: string; relevo: string }> {
   const ahora = new Date();
   const hoy = fechaEn(ahora, zona);
   const diaGuardia = diaDeGuardiaEn(ahora, zona);
@@ -108,19 +121,22 @@ export async function leerPlantilla(
     enlaces,
     bloqueos,
     suplencias,
+    rotaciones,
   ] = await Promise.all([
     cliente
       .from("personal")
-      .select("id, tipo, nombre_completo, activo, requiere_segundo_factor")
+      .select("id, tipo, nombre_completo, activo, requiere_segundo_factor, creado_en")
       .order("nombre_completo"),
     cliente.from("medicos_base").select("personal_id, matricula, turno, orden_rol"),
-    cliente.from("residentes").select("personal_id, matricula, grado, rotante, fin_rotacion"),
+    cliente
+      .from("residentes")
+      .select("personal_id, matricula, grado, rotante, inicio_rotacion, fin_rotacion"),
     cliente
       .from("guardia_asignaciones")
       .select("residente_id, guardia_id, desde, hasta")
       .is("anulado_en", null)
-      .lte("desde", diaGuardia)
-      .or(`hasta.is.null,hasta.gte.${diaGuardia}`),
+      .or(`hasta.is.null,hasta.gte.${diaGuardia}`)
+      .order("desde", { ascending: false }),
     cliente.from("guardias").select("id, nombre, activa"),
     cliente.schema("app").rpc("personal_telegram"),
     cliente
@@ -146,6 +162,7 @@ export async function leerPlantilla(
       .is("anulado_en", null)
       .gte("hasta", hoy)
       .order("desde"),
+    cliente.schema("app").rpc("rotaciones_del_servicio"),
   ]);
   if (personal.error || !personal.data) falla("la plantilla", personal.error);
   if (base.error) falla("los médicos de base", base.error);
@@ -156,13 +173,23 @@ export async function leerPlantilla(
   if (ausencias.error) falla("las ausencias", ausencias.error);
   if (sesiones.error) falla("los dispositivos", sesiones.error);
   if (enlaces.error) falla("los enlaces", enlaces.error);
+  if (rotaciones.error) falla("las rotaciones", rotaciones.error);
 
   const baseDe = new Map((base.data ?? []).map((m) => [m.personal_id, m]));
   const residenteDe = new Map((residentes.data ?? []).map((r) => [r.personal_id, r]));
   const guardiaPorId = new Map((guardias.data ?? []).map((g) => [g.id, g]));
   const guardiaDe = new Map(
-    (asignaciones.data ?? []).map((a) => [a.residente_id, guardiaPorId.get(a.guardia_id)]),
+    (asignaciones.data ?? [])
+      .filter((a) => a.desde <= diaGuardia)
+      .map((a) => [a.residente_id, guardiaPorId.get(a.guardia_id)]),
   );
+  // De la más lejana a la más próxima: queda la que empieza primero.
+  const proximaDe = new Map(
+    (asignaciones.data ?? [])
+      .filter((a) => a.desde > diaGuardia)
+      .map((a) => [a.residente_id, { g: guardiaPorId.get(a.guardia_id), desde: a.desde }]),
+  );
+  const rotacionDe = new Map((rotaciones.data ?? []).map((x) => [x.residente_id, x]));
   const enlaceDe = new Map((enlaces.data ?? []).map((e) => [e.personal_id, e]));
   const telegramDe = new Map((telegram.data ?? []).map((t) => [t.personal_id, t.telegram_usuario]));
   const personas = personal.data.map((p): PersonaFicha => {
@@ -185,21 +212,35 @@ export async function leerPlantilla(
         .sort((a, b) => a - b);
     const m = baseDe.get(p.id);
     const r = residenteDe.get(p.id);
-    const g = guardiaDe.get(p.id);
+    const finRotacion = r?.fin_rotacion ?? null;
+    const termino = terminoRotacion({ finRotacion }, hoy);
+    const g = termino ? undefined : guardiaDe.get(p.id);
+    const proxima = termino ? undefined : proximaDe.get(p.id);
+    const rotacion = rotacionDe.get(p.id);
     const enlace = enlaceDe.get(p.id);
     return {
       id: p.id,
       tipo: p.tipo,
       nombre: p.nombre_completo,
       activo: p.activo,
+      agregadoEn: p.creado_en,
       telegram: telegramDe.get(p.id) ?? null,
       matricula: m?.matricula ?? r?.matricula ?? null,
       turno: m?.turno ?? null,
       ordenRol: m?.orden_rol ?? null,
       grado: (r?.grado as Grado | null | undefined) ?? null,
       rotante: r?.rotante ?? false,
-      finRotacion: r?.fin_rotacion ?? null,
+      inicioRotacion: r?.inicio_rotacion ?? null,
+      finRotacion,
+      cierre: rotacion?.cierra_en
+        ? { en: rotacion.cierra_en, deGuardia: rotacion.de_guardia }
+        : null,
+      rotacionesAnteriores: (rotacion?.anteriores ??
+        []) as unknown as PersonaFicha["rotacionesAnteriores"],
       guardia: g ? { id: g.id, nombre: g.nombre, activa: g.activa } : null,
+      proximaGuardia: proxima?.g
+        ? { id: proxima.g.id, nombre: proxima.g.nombre, desde: proxima.desde }
+        : null,
       dias: { quirofano: diasDe("quirofano"), consulta: diasDe("consulta") },
       ausencias: suyas,
       ausenteHoy: suyas.find((a) => a.desde <= hoy && hoy <= a.hasta) ?? null,
@@ -215,7 +256,7 @@ export async function leerPlantilla(
         .map((x) => ({ id: x.id, desde: x.desde, hasta: x.hasta, version: x.version })),
     };
   });
-  return { personas, hoy };
+  return { personas, hoy, relevo: sumarDias(diaGuardia, 1) };
 }
 
 /** Una persona del servicio por su id (la RLS decide si se ve), para registrar su ausencia. */
@@ -312,7 +353,7 @@ export async function leerRol(cliente: ClienteSupabase): Promise<LugarRol[]> {
     leerDeFuera(cliente),
   ]);
   if (error || !data || !deFuera) falla("el rol", error);
-  // El suplente de fuera no entra al rol (1562).
+  // El suplente de fuera no entra al rol (1446).
   return data
     .filter((r) => !deFuera.includes(r.personal_id))
     .map((r) => ({
@@ -615,6 +656,10 @@ export interface AvisosAcceso {
   solicitudes: SolicitudBandeja[];
   /** Avisos que no son de acceso (alta de un paciente): en el tablero, nunca en Accesos. */
   otros: AvisoAcceso[];
+  /** Cirugías que quitó un egreso, y en qué quedaron si se deshizo (1424): también del tablero. */
+  cirugias: AvisoAcceso[];
+  /** Suspendidas de consulta externa que ya tienen sus estudios (1416): «Pide tu decisión». */
+  completas: AvisoAcceso[];
   /** PIN bloqueados ahora sin aviso pendiente (ya leído o anterior). */
   pinesSinAviso: PinBloqueado[];
   /** Renglones del tablero: el número del engrane. */
@@ -627,7 +672,8 @@ export interface AvisosAcceso {
 export const RUTA_DISPOSITIVOS = "/jefatura/dispositivos";
 
 /** Avisos automáticos que no son de acceso (0083): no van al tablero ni al número del engrane. */
-const TIPOS_NO_ACCESO = new Set(["egreso_alta"]);
+const EXTERNA_COMPLETA = "externa_completa";
+const TIPOS_NO_ACCESO = new Set(["egreso_alta", "cirugia_egreso", EXTERNA_COMPLETA]);
 
 /**
  * La bandeja del registro con enlace (app.solicitudes_de_mi_servicio, 1004): pendientes y no
@@ -658,9 +704,15 @@ export async function leerAvisosAcceso(
   ]);
   if (pines.error) falla("los PIN bloqueados", pines.error);
   const avisos = todos.filter((a) => !TIPOS_NO_ACCESO.has(a.tipo));
-  const otros = todos
-    .filter((a) => TIPOS_NO_ACCESO.has(a.tipo))
-    .map((a): AvisoAcceso => ({ ...a, accion: null }));
+  const deTipo = (tipo: string) =>
+    todos.filter((a) => a.tipo === tipo).map((a): AvisoAcceso => ({ ...a, accion: null }));
+  // Mi servicio abre con la cirugía tomada. Se quita solo al reprogramarla.
+  const completas = todos
+    .filter((a) => a.tipo === EXTERNA_COMPLETA && a.recursoId)
+    .map((a): AvisoAcceso => ({
+      ...a,
+      accion: { tipo: "revisar", href: `${RUTA_QUIROFANO}?programar=${a.recursoId}` },
+    }));
   const nombres = new Map((personal.data ?? []).map((p) => [p.id, p.nombre_completo]));
   const bloqueados = (pines.data ?? []).map((b) => ({
     personaId: b.personal_id,
@@ -694,7 +746,9 @@ export async function leerAvisosAcceso(
   return {
     avisos: conAccion,
     solicitudes: esperan,
-    otros,
+    otros: deTipo("egreso_alta"),
+    cirugias: deTipo("cirugia_egreso"),
+    completas,
     pinesSinAviso,
     total: conAccion.length + pinesSinAviso.length + esperan.length,
     pinesBloqueados: bloqueados.length,
@@ -759,12 +813,21 @@ export interface LecturaAccesos {
   invitacion: { codigo: string; recibe: boolean; esperan: number } | null;
   /** La bandeja: pendientes y no autorizadas de los últimos 30 días. */
   solicitudes: SolicitudBandeja[];
+  /** Guardias activas: al autorizar a un residente se le da una. */
+  guardias: { id: string; nombre: string }[];
 }
 
 /** Lo de Accesos que sale de la base (sin fotos, faltas, origen ni Telegram, que no son lecturas). */
 export type AccesosDelServicio = Pick<
   LecturaAccesos,
-  "personas" | "colegiada" | "proveedores" | "empresas" | "resumen" | "direccion" | "invitacion"
+  | "personas"
+  | "colegiada"
+  | "proveedores"
+  | "empresas"
+  | "resumen"
+  | "direccion"
+  | "invitacion"
+  | "guardias"
 >;
 
 const ESTADOS = new Set<EstadoAcceso>([
@@ -814,6 +877,7 @@ export async function leerAccesosDelServicio(
     colegiada,
     proveedores,
     invitacion,
+    guardias,
     material,
     suplen,
   ] = await Promise.all([
@@ -824,6 +888,7 @@ export async function leerAccesosDelServicio(
     cliente.schema("app").rpc("personas_de_la_colegiada"),
     cliente.schema("app").rpc("proveedores_del_servicio"),
     cliente.schema("app").rpc("invitacion_de_mi_servicio"),
+    cliente.from("guardias").select("id, nombre").eq("activa", true).order("creado_en"),
     // Si Material no responde, Accesos sigue: quedan las empresas de las cuentas y, al guardar, el
     // servidor vuelve a buscar la empresa.
     leerEmpresas(cliente).catch(() => null),
@@ -833,6 +898,7 @@ export async function leerAccesosDelServicio(
   if (filas.error || !filas.data) falla("los accesos", filas.error);
   if (resumen.error) falla("el resumen de accesos", resumen.error);
   if (direccion.error) falla("la dirección del hospital", direccion.error);
+  if (guardias.error) falla("las guardias", guardias.error);
   const grado = new Map((residentes.data ?? []).map((r) => [r.personal_id, r.grado]));
 
   const hoy = resumen.data?.[0]?.hoy ?? "";
@@ -921,6 +987,7 @@ export async function leerAccesosDelServicio(
       hospital: d?.hospital ?? "",
       servicio: d?.servicio ?? "",
     },
+    guardias: guardias.data ?? [],
     invitacion: invitacion.data?.[0]
       ? {
           codigo: invitacion.data[0].codigo,

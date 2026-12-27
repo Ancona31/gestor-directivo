@@ -59,6 +59,7 @@ export function FichaAcceso({
   alPedir,
   alAviso,
   alImprimir,
+  restablecer = false,
 }: {
   persona: PersonaAcceso | null;
   foto: string | null;
@@ -71,6 +72,8 @@ export function FichaAcceso({
   alAviso: (texto: string) => void;
   /** Código de alta a la hoja impresa (respaldo). */
   alImprimir: (persona: PersonaAcceso, codigo: string, venceEn: string) => void;
+  /** Desde la ficha de Personas: «Restablecer PIN». */
+  restablecer?: boolean;
 }) {
   return (
     <Hoja
@@ -93,6 +96,7 @@ export function FichaAcceso({
           alPedir={alPedir}
           alAviso={alAviso}
           alImprimir={alImprimir}
+          restablecer={restablecer}
         />
       ) : null}
     </Hoja>
@@ -109,6 +113,7 @@ function Contenido({
   alPedir,
   alAviso,
   alImprimir,
+  restablecer = false,
 }: {
   persona: PersonaAcceso;
   foto: string | null;
@@ -119,6 +124,8 @@ function Contenido({
   alPedir: (pedido: PedidoFicha, persona: PersonaAcceso) => void;
   alAviso: (texto: string) => void;
   alImprimir: (persona: PersonaAcceso, codigo: string, venceEn: string) => void;
+  /** Desde la ficha de Personas: «Restablecer PIN». */
+  restablecer?: boolean;
 }) {
   const zona = useZona();
   const [vista, setVista] = useState<VistaFicha>(vistaInicial);
@@ -167,6 +174,7 @@ function Contenido({
       <MandarCodigo
         persona={{ id: p.id, nombre: p.nombre, telefonoTapado: tapado }}
         tipo={tipo}
+        restablecer={restablecer}
         telegram={telegram}
         foto={foto}
         alCerrar={alCerrar}

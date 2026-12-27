@@ -1,0 +1,250 @@
+import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
+import { codigoDeSqlstate } from "@/lib/datos/errores";
+import {
+  errorDeCorreo,
+  errorDeDatos,
+  errorDeTelefono,
+  leerInicio,
+  LARGO_TEXTO,
+  RUTA_PACIENTE,
+  type LoDelPaciente,
+  type PeticionDelPaciente,
+  type RespuestaAlPaciente,
+} from "@/lib/dominio/atencion-paciente";
+import { lista, objeto, type TrazoQR } from "@/lib/dominio/atencion";
+import { errorDelComprobante } from "@/lib/dominio/atencion-incapacidad";
+import { TOKEN_ENLACE } from "@/lib/dominio/quirofano/acta-colegiada";
+import { trazoQR } from "@/lib/pdf/trazo-qr";
+import { clientePrivilegiado } from "./cliente";
+import { direccionDelDocumento, direccionNueva } from "./documento-del-paciente";
+import { hashDeToken } from "./enlace-colegiada";
+import { comoBytea, esFaltaDePimienta, pimientas } from "./pimienta";
+
+/**
+ * La entrada del paciente (1439; docs/especificacion/atencion-a-pacientes.md §3), sin cuenta.
+ *
+ *  - La dirección es fija, una por servicio hasta que el jefe la cambie: HMAC-SHA256(pimienta, «argus:atencion:<id>»). La base guarda solo su sha256.
+ *  - El QR de la tele es esa dirección más el sello del día: vale solo esa fecha del hospital. Es lo único que deja sacar turno.
+ *  - Al entrar, el servidor firma quién es y con qué QR llegó. Esa sesión vive en la pestaña y vence sola; quien la cambie, o
+ *    la lleve a otra dirección, no entra.
+ *
+ * Sin ids libres: PRIMERO la forma del token y que su dirección abra; el id del paciente sale solo de lo firmado. La base
+ * comprueba después que sea de ese servicio.
+ */
+
+export const PREFIJO_DEL_PACIENTE = "argus:atencion:";
+const SELLO = "argus:atencion-dia:";
+const SESION = "argus:atencion-sesion:";
+/** Sin tocar nada. Cada paso la renueva. */
+const VENCE_MS = 3 * 60 * 60_000;
+
+type Clave = ReturnType<typeof pimientas>["vigente"];
+const firma = (clave: Clave, texto: string) =>
+  createHmac("sha256", clave.bytes).update(texto).digest("base64url");
+const clavesDe = () => {
+  const { vigente, anterior } = pimientas();
+  return anterior ? [vigente, anterior] : [vigente];
+};
+const iguales = (a: string, b: string) =>
+  a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
+
+const selloDelDia = (clave: Clave, canal: string, dia: string) =>
+  firma(clave, `${SELLO}${canal}:${dia}`).slice(0, 22);
+
+/** El QR de hoy para esa tele. Null: a este servidor le falta su clave; la tele sigue sin él. */
+export async function qrDelDia(tele: string, hoy: string, origen: string): Promise<TrazoQR | null> {
+  let claves: Clave[];
+  try {
+    claves = clavesDe();
+  } catch (e) {
+    if (esFaltaDePimienta(e)) return null;
+    throw e;
+  }
+  const app = clientePrivilegiado().schema("app");
+  const buscar = { p_tele: tele, p_version: claves[0].version };
+  let { data, error } = await app.rpc("atencion_canal_de_la_tele", buscar);
+  if (!error && !data) {
+    const id = randomUUID();
+    const p_hash = comoBytea(hashDeToken(firma(claves[0], PREFIJO_DEL_PACIENTE + id)));
+    ({ data, error } = await app.rpc("atencion_canal_de_la_tele", { ...buscar, p_id: id, p_hash }));
+  }
+  if (error) throw new Error("No se pudo armar el QR.");
+  if (!data) return null;
+  const { id } = data as { id: string };
+  return trazoQR(
+    `${origen.replace(/\/+$/, "")}${RUTA_PACIENTE}/${firma(claves[0], PREFIJO_DEL_PACIENTE + id)}?t=${selloDelDia(claves[0], id, hoy)}`,
+    // Menos cuadros y más grandes: se lee desde más lejos.
+    "L",
+  );
+}
+
+interface Sesion {
+  /** Null: abrió, pero todavía no dice quién es. */
+  persona: string | null;
+  /** De qué día es el QR con que llegó; null, llegó con la dirección fija. */
+  dia: string | null;
+  vence: number;
+}
+
+function firmar(canal: string, s: Omit<Sesion, "vence">): string {
+  const datos = Buffer.from(JSON.stringify({ ...s, vence: Date.now() + VENCE_MS })).toString(
+    "base64url",
+  );
+  return `${datos}.${firma(clavesDe()[0], `${SESION}${canal}:${datos}`)}`;
+}
+
+function leerSesion(canal: string, sesion: string | null): Sesion | null {
+  const [datos, sello, ...mas] = (sesion ?? "").split(".");
+  if (!datos || !sello || mas.length) return null;
+  if (!clavesDe().some((c) => iguales(sello, firma(c, `${SESION}${canal}:${datos}`)))) return null;
+  const s = JSON.parse(Buffer.from(datos, "base64url").toString()) as Sesion;
+  return s.vence > Date.now() ? s : null;
+}
+
+const NO_ENTRO = "Revise los datos y vuelva a intentar.";
+const DEMASIADAS = "Se intentó muchas veces. Vuelva a intentar más tarde.";
+
+/** Todo lo que el paciente hace pasa por aquí: comprueba la dirección y quién es, hace una cosa y contesta cómo quedó. */
+export async function atenderAlPaciente(
+  p: PeticionDelPaciente,
+  ip: string | null,
+): Promise<RespuestaAlPaciente> {
+  if (!TOKEN_ENLACE.test(p.token)) return cerrada("no_disponible");
+  const app = clientePrivilegiado().schema("app");
+  const p_canal = comoBytea(hashDeToken(p.token));
+  const p_ip = ip ?? "";
+  const { data, error } = await app.rpc("atencion_canal", { p_canal, p_ip });
+  if (error) throw new Error("No se pudo abrir la dirección.");
+  const canal = data as {
+    estado: LoDelPaciente["estado"];
+    id: string;
+    hoy: string;
+    hospital: string;
+    servicio: string;
+  };
+  if (canal.estado !== "abierta") return cerrada(canal.estado);
+
+  const previa = leerSesion(canal.id, p.sesion);
+  let persona = previa?.persona ?? null;
+  // Con el sello de hoy, el QR es de hoy aunque la pestaña venga de otro día.
+  const conSello =
+    p.que === "abrir" &&
+    p.sello !== null &&
+    clavesDe().some((c) => iguales(p.sello!, selloDelDia(c, canal.id, canal.hoy)));
+  const dia = conSello ? canal.hoy : (previa?.dia ?? null);
+  const conQr = dia === canal.hoy;
+
+  const responder = async (mas: { error?: string; hecho?: true } = {}) => {
+    const r = persona
+      ? await app.rpc("atencion_inicio", { p_canal, p_persona: persona })
+      : { data: null, error: null };
+    if (r.error) throw new Error("No se pudo leer su información.");
+    const inicio = leerInicio(r.data, conQr, direccionDelDocumento);
+    return {
+      sesion: firmar(canal.id, { persona: inicio ? persona : null, dia }),
+      lo: { estado: "abierta", hospital: canal.hospital, servicio: canal.servicio, inicio },
+      ...mas,
+    } satisfies RespuestaAlPaciente;
+  };
+  /** Lo que contestó la base al guardar. 22023: un dato que la pantalla ya debió detener. */
+  const segun = (r: { data: unknown; error: { code: string } | null }, mal: string) => {
+    if (r.error && codigoDeSqlstate(r.error.code) !== "dato_invalido")
+      throw new Error("No se pudo guardar.");
+    if (r.error) return responder({ error: mal });
+    if (!r.data) return responder();
+    return (r.data as { estado?: string }).estado === "espera"
+      ? responder({ error: DEMASIADAS })
+      : responder({ hecho: true });
+  };
+
+  if (p.que === "abrir") return responder();
+  if (p.que === "entrar") {
+    persona = null;
+    const mal = errorDeDatos(p.datos);
+    if (mal) return responder({ error: mal.texto });
+    const r = await app.rpc("atencion_entrar", {
+      p_canal,
+      p_nombre: p.datos.nombre,
+      p_nss: p.datos.afiliacion,
+      p_curp: p.datos.curp,
+      p_ip,
+    });
+    persona = (r.data as { persona?: string } | null)?.persona ?? null;
+    return segun(r, NO_ENTRO);
+  }
+  // Lo demás es de quien ya entró; vencida, vuelve a poner sus datos.
+  if (!persona) return responder();
+  if (p.que === "contacto") {
+    const mal = errorDeTelefono(p.telefono) ?? errorDeCorreo(p.correo);
+    if (mal) return responder({ error: mal });
+    return segun(
+      await app.rpc("atencion_contacto", {
+        p_canal,
+        p_persona: persona,
+        p_telefono: p.telefono,
+        p_correo: p.correo,
+      }),
+      "Revise su teléfono y su correo.",
+    );
+  }
+  if (p.que === "turno") {
+    // Sin el QR de hoy no hay turno; la pantalla ya lo dice.
+    if (!conQr) return responder();
+    return segun(
+      await app.rpc("atencion_turno_incapacidad", {
+        p_canal,
+        p_persona: persona,
+        p_opcion: p.opcion,
+      }),
+      "Ponga primero su teléfono.",
+    );
+  }
+  if (p.que === "comprobante") {
+    const mal = errorDelComprobante(p.tipo, p.datos);
+    if (mal) return responder({ error: mal.texto });
+    const suyo = async () => {
+      const { data, error: e } = await app.rpc("atencion_inicio", { p_canal, p_persona: persona! });
+      if (e) throw new Error("No se pudo leer su información.");
+      return lista(objeto(data).comprobantes).find((c) => c.tipo === p.tipo);
+    };
+    const guardarCon = (id: string) => {
+      const nueva = direccionNueva(id);
+      return app.rpc("atencion_comprobante", {
+        p_canal,
+        p_persona: persona!,
+        p_tipo: p.tipo,
+        p_medico: p.datos.medico,
+        p_detalle: p.datos.detalle,
+        p_empresa: p.datos.empresa,
+        // Sin fecha va nulo; los tipos generados no lo dicen.
+        p_de: (p.datos.de || null) as string,
+        p_a: (p.datos.a || null) as string,
+        p_id: id,
+        p_hash: nueva.hash,
+        p_version: nueva.version,
+      });
+    };
+    let r = await guardarCon(String((await suyo())?.id ?? randomUUID()));
+    // Lo mandó dos veces a la vez y ya quedó el otro: se corrige ese.
+    if ((r.data as { estado?: string } | null)?.estado === "otro")
+      r = await guardarCon(String((await suyo())?.id));
+    return segun(r, "Revise lo que escribió.");
+  }
+  const largo = p.texto.trim().length;
+  if (largo < 3 || largo > LARGO_TEXTO) return responder({ error: "Escriba qué necesita." });
+  return segun(
+    await app.rpc("atencion_escribir", {
+      p_canal,
+      p_persona: persona,
+      p_motivo: "otro",
+      p_texto: p.texto,
+      p_con_turno: conQr && p.conTurno,
+    }),
+    "Escriba qué necesita.",
+  );
+}
+
+const cerrada = (estado: "no_disponible" | "espera"): RespuestaAlPaciente => ({
+  sesion: null,
+  lo: { estado },
+});

@@ -100,6 +100,8 @@ export function HojaCirugias({
       alGuardar: () => {
         const mensaje = `Pasó a ${a.nombre}`;
         resuelta(c.id, mensaje);
+        // A un suplente de fuera que ya no entra ese día no se le puede regresar.
+        if (sinAcceso) return { mensaje };
         return {
           mensaje,
           deshacer: () =>

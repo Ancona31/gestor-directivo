@@ -8,7 +8,7 @@ import { PaginaDelJefe } from "../../../_comun/piezas";
 
 export const metadata: Metadata = { title: "Rol de médico tratante · Configuración" };
 
-/** Piso › Guardias y rol › Rol: la misma pantalla de /jefatura/rol. */
+/** Piso › Rol y entrega › Rol: la misma pantalla de /jefatura/rol. */
 export default function PaginaRol() {
   return (
     <PaginaDelJefe activo={RUTA_ROL_TRATANTE} titulo="Rol">

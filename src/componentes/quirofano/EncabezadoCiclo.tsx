@@ -11,6 +11,8 @@ import {
   type EstadoColegiada,
 } from "@/lib/dominio/quirofano/ciclo";
 import { sumarDias } from "@/lib/dominio/quirofano/dia";
+import { congelar, type Visto } from "@/lib/dominio/guardado";
+import { textosAlMover } from "@/lib/dominio/quirofano/choque-junta";
 import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
 import {
   abrirCicloAccion,
@@ -22,6 +24,7 @@ import {
 } from "@/lib/servidor/quirofano/colegiada";
 import type { EnlaceDia } from "@/lib/dominio/quirofano/mesa/enlace-dia";
 import { ResumenCierre } from "./CompartirEnlace";
+import { useChoque } from "./useChoque";
 import "./colegiada.css";
 
 /** Lo más que se espera para volver a leer a la hora en que cambia sola la fase. */
@@ -31,21 +34,26 @@ const TOPE_ESPERA_MS = 6 * 3_600_000;
  * El estado de la colegiada que se ve: el que pintó el servidor, puesto al día después de cada
  * control propio, de los cambios de otra sesión (canal `quirofano:<unidad>`) y a la hora en que la
  * fase cambia sola (`siguienteCambioEn`: la carga abre, empieza la junta, pasa la hora límite).
+ * `oye`: false si la página ya se vuelve a pedir sola con esos cambios (`EnVivoConfiguracion`).
  */
-export function useEstadoColegiada(inicial: EstadoColegiada) {
+export function useEstadoColegiada(inicial: EstadoColegiada, oye = true) {
   const [estado, setEstado] = useState(inicial);
-  const [previo, setPrevio] = useState(inicial);
-  if (inicial !== previo) {
-    setPrevio(inicial);
-    setEstado(inicial);
-  }
   const turno = useRef(0);
   const recargar = useCallback(async () => {
     const mio = ++turno.current;
     const e = await leerEstadoColegiadaAccion().catch(fallaDeAccionCallada);
     if (e && mio === turno.current) setEstado(e);
   }, []);
-  useEnVivoQuirofano(() => void recargar());
+  // Lo que pintó el servidor pudo leerse antes del último cambio de aquí y llegar después: se relee.
+  const pintado = useRef(inicial);
+  useEffect(() => {
+    if (pintado.current === inicial) return;
+    pintado.current = inicial;
+    void recargar();
+  }, [inicial, recargar]);
+  useEnVivoQuirofano(() => {
+    if (oye) void recargar();
+  });
   const siguiente = estado.siguienteCambioEn;
   useEffect(() => {
     if (!siguiente) return;
@@ -83,6 +91,7 @@ export function EncabezadoCiclo({
   const [confirmarCierre, setConfirmarCierre] = useState(false);
   const [confirmarInicio, setConfirmarInicio] = useState(false);
   const [mover, setMover] = useState(false);
+  const choque = useChoque(estado.zona);
   /** El resumen tras cerrar: autorizadas y, si el enlace está encendido, copiarlo o compartirlo. */
   const [cerrada, setCerrada] = useState<{
     autorizadas: number;
@@ -256,14 +265,27 @@ export function EncabezadoCiclo({
         <MoverJunta
           estado={estado}
           alCerrar={() => setMover(false)}
-          alGuardar={async (instante) => {
-            const ok = await hacer(() => moverJuntaAccion(c.id, instante, c.version));
-            if (ok) setMover(false);
+          alGuardar={async (instante, alAbrir) => {
+            let cerrar = false;
+            await hacer(async () => {
+              const r = await choque.guardar({
+                envio: [c.id, instante],
+                visto: alAbrir,
+                lanzar: (visto, clave) =>
+                  moverJuntaAccion(c.id, instante, c.version, { visto, clave }),
+                textos: (d, visto) => textosAlMover(d, instante, visto, estado.zona, estado.hoy),
+              });
+              // «Dejar…»: se cierra y el encabezado enseña la de ahora. Con la X, lo elegido sigue en la hoja.
+              cerrar = r.ok || r.dejo === true;
+              return !r.ok && r.choque ? { ok: true } : r;
+            });
+            if (cerrar) setMover(false);
           }}
           ocupado={ocupado}
           error={error}
         />
       ) : null}
+      {choque.tarjeta}
     </section>
   );
 }
@@ -307,11 +329,13 @@ function MoverJunta({
 }: {
   estado: EstadoColegiada;
   alCerrar: () => void;
-  alGuardar: (instante: string) => Promise<void>;
+  alGuardar: (instante: string, visto: Visto<{ junta_en: string }>) => Promise<void>;
   ocupado: boolean;
   error: string | null;
 }) {
   const c = estado.vigente!;
+  // La hora de cuando se abrió, aunque el encabezado se ponga al día mientras se elige.
+  const [visto] = useState(() => congelar({ junta_en: c.juntaEn }));
   const actual = pared(c.juntaEn, estado.zona);
   const [fecha, setFecha] = useState(actual.fecha);
   const [hora, setHora] = useState(actual.hora);
@@ -338,7 +362,9 @@ function MoverJunta({
             ancho="completo"
             cargando={ocupado}
             disabled={!fecha || !hora}
-            onClick={() => void alGuardar(instanteEnZona(fecha, hora, estado.zona).toISOString())}
+            onClick={() =>
+              void alGuardar(instanteEnZona(fecha, hora, estado.zona).toISOString(), visto)
+            }
           >
             Mover
           </Boton>

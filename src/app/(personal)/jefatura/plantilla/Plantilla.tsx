@@ -28,11 +28,13 @@ import {
 } from "@/componentes/ui";
 import {
   DIAS_SEMANA,
+  entraA,
   fechaCorta,
   GRADOS,
   iniciales,
   listaDias,
   periodo,
+  terminoRotacion,
   TIPOS_AUSENCIA,
   TIPOS_PERSONAL,
   TURNOS_LABORALES,
@@ -100,11 +102,18 @@ function rotacion(p: PersonaFicha, anio: number): string {
     : "Rotante sin fecha";
 }
 
+/** La suya de hoy o la que ya tiene para otro día; null si de verdad le falta. */
+function suGuardia(p: PersonaFicha, anio: number): string | null {
+  if (p.guardia) return `Guardia ${p.guardia.nombre}`;
+  const g = p.proximaGuardia;
+  return g ? `Guardia ${g.nombre} desde el ${fechaCorta(g.desde, anio)}` : null;
+}
+
 function detalleFila(p: PersonaFicha, anio: number): string {
   const partes: string[] = [];
   if (p.tipo === "residente") {
     partes.push(p.grado ?? "Sin grado");
-    partes.push(p.guardia ? `Guardia ${p.guardia.nombre}` : "Sin guardia asignada");
+    partes.push(suGuardia(p, anio) ?? "Sin guardia asignada");
     if (p.rotante) partes.push(rotacion(p, anio));
   } else {
     partes.push(p.matricula ? `Matrícula ${p.matricula}` : "Médico de base");
@@ -189,12 +198,10 @@ const columnas = (clase: ClasePlantilla, anio: number): ColumnaDatos<PersonaFich
         {
           clave: "guardia",
           titulo: "Guardia",
-          ancho: 150,
-          valor: (p) => (p.guardia ? `Guardia ${p.guardia.nombre}` : "Sin guardia"),
+          ancho: 210,
+          valor: (p) => suGuardia(p, anio) ?? "Sin guardia",
           celda: (p) =>
-            p.guardia ? (
-              `Guardia ${p.guardia.nombre}`
-            ) : (
+            suGuardia(p, anio) ?? (
               <Insignia tono="naranja" icono="atencion">
                 Sin guardia
               </Insignia>
@@ -258,7 +265,7 @@ export function Plantilla({
   const protegidos = useGuardadosDePersona({
     cambios: { guardar, limpiar },
     guardias,
-    anio,
+    hoy,
     cerrarPregunta: () => setEdicion(null),
   });
 
@@ -273,6 +280,9 @@ export function Plantilla({
   const elegida = personas.find((p) => p.id === activa) ?? null;
   const titulo = TITULO[clase];
   const rutaAlta = `${RUTA[clase]}/alta`;
+  /** Ni la tiene ni ya tiene una para otro día; quien terminó su rotación ya no la necesita. */
+  const faltaGuardia = (p: PersonaFicha) =>
+    !p.guardia && !p.proximaGuardia && !terminoRotacion(p, hoy);
   /**
    * Grupos de la lista: los médicos de base en uno; los residentes por guardia (en el orden del
    * catálogo) y, al final, los que aún no tienen guardia (pendiente visible para el jefe).
@@ -289,12 +299,22 @@ export function Plantilla({
           {
             clave: "sin-guardia",
             titulo: "Sin guardia asignada",
-            personas: visibles.filter((p) => !p.guardia),
+            personas: visibles.filter(faltaGuardia),
             atencion: true,
+          },
+          {
+            clave: "por-entrar",
+            titulo: "Entran a su guardia otro día",
+            personas: visibles.filter((p) => !p.guardia && p.proximaGuardia),
+          },
+          {
+            clave: "terminaron",
+            titulo: "Terminaron su rotación",
+            personas: visibles.filter((p) => terminoRotacion(p, hoy)),
           },
         ].filter((g) => g.personas.length > 0);
   const sinGuardia =
-    clase === "residentes" ? personas.filter((p) => p.activo && !p.guardia).length : 0;
+    clase === "residentes" ? personas.filter((p) => p.activo && faltaGuardia(p)).length : 0;
 
   function abrirEnEscritorio(p: PersonaFicha) {
     const barra = document.querySelector("header.vidrio-herramientas");
@@ -417,20 +437,21 @@ export function Plantilla({
     });
   }
 
-  /** Cambia la guardia desde hoy (la anterior queda en la historia). */
+  /** Cambia la guardia desde las 07:00 siguientes (la anterior queda en la historia). */
   function editarGuardia(p: PersonaFicha) {
     const guardarGuardia = protegidos.guardia(p);
     setEdicion({
       titulo: "Guardia",
       definicion: {
         tipo: "opcion",
-        valor: p.guardia?.id ?? null,
+        valor: (p.proximaGuardia ?? p.guardia)?.id ?? null,
         opciones: guardias
           .filter((g) => g.activa)
           .map((g) => ({ valor: g.id, etiqueta: `Guardia ${g.nombre}` })),
       },
       guardar: (valor) => {
-        if (typeof valor !== "string" || valor === p.guardia?.id) return setEdicion(null);
+        if (typeof valor !== "string" || valor === (p.proximaGuardia ?? p.guardia)?.id)
+          return setEdicion(null);
         guardarGuardia(valor);
       },
     });
@@ -544,18 +565,17 @@ export function Plantilla({
             titulo="Guardia y rotación"
             pie={
               p.activo
-                ? "Todo residente pertenece a una guardia. Al cambiarla rige desde hoy; la anterior queda en su historia."
+                ? "Todo residente pertenece a una guardia. El cambio vale desde las 07:00 siguientes; la anterior queda en su historia."
                 : undefined
             }
           >
             <FilaLista
-              icono={p.guardia ? "reloj-arena" : "atencion"}
-              colorIcono={p.guardia ? "indigo" : "naranja"}
+              icono={suGuardia(p, anio) ? "reloj-arena" : "atencion"}
+              colorIcono={suGuardia(p, anio) ? "indigo" : "naranja"}
               titulo="Guardia"
+              detalle={(p.guardia && entraA(p, hoy)) ?? undefined}
               valor={
-                p.guardia ? (
-                  `Guardia ${p.guardia.nombre}`
-                ) : (
+                suGuardia(p, anio) ?? (
                   <span className="font-semibold text-naranja-texto">Sin guardia asignada</span>
                 )
               }
