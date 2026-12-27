@@ -5,6 +5,7 @@ La más nueva arriba. Solo escribe el PM. Si una cambia, no se borra: se marca �
 | Fecha | Decisión | A qué afecta |
 |---|---|---|
 | 26-dic-2026 | «como la fecha de los labs y la vpo y vpa es obligatoria quiero que al llenarla se palomee dicho estudio»: en el protocolo, al solicitar cirugía | Quirófano |
+| 27-dic-2026 | «la configuracion de las ugardias de los residentes debe de estar en personas y acceso no en la parte de piso», y debe poder editarse quién integra cada guardia. Primero se investiga (pedido 120) | Acceso, Piso y Administrativo |
 | 27-dic-2026 | «esta bien el documento, no olvides cargar el logo del servicio»: aprobado el documento de cambio de médico, con el logo del servicio | Administrativo |
 | 27-dic-2026 | Atención a pacientes: el teléfono acepta «unicamente 10 digitos y no mas»; «el correo debe de estar en formato correcto»; y el anuncio de la incapacidad, «algo mas discreto»: «si el problema esta relacionado con expedicion de incapacidades se recomienda sacar turno con el jefe». Cambia el texto anterior del anuncio | Administrativo |
 | 27-dic-2026 | «Según disponibilidad»: el documento dice quién atiende hoy al paciente; el nuevo médico no lo elige él | Administrativo |
