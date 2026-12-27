@@ -81,7 +81,7 @@ Reparto confirmado por el Project Manager el 24-dic. `P` = `src/app/(personal)`,
   - Medido: con los datos de la barra retrasados 6 s, lo guardado en la ficha se ve en 0.2 s; no se cambió nada. Sin medir en Configuración.
 - **Refuerzos de separación, hechos** (`base/refuerzos-de-separacion`, carpeta `menores`, sale del 321; sin PR todavía): 1486 mira también lo del otro servicio y trae altas; 1487 cuenta por grupo con huella (`lib/separacion_por_grupo.sql`); `1488_tareas_en_un_servicio.sql` corre cada tarea en un solo servicio. Con contraprueba, y las que siembran con la hora actual, a 12 horas y días distintos. Al entrar el 321: unir develop, poner los renglones que dé la 1487, abrir el PR (sin migración; revisa Rendimiento).
 - **Trampa:** una prueba que siembra con `now()` puede pasar solo a cierta hora. Se comprueba con un Postgres aparte bajo `libfaketimeMT` (`FAKETIME=+13h`).
-- **321, número final 1407** (PM, 01:22): ya preparado con develop (310 y 305) en la carpeta `menores`, commit local be1afcb45, sin subir. Al avisar el PM que entró el 302 (1406): unir develop, ajustar la 1487 (`sin_servicio` = lo de develop + 2), correr 1392, 1486 y 1487, subir una sola vez y poner el cuerpo (`cuerpomenores.md`).
+- **321 subido con develop y la 1407** (549a6c80): esperar el CI en verde y avisar al PM. Los refuerzos ya lo traen encima; al unirse el 321, unir develop, poner los renglones que dé la 1487 y abrir el PR.
 - **Revisiones hechas:** 322 unido; 324 (28e4ce5e, Acceso) pasa. El 321 local ya trae el 322.
 - **314, unido.** Sus menores:
   - **PR 333** (`base/menor-programar-una-vez`, eeb47d66, carpeta `direccion`): lo cancelado en Mi servicio no se vuelve a tomar con «atrás». Lo revisa Rendimiento.
