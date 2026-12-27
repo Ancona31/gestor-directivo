@@ -267,6 +267,8 @@ declare
   v_agregado text := substring(v_junto from '^[0-9]{10,11}([1-6][MF][0-9]{4}(?:OR|ES|PE))$');
   v_nss text := app.nss_canonico(left(v_junto, length(v_junto) - coalesce(length(v_agregado), 0)));
   v_curp text := app.normalizar_curp(p_curp);
+  -- En cualquier orden es la misma persona: «Luna María» y «María Luna».
+  v_clave text := (select string_agg(x, ' ' order by x) from regexp_split_to_table(app.nombre_busqueda(v_nombre), '\s+') x);
   v_persona uuid;
 begin
   if e.id is null then
@@ -279,14 +281,14 @@ begin
     return '{"estado": "espera"}';
   end if;
   select p.id into v_persona from public.atencion_personas p
-   where p.servicio_id = e.servicio_id and p.nss = v_nss and p.curp = v_curp and p.nombre_clave = app.nombre_busqueda(v_nombre);
+   where p.servicio_id = e.servicio_id and p.nss = v_nss and p.curp = v_curp and p.nombre_clave = v_clave;
   if v_persona is null then
     if not (app.atencion_cabe('atencion_nueva:' || e.servicio_id || ':' || v_nss || ':' || v_origen, 6, interval '1 day')
             and app.atencion_cabe('atencion_nueva:' || e.servicio_id || ':' || v_nss, 30, interval '1 day')) then
       return '{"estado": "espera"}';
     end if;
     insert into public.atencion_personas (unidad_id, servicio_id, nombre, nombre_clave, nss, agregado, curp)
-    values (e.unidad_id, e.servicio_id, v_nombre, app.nombre_busqueda(v_nombre), v_nss, v_agregado, v_curp)
+    values (e.unidad_id, e.servicio_id, v_nombre, v_clave, v_nss, v_agregado, v_curp)
     on conflict (servicio_id, nss, curp, nombre_clave) do update set nombre = excluded.nombre returning id into v_persona;
   elsif v_agregado is not null then
     update public.atencion_personas p set agregado = v_agregado
