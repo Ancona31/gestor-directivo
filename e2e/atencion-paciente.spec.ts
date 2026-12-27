@@ -1,5 +1,5 @@
 import { createHmac } from "node:crypto";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Browser, type Page } from "@playwright/test";
 import {
   haySupabase,
   ipDePrueba,
@@ -41,11 +41,8 @@ async function entrarPaciente(page: Page, ruta: string, nombre: string) {
   await expect(page.getByRole("heading", { name: "¿Qué necesita?" })).toBeVisible();
 }
 
-test("con el QR saca turno; desde su casa escribe y lee la respuesta", async ({
-  page,
-  browser,
-}) => {
-  test.setTimeout(120_000);
+/** El jefe abre la tele; `tel`, el teléfono de alguien en la sala; `fija`, la dirección del paciente, y `conQr`, la de hoy. */
+async function conTele(page: Page, browser: Browser) {
   await page.setExtraHTTPHeaders({ "x-forwarded-for": ipDePrueba() });
   const j = await sembrarJefatura();
   psql(`update public.configuracion_servicio
@@ -76,11 +73,21 @@ test("con el QR saca turno; desde su casa escribe y lee la respuesta", async ({
   const conQr = `${fija}?t=${firma(`argus:atencion-dia:${canal}:${hoy}`).slice(0, 22)}`;
   const trazo = await tel.locator(".tele-qr path").getAttribute("d");
   expect(trazo).toBe(trazoQR(`${url.origin}${conQr}`, "L").d);
+  return { calle, tel, fija, conQr, medicos: j.medicos };
+}
+
+test("con el QR saca turno; desde su casa escribe y lee la respuesta", async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(120_000);
+  const { calle, tel, fija, conQr } = await conTele(page, browser);
 
   // En el hospital: deja su teléfono una vez y saca su turno.
   await entrarPaciente(tel, conQr, "María Girasol Nube");
   expect(new URL(tel.url()).search).toBe("");
   await tel.getByRole("button", { name: /Otro asunto/ }).click();
+  await tel.getByRole("button", { name: "No, es otra cosa" }).click();
   await tel.getByLabel(/Teléfono/).pressSequentially("55 0000 00a14 77");
   await expect(tel.getByLabel(/Teléfono/)).toHaveValue("5500000014");
   await tel.getByLabel(/Correo/).fill("maria@");
@@ -110,6 +117,7 @@ test("con el QR saca turno; desde su casa escribe y lee la respuesta", async ({
   await expect(otro.getByText("Termina en 0014")).toBeVisible();
   await expect(otro.locator("body")).not.toContainText("5500000014");
   await otro.getByRole("button", { name: /Otro asunto/ }).click();
+  await otro.getByRole("button", { name: "No, es otra cosa" }).click();
   await expect(otro.getByText(/con el QR de la pantalla/)).toBeVisible();
   await otro.getByLabel("Escríbalo con sus palabras").fill("¿Ya está mi hoja?");
   await otro.getByRole("button", { name: "Enviar" }).click();
@@ -136,4 +144,69 @@ test("con el QR saca turno; desde su casa escribe y lee la respuesta", async ({
   await expect(ajeno.locator("body")).not.toContainText("Pase a consulta");
   await expect(ajeno.locator("body")).not.toContainText("0014");
   await Promise.all([calle.close(), casa.close()]);
+});
+
+test("Incapacidad: hace su comprobante, se abre con su código y el jefe cambia lo que lee", async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(150_000);
+  const { calle, tel, conQr, medicos } = await conTele(page, browser);
+  await entrarPaciente(tel, conQr, "María Girasol Nube");
+  await tel.getByRole("button", { name: /^Incapacidad/ }).click();
+  await tel.getByRole("button", { name: "Mi incapacidad tiene un error" }).click();
+  await tel.getByLabel("Su médico tratante").selectOption({ label: medicos[0] });
+  await tel.getByRole("button", { name: "Hacer mi comprobante" }).click();
+  await expect(tel.getByText("Escriba qué está mal y cómo debe decir.")).toBeVisible();
+  await tel.getByLabel("¿Qué está mal y cómo debe decir?").fill("Dice 3 de marzo y debe decir 5");
+  await tel.getByLabel("Razón social de su empresa").fill("Empresa de Prueba");
+  await tel.getByRole("button", { name: "Hacer mi comprobante" }).click();
+  await expect(tel.getByRole("heading", { name: "Su comprobante está listo" })).toBeVisible();
+  const hoja = tel.getByRole("article", { name: "Solicitud de corrección de incapacidad" });
+  await expect(hoja).toContainText(medicos[0]);
+  await expect(hoja).toContainText(/INC-\d{4}-001/);
+
+  // El código de la hoja, en otro aparato y sin cuenta; el PDF, de una hoja carta.
+  const suya = (await tel.getByRole("link", { name: "Descargar" }).getAttribute("href"))!;
+  const pdf = await tel.request.get(suya);
+  expect(pdf.headers()["content-type"]).toBe("application/pdf");
+  expect((await pdf.body()).toString("latin1").match(/\/Type \/Page\b/g)).toHaveLength(1);
+  const farmacia = await browser.newContext({
+    extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
+  });
+  const otro = await farmacia.newPage();
+  await otro.goto(suya.replace("/api", ""));
+  await expect(otro.getByRole("article")).toContainText("Dice 3 de marzo y debe decir 5");
+  await otro.goto(`/atencion/documento/${"x".repeat(43)}`);
+  await expect(otro.getByText(/Este código ya no abre/)).toBeVisible();
+
+  // Se corrige con el mismo folio, y saca turno: ahí pide su teléfono.
+  await tel.getByRole("button", { name: "Corregir mis datos" }).click();
+  await tel.getByLabel("Razón social de su empresa").fill("Otra Empresa de Prueba");
+  await tel.getByRole("button", { name: "Guardar" }).click();
+  await expect(hoja).toContainText("Otra Empresa de Prueba");
+  await expect(hoja).toContainText(/INC-\d{4}-001/);
+  await tel.getByRole("button", { name: "Sacar turno con el jefe" }).click();
+  await tel.getByLabel(/Teléfono/).fill("5500000014");
+  await tel.getByRole("button", { name: "Seguir" }).click();
+  await expect(tel.getByText("Es el siguiente")).toBeVisible();
+
+  // El jefe ve a qué viene y con quién, y cambia lo que lee el paciente.
+  await page.goto("/administrativo/atencion");
+  await page.getByRole("button", { name: "Incapacidad 1" }).click();
+  await page.getByRole("button", { name: /María Girasol Nube/ }).click();
+  await expect(page.getByText("Su médico", { exact: true })).toBeVisible();
+  await expect(page.getByText(medicos[0])).toBeVisible();
+  await page.getByText("Textos", { exact: true }).click({ force: true });
+  await page.getByRole("button", { name: /Mi incapacidad tiene un error/ }).click();
+  const texto = page.getByRole("dialog", { name: "Mi incapacidad tiene un error" });
+  await texto.getByLabel("A dónde ir").fill("Consultorio 4, con su médico");
+  await texto.getByRole("button", { name: "Guardar" }).click();
+  await expect(texto).toBeHidden();
+  await expect(page.getByText(/Consultorio 4, con su médico · lleva 3 cosas/)).toBeVisible();
+
+  await tel.reload();
+  await tel.getByRole("button", { name: "Mi comprobante: error" }).click();
+  await expect(tel.getByText("Consultorio 4, con su médico")).toBeVisible();
+  await Promise.all([calle.close(), farmacia.close()]);
 });

@@ -93,7 +93,7 @@ export function DeSuIncapacidad({
         <Indicaciones titulo="Vaya a" texto={{ ...texto, mas: "" }} />
         <div className="flex flex-col gap-3">
           {renglones(texto.mas).map((r) => (
-            <p key={r} className="text-titulo-3">
+            <p key={r} className="text-titulo-3 font-normal">
               {r}
             </p>
           ))}

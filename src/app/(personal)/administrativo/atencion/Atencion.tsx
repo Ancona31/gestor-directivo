@@ -258,12 +258,17 @@ function Filtros({
   const cuantos = (f: Filtro) =>
     f === "todos" ? casos.length : casos.filter((c) => filtroDe(c.motivo) === f).length;
   return (
-    <div role="group" aria-label="Motivo" className="flex flex-wrap gap-2">
+    <div
+      role="group"
+      aria-label="Motivo"
+      className="flex gap-2 overflow-x-auto [scrollbar-width:none] max-sm:-mr-4 max-sm:pr-4"
+    >
       {[{ valor: "todos" as const, etiqueta: "Todos" }, ...FILTROS].map((f) => (
         <Boton
           key={f.valor}
           variante={valor === f.valor ? "primario" : "gris"}
           tamano="compacto"
+          className="shrink-0"
           aria-pressed={valor === f.valor}
           onClick={() => alCambiar(f.valor)}
         >
