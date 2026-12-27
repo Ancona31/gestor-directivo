@@ -4,6 +4,7 @@ La más nueva arriba. Solo escribe el PM. Si una cambia, no se borra: se marca �
 
 | Fecha | Decisión | A qué afecta |
 |---|---|---|
+| 27-dic-2026 | Entrada del paciente: sus datos son obligatorios «para poder acceder a las demás opciones. Si no las pone, pues entonces no se dan opciones» | Administrativo |
 | 27-dic-2026 | El suplente de jefatura ve todas las quejas, sin excepción: «no por esconderlo se va a ir la queja» (respuesta a una pregunta del PM) | Administrativo y Acceso |
 | 27-dic-2026 | «Vamos a dejar eso de los contratos para un lado y nos vamos a quedar únicamente con el catálogo nacional para las pruebas». Todo lo de contratos espera a que haya uno real; Material sigue solo con el catálogo nacional y su flujo | Material y Quirófano |
 | 27-dic-2026 | «No puede haber dos claves diferentes para la misma pieza»: **anula** «Son piezas distintas». Ángel aclara que eso no salió de él, sino de una pregunta del PM | Material |
