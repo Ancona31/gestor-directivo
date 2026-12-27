@@ -354,21 +354,32 @@ persona() { # persona → versión de sus datos ya guardados una vez
   q -c "select version from public.colegiada_personas where personal_id = '$1'"
 }
 V="$(persona "$PM1")"
-primero ana "app.fn_guardar_persona_colegiada('$PM1', '{\"nombre\":\"Nombre De Ana\"}', $V)"
-beto "app.fn_guardar_persona_colegiada('$PM1', '{\"nombre\":\"Nombre De Beto\"}', $V)" >/dev/null
+ERA="$(q -c "select jsonb_build_object('nombre', nombre_completo) from public.personal where id = '$PM1'")"
+a_la_vez "app.fn_guardar_persona_colegiada('$PM1', '{\"nombre\":\"Nombre De Ana\"}', $V, '$ERA')" \
+  "app.fn_guardar_persona_colegiada('$PM1', '{\"nombre\":\"Nombre De Beto\"}', $V, '$ERA')"
 caso colegiada-nombre "los dos corrigen el nombre: queda el segundo, aunque mande la versión" \
-  "$(quedo "select nombre_completo = 'Nombre De Ana' from public.personal where id = '$PM1'")"
+  "$([[ "$(<"$TMP/beto")" == "RECHAZO PT409"* ]] && quedo "select nombre_completo = 'Nombre De Ana' from public.personal where id = '$PM1'" || echo f)"
+# Ana lo corrige desde la pantalla de Acceso, que guarda por su lado, mientras Beto lo hace desde Personas.
+a_la_vez "app.fn_cambiar_datos_colegiada('$PM1', 'Desde Acceso', null, null)" \
+  "app.fn_guardar_persona_colegiada('$PM1', '{\"nombre\":\"De Beto\"}', null, '{\"nombre\":\"Nombre De Ana\"}')"
+caso colegiada-nombre-acceso "Ana corrige el nombre en Acceso y Beto en Personas, en el mismo momento: queda el segundo" \
+  "$([[ "$(<"$TMP/beto")" == "RECHAZO PT409"* ]] && quedo "select nombre_completo = 'Desde Acceso' from public.personal where id = '$PM1'" || echo f)"
 V="$(persona "$PM2")"
-primero ana "app.fn_guardar_persona_colegiada('$PM2', '{\"cargo\":\"Jefe\"}', $V)"
-beto "app.fn_guardar_persona_colegiada('$PM2', '{\"correo\":\"beto@ejemplo.mx\"}', $V)" >/dev/null
+a_la_vez "app.fn_guardar_persona_colegiada('$PM2', '{\"cargo\":\"Jefe\"}', $V, '{\"cargo\":\"Adscrito\"}')" \
+  "app.fn_guardar_persona_colegiada('$PM2', '{\"correo\":\"beto@ejemplo.mx\"}', $V, '{\"correo\":null}')"
 caso colegiada-cargo-correo "Ana cambia el cargo y a Beto se le rechaza el correo" \
   "$(quedo "select cargo = 'Jefe' and correo = 'beto@ejemplo.mx' from public.colegiada_personas where personal_id = '$PM2'")"
 
 J="$(q -c "select id from public.colegiada_juntas where unidad_id = '$U' and quitada_en is null limit 1")"; V="$(version colegiada_juntas "$J")"
-primero ana "app.fn_guardar_junta('$J', '{\"hora\":\"12:30\"}', $V)"
-beto "app.fn_guardar_junta('$J', '{\"limite_hora\":\"16:00\"}', $V)" >/dev/null
+HORA="$(q -c "select jsonb_build_object('hora', to_char(hora, 'HH24:MI')) from public.colegiada_juntas where id = '$J'")"
+LIMITE="$(q -c "select jsonb_build_object('limite_hora', to_char(limite_hora, 'HH24:MI')) from public.colegiada_juntas where id = '$J'")"
+a_la_vez "app.fn_guardar_junta('$J', '{\"hora\":\"12:30\"}', $V, '$HORA')" "app.fn_guardar_junta('$J', '{\"limite_hora\":\"16:00\"}', $V, '$LIMITE')"
 caso junta-hora-limite "Ana cambia la hora de la junta y a Beto se le rechaza la hora límite" \
   "$(quedo "select hora = '12:30' and limite_hora = '16:00' from public.colegiada_juntas where id = '$J'")"
+a_la_vez "app.fn_guardar_junta('$J', '{\"hora\":\"13:00\"}', null, '{\"hora\":\"12:30\"}')" \
+  "app.fn_guardar_junta('$J', '{\"hora\":\"11:00\"}', null, '{\"hora\":\"12:30\"}')"
+caso junta-hora-a-la-vez "los dos cambian la hora de la junta en el mismo momento: queda la segunda" \
+  "$([[ "$(<"$TMP/beto")" == "RECHAZO PT409"* ]] && quedo "select hora = '13:00' from public.colegiada_juntas where id = '$J'" || echo f)"
 
 K="$(uuid)"
 q >/dev/null <<SQL
@@ -381,10 +392,46 @@ insert into public.colegiada_compromisos (id, unidad_id, servicio_id, ciclo_id, 
   select '$K', '$U', '$S', id, '$URO', 'Traer sangre', current_date, true, '$ANA'
     from public.colegiada_ciclos where unidad_id = '$U' and cerrada_en is not null;
 SQL
-primero ana "app.fn_revisar_compromiso('$K', 'cumplido')"
-beto "app.fn_revisar_compromiso('$K', 'no_cumplido')" >/dev/null
+A="$(q -c "select id from public.colegiada_ciclos where unidad_id = '$U' and cerrada_en is null order by semana limit 1")"
+junta_en() { q -c "select junta_en from public.colegiada_ciclos where id = '$A'"; }
+EN="$(junta_en)"
+mover() { echo "app.fn_mover_junta('$A', now() + interval '$1', null, jsonb_build_object('junta_en', '$EN'))"; }
+a_la_vez "$(mover '1 hour')" "$(mover '3 hours')"
+caso junta-mover "los dos mueven la junta de la semana en el mismo momento: queda la segunda" \
+  "$([[ "$(<"$TMP/beto")" == "RECHAZO PT409"* ]] && quedo "select junta_movida_por = '$ANA' and junta_en < now() + interval '2 hours' from public.colegiada_ciclos where id = '$A'" || echo f)"
+
+primero ana "app.fn_revisar_compromiso('$K', 'cumplido', null, '{\"estado\":\"pendiente\"}')"
+beto "app.fn_revisar_compromiso('$K', 'no_cumplido', null, '{\"estado\":\"pendiente\"}')" >"$TMP/beto"
+caso compromiso-avisa "a Beto se le dice que lo marcó" "$([[ "$(<"$TMP/beto")" == "RECHAZO PT409"* ]] && echo t || echo f)"
 caso compromiso "Ana lo marca cumplido y Beto no cumplido: queda lo de Beto" \
   "$(quedo "select estado = 'cumplido' and revisado_por = '$ANA' from public.colegiada_compromisos where id = '$K'")"
+primero ana "app.fn_revisar_compromiso('$K', 'pendiente', null, '{\"estado\":\"cumplido\"}')"
+a_la_vez "app.fn_revisar_compromiso('$K', 'no_cumplido', null, '{\"estado\":\"pendiente\"}')" \
+  "app.fn_revisar_compromiso('$K', 'cumplido', null, '{\"estado\":\"pendiente\"}')"
+caso compromiso-a-la-vez "los dos lo marcan en el mismo momento, distinto: queda el segundo" \
+  "$([[ "$(<"$TMP/beto")" == "RECHAZO PT409"* ]] && quedo "select estado = 'no_cumplido' from public.colegiada_compromisos where id = '$K'" || echo f)"
+
+# Acta y enlace de la semana (1442).
+C="$(q -c "select id from public.colegiada_ciclos where unidad_id = '$U' and cerrada_en is not null")"
+foto() { q -c "insert into public.archivos (id, unidad_id, servicio_id, tipo, bucket, ruta, mime, bytes, sha256, recurso_tipo, recurso_id, subido_en)
+  select x, '$U', '$S', 'otro', 'evidencia', '$S/otro/2026/12/' || x || '.jpg', 'image/jpeg', 1000, sha256(x::text::bytea), 'colegiada_acta', '$ACTA', now()
+    from gen_random_uuid() x returning id"; }
+ACTA="$(uuid)"
+q >/dev/null -c "insert into public.colegiada_actas (id, unidad_id, servicio_id, ciclo_id, tipo, numero, contenido, corte_en, generada_por)
+  values ('$ACTA', '$U', '$S', '$C', 'acta', '90/2026', '{}', now(), '$ANA')"
+F1="$(foto)"; F2="$(foto)"; F3="$(foto)"
+quedo_foto() { quedo "select foto_archivo_id is not distinct from $1 from public.colegiada_actas where id = '$ACTA'"; }
+foto_puesta() { q -c "select jsonb_build_object('foto', (select jsonb_build_object('subida_en', foto_subida_en) where foto_archivo_id is not null))
+  from public.colegiada_actas where id = '$ACTA'"; }
+SIN='{"foto":null}'
+a_la_vez "app.fn_poner_foto_acta('$ACTA', '$F1', '$SIN')" "app.fn_poner_foto_acta('$ACTA', '$F2', '$SIN')"
+caso foto-acta "Beto, que veía el acta sin foto, reemplaza la que Ana ya subió" \
+  "$([[ "$(<"$TMP/beto")" == "RECHAZO PT409"* ]] && quedo_foto "'$F1'" || echo f)"
+VISTA="$(foto_puesta)"
+primero beto "app.fn_quitar_foto_acta('$ACTA', '$VISTA')"
+primero beto "app.fn_poner_foto_acta('$ACTA', '$F3', '$SIN')"
+ana "app.fn_quitar_foto_acta('$ACTA', '$VISTA')" >/dev/null
+caso foto-acta-quitar "Ana quita la foto que veía y se va la que Beto puso después" "$(quedo_foto "'$F3'")"
 
 caso vecina-intacta "los guardados tocaron al hospital vecino" "$([[ "$(huella_vecina)" == "$VECINA" ]] && echo t || echo f)"
 
