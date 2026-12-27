@@ -2229,11 +2229,14 @@ export function AgregarPendiente({
   abierto,
   alCerrar,
   p,
+  egresado = false,
   textoInicial,
 }: {
   abierto: boolean;
   alCerrar: () => void;
   p: PacienteDelCenso;
+  /** Egresó con la hoja abierta: se dice, no se guarda y lo escrito se queda. */
+  egresado?: boolean;
   /** Lo ya escrito en otro lado (el renglón de agregar del pase): la hoja abre con ello. */
   textoInicial?: string;
 }) {
@@ -2333,7 +2336,8 @@ export function AgregarPendiente({
   // El tipo elegido no se puede pedir con «Se repite» (la serie no lo admite). Varios abiertos del
   // mismo tipo sí valen (q1).
   const noVa = porQueNoSePide(escrito.categoria, serieTipos, p);
-  const porBoton = noVa ? null : pedidoEscrito(texto, soloSinSerie, !tipoSangreExpediente);
+  const porBoton =
+    noVa || egresado ? null : pedidoEscrito(texto, soloSinSerie, !tipoSangreExpediente);
   const enviarLoDeAhora = useUltimo(() => {
     if (porBoton) enviar(porBoton);
   });
@@ -2386,7 +2390,11 @@ export function AgregarPendiente({
           placeholder="Ej. Curación de herida quirúrgica cada 24 h"
           value={texto}
           onChange={(e) => escribir(e.target.value)}
-          error={error ?? undefined}
+          error={
+            egresado
+              ? `${p.paciente.nombre} ya egresó. No se guardó lo escrito.`
+              : (error ?? undefined)
+          }
           maxLength={300}
           autoFocus
           enterKeyHint="done"
