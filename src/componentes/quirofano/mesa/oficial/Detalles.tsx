@@ -16,6 +16,7 @@ import {
   type VersionOficial,
 } from "@/lib/dominio/quirofano/mesa/oficial";
 import type { Turno } from "@/lib/dominio/quirofano/mesa/tipos";
+import { BurbujaAlergias } from "../../alergias/BurbujaAlergias";
 
 /** A quién se le pone el anestesiólogo: a todo el turno o a una sola cirugía. */
 export interface DestinoAnestesiologo {
@@ -165,7 +166,12 @@ export function HojaFicha({
     <Hoja
       abierto
       alCerrar={alCerrar}
-      titulo={f.paciente ?? "Sin nombre"}
+      titulo={
+        <>
+          {f.paciente ?? "Sin nombre"}
+          <BurbujaAlergias alergias={f.alergias} lugar="titulo" />
+        </>
+      }
       tituloLargo
       acciones={
         <a className="po-btn" href={`${rutaMesa}?vista=dia&dia=${fecha}`}>

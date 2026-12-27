@@ -2612,8 +2612,9 @@ kbd.tecla {
   }
 }
 /* Visor de fotos (f1): la capa negra se funde (no sube como hoja: la foto manda). */
+/* `backwards` y no `both`: con la animación retenida, Chrome deja de desplazar con el dedo lo de adentro. */
 dialog.capa-fotos[open] {
-  animation: fundir var(--duracion-media) var(--ease-salida) both;
+  animation: fundir var(--duracion-media) var(--ease-salida) backwards;
 }
 dialog.capa-fotos[data-cerrando] {
   animation: fundir var(--duracion-rapida) var(--ease-entrada) reverse both;

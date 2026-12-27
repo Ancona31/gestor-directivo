@@ -21,6 +21,7 @@ import {
   type ImagenDelOperado,
   type ImagenesDelOperado,
 } from "@/lib/dominio/censo";
+import { pideFoto } from "@/lib/dominio/pendientes-recurrentes";
 import type { PacienteDelCenso } from "@/lib/datos/censo";
 import { guardarAccion } from "@/lib/navegacion/acciones";
 import { deshacerRespuestaDeImagenAccion, responderEstudioAccion } from "./acciones-adjuntos";
@@ -43,6 +44,7 @@ export function ResultadoCirugia({
   detalleAbierto,
   alAsignar,
   alResolver,
+  alYaEstaSinFoto,
   alPrioritario,
   alAbrir,
   alCambiar,
@@ -62,8 +64,9 @@ export function ResultadoCirugia({
   detalleAbierto: (p: Pendiente) => ReactNode;
   /** Asignarlo (jefe o médico de base); null si quien mira no asigna. */
   alAsignar: ((p: Pendiente) => void) | null;
-  /** Imprimir su solicitud o cerrarlo sin foto. */
+  /** Imprimir su solicitud. */
   alResolver: (p: Pendiente) => void;
+  alYaEstaSinFoto: (p: Pendiente) => void;
   /** Marcarlo como prioritario (solo el jefe). */
   alPrioritario: ((p: Pendiente) => void) | null;
   /** El detalle de lo ya contestado. */
@@ -232,12 +235,12 @@ export function ResultadoCirugia({
                   },
                 ]
               : []),
-            ...(x && paso === "recabar"
+            ...(x && paso === "recabar" && !pideFoto(x.datos)
               ? [
                   {
                     etiqueta: "Ya está, sin foto",
                     icono: "cheque" as const,
-                    alElegir: () => alResolver(x),
+                    alElegir: () => alYaEstaSinFoto(x),
                   },
                 ]
               : []),

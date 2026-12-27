@@ -24,6 +24,7 @@ import {
 } from "@/lib/dominio/quirofano/mesa/cirugias";
 import type { LecturaMesa, ServicioMesa } from "@/lib/dominio/quirofano/mesa/tipos";
 import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
+import { BurbujaAlergias } from "../alergias/BurbujaAlergias";
 import { leerCirugiasMesaAccion } from "@/lib/servidor/quirofano/mesa/mesa";
 import { useLectura } from "./autorizar/usar-lectura";
 import { ChipServicio } from "./ChipServicio";
@@ -405,6 +406,7 @@ function Fila({ c, mod, alAbrir }: { c: CirugiaLista; mod: boolean; alAbrir(): v
       <span data-c="q">
         <b>
           {diaCortoTitulo(c.fecha)} · {c.inicio}
+          <BurbujaAlergias alergias={c.alergias} lugar="hora" />
         </b>{" "}
         <small>
           {c.sala} · {turnoCorto(c)}
@@ -423,6 +425,7 @@ function Fila({ c, mod, alAbrir }: { c: CirugiaLista; mod: boolean; alAbrir(): v
       <span data-c="p">
         <b>{quien || "—"}</b>
         {c.paciente.edad === null ? "" : ` · ${edadTexto(c.paciente.edad)}`}
+        <BurbujaAlergias alergias={c.alergias} lugar="nombre" />
       </span>
       <span data-c="m">{c.cirujano ?? "Sin asignar"}</span>
       <span data-c="o">{procedenciaCorta(c)}</span>
@@ -488,7 +491,12 @@ function Detalle({
     <Modal
       abierto
       alCerrar={alCerrar}
-      titulo={p.nombre ?? p.iniciales}
+      titulo={
+        <>
+          {p.nombre ?? p.iniciales}
+          <BurbujaAlergias alergias={c.alergias} lugar="titulo" />
+        </>
+      }
       acciones={
         suspendida ? undefined : ver.href ? (
           <EnlaceTransicion href={ver.href} className="mesa-lista-ir" data-lista-ver="">

@@ -75,6 +75,13 @@ Formulario corto, lista de ajustes:
   meses, preanestésica 3 meses, laboratorios 3 meses. Son más largas que en Piso (laboratorios 30
   días) porque son pacientes programados, no hospitalizados; la de Piso no cambia.
 - El médico ve sus solicitudes y su estado (en cola, programada con fecha, suspendida).
+- **«Mis solicitudes»** (Ángel, 26-dic): en la computadora (640 o más de ancho) es la misma tabla, los
+  mismos filtros y el mismo panel que «Solicitudes» de la jefatura, sin el médico, con «Nueva
+  solicitud» y, bajo el estado, lo que necesita del médico. En el teléfono, en grupos (Necesita algo
+  de ti, Con fecha, En espera, Terminadas); «Filtros y orden» ordena dentro de cada grupo. Es una
+  sola pieza (`Concentrado`), no una copia. Por ahora no enseña material, sangre, sala, historial ni
+  la espera de las que ya tienen fecha o se suspendieron, y trae las 200 más recientes: la base no
+  manda más.
 - **Estudio vencido**: mientras no se opere, quien mandó la solicitud pone desde «Mis solicitudes» la
   fecha del estudio nuevo (laboratorios, preoperatoria o preanestésica): Hoy, Ayer u otra, y un
   archivo opcional. Ni futura, ni anterior a la que había, ni ya vencida. Nadie más la cambia (la

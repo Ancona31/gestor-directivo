@@ -100,12 +100,15 @@ function limpiarAlVolver() {
  *
  * Devuelve «abierto» cuando el navegador avisó que abrió el diálogo (`beforeprint`/`afterprint`):
  * con eso basta para dar la hoja por impresa, sin preguntar nada más (Ángel, 4 dic). «sin_dialogo»
- * si no avisó: quien llama lo dice y ofrece abrir o descargar el documento. Lanza si falló.
+ * si no avisó: quien llama lo dice y ofrece abrir o descargar el documento. Lanza si falló, si
+ * `senal` avisó que ya no se quiere, o si las hojas ya no están en la página: el diálogo nunca se
+ * abre con otra cosa que las hojas pedidas.
  */
 export async function imprimirHojas(
   hojas: readonly HojaDibujada[],
+  senal?: AbortSignal,
 ): Promise<"abierto" | "sin_dialogo"> {
-  if (!hojas.length) throw new Error("Sin hojas");
+  if (!hojas.length || senal?.aborted) throw new Error("Sin hojas");
   limpiarImpresion();
   const { anchoPt, altoPt } = hojas[0];
   const estilo = document.createElement("style");
@@ -137,7 +140,21 @@ export async function imprimirHojas(
   });
   document.head.append(estilo);
   document.body.append(contenedor);
-  await Promise.all(imagenes.map((i) => i.decode().catch(() => undefined)));
+  const listas = await Promise.all(
+    imagenes.map((i) =>
+      i.decode().then(
+        () => true,
+        // Safari a veces no la decodifica antes, pero ya la cargó.
+        () => i.complete && i.naturalWidth > 0,
+      ),
+    ),
+  );
+  if (senal?.aborted || !contenedor.isConnected || listas.includes(false)) {
+    // Solo lo propio: otra impresión pudo empezar mientras tanto.
+    estilo.remove();
+    contenedor.remove();
+    throw new Error("Sin hojas");
+  }
   // ¿Se abrió de verdad el diálogo? Chrome, Edge, Firefox y Safari avisan con `beforeprint` (y
   // `afterprint` al cerrarlo). Chrome y Edge lo hacen dentro de `print()` (que espera al diálogo);
   // Firefox y Safari, un momento después: se espera un poco antes de decir que no se abrió.

@@ -12,7 +12,7 @@ import {
   resumenEspera,
   umbralEsperaCama,
 } from "./censo";
-import { fechaMerida, paredMerida } from "./fechas";
+import { fechaMerida, paredEnZona, paredMerida } from "./fechas";
 import { lesFaltaAlgo, listosParaProgramar } from "./hoy/programacion";
 
 /**
@@ -450,8 +450,8 @@ export function armarTablero(
 const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
 
 /** "1 dic 07:12" (hora de Mérida). */
-export function fechaHoraCorta(iso: string): string {
-  const pared = paredMerida(new Date(iso)); // AAAA-MM-DDTHH:MM:SS
+export function fechaHoraCorta(iso: string, zona?: string | null): string {
+  const pared = paredEnZona(new Date(iso), zona); // AAAA-MM-DDTHH:MM:SS
   return `${Number(pared.slice(8, 10))} ${MESES[Number(pared.slice(5, 7)) - 1]} ${pared.slice(11, 16)}`;
 }
 
@@ -469,20 +469,19 @@ export interface AcuseDeEntrega {
  * que ven el jefe y el historial. Si la cerró la guardia que recibe, «la cerró quien recibía» ya
  * lo dice: aquí solo quién.
  */
-export function textoAcuse(a: AcuseDeEntrega | null | undefined): string {
+export function textoAcuse(a: AcuseDeEntrega | null | undefined, zona?: string | null): string {
   if (!a) return "Sin acuse";
-  return `Recibida por ${a.por} a las ${fechaHoraCorta(a.en).slice(-5)}`;
+  return `Recibida por ${a.por} a las ${fechaHoraCorta(a.en, zona).slice(-5)}`;
 }
 
 /** "Guardia A → Guardia B · 1 dic 07:12": una entrega de guardia a guardia, en una línea. */
-export function lineaDeEntrega(e: {
-  entrega: string | null;
-  recibe: string | null;
-  en: string;
-}): string {
+export function lineaDeEntrega(
+  e: { entrega: string | null; recibe: string | null; en: string },
+  zona?: string | null,
+): string {
   return [
     e.entrega && e.recibe ? `Guardia ${e.entrega} → Guardia ${e.recibe}` : null,
-    fechaHoraCorta(e.en),
+    fechaHoraCorta(e.en, zona),
   ]
     .filter(Boolean)
     .join(" · ");
