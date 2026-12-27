@@ -2124,15 +2124,16 @@ begin
     ('app.oficial_habil_junto(uuid,date,integer)', '{}'),
     ('app.oficial_paquete(uuid,date)', '{}'),
     ('app.oficial_momento(uuid)', '{}'),
-    -- Enlace público de la programación del día (1334).
-    ('app.oficial_liberados_juntos(uuid, date)', '{}'),
-    ('app.oficial_enlace_json(uuid, date[])', '{}'),
-    ('app.oficial_enlace_de(date)', '{authenticated}'),
-    ('app.fn_oficial_enlace(text, date, uuid, bytea, integer, uuid)', '{authenticated}'),
+    -- La dirección pública de la programación (1334 y 1394).
+    ('app.fn_programacion_enlace(text, uuid, bytea, integer, uuid, integer)', '{authenticated}'),
+    ('app.programacion_enlace_de(bytea)', '{}'),
+    ('app.programacion_enlace_vigentes(uuid, date[], date)', '{}'),
+    ('app.programacion_enlace_huella(uuid, uuid, date[], date)', '{}'),
+    ('app.programacion_logo_de(uuid, uuid)', '{}'),
     ('app.oficial_fila_publica(jsonb, jsonb, date)', '{}'),
     ('app.programacion_del_dia(bytea, text)', '{service_role}'),
     ('app.programacion_del_dia_huella(bytea, text)', '{service_role}'),
-    ('app.oficial_enlace_huella(uuid)', '{}'),
+    ('app.programacion_del_dia_logo(bytea, text)', '{service_role}'),
     ('app.oficial_enlace_inventado(text)', '{}'),
     ('app.mesa_anestesiologo_de(uuid,date,uuid,turno_quirurgico,uuid,timestamp with time zone)', '{}'),
     ('app.oficial_filas(uuid,date)', '{}'),
@@ -2371,7 +2372,6 @@ insert into unicos_exentos values
   ('estancias_clave_idempotencia_key', 'clave de idempotencia global (deuda)'),
   ('laboratorios_clave_idempotencia_key', 'clave de idempotencia global (deuda)'),
   ('laboratorios_personalizados_clave_idempotencia_key', 'clave de idempotencia global (deuda)'),
-  ('valoraciones_clave_idempotencia_key', 'clave de idempotencia global (deuda)'),
   ('salidas_de_unidad_clave_salida_key', 'clave de idempotencia global de la salida (deuda)'),
   ('salidas_de_unidad_clave_regreso_key', 'clave de idempotencia global del regreso (deuda)'),
   -- Identidades externas que hoy son de toda la plataforma.
@@ -2428,6 +2428,12 @@ begin
                       where x.relname = e.indice and x.relnamespace = 'public'::regnamespace
                         and i.indisunique);
   assert culpables is null, 'Únicos exentos que ya no existen: ' || culpables;
+  -- La lista solo baja: sin exentas, la guarda debe señalar a cada una; la que ya cumple se quita.
+  update unicos_exentos set indice = '~' || indice;
+  select string_agg(substr(e.indice, 2), ', ') into culpables from unicos_exentos e
+   where substr(e.indice, 2) <> all (regexp_split_to_array(coalesce(pg_temp.guarda_unicos(), ''), ', |\.'));
+  update unicos_exentos set indice = substr(indice, 2);
+  assert culpables is null, 'Únicos que ya cumplen; quítalos de unicos_exentos: ' || culpables;
 end $$;
 
 -- 19. Toda política RLS de public filtra por la unidad: cada expresión que tenga (USING y WITH

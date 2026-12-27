@@ -9,6 +9,7 @@ import {
   formularioVacio,
   ladoDistinto,
   pideLado,
+  puntoConFecha,
   pacienteDeColaExterna,
   textoEnCola,
   type FilaColaExterna,
@@ -53,9 +54,9 @@ describe("faltasSolicitud", () => {
     expect(l).toContain("La prioridad");
     expect(l).toContain("Si es ambulatoria o con ingreso");
     expect(l.slice(-3)).toEqual([
-      "Laboratorios: palomita y fecha",
-      "Valoración preoperatoria: palomita y fecha",
-      "Valoración preanestésica: palomita y fecha",
+      "Laboratorios: falta la fecha",
+      "Valoración preoperatoria: falta la fecha",
+      "Valoración preanestésica: falta la fecha",
     ]);
   });
 
@@ -126,6 +127,16 @@ describe("faltasSolicitud", () => {
     expect(faltasSolicitud(f, HOY, { ...VIGENCIAS_DE_FABRICA, laboratorios: 2 })).toEqual([
       "Laboratorios: venció el 1 de diciembre de 2026; hace falta una nueva",
     ]);
+  });
+
+  it("poner la fecha palomea; borrarla quita la paloma; una vencida o futura no se da por buena", () => {
+    const v = VIGENCIAS_DE_FABRICA;
+    expect(puntoConFecha("")).toEqual({ ok: false, fecha: "" });
+    expect(puntoConFecha("2026-12-01")).toEqual({ ok: true, fecha: "2026-12-01" });
+    expect(faltaDelPunto("vpa", puntoConFecha("2026-12-01"), HOY, v)).toBeNull();
+    expect(faltaDelPunto("vpa", puntoConFecha("2026-12-31"), HOY, v)).toContain("después de hoy");
+    expect(faltaDelPunto("vpa", puntoConFecha("2026-01-01"), HOY, v)).toContain("venció el");
+    expect(faltaDelPunto("vpa", puntoConFecha(""), HOY, v)).toContain("falta la fecha");
   });
 
   it("palomita sin fecha, fecha sin palomita y fecha futura", () => {

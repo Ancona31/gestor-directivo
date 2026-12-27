@@ -1,5 +1,5 @@
 /**
- * El adelanto de la página del día (1334): pide los datos en cuanto llega la página, sin esperar a que
+ * El adelanto de la programación pública (1334): pide los datos en cuanto llega la página, sin esperar a que
  * cargue su programa, y los pinta con el mismo dibujo (`DiaPublicado`, hecho en el servidor). En un 4G lento
  * es lo que separa ver los nombres en un segundo de verlos en más de dos. Cuando el programa carga, usa esta
  * misma respuesta y quita el adelanto.
@@ -20,8 +20,8 @@ export interface Adelanto {
   listo: boolean;
   /** Se quitó antes de que cargara el programa: hay que volver a leer antes de enseñar. */
   tapado: boolean;
-  /** El servicio que se tocó antes de que cargara el programa. */
-  servicio: string | null;
+  /** Lo que se eligió antes de que cargara el programa. */
+  tocado: { fecha?: string; sala?: string; servicio?: string; soloCambios?: boolean };
 }
 
 declare global {
@@ -41,7 +41,7 @@ export const GUION_ADELANTO = `(function () {
   var w = window, d = document;
   var caja = function () { return d.getElementById("${ID_ADELANTO}"); };
   var poner = function (html) { if (caja()) caja().innerHTML = html; };
-  var a = (w.adelantoDelDia = { listo: false, tapado: false, en: 0, servicio: null });
+  var a = (w.adelantoDelDia = { listo: false, tapado: false, en: 0, tocado: {} });
   var tapar = function (html) {
     if (a.listo) return;
     a.tapado = true;
@@ -61,11 +61,17 @@ export const GUION_ADELANTO = `(function () {
   }).catch(function () {});
   d.addEventListener("visibilitychange", function () { if (d.visibilityState !== "visible") tapar(""); });
   w.addEventListener("pagehide", function () { tapar(""); });
-  // Un servicio tocado antes de tiempo se marca ya y se aplica en cuanto carga el programa.
+  // Lo elegido antes de tiempo se marca ya y se aplica en cuanto carga el programa.
   d.addEventListener("click", function (e) {
-    var b = !a.listo && e.target.closest && e.target.closest("#${ID_ADELANTO} [data-servicio]");
+    var b = !a.listo && e.target.closest && e.target.closest("#${ID_ADELANTO} button");
     if (!b) return;
-    a.servicio = b.getAttribute("data-servicio") || null;
-    b.parentNode.childNodes.forEach(function (x) { x.setAttribute("aria-pressed", String(x === b)); });
+    if (b.hasAttribute("data-fecha")) {
+      a.tocado = { fecha: b.getAttribute("data-fecha") };
+      b.parentNode.childNodes.forEach(function (x) { x.setAttribute("aria-pressed", String(x === b)); });
+    } else if (b.hasAttribute("data-solo-cambios")) a.tocado.soloCambios = !a.tocado.soloCambios;
+  });
+  d.addEventListener("change", function (e) {
+    var q = !a.listo && e.target.getAttribute && e.target.getAttribute("data-filtro");
+    if (q) a.tocado[q] = e.target.value;
   });
 })();`;

@@ -4,6 +4,7 @@ import { agregarPendiente } from "./apoyo/agregar-pendiente";
 import { sembrarCensoIngreso } from "./apoyo/censo";
 import { abrirHospital, elegirNombre, escribirPin, sembrarHospital } from "./apoyo/entrada";
 import { sembrarContratoDhs } from "./apoyo/material";
+import { sinEnVivo } from "./apoyo/dos-personas";
 import { panelDeMaterial, terminarSinImprimir } from "./apoyo/material-piso";
 import {
   clienteJefe,
@@ -235,8 +236,9 @@ test("ficha: «No requiere» cuando otra persona ya agregó el material avisa y 
   const pendiente = () =>
     psql(`select coalesce(string_agg(estado::text, ',' order by creado_en), '-') from public.pendientes
            where estancia_id = '${uuid(estanciaId)}' and tipo = 'material_osteosintesis'`);
-  const entrar = async (quien: string) => {
+  const entrar = async (quien: string, enVivo = true) => {
     const page = await telefono(browser);
+    if (!enVivo) await sinEnVivo(page);
     await page.goto(`/e/${await crearEnlacePersona(s.servicioId, quien)}`);
     await expect(page).toHaveURL(/\/(hoy|inicio)$/);
     await page.goto(`/censo?paciente=${estanciaId}`);
@@ -245,7 +247,8 @@ test("ficha: «No requiere» cuando otra persona ya agregó el material avisa y 
     return { page, ficha, bloque: await abrirBloque(ficha, "material") };
   };
   const a = await entrar(s.residente);
-  const b = await entrar(s.medicos[1].nombre);
+  // Si le llegara el aviso en vivo, su pantalla ya estaría al día y no habría qué avisar.
+  const b = await entrar(s.medicos[1].nombre, false);
   const noRequiere = b.bloque.getByRole("button", { name: "No requiere", exact: true });
   await esperarHidratacion(noRequiere);
 

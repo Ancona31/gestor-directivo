@@ -71,3 +71,35 @@ export function indiceTrasCambio(
   const j = despues.indexOf(antes[indice]);
   return j >= 0 ? j : Math.min(indice, despues.length);
 }
+
+/**
+ * La lista con quien se está viendo, aunque ya no venga en la lectura (egresó, lo reasignaron): se
+ * queda después del último de antes que siga. La pantalla solo cambia de paciente cuando la persona
+ * escoge a otro. Si no hace falta, devuelve la misma `despues`.
+ */
+export function conElQueSeVe<P extends { estancia_id: string }>(
+  antes: readonly P[],
+  despues: readonly P[],
+  seVe: string | null,
+): readonly P[] {
+  const i = seVe === null ? -1 : antes.findIndex((p) => p.estancia_id === seVe);
+  if (i < 0 || despues.some((p) => p.estancia_id === seVe)) return despues;
+  const lugar = new Map(despues.map((p, n) => [p.estancia_id, n]));
+  const previo = antes.slice(0, i).findLast((p) => lugar.has(p.estancia_id));
+  const n = previo ? lugar.get(previo.estancia_id)! + 1 : 0;
+  return [...despues.slice(0, n), antes[i], ...despues.slice(n)];
+}
+
+/** Los mismos pacientes en el mismo orden, cada uno como viene en la última lectura que lo trajo. */
+export function alDia<P extends { estancia_id: string }>(
+  lista: readonly P[],
+  lectura: readonly P[],
+): readonly P[] {
+  const porId = new Map(lectura.map((p) => [p.estancia_id, p]));
+  const nueva = lista.map((p) => porId.get(p.estancia_id) ?? p);
+  return nueva.some((p, n) => p !== lista[n]) ? nueva : lista;
+}
+
+/** Egresó mientras se veía: lo que dicen su tarjeta, lo escrito y el lector de pantalla. */
+export const yaEgreso = (nombre: string) =>
+  `${nombre} ya egresó. Escoge a otro paciente para seguir.`;

@@ -4,7 +4,7 @@ import {
   EnlaceTransicion,
   Icono,
   IconoRecuadro,
-  PildoraDelMarco,
+  HuecoDePildora,
   type ColorSistema,
   type NombreIcono,
 } from "@/componentes/ui";
@@ -184,7 +184,7 @@ function Encabezado({ servicio, generadoEn }: { servicio: string; generadoEn: st
     <header className="flex flex-col">
       {/* Teléfono: la píldora del bloque y el aviso de datos de prueba (en escritorio, en la barra). */}
       <div className="mb-1 flex min-h-9 items-center justify-between gap-2 md:hidden">
-        <PildoraDelMarco />
+        <HuecoDePildora />
         <AvisoDatosPrueba />
       </div>
       <div className="flex flex-col md:flex-row md:flex-wrap md:items-baseline md:gap-x-3 md:px-1 md:pt-1.5">
