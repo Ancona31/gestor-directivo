@@ -229,3 +229,6 @@ Buscado en todo `src/` y en las 1,687 funciones vigentes de la base local. Ni un
 - **247:** cerrarlo sin unir ni borrar la rama, con una línea que diga que sigue en Ajustes; antes confirmar que todo está ahí y agregar lo de `/colegiada`.
 - **101 / PR 305: pasa en 9940a1518;** avisados Piso y el Project Manager (quien decide si un cierre anulado sin volver a cerrar se avisa en la siguiente entrega).
 - **Alergias:** `develop` unido y el texto del enlace fijo incluido; tipos, lint, formato, verificar y build bien; corriendo sus dos e2e. Después: abrir el PR.
+- **Alergias: PR 312 abierto (a57dfc65c, sin SQL), en revisión de Piso.** Lleva también el texto del enlace fijo. En verde: REPORTE al Project Manager, con lo que Ángel debe confirmar (quien modera no la ve en tarjetas).
+- **PR 247 cerrado sin unir;** la rama se conserva. Ajustes (aa348dc55) ya cubre las cuatro pantallas y ahora el encabezado de `/colegiada`; falta su prueba e2e (retener el canal, como en `mesa-configuracion`), que va con el PR de Ajustes.
+- **Sigue: 86, PR A.** Unir `develop` (ya trae el 306), base al día y repetir las 73 e2e; revisar las dos en rojo.
