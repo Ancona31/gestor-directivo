@@ -23,11 +23,13 @@ habla() { # SQL → lo que contesta, sus renglones hasta la marca
     printf '%s\n' "$renglon"
   done
 }
+habla 'set synchronous_commit = off;' >/dev/null # son miles de guardados que se borran al final: no se espera al disco
 directo() { declare -f "$1" | sed "1s/$1/${1}_directo/"; }
 eval "$(directo q)"
-q() { # con una sola orden, por la misma conexión; si falla, falla
-  if [[ $# != 2 || "$1" != -c ]]; then q_directo "$@"; return $?; fi
-  local r; r="$(habla "reset role; $2;")"
+q() { # una orden (-c) o lo que venga por la entrada, por la misma conexión; si falla, falla
+  local r
+  if [[ $# == 0 ]]; then r="$(cat)"; elif [[ $# == 2 && "$1" == -c ]]; then r="$2;"; else q_directo "$@"; return $?; fi
+  r="$(habla "reset role; $r")"
   if [[ "$r" == *ERROR:* ]]; then echo "$r" >&2; habla 'rollback;' >/dev/null; return 1; fi
   [[ -z "$r" ]] || printf '%s\n' "$r"
 }
@@ -103,7 +105,14 @@ create or replace function prueba_1377.ve(p_estancia uuid) returns jsonb languag
     'novedades', app.novedades_del_pase() -> p_estancia::text)
 $f$;
 SQL
-trap 'q -c "drop schema if exists prueba_1377 cascade" >/dev/null 2>&1 || true; limpiar' EXIT
+al_salir() { # «limpiar» sale con lo que recibe: sin regresarle el resultado, la prueba salía en verde aunque algo fallara
+  local salida=$?
+  set +e
+  q -c "drop schema if exists prueba_1377 cascade" >/dev/null 2>&1
+  (exit "$salida")
+  limpiar
+}
+trap al_salir EXIT
 ve() { habla "$(como "$ANA")
 reset role; select prueba_1377.ve('$E');"; }
 difiere() { # antes, ahora → lo que cambió, en corto
@@ -151,10 +160,13 @@ GUARDADOS=(completar con_foto prioritario no_aplica consulta anular detiene capt
   captura_baja captura_corrige captura_permiso_alterados foto pedir asignar quitar_asignacion reasignar valorar valorar_sin_pedir
   valorar_no_apto_sin_pedir valorar_revaloracion responder no_candidato jefatura sin_operarse serie egreso egreso_con_todo)
 prepara() {
-  # Los de antes ya no salen en las listas: cada renglón mide solo lo suyo.
+  # Los de antes ya no salen en las listas: cada renglón mide solo lo suyo. Sus pendientes se cierran y sus «No se pudo» se
+  # quitan: app.modo_estado() compara cada abierto con cada «No se pudo», y con cientos de pacientes eso era casi todo lo que tardaba.
   q -c "begin; set local session_replication_role = replica;
     update public.estancias set invalidada_en = now(), invalidada_tipo = 'anulado', egreso_en = coalesce(egreso_en, now()), egreso_tipo = 'registro_invalido', cama = null
-     where servicio_id = '$SA' and invalidada_en is null; commit" >/dev/null
+     where servicio_id = '$SA' and invalidada_en is null;
+    update public.pendientes set estado = 'cancelado', cerrado_en = now() where servicio_id = '$SA' and estado = 'abierto';
+    delete from public.pendiente_aplazamientos where servicio_id = '$SA'; commit" >/dev/null
   FORMAS=(hecho pendiente); QUIEN="$ANA"; B=''; V=''
   case $1 in
     completar) simple; pideuno otro "'Avisar al familiar'"; de_otros; PASA=(nota foto igual otro_lo_rehace egreso) ;;
@@ -303,6 +315,7 @@ CARLA_ANTES="$(de_carla)"
 SOLO="${SOLO:-.}" # para probar un renglón: SOLO='^valorar$'
 PACIENTE=100
 A=''
+RENGLONES=0
 for PROTEGE in true false; do
   q -c "select app.proteger_guardados('$SA', 'piso', $PROTEGE)" >/dev/null
   for G in "${GUARDADOS[@]}"; do
@@ -314,7 +327,7 @@ for PROTEGE in true false; do
     [[ $PROTEGE == true ]] || TODAS=("${FORMAS[-1]}")
     for F in "${TODAS[@]}"; do
       QUE="$G, por $F"
-      prepara "$G"
+      [[ $F == "${TODAS[0]}" ]] || prepara "$G" # el primero ya está preparado
       S0="$(ve)"; guarda_ "$G"; S1="$(ve)"
       [[ "$S0" != "$S1" ]] || { echo "  ✗ $QUE: guardar no cambió nada"; fallas=1; }
       dijo "$QUE, el otro hospital" "$(pide "$CARLA" "$(comando "$F")")" 'P0002|42501'
@@ -342,6 +355,8 @@ for PROTEGE in true false; do
     done; done
     [[ $fallas != 0 ]] || echo "  ✓ protección $PROTEGE · $G: ${TODAS[*]} × nada, otro hospital, dos veces, rehecho${PASA[*]:+, ${PASA[*]}} ($((BIEN - C)))"
     [[ $ANTES_FALLAS == 0 ]] || fallas=1
+    # En el CI autovacuum está apagado: sin estadísticas ni limpieza, lo de los cientos de guardados se busca de la peor manera.
+    if ((RENGLONES++ % 10 == 0)); then q -c 'vacuum analyze' >/dev/null; fi
   done
 done
 es "el otro hospital quedó igual" "$(de_carla)" "$CARLA_ANTES"

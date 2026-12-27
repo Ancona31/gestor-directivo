@@ -5,12 +5,15 @@ import { describe, expect, it } from "vitest";
 import { CLAVE_EFECTOS, CLAVE_EFECTOS_MEDIDO } from "@/lib/apariencia/efectos";
 import { CLAVES_BARRA } from "./barra-lateral";
 import { anotada, LLAVES } from "./llaves";
+import { llaveModulos } from "./modulos-cerrados";
 
-/** Los guiones del <head> corren antes que la app y leen aparte: solo llaves del equipo. */
+/** Los guiones corren antes que la app y leen aparte: solo llaves del equipo. */
 const DEL_HEAD: Record<string, readonly string[]> = {
   "src/lib/apariencia/efectos.ts": [CLAVE_EFECTOS, CLAVE_EFECTOS_MEDIDO],
   "src/lib/navegacion/barra-lateral.ts": Object.values(CLAVES_BARRA),
   "src/componentes/ui/BotonPlegarBarra.tsx": Object.values(CLAVES_BARRA),
+  // Junto a la barra lateral, no en el <head>: hace falta saber de quién es.
+  "src/lib/navegacion/modulos-cerrados.ts": [llaveModulos("00000000-0000-4000-8000-000000000001")],
 };
 const LA_PIEZA = "src/lib/navegacion/pestana.ts";
 /** Archivos de terceros, copiados al compilar. */
@@ -176,7 +179,8 @@ describe("todo lo que se guarda en el navegador está anotado", () => {
   });
 
   it("en el historial del navegador no se guarda nada, y ningún nombre se arma al correr", () => {
-    expect(conUso("history.state")).toEqual([]);
+    // sin-red.ts no guarda: devuelve a su lugar, sin tocarlo, lo que Next tenía en esta pantalla.
+    expect(conUso("history.state")).toEqual(["src/lib/navegacion/sin-red.ts"]);
     expect(conUso(ARMADO)).toEqual([]);
   });
 

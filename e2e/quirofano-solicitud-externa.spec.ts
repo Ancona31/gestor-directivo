@@ -846,6 +846,14 @@ test("recorte de las fotos sin encimados (solicitud y «Mis solicitudes»): 1440
         .click({ position: { x: 24, y: 18 } });
       const detalle = page.locator("[data-detalle-solicitud]");
       await esperarHidratacion(detalle.locator('[data-subir-despues="vpa"] [data-elegir]').first());
+      // Se mide ya abierto, no mientras el panel entra.
+      await detalle.evaluate((el) =>
+        Promise.all(
+          (el.closest("[data-detalle], dialog") ?? el)
+            .getAnimations()
+            .map((x) => x.finished.catch(() => null)),
+        ),
+      );
       for (const k of ["laboratorios", "vpo", "vpa"] as const)
         fallas.push(
           ...(await tresBotonesEnOrden(
