@@ -319,6 +319,8 @@ test("1280 donadores: «Imprimir solicitud» (hemoderivados) → «Confirmar don
     timeout: 20_000,
   });
   await r.click();
+  // Recién impresa: primero pregunta si la hoja salió.
+  await page.locator("[data-ya-lo-recabe]").click();
   const cierre = page.getByRole("dialog", { name: /^Confirmar donadores/ });
   await expect(cierre).toBeVisible();
   await foto(page, "1280-5-confirmar-donadores");

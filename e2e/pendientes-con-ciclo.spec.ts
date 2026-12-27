@@ -177,6 +177,8 @@ test("laboratorios: pedir → imprimir → «Recabar laboratorios» → capturar
   expect(psql(`select nacio_en = creado_en from public.pendientes where id = '${id}'`)).toBe("t");
   // Recabar: el cierre ES la captura del resultado.
   await renglon(f, id).click();
+  // Recién impresa: primero pregunta si la hoja salió («No se imprimió»).
+  await page.locator("[data-ya-lo-recabe]").click();
   const modal = page.getByRole("dialog", { name: "Capturar laboratorios" });
   await expect(modal).toBeVisible();
   await modal.getByRole("radio", { name: "Hoy", exact: true }).click();
@@ -238,6 +240,7 @@ test("transfundir: solicitud impresa, en espera de paquetes → «Ya se transfun
     { timeout: 20_000 },
   );
   await renglon(f, id).click();
+  await page.locator("[data-ya-lo-recabe]").click();
   const cierre = page.getByRole("dialog", {
     name: "Transfundir · solicitud impresa, en espera de paquetes",
   });

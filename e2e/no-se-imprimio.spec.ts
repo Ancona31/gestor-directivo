@@ -1,0 +1,401 @@
+import { randomUUID } from "node:crypto";
+import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
+import { nssFicticio } from "./apoyo/censo";
+import { impresiones, simularImpresora, sinDialogo } from "./apoyo/impresion";
+import { esperarHidratacion } from "./apoyo/reposo";
+import {
+  crearEnlacePersona,
+  dispositivoDe,
+  haySupabase,
+  ipDePrueba,
+  motivoSinSupabase,
+  psql,
+  sembrarJefatura,
+  type Jefatura,
+} from "./apoyo/supabase";
+
+/**
+ * «No se imprimió» (Ángel, 26 dic; opción A): el navegador no dice si la impresión se canceló, así que
+ * la hoja se da por impresa y se puede regresar: en el aviso, en la tarjeta del pendiente y en lo que
+ * se imprimió junto. Siempre sale la misma hoja con su folio. Y cerrar mientras se prepara cancela.
+ * Datos ficticios; nada depende de la hora del día.
+ */
+test.skip(!haySupabase, motivoSinSupabase);
+test.describe.configure({ timeout: 180_000 });
+
+const uuid = (x: string) => {
+  if (!/^[0-9a-f-]{36}$/.test(x)) throw new Error("id inválido");
+  return x;
+};
+/** «vigente 1», «regresada 1, vigente 1»…, en orden. */
+const solicitudes = (id: string) =>
+  psql(`select coalesce(string_agg(case when deshecha_en is null then 'vigente' else 'regresada' end
+                 || ' ' || coalesce(folio::text, '-'), ', ' order by creado_en), 'ninguna')
+          from public.pendiente_solicitudes where pendiente_id = '${uuid(id)}'`);
+const hojasDe = (id: string) =>
+  psql(`select count(*) from public.formatos_emitidos where pendiente_id = '${uuid(id)}'`);
+
+interface Escenario {
+  j: Jefatura;
+  estancias: Record<string, string>;
+  crear: (cama: string, tipo: string, quien?: string) => Promise<string>;
+}
+
+async function escenario(camas: string[]): Promise<Escenario> {
+  const j = await sembrarJefatura();
+  const d = await dispositivoDe(j.servicioId, j.residente);
+  const estancias: Record<string, string> = {};
+  for (const cama of camas) {
+    const { data, error } = await d.schema("app").rpc("fn_ingresar_paciente", {
+      p_clave_idempotencia: randomUUID(),
+      p_nombre_completo: `Paciente Prueba Sin Salir ${cama}`,
+      p_via_ingreso: "urgencias",
+      p_nss: nssFicticio(),
+      p_agregado: "1M1960OR",
+      p_diagnostico_cie10: "S52.5",
+      p_diagnostico_texto: "Fractura de radio distal izquierdo",
+      p_lado: "izquierdo",
+      p_cama: cama,
+      p_comorbilidades: [],
+      p_sin_alergias_conocidas: true,
+      p_anticoagulante: false,
+      p_requiere_protocolo: false,
+    } as never);
+    if (error) throw new Error(`ingreso: ${error.message}`);
+    estancias[cama] = (data as { estancia_id: string }).estancia_id;
+  }
+  psql(`update public.pendientes set estado = 'cancelado', cerrado_en = now(),
+               cierre_decision = 'no_aplica'
+         where servicio_id = '${uuid(j.servicioId)}' and estado = 'abierto'`);
+  const crear = async (cama: string, tipo: string) => {
+    const r = await d.schema("app").rpc("fn_crear_pendiente", {
+      p_estancia: estancias[cama],
+      p_tipo: tipo,
+    } as never);
+    if (r.error) throw new Error(`pendiente: ${r.error.message}`);
+    return (r.data as { id: string }).id;
+  };
+  return { j, estancias, crear };
+}
+
+async function contexto(browser: Browser, guiones: (() => void)[] = []): Promise<BrowserContext> {
+  const ctx = await browser.newContext({
+    viewport: { width: 1280, height: 860 },
+    extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
+    serviceWorkers: "block",
+  });
+  for (const g of [simularImpresora, ...guiones]) await ctx.addInitScript(g);
+  return ctx;
+}
+
+async function entrar(ctx: BrowserContext, servicioId: string, nombre: string): Promise<Page> {
+  const page = await ctx.newPage();
+  page.setDefaultTimeout(20_000);
+  await page.goto(`/e/${await crearEnlacePersona(servicioId, nombre)}`);
+  await expect(page).toHaveURL(/\/(hoy|inicio|proteger)$/, { timeout: 20_000 });
+  if (/\/proteger$/.test(page.url())) {
+    await page.getByRole("button", { name: /Crear mi PIN|Prefiero un PIN/ }).click();
+    await page.getByLabel("PIN nuevo").fill("583920");
+    await page.getByLabel("Escríbelo otra vez").fill("583920");
+    await page.getByRole("button", { name: "Guardar PIN" }).click();
+    await expect(page).toHaveURL(/\/(hoy|inicio)$/);
+  }
+  await page.waitForLoadState("load");
+  return page;
+}
+
+const renglon = (page: Page, id: string) => page.locator(`[data-vigente="${id}"]:visible`).first();
+const circulo = (page: Page, id: string) => renglon(page, id).locator("[data-circulo]");
+const aviso = (page: Page) =>
+  page.getByRole("status").filter({ has: page.locator("[data-acciones]") });
+const cuantasImpresiones = async (page: Page) => (await impresiones(page)).llamadas;
+const hojaDe = (page: Page) => page.getByRole("dialog", { name: /Imprimir solicitud ·/ });
+
+/** Imprime el pendiente desde su círculo, en Pendientes. */
+async function imprimirUno(page: Page, id: string) {
+  await esperarHidratacion(circulo(page, id));
+  const antes = await cuantasImpresiones(page);
+  await circulo(page, id).click();
+  const boton = hojaDe(page).locator("[data-imprimir-formato]");
+  await expect(boton).toBeEnabled({ timeout: 45_000 });
+  await boton.click();
+  await expect.poll(() => cuantasImpresiones(page), { timeout: 45_000 }).toBe(antes + 1);
+  await expect(hojaDe(page)).toBeHidden({ timeout: 20_000 });
+  await expect(aviso(page)).toContainText("Solicitud impresa");
+}
+
+test("una: «No se imprimió» la regresa y vuelve a abrir la impresión con la misma hoja y folio", async ({
+  browser,
+}) => {
+  const e = await escenario(["401"]);
+  const id = await e.crear("401", "actualizar_labs");
+  const ctx = await contexto(browser);
+  const page = await entrar(ctx, e.j.servicioId, e.j.residente);
+  await page.goto("/pendientes");
+  await imprimirUno(page, id);
+  expect(solicitudes(id)).toBe("vigente 1");
+  await expect(aviso(page).getByRole("button", { name: "Abrir el documento" })).toHaveCount(0);
+
+  await aviso(page).getByRole("button", { name: "No se imprimió" }).click();
+  await expect.poll(() => cuantasImpresiones(page), { timeout: 45_000 }).toBe(2);
+  await expect.poll(() => solicitudes(id)).toBe("regresada 1, vigente 1");
+  expect(hojasDe(id)).toBe("1");
+  // Desde la segunda vez, también el documento: Safari de Mac puede enseñar la impresión en blanco.
+  await expect(aviso(page).getByRole("button", { name: "Abrir el documento" })).toBeVisible();
+
+  // Si ahora el navegador no abre la impresión, queda en «Falta pedir» y lo dice.
+  await sinDialogo(page, true);
+  await aviso(page).getByRole("button", { name: "No se imprimió" }).click();
+  await expect(aviso(page)).toContainText("Regresó a «Falta pedir»", { timeout: 45_000 });
+  expect(solicitudes(id)).toBe("regresada 1, regresada 1");
+  await expect(renglon(page, id)).toContainText("la hoja ya tiene");
+  await ctx.close();
+});
+
+test("una: «Dejar pendiente» solo la regresa, y después sale con su mismo folio", async ({
+  browser,
+}) => {
+  const e = await escenario(["402"]);
+  const id = await e.crear("402", "actualizar_labs");
+  const ctx = await contexto(browser);
+  const page = await entrar(ctx, e.j.servicioId, e.j.residente);
+  await page.goto("/pendientes");
+  await imprimirUno(page, id);
+  await aviso(page).getByRole("button", { name: "Dejar pendiente" }).click();
+  await expect.poll(() => solicitudes(id)).toBe("regresada 1");
+  await expect(page.getByText("Quedó pendiente")).toBeVisible();
+  expect(await cuantasImpresiones(page)).toBe(1);
+  await expect(renglon(page, id)).toContainText("la hoja ya tiene");
+
+  await circulo(page, id).click();
+  await expect(hojaDe(page).locator("[data-cambiar-lo-pedido]")).toBeVisible({ timeout: 45_000 });
+  const boton = hojaDe(page).locator("[data-imprimir-formato]");
+  await expect(boton).toBeEnabled({ timeout: 45_000 });
+  await boton.click();
+  await expect.poll(() => solicitudes(id), { timeout: 45_000 }).toBe("regresada 1, vigente 1");
+  expect(hojasDe(id)).toBe("1");
+  await ctx.close();
+});
+
+test("el círculo pregunta los primeros 10 minutos; a los 11 recaba, y la pregunta queda en la tarjeta", async ({
+  browser,
+}) => {
+  const e = await escenario(["403"]);
+  const id = await e.crear("403", "actualizar_labs");
+  const ctx = await contexto(browser);
+  const page = await entrar(ctx, e.j.servicioId, e.j.residente);
+  await page.goto("/pendientes");
+  await imprimirUno(page, id);
+  await page.reload();
+  await expect(renglon(page, id).locator("[data-no-salio]")).toBeVisible({ timeout: 20_000 });
+  await esperarHidratacion(circulo(page, id));
+  await circulo(page, id).click();
+  const panel = renglon(page, id).locator("[data-panel-pendiente]");
+  await expect(panel).toContainText("Ya lo recabé");
+  await expect(panel.locator("[data-no-se-imprimio]")).toBeVisible();
+
+  psql(`update public.pendiente_solicitudes
+           set desde = desde - interval '11 minutes', creado_en = creado_en - interval '11 minutes'
+         where pendiente_id = '${uuid(id)}'`);
+  await page.reload();
+  await esperarHidratacion(circulo(page, id));
+  await expect(renglon(page, id).locator("[data-no-salio]")).toHaveCount(0);
+  await renglon(page, id).locator("[data-abrir-pendiente]").click();
+  await expect(panel.locator("[data-pregunta-no-salio]")).toBeVisible();
+  await panel.locator("[data-dejar-pendiente]").click();
+  await expect.poll(() => solicitudes(id)).toBe("regresada 1");
+  await ctx.close();
+});
+
+test("si otra persona ya lo movió, no se toca ni se imprime nada, y dice quién", async ({
+  browser,
+}) => {
+  const e = await escenario(["404"]);
+  const id = await e.crear("404", "actualizar_labs");
+  const ctx = await contexto(browser);
+  const page = await entrar(ctx, e.j.servicioId, e.j.residente);
+  await page.goto("/pendientes");
+  await imprimirUno(page, id);
+  // El médico de base anotó que no se pudo, desde su equipo.
+  psql(`insert into public.pendiente_aplazamientos
+          (unidad_id, servicio_id, pendiente_id, estancia_id, persona_id, clase, motivo, creado_en)
+        select p.unidad_id, p.servicio_id, p.id, p.estancia_id,
+               (select id from public.personal
+                 where servicio_id = p.servicio_id and nombre_completo = '${e.j.medicos[0].replace(/'/g, "''")}'),
+               'no_se_pudo', 'sin_material', now()
+          from public.pendientes p where p.id = '${uuid(id)}'`);
+  await aviso(page).getByRole("button", { name: "No se imprimió" }).click();
+  await expect(page.getByText("No se cambió nada")).toBeVisible();
+  await expect(page.getByText(/ya anotó por qué no se pudo/)).toBeVisible();
+  expect(solicitudes(id)).toBe("vigente 1");
+  expect(await cuantasImpresiones(page)).toBe(1);
+  await ctx.close();
+});
+
+test("todas: ninguna, o solo las elegidas, con sus mismos folios", async ({ browser }) => {
+  const e = await escenario(["405", "406", "407"]);
+  const ids: string[] = [];
+  for (const cama of ["405", "406", "407"]) ids.push(await e.crear(cama, "actualizar_labs"));
+  const vigentes = () => ids.map((x) => solicitudes(x).split(", ").at(-1)!.split(" ")[0]);
+  const ctx = await contexto(browser);
+  const page = await entrar(ctx, e.j.servicioId, e.j.residente);
+  await page.goto("/pendientes");
+  const abrir = page.locator('[data-documento="solicitudes"]');
+  await esperarHidratacion(abrir);
+  await abrir.click();
+  await page.locator("[data-imprimir-todas-boton]").click();
+  await expect(aviso(page)).toContainText("3 solicitudes impresas", { timeout: 60_000 });
+  expect((await impresiones(page)).hojas).toEqual([3]);
+
+  await aviso(page).getByRole("button", { name: "Ninguna se imprimió" }).click();
+  await expect.poll(() => cuantasImpresiones(page), { timeout: 45_000 }).toBe(2);
+  await expect(aviso(page)).toContainText("3 solicitudes impresas", { timeout: 20_000 });
+  expect((await impresiones(page)).hojas).toEqual([3, 3]);
+  expect(ids.map(hojasDe)).toEqual(["1", "1", "1"]);
+
+  // Con el aviso ya cerrado: la franja, una sola elegida.
+  await aviso(page).press("Escape");
+  await page.locator("[data-elegir-cuales]:visible").click();
+  const elegir = page.getByRole("dialog", { name: "¿Cuáles no se imprimieron?" });
+  await elegir.getByRole("checkbox", { name: /406/ }).click();
+  await elegir.locator("[data-imprimir-elegidas]").click();
+  await expect
+    .poll(async () => (await impresiones(page)).hojas, { timeout: 45_000 })
+    .toEqual([3, 3, 1]);
+  await expect.poll(() => solicitudes(ids[1]).split(", ").length).toBe(3);
+  expect(solicitudes(ids[0]).split(", ")).toHaveLength(2);
+  await expect.poll(vigentes).toEqual(["vigente", "vigente", "vigente"]);
+  expect(ids.map(hojasDe)).toEqual(["1", "1", "1"]);
+  await ctx.close();
+});
+
+test("«Ya las entregué sin imprimir», y «Deshacer» las regresa", async ({ browser }) => {
+  const e = await escenario(["408", "409"]);
+  const ids = [await e.crear("408", "actualizar_labs"), await e.crear("409", "actualizar_labs")];
+  const ctx = await contexto(browser);
+  const page = await entrar(ctx, e.j.servicioId, e.j.residente);
+  await page.goto("/pendientes");
+  const abrir = page.locator('[data-documento="solicitudes"]');
+  await esperarHidratacion(abrir);
+  await abrir.click();
+  await page.locator("[data-entregadas-sin-imprimir]").click();
+  await expect(page.getByText("2 entregadas sin imprimir")).toBeVisible();
+  expect(ids.map(solicitudes)).toEqual(["vigente -", "vigente -"]);
+  await page.getByRole("button", { name: "Deshacer", exact: true }).click();
+  await expect.poll(() => ids.map(solicitudes)).toEqual(["regresada -", "regresada -"]);
+  expect(await cuantasImpresiones(page)).toBe(0);
+  await ctx.close();
+});
+
+/** Abre un formato desde «Formatos» de la ficha. */
+async function abrirFormato(page: Page, estanciaId: string, formato: RegExp) {
+  await page.goto(`/censo?paciente=${estanciaId}`);
+  const f = page.getByRole("dialog", { name: /Paciente Prueba Sin Salir/ });
+  const todo = f.getByRole("button", { name: "Abrir todo" });
+  await esperarHidratacion(todo);
+  await todo.click();
+  await f.getByRole("button", { name: /^Formatos/ }).click();
+  await page
+    .getByRole("dialog", { name: "Formatos" })
+    .getByRole("button", { name: formato })
+    .click();
+  const hoja = page.getByRole("dialog", { name: /^Imprimir · / });
+  await expect(hoja.locator("[data-captura-formato]")).toBeVisible({ timeout: 45_000 });
+  return hoja;
+}
+
+test("«Formatos»: con un pendiente de ese estudio, imprimir lo avanza", async ({ browser }) => {
+  const e = await escenario(["410"]);
+  const id = await e.crear("410", "ecg");
+  const ctx = await contexto(browser);
+  const page = await entrar(ctx, e.j.servicioId, e.j.residente);
+  const hoja = await abrirFormato(page, e.estancias["410"], /^4-30-200/);
+  await expect(hoja.locator("[data-que-avanza]")).toHaveAttribute("data-que-avanza", "uno", {
+    timeout: 20_000,
+  });
+  const boton = hoja.locator("[data-imprimir-formato]");
+  await expect(boton).toBeEnabled({ timeout: 45_000 });
+  await boton.click();
+  await expect.poll(() => solicitudes(id), { timeout: 45_000 }).toBe("vigente 1");
+  await expect(aviso(page).getByRole("button", { name: "No se imprimió" })).toBeVisible();
+  await ctx.close();
+});
+
+test("«Formatos»: con varios pregunta de cuál; sin ninguno, imprime y no avanza nada", async ({
+  browser,
+}) => {
+  const e = await escenario(["411", "412"]);
+  // Dos de laboratorio en el mismo paciente: la hoja puede ser de cualquiera.
+  const uno = await e.crear("411", "actualizar_labs");
+  const dos = psql(`insert into public.pendientes
+                      (unidad_id, servicio_id, estancia_id, tipo, descripcion, origen)
+                    select unidad_id, servicio_id, id, 'labs_prequirurgicos', 'Laboratorios', 'manual'
+                      from public.estancias where id = '${uuid(e.estancias["411"])}' returning id`);
+  const ctx = await contexto(browser);
+  const page = await entrar(ctx, e.j.servicioId, e.j.residente);
+  let hoja = await abrirFormato(page, e.estancias["411"], /^Laboratorio y rayos X/);
+  const bh = hoja.getByRole("button", { name: "Biometría hemática" });
+  if ((await bh.getAttribute("aria-pressed")) !== "true") await bh.click();
+  await page.waitForTimeout(700);
+  await expect(hoja.locator("[data-que-avanza]")).toHaveAttribute("data-que-avanza", "pregunta", {
+    timeout: 20_000,
+  });
+  await expect(hoja.locator("[data-imprimir-formato]")).toBeEnabled({ timeout: 45_000 });
+  await hoja.locator("[data-imprimir-formato]").click();
+  const cual = page.getByRole("dialog", { name: "¿De cuál pendiente es?" });
+  await expect(cual).toBeVisible();
+  // Preguntar no registra nada.
+  expect([hojasDe(uno), hojasDe(dos)]).toEqual(["0", "0"]);
+  await cual
+    .getByRole("button", { name: /ctualizar laboratorios/ })
+    .first()
+    .click();
+  await expect.poll(() => solicitudes(uno), { timeout: 45_000 }).toBe("vigente 1");
+  expect(solicitudes(dos)).toBe("ninguna");
+
+  hoja = await abrirFormato(page, e.estancias["412"], /^4-30-200/);
+  await hoja.locator('[data-renglon="para"] > button').click();
+  await hoja.getByRole("radio", { name: "Cardiología", exact: true }).click();
+  await page.waitForTimeout(700);
+  await expect(hoja.locator("[data-imprimir-formato]")).toBeEnabled({ timeout: 45_000 });
+  await hoja.locator("[data-imprimir-formato]").click();
+  await expect(page.getByText("Solicitud impresa", { exact: true })).toBeVisible({
+    timeout: 45_000,
+  });
+  await expect(page.getByRole("button", { name: "No se imprimió" })).toHaveCount(0);
+  await ctx.close();
+});
+
+/** Las hojas para el papel (300 ppp) tardan 4 s; las de la vista previa, lo de siempre. */
+function papelLento() {
+  const original = HTMLCanvasElement.prototype.toBlob;
+  HTMLCanvasElement.prototype.toBlob = function (...args) {
+    window.setTimeout(() => original.apply(this, args), this.width > 2_400 ? 4_000 : 0);
+  };
+}
+
+test("cerrar la hoja de imprimir mientras se prepara: no abre el diálogo; abierta otra vez, sí", async ({
+  browser,
+}) => {
+  const e = await escenario(["413"]);
+  await e.crear("413", "actualizar_labs");
+  const ctx = await contexto(browser, [papelLento]);
+  const page = await entrar(ctx, e.j.servicioId, e.j.residente);
+  await page.goto("/pendientes");
+  const abrir = page.locator('[data-documento="censo"]');
+  await esperarHidratacion(abrir);
+  const hoja = page.getByRole("dialog", { name: "Imprimir censo" });
+  const boton = hoja.locator("[data-imprimir-censo]");
+  await abrir.click();
+  await expect(boton).toBeEnabled({ timeout: 45_000 });
+  await boton.click();
+  await page.keyboard.press("Escape");
+  await expect(hoja).toBeHidden();
+  await page.waitForTimeout(8_000);
+  expect(await cuantasImpresiones(page)).toBe(0);
+  await abrir.click();
+  await expect(boton).toBeEnabled({ timeout: 45_000 });
+  await boton.click();
+  await expect.poll(() => cuantasImpresiones(page), { timeout: 45_000 }).toBe(1);
+  await ctx.close();
+});
