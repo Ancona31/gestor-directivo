@@ -176,16 +176,22 @@ begin
   assert pg_temp.choca(pg_temp.pon('p1', 3, 'matutino', 1)) like 'P000%', pg_temp.choca(pg_temp.pon('p1', 3, 'matutino', 1));
 end $$;
 
--- La vecina: ni la ve ni la toca; la suya la reprograma, con la protección apagada.
+-- La vecina: ni la ve ni la toca; la suya la reprograma y la deshace, con la protección apagada. Con la suspensión de otra, no.
 do $$
-declare r jsonb; a uuid;
+declare r jsonb; h jsonb; o uuid;
 begin
   perform pg_temp.soy('ana');
   assert pg_temp.no_la_ve(pg_temp.pon('v1', 3, 'matutino', 1));
   perform pg_temp.soy('carla');
   assert (select jsonb_agg(x #>> '{ref,id}') from jsonb_array_elements(app.mesa_cola(null)) x) = jsonb_build_array(pg_temp.t('v1'));
   assert pg_temp.no_la_ve(pg_temp.pon('o1', 3, 'matutino', 1, h => 'b')) and pg_temp.no_la_ve(pg_temp.pon('p1', 3, 'matutino', 1, h => 'b'));
+  h := pg_temp.como_esta('v1');
   execute pg_temp.pon('v1', 1, 'matutino', 1, null, h => 'b') into r;
   assert pg_temp.como_esta('v1') #>> '{suspension,0,reprogramada_en_id}' = r ->> 'programacion_id', r::text;
+  o := (pg_temp.como_esta('o1') #>> '{suspension,0,id}')::uuid;
+  assert o is not null and pg_temp.choca(pg_temp.quita(r, jsonb_build_object('suspension_id', o))) = 'P0001|estado', 'la suspensión de la vecina';
+  assert not (r ->> 'protegido')::boolean, r::text;
+  execute pg_temp.quita(r, r -> 'antes');
+  assert pg_temp.como_esta('v1') = h, h || E'\n' || pg_temp.como_esta('v1');
 end $$;
 rollback;

@@ -227,7 +227,7 @@ begin
    where x.unidad_id = p.unidad_id and x.servicio_id = p.servicio_id and x.cirugia_id = p.cirugia_id and x.tipo = 'suspendida'
      and x.anulada_en is null
    order by x.registrada_en desc, x.id limit 1 for update;
-  if s.id is distinct from p_suspension or s.resuelta_en is null or s.egreso_estancia_id is not null then
+  if s.id is distinct from p_suspension or s.resuelta_en is null or s.reprogramada_en_id is distinct from p.id or s.egreso_estancia_id is not null then
     raise exception 'Esa suspensión ya no es la última de la cirugía' using errcode = 'P0001', hint = 'estado';
   end if;
   update public.cirugias set estado = 'suspendida' where servicio_id = p.servicio_id and id = p.cirugia_id;
@@ -496,7 +496,7 @@ begin
   end if;
   perform app.mesa_diferir();
   p := app.mesa_liberar_interno(v_unidad, p, v_quien, null, v_deshacer is not null);
-  perform app.suspension_regresar(p, (v_deshacer ->> 'suspension_id')::uuid);  -- 1567: se deshace «Reprogramar»
+  perform app.suspension_regresar(p, (p_deshacer ->> 'suspension_id')::uuid);  -- 1567: se deshace «Reprogramar», con o sin protección
   perform app.mesa_recalcular(v_unidad, p.sala_id, p.fecha, p.turno, v_quien);
   perform app.mesa_terminar();
   perform app.mesa_registrar(v_unidad, (lu ->> 'ciclo_id')::uuid,

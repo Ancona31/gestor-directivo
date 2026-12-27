@@ -233,7 +233,7 @@ export interface ItemCola {
   suspendida?: Suspendida | null;
 }
 export interface Suspendida {
-  fecha: string;
+  fecha: string | null;
   causa: string | null;
   falta: string | null;
 }
