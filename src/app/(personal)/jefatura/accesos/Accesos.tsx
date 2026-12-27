@@ -483,6 +483,7 @@ export function Accesos({
         {todo && solicitudes.length ? (
           <BandejaSolicitudes
             solicitudes={solicitudes}
+            guardias={lectura.guardias}
             servicio={direccion.servicio}
             generadoEn={lectura.generadoEn}
             alError={(e) => {
