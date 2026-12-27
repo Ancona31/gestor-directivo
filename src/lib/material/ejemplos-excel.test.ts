@@ -90,6 +90,22 @@ describe("ejemplos para comprobar cómo se leyó el Excel", () => {
     expect(x[0].terminacion).toBeNull();
   });
 
+  it("con la terminación en sus columnas (DIF y VAR), se junta; si no son dos dígitos, no se toca", () => {
+    const de = (dif: Celda, variante: Celda) =>
+      ejemplos([
+        ["GPO", "GEN", "ESP", "DIF", "VAR", "DESCRIPCIÓN"],
+        ["060", "725", "5338", dif, variante, "Pieza de prueba"],
+        ["060", "725", "5338", dif, "02", "Pieza de prueba"],
+      ])[0];
+    const e = de("00", 1);
+    expect(e).toMatchObject({
+      terminacion: ".00.01",
+      renglon: { clave: "060.725.5338", claveExcel: "060.725.5338.00.01" },
+    });
+    expect(e.celdas.map((c) => c.encabezado)).toEqual(["GPO", "GEN", "ESP", "DIF", "VAR"]);
+    expect(de(1500, "01").renglon.claveExcel).toBe("060 · 725 · 5338");
+  });
+
   it("al señalar otra columna cambian; una clave que no se armó se ve como venía", () => {
     const filas: Celda[][] = [
       ["CLAVE", "Artículo", "DESCRIPCIÓN"],

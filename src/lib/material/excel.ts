@@ -66,7 +66,10 @@ export interface Lectura {
 export interface RenglonExcel {
   /** Fila del Excel (desde 1), para decir «Renglón 14». */
   fila: number;
-  /** La clave completa, tal como venía («60 · 725 · 1543», «060.725.5338.00.01»). */
+  /**
+   * La clave completa, tal como venía («60 · 725 · 1543», «060.725.5338.00.01»); con la terminación en sus propias columnas,
+   * ya junta («060.725.5338.00.01»).
+   */
   claveExcel: string;
   /** Canónica «060.725.1543», o null si no se pudo armar. */
   clave: string | null;
@@ -384,10 +387,48 @@ function digitos(v: Celda | undefined): string {
 const CON_TERMINACION =
   /^(\d{2,3}\s*[.\-_/ ]\s*\d{2,3}\s*[.\-_/ ]\s*\d{3,4})((?:\s*[.\-_/ ]\s*\d{2}){1,2})$/;
 
-/** La terminación que trae la clave además de lo del catálogo («.00.01»), o null. */
-export function terminacionDe(fila: readonly Celda[], cols: ClaveColumnas): string | null {
-  if (cols.tipo === "tres") return null;
-  return CON_TERMINACION.exec(textoCelda(fila[cols.col]))?.[2].trim() ?? null;
+/**
+ * La terminación que trae la clave además de lo del catálogo («.00.01»), o null: en su misma celda o en las columnas de
+ * `columnasDeTerminacion`.
+ */
+export function terminacionDe(
+  fila: readonly Celda[],
+  cols: ClaveColumnas,
+  aparte: readonly number[] = [],
+): string | null {
+  const junta =
+    cols.tipo === "una" ? CON_TERMINACION.exec(textoCelda(fila[cols.col]))?.[2].trim() : null;
+  if (junta) return junta;
+  const partes = aparte.map((c) => textoCelda(fila[c]).match(/\d+/g) ?? []);
+  if (!partes.some((p) => p.length)) return null;
+  return partes
+    .flatMap((p) => (p.length ? p : ["0"]))
+    .map((p) => `.${p.padStart(2, "0")}`)
+    .join("");
+}
+
+/** «GPO · GEN · ESP · DIF · VAR»: diferenciador y variante, junto a la clave. */
+const ES_TERMINACION = /(^| )(dif|diferenciador|var|variante|terminacion)$/;
+
+/** Las columnas, junto a la de la clave, que traen su terminación aparte (hasta dos pares de dígitos). */
+export function columnasDeTerminacion(filas: Celda[][], l: Lectura): number[] {
+  const clave = l.acomodo.clave;
+  if (!clave) return [];
+  const { textos } = encabezadosDe(filas, l.encabezado);
+  const cols: number[] = [];
+  let pares = 0;
+  for (let c = Math.max(...colsDeClave(clave)) + 1; pares < 2; c++) {
+    if (!ES_TERMINACION.test(normalizarEncabezado(textos[c] ?? ""))) break;
+    const celdas = filas
+      .slice(l.datos)
+      .filter((f) => partesDeClave(f, clave))
+      .map((f) => textoCelda(f[c]))
+      .filter((t) => t);
+    if (!celdas.every((t) => /^\d{1,2}(\s*[.\-/ ]\s*\d{1,2})?$/.test(t))) break;
+    pares += Math.max(1, ...celdas.map((t) => t.match(/\d+/g)?.length ?? 0));
+    if (pares <= 2) cols.push(c);
+  }
+  return cols;
 }
 
 /** Lo que traía cada parte de la clave (grupo, genérico y específico), sin reponer ceros; null si no se arma. */
@@ -945,10 +986,14 @@ export function leerRenglones(libro: LibroLeido, l: Lectura): ResultadoLectura {
   let regionActual = "";
   let titulo = "";
   if (!a.clave) return { renglones, filaTotales, apartados, clavesTrasTotales, grupos: 0 };
+  const aparte = columnasDeTerminacion(filas, l);
   for (let r = l.datos; r < filas.length; r++) {
     const f = filas[r] ?? [];
     if (vacia(f)) continue;
-    const { clave, claveExcel } = claveDeRenglon(f, a.clave);
+    const { clave, claveExcel: escrita } = claveDeRenglon(f, a.clave);
+    const terminacion = clave && aparte.length ? terminacionDe(f, a.clave, aparte) : null;
+    const claveExcel =
+      terminacion && !terminacionDe(f, a.clave) ? `${clave}${terminacion}` : escrita;
     const descripcion = a.descripcion !== null ? textoCelda(f[a.descripcion]) : "";
     const precio = a.precio !== null ? precioDeCelda(f[a.precio]) : null;
     if (!clave) {

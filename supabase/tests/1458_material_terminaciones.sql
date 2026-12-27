@@ -4,6 +4,8 @@
 --    renglón de antes conserva su id, lo pedido sigue igual, y subirlo otra vez no duplica. Deshacer lo regresa.
 -- 2. Se pide y se usa cada una; el precio es el suyo, y sin elegir no se inventa.
 -- 3. La vecina, con lo mismo, no ve ni cambia nada de A.
+-- 4. Agregar o repetir un grupo con terminaciones, quitar una y volver a ponerla; el precio de otra terminación o de una ya
+--    quitada no se toma; el Excel con la clave sola sobre una separada; deshacer y subir otra; y la sola junto a otra.
 begin;
 
 create function pg_temp.k(n text) returns uuid language sql immutable as $$ select md5('1458-' || n)::uuid $$;
@@ -196,5 +198,122 @@ begin
   assert pg_temp.error_de(format('select app.pedido_material(%L, null)', cir)) = 'P0002', pg_temp.error_de(format('select app.pedido_material(%L, null)', cir));
   assert app.precios_contrato_material(pg_temp.id_contrato('a')) = '{}';
   assert (select count(*) from app.terminaciones_material()) = 2, 'la vecina ve solo las suyas';
+end $$;
+
+-- ── 4. Agregar, quitar, volver a poner y el Excel sobre lo ya separado ───────────────────────────
+create function pg_temp.excel(h text, que text) returns jsonb language sql as $$
+  select jsonb_agg(jsonb_build_object('fila', o, 'clave_excel', split_part(y, '=', 1), 'clave', left(y, 12), 'grupo', 'Excel ' || h,
+                                      'precio', split_part(y, '=', 2)::numeric,
+                                      'descripcion', (select descripcion_completa from public.claves_material_nacional where clave = left(y, 12))) order by o)
+    from unnest(string_to_array(que, ' ')) with ordinality z (y, o) $$;
+create function pg_temp.grupo(h text, variadic claves text[]) returns jsonb language sql as $$
+  select jsonb_build_array(jsonb_build_object('nombre', 'Grupo ' || h, 'claves', claves)) $$;
+-- Un contrato nuevo de A con esas claves.
+create function pg_temp.nuevo(h text, clave uuid, variadic claves text[]) returns uuid language plpgsql as $$
+declare x record; hoy date := app.hoy_del_servicio(pg_temp.k('sa'));
+begin
+  select * into x from app.fn_agregar_contrato_material((select empresa_id from public.contratos_material where id = pg_temp.id_contrato('a')), null,
+    jsonb_build_object('numero', 'LP-1458-' || h, 'anio', extract(year from hoy)::integer, 'vigente_desde', hoy - 100, 'vigente_hasta', hoy + 100),
+    pg_temp.grupo(h, variadic claves), clave);
+  insert into ids (h, contrato) values (h, x.contrato_id) on conflict do nothing;
+  return x.contrato_id;
+end $$;
+create function pg_temp.version_de(h text) returns integer language sql as $$
+  select version from public.contratos_material where id = pg_temp.id_contrato(h) $$;
+-- «Quitar» un renglón: queda con la fecha de hoy.
+create function pg_temp.quitar(h text, completa text) returns integer language sql as $$
+  select app.fn_quitar_clave_contrato(id, pg_temp.version_de(h)) from public.contrato_claves
+   where contrato_id = pg_temp.id_contrato(h) and clave || terminacion = completa $$;
+create function pg_temp.vigentes(h text) returns text language sql as $$
+  select string_agg(clave || terminacion || '=' || coalesce(precio_unitario::integer::text, '-'), ' ' order by clave, terminacion)
+    from public.contrato_claves where contrato_id = pg_temp.id_contrato(h) and activo and pasa_en is null $$;
+-- Lo que cuesta y lo que falta al anotar una pieza usada.
+create function pg_temp.costo(clave text, t text) returns text language plpgsql as $$
+declare u jsonb; cir uuid := (select cirugia from ids where ids.h = 'a');
+begin
+  u := app.fn_guardar_material_usado(cir, jsonb_build_object('renglones', jsonb_build_array(jsonb_build_object('clave', clave, 'terminacion', t,
+         'medida', '', 'cantidad', 1, 'medidas', '[{"valor": 8, "cantidad": 1}]'::jsonb))),
+         (app.material_usado_de(cir) ->> 'version')::integer);
+  return (select coalesce(c.precio_unitario::integer::text, '-') from public.material_usado_renglones r
+            join public.material_usado_costos c on c.renglon_id = r.id where r.servicio_id = pg_temp.k('sa') and r.anulado_en is null)
+         || case when u::text like '%terminación de%' then ' falta' else '' end;
+end $$;
+
+do $$
+declare
+  hoy constant date := app.hoy_del_servicio(pg_temp.k('sa'));
+  vecina constant text := pg_temp.vecina();
+  l text[]; llave uuid := gen_random_uuid(); llave2 uuid := gen_random_uuid(); v integer; ids_antes text; carga uuid;
+begin
+  perform pg_temp.soy('ana');
+  -- Claves del catálogo que nadie trae.
+  l := array(select n.clave from public.claves_material_nacional n
+              where n.clave like '060.725.%' and not exists (select from public.contrato_claves k where k.clave = n.clave) order by n.clave limit 7);
+
+  -- 4a. Crear y agregar con terminaciones, y repetir cada envío tras perder la respuesta.
+  perform pg_temp.nuevo('c', llave, l[1] || '.00.01', l[1] || '.00.02');
+  assert pg_temp.nuevo('c', llave, l[1] || '.00.01', l[1] || '.00.02') = pg_temp.id_contrato('c'), 'repetir la creación';
+  v := pg_temp.version_de('c');
+  perform app.fn_agregar_grupos_contrato(pg_temp.id_contrato('c'), pg_temp.grupo('c', l[2] || '.00.01', l[2] || '.00.02'), v, llave2);
+  perform app.fn_agregar_grupos_contrato(pg_temp.id_contrato('c'), pg_temp.grupo('c', l[2] || '.00.01', l[2] || '.00.02'), v, llave2);
+  assert pg_temp.vigentes('c') = format('%1$s.00.01=- %1$s.00.02=- %2$s.00.01=- %2$s.00.02=-', l[1], l[2]), pg_temp.vigentes('c');
+  -- Quitada una, repetir aquel envío lo dice; escrita completa vuelve solo ella, y la clave sola no mueve a su hermana.
+  perform pg_temp.quitar('c', l[2] || '.00.02');
+  assert pg_temp.error_de(format('select app.fn_agregar_grupos_contrato(%L, pg_temp.grupo(''c'', %L, %L), %s, %L)', pg_temp.id_contrato('c'),
+                                 l[2] || '.00.01', l[2] || '.00.02', v, llave2)) = 'PT409', 'repetir después de quitarla';
+  perform app.fn_agregar_grupos_contrato(pg_temp.id_contrato('c'), pg_temp.grupo('c', l[2]), pg_temp.version_de('c'));
+  assert pg_temp.vigentes('c') = format('%1$s.00.01=- %1$s.00.02=- %2$s.00.01=-', l[1], l[2]), 'la sola: ' || pg_temp.vigentes('c');
+  perform app.fn_agregar_grupos_contrato(pg_temp.id_contrato('c'), pg_temp.grupo('c', l[2] || '.00.02'), pg_temp.version_de('c'));
+  assert pg_temp.vigentes('c') = format('%1$s.00.01=- %1$s.00.02=- %2$s.00.01=- %2$s.00.02=-', l[1], l[2]), pg_temp.vigentes('c');
+  -- Quitadas las dos, la clave sola las regresa, sin renglón nuevo.
+  perform pg_temp.quitar('c', l[2] || '.00.01'), pg_temp.quitar('c', l[2] || '.00.02');
+  perform app.fn_agregar_grupos_contrato(pg_temp.id_contrato('c'), pg_temp.grupo('c', l[2]), pg_temp.version_de('c'));
+  assert (select count(*) from public.contrato_claves where contrato_id = pg_temp.id_contrato('c')) = 4;
+  assert pg_temp.vigentes('c') = format('%1$s.00.01=- %1$s.00.02=- %2$s.00.01=- %2$s.00.02=-', l[1], l[2]), pg_temp.vigentes('c');
+
+  -- La cirugía es de hoy, a cualquier hora que corra esto: lo que se quita hoy ya no vale para ella.
+  update public.cirugias set entrada_quirofano = now() where id = (select cirugia from ids where h = 'a');
+  -- 4b. El precio de otra terminación no se toma, ni el de una ya quitada.
+  perform pg_temp.nuevo('d', null, l[3]);
+  perform pg_temp.subir('d', pg_temp.excel('d', l[3] || '.00.01=100 ' || l[4] || '.00.01=70 ' || l[4] || '.00.02=80 ' || l[5] || '=60'));
+  assert pg_temp.vigentes('d') = format('%s.00.01=100 %s.00.01=70 %2$s.00.02=80 %3$s=60', l[3], l[4], l[5]), pg_temp.vigentes('d');
+  assert pg_temp.costo(l[3], '.00.02') = '- falta', 'el de otra: ' || pg_temp.costo(l[3], '.00.02');
+  assert pg_temp.costo(l[3], '') = '100' and pg_temp.costo(l[3], '.00.01') = '100';
+  assert pg_temp.costo(l[5], '.00.01') = '60', 'el contrato no la dice';
+  perform pg_temp.quitar('d', l[4] || '.00.02');
+  assert pg_temp.costo(l[4], '.00.02') = '- falta', 'la quitada: ' || pg_temp.costo(l[4], '.00.02');
+  assert pg_temp.costo(l[4], '') = '70', 'solo queda una';
+
+  -- 4c. El Excel con la clave sola sobre una separada: entra en su renglón, y otra vez no se duplica.
+  perform pg_temp.subir('c', pg_temp.excel('c', l[1] || '.00.01=100 ' || l[1] || '.00.02=120'));
+  for v in 1..2 loop
+    perform pg_temp.subir('c', pg_temp.excel('c', l[1] || '=90'));
+    assert pg_temp.vigentes('c') like format('%1$s=90 %1$s.00.01=100 %1$s.00.02=120 %%', l[1]), pg_temp.vigentes('c');
+  end loop;
+  assert not exists (select from public.importacion_renglones where servicio_id = pg_temp.k('sa') and resultado = 'aplicada' and contrato_clave_id is null);
+  -- La sola también se puede elegir, con su precio; las claves sin terminación no salen.
+  assert (select string_agg(terminacion, ' ' order by terminacion) from app.terminaciones_material() where clave = l[1]) = ' .00.01 .00.02';
+  assert not exists (select from app.terminaciones_material() where clave = l[5]);
+  assert pg_temp.costo(l[1], '') = '90' and pg_temp.costo(l[1], '.00.02') = '120';
+  assert app.terminaciones_juntadas(pg_temp.k('sa'), pg_temp.id_contrato('c')) = 0;
+
+  -- 4d. Clave sola; subir dos, deshacer y subir solo la segunda: queda una, la de antes.
+  perform pg_temp.nuevo('e', null, l[6]);
+  select id::text into ids_antes from public.contrato_claves where contrato_id = pg_temp.id_contrato('e');
+  perform pg_temp.subir('e', pg_temp.excel('e', l[6] || '.00.01=100 ' || l[6] || '.00.02=120'));
+  select id into carga from public.importaciones_contrato where contrato_id = pg_temp.id_contrato('e');
+  perform app.fn_deshacer_excel_material(carga, (select version from public.importaciones_contrato where id = carga));
+  perform pg_temp.subir('e', pg_temp.excel('e', l[6] || '.00.02=130'));
+  assert pg_temp.vigentes('e') = l[6] || '.00.02=130', pg_temp.vigentes('e');
+  assert ids_antes = (select id::text from public.contrato_claves where contrato_id = pg_temp.id_contrato('e') and activo), 'cambió de renglón';
+  -- Y deshacer esa también la regresa a como estaba.
+  select id into carga from public.importaciones_contrato where contrato_id = pg_temp.id_contrato('e') and estado = 'aplicada';
+  perform app.fn_deshacer_excel_material(carga, (select version from public.importaciones_contrato where id = carga));
+  assert pg_temp.vigentes('e') = l[6] || '=-', pg_temp.vigentes('e');
+
+  assert vecina = pg_temp.vecina(), 'lo de A cambió algo de la vecina (4)';
+  -- La vecina no agrega ni repite nada en un contrato de A.
+  perform pg_temp.soy('carla');
+  assert pg_temp.error_de(format('select app.fn_agregar_grupos_contrato(%L, pg_temp.grupo(''c'', %L), 1)', pg_temp.id_contrato('c'), l[7] || '.00.01')) <> 'pasó';
 end $$;
 rollback;

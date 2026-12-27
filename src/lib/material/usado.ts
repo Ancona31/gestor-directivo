@@ -7,7 +7,13 @@
 import type { Choque } from "@/lib/dominio/guardado";
 import type { ChoqueEscrito } from "./pedido";
 import { medidaComparable } from "./sistemas";
-import { claveCompleta, terminacionesDe, unicaDe, type Terminaciones } from "./terminaciones";
+import {
+  claveCompleta,
+  faltaTerminacion,
+  terminacionesDe,
+  unicaDe,
+  type Terminaciones,
+} from "./terminaciones";
 
 export type PideMedida = "mm" | "orificios";
 export interface MedidaUsada {
@@ -169,22 +175,40 @@ export function borradorDeUsado(v: MaterialUsadoVista): BorradorUsado {
   const opcion =
     v.opciones.find((x) => x.id === v.opcionId) ?? (v.opcionId ? opcionPropuesta(v) : undefined);
   const piezas = piezasDeOpcion(opcion);
-  for (const r of v.renglones) {
-    const ya = piezas.find((p) => p.uid === llave(r));
-    if (ya) Object.assign(ya, { usada: true, cantidad: r.cantidad, medidas: r.medidas });
-    else piezas.push({ ...r, uid: llave(r), usada: true, pedida: null, juego: null });
+  const anotadas = v.renglones.map((r) => ({ ...r, uid: llave(r) }));
+  for (const r of anotadas) {
+    const ya = suLugar(piezas, r, anotadas);
+    if (ya) anotarEn(ya, r);
+    else piezas.push({ ...r, usada: true, pedida: null, juego: null });
   }
   return { opcionId: opcion?.id ?? null, noSeUso: v.noSeUso, piezas };
 }
 
-/** Cambiar de opción conserva lo ya anotado de las piezas que comparten y lo agregado a mano. */
+const mismaPieza = (a: PiezaParaUsar, b: PiezaParaUsar) =>
+  a.clave === b.clave && medidaComparable(a.medida) === medidaComparable(b.medida);
+type Anotada = PiezaRegistrada & { uid: string };
+/** Dónde va lo anotado entre las piezas de una opción: la igual o, si ya se dijo su terminación, la que se pidió sin ella. */
+const suLugar = (piezas: PiezaUsada[], x: Anotada, todas: readonly Anotada[]) =>
+  piezas.find((p) => p.uid === x.uid) ??
+  piezas.find(
+    (p) =>
+      !p.usada && !p.terminacion && mismaPieza(p, x) && !todas.some((otra) => otra.uid === p.uid),
+  );
+const anotarEn = (p: PiezaUsada, { uid, terminacion, cantidad, medidas }: Anotada) =>
+  Object.assign(p, { uid, terminacion, usada: true, cantidad, medidas });
+
+/**
+ * Cambiar de opción conserva lo ya anotado de las piezas que comparten, aunque sea con otra terminación, y lo agregado a
+ * mano.
+ */
 export function elegirOpcion(b: BorradorUsado, o: OpcionUsable): BorradorUsado {
   const piezas = piezasDeOpcion(o);
-  for (const x of b.piezas) {
-    if (!x.usada) continue;
-    const ya = piezas.find((p) => p.uid === x.uid);
-    if (ya) Object.assign(ya, { usada: true, cantidad: x.cantidad, medidas: x.medidas });
-    else if (x.pedida === null && x.juego === null) piezas.push(x);
+  const anotadas = b.piezas.filter((x) => x.usada);
+  for (const x of anotadas) {
+    const ya = suLugar(piezas, x, anotadas);
+    if (ya) anotarEn(ya, x);
+    else if ((x.pedida === null && x.juego === null) || piezas.some((p) => mismaPieza(p, x)))
+      piezas.push({ ...x, pedida: null, juego: null });
   }
   return { opcionId: o.id, noSeUso: false, piezas };
 }
@@ -229,6 +253,26 @@ export function agregarUsada(b: BorradorUsado, p: PiezaParaUsar): BorradorUsado 
     ],
   };
 }
+
+/** La pieza del catálogo que se va a agregar: con su única terminación o, si la sola ya está, con la que falte. */
+export function paraAgregar<P extends PiezaParaUsar>(b: BorradorUsado, p: P, t: Terminaciones): P {
+  const x = conUnica(p, t);
+  const usada = (y: P) => b.piezas.some((z) => z.usada && z.uid === llave(y));
+  if (!usada(x)) return x;
+  return (
+    (t[p.clave] ?? []).map(({ terminacion }) => ({ ...p, terminacion })).find((y) => !usada(y)) ?? x
+  );
+}
+
+/** ¿Ya no se agrega otra vez? Falta decir cuál es esta, o ya están todas las que trae el contrato. */
+export const yaAgregada = (b: BorradorUsado, p: PiezaUsada, t: Terminaciones): boolean => {
+  const suyas = t[p.clave] ?? [];
+  return (
+    !p.medida &&
+    (faltaTerminacion(suyas, p.terminacion) ||
+      b.piezas.filter((x) => x.clave === p.clave).length >= Math.max(1, suyas.length))
+  );
+};
 
 export const cambiarUsada = (
   b: BorradorUsado,
@@ -313,7 +357,7 @@ export function faltaDeUsado(b: BorradorUsado, t: Terminaciones = {}): string[] 
       .filter((p) => p.pide && !p.medidas.length)
       .map((p) => `${p.pide === "mm" ? "longitud" : "orificios"} de ${p.nombre}`),
     ...usadas(b)
-      .filter((p) => !p.terminacion && (t[p.clave]?.length ?? 0) > 1)
+      .filter((p) => faltaTerminacion(t[p.clave] ?? [], p.terminacion))
       .map((p) => `terminación de ${p.nombre}`),
   ];
 }

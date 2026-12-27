@@ -13,10 +13,11 @@ import {
   cargaDeUsado,
   choqueDeUsado,
   conOpcionVigente,
-  conUnica,
   dejarLoDeAhora,
   elegirOpcion,
   elegirTerminacion,
+  paraAgregar,
+  yaAgregada,
   faltaDeUsado,
   fueraDeRango,
   noSeUso,
@@ -116,20 +117,12 @@ export function CapturaMaterialUsado({
             // Una clave con varias terminaciones se agrega otra vez hasta tenerlas todas.
             ya={
               new Set(
-                b.piezas
-                  .filter(
-                    (p, _, l) =>
-                      !p.medida &&
-                      (!p.terminacion ||
-                        l.filter((x) => x.clave === p.clave).length >=
-                          (vista.terminaciones[p.clave]?.length ?? 1)),
-                  )
-                  .map((p) => p.clave),
+                b.piezas.filter((p) => yaAgregada(b, p, vista.terminaciones)).map((p) => p.clave),
               )
             }
             enfocar
             alElegir={(p) => {
-              alCambiar(agregarUsada(b, conUnica(p, vista.terminaciones)));
+              alCambiar(agregarUsada(b, paraAgregar(b, p, vista.terminaciones)));
               setAgregando(false);
             }}
           />

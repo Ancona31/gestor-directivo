@@ -12,15 +12,25 @@ import {
   piezaRepetida,
 } from "./pedido";
 import { grupoDisponibleDe } from "./contratos";
-import { claveCompleta, terminacionesDe, terminacionEscrita } from "./terminaciones";
+import {
+  claveCompleta,
+  faltaTerminacion,
+  terminacionesDe,
+  terminacionEscrita,
+  unicaDe,
+} from "./terminaciones";
 import {
   agregarUsada,
   borradorDeUsado,
+  cambiarUsada,
   cargaDeUsado,
   conUnica,
+  elegirOpcion,
   elegirTerminacion,
   faltaDeUsado,
   materialUsadoDe,
+  paraAgregar,
+  yaAgregada,
 } from "./usado";
 
 const DOS = "060.725.1642";
@@ -107,6 +117,62 @@ describe("terminaciones de una clave (1458)", () => {
       `${UNA}.01`,
       `${DOS}.00.02`,
     ]);
+  });
+
+  it("cambiar de opción o volver a abrir conserva lo anotado con su terminación", () => {
+    const placa = { clave: DOS, nombre: "Placa", pedida: 3 };
+    const opciones = [
+      { id: "a", nombre: "A", piezas: [placa] },
+      { id: "b", nombre: "B", piezas: [placa] },
+      { id: "c", nombre: "C", piezas: [{ ...placa, terminacion: ".00.01", pedida: 1 }] },
+    ];
+    const v = materialUsadoDe({ terminaciones: filas, opciones });
+    let b = elegirOpcion({ opcionId: null, noSeUso: false, piezas: [] }, v.opciones[0]);
+    b = cambiarUsada(b, b.piezas[0].uid, { usada: true, cantidad: 3 });
+    b = elegirTerminacion(b, b.piezas[0].uid, ".00.02");
+    const anotado = (x: typeof b) =>
+      x.piezas.map((p) => [p.terminacion, p.usada, p.usada ? p.cantidad : null]);
+    expect(anotado(elegirOpcion(b, v.opciones[1]))).toEqual([[".00.02", true, 3]]);
+    // La otra opción pidió otra: las dos a la vista, y la usada no se pierde.
+    expect(anotado(elegirOpcion(b, v.opciones[2]))).toEqual([
+      [".00.01", false, null],
+      [".00.02", true, 3],
+    ]);
+    const guardado = materialUsadoDe({
+      version: 1,
+      opcion_id: "a",
+      terminaciones: filas,
+      opciones,
+      renglones: [{ clave: DOS, terminacion: ".00.02", nombre: "Placa", cantidad: 3 }],
+    });
+    expect(anotado(borradorDeUsado(guardado))).toEqual([[".00.02", true, 3]]);
+  });
+
+  it("la clave sola junto a otra con terminación también se elige", () => {
+    const conSola = terminacionesDe([
+      { clave: DOS, terminacion: "", descripcion: null },
+      { clave: DOS, terminacion: ".00.01", descripcion: null },
+    ]);
+    expect(unicaDe(conSola, DOS)).toBe("");
+    expect(faltaTerminacion(conSola[DOS], "")).toBe(false);
+    expect(faltaTerminacion(t[DOS], "")).toBe(true);
+    expect(faltaTerminacion(t[UNA], "")).toBe(false);
+    expect(faltaTerminacion(t[UNA], ".02")).toBe(true);
+    expect(faltaTerminacion([], ".02")).toBe(false);
+    const pieza = {
+      clave: DOS,
+      terminacion: "",
+      nombre: "Placa",
+      medida: null,
+      pide: null,
+      min: null,
+      max: null,
+    };
+    let b = agregarUsada({ opcionId: null, noSeUso: false, piezas: [] }, pieza);
+    expect(yaAgregada(b, b.piezas[0], conSola)).toBe(false);
+    b = agregarUsada(b, paraAgregar(b, pieza, conSola));
+    expect(b.piezas.map((p) => p.terminacion)).toEqual(["", ".00.01"]);
+    expect(yaAgregada(b, b.piezas[0], conSola)).toBe(true);
   });
 
   it("lo que ya se anotó sin terminación se abre igual, sin otra pieza de más", () => {

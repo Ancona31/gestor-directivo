@@ -473,3 +473,4 @@ Lo marcado «por Piso» lo respondió Ángel a la sesión de Piso, que nos trans
   avisar que conviene subirlo de nuevo, sin cambiar nada solo.
 - [Claude] No elegir la terminación no impide pedir ni guardar lo usado: se dice que falta. Todas las terminaciones de
   una clave las trae el mismo proveedor a la vez.
+- [Claude] La clave sola junto a otras con terminación es una pieza más, con su renglón y su precio.

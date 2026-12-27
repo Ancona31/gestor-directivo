@@ -5480,9 +5480,17 @@ export type Database = {
 "renglon_identidad_valido":
 { Args: { "maximo": number,"t": Json }; Returns: boolean
                            },
+"renglones_de_clave":
+{ Args: { "p_contrato": string,"p_escrita": string,"p_exacta"?: boolean,"p_servicio": string }; Returns: (string)[]
+                           },
 "renglones_de_solicitudes":
 { Args: { "p_servicio": string,"p_solo_colegiada": boolean,"p_unidad": string }; Returns: {
               "categoria": string,"creada_en": string,"estado": string,"grado": string,"id": string,"nombre": string,"parecido_desde": string,"parecido_es_solicitud": boolean,"parecido_nombre": string,"parecido_tipo": string,"resuelta_en": string,"rotante": boolean,"servicio_hospital": string
+            }[]
+                           },
+"renglones_hermanos":
+{ Args: { "p_dia": string,"p_extension": boolean,"p_renglon": string,"p_servicio": string }; Returns: {
+              "clave": string,"id": string,"precio_unitario": number,"terminacion": string
             }[]
                            },
 "reparto_claves_material":

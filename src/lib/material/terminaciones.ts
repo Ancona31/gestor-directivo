@@ -7,7 +7,7 @@ export interface Terminacion {
   /** Lo que dice de ella el Excel del contrato. */
   descripcion: string | null;
 }
-/** clave → las que trae su contrato ese día. */
+/** clave → las que trae su contrato ese día. Con terminación vacía, la clave sola: solo viene si además trae otras. */
 export type Terminaciones = Record<string, Terminacion[]>;
 
 const CON_TERMINACION = /^\d{2,3}[.\-_/ ]+\d{2,3}[.\-_/ ]+\d{3,4}((?:[.\-_/ ]+\d{2}){1,2})$/;
@@ -31,6 +31,10 @@ export function terminacionesDe(v: unknown): Terminaciones {
   }
   return t;
 }
+
+/** ¿No se ha dicho cuál se quiere, o se dijo una que el contrato no trae? */
+export const faltaTerminacion = (suyas: readonly Terminacion[], elegida: string): boolean =>
+  suyas.length > (elegida ? 0 : 1) && !suyas.some((x) => x.terminacion === elegida);
 
 /** La única que hay de una clave; vacío si no lleva o hay varias. */
 export const unicaDe = (t: Terminaciones, clave: string | null): string => {

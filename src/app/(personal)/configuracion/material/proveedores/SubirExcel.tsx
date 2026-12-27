@@ -42,6 +42,7 @@ import {
   CAMPOS_SIMPLES,
   camposPorSenalar,
   colsDeClave,
+  columnasDeTerminacion,
   columnasDe,
   ETIQUETA_CAMPO,
   avisoDePocasClaves,
@@ -54,6 +55,7 @@ import {
   leerRenglones,
   letraDeColumna,
   proponerLectura,
+  rellenarCombinadas,
   renglonesParaEnviar,
   RENGLONES_MAX,
   senalar,
@@ -807,6 +809,7 @@ export function PasoColumnas({
   const columnas = columnasDe(libro, lectura);
   const primero = leido.renglones[0];
   const hoja = libro.hojas[lectura.hoja];
+  const aparte = columnasDeTerminacion(rellenarCombinadas(hoja), lectura);
   const falta = faltaParaLeer(lectura);
   const porSenalar = camposPorSenalar(lectura);
   const saltados = avisoDeSaltados(leido);
@@ -860,7 +863,14 @@ export function PasoColumnas({
             .map((c) => columnas[c]?.texto)
             .filter((t) => t)
             .join(" · ") || "—",
-          a.clave?.tipo === "tres" ? "Junta las tres y repone los ceros." : undefined,
+          [
+            a.clave?.tipo === "tres" ? "Junta las tres y repone los ceros." : "",
+            aparte.length
+              ? `Terminación: ${aparte.length > 1 ? "columnas" : "columna"} ${letras(aparte)}.`
+              : "",
+          ]
+            .filter(Boolean)
+            .join(" ") || undefined,
         )}
         {tarjeta(
           "Descripción",

@@ -31,7 +31,8 @@ comment on function app.terminacion_de_clave(text) is 'La terminación de una cl
 alter table public.contrato_claves
   add column terminacion text not null default '' check (terminacion ~ '^(\.\d{2}){0,2}$'),
   drop constraint contrato_claves_clave,
-  add constraint contrato_claves_clave unique (servicio_id, contrato_id, clave, terminacion),
+  -- Se revisa al final de cada instrucción: dos renglones pueden intercambiar su terminación.
+  add constraint contrato_claves_clave unique (servicio_id, contrato_id, clave, terminacion) deferrable initially immediate,
   drop constraint contrato_claves_un_proveedor,
   add constraint contrato_claves_un_proveedor exclude using gist (
     servicio_id with =, clave with =, contrato_id with <>, daterange(vigente_desde, vigente_hasta, '[)') with &&) where (activo);
@@ -44,6 +45,45 @@ create unique index solicitud_material_renglones_pieza on public.solicitud_mater
   where clave is not null;
 alter table public.material_usado_renglones
   add column terminacion text not null default '' check (terminacion ~ '^(\.\d{2}){0,2}$');
+
+-- Los renglones de un contrato a los que se refiere una clave escrita, en el grupo que estén. Con terminación (o si p_exacta),
+-- ese. Sin ella, el que no la tiene si sigue vigente; si no, los vigentes; si ninguno, el que no la tiene o todos los quitados.
+create function app.renglones_de_clave(p_servicio uuid, p_contrato uuid, p_escrita text, p_exacta boolean default false) returns setof uuid
+language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+  with e as (
+    select t, app.clave_material_canonica(left(p_escrita, length(p_escrita) - length(t))) as clave
+      from app.terminacion_de_clave(p_escrita) t
+  ), r as (
+    select k.id, rank() over (order by not v.vigente, k.terminacion <> '') as lugar
+      from e
+      join public.contrato_claves k on k.servicio_id = p_servicio and k.contrato_id = p_contrato and k.clave = e.clave
+       and (k.terminacion = e.t or (e.t = '' and not p_exacta))
+      join public.contrato_grupos g on g.id = k.grupo_id and g.servicio_id = k.servicio_id
+     cross join lateral (select k.activo and g.activo
+                                and least(coalesce(k.pasa_en, 'infinity'), coalesce(g.pasa_en, 'infinity')) > app.hoy_del_servicio(p_servicio) as vigente) v
+  )
+  select id from r where lugar = 1
+$$;
+revoke all on function app.renglones_de_clave(uuid, uuid, text, boolean) from public, anon, authenticated;
+comment on function app.renglones_de_clave(uuid, uuid, text, boolean) is
+  'Los renglones de un contrato a los que se refiere una clave escrita, con o sin terminación. Interna (1458).';
+
+-- Los renglones del mismo contrato y la misma clave que valen el mismo día que uno de app.contratos_de_claves_en.
+create function app.renglones_hermanos(p_servicio uuid, p_renglon uuid, p_dia date, p_extension boolean)
+returns table (id uuid, clave text, terminacion text, precio_unitario numeric)
+language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+  select k.id, k.clave, k.terminacion, k.precio_unitario
+    from public.contrato_claves y
+    join public.contrato_claves k on k.servicio_id = y.servicio_id and k.contrato_id = y.contrato_id and k.clave = y.clave and k.activo
+    join public.contrato_grupos g on g.id = k.grupo_id and g.servicio_id = k.servicio_id
+   where y.id = p_renglon and y.servicio_id = p_servicio
+     and case when p_extension then k.vigente_hasta >= y.vigente_hasta
+                                    and least(coalesce(k.pasa_en, 'infinity'), coalesce(g.pasa_en, 'infinity')) > p_dia
+              else k.vigente_desde <= p_dia and p_dia < k.vigente_hasta end
+$$;
+revoke all on function app.renglones_hermanos(uuid, uuid, date, boolean) from public, anon, authenticated;
+comment on function app.renglones_hermanos(uuid, uuid, date, boolean) is
+  'Las terminaciones de una clave que valen un día en el contrato que la trae. Interna (1458).';
 comment on column public.contrato_claves.terminacion is 'Lo que la clave del contrato trae después de la del catálogo («.00.01»); vacío, nada (1458).';
 comment on column public.solicitud_material_renglones.terminacion is 'La terminación que se pidió; vacío, no se eligió o la clave no lleva (1458).';
 comment on column public.material_usado_renglones.terminacion is 'La terminación que se usó; vacío, no se sabe o la clave no lleva (1458).';
@@ -98,8 +138,9 @@ begin
 
   execute pg_temp.parchar('app.fn_aplicar_excel_material(uuid, integer, uuid, jsonb, jsonb, jsonb, jsonb)', array[
     [$v$  -- 1387: el precio que alguien puso después del cotejo no se pisa sin verlo.$v$,
-     $v$  -- 1458: en qué renglón guardado cae cada uno. El de su misma terminación; si no hay y la clave tiene un solo renglón
-  -- que no la dice (o el Excel no la dice), ese: no se duplica y conserva su id.
+     $v$  -- 1458: en qué renglón guardado cae cada uno. El activo de su misma terminación; si no hay y la clave tiene un solo renglón
+  -- activo que no la dice (o el Excel no la dice), ese: no se duplica y conserva su id. Si no, el apagado de su terminación.
+  -- Un Excel sin terminación sobre una clave con varias no toca ninguna: entra en su propio renglón.
   update pg_temp.cotejo_excel r
      set destino = x.id, terminacion = case when r.terminacion = '' then x.terminacion else r.terminacion end
     from (select distinct on (q.fila) q.fila, k.id, k.terminacion
@@ -107,19 +148,15 @@ begin
             join public.contrato_claves k on k.contrato_id = c.id and k.servicio_id = j.servicio_id and k.clave = q.k
            where q.principal
              and (k.terminacion = q.terminacion
-                  or ('' in (k.terminacion, q.terminacion)
+                  or ('' in (k.terminacion, q.terminacion) and k.activo
                       and not exists (select from public.contrato_claves o
                                        where o.contrato_id = c.id and o.servicio_id = j.servicio_id and o.clave = q.k and o.id <> k.id
                                          and o.activo)
+                      -- Entre varios del Excel, el que la dice igual o el primero.
                       and not exists (select from pg_temp.cotejo_excel o
                                        where o.principal and o.k = q.k and o.fila <> q.fila
-                                         and (q.terminacion = '' or o.terminacion = k.terminacion
-                                              -- La primera que no tenga ya el suyo (uno apagado, si se deshizo una carga).
-                                              or o.orden < q.orden
-                                                 and not exists (select from public.contrato_claves e
-                                                                  where e.contrato_id = c.id and e.servicio_id = j.servicio_id
-                                                                    and e.clave = q.k and e.terminacion = o.terminacion)))))
-           order by q.fila, k.terminacion = q.terminacion desc) x
+                                         and (q.terminacion = '' or o.terminacion = k.terminacion or o.orden < q.orden))))
+           order by q.fila, k.activo desc, k.terminacion = q.terminacion desc) x
    where x.fila = r.fila;
 
   -- 1387: el precio que alguien puso después del cotejo no se pisa sin verlo.$v$],
@@ -138,10 +175,17 @@ begin
     [$v$'registro_sanitario', k.registro_sanitario, 'orden', k.orden) as x$v$,
      $v$'registro_sanitario', k.registro_sanitario, 'orden', k.orden, 'terminacion', k.terminacion) as x$v$],
     [$v$  -- Grupos y claves (en el orden del Excel)$v$,
-     $v$  update public.contrato_claves k set terminacion = r.terminacion, actualizado_por = j.id
-    from pg_temp.cotejo_excel r where r.destino = k.id and k.servicio_id = j.servicio_id and k.terminacion <> r.terminacion;
+     $v$  -- 1458: si esa terminación ya la tenía un renglón apagado, se la intercambian.
+  update public.contrato_claves k set terminacion = w.nueva, actualizado_por = j.id
+    from pg_temp.cotejo_excel r
+    join public.contrato_claves d on d.id = r.destino and d.servicio_id = j.servicio_id and d.terminacion <> r.terminacion
+    left join public.contrato_claves a on a.servicio_id = d.servicio_id and a.contrato_id = d.contrato_id and a.clave = d.clave
+     and a.terminacion = r.terminacion
+   cross join lateral (values (d.id, r.terminacion), (a.id, d.terminacion)) w (id, nueva)
+   where k.id = w.id and k.servicio_id = j.servicio_id;
 
   -- Grupos y claves (en el orden del Excel)$v$],
+    [$v$'claves', z.claves, 'pasar', z.pasar)$v$, $v$'claves', z.claves, 'exactas', true, 'pasar', z.pasar)$v$],
     [$v$to_jsonb(array_agg(r.k order by r.orden)) as claves$v$, $v$to_jsonb(array_agg(r.k || r.terminacion order by r.orden)) as claves$v$],
     [$v$k.contrato_id = c.id and k.clave = r.k
      and k.activo$v$,
@@ -169,7 +213,7 @@ end $$;
 -- ── 3. El contrato ──────────────────────────────────────────────────────────────────────────────
 do $$
 begin
-  -- Cada clave puede venir con su terminación. Sin ella, y si el contrato ya tiene varias, vale para todas.
+  -- Cada clave puede venir con su terminación. Sin ella, son las que el contrato ya tenga (app.renglones_de_clave).
   execute pg_temp.parchar('app.poner_grupos_contrato_material(public.personal, uuid, jsonb)', array[
     [$v$  v_claves text[];
   v_clave text;$v$,
@@ -204,13 +248,12 @@ begin
     [$v$    foreach v_clave in array v_claves loop
       select * into v_fila from public.contrato_claves k
        where k.servicio_id = v_servicio and k.contrato_id = c.id and k.clave = v_clave;$v$,
-     $v$    -- 1458: sin terminación, las que ya tenga el contrato de esa clave.
+     $v$    -- 1458: sin terminación, las que el contrato ya tenga de esa clave. El Excel siempre dice cuál.
     v_terminadas := array(
       select coalesce(k.clave || k.terminacion, z.t) from unnest(v_terminadas) with ordinality z (t, o)
-        left join public.contrato_claves k on k.servicio_id = v_servicio and k.contrato_id = c.id and k.clave = z.t
-         and not exists (select from public.contrato_claves q where q.servicio_id = v_servicio and q.contrato_id = c.id
-                            and q.clave = z.t and q.terminacion = '')
-         and not exists (select from unnest(v_terminadas) w where w <> z.t and left(w, 12) = z.t)
+        left join lateral app.renglones_de_clave(v_servicio, c.id, z.t, coalesce(e -> 'exactas' = 'true', false)
+                                                   or exists (select from unnest(v_terminadas) w where w <> z.t and left(w, 12) = left(z.t, 12))) f on true
+        left join public.contrato_claves k on k.id = f and k.servicio_id = v_servicio
        order by z.o, k.orden, k.terminacion);
     foreach v_terminada in array v_terminadas loop
       v_clave := left(v_terminada, 12);
@@ -221,6 +264,36 @@ begin
                                             orden,$v$, $v$grupo_id, clave, terminacion,
                                             orden,$v$],
     [$v$c.id, v_grupo, v_clave, v_orden,$v$, $v$c.id, v_grupo, v_clave, substr(v_terminada, 13), v_orden,$v$]
+  ]);
+  execute pg_temp.parchar('app.exigir_contrato_con(uuid, uuid, jsonb)', array[
+    [$v$      left join puestas p on p.clave = app.clave_material_canonica(k)$v$,
+     $v$      left join lateral app.renglones_de_clave(p_servicio, p_contrato, k,
+             exists (select from jsonb_array_elements_text(d.claves) w where w <> k and left(w, 12) = left(k, 12))) f on true
+      left join puestas p on p.id = f$v$]
+  ]);
+  execute pg_temp.parchar('app.fn_agregar_grupos_contrato(uuid, jsonb, integer, uuid)', array[
+    ['  v_quitadas text[];', '  v_quitadas uuid[];'],
+    [$v$  v_quitadas := array(select k.clave from public.contrato_claves k
+                       where k.servicio_id = j.servicio_id and k.contrato_id = c.id and k.activo
+$v$, $v$  v_quitadas := array(select k.id
+                        from jsonb_array_elements(p_grupos) g
+                       cross join jsonb_array_elements_text(coalesce(nullif(g -> 'claves', 'null'), '[]')) y
+                       cross join lateral app.renglones_de_clave(j.servicio_id, c.id, y,
+                               exists (select from jsonb_array_elements_text(g -> 'claves') w where w <> y and left(w, 12) = left(y, 12))) f
+                        join public.contrato_claves k on k.id = f
+                       where k.servicio_id = j.servicio_id and k.contrato_id = c.id and k.activo
+$v$],
+    ['    from (select v.clave, v.grupo, row_number()', '    from (select v.id, v.grupo, row_number()'],
+    [$v$            from (select distinct on (app.clave_material_canonica(y.clave)) app.clave_material_canonica(y.clave) as clave,
+$v$, $v$            from (select distinct on (a.id) a.id,
+$v$],
+    [$v$                   order by app.clave_material_canonica(y.clave), z.n, y.n) v) d$v$,
+     $v$                   cross join app.terminacion_de_clave(y.clave) t
+                    join public.contrato_claves a on a.id = any (v_quitadas) and a.servicio_id = j.servicio_id and t in ('', a.terminacion)
+                     and a.clave = app.clave_material_canonica(left(y.clave, length(y.clave) - length(t)))
+                   order by a.id, t = '', z.n, y.n) v) d$v$],
+    [$v$and k.clave = d.clave and k.activo
+     and k.clave = any (v_quitadas);$v$, $v$and k.id = d.id and k.activo;$v$]
   ]);
   execute pg_temp.parchar('app.precios_contrato_material(uuid)', array[
     [$v$jsonb_object_agg(k.clave,$v$, $v$jsonb_object_agg(k.clave || k.terminacion,$v$]
@@ -261,10 +334,7 @@ begin
     ['select x.contrato_id from app.contratos_de_claves_en', 'select x.contrato_id, x.contrato_clave_id, x.en_extension from app.contratos_de_claves_en'],
     ['from hoy h where h.contrato_id = a.id)',
      $v$from hoy h
-                        join public.contrato_claves y on y.id = h.contrato_clave_id and y.servicio_id = j.servicio_id
-                        join public.contrato_claves k on k.servicio_id = j.servicio_id and k.contrato_id = y.contrato_id and k.clave = y.clave
-                         and k.activo and case when h.en_extension then k.vigente_hasta >= y.vigente_hasta
-                                               else k.vigente_desde <= v_hoy and v_hoy < k.vigente_hasta end
+                       cross join lateral app.renglones_hermanos(j.servicio_id, h.contrato_clave_id, v_hoy, h.en_extension) k
                        where h.contrato_id = a.id)$v$]
   ]);
 end $$;
@@ -273,11 +343,15 @@ create function app.terminaciones_juntadas(p_servicio uuid, p_contrato uuid) ret
 language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
   select count(*)::integer
     from public.contrato_claves k
-   where k.servicio_id = p_servicio and k.contrato_id = p_contrato and k.activo and k.terminacion = ''
-     and exists (select from public.importaciones_contrato i
-                   join public.importacion_renglones r on r.importacion_id = i.id and r.servicio_id = i.servicio_id
-                  where i.servicio_id = p_servicio and i.contrato_id = p_contrato and i.estado = 'aplicada' and r.clave = k.clave
-                  group by i.id having count(distinct app.terminacion_de_clave(r.clave_excel)) > 1)
+    -- La última carga que trajo la clave.
+   cross join lateral (select count(distinct app.terminacion_de_clave(r.clave_excel)) as varias
+                         from public.importaciones_contrato i
+                         join public.importacion_renglones r on r.importacion_id = i.id and r.servicio_id = i.servicio_id
+                        where i.servicio_id = p_servicio and i.contrato_id = p_contrato and i.estado = 'aplicada' and r.clave = k.clave
+                        group by i.id order by i.creado_en desc, i.id limit 1) u
+   where k.servicio_id = p_servicio and k.contrato_id = p_contrato and k.activo and k.terminacion = '' and u.varias > 1
+     and not exists (select from public.contrato_claves o where o.servicio_id = p_servicio and o.contrato_id = p_contrato and o.clave = k.clave
+                        and o.activo and o.terminacion <> '')
 $$;
 revoke all on function app.terminaciones_juntadas(uuid, uuid) from public, anon, authenticated;
 comment on function app.terminaciones_juntadas(uuid, uuid) is
@@ -323,20 +397,20 @@ $v$]
   ]);
 end $$;
 
--- Qué terminaciones trae ese día el contrato de cada clave, y qué dice de cada una su Excel. Interna.
+-- Qué terminaciones trae ese día el contrato de cada clave, y qué dice de cada una su Excel. Si además trae la clave sola, va
+-- con terminación vacía: también se puede elegir. Interna.
 create function app.terminaciones_de(p_servicio uuid, p_dia date)
 returns table (clave text, terminacion text, descripcion text)
 language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
   select k.clave, k.terminacion, r.descripcion
     from app.contratos_de_claves_en(p_servicio, p_dia) x
-    join public.contrato_claves y on y.id = x.contrato_clave_id and y.servicio_id = p_servicio
-    join public.contrato_claves k on k.servicio_id = p_servicio and k.contrato_id = x.contrato_id and k.clave = x.clave
-     and k.activo and k.terminacion <> ''
-     and case when x.en_extension then k.vigente_hasta >= y.vigente_hasta
-              else k.vigente_desde <= p_dia and p_dia < k.vigente_hasta end
+   cross join lateral (select h.*, bool_or(h.terminacion <> '') over () as lleva
+                         from app.renglones_hermanos(p_servicio, x.contrato_clave_id, p_dia, x.en_extension) h) k
     left join lateral (select z.descripcion from public.importacion_renglones z
-                        where z.contrato_clave_id = k.id and z.servicio_id = p_servicio and z.resultado = 'aplicada'
+                         join public.importaciones_contrato i on i.id = z.importacion_id and i.servicio_id = z.servicio_id
+                        where z.contrato_clave_id = k.id and z.servicio_id = p_servicio and z.resultado = 'aplicada' and i.estado = 'aplicada'
                         order by z.creado_en desc limit 1) r on true
+   where k.lleva
    order by k.clave, k.terminacion
 $$;
 revoke all on function app.terminaciones_de(uuid, date) from public, anon, authenticated;
@@ -432,14 +506,14 @@ $v$],
     [$v$    select distinct on (rr.clave) rr.clave, k.dia,$v$, $v$    select distinct on (rr.clave, rr.terminacion) rr.clave, rr.terminacion, k.dia,$v$],
     [$v$     order by rr.clave, k.creado_en$v$, $v$     order by rr.clave, rr.terminacion, k.creado_en$v$],
     [$v$    left join previos a on a.clave = f.clave$v$, $v$    left join previos a on a.clave = f.clave and a.terminacion = f.terminacion$v$],
-    -- El precio de su terminación. Sin ella, el de la clave si solo hay uno: entre varios no se adivina.
+    -- El precio de su terminación. Si lo usado o el contrato no la dicen, el de la clave si ese día solo hay uno: ni entre
+    -- varios ni de otra terminación se toma.
     [$v$    left join public.contrato_claves kc on kc.id = q.contrato_clave_id and kc.servicio_id = v_servicio;$v$,
      $v$    left join lateral (
       select case when count(*) filter (where z.terminacion = f.terminacion) > 0
                     then max(z.precio_unitario) filter (where z.terminacion = f.terminacion)
-                  when count(*) = 1 then max(z.precio_unitario) end as precio_unitario
-        from public.contrato_claves z
-       where z.servicio_id = v_servicio and z.contrato_id = q.contrato_id and z.clave = f.clave and z.activo) kc on true;$v$]
+                  when count(*) = 1 and '' in (f.terminacion, max(z.terminacion)) then max(z.precio_unitario) end as precio_unitario
+        from app.renglones_hermanos(v_servicio, q.contrato_clave_id, v_dia, q.en_extension) z) kc on true;$v$]
   ]);
 
   -- Falta decir cuál, solo si al anotarla no se supo su precio por eso: lo de antes no se vuelve pendiente.
@@ -451,8 +525,10 @@ $v$],
               from public.material_usado_renglones r
               join public.material_usado_costos k on k.renglon_id = r.id and k.servicio_id = r.servicio_id
              where r.registro_id = u.id and r.servicio_id = p_servicio and r.anulado_en is null
-               and r.terminacion = '' and k.precio_unitario is null and k.contrato_id is not null
-               and (select count(*) from app.terminaciones_de(p_servicio, k.dia) t where t.clave = r.clave) > 1
+               and k.precio_unitario is null and k.contrato_id is not null
+               -- Entre varias no se dijo cuál, o se dijo una que el contrato no trae.
+               and (select count(*) > case when r.terminacion = '' then 1 else 0 end and count(*) filter (where t.terminacion = r.terminacion) = 0
+                      from app.terminaciones_de(p_servicio, k.dia) t where t.clave = r.clave)
              group by r.nombre) x), '{}');$v$]
   ]);
   execute pg_temp.parchar('app.material_usado_de(uuid)', array[

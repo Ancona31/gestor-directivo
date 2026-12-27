@@ -96,7 +96,10 @@ evidencia de que la cirugía hace falta.
    toma la primera del Excel. Si un contrato de antes juntó varias, su ficha dice que conviene volver a subirlo; nada
    cambia solo. Todas las terminaciones de una clave las trae el mismo proveedor a la vez.
    Al pedir: si el contrato trae una sola, se pone sola; si trae varias, se elige con un toque, y no elegir no impide
-   pedir. En lo usado, sin elegir entre varias queda como lo que falta, y el precio no se inventa.
+   pedir. En lo usado, sin elegir entre varias queda como lo que falta, y el precio no se inventa: tampoco se toma el de
+   otra terminación ni el de una que ese día ya se había quitado. Si el contrato trae la clave sola además de otras, la
+   sola también se elige («Sin terminación»). Un Excel con la clave sola sobre una ya separada la guarda en su propio
+   renglón, sin tocar las otras. La terminación también se lee en sus propias columnas (DIF y VAR, junto a la clave).
 3. **Cotejo contra el catálogo nacional, por clave y por descripción** (palabras y medidas en
    común). Cajas con conteo:
    - **Cuadran:** solo si se cumplen las tres (migración 1404):

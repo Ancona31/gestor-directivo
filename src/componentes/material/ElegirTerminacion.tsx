@@ -1,6 +1,6 @@
 "use client";
 
-import type { Terminacion } from "@/lib/material/terminaciones";
+import { faltaTerminacion, type Terminacion } from "@/lib/material/terminaciones";
 
 /** Cuál de las terminaciones de una clave: son piezas distintas. No elegir no impide pedir ni guardar. */
 export function ElegirTerminacion({
@@ -14,7 +14,8 @@ export function ElegirTerminacion({
   nombre: string;
   alElegir: (terminacion: string) => void;
 }) {
-  if (opciones.length < 2) return null;
+  const falta = faltaTerminacion(opciones, elegida);
+  if (opciones.length < 2 && !falta) return null;
   const suya = opciones.find((o) => o.terminacion === elegida);
   return (
     <span className="mto-sug" role="group" aria-label={`Terminación de ${nombre}`}>
@@ -26,14 +27,18 @@ export function ElegirTerminacion({
           title={o.descripcion ?? undefined}
           onClick={() => alElegir(o.terminacion)}
         >
-          {o.terminacion}
+          {o.terminacion || "Sin terminación"}
         </button>
       ))}
       {suya?.descripcion ? (
         <small className="basis-full">{suya.descripcion}</small>
-      ) : elegida ? null : (
-        <small className="mto-falta">Falta elegir la terminación</small>
-      )}
+      ) : falta ? (
+        <small className="mto-falta">
+          {elegida
+            ? `El contrato no trae la ${elegida}: elige cuál`
+            : "Falta elegir la terminación"}
+        </small>
+      ) : null}
     </span>
   );
 }

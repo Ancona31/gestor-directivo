@@ -1416,9 +1416,11 @@ begin
     ('app.material_texto_con_fecha(uuid, timestamptz)', '{}'),
     ('app.exigir_contrato_con(uuid, uuid, jsonb)', '{}'),
     ('app.precios_contrato_material(uuid)', '{authenticated}'),
-    -- 1458: la misma clave con distinta terminación (las tres primeras, internas).
+    -- 1458: la misma clave con distinta terminación (las cinco primeras, internas).
     ('app.terminacion_de_clave(text)', '{}'),
     ('app.terminaciones_juntadas(uuid, uuid)', '{}'),
+    ('app.renglones_de_clave(uuid,uuid,text,boolean)', '{}'),
+    ('app.renglones_hermanos(uuid,uuid,date,boolean)', '{}'),
     ('app.terminaciones_de(uuid, date)', '{}'),
     ('app.terminaciones_material(date)', '{authenticated}'),
     ('app.material_pedido_de(uuid, uuid)', '{}'),
