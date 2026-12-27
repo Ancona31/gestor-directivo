@@ -11,7 +11,7 @@ import {
 import { haySupabase, ipDePrueba, motivoSinSupabase, psql } from "./apoyo/supabase";
 
 /**
- * El suplente de fuera se ofrece como cirujano solo los días que suple (1447): en la ficha de Mi servicio, en una
+ * El suplente de fuera se ofrece como cirujano solo los días que suple (1448): en la ficha de Mi servicio, en una
  * urgencia y al cerrar. Lo que ya estaba a su nombre no cambia. Datos ficticios.
  */
 test.skip(!haySupabase, motivoSinSupabase);

@@ -1,4 +1,4 @@
-/** Un renglón de las listas donde se elige al cirujano (`app.cirujano_para_elegir`, 1447). */
+/** Un renglón de las listas donde se elige al cirujano (`app.cirujano_para_elegir`, 1448). */
 export interface CirujanoParaElegir {
   id: string;
   nombre: string;
