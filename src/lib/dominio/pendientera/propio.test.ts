@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   actosPropios,
+  loDelIntento,
   loHizoQuienMira,
   loQueConsta,
-  soloSeConfirmo,
   type EstaPantalla,
 } from "./propio";
 import type { AplazamientoModo, EstadoModo, TomaModo } from "./tipos";
@@ -30,6 +30,7 @@ const pantalla = (x: Partial<EstaPantalla> = {}): EstaPantalla => ({
   tandas: new Set(),
   intentos: new Map(),
   guardados: () => 0,
+  seEspera: () => true,
   ...x,
 });
 /** Se tocó aquí con eso a la vista y, si `guardado`, se guardó desde aquí. */
@@ -86,28 +87,21 @@ describe("propio es lo que se tocó en esta pantalla", () => {
       cambio(dos, estado([], [aplazado("12:00"), aplazado("11:00"), aplazado("09:00")]), aqui),
     ).toBe(false);
   });
+  it("lo que constó la primera vez es lo suyo: si deja de constar, lo del otro aparato no lo reemplaza", () => {
+    const aqui = tocado(nada);
+    const uno = loDelIntento("1", aqui, loQueConsta("1", llevo));
+    expect(uno).toEqual(["tomado:10:00"]);
+    const intento = { ...aqui.intentos.get("1")!, suyos: uno };
+    const visto = { ...aqui, intentos: new Map([["1", intento]]), seEspera: () => false };
+    const tarde = estado([], [aplazado("11:00")]);
+    expect(cambio(llevo, tarde, visto)).toBe(false);
+    // Sin haberlo visto, y ya sin esperarlo, tampoco.
+    expect(cambio(nada, tarde, { ...aqui, seEspera: () => false })).toBe(false);
+  });
   it("de una tanda, todos; de nada, no", () => {
     expect(loHizoQuienMira({ "1": [], "2": [] }, (id) => (id === "1" ? ["hecho"] : []))).toBe(
       false,
     );
     expect(loHizoQuienMira({}, () => ["hecho"])).toBe(false);
-  });
-});
-
-describe("soloSeConfirmo", () => {
-  const mio = (id: string) => id === "1";
-  const antes = { "": "resto", "1": "abierto", "2": "abierto" };
-  it("la base confirma lo que se completó aquí: cambia o ya no viene", () => {
-    expect(soloSeConfirmo(antes, { ...antes, "1": "resuelto" }, mio)).toBe(true);
-    expect(soloSeConfirmo(antes, { "": "resto", "2": "abierto" }, mio)).toBe(true);
-  });
-  it("con algo ajeno a la vez, no", () => {
-    expect(soloSeConfirmo(antes, { ...antes, "1": "resuelto", "2": "otro" }, mio)).toBe(false);
-    expect(soloSeConfirmo(antes, { ...antes, "1": "resuelto", "": "cama" }, mio)).toBe(false);
-    expect(soloSeConfirmo(antes, { ...antes, "1": "resuelto", "3": "abierto" }, mio)).toBe(false);
-  });
-  it("uno que no estaba o nada distinto, no", () => {
-    expect(soloSeConfirmo({}, { "1": "abierto" }, mio)).toBe(false);
-    expect(soloSeConfirmo(antes, antes, mio)).toBe(false);
   });
 });

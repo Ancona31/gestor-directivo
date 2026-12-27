@@ -75,7 +75,7 @@ function juntar(antes: readonly Fila[], p: PacienteDelCenso): Fila[] {
 const partesDe = ({ pendientes, ...resto }: PacienteDelCenso) =>
   Object.fromEntries([
     ["", JSON.stringify(resto)],
-    ...pendientes.map((x) => [x.id, JSON.stringify(x)] as const),
+    ...pendientes.map((x) => [`p:${x.id}`, JSON.stringify(x)] as const),
   ]);
 
 /** Los abiertos y, por un momento, lo recién hecho en el mismo lugar (`useSeAsienta`). */

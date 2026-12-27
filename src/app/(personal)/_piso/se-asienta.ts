@@ -2,7 +2,7 @@
 
 import { usePiso } from "./contexto";
 import { useRecienMovidos } from "./recien-movido";
-import { soloSeConfirmo } from "@/lib/dominio/pendientera/propio";
+import { CUENTA_NUEVA, juzgar, type Partes } from "@/lib/dominio/pendientera/esperados";
 import {
   useCallback,
   useEffect,
@@ -47,8 +47,8 @@ export function useSeAsienta<L>(
   mio: (id: string) => boolean,
   /** Lo leído: si con lo nuevo un renglón cambió de lugar, el toque que ya venía no es para él. */
   datos: L,
-  /** Lo leído de cada pendiente, por su id, y lo demás aparte. */
-  partes: (datos: L) => Readonly<Record<string, string>>,
+  /** Lo leído de cada pendiente (`p:id`) y lo demás aparte. */
+  partes: (datos: L) => Partes,
 ): {
   enSuLugar: ReadonlySet<string>;
   /** Van en la raíz de la lista. */
@@ -203,10 +203,16 @@ export function useSeAsienta<L>(
       e.preventDefault();
     if (foco.current) foco.current.teclado = true;
   }, []);
-  const { regreso } = usePiso();
-  const alMoverseConDatos = useRecienMovidos(raiz, [datos], "[data-vigente], li", ([previos]) =>
-    soloSeConfirmo(partes(previos as L), partes(datos), mio),
-  );
+  const { regreso, esperados } = usePiso();
+  const cuenta = useRef(CUENTA_NUEVA);
+  // Que la base confirme lo que se completó aquí (el renglón crece con quién y a qué hora) no es ajeno, una vez. Lo
+  // que un «Deshacer» regresa a la lista sí recorre a los demás.
+  const alMoverseConDatos = useRecienMovidos(raiz, [datos], "[data-vigente], li", ([previos]) => {
+    const hechos = esperados.ver().lista.filter((e) => e.acto === "hecho");
+    const r = juzgar(partes(previos as L), partes(datos), hechos, cuenta.current);
+    cuenta.current = r.cuenta;
+    return r.propio && !r.ajeno;
+  });
   const onClickCapture = useCallback(
     (e: MouseEvent) => {
       alMoverseConDatos(e);

@@ -42,6 +42,7 @@ import {
 } from "@/lib/navegacion/bloques";
 import { ProveedorPiso, usePiso } from "../_piso/contexto";
 import { IngresosPorCompletar } from "../_piso/IngresosPorCompletar";
+import { CERRADO } from "@/lib/dominio/pendientera/esperados";
 import { useSeAsienta } from "../_piso/se-asienta";
 import { Carrusel, ListaPorTipo } from "./vista/Celular";
 import { DosPaneles } from "./vista/Ipad";
@@ -116,7 +117,9 @@ function detalleDelCenso(p: PacienteDelCenso): string {
 const partesDe = (l: PropsPendientesDeHoy["lectura"]) =>
   Object.fromEntries([
     ["", JSON.stringify(l?.pacientes)],
-    ...(l?.pedidos ?? []).map((p) => [p.id, JSON.stringify(p)] as const),
+    ...(l?.pedidos ?? []).map(
+      (p) => [`p:${p.id}`, `${p.estado === "abierto" ? "" : CERRADO}${JSON.stringify(p)}`] as const,
+    ),
   ]);
 
 function Vista({ lectura, censo, rol, filtroPedido, conModo }: PropsPendientesDeHoy) {

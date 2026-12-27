@@ -39,7 +39,6 @@ import { hora } from "../_piso/formato";
 import {
   BotonesPrioritario,
   FranjaPrioritarios,
-  loHizo,
   useAccionesPrioritario,
 } from "../_piso/Prioritarios";
 import { FranjaAsignados } from "../_piso/Asignados";
@@ -54,11 +53,14 @@ import {
 import type { Objetivo, QuienMira } from "@/lib/dominio/pendientera/elegido";
 import {
   actosPropios,
+  loDelIntento,
   loQueConsta,
   type Consta,
   type EstaPantalla,
   type Intento,
 } from "@/lib/dominio/pendientera/propio";
+import { actoDe, parteDelJefe, YO, type Partes } from "@/lib/dominio/pendientera/esperados";
+import { useLoEsperado } from "../_piso/esperados";
 import { useElegido } from "./usar-elegido";
 import { esDeImagen, umbralEsperaCama } from "@/lib/dominio/censo";
 import { aplazarAccion, latidoModoAccion, tomarTandaAccion } from "./acciones";
@@ -180,23 +182,38 @@ const conCama = (t: Pick<Tarea, "paciente">) =>
 const camaCorta = (t: Pick<Tarea, "paciente">) =>
   t.paciente.cama ?? (t.paciente.enEspera ? "URG" : "—");
 
-/** Lo leído, por partes: qué hay de cada paciente y pendiente, quién lo lleva y qué pide el jefe. */
+/** Lo leído, por partes (`pendientera/esperados.ts`): lo que cambia aquí sin que lo toque quien mira, frena. */
 function loQueSeLeyo(
   censo: CensoDelDia,
   estado: EstadoModo | null,
   { activos, entregaPedida }: LecturaPrioritarios,
-): Record<string, string> {
+): Partes {
+  const quien = (id: string) => (id === estado?.yo ? YO : id);
+  const aplazados = new Map<string, string[]>();
+  for (const a of estado?.aplazamientos ?? [])
+    aplazados.set(a.pendienteId, [
+      ...(aplazados.get(a.pendienteId) ?? []),
+      `${quien(a.persona.id)} ${a.en}`,
+    ]);
   return Object.fromEntries([
     ["entrega", entregaPedida?.pedidaEn ?? ""],
     ...censo.pacientes.flatMap((p) => [
       [`e:${p.estancia_id}`, `${p.cama} ${p.estadoEfectivo}`],
-      ...p.pendientes.map((x) => [`p:${x.id}`, `${p.cama} ${x.tipo} ${x.descripcion}`]),
+      ...p.pendientes.flatMap((x) => [
+        [
+          `p:${x.id}`,
+          [p.estancia_id, p.cama, x.tipo, x.descripcion, x.asignacion?.a.id, x.hilo?.fase].join(
+            " ",
+          ),
+        ],
+        ...(x.solicitud ? [[`s:${x.id}`, x.solicitud.desde]] : []),
+      ]),
     ]),
     ...(estado?.tomas ?? [])
       .filter((t) => t.vigente)
-      .map((t) => [`t:${t.pendienteId}`, t.persona.id]),
-    ...(estado?.aplazamientos ?? []).map((a) => [`a:${a.pendienteId}`, a.en]),
-    ...activos.map((p) => [`j:${p.pendienteId}`, `${p.loTiene?.id} ${p.noSePudo?.en}`]),
+      .map((t) => [`t:${t.pendienteId}`, quien(t.persona.id)]),
+    ...[...aplazados].map(([id, x]) => [`a:${id}`, x.join()]),
+    ...activos.map((p) => [`j:${p.pendienteId}`, parteDelJefe(p)]),
   ]);
 }
 
@@ -213,8 +230,7 @@ function Modo({ censo, estado, prioritarios, nombre, version }: PropsModo) {
   /** Pasos (egresar…) que dije «No ahora» en esta visita: no se guardan (no son pendientes). */
   const [saltados, setSaltados] = useState<ReadonlySet<string>>(() => new Set());
   // Lo que se tocó en esta pantalla (`propio.ts`): con el mismo enlace puede haber otra abierta.
-  const [tocados, setTocados] = useState<ReadonlySet<string>>(() => new Set());
-  const tocar = (ids: string[]) => setTocados((x) => new Set([...x, ...ids]));
+  const { lista: esperados } = useLoEsperado(piso.esperados);
   /** Las tandas que se empezaron aquí, y el paciente en que se vio que abrían. */
   const [tandas, setTandas] = useState<ReadonlyMap<string, string>>(() => new Map());
   const [intentos, setIntentos] = useState<ReadonlyMap<string, Intento>>(() => new Map());
@@ -276,7 +292,14 @@ function Modo({ censo, estado, prioritarios, nombre, version }: PropsModo) {
     tandas,
     intentos,
     guardados: vecesGuardado,
+    seEspera: (id) => esperados.some((e) => actoDe(e, id)),
   };
+  // Cada toque se queda con lo que consta de él la primera vez que se ve: lo que siga es de otro aparato.
+  const recien = [...intentos].flatMap(([id, i]): [string, Intento][] => {
+    const suyos = i.suyos ? [] : loDelIntento(id, aqui, consta(id));
+    return suyos.length ? [[id, { ...i, suyos }]] : [];
+  });
+  if (recien.length) setIntentos(new Map([...intentos, ...recien]));
   const intentar = (ids: string[]) =>
     setIntentos(
       new Map([
@@ -348,22 +371,10 @@ function Modo({ censo, estado, prioritarios, nombre, version }: PropsModo) {
   );
   const cambios = useCambios(
     loQueSeLeyo(censo, estado, prioritarios),
-    (x) => {
-      const [parte, id] = [x.slice(0, 2), x.slice(2)];
-      if (parte === "e:")
-        return censo.pacientes.some(
-          (p) => p.estancia_id === id && p.pendientes.some((y) => loHizo(piso, y.id)),
-        );
-      return parte === "p:"
-        ? intentos.has(id) || loHizo(piso, id)
-        : tocados.has(id) || intentos.has(id);
-    },
     [
       dispositivo,
       ...saltados,
       ...intentos.keys(),
-      guardados.length,
-      tocados.size,
       ...censo.pacientes.flatMap((p) => p.pendientes.map((x) => x.id).filter(piso.oculto)),
     ].join(),
     ocupado || accionesPrioritario.ocupado,
@@ -403,20 +414,23 @@ function Modo({ censo, estado, prioritarios, nombre, version }: PropsModo) {
       if (a.href) router.push(a.href);
       return;
     }
-    tocar(ids);
+    const llevaba = mias.filter((x) => x.vigente).map((x) => x.pendienteId);
+    let espera: ReturnType<typeof piso.esperados.esperar> | undefined;
     guardarAccion(
       iniciar,
       {
         nombre: "Empezar",
         accion: (pendientes: string[], tanda: string) => {
           setTandas((x) => new Map(x).set(tanda, primero));
+          espera = piso.esperados.esperar({ acto: "empezar", ids, llevaba });
           return tomarTandaAccion(pendientes, tanda);
         },
         args: (clave) => [ids, clave],
         repetible: true,
       },
       (r) => {
-        if (!piso.revisar(r)) return;
+        if (!piso.revisar(r)) return espera?.fallo();
+        espera?.guardado();
         if (r.valor.deOtros.length) {
           const quien = [...new Set(r.valor.deOtros.map((x) => x.nombre))].join(", ");
           piso.avisar({
@@ -427,6 +441,7 @@ function Modo({ censo, estado, prioritarios, nombre, version }: PropsModo) {
           });
         }
       },
+      () => espera?.fallo(),
     );
   }
 
@@ -1158,6 +1173,7 @@ function HojaNoAhora({
       motivo: clase === "no_se_pudo" ? motivo : null,
       nota: clase === "no_se_pudo" && nota.trim() ? nota.trim() : null,
     };
+    const espera = piso.esperados.esperar({ acto: "mas_tarde", ids: datos.pendientes });
     const r = await enviarAccion(
       {
         nombre: "No ahora",
@@ -1168,6 +1184,8 @@ function HojaNoAhora({
       () => void enviar(clase),
     );
     setEnviando(false);
+    if (r?.ok) espera.guardado();
+    else espera.fallo();
     if (!r) return;
     if (!r.ok) {
       if (r.sesionVencida) piso.revisar(r);

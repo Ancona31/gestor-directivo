@@ -181,9 +181,9 @@ async function comoJefe(e: Escenario) {
   return c.schema("app");
 }
 /** El jefe los marca como prioritarios. */
-async function priorizar(e: Escenario) {
+async function priorizar(e: Escenario, cuales = e.pacientes) {
   const jefe = await comoJefe(e);
-  for (const p of e.pacientes) {
+  for (const p of cuales) {
     const r = await jefe.rpc("fn_prioridad_marcar", { p_pendiente: p.pendiente });
     if (r.error) throw new Error(r.error.message);
   }
@@ -1160,3 +1160,77 @@ for (const que of ["girar", "abrir la hoja"] as const)
       for (const x of [0, 1, 2].filter((x) => x !== n)) expect(e.huella(x)).toBe("abierto|0|0");
       await page.context().close();
     });
+
+/** El dedo que iba al botón de ese renglón: toca ahí `ms` después de que la lista se mueve. */
+async function alMoverse(page: Page, lista: string, i: number, ms: number) {
+  await page.evaluate(
+    ([lista, i, ms]) => {
+      const w = window as unknown as { __toco?: boolean };
+      w.__toco = false;
+      const caja = () => {
+        const li = [...document.querySelectorAll<HTMLElement>(`${lista} li[data-tanda]`)][i];
+        const r = li?.querySelector("button")?.getBoundingClientRect();
+        return r && { de: li.dataset.tanda, x: r.x + r.width / 2, y: r.y + r.height / 2 };
+      };
+      const iba = caja()!;
+      const mirar = () => {
+        const c = caja();
+        if (c && c.de === iba.de && Math.abs(c.y - iba.y) < 8)
+          return void requestAnimationFrame(mirar);
+        setTimeout(() => {
+          document.elementFromPoint(iba.x, iba.y)?.dispatchEvent(
+            new MouseEvent("click", {
+              bubbles: true,
+              cancelable: true,
+              clientX: iba.x,
+              clientY: iba.y,
+            }),
+          );
+          w.__toco = true;
+        }, ms);
+      };
+      requestAnimationFrame(mirar);
+    },
+    [lista, i, ms] as const,
+  );
+  return async () => {
+    await page.waitForFunction(
+      () => (window as unknown as { __toco?: boolean }).__toco,
+      null,
+      EN_VIVO,
+    );
+    await page.waitForTimeout(1_500);
+  };
+}
+
+// Lo que ya se tocó aquí, si después lo cambia otra persona (o la misma en su otro aparato), es ajeno: frena.
+const LA_HOJA = "[data-hoja-todos]";
+const LA_MESA = "[data-modo-escritorio] [data-caja=sigue]";
+for (const [que, cambia] of [
+  ["el jefe lo marca prioritario", (e: Escenario) => priorizar(e, [e.pacientes[0]])],
+  ["en el otro aparato lo deja para más tarde", (e: Escenario) => e.masTarde(0)],
+] as const)
+  for (const [donde, viewport, lista, i] of [
+    ["iPad, «Ver todos»", IPAD, LA_HOJA, 1],
+    ["computadora, «Ver todos»", COMPUTADORA, LA_HOJA, 1],
+    ["computadora, «Lo que sigue»", COMPUTADORA, LA_MESA, 2],
+  ] as const)
+    for (const ms of [0, 160, 320, 480])
+      test(`${donde}: empezó el de la 301 y ${que}; el toque a los ${ms} ms no toma el de otro`, async ({
+        browser,
+      }) => {
+        const e = await escenario("otro", "Avisar al familiar", "ABCDE");
+        await e.actualizados();
+        const { page, zona, boton } = await modoEn(browser, e, viewport);
+        await expect(zona).toContainText("301");
+        await boton.click();
+        await expect.poll(() => e.huella(0)).toBe("abierto|0|1");
+        await expect(zona.locator("[data-hacer]")).toBeEnabled(EN_VIVO);
+        if (lista === LA_HOJA) await page.locator("[data-ver-todos]:visible").first().click();
+        await page.waitForTimeout(3_500);
+        const toco = await alMoverse(page, lista, i, ms);
+        await cambia(e);
+        await toco();
+        expect([1, 2, 3, 4].map((n) => e.huella(n))).toEqual(Array(4).fill("abierto|0|0"));
+        await page.context().close();
+      });

@@ -22,6 +22,8 @@ export interface Consta {
 export interface Intento {
   previos: readonly string[];
   guardados: number;
+  /** Lo que constó de él la primera vez que se vio. */
+  suyos?: readonly string[];
 }
 export interface EstaPantalla {
   oculto: (id: string) => boolean;
@@ -31,6 +33,8 @@ export interface EstaPantalla {
   intentos: ReadonlyMap<string, Intento>;
   /** Cuántas veces se guardó algo de ese pendiente desde aquí. */
   guardados: (id: string) => number;
+  /** ¿Todavía se espera ver algo de lo que se le hizo aquí (`esperados.ts`)? */
+  seEspera: (id: string) => boolean;
 }
 
 /** Cómo se suelta un paso cuando fue quien lo llevaba; «otro_lo_hizo» y lo que venció no son suyos. */
@@ -51,6 +55,21 @@ export function loQueConsta(id: string, estado: EstadoModo | null): Consta[] {
   return r;
 }
 
+/** Lo que hizo el último toque de aquí. */
+export function loDelIntento(
+  id: string,
+  aqui: Pick<EstaPantalla, "intentos" | "guardados" | "seEspera">,
+  consta: readonly Consta[],
+): readonly string[] {
+  const intento = aqui.intentos.get(id);
+  if (intento?.suyos) return intento.suyos;
+  if (!intento || aqui.guardados(id) <= intento.guardados || !aqui.seEspera(id)) return [];
+  // Es el primero que no constaba; los de después pueden ser del otro aparato.
+  const nuevos = consta.filter((c) => !intento.previos.includes(c.acto));
+  const primero = nuevos.reduce((m, c) => (!m || c.en < m ? c.en : m), "");
+  return [...new Set(nuevos.filter((c) => c.en === primero).map((c) => c.acto))];
+}
+
 export function actosPropios(
   id: string,
   estado: EstadoModo | null,
@@ -62,12 +81,7 @@ export function actosPropios(
   if (aqui.saltados.has(id)) r.push("saltado");
   for (const t of estado?.tomas ?? [])
     if (t.pendienteId === id && aqui.tandas.has(t.tanda)) r.push(`tomado:${t.tomadaEn}`);
-  const intento = aqui.intentos.get(id);
-  if (!intento || aqui.guardados(id) <= intento.guardados) return r;
-  // El de este toque es el primero que no constaba; los de después pueden ser del otro aparato.
-  const nuevos = consta.filter((c) => !intento.previos.includes(c.acto));
-  const primero = nuevos.reduce((m, c) => (!m || c.en < m ? c.en : m), "");
-  for (const c of nuevos) if (c.en === primero && !r.includes(c.acto)) r.push(c.acto);
+  for (const acto of loDelIntento(id, aqui, consta)) if (!r.includes(acto)) r.push(acto);
   return r;
 }
 
@@ -78,17 +92,4 @@ export function loHizoQuienMira(antes: Actos, ahora: (id: string) => readonly st
     vistos.length > 0 &&
     vistos.every(([id, habia]) => ahora(id).some((acto) => !habia.includes(acto)))
   );
-}
-
-/**
- * Entre dos lecturas, ¿solo cambió lo que quien mira acaba de completar aquí? Es la base confirmándolo (su
- * renglón crece con quién y a qué hora), no algo ajeno. Uno que no estaba, aunque sea por un «Deshacer», no es eso.
- */
-export function soloSeConfirmo(
-  antes: Readonly<Record<string, string>>,
-  ahora: Readonly<Record<string, string>>,
-  loCompleto: (id: string) => boolean,
-): boolean {
-  const cambio = Object.keys({ ...antes, ...ahora }).filter((id) => antes[id] !== ahora[id]);
-  return cambio.length > 0 && cambio.every((id) => id in antes && loCompleto(id));
 }

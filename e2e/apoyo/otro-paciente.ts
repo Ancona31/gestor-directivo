@@ -112,6 +112,13 @@ export async function escenario(
       p_pendientes: pacientes.map((p) => p.pendiente),
       p_tanda: randomUUID(),
     });
+  /** Quien mira, desde su otro aparato, lo deja para más tarde. */
+  const masTarde = (n: number) =>
+    pedir(d, "fn_modo_aplazar", {
+      p_pendientes: [pacientes[n].pendiente],
+      p_clase: "mas_tarde",
+      p_clave: randomUUID(),
+    });
   /** Ya actualizados hoy: el modo solo propone sus pendientes. */
   const actualizados = async () => {
     for (const p of pacientes)
@@ -137,6 +144,7 @@ export async function escenario(
     asignar,
     resolver,
     tomarTodos,
+    masTarde,
     actualizados,
     estado,
     huella,

@@ -12,6 +12,8 @@ import {
 } from "react";
 import { useAsignados } from "./Asignados";
 import { usePiso } from "./contexto";
+import { useLoEsperado } from "./esperados";
+import { CUENTA_NUEVA, juzgar, type Partes } from "@/lib/dominio/pendientera/esperados";
 
 /** El toque que ya venía en camino cuando otra persona movió la lista no puede caer en otro renglón. */
 const DE_PASO_MS = 600;
@@ -174,27 +176,25 @@ export interface Cambios {
   ocupado: boolean;
 }
 /**
- * `mapa`: lo leído, por partes. Lo que cambia ahí es ajeno, salvo que `esPropio` diga que esa parte la cambió quien
- * mira en esta pantalla. `actos`: lo que hace sin que la base cambie.
+ * `partes`: lo leído. Lo que cambia ahí es ajeno, salvo lo que produjo un acto de esta pantalla, una vez cada uno
+ * (`pendientera/esperados.ts`). `actos`: lo que hace sin que la base cambie.
  */
-export function useCambios(
-  mapa: Readonly<Record<string, string>>,
-  esPropio: (parte: string) => boolean,
-  actos: string,
-  ocupado: boolean,
-): Cambios {
-  const clave = JSON.stringify(mapa);
-  const [antes, setAntes] = useState({ clave, mapa, ajeno: 0, suyo: 0 });
+export function useCambios(partes: Partes, actos: string, ocupado: boolean): Cambios {
+  const { esperados } = usePiso();
+  const { lista, actos: cuantos } = useLoEsperado(esperados);
+  const clave = JSON.stringify(partes);
+  const [antes, setAntes] = useState({ clave, partes, ajeno: 0, suyo: 0, cuenta: CUENTA_NUEVA });
   if (antes.clave !== clave) {
-    const cambio = Object.keys({ ...antes.mapa, ...mapa }).filter((x) => antes.mapa[x] !== mapa[x]);
+    const { ajeno, propio, cuenta } = juzgar(antes.partes, partes, lista, antes.cuenta);
     setAntes({
       clave,
-      mapa,
-      ajeno: antes.ajeno + (cambio.every(esPropio) ? 0 : 1),
-      suyo: antes.suyo + (cambio.some(esPropio) ? 1 : 0),
+      partes,
+      ajeno: antes.ajeno + (ajeno ? 1 : 0),
+      suyo: antes.suyo + (propio ? 1 : 0),
+      cuenta,
     });
   }
-  return { ajeno: antes.ajeno, propio: `${antes.suyo};${actos}`, ocupado };
+  return { ajeno: antes.ajeno, propio: `${antes.suyo};${cuantos};${actos}`, ocupado };
 }
 
 const BOTON = "button, a";
