@@ -1,12 +1,17 @@
 import { describe, expect, it, vi } from "vitest";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
+import { congelar } from "@/lib/dominio/guardado";
+import { revisarCompromiso } from "./operaciones";
 import { anularCompromiso, leerJuntaPasada, servicioOtro } from "./junta";
 
 /** La capa de datos de la junta (P3) con un cliente falso: forma, nombres de la base y errores. */
 
 const ID = "11111111-1111-4111-8111-111111111111";
 
-function clienteFalso(respuesta: { data?: unknown; error?: { code?: string; message?: string } }) {
+function clienteFalso(respuesta: {
+  data?: unknown;
+  error?: { code?: string; message?: string; hint?: string; details?: string };
+}) {
   const rpc = vi.fn(async () => ({ data: respuesta.data ?? null, error: respuesta.error ?? null }));
   const cliente = { schema: () => ({ rpc }) } as unknown as ClienteSupabase;
   return { cliente, rpc };
@@ -49,6 +54,33 @@ describe("junta de la mesa", () => {
     });
     expect((await leerJuntaPasada(bien.cliente, { cicloId: ID })).anterior?.id).toBe(ID);
     expect(bien.rpc).toHaveBeenCalledWith("mesa_junta_pasada", { p_ciclo: ID });
+  });
+
+  it("revisar y anular: mandan lo visto y la clave, y el choque llega entero", async () => {
+    const visto = congelar({ estado: "pendiente" as const });
+    const { cliente, rpc } = clienteFalso({
+      error: {
+        code: "PT409",
+        message: "Alguien lo cambió",
+        hint: "dato_cambio",
+        details: JSON.stringify({ datos: [{ dato: "estado", ahora: "cumplido" }] }),
+      },
+    });
+    const r = await revisarCompromiso(cliente, { id: ID, estado: "no_cumplido", visto, clave: ID });
+    expect(rpc).toHaveBeenCalledWith("fn_revisar_compromiso", {
+      p_compromiso: ID,
+      p_estado: "no_cumplido",
+      p_version: undefined,
+      p_visto: visto,
+      p_clave: ID,
+    });
+    expect(!r.ok && r.choque).toMatchObject({ datos: [{ dato: "estado", ahora: "cumplido" }] });
+    const mala = clienteFalso({});
+    expect(
+      (await revisarCompromiso(mala.cliente, { id: ID, estado: "cumplido", clave: "x" })).ok,
+    ).toBe(false);
+    expect((await anularCompromiso(mala.cliente, { id: ID, clave: "x" })).ok).toBe(false);
+    expect(mala.rpc).not.toHaveBeenCalled();
   });
 
   it("anular: valida el id y pasa la versión", async () => {

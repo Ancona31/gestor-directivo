@@ -66,6 +66,7 @@ import type {
   EstadoEstancia,
   ValorActualizacion,
   VigilarEntrega,
+  MotivoCorregido,
 } from "@/lib/dominio/censo";
 import type { MotivoSinCirugia, OperacionSalida, PlanEgreso } from "@/lib/dominio/censo/salidas";
 
@@ -186,6 +187,7 @@ export async function actualizarHoyAccion(
   nota: string,
   clave: string,
   sinCirugia: MotivoSinCirugia | null = null,
+  motivo: MotivoCorregido | null = null,
 ): Promise<RespuestaSalida<{ estado: EstadoEstancia; actualizacionId: string }>> {
   return entregar(
     await actualizarHoyCaso(
@@ -195,6 +197,7 @@ export async function actualizarHoyAccion(
       nota,
       clave,
       sinCirugia,
+      motivo,
       AL_CAPTURAR,
     ),
   );
@@ -322,7 +325,7 @@ export async function deshacerCambioServicioAccion(
 /**
  * "¿Va a requerir cirugía?" (pregunta pendiente del ingreso por otro servicio). Con «Sí» queda para
  * cirugía: «¿Requiere material de osteosíntesis?» (0968), salvo que la estancia ya lo tenga
- * contestado (entonces `requiereMaterial` no viene y no se vuelve a guardar). Con lo que se veía al abrir (1444).
+ * contestado (entonces `requiereMaterial` no viene y no se vuelve a guardar). Con lo que se veía al abrir (1474).
  */
 export async function contestarCirugiaAccion(
   estanciaId: string,

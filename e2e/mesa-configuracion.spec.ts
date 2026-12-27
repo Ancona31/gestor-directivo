@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import { colisiones } from "./apoyo/colisiones";
+import { retenerCanal } from "./apoyo/canal";
 import {
   haySupabase,
   ipDePrueba,
@@ -268,6 +269,58 @@ test.describe("escritorio 1280", () => {
     await page.waitForTimeout(1_500);
     await expect(cerrado).toBeVisible();
   });
+
+  test("lo que cambia justo antes de quedar conectada en vivo se ve sin recargar ni perder lo escrito", async ({
+    page,
+  }) => {
+    const e = await sembrar();
+    const canal = await retenerCanal(page, RUTA_SALAS);
+    await entrar(page, e.j, RUTA_SALAS);
+    const sala = page.getByRole("article", { name: "Sala 1" });
+    await expect(sala).toBeVisible();
+    await canal.union;
+    // Un horario a medias, y otra sesión cambia el nombre de la sala.
+    const fin = page.getByRole("combobox", { name: "Vespertino: fin aprovechable", exact: true });
+    await fin.selectOption("19:30");
+    await fin.blur();
+    psql(`update public.salas set nombre = 'Sala Híbrida' where id = '${e.salaId}'`);
+    canal.soltar();
+    await expect(page.getByRole("article", { name: "Sala Híbrida" })).toBeVisible();
+    await expect(fin).toHaveValue("19:30");
+  });
+
+  for (const [grupo, cambio] of [
+    [
+      "servicios",
+      (e: Escenario) => `update public.servicios_hospital set nombre = 'Cambio de otra persona'
+                          where unidad_id = '${e.unidadId}' and abreviatura = 'URO'`,
+    ],
+    [
+      "colegiada",
+      (e: Escenario) => `update public.servicios_hospital set nombre = 'Cambio de otra persona'
+                          where unidad_id = '${e.unidadId}' and abreviatura = 'URO'`,
+    ],
+    [
+      "festivos",
+      (e: Escenario) => `insert into public.festivos (unidad_id, servicio_id, fecha, nombre, cambio)
+                         values ('${e.unidadId}', '${e.j.servicioId}', make_date(extract(year from app.hoy_de_la_unidad('${e.unidadId}'))::int, 8, 14), 'Cambio de otra persona', 'agregado')`,
+    ],
+  ] as const)
+    test(`${grupo}: lo que cambia justo antes de quedar conectada en vivo se ve sin recargar`, async ({
+      page,
+    }) => {
+      const e = await sembrar();
+      const ruta = `/configuracion/quirofano/${grupo}`;
+      const canal = await retenerCanal(page, ruta);
+      await entrar(page, e.j);
+      await page.goto(ruta);
+      await canal.union;
+      const nuevo = page.getByText("Cambio de otra persona").filter({ visible: true });
+      await expect(nuevo).toHaveCount(0);
+      psql(cambio(e));
+      canal.soltar();
+      await expect(nuevo.first()).toBeVisible();
+    });
 
   test("iconos y servicios de apoyo", async ({ page }) => {
     const e = await sembrar();

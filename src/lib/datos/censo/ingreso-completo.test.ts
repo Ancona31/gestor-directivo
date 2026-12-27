@@ -323,7 +323,7 @@ describe("ingreso completo (sin pantalla)", () => {
     });
   });
 
-  it("1444: el material va con lo que se veía y su clave; si otra persona ya contestó, se avisa y no se cambia", async () => {
+  it("1474: el material va con lo que se veía y su clave; si otra persona ya contestó, se avisa y no se cambia", async () => {
     const material = uuid(6);
     const conMaterial = datos({ material: "si" });
     const envio = { claves: { ...claves, material }, datos: conMaterial };

@@ -254,6 +254,15 @@ const ADMINISTRATIVO_CALENDARIO: DestinoNavegacion = {
   icono: "calendario",
   color: "azul",
 };
+/** Atención a pacientes (fase 12): los turnos de la jefatura y la tele. Solo el jefe y su suplente. */
+export const RUTA_ATENCION = `${RUTA_CALENDARIO}/atencion`;
+const ADMINISTRATIVO_ATENCION: DestinoNavegacion = {
+  href: RUTA_ATENCION,
+  etiqueta: "Atención a pacientes",
+  etiquetaCorta: "Atención",
+  icono: "personas",
+  color: "indigo",
+};
 
 export const BLOQUES: readonly Bloque[] = [
   {
@@ -298,9 +307,9 @@ export const BLOQUES: readonly Bloque[] = [
     clave: "administrativo",
     etiqueta: "Administrativo",
     icono: "personas",
-    destinos: [ADMINISTRATIVO_CALENDARIO],
-    // Una sola pantalla: en el teléfono no hay entre qué elegir, y la píldora regresa a los demás.
-    pestanas: [],
+    destinos: [ADMINISTRATIVO_CALENDARIO, ADMINISTRATIVO_ATENCION],
+    // Quien no es jefe tiene una sola pantalla: sin pestañas, y la píldora regresa a los demás (`pestanasDeAdministrativo`).
+    pestanas: [ADMINISTRATIVO_CALENDARIO, ADMINISTRATIVO_ATENCION],
     rutas: [RUTA_CALENDARIO],
   },
 ];
@@ -324,6 +333,7 @@ export function destinosDe(
       (d.href !== RUTA_QUIROFANO_COLEGIADA || esJefe) &&
       (d.href !== RUTA_SOLICITUDES_SERVICIO || esJefe) &&
       (d.href !== RUTA_CALENDARIO || esJefe || !!tipo) &&
+      (d.href !== RUTA_ATENCION || esJefe) &&
       (!SOLO_QUIEN_SOLICITA.has(d.href) || puedeSolicitarExterna(tipo)) &&
       (d.href !== RUTA_VIGENCIAS_EXTERNA || (!esJefe && puedeSolicitarExterna(tipo))),
   );
@@ -350,6 +360,11 @@ export function pestanasDeQuirofano(
     ),
     QUIROFANO_MAS,
   ];
+}
+
+/** La barra de abajo de Administrativo en el teléfono: solo el jefe tiene entre qué elegir. */
+export function pestanasDeAdministrativo(esJefe: boolean): DestinoNavegacion[] | null {
+  return esJefe ? BLOQUES.find((b) => b.clave === "administrativo")!.pestanas : null;
 }
 
 /** Los renglones de «Más» de Quirófano: lo que no cabe en la barra y esa persona sí puede abrir. */

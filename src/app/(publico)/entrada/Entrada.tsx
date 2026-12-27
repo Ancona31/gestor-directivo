@@ -535,8 +535,10 @@ export function Entrada({
     case "terminado":
       contenido = (
         <>
-          <Encabezado icono="candado" color="gris" titulo="Tu acceso terminó" />
-          <Aviso tono="info">Si es un error, habla con la jefatura.</Aviso>
+          <Encabezado icono="candado" color="gris" titulo="Hoy no tienes acceso" />
+          <Aviso tono="info">
+            Terminó tu periodo o todavía no empieza. Si es un error, habla con la jefatura.
+          </Aviso>
           <Boton variante="secundario" ancho="completo" onClick={() => ir({ v: "nombre" }, true)}>
             Volver a la entrada
           </Boton>

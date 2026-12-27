@@ -68,7 +68,7 @@ describe("lo visto que llega del navegador", () => {
   });
 });
 
-describe("si requiere cirugía y material (1444)", () => {
+describe("si requiere cirugía y material (1474)", () => {
   const f = {
     requiere_protocolo: false,
     estado: "en_evolucion" as const,

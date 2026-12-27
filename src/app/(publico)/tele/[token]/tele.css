@@ -1,0 +1,194 @@
+/*
+ * La tele de turnos (maqueta aprobada por Ángel el 27-dic). Se lee de lejos: todo mide en `em` de la pantalla, así que llena
+ * igual una tele que un monitor. En un teléfono, lo mismo en una columna.
+ */
+.tele {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr);
+  height: 100dvh;
+  overflow: hidden;
+  font-size: min(1vw, 1.78vh);
+  color: var(--color-texto);
+  background: var(--color-superficie);
+}
+.tele-turnos {
+  z-index: 1;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  min-height: 0;
+  box-shadow: 0 0 3em rgb(0 0 0 / 0.1);
+}
+.tele-pase {
+  padding: 2.6em 3em;
+  color: var(--color-sobre-acento);
+  background: var(--color-acento-solido);
+}
+.tele-pase span,
+.tele-pase b,
+.tele-pase em {
+  display: block;
+  font-style: normal;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  overflow-wrap: anywhere;
+}
+.tele-pase span {
+  font-size: 2.2em;
+}
+.tele-pase b {
+  font-size: 13em;
+  font-weight: 700;
+  line-height: 1.02;
+  font-variant-numeric: tabular-nums;
+}
+.tele-pase em {
+  font-size: 4em;
+  line-height: 1.12;
+}
+.tele-nuevo {
+  animation: tele-entra 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@keyframes tele-entra {
+  from {
+    opacity: 0;
+    transform: translateY(1.5em);
+  }
+}
+.tele-siguen {
+  padding: 1.8em 3em 0;
+  overflow: hidden;
+}
+.tele-siguen h2 {
+  font-size: 1.7em;
+  font-weight: 600;
+  color: var(--color-texto-secundario);
+}
+.tele-siguen ol {
+  margin-top: 0.3em;
+}
+.tele-siguen li {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5em;
+  padding: 0.28em 0;
+  font-size: 2.7em;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+  overflow-wrap: anywhere;
+}
+.tele-siguen li + li {
+  border-top: 1px solid var(--color-separador);
+}
+.tele-siguen li b {
+  min-width: 1.65em;
+  color: var(--color-acento);
+  font-variant-numeric: tabular-nums;
+}
+.tele-qr {
+  display: flex;
+  align-items: center;
+  gap: 1.8em;
+  padding: 1.2em 3em 1.4em;
+  border-top: 1px solid var(--color-separador);
+}
+/* Siempre negro sobre blanco: así lo lee cualquier teléfono. */
+.tele-qr svg {
+  flex: none;
+  width: 12em;
+  height: 12em;
+  border-radius: 1.2em;
+  fill: #000;
+  background: #fff;
+}
+.tele-qr p {
+  font-size: 2em;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.tele-anuncios {
+  position: relative;
+  overflow: hidden;
+}
+.tele-anuncio {
+  position: absolute;
+  inset: 0;
+  animation: tele-funde 0.7s ease-out;
+}
+@keyframes tele-funde {
+  from {
+    opacity: 0;
+  }
+}
+.tele-marcas {
+  position: absolute;
+  bottom: 2.4em;
+  left: 4.4em;
+  display: flex;
+  gap: 0.7em;
+}
+.tele-marcas i {
+  width: 0.9em;
+  height: 0.9em;
+  border-radius: 1em;
+  background: var(--color-texto);
+  opacity: 0.22;
+  transition:
+    width 0.4s,
+    opacity 0.4s;
+}
+.tele-marcas [data-va] {
+  width: 3em;
+  opacity: 0.7;
+}
+.tele-qr .tele-agotado {
+  margin-top: 0.5em;
+  padding: 0.625em 0.875em;
+  font-size: 1.6em;
+  font-weight: 600;
+  line-height: 1.3;
+  text-wrap: pretty;
+  border-radius: 0.625em;
+  color: var(--color-naranja-texto);
+  background: var(--color-naranja-suave);
+}
+.tele-solo {
+  grid-column: 1 / -1;
+  align-self: center;
+  padding: 6em;
+  text-align: center;
+}
+.tele-solo h1 {
+  font-size: 5em;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+.tele-solo p {
+  margin-top: 0.6em;
+  font-size: 2.6em;
+  color: var(--color-texto-secundario);
+  text-wrap: balance;
+}
+@media (max-width: 700px) {
+  .tele {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(84vw, 1fr);
+    height: auto;
+    min-height: 100dvh;
+    overflow: visible;
+    font-size: 2.1vw;
+  }
+  .tele-solo {
+    grid-row: 1 / -1;
+    padding: 3em;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tele-nuevo {
+    animation-name: tele-funde;
+  }
+}

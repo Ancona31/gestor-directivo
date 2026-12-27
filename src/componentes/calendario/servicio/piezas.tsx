@@ -1,8 +1,10 @@
 "use client";
 
-import type { CSSProperties, ReactNode } from "react";
+import type { CSSProperties, MouseEvent, ReactNode } from "react";
 import { clases, Icono } from "@/componentes/ui";
 import {
+  diaDelCalendario,
+  diaVacio,
   estadoCirugia,
   motivoAusencia,
   nombreBreve,
@@ -10,9 +12,11 @@ import {
   sinSuplente,
   textoCirugias,
   textoMinuto,
+  TODAS_LAS_CAPAS,
   type BarraAcomodada,
   type DiaCalendario,
 } from "@/lib/dominio/agenda-calendario";
+import { textoR1, textoR1Corto } from "@/lib/dominio/agenda-avisos";
 import { fechaLarga } from "@/lib/dominio/quirofano/dia";
 import { claveDe, useCalendario, type Elegido } from "./contexto";
 
@@ -61,6 +65,22 @@ export function PastillaFestivo({ d, icono = false }: { d: DiaCalendario; icono?
   );
 }
 
+/** El recordatorio de los R1. */
+export function PastillaR1({ d, larga = false }: { d: DiaCalendario; larga?: boolean }) {
+  if (!d.r1) return null;
+  const { anio, decision } = d.r1;
+  return (
+    <Pastilla
+      elegido={{ tipo: "r1", anio }}
+      clase={decision ? "" : "plazo"}
+      etiqueta={textoR1(decision)}
+    >
+      <IconoChico nombre={decision ? "cheque" : "campana"} />
+      <span>{larga ? textoR1(decision) : textoR1Corto(decision)}</span>
+    </Pastilla>
+  );
+}
+
 /** Las pastillas de un día en Mes, en orden de importancia. Cada una con su clave. */
 export function usePastillasDelDia(): (d: DiaCalendario) => { clave: string; nodo: ReactNode }[] {
   const { mirada } = useCalendario();
@@ -80,6 +100,7 @@ export function usePastillasDelDia(): (d: DiaCalendario) => { clave: string; nod
         </Pastilla>
       ),
     }));
+    if (d.r1) r.push({ clave: "r1", nodo: <PastillaR1 d={d} /> });
     if (d.festivo) r.push({ clave: "festivo", nodo: <PastillaFestivo d={d} /> });
     for (const e of d.eventos)
       r.push({
@@ -185,18 +206,36 @@ export function LetraGuardia({ d }: { d: DiaCalendario }) {
   );
 }
 
-/** El fondo de un día: tocarlo lo abre. */
+/** El fondo de un día: tocarlo lo abre; el jefe, si no hay nada ese día, agrega. */
 export function FondoDelDia({ dia }: { dia: string }) {
-  const { verDia } = useCalendario();
+  const { calendario, mirada, leido, captura, verDia } = useCalendario();
+  const tocar = () => {
+    if (captura && leido && diaVacio(diaDelCalendario(calendario, TODAS_LAS_CAPAS, mirada, dia)))
+      captura.agregar({ dia, puesto: true });
+    else verDia(dia);
+  };
   // El número del día hace lo mismo y sí está en el recorrido del teclado.
   return (
-    <button
-      type="button"
-      className="ca-vacio"
-      tabIndex={-1}
-      aria-hidden="true"
-      onClick={() => verDia(dia)}
-    />
+    <button type="button" className="ca-vacio" tabIndex={-1} aria-hidden="true" onClick={tocar} />
+  );
+}
+
+/** El fondo de una columna por hora: el jefe agrega un evento a esa hora; a los demás les abre el día. */
+export function FondoPorHora({ dia, de, px }: { dia: string; de: number; px: number }) {
+  const { captura, verDia } = useCalendario();
+  const tocar = (e: MouseEvent<HTMLButtonElement>) => {
+    if (!captura) return verDia(dia);
+    const y = e.clientY - e.currentTarget.getBoundingClientRect().top;
+    const minuto = de * 60 + Math.floor((y / px) * 2) * 30;
+    captura.agregar({
+      dia,
+      puesto: true,
+      clase: "evento",
+      hora: textoMinuto(Math.min(1170, Math.max(420, minuto))),
+    });
+  };
+  return (
+    <button type="button" className="ca-vacio" tabIndex={-1} aria-hidden="true" onClick={tocar} />
   );
 }
 

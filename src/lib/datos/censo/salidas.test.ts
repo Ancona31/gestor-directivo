@@ -252,6 +252,40 @@ describe("«Deshacer» un egreso (1376)", () => {
   });
 });
 
+describe("Actualizar hoy: el motivo corregido", () => {
+  const MOTIVO = { texto: "lo mío", visto: null };
+  const mandar = (f: ReturnType<typeof clienteFalso>) =>
+    actualizarHoyCaso(f.cliente, ESTANCIA, "sigue_igual", "", CLAVE, null, MOTIVO);
+
+  it("si otra persona lo cambió, la respuesta trae lo que dice ahora", async () => {
+    const f = clienteFalso({
+      fn_actualizacion_diaria: {
+        data: null,
+        error: {
+          code: "PT409",
+          message: "Este paciente cambió mientras lo veías.",
+          hint: "dato_cambio",
+          details: JSON.stringify({ datos: [{ dato: "motivo", ahora: "lo de otra" }] }),
+        },
+      },
+    });
+    const r = await mandar(f);
+    expect(f.llamadas[0].args).toMatchObject({ p_motivo: "lo mío" });
+    expect(r.respuesta).toMatchObject({
+      ok: false,
+      codigo: "regla",
+      choque: { tipo: "cambio", datos: [{ dato: "motivo", ahora: "lo de otra" }] },
+    });
+  });
+
+  it("si la base no contestó, no trae aviso: no se sabe qué hay", async () => {
+    const f = clienteFalso({
+      fn_actualizacion_diaria: { data: null, error: { code: "PGRST000", message: "sin conexión" } },
+    });
+    expect((await mandar(f)).respuesta).not.toHaveProperty("choque");
+  });
+});
+
 describe("cambio de cama con lo que se veía (1419)", () => {
   const visto = congelar({ cama: { cama: "101", ajena: false } });
   const clave = ESTANCIA;
@@ -387,7 +421,7 @@ describe("estado y grave con lo que se veía (1419)", () => {
   });
 });
 
-describe("requiere cirugía, material e iniciar protocolo con lo que se veía (1444)", () => {
+describe("requiere cirugía, material e iniciar protocolo con lo que se veía (1474)", () => {
   const VISTO = {
     cirugia: null,
     material: null,

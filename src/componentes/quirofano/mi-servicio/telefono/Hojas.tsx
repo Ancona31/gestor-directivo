@@ -21,6 +21,7 @@ import { textoQuedan } from "@/lib/dominio/quirofano/mesa/suma";
 import { destinosDeTurno } from "@/lib/dominio/quirofano/mi-servicio/destinos";
 import { claveDestino } from "@/lib/dominio/quirofano/mi-servicio/filas";
 import { textoColocada, textoMarca, textoSubida } from "@/lib/dominio/quirofano/mi-servicio/fechas";
+import type { CirujanoParaElegir } from "@/lib/dominio/quirofano/cirujanos";
 import type {
   CirugiaMs,
   ColaMs,
@@ -28,6 +29,7 @@ import type {
   LecturaMiServicio,
   TurnoMs,
 } from "@/lib/dominio/quirofano/mi-servicio/tipos";
+import { textoDeFalta } from "@/lib/dominio/quirofano/texto-falta";
 import { InsigniaMaterial, MarcaMaterial, textoDeMarca } from "@/componentes/material";
 import { RUTA_CIERRE } from "@/lib/navegacion/bloques";
 import { BurbujaAlergias } from "../../alergias/BurbujaAlergias";
@@ -554,7 +556,7 @@ function Accion({
 interface PropsFichaTel {
   sinComoSale: readonly string[];
   sinIngresar: readonly string[];
-  cirujanos: readonly { id: string; nombre: string }[];
+  cirujanos: readonly CirujanoParaElegir[];
   cirugia: CirugiaMs | null;
   lectura: LecturaMiServicio;
   ocupado: boolean;
@@ -782,7 +784,7 @@ function CuerpoFicha({
       {c.protocoloIncompleto.length ? (
         <p className="mt-aviso" data-ms-aviso="protocolo">
           <Icono nombre="atencion" tamano={16} />
-          <span>Falta {c.protocoloIncompleto.join(", ").toLowerCase()}. Queda programada así.</span>
+          <span>{textoDeFalta(c.protocoloIncompleto)}. Queda programada así.</span>
         </p>
       ) : null}
       {c.estadoChip === "programada" && material ? (

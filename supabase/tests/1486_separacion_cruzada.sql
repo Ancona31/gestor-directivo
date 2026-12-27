@@ -25,8 +25,10 @@ insert into valores values
   ('fn_alta_colegiada_en_bloque', '{"p_personas": [{"nombre": "Persona Nueva", "referencia": "$1", "grupo": "colegiada_medico", "servicio_origen_nombre": "Otro", "huella": "0000000000000000000000000000000000000000000000000000000000000000"}]}'),
   ('fn_alta_proveedores_en_bloque', '{"p_personas": [{"nombre": "Persona Nueva", "referencia": "$1", "empresa_nombre": "Empresa", "huella": "0000000000000000000000000000000000000000000000000000000000000000"}]}'),
   ('fn_anotar_pendiente', '{"p_datos": {"paciente": "Paciente Nuevo", "nss": "9900000003", "agregado": "1M1980OR", "edad": 40, "diagnostico_cie10": "S72.0", "procedimiento_cie9": "79.35", "cirujano": "Alguien", "diagnostico": "Fractura de cadera derecha", "procedimiento": "Osteosíntesis", "duracion_min": 60, "material": false}}'),
+  ('fn_anuncio', '{"p_nuevo": {"sale": false}, "p_visto": {"sale": true}}'),
   ('fn_anular_pendiente', '{"p_motivo": "repetido"}'),
   ('fn_asignar_guardia', '{"p_residente": "$5"}'),
+  ('fn_cambiar_guardia', '{"p_residente": "$5"}'),
   ('fn_autorizar_solicitudes_colegiada', '{"p_ids": "{$2}"}'),
   ('fn_baja_colegiada', '{"p_persona": "$6"}'),
   ('fn_baja_proveedor', '{"p_persona": "$7"}'),
@@ -34,6 +36,7 @@ insert into valores values
   ('fn_cambiar_cama', '{"p_cama": "AJENA", "p_intercambiar": true}'),
   ('fn_cambiar_datos_colegiada', '{"p_persona": "$6", "p_grupo": "colegiada_medico"}'),
   ('fn_cambiar_datos_proveedor', '{"p_persona": "$7"}'),
+  ('fn_cambiar_periodo', '{"p_residente": "$5"}'),
   ('fn_cambiar_rotacion', '{"p_residente": "$5"}'),
   ('fn_capturar_bateria', '{"p_fijos": {"hb": 12}, "p_otros": []}'),
   ('fn_capturar_laboratorios', '{"p_hb": 12}'),
@@ -58,6 +61,7 @@ insert into valores values
   ('fn_guardar_empresa_proveedora', '{"p_correo": "correo@ejemplo.invalid", "p_nombre": "Empresa Nueva"}'),
   ('fn_guardar_juego_material', '{"p_claves": "{060.046.0315}"}'),
   ('fn_guardar_sala', '{"p_datos": {"orden": 2}}'),
+  ('fn_guardar_servicio_hospital', '{"p_datos": {"opera": true}}'),
   ('fn_guardar_sistema_material', '{"p_renglones": [{"clave": "060.046.0315", "cantidad": 1, "tipo": "pieza", "juego_id": "$1"}], "p_region": "Cadera", "p_para": "Fractura"}'),
   ('fn_ingresar_paciente', '{"p_diagnostico_cie10": "S72.0", "p_diagnostico_texto": "Fractura de cadera", "p_medico_tratante_id": "$4", "p_cirugia_id": null, "p_lado": "derecho", "p_nss": "9900000009", "p_agregado": "1M1980OR"}'),
   ('fn_intercambiar', '{"p_b": "$2"}'),
@@ -95,8 +99,10 @@ insert into valores values
   ('fn_programar_con_labs_alterados', '{"p_motivo": "urgencia"}'),
   ('fn_programar_sin_protocolo', '{"p_motivo": "urgencia"}'),
   ('fn_puede_instalar_cuenta', '{"persona": "$4"}'),
+  ('fn_pasar_a_laboratorios', '{"p_fijos": {"hb": 12, "de": {"hb": "Hb 12"}}, "p_otros": []}'),
   ('fn_puede_instalar_suplente', '{"persona": "$4"}'),
   ('fn_quitar_espera_colegiada', '{"persona": "$6"}'),
+  ('fn_reactivar_rotacion', '{"p_residente": "$9", "p_inicio": "$ayer", "p_fin": "$pasado"}'),
   ('fn_reasignar_medico_tratante', '{"p_medico": "$4"}'),
   ('fn_rechazar_solicitudes_colegiada', '{"p_ids": "{$2}"}'),
   ('fn_registrar_envio', '{"p_persona": "$5"}'),
@@ -121,6 +127,7 @@ insert into valores values
   ('pedido_material', '{"p_estancia": null}'),
   ('pedidos_que_cambian', '{"p_accion": "grupos", "p_datos": {"contrato_id": "$1", "version": 1, "grupos": ["Otro"]}}'),
   ('registrar_lectura', '{"accion": "ver"}'),
+  ('sigue_en_rotacion', '{"p_persona": "$5"}'),
   ('suyo_o_del_jefe', '{"p_personal": "$5"}'),
   ('telefono_de', '{"p_persona": "$5"}'),
   ('vale_material', '{"p_estancia": null}');
@@ -142,6 +149,13 @@ insert into sin_comparar values
   ('fn_anotar_pendiente', 'solo crea; no recibe ids'),
   ('fn_solicitar_externa', 'solo crea; un procedimiento que no es del servicio se ignora'),
   ('fn_alta_proveedores_en_bloque', 'solo crea; la referencia es un dato que guarda, no busca con ella'),
+  ('fn_enlace_de_la_tele', 'el id que recibe es el de la dirección nueva; la vista solo se compara con la del servicio de la sesión'),
+  ('fn_enlace_del_paciente', 'el id que recibe es el de la dirección nueva; la vista solo se compara con la del servicio de la sesión'),
+  ('fn_limite_de_turnos', 'guarda un ajuste del servicio de la sesión: no recibe ids'),
+  ('fn_mensaje_de_turnos', 'guarda un ajuste del servicio de la sesión: no recibe ids'),
+  ('fn_textos_de_incapacidad', 'guarda un ajuste del servicio de la sesión: no recibe ids'),
+  ('fn_anuncio_del_dia', 'guarda un ajuste del servicio de la sesión: no recibe ids'),
+  ('fn_respuestas_de_atencion', 'guarda un ajuste del servicio de la sesión: no recibe ids'),
   ('fn_programacion_enlace', 'el id que recibe es el del enlace nuevo; el visto solo se compara con el del hospital de la sesión'),
   ('registrar_lectura', 'anota en la bitácora propia el id que recibe; no busca con él'),
   ('declarar_personal', 'ya no declara a nadie: siempre rechaza'),
@@ -168,7 +182,7 @@ create temp table del_hospital on commit drop as
     fn_quitar_servicio_hospital fn_rechazar_solicitudes_colegiada fn_recorrer fn_recorrer_colegiada fn_resolver_cambio
     fn_revisar_compromiso fn_solicitar_cambio fn_solicitar_pendiente mesa_acta_datos mesa_bandeja mesa_cirugias mesa_cola mesa_compromisos
     mesa_configuracion mesa_configuracion_salas mesa_mes mesa_oficial mesa_presentes panel_colegiada mesa_semana quirofano_version
-    solicitudes_de_mi_colegiada tablero_colegiado tramos_quirofano uso_servicio_hospital', '\s+') funcion;
+    fn_sala_renombrar solicitudes_de_mi_colegiada tablero_colegiado tramos_quirofano uso_servicio_hospital', '\s+') funcion;
 
 -- Renglones aparte del 1, uno por servicio: un id se da con su número.
 create temp table renglones (tabla text, datos jsonb, solo_ajenos boolean default false) on commit drop;
@@ -209,6 +223,9 @@ insert into renglones values
   ('privado.solicitudes_acceso', '{"id": 2, "categoria": "colegiada_medico", "nombre": "Solicitante", "equipo": "\\x0000000000000000000000000000000000000000000000000000000000000000", "personal_id": null}'),
   ('privado.enlaces_acceso', '{"id": 2, "ambito": "personal", "personal_id": 5}'),
   ('sesiones_dispositivo', '{"id": 9, "ambito": "personal", "personal_declarado_id": 5, "nombre_fijo": true, "origen": "enlace", "enlace_id": 2}'),
+  -- Terminó su rotación: es a quien se reactiva.
+  ('personal', '{"id": 9, "tipo": "residente", "nombre_completo": "Residente que Terminó", "auth_user_id": null}'),
+  ('residentes', '{"personal_id": 9, "grado": "R2", "rotante": true, "fin_rotacion": "2026-01-31"}'),
   ('privado.guardados_recibidos', '{"clave": 2, "personal_id": 5, "operacion": "cama"}'),
   ('auditoria.cambios', '{"tabla": "public.estancias", "operacion": "U"}');
 

@@ -142,7 +142,7 @@ export interface ClavesIngreso {
   hbpq: string;
   vpo: string;
   vpa: string;
-  /** «¿Requiere material?» (1444). Un borrador de la versión anterior no la trae. */
+  /** «¿Requiere material?» (1474). Un borrador de la versión anterior no la trae. */
   material?: string;
 }
 
@@ -357,7 +357,7 @@ export async function confirmarIngresoCompleto(
           break;
         }
         case "material":
-          // Recién ingresado nadie lo ha contestado. Si al reintentar otra persona ya dijo otra cosa, se queda lo suyo (1444).
+          // Recién ingresado nadie lo ha contestado. Si al reintentar otra persona ya dijo otra cosa, se queda lo suyo (1474).
           try {
             await contestarMaterial(cliente, estanciaId, a.requiere, {
               visto: { material: null },

@@ -13,6 +13,7 @@ import { SIN_COMPROBAR, TEXTO_SIN_COMPROBAR, comprobar } from "@/lib/acceso/sin-
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import {
   LUGARES_ESPERA,
+  motivoCorregido,
   MOTIVOS_SIN_PROTOCOLO,
   RENGLONES_PROTOCOLO,
   type RenglonTipo,
@@ -35,6 +36,7 @@ import type {
   DecisionPendiente,
   EstadoEstancia,
   MedioEgreso,
+  MotivoCorregido,
   SalidaOperado,
   TipoEgreso,
   ValorActualizacion,
@@ -473,6 +475,7 @@ export async function actualizarHoyCaso(
   nota: string,
   clave: string,
   sinCirugia: MotivoSinCirugia | null = null,
+  motivo: MotivoCorregido | null = null,
   opciones?: OpcionesSalida,
 ): Promise<ResultadoSalida<{ estado: EstadoEstancia; actualizacionId: string }>> {
   if (!VALORES.includes(valor)) return falla("Elige cómo sigue.");
@@ -482,6 +485,7 @@ export async function actualizarHoyCaso(
         nota: texto(nota, 500),
         clave: UUID.test(clave) ? clave : undefined,
         origen: "embudo",
+        motivo: motivoCorregido(motivo),
       }),
     );
     return { estado: r.estado, actualizacionId: r.actualizacion.id };
@@ -673,7 +677,7 @@ export async function deshacerCambioServicioCaso(
  * "¿Va a requerir cirugía?" (pregunta pendiente del ingreso por otro servicio). Con «Sí» queda para
  * cirugía: «¿Requiere material de osteosíntesis?» (0968), salvo que la estancia ya lo tenga
  * contestado (entonces `requiereMaterial` no viene y no se vuelve a guardar; la base comprueba que sí lo esté). Todo en un
- * guardado, con lo que se veía al abrir (1444).
+ * guardado, con lo que se veía al abrir (1474).
  */
 export async function responderCirugiaCaso(
   cliente: ClienteSupabase,
@@ -728,7 +732,7 @@ export async function iniciarProtocoloCaso(
     return falla("Dijiste que no requiere material.");
   const visto = protocoloVistoValido(d.visto);
   if (!visto) return falla(NO_SE_RECONOCE);
-  // Sí/No de material (0968) en el mismo guardado (1444): «No» queda distinto de «sin contestar»; con «Sí» su pendiente no se
+  // Sí/No de material (0968) en el mismo guardado (1474): «No» queda distinto de «sin contestar»; con «Sí» su pendiente no se
   // duplica. Ya contestado: no se toca.
   return conCaptura(cliente, opciones, estanciaId, (c) =>
     iniciarProtocolo(c, estanciaId, {

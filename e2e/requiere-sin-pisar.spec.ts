@@ -4,7 +4,7 @@ import { entrarComoResidente, sembrarCensoIngreso } from "./apoyo/censo";
 import { pacienteEn } from "./apoyo/salidas";
 
 /**
- * «¿Va a requerir cirugía?» e «Iniciar protocolo quirúrgico» entre dos personas (1444): la que llega después ve qué hay, quién lo
+ * «¿Va a requerir cirugía?» e «Iniciar protocolo quirúrgico» entre dos personas (1474): la que llega después ve qué hay, quién lo
  * puso y elige. Una persona sola no ve nada nuevo. La otra persona guarda desde su equipo, sin pantalla.
  */
 test.skip(!haySupabase, motivoSinSupabase);

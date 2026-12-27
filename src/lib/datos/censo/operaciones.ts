@@ -17,6 +17,7 @@ import type {
   ContextoLaboratorio,
   EstadoEstancia,
   Impedimento,
+  MotivoCorregido,
   PreguntaAntecedente,
   ResultadoValoracion,
   SalidaOperado,
@@ -724,8 +725,15 @@ function respuestaDecision(x: Json): RespuestaDecision {
 export async function decidirNoCandidato(
   cliente: ClienteSupabase,
   pendienteId: string,
-  d: { decision: string; nota?: string; pasaA?: string; clave?: string },
+  d: {
+    decision: string;
+    nota?: string;
+    pasaA?: string;
+    clave?: string;
+    decisionId?: string | null;
+  },
 ): Promise<RespuestaDecision> {
+  await exigirQueSigaSinDecidir(cliente, d.decisionId, d.clave);
   return respuestaDecision(
     await llamar(
       cliente,
@@ -741,13 +749,53 @@ export async function decidirNoCandidato(
   );
 }
 
+/**
+ * Que la decisión que se vio siga abierta y sea la que la base tomaría: en «no se pudo», la primera; en «no es candidato», la
+ * última. Repetir un envío (`clave`) que ya se guardó sí pasa.
+ */
+async function exigirQueSigaSinDecidir(
+  cliente: ClienteSupabase,
+  decisionId: string | null | undefined,
+  clave?: string,
+): Promise<void> {
+  if (!decisionId) return;
+  const vista = await cliente
+    .from("valoracion_decisiones")
+    .select("orden, tras_orden, madre_id, sobre, decision, anulada_en, clave_idempotencia")
+    .eq("id", decisionId)
+    .maybeSingle();
+  if (vista.error) throw errorCenso(vista.error);
+  const v = vista.data;
+  if (v?.clave_idempotencia && v.clave_idempotencia === clave) return;
+  if (v && v.decision === null && v.anulada_en === null) {
+    const abiertas = cliente
+      .from("valoracion_decisiones")
+      .select("id")
+      .eq("madre_id", v.madre_id)
+      .eq("sobre", v.sobre)
+      .is("decision", null)
+      .is("anulada_en", null)
+      .gte("tras_orden", v.tras_orden)
+      .limit(1);
+    const otra = await (v.sobre === "no_se_pudo"
+      ? abiertas.lt("orden", v.orden)
+      : abiertas.gt("orden", v.orden));
+    if (otra.error) throw errorCenso(otra.error);
+    if (!otra.data?.length) return;
+  }
+  throw new ErrorCenso("regla", "Eso ya se decidió. No se guardó nada: revisa qué sigue.");
+}
+
 /** «No se pudo: … ¿Qué hacemos?». */
 export async function decidirNoSePudo(
   cliente: ClienteSupabase,
   pendienteId: string,
   decision: string,
   clave?: string,
+  /** La que se vio. La base decide la primera que sigue abierta, que puede ser ya otra. */
+  decisionId?: string | null,
 ): Promise<RespuestaDecision> {
+  await exigirQueSigaSinDecidir(cliente, decisionId, clave);
   return respuestaDecision(
     await llamar(
       cliente,
@@ -794,11 +842,18 @@ export async function yaEnCondiciones(
   estanciaId: string,
   nota?: string,
   clave?: string,
+  motivo?: MotivoCorregido | null,
 ): Promise<{ actualizacionId: string; cerrados: number }> {
   const r = (await llamar(
     cliente,
     "fn_ya_en_condiciones",
-    sinVacios({ p_estancia: estanciaId, p_nota: nota, p_clave: clave }),
+    sinVacios({
+      p_estancia: estanciaId,
+      p_nota: nota,
+      p_clave: clave,
+      p_motivo: motivo?.texto,
+      p_motivo_visto: motivo?.visto ?? undefined,
+    }),
   )) as Record<string, unknown> | null;
   return {
     actualizacionId: String(r?.actualizacion_id ?? ""),
@@ -1174,13 +1229,19 @@ export async function reabrirManejoConjunto(
 
 /**
  * Actualización diaria de un toque (sigue igual / mejoró / empeoró / ya puede irse → listo para
- * alta; a cargo de otro servicio también "regresa a Ortopedia") con nota opcional.
+ * alta; a cargo de otro servicio también "regresa a Ortopedia") con nota opcional y, si se corrigió,
+ * el motivo (1431).
  */
 export async function registrarActualizacionDiaria(
   cliente: ClienteSupabase,
   estanciaId: string,
   valor: ValorActualizacion,
-  opciones: { nota?: string; clave?: string; origen?: OrigenActualizacion } = {},
+  opciones: {
+    nota?: string;
+    clave?: string;
+    origen?: OrigenActualizacion;
+    motivo?: MotivoCorregido | null;
+  } = {},
 ): Promise<{ actualizacion: ActualizacionDiaria; estado: EstadoEstancia; repetida: boolean }> {
   return (await llamar(
     cliente,
@@ -1191,6 +1252,8 @@ export async function registrarActualizacionDiaria(
       p_nota: opciones.nota,
       p_clave_idempotencia: opciones.clave,
       p_origen: opciones.origen,
+      p_motivo: opciones.motivo?.texto,
+      p_motivo_visto: opciones.motivo?.visto ?? undefined,
     }),
   )) as unknown as {
     actualizacion: ActualizacionDiaria;
@@ -1864,7 +1927,7 @@ export async function urgenciaDelIngreso(
 /**
  * «¿Requiere material de osteosíntesis? Sí / No» (0968). Con Sí nace el pendiente
  * `material_osteosintesis` si no hay uno abierto; con No, nada. `visto`: lo que se veía al contestar; si otra persona ya dijo
- * otra cosa, no se guarda y se dice qué hay (1444).
+ * otra cosa, no se guarda y se dice qué hay (1474).
  */
 export async function contestarMaterial(
   cliente: ClienteSupabase,
@@ -2096,7 +2159,7 @@ export async function deshacerCambioServicio(
 
 /**
  * Responde "¿Va a requerir cirugía?": Sí → protocolo; No → seguimiento con actualización diaria. `material`: «¿Requiere
- * material?», en el mismo guardado (undefined: ya estaba contestado). `visto`: lo que se veía al abrir (1444).
+ * material?», en el mismo guardado (undefined: ya estaba contestado). `visto`: lo que se veía al abrir (1474).
  */
 export async function responderRequiereCirugia(
   cliente: ClienteSupabase,
@@ -2233,7 +2296,7 @@ export async function leerProtocoloPropuesto(
 
 /**
  * Nacen los marcados en su primer tiempo; idempotente por clave (doble toque). `requiereMaterial`: «¿Requiere material?», en el
- * mismo guardado (undefined: ya estaba contestado). `visto`: lo que se veía al abrir (1444).
+ * mismo guardado (undefined: ya estaba contestado). `visto`: lo que se veía al abrir (1474).
  */
 export async function iniciarProtocolo(
   cliente: ClienteSupabase,

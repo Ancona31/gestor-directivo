@@ -126,10 +126,12 @@ test.describe("escritorio 1280", () => {
     await aviso.getByRole("link", { name: "Revisar" }).click();
     await expect(page).toHaveURL(/\/configuracion\/personas$/);
     await expect(page.locator("[data-insignia-solicitudes]")).toHaveText("1");
-    // Autorizar: un toque en su renglón.
+    // Autorizar: un toque en su guardia.
     const bandeja = page.locator("[data-bandeja-solicitudes]");
-    await bandeja.getByRole("button", { name: `Autorizar a ${nombre}` }).click();
-    await expect(page.getByText(`${nombre} autorizada`)).toBeVisible();
+    await bandeja.getByRole("button", { name: `A: autorizar a ${nombre} en esta guardia` }).click();
+    await expect(
+      page.getByText(new RegExp(`^${nombre}: acceso autorizado; entra a la A .* a las 07:00$`)),
+    ).toBeVisible();
     await expect
       .poll(
         () =>
@@ -179,7 +181,9 @@ test.describe("escritorio 1280", () => {
     await entrarJefe(page, j);
     await page.goto("/configuracion/personas/medicos");
     await expect(page.locator("[data-contador-pin]")).toContainText("de 3");
-    await expect(page.getByRole("button", { name: "Agregar", exact: true })).toBeVisible();
+    // Nadie se agrega a mano: cada quien se registra con el enlace, a la vista en la pestaña.
+    await expect(page.getByRole("button", { name: /^Agregar/ })).toHaveCount(0);
+    await expect(page.getByText("¿Falta un médico de base?", { exact: false })).toBeVisible();
     const medico = j.medicos[1];
     await page.locator("[data-persona]").filter({ hasText: medico }).click();
     // En escritorio se elige en el lugar: la URL lo recuerda y la ficha está al lado de la lista.
@@ -188,7 +192,6 @@ test.describe("escritorio 1280", () => {
     await expect(ficha.getByRole("heading", { name: medico })).toBeVisible();
     for (const s of ["datos", "acceso", "equipos", "papeles", "ausencias", "baja"])
       await expect(ficha.locator(`[data-seccion="${s}"]`)).toBeVisible();
-    await ficha.locator('[data-seccion="datos"] summary').click();
     await expect(ficha.getByText("Turno laboral")).toBeVisible();
     await ficha.locator('[data-seccion="papeles"] summary').click();
     await expect(ficha.getByRole("button", { name: "Nombrar suplente…" })).toBeVisible();
@@ -273,9 +276,10 @@ test.describe("teléfono", () => {
     await expect(page.getByRole("link", { name: "Residentes", exact: true })).toBeVisible();
     // (Next conserva oculta la pantalla anterior: se mira solo lo visible.)
     await expect(page.locator('[data-seccion="acceso"]:visible')).toBeVisible();
-    await page.locator('[data-seccion="datos"]:visible summary').click();
     await expect(
-      page.locator('[data-seccion="datos"]:visible').getByText("Guardia A", { exact: true }),
+      page
+        .getByRole("button", { name: `Guardia de ${j.residente}: A. Cambiar` })
+        .locator("visible=true"),
     ).toBeVisible();
     const ficha = page.url();
 
@@ -395,8 +399,6 @@ test.describe("capturas", () => {
           await page.goto(ruta);
           await expect(page.locator("h1:visible").first()).toBeVisible();
           await page.waitForLoadState("networkidle");
-          if (nombre === "ficha-medico")
-            await page.locator('[data-seccion="datos"] summary:visible').first().click();
           await page.waitForTimeout(600);
           await page.screenshot({
             path: `${RAIZ}/${ancho}-${tema === "light" ? "claro" : "oscuro"}-${nombre}.png`,

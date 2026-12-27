@@ -4,7 +4,7 @@ import { leerZonaDeLaUnidad } from "@/lib/datos/censo/zona";
 import { ProveedorReloj } from "@/componentes/RelojDelHospital";
 import { CargandoEmbudo, ErrorAlCargar } from "@/componentes/censo/ingreso/Estados";
 import { Reiniciable } from "@/componentes/censo/salidas/EmbudosSalida";
-import { EntregaGuardia } from "@/componentes/censo/salidas/EntregaGuardia";
+import { EntregaPedida } from "@/componentes/censo/salidas/EntregaGuardia";
 import {
   leerEgresosDeLaGuardia,
   leerEntregaDeGuardia,
@@ -38,10 +38,8 @@ async function Contenido({ busqueda }: { busqueda: PageProps<"/hoy/entrega">["se
   const { cliente } = await capturaDeLaPeticion();
   // La otra entrega que le hicieron a su guardia (1403). Cuál es lo dice la base: si ya la recibió o
   // ya pasó su hora, se ve la propia.
-  const otra =
-    (await busqueda).ver === "por-recibir"
-      ? await leerEntregaPorRecibir(cliente).catch(() => null)
-      : null;
+  const pidioPorRecibir = (await busqueda).ver === "por-recibir";
+  const otra = pidioPorRecibir ? await leerEntregaPorRecibir(cliente).catch(() => null) : null;
   const [quien, entrega, guardia, egresos, ultima, prioritarios, zona] = await Promise.all([
     leerQuien(),
     otra?.entrega ?? leerEntregaDeGuardia(cliente).catch(() => null),
@@ -75,8 +73,8 @@ async function Contenido({ busqueda }: { busqueda: PageProps<"/hoy/entrega">["se
   return (
     <ProveedorReloj instante={entrega.generado_en} zona={zona}>
       <Reiniciable>
-        <EntregaGuardia
-          key={otra ? "por-recibir" : "propia"}
+        <EntregaPedida
+          pidioPorRecibir={pidioPorRecibir}
           porRecibir={!!otra}
           entrega={entrega}
           relevo={relevo}

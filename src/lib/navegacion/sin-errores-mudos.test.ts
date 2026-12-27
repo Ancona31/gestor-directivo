@@ -194,6 +194,8 @@ const CAPTURAN = new Set([
   "conDeshacer",
   // src/app/(personal)/jefatura/_componentes/useGuardadosDePersona.tsx: el `guardar` de useCambios que recibe.
   "guardarCambio",
+  // src/componentes/calendario/servicio/captura/useCambiosAgenda.tsx: se la pasa a guardarAccion.
+  "guardarEnAgenda",
   // src/lib/acceso/passkey-cliente.ts
   "usarPasskey",
   "registrarPasskey",
@@ -219,13 +221,12 @@ const PENDIENTES_DE_CAPTURA: Record<string, number> = {
   "src/app/(personal)/configuracion/material/proveedores/AltaContrato.tsx": 2,
   "src/app/(personal)/configuracion/material/proveedores/SubirExcel.tsx": 6,
   "src/app/(personal)/quirofano/_externa/MisSolicitudes.tsx": 1,
-  "src/app/(personal)/quirofano/_externa/Vigencias.tsx": 1,
   "src/app/(personal)/quirofano/_mi-servicio/enVivo.ts": 1,
   "src/app/(personal)/quirofano/_solicitudes/Concentrado.tsx": 3,
   "src/app/(personal)/quirofano/cierre/_cierre/FormularioCierre.tsx": 1,
-  "src/app/(personal)/quirofano/configuracion/_configuracion/CicloColegiada.tsx": 4,
+  "src/app/(personal)/quirofano/configuracion/_configuracion/CicloColegiada.tsx": 2,
   "src/app/(personal)/quirofano/configuracion/_configuracion/EnlaceYActas.tsx": 1,
-  "src/app/(personal)/quirofano/configuracion/_configuracion/ServiciosHospital.tsx": 7,
+  "src/app/(personal)/quirofano/configuracion/_configuracion/ServiciosHospital.tsx": 1,
   "src/app/(personal)/quirofano/configuracion/_configuracion/en-vivo.ts": 1,
   "src/componentes/quirofano/BuscadorProcedimiento.tsx": 1,
   "src/componentes/quirofano/EncabezadoCiclo.tsx": 5,

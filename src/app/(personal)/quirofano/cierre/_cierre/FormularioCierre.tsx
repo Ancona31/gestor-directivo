@@ -54,13 +54,17 @@ import {
 } from "@/lib/servidor/quirofano/cierre";
 import { CapturaMaterialUsado } from "@/componentes/material";
 import { claveDeEnvio, SIN_CONEXION } from "@/componentes/material/fuentes";
+import { cirujanosDelDia, conCirujanoDeLaLista } from "@/lib/dominio/quirofano/cirujanos";
+import { fechaEnZona } from "@/lib/dominio/fechas";
 import {
   borradorDeUsado,
   cargaDeUsado,
   faltaDeUsado,
   seDijo,
   type MaterialUsadoVista,
+  usadoVisto,
 } from "@/lib/material/usado";
+import { congelar } from "@/lib/dominio/guardado";
 import { buscarPiezasUsadas, guardarMaterialUsado } from "../../../_material/acciones";
 import { MaterialTrasCerrar } from "./MaterialTrasCerrar";
 import { PreguntasSale } from "./ComoSale";
@@ -166,7 +170,7 @@ export function FormularioCierre({
   /** Lo pedido y, si el cierre se anuló, lo que ya se había anotado. null: no se pudo leer. */
   usado: MaterialUsadoVista | null;
 }) {
-  const [e, setE] = useState<EstadoCierre>(() =>
+  const [escrito, setE] = useState<EstadoCierre>(() =>
     estadoInicial({
       inicio: c.inicio,
       fin: c.fin,
@@ -189,6 +193,10 @@ export function FormularioCierre({
       zona: c.zona,
     }),
   );
+  // El suplente de fuera solo se ofrece si suplía el día que se operó, o si la cirugía ya era suya.
+  const dia = fechaEnZona(new Date(escrito.entrada), c.zona);
+  const cirujanos = cirujanosDelDia(c.cirujanos, dia, c.cirujano_id);
+  const e = conCirujanoDeLaLista(escrito, cirujanos);
   const router = useRouter();
   const [, iniciar] = useTransition();
   const [intento, setIntento] = useState(false);
@@ -204,6 +212,8 @@ export function FormularioCierre({
   const [inicialUsado] = useState(() => vistaUsado && borradorDeUsado(vistaUsado));
   const [borrador, setBorrador] = useState(inicialUsado);
   const claveUsado = useRef<string | null>(null);
+  // Lo anotado al abrir: si otra persona anotó otras piezas mientras tanto, se quedan las dos (1387).
+  const [vistoUsado] = useState(() => (vistaUsado ? congelar(usadoVisto(vistaUsado)) : undefined));
   const cambiar = (f: (x: EstadoCierre) => EstadoCierre) => {
     setError(null);
     setE(f);
@@ -219,6 +229,7 @@ export function FormularioCierre({
       cargaDeUsado(borrador),
       vistaUsado?.version ?? null,
       claveUsado.current,
+      vistoUsado,
     ).catch(siFallaLaAccion(SIN_CONEXION));
     return r.ok ? null : r.error;
   }
@@ -244,7 +255,7 @@ export function FormularioCierre({
       />
     );
 
-  const cirujano = c.cirujanos.find((x) => x.id === e.cirujanoId)?.nombre ?? null;
+  const cirujano = cirujanos.find((x) => x.id === e.cirujanoId)?.nombre ?? null;
   const planeada = conCodigo(c.procedimiento_cie9, c.procedimiento);
   const diagnostico = conCodigo(c.diagnostico_cie10, c.diagnostico);
   const sangrado = sangradoMl(e);
@@ -557,7 +568,7 @@ export function FormularioCierre({
               </Boton>
             </div>
           ) : null}
-          {!c.cirujanos.length ? (
+          {!cirujanos.length ? (
             <div className="cz-set">
               <span className="cz-k text-texto-secundario">
                 No hay médicos en la lista. El jefe del servicio los da de alta.
@@ -566,7 +577,7 @@ export function FormularioCierre({
           ) : cambiarCirujano || !cirujano ? (
             <div className="cz-set">
               <div className="cz-quick" role="group" aria-label="Quién operó">
-                {c.cirujanos.map((x) => (
+                {cirujanos.map((x) => (
                   <button
                     key={x.id}
                     type="button"

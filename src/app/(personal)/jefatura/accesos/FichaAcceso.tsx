@@ -19,6 +19,7 @@ import {
   insigniasDe,
   TEXTO_EVENTO,
   textoGrupo,
+  textoSinCodigo,
   tipoDeCodigoPara,
   type AccionAcceso,
   type PersonaAcceso,
@@ -58,6 +59,7 @@ export function FichaAcceso({
   alPedir,
   alAviso,
   alImprimir,
+  restablecer = false,
 }: {
   persona: PersonaAcceso | null;
   foto: string | null;
@@ -70,6 +72,8 @@ export function FichaAcceso({
   alAviso: (texto: string) => void;
   /** Código de alta a la hoja impresa (respaldo). */
   alImprimir: (persona: PersonaAcceso, codigo: string, venceEn: string) => void;
+  /** Desde la ficha de Personas: «Restablecer PIN». */
+  restablecer?: boolean;
 }) {
   return (
     <Hoja
@@ -92,6 +96,7 @@ export function FichaAcceso({
           alPedir={alPedir}
           alAviso={alAviso}
           alImprimir={alImprimir}
+          restablecer={restablecer}
         />
       ) : null}
     </Hoja>
@@ -108,6 +113,7 @@ function Contenido({
   alPedir,
   alAviso,
   alImprimir,
+  restablecer = false,
 }: {
   persona: PersonaAcceso;
   foto: string | null;
@@ -118,6 +124,8 @@ function Contenido({
   alPedir: (pedido: PedidoFicha, persona: PersonaAcceso) => void;
   alAviso: (texto: string) => void;
   alImprimir: (persona: PersonaAcceso, codigo: string, venceEn: string) => void;
+  /** Desde la ficha de Personas: «Restablecer PIN». */
+  restablecer?: boolean;
 }) {
   const zona = useZona();
   const [vista, setVista] = useState<VistaFicha>(vistaInicial);
@@ -129,7 +137,9 @@ function Contenido({
     registro: EventoDePersona[];
   } | null>(null);
   const [, iniciar] = useTransition();
-  const anio = Number(fechaEn(new Date(), zona).slice(0, 4));
+  const hoy = fechaEn(new Date(), zona);
+  const anio = Number(hoy.slice(0, 4));
+  const sinCodigo = textoSinCodigo(p, hoy, anio);
   const tipo = tipoDeCodigoPara(p);
   const volver = () => (vistaInicial === "ficha" ? setVista("ficha") : alCerrar());
 
@@ -164,6 +174,7 @@ function Contenido({
       <MandarCodigo
         persona={{ id: p.id, nombre: p.nombre, telefonoTapado: tapado }}
         tipo={tipo}
+        restablecer={restablecer}
         telegram={telegram}
         foto={foto}
         alCerrar={alCerrar}
@@ -228,29 +239,33 @@ function Contenido({
       ) : null}
       {piso ? (
         <Lista pie="Solo sirve para alguien que ya está en la plantilla. No da de alta a nadie.">
-          <FilaLista
-            icono="enviar"
-            colorIcono="azul"
-            titulo={
-              <span className="text-acento">
-                {tipo === "alta"
-                  ? "Mandar otro código de alta"
-                  : "Mandar código para crear PIN nuevo"}
-              </span>
-            }
-            detalle={
-              telegram && tapado
-                ? `Por Telegram al ${tapado}`
-                : tapado
-                  ? "Se lo compartes tú"
-                  : "Sin teléfono: se lo compartes tú"
-            }
-            chevron
-            onClick={() => {
-              setError(null);
-              setVista("codigo");
-            }}
-          />
+          {sinCodigo ? (
+            <FilaLista icono="reloj" colorIcono="gris" titulo={sinCodigo} />
+          ) : (
+            <FilaLista
+              icono="enviar"
+              colorIcono="azul"
+              titulo={
+                <span className="text-acento">
+                  {tipo === "alta"
+                    ? "Mandar otro código de alta"
+                    : "Mandar código para crear PIN nuevo"}
+                </span>
+              }
+              detalle={
+                telegram && tapado
+                  ? `Por Telegram al ${tapado}`
+                  : tapado
+                    ? "Se lo compartes tú"
+                    : "Sin teléfono: se lo compartes tú"
+              }
+              chevron
+              onClick={() => {
+                setError(null);
+                setVista("codigo");
+              }}
+            />
+          )}
           <FilaLista
             icono="telefono"
             colorIcono="gris"
@@ -293,7 +308,8 @@ function Contenido({
               onClick={() => alPedir("cerrar_equipos", p)}
             />
           ) : null}
-          {p.estado === "termina_rotacion" || (p.grupo === "residente" && p.fin) ? (
+          {(p.estado === "termina_rotacion" && p.fuera === undefined) ||
+          (p.grupo === "residente" && p.fin) ? (
             <FilaLista
               icono="calendario"
               colorIcono="gris"

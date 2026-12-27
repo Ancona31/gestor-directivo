@@ -9,6 +9,7 @@ import {
   TIPOS_EVENTO_AGENDA,
   type Agenda,
   type AusenciaAgenda,
+  type DecisionR1,
   type EventoAgenda,
   type FechasSinVacaciones,
   type GuardiaAgenda,
@@ -40,6 +41,8 @@ export interface CirugiaCalendario {
   inicio: number;
   duracion: number;
   sala: string;
+  /** Falso: está en una sala de la colegiada y se cambia en la mesa. */
+  salaPropia: boolean;
   estado: "programada" | "propuesta" | "realizada";
   cirujanoId: string | null;
   cirujano: string;
@@ -50,6 +53,8 @@ export interface CirugiaCalendario {
 
 export interface Calendario {
   agenda: Agenda;
+  /** Suplentes que no son del servicio: solo entran en las ausencias que suplen. */
+  deFuera?: string[];
   /** Nulo: no se pudieron leer las cirugías ni los festivos. */
   quirofano: {
     cirugias: CirugiaCalendario[];
@@ -145,6 +150,9 @@ const mesCorto = (fecha: string) => MESES[Number(fecha.slice(5, 7)) - 1].slice(0
 const numero = (fecha: string) => Number(fecha.slice(8, 10));
 /** «21 dic». */
 export const diaYMes = (fecha: string) => `${numero(fecha)} ${mesCorto(fecha)}`;
+
+/** En una guardia que ya pasó, de quien llegó después. */
+export const entroALaGuardia = (desde: string) => `Entró a la guardia el ${diaYMes(desde)}`;
 /** «lun 21 dic». */
 export const conDia = (fecha: string) =>
   `${DIAS_SEMANA_CORTOS[diaSemana(fecha)]} ${diaYMes(fecha)}`;
@@ -287,15 +295,28 @@ export interface DiaCalendario {
   cirugias: CirugiaCalendario[];
   ausencias: AusenciaAgenda[];
   sinVacaciones: FechasSinVacaciones[];
+  /** El recordatorio de los R1 (15 de febrero), solo para el jefe; `decision` nula, falta decidir. */
+  r1: { anio: number; decision: DecisionR1 | null } | null;
 }
+
+const porOperar = (c: CirugiaCalendario, mirada: Mirada) =>
+  mirada.esJefe && (c.dia >= mirada.hoy || !yaTermino(c, mirada)) && c.estado !== "realizada";
 
 /** ¿El cirujano está ausente ese día y aún no se opera? */
 const conMedicoAusente = (c: CirugiaCalendario, agenda: Agenda, mirada: Mirada) =>
-  mirada.esJefe &&
-  (c.dia >= mirada.hoy || !yaTermino(c, mirada)) &&
-  c.estado !== "realizada" &&
-  c.cirujanoId !== null &&
+  porOperar(c, mirada) &&
   agenda.ausencias.some((a) => a.persona.id === c.cirujanoId && toca(a, c.dia));
+
+/** ¿Es de un suplente de fuera que ese día no suple a nadie? Entonces no tiene acceso. */
+export const conMedicoSinAcceso = (
+  c: CirugiaCalendario,
+  { agenda, deFuera = [] }: Calendario,
+  mirada: Mirada,
+): boolean =>
+  porOperar(c, mirada) &&
+  c.cirujanoId !== null &&
+  deFuera.includes(c.cirujanoId) &&
+  !agenda.ausencias.some((a) => a.suplente?.id === c.cirujanoId && toca(a, c.dia));
 
 /** Un día con las capas encendidas. */
 export function diaDelCalendario(
@@ -309,7 +330,9 @@ export function diaDelCalendario(
   const cirugias = (capas.cirugias ? (quirofano?.cirugias ?? []) : [])
     .filter((x) => x.dia === dia)
     .sort((a, b) => a.inicio - b.inicio || a.sala.localeCompare(b.sala, "es"));
-  const alertas = cirugias.filter((x) => conMedicoAusente(x, agenda, mirada));
+  const alertas = cirugias.filter(
+    (x) => conMedicoAusente(x, agenda, mirada) || conMedicoSinAcceso(x, c, mirada),
+  );
   return {
     dia,
     festivo: (capas.festivos && quirofano?.festivos[dia]) || null,
@@ -323,6 +346,10 @@ export function diaDelCalendario(
           .sort((a, b) => Number(esResidente(a)) - Number(esResidente(b)))
       : [],
     sinVacaciones: capas.ausencias ? agenda.sin_vacaciones.filter((f) => toca(f, dia)) : [],
+    r1:
+      mirada.esJefe && g?.guardia && dia.endsWith("-02-15")
+        ? { anio: Number(dia.slice(0, 4)), decision: agenda.r1?.[dia.slice(0, 4)] ?? null }
+        : null,
   };
 }
 
@@ -335,7 +362,8 @@ export const diaVacio = (d: DiaCalendario): boolean =>
   !d.alertas.length &&
   !d.cirugias.length &&
   !d.ausencias.length &&
-  !d.sinVacaciones.length;
+  !d.sinVacaciones.length &&
+  !d.r1;
 
 // ── Barras de varios días ───────────────────────────────────────────────────────────────────────
 

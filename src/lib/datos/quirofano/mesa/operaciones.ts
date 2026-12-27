@@ -13,6 +13,12 @@ import type { Json } from "@/tipos/bd";
 import type { Visto } from "@/lib/dominio/guardado";
 import { nombresDelChoque } from "@/lib/datos/quirofano/choque-codigo";
 import { codigosVistosValidos, type CodigosVistos } from "@/lib/dominio/quirofano/choque-codigo";
+import type { ServicioVisto } from "@/lib/dominio/quirofano/choque-servicio";
+import type {
+  CompromisoVisto,
+  EstadoCompromiso,
+} from "@/lib/dominio/quirofano/mesa/choque-compromiso";
+import type { HorarioVisto, ReglasVistas } from "@/lib/dominio/quirofano/mesa/choque-horario";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import type {
   Aceptacion,
@@ -35,6 +41,7 @@ import {
   esTurno,
   fallo,
   version,
+  vistoYClaveValidos,
 } from "./comun";
 
 /** Un lugar de la mesa: sala, día quirúrgico, turno y espacio (o el turno completo). */
@@ -500,7 +507,14 @@ export interface DatosCompromiso {
 
 export async function guardarCompromiso(
   cliente: ClienteSupabase,
-  d: { id: string | null; datos: DatosCompromiso; version?: number; clave?: string },
+  d: {
+    id: string | null;
+    datos: DatosCompromiso;
+    version?: number;
+    clave?: string;
+    /** Al corregir uno ya anotado: lo que se toca, como se veía (1441). */
+    visto?: Visto<CompromisoVisto>;
+  },
 ): Promise<ResultadoMesa<{ id: string }>> {
   if (d?.id !== null && !esId(d?.id)) return DATOS;
   const x = d.datos ?? {};
@@ -527,12 +541,13 @@ export async function guardarCompromiso(
     if (!esFecha(x.paraFecha)) return DATOS;
     p.para_fecha = x.paraFecha;
   }
-  if (d.clave !== undefined && !esId(d.clave)) return DATOS;
+  if (!vistoYClaveValidos(d)) return DATOS;
   const { data, error } = await cliente.schema("app").rpc("fn_mesa_guardar_compromiso", {
     p_compromiso: d.id as string,
     p_datos: p as never,
     p_version: version(d.version),
     p_clave: d.clave,
+    p_visto: d.visto as Json | undefined,
   });
   if (error) return fallo(error);
   return { ok: true, avisos: [], id: String((data as { id?: string } | null)?.id ?? "") };
@@ -540,13 +555,27 @@ export async function guardarCompromiso(
 
 export async function revisarCompromiso(
   cliente: ClienteSupabase,
-  d: { id: string; estado: "cumplido" | "no_cumplido" | "pendiente"; version?: number },
+  d: {
+    id: string;
+    estado: EstadoCompromiso;
+    version?: number;
+    /** Cómo se veía al tocar (1441). */
+    visto?: Visto<{ estado: EstadoCompromiso }>;
+    clave?: string;
+  },
 ): Promise<ResultadoMesa> {
-  if (!esId(d?.id) || !["cumplido", "no_cumplido", "pendiente"].includes(d.estado)) return DATOS;
+  if (
+    !esId(d?.id) ||
+    !["cumplido", "no_cumplido", "pendiente"].includes(d.estado) ||
+    !vistoYClaveValidos(d)
+  )
+    return DATOS;
   const { error } = await cliente.schema("app").rpc("fn_revisar_compromiso", {
     p_compromiso: d.id,
     p_estado: d.estado,
     p_version: version(d.version),
+    p_visto: d.visto as Json | undefined,
+    p_clave: d.clave,
   });
   if (error) return fallo(error);
   return { ok: true, avisos: [] };
@@ -581,6 +610,9 @@ export async function guardarHorario(
     /** null en una sala = volver a heredar el del hospital. */
     horarios: { jornada: Jornada; turno: Turno; horario: HorarioTurno }[] | null;
     version?: number;
+    /** Las horas que se tocaron, como se veían (1425). */
+    visto?: Visto<HorarioVisto>;
+    clave?: string;
   },
 ): Promise<ResultadoMesa<{ recalculados: number }>> {
   if (d?.salaId !== null && !esId(d?.salaId)) return DATOS;
@@ -590,11 +622,14 @@ export async function guardarHorario(
     (!Array.isArray(d.horarios) || d.horarios.length === 0 || d.horarios.length > 6)
   )
     return DATOS;
+  if (!vistoYClaveValidos(d)) return DATOS;
   const { data, error } = await cliente.schema("app").rpc("fn_mesa_guardar_horario", {
     p_sala: d.salaId as string,
     p_horarios: (d.horarios?.map((h) => ({ jornada: h.jornada, turno: h.turno, ...h.horario })) ??
       null) as never,
     p_version: version(d.version),
+    p_visto: d.visto as Json | undefined,
+    p_clave: d.clave,
   });
   if (error) return fallo(error);
   return {
@@ -612,16 +647,22 @@ export async function guardarReglas(
     /** Tiempo de sala de fábrica (30–600); sin él no cambia. */
     tiempoSalaMin?: number;
     version?: number;
+    /** La regla que se tocó, como se veía (1425). */
+    visto?: Visto<ReglasVistas>;
+    clave?: string;
   },
 ): Promise<ResultadoMesa> {
   if (!enteroEntre(d?.espaciosPorTurno, 1, 6) || !enteroEntre(d.extraSiSobranMin, 0, 720))
     return DATOS;
   if (d.tiempoSalaMin !== undefined && !enteroEntre(d.tiempoSalaMin, 30, 600)) return DATOS;
+  if (!vistoYClaveValidos(d)) return DATOS;
   const { error } = await cliente.schema("app").rpc("fn_mesa_guardar_reglas", {
     p_espacios: d.espaciosPorTurno,
     p_extra_min: d.extraSiSobranMin,
     p_version: version(d.version),
     p_tiempo_sala: d.tiempoSalaMin,
+    p_visto: d.visto as Json | undefined,
+    p_clave: d.clave,
   });
   if (error) return fallo(error);
   return { ok: true, avisos: [] };
@@ -633,9 +674,12 @@ export async function guardarServicioMesa(
     servicioHospitalId: string;
     datos: { icono?: string | null; respondeCompromisos?: boolean; abreviatura?: string };
     version?: number;
+    /** Lo que se toca, como se veía (1426). */
+    visto?: Visto<ServicioVisto>;
+    clave?: string;
   },
-): Promise<ResultadoMesa> {
-  if (!esId(d?.servicioHospitalId) || !d.datos) return DATOS;
+): Promise<ResultadoMesa<{ cambio: boolean }>> {
+  if (!esId(d?.servicioHospitalId) || !d.datos || !vistoYClaveValidos(d)) return DATOS;
   const p: Record<string, unknown> = {};
   if (d.datos.icono !== undefined) {
     if (d.datos.icono !== null && !/^[a-z0-9-]{1,40}$/.test(d.datos.icono)) return DATOS;
@@ -644,11 +688,17 @@ export async function guardarServicioMesa(
   if (d.datos.respondeCompromisos !== undefined)
     p.responde_compromisos = d.datos.respondeCompromisos === true;
   if (d.datos.abreviatura !== undefined) p.abreviatura = String(d.datos.abreviatura).trim();
-  const { error } = await cliente.schema("app").rpc("fn_mesa_guardar_servicio", {
+  const { data, error } = await cliente.schema("app").rpc("fn_mesa_guardar_servicio", {
     p_servicio_hospital: d.servicioHospitalId,
     p_datos: p as never,
     p_version: version(d.version),
+    p_visto: d.visto as Json | undefined,
+    p_clave: d.clave,
   });
   if (error) return fallo(error);
-  return { ok: true, avisos: [] };
+  return {
+    ok: true,
+    avisos: [],
+    cambio: (data as { cambio?: boolean } | null)?.cambio === true,
+  };
 }
