@@ -13,6 +13,9 @@
  * Teclado: ← → (↑ ↓ en el riel) cambian de paciente; V visto; P pendiente; I sigue igual; 1 2 3
  * cambian de sección; H historial; Enter completa (o abre) el primer pendiente; Esc sale.
  * Movimiento reducido: el cambio de tarjeta es instantáneo.
+ * Quien se está viendo se queda en pantalla aunque egrese o lo reasignen, con lo escrito, hasta que la
+ * persona escoja a otro: ninguna tecla, botón ni hoja cae en el siguiente. Si egresó, se dice y los
+ * atajos no hacen nada, salvo las flechas (escoger).
  * La dirección lleva al paciente actual (`?paciente=`): «atrás» o la pastilla regresan a él.
  *
  * En vivo (u4; Ángel, 4 dic): lo que otra persona del servicio cambia aparece solo en 1–2 s
@@ -42,7 +45,14 @@ import {
   umbralEsperaCama,
   firmaDeAntecedentes,
 } from "@/lib/dominio/censo";
-import { cambiosDePase, firmasDePendientes, SIN_CAMBIOS } from "@/lib/dominio/pase/en-vivo";
+import {
+  alDia,
+  cambiosDePase,
+  conElQueSeVe,
+  firmasDePendientes,
+  SIN_CAMBIOS,
+  yaEgreso,
+} from "@/lib/dominio/pase/en-vivo";
 import {
   esMio,
   filtrarPase,
@@ -215,7 +225,7 @@ function PaseDeEstaVisita({
         new Set(censo.pacientes.filter((p) => !vistoMio(p.estancia_id)).map((p) => p.estancia_id)),
       );
   }
-  const lista = useMemo(
+  const deLaLectura = useMemo(
     () =>
       filtrarPase(censo.pacientes, filtro, {
         yo,
@@ -224,7 +234,17 @@ function PaseDeEstaVisita({
       }),
     [censo.pacientes, filtro, yo, vistoMio, congelados],
   );
-  const faltan = lista.filter((p) => !vistoMio(p.estancia_id)).length;
+  // Lo que se pinta: los de la lectura y quien se está viendo, aunque ya no venga en ella (más abajo).
+  const [enLista, setEnLista] = useState<readonly PacienteDelCenso[]>(deLaLectura);
+  const lista = useMemo(() => alDia(enLista, censo.pacientes), [enLista, censo.pacientes]);
+  if (lista !== enLista) setEnLista(lista);
+  const internados = useMemo(
+    () => new Set(censo.pacientes.map((p) => p.estancia_id)),
+    [censo.pacientes],
+  );
+  const faltan = lista.filter(
+    (p) => internados.has(p.estancia_id) && !vistoMio(p.estancia_id),
+  ).length;
 
   // ── Paciente actual (lista.length = la tarjeta del final) ──
   // Datos frescos con otros pacientes en la lista (ingresó, egresó, se reasignó): se sigue en el
@@ -242,6 +262,7 @@ function PaseDeEstaVisita({
   );
   const actual: PacienteDelCenso | null = lista[indice] ?? null;
   const alFinal = indice >= lista.length;
+  const egresado = actual !== null && !internados.has(actual.estancia_id);
 
   // La dirección y la pastilla «Volver al pase» siguen al paciente actual.
   const ruta = usePathname();
@@ -267,7 +288,8 @@ function PaseDeEstaVisita({
 
   // ── Ficha encima y «＋ Pendiente» ──
   const [fichaDe, setFichaDe] = useState<string | null>(null);
-  const ficha = fichaDe ? (censo.pacientes.find((p) => p.estancia_id === fichaDe) ?? null) : null;
+  const deLaFicha = (p: PacienteDelCenso) => p.estancia_id === fichaDe;
+  const ficha = lista.find(deLaFicha) ?? censo.pacientes.find(deLaFicha) ?? null;
   const [agregando, setAgregando] = useState(false);
   // Lo ya escrito en el renglón de agregar del pase, al pedir «más opciones».
   const [textoAgregar, setTextoAgregar] = useState<string | undefined>(undefined);
@@ -277,10 +299,10 @@ function PaseDeEstaVisita({
   }, []);
   // «Dar de alta» (0530): a la vista solo con el paciente al corriente (Ángel, 4-dic).
   const [paraCuando, setParaCuando] = useState(false);
-  const altaALaVista = !!actual && !alFinal && darDeAltaALaVista(actual, piso.oculto);
+  const altaALaVista = !!actual && !alFinal && !egresado && darDeAltaALaVista(actual, piso.oculto);
   // «Iniciar protocolo quirúrgico» (t5): la misma regla que la ficha (en evolución, sin operarse y
   // sin nada del protocolo abierto). Al volver del embudo, el pase sigue en este paciente.
-  const protocoloALaVista = !!actual && !alFinal && iniciarProtocoloALaVista(actual);
+  const protocoloALaVista = !!actual && !alFinal && !egresado && iniciarProtocoloALaVista(actual);
   // ── Galería del teléfono ──
   const telefono = ancho === false;
   // «Visto» espera un momento a que entre la tarjeta siguiente; moverse a mano termina esa espera.
@@ -294,6 +316,7 @@ function PaseDeEstaVisita({
     carril,
     irA: llevarA,
     aLaVista,
+    alQuedarQuieto,
   } = useCarril({
     activo: telefono,
     lista: claveLista,
@@ -303,6 +326,20 @@ function PaseDeEstaVisita({
     setIndice,
     alTocar: sinEspera,
   });
+  // Lo de la lectura entra antes de pintar, sin quitar a quien se está viendo. Con el carril en
+  // movimiento espera a que se detenga: quitar o meter a alguien ahí cambiaba la tarjeta bajo el dedo.
+  const destino = useMemo(
+    () => conElQueSeVe(lista, deLaLectura, actual?.estancia_id ?? null),
+    [lista, deLaLectura, actual?.estancia_id],
+  );
+  const [vuelta, setVuelta] = useState(0);
+  useLayoutEffect(() => {
+    if (destino.length === lista.length && destino.every((p, i) => p === lista[i])) return;
+    const dejar = alQuedarQuieto(() => setVuelta((v) => v + 1));
+    if (dejar) return dejar;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- depende de si el carril se mueve
+    setEnLista(destino);
+  }, [destino, lista, alQuedarQuieto, vuelta]);
   const avanzar = useCallback(
     (n: number, instantaneo = false) =>
       llevarA(Math.max(0, Math.min(lista.length, n)), instantaneo),
@@ -337,7 +374,7 @@ function PaseDeEstaVisita({
       avanzar(0);
       return;
     }
-    if (vistoMio(p.estancia_id)) {
+    if (egresado || vistoMio(p.estancia_id)) {
       avanzar(indice + 1);
       return;
     }
@@ -374,7 +411,7 @@ function PaseDeEstaVisita({
       },
       quitarLocal,
     );
-  }, [lista, indice, avanzar, aLaVista, vistoMio, ancho, piso]);
+  }, [lista, indice, egresado, avanzar, aLaVista, vistoMio, ancho, piso]);
 
   const deshacerVisto = useCallback(
     (p: PacienteDelCenso) => {
@@ -419,6 +456,7 @@ function PaseDeEstaVisita({
     });
     setCongelados(nuevos);
     setFiltro(f);
+    setEnLista(siguiente);
     const i = id ? siguiente.findIndex((p) => p.estancia_id === id) : -1;
     ponerEn(
       siguiente.map((p) => p.estancia_id),
@@ -452,9 +490,11 @@ function PaseDeEstaVisita({
         if ((e.key === "ArrowUp" || e.key === "ArrowDown") && t?.closest("[data-caja-desplaza]"))
           return;
         e.preventDefault();
+        if (egresado && e.repeat) return;
         irA(indice + (siguiente ? 1 : -1));
         return;
       }
+      if (egresado) return;
       const tecla = e.key.toLowerCase();
       if (tecla === "v") {
         e.preventDefault();
@@ -472,13 +512,15 @@ function PaseDeEstaVisita({
         if (panel) panel.focus({ preventScroll: true });
         else setSeccion("historial");
       } else if (tecla === "i") {
+        if (e.repeat) return;
         const b = tarjeta()?.querySelector<HTMLElement>("[data-sigue-igual] button");
         if (b) {
           e.preventDefault();
           b.click();
         }
       } else if (e.key === "Enter") {
-        if (t?.closest("button, a")) return;
+        // Dejarla apretada no completa uno tras otro.
+        if (e.repeat || t?.closest("button, a")) return;
         const b = tarjeta()?.querySelector<HTMLElement>("[data-renglon-accion]");
         if (b) {
           e.preventDefault();
@@ -501,6 +543,7 @@ function PaseDeEstaVisita({
     zona,
     variante,
     actual: i === indice,
+    egresado: !internados.has(p.estancia_id),
     seccion,
     alSeccion: setSeccion,
     alAbrirFicha: () => setFichaDe(p.estancia_id),
@@ -560,7 +603,7 @@ function PaseDeEstaVisita({
     >
       {alFinal
         ? "Volver al inicio"
-        : actual && vistoMio(actual.estancia_id)
+        : actual && (egresado || vistoMio(actual.estancia_id))
           ? "Siguiente ›"
           : "Visto ›"}
     </Boton>
@@ -570,7 +613,7 @@ function PaseDeEstaVisita({
       variante="gris"
       data-agregar-pase=""
       onClick={() => abrirAgregar()}
-      disabled={!actual}
+      disabled={!actual || egresado}
       className={clase}
       aria-keyshortcuts="P"
     >
@@ -615,7 +658,7 @@ function PaseDeEstaVisita({
 
   const vivo = (
     <p role="status" aria-live="polite" className="sr-only">
-      {aviso}
+      {egresado && actual ? yaEgreso(actual.paciente.nombre) : aviso}
     </p>
   );
 
@@ -848,6 +891,7 @@ function PaseDeEstaVisita({
           abierto={agregando}
           alCerrar={() => setAgregando(false)}
           p={actual}
+          egresado={egresado}
           textoInicial={textoAgregar}
         />
       ) : null}
@@ -866,7 +910,7 @@ function Tira({
   vistoMio,
   alIr,
 }: {
-  lista: PacienteDelCenso[];
+  lista: readonly PacienteDelCenso[];
   indice: number;
   faltan: number;
   vistoMio: (id: string) => VistoLocal | null;
@@ -937,7 +981,7 @@ function FinDelPase({
   alIr,
   total,
 }: {
-  lista: PacienteDelCenso[];
+  lista: readonly PacienteDelCenso[];
   vistoMio: (id: string) => VistoLocal | null;
   alIr: (i: number) => void;
   total: number;
