@@ -18,7 +18,7 @@ export type TurnoLaboral = "matutino" | "vespertino" | "nocturno" | "jornada_acu
 /** Grado de residencia: R1 a R8 (ortopedia llega a R4; otras especialidades, a R5–R8). */
 export type Grado = "R1" | "R2" | "R3" | "R4" | "R5" | "R6" | "R7" | "R8";
 export type ActividadSemanal = "quirofano" | "consulta";
-export type TipoAusencia = "vacaciones" | "incapacidad" | "permiso" | "comision" | "otro";
+export type TipoAusencia = "vacaciones" | "incapacidad" | "permiso" | "comision" | "curso" | "otro";
 
 export const TIPOS_PERSONAL: Record<TipoPersonal, string> = {
   jefe: "Jefe de servicio",
@@ -44,6 +44,7 @@ export const TIPOS_AUSENCIA: Record<TipoAusencia, string> = {
   incapacidad: "Incapacidad",
   permiso: "Permiso",
   comision: "Comisión",
+  curso: "Curso o congreso",
   otro: "Otra ausencia",
 };
 
