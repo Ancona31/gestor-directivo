@@ -53,7 +53,7 @@ begin
   assert x -> 0 -> 'persona' = 'null' and x -> 0 -> 'telefono' is null, x::text;
   assert x -> 0 -> 'cirugia' ->> 'estado' = 'suspendida' and x -> 0 -> 'cirugia' -> 'faltan' = '["lab"]' and x -> 0 -> 'cirugia' ->> 'medico' is not null
      and x -> 0 -> 'cirugia' ->> 'desde' = (current_date - 40)::text, x::text;
-  assert app.fn_contestar_suspendida(pg_temp.id_de('a'), null, 'Le llamamos hoy') = '{"otro": true}' and x -> 0 -> 'varios' = 'false';
+  assert app.fn_contestar_suspendida(pg_temp.id_de('a'), null, 'Le llamamos hoy') = '{"otro": true}';
 end $$;
 reset role;
 
@@ -94,14 +94,17 @@ begin
   assert pg_temp.de('b') -> 'respuesta' = 'null' and pg_temp.de('e') -> 'respuesta' = 'null', 'solo le llega donde se le escribió';
 end $$;
 
--- ── Si coincide más de una persona, no se elige a nadie ───────────────────────
+-- ── Entró dos veces, aparte: cuenta la última, y lo escrito le llega solo a esa ──
+savepoint dos;
 do $$
 declare
-  v uuid := (app.atencion_entrar(pg_temp.canal('a'), 'Luna María Gaviota', '1234567890', 'XAAX900101MYNXXX1' || app.digito_verificador_curp('XAAX900101MYNXXX1'), '10.0.0.9') ->> 'persona')::uuid;
+  v uuid := (app.atencion_entrar(pg_temp.canal('a'), 'Luna María', '1234567890', 'XAAX900101MYNXXX1' || app.digito_verificador_curp('XAAX900101MYNXXX1'), '10.0.0.9') ->> 'persona')::uuid;
 begin
   insert into visto values ('otra', v);
   assert v <> (select id from visto where que = 'a');
-  update public.atencion_personas set telefono = '5550000066' where id = v;
+  set local session_replication_role = replica;
+  update public.atencion_personas set telefono = '5550000066', actualizado_en = now() + interval '1 minute' where id = v;
+  set local session_replication_role = origin;
 end $$;
 select pg_temp.entrar('a', 'jefe');
 set local role authenticated;
@@ -109,18 +112,18 @@ do $$
 declare
   x jsonb := app.atencion_suspendidas() -> 0;
 begin
-  assert x -> 'persona' = 'null' and x -> 'varios' = 'true' and x -> 'telefono' is null and x -> 'respuesta' = 'null', x::text;
-  assert app.fn_contestar_suspendida(pg_temp.id_de('a'), (select id from visto where que = 'a'), 'Venga mañana', 'Le llamamos hoy') = '{"otro": true}';
-  assert app.fn_contestar_suspendida(pg_temp.id_de('a'), (select id from visto where que = 'otra'), 'Venga mañana') = '{"otro": true}';
+  assert x ->> 'persona' = (select id::text from visto where que = 'otra') and x ->> 'telefono' = '5550000066' and x -> 'respuesta' = 'null', x::text;
+  assert app.fn_contestar_suspendida(pg_temp.id_de('a'), (select id from visto where que = 'a'), 'Venga mañana', 'Le llamamos hoy') = '{"otro": true}', 'ya no es a quien veía';
+  assert app.fn_contestar_suspendida(pg_temp.id_de('a'), (select id from visto where que = 'otra'), 'Venga mañana') = '{"listo": true}';
 end $$;
 select pg_temp.entrar('b', 'jefe');
-do $$ begin assert app.atencion_suspendidas() -> 0 -> 'varios' = 'false', 'en el otro hospital solo entró una'; end $$;
+do $$ begin assert app.atencion_suspendidas() -> 0 ->> 'telefono' = '5550000099', 'en el otro hospital sigue la suya'; end $$;
 reset role;
 do $$
 begin
-  assert app.atencion_inicio(pg_temp.canal('a'), (select id from visto where que = 'otra')) -> 'respuesta' = 'null' and pg_temp.de('a') -> 'respuesta' ->> 'texto' = 'Le llamamos hoy';
-  delete from public.atencion_personas where id = (select id from visto where que = 'otra');
+  assert app.atencion_inicio(pg_temp.canal('a'), (select id from visto where que = 'otra')) -> 'respuesta' ->> 'texto' = 'Venga mañana' and pg_temp.de('a') -> 'respuesta' ->> 'texto' = 'Le llamamos hoy';
 end $$;
+rollback to dos;
 
 -- Lo que se dijo de otra cirugía suya no cuenta para esta.
 update public.atencion_casos set cirugia_id = null;
@@ -147,26 +150,21 @@ begin
 end $$;
 rollback to traslado;
 
--- ── Falleció con otro expediente suyo: ni cómo va, ni su contacto, ni se le escribe ──
-savepoint defuncion;
+-- ── Con dos expedientes que coinciden no se sabe cuál es: se ve cómo va, sin contacto, y no se le escribe ──
+savepoint dos_expedientes;
 set local session_replication_role = replica;
-update public.pacientes o set unidad_id = x.unidad_id, nombre_completo = x.nombre_completo, nss = x.nss, agregado = '1F1990PE', curp = null, fecha_nacimiento = '1990-01-01', fusionado_en_id = null
+update public.pacientes o set unidad_id = x.unidad_id, nombre_completo = x.nombre_completo, nss = x.nss, agregado = '1F1990PE', fusionado_en_id = null
   from public.pacientes x where x.id = pg_temp.id_de('a') and o.id = pg_temp.id_de('e');
 set local session_replication_role = origin;
 select pg_temp.entrar('a', 'jefe');
 do $$
 declare x jsonb := app.atencion_suspendidas() -> 0;
 begin
-  assert x -> 'cirugia' ->> 'estado' = 'suspendida' and x ->> 'telefono' = '5550000014', 'con dos expedientes y vivo, igual que antes: ' || x;
-  set local session_replication_role = replica;
-  update public.estancias set unidad_id = pg_temp.id_de('a'), paciente_id = pg_temp.id_de('e'), invalidada_en = null, egreso_en = now(), egreso_tipo = 'defuncion' where id = pg_temp.id_de('e');
-  set local session_replication_role = origin;
-  x := app.atencion_suspendidas() -> 0;
-  assert x -> 'cirugia' = 'null' and x -> 'persona' = 'null' and x -> 'telefono' is null, x::text;
-  assert app.fn_contestar_suspendida(pg_temp.id_de('a'), (select id from visto where que = 'a'), 'Venga mañana', 'Le llamamos hoy') = '{"cerrado": true}', 'no se le escribe';
+  assert x -> 'cirugia' ->> 'estado' = 'suspendida' and x -> 'persona' = 'null' and x -> 'telefono' is null, x::text;
+  assert app.fn_contestar_suspendida(pg_temp.id_de('a'), (select id from visto where que = 'a'), 'Venga mañana', 'Le llamamos hoy') = '{"otro": true}';
 end $$;
 reset role;
-rollback to defuncion;
+rollback to dos_expedientes;
 
 -- ── Falleció: su página no enseña lo de antes, no se le escribe ni saca turno; si se corrige, todo vuelve ──
 savepoint cerrada;
@@ -234,26 +232,21 @@ select pg_temp.entrar('a', 'jefe');
 set local role authenticated;
 do $$ begin assert app.fn_contestar_caso((select id from visto where que = 'caso a'), 'Venga mañana') = '{"listo": true}'; end $$;
 reset role;
--- Sin CURP ni fecha de nacimiento en el expediente, que es lo de casi todos: también se cierra, si nada lo contradice.
+-- Sin CURP ni fecha de nacimiento en el expediente, que es lo de casi todos: también se cierra, con el nombre basta.
 select pg_temp.egresa('defuncion');
-create function pg_temp.con_expediente(p_curp text, p_nacio date, p_agregado text) returns boolean language plpgsql as $$
+create function pg_temp.con_expediente(p_nombre text) returns boolean language plpgsql as $$
 declare p public.atencion_personas;
 begin
   set local session_replication_role = replica;
-  update public.pacientes set curp = p_curp, fecha_nacimiento = p_nacio, agregado = p_agregado where id = pg_temp.id_de('a');
+  update public.pacientes set nombre_completo = p_nombre, curp = null, fecha_nacimiento = null where id = pg_temp.id_de('a');
   set local session_replication_role = origin;
   select * into p from public.atencion_personas where id = (select id from visto where que = 'a');
   return app.atencion_fallecio(p);
 end $$;
 do $$
-declare v_curp text := (select curp from public.atencion_personas where id = (select id from visto where que = 'a'));
 begin
-  assert pg_temp.con_expediente(null, null, '1F1990OR') and pg_temp.con_expediente(v_curp, null, '1F1960OR');
-  assert not pg_temp.con_expediente(null, null, '1F1960OR'), 'se llama igual, pero nació otro año';
-  assert not pg_temp.con_expediente(null, null, '1M1990OR'), 'se llama igual, pero es hombre';
-  assert not pg_temp.con_expediente(null, '1990-01-02', '1F1990OR'), 'nació otro día';
-  assert not pg_temp.con_expediente('XEBX900101MYNXXX0' || app.digito_verificador_curp('XEBX900101MYNXXX0'), '1990-01-01', '1F1990OR'), 'tiene otra CURP';
-  perform pg_temp.con_expediente(null, null, '1F1990OR');
+  assert not pg_temp.con_expediente('PINTO LUNA MARÍA'), 'es otra';
+  assert pg_temp.con_expediente('GAVIOTA LUNA MARÍA');
 end $$;
 do $$
 declare x jsonb := pg_temp.de('a');

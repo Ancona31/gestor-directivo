@@ -1,4 +1,4 @@
-import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { codigoDeSqlstate } from "@/lib/datos/errores";
 import {
   errorDeCorreo,
@@ -27,6 +27,8 @@ import { comoBytea, esFaltaDePimienta, pimientas } from "./pimienta";
  *  - El QR de la tele es esa dirección más el sello del día: vale solo esa fecha del hospital. Es lo único que deja sacar turno.
  *  - Al entrar, el servidor firma quién es y con qué QR llegó. Esa sesión vive en la pestaña y vence sola; quien la cambie, o
  *    la lleve a otra dirección, no entra.
+ *
+ *  - El aparato lleva un valor al azar (1456); la base guarda solo su sha256.
  *
  * Sin ids libres: PRIMERO la forma del token y que su dirección abra; el id del paciente sale solo de lo firmado. La base
  * comprueba después que sea de ese servicio.
@@ -78,6 +80,11 @@ export async function qrDelDia(tele: string, hoy: string, origen: string): Promi
   );
 }
 
+const APARATO = /^[A-Za-z0-9_-]{43}$/;
+/** El que ya traía ese aparato, o uno nuevo. */
+export const delAparato = (valor: string | undefined) =>
+  valor && APARATO.test(valor) ? valor : randomBytes(32).toString("base64url");
+
 interface Sesion {
   /** Null: abrió, pero todavía no dice quién es. */
   persona: string | null;
@@ -115,6 +122,7 @@ const DEMASIADAS = "Se intentó muchas veces. Vuelva a intentar más tarde.";
 export async function atenderAlPaciente(
   p: PeticionDelPaciente,
   ip: string | null,
+  aparato: string,
 ): Promise<RespuestaAlPaciente> {
   if (!TOKEN_ENLACE.test(p.token)) return cerrada("no_disponible");
   const app = clientePrivilegiado().schema("app");
@@ -182,6 +190,7 @@ export async function atenderAlPaciente(
       p_nss: p.datos.afiliacion,
       p_curp: p.datos.curp,
       p_ip,
+      p_aparato: comoBytea(createHash("sha256").update(aparato).digest()),
     });
     persona = (r.data as { persona?: string } | null)?.persona ?? null;
     return segun(r, NO_ENTRO);

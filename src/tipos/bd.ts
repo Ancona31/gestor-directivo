@@ -273,7 +273,7 @@ export type Database = {
         isSetofReturn: false
       } },
 "atencion_entrar":
-{ Args: { "p_canal": string,"p_curp": string,"p_ip": string,"p_nombre": string,"p_nss": string }; Returns: Json
+{ Args: { "p_aparato"?: string,"p_canal": string,"p_curp": string,"p_ip": string,"p_nombre": string,"p_nss": string }; Returns: Json
                            },
 "atencion_escribir":
 { Args: { "p_canal": string,"p_con_turno": boolean,"p_motivo": Database["public"]['Enums']["motivo_turno"],"p_persona": string,"p_texto": string }; Returns: Json
@@ -286,6 +286,9 @@ export type Database = {
                            },
 "atencion_inicio":
 { Args: { "p_canal": string,"p_persona": string }; Returns: Json
+                           },
+"atencion_las_mismas":
+{ Args: { "p": Omit<Database["public"]['Tables']["atencion_personas"]['Row'], Database["public"]['Tables']["atencion_personas"]['ComputedFields']> }; Returns: string[]
                            },
 "atencion_pacientes_de":
 { Args: { "p": Omit<Database["public"]['Tables']["atencion_personas"]['Row'], Database["public"]['Tables']["atencion_personas"]['ComputedFields']> }; Returns: string[]
@@ -4627,6 +4630,9 @@ export type Database = {
               "agregado": string,"archivos": number,"cirugia_id": string,"diagnostico": string,"diagnostico_cie10": string,"edad": number,"enviada_el": string,"espera_dias_habiles": number,"estado": Database["public"]['Enums']["estado_cirugia"],"incapacidad_inicio": string,"incapacidad_tipo": string,"nss": string,"paciente": string,"prioritaria": boolean,"procedimiento": string,"procedimiento_cie9": string,"programada": Json,"prolongada": boolean,"retiro": Json,"ruta": string,"solicitud_id": string,"suspension": Json
             }[]
                            },
+"mismo_nombre":
+{ Args: { "p_otro": string,"p_uno": string }; Returns: boolean
+                           },
 "moderador":
 { Args: Record<PropertyKey, never>; Returns: Database["public"]['Tables']["personal"]['Row']
                           SetofOptions: {
@@ -4809,6 +4815,9 @@ export type Database = {
 "nombre_busqueda":
 { Args: { "t": string }; Returns: string
                            },
+"nombre_clave":
+{ Args: { "t": string }; Returns: string
+                           },
 "nombre_coincide":
 { Args: { "p_nombre": string,"p_palabras": (string)[] }; Returns: boolean
                            },
@@ -4829,6 +4838,9 @@ export type Database = {
                            },
 "nombre_oficial_cie9":
 { Args: { "p_cie9": string }; Returns: string
+                           },
+"nombre_palabras":
+{ Args: { "t": string }; Returns: (string)[]
                            },
 "nombre_para_la_tele":
 { Args: { "p_nombre": string }; Returns: string
@@ -7083,14 +7095,14 @@ isOneToOne: false
                   ]
                 },"atencion_personas": {
                   Row: {
-                    "actualizado_en": string,"agregado": string | null,"correo": string | null,"creado_en": string,"curp": string,"id": string,"nombre": string,"nombre_clave": string,"nss": string,"servicio_id": string,"telefono": string | null,"telefono_antes": string | null,"unidad_id": string
+                    "actualizado_en": string,"agregado": string | null,"aparato": string | null,"correo": string | null,"creado_en": string,"curp": string,"id": string,"nombre": string,"nombre_clave": string,"nss": string,"servicio_id": string,"telefono": string | null,"telefono_antes": string | null,"turno_id": string | null,"unidad_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "actualizado_en"?: string,"agregado"?: string | null,"correo"?: string | null,"creado_en"?: string,"curp": string,"id"?: string,"nombre": string,"nombre_clave": string,"nss": string,"servicio_id": string,"telefono"?: string | null,"telefono_antes"?: string | null,"unidad_id": string
+                    "actualizado_en"?: string,"agregado"?: string | null,"aparato"?: string | null,"correo"?: string | null,"creado_en"?: string,"curp": string,"id"?: string,"nombre": string,"nombre_clave": string,"nss": string,"servicio_id": string,"telefono"?: string | null,"telefono_antes"?: string | null,"turno_id"?: string | null,"unidad_id": string
                   }
                   Update: {
-                    "actualizado_en"?: string,"agregado"?: string | null,"correo"?: string | null,"creado_en"?: string,"curp"?: string,"id"?: string,"nombre"?: string,"nombre_clave"?: string,"nss"?: string,"servicio_id"?: string,"telefono"?: string | null,"telefono_antes"?: string | null,"unidad_id"?: string
+                    "actualizado_en"?: string,"agregado"?: string | null,"aparato"?: string | null,"correo"?: string | null,"creado_en"?: string,"curp"?: string,"id"?: string,"nombre"?: string,"nombre_clave"?: string,"nss"?: string,"servicio_id"?: string,"telefono"?: string | null,"telefono_antes"?: string | null,"turno_id"?: string | null,"unidad_id"?: string
                   }
                   Relationships: [
                     {
@@ -7105,6 +7117,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "servicios"
       referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "atencion_personas_turno"
+      columns: ["turno_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "turnos"
+      referencedColumns: ["id","servicio_id"]
     },{
       foreignKeyName: "atencion_personas_unidad_id_fkey"
       columns: ["unidad_id"]

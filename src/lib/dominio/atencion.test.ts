@@ -8,6 +8,7 @@ import {
   esperaDe,
   filtroDe,
   leerAtencion,
+  juntas,
   leerSuspendidos,
   porMedico,
   leerTele,
@@ -161,6 +162,17 @@ describe("el jefe", () => {
       ["Beto", 2],
       ["Ana", 1],
     ]);
+    // Dos del mismo paciente el mismo día: un renglón, y cuentan como una.
+    const [tres, dos, una] = quejas.mes;
+    const mes = [{ ...tres, grupo: una.id }, dos, una];
+    expect(juntas(mes).map((g) => g.map((x) => x.folio))).toEqual([
+      ["2026-1", "2026-3"],
+      ["2026-2"],
+    ]);
+    expect(porMedico(mes).map((m) => [m.medico, m.cuantas])).toEqual([
+      ["Ana", 1],
+      ["Beto", 1],
+    ]);
   });
 
   it("quien busca su fecha: cuánto lleva, si está listo y cuántas veces la pidió", () => {
@@ -199,7 +211,7 @@ describe("el jefe", () => {
     ]);
     expect(b.suspension).toEqual({
       ...{ fecha: "2026-12-28", de: "Piso, cama 7", causa: "Sin insumos\nPlaca" },
-      ...{ detiene: "Todavía no está listo", persona: "p", varios: false },
+      ...{ detiene: "Todavía no está listo", persona: "p" },
     });
     expect(a).toMatchObject({ telefono: null, nombre: "Prueba a" });
     expect(a.suspension).toMatchObject({ de: "Consulta externa", detiene: null, persona: null });

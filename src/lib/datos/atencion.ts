@@ -23,6 +23,7 @@ import {
   type Salida,
   type SesionJefe,
 } from "./jefatura/comun";
+import { codigoDeSqlstate } from "./errores";
 import type { SuspendidaBd } from "./quirofano/cierre";
 import { guardarConfiguracion } from "./jefatura/configuracion";
 
@@ -42,7 +43,7 @@ export async function leerAtencion(
     cliente.schema("app").rpc("atencion_suspendidas"),
   ]);
   const falla = error ?? cola.error ?? suyos.error;
-  if (falla) throw new Error(`No se pudieron leer los turnos: ${falla.message}`);
+  if (falla) throw new Error(`No se pudieron leer los turnos: ${codigoDeSqlstate(falla.code)}`);
   const atencion = leer(data, direccion);
   const lista = (cola.data ?? []) as unknown as SuspendidaBd[];
   return { ...atencion, suspendidos: leerSuspendidos(lista, suyos.data, atencion.hoy) };
@@ -173,7 +174,7 @@ export async function contestarCaso({ cliente }: SesionJefe, c: ContestarCaso): 
     );
   if (queda.otro)
     return malRefrescando(
-      "No se envió: entró otra persona con los datos de este paciente. Confirma quién es en su expediente.",
+      "No se envió: los datos de este paciente cambiaron. Abre el caso otra vez y revisa a quién le escribes.",
     );
   if (queda.choque)
     return malRefrescando(
