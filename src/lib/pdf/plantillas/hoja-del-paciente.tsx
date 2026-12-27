@@ -3,8 +3,18 @@ import type { ReactNode } from "react";
 import type { Hoja } from "@/lib/dominio/atencion-incapacidad";
 import { FUENTE, PESO } from "../tipografia";
 
-/** 1 em de la maqueta en la hoja impresa: 2.05 % del ancho de una carta. */
-const EM = 12.5;
+/** La letra: de 12.5, o un poco menor si todo es muy largo, para que siempre sea una sola hoja. */
+const letraDe = (h: Hoja) =>
+  [
+    h.institucion,
+    h.hospital,
+    h.servicio,
+    h.medico,
+    h.paciente,
+    ...h.datos.map((d) => d.valor),
+  ].join("").length > 550
+    ? 11.5
+    : 12.5;
 const NEGRO = "#000000";
 const RAYA = `0.9 solid ${NEGRO}`;
 
@@ -19,6 +29,7 @@ export function HojaDelPaciente({
   hoja: Hoja;
   logos: { principal: string | null; secundario: string | null };
 }) {
+  const EM = letraDe(h);
   const uno = logos.principal ?? logos.secundario;
   const dos = logos.principal && logos.secundario;
   const alineado = uno && !dos ? "left" : "center";
@@ -46,7 +57,7 @@ export function HojaDelPaciente({
             borderBottom: `1.9 solid ${NEGRO}`,
           }}
         >
-          {uno ? <Logo src={uno} /> : null}
+          {uno ? <Logo em={EM} src={uno} /> : null}
           <View style={{ flex: 1, gap: 0.2 * EM, textAlign: alineado }}>
             {h.institucion ? (
               <Text
@@ -74,7 +85,7 @@ export function HojaDelPaciente({
               {`Servicio de ${h.servicio}`}
             </Text>
           </View>
-          {dos ? <Logo src={logos.secundario!} /> : null}
+          {dos ? <Logo em={EM} src={logos.secundario!} /> : null}
         </View>
         <Text
           style={{
@@ -87,8 +98,8 @@ export function HojaDelPaciente({
           {h.titulo}
         </Text>
         <View style={{ flexDirection: "row", border: RAYA }}>
-          <Dato rotulo="Folio" valor={h.folio} estilo={{ flex: 1 }} />
-          <Dato rotulo="Fecha" valor={h.fecha} estilo={{ flex: 1, borderLeft: RAYA }} />
+          <Dato em={EM} rotulo="Folio" valor={h.folio} estilo={{ flex: 1 }} />
+          <Dato em={EM} rotulo="Fecha" valor={h.fecha} estilo={{ flex: 1, borderLeft: RAYA }} />
         </View>
         <View>
           <B>{h.medico}</B>
@@ -100,7 +111,7 @@ export function HojaDelPaciente({
         </Text>
         <View style={{ border: RAYA }}>
           {h.datos.map((d, i) => (
-            <Dato key={d.rotulo} {...d} estilo={i ? { borderTop: RAYA } : {}} />
+            <Dato em={EM} key={d.rotulo} {...d} estilo={i ? { borderTop: RAYA } : {}} />
           ))}
         </View>
         <View style={{ marginTop: 0.4 * EM, textAlign: "center" }}>
@@ -141,33 +152,35 @@ export function HojaDelPaciente({
 const B = ({ children }: { children: ReactNode }) => (
   <Text style={{ fontWeight: PESO.semi }}>{children}</Text>
 );
-const Logo = ({ src }: { src: string }) => (
+const Logo = ({ em, src }: { em: number; src: string }) => (
   // eslint-disable-next-line jsx-a11y/alt-text -- Image de react-pdf no admite alt
   <Image
     src={src}
-    style={{ width: 5.4 * EM, height: 5.4 * EM, objectFit: "contain", flexShrink: 0 }}
+    style={{ width: 5.4 * em, height: 5.4 * em, objectFit: "contain", flexShrink: 0 }}
   />
 );
 const Dato = ({
+  em,
   rotulo,
   valor,
   estilo,
 }: {
+  em: number;
   rotulo: string;
   valor: string;
   estilo: { flex?: number; borderLeft?: string; borderTop?: string };
 }) => (
   <View
     style={{
-      paddingTop: 0.24 * EM,
-      paddingHorizontal: 0.7 * EM,
-      paddingBottom: 0.34 * EM,
+      paddingTop: 0.24 * em,
+      paddingHorizontal: 0.7 * em,
+      paddingBottom: 0.34 * em,
       ...estilo,
     }}
   >
     <Text
       style={{
-        fontSize: 0.7 * EM,
+        fontSize: 0.7 * em,
         fontWeight: PESO.semi,
         lineHeight: 1.4,
         letterSpacing: 0.35,

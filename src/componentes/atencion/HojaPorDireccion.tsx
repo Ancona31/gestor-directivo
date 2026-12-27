@@ -1,12 +1,23 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Boton, clasesBoton } from "@/componentes/ui";
 import type { Hoja, LaHoja } from "@/lib/dominio/atencion-incapacidad";
 import "./hoja.css";
 
 const API = "/api/atencion/documento";
 const PACIENCIA_MS = 15_000;
+
+const leer = (token: string): Promise<LaHoja | "sin red"> =>
+  fetch(API, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ token }),
+    cache: "no-store",
+    signal: AbortSignal.timeout(PACIENCIA_MS),
+  })
+    .then(async (r) => (r.ok ? ((await r.json()) as { hoja: LaHoja }).hoja : "sin red"))
+    .catch(() => "sin red");
 
 /**
  * La hoja de un paciente, por su dirección: en su teléfono y al abrir el código. Se descarga en PDF, tamaño carta, o se imprime
@@ -15,23 +26,15 @@ const PACIENCIA_MS = 15_000;
 export function HojaPorDireccion({ token }: { token: string }) {
   const [la, setLa] = useState<LaHoja | "sin red" | null>(null);
 
-  const leer = useCallback(async () => {
-    setLa(
-      await fetch(API, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ token }),
-        cache: "no-store",
-        signal: AbortSignal.timeout(PACIENCIA_MS),
-      })
-        .then(async (r) => (r.ok ? ((await r.json()) as { hoja: LaHoja }).hoja : "sin red"))
-        .catch(() => "sin red" as const),
-    );
-  }, [token]);
   useEffect(() => {
-    // La pantalla queda igual hasta que contesta.
-    void leer();
-  }, [leer]);
+    let vigente = true;
+    void leer(token).then((r) => {
+      if (vigente) setLa(r);
+    });
+    return () => {
+      vigente = false;
+    };
+  }, [token]);
 
   if (la === null) return <div aria-busy="true" className="min-h-96" />;
   if (la === "sin red")
@@ -40,7 +43,7 @@ export function HojaPorDireccion({ token }: { token: string }) {
         <p className="text-cuerpo text-texto-secundario">
           No se pudo abrir. Revise su internet y vuelva a intentar.
         </p>
-        <Boton variante="gris" ancho="completo" onClick={() => void leer()}>
+        <Boton variante="gris" ancho="completo" onClick={() => void leer(token).then(setLa)}>
           Volver a intentar
         </Boton>
       </div>

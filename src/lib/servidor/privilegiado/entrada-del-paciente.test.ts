@@ -55,6 +55,8 @@ describe("la entrada del paciente (1621)", () => {
         atencion_inicio: { nombre: datos.nombre, telefono: "0014", hoy: base.hoy, quedan: 0 },
         atencion_contacto: { estado: "listo" },
         atencion_escribir: { estado: "listo", turno: 3 },
+        atencion_turno_incapacidad: { estado: "listo", turno: 4 },
+        atencion_comprobante: { estado: "listo" },
       }[nombre],
     }));
     return () => {
@@ -143,6 +145,55 @@ describe("la entrada del paciente (1621)", () => {
     rpc.mockImplementationOnce(async () => ({ data: { estado: "espera" }, error: null }));
     const mucho = await pedir({ ...corto, telefono: "5500000014" });
     expect([mucho.hecho, mucho.error]).toEqual([undefined, expect.stringContaining("más tarde")]);
+  });
+
+  it("Incapacidad: el turno también solo con el QR de hoy; el comprobante, desde cualquier lado", async () => {
+    const { token, sello } = await delQr(CANAL, HOY);
+    const comprobante = {
+      que: "comprobante",
+      token,
+      tipo: "st2",
+      datos: { medico: OTRO, detalle: "", empresa: "", de: "", a: "" },
+    } as const;
+    const casa = (await entrar(token, null)).sesion;
+    await pedir({ que: "turno", token, sesion: casa, opcion: "pago" });
+    expect(llamadas("atencion_turno_incapacidad")).toHaveLength(0);
+    expect((await pedir({ ...comprobante, sesion: casa })).hecho).toBe(true);
+    const [c] = llamadas("atencion_comprobante");
+    expect(c).toMatchObject({ p_persona: PERSONA, p_tipo: "st2", p_de: null, p_a: null });
+    expect(c.p_hash).toMatch(/^\\x[0-9a-f]{64}$/);
+
+    const { sesion } = await entrar(token, sello);
+    expect((await pedir({ que: "turno", token, sesion, opcion: "pago" })).hecho).toBe(true);
+    // Sin quién es, o a medias, no llega a la base.
+    await pedir({ ...comprobante, sesion: null });
+    await pedir({ ...comprobante, sesion, tipo: "error" });
+    expect(llamadas("atencion_comprobante")).toHaveLength(1);
+  });
+
+  it("el que ya tiene se corrige con su mismo id; si llegó otro a la vez, se corrige ese", async () => {
+    const { token } = await delQr(CANAL, HOY);
+    const { sesion } = await entrar(token, null);
+    const suyos: string[] = [];
+    const deBase = rpc.getMockImplementation()!;
+    rpc.mockImplementation(async (nombre: string, a) => {
+      if (nombre === "atencion_inicio") {
+        const { data } = await deBase(nombre);
+        const comprobantes = suyos.map((id) => ({ id, tipo: "st2", version_clave: 1 }));
+        return { error: null, data: { ...data, comprobantes } };
+      }
+      if (nombre === "atencion_comprobante" && a.p_id !== OTRO) {
+        suyos.push(OTRO);
+        return { error: null, data: { estado: "otro" } };
+      }
+      return deBase(nombre);
+    });
+    const datos = { medico: OTRO, detalle: "", empresa: "", de: "", a: "" };
+    const r = await pedir({ que: "comprobante", token, sesion, tipo: "st2", datos });
+    expect(r.hecho).toBe(true);
+    expect(llamadas("atencion_comprobante").at(-1).p_id).toBe(OTRO);
+    await pedir({ que: "comprobante", token, sesion, tipo: "st2", datos });
+    expect(llamadas("atencion_comprobante")).toHaveLength(3);
   });
 
   it("una dirección con otra forma no llega a la base; sin la clave del servidor no hay QR", async () => {

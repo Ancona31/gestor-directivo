@@ -7,10 +7,12 @@ import {
   contestarCaso,
   guardarHorario,
   guardarRespuestas,
+  guardarTextos,
   pasarTurno,
   type ContestarCaso,
   type RespuestasDelJefe,
   type ResultadoDelHorario,
+  type TextosDelJefe,
 } from "@/lib/datos/atencion";
 import { comprobarJefe, type Resultado, type SesionJefe } from "@/lib/datos/jefatura/comun";
 import { clienteServidor } from "@/lib/datos/servidor";
@@ -58,4 +60,8 @@ export async function contestarPaciente(c: ContestarCaso): Promise<Resultado> {
 
 export async function guardarMisRespuestas(r: RespuestasDelJefe): Promise<Resultado> {
   return conJefe((s) => guardarRespuestas(s, r));
+}
+
+export async function guardarTextosDeIncapacidad(t: TextosDelJefe): Promise<Resultado> {
+  return conJefe((s) => guardarTextos(s, t));
 }
