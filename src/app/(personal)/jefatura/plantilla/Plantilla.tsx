@@ -28,6 +28,7 @@ import {
 } from "@/componentes/ui";
 import {
   DIAS_SEMANA,
+  entraA,
   fechaCorta,
   GRADOS,
   iniciales,
@@ -585,6 +586,7 @@ export function Plantilla({
               icono={suGuardia(p, anio) ? "reloj-arena" : "atencion"}
               colorIcono={suGuardia(p, anio) ? "indigo" : "naranja"}
               titulo="Guardia"
+              detalle={(p.guardia && entraA(p, hoy)) ?? undefined}
               valor={
                 suGuardia(p, anio) ?? (
                   <span className="font-semibold text-naranja-texto">Sin guardia asignada</span>

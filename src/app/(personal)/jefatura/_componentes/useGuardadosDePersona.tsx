@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import {
   clavesDeGuardado,
   congelar,
@@ -97,6 +97,9 @@ export function useGuardadosDePersona({
 } {
   const { abrir, tarjeta } = useTarjetaDeChoque(limpiar);
   const anio = Number(hoy.slice(0, 4));
+  // La guardia que esta pantalla acaba de guardar, mientras la ficha recargada no llega: quien toca otra
+  // letra enseguida compara con la suya, no con la de antes (chocaría consigo mismo).
+  const puesta = useRef(new Map<string, { antes: Set<string | null>; id: string }>());
 
   /** La acción, y la tarjeta si la base contesta que otra persona lo cambió antes. */
   const vigilar =
@@ -317,7 +320,11 @@ export function useGuardadosDePersona({
   /** Vale desde las 07:00 siguientes: se compara con la que ya tendría entonces. */
   function guardia(p: PersonaFicha) {
     const { clave, soltar } = clavesDeGuardado();
-    const anterior = p.proximaGuardia ?? p.guardia;
+    const enPantalla = (p.proximaGuardia ?? p.guardia)?.id ?? null;
+    const mia = puesta.current.get(p.id);
+    // Ya llegó: lo que cambie después es de otra persona.
+    if (mia?.id === enPantalla) puesta.current.delete(p.id);
+    const anterior = mia?.antes.has(enPantalla) ? mia.id : enPantalla;
     const escribir = (_: string, id: unknown) => escribirGuardia(id);
     const intentar = (id: string, visto: Visto<GuardiaVista>) => {
       const tuyo = escribir("", id);
@@ -325,6 +332,7 @@ export function useGuardadosDePersona({
         vigilar(
           () => cambiarGuardia(p.id, id, { visto, clave: clave([id, visto]) }),
           (choque) => {
+            puesta.current.delete(p.id);
             const ahora = choque.tipo === "egresado" ? null : nombreDe(choque.datos[0]?.ahora);
             return {
               modo: "elegir",
@@ -332,7 +340,7 @@ export function useGuardadosDePersona({
               descripcion: p.nombre,
               escribir,
               tuyo,
-              alAbrir: `Al abrir decía «${escribir("", anterior?.id)}»`,
+              alAbrir: `Al abrir decía «${escribir("", anterior)}»`,
               textoDejar: ahora ? `Dejar guardia ${ahora}` : "Dejar lo de ahora",
               textoPoner: `Poner guardia ${nombreDe(id) ?? ""}`.trim(),
               alPoner: () => {
@@ -343,6 +351,13 @@ export function useGuardadosDePersona({
           },
         ),
         (r) => {
+          const antesDeEsta = new Set([
+            ...(puesta.current.get(p.id)?.antes ?? []),
+            enPantalla,
+            visto.guardia ?? null,
+          ]);
+          antesDeEsta.delete(id);
+          puesta.current.set(p.id, { antes: antesDeEsta, id });
           const claveDeshacer = crypto.randomUUID();
           const puesto = loPusisteALas();
           // La que había al guardar este intento: tras un choque es la que puso la otra persona.
@@ -358,11 +373,13 @@ export function useGuardadosDePersona({
             deshacer:
               regresa && !r.igual
                 ? vigilar(
-                    () =>
-                      cambiarGuardia(p.id, antes, {
+                    () => {
+                      puesta.current.delete(p.id);
+                      return cambiarGuardia(p.id, antes, {
                         visto: congelar({ guardia: id }),
                         clave: claveDeshacer,
-                      }),
+                      });
+                    },
                     () => ({
                       modo: "deshacer",
                       descripcion: `Guardia · ${p.nombre}`,
@@ -377,7 +394,7 @@ export function useGuardadosDePersona({
         alTerminar,
       );
     };
-    const visto = congelar<GuardiaVista>({ guardia: anterior?.id ?? null });
+    const visto = congelar<GuardiaVista>({ guardia: anterior });
     return (id: string) => intentar(id, visto);
   }
 

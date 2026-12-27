@@ -277,7 +277,9 @@ test.describe("teléfono", () => {
     await expect(page.locator('[data-seccion="acceso"]:visible')).toBeVisible();
     await page.locator('[data-seccion="datos"]:visible summary').click();
     await expect(
-      page.locator('[data-seccion="datos"]:visible').getByText("Guardia A", { exact: true }),
+      page
+        .getByRole("button", { name: `Guardia de ${j.residente}: A. Cambiar` })
+        .locator("visible=true"),
     ).toBeVisible();
     const ficha = page.url();
 
