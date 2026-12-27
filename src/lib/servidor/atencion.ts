@@ -1,9 +1,9 @@
 import type { Salida, SesionJefe } from "@/lib/datos/jefatura/comun";
 import type { PeticionDelPaciente, RespuestaAlPaciente } from "@/lib/dominio/atencion-paciente";
 import { leerAtencion } from "@/lib/datos/atencion";
-import type { AccionTele, Atencion, EnlaceDeLaTele, LoDeLaTele } from "@/lib/dominio/atencion";
 import type {
   AccionTele,
+  Atencion,
   EnlaceDeLaTele,
   EnlaceDelPaciente,
   LoDeLaTele,
