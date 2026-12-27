@@ -9,6 +9,9 @@ set local session_replication_role = replica;
 update public.sesiones_dispositivo set creado_en = now() - interval '400 days', ultimo_uso_en = now() - interval '400 days';
 update privado.actividad_sesiones set actividad_en = now() - interval '400 days', desbloqueada_en = null;
 update privado.solicitudes_acceso set estado = 'pendiente', resuelta_en = null, creada_en = now() - interval '20 days';
+-- La foto y el censo se toman una vez al día: el último es de hace cinco.
+update public.fotos_ocupacion set fecha = fecha - 5;
+update public.censos_diarios set fecha = fecha - 5;
 update public.pendiente_serie_vueltas set periodo_desde = now() - interval '3 days', periodo_hasta = now() - interval '2 days';
 update public.programaciones_quirofano set estado = 'propuesta', inicio = now() - interval '3 days', fin = now() - interval '70 hours', fecha = (now() - interval '3 days')::date;
 update public.colegiada_ciclos set semana = app.lunes_de((now() - interval '3 days')::date), rango = daterange(app.lunes_de((now() - interval '3 days')::date), app.lunes_de((now() - interval '3 days')::date) + 7),

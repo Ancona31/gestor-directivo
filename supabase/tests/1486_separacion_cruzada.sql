@@ -277,9 +277,9 @@ begin
   return format('%s%s::%s', p || ' => ', v, t);
 end $$;
 
--- La llamada con `id` en el parámetro `cual` (0 = en todos) y `resto` en los demás.
+-- La llamada con `id` en el parámetro `cual` (0 = en todos) y `resto` en los demás. Los renglones, ordenados: sin eso la base los da en cualquier orden.
 create function pg_temp.llamada(f funciones, id uuid, cual int default 0, resto uuid default null) returns text language sql as $$
-  select format('select jsonb_agg(to_jsonb(x))::text from app.%I(%s) x', f.nombre,
+  select format('select jsonb_agg(to_jsonb(x) order by to_jsonb(x)::text)::text from app.%I(%s) x', f.nombre,
                 string_agg(pg_temp.valor(f, i, case when cual not in (0, i) then resto
                                                     when current_setting('pruebas.ajeno') ~ 'e' and f.nombre || '.' || f.params[i] in (select funcion from del_hospital) then pg_temp.id_de('a')
                                                     else id end), ', ' order by i))
