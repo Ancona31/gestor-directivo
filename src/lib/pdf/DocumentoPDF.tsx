@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Document, Image, Page, StyleSheet, Text, View } from "@react-pdf/renderer";
-import { fechaHoraEn, fechaHoraMerida } from "@/lib/dominio/fechas";
+import { fechaHoraEn } from "@/lib/dominio/fechas";
 import { MARCA } from "@/lib/marca";
 import { aclarar, colorSeguro, MEMBRETE_DE_FABRICA, textoSobre, type Membrete } from "./membrete";
 import { TINTA, TONO } from "./paleta";
@@ -19,10 +19,10 @@ export interface DocumentoPDFProps {
   membrete?: Membrete;
   /** Aviso visible en cada página: "DATOS DE PRUEBA", "Estimado interno"… */
   leyenda?: string | null;
-  /** Instante de generación (por omisión, ahora). Se muestra en hora de Mérida. */
+  /** Instante de generación (por omisión, ahora). Se muestra en la hora de `zona`. */
   generadoEn?: Date;
-  /** Zona horaria de la unidad para la hora de generación. Sin ella, la de Mérida. */
-  zona?: string;
+  /** Zona horaria de la unidad para la hora de generación. Sin ella (null), el pie no la dice. */
+  zona: string | null;
   tamano?: TamanoHoja;
   orientacion?: Orientacion;
   /** Margen de página en puntos (72 pt = 1 in). Por omisión, 36. */
@@ -131,7 +131,7 @@ const c = StyleSheet.create({
 
 /**
  * Documento con membrete en cada página, pie con "Página X de Y", fecha y hora
- * de generación (Mérida) y una leyenda opcional. Carta u oficio, vertical u
+ * de generación (la del hospital, sin decir de dónde es) y una leyenda opcional. Carta u oficio, vertical u
  * horizontal. Todo el texto es vectorial, seleccionable y con Inter incrustada.
  */
 export function DocumentoPDF({
@@ -163,8 +163,7 @@ export function DocumentoPDF({
   // Leyenda invertida en monocromo: blanco sobre negro, inconfundible en fotocopia.
   const leyendaMono = monocromo ? { color: "#FFFFFF", backgroundColor: "#000000" } : {};
   const pieMono = monocromo ? { color: "#000000", borderTopColor: "#000000" } : {};
-  const generadoA = zona ? fechaHoraEn(generadoEn, zona) : fechaHoraMerida(generadoEn);
-  const generado = `Generado el ${generadoA} (hora de Mérida)`;
+  const generado = zona ? `Generado el ${fechaHoraEn(generadoEn, zona)}` : "";
 
   return (
     <Document
@@ -274,7 +273,7 @@ export function DocumentoPDF({
               : { left: margen, right: margen, bottom: compacta ? margen - 8 : margen - 14 },
           ]}
         >
-          <Text>{sinEncabezado ? `${titulo} · ${generado}` : generado}</Text>
+          <Text>{[sinEncabezado ? titulo : "", generado].filter(Boolean).join(" · ")}</Text>
           {pieCentro ? (
             <View style={{ flexDirection: "row", alignItems: "center", marginHorizontal: 8 }}>
               {leyenda ? (
