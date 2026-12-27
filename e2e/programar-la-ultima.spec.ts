@@ -1,0 +1,409 @@
+import { expect, test, type Page } from "@playwright/test";
+import {
+  clienteJefe,
+  entrarJefe,
+  NOMBRES,
+  sembrarMiServicio,
+  type Escenario,
+} from "./apoyo/mi-servicio-bloques";
+import { esAccion } from "./apoyo/red";
+import { haySupabase, ipDePrueba, motivoSinSupabase, psql } from "./apoyo/supabase";
+
+/**
+ * «Programar» toma siempre a quien se eligió la última vez, aunque Mi servicio ya estuviera abierto o se hubiera
+ * quedado con otra tomada: nunca se programa a alguien distinto. Datos ficticios.
+ */
+test.skip(!haySupabase, motivoSinSupabase);
+test.setTimeout(180_000);
+test.use({ actionTimeout: 15_000 });
+test.beforeEach(async ({ context }) => {
+  await context.setExtraHTTPHeaders({ "x-forwarded-for": ipDePrueba() });
+});
+const T = { timeout: 30_000 };
+
+const toma = (page: Page) =>
+  page.locator("[data-ms-toma], [data-ms-banda='tomada']").filter({ visible: true });
+const enLaBarra = (page: Page) => new URL(page.url()).searchParams.has("programar");
+const estado = (id: string) => psql(`select estado from public.cirugias where id = '${id}'`);
+
+async function abrir(page: Page, ruta: string) {
+  await page.locator(`a[href="${ruta}"]`).filter({ visible: true }).first().click();
+  await expect.poll(() => new URL(page.url()).pathname, T).toBe(ruta);
+}
+/** En Solicitudes, abre a esa persona; si quedó abierta la de antes, primero la cierra. */
+async function abrirSolicitud(page: Page, id: string) {
+  const fila = page.locator(`[data-solicitud="${id}"]`).filter({ visible: true }).first();
+  const boton = page.locator("[data-programar]").filter({ visible: true });
+  await expect(fila).toBeVisible(T);
+  if (await boton.count()) {
+    await page.getByRole("button", { name: "Cerrar" }).filter({ visible: true }).first().click();
+    await expect(boton).toHaveCount(0);
+  }
+  await fila.click();
+  await expect(boton.first()).toHaveAttribute("href", new RegExp(`programar=${id}`));
+  return boton.first();
+}
+/** El toque a «Programar» de esa persona. */
+async function programar(page: Page, id: string) {
+  await (await abrirSolicitud(page, id)).click();
+  await expect.poll(() => new URL(page.url()).pathname, T).toBe("/quirofano");
+}
+async function tomada(page: Page, quien: string) {
+  await expect(toma(page)).toHaveCount(1, T);
+  await expect(toma(page)).toContainText(NOMBRES[quien][0]);
+  await expect.poll(() => enLaBarra(page)).toBe(false);
+}
+/** Toca el primer lugar libre de los días que siguen. */
+async function ponerla(page: Page) {
+  const libre = page.locator('[data-ms-libre][data-ms-destino="ok"]').filter({ visible: true });
+  for (let n = 0; n < 9 && !(await libre.count()); n++) {
+    await page
+      .getByRole("button", { name: /siguiente$/ })
+      .filter({ visible: true })
+      .first()
+      .click();
+    await page.waitForTimeout(1_200);
+    // En el teléfono se ve un día: el que se toca.
+    const martes = page.getByRole("button", { name: /^Mar .* libres/ }).filter({ visible: true });
+    if (await martes.count()) await martes.click();
+    await page.waitForTimeout(300);
+  }
+  await libre.first().click();
+}
+
+/** Elige el código que faltaba y toca «Programar» (o «Guardar y seguir»); su respuesta espera hasta `soltar`. */
+async function guardarCodigoLento(page: Page, id: string) {
+  let soltar = () => {};
+  let ocurrio = false;
+  const espera = new Promise<void>((r) => (soltar = r));
+  await page.route("**/quirofano*", async (ruta) => {
+    const r = ruta.request();
+    // La que guarda el código lleva la cirugía y el código elegido.
+    if (!esAccion(r) || !r.postData()?.includes(id) || !r.postData()?.includes("79.35"))
+      return ruta.fallback();
+    const respuesta = await ruta.fetch();
+    ocurrio = true;
+    await espera;
+    await ruta.fulfill({ response: respuesta }).catch(() => undefined);
+  });
+  const bloque = page.locator("[data-codigo-operacion]").filter({ visible: true });
+  await bloque.getByRole("combobox").fill("79.35");
+  await bloque.locator('[role="option"][data-codigo="79.35"]').first().click(T);
+  const complemento = bloque.getByRole("textbox").last();
+  if (!(await complemento.inputValue())) await complemento.fill("Placa de prueba");
+  await page
+    .locator("[data-guardar-codigo], [data-ms-guardar-codigo]")
+    .filter({ visible: true })
+    .click();
+  await expect.poll(() => ocurrio, T).toBe(true);
+  return soltar;
+}
+
+/** Otra persona del servicio la programa desde su cuenta. */
+async function programarPorOtra(e: Escenario, id: string) {
+  const otra = await clienteJefe(e.j);
+  const { error } = await otra.schema("app").rpc("fn_ms_programar", {
+    p_ref_tipo: "cirugia",
+    p_ref_id: id,
+    p_sala: e.sala1,
+    p_fecha: e.dia(1),
+    p_turno: "matutino",
+    p_espacio: 1,
+    p_duracion_min: 60,
+  } as never);
+  expect(error).toBeNull();
+}
+
+for (const [equipo, viewport] of [
+  ["computadora", { width: 1440, height: 900 }],
+  ["iPad acostado", { width: 1180, height: 820 }],
+  ["iPad de pie", { width: 820, height: 1180 }],
+  ["teléfono", { width: 390, height: 844 }],
+] as const)
+  test.describe(equipo, () => {
+    test.use({ viewport, hasTouch: equipo !== "computadora" });
+
+    test("sin cancelar la primera, se programa la segunda", async ({ page }) => {
+      const e = await sembrarMiServicio();
+      await entrarJefe(page, e.j);
+      await page.goto("/quirofano/solicitudes");
+      await programar(page, e.cx.maria);
+      await tomada(page, "maria");
+      await abrir(page, "/quirofano/solicitudes");
+      await programar(page, e.cx.karla);
+      await tomada(page, "karla");
+      await ponerla(page);
+      await expect(toma(page)).toHaveCount(0);
+      await expect.poll(() => estado(e.cx.karla), T).toBe("programada");
+      expect(estado(e.cx.maria)).not.toBe("programada");
+    });
+
+    test("con Mi servicio ya abierto, y la misma después de cancelar", async ({ page }) => {
+      const e = await sembrarMiServicio();
+      await entrarJefe(page, e.j);
+      await page.goto("/quirofano");
+      await expect(page.locator("[data-ms]").filter({ visible: true }).first()).toBeVisible(T);
+      await expect(toma(page)).toHaveCount(0);
+      for (const quien of ["maria", "maria", "karla"]) {
+        await abrir(page, "/quirofano/solicitudes");
+        await programar(page, e.cx[quien]);
+        await tomada(page, quien);
+        await toma(page).getByRole("button", { name: "Cancelar" }).click();
+        await expect(toma(page)).toHaveCount(0);
+      }
+      // Lo que se relee después no la vuelve a tomar.
+      await programarPorOtra(e, e.cx.pedro);
+      await page.waitForTimeout(4_000);
+      await expect(toma(page)).toHaveCount(0);
+      expect(enLaBarra(page)).toBe(false);
+    });
+
+    test("con «atrás» no regresa la anterior", async ({ page }) => {
+      const e = await sembrarMiServicio();
+      await entrarJefe(page, e.j);
+      await page.goto("/quirofano/solicitudes");
+      await programar(page, e.cx.maria);
+      await tomada(page, "maria");
+      await abrir(page, "/quirofano/solicitudes");
+      await programar(page, e.cx.karla);
+      await tomada(page, "karla");
+      for (const ruta of ["/quirofano/solicitudes", "/quirofano"]) {
+        await page.goBack();
+        await expect.poll(() => new URL(page.url()).pathname, T).toBe(ruta);
+        // Que lleguen las lecturas de volver: alguna podría traerla.
+        await page.waitForTimeout(3_000);
+      }
+      await expect(toma(page).filter({ hasText: NOMBRES.maria[0] })).toHaveCount(0);
+      await expect(page.locator("[data-ms]").filter({ visible: true }).first()).toBeVisible();
+      expect(enLaBarra(page)).toBe(false);
+    });
+
+    test("a medio pedir el código de la primera, se programa la segunda", async ({ page }) => {
+      const e = await sembrarMiServicio();
+      psql(
+        `update public.cirugias set procedimiento_planeado_cie9 = null where id = '${e.cx.maria}'`,
+      );
+      await entrarJefe(page, e.j);
+      await page.goto("/quirofano/solicitudes");
+      await programar(page, e.cx.maria);
+      await tomada(page, "maria");
+      await ponerla(page);
+      const codigo = page.locator("[data-codigo-operacion]").filter({ visible: true });
+      await expect(codigo).toBeVisible();
+      while (new URL(page.url()).pathname === "/quirofano") {
+        await page.goBack();
+        await page.waitForTimeout(1_000);
+      }
+      await programar(page, e.cx.karla);
+      await tomada(page, "karla");
+      await expect(codigo).toHaveCount(0);
+      await ponerla(page);
+      await expect.poll(() => estado(e.cx.karla), T).toBe("programada");
+      expect(estado(e.cx.maria)).not.toBe("programada");
+    });
+
+    test("mientras se guarda el código de la primera, se programa la segunda", async ({ page }) => {
+      const e = await sembrarMiServicio();
+      psql(
+        `update public.cirugias set procedimiento_planeado_cie9 = null, diagnostico_cie10 = 'S72.0',
+         diagnostico_texto = 'Fractura de prueba' where id = '${e.cx.maria}'`,
+      );
+      await entrarJefe(page, e.j);
+      await page.goto("/quirofano/solicitudes");
+      await programar(page, e.cx.maria);
+      await tomada(page, "maria");
+      await ponerla(page);
+      const soltar = await guardarCodigoLento(page, e.cx.maria);
+      while (new URL(page.url()).pathname === "/quirofano") {
+        await page.goBack();
+        await page.waitForTimeout(1_000);
+      }
+      await programar(page, e.cx.karla);
+      await tomada(page, "karla");
+      soltar();
+      await page.waitForTimeout(4_000);
+      // Su código sí quedó; ella no se programa, y la segunda sigue tomada.
+      expect(
+        psql(`select procedimiento_planeado_cie9 from public.cirugias where id = '${e.cx.maria}'`),
+      ).toBe("79.35");
+      expect(estado(e.cx.maria)).not.toBe("programada");
+      await tomada(page, "karla");
+      await ponerla(page);
+      await expect.poll(() => estado(e.cx.karla), T).toBe("programada");
+      expect(estado(e.cx.maria)).not.toBe("programada");
+    });
+
+    test("con la lectura lenta, nunca se ve tomada la anterior", async ({ page }) => {
+      const e = await sembrarMiServicio();
+      await entrarJefe(page, e.j);
+      await page.goto("/quirofano/solicitudes");
+      await programar(page, e.cx.maria);
+      await tomada(page, "maria");
+      await abrir(page, "/quirofano/solicitudes");
+      const boton = await abrirSolicitud(page, e.cx.karla);
+      await page.route(/\/quirofano\?.*programar=/, async (ruta) => {
+        await new Promise((r) => setTimeout(r, 3_000));
+        await ruta.continue();
+      });
+      // Anota si alguna vez se pintó tomada la primera.
+      await page.evaluate((nombre) => {
+        const w = window as unknown as { vio: number };
+        w.vio = 0;
+        const mirar = () => {
+          for (const x of document.querySelectorAll<HTMLElement>(
+            "[data-ms-toma], [data-ms-banda='tomada']",
+          ))
+            if (x.offsetParent && x.textContent?.includes(nombre)) w.vio += 1;
+          requestAnimationFrame(mirar);
+        };
+        mirar();
+      }, NOMBRES.maria[0]);
+      await boton.click();
+      await tomada(page, "karla");
+      expect(await page.evaluate(() => (window as unknown as { vio: number }).vio)).toBe(0);
+    });
+
+    for (const [cuando, destino] of [
+      ["al llegar", "karla"],
+      ["un segundo después", "karla"],
+      ["y se abre sin elegir a nadie", null],
+    ] as const)
+      test(`la primera termina de cargar ya fuera de la pantalla (${cuando}): no queda tomada`, async ({
+        page,
+      }) => {
+        const e = await sembrarMiServicio();
+        await entrarJefe(page, e.j);
+        await page.goto("/quirofano/solicitudes");
+        await expect(
+          page.locator(`[data-solicitud="${e.cx.maria}"]`).filter({ visible: true }).first(),
+        ).toBeVisible(T);
+        await page.waitForTimeout(1_500);
+        let llego = () => {};
+        const deMaria = new Promise<void>((r) => (llego = r));
+        await page.route(/\/quirofano\?.*programar=/, async (ruta) => {
+          const respuesta = await ruta.fetch();
+          await new Promise((r) => setTimeout(r, 4_000));
+          await ruta.fulfill({ response: respuesta }).catch(() => undefined);
+          if (ruta.request().url().includes(e.cx.maria)) llego();
+        });
+        await programar(page, e.cx.maria);
+        // En el teléfono, mientras carga no hay barra: se sale con «atrás».
+        if (viewport.width < 1000) await page.goBack();
+        else await abrir(page, "/quirofano/solicitudes");
+        await expect(toma(page)).toHaveCount(0);
+        const boton = await abrirSolicitud(page, e.cx.karla);
+        await deMaria;
+        await page.waitForTimeout(cuando === "un segundo después" ? 1_000 : 200);
+        if (destino) {
+          await boton.click();
+          await tomada(page, destino);
+          await ponerla(page);
+          await expect.poll(() => estado(e.cx.karla), T).toBe("programada");
+        } else {
+          await page.evaluate(() =>
+            (window as unknown as { next: { router: { push(r: string): void } } }).next.router.push(
+              "/quirofano",
+            ),
+          );
+          await expect(page.locator("[data-ms]").filter({ visible: true }).first()).toBeVisible(T);
+          await page.waitForTimeout(2_000);
+          await expect(toma(page)).toHaveCount(0);
+        }
+        expect(estado(e.cx.maria)).not.toBe("programada");
+      });
+
+    test("otra persona la programa a la vez: no se programa a nadie más", async ({ page }) => {
+      const e = await sembrarMiServicio();
+      await entrarJefe(page, e.j);
+      await page.goto("/quirofano/solicitudes");
+      await programar(page, e.cx.maria);
+      await tomada(page, "maria");
+      await abrir(page, "/quirofano/solicitudes");
+      await programar(page, e.cx.karla);
+      await tomada(page, "karla");
+      await programarPorOtra(e, e.cx.karla);
+      const vivas = `select count(*) from public.programaciones_quirofano
+                      where cirugia_id = '${e.cx.karla}' and liberada_en is null`;
+      if (await toma(page).count()) await ponerla(page);
+      await page.waitForTimeout(3_000);
+      expect(psql(vivas)).toBe("1");
+      expect(estado(e.cx.maria)).not.toBe("programada");
+    });
+  });
+
+test("si a la primera también le falta el diagnóstico, ya no se pregunta", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const e = await sembrarMiServicio();
+  psql(`update public.cirugias set procedimiento_planeado_cie9 = null, diagnostico_cie10 = null,
+        diagnostico_texto = null where id = '${e.cx.maria}'`);
+  await entrarJefe(page, e.j);
+  await page.goto("/quirofano/solicitudes");
+  await programar(page, e.cx.maria);
+  await tomada(page, "maria");
+  await ponerla(page);
+  const soltar = await guardarCodigoLento(page, e.cx.maria);
+  while (new URL(page.url()).pathname === "/quirofano") {
+    await page.goBack();
+    await page.waitForTimeout(1_000);
+  }
+  await programar(page, e.cx.karla);
+  await tomada(page, "karla");
+  soltar();
+  await page.waitForTimeout(4_000);
+  await expect(page.getByRole("dialog").filter({ visible: true })).toHaveCount(0);
+  await tomada(page, "karla");
+  expect(estado(e.cx.maria)).not.toBe("programada");
+});
+
+test("en el teléfono, cancelar mientras se guarda el código no la programa", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const e = await sembrarMiServicio();
+  psql(`update public.cirugias set procedimiento_planeado_cie9 = null where id = '${e.cx.maria}'`);
+  await entrarJefe(page, e.j);
+  await page.goto("/quirofano/solicitudes");
+  await programar(page, e.cx.maria);
+  await tomada(page, "maria");
+  await ponerla(page);
+  const soltar = await guardarCodigoLento(page, e.cx.maria);
+  await page.getByRole("dialog").getByRole("button", { name: "Cancelar" }).click();
+  await expect(page.locator("[data-codigo-operacion]").filter({ visible: true })).toHaveCount(0);
+  soltar();
+  await page.waitForTimeout(4_000);
+  expect(estado(e.cx.maria)).not.toBe("programada");
+});
+
+test("girar el iPad no vuelve a tomar la que se canceló", async ({ page }) => {
+  await page.setViewportSize({ width: 1180, height: 820 });
+  const e = await sembrarMiServicio();
+  await entrarJefe(page, e.j);
+  await page.goto("/quirofano/solicitudes");
+  await programar(page, e.cx.maria);
+  await tomada(page, "maria");
+  await toma(page).getByRole("button", { name: "Cancelar" }).click();
+  await expect(toma(page)).toHaveCount(0);
+  await page.setViewportSize({ width: 820, height: 1180 });
+  await expect(
+    page.locator("[data-boton-por-programar]").filter({ visible: true }).first(),
+  ).toBeVisible(T);
+  await expect(toma(page)).toHaveCount(0);
+});
+
+test("desde un enlace con día, y con el paciente de Piso", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const e = await sembrarMiServicio();
+  await entrarJefe(page, e.j);
+  await page.goto(`/quirofano?vista=dia&fecha=${e.dia(1)}&programar=${e.cx.maria}`);
+  await tomada(page, "maria");
+  const ir = (ruta: string) =>
+    page.evaluate(
+      (r) =>
+        (window as unknown as { next: { router: { push(r: string): void } } }).next.router.push(r),
+      ruta,
+    );
+  // Sin salir de la pantalla: del censo o del tablero llega la estancia, no la cirugía.
+  await ir(`/quirofano?programar=${e.piso}`);
+  await expect(toma(page)).toContainText("Teodoro Balam Ek", T);
+  await expect.poll(() => enLaBarra(page)).toBe(false);
+  await ir(`/quirofano?vista=dia&fecha=${e.dia(1)}&programar=${e.cx.karla}`);
+  await tomada(page, "karla");
+});

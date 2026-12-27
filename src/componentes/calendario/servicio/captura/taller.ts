@@ -19,7 +19,7 @@ export type PasoCaptura =
   | { tipo: "ausencia"; ausencia: AusenciaAgenda }
   | { tipo: "evento"; evento: EventoAgenda }
   | { tipo: "suplente"; ausencia: AusenciaAgenda }
-  | { tipo: "guardia"; dia: string }
+  | { tipo: "guardias"; dias: string[] }
   | {
       tipo: "cirugias";
       persona: { id: string; nombre: string };

@@ -272,6 +272,9 @@ Aprobada por Ángel sobre la maqueta «Programación oficial» (22-dic). Pantall
     cambios sin liberar lo avisa sin decir cuáles. Lo que cambió y no se enseña ahí (el diagnóstico, por
     ejemplo) no se menciona. Si sale otra versión mientras se mira, entra sola en segundos, lo dice y no
     mueve lo que se está leyendo; el aviso de cambios sin liberar, cada 2 minutos.
+  - **La que quitó un egreso (1424)** sale «YA NO VA» sin esperar otra versión, con la cama que se liberó y sin decir
+    por qué. La copia liberada y la hoja impresa no cambian; la oficial la marca como cambio, igual que siempre. Si el
+    egreso se deshace y vuelve a su lugar, se ve normal otra vez.
   - **Imprimir** (el día que se ve o todos): carta horizontal, siempre clara, con logo y encabezado en cada
     hoja, cada día en hoja nueva y «Hoja 1 de 5». Una sala que cabe completa no se parte; si no cabe, sigue en
     la otra y repite su nombre. Los filtros de la pantalla no cuentan.
@@ -282,7 +285,9 @@ Aprobada por Ángel sobre la maqueta «Programación oficial» (22-dic). Pantall
     «Sin conexión» y «Reintentar». Los datos no vienen en el código de la página: se piden aparte.
   - **Rápido desde un teléfono:** la primera lectura se pide desde el principio y se pinta sin esperar al
     programa de la página (`adelanto.ts`). Ese adelanto se quita solo a los 15 segundos si el programa no toma
-    el control. El logo se pide aparte y no detiene los nombres. Sin JavaScript, la página lo dice.
+    el control, con «Reintentar». Con el enlace apagado, o si no llegó respuesta, también lo dice sin el
+    programa, con las mismas palabras. El logo se pide aparte y no detiene los nombres. Sin JavaScript, la
+    página lo dice.
   - **Protección:** la base guarda solo la huella del token (`privado.programacion_enlaces`). El vigente abre
     siempre; el freno por origen es para quien prueba enlaces que nunca existieron. Cada lectura con datos
     queda registrada. Al robot que arma la vista previa de un mensaje se le entrega solo el título. Sin caché,

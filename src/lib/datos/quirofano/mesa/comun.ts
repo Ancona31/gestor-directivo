@@ -26,6 +26,12 @@ export const version = (v: unknown): number | undefined =>
 export const enteroEntre = (v: unknown, min: number, max: number): v is number =>
   Number.isInteger(v) && (v as number) >= min && (v as number) <= max;
 
+/** Forma de lo visto y de la clave contra repetidos que manda la pantalla; los datos los revisa la base. */
+export const vistoYClaveValidos = (d: { visto?: unknown; clave?: unknown }) =>
+  (d.visto === undefined ||
+    (!!d.visto && typeof d.visto === "object" && !Array.isArray(d.visto))) &&
+  (d.clave === undefined || esId(d.clave));
+
 export const DATOS = { ok: false as const, mensaje: "Revisa los datos.", codigo: "datos" as const };
 
 /** Pistas de la base que tienen código propio en la mesa. */
