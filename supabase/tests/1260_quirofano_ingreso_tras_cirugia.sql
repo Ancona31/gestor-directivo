@@ -19,6 +19,7 @@
 -- 17. Complemento de más de 300 letras o vacío: se pide a mano, sin recortar.
 -- 18. Una clave ya usada no es «ya internado». 19. La vecina no ve ni toca nada; sin Quirófano, vacío.
 begin;
+\ir lib/sin_pantalla.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 

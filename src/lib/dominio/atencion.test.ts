@@ -237,7 +237,7 @@ describe("el jefe", () => {
       suspension: { fecha, causa_texto: "Sin insumos", que_falta: null, motivo: null, ...s },
     });
     const cola = [
-      r("a", "2026-12-26", { origen: "externa", cama: null }),
+      r("a", "2026-12-26", { origen: "externa", cama: null, colegiada: true }),
       r("b", "2026-12-28", {}, { que_falta: "Placa", motivo: "Todavía no está listo" }),
     ];
     const p = { persona: "p", telefono: "5550000014", respuesta: "Le llamamos hoy" };
@@ -251,10 +251,10 @@ describe("el jefe", () => {
     ]);
     expect(b.suspension).toEqual({
       ...{ fecha: "2026-12-28", de: "Piso, cama 7", causa: "Sin insumos\nPlaca" },
-      ...{ detiene: "Todavía no está listo", persona: "p", entradas: [] },
+      ...{ detiene: "Todavía no está listo", persona: "p", entradas: [], colegiada: false },
     });
     expect(a).toMatchObject({ telefono: null, nombre: "Prueba a" });
-    expect(a.suspension).toMatchObject({ de: "Consulta externa", detiene: null, persona: null });
+    expect(a.suspension).toMatchObject({ de: "Consulta externa", detiene: null, colegiada: true });
     // Entró más de una persona con sus datos: no se toma a ninguna; cada una trae lo suyo.
     const q = { ...p, persona: "q", nombre: "Prueba B", telefono: "5550000066", respuesta: null };
     const [dos] = leerSuspendidos(cola, [{ id: "b", entradas: [q, p] }], lunes.hoy);

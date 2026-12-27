@@ -12,13 +12,14 @@ import "@/componentes/quirofano/mesa/mesa.css";
 
 export const metadata: Metadata = { title: "Colegiada" };
 
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const texto = (v: string | string[] | undefined) => (typeof v === "string" ? v : null);
 
 /**
  * La mesa de la colegiada desde el bloque Quirófano (P1): el jefe y su suplente de cualquier
  * servicio de la unidad (y el moderador con jefatura) ven todas las salas con lo de todos los
  * servicios; apartan en un «+» y, el moderador, lleva la junta. Los médicos de base y los residentes
- * vuelven a «Mi servicio». `?vista=semana|dia|mes|todos|compromisos&semana=&dia=&mes=`; `desde=mi-servicio`
+ * vuelven a «Mi servicio». `?programar=<cirugía>` («Reprogramar») abre con esa tomada. `?vista=semana|dia|mes|todos|compromisos&semana=&dia=&mes=`; `desde=mi-servicio`
  * pone el regreso a «Mi servicio» en la lista de cirugías.
  */
 export default function PaginaColegiadaQuirofano({
@@ -48,6 +49,7 @@ async function Contenido({
     searchParams,
   ]);
   if (!quien.esJefe) redirect(RUTA_QUIROFANO);
+  const programar = texto(busqueda.programar);
   const carga = await cargarMesa(cliente, {
     vista: texto(busqueda.vista),
     semana: texto(busqueda.semana) ?? texto(busqueda.fecha),
@@ -73,6 +75,7 @@ async function Contenido({
           carga={carga}
           yo={captura.personalId}
           dentroDeLaApp
+          programarInicial={programar && UUID.test(programar) ? programar.toLowerCase() : null}
           rutaConfiguracion={grupoQuirofano("colegiada").href}
           regreso={
             texto(busqueda.desde) === "mi-servicio"

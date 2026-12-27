@@ -65,8 +65,6 @@ insert into valores values
   ('fn_guardar_servicio_hospital', '{"p_datos": {"opera": true}}'),
   ('fn_guardar_sistema_material', '{"p_renglones": [{"clave": "060.046.0315", "cantidad": 1, "tipo": "pieza", "juego_id": "$1"}], "p_region": "Cadera", "p_para": "Fractura"}'),
   ('fn_ingresar_paciente', '{"p_diagnostico_cie10": "S72.0", "p_diagnostico_texto": "Fractura de cadera", "p_medico_tratante_id": "$4", "p_cirugia_id": null, "p_lado": "derecho", "p_nss": "9900000009", "p_agregado": "1M1980OR"}'),
-  ('fn_intercambiar', '{"p_b": "$2"}'),
-  ('fn_intercambiar_colegiada', '{"p_b": "$2"}'),
   ('fn_suplente_de_guardia', '{"p_residente": "$5"}'),
   ('fn_ligar_proveedor_material', '{"p_persona": "$7"}'),
   ('fn_marcar_aviso_colegiada', '{"p_aviso": "$2"}'),
@@ -96,7 +94,6 @@ insert into valores values
   ('fn_preparar_estudio_de_imagen', '{"p_tipo": "rx_control"}'),
   ('fn_prioridad_enterado', '{"p_avisos": [{"prioridad_id": "$1", "ronda": 0, "desde": "now"}]}'),
   ('fn_prioridad_no_se_pudo', '{"p_motivo": "otro", "p_texto": "No estaba en su cama"}'),
-  ('fn_programar', '{"p_cirugia": "$2", "p_estancia": null, "p_cirujano": "$4", "p_duracion_min": "60", "p_inicio": "$pasado 17:00+00", "p_sangre": null}'),
   ('fn_programar_con_labs_alterados', '{"p_motivo": "urgencia"}'),
   ('fn_programar_sin_protocolo', '{"p_motivo": "urgencia"}'),
   ('fn_puede_instalar_cuenta', '{"persona": "$4"}'),
@@ -117,7 +114,6 @@ insert into valores values
   ('fn_revisar_compromiso', '{"p_estado": "cumplido"}'),
   ('fn_revocar_enlace_persona', '{"persona": "$5"}'),
   ('fn_se_va_sin_operarse', '{"p_motivo": "alta_voluntaria"}'),
-  ('fn_solicitar_cambio', '{"p_tipo": "cancelar"}'),
   ('fn_solicitar_externa', '{"p_paciente": {"nss": "9900000044", "agregado": "1M1980OR", "nombre": "Paciente Ajeno", "edad": "40"}, "p_cirugia": {"diagnostico_cie10": "S72.0", "diagnostico_texto": "Fractura de cadera derecha", "lado": "derecho", "procedimiento_cie9": "79.35", "procedimiento_texto": "Osteosíntesis", "procedimiento_id": "$2", "prioritaria": true, "ruta": "ambulatoria"}, "p_material": {"requiere": false}, "p_incapacidad": {"tiene": false}, "p_protocolo": {"laboratorios": {"ok": true, "fecha": "$ayer"}, "vpo": {"ok": true, "fecha": "$ayer"}, "vpa": {"ok": true, "fecha": "$ayer"}}}'),
   ('fn_solicitar_urgencia', '{"p_paciente": {"estancia_id": "$1"}, "p_datos": {"entrada_en": "now", "diagnostico_cie10": "S72.0", "procedimiento_cie9": "79.35", "motivo": "infeccion", "diagnostico_texto": "Fractura de cadera derecha", "procedimiento_texto": "Osteosíntesis", "cirujano_id": "$4"}}'),
   ('fn_suspender', '{"p_tipo": "suspendida", "p_causa": "falta_insumos"}'),
@@ -146,7 +142,6 @@ insert into sin_comparar values
   ('fn_guardar_filas_impreso', 'guarda un ajuste de quien la llama: no recibe ids'),
   ('fn_guardar_impreso_censo', 'guarda un ajuste de quien la llama: no recibe ids'),
   ('fn_guardar_vista_censo', 'guarda un ajuste de quien la llama: no recibe ids'),
-  ('fn_guardar_turnos', 'guarda los turnos de la unidad de la sesión: no recibe ids'),
   ('fn_anotar_pendiente', 'solo crea; no recibe ids'),
   ('fn_solicitar_externa', 'solo crea; un procedimiento que no es del servicio se ignora'),
   ('fn_alta_proveedores_en_bloque', 'solo crea; la referencia es un dato que guarda, no busca con ella'),
@@ -171,17 +166,17 @@ insert into sin_comparar values
 create temp table del_hospital on commit drop as
   select funcion from regexp_split_to_table(
     'cirugias_futuras_en_sala colegiada_pendientes_de_todos configuracion_quirofano directorio_colegiada dueno_del_tramo
-    estado_colegiada fn_abrir_ciclo fn_agregar_personas_colegiada fn_anotar_suspendida fn_anular_compromiso fn_anular_excepcion
-    fn_anular_suspendida fn_autorizar_solicitudes_colegiada fn_cancelar_colegiada fn_cargar_colegiada fn_cerrar_colegiada
-    fn_elegir_servicios_hospital fn_guardar_compromiso fn_guardar_excepcion fn_guardar_junta fn_guardar_persona_colegiada
-    fn_guardar_sala fn_guardar_semana_tipo fn_guardar_servicio_hospital fn_intercambiar_colegiada fn_marcar_asistencia
+    estado_colegiada fn_abrir_ciclo fn_agregar_personas_colegiada fn_anular_compromiso
+    fn_autorizar_solicitudes_colegiada fn_cerrar_colegiada
+    fn_elegir_servicios_hospital fn_guardar_compromiso fn_guardar_junta fn_guardar_persona_colegiada
+    fn_guardar_sala fn_guardar_servicio_hospital
     fn_mesa_adelantar fn_mesa_apartar fn_mesa_autorizar fn_mesa_decidir fn_mesa_devolver_tramos fn_mesa_duracion fn_mesa_guardar_compromiso
     fn_mesa_guardar_dias_sala fn_mesa_guardar_horario fn_mesa_guardar_permitidos fn_mesa_guardar_servicio fn_mesa_liberar
     fn_mesa_mover fn_mesa_no_listo fn_mesa_pedir_lugar fn_mesa_poner_anestesiologo fn_mesa_poner_procedencia fn_mesa_presente
-    fn_mesa_requisitos fn_mover_colegiada fn_mover_programacion.p_sala fn_ms_cerrar_fecha fn_ms_ofrecer fn_ms_ordenar_turno fn_ms_prestar
-    fn_ms_programar fn_ms_quitar_cierre fn_ms_restaurar_sala fn_nombrar_moderador fn_programacion_enlace fn_programar.p_sala fn_quitar_junta fn_quitar_sala
-    fn_quitar_servicio_hospital fn_rechazar_solicitudes_colegiada fn_recorrer fn_recorrer_colegiada fn_resolver_cambio
-    fn_revisar_compromiso fn_solicitar_cambio fn_solicitar_pendiente mesa_acta_datos mesa_bandeja mesa_cirugias mesa_cola mesa_compromisos
+    fn_mesa_requisitos fn_ms_cerrar_fecha fn_ms_ofrecer fn_ms_ordenar_turno fn_ms_prestar
+    fn_ms_programar fn_ms_quitar_cierre fn_ms_restaurar_sala fn_nombrar_moderador fn_programacion_enlace fn_quitar_junta fn_quitar_sala
+    fn_quitar_servicio_hospital fn_rechazar_solicitudes_colegiada
+    fn_revisar_compromiso fn_solicitar_pendiente mesa_acta_datos mesa_bandeja mesa_cirugias mesa_cola mesa_compromisos
     mesa_configuracion mesa_configuracion_salas mesa_mes mesa_oficial mesa_presentes panel_colegiada mesa_semana quirofano_version
     fn_sala_renombrar solicitudes_de_mi_colegiada tablero_colegiado tramos_quirofano uso_servicio_hospital', '\s+') funcion;
 
