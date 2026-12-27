@@ -149,7 +149,6 @@ Las preguntas sin prisa de cada módulo están en su relevo, en `docs/estado/mod
 |---|---|---|
 | Alergias en Quirófano (76), de una en una: si se preguntan al pedir una cirugía de consulta externa, que hoy no tiene dónde anotarlas (se recomienda que sí); si quien modera ve las de otros servicios (el PM recomienda que sí, solo en el detalle; revisar antes la regla de los datos de otro servicio); si la hoja impresa dice «Sin alergias conocidas» y «Sin preguntar», que hoy salen igual, en blanco (se recomienda que sí) | Quirófano | 26-dic-2026 |
 | Qué tamaño de Supabase se usa en producción, con números y costo, en la fase 17. Hoy el de pruebas es de pago, tamaño MICRO | Base | 26-dic-2026 |
-| Si en un contrato la misma clave con dos terminaciones (….01 y ….02) son piezas distintas. Hoy cuentan como una: con otro precio solo entra una. Preguntarlo después de la maqueta de pacientes y de «Terminar» | Material | 27-dic-2026 |
 | Poner en GitHub un candado para que nada entre a `main` con pruebas en rojo. Se recomienda que sí. Falta preguntarle, sin prisa | Rendimiento | 26-dic-2026 |
 | Si los pendientes de Acceso que Ángel dejó en pausa el 11-dic se corrigen en la fase 5 | Acceso | 24-dic-2026 |
 | Quitar o no del repaso uno por uno las interconsultas en espera | Piso | 24-dic-2026 |

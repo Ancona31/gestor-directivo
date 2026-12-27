@@ -5,6 +5,7 @@ La más nueva arriba. Solo escribe el PM. Si una cambia, no se borra: se marca �
 | Fecha | Decisión | A qué afecta |
 |---|---|---|
 | 26-dic-2026 | «como la fecha de los labs y la vpo y vpa es obligatoria quiero que al llenarla se palomee dicho estudio»: en el protocolo, al solicitar cirugía | Quirófano |
+| 27-dic-2026 | «Son piezas distintas»: en un contrato, la misma clave con terminación .01 y .02 se guarda por separado, cada una con su precio | Material |
 | 27-dic-2026 | «Aprobar Terminar»: en la computadora del piso, el botón pasa a la barra lateral, bajo el nombre; en teléfono sigue igual (https://claude.ai/artifact/ANkdh6ybJn3UWHPrtABjGy) | Acceso |
 | 27-dic-2026 | Respuestas al paciente: el jefe hace y cambia sus propias plantillas, «en base a mis necesidades», y también puede escribirle un texto directo a un paciente. Tele: «sí está bien», turnos fijos y anuncios que van pasando; con plantillas de anuncio, «gráficos discretos», «un poquito de color» y poder subir una imagen. «Todo lo vamos a ver en la maqueta primero antes de mandar a construir nada» | Administrativo |
 | 27-dic-2026 | «Sí, respuestas hechas»: el jefe le contesta al paciente con respuestas ya hechas, de un toque; él las ve al volver a entrar y no puede responder. Sin chat | Administrativo |
