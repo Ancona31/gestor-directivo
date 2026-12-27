@@ -3273,6 +3273,7 @@ function AccionesFuera({ p }: { p: PacienteDelCenso }) {
           Liberar cama
         </button>
       ) : null}
+      {liberarCama.tarjeta}
     </>
   );
 }
@@ -3437,7 +3438,7 @@ function ListaModal({
   if (filas.length === 0) {
     return <EstadoVacio icono="cheque" titulo="Listo" descripcion={def.vacio} className="py-8" />;
   }
-  return (
+  const lista = (
     <ul
       role="list"
       className="esquina-continua flex list-none flex-col overflow-hidden rounded-grupo bg-superficie pl-0"
@@ -3674,5 +3675,11 @@ function ListaModal({
         );
       })}
     </ul>
+  );
+  return (
+    <>
+      {lista}
+      {liberarCama.tarjeta}
+    </>
   );
 }

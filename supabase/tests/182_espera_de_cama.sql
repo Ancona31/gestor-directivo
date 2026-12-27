@@ -102,8 +102,8 @@ begin
   assert not has_table_privilege('authenticated', 'public.esperas_de_cama', 'INSERT, UPDATE, DELETE, TRUNCATE');
   assert not has_table_privilege('anon', 'public.esperas_de_cama', 'SELECT');
   assert not has_table_privilege('service_role', 'public.esperas_de_cama', 'DELETE, TRUNCATE');
-  assert has_function_privilege('authenticated', 'app.fn_espera_cama(uuid, text, timestamptz, boolean, text)', 'EXECUTE');
-  assert not has_function_privilege('anon', 'app.fn_espera_cama(uuid, text, timestamptz, boolean, text)', 'EXECUTE');
+  assert has_function_privilege('authenticated', 'app.fn_espera_cama(uuid, text, timestamptz, boolean, text, jsonb, uuid)', 'EXECUTE');
+  assert not has_function_privilege('anon', 'app.fn_espera_cama(uuid, text, timestamptz, boolean, text, jsonb, uuid)', 'EXECUTE');
   assert not has_function_privilege('authenticated', 'app.sincronizar_espera_cama(uuid, timestamptz, timestamptz, text)', 'EXECUTE');
   assert (app.censo_valores_de_fabrica() ->> 'espera_cama_alerta_horas')::integer = 8;
   assert (app.config_censo('00000000-0000-0000-0000-0000000182b1') ->> 'espera_cama_alerta_horas')::integer = 8;
