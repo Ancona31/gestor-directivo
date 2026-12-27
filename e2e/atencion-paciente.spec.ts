@@ -106,7 +106,8 @@ test("con el QR saca turno; desde su casa escribe y lee la respuesta", async ({
   await expect(page.getByText("Quiero saber qué estudios me faltan.")).toBeVisible();
   await expect(page.getByRole("link", { name: "55 0000 0014" })).toBeVisible();
   await expect(tel.getByText("María G., pase con el jefe")).toBeVisible({ timeout: 20_000 });
-  await page.getByRole("button", { name: "Terminar" }).click();
+  await page.getByRole("button", { name: "Ya entró" }).click();
+  await page.getByRole("button", { name: "Terminó" }).click();
   await expect(tel.getByText("Gracias por venir.")).toBeVisible({ timeout: 20_000 });
 
   // Desde su casa: escribe, sin turno.
