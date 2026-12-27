@@ -60,12 +60,20 @@ async function entrar(browser: Browser, j: { correo: string; contrasena: string 
 async function detener(page: Page, antes = 0) {
   let soltar = () => {};
   const espera = new Promise<void>((r) => (soltar = r));
+  let llego = () => {};
+  const entregada = new Promise<void>((r) => (llego = r));
   const estado = { vistas: 0, detenida: false };
   await page.route("**/configuracion/material/**", async (ruta) => {
     const p = ruta.request();
     if (p.method() === "POST" && p.headers()["next-action"] && estado.vistas++ === antes) {
       estado.detenida = true;
       await espera;
+      // La trae completa la prueba y se la entrega a la página. No se espera con `response().finished()`: en GitHub no
+      // terminaba nunca, aunque la respuesta ya se había pintado.
+      const respuesta = await ruta.fetch();
+      expect(respuesta.ok()).toBe(true);
+      await ruta.fulfill({ response: respuesta });
+      return llego();
     }
     await ruta.fallback();
   });
@@ -73,9 +81,8 @@ async function detener(page: Page, antes = 0) {
     detenida: () => expect.poll(() => estado.detenida).toBe(true),
     /** La suelta y espera a que llegue y se pinte. */
     soltar: async () => {
-      const llego = page.waitForResponse((r) => !!r.request().headers()["next-action"]);
       soltar();
-      await (await llego).finished();
+      await entregada;
       await page.waitForTimeout(500);
     },
   };
