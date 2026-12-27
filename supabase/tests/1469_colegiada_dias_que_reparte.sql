@@ -6,6 +6,7 @@
 --    cerrado no se mueven, no se empalman y ningún día se queda sin repartir.
 -- 4. Una semana de la mesa que toca dos colegiadas las trae todas; la de cabecera es la que está en curso.
 -- 5. Solo el moderador; la vecina no ve ni cambia nada.
+-- 6. Dos juntas en la misma semana: la segunda reconoce a la primera como la anterior y revisa lo suyo.
 begin;
 set constraints all immediate;
 set constraints public.datos_propios deferred;
@@ -255,4 +256,34 @@ begin
   assert m ->> 'fase' = 'sin_ciclo' and m -> 'ciclos' = '[]', 'la vecina no ve las de A';
 end $$;
 reset role;
+
+-- ── 6. Dos juntas en la misma semana: la del jueves revisa a la del lunes ───────────────────────
+insert into public.colegiada_ciclos (id, unidad_id, servicio_id, junta_id, semana, dia_junta, rango, carga_desde, junta_en, limite_en, cerrada_en, cerrada_por)
+  select pg_temp.u(x.id || l.k), l.unidad, pg_temp.u('b' || l.k), l.junta, l.lunes + 77, l.lunes + 70 + x.dia, daterange(l.lunes + 77 + x.de, l.lunes + 77 + x.a),
+         x.t, x.t, x.t + interval '3 hours', case when x.cerrada then x.t end, case when x.cerrada then pg_temp.u('e' || l.k) end
+    from lugar l, (values ('c', 0, -6, 1, now() - interval '1 day', true), ('d', 3, 1, 5, now() + interval '1 hour', false)) x (id, dia, de, a, t, cerrada);
+insert into public.colegiada_compromisos (id, unidad_id, servicio_id, ciclo_id, responsable_personal_id, texto, para_fecha, anotado_por)
+  select pg_temp.u('9' || l.k), l.unidad, pg_temp.u('b' || l.k), pg_temp.u('c' || l.k), pg_temp.u('e' || l.k), 'Traer el equipo', l.lunes + 73, pg_temp.u('e' || l.k) from lugar l;
+do $$
+declare k text; otra text; c public.colegiada_ciclos; r jsonb;
+begin
+  foreach k in array array['1', '2'] loop
+    otra := translate(k, '12', '21');
+    perform pg_temp.cuenta('f' || k);
+    select * into c from public.colegiada_ciclos where id = pg_temp.u('d' || k);
+    assert app.mesa_compromisos(c.id) #>> '{pasados,0,id}' = pg_temp.u('9' || k)::text;
+    assert app.mesa_compromisos(pg_temp.u('c' || k)) -> 'pasados' = '[]', 'la del lunes no revisa lo suyo';
+    assert app.mesa_junta_pasada(c.id) #>> '{anterior,id}' = pg_temp.u('c' || k)::text, app.mesa_junta_pasada(c.id)::text;
+    assert app.panel_colegiada(c.id) -> 'anterior' <> 'null', 'el panel';
+    assert (app.colegiada_resumen_cierre(c) ->> 'por_revisar')::integer = 1;
+    r := app.colegiada_acta_datos(c.id);
+    assert r::text like '%Traer el equipo%', r::text;
+    assert app.colegiada_acta_datos(pg_temp.u('c' || k)) -> 'sesion_pasada' is not distinct from null
+        or app.colegiada_acta_datos(pg_temp.u('c' || k)) ->> 'sesion_pasada' not like '%Traer el equipo%';
+    assert app.mesa_acta_contenido_1175(c.unidad_id, c.id, null)::jsonb #>> '{compromisosPasados,0,id}' = pg_temp.u('9' || k)::text;
+    assert pg_temp.mensaje_de(format($q$select app.fn_revisar_compromiso(%L, 'cumplido')$q$, pg_temp.u('9' || otra))) not like 'P0001 Los compromisos%', 'la vecina';
+    perform app.fn_revisar_compromiso(pg_temp.u('9' || k), 'cumplido');
+    assert (select revisado_en_ciclo_id = c.id from public.colegiada_compromisos where id = pg_temp.u('9' || k));
+  end loop;
+end $$;
 rollback;
