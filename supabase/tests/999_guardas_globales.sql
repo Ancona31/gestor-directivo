@@ -2611,9 +2611,10 @@ begin
     -- Días quirúrgicos y de consulta (jefe): alta y anulación. Igual: la app usa su función.
     ('asignaciones_semanales', 'INSERT', '{unidad_id,servicio_id,personal_id,dia_semana,actividad}', 'fn_guardar_dias'),
     ('asignaciones_semanales', 'UPDATE', '{anulado_en}', 'fn_guardar_dias'),
-    -- Ausencias (jefe): alta y anulación.
-    ('ausentismos', 'INSERT', '{unidad_id,servicio_id,personal_id,tipo,desde,hasta}', 'registrarAusencia'),
-    ('ausentismos', 'UPDATE', '{anulado_en}', 'anularAusencia'),
+    -- Ausencias (jefe): la app ya usa fn_guardar_ausencia y fn_quitar_ausencia (1560). Lo directo se quita unos días
+    -- después de publicarlo, para no cortar a quien tenga la app abierta de antes.
+    ('ausentismos', 'INSERT', '{unidad_id,servicio_id,personal_id,tipo,desde,hasta}', 'fn_guardar_ausencia'),
+    ('ausentismos', 'UPDATE', '{anulado_en}', 'fn_quitar_ausencia'),
     -- Avisos: marcar leído (el jefe los del servicio; el dispositivo los suyos).
     ('notificaciones', 'UPDATE', '{leida_en}', 'marcarAvisoJefe / marcarAvisoLeido / cerrarMiDispositivo'),
     -- Dispositivos (jefe): revocar.
