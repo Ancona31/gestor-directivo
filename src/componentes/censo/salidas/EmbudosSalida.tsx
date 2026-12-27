@@ -74,6 +74,7 @@ import {
   yaEnCondicionesAccion,
 } from "@/app/(personal)/_piso/acciones-ciclo";
 import { ESPERA_TRASLADO, YA_ESTABA_EGRESADO } from "@/lib/dominio/censo/salidas";
+import type { SalidaOperado } from "@/lib/dominio/censo/tipos";
 import type { CamaApartada } from "./camas-apartadas";
 import {
   EmbudoPasos,
@@ -431,6 +432,12 @@ export function ConHecho({
 }
 
 // ── Salida del operado ─────────────────────────────────────────────────────────
+const TEXTO_SALIDA: Record<SalidaOperado, string> = {
+  alta: "Alta",
+  prealta: "Prealta",
+  en_evolucion: "En evolución",
+};
+
 export function EmbudoSalida({
   p,
   cirugiaId,
@@ -505,10 +512,15 @@ export function EmbudoSalida({
               if (!r.ok)
                 return conChoque(r, (choque) => {
                   const grave = ops.find((o) => o.tipo === "grave");
+                  const salida = ops.find((o) => o.tipo === "salida");
                   const comun = {
                     choque,
                     paciente: p.nombre,
-                    tuyo: `Grave: ${grave?.motivo ?? ""}`,
+                    tuyo: grave
+                      ? `Grave: ${grave.motivo}`
+                      : [TEXTO_SALIDA[a.salida as SalidaOperado], salida?.motivo]
+                          .filter(Boolean)
+                          .join(": "),
                   };
                   if (choque.tipo === "egresado") return { ...comun, elegir: null };
                   return {
