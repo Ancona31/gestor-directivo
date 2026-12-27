@@ -3,11 +3,13 @@ import { congelar, type Visto } from "@/lib/dominio/guardado";
 import { consultaSuficiente, normalizarConsulta } from "@/lib/material/claves";
 import { repartosDe } from "@/lib/material/contratos";
 import {
+  diferenciaConLoMandado,
   estadoDe,
   OPCIONES_MAX,
   pedidoDe,
   pedidosQueCambianDe,
   pedidoVisto,
+  textoDeOtroPedido,
   valeDe,
   type CargaPedido,
   type EstadoEnLista,
@@ -271,8 +273,8 @@ export async function noRequiere(
 /**
  * Pide el material que se armó en un formulario (urgencia, solicitud externa), una vez creada su
  * cirugía. El formulario ya dejó escrito el nombre de la opción 1 (0890, 0950); esto lo cambia por el
- * pedido completo. Repetirlo no lo duplica: con la misma clave contesta igual, y si el pedido ya está
- * completo (llegó la vez anterior y solo se perdió la respuesta, o alguien lo terminó) lo deja como está.
+ * pedido completo. Solo contesta que quedó si el pedido que hay es el que se mandó: repetirlo tras perder la respuesta no
+ * lo duplica, y si otra persona dejó otro no lo toca y lo dice (pedido 60, con la protección encendida o apagada).
  */
 export async function completarPedido(
   cliente: ClienteSupabase,
@@ -281,10 +283,19 @@ export async function completarPedido(
   clave: string,
 ): Promise<Salida<{ cirugiaId: string }>> {
   const destino = { cirugiaId };
+  if (!carga || !Array.isArray(carga.opciones)) return mal(DATOS);
   const leido = await leerPedido(cliente, destino);
   if (!leido.resultado.ok) return { ...leido, resultado: leido.resultado };
   const p = leido.resultado.valor;
-  if (p.opciones.length) return lectura({ ok: true, valor: destino });
+  const segunElQueHay = (hay: PedidoMaterial): Salida<{ cirugiaId: string }> => {
+    const que = diferenciaConLoMandado(hay, carga);
+    return lectura(
+      que
+        ? { ok: false, error: textoDeOtroPedido(hay, que), viejo: true }
+        : { ok: true, valor: destino },
+    );
+  };
+  if (p.opciones.length) return segunElQueHay(p);
   const r = await pedirMaterial(
     cliente,
     destino,
@@ -293,7 +304,12 @@ export async function completarPedido(
     clave,
     congelar(pedidoVisto(p)),
   );
-  return { ...r, resultado: r.resultado.ok ? { ok: true, valor: destino } : r.resultado };
+  if (r.resultado.ok) return { ...r, resultado: { ok: true, valor: destino } };
+  // Alguien pudo completarlo entre la lectura y el guardado: se dice con el que quedó.
+  const ahora = await leerPedido(cliente, destino);
+  return ahora.resultado.ok && ahora.resultado.valor.opciones.length
+    ? segunElQueHay(ahora.resultado.valor)
+    : { ...r, resultado: r.resultado };
 }
 
 /** Lo mismo, desde el id de la solicitud de consulta externa. */

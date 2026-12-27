@@ -42,15 +42,68 @@ describe("el pedido que se armó en la solicitud de consulta externa", () => {
     );
   });
 
-  it("si ya quedó completo (se perdió la respuesta, u otro lo terminó), no lo pisa", async () => {
-    const { c, rpc } = cliente({
-      estado: "solicitado",
-      solicitud_id: ID,
-      version: 3,
-      opciones: [{ id: ID, orden: 1, nombre: "DHS", estado: "pendiente" }],
-    });
+  const COMO_SE_MANDO = {
+    estado: "solicitado",
+    solicitud_id: ID,
+    version: 3,
+    nombre: "Material a medida",
+    solicitada_por: "Dra. Luna Ficticia",
+    opciones: [{ id: ID, orden: 1, renglones: [{ tipo: "juego", juego_id: ID }] }],
+  };
+  it("si ya quedó como se mandó (se perdió la respuesta), contesta que quedó sin pedirlo otra vez", async () => {
+    const { c, rpc } = cliente(COMO_SE_MANDO);
     expect((await pedirMaterialDeSolicitud(c, ID, CARGA, ID)).resultado.ok).toBe(true);
     expect(rpc).toHaveBeenCalledTimes(1);
+  });
+
+  it("si otra persona dejó otro pedido, no lo toca y no dice que quedó el mío", async () => {
+    const otraPieza = { tipo: "pieza", clave: "060.725.6609", cantidad: 1 };
+    const { c, rpc } = cliente({
+      ...COMO_SE_MANDO,
+      nombre: "DCS",
+      opciones: [{ id: ID, orden: 1, renglones: [otraPieza] }],
+    });
+    const { resultado } = await pedirMaterialDeSolicitud(c, ID, CARGA, ID);
+    expect(resultado).toEqual({
+      ok: false,
+      viejo: true,
+      error:
+        "Después, Dra. Luna Ficticia dejó otro pedido para esta cirugía («DCS») y es el que vale. El que armaste aquí no está guardado. Si hace falta, lo cambia la jefatura.",
+    });
+    expect(rpc).toHaveBeenCalledTimes(1);
+  });
+
+  it("si solo cambiaron las observaciones, lo dice sin culpar a quien eligió el material", async () => {
+    const { c } = cliente({
+      ...COMO_SE_MANDO,
+      observaciones: "Traer motor",
+      puede_cambiar: true,
+    });
+    const { resultado } = await completarPedido(c, CIRUGIA, CARGA, ID);
+    if (resultado.ok) throw new Error("dijo que quedó");
+    expect(resultado.error).toContain("con otras observaciones: «Traer motor»");
+    expect(resultado.error).toContain("cámbialo en la cirugía");
+    expect(resultado.error).not.toContain("Luna");
+  });
+
+  it("si otra persona lo completa justo antes de guardar, también lo dice", async () => {
+    let lecturas = 0;
+    const rpc = vi.fn(async (fn: string) =>
+      fn !== "pedido_material"
+        ? { data: null, error: { code: "P0001", hint: "solo_jefatura", message: "Ya se pidió" } }
+        : lecturas++
+          ? { data: { ...COMO_SE_MANDO, observaciones: "Traer motor" }, error: null }
+          : {
+              data: { estado: "solicitado", en_texto: true, version: 1, opciones: [] },
+              error: null,
+            },
+    );
+    const c = { schema: () => ({ rpc }) } as unknown as ClienteSupabase;
+    expect((await completarPedido(c, CIRUGIA, CARGA, ID)).resultado).toMatchObject({
+      ok: false,
+      viejo: true,
+      error: expect.stringContaining("no están guardadas"),
+    });
   });
 
   it("si la base lo rechaza, dice por qué", async () => {
@@ -81,7 +134,7 @@ describe("el pedido que se armó en el formulario de urgencia", () => {
       estado: "solicitado",
       solicitud_id: ID,
       version: 2,
-      opciones: [{ id: ID, orden: 1, nombre: "DHS", estado: "pendiente" }],
+      opciones: [{ id: ID, orden: 1, renglones: [{ tipo: "juego", juego_id: ID }] }],
     });
     expect((await completarPedido(otra.c, CIRUGIA, CARGA, ID)).resultado.ok).toBe(true);
     expect(otra.rpc).not.toHaveBeenCalledWith("fn_pedir_material", expect.anything());

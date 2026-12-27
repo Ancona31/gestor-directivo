@@ -1409,7 +1409,7 @@ begin
     ('app.material_usado_valores(jsonb)', '{}'),
     ('app.material_usado_protegido(uuid, public.material_usado, uuid, boolean, jsonb, jsonb, boolean)', '{}'),
     ('app.material_texto_con_fecha(uuid, timestamptz)', '{}'),
-    ('app.contrato_sigue_con(uuid, uuid, jsonb)', '{}'),
+    ('app.exigir_contrato_con(uuid, uuid, jsonb)', '{}'),
     ('app.precios_contrato_material(uuid)', '{authenticated}'),
     ('app.material_pedido_de(uuid, uuid)', '{}'),
     ('app.material_cuando(public.solicitudes_material)', '{}'),
