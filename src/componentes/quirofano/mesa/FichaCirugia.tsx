@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { Alerta, Boton, clasesBoton, Icono, Modal } from "@/componentes/ui";
 import { hhmm, textoHoras } from "@/lib/dominio/quirofano/mesa/cadena";
+import { vistoDeLugar } from "@/lib/dominio/quirofano/lugar";
 import { rotuloTurno } from "@/lib/dominio/quirofano/mesa/horario";
 import { permisosMesa } from "@/lib/dominio/quirofano/mesa/permisos";
 import type { CirugiaMesa, LecturaMesa } from "@/lib/dominio/quirofano/mesa/tipos";
@@ -132,7 +133,11 @@ export function FichaCirugia({ cirugia: c, lectura, alCerrar }: PropsFichaCirugi
           onClick={() =>
             void correr(
               () =>
-                decidirNoListoAccion({ programacionId: c.programacionId, decision: "se_queda" }),
+                decidirNoListoAccion({
+                  programacionId: c.programacionId,
+                  decision: "se_queda",
+                  visto: vistoDeLugar(c),
+                }),
               "Se queda en su lugar",
             )
           }
@@ -151,7 +156,12 @@ export function FichaCirugia({ cirugia: c, lectura, alCerrar }: PropsFichaCirugi
           variante="gris"
           onClick={() =>
             void correr(
-              () => decidirNoListoAccion({ programacionId: c.programacionId, decision: "liberar" }),
+              () =>
+                decidirNoListoAccion({
+                  programacionId: c.programacionId,
+                  decision: "liberar",
+                  visto: vistoDeLugar(c),
+                }),
               "Espacio liberado",
             )
           }

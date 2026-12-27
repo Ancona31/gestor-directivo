@@ -15,6 +15,7 @@ import {
   leerReemplazo,
   type Antes,
   type LugarBd,
+  type LugarVisto,
   type Reemplazo,
 } from "@/lib/dominio/quirofano/lugar";
 import { nombresDelChoque } from "@/lib/datos/quirofano/choque-codigo";
@@ -301,16 +302,24 @@ export async function decidirDesacuerdo(
 
 export async function decidirNoListo(
   cliente: ClienteSupabase,
-  d: { programacionId: string; decision: "se_queda" | "cambiar" | "liberar"; otra?: RefCirugia },
+  d: {
+    programacionId: string;
+    decision: "se_queda" | "cambiar" | "liberar";
+    otra?: RefCirugia;
+    /** El lugar que se veía: si ya la movieron, no se decide sobre el nuevo. */
+    visto?: Visto<LugarVisto>;
+  },
 ): Promise<ResultadoMesa<{ nuevaProgramacionId: string | null }>> {
   if (!esId(d?.programacionId) || !["se_queda", "cambiar", "liberar"].includes(d.decision))
     return DATOS;
   if (d.decision === "cambiar" && !esRef(d.otra)) return DATOS;
+  if (!vistoYClaveValidos(d)) return DATOS;
   const { data, error } = await cliente.schema("app").rpc("fn_mesa_no_listo", {
     p_programacion: d.programacionId,
     p_decision: d.decision,
     p_ref_tipo: d.otra?.tipo,
     p_ref_id: d.otra?.id,
+    p_visto: d.visto as Json | undefined,
   });
   if (error) return fallo(error);
   const nueva =

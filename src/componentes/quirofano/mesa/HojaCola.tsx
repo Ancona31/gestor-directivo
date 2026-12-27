@@ -6,6 +6,7 @@ import { Icono, Interruptor, Modal } from "@/componentes/ui";
 import { yLista } from "@/lib/dominio/quirofano/tramos";
 import { hhmm, textoHoras } from "@/lib/dominio/quirofano/mesa/cadena";
 import { duracionDe, ordenarCola } from "@/lib/dominio/quirofano/mesa/cola";
+import { vistoDeLugar } from "@/lib/dominio/quirofano/lugar";
 import { rotuloTurno } from "@/lib/dominio/quirofano/mesa/horario";
 import type { CirugiaMesa, ItemCola, TurnoMesa } from "@/lib/dominio/quirofano/mesa/tipos";
 import { decidirNoListoAccion } from "@/lib/servidor/quirofano/mesa/mesa";
@@ -142,6 +143,7 @@ export function HojaCola({ turno, espacio, extra, cambiar = null, alCerrar }: Pr
             programacionId: cambiar.programacionId,
             decision: "cambiar",
             otra: i.ref,
+            visto: vistoDeLugar(cambiar),
           }),
         { exito: "Se cambió por otra" },
       );

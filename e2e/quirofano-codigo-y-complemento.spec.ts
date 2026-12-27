@@ -20,6 +20,7 @@ import {
   type Jefatura,
 } from "./apoyo/supabase";
 import { quitarSesion } from "./apoyo/sesion";
+import { porDentro } from "./apoyo/por-dentro";
 
 /**
  * Código y complemento (1134–1135; decisión de Ángel, 18-dic-2026). De cada cirugía se guardan el
@@ -331,15 +332,14 @@ test.describe("solicitud de consulta externa (1280)", () => {
       const { data: inicio } = await jefe
         .schema("app")
         .rpc("instante_quirofano", { p_fecha: manana, p_minuto: i ? 660 : 480 });
-      const { error } = await jefe.schema("app").rpc("fn_programar", {
+      porDentro(j.correo, "fn_programar", {
         p_cirugia: cirugias[nombre]!,
-        p_estancia: null as unknown as string,
+        p_estancia: null,
         p_sala: q.salaId,
         p_inicio: String(inicio),
         p_duracion_min: 120,
         p_clave: randomUUID(),
       });
-      expect(error).toBeNull();
     }
     await page.goto(`/quirofano?vista=dia&fecha=${manana}`);
     const tCon = chipDe(page, conComplemento);

@@ -1778,7 +1778,7 @@ export type Database = {
             }[]
                            },
 "fn_abrir_ciclo":
-{ Args: { "p_junta"?: string }; Returns: Json
+{ Args: { "p_junta"?: string,"p_semana"?: string }; Returns: Json
                            },
 "fn_activar_cama":
 { Args: { "p_activa": boolean,"p_cama": string }; Returns: Database["public"]['Tables']["camas"]['Row']
@@ -2729,7 +2729,7 @@ export type Database = {
 { Args: { "p_clave"?: string,"p_completo"?: boolean,"p_deshacer"?: Json,"p_espacio": number,"p_fecha": string,"p_forzar"?: boolean,"p_programacion": string,"p_sala": string,"p_turno": Database["public"]['Enums']["turno_quirurgico"],"p_version": number,"p_visto"?: Json }; Returns: Json
                            },
 "fn_mesa_no_listo":
-{ Args: { "p_decision": string,"p_programacion": string,"p_ref_id"?: string,"p_ref_tipo"?: string }; Returns: Json
+{ Args: { "p_decision": string,"p_programacion": string,"p_ref_id"?: string,"p_ref_tipo"?: string,"p_visto"?: Json }; Returns: Json
                            },
 "fn_mesa_papel_oficial":
 { Args: { "p_accion"?: string,"p_dias": (string)[],"p_version"?: number }; Returns: Json
@@ -6630,6 +6630,9 @@ export type Database = {
                            },
 "vpa_faltante_del_protocolo":
 { Args: { "p_servicio": string }; Returns: number
+                           },
+"ya_lo_hizo":
+{ Args: { "p_en": string,"p_por": string,"p_que": string,"p_quien"?: string,"p_si_no": string,"p_unidad": string }; Returns: string
                            },
 "zona_horaria_de_fabrica":
 { Args: Record<PropertyKey, never>; Returns: string
