@@ -68,6 +68,8 @@ export interface TurnoAfuera {
   id: string;
   numero: number;
   nombre: string;
+  /** «María G.», como sale en la tele. */
+  corto: string;
   motivo: MotivoTurno;
   fueraDeCupo: boolean;
   tomado: string;
@@ -258,6 +260,7 @@ export function leerAtencion(datos: unknown): Atencion {
       id: String(t.id),
       numero: Number(t.numero),
       nombre: String(t.nombre),
+      corto: String(t.corto),
       motivo: t.motivo as MotivoTurno,
       fueraDeCupo: t.fuera_de_cupo === true,
       tomado: String(t.tomado_en),
@@ -400,12 +403,12 @@ export function listaParaElJefe(a: Atencion): LaLista {
   const llamado = a.turnos.find((t) => t.llamado);
   return {
     ahora: llamado
-      ? { numero: llamado.numero, quien: llamado.nombre, dentro: llamado.entro !== null }
+      ? { numero: llamado.numero, quien: llamado.corto, dentro: llamado.entro !== null }
       : null,
     lista: Array.from({ length: ultimo }, (_, i) => {
       const t = a.turnos.find((x) => x.numero === i + 1);
       const estado = !t ? "paso" : !t.llamado ? "espera" : t.entro ? "dentro" : "pasa";
-      return { numero: i + 1, quien: t?.nombre ?? "", estado };
+      return { numero: i + 1, quien: t?.corto ?? "", estado };
     }),
     cupo: a.cupo,
     libres: a.porAbrir ? 0 : a.quedan,

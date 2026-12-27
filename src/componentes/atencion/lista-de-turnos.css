@@ -230,8 +230,14 @@
 .lista-mini li :is(span, svg, i) {
   display: none;
 }
+.lista-mini .lista-turnos {
+  gap: 1.2em;
+}
+.lista-mini .lista-turnos ol {
+  gap: 0.6em;
+}
 .lista-mini .lista-turnos li b {
-  font-size: 3.4em;
+  font-size: 2.7em;
 }
 .lista-mini .tele-nuevo {
   animation: none;

@@ -94,7 +94,7 @@ En las tres últimas va con su médico tratante en los días y el horario de su 
 ## 5. El jefe: «Atención a pacientes», en Administrativo
 Cuatro partes: Pacientes, Quejas, Textos y Tele.
 
-- **Pacientes.** Una lista con filtro por motivo: Suspendidos, Buscan fecha, Incapacidad, Quejas, Otros y En piso. Arriba los que están afuera, por orden de turno, con «Siguiente paciente»; puede tocar a otro. Abajo, los suspendidos sin fecha nueva y los que escribieron desde su casa. Quien solo consultó no sale. (Á)
+- **Pacientes.** Una lista con filtro por motivo: Suspendidos, Buscan fecha, Incapacidad, Quejas, Otros y En piso. Arriba los que están afuera, por orden de turno, con «Siguiente paciente»; puede tocar a otro. Con quien llamó: «Ya entró» y luego «Terminó», que deja la tele libre; si no llega, «Siguiente paciente» y su turno queda como «No llegó», con lo que escribió todavía por atender. Abajo, los suspendidos sin fecha nueva y los que escribieron desde su casa. Quien solo consultó no sale. (Á)
 - **El caso:** motivo, lo que escribió, en qué va su cirugía, su médico, días de espera, si está listo o qué falta, cuántas veces pidió su fecha, contacto, y visitas anteriores con lo que se acordó. (Á)
 - **Contestar:** con sus propias respuestas, que crea, cambia y borra, o con un texto directo. Siempre a la vista: «Esto lo lee el paciente o su familiar». (Á)
 - **Buscan fecha:** primero quien lleva más días; desde ahí se programa. (Á)
@@ -107,11 +107,16 @@ Cuatro partes: Pacientes, Quejas, Textos y Tele.
 - **Quirófano, ojito** junto al nombre si el paciente ya vio esa fecha; al tocarlo, cuándo. Al mover la cirugía se apaga solo, sin preguntar nada. (Á)
 
 ## 6. La tele
-- A un lado, siempre fijos: el turno que pasa, los que siguen y el QR. «Turno 14 · María G.»; nunca a qué viene. (Á)
-- Al cerrar la jefatura el día deja de enseñar turnos y nombres: quedan los anuncios y el horario. Cierra cuando pasó su hora y el jefe ya no tiene a nadie. (PM)
-- Al otro, anuncios que cambian solos, con «gráficos discretos» y «un poquito de color»; «algo que no sea solo texto plano». El jefe los escribe, los prende o apaga, o sube una imagen. Ningún anuncio lleva pacientes. (Á)
-- Un anuncio del sistema, con los turnos disponibles. «esta sera una plantilla obligatoria que tendra el sistema con opcion de desactivar o activar»: no se borra ni se cambia, y el jefe lo prende o apaga. (Á) Dice «Quedan 6 de 20 turnos»; antes de abrir, «Hoy hay 20 turnos» y el horario; si ese día no se atiende, «Hoy no hay turnos»; pasada la hora, «La hora de turnos ya pasó»; y solo si se acabaron, «Ya no hay turnos hoy». En los tres últimos, el mensaje del jefe o cuándo regresar.
-- Cambian cada 7 segundos, con marcas de cuántos son. Sin ninguno sale «Jefatura del servicio»; con el del sistema apagado, si en ese momento no se dan turnos, el porqué va en un renglón junto al QR. (Á, maqueta)
+- **Lista de turnos** (Á, maqueta `origen/maquetas/lista-de-turnos-tele.html`; 1468). Ocupa dos tercios de la pantalla: una casilla por turno con su número y «María G.», nunca a qué viene, y las que faltan como «Libre». Cada una dice cómo va: espera, «Pase», «En atención», ya pasó (palomita) o «No llegó».
+  - Arriba: quién pasa («Pase, turno 6»), quién está con el jefe («Turno 6 · Tomás V. está con el jefe») y cuántos lugares quedan. Sin nadie, «3 lugares libres de 20, para hablar hoy con el jefe».
+  - Llena: «Por el momento ya no tenemos citas con el jefe», y el QR invita a preguntar sin turno.
+  - Si hoy no toca, «Hoy no hay turnos con el jefe»; antes de abrir, «Los turnos se dan de 8:00 a 11:00»; pasada la hora, «La hora de turnos ya pasó». Con el mensaje del jefe o cuándo regresar.
+  - Caben 30; con más de 20, de cinco en cinco. Si no caben, salen primero los que ya pasaron.
+  - El jefe la prende o la apaga; no se borra. Apagada, queda solo quien pasa, en grande, y el QR. Sustituye al anuncio que se escribía solo («Quedan 6 de 20 turnos»), que ya no sale. (Á)
+- A la derecha, los anuncios y el QR del día. (Á)
+- Al cerrar la jefatura el día deja de enseñar turnos y nombres: quedan los anuncios y el horario. Cierra cuando pasó su hora y el jefe ya no tiene a nadie. (PM) Entre que termina con uno y llama al siguiente no se cierra: mientras alguien espere, da el tiempo de «¿Sigues aquí?» (20 minutos). (propuesta)
+- Los anuncios cambian solos, con «gráficos discretos» y «un poquito de color»; «algo que no sea solo texto plano». El jefe los escribe, los prende o apaga, o sube una imagen. Ningún anuncio lleva pacientes. (Á)
+- Cambian cada 7 segundos, con marcas de cuántos son. Sin ninguno sale «Jefatura del servicio». (Á, maqueta)
 - En Jefe → Tele, cada uno se ve como sale: se cambia, se borra (con Deshacer) o se apaga. Cinco dibujos para escoger, hasta 60 letras y una segunda línea de 80, o una imagen, que va sola. Hasta 20. (Á, maqueta; el tope, propuesta) La imagen de un anuncio borrado deja de verse y, un día después, se borra al subir otra.
 - Las imágenes se guardan en un almacén privado, vueltas a hacer en JPG y sin datos de la cámara; la tele las pide con su dirección y solo recibe las que enseña hoy. (1447)
 

@@ -4,6 +4,9 @@ import "./lista-de-turnos.css";
 
 export const YA_NO_HAY = "Por el momento ya no tenemos citas con el jefe";
 
+/** «María G.» no se parte en dos renglones. */
+const junto = (quien: string) => quien.replace(/ /g, "\u00a0");
+
 const PASTILLA: Partial<Record<string, string>> = {
   pasa: "Pase",
   dentro: "En atención",
@@ -66,13 +69,13 @@ function Cabeza({ turnos: { ahora, libres, cupo, sinTurnos } }: { turnos: LaList
       <header>
         <div className="lista-ahora" data-dentro={ahora.dentro || undefined} aria-live="polite">
           {ahora.dentro ? (
-            <h2>{`Turno ${ahora.numero} · ${ahora.quien} está con el jefe`}</h2>
+            <h2>{`Turno ${ahora.numero} · ${junto(ahora.quien)} está con el jefe`}</h2>
           ) : (
             <div key={ahora.numero} className="tele-nuevo">
               <b>{ahora.numero}</b>
               <div>
                 <p>Pase, turno</p>
-                <h2>{ahora.quien}</h2>
+                <h2>{junto(ahora.quien)}</h2>
               </div>
             </div>
           )}

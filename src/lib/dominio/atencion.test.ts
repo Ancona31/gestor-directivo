@@ -165,7 +165,12 @@ describe("el jefe", () => {
   });
 
   it("ve en chico la lista de la tele: quien ya no está, pasó", () => {
-    const turno = { nombre: "Rosa Marea", motivo: "otro", tomado_en: "2026-12-28T14:00:00Z" };
+    const turno = {
+      nombre: "Rosa Marea",
+      corto: "Rosa M.",
+      motivo: "otro",
+      tomado_en: "2026-12-28T14:00:00Z",
+    };
     const a = leerAtencion({
       ...lunes,
       dados: 4,
@@ -175,7 +180,7 @@ describe("el jefe", () => {
       ],
     });
     const { ahora, lista } = listaParaElJefe(a);
-    expect(ahora).toMatchObject({ numero: 2, dentro: false });
+    expect(ahora).toEqual({ numero: 2, quien: "Rosa M.", dentro: false });
     expect(lista.map((t) => t.estado)).toEqual(["paso", "pasa", "espera", "paso"]);
   });
 
