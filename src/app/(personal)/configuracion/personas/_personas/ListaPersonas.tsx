@@ -12,6 +12,7 @@ import {
   Icono,
   Insignia,
 } from "@/componentes/ui";
+import { cuentaParaElPin, leFaltaSuPin } from "@/lib/acceso/accesos-jefatura";
 import { TIPOS_AUSENCIA, TURNOS_LABORALES, iniciales } from "@/lib/dominio/plantilla";
 import type { TurnoLaboral } from "@/lib/dominio/plantilla";
 import { pestanaPersonas, rutaFichaPersona } from "@/lib/navegacion/configuracion";
@@ -78,8 +79,9 @@ export function ListaPersonas({
   const visibles = q
     ? activas.filter((p) => `${p.nombre} ${p.matricula ?? ""}`.toLowerCase().includes(q))
     : activas;
-  const conPin = activas.filter((p) => accesos[p.id] && !sinPin(accesos[p.id])).length;
-  const porcentaje = activas.length ? Math.round((conPin / activas.length) * 100) : 0;
+  const cuentan = activas.filter((p) => cuentaParaElPin(accesos[p.id]));
+  const conPin = cuentan.filter((p) => accesos[p.id] && !sinPin(accesos[p.id])).length;
+  const porcentaje = cuentan.length ? Math.round((conPin / cuentan.length) * 100) : 0;
 
   // La ficha de una persona abierta en escritorio: a la pestaña, con ella elegida (lista y ficha).
   useEffect(() => {
@@ -152,7 +154,9 @@ export function ListaPersonas({
             </span>
           </span>
           <span className="flex shrink-0 flex-col items-end gap-1">
-            {p.activo && sinPin(a) ? <Insignia tono="naranja">Sin PIN</Insignia> : null}
+            {p.activo && leFaltaSuPin(a, lectura.hoy) ? (
+              <Insignia tono="naranja">Sin PIN</Insignia>
+            ) : null}
             {p.ausenteHoy ? (
               <Insignia tono="naranja" icono="calendario">
                 {TIPOS_AUSENCIA[p.ausenteHoy.tipo]}
@@ -176,7 +180,7 @@ export function ListaPersonas({
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
           <span className="text-cuerpo text-texto" data-contador-pin="">
             <b className="font-redondeada text-titulo-3 tabular-nums">
-              {conPin} de {activas.length}
+              {conPin} de {cuentan.length}
             </b>{" "}
             ya crearon su PIN
           </span>

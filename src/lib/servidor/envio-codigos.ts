@@ -2,6 +2,7 @@
 
 import { headers } from "next/headers";
 import { refresh } from "next/cache";
+import { recibeCodigo } from "@/lib/acceso/accesos-jefatura";
 import { formatearCodigo, type TipoCodigo } from "@/lib/acceso/codigos";
 import type { GrupoColegiada } from "@/lib/acceso/colegiada";
 import { esReferencia, MAXIMO_EMPRESA } from "@/lib/acceso/proveedor";
@@ -12,6 +13,7 @@ import {
 } from "@/lib/acceso/mensaje-codigo";
 import type { TelefonoVisto } from "@/lib/acceso/guardado-datos";
 import { leerLoQueSuplen } from "@/lib/datos/agenda";
+import { leerZonaDeLaUnidad } from "@/lib/datos/censo/zona";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import { periodoDeFuera } from "@/lib/dominio/agenda";
 import { fechaEn } from "@/lib/dominio/fechas";
@@ -493,7 +495,23 @@ export async function entregarCodigosFaltantes(
   if (!dueno?.servicioId) return { ok: false, error: SIN_PERMISO };
   const { data, error } = await cliente.schema("app").rpc("accesos_del_servicio");
   if (error || !data) return { ok: false, error: mensajeDeError(error) };
-  const faltan = data.filter((p) => SIN_PIN.has(p.estado)).slice(0, 200);
+  const sinPin = data.filter((p) => SIN_PIN.has(p.estado));
+  // Al suplente de fuera que hoy no puede tener código se le salta: la base lo rechazaría y los que
+  // siguen se quedarían sin el suyo.
+  const suplen = await leerLoQueSuplen(cliente);
+  if (!suplen) return NO_SE_PUDO_COMPROBAR;
+  let hoy = "";
+  if (sinPin.some((p) => suplen.has(p.personal_id))) {
+    const zona = await leerZonaDeLaUnidad(cliente).catch(() => null);
+    if (!zona) return NO_SE_PUDO_COMPROBAR;
+    hoy = fechaEn(new Date(), zona);
+  }
+  const faltan = sinPin
+    .filter((p) => {
+      const suple = suplen.get(p.personal_id);
+      return recibeCodigo({ fuera: suple && periodoDeFuera(suple, hoy) }, hoy);
+    })
+    .slice(0, 200);
   if (!faltan.length) return { ok: true, personas: [], error: null };
   const creados: {
     orden: number;

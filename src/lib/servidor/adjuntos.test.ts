@@ -6,7 +6,12 @@ vi.mock("@/lib/servidor/privilegiado/archivos", () => ({
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/tipos/bd";
-import { prepararSubidaAdjunto, registrarAdjuntoCompartido, urlDeAdjunto } from "./adjuntos";
+import {
+  prepararSubidaAdjunto,
+  registrarAdjuntoCompartido,
+  registrarAdjuntoImpreso,
+  urlDeAdjunto,
+} from "./adjuntos";
 
 function clienteFalso() {
   const llamadas: { nombre: string; args: Record<string, unknown> }[] = [];
@@ -40,7 +45,7 @@ function clienteFalso() {
             error: null,
           };
         }
-        if (nombre === "fn_registrar_compartido") {
+        if (nombre === "fn_registrar_compartido" || nombre === "fn_registrar_impreso") {
           return { data: { archivo_id: "a1", registrado_en: "2026-11-30T10:00:00Z" }, error: null };
         }
         return { data: null, error: { message: "inesperado" } };
@@ -106,12 +111,17 @@ describe("adjuntos desde el servidor (ronda 3)", () => {
     });
   });
 
-  it("abrir con URL corta y registrar el compartido", async () => {
+  it("abrir con URL corta y registrar el compartido y el impreso, cada uno con su función", async () => {
     const { cliente, llamadas, firmas } = clienteFalso();
     expect((await urlDeAdjunto(cliente, "a1")).url).toBe("https://firmada/leer");
     expect(firmas).toEqual(["leer evidencia/s/estudio/2026/11/a1.jpg 60"]);
     const r = await registrarAdjuntoCompartido(cliente, "a1");
     expect(r.archivoId).toBe("a1");
-    expect(llamadas.map((l) => l.nombre)).toEqual(["fn_abrir_archivo", "fn_registrar_compartido"]);
+    expect((await registrarAdjuntoImpreso(cliente, "a1")).archivoId).toBe("a1");
+    expect(llamadas.map((l) => l.nombre)).toEqual([
+      "fn_abrir_archivo",
+      "fn_registrar_compartido",
+      "fn_registrar_impreso",
+    ]);
   });
 });
