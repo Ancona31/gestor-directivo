@@ -19,7 +19,6 @@ import {
   COMPROBANTE_VACIO,
   conLosDeFabrica,
   esOpcion,
-  folioDeQueja,
   leerComprobantes,
   leerTextosGuardados,
   type Comprobante,
@@ -117,11 +116,12 @@ export interface InicioDelPaciente {
   nombre: string;
   /** Los últimos cuatro; null, todavía no lo deja. */
   telefono: string | null;
-  /** Lo que contestó el jefe. Lo de una queja sale con ella. */
-  respuesta: Respuesta | null;
+  respuesta: { texto: string; en: string } | null;
   turno: { numero: number; quien: string; pasa: boolean; antes: number } | null;
   /** Hay turno para hoy y entró con el QR de hoy. */
   haySuTurno: boolean;
+  /** Solo se le contesta con el mensaje general. */
+  general: boolean;
   /** Entró con el QR de hoy. */
   conQr: boolean;
   /** Por qué no puede sacarlo, si no puede. */
@@ -129,7 +129,7 @@ export interface InicioDelPaciente {
   medicos: { id: string; nombre: string }[];
   textos: Textos;
   comprobantes: Comprobante[];
-  /** La que acaba de mandar o la que abrió con su folio; null también si tiene alguna y no lo ha dado. */
+  /** La que acaba de mandar. */
   queja: SuQueja | null;
   /** En qué paso va su cirugía; null, no se encontró. */
   cirugia: {
@@ -145,15 +145,12 @@ export interface InicioDelPaciente {
 }
 
 export interface SuQueja {
-  folio: string;
   medico: string;
   /** Ya pidió cambiar de médico. */
   cambio: boolean;
   /** La dirección de esa solicitud, mientras no vence. */
   solicitud: string | null;
-  respuesta: Respuesta | null;
 }
-type Respuesta = { texto: string; en: string };
 
 export type LoDelPaciente =
   | { estado: "no_disponible" | "espera" }
@@ -168,7 +165,6 @@ export type PeticionDelPaciente = { token: string; sesion: string | null } & (
   | { que: "comprobante"; tipo: TipoDeComprobante; datos: DatosDelComprobante }
   | { que: "turno"; opcion: Opcion | "queja" }
   | { que: "queja"; medico: string; texto: string }
-  | { que: "verQueja"; folio: string }
   | { que: "cambio"; texto: string }
   /** Abrió «Mi fecha de cirugía». */
   | { que: "fecha" }
@@ -223,8 +219,6 @@ export function leerPeticion(cuerpo: unknown): PeticionDelPaciente | null {
         : null;
     case "queja":
       return { ...base, que: "queja", medico: letras(o.medico), texto: letras(o.texto) };
-    case "verQueja":
-      return { ...base, que: "verQueja", folio: letras(o.folio) };
     case "cambio":
       return { ...base, que: "cambio", texto: letras(o.texto) };
     case "fecha":
@@ -235,17 +229,15 @@ export function leerPeticion(cuerpo: unknown): PeticionDelPaciente | null {
   }
 }
 
-const leerRespuesta = (x: unknown): Respuesta | null => {
-  const r = objeto(x);
-  return r.texto ? { texto: String(r.texto), en: String(r.en) } : null;
-};
 const leerSuQueja = (q: ReturnType<typeof objeto>, direccion: DireccionDeHoja): SuQueja => ({
-  folio: folioDeQueja(q),
   medico: String(q.medico),
   cambio: q.cambio === true,
   solicitud: q.version_clave ? direccion(String(q.id), Number(q.version_clave)) : null,
-  respuesta: leerRespuesta(q.respuesta),
 });
+
+/** El mensaje general, cuando no hay nada que decirle ahí. */
+export const SIN_INFORMACION =
+  "No encontramos información con esos datos. Revíselos o pregunte en jefatura.";
 
 /**
  * Lo que contesta app.atencion_inicio; null, no es de esta dirección. `conQr`: trae el QR de hoy. `direccion`: la que abre
@@ -260,13 +252,16 @@ export function leerInicio(
   if (!datos) return null;
   const o = objeto(datos);
   const t = leerTurnosDeHoy(o);
+  const r = objeto(o.respuesta);
   const [turno] = lista([o.turno].filter(Boolean));
   const [cirugia] = lista([o.cirugia].filter(Boolean));
   const abierto = !!t.config && t.quedan > 0;
+  // Lo decide la base, y no se dice por qué.
+  const general = o.general === true;
   return {
     nombre: String(o.nombre),
     telefono: siHay(o.telefono),
-    respuesta: leerRespuesta(o.respuesta),
+    respuesta: r.texto ? { texto: String(r.texto), en: String(r.en) } : null,
     turno: turno
       ? {
           numero: Number(turno.numero),
@@ -289,14 +284,17 @@ export function leerInicio(
       : null,
     horario: t.config ? horarioCorto(t.config).replace("de", "De") : null,
     conQr,
-    haySuTurno: conQr && abierto && o.abre !== true,
-    sinTurno: !conQr
-      ? "Para hablar con el jefe, saque su turno en el hospital, con el QR de la pantalla."
-      : !abierto
-        ? `Por hoy ya no hay turnos. ${t.mensaje ?? mensajeDeFabrica(t)}`
-        : o.abre === true
-          ? `Los turnos se dan ${horarioCorto(t.config!)}. Vuelva a las ${horaCorta(t.config!.abre)}.`
-          : null,
+    general,
+    haySuTurno: conQr && abierto && o.abre !== true && !general,
+    sinTurno: general
+      ? SIN_INFORMACION
+      : !conQr
+        ? "Para hablar con el jefe, saque su turno en el hospital, con el QR de la pantalla."
+        : !abierto
+          ? `Por hoy ya no hay turnos. ${t.mensaje ?? mensajeDeFabrica(t)}`
+          : o.abre === true
+            ? `Los turnos se dan ${horarioCorto(t.config!)}. Vuelva a las ${horaCorta(t.config!.abre)}.`
+            : null,
   };
 }
 

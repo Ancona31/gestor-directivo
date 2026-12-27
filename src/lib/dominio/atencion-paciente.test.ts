@@ -7,6 +7,7 @@ import {
   esRutaPaciente,
   leerInicio,
   leerPeticion,
+  SIN_INFORMACION,
   soloTelefono,
 } from "./atencion-paciente";
 import { TEXTOS_DE_FABRICA } from "./atencion-incapacidad";
@@ -74,6 +75,7 @@ describe("lo que lee el paciente", () => {
       respuesta: { texto: "Venga el lunes.", en: "2026-12-24T10:00:00Z" },
       turno: { numero: 12, quien: "María S.", pasa: false, antes: 1 },
       conQr: true,
+      general: false,
       haySuTurno: true,
       sinTurno: null,
       medicos: [{ id: "m", nombre: "Dr. Prueba" }],
@@ -86,23 +88,17 @@ describe("lo que lee el paciente", () => {
     expect(leerInicio(null, true, ninguna)).toBeNull();
   });
 
-  it("su queja, solo la que se le da aparte: con su folio y la dirección de su solicitud", () => {
+  it("su queja, solo la que se le da aparte: sin su folio y con la dirección de su solicitud", () => {
     const suya = {
-      ...{ id: "q", anio: 2026, numero: 7, clave: "K7QX", medico: "Dr. Prueba", cambio: true },
-      ...{
-        version_clave: 2,
-        respuesta: { texto: "Ya hablé con él.", en: "2026-12-28" },
-        texto: "x",
-      },
+      ...{ id: "q", anio: 2026, numero: 7, texto: "x" },
+      ...{ medico: "Dr. Prueba", cambio: true, version_clave: 2 },
     };
     const direccion = (id: string, version: number) => `${id}${version}`;
     const leida = leerInicio({ ...base, config: null }, true, direccion, suya)!;
     expect(leida.queja).toEqual({
-      folio: "2026-7-K7QX",
       medico: "Dr. Prueba",
       cambio: true,
       solicitud: "q2",
-      respuesta: { texto: "Ya hablé con él.", en: "2026-12-28" },
     });
     expect(leida.horario).toBeNull();
     const vencida = leerInicio(base, true, direccion, { ...suya, version_clave: null })!;
@@ -130,6 +126,13 @@ describe("lo que lee el paciente", () => {
     const temprano = leerInicio({ ...base, abre: true }, true, ninguna)!;
     expect(temprano.haySuTurno).toBe(false);
     expect(temprano.sinTurno).toContain("Vuelva a las 8:00");
+  });
+
+  it("con el mensaje general no hay turno", () => {
+    for (const conQr of [true, false]) {
+      const i = leerInicio({ ...base, general: true }, conQr, ninguna)!;
+      expect([i.general, i.haySuTurno, i.sinTurno]).toEqual([true, false, SIN_INFORMACION]);
+    }
   });
 
   it("cuántos van antes", () => {

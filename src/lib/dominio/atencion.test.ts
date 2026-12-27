@@ -128,7 +128,6 @@ describe("el jefe", () => {
       ...{
         id: `q${numero}`,
         numero,
-        clave: "K7QX",
         fecha: "2026-12-28",
         texto: "x",
         medico: m,
@@ -153,9 +152,9 @@ describe("el jefe", () => {
       (id) => `t-${id}`,
     );
     expect(quejas.mes.map((x) => [x.folio, x.solicitud])).toEqual([
-      ["2026-3-K7QX", "t-q3"],
-      ["2026-2-K7QX", null],
-      ["2026-1-K7QX", null],
+      ["2026-3", "t-q3"],
+      ["2026-2", null],
+      ["2026-1", null],
     ]);
     expect([quejas.desde, quejas.primera]).toEqual(["2026-12-01", null]);
     expect(porMedico(quejas.mes).map((m) => [m.medico, m.cuantas])).toEqual([

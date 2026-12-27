@@ -1,16 +1,18 @@
--- 1625 · Atención a pacientes, 6 de 8: «Suspendidos» (docs/especificacion/atencion-a-pacientes.md §5).
+-- 1457 · Atención a pacientes, 6 de 8: «Suspendidos» (docs/especificacion/atencion-a-pacientes.md §5).
 --
 -- La lista es la de Quirófano, app.cola_suspendidas() (0941), sin copiarla. Aquí va lo que le falta para el jefe: cómo va
 -- cada una y, si el paciente ya entró a la página, su contacto, lo que se le ha dicho y cómo contestarle.
 --   app.atencion_suspendidas() [jefatura]: [{id (la cirugía), cirugia, persona, …lo de un caso}].
 --   app.fn_contestar_suspendida(cirugía, texto, visto, clave) [jefatura].
+-- Y si el paciente falleció, según cualquiera de sus expedientes: app.atencion_inicio no trae su cirugía, su turno ni lo que se
+-- le escribió, no se le escribe, y desde la página no saca turno ni escribe un asunto. No se borra nada: si se corrige el egreso, todo vuelve.
 
 -- Lo que el jefe le escribe a un suspendido no contesta a nada que él haya escrito.
 alter table public.atencion_casos drop constraint atencion_casos_texto;
 alter table public.atencion_casos add constraint atencion_casos_texto
   check (texto is not null or opcion is not null or motivo::text in ('fecha_cirugia', 'suspendida'));
 
--- app.atencion_cirugia_de (1449) también dice cómo va una cirugía en particular, sin buscar al paciente por sus datos: con
+-- app.atencion_cirugia_de (1456) también dice cómo va una cirugía en particular, sin buscar al paciente por sus datos: con
 -- p_cirugia contesta la de cualquier persona del servicio, así que quien la llama ya comprobó de quién es. Si falleció, en ese
 -- expediente o en otro de la persona, no contesta.
 do $$
@@ -139,8 +141,11 @@ begin
     raise exception 'Ya no está suspendida' using errcode = 'P0002';
   end if;
   p := app.atencion_persona_suspendida(c);
-  -- Solo a quien vio el jefe: si entró alguien más con esos datos, o ya falleció, no se escribe.
-  if p.id is null or p.id is distinct from p_persona or app.atencion_suspendida_fallecio(c, p) then
+  -- Solo a quien vio el jefe: si entró alguien más con esos datos, no se escribe.
+  if app.atencion_suspendida_fallecio(c, p) then
+    return app.guardado_listo(p_clave, '{"cerrado": true}');
+  end if;
+  if p.id is null or p.id is distinct from p_persona then
     return app.guardado_listo(p_clave, '{"otro": true}');
   end if;
   -- Dos a la vez: uno espera al otro.
@@ -156,8 +161,53 @@ end $$;
 comment on function app.fn_contestar_suspendida(uuid, uuid, text, text, uuid) is
   'guardado: compara a quién (p_persona) y lo último que se le dijo (p_visto); si cambió, no escribe. p_clave evita repetirlo.';
 
+-- ── Si falleció, por ningún camino ────────────────────────────────────────────
+create function app.atencion_fallecio(p public.atencion_personas) returns boolean
+language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+  select app.atencion_defuncion(p.unidad_id, array(select app.atencion_pacientes_de(p)))
+$$;
+
+-- El turno que se saca desde la página. Si falleció contesta como cuando ya no hay.
+create function app.atencion_tomar_turno(p public.atencion_personas, p_motivo public.motivo_turno) returns public.turnos
+language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
+begin
+  if app.atencion_fallecio(p) then
+    raise exception 'Por hoy ya no hay turnos' using errcode = 'GT002';
+  end if;
+  return app.tomar_turno(p.servicio_id, p.nss, p.curp, p.nombre, p_motivo, 'qr', false);
+end $$;
+
+do $$
+declare
+  v text;
+  r record;
+begin
+  for r in select * from (values
+    ('app.atencion_escribir(bytea, uuid, public.motivo_turno, text, boolean)', $x$app.tomar_turno(p.servicio_id, p.nss, p.curp, p.nombre, p_motivo, 'qr', false)$x$, 'app.atencion_tomar_turno(p, p_motivo)'),
+    -- Al jefe no le queda un asunto que ya no puede contestar: los de antes salen de «casa» y no entran nuevos.
+    ('app.atencion_escribir(bytea, uuid, public.motivo_turno, text, boolean)', 'or p.telefono is null then', 'or p.telefono is null or app.atencion_fallecio(p) then'),
+    ('app.atencion_del_dia()', '                and c.queja_id is null
+', E'                and c.queja_id is null and not (d.caso -> \'cerrado\')::boolean\n'),
+    ('app.atencion_turno_incapacidad(bytea, uuid, text)', $x$app.tomar_turno(p.servicio_id, p.nss, p.curp, p.nombre, 'incapacidad', 'qr', false)$x$, $x$app.atencion_tomar_turno(p, 'incapacidad')$x$),
+    ('app.atencion_turno_queja(bytea, uuid, uuid)', $x$app.tomar_turno(p.servicio_id, p.nss, p.curp, p.nombre, 'conflicto', 'qr', false)$x$, $x$app.atencion_tomar_turno(p, 'conflicto')$x$),
+    -- `general`: la página contesta con su mensaje general; no llega al teléfono.
+    ('app.atencion_inicio(bytea, uuid)', $x$and c.persona_id = p.id)));$x$, $x$and c.persona_id = p.id)))
+    || case when app.atencion_fallecio(p) then '{"cirugia": null, "respuesta": null, "turno": null, "general": true}' else '{}' end::jsonb;$x$),
+    ('app.atencion_caso_json(public.atencion_casos)', $x$'veces', c.veces,$x$, $x$'veces', c.veces, 'cerrado', app.atencion_fallecio(p),$x$),
+    ('app.fn_contestar_caso(uuid, text, text, uuid)', '  if c.respuesta is distinct from p_visto then',
+     E'  if (select app.atencion_fallecio(p) from public.atencion_personas p where p.id = c.persona_id and p.servicio_id = c.servicio_id) then\n    return app.guardado_listo(p_clave, \'{"cerrado": true}\');\n  end if;\n  if c.respuesta is distinct from p_visto then')) t(firma, antes, ahora)
+  loop
+    v := pg_get_functiondef(r.firma::regprocedure);
+    if length(v) - length(replace(v, r.antes, '')) <> length(r.antes) then
+      raise exception '% ya no es la que se esperaba', r.firma;
+    end if;
+    execute replace(v, r.antes, r.ahora);
+  end loop;
+end $$;
+
 -- ── Permisos ──────────────────────────────────────────────────────────────────
 revoke all on function app.atencion_cirugia_de(public.atencion_personas, uuid), app.atencion_persona_suspendida(public.cirugias),
-  app.atencion_dicho_al_suspendido(public.cirugias, uuid), app.atencion_suspendidas(), app.fn_contestar_suspendida(uuid, uuid, text, text, uuid), app.atencion_cuantos_entraron(public.cirugias), app.atencion_suspendida_fallecio(public.cirugias, public.atencion_personas)
+  app.atencion_dicho_al_suspendido(public.cirugias, uuid), app.atencion_suspendidas(), app.fn_contestar_suspendida(uuid, uuid, text, text, uuid), app.atencion_cuantos_entraron(public.cirugias), app.atencion_suspendida_fallecio(public.cirugias, public.atencion_personas),
+  app.atencion_fallecio(public.atencion_personas), app.atencion_tomar_turno(public.atencion_personas, public.motivo_turno)
   from public, anon, authenticated, service_role;
 grant execute on function app.atencion_suspendidas(), app.fn_contestar_suspendida(uuid, uuid, text, text, uuid) to authenticated;

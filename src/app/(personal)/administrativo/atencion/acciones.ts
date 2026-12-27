@@ -5,6 +5,7 @@ import { headers } from "next/headers";
 import { NO_SE_PUDO_COMPROBAR, SIN_COMPROBAR } from "@/lib/acceso/sin-comprobar";
 import {
   contestarCaso,
+  descartarQueja,
   guardarHorario,
   guardarRespuestas,
   guardarTextos,
@@ -18,6 +19,7 @@ import { comprobarJefe, type Resultado, type SesionJefe } from "@/lib/datos/jefa
 import { clienteServidor } from "@/lib/datos/servidor";
 import type {
   AccionTele,
+  DescartarQueja,
   EnlaceDeLaTele,
   EnlaceDelPaciente,
   ParteDelHorario,
@@ -70,6 +72,10 @@ export async function direccionDelPaciente(
 
 export async function quejasDe(mes: string): Promise<Resultado<Quejas>> {
   return conJefe((s) => quejasDeOtroMes(s, mes));
+}
+
+export async function descartar(d: DescartarQueja): Promise<Resultado> {
+  return conJefe((s) => descartarQueja(s, d));
 }
 
 export async function contestarPaciente(c: ContestarCaso): Promise<Resultado> {

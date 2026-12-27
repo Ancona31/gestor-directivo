@@ -83,7 +83,7 @@ interface Sesion {
   persona: string | null;
   /** De qué día es el QR con que llegó; null, llegó con la dirección fija. */
   dia: string | null;
-  /** La queja que acaba de mandar o que abrió con su folio. */
+  /** La queja que acaba de mandar. */
   queja?: string | null;
   vence: number;
 }
@@ -104,7 +104,11 @@ function leerSesion(canal: string, sesion: string | null): Sesion | null {
 }
 
 const NO_ENTRO = "Revise los datos y vuelva a intentar.";
-const NO_ES_SU_FOLIO = "No encontramos una queja con ese folio. Revíselo.";
+/** Lo que contesta la base cuando no la recibe. */
+const QUEJA_NO: Record<string, string> = {
+  qr: "Para mandar su queja, escanee el QR de hoy en la pantalla del hospital.",
+  ya: "Hoy ya recibimos una queja suya. Mañana puede mandar otra.",
+};
 const DEMASIADAS = "Se intentó muchas veces. Vuelva a intentar más tarde.";
 
 /** Todo lo que el paciente hace pasa por aquí: comprueba la dirección y quién es, hace una cosa y contesta cómo quedó. */
@@ -129,7 +133,6 @@ export async function atenderAlPaciente(
 
   const previa = leerSesion(canal.id, p.sesion);
   let persona = previa?.persona ?? null;
-  let queja = previa?.queja ?? null;
   // Con el sello de hoy, el QR es de hoy aunque la pestaña venga de otro día.
   const conSello =
     p.que === "abrir" &&
@@ -137,6 +140,8 @@ export async function atenderAlPaciente(
     clavesDe().some((c) => iguales(p.sello!, selloDelDia(c, canal.id, canal.hoy)));
   const dia = conSello ? canal.hoy : (previa?.dia ?? null);
   const conQr = dia === canal.hoy;
+  // Con el QR de otro día, la de antes ya quedó: puede mandar una nueva.
+  let queja = dia === (previa?.dia ?? null) ? (previa?.queja ?? null) : null;
 
   const responder = async (mas: { error?: string; hecho?: true } = {}) => {
     const nada = { data: null, error: null };
@@ -251,22 +256,13 @@ export async function atenderAlPaciente(
       p_persona: persona,
       p_medico: p.medico,
       p_texto: p.texto,
+      // La base lo compara con el día del hospital. Sin QR va nulo; los tipos generados no lo dicen.
+      p_dia: dia as string,
     });
+    const no = QUEJA_NO[String(objeto(r.data).estado)];
+    if (no) return responder({ error: no });
     queja = siHay(objeto(r.data).id) ?? queja;
     return segun(r, "Elija a su médico y cuéntenos qué pasó.");
-  }
-  if (p.que === "verQueja") {
-    const r = await app.rpc("atencion_ver_queja", {
-      p_canal,
-      p_persona: persona,
-      p_folio: p.folio,
-    });
-    const { estado, id } = objeto(r.data);
-    // Dice lo mismo si no tiene ninguna.
-    if (estado === "no") return responder({ error: NO_ES_SU_FOLIO });
-    if (estado === "espera") return responder({ error: "Ya son cinco intentos. Vuelva mañana." });
-    queja = siHay(id) ?? queja;
-    return segun(r, NO_ES_SU_FOLIO);
   }
   if (p.que === "fecha" || p.que === "quiero")
     return segun(
@@ -277,7 +273,7 @@ export async function atenderAlPaciente(
       "Vuelva a abrir su fecha.",
     );
   if (p.que === "cambio") {
-    // La que abrió con su folio: va firmada, no la dice la pantalla.
+    // La que acaba de mandar: va firmada, no la dice la pantalla.
     if (!queja) return responder();
     const nueva = direccionNueva(queja);
     return segun(
