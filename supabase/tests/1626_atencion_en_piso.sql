@@ -37,7 +37,7 @@ delete from public.atencion_quejas;
 delete from public.atencion_personas;
 delete from public.turnos;
 delete from privado.atencion_enlaces;
-update public.pacientes set nombre_completo = 'GAVIOTA LUNA MARÍA', nss = '1234567890', agregado = '1F1990OR', curp = null, fecha_nacimiento = null
+update public.pacientes set nombre_completo = 'GAVIOTA LUNA MARÍA', nss = '1234567890', agregado = '1F1990OR', curp = null, fecha_nacimiento = '1990-01-01'
  where id = any (array[pg_temp.id_de('a'), pg_temp.id_de('b')]);
 update public.estancias set egreso_en = now(), egreso_tipo = (enum_range(null::public.tipo_egreso))[1], actualizado_en = '2026-01-01 00:00+00';
 update public.estancias set paciente_id = id, egreso_en = null, egreso_tipo = null, invalidada_en = null, ingreso_en = now() - interval '2 days', requiere_material = false, requiere_material_en = now(), requiere_protocolo = true, estudios_imagen = '{}',
@@ -262,6 +262,7 @@ begin
   assert pg_temp.piso('a') = r, 'otra estancia: ' || pg_temp.piso('a')::text;
 
   -- Ya no requiere material: deja de faltar, y eso sí mueve la hora.
+  update public.valoraciones set creado_en = '2026-12-01 13:40+00';
   update public.laboratorios set creado_en = '2026-12-01 13:00+00';
   update public.pendientes set proceso_desde = '2026-12-01 13:00+00', nacio_en = '2026-12-01 13:00+00', creado_en = '2026-12-01 13:00+00', cerrado_en = case when cerrado_en is not null then '2026-12-01 13:00+00'::timestamptz end;
   update public.estancias set requiere_material = true where id = a;
@@ -291,7 +292,7 @@ begin
   assert pg_temp.piso('a') ->> 'estado' = 'suspendida' and pg_temp.piso('a') ->> 'actualizado' = ahora, pg_temp.piso('a')::text;
 
   -- Falleció con otro expediente suyo: tampoco aparece.
-  update public.pacientes o set unidad_id = x.unidad_id, nombre_completo = x.nombre_completo, nss = x.nss, agregado = '1F1990PE', curp = null, fecha_nacimiento = null, fusionado_en_id = null from public.pacientes x where x.id = a and o.id = pg_temp.id_de('e');
+  update public.pacientes o set unidad_id = x.unidad_id, nombre_completo = x.nombre_completo, nss = x.nss, agregado = '1F1990PE', curp = null, fecha_nacimiento = '1990-01-01', fusionado_en_id = null from public.pacientes x where x.id = a and o.id = pg_temp.id_de('e');
   assert pg_temp.piso('a') <> 'null';
   update public.estancias set paciente_id = pg_temp.id_de('e'), egreso_en = now(), egreso_tipo = 'defuncion' where id = pg_temp.id_de('e');
   assert pg_temp.piso('a') = 'null', pg_temp.piso('a')::text;
