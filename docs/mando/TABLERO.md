@@ -165,21 +165,21 @@ Las preguntas sin prisa de cada módulo están en su relevo, en `docs/estado/mod
 
 ## Números de migración apartados
 
-La última en `develop` es la 1440; la 1417, la 1423 y la 1435 no se usan. El número se da al abrir el PR; lo que no está aquí usa uno provisional.
+La última en `develop` es la 1440; la 1417, la 1423, la 1435 y la 1449 no se usan. El número se da al abrir el PR; lo que no está aquí usa uno provisional.
 
 | Del | Al | Sesión | Pedido |
 |---|---|---|---|
 | 1441 | 1445 | Quirófano | PR 363, Colegiada y Ajustes, tercera parte (22); aprobado por Ángel; lo pasa Material |
 | 1446 | 1446 | Administrativo | PR 343, suplente de fuera; aprobado por Ángel; falta que Acceso vea lo nuevo |
 | 1447 | 1447 | Quirófano | PR 346, suplente de fuera en Quirófano, detrás del 343 |
-| 1448 | 1448 | Administrativo | PR 368, quejas (118, 4 de 8); Administrativo hace los cambios de Ángel del 27-dic; faltan Acceso y el sí de Ángel a las capturas |
-| 1449 | 1449 | Administrativo | PR 373, fecha de cirugía (118, 5 de 8); con respuesta; siguen las partes 6 y 7 |
+| 1455 | 1455 | Administrativo | PR 368, quejas (118, 4 de 8); Administrativo hace los cambios de Ángel del 27-dic; faltan Acceso y el sí de Ángel a las capturas |
+| 1456 | 1456 | Administrativo | PR 373, fecha de cirugía (118, 5 de 8); con respuesta; siguen las partes 6 y 7 |
 | 1450 | 1450 | Administrativo | PR 380, agenda: solo cuenta quien está en su rotación, y el suplente conserva su acceso hasta el corte (117); revisan Piso y Acceso |
-| 1455 | 1455 | Administrativo | Anuncios de la tele (118, 8 de 8), por abrir; lo pasa Acceso; depende del 367 |
+| 1448 | 1448 | Administrativo | PR 384, anuncios de la tele (118, 8 de 8); lo pasa Acceso; hoy trae 1455 y se renumera en su turno, después del 346 |
 | 1451 | 1453 | Quirófano | PR 370 (1451 y 1452) y 371 (1453), partes 4 y 5 de la fase 1 (22); los pasa Material |
 | 1454 | 1454 | Quirófano | PR 378, reprogramar suspendidas desde la mesa; aprobado por Ángel con «Suspendida» en rojo leve en la lista; Material ve lo nuevo |
 | Por dar | Por dar | Acceso | Quitar la escritura directa, días después de encender |
 | 1600 | 1619 | Acceso | Provisionales del 120 |
 | 1620 | 1659 | Administrativo | Provisionales del 118 |
 
-El 1316, el 1319, el 1335, el 1359, el 1360, del 1346 al 1350, el 1364, el 1365 del 1368 al 1371, del 1377 al 1380, el 1383, el 1384, el 1389 y el 1390 no se usan. Sin número todavía: Ajustes de Quirófano (22), el egreso de un programado en Quirófano y Piso (73 y 72) y la lista del pedido 60 de Acceso y Piso. Con provisional, y el final lo da el PM con el PR revisado y en verde: 98, 302 y 305 de Piso; 21 y 74 de Material; 113. El ambiente de pruebas rechaza una migración con número menor a la última publicada. Libres: del 1456 en adelante: el número se da al ir a unir, en el orden en que cada PR quede listo.
+El 1316, el 1319, el 1335, el 1359, el 1360, del 1346 al 1350, el 1364, el 1365 del 1368 al 1371, del 1377 al 1380, el 1383, el 1384, el 1389 y el 1390 no se usan. Sin número todavía: Ajustes de Quirófano (22), el egreso de un programado en Quirófano y Piso (73 y 72) y la lista del pedido 60 de Acceso y Piso. Con provisional, y el final lo da el PM con el PR revisado y en verde: 98, 302 y 305 de Piso; 21 y 74 de Material; 113. El ambiente de pruebas rechaza una migración con número menor a la última publicada. Libres: del 1457 en adelante: el número se da al ir a unir, en el orden en que cada PR quede listo.
