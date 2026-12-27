@@ -528,7 +528,16 @@ test("Mi fecha: en espera la pide, el jefe la ve en «Buscan fecha», y con fech
   await expect(page.getByRole("button", { name: "Contestar" })).toHaveCount(0);
   await page.getByRole("button", { name: /María Nube.*55 0000 0077/ }).click();
   await expect(page.getByRole("button", { name: "Contestar" })).toBeVisible();
-  await page.getByRole("link", { name: "Reprogramar" }).click();
+  // De una sala de la colegiada se reprograma en su mesa; de una del servicio, en «Mi servicio».
+  const reprogramar = page.getByRole("link", { name: "Reprogramar" });
+  await expect(reprogramar).toHaveAttribute("href", `/quirofano/colegiada?programar=${cirugia}`);
+  psql(`update public.salas s set fija_servicio_hospital_id = h.id from public.servicios_hospital h
+         where s.id = '${sala}' and h.unidad_id = s.unidad_id and h.servicio_argus_id = '${servicioId}'
+           and h.quitado_en is null`);
+  await page.reload();
+  await page.getByRole("button", { name: "Suspendidos 1" }).click();
+  await page.getByRole("button", { name: /Girasol Nube María.*Suspendida hoy/ }).click();
+  await reprogramar.click();
   await expect(page).toHaveURL(/\/quirofano/);
   await page.getByRole("link", { name: "Regresar a Atención a pacientes" }).click();
   await expect(page).toHaveURL(/\/administrativo\/atencion$/);
