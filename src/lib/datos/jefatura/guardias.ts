@@ -153,23 +153,39 @@ export async function ordenarRotacion(
   return bien({ orden: data });
 }
 
+/** Lo que contesta app.fn_cambiar_guardia (1436). */
+export interface GuardiaCambiada {
+  /** Null: se deshizo y quedó sin guardia. */
+  id: string | null;
+  /** El día de guardia desde el que vale (a las 07:00). */
+  desde: string;
+  /** Ya la tenía para ese día: no se guardó nada suyo. */
+  igual: boolean;
+  /** Es la que ya tiene hoy: se queda en ella. */
+  vuelve: boolean;
+}
+
 /**
- * Cambia la guardia de un residente desde hoy (la anterior queda en su historia). `igual`: ya estaba
- * en esa guardia, no se guardó nada suyo.
+ * Cambia la guardia de un residente desde las 07:00 siguientes, o desde su primer día (la anterior queda en su historia).
+ * Null solo deshace: quita la que estaba por empezar a quien hoy no tiene ninguna. `deshace`: el día desde el que
+ * valía el cambio que se deshace; si ya empezó, la base lo rechaza.
  */
-export async function asignarGuardia(
+export async function cambiarGuardia(
   s: SesionJefe,
   residenteId: string,
-  guardiaId: string,
+  guardiaId: string | null,
   proteccion?: Proteccion<GuardiaVista>,
-): Promise<Salida<{ id: string; igual: boolean }>> {
-  const { data, error } = await s.cliente.schema("app").rpc("fn_asignar_guardia", {
+  deshace?: string,
+): Promise<Salida<GuardiaCambiada>> {
+  const { data, error } = await s.cliente.schema("app").rpc("fn_cambiar_guardia", {
     p_residente: residenteId,
-    p_guardia: guardiaId,
+    // Los tipos generados no dicen que acepta nulo.
+    p_guardia: guardiaId as string,
     p_visto: proteccion?.visto,
     p_clave: proteccion?.clave,
+    p_deshace: deshace,
   });
   if (error || !data)
     return error ? (malPorChoque(error) ?? malGuardia(error)) : mal("No se pudo guardar.");
-  return bien(data as { id: string; igual: boolean });
+  return bien(data as unknown as GuardiaCambiada);
 }

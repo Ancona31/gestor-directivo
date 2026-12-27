@@ -67,7 +67,7 @@ export function crearSalida<E extends { estado: string }>(o: OpcionesSalida<E>) 
       return o.alSaberDeLaCuenta(e);
     }
     if (e?.estado === "bloqueada" || e?.estado === "requiere_pin") return salir(o.desbloquear);
-    if (e?.estado === "cerrada") return salir(o.entrar);
+    if (e?.estado === "cerrada" || e?.estado === "por_empezar") return salir(o.entrar);
     if (e?.estado === "sin_dispositivo") {
       if (cerrada || o.eraDispositivo()) return salir(o.entrar);
       return;

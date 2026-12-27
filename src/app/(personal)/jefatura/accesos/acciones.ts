@@ -1,51 +1,19 @@
 "use server";
 
 import { refresh } from "next/cache";
-import { MAXIMO_PERSONAS } from "@/lib/acceso/accesos-jefatura";
 import { comprobar, NO_SE_PUDO_COMPROBAR, SIN_COMPROBAR } from "@/lib/acceso/sin-comprobar";
 import { clienteServidor } from "@/lib/datos/servidor";
 import { jefeVigente } from "@/lib/datos/sesion";
 import { diaYHora } from "@/lib/acceso/cuando";
 
 /**
- * Lecturas que Jefatura › Accesos pide al tocar: la vista previa de «Agregar personas»
- * (app.revisar_personas_nuevas, 0807) y la ficha de una persona (sus equipos y su registro). Con la
+ * Lecturas que Jefatura › Accesos pide al tocar: la ficha de una persona (sus equipos y su registro). Con la
  * sesión del jefe o del suplente: la RLS de su servicio decide qué ve; nunca llega del cliente un
  * servicio ni una unidad, solo el id de la persona, que la base filtra por el servicio de la sesión.
  */
 
 const SIN_SESION = "Tu sesión de jefe terminó. Vuelve a entrar.";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-export interface RenglonPrevia {
-  orden: number;
-  nombre: string;
-  /** La persona activa del servicio con ese nombre, o null si es nueva. */
-  persona: string | null;
-}
-
-/** Vista previa: quién de la lista ya está en la plantilla (sin acentos ni mayúsculas). */
-export async function revisarPersonasNuevas(
-  nombres: string[],
-): Promise<{ ok: true; renglones: RenglonPrevia[] } | { ok: false; error: string }> {
-  if (!Array.isArray(nombres) || nombres.length === 0 || nombres.length > MAXIMO_PERSONAS)
-    return { ok: false, error: "Pega de 1 a 200 nombres, uno por renglón." };
-  const limpios = nombres.map((n) => (typeof n === "string" ? n.slice(0, 200) : ""));
-  const cliente = await clienteServidor();
-  const { data, error } = await cliente
-    .schema("app")
-    .rpc("revisar_personas_nuevas", { p_nombres: limpios });
-  if (error || !data)
-    return {
-      ok: false,
-      error:
-        error?.code === "42501" ? SIN_SESION : "No se pudo revisar la lista. Vuelve a intentarlo.",
-    };
-  return {
-    ok: true,
-    renglones: data.map((r) => ({ orden: r.orden, nombre: r.nombre, persona: r.persona })),
-  };
-}
 
 export interface EquipoDePersona {
   id: string;

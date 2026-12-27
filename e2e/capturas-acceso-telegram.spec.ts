@@ -1,6 +1,6 @@
 import { resolve } from "node:path";
 import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
-import { llenarPersonas } from "./apoyo/agregar-personas";
+import { entregarCodigos, llenarPersonas } from "./apoyo/agregar-personas";
 import { guardarCaptura } from "./apoyo/captura";
 import { crearCodigo, sembrarHospital } from "./apoyo/entrada";
 import {
@@ -32,7 +32,6 @@ const RAIZ = resolve("docs/especificacion/origen/capturas/acceso-telegram");
 // WebAuthn no acepta una IP como rpID: con passkey, http://localhost.
 const LOCAL = `http://localhost:${process.env.E2E_PUERTO ?? 3100}`;
 const LARGO = "Dra. María de los Ángeles Fernández de Córdoba Villaseñor";
-const LARGO_NUEVO = "Dr. José Luis de la Fuente Rodríguez Villaseñor Montenegro";
 
 const VARIANTES = [
   { nombre: "360-claro", ancho: 360, alto: 780, tema: "light", movil: true },
@@ -184,7 +183,7 @@ async function aLaVista(l: Locator) {
   await l.scrollIntoViewIfNeeded();
 }
 
-for (const [i, v] of VARIANTES.entries()) {
+for (const v of VARIANTES) {
   test(`capturas de códigos por Telegram (${v.nombre})`, async ({ browser }) => {
     const d = await sembrar();
     exigirSegundoFactor(await idDe(d.servicioId, d.jefe));
@@ -247,59 +246,19 @@ for (const [i, v] of VARIANTES.entries()) {
     await hector.getByRole("button", { name: "Anular este código" }).click();
     await expect(page.getByText("Código anulado. Ya no sirve.")).toBeVisible();
 
-    // ── 1A. Agregar: el formulario con la revisión al escribir ──
-    await page.locator("[data-agregar-personas]:visible").click();
-    const alta = page.getByRole("dialog", { name: "Agregar personas" });
-    await alta.getByLabel("Termina el").fill("2027-01-31");
-    await llenarPersonas(alta, [
-      { nombre: "Dra. Wendy Recién Llegada", telefono: "9995550101" },
-      { nombre: "Dr. Alan Nuevo Ingreso", telefono: "9995550102" },
-      { nombre: "Dra. Bety Rotante Demo", telefono: "9995550102" },
-      { nombre: LARGO_NUEVO, telefono: "99955501044" },
-      { nombre: "Dra. Laura Boceto Paz" },
-    ]);
-    await expect(alta.getByText("Corrige 3 renglones para continuar.")).toBeVisible();
-    await aLaVista(alta.getByLabel("Termina el"));
-    await foto(page, `${pre}-10-agregar`);
-    await aLaVista(alta.getByRole("button", { name: "Pegar una lista de nombres" }));
-    await foto(page, `${pre}-11-agregar-abajo`);
-    await alta.getByRole("button", { name: "Pegar una lista de nombres" }).click();
-    const pegar = page.getByRole("dialog", { name: "Pegar una lista" });
-    await pegar
-      .getByLabel("Nombres, uno por renglón")
-      .fill("Dr. Darío Ejemplo Sol\nDra. Eva Muestra Ríos");
-    await foto(page, `${pre}-12-pegar-lista`);
-    await pegar.getByRole("button", { name: "Cancelar" }).click();
-    const renglones = alta.locator("[data-renglon-persona]");
-    await renglones
-      .nth(2)
-      .getByLabel(/^Teléfono de /)
-      .fill(`99955${i}0191`);
-    await renglones
-      .nth(3)
-      .getByLabel(/^Teléfono de /)
-      .fill("");
-    await expect(alta.getByText(/^Corrige /)).toHaveCount(0);
-    await foto(page, `${pre}-13-agregar-listo`);
-    await alta.getByRole("button", { name: "Vista previa (5)" }).click();
-    const previa = page.getByRole("dialog", { name: "Revisa antes de enviar" });
-    await expect(previa.getByText("+52 999 555 0101")).toBeVisible();
-    await foto(page, `${pre}-14-revisar`);
-    await aLaVista(previa.getByText(/^Lee cada número con calma/));
-    await foto(page, `${pre}-15-revisar-abajo`);
-
+    // ── 1. Entregar los códigos que faltan ──
     // «Enviando códigos…»: la respuesta del servidor se demora para verla.
     await page.route("**/*", async (ruta) => {
       if (ruta.request().method() === "POST" && ruta.request().headers()["next-action"])
         await new Promise((r) => setTimeout(r, 2500));
       await ruta.fallback();
     });
-    await previa.getByRole("button", { name: "Agregar y enviar códigos" }).click();
+    await entregarCodigos(page);
     await expect(page.getByRole("heading", { name: "Enviando códigos…" })).toBeVisible();
     await foto(page, `${pre}-16-enviando`);
     await page.unrouteAll({ behavior: "ignoreErrors" });
     const resultado = page.getByRole("dialog", { name: "Códigos", exact: true });
-    await expect(resultado.getByRole("heading", { name: "5 personas agregadas" })).toBeVisible({
+    await expect(resultado.getByRole("heading", { name: /códigos nuevos$/ })).toBeVisible({
       timeout: 20_000,
     });
     await foto(page, `${pre}-17-enviados`);
@@ -309,9 +268,7 @@ for (const [i, v] of VARIANTES.entries()) {
     // ── 3. Compartir a mano: al volver y, en computadora, copiar ──
     if (v.movil) {
       await conMenuDeCompartir(page, true);
-      await resultado
-        .getByRole("button", { name: `Compartir el código de ${LARGO_NUEVO}` })
-        .click();
+      await resultado.getByRole("button", { name: `Compartir el código de ${LARGO}` }).click();
       await expect(
         resultado.getByRole("heading", { name: /^¿Le enviaste su código/ }),
       ).toBeVisible();
@@ -319,7 +276,7 @@ for (const [i, v] of VARIANTES.entries()) {
       await resultado.getByRole("button", { name: "Todavía no" }).click();
     }
     await conMenuDeCompartir(page, false);
-    await resultado.getByRole("button", { name: `Compartir el código de ${LARGO_NUEVO}` }).click();
+    await resultado.getByRole("button", { name: `Compartir el código de ${LARGO}` }).click();
     await expect(
       resultado.getByText("En computadora no hay menú de compartir: copia el mensaje."),
     ).toBeVisible();
@@ -330,23 +287,14 @@ for (const [i, v] of VARIANTES.entries()) {
     await foto(page, `${pre}-21-enviados-con-compartido`);
     await resultado.getByRole("button", { name: "Listo" }).last().click();
 
-    // ── 1B. Telegram no responde y sin saldo ──
-    await page.locator("[data-agregar-personas]:visible").click();
-    await llenarPersonas(alta, [
-      { nombre: "Dr. Ciro Prueba Final", telefono: `99955${i}0192` },
-      { nombre: "Dra. Eva Muestra Ríos", telefono: `99955${i}0193` },
-    ]);
-    await alta.getByRole("button", { name: "Vista previa (2)" }).click();
-    await previa.getByRole("button", { name: "Agregar y enviar códigos" }).click();
-    await expect(resultado.getByRole("heading", { name: "2 personas agregadas" })).toBeVisible();
-    await foto(page, `${pre}-22-sin-telegram`);
-    await resultado.getByRole("button", { name: "Listo" }).last().click();
     await foto(page, `${pre}-23-lista-despues`, true);
 
     // ── 6. La colegiada: el moderador agrega igual ──
     await page.goto("/colegiada");
     await page.getByRole("button", { name: "Estrenar la colegiada" }).click();
     await page.getByRole("button", { name: "Agregar personas" }).first().click();
+    const alta = page.getByRole("dialog", { name: "Agregar personas" });
+    const previa = page.getByRole("dialog", { name: "Revisa antes de enviar" });
     await llenarPersonas(alta, [
       { nombre: "Dr. Víctor Boceto Ríos", telefono: "9995550141" },
       { nombre: "Enf. Zoe Ejemplo Mar" },

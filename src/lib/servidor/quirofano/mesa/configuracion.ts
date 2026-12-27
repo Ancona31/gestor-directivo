@@ -44,9 +44,6 @@ export async function guardarDiasSalaAccion(d: Datos<typeof configuracion.guarda
 export async function guardarPermitidosAccion(d: Datos<typeof configuracion.guardarPermitidos>) {
   return configuracion.guardarPermitidos(await clienteServidor(), d);
 }
-export async function devolverTramosAccion(d: Datos<typeof configuracion.devolverTramos>) {
-  return configuracion.devolverTramos(await clienteServidor(), d);
-}
 export async function agregarApoyoAccion(d: Datos<typeof configuracion.agregarApoyo>) {
   return configuracion.agregarApoyo(await clienteServidor(), d);
 }
@@ -55,8 +52,8 @@ export async function palomearRequisitosAccion(d: Datos<typeof configuracion.pal
 }
 
 // S5 · Salas y horario: agregar, renombrar, quitar y «Deshacer» de quitar.
-export async function agregarSalaAccion() {
-  return configuracion.agregarSala(await clienteServidor());
+export async function agregarSalaAccion(d?: Datos<typeof configuracion.agregarSala>) {
+  return configuracion.agregarSala(await clienteServidor(), d);
 }
 export async function renombrarSalaAccion(d: Datos<typeof configuracion.renombrarSala>) {
   return configuracion.renombrarSala(await clienteServidor(), d);
