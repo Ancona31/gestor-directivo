@@ -1,7 +1,7 @@
 -- El suplente de fuera que se queda en el servicio pasa a médico de base, sin otra alta: es la misma persona, con su
 -- matrícula, su PIN y lo que hizo.
 --   1. Al de fuera no se le pone turno. Ponérselo en su ficha lo deja como médico de base: su acceso ya no se cierra solo.
---   2. «Deshacer» quita ese turno y lo regresa a suplente de fuera, si nadie le dio después otro papel en el servicio.
+--   2. «Deshacer» quita ese turno y lo regresa a suplente de fuera, si después no se le dio otro papel ni una ausencia.
 --   3. Dar de alta su matrícula, o ponerla en otra ficha, dice de quién es. La de otro servicio sigue sin decirlo.
 
 -- Desde 1446 alguno pudo quedar con turno sin ser de base: se le pone otra vez desde su ficha.
@@ -77,8 +77,9 @@ begin
          or exists (select from public.suplencias_jefatura x where x.personal_id = p.id and x.servicio_id = p.servicio_id and x.anulado_en is null
                       and x.hasta >= app.hoy_del_servicio(p.servicio_id))
          or exists (select from public.moderadores_colegiada x where x.personal_id = p.id and x.servicio_id = app.anfitrion_de(p.unidad_id)
-                      and x.anulado_en is null) then
-        raise exception ''Ya tiene otro papel en el servicio: se queda como médico de base'' using errcode = ''22023'';
+                      and x.anulado_en is null)
+         or exists (select from public.ausentismos x where x.personal_id = p.id and x.servicio_id = p.servicio_id and x.anulado_en is null) then
+        raise exception ''Ya tiene otro papel o una ausencia en el servicio: se queda como médico de base'' using errcode = ''22023'';
       end if;
       update public.medicos_base m set turno = null, de_fuera = true
        where m.personal_id = p.id and m.servicio_id = p.servicio_id;

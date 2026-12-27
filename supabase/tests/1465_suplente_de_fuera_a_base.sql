@@ -94,7 +94,7 @@ end $$;
 
 -- Dos jefes a la vez, deshacer, y deshacer cuando ya no se puede.
 do $$
-declare s uuid := pg_temp.m('a'); r record;
+declare s uuid := pg_temp.m('a'); r record; v jsonb;
 begin
   perform pg_temp.entrar('a', 'jefe');
   r := pg_temp.pista(format('select pg_temp.turno(%L, null, ''vespertino'')', s));
@@ -108,6 +108,9 @@ begin
   update public.medicos_base set orden_rol = 90 where personal_id = s;
   assert (pg_temp.pista(format('select pg_temp.turno(%L, ''vespertino'', null)', s))).codigo = '22023';
   update public.medicos_base set orden_rol = null where personal_id = s;
+  -- Ni con una ausencia propia.
+  v := app.fn_guardar_ausencia(null, s, jsonb_build_object('tipo', 'vacaciones', 'desde', pg_temp.hoy('a') + 9, 'hasta', pg_temp.hoy('a') + 10, 'suplente', null), '{}', null, null);
+  assert (pg_temp.pista(format('select pg_temp.turno(%L, ''vespertino'', null)', s))).codigo = '22023', 'con una ausencia propia se queda';
   -- Ya con otro turno, quitárselo no lo saca del servicio.
   perform pg_temp.turno(s, 'vespertino', 'matutino');
   perform pg_temp.turno(s, 'matutino', null);
