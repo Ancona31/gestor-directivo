@@ -247,7 +247,7 @@ Lo mismo fuera del pase:
   - **La misma persona con dos aparatos:** lo que hace en uno cuenta en el otro como cambio ajeno, también si solo pasa de «Empezar» a «Hecho» en el mismo paciente. Nada actúa ahí hasta que elija.
   - **«Empezar» abre en el primero de lo que se tocó.** Si alguien lo cierra en ese momento, la tanda abre en otro paciente y también espera a que elija.
 - **En la lista de Pendientes y en el pase,** un pendiente que vuelve porque no se guardó recupera el foco del teclado, y los demás no reciben toques por 0.45 s.
-- **En las listas** (modo pendientes, Pendientes, Censo y las del Resumen de piso, también «Sin actualizar hoy»), el renglón que cambió de lugar con datos nuevos no recibe toques por 0.6 s: el que ya venía era para otro.
+- **En las listas** (modo pendientes, Pendientes, Censo y las del Resumen de piso, también «Sin actualizar hoy»), el renglón que cambió de lugar con datos nuevos no recibe toques por 0.6 s: el que ya venía era para otro. El pendiente que regresa con el «Deshacer» propio sí recibe el toque en el acto; los que ese «Deshacer» recorrió, no.
 - **En la mesa de la computadora y la franja de prioritarios**, un clic solo cuenta si su botón ya llevaba 0.6 s en ese punto, sin importar qué lo movió: la franja de la entrega que pide el jefe, un título que creció o la lista. Deslizar la página o abrir la cola no frena el clic propio. «Voy yo» que no se guardó no cuenta como tomado aquí.
 - **En la ficha del que egresó** se puede leer, plegar y copiar. «¿Para cuándo?» y «Diagnóstico», si ya estaban abiertas, lo dicen y no guardan; lo escrito sigue a la vista.
 - **Pendientes en teléfono:** quien entra o sale espera a que la tarjeta se detenga; al deslizar no se salta a nadie.

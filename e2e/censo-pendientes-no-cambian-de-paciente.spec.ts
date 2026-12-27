@@ -424,3 +424,86 @@ for (const [aparato, viewport] of [
       await page.context().close();
     });
 }
+
+/**
+ * Completa el primer renglón, espera a que la lista se asiente y toca «Deshacer». El toque cae `ms` después de
+ * que el renglón regresa: en él, o en el punto donde estaba el segundo.
+ */
+async function deshacerYTocar(page: Page, ms: number, en: "el que regresó" | "el segundo") {
+  const renglones = page.locator("[data-vigente]:visible").filter({
+    has: page.locator("[data-circulo]:visible"),
+  });
+  const cuantos = await renglones.count();
+  await renglones.first().locator("[data-circulo]").click();
+  await expect(renglones).toHaveCount(cuantos - 1);
+  await page.waitForTimeout(800);
+  const boton = page.getByRole("button", { name: "Deshacer", exact: true });
+  await page.evaluate(
+    ([ms, regresado]) => {
+      const w = window as unknown as { __toco?: string };
+      const visibles = () =>
+        [...document.querySelectorAll<HTMLElement>("[data-vigente]")].filter(
+          (r) => r.offsetParent && r.querySelector("[data-circulo]"),
+        );
+      const centro = (r: HTMLElement) => {
+        const c = r.querySelector("[data-circulo]")!.getBoundingClientRect();
+        return [c.x + c.width / 2, c.y + c.height / 2] as const;
+      };
+      const antes = visibles();
+      const ids = new Set(antes.map((r) => r.dataset.vigente));
+      const punto = centro(antes[1]);
+      const ver = () => {
+        const nuevo = visibles().find((r) => !ids.has(r.dataset.vigente));
+        if (!nuevo) return void requestAnimationFrame(ver);
+        setTimeout(() => {
+          const [clientX, clientY] = regresado ? centro(nuevo) : punto;
+          const b = document.elementFromPoint(clientX, clientY);
+          w.__toco = b?.closest<HTMLElement>("[data-vigente]")?.dataset.vigente ?? "nada";
+          b?.dispatchEvent(
+            new MouseEvent("click", { bubbles: true, cancelable: true, clientX, clientY }),
+          );
+        }, ms);
+      };
+      requestAnimationFrame(ver);
+    },
+    [ms, en === "el que regresó"] as const,
+  );
+  await boton.last().click();
+  const tocado = () => page.evaluate(() => (window as unknown as { __toco?: string }).__toco);
+  await expect.poll(tocado, EN_VIVO).toBeTruthy();
+  await page.waitForTimeout(1_500);
+  return (await tocado())!;
+}
+const estadoDe = (id: string) =>
+  psql(`select estado from public.pendientes where id = '${id.replace(/[^0-9a-f-]/g, "")}'`);
+
+for (const [aparato, viewport] of [
+  ["computadora", COMPUTADORA],
+  ["iPad", IPAD],
+  ["teléfono", TELEFONO],
+] as const)
+  for (const ms of [100, 300, 500])
+    test(`Pendientes en ${aparato}: «Deshacer» y, a los ${ms} ms, tocar el que regresó lo completa`, async ({
+      browser,
+    }) => {
+      const e = await escenario("otro", "Avisar al familiar", "A");
+      for (const x of ["Pedir ropa", "Recabar firma"]) await e.agregar(0, "otro", x);
+      const page = await aPendientes(browser, e, viewport);
+      const tocado = await deshacerYTocar(page, ms, "el que regresó");
+      await expect.poll(() => estadoDe(tocado)).toBe("resuelto");
+      await page.context().close();
+    });
+
+for (const ms of [100, 300])
+  test(`Pendientes por tipo: tras «Deshacer», el toque que iba a otro a los ${ms} ms no cae en el que bajó`, async ({
+    browser,
+  }) => {
+    const e = await escenario("otro", "Avisar al familiar", "ABCD");
+    const page = await aPendientes(browser, e, COMPUTADORA);
+    await page.getByRole("radio", { name: "Por tipo" }).check({ force: true });
+    await page.waitForTimeout(800);
+    const tocado = await deshacerYTocar(page, ms, "el segundo");
+    expect(e.pacientes.map((p) => p.pendiente)).toContain(tocado);
+    expect(estadoDe(tocado)).toBe("abierto");
+    await page.context().close();
+  });

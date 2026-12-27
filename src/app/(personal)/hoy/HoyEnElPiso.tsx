@@ -3452,6 +3452,7 @@ function ListaModal({
         return (
           <li
             key={f.clave}
+            data-vigente={f.pendiente?.id}
             className={clases(
               "relative flex min-h-fila items-center gap-3 px-3 py-2.5 after:absolute after:right-0 after:bottom-0 after:left-[3.9rem] after:h-px after:bg-separador after:content-[''] last:after:hidden",
               f.estado && "flex-wrap gap-y-1",

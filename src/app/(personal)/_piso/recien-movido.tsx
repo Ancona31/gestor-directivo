@@ -37,13 +37,14 @@ const medir = (raiz: HTMLElement | null, renglon: string): Lugares =>
 /**
  * Con datos nuevos, los renglones que cambiaron de lugar (o acaban de aparecer) no reciben toques por un
  * momento; los que no se movieron, sí. Lo que mueve la propia persona (abrir una tarjeta, plegar, filtrar) no
- * trae datos nuevos y no espera. `datos`: lo que se leyó; cuenta cuando cambia.
+ * trae datos nuevos y no espera; tampoco el pendiente que regresa con su «Deshacer». `datos`: lo que se leyó; cuenta cuando cambia.
  */
 export function useRecienMovidos(
   raiz: RefObject<HTMLElement | null>,
   datos: readonly unknown[],
   renglon: string,
 ): (e: MouseEvent) => void {
+  const { regreso } = usePiso();
   const antes = useRef<{ datos: readonly unknown[]; donde: Lugares } | null>(null);
   const movidos = useRef<{ son: Set<Element>; hasta: number }>({ son: new Set(), hasta: 0 });
   // Lo que se abre o crece dentro de un renglón recorre a los demás sin que esto se vuelva a pintar.
@@ -80,12 +81,12 @@ export function useRecienMovidos(
     (e: MouseEvent) => {
       const { son, hasta } = movidos.current;
       if (performance.now() > hasta) return;
-      const r = (e.target as HTMLElement).closest(renglon);
-      if (!r || !son.has(r)) return;
+      const r = (e.target as HTMLElement).closest<HTMLElement>(renglon);
+      if (!r || !son.has(r) || regreso(r.dataset.vigente)) return;
       e.preventDefault();
       e.stopPropagation();
     },
-    [renglon],
+    [renglon, regreso],
   );
 }
 

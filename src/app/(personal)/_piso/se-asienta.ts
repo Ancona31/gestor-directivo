@@ -1,5 +1,6 @@
 "use client";
 
+import { usePiso } from "./contexto";
 import { useRecienMovidos } from "./recien-movido";
 import {
   useCallback,
@@ -199,6 +200,7 @@ export function useSeAsienta(
       e.preventDefault();
     if (foco.current) foco.current.teclado = true;
   }, []);
+  const { regreso } = usePiso();
   const alMoverseConDatos = useRecienMovidos(raiz, [datos], "[data-vigente], li");
   const onClickCapture = useCallback(
     (e: MouseEvent) => {
@@ -206,11 +208,11 @@ export function useSeAsienta(
       const { ids, hasta } = movidos.current;
       if (performance.now() > hasta) return;
       const r = (e.target as HTMLElement).closest<HTMLElement>("[data-vigente]");
-      if (!r || !ids.has(r.dataset.vigente!)) return;
+      if (!r || !ids.has(r.dataset.vigente!) || regreso(r.dataset.vigente)) return;
       e.preventDefault();
       e.stopPropagation();
     },
-    [alMoverseConDatos],
+    [alMoverseConDatos, regreso],
   );
   return { enSuLugar, props: { onClickCapture, onFocusCapture, onKeyDownCapture } };
 }
