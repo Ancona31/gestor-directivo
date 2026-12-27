@@ -269,11 +269,11 @@ export type Database = {
 "atencion_queja":
 { Args: { "p_canal": string,"p_medico": string,"p_persona": string,"p_texto": string }; Returns: Json
                            },
-"atencion_turno_incapacidad":
-{ Args: { "p_canal": string,"p_opcion": string,"p_persona": string }; Returns: Json
-                           },
 "atencion_quejas_del_mes":
 { Args: { "p_mes"?: string }; Returns: Json
+                           },
+"atencion_turno_incapacidad":
+{ Args: { "p_canal": string,"p_opcion": string,"p_persona": string }; Returns: Json
                            },
 "atencion_turno_para":
 { Args: { "p_motivo": Database["public"]['Enums']["motivo_turno"],"p_persona": string,"t": Omit<Database["public"]['Tables']["turnos"]['Row'], Database["public"]['Tables']["turnos"]['ComputedFields']> }; Returns: string
