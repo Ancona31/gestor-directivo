@@ -237,7 +237,9 @@ begin
 end $$;
 
 -- Igual que en la 1565, y con las suspendidas.
-create or replace function app.mesa_apartar_interno(c jsonb, p_ref_tipo text, p_ref_id uuid, p_sala uuid, p_fecha date, p_turno turno_quirurgico, p_espacio integer, p_completo boolean, p_duracion_min integer, p_forzar boolean, p_clave uuid, p_visto jsonb default null) returns jsonb
+create or replace function app.mesa_apartar_interno(
+  c jsonb, p_ref_tipo text, p_ref_id uuid, p_sala uuid, p_fecha date, p_turno public.turno_quirurgico, p_espacio integer,
+  p_completo boolean, p_duracion_min integer, p_forzar boolean, p_clave uuid, p_visto jsonb default null) returns jsonb
 language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
 declare
   v_unidad uuid := (c ->> 'unidad')::uuid;
@@ -257,7 +259,7 @@ declare
   v_avisos jsonb := '[]'::jsonb;
   viva public.programaciones_quirofano;
   v_ahora jsonb;
-  s public.cirugia_suspensiones;
+  sus public.cirugia_suspensiones;
 begin
   if not v_mod and c ->> 'rol' <> 'jefe' then
     raise exception 'Ves la mesa; no apartas lugares' using errcode = '42501';
@@ -275,8 +277,8 @@ begin
   end if;
   r := app.mesa_ref_normal(v_unidad, p_ref_tipo, p_ref_id);
   -- 1567: apartar una suspendida la reprograma. Lo que le falta se juzga por esa cirugía, no por el paciente.
-  s := app.suspension_abierta(v_unidad, p_ref_tipo, p_ref_id);
-  if s.id is null then
+  sus := app.suspension_abierta(v_unidad, p_ref_tipo, p_ref_id);
+  if sus.id is null then
     pr := app.mesa_protocolo(v_unidad, r ->> 'tipo', (r ->> 'id')::uuid);
   else
     pr := app.mesa_protocolo(v_unidad, 'cirugia', p_ref_id);
@@ -326,7 +328,7 @@ begin
       viva := null;  -- Otra cirugía del mismo paciente.
     end if;
     if viva.id is null then
-      s := app.suspension_resolver(v_unidad, p_ref_tipo, p_ref_id);
+      sus := app.suspension_resolver(v_unidad, p_ref_tipo, p_ref_id);
     end if;
     if viva.id is null and app.mesa_protocolo(v_unidad, r ->> 'tipo', (r ->> 'id')::uuid) ->> 'estado' <> 'pendiente' then
       raise exception 'Esa cirugía ya tiene lugar' using errcode = 'P0001', hint = 'estado';
@@ -337,7 +339,7 @@ begin
     end if;
   else
     perform app.mesa_bloquear_turno(p_sala, p_fecha);
-    s := app.suspension_resolver(v_unidad, p_ref_tipo, p_ref_id);
+    sus := app.suspension_resolver(v_unidad, p_ref_tipo, p_ref_id);
   end if;
   -- 1203: el permiso es por espacio (prestado libre: cualquiera; ofrecido: según la fase).
   v_no := app.mesa_no_permitido(ab, v_sh, v_esp, v_mod);
@@ -379,7 +381,7 @@ begin
       using errcode = 'P0001', hint = 'protocolo';
   end if;
   v_dur := coalesce(p_duracion_min,
-                    (select y.duracion_min from public.programaciones_quirofano y where y.id = s.programacion_id and y.unidad_id = v_unidad),
+                    (select y.duracion_min from public.programaciones_quirofano y where y.id = sus.programacion_id and y.unidad_id = v_unidad),
                     (pr ->> 'duracion_min')::integer,
                     app.mesa_duracion_sugerida(v_unidad, r ->> 'tipo', (r ->> 'id')::uuid));
   -- 1203: el préstamo de ese espacio deja de reservar (lo ocupa la que se aparta).
@@ -396,11 +398,11 @@ begin
                                    (lu ->> 'estado')::public.estado_programacion, lu ->> 'origen', lu ->> 'autorizacion',
                                    lu ->> 'aceptacion', (dst ->> 'forzada')::boolean, v_quien, p_clave,
                                    (lu ->> 'ciclo_id')::uuid);
-  if s.id is not null then
-    if p.cirugia_id is distinct from s.cirugia_id then
+  if sus.id is not null then
+    if p.cirugia_id is distinct from sus.cirugia_id then
       raise exception 'El paciente ya tiene otra cirugía en la cola: apártala primero' using errcode = 'P0001', hint = 'estado';
     end if;
-    update public.cirugia_suspensiones set reprogramada_en_id = p.id where id = s.id and servicio_id = s.servicio_id;
+    update public.cirugia_suspensiones set reprogramada_en_id = p.id where id = sus.id and servicio_id = sus.servicio_id;
   end if;
   if k.id is not null then
     update public.mesa_prestamos set tomado_programacion_id = p.id where id = k.id and unidad_id = v_unidad;
@@ -437,13 +439,15 @@ begin
   if pr ->> 'material' = 'sin_confirmar' then
     v_avisos := v_avisos || jsonb_build_object('clave', 'material_sin_confirmar', 'texto', 'El material aún no está confirmado.');
   end if;
-  return app.mesa_respuesta(p, v_avisos) || jsonb_build_object('repetido', false, 'cambio', true, 'antes', jsonb_strip_nulls(jsonb_build_object('suspension_id', s.id)) || '{"lugar": null}',
-                                                               'quedo', app.programacion_vista(p));
+  return app.mesa_respuesta(p, v_avisos) || jsonb_build_object('repetido', false, 'cambio', true, 
+    'antes', jsonb_strip_nulls(jsonb_build_object('suspension_id', sus.id)) || '{"lugar": null}', 'quedo', app.programacion_vista(p));
 end
 $$;
 
 -- Igual que en la 1565, y al deshacer «Reprogramar» regresa a suspendida.
-create or replace function app.fn_mesa_liberar(p_programacion uuid, p_version integer default null, p_visto jsonb default null, p_clave uuid default null, p_deshacer jsonb default null) returns jsonb
+create or replace function app.fn_mesa_liberar(
+  p_programacion uuid, p_version integer default null, p_visto jsonb default null, p_clave uuid default null,
+  p_deshacer jsonb default null) returns jsonb
 language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
 declare
   c jsonb := app.mesa_contexto();
