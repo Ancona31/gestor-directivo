@@ -176,7 +176,7 @@ La última en `develop` es la 1438; la 1417, la 1423 y la 1435 no se usan. El n�
 | 1449 | 1449 | Administrativo | PR 373, fecha de cirugía (118, 5 de 8); con respuesta; siguen las partes 6 y 7 |
 | 1450 | 1450 | Administrativo | PR 380, agenda: solo cuenta quien está en su rotación, y el suplente conserva su acceso hasta el corte (117); revisan Piso y Acceso |
 | 1451 | 1453 | Quirófano | PR 370 (1451 y 1452) y 371 (1453), partes 4 y 5 de la fase 1 (22); los pasa Material |
-| 1454 | 1454 | Quirófano | PR 378, reprogramar suspendidas desde la mesa; Material ve lo nuevo; falta el sí de Ángel a las capturas |
+| 1454 | 1454 | Quirófano | PR 378, reprogramar suspendidas desde la mesa; aprobado por Ángel con «Suspendida» en rojo leve en la lista; Material ve lo nuevo |
 | Por dar | Por dar | Acceso | Quitar la escritura directa, días después de encender |
 | 1600 | 1619 | Acceso | Provisionales del 120 |
 | 1620 | 1659 | Administrativo | Provisionales del 118 |
