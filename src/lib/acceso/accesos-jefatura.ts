@@ -1,5 +1,6 @@
 import { diaYMes, horaDe, hoyOAyer } from "./cuando";
 import { diasNaturalesEn, fechaEn } from "@/lib/dominio/fechas";
+import type { PeriodoDeFuera } from "@/lib/dominio/agenda";
 import { fechaCorta } from "@/lib/dominio/plantilla";
 import { etiquetaProveedor } from "./proveedor";
 
@@ -44,6 +45,8 @@ export interface PersonaAcceso {
   vencioEn: string | null;
   /** Fin de rotación (AAAA-MM-DD). */
   fin: string | null;
+  /** Suplente de fuera: los días que entra, o nulo si ya no suple a nadie. Sin definir, es del servicio. */
+  fuera?: PeriodoDeFuera | null;
   ultimoIngreso: string | null;
   equipos: number;
   /** Residente sin foto vigente (0809). */
@@ -89,9 +92,22 @@ export function textoEstado(
  * solo lleva «Falta su foto» (maqueta J).
  */
 export function insigniasDe(
-  p: Pick<PersonaAcceso, "estado" | "fin" | "faltaFoto">,
+  p: Pick<PersonaAcceso, "estado" | "fin" | "faltaFoto" | "fuera">,
   anio?: number,
 ): { texto: string; tono: TonoEstado }[] {
+  if (p.fuera !== undefined && p.estado !== "baja") {
+    if (!p.fuera || p.fuera.cuando === "antes")
+      return [{ texto: "De fuera, sin acceso", tono: "gris" }];
+    const { cuando, desde, hasta } = p.fuera;
+    const dias =
+      cuando === "ahora"
+        ? `hasta el ${fechaCorta(hasta, anio)}`
+        : `desde el ${fechaCorta(desde, anio)}`;
+    const suyos = { texto: `De fuera, ${dias}`, tono: "azul" as const };
+    return p.estado === "activo" || p.estado === "termina_rotacion"
+      ? [suyos]
+      : [textoEstado(p, anio), suyos];
+  }
   const foto = { texto: "Falta su foto", tono: "amarillo" as const };
   if (p.faltaFoto && p.estado === "activo") return [foto];
   return p.faltaFoto && p.estado !== "baja" ? [textoEstado(p, anio), foto] : [textoEstado(p, anio)];
@@ -256,6 +272,50 @@ export function tipoDeCodigoPara(p: Pick<PersonaAcceso, "estado">): "alta" | "pi
 }
 
 /**
+ * Desde qué día se le puede dar un código al de fuera: el de alta, que dura 7 días, desde unos días
+ * antes de entrar; el de PIN nuevo, que dura minutos, desde su primer día.
+ */
+const codigoDesde = (fuera: PeriodoDeFuera, estado?: EstadoAcceso): string =>
+  estado && tipoDeCodigoPara({ estado }) === "pin" ? fuera.desde : fuera.codigoDesde;
+
+/** ¿Se le puede dar un código hoy? Al de fuera, solo cerca de sus días y hasta que termina. */
+export const recibeCodigo = (
+  { fuera, estado }: Pick<PersonaAcceso, "fuera"> & { estado?: EstadoAcceso },
+  hoy: string,
+): boolean =>
+  fuera === undefined || (!!fuera && fuera.cuando !== "antes" && codigoDesde(fuera, estado) <= hoy);
+
+/** Aún no tiene un PIN que sirva y hoy se le puede dar su código: lo que se le reclama al jefe. */
+export const leFaltaSuPin = (
+  p: Pick<PersonaAcceso, "estado" | "fuera"> | null | undefined,
+  hoy: string,
+): boolean => !!p && tipoDeCodigoPara(p) === "alta" && recibeCodigo(p, hoy);
+
+/** ¿Cuenta en «X de Y ya crearon su PIN»? El de fuera, solo en sus días (como la base, 1446). */
+export const cuentaParaElPin = (p: Pick<PersonaAcceso, "fuera"> | null | undefined): boolean =>
+  p?.fuera === undefined || p.fuera?.cuando === "ahora";
+
+/** Los días que lleva la hoja de códigos: hasta cuándo entra y, si aún no empieza, desde cuándo. */
+export const diasDeLaHoja = (
+  p: Pick<PersonaAcceso, "fin" | "fuera"> | null | undefined,
+): { fin: string | null; desde: string | null } => ({
+  fin: p?.fuera?.hasta ?? p?.fin ?? null,
+  desde: p?.fuera?.cuando === "despues" ? p.fuera.desde : null,
+});
+
+/** Por qué no se le puede dar un código todavía; nulo si sí se puede. */
+export function textoSinCodigo(
+  p: Pick<PersonaAcceso, "fuera"> & { estado?: EstadoAcceso },
+  hoy: string,
+  anio?: number,
+): string | null {
+  if (recibeCodigo(p, hoy)) return null;
+  return p.fuera?.cuando === "despues"
+    ? `Su código se manda desde el ${fechaCorta(codigoDesde(p.fuera, p.estado), anio)}`
+    : "Ya no suple a nadie: no tiene acceso";
+}
+
+/**
  * Acciones del «⋯» por estado (maqueta J y acceso-telegram.html 5A: quien ya tiene PIN ve «Mandar
  * código para crear PIN nuevo» en lugar de «Mandar otro código de alta»), el teléfono, más «Anular
  * su código» si tiene uno vigente y «Ver sus equipos» si tiene alguno. «Quitar foto» y «Dar de baja»
@@ -263,13 +323,16 @@ export function tipoDeCodigoPara(p: Pick<PersonaAcceso, "estado">): "alta" | "pi
  * (nombre y empresa) después del teléfono (maqueta acceso-telegram.html, 9A).
  */
 export function accionesDe(
-  p: Pick<PersonaAcceso, "estado" | "codigo" | "equipos" | "grupo">,
+  p: Pick<PersonaAcceso, "estado" | "codigo" | "equipos" | "grupo" | "fuera">,
+  hoy = "",
 ): AccionAcceso[] {
   if (p.grupo === "colegiada" || p.estado === "baja") return [];
   const codigo: AccionAcceso = tipoDeCodigoPara(p) === "alta" ? "codigo_alta" : "codigo_pin";
   const resto: AccionAcceso[] =
     p.estado === "termina_rotacion"
-      ? ["fecha_fin", "cerrar_equipos"]
+      ? p.fuera === undefined
+        ? ["fecha_fin", "cerrar_equipos"]
+        : ["cerrar_equipos"]
       : p.estado === "activo"
         ? ["cerrar_equipos"]
         : [];
@@ -277,7 +340,7 @@ export function accionesDe(
   if (p.codigo) extra.push("anular_codigo");
   if (p.equipos > 0) extra.push("ver_equipos");
   const datos: AccionAcceso[] = p.grupo === "proveedor" ? ["cambiar_datos"] : [];
-  return [codigo, "telefono", ...datos, ...resto, ...extra];
+  return [...(recibeCodigo(p, hoy) ? [codigo] : []), "telefono", ...datos, ...resto, ...extra];
 }
 
 /** Sin acentos, minúsculas y un espacio entre palabras (app.nombre_normalizado, 0805). */

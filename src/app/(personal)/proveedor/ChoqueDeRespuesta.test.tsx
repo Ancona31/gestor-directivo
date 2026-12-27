@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
+import { renderToStaticMarkup as pintar } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
+import { ZonaDeLaUnidad } from "@/componentes/ui";
 
 // La tarjeta se monta en un portal; aquí basta con lo que lleva dentro.
 vi.mock("@/componentes/ui/TarjetaModal", () => ({
@@ -11,6 +12,10 @@ vi.mock("@/componentes/ui/TarjetaModal", () => ({
 import { ChoqueNoRequiere } from "@/componentes/material";
 import type { Choque } from "@/lib/dominio/guardado";
 import { ChoqueDeRespuesta } from "./ChoqueDeRespuesta";
+
+/** Como en la app: todo va dentro de la hora del hospital. */
+const renderToStaticMarkup = (que: ReactNode) =>
+  pintar(<ZonaDeLaUnidad zona="America/Tijuana">{que}</ZonaDeLaUnidad>);
 
 const nada = () => {};
 const choque = (ahora: unknown, nombre: string, tipo: string): Choque => ({

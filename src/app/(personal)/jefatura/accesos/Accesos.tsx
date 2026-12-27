@@ -24,8 +24,10 @@ import {
 import {
   accionesDe,
   coincideBusqueda,
+  diasDeLaHoja,
   etiquetaAccion,
   insigniasDe,
+  leFaltaSuPin,
   nombreTres,
   textoEnvio,
   textoGrupo,
@@ -163,10 +165,7 @@ export function Accesos({
       ).filter((p) => coincideBusqueda(p, busqueda)),
     [filtro, busqueda, personas, colegiada, todas],
   );
-  const faltan = personas.filter(
-    (p) =>
-      p.estado === "falta_pin" || p.estado === "codigo_vencido" || p.estado === "codigo_anulado",
-  );
+  const faltan = personas.filter((p) => leFaltaSuPin(p, hoy));
   const elegida = ficha
     ? (todas.find((p) => p.id === ficha.id) ?? proveedores.find((p) => p.id === ficha.id) ?? null)
     : null;
@@ -226,7 +225,7 @@ export function Accesos({
         grupo: GRUPO_TIRA[p.grupo],
         codigo,
         venceEn,
-        fin: p.fin,
+        ...diasDeLaHoja(p),
         ...(p.grupo === "proveedor" ? { linea: etiquetaProveedor(p.detalle) } : {}),
       },
     ]);
@@ -290,7 +289,7 @@ export function Accesos({
   }
 
   function opciones(p: PersonaAcceso): OpcionMenu[] {
-    const lista: OpcionMenu[] = accionesDe(p).map((a) => ({
+    const lista: OpcionMenu[] = accionesDe(p, hoy).map((a) => ({
       etiqueta: etiquetaAccion(a, p),
       alElegir: () => pedir(a, p),
     }));
@@ -655,7 +654,7 @@ export function Accesos({
             grupo: p ? GRUPO_TIRA[p.grupo] : "Personal",
             codigo: c.codigo ?? "",
             venceEn: c.venceEn ?? "",
-            fin: p?.fin ?? null,
+            ...diasDeLaHoja(p),
           };
         }}
         datosHoja={{
