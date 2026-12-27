@@ -48,6 +48,7 @@ export async function crearPrimerArranque(d: {
     p_usuario: usuario,
   });
   if (error || !data) {
+    // Si sí quedó instalado y solo se perdió la respuesta, la base no deja borrarla: está ligada al jefe.
     await privilegiado.auth.admin.deleteUser(usuario).catch(() => undefined);
     if (error && codigoDeSqlstate(error.code) !== "desconocido") return "rechazado";
     throw new Error("primer_arranque falló");

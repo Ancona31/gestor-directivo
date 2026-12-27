@@ -35,6 +35,7 @@ import {
   retrocederFlujo,
   anotarReanudar,
   tomarReanudar,
+  useZona,
   type DefinicionFlujo,
   type EstadoFlujo,
 } from "@/componentes/ui";
@@ -59,9 +60,12 @@ import type { EntregaRegistrada, EstadoEntrega, RelevoDeLaEntrega } from "@/lib/
 import {
   concentradoDePendientes,
   corteDeLaEntrega,
+  RUTA_ENTREGA_POR_RECIBIR,
   textoPeriodoDelRelevo,
+  textosPorRecibir,
 } from "@/lib/dominio/entrega";
-import { fechaHoraCorta, lineaDeEntrega, textoAcuse } from "@/lib/dominio/tablero";
+import { paredEn } from "@/lib/dominio/fechas";
+import { lineaDeEntrega, textoAcuse } from "@/lib/dominio/tablero";
 import { useEntregaAbierta } from "@/componentes/navegacion/ventana-entrega";
 import { ConcentradoPendientes } from "./ConcentradoPendientes";
 import {
@@ -76,8 +80,14 @@ import { FranjaGuardias } from "./FranjaGuardias";
 import { Hecho } from "./Hecho";
 import { TarjetaEntrega } from "./TarjetaEntrega";
 import { VigilarTarjeta } from "./VigilarTarjeta";
+import {
+  cirugiasSinRenglon,
+  cuentaDeCirugias,
+  renglonCirugiaAparte,
+} from "@/lib/dominio/censo/salidas";
+import { textoDiaDeGuardia } from "@/lib/dominio/corte-guardia";
 import { PORTADA_ENTREGA, RESUMEN, parrafosEntrega } from "./flujo-salidas";
-import { pantallasEntrega, seccionesEntrega } from "./pantallas-entrega";
+import { pantallasEntrega, seccionesEntrega, separarPorOperar } from "./pantallas-entrega";
 import { noSabemos, siFallaLaAccion } from "@/lib/navegacion/acciones";
 
 const RUTA_ENTREGA = "/hoy/entrega";
@@ -93,19 +103,128 @@ const RUTA_GUARDIAS = "/jefatura/guardias";
 const colorSeccion = (s: SeccionEntrega) => `var(--color-sistema-${PORTADA_ENTREGA[s].color})`;
 
 /** "Guardia A → Guardia B · 1 dic 07:12 · 24 pacientes": lo que dice "Hecho" al cerrar. */
-const lineaEntregaCerrada = (c: {
-  entrega: string | null;
-  recibe: string | null;
-  en: string;
-  pacientes: number;
-}) => `${lineaDeEntrega(c)} · ${c.pacientes} ${c.pacientes === 1 ? "paciente" : "pacientes"}`;
+const lineaEntregaCerrada = (
+  c: { entrega: string | null; recibe: string | null; en: string; pacientes: number },
+  zona: string,
+) => `${lineaDeEntrega(c, zona)} · ${c.pacientes} ${c.pacientes === 1 ? "paciente" : "pacientes"}`;
 
 /** «Recibida por … a las …» / «Sin acuse» de una entrega registrada. */
-const acuseDe = (e: EntregaRegistrada | null | undefined) =>
-  textoAcuse(e?.recibida ? { por: e.recibida.por.nombre, en: e.recibida.en } : null);
+const acuseDe = (e: EntregaRegistrada | null | undefined, zona: string) =>
+  textoAcuse(e?.recibida ? { por: e.recibida.por.nombre, en: e.recibida.en } : null, zona);
+
+/**
+ * «Recibido» de una entrega (0330) y cómo quedó, en la primera pantalla y en la última. Una pieza
+ * por entrega: junto a la propia puede estar la tardía de la guardia anterior (1403). `seQueda`: si la
+ * base ya no la acepta, se dice aquí y no se cambia de pantalla.
+ */
+function useAcuse(cerrada: EntregaRegistrada | null, puedoRecibir: boolean, seQueda = false) {
+  const router = useRouter();
+  const [acuse, setAcuse] = useState<{ por: string; en: string } | null>(null);
+  const [acusando, setAcusando] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const recibida =
+    acuse ??
+    (cerrada?.recibida ? { por: cerrada.recibida.por.nombre, en: cerrada.recibida.en } : null);
+  async function recibir() {
+    if (!cerrada || acusando) return;
+    setAcusando(true);
+    setError(null);
+    const r = await acusarEntregaAccion(cerrada.id).catch(siFallaLaAccion(() => null));
+    setAcusando(false);
+    if (r?.ok) setAcuse({ por: r.valor.por, en: r.valor.en });
+    else {
+      setError(r?.error ?? "No hubo conexión. Toca «Recibido» de nuevo.");
+      if (r && r.codigo === "regla" && !seQueda) router.refresh();
+    }
+  }
+  return { recibida, puede: !!cerrada && puedoRecibir && !recibida, acusando, error, recibir };
+}
+
+function TarjetaAcuse({
+  cerrada,
+  a,
+  zona,
+  titulo,
+  detalle,
+  ver,
+}: {
+  cerrada: EntregaRegistrada;
+  a: ReturnType<typeof useAcuse>;
+  zona: string;
+  titulo: string;
+  /** Qué se confirma o de qué guardia es. */
+  detalle: string;
+  /** Adónde se lee, si no es la de esta pantalla. */
+  ver?: string;
+}) {
+  const boton = (
+    <Boton
+      data-recibido=""
+      // Junto a la propia, el botón que manda es «Entregar guardia».
+      variante={ver ? "tintado" : undefined}
+      tamano="compacto"
+      icono="cheque"
+      cargando={a.acusando}
+      onClick={() => void a.recibir()}
+    >
+      Recibido
+    </Boton>
+  );
+  return (
+    <div className="mb-3" data-acuse={ver ? "aparte" : ""}>
+      {a.puede ? (
+        <Aviso
+          tono="info"
+          titulo={titulo}
+          accion={
+            ver ? (
+              <span className="flex flex-wrap items-center gap-2">
+                <Link
+                  href={ver}
+                  className={clasesBoton({ variante: "tintado", tamano: "compacto" })}
+                >
+                  Ver
+                </Link>
+                {boton}
+              </span>
+            ) : (
+              boton
+            )
+          }
+        >
+          {detalle}
+        </Aviso>
+      ) : (
+        <p
+          data-acuse-entrega={a.recibida ? "recibida" : "sin-acuse"}
+          className="flex items-center gap-1.5 px-1 text-pie text-texto-secundario"
+        >
+          <span
+            className={a.recibida ? "text-verde-texto" : "text-texto-terciario"}
+            aria-hidden="true"
+          >
+            {a.recibida ? "✓" : "○"}
+          </span>
+          {ver ? `${titulo} · ` : `Entregada a las ${horaDe(cerrada.entregada_en, zona)} · `}
+          {textoAcuse(a.recibida, zona)}
+        </p>
+      )}
+      {a.error ? (
+        <div className="mt-2">
+          <Aviso tono="error" titulo="No quedó el acuse" anunciar="urgente">
+            {a.error}
+          </Aviso>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/** «05:30» en la zona de la unidad. */
+const horaDe = (iso: string, zona: string) => paredEn(new Date(iso), zona).slice(11, 16);
 
 export function EntregaGuardia({
-  entrega,
+  entrega: leida,
   relevo,
   estado,
   esJefe = false,
@@ -113,7 +232,13 @@ export function EntregaGuardia({
   ultima = null,
   prioritarios = [],
   fotos,
+  porRecibir = false,
 }: {
+  /**
+   * Es la otra entrega que le hicieron a su guardia (1403): se lee y se recibe, nada más. La propia
+   * la avisa arriba, con su «Recibido».
+   */
+  porRecibir?: boolean;
   /** Fotos de perfil de los residentes del relevo (un lote por pantalla, 0809). */
   fotos?: Record<string, string>;
   /**
@@ -140,6 +265,7 @@ export function EntregaGuardia({
   ultima?: EntregaRegistrada | null;
 }) {
   const router = useRouter();
+  const entrega = useMemo(() => separarPorOperar(leida), [leida]);
   const yaCerrada = estado?.cerrada ?? null;
   // El horario (0330, 0592): de las 05:00 a las 07:00 siguientes (pasada la hora de corte, como
   // tardía). La base lo exige al cerrar; aquí, con el reloj del aparato (como el acceso, punto 3),
@@ -168,6 +294,7 @@ export function EntregaGuardia({
   const total = pantallas.length;
   const ahora = useMemo(() => new Date(entrega.generado_en), [entrega.generado_en]);
   const hospital = useReloj();
+  const zona = useZona();
   // Concentrado de pendientes (puntos 28 y 29): cada paciente una vez, aunque esté en dos secciones.
   const concentrado = useMemo(
     () => concentradoDePendientes(entrega.secciones.flatMap((s) => s.pacientes)),
@@ -204,41 +331,42 @@ export function EntregaGuardia({
   const [errorCierre, setErrorCierre] = useState<string | null>(null);
   // «Qué vigilar» guardado en esta pantalla (al regresar a la tarjeta se ve lo último).
   const [vigilar, setVigilar] = useState<Record<string, VigilarEntrega>>({});
-  // «Recibido» (0330).
-  const [acuse, setAcuse] = useState<{ por: string; en: string } | null>(null);
-  const [acusando, setAcusando] = useState(false);
-  const [errorAcuse, setErrorAcuse] = useState<string | null>(null);
   // Una clave por cierre: el doble toque no duplica; "Volver a la entrega" abre otro cierre.
   const clave = useRef<string>(crypto.randomUUID());
 
   // Bloqueo por inactividad a media entrega: al desbloquear vuelve al mismo paciente.
   useEffect(() => {
+    if (porRecibir) return;
     const id = tomarReanudar(RUTA_ENTREGA);
     // eslint-disable-next-line react-hooks/set-state-in-effect -- sessionStorage solo existe en el navegador
     if (id && pantallas.some((x) => x.id === id)) setFlujo(iniciarFlujo(id));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => {
-    if (cerrada || flujo.actual === primero) return;
+    if (porRecibir || cerrada || flujo.actual === primero) return;
     const alIrse = () => anotarReanudar(RUTA_ENTREGA, flujo.actual);
     window.addEventListener("pagehide", alIrse);
     return () => window.removeEventListener("pagehide", alIrse);
-  }, [cerrada, flujo.actual, primero]);
+  }, [porRecibir, cerrada, flujo.actual, primero]);
   // El relevo de quien mira cambia solo (19:00, 05:00 o 07:00 siguientes, 0592): la pantalla se
   // pone al día sola (y si alguien toca antes, la base lo rechaza y también se pone al día).
-  const vigenteHasta = relevo?.vigenteHasta;
+  // Y a las 07:00, cuando la otra entrega ya no se acusa (1403).
+  const vigenteHasta = porRecibir ? null : relevo?.vigenteHasta;
+  const acuseHasta = porRecibir ? null : estado?.por_recibir?.hasta;
   useEffect(() => {
-    if (!vigenteHasta) return;
-    const faltan = Date.parse(vigenteHasta) - Date.now() + 1_000;
-    if (faltan <= 0 || faltan > 2 ** 31 - 1) return;
-    const t = window.setTimeout(() => router.refresh(), faltan);
-    return () => window.clearTimeout(t);
-  }, [vigenteHasta, router]);
+    const relojes = [vigenteHasta, acuseHasta].map((x) => {
+      const faltan = x ? Date.parse(x) - Date.now() + 1_000 : 0;
+      return faltan > 0 && faltan <= 2 ** 31 - 1
+        ? window.setTimeout(() => router.refresh(), faltan)
+        : undefined;
+    });
+    return () => relojes.forEach((t) => window.clearTimeout(t));
+  }, [vigenteHasta, acuseHasta, router]);
   // D7: la hora de corte y lo que falta, a la vista desde la primera pantalla. El reloj es el del
   // aparato (como el acceso, punto 3); lo que diga la base (vencida) manda. Al pasar el corte con
   // la pantalla abierta, se avisa en ese momento que la entrega va tardía (0592: el botón se queda).
   const limite = estado?.limite ?? null;
-  const horaCorte = limite ? fechaHoraCorta(limite).slice(-5) : "";
+  const horaCorte = limite ? horaDe(limite, zona) : "";
   const [reloj, setReloj] = useState<number | null>(null);
   const [tardeAqui, setTardeAqui] = useState(false);
   const vigilarCorte =
@@ -279,11 +407,14 @@ export function EntregaGuardia({
         ultima.relevo
           ? `${textoPeriodoDelRelevo(ultima.relevo).replace(/^Guardia/, "guardia")}, `
           : ""
-      }${lineaDeEntrega({
-        entrega: ultima.guardia_entrega?.nombre ?? null,
-        recibe: ultima.guardia_recibe?.nombre ?? null,
-        en: ultima.entregada_en,
-      })} · ${acuseDe(ultima)}`
+      }${lineaDeEntrega(
+        {
+          entrega: ultima.guardia_entrega?.nombre ?? null,
+          recibe: ultima.guardia_recibe?.nombre ?? null,
+          en: ultima.entregada_en,
+        },
+        zona,
+      )} · ${acuseDe(ultima, zona)}`
     : "Aún no se ha entregado ninguna guardia.";
   const avisoHorario = corte?.vencida ? (
     <div className="mb-3" data-aviso-corte="vencida">
@@ -307,68 +438,60 @@ export function EntregaGuardia({
   ) : null;
 
   // «Recibido»: ya cerrada, alguien de la guardia que recibe confirma con un toque.
-  const recibida =
-    acuse ??
-    (yaCerrada?.recibida
-      ? { por: yaCerrada.recibida.por.nombre, en: yaCerrada.recibida.en }
-      : null);
-  const puedeRecibir = !!yaCerrada && !!estado?.puedo_recibir && !recibida;
-  async function recibir() {
-    if (!yaCerrada || acusando) return;
-    setAcusando(true);
-    setErrorAcuse(null);
-    const r = await acusarEntregaAccion(yaCerrada.id).catch(siFallaLaAccion(() => null));
-    setAcusando(false);
-    if (r?.ok) setAcuse({ por: r.valor.por, en: r.valor.en });
-    else {
-      setErrorAcuse(r?.error ?? "No hubo conexión. Toca «Recibido» de nuevo.");
-      if (r && r.codigo === "regla") router.refresh();
-    }
-  }
+  const acuse = useAcuse(yaCerrada, !!estado?.puedo_recibir, porRecibir);
   const tarjetaAcuse = yaCerrada ? (
-    <div className="mb-3" data-acuse="">
-      {puedeRecibir ? (
-        <Aviso
-          tono="info"
-          titulo={`La Guardia ${yaCerrada.guardia_entrega?.nombre ?? ""} la entregó a las ${fechaHoraCorta(yaCerrada.entregada_en).slice(-5)}`}
-          accion={
-            <Boton
-              data-recibido=""
-              tamano="compacto"
-              icono="cheque"
-              cargando={acusando}
-              onClick={() => void recibir()}
-            >
-              Recibido
-            </Boton>
-          }
-        >
-          Confirma que tu guardia la recibió.
-        </Aviso>
-      ) : (
-        <p
-          data-acuse-entrega={recibida ? "recibida" : "sin-acuse"}
-          className="flex items-center gap-1.5 px-1 text-pie text-texto-secundario"
-        >
-          <span
-            className={recibida ? "text-verde-texto" : "text-texto-terciario"}
-            aria-hidden="true"
-          >
-            {recibida ? "✓" : "○"}
-          </span>
-          Entregada a las {fechaHoraCorta(yaCerrada.entregada_en).slice(-5)} ·{" "}
-          {textoAcuse(recibida)}
-        </p>
-      )}
-      {errorAcuse ? (
-        <div className="mt-2">
-          <Aviso tono="error" titulo="No quedó el acuse" anunciar="urgente">
-            {errorAcuse}
-          </Aviso>
-        </div>
-      ) : null}
-    </div>
+    <TarjetaAcuse
+      cerrada={yaCerrada}
+      a={acuse}
+      zona={zona}
+      titulo={`La Guardia ${yaCerrada.guardia_entrega?.nombre ?? ""} la entregó a las ${horaDe(yaCerrada.entregada_en, zona)}`}
+      detalle={
+        porRecibir && estado
+          ? `Confirma que tu guardia la recibió · ${textosPorRecibir({ ...estado, tarde: false }, "").detalle}`
+          : "Confirma que tu guardia la recibió."
+      }
+    />
   ) : null;
+  // La otra que le hicieron a su guardia (1403): se avisa arriba; no estorba para cerrar la propia.
+  const [otra] = useState(() => estado?.por_recibir ?? null);
+  const otraEntrega = estado?.por_recibir ?? otra;
+  const acuseOtra = useAcuse(otraEntrega?.cerrada ?? null, !!estado?.por_recibir);
+  const textosOtra = otraEntrega?.cerrada
+    ? textosPorRecibir(
+        { ...otraEntrega, tarde: !!otraEntrega.cerrada.tarde },
+        horaDe(otraEntrega.cerrada.entregada_en, zona),
+      )
+    : null;
+  const tarjetaOtra =
+    otraEntrega?.cerrada && textosOtra ? (
+      <TarjetaAcuse
+        cerrada={otraEntrega.cerrada}
+        a={acuseOtra}
+        zona={zona}
+        titulo={textosOtra.titulo}
+        detalle={textosOtra.detalle}
+        ver={RUTA_ENTREGA_POR_RECIBIR}
+      />
+    ) : null;
+  // Las que no van en la tarjeta de un paciente (1403): quien no se internó y las de guardias
+  // anteriores que ninguna entrega ha dicho.
+  const cirugiasAparte = [
+    {
+      clave: "anterior",
+      titulo: "De guardias anteriores",
+      lista: (entrega.cirugias_aparte ?? []).filter((c) => c.guardia),
+    },
+    {
+      clave: "sin-internar",
+      titulo: "Operados sin internarse",
+      lista: (entrega.cirugias_aparte ?? []).filter((c) => !c.guardia && !c.sin_cerrar),
+    },
+    {
+      clave: "por-operar",
+      titulo: "Por operar, sin internarse",
+      lista: (entrega.cirugias_aparte ?? []).filter((c) => !c.guardia && c.sin_cerrar),
+    },
+  ];
 
   const salir = () => {
     if (window.history.length > 1) router.back();
@@ -380,7 +503,7 @@ export function EntregaGuardia({
       <main data-ambiente="clinico" className="lienzo-ambiente flex min-h-dvh flex-col">
         <Hecho
           titulo="Entrega cerrada"
-          detalle={lineaEntregaCerrada(cerrada)}
+          detalle={lineaEntregaCerrada(cerrada, zona)}
           icono="cheque"
           color="verde"
           deshacer={{
@@ -463,7 +586,7 @@ export function EntregaGuardia({
           p={p}
           parrafos={parrafosEntrega(p, actual.seccion, {
             ahora: hospital.ahora(),
-            zona: hospital.zona,
+            zona,
           })}
           ahora={ahora}
           umbralFuera={umbralFuera}
@@ -550,12 +673,13 @@ export function EntregaGuardia({
     ayuda = !relevo
       ? `Todo el servicio · ${pacientes}`
       : yaCerrada
-        ? `Ya se entregó a las ${fechaHoraCorta(yaCerrada.entregada_en).slice(-5)} · ${lineaDeEntrega(
+        ? `Ya se entregó a las ${horaDe(yaCerrada.entregada_en, zona)} · ${lineaDeEntrega(
             {
               entrega: yaCerrada.guardia_entrega?.nombre ?? null,
               recibe: yaCerrada.guardia_recibe?.nombre ?? null,
               en: yaCerrada.entregada_en,
             },
+            zona,
           )}${yaCerrada.cerro_quien_recibe ? " · la cerró quien recibía" : ""}`
         : estado?.vencida
           ? `No se entregó: le tocaba a la Guardia ${cierraRecibe ? relevo.recibe.guardia : relevo.entrega.guardia}`
@@ -572,6 +696,7 @@ export function EntregaGuardia({
               : `La cierra la Guardia ${cierraRecibe ? relevo.recibe.guardia : relevo.entrega.guardia} · ${pacientes}`;
     contenido = (
       <div className="flex flex-col">
+        {tarjetaOtra}
         {tarjetaAcuse}
         {relevo ? (
           // Quién entrega y quién recibe: una franja con iniciales que se despliega (punto 30).
@@ -642,7 +767,50 @@ export function EntregaGuardia({
             tono={concentrado.total ? undefined : "apagado"}
             disabled
           />
+          {entrega.cirugias ? (
+            // La misma cuenta que «Cómo va la guardia» (Ángel, 26 dic; 1403).
+            <FilaResumen
+              id="s-cirugias"
+              data-resumen-cirugias={entrega.cirugias.total}
+              clave="Cirugías"
+              valor={cuentaDeCirugias(entrega.cirugias)}
+              detalle={cirugiasSinRenglon(entrega) ?? undefined}
+              tono={entrega.cirugias.total ? undefined : "apagado"}
+              disabled
+            />
+          ) : null}
         </GrupoResumen>
+        {cirugiasAparte.map(({ clave, titulo, lista }) =>
+          lista.length ? (
+            <div key={clave} data-cirugias-aparte={clave}>
+              <GrupoResumen titulo={`${titulo} · ${lista.length}`}>
+                {lista.map((c) => {
+                  const r = renglonCirugiaAparte(c, {
+                    ahora: hospital.ahora(),
+                    zona,
+                  });
+                  return (
+                    <FilaResumen
+                      key={c.cirugia_id}
+                      id={`cx-${c.cirugia_id}`}
+                      clave={c.nombre}
+                      valor={r.procedimiento}
+                      detalle={[
+                        r.detalle,
+                        c.guardia
+                          ? `De la guardia${c.guardia.nombre ? ` ${c.guardia.nombre}` : ""} del ${textoDiaDeGuardia(c.guardia.dia)}`
+                          : null,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                      disabled
+                    />
+                  );
+                })}
+              </GrupoResumen>
+            </div>
+          ) : null,
+        )}
         {egresos && egresos.egresos.length ? (
           <div data-egresos-guardia="">
             <GrupoResumen titulo={`Egresos de la guardia · ${egresos.egresos.length}`}>
@@ -688,6 +856,7 @@ export function EntregaGuardia({
   if (enLaPrimera || (flujo.actual !== RESUMEN && tardeAqui))
     contenido = (
       <>
+        {enLaPrimera ? tarjetaOtra : null}
         {enLaPrimera && yaCerrada ? tarjetaAcuse : null}
         {avisoHorario}
         {contenido}
@@ -705,8 +874,13 @@ export function EntregaGuardia({
         >
           Entregar guardia
         </BotonPie>
-      ) : puedeRecibir ? (
-        <BotonPie id="f-recibido" icono="cheque" cargando={acusando} onClick={() => void recibir()}>
+      ) : acuse.puede ? (
+        <BotonPie
+          id="f-recibido"
+          icono="cheque"
+          cargando={acuse.acusando}
+          onClick={() => void acuse.recibir()}
+        >
           Recibido
         </BotonPie>
       ) : undefined

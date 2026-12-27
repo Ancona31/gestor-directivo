@@ -10,6 +10,7 @@ import {
   Icono,
   Notificacion,
   clases,
+  useZona,
 } from "@/componentes/ui";
 import {
   avisoAlResolver,
@@ -24,9 +25,9 @@ import {
 } from "@/lib/acceso/registro";
 import { haceCuanto } from "@/lib/dominio/censo/antiguedad";
 import { fechaCorta, iniciales, TIPOS_PERSONAL } from "@/lib/dominio/plantilla";
-import { fechaMerida, ZONA_HORARIA } from "@/lib/dominio/fechas";
+import { fechaEn } from "@/lib/dominio/fechas";
 import { congelar, vistoTrasChoque, type Visto } from "@/lib/dominio/guardado";
-import { cuandoCorto } from "@/lib/dominio/tablero";
+import { cuandoPaso } from "@/lib/acceso/cuando";
 import type { TipoPersonal } from "@/lib/dominio/plantilla";
 import {
   autorizarSolicitudes,
@@ -77,8 +78,9 @@ export function BandejaSolicitudes({
   de?: "jefatura" | "colegiada";
 }) {
   const id = useId();
+  const zona = useZona();
   const ahora = new Date(generadoEn);
-  const anio = Number(fechaMerida(ahora).slice(0, 4));
+  const anio = Number(fechaEn(ahora, zona).slice(0, 4));
   const [filtro, setFiltro] = useState<Filtro>("");
   const [todos, setTodos] = useState(false);
   const [verRechazadas, setVerRechazadas] = useState(false);
@@ -119,7 +121,7 @@ export function BandejaSolicitudes({
         if (r.ok && r.valor >= p.ids.length) return;
         // No todo quedó como se pidió: lo que sigue ahí se vuelve a ver, como está ahora.
         setEnviadas((e) => new Set([...e].filter((id) => !p.ids.includes(id))));
-        const aviso = avisoAlResolver(p, r, ZONA_HORARIA);
+        const aviso = avisoAlResolver(p, r, zona);
         if (aviso) return avisarError.current(aviso);
         const choque = r.ok ? undefined : r.choque;
         if (choque)
@@ -336,7 +338,7 @@ export function BandejaSolicitudes({
                   <Renglon
                     key={s.id}
                     s={s}
-                    detalle={`${textoCategoria(s, servicio)} · no autorizada ${s.resueltaEn ? cuandoCorto(s.resueltaEn, ahora) : ""}`}
+                    detalle={`${textoCategoria(s, servicio)} · no autorizada ${s.resueltaEn ? cuandoPaso(s.resueltaEn, ahora, zona) : ""}`}
                     saliendo={saliendo.has(s.id)}
                     anio={anio}
                     acciones={
@@ -424,9 +426,10 @@ function Renglon({
   anio: number;
   acciones: ReactNode;
 }) {
+  const zona = useZona();
   const p = s.parecido;
   const grupo = p?.tipo ? (TIPOS_PERSONAL[p.tipo as TipoPersonal] ?? null) : null;
-  const desde = p?.desde ? fechaCorta(fechaMerida(new Date(p.desde)), anio) : null;
+  const desde = p?.desde ? fechaCorta(fechaEn(new Date(p.desde), zona), anio) : null;
   return (
     <li
       data-solicitud={s.id}

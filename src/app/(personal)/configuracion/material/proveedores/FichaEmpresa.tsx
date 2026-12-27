@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { Alerta, Boton, Campo, clases, Hoja, Icono, Insignia, useVisto } from "@/componentes/ui";
 import type { Choque } from "@/lib/dominio/guardado";
 import {
@@ -32,9 +32,12 @@ import {
   type ExtensionContrato,
   type FichaEmpresa,
   type FilaEmpresa,
+  type VistoContrato,
+  type VistoEmpresa,
 } from "@/lib/material/contratos";
 import { apartarChoque, esViejo, type ConChoque } from "@/lib/material/guardado";
 import { loQueSeManda } from "@/lib/material/repetir";
+import { versionDeLoVisto } from "@/lib/material/tras-rechazo";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { useCambios } from "../../../jefatura/_componentes/useCambios";
 import type { CargaExcel } from "@/lib/material/cotejo";
@@ -47,6 +50,8 @@ import {
   guardarEmpresa,
   leerFichaEmpresa,
 } from "./acciones";
+import { useAlMomento } from "../_comun/useAlMomento";
+import { BarraInferior } from "../sistemas/piezas";
 import { DiscrepanciasResueltas, discrepanciasDe } from "./DiscrepanciasResueltas";
 import { PersonasConAcceso } from "./PersonasConAcceso";
 import {
@@ -60,6 +65,7 @@ import {
 } from "./piezas";
 import type { ContratoParaExcel } from "./SubirExcel";
 import { TarjetaDeChoque } from "./TarjetaDeChoque";
+import { useDosValores } from "./useDosValores";
 
 const SIN_CONEXION = () => ({
   ok: false as const,
@@ -138,11 +144,7 @@ export function FichaDeEmpresa({
   const avisoDatos = sucio ? null : avisoEn("datos");
   const vivo = ficha.contratos.find(contratoVivo);
 
-  // Lo que hay en pantalla cuando llega la respuesta, no cuando se pidió.
-  const enPantalla = useRef({ datos, visto });
-  useEffect(() => {
-    enPantalla.current = { datos, visto };
-  }, [datos, visto]);
+  const enPantalla = useAlMomento({ datos, visto });
 
   /** Una ficha más nueva (se cambió un contrato, una persona…): lo escrito sin guardar se queda. */
   function alCambiar(f: FichaEmpresa, mensaje?: string, lugar = "arriba") {
@@ -161,30 +163,37 @@ export function FichaDeEmpresa({
     alCambiarFicha(f, mensaje);
   }
   /** Tras «Dejar lo de ahora» o un rechazo: la ficha como quedó. Si no se pudo leer, sigue la que hay (null). */
-  function releer(): Promise<FichaEmpresa | null> {
+  function releer(poner = (f: FichaEmpresa) => alCambiar(f)): Promise<FichaEmpresa | null> {
     return leerFichaEmpresa(ficha.id)
       .catch(siFallaLaAccion(SIN_CONEXION))
       .then((r) => {
         if (!r.ok) return null;
-        alCambiar(r.valor);
+        poner(r.valor);
         return r.valor;
       });
   }
   /** Otra persona lo cambió y no se sabe qué (protección apagada): se enseña, y volver a guardar es otro guardado. */
   function alDiaTrasRechazo() {
     guardado(visto);
-    void releer().then((f) => {
-      if (!f) return;
-      setDatos(empresaTrasRechazo(datos, visto, vistoDeEmpresa(f)));
-      guardado(vistoDeEmpresa(f));
+    void releer((f) => {
+      const ahora = enPantalla.current;
+      const queda = empresaTrasRechazo(ahora.datos, ahora.visto, vistoDeEmpresa(f), datos);
+      setDatos(queda.datos);
+      guardado(queda.visto);
+      alCambiarFicha(f);
     });
   }
 
+  const dosValores = useDosValores("activo", cambiosEmpresa, () => releer());
   function activarla() {
     setAjustar(false);
-    cambiosEmpresa.guardar(
-      () =>
-        activarEmpresa(ficha.id, !ficha.activo, ficha.version).catch(siFallaLaAccion(SIN_CONEXION)),
+    dosValores.poner(
+      ficha,
+      !ficha.activo,
+      (g) =>
+        activarEmpresa(ficha.id, !ficha.activo, ficha.version, g).catch(
+          siFallaLaAccion(SIN_CONEXION),
+        ),
       (f) => {
         alCambiar(f, f.activo ? "Proveedor reactivado." : "Proveedor desactivado.", "ajuste");
         return null;
@@ -197,9 +206,10 @@ export function FichaDeEmpresa({
       setMostrarError(true);
       return;
     }
+    const version = versionDeLoVisto<VistoEmpresa>(desde, vistoDeEmpresa(ficha), ficha.version);
     guardar<ConChoque<FichaEmpresa>>(
       () =>
-        guardarEmpresa(ficha.id, datos, ficha.version, {
+        guardarEmpresa(ficha.id, datos, version, {
           visto: desde,
           clave: clave(loQueSeManda(datos, desde, tras)),
         })
@@ -286,7 +296,7 @@ export function FichaDeEmpresa({
               empresaId={ficha.id}
               abiertoDeInicio={c.estado !== "proximo" || i === 0}
               hoy={hoy}
-              alReleer={releer}
+              alReleer={() => releer()}
               aviso={avisoEn(c.id)}
               cargas={(ficha.cargas ?? []).filter((x) => x.contratoId === c.id)}
               alCambiar={(f, m) => alCambiar(f, m, c.id)}
@@ -318,7 +328,7 @@ export function FichaDeEmpresa({
                 empresaId={ficha.id}
                 abiertoDeInicio={vivos.length === 0 && c === anteriores[0]}
                 hoy={hoy}
-                alReleer={releer}
+                alReleer={() => releer()}
                 aviso={avisoEn(c.id)}
                 cargas={(ficha.cargas ?? []).filter((x) => x.contratoId === c.id)}
                 alCambiar={(f, m) => alCambiar(f, m, c.id)}
@@ -462,6 +472,7 @@ export function FichaDeEmpresa({
         alConfirmar={activarla}
         alCerrar={() => setAjustar(false)}
       />
+      {dosValores.tarjeta}
     </div>
   );
 }
@@ -506,11 +517,14 @@ function TarjetaContrato({
   const desactivado = c.desactivadoEn !== null;
   const claves = c.grupos.reduce((n, g) => n + g.claves, 0);
 
+  const dosValores = useDosValores("activo", { guardar, ocupado }, alReleer);
   function activarlo() {
     setAjustar(false);
-    guardar(
-      () =>
-        activarContrato(c.id, empresaId, desactivado, c.version).catch(
+    dosValores.poner(
+      { id: c.id, nombre: `Contrato ${c.anio} · ${c.numero}` },
+      desactivado,
+      (g) =>
+        activarContrato(c.id, empresaId, desactivado, c.version, g).catch(
           siFallaLaAccion(SIN_CONEXION),
         ),
       (f) => {
@@ -776,7 +790,6 @@ function TarjetaContrato({
             alTocar={() => setAjustar(true)}
             deshabilitada={ocupado}
           />
-          {avisos ? <div className="px-3 pb-3">{avisos}</div> : null}
         </div>
         <ConfirmarAjuste
           abierto={ajustar}
@@ -790,6 +803,7 @@ function TarjetaContrato({
           alConfirmar={activarlo}
           alCerrar={() => setAjustar(false)}
         />
+        {dosValores.tarjeta}
 
         <DiscrepanciasResueltas
           abierto={verDiscrepancias}
@@ -836,6 +850,8 @@ function TarjetaContrato({
           ]}
         />
       </Grupo>
+      {/* Fuera de la tarjeta para que se vea aunque lo tocado (una extensión) quede lejos del final. */}
+      {avisos ? <BarraInferior arriba={avisos} /> : null}
     </>
   );
 }
@@ -870,6 +886,7 @@ function EditarContrato({
     abierto ? c.id : null,
     vistoDeContrato(c),
   );
+  const enPantalla = useAlMomento({ datos, visto });
   const [choque, setChoque] = useState<Choque | null>(null);
   const [error, setError] = useState<string | null>(null);
   const { guardar, ocupado, avisos } = useCambios();
@@ -888,8 +905,10 @@ function EditarContrato({
     void alReleer().then((f) => {
       const ahora = f?.contratos.find((x) => x.id === c.id);
       if (!ahora) return;
-      setDatos(contratoTrasRechazo(datos, visto, vistoDeContrato(ahora)));
-      guardado(vistoDeContrato(ahora));
+      const hoy = enPantalla.current;
+      const queda = contratoTrasRechazo(hoy.datos, hoy.visto, vistoDeContrato(ahora), datos);
+      setDatos(queda.datos);
+      guardado(queda.visto);
     });
   }
   function guardarlo(desde = visto, tras: Choque | null = null) {
@@ -899,9 +918,10 @@ function EditarContrato({
       return;
     }
     setError(null);
+    const version = versionDeLoVisto<VistoContrato>(desde, vistoDeContrato(c), c.version);
     guardar<ConChoque<FichaEmpresa>>(
       () =>
-        guardarContrato(c.id, empresaId, datos, c.version, {
+        guardarContrato(c.id, empresaId, datos, version, {
           visto: desde,
           clave: clave(loQueSeManda(datos, desde, tras)),
         })

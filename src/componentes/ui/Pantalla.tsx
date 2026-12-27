@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { clases } from "./clases";
-import { useMarco } from "./contexto-marco";
+import { HuecoDePildora, useMarco } from "./contexto-marco";
 import { Icono } from "./Icono";
 import { EnlaceTransicion } from "./navegacion-transicion";
 
@@ -97,10 +97,12 @@ export function Pantalla({
   // que lo de atrás (el título grande) no se lea encimado con sus botones (f1-cierre-piso).
   const [cubierto, setCubierto] = useState(false);
   // Marco por bloques: en escritorio la barra superior del jefe ya es la barra fija (una sola
-  // capa de vidrio); en el teléfono del jefe la píldora de bloque va a la izquierda.
+  // capa de vidrio); en el teléfono la píldora de módulos (del layout) va a la izquierda: aquí solo
+  // se le deja su lugar.
   const { conBarraSuperior, pildoraTelefono, volver: volverDelMarco } = useMarco();
   // Sin «volver» propio (ni «izquierda»), el padre lógico de la ruta que da el marco.
-  const volver = volverPropio ?? (izquierda ? undefined : (volverDelMarco ?? undefined));
+  const volver =
+    volverPropio ?? (izquierda || pildoraTelefono ? undefined : (volverDelMarco ?? undefined));
 
   useEffect(() => {
     const h1 = tituloRef.current;
@@ -182,7 +184,7 @@ export function Pantalla({
               </EnlaceTransicion>
             ) : pildoraTelefono ? (
               <>
-                <span className="contents md:hidden">{pildoraTelefono}</span>
+                <HuecoDePildora />
                 {izquierda ? <span className="contents max-md:hidden">{izquierda}</span> : null}
               </>
             ) : (

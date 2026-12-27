@@ -29,6 +29,7 @@ export const RUTAS_PERSONAL = [
   // Pantallas del piso (personal y también el jefe con su cuenta).
   "/hoy",
   "/censo",
+  "/pendientes",
   // "Más" del teléfono (navegación por bloques): entrega de guardia, Mi acceso y cerrar sesión.
   "/mas",
   // Acceso del dispositivo (0080–0081): proteger, desbloquear, PIN y dispositivos propios.
@@ -49,6 +50,8 @@ export const RUTAS_PERSONAL = [
   // Quirófano del servicio (0850): jefe, suplente, médicos de base y residentes. La colegiada y el
   // proveedor siguen confinados en su pantalla (proxy).
   "/quirofano",
+  // Administrativo (fase 11): el Calendario, para todo el servicio.
+  "/administrativo",
 ] as const;
 
 export {
@@ -99,6 +102,7 @@ const PISO_DEL_JEFE = [
   "/pendientes",
   "/tema",
   "/quirofano",
+  "/administrativo",
   "/configuracion",
 ] as const;
 
@@ -235,8 +239,8 @@ export const CABECERAS_SIN_RASTRO: Readonly<Record<string, string>> = {
   "X-Robots-Tag": "noindex, nofollow",
 };
 
-/** Las que además lleva todo lo del enlace del día (/dia): la página y lo que ella pide. */
-export const CABECERAS_DIA_PUBLICO: Readonly<Record<string, string>> = {
+/** Solo se abre como página, nunca dentro de otra (la programación pública). */
+export const CABECERAS_SIN_MARCO: Readonly<Record<string, string>> = {
   "Content-Security-Policy": "frame-ancestors 'none'",
   "X-Frame-Options": "DENY",
 };

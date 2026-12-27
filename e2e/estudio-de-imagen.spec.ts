@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
+import { puntoDe } from "./apoyo/dedos";
 import { clienteDePruebas, haySupabase, ipDePrueba, motivoSinSupabase } from "./apoyo/supabase";
 import {
   entrarComoResidente,
@@ -260,6 +261,42 @@ test("tarjeta: la lesión con AP y lateral junto al resultado posquirúrgico, y 
     comparativa.getByRole("group", { name: "Vista o foto" }).locator('[aria-pressed="true"]'),
   ).toHaveText("Lateral");
   await expect(comparativa.getByText(/Resultado/).first()).toBeVisible();
+  // Zoom (pedido 91): en el deslizador, lado a lado y alternar, las dos fotos se mueven juntas.
+  const porcentaje = comparativa.locator("[data-porcentaje-zoom]");
+  const fotos = comparativa.locator("img[data-foto-comparativa]");
+  await expect(fotos).toHaveCount(2, { timeout: 20_000 });
+  const manija = comparativa.getByRole("slider");
+  await manija.press("ArrowRight");
+  await expect(manija).toHaveAttribute("aria-valuenow", "54");
+  const m = await puntoDe(manija);
+  await page.mouse.move(m.x, m.y);
+  await page.mouse.down();
+  await page.mouse.move(m.x - 80, m.y, { steps: 5 });
+  await page.mouse.up();
+  await expect
+    .poll(async () => Number(await manija.getAttribute("aria-valuenow")))
+    .toBeLessThan(40);
+  await expect(porcentaje).toHaveText("100 %");
+  for (const modo of ["deslizador", "lado", "alternar"]) {
+    await comparativa.locator(`[data-segmento="${modo}"]`).click();
+    await expect(porcentaje).toHaveText("100 %");
+    await expect(fotos).toHaveCount(2);
+    await comparativa.getByRole("button", { name: "Acercar" }).click();
+    await expect(porcentaje).toHaveText("150 %");
+    await page.waitForTimeout(500);
+    const como = await fotos.evaluateAll((l) => l.map((i) => i.parentElement!.style.transform));
+    expect(como[0]).toMatch(/scale\(1\.5/);
+    expect(como[1]).toBe(como[0]);
+  }
+  // Alternar: un toque cambia; dos amplían o regresan y no cambian de foto.
+  const alternar = comparativa.locator("[data-alternar-comparativa]");
+  const a = await puntoDe(alternar);
+  await page.mouse.click(a.x, a.y);
+  await expect(alternar).toHaveAttribute("data-alternar-comparativa", "despues");
+  await page.mouse.dblclick(a.x, a.y);
+  await expect(porcentaje).toHaveText("100 %");
+  await page.waitForTimeout(500);
+  await expect(alternar).toHaveAttribute("data-alternar-comparativa", "despues");
   await page.keyboard.press("Escape");
   await expect(comparativa).toBeHidden();
   await expect(t).toBeVisible();

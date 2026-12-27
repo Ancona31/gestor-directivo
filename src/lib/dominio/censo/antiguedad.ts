@@ -47,20 +47,25 @@ export function cuantoTardo(creado: string | Date, cerrado: string | Date): stri
 
 /** Fecha y hora exactas en Mérida: "30 nov 2026, 14:05". */
 export function fechaHoraMerida(iso: string | Date): string {
+  return fechaHoraExactas(iso, ZONA);
+}
+
+/** Lo mismo en la zona del hospital. */
+export function fechaHoraExactas(iso: string | Date, zona: string): string {
   const d = new Date(instante(iso));
   const fecha = d
     .toLocaleDateString("es-MX", {
       day: "numeric",
       month: "short",
       year: "numeric",
-      timeZone: ZONA,
+      timeZone: zona,
     })
     .replace(".", "");
   const hora = d.toLocaleTimeString("es-MX", {
     hour: "2-digit",
     minute: "2-digit",
     hour12: false,
-    timeZone: ZONA,
+    timeZone: zona,
   });
   return `${fecha}, ${hora}`;
 }

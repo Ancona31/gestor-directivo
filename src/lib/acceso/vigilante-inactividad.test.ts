@@ -13,6 +13,7 @@ function montar({ limite = LIMITE as number | null } = {}) {
     latidos: 0,
     lecturas: 0,
     bloqueos: 0,
+    tapadas: 0,
   };
   const estado = (): Respuesta =>
     m.t - m.ultimoEnBase > (limite ?? LIMITE) ? "bloqueada" : "vigente";
@@ -31,6 +32,7 @@ function montar({ limite = LIMITE as number | null } = {}) {
       return m.red ? estado() : null;
     },
     alBloquear: () => (m.bloqueos += 1),
+    alNoSaber: () => (m.tapadas += 1),
   });
   const asentar = () => new Promise<void>((r) => setImmediate(r));
   return {
@@ -164,10 +166,14 @@ describe("bloqueo por inactividad en el navegador", () => {
     expect(e.m.bloqueos).toBe(0);
   });
 
-  it("vencida y sin respuesta del servidor: a la segunda se bloquea igual", async () => {
+  it("vencida y sin respuesta del servidor: a la segunda se tapa, y al volver la red decide la base", async () => {
     e.m.red = false;
     await e.pasar(LIMITE + 10_000);
+    expect(e.m.tapadas).toBe(0);
+    await e.pasar(10_000);
+    expect(e.m.tapadas).toBe(1);
     expect(e.m.bloqueos).toBe(0);
+    e.m.red = true;
     await e.pasar(10_000);
     expect(e.m.bloqueos).toBe(1);
   });

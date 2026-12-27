@@ -267,15 +267,22 @@ for (const [nombre, viewport] of [
     await db.getByRole("radio", { name: "1 donador" }).click();
     await expect.poll(hay).toBe("1");
 
-    // Repite sin haberlo visto: no se guarda, y ya se ve lo de ahora.
+    // Repite sin haberlo visto: no se guarda, y la tarjeta dice qué hay, también apagado.
+    const tarjeta = tarjetaDeChoque(ana);
     await dos.click();
-    await expect(da.getByRole("alert")).toBeVisible();
+    await expect(
+      tarjeta.getByRole("heading", { name: "Los donadores ya cambiaron" }),
+    ).toBeVisible();
+    await expect(tarjeta.locator("[data-choque-renglon=ahora]")).toContainText("1 donador");
+    expect(hay()).toBe("1");
+    await tarjeta.getByRole("button", { name: "Dejar 1 donador" }).click();
     await expect(da.getByRole("radio", { name: "1 donador" })).toHaveAttribute(
       "aria-checked",
       "true",
     );
     expect(hay()).toBe("1");
     // Volver a tocar guarda sobre lo de ahora.
+    await expect(tarjeta).toHaveCount(0);
     await dos.click();
     await expect.poll(hay).toBe("2");
     await expect(dos).toHaveAttribute("aria-checked", "true");

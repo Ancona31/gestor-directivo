@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { fechaMerida } from "@/lib/dominio/fechas";
+import { fechaEn } from "@/lib/dominio/fechas";
 import { RUTA_ROL_TRATANTE } from "@/lib/navegacion/configuracion";
 import { fotosDelServicio } from "@/lib/servidor/fotos-perfil";
 import { jefeDeLaPeticion, leerRol } from "../../../../jefatura/datos";
@@ -18,11 +18,11 @@ export default function PaginaRol() {
 }
 
 async function Contenido() {
-  const [lugares, { cliente }] = await Promise.all([leerRol(), jefeDeLaPeticion()]);
+  const [lugares, { cliente, jefe }] = await Promise.all([leerRol(), jefeDeLaPeticion()]);
   // Fotos de perfil en un solo lote (0809).
   const fotos = await fotosDelServicio(
     cliente,
     lugares.map((l) => l.id),
   );
-  return <Rol lugares={lugares} hoy={fechaMerida(new Date())} fotos={fotos} />;
+  return <Rol lugares={lugares} hoy={fechaEn(new Date(), jefe.zonaHoraria)} fotos={fotos} />;
 }

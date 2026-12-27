@@ -156,9 +156,13 @@ function grupo(
   pedidos: PedidoDeHoy[],
   extra: { paciente: PacienteDeHoy | null; tipo: GrupoDeTipo | null; camas: string[] },
   ordenar: (a: PedidoDeHoy, b: PedidoDeHoy) => number,
+  enSuLugar: ReadonlySet<string>,
 ): GrupoDeVista {
-  const abiertos = pedidos.filter((p) => p.estado === "abierto").sort(ordenar);
-  const cerrados = pedidos.filter((p) => p.estado !== "abierto").sort(ordenar);
+  const arriba = (p: PedidoDeHoy) => p.estado === "abierto" || enSuLugar.has(p.id);
+  // Lo recién hecho que sigue en su lugar se ordena como si siguiera abierto: nada se mueve.
+  const donde = (p: PedidoDeHoy): PedidoDeHoy => ({ ...p, estado: "abierto", decision: null });
+  const abiertos = pedidos.filter(arriba).sort((a, b) => ordenar(donde(a), donde(b)));
+  const cerrados = pedidos.filter((p) => !arriba(p)).sort(ordenar);
   const hechos = cerrados.filter((p) => situacionDe(p) === "hecho").length;
   const avance = avanceDe(pedidos);
   return {
@@ -170,7 +174,7 @@ function grupo(
     hechos,
     noAplica: cerrados.length - hechos,
     avance,
-    prioritario: abiertos.some((p) => p.prioritario),
+    prioritario: abiertos.some((p) => p.prioritario && p.estado === "abierto"),
     completo: abiertos.length === 0 && avance.total > 0,
   };
 }
@@ -192,8 +196,16 @@ const PACIENTE_DESCONOCIDO = (estanciaId: string): PacienteDeHoy => ({
  */
 export function armarVistaPendientes(
   lectura: Pick<LecturaPendientesDeHoy, "pacientes" | "pedidos" | "yo">,
-  o: { vista?: VistaPendientes; filtro?: FiltroDeHoy; busqueda?: string; yo?: string | null } = {},
+  o: {
+    vista?: VistaPendientes;
+    filtro?: FiltroDeHoy;
+    busqueda?: string;
+    yo?: string | null;
+    /** Recién hechos que se quedan un momento donde estaban (`useSeAsienta`). Ya cuentan como hechos. */
+    enSuLugar?: ReadonlySet<string>;
+  } = {},
 ): VistaArmada {
+  const enSuLugar = o.enSuLugar ?? new Set<string>();
   const vista = o.vista ?? "cama";
   const filtro = o.filtro ?? "todos";
   const yo = o.yo ?? lectura.yo;
@@ -228,6 +240,7 @@ export function armarVistaPendientes(
           ps,
           { paciente, tipo: null, camas: [lugarDelPaciente(paciente)] },
           compararPedidos,
+          enSuLugar,
         );
       })
       .sort((a, b) => compararPacientes(a.paciente!, b.paciente!));
@@ -248,7 +261,14 @@ export function armarVistaPendientes(
             ),
           ];
           return [
-            grupo(`t:${clave}`, titulo, ps, { paciente: null, tipo: clave, camas }, porCamaYPedido),
+            grupo(
+              `t:${clave}`,
+              titulo,
+              ps,
+              { paciente: null, tipo: clave, camas },
+              porCamaYPedido,
+              enSuLugar,
+            ),
           ];
         });
 

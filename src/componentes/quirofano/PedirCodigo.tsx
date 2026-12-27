@@ -17,8 +17,8 @@ import { BuscadorProcedimiento } from "./BuscadorProcedimiento";
  * 1138 (Ángel: «Pedirlo al programar»): el código que le falta a la cirugía de un paciente de Piso.
  * La operación (CIE-9, con el buscador de procedimientos de Quirófano) y, si la estancia no lo
  * tiene, el diagnóstico (CIE-10); cada uno con su «Complemento» obligatorio. Lo que Piso escribió
- * es la búsqueda inicial (salen las opciones sin teclear) y se ofrece al complemento con un toque;
- * nada se elige ni se escribe solo. La usan la hoja de programar y «Sin código» (lo ya programado).
+ * es la búsqueda inicial (salen las opciones sin teclear) y, al elegir el código, queda puesto en el
+ * complemento (Ángel, 26-dic). El código nunca se elige solo. La usan la hoja de programar y «Sin código» (lo ya programado).
  */
 export function PedirCodigo({
   falta,
@@ -58,7 +58,14 @@ export function PedirCodigo({
               </p>
               <div className="w-full min-w-0">
                 <BuscadorProcedimiento
-                  precargarComplemento={false}
+                  diagnostico={
+                    falta.diagnostico
+                      ? {
+                          codigo: valor.diagnostico.codigo?.codigo,
+                          texto: valor.diagnostico.texto,
+                        }
+                      : undefined
+                  }
                   buscar={buscarOperacionAlProgramarAccion}
                   busquedaInicial={textoOperacion}
                   codigo={valor.operacion.codigo}
@@ -88,6 +95,8 @@ export function PedirCodigo({
                   catalogo="cie10"
                   buscar={buscarDiagnosticoAlProgramarAccion}
                   busquedaInicial={textoDiagnostico}
+                  // Solo falta el diagnóstico: la operación ya está escrita y el aviso va aquí.
+                  operacionEscrita={falta.operacion ? undefined : textoOperacion}
                   codigo={valor.diagnostico.codigo}
                   texto={valor.diagnostico.texto}
                   error={errorVisibleComplemento("cie10", valor.diagnostico)}

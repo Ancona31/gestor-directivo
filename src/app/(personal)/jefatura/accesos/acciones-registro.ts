@@ -8,7 +8,7 @@ import { resolverSolicitudes } from "@/lib/datos/jefatura/solicitudes";
 import { clienteServidor } from "@/lib/datos/servidor";
 import { jefeVigente } from "@/lib/datos/sesion";
 import { congelar, type Visto } from "@/lib/dominio/guardado";
-import { fechaHoraCorta } from "@/lib/dominio/tablero";
+import { diaYHora } from "@/lib/acceso/cuando";
 
 /**
  * Jefatura › Accesos: el enlace de invitación y la bandeja de autorización (1004). Con la sesión
@@ -137,7 +137,7 @@ export async function cambiarEnlace(): Promise<Resultado<string>> {
           : error?.code === "55000"
             ? `El enlace ya se cambió en las últimas 24 horas. Se puede cambiar otra vez${
                 error.hint && !Number.isNaN(Date.parse(error.hint))
-                  ? ` desde el ${fechaHoraCorta(error.hint)}`
+                  ? ` desde el ${diaYHora(error.hint, s.jefe.zonaHoraria)}`
                   : " mañana"
               }.`
             : "No se pudo cambiar el enlace. Vuelve a intentarlo.",

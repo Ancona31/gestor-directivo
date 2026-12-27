@@ -253,7 +253,7 @@ export function HojaCierre({
       },
       (r) => {
         if (!r.ok) return r.yaHecho && alYaHecho ? alYaHecho(r) : setError(r.error);
-        alCerrado(abierta, texto || "Ya está", true);
+        alCerrado(abierta, texto || "Ya está", r.valor.cambio);
       },
     );
   }
@@ -417,7 +417,8 @@ export function HojaOtro({
 }: {
   abierta: PendienteDeHoja | null;
   alCerrar: () => void;
-  alCerrado: (p: PendienteDeHoja, mensaje: string) => void;
+  /** `cambio`: false si ya estaba hecho y no hay nada propio que deshacer. */
+  alCerrado: (p: PendienteDeHoja, mensaje: string, cambio: boolean) => void;
   alYaHecho?: AlYaHecho;
   /** «No aplica» o «Anular» (0640), si quien mira puede. */
   quitar?: QuitarDesdeHoja;
@@ -457,7 +458,11 @@ export function HojaOtro({
           return alYaHecho(r);
         }
         foto.reiniciar();
-        alCerrado(abierta, nota.trim() || (conFoto ? "Con foto como evidencia" : "Hecho"));
+        alCerrado(
+          abierta,
+          nota.trim() || (conFoto ? "Con foto como evidencia" : "Hecho"),
+          r.valor.cambio,
+        );
       },
     );
   }
@@ -553,6 +558,7 @@ export function HojaOtro({
 export function HojaAsignar({
   abierta,
   esJefe,
+  guardaAlElegir = false,
   alCerrar,
   alAsignado,
   alPrioritario,
@@ -562,11 +568,17 @@ export function HojaAsignar({
 }: {
   abierta: PendienteDeHoja | null;
   esJefe: boolean;
+  /**
+   * Desde la tarjeta de Pendientes (maqueta del 26 dic): elegir a quién ya lo asigna, sin otro botón. Con
+   * «Prioritario» encendido se elige y se guarda al final, como siempre.
+   */
+  guardaAlElegir?: boolean;
   /** «No aplica» o «Anular» (0640), si quien mira puede: a la vista, no escondido en «⋯». */
   quitar?: QuitarDesdeHoja;
   alCerrar: () => void;
   alYaHecho?: AlYaHecho;
-  alAsignado: (p: PendienteDeHoja, para: ResidenteParaPedir | null) => void;
+  /** `cambio`: false si ya lo tenía esa persona. */
+  alAsignado: (p: PendienteDeHoja, para: ResidenteParaPedir | null, cambio: boolean) => void;
   /**
    * Solo el jefe, si no es prioritario ya: el interruptor «Prioritario» (m3; antes un botón que
    * abría «Marcar como prioritario»). Encendido, el botón dice «Marcar prioritario» y aparece la
@@ -586,6 +598,9 @@ export function HojaAsignar({
   const [error, setError] = useState<string | null>(null);
   const [guardando, iniciar] = useTransition();
   const abierto = abierta !== null;
+  // Se conserva mientras la hoja sale: sus botones no cambian de golpe.
+  const [alElegirGuarda, setAlElegirGuarda] = useState(guardaAlElegir);
+  if (abierto && alElegirGuarda !== guardaAlElegir) setAlElegirGuarda(guardaAlElegir);
   const actual = abierta?.asignacion?.a.id ?? null;
   // La hoja existe para elegir a quién: «Para» empieza abierto y elegir sigue siendo de un toque.
   const renglones = useRenglonAbierto(abierto, "para");
@@ -613,7 +628,9 @@ export function HojaAsignar({
     setError(null);
   }
 
-  function guardar() {
+  const directo = alElegirGuarda && !(prioritario && puedeMarcar);
+
+  function guardar(para: string | null) {
     if (!abierta) return;
     const elegido = residentes.find((r) => r.id === para) ?? null;
     if (prioritario && puedeMarcar) {
@@ -651,7 +668,7 @@ export function HojaAsignar({
       },
       (r) => {
         if (!r.ok) return r.yaHecho && alYaHecho ? alYaHecho(r) : setError(r.error);
-        alAsignado(abierta, elegido);
+        alAsignado(abierta, elegido, r.valor.cambio);
       },
     );
   }
@@ -682,21 +699,23 @@ export function HojaAsignar({
       acciones={
         <>
           {/* Uno relleno: «Asignar», o «Marcar prioritario» con el interruptor encendido. */}
-          <Boton
-            onClick={guardar}
-            cargando={guardando}
-            textoCargando="Guardando…"
-            disabled={!(prioritario && puedeMarcar) && para === actual}
-            data-asignar=""
-            data-marca-prioritario={prioritario && puedeMarcar ? "" : undefined}
-          >
-            {prioritario && puedeMarcar ? "Marcar prioritario" : "Asignar"}
-          </Boton>
+          {directo ? null : (
+            <Boton
+              onClick={() => guardar(para)}
+              cargando={guardando}
+              textoCargando="Guardando…"
+              disabled={!(prioritario && puedeMarcar) && para === actual}
+              data-asignar=""
+              data-marca-prioritario={prioritario && puedeMarcar ? "" : undefined}
+            >
+              {prioritario && puedeMarcar ? "Marcar prioritario" : "Asignar"}
+            </Boton>
+          )}
           {/* «Cerrar» (0640): antes «Cancelar», que parecía quitar el pendiente y solo cerraba. */}
           <Boton variante="gris" onClick={alCerrar}>
             Cerrar
           </Boton>
-          {abierta && alCompletar ? (
+          {abierta && alCompletar && !alElegirGuarda ? (
             <Boton variante="plano" onClick={() => alCompletar(abierta)} data-completar-yo="">
               Completarlo yo
             </Boton>
@@ -711,7 +730,11 @@ export function HojaAsignar({
             <RenglonPara
               residentes={residentes}
               para={para}
-              alElegir={setPara}
+              alElegir={(x) => {
+                setPara(x);
+                if (directo && x !== actual) guardar(x);
+              }}
+              guardaAlElegir={directo}
               renglones={renglones}
               deshabilitado={guardando}
               textoNadie="A quien lo tome"

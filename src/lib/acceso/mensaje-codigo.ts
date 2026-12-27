@@ -31,6 +31,8 @@ export interface DatosMensaje {
   tipo: TipoCodigo;
   /** Cuándo vence (solo se usa el de alta: «vence el 17 dic»). */
   venceEn: string;
+  /** Zona IANA de su unidad. */
+  zona: string;
   ahora?: Date;
 }
 
@@ -51,7 +53,7 @@ export function mensajeParaCompartir(d: DatosMensaje): string {
       : "Toca «Olvidé mi PIN» y escribe tu nombre";
   const cierre =
     d.tipo === "alta"
-      ? `Sirve una vez y vence el ${diaCorto(d.venceEn, ahora)}. No lo compartas.`
+      ? `Sirve una vez y vence el ${diaCorto(d.venceEn, ahora, d.zona)}. No lo compartas.`
       : "Sirve una vez y dura 10 minutos.";
   return [
     `Hola, ${tratamientoYPrimerNombre(d.nombre)}. Para entrar a Argus de ${d.servicio}:`,

@@ -65,8 +65,10 @@ begin
 
   -- La clave.
   perform pg_temp.datos('luis', 'Luis Uno', null, null, '{"nombre": "Luis Dos"}', c);
-  perform pg_temp.datos('luis', 'Luis Dos', null, null, '{"nombre": "Luis Uno"}');
   perform pg_temp.datos('luis', 'Luis Uno', null, null, '{"nombre": "Luis Dos"}', c);
+  perform pg_temp.datos('luis', 'Luis Dos', null, null, '{"nombre": "Luis Uno"}');
+  assert pg_temp.falla(format('select pg_temp.datos(%L, %L, null, null, %L, %L)', 'luis', 'Luis Uno', '{"nombre": "Luis Dos"}', c))
+         ->> 'pista' = 'dato_cambio';
   assert pg_temp.esta('luis') like 'Luis Dos|%', 'sin guardar otra vez';
   assert pg_temp.falla(format('select pg_temp.datos(%L, %L, null, null, null, %L)', 'luis', 'Luis Cinco', c)) ->> 'pista' = 'clave_usada';
 

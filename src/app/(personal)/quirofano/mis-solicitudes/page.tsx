@@ -3,7 +3,8 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { Aviso, Icono, Pantalla, clasesBoton } from "@/componentes/ui";
 import { EnlaceTransicion } from "@/componentes/ui/navegacion-transicion";
-import { leerMisSolicitudes, leerVigenciasExterna } from "@/lib/datos/quirofano/solicitud-externa";
+import { leerVigenciasExterna } from "@/lib/datos/quirofano/solicitud-externa";
+import { leerConcentrado } from "@/lib/datos/quirofano/solicitudes-servicio";
 import {
   puedeSolicitarExterna,
   RUTA_MIS_SOLICITUDES,
@@ -38,43 +39,41 @@ export default function PaginaMisSolicitudes() {
 async function Contenido() {
   const [{ cliente }, quien] = await Promise.all([capturaDeLaPeticion(), leerQuien()]);
   if (!puedeSolicitarExterna(quien.tipo)) redirect(RUTA_QUIROFANO);
-  const [lista, vigencias] = await Promise.all([
-    leerMisSolicitudes(cliente).catch(() => null),
+  const [inicial, vigencias] = await Promise.all([
+    leerConcentrado(cliente, 0, true).catch(() => null),
     leerVigenciasExterna(cliente).catch(() => null),
   ]);
+  const nueva = (
+    <EnlaceTransicion
+      href={RUTA_SOLICITAR_EXTERNA}
+      transicion="avanzar"
+      className={clasesBoton({ variante: "tintado", tamano: "compacto" }) + " gap-1 px-3.5"}
+    >
+      <Icono nombre="mas" tamano={17} />
+      <span>
+        Nueva<span className="max-sm:sr-only"> solicitud</span>
+      </span>
+    </EnlaceTransicion>
+  );
   return (
     <MarcoPiso activo={RUTA_MIS_SOLICITUDES} quien={quien}>
-      <Pantalla
-        titulo="Mis solicitudes"
-        subtitulo="Los pacientes que mandaste a programar"
-        acciones={
-          <EnlaceTransicion
-            href={RUTA_SOLICITAR_EXTERNA}
-            transicion="avanzar"
-            className={clasesBoton({ variante: "tintado", tamano: "compacto" }) + " gap-1 px-3.5"}
-          >
-            <Icono nombre="mas" tamano={17} />
-            <span>
-              Nueva<span className="max-md:sr-only"> solicitud</span>
-            </span>
-          </EnlaceTransicion>
-        }
-      >
-        {lista && vigencias ? (
-          <MisSolicitudes
-            solicitudes={lista}
-            hoy={vigencias.hoy}
-            espera={vigencias.espera}
-            prolongada={vigencias.prolongada}
-            vigencias={vigencias.vigencias}
-            zona={vigencias.zona}
-          />
-        ) : (
+      {inicial && vigencias ? (
+        <MisSolicitudes
+          inicial={inicial}
+          hoy={vigencias.hoy}
+          espera={vigencias.espera}
+          prolongada={vigencias.prolongada}
+          vigencias={vigencias.vigencias}
+          zona={vigencias.zona}
+          nueva={nueva}
+        />
+      ) : (
+        <Pantalla titulo="Mis solicitudes" acciones={nueva}>
           <Aviso tono="error" titulo="No se pudo cargar">
             Revisa la conexión y vuelve a intentarlo.
           </Aviso>
-        )}
-      </Pantalla>
+        </Pantalla>
+      )}
     </MarcoPiso>
   );
 }

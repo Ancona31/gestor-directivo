@@ -67,7 +67,6 @@ async function Contenido({
   const usado = leido?.resultado.ok ? leido.resultado.valor : null;
   const abierta =
     c && (c.estado === "programada" || (c.origen === "urgencia" && c.estado === "en_cola"));
-  const sinComoSale = !!c && c.estado === "realizada" && c.internado === true && !c.cierre?.sale;
   return (
     <MarcoPiso activo={RUTA_QUIROFANO} quien={quien} pantallaCompleta>
       <Pantalla
@@ -92,7 +91,9 @@ async function Contenido({
             antes={
               <>
                 {c.estado === "realizada" ? <DestinoRegistrado c={c} /> : null}
-                {sinComoSale ? <ComoSale c={c} nombre={quien.nombre} /> : null}
+                {c.estado === "realizada" && c.internado === true ? (
+                  <ComoSale c={c} nombre={quien.nombre} pendiente={!c.cierre?.sale} />
+                ) : null}
               </>
             }
             despues={

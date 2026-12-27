@@ -133,8 +133,8 @@ function Franja({
               className="po-franja-b"
               data-secundario=""
               aria-haspopup="dialog"
-              aria-label={`Compartir el enlace del día. ${f.titulo}`}
-              onClick={() => guardar.abrirCompartir({ dia: f.dias[0].fecha })}
+              aria-label={`Compartir la programación. ${f.titulo}`}
+              onClick={() => guardar.abrirCompartir({})}
               data-abrir-compartir=""
             >
               {boton}
@@ -177,9 +177,7 @@ function Franja({
       {papel ? (
         <HojaPapel key={`papel-${papel.n}`} pedido={papel} lectura={leida} fecha={papel.dias[0]} />
       ) : null}
-      {compartir ? (
-        <HojaCompartir key={`enlace-${compartir.n}`} pedido={compartir} hoy={leida.hoy} />
-      ) : null}
+      {compartir ? <HojaCompartir key={`enlace-${compartir.n}`} pedido={compartir} /> : null}
       {guardar.notificacion}
     </>
   );
@@ -333,12 +331,12 @@ function HojaLiberar({
           {espera
             ? "Antes de esa hora solo se imprime como borrador."
             : cambio
-              ? "La versión de antes no se altera. El enlace del día, si ya lo compartiste, enseña la nueva."
+              ? "La versión de antes no se altera. El enlace, si ya lo compartiste, enseña la nueva."
               : `${
                   faltan.length
                     ? "Lo que falta sale en blanco en la hoja. No impide liberar."
                     : "No falta nada."
-                } Queda listo el enlace del día para compartir.`}
+                } Queda listo el enlace para compartir.`}
         </p>
       </div>
     </Hoja>

@@ -116,6 +116,16 @@ ingresos debe pasar lo mismo.
     El cuadro sigue congelado en la A y por debajo la B acumula; al entregar la A aparece la B.
   - [Aceptada] **A las 07:00 del día siguiente** la A queda «no entregada» (cuenta en el historial) y
     el cuadro pasa a la B. Nunca hay dos guardias atrasadas.
+  - [Ángel] (26 dic: «Sí, está bien») **Quien debía recibir la tardía ve las dos.** Si la guardia A
+    entrega tarde, de 05:00 a 07:00, la B ve la de A y la suya; cada una dice de qué guardia es. Toca
+    «Recibido» en la de A sin que le estorbe para entregar la propia: el botón principal sigue siendo
+    «Entregar guardia», con los mismos toques. Solo la acusa quien ya podía (1403).
+    - [Claude] A las 07:00, si no se acusó, ya no se puede: es lo que la base ya hacía. Queda «Sin
+      acuse» en Entregas anteriores.
+    - [Claude] Igual al revés: si a la C le entregan a tiempo mientras la A todavía debe la suya, la C
+      puede tocar «Recibido» desde ese momento.
+    - [Claude] Si la A entregó tarde pero antes de las 19:00, la B la puede recibir también de 19:00 a
+      07:00; antes desaparecía a las 19:00 aunque la base la aceptara.
 - [Aceptada] **Servicio sin residentes o sin guardias configuradas**: no se reclama la entrega a
   nadie ni hay nota roja; sale una nota gris («Guardia sin entregar · la cierra el jefe») y el jefe
   la cierra con el mismo toque, que queda registrado.

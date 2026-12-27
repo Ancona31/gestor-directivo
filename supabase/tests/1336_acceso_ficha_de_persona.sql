@@ -68,11 +68,13 @@ begin
     assert f ->> 'codigo' = 'PT409' and pg_temp.esta('res-a1') ->> 'grado' = 'R3', f::text;
     assert (f ->> 'pista' = 'dato_cambio') = p, 'el detalle, solo encendida: ' || f::text;
 
-    -- La clave: la misma respuesta aunque otra persona lo cambie mientras; con otros datos no sirve.
+    -- La clave: la misma respuesta; si otra persona lo cambió mientras, choca (1385); con otros datos no sirve.
     c := gen_random_uuid();
     v := pg_temp.pon('res-a2', 'grado', 'R4', 'R1', c);
+    assert pg_temp.pon('res-a2', 'grado', 'R4', 'R1', c) = v, 'repetir';
     perform pg_temp.pon('res-a2', 'grado', 'R5', 'R4');
-    assert pg_temp.pon('res-a2', 'grado', 'R4', 'R1', c) = v and pg_temp.esta('res-a2') ->> 'grado' = 'R5', 'repetir';
+    f := pg_temp.falla(format('select pg_temp.pon(%L, %L, %L, %L, %L)', 'res-a2', 'grado', 'R4', 'R1', c));
+    assert f ->> 'pista' = 'dato_cambio' and pg_temp.esta('res-a2') ->> 'grado' = 'R5', f::text;
     f := pg_temp.falla(format('select pg_temp.pon(%L, %L, %L, %L, %L)', 'res-a2', 'grado', 'R6', 'R1', c));
     assert f ->> 'pista' = 'clave_usada', f::text;
     perform pg_temp.pon('res-a2', 'grado', 'R1');

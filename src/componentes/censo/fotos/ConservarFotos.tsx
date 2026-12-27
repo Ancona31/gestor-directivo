@@ -73,7 +73,7 @@ export function ConservarFotos({ clave, children }: { clave: string; children: R
 }
 
 /** Cómo se abre un archivo aquí: con la memoria de la ficha o, fuera de ella, bajándolo cada vez. */
-export function useAbrirArchivo(): (archivoId: string) => Promise<Blob> {
+export function useAbrirArchivo(): MemoriaDeFotos["blob"] {
   return useContext(Contexto)?.memoria.blob ?? bajarAdjunto;
 }
 

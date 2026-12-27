@@ -39,9 +39,42 @@ export interface PropsBurbujaIcono {
   dentroDeControl?: boolean;
   /** Milisegundos con el cursor encima antes de asomar. Por omisión, 500. */
   retardo?: number;
+  /**
+   * Va sobre una tarjeta que se toca y se arrastra (Quirófano): abre hacia arriba si cabe, el toque de
+   * fuera solo la cierra (no abre lo que haya debajo), se quita al arrastrar, Escape no cierra además la
+   * ficha y la lista no parte un renglón antes del punto. Sin esto, todo queda como en el censo.
+   */
+  enTarjeta?: boolean;
   className?: string;
   /** Atributos de datos para las pruebas («data-burbuja-de="falta"»…). */
   datos?: Record<`data-${string}`, string>;
+}
+
+const ARRASTRANDO = "data-ms-arrastrando";
+const arrastrando = () => document.body.hasAttribute(ARRASTRANDO);
+
+/** El clic del toque que cerró la burbuja no llega a nada más. Vale hasta el siguiente toque. */
+function soloCierra(): void {
+  let reloj = 0;
+  const quitar = () => {
+    window.clearTimeout(reloj);
+    window.removeEventListener("click", parar, true);
+    window.removeEventListener("pointerdown", quitar, true);
+    window.removeEventListener("pointerup", esperar, true);
+    window.removeEventListener("pointercancel", esperar, true);
+  };
+  const parar = (e: MouseEvent) => {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    quitar();
+  };
+  const esperar = () => {
+    reloj = window.setTimeout(quitar, 350);
+  };
+  window.addEventListener("click", parar, true);
+  window.addEventListener("pointerdown", quitar, true);
+  window.addEventListener("pointerup", esperar, true);
+  window.addEventListener("pointercancel", esperar, true);
 }
 
 /**
@@ -63,6 +96,7 @@ export function BurbujaIcono({
   children,
   dentroDeControl = false,
   retardo = RETARDO_BURBUJA_MS,
+  enTarjeta = false,
   className,
   datos,
 }: PropsBurbujaIcono) {
@@ -101,12 +135,13 @@ export function BurbujaIcono({
       fila,
       { ancho: b.offsetWidth, alto: b.offsetHeight },
       ventana,
+      { haciaArriba: enTarjeta },
     );
     b.style.left = `${Math.round(p.left)}px`;
     b.style.top = `${Math.round(p.top)}px`;
     b.style.transformOrigin = `${Math.round(p.flecha)}px ${p.lado === "abajo" ? "0" : "100%"}`;
     b.dataset.lado = p.lado;
-  }, [enviar]);
+  }, [enviar, enTarjeta]);
 
   useLayoutEffect(() => {
     const b = burbuja.current;
@@ -126,31 +161,49 @@ export function BurbujaIcono({
     let cuadro = 0;
     const seguir = () => {
       cancelAnimationFrame(cuadro);
-      cuadro = requestAnimationFrame(colocar);
+      cuadro = requestAnimationFrame(() => {
+        const a = disparador.current;
+        // Dentro de un calendario que se desplaza, el ícono puede quedar tapado por lo fijo.
+        if (enTarjeta && a) {
+          const r = a.getBoundingClientRect();
+          const encima = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2);
+          if (encima && !a.contains(encima) && !burbuja.current?.contains(encima))
+            return enviar("cerrar");
+        }
+        colocar();
+      });
     };
     const fuera = (e: PointerEvent) => {
       const t = e.target as Node;
       if (disparador.current?.contains(t) || burbuja.current?.contains(t)) return;
+      // La que solo asomó por el cursor no gasta el clic.
+      if (enTarjeta && burbuja.current?.dataset.estado === "fija") soloCierra();
       enviar("cerrar");
     };
     const tecla = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
+        if (enTarjeta) e.preventDefault();
         e.stopPropagation();
         enviar("cerrar");
       }
     };
+    const arrastre = enTarjeta
+      ? new MutationObserver(() => arrastrando() && enviar("cerrar"))
+      : null;
+    arrastre?.observe(document.body, { attributeFilter: [ARRASTRANDO] });
     window.addEventListener("scroll", seguir, { capture: true, passive: true });
     window.addEventListener("resize", seguir);
     document.addEventListener("pointerdown", fuera, { capture: true });
     document.addEventListener("keydown", tecla, { capture: true });
     return () => {
       cancelAnimationFrame(cuadro);
+      arrastre?.disconnect();
       window.removeEventListener("scroll", seguir, { capture: true });
       window.removeEventListener("resize", seguir);
       document.removeEventListener("pointerdown", fuera, { capture: true });
       document.removeEventListener("keydown", tecla, { capture: true });
     };
-  }, [abierta, colocar, enviar]);
+  }, [abierta, colocar, enviar, enTarjeta]);
 
   useEffect(() => () => limpiar(), []);
 
@@ -162,7 +215,7 @@ export function BurbujaIcono({
     if (abierta || temporizador.current !== null) return;
     temporizador.current = window.setTimeout(() => {
       temporizador.current = null;
-      enviar("asomar");
+      if (!enTarjeta || !arrastrando()) enviar("asomar");
     }, retardo);
   };
   const alSalir = (e: EventoPuntero) => {
@@ -204,7 +257,9 @@ export function BurbujaIcono({
     <>
       <span className="block font-semibold text-texto">{titulo}</span>
       {lista && lista.length > 0 ? (
-        <span className="mt-0.5 block text-texto-secundario">{lista.join(" · ")}</span>
+        <span className="mt-0.5 block text-texto-secundario">
+          {lista.join(enTarjeta ? "\u00a0· " : " · ")}
+        </span>
       ) : null}
       {texto ? <span className="mt-0.5 block text-texto-secundario">{texto}</span> : null}
     </>
@@ -228,6 +283,7 @@ export function BurbujaIcono({
       onPointerDown={(e) => e.stopPropagation()}
       className={clases(
         "vidrio vidrio-menu esquina-continua fixed m-0 block w-max max-w-[min(18rem,calc(100vw-1rem))] overflow-visible rounded-[12px] border-0 px-3 py-2 text-left text-pie leading-snug font-normal whitespace-normal text-texto shadow-flotante",
+        enTarjeta && "[overflow-wrap:anywhere]",
         "[inset:auto] transition-[opacity,scale] duration-150 ease-out starting:scale-[0.96] starting:opacity-0 motion-reduce:transition-opacity motion-reduce:starting:scale-100",
       )}
     >
@@ -242,6 +298,7 @@ export function BurbujaIcono({
     onClick: alTocar,
     "data-burbuja-disparador": "",
     "data-abierta": abierta ? "si" : undefined,
+    "data-en-tarjeta": enTarjeta ? "" : undefined,
     ...datos,
   };
 

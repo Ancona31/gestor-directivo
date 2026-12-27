@@ -76,7 +76,7 @@ async function contarToques(page: Page) {
   return () => page.evaluate(() => (window as unknown as { toques: number }).toques);
 }
 
-/** Al cerrar el papel de lo recién liberado sale la hoja del enlace del día. */
+/** Al cerrar el papel de lo recién liberado sale la hoja para compartir el enlace. */
 async function cerrarPapelYEnlace(page: Page) {
   await page.keyboard.press("Escape");
   await expect(page.locator("[data-compartir-dia]")).toBeVisible();
@@ -168,7 +168,7 @@ for (const [tamano, width, height] of [
       expect(new URL(page.url()).pathname).toBe(new URL(ruta(), page.url()).pathname);
       await cerrarPapelYEnlace(page);
 
-      // Ya liberada: su versión y «Compartir» (el enlace del día: quirofano-enlace-dia.spec.ts).
+      // Ya liberada: su versión y «Compartir» (la dirección pública: quirofano-enlace-dia.spec.ts).
       await expect(enEstado(page, "hecha")).toContainText("La de mañana ya está liberada");
       await expect(franja(page)).toContainText("Versión 1 · hoy 14:05");
       await revisar(page, cap("6-liberada"));

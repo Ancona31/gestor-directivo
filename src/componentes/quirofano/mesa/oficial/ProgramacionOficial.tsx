@@ -1,7 +1,8 @@
 "use client";
 
 import { usePathname, useRouter } from "next/navigation";
-import { useCallback, useEffect, useState, useTransition } from "react";
+import { useCallback, useEffect, useRef, useState, useTransition } from "react";
+import { useDireccionPropia } from "@/componentes/navegacion/useDireccionPropia";
 import { Boton, ControlSegmentado, Icono } from "@/componentes/ui";
 import { EnlaceTransicion } from "@/componentes/ui/navegacion-transicion";
 import {
@@ -23,7 +24,7 @@ import {
   type GrupoOficial,
   type LecturaOficial,
 } from "@/lib/dominio/quirofano/mesa/oficial";
-import { sumarDias } from "@/lib/dominio/quirofano/dia";
+import { esFecha, sumarDias } from "@/lib/dominio/quirofano/dia";
 import { congelar } from "@/lib/dominio/guardado";
 import {
   textosDeAnestesiologo,
@@ -34,6 +35,7 @@ import {
   ponerAnestesiologoAccion,
   ponerProcedenciaAccion,
 } from "@/lib/servidor/quirofano/mesa/oficial";
+import { BurbujaAlergias } from "../../alergias/BurbujaAlergias";
 import {
   HojaAnestesiologo,
   HojaCambios,
@@ -72,18 +74,26 @@ export function ProgramacionOficial({
 }) {
   const router = useRouter();
   const ruta = usePathname();
+  const { poner, consulta } = useDireccionPropia();
   const [yendo, iniciar] = useTransition();
-  const [sel, setSel] = useState(l.dia);
-  const [pedido, setPedido] = useState(l.dia);
   const [vista, setVista] = useState("lista");
   const [detalle, setDetalle] = useState<Detalle | null>(null);
-  // Llegó otra semana: manda el día que se pidió.
-  if (pedido !== l.dia) {
-    setPedido(l.dia);
-    setSel(l.dia);
-  }
 
-  const dia = l.dias.find((d) => d.fecha === sel) ?? l.dias[0];
+  // Manda el día que dice la dirección: cambia sin pasar por el servidor, y al volver con «atrás» lo que
+  // leyó el servidor es de otro día.
+  // Uno que no es fecha, o repetido, no lo lee el servidor: tampoco se pide otra vez.
+  const [unico, repetido] = consulta.getAll("dia");
+  const pedido = unico && repetido === undefined && esFecha(unico) ? unico : null;
+  const deFecha = (fecha: string | null) => l.dias.find((d) => d.fecha === fecha);
+  const dia = deFecha(pedido) ?? deFecha(l.dia) ?? l.dias[0];
+  // Lo que se releyó ya no trae ese día (pasó la medianoche o se liberó lo que tocaba): se pide.
+  const seLee = useRef<string | null>(null);
+  const falta = pedido && pedido !== dia.fecha ? pedido : null;
+  useEffect(() => {
+    if (!falta || seLee.current === falta) return;
+    seLee.current = falta;
+    iniciar(() => router.replace(`${ruta}?dia=${falta}`));
+  }, [falta, router, ruta]);
   const f = dia.fecha;
   const s = situacionOficial(l, f);
   const faltan = faltantes(s.ambito);
@@ -111,8 +121,7 @@ export function ProgramacionOficial({
       l.dias.some((d) => d.fecha === fecha) &&
       (semanaDe(l.dia).includes(fecha) || l.paquete.includes(fecha));
     if (leido) {
-      setSel(fecha);
-      window.history.replaceState(null, "", `${ruta}?dia=${fecha}`);
+      poner(`${ruta}?dia=${fecha}`);
       return;
     }
     iniciar(() => router.push(`${ruta}?dia=${fecha}`));
@@ -211,12 +220,12 @@ export function ProgramacionOficial({
         </span>
       ) : null}
       <span className="po-accs">
-        {dia.versiones.length && f >= l.hoy ? (
+        {dia.versiones.length ? (
           <button
             type="button"
             className="po-otra"
-            onClick={() => guardar.abrirCompartir({ dia: f })}
-            aria-label="Compartir el enlace del día"
+            onClick={() => guardar.abrirCompartir({})}
+            aria-label="Compartir la programación"
             data-abrir-compartir=""
           >
             <Icono nombre="compartir" tamano={20} />
@@ -404,9 +413,7 @@ export function ProgramacionOficial({
       ) : null}
       {papel ? <HojaPapel key={`papel-${papel.n}`} pedido={papel} lectura={l} fecha={f} /> : null}
       {choque.tarjeta}
-      {compartir ? (
-        <HojaCompartir key={`enlace-${compartir.n}`} pedido={compartir} hoy={l.hoy} />
-      ) : null}
+      {compartir ? <HojaCompartir key={`enlace-${compartir.n}`} pedido={compartir} /> : null}
       {guardar.notificacion}
     </div>
   );
@@ -633,7 +640,10 @@ function Grupo({
             onClick={() => alFicha(x)}
             data-fila-oficial={x.programacionId}
           >
-            <span className="po-h">{x.inicio}</span>
+            <span className="po-h">
+              {x.inicio}
+              <BurbujaAlergias alergias={x.alergias} lugar="hora" />
+            </span>
             <span className="po-t">
               <b>{x.paciente ?? "Sin nombre"}</b>
               <small>{[x.servicio, x.procedencia, x.cirujano].filter(Boolean).join(" · ")}</small>

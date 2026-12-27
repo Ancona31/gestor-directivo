@@ -27,6 +27,14 @@ export const TIPOS_ESTUDIO_IMAGEN: readonly { clave: TipoEstudioImagen; titulo: 
   { clave: "rm", titulo: "Resonancia" },
 ];
 
+/** El tipo con que abre la hoja, según cómo se pidió: «TAC de tobillo», «Resonancia de rodilla»; si no lo dice, radiografía. */
+export function tipoPedido(nombre: string | null | undefined): TipoEstudioImagen {
+  const n = (nombre ?? "").toLowerCase();
+  // El primero que se nombra: «Rx y TAC de tobillo» abre en Radiografía.
+  const m = /\b(rx|radiograf|placa|tac\b|tc\b|tomograf|rmn?\b|irm\b|resonancia)/.exec(n)?.[1] ?? "";
+  return /^(tac|tc|tomograf)$/.test(m) ? "tac" : /^(rm|rmn|irm|resonancia)$/.test(m) ? "rm" : "rx";
+}
+
 export const ETIQUETA_VISTA: Readonly<Record<VistaEstudio, string>> = {
   ap: "AP",
   lateral: "Lateral",

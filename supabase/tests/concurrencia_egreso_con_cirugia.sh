@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
-# Egresar a un programado (1369) a la vez que otra persona cierra, suspende, mueve, quita la fecha, programa o autoriza lo
-# suyo: dos conexiones psql de verdad. El egreso ya tiene apartado al paciente cuando la otra persona guarda; antes de 1369 se
+# Egresar a un programado (1485) a la vez que otra persona cierra, suspende, mueve, quita la fecha, programa o autoriza lo
+# suyo: dos conexiones psql de verdad. El egreso ya tiene apartado al paciente cuando la otra persona guarda; antes de 1485 se
 # trababan (40P01). Uso: BD_LOCAL=<base> supabase/tests/concurrencia_egreso_con_cirugia.sh  (la base ya con migraciones)
 # Crea una unidad con ids al azar y la borra al terminar (lib/barrer_unidades.sql). Todo inventado.
 #
+#   También la que ya estaba suspendida, a la vez que otra persona la reprograma.
 #   a) quien egresa gana: la cirugía queda suspendida, su lugar libre, y a la otra persona se le contesta algo claro.
 #   b) la otra persona gana: el egreso espera y quita lo que encuentra en su lugar nuevo.
 #   c) deshacer el egreso a la vez que otra persona programa ahí: nunca quedan dos en el mismo lugar.
-#   d) lo mismo que a) con lo visto y el interruptor encendido (1472 y 1473), y lo que ahí se agregó: tiempo, orden y lote.
+#   d) lo mismo que a) con lo visto y el interruptor encendido (1564 y 1565), y lo que ahí se agregó: tiempo, orden y lote.
 #   e) «Deshacer» de Quirófano no regresa la que quitó un egreso: eso solo lo hace deshacer el egreso.
 set -euo pipefail
 
@@ -24,11 +25,9 @@ falla() { echo "  ✗ $*"; fallas=1; }
 bien() { echo "  ✓ $*"; }
 U="$(uuid)"; S="$(uuid)"; CA="$(uuid)"; CB="$(uuid)"; ANA="$(uuid)"; BETO="$(uuid)"
 CORRIDA="egr-${S:0:8}"
-# Las piezas de Material (1368), vacías si esta base todavía no las tiene; se quitan al terminar.
-PROPIAS="$(q -c "select to_regprocedure('app.material_al_quitar_cirugia(uuid)') is null")"
 
 limpiar() {
-  [[ "$PROPIAS" != t ]] || q -c "drop function if exists app.material_al_quitar_cirugia(uuid), app.material_al_regresar_cirugia(uuid)" >/dev/null 2>&1 || true
+  q -c "drop function if exists app.prueba_egresar, app.prueba_deshacer" >/dev/null 2>&1 || true
   q <<SQL >/dev/null 2>&1 || true
 set session_replication_role = replica;
 delete from auditoria.cambios where cadena_id = '$S';
@@ -49,10 +48,6 @@ soy() { echo "select set_config('request.jwt.claim.sub', '$1', false) || set_con
 lee() { local r; r="$(psql -X -q -At -v VERBOSITY=verbose 2>&1 || true)"; if [[ "$r" == *"ERROR:  "* ]]; then r="${r#*ERROR:  }"; echo "RECHAZO ${r%%$'\n'*}"; else echo "${r##*$'\n'}"; fi; }
 como() { { soy "$1"; echo "set role authenticated; select $2;"; } | lee; }
 
-[[ "$PROPIAS" != t ]] || q <<'SQL'
-create function app.material_al_quitar_cirugia(p_cirugia uuid) returns void language sql as 'select';
-create function app.material_al_regresar_cirugia(p_cirugia uuid) returns void language sql as 'select';
-SQL
 q >/dev/null <<SQL
 begin;
 insert into public.unidades (id, nombre) values ('$U', 'Hospital egreso con cirugía');
@@ -117,11 +112,16 @@ SQL
 estado() { q -c "select c.estado || '|' || (select count(*) from public.programaciones_quirofano p where p.cirugia_id = c.id and p.liberada_en is null) from public.cirugias c where c.id = '$C'"; }
 espera_a() { for _ in $(seq 100); do [[ "$(q -c "select count(*) from pg_stat_activity where application_name = '$CORRIDA' and query ~ 'pg_sleep'")" == 1 ]] && return; sleep 0.05; done; }
 
-# Como hará Piso: aparta al paciente, luego pone el egreso y llama la pieza. La otra persona llega a la mitad.
-EGRESO="update public.estancias set egreso_en = now(), egreso_tipo = 'traslado', egreso_medio = 'propios_medios', egreso_destino = 'Unidad ficticia' where id = '%E%'; select app.egreso_quitar_cirugias('%E%', 'traslado') ->> 'repetido'; commit;"
-DESHACE="update public.estancias set egreso_en = null, egreso_tipo = null where id = '%E%'; select app.egreso_regresar_cirugias('%E%') #>> '{cirugias,0,resultado}'; commit;"
+# El egreso y el «Deshacer» de verdad de Piso (1376), con la llamada a Quirófano. La otra persona llega cuando Piso ya tiene
+# apartado el internamiento (y, al deshacer, el paciente), con los mismos candados que toman esas funciones.
+q -f "$(dirname "$0")/lib/egreso_de_piso.sql" >/dev/null
+EGRESO="select app.prueba_egresar('%E%', 'traslado', 'propios_medios', p_pendientes => 'no_aplican', p_destino => 'Unidad ficticia', p_clave => gen_random_uuid()) is null; commit;"
+DESHACE="select (app.prueba_deshacer('%E%')).id is null; select current_setting('prueba.regreso')::jsonb #>> '{cirugias,0,resultado}'; commit;"
+APARTA="select 1 from public.estancias where id = '%E%' for update;"
 a_la_vez() { # <lo de Piso> <cuenta> <lo de la otra persona>
-  { soy "$CA"; echo "begin; select 1 from public.estancias where id = '$E' for update; select pg_sleep(1.2);"; echo "${1//%E%/$E}"; } \
+  local aparta="$APARTA"
+  [[ "$1" != "$DESHACE" ]] || aparta="select 1 from public.estancias where id = '%E%' for no key update; select 1 from public.pacientes where id = (select paciente_id from public.estancias where id = '%E%') for no key update;"
+  { soy "$CA"; echo "begin; ${aparta//%E%/$E} select pg_sleep(1.2);"; echo "${1//%E%/$E}"; } \
     | PGAPPNAME="$CORRIDA" lee >"$TMP/piso" &
   espera_a
   como "$2" "$3" >"$TMP/otra"
@@ -166,6 +166,18 @@ SOL="$(q -c "update public.programaciones_quirofano set autorizacion = 'por_auto
   values ('$U', '$S', '$CICLO', 'liberar', '$P', '$TYO', '{}', '$ANA', true) returning id")"
 a_la_vez "$EGRESO" "$CB" "app.fn_mesa_autorizar('$SOL', true)"
 revisa "autorizar en la mesa" "suspendida|0" "ya se resolvió"
+for con in ms viejo; do
+  programado "$PROPIA" "$D" 1
+  como "$CB" "app.fn_suspender('$C', 'suspendida', 'falta_insumos')" >/dev/null
+  if [[ $con == ms ]]; then otra="app.fn_ms_reprogramar('$C', '$PROPIA', '$D', 'matutino', 1::smallint)"
+  else otra="app.fn_reprogramar('$C', '$PROPIA', '${D}T14:00:00Z', 60)"; fi
+  a_la_vez "$EGRESO" "$CB" "$otra"
+  revisa "reprogramar la que ya estaba suspendida ($con)" "suspendida|0" "El paciente ya egresó"
+  [[ "$(q -c "select count(*) = 1 and bool_and(salida_estancia_id = '$E' and resuelta_en is null) from public.cirugia_suspensiones where cirugia_id = '$C'")" == t ]] \
+    && bien "sale de la lista, contada una vez" || falla "su registro cambió"
+  a_la_vez "$DESHACE" "$CB" "$otra"
+  if grep -q 40P01 "$TMP/piso" "$TMP/otra"; then falla "deshacer y reprogramarla ($con): se trabaron (40P01)"; else bien "deshacer y reprogramarla a la vez ($con)"; fi
+done
 
 echo "b) gana la otra persona"
 programado "$PROPIA" "$D" 1

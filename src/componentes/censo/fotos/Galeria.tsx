@@ -11,6 +11,8 @@
  *  - `VisorFotos`: en grande, a pantalla completa. Se desliza a la anterior o la siguiente sin
  *    cerrar: la foto sigue al dedo 1:1, resiste en los extremos, al soltar se proyecta la inercia y
  *    un resorte termina el viaje con la velocidad del dedo; se puede volver a tomar a medio camino.
+ *    Zoom de 100 a 400 % con la pieza única (`componentes/fotos/zoom`, pedido 91): pellizcar, doble
+ *    toque, rueda, teclas + − 0 y botones; sin ampliar, bajar el dedo cierra solo la foto.
  *    Flechas y teclado (← →, Esc) en escritorio. Con movimiento reducido no se desliza: funde.
  *    Puntos de posición con los huecos. Compartir, descargar y anular (el jefe) como en el visor
  *    de documentos.
@@ -20,14 +22,7 @@
  * abren una sola vez (ProveedorImagenes). Las vecinas del visor solo se pintan si ya estaban
  * abiertas: deslizar no abre fotos de más.
  */
-import {
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type PointerEvent,
-  type ReactNode,
-} from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { clases, Icono } from "@/componentes/ui";
 import { cancelPropio } from "@/componentes/ui/cancelar-dialogo";
@@ -38,8 +33,14 @@ import {
   proyectar,
   Resorte,
   RESORTES,
-  velocidadDeMuestras,
 } from "@/componentes/ui/resorte";
+import { toqueDirecto } from "@/componentes/ui/toque-directo";
+import { ControlesZoom } from "@/componentes/fotos/zoom/ControlesZoom";
+import type { ControlZoom } from "@/componentes/fotos/zoom/control";
+import { SIN_SUBIR, teclaDeZoom } from "@/componentes/fotos/zoom/eventos";
+import { CLASE_CON_BOTONES } from "@/componentes/fotos/zoom/bajar";
+import { CapaQueBaja, LienzoZoom, VistaZoom } from "@/componentes/fotos/zoom/Capas";
+import { useBajar, useZoom } from "@/componentes/fotos/zoom/useZoom";
 import { VisorAdjuntos } from "@/componentes/censo/VisorAdjuntos";
 import { textoAdjunto, type Adjunto } from "@/lib/dominio/censo";
 import { parInicial, soloFotos, type Cuadro, type CuadroFoto } from "@/lib/dominio/evolucion-fotos";
@@ -213,10 +214,17 @@ export function CapaNegra({
   datos?: Record<string, string>;
 }) {
   const { ref, alTeclear } = useDialogo(abierta);
+  // Bajar la foto para cerrarla deja el negro transparente: al volver a abrir, entero.
+  useLayoutEffect(() => {
+    if (!abierta) return;
+    ref.current?.style.removeProperty("--capa-velo");
+    ref.current?.style.removeProperty("--capa-botones");
+  }, [abierta, ref]);
   return (
     <dialog
       ref={ref}
       aria-label={etiqueta}
+      {...SIN_SUBIR}
       onCancel={(e) => {
         if (!cancelPropio(e)) return;
         e.preventDefault();
@@ -227,7 +235,7 @@ export function CapaNegra({
         alTecla?.(e);
       }}
       {...datos}
-      className="capa-fotos fixed inset-0 m-0 h-full max-h-none w-full max-w-none overflow-hidden bg-black p-0 text-white backdrop:bg-black"
+      className="capa-fotos fixed inset-0 m-0 h-full max-h-none w-full max-w-none overflow-hidden p-0 text-white"
     >
       {abierta ? children : null}
     </dialog>
@@ -254,7 +262,7 @@ export function BotonRedondo({
       title={etiqueta}
       // aria-disabled y no disabled: al llegar a la primera o la última el foco se queda en el
       // botón (con disabled se iría al documento y las flechas del teclado dejarían de servir).
-      onClick={disabled ? undefined : onClick}
+      {...toqueDirecto(disabled ? undefined : onClick)}
       aria-disabled={disabled || undefined}
       {...datos}
       className="boton-resorte relative inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-white/16 text-white after:absolute after:-inset-1 after:content-[''] aria-disabled:opacity-30"
@@ -326,12 +334,12 @@ export function VisorFotos({
   const actual = i >= 0 ? fotos[i] : null;
   const anterior = i > 0 ? fotos[i - 1] : null;
   const siguiente = i >= 0 && i < fotos.length - 1 ? fotos[i + 1] : null;
-  const [zoom, setZoom] = useState(false);
   const [documento, setDocumento] = useState<string | null>(null);
   const [intento, setIntento] = useState(0);
   const yaAbierto = useYaAbierto();
+  // La que llegó deslizando ya está a la vista: no se funde (parpadearía).
+  const [deslizada, setDeslizada] = useState<string | null>(null);
 
-  const vista = useRef<HTMLDivElement>(null);
   const pista = useRef<HTMLDivElement>(null);
   const resorte = useRef<Resorte | null>(null);
   // Lo vigente para los manejadores (el resorte termina después de varios cuadros).
@@ -339,33 +347,27 @@ export function VisorFotos({
   useEffect(() => {
     vivo.current = { anterior, siguiente, alCambiar };
   });
-  const gesto = useRef<{
-    id: number;
-    x0: number;
-    y0: number;
-    base: number;
-    fase: "posible" | "arrastre" | "no";
-    muestras: { valor: number; t: number }[];
-  } | null>(null);
+  const base = useRef(0);
 
   const obtener = () =>
-    (resorte.current ??= new Resorte(0, RESORTES.empuje, (x) => {
-      if (pista.current) pista.current.style.transform = `translate3d(${x}px,0,0)`;
-    }));
+    (resorte.current ??= new Resorte(
+      0,
+      RESORTES.empuje,
+      (x) => {
+        if (pista.current) pista.current.style.transform = `translate3d(${x}px,0,0)`;
+      },
+      // Medio píxel ya no se ve: la foto cambia en cuanto llega, sin esperar a que se asiente.
+      0.5,
+    ));
 
   // Al cambiar de foto por fuera del gesto (tira, flechas con movimiento reducido), al centro.
-  const [antes, setAntes] = useState(abierto);
-  if (antes !== abierto) {
-    setAntes(abierto);
-    setZoom(false);
-  }
   useLayoutEffect(() => {
     const r = resorte.current;
     if (r && !r.moviendo) r.fijar(0);
   }, [abierto]);
   useEffect(() => () => resorte.current?.detener(), []);
 
-  const ancho = () => vista.current?.clientWidth || 360;
+  const ancho = () => pista.current?.clientWidth || 360;
 
   /** Viaja a la vecina (dir 1 = siguiente) con la velocidad del dedo y luego cambia. */
   function ir(dir: 1 | -1, velocidad = 0) {
@@ -375,8 +377,8 @@ export function VisorFotos({
       r.ir(0, { velocidad, ...RESORTES.empuje });
       return;
     }
-    if (prefiereMenosMovimiento()) {
-      // Sin deslizar: cambia y funde (la clase de entrada del panel).
+    if (prefiereMenosMovimiento() || zoom.ampliada) {
+      // Sin deslizar (tampoco ampliada: no hay de dónde seguir): cambia y funde (la clase de entrada del panel).
       r.fijar(0);
       vivo.current.alCambiar(destino.clave);
       return;
@@ -386,67 +388,46 @@ export function VisorFotos({
       // Rebote leve solo si un lanzamiento lo trajo (apple-design §4).
       ...(Math.abs(velocidad) > 600 ? { amortiguacion: 0.86, respuesta: 0.36 } : RESORTES.empuje),
       alReposo: () => {
-        flushSync(() => vivo.current.alCambiar(destino.clave));
+        flushSync(() => {
+          setDeslizada(destino.clave);
+          vivo.current.alCambiar(destino.clave);
+        });
         r.fijar(0);
       },
     });
   }
 
-  function alPresionar(e: PointerEvent<HTMLDivElement>) {
-    if (zoom || e.button !== 0 || fotos.length < 2) return;
-    const r = obtener();
-    // Interrumpible: se toma desde donde va, sin esperar a que termine.
-    r.detener();
-    gesto.current = {
-      id: e.pointerId,
-      x0: e.clientX,
-      y0: e.clientY,
-      base: r.x,
-      fase: "posible",
-      muestras: [{ valor: r.x, t: e.timeStamp }],
-    };
-  }
-  function alMover(e: PointerEvent<HTMLDivElement>) {
-    const g = gesto.current;
-    if (!g || g.id !== e.pointerId || g.fase === "no") return;
-    const dx = e.clientX - g.x0;
-    const dy = e.clientY - g.y0;
-    if (g.fase === "posible") {
-      if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
-      if (Math.abs(dy) > Math.abs(dx) && g.base === 0) {
-        g.fase = "no";
-        return;
-      }
-      g.fase = "arrastre";
-      // El arrastre sigue aunque el dedo salga de la foto.
-      e.currentTarget.setPointerCapture(e.pointerId);
-      // Respeta dónde se tomó: sin salto al cruzar el umbral.
-      g.x0 = e.clientX;
-    }
-    let x = g.base + (e.clientX - g.x0);
-    const w = ancho();
-    if ((x > 0 && !vivo.current.anterior) || (x < 0 && !vivo.current.siguiente)) x = elastico(x, w);
-    obtener().fijar(x);
-    g.muestras.push({ valor: x, t: e.timeStamp });
-    if (g.muestras.length > 8) g.muestras.shift();
-  }
-  function alSoltar(e: PointerEvent<HTMLDivElement>) {
-    const g = gesto.current;
-    gesto.current = null;
-    if (!g || g.id !== e.pointerId) return;
-    const r = obtener();
-    if (g.fase !== "arrastre") {
+  // Con un dedo y sin ampliar: de lado pasa de foto; hacia abajo cierra.
+  const bajar = useBajar(alCerrar);
+  const zoom = useZoom(abierto, {
+    alTomar() {
+      bajar.tomar();
+      // Interrumpible: se toma desde donde va, sin esperar a que termine.
+      const r = obtener();
+      r.detener();
+      base.current = r.x;
+    },
+    sigue: () => (base.current !== 0 ? "lado" : bajar.aMedias ? "abajo" : null),
+    alLado(dx) {
+      const x = base.current + dx;
+      const resiste = (x > 0 && !anterior) || (x < 0 && !siguiente);
+      obtener().fijar(resiste ? elastico(x, ancho()) : x);
+    },
+    alSoltarLado(v, cancelado) {
+      const r = obtener();
+      const final = r.x + proyectar(v, 0.99);
+      if (!cancelado && final < -ancho() / 2 && siguiente) ir(1, v);
+      else if (!cancelado && final > ancho() / 2 && anterior) ir(-1, v);
+      else r.ir(0, { velocidad: v, ...RESORTES.empuje });
+    },
+    alBajar: (dy, dx) => bajar.mover(dy, dx),
+    alSoltarBajar: (v, cancelado) => bajar.soltar(v, cancelado),
+    alSoltarQuieto() {
+      bajar.regresar();
       // Un toque a media animación la retoma hacia el centro.
-      if (r.x !== 0) r.ir(0, RESORTES.empuje);
-      return;
-    }
-    const v = velocidadDeMuestras(g.muestras, e.timeStamp);
-    const w = ancho();
-    const final = r.x + proyectar(v, 0.99);
-    if (final < -w / 2 && vivo.current.siguiente) ir(1, v);
-    else if (final > w / 2 && vivo.current.anterior) ir(-1, v);
-    else r.ir(0, { velocidad: v, ...RESORTES.empuje });
-  }
+      if (obtener().x !== 0) obtener().ir(0, RESORTES.empuje);
+    },
+  });
 
   const blob = useBlobDe(actual?.adjunto.archivo_id ?? null, actual !== null);
   const acciones = useAccionesDeArchivo({
@@ -468,6 +449,7 @@ export function VisorFotos({
         etiqueta={`${nombre}: ${actual?.titulo ?? ""}`}
         datos={{ "data-visor-fotos": "" }}
         alTecla={(e) => {
+          if (teclaDeZoom(e, zoom)) return;
           if (e.key === "ArrowRight") {
             e.preventDefault();
             ir(1);
@@ -479,13 +461,26 @@ export function VisorFotos({
       >
         {actual ? (
           <div className="flex h-full flex-col pt-[max(0.75rem,var(--zona-superior))] pr-[max(0.75rem,env(safe-area-inset-right))] pb-[max(0.75rem,env(safe-area-inset-bottom))] pl-[max(0.75rem,env(safe-area-inset-left))]">
-            <div className="flex items-center justify-between gap-3 pb-2.5">
+            <div
+              className={clases(
+                "flex items-center justify-between gap-3 pb-2.5",
+                CLASE_CON_BOTONES,
+              )}
+            >
               <BotonRedondo etiqueta="Cerrar" onClick={alCerrar}>
                 <Icono nombre="cruz" tamano={18} grosor={2.3} />
               </BotonRedondo>
-              <b className="min-w-0 truncate text-center text-encabezado" data-visor-titulo="">
-                {actual.titulo}
-              </b>
+              <span className="min-w-0 flex-1 text-center">
+                <b className="block truncate text-encabezado" data-visor-titulo="">
+                  {actual.titulo}
+                </b>
+                <span className="block truncate text-pie text-white/80" data-visor-quien="">
+                  {actual.quien}
+                </span>
+                {actual.nota ? (
+                  <span className="block truncate text-pie text-white/60">«{actual.nota}»</span>
+                ) : null}
+              </span>
               <span
                 className="min-w-10 shrink-0 text-right whitespace-nowrap text-subencabezado text-white/75 tabular-nums"
                 data-visor-posicion=""
@@ -493,86 +488,76 @@ export function VisorFotos({
                 {i + 1} de {fotos.length}
               </span>
             </div>
-            <div
-              ref={vista}
-              onPointerDown={alPresionar}
-              onPointerMove={alMover}
-              onPointerUp={alSoltar}
-              onPointerCancel={alSoltar}
-              onDoubleClick={() => setZoom((z) => !z)}
-              className={clases(
-                "relative min-h-0 flex-1 overflow-hidden rounded-[0.875rem] select-none",
-                zoom ? "touch-auto" : "touch-pan-y",
-              )}
+            <VistaZoom
+              zoom={zoom}
+              className="min-h-0 flex-1 rounded-[0.875rem]"
               data-visor-vista=""
             >
-              <div ref={pista} className="absolute inset-0 will-change-transform">
-                {anterior ? (
+              <CapaQueBaja bajar={bajar} className="absolute inset-0">
+                <div ref={pista} className="absolute inset-0 will-change-transform">
+                  {anterior ? (
+                    <Panel
+                      key={anterior.clave}
+                      cuadro={anterior}
+                      lugar={-1}
+                      activo={yaAbierto(anterior.adjunto.archivo_id)}
+                    />
+                  ) : null}
                   <Panel
-                    key={anterior.clave}
-                    cuadro={anterior}
-                    lugar={-1}
-                    activo={yaAbierto(anterior.adjunto.archivo_id)}
+                    key={actual.clave}
+                    cuadro={actual}
+                    lugar={0}
+                    activo
+                    zoom={zoom}
+                    fundir={actual.clave !== deslizada}
+                    intento={intento}
+                    alReintentar={() => setIntento((n) => n + 1)}
                   />
-                ) : null}
-                <Panel
-                  key={actual.clave}
-                  cuadro={actual}
-                  lugar={0}
-                  activo
-                  zoom={zoom}
-                  intento={intento}
-                  alReintentar={() => setIntento((n) => n + 1)}
-                />
-                {siguiente ? (
-                  <Panel
-                    key={siguiente.clave}
-                    cuadro={siguiente}
-                    lugar={1}
-                    activo={yaAbierto(siguiente.adjunto.archivo_id)}
-                  />
-                ) : null}
-              </div>
-            </div>
-            <div className="flex items-center justify-between gap-3 pt-2.5">
-              <BotonRedondo
-                etiqueta="Anterior"
-                onClick={() => ir(-1)}
-                disabled={!anterior}
-                datos={{ "data-visor-anterior": "" }}
-              >
-                <Icono nombre="chevron-derecha" tamano={18} grosor={2.5} className="rotate-180" />
-              </BotonRedondo>
-              <span className="min-w-0 flex-1 text-center text-subencabezado text-white/80">
-                <span className="block truncate" data-visor-quien="">
-                  {actual.quien}
-                </span>
-                {actual.nota ? (
-                  <span className="block truncate text-pie text-white/60">«{actual.nota}»</span>
-                ) : null}
-              </span>
-              <BotonRedondo
-                etiqueta="Siguiente"
-                onClick={() => ir(1)}
-                disabled={!siguiente}
-                datos={{ "data-visor-siguiente": "" }}
-              >
-                <Icono nombre="chevron-derecha" tamano={18} grosor={2.5} />
-              </BotonRedondo>
-            </div>
-            <Puntos cuadros={cuadros} actual={actual.clave} />
-            <div className="mx-auto flex w-full max-w-md items-center justify-center gap-2 pt-3 [&>*]:flex-1">
-              {(actual.adjunto.paginas ?? 1) > 1 ? (
-                <button
-                  type="button"
-                  onClick={() => setDocumento(actual.adjunto.id)}
-                  className="h-11 rounded-full bg-white/16 px-4 text-subencabezado font-semibold text-white"
+                  {siguiente ? (
+                    <Panel
+                      key={siguiente.clave}
+                      cuadro={siguiente}
+                      lugar={1}
+                      activo={yaAbierto(siguiente.adjunto.archivo_id)}
+                    />
+                  ) : null}
+                </div>
+              </CapaQueBaja>
+            </VistaZoom>
+            <div className={CLASE_CON_BOTONES}>
+              <div className="flex items-center justify-between gap-3 pt-2.5">
+                <BotonRedondo
+                  etiqueta="Anterior"
+                  onClick={() => ir(-1)}
+                  disabled={!anterior}
+                  datos={{ "data-visor-anterior": "" }}
                 >
-                  Ver las {actual.adjunto.paginas} hojas
-                </button>
-              ) : null}
-              {accionesExtra?.(actual)}
-              {acciones.botones}
+                  <Icono nombre="chevron-derecha" tamano={18} grosor={2.5} className="rotate-180" />
+                </BotonRedondo>
+                <ControlesZoom zoom={zoom} oscuro />
+                <BotonRedondo
+                  etiqueta="Siguiente"
+                  onClick={() => ir(1)}
+                  disabled={!siguiente}
+                  datos={{ "data-visor-siguiente": "" }}
+                >
+                  <Icono nombre="chevron-derecha" tamano={18} grosor={2.5} />
+                </BotonRedondo>
+              </div>
+              <Puntos cuadros={cuadros} actual={actual.clave} />
+              <div className="mx-auto flex w-full max-w-md items-center justify-center gap-2 pt-3 [&>*]:flex-1">
+                {(actual.adjunto.paginas ?? 1) > 1 ? (
+                  <button
+                    type="button"
+                    onClick={() => setDocumento(actual.adjunto.id)}
+                    className="h-11 rounded-full bg-white/16 px-4 text-subencabezado font-semibold text-white"
+                  >
+                    Ver las {actual.adjunto.paginas} hojas
+                  </button>
+                ) : null}
+                {accionesExtra?.(actual)}
+                {acciones.botones}
+              </div>
             </div>
           </div>
         ) : null}
@@ -593,14 +578,18 @@ function Panel({
   cuadro,
   lugar,
   activo,
-  zoom = false,
+  zoom,
+  fundir = false,
   intento = 0,
   alReintentar,
 }: {
   cuadro: CuadroFoto;
   lugar: -1 | 0 | 1;
   activo: boolean;
-  zoom?: boolean;
+  /** Solo la foto que se ve: lo que la pieza de zoom amplía. */
+  zoom?: ControlZoom;
+  /** Aparece fundiéndose en su lugar (cambió sin deslizar). */
+  fundir?: boolean;
   intento?: number;
   alReintentar?: () => void;
 }) {
@@ -609,25 +598,23 @@ function Panel({
     <div
       className={clases(
         "absolute inset-0 flex items-center justify-center",
-        lugar === 0 && "panel-foto-entra",
-        zoom ? "overflow-auto" : "overflow-hidden",
+        fundir && "panel-foto-entra",
       )}
       style={{ transform: `translate3d(${lugar * 100}%,0,0)` }}
       aria-hidden={lugar !== 0}
       data-panel={lugar === 0 ? "actual" : lugar < 0 ? "anterior" : "siguiente"}
     >
       {carga?.url ? (
-        // eslint-disable-next-line @next/next/no-img-element -- imagen en memoria (blob:)
-        <img
-          src={carga.url}
-          alt={lugar === 0 ? `${cuadro.titulo} · ${textoAdjunto(cuadro.adjunto)}` : ""}
-          draggable={false}
-          data-foto-visor={lugar === 0 ? "lista" : undefined}
-          className={clases(
-            "pointer-events-none",
-            zoom ? "w-[220%] max-w-none" : "max-h-full max-w-full object-contain",
-          )}
-        />
+        <LienzoZoom zoom={zoom} className="absolute inset-0 flex items-center justify-center">
+          {/* eslint-disable-next-line @next/next/no-img-element -- imagen en memoria (blob:) */}
+          <img
+            src={carga.url}
+            alt={lugar === 0 ? `${cuadro.titulo} · ${textoAdjunto(cuadro.adjunto)}` : ""}
+            draggable={false}
+            data-foto-visor={lugar === 0 ? "lista" : undefined}
+            className="pointer-events-none max-h-full max-w-full object-contain"
+          />
+        </LienzoZoom>
       ) : carga?.error && lugar === 0 ? (
         <button
           type="button"
@@ -671,12 +658,15 @@ export function CompararFotos({
   const unidad = cuadros.some((c) => c.arriba.startsWith("Día"))
     ? `${new Set(fotos.map((c) => c.arriba)).size} días`
     : `${fotos.length} fotos`;
+  // Las dos fotos se amplían y se mueven juntas: se ve el mismo punto en las dos.
+  const zoom = useZoom(abierto ? `${a?.clave}|${b?.clave}` : null);
   return (
     <CapaNegra
       abierta={abierto && a !== null && b !== null}
       alCerrar={alCerrar}
       etiqueta={`Comparar: ${nombre}`}
       datos={{ "data-comparar-fotos": "" }}
+      alTecla={(e) => teclaDeZoom(e, zoom)}
     >
       {a && b ? (
         <div className="mx-auto flex h-full max-w-5xl flex-col pt-[max(0.75rem,var(--zona-superior))] pr-[max(0.75rem,env(safe-area-inset-right))] pb-[max(0.75rem,env(safe-area-inset-bottom))] pl-[max(0.75rem,env(safe-area-inset-left))]">
@@ -690,8 +680,8 @@ export function CompararFotos({
             </span>
           </div>
           <div className="grid min-h-0 flex-1 grid-cols-2 gap-1.5">
-            <Lado cuadro={a} lado="izquierda" />
-            <Lado cuadro={b} lado="derecha" />
+            <Lado cuadro={a} lado="izquierda" zoom={zoom} />
+            <Lado cuadro={b} lado="derecha" zoom={zoom} />
           </div>
           <div className="flex gap-1.5 pt-2.5">
             {(["izquierda", "derecha"] as const).map((lado, n) => (
@@ -716,29 +706,38 @@ export function CompararFotos({
               </select>
             ))}
           </div>
+          <div className="flex justify-center pt-2.5">
+            <ControlesZoom zoom={zoom} oscuro />
+          </div>
         </div>
       ) : null}
     </CapaNegra>
   );
 }
 
-function Lado({ cuadro, lado }: { cuadro: CuadroFoto; lado: string }) {
+function Lado({ cuadro, lado, zoom }: { cuadro: CuadroFoto; lado: string; zoom: ControlZoom }) {
   const carga = useImagen(cuadro.adjunto, true, PPP_GRANDE);
   return (
     <figure className="m-0 flex min-h-0 flex-col" data-comparar-figura={lado}>
-      <div className="flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-xl bg-white/6">
+      <VistaZoom
+        zoom={zoom}
+        className="flex min-h-0 flex-1 items-center justify-center rounded-xl bg-white/6"
+      >
         {carga?.url ? (
-          // eslint-disable-next-line @next/next/no-img-element -- imagen en memoria (blob:)
-          <img
-            src={carga.url}
-            alt={cuadro.titulo}
-            data-foto-comparar=""
-            className="max-h-full max-w-full object-contain"
-          />
+          <LienzoZoom zoom={zoom} className="absolute inset-0 flex items-center justify-center">
+            {/* eslint-disable-next-line @next/next/no-img-element -- imagen en memoria (blob:) */}
+            <img
+              src={carga.url}
+              alt={cuadro.titulo}
+              data-foto-comparar=""
+              draggable={false}
+              className="pointer-events-none max-h-full max-w-full object-contain"
+            />
+          </LienzoZoom>
         ) : (
           <span className="text-pie text-white/60">{carga?.error ?? "Abriendo…"}</span>
         )}
-      </div>
+      </VistaZoom>
       <figcaption className="px-0.5 pt-1.5 text-pie text-white/75">
         <b className="block text-subencabezado text-white">{cuadro.titulo}</b>
         {cuadro.relativo === "hoy" || cuadro.relativo === "ayer"

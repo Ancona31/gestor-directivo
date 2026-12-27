@@ -83,13 +83,14 @@ export function EnlaceFicha({ g }: { g: GrupoDeVista }) {
 }
 
 /** «2 de 6» con su barrita, o «Completo» en verde. */
-export function AvanceGrupo({ g }: { g: GrupoDeVista }) {
+export function AvanceGrupo({ g, className }: { g: GrupoDeVista; className?: string }) {
   const { hechos, total, porcentaje } = g.avance;
   return (
     <span
       className={clases(
         "flex shrink-0 flex-col items-end gap-1 text-pie tabular-nums",
         g.completo ? "font-semibold text-verde-texto" : "text-texto-secundario",
+        className,
       )}
       aria-label={g.completo ? "Completo" : `${hechos} de ${total} hechos`}
     >
@@ -116,7 +117,8 @@ export function DetalleGrupo({ g }: { g: GrupoDeVista }) {
 
 /**
  * Encabezado de un grupo. Con `alPlegar` es un botón (plegar / desplegar) con su chevrón; sin él,
- * un encabezado fijo (carrusel del celular, panel del iPad).
+ * un encabezado fijo (carrusel del celular, panel del iPad). El nombre se lee completo, en los
+ * renglones que ocupe; con letra muy grande, el avance baja a su propio renglón.
  */
 export function CabeceraGrupo({
   g,
@@ -134,10 +136,11 @@ export function CabeceraGrupo({
   const contenido = (
     <>
       <InsigniaGrupo g={g} chica={chica} />
-      <span className="min-w-0 flex-1 text-left">
+      <span className="min-w-0 flex-1 text-left @max-[17rem]/grupo:basis-[calc(100%-4rem)]">
         <b
+          data-nombre-grupo=""
           className={clases(
-            "block truncate font-semibold text-texto",
+            "block font-semibold text-pretty wrap-anywhere text-texto",
             chica ? "text-subencabezado" : "text-cuerpo",
           )}
         >
@@ -147,16 +150,24 @@ export function CabeceraGrupo({
           <DetalleGrupo g={g} />
         </span>
       </span>
-      <AvanceGrupo g={g} />
+      <AvanceGrupo g={g} className="@max-[17rem]/grupo:mr-auto @max-[17rem]/grupo:items-start" />
       {extra}
     </>
   );
   const clase = clases(
-    "flex w-full items-center gap-2.5 border-b-[0.5px] border-separador",
-    chica ? "min-h-13 px-3 py-2" : "min-h-[4.5rem] px-4 py-3",
+    "@container/grupo block w-full border-b-[0.5px] border-separador",
     g.completo && "bg-verde-suave",
   );
-  if (!alPlegar) return <div className={clase}>{contenido}</div>;
+  const fila = clases(
+    "flex items-center gap-2.5 @max-[17rem]/grupo:flex-wrap",
+    chica ? "min-h-13 px-3 py-2" : "min-h-[4.5rem] px-4 py-3",
+  );
+  if (!alPlegar)
+    return (
+      <div className={clase}>
+        <div className={fila}>{contenido}</div>
+      </div>
+    );
   return (
     <button
       type="button"
@@ -170,16 +181,18 @@ export function CabeceraGrupo({
         !g.completo && "hover:bg-superficie-hundida",
       )}
     >
-      {contenido}
-      <Icono
-        nombre="chevron-abajo"
-        tamano={16}
-        grosor={2.6}
-        className={clases(
-          "shrink-0 text-texto-terciario transition-transform duration-(--duracion-rapida)",
-          !abierto && "-rotate-90",
-        )}
-      />
+      <span className={fila}>
+        {contenido}
+        <Icono
+          nombre="chevron-abajo"
+          tamano={16}
+          grosor={2.6}
+          className={clases(
+            "shrink-0 text-texto-terciario transition-transform duration-(--duracion-rapida)",
+            !abierto && "-rotate-90",
+          )}
+        />
+      </span>
     </button>
   );
 }

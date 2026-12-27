@@ -190,6 +190,8 @@ const CAPTURAN = new Set([
   "formularioEnPie",
   // src/app/(personal)/_piso/mandar-pendiente.ts: se la pasa a guardarAccion o a desenlaceDe.
   "envioDe",
+  // src/app/(personal)/_piso/contexto.tsx: el «Deshacer» de los avisos; se la pasa a guardarAccion.
+  "conDeshacer",
   // src/app/(personal)/jefatura/_componentes/useGuardadosDePersona.tsx: el `guardar` de useCambios que recibe.
   "guardarCambio",
   // src/lib/acceso/passkey-cliente.ts
@@ -216,7 +218,7 @@ const PENDIENTES_DE_CAPTURA: Record<string, number> = {
   "src/app/(personal)/colegiada/AgregarPersonas.tsx": 1,
   "src/app/(personal)/configuracion/material/proveedores/AltaContrato.tsx": 2,
   "src/app/(personal)/configuracion/material/proveedores/SubirExcel.tsx": 6,
-  "src/app/(personal)/quirofano/_externa/MisSolicitudes.tsx": 3,
+  "src/app/(personal)/quirofano/_externa/MisSolicitudes.tsx": 1,
   "src/app/(personal)/quirofano/_mi-servicio/enVivo.ts": 1,
   "src/app/(personal)/quirofano/_solicitudes/Concentrado.tsx": 3,
   "src/app/(personal)/quirofano/cierre/_cierre/FormularioCierre.tsx": 1,

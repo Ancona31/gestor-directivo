@@ -98,7 +98,7 @@ function colocada(d: unknown): Colocada {
   };
 }
 
-/** Sin pisar lo de otra persona (1473): lo que se veía, la clave contra repetidos y, al deshacer, lo reemplazado. */
+/** Sin pisar lo de otra persona (1565): lo que se veía, la clave contra repetidos y, al deshacer, lo reemplazado. */
 interface SinPisar {
   visto?: Visto<object>;
   clave?: string;
@@ -661,7 +661,7 @@ export async function guardarHorario(
     /** null en una sala = volver a heredar el del hospital. */
     horarios: { jornada: Jornada; turno: Turno; horario: HorarioTurno }[] | null;
     version?: number;
-    /** Las horas que se tocaron, como se veían (1376). */
+    /** Las horas que se tocaron, como se veían (1463). */
     visto?: Visto<HorarioVisto>;
     clave?: string;
   },
@@ -698,7 +698,7 @@ export async function guardarReglas(
     /** Tiempo de sala de fábrica (30–600); sin él no cambia. */
     tiempoSalaMin?: number;
     version?: number;
-    /** La regla que se tocó, como se veía (1376). */
+    /** La regla que se tocó, como se veía (1463). */
     visto?: Visto<ReglasVistas>;
     clave?: string;
   },
@@ -725,7 +725,7 @@ export async function guardarServicioMesa(
     servicioHospitalId: string;
     datos: { icono?: string | null; respondeCompromisos?: boolean; abreviatura?: string };
     version?: number;
-    /** Lo que se toca, como se veía (1377). */
+    /** Lo que se toca, como se veía (1464). */
     visto?: Visto<ServicioVisto>;
     clave?: string;
   },

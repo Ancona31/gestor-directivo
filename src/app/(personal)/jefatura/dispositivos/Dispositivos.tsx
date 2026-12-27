@@ -1,8 +1,8 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { Alerta, EstadoVacio, FilaLista, Lista, Menu, Pantalla } from "@/componentes/ui";
-import { fechaHoraMerida } from "@/lib/dominio/fechas";
+import { Alerta, EstadoVacio, FilaLista, Lista, Menu, Pantalla, useZona } from "@/componentes/ui";
+import { fechaHoraEn } from "@/lib/dominio/fechas";
 import { aparato } from "@/lib/acceso/accesos-jefatura";
 import { etiquetaProveedor } from "@/lib/acceso/proveedor";
 import { TIPOS_PERSONAL } from "@/lib/dominio/plantilla";
@@ -37,6 +37,7 @@ export function Dispositivos({
    */
   incrustado?: boolean;
 }) {
+  const zona = useZona();
   const [revocar, setRevocar] = useState<Dispositivo | null>(null);
   const [piso, setPiso] = useState<"confirmar" | string | null>(null);
   const { guardar, avisos, ocupado } = useCambios();
@@ -107,13 +108,13 @@ export function Dispositivos({
                       [
                         etiquetaProveedor(d.empresa),
                         d.etiqueta ?? a.nombre,
-                        fechaHoraMerida(new Date(d.ultimoUso)),
+                        fechaHoraEn(new Date(d.ultimoUso), zona),
                       ]
                     : [
                         !d.compartida && d.personaTipo ? TIPOS_PERSONAL[d.personaTipo] : null,
                         d.etiqueta ?? a.nombre,
                         AMBITOS[d.ambito] ?? d.ambito,
-                        fechaHoraMerida(new Date(d.ultimoUso)),
+                        fechaHoraEn(new Date(d.ultimoUso), zona),
                       ]
                   )
                     .filter(Boolean)

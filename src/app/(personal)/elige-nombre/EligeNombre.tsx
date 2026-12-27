@@ -5,7 +5,7 @@ import { useState, useTransition } from "react";
 import { Aviso, Boton, GrupoOpciones, type OpcionGrupo } from "@/componentes/ui";
 import { declararPersonal } from "./acciones";
 import { guardarAccion } from "@/lib/navegacion/acciones";
-import { vaciarPestana } from "@/lib/navegacion/pestana";
+import { dejarPestana } from "@/lib/navegacion/pestana";
 
 /**
  * Un toque sobre el nombre lo guarda y avanza. Con teclado (flechas) se elige y se
@@ -22,7 +22,10 @@ export function EligeNombre({
   const [error, setError] = useState<string | null>(null);
   const [guardando, iniciar] = useTransition();
 
-  /** Si quedó otro nombre (el servidor contesta con una redirección), lo del anterior se borra. */
+  /**
+   * Si cambió el nombre (el servidor contesta con una redirección), lo del anterior se borra y se
+   * empieza con carga completa. Si la respuesta no llega, lo borra la pantalla que sigue (pestana.ts).
+   */
   async function declarar(personalId: string) {
     try {
       return await declararPersonal(personalId);
@@ -30,7 +33,7 @@ export function EligeNombre({
       try {
         unstable_rethrow(e);
       } catch {
-        if (personalId !== actual) vaciarPestana();
+        if (actual && personalId !== actual) dejarPestana("/inicio");
       }
       throw e;
     }

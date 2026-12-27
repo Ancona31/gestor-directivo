@@ -1,6 +1,13 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, useTransition, type ReactNode } from "react";
+import {
+  CambiarTambienElEnlace,
+  comoQuedoElEnlace,
+  enlaceAlQuitar,
+  type EnlaceAlQuitar,
+} from "@/componentes/quirofano/mesa/oficial/CambiarTambienElEnlace";
 import {
   Alerta,
   Avatar,
@@ -18,10 +25,10 @@ import {
   Pantalla,
   useVisto,
   type ElementoMenu,
+  useZona,
 } from "@/componentes/ui";
 import { textoEnvio } from "@/lib/acceso/accesos-jefatura";
 import {
-  diaCorto,
   ESTADOS_COLEGIADA,
   etiquetaColegiada,
   NOMBRE_GRUPO_COLEGIADA,
@@ -36,18 +43,19 @@ import {
 } from "@/lib/acceso/guardado-datos";
 import type { Resultado } from "@/lib/datos/jefatura/comun";
 import { vistoTrasChoque, type Visto } from "@/lib/dominio/guardado";
+import { avisoAlQuitar } from "@/lib/dominio/quirofano/colegiada-personas";
 import { noSabemosSi } from "@/lib/dominio/quirofano/mesa/textos";
 import { iniciales } from "@/lib/dominio/plantilla";
-import { cuandoCorto } from "@/lib/dominio/tablero";
+import { cuandoPaso, diaYMes } from "@/lib/acceso/cuando";
 import type { Moderador, PersonaColegiada } from "@/lib/datos/colegiada/moderacion";
 import { salirConCuidado } from "@/lib/navegacion/antes-de-salir";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import {
-  bajaColegiada,
   cambiarDatosColegiada,
   cerrarEquiposColegiada,
   quitarEsperaColegiada,
 } from "@/lib/servidor/colegiada";
+import { quitarPersonaAccion } from "@/lib/servidor/quirofano/personas-colegiada";
 import { salirDeLaCuenta } from "@/app/(personal)/_acceso/salir-de-la-cuenta";
 import { CambiarTelefono } from "../_acceso/CambiarTelefono";
 import { ImprimirHojaCodigos, type TiraCodigo } from "../_acceso/HojaCodigos";
@@ -130,17 +138,19 @@ export function Moderacion({
    */
   incrustada?: boolean;
 }) {
+  const zona = useZona();
   const [ahora] = useState(() => new Date());
   const [filtro, setFiltro] = useState("");
+  const router = useRouter();
   const [, iniciar] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const [aviso, setAviso] = useState<string | null>(null);
+  const [aviso, setAviso] = useState<string | { titulo: string; mensaje: string } | null>(null);
   const [agregar, setAgregar] = useState(false);
   const [hoja, setHoja] = useState<TiraCodigo[] | null>(null);
   const [hojaAbierta, setHojaAbierta] = useState(false);
   const [codigo, setCodigo] = useState<PersonaColegiada | null>(null);
   const [telefono, setTelefono] = useState<PersonaColegiada | null>(null);
-  const [baja, setBaja] = useState<PersonaColegiada | null>(null);
+  const [baja, setBaja] = useState<(EnlaceAlQuitar & { p: PersonaColegiada }) | null>(null);
   const [datos, setDatos] = useState<PersonaColegiada | null>(null);
 
   const visibles = useMemo(
@@ -158,6 +168,14 @@ export function Moderacion({
     window.addEventListener("beforeunload", antes);
     return () => window.removeEventListener("beforeunload", antes);
   }, [pendientes]);
+
+  function pedirBaja(p: PersonaColegiada) {
+    setError(null);
+    iniciar(async () => {
+      const enlace = await enlaceAlQuitar();
+      setBaja({ p, ...enlace });
+    });
+  }
 
   function acciones(p: PersonaColegiada): ElementoMenu[] {
     const mandar: ElementoMenu = {
@@ -218,7 +236,7 @@ export function Moderacion({
       ...(p.estado === "activo" ? [cerrar, esperar] : []),
       { etiqueta: "Cambiar datos", icono: "lapiz", alElegir: () => setDatos(p) },
       "separador",
-      { etiqueta: "Dar de baja", icono: "basura", destructiva: true, alElegir: () => setBaja(p) },
+      { etiqueta: "Dar de baja", icono: "basura", destructiva: true, alElegir: () => pedirBaja(p) },
     ];
   }
 
@@ -227,11 +245,15 @@ export function Moderacion({
     if (p.estado === "codigo_anulado") return "Mándale otro código";
     if (p.estado === "falta_pin" && p.codigoVence && p.codigoTipo === "alta")
       return (
-        textoEnvio({ codigo: { tipo: "alta", venceEn: p.codigoVence }, envio: p.envio }, ahora) ??
-        "Aún no entra"
+        textoEnvio(
+          { codigo: { tipo: "alta", venceEn: p.codigoVence }, envio: p.envio },
+          ahora,
+          zona,
+        ) ?? "Aún no entra"
       );
-    if (p.estado === "codigo_vencido" && p.vencioEn) return `Venció el ${diaCorto(p.vencioEn)}`;
-    if (p.ultimoIngreso) return `Entró ${cuandoCorto(p.ultimoIngreso, ahora)}`;
+    if (p.estado === "codigo_vencido" && p.vencioEn)
+      return `Venció el ${diaYMes(p.vencioEn, zona)}`;
+    if (p.ultimoIngreso) return `Entró ${cuandoPaso(p.ultimoIngreso, ahora, zona)}`;
     return "Aún no entra";
   }
 
@@ -445,27 +467,39 @@ export function Moderacion({
       <Alerta
         abierto={baja !== null}
         alCerrar={() => setBaja(null)}
-        titulo={baja ? `¿Dar de baja a ${baja.nombre}?` : ""}
-        mensaje="Deja de entrar desde este momento, en todos sus equipos."
+        titulo={baja ? `¿Dar de baja a ${baja.p.nombre}?` : ""}
+        mensaje={
+          <>
+            Deja de entrar desde este momento, en todos sus equipos.
+            <CambiarTambienElEnlace
+              de={baja}
+              alCambiar={(cambiar) => setBaja((b) => b && { ...b, cambiar })}
+            />
+          </>
+        }
         acciones={[
           { etiqueta: "Cancelar", estilo: "cancelar", alElegir: () => setBaja(null) },
           {
             etiqueta: "Dar de baja",
             estilo: "destructiva",
             alElegir: () => {
-              const p = baja;
+              const b = baja;
               setBaja(null);
-              if (!p) return;
+              if (!b) return;
+              const { p } = b;
+              const visto = b.cambiar ? b.enlace : null;
               iniciar(async () => {
                 setError(null);
-                const r = await bajaColegiada(p.id).catch(
+                const r = await quitarPersonaAccion(p.id, visto).catch(
                   siFallaLaAccion(() => ({
                     ok: false as const,
-                    error: noSabemosSi("se dio de baja"),
+                    error: `${noSabemosSi("se dio de baja")}${visto ? " Revisa también el enlace en Configuración › Colegiada." : ""}`,
                   })),
                 );
-                if (r.ok) setAviso(`${nombreSinApellido2(p.nombre)} ya no puede entrar.`);
-                else setError(r.error);
+                router.refresh();
+                if (!r.ok) return setError(r.error);
+                const enlace = visto && (await comoQuedoElEnlace(visto, r.enlace, zona));
+                setAviso(avisoAlQuitar(nombreSinApellido2(p.nombre), r.yaQuitada, enlace, zona));
               });
             },
           },
@@ -475,10 +509,11 @@ export function Moderacion({
       <Notificacion
         visible={aviso !== null}
         alCerrar={() => setAviso(null)}
-        titulo={aviso ?? ""}
+        titulo={typeof aviso === "string" ? aviso : (aviso?.titulo ?? "")}
+        mensaje={typeof aviso === "string" ? undefined : aviso?.mensaje}
         icono="cheque"
         tono="verde"
-        duracion={2600}
+        duracion={aviso && typeof aviso !== "string" ? 7000 : 2600}
       />
     </>,
   );

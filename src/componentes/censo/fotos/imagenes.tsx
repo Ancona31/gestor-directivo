@@ -36,9 +36,8 @@ export async function primeraHoja(blob: Blob, ppp: number): Promise<string> {
   const datos = new Uint8Array(await blob.arrayBuffer());
   const foto = jpegsDePdfPropio(datos)?.[0];
   if (foto) return URL.createObjectURL(new Blob([foto as BlobPart], { type: "image/jpeg" }));
-  const { cargarPdfjs } = await import("@/componentes/impresion/pdf");
-  const pdfjs = await cargarPdfjs();
-  const tarea = pdfjs.getDocument({ data: datos });
+  const { abrirPdf } = await import("@/componentes/impresion/pdf");
+  const tarea = await abrirPdf(datos);
   try {
     const doc = await tarea.promise;
     const pagina = await doc.getPage(1);

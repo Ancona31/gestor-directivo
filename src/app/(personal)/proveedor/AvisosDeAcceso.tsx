@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Aviso, Boton } from "@/componentes/ui";
+import { Aviso, Boton, useZona } from "@/componentes/ui";
 import { hace } from "@/lib/acceso/colegiada";
 import type { AvisoProveedor } from "@/lib/datos/proveedor";
 import { cerrarEquipoDelAvisoProveedor, marcarAvisoProveedor } from "@/lib/servidor/proveedores";
@@ -9,6 +9,7 @@ import { guardarAccion } from "@/lib/navegacion/acciones";
 
 /** Los avisos de su acceso (0819): equipo nuevo y código de PIN dado. Son de Acceso, sin cambios. */
 export function AvisosDeAcceso({ avisos }: { avisos: AvisoProveedor[] }) {
+  const zona = useZona();
   const [ahora] = useState(() => new Date());
   const [ocupado, iniciar] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -73,8 +74,8 @@ export function AvisosDeAcceso({ avisos }: { avisos: AvisoProveedor[] }) {
         }
       >
         {equipoNuevo
-          ? `Entraste desde un equipo nuevo (${hace(a.creado, ahora)}). ¿No fuiste tú?`
-          : `${a.cuerpo ?? ""} (${hace(a.creado, ahora)})`}
+          ? `Entraste desde un equipo nuevo (${hace(a.creado, ahora, zona)}). ¿No fuiste tú?`
+          : `${a.cuerpo ?? ""} (${hace(a.creado, ahora, zona)})`}
       </Aviso>
     );
   }

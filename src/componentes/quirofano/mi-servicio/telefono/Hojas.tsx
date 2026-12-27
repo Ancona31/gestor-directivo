@@ -31,6 +31,7 @@ import type {
 import { textoDeFalta } from "@/lib/dominio/quirofano/texto-falta";
 import { InsigniaMaterial, MarcaMaterial, textoDeMarca } from "@/componentes/material";
 import { RUTA_CIERRE } from "@/lib/navegacion/bloques";
+import { BurbujaAlergias } from "../../alergias/BurbujaAlergias";
 import { RanuraRequisitos } from "../../mesa/RanuraRequisitos";
 import { PasoDuracion } from "../../mesa/TiempoDeSala";
 import {
@@ -572,9 +573,14 @@ export function FichaTel(props: PropsFichaTel) {
       abierto={!!c}
       alCerrar={alCerrar}
       titulo={
-        c
-          ? `${c.paciente.nombre ?? c.paciente.iniciales}${c.paciente.edad !== null ? `, ${c.paciente.edad} a` : ""}`
-          : ""
+        c ? (
+          <>
+            {`${c.paciente.nombre ?? c.paciente.iniciales}${c.paciente.edad !== null ? `, ${c.paciente.edad} a` : ""}`}
+            <BurbujaAlergias alergias={c.alergias} lugar="titulo" />
+          </>
+        ) : (
+          ""
+        )
       }
       descripcion={
         c && lugar

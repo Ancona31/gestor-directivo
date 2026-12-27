@@ -48,7 +48,7 @@ const QUE_HACER = {
   anonimos_desconocido: "no se pudo leer /auth/v1/settings de Supabase; vuelve a correr la prueba",
   base_desconocida: "la base no respondió a tiempo; vuelve a correr la prueba",
   sin_direccion: "hay hospitales sin dirección: aplica las migraciones (0822)",
-  tarea_sin_programar: "programa app.mantener_accesos() con pg_cron (migración 0083)",
+  tarea_sin_programar: "programa app.mantener_accesos_de_la_hora() con pg_cron (migración 1373)",
   base: "el servidor no pudo leer app.salud_acceso(): revisa SUPABASE_SECRET_KEY y las migraciones",
 };
 

@@ -2,7 +2,8 @@
 -- DATOS FICTICIOS, sin volver a sembrar los pacientes de Piso (útil después de vaciar). Lo corre
 -- scripts/demo.sh en UNA transacción, con las mismas guardas y la misma sesión del jefe que
 -- supabase/demo/sembrar.sql (bloques 0, 1 y 8, aquí abreviados); el contenido está en
--- supabase/demo/mesa-colegiada.sql. Idempotente.
+-- supabase/demo/mesa-colegiada.sql. Con `accion=solicitudes`, SOLO la cola de consulta externa
+-- (solicitudes-externa.sql). Idempotente.
 
 -- ── 0. Guardas ─────────────────────────────────────────────────────────────────
 select set_config('gestor.demo', :'demo_entorno', true) as demo_entorno_fijado,
@@ -50,7 +51,11 @@ create or replace function pg_temp.demo_clave(que text) returns uuid language sq
 $$ select md5('demo:' || (select corrida from demo_ctx) || ':' || que)::uuid $$;
 
 -- ── 7f. La mesa ────────────────────────────────────────────────────────────────
-\ir mesa-colegiada.sql
+\if :solo_solicitudes
+  \ir solicitudes-externa.sql
+\else
+  \ir mesa-colegiada.sql
+\endif
 
 -- ── 8. Cierre ──────────────────────────────────────────────────────────────────
 delete from privado.segundo_factor_sesiones where sesion_auth = (select sesion from demo_ctx);

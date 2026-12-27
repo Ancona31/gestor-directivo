@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Boton, Icono, Modal } from "@/componentes/ui";
 import { useReleerPantalla } from "@/app/(personal)/_material/useReleerPantalla";
 import { EnlaceTransicion } from "@/componentes/ui/navegacion-transicion";
@@ -11,6 +11,7 @@ import type { CirugiaMs } from "@/lib/dominio/quirofano/mi-servicio/tipos";
 import { ETIQUETA_TIEMPO_SALA } from "@/lib/dominio/quirofano/tiempo-sala";
 import { textoDeFalta } from "@/lib/dominio/quirofano/texto-falta";
 import { RUTA_CIERRE } from "@/lib/navegacion/bloques";
+import { BurbujaAlergias } from "../alergias/BurbujaAlergias";
 import { RanuraRequisitos } from "../mesa/RanuraRequisitos";
 import { BotonTurnoCompleto, PasoDuracion } from "../mesa/TiempoDeSala";
 import { diaCortoTitulo, jornadaDeFecha } from "../mesa/util";
@@ -59,6 +60,15 @@ export function FichaMs({ cirugia: c, alCerrar }: { cirugia: CirugiaMs; alCerrar
   const [duracion, setDuracion] = useState(c.duracionMin);
   /** Lo visto del siguiente toque: tocar «+» dos veces seguidas no choca con uno mismo. */
   const vista = useRef(c.duracionMin);
+  // La ficha sigue abierta aunque otra persona cambie el tiempo: no se pierde lo que se está escribiendo.
+  const [leida, setLeida] = useState(c.duracionMin);
+  if (leida !== c.duracionMin) {
+    setLeida(c.duracionMin);
+    setDuracion(c.duracionMin);
+  }
+  useEffect(() => {
+    vista.current = c.duracionMin;
+  }, [c.duracionMin]);
   const sala = l.salas.find((s) => s.id === c.salaId)?.nombre ?? "Sala";
   const nombre = c.paciente.nombre ?? c.paciente.iniciales;
   const viva = c.estadoChip === "programada";
@@ -114,7 +124,12 @@ export function FichaMs({ cirugia: c, alCerrar }: { cirugia: CirugiaMs; alCerrar
     <Modal
       abierto
       alCerrar={alCerrar}
-      titulo={`${nombre}${c.paciente.edad !== null ? ` · ${c.paciente.edad} a` : ""}`}
+      titulo={
+        <>
+          {`${nombre}${c.paciente.edad !== null ? ` · ${c.paciente.edad} a` : ""}`}
+          <BurbujaAlergias alergias={c.alergias} lugar="titulo" />
+        </>
+      }
       descripcion={`${sala} · ${diaCortoTitulo(c.fecha).toLowerCase()} · ${c.turno ? rotuloTurno(c.turno, jornadaDeFecha(c.fecha)) : "fuera de turno"} · ${textoHoras(c.inicioMin, c.finMin)}`}
       acciones={
         <div className="ms-ficha-acc">

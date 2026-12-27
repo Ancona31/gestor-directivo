@@ -105,7 +105,7 @@ export function useChoque(zona?: string | null) {
     }): Promise<R> => {
       clave.current = claveDe(clave.current, [envio, visto], () => crypto.randomUUID());
       const r = await lanzar(visto, clave.current.clave);
-      if (r?.ok) clave.current = null;
+      if (r?.ok || r?.codigo === "conflicto") clave.current = null;
       const c = r && !r.ok ? r.choque : null;
       if (c && c.tipo !== "egresado") {
         const choque: Choque = { ...c, datos: c.datos.slice(0, 1) };

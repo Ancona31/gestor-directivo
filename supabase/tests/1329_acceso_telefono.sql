@@ -28,7 +28,8 @@ begin
   assert pg_temp.tel('eva', '9995550190') = '···· 0190' and pg_temp.esta('eva') = '9995550190';
   assert pg_temp.tel('eva', '9995550191', '9995550100', md5('apagada')::uuid) = '···· 0191' and pg_temp.esta('eva') = '9995550191';
   assert pg_temp.tel('eva', '', '9995550191', gen_random_uuid()) is null and pg_temp.esta('eva') = '-';
-  assert pg_temp.tel('eva', '9995550191', '9995550100', md5('apagada')::uuid) = '···· 0191' and pg_temp.esta('eva') = '-', 'repetida';
+  f := pg_temp.falla($q$select pg_temp.tel('eva', '9995550191', '9995550100', md5('apagada')::uuid)$q$);
+  assert f ->> 'pista' = 'dato_cambio' and f #> '{detalle,datos,0,ahora}' = 'null' and pg_temp.esta('eva') = '-', f::text;
 
   perform pg_temp.proteger(true);
   perform pg_temp.soy('ana');
@@ -72,10 +73,12 @@ begin
   perform pg_temp.soy('mara');
   f := pg_temp.falla($q$select pg_temp.tel('eva', '9995550202', '9995550201')$q$);
   assert f ->> 'pista' = 'dato_cambio' and f #>> '{detalle,datos,0,por,nombre}' = 'Ana Ficticia', f::text;
-  -- La clave: contesta lo mismo sin guardar otra vez.
+  -- La clave: contesta lo mismo sin guardar otra vez; si ya no está lo suyo, choca (1385).
   assert pg_temp.tel('eva', '9995550203', '', c) = '···· 0203';
+  assert pg_temp.tel('eva', '9995550203', '', c) = '···· 0203', 'repetida';
   perform pg_temp.tel('eva', '9995550204', '9995550203');
-  assert pg_temp.tel('eva', '9995550203', '', c) = '···· 0203' and pg_temp.esta('eva') = '9995550204';
+  f := pg_temp.falla(format('select pg_temp.tel(%L, %L, %L, %L)', 'eva', '9995550203', '', c));
+  assert f #>> '{detalle,datos,0,ahora}' = '···· 0204' and f::text !~ '9995550' and pg_temp.esta('eva') = '9995550204', f::text;
   assert pg_temp.falla(format('select pg_temp.tel(%L, %L, %L, %L)', 'eva', '9995550205', '', c)) ->> 'pista' = 'clave_usada';
   assert pg_temp.fila('privado.guardados_recibidos', format('x.clave = %L', c))::text !~ '9995550', 'la clave no guarda el número';
 

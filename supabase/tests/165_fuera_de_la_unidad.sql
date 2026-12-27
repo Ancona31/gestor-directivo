@@ -96,12 +96,12 @@ select app.fecha_merida(now()) is not null;  -- calentar
 do $$
 begin
   assert has_function_privilege('authenticated',
-    'app.fn_sale_de_unidad(uuid, text, public.motivo_salida_unidad, text, timestamptz, uuid, boolean)', 'EXECUTE');
+    'app.fn_sale_de_unidad(uuid, text, public.motivo_salida_unidad, text, timestamptz, uuid, boolean, text)', 'EXECUTE');
   assert has_function_privilege('authenticated', 'app.fn_regreso_a_unidad(uuid, timestamptz, uuid, text, boolean)', 'EXECUTE');
   assert has_function_privilege('authenticated', 'app.fn_deshacer_salida_unidad(uuid, text)', 'EXECUTE');
   assert has_function_privilege('authenticated', 'app.fn_configurar_alerta_fuera(integer)', 'EXECUTE');
   assert not has_function_privilege('anon',
-    'app.fn_sale_de_unidad(uuid, text, public.motivo_salida_unidad, text, timestamptz, uuid, boolean)', 'EXECUTE');
+    'app.fn_sale_de_unidad(uuid, text, public.motivo_salida_unidad, text, timestamptz, uuid, boolean, text)', 'EXECUTE');
   assert not has_function_privilege('anon', 'app.fn_regreso_a_unidad(uuid, timestamptz, uuid, text, boolean)', 'EXECUTE');
   assert not has_function_privilege('authenticated', 'app.salida_unidad_egreso()', 'EXECUTE');
   assert has_table_privilege('authenticated', 'public.salidas_de_unidad', 'SELECT');

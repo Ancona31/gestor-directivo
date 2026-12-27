@@ -135,3 +135,55 @@ test("al quitar grave: la ficha sigue en pie, dice que no se sabe y reintentar l
   // Repetirlo no volvió a escribir en la base.
   expect(await estancia()).toEqual({ grave: false, version });
 });
+
+for (const viewport of [
+  { width: 320, height: 700 },
+  { width: 390, height: 844 },
+  { width: 1280, height: 900 },
+])
+  test(`el aviso no tapa los botones de la hoja, las pestañas ni los títulos, ${viewport.width} px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    const { s, nombre, estanciaId } = await sembrarPaciente();
+    await entrarComoResidente(page, s);
+    await page.goto(`/censo?paciente=${estanciaId}`);
+    const ficha = tarjetaPaciente(page, nombre);
+    const agregar = ficha.getByRole("button", { name: "Agregar pendiente", exact: true });
+    await esperarHidratacion(agregar);
+    await agregar.click();
+    const hoja = page.getByRole("dialog", { name: "Agregar pendiente" });
+    const texto = `Curación de prueba ${s.sufijo}`;
+    await cortarRespuesta(page, (c) => c.includes(texto));
+    await agregarPendiente(hoja, { texto });
+    // En una hoja va arriba: sus botones están abajo.
+    await expect(aviso(page)).toHaveAttribute("data-lugar", "arriba");
+    await expect(aviso(page)).toContainText(nombre);
+    for (const b of await hoja
+      .getByRole("button")
+      .filter({ hasText: /^Agregar$/ })
+      .all())
+      await b.click({ trial: true });
+
+    // En la página, abajo, sobre las pestañas; también al cambiar de pantalla sin recargar.
+    await page.keyboard.press("Escape");
+    await expect(hoja).toBeHidden();
+    await page.keyboard.press("Escape");
+    await expect(ficha).toHaveCount(0);
+    const nav = page.locator("nav").filter({ visible: true }).first();
+    for (const donde of ["Resumen", "Censo"]) {
+      const enlace = nav.getByRole("link", { name: new RegExp(`^${donde}`) }).first();
+      await enlace.click();
+      await expect(page).toHaveURL(donde === "Censo" ? /\/censo/ : /\/hoy/);
+      await expect(aviso(page)).toHaveAttribute("data-lugar", "abajo");
+      await expect(aviso(page)).toBeInViewport({ ratio: 1 });
+      const titulo = page.getByRole("heading", { level: 1 }).filter({ visible: true }).first();
+      const a = (await aviso(page).boundingBox())!;
+      const t = (await titulo.boundingBox())!;
+      expect(a.y).toBeGreaterThan(t.y + t.height);
+      for (const l of await nav.getByRole("link").filter({ visible: true }).all())
+        await l.click({ trial: true });
+    }
+    await aviso(page).getByRole("button", { name: "Cerrar" }).click();
+    await expect(aviso(page)).toHaveCount(0);
+  });

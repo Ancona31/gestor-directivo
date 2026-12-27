@@ -1,6 +1,6 @@
 # Quirófano · orden de trabajo de la fase 1 (pedido 2026-12-26-22)
 
-Sobre las 116 funciones de Quirófano de `scripts/guardados-permitidos.json` (115 después del PR 1). **14 PR.** Migraciones 1361 a 1363 y 1376 a 1380 (ya con su número final); las demás, provisionales hasta 1479.
+Sobre las 116 funciones de Quirófano de `scripts/guardados-permitidos.json` (115 después del PR 1). **14 PR.** Migraciones 1361 a 1363 (ya con su número final) y provisionales hasta 1479.
 Orden: lo que pierde información, «Deshacer» que pisa, lo que rechaza de más, y al final lo de poco efecto o que solo pide un comentario.
 **R** = reproducido en `guardados_quirofano.sh`; **L** = leído en el código. M = Mi servicio, C = Colegiada, A = Ajustes. «Comparte»: con qué otro módulo.
 En cada PR: lo visto y la clave desde la pantalla, tarjeta de choque, dos personas a la vez, vecina, y quitar función y caso de las listas. Todo apagado.
@@ -20,11 +20,11 @@ A. Ficha, códigos y cola: piezas 1, 2 y 3 (PR 257). B. Ajustes: 4, 5, 11 y fest
 **PR 3 · Orden de la cola (1363)** · R
 - `fn_ordenar_cola`. M, computadora y teléfono. Comparte: nada. Riesgo bajo: el orden es un solo dato; si otro lo movió, choca.
 
-**PR 4 · Horario, reglas y nombre de la sala (1376)** · R (6 casos)
+**PR 4 · Horario, reglas y nombre de la sala (1463)** · R (6 casos)
 - `fn_mesa_guardar_horario`, `fn_mesa_guardar_reglas`, `fn_guardar_sala`. A: Salas y horario. Comparte: nada.
 - Riesgo alto: cambia los lugares de todo el hospital; se compara turno por turno y falta el renglón que apartar la primera vez.
 
-**PR 5 · Servicios del hospital y vigencias (1377)** · R (4 casos)
+**PR 5 · Servicios del hospital y vigencias (1464)** · R (4 casos)
 - `fn_elegir_servicios_hospital` (lista: suma y quita), `fn_guardar_servicio_hospital`, `fn_mesa_guardar_servicio`, `fn_configurar_vigencias_externa`.
 - A: Servicios, Vigencias. Comparte: `configuracion_servicio` con Piso y Acceso (su versión sube con cualquier ajuste). Riesgo medio.
 
@@ -40,33 +40,33 @@ A. Ficha, códigos y cola: piezas 1, 2 y 3 (PR 257). B. Ajustes: 4, 5, 11 y fest
 - C: Enlace y actas. Riesgo medio: cambiar el enlace deja sin entrar a quien tenía el anterior. Depende de la 1334, que cambia el enlace.
 
 ## 2. «Deshacer» que pisa
-**PR 9 · Mover en Mi servicio (1472)** · R todas, también que dos personas a la vez se esperen entre sí y una falle · hecho en `qx-fase1-mover`, con pantallas
+**PR 9 · Mover en Mi servicio (1564)** · R todas, también que dos personas a la vez se esperen entre sí y una falle · hecho en `qx-fase1-mover`, con pantallas
 - `fn_ms_mover`, `fn_ms_desprogramar`, `fn_ms_ordenar_turno`, `fn_ms_duracion`, `fn_ms_programar`, `fn_ms_reprogramar`, `fn_ms_prestar`, `fn_ms_recuperar`.
 - M completo. Riesgo alto: una cirugía recorre a las demás y sube su versión; lo visto es el lugar, no la versión. También quita el rechazo de más «tiempo y mover».
 - Comparte: nada; Piso solo lleva a Mi servicio para programar, pero la cama y el estado del paciente cambian con esto. Partirlo en dos si pasa de lo revisable: mover/tiempo y prestar/ordenar.
 
-**PR 10 · Mover en la mesa (1473)** · R mover, tiempo y regresar a la cola; subir y adelantar no pierden nada · hecho en `qx-fase1-mover`, con pantallas
+**PR 10 · Mover en la mesa (1565)** · R mover, tiempo y regresar a la cola; subir y adelantar no pierden nada · hecho en `qx-fase1-mover`, con pantallas
 - `fn_mesa_mover`, `fn_mesa_liberar`, `fn_mesa_duracion`, `fn_mesa_apartar`, `fn_mesa_apartar_lote`, `fn_mesa_subir`, `fn_mesa_adelantar`.
 - C, computadora y teléfono. Entre servicios distintos. Riesgo alto, igual que el 9.
 
-**PR 11 · Días, servicios y cierres de la sala (1378)** · R (3 casos); «Restaurar sala», L
+**PR 11 · Días, servicios y cierres de la sala (1465)** · R (3 casos); «Restaurar sala», L
 - `fn_mesa_guardar_dias_sala`, `fn_mesa_guardar_permitidos`, `fn_mesa_devolver_tramos`, `fn_quitar_sala`, `fn_ms_restaurar_sala`, `fn_ms_cerrar_fecha`, `fn_ms_quitar_cierre`, `fn_ms_ofrecer`.
 - A: Salas. Deshacer los servicios son hoy dos pasos: van en uno. También quita el rechazo de más de los días. Riesgo medio.
 
 ## 3. Rechaza de más
-**PR 12 · Junta, pendientes y festivos (1471; festivos, 1378)** · R hora de la junta; L lo demás
+**PR 12 · Junta, pendientes y festivos (1471; festivos, en la de Ajustes, 1465)** · R hora de la junta; L lo demás
 - `fn_guardar_junta`, `fn_mover_junta`, `fn_quitar_junta`, `fn_pausar_colegiada`, `fn_editar_pendiente`, `fn_quitar_pendiente`, `fn_restaurar_pendiente`, `fn_guardar_festivo`, `fn_anular_festivo`.
 - C: configuración y pendientes; A: Festivos. Riesgo bajo.
 
 ## 4. Poco efecto o solo un comentario
-**PR 13 · Decisiones de una vez (1472)** · L: «gana el primero»; revisar que al segundo se le diga qué quedó y quién
+**PR 13 · Decisiones de una vez (número por pedir)** · L: «gana el primero»; revisar que al segundo se le diga qué quedó y quién
 - Cierre: `fn_cerrar_cirugia`, `fn_suspender`, `fn_anular_cierre`, `fn_destino_tras_cirugia`, `fn_reprogramar`, `fn_ligar_cirugia`.
 - Mesa: `fn_mesa_autorizar`, `fn_mesa_decidir`, `fn_mesa_no_listo`, `fn_mesa_pedir_lugar`, `fn_mesa_responder_peticion`, `fn_mesa_responder_propuesta`, `fn_mesa_presente`, `fn_mesa_llegue`, `fn_mesa_liberar_oficial`, `fn_mesa_version_oficial`.
 - Ciclo: `fn_abrir_ciclo`, `fn_iniciar_junta`, `fn_cerrar_colegiada`, `fn_programar_pendiente`, `fn_solicitar_pendiente`, `fn_regresar_a_pendientes`, `fn_quitar_persona_colegiada` (llama a `fn_baja_colegiada`, de Acceso), `fn_quitar_servicio_hospital`.
 - Consulta externa: `fn_renovar_estudio_externa`, `fn_retirar_externa`.
 - **Comparte con Piso** el cierre y `fn_ligar_cirugia` (la llama `fn_urgencia_del_ingreso`). Riesgo medio por el cierre: si alguna pierde algo, sube a la parte 1 con su caso.
 
-**PR 14 · Solo comentario `guardado: …` (1473)** · riesgo bajo; antes de escribirlo se lee cada función
+**PR 14 · Solo comentario `guardado: …` (número por pedir)** · riesgo bajo; antes de escribirlo se lee cada función
 - «Solo agrega» y con clave: `fn_anotar_pendiente`, `fn_solicitar_externa`, `fn_solicitar_urgencia`, `fn_generar_anexo`, `fn_emitir_hoja_del_dia`, `fn_emitir_hojas_quirurgicas`, `fn_reimprimir_hoja_quirurgica`, `fn_paquete_urgencia`.
 - «Solo agrega»: `fn_agregar_personas_colegiada` (llama a una de Acceso), `fn_mesa_agregar_apoyo`, `fn_mesa_servicio_otro`, `fn_reservar_archivo_externa`. «Repetirla deja lo mismo»: `fn_estrenar_quirofano`, `fn_mesa_avisos_vistos`.
 - Ninguna pantalla las llama: `fn_programar`, `fn_mover_programacion`, `fn_recorrer`, `fn_intercambiar`, `fn_desprogramar`, `fn_deshacer_cambio`, `fn_guardar_excepcion`, `fn_anular_excepcion`, `fn_guardar_semana_tipo`, `fn_guardar_turnos`, `fn_marcar_asistencia`, `fn_anotar_suspendida`, `fn_anular_suspendida`, `fn_cancelar_colegiada`, `fn_cargar_colegiada`, `fn_mover_colegiada`, `fn_recorrer_colegiada`, `fn_intercambiar_colegiada`, `fn_solicitar_cambio`, `fn_resolver_cambio`.

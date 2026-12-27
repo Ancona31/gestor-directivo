@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { EstadoVacio, Icono, Pantalla, PildoraDelMarco, clasesBoton } from "@/componentes/ui";
+import { EstadoVacio, Icono, Pantalla, HuecoDePildora, clasesBoton } from "@/componentes/ui";
 import { EnlaceTransicion } from "@/componentes/ui/navegacion-transicion";
 import {
   puedeSolicitarExterna,
@@ -86,11 +86,7 @@ async function Contenido({
           solicitaExterna={puedeSolicitarExterna(quien.tipo)}
           programarInicial={programar}
           rutaAjustes={quien.esJefe ? grupoQuirofano("salas").href : null}
-          inicioBarra={
-            <span className="contents md:hidden">
-              <PildoraDelMarco />
-            </span>
-          }
+          inicioBarra={<HuecoDePildora />}
           urgencias={
             urgencias ? (
               <BotonUrgencias

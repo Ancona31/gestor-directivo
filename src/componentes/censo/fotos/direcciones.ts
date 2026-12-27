@@ -19,22 +19,48 @@ const pedirDireccion = crearLote<Direccion>(
   { tope: TOPE_ARCHIVOS_POR_PETICION },
 );
 
+/** Para archivos grandes: cuánto va, y dejar de bajarlo si se cierra. */
+export interface OpcionesDeBajada {
+  alAvanzar?: (bytes: number) => void;
+  senal?: AbortSignal;
+}
+
 const NO_ABRE = "No se pudo abrir el archivo. Revisa la conexión y reintenta.";
 
 /** Baja el archivo de su dirección. Nunca de caché: vence en 60 s y es clínico. */
-export async function bajarDe(url: string): Promise<Blob> {
-  const resp = await fetch(url, { cache: "no-store" }).catch(() => null);
+export async function bajarDe(
+  url: string,
+  { alAvanzar, senal }: OpcionesDeBajada = {},
+): Promise<Blob> {
+  const resp = await fetch(url, { cache: "no-store", signal: senal }).catch(() => null);
   if (!resp?.ok) throw new FallaDeLectura(NO_ABRE);
-  return resp.blob().catch(() => {
+  return (alAvanzar && resp.body ? contando(resp, resp.body, alAvanzar) : resp.blob()).catch(() => {
     throw new FallaDeLectura(NO_ABRE);
   });
 }
 
+async function contando(
+  resp: Response,
+  cuerpo: ReadableStream<Uint8Array<ArrayBuffer>>,
+  alAvanzar: (bytes: number) => void,
+) {
+  const partes: Uint8Array<ArrayBuffer>[] = [];
+  let bytes = 0;
+  const lector = cuerpo.getReader();
+  for (;;) {
+    const { done, value } = await lector.read();
+    if (done) break;
+    partes.push(value);
+    alAvanzar((bytes += value.length));
+  }
+  return new Blob(partes, { type: resp.headers.get("content-type") ?? "" });
+}
+
 /** Abre el archivo (dirección firmada de vida corta, registrada) y lo trae a memoria. */
-export async function bajarAdjunto(archivoId: string): Promise<Blob> {
+export async function bajarAdjunto(archivoId: string, o?: OpcionesDeBajada): Promise<Blob> {
   const d = await pedirDireccion(archivoId);
   if (!d) throw new FallaDeLectura("Este archivo ya no está disponible.");
-  return bajarDe(d.url);
+  return bajarDe(d.url, o);
 }
 
 /** Volver a enseñar algo que ya está en memoria: su lectura «ver», sin firmar ni bajar nada. */

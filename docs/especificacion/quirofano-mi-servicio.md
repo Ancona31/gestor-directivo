@@ -29,7 +29,7 @@
   pasar se ven en el acto con «Actualizando…» (sin poder tocarlas) mientras se vuelven a leer.
 - **Orden de la cola:** Piso, sugerido: cadera con reloj, mayor estancia, niños y mayores; los detenidos al
   final. «Acomodar» (o arrastrar, con la cola fija) la ordena a mano y se guarda para el servicio («A mano»);
-  «Volver al sugerido» lo quita. Suspendidas: fecha, causa y qué falta; no las que quitó un egreso (1369).
+  «Volver al sugerido» lo quita. Suspendidas: fecha, causa y qué falta; no las que quitó un egreso (1485).
 - **Cambió después de publicar:** lápiz en la cirugía (con su burbuja), además del aviso del Día.
 - Es directo: sin junta ni autorización, también con la junta abierta. No se pasa del fin aprovechable.
 - El código se pide en el mismo paso. Festivo, «sin protocolo completo» y laboratorios alterados piden
@@ -41,8 +41,20 @@
   (`material-de-osteosintesis.md` §7 ter). «Elegir material» sale también en la cola cuando es lo que detiene; «Retirar de la cola», al tomar una
   de consulta externa.
 - Médicos de base y residentes ven; programan la jefatura y su suplente.
+- **Alergias** (maqueta aprobada por Ángel, dic-2026): la burbuja del Censo de Piso (18 px) en Día, Semana,
+  Mes de teléfono y la franja «En la colegiada», junto a la hora; en el detalle, al final del nombre; en
+  «Cirugías» de un servicio, junto a la hora (tabla) o al final del nombre (teléfono). El Mes de computadora
+  solo cuenta: no lleva. Rojo «!»: tiene, y al tocarla salen todas; naranja «?»: sin preguntar, o «sin alergias» de antes sin confirmar («Por confirmar», con el día en que se contestó: su pregunta está abierta en Piso o el paciente no está internado; cuenta su internamiento abierto aunque la cirugía no esté ligada); «s/d»: sin
+  internamiento, o no se pudo leer (lo dice); escudo gris: sin alergias conocidas. Un hueco solo quiere decir
+  «aquí no se muestra» (las suspendidas y canceladas en renglón chico de computadora las dicen en su aviso).
+  - No mueve ni tapa nada: si no cabe junto a la hora, va tras las etiquetas; si no, al hueco más cercano.
+  - Tocar fuera solo la cierra; tocarla no abre la cirugía; arrastrar desde ella mueve la tarjeta y la quita.
+  - Solo las del propio servicio, con sus permisos de siempre: las de otro no viajan al navegador. No salen en
+    «Cirugías» de quien modera (se proyecta), en el enlace ni en papel. En la colegiada:
+    `quirofano-colegiada-mesa.md` §13.
+  - Se contesta en Piso; si cambia ahí, la burbuja cambia sola.
 
-### Dos personas a la vez (1472, con el interruptor de guardados encendido)
+### Dos personas a la vez (1564, con el interruptor de guardados encendido)
 
 - Se compara el lugar que se veía, no la versión: que una se recorra porque movieron otra, o que le cambien el tiempo, no estorba
   para moverla. Sin choque, los mismos toques.

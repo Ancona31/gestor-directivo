@@ -39,6 +39,8 @@ export interface OpcionesVigilante {
   /** Pregunta el estado sin contar como uso. */
   leer: () => Promise<Respuesta>;
   alBloquear: () => void;
+  /** Vencida y sin respuesta dos veces: se tapa; si al volver la red sigue vigente, se destapa. */
+  alNoSaber: () => void;
   ahora?: () => number;
 }
 
@@ -47,6 +49,7 @@ export function crearVigilante({
   latir,
   leer,
   alBloquear,
+  alNoSaber,
   ahora = Date.now,
 }: OpcionesVigilante) {
   let ultimoUso = ahora();
@@ -81,7 +84,7 @@ export function crearVigilante({
    * Aquí ya se cumplió el tiempo: se confirma con el servidor. Si sigue vigente es que la persona
    * está usando otra pestaña (o el último latido llegó con retraso): no se saca a nadie y se vuelve
    * a preguntar en la siguiente revisión, así que se bloquea en cuanto la base lo haga. Sin
-   * respuesta dos veces seguidas, se bloquea igual: ante la duda, cerrado.
+   * respuesta dos veces seguidas, se tapa igual: ante la duda, cerrado.
    */
   async function confirmar() {
     if (preguntando) return;
@@ -91,7 +94,7 @@ export function crearVigilante({
     if (detenido) return;
     if (r === null) {
       sinRespuesta += 1;
-      if (sinRespuesta >= 2) bloquear();
+      if (sinRespuesta >= 2) alNoSaber();
       return;
     }
     sinRespuesta = 0;

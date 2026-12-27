@@ -8,8 +8,8 @@
  *   - El CÓDIGO del catálogo: es lo que estandariza la estadística (qué se opera, quién opera).
  *     Su nombre oficial vive UNA vez en el catálogo y se obtiene por el código; no se copia.
  *   - El COMPLEMENTO: lo que escribe el médico para identificarlo («Estenosis L4-L5 Schizas C»).
- *     Opcional; empieza vacío y nada se escribe solo en él. Lo que se tecleó en la búsqueda se
- *     OFRECE con un toque («También escribiste: …»).
+ *     Obligatorio (1136). Desde el 26-dic lo que se tecleó en la búsqueda ya queda puesto, listo
+ *     para seguir escribiendo (complemento-escrito.ts), y puede ser igual al nombre del código.
  * Lo que se muestra: código + complemento; sin complemento, código + nombre del catálogo.
  */
 
@@ -34,7 +34,10 @@ export interface OpcionCie {
    * (procedimientos del servicio). Es lo que se ve al elegir, para confirmar el código.
    */
   nombreCatalogo?: string;
-  /** CIE-10: el diagnóstico lleva lado (cat_diagnosticos.admite_lado) y se pregunta. */
+  /**
+   * CIE-10: cat_diagnosticos.admite_lado, la marca con la que Piso pregunta el lado. Quirófano no
+   * pregunta: avisa con su propia lista (codigos-con-lado.ts).
+   */
   admiteLado?: boolean;
   /** CIE-9: viene del catálogo de procedimientos del servicio (con su nombre de siempre). */
   delServicio?: boolean;
@@ -125,43 +128,6 @@ export interface CodigoYComplemento {
   texto: string;
 }
 
-/**
- * Elegir (o cambiar) el código: el código y su nombre pasan a ser los de la opción, siempre. El
- * complemento es del médico y se queda como está (también al cambiar de código), con UNA
- * excepción: si es idéntico al nombre del catálogo del código anterior, era ese nombre y no un
- * complemento, y se vacía; así nunca queda un código con el nombre de otro.
- */
-export function trasElegir(actual: CodigoYComplemento, opcion: OpcionCie): CodigoYComplemento {
-  const anterior = actual.codigo;
-  const era =
-    anterior &&
-    anterior.codigo !== opcion.codigo &&
-    textoComparable(actual.texto) !== "" &&
-    (textoComparable(actual.texto) === textoComparable(nombreDelCatalogo(anterior)) ||
-      textoComparable(actual.texto) === textoComparable(anterior.descripcion));
-  return { codigo: opcion, texto: era ? "" : actual.texto };
-}
-
-/**
- * Lo que se OFRECE para el complemento tras elegir: lo que se tecleó en la búsqueda («RAFI de
- * radio distal»), salvo que sea un código, que diga lo mismo que el nombre OFICIAL del código o
- * que ya esté en el complemento. Vacío = nada que ofrecer. Nunca se escribe solo: se añade con un
- * toque. El nombre común de la lista del servicio («Artroplastia total de rodilla») SÍ se ofrece:
- * es como lo dice el médico (1136: la lista solo ayuda a encontrar el código).
- */
-export function escritoParaOfrecer(
-  opcion: OpcionCie,
-  escrito: string,
-  complemento: string,
-): string {
-  const e = escrito.replace(/\s+/g, " ").trim();
-  const ce = textoComparable(e);
-  if (!ce || pareceCodigoCie(e)) return "";
-  if (ce === textoComparable(nombreDelCatalogo(opcion))) return "";
-  if (textoComparable(complemento).includes(ce)) return "";
-  return e;
-}
-
 /** El complemento con lo ofrecido añadido al final (una vez y sin pasar del tope). */
 export function complementoConOfrecido(actual: string, ofrecido: string, maximo: number): string {
   const a = actual.trim();
@@ -198,12 +164,12 @@ export function claveOpcion(o: OpcionCie): string {
 
 /**
  * El complemento de un código elegido, con la regla común (src/lib/dominio/complemento.ts):
- * obligatorio y no igual al nombre oficial del código. Sin código, null (lo que falta es el código).
+ * obligatorio, de 3 a 300 letras. Sin código, null (lo que falta es el código).
  */
 export function errorComplementoDe(
   catalogo: CatalogoCie,
   valor: { codigo: OpcionCie | null; texto: string },
 ): string | null {
   if (!valor.codigo) return null;
-  return errorComplemento(catalogo, valor.texto, [nombreDelCatalogo(valor.codigo)]);
+  return errorComplemento(catalogo, valor.texto);
 }

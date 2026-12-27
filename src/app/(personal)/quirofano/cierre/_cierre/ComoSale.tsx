@@ -2,15 +2,18 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { Boton, Icono } from "@/componentes/ui";
+import { Aviso, Boton, Icono } from "@/componentes/ui";
 import type { CierreBd } from "@/lib/datos/quirofano/cierre";
+import type { SalidaQueQuedo } from "@/lib/datos/quirofano/cierre-operaciones";
 import {
   RAZONES_EVOLUCION,
   SALIDAS_OPERADO,
   faltaSale,
+  motivoDeSalida,
   nombreDeLoQueFalta,
   type ComoSale as ValorComoSale,
 } from "@/lib/dominio/quirofano/cierre";
+import { quienYCuando } from "@/lib/dominio/guardado";
 import { SIN_SABER_SI_SE_GUARDO } from "@/lib/dominio/quirofano/sin-respuesta";
 import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
 import { comoSaleAccion } from "@/lib/servidor/quirofano/cierre";
@@ -110,12 +113,29 @@ export function PreguntasSale({
   );
 }
 
+/** «Lo dijo Ana López · 10:42, hace 2 min». */
+function textoDeOtra(otra: NonNullable<SalidaQueQuedo["otra"]>, zona: string): string {
+  const { por, en } = otra;
+  const quien = por ? (por.tu ? "Lo dijiste tú" : `Lo dijo ${por.nombre}`) : null;
+  return [quien, quienYCuando({ por: null, en }, zona)].filter(Boolean).join(" · ");
+}
+
 /**
  * Cirugía ya cerrada de un internado sin salida del operado (las que se cerraron antes de que el
- * cierre lo preguntara): solo «¿Cómo sale?» y Guardar. Se guarda con la salida del operado de Piso
- * (`app.fn_salida_operado`), a nombre de quien la llena; Piso ya no la pide.
+ * cierre lo preguntara): solo «¿Cómo sale?» y Guardar. Se guarda como la salida del operado de Piso
+ * (`app.fn_como_sale`), a nombre de quien la llena; Piso ya no la pide. Si otra persona ya dijo otra
+ * cosa, queda la suya y aquí se dice cuál, de quién y cuándo.
  */
-export function ComoSale({ c, nombre }: { c: CierreBd; nombre: string | null }) {
+export function ComoSale({
+  c,
+  nombre,
+  pendiente,
+}: {
+  c: CierreBd;
+  nombre: string | null;
+  /** Le falta la salida. Ya dicha no se pinta nada, salvo el aviso de que quedó la de otra persona. */
+  pendiente: boolean;
+}) {
   const router = useRouter();
   const [, iniciar] = useTransition();
   const [e, setE] = useState<ValorComoSale>({ sale: null, razon: null, razonTexto: "" });
@@ -125,6 +145,8 @@ export function ComoSale({ c, nombre }: { c: CierreBd; nombre: string | null }) 
   const [listo, setListo] = useState<{
     sale: string;
     motivo: string | null;
+    /** «Lo dijo Ana López · 10:42, hace 2 min», si quedó otra cosa y no lo que se mandó. */
+    otra: string | null;
     resultado: DesenlaceResultado;
   } | null>(null);
   const resultado = useResultadoPosquirurgico();
@@ -145,25 +167,50 @@ export function ComoSale({ c, nombre }: { c: CierreBd; nombre: string | null }) 
     // 1129: el resultado posquirúrgico, después de la salida y sin deshacerla.
     const d = await resultado.guardar(c.cirugia_id);
     setGuardando(false);
-    setListo({ sale: r.sale, motivo: r.motivo, resultado: d });
+    setListo({
+      sale: r.sale,
+      motivo: r.motivo,
+      otra: r.otra && textoDeOtra(r.otra, c.zona),
+      resultado: d,
+    });
     // Si las fotos fallaron, sin refrescar: el aviso y «Reintentar las fotos» se quedan a la vista.
     if (d.tipo !== "fallo") iniciar(() => router.refresh());
   }
 
+  if (!pendiente && !listo?.otra) return null;
+
   if (listo) {
     const rr = renglonResultado(listo.resultado);
+    const texto = (sale: string | null) =>
+      SALIDAS_OPERADO.find((o) => o.clave === sale)?.texto ?? sale;
+    const quedo = [texto(listo.sale), listo.motivo].filter(Boolean).join(" · ");
     return (
       <>
+        {listo.otra ? (
+          <Aviso
+            tono="atencion"
+            className="mt-3"
+            anunciar="urgente"
+            titulo={`Ya estaba dicho: ${quedo}`}
+          >
+            <p>{listo.otra}</p>
+            <p>
+              Lo tuyo no se guardó: {[texto(e.sale), motivoDeSalida(e)].filter(Boolean).join(" · ")}
+            </p>
+          </Aviso>
+        ) : null}
         <div className="cz-grp mt-3" data-como-sale-listo="">
-          <div className="cz-set">
-            <span className="cz-mi" aria-hidden="true">
-              <Icono nombre="cheque" tamano={16} />
-            </span>
-            <span className="cz-k">
-              Sale: {SALIDAS_OPERADO.find((o) => o.clave === listo.sale)?.texto ?? listo.sale}
-              <small>{listo.motivo ?? "Queda registrado en Piso"}</small>
-            </span>
-          </div>
+          {listo.otra ? null : (
+            <div className="cz-set">
+              <span className="cz-mi" aria-hidden="true">
+                <Icono nombre="cheque" tamano={16} />
+              </span>
+              <span className="cz-k">
+                Sale: {texto(listo.sale)}
+                <small>{listo.motivo ?? "Queda registrado en Piso"}</small>
+              </span>
+            </div>
+          )}
           <div className="cz-set" data-resultado-listo={listo.resultado.tipo}>
             <span className="cz-mi" data-tono={rr.icono === "error" ? "rojo" : undefined}>
               <Icono nombre={rr.icono} tamano={16} />

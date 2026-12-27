@@ -11,6 +11,7 @@ import {
   Icono,
   Insignia,
   Interruptor,
+  useVisto,
 } from "@/componentes/ui";
 import { normalizarConsulta } from "@/lib/material/claves";
 import {
@@ -36,7 +37,9 @@ import {
   leerGruposDisponibles,
 } from "./acciones";
 import { useAntesDeAplicar } from "./PedidosQueCambian";
+import type { Resultado } from "@/lib/datos/material/comun";
 import type { GrupoParaContrato } from "@/lib/datos/material/contratos";
+import { esViejo } from "@/lib/material/guardado";
 import type { ContratoParaGrupos } from "./FichaEmpresa";
 import { FormContrato, FormProveedor, Grupo } from "./piezas";
 import type { ContratoParaExcel } from "./SubirExcel";
@@ -114,6 +117,13 @@ export function AltaContrato({
   const [elegidos, setElegidos] = useState<Record<string, { pasar: boolean }>>({});
   const [nuevos, setNuevos] = useState<GrupoNuevo[]>([]);
   const { guardar, ocupado, avisos } = useCambios();
+  // Agregar no pisa nada: solo la clave, para que repetirlo por mala señal no lo agregue dos veces.
+  const { clave, guardado } = useVisto("alta", {});
+  // Ya se había agregado y alguien lo quitó: agregarlo de nuevo es otro guardado.
+  const conClaveNueva = <T,>(r: Resultado<T>) => {
+    if (esViejo(r)) guardado({});
+    return r;
+  };
   const { antesDeAplicar, revisando, dialogo } = useAntesDeAplicar();
 
   const errorProveedor = errorDeProveedor(proveedor);
@@ -161,7 +171,10 @@ export function AltaContrato({
           modo.tipo === "nuevo" ? proveedor : null,
           contrato,
           [],
-        ).catch(siFallaLaAccion(SIN_CONEXION)),
+          clave([proveedor, contrato]),
+        )
+          .then(conClaveNueva)
+          .catch(siFallaLaAccion(SIN_CONEXION)),
       (f) => {
         const c = f.contratos.find((x) => x.numero === numero);
         if (c) alSubirExcel(f, { id: c.id, version: c.version, numero: c.numero, anio: c.anio });
@@ -204,14 +217,23 @@ export function AltaContrato({
     guardar(
       () =>
         (modo.tipo === "grupos"
-          ? agregarGrupos(modo.contrato.id, modo.empresaId, lista, modo.contrato.version)
+          ? agregarGrupos(
+              modo.contrato.id,
+              modo.empresaId,
+              lista,
+              modo.contrato.version,
+              clave(lista),
+            )
           : agregarContrato(
               modo.tipo === "contrato" ? modo.empresaId : null,
               modo.tipo === "nuevo" ? proveedor : null,
               contrato,
               lista,
+              clave([proveedor, contrato, lista]),
             )
-        ).catch(siFallaLaAccion(SIN_CONEXION)),
+        )
+          .then(conClaveNueva)
+          .catch(siFallaLaAccion(SIN_CONEXION)),
       (f) => {
         alGuardado(
           f,

@@ -6,10 +6,12 @@ import {
   anularSuplencia,
   asignarGuardia,
   cambiarRotacion,
+  crearGuardia,
   guardarDias,
   nombrarSuplente,
   type SesionJefe,
 } from "./operaciones";
+import { CHOQUE } from "./comun";
 import { resolverSolicitudes } from "./solicitudes";
 
 /** Guardados de personas con la regla común: qué se manda, qué se devuelve y cómo llega un choque. */
@@ -92,6 +94,34 @@ describe("guardados de personas", () => {
         choque: { tipo: "cambio", datos: [{ por: { nombre: "Ana Ficticia" } }] },
       });
     }
+  });
+
+  it("lo que ya se retiró: sin tarjeta, dice quién y cuándo, se refresca y se avisa que ya cambió", async () => {
+    const yaNo = (details?: string): Error => ({
+      code: "PT409",
+      message: "x",
+      hint: "conflicto_version",
+      details,
+    });
+    const por = { nombre: "Beto Ficticio", tipo: "residente", grado: "R3", tu: false };
+    const e = yaNo(JSON.stringify({ por, en: new Date(Date.now() - 120_000).toISOString() }));
+    const residente = { nombre: "Nuevo Ficticio", grado: "R1", guardiaId: "g1" } as const;
+    const casos = [
+      await altaMedicoBase(sesion(null, e).s, { nombre: "Nuevo Ficticio", matricula: "1376001" }),
+      await altaResidente(sesion(null, e).s, residente),
+      await guardarDias(sesion(null, e).s, "m1", "quirofano", [1]),
+      await nombrarSuplente(sesion(null, e).s, "m1", "2027-01-10", "2027-01-12"),
+      await crearGuardia(sesion(null, e).s, "D", "c1"),
+    ];
+    for (const r of casos) {
+      expect(r.refrescar).toBe(true);
+      expect(r.resultado).toMatchObject({ ok: false, viejo: true });
+      expect(!r.resultado.ok && r.resultado.error).toMatch(
+        /^Alguien cambió esto al mismo tiempo \(R3 .*hace 2 min\)\. Se recargó/,
+      );
+    }
+    const sinQuien = await altaResidente(sesion(null, yaNo("")).s, residente);
+    expect(sinQuien.resultado).toEqual({ ok: false, error: CHOQUE, viejo: true });
   });
 
   it("días: una sola llamada; devuelve los que había y los que quedaron", async () => {

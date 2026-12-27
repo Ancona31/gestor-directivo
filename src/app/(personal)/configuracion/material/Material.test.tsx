@@ -41,6 +41,7 @@ const ficha: Ficha = {
   oculta: false,
   version: 0,
   equivalentes: [],
+  distintas: [],
 };
 const nada = () => {};
 

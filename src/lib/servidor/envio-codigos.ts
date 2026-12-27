@@ -831,6 +831,7 @@ export async function mensajesParaCompartir(
         codigo: d.codigo,
         tipo: d.tipo,
         venceEn: d.venceEn,
+        zona: d.zona,
       }),
     };
   });

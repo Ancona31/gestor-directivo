@@ -93,6 +93,22 @@ export async function revocarSesion(sesionId: string, nuevaId: string): Promise<
 }
 
 /**
+ * Lo mismo, cuando ya entró quien sigue: dos intentos y nunca falla. Si no se pudo cerrar, quien entró
+ * no tiene nada que hacer; queda en el registro del servidor, con la sesión que siguió abierta.
+ */
+export async function cerrarSesionAnterior(sesionId: string, nuevaId: string): Promise<void> {
+  const cerrarla = () => revocarSesion(sesionId, nuevaId);
+  await cerrarla()
+    .catch(cerrarla)
+    .catch((e: unknown) =>
+      console.error(
+        `La sesión anterior de este equipo sigue abierta (${sesionId}):`,
+        e instanceof Error ? e.message : e,
+      ),
+    );
+}
+
+/**
  * Borra un usuario anónimo de Auth que no llegó a tener sesión de dispositivo (canje
  * fallido). No toca tablas de la app.
  */

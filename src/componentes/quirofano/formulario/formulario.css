@@ -3,6 +3,12 @@
  * todo lo ancho y sin transparencia. Es `sticky` y ocupa su lugar en la columna: al llegar al final
  * no queda nada debajo, y lo que se enfoca se detiene antes de ella (scroll-padding).
  */
+/* En computadora la barra flota sobre la página: lo que se enfoca también se detiene antes de ella. */
+@media (min-width: 768px) {
+  html:has(.bf) {
+    scroll-padding-bottom: calc(var(--alto-bf, 5rem) + 2rem);
+  }
+}
 @media (max-width: 767px) {
   html:has(.bf) {
     scroll-padding-block: calc(var(--zona-superior, 0px) + 4.5rem) calc(var(--alto-bf, 5rem) + 1rem);

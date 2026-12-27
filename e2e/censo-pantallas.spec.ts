@@ -162,7 +162,7 @@ test("pedir con un toque, recabar, cerrar y deshacer (0401)", async ({ page }) =
   await expect.poll(async () => (await solicitud("labs_prequirurgicos")).length).toBe(0);
   await expect(page.getByRole("button", { name: "Laboratorios: 1" })).toBeVisible();
 
-  // Desde la ficha del censo (teléfono): ECG pedido sin hoja → «Recabar» → «Ya está».
+  // Desde la ficha del censo (teléfono): ECG pedido sin hoja → «Recabar» → su hoja de fotos → «Ya está, sin foto».
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/censo");
   await page.getByRole("button", { name: /Paciente Prueba E2E Pantallas/ }).click();
@@ -175,8 +175,8 @@ test("pedir con un toque, recabar, cerrar y deshacer (0401)", async ({ page }) =
   const recabar = ficha.getByRole("button", { name: "Cerrar: Recabar electrocardiograma" });
   await expect(recabar).toBeVisible({ timeout: 15_000 });
   await recabar.click();
-  const cierre = page.getByRole("dialog", { name: "Recabar electrocardiograma" });
-  await cierre.getByRole("button", { name: "Ya está" }).click();
+  const cierre = page.getByRole("dialog", { name: "Electrocardiograma", exact: true });
+  await cierre.getByRole("button", { name: "Ya está, sin foto" }).click();
   await expect.poll(async () => (await abiertos(estanciaId, "ecg")).length).toBe(0);
   await expect(recabar).toHaveCount(0);
 

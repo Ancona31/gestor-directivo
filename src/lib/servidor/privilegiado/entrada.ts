@@ -13,9 +13,9 @@ import { clienteServidor } from "@/lib/datos/servidor";
 import { huellaEquipo } from "@/lib/servidor/equipo";
 import { ipDelCliente, origenDeIp } from "@/lib/servidor/origen";
 import {
+  cerrarSesionAnterior,
   claveDeIntento,
   descartarUsuarioAnonimo,
-  revocarSesion,
   type SesionCanjeada,
 } from "./acceso";
 import { clientePrivilegiado } from "./cliente";
@@ -308,8 +308,7 @@ async function canjear(boleto: string, equipo: string, recordar: boolean): Promi
     if (error?.code === "28000") return null;
     falla("canjear_boleto", error);
   }
-  if (anterior && anterior !== data.id)
-    await revocarSesion(anterior, data.id).catch(() => undefined);
+  if (anterior && anterior !== data.id) await cerrarSesionAnterior(anterior, data.id);
   return { sesion: data, cliente };
 }
 

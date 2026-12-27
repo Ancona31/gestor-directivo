@@ -97,7 +97,9 @@ test("código obligatorio: sin él no se avanza; el de antes sin código conserv
   await expect(pregunta(page)).toHaveText("¿Requiere material de osteosíntesis?");
   await toca(opcion(page, /^No requiere material/));
   await expect(pregunta(page)).toHaveText("Revisa y confirma");
-  await expect(embudo(page).locator("#s-dx")).toContainText("S52.5 - Fractura de radio distal derecho");
+  await expect(embudo(page).locator("#s-dx")).toContainText(
+    "S52.5 - Fractura de radio distal derecho",
+  );
   await expect(embudo(page).locator("#s-cie")).toContainText("S52.5");
   await expect(embudo(page).getByText("Anotar código CIE-10")).toHaveCount(0);
   await captura(page, "390-ingreso-resumen");
@@ -136,7 +138,9 @@ test("código obligatorio: sin él no se avanza; el de antes sin código conserv
   await modal.getByLabel("Código CIE-10").fill("S52.0");
   await modal.getByRole("button", { name: /^S52\.0 / }).click();
   // El complemento dice "derecho": el lado ya viene marcado.
-  await expect(modal.getByText("En el censo: S52.0 - Fractura de radio distal derecho")).toBeVisible();
+  await expect(
+    modal.getByText("En el censo: S52.0 - Fractura de radio distal derecho"),
+  ).toBeVisible();
   await captura(page, "390-ficha-corregir");
   await modal.getByRole("button", { name: "Guardar" }).click();
   await expect(modal).toBeHidden();

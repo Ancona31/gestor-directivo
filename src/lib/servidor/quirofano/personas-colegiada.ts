@@ -17,6 +17,7 @@ import {
   type Fallo,
   type HojaDeCodigos,
   type PersonaNueva,
+  type PersonaQuitada,
 } from "@/lib/datos/quirofano/colegiada-personas-operaciones";
 import {
   correoLimpio,
@@ -24,6 +25,8 @@ import {
   type Directorio,
   type PersonaColegiada,
 } from "@/lib/dominio/quirofano/colegiada-personas";
+import type { EnlaceVisto } from "@/lib/dominio/quirofano/mesa/enlace-dia";
+import { quitarDeLaColegiada } from "@/lib/servidor/privilegiado/enlace-del-dia";
 import { comprobarCodigosParaModerador } from "@/lib/servidor/privilegiado/codigos-colegiada";
 import { SIN_CLAVE } from "@/lib/servidor/privilegiado/pimienta";
 import { ponerVersion } from "@/lib/servidor/privilegiado/version-codigos";
@@ -143,7 +146,12 @@ export async function guardarPersonaAccion(
   return casos.guardarPersona(await clienteServidor(), personalId, cambios, version, x);
 }
 
-/** «Quitar»: deja de entrar a la colegiada y de recibir el enlace. Lo que hizo queda. */
-export async function quitarPersonaAccion(personalId: string): Promise<{ ok: true } | Fallo> {
-  return casos.quitarPersona(await clienteServidor(), personalId);
+/** «Quitar»: deja de entrar a la colegiada. Con `enlace` (el que se tenía a la vista), también lo cambia por otro. */
+export async function quitarPersonaAccion(
+  personalId: string,
+  enlace: EnlaceVisto | null = null,
+): Promise<PersonaQuitada | Fallo> {
+  if (enlace && !(UUID.test(enlace.id) && Number.isInteger(enlace.movimiento)))
+    return { ok: false, error: "Revisa los datos." };
+  return quitarDeLaColegiada(await clienteServidor(), personalId, enlace);
 }

@@ -3,6 +3,7 @@ import { pestanaPersonas } from "@/lib/navegacion/configuracion";
 import { Accesos } from "../../../jefatura/accesos/Accesos";
 import { leerAccesos } from "../../../jefatura/accesos/datos";
 import { PaginaDelJefe } from "../../_comun/piezas";
+import { RelojDelServicio } from "../../../jefatura/_componentes/RelojDelServicio";
 import { PantallaPersonas } from "../_personas/PantallaPersonas";
 
 const PESTANA = pestanaPersonas("proveedores");
@@ -28,7 +29,9 @@ async function Contenido() {
       actual="proveedores"
       esperan={lectura.solicitudes.filter((s) => s.estado === "pendiente").length}
     >
-      <Accesos lectura={lectura} vista="proveedores" />
+      <RelojDelServicio>
+        <Accesos lectura={lectura} vista="proveedores" />
+      </RelojDelServicio>
     </PantallaPersonas>
   );
 }

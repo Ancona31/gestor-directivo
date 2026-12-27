@@ -6,7 +6,8 @@
  * tarjeta» y «Jefe, médico de base y residente deben poder completar pendientes desde el pase».
  *
  *  - El pendiente simple se completa con UN toque en su círculo (el mismo de Pendientes, p9): se ve
- *    palomeado y el aviso trae «Deshacer» y «Evidencia» (`piso.resolver`, las reglas de siempre).
+ *    palomeado y el aviso trae «Deshacer» y «Evidencia» (`piso.resolver`, las reglas de siempre). Lo
+ *    hecho espera un momento en su lugar, como en Pendientes: un segundo toque no completa otro.
  *  - Lo que se cumple con un trámite dice su verbo («Abrir», «Contestar», «Capturar», «Imprimir»…)
  *    y abre su hoja o su pantalla; al volver de un embudo, el pase sigue en la misma cama.
  *  - El clip agrega evidencia (cámara o galería) a cualquier pendiente.
@@ -17,7 +18,7 @@
  *  - «Hecho desde el último pase»: lo cerrado desde el pase anterior, con su resultado, para
  *    corroborarlo de un vistazo (la misma definición de la ficha, `desdeElUltimoPase`).
  */
-import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
+import { useRef, useState, useTransition, type ReactNode, type RefObject } from "react";
 import { useRouter } from "next/navigation";
 import { Boton, clases, EnlaceTransicion, FilaLista, Icono, Lista, Modal } from "@/componentes/ui";
 import type { PacienteDelCenso } from "@/lib/datos/censo";
@@ -26,13 +27,16 @@ import {
   destinoDePendiente,
   desdeElUltimoPase,
   ETIQUETA_PENDIENTE,
+  fotoAlRecabar,
   haceCuanto,
   sePalomea,
+  seRecabaConUnToque,
   textoPendiente,
   textoResultado,
   type PendienteAbierto,
   type RenglonHistorial,
 } from "@/lib/dominio/censo";
+import { yaEgreso } from "@/lib/dominio/pase/en-vivo";
 import { accionDeRenglon, cuandoCorto, ordenarPendientesDelPase } from "@/lib/dominio/pase/pase";
 import { useEnCaminoDe } from "../../_piso/en-camino";
 import { envioSimple } from "../../_piso/Ficha";
@@ -40,14 +44,54 @@ import { RenglonGuardando } from "../../_piso/RenglonGuardando";
 import { lineaDelTiempo } from "../../_piso/CicloPendiente";
 import { contextoPendiente, usePiso } from "../../_piso/contexto";
 import { DetallePendiente } from "../../_piso/HistorialPendientes";
+import { useSeAsienta } from "../../_piso/se-asienta";
 import { useHistorialPase } from "./datos-historial";
 
 const ROTULO =
   "flex items-baseline justify-between gap-2 text-leyenda-2 font-bold tracking-[0.05em] text-texto-terciario uppercase";
 
+/** Un pendiente con su paciente, como estaban en la última lectura que lo trajo abierto. */
+interface Fila {
+  p: PacienteDelCenso;
+  x: PendienteAbierto;
+}
+
+/** Lo de la lectura en el orden en que ya estaba, y lo que dejó de venir (salvo si volvió: «Deshacer»). */
+function juntar(antes: readonly Fila[], p: PacienteDelCenso): Fila[] {
+  const original = (x: PendienteAbierto) => x.nacio_de ?? x.id;
+  const ahora = new Map(p.pendientes.map((x) => [x.id, x]));
+  const originales = new Set(p.pendientes.map(original));
+  return [
+    ...antes.flatMap((f) => {
+      const x = ahora.get(f.x.id);
+      if (x) return [{ p, x }];
+      return originales.has(original(f.x)) ? [] : [f];
+    }),
+    ...p.pendientes.filter((x) => !antes.some((f) => f.x.id === x.id)).map((x) => ({ p, x })),
+  ];
+}
+
+/** Los abiertos y, por un momento, lo recién hecho en el mismo lugar (`useSeAsienta`). */
+function useFilas(p: PacienteDelCenso, raiz: RefObject<HTMLElement | null>) {
+  const piso = usePiso();
+  const [conocidas, setConocidas] = useState(() => ({ p, filas: juntar([], p) }));
+  if (conocidas.p !== p) setConocidas({ p, filas: juntar(conocidas.filas, p) });
+  const abierto = (x: PendienteAbierto) => p.pendientes.includes(x) && !piso.oculto(x.id);
+  const { enSuLugar, props } = useSeAsienta(
+    raiz,
+    conocidas.filas.map(({ x }) => ({ id: x.id, estado: abierto(x) ? "abierto" : "cerrado" })),
+  );
+  const porId = new Map(conocidas.filas.map((f) => [f.x.id, f]));
+  const filas = ordenarPendientesDelPase(
+    conocidas.filas.map((f) => f.x).filter((x) => abierto(x) || enSuLugar.has(x.id)),
+  ).map((x) => ({ ...porId.get(x.id)!, quieto: !abierto(x) }));
+  return { filas, abiertos: filas.filter((f) => !f.quieto), props };
+}
+
 export function SeccionPendientes({
   p,
   actual,
+  egresado,
   conTitulo,
   alAbrirFicha,
   alAgregar,
@@ -60,6 +104,8 @@ export function SeccionPendientes({
   p: PacienteDelCenso;
   /** La tarjeta de en medio (las de los lados no reciben foco ni piden su historial). */
   actual: boolean;
+  /** Egresó mientras se veía: ya no se le agrega nada, y lo escrito se queda. */
+  egresado: boolean;
   /** «Pendientes · N» arriba (cuando no hay pestañas). */
   conTitulo: boolean;
   alAbrirFicha: () => void;
@@ -72,12 +118,12 @@ export function SeccionPendientes({
   hoy: string;
   zona: string | null;
 }) {
-  const piso = usePiso();
-  const abiertos = ordenarPendientesDelPase(p.pendientes.filter((x) => !piso.oculto(x.id)));
+  const raiz = useRef<HTMLDivElement>(null);
+  const { filas, abiertos, props: asentada } = useFilas(p, raiz);
   const guardandose = useEnCaminoDe(p);
   const [detalle, setDetalle] = useState<PendienteAbierto | null>(null);
   return (
-    <div data-bloque-pendientes="" className="flex flex-col">
+    <div ref={raiz} data-bloque-pendientes="" className="flex flex-col" {...asentada}>
       {conTitulo ? (
         <div className={clases(ROTULO, "mb-0.5")}>
           <span>Pendientes · {abiertos.length}</span>
@@ -91,7 +137,7 @@ export function SeccionPendientes({
           </button>
         </div>
       ) : null}
-      {abiertos.length === 0 && guardandose.length === 0 ? (
+      {filas.length === 0 && guardandose.length === 0 ? (
         <p
           data-sin-pendientes=""
           className="flex items-center gap-2.5 py-3 text-subencabezado text-texto-secundario"
@@ -101,11 +147,12 @@ export function SeccionPendientes({
         </p>
       ) : (
         <ul data-caja-pendientes="" aria-label={`Pendientes de ${p.paciente.nombre}`}>
-          {abiertos.map((x, i) => (
+          {filas.map(({ p: de, x, quieto }, i) => (
             <RenglonDelPase
               key={x.id}
-              p={p}
+              p={de}
               x={x}
+              quieto={quieto}
               primero={i === 0}
               actual={actual}
               alCorregir={alCorregir}
@@ -123,11 +170,11 @@ export function SeccionPendientes({
           ))}
         </ul>
       )}
-      <AgregarEnLinea p={p} actual={actual} alMasOpciones={alAgregar} />
+      <AgregarEnLinea p={p} actual={actual} egresado={egresado} alMasOpciones={alAgregar} />
       {actual ? <HechoDesdeElPase p={p} ahora={ahora} hoy={hoy} zona={zona} /> : null}
       <HojaPendienteAbierto
         p={p}
-        x={detalle && abiertos.some((y) => y.id === detalle.id) ? detalle : null}
+        x={detalle && abiertos.some((f) => f.x.id === detalle.id) ? detalle : null}
         alCerrar={() => setDetalle(null)}
         alCorregir={alCorregir}
         alAbrirFicha={alAbrirFicha}
@@ -141,17 +188,25 @@ function useRenglon(p: PacienteDelCenso, x: PendienteAbierto) {
   const piso = usePiso();
   const router = useRouter();
   const texto = p.pendientesTexto[p.pendientes.indexOf(x)] ?? ETIQUETA_PENDIENTE[x.tipo];
-  const accion = accionDeRenglon(x, piso.rol, p.estancia_id, { enPase: true });
+  const accion = accionDeRenglon(x, p.estancia_id);
   const contexto = contextoPendiente(p, x);
   const destino = destinoDePendiente(x, p.estancia_id);
-  // El círculo: lo que se da por hecho con un toque (sin trámite de por medio).
-  const circulo = accion.como === "resolver" && accion.etiqueta === "Hecho" && sePalomea(x);
+  // El círculo: lo que se da por hecho con un toque (sin trámite de por medio); también recabar algo
+  // sin números ni foto (la firma), como en Pendientes. Una imagen abre su hoja de fotos (Ángel, 26 dic).
+  const imagen = fotoAlRecabar(x) !== null;
+  const recaba =
+    accion.como === "resolver" &&
+    sePalomea(x) &&
+    !contexto.hilo &&
+    (imagen || seRecabaConUnToque({ ...x, exigeFoto: contexto.exigeFoto }));
+  const circulo =
+    recaba || (accion.como === "resolver" && accion.etiqueta === "Hecho" && sePalomea(x));
   const directo = circulo && !contexto.exigeFoto && !contexto.hilo;
-  const resolver = (opciones?: { conEvidencia?: boolean; yaLlego?: boolean }) =>
-    piso.resolver(x.id, texto, contexto, { comoResidente: true, ...opciones });
+  const resolver = (opciones?: Parameters<typeof piso.resolver>[3]) =>
+    piso.resolver(x.id, texto, contexto, opciones);
+  const completar = () => resolver({ directo: recaba });
   const hacer = () => {
     if (accion.como === "embudo" && accion.ruta) router.push(accion.ruta);
-    else if (accion.como === "asignar") piso.asignar(x.id, texto, contexto);
     else resolver({ yaLlego: true });
   };
   const evidencia = () => {
@@ -174,7 +229,10 @@ function useRenglon(p: PacienteDelCenso, x: PendienteAbierto) {
     contexto,
     destino,
     circulo,
+    imagen,
+    recaba,
     directo,
+    completar,
     resolver,
     hacer,
     evidencia,
@@ -187,6 +245,7 @@ const CLASE_TRAMITE =
 function RenglonDelPase({
   p,
   x,
+  quieto,
   primero,
   actual,
   alCorregir,
@@ -195,37 +254,19 @@ function RenglonDelPase({
 }: {
   p: PacienteDelCenso;
   x: PendienteAbierto;
+  /** Ya no está abierto, pero sigue un momento en su lugar y del mismo alto, sin hacer nada al tocarlo. */
+  quieto: boolean;
   primero: boolean;
   actual: boolean;
   alCorregir: () => void;
   alDetalle: () => void;
   resaltar: boolean;
 }) {
+  const piso = usePiso();
   const r = useRenglon(p, x);
-  const [completando, setCompletando] = useState(false);
-  const temporizador = useRef<number | null>(null);
-  useEffect(
-    () => () => {
-      if (temporizador.current) window.clearTimeout(temporizador.current);
-    },
-    [],
-  );
   const foco = actual ? 0 : -1;
-  const completar = () => {
-    if (!r.directo) {
-      r.resolver();
-      return;
-    }
-    setCompletando(true);
-    const quieto = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    temporizador.current = window.setTimeout(
-      () => {
-        setCompletando(false);
-        r.resolver();
-      },
-      quieto ? 0 : 280,
-    );
-  };
+  // Lo cerró quien mira; si no, lo cerró otra persona y aquí solo se sabe que ya no está.
+  const hecho = quieto && piso.oculto(x.id);
   const detalle = [
     x.prioritario ? "Prioritario" : null,
     lineaDelTiempo(x) ?? `Desde ${haceCuanto(x.nacio_en ?? x.creado_en)}`,
@@ -260,7 +301,8 @@ function RenglonDelPase({
     <li
       data-renglon-pase={x.id}
       data-en-vivo={resaltar ? "" : undefined}
-      data-completando={completando ? "" : undefined}
+      data-vigente={x.id}
+      data-quieto={quieto ? "" : undefined}
       className={clases(
         "relative grid min-h-[50px] grid-cols-[44px_minmax(0,1fr)_auto] items-center",
         !primero &&
@@ -271,20 +313,24 @@ function RenglonDelPase({
       {r.circulo ? (
         <button
           type="button"
-          data-completar=""
-          data-renglon-accion="resolver"
-          aria-label={`Marcar hecho: ${r.texto}`}
+          data-circulo=""
+          data-completar={quieto ? undefined : ""}
+          data-renglon-accion={quieto ? undefined : "resolver"}
+          aria-disabled={quieto || undefined}
+          aria-label={`${quieto ? (hecho ? "Hecho" : "Ya no está abierto") : "Marcar hecho"}: ${r.texto}`}
           tabIndex={foco}
-          onClick={completar}
+          onClick={quieto ? undefined : () => (r.directo ? r.completar() : r.resolver())}
           className="group/circ -ml-1.5 inline-flex size-11 items-center justify-center rounded-full"
         >
           <span
             className={clases(
               "inline-flex size-6 items-center justify-center rounded-full border-2 transition-[background-color,border-color,transform] duration-(--duracion-rapida) ease-resorte",
-              completando
+              hecho
                 ? "scale-110 border-verde bg-verde text-white"
                 : clases(
-                    "text-transparent group-hover/circ:border-verde group-active/circ:scale-90 group-active/circ:bg-verde-suave",
+                    "text-transparent",
+                    !quieto &&
+                      "group-hover/circ:border-verde group-active/circ:scale-90 group-active/circ:bg-verde-suave",
                     x.prioritario ? "border-rojo" : "border-borde-control",
                   ),
             )}
@@ -305,15 +351,13 @@ function RenglonDelPase({
           >
             <Icono
               nombre={
-                r.accion.como === "asignar"
-                  ? "persona-mas"
-                  : r.accion.etiqueta === "Contestar"
-                    ? "pregunta"
-                    : r.accion.etiqueta === "Capturar"
-                      ? "matraz"
-                      : r.destino
-                        ? "flecha-derecha"
-                        : "documento"
+                r.accion.etiqueta === "Contestar"
+                  ? "pregunta"
+                  : r.accion.etiqueta === "Capturar"
+                    ? "matraz"
+                    : r.destino
+                      ? "flecha-derecha"
+                      : "documento"
               }
               tamano={14}
               grosor={2}
@@ -324,12 +368,10 @@ function RenglonDelPase({
       <button
         type="button"
         tabIndex={foco}
-        onClick={alDetalle}
+        onClick={quieto ? undefined : alDetalle}
+        aria-disabled={quieto || undefined}
         aria-label={`Ver detalle: ${r.texto}`}
-        className={clases(
-          "min-w-0 py-1.5 text-left transition-opacity",
-          completando && "opacity-45",
-        )}
+        className={clases("min-w-0 py-1.5 text-left transition-opacity", quieto && "opacity-45")}
       >
         <b className="block text-cuerpo leading-tight font-semibold text-pretty text-texto">
           {r.texto}
@@ -341,10 +383,10 @@ function RenglonDelPase({
             x.prioritario ? "text-rojo-texto" : "text-texto-secundario",
           )}
         >
-          {detalle}
+          {quieto ? (hecho ? "Hecho" : "Ya no está abierto") : detalle}
         </small>
       </button>
-      <span className="flex items-center gap-0.5 pl-1.5">
+      <span className={clases("flex items-center gap-0.5 pl-1.5", quieto && "invisible")}>
         {tramite}
         {!r.destino ? (
           <button
@@ -368,10 +410,12 @@ function RenglonDelPase({
 function AgregarEnLinea({
   p,
   actual,
+  egresado,
   alMasOpciones,
 }: {
   p: PacienteDelCenso;
   actual: boolean;
+  egresado: boolean;
   alMasOpciones: (texto: string) => void;
 }) {
   const piso = usePiso();
@@ -380,7 +424,7 @@ function AgregarEnLinea({
   const [error, setError] = useState<string | null>(null);
   const limpio = texto.trim();
   function agregar() {
-    if (!limpio || guardando) return;
+    if (!limpio || guardando || egresado) return;
     // El médico de base pide a su nombre y asigna: la hoja completa (con «Para»).
     if (piso.rol === "medico_base") {
       alMasOpciones(limpio);
@@ -433,20 +477,21 @@ function AgregarEnLinea({
         />
         <button
           type="submit"
-          disabled={!limpio || guardando}
+          disabled={!limpio || guardando || egresado}
           tabIndex={actual ? 0 : -1}
           className="boton-resorte min-h-8 shrink-0 rounded-full bg-acento-solido px-3 text-pie font-semibold text-sobre-acento disabled:bg-relleno-fuerte disabled:text-texto-terciario"
         >
           {guardando ? "Guardando…" : "Agregar"}
         </button>
       </form>
-      {error ? (
+      {error || (egresado && texto) ? (
         <p role="alert" className="px-1 text-pie text-rojo-texto">
-          {error}
+          {egresado ? `${yaEgreso(p.paciente.nombre)} Lo escrito no se guardó.` : error}
         </p>
       ) : null}
       <button
         type="button"
+        disabled={egresado}
         tabIndex={actual ? 0 : -1}
         onClick={() => {
           alMasOpciones(limpio);
@@ -664,16 +709,25 @@ function CuerpoPendienteAbierto({
       </Lista>
       <div className="grid grid-cols-2 gap-2">
         {r.circulo ? (
-          <Boton icono="cheque" onClick={despues(() => r.resolver())} data-hecho-detalle="">
+          <Boton icono="cheque" onClick={despues(r.completar)} data-hecho-detalle="">
             Hecho
           </Boton>
-        ) : r.accion.como === "asignar" ? null : (
+        ) : (
           <Boton
             onClick={despues(() => (r.accion.como === "diagnostico" ? alCorregir() : r.hacer()))}
           >
             {r.accion.etiqueta}
           </Boton>
         )}
+        {r.recaba && !r.contexto.exigeFoto ? (
+          <Boton
+            variante="gris"
+            onClick={despues(() => r.resolver({ sinFoto: "con-nota" }))}
+            data-nota-detalle=""
+          >
+            {r.imagen ? "Sin foto, con nota…" : "Con nota…"}
+          </Boton>
+        ) : null}
         {!r.destino ? (
           <Boton variante="tintado" icono="clip" onClick={despues(r.evidencia)}>
             Evidencia

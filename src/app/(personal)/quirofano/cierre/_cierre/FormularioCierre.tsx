@@ -60,7 +60,9 @@ import {
   faltaDeUsado,
   seDijo,
   type MaterialUsadoVista,
+  usadoVisto,
 } from "@/lib/material/usado";
+import { congelar } from "@/lib/dominio/guardado";
 import { buscarPiezasUsadas, guardarMaterialUsado } from "../../../_material/acciones";
 import { MaterialTrasCerrar } from "./MaterialTrasCerrar";
 import { PreguntasSale } from "./ComoSale";
@@ -77,6 +79,7 @@ import {
   type ResultadoPosquirurgicoEstado,
 } from "./ResultadoPosquirurgico";
 import "./cierre.css";
+import { NOMBRE_PUNTO, PUNTOS_PROTOCOLO } from "@/lib/dominio/quirofano/vigencias";
 
 /**
  * Cierre de una cirugía (quirofano-dia.md §3 y §4; maqueta «Cierre por QR»): el mismo formulario
@@ -203,6 +206,8 @@ export function FormularioCierre({
   const [inicialUsado] = useState(() => vistaUsado && borradorDeUsado(vistaUsado));
   const [borrador, setBorrador] = useState(inicialUsado);
   const claveUsado = useRef<string | null>(null);
+  // Lo anotado al abrir: si otra persona anotó otras piezas mientras tanto, se quedan las dos (1387).
+  const [vistoUsado] = useState(() => (vistaUsado ? congelar(usadoVisto(vistaUsado)) : undefined));
   const cambiar = (f: (x: EstadoCierre) => EstadoCierre) => {
     setError(null);
     setE(f);
@@ -218,6 +223,7 @@ export function FormularioCierre({
       cargaDeUsado(borrador),
       vistaUsado?.version ?? null,
       claveUsado.current,
+      vistoUsado,
     ).catch(siFallaLaAccion(SIN_CONEXION));
     return r.ok ? null : r.error;
   }
@@ -296,7 +302,13 @@ export function FormularioCierre({
       const d = datosNoRealizada(e);
       const r = await noRealizadaAccion(
         c.cirugia_id,
-        { tipo: d.tipo!, causa: d.causa!, detalle: d.detalle, queFalta: d.queFalta },
+        {
+          tipo: d.tipo!,
+          causa: d.causa!,
+          detalle: d.detalle,
+          queFalta: d.queFalta,
+          faltan: d.faltan,
+        },
         via,
         clave.current,
       ).catch(fallaDeAccionCallada);
@@ -362,7 +374,7 @@ export function FormularioCierre({
             <h4 className="cz-qt">{PREGUNTA_CUAL_SE_HIZO}</h4>
             <div className="cz-grp p-3">
               <BuscadorProcedimiento
-                precargarComplemento={false}
+                diagnostico={{ codigo: c.diagnostico_cie10, texto: c.diagnostico }}
                 buscar={buscarOperacionCie}
                 codigo={
                   e.realizadaCie9
@@ -923,6 +935,30 @@ export function FormularioCierre({
 
           {e.tipo ? (
             <Pregunta titulo="Nota" nota="opcional">
+              {e.tipo === "suspendida" && c.origen === "externa" && !c.internado ? (
+                <div className="cz-ml mb-2" role="group" aria-label="Estudios que faltan">
+                  {PUNTOS_PROTOCOLO.map((k) => (
+                    <button
+                      key={k}
+                      type="button"
+                      className="cz-op"
+                      aria-pressed={e.faltan.includes(k)}
+                      data-falta-estudio={k}
+                      onClick={() =>
+                        cambiar((x) => ({
+                          ...x,
+                          faltan: x.faltan.includes(k)
+                            ? x.faltan.filter((y) => y !== k)
+                            : [...x.faltan, k],
+                        }))
+                      }
+                    >
+                      <span className="cz-ck" data-varios="" aria-hidden="true" />
+                      {NOMBRE_PUNTO[k]}
+                    </button>
+                  ))}
+                </div>
+              ) : null}
               <textarea
                 className="cz-ta"
                 value={e.nota}

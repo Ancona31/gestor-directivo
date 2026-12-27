@@ -279,12 +279,16 @@ test.describe("se cierran capturando laboratorios", () => {
 // revalorar) y ahora lo dice en naranja (CicloPendiente).
 
 // ── «Ya está», transfusión y pendiente simple ─────────────────────────────────
-const YA_ESTA: { tipo: string; descripcion?: string; boton?: string }[] = [
+// Una imagen abre su hoja de fotos (Ángel, 26 dic): aquí, su salida sin foto; lo demás, en foto-al-recabar.spec.ts.
+const IMAGENES: { tipo: string; descripcion?: string }[] = [
   { tipo: "rx_lesion" },
   { tipo: "rx_torax" },
   { tipo: "rx_control", descripcion: "Radiografía de control de cadera" },
   { tipo: "ecg" },
   { tipo: "estudio_gabinete", descripcion: "Ecocardiograma" },
+];
+
+const YA_ESTA: { tipo: string; descripcion?: string; boton?: string }[] = [
   { tipo: "interconsulta", descripcion: "Cardiología" },
   { tipo: "otra_unidad", descripcion: "UMAE de prueba" },
   { tipo: "hoja_quirurgica" },
@@ -309,15 +313,31 @@ test.describe("se cierran con «Ya está»", () => {
       await expect(mio.locator("[data-hacer]")).toHaveCount(0);
     });
 
-  // u1 (0650; Ángel, 6 dic): «Sí, laboratorio especial debe pedir resultado».
-  test("lab_especial: «Capturar resultado» con lo que dice el reporte", async ({ browser }) => {
+  for (const t of IMAGENES)
+    test(`${t.tipo}: «Ya está, sin foto»`, async ({ browser }) => {
+      const c = await caso(t.tipo, { descripcion: t.descripcion });
+      const page = await entrar(browser, c);
+      const mio = await abrirDesdeElModo(page, "Tomar foto");
+      const hoja = page.getByRole("dialog");
+      await hoja.getByRole("button", { name: "Ya está, sin foto" }).click();
+      await expect(hoja).toBeHidden({ timeout: 20_000 });
+      await expect.poll(() => estado(c.pendienteId), { timeout: 15_000 }).toBe("resuelto");
+      await page.waitForTimeout(9_000);
+      await expect(mio.locator("[data-hacer]")).toHaveCount(0);
+    });
+
+  // u1 (0650; Ángel, 6 dic): «Sí, laboratorio especial debe pedir resultado»; desde el pedido 98 (26 dic), como
+  // laboratorio y con el día de la toma.
+  test("lab_especial: «Capturar resultado» lo guarda como laboratorio", async ({ browser }) => {
     const c = await caso("lab_especial", { descripcion: "Ferritina" });
     const page = await entrar(browser, c);
     const mio = await abrirDesdeElModo(page, "Capturar resultado");
-    const hoja = page.getByRole("dialog");
-    await expect(hoja.locator("[data-cerrar-especial]")).toBeDisabled();
-    await hoja.getByLabel("Resultado").fill("Ferritina 480 ng/mL");
-    await hoja.locator("[data-cerrar-especial]").click();
+    const hoja = page.getByRole("dialog", { name: "Capturar laboratorios" });
+    const suyo = hoja.getByRole("group", { name: "Resultado de Ferritina" });
+    await expect(suyo.getByLabel("Unidad")).toHaveValue("ng/mL");
+    await suyo.getByLabel("Valor").fill("480");
+    await hoja.getByRole("radio", { name: "Hoy", exact: true }).click();
+    await hoja.getByRole("button", { name: "Guardar", exact: true }).click();
     await expect(hoja).toBeHidden({ timeout: 20_000 });
     await seCerro(page, mio, c, "Ferritina");
   });

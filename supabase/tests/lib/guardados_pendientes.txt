@@ -2,7 +2,6 @@ piso cama
 piso cama-a-la-vez
 piso cama-deshacer
 piso cama-renombrar
-piso cama-tras-otro-servicio
 piso cirugia-mayor
 piso columnas
 piso cuota-adjuntos
@@ -25,11 +24,3 @@ piso traslado
 piso traslado-deshacer
 piso unidades-destino
 piso vigilar
-material equivalencia
-material juego
-material nombre-de-clave
-material observaciones-tras-respuesta
-material sistema
-material usado
-acceso camas-censables
-acceso horario-jefatura

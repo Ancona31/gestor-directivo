@@ -12,6 +12,9 @@ import {
   corregirDiagnostico,
   crearPendiente,
   leerServiciosInterconsulta,
+  deshacerAsignacion,
+  deshacerBateria,
+  deshacerFoto,
   deshacerPendiente,
   ErrorCenso,
   fallaCenso,
@@ -37,6 +40,8 @@ import {
   type AltaGuardada,
   type DiaAlta,
 } from "@/lib/datos/censo";
+import { deshacerHechoConFotos } from "@/lib/datos/censo/estudios-de-imagen";
+import { sinRespuestaDeLaBase } from "@/lib/datos/censo/errores";
 import { capturaConNombre, type ClienteDeCaptura } from "@/lib/datos/censo/exigir-captura";
 import { detalleResidente } from "@/lib/dominio/guardias";
 import {
@@ -78,15 +83,21 @@ const SESION_VENCIDA = "Tu sesión terminó. Vuelve a entrar para seguir.";
 async function conCaptura<T>(
   hacer: (cliente: ClienteDeCaptura) => Promise<T>,
   refrescar = true,
+  /** Sin respuesta de la base no se sabe si quedó: en vez de contestar que falló, la acción se cae. */
+  caerSinRespuesta = false,
 ): Promise<Resultado<T>> {
   const s = await capturaConNombre();
-  if (s === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
+  if (s === SIN_COMPROBAR) {
+    if (caerSinRespuesta) throw new Error("No se pudo comprobar la sesión");
+    return NO_SE_PUDO_COMPROBAR;
+  }
   if (!s) return { ok: false, error: SESION_VENCIDA, sesionVencida: true };
   try {
     const valor = await hacer(s.cliente);
     if (refrescar) refresh();
     return { ok: true, valor };
   } catch (e) {
+    if (caerSinRespuesta && sinRespuestaDeLaBase(e)) throw e;
     if (e instanceof ErrorCenso) {
       // Con `choque`, la pantalla enseña qué hay y pide ella los datos frescos: no se le mueve lo que tiene abierto.
       if (!e.choque && (e.codigo === "conflicto_version" || e.codigo === "ya_hecho")) refresh();
@@ -120,10 +131,10 @@ export async function leerDetallesPersonalAccion(): Promise<Resultado<Record<str
 /** Resolver con un toque. Devuelve el encadenado ("¿ya se tomaron?") si se abrió. */
 export async function resolverPendienteAccion(
   pendienteId: string,
-): Promise<Resultado<{ siguiente: string | null }>> {
+): Promise<Resultado<{ siguiente: string | null; cambio: boolean }>> {
   return conCaptura(async (c) => {
     const r = await resolverPendiente(c, pendienteId);
-    return { siguiente: r.siguiente ? r.siguiente.id : null };
+    return { siguiente: r.siguiente ? r.siguiente.id : null, cambio: !r.repetido };
   });
 }
 
@@ -184,9 +195,51 @@ export async function completarIngresoAccion(
   return conCaptura((c) => completarDatoDelIngreso(c, estanciaId, r), false);
 }
 
-export async function deshacerPendienteAccion(pendienteId: string): Promise<Resultado> {
+export async function deshacerPendienteAccion(
+  pendienteId: string,
+  clave?: string,
+): Promise<Resultado> {
   return conCaptura(async (c) => {
-    await deshacerPendiente(c, pendienteId);
+    await deshacerPendiente(c, pendienteId, clave);
+    return undefined;
+  });
+}
+
+/**
+ * «Deshacer» de un hecho, con las fotos de ese mismo toque (1386, 1406). Si la base no contestó, la acción se cae a
+ * propósito: queda el aviso «No sabemos si se guardó», con «Reintentar» y la misma clave.
+ */
+export async function deshacerHechoAccion(
+  pendienteId: string,
+  clave?: string,
+): Promise<Resultado<{ fotoSeQueda: boolean }>> {
+  return conCaptura((c) => deshacerHechoConFotos(c, pendienteId, clave), true, true);
+}
+
+/** «Deshacer» de asignar: `quedo`, a quien se le asignó (null: a quien lo tome) (1386). */
+export async function deshacerAsignacionAccion(
+  pendienteId: string,
+  quedo: string | null,
+  clave?: string,
+): Promise<Resultado> {
+  return conCaptura(async (c) => {
+    await deshacerAsignacion(c, pendienteId, quedo, clave);
+    return undefined;
+  });
+}
+
+/** «Deshacer» de la foto que se acaba de guardar en un pendiente (1386). */
+export async function deshacerFotoAccion(archivoId: string): Promise<Resultado> {
+  return conCaptura(async (c) => {
+    await deshacerFoto(c, archivoId);
+    return undefined;
+  });
+}
+
+/** «Deshacer» de la captura de laboratorios que se acaba de guardar (1386). */
+export async function deshacerBateriaAccion(bateriaId: string): Promise<Resultado> {
+  return conCaptura(async (c) => {
+    await deshacerBateria(c, bateriaId);
     return undefined;
   });
 }

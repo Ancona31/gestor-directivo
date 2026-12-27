@@ -201,7 +201,7 @@ const cerrarHoja = async (page: Page) => {
   await expect(page.locator("dialog[open]")).toHaveCount(0);
 };
 
-/** El papel de lo recién liberado y, al cerrarlo, la hoja del enlace del día. */
+/** El papel de lo recién liberado y, al cerrarlo, la hoja para compartir el enlace. */
 const cerrarPapelYEnlace = async (page: Page) => {
   await page.keyboard.press("Escape");
   await expect(page.locator("[data-compartir-dia]")).toBeVisible();
@@ -356,15 +356,19 @@ test.describe("viernes con lunes festivo (390)", () => {
     for (const x of ["Jornada acumulada", "Día festivo", "Sin cirugías programadas", "Hoja 4 de 4"])
       expect(t).toContain(x);
     await page.keyboard.press("Escape");
-    // Un solo enlace para los cuatro días; quien lo abre los ve juntos, cada uno con su versión.
-    const hoja = page.getByRole("dialog", { name: "Compartir sábado a martes" });
+    // Los cuatro días en la misma dirección de siempre; quien la abre los elige, cada uno con su versión.
+    const hoja = page.getByRole("dialog", { name: "Compartir la programación" });
     await expect(hoja).toBeVisible();
     await expect(hoja).toContainText("Cada día deja de verse cuando termina");
     const publica = await page.context().newPage();
     await publica.goto(
       new URL((await page.locator("[data-ver-publica]").getAttribute("href"))!).pathname,
     );
-    await expect(publica.locator("[data-dia-publico]")).toHaveCount(4);
+    await expect(publica.locator("[data-fecha]")).toHaveCount(4);
+    for (const n of [5, 6, 7, 8]) {
+      await publica.locator(`[data-fecha='${dia(e, n)}']`).click();
+      await expect(publica.locator(`[data-dia-publico='${dia(e, n)}']`)).toContainText("Versión 1");
+    }
     await sinEncimados(publica, "12-enlace-jornada");
     await publica.close();
     await cerrarHoja(page);

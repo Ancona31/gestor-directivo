@@ -258,7 +258,7 @@ function useSubida({
   estanciaId: string;
   paciente: string;
   dePendiente?: boolean;
-  alSubir: () => void;
+  alSubir: (archivoId?: string) => void;
 }) {
   const piso = usePiso();
   // La lista del paciente se vuelve a leer con lo guardado desde aquí o desde una hoja ya cerrada. La
@@ -444,14 +444,18 @@ export function SubirEstudio({
   alSubir,
   archivoInicial,
   pendiente,
+  titulo = "Agregar estudio",
 }: {
   abierto: boolean;
   alCerrar: () => void;
   estanciaId: string;
   nombrePaciente: string;
-  alSubir: () => void;
+  /** Con su archivo, si es la foto de un pendiente. */
+  alSubir: (archivoId: string | null) => void;
   archivoInicial?: File | null;
   pendiente?: { id: string; tipo: TipoPendiente } | null;
+  /** El nombre del pendiente, si es su foto. */
+  titulo?: string;
 }) {
   const piso = usePiso();
   // `imagen` se ve desde que se elige; `lista` es la que se guarda, comprimida por detrás.
@@ -477,7 +481,7 @@ export function SubirEstudio({
     estanciaId,
     paciente: nombrePaciente,
     dePendiente: Boolean(pendiente),
-    alSubir,
+    alSubir: (archivoId) => alSubir(archivoId ?? null),
   });
   const foto = envio.yaTermino ? null : tomada;
 
@@ -568,7 +572,14 @@ export function SubirEstudio({
       return { archivo, datos };
     });
     if (!guardado) return;
-    piso.avisar({ titulo: "Estudio guardado", mensaje: que, icono: "radiografia", tono: "verde" });
+    // La foto de un pendiente la avisa quien la pidió, con «Deshacer».
+    if (!pendiente)
+      piso.avisar({
+        titulo: "Estudio guardado",
+        mensaje: que,
+        icono: "radiografia",
+        tono: "verde",
+      });
     limpiar();
     alCerrar();
   }
@@ -578,10 +589,10 @@ export function SubirEstudio({
       <Modal
         abierto={abierto}
         alCerrar={cerrar}
-        titulo="Agregar estudio"
+        titulo={titulo}
         descripcion={
           pendiente
-            ? `${nombrePaciente} · ${ETIQUETA_PENDIENTE[pendiente.tipo]}`
+            ? nombrePaciente
             : `${nombrePaciente} · foto de la radiografía, TAC o resonancia`
         }
         cerrarConVelo={!foto}

@@ -176,6 +176,8 @@ export function HojaSolicitud({
     paciente?: string;
     pendienteId?: string | null;
     ciclo?: boolean;
+    /** false si ya estaba pedida y no hay nada propio que deshacer. */
+    cambio: boolean;
   }) => void;
   /** «Ya la entregué sin imprimir» (solo con `ciclo`). Devuelve un error o null. */
   alSinImprimir?: (s: SolicitudAbierta) => Promise<string | null>;
@@ -323,6 +325,7 @@ export function HojaSolicitud({
   /** La hoja salió: con `ciclo`, el pendiente pasa a «recabar» (0540); después, `alImpreso`. */
   const salio = async (e: Emitida) => {
     if (!abierta) return;
+    let cambio = true;
     if (abierta.ciclo && abierta.pendienteId && !reimpresion && e.id) {
       setFase("marcando");
       const r = await marcarSolicitudImpresaAccion(e.id, claveMarca.current).catch(
@@ -333,6 +336,7 @@ export function HojaSolicitud({
         setFase("reintentar");
         return;
       }
+      cambio = r.valor.cambio;
     }
     // Las hojas del papel se quedan (ocultas) hasta que la persona vuelva a tocar la página: en el
     // iPad el diálogo sigue abierto y vuelve a dibujar al elegir impresora (ver entrega.ts).
@@ -342,6 +346,7 @@ export function HojaSolicitud({
       paciente: abierta.paciente,
       pendienteId: abierta.pendienteId ?? null,
       ciclo: abierta.ciclo,
+      cambio,
     });
   };
 

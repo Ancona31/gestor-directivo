@@ -24,6 +24,7 @@ import {
   PantallaEmpujada,
   TablaDatos,
   type ColumnaDatos,
+  useZona,
 } from "@/componentes/ui";
 import {
   DIAS_SEMANA,
@@ -48,7 +49,7 @@ import {
   revocarEnlacePersona,
   type CampoPersona,
 } from "../acciones";
-import { fechaHoraMerida } from "@/lib/dominio/fechas";
+import { fechaHoraEn } from "@/lib/dominio/fechas";
 import { crearInstalacionSuplente } from "@/lib/servidor/jefatura";
 import type { AusenciaFicha, GuardiaCatalogo, PersonaFicha } from "../datos";
 import { EnlaceNuevo } from "../_componentes/EnlaceNuevo";
@@ -238,6 +239,7 @@ export function Plantilla({
   /** Fotos de perfil vigentes (id → URL firmada de vida corta), leídas en un lote (0809). */
   fotos?: Record<string, string>;
 }) {
+  const zona = useZona();
   const parametros = useSearchParams();
   const [busqueda, setBusqueda] = useState("");
   const [filtro, setFiltro] = useState<Filtro>("activos");
@@ -683,7 +685,7 @@ export function Plantilla({
                   detalle={
                     p.enlace.agotado
                       ? "Llegó al máximo de dispositivos: ya no abre. Entra con su nombre y su PIN."
-                      : `Creado el ${fechaHoraMerida(new Date(p.enlace.desde))}`
+                      : `Creado el ${fechaHoraEn(new Date(p.enlace.desde), zona)}`
                   }
                   valor={`${p.enlace.dispositivos} disp.`}
                 />
@@ -737,7 +739,7 @@ export function Plantilla({
               icono="candado"
               colorIcono="rojo"
               titulo="PIN bloqueado"
-              detalle={`Cinco intentos fallidos. Se libera solo a las ${fechaHoraMerida(new Date(p.pinBloqueadoHasta))}.`}
+              detalle={`Cinco intentos fallidos. Se libera solo a las ${fechaHoraEn(new Date(p.pinBloqueadoHasta), zona)}.`}
             />
             <FilaLista
               accion

@@ -92,3 +92,33 @@ describe("tablero del servicio: falta liberar", () => {
     expect(pidioOficial()).toBe(true);
   });
 });
+
+describe("tablero del servicio: «Cirugías hoy»", () => {
+  const cirugias = { programadas: 5, realizadas: 3, por_operar: 2, suspendidas: 1, lista: [] };
+  const hoyEnElPiso = {
+    guardia: { fecha: "2027-01-14", desde: "x", hasta: "y" },
+    generado_en: "2027-01-14T18:00:00Z",
+    graves: [],
+    ingresos: { total: 0, con_pendientes: 0, sin_cama: 0, lista: [] },
+    cirugias_hoy: cirugias,
+    pendientes_por_tipo: [],
+    salidas: { por_egresar: [], altas_detenidas: [], prealtas: [] },
+    preparar_manana: [],
+  };
+
+  it("es la cuenta de «Cómo va la guardia», con las suspendidas aparte (no la programación)", async () => {
+    base.colegiada.mockResolvedValue(null);
+    base.rpc.mockImplementation(async (f: string) =>
+      f === "hoy_en_el_piso"
+        ? { data: hoyEnElPiso, error: null }
+        : { data: null, error: { code: "XX000", message: "sin red" } },
+    );
+    const { cifras } = await leerTableroDelServicio();
+    expect(cifras.cirugiasHoy).toEqual({ total: 5, realizadas: 3, porOperar: 2, suspendidas: 1 });
+  });
+
+  it("si no se pudo leer, no dice cero", async () => {
+    base.colegiada.mockResolvedValue(null);
+    expect((await leerTableroDelServicio()).cifras.cirugiasHoy).toBeNull();
+  });
+});

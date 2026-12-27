@@ -51,9 +51,13 @@ let contador = 0;
 const nuevaClave = () => `${Date.now().toString(36)}-${(contador += 1)}`;
 
 /** Lo que dice la línea de estado debajo de las ranuras. */
-export function estadoDeFotos(fotos: readonly FotoTomada[]): string {
+export function estadoDeFotos(
+  fotos: readonly FotoTomada[],
+  tipo: TipoEstudioImagen = "rx",
+): string {
   const ap = fotos.some((f) => f.vista === "ap");
   const lat = fotos.some((f) => f.vista === "lateral");
+  if (fotos.length === 0 && tipo !== "rx") return "Toca Corte 1: abre la cámara.";
   if (fotos.length === 0) return "Toca AP y luego Lateral: abre la cámara.";
   const r = resumenDeVistas(fotos);
   if (ap && !lat) return `Listo: ${r}. Sin lateral; se puede agregar después.`;
@@ -66,6 +70,7 @@ export function RanurasDeEstudio({
   fotos,
   alCambiar,
   tipos = ["rx", "tac", "rm"],
+  alAbrir = "rx",
 }: {
   /** Para los id de los controles (p. ej. «lesion», «resultado»). */
   prefijo: string;
@@ -73,8 +78,10 @@ export function RanurasDeEstudio({
   alCambiar: (f: FotoTomada[]) => void;
   /** Los tipos que se ofrecen; con uno solo no hay selector. */
   tipos?: readonly TipoEstudioImagen[];
+  /** El tipo con que abre: el que se pidió. */
+  alAbrir?: TipoEstudioImagen;
 }) {
-  const [tipo, setTipo] = useState<TipoEstudioImagen>("rx");
+  const [tipo, setTipo] = useState<TipoEstudioImagen>(alAbrir);
   const [preparando, setPreparando] = useState(false);
   // Las que se están comprimiendo ya se ven en su lugar («ap», «lateral» o «corte»).
   const [previas, setPrevias] = useState<Partial<Record<VistaEstudio, Blob>>>({});
@@ -425,7 +432,7 @@ export function RanurasDeEstudio({
       </div>
 
       <p className="text-pie text-texto-secundario" aria-live="polite" data-estado-fotos>
-        {preparando ? "Preparando la foto…" : estadoDeFotos(fotos)}
+        {preparando ? "Preparando la foto…" : estadoDeFotos(fotos, tipo)}
       </p>
       {problema ? <Aviso tono="atencion">{problema}</Aviso> : null}
       <RecorteDocumento

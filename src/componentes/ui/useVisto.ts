@@ -1,12 +1,11 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useState } from "react";
 import {
-  claveDe,
+  clavesDeGuardado,
   congelar,
   vistoTrasChoque,
   type Choque,
-  type ClaveDeGuardado,
   type Visto,
 } from "@/lib/dominio/guardado";
 
@@ -19,21 +18,17 @@ import {
  *   guardar({ nuevo: { cama: nueva }, visto, clave: clave({ cama: nueva }) })
  *
  * - `clave(envio)`: la clave contra repetidos; la misma mientras se reintente lo mismo.
- * - `trasChoque(choque)`: al elegir «Poner lo mío»; devuelve el nuevo `visto` para volver a guardar en ese momento.
+ * - `trasChoque(choque)`: al elegir «Poner lo mío»; devuelve el nuevo `visto` para volver a guardar en ese momento, ya con otra
+ *   clave.
+ * - `soltarClave(choque)`: solo eso último, para quien arma su propio `visto` con `vistoTrasChoque`.
  * - `guardado(datos)`: si la hoja sigue abierta después de guardar, lo visto pasa a ser lo que quedó.
  */
 export function useVisto<T extends object>(abierto: string | null, datos: T) {
   const [foto, setFoto] = useState(() => ({ de: abierto, visto: congelar(datos) }));
   if (foto.de !== abierto) setFoto({ de: abierto, visto: congelar(datos) });
-  const ultima = useRef<ClaveDeGuardado | null>(null);
+  const [claves] = useState(() => clavesDeGuardado());
 
-  const clave = useCallback(
-    (envio: unknown) => {
-      ultima.current = claveDe(ultima.current, [abierto, envio], () => crypto.randomUUID());
-      return ultima.current.clave;
-    },
-    [abierto],
-  );
+  const clave = useCallback((envio: unknown) => claves.clave([abierto, envio]), [abierto, claves]);
   const poner = useCallback(
     (visto: Visto<T>) => {
       setFoto({ de: abierto, visto });
@@ -42,15 +37,18 @@ export function useVisto<T extends object>(abierto: string | null, datos: T) {
     [abierto],
   );
   const trasChoque = useCallback(
-    (choque: Choque) => poner(vistoTrasChoque(foto.visto, choque)),
-    [foto.visto, poner],
+    (choque: Choque) => {
+      claves.soltar(choque);
+      return poner(vistoTrasChoque(foto.visto, choque));
+    },
+    [claves, foto.visto, poner],
   );
   const guardado = useCallback(
     (quedo: T) => {
-      ultima.current = null;
+      claves.soltar();
       return poner(congelar(quedo));
     },
-    [poner],
+    [claves, poner],
   );
-  return { visto: foto.visto, clave, trasChoque, guardado };
+  return { visto: foto.visto, clave, trasChoque, soltarClave: claves.soltar, guardado };
 }

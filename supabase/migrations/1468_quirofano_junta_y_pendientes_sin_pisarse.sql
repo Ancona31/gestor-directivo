@@ -13,7 +13,8 @@
 --  · «Deshacer» quitar una pendiente lleva la versión en que la dejó ese guardado: si otra persona la regresó y alguien la
 --    volvió a quitar, no se deshace lo de esa otra persona.
 --  · La lista de pendientes trae la zona del hospital, para decir a qué hora se cambió.
---  · p_clave: repetir contesta lo mismo, sin guardar otra vez.
+--  · p_clave: repetir contesta lo mismo sin guardar otra vez, si lo que dejó sigue ahí; si otra persona ya lo cambió,
+--    choca, también con el interruptor apagado y sin p_visto (app.quirofano_revisar, 1463).
 --  · Sin p_visto o con el interruptor apagado, todo se guarda como antes.
 --
 -- Varias unidades: la unidad y el servicio salen de la sesión; la junta, la colegiada y la pendiente se buscan ahí antes
@@ -54,7 +55,7 @@ begin
     raise exception 'Revisa los datos' using errcode = '22023', hint = 'visto';
   end if;
   v_repetido := app.guardado_repetido(p_clave, 'guardar_junta', jsonb_build_array(p_junta, p_datos));
-  if v_repetido is not null then
+  if v_repetido is not null and p_junta is null then
     return (v_repetido ->> 'junta')::uuid;
   end if;
   if p_junta is null then
@@ -77,7 +78,7 @@ begin
     j.limite_hora := '15:00';
     j.orden := coalesce((select max(x.orden) from public.colegiada_juntas x where x.unidad_id = v_unidad), 0) + 1;
   else
-    j := app.colegiada_junta_tomar(v_unidad, p_junta, case when not v_protegido then p_version end);
+    j := app.colegiada_junta_tomar(v_unidad, p_junta, case when not v_protegido and v_repetido is null then p_version end);
     v_ahora := app.colegiada_junta_vista(j);
   end if;
 
@@ -105,13 +106,16 @@ begin
   end if;
 
   -- Primero si ya lo cambió otra persona; después, si lo que queda es una junta posible.
-  if v_protegido then
+  if v_protegido or v_repetido is not null then
     v_toca := array(select distinct case when k like 'apertura%' then 'apertura' else k end from jsonb_object_keys(p_datos) k);
-    if app.revisar_guardado('quirofano', 'public.colegiada_juntas', j.id, p_visto, v_ahora,
+    if app.quirofano_revisar(v_repetido, 'public.colegiada_juntas', j.id, p_visto, v_ahora,
          (select coalesce(jsonb_object_agg(x.key, x.value), '{}') from jsonb_each(app.colegiada_junta_vista(j)) x
            where x.key = any (v_toca)),
-         '{"dia": ["dia_semana"], "rango": ["rango_dias"], "apertura": ["apertura", "apertura_dia", "apertura_hora"]}') = 'igual' then
-      perform app.guardado_listo(p_clave, jsonb_build_object('junta', j.id));
+         '{"dia": ["dia_semana"], "rango": ["rango_dias"], "apertura": ["apertura", "apertura_dia", "apertura_hora"]}',
+         p_version is not null) = 'igual' then
+      if v_repetido is null then
+        perform app.guardado_listo(p_clave, jsonb_build_object('junta', j.id));
+      end if;
       return j.id;
     end if;
   end if;
@@ -168,14 +172,18 @@ declare
   v_unidad uuid := m.unidad_id;
   c public.colegiada_ciclos;
   v_protegido boolean := p_visto is not null and app.guardados_protegidos('quirofano');
+  v_repetido jsonb;
 begin
   perform app.colegiada_exigir(v_unidad);
   if p_visto is not null and (jsonb_typeof(p_visto) <> 'object' or p_visto - 'junta_en' <> '{}'
        or not pg_input_is_valid(coalesce(p_visto ->> 'junta_en', ''), 'timestamptz')) then
     raise exception 'Revisa los datos' using errcode = '22023', hint = 'visto';
   end if;
-  c := app.colegiada_ciclo_tomar(v_unidad, p_ciclo, case when not v_protegido then p_version end);
-  if app.guardado_repetido(p_clave, 'mover_junta', jsonb_build_array(p_ciclo, p_junta_en)) is not null then
+  v_repetido := app.guardado_repetido(p_clave, 'mover_junta', jsonb_build_array(p_ciclo, p_junta_en));
+  c := app.colegiada_ciclo_tomar(v_unidad, p_ciclo, case when not v_protegido and v_repetido is null then p_version end);
+  if v_repetido is not null then
+    perform app.quirofano_revisar(v_repetido, 'public.colegiada_ciclos', c.id, p_visto, jsonb_build_object('junta_en', c.junta_en),
+      jsonb_build_object('junta_en', p_junta_en), '{}', p_version is not null);
     return app.colegiada_ciclo_json(c, app.colegiada_pausada(v_unidad), now(), true, 'moderador', null);
   end if;
   if c.cerrada_en is not null then
@@ -290,11 +298,12 @@ begin
   end if;
   v_repetido := app.guardado_repetido(p_clave, 'editar_pendiente', jsonb_build_array(p_pendiente, p_datos,
     case when p_visto is not null then (select jsonb_agg(k order by k collate "C") from jsonb_object_keys(p_visto) k) end));
-  if v_repetido is not null then
-    return v_repetido;
+  x := app.colegiada_pendiente_tomar(q.unidad, q.servicio_hospital, p_pendiente,
+                                     case when not v_protegido and v_repetido is null then p_version end);
+  -- Repetida y ya en el tablero o en una solicitud: se guardó antes; lo que cuenta es si sigue igual.
+  if v_repetido is null or x.estado = 'quitada' then
+    perform app.colegiada_pendiente_libre(x);
   end if;
-  x := app.colegiada_pendiente_tomar(q.unidad, q.servicio_hospital, p_pendiente, case when not v_protegido then p_version end);
-  perform app.colegiada_pendiente_libre(x);
   if v_protegido then
     -- Lo que no se tocó queda como está ahora, no como se veía.
     p_datos := app.colegiada_pendiente_json(x) || (select coalesce(jsonb_object_agg(k, p_datos -> k), '{}')
@@ -322,12 +331,18 @@ begin
   n.sangre_paquetes := (d ->> 'sangre_paquetes')::smallint;
   n.sangre_tipo := d ->> 'sangre_tipo';
   n.procedencia := d ->> 'procedencia';
-  if v_protegido and app.revisar_guardado('quirofano', 'public.colegiada_pendientes', x.id, p_visto, app.colegiada_pendiente_vista(x),
-       (select coalesce(jsonb_object_agg(k.key, k.value), '{}') from jsonb_each(app.colegiada_pendiente_vista(n)) k where p_visto ? k.key),
+  if (v_protegido or v_repetido is not null)
+     and app.quirofano_revisar(v_repetido, 'public.colegiada_pendientes', x.id, p_visto, app.colegiada_pendiente_vista(x),
+       -- Apagado o sin lo visto se guardó la captura completa.
+       (select coalesce(jsonb_object_agg(k.key, k.value), '{}') from jsonb_each(app.colegiada_pendiente_vista(n)) k
+         where not v_protegido or p_visto ? k.key),
        '{"paciente": ["paciente_nombre"], "diagnostico": ["diagnostico_cie10", "diagnostico_texto"],
          "operacion": ["procedimiento_cie9", "procedimiento_texto"], "cirujano": ["cirujano_nombre"],
          "duracion": ["duracion_min"], "material": ["requiere_material", "material_texto"],
-         "sangre": ["sangre_paquetes", "sangre_tipo"]}') = 'igual' then
+         "sangre": ["sangre_paquetes", "sangre_tipo"]}', p_version is not null) = 'igual' then
+    if v_repetido is not null then
+      return v_repetido;
+    end if;
     return app.guardado_listo(p_clave, jsonb_build_object('id', x.id, 'version', x.version));
   end if;
   update public.colegiada_pendientes
@@ -360,17 +375,19 @@ begin
     raise exception 'Revisa los datos' using errcode = '22023', hint = 'visto';
   end if;
   v_repetido := app.guardado_repetido(p_clave, 'quitar_pendiente', to_jsonb(p_pendiente));
-  if v_repetido is not null then
+  x := app.colegiada_pendiente_tomar(q.unidad, q.servicio_hospital, p_pendiente,
+                                     case when not v_protegido and v_repetido is null then p_version end);
+  if v_repetido is not null and x.estado = 'quitada' then
     return v_repetido;
   end if;
-  x := app.colegiada_pendiente_tomar(q.unidad, q.servicio_hospital, p_pendiente, case when not v_protegido then p_version end);
   perform app.colegiada_pendiente_libre(x);
-  if v_protegido then
-    perform app.revisar_guardado('quirofano', 'public.colegiada_pendientes', x.id, p_visto,
+  if v_protegido or v_repetido is not null then
+    -- Repetida: la quitó, y alguien la regresó.
+    perform app.quirofano_revisar(v_repetido, 'public.colegiada_pendientes', x.id, p_visto,
       jsonb_build_object('cirugia', app.colegiada_pendiente_vista(x)), '{"cirugia": null}',
       '{"cirugia": ["paciente_nombre", "nss", "agregado", "edad", "diagnostico_cie10", "diagnostico_texto",
         "procedimiento_cie9", "procedimiento_texto", "cirujano_nombre", "duracion_min", "requiere_material", "material_texto",
-        "sangre_paquetes", "sangre_tipo", "procedencia"]}');
+        "sangre_paquetes", "sangre_tipo", "procedencia", "quitada_en"]}', p_version is not null);
   end if;
   update public.colegiada_pendientes set estado = 'quitada', quitada_en = now(), quitada_por = q.personal_id
    where id = x.id and unidad_id = q.unidad
@@ -395,10 +412,10 @@ begin
     raise exception 'Revisa los datos' using errcode = '22023', hint = 'visto';
   end if;
   v_repetido := app.guardado_repetido(p_clave, 'restaurar_pendiente', to_jsonb(p_pendiente));
-  if v_repetido is not null then
+  x := app.colegiada_pendiente_tomar(q.unidad, q.servicio_hospital, p_pendiente, null);
+  if v_repetido is not null and x.estado <> 'quitada' then
     return v_repetido;
   end if;
-  x := app.colegiada_pendiente_tomar(q.unidad, q.servicio_hospital, p_pendiente, null);
   if x.estado = 'pendiente' then
     return app.guardado_listo(p_clave, jsonb_build_object('id', x.id, 'version', x.version));
   end if;
@@ -406,8 +423,8 @@ begin
     raise exception 'Esa cirugía ya está en el tablero' using errcode = 'P0001', hint = 'programada';
   end if;
   -- Solo se deshace la que quitó ese guardado: la versión en que la dejó.
-  if p_visto is not null and app.guardados_protegidos('quirofano') then
-    perform app.revisar_guardado('quirofano', 'public.colegiada_pendientes', x.id, p_visto,
+  if v_repetido is not null or (p_visto is not null and app.guardados_protegidos('quirofano')) then
+    perform app.quirofano_revisar(v_repetido, 'public.colegiada_pendientes', x.id, p_visto,
       jsonb_build_object('quitada', x.version), '{"quitada": null}', '{"quitada": ["quitada_en"]}');
   end if;
   update public.colegiada_pendientes set estado = 'pendiente', quitada_en = null, quitada_por = null
@@ -458,3 +475,12 @@ begin
                              where p.unidad_id = q.unidad and p.servicio_hospital_id = q.servicio_hospital
                                and p.liberada_en is null and p.fecha >= v_hoy), '[]'::jsonb));
 end $$;
+
+comment on function app.fn_guardar_junta(uuid, jsonb, integer, jsonb, uuid) is
+  'guardado: lo compara app.quirofano_revisar (1463), también al repetir';
+comment on function app.fn_editar_pendiente(uuid, jsonb, integer, jsonb, uuid) is
+  'guardado: lo compara app.quirofano_revisar (1463), también al repetir';
+comment on function app.fn_quitar_pendiente(uuid, integer, jsonb, uuid) is
+  'guardado: lo compara app.quirofano_revisar (1463), también al repetir';
+comment on function app.fn_restaurar_pendiente(uuid, jsonb, uuid) is
+  'guardado: lo compara app.quirofano_revisar (1463), también al repetir';

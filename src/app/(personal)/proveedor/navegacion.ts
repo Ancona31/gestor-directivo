@@ -1,10 +1,20 @@
+"use client";
+
+import { useCallback } from "react";
+import { useDireccionPropia } from "@/componentes/navegacion/useDireccionPropia";
+
 /**
  * Dónde está dentro de su página, en la dirección (`?ver=`, `?solicitud=`): el botón de regresar del
  * teléfono vuelve a la lista en vez de sacarlo de la app. Sin ir al servidor.
  */
-export function ir(donde: { ver?: string; solicitud?: string }, reemplazar = false): void {
-  const q = new URLSearchParams(donde).toString();
-  const ruta = `${window.location.pathname}${q ? `?${q}` : ""}`;
-  if (reemplazar) window.history.replaceState(null, "", ruta);
-  else window.history.pushState(null, "", ruta);
+export function useIr() {
+  const { poner, consulta } = useDireccionPropia();
+  const ir = useCallback(
+    (donde: { ver?: string; solicitud?: string }, reemplazar = false) => {
+      const q = new URLSearchParams(donde).toString();
+      poner(`${window.location.pathname}${q ? `?${q}` : ""}`, { nueva: !reemplazar });
+    },
+    [poner],
+  );
+  return { ir, consulta };
 }

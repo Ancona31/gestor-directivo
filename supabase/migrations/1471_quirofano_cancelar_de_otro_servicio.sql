@@ -13,7 +13,7 @@
 create function app.colegiada_otro_servicio(p public.programaciones_quirofano) returns void
 language plpgsql stable security definer set search_path = pg_catalog, public, pg_temp as $$
 begin
-  if exists (select from public.personal x where x.id = app.personal_actual() and x.servicio_id <> p.servicio_id) then
+  if exists (select from public.personal x where x.id = app.personal_actual() and x.unidad_id = p.unidad_id and x.servicio_id <> p.servicio_id) then
     raise exception 'Esta cirugía es de %: solo su jefe o su suplente puede quitarla',
       (select h.nombre from public.servicios_hospital h where h.id = p.servicio_hospital_id and h.unidad_id = p.unidad_id)
       using errcode = '42501', hint = 'otro_servicio';

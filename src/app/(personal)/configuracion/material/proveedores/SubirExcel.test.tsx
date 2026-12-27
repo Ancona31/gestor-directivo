@@ -1,7 +1,8 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { fichaEmpresaDe, filaEmpresaDe } from "@/lib/material/contratos";
-import { cargaDe, elementoDe } from "@/lib/material/cotejo";
+import { lecturaEn, leerRenglones, senalar, type Celda, type Lectura } from "@/lib/material/excel";
+import { cargaDe, elementoDe, resumenCargaDe } from "@/lib/material/cotejo";
 
 // Las acciones de servidor no corren aquí: solo se pinta.
 vi.mock("./acciones", () => ({
@@ -22,7 +23,8 @@ vi.mock("../acciones", () => ({
   fichaDeClave: vi.fn(async () => ({ ok: false, error: "no" })),
 }));
 
-const { SubirExcel } = await import("./SubirExcel");
+const { PasoColumnas, PasoListo, SubirExcel } = await import("./SubirExcel");
+const { DiscrepanciasResueltas } = await import("./DiscrepanciasResueltas");
 const { CotejoExcel } = await import("./CotejoExcel");
 const { FichaDeEmpresa } = await import("./FichaEmpresa");
 const nada = () => {};
@@ -151,15 +153,56 @@ describe("subir su Excel", () => {
   });
 });
 
+describe("2. Columnas: cómo se leyó", () => {
+  const filas: Celda[][] = [
+    ["GPO", "GEN", "ESP", "DESC", "PRECIO MÍNIMO", "PRECIO MÁXIMO"],
+    ["060", 46, 315, `Pieza de prueba ${"muy larga ".repeat(30)}`, 100, 900],
+  ];
+  const libro = { hojas: [{ nombre: "Tabla", oculta: false, filas, combinadas: [] }] };
+  const pintar = (l: Lectura) =>
+    renderToStaticMarkup(
+      <PasoColumnas
+        libro={libro}
+        lectura={l}
+        leido={leerRenglones(libro, l)}
+        cambiar={false}
+        alCambiarLectura={nada}
+        pie={null}
+      />,
+    );
+  const propuesta = lecturaEn(libro, 0, 0);
+
+  it("venía así, quedó así, de qué fila y hoja, y con qué se compara", () => {
+    const html = pintar(senalar(propuesta, { precio: 4 }));
+    const texto = html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+    expect(texto).toContain("Fila 2 · hoja «Tabla» Venía así GPO : 060 GEN : 46 ESP : 315");
+    // El lector de pantalla oye la clave completa; los ceros se subrayan y además se cuentan.
+    expect(html).toContain('<span class="sr-only">060.046.0315</span>');
+    expect(html).toMatch(/underline[^>]*>0</);
+    expect(texto).toContain("Se agregaron 2 ceros");
+    expect(texto).toContain("$100.00");
+    expect(texto).toMatch(/Pieza de prueba [^…]{20,90}…/);
+    expect(texto).toContain(
+      "Las claves se comparan con el catálogo nacional de trauma, ortopedia y columna; nada se guarda hasta aplicar.",
+    );
+  });
+  it("lo que falta por señalar se dice en el ejemplo", () => {
+    const html = pintar({ ...propuesta, acomodo: { ...propuesta.acomodo, descripcion: null } });
+    expect(html).toContain("Descripción sin reconocer");
+    expect(html).toContain("Precio sin reconocer");
+  });
+});
+
 describe("cotejo", () => {
-  const pintar = (caja: Parameters<typeof CotejoExcel>[0]["caja"]) =>
+  const pintar = (caja: Parameters<typeof CotejoExcel>[0]["caja"], lista = elementos) =>
     renderToStaticMarkup(
       <CotejoExcel
-        elementos={elementos}
+        elementos={lista}
         caja={caja}
         actualizando={false}
         alElegirCaja={nada}
         alDecidir={nada}
+        alDejarFuera={nada}
         buscarClave={async () => ({ ok: false as const, error: "no" })}
         aviso={null}
         pie={null}
@@ -170,7 +213,7 @@ describe("cotejo", () => {
     const html = pintar("otra");
     expect(html).toContain("La app compara con el catálogo nacional");
     expect(html).toContain("Cuadran");
-    expect(html).toContain("La descripción es de otra pieza");
+    expect(html).toContain("La descripción no coincide");
     expect(html).toContain("La clave no está en el catálogo");
     expect(html).toContain("Precio fuera de lo esperado");
     expect(html).toContain("Grupo que ya trae otro proveedor");
@@ -191,6 +234,15 @@ describe("cotejo", () => {
       expect(html).toContain(t);
   });
 
+  it("si dos claves empatan, no dice cuál es: la elige una persona", () => {
+    const empatados = elementos.map((e) =>
+      e.sugerencia ? { ...e, sugerencia: { ...e.sugerencia, empate: true } } : e,
+    );
+    const html = pintar("otra", empatados);
+    expect(html).toContain("También puede ser la clave");
+    expect(html).not.toContain("Esa descripción corresponde a la clave");
+  });
+
   it("clave que no está: error de dígito; sin excepción", () => {
     const html = pintar("noesta");
     expect(html).toContain("Esa clave no existe en el catálogo nacional.");
@@ -199,6 +251,31 @@ describe("cotejo", () => {
     expect(html).toContain("Dejar fuera");
     expect(html).not.toContain(">Excepción<");
     expect(html).not.toContain("Homologar con el catálogo");
+  });
+
+  it("dejar fuera juntas: solo con dos o más que no están en el catálogo", () => {
+    const con = (lista: typeof elementos, caja: "noesta" | "otra") =>
+      renderToStaticMarkup(
+        <CotejoExcel
+          elementos={lista}
+          caja={caja}
+          actualizando={false}
+          alElegirCaja={nada}
+          alDecidir={nada}
+          alDejarFuera={nada}
+          buscarClave={async () => ({ ok: false as const, error: "no" })}
+          aviso={null}
+          pie={null}
+        />,
+      );
+    const dos = (tipo: string) => {
+      const e = elementos.find((x) => x.tipo === tipo)!;
+      return [e, { ...e, id: "r99", fila: 99 }];
+    };
+    expect(con(dos("noesta"), "noesta")).toContain("Dejar fuera las 2 juntas");
+    expect(con(elementos, "noesta")).not.toContain("juntas");
+    // Con otra descripción, siempre una por una.
+    expect(con(dos("otra"), "otra")).not.toContain("juntas");
   });
 
   it("precio: ya decidido, con su nota y «Cambiar»", () => {
@@ -299,5 +376,50 @@ describe("la ficha con su Excel", () => {
     expect(boton).not.toContain(' disabled=""');
     expect(html).not.toContain("Próximamente");
     expect(html).toContain("Discrepancias resueltas: 8");
+  });
+});
+
+describe("«Deshacer» del Excel, solo si cambió algo", () => {
+  const carga = (id: string, cambio: boolean) => ({
+    id,
+    archivo: `${id}.xlsx`,
+    estado: "aplicada",
+    version: 1,
+    cambio,
+  });
+  const listo = (cambio: boolean) =>
+    renderToStaticMarkup(
+      <PasoListo
+        r={resumenCargaDe(carga("i1", cambio))}
+        cambios={[]}
+        hoy="2026-06-15"
+        error={null}
+        ocupado={false}
+        alDeshacer={nada}
+        alTerminar={nada}
+      />,
+    );
+  const registro = (cambios: boolean[]) =>
+    renderToStaticMarkup(
+      <DiscrepanciasResueltas
+        abierto
+        numero="LP-1"
+        anio={2026}
+        cargas={cambios.map((c, i) => cargaDe(carga(`i${i}`, c)))}
+        empresaId="e1"
+        alCerrar={nada}
+        alCambiar={nada}
+      />,
+    );
+  it("al terminar", () => {
+    expect(listo(true)).toContain("Se puede deshacer.");
+    expect(listo(false)).toContain("El contrato ya estaba así.");
+    expect(listo(false)).not.toMatch(/>Deshacer</);
+  });
+  it("en el registro, la última que sí cambió algo", () => {
+    expect(registro([false])).not.toContain("Deshacer esta carga");
+    const html = registro([false, true]);
+    expect(html.split("Deshacer esta carga")).toHaveLength(2);
+    expect(html.indexOf("Deshacer esta carga")).toBeGreaterThan(html.indexOf("i1.xlsx"));
   });
 });

@@ -1,6 +1,6 @@
 "use client";
 
-import { RUTA_WORKER_PDFJS } from "./recursos";
+import { RUTA_DECODIFICADORES_PDFJS, RUTA_WORKER_PDFJS } from "./recursos";
 
 /**
  * Hojas de un PDF dibujadas como imágenes con pdf.js (local, ver recursos.ts). Sirve para dos
@@ -27,6 +27,16 @@ export function cargarPdfjs(): Promise<Pdfjs> {
     },
   );
   return carga;
+}
+
+/** Abre un PDF ya en memoria. Quien lo abre lo suelta con `destroy()`. */
+export async function abrirPdf(datos: Uint8Array) {
+  const pdfjs = await cargarPdfjs();
+  return pdfjs.getDocument({
+    data: datos,
+    useSystemFonts: true,
+    wasmUrl: RUTA_DECODIFICADORES_PDFJS,
+  });
 }
 
 /** Una hoja ya dibujada: imagen (URL de objeto) y su tamaño de papel en puntos (1/72"). */
@@ -66,14 +76,10 @@ export async function dibujarHojas(
     cederA?: () => Promise<unknown> | null;
   },
 ): Promise<HojaDibujada[]> {
-  const pdfjs = await cargarPdfjs();
-  if (senal?.aborted) throw new Cancelado();
-  const tarea = pdfjs.getDocument({
-    data: new Uint8Array(await datos.arrayBuffer()),
-    useSystemFonts: true,
-  });
+  const tarea = await abrirPdf(new Uint8Array(await datos.arrayBuffer()));
   const hojas: HojaDibujada[] = [];
   try {
+    if (senal?.aborted) throw new Cancelado();
     const doc = await tarea.promise;
     for (let n = 1; n <= doc.numPages; n++) {
       await cederA?.();

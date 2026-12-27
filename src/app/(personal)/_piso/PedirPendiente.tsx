@@ -102,6 +102,7 @@ export function RenglonPara({
   renglones,
   deshabilitado,
   textoNadie = "Nadie en especial",
+  guardaAlElegir = false,
 }: {
   residentes: readonly ResidenteParaPedir[];
   para: string | null;
@@ -109,6 +110,8 @@ export function RenglonPara({
   renglones: RenglonAbierto;
   deshabilitado?: boolean;
   textoNadie?: string;
+  /** Elegir ya guarda: cada opción es una acción, no una marca. */
+  guardaAlElegir?: boolean;
 }) {
   const [todos, setTodos] = useState(false);
   if (residentes.length === 0) return null;
@@ -127,6 +130,7 @@ export function RenglonPara({
       >
         <ListaDeOpciones
           etiqueta="Asignar a un residente"
+          modo={guardaAlElegir ? "boton" : "radio"}
           elegida={para ?? NADIE}
           deshabilitado={deshabilitado}
           alElegir={(v) => {

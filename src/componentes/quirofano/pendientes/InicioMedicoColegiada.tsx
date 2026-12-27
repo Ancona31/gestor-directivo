@@ -22,12 +22,12 @@ import {
   regresarAPendientesAccion,
   restaurarPendienteAccion,
 } from "@/lib/servidor/quirofano/colegiada-pendientes";
-import { casilla } from "@/lib/navegacion/pestana";
 import { congelar } from "@/lib/dominio/guardado";
 import {
   textosAlQuitarPendiente,
   vistaDePendiente,
 } from "@/lib/dominio/quirofano/choque-pendiente";
+import { casilla } from "@/lib/navegacion/pestana";
 import { CicloVivo } from "../EncabezadoCiclo";
 import { useChoque } from "../useChoque";
 import { CodigoYTexto } from "../CodigoYTexto";
@@ -103,6 +103,8 @@ export function InicioMedicoColegiada({
     if (r && !r.ok && r.choque) return refrescar();
     if (!r || !r.ok) {
       avisar({ titulo: r?.mensaje ?? "No se pudo. Vuelve a intentarlo.", tono: "naranja" });
+      // Cambió desde que se veía: el siguiente toque va sobre lo de ahora.
+      if (r?.codigo === "conflicto") refrescar();
       return;
     }
     refrescar();

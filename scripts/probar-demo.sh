@@ -119,6 +119,28 @@ segunda="$(sql -c "$CONTEO")"
   2.ª $segunda"
 echo "✓ idempotente: la segunda siembra no agrega nada ($primera)"
 
+# «solicitudes»: con todas puestas no cambia nada; si faltan las de otros médicos, agrega solo esas.
+DEMO_CORRIDA=1 "$RAIZ/scripts/demo.sh" solicitudes
+[[ "$segunda" == "$(sql -c "$CONTEO")" ]] || falla "«solicitudes» cambió algo con todas puestas"
+sql <<'SQL'
+begin;
+set local session_replication_role = replica;
+create temp table quitar on commit drop as
+  select k.id, k.paciente_id from public.cirugias k join public.pacientes p on p.id = k.paciente_id
+   where p.nss in ('9901900007', '9901900008', '9901900009', '9901900010');
+delete from public.solicitudes_externa where cirugia_id in (select id from quitar);
+delete from public.mesa_cirugia_datos where ref_id in (select id from quitar);
+delete from public.cirugias where id in (select id from quitar);
+delete from public.pacientes where id in (select paciente_id from quitar);
+commit;
+SQL
+externas="select count(*) || ' de ' || count(distinct s.declarado_por) from public.solicitudes_externa s
+            join public.cirugias k on k.id = s.cirugia_id join public.pacientes p on p.id = k.paciente_id where p.nss ~ '^99019'"
+[[ "$(sql -c "$externas")" == "6 de 4" ]] || falla "se esperaban 6 solicitudes de 4 personas: $(sql -c "$externas")"
+DEMO_CORRIDA=1 "$RAIZ/scripts/demo.sh" solicitudes
+[[ "$(sql -c "$externas")" == "10 de 5" ]] || falla "se esperaban 10 solicitudes de 5 personas: $(sql -c "$externas")"
+echo "✓ solicitudes: agrega solo las que faltan"
+
 # Lo que debe haber tras la siembra (con la instalación simulada: 1 cama de 301–330 ocupada por el jefe).
 sql <<'SQL'
 do $$

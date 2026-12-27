@@ -1,3 +1,4 @@
+import { dedosEn, puntoDe } from "./apoyo/dedos";
 import { deflateSync } from "node:zlib";
 import { createClient } from "@supabase/supabase-js";
 import { expect, test, type Browser, type Page } from "@playwright/test";
@@ -241,7 +242,24 @@ test("estudio: foto comprimida, vista previa, subida con corte y reintento, viso
     .poll(() => imagen.evaluate((i: HTMLImageElement) => i.naturalWidth))
     .toBeGreaterThan(0);
   await visor.getByRole("button", { name: "Acercar" }).click();
-  await expect(visor.getByText("200 %")).toBeVisible();
+  await expect(visor.locator("[data-porcentaje-zoom]")).toHaveText("150 %");
+  // Con los dedos: pellizcar amplía sin mover el visor; sin ampliar, bajar el dedo cierra SOLO la
+  // foto (la ficha de atrás se queda en su lugar).
+  const dedos = await dedosEn(page);
+  const foto = visor.locator("[data-visor-adjunto]");
+  const lugar = await visor.locator("h2").boundingBox();
+  await dedos.pellizcar(await puntoDe(foto), 70, 160);
+  await expect(visor.locator("[data-porcentaje-zoom]")).toHaveText(/^3\d\d %$/);
+  expect(await visor.locator("h2").boundingBox()).toEqual(lugar);
+  await visor.getByRole("button", { name: "Regresar a 100 %" }).click();
+  await expect(visor.locator("[data-porcentaje-zoom]")).toHaveText("100 %");
+  await page.waitForTimeout(500);
+  const p = await puntoDe(foto, 0.5, 0.3);
+  await dedos.deslizar(p, { x: p.x, y: p.y + 220 });
+  await expect(visor).toBeHidden();
+  await expect(seccion.first()).toBeVisible();
+  await seccion.getByRole("button", { name: /^Abrir TAC · Cráneo simple/ }).click();
+  await expect(imagen).toBeVisible();
 
   // Cerrar y volver a abrir: el mismo visor, sin volver a descargar nada.
   await visor.getByRole("button", { name: "Cerrar" }).first().click();

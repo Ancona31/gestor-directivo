@@ -4,6 +4,7 @@ import { useState, type ReactNode } from "react";
 import { ElegirFotoOPdf } from "@/componentes/fotos/ElegirFotoOPdf";
 import { Hoja, Icono } from "@/componentes/ui";
 import { fechaDiaMes, sumarDias } from "@/lib/dominio/quirofano/dia";
+import { puntoConFecha } from "@/lib/dominio/quirofano/solicitud-externa";
 import { NOMBRE_PUNTO, type PuntoProtocolo } from "@/lib/dominio/quirofano/vigencias";
 
 /**
@@ -39,8 +40,7 @@ export function PuntoTelefono({
 }) {
   const [adjuntar, setAdjuntar] = useState(false);
   const nombre = `${NOMBRE_PUNTO[punto]}${punto === "laboratorios" ? "" : " (apto)"}`;
-  const poner = (fecha: string) =>
-    alCambiar(valor.fecha === fecha ? { ok: false, fecha: "" } : { ok: Boolean(fecha), fecha });
+  const poner = (fecha: string) => alCambiar(puntoConFecha(valor.fecha === fecha ? "" : fecha));
   const ayer = sumarDias(hoy, -1);
   const otra = Boolean(valor.fecha) && valor.fecha !== hoy && valor.fecha !== ayer;
   return (
@@ -87,7 +87,7 @@ export function PuntoTelefono({
                 /* El navegador ya lo abrió o no lo permite: se escribe. */
               }
             }}
-            onChange={(e) => alCambiar({ ok: Boolean(e.target.value), fecha: e.target.value })}
+            onChange={(e) => alCambiar(puntoConFecha(e.target.value))}
             data-fecha={punto}
           />
         </label>

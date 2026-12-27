@@ -146,7 +146,8 @@ function errorCensoAntes(error: {
               error.hint === "no_completa" ||
               error.hint === "serie_repetida" ||
               error.hint === "falta_foto" ||
-              error.hint === "serie_terminada"
+              error.hint === "serie_terminada" ||
+              error.hint === "pasado_el_corte"
             ? "regla"
             : code === "22023" || code === "23514" || code === "22P02"
               ? "dato_invalido"
@@ -162,9 +163,12 @@ function errorCensoAntes(error: {
   const mensaje =
     codigo === "sin_permiso" && /permission denied/i.test(error.message)
       ? "Tu sesión no tiene permiso para esta acción."
-      : codigo === "desconocido"
-        ? `No se pudo completar la operación (${error.message}).`
-        : error.message;
+      : codigo === "desconocido" && !code
+        ? // 26-dic: sin código es que la base no contestó; ya no se enseña el texto técnico.
+          "No hubo respuesta. Revisa la conexión y vuelve a intentarlo."
+        : codigo === "desconocido"
+          ? `No se pudo completar la operación (${error.message}).`
+          : error.message;
   return new ErrorCenso(codigo, mensaje, code);
 }
 
@@ -187,6 +191,7 @@ describe("clasificarError (pieza común)", () => {
     expect(codigoDeSqlstate("PT409")).toBe("conflicto_version");
     expect(codigoDeSqlstate("40001")).toBe("conflicto_version");
     expect(codigoDeSqlstate("23505")).toBe("repetido");
+    expect(codigoDeSqlstate("40P01")).toBe("reintentar");
     expect(codigoDeSqlstate("22023")).toBe("dato_invalido");
     expect(codigoDeSqlstate("23514")).toBe("restriccion");
     expect(codigoDeSqlstate("22P02")).toBe("formato");

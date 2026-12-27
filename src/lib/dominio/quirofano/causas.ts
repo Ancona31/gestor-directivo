@@ -103,7 +103,7 @@ export const CAUSAS_OFICIALES: readonly {
 ];
 
 /**
- * Motivos de la cirugía que quitó un egreso (1369): espejo de `app.causas_de_egreso()`. No son causas
+ * Motivos de la cirugía que quitó un egreso (1485): espejo de `app.causas_de_egreso()`. No son causas
  * oficiales: no se eligen al suspender ni cuentan en su lista.
  */
 export const CAUSAS_DE_EGRESO: readonly Causa[] = [
@@ -114,9 +114,6 @@ export const CAUSAS_DE_EGRESO: readonly Causa[] = [
   { clave: "egreso_cambio_servicio", texto: "Egresó: pasa a otro servicio" },
   { clave: "egreso_otra", texto: "Egresó: otra causa" },
 ];
-
-/** La quitó un egreso: no espera reprogramarse. */
-export const esDeEgreso = (clave: string) => CAUSAS_DE_EGRESO.some((c) => c.clave === clave);
 
 export function causasDe(tipo: TipoNoRealizada): readonly string[] {
   return CAUSAS_OFICIALES.filter((c) => c.tipo === tipo).map((c) => c.clave);

@@ -111,7 +111,7 @@ function colocada(d: unknown): ColocadaMs {
   };
 }
 
-/** Sin pisar lo de otra persona (1472): lo que se veía, la clave contra repetidos y, al deshacer, lo reemplazado. */
+/** Sin pisar lo de otra persona (1564): lo que se veía, la clave contra repetidos y, al deshacer, lo reemplazado. */
 interface SinPisar {
   visto?: Visto<object>;
   clave?: string;
@@ -537,7 +537,7 @@ export async function cerrarFecha(
     fecha: string;
     turno?: Turno | null;
     motivo?: string;
-    /** Cómo se veía esa fecha: sin cerrar, o con qué motivo (1378). */
+    /** Cómo se veía esa fecha: sin cerrar, o con qué motivo (1465). */
     visto?: Visto<CierreVisto>;
     clave?: string;
   },

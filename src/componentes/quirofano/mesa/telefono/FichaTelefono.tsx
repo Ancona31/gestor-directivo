@@ -8,6 +8,7 @@ import { puedeLevantar } from "@/lib/dominio/quirofano/mesa/junta";
 import { permisosMesa } from "@/lib/dominio/quirofano/mesa/permisos";
 import { textoMarca } from "@/lib/dominio/quirofano/mi-servicio/fechas";
 import { ETIQUETA_TIEMPO_SALA } from "@/lib/dominio/quirofano/tiempo-sala";
+import { BurbujaAlergias } from "../../alergias/BurbujaAlergias";
 import { CompromisosDeCirugia } from "../compromisos/BotonCompromiso";
 import { HojaCompromiso } from "../compromisos/HojaCompromiso";
 import { RequisitosCirugia } from "../requisitos/RequisitosCirugia";
@@ -164,7 +165,16 @@ export function FichaTelefono({
           setCompromiso(false);
           alCerrar();
         }}
-        titulo={c ? quienEs(c.paciente, true) : "Cirugía"}
+        titulo={
+          c ? (
+            <>
+              {quienEs(c.paciente, true)}
+              <BurbujaAlergias alergias={c.alergias} lugar="titulo" />
+            </>
+          ) : (
+            "Cirugía"
+          )
+        }
         descripcion={c ? `${lugarCorto(lectura, c)} · ${horasDe(c)}` : undefined}
         estiloTitulo="grande"
         detentes={["completa"]}

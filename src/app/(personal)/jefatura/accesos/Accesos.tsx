@@ -19,6 +19,7 @@ import {
   Pantalla,
   clasesControl,
   type OpcionMenu,
+  useZona,
 } from "@/componentes/ui";
 import {
   accionesDe,
@@ -33,7 +34,7 @@ import {
   type PersonaAcceso,
 } from "@/lib/acceso/accesos-jefatura";
 import { TEXTO_FALTA } from "@/lib/acceso/configuracion-acceso";
-import { fechaMerida } from "@/lib/dominio/fechas";
+import { fechaEn } from "@/lib/dominio/fechas";
 import { fechaCorta, iniciales } from "@/lib/dominio/plantilla";
 import { etiquetaProveedor } from "@/lib/acceso/proveedor";
 import { quitarFotoDePersona } from "@/lib/servidor/acciones-foto";
@@ -150,8 +151,9 @@ export function Accesos({
   const [error, setError] = useState<string | null>(null);
   const [ocupado, iniciar] = useTransition();
   const ahora = useMemo(() => new Date(lectura.generadoEn), [lectura.generadoEn]);
-  const anio = Number(fechaMerida(ahora).slice(0, 4));
-  const hoy = fechaMerida(ahora);
+  const zona = useZona();
+  const hoy = fechaEn(ahora, zona);
+  const anio = Number(hoy.slice(0, 4));
 
   const todas = useMemo(() => [...personas, ...(colegiada ?? [])], [personas, colegiada]);
   const visibles = useMemo(
@@ -914,10 +916,11 @@ function Renglon({
   opciones: OpcionMenu[] | null;
   alAbrir: () => void;
 }) {
+  const zona = useZona();
   // El proveedor: su empresa bajo el nombre (maqueta 9A); los demás, su grupo.
   const grupo = p.grupo === "proveedor" ? (p.detalle ?? etiquetaProveedor(null)) : textoGrupo(p);
   // En el teléfono no hay columna de último ingreso: cómo va la entrega de su código, debajo.
-  const envio = p.ultimoIngreso ? null : textoEnvio(p, ahora);
+  const envio = p.ultimoIngreso ? null : textoEnvio(p, ahora, zona);
   const insignias = insigniasDe(p, anio).map((i) => (
     <Insignia key={i.texto} tono={TONO_INSIGNIA[i.tono]}>
       {i.texto}
@@ -953,7 +956,7 @@ function Renglon({
         ) : null}
       </span>
       <span className="hidden text-pie text-texto-secundario [grid-area:ult] @[680px]:block">
-        {textoUltimoIngreso(p, ahora)}
+        {textoUltimoIngreso(p, ahora, zona)}
       </span>
       <span className="[grid-area:men]">
         {opciones ? (

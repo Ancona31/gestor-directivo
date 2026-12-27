@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
@@ -76,7 +77,14 @@ async function tocarPendiente(page: Page, estanciaId: string, pendienteId: strin
 async function enLaLista(
   page: Page,
   pendienteId: string,
-  o: { paciente: string; dice: string[]; noDice: string[]; seImprime: string | null },
+  /** `circulo`: lo que sigue, que ahora es el nombre del círculo (26-dic). */
+  o: {
+    paciente: string;
+    dice: string[];
+    noDice: string[];
+    circulo: string;
+    seImprime: string | null;
+  },
 ) {
   const fila = page.locator(`[data-pedido-hoy="${uuid(pendienteId)}"]`).first();
   await expect(async () => {
@@ -84,6 +92,7 @@ async function enLaLista(
     for (const t of o.dice) await expect(fila).toContainText(t, { timeout: 5_000 });
   }).toPass({ timeout: 40_000 });
   for (const t of o.noDice) await expect(fila).not.toContainText(t);
+  await expect(fila.locator("[data-circulo]")).toHaveAccessibleName(new RegExp(`^${o.circulo}: `));
   const documentos = page.getByRole("button", { name: "Imprimir y compartir" });
   await esperarHidratacion(documentos);
   const hoja = page.getByRole("dialog", { name: "Imprimir solicitudes" });
@@ -214,16 +223,23 @@ for (const [ancho, alto] of [
     if (enTelefono)
       await enLaLista(page, vpoA, {
         paciente: "Paciente Prueba Glucosa",
-        dice: ["VPO en espera de:", "Glucosa central", "No apto: Glucosa descontrolada", "Ver"],
+        dice: ["VPO en espera de:", "Glucosa central", "No apto: Glucosa descontrolada"],
+        circulo: "Ver",
         noDice: ["falta recabar", "Falta pedir"],
         seImprime: null,
       });
     // Se cumple lo pedido: vuelve sola, con la 4-30-200 redactada.
-    await rpc(e.s, "fn_resolver_pendiente", { p_pendiente: lab, p_nota: "Glucosa 118 mg/dL" });
+    await rpc(e.s, "fn_capturar_bateria", {
+      p_estancia: e.a.estanciaId,
+      p_tomado_en: new Date().toISOString(),
+      p_clave_idempotencia: randomUUID(),
+      p_fijos: { glucosa: 118 },
+      p_pendiente: lab,
+    });
     await rpc(e.s, "fn_resolver_pendiente", { p_pendiente: ind, p_nota: "Indicado" });
     await tocarPendiente(page, e.a.estanciaId, vpoA);
     await expect(page.locator("[data-captura-formato]").filter({ visible: true })).toContainText(
-      "En VPO previa se consideró no apto por: Glucosa descontrolada. Se cumplió con lo solicitado.",
+      "En VPO previa se consideró no apto por: Glucosa descontrolada. Se cumplió con lo solicitado: glucosa 118 mg/dL.",
       { timeout: 20_000 },
     );
     await expect(page.locator("[data-aparte-solicitud]")).toHaveText(
@@ -245,6 +261,7 @@ for (const [ancho, alto] of [
           "Con todo lo pedido · a la espera de revaloración · Falta pedir",
         ],
         noDice: ["falta recabar", "en espera de:"],
+        circulo: "Imprimir",
         seImprime: "Solicitar revaloración a Medicina interna (VPO)",
       });
     // Se vuelve a pedir (1296): la lista de pendientes y su PDF abren, con la solicitud nueva.

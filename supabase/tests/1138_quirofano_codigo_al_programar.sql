@@ -2,8 +2,8 @@
 -- Dos unidades: A (a1): Ortopedia A (b1); B (a2): Ortopedia B (b2), la vecina.
 -- 0. Forma: la firma nueva (sin unidad ni servicio), security definer, permisos.
 -- 1. Programar desde la cola sin código de la operación: rechazado y no se crea nada. Código que
---    no existe, que no es una cirugía (terapéutico, título, 81.98), complemento vacío o igual al
---    nombre oficial: rechazado.
+--    no existe, que no es una cirugía (terapéutico, título, 81.98), complemento vacío:
+--    rechazado; igual al nombre oficial, se acepta (1408).
 -- 2. Con código y complemento: crea la cirugía con los dos; el diagnóstico de la estancia (que ya
 --    trae código) no se vuelve a pedir y lo que llegue de más se ignora.
 -- 3. Estancia sin código de diagnóstico (de antes): pide CIE-10 + complemento.
@@ -16,6 +16,17 @@ begin;
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 
+-- 1408: lo que ahora sí se acepta, sin dejarlo guardado: 'sirve' o el error.
+create or replace function pg_temp.sirve(consulta text) returns text
+language plpgsql as $$
+begin
+  begin
+    execute consulta;
+    raise exception 'sirve' using errcode = 'ZZ999';
+  exception when others then
+    return case when sqlstate = 'ZZ999' then 'sirve' else sqlstate || ': ' || sqlerrm end;
+  end;
+end $$;
 create or replace function pg_temp.error_de(consulta text) returns text
 language plpgsql as $$
 begin
@@ -233,12 +244,11 @@ begin
     like '22023:%no es una cirugía%';
   assert pg_temp.error_de(format(q, pg_temp.k('p1'), pg_temp.k('s1'), pg_temp.t('a1', d, 480), '81.98', 'Revisión'))
     like '22023:%no es una cirugía%';
-  -- Complemento vacío o igual al nombre oficial (sin importar mayúsculas ni acentos).
+  -- Complemento vacío, rechazado; igual al nombre oficial, se acepta (1408).
   assert pg_temp.error_de(format(q, pg_temp.k('p1'), pg_temp.k('s1'), pg_temp.t('a1', d, 480), '81.52', '  '))
     like '22023: Falta el complemento de la operación%';
-  assert pg_temp.error_de(format(q, pg_temp.k('p1'), pg_temp.k('s1'), pg_temp.t('a1', d, 480), '81.52',
-                                 'SUSTITUCION parcial de cadera'))
-    like '22023: El complemento de la operación no puede ser solo el nombre%';
+  assert pg_temp.sirve(format(q, pg_temp.k('p1'), pg_temp.k('s1'), pg_temp.t('a1', d, 480), '81.52',
+                              'SUSTITUCION parcial de cadera')) = 'sirve';
   assert pg_temp.cirugias_de(pg_temp.k('p1')) = 0;
 
   -- 2. Con código y complemento: la cirugía con los dos; el diagnóstico es el de la estancia (lo
@@ -262,12 +272,11 @@ begin
   -- 3. Sin código de diagnóstico: lo pide; con CIE-10 y complemento, crea con los dos.
   assert pg_temp.error_de(format(q, pg_temp.k('p3'), pg_temp.k('s1'), pg_temp.t('a1', d, 600), '81.52', 'Bipolar derecha'))
     like '22023: Falta el diagnóstico%';
-  assert pg_temp.error_de(format(
+  assert pg_temp.sirve(format(
            $q$select app.fn_programar(null, %L, %L, %L, 60, p_procedimiento_cie9 => '81.52',
                 p_procedimiento_texto => 'Bipolar derecha', p_diagnostico_cie10 => 'S72.0',
                 p_diagnostico_texto => 'Fractura del cuello del fémur')$q$,
-           pg_temp.k('p3'), pg_temp.k('s1'), pg_temp.t('a1', d, 600)))
-    like '22023: El complemento del diagnóstico no puede ser solo el nombre%';
+           pg_temp.k('p3'), pg_temp.k('s1'), pg_temp.t('a1', d, 600))) = 'sirve';
   assert pg_temp.error_de(format(
            $q$select app.fn_programar(null, %L, %L, %L, 60, p_procedimiento_cie9 => '81.52',
                 p_procedimiento_texto => 'Bipolar derecha', p_diagnostico_cie10 => 'Z99.99',
@@ -328,11 +337,11 @@ begin
   -- Moverla no se bloquea por esto.
   r := app.fn_mover_programacion(pg_temp.k('pr6'), pg_temp.k('s1'), pg_temp.t('a1', d, 600));
   assert r ->> 'lote' is not null, r::text;
-  -- Completar: sin código o con complemento oficial, rechazado; con los dos, queda.
+  -- Completar: sin código, rechazado; con los dos, queda (el complemento puede ser el nombre oficial, 1408).
   assert pg_temp.error_de(format($q$select app.fn_completar_codigo(%L)$q$, pg_temp.k('cx6')))
     like '22023: Falta la operación%';
-  assert pg_temp.error_de(format($q$select app.fn_completar_codigo(%L, '81.52', 'Sustitución parcial de cadera')$q$,
-           pg_temp.k('cx6'))) like '22023: El complemento de la operación no puede ser solo el nombre%';
+  assert pg_temp.sirve(format($q$select app.fn_completar_codigo(%L, '81.52', 'Sustitución parcial de cadera')$q$,
+           pg_temp.k('cx6'))) = 'sirve';
   -- El residente no completa (aunque sea de su servicio).
   perform pg_temp.como(pg_temp.u('d6'));
   assert pg_temp.error_de(format($q$select app.fn_completar_codigo(%L, '81.52', 'Bipolar izquierda')$q$,

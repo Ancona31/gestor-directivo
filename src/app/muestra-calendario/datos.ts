@@ -1,7 +1,7 @@
 /* Datos FICTICIOS para la página de muestra. Ningún nombre corresponde a una
    persona real. Semana fija (30 nov – 4 dic 2026) para que las capturas sean
    reproducibles. Los eventos con hora van como instantes UTC ("…Z"), igual
-   que los `timestamptz` que entregará la base; se pintan en hora de Mérida. */
+   que los `timestamptz` que entregará la base; se pintan en la hora de su zona. */
 
 import type {
   AsignacionQuirofano,
@@ -11,6 +11,12 @@ import type {
   EventoServicio,
   Quirofano,
 } from "@/componentes/calendario";
+import { ZONA_HORARIA } from "@/lib/dominio/fechas";
+
+/** Aquí no hay sesión de donde sacar la zona. */
+export const ZONA_DE_MUESTRA = ZONA_HORARIA;
+/** La hora del servidor de la muestra: 23:30 del 30 de noviembre en su zona. */
+export const INSTANTE_DE_MUESTRA = "2026-12-01T05:30:00.000Z";
 
 export const SEMANA = "2026-11-30";
 

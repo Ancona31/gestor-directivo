@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { EstadoVacio, Pantalla, PildoraDelMarco } from "@/componentes/ui";
+import { EstadoVacio, Pantalla, HuecoDePildora } from "@/componentes/ui";
 import { RUTA_QUIROFANO, RUTA_QUIROFANO_COLEGIADA } from "@/lib/navegacion/bloques";
 import { cargarMesa } from "@/lib/datos/quirofano/mesa/carga";
 import { grupoQuirofano } from "@/lib/navegacion/configuracion";
@@ -82,11 +82,7 @@ async function Contenido({
                 }
               : null
           }
-          inicioBarra={
-            <span className="contents md:hidden">
-              <PildoraDelMarco />
-            </span>
-          }
+          inicioBarra={<HuecoDePildora />}
         />
       </div>
     </MarcoPiso>

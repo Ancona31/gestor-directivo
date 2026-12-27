@@ -1546,6 +1546,13 @@ export const PORTADA_ENTREGA: Record<
     icono: "tijeras",
     color: "indigo",
   },
+  por_operar: {
+    titulo: "Por operar",
+    para: "Entraron a quirófano y su cirugía sigue sin cerrar.",
+    vacio: "Ninguna cirugía sin cerrar.",
+    icono: "tijeras",
+    color: "indigo",
+  },
   programados: {
     titulo: "Se operan hoy",
     para: "Todos los que tienen fecha para hoy. Si su valoración dejó recomendaciones, van escritas en la tarjeta.",

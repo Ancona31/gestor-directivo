@@ -9,7 +9,8 @@
  *   2. Lo que dejé a medias: un borrador de embudo de ESTE aparato y de esta persona.
  *   3. Entrega de guardia: ya cerrada y mi guardia aún no da el «Recibido» (lo dice la base:
  *      `estado_entrega.puedo_recibir`, 0330), o dentro de la ventana, sin cerrar, y me toca
- *      entregarla o recibirla.
+ *      entregarla o recibirla. Entregar la propia va antes que recibir la otra que le hicieron a mi
+ *      guardia (la tardía, 1403): esa va entonces en «Requiere atención».
  *   4. Sugerencia: lo que propone el MODO PENDIENTES (`pantallaDelModo`, dominio/pendientera), el
  *      mismo cálculo que verá el residente al entrar: la tanda que sigue según el principio del
  *      servicio quirúrgico, o la tanda que ya lleva a medias. El residente entra al modo con el
@@ -73,6 +74,14 @@ export interface EntregaParaAhora {
    * puedo_recibir, 0330): la entrega y su hora («07:42»). null: nada que acusar.
    */
   porRecibir?: { entregaId: string; hora: string } | null;
+}
+
+/** La otra entrega que le hicieron a la guardia de quien mira (app.estado_entrega → por_recibir). */
+export interface OtraPorRecibir {
+  entregaId: string;
+  /** Qué guardia la entregó, a qué hora y de qué guardia es (`textosPorRecibir`). */
+  titulo: string;
+  detalle: string;
 }
 
 /** Lo mínimo de un paciente para sugerir y para «Tus pacientes». */
@@ -142,6 +151,7 @@ export interface EntradaAhora {
   prioritario?: PrioritarioDelJefe | null;
   borrador: BorradorAMedias | null;
   entrega: EntregaParaAhora | null;
+  otraPorRecibir?: OtraPorRecibir | null;
   pacientes: readonly PacienteParaAhora[];
   /** Solo el jefe: lo atorado (0401). */
   atorados?: Atorados | null;
@@ -369,9 +379,20 @@ export function tarjetaAhora(e: EntradaAhora): TarjetaAhora {
       boton: { texto: "Recibido", destino: { tipo: "recibir", entregaId: g.porRecibir.entregaId } },
     };
   }
-  if (g && g.enVentana && !g.cerrada && g.meToca) {
+  const meToca = g && g.enVentana && !g.cerrada ? g.meToca : null;
+  if (e.otraPorRecibir && meToca !== "entregar") {
+    const { entregaId, titulo, detalle } = e.otraPorRecibir;
+    return {
+      escalon: "entrega",
+      rotulo: "Entrega de guardia",
+      titulo,
+      detalle,
+      boton: { texto: "Recibido", destino: { tipo: "recibir", entregaId } },
+    };
+  }
+  if (g && meToca) {
     const hasta = g.limite ? ` · hasta las ${g.limite}` : "";
-    return g.meToca === "entregar"
+    return meToca === "entregar"
       ? {
           escalon: "entrega",
           rotulo: "Entrega de guardia",

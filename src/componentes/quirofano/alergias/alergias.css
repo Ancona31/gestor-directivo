@@ -1,0 +1,121 @@
+/*
+ * La burbuja de alergias sobre las tarjetas de Quirófano. Va fuera del flujo, justo donde termina su
+ * texto: no agrega alto ni parte renglones. `BurbujaAlergias` la recorre (`translate`) solo si choca.
+ */
+.aqx {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  margin: -1.5px 0 0 5px;
+  line-height: 1;
+  letter-spacing: normal;
+  vertical-align: middle;
+}
+/* Que se desplace y se recorte con su texto. */
+:has(> .aqx) {
+  position: relative;
+}
+/* El diálogo pone el foco en lo primero que se puede tocar: hasta colocarse, la burbuja no es eso. */
+.aqx[data-lugar="titulo"]:not([data-listo]) {
+  visibility: hidden;
+}
+.aqx .aqx-t {
+  position: relative;
+  cursor: pointer;
+}
+.aqx .aqx-t::after {
+  content: "";
+  position: absolute;
+  inset: var(--aqx-zona, -7px -13px -19px);
+}
+.aqx-d {
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 18px;
+  height: 18px;
+  color: var(--color-naranja-texto);
+  font: 700 12px/1 var(--font-sans, system-ui);
+}
+.aqx-d:is([data-estado="sin-preguntar"], [data-estado="por-confirmar"]) {
+  border: 1.5px solid;
+  border-radius: 50%;
+  background: var(--color-naranja-suave);
+}
+.aqx-d:is([data-estado="sin-dato"], [data-estado="no-leido"]) {
+  width: auto;
+  padding: 0 4px;
+  border: 1px solid var(--color-naranja-borde);
+  border-radius: 5px;
+  background: var(--color-superficie);
+  font-size: 10.5px;
+}
+.aqx-d[data-estado="ninguna"] {
+  color: var(--color-texto-secundario);
+}
+.aqx-d svg {
+  width: 16px;
+  height: 16px;
+  fill: var(--color-superficie);
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.aqx-d svg path + path {
+  fill: none;
+}
+/* La esquina de la colegiada: del tamaño de sus avisos y con un filo blanco sobre el color del servicio. */
+.aqx[data-lugar="esquina"] {
+  --aqx-lado: 16px;
+  height: auto;
+  margin: 0;
+  padding: 1px;
+  place-self: start;
+}
+.mesa-bl[data-grande] > .aqx {
+  --aqx-lado: 18px;
+}
+.aqx[data-lugar="esquina"] :is(.aqx-d, .aqx-t > [role="img"] > span) {
+  height: var(--aqx-lado);
+  outline: 1px solid #fff;
+}
+.aqx[data-lugar="esquina"]
+  :is(
+    .aqx-d:not([data-estado^="sin-dato"], [data-estado="no-leido"]),
+    .aqx-t > [role="img"] > span
+  ) {
+  width: var(--aqx-lado);
+}
+.aqx[data-lugar="esquina"] .aqx-t .aqx-d[data-estado="ninguna"] {
+  outline: 0;
+  color: #fff;
+}
+.aqx[data-lugar="esquina"] .aqx-d svg {
+  fill: none;
+}
+/* Encima de otros textos, el vidrio no deja leer. */
+.aqx [data-burbuja] {
+  background: var(--color-superficie-elevada) !important;
+  backdrop-filter: none !important;
+}
+[data-ms-arrastrando] .aqx [data-burbuja] {
+  display: none !important;
+}
+/* Tocar la burbuja no hunde su tarjeta. */
+:is(.ms-chip, .mesa-bl, .ms-col, .qt-tar, .mst-chip, .mst-col):has(.aqx-t:active) {
+  transform: none !important;
+}
+/* «Cirugías»: con la tabla, junto a la hora; en angosto, al final del nombre. */
+.mesa-lista-f .aqx[data-lugar="hora"] {
+  display: none;
+}
+@container mesa-lista (min-width: 640px) {
+  .mesa-lista-f .aqx[data-lugar="hora"] {
+    display: inline-flex;
+  }
+  .mesa-lista-f .aqx[data-lugar="nombre"] {
+    display: none;
+  }
+}

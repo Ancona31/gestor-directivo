@@ -25,6 +25,7 @@ import {
 } from "@/lib/dominio/hoy/tablero";
 import { acusarEntregaAccion } from "@/app/(personal)/censo/[estancia]/acciones-salidas";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
+import { RUTA_ENTREGA_POR_RECIBIR } from "@/lib/dominio/entrega";
 
 // ── Sección ────────────────────────────────────────────────────────────────────
 export function Seccion({
@@ -62,6 +63,60 @@ export function Seccion({
 
 export const TARJETA = "esquina-continua min-w-0 rounded-grupo bg-superficie";
 
+/** «Recibido» (0330): un toque, sin salir de Hoy; la base dice quién puede y hasta cuándo. */
+function useRecibir() {
+  const router = useRouter();
+  const [recibiendo, setRecibiendo] = useState(false);
+  const [errorRecibir, setErrorRecibir] = useState<string | null>(null);
+  async function recibir(entregaId: string) {
+    if (recibiendo) return;
+    setRecibiendo(true);
+    setErrorRecibir(null);
+    const r = await acusarEntregaAccion(entregaId).catch(siFallaLaAccion(() => null));
+    if (r?.ok) {
+      router.refresh();
+      return;
+    }
+    setRecibiendo(false);
+    setErrorRecibir(r?.error ?? "No hubo conexión. Toca «Recibido» de nuevo.");
+    if (r?.codigo === "regla") router.refresh();
+  }
+  return { recibiendo, errorRecibir, recibir };
+}
+
+/**
+ * La entrega tardía de la guardia anterior, en «Requiere atención» (1403): mientras «Ahora» dice que
+ * toca entregar la propia, se lee o se recibe desde aquí.
+ */
+export function AccionesPorRecibir({ entregaId }: { entregaId: string }) {
+  const { recibiendo, errorRecibir, recibir } = useRecibir();
+  const clase =
+    "boton-resorte inline-flex h-9 items-center gap-1.5 rounded-full bg-acento-suave px-3.5 text-subencabezado font-semibold text-acento lg:h-7 lg:text-pie";
+  return (
+    <>
+      <button
+        type="button"
+        data-recibido=""
+        disabled={recibiendo}
+        aria-busy={recibiendo || undefined}
+        onClick={() => void recibir(entregaId)}
+        className={clase}
+      >
+        <Icono nombre="cheque" tamano={15} grosor={2.4} />
+        {recibiendo ? "Guardando…" : "Recibido"}
+      </button>
+      <EnlaceTransicion href={RUTA_ENTREGA_POR_RECIBIR} transicion="presentar" className={clase}>
+        Ver la entrega
+      </EnlaceTransicion>
+      {errorRecibir ? (
+        <span role="alert" className="w-full text-subencabezado text-rojo-texto lg:text-pie">
+          {errorRecibir}
+        </span>
+      ) : null}
+    </>
+  );
+}
+
 // ── Tarjeta «Ahora» ────────────────────────────────────────────────────────────
 /**
  * La única tarjeta que manda en Hoy: un botón relleno con lo que sigue (escalera de
@@ -80,25 +135,9 @@ export function TarjetaAhoraVista({
   /** El jefe la ve en lectura: el botón no se rellena (su acción principal está en el tablero). */
   soloLectura?: boolean;
 }) {
-  const router = useRouter();
   // Nunca un botón que no hace nada: una lista sin quien la abra no se ofrece.
   const b = t.boton?.destino.tipo === "lista" && !alAbrirLista ? null : t.boton;
-  // «Recibido» (0330): un toque, sin salir de Hoy; la base dice quién puede y hasta cuándo.
-  const [recibiendo, setRecibiendo] = useState(false);
-  const [errorRecibir, setErrorRecibir] = useState<string | null>(null);
-  async function recibir(entregaId: string) {
-    if (recibiendo) return;
-    setRecibiendo(true);
-    setErrorRecibir(null);
-    const r = await acusarEntregaAccion(entregaId).catch(siFallaLaAccion(() => null));
-    if (r?.ok) {
-      router.refresh();
-      return;
-    }
-    setRecibiendo(false);
-    setErrorRecibir(r?.error ?? "No hubo conexión. Toca «Recibido» de nuevo.");
-    if (r?.codigo === "regla") router.refresh();
-  }
+  const { recibiendo, errorRecibir, recibir } = useRecibir();
   const claseBoton = clases(
     "boton-resorte inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-full px-5 lg:self-start lg:min-w-40 xl:self-auto text-encabezado font-semibold lg:h-9 lg:px-4 lg:text-subencabezado",
     soloLectura ? "bg-acento-suave text-acento" : "bg-acento-solido text-sobre-acento",

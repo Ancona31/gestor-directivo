@@ -249,8 +249,8 @@ test("el jefe anula una Hb escrita a mano pasado el plazo, desde la hoja «Asign
   const ctx = await contexto(browser);
   const page = await entrarJefe(ctx, j);
   const f = await ficha(page, p);
-  // El toque del jefe abre «Asignar»: «Cerrar» y, a la vista, «No aplica o anular…».
-  const renglon = f.locator(`[id="pendiente-${hb}"] > button`);
+  // El botón «Asignar» del jefe abre su hoja: «Cerrar» y, a la vista, «No aplica o anular…».
+  const renglon = f.locator(`[data-asignar-pendiente="${hb}"]`);
   await esperarHidratacion(renglon);
   await renglon.click();
   const asignar = page

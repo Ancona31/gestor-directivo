@@ -13,14 +13,16 @@ import {
   SIN_COMPROBAR,
   TEXTO_SIN_COMPROBAR,
 } from "@/lib/acceso/sin-comprobar";
-import type { Resultado } from "@/lib/datos/jefatura/comun";
+import { malPorChoque, type Resultado } from "@/lib/datos/jefatura/comun";
 import { guardarDatosDeColegiada } from "@/lib/datos/jefatura/datos-personas";
 import { clienteServidor } from "@/lib/datos/servidor";
 import type { DatosDeColegiadaVistos } from "@/lib/acceso/guardado-datos";
 import type { Proteccion } from "@/lib/dominio/guardado-personas";
+import type { EnlaceDia, EnlaceVisto } from "@/lib/dominio/quirofano/mesa/enlace-dia";
 import { crearInstalacionSuplente } from "@/lib/servidor/jefatura";
 import { CODIGO_SIN_CLAVE } from "@/lib/acceso/configuracion-acceso";
 import { comprobarCodigosParaModerador } from "@/lib/servidor/privilegiado/codigos-colegiada";
+import { quitarDeModerador } from "@/lib/servidor/privilegiado/enlace-del-dia";
 import { SIN_CLAVE } from "@/lib/servidor/privilegiado/pimienta";
 import { ponerVersion } from "@/lib/servidor/privilegiado/version-codigos";
 
@@ -243,15 +245,6 @@ export async function cambiarDatosColegiada(
   return r.resultado;
 }
 
-/** «Dar de baja»: deja de entrar en todos sus equipos; sus códigos dejan de servir. */
-export async function bajaColegiada(personaId: string): Promise<Hecho> {
-  const cliente = await clienteServidor();
-  const { error } = await cliente.schema("app").rpc("fn_baja_colegiada", { p_persona: personaId });
-  if (error) return { ok: false, error: mensaje(error) };
-  refresh();
-  return { ok: true };
-}
-
 // ── Moderadores ──────────────────────────────────────────────────────────────
 
 export interface Candidato {
@@ -298,13 +291,17 @@ export async function nombrarModerador(personaId: string, servicioId: string): P
   return { ok: true };
 }
 
-/** Quita una membresía de moderador (el jefe titular del anfitrión no se quita). */
-export async function quitarModerador(membresiaId: string): Promise<Hecho> {
-  const cliente = await clienteServidor();
-  const { error } = await cliente.schema("app").rpc("fn_quitar_moderador", { p_id: membresiaId });
-  if (error) return { ok: false, error: mensaje(error) };
-  refresh();
-  return { ok: true };
+/**
+ * Quita una membresía de moderador (el jefe titular del anfitrión no se quita). `enlace`: el público de la
+ * colegiada que se tenía a la vista, si también se cambia (1415).
+ */
+export async function quitarModerador(
+  membresiaId: string,
+  enlace: EnlaceVisto | null = null,
+): Promise<{ ok: true; enlace: EnlaceDia | null } | { ok: false; error: string }> {
+  const r = await quitarDeModerador(await clienteServidor(), membresiaId, enlace);
+  if (r.ok) refresh();
+  return r;
 }
 
 /**
@@ -315,7 +312,7 @@ export async function quitarModerador(membresiaId: string): Promise<Hecho> {
 export async function altaModerador(
   nombre: string,
   clave?: string,
-): Promise<{ ok: true; enlace: string } | { ok: false; error: string }> {
+): Promise<{ ok: true; enlace: string } | { ok: false; error: string; viejo?: true }> {
   const limpio = nombre.replace(/\s+/g, " ").trim();
   if (limpio.length < 3 || limpio.length > 200)
     return { ok: false, error: "El nombre lleva de 3 a 200 letras." };
@@ -323,6 +320,11 @@ export async function altaModerador(
   const { data, error } = await cliente
     .schema("app")
     .rpc("fn_alta_moderador", { p_nombre: limpio, p_clave: clave });
+  const cambio = error && malPorChoque(error);
+  if (cambio && !cambio.resultado.ok) {
+    refresh();
+    return cambio.resultado;
+  }
   if (error || !data) return { ok: false, error: mensaje(error) };
   refresh();
   return enlaceDeCuentaModerador(data);

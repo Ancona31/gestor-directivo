@@ -1,5 +1,5 @@
 /**
- * El adelanto de la página del día (1334): pide los datos en cuanto llega la página, sin esperar a que
+ * El adelanto de la programación pública (1334): pide los datos en cuanto llega la página, sin esperar a que
  * cargue su programa, y los pinta con el mismo dibujo (`DiaPublicado`, hecho en el servidor). En un 4G lento
  * es lo que separa ver los nombres en un segundo de verlos en más de dos. Cuando el programa carga, usa esta
  * misma respuesta y quita el adelanto.
@@ -10,7 +10,7 @@
  * Con el enlace apagado, o si no llegó respuesta, lo dice con las mismas palabras que la página: sin su
  * programa, el bloque de espera no se quedaría puesto.
  */
-import { AVISOS_DEL_DIA } from "./AvisoDelDia";
+import { AVISOS_PUBLICOS } from "../../_publico/AvisoPublico";
 
 /** La primera lectura; la página se la anuncia al navegador para que la pida desde el principio. */
 export const RUTA_ADELANTO = "/api/quirofano/dia/";
@@ -25,8 +25,8 @@ export interface Adelanto {
   listo: boolean;
   /** Se quitó antes de que cargara el programa: hay que volver a leer antes de enseñar. */
   tapado: boolean;
-  /** El servicio que se tocó antes de que cargara el programa. */
-  servicio: string | null;
+  /** Lo que se eligió antes de que cargara el programa. */
+  tocado: { fecha?: string; sala?: string; servicio?: string; soloCambios?: boolean };
 }
 
 declare global {
@@ -37,10 +37,10 @@ declare global {
 
 const SIN_PROGRAMA_MS = 15_000;
 const sinConexion = (texto: string) =>
-  `<div class="dp-vacio" role="status"><h1>${AVISOS_DEL_DIA.sin_red.titulo}</h1>` +
+  `<div class="dp-vacio" role="status"><h1>${AVISOS_PUBLICOS.sin_red.titulo}</h1>` +
   `<p>${texto}</p><a class="dp-boton" href="">Reintentar</a></div>`;
 const NO_CARGO = sinConexion("La página no terminó de cargar.");
-const SIN_RESPUESTA = sinConexion(AVISOS_DEL_DIA.sin_red.texto);
+const SIN_RESPUESTA = sinConexion(AVISOS_PUBLICOS.sin_red.texto);
 
 /** Texto fijo: el token sale de la dirección, no se escribe aquí. */
 export const GUION_ADELANTO = `(function () {
@@ -49,7 +49,7 @@ export const GUION_ADELANTO = `(function () {
   var poner = function (html) { if (caja()) caja().innerHTML = html; };
   // Un aviso (apagado, sin conexión) no trae datos: se queda aunque se salga de la página.
   var aviso = false, tarde = false;
-  var a = (w.adelantoDelDia = { listo: false, tapado: false, en: 0, servicio: null });
+  var a = (w.adelantoDelDia = { listo: false, tapado: false, en: 0, tocado: {} });
   var tapar = function (html) {
     if (a.listo) return;
     a.tapado = true;
@@ -80,11 +80,17 @@ export const GUION_ADELANTO = `(function () {
     else if (!aviso) tapar("");
   });
   w.addEventListener("pagehide", function () { if (!aviso) tapar(""); });
-  // Un servicio tocado antes de tiempo se marca ya y se aplica en cuanto carga el programa.
+  // Lo elegido antes de tiempo se marca ya y se aplica en cuanto carga el programa.
   d.addEventListener("click", function (e) {
-    var b = !a.listo && e.target.closest && e.target.closest("#${ID_ADELANTO} [data-servicio]");
+    var b = !a.listo && e.target.closest && e.target.closest("#${ID_ADELANTO} button");
     if (!b) return;
-    a.servicio = b.getAttribute("data-servicio") || null;
-    b.parentNode.childNodes.forEach(function (x) { x.setAttribute("aria-pressed", String(x === b)); });
+    if (b.hasAttribute("data-fecha")) {
+      a.tocado = { fecha: b.getAttribute("data-fecha") };
+      b.parentNode.childNodes.forEach(function (x) { x.setAttribute("aria-pressed", String(x === b)); });
+    } else if (b.hasAttribute("data-solo-cambios")) a.tocado.soloCambios = !a.tocado.soloCambios;
+  });
+  d.addEventListener("change", function (e) {
+    var q = !a.listo && e.target.getAttribute && e.target.getAttribute("data-filtro");
+    if (q) a.tocado[q] = e.target.value;
   });
 })();`;

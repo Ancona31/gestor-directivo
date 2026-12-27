@@ -41,7 +41,13 @@ async function entrarComo(page: Page, j: Jefatura, nombre: string) {
   await expect(page).toHaveURL(/\/hoy$/);
 }
 
-async function elegirCie(page: Page, catalogo: "CIE-10" | "CIE-9", texto: string, codigo: string) {
+async function elegirCie(
+  page: Page,
+  catalogo: "CIE-10" | "CIE-9",
+  texto: string,
+  codigo: string,
+  lado = "",
+) {
   const campo = page.getByRole("combobox", { name: new RegExp(`código ${catalogo}`) });
   await campo.fill(texto);
   const opcion = page.getByRole("option").filter({ hasText: codigo }).first();
@@ -50,11 +56,16 @@ async function elegirCie(page: Page, catalogo: "CIE-10" | "CIE-9", texto: string
   await expect(page.getByRole("combobox", { name: new RegExp(`código ${catalogo}`) })).toHaveCount(
     0,
   );
-  // 1136: el complemento es obligatorio; si no se ofreció nada, se escribe uno.
+  // 1136: el complemento es obligatorio; lo escrito ya está puesto
   const complemento = page
     .locator(`[data-buscador-cie="${catalogo === "CIE-10" ? "cie10" : "cie9"}"]`)
     .getByLabel("Complemento");
-  if (!(await complemento.inputValue()).trim()) await complemento.fill(`${texto} de prueba`);
+  // (con los acentos del nombre del código).
+  await expect
+    .poll(async () =>
+      (await complemento.inputValue()).normalize("NFD").replace(/\p{Diacritic}/gu, ""),
+    )
+    .toBe(texto[0]!.toUpperCase() + texto.slice(1) + lado);
 }
 
 async function eleccion(page: Page, grupo: string, opcion: string) {
@@ -173,7 +184,7 @@ test.describe("Urgencia en escritorio (1280)", () => {
                    || left(c.procedimiento_planeado_cie9, 4) || '|' || coalesce(c.procedimiento_planeado_texto, '∅')
               from public.cirugias c join public.pacientes p on p.id = c.paciente_id
              where p.nombre_completo = '${nombre}'`),
-    ).toBe("S82|fractura tibia de prueba|78.1|fijador externo de prueba");
+    ).toBe("S82|Fractura tibia|78.1|Fijador externo");
 
     const pdf = await paqueteServido(page, () => page.locator("[data-imprimir-paquete]").click());
     expect(hojasDe(pdf)).toBe(3);
@@ -222,7 +233,8 @@ test.describe("Urgencia en el teléfono (390)", () => {
     await page.locator("[data-buscar-censo]").fill(nombre.split(" ").pop()!);
     await page.locator(`[data-paciente-censo="${estancia}"]`).click();
     await expect(page.getByRole("combobox", { name: /código CIE-10/ })).toHaveCount(0);
-    await elegirCie(page, "CIE-9", "fijador externo", "78.1");
+    // El diagnóstico del censo dice «derecha»: la operación lo trae sola.
+    await elegirCie(page, "CIE-9", "fijador externo", "78.1", " derecho");
     await page
       .getByRole("group", { name: "Motivo de la urgencia" })
       .getByRole("button", { name: "Infección" })

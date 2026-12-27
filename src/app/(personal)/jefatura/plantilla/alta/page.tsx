@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Esqueleto } from "@/componentes/ui";
+import { RelojDelServicio } from "../../_componentes/RelojDelServicio";
 import { jefeDeLaPeticion } from "../../datos";
 import { AltaPersonal } from "./AltaPersonal";
 
@@ -24,5 +25,9 @@ export default function PaginaAlta() {
 
 async function Contenido() {
   await jefeDeLaPeticion();
-  return <AltaPersonal clase="base" />;
+  return (
+    <RelojDelServicio>
+      <AltaPersonal clase="base" />
+    </RelojDelServicio>
+  );
 }

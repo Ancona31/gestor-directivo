@@ -43,6 +43,7 @@ import {
   decisionEntrega,
   decisionesAltasDetenidas,
   decisionesDeCirugiasPorEgreso,
+  decisionesCompletas,
   decisionesDeAcceso,
   decisionesDeRelojes,
   decisionesDeSuspensiones,
@@ -59,6 +60,7 @@ import {
 } from "@/lib/dominio/calendario-servicio/ingresos";
 import { cuadroDeLaGuardia } from "@/lib/dominio/corte-guardia";
 import { fechaMerida, paredEnZona } from "@/lib/dominio/fechas";
+import { totalDeCirugias } from "@/lib/dominio/hoy/secciones";
 import { textoAusencia } from "@/lib/dominio/plantilla";
 import type { LecturaPrioritarios } from "@/lib/dominio/prioritarios";
 import { sumarDias } from "@/lib/dominio/quirofano/dia";
@@ -91,7 +93,17 @@ export interface DatosTableroServicio {
   ahoraMin: number;
   cifras: {
     decision: { total: number; vencidas: number };
-    cirugiasHoy: { total: number; realizadas: number; suspendidas: number } | null;
+    /**
+     * Las de la guardia en curso: el mismo conjunto de «Cómo va la guardia» y de la entrega
+     * (app.cirugias_de_la_guardia, 1312). Las suspendidas, aparte: no entran en el total. null si no
+     * se pudo leer.
+     */
+    cirugiasHoy: {
+      total: number;
+      realizadas: number;
+      porOperar: number;
+      suspendidas: number;
+    } | null;
     porProgramar: { piso: number; externa: number; suspendidas: number } | null;
     /**
      * Ingresos de la guardia previa (la que se entregó en el último cambio de guardia) y de la
@@ -316,7 +328,6 @@ export async function leerTableroDelServicio(): Promise<DatosTableroServicio> {
   );
 
   const deHoy = cirugias.filter((c) => c.fecha === hoy);
-  const suspendidasHoy = suspensiones.filter((s) => s.fecha === hoy);
   const resumenHoy = !tablero
     ? ""
     : deHoy.length
@@ -384,6 +395,13 @@ export async function leerTableroDelServicio(): Promise<DatosTableroServicio> {
       pared,
     ),
     ...decisionesAltasDetenidas(hoyPiso?.salidas.altas_detenidas ?? []),
+    ...decisionesCompletas(
+      (accesos?.completas ?? []).flatMap((a) =>
+        a.accion?.tipo === "revisar" ? [{ ...a, href: a.accion.href }] : [],
+      ),
+      hoy,
+      pared,
+    ),
     ...(accesos
       ? decisionesDeAcceso({
           solicitudes: solicitudes
@@ -443,11 +461,12 @@ export async function leerTableroDelServicio(): Promise<DatosTableroServicio> {
         total: decisiones.length,
         vencidas: decisiones.filter((d) => d.tono === "vencido").length,
       },
-      cirugiasHoy: tablero
+      cirugiasHoy: hoyPiso
         ? {
-            total: deHoy.length + suspendidasHoy.length,
-            realizadas: deHoy.filter((c) => c.estado === "realizada").length,
-            suspendidas: suspendidasHoy.length,
+            total: totalDeCirugias(hoyPiso.cirugias_hoy),
+            realizadas: hoyPiso.cirugias_hoy.realizadas,
+            porOperar: hoyPiso.cirugias_hoy.por_operar,
+            suspendidas: hoyPiso.cirugias_hoy.suspendidas,
           }
         : null,
       porProgramar:

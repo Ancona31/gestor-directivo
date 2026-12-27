@@ -158,7 +158,7 @@ caso anticoagulante-apagada "Protección apagada: Ana anota apixabán; Beto, «N
 q -c "select app.proteger_guardados('$SERVICIO', 'piso', true)" >/dev/null
 
 echo "Cama y servicio"
-cama() { echo "app.fn_cambiar_cama('$E', '$1')"; }
+cama() { echo "app.fn_cambiar_cama('$E', '$1', p_de_otro_servicio => ${2:-false})"; } # cama [¿la veía de otro servicio?]
 nuevo B1
 guarda "$ANA" "$(cama B2)" >/dev/null
 intenta "$BETO" "$(cama B3)"
@@ -178,7 +178,7 @@ caso cama-tras-otro-servicio "Ana lo pasa a Medicina interna, cama MI-4; Beto, c
   "$(queda "cama = 'MI-4' and cama_ajena")"
 nuevo B12
 CAMBIO="$(guarda "$ANA" "app.fn_pasa_a_otro_servicio('$E', 'Medicina interna', 'Descontrol', false, 'MI-5') ->> 'cambio_id'")"
-guarda "$BETO" "$(cama MI-9)" >/dev/null
+guarda "$BETO" "$(cama MI-9 true)" >/dev/null
 intenta "$ANA" "app.fn_deshacer_cambio_servicio('$CAMBIO')"
 caso otro-servicio-deshacer "Ana lo pasa a MI-5, Beto corrige a MI-9 y Ana deshace: se borra lo de Beto" "$(queda "cama = 'MI-9'")"
 

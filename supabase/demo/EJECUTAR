@@ -1,6 +1,7 @@
 # Control de la demo de staging (supabase/demo/).
-# accion: nada | sembrar | mesa | retirar | vaciar. Empujar a develop un cambio de este archivo la ejecuta.
+# accion: nada | sembrar | mesa | solicitudes | retirar | vaciar. Empujar a develop un cambio de este archivo la ejecuta.
 # mesa siembra SOLO la mesa de la colegiada (supabase/demo/mesa.sql), sin volver a sembrar Piso.
+# solicitudes agrega SOLO las solicitudes de consulta externa que falten; con la misma corrida no repite ninguna.
 # vaciar borra TODOS los pacientes de staging (supabase/demo/vaciar-pacientes.sql) y exige una corrida nueva.
-accion=mesa
+accion=solicitudes
 corrida=16

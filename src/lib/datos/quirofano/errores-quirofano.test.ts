@@ -241,6 +241,8 @@ function falloPersonasAntes(error: { code?: string; message?: string } | null) {
       return {
         ok: false,
         error: "Alguien cambió a esta persona mientras la veías. Vuelve a cargar.",
+        // Desde la fase 1 de guardados lo dice: la pantalla vuelve a leer.
+        codigo: "conflicto",
       };
     case "P0002":
       return { ok: false, error: "Esa persona ya no está en la colegiada." };
@@ -373,7 +375,7 @@ describe("Quirófano sobre codigoDeSqlstate = traductores de antes", () => {
     await comparar(
       CON_NULO,
       () => agregarFestivo(cliente, "2026-12-15", "Fumigación"),
-      // Lo único nuevo (1378): el conflicto trae su código, para soltar la clave y releer.
+      // Lo único nuevo (1465): el conflicto trae su código, para soltar la clave y releer.
       (e) => ({
         ok: false,
         error: mensajeFestivosAntes(e),

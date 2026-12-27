@@ -6,6 +6,7 @@
  * Reglas puras, sin React: las prueba vitest.
  */
 import type { EntregaDeGuardiaCrudo, SeccionEntrega, VigilarEntrega } from "@/lib/dominio/censo";
+import { sinCerrar } from "@/lib/dominio/censo/salidas";
 
 export type PacienteEntrega = EntregaDeGuardiaCrudo["secciones"][number]["pacientes"][number];
 
@@ -14,6 +15,7 @@ export const ORDEN_ENTREGA: readonly SeccionEntrega[] = [
   "graves",
   "ingresos",
   "posoperados",
+  "por_operar",
   "programados",
   "altas",
   "prealtas",
@@ -38,14 +40,34 @@ const conocida = (c: string): c is SeccionEntrega =>
 
 /**
  * Las secciones en su orden (el de la base si trae; si no, el fijo) para la revisión final. «Fuera
- * de la unidad» vacía no se nombra (como antes: solo se entrega si hubo algo).
+ * de la unidad» vacía no se nombra (como antes: solo se entrega si hubo algo); «Por operar», igual.
  */
 export function seccionesEntrega(e: EntregaDeGuardiaCrudo): SeccionEntrega[] {
   const base = e.secciones.map((s) => s.clave).filter(conocida);
   const orden = base.length ? base : [...ORDEN_ENTREGA];
   return orden.filter(
-    (c) => c !== "fuera" || e.secciones.some((s) => s.clave === "fuera" && s.pacientes.length > 0),
+    (c) =>
+      (c !== "fuera" && c !== "por_operar") ||
+      e.secciones.some((s) => s.clave === c && s.pacientes.length > 0),
   );
+}
+
+/**
+ * La base manda juntos a quienes entraron a quirófano en la guardia. Los que tienen toda su cirugía
+ * sin cerrar van aparte, como «Por operar»: no se dice que ya se operaron. Salen igual en la entrega.
+ */
+export function separarPorOperar(e: EntregaDeGuardiaCrudo): EntregaDeGuardiaCrudo {
+  return {
+    ...e,
+    secciones: e.secciones.flatMap((s) => {
+      const abiertas = s.clave === "posoperados" ? s.pacientes.filter(sinCerrar) : [];
+      if (!abiertas.length) return [s];
+      return [
+        { ...s, pacientes: s.pacientes.filter((p) => !sinCerrar(p)) },
+        { clave: "por_operar" as const, titulo: "Por operar", pacientes: abiertas },
+      ];
+    }),
+  };
 }
 
 /** Una pantalla por paciente, sección tras sección; las vacías no agregan nada. */

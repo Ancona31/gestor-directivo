@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { Esqueleto } from "@/componentes/ui";
 import { leerPersonaParaAusencia } from "@/lib/datos/jefatura/lecturas";
-import { fechaMerida } from "@/lib/dominio/fechas";
+import { fechaEn } from "@/lib/dominio/fechas";
 import { rutaFichaPersona } from "@/lib/navegacion/configuracion";
 import { jefeDeLaPeticion } from "../../../datos";
 import { RegistrarAusencia } from "./RegistrarAusencia";
@@ -38,13 +38,13 @@ async function Contenido({
   const { id } = await params;
   const { volver } = await searchParams;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const { cliente } = await jefeDeLaPeticion();
+  const { cliente, jefe } = await jefeDeLaPeticion();
   const data = await leerPersonaParaAusencia(cliente, id);
   if (!data || !data.activo) notFound();
   return (
     <RegistrarAusencia
       persona={{ id: data.id, nombre: data.nombre_completo, esBase: data.tipo === "medico_base" }}
-      hoy={fechaMerida(new Date())}
+      hoy={fechaEn(new Date(), jefe.zonaHoraria)}
       desdeGuardias={volver === "guardias"}
       // Desde la ficha de Configuración › Personas y acceso: de vuelta a ella.
       volverA={

@@ -182,7 +182,7 @@ function ModalAnular({
         nombre: "Deshacer el pendiente",
         sobre: `pendiente:${p.id}`,
         accion: deshacerPendienteAccion,
-        args: () => [p.id],
+        args: (clave) => [p.id, clave],
         repetible: true,
       },
       (d) => {

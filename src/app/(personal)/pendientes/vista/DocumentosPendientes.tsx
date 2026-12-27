@@ -14,6 +14,7 @@ import {
 import { FICHA_FORMATO } from "@/lib/dominio/formatos";
 import { RUTA_CENSO_IMPRESO } from "../../censo/imprimir";
 import { contextoPendiente, usePiso } from "../../_piso/contexto";
+import { useCambiosEnVivo } from "../../_piso/EnVivo";
 import { useVista } from "./contexto-vista";
 import { ImprimirTodas } from "./ImprimirTodas";
 
@@ -52,6 +53,7 @@ export function DocumentosPendientes({
   const [compartirAbierto, setCompartirAbierto] = useState(false);
   const censo = useRef<HTMLButtonElement>(null);
   const pendientes = useRef<HTMLButtonElement>(null);
+  const alDia = useCambiosEnVivo();
   const rutaPendientes = `${RUTA_PENDIENTES_IMPRESO}?filtro=${filtro}`;
 
   const elegir = (datos: string) => {
@@ -97,6 +99,7 @@ export function DocumentosPendientes({
 
       <HojaImprimirPDF
         ruta={RUTA_CENSO_IMPRESO}
+        alDia={alDia}
         titulo="Imprimir censo"
         descripcion="El censo del servicio, como sale desde el censo: cama, paciente, diagnóstico y pendientes."
         orientacion="horizontal"
@@ -109,6 +112,7 @@ export function DocumentosPendientes({
       />
       <HojaImprimirPDF
         ruta={rutaPendientes}
+        alDia={alDia}
         titulo="Imprimir pendientes"
         descripcion={`Carta vertical, en blanco y negro: la misma lista, con una casilla por pendiente.${
           filtro === "mios"
@@ -131,6 +135,7 @@ export function DocumentosPendientes({
         abierto={compartirAbierto}
         alCerrar={() => setCompartirAbierto(false)}
         rutaPendientes={rutaPendientes}
+        alDia={alDia}
         alImprimirPendientes={() => {
           setCompartirAbierto(false);
           pendientes.current?.click();
@@ -218,7 +223,7 @@ function HojaSolicitudes({
                     alCerrar();
                     // También a quien asigna: aquí se vino a imprimir (Ángel, 25 dic) y, al salir la
                     // hoja, el pendiente pasa a «recabar».
-                    piso.resolver(vigente.x.id, texto, contexto, { comoResidente: true });
+                    piso.resolver(vigente.x.id, texto, contexto);
                   }}
                 >
                   Imprimir
@@ -292,11 +297,14 @@ function HojaCompartir({
   abierto,
   alCerrar,
   rutaPendientes,
+  alDia,
   alImprimirPendientes,
 }: {
   abierto: boolean;
   alCerrar: () => void;
   rutaPendientes: string;
+  /** Cambia cuando alguien completa, deshace o captura algo: los PDF ya preparados se vuelven a pedir. */
+  alDia: unknown;
   alImprimirPendientes: () => void;
 }) {
   const [archivos, setArchivos] = useState<Record<string, Archivo>>({});
@@ -368,7 +376,7 @@ function HojaCompartir({
         });
     }
     return () => control.abort();
-  }, [abierto, documentos, soltar]);
+  }, [abierto, documentos, alDia, soltar]);
 
   const entregar = async (a: Listo) => {
     if (puedeCompartir(a.archivo)) {

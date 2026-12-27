@@ -361,6 +361,22 @@ button.prv-fila:active {
   text-decoration: underline;
 }
 
+/* Lo cancelado se avisa sin interrumpir: gris y plano, sin tarjeta. */
+.prv-canceladas {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 10px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: var(--color-relleno-suave);
+  overflow-wrap: anywhere;
+}
+.prv-canceladas b {
+  display: block;
+  font-size: 14px;
+  color: var(--color-texto-secundario);
+}
+
 /* ── Próximos y concentrado ─────────────────────────────────────────────── */
 .prv-col {
   width: 100%;

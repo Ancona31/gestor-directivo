@@ -3,6 +3,7 @@
 -- solo deshace lo propio; apagado o sin lo visto, como antes; la vecina no las encuentra; quien modera sin ser jefe, la misma regla.
 begin;
 \ir lib/quirofano_dos_personas.sql
+\ir lib/quirofano_repetir.sql
 
 insert into t select 'junta-' || h, j.id from unnest(array['a', 'b']) h
   join public.colegiada_juntas j on j.unidad_id = pg_temp.k('u' || h) and j.quitada_en is null;
@@ -48,6 +49,58 @@ create function pg_temp.forma(cambio jsonb) returns jsonb language sql as $$
 grant execute on all functions in schema pg_temp to public;
 
 set local role authenticated;
+-- 0. Repetir, cuando se perdió la respuesta.
+do $$
+declare
+  j constant text := format('select app.fn_guardar_junta(%L, %%L, %%s, %%L, %%s)', pg_temp.t('junta-a'));
+  m constant text := format('select 1 from app.fn_mover_junta(%L, %%L, %%s, %%L, %%s)', pg_temp.k('ciclo-a'));
+  e constant text := format('select app.fn_editar_pendiente(%L, %%L, %%s, %%L, %%s)', pg_temp.k('x1a'));
+  q constant text := format('select app.fn_quitar_pendiente(%L, %%s, %%L, %%s)', pg_temp.k('x2a'));
+  d constant text := format('select app.fn_restaurar_pendiente(%L, null, %%s)', pg_temp.k('x2a'));
+  x2 constant jsonb := jsonb_build_object('cirugia', pg_temp.vista('x2a'));
+  de_fer constant text := format(e, pg_temp.forma('{"cirujano": "Dr. Fer"}'), 'null', '{"cirujano": "Dra. Eva"}', 'null');
+  h constant timestamptz := pg_temp.hora();
+  jv constant jsonb := pg_temp.junta_vista();
+  v text;
+begin
+  foreach v in array array['null', '{V}'] loop
+    perform pg_temp.repite('junta ' || v, 'ana', 'beto', format(j, '{"hora": "12:30"}', v, jsonb_build_object('hora', jv ->> 'hora'), '{K}'),
+      format(j, '{"limite_hora": "16:00"}', 'null', jsonb_build_object('limite_hora', jv ->> 'limite_hora'), 'null'),
+      format(j, '{"hora": "11:00"}', 'null', '{"hora": "12:30"}', 'null'),
+      format(j, '{"hora": "12:30"}', 'null', '{"hora": "11:00"}', 'null'), 'hora|11:00|Beto');
+    perform pg_temp.repite('mover ' || v, 'ana', 'beto', format(m, h + interval '1 hour', v, jsonb_build_object('junta_en', h), '{K}'),
+      format(j, '{"limite_hora": "16:00"}', 'null', jsonb_build_object('limite_hora', jv ->> 'limite_hora'), 'null'),
+      format(m, h + interval '2 hours', 'null', jsonb_build_object('junta_en', h + interval '1 hour'), 'null'),
+      format(m, h + interval '1 hour', 'null', jsonb_build_object('junta_en', h + interval '2 hours'), 'null'), 'junta_en|%|Beto');
+    perform pg_temp.repite('editar ' || v, 'eva', 'fer', format(e, pg_temp.forma('{"cirujano": "Dra. Eva"}'), v, '{"cirujano": "Dr. Uno"}', '{K}'),
+      format(e, pg_temp.forma('{"duracion_min": 90}'), 'null', '{"duracion": 60}', 'null'), de_fer,
+      format(e, pg_temp.forma('{"cirujano": "Dra. Eva"}'), 'null', '{"cirujano": "Dr. Fer"}', 'null'), 'cirujano|Dr. Fer|Fer');
+    perform pg_temp.repite('quitar ' || v, 'eva', 'fer', format(q, v, x2, '{K}'), format(e, pg_temp.forma('{"duracion_min": 90}'), 'null', '{"duracion": 60}', 'null'),
+      format(d, 'null'), format(q, 'null', x2, 'null'), 'cirugia|%|Fer');
+  end loop;
+  -- Apagado la primera vez se guardó la captura completa: cuenta toda, aunque lo visto nombre un solo dato.
+  perform pg_temp.interruptor(false);
+  perform pg_temp.soy('eva');
+  v := replace(format(e, pg_temp.forma('{"cirujano": "Dra. Eva"}'), 'null', '{"cirujano": "Dr. Uno"}', '{K}'), '{K}', quote_literal(pg_temp.k('completa')));
+  execute v;
+  assert pg_temp.choque(v) = 'guardó';
+  perform pg_temp.soy('fer');
+  execute format(e, pg_temp.forma('{"cirujano": "Dra. Eva", "duracion_min": 90}'), 'null', null, 'null');
+  perform pg_temp.soy('eva');
+  assert pg_temp.choque(v) = 'duracion|90|Fer', pg_temp.choque(v);
+  perform app.fn_editar_pendiente(pg_temp.k('x1a'), pg_temp.forma('{}'));
+  -- Regresarla a pendientes, y que otra persona la vuelva a quitar.
+  perform app.fn_quitar_pendiente(pg_temp.k('x2a'));
+  perform app.fn_restaurar_pendiente(pg_temp.k('x2a'), null, pg_temp.k('regresar'));
+  perform app.fn_restaurar_pendiente(pg_temp.k('x2a'), null, pg_temp.k('regresar'));
+  perform pg_temp.soy('fer');
+  perform app.fn_quitar_pendiente(pg_temp.k('x2a'));
+  perform pg_temp.soy('eva');
+  assert pg_temp.choque(format(d, quote_literal(pg_temp.k('regresar')))) like 'quitada|%|Fer', pg_temp.choque(format(d, quote_literal(pg_temp.k('regresar'))));
+  perform app.fn_restaurar_pendiente(pg_temp.k('x2a'));
+  perform pg_temp.interruptor(true);
+end $$;
+
 -- 1. La configuración de la junta.
 do $$
 declare
@@ -66,8 +119,8 @@ begin
   assert pg_temp.choque(format(q, '{"hora": "12:30"}', null, jsonb_build_object('hora', h), null)) = 'guardó';
   execute format(q, '{"hora": "11:00"}', null, '{"hora": "12:30"}', null);
   perform pg_temp.soy('ana');
-  execute format(q, '{"hora": "12:30"}', 1, jsonb_build_object('hora', h), pg_temp.k('j1'));
-  assert pg_temp.junta() like '%|11:00|%', 'repetida: no pisa a Beto';
+  assert pg_temp.choque(format(q, '{"hora": "12:30"}', 1, jsonb_build_object('hora', h), pg_temp.k('j1'))) = 'hora|11:00|Beto'
+    and pg_temp.junta() like '%|11:00|%', 'repetida: no pisa a Beto';
   -- La apertura (tipo, día y hora) es un solo dato; y los días que reparte.
   execute format(q, '{"apertura": "al_cerrar"}', null, jsonb_build_object('apertura', v -> 'apertura'), null);
   perform pg_temp.soy('beto');
@@ -132,8 +185,8 @@ begin
   -- El mismo instante escrito en otra zona es el que veía.
   execute format(q, h + interval '2 hours', jsonb_build_object('junta_en', to_char((h + interval '1 hour') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')), null);
   perform pg_temp.soy('ana');
-  execute format(q, h + interval '1 hour', jsonb_build_object('junta_en', h), pg_temp.k('m1'));
-  assert pg_temp.hora() = h + interval '2 hours', 'repetida: no pisa a Beto';
+  assert pg_temp.choque(format(q, h + interval '1 hour', jsonb_build_object('junta_en', h), pg_temp.k('m1'))) like 'junta_en|%|Beto'
+    and pg_temp.hora() = h + interval '2 hours', 'repetida: no pisa a Beto';
   assert pg_temp.falla(format(q, h, '{"junta_en": "ayer"}', null)) ->> 'pista' = 'visto';
   assert pg_temp.falla(format(q, h, null, null)) ->> 'pista' = 'conflicto_version', 'sin lo visto, como antes';
   perform pg_temp.soy('carla');
@@ -168,7 +221,7 @@ begin
   perform pg_temp.soy('fer');
   execute format(q, pg_temp.forma('{"cirujano": "Dr. Fer"}'), '{"cirujano": "Dra. Eva"}', null);
   perform pg_temp.soy('eva');
-  execute format(q, pg_temp.forma('{"cirujano": "Dra. Eva"}'), '{"cirujano": "Dr. Uno"}', pg_temp.k('x1'));
+  assert pg_temp.choque(format(q, pg_temp.forma('{"cirujano": "Dra. Eva"}'), '{"cirujano": "Dr. Uno"}', pg_temp.k('x1'))) = 'cirujano|Dr. Fer|Fer', 'repetida';
   assert pg_temp.x('x1a') like 'Dr. Fer|90|%', pg_temp.x('x1a');
   assert pg_temp.falla(format(q, pg_temp.forma('{}'), '{"cama": 1}', null)) ->> 'pista' = 'visto';
   -- Lo que se toca se sigue revisando.
@@ -209,8 +262,8 @@ begin
   perform pg_temp.soy('fer');
   execute format(d, jsonb_build_object('quitada', de_fer -> 'version'), pg_temp.k('r2'));
   assert pg_temp.x('x2a') like 'Dr. Fer|%|pendiente', pg_temp.x('x2a');
-  -- Repetir el quitado por mala señal no la quita otra vez; deshacer lo deshecho, tampoco cambia nada.
-  execute format(q, v, pg_temp.k('q2'));
+  -- Repetir el quitado no la quita otra vez: dice que ya regresó. Deshacer lo deshecho no cambia nada.
+  assert pg_temp.choque(format(q, v, pg_temp.k('q2'))) like 'cirugia|%Dr. Fer%|Fer', pg_temp.choque(format(q, v, pg_temp.k('q2')));
   execute format(d, jsonb_build_object('quitada', de_fer -> 'version'), null);
   assert pg_temp.x('x2a') like '%|pendiente', pg_temp.x('x2a');
   -- Sin lo visto, como antes.

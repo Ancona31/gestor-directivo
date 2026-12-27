@@ -9,25 +9,11 @@ import { BuscadorCie, type PropsBuscadorCie } from "./BuscadorCie";
  * «instrumentación transpedicular de T9 a T11»); salen al instante las opciones del diccionario
  * del cirujano y del catálogo, solo cirugías. Si no hay buenas, aparecen solas las sugerencias
  * (o con «Buscar con sugerencias»). Al elegir queda el código oficial con su nombre del catálogo;
- * el «Complemento» es aparte.
- *
- * `precargarComplemento` queda encendido por omisión para no cambiarle el comportamiento al
- * ingreso de Piso (EmbudoIngreso), que todavía precarga el complemento con lo tecleado; las
- * pantallas de Quirófano lo apagan (el complemento empieza vacío y lo tecleado se ofrece con un
- * toque). Cuando Piso decida igualarse, basta con quitar la omisión.
+ * el «Complemento» queda con lo que se escribió, listo para seguir (Ángel, 26-dic). En la
+ * operación de urgencia del ingreso de Piso va con `comoEnPiso`: ahí nada cambió.
  *
  * `buscar` es la búsqueda de cada pantalla (todas con buscarProcedimientosQuirofano).
  */
-export function BuscadorProcedimiento({
-  precargarComplemento = true,
-  ...props
-}: Omit<PropsBuscadorCie, "catalogo" | "sugerir">) {
-  return (
-    <BuscadorCie
-      {...props}
-      catalogo="cie9"
-      sugerir={sugerirProcedimiento}
-      precargarComplemento={precargarComplemento}
-    />
-  );
+export function BuscadorProcedimiento(props: Omit<PropsBuscadorCie, "catalogo" | "sugerir">) {
+  return <BuscadorCie {...props} catalogo="cie9" sugerir={sugerirProcedimiento} />;
 }

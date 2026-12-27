@@ -43,6 +43,7 @@ Dos colas separadas, en pestañas, más las suspendidas:
     «Todos», «Prolongadas» ni «Sin incapacidad»); ordenar por días de incapacidad y por tiempo
     esperando fecha desde que el médico lo mandó (de más a menos o al revés). El contador de espera
     corre mientras no tenga fecha.
+- **«Solicitudes» de jefatura, selector «Médico de base»** (Ángel, 26-dic): «Todos», «Mis solicitudes» y todos los médicos de base activos del servicio con cuántas solicitudes tiene cada uno, aunque sean 0; también quien ya mandó y hoy está de baja. Cuenta con los demás filtros puestos y lo cargado; los del mismo nombre llevan la matrícula. Reemplaza a los chips.
 - **Suspendidas por reprogramar**: con su causa y qué falta; se reprograman sin volver a capturar.
 
 ## 4. Solicitud de consulta externa (médico de base, con su nombre y PIN)
@@ -69,15 +70,31 @@ Formulario corto, lista de ajustes:
   subir el documento o una captura para corroborar el protocolo si hiciera falta».
 - Solo se puede enviar con el protocolo completo y vigente; lo que falta o está vencido se dice en
   llano. No se aparta fecha a un incompleto.
+- **La fecha palomea el estudio** (Ángel, 26-dic): al ponerla queda palomeado y al borrarla se quita; quitar la paloma borra la fecha, y tocarla vacía lleva a poner la fecha. Una vencida o futura se avisa igual.
 - Vigencias de fábrica para consulta externa, configurables por el jefe: valoración preoperatoria 6
   meses, preanestésica 3 meses, laboratorios 3 meses. Son más largas que en Piso (laboratorios 30
   días) porque son pacientes programados, no hospitalizados; la de Piso no cambia.
 - El médico ve sus solicitudes y su estado (en cola, programada con fecha, suspendida).
-- **Estudio vencido**: mientras no se opere, quien mandó la solicitud pone desde «Mis solicitudes» la
-  fecha del estudio nuevo (laboratorios, preoperatoria o preanestésica): Hoy, Ayer u otra, y un
-  archivo opcional. Ni futura, ni anterior a la que había, ni ya vencida. Nadie más la cambia (la
-  jefatura, solo en las que ella mandó). Quién, cuándo y la fecha anterior quedan en la bitácora. Al
-  quedar vigente, el aviso desaparece ahí, en la cola y en la ficha.
+- **«Mis solicitudes»** (Ángel, 26-dic): en la computadora (640 o más de ancho) es la misma tabla, los
+  mismos filtros y el mismo panel que «Solicitudes» de la jefatura, sin el médico, con «Nueva
+  solicitud» y, bajo el estado, lo que necesita del médico. En el teléfono, en grupos (Necesita algo
+  de ti, Con fecha, En espera, Terminadas); «Filtros y orden» ordena dentro de cada grupo. Es una
+  sola pieza (`Concentrado`), no una copia. También enseña material, sangre, sala, historial y espera.
+  Una fecha solo propuesta sale «En cola», sin la fecha.
+- **Actualizar estudios** (Ángel, 26-dic; 1416): mientras no se opere, quien mandó la solicitud, desde
+  «Mis solicitudes», o la jefatura, desde «Solicitudes», pone la fecha del estudio nuevo (Hoy, Ayer u
+  otra) y su archivo, si lo tiene. Se pueden varios en un solo «Guardar». A quien la mandó se le abren
+  solos los que vencieron o se pidieron. La fecha no puede ser futura, anterior a la que había ni ya
+  vencida. Agregar un archivo a la fecha que ya tenía: «La misma».
+  - Primero se guarda la fecha y luego sube el archivo; si no sube, la fecha queda y se ofrece «Subir
+    otra vez». Caben 3 archivos por estudio vigente; los de antes quedan en «Anteriores», con su fecha.
+  - Se ve quién lo actualizó y cuándo, si no fue quien la mandó.
+  - **Suspendida:** al suspender una de consulta externa se marca, si se quiere, qué estudio falta, junto
+    a «Nota». Quien la mandó lo ve en «Necesita algo de ti». Al completarlo todo, la jefatura recibe un
+    solo aviso en su tablero, que la abre para reprogramar; se quita solo al reprogramarla o
+    retirarla. No se avisa de lo que la jefatura misma completó.
+  - **Internada con protocolo:** los estudios se leen de Piso; aquí no se capturan.
+  - **Dos personas:** si la otra puso una fecha más nueva, queda la suya y se dice; si no, se elige cuál.
 
 ## 5. Tablero del servicio
 
@@ -139,7 +156,7 @@ Formulario corto, lista de ajustes:
 - **Código al programar (Ángel, 18-dic: «Pedirlo al programar»; 1138).** Si a la cirugía de un
   paciente de Piso le falta el código CIE-9 de la operación (o la estancia no tiene CIE-10), la hoja
   lo pide arriba, antes de la fecha, con su complemento obligatorio; el texto de Piso es la búsqueda
-  inicial y se ofrece al complemento con un toque. Sin ellos no se programa (lo impone la base). Si
+  inicial y, al elegir el código, ya queda en el complemento (26-dic; quirofano.md). Sin ellos no se programa (lo impone la base). Si
   no falta nada, la hoja es la de siempre. Lo programado antes sin código no se inventa: el jefe lo
   ve en «N sin código» y lo completa ahí; no impide moverlo ni publicar.
 - Sala propia: queda programada. Sala colegiada o hueco disponible de otro servicio: entra como

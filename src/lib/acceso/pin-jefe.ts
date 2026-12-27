@@ -1,4 +1,4 @@
-import { paredEnZona } from "@/lib/dominio/fechas";
+import { paredEn } from "@/lib/dominio/fechas";
 
 /**
  * Reglas puras del PIN de la cuenta del jefe (0597): qué decir en la pantalla de confirmación y
@@ -57,13 +57,14 @@ export interface IntentoPin {
   ultimo: string;
   bloqueadoHasta: string | null;
   bloqueoTotal: boolean;
-  zona: string | null;
+  /** Zona IANA de su unidad. */
+  zona: string;
 }
 
 /** «a las 14:32» en la zona de la unidad; «el 03/12 a las 14:32» si no fue hoy. */
-export function cuandoIntento(ultimo: string, zona: string | null, ahora: Date): string {
-  const pared = paredEnZona(new Date(ultimo), zona);
-  const hoy = paredEnZona(ahora, zona).slice(0, 10);
+export function cuandoIntento(ultimo: string, zona: string, ahora: Date): string {
+  const pared = paredEn(new Date(ultimo), zona);
+  const hoy = paredEn(ahora, zona).slice(0, 10);
   const horaMin = pared.slice(11, 16);
   if (pared.slice(0, 10) === hoy) return `a las ${horaMin}`;
   return `el ${pared.slice(8, 10)}/${pared.slice(5, 7)} a las ${horaMin}`;

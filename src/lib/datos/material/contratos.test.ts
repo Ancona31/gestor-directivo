@@ -1,12 +1,18 @@
 import { describe, expect, it, vi } from "vitest";
 import { congelar } from "@/lib/dominio/guardado";
 import type { ClienteSupabase } from "./comun";
+import { activarJuego, activarSistema } from "./sistemas";
 import {
+  activarContrato,
+  activarEmpresa,
+  agregarClavesAGrupo,
   anotarExtension,
   guardarContrato,
   guardarEmpresa,
   moverClave,
   ponerPrecio,
+  quitarClave,
+  quitarGrupo,
 } from "./contratos";
 
 const ID = "11111111-1111-4111-8111-111111111111";
@@ -142,6 +148,131 @@ describe("si otra persona ya lo cambió", () => {
         refrescar: true,
         resultado: { ok: false, error: expect.stringContaining("quitó esta extensión") },
       });
+    }
+  });
+});
+
+describe("activar, quitar y reponer mandan lo visto y su clave (1382)", () => {
+  const activo = { visto: congelar({ activo: true }), clave: CLAVE };
+  const puesta = { visto: congelar({ en_contrato: true }), clave: CLAVE };
+  const quitada = { visto: congelar({ en_contrato: false }), clave: CLAVE };
+  const claves = { visto: congelar({ claves: ["060.725.1642"] }), clave: CLAVE };
+  type C = ClienteSupabase;
+  const casos: [
+    string,
+    (c: C, g?: unknown) => Promise<{ resultado: unknown }>,
+    { visto: object },
+  ][] = [
+    [
+      "fn_activar_empresa_proveedora",
+      (c, g = activo) => activarEmpresa(c, ID, false, 1, g as never),
+      activo,
+    ],
+    [
+      "fn_activar_contrato_material",
+      (c, g = activo) => activarContrato(c, ID, OTRO, false, 1, g as never),
+      activo,
+    ],
+    [
+      "fn_activar_sistema_material",
+      (c, g = activo) => activarSistema(c, ID, false, 1, g as never),
+      activo,
+    ],
+    [
+      "fn_activar_juego_material",
+      (c, g = activo) => activarJuego(c, ID, false, 1, g as never),
+      activo,
+    ],
+    [
+      "fn_quitar_clave_contrato",
+      (c, g = puesta) => quitarClave(c, ID, OTRO, true, 1, g as never),
+      puesta,
+    ],
+    [
+      "fn_reponer_clave_contrato",
+      (c, g = quitada) => quitarClave(c, ID, OTRO, false, 1, g as never),
+      quitada,
+    ],
+    [
+      "fn_quitar_grupo_contrato",
+      (c, g = claves) => quitarGrupo(c, ID, OTRO, 1, g as never),
+      claves,
+    ],
+  ];
+  it.each(casos)("%s", async (funcion, manda, g) => {
+    const { cliente, de } = clienteDe({ [funcion]: choca("activo", true) });
+    const { resultado } = await manda(cliente);
+    expect(de(funcion)).toMatchObject({ p_visto: g.visto, p_clave: CLAVE });
+    expect(resultado).toMatchObject({ ok: false, choque: { datos: [{ ahora: true }] } });
+    const viejo = clienteDe({
+      [funcion]: {
+        error: { code: "PT409", message: "Alguien cambió esto", hint: "conflicto_version" },
+      },
+    });
+    expect((await manda(viejo.cliente)).resultado).toMatchObject({ ok: false, viejo: true });
+    const otro = clienteDe();
+    expect(await manda(otro.cliente, { visto: g.visto })).toMatchObject({
+      resultado: { ok: false },
+    });
+    expect(otro.rpc).not.toHaveBeenCalled();
+  });
+});
+
+describe("agregar una clave a un grupo", () => {
+  const PIEZA = "060.725.1642";
+  const grupo = (claves: object[]) => ({
+    data: [{ id: ID, nombre: "Cadera", contrato_id: OTRO, contrato_version: 4, claves }],
+  });
+  const agregar = (c: ClienteSupabase, clave: unknown = CLAVE) =>
+    agregarClavesAGrupo(c, ID, [PIEZA], clave);
+
+  it("manda su clave contra repetidos, y sin ella no llega a la base", async () => {
+    const c = clienteDe({ grupo_contrato_material: grupo([{ clave: PIEZA }]) });
+    expect((await agregar(c.cliente)).resultado).toMatchObject({ ok: true, valor: { id: ID } });
+    expect(c.de("fn_agregar_grupos_contrato")).toEqual({
+      p_contrato: OTRO,
+      p_grupos: [{ nombre: "Cadera", claves: [PIEZA], pasar: false }],
+      p_version: 4,
+      p_clave: CLAVE,
+    });
+    const sin = clienteDe();
+    expect((await agregar(sin.cliente, null)).resultado.ok).toBe(false);
+    expect(sin.rpc).not.toHaveBeenCalled();
+  });
+
+  it("si se repite y otra persona ya la quitó, no dice que quedó y pide releer", async () => {
+    const rechazada = clienteDe({
+      grupo_contrato_material: grupo([]),
+      fn_agregar_grupos_contrato: {
+        error: { code: "PT409", message: "x", hint: "conflicto_version" },
+      },
+    });
+    expect((await agregar(rechazada.cliente)).resultado).toMatchObject({ ok: false, viejo: true });
+    const dice = clienteDe({
+      grupo_contrato_material: grupo([]),
+      fn_agregar_grupos_contrato: {
+        error: {
+          code: "PT409",
+          message: "x",
+          hint: "conflicto_version",
+          details: JSON.stringify({
+            por: { nombre: "Berta Canul Ek", tu: false },
+            en: new Date(Date.now() - 120_000).toISOString(),
+          }),
+        },
+      },
+    });
+    expect((await agregar(dice.cliente)).resultado).toMatchObject({
+      ok: false,
+      viejo: true,
+      error: expect.stringMatching(
+        /^Alguien cambió esto al mismo tiempo \(.*Canul · hace 2 min\)\./,
+      ),
+    });
+    // La base la da por puesta si está en otro grupo; si llega quitada, tampoco se dice que quedó.
+    for (const claves of [[{ clave: PIEZA, quitada: true }], []]) {
+      const c = clienteDe({ grupo_contrato_material: grupo(claves) });
+      expect((await agregar(c.cliente)).resultado).toMatchObject({ ok: false, viejo: true });
     }
   });
 });

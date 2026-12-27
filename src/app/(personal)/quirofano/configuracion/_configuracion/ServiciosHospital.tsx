@@ -105,7 +105,7 @@ interface PropsVista {
   config: ConfiguracionQuirofano;
   recargar: () => Promise<void>;
   avisar: (a: DatosAviso) => void;
-  /** Guardar sin pisar lo de otra persona (1377). */
+  /** Guardar sin pisar lo de otra persona (1464). */
   sinPisar: ReturnType<typeof useChoque>["guardar"];
 }
 
@@ -154,8 +154,9 @@ function AgregarOtro({
       siFallaLaAccion<Awaited<ReturnType<typeof guardarServicioHospitalAccion>>>(sinRespuesta),
     );
     setGuardando(false);
+    // Tras un «conflicto» la base rechaza siempre esa clave.
+    if (r.ok || r.codigo === "conflicto") clave.current = null;
     if (!r.ok) return setError(r.error);
-    clave.current = null;
     alAgregar(r.id, n);
     cerrar();
   }
@@ -349,7 +350,7 @@ function PrimeraVez({ config, recargar, avisar, sinPisar }: PropsVista) {
 
 /**
  * Se manda lo que se veía marcado: la base aplica solo lo que se marcó y desmarcó. Solo choca al repetirlo tras perder la
- * respuesta, si otra persona ya lo regresó (1380).
+ * respuesta, si otra persona ya lo regresó (1478).
  */
 const elegir = (
   sinPisar: PropsVista["sinPisar"],

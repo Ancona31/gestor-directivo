@@ -54,8 +54,16 @@ export function useEstadoBarraLateral(): EstadoBarra | null {
   return useSyncExternalStore(suscribir, estadoActual, () => null);
 }
 
+let plegando: number | undefined;
+
 /** Pliega o despliega la barra en el ancho actual y lo recuerda en este aparato. */
 export function alternarBarraLateral() {
+  // El ancho solo se anima al plegar o desplegar (globals.css, `data-plegando`): al girar el
+  // aparato o cambiar el tamaño de la ventana, la barra y el contenido toman su lugar en el acto.
+  const raiz = document.documentElement;
+  raiz.setAttribute("data-plegando", "");
+  window.clearTimeout(plegando);
+  plegando = window.setTimeout(() => raiz.removeAttribute("data-plegando"), 450);
   alternarEnRaiz(document.documentElement, anchoActual(), () => window.localStorage);
 }
 

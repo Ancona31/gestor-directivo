@@ -24,6 +24,39 @@ const PRIVILEGIADO_SELECTOR = PRIVILEGIADO.replaceAll("/", String.raw`\x2F`);
 const MENSAJE =
   "La clave de servicio de Supabase solo se usa desde src/lib/servidor/, src/app/api/ o el canje src/app/(publico)/e/[token]/route.ts (AUDITORIA §5.2).";
 
+const SIN_CLAVE_DE_SERVICIO = [
+  {
+    selector: `ImportExpression[source.value=/${PRIVILEGIADO_SELECTOR}/]`,
+    message: MENSAJE,
+  },
+  {
+    selector: `CallExpression[callee.name='require'][arguments.0.value=/${PRIVILEGIADO_SELECTOR}/]`,
+    message: MENSAJE,
+  },
+];
+
+/**
+ * Con `null`, Next adopta la dirección nueva con la página de la anterior y puede recargar el documento
+ * entero (src/lib/navegacion/direccion-propia.ts). La misma dirección (`window.location.href`) sí se puede.
+ */
+const SIN_AVISARLE_A_NEXT = {
+  selector:
+    "CallExpression[callee.property.name=/^(push|replace)State$/][arguments.0.raw='null']:not([arguments.2.property.name='href'])",
+  message:
+    "Para cambiar la dirección sin navegar, usa useDireccionPropia (componentes/navegacion).",
+};
+/** Las piezas que lo necesitan, y pantallas comprobadas: no coinciden dos lecturas. No agregues sin comprobarlo. */
+const PUEDEN_AVISARLE_A_NEXT = [
+  "src/lib/navegacion/direccion-propia.ts",
+  "src/lib/navegacion/sin-red.ts",
+  "src/app/CuidaPestana.tsx",
+  "src/app/\\(publico\\)/q/entrar/Identificarse.tsx",
+  "src/app/\\(personal\\)/configuracion/personas/_personas/ListaPersonas.tsx",
+  "src/componentes/quirofano/mi-servicio/useCargaMs.ts",
+  "**/*.test.{ts,tsx}",
+  "e2e/**",
+];
+
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
@@ -53,18 +86,12 @@ const eslintConfig = defineConfig([
     ignores: RUTAS_CON_ACCESO_PRIVILEGIADO,
     rules: {
       "no-restricted-imports": ["error", { patterns: [{ regex: PRIVILEGIADO, message: MENSAJE }] }],
-      "no-restricted-syntax": [
-        "error",
-        {
-          selector: `ImportExpression[source.value=/${PRIVILEGIADO_SELECTOR}/]`,
-          message: MENSAJE,
-        },
-        {
-          selector: `CallExpression[callee.name='require'][arguments.0.value=/${PRIVILEGIADO_SELECTOR}/]`,
-          message: MENSAJE,
-        },
-      ],
+      "no-restricted-syntax": ["error", ...SIN_CLAVE_DE_SERVICIO, SIN_AVISARLE_A_NEXT],
     },
+  },
+  {
+    files: PUEDEN_AVISARLE_A_NEXT,
+    rules: { "no-restricted-syntax": ["error", ...SIN_CLAVE_DE_SERVICIO] },
   },
   // Apaga las reglas de estilo que chocan con Prettier; va al final.
   prettier,

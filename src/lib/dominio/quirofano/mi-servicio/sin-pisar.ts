@@ -1,5 +1,5 @@
 /**
- * Guardar en «Mi servicio» sin pisar lo de otra persona (1472): qué se veía de lo que se manda y qué dice la tarjeta si
+ * Guardar en «Mi servicio» sin pisar lo de otra persona (1564): qué se veía de lo que se manda y qué dice la tarjeta si
  * otra ya lo cambió. Puro; el guardado y la tarjeta son de `componentes/quirofano/mi-servicio/useSinPisar`.
  */
 import { congelar, type DatoCambiado, type Visto } from "@/lib/dominio/guardado";

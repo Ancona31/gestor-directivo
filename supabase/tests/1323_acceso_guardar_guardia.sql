@@ -55,11 +55,13 @@ begin
   perform pg_temp.pasa('res-a2', 'aC');
   assert pg_temp.esta('res-a2', 'aC');
   assert pg_temp.falla($q$select app.fn_asignar_guardia(pg_temp.k('res-a2'), pg_temp.k('g-aA'), null, '{}')$q$) ->> 'pista' = 'falta_visto';
-  -- La clave no guarda dos veces.
+  -- La clave no guarda dos veces; si otra persona la cambió, choca (1385).
   v := pg_temp.pasa('res-a2', 'aB', 'aC', c);
   assert not (v ->> 'igual')::boolean, 'esta sí la puso';
+  assert pg_temp.pasa('res-a2', 'aB', 'aC', c) = v, 'repetida';
   perform pg_temp.pasa('res-a2', 'aA', 'aB');
-  assert pg_temp.pasa('res-a2', 'aB', 'aC', c) = v and pg_temp.esta('res-a2', 'aA'), 'repetida';
+  assert pg_temp.falla(format('select pg_temp.pasa(%L, %L, %L, %L)', 'res-a2', 'aB', 'aC', c)) ->> 'pista' = 'dato_cambio'
+     and pg_temp.esta('res-a2', 'aA');
 end $$;
 
 do $$

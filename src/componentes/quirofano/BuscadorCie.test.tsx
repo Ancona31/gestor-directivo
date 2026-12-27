@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { OpcionCie } from "@/lib/dominio/quirofano/cie";
 import { opcionesConSugerencias } from "@/lib/dominio/quirofano/procedimientos-quirurgicos";
-import { BuscadorCie, ListaOpcionesCie, RestoParaComplemento } from "./BuscadorCie";
+import { BuscadorCie, ListaOpcionesCie } from "./BuscadorCie";
 import { EXPLICACION_COMPLEMENTO } from "@/lib/dominio/complemento";
 
 const buscar = async () => [];
@@ -22,7 +22,7 @@ describe("BuscadorCie", () => {
     expect(html).not.toContain("Complemento");
   });
 
-  it("1138: la búsqueda inicial ya va escrita (solo búsqueda: ni código ni complemento)", () => {
+  it("1138: la búsqueda inicial ya va escrita (solo búsqueda: el código se elige)", () => {
     const html = renderToStaticMarkup(
       <BuscadorCie
         catalogo="cie9"
@@ -66,7 +66,7 @@ describe("BuscadorCie", () => {
     expect(html).not.toContain('role="combobox"');
   });
 
-  it("el ingreso de Piso (precarga el complemento) usa el mismo campo obligatorio", () => {
+  it("sin complemento todavía: usa el mismo campo obligatorio", () => {
     const html = renderToStaticMarkup(
       <BuscadorCie
         catalogo="cie9"
@@ -76,7 +76,6 @@ describe("BuscadorCie", () => {
           descripcion: "Reducción abierta de fractura con fijación interna, fémur",
         }}
         texto=""
-        precargarComplemento
         alCambiar={nada}
       />,
     );
@@ -98,7 +97,6 @@ describe("BuscadorCie", () => {
     expect(html).toContain("M48.0");
     expect(html).toMatch(/data-nombre-catalogo="">Estenosis espinal</);
     expect(html).toContain("Complemento");
-    // Vacío: nada se escribió solo.
     expect(html).toMatch(/<textarea[^>]*><\/textarea>/);
   });
 
@@ -121,6 +119,67 @@ describe("BuscadorCie", () => {
       /data-nombre-catalogo="">Reducción abierta de fractura con fijación interna, radio y cúbito</,
     );
     expect(html).not.toContain("RAFI de antebrazo con placa");
+  });
+
+  describe("el lado (Ángel, 26-dic): nunca se pregunta ni detiene", () => {
+    const con = (diagnostico: { codigo: string; texto: string } | undefined, texto: string) =>
+      renderToStaticMarkup(
+        <BuscadorCie
+          catalogo="cie9"
+          buscar={buscar}
+          codigo={{ codigo: "81.51", descripcion: "Sustitución total de cadera" }}
+          texto={texto}
+          diagnostico={diagnostico}
+          alCambiar={nada}
+        />,
+      );
+
+    it("si nadie lo dice y el código lo amerita, avisa con Derecha, Izquierda y Ambos", () => {
+      const html = con({ codigo: "M16.1", texto: "Coxartrosis grado 4" }, "ATC no cementada");
+      expect(html).toContain("No dice de qué lado.");
+      for (const b of ["Derecha", "Izquierda", "Ambos"]) expect(html).toContain(`>${b}</button>`);
+      expect(html).not.toContain("¿De qué lado?");
+      expect(html).not.toContain('role="alert"');
+    });
+
+    it("si el lado ya no cabe, lo dice en vez de cortar lo escrito", () => {
+      const html = con({ codigo: "M16.1", texto: "Coxartrosis grado 4" }, "ATC ".repeat(74));
+      expect(html).toContain("No dice de qué lado. Ya no cabe: acorta el texto para agregarlo.");
+      expect(html).not.toContain(">Derecha</button>");
+    });
+
+    it("si lo dice el diagnóstico o la operación, o el código no lo amerita, no avisa", () => {
+      expect(con({ codigo: "M16.1", texto: "Coxartrosis derecha" }, "ATC")).not.toContain(
+        "data-aviso-lado",
+      );
+      expect(con({ codigo: "M16.1", texto: "Coxartrosis" }, "ATC izquierda")).not.toContain(
+        "data-aviso-lado",
+      );
+      expect(con({ codigo: "K35.8", texto: "Apendicitis" }, "Apendicectomía")).not.toContain(
+        "data-aviso-lado",
+      );
+      expect(con(undefined, "ATC")).not.toContain("data-aviso-lado");
+    });
+
+    it("lados distintos: pide revisarlo", () => {
+      expect(con({ codigo: "M16.1", texto: "Coxartrosis derecha" }, "ATC izquierda")).toContain(
+        "El diagnóstico y la operación dicen lados distintos. Revísalo.",
+      );
+    });
+
+    it("solo falta el diagnóstico: el aviso va bajo el diagnóstico", () => {
+      const html = renderToStaticMarkup(
+        <BuscadorCie
+          catalogo="cie10"
+          buscar={buscar}
+          codigo={{ codigo: "S72.0", descripcion: "Fractura del cuello del fémur" }}
+          texto="Fractura Garden IV"
+          operacionEscrita="Hemiartroplastia"
+          alCambiar={nada}
+        />,
+      );
+      expect(html).toContain("No dice de qué lado.");
+    });
   });
 
   it("procedimientos de Quirófano: el texto libre es el «Complemento»", () => {
@@ -296,14 +355,6 @@ describe("BuscadorCie", () => {
         motivo: cole.motivo,
         confianza: "alta",
       });
-    });
-
-    it("pasar lo demás al complemento: a un toque, sin escribir nada solo", () => {
-      const html = renderToStaticMarkup(
-        <RestoParaComplemento resto="Plastia umbilical (53.49)" alAnadir={nada} />,
-      );
-      expect(html).toContain("También escribiste: Plastia umbilical (53.49)");
-      expect(html).toContain("Añadir al complemento");
     });
   });
 });

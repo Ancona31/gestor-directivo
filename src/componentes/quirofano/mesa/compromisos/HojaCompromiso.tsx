@@ -2,8 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Aviso, Boton, Hoja, Icono, clases } from "@/componentes/ui";
-import { fechaMerida } from "@/lib/dominio/fechas";
+import { Aviso, Boton, Hoja, Icono, clases, useZona } from "@/componentes/ui";
+import { fechaEn } from "@/lib/dominio/fechas";
 import { claveDe, type ClaveDeGuardado } from "@/lib/dominio/guardado";
 import type { PersonaColegiada } from "@/lib/dominio/quirofano/colegiada-personas";
 import {
@@ -51,7 +51,7 @@ export function HojaCompromiso({ cirugia, lectura, alCerrar }: PropsHojaCompromi
     ? lectura.servicios.find((s) => s.id === cirugia.servicioHospitalId)
     : undefined;
   const sala = cirugia ? lectura.salas.find((s) => s.id === cirugia.salaId) : undefined;
-  const hoy = fechaMerida(new Date());
+  const hoy = fechaEn(new Date(), useZona());
   const { dias, porOmision } = diasParaCompromiso(lectura.dias, cirugia?.fecha ?? null, hoy);
 
   const [resp, setResp] = useState<string | null>(null);

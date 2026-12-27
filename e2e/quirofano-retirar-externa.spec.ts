@@ -113,9 +113,11 @@ for (const tamano of [
       const cirugiaId = await solicitar(j, medico, paciente);
       await entrarComo(page, j, medico);
       await page.goto("/quirofano/mis-solicitudes");
-      const fila = page.locator(`[data-mis-solicitudes] button`).filter({ hasText: paciente });
+      const fila = page.locator("[data-mis-solicitudes] [data-solicitud]:visible", {
+        hasText: paciente,
+      });
       await expect(fila).toHaveAttribute("data-estado", "en_cola");
-      await fila.click();
+      await fila.click({ position: { x: 24, y: 18 } });
       const detalle = page.locator("[data-detalle-solicitud]");
       await expect(detalle).toBeVisible();
       await detalle.locator("[data-retirar-solicitud]").click();
@@ -132,11 +134,14 @@ for (const tamano of [
       await expect(detalle).toBeHidden();
       await expect(fila).toHaveAttribute("data-estado", "retirada");
       await expect(fila).toContainText("Retirada");
-      await expect(fila).toContainText("Se resolvió sin cirugía");
+      // El motivo: en el renglón del teléfono; en la tabla, en el detalle.
+      if (tamano.telefono) await expect(fila).toContainText("Se resolvió sin cirugía");
       expect(retiro(cirugiaId)).toBe("Se resolvió sin cirugía|cancelada");
       // Una retirada ya no ofrece retirarse.
-      await fila.click();
-      await expect(page.locator("[data-detalle-solicitud]")).toBeVisible();
+      await fila.click({ position: { x: 24, y: 18 } });
+      await expect(page.locator("[data-detalle-solicitud]")).toContainText(
+        "Se resolvió sin cirugía",
+      );
       await expect(page.locator("[data-retirar-solicitud]")).toHaveCount(0);
       if (tamano.telefono) expect(await colisiones(page)).toEqual([]);
       // Que el paciente pueda volver a solicitarse lo prueba la base (891, paso 4).
@@ -151,7 +156,9 @@ for (const tamano of [
       psql(`update public.cirugias set estado = 'suspendida' where id = '${cirugiaId}'`);
       await entrarComo(page, j, medico);
       await page.goto("/quirofano/mis-solicitudes");
-      await page.locator(`[data-mis-solicitudes] button`).filter({ hasText: paciente }).click();
+      await page
+        .locator("[data-mis-solicitudes] [data-solicitud]:visible", { hasText: paciente })
+        .click({ position: { x: 24, y: 18 } });
       await expect(page.locator("[data-detalle-solicitud]")).toBeVisible();
       await expect(page.locator("[data-retirar-solicitud]")).toHaveCount(0);
     });
@@ -195,7 +202,9 @@ test.describe("Tablero del jefe (1280)", () => {
     await suya.goto(`/e/${await crearEnlacePersona(j.servicioId, medico)}`);
     await expect(suya).toHaveURL(/\/hoy$/);
     await suya.goto("/quirofano/mis-solicitudes");
-    await suya.locator(`[data-mis-solicitudes] button`).filter({ hasText: a }).click();
+    await suya
+      .locator("[data-mis-solicitudes] [data-solicitud]:visible", { hasText: a })
+      .click({ position: { x: 24, y: 18 } });
     await suya.locator("[data-retirar-solicitud]").click();
     await suya
       .getByRole("group", { name: "Motivo" })
@@ -203,7 +212,7 @@ test.describe("Tablero del jefe (1280)", () => {
       .click();
     await suya.locator("[data-confirmar-retiro]").click();
     await expect(
-      suya.locator(`[data-mis-solicitudes] button`).filter({ hasText: a }),
+      suya.locator("[data-mis-solicitudes] [data-solicitud]:visible", { hasText: a }),
     ).toHaveAttribute("data-estado", "retirada");
     await contexto.close();
     await expect(filaDeCola(page, ca)).toHaveCount(0, { timeout: 30_000 });

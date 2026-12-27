@@ -15,6 +15,13 @@ async function cie(page: Page, catalogo: "CIE-10" | "CIE-9", texto: string, codi
     .locator(`[data-buscador-cie="${catalogo === "CIE-10" ? "cie10" : "cie9"}"]`)
     .getByLabel("Complemento");
   await expect(complemento).toBeVisible();
+  // Lo escrito ya está puesto, con mayúscula inicial
+  // (con los acentos del nombre del código).
+  await expect
+    .poll(async () =>
+      (await complemento.inputValue()).normalize("NFD").replace(/\p{Diacritic}/gu, ""),
+    )
+    .toBe(texto[0]!.toUpperCase() + texto.slice(1));
   await complemento.fill(`${texto} de prueba`);
 }
 
@@ -34,15 +41,16 @@ export async function llenarSolicitud(page: Page, nss: string, nombre: string) {
   await expect(page.locator('[data-campo="edad"]')).not.toHaveValue("");
   await page.locator('[data-campo="nombre"]').fill(nombre);
   await cie(page, "CIE-10", "fractura radio", "S52");
-  await eleccion(page, "¿De qué lado?", "Derecho");
   await cie(page, "CIE-9", "reduccion abierta radio", "79.");
+  // Ya no se pregunta el lado (Ángel, 26-dic): se avisa bajo la operación y lo pone un toque.
+  await expect(page.getByText("¿De qué lado?")).toHaveCount(0);
+  await page.locator('[data-buscador-cie="cie9"] [data-poner-lado="derecho"]').click();
   await eleccion(page, "¿Requiere material de osteosíntesis?", "No");
   await eleccion(page, "¿Está incapacitado?", "No");
   await eleccion(page, "Prioridad", "Puede esperar");
   await eleccion(page, "Ruta", "Ambulatoria");
   for (const punto of ["laboratorios", "vpo", "vpa"]) {
     const fila = page.locator(`[data-punto="${punto}"]`);
-    await fila.getByRole("checkbox").click();
     await fila.locator(`[data-fecha="${punto}"]`).fill(haceDias(5));
   }
 }

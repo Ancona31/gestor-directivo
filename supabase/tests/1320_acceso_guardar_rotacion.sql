@@ -66,10 +66,12 @@ begin
   assert pg_temp.falla(format('select pg_temp.rota(%L, true, null, %L)', 'res-a1', '{"otra": 1}')) ->> 'pista' = 'falta_visto';
   assert pg_temp.falla(format('select pg_temp.rota(%L, true, null, %L)', 'res-a1', '{"rotacion": {}}')) ->> 'pista' = 'falta_visto';
 
-  -- La clave: repetir contesta lo mismo, aunque mientras tanto otra persona lo cambie; con otros datos no sirve.
+  -- La clave: repetir contesta lo mismo, y si otra persona lo cambió mientras tanto, choca (1385); con otros datos no sirve.
   v := pg_temp.rota('res-a2', true, h + 5, pg_temp.vi(false, null), c);
-  perform pg_temp.rota('res-a2', true, h + 6, pg_temp.vi(true, h + 5));
   assert pg_temp.rota('res-a2', true, h + 5, pg_temp.vi(false, null), c) = v, 'misma respuesta';
+  perform pg_temp.rota('res-a2', true, h + 6, pg_temp.vi(true, h + 5));
+  f := pg_temp.falla(format('select pg_temp.rota(%L, true, %L, %L, %L)', 'res-a2', h + 5, pg_temp.vi(false, null), c));
+  assert f ->> 'pista' = 'dato_cambio' and f #>> '{detalle,datos,0,ahora,fin}' = (h + 6)::text, f::text;
   assert pg_temp.esta('res-a2') ->> 'fin_rotacion' = (h + 6)::text, 'sin guardar otra vez';
   assert pg_temp.falla(format('select pg_temp.rota(%L, true, %L, null, %L)', 'res-a2', h + 7, c)) ->> 'pista' = 'clave_usada';
 end $$;

@@ -303,8 +303,8 @@ async function dicenLoMismo(casos: Caso[], fila: Partial<FilaCenso> = {}) {
     if (debajo) expect(l.pdf, x.id).toContain(`>${escapar(debajo.texto)}</TEXT>`);
     // «Uno por uno» recibe el mismo paso.
     expect(pendienteParaModo(x).tiempo, x.id).toBe(paso);
-    // El botón del residente: «Imprimir» si y solo si toca pedir (el material se elige).
-    const boton = accionDeRenglon(x, "residente", p.estancia_id).etiqueta;
+    // El botón: «Imprimir» si y solo si toca pedir (el material se elige).
+    const boton = accionDeRenglon(x, p.estancia_id).etiqueta;
     expect(boton === "Imprimir" || boton === "Elegir", x.id).toBe(paso === "pedir");
   }
   return l;

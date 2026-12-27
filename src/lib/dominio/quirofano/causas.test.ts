@@ -67,9 +67,9 @@ describe("causas oficiales del IMSS", () => {
     expect(grupoDeCausa("defuncion")).toBeNull();
   });
 
-  it("los motivos del egreso van aparte y son los de app.causas_de_egreso() (1369)", () => {
+  it("los motivos del egreso van aparte y son los de app.causas_de_egreso() (1485)", () => {
     const sql = readFileSync(
-      join(process.cwd(), "supabase/migrations/1369_quirofano_egreso_con_cirugia.sql"),
+      join(process.cwd(), "supabase/migrations/1485_quirofano_egreso_con_cirugia.sql"),
       "utf8",
     );
     const base = [...sql.matchAll(/\('(egreso_[a-z_]+)', '(Egresó: [^']+)'\)/g)];

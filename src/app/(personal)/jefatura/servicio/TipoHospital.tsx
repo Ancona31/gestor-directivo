@@ -61,7 +61,7 @@ export function TipoHospital({
     esperaHoras !== actual.umbralUrgenciasHoras;
   const [abierta, setAbierta] = useState(false);
   const { guardar, ocupado, avisos, error, limpiar } = useCambios();
-  const { visto, clave } = useVisto<TipoHospitalVisto>(abierta ? "tipo" : null, {
+  const { visto, clave, soltarClave } = useVisto<TipoHospitalVisto>(abierta ? "tipo" : null, {
     tipo: actual.tipo,
     espera: esperaHoras === (actual.umbralUrgenciasHoras ?? ESPERA_SIN_TIPO) ? null : esperaHoras,
   });
@@ -80,7 +80,10 @@ export function TipoHospital({
           modo: "elegir",
           descripcion: "Configuración del hospital",
           ...textosDelChoque(choque, { nombres: NOMBRES_DE_DATOS, escribir, mio, visto: v }),
-          alPoner: () => elegir(tipo, vistoTrasChoque(v, choque)),
+          alPoner: () => {
+            soltarClave(choque);
+            elegir(tipo, vistoTrasChoque(v, choque));
+          },
         });
         return r;
       },

@@ -9,13 +9,14 @@
  *  - Tope de memoria: al pasarlo se suelta lo que lleva más tiempo sin abrirse.
  */
 import { FallaDeLectura } from "@/lib/navegacion/leer-api";
+import type { OpcionesDeBajada } from "./direcciones";
 
 /** Una ficha con muchas fotos no debe llenar la memoria del teléfono. */
 export const BYTES_EN_MEMORIA = 48 * 1024 * 1024;
 
 export interface MemoriaDeFotos {
   /** El archivo: de memoria si ya se abrió (registrando su lectura) o bajado de su dirección. */
-  blob: (archivoId: string) => Promise<Blob>;
+  blob: (archivoId: string, o?: OpcionesDeBajada) => Promise<Blob>;
   /** Direcciones que llegaron firmadas con la ficha (su lectura ya se registró): sirven una vez. */
   sembrar: (direcciones: Record<string, { url: string }>) => void;
   soltar: () => void;
@@ -30,8 +31,8 @@ export function crearMemoria({
   registrar,
   tope = BYTES_EN_MEMORIA,
 }: {
-  bajar: (archivoId: string) => Promise<Blob>;
-  bajarDe: (url: string) => Promise<Blob>;
+  bajar: (archivoId: string, o?: OpcionesDeBajada) => Promise<Blob>;
+  bajarDe: (url: string, o?: OpcionesDeBajada) => Promise<Blob>;
   /** Deja la lectura en la bitácora; false si la sesión ya no puede ver el archivo. */
   registrar: (archivoId: string) => Promise<boolean>;
   tope?: number;
@@ -48,18 +49,22 @@ export function crearMemoria({
     throw e;
   };
 
-  function descargar(id: string) {
+  function descargar(id: string, o?: OpcionesDeBajada) {
     const lista = sembradas.get(id);
     sembradas.delete(id);
-    return lista && Date.now() < lista.hasta ? bajarDe(lista.url) : bajar(id);
+    return lista && Date.now() < lista.hasta ? bajarDe(lista.url, o) : bajar(id, o);
   }
 
-  function guardar(id: string) {
-    const entrada = { descarga: descargar(id), bytes: 0 };
+  function guardar(id: string, o?: OpcionesDeBajada) {
+    const entrada = { descarga: descargar(id, o), bytes: 0 };
     guardados.set(id, entrada);
     const sigue = () => guardados.get(id) === entrada;
+    // Cancelada a medias: si se abre otra vez, empieza de nuevo en vez de esperar a la que ya no va.
+    let bajando = true;
+    o?.senal?.addEventListener("abort", () => bajando && sigue() && guardados.delete(id));
     entrada.descarga.then(
       (b) => {
+        bajando = false;
         if (!sigue()) return;
         entrada.bytes = b.size;
         let total = [...guardados.values()].reduce((s, x) => s + x.bytes, 0);
@@ -77,9 +82,9 @@ export function crearMemoria({
   }
 
   return {
-    async blob(id) {
+    async blob(id, o) {
       const ya = guardados.get(id);
-      if (!ya) return guardar(id).catch(siVencio);
+      if (!ya) return guardar(id, o).catch(siVencio);
       guardados.delete(id);
       guardados.set(id, ya);
       const [puede, blob] = await Promise.all([registrar(id), ya.descarga]).catch(siVencio);

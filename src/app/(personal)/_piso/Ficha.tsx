@@ -1,7 +1,8 @@
 "use client";
 
-import { useReloj, useUltimo, type Reloj } from "@/componentes/RelojDelHospital";
+import { useReloj, useUltimo } from "@/componentes/RelojDelHospital";
 import { BurbujaReprogramar, LetreroLabsAlterados } from "@/componentes/censo/MarcaReprogramar";
+import { EstadoConMotivo } from "@/componentes/censo/EstadoConMotivo";
 import { MarcaPorCompletar } from "@/componentes/censo/MarcaPorCompletar";
 import { MarcaRecienIngresado } from "@/componentes/censo/MarcaRecienIngresado";
 import { useRouter } from "next/navigation";
@@ -68,7 +69,6 @@ import {
   causaDeDemora,
   esDemoraGuardada,
   textoVigencia,
-  textoEstadoConFecha,
   pasoDe,
   lineaDelHilo,
   vigenciaEnAtencion,
@@ -118,7 +118,7 @@ import { RenglonAntecedente } from "./RenglonAntecedente";
 import { RenglonGuardando } from "./RenglonGuardando";
 import { ResultadoCirugia } from "./ResultadoCirugia";
 import { QuirofanoEnFicha } from "./QuirofanoEnFicha";
-import { textoEstadoProgramado } from "@/lib/dominio/censo/quirofano-en-piso";
+import { cuandoProgramado } from "@/lib/dominio/censo/quirofano-en-piso";
 import {
   BotonEvidencia,
   DetallePendiente,
@@ -198,6 +198,7 @@ import {
   AlertasEnLinea,
   BotonSiguientePaso,
   CajaCama,
+  MarcaComparteCama,
   fechaCorta,
   hora,
   iconoDePendiente,
@@ -233,21 +234,12 @@ export function textoDiagnostico(p: PacienteDelCenso): string {
   return formatoDiagnostico(p.diagnostico);
 }
 
-/** Línea gris de identidad: "58 años · Hombre · 12 días · En evolución". */
-export function lineaIdentidad(p: PacienteDelCenso, reloj: Pick<Reloj, "ahora" | "zona">): string {
+/** Línea gris de identidad: "58 años · Hombre · 12 días". El estado va en su chip, abajo. */
+export function lineaIdentidad(p: PacienteDelCenso): string {
   return [
     `${p.paciente.edad} años`,
     textoSexo(p.paciente.sexo, true),
     `${p.dias_estancia} ${p.dias_estancia === 1 ? "día" : "días"}`,
-    // Programado: con la fecha de su cirugía (Ángel, 3 dic).
-    textoEstadoConFecha(
-      ETIQUETA_ESTADO[p.estadoEfectivo],
-      p.estadoEfectivo,
-      p.cirugia?.fecha_programada,
-      reloj.ahora(),
-      true,
-      reloj.zona,
-    ),
   ]
     .filter(Boolean)
     .join(" · ");
@@ -508,7 +500,6 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
     if (x.tipo === "otro") {
       piso.resolver(x.id, texto, contextoPendiente(p, x, true), {
         conEvidencia: true,
-        comoResidente: true,
       });
       return;
     }
@@ -543,7 +534,8 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
       prioritario: x.prioritario ?? null,
       delJefe: Boolean(x.del_jefe),
       // Un reabierto (deshacer, valoración anulada) es el mismo pendiente: no es eslabón.
-      encadenado: x.origen === "cadena" && !x.nacio_de,
+      // El que vuelve al deshacer un egreso sigue siendo lo que era (1376).
+      encadenado: x.origen === "cadena" && (!x.nacio_de || x.nacio_de === x.datos?.del_egreso),
       hace: (
         <TextoAntiguedad
           nacio={nacio}
@@ -562,12 +554,12 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
   function extremoAbierto(x: (typeof pendientes)[number], texto: string) {
     const embudo = destinoDePendiente(x, p.estancia_id);
     const elige = abreMaterial(x);
-    // «Cerrar la cirugía»: tocarlo abre el cierre (cualquiera); el jefe o el médico de base además
-    // lo asignan con su botón aparte (p2). Nunca «No aplica»: sale de Quirófano (0971).
-    // El material, igual: tocarlo abre su panel, a quien sea. Y los antecedentes: se contestan ahí.
+    // Tocar un pendiente hace lo que sigue, a quien sea; el jefe y el médico de base además lo asignan
+    // con su botón aparte (Ángel, 26 dic). «Cerrar la cirugía» nunca lleva «No aplica»: sale de Quirófano
+    // (0971). Lo que se cumple en otra pantalla y no es la cirugía, no se asigna.
     const asignaAparte =
       (piso.rol === "jefe" || piso.rol === "medico_base") &&
-      (elige || Boolean(cirugiaPorCerrar(x)) || Boolean(PREGUNTA_DE_PENDIENTE[x.tipo]));
+      (!embudo || Boolean(cirugiaPorCerrar(x)));
     const noAplica = ofreceNoAplica(x);
     // El clip, fijo (Ángel, 25 dic), como en Pendientes: lo que se cumple en otra pantalla no lo lleva.
     const conEvidencia = !embudo && !elige;
@@ -655,45 +647,46 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
     // Pendientes de solicitud (0401): «pedir» se imprime; «recabar» se cierra con el resultado.
     // La VPO/VPA viva en espera o en la jefatura no se imprime ni se palomea (0462).
     const tiempo = pasoDe(x);
-    // El jefe y el médico de base asignan primero; completar es secundario (decisión 3 del 3 dic;
-    // 1000: los tres completan).
     const asigna = piso.rol === "jefe" || piso.rol === "medico_base";
     const elige = abreMaterial(x);
     return (
       <FilaLista
         key={x.id}
         id={`pendiente-${x.id}`}
-        className={className}
+        // Con «Asignar» a la mano son más botones: si no caben junto al texto, bajan a su propia línea.
+        className={clases(
+          asigna &&
+            "flex-wrap [&>:is(a,button)]:basis-56! [&>span:last-child]:ml-auto [&>span:last-child]:py-0.5",
+          className,
+        )}
         chevron={Boolean(embudo || elige)}
         href={embudo?.href}
         transicion="presentar"
         etiqueta={
           elige
             ? `Elegir: ${texto}`
-            : asigna && !embudo
-              ? `Asignar: ${texto}`
-              : embudo
-                ? `${embudo.etiqueta}: ${texto}`
-                : tiempo === "pedir"
-                  ? `Imprimir solicitud: ${texto}`
-                  : tiempo === "recabar"
-                    ? `Cerrar: ${texto}`
-                    : esPendienteDeDiagnostico(x.tipo)
-                      ? `Corregir: ${texto}`
-                      : `Resolver: ${texto}`
+            : embudo
+              ? `${embudo.etiqueta}: ${texto}`
+              : tiempo === "pedir"
+                ? `Imprimir solicitud: ${texto}`
+                : tiempo === "recabar"
+                  ? `Cerrar: ${texto}`
+                  : esPendienteDeDiagnostico(x.tipo)
+                    ? `Corregir: ${texto}`
+                    : `Resolver: ${texto}`
         }
         extremo={extremoAbierto(x, texto)}
         onClick={
           embudo
             ? undefined
             : () =>
-                esPendienteDeDiagnostico(x.tipo) && !asigna
+                esPendienteDeDiagnostico(x.tipo)
                   ? setModalDx(true)
                   : piso.resolver(x.id, texto, contextoPendiente(p, x, true))
         }
         inicio={
           <span className="flex items-center gap-3">
-            {asigna ? null : tiempo === "pedir" ? (
+            {tiempo === "pedir" ? (
               // Primer tiempo: se imprime la solicitud, o se elige el material (no se palomea).
               <span
                 aria-hidden="true"
@@ -942,15 +935,8 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
 
   const botonPaso = (
     <BotonSiguientePaso
-      paso={
-        // El jefe y el médico de base asignan primero (completar es secundario, 1000).
-        (piso.rol === "medico_base" || piso.rol === "jefe") &&
-        paso.accion === "resolver_pendientes" &&
-        // Solo queda elegir su material: tocarlo abre el panel, también a ellos.
-        !(pendientes.length === 1 && porElegir.length === 1)
-          ? { ...paso, texto: paso.texto.replace(/^Resolver/, "Asignar") }
-          : paso
-      }
+      // El motivo ya está completo arriba, junto al estado: aquí se repetía cortado (Ángel, 26 dic).
+      paso={paso.accion === "actualizar_hoy" ? { ...paso, detalle: null } : paso}
       estanciaId={p.estancia_id}
       alTocar={paso.accion === "resolver_pendientes" ? resolverDesdePaso : undefined}
       ocupado={ocupado}
@@ -1018,12 +1004,7 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
                 ) : null}
               </>
             ) : abiertosOtros.length > 0 ? (
-              // El jefe y el médico de base asignan (a1-ver-y-asignar).
-              piso.rol === "jefe" || piso.rol === "medico_base" ? (
-                "Toca para asignar"
-              ) : (
-                "Toca para resolver"
-              )
+              "Toca para resolver"
             ) : null
           }
           textoResumen={lineaPendientes(resumenDePendientes)}
@@ -1130,7 +1111,14 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
                     x.id,
                     p.pendientesTexto[p.pendientes.indexOf(x)],
                     contextoPendiente(p, x, true),
-                    { comoResidente: true },
+                  )
+                }
+                alYaEstaSinFoto={(x) =>
+                  piso.resolver(
+                    x.id,
+                    p.pendientesTexto[p.pendientes.indexOf(x)],
+                    contextoPendiente(p, x, true),
+                    { sinFoto: "directo" },
                   )
                 }
                 alPrioritario={
@@ -1637,9 +1625,8 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
                 <h2 className="text-titulo-2 leading-tight font-bold text-texto select-text">
                   {p.paciente.nombre}
                 </h2>
-                <p className="text-subencabezado text-texto-secundario">
-                  {lineaIdentidad(p, reloj)}
-                </p>
+                <p className="text-subencabezado text-texto-secundario">{lineaIdentidad(p)}</p>
+                <MarcaComparteCama p={p} />
               </div>
             </div>
             <button
@@ -1652,30 +1639,31 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
               {textoDiagnostico(p)}
             </button>
             <div className="flex flex-col gap-1">
-              {/* El estado a la vista. Ya no se cambia a mano (Ángel, 3 dic, 0422): cambia solo. */}
-              <p
+              {/* El estado a la vista, con su color y su motivo completo (Ángel, 26 dic). Ya no se cambia a mano (Ángel, 3 dic, 0422): cambia solo. */}
+              <EstadoConMotivo
                 data-estado-ficha=""
-                className="flex min-w-0 items-center gap-2 text-subencabezado text-texto-secundario"
-              >
-                {/* «Recién ingresado» es una marca que convive con el estado (Ángel, 4 dic). */}
-                {p.recienIngresado ? <MarcaRecienIngresado /> : null}
-                <span className="min-w-0 truncate">
-                  <span className="font-semibold text-texto" suppressHydrationWarning>
-                    {textoEstadoProgramado(
-                      ETIQUETA_ESTADO[p.estadoEfectivo],
+                className="select-text"
+                estado={p.estadoEfectivo}
+                // «Recién ingresado» es una marca que convive con el estado (Ángel, 4 dic).
+                marca={p.recienIngresado ? <MarcaRecienIngresado /> : null}
+                frase={
+                  [
+                    cuandoProgramado(
                       p.estadoEfectivo,
                       p.quirofano,
                       p.cirugia?.fecha_programada,
                       abiertaEn,
-                      false,
-                    )}
-                  </span>
-                  {p.estado_motivo &&
-                  (p.estadoEfectivo === p.estado || noAptoVigente(p.valoraciones))
-                    ? ` · ${p.estado === "alta_demorada" ? causaDeDemora(p.estado_motivo) : p.estado_motivo}`
-                    : ""}
-                </span>
-              </p>
+                    ),
+                    p.estadoEfectivo === p.estado || noAptoVigente(p.valoraciones)
+                      ? p.estado === "alta_demorada"
+                        ? causaDeDemora(p.estado_motivo)
+                        : p.estado_motivo
+                      : null,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ") || null
+                }
+              />
               {/* En el paciente grave el botón azul conserva su paso: la marca lleva a completarlo. */}
               <MarcaPorCompletar
                 faltan={faltan}
@@ -1810,8 +1798,9 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
                   ) : null}
                 </p>
               ))}
-              <p className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-subencabezado text-texto-secundario">
-                {p.medico_tratante?.nombre ? <span>{p.medico_tratante.nombre} ·</span> : null}
+              {/* Sin «·» entre los dos: quedaba colgando cuando las alergias bajan de renglón. */}
+              <p className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-subencabezado text-texto-secundario">
+                {p.medico_tratante?.nombre ? <span>{p.medico_tratante.nombre}</span> : null}
                 {alergiasLinea}
               </p>
             </div>
@@ -2248,11 +2237,14 @@ export function AgregarPendiente({
   abierto,
   alCerrar,
   p,
+  egresado = false,
   textoInicial,
 }: {
   abierto: boolean;
   alCerrar: () => void;
   p: PacienteDelCenso;
+  /** Egresó con la hoja abierta: se dice, no se guarda y lo escrito se queda. */
+  egresado?: boolean;
   /** Lo ya escrito en otro lado (el renglón de agregar del pase): la hoja abre con ello. */
   textoInicial?: string;
 }) {
@@ -2352,7 +2344,8 @@ export function AgregarPendiente({
   // El tipo elegido no se puede pedir con «Se repite» (la serie no lo admite). Varios abiertos del
   // mismo tipo sí valen (q1).
   const noVa = porQueNoSePide(escrito.categoria, serieTipos, p);
-  const porBoton = noVa ? null : pedidoEscrito(texto, soloSinSerie, !tipoSangreExpediente);
+  const porBoton =
+    noVa || egresado ? null : pedidoEscrito(texto, soloSinSerie, !tipoSangreExpediente);
   const enviarLoDeAhora = useUltimo(() => {
     if (porBoton) enviar(porBoton);
   });
@@ -2405,7 +2398,11 @@ export function AgregarPendiente({
           placeholder="Ej. Curación de herida quirúrgica cada 24 h"
           value={texto}
           onChange={(e) => escribir(e.target.value)}
-          error={error ?? undefined}
+          error={
+            egresado
+              ? `${p.paciente.nombre} ya egresó. No se guardó lo escrito.`
+              : (error ?? undefined)
+          }
           maxLength={300}
           autoFocus
           enterKeyHint="done"

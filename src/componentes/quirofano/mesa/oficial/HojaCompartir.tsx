@@ -2,41 +2,67 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { enlaceDelDiaAccion } from "@/app/(personal)/quirofano/colegiada/enlace-dia-acciones";
-import { Alerta, Boton, copiarTexto, Esqueleto, Hoja, Icono } from "@/componentes/ui";
+import { Alerta, Boton, copiarTexto, Esqueleto, Hoja, Icono, useZona } from "@/componentes/ui";
 import { trazoQr } from "@/lib/acceso/qr";
 import { compartirEnlace } from "@/lib/dominio/quirofano/compartir-enlace";
 import {
-  cuandoCaduca,
-  direccionCorta,
+  avisoDeChoque,
+  ENLACE_ANTERIOR,
   type AccionEnlaceDia,
   type EnlaceDia,
+  type EnlaceVisto,
+  type QueEnlace,
 } from "@/lib/dominio/quirofano/mesa/enlace-dia";
-import { cuandoFranja, laDe } from "@/lib/dominio/quirofano/mesa/franja";
 import { noSabemosSi } from "@/lib/dominio/quirofano/mesa/textos";
 import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
+import { DireccionCorta } from "./DireccionCorta";
 import "./oficial.css";
 
 export interface PedidoCompartir {
-  /** Un día de la liberación: el enlace es de todos los que se liberaron con él. */
-  dia: string;
   /** Se acaba de liberar: «Programación liberada» o «Versión 2 liberada». */
   recien?: string;
 }
 
-const OTRA_PERSONA = "Otra persona ya lo había cambiado. Este es el de ahora.";
+/** Lo que dice de cada dirección fija. */
+const TEXTOS: Record<QueEnlace, { titulo: string; manda: string; nota: string; cambiar: string }> =
+  {
+    programacion: {
+      titulo: "Compartir la programación",
+      manda: "Programación quirúrgica",
+      nota: "Siempre es el mismo enlace, mientras no lo cambies por otro. Quien lo tenga lo abre sin cuenta, solo para leer, y ve nombres completos. Cada día deja de verse cuando termina.",
+      cambiar: "La dirección guardada y el QR de ahora dejan de servir, para todos",
+    },
+    colegiada: {
+      titulo: "Compartir la colegiada",
+      manda: "Programación de la colegiada",
+      nota: "Siempre es el mismo enlace, mientras no lo cambies por otro. Quien lo tenga lo abre sin cuenta, solo para leer, y ve nombres, NSS y diagnósticos. Enseña las semanas autorizadas hasta que terminan; antes del cierre no muestra nada.",
+      cambiar: ENLACE_ANTERIOR,
+    },
+  };
 
 /**
- * «Compartir la del día» (maqueta aprobada por Ángel el 25-dic): el enlace público de lo ya liberado,
- * solo para moderadores. Se crea la primera vez que se abre. La app no lo manda a nadie: lo comparte
- * la persona desde su celular o lo copia. Apagarlo o cambiarlo es de ese enlace, el que se ve.
+ * «Compartir la programación» (maqueta aprobada por Ángel el 26-dic): la dirección pública, siempre la misma,
+ * solo para moderadores. Se crea la primera vez que se abre. La app no la manda a nadie: la comparte la persona
+ * desde su celular o la copia. Apagarla y encenderla no la cambia; solo «Cambiarlo por otro».
+ *
+ * `que`: la de la programación (1394) o la semanal de la colegiada (1415). `alCambiar`: cómo quedó, cada vez;
+ * que no cambie entre dibujos.
  */
-export function HojaCompartir({ pedido, hoy }: { pedido: PedidoCompartir; hoy: string }) {
+export function HojaCompartir({
+  pedido = {},
+  que = "programacion",
+  alCambiar,
+}: {
+  pedido?: PedidoCompartir;
+  que?: QueEnlace;
+  alCambiar?: (e: EnlaceDia) => void;
+}) {
   const [abierta, setAbierta] = useState(true);
   const [e, setE] = useState<EnlaceDia | null>(null);
   const [ocupado, setOcupado] = useState<AccionEnlaceDia | null>("compartir");
   const [aviso, setAviso] = useState<{ texto: string; mal: boolean } | null>(null);
   const [cambiar, setCambiar] = useState(false);
-  const { dia } = pedido;
+  const zona = useZona();
   const vivo = useRef(true);
   useEffect(() => {
     vivo.current = true;
@@ -46,33 +72,39 @@ export function HojaCompartir({ pedido, hoy }: { pedido: PedidoCompartir; hoy: s
   }, []);
 
   const recibir = useCallback(
-    (r: Awaited<ReturnType<typeof enlaceDelDiaAccion>> | null, exito?: string) => {
+    (
+      r: Awaited<ReturnType<typeof enlaceDelDiaAccion>> | null,
+      exito?: string,
+      antes: EnlaceVisto | null = null,
+    ) => {
       if (!vivo.current) return;
       setOcupado(null);
       if (!r?.ok) return setAviso({ texto: r?.mensaje ?? noSabemosSi(), mal: true });
       setE(r.enlace);
+      alCambiar?.(r.enlace);
       setAviso(
         r.enlace.choque
-          ? { texto: OTRA_PERSONA, mal: true }
+          ? { texto: avisoDeChoque(r.enlace, antes, zona), mal: true }
           : exito
             ? { texto: exito, mal: false }
             : null,
       );
     },
-    [],
+    [zona, alCambiar],
   );
   const hacer = (accion: AccionEnlaceDia, exito?: string) => {
+    const visto = e?.visto ?? null;
     setOcupado(accion);
     setAviso(null);
-    void enlaceDelDiaAccion({ accion, dia, visto: e?.id })
+    void enlaceDelDiaAccion({ que, accion, visto })
       .catch(fallaDeAccionCallada)
-      .then((r) => recibir(r, exito));
+      .then((r) => recibir(r, exito, visto));
   };
   useEffect(() => {
-    void enlaceDelDiaAccion({ accion: "compartir", dia })
+    void enlaceDelDiaAccion({ que, accion: "compartir" })
       .catch(fallaDeAccionCallada)
       .then((r) => recibir(r));
-  }, [dia, recibir]);
+  }, [que, recibir]);
 
   const url = e?.url ?? null;
   // Se abre con un toque: aquí ya hay ventana.
@@ -85,23 +117,32 @@ export function HojaCompartir({ pedido, hoy }: { pedido: PedidoCompartir; hoy: s
     );
   const compartir = async () => {
     if (!url) return;
-    const r = await compartirEnlace(
-      { titulo: "Programación quirúrgica", url },
-      navigator,
-      copiarTexto,
-    );
+    const r = await compartirEnlace({ titulo: TEXTOS[que].manda, url }, navigator, copiarTexto);
     if (r === "copiado") setAviso({ texto: "Enlace copiado", mal: false });
     else if (r === "fallo") setAviso({ texto: "No se pudo compartir el enlace.", mal: true });
   };
 
-  const dias = e?.dias ?? [dia];
+  const cambiarlo = (detalle: string) => (
+    <button
+      type="button"
+      disabled={ocupado !== null}
+      onClick={() => setCambiar(true)}
+      data-cambiar-dia=""
+    >
+      <span>
+        Cambiarlo por otro
+        <small>{detalle}</small>
+      </span>
+      <Icono nombre="repetir" tamano={18} />
+    </button>
+  );
+
   return (
     <>
       <Hoja
         abierto={abierta}
         alCerrar={() => setAbierta(false)}
-        titulo={dias.length > 1 ? `Compartir ${laDe(dias, hoy)}` : "Compartir la del día"}
-        descripcion={dias.length > 1 ? undefined : cuandoFranja(dias)}
+        titulo={TEXTOS[que].titulo}
         estiloTitulo="grande"
         justa
         acciones={
@@ -118,7 +159,8 @@ export function HojaCompartir({ pedido, hoy }: { pedido: PedidoCompartir; hoy: s
             <Boton
               ancho="movil"
               cargando={ocupado === "encender"}
-              onClick={() => hacer("encender", "Enlace nuevo encendido")}
+              disabled={ocupado !== null}
+              onClick={() => hacer("encender", "Enlace encendido. Es el mismo de siempre")}
               data-encender-dia=""
             >
               Encender el enlace
@@ -126,7 +168,7 @@ export function HojaCompartir({ pedido, hoy }: { pedido: PedidoCompartir; hoy: s
           ) : null
         }
       >
-        <div className="po-hoja" data-hoja-compartir={e?.dias.join(",") ?? ""}>
+        <div className="po-hoja" data-hoja-compartir="">
           {pedido.recien ? (
             <div className="po-op">
               <div className="po-camb" data-tono="verde">
@@ -149,13 +191,18 @@ export function HojaCompartir({ pedido, hoy }: { pedido: PedidoCompartir; hoy: s
                 </button>
               </div>
             )
-          ) : e.caducado ? (
-            <p className="po-nota">Esa programación ya terminó y su enlace dejó de abrir.</p>
           ) : e.apagado ? (
-            <p className="po-nota" data-enlace-dia-apagado="">
-              El enlace está apagado: nadie puede abrirlo. Al encenderlo sale uno nuevo; el que ya
-              compartiste no vuelve a abrir.
-            </p>
+            <>
+              <p className="po-nota" data-enlace-dia-apagado="">
+                El enlace está apagado: nadie puede abrirlo. Al encenderlo vuelve el mismo; nadie
+                tiene que guardarlo otra vez.
+              </p>
+              <div className="po-op">
+                {cambiarlo(
+                  "Si llegó a quien no debía: sale uno nuevo, ya encendido, y el apagado no vuelve a abrir",
+                )}
+              </div>
+            </>
           ) : (
             <>
               {url && computadora ? <QrDelDia url={url} /> : null}
@@ -164,7 +211,9 @@ export function HojaCompartir({ pedido, hoy }: { pedido: PedidoCompartir; hoy: s
                   <button type="button" onClick={() => void copiar()} data-copiar-dia="">
                     <span>
                       Copiar enlace
-                      <small className="po-url">{direccionCorta(url)}</small>
+                      <small className="po-url">
+                        <DireccionCorta url={url} />
+                      </small>
                     </span>
                     <Icono nombre="copiar" tamano={18} />
                   </button>
@@ -181,18 +230,7 @@ export function HojaCompartir({ pedido, hoy }: { pedido: PedidoCompartir; hoy: s
                     <Icono nombre="chevron-derecha" tamano={15} />
                   </a>
                 ) : null}
-                <button
-                  type="button"
-                  disabled={ocupado !== null}
-                  onClick={() => setCambiar(true)}
-                  data-cambiar-dia=""
-                >
-                  <span>
-                    Cambiarlo por otro
-                    <small>El que ya compartiste deja de abrir, para todos</small>
-                  </span>
-                  <Icono nombre="repetir" tamano={18} />
-                </button>
+                {cambiarlo(TEXTOS[que].cambiar)}
                 <button
                   type="button"
                   disabled={ocupado !== null}
@@ -202,8 +240,7 @@ export function HojaCompartir({ pedido, hoy }: { pedido: PedidoCompartir; hoy: s
                   <span>
                     Apagar el enlace
                     <small>
-                      Ya no abre. A quien lo esté viendo se le quita en 30 segundos; sin red, en 2
-                      minutos
+                      Ya no abre y a quien lo esté viendo se le quita. Al encenderlo vuelve el mismo
                     </small>
                   </span>
                   <Icono nombre="candado" tamano={18} />
@@ -211,9 +248,8 @@ export function HojaCompartir({ pedido, hoy }: { pedido: PedidoCompartir; hoy: s
               </div>
               <p className="po-nota">
                 {url
-                  ? "Quien tenga el enlace lo abre sin cuenta, solo para leer, y ve nombres completos. "
-                  : "El enlace sigue abriendo, pero ya no se puede volver a copiar. Cámbialo por otro para compartirlo. "}
-                {dias.length > 1 ? "Cada día deja de verse cuando termina." : cuandoCaduca(dias)}
+                  ? TEXTOS[que].nota
+                  : "El enlace sigue abriendo, pero ya no se puede volver a copiar. Cámbialo por otro para compartirlo."}
               </p>
             </>
           )}
@@ -224,14 +260,18 @@ export function HojaCompartir({ pedido, hoy }: { pedido: PedidoCompartir; hoy: s
         alCerrar={() => setCambiar(false)}
         icono="repetir"
         titulo="¿Cambiar el enlace?"
-        mensaje="El que ya compartiste deja de abrir. Comparte el nuevo."
+        mensaje={
+          e?.apagado
+            ? "Sale uno nuevo, ya encendido. El apagado y su código QR no vuelven a abrir. Todos tendrán que guardar el nuevo."
+            : "La dirección que la gente guardó y el código QR anterior dejan de servir. Todos tendrán que guardar la nueva."
+        }
         acciones={[
           { etiqueta: "Cancelar", estilo: "cancelar", alElegir: () => setCambiar(false) },
           {
             etiqueta: "Cambiar",
             alElegir: () => {
               setCambiar(false);
-              hacer("cambiar", "Enlace nuevo. El anterior ya no abre");
+              hacer("cambiar", "Enlace nuevo. El anterior y su código QR ya no abren");
             },
           },
         ]}
@@ -254,8 +294,10 @@ function QrDelDia({ url }: { url: string }) {
       </svg>
       <div>
         <b>Para abrirla en un celular</b>
-        <small>Se escanea o se manda el enlace.</small>
-        <small className="po-url">{direccionCorta(url)}</small>
+        <small>Se escanea o se manda el enlace. Se guarda una sola vez.</small>
+        <small className="po-url">
+          <DireccionCorta url={url} />
+        </small>
       </div>
     </div>
   );

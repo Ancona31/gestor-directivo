@@ -276,7 +276,8 @@ function datosDeContrato(
 
 /**
  * El embudo completo, todo o nada: proveedor nuevo (empresaId null) o uno que ya existe, su
- * contrato y los grupos a mano. Devuelve la ficha del proveedor como quedó.
+ * contrato y los grupos a mano. Devuelve la ficha del proveedor como quedó. `clave`: una por intento;
+ * repetirlo por mala señal no lo agrega dos veces (1387).
  */
 export async function agregarContrato(
   cliente: ClienteSupabase,
@@ -284,7 +285,9 @@ export async function agregarContrato(
   proveedor: DatosProveedor | null,
   contrato: DatosContrato,
   grupos: unknown,
+  clave?: unknown,
 ): Promise<Salida<FichaEmpresa>> {
+  if (clave !== undefined && !esId(clave)) return mal(DATOS);
   const d = datosDeContrato(empresaId, proveedor, contrato, grupos);
   if (d.error !== undefined) return mal(d.error);
   const { data, error } = await cliente.schema("app").rpc("fn_agregar_contrato_material", {
@@ -292,6 +295,7 @@ export async function agregarContrato(
     p_proveedor: d.proveedor as never,
     p_contrato: d.contrato as never,
     p_grupos: d.grupos as never,
+    p_clave: clave,
   });
   if (error) return fallo(error, mensajeDeErrorContratos(error));
   const empresa = data?.[0]?.empresa_id;
@@ -379,14 +383,17 @@ export async function agregarGrupos(
   empresaId: unknown,
   grupos: unknown,
   version: unknown,
+  clave?: unknown,
 ): Promise<Salida<FichaEmpresa>> {
   if (!esId(contratoId) || !esId(empresaId) || !esVersion(version)) return mal(DATOS);
+  if (clave !== undefined && !esId(clave)) return mal(DATOS);
   const lista = gruposValidos(grupos);
   if (!lista || lista.length === 0) return mal("Elige al menos un grupo.");
   const { error } = await cliente.schema("app").rpc("fn_agregar_grupos_contrato", {
     p_contrato: contratoId,
     p_grupos: lista as never,
     p_version: version,
+    p_clave: clave,
   });
   if (error) return fallo(error, mensajeDeErrorContratos(error));
   return escrito(await fichaConCambios(cliente, empresaId, contratoId));
@@ -410,14 +417,23 @@ export async function ensayarGrupos(
   return lectura({ ok: true, valor: r.pedidos });
 }
 
-/** Agrega claves (sin precio) a un grupo; devuelve el grupo como quedó. */
+const YA_NO_ESTA =
+  "No quedó en este grupo: la quitaron de este contrato o está en otro de sus grupos.";
+
+/**
+ * Agrega claves (sin precio) a un grupo; devuelve el grupo como quedó. `clave`: una por intento. Si se repite y otra persona
+ * ya las quitó, la base lo rechaza y dice quién; en un intento nuevo, las regresa (1412). Al releer se ve lo que la base da por
+ * bueno sin ponerlo en este grupo: la que ya está en otro del mismo contrato.
+ */
 export async function agregarClavesAGrupo(
   cliente: ClienteSupabase,
   grupoId: unknown,
   claves: unknown,
+  clave: unknown,
 ): Promise<Salida<GrupoContrato | null>> {
   if (!esId(grupoId) || !Array.isArray(claves) || claves.length === 0 || claves.length > 50)
     return mal(DATOS);
+  if (!esId(clave)) return mal(DATOS);
   const lista = claves.map((c) => formatearClave(c));
   if (lista.some((c) => c === null)) return mal(DATOS);
   const actual = await grupo(cliente, grupoId);
@@ -428,22 +444,32 @@ export async function agregarClavesAGrupo(
     p_contrato: g.contratoId,
     p_grupos: [{ nombre: g.nombre, claves: lista, pasar: false }] as never,
     p_version: g.contratoVersion,
+    p_clave: clave,
   });
   if (error) return fallo(error, mensajeDeErrorContratos(error));
-  return escrito(await grupo(cliente, grupoId));
+  const quedo = await grupo(cliente, grupoId);
+  const estan = new Set(
+    quedo.ok ? quedo.valor?.claves.filter((k) => !k.quitada).map((k) => k.clave) : [],
+  );
+  if (quedo.ok && lista.some((c) => c !== null && !estan.has(c)))
+    return escrito({ ok: false, error: YA_NO_ESTA, viejo: true });
+  return escrito(quedo);
 }
 
-/** Quitar un grupo del contrato (sus claves dejan de estar; nada se borra). */
+/** Quitar un grupo del contrato (sus claves dejan de estar; nada se borra). Avisa si trae claves que no se vieron. */
 export async function quitarGrupo(
   cliente: ClienteSupabase,
   grupoId: unknown,
   empresaId: unknown,
   version: unknown,
+  guardado: ConVisto<{ claves: string[] }>,
 ): Promise<Salida<FichaEmpresa>> {
-  if (!esId(grupoId) || !esId(empresaId) || !esVersion(version)) return mal(DATOS);
+  const g = vistoYClave(guardado);
+  if (!esId(grupoId) || !esId(empresaId) || !esVersion(version) || !g) return mal(DATOS);
   const { error } = await cliente.schema("app").rpc("fn_quitar_grupo_contrato", {
     p_grupo: grupoId,
     p_version: version,
+    ...g,
   });
   if (error) return fallo(error, mensajeDeErrorContratos(error));
   return escrito(await ficha(cliente, empresaId));
@@ -560,12 +586,15 @@ export async function activarEmpresa(
   id: unknown,
   activo: unknown,
   version: unknown,
+  guardado: ConVisto<{ activo: boolean }>,
 ): Promise<Salida<FichaEmpresa>> {
-  if (!esId(id) || typeof activo !== "boolean" || !esVersion(version)) return mal(DATOS);
+  const g = vistoYClave(guardado);
+  if (!esId(id) || typeof activo !== "boolean" || !esVersion(version) || !g) return mal(DATOS);
   const { error } = await cliente.schema("app").rpc("fn_activar_empresa_proveedora", {
     p_id: id,
     p_activo: activo,
     p_version: version,
+    ...g,
   });
   if (error) return fallo(error, mensajeDeErrorContratos(error));
   return escrito(await ficha(cliente, id));
@@ -581,13 +610,22 @@ export async function activarContrato(
   empresaId: unknown,
   activo: unknown,
   version: unknown,
+  guardado: ConVisto<{ activo: boolean }>,
 ): Promise<Salida<FichaEmpresa>> {
-  if (!esId(contratoId) || !esId(empresaId) || typeof activo !== "boolean" || !esVersion(version))
+  const g = vistoYClave(guardado);
+  if (
+    !esId(contratoId) ||
+    !esId(empresaId) ||
+    typeof activo !== "boolean" ||
+    !esVersion(version) ||
+    !g
+  )
     return mal(DATOS);
   const { error } = await cliente.schema("app").rpc("fn_activar_contrato_material", {
     p_id: contratoId,
     p_activo: activo,
     p_version: version,
+    ...g,
   });
   if (error) return fallo(error, mensajeDeErrorContratos(error));
   return escrito(await fichaConCambios(cliente, empresaId, contratoId));
@@ -608,14 +646,17 @@ export async function quitarClave(
   grupoId: unknown,
   quitar: unknown,
   version: unknown,
+  guardado: ConVisto<{ en_contrato: boolean }>,
 ): Promise<Salida<GrupoConCambios>> {
-  if (!esId(filaId) || !esId(grupoId) || typeof quitar !== "boolean" || !esVersion(version))
+  const v = vistoYClave(guardado);
+  if (!esId(filaId) || !esId(grupoId) || typeof quitar !== "boolean" || !esVersion(version) || !v)
     return mal(DATOS);
   const { error } = await cliente
     .schema("app")
     .rpc(quitar ? "fn_quitar_clave_contrato" : "fn_reponer_clave_contrato", {
       p_fila: filaId,
       p_version: version,
+      ...v,
     });
   if (error) return fallo(error, mensajeDeErrorContratos(error));
   const g = await grupo(cliente, grupoId);

@@ -40,10 +40,11 @@ begin
   assert pg_temp.las_de('caro') = '10-12,12-14,20-21,21-22', pg_temp.las_de('caro');
   assert pg_temp.falla($q$select pg_temp.nombra('caro', 30, 31, '{}')$q$) ->> 'pista' = 'falta_visto';
 
-  -- Quitar: repetirlo deja lo mismo; la anulada no estorba y repetir el envío viejo no la revive.
+  -- Quitar: repetirlo deja lo mismo; la anulada no estorba y repetir el envío viejo no la revive: choca (1385).
   perform app.fn_anular_suplencia((r ->> 'id')::uuid);
   perform app.fn_anular_suplencia((r ->> 'id')::uuid);
-  assert pg_temp.nombra('caro', 10, 12, '{"suplencias": []}', c) = r and pg_temp.las_de('caro') = '12-14,20-21,21-22', 'anulada';
+  assert pg_temp.falla(format('select pg_temp.nombra(''caro'', 10, 12, ''{"suplencias": []}'', %L)', c)) ->> 'pista' = 'conflicto_version'
+     and pg_temp.las_de('caro') = '12-14,20-21,21-22', 'anulada';
   assert not (pg_temp.nombra('caro', 10, 11, '{"suplencias": []}') ->> 'igual')::boolean, 'libre otra vez';
 
   -- A quién y qué fechas.

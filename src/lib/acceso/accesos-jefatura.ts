@@ -1,4 +1,5 @@
-import { fechaMerida, paredMerida } from "@/lib/dominio/fechas";
+import { diaYMes, horaDe, hoyOAyer } from "./cuando";
+import { diasNaturalesEn, fechaEn } from "@/lib/dominio/fechas";
 import { fechaCorta } from "@/lib/dominio/plantilla";
 import { etiquetaProveedor } from "./proveedor";
 
@@ -104,14 +105,10 @@ export function textoGrupo(p: Pick<PersonaAcceso, "grupo" | "detalle">): string 
   return p.detalle ? `Colegiada · ${p.detalle}` : "Colegiada";
 }
 
-const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
-
 /** «16 dic» (con año si no es el de `ahora`). */
-export function diaCorto(iso: string, ahora: Date): string {
-  const dia = fechaMerida(new Date(iso));
-  const [a, m, d] = dia.split("-").map(Number);
-  const anio = Number(fechaMerida(ahora).slice(0, 4));
-  return `${d} ${MESES[m - 1]}${a !== anio ? ` ${a}` : ""}`;
+export function diaCorto(iso: string, ahora: Date, zona: string): string {
+  const anio = fechaEn(new Date(iso), zona).slice(0, 4);
+  return `${diaYMes(iso, zona)}${anio !== fechaEn(ahora, zona).slice(0, 4) ? ` ${anio}` : ""}`;
 }
 
 /**
@@ -122,21 +119,19 @@ export function diaCorto(iso: string, ahora: Date): string {
 export function textoUltimoIngreso(
   p: Pick<PersonaAcceso, "ultimoIngreso" | "codigo" | "estado" | "vencioEn" | "envio">,
   ahora: Date,
+  zona: string,
 ): string {
   if (p.estado === "baja") return "—";
   if (p.estado === "codigo_vencido" && p.vencioEn)
-    return `Venció el ${diaCorto(p.vencioEn, ahora)}`;
+    return `Venció el ${diaCorto(p.vencioEn, ahora, zona)}`;
   if (p.estado === "codigo_anulado") return "Mándale otro código";
-  if (p.ultimoIngreso) return cuandoFue(p.ultimoIngreso, ahora);
-  return textoEnvio(p, ahora) ?? "—";
+  if (p.ultimoIngreso) return cuandoFue(p.ultimoIngreso, ahora, zona);
+  return textoEnvio(p, ahora, zona) ?? "—";
 }
 
 /** «10:42» si fue hoy; si no, «5 dic». */
-function horaODia(iso: string, ahora: Date): string {
-  const instante = new Date(iso);
-  return fechaMerida(instante) === fechaMerida(ahora)
-    ? paredMerida(instante).slice(11, 16)
-    : diaCorto(iso, ahora);
+function horaODia(iso: string, ahora: Date, zona: string): string {
+  return hoyOAyer(iso, ahora, zona) === "hoy" ? horaDe(iso, zona) : diaCorto(iso, ahora, zona);
 }
 
 /**
@@ -145,11 +140,15 @@ function horaODia(iso: string, ahora: Date): string {
  * (sin confirmar), «Lo compartiste tú · 10:45», «Hoja entregada · 10:45» o «Falta entregar su
  * código». Null si no tiene código de alta vigente.
  */
-export function textoEnvio(p: Pick<PersonaAcceso, "codigo" | "envio">, ahora: Date): string | null {
+export function textoEnvio(
+  p: Pick<PersonaAcceso, "codigo" | "envio">,
+  ahora: Date,
+  zona: string,
+): string | null {
   if (p.codigo?.tipo !== "alta") return null;
   const e = p.envio;
   if (!e) return "Falta entregar su código";
-  const cuando = horaODia(e.en, ahora);
+  const cuando = horaODia(e.en, ahora, zona);
   if (e.canal === "telegram" && e.estado === "entregado")
     return `Entregado por Telegram ·\u00a0${cuando}`;
   if (e.canal === "telegram" && e.estado === "pendiente")
@@ -160,15 +159,12 @@ export function textoEnvio(p: Pick<PersonaAcceso, "codigo" | "envio">, ahora: Da
 }
 
 /** «Hoy 10:42», «Ayer», «Hace 3 días» (hasta 6) o «5 dic». */
-export function cuandoFue(iso: string, ahora: Date): string {
-  const instante = new Date(iso);
-  const dias = Math.round(
-    (Date.parse(fechaMerida(ahora)) - Date.parse(fechaMerida(instante))) / 86_400_000,
-  );
-  if (dias <= 0) return `Hoy ${paredMerida(instante).slice(11, 16)}`;
+export function cuandoFue(iso: string, ahora: Date, zona: string): string {
+  const dias = diasNaturalesEn(new Date(iso), ahora, zona);
+  if (dias <= 0) return `Hoy ${horaDe(iso, zona)}`;
   if (dias === 1) return "Ayer";
   if (dias < 7) return `Hace ${dias} días`;
-  return diaCorto(iso, ahora);
+  return diaCorto(iso, ahora, zona);
 }
 
 /** Nombre corto de la maqueta («Dr. Kevin Borrador»): las tres primeras palabras. */

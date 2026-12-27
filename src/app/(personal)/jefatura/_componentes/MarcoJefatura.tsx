@@ -1,7 +1,7 @@
 import { Suspense, type ReactNode } from "react";
 import { Esqueleto, Pantalla } from "@/componentes/ui";
 import { MarcoBloques } from "@/componentes/navegacion/MarcoBloques";
-import { fechaLarga } from "../../_piso/formato";
+import { fechaDelEncabezado } from "@/lib/acceso/cuando";
 import { leerMiFotoDeJefe, leerServicio } from "../datos";
 import { ContadorEngrane, cuentasConfiguracion } from "./Contadores";
 
@@ -20,12 +20,19 @@ async function MarcoListo({
   return (
     <MarcoBloques
       activo={activo}
-      persona={{ nombre: jefe.nombre, rol: ROL_JEFE, esJefe: true, miAcceso: false, foto }}
+      persona={{
+        id: jefe.id,
+        nombre: jefe.nombre,
+        rol: ROL_JEFE,
+        esJefe: true,
+        tipo: "jefe",
+        miAcceso: false,
+        foto,
+      }}
       servicio={servicio}
-      fecha={fechaLarga(new Date().toISOString())}
+      fecha={fechaDelEncabezado(new Date(), jefe.zonaHoraria)}
       contador={<ContadorEngrane />}
       cuentas={cuentasConfiguracion()}
-      rutaMiAcceso="/jefatura"
       denso={denso}
     >
       {children}
@@ -50,13 +57,7 @@ export function MarcoJefatura({
   return (
     <Suspense
       fallback={
-        <MarcoBloques
-          activo={activo}
-          persona={{ nombre: "", rol: ROL_JEFE, esJefe: true, miAcceso: false }}
-          filaPersona={<Esqueleto forma="linea" lineas={2} />}
-          rutaMiAcceso="/jefatura"
-          denso={denso}
-        >
+        <MarcoBloques activo={activo} persona={null} soloJefatura denso={denso}>
           <CargandoPantalla titulo="" />
         </MarcoBloques>
       }
@@ -83,11 +84,14 @@ export function CargandoPantalla({ titulo }: { titulo: string }) {
 /**
  * Espera de una pantalla de la jefatura con parámetros en la ruta (/jefatura/censos/2026/12): el
  * marco lee la ruta, que en esas pantallas solo se conoce al pedirlas, así que mientras tanto se ve
- * solo un esqueleto, sin marco.
+ * solo un esqueleto con el espacio de las barras (que pone el layout).
  */
 export function EsperaDeRuta() {
   return (
-    <main className="lienzo-ambiente flex min-h-dvh flex-col gap-6 p-6" aria-busy="true">
+    <main
+      className="lienzo-ambiente flex min-h-dvh flex-col gap-6 p-6 md:pt-[calc(var(--zona-superior)+4.875rem)] md:pl-[calc(var(--reserva-barra-lateral)+1.5rem)]"
+      aria-busy="true"
+    >
       <Esqueleto forma="bloque" className="h-24 w-full" etiqueta="Cargando" />
       <Esqueleto forma="linea" lineas={4} />
     </main>

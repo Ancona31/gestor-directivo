@@ -215,61 +215,59 @@ describe("los ids de una carga con partes que llegan detrás", () => {
 
 describe("qué pacientes pueden salir en Quirófano", () => {
   type Fila = Record<string, unknown>;
-  const cliente = (tablas: Record<string, Fila[] | null>) =>
+  const cliente = (estancias: Fila[] | null) =>
     ({
-      from: (t: string) => ({
+      from: () => ({
         select: () => ({
-          in: async (columna: string, ids: string[]) =>
-            tablas[t]
-              ? {
-                  data: tablas[t]!.filter((x) => ids.includes(x[columna] as string)),
-                  error: null,
-                }
+          in: async (_: string, ids: string[]) =>
+            estancias
+              ? { data: estancias.filter((x) => ids.includes(x.id as string)), error: null }
               : { data: null, error: { message: "falla" } },
         }),
       }),
     }) as never;
-  const estancia = (o: Fila = {}): Fila => ({
+  /** `cirugias`: las del paciente en el servicio, ligadas o no a este internamiento. */
+  const estancia = (o: Fila = {}, cirugias: Fila[] = []): Fila => ({
     id: DE_PISO,
     estado: "en_evolucion",
     requiere_protocolo: false,
     egreso_en: null,
+    pacientes: { cirugias },
     ...o,
   });
-  const leer = async (e: Fila[], c: Fila[] = []) =>
-    (
-      await leerPacientesEnQuirofano(
-        cliente({
-          estancias: e,
-          cirugias: c,
-          programaciones_quirofano: [{ id: PROGRAMACION, cirugia_id: CIRUGIA }],
-        }),
-        [DE_PISO],
-      )
-    )?.[0];
-  const cirugia = (estado: string) => ({ id: CIRUGIA, estancia_id: DE_PISO, estado });
+  const leer = async (e: Fila) => (await leerPacientesEnQuirofano(cliente([e]), [DE_PISO]))?.[0];
+  const cirugia = (estado: string) => ({
+    id: CIRUGIA,
+    estado,
+    programaciones_quirofano: [{ id: PROGRAMACION }],
+  });
 
   it("sin protocolo ni cirugía: no", async () => {
-    expect(await leer([estancia()])).toEqual({ estancia: DE_PISO, puedeSalir: false, ids: [] });
+    expect(await leer(estancia())).toEqual({ estancia: DE_PISO, puedeSalir: false, ids: [] });
   });
   it("en protocolo, recién ingresado o listo: sí; egresado: no", async () => {
     for (const estado of ["recien_ingresado", "listo_para_programar"])
-      expect((await leer([estancia({ estado, requiere_protocolo: true })]))?.puedeSalir).toBe(true);
+      expect((await leer(estancia({ estado, requiere_protocolo: true })))?.puedeSalir).toBe(true);
     const fuera = { estado: "recien_ingresado", requiere_protocolo: true, egreso_en: "2026-12-01" };
-    expect((await leer([estancia(fuera)]))?.puedeSalir).toBe(false);
+    expect((await leer(estancia(fuera)))?.puedeSalir).toBe(false);
   });
   it("con cirugía sin cerrar: sí; ya operado: solo por sus ids", async () => {
     for (const estado of ["en_cola", "programada", "suspendida"])
-      expect((await leer([estancia()], [cirugia(estado)]))?.puedeSalir).toBe(true);
-    expect(await leer([estancia()], [cirugia("realizada")])).toEqual({
+      expect((await leer(estancia({}, [cirugia(estado)])))?.puedeSalir).toBe(true);
+    expect(await leer(estancia({}, [cirugia("realizada")]))).toEqual({
       estancia: DE_PISO,
       puedeSalir: false,
       ids: [CIRUGIA, PROGRAMACION],
     });
   });
+  it("sin poder leer al paciente: no vuelve, y quien pregunta lo trata como duda", async () => {
+    expect(
+      await leerPacientesEnQuirofano(cliente([estancia({ pacientes: null })]), [DE_PISO]),
+    ).toEqual([]);
+  });
   it("si algo falla o el pedido no es válido: null", async () => {
-    const c = cliente({ estancias: [estancia()], cirugias: null });
-    expect(await leerPacientesEnQuirofano(c, [DE_PISO])).toBeNull();
+    expect(await leerPacientesEnQuirofano(cliente(null), [DE_PISO])).toBeNull();
+    const c = cliente([estancia()]);
     expect(await leerPacientesEnQuirofano(c, ["otra cosa"])).toBeNull();
     expect(await leerPacientesEnQuirofano(c, [])).toBeNull();
   });

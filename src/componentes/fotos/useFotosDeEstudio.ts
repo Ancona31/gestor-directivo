@@ -30,6 +30,15 @@ interface Avance {
   confirmada?: boolean;
 }
 
+/** Las fotos ya guardadas de este envío y la clave de su cierre (1406). */
+export interface GuardadoDeFotos {
+  archivos: string[];
+  clave: string;
+}
+
+const confirmados = (m: ReadonlyMap<string, Avance>) =>
+  [...m.values()].flatMap((a) => (a.confirmada ? [a.archivoId!] : []));
+
 export function useFotosDeEstudio({
   refrescar = true,
 }: {
@@ -44,6 +53,8 @@ export function useFotosDeEstudio({
   const [error, setError] = useState<{ texto: string; reintentable: boolean } | null>(null);
   /** Por foto (su clave) y pendiente: lo ya hecho. */
   const avance = useRef(new Map<string, Avance>());
+  /** El cierre de estas fotos: reintentarlo va con la misma clave mientras sean las mismas. */
+  const cierre = useRef<GuardadoDeFotos | null>(null);
   /** El último error, para quien lo necesita en cuanto `subir` responde (el estado llega después). */
   const ultimo = useRef<{ texto: string; reintentable: boolean } | null>(null);
 
@@ -62,7 +73,7 @@ export function useFotosDeEstudio({
     async (
       destino: { estanciaId: string; pendienteId: string },
       fotos: readonly FotoTomada[],
-      cerrar: () => Promise<{ ok: true } | { ok: false; error: string }>,
+      cerrar: (guardado: GuardadoDeFotos) => Promise<{ ok: true } | { ok: false; error: string }>,
     ): Promise<boolean> => {
       setError(null);
       ultimo.current = null;
@@ -128,7 +139,10 @@ export function useFotosDeEstudio({
           setProgreso(i / fotos.length);
         }
         try {
-          const r = await cerrar();
+          const archivos = confirmados(avance.current);
+          if (cierre.current?.archivos.join() !== archivos.join())
+            cierre.current = { archivos, clave: crypto.randomUUID() };
+          const r = await cerrar(cierre.current);
           if (!r.ok) return fallar(`${r.error} (ref.: estudio · cierre)`);
         } catch {
           return fallar("No hubo respuesta del servidor. Toca Reintentar. (ref.: estudio · red)");
@@ -144,6 +158,7 @@ export function useFotosDeEstudio({
 
   const reiniciar = useCallback(() => {
     avance.current.clear();
+    cierre.current = null;
     setFase("idle");
     setProgreso(0);
     setError(null);

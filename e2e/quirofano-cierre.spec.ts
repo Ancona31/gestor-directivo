@@ -844,7 +844,11 @@ test.describe("la planeada a la vista, por QR (390)", () => {
     await expect(p).toContainText("Falta el complemento de la operación");
     await expect(tarjeta).toBeVisible();
     await revisar(page, "qk1-no-fue-otra", "[data-cierre]", tarjeta);
+    // El lado se compara con el del diagnóstico planeado: se avisa, sin detener.
+    await op.getByLabel("Complemento").fill("Clavo centromedular de fémur izquierdo");
+    await expect(op.locator('[data-aviso-lado="distintos"]')).toBeVisible();
     await op.getByLabel("Complemento").fill("Clavo centromedular de fémur derecho");
+    await expect(op.locator("[data-aviso-lado]")).toHaveCount(0);
     await page.getByRole("button", { name: "Guardar" }).click();
     await expect(page.getByRole("heading", { name: "Cirugía cerrada" })).toBeVisible();
 

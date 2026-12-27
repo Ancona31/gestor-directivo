@@ -14,6 +14,7 @@ import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react
 import { Aviso, Boton } from "@/componentes/ui";
 import { IndicadorActividad } from "@/componentes/ui/Boton";
 import { alCambiarEnviosEnCamino, hayEnviosEnCamino } from "@/lib/navegacion/acciones";
+import { alCambiarLaRed, sinRed } from "@/lib/navegacion/sin-red";
 import { alCerrarseLaSesion } from "@/lib/navegacion/sesion-cerrada";
 import { useActualizando } from "./actualizando";
 import { AntecedenteSinRenglon, useAntecedentesSinRenglon } from "./AntecedenteSinGuardar";
@@ -68,7 +69,9 @@ export function useAvisosDeGuardado(entrando: boolean): ReactNode {
   const enviando = useSyncExternalStore(alCambiarEnviosEnCamino, hayEnviosEnCamino, () => false);
   const tarda = useTras(GUARDANDO_TRAS_MS, enviando && !suyo);
   const seDice = useYaSeDice(tarda);
-  const actualizando = useTras(ACTUALIZANDO_TRAS_MS, useActualizando());
+  // Sin red ya lo dice la cápsula «Sin conexión» (AvisoSinRed.tsx).
+  const cortada = useSyncExternalStore(alCambiarLaRed, sinRed, () => false);
+  const actualizando = useTras(ACTUALIZANDO_TRAS_MS, useActualizando() && !cortada);
   const fallidos = useEnCamino().filter((x) => x.estado === "no-guardado" && !x.enHoja);
   const porGuardar = useAntecedentesSinRenglon();
   const [sinTerminar, setSinTerminar] = useState(false);
@@ -100,7 +103,7 @@ export function useAvisosDeGuardado(entrando: boolean): ReactNode {
       {guardando || actualizando || porGuardar.length > 0 ? (
         // Abajo, sobre las pestañas y la barra de acciones: arriba tapaba botones de la pantalla y, en la ficha de otro
         // paciente, su nombre.
-        <div className="fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+7rem)] flex max-h-[50dvh] flex-col items-center gap-2 overflow-y-auto px-4 in-[dialog]:bottom-[calc(env(safe-area-inset-bottom)+1rem)]">
+        <div className="fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+min(7rem,112px)+var(--alto-sin-respuesta,0px))] flex max-h-[min(50dvh,calc(53dvh-var(--alto-sin-respuesta,0px)))] flex-col items-center gap-2 overflow-y-auto px-4 in-[dialog]:bottom-[calc(env(safe-area-inset-bottom)+1rem+var(--alto-sin-respuesta,0px))]">
           {porGuardar.map((x) => (
             <div
               key={x.llave}

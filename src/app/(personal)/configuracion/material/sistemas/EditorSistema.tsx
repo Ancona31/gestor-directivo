@@ -10,7 +10,9 @@ import {
   Interruptor,
   Lista,
   FilaLista,
+  useVisto,
 } from "@/componentes/ui";
+import type { Choque } from "@/lib/dominio/guardado";
 import { limpiarTexto } from "@/lib/material/claves";
 import { medidaDeClave } from "@/lib/material/rangos";
 import { empresasDeRenglon, loTrae, plural, repartoDeRenglones } from "@/lib/material/contratos";
@@ -19,11 +21,10 @@ import {
   agregarRenglon,
   alternarRenglon,
   avisoDeRepetido,
-  borradorDe,
   cerrarMedida,
+  dejarEnSistema,
   encendidos,
   erroresDeBorrador,
-  firmaBorrador,
   juegoComoRenglon,
   nombreDeRenglon,
   NOMBRE_SISTEMA_MAX,
@@ -37,13 +38,27 @@ import {
   renglonesParaGuardar,
   sacarDelSistema,
   sinErrores,
+  tieneCambios,
+  vistoDeSistema,
+  vistoTrasChoqueDeSistema,
   type BorradorSistema,
   type DetalleSistema,
   type JuegoMaterial,
   type RenglonBorrador,
+  type VistoSistema,
 } from "@/lib/material/sistemas";
+import {
+  apartarChoque,
+  esViejo,
+  textosDeChoqueDeSistema,
+  type ConChoque,
+} from "@/lib/material/guardado";
+import { loQueSeManda } from "@/lib/material/repetir";
+import { versionDeLoVisto } from "@/lib/material/tras-rechazo";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { useCambios } from "../../../jefatura/_componentes/useCambios";
+import { TarjetaDeChoque } from "../proveedores/TarjetaDeChoque";
+import { useDosValores } from "../proveedores/useDosValores";
 import { activarSistema, guardarSistema } from "./acciones";
 import { CampoRegion } from "./CampoRegion";
 import { useQuienLoTrae } from "./contratadas";
@@ -79,6 +94,7 @@ export function EditorSistema({
   alCambiar,
   alGuardado,
   alDeshacer,
+  alRechazo,
   alAbrirJuego,
   alDuplicar,
   aviso,
@@ -96,6 +112,8 @@ export function EditorSistema({
   alGuardado: (d: DetalleSistema, mensaje: string) => void;
   /** Volver a lo guardado. */
   alDeshacer: () => void;
+  /** Otra persona ya lo cambió y no se sabe qué: se vuelve a leer y se junta con lo escrito. */
+  alRechazo?: (mandado: BorradorSistema) => void;
   /** Editar un juego (o crear uno: null). */
   alAbrirJuego: (id: string | null) => void;
   /** Uno nuevo con lo que se ve aquí. */
@@ -113,7 +131,11 @@ export function EditorSistema({
   /** El renglón cuya medida se está escribiendo. */
   const [midiendo, setMidiendo] = useState<string | null>(null);
 
-  const sucio = firmaBorrador(borrador) !== firmaBorrador(borradorDe(original));
+  // Lo visto viaja en el borrador: sobrevive a abrir otro sistema y volver.
+  const { clave, guardado } = useVisto(original.id, {});
+  const [choque, setChoque] = useState<Choque | null>(null);
+
+  const sucio = tieneCambios(borrador);
   const errores = erroresDeBorrador(borrador, existentes);
   const choca = nombreOcupado(borrador.nombre, existentes, borrador.id);
   const on = encendidos(borrador);
@@ -131,39 +153,82 @@ export function EditorSistema({
   );
   const cambiar = (b: Partial<BorradorSistema>) => alCambiar({ ...borrador, ...b });
 
-  function guardarlo() {
+  function guardarlo(b = borrador, tras: Choque | null = null) {
     if (!sinErrores(errores)) {
       setMostrarErrores(true);
       if (errores.region || errores.para) setMasAbierto(true);
       return;
     }
-    const nombre = limpiarTexto(borrador.nombre);
-    guardar(
+    const cambio = {
+      nombre: limpiarTexto(b.nombre),
+      region: limpiarTexto(b.region),
+      para: limpiarTexto(b.para),
+      cie9Prefijos: b.cie9,
+      renglones: renglonesParaGuardar(b),
+    };
+    const visto = b.visto ?? null;
+    const version = visto
+      ? versionDeLoVisto<VistoSistema>(
+          visto as VistoSistema,
+          vistoDeSistema(original),
+          original.version,
+        )
+      : b.version;
+    guardar<ConChoque<DetalleSistema>>(
       () =>
-        guardarSistema(
-          borrador.id,
-          {
-            nombre,
-            region: limpiarTexto(borrador.region),
-            para: limpiarTexto(borrador.para),
-            cie9Prefijos: borrador.cie9,
-            renglones: renglonesParaGuardar(borrador),
-          },
-          borrador.version,
-        ).catch(siFallaLaAccion(SIN_CONEXION)),
-      (d) => {
+        guardarSistema(b.id, cambio, version, {
+          visto,
+          clave: clave(loQueSeManda(cambio, visto, tras)),
+        })
+          .catch(siFallaLaAccion(SIN_CONEXION))
+          .then((r) => {
+            if (esViejo(r)) {
+              // Guardar otra vez ya es otro guardado.
+              guardado({});
+              alRechazo?.(b);
+            }
+            return apartarChoque(r);
+          }),
+      (r) => {
+        setChoque(r.choque);
+        if (r.choque) return null;
+        const d = r.valor;
+        guardado({});
         setMostrarErrores(false);
         setMidiendo(null);
         alGuardado(d, `«${d.nombre}» quedó guardado.`);
         return null;
       },
+      (ok) => {
+        if (!ok) setChoque(null);
+      },
     );
   }
+  function dejarLoDeAhora() {
+    if (!choque) return;
+    const queda = dejarEnSistema(borrador, choque);
+    setChoque(null);
+    // Sin nada más cambiado, se ve el sistema como está.
+    if (tieneCambios(queda)) alCambiar(queda);
+    else alDeshacer();
+  }
+  function ponerLoMio() {
+    if (!choque || !borrador.visto) return;
+    const b = { ...borrador, visto: vistoTrasChoqueDeSistema(borrador.visto, choque) };
+    alCambiar(b);
+    guardarlo(b, choque);
+  }
 
+  // Al chocar se vuelve a leer la lista, y con ella el sistema.
+  const dosValores = useDosValores("activo", { guardar, ocupado });
   function activar(activo: boolean) {
-    guardar(
-      () =>
-        activarSistema(original.id, activo, original.version).catch(siFallaLaAccion(SIN_CONEXION)),
+    dosValores.poner(
+      original,
+      activo,
+      (g) =>
+        activarSistema(original.id, activo, original.version, g).catch(
+          siFallaLaAccion(SIN_CONEXION),
+        ),
       (d) => {
         alGuardado(
           d,
@@ -184,6 +249,16 @@ export function EditorSistema({
 
   return (
     <div className="flex flex-col gap-5">
+      <TarjetaDeChoque
+        choque={choque}
+        textos={(c) => textosDeChoqueDeSistema(c, borrador)}
+        descripcion={original.nombre}
+        guardando={ocupado}
+        alCerrar={() => setChoque(null)}
+        alDejar={dejarLoDeAhora}
+        alPoner={ponerLoMio}
+      />
+      {dosValores.tarjeta}
       {/* Cabecera: nombre corto, de dónde salió y quién lo trae este año. */}
       <section
         aria-label="Datos del sistema"
@@ -576,7 +651,7 @@ export function EditorSistema({
           ) : null}
           <Boton
             variante="primario"
-            onClick={guardarlo}
+            onClick={() => guardarlo()}
             cargando={ocupado}
             textoCargando="Guardando…"
             disabled={!sucio || !!repetido}

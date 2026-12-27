@@ -12,6 +12,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { clases } from "./clases";
+import { cubrirMarco } from "./contexto-marco";
 import { Icono } from "./Icono";
 import { elastico, prefiereMenosMovimiento, proyectar, RESORTES } from "./resorte";
 import { ResorteCompositor } from "./resorte-compositor";
@@ -80,6 +81,8 @@ export function PantallaEmpujada({
     () => false,
   );
   const idTitulo = useId();
+  // Las barras del layout quedan debajo del detalle: fuera de alcance mientras está abierto.
+  const cubre = idTitulo;
   if (abierto && !montada) setMontada(true);
 
   const ancho = () => capa.current?.offsetWidth || window.innerWidth;
@@ -151,10 +154,12 @@ export function PantallaEmpujada({
       origenFoco.current = document.activeElement as HTMLElement | null;
       if (desplazable.current) desplazable.current.scrollTop = 0;
       escena?.setAttribute("inert", "");
+      if (escena) cubrirMarco(cubre, true);
       r.ir(1, RESORTES.empuje);
       if (escena) volver.current?.focus({ preventScroll: true });
     } else {
       escena?.removeAttribute("inert");
+      cubrirMarco(cubre, false);
       r.ir(0, {
         ...RESORTES.empuje,
         alReposo: () => {
@@ -173,9 +178,10 @@ export function PantallaEmpujada({
       resorte.current?.detener();
       const escena = escenaVisible();
       escena?.removeAttribute("inert");
+      cubrirMarco(cubre, false);
       if (escena) escena.style.transform = "";
     },
-    [],
+    [cubre],
   );
 
   // Barra: el título aparece y el vidrio se materializa al desplazar.

@@ -102,7 +102,7 @@ begin
   assert pg_temp.rol() = '2,1,3', 'apagado: queda lo último';
   assert pg_temp.ordenar('1,2,3', '2,1,3', pg_temp.id('c1')) = 'bien';
   assert pg_temp.ordenar('3,2,1') = 'bien';
-  assert pg_temp.ordenar('1,2,3', '2,1,3', pg_temp.id('c1')) = 'bien' and pg_temp.rol() = '3,2,1', 'repetido: no escribe otra vez';
+  assert pg_temp.ordenar('1,2,3', '2,1,3', pg_temp.id('c1')) = 'PT409 dato_cambio' and pg_temp.rol() = '3,2,1', 'repetido: choca (1385)';
   assert pg_temp.ordenar('1,3,2', '2,1,3', pg_temp.id('c1')) = '22023 clave_usada';
   assert pg_temp.intento($q$select app.fn_ordenar_rol(pg_temp.l('1'), '{}')$q$) = '22023 falta_visto';
   -- Sin lista no se guarda nada; vaciar el rol es mandar la lista vacía.
@@ -143,7 +143,7 @@ begin
   assert pg_temp.ordenar('2,1,3', '1,2,3') = 'bien' and pg_temp.rol() = '2,1,3';
   -- «Poner lo mío», con lo que se acaba de enseñar.
   assert pg_temp.ordenar('3,1,2', '2,1,3') = 'bien' and pg_temp.rol() = '3,1,2';
-  -- Repetir con la clave, después de otro cambio, contesta lo mismo y no pisa.
+  -- Repetir con la clave, después de que otra persona sumó, contesta lo mismo y no pisa.
   v_total := app.fn_ordenar_rol(pg_temp.l('1,2,3'), jsonb_build_object('orden', pg_temp.l('3,1,2')), pg_temp.id('c2'));
   assert v_total = 3;
   assert pg_temp.ordenar('1,2,3,5', '1,2,3') = 'bien';

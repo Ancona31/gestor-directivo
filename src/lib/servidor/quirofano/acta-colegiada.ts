@@ -1,12 +1,11 @@
 "use server";
 
-import { headers } from "next/headers";
 import { clienteServidor } from "@/lib/datos/servidor";
 import * as casos from "@/lib/datos/quirofano/acta-colegiada-operaciones";
 import type { Fallo } from "@/lib/datos/quirofano/acta-colegiada-operaciones";
 import type { VistoYClave } from "@/lib/datos/quirofano/colegiada-enlace";
 import { vistoYClaveValidos } from "@/lib/datos/quirofano/mesa/comun";
-import type { EnlaceVisto, FotoVista } from "@/lib/dominio/quirofano/choque-acta";
+import type { FotoVista } from "@/lib/dominio/quirofano/choque-acta";
 import type { Visto } from "@/lib/dominio/guardado";
 import { leerActas, type Actas } from "@/lib/datos/quirofano/colegiada-directorio";
 import { problemaFotoActa } from "@/lib/dominio/quirofano/acta-colegiada";
@@ -17,22 +16,16 @@ import {
   ponerFotoActaSubida,
   reservarSubidaFotoActa,
 } from "@/lib/servidor/privilegiado/foto-acta";
-import {
-  enlaceDelModerador,
-  type AccionEnlace,
-  type ResultadoEnlace,
-} from "@/lib/servidor/privilegiado/enlace-colegiada";
-import { origenPublico } from "@/lib/servidor/origen";
 
 /**
- * Acciones del acta y del enlace público de la colegiada (E4C, 0992–0993). La sesión manda: la
- * base comprueba al moderador (o a quien ve la colegiada) y que el ciclo o el acta son de SU
- * unidad. Ningún id llega a la clave de servicio sin pasar antes por la sesión
- * (privilegiado/foto-acta.ts, privilegiado/enlace-colegiada.ts).
+ * Acciones del acta de la colegiada (E4C, 0992) y «Enviar solo al cerrar» (0993); las del enlace público están
+ * en colegiada/enlace-dia-acciones.ts. La sesión manda: la base comprueba al moderador (o a quien ve la
+ * colegiada) y que el ciclo o el acta son de SU unidad. Ningún id llega a la clave de servicio sin pasar
+ * antes por la sesión (privilegiado/foto-acta.ts).
  *
  * El anexo, quitar la foto y el envío automático viven en
  * `src/lib/datos/quirofano/acta-colegiada-operaciones.ts`; aquí solo se les pasa el cliente de la
- * sesión. Lo que usa la clave de servicio (foto y enlace) se queda aquí.
+ * sesión. Lo que usa la clave de servicio (la foto) se queda aquí.
  */
 
 const NO_SE_PUDO = "No se pudo. Vuelve a intentarlo.";
@@ -124,27 +117,6 @@ export async function verFotoActaAccion(
 }
 
 // ── Enlace público ────────────────────────────────────────────────────────────────────────────
-
-/** Leer, crear, cambiar o apagar el enlace público de una colegiada (solo el moderador). */
-export async function enlacePublicoAccion(
-  cicloId: string,
-  accion: AccionEnlace,
-  x: VistoYClave<EnlaceVisto> = {},
-): Promise<ResultadoEnlace> {
-  if (
-    !UUID.test(cicloId) ||
-    !["leer", "crear", "cambiar", "apagar"].includes(accion) ||
-    !vistoYClaveValidos(x)
-  )
-    return { ok: false, codigo: "falla", error: "Revisa los datos." };
-  return enlaceDelModerador(
-    await clienteServidor(),
-    cicloId,
-    accion,
-    origenPublico(await headers()),
-    x,
-  );
-}
 
 /** «Enviar solo al cerrar la colegiada». */
 export async function envioAutomaticoAccion(encendido: boolean): Promise<{ ok: true } | Fallo> {

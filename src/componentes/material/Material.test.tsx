@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { pedidoDe } from "@/lib/material/pedido";
@@ -10,8 +11,15 @@ import {
   rutaDelVale,
   TarjetaMaterial,
 } from "./index";
+import { ChoqueDeMaterial } from "./ChoqueDeMaterial";
 import { EditorOpcion } from "./EditorOpcion";
 import { ElegirSistema } from "./ElegirSistema";
+
+// La tarjeta de choque se monta en un portal; aquí basta con lo que lleva dentro.
+vi.mock("@/componentes/ui/TarjetaModal", () => ({
+  TarjetaModal: ({ abierto, children }: { abierto: boolean; children: ReactNode }) =>
+    abierto ? <div>{children}</div> : null,
+}));
 
 const nada = () => {};
 const base = {
@@ -34,7 +42,11 @@ const tarjeta = (extra: object, puede = true) =>
       paciente="Ana Prueba"
       alPedir={puede ? nada : undefined}
       alMarcar={vi.fn()}
-      rutaVale={rutaDelVale({ cirugiaId: "c1" })}
+      vale={{
+        ruta: rutaDelVale({ cirugiaId: "c1" }),
+        fuentes: { marcar: vi.fn(), quitar: vi.fn() },
+        alCambiar: nada,
+      }}
     />,
   );
 
@@ -42,6 +54,13 @@ describe("tarjeta de material", () => {
   it("solo la jefatura marca a mano", () => {
     expect(tarjeta({ es_jefe: true })).toMatch(/a mano/);
     expect(tarjeta({ es_jefe: false })).not.toMatch(/a mano/);
+  });
+  it("«No se imprimió» sale solo mientras la base ofrece quitar esa impresión", () => {
+    const impresa = { folio: 5, impreso_en: "2026-12-27T01:00:00Z" };
+    const html = tarjeta({ ...impresa, impresion: "i1" });
+    expect(html).toContain("No se imprimió");
+    expect(html).toContain("Dejar sin imprimir");
+    expect(tarjeta({ ...impresa, impresion: null })).not.toContain("No se imprimió");
   });
   it("sin permiso de pedir es de solo lectura", () => {
     const sinPedir = { estado: "falta_pedir", solicitud_id: null, version: null, opciones: [] };
@@ -122,6 +141,19 @@ describe("tarjeta de material", () => {
     expect(tarjeta({ ...sinPrincipal, otros: [otro("m2", "Placa bloqueada")] })).toContain(
       "Placa bloqueada",
     );
+  });
+  it("el por qué sale en la tarjeta que le toca, también a quien no es jefatura", () => {
+    expect(tarjeta({})).not.toContain("data-por-que");
+    for (const es_jefe of [true, false])
+      expect(tarjeta({ es_jefe, estado: "solicitado", vuelve_por: "cirugia" })).toContain(
+        "Vuelve a Solicitado: cambió de cirugía.",
+      );
+    const html = tarjeta({
+      sin_hora: true,
+      otros: [{ solicitud_id: "m2", nombre: "Clavo", estado: "solicitado", vuelve_por: "cirugia" }],
+    });
+    expect(html).toMatch(/Falta la hora de quirófano.*data-otro-pedido="m2".*cambió de cirugía/);
+    expect(html.match(/data-por-que=/g)).toHaveLength(2);
   });
   it("cada vale es de su cirugía o de su estancia", () => {
     expect(rutaDelVale({ cirugiaId: "a" })).toBe("/api/material/vale?cirugia=a");
@@ -229,4 +261,35 @@ describe("material usado", () => {
     );
     for (const t of ["No se usó", "orif", "mm", "Agregar del catálogo"]) expect(html).toContain(t);
   });
+});
+
+it("la tarjeta de choque: lo de ahora, lo suyo y las salidas; juntar, solo textos", () => {
+  const ver = (junto: string | null, abierto = true) =>
+    renderToStaticMarkup(
+      <ChoqueDeMaterial
+        escrito={{
+          titulo: "El pedido ya cambió",
+          choque: {
+            tipo: "cambio",
+            datos: [{ dato: "opciones", ahora: "1. DHS", por: null, en: null }],
+          },
+          tuyo: "1. PFN",
+          textoDejar: "Dejar el de ahora",
+          textoPoner: "Poner el mío",
+          junto,
+        }}
+        abierto={abierto}
+        descripcion="Material · Ana Prueba"
+        guardando={false}
+        alPoner={nada}
+        alJuntar={nada}
+        alDejar={nada}
+        alCerrar={nada}
+      />,
+    );
+  for (const t of ["El pedido ya cambió", "1. DHS", "1. PFN", "Dejar el de ahora", "Poner el mío"])
+    expect(ver(null)).toContain(t);
+  expect(ver(null)).not.toContain("Guardar los dos");
+  expect(ver("a\nb")).toContain("Guardar los dos");
+  expect(ver(null, false)).toBe("");
 });

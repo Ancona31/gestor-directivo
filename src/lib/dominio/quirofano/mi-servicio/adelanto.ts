@@ -86,6 +86,7 @@ export function adelantoDeProgramar(
     hojaImpresa: false,
     publicada: false,
     materialPedido: i.materialPedido,
+    alergias: i.alergias,
   } as Partial<CirugiaMs> as CirugiaMs;
   return { clave, lugar, cirugia: enLugar(cirugia, lugar), ref: i.ref, version: null };
 }

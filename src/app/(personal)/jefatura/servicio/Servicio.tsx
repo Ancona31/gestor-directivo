@@ -1,25 +1,28 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { FilaLista, Lista, Pantalla } from "@/componentes/ui";
+import { FilaLista, Lista, Pantalla, useZona } from "@/componentes/ui";
 import {
   errorCamas,
   errorUmbral,
+  escribirUmbral,
   UMBRALES_EDITABLES,
   valorUmbral,
+  type DatosDelServicio,
   type DefinicionUmbral,
 } from "@/lib/dominio/configuracion";
-import { fechaHoraMerida } from "@/lib/dominio/fechas";
+import { fechaHoraEn } from "@/lib/dominio/fechas";
+import { congelar, type Visto } from "@/lib/dominio/guardado";
 import type { CargaReal } from "@/lib/dominio/tablero";
 import { RUTA_QUIROFANO_CONFIGURACION } from "@/lib/navegacion/bloques";
 import type { ClaveGrupoPiso } from "@/lib/navegacion/configuracion";
-import { guardarConfiguracion } from "../acciones";
 import type { VersionConfig } from "../datos";
 import {
   Pregunta,
   type DefinicionPregunta,
   type RespuestaPregunta,
 } from "../_componentes/Pregunta";
+import { useAjustesDelServicio } from "../_componentes/useAjustesDelServicio";
 import { useCambios } from "../_componentes/useCambios";
 
 interface Edicion {
@@ -28,10 +31,6 @@ interface Edicion {
   definicion: DefinicionPregunta;
   vaciable?: boolean;
   guardar: (v: RespuestaPregunta) => void;
-}
-
-function formato(n: number, def: { paso: number; unidad: string }) {
-  return `${def.paso < 1 ? n.toFixed(1) : n} ${def.unidad}`;
 }
 
 /**
@@ -74,17 +73,20 @@ export function Servicio({
 }) {
   const [edicion, setEdicion] = useState<Edicion | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
-  const { guardar, ocupado, avisos, error } = useCambios();
+  const { guardar, ocupado, avisos, error, limpiar } = useCambios();
+  const { guardarAjuste, tarjeta } = useAjustesDelServicio({ guardar, limpiar });
+  const zona = useZona();
   const grupos = [...new Set(UMBRALES_EDITABLES.map((u) => u.grupo))];
   const ver = (g: ClaveGrupoPiso) => !grupo || grupo === g;
 
-  type Cambio = Parameters<typeof guardarConfiguracion>[1];
-  function cambiar(cambio: Cambio, mensaje: string) {
-    guardar(
-      () => guardarConfiguracion(config.version, cambio),
-      (r) => ({ mensaje, deshacer: () => guardarConfiguracion(r.version, r.inverso) }),
-      (ok) => ok && setEdicion(null),
-    );
+  function cambiar(nuevo: DatosDelServicio, visto: Visto<DatosDelServicio>, mensaje: string) {
+    guardarAjuste({
+      nuevo,
+      visto,
+      mensaje,
+      alTerminar: (ok) => ok && setEdicion(null),
+      dejar: () => setEdicion(null),
+    });
   }
 
   function abrir(e: Edicion) {
@@ -93,6 +95,7 @@ export function Servicio({
   }
 
   function editarCamas() {
+    const visto = congelar<DatosDelServicio>({ camas: config.camas });
     abrir({
       titulo: "Camas censables",
       descripcion:
@@ -104,7 +107,8 @@ export function Servicio({
         const error = errorCamas(valor);
         if (error) return setAviso(error);
         cambiar(
-          { tipo: "camas", valor },
+          { camas: valor },
+          visto,
           valor ? `Camas censables: ${valor}.` : "Camas censables sin configurar.",
         );
       },
@@ -112,6 +116,7 @@ export function Servicio({
   }
 
   function editarUmbral(def: DefinicionUmbral, actual: number | null) {
+    const visto = congelar<DatosDelServicio>({ [def.clave]: actual });
     abrir({
       titulo: def.titulo,
       descripcion: def.ayuda,
@@ -127,10 +132,7 @@ export function Servicio({
         const valor = typeof v === "number" ? v : Number.NaN;
         const error = errorUmbral(def, valor);
         if (error) return setAviso(error);
-        cambiar(
-          { tipo: "umbral", clave: def.clave, valor },
-          `${def.titulo}: ${formato(valor, def)}.`,
-        );
+        cambiar({ [def.clave]: valor }, visto, `${def.titulo}: ${escribirUmbral(valor, def)}.`);
       },
     });
   }
@@ -233,7 +235,7 @@ export function Servicio({
                   <FilaLista
                     key={def.clave}
                     titulo={def.titulo}
-                    valor={actual === null ? "—" : formato(actual, def)}
+                    valor={actual === null ? "—" : escribirUmbral(actual, def)}
                     onClick={() => editarUmbral(def, actual)}
                   />
                 );
@@ -271,7 +273,7 @@ export function Servicio({
               colorIcono="gris"
               titulo={`Versión ${v.version}`}
               detalle={v.cambios.length ? v.cambios.join(", ") : "Configuración inicial"}
-              valor={fechaHoraMerida(new Date(v.desde))}
+              valor={fechaHoraEn(new Date(v.desde), zona)}
             />
           ))}
         </Lista>
@@ -298,12 +300,14 @@ export function Servicio({
       <>
         {contenido}
         {pregunta}
+        {tarjeta}
       </>
     );
   return (
     <Pantalla titulo="Servicio" subtitulo={`Configuración · versión ${config.version}`}>
       {contenido}
       {pregunta}
+      {tarjeta}
     </Pantalla>
   );
 }

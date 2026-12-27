@@ -88,7 +88,7 @@ begin
   assert pg_temp.fijar('BCDA', v) = 'bien' and pg_temp.fijar('CDAB', v) = 'bien' and pg_temp.hoy() = 'C';
   -- La clave sí cuenta.
   assert pg_temp.ordenar('ACBD', null, pg_temp.id('c1')) = 'bien' and pg_temp.ordenar('ABCD') = 'bien';
-  assert pg_temp.ordenar('ACBD', null, pg_temp.id('c1')) = 'bien' and pg_temp.rotacion() = 'ABCD', 'repetido: no escribe otra vez';
+  assert pg_temp.ordenar('ACBD', null, pg_temp.id('c1')) = 'PT409 dato_cambio' and pg_temp.rotacion() = 'ABCD', 'repetido: choca (1385)';
   assert pg_temp.intento($q$select app.fn_ordenar_rotacion(pg_temp.l('ABCD'), '{}')$q$) = '22023 falta_visto';
   assert pg_temp.intento($q$select app.fn_fijar_rotacion(current_date, pg_temp.l('ABCD'), '{}')$q$) = '22023 falta_visto';
 end $$;
@@ -142,10 +142,11 @@ begin
   perform pg_temp.beto();
   assert pg_temp.fijar('CABD', v) = 'PT409 dato_cambio' and position('F' in pg_temp.rotacion()) > 0, 'la nueva sigue en la rotación';
   assert pg_temp.fijar('CAFBD', pg_temp.vista(), pg_temp.id('c2')) = 'bien' and pg_temp.hoy() = 'C';
-  -- Repetir con la clave contesta el mismo renglón sin volver a fijar.
+  -- Repetir con la clave contesta el mismo renglón sin volver a fijar; si otra persona la cambió, choca (1385).
   v_id := app.fn_fijar_rotacion(app.dia_de_guardia(now()), pg_temp.l('AFBDC'), null, pg_temp.id('c3'));
+  assert app.fn_fijar_rotacion(app.dia_de_guardia(now()), pg_temp.l('AFBDC'), null, pg_temp.id('c3')) = v_id and pg_temp.hoy() = 'A';
   assert pg_temp.fijar('CAFBD') = 'bien';
-  assert app.fn_fijar_rotacion(app.dia_de_guardia(now()), pg_temp.l('AFBDC'), null, pg_temp.id('c3')) = v_id and pg_temp.hoy() = 'C';
+  assert pg_temp.fijar('AFBDC', null, pg_temp.id('c3')) = 'PT409 dato_cambio' and pg_temp.hoy() = 'C';
 
   -- La vecina no ordena ni fija con guardias ajenas.
   perform pg_temp.vera();

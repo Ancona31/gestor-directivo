@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import {
   Aviso,
   Boton,
@@ -13,6 +13,7 @@ import {
   clasesBoton,
 } from "@/componentes/ui";
 import { EnlaceTransicion } from "@/componentes/ui/navegacion-transicion";
+import { useAdoptarValor } from "@/componentes/ui/useAdoptarValor";
 import { ElegirFotoOPdf } from "@/componentes/fotos/ElegirFotoOPdf";
 import { RecorteDocumento } from "@/componentes/fotos/RecorteDocumento";
 import { RUTA_MIS_SOLICITUDES } from "@/lib/navegacion/bloques";
@@ -39,7 +40,6 @@ import {
   MATERIAL_MAX,
   MENSAJE_ARCHIVOS,
   NOMBRE_MAX,
-  LADOS,
   cargaSolicitud,
   diasIncapacidadFormulario,
   faltaDelPunto,
@@ -47,8 +47,7 @@ import {
   PASOS_SOLICITUD,
   type PasoSolicitud,
   formularioVacio,
-  ladoDistinto,
-  pideLado,
+  puntoConFecha,
   type CargaSolicitud,
   type FormularioExterna,
   type Ruta,
@@ -73,11 +72,13 @@ import {
   subirArchivoDePunto,
   type ArchivoElegido,
 } from "./archivos";
-import { PanelPedirMaterial, rutaDelVale, ValeDeMaterial } from "@/componentes/material";
+import { PanelPedirMaterial } from "@/componentes/material";
 import { claveDeEnvio, SIN_CONEXION } from "@/componentes/material/fuentes";
+import { esViejo } from "@/lib/material/guardado";
 import { cargaDePedido, type PedidoBorrador } from "@/lib/material/pedido";
-import { fallaDeAccionCallada, siFallaLaAccion } from "@/lib/navegacion/acciones";
-import { marcarValeImpreso, pedirMaterialDeSolicitud } from "../../_material/acciones";
+import { siFallaLaAccion } from "@/lib/navegacion/acciones";
+import { pedirMaterialDeSolicitud } from "../../_material/acciones";
+import { ImprimirVale } from "../../_material/ImprimirVale";
 import { fuentesDePedir } from "../../_material/fuentes";
 import { Eleccion } from "./Eleccion";
 import { EnvioAnterior } from "./EnvioAnterior";
@@ -126,8 +127,8 @@ interface Enviada {
   paciente: string;
   /** Archivos que no se pudieron subir (se suben después en «Mis solicitudes»). */
   sinSubir: string[];
-  /** Con material: su cirugía (ya se pidió) o por qué no quedó completo. null: no requiere. */
-  material: { cirugiaId: string } | { error: string } | null;
+  /** Con material: su cirugía (ya se pidió) o por qué no quedó completo (`viejo`: ya hay otro pedido y volver a pedir no lo cambia). null: no requiere. */
+  material: { cirugiaId: string } | { error: string; viejo?: boolean } | null;
   solicitudId: string;
 }
 
@@ -240,7 +241,7 @@ export function FormularioSolicitud({
       cargaDePedido(pedido),
       claveMaterial.current,
     ).catch(siFallaLaAccion(SIN_CONEXION));
-    return r.ok ? { cirugiaId: r.valor.cirugiaId } : { error: r.error };
+    return r.ok ? { cirugiaId: r.valor.cirugiaId } : { error: r.error, viejo: esViejo(r) };
   }
 
   /** Quita esos archivos de la lista (con su PDF y su vista). Dice si quedaba alguno. */
@@ -359,33 +360,40 @@ export function FormularioSolicitud({
           </Aviso>
         ) : null}
         {enviada.material && "error" in enviada.material ? (
-          <Aviso tono="atencion" titulo="Falta completar el material" anunciar="urgente">
+          <Aviso
+            tono="atencion"
+            titulo={
+              enviada.material.viejo ? "El material ya es otro" : "Falta completar el material"
+            }
+            anunciar="urgente"
+          >
             <p>
               El paciente ya está en la cola y su material quedó solo como «{f.material.texto}».{" "}
               {enviada.material.error}
             </p>
-            <Boton
-              className="mt-2"
-              tamano="compacto"
-              cargando={reintentando}
-              onClick={async () => {
-                setReintentando(true);
-                const material = await pedirElMaterial(enviada.solicitudId);
-                setReintentando(false);
-                setEnviada((x) => x && { ...x, material });
-              }}
-              data-reintentar-material=""
-            >
-              Pedir otra vez
-            </Boton>
+            {enviada.material.viejo ? null : (
+              <Boton
+                className="mt-2"
+                tamano="compacto"
+                cargando={reintentando}
+                onClick={async () => {
+                  setReintentando(true);
+                  const material = await pedirElMaterial(enviada.solicitudId);
+                  setReintentando(false);
+                  setEnviada((x) => x && { ...x, material });
+                }}
+                data-reintentar-material=""
+              >
+                Pedir otra vez
+              </Boton>
+            )}
           </Aviso>
         ) : null}
         <div className="flex flex-wrap gap-3">
           {vale ? (
-            <ValeDeMaterial
-              ruta={rutaDelVale(vale)}
+            <ImprimirVale
+              destino={vale}
               paciente={enviada.paciente}
-              alImprimir={() => void marcarValeImpreso(vale).catch(fallaDeAccionCallada)}
               disparador={
                 <Boton variante="gris" icono="imprimir" data-imprimir-solicitud="">
                   Imprimir solicitud
@@ -526,38 +534,10 @@ export function FormularioSolicitud({
                   ? "Búscalo y elígelo del catálogo."
                   : (intentado && errorComplementoDe("cie10", f.diagnostico)) || undefined
               }
-              alCambiar={(v) =>
-                cambiar((x) => ({
-                  ...x,
-                  diagnostico: v,
-                  // Otro diagnóstico es otra pregunta: el lado se vuelve a elegir.
-                  lado: v.codigo?.codigo === x.diagnostico.codigo?.codigo ? x.lado : null,
-                }))
-              }
+              alCambiar={(v) => cambiar((x) => ({ ...x, diagnostico: v }))}
             />
-            {pideLado(f) ? (
-              <div className="flex flex-col gap-2" data-lado="">
-                <span className="text-cuerpo font-semibold text-texto">¿De qué lado?</span>
-                <Eleccion
-                  etiqueta="¿De qué lado?"
-                  opciones={LADOS}
-                  valor={f.lado}
-                  invalida={marca(!f.lado)}
-                  alCambiar={(lado) => cambiar((x) => ({ ...x, lado }))}
-                />
-                {marca(!f.lado) ? (
-                  <p className="text-pie text-rojo-texto" role="alert">
-                    Falta el lado.
-                  </p>
-                ) : ladoDistinto(f) ? (
-                  <p className="text-pie text-naranja-texto" role="status">
-                    Escribiste «{ladoDistinto(f)}» en el complemento. Revísalo.
-                  </p>
-                ) : null}
-              </div>
-            ) : null}
             <BuscadorProcedimiento
-              precargarComplemento={false}
+              diagnostico={{ codigo: f.diagnostico.codigo?.codigo, texto: f.diagnostico.texto }}
               buscar={buscarOperacionCie}
               codigo={f.operacion.codigo}
               texto={f.operacion.texto}
@@ -822,10 +802,7 @@ export function FormularioSolicitud({
         <section className="flex flex-col gap-1.5" aria-label="Protocolo">
           <h3 className="px-4 text-pie font-semibold tracking-[0.02em] text-texto-secundario uppercase">
             Protocolo
-            <span className="max-md:hidden">
-              {" "}
-              · palomea lo que ya tiene y pon la fecha de cada punto
-            </span>
+            <span className="max-md:hidden"> · al poner la fecha, el estudio queda palomeado</span>
             <span className="md:hidden"> · fecha de cada estudio</span>
           </h3>
           <ul className="esquina-continua flex list-none flex-col overflow-hidden rounded-grupo bg-superficie pl-0">
@@ -1083,6 +1060,20 @@ function PuntoDelProtocolo({
   alQuitarArchivo: (i: number) => void;
 }) {
   const telefono = useEsTelefono();
+  const campo = useRef<HTMLInputElement>(null);
+  useAdoptarValor(campo, valor.fecha, (fecha) => alCambiar(puntoConFecha(fecha)));
+  /** Quitar la paloma borra la fecha; ponerla lleva a la fecha, que es la que palomea. */
+  function alTocarPaloma(e: MouseEvent) {
+    if (valor.ok) return alCambiar(puntoConFecha(""));
+    campo.current?.focus();
+    // Con teclado (detail 0) la fecha se escribe: el calendario estorbaría.
+    if (e.detail)
+      try {
+        campo.current?.showPicker?.();
+      } catch {
+        /* El navegador no lo permite: se escribe. */
+      }
+  }
   const nombre = NOMBRE_PUNTO[punto];
   const problema = valor.fecha
     ? faltaDelPunto(punto, { ok: true, fecha: valor.fecha }, hoy, {
@@ -1176,7 +1167,7 @@ function PuntoDelProtocolo({
           role="checkbox"
           aria-checked={valor.ok}
           aria-label={`${nombre}: ya lo tiene${punto === "laboratorios" ? "" : " (apto)"}`}
-          onClick={() => alCambiar({ ...valor, ok: !valor.ok })}
+          onClick={alTocarPaloma}
           className={clases(
             "relative flex size-[26px] shrink-0 items-center justify-center rounded-full border-2 transition-colors duration-(--duracion-rapida) active:scale-95",
             "after:absolute after:-inset-[9px] after:content-['']",
@@ -1198,13 +1189,14 @@ function PuntoDelProtocolo({
           <span className="text-pie text-texto-secundario">{estado}</span>
         </span>
         <input
+          ref={campo}
           type="date"
           value={valor.fecha}
           max={hoy}
           min="2000-01-01"
           aria-label={`Fecha de ${nombre.toLowerCase()}`}
           aria-invalid={(invalido && !valor.fecha) || Boolean(problema) || undefined}
-          onChange={(e) => alCambiar({ ...valor, fecha: e.target.value })}
+          onChange={(e) => alCambiar(puntoConFecha(e.target.value))}
           data-fecha={punto}
           className="min-h-[36px] shrink-0 rounded-md bg-relleno max-md:min-h-11 px-2.5 text-subencabezado text-texto tabular-nums aria-invalid:ring-2 aria-invalid:ring-rojo"
         />

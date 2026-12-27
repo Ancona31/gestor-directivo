@@ -1,13 +1,21 @@
 import type { Resultado } from "@/lib/datos/material/comun";
 import type { ParaElPanel } from "@/lib/datos/material/pedido";
+import type { Visto } from "@/lib/dominio/guardado";
 import type {
   CargaPedido,
   EstadoOpcion,
+  MarcasVistas,
+  PedidoVisto,
   PiezaDelBuscador,
   RenglonParaSistema,
 } from "@/lib/material/pedido";
 import type { DetalleSistema, FilaSistema } from "@/lib/material/sistemas";
-import type { CargaUsado, MaterialUsadoVista, PiezaParaUsar } from "@/lib/material/usado";
+import type {
+  CargaUsado,
+  MaterialUsadoVista,
+  PiezaParaUsar,
+  UsadoVisto,
+} from "@/lib/material/usado";
 
 /**
  * De dónde sacan sus datos los componentes de Material. Quien los usa pasa las acciones del servidor
@@ -33,25 +41,34 @@ export interface FuentesDePedir {
   }) => Promise<Resultado<DetalleSistema>>;
 }
 
-/** Guarda el pedido (en la base, o en el formulario que todavía no se envía). `clave`: una por intento. */
+/**
+ * Guarda el pedido (en la base, o en el formulario que todavía no se envía). `clave`: una por intento;
+ * `visto`: el pedido como se abrió.
+ */
 export type GuardarPedido = (
   carga: CargaPedido,
   version: number | null,
   clave: string,
+  visto: Visto<PedidoVisto>,
 ) => Promise<Resultado<unknown>>;
 
 export type MarcarOpcion = (
   opcionId: string,
   estado: EstadoOpcion,
   version: number | null,
+  visto: Visto<MarcasVistas>,
+  clave: string,
 ) => Promise<Resultado<unknown>>;
 
 export interface FuentesDeUsado {
+  /** Otra vez, por si el pedido cambió con la hoja abierta. */
+  leer: () => Promise<Resultado<MaterialUsadoVista>>;
   piezas: (texto: string) => Promise<Resultado<PiezaParaUsar[]>>;
   guardar: (
     carga: CargaUsado,
     version: number | null,
     clave: string,
+    visto: Visto<UsadoVisto>,
   ) => Promise<Resultado<MaterialUsadoVista>>;
 }
 

@@ -31,7 +31,8 @@ export interface HechoSigue {
   /** «Deshacer» (la acción devuelve el error en texto si no se pudo). */
   deshacer?: { etiqueta?: string; hacer: () => Promise<string | null> } | null;
   /** Texto tras deshacer («Sigue en el censo»). */
-  textoDeshecho?: string;
+  /** Como función, si depende de lo que contestó la base al deshacer. */
+  textoDeshecho?: string | (() => string);
   /**
    * Lo siguiente cuando ya se sabe sin esperar los datos nuevos (p. ej. «Egresar» tras marcar la
    * salida como alta). Vale si la ficha a la vista no ofrece otro paso.

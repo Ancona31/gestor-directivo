@@ -14,22 +14,28 @@ import {
   Lista,
   Modal,
   Pantalla,
+  useVisto,
+  useZona,
 } from "@/componentes/ui";
-import { paredMerida } from "@/lib/dominio/fechas";
-import { DIAS_SEMANA } from "@/lib/dominio/plantilla";
+import { horaDe } from "@/lib/acceso/cuando";
+import { datosDelHorario, type DatosDelServicio } from "@/lib/dominio/configuracion";
+import { congelar } from "@/lib/dominio/guardado";
+import { DIAS_SEMANA, limpiarNombre } from "@/lib/dominio/plantilla";
 import {
+  configParaGuardar,
   describirDias,
   errorConfigTurnos,
   TURNOS_INICIALES,
   type ConfigTurnos,
 } from "@/lib/dominio/turnos";
-import { guardarConfiguracion, turnoFueraDeCupo, type MotivoTurno } from "../acciones";
+import { darTurnoFueraDeCupo, type MotivoTurno } from "../acciones";
 import type { TurnoDelDia } from "../datos";
 import {
   Pregunta,
   type DefinicionPregunta,
   type RespuestaPregunta,
 } from "../_componentes/Pregunta";
+import { useAjustesDelServicio } from "../_componentes/useAjustesDelServicio";
 import { useCambios } from "../_componentes/useCambios";
 import { NOMBRE_HORARIO_JEFATURA } from "@/lib/navegacion/configuracion";
 
@@ -39,6 +45,8 @@ const MOTIVOS: Record<MotivoTurno, string> = {
   conflicto: "Conflicto",
   otro: "Otra cosa",
 };
+
+const SIN_DATOS = {};
 
 interface Edicion {
   titulo: string;
@@ -50,15 +58,8 @@ interface Edicion {
  * Turnos de atención de la jefatura: el jefe fija días, horario y cupo; al llegar al cupo o a la
  * hora se corta hasta el día siguiente. Solo el jefe mete un turno fuera de cupo (queda marcado).
  */
-export function Turnos({
-  version,
-  config,
-  turnos,
-}: {
-  version: number;
-  config: ConfigTurnos | null;
-  turnos: TurnoDelDia[];
-}) {
+export function Turnos({ config, turnos }: { config: ConfigTurnos | null; turnos: TurnoDelDia[] }) {
+  const zona = useZona();
   const [edicion, setEdicion] = useState<Edicion | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const [apagar, setApagar] = useState(false);
@@ -67,25 +68,41 @@ export function Turnos({
   const [valvula, setValvula] = useState(false);
   const [nombre, setNombre] = useState("");
   const [motivo, setMotivo] = useState<MotivoTurno | null>(null);
-  const { guardar, ocupado, avisos, error } = useCambios();
+  const { guardar, ocupado, avisos, error, limpiar } = useCambios();
+  const { guardarAjuste, tarjeta } = useAjustesDelServicio({ guardar, limpiar });
+  // Mientras se reintente el mismo turno, la clave es la misma y sale el mismo número.
+  const { clave, soltarClave } = useVisto("turno", SIN_DATOS);
   const dentroDeCupo = turnos.filter((t) => !t.fueraDeCupo).length;
 
-  function guardarTurnos(valor: ConfigTurnos | null, mensaje: string) {
+  /** `campo`: lo único que se tocó; sin él, el horario entero (encender o apagar). */
+  function guardarTurnos(valor: ConfigTurnos | null, mensaje: string, campo?: keyof ConfigTurnos) {
     if (valor) {
       const e = errorConfigTurnos(valor);
       if (e) return setAviso(e);
     }
-    guardar(
-      () => guardarConfiguracion(version, { tipo: "turnos", valor }),
-      (r) => ({ mensaje, deshacer: () => guardarConfiguracion(r.version, r.inverso) }),
-      (ok) => {
+    const entero = datosDelHorario(valor && configParaGuardar(valor));
+    const seVeia = datosDelHorario(config);
+    const solo = (d: DatosDelServicio) => (campo ? { [campo]: d[campo] } : d);
+    guardarAjuste({
+      nuevo: solo(entero),
+      visto: congelar<DatosDelServicio>(solo(seVeia)),
+      mensaje,
+      alTerminar: (ok) => {
         setEncendidoOptimista(null);
         if (ok) {
           setEdicion(null);
           setApagar(false);
         }
       },
-    );
+      // La pregunta de apagar no se queda detrás de la tarjeta.
+      alChocar: () => setApagar(false),
+      dejar: () => setEdicion(null),
+      // Si mientras tanto apagaron los turnos, «Poner lo mío» los enciende con lo que se veía y el cambio.
+      alPoner: (choque) =>
+        campo && choque.tipo === "cambio" && choque.datos[0].ahora === null
+          ? { nuevo: entero, visto: congelar<DatosDelServicio>(datosDelHorario(null)) }
+          : null,
+    });
   }
 
   function editar(campo: keyof ConfigTurnos) {
@@ -120,6 +137,7 @@ export function Turnos({
           campo === "dias"
             ? `Días de atención: ${describirDias(nuevo.dias)}.`
             : `${titulos[campo]}: ${v}.`,
+          campo,
         );
       },
     });
@@ -129,7 +147,7 @@ export function Turnos({
     if (!motivo) return setAviso("Elige el motivo.");
     setAviso(null);
     guardar(
-      () => turnoFueraDeCupo(nombre, motivo),
+      () => darTurnoFueraDeCupo(nombre, motivo, clave([limpiarNombre(nombre), motivo])),
       (r) => ({
         mensaje: r.fueraDeCupo
           ? `Turno ${r.numero} para ${nombre.trim()}, marcado fuera de cupo.`
@@ -137,6 +155,7 @@ export function Turnos({
       }),
       (ok) => {
         if (ok) {
+          soltarClave();
           setValvula(false);
           setNombre("");
           setMotivo(null);
@@ -216,7 +235,7 @@ export function Turnos({
                     {t.fueraDeCupo ? <Insignia tono="naranja">Fuera de cupo</Insignia> : null}
                   </span>
                 }
-                detalle={`${MOTIVOS[t.motivo as MotivoTurno] ?? t.motivo} · ${paredMerida(new Date(t.tomado)).slice(11, 16)}`}
+                detalle={`${MOTIVOS[t.motivo as MotivoTurno] ?? t.motivo} · ${horaDe(t.tomado, zona)}`}
               />
             ))
           )}
@@ -308,6 +327,7 @@ export function Turnos({
           },
         ]}
       />
+      {tarjeta}
     </Pantalla>
   );
 }

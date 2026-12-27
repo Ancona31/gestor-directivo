@@ -113,6 +113,7 @@ begin
   -- Primera configuración de los dos: la segunda, distinta, choca; igual, ya quedó.
   perform pg_temp.ana();
   v_ids := app.fn_guardias_iniciar(array['A', 'B', 'C', 'D'], '{"guardias": []}', pg_temp.id('c1'));
+  assert app.fn_guardias_iniciar(array['A', 'B', 'C', 'D'], '{"guardias": []}', pg_temp.id('c1')) = v_ids, 'repetida';
   perform pg_temp.beto();
   assert pg_temp.iniciar('ABC', '') = 'PT409 dato_cambio' and pg_temp.activas() = 'ABCD' and pg_temp.rotacion() = 'ABCD';
   select datos into c from choque;
@@ -121,9 +122,10 @@ begin
   -- «Poner lo mío»: quedan las elegidas y ninguna activa fuera de la rotación.
   assert pg_temp.iniciar('ABC', 'ABCD') = 'bien' and pg_temp.activas() = 'ABC' and pg_temp.rotacion() = 'ABC';
   assert exists (select from public.guardias where id = pg_temp.g('D')), 'nada se borra';
-  -- Repetir la primera, con su clave, contesta lo de entonces y no la rehace.
+  -- Repetir la primera, con su clave, enseña lo que hay ahora y no la rehace (1385).
   perform pg_temp.ana();
-  assert app.fn_guardias_iniciar(array['A', 'B', 'C', 'D'], '{"guardias": []}', pg_temp.id('c1')) = v_ids and pg_temp.activas() = 'ABC';
+  assert pg_temp.intento($q$select app.fn_guardias_iniciar(array['A', 'B', 'C', 'D'], '{"guardias": []}', pg_temp.id('c1'))$q$)
+         = 'PT409 dato_cambio' and pg_temp.activas() = 'ABC';
 
   -- Crear: solo agrega; repetir con la clave no duplica.
   v_id := app.fn_guardia_crear(' E ', pg_temp.id('c2'));
@@ -146,13 +148,13 @@ begin
   assert pg_temp.renombrar('E2', 'E', 'E1') = 'PT409 dato_cambio' and pg_temp.g('E2') is not null;
   assert pg_temp.renombrar('E2', 'E') = 'bien', 'sin lo visto se guarda como antes';
 
-  -- Activar y desactivar: si ya está así, ya quedó; repetir con la clave no pisa lo que siguió.
+  -- Activar y desactivar: si ya está así, ya quedó; repetir con la clave no pisa lo que siguió: choca (1385).
   assert pg_temp.activar('B', false, true, pg_temp.id('c3')) = 'bien' and pg_temp.rotacion() = 'ACE';
   perform pg_temp.ana();
   assert pg_temp.activar('B', false, true) = 'bien' and pg_temp.rotacion() = 'ACE';
   assert pg_temp.activar('B', true, false) = 'bien' and pg_temp.rotacion() = 'ACEB', pg_temp.rotacion();
   perform pg_temp.beto();
-  assert pg_temp.activar('B', false, true, pg_temp.id('c3')) = 'bien' and pg_temp.rotacion() = 'ACEB';
+  assert pg_temp.activar('B', false, true, pg_temp.id('c3')) = 'PT409 dato_cambio' and pg_temp.rotacion() = 'ACEB';
 
   -- Las guardias de B no existen para A.
   assert pg_temp.intento($q$select app.fn_guardia_renombrar((select g from de_b), 'Z', '{"nombre": "A"}')$q$) = 'P0002';

@@ -12,7 +12,7 @@
  * misma decisión pone las dos marcas.
  */
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { Aviso, Boton, Campo, EstadoResumen, FilaLista, Lista, Pantalla } from "@/componentes/ui";
 import {
   ETIQUETA_MOTIVO_SIN_PROTOCOLO,
@@ -25,7 +25,7 @@ import {
   programarConLabsAlteradosAccion,
   programarSinProtocoloAccion,
 } from "@/app/(personal)/censo/[estancia]/acciones-salidas";
-import { guardarAccion } from "@/lib/navegacion/acciones";
+import { decirDeQuien, guardarAccion } from "@/lib/navegacion/acciones";
 
 export interface FaltaSinProtocolo {
   texto: string;
@@ -63,6 +63,10 @@ export function ProgramarSinProtocolo({
   const [error, setError] = useState<string | null>(null);
   const [ocupado, iniciar] = useTransition();
   const ficha = `/censo?paciente=${estanciaId}`;
+  useEffect(
+    () => decirDeQuien(() => [{ ids: [estanciaId, ...marcas.map((m) => m.id)], nombre }]),
+    [estanciaId, marcas, nombre],
+  );
 
   function programar() {
     if (!motivo) return;

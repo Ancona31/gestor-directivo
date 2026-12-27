@@ -8,6 +8,7 @@ import {
   buscarSistemasParaPedir,
   guardarComoSistema,
   guardarMaterialUsado,
+  leerMaterialUsado,
   leerParaElPanel,
   sistemaParaPedir,
   sistemasParaPedir,
@@ -37,8 +38,10 @@ export const fuentesDePedir = (esJefe: boolean): FuentesDePedir =>
   esJefe ? DE_JEFATURA : DE_MEDICO;
 
 export const fuentesDeUsado = (cirugiaId: string): FuentesDeUsado => ({
+  leer: conRed(() => leerMaterialUsado(cirugiaId)),
   piezas: conRed(buscarPiezasUsadas),
-  guardar: conRed((carga, version, clave) =>
-    guardarMaterialUsado(cirugiaId, carga, version, clave),
-  ),
+  guardar: (carga, version, clave, visto) =>
+    guardarMaterialUsado(cirugiaId, carga, version, clave, visto).catch(
+      siFallaLaAccion((): Resultado<never> => SIN_CONEXION()),
+    ),
 });

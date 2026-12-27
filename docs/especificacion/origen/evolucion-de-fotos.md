@@ -113,3 +113,15 @@ lo decidió el escritor por ser lo más conservador (a confirmar); [No se habló
 
 - [Ángel] El espacio para fotos se amplía por servicio, no por paciente (como quedó en f1). No se
   cambia nada.
+
+## Zoom y bajar para cerrar (pedido 2026-12-26-91)
+
+- [Ángel, 26 dic] Aprobó la maqueta: zoom hasta 400 %, y al comparar las dos fotos se mueven juntas.
+- [Aceptada] Una sola pieza para las cuatro pantallas (visor de fotos, comparar dos, antes y después, y
+  el visor de estudios): pellizcar, doble toque, arrastrar, rueda, teclas + − 0 y botones «− 100 % +».
+  Sin ampliar, deslizar pasa de foto y bajar el dedo cierra solo la foto, no la hoja del paciente.
+- [Aceptada] Compartir, descargar y anular se quedan como estaban. Quién tomó la foto y su nota pasan
+  arriba, bajo el título, y su lugar lo toma el zoom.
+- [Claude] En «Antes / después» se corre la manija y no toda la foto, para poder mover lo ampliado. En
+  «Alternar», un toque espera un tercio de segundo por si es doble.
+- Código: `src/componentes/fotos/zoom/`.

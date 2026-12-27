@@ -1,3 +1,5 @@
+import { readdirSync } from "node:fs";
+import { unstable_doesMiddlewareMatch as pasaPorElProxy } from "next/experimental/testing/server";
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CABECERA_ZONA, type EstadoCuenta, type EstadoDispositivo } from "@/lib/datos/sesion";
@@ -10,6 +12,8 @@ const base = vi.hoisted(() => ({
   /** El jefe confirma su PIN justo al leer su cuenta. */
   confirmaAlLeer: null as { id: string } | null,
   cuenta: null as EstadoCuenta | null,
+  /** Quién se eligió en un equipo sin PIN (app.sesion). */
+  elegido: null as string | null,
   /** Qué lectura falla (null: ninguna). */
   falla: null as "dispositivo" | "jefe" | "cuenta" | null,
   /** Cada lectura del estado del dispositivo: ¿contó como uso? */
@@ -25,6 +29,7 @@ vi.mock("@/lib/datos/sesion", async (original) => ({
     if (base.falla === "dispositivo") throw new Error("sin respuesta");
     return base.dispositivo;
   },
+  sesionVigente: async () => ({ personal_declarado_id: base.elegido }),
   jefeVigente: async () => {
     if (base.falla === "jefe") throw new Error("sin respuesta");
     return base.jefe;
@@ -50,7 +55,7 @@ vi.mock("@/lib/servidor/primer-arranque-disponible", () => ({
   recuperacionJefeDisponible: async () => false,
 }));
 
-const { proxy } = await import("./proxy");
+const { config, proxy } = await import("./proxy");
 const { COOKIE_PERSONA, SIN_NOMBRE } = await import("@/lib/navegacion/pestana");
 /** Sin ninguna sesión: la dirección lo dice para que se vuelva a cargar lo que ya enseñó algo. */
 const SIN_SESION = "/sin-acceso?sin-sesion=1";
@@ -91,6 +96,7 @@ beforeEach(() => {
   base.jefe = null;
   base.confirmaAlLeer = null;
   base.cuenta = null;
+  base.elegido = null;
   base.falla = null;
   base.marcas = [];
   base.usosDeCuenta = 0;
@@ -174,6 +180,24 @@ describe("proxy: la zona de la unidad sigue a la pantalla", () => {
     expect(await zonaDe("/proveedor", suya)).toBe("America/Tijuana");
     base.dispositivo = null;
     expect(await zonaDe("/entrar", suya)).toBeNull();
+  });
+
+  it("toda pantalla con sesión pasa por el proxy, también si su dirección lleva un punto", () => {
+    const pantallas = readdirSync("src/app/(personal)", { withFileTypes: true })
+      .filter((x) => x.isDirectory() && !x.name.startsWith("_"))
+      .map((x) => `/${x.name}`);
+    expect(pantallas).toContain("/pendientes");
+    for (const pantalla of pantallas)
+      for (const url of [pantalla, `${pantalla}/a.b`])
+        expect(pasaPorElProxy({ config, url }), url).toBe(true);
+    for (const url of ["/sw.js", "/iconos/a.png", "/_next/static/a.js", "/api/salud", "/e/a"])
+      expect(pasaPorElProxy({ config, url }), url).toBe(false);
+  });
+
+  it("toda pantalla del personal lleva la zona", async () => {
+    base.dispositivo = proveedor({ ambito: "personal" });
+    for (const ruta of ["/hoy", "/censo", "/pendientes", "/quirofano", "/mas", "/censo/a.b"])
+      expect(await zonaDe(ruta), ruta).toBe("America/Tijuana");
   });
 });
 
@@ -471,6 +495,19 @@ describe("proxy: de quién es la pestaña", () => {
     expect(await anota("/hoy")).toBe(SIN_NOMBRE);
     base.dispositivo = residente({ nombreFijo: false, personaId: null });
     expect(await anota("/hoy", {}, "ana")).toBe(SIN_NOMBRE);
+  });
+
+  it("donde se elige el nombre sin PIN, es de quien se eligió", async () => {
+    base.dispositivo = residente();
+    base.elegido = "beto";
+    const ana = (await anota("/hoy"))!;
+    base.dispositivo = residente({ nombreFijo: false, personaId: null });
+    const beto = await anota("/hoy", { rsc: "1" }, ana);
+    expect(beto).toMatch(/^[\w-]{22}$/);
+    expect(beto).not.toBe(ana);
+    expect(await anota("/hoy", { rsc: "1" }, beto!)).toBeUndefined();
+    base.elegido = "ana";
+    expect(await anota("/hoy", { rsc: "1" }, beto!)).not.toBe(beto);
   });
 
   it("la computadora del piso: bloqueada no es de nadie; abierta sin respuesta, de quien puso el PIN", async () => {
