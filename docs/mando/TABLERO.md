@@ -162,7 +162,7 @@ Las preguntas sin prisa de cada módulo están en su relevo, en `docs/estado/mod
 
 ## Números de migración apartados
 
-La última en `develop` es la 1430; la 1417 y la 1423 no se usan. El número se da al abrir el PR; lo que no está aquí usa uno provisional.
+La última en `develop` es la 1431; la 1417 y la 1423 no se usan. El número se da al abrir el PR; lo que no está aquí usa uno provisional.
 
 | Del | Al | Sesión | Pedido |
 |---|---|---|---|
@@ -175,7 +175,6 @@ La última en `develop` es la 1430; la 1417 y la 1423 no se usan. El número se 
 | 1436 | 1436 | Acceso | PR 372, residentes por guardia (120, 3 de 4); lo pasan Piso y Base en 9c573e943 |
 | Por dar | Por dar | Acceso | PR 377, sin «Agregar» y «Restablecer PIN» (120, 4 de 4); revisan Piso y Base |
 | Por dar | Por dar | Material | PR 344, terminaciones de clave (hoy 1422 en su rama); lo pasa Quirófano; espera el sí de Ángel a las capturas |
-| 1431 | 1431 | Piso | PR 347: corregir el motivo en «Actualizar hoy» |
 | Por dar | Por dar | Acceso | Quitar la escritura directa, días después de encender |
 | 1600 | 1619 | Acceso | Provisionales del 120 |
 | 1620 | 1659 | Administrativo | Provisionales del 118 |
