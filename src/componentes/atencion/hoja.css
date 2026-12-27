@@ -114,6 +114,12 @@
   font-size: 1em;
   font-weight: 700;
 }
+.hoja-p blockquote {
+  margin-top: -0.4em;
+  padding: 0.1em 0 0.1em 0.9em;
+  border-left: 3px solid #bbb;
+  white-space: pre-line;
+}
 .hoja-p footer {
   display: flex;
   align-items: center;

@@ -42,6 +42,7 @@ export function CapturaCodigo({
   zona,
   ajeno = false,
   alCambiar,
+  alFallar,
   alListo,
   alCancelar,
 }: {
@@ -54,6 +55,8 @@ export function CapturaCodigo({
   ajeno?: boolean;
   /** Lo que se ve de la cola ya no es lo que hay (otra persona lo cambió, o no se sabe si quedó): hay que releer. */
   alCambiar?(): void;
+  /** No se guardó, o no se sabe: ya lo dice aquí; es para quien pudo haber cerrado la hoja. */
+  alFallar?(mensaje: string): void;
   /** `dejado`: con el código que otra persona ya había puesto. */
   alListo(dejado?: boolean): void;
   alCancelar(): void;
@@ -84,9 +87,11 @@ export function CapturaCodigo({
     setGuardando(false);
     if (r.fin === "listo") return alListo(r.dejado);
     if (r.fin !== "error" || r.dejado || r.cambio) alCambiar?.();
-    if (r.fin === "no_se_sabe") setError(SE_CORTO);
+    const fallo = r.fin === "no_se_sabe" ? SE_CORTO : r.fin === "error" ? r.mensaje : null;
     if (r.fin === "cerro") setAhora((x) => ({ ...x, ...r.ahora }));
-    if (r.fin === "error") setError(r.mensaje);
+    if (fallo === null) return;
+    setError(fallo);
+    alFallar?.(fallo);
   };
   return (
     <div className="qx mesa-codigo flex flex-col gap-2" data-mesa-codigo="">
