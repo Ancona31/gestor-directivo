@@ -1,4 +1,4 @@
--- 1487 · Quirófano: lo escrito ya es el complemento, y el lado se lee de lo escrito
+-- 1408 · Quirófano: lo escrito ya es el complemento, y el lado se lee de lo escrito
 -- (Ángel, 26-dic-2026: «Propuesta 1 con aviso»; docs/especificacion/quirofano.md).
 --
 -- 1. El complemento puede ser igual al nombre del código. app.exigir_complemento deja de rechazarlo
@@ -41,7 +41,7 @@ end $$;
 
 comment on function app.exigir_complemento(text, text, text, text) is
   'Rechaza (22023, mensaje en español) el complemento vacío o que no tenga de 3 a 300 letras '
-  '(p_catalogo cie10 o cie9). Desde 1487 puede ser igual al nombre de su código. Común a Quirófano y Piso.';
+  '(p_catalogo cie10 o cie9). Desde 1408 puede ser igual al nombre de su código. Común a Quirófano y Piso.';
 
 -- El disparador de cirugias, cirugias_otros_servicios y colegiada_pendientes: solo deja en nulo lo que
 -- venga en blanco. Lo que escribió el médico se guarda tal cual.
@@ -68,10 +68,10 @@ $$;
 
 -- ── 2. El lado ────────────────────────────────────────────────────────────────────────────────
 comment on column public.cirugias.lado is
-  'Lado del diagnóstico. Desde 1487 se lee de lo que se escribió en la solicitud de consulta externa; '
+  'Lado del diagnóstico. Desde 1408 se lee de lo que se escribió en la solicitud de consulta externa; '
   'antes se preguntaba (1260). Nulo = no lo dice. Llega a Piso al ingresar tras la cirugía si el código lo admite.';
 
--- Recreada desde su última definición (1260): solo cambia lo marcado «1487».
+-- Recreada desde su última definición (1260): solo cambia lo marcado «1408».
 CREATE OR REPLACE FUNCTION app.fn_solicitar_externa(p_paciente jsonb, p_cirugia jsonb, p_protocolo jsonb, p_incapacidad jsonb, p_material jsonb, p_clave uuid)
  RETURNS uuid
  LANGUAGE plpgsql
@@ -184,7 +184,7 @@ begin
        and cp.servicio_id = v_servicio and app.normalizar_cie9(cp.cie9mc) = v_cie9;
   end if;
 
-  -- 1487: el lado ya no se pregunta ni detiene el envío (Ángel, 26-dic). Se lee de lo que se escribió:
+  -- 1408: el lado ya no se pregunta ni detiene el envío (Ángel, 26-dic). Se lee de lo que se escribió:
   -- primero del diagnóstico y, si no lo dice, de la operación. Una pantalla abierta desde antes todavía
   -- lo manda: si el diagnóstico lo admite, vale lo que contestó.
   if p_cirugia ->> 'lado' in ('derecho', 'izquierdo', 'bilateral', 'no_aplica')

@@ -1,4 +1,4 @@
--- Pruebas de 1487 (Quirófano: lo escrito es el complemento y el lado se lee de lo escrito; Ángel,
+-- Pruebas de 1408 (Quirófano: lo escrito es el complemento y el lado se lee de lo escrito; Ángel,
 -- 26-dic-2026). Dos unidades: A (la que se prueba) y B (la vecina, en otra zona horaria).
 --  1. El lado: nunca se exige; se lee del diagnóstico y, si no lo dice, de la operación. Una pantalla
 --     abierta desde antes todavía lo manda y vale. Lo que ya estaba guardado no cambia.
@@ -24,7 +24,7 @@ begin
   raise exception 'Debió fallar: %', consulta;
 end $$;
 create or replace function pg_temp.u(n text) returns uuid
-language sql immutable as $$ select ('00000000-0000-0000-0000-0000001487' || n)::uuid $$;
+language sql immutable as $$ select ('00000000-0000-0000-0000-0000001408' || n)::uuid $$;
 create or replace function pg_temp.como(usuario uuid) returns void
 language sql as $$
   select set_config('request.jwt.claim.sub', coalesce(usuario::text, ''), true),

@@ -1,7 +1,7 @@
 -- Pruebas de 1137 (Piso):
 --  1. El código CIE-10 es obligatorio al ingresar (urgencias, otro servicio, consulta externa y el
 --     ingreso posquirúrgico ligado a una cirugía de Quirófano) y al corregir el diagnóstico; el
---     complemento puede ser el nombre oficial del código (1487; la pantalla de Piso conserva su
+--     complemento puede ser el nombre oficial del código (1408; la pantalla de Piso conserva su
 --     propia regla). Un paciente de antes sin código
 --     conserva su pendiente «Anotar código CIE-10» y se cierra al anotarlo.
 --  2. El nombre de respaldo del procedimiento es el oficial del código, nunca el de la lista del
@@ -14,7 +14,7 @@ begin;
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 
--- 1487: lo que ahora sí se acepta, sin dejarlo guardado: 'sirve' o el error.
+-- 1408: lo que ahora sí se acepta, sin dejarlo guardado: 'sirve' o el error.
 create or replace function pg_temp.sirve(consulta text) returns text
 language plpgsql as $$
 begin
@@ -165,7 +165,7 @@ begin
   -- Un código fuera del catálogo, tampoco.
   e := pg_temp.error_de(pg_temp.ingreso_sql('urgencias', '1137000001', 'Z99.99', 'Fractura expuesta de prueba'));
   assert e like '22023:%catálogo%', e;
-  -- El complemento puede ser el nombre oficial del código (1487), con las mayúsculas que sean.
+  -- El complemento puede ser el nombre oficial del código (1408), con las mayúsculas que sean.
   e := pg_temp.sirve(pg_temp.ingreso_sql('urgencias', '1137000001', 'T14.2', 'Fractura de región no especificada del cuerpo'));
   assert e = 'sirve', e;
   e := pg_temp.sirve(pg_temp.ingreso_sql('urgencias', '1137000001', 'T14.2', 'FRACTURA DE REGIÓN NO ESPECIFICADA DEL CUERPO'));
@@ -210,7 +210,7 @@ begin
   e := pg_temp.error_de(format($q$select app.fn_corregir_diagnostico(%L, '  ', 'Fractura expuesta corregida')$q$,
     pg_temp.k('antes')));
   assert e like '22023:%código CIE-10%', e;
-  -- Con el complemento igual al nombre oficial, sí (1487).
+  -- Con el complemento igual al nombre oficial, sí (1408).
   e := pg_temp.sirve(format($q$select app.fn_corregir_diagnostico(%L, 'T14.2', 'Fractura de región no especificada del cuerpo')$q$,
     pg_temp.k('antes')));
   assert e = 'sirve', e;

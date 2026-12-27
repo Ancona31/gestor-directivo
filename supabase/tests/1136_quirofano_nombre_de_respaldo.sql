@@ -20,7 +20,7 @@
 -- 4. La vecina no ve nada de A.
 -- 5. El complemento es obligatorio al capturar (externa, urgencia, cierre «no fue la planeada»,
 --    formulario corto de la colegiada); lo que no captura no lo pide; el nombre común de la lista
---    y el oficial (1487) son complementos válidos; las comunes de nombre oficial.
+--    y el oficial (1408) son complementos válidos; las comunes de nombre oficial.
 -- Sin depender de la hora: se programa a una semana (día de la unidad) y lo demás es relativo a now().
 begin;
 set constraints all immediate;
@@ -93,7 +93,7 @@ begin
   end if;
   return s;
 end $$;
--- 1487: lo que ahora sí se acepta, sin dejarlo guardado: 'sirve' o el error.
+-- 1408: lo que ahora sí se acepta, sin dejarlo guardado: 'sirve' o el error.
 create or replace function pg_temp.sirve(consulta text) returns text
 language plpgsql as $$
 begin
@@ -454,7 +454,7 @@ do $$
 declare e text;
 begin
   perform pg_temp.como(pg_temp.u('d5'));
-  -- Consulta externa: vacío, rechazado; igual al nombre oficial, se acepta (1487).
+  -- Consulta externa: vacío, rechazado; igual al nombre oficial, se acepta (1408).
   e := pg_temp.error_de(format('select pg_temp.externa_con(%L, %L, %L, null)', '4316211366', '', 'RAFI de radio'));
   assert e like '22023: Falta el complemento del diagnóstico%', e;
   e := pg_temp.sirve(format('select pg_temp.externa_con(%L, %L, %L, null)', '4316211366', upper(pg_temp.cat10('S52.3')),

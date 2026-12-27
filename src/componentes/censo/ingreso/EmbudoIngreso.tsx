@@ -1672,6 +1672,7 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
               {/* El buscador de procedimientos de Quirófano (solo cirugías, jerga del cirujano y
                   sugerencias), el mismo de «Solicitar cirugía de urgencia». */}
               <BuscadorProcedimiento
+                comoEnPiso
                 buscar={buscarOperacionExterna}
                 codigo={
                   d.operacion
@@ -1679,8 +1680,6 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
                     : null
                 }
                 texto={d.operacionTexto ?? ""}
-                // Lo ya contestado del diagnóstico: de ahí se lee el lado de la operación.
-                diagnostico={{ codigo: d.dx?.cie10, texto: d.complemento, lado: d.lado }}
                 alCambiar={({ codigo, texto }) =>
                   cambiar((x) => ({
                     ...x,
@@ -1695,6 +1694,19 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
                 }
                 autoFocus
               />
+              {/* El aviso es del embudo (el buscador es de Quirófano). Que es obligatorio ya lo dice
+                  la etiqueta del complemento (1136); aquí queda solo lo que la etiqueta no dice. */}
+              {d.operacion &&
+              !operacionOk(d) &&
+              repiteDescripcionOficial(d.operacionTexto, d.operacion.descripcion) ? (
+                <p
+                  className="mx-1.5 text-subencabezado text-texto-secundario"
+                  data-falta="complemento-operacion"
+                >
+                  El complemento no puede ser solo el nombre del código: escribe la cirugía como la
+                  dices tú (técnica, niveles, lado).
+                </p>
+              ) : null}
             </>
           ),
           // El complemento es obligatorio (decisión de Ángel): sin él no se continúa.

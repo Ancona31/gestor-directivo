@@ -24,7 +24,8 @@
  * La regla vale para todas las especialidades (la colegiada usará el mismo buscador); ortopedia
  * solo sale primero (`ordenarParaQuirofano`).
  */
-import { type OpcionCie } from "./cie";
+import { repiteDescripcionOficial } from "@/lib/dominio/censo/diagnostico";
+import { nombreDelCatalogo, type OpcionCie } from "./cie";
 
 /** Lo que se necesita saber de un código del catálogo para decidir. */
 export interface FilaCie9 {
@@ -238,6 +239,40 @@ export type ResultadoSugerencias =
   /** Pasó el freno por persona. */
   | { estado: "frenado" }
   | { estado: "sin_sesion" };
+
+/**
+ * El complemento tras elegir una opción: si ya se había escrito algo, se respeta; si no, se
+ * precarga con lo que el médico tecleó en el buscador («instrumentación transpedicular de T9 a
+ * T11»: los niveles y el lado viven aquí). Nunca con la descripción oficial (1136: no es un
+ * complemento): si tecleó un código, o lo tecleado es ese nombre, queda vacío para que lo escriba.
+ */
+export function complementoTrasElegir(
+  opcion: OpcionCie,
+  complementoActual: string,
+  escrito: string,
+): string {
+  if (complementoActual.trim()) return complementoActual;
+  const e = escrito.trim();
+  if (!e || pareceCodigo(e) || repiteDescripcionOficial(e, nombreDelCatalogo(opcion))) return "";
+  return e;
+}
+
+/**
+ * Varios procedimientos en un texto: al elegir el principal, los demás («Plastia inguinal con
+ * malla (53.05)») se ofrecen para el Complemento con un toque. Vacío si no hay grupos o el elegido
+ * no está en ninguno.
+ */
+export function restoParaComplemento(
+  elegido: string,
+  grupos: readonly GrupoSugerencias[] | undefined,
+): string {
+  if (!grupos || grupos.length < 2) return "";
+  if (!grupos.some((g) => g.codigos.includes(elegido))) return "";
+  return grupos
+    .filter((g) => !g.codigos.includes(elegido))
+    .map((g) => (g.codigos[0] ? `${g.interpretacion} (${g.codigos[0]})` : g.interpretacion))
+    .join("; ");
+}
 
 /**
  * La lista del buscador cuando hay sugerencias (pedido del jefe, 17-dic: «que las sugerencias

@@ -128,6 +128,13 @@ export interface CodigoYComplemento {
   texto: string;
 }
 
+/** El complemento con lo ofrecido añadido al final (una vez y sin pasar del tope). */
+export function complementoConOfrecido(actual: string, ofrecido: string, maximo: number): string {
+  const a = actual.trim();
+  if (!ofrecido || textoComparable(a).includes(textoComparable(ofrecido))) return actual;
+  return (a ? `${a}; ${ofrecido}` : ofrecido).slice(0, maximo);
+}
+
 /**
  * Lo que se muestra de un código guardado: el complemento o, si no hay, el nombre del catálogo
  * (nunca un código solo). El código va aparte (se pinta en su propia letra).

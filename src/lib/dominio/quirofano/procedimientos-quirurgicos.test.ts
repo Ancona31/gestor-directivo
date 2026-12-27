@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import type { OpcionCie } from "./cie";
 import { catalogoCie9DeLaMigracion } from "./pruebas-catalogo-cie9";
 import {
+  complementoTrasElegir,
+  restoParaComplemento,
   BIOPSIAS_EN_QUIROFANO,
   normalizarCodigoCie9,
   EXCLUIDOS_PESE_A_Q,
@@ -193,5 +195,34 @@ describe("códigos", () => {
     expect(normalizarCodigoCie9("80.6x")).toBe("80.6X");
     expect(normalizarCodigoCie9("00a1")).toBe("00.A1");
     expect(normalizarCodigoCie9("RAFI")).toBeNull();
+  });
+});
+
+describe("la operación de urgencia del ingreso de Piso sigue igual (`comoEnPiso`)", () => {
+  const o = { codigo: "81.05", descripcion: "Fusión dorsal y dorsolumbar, técnica posterior" };
+  const grupos = [
+    { interpretacion: "Colecistectomía laparoscópica", codigos: ["51.23", "51.22"] },
+    { interpretacion: "Plastia umbilical", codigos: ["53.49"] },
+    { interpretacion: "Otras opciones", codigos: [] },
+  ];
+
+  it("Piso: se precarga con lo que escribió el médico; si tecleó un código, con la descripción", () => {
+    expect(complementoTrasElegir(o, "", "instrumentación transpedicular de T9 a T11")).toBe(
+      "instrumentación transpedicular de T9 a T11",
+    );
+    // 1136: nunca la descripción oficial (no es complemento): por código, o tecleado igual, vacío.
+    expect(complementoTrasElegir(o, "", "81.05")).toBe("");
+    expect(complementoTrasElegir(o, "", o.descripcion.toUpperCase())).toBe("");
+    expect(complementoTrasElegir(o, "lo que ya escribió", "otra cosa")).toBe("lo que ya escribió");
+  });
+
+  it("al elegir el principal se ofrecen los otros procedimientos con su primer código", () => {
+    expect(restoParaComplemento("51.22", grupos)).toBe("Plastia umbilical (53.49); Otras opciones");
+    expect(restoParaComplemento("53.49", grupos.slice(0, 2))).toBe(
+      "Colecistectomía laparoscópica (51.23)",
+    );
+    // Sin grupos, o si se eligió algo fuera de ellos, nada.
+    expect(restoParaComplemento("51.23", undefined)).toBe("");
+    expect(restoParaComplemento("54.11", grupos)).toBe("");
   });
 });

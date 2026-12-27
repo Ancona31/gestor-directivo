@@ -9,8 +9,8 @@ import { BuscadorCie, type PropsBuscadorCie } from "./BuscadorCie";
  * «instrumentación transpedicular de T9 a T11»); salen al instante las opciones del diccionario
  * del cirujano y del catálogo, solo cirugías. Si no hay buenas, aparecen solas las sugerencias
  * (o con «Buscar con sugerencias»). Al elegir queda el código oficial con su nombre del catálogo;
- * el «Complemento» queda con lo que se escribió, listo para seguir (Ángel, 26-dic). Es la misma
- * pieza en Quirófano y en la operación de urgencia del ingreso de Piso.
+ * el «Complemento» queda con lo que se escribió, listo para seguir (Ángel, 26-dic). En la
+ * operación de urgencia del ingreso de Piso va con `comoEnPiso`: ahí nada cambió.
  *
  * `buscar` es la búsqueda de cada pantalla (todas con buscarProcedimientosQuirofano).
  */

@@ -110,9 +110,10 @@ pregunta «¿De qué lado?»** de la solicitud de consulta externa.
   ningún lado, o le damos un uso o se elimina, sugiero que se elimine […] y qué pasa si le elige algo que
   no tiene nada, como apendicitis o diverticulosis».
 - [Aprobada] «Propuesta 1 con aviso», y «Aprobar la lista» de los códigos que avisan.
-- **Dónde:** todas las pantallas que usan el buscador: solicitar, programar («Falta el código» y «Sin
-  código»), urgencia, «No, fue otra» del cierre, pendientes de la colegiada y la cirugía de urgencia que
-  se registra desde Piso. El diagnóstico de Piso no cambia.
+- **Dónde:** las pantallas de Quirófano que usan el buscador: solicitar, programar («Falta el código» y
+  «Sin código»), urgencia, «No, fue otra» del cierre y pendientes de la colegiada.
+- [Ángel] «Dejar Piso igual»: ni su diagnóstico, ni su pregunta del lado, ni la cirugía de urgencia que
+  se registra al ingresar cambian.
 - **Al elegir**, lo tecleado queda en el complemento con mayúscula inicial y el cursor al final. Una
   palabra a medias se completa con el nombre del código; las siglas se respetan. Si se buscó por código,
   queda vacío. Se acepta un complemento igual al nombre del código.
@@ -128,5 +129,5 @@ pregunta «¿De qué lado?»** de la solicitud de consulta externa.
   de `admite_lado`, que es de Piso.
 - Lo que se lee se guarda en `cirugias.lado` y sigue llegando a Piso. Lo ya guardado no cambia. Una
   página vieja abierta, que todavía manda el lado, sigue funcionando.
-- Construcción: migración 1487; `src/lib/dominio/quirofano/complemento-escrito.ts` y
+- Construcción: migración 1408; `src/lib/dominio/quirofano/complemento-escrito.ts` y
   `codigos-con-lado.json` (la única lista).

@@ -7,13 +7,13 @@
 -- 0. Forma: disparador en las tres tablas; el complemento de las pendientes ya no es obligatorio;
 --    la función nueva es pura y sin tablas.
 -- 1. Solicitud de consulta externa: con complemento, tal cual; vacío, rechazado (1136);
---    igual al catálogo, se acepta y se guarda (1487); código inválido o sin código, rechazado. Lo que se lee: código, complemento y nombre del
+--    igual al catálogo, se acepta y se guarda (1408); código inválido o sin código, rechazado. Lo que se lee: código, complemento y nombre del
 --    catálogo por separado; lo que se muestra, el complemento o, sin él, el nombre del catálogo.
 -- 2. Urgencia: igual.
 -- 3. Cierre (1135): «no fue la planeada» exige el código; el complemento vacío no se rellena.
 -- 4. Colegiada: el formulario corto ya no rellena; pendientes y cirugías de otros servicios
 --    guardan el complemento vacío.
--- 5. Datos existentes: el disparador ya no vacía el texto igual al nombre del catálogo (1487).
+-- 5. Datos existentes: el disparador ya no vacía el texto igual al nombre del catálogo (1408).
 -- 6. La vecina no ve nada de A.
 -- 7. Con 1133 (Piso pinta desde el catálogo): una cirugía SIN complemento se lee en Piso con el
 --    nombre del catálogo, nunca vacía (auxiliares de Piso y el ingreso posquirúrgico, como Piso
@@ -24,7 +24,7 @@ begin;
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 
--- 1487: lo que ahora sí se acepta, sin dejarlo guardado: 'sirve' o el error.
+-- 1408: lo que ahora sí se acepta, sin dejarlo guardado: 'sirve' o el error.
 create or replace function pg_temp.sirve(consulta text) returns text
 language plpgsql as $$
 begin
@@ -192,7 +192,7 @@ begin
   c := pg_temp.cx(pg_temp.cirugia_de(s));
   assert c.diagnostico_texto = 'Fractura de radio distal derecho, AO 23-C2', c.diagnostico_texto;
   assert c.procedimiento_planeado_texto = 'RAFI de radio con placa volar', c.procedimiento_planeado_texto;
-  -- Lo mismo que el nombre del catálogo: desde 1487 es un complemento y se guarda tal cual.
+  -- Lo mismo que el nombre del catálogo: desde 1408 es un complemento y se guarda tal cual.
   s := pg_temp.externa('4316207774', pg_temp.cat10('S52.3'), upper(pg_temp.cat9('79.32')));
   c := pg_temp.cx(pg_temp.cirugia_de(s));
   assert c.diagnostico_texto = pg_temp.cat10('S52.3')
@@ -295,7 +295,7 @@ begin
   assert d like '%if v_cie9 is null then%Falta buscar la cirugía que se hizo%', 'el código es obligatorio';
   assert d not like '%v_texto := coalesce(v_texto, (select x.descripcion from public.cat_cie9%', 'no rellena';
 end $$;
--- Lo realizado se guarda como lo escribió el médico, aunque sea el nombre del catálogo (1487).
+-- Lo realizado se guarda como lo escribió el médico, aunque sea el nombre del catálogo (1408).
 do $$
 declare x public.cirugias;
 begin
@@ -367,7 +367,7 @@ begin
   assert app.colegiada_pendiente_json(p) ->> 'procedimiento' = 'NLPC derecha';
 end $$;
 
--- ── 5. Datos existentes: el disparador no vacía lo que escribió el médico (1487) ────────────────
+-- ── 5. Datos existentes: el disparador no vacía lo que escribió el médico (1408) ────────────────
 alter table public.cirugias disable trigger complemento_aparte;
 update public.cirugias
    set diagnostico_texto = pg_temp.cat10('S52.3'), procedimiento_planeado_texto = upper(pg_temp.cat9('79.32'))

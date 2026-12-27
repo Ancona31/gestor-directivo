@@ -2,7 +2,7 @@
 # La lista de diagnósticos en los que Quirófano avisa «No dice de qué lado» (Ángel, 26-dic-2026) contra el
 # catálogo CIE-10 de la base: cuántos códigos tiene cada grupo, que todos existan y se puedan usar, y que no
 # avisen los que Ángel dejó fuera. La lista vive en src/lib/dominio/quirofano/codigos-con-lado.json.
-# Uso: BD_LOCAL=<base> supabase/tests/1487_codigos_con_lado.sh   (solo lee)
+# Uso: BD_LOCAL=<base> supabase/tests/1408_codigos_con_lado.sh   (solo lee)
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 export PGHOST="${PGHOST:-localhost}" PGPORT="${PGPORT:-5432}"

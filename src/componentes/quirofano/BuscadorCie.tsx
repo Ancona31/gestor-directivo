@@ -16,6 +16,7 @@ import { NOTA_CODIGO } from "@/lib/dominio/complemento";
 import {
   ESPERA_BUSQUEDA_MS,
   claveOpcion,
+  complementoConOfrecido,
   consultaCie,
   esTeclaResaltado,
   nombreDelCatalogo,
@@ -36,9 +37,11 @@ import { soloLaUltima } from "@/lib/dominio/solo-la-ultima";
 import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
 import {
   admiteSugerencias,
+  complementoTrasElegir,
   ESPERA_SUGERENCIAS_MS,
   opcionesConSugerencias,
   pideSugerencias,
+  restoParaComplemento,
   type GrupoSugerencias,
   type ResultadoSugerencias,
 } from "@/lib/dominio/quirofano/procedimientos-quirurgicos";
@@ -79,6 +82,12 @@ export interface PropsBuscadorCie {
    */
   sugerir?: (texto: string) => Promise<ResultadoSugerencias>;
   /**
+   * Solo la operación de urgencia del ingreso de Piso, que se queda como estaba (Ángel: «Dejar Piso
+   * igual»): al elegir, el complemento vacío se llena con lo tecleado tal cual, sin leer ni avisar
+   * del lado, y lo demás que traía el texto se ofrece con un toque.
+   */
+  comoEnPiso?: boolean;
+  /**
    * Solo en la operación: el diagnóstico que la acompaña. De él se lee el lado, y con él se avisa
    * si falta o si dicen lados distintos.
    */
@@ -116,6 +125,7 @@ export function BuscadorCie({
   error,
   autoFocus,
   sugerir,
+  comoEnPiso = false,
   diagnostico,
   operacionEscrita,
   busquedaInicial = "",
@@ -138,6 +148,8 @@ export function BuscadorCie({
   // Lo que se puso solo en el complemento. Mientras siga igual, nadie lo ha tocado.
   const [solo, setSolo] = useState<PuestoSolo | null>(null);
   const [cambioSoloCodigo, setCambioSoloCodigo] = useState(false);
+  // Solo con `comoEnPiso`: los otros procedimientos que traía el texto.
+  const [resto, setResto] = useState("");
   // Lo ya respondido no se vuelve a pedir (ni cuesta otra consulta) mientras el buscador viva.
   const respondidas = useRef(new Map<string, ResultadoSugerencias>());
   const pedidaPara = useRef<string | null>(null);
@@ -253,6 +265,11 @@ export function BuscadorCie({
   const idOpcion = (i: number) => `${idLista}-${i}`;
 
   function elegir(o: OpcionCie) {
+    if (comoEnPiso) {
+      setResto(sugerir ? restoParaComplemento(o.codigo, grupos) : "");
+      alCambiar({ codigo: o, texto: complementoTrasElegir(o, texto, q) });
+      return cerrarBusqueda();
+    }
     const r = complementoAlElegir({
       catalogo,
       opcion: o,
@@ -266,14 +283,18 @@ export function BuscadorCie({
     setSolo(r.solo);
     setCambioSoloCodigo(r.cambioSoloCodigo);
     alCambiar({ codigo: o, texto: r.texto });
+    cerrarBusqueda();
+    // El cursor sigue en el mismo lugar lógico: el complemento, justo debajo.
+    setEnfocarTexto(true);
+  }
+
+  function cerrarBusqueda() {
     setBuscando(false);
     setQ("");
     setResultados(null);
     setSugeridas(null);
     pedidaPara.current = null;
     setResaltadoClave(null);
-    // El cursor sigue en el mismo lugar lógico: el complemento, justo debajo.
-    setEnfocarTexto(true);
   }
 
   // El diagnóstico cambió de lado (o de código): lo que se puso solo en la operación lo sigue. Lo
@@ -282,7 +303,7 @@ export function BuscadorCie({
   const dxTexto = diagnostico?.texto;
   const dxLado = diagnostico?.lado;
   useEffect(() => {
-    if (catalogo !== "cie9" || !codigo) return;
+    if (comoEnPiso || catalogo !== "cie9" || !codigo) return;
     const dx = { codigo: dxCodigo, texto: dxTexto, lado: dxLado };
     const puesto = seguirAlDiagnostico(codigo, texto, solo, dx, maxTexto);
     if (!puesto) return;
@@ -291,13 +312,14 @@ export function BuscadorCie({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- solo cuando cambia el diagnóstico
   }, [dxCodigo, dxTexto, dxLado]);
 
-  const avisoLado = !codigo
-    ? null
-    : catalogo === "cie9"
-      ? avisoDeLado(diagnostico, texto)
-      : operacionEscrita !== undefined
-        ? avisoDeLado({ codigo: codigo.codigo, texto }, operacionEscrita)
-        : null;
+  const avisoLado =
+    comoEnPiso || !codigo
+      ? null
+      : catalogo === "cie9"
+        ? avisoDeLado(diagnostico, texto)
+        : operacionEscrita !== undefined
+          ? avisoDeLado({ codigo: codigo.codigo, texto }, operacionEscrita)
+          : null;
 
   function alTeclear(e: KeyboardEvent<HTMLInputElement>) {
     if (e.nativeEvent.isComposing) return;
@@ -463,6 +485,7 @@ export function BuscadorCie({
               tamano="compacto"
               onClick={() => {
                 setCambioSoloCodigo(false);
+                setResto("");
                 setBuscando(true);
                 window.requestAnimationFrame(() => refBuscar.current?.focus());
               }}
@@ -487,6 +510,15 @@ export function BuscadorCie({
           alCambiar={(t) => {
             setCambioSoloCodigo(false);
             alCambiar({ codigo, texto: t });
+          }}
+        />
+      ) : null}
+      {codigo && !buscando && resto ? (
+        <RestoParaComplemento
+          resto={resto}
+          alAnadir={() => {
+            alCambiar({ codigo, texto: complementoConOfrecido(texto, resto, maxTexto) });
+            setResto("");
           }}
         />
       ) : null}
@@ -804,6 +836,18 @@ function NotasDelComplemento({
           ) : null}
         </div>
       ) : null}
+    </div>
+  );
+}
+
+/** Solo con `comoEnPiso`: los otros procedimientos que traía el texto, a un toque. */
+export function RestoParaComplemento({ resto, alAnadir }: { resto: string; alAnadir: () => void }) {
+  return (
+    <div className="flex min-w-0 flex-col items-start gap-1.5 px-1" data-resto-complemento="">
+      <p className="text-pie break-words text-texto-secundario">También escribiste: {resto}</p>
+      <Boton variante="gris" tamano="compacto" onClick={alAnadir}>
+        Añadir al complemento
+      </Boton>
     </div>
   );
 }
