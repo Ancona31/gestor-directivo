@@ -1,5 +1,6 @@
 "use client";
 
+import { TextoSuspendida } from "../../TextoSuspendida";
 import { IconoTurnoCompleto } from "../TiempoDeSala";
 import { useState } from "react";
 import { Hoja, Interruptor } from "@/componentes/ui";
@@ -137,7 +138,7 @@ export function HojaColaTelefono({
                   </span>
                   {i.suspendida ? (
                     <span className="mt-l3" data-suspendida="">
-                      {textoDeSuspendida(i.suspendida)}
+                      <TextoSuspendida texto={textoDeSuspendida(i.suspendida)} />
                     </span>
                   ) : null}
                   {ocupado && elegida === i.ref.id ? (

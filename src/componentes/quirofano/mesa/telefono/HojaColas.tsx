@@ -1,5 +1,6 @@
 "use client";
 
+import { TextoSuspendida } from "../../TextoSuspendida";
 import { Hoja, Icono } from "@/componentes/ui";
 import { EnlaceTransicion } from "@/componentes/ui/navegacion-transicion";
 import { ordenarCola, textoDeSuspendida } from "@/lib/dominio/quirofano/mesa/cola";
@@ -198,7 +199,7 @@ function Renglon({
         </span>
         {i.suspendida ? (
           <span className="mt-l3" data-suspendida="">
-            {textoDeSuspendida(i.suspendida)}
+            <TextoSuspendida texto={textoDeSuspendida(i.suspendida)} />
           </span>
         ) : null}
         {falta ? (

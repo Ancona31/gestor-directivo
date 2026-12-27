@@ -1,5 +1,6 @@
 "use client";
 
+import { TextoSuspendida } from "../../TextoSuspendida";
 import { aMano, type ColaAcomodable } from "@/lib/dominio/quirofano/mi-servicio/cola";
 import { textoSuspension } from "../util";
 import { useState, type ReactNode } from "react";
@@ -181,7 +182,9 @@ function RenglonCola({
           </span>
           {i.diagnostico ? <span className="mst-it-d">{i.diagnostico}</span> : null}
           {i.complemento ? <span>{i.complemento}</span> : null}
-          <span className="mst-it-w">{donde.filter(Boolean).join(" · ")}</span>
+          <span className="mst-it-w">
+            <TextoSuspendida texto={donde.filter(Boolean).join(" · ")} />
+          </span>
           {marcas.length || motivo || insignia ? (
             <span className="mst-it-p">
               {insignia ? <InsigniaMaterial {...insignia} /> : null}

@@ -1,5 +1,6 @@
 "use client";
 
+import { TextoSuspendida } from "../TextoSuspendida";
 import { Icono } from "@/componentes/ui";
 import { duracionDe, textoDeSuspendida } from "@/lib/dominio/quirofano/mesa/cola";
 import { textoHoras } from "@/lib/dominio/quirofano/mesa/cadena";
@@ -58,7 +59,11 @@ export function FilaCola({
         <span className="mesa-n2-t">{i.complemento}</span>
       </span>
       <span className="mesa-qi-n3">
-        {i.suspendida ? <span data-suspendida="">{textoDeSuspendida(i.suspendida)}</span> : null}
+        {i.suspendida ? (
+          <span data-suspendida="">
+            <TextoSuspendida texto={textoDeSuspendida(i.suspendida)} />
+          </span>
+        ) : null}
         {listo && i.suspendida ? null : listo ? (
           <span>Subida {momentoCorto(i.subidaEn, m.zona)}</span>
         ) : (

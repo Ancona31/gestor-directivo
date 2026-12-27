@@ -1,5 +1,6 @@
 import { expect as esperar, test, type Page } from "@playwright/test";
 import {
+  abrirCola,
   capturar,
   chip,
   clienteJefe,
@@ -158,11 +159,53 @@ for (const [equipo, viewport] of [
         .filter({ visible: true, hasText: "Conseguir la placa" })
         .first();
       await expect(dicho).toContainText(/^Suspendida .* · Falta: Conseguir la placa$/);
+      // Solo la palabra, en el rojo de texto de Argus; también a oscuras y en «Mi servicio».
+      const enRojo = async () => {
+        const palabra = page.locator("[data-acento]").filter({ visible: true }).first();
+        await expect(palabra).toHaveText("Suspendida");
+        expect(
+          await palabra.evaluate((x) => {
+            const muestra = document.createElement("i");
+            muestra.style.color = "var(--color-rojo-texto)";
+            x.append(muestra);
+            const rojo = getComputedStyle(muestra).color;
+            muestra.remove();
+            return (
+              getComputedStyle(x).color === rojo &&
+              getComputedStyle(x.parentElement!).color !== rojo
+            );
+          }),
+        ).toBe(true);
+      };
+      await enRojo();
       await capturar(page, `reprogramar-cola-${equipo}`);
+      await page.emulateMedia({ colorScheme: "dark" });
+      await enRojo();
+      await capturar(page, `reprogramar-cola-${equipo}-oscuro`);
+      await page.emulateMedia({ colorScheme: "light" });
       if (!tel) return;
       expect(await recortes(page, "[data-hoja-colas]")).toEqual([]);
       await page.locator(`[data-cola="${e.cx.rosa}"]`).click();
       await expect(tomada(page)).toHaveCount(1);
+    });
+
+    test("en la cola de Mi servicio, «Suspendida» también va en rojo", async ({ page }) => {
+      const e = await sembrar();
+      await entrarJefe(page, e.j);
+      await page.goto(`/quirofano?vista=dia&fecha=${e.dia(1)}`);
+      if (tel) {
+        await page.getByRole("button", { name: /^Por programar/ }).click();
+        await page.locator("[data-ms-pestana='suspendidas']").click();
+      } else {
+        await expect(page.locator("[data-ms-tira-cola='suspendidas']")).toBeVisible();
+        await abrirCola(page, "suspendidas");
+      }
+      const palabra = page.locator("[data-acento]").filter({ visible: true }).first();
+      await expect(palabra).toHaveText("Suspendida");
+      for (const tema of ["light", "dark"] as const) {
+        await page.emulateMedia({ colorScheme: tema });
+        await capturar(page, `suspendida-mi-servicio-${equipo}-${tema}`);
+      }
     });
 
     test("si algo la detiene, no se toma y dice qué; si ya no está, también", async ({ page }) => {

@@ -1,5 +1,6 @@
 "use client";
 
+import { TextoSuspendida } from "../TextoSuspendida";
 import type { LoVistoMesa } from "./useLugaresMesa";
 import { useState } from "react";
 import { Icono, Interruptor, Modal } from "@/componentes/ui";
@@ -331,7 +332,7 @@ export function HojaCola({ turno, espacio, extra, cambiar = null, alCerrar }: Pr
                 </span>
                 {i.suspendida ? (
                   <span className="mesa-eli-n4" data-suspendida="">
-                    {textoDeSuspendida(i.suspendida)}
+                    <TextoSuspendida texto={textoDeSuspendida(i.suspendida)} />
                   </span>
                 ) : i.subidaEn ? (
                   <span className="mesa-eli-n4" data-subida="">
