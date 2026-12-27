@@ -1,4 +1,4 @@
--- 1602 · Cambio de guardia desde las 07:00 siguientes: hoy sigue en la suya; volver a ella la deja como estaba; dos cambios
+-- 1436 · Cambio de guardia desde las 07:00 siguientes: hoy sigue en la suya; volver a ella la deja como estaba; dos cambios
 -- seguidos dejan solo el último; «Deshacer», choque y repetido con la regla común; con la hora de cada hospital.
 begin;
 \ir lib/acceso_dos_hospitales.sql

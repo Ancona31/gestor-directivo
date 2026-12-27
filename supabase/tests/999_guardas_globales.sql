@@ -1550,7 +1550,7 @@ begin
     ('app.rotaciones_del_servicio()', '{authenticated}'),
     ('app.rotacion_como_esta(residentes)', '{}'),
     ('app.fn_reactivar_rotacion(uuid, date, date, uuid, jsonb, uuid)', '{authenticated}'),
-    -- 1602 · Acceso: el cambio de guardia desde las 07:00 siguientes.
+    -- 1436 · Acceso: el cambio de guardia desde las 07:00 siguientes.
     ('app.fn_cambiar_guardia(uuid, uuid, jsonb, uuid, date)', '{authenticated}'),
     ('app.fn_deshacer_reactivacion(uuid, jsonb, uuid)', '{authenticated}'),
     ('app.fn_rechazar_solicitudes(uuid[], jsonb)', '{authenticated}'),

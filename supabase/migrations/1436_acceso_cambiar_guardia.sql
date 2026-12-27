@@ -1,4 +1,4 @@
--- 1602 · Acceso: el cambio de guardia de un residente vale desde las 07:00 siguientes, no desde hoy.
+-- 1436 · Acceso: el cambio de guardia de un residente vale desde las 07:00 siguientes, no desde hoy.
 -- Origen: PEDIDO 2026-12-27-120, cuarta vuelta aprobada por Ángel el 27-dic; docs/estado/modulos/acceso.md.
 --
 -- · fn_cambiar_guardia: hoy sigue en su guardia y desde el día de guardia siguiente está en la nueva; si su rotación aún no

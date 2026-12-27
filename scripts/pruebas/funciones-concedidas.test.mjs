@@ -54,7 +54,7 @@ const SIN_LLAMADA_EN_SRC = {
     "«Restablecer PIN» ya no existe (especificación de Acceso §7): Jefatura › Accesos lo retiró de " +
     "la interfaz; la función sigue concedida hasta que la transición retire las de 0802",
   fn_asignar_guardia:
-    "la app cambia la guardia con app.fn_cambiar_guardia (1602), que vale desde las 07:00 siguientes; " +
+    "la app cambia la guardia con app.fn_cambiar_guardia (1436), que vale desde las 07:00 siguientes; " +
     "queda concedida mientras se publica la versión nueva, para la anterior, y se retira en otra migración",
   fn_cargar_colegiada: MESA_RETIRO,
   fn_mover_colegiada: MESA_RETIRO,
