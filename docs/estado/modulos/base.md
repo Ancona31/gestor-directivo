@@ -83,7 +83,7 @@ Reparto confirmado por el Project Manager el 24-dic. `P` = `src/app/(personal)`,
 - **Trampa:** una prueba que siembra con `now()` puede pasar solo a cierta hora. Se comprueba con un Postgres aparte bajo `libfaketimeMT` (`FAKETIME=+13h`).
 - **321 (1407) y 336 (refuerzos de separación), unidos.** La 1488 avisa si una tarea programada no se corre en un solo servicio (`SIN_CORRER=3`).
   - Menor para mi siguiente PR: que la 1488 note también los filtros sobre `servicios` y de la colegiada que hoy no revisa.
-- **Revisiones hechas:** 322 y 324, unidos. El 321 local ya trae el 322.
+- **Revisiones hechas:** 322 y 324, unidos; 351 (0736eb82, Quirófano) pasa. El 321 local ya trae el 322.
 - **314, unido.** Sus menores:
   - **PR 333, pedido 119, urgente** (`base/menor-programar-una-vez`, carpeta `direccion`): «Programar» toma siempre a la última elegida y suelta a la anterior, aunque Mi servicio ya estuviera abierto (Next conserva la pantalla armada). `MiServicioConectado` cuenta cada llegada; las dos vistas se ponen al día con ella. Prueba nueva `e2e/programar-la-ultima.spec.ts`: computadora, iPad acostado y de pie, y teléfono. Lo revisa Rendimiento; Quirófano comprueba que no cambie nada más. Avisar al PM en verde.
     - Pedido del PM (04:50): también si ya estaba abierto, y desde Solicitudes, el censo o un enlace; probar en computadora, iPad y teléfono, con «atrás» y con otra persona a la vez. Quirófano no la toca.
