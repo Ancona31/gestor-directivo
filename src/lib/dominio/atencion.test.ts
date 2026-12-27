@@ -4,6 +4,7 @@ import {
   errorDelHorario,
   esRutaTele,
   leerAtencion,
+  porMedico,
   leerTele,
   limpiarAnuncio,
   mensajeDeFabrica,
@@ -166,6 +167,46 @@ describe("el jefe", () => {
       turnos: [{ numero: 1, fueraDeCupo: true, llamado: null }],
     });
     expect(leerAtencion({ ...lunes }).avisoMin).toBe(20);
+  });
+
+  it("las quejas: folio, cuántas de cada médico y la solicitud mientras abre", () => {
+    const q = (numero: number, m: string, x: object = {}) => ({
+      ...{
+        id: `q${numero}`,
+        numero,
+        fecha: "2026-12-28",
+        texto: "x",
+        medico: m,
+        medico_id: m,
+      },
+      ...{ nombre: "María Prueba Sol", nss: "0000000014", agregado: null, telefono: null, ...x },
+    });
+    const { quejas } = leerAtencion(
+      {
+        quejas: {
+          anio: 2026,
+          total: 40,
+          desde: "2026-12-01",
+          primera: null,
+          mes: [
+            q(3, "Beto", { motivo: "Otra opinión", version_clave: 1 }),
+            q(2, "Ana", { motivo: "Otra opinión", version_clave: null }),
+            q(1, "Beto"),
+          ],
+        },
+      },
+      (id) => `t-${id}`,
+    );
+    expect(quejas.mes.map((x) => [x.folio, x.solicitud])).toEqual([
+      ["2026-3", "t-q3"],
+      ["2026-2", null],
+      ["2026-1", null],
+    ]);
+    expect([quejas.desde, quejas.primera]).toEqual(["2026-12-01", null]);
+    expect(porMedico(quejas.mes).map((m) => [m.medico, m.cuantas])).toEqual([
+      ["Beto", 2],
+      ["Ana", 1],
+    ]);
   });
 
   it("resume el horario", () => {

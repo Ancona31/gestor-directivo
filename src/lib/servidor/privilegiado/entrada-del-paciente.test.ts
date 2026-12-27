@@ -56,7 +56,11 @@ describe("la entrada del paciente (1439)", () => {
         atencion_contacto: { estado: "listo" },
         atencion_escribir: { estado: "listo", turno: 3 },
         atencion_turno_incapacidad: { estado: "listo", turno: 4 },
+        atencion_turno_queja: { estado: "listo", turno: 5 },
         atencion_comprobante: { estado: "listo" },
+        atencion_queja: { estado: "listo", id: OTRO },
+        atencion_su_queja: { id: OTRO, anio: 2026, numero: 7, medico: "Dr. P" },
+        atencion_cambio_de_medico: { estado: "listo" },
       }[nombre],
     }));
     return () => {
@@ -194,6 +198,74 @@ describe("la entrada del paciente (1439)", () => {
     expect(llamadas("atencion_comprobante").at(-1).p_id).toBe(OTRO);
     await pedir({ que: "comprobante", token, sesion, tipo: "st2", datos });
     expect(llamadas("atencion_comprobante")).toHaveLength(3);
+  });
+
+  it("Queja: el servidor dice con el QR de qué día llegó y la base decide", async () => {
+    const { token, sello } = await delQr(CANAL, HOY);
+    const ayer = await delQr(CANAL, "2026-12-27");
+    const queja = { que: "queja", token, medico: OTRO, texto: "No me explicó" } as const;
+    const dia = () => llamadas("atencion_queja").at(-1).p_dia;
+    const deBase = rpc.getMockImplementation()!;
+    const con = (data: object) =>
+      rpc.mockImplementation(async (n: string) =>
+        n === "atencion_queja" ? { data, error: null } : deBase(n),
+      );
+    // Ni la dirección fija ni la que se guardó de ayer.
+    con({ estado: "qr" });
+    for (const viejo of [null, ayer.sello, "inventado"]) {
+      const r = await pedir({ ...queja, sesion: (await entrar(token, viejo)).sesion });
+      expect([dia(), r.hecho, r.error]).toEqual([
+        null,
+        undefined,
+        expect.stringContaining("QR de hoy"),
+      ]);
+      expect(r.lo).toMatchObject({ inicio: { queja: null } });
+    }
+    // La página que se quedó abierta desde ayer: va con su día, no con el de hoy.
+    const abierta = (await entrar(token, sello)).sesion;
+    base = { ...base, hoy: "2026-12-29" };
+    expect((await pedir({ ...queja, sesion: abierta })).error).toContain("QR de hoy");
+    expect(dia()).toBe(HOY);
+    base = { ...base, hoy: HOY };
+    con({ estado: "ya" });
+    expect((await pedir({ ...queja, sesion: abierta })).error).toContain("Hoy ya recibimos");
+  });
+
+  it("Queja: su turno y el cambio son de la que mandó, sin decirle el folio", async () => {
+    const { token, sello } = await delQr(CANAL, HOY);
+    const queja = { que: "queja", token, medico: OTRO, texto: "No me explicó" } as const;
+    const cambio = { que: "cambio", token, texto: "Quiero otra opinión" } as const;
+    const { sesion: sala } = await entrar(token, sello);
+    await pedir({ ...cambio, sesion: sala });
+    await pedir({ que: "turno", token, sesion: sala, opcion: "queja" });
+    await pedir({ ...queja, sesion: null });
+    for (const nada of ["atencion_cambio_de_medico", "atencion_turno_queja", "atencion_queja"])
+      expect(llamadas(nada)).toEqual([]);
+
+    const r = await pedir({ ...queja, sesion: sala });
+    expect(r.hecho).toBe(true);
+    expect(llamadas("atencion_queja")).toMatchObject([
+      { p_persona: PERSONA, p_medico: OTRO, p_dia: HOY },
+    ]);
+    const suya = (x: typeof r) => (x.lo.estado === "abierta" ? x.lo.inicio?.queja : undefined);
+    expect(suya(r)).toEqual({ medico: "Dr. P", cambio: false, solicitud: null });
+    const { sesion } = r;
+    await pedir({ que: "turno", token, sesion, opcion: "queja" });
+    expect(llamadas("atencion_turno_queja")).toMatchObject([{ p_queja: OTRO }]);
+    expect(llamadas("atencion_turno_incapacidad")).toHaveLength(0);
+    expect((await pedir({ ...cambio, sesion })).hecho).toBe(true);
+    const [c] = llamadas("atencion_cambio_de_medico");
+    expect(c).toMatchObject({ p_persona: PERSONA, p_queja: OTRO });
+    expect(c.p_hash).toMatch(/^\\x[0-9a-f]{64}$/);
+
+    // Sigue en esa pestaña, hasta que entre con otros datos o con el QR de otro día.
+    const abrir = { que: "abrir", token, sesion } as const;
+    expect(suya(await pedir({ ...abrir, sello: null }))).toBeTruthy();
+    expect(suya(await pedir({ ...abrir, sello }))).toBeTruthy();
+    expect(suya(await pedir({ que: "entrar", token, sesion, datos }))).toBeNull();
+    base = { ...base, hoy: "2026-12-29" };
+    const manana = await delQr(CANAL, "2026-12-29");
+    expect(suya(await pedir({ ...abrir, sello: manana.sello }))).toBeNull();
   });
 
   it("una dirección con otra forma no llega a la base; sin la clave del servidor no hay QR", async () => {
