@@ -337,3 +337,7 @@ Palabras de Ángel, en `docs/especificacion/origen/material-de-osteosintesis.md`
 - **Revisiones enviadas, las tres pasan:** 302 de Piso (`a75365e2`), arreglo del 315 (`6d7f0f8b`) y 318 (`619add1a`, con una menor: el botón del lado corta el final si el complemento está lleno). El 247 ya se cerró.
 - **Orden de Ángel (00:57):** el límite de uso ya no es motivo para pausar nada. Sigue: 320, 74, 113 y 105.
 - **El 74 lleva también** (PM, 01:01): `app.material_solicitado_de` no filtra por tipo y un laboratorio pedido sale en la ficha como «Material de osteosíntesis · Solicitado». Comprobarlo y corregirlo con su prueba en dos hospitales. No va en el 320.
+
+### 01:55 UTC del 27-dic
+- **74: PR 326** abierto en `4f713221` (1455 provisional), con `develop` al día. Pedida la revisión a Quirófano. Ya incluye el arreglo de `material_solicitado_de` (la 1318 había quitado el filtro por tipo) y anula los pedidos que nacieron de un laboratorio. Piso todavía no llama las piezas del egreso: desde su pantalla no se puede probar aún.
+- **Sigue el 113** en `/home/user/wt/v273b`.
