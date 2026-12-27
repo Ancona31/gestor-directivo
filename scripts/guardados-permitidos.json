@@ -245,3 +245,27 @@
       "fn_solicitar_urgencia",
       "fn_suspender"
     ],
+    "acceso": [
+      "fn_actualizar_envio",
+      "fn_cambiar_pin",
+      "fn_definir_pin",
+      "fn_desbloquear_con_pin",
+      "fn_desbloquear_pin",
+      "fn_desbloquear_piso",
+      "fn_guardar_apariencia",
+      "fn_olvide_con_passkey",
+      "fn_quitar_espera_colegiada",
+      "fn_quitar_foto",
+      "fn_quitar_logo",
+      "fn_registrar_logo",
+      "fn_restablecer_pin",
+      "fn_turno_jefe"
+    ]
+  },
+  "directas": {
+    "src/lib/datos/jefatura/acceso.ts": 2,
+    "src/lib/datos/jefatura/configuracion.ts": 1,
+    "src/lib/datos/jefatura/plantilla.ts": 2,
+    "src/lib/servidor/acceso-personal.ts": 2
+  }
+}
