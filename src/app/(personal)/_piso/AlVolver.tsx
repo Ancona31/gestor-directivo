@@ -2,7 +2,8 @@
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useTransition } from "react";
-import { anotarLlegada, releer } from "@/lib/navegacion/direccion-de-la-pantalla";
+import { anotarLlegada, releer, yaSeLeyo } from "@/lib/navegacion/direccion-de-la-pantalla";
+import { sinRed } from "@/lib/navegacion/sin-red";
 import { RUTA_VERSION } from "@/lib/navegacion/version-nueva";
 import { empezarActualizacion } from "./actualizando";
 import { hayEnVivo } from "./useEnVivo";
@@ -37,16 +38,19 @@ export function AlVolver() {
     if (!anotarLlegada()) return;
     const fin = empezarActualizacion();
     terminar.current = fin;
-    const desde = Date.now();
+    let desde = Date.now();
     let vigente = true;
     let t: ReturnType<typeof setTimeout>;
     const mirar = async () => {
       if (hayEnVivo()) return fin();
       // Next no la tenía guardada y la está pidiendo: al llegar se sabe si tiene en vivo.
-      if (llegando() && Date.now() - desde < TOPE_LLEGANDO_MS) {
+      const falta = llegando();
+      if (falta && sinRed()) desde = Date.now();
+      if (falta && Date.now() - desde < TOPE_LLEGANDO_MS) {
         t = setTimeout(mirar, LLEGANDO_MS);
         return;
       }
+      if (yaSeLeyo()) return fin();
       const conexion = await hayConexion();
       if (!vigente) return;
       if (conexion) iniciar(() => void releer(router));

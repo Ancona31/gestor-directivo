@@ -35,6 +35,7 @@ import {
   type PendienteAbierto,
   type RenglonHistorial,
 } from "@/lib/dominio/censo";
+import { yaEgreso } from "@/lib/dominio/pase/en-vivo";
 import { accionDeRenglon, cuandoCorto, ordenarPendientesDelPase } from "@/lib/dominio/pase/pase";
 import { useEnCaminoDe } from "../../_piso/en-camino";
 import { envioSimple } from "../../_piso/Ficha";
@@ -89,6 +90,7 @@ function useFilas(p: PacienteDelCenso, raiz: RefObject<HTMLElement | null>) {
 export function SeccionPendientes({
   p,
   actual,
+  egresado,
   conTitulo,
   alAbrirFicha,
   alAgregar,
@@ -101,6 +103,8 @@ export function SeccionPendientes({
   p: PacienteDelCenso;
   /** La tarjeta de en medio (las de los lados no reciben foco ni piden su historial). */
   actual: boolean;
+  /** Egresó mientras se veía: ya no se le agrega nada, y lo escrito se queda. */
+  egresado: boolean;
   /** «Pendientes · N» arriba (cuando no hay pestañas). */
   conTitulo: boolean;
   alAbrirFicha: () => void;
@@ -165,7 +169,7 @@ export function SeccionPendientes({
           ))}
         </ul>
       )}
-      <AgregarEnLinea p={p} actual={actual} alMasOpciones={alAgregar} />
+      <AgregarEnLinea p={p} actual={actual} egresado={egresado} alMasOpciones={alAgregar} />
       {actual ? <HechoDesdeElPase p={p} ahora={ahora} hoy={hoy} zona={zona} /> : null}
       <HojaPendienteAbierto
         p={p}
@@ -403,10 +407,12 @@ function RenglonDelPase({
 function AgregarEnLinea({
   p,
   actual,
+  egresado,
   alMasOpciones,
 }: {
   p: PacienteDelCenso;
   actual: boolean;
+  egresado: boolean;
   alMasOpciones: (texto: string) => void;
 }) {
   const piso = usePiso();
@@ -415,7 +421,7 @@ function AgregarEnLinea({
   const [error, setError] = useState<string | null>(null);
   const limpio = texto.trim();
   function agregar() {
-    if (!limpio || guardando) return;
+    if (!limpio || guardando || egresado) return;
     // El médico de base pide a su nombre y asigna: la hoja completa (con «Para»).
     if (piso.rol === "medico_base") {
       alMasOpciones(limpio);
@@ -468,20 +474,21 @@ function AgregarEnLinea({
         />
         <button
           type="submit"
-          disabled={!limpio || guardando}
+          disabled={!limpio || guardando || egresado}
           tabIndex={actual ? 0 : -1}
           className="boton-resorte min-h-8 shrink-0 rounded-full bg-acento-solido px-3 text-pie font-semibold text-sobre-acento disabled:bg-relleno-fuerte disabled:text-texto-terciario"
         >
           {guardando ? "Guardando…" : "Agregar"}
         </button>
       </form>
-      {error ? (
+      {error || (egresado && texto) ? (
         <p role="alert" className="px-1 text-pie text-rojo-texto">
-          {error}
+          {egresado ? `${yaEgreso(p.paciente.nombre)} Lo escrito no se guardó.` : error}
         </p>
       ) : null}
       <button
         type="button"
+        disabled={egresado}
         tabIndex={actual ? 0 : -1}
         onClick={() => {
           alMasOpciones(limpio);
