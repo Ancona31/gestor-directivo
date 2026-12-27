@@ -53,6 +53,8 @@ export interface Quien {
   tipo?: "jefe" | "medico_base" | "residente" | null;
   /** Teléfono o computadora propia (enlace personal): tiene "Mi acceso" (PIN y dispositivos). */
   miAcceso: boolean;
+  /** La computadora del piso: lleva «Terminar» en la barra lateral. */
+  compartida?: boolean;
   /** Su foto de perfil (URL firmada de vida corta, 0809), para la barra lateral; null sin foto. */
   foto?: string | null;
 }
@@ -104,6 +106,7 @@ export const leerQuien = cache(async (): Promise<Quien> => {
         ? data.tipo
         : null,
     miAcceso: captura.tipo === "dispositivo" && captura.sesion.nombre_fijo,
+    compartida: captura.tipo === "dispositivo" && captura.sesion.compartida,
   };
 });
 

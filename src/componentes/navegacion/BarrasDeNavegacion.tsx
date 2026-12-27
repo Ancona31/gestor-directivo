@@ -61,7 +61,7 @@ export function BarrasDeNavegacion({ datos }: { datos: Promise<LoAnunciado | nul
       />
       {persona.esJefe ? <BarraSuperior activo={activo} fecha={actual.fecha} /> : null}
       {conPildora(pildoraDeRuta(activo), persona.esJefe) ? (
-        <PildoraBloque activo={activo} personal={!persona.esJefe} />
+        <PildoraBloque activo={activo} personal={persona.esJefe ? null : persona} />
       ) : null}
     </div>
   );

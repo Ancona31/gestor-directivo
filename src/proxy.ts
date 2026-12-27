@@ -93,8 +93,11 @@ export async function proxy(request: NextRequest) {
   )
     for (const [nombre, valor] of Object.entries(CABECERAS_SIN_RASTRO))
       respuesta.headers.set(nombre, valor);
-  // La de la programación solo se abre como página, nunca dentro de otra.
-  if (esRutaDiaPublico(request.nextUrl.pathname))
+  // Solo se abren como página, nunca dentro de otra.
+  if (
+    esRutaDiaPublico(request.nextUrl.pathname) ||
+    esRutaProgramacionPublica(request.nextUrl.pathname)
+  )
     for (const [nombre, valor] of Object.entries(CABECERAS_SIN_MARCO))
       respuesta.headers.set(nombre, valor);
   return respuesta;
@@ -553,6 +556,6 @@ export const config = {
     "/((?!_next/static|_next/image|api/|e/|favicon.ico|.*\\.[a-zA-Z0-9]+$).*)",
     // Las pantallas con sesión, siempre, aunque su dirección lleve un punto: una por carpeta de
     // `(personal)` (lo cuida proxy.test.ts).
-    "/(bienvenida|censo|colegiada|configuracion|desbloquear|elige-nombre|hoy|inicio|jefatura|mas|mi-acceso|pendientes|proteger|proveedor|quirofano|tema)/:path*",
+    "/(administrativo|bienvenida|censo|colegiada|configuracion|desbloquear|elige-nombre|hoy|inicio|jefatura|mas|mi-acceso|pendientes|proteger|proveedor|quirofano|tema)/:path*",
   ],
 };

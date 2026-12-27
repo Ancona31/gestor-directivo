@@ -1,5 +1,6 @@
 import {
   padreDeRuta,
+  RUTA_CALENDARIO,
   RUTA_CIERRE,
   RUTA_ENTREGAS_ANTERIORES,
   RUTA_INICIO_JEFE,
@@ -35,6 +36,7 @@ const CON_MARCO = [
   RUTA_MAS,
   RUTA_MODO_PENDIENTES,
   `${RUTA_QUIROFANO}*`,
+  RUTA_CALENDARIO,
   `${RUTA_CONFIGURACION}*`,
   `${RUTA_CENSOS_ANTERIORES}*`,
   // Las pantallas de antes, con su ruta: sus embudos (alta, ausencia) van a pantalla completa.
@@ -79,7 +81,7 @@ const SIN_PILDORA = [
 ];
 
 /**
- * Quién tiene la píldora de módulos en el teléfono: «todos» (Quirófano: sirve para regresar a Piso),
+ * Quién tiene la píldora de módulos en el teléfono: «todos» (Quirófano y Administrativo: sirve para regresar a Piso),
  * «jefe», o null si ahí va «‹ volver». Nunca las dos cosas: comparten el lugar.
  */
 export function pildoraDeRuta(ruta: string): "todos" | "jefe" | null {
@@ -88,7 +90,7 @@ export function pildoraDeRuta(ruta: string): "todos" | "jefe" | null {
   // La Colegiada es una pestaña de Quirófano: lleva la píldora aunque tenga padre.
   if (padreDeRuta(r) && r !== RUTA_QUIROFANO_COLEGIADA) return null;
   const vista = vistaDeRuta(r);
-  return vista.tipo === "bloque" && vista.bloque.clave === "quirofano" ? "todos" : "jefe";
+  return vista.tipo === "bloque" && vista.bloque.clave !== "piso" ? "todos" : "jefe";
 }
 
 /** ¿Esta persona ve la píldora aquí? `esJefe` null: todavía no se sabe quién es. */

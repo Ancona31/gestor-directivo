@@ -1304,6 +1304,27 @@
   left: calc(env(safe-area-inset-left, 0px) + 0.625rem);
 }
 
+/* «Terminar» de la computadora del piso va en la barra lateral; flota solo donde la barra no se ve. */
+@media (width >= 48rem) {
+  :root:has([data-terminar-en-barra]):not(:has([data-pase-telefono])) [data-terminar-flotante] {
+    display: none;
+  }
+}
+@media (width >= 48rem) and (height >= 500px) {
+  :root:has([data-terminar-en-barra]) [data-terminar-flotante] {
+    display: none;
+  }
+}
+/* Ventana ancha y muy baja: el pase esconde la barra. El que flota tiene su lugar junto a «Censo». */
+@media (width >= 48rem) and (height < 500px) {
+  :root:has([data-terminar-flotante]) [data-pase-telefono] > :first-child {
+    padding-right: 8.5rem;
+  }
+  :root:has([data-pase-telefono]) [data-terminar-flotante] {
+    top: calc(var(--zona-superior) + 0.25rem);
+  }
+}
+
 /* La barra de módulos es una sola, fija, en el layout: cada pantalla solo le deja su lugar.
    Computadora y tableta: con jefatura, 3.375rem arriba (con el rol ya sabido, también mientras la
    pantalla carga, aunque ella todavía no sepa quién mira). Teléfono: el hueco de la píldora, de su

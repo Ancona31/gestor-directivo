@@ -7,6 +7,7 @@ import {
   buscarEnSistemas,
   cambiarPieza,
   cargaDePedido,
+  diferenciaConLoMandado,
   comoSistema,
   completarConSistema,
   faltaParaPedir,
@@ -547,5 +548,55 @@ describe("dos personas cambian el pedido (1387)", () => {
     });
     expect(r.choque).toMatchObject({ datos: [{ ahora: "2. PFN: confirmada" }] });
     expect(r.tuyo).toBe("1. DHS: confirmada");
+  });
+});
+
+describe("lo que se armó en un formulario contra el pedido que hay", () => {
+  const pieza = (clave: string, mas: object = {}) => ({
+    tipo: "pieza" as const,
+    clave,
+    medida: null,
+    cantidad: 1,
+    complemento: null,
+    ...mas,
+  });
+  const [A, B] = ["060.725.6609", "060.899.1808"];
+  const carga = {
+    opciones: [
+      { sistema_id: "s1", renglones: [pieza(A), pieza(B, { complemento: "36,0 mm" })] },
+      { sistema_id: null, renglones: [{ tipo: "juego" as const, juego_id: "j1" }] },
+    ],
+    observaciones: "Traer motor",
+  };
+  const hay = (renglones: object[], mas: object = {}) =>
+    pedidoDe({
+      observaciones: "Traer  motor ",
+      opciones: [
+        { id: "1", orden: 1, sistema_id: "s1", renglones },
+        { id: "2", orden: 2, renglones: [{ tipo: "juego", juego_id: "j1" }] },
+      ],
+      ...mas,
+    });
+  const mismas = [pieza(B, { complemento: "36.0mm" }), pieza(A)];
+
+  it("es el mismo aunque cambie el orden de las piezas o cómo se escribió la medida", () => {
+    expect(diferenciaConLoMandado(hay(mismas), carga)).toBeNull();
+  });
+  it.each([
+    ["una pieza menos", [mismas[0]]],
+    ["otra cantidad", [mismas[0], pieza(A, { cantidad: 2 })]],
+    ["sin cantidad", [mismas[0], pieza(A, { cantidad: null })]],
+    ["otra medida", [pieza(B, { complemento: "38 mm" }), mismas[1]]],
+  ])("es otro con %s", (_, renglones) => {
+    expect(diferenciaConLoMandado(hay(renglones), carga)).toBe("opciones");
+  });
+  it("es otro con otro sistema, otro orden de opciones u otras observaciones", () => {
+    const p = hay(mismas);
+    const [una, dos] = p.opciones;
+    expect(
+      diferenciaConLoMandado({ ...p, opciones: [{ ...una, sistemaId: "s2" }, dos] }, carga),
+    ).toBe("opciones");
+    expect(diferenciaConLoMandado({ ...p, opciones: [dos, una] }, carga)).toBe("opciones");
+    expect(diferenciaConLoMandado({ ...p, observaciones: null }, carga)).toBe("observaciones");
   });
 });

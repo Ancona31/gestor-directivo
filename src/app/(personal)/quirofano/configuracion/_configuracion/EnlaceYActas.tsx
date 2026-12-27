@@ -2,17 +2,18 @@
 
 import { useState } from "react";
 import { HojaImprimirPDF } from "@/componentes/impresion/HojaImprimirPDF";
-import { Alerta, Boton, Icono, Interruptor } from "@/componentes/ui";
+import { Boton, Icono } from "@/componentes/ui";
 import { ElegirFotoOPdf } from "@/componentes/fotos/ElegirFotoOPdf";
 import { RecorteDocumento } from "@/componentes/fotos/RecorteDocumento";
-import { BotonesEnlace } from "@/componentes/quirofano/CompartirEnlace";
+import { DireccionCorta } from "@/componentes/quirofano/mesa/oficial/DireccionCorta";
+import { HojaCompartir } from "@/componentes/quirofano/mesa/oficial/HojaCompartir";
 import type { Actas, ResumenActa } from "@/lib/datos/quirofano/colegiada-directorio";
 import {
   momentoLargo,
   problemaFotoActa,
   textoSemana,
-  type EstadoEnlace,
 } from "@/lib/dominio/quirofano/acta-colegiada";
+import type { EnlaceDia } from "@/lib/dominio/quirofano/mesa/enlace-dia";
 import { noSabemosSi } from "@/lib/dominio/quirofano/mesa/textos";
 import { crearClaves } from "@/componentes/quirofano/mesa/claves";
 import { TITULO_RECORTE, modoDeRecorteQuirofano } from "@/lib/dominio/quirofano/recorte-fotos";
@@ -20,8 +21,6 @@ import { comprimirFoto } from "@/lib/archivos/comprimir";
 import { subirConProgreso } from "@/app/(personal)/_piso/subida";
 import {
   confirmarFotoActaAccion,
-  enlacePublicoAccion,
-  envioAutomaticoAccion,
   generarAnexoAccion,
   leerActasAccion,
   prepararFotoActaAccion,
@@ -37,9 +36,9 @@ import "./personas.css";
  * Enlace público y actas de la colegiada (E4C; especificación §6.5–§6.7; maqueta
  * quirofano-colegiada.html, `cfgPub` y `vActa`).
  *
- *  - Enlace público (solo el moderador): copiar, encender o apagar, cambiar y «Enviar solo al
- *    cerrar». Antes del cierre el enlace no muestra nada. La app solo comparte el enlace: no envía
- *    nada a PHEDS ni a ningún sistema del IMSS.
+ *  - Enlace público (solo el moderador): siempre el mismo (1415); se comparte, se enciende o apaga y se
+ *    cambia en la misma hoja que la programación (`HojaCompartir`). Antes del cierre el enlace no muestra
+ *    nada. La app solo comparte el enlace: no envía nada a PHEDS ni a ningún sistema del IMSS.
  *  - Actas: cada una se guardó tal como se generó al cerrar; se imprime y se firma a mano. El
  *    moderador genera el anexo con los cambios posteriores y sube (opcional) la foto del acta
  *    firmada. Quien ve la colegiada las imprime.
@@ -54,27 +53,16 @@ export function EnlaceYActas({
   actas: actasIniciales,
   zona,
 }: {
-  /** El enlace de la colegiada vigente; null si quien mira no modera o no hay colegiada. */
-  enlace: EstadoEnlace | null;
+  /** Null si quien mira no modera o no se pudo leer. */
+  enlace: EnlaceDia | null;
   actas: Actas | null;
   zona: string | null;
 }) {
   const [enlace, setEnlace] = useState(enlaceInicial);
   const [actas, setActas] = useState(actasIniciales);
   const { avisar, aviso } = useAviso();
-  const [ocupado, setOcupado] = useState(false);
-  const [cambiar, setCambiar] = useState(false);
-
-  async function accionEnlace(accion: "crear" | "cambiar" | "apagar", exito: string) {
-    if (!enlace) return;
-    setOcupado(true);
-    const r = await enlacePublicoAccion(enlace.cicloId, accion).catch(fallaDeAccion);
-    setOcupado(false);
-    if (!r?.ok)
-      return avisar({ titulo: r?.error ?? "No se pudo. Vuelve a intentarlo.", tono: "rojo" });
-    setEnlace(r.enlace);
-    avisar({ titulo: exito });
-  }
+  /** Cada vez que se abre lee cómo está ahora. */
+  const [compartir, setCompartir] = useState(0);
 
   async function recargarActas() {
     const a = await leerActasAccion().catch(fallaDeAccion);
@@ -90,112 +78,46 @@ export function EnlaceYActas({
           <div className="cq-grupo" data-enlace-publico="">
             <div className="cq-fila">
               <span className="cq-k">
-                Enlace de esta colegiada
-                <small className="ea-url">
-                  {enlace.url
-                    ? // Cada tramo (hasta su «/») va entero: el enlace se corta en las diagonales, no a
-                      // media palabra.
-                      enlace.url.split(/(?<=\/)(?=[^/])/).map((tramo, i) => (
-                        <span key={i} className="ea-tramo">
-                          {tramo}
-                        </span>
-                      ))
-                    : enlace.sinCopia
-                      ? "Activo, pero ya no se puede volver a copiar: cámbialo para tener uno nuevo"
-                      : "Apagado: nadie puede abrirlo"}
+                {!enlace.visto
+                  ? "Aún no se crea"
+                  : enlace.apagado
+                    ? "Apagado"
+                    : "Encendido, siempre el mismo"}
+                <small className={enlace.url ? "po-url" : undefined}>
+                  {enlace.url ? (
+                    <DireccionCorta url={enlace.url} />
+                  ) : !enlace.visto ? (
+                    enlace.deSemana ? (
+                      "El que se repartió para la semana sigue abriendo hasta que termina. Compártelo y cámbialo para que deje de servir"
+                    ) : (
+                      "Se crea al compartirlo o al cerrar la colegiada"
+                    )
+                  ) : enlace.apagado ? (
+                    "Nadie puede abrirlo"
+                  ) : (
+                    "Ya no se puede volver a copiar: cámbialo por otro para compartirlo"
+                  )}
                 </small>
               </span>
-              {enlace.url ? (
-                <BotonesEnlace
-                  url={enlace.url}
-                  alAviso={(titulo, tono = "verde") => avisar({ titulo, tono })}
-                />
-              ) : null}
-            </div>
-            <div className="cq-fila">
-              <span className="cq-k">
-                Enlace activo
-                <small>Apágalo y deja de abrir para todos</small>
-              </span>
-              <Interruptor
-                etiquetaAccesible="Enlace activo"
-                checked={Boolean(enlace.url || enlace.sinCopia)}
-                disabled={ocupado || enlace.caducado}
-                onChange={(e) =>
-                  void (e.currentTarget.checked
-                    ? accionEnlace("crear", "El enlace público está activo.")
-                    : accionEnlace("apagar", "Enlace apagado: ya no abre para nadie."))
-                }
-              />
-            </div>
-            <button
-              type="button"
-              className="cq-fila ea-tap"
-              disabled={ocupado || enlace.caducado}
-              onClick={() => setCambiar(true)}
-            >
-              <span className="cq-k">
-                Cambiar enlace
-                <small>Crea uno nuevo; el anterior deja de funcionar</small>
-              </span>
-              <Icono nombre="chevron-derecha" tamano={16} />
-            </button>
-            <div className="cq-fila">
-              <span className="cq-k">
-                Enviar solo al cerrar la colegiada
-                <small>
-                  {enlace.destinatarios === 1
-                    ? "1 persona lo recibe por correo o Telegram"
-                    : `${enlace.destinatarios} personas lo reciben por correo o Telegram`}
-                </small>
-              </span>
-              <Interruptor
-                etiquetaAccesible="Enviar solo al cerrar la colegiada"
-                checked={enlace.envioAutomatico}
-                disabled={ocupado}
-                onChange={(e) => {
-                  const v = e.currentTarget.checked;
-                  setEnlace({ ...enlace, envioAutomatico: v });
-                  void envioAutomaticoAccion(v)
-                    .catch(fallaDeAccion)
-                    .then((r) => {
-                      if (!r?.ok) {
-                        setEnlace((x) => (x ? { ...x, envioAutomatico: !v } : x));
-                        if (r) avisar({ titulo: r.error, tono: "rojo" });
-                      }
-                    });
-                }}
-              />
+              <Boton
+                variante="tintado"
+                tamano="compacto"
+                icono="compartir"
+                onClick={() => setCompartir((n) => n + 1)}
+                data-abrir-compartir=""
+              >
+                {enlace.visto && !enlace.url ? "Ver opciones" : "Compartir"}
+              </Boton>
             </div>
           </div>
           <Pie>
-            {enlace.cerrada
-              ? "Ya muestra la programación autorizada. "
-              : "Antes del cierre solo dice que aún no está autorizada. "}
-            Se renueva cada colegiada y caduca sola al terminar la semana. No pide cuenta ni clave,
-            es de solo lectura y no aparece en buscadores. Quien lo tenga ve nombres, NSS y
-            diagnósticos. La app solo comparte el enlace; no envía nada a otros sistemas.
+            Enseña las semanas autorizadas hasta que terminan; antes del cierre no muestra nada. No
+            pide cuenta ni clave, es de solo lectura y no aparece en buscadores. Quien lo tenga ve
+            nombres, NSS y diagnósticos. La app no envía nada a otros sistemas.
           </Pie>
-          <Alerta
-            abierto={cambiar}
-            alCerrar={() => setCambiar(false)}
-            icono="repetir"
-            titulo="¿Cambiar el enlace?"
-            mensaje="El enlace que ya compartiste deja de abrir. Comparte el nuevo."
-            acciones={[
-              { etiqueta: "Cancelar", estilo: "cancelar", alElegir: () => setCambiar(false) },
-              {
-                etiqueta: "Cambiar",
-                alElegir: () => {
-                  setCambiar(false);
-                  void accionEnlace(
-                    "cambiar",
-                    "Enlace nuevo creado. El anterior dejó de funcionar.",
-                  );
-                },
-              },
-            ]}
-          />
+          {compartir ? (
+            <HojaCompartir key={compartir} que="colegiada" alCambiar={setEnlace} />
+          ) : null}
         </>
       ) : null}
 

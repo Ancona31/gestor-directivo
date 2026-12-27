@@ -13,6 +13,7 @@ import {
   ordenarRotacion,
   renombrarGuardia,
   sesionDeJefe,
+  turnoFueraDeCupo,
   type SesionJefe,
 } from "./operaciones";
 
@@ -307,20 +308,59 @@ describe("casos de uso de la jefatura", () => {
     expect(await ordenarRotacion(s, ["b", "a"], lo)).toEqual(choca);
   });
 
-  it("el choque de versión de la configuración falla y pide refrescar", async () => {
-    const { s, from } = sesionFalsa({
-      filas: [
-        { data: { umbrales: {}, turnos_atencion: {}, camas_censables: 30 }, error: null },
-        { data: null, error: null },
+  it("la configuración manda solo lo que se tocó, con lo visto, y dice qué reemplazó", async () => {
+    const hecho = { igual: false, antes: { camas: 30 } };
+    const { s, rpc, from } = sesionFalsa({ rpc: { data: hecho, error: null } });
+    const lo = { visto: congelar({ camas: 30 }), clave: CLAVE };
+    expect(await guardarConfiguracion(s, { camas: 32 }, lo)).toEqual({
+      resultado: { ok: true, valor: hecho },
+      refrescar: true,
+    });
+    expect(rpc.mock.calls).toEqual([
+      [
+        "fn_configurar_servicio",
+        { p_nuevo: { camas: 32 }, p_visto: { camas: 30 }, p_clave: CLAVE },
       ],
+    ]);
+    expect((await guardarConfiguracion(s, { camas: 0 }, lo)).resultado.ok).toBe(false);
+    expect(rpc).toHaveBeenCalledTimes(1);
+    expect(from).not.toHaveBeenCalled();
+  });
+
+  it("si otra persona cambió ese dato, la configuración trae el choque o, sin dato, lo dice", async () => {
+    const lo = { visto: congelar({ camas: 30 }), clave: CLAVE };
+    const dato = { dato: "camas", ahora: 28, por: null, en: "2026-12-26T10:00:00Z" };
+    const choca = (hint: string, details: string) =>
+      guardarConfiguracion(
+        sesionFalsa({ rpc: { data: null, error: { code: "PT409", message: "x", hint, details } } })
+          .s,
+        { camas: 32 },
+        lo,
+      );
+    const error = "Alguien cambió esto al mismo tiempo. Se recargó: revisa y vuelve a intentarlo.";
+    expect(await choca("dato_cambio", JSON.stringify({ datos: [dato] }))).toEqual({
+      resultado: { ok: false, error, choque: { tipo: "cambio", datos: [dato] } },
+      refrescar: true,
     });
-    const r = await guardarConfiguracion(s, 4, { tipo: "camas", valor: 32 });
-    expect(r.refrescar).toBe(true);
-    expect(r.resultado).toEqual({
-      ok: false,
-      error: "Alguien cambió esto al mismo tiempo. Se recargó: revisa y vuelve a intentarlo.",
+    expect(await choca("conflicto_version", "")).toEqual({
+      resultado: { ok: false, error, viejo: true },
+      refrescar: true,
     });
-    expect(from).toHaveBeenCalledWith("configuracion_servicio");
+  });
+
+  it("el turno fuera de cupo lleva el nombre limpio y su clave", async () => {
+    const { s, rpc } = sesionFalsa({
+      rpc: { data: { numero: 7, fuera_de_cupo: true }, error: null },
+    });
+    expect((await turnoFueraDeCupo(s, " Paciente  de Prueba ", "duda", CLAVE)).resultado).toEqual({
+      ok: true,
+      valor: { numero: 7, fueraDeCupo: true },
+    });
+    expect(rpc).toHaveBeenCalledWith("fn_turno_jefe", {
+      p_nombre: "Paciente de Prueba",
+      p_motivo: "duda",
+      p_clave: CLAVE,
+    });
   });
 
   it("sesionDeJefe devuelve null si la cuenta no se pudo leer", async () => {

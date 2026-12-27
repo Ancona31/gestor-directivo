@@ -55,7 +55,7 @@ describe("en qué pantallas van las barras", () => {
 });
 
 describe("la píldora del teléfono", () => {
-  it("con jefatura, en las raíces de cada módulo; sin ella, solo en Quirófano", () => {
+  it("con jefatura, en las raíces de cada módulo; sin ella, en Quirófano y Administrativo", () => {
     for (const r of ["/jefatura", "/hoy", "/censo", "/mas", "/configuracion", "/hoy/?a=1"])
       expect(pildoraDeRuta(r), r).toBe("jefe");
     for (const r of [
@@ -63,6 +63,7 @@ describe("la píldora del teléfono", () => {
       "/quirofano/colegiada",
       "/quirofano/solicitudes",
       "/quirofano/mas",
+      "/administrativo",
     ])
       expect(pildoraDeRuta(r), r).toBe("todos");
   });

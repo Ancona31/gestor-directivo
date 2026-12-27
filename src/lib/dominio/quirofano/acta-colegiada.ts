@@ -349,6 +349,14 @@ export function textoSemana(desde: string, hasta: string): string {
   return `semana del ${ini} al ${DIAS_SEMANA[h.getUTCDay()]} ${h.getUTCDate()} de ${MESES[h.getUTCMonth()]} de ${h.getUTCFullYear()}`;
 }
 
+/** «14 al 20 dic» · «28 dic al 3 ene»: para elegir la semana. */
+export function semanaCorta(desde: string, hasta: string): string {
+  const dia = (f: string) => Number(f.slice(8, 10));
+  const mes = (f: string) => MESES[Number(f.slice(5, 7)) - 1]?.slice(0, 3) ?? "";
+  const ini = mes(desde) === mes(hasta) ? dia(desde) : `${dia(desde)} ${mes(desde)}`;
+  return `${ini} al ${dia(hasta)} ${mes(hasta)}`;
+}
+
 /** Un instante en la hora de la unidad: «jueves 10 de diciembre de 2026, 13:42». */
 export function momentoLargo(instante: string, zona: string | null): string {
   if (!instante) return "";
@@ -535,69 +543,60 @@ export function estadoCaptura(
   return h === huellaCaptura(c) ? "ok" : "revisar";
 }
 
-/** Lo que llega de la página pública (`app.programacion_publica`, ya validado el token). */
+/** Una semana autorizada, como se ve en la página pública. */
+export interface SemanaPublica {
+  unidad: string;
+  zona: string | null;
+  desde: string;
+  hasta: string;
+  autorizadaEn: string;
+  autorizadaPor: string | null;
+  caducaEn: string;
+  salas: SalaTablero[];
+  turnos: TurnoTablero[];
+  cirugias: CirugiaColegiada[];
+  cambios: CambioPosterior[];
+}
+
+/**
+ * Lo que llega de la página pública (`app.programacion_publica`, ya validado el token). `huella`: con qué se
+ * compara lo que se enseña; `faltanMs`: hasta que termina la primera semana.
+ */
 export type ProgramacionPublica =
-  | { estado: "no_disponible" | "espera" | "sin_autorizar" }
-  | {
-      estado: "publicada";
-      unidad: string;
-      desde: string;
-      hasta: string;
-      zona: string | null;
-      autorizadaEn: string;
-      autorizadaPor: string | null;
-      caducaEn: string;
-      salas: SalaTablero[];
-      turnos: TurnoTablero[];
-      cirugias: CirugiaColegiada[];
-      cambios: CambioPosterior[];
-    };
+  | { estado: "no_disponible" | "espera" }
+  | { estado: "sin_autorizar"; huella: string }
+  | { estado: "publicada"; huella: string; faltanMs: number; semanas: SemanaPublica[] };
 
 export function programacionPublicaDeLaBase(datos: unknown): ProgramacionPublica {
   const d = obj(datos);
-  if (d.estado === "publicada") {
-    const t = tableroDeLaBase(d);
+  const huella = String(d.huella ?? "");
+  if (d.estado === "publicada")
     return {
       estado: "publicada",
-      unidad: String(d.unidad ?? ""),
-      desde: t.desde,
-      hasta: t.hasta,
-      zona: t.zona,
-      autorizadaEn: String(d.autorizada_en ?? ""),
-      autorizadaPor: txt(d.autorizada_por),
-      caducaEn: String(d.caduca_en ?? ""),
-      salas: t.salas,
-      turnos: t.turnos,
-      // Nada de cama en el enlace público aunque la base la mandara.
-      cirugias: t.cirugias.map((c) => ({ ...c, cama: null })),
-      cambios: lista(d.cambios).map(cambioDeLaBase),
+      huella,
+      faltanMs: Math.max(0, Number(d.faltan_ms) || 0),
+      semanas: lista(d.semanas).map((x) => {
+        const s = obj(x);
+        const t = tableroDeLaBase({ ...s, zona: d.zona });
+        return {
+          unidad: String(d.unidad ?? ""),
+          desde: t.desde,
+          hasta: t.hasta,
+          zona: t.zona,
+          autorizadaEn: String(s.autorizada_en ?? ""),
+          autorizadaPor: txt(s.autorizada_por),
+          caducaEn: String(s.caduca_en ?? ""),
+          salas: t.salas,
+          turnos: t.turnos,
+          // Nada de cama en el enlace público aunque la base la mandara.
+          cirugias: t.cirugias.map((c) => ({ ...c, cama: null })),
+          cambios: lista(s.cambios).map(cambioDeLaBase),
+        };
+      }),
     };
-  }
-  if (d.estado === "sin_autorizar" || d.estado === "espera") return { estado: d.estado };
+  if (d.estado === "sin_autorizar") return { estado: "sin_autorizar", huella };
+  if (d.estado === "espera") return { estado: "espera" };
   return { estado: "no_disponible" };
-}
-
-/** El enlace público de una colegiada como lo ve el moderador (privilegiado/enlace-colegiada.ts). */
-export interface EstadoEnlace {
-  cicloId: string;
-  cerrada: boolean;
-  caducado: boolean;
-  caducaEn: string;
-  envioAutomatico: boolean;
-  destinatarios: number;
-  /** El moderador lo apagó (hubo enlace y ninguno sigue vigente; 1007). */
-  apagado: boolean;
-  /** El enlace vigente (para copiar), o null si está apagado o no se ha creado. */
-  url: string | null;
-  /** Hay enlace pero esta pimienta ya no lo puede volver a armar: hay que cambiarlo. */
-  sinCopia: boolean;
-}
-
-/** Lo que el resumen del cierre sabe del enlace: su dirección o que el moderador lo apagó. */
-export interface EnlaceTrasCierre {
-  url: string | null;
-  /** El moderador lo apagó para esta colegiada: cerrar no lo vuelve a encender (1007). */
-  apagado: boolean;
 }
 
 /** La página pública del enlace (sin sesión): `/programacion/<token>`. */

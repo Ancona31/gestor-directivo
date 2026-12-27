@@ -153,6 +153,13 @@
   background: var(--color-superficie);
   box-shadow: 0 2px 6px var(--sombra-1);
 }
+.pp-semanas {
+  max-width: 100%;
+  margin: 10px 0 0;
+}
+.pp-semanas button {
+  flex: 1 1 auto;
+}
 .pp-dias {
   display: flex;
   align-items: center;

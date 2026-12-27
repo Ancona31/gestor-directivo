@@ -129,8 +129,9 @@ export async function agregarGrupos(
 export async function agregarClavesAGrupo(
   grupoId: unknown,
   claves: unknown,
+  clave: string,
 ): Promise<Resultado<GrupoContrato | null>> {
-  return conJefe((cliente) => casos.agregarClavesAGrupo(cliente, grupoId, claves));
+  return conJefe((cliente) => casos.agregarClavesAGrupo(cliente, grupoId, claves, clave));
 }
 
 /** Quitar un grupo del contrato (sus claves dejan de estar; nada se borra). */

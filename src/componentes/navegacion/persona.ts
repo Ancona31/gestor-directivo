@@ -8,6 +8,8 @@ export interface PersonaMarco {
   esJefe: boolean;
   /** Dispositivo propio: el renglón de la persona abre "Mi acceso". */
   miAcceso: boolean;
+  /** La computadora del piso: lleva «Terminar». */
+  compartida?: boolean;
   /** Tipo de personal (el modo pendientes es solo de residentes). */
   tipo?: "jefe" | "medico_base" | "residente" | null;
   /** Su foto de perfil (URL firmada de vida corta, 0809); sin ella, iniciales. */

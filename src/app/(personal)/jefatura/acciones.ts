@@ -12,11 +12,12 @@ import type {
   RotacionVista,
   SuplenciasVistas,
 } from "@/lib/dominio/guardado-personas";
+import type { DatosDelServicio } from "@/lib/dominio/configuracion";
 import type { ActividadSemanal } from "@/lib/dominio/plantilla";
 import * as casos from "@/lib/datos/jefatura/operaciones";
 import type {
+  AjusteGuardado,
   ArranqueVisto,
-  CambioConfig,
   ConLoVisto,
   DatosAltaBase,
   DatosAltaResidente,
@@ -86,7 +87,7 @@ export async function altaResidente(
   return entregar(await casos.altaResidente(s, d, clave));
 }
 
-// `guardarDatoDePersona` y `darDeBajaOReactivar` no se llaman como su caso de uso a propósito: Next saca
+// `guardarDatoDePersona`, `darDeBajaOReactivar`, `guardarAjustesDelServicio` y `darTurnoFueraDeCupo` no se llaman como su caso de uso a propósito: Next saca
 // el id de una acción de su nombre. Cuando cambian los argumentos cambia también el nombre, y así una
 // pestaña con la versión anterior recibe el aviso de versión nueva.
 
@@ -186,24 +187,25 @@ export async function ordenarRol(
 
 // ── Configuración del servicio ───────────────────────────────────────────────
 
-export async function guardarConfiguracion(
-  version: number,
-  cambio: CambioConfig,
-): Promise<Resultado<{ inverso: CambioConfig; version: number }>> {
+export async function guardarAjustesDelServicio(
+  nuevo: DatosDelServicio,
+  lo: ConLoVisto<DatosDelServicio>,
+): Promise<ResultadoConChoque<AjusteGuardado>> {
   const s = await jefe();
   if ("ok" in s) return s;
-  return entregar(await casos.guardarConfiguracion(s, version, cambio));
+  return entregar(await casos.guardarConfiguracion(s, nuevo, lo));
 }
 
 // ── Turnos ───────────────────────────────────────────────────────────────────
 
-export async function turnoFueraDeCupo(
+export async function darTurnoFueraDeCupo(
   nombre: string,
   motivo: MotivoTurno,
+  clave: string,
 ): Promise<Resultado<{ numero: number; fueraDeCupo: boolean }>> {
   const s = await jefe();
   if ("ok" in s) return s;
-  return entregar(await casos.turnoFueraDeCupo(s, nombre, motivo));
+  return entregar(await casos.turnoFueraDeCupo(s, nombre, motivo, clave));
 }
 
 // ── Acceso (0080–0082) ───────────────────────────────────────────────────────

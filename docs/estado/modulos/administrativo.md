@@ -1,6 +1,6 @@
 # Administrativo · actualizado 27-dic-2026
 
-Comprobado leyendo el código de `develop` (58f6b8ac) y los documentos. No se abrió la app ni se corrieron pruebas. La fase 11 tiene maqueta aprobada y está en construcción (pedido 117). Lo de la migración 1560 sí se comprobó con sus pruebas en una base local.
+Comprobado leyendo el código de `develop` (58f6b8ac) y los documentos. No se abrió la app ni se corrieron pruebas. La fase 11 tiene maqueta aprobada y está en construcción (pedido 117). Lo de la migración 1409 sí se comprobó con sus pruebas en una base local.
 
 ## Qué funciona hoy
 - **Tablero del jefe** (`/jefatura`): hoy por hora y tira de 14 días con guardia, cirugías, ausencias de médicos de base, festivos y junta de la colegiada. Solo lectura. Avisa si un cirujano ausente tiene cirugía.
@@ -13,7 +13,7 @@ Comprobado leyendo el código de `develop` (58f6b8ac) y los documentos. No se ab
 
 ## Qué falta o falla
 - **Calendario propio** de día, semana y mes, con cualquier fecha. En el menú, Administrativo sale como «pronto».
-- **Base de la agenda (1560, número provisional):** ya se guardan suplente, «la cubre», suplente de guardia, eventos, fechas sin vacaciones, reglas de residentes y decisión de los R1, pero ninguna pantalla los usa todavía.
+- **Base de la agenda (1409):** ya se guardan suplente, «la cubre», suplente de guardia, eventos, fechas sin vacaciones, reglas de residentes y decisión de los R1, pero ninguna pantalla los usa todavía.
 - **Al registrar una ausencia no se avisa** si ya hay cirugías o guardias en esas fechas.
 - **Residentes:** faltan el aviso de menos de 2 en la guardia, los periodos por año y el reparto.
 - **Avisos** «se va la siguiente quincena, busca suplente».
@@ -22,7 +22,7 @@ Comprobado leyendo el código de `develop` (58f6b8ac) y los documentos. No se ab
 - **Fase 12, sin nada:** conflictos, autoconsulta, COCOIT, incapacidades prolongadas, concentrados, carpeta por caso y entrega de jefatura.
 
 ## Archivos y tablas que son suyos
-- **Código:** `src/lib/dominio/calendario-servicio/`, `src/lib/dominio/agenda.ts`, `src/lib/datos/agenda.ts`, `src/lib/datos/tablero-servicio.ts`, `src/componentes/calendario/` y la pantalla de ausencias (`/jefatura/plantilla/[id]/ausencia`). Avisar a Acceso y a Quirófano antes de cambiar algo que les afecte.
+- **Código:** `src/lib/dominio/calendario-servicio/`, `src/lib/dominio/agenda.ts`, `src/lib/dominio/agenda-calendario.ts`, `src/lib/datos/agenda.ts`, `src/lib/datos/agenda-calendario.ts`, `src/lib/datos/tablero-servicio.ts`, `src/componentes/calendario/` y la pantalla de ausencias (`/jefatura/plantilla/[id]/ausencia`). Avisar a Acceso y a Quirófano antes de cambiar algo que les afecte.
 - **Tablas:** `ausentismos`, `suplencias_guardia`, `eventos_servicio`, `fechas_sin_vacaciones`, `reglas_residentes` y `decisiones_r1`.
 - `turnos`, `turnos_jornadas`, `incapacidades` y `/jefatura/turnos` pasan de Acceso en la fase 12 (`base.md`).
 
@@ -40,7 +40,7 @@ Comprobado leyendo el código de `develop` (58f6b8ac) y los documentos. No se ab
 - El día de guardia va de 07:00 a 07:00 y el día quirúrgico no es el de calendario: una cirugía de la 01:00 es del día anterior.
 - Hay dos tipos `EventoCalendario`: `src/componentes/calendario/tipos.ts` y `src/lib/dominio/calendario-servicio/evento.ts`.
 - Topes por lectura: guardias y tablero 62 días; ausentes 93. Un año completo no cabe.
-- `ausentismos` prohíbe encimar dos ausencias de la misma persona. Desde 1560 se guarda con `fn_guardar_ausencia` y `fn_quitar_ausencia`; el permiso directo se quita días después de publicarlo.
+- `ausentismos` prohíbe encimar dos ausencias de la misma persona. Desde 1409 se guarda con `fn_guardar_ausencia` y `fn_quitar_ausencia`; el permiso directo se quita días después de publicarlo.
 - La agenda usa el interruptor de guardados de `acceso`, porque las ausencias ya eran de ahí: se encienden juntos.
 - «La cubre» cambia `app.cobertura_personas`: también lo ven Hoy, la entrega y el calendario de guardias. El suplente de guardia **no** entra ahí: solo sale en la agenda, hasta acordarlo con Piso, porque él no podría cerrar una entrega de una guardia que no es la suya.
 - El suplente de guardia solo cuenta mientras falte alguien; al quitar o acortar la ausencia se suelta solo.
@@ -57,17 +57,24 @@ Comprobado leyendo el código de `develop` (58f6b8ac) y los documentos. No se ab
 - **Acceso:** personas, ausencias, guardias de cada residente y rol. **Piso:** letras de guardia, entregas y pacientes a cargo. **Quirófano:** cirugías, festivos, salas y el tablero del jefe. **Base:** fechas, zona de cada hospital, avisos en vivo y guardados.
 - De él usarán: Quirófano, la ausencia y el suplente al programar; Piso, quién cubre a un ausente.
 
-RELEVO 27-dic-2026
+RELEVO 27-dic-2026 (tercera parte)
 Pedido en curso y en qué paso va: **117**, construir la agenda, en cuatro PR chicos y en este orden:
-1. Base (tablas, funciones, lectura y capa de datos): escrita y probada, rama `claude/agenda-1-base`, PR abierto. Revisa Acceso.
-2. Calendario día, semana y mes con capas, en Administrativo. Revisa Quirófano.
-3. Capturar: ausencia con suplente y la lista de sus cirugías, festivo y evento. Revisa Acceso.
-4. Avisos: buscar suplente, guardia con poca gente y R1. Revisa Quirófano.
-Al final, si se complica: el suplente de fuera con acceso solo por sus fechas, acordado con Acceso.
+1. Base: PR 323, **unido a `develop` el 27-dic** con la migración 1409.
+2. Calendario día, semana y mes: PR 325, rama `claude/agenda-2-calendario`, con `develop` (323 incluido). No lleva migración. Acceso y Quirófano ya lo pasaron antes de unir `develop`.
+3. Capturar: ausencia con suplente y la lista de sus cirugías, festivo y evento. En curso, rama `claude/agenda-3-capturar`, sale de la 2. Revisa Acceso.
+4. Avisos: buscar suplente, guardia con poca gente y R1 (el recordatorio en el calendario también va aquí). Revisa Quirófano.
+Al final, si se complica: el suplente de fuera con acceso solo por sus fechas, acordado con Acceso. Y días después de publicar la 1: quitar el permiso directo de `ausentismos`.
+
+El PR 3 también corrige, porque Acceso lo pidió: Personas (`FichaPersona.tsx`) y Plantilla no mandan lo visto ni la clave al registrar o quitar una ausencia, y su «Deshacer» pierde suplente, días cubiertos y suplentes de guardia.
+
+**118**, maqueta de turnos, canal y quejas: hecha, https://claude.ai/artifact/GBdWyw8fKVBPLXmUwV3oAg. Espera a Ángel; nada se construye hasta que la apruebe. Al aprobarse, copiarla a `docs/especificacion/origen/maquetas/`. Preguntas que lleva: si el turno solo se saca con el QR de la tele o la tablet, el texto del documento y a los cuántos minutos avisa. Una parte del pedido va solo por mensaje, no se escribe aquí.
+
+Reglas del PM para el 117: sin ayudantes que no hagan falta, solo las pruebas de lo tocado, subir la rama en cada avance y escribirle al terminar cada PR o si algo detiene. Migraciones con número provisional.
 Maqueta aprobada: https://claude.ai/artifact/XHhC9EPLUgpdMUkiKBBzfX; copia en `docs/especificacion/origen/maquetas/administrativo-calendario.html`. En teléfono, solo funcional.
-Reglas del PM para el 117: gastar poco, sin ayudantes, solo las pruebas de lo tocado, subir la rama en cada avance y escribirle al terminar cada PR. Migraciones con número provisional; él da el final.
-Después, con maqueta y cuando avise el PM: turnos, canal con pacientes y conflictos (112). El 116 está terminado: `docs/propuestas/administrativo-cocoit-y-reportes.md`.
-Decidido para turnos: no pedir la dirección; quien no está en Argus puede sacar turno, pero no consultar; el jefe puede pasar a otro antes; si el paciente deja algo escrito, la pantalla le dice claro que no se le contesta por ahí.
-Lo que se intentó y no sirvió: `docs/maquetas/agenda-servicio.html` no consta aprobada; solo referencia.
+
+Decisiones mías del PR 2: la cirugía pasada que nadie cerró dice «Sin cerrar», no «Realizada»; la rejilla se alarga si algo cae fuera de 07:00 a 20:00; el evento ocupa una hora (solo se guarda su inicio).
+
+Lo que se intentó y no sirvió: `docs/maquetas/agenda-servicio.html` no consta aprobada; solo referencia. `src/componentes/calendario/` (FullCalendar) no da la maqueta: solo lo usa la muestra.
 Preguntas abiertas, de Ángel por el PM: si se contesta por escrito y cuándo se imprime el documento. Sin verificar, para la fase 12: un director que ve todos los servicios y un coordinador que solo ve lo quirúrgico.
-Primer paso de la siguiente sesión: ver si el PR 1 ya se unió y seguir con el 2.
+Para probar en local: Postgres con clave `postgres`, `BD_LOCAL=<nombre> npm run bd:reiniciar`, y una copia de la base (`create database … template …`) por prueba, a la vez. Los tipos salen sin Docker: `npx supabase@3.4.0 gen types typescript --db-url … --schema public --schema app`, quitando `dearmor`, `gen_random_uuid`, `gen_salt` y `pgp_armor_headers` de `public`.
+Primer paso de la siguiente sesión: leer mensajes, ver las revisiones y el CI de 323 y 325, y seguir con el PR 3.
