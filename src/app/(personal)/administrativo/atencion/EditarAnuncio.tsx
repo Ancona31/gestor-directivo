@@ -157,7 +157,7 @@ export function EditarAnuncio({
         <Miniatura
           contenido={{ ...a, titulo: a.titulo?.trim() ? a.titulo : "Escriba el anuncio" }}
           src={a.imagen === POR_SUBIR ? url : undefined}
-          className="h-[210px] shrink-0 rounded-grupo"
+          className="mx-auto aspect-16/10 h-[210px] max-w-full shrink-0 rounded-grupo"
         />
         {(aviso ?? error) ? <Aviso tono="error">{aviso ?? error}</Aviso> : null}
         <div role="group" aria-label="Dibujo" className="grid grid-cols-5 gap-2">

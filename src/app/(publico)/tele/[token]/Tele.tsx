@@ -174,10 +174,9 @@ export function Turnos({
             {siguen.length ? null : <li>Nadie en espera</li>}
           </ol>
         </div>
-        <div>
-          {sinTurnos ? <p className="tele-agotado">{sinTurnos}</p> : null}
-          {qr ? (
-            <div className="tele-qr">
+        {qr || sinTurnos ? (
+          <div className="tele-qr">
+            {qr ? (
               <svg
                 viewBox={`-3 -3 ${qr.lado + 6} ${qr.lado + 6}`}
                 role="img"
@@ -185,10 +184,13 @@ export function Turnos({
               >
                 <path d={qr.d} />
               </svg>
-              <p>{quedan ? "Saque su turno aquí" : "Consulte aquí, sin turno"}</p>
+            ) : null}
+            <div>
+              {qr ? <p>{quedan ? "Saque su turno aquí" : "Consulte aquí, sin turno"}</p> : null}
+              {sinTurnos ? <p className="tele-agotado">{sinTurnos}</p> : null}
             </div>
-          ) : null}
-        </div>
+          </div>
+        ) : null}
       </section>
       <Anuncios
         anuncios={anuncios.filter((a) => !a.imagen || imagenes[a.imagen])}
