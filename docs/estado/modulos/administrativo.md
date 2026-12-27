@@ -56,6 +56,16 @@ Comprobado leyendo el código de `develop` (58f6b8ac) y los documentos. No se ab
 - **Acceso:** personas, ausencias, guardias de cada residente y rol. **Piso:** letras de guardia, entregas y pacientes a cargo. **Quirófano:** cirugías, festivos, salas y el tablero del jefe. **Base:** fechas, zona de cada hospital, avisos en vivo y guardados.
 - De él usarán: Quirófano, la ausencia y el suplente al programar; Piso, quién cubre a un ausente.
 
+RELEVO 27-dic-2026 (cuadragésima tercera parte, 19:00 UTC). **Manda sobre lo de abajo donde no coincidan.**
+- **Unidos:** 384 (1447) y 343. **393** (llave, 1467) ya lo pasó Base: si entra después del 389 o el 392, juntar `develop` y ajustar el número de «llave» de la 1487. **346** de Quirófano (1448, `cd540db76`): revisado, pasa, MCP sí.
+- **380 (1450), sigue en su turno:** se sube cuando el PM avise que entró el 346. En `wt-ch`, con `develop` y el mismo código revisado en `3998a86af`; probado también encima de la 1448. Falta: traer el 346, unitarias, build, `tipos-verificar`, corregir la descripción (dice 1567) y, si da tiempo, prueba de «cambiar solo el suplente y deshacer». Mandar el sha a Piso al subirlo y al unirse.
+- **373 (1456): en revisión de Acceso**, `b40b84a9a` en `claude/atencion-revision`. El PR no se ha tocado: se sube una vez, cuando pase y le toque. Capturas para Ángel ya con el PM; falta que apruebe los textos nuevos.
+- **Parte 6 (1457), en curso** en `wt-a6`, con la unión del 373 a medias (sin commit): conflictos resueltos, tipos y lint limpios, y la 1457 ya reescrita. Falta: su último bloque de reemplazos no encuentra el final de `app.atencion_inicio`, que ahora termina en `t.id = p.turno_id and t.cerrado_en is null));`; correr 1457, 1456, 1439, 1440, 1455, 999, 1486, 1487, 1309, 690; regenerar `bd.ts` con la base local; quitar la fecha de nacimiento de la prueba de navegador, que entra con el nombre idéntico por palabras. Ya no hay «varios».
+- **Parte 7 (1458), después** en `wt-a7`: unir la 6 y usar `app.atencion_tomar_turno(p, 'piso')` en `atencion_turno_piso`, en lugar de `app.tomar_turno`.
+- **Al mandar la 6 a Acceso, preguntarle por mensaje** el caso de dos expedientes que coinciden (hoy se comporta como «no se sabe cuál es»).
+- **Luego:** 123 (lista en la tele, migración 1468) en un PR nuevo, y 368 en su turno.
+- **Navegador:** al pedir la fecha en «Solicitar cirugía» en computadora no hay botón «Hoy»: se llena `[data-fecha=…]`. Las cookies bloqueadas se simulan con `route` + `clearCookies`.
+
 RELEVO 27-dic-2026 (cuadragésima segunda parte, 17:55 UTC). **Manda sobre lo de abajo donde no coincidan.**
 - **27-dic, 18:25. Orden y números vigentes (PM, 18:03):** 384 → **1447**; 346 de Quirófano → **1448**; 380 → 1450; 1451 a 1454, Quirófano; 368 → 1455; 373 → 1456; parte 6 → 1457; parte 7 → 1458; llave de `incapacidades` → 1467; lista de la tele → 1468. Lo que abajo diga otra cosa ya no vale.
 - **384 (1447): SUBIDO** (`58b3ef257`). Falta avisar al PM en un renglón cuando su CI esté en verde. Menores para el PR de la 123: `subirImagen` también comprueba el tope de peso, y `guardarAnuncio` llama a `limpiarAnuncio`, no la pantalla.
