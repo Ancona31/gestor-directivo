@@ -4,7 +4,7 @@ La más nueva arriba. Solo escribe el PM. Si una cambia, no se borra: se marca �
 
 | Fecha | Decisión | A qué afecta |
 |---|---|---|
-| 27-dic-2026 | La entrada del paciente lleva un aviso de privacidad «breve»: sus datos se usan para consultar laboratorio, rayos X y resultados y darle mejor información de él o de su paciente. «No pongas que el hospital es responsable»; quien no quiera dar sus datos no la usa y espera o acude a las áreas de atención al paciente. El texto, por aprobar | Administrativo |
+| 27-dic-2026 | La entrada del paciente lleva un aviso de privacidad «breve»: sus datos se usan para consultar laboratorio, rayos X y resultados y darle mejor información de él o de su paciente. «No pongas que el hospital es responsable»; quien no quiera dar sus datos no la usa y espera o acude a las áreas de atención al paciente. Texto cerrado con su último cambio: «con más calidad y rapidez» | Administrativo |
 | 27-dic-2026 | Aprobadas las pantallas para reprogramar suspendidas desde la mesa (https://claude.ai/artifact/Je5XJumLC5q8ramHyKMoe6), con «un leve acento al texto de color rojo» en «Suspendida», en la lista para programar | Quirófano |
 | 27-dic-2026 | El corte de la copia de la colegiada se ajusta al día en que cada hospital tenga su junta | Quirófano |
 | 27-dic-2026 | Copia fija de la programación, para consultarla después como la bitácora de Piso. Mi servicio: a las 23:59 del día anterior. Colegiada: «en la noche del último día que abarcó la junta», una sola, con la última versión; el día sale del rango de cada colegiada, no de un día fijo | Quirófano |
