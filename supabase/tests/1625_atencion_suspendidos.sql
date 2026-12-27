@@ -97,7 +97,7 @@ end $$;
 -- ── Si coincide más de una persona, no se elige a nadie ───────────────────────
 do $$
 declare
-  v uuid := (app.atencion_entrar(pg_temp.canal('a'), 'Luna María Gaviota', '1234567890', 'XAAX900202MYNXXX0' || app.digito_verificador_curp('XAAX900202MYNXXX0'), '10.0.0.9') ->> 'persona')::uuid;
+  v uuid := (app.atencion_entrar(pg_temp.canal('a'), 'Luna María Gaviota', '1234567890', 'XAAX900101MYNXXX1' || app.digito_verificador_curp('XAAX900101MYNXXX1'), '10.0.0.9') ->> 'persona')::uuid;
 begin
   insert into visto values ('otra', v);
   assert v <> (select id from visto where que = 'a');
