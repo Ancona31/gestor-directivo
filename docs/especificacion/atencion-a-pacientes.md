@@ -107,10 +107,9 @@ Cuatro partes: Pacientes, Quejas, Textos y Tele.
 - **Turnos:** horario, límite por día y el límite de un solo día. Solo el jefe agrega un turno fuera de cupo, y queda marcado; así entra también quien no trae teléfono. Sin tablet. (Á; PM)
 - Si lleva 20 minutos con el mismo paciente, la pantalla avisa «¿sigues aquí?» sin sonido. (Á el aviso; PM el tiempo)
 - **Quejas:** cuántas van en el año, por médico y una por una. (Á) Se puede pasar a los meses anteriores; el total es el del año del mes que se mira.
-  - Las del mismo paciente y el mismo día salen en un solo renglón, que al abrirse enseña cada una con su folio, y cuentan como una. (PM)
   - Están solo aquí: no se mezclan en Pacientes. Quien además sacó turno sale allá por su turno. (Á)
   - No se contestan por escrito. (Á)
-  - **Descartar**, de un toque y con «Deshacer», el renglón completo: deja de verse y no cuenta en el total ni contra el médico. No se borra de la base. (Á)
+  - **Descartar**, de un toque y con «Deshacer»: deja de verse y no cuenta en el total ni contra el médico. No se borra de la base. (Á)
 - **Textos:** los de Incapacidad.
 - **Quirófano, ojito** junto al nombre si el paciente ya vio esa fecha; al tocarlo, cuándo. Al mover la cirugía se apaga solo, sin preguntar nada. (Á)
 

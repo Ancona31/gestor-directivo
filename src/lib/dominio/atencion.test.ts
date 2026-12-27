@@ -7,7 +7,6 @@ import {
   esperaDe,
   filtroDe,
   leerAtencion,
-  juntas,
   porMedico,
   leerTele,
   mensajeDeFabrica,
@@ -159,17 +158,6 @@ describe("el jefe", () => {
     expect(porMedico(quejas.mes).map((m) => [m.medico, m.cuantas])).toEqual([
       ["Beto", 2],
       ["Ana", 1],
-    ]);
-    // Dos del mismo paciente el mismo día: un renglón, y cuentan como una.
-    const [tres, dos, una] = quejas.mes;
-    const mes = [{ ...tres, grupo: una.id }, dos, una];
-    expect(juntas(mes).map((g) => g.map((x) => x.folio))).toEqual([
-      ["2026-1", "2026-3"],
-      ["2026-2"],
-    ]);
-    expect(porMedico(mes).map((m) => [m.medico, m.cuantas])).toEqual([
-      ["Ana", 1],
-      ["Beto", 1],
     ]);
   });
 

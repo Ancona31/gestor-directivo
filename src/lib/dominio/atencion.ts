@@ -174,8 +174,6 @@ export interface Queja {
   nombre: string;
   afiliacion: string;
   telefono: string | null;
-  /** El mismo en las del mismo paciente y el mismo día. */
-  grupo: string;
 }
 
 /** Arma la dirección de una hoja con su id y la versión de la clave (privilegiado/documento-del-paciente.ts). */
@@ -240,19 +238,11 @@ export const siHay = (x: unknown) => (typeof x === "string" ? x : null);
 const solicitudDe = (q: Objeto, direccion: DireccionDeHoja) =>
   q.version_clave ? direccion(String(q.id), Number(q.version_clave)) : null;
 
-/** Las del mismo paciente y el mismo día van en un solo renglón y cuentan como una; en cada uno, primero la primera. */
-export function juntas(quejas: Queja[]): Queja[][] {
-  const grupos = new Map<string, Queja[]>();
-  for (const q of quejas) grupos.set(q.grupo, [q, ...(grupos.get(q.grupo) ?? [])]);
-  return [...grupos.values()];
-}
-
 /** Cuántas de cada médico, primero quien tiene más. */
 export function porMedico(quejas: Queja[]): { id: string; medico: string; cuantas: number }[] {
   const todos = new Map<string, { id: string; medico: string; cuantas: number }>();
-  for (const grupo of juntas(quejas))
-    for (const [id, medico] of new Map(grupo.map((q) => [q.medicoId, q.medico])))
-      todos.set(id, { id, medico, cuantas: (todos.get(id)?.cuantas ?? 0) + 1 });
+  for (const { medicoId: id, medico } of quejas)
+    todos.set(id, { id, medico, cuantas: (todos.get(id)?.cuantas ?? 0) + 1 });
   return [...todos.values()].sort(
     (a, b) => b.cuantas - a.cuantas || a.medico.localeCompare(b.medico, "es"),
   );
@@ -347,7 +337,6 @@ export function leerQuejas(datos: unknown, direccion: DireccionDeHoja = () => nu
       nombre: String(q.nombre),
       afiliacion: afiliacionLegible(String(q.nss), q.agregado),
       telefono: siHay(q.telefono),
-      grupo: siHay(q.grupo) ?? String(q.id),
     })),
   };
 }
