@@ -35,36 +35,41 @@ export function Anuncios({
     id === DEL_DIA ? delDiaSale : anuncios.find((a) => a.id === id)?.sale;
   if (tocado && guardado(tocado.id) === tocado.sale) setTocado(null);
 
-  function mandar(accion: () => Promise<Resultado>, deshacer?: () => Promise<Resultado>) {
+  /** Contestó: volver a tocar es otro cambio, aunque sea el mismo. */
+  const contesto = (r: Resultado) => {
+    soltarClave();
+    return r;
+  };
+
+  function prender(id: string, sale: boolean) {
+    setTocado({ id, sale });
+    const cambio = { nuevo: { sale }, visto: congelar({ sale: !sale }) };
+    const envio = { ...cambio, clave: clave([id, cambio]) };
     guardarCambio(
-      async () => {
-        const r = await accion();
-        // Contestó: volver a tocar es otro cambio, aunque sea el mismo.
-        soltarClave();
-        return r;
-      },
-      () => (deshacer ? { mensaje: "Anuncio borrado.", deshacer } : null),
+      async () =>
+        contesto(
+          id === DEL_DIA
+            ? await cambiarAnuncioDelDia(envio)
+            : await cambiarAnuncio({ id, ...envio }),
+        ),
+      () => null,
       (ok) => {
         if (!ok) setTocado(null);
       },
     );
   }
 
-  function prender(id: string, sale: boolean) {
-    setTocado({ id, sale });
-    const cambio = { nuevo: { sale }, visto: congelar({ sale: !sale }) };
-    const envio = { ...cambio, clave: clave([id, cambio]) };
-    mandar(() => (id === DEL_DIA ? cambiarAnuncioDelDia(envio) : cambiarAnuncio({ id, ...envio })));
-  }
-
   function borrar(id: string) {
-    const poner = (retirado: boolean) => {
+    const envio = (retirado: boolean) => {
       const cambio = { nuevo: { retirado }, visto: congelar({ retirado: !retirado }) };
-      return cambiarAnuncio({ id, ...cambio, clave: clave([id, cambio]) });
+      return { id, ...cambio, clave: clave([id, cambio]) };
     };
-    mandar(
-      () => poner(true),
-      () => poner(false),
+    guardarCambio(
+      async () => contesto(await cambiarAnuncio(envio(true))),
+      () => ({
+        mensaje: "Anuncio borrado.",
+        deshacer: async () => contesto(await cambiarAnuncio(envio(false))),
+      }),
     );
   }
 
