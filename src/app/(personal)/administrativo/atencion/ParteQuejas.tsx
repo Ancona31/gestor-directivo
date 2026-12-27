@@ -11,22 +11,38 @@ import {
   Icono,
   Insignia,
   Lista,
+  useVisto,
 } from "@/componentes/ui";
+import type { Resultado } from "@/lib/datos/jefatura/comun";
 import { diaYMes } from "@/lib/dominio/agenda-calendario";
 import { porMedico, type Queja, type Quejas } from "@/lib/dominio/atencion";
+import { congelar } from "@/lib/dominio/guardado";
 import { MESES } from "@/lib/dominio/historial-censos";
 import { inicioDeMes, sumarMeses, tituloMes } from "@/lib/dominio/quirofano/dia";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
-import { quejasDe } from "./acciones";
+import type { useCambios } from "../../jefatura/_componentes/useCambios";
+import { descartar as descartarQueja, quejasDe } from "./acciones";
 import { Cita, Telefono } from "./piezas";
 
+const SIN_DATOS = {};
+
 /** Las quejas del servicio: cuántas van en el año y, mes por mes, con quién y qué pasó. */
-export function ParteQuejas({ quejas, hoy }: { quejas: Quejas; hoy: string }) {
+export function ParteQuejas({
+  quejas,
+  hoy,
+  cambios: { guardar: guardarCambio, ocupado },
+}: {
+  quejas: Quejas;
+  hoy: string;
+  cambios: ReturnType<typeof useCambios>;
+}) {
+  const { clave, soltarClave } = useVisto("quejas", SIN_DATOS);
   // Otro mes, ya leído; null, el de hoy. `pedido`: el que se está leyendo.
   const [otro, setOtro] = useState<Quejas | null>(null);
   const [pedido, setPedido] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const ultimoPedido = useRef<string | null>(null);
+  const raiz = useRef<HTMLDivElement>(null);
   const { anio, total, desde, mes } = otro ?? quejas;
   const elMes = pedido ?? desde;
   const primero = inicioDeMes(quejas.primera ?? quejas.desde);
@@ -63,10 +79,34 @@ export function ParteQuejas({ quejas, hoy }: { quejas: Quejas; hoy: string }) {
     else setError(r.error);
   };
 
+  /** Un toque la quita; «Deshacer» la regresa. */
+  const descartar = (queja: string) => {
+    const poner = async (descartada: boolean): Promise<Resultado> => {
+      const cambio = { nuevo: { descartada }, visto: congelar({ descartada: !descartada }) };
+      const r = await descartarQueja({ queja, ...cambio, clave: clave([queja, cambio]) });
+      // Contestó: volver a tocar es otro cambio, aunque sea el mismo.
+      soltarClave();
+      // El mes de hoy llega solo; otro, se vuelve a leer.
+      if (r.ok && otro) void irA(otro.desde);
+      return r;
+    };
+    setAbierta(null);
+    guardarCambio(
+      () => poner(true),
+      () => ({ mensaje: "Queja descartada.", deshacer: () => poner(false) }),
+      // El aviso con «Deshacer» sale arriba: si la lista ya iba abajo, regresa.
+      () => {
+        if (raiz.current && raiz.current.getBoundingClientRect().top < 160)
+          raiz.current.scrollIntoView({ block: "start" });
+      },
+    );
+  };
+
   return (
     <div
+      ref={raiz}
       aria-busy={pedido !== null}
-      className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]"
+      className="grid scroll-mt-44 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]"
     >
       <div className="flex min-w-0 flex-col gap-4">
         <section className="esquina-continua flex items-center gap-3.5 rounded-grupo bg-superficie px-4.5 py-3.5">
@@ -175,6 +215,14 @@ export function ParteQuejas({ quejas, hoy }: { quejas: Quejas; hoy: string }) {
               </dl>
             ) : null}
             {ultima.solicitud ? <VerSolicitud token={ultima.solicitud} /> : null}
+            <Boton
+              variante="gris"
+              ancho="completo"
+              cargando={ocupado}
+              onClick={() => descartar(ultima.id)}
+            >
+              Descartar
+            </Boton>
           </div>
         ) : null}
       </Hoja>

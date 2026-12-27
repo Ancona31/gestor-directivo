@@ -16,19 +16,8 @@ import {
   type InicioDelPaciente,
 } from "@/lib/dominio/atencion-paciente";
 import { DeSuIncapacidad, QuePaso } from "./Incapacidad";
-import { Cambio, Folio, PedirFolio, Queja, Solicitud, Venga } from "./Queja";
-import {
-  Atras,
-  Ayuda,
-  Contesto,
-  enfocar,
-  Final,
-  Opcion,
-  Solo,
-  Tarjeta,
-  Titulo,
-  useEnvio,
-} from "./piezas";
+import { Cambio, Queja, Registrada, Solicitud, Venga } from "./Queja";
+import { Atras, Ayuda, enfocar, Final, Opcion, Solo, Tarjeta, Titulo, useEnvio } from "./piezas";
 import { usePaciente, type Pedir } from "./usePaciente";
 
 const PREGUNTAR_MS = 10_000;
@@ -43,8 +32,7 @@ type Paso =
   | "incapacidad"
   | "opcion"
   | "queja"
-  | "pedirFolio"
-  | "folio"
+  | "registrada"
   | "venga"
   | "cambio"
   | "solicitud";
@@ -90,7 +78,7 @@ export function Paciente({ token }: { token: string }) {
   };
   /** Si se acabaron mientras tanto, se queda donde estaba, que ya dice por qué. */
   const sacarTurno = (de: OpcionDeIncapacidad | "queja" = opcion) => {
-    setPaso(de === "queja" ? "folio" : "opcion");
+    setPaso(de === "queja" ? "registrada" : "opcion");
     void enviar({ que: "turno", opcion: de }, ({ lo: queda }) => {
       if (queda?.estado === "abierta" && queda.inicio?.turno) setPaso("turno");
     });
@@ -102,6 +90,12 @@ export function Paciente({ token }: { token: string }) {
     else if (a === "sacar") sacarTurno();
     else setPaso(a);
   };
+  /** Se manda en el hospital, con el QR de hoy. La que acaba de mandar sigue ahí. */
+  const problema = inicio.queja
+    ? ir("registrada")
+    : inicio.conQr
+      ? conTelefono("queja")
+      : undefined;
   switch (paso) {
     case "contacto":
       return (
@@ -122,7 +116,7 @@ export function Paciente({ token }: { token: string }) {
             <Ayuda>Aquí se resuelve más rápido.</Ayuda>
           </div>
           <Incapacidad onClick={ir("incapacidad")} />
-          <Problema onClick={conTelefono("queja")} />
+          <Problema onClick={problema} />
           <Final>
             <Boton
               variante="gris"
@@ -166,15 +160,13 @@ export function Paciente({ token }: { token: string }) {
           medicos={inicio.medicos}
           pedir={pedir}
           alVolver={ir("inicio")}
-          alEnviar={ir("folio")}
+          alEnviar={ir("registrada")}
         />
       );
-    case "pedirFolio":
-      return <PedirFolio pedir={pedir} alVolver={ir("inicio")} alVer={ir("folio")} />;
-    case "folio":
+    case "registrada":
       if (!inicio.queja) break;
       return (
-        <Folio
+        <Registrada
           queja={inicio.queja}
           inicio={inicio}
           aviso={aviso}
@@ -191,7 +183,7 @@ export function Paciente({ token }: { token: string }) {
         <Venga
           conQr={inicio.conQr}
           horario={inicio.horario}
-          alVolver={ir("folio")}
+          alVolver={ir("registrada")}
           alTerminar={ir("inicio")}
         />
       );
@@ -201,19 +193,13 @@ export function Paciente({ token }: { token: string }) {
         <Cambio
           medico={inicio.queja.medico}
           pedir={pedir}
-          alVolver={ir("folio")}
+          alVolver={ir("registrada")}
           alHacer={ir("solicitud")}
         />
       );
     case "solicitud":
       if (!inicio.queja?.solicitud) break;
-      return (
-        <Solicitud
-          token={inicio.queja.solicitud}
-          folio={inicio.queja.folio}
-          alTerminar={ir("inicio")}
-        />
-      );
+      return <Solicitud token={inicio.queja.solicitud} alTerminar={ir("inicio")} />;
     case "enviado":
       return (
         <>
@@ -239,8 +225,7 @@ export function Paciente({ token }: { token: string }) {
       alVerTurno={ir("turno")}
       alPedir={ir("antes")}
       alVerIncapacidad={ir("incapacidad")}
-      alDecirProblema={conTelefono("queja")}
-      alVerQueja={ir(inicio.queja ? "folio" : "pedirFolio")}
+      alDecirProblema={problema}
       alVerComprobante={verOpcion}
       alCambiarTelefono={() => {
         setSigue(null);
@@ -332,15 +317,17 @@ const Incapacidad = ({ onClick }: { onClick: () => void }) => (
   />
 );
 
-const Problema = ({ onClick }: { onClick: () => void }) => (
+const Problema = ({ onClick }: { onClick?: () => void }) => (
   <Opcion
     icono="portapapeles"
     color="naranja"
     titulo="Tuve un problema con mi médico"
-    detalle="Queda registrado con folio"
+    detalle={onClick ? "Cuéntenos qué pasó" : "Se hace en el hospital, con el QR"}
     onClick={onClick}
   />
 );
+
+const dia = new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short" });
 
 function Inicio({
   inicio: { nombre, respuesta, turno, telefono, comprobantes },
@@ -348,7 +335,6 @@ function Inicio({
   alPedir,
   alVerIncapacidad,
   alDecirProblema,
-  alVerQueja,
   alVerComprobante,
   alCambiarTelefono,
 }: {
@@ -356,8 +342,8 @@ function Inicio({
   alVerTurno: () => void;
   alPedir: () => void;
   alVerIncapacidad: () => void;
-  alDecirProblema: () => void;
-  alVerQueja: () => void;
+  /** Sin él, desde aquí no se puede. */
+  alDecirProblema?: () => void;
   alVerComprobante: (o: OpcionDeIncapacidad) => void;
   alCambiarTelefono: () => void;
 }) {
@@ -372,7 +358,16 @@ function Inicio({
           <Titulo>¿Qué necesita?</Titulo>
         </div>
       </div>
-      {respuesta ? <Contesto respuesta={respuesta} /> : null}
+      {respuesta ? (
+        <section className="esquina-continua flex flex-col gap-1 rounded-grupo bg-acento-solido px-5 py-4 text-sobre-acento">
+          <h2 className="text-subencabezado font-semibold">
+            {`Jefatura le contestó · ${dia.format(new Date(respuesta.en))}`}
+          </h2>
+          <p className="text-titulo-3 font-medium whitespace-pre-line [overflow-wrap:anywhere]">
+            {respuesta.texto}
+          </p>
+        </section>
+      ) : null}
       {turno ? (
         <Boton tamano="grande" ancho="completo" onClick={alVerTurno}>
           {`Ver mi turno: ${turno.numero}`}
@@ -387,15 +382,6 @@ function Inicio({
         detalle="Quiero hablar con el jefe"
         onClick={alPedir}
       />
-      <Boton
-        variante="gris"
-        tamano="grande"
-        ancho="completo"
-        icono="portapapeles"
-        onClick={alVerQueja}
-      >
-        Ver mi queja
-      </Boton>
       {comprobantes.map((c) => (
         <Boton
           key={c.tipo}

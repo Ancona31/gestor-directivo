@@ -283,7 +283,7 @@ export function leerQuejas(datos: unknown, direccion: DireccionDeHoja = () => nu
     primera: siHay(o.primera),
     mes: lista(o.mes).map((q) => ({
       id: String(q.id),
-      folio: folioDeQueja({ ...q, anio: o.anio }),
+      folio: folioDeQueja(Number(o.anio), Number(q.numero)),
       fecha: String(q.fecha),
       medico: String(q.medico),
       medicoId: String(q.medico_id),
@@ -423,6 +423,14 @@ export interface EnlaceDeLaTele {
 export interface EnlaceDelPaciente extends EnlaceDeLaTele {
   hospital: string;
   servicio: string;
+}
+
+/** El jefe quita una queja o la regresa. */
+export interface DescartarQueja {
+  queja: string;
+  nuevo: { descartada: boolean };
+  visto: Visto<{ descartada: boolean }>;
+  clave: string;
 }
 
 // ── Contestar a un paciente ───────────────────────────────────────────────────
