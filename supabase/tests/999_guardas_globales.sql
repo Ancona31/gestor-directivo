@@ -2229,6 +2229,7 @@ begin
     ('app.agenda_evento_sin_dia(eventos_servicio,date,jsonb)', '{}'),
     ('app.agenda_exigir_datos(jsonb,text[],boolean)', '{}'),
     ('app.agenda_guardia(uuid,date,jsonb,boolean)', '{}'),
+    ('app.agenda_entraron_despues(uuid,date,jsonb)', '{}'),
     ('app.agenda_poner_suplente_guardia(personal,date,uuid,jsonb,boolean)', '{}'),
     ('app.agenda_revisar_quitar(text,uuid,jsonb,jsonb,jsonb)', '{}'),
     ('app.agenda_soltar_suplentes(personal,date,date)', '{}'),
