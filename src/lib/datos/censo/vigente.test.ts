@@ -42,6 +42,12 @@ describe("leerVigente", () => {
       pendientes: { data: [{ id: "a" }, { id: "b" }] },
       pendiente_actualizaciones: { data: [{ id: "h", valor: "empeoro", texto: null }] },
       valoracion_vueltas: { data: [{ id: "v", quien: null, respuesta: "no_apto", motivo: "x" }] },
+      valoracion_decisiones: {
+        data: [
+          { id: "d2", tipo: "vpo", decision: null, a_jefatura: true },
+          { id: "d1", tipo: "vpo", decision: "otra_forma", a_jefatura: false },
+        ],
+      },
     });
     expect(await leerVigente(c, ID, VPO)).toEqual({
       cama: { cama: "301", ajena: false },
@@ -50,6 +56,10 @@ describe("leerVigente", () => {
       pendientes: ["a", "b"],
       hoy: { id: "h", valor: "empeoro", texto: null },
       valoracion: { id: "v", quien: null, respuesta: "no_apto", motivo: "x" },
+      decisiones: [
+        { id: "d2", tipo: "vpo", decision: "jefe" },
+        { id: "d1", tipo: "vpo", decision: "otra_forma" },
+      ],
     });
     // Lo anulado no cuenta.
     expect(filtros).toContain("pendiente_actualizaciones: anulada_en ");
@@ -66,16 +76,19 @@ describe("leerVigente", () => {
     expect(await leerVigente(cliente({}).c, ID)).toBeNull();
     expect(await leerVigente(cliente({}).c, "otra-cosa")).toBeNull();
   });
-  it.each(["estancias", "pendientes", "pendiente_actualizaciones", "valoracion_vueltas"])(
-    "si no se pudo leer %s, falla entera",
-    async (tabla) => {
-      const { c } = cliente({
-        estancias: { data: FILA },
-        [tabla]: { data: null, error: { code: "08006", message: "sin red" } },
-      });
-      await expect(leerVigente(c, ID, VPO)).rejects.toThrow();
-    },
-  );
+  it.each([
+    "estancias",
+    "pendientes",
+    "pendiente_actualizaciones",
+    "valoracion_vueltas",
+    "valoracion_decisiones",
+  ])("si no se pudo leer %s, falla entera", async (tabla) => {
+    const { c } = cliente({
+      estancias: { data: FILA },
+      [tabla]: { data: null, error: { code: "08006", message: "sin red" } },
+    });
+    await expect(leerVigente(c, ID, VPO)).rejects.toThrow();
+  });
 
   describe("de «Completar protocolo»", () => {
     const lab = (id: string, x: object) => ({

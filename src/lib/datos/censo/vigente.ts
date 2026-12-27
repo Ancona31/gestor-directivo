@@ -3,7 +3,12 @@
  * con la misma función, para que se comparen igual. Con la sesión de quien toca (la RLS dice qué paciente es suyo).
  */
 import type { ClienteSupabase } from "@/lib/datos/cookies";
-import type { EstudioAbierto, LaboratoriosVistos, Vigente } from "@/lib/dominio/censo";
+import type {
+  DecisionTomada,
+  EstudioAbierto,
+  LaboratoriosVistos,
+  Vigente,
+} from "@/lib/dominio/censo";
 import { errorCenso } from "./errores";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -78,7 +83,7 @@ export async function leerVigente(
 ): Promise<Vigente | null> {
   if (!UUID.test(estanciaId)) return null;
   const pendiente = valoracion && UUID.test(valoracion) ? valoracion : null;
-  const [e, p, a, v, q] = await Promise.all([
+  const [e, p, a, v, d, q] = await Promise.all([
     cliente
       .from("estancias")
       .select("cama, cama_ajena, estado, estado_motivo, grave, grave_motivo")
@@ -108,9 +113,18 @@ export async function leerVigente(
           .order("orden", { ascending: false })
           .limit(1)
       : null,
+    pendiente
+      ? cliente
+          .from("valoracion_decisiones")
+          .select("id, tipo, decision, a_jefatura")
+          .eq("estancia_id", estanciaId)
+          .is("anulada_en", null)
+          .order("decidida_en", { nullsFirst: true })
+          .order("orden")
+      : null,
     protocolo ? leerProtocolo(cliente, estanciaId) : null,
   ]);
-  const fallo = e.error ?? p.error ?? a.error ?? v?.error;
+  const fallo = e.error ?? p.error ?? a.error ?? v?.error ?? d?.error;
   if (fallo) throw errorCenso(fallo);
   if (!e.data) return null;
   const x = e.data;
@@ -121,6 +135,12 @@ export async function leerVigente(
     pendientes: (p.data ?? []).map((y) => y.id),
     hoy: a.data?.[0] ?? null,
     valoracion: v?.data?.[0] ?? null,
+    decisiones:
+      d?.data?.map((y) => ({
+        id: y.id,
+        tipo: y.tipo,
+        decision: (y.decision as DecisionTomada | null) ?? (y.a_jefatura ? "jefe" : null),
+      })) ?? null,
     ...q,
   };
 }

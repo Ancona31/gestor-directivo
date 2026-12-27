@@ -9,6 +9,7 @@ const base: Vigente = {
   pendientes: ["a"],
   hoy: null,
   valoracion: null,
+  decisiones: null,
 };
 const TODOS = ["cama", "estado", "grave", "pendientes"] as const;
 
@@ -20,6 +21,7 @@ describe("lo de «Completar protocolo»", () => {
     pendientes: [],
     hoy: null,
     valoracion: null,
+    decisiones: null,
     vpo: null,
     vpa: null,
     labs: { valores: {}, pedido: "por_pedir" },
@@ -68,8 +70,12 @@ describe("lo que cambió desde que se abrió el embudo", () => {
         pendientes: ["a", "b"],
         hoy: { id: "h", valor: "empeoro", texto: "Fiebre" },
         valoracion: { id: "v", quien: "Medicina interna", respuesta: "no_apto", motivo: "Anemia" },
+        decisiones: [
+          { id: "d2", tipo: "vpo", decision: null },
+          { id: "d1", tipo: "vpo", decision: "revalorar_asi" },
+        ],
       },
-      [...TODOS, "hoy", "valoracion"],
+      [...TODOS, "hoy", "valoracion", "decisiones"],
     );
     expect(r.map((x) => [x.titulo, x.ahora])).toEqual([
       ["Ya lo cambiaron de cama", "Ahora: 377"],
@@ -78,6 +84,7 @@ describe("lo que cambió desde que se abrió el embudo", () => {
       ["Cambiaron sus pendientes", "Ahora: 2 abiertos"],
       ["Ya lo actualizaron", "Ahora: Empeoró · Fiebre"],
       ["Ya contestaron esta valoración", "Ahora: Medicina interna · No apta · Anemia"],
+      ["Ya se decidió", "Ahora: VPO · Se pide la revaloración así"],
     ]);
     expect(JSON.stringify(r)).not.toContain("301");
   });

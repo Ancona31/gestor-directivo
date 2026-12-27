@@ -14,6 +14,7 @@ import {
   ETIQUETA_VALOR_ACTUALIZACION,
   escribirDatoDeCama,
   vigenteValido,
+  type DecisionVista,
   type Vigente,
 } from "@/lib/dominio/censo";
 import { FallaDeLectura, leerApi } from "@/lib/navegacion/leer-api";
@@ -55,6 +56,7 @@ const YA_CAMBIO: Record<DatoVigente, string> = {
   vpa: "Ya contestaron la VPA",
   labs: "Cambiaron sus laboratorios",
   estudios: "Cambiaron sus estudios",
+  decisiones: "Ya se decidió",
 };
 const RESPUESTA: Record<string, string> = {
   no_apto: "No apta",
@@ -73,6 +75,15 @@ function decirLabs(l: Vigente["labs"]): string {
   const pedido = l?.pedido && { por_pedir: "falta pedirlos", pedidos: "ya se pidieron" }[l.pedido];
   return [...valores, pedido].filter(Boolean).join(" · ") || "sin resultados";
 }
+
+const DECISION: Record<NonNullable<DecisionVista["decision"]>, string> = {
+  se_va_sin_operarse: "Se va sin operarse",
+  otra_opinion: "Otra opinión",
+  se_opera_con_riesgo: "Se opera aceptando el riesgo",
+  otra_forma: "Se pide de otra forma",
+  revalorar_asi: "Se pide la revaloración así",
+  jefe: "Lo decide el jefe",
+};
 
 function decirAhora(d: DatoVigente, v: Vigente): string {
   if (d === "hoy") {
@@ -93,6 +104,12 @@ function decirAhora(d: DatoVigente, v: Vigente): string {
   if (d === "estudios") {
     const faltan = (v.estudios ?? []).map((x) => ETIQUETA_PENDIENTE[x.tipo]);
     return `Ahora: ${faltan.length ? `faltan ${faltan.join(", ")}` : "ninguno pendiente"}`;
+  }
+  if (d === "decisiones") {
+    const x = v.decisiones?.findLast((y) => y.decision);
+    return x?.decision
+      ? `Ahora: ${x.tipo.toUpperCase()} · ${DECISION[x.decision]}`
+      : "Ahora: sin decidir";
   }
   if (d !== "pendientes") return `Ahora: ${escribirDatoDeCama(d, v[d])}`;
   const n = v.pendientes.length;

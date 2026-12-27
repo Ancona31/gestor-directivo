@@ -6,6 +6,7 @@ import type { Choque, Visto } from "@/lib/dominio/guardado";
 import { ETIQUETA_ESTADO } from "./etiquetas";
 import { textoEsperaCama } from "./espera";
 import type { LugarEspera } from "./espera";
+import type { DecisionTomada } from "./hilo";
 import type { EstadoEstancia, ResultadoValoracion, ValorActualizacion } from "./tipos";
 
 /** La cama es un solo dato: cuál, y si es de otro servicio. */
@@ -128,11 +129,19 @@ export interface Vigente {
   hoy: { id: string; valor: ValorActualizacion | null; texto: string | null } | null;
   /** Lo último que contestaron de la valoración que se está contestando. */
   valoracion: { id: string; quien: string; respuesta: string; motivo: string | null } | null;
+  /** Lo que se decide de sus valoraciones, la última decidida al final. Solo se lee al contestar una. */
+  decisiones: readonly DecisionVista[] | null;
   /** Lo que se captura en «Completar protocolo»; solo ahí se lee. */
   vpo?: ValoracionVista | null;
   vpa?: ValoracionVista | null;
   labs?: LaboratoriosVistos;
   estudios?: readonly EstudioAbierto[];
+}
+export interface DecisionVista {
+  id: string;
+  tipo: "vpo" | "vpa";
+  /** null: sin decidir. «jefe»: se le pasó a la jefatura. */
+  decision: DecisionTomada | "jefe" | null;
 }
 type ValoracionVista = { id: string; resultado: ResultadoValoracion; nota: string | null };
 export interface LaboratoriosVistos {
@@ -160,6 +169,7 @@ export function vigenteValido(x: unknown): Vigente | null {
     pendientes: o.pendientes.filter((p) => typeof p === "string"),
     hoy: o.hoy as Vigente["hoy"],
     valoracion: o.valoracion as Vigente["valoracion"],
+    decisiones: (o.decisiones ?? null) as Vigente["decisiones"],
     ...(o.labs !== undefined && {
       vpo: o.vpo as Vigente["vpo"],
       vpa: o.vpa as Vigente["vpa"],
