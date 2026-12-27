@@ -140,7 +140,7 @@ async function sembrar(): Promise<Escenario> {
     const { data: inicio } = await jefe
       .schema("app")
       .rpc("instante_quirofano", { p_fecha: manana, p_minuto: i ? 660 : 480 });
-    const r = porDentro<{ programacion_id: string }>(j.jefe, "fn_programar", {
+    const r = porDentro<{ programacion_id: string }>(j.correo, "fn_programar", {
       p_cirugia: cirugiaId,
       p_estancia: null,
       p_sala: salaId,

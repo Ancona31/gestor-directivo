@@ -332,7 +332,7 @@ test.describe("solicitud de consulta externa (1280)", () => {
       const { data: inicio } = await jefe
         .schema("app")
         .rpc("instante_quirofano", { p_fecha: manana, p_minuto: i ? 660 : 480 });
-      porDentro(j.jefe, "fn_programar", {
+      porDentro(j.correo, "fn_programar", {
         p_cirugia: cirugias[nombre]!,
         p_estancia: null,
         p_sala: q.salaId,

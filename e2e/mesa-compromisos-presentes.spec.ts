@@ -131,7 +131,7 @@ async function sembrar(): Promise<Escenario> {
     const { data: inicio } = await jefe
       .schema("app")
       .rpc("instante_quirofano", { p_fecha: d, p_minuto: minuto });
-    porDentro(j.jefe, "fn_cargar_colegiada", {
+    porDentro(j.correo, "fn_cargar_colegiada", {
       p_cirugia: {
         servicio_hospital_id: sh(abrev),
         paciente,

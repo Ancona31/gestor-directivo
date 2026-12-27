@@ -520,7 +520,7 @@ test.describe("cero colisiones con datos pesados", () => {
       const { data: inicio } = await jefe
         .schema("app")
         .rpc("instante_quirofano", { p_fecha: e.lunes, p_minuto: minuto });
-      porDentro(e.j.jefe, "fn_cargar_colegiada", {
+      porDentro(e.j.correo, "fn_cargar_colegiada", {
         p_cirugia: {
           servicio_hospital_id: e.uro,
           paciente,

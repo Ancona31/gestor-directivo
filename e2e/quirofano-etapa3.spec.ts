@@ -134,7 +134,7 @@ async function programar(e: Escenario, estancia: string, dia: string, minuto: nu
   const { data: inicio } = await jefe
     .schema("app")
     .rpc("instante_quirofano", { p_fecha: dia, p_minuto: minuto });
-  const r = porDentro<{ cirugia_id: string; programacion_id: string }>(e.j.jefe, "fn_programar", {
+  const r = porDentro<{ cirugia_id: string; programacion_id: string }>(e.j.correo, "fn_programar", {
     p_cirugia: null,
     p_estancia: estancia,
     p_sala: e.salaId,
