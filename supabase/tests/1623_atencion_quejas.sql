@@ -135,17 +135,25 @@ begin
   perform pg_temp.entrar('a', 'jefe');
   r := app.atencion_del_dia();
   assert r -> 'turnos' -> 0 -> 'caso' -> 'queja' -> 'version_clave' = 'null' and r -> 'quejas' ->> 'total' = '3' and jsonb_array_length(r -> 'quejas' -> 'mes') = 2, 'solo las del mes: ' || r;
+  -- Otro mes: solo las suyas. El que no llega es el de hoy.
+  assert r -> 'quejas' = app.atencion_quejas_del_mes() and app.atencion_quejas_del_mes('2200-01-01') = r -> 'quejas';
+  r := app.atencion_quejas_del_mes((r -> 'quejas' ->> 'primera')::date);
+  assert jsonb_array_length(r -> 'mes') = 1 and r -> 'mes' -> 0 ->> 'motivo' = 'Quiero otra opinión' and r -> 'mes' -> 0 -> 'version_clave' = 'null'
+     and left(r ->> 'desde', 7) = left(r -> 'mes' -> 0 ->> 'fecha', 7) and r ->> 'anio' = left(r ->> 'desde', 4), 'las de ese mes: ' || r;
+  assert (app.atencion_quejas_del_mes('-infinity') -> 'mes') = '[]';
   -- El otro hospital, el otro servicio y quien no es jefe.
   foreach h in array array['b', 'e'] loop
     perform pg_temp.entrar(h, 'jefe');
     execute 'set local role authenticated';
     assert (select count(*) from public.atencion_quejas) = case h when 'b' then 2 else 0 end;
     assert (select count(*) from jsonb_array_elements(app.atencion_del_dia() -> 'quejas' -> 'mes')) = case h when 'b' then 2 else 0 end;
+    assert app.atencion_quejas_del_mes((r ->> 'desde')::date) -> 'mes' = '[]', 'las de otro mes de un servicio no las ve otro';
     execute 'reset role';
   end loop;
   perform pg_temp.entrar('a', 'residente');
   execute 'set local role authenticated';
   assert (select count(*) from public.atencion_quejas) = 0, 'solo el jefe';
+  assert pg_temp.error_de('select app.atencion_quejas_del_mes()') = '42501';
   execute 'reset role';
 end $$;
 

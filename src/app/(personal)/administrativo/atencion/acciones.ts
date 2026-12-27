@@ -21,8 +21,9 @@ import type {
   EnlaceDeLaTele,
   EnlaceDelPaciente,
   ParteDelHorario,
+  Quejas,
 } from "@/lib/dominio/atencion";
-import { enlaceDeLaTele, enlaceDelPaciente } from "@/lib/servidor/atencion";
+import { enlaceDeLaTele, enlaceDelPaciente, quejasDeOtroMes } from "@/lib/servidor/atencion";
 import { origenPublico } from "@/lib/servidor/origen";
 
 /** Atención a pacientes: cada acción arma la sesión del jefe, llama a su operación y refresca si hace falta. */
@@ -65,6 +66,10 @@ export async function direccionDelPaciente(
 ): Promise<Resultado<EnlaceDelPaciente>> {
   const origen = origenPublico(await headers());
   return conJefe((s) => enlaceDelPaciente(s, accion, visto, origen));
+}
+
+export async function quejasDe(mes: string): Promise<Resultado<Quejas>> {
+  return conJefe((s) => quejasDeOtroMes(s, mes));
 }
 
 export async function contestarPaciente(c: ContestarCaso): Promise<Resultado> {

@@ -131,6 +131,8 @@ describe("el jefe", () => {
         quejas: {
           anio: 2026,
           total: 40,
+          desde: "2026-12-01",
+          primera: null,
           mes: [
             q(3, "Beto", { motivo: "Otra opinión", version_clave: 1 }),
             q(2, "Ana", { motivo: "Otra opinión", version_clave: null }),
@@ -145,6 +147,7 @@ describe("el jefe", () => {
       ["2026-2", null],
       ["2026-1", null],
     ]);
+    expect([quejas.desde, quejas.primera]).toEqual(["2026-12-01", null]);
     expect(porMedico(quejas.mes).map((m) => [m.medico, m.cuantas])).toEqual([
       ["Beto", 2],
       ["Ana", 1],

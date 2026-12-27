@@ -508,6 +508,7 @@ begin
     ('app.atencion_queja(bytea, uuid, uuid, text)', '{service_role}'),
     ('app.atencion_cambio_de_medico(bytea, uuid, uuid, text, bytea, integer)', '{service_role}'),
     ('app.atencion_turno_queja(bytea, uuid)', '{service_role}'),
+    ('app.atencion_quejas_del_mes(date)', '{authenticated}'),
     -- 1624: «Mi fecha de cirugía». La comprueba y la contesta la base; Quirófano solo lee cuáles ya vieron.
     ('app.atencion_pacientes_de(public.atencion_personas)', '{}'),
     ('app.atencion_cirugia_de(public.atencion_personas)', '{}'),

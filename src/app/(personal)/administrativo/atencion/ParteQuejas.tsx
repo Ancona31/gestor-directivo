@@ -1,21 +1,35 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { HojaImprimirPDF } from "@/componentes/impresion/HojaImprimirPDF";
-import { Boton, EstadoVacio, FilaLista, Hoja, Insignia, Lista } from "@/componentes/ui";
+import {
+  Aviso,
+  Boton,
+  EstadoVacio,
+  FilaLista,
+  Hoja,
+  Icono,
+  Insignia,
+  Lista,
+} from "@/componentes/ui";
 import { diaYMes } from "@/lib/dominio/agenda-calendario";
 import { porMedico, type Queja, type Quejas } from "@/lib/dominio/atencion";
 import { MESES } from "@/lib/dominio/historial-censos";
+import { inicioDeMes, sumarMeses, tituloMes } from "@/lib/dominio/quirofano/dia";
+import { siFallaLaAccion } from "@/lib/navegacion/acciones";
+import { quejasDe } from "./acciones";
 import { Cita, Telefono } from "./piezas";
 
-/** Las quejas del servicio: cuántas van en el año y, de este mes, con quién y qué pasó. */
-export function ParteQuejas({
-  quejas: { anio, total, mes },
-  hoy,
-}: {
-  quejas: Quejas;
-  hoy: string;
-}) {
+/** Las quejas del servicio: cuántas van en el año y, mes por mes, con quién y qué pasó. */
+export function ParteQuejas({ quejas, hoy }: { quejas: Quejas; hoy: string }) {
+  // Otro mes, ya leído; null, el de hoy. `pedido`: el que se está leyendo.
+  const [otro, setOtro] = useState<Quejas | null>(null);
+  const [pedido, setPedido] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const ultimoPedido = useRef<string | null>(null);
+  const { anio, total, desde, mes } = otro ?? quejas;
+  const elMes = pedido ?? desde;
+  const primero = inicioDeMes(quejas.primera ?? quejas.desde);
   const [medico, setMedico] = useState<string | null>(null);
   const [abierta, setAbierta] = useState<Queja | null>(null);
   // La última que se abrió: mientras la hoja se va, sigue diciendo lo mismo.
@@ -25,11 +39,35 @@ export function ParteQuejas({
   const medicos = porMedico(mes);
   const elegido = medicos.find((m) => m.id === medico) ?? null;
   const visibles = elegido ? mes.filter((q) => q.medicoId === elegido.id) : mes;
-  const nombreDelMes = MESES[Number(hoy.slice(5, 7)) - 1];
+  const nombreDelMes = MESES[Number(desde.slice(5, 7)) - 1];
   const cuando = (q: Queja) => (q.fecha === hoy ? "hoy" : diaYMes(q.fecha));
 
+  const irA = async (m: string) => {
+    ultimoPedido.current = m;
+    setError(null);
+    setMedico(null);
+    if (m === quejas.desde) {
+      setPedido(null);
+      return setOtro(null);
+    }
+    setPedido(m);
+    const r = await quejasDe(m).catch(
+      siFallaLaAccion(() => ({
+        ok: false as const,
+        error: "No hubo conexión. Vuelve a intentarlo.",
+      })),
+    );
+    if (ultimoPedido.current !== m) return;
+    setPedido(null);
+    if (r.ok) setOtro(r.valor);
+    else setError(r.error);
+  };
+
   return (
-    <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
+    <div
+      aria-busy={pedido !== null}
+      className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]"
+    >
       <div className="flex min-w-0 flex-col gap-4">
         <section className="esquina-continua flex items-center gap-3.5 rounded-grupo bg-superficie px-4.5 py-3.5">
           <b className="text-[2.75rem] leading-none font-bold tracking-tight tabular-nums">
@@ -42,6 +80,22 @@ export function ParteQuejas({
             </small>
           </p>
         </section>
+        <div className="flex items-center justify-between">
+          <FlechaDeMes
+            hacia="anterior"
+            inactiva={elMes <= primero}
+            alTocar={() => irA(sumarMeses(elMes, -1))}
+          />
+          <b aria-live="polite" className="text-encabezado font-semibold">
+            {tituloMes(elMes)}
+          </b>
+          <FlechaDeMes
+            hacia="siguiente"
+            inactiva={elMes >= quejas.desde}
+            alTocar={() => irA(sumarMeses(elMes, 1))}
+          />
+        </div>
+        {error ? <Aviso tono="error">{error}</Aviso> : null}
         {medicos.length ? (
           <Lista titulo={`Por médico · ${nombreDelMes}`}>
             {medicos.map((m) => (
@@ -127,6 +181,31 @@ export function ParteQuejas({
     </div>
   );
 }
+
+const FlechaDeMes = ({
+  hacia,
+  inactiva,
+  alTocar,
+}: {
+  hacia: "anterior" | "siguiente";
+  inactiva: boolean;
+  alTocar: () => void;
+}) => (
+  <button
+    type="button"
+    aria-label={`Mes ${hacia}`}
+    disabled={inactiva}
+    onClick={alTocar}
+    className="grid size-toque place-items-center rounded-md text-acento active:bg-relleno disabled:opacity-30"
+  >
+    <Icono
+      nombre="chevron-derecha"
+      tamano={18}
+      grosor={2.4}
+      className={hacia === "anterior" ? "rotate-180" : undefined}
+    />
+  </button>
+);
 
 /** La misma hoja que tiene el paciente, para verla o imprimirla. */
 export const VerSolicitud = ({ token }: { token: string }) => (

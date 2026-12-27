@@ -283,6 +283,9 @@ test("Queja: queda con folio, pide otro médico y solo la ve el jefe", async ({ 
   await expect(page.getByText(`Queja con ${medicos[0]}`, { exact: true })).toBeVisible();
   await page.getByText("Quejas", { exact: true }).click({ force: true });
   await expect(page.getByText(/^quejas en \d{4}/)).toBeVisible();
+  // Las primeras son de hoy: no hay meses antes ni después.
+  await expect(page.getByRole("button", { name: "Mes anterior" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Mes siguiente" })).toBeDisabled();
   await page.getByRole("button", { name: /pide cambiar de médico/ }).click();
   const queja = page.getByRole("dialog", { name: `Queja ${folio}` });
   await expect(queja.getByText("No me explicó por qué cambió mi fecha")).toBeVisible();
