@@ -303,6 +303,35 @@ for (const [ancho, alto] of [
       expect(valoraciones(d)).toBe("apto");
     });
 
+    test("grave: se guardó y se perdió la respuesta; al repetir no se dice que fue otra persona", async ({
+      page,
+    }) => {
+      const c = CASOS[1];
+      const d = await armar(c.paciente);
+      await abrir(page, d, c.ruta);
+      await c.contestar(page);
+      let perdidas = 0;
+      await page.route("**/grave*", async (r) => {
+        if (r.request().method() !== "POST" || perdidas) return r.fallback();
+        perdidas++;
+        await r.fetch();
+        await r.abort();
+      });
+      await c.boton(page).click();
+      await expect.poll(() => c.quedo(d), T).toBe(true);
+      await expect(page.getByText("No llegó la respuesta")).toBeVisible(T);
+      await c.boton(page).click();
+      await expect(avisos(page)).toContainText("pudo guardarse", T);
+      await expect(avisos(page)).not.toContainText("mientras elegías");
+      await expect(avisos(page).locator('[data-cambio="grave"]')).toContainText(
+        "Motivo de la primera",
+      );
+      await avisoVisto(page);
+      await c.boton(page).click();
+      await expect(page).not.toHaveURL(/grave/, T);
+      expect(c.quedo(d)).toBe(true);
+    });
+
     test("«No se pudo» que otra persona decide justo al enviar: los toques de más no deciden nada", async ({
       page,
     }) => {

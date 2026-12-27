@@ -63,7 +63,7 @@ import { tituloDeError, TEXTO_SIN_RESPUESTA } from "@/lib/navegacion/acciones";
 import { TarjetaDeChoque, type PreguntaDeChoque } from "@/componentes/censo/TarjetaDeChoque";
 import { flujoInicial, hayContestado, seguirLoVigente } from "./seguir-lo-vigente";
 import { AvisosDeLoVigente, CAMBIO_AL_ELEGIR, PARA_VERLO_MS, useVigente } from "./vigente";
-import type { DatoVigente } from "@/lib/dominio/censo";
+import type { DatoVigente, Vigente } from "@/lib/dominio/censo";
 
 /** Otra persona cambió antes lo mismo (1419): qué se pregunta y qué hace cada botón. */
 export interface ChoqueDelEmbudo extends Omit<PreguntaDeChoque, "elegir"> {
@@ -82,7 +82,8 @@ export type ResultadoGuardado =
   { ok: true } | { ok: false; codigo: string; error: string; choque?: ChoqueDelEmbudo };
 
 /** De una acción del piso: «regla» si la base la rechazó por cómo está ahora el paciente. */
-export const codigoDe = (r: object) => ("regla" in r && r.regla ? "regla" : "dato");
+export const codigoDe = (r: object) =>
+  "codigo" in r && r.codigo === "red" ? "red" : "regla" in r && r.regla ? "regla" : "dato";
 
 export interface PropsEmbudoPasos {
   /** Nombre del diálogo ("Salida del operado"); puede depender de lo contestado (defunción). */
@@ -134,6 +135,9 @@ export interface PropsEmbudoPasos {
   revisa?: readonly DatoVigente[];
   /** De eso, lo que con estas respuestas la base sí mira al guardar, y dice mejor qué falta. */
   loMiraLaBase?: (a: Respuestas) => readonly DatoVigente[];
+  /** Estos dos, de `useVigente`. */
+  claveDelEnvio?: () => string;
+  alVerElCambio?: (v: Vigente) => void;
   /** De qué es la pregunta, si después puede seguir otra igual. Lo contestado para una nunca pasa a la siguiente. */
   sobre?: PreguntaDe;
 }
@@ -156,6 +160,7 @@ interface BorradorSalida {
   /** Cómo estaba el paciente a la vista (vigente.tsx) y lo que venía precargado. */
   vigente?: object | null;
   precargado?: Respuestas;
+  sinRespuesta?: boolean;
   sobre?: PreguntaDe;
 }
 
@@ -184,6 +189,8 @@ export function EmbudoPasos({
   visto,
   revisa,
   loMiraLaBase,
+  claveDelEnvio,
+  alVerElCambio,
   sobre,
 }: PropsEmbudoPasos) {
   const ruta = usePathname();
@@ -238,10 +245,13 @@ export function EmbudoPasos({
     contestando: hayAlgo || esperando || enviando || choque !== null,
     revisa,
     visto,
+    clave: claveDelEnvio,
+    alVerlo: alVerElCambio,
   });
   /** Mientras se guarda, y ya guardado, no se avisa de lo que cambió: puede ser lo propio. */
   const [avisosFijos, setAvisosFijos] = useState<typeof vigente.cambios | null>(null);
   const loVigente = vigente.loVisto;
+  const { sinRespuesta } = vigente;
 
   // ── Borrador y reanudación tras una interrupción ──
   const terminado = useRef(false);
@@ -253,7 +263,7 @@ export function EmbudoPasos({
       (x) => x.id === borrador.id,
     );
     if (!b || !estadoFlujoValido(b.datos.flujo)) return;
-    vigente.retomar(b.datos.vigente, !!visto && !!b.datos.visto);
+    vigente.retomar(b.datos.vigente, !!visto && !!b.datos.visto, b.datos.sinRespuesta);
     if (sobre && b.datos.sobre?.id !== sobre.id) {
       quitarBorrador(borrador.espacio, borrador.id);
       // eslint-disable-next-line react-hooks/set-state-in-effect -- sessionStorage solo existe en el navegador
@@ -276,12 +286,20 @@ export function EmbudoPasos({
           version: VERSION_BORRADOR_SALIDA,
           titulo: borrador.titulo,
           detalle: borrador.detalle,
-          datos: { a, flujo, visto: loVisto, vigente: loVigente(), precargado, sobre: sobreAhora },
+          datos: {
+            a,
+            flujo,
+            visto: loVisto,
+            vigente: loVigente(),
+            precargado,
+            sinRespuesta,
+            sobre: sobreAhora,
+          },
         }),
       200,
     );
     return () => window.clearTimeout(t);
-  }, [borrador, hayAlgo, a, flujo, loVisto, loVigente, precargado, sobreAhora]);
+  }, [borrador, hayAlgo, a, flujo, loVisto, loVigente, precargado, sinRespuesta, sobreAhora]);
   useEffect(() => {
     if (!borrador || !hayAlgo) return;
     const alIrse = () => {
@@ -291,13 +309,21 @@ export function EmbudoPasos({
         version: VERSION_BORRADOR_SALIDA,
         titulo: borrador.titulo,
         detalle: borrador.detalle,
-        datos: { a, flujo, visto: loVisto, vigente: loVigente(), precargado, sobre: sobreAhora },
+        datos: {
+          a,
+          flujo,
+          visto: loVisto,
+          vigente: loVigente(),
+          precargado,
+          sinRespuesta,
+          sobre: sobreAhora,
+        },
       });
       anotarReanudar(ruta, borrador.id);
     };
     window.addEventListener("pagehide", alIrse);
     return () => window.removeEventListener("pagehide", alIrse);
-  }, [borrador, hayAlgo, a, flujo, loVisto, loVigente, precargado, sobreAhora, ruta]);
+  }, [borrador, hayAlgo, a, flujo, loVisto, loVigente, precargado, sinRespuesta, sobreAhora, ruta]);
   const olvidarBorrador = () => {
     terminado.current = true;
     if (borrador) quitarBorrador(borrador.espacio, borrador.id);
@@ -388,6 +414,7 @@ export function EmbudoPasos({
       const no = await vigente.revisar(sinMirar);
       const r: ResultadoGuardado = no ? { ok: false, codigo: "dato", error: no } : await hacer();
       guardado = r.ok;
+      if (!no) vigente.respondio(r.ok || r.codigo !== "red");
       if (r.ok) olvidarBorrador();
       else {
         // La base ya dijo por qué no, y la pantalla se pone al día: con eso se vuelve a elegir.
@@ -398,6 +425,7 @@ export function EmbudoPasos({
       setChoque(r.ok ? null : (r.choque ?? null));
       return r;
     } catch {
+      vigente.respondio(false);
       setChoque(null);
       if (!aparte) setError({ codigo: falla.codigo, texto: falla.error });
       return falla;

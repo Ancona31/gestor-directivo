@@ -182,6 +182,9 @@ export function vigenteValido(x: unknown): Vigente | null {
   };
 }
 
+/** Un envío del que no llegó respuesta: sigue como quedó, después cambió, o (null) no se guardó. */
+export type EnvioAnterior = "vigente" | "cambio" | null;
+
 export type DatoVigente = keyof Vigente;
 
 /** El mismo contenido da el mismo texto, venga en el orden que venga. */

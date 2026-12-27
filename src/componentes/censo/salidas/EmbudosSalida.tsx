@@ -42,6 +42,7 @@ import {
   escribirMotivo,
   motivoQueSeManda,
   motivoTrasAviso,
+  motivoYaVisto,
   type MotivoEscrito,
   type MotivoPorCorregir,
   type ValorActualizacion,
@@ -818,6 +819,8 @@ export function EmbudoActualizar({
         <EmbudoPasos
           borrador={borrador}
           revisa={["estado", "pendientes", "hoy"]}
+          claveDelEnvio={clave}
+          alVerElCambio={(v) => setMotivo((m) => motivoYaVisto(m, p.motivo, v.estado.motivo))}
           titulo={() => "Actualizar hoy"}
           resuelto={<Resuelto p={p} />}
           pasos={pasos}

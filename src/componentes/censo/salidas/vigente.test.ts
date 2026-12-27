@@ -55,6 +55,14 @@ describe("lo de «Completar protocolo»", () => {
 });
 
 describe("lo que cambió desde que se abrió el embudo", () => {
+  it("con un envío sin respuesta, no dice que fue otra persona", () => {
+    const hoy = { id: "h", valor: "mejoro" as const, texto: null };
+    const titulo = (quiza: boolean) =>
+      loQueCambio(base, { ...base, hoy }, ["hoy"], quiza)[0].titulo;
+    expect(titulo(false)).toBe("Ya lo actualizaron");
+    expect(titulo(true)).toBe("Ya está actualizado");
+  });
+
   it("nada, o sin saber cómo está: no avisa", () => {
     expect(loQueCambio(base, structuredClone(base), TODOS)).toEqual([]);
     expect(loQueCambio(null, base, TODOS)).toEqual([]);

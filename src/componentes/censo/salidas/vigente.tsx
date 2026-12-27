@@ -19,6 +19,7 @@ import {
   vigenteValido,
   type DatoVigente,
   type DecisionVista,
+  type EnvioAnterior,
   type Vigente,
 } from "@/lib/dominio/censo";
 import { tituloDeError } from "@/lib/navegacion/acciones";
@@ -61,6 +62,14 @@ const YA_CAMBIO: Record<DatoVigente, string> = {
   labs: "Cambiaron sus laboratorios",
   estudios: "Cambiaron sus estudios",
   decisiones: "Ya se decidió",
+};
+/** Tras un envío sin respuesta, lo que cambió puede ser lo de quien toca: no se dice que fue otra persona. */
+const QUIZA_LO_TUYO: Partial<Record<DatoVigente, string>> = {
+  cama: "Su cama cambió",
+  grave: "Cambió si está grave",
+  hoy: "Ya está actualizado",
+  valoracion: "Esta valoración ya tiene respuesta",
+  decisiones: "Ya está decidido",
 };
 const RESPUESTA: Record<string, string> = {
   no_apto: "No apta",
@@ -125,11 +134,12 @@ export function loQueCambio(
   alAbrir: Vigente | null,
   ahora: Vigente | null,
   datos: readonly DatoVigente[],
+  quizaLoTuyo = false,
 ): { dato: DatoVigente; titulo: string; ahora: string }[] {
   if (!alAbrir || !ahora) return [];
   return loQueYaNoEsIgual(alAbrir, ahora, datos).map((d) => ({
     dato: d,
-    titulo: YA_CAMBIO[d],
+    titulo: (quizaLoTuyo && QUIZA_LO_TUYO[d]) || YA_CAMBIO[d],
     ahora: decirAhora(d, ahora),
   }));
 }
@@ -145,6 +155,11 @@ export const CAMBIO_AL_ELEGIR =
 
 export const SIN_SABER =
   "No se sabe si algo del paciente cambió desde que empezaste. No se guardó nada: revísalo y vuelve a tocar.";
+
+export const QUIZA_SE_GUARDO =
+  "No llegó la respuesta de lo que tocaste antes, y pudo guardarse. Revisa cómo está ahora; si falta algo, vuelve a tocar.";
+export const SE_GUARDO_Y_CAMBIO =
+  "Lo que tocaste antes sí se guardó, y después algo cambió. Revísalo; si falta algo, vuelve a tocar.";
 
 /** Lo que enseña la pantalla, y su firma. */
 interface Lectura {
@@ -256,33 +271,38 @@ export function AvisosDeLoVigente({
   );
 }
 
-/** Lo que la base dice en este momento; null si ya no está en el censo. Lanza si no se pudo leer. */
-async function leerAhora({
-  estanciaId,
-  valoracion,
-  protocolo,
-}: DelPaciente): Promise<Vigente | null> {
+/** Lo que la base dice en este momento; `v` null si ya no está en el censo. Lanza si no se pudo leer. `clave`: de un envío sin respuesta. */
+async function leerAhora(
+  { estanciaId, valoracion, protocolo }: DelPaciente,
+  clave?: string,
+): Promise<{ v: Vigente | null; envio: EnvioAnterior }> {
   const consulta = new URLSearchParams({ estancia: estanciaId });
   if (valoracion) consulta.set("valoracion", valoracion);
   if (protocolo) consulta.set("protocolo", "1");
+  if (clave) consulta.set("clave", clave);
   const r = await leerApi(`/api/censo/vigente?${consulta}`, AbortSignal.timeout(TOPE_LECTURA_MS));
-  const { valor } = (await r.json()) as { valor: unknown };
+  const { valor, envio } = (await r.json()) as { valor: unknown; envio?: EnvioAnterior };
   const v = vigenteValido(valor);
   if (valor !== null && !v) throw new Error("La lectura llegó incompleta");
-  return v;
+  return { v, envio: envio ?? null };
 }
 
 /**
  * `contestando`: ya hay algo elegido, o se está guardando. `visto`: el dato que la base compara al guardar; se pone al día solo
  * cuando el cambio ya se vio, y si no, la base avisa y se elige en la tarjeta. `revisa`: lo que la base no compara; se lee otra
- * vez justo antes de guardar, y si no es lo que se vio, se enseña y no se guarda.
+ * vez justo antes de guardar, y si no es lo que se vio, se enseña y no se guarda. `clave`: la del envío, si con ella se sabe si
+ * uno sin respuesta sí se guardó. `alVerlo`: el aviso ya se vio, con esto.
  */
 export function useVigente({
   contestando,
   revisa,
   visto,
+  clave,
+  alVerlo,
 }: {
   contestando: boolean;
+  clave?: () => string;
+  alVerlo?: (v: Vigente) => void;
   revisa?: readonly DatoVigente[];
   visto?: { valor: object; ahora: object; alDia: () => void };
 }) {
@@ -307,13 +327,19 @@ export function useVigente({
   /** Cuántas veces no se guardó por eso, y si ese aviso sigue sin verse. */
   const [avisado, setAvisado] = useState({ veces: 0, porVer: false });
   const [avisos, ponerAvisos] = useState<HTMLElement | null>(null);
+  /** Un envío quedó sin respuesta. «antes»: se retomó, y ya no se tiene su clave. */
+  const [sinRespuesta, setSinRespuesta] = useState<false | "aqui" | "antes">(false);
+  /** Cómo estaba el paciente con lo propio ya guardado: eso no se dice como cambio. */
+  const [conLoMio, setConLoMio] = useState<Vigente | null>(null);
   const montado = useRef(false);
+  const alVer = useRef(alVerlo);
   const alDia = useRef(visto?.alDia);
   useEffect(() => {
     memoria.llego({ vigente: ahora, firma });
   }, [memoria, ahora, firma]);
   useEffect(() => {
     alDia.current = visto?.alDia;
+    alVer.current = alVerlo;
   });
   useEffect(() => {
     montado.current = true;
@@ -335,6 +361,8 @@ export function useVigente({
     if (!avisado.porVer) return;
     const seVio = () => {
       memoria.seVio();
+      const v = memoria.loVisto();
+      if (v) alVer.current?.(v);
       setAvisado((x) => ({ ...x, porVer: false }));
     };
     if (avisos) {
@@ -368,7 +396,13 @@ export function useVigente({
   };
 
   return {
-    cambios: loQueCambio(alAbrir, ahora, datos),
+    cambios: loQueCambio(alAbrir, ahora, datos, !!sinRespuesta).filter(
+      (x) => !conLoMio || !ahora || firmaDe(conLoMio, x.dato) !== firmaDe(ahora, x.dato),
+    ),
+    /** Si quedó un envío sin respuesta; va en el borrador. */
+    sinRespuesta: !!sinRespuesta,
+    /** Con cada respuesta (o su falta) del servidor. */
+    respondio: (si: boolean) => setSinRespuesta(si ? false : "aqui"),
     /** Para `AvisosDeLoVigente`. */
     avisos: { alPintar: ponerAvisos, visto: !avisado.porVer },
     /** Ya se avisó y ese aviso aún no se ve: este toque no cuenta. */
@@ -376,7 +410,8 @@ export function useVigente({
     /** Va en el borrador: con qué a la vista se contestó. */
     loVisto: memoria.loVisto,
     /** Al retomar un borrador. `comparado`: trae lo que la base compara al guardar. */
-    retomar: (guardado: unknown, comparado: boolean) => {
+    retomar: (guardado: unknown, comparado: boolean, quedoSinRespuesta = false) => {
+      if (quedoSinRespuesta) setSinRespuesta("antes");
       if (!ahora) return;
       const v = vigenteValido(guardado);
       if (v) setAlAbrir(v);
@@ -393,10 +428,12 @@ export function useVigente({
       if (!montado.current) return CAMBIO_AL_ELEGIR;
       if (loRevisaQuienGuarda && memoria.loVisto()) return null;
       let leida: string | undefined;
+      let envio: EnvioAnterior = null;
+      const mia = sinRespuesta === "aqui" ? clave?.() : undefined;
+      let enLaBase: Vigente | null = null;
       if (de && revisados.length) {
-        let enLaBase: Vigente | null;
         try {
-          enLaBase = await leerAhora(de);
+          ({ v: enLaBase, envio } = await leerAhora(de, mia));
         } catch (e) {
           // La sesión terminó, o el equipo ya es de otra persona: eso es lo que se dice.
           return e instanceof FallaDeLectura && e.sesionVencida ? e.message : SIN_LEER;
@@ -410,7 +447,16 @@ export function useVigente({
       }
       const sinVer = memoria.sinVer(leida);
       if (!sinVer) return null;
+      // Es lo propio: la base reconoce el envío repetido y dice si ahora se manda otra cosa.
+      if (envio === "vigente") {
+        setConLoMio(enLaBase);
+        return null;
+      }
+      // Con su clave se sabe que no llegó: el cambio es de otra persona.
+      if (mia && !envio) setSinRespuesta(false);
       avisar();
+      if (envio) return SE_GUARDO_Y_CAMBIO;
+      if (sinRespuesta && !mia) return QUIZA_SE_GUARDO;
       return sinVer === "no_se_sabe" ? SIN_SABER : CAMBIO_AL_ELEGIR;
     },
     /** Tras `revisar`, lo que se vio de lo que se revisa: va con el guardado. null: no se sabe. */
