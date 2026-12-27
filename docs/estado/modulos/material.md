@@ -535,3 +535,6 @@ Rama `material-terminaciones` (ya subida, sin PR; `/home/user/wt/vdev`; contiene
 - **Después: PR chico de Material** (sin migración, revisa Quirófano): en `configuracion/material/claves/FichaClave.tsx`, el nombre corto que se está escribiendo se borra si llega la ficha nueva con otro nombre. Debe quedarse como sin guardar, con lo que se vio (`sinGuardar`), y al guardar chocar. Prueba lista: caso «clave (atras, …)» de `zz-borr.spec.ts` (scratchpad). En ese PR no va nada de contratos.
 - **Espera respuesta del PM:** quién corrige las ventanas que al volver con «atrás» se reabren en otro orden y tapan la de encima (`src/componentes/ui`, `showModal`); se propuso Base. No tocarlo sin cesión.
 - **Por llegar de Piso:** «Completar protocolo».
+- **378:** contestado «pasa» en `e3af0a29c` a Quirófano (89 de 89 en navegador, SQL y guiones en verde). El material confirmado vuelve a «Solicitado» al quitar sin deshacer. Copia y base borradas.
+- **PR 382** (rama `material-nombre-escrito`, `04225585d`): nombre corto que chocó al salir y se perdía con «atrás». Sin migración; lo revisa Quirófano. Copia `/home/user/wt/nom`, sin quitar hasta que pase.
+- **Ventanas en otro orden con «atrás»:** el PM decidió que lo corrige Base; pasos ya enviados. Se revisa cuando mande el sha (`zz-borr.spec.ts`).
