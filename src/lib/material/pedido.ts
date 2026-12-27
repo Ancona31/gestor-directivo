@@ -118,6 +118,8 @@ export interface PedidoMaterial {
   folio: number | null;
   /** El vale ya se imprimió. */
   impreso: boolean;
+  /** La última impresión, si es de quien mira y de hace menos de 10 minutos: la puede quitar (1457). */
+  impresion: string | null;
   observaciones: string | null;
   dia: string | null;
   diaAntes: string | null;
@@ -136,6 +138,9 @@ export interface PedidoMaterial {
   /** Los demás pedidos vivos del paciente, para otra cirugía (1344). Solo se ven. */
   otros: OtroPedido[];
 }
+
+/** Cómo quedó lo impreso de la solicitud, tras imprimirla o quitar una impresión. */
+export type Impresion = Pick<PedidoMaterial, "impreso" | "impresion">;
 
 /** Otro pedido vivo del mismo paciente, aparte del principal. */
 export type OtroPedido = Pick<
@@ -229,6 +234,7 @@ export function pedidoDe(v: unknown): PedidoMaterial {
     enTexto: p.en_texto === true,
     folio: numeroONulo(p.folio),
     impreso: textoONulo(p.impreso_en) !== null,
+    impresion: textoONulo(p.impresion),
     observaciones: textoONulo(p.observaciones),
     dia: textoONulo(p.dia),
     diaAntes: textoONulo(p.dia_antes),

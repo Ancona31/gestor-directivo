@@ -245,7 +245,7 @@
       "fn_solicitar_urgencia",
       "fn_suspender"
     ],
-    "material": ["fn_marcar_vale_impreso"],
+    "material": [],
     "acceso": [
       "fn_actualizar_envio",
       "fn_cambiar_pin",
