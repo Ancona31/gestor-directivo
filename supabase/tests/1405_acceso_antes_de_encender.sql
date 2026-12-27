@@ -1,4 +1,4 @@
--- 1401 · Acceso: camas censables, umbrales y horario de la jefatura con la regla común; el turno fuera de cupo, una sola
+-- 1405 · Acceso: camas censables, umbrales y horario de la jefatura con la regla común; el turno fuera de cupo, una sola
 -- vez por clave; las llaves a personas y códigos con su servicio o su hospital, y las guardias con otro nombre, cada una
 -- con quien se lo cambió. Hospital A: Ana y Luz (titulares), Beto (suplente), Sara (titular de otro servicio) y Mara
 -- (moderadora). Hospital B: Vera, que no ve ni toca nada.

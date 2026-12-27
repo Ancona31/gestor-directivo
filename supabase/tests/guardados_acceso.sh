@@ -410,6 +410,12 @@ caso repetir-alta-moderador "repetir el alta crea dos veces al moderador" \
 TURNO="select numero from app.fn_turno_jefe('Paciente Repetido', 'duda', p_clave => '$(uuid)')"
 caso repetir-turno "repetir el turno fuera de cupo por mala señal da dos turnos" \
   "$([[ "$(repetido ana "$TURNO")$(quedo "select count(*) = 1 from public.turnos where $DE_S and nombre = 'Paciente Repetido'")" == tt ]] && echo t || echo f)"
+# La quitan mientras la moderadora repite el alta: la repetición espera y ya no contesta «listo».
+MANDATO="$(q -c "select x.id from public.moderadores_colegiada x join public.personal p on p.id = x.personal_id
+  where p.$DE_S and p.nombre_completo = 'Moderador Repetido' and x.anulado_en is null")"
+ANTES=moderadora CON=moderadora a_la_vez "select app.fn_quitar_moderador('$MANDATO')" "$ALTA"
+caso repetir-alta-moderador-quitado "se le contesta que el moderador quedó mientras se lo están quitando" \
+  "$([[ "$X" == "RECHAZO PT409"* && "$(una_persona 'Moderador Repetido')" == t ]] && echo t || echo f)"
 suplente() { # médico, desde, hasta, clave
   echo "select app.fn_nombrar_suplente($1, current_date + $2, current_date + $3, '{\"suplencias\": []}', '$4')"
 }

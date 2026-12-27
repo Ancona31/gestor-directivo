@@ -15,7 +15,7 @@ export interface AjusteGuardado {
 }
 
 /**
- * Cambia uno o varios datos del servicio (1401): solo choca si otra persona cambió ese mismo dato.
+ * Cambia uno o varios datos del servicio (1405): solo choca si otra persona cambió ese mismo dato.
  * Cada cambio es una versión nueva en configuracion_historial.
  */
 export async function guardarConfiguracion(

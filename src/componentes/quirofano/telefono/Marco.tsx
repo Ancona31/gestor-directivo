@@ -2,8 +2,7 @@
 
 import type { ReactNode } from "react";
 import { ControlSegmentado, Icono } from "@/componentes/ui";
-import { PildoraBloque } from "@/componentes/navegacion/PildoraBloque";
-import { useMarco } from "@/componentes/ui/contexto-marco";
+import { HuecoDePildora } from "@/componentes/ui/contexto-marco";
 import "./telefono.css";
 
 export type VistaCal = "dia" | "semana" | "mes";
@@ -14,9 +13,8 @@ const VISTAS: { valor: VistaCal; etiqueta: string }[] = [
   { valor: "mes", etiqueta: "Mes" },
 ];
 
-/** La barra de arriba: cambiar de bloque, Día · Semana · Mes y los botones de cada pantalla. */
+/** La barra de arriba: el lugar de la píldora de módulos, Día · Semana · Mes y los botones de cada pantalla. */
 export function CabeceraTelefono({
-  ruta,
   siglas,
   titulo,
   inicio,
@@ -25,9 +23,7 @@ export function CabeceraTelefono({
   vistas = VISTAS,
   children,
 }: {
-  /** La ruta de la pantalla (para el selector de bloques). */
-  ruta: string;
-  /** Siglas del servicio junto al icono (colegiada). */
+  /** Siglas del servicio, junto a la píldora (colegiada). */
   siglas?: string;
   /** Nombre de la pantalla, para lectores de pantalla. */
   titulo: string;
@@ -38,12 +34,12 @@ export function CabeceraTelefono({
   vistas?: { valor: string; etiqueta: string }[];
   children?: ReactNode;
 }) {
-  // Quien tiene jefatura ve todos los bloques; los demás, solo Piso y Quirófano.
-  const { conBarraSuperior: esJefe } = useMarco();
   return (
     <header className="qt qt-cab">
       <h1 className="sr-only">{titulo}</h1>
-      {inicio ?? <PildoraBloque activo={ruta} compacta siglas={siglas} personal={!esJefe} />}
+      {/* La píldora de módulos es una sola y la pinta el layout: aquí va su lugar. */}
+      {inicio ?? <HuecoDePildora />}
+      {siglas && !inicio ? <span className="qt-siglas">{siglas}</span> : null}
       <span className="qt-seg">
         <ControlSegmentado
           etiqueta="Vista"

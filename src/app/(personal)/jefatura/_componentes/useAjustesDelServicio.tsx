@@ -32,11 +32,11 @@ interface Ajuste {
 const SIN_DATOS = {};
 
 /**
- * Guardar camas, umbrales y horario de la jefatura con la regla de «esto es lo que vi» (1401): la clave contra
+ * Guardar camas, umbrales y horario de la jefatura con la regla de «esto es lo que vi» (1405): la clave contra
  * repetidos, la tarjeta si otra persona cambió antes el mismo dato y «Deshacer», que solo regresa lo propio.
  */
 export function useAjustesDelServicio({
-  guardar,
+  guardar: guardarCambio,
   limpiar,
 }: Pick<ReturnType<typeof useCambios>, "guardar" | "limpiar">): {
   guardarAjuste: (a: Ajuste) => void;
@@ -54,21 +54,10 @@ export function useAjustesDelServicio({
     }),
   });
 
-  function deshacer(nuevo: DatosDelServicio, antes: DatosDelServicio) {
-    const suya = crypto.randomUUID();
-    const cuandoTuyo = loPusisteALas();
-    return async () => {
-      const r = await guardarAjustesDelServicio(antes, { visto: congelar(nuevo), clave: suya });
-      if (!r.ok && r.choque)
-        abrir(r.choque, { modo: "deshacer", ...textos(r.choque, nuevo, antes), cuandoTuyo });
-      return r;
-    };
-  }
-
   function guardarAjuste(a: Ajuste) {
     const { nuevo, visto } = a;
     let choco = false;
-    guardar<AjusteGuardado | null>(
+    guardarCambio<AjusteGuardado | null>(
       async () => {
         const r = await guardarAjustesDelServicio(nuevo, { visto, clave: clave({ nuevo, visto }) });
         // Ya no hay un dato que enseñar: se dice el error y volver a tocar es otro guardado.
@@ -92,10 +81,26 @@ export function useAjustesDelServicio({
       (r) => {
         if (!r) return null;
         soltarClave();
-        // Si ya estaba igual, no hay nada propio que deshacer.
+        const suya = crypto.randomUUID();
+        const cuandoTuyo = loPusisteALas();
         return {
           mensaje: a.mensaje,
-          deshacer: r.igual ? undefined : deshacer(nuevo, r.antes),
+          // Si ya estaba igual, no hay nada propio que deshacer.
+          deshacer: r.igual
+            ? undefined
+            : async () => {
+                const d = await guardarAjustesDelServicio(r.antes, {
+                  visto: congelar(nuevo),
+                  clave: suya,
+                });
+                if (!d.ok && d.choque)
+                  abrir(d.choque, {
+                    modo: "deshacer",
+                    ...textos(d.choque, nuevo, r.antes),
+                    cuandoTuyo,
+                  });
+                return d;
+              },
         };
       },
       (ok) => a.alTerminar?.(ok && !choco),

@@ -129,6 +129,7 @@ insert into sin_comparar values
   ('fn_configurar_formatos', 'guarda un ajuste del servicio de la sesión: no recibe ids'),
   ('fn_configurar_identidad', 'guarda un ajuste del servicio de la sesión: no recibe ids'),
   ('fn_configurar_impreso_censo', 'guarda un ajuste del servicio de la sesión: no recibe ids'),
+  ('fn_configurar_servicio', 'guarda un ajuste del servicio de la sesión: no recibe ids'),
   ('fn_guardar_filas_impreso', 'guarda un ajuste de quien la llama: no recibe ids'),
   ('fn_guardar_impreso_censo', 'guarda un ajuste de quien la llama: no recibe ids'),
   ('fn_guardar_vista_censo', 'guarda un ajuste de quien la llama: no recibe ids'),

@@ -1,4 +1,4 @@
--- 1401 · Acceso: lo que faltaba antes de encender la protección de guardados.
+-- 1405 · Acceso: lo que faltaba antes de encender la protección de guardados.
 --
 --  A. app.fn_configurar_servicio: camas censables, horario de atención de la jefatura y umbrales, con la regla «esto es
 --     lo que vi». Cada dato se compara solo: lo que otra persona haya cambiado en lo demás no estorba.
@@ -6,6 +6,7 @@
 --  C. Las llaves a una persona o a un código incluyen el servicio; donde quien firma puede ser de otro servicio del
 --     hospital, la unidad.
 --  D. app.fn_guardias_iniciar, al repetir: cada guardia con otro nombre, con quien se lo cambió.
+--  E. app.fn_guardar_dias, al repetir: si ya no está ninguno de los días que quedaron, choca, aunque no los mandara ella.
 --
 -- Varias unidades: la unidad y el servicio salen de la sesión.
 
@@ -253,4 +254,69 @@ begin
   end if;
   perform app.guardado_listo(p_clave, jsonb_build_object('ids', v_orden));
   return v_orden;
+end $$;
+
+-- ── E. Días: al repetir ──────────────────────────────────────────────────────────────────────────
+-- Conserva parámetros, permisos y comentario.
+create or replace function app.fn_guardar_dias(
+  p_persona uuid, p_actividad public.actividad_semanal, p_dias integer[], p_visto jsonb default null,
+  p_clave uuid default null)
+returns jsonb
+language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
+declare
+  j public.personal := app.jefatura_de_la_sesion();
+  v_dias integer[] := array(select distinct d from unnest(p_dias) d order by d);
+  v_visto text[];
+  v_antes integer[];
+  v_previo jsonb;
+  v_registro uuid;
+begin
+  if p_dias is null or p_actividad is null or exists (select from unnest(p_dias) d where d is null or d not between 1 and 7) then
+    raise exception 'Días no válidos' using errcode = '22023';
+  end if;
+  if p_visto is not null then
+    if jsonb_typeof(p_visto -> 'dias') is distinct from 'array' then
+      raise exception 'Falta lo que se vio de: dias' using errcode = '22023', hint = 'falta_visto';
+    end if;
+    v_visto := array(select jsonb_array_elements_text(p_visto -> 'dias'));
+  end if;
+  v_previo := app.guardado_repetido(p_clave, 'dias', jsonb_build_object(
+    'persona', p_persona, 'actividad', p_actividad, 'dias', v_dias, 'visto', p_visto));
+  -- El renglón de la persona pone en fila a quienes cambian sus días a la vez.
+  perform from public.personal p
+   where p.id = p_persona and p.servicio_id = j.servicio_id and p.unidad_id = j.unidad_id for no key update;
+  if not found then
+    raise exception 'Esa persona no es del servicio' using errcode = 'P0002';
+  end if;
+  v_antes := array(select a.dia_semana from public.asignaciones_semanales a
+                    where a.personal_id = p_persona and a.servicio_id = j.servicio_id and a.actividad = p_actividad
+                      and a.anulado_en is null
+                    order by a.dia_semana);
+  if v_previo is not null then
+    -- Cada día es un renglón: «quién» es quien movió el último.
+    -- De lo que mandó cuenta lo que sí quedó: un día que otra persona ya había quitado no se perdió después. Y si de los
+    -- que quedaron ya no está ninguno, se los cambiaron por completo, aunque no los mandara ella.
+    if not (array(select d from unnest(v_dias) d where v_previo -> 'quedaron' @> to_jsonb(d)) <@ v_antes
+         and (v_dias = '{}' or v_previo -> 'quedaron' = '[]'
+              or array(select jsonb_array_elements_text(v_previo -> 'quedaron'))::integer[] && v_antes)
+         and app.lista_como_quedo(v_visto, v_antes::text[], v_dias::text[],
+         array(select jsonb_array_elements_text(v_previo -> 'quedaron')))) then
+      select c.registro_id into v_registro
+        from auditoria.cambios c
+        join public.asignaciones_semanales a on a.id = c.registro_id and a.servicio_id = c.servicio_id
+       where c.tabla = 'public.asignaciones_semanales' and c.unidad_id = j.unidad_id and c.campos && '{anulado_en}'
+         and a.personal_id = p_persona and a.servicio_id = j.servicio_id and a.actividad = p_actividad
+       order by c.id desc limit 1;
+      perform app.repetido_se_retiro(true, 'public.asignaciones_semanales', v_registro, '{anulado_en}');
+    end if;
+    return v_previo;
+  end if;
+  v_dias := array(select d::integer from unnest(app.lista_protegida('acceso', v_visto, v_antes::text[], v_dias::text[])) d
+                   order by d);
+  update public.asignaciones_semanales a set anulado_en = now()
+   where a.personal_id = p_persona and a.servicio_id = j.servicio_id and a.actividad = p_actividad and a.anulado_en is null
+     and a.dia_semana <> all (v_dias);
+  insert into public.asignaciones_semanales (unidad_id, servicio_id, personal_id, dia_semana, actividad)
+  select j.unidad_id, j.servicio_id, p_persona, d, p_actividad from unnest(v_dias) d where d <> all (v_antes);
+  return app.guardado_listo(p_clave, jsonb_build_object('anteriores', v_antes, 'quedaron', v_dias));
 end $$;

@@ -43,6 +43,8 @@ export const capturaDeLaPeticion = cache(async () => {
 });
 
 export interface Quien {
+  /** Id interno (personal): con él la barra recuerda qué módulos dejó cerrados en este aparato. */
+  id: string;
   nombre: string;
   /** "Jefe de servicio", "Residente R2", "Médico de base". */
   rol: string;
@@ -51,6 +53,8 @@ export interface Quien {
   tipo?: "jefe" | "medico_base" | "residente" | null;
   /** Teléfono o computadora propia (enlace personal): tiene "Mi acceso" (PIN y dispositivos). */
   miAcceso: boolean;
+  /** La computadora del piso: lleva «Terminar» en la barra lateral. */
+  compartida?: boolean;
   /** Su foto de perfil (URL firmada de vida corta, 0809), para la barra lateral; null sin foto. */
   foto?: string | null;
 }
@@ -70,6 +74,7 @@ export const leerQuien = cache(async (): Promise<Quien> => {
     .catch(() => null);
   if (captura.tipo === "jefe") {
     return {
+      id: captura.jefe.id,
       nombre: captura.jefe.nombre,
       rol: ROL.jefe,
       esJefe: true,
@@ -87,6 +92,7 @@ export const leerQuien = cache(async (): Promise<Quien> => {
     foto,
   ]);
   return {
+    id: captura.personalId!,
     foto: url,
     nombre: data?.nombre_completo ?? "Personal del servicio",
     rol: data
@@ -100,6 +106,7 @@ export const leerQuien = cache(async (): Promise<Quien> => {
         ? data.tipo
         : null,
     miAcceso: captura.tipo === "dispositivo" && captura.sesion.nombre_fijo,
+    compartida: captura.tipo === "dispositivo" && captura.sesion.compartida,
   };
 });
 

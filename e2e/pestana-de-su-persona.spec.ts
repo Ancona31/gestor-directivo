@@ -855,3 +855,63 @@ test("abrir «Elige tu nombre» no borra el ingreso a medias; elegir otro nombre
   await elegir(j.medicos[0]);
   await expect.poll(() => todoLoGuardado(compartida)).not.toContain(ESCRITO);
 });
+
+test("donde se elige el nombre: sin respuesta, lo de la anterior se borra al cargar; lo de la misma persona no, tampoco sin red", async ({
+  browser,
+}) => {
+  const j = await sembrarJefatura();
+  for (const seguir of ["recargar", "inicio", "misma"] as const) {
+    const page = await navegador(browser);
+    await page.goto(`/e/${await crearEnlace(j.servicioId, "quirofano")}`);
+    const nombre = (n: string) => page.getByText(n, { exact: true });
+    const saludo = page.getByRole("heading", { level: 1 });
+    const lista = page.getByRole("group", { name: "¿Quién eres?" });
+    const sinRespuesta = page.getByText("No llegó la respuesta", { exact: false });
+    const abrirLista = async () => {
+      await page.goto("/elige-nombre");
+      await expect(lista).toBeVisible();
+      await page.waitForLoadState("networkidle");
+    };
+    await expect(lista).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    await nombre(j.residente).click();
+    await expect(saludo).toHaveText(`Hola, ${j.residente}`);
+    await page.evaluate((texto) => sessionStorage.setItem("embudo:prueba", texto), ESCRITO);
+
+    // Sin red, elegir otro nombre no llega: sigue siendo de quien lo escribió.
+    await abrirLista();
+    await page.context().setOffline(true);
+    await nombre(j.medicos[0]).click();
+    await expect(sinRespuesta).toBeVisible();
+    expect(await todoLoGuardado(page)).toContain(ESCRITO);
+    await page.context().setOffline(false);
+    await page.goto("/inicio");
+    await expect(saludo).toHaveText(`Hola, ${j.residente}`);
+    expect(await todoLoGuardado(page)).toContain(ESCRITO);
+
+    // El servidor lo recibe y la respuesta no llega.
+    await abrirLista();
+    await page.route(
+      "**/elige-nombre*",
+      async (ruta) => {
+        // `fetch` deja puestas las cookies de esa respuesta: si no llega, tampoco llegan.
+        const antes = await page.context().cookies();
+        await ruta.fetch({ maxRedirects: 0 });
+        await page.context().addCookies(antes);
+        await ruta.abort();
+      },
+      { times: 1 },
+    );
+    const elegido = seguir === "misma" ? j.residente : j.medicos[0];
+    await nombre(elegido).click();
+    await expect(sinRespuesta).toBeVisible();
+    if (seguir === "recargar") {
+      await page.reload();
+      await expect(lista).toBeVisible();
+    } else await page.goto("/inicio");
+    if (seguir !== "recargar") await expect(saludo).toHaveText(`Hola, ${elegido}`);
+    if (seguir === "misma") expect(await todoLoGuardado(page)).toContain(ESCRITO);
+    else await expect.poll(() => todoLoGuardado(page)).not.toContain(ESCRITO);
+    await page.context().close();
+  }
+});
