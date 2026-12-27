@@ -104,6 +104,7 @@ export async function guardarProtocolo(entrada: {
   falta: FaltaProtocolo;
   datos: DatosProtocolo;
   claves: ClavesProtocolo;
+  pendientes?: { vpo: string | null; vpa: string | null };
 }): Promise<Respuesta<{ estado: EstadoEstancia }>> {
   const c = await captura();
   if (c === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;

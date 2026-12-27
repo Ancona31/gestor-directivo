@@ -3,20 +3,82 @@
  * con la misma función, para que se comparen igual. Con la sesión de quien toca (la RLS dice qué paciente es suyo).
  */
 import type { ClienteSupabase } from "@/lib/datos/cookies";
-import type { Vigente } from "@/lib/dominio/censo";
+import type { EstudioAbierto, LaboratoriosVistos, Vigente } from "@/lib/dominio/censo";
 import { errorCenso } from "./errores";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** null: ya no está en el censo. Si no se pudo leer, lanza. `valoracion`: el pendiente que se contesta. */
+type DelProtocolo = Required<Pick<Vigente, "vpo" | "vpa" | "labs" | "estudios">>;
+
+/** Lo que se captura en «Completar protocolo», como está en la base. */
+async function leerProtocolo(cliente: ClienteSupabase, estanciaId: string): Promise<DelProtocolo> {
+  const [v, l, p] = await Promise.all([
+    cliente
+      .from("valoraciones")
+      .select("id, tipo, resultado, nota")
+      .eq("estancia_id", estanciaId)
+      .in("tipo", ["vpo", "vpa"])
+      .is("anulado_en", null)
+      .order("secuencia", { ascending: false }),
+    cliente
+      .from("laboratorios")
+      .select("id, hb, tp:tp_seg, plaquetas, glucosa, tsh")
+      .eq("estancia_id", estanciaId)
+      .is("anulado_en", null)
+      .order("tomado_en", { ascending: false })
+      .order("secuencia", { ascending: false }),
+    cliente
+      .from("pendientes")
+      .select("id, tipo")
+      .eq("estancia_id", estanciaId)
+      .in("tipo", ["ecg", "rx_lesion", "rx_torax", "labs_prequirurgicos"])
+      .eq("estado", "abierto")
+      .order("id"),
+  ]);
+  const fallo = v.error ?? l.error ?? p.error;
+  if (fallo) throw errorCenso(fallo);
+  const valores: LaboratoriosVistos["valores"] = {};
+  for (const x of l.data ?? [])
+    for (const k of ["hb", "tp", "plaquetas", "glucosa", "tsh"] as const) {
+      const valor = x[k];
+      if (valor !== null) valores[k] ??= { id: x.id, valor: Number(valor) };
+    }
+  const abiertos = p.data ?? [];
+  const labs = abiertos.find((x) => x.tipo === "labs_prequirurgicos");
+  let pedido: LaboratoriosVistos["pedido"] = null;
+  if (labs) {
+    const s = await cliente
+      .from("pendiente_solicitudes")
+      .select("id")
+      .eq("pendiente_id", labs.id)
+      .is("deshecha_en", null)
+      .is("contestada_en", null)
+      .limit(1);
+    if (s.error) throw errorCenso(s.error);
+    pedido = s.data?.length ? "pedidos" : "por_pedir";
+  }
+  const ultima = (tipo: "vpo" | "vpa") => {
+    const x = v.data?.find((y) => y.tipo === tipo);
+    return x ? { id: x.id, resultado: x.resultado, nota: x.nota } : null;
+  };
+  return {
+    vpo: ultima("vpo"),
+    vpa: ultima("vpa"),
+    labs: { valores, pedido },
+    estudios: abiertos.filter((x): x is EstudioAbierto => x.tipo !== "labs_prequirurgicos"),
+  };
+}
+
+/** null: ya no está en el censo. Si no se pudo leer, lanza. `valoracion`: el pendiente que se contesta. `protocolo`: también lo suyo. */
 export async function leerVigente(
   cliente: ClienteSupabase,
   estanciaId: string,
   valoracion: string | null = null,
+  protocolo = false,
 ): Promise<Vigente | null> {
   if (!UUID.test(estanciaId)) return null;
   const pendiente = valoracion && UUID.test(valoracion) ? valoracion : null;
-  const [e, p, a, v] = await Promise.all([
+  const [e, p, a, v, q] = await Promise.all([
     cliente
       .from("estancias")
       .select("cama, cama_ajena, estado, estado_motivo, grave, grave_motivo")
@@ -46,6 +108,7 @@ export async function leerVigente(
           .order("orden", { ascending: false })
           .limit(1)
       : null,
+    protocolo ? leerProtocolo(cliente, estanciaId) : null,
   ]);
   const fallo = e.error ?? p.error ?? a.error ?? v?.error;
   if (fallo) throw errorCenso(fallo);
@@ -58,5 +121,6 @@ export async function leerVigente(
     pendientes: (p.data ?? []).map((y) => y.id),
     hoy: a.data?.[0] ?? null,
     valoracion: v?.data?.[0] ?? null,
+    ...q,
   };
 }

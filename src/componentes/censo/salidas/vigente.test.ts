@@ -12,6 +12,46 @@ const base: Vigente = {
 };
 const TODOS = ["cama", "estado", "grave", "pendientes"] as const;
 
+describe("lo de «Completar protocolo»", () => {
+  const con = (x: Partial<Vigente>): Vigente => ({
+    cama: { cama: "301", ajena: false },
+    estado: { estado: "recien_ingresado", motivo: null },
+    grave: { grave: false, motivo: null },
+    pendientes: [],
+    hoy: null,
+    valoracion: null,
+    vpo: null,
+    vpa: null,
+    labs: { valores: {}, pedido: "por_pedir" },
+    estudios: [{ id: "e", tipo: "ecg" }],
+    ...x,
+  });
+  const dice = (x: Partial<Vigente>) =>
+    loQueCambio(con({}), con(x), ["vpo", "vpa", "labs", "estudios"]).map((y) => [
+      y.titulo,
+      y.ahora,
+    ]);
+  it("dice lo que hay ahora", () => {
+    expect(dice({})).toEqual([]);
+    const v = { id: "v", resultado: "apto_con_recomendaciones" as const, nota: "Ayuno" };
+    expect(dice({ vpo: v })).toEqual([
+      ["Ya contestaron la VPO", "Ahora: Apto con recomendaciones · Ayuno"],
+    ]);
+    const labs = { valores: { hb: { id: "l", valor: 9.4 } }, pedido: null };
+    expect(dice({ labs, estudios: [] })).toEqual([
+      ["Cambiaron sus laboratorios", "Ahora: Hb 9.4"],
+      ["Cambiaron sus estudios", "Ahora: ninguno pendiente"],
+    ]);
+    expect(dice({ labs: { valores: {}, pedido: "pedidos" } })).toEqual([
+      ["Cambiaron sus laboratorios", "Ahora: ya se pidieron"],
+    ]);
+  });
+  it("va y vuelve del borrador", () => {
+    const v = con({});
+    expect(vigenteValido(JSON.parse(JSON.stringify(v)))).toEqual(v);
+  });
+});
+
 describe("lo que cambió desde que se abrió el embudo", () => {
   it("nada, o sin saber cómo está: no avisa", () => {
     expect(loQueCambio(base, structuredClone(base), TODOS)).toEqual([]);
