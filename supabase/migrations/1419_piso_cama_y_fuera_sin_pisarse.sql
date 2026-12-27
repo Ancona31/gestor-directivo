@@ -1,4 +1,4 @@
--- 1431 · Piso: la cama, dónde espera y salir de la unidad dicen qué se veía al abrir; «Deshacer» regresa solo lo suyo.
+-- 1419 · Piso: la cama, dónde espera y salir de la unidad dicen qué se veía al abrir; «Deshacer» regresa solo lo suyo.
 -- Origen: docs/propuestas/fase-1-guardados.md §3.
 --
 --  · fn_cambiar_cama, fn_liberar_cama_fuera, fn_sale_de_unidad, fn_regreso_a_unidad, fn_espera_cama, fn_cambiar_estado y

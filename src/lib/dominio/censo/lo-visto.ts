@@ -1,5 +1,5 @@
 /**
- * La cama y dónde espera, como se veían al abrir (1431): lo que mandan sus guardados para no pisar lo que otra persona
+ * La cama y dónde espera, como se veían al abrir (1419): lo que mandan sus guardados para no pisar lo que otra persona
  * cambió, y cómo se dice cada valor en la tarjeta de choque. Puro.
  */
 import type { Choque, Visto } from "@/lib/dominio/guardado";

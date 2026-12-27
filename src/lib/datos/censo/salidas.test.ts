@@ -250,7 +250,7 @@ describe("«Deshacer» un egreso (1376)", () => {
   });
 });
 
-describe("cambio de cama con lo que se veía (1431)", () => {
+describe("cambio de cama con lo que se veía (1419)", () => {
   const visto = congelar({ cama: { cama: "101", ajena: false } });
   const clave = ESTANCIA;
 
@@ -316,7 +316,7 @@ describe("cambio de cama con lo que se veía (1431)", () => {
   });
 });
 
-describe("estado y grave con lo que se veía (1431)", () => {
+describe("estado y grave con lo que se veía (1419)", () => {
   const visto = congelar({ estado: { estado: "listo_para_alta" as const, motivo: null } });
   const FALLO = { data: null, error: { code: "PT409", message: "Alguien lo cambió" } };
 

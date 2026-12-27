@@ -348,9 +348,9 @@ export async function reasignarTratante(
 export interface OpcionesDeEstado {
   motivo?: string;
   version?: number;
-  /** El estado como se veía al abrir (1431). `deshace`: es lo que dejó quien deshace; solo se regresa si lo último es suyo. */
+  /** El estado como se veía al abrir (1419). `deshace`: es lo que dejó quien deshace; solo se regresa si lo último es suyo. */
   visto?: { estado: EstadoVisto; deshace?: true };
-  /** «Se va sin operarse» en el mismo guardado: cierra su protocolo con este motivo, o no cambia nada (1431). */
+  /** «Se va sin operarse» en el mismo guardado: cierra su protocolo con este motivo, o no cambia nada (1419). */
   sinCirugia?: MotivoSinCirugia;
 }
 export async function cambiarEstado(
@@ -412,7 +412,7 @@ export async function marcarAltaDemorada(
 
 /**
  * `version`: la del paciente que vio quien toca; si otra persona lo cambió, no se pisa (1297). `visto`: si estaba grave y por
- * qué; compara solo eso, y manda sobre la versión (1431).
+ * qué; compara solo eso, y manda sobre la versión (1419).
  */
 export async function marcarGrave(
   cliente: ClienteSupabase,
@@ -1256,7 +1256,7 @@ export async function marcarSalidaOperado(
 /**
  * cama null o "" = en espera. Ocupada: lanza cama_ocupada, salvo `intercambiar`. `deOtroServicio`: si la pantalla lo veía
  * en una cama de otro servicio; si ya no es así, la base no la cambia y dice dónde está (1376). `visto`: la cama que se
- * veía al abrir (1431). `cambio`: false si ya estaba así.
+ * veía al abrir (1419). `cambio`: false si ya estaba así.
  */
 export async function cambiarCama(
   cliente: ClienteSupabase,
@@ -1301,7 +1301,7 @@ export async function cambiarCama(
   };
 }
 
-/** «Liberar y usar» (1431): la cama apartada de `de` pasa a este paciente. Cambian los dos o ninguno. */
+/** «Liberar y usar» (1419): la cama apartada de `de` pasa a este paciente. Cambian los dos o ninguno. */
 export async function usarCamaApartada(
   cliente: ClienteSupabase,
   estanciaId: string,
@@ -1318,7 +1318,7 @@ export async function usarCamaApartada(
 }
 
 /**
- * Deshace el guardado de esa clave (cama, «Liberar y usar»; 1431): regresa lo que reemplazó. Si algo de eso cambió
+ * Deshace el guardado de esa clave (cama, «Liberar y usar»; 1419): regresa lo que reemplazó. Si algo de eso cambió
  * después, la base no toca nada y contesta qué hay, quién y cuándo.
  */
 export async function deshacerEnCenso(

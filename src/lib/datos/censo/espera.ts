@@ -23,7 +23,7 @@ export async function fijarEsperaCama(
     detalle?: string;
     desde?: string;
     aproximada?: boolean;
-    /** Como se veía al abrir: lo que no se tocó se queda como está ahora (1431). */
+    /** Como se veía al abrir: lo que no se tocó se queda como está ahora (1419). */
     visto?: EsperaVista;
     clave?: string;
   },

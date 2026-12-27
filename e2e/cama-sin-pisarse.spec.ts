@@ -13,7 +13,7 @@ import { entrarComoResidente, sembrarCensoIngreso } from "./apoyo/censo";
 import { camasDelCatalogo, estancia, pacienteEn } from "./apoyo/salidas";
 
 /**
- * Dos personas y la cama de un paciente, con la protección de guardados encendida o apagada (1431): la que llega después ve
+ * Dos personas y la cama de un paciente, con la protección de guardados encendida o apagada (1419): la que llega después ve
  * qué hay, quién lo puso y elige. Una persona sola no ve nada nuevo ni da un toque más. «Deshacer» regresa solo lo suyo. La otra
  * persona guarda desde su equipo, sin pantalla.
  */

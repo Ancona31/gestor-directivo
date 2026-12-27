@@ -132,7 +132,7 @@ export function TarjetaEspera({
   const [error, setError] = useState<string | null>(null);
   const [ocupado, iniciar] = useTransition();
   const { cuidar, confirmando } = useCuidarDia();
-  // Lo que se veía al abrir: con eso se compara, aunque la ficha se refresque mientras se escribe (1431).
+  // Lo que se veía al abrir: con eso se compara, aunque la ficha se refresque mientras se escribe (1419).
   const { visto } = useVisto<EsperaVista>(editando ? e.id : null, {
     donde: { lugar: lugarDe(e), detalle: e.detalle ?? null },
     desde: e.desde,

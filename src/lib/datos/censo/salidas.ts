@@ -100,7 +100,7 @@ import { ESPERA_TRASLADO } from "@/lib/dominio/censo/salidas";
 export type { CodigoFalla };
 /**
  * El resultado común (src/lib/datos/errores.ts) con el código grueso del piso. `choque`: otra persona cambió antes lo
- * mismo, o ya egresó: qué hay, quién y cuándo (1431).
+ * mismo, o ya egresó: qué hay, quién y cuándo (1419).
  */
 export type RespuestaSalida<T = undefined> = Resultado<T, CodigoFalla, { choque?: Choque }>;
 
@@ -223,7 +223,7 @@ async function aplicarOperacion(
   estanciaId: string,
   op: OperacionSalida,
   cirugiaId?: string,
-  /** La del guardado: cada pendiente lleva la suya, para no repetirlo si se reintenta (1431). */
+  /** La del guardado: cada pendiente lleva la suya, para no repetirlo si se reintenta (1419). */
   clave?: string,
 ) {
   switch (op.tipo) {
@@ -299,7 +299,7 @@ export async function guardarSalidaCaso(
   const porque = grave ? texto(grave.motivo) : undefined;
   if (grave && !porque) return falla("Escribe por qué está grave.");
   return conCaptura(cliente, opciones, estanciaId, async (c) => {
-    // Grave va primero: si otra persona ya lo marcó, se pregunta antes de guardar nada (1431).
+    // Grave va primero: si otra persona ya lo marcó, se pregunta antes de guardar nada (1419).
     if (porque) await marcarGrave(c, estanciaId, true, porque, undefined, visto);
     const r = await marcarSalidaOperado(c, estanciaId, primera.salida, {
       motivo: texto(primera.motivo),
@@ -438,7 +438,7 @@ export async function altaDemoradaCaso(
 /**
  * Deshacer un cambio de estado de un toque (alta demorada, traslado): vuelve al anterior. La base
  * solo deja regresar a «listo para alta» o «prealta» en los 10 minutos siguientes (0422), y solo si sigue como lo dejó
- * quien deshace (`dejo`, 1431).
+ * quien deshace (`dejo`, 1419).
  */
 export async function volverAEstadoCaso(
   cliente: ClienteSupabase,
@@ -540,7 +540,7 @@ export async function marcarGraveSalidaCaso(
 
 const LO_VISTO_NO_SIRVE = "Vuelve a abrir la hoja: no se reconoce la cama que se veía.";
 
-/** Cambio de cama. `visto`: la cama al abrir (1431). `cambio` falso: ya estaba así, no hay qué deshacer. */
+/** Cambio de cama. `visto`: la cama al abrir (1419). `cambio` falso: ya estaba así, no hay qué deshacer. */
 export async function cambiarCamaCaso(
   cliente: ClienteSupabase,
   estanciaId: string,
@@ -561,7 +561,7 @@ export async function cambiarCamaCaso(
   });
 }
 
-/** «Liberar y usar» (1431): la cama apartada de quien está fuera pasa a este paciente; cambian los dos o ninguno. */
+/** «Liberar y usar» (1419): la cama apartada de quien está fuera pasa a este paciente; cambian los dos o ninguno. */
 export async function usarCamaApartadaCaso(
   cliente: ClienteSupabase,
   estanciaId: string,
@@ -577,7 +577,7 @@ export async function usarCamaApartadaCaso(
   );
 }
 
-/** Deshace el cambio de cama o «Liberar y usar» que se guardó con la clave `deshace` (1431). */
+/** Deshace el cambio de cama o «Liberar y usar» que se guardó con la clave `deshace` (1419). */
 export async function deshacerCamaCaso(
   cliente: ClienteSupabase,
   estanciaId: string,
@@ -604,7 +604,7 @@ export async function tercerNivelCaso(
   const visto = pasarAEvolucion ? estadoVistoValido(pasarAEvolucion) : null;
   if (pasarAEvolucion && !visto) return falla(NO_SE_RECONOCE);
   return conCaptura(cliente, opciones, estanciaId, async (c) => {
-    // El estado va primero: si otra persona lo cambió, se pregunta antes de guardar nada (1431).
+    // El estado va primero: si otra persona lo cambió, se pregunta antes de guardar nada (1419).
     const dejo = { estado: "en_evolucion", motivo: ESPERA_TRASLADO } as const;
     if (visto) await cambiarEstado(c, estanciaId, dejo.estado, { motivo: dejo.motivo, visto });
     try {
@@ -943,7 +943,7 @@ export async function saleDeUnidadCaso(
     motivoTexto?: string;
     salioEn: string | null;
     guardaCama: boolean | null;
-    /** La cama al abrir: solo se libera esa (1376) y, si otra persona la cambió, se pregunta (1431). */
+    /** La cama al abrir: solo se libera esa (1376) y, si otra persona la cambió, se pregunta (1419). */
     visto: LoVistoDeCama;
   },
   clave: string,
@@ -1008,7 +1008,7 @@ export async function liberarCamaFueraCaso(
   estanciaId: string,
   cama: string,
   clave: string,
-  /** La cama al abrir (1431); el ingreso, que la libera para otro paciente, solo la nombra. */
+  /** La cama al abrir (1419); el ingreso, que la libera para otro paciente, solo la nombra. */
   loVisto: LoVistoDeCama | null,
   opciones?: OpcionesSalida,
 ): Promise<ResultadoSalida<ResultadoSalidaUnidad>> {
@@ -1063,7 +1063,7 @@ export async function esperaCamaCaso(
     lugar: LugarEspera;
     detalle: string;
     desde: string | null;
-    /** Como se veía al abrir: lo que no se tocó se queda como está ahora (1431). */
+    /** Como se veía al abrir: lo que no se tocó se queda como está ahora (1419). */
     visto: LoVistoDeEspera;
     clave: string;
   },

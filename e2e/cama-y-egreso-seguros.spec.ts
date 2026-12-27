@@ -59,7 +59,7 @@ test("ya pasó a otro servicio: la pantalla de antes no le pone una cama de aqu�
     p_cama: "MI-4",
   });
   await opcion(page, "102").click();
-  // Con la tarjeta (1431): dónde está, quién lo pasó, y no se ofrece ponerle la de aquí.
+  // Con la tarjeta (1419): dónde está, quién lo pasó, y no se ofrece ponerle la de aquí.
   const tarjeta = page.getByRole("dialog", { name: "Ya está con Medicina interna" });
   await expect(tarjeta).toContainText("MI-4 · Medicina interna");
   await expect(tarjeta).toContainText(/Dos · \d\d:\d\d/);
@@ -367,7 +367,7 @@ test("«Deshacer» del aviso sin respuesta: repetirlo dice que sigue en el censo
   await expect(deshacer).toHaveCount(0);
 });
 
-test("«Liberar y usar»: si su paciente ya está en otra lo dice y deja usarla; si no se le pudo poner, tampoco se libera (1431)", async ({
+test("«Liberar y usar»: si su paciente ya está en otra lo dice y deja usarla; si no se le pudo poner, tampoco se libera (1419)", async ({
   page,
 }) => {
   const s = await sembrarCensoIngreso();

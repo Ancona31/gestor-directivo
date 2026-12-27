@@ -137,7 +137,7 @@ export interface PacienteSalida {
   /** El que se ve (puede ser «Completar protocolo»). */
   estado: EstadoVisible;
   estadoMotivo: string | null;
-  /** Los que guarda la base, no los que se ven: con ellos se compara al guardar (1431). */
+  /** Los que guarda la base, no los que se ven: con ellos se compara al guardar (1419). */
   estadoVisto: EstadoVisto;
   graveVisto: GraveVisto;
   /** Espacio de borradores de quien captura (`salidas:<persona>`). */
@@ -236,7 +236,7 @@ export const aGuardado = (r: RespuestaSalida<unknown>): ResultadoGuardado =>
   r.ok ? { ok: true } : { ok: false, codigo: r.codigo, error: r.error };
 export const choqueDe = (r: RespuestaSalida<unknown>): Choque | null =>
   r.ok ? null : (r.choque ?? null);
-/** Lo mismo, con lo que se pregunta si otra persona cambió antes lo mismo (1431). */
+/** Lo mismo, con lo que se pregunta si otra persona cambió antes lo mismo (1419). */
 export const conChoque = (
   r: RespuestaSalida<unknown>,
   preguntar: (choque: Choque) => ChoqueDelEmbudo,
@@ -251,7 +251,7 @@ export const conChoque = (
       };
 export const errorDe = (r: RespuestaSalida<unknown>) => (r.ok ? null : r.error);
 
-/** «Deshacer» que protege (1431): null si se deshizo; el error; o lo que alguien puso después, para su tarjeta. */
+/** «Deshacer» que protege (1419): null si se deshizo; el error; o lo que alguien puso después, para su tarjeta. */
 export const alDeshacer = (
   r: RespuestaSalida<unknown>,
   paciente: string,
@@ -264,7 +264,7 @@ export const alDeshacer = (
       : r.error;
 
 /**
- * Un dato como se veía al abrir el embudo (1431); va también en el borrador. `alDia()`: tras un rechazo que no se elige en la
+ * Un dato como se veía al abrir el embudo (1419); va también en el borrador. `alDia()`: tras un rechazo que no se elige en la
  * tarjeta, la hoja sigue a la pantalla, para volver a elegir con lo que hay.
  */
 function useVistoDelEmbudo<T extends object>(

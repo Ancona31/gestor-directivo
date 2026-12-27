@@ -189,7 +189,7 @@ export function useRegresar() {
 
 /**
  * "Liberar su cama" (ficha y Hoy en el piso): libera ahora, con aviso y Deshacer (10 min, si
- * sigue libre). `cama` es la que se veía al tocar; si otra persona ya lo cambió, `tarjeta` pregunta (1431).
+ * sigue libre). `cama` es la que se veía al tocar; si otra persona ya lo cambió, `tarjeta` pregunta (1419).
  */
 export function useLiberarCama() {
   const piso = usePiso();

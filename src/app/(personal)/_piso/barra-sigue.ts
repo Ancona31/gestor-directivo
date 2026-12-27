@@ -31,7 +31,7 @@ export interface HechoSigue {
   excluir?: readonly AccionPrincipal[];
   /**
    * «Deshacer». Devuelve null si se deshizo, el error en texto, o lo que hay ahora si alguien ya lo cambió: entonces se
-   * enseña en su tarjeta («Ya no se puede deshacer», 1431).
+   * enseña en su tarjeta («Ya no se puede deshacer», 1419).
    */
   deshacer?: {
     etiqueta?: string;

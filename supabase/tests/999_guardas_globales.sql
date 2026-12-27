@@ -893,7 +893,7 @@ begin
     ('app.pendiente_reabrir_del_egreso(public.pendientes)', '{}'),
     ('app.pendiente_pedido_de_nuevo(public.pendientes)', '{authenticated}'),
     ('app.solo_sigue_al_reabierto(jsonb, jsonb)', '{authenticated,service_role}'),
-    -- La cama, dónde espera y salir de la unidad con lo que se veía; «Deshacer» solo lo propio (1431).
+    -- La cama, dónde espera y salir de la unidad con lo que se veía; «Deshacer» solo lo propio (1419).
     ('app.fn_usar_cama_apartada(uuid, uuid, text, jsonb, uuid)', '{authenticated}'),
     ('app.fn_deshacer_en_censo(uuid, uuid, uuid)', '{authenticated}'),
     ('app.censo_apartar(uuid, integer)', '{}'),

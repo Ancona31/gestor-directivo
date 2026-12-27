@@ -5,7 +5,7 @@ import { ChoqueDeGuardado, useZona } from "@/componentes/ui";
 import { escribirDatoDeCama } from "@/lib/dominio/censo";
 import type { Choque } from "@/lib/dominio/guardado";
 
-/** Lo que se pregunta cuando otra persona cambió antes lo mismo (1431), sobre la tarjeta común de Base. */
+/** Lo que se pregunta cuando otra persona cambió antes lo mismo (1419), sobre la tarjeta común de Base. */
 export interface PreguntaDeChoque {
   choque: Choque;
   /** Nombre del paciente. */

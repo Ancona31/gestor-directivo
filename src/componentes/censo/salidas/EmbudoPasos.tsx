@@ -63,7 +63,7 @@ import {
 import { tituloDeError, TEXTO_SIN_RESPUESTA } from "@/lib/navegacion/acciones";
 import { TarjetaDeChoque, type PreguntaDeChoque } from "@/componentes/censo/TarjetaDeChoque";
 
-/** Otra persona cambió antes lo mismo (1431): qué se pregunta y qué hace cada botón. */
+/** Otra persona cambió antes lo mismo (1419): qué se pregunta y qué hace cada botón. */
 export interface ChoqueDelEmbudo extends Omit<PreguntaDeChoque, "elegir"> {
   elegir: {
     titulo: string;
@@ -126,7 +126,7 @@ const GuardarAparte = createContext<Guardar>((f) => f());
 /** Guardar desde `debajoDelPrimero`: mismo candado y misma tarjeta de choque; su error lo dice quien llama. */
 export const useGuardarAparte = () => useContext(GuardarAparte);
 
-/** 2: el borrador lleva lo visto al abrir (1431). */
+/** 2: el borrador lleva lo visto al abrir (1419). */
 const VERSION_BORRADOR_SALIDA = 2;
 interface BorradorSalida {
   a: Respuestas;

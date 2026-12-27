@@ -152,7 +152,7 @@ export async function deshacerEseEgresoAccion(
   return entregar(await deshacerEgresoCaso(await clienteServidor(), estanciaId, d, AL_CAPTURAR));
 }
 
-/** Alta demorada, con el estado que se veía al abrir (1431). */
+/** Alta demorada, con el estado que se veía al abrir (1419). */
 export async function dejarEnAltaDemoradaAccion(
   estanciaId: string,
   d: { causa: string; sinCirugia: MotivoSinCirugia | null; visto: LoVistoDeEstado },
@@ -244,7 +244,7 @@ export async function marcarGraveSalidaAccion(
   );
 }
 
-/** Cambio de cama, con la que se veía al abrir y la clave que «Deshacer» usa después (1431). */
+/** Cambio de cama, con la que se veía al abrir y la clave que «Deshacer» usa después (1419). */
 export async function ponerCamaAccion(
   estanciaId: string,
   d: { cama: string | null; visto: LoVistoDeCama; clave: string },
@@ -252,7 +252,7 @@ export async function ponerCamaAccion(
   return entregar(await cambiarCamaCaso(await clienteServidor(), estanciaId, d, AL_CAPTURAR));
 }
 
-/** «Liberar y usar» la cama apartada de quien está fuera: cambian los dos o ninguno (1431). */
+/** «Liberar y usar» la cama apartada de quien está fuera: cambian los dos o ninguno (1419). */
 export async function usarCamaApartadaAccion(
   estanciaId: string,
   d: { de: string; cama: string; visto: LoVistoDeCama; clave: string },
@@ -260,7 +260,7 @@ export async function usarCamaApartadaAccion(
   return entregar(await usarCamaApartadaCaso(await clienteServidor(), estanciaId, d, AL_CAPTURAR));
 }
 
-/** Deshace el cambio de cama o «Liberar y usar» guardado con la clave `deshace`, si sigue como lo dejó (1431). */
+/** Deshace el cambio de cama o «Liberar y usar» guardado con la clave `deshace`, si sigue como lo dejó (1419). */
 export async function deshacerCamaAccion(
   estanciaId: string,
   deshace: string,
@@ -530,7 +530,7 @@ export async function registrarRegresoAccion(
   );
 }
 
-/** Libera su cama, desde su ficha o Resumen de piso, con la que se veía al tocar (1431). */
+/** Libera su cama, desde su ficha o Resumen de piso, con la que se veía al tocar (1419). */
 export async function liberarSuCamaAccion(
   estanciaId: string,
   visto: LoVistoDeCama,

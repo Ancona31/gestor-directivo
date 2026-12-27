@@ -34,7 +34,7 @@ export type ResultadoSalidaUnidad = SalidaDeUnidad & {
   cama?: string | null;
   repetida?: boolean;
   repetido?: boolean;
-  /** false: ya estaba así, no hay qué deshacer (1431). */
+  /** false: ya estaba así, no hay qué deshacer (1419). */
   cambio?: boolean;
 };
 
@@ -53,7 +53,7 @@ export async function salirDeUnidad(
     clave?: string;
     guardaCama?: boolean;
     cama?: string;
-    /** La cama que se veía al abrir: solo se compara si se libera (1431). */
+    /** La cama que se veía al abrir: solo se compara si se libera (1419). */
     visto?: { cama: CamaVista };
   },
 ): Promise<ResultadoSalidaUnidad> {

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# La cama, «Liberar y usar», dónde espera cama, salir de la unidad, el estado y grave, con lo que se veía al abrir (1431): encendida, si otra
+# La cama, «Liberar y usar», dónde espera cama, salir de la unidad, el estado y grave, con lo que se veía al abrir (1419): encendida, si otra
 # persona cambió lo mismo se dice qué hay, quién y cuándo, igual que apagada; «Deshacer» regresa solo lo suyo.
 # Dos conexiones de verdad, como `authenticated`; dos hospitales con las mismas camas y la misma clave; y las llamadas de la
 # versión anterior, con sus argumentos exactos.
-# Uso: BD_LOCAL=<base> supabase/tests/1431_cama_y_fuera_sin_pisarse.sh   (la base ya con migraciones)
+# Uso: BD_LOCAL=<base> supabase/tests/1419_cama_y_fuera_sin_pisarse.sh   (la base ya con migraciones)
 # Unidades propias de ids al azar, que se borran al terminar. Todo inventado.
 set -euo pipefail
 export PGHOST="${PGHOST:-localhost}" PGPORT="${PGPORT:-5432}"

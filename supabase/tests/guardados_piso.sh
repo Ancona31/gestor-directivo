@@ -158,7 +158,7 @@ caso anticoagulante-apagada "Protección apagada: Ana anota apixabán; Beto, «N
 q -c "select app.proteger_guardados('$SERVICIO', 'piso', true)" >/dev/null
 
 echo "Cama y servicio"
-# Como la pantalla (1431): la cama, la que se veía al abrir, si era de otro servicio y una clave.
+# Como la pantalla (1419): la cama, la que se veía al abrir, si era de otro servicio y una clave.
 cama() { # cama [la que veía] [¿de otro servicio?] [clave]
   echo "app.fn_cambiar_cama('$E', '$1', p_de_otro_servicio => ${3:-false},
     p_visto => '{\"cama\": {\"cama\": \"${2:-}\", \"ajena\": ${3:-false}}}', p_clave => '${4:-$(cat /proc/sys/kernel/random/uuid)}')"
@@ -282,7 +282,7 @@ caso tras-egreso "Ana egresa; lo que Beto tenía abierto cambia al paciente ya e
 
 echo "Espera de cama y traslado"
 desde_que() { q -c "select to_jsonb(desde) #>> '{}' from public.esperas_de_cama where estancia_id = '$E' and hasta is null"; }
-en() { # lugar detalle [hora]: como la pantalla (1431), los dos abrieron con «Urgencias» sin detalle
+en() { # lugar detalle [hora]: como la pantalla (1419), los dos abrieron con «Urgencias» sin detalle
   echo "app.fn_espera_cama('$E', p_lugar => '$1', p_detalle => nullif('$2', ''), p_desde => ${3:-null}, p_clave => gen_random_uuid(),
     p_visto => '{\"donde\": {\"lugar\": \"urgencias\", \"detalle\": null}, \"desde\": \"$ABRIO\"}')"
 }
