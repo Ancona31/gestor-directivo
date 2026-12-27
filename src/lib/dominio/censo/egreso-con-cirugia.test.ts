@@ -3,6 +3,7 @@ import { causaConGrupo } from "../quirofano/causas";
 import { AHORA_EGRESO, sinCirugiaDelEgreso, type ContextoEgreso } from "./salidas";
 import {
   avisoCirugiaCambio,
+  avisoDelPrevisto,
   cirugiaPrincipal,
   conElMotivo,
   detalleDeLaAlerta,
@@ -11,11 +12,13 @@ import {
   loQueSeCancelo,
   motivosDeLaAlerta,
   planConCirugia,
+  respuestasPrevistas,
   textoConfirmarConCirugia,
   textoMotivo,
   tituloDeLaAlerta,
   type CirugiaDelEgreso,
   type CirugiaDeRegreso,
+  type MotivoPrevisto,
 } from "./egreso-con-cirugia";
 
 const ctx: ContextoEgreso = {
@@ -224,5 +227,46 @@ describe("lo que se dice al terminar", () => {
 
   it("los motivos del egreso se leen en palabras en el historial", () => {
     expect(causaConGrupo("egreso_no_quiere")).toContain("ya no se quiere operar");
+  });
+});
+
+describe("el motivo que ya se dijo, al irse en ambulancia", () => {
+  const dicho = (x: Partial<MotivoPrevisto> = {}): MotivoPrevisto => ({
+    motivo: "no_quiere",
+    detalle: null,
+    destino: null,
+    en: "2027-01-05T10:00:00+00:00",
+    igual: true,
+    ...x,
+  });
+  it("no se vuelve a preguntar, y se manda cuál se veía", () => {
+    const a = respuestasPrevistas(dicho(), ctx)!;
+    expect(a).toEqual({ qx: "no_quiere", medio: "ambulancia" });
+    const plan = planConCirugia(a, { ...ctx, yaSeFue: true }, [cirugia], dicho());
+    expect(plan).toMatchObject({ tipo: "alta", medio: "ambulancia", ambulancia: "disponible" });
+    expect(plan.cirugia).toMatchObject({ motivo: "no_quiere", previsto: dicho().en });
+    expect(planConCirugia(a, ctx, [cirugia]).cirugia.previsto).toBeNull();
+  });
+  it("la causa escrita y la unidad de destino vuelven como se contestaron", () => {
+    const otra = respuestasPrevistas(dicho({ motivo: "otra", detalle: "Se va a su pueblo" }), ctx)!;
+    expect(textoMotivo(otra)).toBe("Se va a su pueblo");
+    const c = { ...ctx, unidadesDestino: ["Unidad ficticia"] };
+    const a = (destino: string | null, x = c) =>
+      planConCirugia(respuestasPrevistas(dicho({ motivo: "traslado", destino }), x)!, x, [cirugia]);
+    expect(a("Unidad ficticia").destino).toBe("Unidad ficticia");
+    expect(a("Otra ficticia").destino).toBe("Otra ficticia");
+    expect(a("Otra ficticia", { ...ctx, unidadesDestino: [] }).destino).toBe("Otra ficticia");
+    expect(a(null).destino).toBeUndefined();
+  });
+  it("se pregunta otra vez si su cirugía cambió, si no se había dicho o si se tocó otro egreso", () => {
+    expect(respuestasPrevistas(dicho({ igual: false }), ctx)).toBeNull();
+    expect(respuestasPrevistas(null, ctx)).toBeNull();
+    expect(respuestasPrevistas(dicho(), { ...ctx, tipoInicial: "alta_voluntaria" })).toBeNull();
+    expect(avisoDelPrevisto(dicho(), true)).toEqual({
+      titulo: "Su cirugía cambió",
+      detalle:
+        "Cambió después de anotar el motivo del egreso: Ya no se quiere operar. Revísala y elige el motivo.",
+    });
+    expect(avisoDelPrevisto(dicho(), false).titulo).toBe("Ya no tiene cirugía programada");
   });
 });

@@ -9,6 +9,7 @@ import {
   type CirugiaDelPlan,
   type CirugiaDeRegreso,
   type CirugiaQuitada,
+  type MotivoPrevisto,
   type MotivoDelEgreso,
 } from "@/lib/dominio/censo/egreso-con-cirugia";
 import type { Json } from "@/tipos/bd";
@@ -33,22 +34,43 @@ const material = <T>(c: Crudo, y: (m: Crudo) => T): (T & { que: string }) | null
   return m ? { que: texto(m.que) ?? "Material", ...y(m) } : null;
 };
 
-/** Las cirugías abiertas del paciente; vacía si no tiene: el egreso es el de siempre. */
+const motivoValido = (x: unknown): MotivoDelEgreso | undefined =>
+  typeof x === "string" && Object.hasOwn(ETIQUETA_MOTIVO_EGRESO, x)
+    ? (x as MotivoDelEgreso)
+    : undefined;
+
+const previstoDe = (x: unknown): MotivoPrevisto | null => {
+  const m = x as Crudo | null | undefined;
+  const motivo = motivoValido(m?.motivo);
+  const en = texto(m?.en);
+  return m && motivo && en
+    ? { motivo, en, detalle: texto(m.detalle), destino: texto(m.destino), igual: m.igual === true }
+    : null;
+};
+
+/** Sin cirugías, el egreso es el de siempre. `previsto`: el motivo ya dicho, si esperaba la ambulancia. */
+export interface LoDeSuCirugia {
+  cirugias: CirugiaDelEgreso[];
+  previsto: MotivoPrevisto | null;
+}
+
+/** Las cirugías abiertas del paciente y el motivo que ya se hubiera dicho. */
 export async function leerCirugiasDelEgreso(
   cliente: ClienteSupabase,
   estanciaId: string,
-): Promise<CirugiaDelEgreso[]> {
+): Promise<LoDeSuCirugia> {
   const { data, error } = await cliente
     .schema("app")
     .rpc("cirugias_para_egreso", { p_estancia: estanciaId });
   if (error) throw errorCenso(error);
-  return crudos(data, "cirugias").map((c) => ({
+  const cirugias = crudos(data, "cirugias").map((c) => ({
     id: String(c.cirugia_id),
     ...lugar(c),
     esHoy: c.es_hoy === true,
     porCerrar: c.por_cerrar === true,
     material: material(c, (m) => ({ confirmado: m.confirmado === true })),
   }));
+  return { cirugias, previsto: previstoDe((data as Crudo | null)?.previsto) };
 }
 
 /** null: era un egreso repetido y esta vez no quitó nada. */
@@ -76,16 +98,13 @@ export const regresadasDe = (x: unknown): CirugiaDeRegreso[] =>
 
 /** Lo que llega del navegador, con su forma; si no viene, no se veía ninguna. */
 export function cirugiaDelPlanValida(x: CirugiaDelPlan | undefined): CirugiaDelPlan {
-  const motivo = x?.motivo;
   return {
-    motivo:
-      typeof motivo === "string" && Object.hasOwn(ETIQUETA_MOTIVO_EGRESO, motivo)
-        ? (motivo as MotivoDelEgreso)
-        : undefined,
+    motivo: motivoValido(x?.motivo),
     detalle: texto(x?.detalle)?.trim() || undefined,
     vistas: (Array.isArray(x?.vistas) ? x.vistas : [])
       .filter((v) => UUID.test(String(v?.id)))
       .map((v) => ({ id: v.id, sala: texto(v.sala), fecha: texto(v.fecha), hora: texto(v.hora) })),
+    ...(x?.previsto === undefined ? {} : { previsto: texto(x.previsto) }),
   };
 }
 
@@ -93,4 +112,5 @@ export const cirugiaParaLaBase = (c: CirugiaDelPlan): Json => ({
   motivo: c.motivo ?? null,
   detalle: c.detalle ?? null,
   vistas: c.vistas.map(({ id, sala, fecha, hora }) => ({ cirugia_id: id, sala, fecha, hora })),
+  ...(c.previsto === undefined ? {} : { previsto: c.previsto }),
 });

@@ -1,0 +1,92 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
+import { ProveedorReloj } from "@/componentes/RelojDelHospital";
+import { ZonaDeLaUnidad } from "@/componentes/ui/ZonaDeLaUnidad";
+import type { CirugiaDelEgreso, MotivoPrevisto } from "@/lib/dominio/censo/egreso-con-cirugia";
+
+/** Qué se ve primero al egresar a quien tiene cirugía programada (1461). */
+vi.mock("next/navigation", () => ({ usePathname: () => "/censo", useRouter: () => ({}) }));
+const { EgresoDelPaciente } = await import("./EgresoDelPaciente");
+
+const cirugia: CirugiaDelEgreso = {
+  id: "c1",
+  que: "Clavo de fémur",
+  sala: "Sala 2",
+  fecha: "2027-01-08",
+  hora: "08:00",
+  esHoy: false,
+  porCerrar: false,
+  material: null,
+};
+const dicho: MotivoPrevisto = {
+  motivo: "no_quiere",
+  detalle: null,
+  destino: null,
+  en: "2027-01-05T10:00:00+00:00",
+  igual: true,
+};
+const pinta = (cirugias: CirugiaDelEgreso[], previsto: MotivoPrevisto | null, pendientes = 0) =>
+  renderToStaticMarkup(
+    <ZonaDeLaUnidad zona="America/Mexico_City">
+      <ProveedorReloj instante="2027-01-06T15:00:00Z" zona="America/Mexico_City">
+        <EgresoDelPaciente
+          p={{
+            estanciaId: "e1",
+            nombre: "Paciente Ficticio",
+            cama: "301",
+            camaAjena: false,
+            diagnostico: "Fractura ficticia",
+            estado: "alta_demorada",
+            estadoMotivo: "Sin ambulancia",
+            estadoVisto: { estado: "alta_demorada", motivo: "Sin ambulancia" },
+            graveVisto: { grave: false, motivo: null },
+            espacio: "prueba",
+          }}
+          contexto={{
+            estado: "alta_demorada",
+            ambulanciaSugerida: false,
+            diagnostico: "Fractura ficticia",
+            yaSeFue: true,
+            pendientes: Array.from({ length: pendientes }, (_, i) => ({
+              id: `x${i}`,
+              texto: "Curación",
+              protocolo: false,
+            })),
+          }}
+          cirugias={cirugias}
+          previsto={previsto}
+        />
+      </ProveedorReloj>
+    </ZonaDeLaUnidad>,
+  );
+
+describe("egresar a quien tiene cirugía programada", () => {
+  it("sin motivo dicho: la alerta", () => {
+    const h = pinta([cirugia], null);
+    expect(h).toContain("alerta-cirugia-programada");
+    expect(h).toContain("¿Cuál es el motivo del egreso?");
+  });
+  it("con el motivo ya dicho: directo a la hoja, y se puede cambiar", () => {
+    const h = pinta([cirugia], dicho);
+    expect(h).toContain("hoja-egreso-con-cirugia");
+    expect(h).toContain("Ya no se quiere operar");
+    expect(h).toContain("Cambiar motivo");
+    expect(h).toContain("Egresar y cancelar cirugía");
+    expect(h).not.toContain("¿Ya está la ambulancia?");
+  });
+  it("si su cirugía cambió desde entonces: la alerta otra vez, y lo dice", () => {
+    const h = pinta([cirugia], { ...dicho, igual: false });
+    expect(h).toContain("alerta-cirugia-programada");
+    expect(h).toContain("Su cirugía cambió");
+  });
+  it("si ya pasó su hora: primero se cierra, aunque el motivo ya esté dicho", () => {
+    const h = pinta([{ ...cirugia, porCerrar: true }], dicho, 1);
+    expect(h).toContain("Cerrar la cirugía");
+    expect(h).not.toContain("Egresar y cancelar cirugía");
+  });
+  it("si ya no tiene cirugía: el egreso de siempre, y lo dice", () => {
+    const h = pinta([], { ...dicho, igual: false });
+    expect(h).toContain("Ya no tiene cirugía programada");
+    expect(h).not.toContain("alerta-cirugia-programada");
+  });
+});

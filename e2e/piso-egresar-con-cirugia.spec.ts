@@ -16,9 +16,10 @@ import { haySupabase, idDe, ipDePrueba, motivoSinSupabase, psql } from "./apoyo/
  * Piso: egresar a un paciente con cirugía programada (1461, maqueta docs/maquetas/egresar-con-cirugia).
  *  1. Cancelar no cambia nada; con el motivo se egresa y se cancela; «Deshacer» la regresa a su lugar.
  *  2. Otra persona programa ahí antes de «Deshacer»: esa se queda y la del paciente pasa a por programar.
- *  3. En ambulancia que todavía no está: no se cancela nada.
+ *  3. En ambulancia que todavía no está: no se cancela nada, y al irse no se vuelve a preguntar el motivo; si su cirugía cambió, sí.
  *  4. Cambió mientras se veía: no se guarda y se enseña el día nuevo.
- *  5. Hoy, con la hora pasada y sin cerrar: manda a cerrarla. 6. Sin cirugía: el egreso de siempre.
+ *  5. Desde su ficha, la alerta sale sobre ella.
+ *  6. Hoy, con la hora pasada y sin cerrar: manda a cerrarla. 7. Sin cirugía: el egreso de siempre.
  * MS_CAPTURAS=<carpeta> guarda las pantallas. Datos ficticios.
  */
 test.skip(!haySupabase, motivoSinSupabase);
@@ -181,6 +182,60 @@ test("en ambulancia que todavía no está: se queda en alta demorada y su cirug�
   await expect(page.locator("[data-prueba=resultado-salida]:visible")).toBeVisible();
   expect(cirugia(p.cx)).toBe("programada|true");
   expect(await estancia(p.id)).toMatchObject({ egreso_tipo: null });
+
+  // Se fue: directo a la hoja, con el motivo ya dicho y corregible. La mueven: se vuelve a avisar.
+  await page.goto(`/censo/${p.id}/egreso?se_fue=1`);
+  await expect(hoja(page)).toContainText("Ya no necesita cirugía", { timeout: 20_000 });
+  await expect(alerta(page)).toHaveCount(0);
+  await sana(page, "piso-72-ya-se-fue");
+  await hoja(page).getByRole("button", { name: "Cambiar motivo" }).click();
+  await alerta(page).getByRole("button", { name: "Ya no se quiere operar" }).click();
+  await expect(hoja(page)).toContainText("Ya no se quiere operar");
+  const jefe = await clienteJefe(e.j);
+  const { error } = await jefe.schema("app").rpc("fn_ms_mover", {
+    p_programacion: p.prog,
+    p_version: null,
+    p_sala: e.sala2,
+    p_fecha: e.dia(2),
+    p_turno: "matutino",
+    p_espacio: 1,
+  } as never);
+  expect(error).toBeNull();
+  await page.goto(`/censo/${p.id}/egreso?se_fue=1`);
+  await expect(alerta(page)).toContainText("Su cirugía cambió", { timeout: 20_000 });
+  await alerta(page).getByRole("button", { name: "Ya no necesita cirugía" }).click();
+  await hoja(page).getByRole("button", { name: "Egresar y cancelar cirugía" }).click();
+  await expect(egresado(page)).toBeVisible();
+  expect(cirugia(p.cx)).toBe("suspendida|false");
+});
+
+test("desde su ficha: la alerta sale sobre ella, cancelar la deja abierta y egresar no la recarga", async ({
+  page,
+}) => {
+  const e = await sembrarMiServicio();
+  const p = await programado(e, "Paciente Prueba Siete", "347");
+  await entrarJefe(page, e.j);
+  await page.goto(`/censo?paciente=${p.id}`);
+  const ficha = page.locator(`[data-ficha-tarjeta="${p.id}"]`);
+  const egresar = ficha.locator("[data-accion-ficha=egresar]");
+  await expect(egresar).toBeVisible({ timeout: 20_000 });
+  await egresar.click();
+  await expect(alerta(page)).toContainText("Está programado para el");
+  await expect(page).toHaveURL(new RegExp(`/censo\\?paciente=${p.id}`));
+  await expect(ficha).toBeVisible();
+  await sana(page, "piso-72-sobre-la-ficha");
+  await alerta(page)
+    .getByRole("button", { name: /^Cancelar/ })
+    .click();
+  await expect(alerta(page)).toHaveCount(0);
+  await expect(egresar).toBeVisible();
+  expect(cirugia(p.cx)).toBe("programada|true");
+
+  await egresar.click();
+  await alerta(page).getByRole("button", { name: "Ya no se quiere operar" }).click();
+  await hoja(page).getByRole("button", { name: "Egresar y cancelar cirugía" }).click();
+  await expect(egresado(page)).toContainText("Cancelada: ya no se quiere operar");
+  expect(cirugia(p.cx)).toBe("suspendida|false");
 });
 
 test("la movieron mientras se veía la alerta: no se guarda y se enseña el día nuevo", async ({

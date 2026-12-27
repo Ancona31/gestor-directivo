@@ -7,7 +7,9 @@ import { fechaLarga } from "../quirofano/dia";
 import type { TipoEgreso } from "./tipos";
 import {
   AHORA_EGRESO,
+  DESPUES,
   egresaDeVerdad,
+  OTRA,
   planEgreso,
   salePeseAlPrioritario,
   type ContextoEgreso,
@@ -157,7 +159,52 @@ export interface CirugiaDelPlan {
   motivo?: MotivoDelEgreso;
   detalle?: string;
   vistas: readonly CirugiaVista[];
+  /** Qué motivo guardado se veía (su `en`), o null si ninguno. */
+  previsto?: string | null;
 }
+
+/** El motivo que ya se había dicho cuando la ambulancia todavía no estaba (`app.cirugias_para_egreso`). */
+export interface MotivoPrevisto {
+  motivo: MotivoDelEgreso;
+  detalle: string | null;
+  /** La unidad a la que va, si es traslado. */
+  destino: string | null;
+  /** Cuál: si otra persona lo cambia, la base no guarda. */
+  en: string;
+  /** Su cirugía sigue como cuando se dijo; si no, se vuelve a preguntar. */
+  igual: boolean;
+}
+
+export const textoPrevisto = (m: MotivoPrevisto) => m.detalle ?? ETIQUETA_MOTIVO_EGRESO[m.motivo];
+
+/** Lo ya contestado al irse el paciente: no se vuelve a preguntar. Null si hay que preguntar. */
+export function respuestasPrevistas(
+  m: MotivoPrevisto | null | undefined,
+  c: Pick<ContextoEgreso, "tipoInicial" | "unidadesDestino">,
+): Respuestas | null {
+  // «Alta voluntaria» del menú «Más», con otro motivo guardado: manda lo que se acaba de tocar.
+  if (!m?.igual || (c.tipoInicial && c.tipoInicial !== m.motivo)) return null;
+  const unidades = c.unidadesDestino ?? [];
+  return {
+    ...(m.motivo === "otra"
+      ? { qx: OTRA_CAUSA, qx_otra: "otra", qx_causa: m.detalle ?? undefined }
+      : { qx: m.motivo }),
+    medio: "ambulancia",
+    ...(m.motivo !== "traslado"
+      ? {}
+      : !m.destino
+        ? { ud: DESPUES }
+        : !unidades.length || unidades.includes(m.destino)
+          ? { ud: m.destino }
+          : { ud: OTRA, ud_txt: m.destino }),
+  };
+}
+
+/** Su cirugía cambió después de guardar el motivo. */
+export const avisoDelPrevisto = (m: MotivoPrevisto, tiene: boolean) => ({
+  titulo: tiene ? "Su cirugía cambió" : "Ya no tiene cirugía programada",
+  detalle: `Cambió después de anotar el motivo del egreso: ${textoPrevisto(m)}.${tiene ? " Revísala y elige el motivo." : ""}`,
+});
 
 export const loVistoDe = (cs: readonly CirugiaDelEgreso[]): CirugiaVista[] =>
   cs.map(({ id, sala, fecha, hora }) => ({ id, sala, fecha, hora }));
@@ -166,6 +213,7 @@ export function planConCirugia(
   a: Respuestas,
   c: ContextoEgreso,
   cirugias: readonly CirugiaDelEgreso[],
+  previsto: MotivoPrevisto | null = null,
 ): PlanEgreso & { cirugia: CirugiaDelPlan } {
   return {
     ...planEgreso(conElMotivo(a, c), c),
@@ -173,6 +221,7 @@ export function planConCirugia(
       motivo: motivoElegido(a) ?? undefined,
       detalle: causaEscrita(a),
       vistas: loVistoDe(cirugias),
+      previsto: previsto?.en ?? null,
     },
   };
 }

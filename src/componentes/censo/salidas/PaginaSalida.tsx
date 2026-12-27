@@ -7,7 +7,6 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ProveedorReloj } from "@/componentes/RelojDelHospital";
-import { marcaDeSerie } from "@/lib/dominio/pendientes-recurrentes";
 import { formatoProcedimiento } from "@/lib/dominio/censo/diagnostico";
 import { CargandoEmbudo, ErrorAlCargar } from "@/componentes/censo/ingreso/Estados";
 import { EstadoVacio, clasesBoton } from "@/componentes/ui";
@@ -18,30 +17,20 @@ import {
   leerEstanciaPorCompletar,
   leerMaterialContestado,
   leerProtocoloPropuesto,
-  leerServiciosInterconsulta,
   type CensoDelDia,
 } from "@/lib/datos/censo";
 import { exigirCaptura } from "@/lib/datos/censo/exigir-captura";
 import { leerDatosParaIngreso } from "@/lib/datos/censo/ingreso";
 import { leerVigente } from "@/lib/datos/censo/vigente";
-import { leerCirugiasDelEgreso } from "@/lib/datos/censo/egreso-con-cirugia";
-import type { CirugiaDelEgreso } from "@/lib/dominio/censo/egreso-con-cirugia";
-import { losQueEsperanSuFoto } from "@/lib/datos/censo/estudios-de-imagen";
 import {
   accionProtocolo,
   camaAjena,
   faltanDelIngreso,
-  formatoDiagnostico,
   fueraSinCama,
   horaCorta,
-  dondeEspera,
-  motivoPorCorregir,
-  esPiezaDelProtocolo,
-  protocoloPendiente,
   queYDonde,
   textoEsperaHilo,
   textoManejoConjunto,
-  type FilaCenso,
   type Vigente,
 } from "@/lib/dominio/censo";
 import {
@@ -55,9 +44,15 @@ import {
   EmbudoSalida,
   EmbudoTercerNivel,
   MarcoSalida,
-  type IdentidadSalida,
-  type PacienteSalida,
 } from "./EmbudosSalida";
+import {
+  identidad,
+  leerEgreso,
+  pacienteDeSalida,
+  pedidoDeEgreso,
+  serviciosDe,
+  type PedidoDeEgreso,
+} from "./datos-del-egreso";
 import { EgresoDelPaciente } from "./EgresoDelPaciente";
 import { EmbudoIniciarProtocolo } from "./EmbudoIniciarProtocolo";
 import { EmbudoProgramar } from "./EmbudoProgramar";
@@ -65,13 +60,7 @@ import { EmbudoValoracion } from "./EmbudoValoracion";
 import { EmbudoFuera, EmbudoRegreso } from "./EmbudosFuera";
 import { ProveedorVigente } from "./vigente";
 import { camaApartadaDe } from "./camas-apartadas";
-import {
-  cuando,
-  salePeseAlPrioritario,
-  TIPOS_EGRESO_INICIAL,
-  type ContextoEgreso,
-  type TipoEgresoInicial,
-} from "./flujo-salidas";
+import { cuando } from "./flujo-salidas";
 
 export type ClaveSalida =
   | "salida"
@@ -200,33 +189,6 @@ function BloqueoPrioritario({
   );
 }
 
-/** Catálogo de interconsultas; si falla o está vacío, el embudo usa los de fábrica. */
-async function serviciosDe(cliente: Parameters<typeof leerServiciosInterconsulta>[0]) {
-  try {
-    return await leerServiciosInterconsulta(cliente);
-  } catch {
-    return [];
-  }
-}
-
-function identidad(f: FilaCenso): IdentidadSalida {
-  return {
-    estanciaId: f.estancia_id,
-    nombre: f.paciente.nombre,
-    cama: f.cama,
-    camaAjena: camaAjena(f),
-    fueraSinCama: fueraSinCama(f) ? (f.fuera?.cama_liberada ?? "") : null,
-    espera: f.espera_cama
-      ? {
-          lugar: dondeEspera(f.espera_cama),
-          desde: f.espera_cama.desde,
-          aproximada: f.espera_cama.aproximada ?? false,
-        }
-      : null,
-    diagnostico: formatoDiagnostico(f.diagnostico),
-  };
-}
-
 const SinRespuestaDelServidor = () => (
   <ErrorAlCargar mensaje="No hubo respuesta del servidor. Revisa la conexión e intenta de nuevo." />
 );
@@ -278,13 +240,7 @@ async function Contenido({
   const { estancia } = await params;
   const b = await busqueda;
   const horaAhora = b?.hora === "ahora";
-  // «Ya se fue» de una alta demorada guardada (p20): la ambulancia ya estuvo, no se pregunta.
-  const yaSeFue = b?.se_fue === "1";
-  // «Alta voluntaria» del menú «Más» (o «se va sin operarse»): el egreso con ese tipo ya elegido.
-  // «Pasa a su cargo» (otro servicio, 0556): el egreso por cambio de servicio, con su servicio.
-  const tipoInicial = TIPOS_EGRESO_INICIAL.find((t) => t === b?.tipo) ?? null;
-  const servicioInicial =
-    typeof b?.servicio === "string" && b.servicio.trim() ? b.servicio.trim().slice(0, 100) : null;
+  const pedido = pedidoDeEgreso(b);
   // Embudo de la valoración (0463): el pendiente del hilo, el modo y el motivo ya escrito.
   const valoracion =
     embudo === "valoracion"
@@ -312,9 +268,7 @@ async function Contenido({
           estancia={estancia}
           embudo={embudo}
           horaAhora={horaAhora}
-          tipoInicial={tipoInicial}
-          servicioInicial={servicioInicial}
-          yaSeFue={yaSeFue}
+          pedido={pedido}
           valoracion={valoracion}
         />
       )}
@@ -326,9 +280,7 @@ interface PropsCuerpo {
   estancia: string;
   embudo: Exclude<ClaveSalida, "completar">;
   horaAhora: boolean;
-  tipoInicial: TipoEgresoInicial | null;
-  servicioInicial: string | null;
-  yaSeFue: boolean;
+  pedido: PedidoDeEgreso;
   valoracion: {
     pendiente: string;
     modo: "agregar" | "todavia_no" | "decidir" | "no_se_pudo" | null;
@@ -359,34 +311,14 @@ async function Cuerpo(props: PropsCuerpo) {
 }
 
 async function pantallaDelEmbudo(
-  { estancia, embudo, horaAhora, tipoInicial, servicioInicial, yaSeFue, valoracion }: PropsCuerpo,
+  { estancia, embudo, horaAhora, pedido, valoracion }: PropsCuerpo,
   censo: CensoDelDia,
   cliente: Awaited<ReturnType<typeof exigirCaptura>>["cliente"],
   captura: Awaited<ReturnType<typeof exigirCaptura>>["captura"],
 ) {
   const f = censo.pacientes.find((x) => x.estancia_id === estancia);
   if (!f) return <NoEstaEnElCenso />;
-  const p: PacienteSalida = {
-    ...identidad(f),
-    estado: f.estadoEfectivo,
-    estadoMotivo: f.estado_motivo,
-    motivo: motivoPorCorregir(f),
-    estadoVisto: { estado: f.estado, motivo: f.estado_motivo ?? null },
-    graveVisto: { grave: f.grave === true, motivo: f.grave_motivo ?? null },
-    comparteCama: f.comparteCama,
-    espacio: `salidas:${captura.personalId ?? "jefe"}`,
-    protocoloPendiente: protocoloPendiente(f),
-    // Entrega 6: una revaloración espera a que mejore → «Ya está en condiciones de revalorar».
-    esperaCondiciones: f.pendientes.some((x) => x.tipo === "en_condiciones")
-      ? "Se reabre la valoración: falta mandar la revaloración"
-      : null,
-    // Ángel, 4 dic: «Ya puede irse» con pendientes vivos los muestra en lugar de guardarse.
-    pendientesVivos: f.pendientes.flatMap((x, i) =>
-      esPiezaDelProtocolo(x.tipo, f.operado) || marcaDeSerie(x.datos)
-        ? []
-        : [f.pendientesTexto[i] ?? x.descripcion ?? x.tipo],
-    ),
-  };
+  const p = pacienteDeSalida(f, captura.personalId);
 
   switch (embudo) {
     case "valoracion": {
@@ -471,69 +403,22 @@ async function pantallaDelEmbudo(
       );
     }
     case "egreso": {
-      const prioritarios = f.pendientes.flatMap((x, i) =>
-        x.prioritario ? [f.pendientesTexto[i] ?? x.descripcion ?? x.tipo] : [],
-      );
-      // «Con foto» y sin ella (1315): se dice en la hoja, y en el prioritario, por qué sigue abierto.
-      let sinSuFoto: ReadonlySet<string>;
+      let e: Awaited<ReturnType<typeof leerEgreso>>;
       try {
-        sinSuFoto = await losQueEsperanSuFoto(cliente, f.pendientes);
+        e = await leerEgreso(cliente, censo, f, pedido);
       } catch {
         return <SinRespuestaDelServidor />;
       }
-      if (prioritarios.length && !salePeseAlPrioritario(tipoInicial))
+      if ("bloqueo" in e)
         return (
           <BloqueoPrioritario
             estanciaId={f.estancia_id}
             nombre={f.paciente.nombre}
-            prioritarios={prioritarios}
-            sinSuFoto={f.pendientes.flatMap((x, i) =>
-              x.prioritario && sinSuFoto.has(x.id)
-                ? [f.pendientesTexto[i] ?? x.descripcion ?? x.tipo]
-                : [],
-            )}
+            {...e.bloqueo}
           />
         );
-      let cirugias: CirugiaDelEgreso[];
-      try {
-        cirugias = await leerCirugiasDelEgreso(cliente, f.estancia_id);
-      } catch {
-        return <SinRespuestaDelServidor />;
-      }
-      const contexto: ContextoEgreso = {
-        estado: f.estadoEfectivo,
-        ambulanciaSugerida: f.ambulanciaSugerida,
-        diagnostico: p.diagnostico,
-        unidadesDestino: censo.config.unidades_destino,
-        ingresoEn: f.ingreso_en,
-        // La vuelta de un pendiente que se repite (0599) no se decide: termina con el egreso
-        // (salvo que el jefe la haya marcado prioritaria, que sigue mandando).
-        pendientes: f.pendientes.flatMap((x, i) =>
-          marcaDeSerie(x.datos) && !x.prioritario
-            ? []
-            : [
-                {
-                  id: x.id,
-                  texto: f.pendientesTexto[i] ?? x.descripcion ?? x.tipo,
-                  protocolo: esPiezaDelProtocolo(x.tipo, f.operado),
-                  prioritario: !!x.prioritario,
-                  sinSuFoto: sinSuFoto.has(x.id),
-                },
-              ],
-        ),
-        protocoloPendiente: protocoloPendiente(f),
-        tipoInicial,
-        // Pasa a otro servicio: el del manejo conjunto si lo hay; su cama de ahora.
-        servicioInicial: servicioInicial ?? f.manejo_conjunto?.servicio ?? null,
-        servicios:
-          tipoInicial === "cambio_servicio" || cirugias.length
-            ? await serviciosDe(cliente)
-            : undefined,
-        camaActual: f.cama,
-        yaSeFue,
-      };
       // Con cirugía programada, la alerta dice el día y pide el motivo (1461); sin ella, nada cambia.
-      return <EgresoDelPaciente p={p} contexto={contexto} cirugias={cirugias} />;
+      return <EgresoDelPaciente p={p} {...e} />;
     }
     case "alta-demorada":
       return <EmbudoAltaDemorada p={p} />;

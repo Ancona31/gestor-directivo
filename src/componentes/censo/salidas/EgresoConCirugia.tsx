@@ -34,10 +34,12 @@ import {
   loQueSeCancelo,
   OTRA_CAUSA,
   planConCirugia,
+  respuestasPrevistas,
   textoConfirmarConCirugia,
   textoMotivo,
   tituloDeLaAlerta,
   type CirugiaDelEgreso,
+  type MotivoPrevisto,
 } from "@/lib/dominio/censo/egreso-con-cirugia";
 import { fechaLarga } from "@/lib/dominio/quirofano/dia";
 import { RUTA_CIERRE } from "@/lib/navegacion/bloques";
@@ -90,12 +92,15 @@ export function EgresoConCirugia({
   p,
   contexto,
   cirugias,
+  previsto,
   aviso,
 }: {
   p: PacienteSalida;
   contexto: ContextoEgreso;
   cirugias: readonly CirugiaDelEgreso[];
-  /** La programaron mientras se egresaba. */
+  /** El motivo que ya se dijo, si esperaba la ambulancia. */
+  previsto: MotivoPrevisto | null;
+  /** La programaron mientras se egresaba, o cambió después de guardar el motivo. */
   aviso?: ReactNode;
 }) {
   const borrador = useBorradorSalida(p, "egreso-con-cirugia", "Egreso");
@@ -107,18 +112,21 @@ export function EgresoConCirugia({
     () => ({ ...contexto, ahora: reloj.ahora(), zona: reloj.zona }),
     [contexto, reloj],
   );
+  const principal = cirugiaPrincipal(cirugias)!;
+  // Con una por cerrar no se sigue, aunque el motivo ya esté dicho.
+  const dicho = principal.porCerrar ? null : previsto;
   const inicial = useMemo<Respuestas>(
     () => ({
       hora: AHORA_EGRESO,
       ...(contexto.servicioInicial ? { cs: contexto.servicioInicial } : {}),
+      ...respuestasPrevistas(dicho, contexto),
     }),
-    [contexto.servicioInicial],
+    [contexto, dicho],
   );
   const pasos = useCallback(
     (a: Respuestas) => pasosEgresoConCirugia(a, ctx, inicial, contexto.tipoInicial),
     [ctx, inicial, contexto.tipoInicial],
   );
-  const principal = cirugiaPrincipal(cirugias)!;
 
   return (
     <ConHecho
@@ -129,7 +137,7 @@ export function EgresoConCirugia({
           _: OpcionPaso | null,
           loVisto: LoVistoDelEmbudo | null,
         ): Promise<ResultadoGuardado> => {
-          const plan = planConCirugia(a, ctx, cirugias);
+          const plan = planConCirugia(a, ctx, cirugias, previsto);
           const r = await egresarAccion(p.estanciaId, plan, clave.current, loVisto).catch(
             noSabemos,
           );
@@ -139,7 +147,14 @@ export function EgresoConCirugia({
             return aGuardado(r);
           }
           if (!r.valor.egresado || !egresaDeVerdad(plan)) {
-            listo(hechoSinAmbulancia(p, plan, contexto.estado, "su cirugía sigue programada"));
+            listo(
+              hechoSinAmbulancia(
+                p,
+                plan,
+                contexto.estado,
+                "su cirugía sigue programada y el motivo queda anotado",
+              ),
+            );
             return { ok: true };
           }
           const v = conElMotivo(a, ctx);
@@ -199,6 +214,7 @@ export function EgresoConCirugia({
                   p={p}
                   ctx={ctx}
                   cirugias={cirugias}
+                  previsto={previsto}
                   principal={principal}
                   c={
                     c.paso === "qx" && aviso
@@ -230,12 +246,14 @@ function Tarjeta({
   p,
   ctx,
   cirugias,
+  previsto,
   principal,
   c,
 }: {
   p: PacienteSalida;
   ctx: ContextoEgreso;
   cirugias: readonly CirugiaDelEgreso[];
+  previsto: MotivoPrevisto | null;
   principal: CirugiaDelEgreso;
   c: ControlDelPaso;
 }) {
@@ -277,6 +295,7 @@ function Tarjeta({
             ctx={ctx}
             cirugias={cirugias}
             cirugia={principal}
+            previsto={previsto}
             c={c}
             idTitulo={idTitulo}
           />
@@ -377,6 +396,7 @@ function Alerta({
   ctx,
   cirugias,
   cirugia,
+  previsto,
   c,
   idTitulo,
 }: {
@@ -384,6 +404,7 @@ function Alerta({
   ctx: ContextoEgreso;
   cirugias: readonly CirugiaDelEgreso[];
   cirugia: CirugiaDelEgreso;
+  previsto: MotivoPrevisto | null;
   c: ControlDelPaso;
   idTitulo: string;
 }) {
@@ -391,7 +412,9 @@ function Alerta({
   if (!paso) return null;
   const primera = paso.id === "qx";
   const causa = c.a.qx_causa ?? "";
-  const motivoAnterior = ctx.tipoInicial === "cambio_servicio" ? OTRA_CAUSA : ctx.tipoInicial;
+  const anterior = ctx.tipoInicial ?? previsto?.motivo;
+  const motivoAnterior =
+    anterior === "cambio_servicio" || anterior === "otra" ? OTRA_CAUSA : anterior;
   return (
     <>
       <div data-desplazable className={cajaDesplazable}>
@@ -621,7 +644,7 @@ function Hoja({
         ) : (
           <Aviso tono="info" titulo="Todavía no se cancela nada">
             Se queda en alta demorada, sin ambulancia. La cirugía, su sala y su material se cancelan
-            cuando se vaya.
+            cuando se vaya; el motivo queda anotado.
           </Aviso>
         )}
         {plan.tipo === "alta_voluntaria" ? <FotoFormato estanciaId={p.estanciaId} /> : null}

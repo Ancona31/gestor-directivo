@@ -9,7 +9,16 @@
  */
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { useReloj } from "@/componentes/RelojDelHospital";
 import {
   CampoEmbudo,
@@ -189,16 +198,21 @@ export function useBorradorSalida(p: PacienteSalida, clave: string, titulo: stri
 
 const nuevaClave = () => crypto.randomUUID();
 
+/** Un embudo abierto sobre otra pantalla, sin ruta propia: salir es quitarlo (el egreso sobre la ficha, 1461). */
+export const SalirDelEmbudo = createContext<(() => void) | null>(null);
+
 /**
  * Regresa a donde estaba (la ficha en el censo o Hoy en el piso). Si el embudo se abrió por su
  * dirección (sin pantalla previa de la app), a la ficha en el censo: «atrás» saldría de la app.
  */
 function useVolver(estanciaId: string) {
   const router = useRouter();
+  const quitar = useContext(SalirDelEmbudo);
   return useCallback(() => {
-    if (hayRutaPrevia() && window.history.length > 1) router.back();
+    if (quitar) quitar();
+    else if (hayRutaPrevia() && window.history.length > 1) router.back();
     else router.replace(`/censo?paciente=${estanciaId}`);
-  }, [router, estanciaId]);
+  }, [quitar, router, estanciaId]);
 }
 
 /**
