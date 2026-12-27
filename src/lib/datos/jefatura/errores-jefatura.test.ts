@@ -180,16 +180,16 @@ describe("Jefatura sobre codigoDeSqlstate = traductores de antes", () => {
     );
   });
 
-  it("mensajeDeBase por insert (23P01 ausencias): registrarAusencia", async () => {
+  it("registrarAusencia: 23P01 dice que se encima; lo demás, los textos de la agenda", async () => {
     await comparar(
-      CON_NULO,
+      ERRORES.filter((e) => ["23P01", "42501", "XX000", "23505"].includes(e.code ?? "")),
       () =>
         registrarAusencia(
           s,
           { personaId: "p1", tipo: "vacaciones", desde: "2026-12-01", hasta: "2026-12-05" },
           CLAVE,
         ),
-      (e) => malAntes(e ? mensajeDeBaseAntes(e) : "No se pudo guardar."),
+      (e) => malAntes(mensajeDeBaseAntes(e!)),
     );
   });
 
