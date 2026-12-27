@@ -72,3 +72,13 @@ RELEVO 27-dic-2026 (decimonovena parte)
 
 **337** tras el 331. **343** después: traer `develop`, renumerar la 1562 con el número del PM y, si cambia algo más, a Acceso.
 **Después:** 120 («Entró a la guardia el 26 dic», PR chico), partes 3 a 8 del 118 y, días después de publicar la 1409, quitar la escritura directa en `ausentismos`.
+
+RELEVO 27-dic-2026 (vigésima parte)
+**118, PR 2** (`claude/atencion-2-entrada`, subida): ya está escrita completa. Base 1621 con su prueba y las vecinas en verde, y `probar-vaciar` en verde. De la app: dominio (`atencion-paciente.ts`), servidor (`privilegiado/entrada-del-paciente.ts`), `/atencion/<token>` con `api/atencion/paciente`, el QR en la tele, y en el jefe la ficha con contacto, «Contestar», «Mis respuestas» y «Escribieron desde su casa». Los tipos de la base se escribieron con un generador comprobado contra las tablas que ya había.
+- **Falta:** mirar las pantallas en teléfono, computadora y tele frente a la maqueta; e2e de la entrada; `bd:todo` de esta rama; lint, vitest completo, `build` y `verificar`; corrida completa en GitHub, y abrir el PR después del 1. Revisa Acceso, con lo público primero.
+- Decidido: la sesión del paciente vive en su pestaña, sin cookies; se acaba al cerrarla o a las 3 horas sin uso, así un teléfono sirve para dos pacientes. El sello del QR se quita de la barra al abrir. Entra por una ruta de API, no por acciones, igual que la tele. `trazoQR` se separó a `src/lib/pdf/trazo-qr.ts` para no cargar el generador de PDF en la tele.
+- Bajo el QR no va todavía «Fecha de cirugía, piso, papeles y quejas»: sale cuando existan esas partes. El aviso «Antes, vea si es uno de estos», igual.
+- Por decirle al PM: la maqueta no dice dónde ve el jefe la dirección fija del paciente, y si hace falta un aviso de privacidad al pedir CURP y teléfono.
+
+**118, PR 1:** la corrida 52073716250 falló solo en «demo y worker» por una tabla sin clasificar, ya corregido en un commit posterior: hay que lanzar otra. `bd:todo` en `a118` seguía en verde, sin terminar.
+**331:** sigue faltando ver la corrida 52073750183.
