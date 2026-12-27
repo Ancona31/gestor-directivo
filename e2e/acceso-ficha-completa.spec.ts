@@ -129,6 +129,17 @@ for (const [equipo, viewport] of [
       await ficha.getByRole("button", { name: "Deshacer" }).click();
       await expect.poll(enBase).toBe("f");
 
+      // Quien solo tiene su último día sigue así: cambiarlo no le inventa un primer día.
+      psql(`update public.residentes set rotante = true, fin_rotacion = '${enDias(j, 20)}'
+             where personal_id = '${id}'`);
+      await page.reload();
+      await ficha.getByRole("button", { name: /^Rotación/ }).click();
+      await expect(hoja.getByLabel("Rota del")).toHaveValue("");
+      await hoja.getByLabel("Último día de su rotación").fill(enDias(j, 25));
+      await guardar.click();
+      await expect.poll(enBase).toBe(`t ${enDias(j, 25)}`);
+      await expect(hoja).toHaveCount(0);
+
       // El jefe nunca ve ni escribe el PIN: solo manda un código para que la persona cree otro.
       await ficha.getByRole("button", { name: /^Restablecer PIN/ }).click();
       const pin = page.getByRole("dialog").filter({ hasText: j.residente });

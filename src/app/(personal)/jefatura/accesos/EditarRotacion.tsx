@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Boton, ControlSegmentado, Hoja } from "@/componentes/ui";
-import { problemaPeriodo } from "@/lib/acceso/registro";
+import { problemaPeriodo, seEncima } from "@/lib/acceso/registro";
 import type { useGuardadosDePersona } from "../_componentes/useGuardadosDePersona";
 import type { PersonaFicha } from "../datos";
 import { CamposPeriodo } from "./CamposPeriodo";
@@ -66,9 +66,19 @@ function Formulario({
   error: string | null;
 }) {
   const [rotante, setRotante] = useState(p.rotante);
-  const [inicio, setInicio] = useState(p.inicioRotacion ?? hoy);
+  // Quien solo tiene su último día sigue así: no se inventa que empezó hoy.
+  const sinInicio = p.rotante && p.finRotacion !== null && p.inicioRotacion === null;
+  const [inicio, setInicio] = useState(p.inicioRotacion ?? (sinInicio ? "" : hoy));
   const [fin, setFin] = useState(p.finRotacion ?? "");
-  const problema = rotante ? problemaPeriodo(inicio, fin, hoy) : null;
+  const terminoAntes = p.rotacionesAnteriores.reduce<string | null>(
+    (ultimo, r) => (ultimo && ultimo > r.fin ? ultimo : r.fin),
+    null,
+  );
+  const cambioInicio = !p.rotante || inicio !== (p.inicioRotacion ?? "");
+  const problema = rotante
+    ? ((cambioInicio ? seEncima(inicio, terminoAntes, Number(hoy.slice(0, 4))) : null) ??
+      problemaPeriodo(inicio || fin, fin, hoy))
+    : null;
   return (
     <div className="flex flex-col gap-4 pb-2" data-editar-rotacion="">
       <p className="px-4 text-subencabezado text-texto-secundario">{p.nombre}</p>
@@ -97,10 +107,12 @@ function Formulario({
         <Boton
           ancho="completo"
           cargando={ocupado}
-          disabled={rotante && (!inicio || !fin || problema !== null)}
+          disabled={rotante && ((!inicio && !sinInicio) || !fin || problema !== null)}
           onClick={() =>
             guardar(
-              rotante ? { rotante, inicio, fin } : { rotante: false, inicio: null, fin: null },
+              rotante
+                ? { rotante, inicio: inicio || null, fin }
+                : { rotante: false, inicio: null, fin: null },
             )
           }
         >

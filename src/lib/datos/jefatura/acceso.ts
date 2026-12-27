@@ -110,6 +110,8 @@ const PISTAS_PERIODO: Record<string, string> = {
   periodo: "Revisa el primer y el último día de su rotación.",
   ya_termino: "Su rotación ya terminó. Vuelve con «Reactivar rotación».",
   ya_en_guardia: "Ya está en una guardia: su primer día no puede ser después de hoy.",
+  suple_antes: "Suple una guardia antes de ese día: cambia primero quién la suple.",
+  encimada: "Se encima con su rotación anterior: empieza después de que terminó.",
 };
 
 /**

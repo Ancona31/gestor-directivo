@@ -2,7 +2,7 @@
 
 import { useId, useState } from "react";
 import { Avatar, clases, Hoja, useZona } from "@/componentes/ui";
-import { desdeQueVale, problemaPeriodo } from "@/lib/acceso/registro";
+import { desdeQueVale, problemaPeriodo, seEncima } from "@/lib/acceso/registro";
 import { diaDeGuardiaEn, fechaEn } from "@/lib/dominio/fechas";
 import { aLasSiete, fechaCorta, iniciales, periodo } from "@/lib/dominio/plantilla";
 import { useCambios } from "../_componentes/useCambios";
@@ -99,10 +99,7 @@ function Periodo({
   const [inicio, setInicio] = useState(hoy);
   const [fin, setFin] = useState("");
   const anterior = p.finRotacion;
-  const problema =
-    inicio && anterior && inicio <= anterior
-      ? `Empieza después del ${fechaCorta(anterior, anio)}, cuando terminó la anterior.`
-      : problemaPeriodo(inicio, fin, hoy);
+  const problema = seEncima(inicio, anterior, anio) ?? problemaPeriodo(inicio, fin, hoy);
   const falta = ocupado || !inicio || !fin || problema !== null;
 
   function reactivar(guardia: GuardiaCatalogo | null) {

@@ -3,6 +3,7 @@
 --
 -- · fn_cambiar_periodo compara y guarda los tres datos juntos: rotante, primer día y último día. fn_cambiar_rotacion queda
 --   para las pantallas que solo enseñan el último día.
+-- · Su primer día nuevo no se encima con una rotación anterior, ni lo deja fuera de una guardia: la suya de hoy o las que suple.
 -- · Quien ya terminó no cambia sus fechas: vuelve con fn_reactivar_rotacion, que guarda su periodo anterior.
 -- · Si todavía no entra a su guardia, la guardia lo espera a su primer día. Quien ya está en una no puede empezar después de hoy.
 --
@@ -46,10 +47,23 @@ begin
      or (p_inicio is not null and p_fin is null) or p_fin < p_inicio or p_fin < v_hoy then
     raise exception 'El periodo de la rotación no es válido' using errcode = '22023', hint = 'periodo';
   end if;
-  if p_inicio > v_hoy and exists (select from public.guardia_asignaciones a
-                                   where a.residente_id = p_residente and a.servicio_id = j.servicio_id and a.anulado_en is null
-                                     and a.desde <= v_dia and (a.hasta is null or a.hasta >= v_dia)) then
-    raise exception 'Ya está en una guardia' using errcode = '22023', hint = 'ya_en_guardia';
+  -- Solo si cambia: quien ya tenía ese primer día puede mover el último.
+  if coalesce(p_rotante, false) and (p_inicio is distinct from r.inicio_rotacion or not r.rotante) then
+    if exists (select from public.rotaciones_residente x
+                where x.residente_id = p_residente and x.servicio_id = j.servicio_id and x.anulado_en is null
+                  and x.fin >= coalesce(p_inicio, '-infinity')) then
+      raise exception 'Se encima con una rotación anterior' using errcode = '22023', hint = 'encimada';
+    end if;
+    if p_inicio > v_hoy and exists (select from public.guardia_asignaciones a
+                                     where a.residente_id = p_residente and a.servicio_id = j.servicio_id and a.anulado_en is null
+                                       and a.desde <= v_dia and (a.hasta is null or a.hasta >= v_dia)) then
+      raise exception 'Ya está en una guardia' using errcode = '22023', hint = 'ya_en_guardia';
+    end if;
+    if exists (select from public.suplencias_guardia s
+                where s.residente_id = p_residente and s.servicio_id = j.servicio_id and s.dia >= v_dia and s.dia < p_inicio
+                  and p_inicio > v_hoy) then
+      raise exception 'Suple una guardia antes de ese día' using errcode = '22023', hint = 'suple_antes';
+    end if;
   end if;
 
   -- La guardia que le espera entra con él: se recorre si empieza después, y se adelanta si lo esperaba a su primer día.

@@ -89,6 +89,36 @@ begin
   perform app.fn_cambiar_periodo(a2, true, h - 3, h + 9);
   assert pg_temp.desde('res-a2') = h - 30, 'la de hoy no se toca';
   reset role;
+  -- Con su primer día ya futuro y una guardia de anoche, el último día sí se mueve.
+  update public.residentes set inicio_rotacion = h + 2 where personal_id = a2;
+  set local role authenticated;
+  perform app.fn_cambiar_periodo(a2, true, h + 2, h + 12);
+  assert pg_temp.falla(format(q, a2, h + 3, h + 12)) ->> 'pista' = 'ya_en_guardia';
+  reset role;
+  -- Sin guardia propia, pero suple la de hoy o una de antes de su primer día: tampoco empieza después. El mismo día, sí.
+  update public.guardia_asignaciones set anulado_en = now() where residente_id = a2;
+  update public.residentes set inicio_rotacion = h - 3 where personal_id = a2;
+  insert into public.suplencias_guardia (unidad_id, servicio_id, dia, residente_id)
+  values (pg_temp.k('ua'), pg_temp.k('sa'), pg_temp.dia(), a2), (pg_temp.k('ua'), pg_temp.k('sa'), h + 5, a2);
+  set local role authenticated;
+  assert pg_temp.falla(format(q, a2, h + 4, h + 12)) ->> 'pista' = 'suple_antes';
+  reset role;
+  delete from public.suplencias_guardia where residente_id = a2 and dia = pg_temp.dia();
+  set local role authenticated;
+  assert pg_temp.falla(format(q, a2, h + 6, h + 12)) ->> 'pista' = 'suple_antes';
+  perform app.fn_cambiar_periodo(a2, true, h + 5, h + 12);
+  -- No se encima con una rotación anterior, tampoco al volver de planta.
+  reset role;
+  insert into public.rotaciones_residente (unidad_id, servicio_id, residente_id, inicio, fin)
+  values (pg_temp.k('ua'), pg_temp.k('sa'), a2, h - 60, h - 10);
+  set local role authenticated;
+  assert pg_temp.falla(format(q, a2, h - 10, h + 12)) ->> 'pista' = 'encimada';
+  assert pg_temp.falla(format(q, a2, null, h + 12)) ->> 'pista' = 'encimada';
+  perform app.fn_cambiar_periodo(a2, true, h - 9, h + 12);
+  perform app.fn_cambiar_periodo(a2, false, null, null);
+  assert pg_temp.falla(format(q, a2, null, h + 12)) ->> 'pista' = 'encimada';
+  perform app.fn_cambiar_periodo(a2, true, h - 9, h + 12);
+  reset role;
   update public.residentes set inicio_rotacion = h - 9, fin_rotacion = h - 1 where personal_id = a2;
   set local role authenticated;
   assert pg_temp.falla(format(q, a2, h - 9, h + 9)) ->> 'pista' = 'ya_termino';
