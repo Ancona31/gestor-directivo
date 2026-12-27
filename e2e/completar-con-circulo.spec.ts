@@ -205,6 +205,9 @@ test("residente: el círculo completa con un toque; «Deshacer» lo regresa en u
   await deshacer(page).click();
   await expect.poll(() => cadena(p.ids.foto)).toBe("resuelto,abierto");
   await expect(ferula.locator('[data-cuantas-fotos="1"]')).toBeVisible();
+  await expect(ferula).toHaveAttribute("data-situacion", "pendiente");
+  // Lo que se acaba de mover no recibe toques: nadie toca otro tan pronto a propósito.
+  await page.waitForTimeout(700);
   await circulo(ferula).click();
   await expect.poll(() => cadena(p.ids.foto)).toBe("resuelto,resuelto");
 
@@ -659,6 +662,9 @@ test("varios seguidos en puntos distintos: ninguno se frena, y cada uno trae su 
   const segundo = page.locator(`[data-vigente="${ids[1]}"]`);
   await segundo.locator("[data-deshacer-hecho]").click();
   await expect.poll(() => cadena(ids[1])).toBe("resuelto,abierto");
+  await expect(suyos).toHaveCount(3);
+  // Lo que se acaba de mover no recibe toques: nadie toca otro tan pronto a propósito.
+  await page.waitForTimeout(700);
   const primero = page.locator(`[data-vigente="${ids[0]}"]`);
   await primero.locator("[data-deshacer-hecho]").click();
   await expect.poll(() => cadena(ids[0])).toBe("resuelto,abierto");
@@ -706,6 +712,9 @@ test("«Deshacer» de la lista en una captura quita sus números; si otra person
   await page.locator("[data-deshacer-hecho]").click();
   await expect.poll(() => cadena(p.ids.labs)).toBe("resuelto,abierto");
   expect(vivos()).toBe("0");
+  await expect(renglon(page, "Hb y TSH")).toHaveAttribute("data-situacion", "pendiente");
+  // Lo que se acaba de mover no recibe toques: nadie toca otro tan pronto a propósito.
+  await page.waitForTimeout(700);
 
   // Ana captura la Hb en pantalla; Beto termina con la TSH: el «Deshacer» de Ana lo dice.
   await circulo(renglon(page, "Hb y TSH")).click();
@@ -762,7 +771,10 @@ test("recabar la firma o los donadores: el círculo lo completa directo; su nota
   await deshacer(page).click();
   await expect.poll(() => cadena(p.ids.firma)).toBe("resuelto,abierto");
   // Deshecho, sigue por recabar: no pide imprimir otra vez.
-  await expect(firma.first()).toBeVisible();
+  await expect(firma).toHaveCount(1);
+  await expect(firma).toHaveAttribute("data-situacion", "pendiente");
+  // Lo que se acaba de mover no recibe toques: nadie toca otro tan pronto a propósito.
+  await page.waitForTimeout(700);
   // La nota, opcional, en la tarjeta abierta.
   await abrir(firma);
   await firma.locator('[data-evidencia="recabar"]').click();

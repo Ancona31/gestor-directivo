@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { nssFicticio } from "./apoyo/censo";
+import { esRelectura, seguirPeticiones } from "./apoyo/red";
 import { esperarHidratacion } from "./apoyo/reposo";
 import {
   crearEnlacePersona,
@@ -117,12 +118,13 @@ async function abrir(browser: Browser, e: Escenario, aparato: Aparato, n: number
 
 /** Otra persona lo egresa y la pantalla ya lo sabe (el riel o la galería ya leyeron). */
 async function egresaOtraPersona(page: Page, e: Escenario, n: number) {
-  const leyo = page.waitForResponse(
-    (r) => new URL(r.url()).pathname === "/hoy/pase" && !!r.request().headers()["rsc"],
-    { timeout: 20_000 },
-  );
+  const cuentan = (cuantos: number) =>
+    expect(page.getByText(`faltan ${cuantos} de ver`).first()).toBeAttached(EN_VIVO);
+  await cuentan(e.pacientes.length);
+  const leyo = seguirPeticiones(page, (r) => esRelectura(r, "/hoy/pase"));
   await e.egresar(n);
-  await (await leyo).finished();
+  await leyo();
+  await cuentan(e.pacientes.length - 1);
   await page.waitForTimeout(600); // ya se pintó
 }
 

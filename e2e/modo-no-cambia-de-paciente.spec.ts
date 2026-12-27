@@ -97,7 +97,9 @@ async function alCambiar(
         if (que === "toque")
           document
             .elementFromPoint(x, y)
-            ?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+            ?.dispatchEvent(
+              new MouseEvent("click", { bubbles: true, cancelable: true, clientX: x, clientY: y }),
+            );
         else {
           (document.activeElement as HTMLElement | null)?.blur();
           document.body.dispatchEvent(
@@ -325,7 +327,9 @@ for (const [aparato, viewport] of APARATOS)
         ([x, y]) =>
           document
             .elementFromPoint(x, y)
-            ?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })),
+            ?.dispatchEvent(
+              new MouseEvent("click", { bubbles: true, cancelable: true, clientX: x, clientY: y }),
+            ),
         [medida!.x + medida!.width / 2, medida!.y + medida!.height / 2] as const,
       );
       await page.waitForTimeout(1_500);

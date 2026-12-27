@@ -9,6 +9,7 @@ import {
   sinAviso,
   type Escenario,
 } from "./apoyo/otro-paciente";
+import { esRelectura, seguirPeticiones } from "./apoyo/red";
 import { esperarHidratacion } from "./apoyo/reposo";
 import { haySupabase, motivoSinSupabase, psql } from "./apoyo/supabase";
 
@@ -274,12 +275,9 @@ for (const [quien, n] of [
     const dedo = await dedoEn(page, (await cabecera.boundingBox())!.y + 24);
     await dedo.poner(340);
     await dedo.mover(330, 200);
-    const leyo = page.waitForResponse(
-      (r) => new URL(r.url()).pathname === "/pendientes" && !!r.request().headers()["rsc"],
-      EN_VIVO,
-    );
+    const leyo = seguirPeticiones(page, (r) => esRelectura(r, "/pendientes"));
     await e.egresar(n);
-    await (await leyo).finished();
+    await leyo(EN_VIVO.timeout);
     await page.waitForTimeout(600);
     await dedo.mover(190, 60);
     await dedo.soltar();
@@ -307,7 +305,9 @@ async function tocaAlCambiar(page: Page, sel: string, punto: [number, number], m
         setTimeout(() => {
           document
             .elementFromPoint(x, y)
-            ?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+            ?.dispatchEvent(
+              new MouseEvent("click", { bubbles: true, cancelable: true, clientX: x, clientY: y }),
+            );
           w.__toco = true;
         }, ms);
       };

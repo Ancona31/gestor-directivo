@@ -2,6 +2,7 @@
 
 import {
   useCallback,
+  useEffect,
   useLayoutEffect,
   useRef,
   type MouseEvent,
@@ -14,37 +15,64 @@ import { usePiso } from "./contexto";
 /** El toque que ya venía en camino cuando otra persona movió la lista no puede caer en otro renglón. */
 const DE_PASO_MS = 600;
 
-/** Su altura en la página, sin contar lo deslizado ni lo que se anima. */
-function altura(el: HTMLElement): number {
-  let y = 0;
-  for (let n: HTMLElement | null = el; n; n = n.offsetParent as HTMLElement | null)
-    y += n.offsetTop;
-  return y;
+/** Menos que esto no saca al dedo de su botón. */
+const CASI_NADA_PX = 8;
+
+type Lugares = Map<Element, readonly [x: number, y: number]>;
+/** Dónde está cada renglón en la página, sin contar lo deslizado ni lo que se anima. */
+function medir(raiz: HTMLElement | null, renglon: string): Lugares {
+  const donde: Lugares = new Map();
+  for (const r of raiz?.querySelectorAll<HTMLElement>(renglon) ?? []) {
+    let [x, y] = [0, 0];
+    for (let n: HTMLElement | null = r; n; n = n.offsetParent as HTMLElement | null) {
+      x += n.offsetLeft;
+      y += n.offsetTop;
+    }
+    donde.set(r, [x, y]);
+  }
+  return donde;
 }
 
 /**
  * Con datos nuevos, los renglones que cambiaron de lugar (o acaban de aparecer) no reciben toques por un
- * momento; los que no se movieron, sí. Lo que mueve la propia persona (plegar, filtrar) no trae datos nuevos
- * y no espera. `datos`: lo que se leyó; cuenta cuando cambia.
+ * momento; los que no se movieron, sí. Lo que mueve la propia persona (abrir una tarjeta, plegar, filtrar) no
+ * trae datos nuevos y no espera. `datos`: lo que se leyó; cuenta cuando cambia.
  */
 export function useRecienMovidos(
   raiz: RefObject<HTMLElement | null>,
   datos: readonly unknown[],
   renglon: string,
 ): (e: MouseEvent) => void {
-  const antes = useRef<{ datos: readonly unknown[]; donde: Map<Element, number> } | null>(null);
+  const antes = useRef<{ datos: readonly unknown[]; donde: Lugares } | null>(null);
   const movidos = useRef<{ son: Set<Element>; hasta: number }>({ son: new Set(), hasta: 0 });
+  // Lo que se abre o crece dentro de un renglón recorre a los demás sin que esto se vuelva a pintar.
+  const crece = useRef<ResizeObserver | null>(null);
+  useEffect(() => {
+    if (typeof ResizeObserver === "undefined") return;
+    const o = new ResizeObserver(() => {
+      if (antes.current) antes.current.donde = medir(raiz.current, renglon);
+    });
+    crece.current = o;
+    o.observe(document.body);
+    for (const r of antes.current?.donde.keys() ?? []) o.observe(r);
+    return () => {
+      crece.current = null;
+      o.disconnect();
+    };
+  }, [raiz, renglon]);
   useLayoutEffect(() => {
-    const donde = new Map(
-      Array.from(raiz.current?.querySelectorAll<HTMLElement>(renglon) ?? [], (r) => [r, altura(r)]),
-    );
+    const donde = medir(raiz.current, renglon);
     const previo = antes.current;
+    for (const r of donde.keys()) if (!previo?.donde.has(r)) crece.current?.observe(r);
     antes.current = { datos, donde };
     if (!previo || previo.datos.every((d, i) => Object.is(d, datos[i]))) return;
-    const son = [...donde.keys()].filter((r) => previo.donde.get(r) !== donde.get(r));
+    const son = [...donde].flatMap(([r, [x, y]]) => {
+      const era = previo.donde.get(r);
+      return era && Math.hypot(x - era[0], y - era[1]) < CASI_NADA_PX ? [] : [r];
+    });
     if (!son.length) return;
     const ahora = performance.now();
-    if (ahora < movidos.current.hasta) son.push(...(movidos.current.son as Set<HTMLElement>));
+    if (ahora < movidos.current.hasta) son.push(...movidos.current.son);
     movidos.current = { son: new Set(son), hasta: ahora + DE_PASO_MS };
   });
   return useCallback(
