@@ -23,18 +23,21 @@ create table privado.atencion_piso_dicho (
   persona_id uuid primary key,
   unidad_id uuid not null,
   servicio_id uuid not null,
+  estancia_id uuid not null,
   dicho jsonb not null,
   actualizado timestamptz not null,
   foreign key (servicio_id, unidad_id) references public.servicios (id, unidad_id),
-  foreign key (persona_id, servicio_id) references public.atencion_personas (id, servicio_id)
+  foreign key (persona_id, servicio_id) references public.atencion_personas (id, servicio_id),
+  foreign key (estancia_id, servicio_id) references public.estancias (id, servicio_id)
 );
 create index atencion_piso_dicho_servicio on privado.atencion_piso_dicho (servicio_id, unidad_id);
+create index atencion_piso_dicho_estancia on privado.atencion_piso_dicho (estancia_id, servicio_id);
 alter table privado.atencion_piso_dicho enable row level security;
 alter table privado.atencion_piso_dicho force row level security;
 revoke all on privado.atencion_piso_dicho from public, anon, authenticated, service_role;
-comment on table privado.atencion_piso_dicho is 'Qué se le enseñó por última vez al familiar en «Mi paciente está en piso» y con qué hora: la hora no retrocede ni cambia si lo que ve es lo mismo.';
+comment on table privado.atencion_piso_dicho is 'Qué se le enseñó por última vez al familiar en «Mi paciente está en piso» y con qué hora: en la misma estancia la hora no retrocede ni cambia si lo que ve es lo mismo.';
 
--- `movido`: cuándo cambió lo que se ve. `ingreso`: de cuándo es esta estancia. Los dos se quedan en app.atencion_decir_piso.
+-- `movido`: cuándo cambió lo que se ve. `callado`: los grupos de los que no se dice nada. `estancia`: la de ahora. Los tres se quedan en app.atencion_decir_piso.
 create function app.atencion_en_piso(p public.atencion_personas) returns jsonb
 language plpgsql stable security definer set search_path = pg_catalog, public, pg_temp as $$
 declare
@@ -99,13 +102,13 @@ begin
     end if;
   end if;
   -- También cuenta lo que se le decía y ya no.
-  select a.dicho into v_antes from privado.atencion_piso_dicho a where a.persona_id = p.id and a.servicio_id = p.servicio_id;
+  select a.dicho into v_antes from privado.atencion_piso_dicho a where a.persona_id = p.id and a.servicio_id = p.servicio_id and a.estancia_id = e.id;
   v_grupos := array(select k from unnest(array['lab', 'rx', 'val', 'mat']) k
                      where (k = any (v_faltan || v_ya) or v_antes -> 'faltan' ? k or v_antes -> 'ya' ? k) and k <> all (v_callado));
   v_cirugia := coalesce((select g.cirugia_id from public.programaciones_quirofano g where g.id = (x ->> 'programacion_id')::uuid and g.servicio_id = e.servicio_id), (x ->> 'id')::uuid);
   return jsonb_build_object(
-    -- Lo que se calla no la mueve, ni la excepción del jefe que ese resultado termina.
-    'ingreso', e.ingreso_en,
+    -- Lo que se calla no la mueve, ni que ese resultado termine la excepción del jefe.
+    'estancia', e.id, 'callado', to_jsonb(v_callado),
     'movido', greatest(e.ingreso_en,
       (select max(greatest(l.creado_en, l.anulado_en)) from public.laboratorios l
         where l.estancia_id = e.id and l.servicio_id = e.servicio_id and 'lab' = any (v_grupos)),
@@ -113,9 +116,9 @@ begin
         where v.estancia_id = e.id and v.servicio_id = e.servicio_id and 'val' = any (v_grupos)),
       (select max(greatest(q.creado_en, q.cerrado_en)) from public.pendientes q
         where q.estancia_id = e.id and q.servicio_id = e.servicio_id and app.atencion_grupo_de(q.tipo::text) = any (v_grupos)),
-      (select max(greatest(z.puesta_en, z.deshecha_en, z.terminada_en)) from public.protocolo_excepciones z
-        where z.estancia_id = e.id and z.servicio_id = e.servicio_id and v_callado = '{}'),
-      case when 'mat' = any (v_grupos) then greatest(e.requiere_material_en,
+      (select max(greatest(z.puesta_en, z.deshecha_en, case when v_callado = '{}' then z.terminada_en end)) from public.protocolo_excepciones z
+        where z.estancia_id = e.id and z.servicio_id = e.servicio_id),
+      case when 'mat' = any (v_grupos) then greatest(e.requiere_material_en, case when (d.c).estado <> 'realizada' then (d.c).solicitada_en end,
         (select max(m.actualizado_en) from public.solicitudes_material m
           where m.servicio_id = e.servicio_id and (m.id = (d.m).id or m.cirugia_id = (d.c).id or (m.estancia_id = e.id and m.cirugia_id is null)))) end,
       (select max(case when g.id = (x ->> 'programacion_id')::uuid then greatest(g.programada_en, g.colocada_en) else g.liberada_en end)
@@ -128,22 +131,49 @@ begin
     'fecha', case when x ->> 'estado' = 'con_fecha' then x -> 'fecha' end);
 end $$;
 
--- Lo que se le enseña, con su hora en la del hospital: solo cambia si cambió lo que ve, y nunca a una anterior.
+-- Lo que se le enseña, con su hora en la del hospital: solo cambia si cambió lo que ve, y en la misma estancia nunca a una
+-- anterior. Que un renglón se calle no es un cambio: se guarda sin su hora, o la hora lo delataría.
 create function app.atencion_decir_piso(p public.atencion_personas) returns jsonb
 language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
 declare
   v jsonb := app.atencion_en_piso(p);
-  v_dicho jsonb := v - 'movido' - 'ingreso';
-  v_hora timestamptz;
+  v_dicho jsonb := v - array['movido', 'estancia', 'callado'];
+  v_callado text[] := array(select jsonb_array_elements_text(v -> 'callado'));
+  v_hora timestamptz := (v ->> 'movido')::timestamptz;
+  a privado.atencion_piso_dicho;
+  v_igual boolean;
 begin
-  if v ->> 'estado' is null then
+  if v is not null and v ->> 'estado' is null then
     return v;
   end if;
-  insert into privado.atencion_piso_dicho as a (persona_id, unidad_id, servicio_id, dicho, actualizado)
-  values (p.id, p.unidad_id, p.servicio_id, v_dicho, (v ->> 'movido')::timestamptz)
-  on conflict (persona_id) do update set dicho = excluded.dicho, actualizado = greatest(a.actualizado, excluded.actualizado)
-   where a.dicho <> excluded.dicho or a.actualizado < (v ->> 'ingreso')::timestamptz;
-  select a.actualizado into v_hora from privado.atencion_piso_dicho a where a.persona_id = p.id and a.servicio_id = p.servicio_id;
+  select x.* into a from privado.atencion_piso_dicho x where x.persona_id = p.id and x.servicio_id = p.servicio_id;
+  if v is null then
+    if a.persona_id is null then
+      return null;
+    end if;
+  elsif a.estancia_id = (v ->> 'estancia')::uuid then
+    -- La misma cuenta sin los grupos callados.
+    select x.dicho = y.dicho into v_igual
+      from (select a.dicho || jsonb_build_object('faltan', (a.dicho -> 'faltan') - v_callado, 'ya', (a.dicho -> 'ya') - v_callado)) x(dicho),
+           (select v_dicho || jsonb_build_object('faltan', (v_dicho -> 'faltan') - v_callado, 'ya', (v_dicho -> 'ya') - v_callado)) y(dicho);
+    v_hora := case when v_igual then a.actualizado else greatest(a.actualizado, v_hora) end;
+  end if;
+  -- Si no se puede guardar (una espera, solo lectura), la página contesta igual.
+  if a.dicho is distinct from v_dicho or a.estancia_id is distinct from (v ->> 'estancia')::uuid then
+    begin
+      if v is null then
+        -- Ya no está en piso: no se conserva lo que se le decía.
+        delete from privado.atencion_piso_dicho x where x.persona_id = p.id and x.servicio_id = p.servicio_id;
+      else
+        insert into privado.atencion_piso_dicho as x (persona_id, unidad_id, servicio_id, estancia_id, dicho, actualizado)
+        values (p.id, p.unidad_id, p.servicio_id, (v ->> 'estancia')::uuid, v_dicho, v_hora)
+        on conflict (persona_id) do update set estancia_id = excluded.estancia_id, dicho = excluded.dicho,
+          actualizado = case when x.estancia_id = excluded.estancia_id then greatest(x.actualizado, excluded.actualizado) else excluded.actualizado end;
+      end if;
+    exception when others then
+      raise log 'atencion_decir_piso no se guardó: %', sqlstate;
+    end;
+  end if;
   return v_dicho || jsonb_build_object('actualizado', to_char(v_hora at time zone app.zona_horaria_servicio(p.servicio_id), 'YYYY-MM-DD HH24:MI'));
 end $$;
 
