@@ -156,7 +156,8 @@ export function Paciente({ token }: { token: string }) {
         />
       );
     case "escribe":
-      if (inicio.general)
+      // Aun con el mensaje general puede sacar turno: solo así escribe.
+      if (inicio.general && (inicio.turno || !inicio.haySuTurno))
         return (
           <>
             <Atras alVolver={ir("antes")} />

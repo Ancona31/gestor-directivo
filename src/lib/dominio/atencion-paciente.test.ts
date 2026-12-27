@@ -135,6 +135,13 @@ describe("lo que lee el paciente", () => {
     }
   });
 
+  it("con el mensaje general, si puede ser otra persona, sí saca turno", () => {
+    const i = leerInicio({ ...base, general: true, con_turno: true }, true, ninguna)!;
+    expect([i.general, i.haySuTurno, i.sinTurno]).toEqual([true, true, null]);
+    const lejos = leerInicio({ ...base, general: true, con_turno: true }, false, ninguna)!;
+    expect([lejos.haySuTurno, lejos.sinTurno === SIN_INFORMACION]).toEqual([false, false]);
+  });
+
   it("cuántos van antes", () => {
     expect([0, 1, 3].map(antesDeUsted)).toEqual(["Es el siguiente", "1 persona", "3 personas"]);
   });

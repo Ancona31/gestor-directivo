@@ -534,6 +534,7 @@ begin
     ('app.atencion_personas_suspendidas(public.cirugias)', '{}'),
     ('app.atencion_dicho_al_suspendido(public.cirugias, uuid)', '{}'),
     ('app.atencion_fallecio(public.atencion_personas)', '{}'),
+    ('app.atencion_sin_turno(public.atencion_personas)', '{}'),
     ('app.atencion_suspendidas()', '{authenticated}'),
     ('app.fn_contestar_suspendida(uuid, uuid, text, text, uuid)', '{authenticated}'),
     ('app.fn_enlace_del_paciente(text, uuid, bytea, integer, uuid)', '{authenticated}'),

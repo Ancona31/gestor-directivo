@@ -236,7 +236,7 @@ select pg_temp.entrar('a', 'jefe');
 set local role authenticated;
 do $$ begin assert app.fn_contestar_caso((select id from visto where que = 'caso a'), 'Venga mañana') = '{"listo": true}'; end $$;
 reset role;
--- Con dos expedientes que coinciden basta que en uno haya fallecido; en ninguno se le contesta ni se le enseña lo de antes.
+-- Con dos expedientes que coinciden basta que en uno haya fallecido para no contestarle ni enseñarle lo de antes; turno sí saca.
 savepoint otro_expediente;
 select pg_temp.egresa('defuncion');
 set local session_replication_role = replica;
@@ -247,8 +247,9 @@ set local session_replication_role = origin;
 do $$
 declare x jsonb := pg_temp.de('a');
 begin
-  assert x -> 'turno' = 'null' and x -> 'respuesta' = 'null' and x -> 'cirugia' = 'null' and x -> 'general' = 'true', x::text;
-  assert pg_temp.error_de('select pg_temp.escribe(''a'')') = '22023', 'ni escribe ni saca turno';
+  assert x -> 'turno' ->> 'numero' = '1' and x -> 'respuesta' = 'null' and x -> 'cirugia' = 'null' and x -> 'general' = 'true' and x -> 'con_turno' = 'true', x::text;
+  assert pg_temp.escribe('a') -> 'turno' = '1', 'puede ser quien vive: sí saca turno';
+  assert pg_temp.error_de(format('select app.atencion_escribir(%L, %L, ''otro'', ''Quiero mi fecha'', false)', pg_temp.canal('a'), (select id from visto where que = 'a'))) = '22023', 'sin turno no escribe: nadie podría contestarle';
   assert pg_temp.de('b') -> 'general' is null, 'la del otro hospital sigue igual';
 end $$;
 select pg_temp.entrar('a', 'jefe');

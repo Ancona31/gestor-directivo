@@ -28,7 +28,7 @@ Sustituye lo de «Turnos de jefatura» y «Conflictos y autoconsulta» de `admin
 - Debajo de los datos, el renglón «Aviso de privacidad» abre ahí mismo el texto y se cierra con otro toque. Sin casillas ni pasos de más; el texto es fijo. (Á)
 - Inicio, «¿Qué necesita?», con cinco opciones: *Mi paciente está en piso*, *Incapacidad*, *Tuve un problema con mi médico*, *Mi fecha de cirugía* y *Otro asunto*. (Á)
 - En el inicio salen también la última respuesta de jefatura, su turno si tiene uno, sus documentos y su teléfono, con lo acordado por mensaje con el PM (§2).
-- Si el paciente falleció, según su expediente del hospital, su página ya no enseña mensajes de jefatura, turno, fecha ni avances: solo el mensaje general, sin decir la causa. Desde ahí no saca turno ni escribe «Otro asunto»; la queja y los comprobantes siguen. El jefe ya no tiene «Contestar» y lo que estaba sin contestar sale de su lista. Lo cumple la base y no se borra nada: si se corrige el egreso, todo vuelve. (PM)
+- Si el paciente falleció, según su expediente del hospital, su página ya no enseña mensajes de jefatura, turno, fecha ni avances: solo el mensaje general, sin decir la causa. Desde ahí no saca turno ni escribe «Otro asunto»; la queja y los comprobantes siguen. El jefe ya no tiene «Contestar» y lo que estaba sin contestar sale de su lista. Lo cumple la base y no se borra nada: si se corrige el egreso, todo vuelve. (PM) Si puede tratarse de otra persona, sí saca turno. (PM)
 
 ### 3.2 Datos de contacto
 - Teléfono obligatorio y correo opcional. Se piden una sola vez, la primera vez que pide atención o consulta su fecha, y se pueden corregir. El jefe los ve en el caso. (Á)
