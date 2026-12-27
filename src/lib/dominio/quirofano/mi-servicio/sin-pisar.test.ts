@@ -195,6 +195,27 @@ describe("«Deshacer» con lo que contestó la base", () => {
       visto: { lugar: enBase(2, "vespertino") },
     });
   });
+  it("quitar una reprogramada: deshacerlo la reprograma, con su cirugía y no con su estancia", () => {
+    const paso: PasoDeshacer = {
+      tipo: "desprogramar",
+      programacionId: "p",
+      ref: { tipo: "estancia", id: "e" },
+      lugar: { ...lugar(1), completo: false },
+      duracionMin: 60,
+    };
+    const de = (suspendida: boolean) =>
+      inverso(
+        completarPaso(paso, { suspendida, cirugiaId: "c", reemplazo: reemplazo(enBase(1)) })!,
+      );
+    expect(de(true)).toMatchObject({
+      op: "programar",
+      suspendida: true,
+      ref: { tipo: "cirugia", id: "c" },
+      visto: { lugar: null },
+    });
+    expect(de(false)).toMatchObject({ op: "programar", ref: { tipo: "estancia", id: "e" } });
+    expect(de(false)).not.toMatchObject({ suspendida: true });
+  });
   it("programar: a la cola (o a Suspendidas); encima de donde otra persona la tenía, a ese lugar", () => {
     const paso: PasoDeshacer = {
       tipo: "programar",
