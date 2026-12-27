@@ -19,7 +19,7 @@ export function Fecha({
   alCambiarTelefono,
 }: {
   cirugia: InicioDelPaciente["cirugia"];
-  /** Internado: si no le falta nada, no se dice; cómo va se lo dicen en informes. */
+  /** Internado: cómo va se lo dicen en informes, siempre; si no le falta nada, no se dice. */
   enPiso: boolean;
   telefono: string | null;
   pedir: Pedir;
@@ -46,6 +46,16 @@ export function Fecha({
     );
 
   const { estado, faltan, pidio } = cirugia;
+  const loQueFalta = (sinFaltas?: string) => (
+    <>
+      {faltan.length ? (
+        <LoSuyo titulo="Falta" cuales={faltan} />
+      ) : enPiso ? null : (
+        <Nota>{sinFaltas}</Nota>
+      )}
+      {enPiso ? <Informes /> : null}
+    </>
+  );
   if (estado === "suspendida")
     return (
       <>
@@ -55,7 +65,9 @@ export function Fecha({
           <p className="text-titulo-1 font-bold text-balance">Jefatura está revisando su caso</p>
           <p className="text-cuerpo text-texto-secundario">Aquí va a ver su fecha nueva.</p>
         </Tarjeta>
-        {faltan.length ? (
+        {enPiso ? (
+          loQueFalta()
+        ) : faltan.length ? (
           <>
             <LoSuyo titulo="Usted tiene que traer" cuales={faltan} />
             <section className="flex flex-col gap-2">
@@ -102,13 +114,7 @@ export function Fecha({
             </button>
           </div>
         </section>
-        {faltan.length ? (
-          <LoSuyo titulo="Falta" cuales={faltan} />
-        ) : enPiso ? (
-          <Informes />
-        ) : (
-          <Nota>No le falta nada.</Nota>
-        )}
+        {loQueFalta("No le falta nada.")}
       </>
     );
 
@@ -124,6 +130,7 @@ export function Fecha({
           <p className="text-cuerpo text-texto-secundario">
             Estamos actualizando su información; vuelva a consultar más tarde.
           </p>
+          {enPiso ? <Informes /> : null}
         </Tarjeta>
       ) : (
         <>
@@ -134,13 +141,7 @@ export function Fecha({
               {faltan.length ? "Le falta algo" : "Está en espera"}
             </p>
           </Tarjeta>
-          {faltan.length ? (
-            <LoSuyo titulo="Falta" cuales={faltan} />
-          ) : enPiso ? (
-            <Informes />
-          ) : (
-            <Nota>Sus estudios ya están. No le falta nada.</Nota>
-          )}
+          {loQueFalta("Sus estudios ya están. No le falta nada.")}
         </>
       )}
       {aviso}
