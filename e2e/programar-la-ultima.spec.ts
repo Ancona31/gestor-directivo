@@ -55,6 +55,11 @@ const ir = (page: Page, ruta: string) =>
   );
 const elAviso = (page: Page, texto: string | RegExp) =>
   page.getByRole("status").filter({ hasText: texto, visible: true }).first();
+/** Solo a mano: MS_CAPTURAS=<carpeta>. */
+const foto = (page: Page, equipo: string, nombre: string) =>
+  process.env.MS_CAPTURAS
+    ? page.screenshot({ path: `${process.env.MS_CAPTURAS}/${nombre}-${equipo}.png` })
+    : undefined;
 /** El toque a «Programar» de esa persona. */
 async function programar(page: Page, id: string) {
   await (await abrirSolicitud(page, id)).click();
@@ -518,7 +523,11 @@ for (const [equipo, viewport] of [
       await programar(page, e.cx.karla);
       await tomada(page, "karla");
       soltar("sigue");
-      await expect(elAviso(page, NOMBRES.ana[0])).toBeVisible(T);
+      const aviso = elAviso(page, NOMBRES.ana[0]);
+      await expect(aviso).toBeVisible(T);
+      await foto(page, equipo, "festivo");
+      await expect(aviso).toContainText("faltó confirmarlo");
+      await expect(aviso).not.toContainText("confírmalo");
       await expect(page.getByRole("alertdialog").filter({ visible: true })).toHaveCount(0);
       await tomada(page, "karla");
       expect(donde()).toBe(casa);
@@ -569,6 +578,93 @@ for (const [equipo, viewport] of [
       await expect.poll(() => estado(e.cx.karla), T).not.toBe("programada");
       await page.waitForTimeout(3_000);
       expect(estado(e.cx.maria)).toBe("programada");
+    });
+
+    test("mientras se deshace una, «Deshacer» no se puede tocar", async ({ page }) => {
+      const e = await sembrarMiServicio();
+      await entrarJefe(page, e.j);
+      await page.goto("/quirofano/solicitudes");
+      for (const quien of ["maria", "karla"] as const) {
+        await ir(page, `/quirofano?programar=${e.cx[quien]}`);
+        await tomada(page, quien);
+        await ponerla(page);
+        await expect.poll(() => estado(e.cx[quien]), T).toBe("programada");
+      }
+      const deKarla = psql(`select id from public.programaciones_quirofano
+                             where cirugia_id = '${e.cx.karla}' and liberada_en is null`);
+      let soltar = () => {};
+      let ocurrio = false;
+      const espera = new Promise<void>((r) => (soltar = r));
+      await page.route("**/*", async (ruta) => {
+        const r = ruta.request();
+        if (!esAccion(r) || !r.postData()?.includes(deKarla)) return ruta.fallback();
+        ocurrio = true;
+        await espera;
+        await ruta.continue().catch(() => undefined);
+      });
+      const deshacer = page.locator("[data-ms-deshacer]").filter({ visible: true });
+      await expect(deshacer).toBeEnabled(T);
+      await deshacer.click();
+      await expect.poll(() => ocurrio, T).toBe(true);
+      await page.waitForTimeout(1_500);
+      await foto(page, equipo, "deshacer");
+      await expect(deshacer).toBeDisabled();
+      soltar();
+      await expect.poll(() => estado(e.cx.karla), T).not.toBe("programada");
+      // Al terminar se puede otra vez, y deshace la de antes.
+      await expect(deshacer).toBeEnabled(T);
+      await deshacer.click();
+      await expect.poll(() => estado(e.cx.maria), T).not.toBe("programada");
+    });
+
+    // En la computadora y el iPad acostado se quita sin preguntar.
+    if (viewport.width < 1000)
+      test("confirmar «Desprogramar» y salir enseguida: al volver no queda ninguna alerta", async ({
+        page,
+      }) => {
+        const e = await sembrarMiServicio();
+        await entrarJefe(page, e.j);
+        await page.goto("/quirofano/solicitudes");
+        const vista = viewport.width < 700 ? "dia" : "semana";
+        await ir(page, `/quirofano?vista=${vista}&fecha=${e.dia(0)}`);
+        await chip(page, e.prog.ana)
+          .filter({ visible: true })
+          .click({ ...T, position: { x: 12, y: 8 } });
+        await page.getByRole("dialog").getByRole("button", { name: "Desprogramar" }).click();
+        const alerta = page.locator('dialog[role="alertdialog"]');
+        const si = alerta.getByRole("button", { name: "Desprogramar" });
+        await expect(si).toBeVisible();
+        // Que termine de entrar: si no, casi no tiene salida.
+        await page.waitForTimeout(800);
+        await si.evaluate(async (b: HTMLButtonElement) => {
+          const d = b.closest("dialog")!;
+          b.click();
+          await new Promise((r) => setTimeout(r, 30));
+          // Detenida a media salida: así siempre se sale antes de que termine de quitarse.
+          for (const x of d.getAnimations({ subtree: true })) x.pause();
+          history.back();
+        });
+        await expect.poll(() => new URL(page.url()).pathname, T).toBe("/quirofano/solicitudes");
+        await expect.poll(() => estado(e.cx.ana), T).not.toBe("programada");
+        await page.goForward();
+        await expect.poll(() => new URL(page.url()).pathname, T).toBe("/quirofano");
+        await expect(page.locator("[data-ms]").filter({ visible: true }).first()).toBeVisible(T);
+        await page.waitForTimeout(1_500);
+        await expect(alerta).toHaveCount(0);
+      });
+
+    test("si otra persona ya programó a la tomada, el aviso dice de quién es", async ({ page }) => {
+      const e = await sembrarMiServicio();
+      await entrarJefe(page, e.j);
+      await page.goto("/quirofano/solicitudes");
+      await programar(page, e.cx.karla);
+      await tomada(page, "karla");
+      await programarPorOtra(e, e.cx.karla);
+      await page.waitForTimeout(4_000);
+      await ponerla(page);
+      await page.waitForTimeout(2_500);
+      await foto(page, equipo, "ya-programada");
+      await expect(elAviso(page, NOMBRES.karla[0])).toBeVisible(T);
     });
 
     test("otra persona la programa a la vez: no se programa a nadie más", async ({ page }) => {

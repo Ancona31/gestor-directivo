@@ -171,7 +171,7 @@ import { PendientesMs } from "../PendientesMs";
 import { useAdelantos } from "../useAdelantos";
 import { useAlSoltarLlegada } from "../useAlSoltarLlegada";
 import { useEnCurso } from "../useEnCurso";
-import { trasElDobleToque } from "../util";
+import { porQueNoQuedo, trasElDobleToque } from "../util";
 import {
   SelectorDias,
   VistaDiaTel,
@@ -471,7 +471,12 @@ export function MiServicioTelefono({
     <T extends object>(
       op: OpComprobable,
       lanzar: (version: (c: CirugiaMs) => number) => Promise<ResultadoMs<T>>,
-      o: SoloRevisar & { pista?: PistaMs; adelanto?: Adelanto | null } = {},
+      o: SoloRevisar & {
+        pista?: PistaMs;
+        adelanto?: Adelanto | null;
+        /** Si ya no está en lo leído (otra persona la programó), aquí se sabe de quién es. */
+        quien?: string;
+      } = {},
     ) =>
       enFila(o.soloRevisar ? null : (o.adelanto ?? null), (version) =>
         conComprobacion({
@@ -482,7 +487,12 @@ export function MiServicioTelefono({
           dudas: dudas.current,
           soloRevisar: o.soloRevisar,
           alRevisar: () =>
-            avisar({ titulo: REVISANDO, deQuien: deQuien(op), tono: "naranja", fijo: true }),
+            avisar({
+              titulo: REVISANDO,
+              deQuien: o.quien ?? deQuien(op),
+              tono: "naranja",
+              fijo: true,
+            }),
         }),
       ),
     [leida, enFila, avisar, deQuien],
@@ -625,10 +635,12 @@ export function MiServicioTelefono({
   }, [deshacer]);
   /** Un toque deshace uno: el segundo de un doble toque no sigue con el de antes. */
   const deshaciendo = useRef(false);
+  const [seDeshace, setSeDeshace] = useState(false);
   const deshacerUltimo = useCallback(async () => {
     const paso = pila[pila.length - 1];
     if (!paso || deshaciendo.current) return;
     deshaciendo.current = true;
+    setSeDeshace(true);
     const inicio = Date.now();
     setPila((p) => p.slice(0, -1));
     try {
@@ -636,6 +648,7 @@ export function MiServicioTelefono({
     } finally {
       await trasElDobleToque(inicio);
       deshaciendo.current = false;
+      setSeDeshace(false);
     }
   }, [pila, deshacer]);
 
@@ -680,6 +693,7 @@ export function MiServicioTelefono({
     }
     const op = { op: "programar", ref: item.ref, lugar, duracionMin } as const;
     const clave = o.clave ?? claveDe(op);
+    const quien = nombreDe(item.paciente);
     const guardado = guardar(
       op,
       () =>
@@ -702,6 +716,7 @@ export function MiServicioTelefono({
             }).catch(sinRespuesta),
       {
         soloRevisar: o.soloRevisar,
+        quien,
         adelanto: adelantoDeProgramar(
           crypto.randomUUID(),
           item,
@@ -722,11 +737,11 @@ export function MiServicioTelefono({
       if (!r.ok) {
         // Ya llegó otra de «Programar»: de esta solo se dice por qué no quedó.
         if (suya !== llegadaDeAhora.current && !seQueda(r))
-          return fallo(r, undefined, true, deQuien(op));
+          return fallo({ ...r, mensaje: porQueNoQuedo(r) }, undefined, true, quien);
         if (r.codigo === "festivo")
           return setPregunta({
             titulo: `Es ${lectura.festivos[lugar.fecha] ?? "día festivo"}`,
-            mensaje: preguntaDe(nombreDe(item.paciente), "Se puede, pero confírmalo."),
+            mensaje: preguntaDe(quien, "Se puede, pero confírmalo."),
             etiqueta: "Programar",
             hacer: () => programarItem(item, lugar, duracionMin, { ...o, festivoOk: true, clave }),
           });
@@ -734,10 +749,7 @@ export function MiServicioTelefono({
           return setPregunta({
             titulo:
               r.codigo === "labs_alterados" ? "Laboratorios alterados" : "Sin protocolo completo",
-            mensaje: preguntaDe(
-              nombreDe(item.paciente),
-              `${r.mensaje} ¿La programas de todos modos?`,
-            ),
+            mensaje: preguntaDe(quien, `${r.mensaje} ¿La programas de todos modos?`),
             etiqueta: "Programar",
             hacer: () =>
               programarItem(item, lugar, duracionMin, { ...o, sinProtocolo: true, clave }),
@@ -757,7 +769,7 @@ export function MiServicioTelefono({
           r,
           () => programarItem(item, lugar, duracionMin, { ...o, clave, soloRevisar: true }),
           true,
-          deQuien(op),
+          quien,
         );
       }
       hecho(
@@ -771,7 +783,7 @@ export function MiServicioTelefono({
         "Programada",
         `${sala(lugar.salaId)} · ${r.inicio ? textoHorasIso(r.inicio, r.fin, lectura.zona) : ""}`,
         r.avisos,
-        nombreDe(item.paciente),
+        quien,
       );
     });
   }
@@ -797,6 +809,7 @@ export function MiServicioTelefono({
         }).catch(sinRespuesta),
       {
         soloRevisar: o.soloRevisar,
+        quien: nombreDe(m.c.paciente),
         adelanto: adelantoDeMover(crypto.randomUUID(), m.c, lugar),
       },
     );
@@ -807,7 +820,12 @@ export function MiServicioTelefono({
       if (!r.ok) {
         // Ya llegó otra de «Programar»: de esta solo se dice por qué no quedó.
         if (suya !== llegadaDeAhora.current && !seQueda(r))
-          return fallo(r, undefined, true, nombreDe(m.c.paciente));
+          return fallo(
+            { ...r, mensaje: porQueNoQuedo(r) },
+            undefined,
+            true,
+            nombreDe(m.c.paciente),
+          );
         if (r.codigo === "festivo")
           return setPregunta({
             titulo: `Es ${lectura.festivos[lugar.fecha] ?? "día festivo"}`,
@@ -1369,7 +1387,7 @@ export function MiServicioTelefono({
       type="button"
       className="mt-ib"
       onClick={() => void deshacerUltimo()}
-      disabled={!pila.length || ocupado || guardando}
+      disabled={!pila.length || ocupado || guardando || seDeshace}
       aria-label="Deshacer el último cambio"
       data-pista="Deshacer el último cambio"
       data-ms-deshacer=""
@@ -1842,7 +1860,7 @@ export function MiServicioTelefono({
       duracion={aviso?.fijo ? 0 : 5000}
       posicion={avisoAbajo ? "abajo" : "pantalla"}
       accion={
-        aviso?.deshacer
+        aviso?.deshacer && !seDeshace
           ? {
               etiqueta: "Deshacer",
               alElegir: () => {
@@ -1911,7 +1929,7 @@ export function MiServicioTelefono({
                     icono="deshacer"
                     etiqueta="Deshacer el último cambio"
                     onClick={() => void deshacerUltimo()}
-                    disabled={!pila.length || ocupado || guardando}
+                    disabled={!pila.length || ocupado || guardando || seDeshace}
                     data-ms-deshacer=""
                   />
                 ) : null}
