@@ -95,7 +95,7 @@ async function Contenido({
       month: "short",
       timeZone: censo.zonaHoraria ?? ZONA_HORARIA,
     });
-  // Lo capturado que no es de los cinco básicos (proBNP): no detiene, pero se ve (1395).
+  // Lo capturado que no es de los cinco básicos (proBNP): no detiene, pero se ve (pedido 98).
   const demas = labsNoBasicos(f, censo.configLabs);
   const motivos = motivosDelProtocolo(f.protocolo, f.estancia_id, labs, censo.config);
   // Analíticas presentes pero fuera de rango: avisan, no bloquean (Ángel, 6 dic).

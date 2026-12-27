@@ -78,7 +78,7 @@ export interface PropsCapturaBateria {
   ampliados?: readonly FijoBateria[];
   /** Unidad propia de un renglón (la PCR, la del servicio). */
   unidades?: Partial<Record<FijoBateria, string>>;
-  /** Entre el día y los renglones: lo pedido que hay que aclarar (1395). */
+  /** Entre el día y los renglones: lo pedido que hay que aclarar (pedido 98). */
   preguntas?: ReactNode;
 }
 
@@ -505,7 +505,7 @@ function OtroRenglon({
     .slice(0, 4);
   const campo =
     "h-10 min-w-0 rounded-[10px] bg-relleno px-3 text-subencabezado text-texto outline-none placeholder:text-texto-cuaternario focus:shadow-[0_0_0_3px_var(--color-foco)]";
-  // Lo que se pidió con su texto (1395): el nombre arriba, completo; un número sin unidad la pide.
+  // Lo que se pidió con su texto (pedido 98): el nombre arriba, completo; un número sin unidad la pide.
   const pedido = o.de !== undefined;
   const faltaUnidad =
     pedido && !o.unidad.trim() && !o.sinUnidad && valorNumerico(textoCorto(o.valor) ?? "") !== null;

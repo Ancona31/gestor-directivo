@@ -66,7 +66,7 @@ export interface OtroBateria {
   nombre: string;
   valor: string;
   unidad: string;
-  /** La parte de lo pedido a la que contesta (1395); con ella, el renglón vacío no estorba. */
+  /** La parte de lo pedido a la que contesta (pedido 98); con ella, el renglón vacío no estorba. */
   de?: string;
   /** Se pidió junto con otro («proBNP y troponina»): no se salta sin quitarlo. */
   sinSaltar?: boolean;
@@ -353,7 +353,7 @@ export interface EntradaBateria {
     creatinina?: number;
     pcr?: number;
     procalcitonina?: number;
-    /** Qué parte de lo pedido contesta un renglón fijo: «Hb pre» era la Hb (1395). */
+    /** Qué parte de lo pedido contesta un renglón fijo: «Hb pre» era la Hb (pedido 98). */
     de?: Partial<Record<FijoBateria, string>>;
   };
   otros: { nombre: string; valor: string; unidad: string | null; de?: string }[];
@@ -421,7 +421,7 @@ export function problemaBateria(
         ? `${nombre} ya está en la lista: escríbelo en su renglón`
         : `${nombre} tiene su renglón en la ficha del paciente: captúralo ahí, en «Capturar laboratorios»`;
     }
-    // Lo que se pidió con su texto: un número sin unidad no se da por entendido (1395).
+    // Lo que se pidió con su texto: un número sin unidad no se da por entendido (pedido 98).
     if (o.de && !textoCorto(o.unidad) && !o.sinUnidad && valorNumerico(valor) !== null)
       return `¿En qué unidad viene ${nombre}? Escríbela o toca «Sin unidad»`;
     if (vistos.has(nombre.toLowerCase())) return `${nombre} está dos veces`;
@@ -444,9 +444,9 @@ export function entradaDeBateria(
     zona?: string | null;
     soloFijos?: readonly FijoBateria[];
     contexto?: EntradaBateria["contexto"];
-    /** Renglones fijos que contestan una parte de lo pedido (1395). */
+    /** Renglones fijos que contestan una parte de lo pedido (pedido 98). */
     de?: Partial<Record<FijoBateria, string>>;
-    /** Lo pedido sin decir qué estudio: lo contesta lo que no diga otra cosa (1395). */
+    /** Lo pedido sin decir qué estudio: lo contesta lo que no diga otra cosa (pedido 98). */
     abierta?: string;
     /** Los que se pidieron por su nombre: contestan lo suyo, no lo abierto. */
     pedidos?: readonly FijoBateria[];

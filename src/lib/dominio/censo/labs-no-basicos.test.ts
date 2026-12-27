@@ -10,7 +10,7 @@ const otros = (xs: { nombre: string; valor: string; unidad: string | null; tomad
     ultimos: xs.map((x, i) => ({ id: `${i}`, ...x })),
   }) as unknown as NonNullable<ReturnType<typeof filaPrueba>["labs_personalizados"]>;
 
-describe("los estudios que no son los cinco básicos (1395)", () => {
+describe("los estudios que no son los cinco básicos (pedido 98)", () => {
   it("sin ninguno, lista vacía", () => {
     expect(labsNoBasicos(filaPrueba())).toEqual([]);
   });

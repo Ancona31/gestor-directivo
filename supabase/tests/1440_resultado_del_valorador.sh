@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Dos personas registran A LA VEZ el mismo laboratorio que pidió quien valora (1395, pedido 98): dos conexiones de verdad,
+# Dos personas registran A LA VEZ el mismo laboratorio que pidió quien valora (pedido 98): dos conexiones de verdad,
 # como `authenticated`; la primera tarda en confirmar y la segunda espera. No se pierde ningún número, el pendiente se
 # cierra una vez y a la segunda se le dice quién. También el doble toque, «Deshacer» con algo hecho después y la vecina.
 # Todo dos veces: con el interruptor «piso» encendido y apagado, porque aquí no debe cambiar nada.
-# Uso: BD_LOCAL=<base> supabase/tests/1395_resultado_del_valorador.sh   (la base ya con migraciones)
+# Uso: BD_LOCAL=<base> supabase/tests/*_resultado_del_valorador.sh   (la base ya con migraciones)
 set -euo pipefail
 source "$(dirname "$0")/lib/completar.sh"
 

@@ -22,7 +22,7 @@ import {
  *   - una curación se cierra con un toque, sin hoja de por medio (igual que antes);
  *   - otra se cierra con un toque y se le toma la foto desde «Foto» de la barra «Sigue»: miniatura
  *     en «Otros pendientes completados» y foto grande en el detalle;
- *   - dos laboratorios especiales abiertos: uno se captura como laboratorio (1395: «Ferritina sérica 480
+ *   - dos laboratorios especiales abiertos: uno se captura como laboratorio (pedido 98: «Ferritina sérica 480
  *     ng/mL»), el otro se cierra con solo la foto del reporte y lo dice; el resultado
  *     sale en su renglón, en «Desde el último pase» y en «Pendientes de hoy».
  * Capturas a 390 px y escritorio, claro y oscuro, en docs/estado/reportes/u1-capturas/. Nada depende
@@ -220,7 +220,7 @@ test("la curación suelta se cierra con un toque, con o sin foto, y la foto sale
   await page.context().close();
 });
 
-/** «Capturar laboratorios» con lo que se pidió ya puesto: el valor, el día y «Guardar» (1395). */
+/** «Capturar laboratorios» con lo que se pidió ya puesto: el valor, el día y «Guardar» (pedido 98). */
 async function capturarFerritina(page: Page, antes?: () => Promise<void>) {
   const hoja = page.getByRole("dialog", { name: "Capturar laboratorios" });
   await hoja

@@ -413,7 +413,7 @@ function crearColumnas(
         const otros = p.alertasLab.filter((a) => a.estudio !== "hb");
         const rojo = otros.some((a) => a.nivel !== "amarillo");
         const basicos = Object.values(p.labs).some(Boolean);
-        // Lo que no es de los cinco básicos (proBNP, creatinina): se ve, y no se dice «En rango» (1395).
+        // Lo que no es de los cinco básicos (proBNP, creatinina): se ve, y no se dice «En rango» (pedido 98).
         const demas = labsNoBasicos(p, configLabs);
         return (
           <span className="flex max-w-[10rem] flex-col">

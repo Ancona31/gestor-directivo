@@ -140,7 +140,7 @@ export interface NodoHilo {
   revaloracion?: RevaloracionPedida | null;
   /** Solo la madre (0469): lo que ya pidió la otra valoración. */
   compartibles?: Compartible[];
-  /** Solo la madre (1395): los laboratorios que pidió y ya están («glucosa 260 mg/dL»). */
+  /** Solo la madre (pedido 98): los laboratorios que pidió y ya están («glucosa 260 mg/dL»). */
   resultados?: string[];
 }
 

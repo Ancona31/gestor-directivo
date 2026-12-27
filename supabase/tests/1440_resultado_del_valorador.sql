@@ -1,6 +1,6 @@
--- 1395 (pedido 98; Ángel, 26 dic: «Sí, propuesta 3»): lo que pide quien valora y el laboratorio escrito a mano se guardan
+-- Pedido 98 (Ángel, 26 dic: «Sí, propuesta 3»): lo que pide quien valora y el laboratorio escrito a mano se guardan
 -- como laboratorio y detienen igual que uno capturado en Laboratorios. Dos hospitales, cada uno con su corte de
--- glucosa. La concurrencia, en 1395_resultado_del_valorador.sh. Sin hora fija. Todo inventado.
+-- glucosa. La concurrencia, en *_resultado_del_valorador.sh. Sin hora fija. Todo inventado.
 begin;
 set constraints all immediate;
 set constraints public.datos_propios deferred;
@@ -63,37 +63,37 @@ $$;
 
 -- ── Datos: dos unidades; B con cortes propios (transfusión 7, glucosa no operable 300) ──
 insert into public.unidades (id, nombre) values
-  ('00000000-0000-0000-0000-0000001395a1', 'Hospital de prueba A'),
-  ('00000000-0000-0000-0000-0000001395a2', 'Hospital de prueba B');
+  ('00000000-0000-0000-0000-0000009800a1', 'Hospital de prueba A'),
+  ('00000000-0000-0000-0000-0000009800a2', 'Hospital de prueba B');
 insert into public.servicios (id, unidad_id, nombre, clave) values
-  ('00000000-0000-0000-0000-0000001395b1', '00000000-0000-0000-0000-0000001395a1', 'Ortopedia A', 'ortopedia'),
-  ('00000000-0000-0000-0000-0000001395b2', '00000000-0000-0000-0000-0000001395a2', 'Ortopedia B', 'ortopedia');
+  ('00000000-0000-0000-0000-0000009800b1', '00000000-0000-0000-0000-0000009800a1', 'Ortopedia A', 'ortopedia'),
+  ('00000000-0000-0000-0000-0000009800b2', '00000000-0000-0000-0000-0000009800a2', 'Ortopedia B', 'ortopedia');
 insert into public.configuracion_servicio (servicio_id, unidad_id, camas_censables, banderas) values
-  ('00000000-0000-0000-0000-0000001395b1', '00000000-0000-0000-0000-0000001395a1', 40, '{}'),
-  ('00000000-0000-0000-0000-0000001395b2', '00000000-0000-0000-0000-0000001395a2', 40,
+  ('00000000-0000-0000-0000-0000009800b1', '00000000-0000-0000-0000-0000009800a1', 40, '{}'),
+  ('00000000-0000-0000-0000-0000009800b2', '00000000-0000-0000-0000-0000009800a2', 40,
    '{"censo": {"hb_transfusion": 7, "glucosa_no_operable": 300}}');
-insert into auth.users (id, is_anonymous) values ('00000000-0000-0000-0000-0000001395f1', false);
+insert into auth.users (id, is_anonymous) values ('00000000-0000-0000-0000-0000009800f1', false);
 insert into auth.users (id, is_anonymous)
-select ('00000000-0000-0000-0000-0000001395d' || n)::uuid, true from unnest(array[1, 3, 8, 9]) n;
+select ('00000000-0000-0000-0000-0000009800d' || n)::uuid, true from unnest(array[1, 3, 8, 9]) n;
 insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, auth_user_id) values
-  ('00000000-0000-0000-0000-0000001395e1', '00000000-0000-0000-0000-0000001395a1',
-   '00000000-0000-0000-0000-0000001395b1', 'jefe', 'Jefe Prueba A', '00000000-0000-0000-0000-0000001395f1');
+  ('00000000-0000-0000-0000-0000009800e1', '00000000-0000-0000-0000-0000009800a1',
+   '00000000-0000-0000-0000-0000009800b1', 'jefe', 'Jefe Prueba A', '00000000-0000-0000-0000-0000009800f1');
 insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo) values
-  ('00000000-0000-0000-0000-0000001395c1', '00000000-0000-0000-0000-0000001395a1', '00000000-0000-0000-0000-0000001395b1', 'residente', 'Res Uno Prueba'),
-  ('00000000-0000-0000-0000-0000001395c3', '00000000-0000-0000-0000-0000001395a1', '00000000-0000-0000-0000-0000001395b1', 'medico_base', 'Dra. Base Prueba'),
-  ('00000000-0000-0000-0000-0000001395c8', '00000000-0000-0000-0000-0000001395a2', '00000000-0000-0000-0000-0000001395b2', 'medico_base', 'Dr. Base Vecino'),
-  ('00000000-0000-0000-0000-0000001395c9', '00000000-0000-0000-0000-0000001395a2', '00000000-0000-0000-0000-0000001395b2', 'residente', 'Res Vecino Prueba');
+  ('00000000-0000-0000-0000-0000009800c1', '00000000-0000-0000-0000-0000009800a1', '00000000-0000-0000-0000-0000009800b1', 'residente', 'Res Uno Prueba'),
+  ('00000000-0000-0000-0000-0000009800c3', '00000000-0000-0000-0000-0000009800a1', '00000000-0000-0000-0000-0000009800b1', 'medico_base', 'Dra. Base Prueba'),
+  ('00000000-0000-0000-0000-0000009800c8', '00000000-0000-0000-0000-0000009800a2', '00000000-0000-0000-0000-0000009800b2', 'medico_base', 'Dr. Base Vecino'),
+  ('00000000-0000-0000-0000-0000009800c9', '00000000-0000-0000-0000-0000009800a2', '00000000-0000-0000-0000-0000009800b2', 'residente', 'Res Vecino Prueba');
 insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado)
 select p.id, p.unidad_id, p.servicio_id, null, 'R2' from public.personal p
- where p.id::text like '00000000-0000-0000-0000-0000001395c%' and p.tipo = 'residente';
+ where p.id::text like '00000000-0000-0000-0000-0000009800c%' and p.tipo = 'residente';
 insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula, turno, orden_rol)
 select p.id, p.unidad_id, p.servicio_id, '9913950' || right(p.id::text, 1), null, null from public.personal p
- where p.id::text like '00000000-0000-0000-0000-0000001395c%' and p.tipo = 'medico_base';
-create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-0000001395b1', 'personal') as a,
-                                app.crear_enlace('00000000-0000-0000-0000-0000001395b2', 'personal') as b;
-select (app.canjear_enlace((select a from tok), ('00000000-0000-0000-0000-0000001395d' || n)::uuid, null, null)).id
+ where p.id::text like '00000000-0000-0000-0000-0000009800c%' and p.tipo = 'medico_base';
+create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-0000009800b1', 'personal') as a,
+                                app.crear_enlace('00000000-0000-0000-0000-0000009800b2', 'personal') as b;
+select (app.canjear_enlace((select a from tok), ('00000000-0000-0000-0000-0000009800d' || n)::uuid, null, null)).id
   from unnest(array[1, 3]) n;
-select (app.canjear_enlace((select b from tok), ('00000000-0000-0000-0000-0000001395d' || n)::uuid, null, null)).id
+select (app.canjear_enlace((select b from tok), ('00000000-0000-0000-0000-0000009800d' || n)::uuid, null, null)).id
   from unnest(array[8, 9]) n;
 grant execute on all functions in schema pg_temp to public;
 grant select, insert, update on k to authenticated;
@@ -149,8 +149,8 @@ $$;
 create or replace function pg_temp.entra(n int, persona int) returns void
 language plpgsql as $$
 begin
-  perform pg_temp.como(('00000000-0000-0000-0000-0000001395d' || n)::uuid);
-  perform app.declarar_personal(('00000000-0000-0000-0000-0000001395c' || persona)::uuid);
+  perform pg_temp.como(('00000000-0000-0000-0000-0000009800d' || n)::uuid);
+  perform app.declarar_personal(('00000000-0000-0000-0000-0000009800c' || persona)::uuid);
 end $$;
 grant execute on all functions in schema pg_temp to public;
 
@@ -189,12 +189,12 @@ declare
 begin
   perform pg_temp.entra(1, 1);
   -- Sin esa glucosa sí llega a «Listo para programar»: lo que detiene es ella.
-  e := pg_temp.guardar('sin', pg_temp.ingresar('Sin', '1395000001', null));
+  e := pg_temp.guardar('sin', pg_temp.ingresar('Sin', '9800000001', null));
   perform pg_temp.completar(e);
   perform pg_temp.vpo_apta(e);
   assert (pg_temp.est('sin')).estado = 'listo_para_programar', (pg_temp.est('sin')).estado::text;
 
-  e := pg_temp.guardar('a', pg_temp.ingresar('Glucosa', '1395000002', null));
+  e := pg_temp.guardar('a', pg_temp.ingresar('Glucosa', '9800000002', null));
   perform pg_temp.completar(e);
   p := pg_temp.guardar('p', pg_temp.pide_la_vpo(e, 'Glucosa central'));
   assert (pg_temp.p(p)).datos ->> 'para' = 'vpo' and (pg_temp.p(p)).datos -> 'estudios' = '["glucosa"]', (pg_temp.p(p)).datos::text;
@@ -216,7 +216,7 @@ begin
   assert pg_temp.corregir(e) ~* 'glucosa 260', pg_temp.corregir(e);
 
   perform pg_temp.entra(9, 9);
-  e := pg_temp.guardar('b', pg_temp.ingresar('Vecino', '1395000003', null));
+  e := pg_temp.guardar('b', pg_temp.ingresar('Vecino', '9800000003', null));
   perform pg_temp.completar(e);
   p := pg_temp.guardar('bp', pg_temp.pide_la_vpo(e, 'Glucosa central'));
   perform pg_temp.captura(e, p, '{"glucosa": 260}');
@@ -235,7 +235,7 @@ do $$
 declare e uuid; p uuid; r jsonb; antes jsonb;
 begin
   perform pg_temp.entra(1, 1);
-  e := pg_temp.guardar('h', pg_temp.ingresar('Hemoglobina', '1395000004', null));
+  e := pg_temp.guardar('h', pg_temp.ingresar('Hemoglobina', '9800000004', null));
   perform pg_temp.completar(e);
   p := pg_temp.guardar('hp', pg_temp.pide_la_vpo(e, 'Biometría hemática, proBNP'));
   antes := (pg_temp.p(p)).datos;
@@ -264,7 +264,7 @@ do $$
 declare e uuid; p uuid; q uuid; r jsonb;
 begin
   perform pg_temp.entra(1, 1);
-  e := pg_temp.guardar('m', pg_temp.ingresar('Mano', '1395000005', null));
+  e := pg_temp.guardar('m', pg_temp.ingresar('Mano', '9800000005', null));
   -- Por partes: dice lo que falta, y deshacer la primera parte la vuelve a pedir.
   p := pg_temp.escrito(e, 'glucosa, proBNP, Ferritina');
   r := pg_temp.captura(e, p, '{}', '[{"nombre": "proBNP", "valor": "300", "unidad": "pg/mL", "de": "proBNP"}]');

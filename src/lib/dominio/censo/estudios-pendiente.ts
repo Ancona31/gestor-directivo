@@ -7,7 +7,7 @@
  * mano el estudio raro. Varios marcados = UN pendiente («Labs: Hb, glucosa»). Se puede capturar por
  * partes: lo capturado lo anota la base en `datos.capturados` y `datos.raro_capturados`.
  *
- * Desde 1395 (pedido 98; Ángel, 26 dic: «Sí, propuesta 3») todo lo que pide un «Laboratorio» entra a
+ * Desde el pedido 98 (Ángel, 26 dic: «Sí, propuesta 3») todo lo que pide un «Laboratorio» entra a
  * laboratorios por la misma captura, también lo que pidió quien valora y lo escrito a mano: la base
  * saca del texto lo que se reconoce con seguridad (`estudios`) y deja lo demás en `raro`
  * (`del_texto`). Lo dudoso («Hb pre», «PCR de tuberculosis») lo contesta la persona en la hoja.
@@ -197,11 +197,11 @@ export interface EstudiosDelPendiente {
   capturados: Partial<Record<FijoBateria, number>>;
   /** Los marcados que faltan, en orden. */
   faltan: FijoBateria[];
-  /** Lo pedido sin renglón propio que falta, parte por parte (1395). */
+  /** Lo pedido sin renglón propio que falta, parte por parte (pedido 98). */
   rarosFaltan: string[];
   /** Lo capturado sin renglón propio: «proBNP 1450 pg/mL». */
   rarosCapturados: string[];
-  /** Salió del texto y no de los botones: se puede cerrar con pura foto (1395). */
+  /** Salió del texto y no de los botones: se puede cerrar con pura foto (pedido 98). */
   delTexto: boolean;
 }
 
@@ -218,7 +218,7 @@ export function piezasDelPedido(texto: string | null | undefined): string[] {
     .filter((t) => t && !vistas.has(t.toLowerCase()) && vistas.add(t.toLowerCase()));
 }
 
-/** Lo que pide un «Laboratorio»; null si no lo dice (los cerrados antes de 1395, de solo texto). */
+/** Lo que pide un «Laboratorio»; null si no lo dice (los cerrados antes del pedido 98, de solo texto). */
 export function estudiosDePendiente(p: {
   tipo: string;
   datos?: unknown;
@@ -274,10 +274,10 @@ export function capturadoDelLaboratorio(e: EstudiosDelPendiente): string | null 
   return t.length ? t.join(" · ") : null;
 }
 
-/** Con pura foto no se cierra lo marcado con botón (Ángel, 11 dic); lo demás, sí (1395). */
+/** Con pura foto no se cierra lo marcado con botón (Ángel, 11 dic); lo demás, sí (pedido 98). */
 export const cierraConFoto = (e: EstudiosDelPendiente) => e.delTexto || !e.faltan.length;
 
-// ── Cómo se captura lo que no tiene renglón propio (1395) ─────────────────────
+// ── Cómo se captura lo que no tiene renglón propio (pedido 98) ─────────────────────
 /** Un renglón ya puesto con su nombre; la unidad, solo si no hay duda de cuál es. */
 export interface RenglonPedido {
   nombre: string;

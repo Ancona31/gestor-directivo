@@ -1,4 +1,4 @@
--- 1395 · Lo que pide quien valora y el laboratorio escrito a mano se guardan como laboratorio
+-- Pedido 98 · Lo que pide quien valora y el laboratorio escrito a mano se guardan como laboratorio
 -- (pedido 98; Ángel, 26 dic: «Sí, propuesta 3»: docs/especificacion/origen/labs-por-pendiente-y-listo.md).
 --
 -- Una glucosa de 260 pedida al aceptar la VPO se cerraba con texto: nunca llegaba a Laboratorios, no detenía al
@@ -383,7 +383,7 @@ $n$),
     ('app.fn_capturar_bateria(uuid, timestamptz, uuid, jsonb, jsonb, boolean, public.contexto_laboratorio, uuid, uuid)',
      $v$  f jsonb := coalesce(p_fijos, '{}'::jsonb);$v$,
      $n$  f jsonb := case when jsonb_typeof(p_fijos) = 'object' then p_fijos - 'de' else coalesce(p_fijos, '{}'::jsonb) end;
-  -- 1395: a qué parte de lo pedido contesta cada renglón ({"fijos": {"hb": "Hb pre"}, <id del otro>: "…"}).
+  -- pedido 98: a qué parte de lo pedido contesta cada renglón ({"fijos": {"hb": "Hb pre"}, <id del otro>: "…"}).
   v_de jsonb := jsonb_build_object('fijos', coalesce(p_fijos -> 'de', '{}'::jsonb));$n$),
     ('app.fn_capturar_bateria(uuid, timestamptz, uuid, jsonb, jsonb, boolean, public.contexto_laboratorio, uuid, uuid)',
      $v$  if exists (select from jsonb_object_keys(f) k$v$,
@@ -424,7 +424,7 @@ $n$),
   ) x (f, viejo, nuevo) loop
     d := pg_get_functiondef(c.f::regprocedure);
     if (length(d) - length(replace(d, c.viejo, ''))) / length(c.viejo) <> 1 then
-      raise exception '1395: % cambió; revisa el resultado del valorador', c.f;
+      raise exception 'pedido 98: % cambió; revisa el resultado del valorador', c.f;
     end if;
     execute replace(d, c.viejo, c.nuevo);
   end loop;

@@ -91,7 +91,7 @@ export function esLaboratorioClasico(nombre: string): boolean {
  */
 export function esLaboratorioFijo(nombre: string, valor?: string | null): boolean {
   if (esLaboratorioClasico(nombre)) return true;
-  // También los clásicos con otro nombre («Glucosa central»): fuera de su renglón no avisan (1395).
+  // También los clásicos con otro nombre («Glucosa central»): fuera de su renglón no avisan (pedido 98).
   if (estudioSeguro(nombre) === null && claveDeNombre(nombre) === null) return false;
   const v = textoCorto(valor ?? "");
   return valor === undefined || valor === null || !v || valorNumerico(v) !== null;

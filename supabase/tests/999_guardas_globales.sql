@@ -825,7 +825,7 @@ begin
     ('app.lab_especial_resumen(jsonb)', '{}'),
     ('app.lab_canonico(text)', '{}'),
     ('app.lab_responde_a(text, text)', '{}'),
-    ('app.lab_especial_con_otros(public.baterias_laboratorio, uuid, jsonb)', '{}'),  -- 1395: el resultado del valorador
+    ('app.lab_especial_con_otros(public.baterias_laboratorio, uuid, jsonb)', '{}'),  -- pedido 98: el resultado del valorador
     ('app.labs_exigir_jefe()', '{}'),
     ('app.censo_capturar_ampliados(public.estancias, public.baterias_laboratorio, jsonb)', '{}'),
     ('app.fn_configurar_rango_lab(text, numeric, numeric)', '{authenticated}'),

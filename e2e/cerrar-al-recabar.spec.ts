@@ -309,7 +309,7 @@ test.describe("se cierran con «Ya está»", () => {
       await expect(mio.locator("[data-hacer]")).toHaveCount(0);
     });
 
-  // u1 (0650; Ángel, 6 dic): «Sí, laboratorio especial debe pedir resultado»; desde 1395 (26 dic), como
+  // u1 (0650; Ángel, 6 dic): «Sí, laboratorio especial debe pedir resultado»; desde el pedido 98 (26 dic), como
   // laboratorio y con el día de la toma.
   test("lab_especial: «Capturar resultado» lo guarda como laboratorio", async ({ browser }) => {
     const c = await caso("lab_especial", { descripcion: "Ferritina" });

@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * «Solo tengo la foto» de un «Laboratorio» (u1, 0650; 1395). El resultado se captura como laboratorio
+ * «Solo tengo la foto» de un «Laboratorio» (u1, 0650; pedido 98). El resultado se captura como laboratorio
  * («Capturar laboratorios»), que es lo que se ve en todas partes y detiene; aquí se cierra con pura
  * foto del reporte, y se dice que así no cuenta para los avisos. Sin foto, la base tampoco lo cierra.
  * La foto queda en adjuntos.pendiente_id. «No aplica» y anular siguen su propio camino, con motivo.
@@ -67,7 +67,7 @@ export function HojaLabEspecial({
     setClave(crypto.randomUUID());
   }
   const resultado = texto.trim();
-  // El resultado de lo que sigue abierto se captura como laboratorio (1395); aquí, su foto.
+  // El resultado de lo que sigue abierto se captura como laboratorio (pedido 98); aquí, su foto.
   const listo = agregar ? resultado.length > 0 || conFoto : conFoto;
 
   function guardar() {

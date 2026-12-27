@@ -10,11 +10,11 @@ Comprobado leyendo el código de `develop` (8c817ed); no se corrió la app ni su
 - **Censo** (`/censo`): lista o tabla, ficha del paciente, ingreso por vía y los embudos del paciente (egreso, protocolo, valoración, cama y otros).
 - **Impresos:** censo, pendientes de hoy, reporte del piso, histórico de laboratorios y formatos.
 - **Historial de censos** (`/jefatura/censos`, solo jefatura) y configuración del piso (`/configuracion/piso`).
-- **Todo laboratorio pedido se guarda como laboratorio** (1395, pedido 98): también lo que pide la VPO o la VPA y lo escrito a mano; detiene igual, y el Censo enseña los estudios no básicos.
+- **Todo laboratorio pedido se guarda como laboratorio** (pedido 98): también lo que pide la VPO o la VPA y lo escrito a mano; detiene igual, y el Censo enseña los estudios no básicos.
 - Lo del 23 y 24-dic ya está en `develop`: pendientes que se agregan sin esperar, volver a lo ya visto, miniaturas, bloqueo que lleva al PIN. Pasó la batería completa **[doc]**.
 
 ## Qué falta o falla
-- **Lo cerrado como texto antes de la 1395** (lo que pidió quien valoró y lo escrito a mano) sigue fuera de Laboratorios y no cuenta para los avisos. Falta «Pasar a laboratorios», uno por uno (pedido 98, segunda parte).
+- **Lo cerrado como texto antes del pedido 98** (lo que pidió quien valoró y lo escrito a mano) sigue fuera de Laboratorios y no cuenta para los avisos. Falta «Pasar a laboratorios», uno por uno (pedido 98, segunda parte).
 - **Teléfonos reales:** falta probar todo, en especial fotos y PDF de varias hojas en iPhone **[doc]**.
 - Las fotos tomadas desde un pendiente suben como antes (no en segundo plano), y en el pase los PDF no tienen miniatura **[doc]**.
 - Si el jefe entró con su cuenta y se bloquea, confirma ahí mismo y lo de atrás no se tapa **[doc]**.

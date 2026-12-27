@@ -192,7 +192,7 @@ begin
   assert x.estado = 'resuelto' and x.cierre_nota = 'PCR 12 · Ferritina 300', x.cierre_nota;
 end $$;
 
--- ── 4. El de solo texto se cierra con su laboratorio, no con texto (1395) ─────────
+-- ── 4. El de solo texto se cierra con su laboratorio, no con texto (pedido 98) ─────────
 do $$
 declare
   p uuid := (app.fn_crear_pendiente(pg_temp.k('a'), 'lab_especial', 'Ferritina', '{"escrito": true}',

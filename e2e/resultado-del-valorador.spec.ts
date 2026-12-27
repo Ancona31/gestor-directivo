@@ -179,6 +179,10 @@ async function foto(page: Page, nombre: string) {
   await page.emulateMedia({ colorScheme: "light" });
 }
 
+/** La tabla del Censo se recorre de lado: la última columna queda a la vista para la captura. */
+const verSusLaboratorios = (fila: Locator) =>
+  fila.getByRole("cell").last().scrollIntoViewIfNeeded();
+
 async function ficha(page: Page, c: Caso): Promise<Locator> {
   await page.goto(`/censo?paciente=${c.estanciaId}`);
   await page.waitForLoadState("load");
@@ -334,6 +338,7 @@ async function debeDetener(
   // La Hb tiene su propia columna; «En rango» habla de los demás.
   if (g.campo !== "hb")
     await expect.soft(fila, "y no dice que está en rango").not.toContainText(/En rango/);
+  await verSusLaboratorios(fila);
   await foto(pj, `censo-${g.campo}${marca}`);
   await pj.goto(`/censo/${c.estanciaId}/programar`);
   await pj.waitForLoadState("load");
@@ -431,9 +436,8 @@ for (const tam of [TELEFONO, ESCRITORIO]) {
       const historico = page.getByRole("dialog", { name: "Histórico de laboratorios" });
       await expect(historico).toBeVisible();
       await historico
-        .getByRole("radio", { name: "Tabla" })
-        .or(historico.getByRole("tab", { name: "Tabla" }))
-        .first()
+        .locator("label")
+        .filter({ hasText: /^Tabla$/ })
         .click();
       await losTres(historico, "Histórico");
       await foto(page, "historico");
@@ -450,13 +454,16 @@ for (const tam of [TELEFONO, ESCRITORIO]) {
       await losTres(tarjeta, "la tarjeta del pase");
       await expect.soft(tarjeta).toContainText(GRAVES[0].motivo);
       await foto(page, "pase");
-      await tarjeta.getByRole("tab", { name: "Resultados" }).click();
+      // En el teléfono es una pestaña; en la computadora ya está a la vista.
+      if (tam.width < 900) await tarjeta.getByRole("tab", { name: "Resultados" }).click();
       await losTres(tarjeta, "Resultados del pase");
       await foto(page, "pase-resultados");
 
       // El protocolo: lo que ya hay, también lo que no es de los básicos.
       await page.goto(`/censo/${c.estanciaId}/protocolo`);
       await page.waitForLoadState("load");
+      // La VPO sigue pendiente; lo capturado está en su resumen.
+      await page.locator("#o-vpo-pedir").click();
       await losTres(page.locator("body"), "el protocolo");
       await foto(page, "protocolo");
 
@@ -517,6 +524,7 @@ for (const tam of [TELEFONO, ESCRITORIO]) {
       const fila = pj.getByRole("row").filter({ hasText: c.nombre }).first();
       await expect(fila).toContainText("Ceruloplasmina 14", { timeout: 30_000 });
       await expect.soft(fila).not.toContainText(/Sin laboratorios|En rango/);
+      await verSusLaboratorios(fila);
       await foto(pj, "censo-solo-no-basicos");
       const hoja = await textoDePdf(await (await pj.request.get("/api/censo/impreso")).body());
       expect.soft(hoja).toContain("Ceruloplasmina 14");

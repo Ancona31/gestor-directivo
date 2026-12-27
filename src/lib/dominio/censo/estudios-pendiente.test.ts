@@ -105,8 +105,8 @@ describe("«Laboratorio» con estudios marcados (0962; Ángel, 11 dic)", () => {
   });
 });
 
-// Pedido 98 (1395): lo que pide quien valora y lo escrito a mano entra a laboratorios. Las mismas
-// tablas se comprueban en la base (supabase/tests/1395_resultado_del_valorador.sql).
+// Pedido 98: lo que pide quien valora y lo escrito a mano entra a laboratorios. Las mismas
+// tablas se comprueban en la base (supabase/tests/*_resultado_del_valorador.sql).
 describe("lo pedido con texto", () => {
   it("solo reconoce el estudio cuando no hay duda", () => {
     for (const [texto, clave] of [

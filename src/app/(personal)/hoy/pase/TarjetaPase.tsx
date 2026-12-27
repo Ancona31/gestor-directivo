@@ -149,7 +149,7 @@ export function TarjetaPase({
   const conFranja = !(sinActualizar && p.siguientePaso.accion === "actualizar_hoy" && !p.grave);
   const labs = labsClave(p, piso.configLabs);
   const toma = ultimaTomaLabs(p, piso.configLabs);
-  // Los que no están entre los de la tarjeta (proBNP…): también se ven (1395).
+  // Los que no están entre los de la tarjeta (proBNP…): también se ven (pedido 98).
   const demasLabs = labsNoBasicos(p, piso.configLabs, piso.configLabs.pase);
   const vigencia = p.vigencia_labs;
   // El visto propio: el de aquí (recién marcado o anulado) manda sobre el de la lectura.

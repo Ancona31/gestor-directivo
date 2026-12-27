@@ -481,7 +481,7 @@ export function CapturarLabs({
   /** `cerrado`: el pendiente que se recababa quedó cerrado (la tarjeta se puede quitar). */
   alGuardar: (cerrado: boolean) => void;
   /**
-   * «Laboratorio» (0962; 1395): solo lo que le falta. Lo que tiene renglón, en su renglón; lo demás
+   * «Laboratorio» (0962; pedido 98): solo lo que le falta. Lo que tiene renglón, en su renglón; lo demás
    * (proBNP), con su nombre y su unidad ya puestos; lo dudoso se pregunta.
    */
   pedido?: EstudiosDelPendiente & { descripcion?: string | null };

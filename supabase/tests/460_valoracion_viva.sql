@@ -98,7 +98,7 @@ insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, g
   ('00000000-0000-0000-0000-0000000460c2', '00000000-0000-0000-0000-0000000460a1', '00000000-0000-0000-0000-0000000460b1', null, 'R3');
 create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-0000000460b1', 'personal') as a;
 select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-0000000460d1', null, null)).id;
--- 1395: el laboratorio que pidió quien valora se cumple con su resultado y su día, no con «Hecho».
+-- pedido 98: el laboratorio que pidió quien valora se cumple con su resultado y su día, no con «Hecho».
 create or replace function pg_temp.cumplir_lab(p uuid) returns void language sql as $$
   select app.fn_capturar_bateria(x.estancia_id, now(), gen_random_uuid(),
            coalesce((select jsonb_object_agg(k, case k when 'hb' then 13 when 'plaquetas' then 250000 when 'glucosa' then 100

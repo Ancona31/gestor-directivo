@@ -692,7 +692,7 @@ export function ProveedorPiso({
     paciente: { nombre: string };
     /** El pendiente que se recaba (0593): la base cierra ESE con lo suyo. */
     pendiente: { id: string; tipo: TipoPendiente; texto: string };
-    /** Lo que pide un «Laboratorio» (0962, 1395) y su hoja de pura foto. */
+    /** Lo que pide un «Laboratorio» (0962, pedido 98) y su hoja de pura foto. */
     pedido?: ComponentProps<typeof CapturarLabs>["pedido"];
     soloFoto?: PendienteDeHoja;
   } | null>(null);
@@ -939,7 +939,7 @@ export function ProveedorPiso({
           });
           return;
         }
-        // «Laboratorio» (0962; 1395): todo lo que pide entra a laboratorios por la captura de siempre,
+        // «Laboratorio» (0962; pedido 98): todo lo que pide entra a laboratorios por la captura de siempre,
         // también lo que no tiene renglón y lo que pidió quien valora (Ángel, 26 dic).
         if (de.tipo === "lab_especial" && de.estudios && leFaltaResultado(de.estudios)) {
           setLabs({

@@ -94,7 +94,7 @@ export interface PacienteProtocolo {
   anticoagulante: string | null;
   comorbilidades: string[];
   labs: Partial<Record<ClaveLab, { valor: number; fecha: string } | null>>;
-  /** Lo capturado que no es de los cinco básicos (proBNP, creatinina): solo se enseña (1395). */
+  /** Lo capturado que no es de los cinco básicos (proBNP, creatinina): solo se enseña (pedido 98). */
   demasLabs?: { nombre: string; valor: string; fecha: string; fuera: boolean }[];
   valoraciones: { vpo: ResultadoValoracion | null; vpa: ResultadoValoracion | null };
   pendientes: TipoPendiente[];

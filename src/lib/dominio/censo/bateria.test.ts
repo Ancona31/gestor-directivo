@@ -269,7 +269,7 @@ describe("lo que dice la pantalla al guardar (0593)", () => {
   });
 });
 
-// Pedido 98 (1395): lo que se pidió con su texto se captura en la misma hoja.
+// Pedido 98: lo que se pidió con su texto se captura en la misma hoja.
 describe("lo pedido con texto", () => {
   const ingreso = merida("2026-11-29 10:00");
   const ahora = merida("2026-11-30 12:00");

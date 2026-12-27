@@ -84,7 +84,7 @@ Un paciente «Listo para programar» con Hb 13. Se le pidió una Hb nueva con el
 10. [t1] La sugerencia «Se sugiere reprogramar» del programado ya no incluye la glucosa (ahora tiene
     su propio aviso).
 
-## C. Lo que pide quien valora y lo escrito a mano (Ángel, 26 dic; pedido 98; 1395)
+## C. Lo que pide quien valora y lo escrito a mano (Ángel, 26 dic; pedido 98)
 
 **Lo que se encontró.** Una glucosa de 260 mg/dL pedida al aceptar la VPO se registraba como texto:
 no llegaba a Laboratorios, el Censo decía «En rango», el paciente quedaba «Listo para programar» y el

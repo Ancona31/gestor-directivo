@@ -1,7 +1,7 @@
 /**
  * Los estudios que no son los cinco básicos (Hb, TP, plaquetas, glucosa, TSH), con su último valor: los
  * de 0710 (creatinina, INR…) y los escritos con su nombre (proBNP). Los enseñan el censo, su impreso y
- * la tarjeta del pase (1395; Ángel, 26 dic): un paciente con ellos ya no dice «Sin laboratorios», y lo
+ * la tarjeta del pase (pedido 98; Ángel, 26 dic): un paciente con ellos ya no dice «Sin laboratorios», y lo
  * que no tiene rango nunca dice «En rango». Puro.
  */
 import {

@@ -286,7 +286,7 @@ describe("mapeo del censo al impreso", () => {
     expect(p.ingreso).toBe("2026-11-28");
   });
 
-  it("los estudios que no son básicos también van en la hoja (1395)", () => {
+  it("los estudios que no son básicos también van en la hoja (pedido 98)", () => {
     const p = {
       ...censoVariado().pacientes[0],
       labs_personalizados: {

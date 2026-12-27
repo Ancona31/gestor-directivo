@@ -97,7 +97,7 @@ Todos opcionales, capturables al ingreso y después desde el censo, siempre con 
 
 No se capturan INR ni TTPa. Hb posquirúrgica: < 10 solo rojo y una notificación breve; < 8 alerta "valorar transfusión". Se sugiere Hb posquirúrgica cuando el sangrado transquirúrgico fue > 100 ml.
 
-### Lo que pide quien valora y lo escrito a mano (Ángel, 26-dic: «Sí, propuesta 3»; 1395)
+### Lo que pide quien valora y lo escrito a mano (Ángel, 26-dic: «Sí, propuesta 3»; pedido 98)
 
 - **Es un laboratorio, no un texto.** Lo que pide la VPO o la VPA y el «Laboratorio» escrito en «Agregar pendiente» se capturan en «Capturar laboratorios», con lo que falta ya puesto. Se ve en Laboratorios, histórico, pase, Censo y su hoja, protocolo y revaloración, y **detiene igual** (Hb y glucosa con los cortes del servicio). Cambia lo del 6-dic.
 - **Tres toques:** abrir el pendiente, elegir el día y «Guardar». El día nunca viene puesto. La unidad, solo si no hay duda.

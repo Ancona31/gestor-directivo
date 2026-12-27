@@ -77,7 +77,7 @@ create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-000000
                                 app.crear_enlace('00000000-0000-0000-0000-0000000650b2', 'personal') as b;
 select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-0000000650d1', null, null)).id;
 select (app.canjear_enlace((select b from tok), '00000000-0000-0000-0000-0000000650d9', null, null)).id;
--- 1395: su resultado entra a Laboratorios con el día de la toma.
+-- pedido 98: su resultado entra a Laboratorios con el día de la toma.
 create or replace function pg_temp.ferritina(p uuid, v text) returns void language sql as $$
   select app.fn_capturar_bateria(x.estancia_id, now(), gen_random_uuid(), '{}',
            jsonb_build_array(jsonb_build_object('nombre', 'Ferritina sérica', 'valor', v, 'unidad', 'ng/mL')), true, null, null, p)
@@ -126,7 +126,7 @@ end $$;
 do $$
 declare a uuid := pg_temp.k('ferritina'); b uuid := pg_temp.k('procalcitonina'); r jsonb; h jsonb; x jsonb;
 begin
-  -- Solo con texto ya no (1395): sin día de la toma no llegaba a Laboratorios.
+  -- Solo con texto ya no (pedido 98): sin día de la toma no llegaba a Laboratorios.
   assert pg_temp.error_de(format('select app.fn_decidir_pendiente(%L, %L, %L)', a, 'hecho', 'Ferritina 480 ng/mL')) like 'P0001:%';
   perform pg_temp.ferritina(a, '480');
   assert (pg_temp.p(a)).estado = 'resuelto' and (pg_temp.p(a)).cierre_decision = 'hecho';
