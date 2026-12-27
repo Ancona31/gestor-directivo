@@ -2,7 +2,7 @@
 --
 -- La lista es la de Quirófano, app.cola_suspendidas() (0941), sin copiarla. Aquí va lo que le falta para el jefe: cómo va
 -- cada una y, si el paciente ya entró a la página, su contacto, lo que se le ha dicho y cómo contestarle.
---   app.atencion_suspendidas() [jefatura]: [{id (la cirugía), cirugia, persona, …lo de un caso}].
+--   app.atencion_suspendidas() [jefatura]: [{id (la cirugía), cirugia, entradas: [{persona, entro_en, …lo de un caso}]}].
 --   app.fn_contestar_suspendida(cirugía, texto, visto, clave) [jefatura].
 -- Y si el paciente falleció, según su expediente: app.atencion_inicio no trae su cirugía, su turno ni lo que se
 -- le escribió, no se le escribe, y desde la página no saca turno ni escribe un asunto. No se borra nada: si se corrige el egreso, todo vuelve.
@@ -56,19 +56,12 @@ begin
   execute replace(v, ' and x.id <> c.id', ' and x.id is distinct from c.id');
 end $$;
 
--- Quién es en la página el paciente de una cirugía suspendida; la última entrada que lleva a su expediente; null, nunca ha entrado.
-create function app.atencion_persona_suspendida(c public.cirugias) returns public.atencion_personas
+-- Quiénes entraron a la página con los datos del paciente de una cirugía. Con más de uno no se sabe cuál es: lo elige el jefe.
+create function app.atencion_personas_suspendidas(c public.cirugias) returns setof public.atencion_personas
 language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
   select p from public.pacientes pa join public.atencion_personas p on p.nss = pa.nss
    where pa.id = c.paciente_id and pa.unidad_id = c.unidad_id and p.servicio_id = c.servicio_id and p.telefono is not null
      and pa.id in (select app.atencion_pacientes_de(p))
-   order by p.actualizado_en desc, p.id limit 1
-$$;
-
--- Falleció, según el expediente de la persona o el de la cirugía: ya no se le escribe.
-create function app.atencion_suspendida_fallecio(c public.cirugias, p public.atencion_personas) returns boolean
-language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
-  select app.atencion_defuncion(c.unidad_id, array(select app.atencion_pacientes_de(p)) || c.paciente_id)
 $$;
 
 -- Lo último que el jefe le escribió desde que se suspendió.
@@ -88,7 +81,7 @@ declare
   c public.cirugias;
   p public.atencion_personas;
   k public.atencion_casos;
-  v_cirugia jsonb;
+  v_entradas jsonb;
   salida jsonb := '[]';
 begin
   for c in
@@ -97,22 +90,24 @@ begin
        and exists (select from public.cirugia_suspensiones s where s.cirugia_id = x.id and s.servicio_id = x.servicio_id
                       and s.tipo = 'suspendida' and s.resuelta_en is null and s.anulada_en is null)
   loop
-    p := app.atencion_persona_suspendida(c);
+    v_entradas := '[]';
+    if not app.atencion_defuncion(c.unidad_id, array[c.paciente_id]) then
+      for p in select x.* from app.atencion_personas_suspendidas(c) x order by x.creado_en desc, x.id loop
+        k := null;
+        k.persona_id := p.id;
+        k.servicio_id := c.servicio_id;
+        v_entradas := v_entradas || jsonb_build_array(app.atencion_caso_json(k)
+          || jsonb_build_object('persona', p.id, 'entro_en', p.creado_en, 'respuesta', app.atencion_dicho_al_suspendido(c, p.id)));
+      end loop;
+    end if;
+    p := null;
     p.servicio_id := c.servicio_id;
     p.unidad_id := c.unidad_id;
-    v_cirugia := app.atencion_cirugia_de(p, c.id);
-    if app.atencion_suspendida_fallecio(c, p) then
-      p.id := null;
-    end if;
-    k := null;
-    k.persona_id := p.id;
-    k.servicio_id := c.servicio_id;
-    salida := salida || jsonb_build_array(coalesce(app.atencion_caso_json(k), '{}') || jsonb_build_object('id', c.id, 'persona', p.id,
-      'respuesta', app.atencion_dicho_al_suspendido(c, p.id), 'cirugia', v_cirugia));
+    salida := salida || jsonb_build_array(jsonb_build_object('id', c.id, 'cirugia', app.atencion_cirugia_de(p, c.id), 'entradas', v_entradas));
   end loop;
   return salida;
 end $$;
-comment on function app.atencion_suspendidas() is '[jefatura] De cada cirugía suspendida sin fecha nueva: cómo va y, si el paciente ya entró a la página, su contacto y lo que se le ha dicho.';
+comment on function app.atencion_suspendidas() is '[jefatura] De cada cirugía suspendida sin fecha nueva: cómo va y quiénes han entrado a la página con sus datos, cada uno con su contacto y lo que se le ha dicho.';
 
 create function app.fn_contestar_suspendida(p_cirugia uuid, p_persona uuid, p_texto text, p_visto text default null, p_clave uuid default null) returns jsonb
 language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
@@ -133,12 +128,12 @@ begin
   if c.id is null then
     raise exception 'Ya no está suspendida' using errcode = 'P0002';
   end if;
-  p := app.atencion_persona_suspendida(c);
-  -- Solo a quien vio el jefe.
-  if app.atencion_suspendida_fallecio(c, p) then
+  if app.atencion_defuncion(c.unidad_id, array[c.paciente_id]) then
     return app.guardado_listo(p_clave, '{"cerrado": true}');
   end if;
-  if p.id is null or p.id is distinct from p_persona then
+  -- Solo a quien eligió el jefe, y si sigue siendo uno de los suyos.
+  select x.* into p from app.atencion_personas_suspendidas(c) x where x.id = p_persona;
+  if p.id is null then
     return app.guardado_listo(p_clave, '{"otro": true}');
   end if;
   -- Dos a la vez: uno espera al otro.
@@ -155,9 +150,11 @@ comment on function app.fn_contestar_suspendida(uuid, uuid, text, text, uuid) is
   'guardado: compara a quién (p_persona) y lo último que se le dijo (p_visto); si cambió, no escribe. p_clave evita repetirlo.';
 
 -- ── Si falleció, por ningún camino ────────────────────────────────────────────
+-- Se busca en todos los expedientes que coinciden, no solo cuando es uno.
 create function app.atencion_fallecio(p public.atencion_personas) returns boolean
 language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
-  select app.atencion_defuncion(p.unidad_id, array(select app.atencion_pacientes_de(p)))
+  select app.atencion_defuncion(p.unidad_id, array(select pa.id from public.pacientes pa
+    where pa.unidad_id = p.unidad_id and pa.nss = p.nss and pa.fusionado_en_id is null and app.mismo_nombre(pa.nombre_completo, p.nombre)))
 $$;
 
 -- El turno que se saca desde la página (1456). Si falleció contesta como cuando ya no hay.
@@ -200,8 +197,8 @@ begin
 end $$;
 
 -- ── Permisos ──────────────────────────────────────────────────────────────────
-revoke all on function app.atencion_cirugia_de(public.atencion_personas, uuid), app.atencion_persona_suspendida(public.cirugias),
-  app.atencion_dicho_al_suspendido(public.cirugias, uuid), app.atencion_suspendidas(), app.fn_contestar_suspendida(uuid, uuid, text, text, uuid), app.atencion_suspendida_fallecio(public.cirugias, public.atencion_personas),
+revoke all on function app.atencion_cirugia_de(public.atencion_personas, uuid), app.atencion_personas_suspendidas(public.cirugias),
+  app.atencion_dicho_al_suspendido(public.cirugias, uuid), app.atencion_suspendidas(), app.fn_contestar_suspendida(uuid, uuid, text, text, uuid),
   app.atencion_fallecio(public.atencion_personas)
   from public, anon, authenticated, service_role;
 grant execute on function app.atencion_suspendidas(), app.fn_contestar_suspendida(uuid, uuid, text, text, uuid) to authenticated;

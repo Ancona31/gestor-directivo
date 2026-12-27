@@ -240,7 +240,8 @@ describe("el jefe", () => {
       r("a", "2026-12-26", { origen: "externa", cama: null }),
       r("b", "2026-12-28", {}, { que_falta: "Placa", motivo: "Todavía no está listo" }),
     ];
-    const suyos = [{ id: "b", persona: "p", telefono: "5550000014", respuesta: "Le llamamos hoy" }];
+    const p = { persona: "p", telefono: "5550000014", respuesta: "Le llamamos hoy" };
+    const suyos = [{ id: "b", entradas: [p] }];
     const [b, a] = leerSuspendidos(cola, suyos, lunes.hoy);
     expect([b.id, b.telefono, b.respuesta, b.motivo]).toEqual([
       "b",
@@ -250,10 +251,19 @@ describe("el jefe", () => {
     ]);
     expect(b.suspension).toEqual({
       ...{ fecha: "2026-12-28", de: "Piso, cama 7", causa: "Sin insumos\nPlaca" },
-      ...{ detiene: "Todavía no está listo", persona: "p" },
+      ...{ detiene: "Todavía no está listo", persona: "p", entradas: [] },
     });
     expect(a).toMatchObject({ telefono: null, nombre: "Prueba a" });
     expect(a.suspension).toMatchObject({ de: "Consulta externa", detiene: null, persona: null });
+    // Entró más de una persona con sus datos: no se toma a ninguna; cada una trae lo suyo.
+    const q = { ...p, persona: "q", nombre: "Prueba B", telefono: "5550000066", respuesta: null };
+    const [dos] = leerSuspendidos(cola, [{ id: "b", entradas: [q, p] }], lunes.hoy);
+    expect(dos).toMatchObject({ telefono: null, respuesta: null, suspension: { persona: null } });
+    expect(dos.suspension!.entradas.map((e) => e.persona)).toEqual(["q", "p"]);
+    expect(dos.suspension!.entradas[0].caso).toMatchObject({
+      ...{ id: "b", telefono: "5550000066", respuesta: null },
+      suspension: { persona: "q", entradas: [] },
+    });
     expect(filtroDe("suspendida")).toBe("suspendida");
     expect([cuandoFue("2026-12-28", lunes.hoy), cuandoFue("2026-12-26", lunes.hoy)]).toEqual([
       "hoy",

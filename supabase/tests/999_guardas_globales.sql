@@ -531,9 +531,8 @@ begin
     ('app.atencion_quiere_fecha(bytea, uuid)', '{service_role}'),
     ('app.fechas_vistas(uuid[])', '{authenticated}'),
     -- 1457: Suspendidos.
-    ('app.atencion_persona_suspendida(public.cirugias)', '{}'),
+    ('app.atencion_personas_suspendidas(public.cirugias)', '{}'),
     ('app.atencion_dicho_al_suspendido(public.cirugias, uuid)', '{}'),
-    ('app.atencion_suspendida_fallecio(public.cirugias, public.atencion_personas)', '{}'),
     ('app.atencion_fallecio(public.atencion_personas)', '{}'),
     ('app.atencion_suspendidas()', '{authenticated}'),
     ('app.fn_contestar_suspendida(uuid, uuid, text, text, uuid)', '{authenticated}'),

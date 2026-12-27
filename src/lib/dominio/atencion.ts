@@ -154,8 +154,18 @@ export interface Suspension {
   causa: string;
   /** Por qué todavía no se puede volver a programar; null, ya se puede. */
   detiene: string | null;
-  /** ¿Hay a quién escribirle? Falso: el paciente nunca ha entrado a la página. */
+  /** A quién se le escribe. Null: nadie ha entrado con sus datos, o entró más de uno y falta elegir. */
   persona: string | null;
+  /** Entró más de una persona con sus datos: no se sabe cuál es y elige el jefe. Si no, vacío. */
+  entradas: Entrada[];
+}
+
+/** Alguien que entró a la página con los datos de un suspendido. `caso`: el mismo, con su contacto y lo que se le ha dicho. */
+export interface Entrada {
+  persona: string;
+  nombre: string;
+  entro: string;
+  caso: Caso;
 }
 
 export interface Atencion extends TurnosDeHoy {
@@ -372,11 +382,13 @@ export function leerSuspendidos(
   return lista_
     .map((r): Caso => {
       const suyo = suyos.get(r.cirugia_id) ?? {};
+      const entradas = lista(suyo.entradas);
       const s = r.suspension;
-      return {
+      const con = (entrada: Objeto): Caso => ({
         ...leerCaso(
           {
-            ...suyo,
+            ...entrada,
+            cirugia: suyo.cirugia,
             id: r.cirugia_id,
             motivo: "suspendida",
             escrito_en: s.fecha,
@@ -393,9 +405,19 @@ export function leerSuspendidos(
             r.origen === "externa" ? "Consulta externa" : r.cama ? `Piso, cama ${r.cama}` : "Piso",
           causa: [s.causa_texto, s.detalle, s.que_falta].filter(Boolean).join("\n"),
           detiene: s.motivo,
-          persona: siHay(suyo.persona),
+          persona: siHay(entrada.persona),
+          entradas: [],
         },
-      };
+      });
+      if (entradas.length < 2) return con(entradas[0] ?? {});
+      const caso = con({});
+      caso.suspension!.entradas = entradas.map((e) => ({
+        persona: String(e.persona),
+        nombre: String(e.nombre),
+        entro: String(e.entro_en),
+        caso: con(e),
+      }));
+      return caso;
     })
     .sort((a, b) => b.suspension!.fecha.localeCompare(a.suspension!.fecha));
 }

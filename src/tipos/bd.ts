@@ -301,7 +301,7 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
-"atencion_persona_suspendida":
+"atencion_personas_suspendidas":
 { Args: { "c": Omit<Database["public"]['Tables']["cirugias"]['Row'], Database["public"]['Tables']["cirugias"]['ComputedFields']> }; Returns: Database["public"]['Tables']["atencion_personas"]['Row']
                           SetofOptions: {
         from: "cirugias"
@@ -323,9 +323,6 @@ export type Database = {
                            },
 "atencion_su_queja":
 { Args: { "p_canal": string,"p_persona": string,"p_queja": string }; Returns: Json
-                           },
-"atencion_suspendida_fallecio":
-{ Args: { "c": Omit<Database["public"]['Tables']["cirugias"]['Row'], Database["public"]['Tables']["cirugias"]['ComputedFields']>,"p": Omit<Database["public"]['Tables']["atencion_personas"]['Row'], Database["public"]['Tables']["atencion_personas"]['ComputedFields']> }; Returns: boolean
                            },
 "atencion_suspendidas":
 { Args: Record<PropertyKey, never>; Returns: Json

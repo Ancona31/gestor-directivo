@@ -50,7 +50,7 @@ declare
 begin
   assert jsonb_array_length(x) = 1 and x -> 0 ->> 'id' = pg_temp.id_de('a')::text, x::text;
   assert (select array_agg(r ->> 'cirugia_id') from jsonb_array_elements(app.cola_suspendidas()) r) = array[x -> 0 ->> 'id'], 'las mismas que Quirófano';
-  assert x -> 0 -> 'persona' = 'null' and x -> 0 -> 'telefono' is null, x::text;
+  assert x -> 0 -> 'entradas' = '[]', x::text;
   assert x -> 0 -> 'cirugia' ->> 'estado' = 'suspendida' and x -> 0 -> 'cirugia' -> 'faltan' = '["lab"]' and x -> 0 -> 'cirugia' ->> 'medico' is not null
      and x -> 0 -> 'cirugia' ->> 'desde' = (current_date - 40)::text, x::text;
   assert app.fn_contestar_suspendida(pg_temp.id_de('a'), null, 'Le llamamos hoy') = '{"otro": true}';
@@ -63,7 +63,7 @@ select pg_temp.entrar('a', 'jefe');
 set local role authenticated;
 do $$
 begin
-  assert app.atencion_suspendidas() -> 0 -> 'persona' = 'null', 'sin teléfono todavía no termina de entrar';
+  assert app.atencion_suspendidas() -> 0 -> 'entradas' = '[]', 'sin teléfono todavía no termina de entrar';
 end $$;
 reset role;
 update public.atencion_personas set telefono = case id when (select id from visto where que = 'a') then '5550000014' else '5550000099' end;
@@ -72,17 +72,18 @@ select pg_temp.entrar('a', 'jefe');
 set local role authenticated;
 do $$
 declare
-  x jsonb := app.atencion_suspendidas() -> 0;
+  c jsonb := app.atencion_suspendidas() -> 0;
+  x jsonb := c -> 'entradas' -> 0;
   s text := format('select app.fn_contestar_suspendida(%L, %L, ', pg_temp.id_de('a'), (select id from visto where que = 'a'));
 begin
-  assert x ->> 'persona' = (select id::text from visto where que = 'a') and x ->> 'telefono' = '5550000014' and x ->> 'id' = pg_temp.id_de('a')::text
-     and x -> 'respuesta' = 'null', x::text;
+  assert x ->> 'persona' = (select id::text from visto where que = 'a') and x ->> 'telefono' = '5550000014' and c ->> 'id' = pg_temp.id_de('a')::text
+     and jsonb_array_length(c -> 'entradas') = 1 and x -> 'respuesta' = 'null', c::text;
   assert pg_temp.error_de(s || '''no'')') = '22023' and pg_temp.error_de(s || quote_literal(repeat('x', 401)) || ')') = '22023';
   assert pg_temp.error_de(format('select app.fn_contestar_suspendida(%L, null, ''Le llamamos hoy'')', pg_temp.id_de('b'))) = 'P0002', 'la del otro hospital';
   assert pg_temp.error_de(format('select app.fn_contestar_suspendida(%L, null, ''Le llamamos hoy'')', pg_temp.id_de('e'))) = 'P0002', 'la de otro servicio';
   assert app.fn_contestar_suspendida(pg_temp.id_de('a'), (select id from visto where que = 'a'), ' Le llamamos hoy ', null, pg_temp.id_de('a', 77)) = '{"listo": true}';
   assert app.fn_contestar_suspendida(pg_temp.id_de('a'), (select id from visto where que = 'a'), ' Le llamamos hoy ', null, pg_temp.id_de('a', 77)) -> 'listo' = 'true', 'repetida, no escribe otra';
-  x := app.atencion_suspendidas() -> 0;
+  x := app.atencion_suspendidas() -> 0 -> 'entradas' -> 0;
   assert x ->> 'respuesta' = 'Le llamamos hoy' and x -> 'antes' -> 0 ->> 'acuerdo' = 'Le llamamos hoy', x::text;
   assert app.fn_contestar_suspendida(pg_temp.id_de('a'), (select id from visto where que = 'a'), 'Venga mañana', null) = '{"choque": true}', 'ya se le había dicho otra cosa';
 end $$;
@@ -94,7 +95,7 @@ begin
   assert pg_temp.de('b') -> 'respuesta' = 'null' and pg_temp.de('e') -> 'respuesta' = 'null', 'solo le llega donde se le escribió';
 end $$;
 
--- ── Entró dos veces, aparte: cuenta la última, y lo escrito le llega solo a esa ──
+-- ── Entró más de una persona con sus datos: no se toma a ninguna sola; elige el jefe, y lo escrito le llega solo a esa ──
 savepoint dos;
 do $$
 declare
@@ -112,12 +113,15 @@ do $$
 declare
   x jsonb := app.atencion_suspendidas() -> 0;
 begin
-  assert x ->> 'persona' = (select id::text from visto where que = 'otra') and x ->> 'telefono' = '5550000066' and x -> 'respuesta' = 'null', x::text;
-  assert app.fn_contestar_suspendida(pg_temp.id_de('a'), (select id from visto where que = 'a'), 'Venga mañana', 'Le llamamos hoy') = '{"otro": true}', 'ya no es a quien veía';
+  assert x -> 'persona' is null and x -> 'telefono' is null and jsonb_array_length(x -> 'entradas') = 2, x::text;
+  assert (select jsonb_object_agg(v.que, jsonb_build_array(e ->> 'telefono', e ->> 'respuesta')) from jsonb_array_elements(x -> 'entradas') e join visto v on v.id = (e ->> 'persona')::uuid)
+       = '{"a": ["5550000014", "Le llamamos hoy"], "otra": ["5550000066", null]}', 'cada una, con lo suyo';
+  assert app.fn_contestar_suspendida(pg_temp.id_de('a'), null, 'Venga mañana') = '{"otro": true}', 'sin elegir no se escribe';
+  assert app.fn_contestar_suspendida(pg_temp.id_de('a'), (select id from visto where que = 'b'), 'Venga mañana') = '{"otro": true}', 'ni a quien entró en otro hospital';
   assert app.fn_contestar_suspendida(pg_temp.id_de('a'), (select id from visto where que = 'otra'), 'Venga mañana') = '{"listo": true}';
 end $$;
 select pg_temp.entrar('b', 'jefe');
-do $$ begin assert app.atencion_suspendidas() -> 0 ->> 'telefono' = '5550000099', 'en el otro hospital sigue la suya'; end $$;
+do $$ begin assert app.atencion_suspendidas() -> 0 -> 'entradas' -> 0 ->> 'telefono' = '5550000099' and jsonb_array_length(app.atencion_suspendidas() -> 0 -> 'entradas') = 1, 'en el otro hospital sigue la suya'; end $$;
 reset role;
 do $$
 begin
@@ -129,7 +133,7 @@ rollback to dos;
 update public.atencion_casos set cirugia_id = null;
 select pg_temp.entrar('a', 'jefe');
 set local role authenticated;
-do $$ begin assert app.atencion_suspendidas() -> 0 -> 'respuesta' = 'null' and app.atencion_suspendidas() -> 0 ->> 'telefono' = '5550000014'; end $$;
+do $$ begin assert app.atencion_suspendidas() -> 0 -> 'entradas' -> 0 -> 'respuesta' = 'null' and app.atencion_suspendidas() -> 0 -> 'entradas' -> 0 ->> 'telefono' = '5550000014'; end $$;
 reset role;
 update public.atencion_casos set cirugia_id = pg_temp.id_de('a');
 
@@ -160,7 +164,7 @@ select pg_temp.entrar('a', 'jefe');
 do $$
 declare x jsonb := app.atencion_suspendidas() -> 0;
 begin
-  assert x -> 'cirugia' ->> 'estado' = 'suspendida' and x -> 'persona' = 'null' and x -> 'telefono' is null, x::text;
+  assert x -> 'cirugia' ->> 'estado' = 'suspendida' and x -> 'entradas' = '[]', x::text;
   assert app.fn_contestar_suspendida(pg_temp.id_de('a'), (select id from visto where que = 'a'), 'Venga mañana', 'Le llamamos hoy') = '{"otro": true}';
 end $$;
 reset role;
@@ -232,6 +236,26 @@ select pg_temp.entrar('a', 'jefe');
 set local role authenticated;
 do $$ begin assert app.fn_contestar_caso((select id from visto where que = 'caso a'), 'Venga mañana') = '{"listo": true}'; end $$;
 reset role;
+-- Con dos expedientes que coinciden basta que en uno haya fallecido; en ninguno se le contesta ni se le enseña lo de antes.
+savepoint otro_expediente;
+select pg_temp.egresa('defuncion');
+set local session_replication_role = replica;
+update public.pacientes o set unidad_id = x.unidad_id, nombre_completo = x.nombre_completo, nss = x.nss, agregado = '1F1990PE', fusionado_en_id = null
+  from public.pacientes x where x.id = pg_temp.id_de('a') and o.id = pg_temp.id_de('e');
+update public.atencion_casos set respuesta = null, respondido_en = null, respondido_por = null where id = (select id from visto where que = 'caso a');
+set local session_replication_role = origin;
+do $$
+declare x jsonb := pg_temp.de('a');
+begin
+  assert x -> 'turno' = 'null' and x -> 'respuesta' = 'null' and x -> 'cirugia' = 'null' and x -> 'general' = 'true', x::text;
+  assert pg_temp.error_de('select pg_temp.escribe(''a'')') = '22023', 'ni escribe ni saca turno';
+  assert pg_temp.de('b') -> 'general' is null, 'la del otro hospital sigue igual';
+end $$;
+select pg_temp.entrar('a', 'jefe');
+set local role authenticated;
+do $$ begin assert app.fn_contestar_caso((select id from visto where que = 'caso a'), 'Regrese mañana') = '{"cerrado": true}'; end $$;
+reset role;
+rollback to otro_expediente;
 -- Sin CURP ni fecha de nacimiento en el expediente, que es lo de casi todos: también se cierra, con el nombre basta.
 select pg_temp.egresa('defuncion');
 create function pg_temp.con_expediente(p_nombre text) returns boolean language plpgsql as $$
@@ -268,7 +292,7 @@ do $$
 declare
   x jsonb := app.atencion_suspendidas();
 begin
-  assert jsonb_array_length(x) = 1 and x -> 0 ->> 'id' = pg_temp.id_de('b')::text and x -> 0 ->> 'telefono' = '5550000099' and x -> 0 -> 'respuesta' = 'null', x::text;
+  assert jsonb_array_length(x) = 1 and x -> 0 ->> 'id' = pg_temp.id_de('b')::text and x -> 0 -> 'entradas' -> 0 ->> 'telefono' = '5550000099' and x -> 0 -> 'entradas' -> 0 -> 'respuesta' = 'null', x::text;
 end $$;
 reset role;
 select pg_temp.entrar('a', 'residente');
@@ -286,7 +310,7 @@ update public.atencion_casos set respondido_en = now() - interval '2 hours';
 set local session_replication_role = origin;
 select pg_temp.entrar('a', 'jefe');
 set local role authenticated;
-do $$ begin assert app.atencion_suspendidas() -> 0 -> 'respuesta' = 'null'; end $$;
+do $$ begin assert app.atencion_suspendidas() -> 0 -> 'entradas' -> 0 -> 'respuesta' = 'null'; end $$;
 reset role;
 set local session_replication_role = replica;
 update public.cirugias set estado = 'en_cola' where id = pg_temp.id_de('a');

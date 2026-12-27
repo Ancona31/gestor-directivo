@@ -512,6 +512,22 @@ test("Mi fecha: en espera la pide, el jefe la ve en «Buscan fecha», y con fech
   await entrarPaciente(otra, fija, "Girasol María");
   await expect(otra.getByText("Le llamamos esta semana")).toBeVisible();
   await expect(otra.locator("body")).not.toContainText("placa");
+
+  // Entra otra persona cuyos datos también coinciden: la ficha lo avisa y no se le escribe a nadie hasta elegir.
+  const segunda = await calle.newPage();
+  await entrarPaciente(segunda, fija, "María Nube");
+  await segunda.getByRole("button", { name: /^Mi fecha de cirugía/ }).click();
+  await segunda.getByLabel(/Teléfono/).fill("5500000077");
+  await segunda.getByRole("button", { name: "Seguir" }).click();
+  await expect(segunda.getByRole("button", { name: "Seguir" })).toHaveCount(0);
+  await segunda.close();
+  await page.reload();
+  await page.getByRole("button", { name: "Suspendidos 1" }).click();
+  await page.getByRole("button", { name: /Girasol Nube María.*Suspendida hoy/ }).click();
+  await expect(page.getByText(/Entró más de una persona con sus datos/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Contestar" })).toHaveCount(0);
+  await page.getByRole("button", { name: /María Nube.*55 0000 0077/ }).click();
+  await expect(page.getByRole("button", { name: "Contestar" })).toBeVisible();
   await page.getByRole("link", { name: "Reprogramar" }).click();
   await expect(page).toHaveURL(/\/quirofano/);
   await page.getByRole("link", { name: "Regresar a Atención a pacientes" }).click();
