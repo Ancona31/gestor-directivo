@@ -13,6 +13,7 @@ import {
   textoDePedido,
   type ChoqueEscrito,
   type EstadoPedido,
+  type Impresion,
   type MarcasVistas,
   type OpcionPedida,
   type OtroPedido,
@@ -25,7 +26,7 @@ import { fechaCorta } from "@/lib/material/contratos";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { ChoqueDeMaterial } from "./ChoqueDeMaterial";
 import { InsigniaMaterial } from "./InsigniaMaterial";
-import { ValeDeMaterial } from "./ValeDeMaterial";
+import { CorregirImpresion, useImprimirVale, type FuentesDeVale } from "./ImprimirVale";
 import { SIN_CONEXION, type MarcarOpcion } from "./fuentes";
 import "./material.css";
 
@@ -42,10 +43,13 @@ export interface PropsTarjetaMaterial {
   alNoRequerir?: () => void;
   /** Jefatura: confirmar a mano. */
   alMarcar?: MarcarOpcion;
-  /** El PDF del vale (`rutaDelVale`). Sin esto no se imprime. */
-  rutaVale?: string;
-  /** El vale salió a imprimir. */
-  alImprimirVale?: () => void;
+  /** El PDF del vale (`rutaDelVale`) y dónde se anota. Sin esto no se imprime. */
+  vale?: {
+    ruta: string;
+    fuentes: FuentesDeVale;
+    /** Cómo quedó lo impreso. null: hay que volver a leer el pedido. */
+    alCambiar: (i: Impresion | null) => void;
+  };
 }
 
 /** Dónde vive el vale de una cirugía o de un paciente. */
@@ -60,6 +64,11 @@ const ESTADO_OPCION: Record<OpcionPedida["estado"], { estado: EstadoPedido; text
   pendiente: { estado: "solicitado" },
 };
 
+const SIN_VALE: FuentesDeVale = {
+  marcar: async () => SIN_CONEXION(),
+  quitar: async () => SIN_CONEXION(),
+};
+
 /**
  * La tarjeta «Material» de una cirugía o de un paciente: el estado, cada opción con lo que se sabe de
  * ella y, a un toque, ver las piezas, imprimir el vale y cambiar. La jefatura ve además quién trae
@@ -72,11 +81,17 @@ export function TarjetaMaterial({
   alPedir,
   alNoRequerir,
   alMarcar,
-  rutaVale,
-  alImprimirVale,
+  vale,
 }: PropsTarjetaMaterial) {
   const [viendo, setViendo] = useState(false);
   const [marcando, setMarcando] = useState(false);
+  const delVale = useImprimirVale({
+    ruta: vale?.ruta ?? "",
+    paciente,
+    fuentes: vale?.fuentes ?? SIN_VALE,
+    alCambiar: vale?.alCambiar,
+  });
+  const imprimir = vale ? delVale : null;
   const nota = notaDePedido(p);
   const pedir = p.puedeCambiar ? alPedir : undefined;
   const porQueNo =
@@ -119,22 +134,16 @@ export function TarjetaMaterial({
                 >
                   <Icono nombre="lista" tamano={19} />
                 </button>
-                {rutaVale ? (
-                  <ValeDeMaterial
-                    ruta={rutaVale}
-                    paciente={paciente}
-                    alImprimir={alImprimirVale}
-                    disparador={
-                      <button
-                        type="button"
-                        className="mto-icono"
-                        aria-label="Imprimir solicitud"
-                        title="Imprimir solicitud"
-                      >
-                        <Icono nombre="imprimir" tamano={19} />
-                      </button>
-                    }
-                  />
+                {imprimir ? (
+                  <button
+                    type="button"
+                    className="mto-icono"
+                    aria-label="Imprimir solicitud"
+                    title="Imprimir solicitud"
+                    onClick={imprimir.abrir}
+                  >
+                    <Icono nombre="imprimir" tamano={19} />
+                  </button>
                 ) : null}
                 {pedir ? (
                   <button
@@ -205,6 +214,9 @@ export function TarjetaMaterial({
             ))}
           </div>
         ) : null}
+        {imprimir && pedido && p.impresion ? (
+          <CorregirImpresion clave={p.impresion} vale={imprimir} />
+        ) : null}
         {mano && (p.estado !== "confirmado" || marcada) ? (
           <div className="mto-pie">
             <Boton tamano="compacto" variante="gris" onClick={() => setMarcando(true)}>
@@ -217,6 +229,7 @@ export function TarjetaMaterial({
       {p.otros.map((o) => (
         <Otro key={o.solicitudId} o={o} paciente={paciente} />
       ))}
+      {imprimir?.piezas}
       <VerPedido
         abierto={viendo}
         alCerrar={() => setViendo(false)}
