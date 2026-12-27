@@ -624,3 +624,9 @@ Buscado en todo `src/` y en las 1,687 funciones vigentes de la base local. Ni un
   - **Pedido 72 de Piso (1461), acordado:** su migración ajusta `app.egreso_cirugias` y `app.egreso_quitar_cirugias` para incluir la cirugía sin fecha. Regla nuestra: al egresar, si tenía lugar en un quirófano queda «suspendida»; si no tenía, «cancelada» y no cuenta como suspendida (también la que regresó a la cola y la urgencia sin fecha). La causa es la del egreso. Ajusta dos renglones de nuestras pruebas de la 1424. **Falta:** revisar esa parte cuando mande el sha.
   - **Pedido 124 (1475):** el motivo es `app.egreso_quitar_cirugias(<estancia>, 'registro_error')` y se deshace con `app.egreso_regresar_cirugias`. Debe aceptar el ingreso anulado y partir de la función que deje la 1461. Propuesto a Piso que sus llamadas vayan en la misma 1475.
   - **`programar-la-ultima.spec.ts:449`:** la corrige Base; no tocar.
+- **27-dic, 21:41 UTC · avance (manda sobre lo anterior):**
+  - **371 y 378 unidos** (`develop` eb50ee19b). **121, parte 1: PR 400**, 934ad2daa, con la 1469; pedida la revisión a Material. Falta: su «pasa», GitHub en verde y avisar al Project Manager.
+  - **Listas en sus ramas, en verde, con la anterior dentro:** salida del operado `qx-salida-del-operado` (1473, `b1473.md`; la revisa Piso; requiere la 1459), 121 parte 2 `qx-copia-programacion` (1470, `b1470.md`; Material y Rendimiento) y hora del hospital `qx-hora-del-hospital` (`bhora.md`; Material).
+  - **Pedido 124:** las llamadas desde «Retirar por error» y «Anular ingreso» van en una migración de Piso justo después de nuestra 1475.
+  - Las 273 de navegador del 370 pasaron. Si la base local no contesta: `pg_ctlcluster 16 main start`; Docker también se apaga.
+  - **Falta avisar a Administrativo** que el 378 entró (`/quirofano/colegiada?programar=<cirugía>`), y el pendiente `conCola`.
