@@ -30,7 +30,9 @@ import {
   type RespuestaHilo,
 } from "@/lib/datos/censo";
 import { capturaConNombre, type ClienteDeCaptura } from "@/lib/datos/censo/exigir-captura";
-import type { ResultadoValoracion, TipoValoracion } from "@/lib/dominio/censo";
+import { cerrarConFotos } from "@/lib/datos/censo/estudios-de-imagen";
+import { sinRespuestaDeLaBase } from "@/lib/datos/censo/errores";
+import { NOTA_CON_FOTO, type ResultadoValoracion, type TipoValoracion } from "@/lib/dominio/censo";
 import { leerResidentesParaAsignar, type ResidenteParaPedir } from "./residentes-para-asignar";
 import type { Resultado } from "./acciones";
 
@@ -46,15 +48,21 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 async function conCaptura<T>(
   hacer: (cliente: ClienteDeCaptura) => Promise<T>,
   refrescar = true,
+  /** Sin respuesta de la base no se sabe si quedó: en vez de contestar que falló, la acción se cae. */
+  caerSinRespuesta = false,
 ): Promise<Resultado<T>> {
   const s = await capturaConNombre();
-  if (s === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
+  if (s === SIN_COMPROBAR) {
+    if (caerSinRespuesta) throw new Error("No se pudo comprobar la sesión");
+    return NO_SE_PUDO_COMPROBAR;
+  }
   if (!s) return { ok: false, error: SESION_VENCIDA, sesionVencida: true };
   try {
     const valor = await hacer(s.cliente);
     if (refrescar) refresh();
     return { ok: true, valor };
   } catch (e) {
+    if (caerSinRespuesta && sinRespuestaDeLaBase(e)) throw e;
     if (e instanceof ErrorCenso) {
       if (e.codigo === "conflicto_version" || e.codigo === "ya_hecho") refresh();
       return fallaCenso(e);
@@ -122,6 +130,29 @@ export async function cerrarPendienteAccion(
     const d = await decidirPendiente(c, pendienteId, "hecho", limpio(nota, 300));
     return { cambio: !d.repetido };
   });
+}
+
+/** Hecho con la foto que se acaba de guardar (1406): las dos cosas juntas, para que «Deshacer» regrese las dos. */
+export async function cerrarConSuFotoAccion(
+  pendienteId: string,
+  archivoId: string,
+  clave: string,
+): Promise<Resultado<Cambio>> {
+  if (![pendienteId, archivoId, clave].every((x) => UUID.test(x)))
+    return { ok: false, error: "Pendiente desconocido." };
+  return conCaptura(
+    async (c) => {
+      const d = { pendienteId, archivos: [archivoId], clave, nota: NOTA_CON_FOTO };
+      const r = await cerrarConFotos(c, d, async () => {
+        const x = await decidirPendiente(c, pendienteId, "hecho", NOTA_CON_FOTO);
+        const { id, estado, cierre_nota: nota } = x.pendiente;
+        return { pendienteId: id, estado, nota, cambio: !x.repetido };
+      });
+      return { cambio: r.cambio };
+    },
+    true,
+    true,
+  );
 }
 
 /**

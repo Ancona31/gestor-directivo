@@ -360,3 +360,14 @@ Aprobada por Ángel sobre la maqueta «Programación oficial» (22-dic). Pantall
 - **Se congela al cerrar** (`contenido.mesa`, `version: 2`): gana cirujano, edad, turno completo y los turnos
   que abrían. Las actas guardadas antes se abren e imprimen con su formato de siempre, sin completarles nada.
 - **Turno completo:** la regla única (`app.mesa_horas`, `mesa/lleno.ts`): marcado, o una sola que lo llena.
+
+## 13. Alergias (aprobado por Ángel, 26-dic-2026)
+
+La misma burbuja y los mismos estados que en «Mi servicio» (`quirofano-mi-servicio.md` §2), solo en las
+cirugías del servicio de quien mira. Computadora: arriba a la derecha, junto a los avisos (16 px en Semana, 18
+en Día). Teléfono: a la derecha de las iniciales (18). En el detalle, al final del nombre; en la programación
+oficial, bajo la hora. No mueve ningún texto, etiqueta ni alto.
+
+- A quien modera no le salen en las tarjetas ni en «Cirugías», que se proyectan; las de su servicio, sí en el
+  detalle y en la oficial. Las de otro servicio nunca llegan a su navegador (sigue abierto si debe verlas).
+- Quien entra por la colegiada sin acceso a los expedientes no ve ninguna. No van en la hoja ni en el enlace.

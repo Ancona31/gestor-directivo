@@ -271,6 +271,18 @@ describe("aviso cuando otro moderador movió el enlace", () => {
     expect(aviso(enlace({ visto: { id: "b", movimiento: 0 } }))).toMatch(/^Lo cambió por otro /);
   });
 
+  it("si el nuevo ya se movió, no atribuye el cambio a quien lo movió al último", () => {
+    // A lo cambió y perdió la respuesta; B apagó y encendió el nuevo; A repite «Cambiar».
+    const nuevo = { id: "b", movimiento: 2 };
+    expect(aviso(enlace({ visto: nuevo }))).toMatch(
+      /^Lo encendió .*Cámara · 08:42, hace 2 min\. Así está ahora\.$/,
+    );
+    expect(aviso(enlace({ visto: { ...nuevo, movimiento: 1 }, apagado: true }))).toMatch(
+      /^Lo apagó .*Cámara · /,
+    );
+    expect(aviso(enlace({ visto: nuevo }, true))).toMatch(/^Ya lo encendiste tú · /);
+  });
+
   it("si fue uno mismo no culpa a otra persona; sin nombre no lo inventa", () => {
     expect(aviso(enlace({ apagado: true }, true))).toBe(
       "Ya lo apagaste tú · 08:42, hace 2 min. Así está ahora.",

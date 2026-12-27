@@ -36,6 +36,7 @@ import {
   leerResultado,
   notaDelCierre,
   agruparPorDia,
+  avisoDeDeshecho,
   cuantoTardo,
   estadoRenglon,
   fechaHoraExactas,
@@ -312,9 +313,10 @@ export function DetallePendiente({
     guardarAccion(
       iniciar,
       {
-        nombre: "Deshacer el pendiente",
+        nombre: "Deshacer lo hecho",
         sobre: `pendiente:${r.id}`,
         accion: deshacerHechoAccion,
+        // Con el pendiente: cada uno lleva su propia clave.
         args: (clave) => [r.id, clave],
         repetible: true,
       },
@@ -324,7 +326,11 @@ export function DetallePendiente({
           setError(d.error);
           return;
         }
-        piso.avisar({ titulo: "Se deshizo", mensaje: texto, icono: "deshacer", tono: "acento" });
+        piso.avisar({
+          ...avisoDeDeshecho(d.valor.fotoSeQueda, texto),
+          icono: "deshacer",
+          tono: "acento",
+        });
         alCambiar();
         alCerrar();
       },

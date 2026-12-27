@@ -181,3 +181,13 @@ export function textoEstadoProgramado(
     return `${etiqueta} · ${q.programacion.texto}`;
   return textoEstadoConFecha(etiqueta, estado, fecha, ahora, corta);
 }
+
+/** Solo el cuándo de `textoEstadoProgramado`, para ir junto al chip que ya dice «Programado». */
+export function cuandoProgramado(
+  estado: string,
+  q: Pick<QuirofanoEnPiso, "programacion"> | null | undefined,
+  fecha: string | null | undefined,
+  ahora: Date,
+): string | null {
+  return textoEstadoProgramado("", estado, q, fecha, ahora, false).replace(/^ · /, "") || null;
+}
