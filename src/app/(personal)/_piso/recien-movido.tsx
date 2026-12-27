@@ -18,26 +18,36 @@ const DE_PASO_MS = 600;
 /** Menos que esto no saca al dedo de su botón. */
 const CASI_NADA_PX = 8;
 
-type Lugar = readonly [x: number, y: number];
-type Lugares = Map<Element, Lugar>;
+type Caja = readonly [x: number, y: number, ancho: number, alto: number];
+type Lugares = Map<Element, Caja>;
 /** Dónde está en la página, sin contar lo deslizado ni lo que se anima. */
-function lugarDe(e: HTMLElement): Lugar {
+function cajaDe(e: HTMLElement): Caja {
   let [x, y] = [0, 0];
   for (let n: HTMLElement | null = e; n; n = n.offsetParent as HTMLElement | null) {
     x += n.offsetLeft;
     y += n.offsetTop;
   }
-  return [x, y];
+  return [x, y, e.offsetWidth, e.offsetHeight];
 }
 const medir = (raiz: HTMLElement | null, renglon: string): Lugares =>
   new Map(
-    [...(raiz?.querySelectorAll<HTMLElement>(renglon) ?? [])].map((r) => [r, lugarDe(r)] as const),
+    [...(raiz?.querySelectorAll<HTMLElement>(renglon) ?? [])].map((r) => [r, cajaDe(r)] as const),
   );
+/** El punto del clic, en las medidas de `cajaDe`. */
+function puntoEn(e: MouseEvent, r: HTMLElement): readonly [number, number] {
+  const [visto, [x, y]] = [r.getBoundingClientRect(), cajaDe(r)];
+  return [x + e.clientX - visto.left, y + e.clientY - visto.top];
+}
+const dentro = ([x, y, ancho, alto]: Caja, [px, py]: readonly [number, number], mas = 0) =>
+  px >= x - mas && px <= x + ancho + mas && py >= y - mas && py <= y + alto + mas;
+/** Con el teclado el clic no trae punto. */
+const sinPunto = (e: MouseEvent) => !e.detail && !e.clientX && !e.clientY;
 
 /**
  * Con datos nuevos, los renglones que cambiaron de lugar (o acaban de aparecer) no reciben toques por un
  * momento; los que no se movieron, sí. Lo que mueve la propia persona (abrir una tarjeta, plegar, filtrar) no
- * trae datos nuevos y no espera; tampoco el pendiente que regresa con su «Deshacer». `datos`: lo que se leyó; cuenta cuando cambia.
+ * trae datos nuevos y no espera; tampoco el pendiente que regresa con su «Deshacer», ni el que quedó donde no
+ * había ningún renglón: ahí no venía un toque para otro. `datos`: lo que se leyó; cuenta cuando cambia.
  */
 export function useRecienMovidos(
   raiz: RefObject<HTMLElement | null>,
@@ -46,7 +56,11 @@ export function useRecienMovidos(
 ): (e: MouseEvent) => void {
   const { regreso } = usePiso();
   const antes = useRef<{ datos: readonly unknown[]; donde: Lugares } | null>(null);
-  const movidos = useRef<{ son: Set<Element>; hasta: number }>({ son: new Set(), hasta: 0 });
+  const movidos = useRef<{ son: Set<Element>; vistas: Lugares[]; hasta: number }>({
+    son: new Set(),
+    vistas: [],
+    hasta: 0,
+  });
   // Lo que se abre o crece dentro de un renglón recorre a los demás sin que esto se vuelva a pintar.
   const crece = useRef<ResizeObserver | null>(null);
   useEffect(() => {
@@ -74,15 +88,26 @@ export function useRecienMovidos(
     });
     if (!son.length) return;
     const ahora = performance.now();
-    if (ahora < movidos.current.hasta) son.push(...movidos.current.son);
-    movidos.current = { son: new Set(son), hasta: ahora + DE_PASO_MS };
+    const { son: ya, vistas, hasta } = movidos.current;
+    const siguen = ahora < hasta;
+    movidos.current = {
+      son: new Set(siguen ? [...son, ...ya] : son),
+      vistas: [...(siguen ? vistas : []), previo.donde],
+      hasta: ahora + DE_PASO_MS,
+    };
   });
   return useCallback(
     (e: MouseEvent) => {
-      const { son, hasta } = movidos.current;
+      const { son, vistas, hasta } = movidos.current;
       if (performance.now() > hasta) return;
       const r = (e.target as HTMLElement).closest<HTMLElement>(renglon);
       if (!r || !son.has(r) || regreso(r.dataset.vigente)) return;
+      const punto = puntoEn(e, r);
+      // Su propio renglón también cuenta: si se movió, ahí puede haber otro de sus botones.
+      const habia = vistas.some((v) =>
+        [...v].some(([x, caja]) => (x === r || !x.contains(r)) && dentro(caja, punto)),
+      );
+      if (!habia && !sinPunto(e)) return;
       e.preventDefault();
       e.stopPropagation();
     },
@@ -113,20 +138,27 @@ export function SinToquesDePaso({
 }
 
 const BOTON = "button, a";
-type Caja = readonly [...Lugar, ancho: number, alto: number];
+/** Todo lo de un renglón es del mismo pendiente. */
+const RENGLON = "li, [data-franja-prioritarios]";
 type Vista = Map<Element | string, Caja>;
 /** «Empezar» y «Hecho» de lo elegido son el mismo botón: de quién es lo cuida `useElegido`. */
 const cual = (b: HTMLElement) =>
-  b.matches("[data-hacer], [data-empezar]")
+  b.closest<HTMLElement>(RENGLON) ??
+  (b.matches("[data-hacer], [data-empezar]")
     ? "principal"
     : b.matches("[data-no-ahora]")
       ? "no-ahora"
-      : b;
+      : b);
+/** Qué había en ese punto: lo de más adentro. */
+function queHabia(vista: Vista, punto: readonly [number, number]) {
+  const ahi = [...vista].filter(([, c]) => dentro(c, punto));
+  return ahi.sort(([, a], [, b]) => a[2] * a[3] - b[2] * b[3])[0]?.[0];
+}
 
 /**
- * Un clic solo cuenta si su botón ya estaba bajo ese punto desde hace un momento. Así, el que ya venía no cae
- * en otro renglón sin importar qué lo movió: un aviso arriba, un título que creció, la lista. Deslizar la
- * página no cuenta como mover, y lo que la propia persona abre tampoco. El teclado no apunta a un lugar.
+ * Un clic solo cuenta si su renglón (o su botón) ya estaba bajo ese punto desde hace un momento. Así, el que
+ * ya venía no cae en otro sin importar qué lo movió: un aviso arriba, un título que creció, la lista. Deslizar
+ * la página no cuenta como mover, y lo que la propia persona abre tampoco. El teclado no apunta a un lugar.
  */
 export function BajoElDedo({ className, children }: { className: string; children: ReactNode }) {
   const raiz = useRef<HTMLDivElement>(null);
@@ -137,7 +169,7 @@ export function BajoElDedo({ className, children }: { className: string; childre
     const vista: Vista = new Map(
       [...(raiz.current?.querySelectorAll<HTMLElement>(BOTON) ?? [])]
         .filter((b) => b.offsetParent)
-        .map((b) => [cual(b), [...lugarDe(b), b.offsetWidth, b.offsetHeight]] as const),
+        .map((b) => [cual(b), cajaDe(b.closest<HTMLElement>(RENGLON) ?? b)] as const),
     );
     const previa = ahora.current;
     const igual =
@@ -177,20 +209,14 @@ export function BajoElDedo({ className, children }: { className: string; childre
     const yo = raiz.current;
     // Las hojas que se abren desde aquí van aparte.
     if (!b || !yo?.contains(b) || b.closest("dialog") !== yo.closest("dialog")) return;
-    if (!e.detail && !e.clientX && !e.clientY) return;
+    if (sinPunto(e)) return;
     mirar();
-    const [t, r, [x, y]] = [performance.now(), b.getBoundingClientRect(), lugarDe(b)];
-    const [px, py] = [x + e.clientX - r.left, y + e.clientY - r.top];
+    const [t, punto, suyo] = [performance.now(), puntoEn(e, b), cual(b)];
     const otro = antes.current.some(({ vista, hasta }) => {
       if (t - hasta >= DE_PASO_MS) return false;
-      const c = vista.get(cual(b));
-      return (
-        !c ||
-        px < c[0] - CASI_NADA_PX ||
-        px > c[0] + c[2] + CASI_NADA_PX ||
-        py < c[1] - CASI_NADA_PX ||
-        py > c[1] + c[3] + CASI_NADA_PX
-      );
+      const habia = queHabia(vista, punto);
+      const caja = vista.get(suyo);
+      return habia ? habia !== suyo : !caja || !dentro(caja, punto, CASI_NADA_PX);
     });
     if (otro) {
       e.preventDefault();
