@@ -1,7 +1,13 @@
-import { renderToStaticMarkup } from "react-dom/server";
+import type { ReactNode } from "react";
+import { renderToStaticMarkup as pintar } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
+import { ZonaDeLaUnidad } from "@/componentes/ui";
 import type { Choque } from "@/lib/dominio/guardado";
 import { grupoContratoDe } from "@/lib/material/contratos";
+
+/** Como en la app: todo va dentro de la hora del hospital. */
+const renderToStaticMarkup = (que: ReactNode) =>
+  pintar(<ZonaDeLaUnidad zona="America/Tijuana">{que}</ZonaDeLaUnidad>);
 
 vi.mock("./acciones", () => ({}));
 vi.mock("../acciones", () => ({}));
@@ -49,6 +55,14 @@ describe("cuando otra persona ya cambió el precio", () => {
       "Poner $300.00",
     ])
       expect(html).toContain(t);
+  });
+  it("dice a qué hora fue, con la del hospital", () => {
+    vi.useFakeTimers({ now: new Date("2026-06-15T02:32:00Z") });
+    const en = "2026-06-15T02:30:00Z"; // 19:30 en Tijuana; 20:30 en Mérida
+    expect(tarjeta({ tipo: "cambio", datos: [{ ...choque.datos[0], en }] })).toContain(
+      "19:30, hace 2 min",
+    );
+    vi.useRealTimers();
   });
   it("sin choque no pinta nada: hay una por renglón", () => {
     expect(tarjeta(null)).toBe("");
