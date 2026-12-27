@@ -5,6 +5,7 @@
 -- Sin depender de la hora: los plazos se prueban moviendo fechas propias de la prueba hacia atrás
 -- (como dueño) y la vigencia de laboratorios con una toma de hace días.
 begin;
+\ir lib/computadora_del_piso.sql
 set constraints all immediate;
 -- Alta de personal en dos sentencias (persona y datos propios): se comprueba al confirmar (0171).
 set constraints public.datos_propios deferred;
@@ -70,8 +71,8 @@ insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, g
 insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado) values
   ('00000000-0000-0000-0000-0000000150c3', '00000000-0000-0000-0000-0000000150a1', '00000000-0000-0000-0000-0000000150b1', null, 'R1');
 -- d1: residente A · d2: residente B · d3: otro residente A
-create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-0000000150b1', 'personal') as a,
-                                app.crear_enlace('00000000-0000-0000-0000-0000000150b2', 'personal') as b;
+create temp table tok as select app.crear_enlace_piso('00000000-0000-0000-0000-0000000150b1') as a,
+                                app.crear_enlace_piso('00000000-0000-0000-0000-0000000150b2') as b;
 select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-0000000150d1', null, null)).id;
 select (app.canjear_enlace((select b from tok), '00000000-0000-0000-0000-0000000150d2', null, null)).id;
 select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-0000000150d3', null, null)).id;
@@ -83,7 +84,7 @@ select app.fecha_merida(now()) is not null;  -- calentar
 -- ── 1. Cama de otro servicio ───────────────────────────────────────────────────
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000150d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000150c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000150c1');
 do $$
 declare o record; f jsonb;
 begin
@@ -188,14 +189,14 @@ end $$;
 
 -- Deshacer: solo quien lo hizo (o el jefe) y solo en su plazo.
 select pg_temp.como('00000000-0000-0000-0000-0000000150d3');
-select app.declarar_personal('00000000-0000-0000-0000-0000000150c3');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000150c3');
 do $$
 declare c uuid := (select id from public.cambios_de_servicio where estancia_id = pg_temp.k('mi') order by secuencia desc limit 1);
 begin
   assert pg_temp.error_de(format($q$select app.fn_deshacer_cambio_servicio('%s')$q$, c)) like '42501:%';
 end $$;
 select pg_temp.como('00000000-0000-0000-0000-0000000150d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000150c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000150c1');
 reset role;
 alter table public.cambios_de_servicio disable trigger fijo;
 update public.cambios_de_servicio set creado_en = creado_en - interval '11 minutes' where estancia_id = pg_temp.k('mi');
@@ -217,7 +218,7 @@ end $$;
 -- Otro servicio (B) no ve ni toca nada de A.
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000150d2');
-select app.declarar_personal('00000000-0000-0000-0000-0000000150c2');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000150c2');
 do $$
 begin
   assert not exists (select from public.cambios_de_servicio);
@@ -229,7 +230,7 @@ end $$;
 
 -- ── 3. "¿Va a requerir cirugía?" ───────────────────────────────────────────────
 select pg_temp.como('00000000-0000-0000-0000-0000000150d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000150c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000150c1');
 do $$
 declare r jsonb;
 begin
@@ -361,7 +362,7 @@ begin
 end $$;
 
 select pg_temp.como('00000000-0000-0000-0000-0000000150d3');
-select app.declarar_personal('00000000-0000-0000-0000-0000000150c3');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000150c3');
 do $$
 declare f jsonb;
 begin
@@ -370,7 +371,7 @@ begin
   assert not exists (select from jsonb_array_elements(f -> 'detenciones') x where (x ->> 'puede_deshacer')::boolean), f::text;
 end $$;
 select pg_temp.como('00000000-0000-0000-0000-0000000150d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000150c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000150c1');
 do $$
 declare p public.pendientes;
 begin
@@ -405,7 +406,7 @@ update public.pendientes
 alter table public.pendientes enable trigger user;
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000150d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000150c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000150c1');
 do $$
 declare v public.pendientes; p public.pendientes; f jsonb; r jsonb;
 begin
@@ -446,7 +447,7 @@ end $$;
 -- Llegan laboratorios nuevos: vuelve a listo. Al programarse se cierra solo.
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000150d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000150c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000150c1');
 select app.fn_capturar_laboratorios(pg_temp.k('q1'), 12.5, 12, 250000, null, null, now()) is not null;
 reset role;
 do $$
@@ -479,7 +480,7 @@ end $$;
 -- Otro servicio no ve el historial ni las detenciones de "Programar" de A, ni las toca.
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000150d2');
-select app.declarar_personal('00000000-0000-0000-0000-0000000150c2');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000150c2');
 do $$
 begin
   assert not exists (select from public.programar_eventos);

@@ -66,11 +66,11 @@ insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, 
    '00000000-0000-0000-0000-0000000000b1', 'jefe', 'Jefe Prueba A', '00000000-0000-0000-0000-0000000000f1'),
   ('00000000-0000-0000-0000-0000000000c2', '00000000-0000-0000-0000-0000000000a2',
    '00000000-0000-0000-0000-0000000000b2', 'jefe', 'Jefe Prueba B', '00000000-0000-0000-0000-0000000000f2');
-insert into privado.enlaces_acceso (id, servicio_id, unidad_id, ambito, token_hash) values
+insert into privado.enlaces_acceso (id, servicio_id, unidad_id, ambito, token_hash, revocado_en) values
   ('00000000-0000-0000-0000-0000000000e1', '00000000-0000-0000-0000-0000000000b1',
-   '00000000-0000-0000-0000-0000000000a1', 'kiosko', sha256('kiosko-031'::bytea)),
+   '00000000-0000-0000-0000-0000000000a1', 'kiosko', sha256('kiosko-031'::bytea), now()),
   ('00000000-0000-0000-0000-0000000000e2', '00000000-0000-0000-0000-0000000000b1',
-   '00000000-0000-0000-0000-0000000000a1', 'personal', sha256('personal-031'::bytea));
+   '00000000-0000-0000-0000-0000000000a1', 'personal', sha256('personal-031'::bytea), now());
 insert into public.sesiones_dispositivo (id, servicio_id, unidad_id, ambito, enlace_id) values
   ('00000000-0000-0000-0000-0000000000d1', '00000000-0000-0000-0000-0000000000b1',
    '00000000-0000-0000-0000-0000000000a1', 'kiosko', '00000000-0000-0000-0000-0000000000e1'),

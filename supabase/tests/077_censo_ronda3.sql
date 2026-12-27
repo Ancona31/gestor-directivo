@@ -4,6 +4,7 @@
 -- cuota, tope por tipo, subida, confirmación del servidor, apertura y "compartido" registrados,
 -- anulación del jefe, conteo y listas); RLS: propio, otro servicio, quirófano y anónimo.
 begin;
+\ir lib/computadora_del_piso.sql
 set constraints all immediate;
 -- Alta de personal en dos sentencias (persona y datos propios): se comprueba al confirmar (0171).
 set constraints public.datos_propios deferred;
@@ -82,9 +83,9 @@ insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo) 
 insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula, turno, orden_rol) values
   ('00000000-0000-0000-0000-000000007711', '00000000-0000-0000-0000-0000000077a1', '00000000-0000-0000-0000-0000000077b1', '99770001', null, 1);
 -- d1: residente A · d2: residente A2 · d3: personal B · d4: quirófano A
-create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-0000000077b1', 'personal') as a,
-                                app.crear_enlace('00000000-0000-0000-0000-0000000077b2', 'personal') as b,
-                                app.crear_enlace('00000000-0000-0000-0000-0000000077b1', 'quirofano') as q;
+create temp table tok as select app.crear_enlace_piso('00000000-0000-0000-0000-0000000077b1') as a,
+                                app.crear_enlace_piso('00000000-0000-0000-0000-0000000077b2') as b,
+                                pg_temp.enlace_sin_persona('00000000-0000-0000-0000-0000000077b1', 'quirofano') as q;
 select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-0000000077d1', null, null)).id;
 select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-0000000077d2', null, null)).id;
 select (app.canjear_enlace((select b from tok), '00000000-0000-0000-0000-0000000077d3', null, null)).id;
@@ -94,16 +95,16 @@ insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo) 
 insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado) values
   ('00000000-0000-0000-0000-0000000077cb', '00000000-0000-0000-0000-0000000077a2', '00000000-0000-0000-0000-0000000077b2', null, 'R2');
 update public.sesiones_dispositivo set personal_declarado_id = '00000000-0000-0000-0000-0000000077cb' where id = '00000000-0000-0000-0000-0000000077d3';
-select (app.canjear_enlace((select q from tok), '00000000-0000-0000-0000-0000000077d4', null, null)).id;
+select (pg_temp.abrir_sin_persona((select q from tok), '00000000-0000-0000-0000-0000000077d4', null, null)).id;
 grant execute on all functions in schema pg_temp to public;
 grant select, insert, update on k to authenticated, service_role;
 grant select on k to anon;
 
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000077d2');
-select app.declarar_personal('00000000-0000-0000-0000-0000000077c4');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000077c4');
 select pg_temp.como('00000000-0000-0000-0000-0000000077d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000077c3');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000077c3');
 
 -- ── 1. Laboratorios personalizados: agregar ────────────────────────────────────
 do $$
@@ -222,6 +223,7 @@ end $$;
 
 -- Otro servicio, quirófano y anónimo
 select pg_temp.como('00000000-0000-0000-0000-0000000077d3');
+select pg_temp.entrar_alguien_al_piso();
 do $$
 begin
   assert pg_temp.error_de(format($q$select app.fn_agregar_laboratorio('%s', 'Lactato', '2', p_tomado_en => now())$q$, pg_temp.k('p1'))) like 'P0002:%';
@@ -234,7 +236,7 @@ end $$;
 select pg_temp.como('00000000-0000-0000-0000-0000000077d4');
 do $$
 begin
-  assert (select count(*) from public.laboratorios_personalizados) = 7, 'quirófano los lee (como los fijos)';
+  assert (select count(*) from public.laboratorios_personalizados) = 0, 'un equipo sin persona (1611), no los lee';
   assert pg_temp.error_de(format($q$select app.fn_agregar_laboratorio('%s', 'Lactato', '2', p_tomado_en => now())$q$, pg_temp.k('p1'))) like '42501:%';
 end $$;
 reset role;

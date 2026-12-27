@@ -13,6 +13,7 @@
 -- 4. Equivalencias: par ordenado, veredicto, no consigo misma, no cruza unidades.
 -- 5. Nada se borra.
 begin;
+\ir lib/computadora_del_piso.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 
@@ -123,8 +124,8 @@ select (app.canjear_boleto(app.emitir_boleto(pg_temp.u('c2'), 'pin', pg_temp.eq(
 select (app.canjear_boleto(app.emitir_boleto(pg_temp.u('c7'), 'pin', pg_temp.eq('c7'), 'Tel c7', null), pg_temp.u('d7'), true, pg_temp.eq('c7'))).id;
 select (app.canjear_boleto(app.emitir_boleto(pg_temp.u('c8'), 'pin', pg_temp.eq('c8'), 'Tel c8', null), pg_temp.u('d9'), true, pg_temp.eq('c8'))).id;
 -- Quirófano y kiosko de Ortopedia A.
-select (app.canjear_enlace(app.crear_enlace(pg_temp.u('b1'), 'quirofano'), pg_temp.u('d6'), null, null)).id;
-select (app.canjear_enlace(app.crear_enlace(pg_temp.u('b1'), 'kiosko'), pg_temp.u('d8'), null, null)).id;
+select (pg_temp.abrir_sin_persona(pg_temp.enlace_sin_persona(pg_temp.u('b1'), 'quirofano'), pg_temp.u('d6'), null, null)).id;
+select (pg_temp.abrir_sin_persona(pg_temp.enlace_sin_persona(pg_temp.u('b1'), 'kiosko'), pg_temp.u('d8'), null, null)).id;
 grant execute on all functions in schema pg_temp to public;
 
 -- ── 0. Privilegios y forma ─────────────────────────────────────────────────────────────────────

@@ -3,6 +3,7 @@
 -- se pide encadenar al final de cada sentencia (mismo código, otro momento).
 -- La concurrencia real y el costo por escritura están en concurrencia_auditoria.sh.
 begin;
+\ir lib/computadora_del_piso.sql
 set constraints all immediate;
 -- Alta de personal en dos sentencias (persona y datos propios): se comprueba al confirmar (0171).
 set constraints public.datos_propios deferred;
@@ -66,12 +67,12 @@ insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, g
   ('00000000-0000-0000-0000-0000000000e4', '00000000-0000-0000-0000-0000000000a2', '00000000-0000-0000-0000-0000000000b2', null, 'R1');
 
 -- Dispositivos: d1 personal A · d2 personal B · d3 kiosko A
-create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-0000000000b1', 'personal') as a;
+create temp table tok as select app.crear_enlace_piso('00000000-0000-0000-0000-0000000000b1') as a;
 select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-0000000000d1',
   'Navegador del canje', '10.0.0.1')).id;
-select (app.canjear_enlace(app.crear_enlace('00000000-0000-0000-0000-0000000000b2', 'personal'),
+select (app.canjear_enlace(app.crear_enlace_piso('00000000-0000-0000-0000-0000000000b2'),
   '00000000-0000-0000-0000-0000000000d2', 'Navegador B', '10.0.0.2')).id;
-select (app.canjear_enlace(app.crear_enlace('00000000-0000-0000-0000-0000000000b1', 'kiosko'),
+select (pg_temp.abrir_sin_persona(pg_temp.enlace_sin_persona('00000000-0000-0000-0000-0000000000b1', 'kiosko'),
   '00000000-0000-0000-0000-0000000000d3', 'Tablet', '10.0.0.3')).id;
 
 -- ── Inserciones: fila con sesión, contexto y sin columnas reservadas ───────────
@@ -99,13 +100,13 @@ begin
   assert c.operacion = 'I' and c.despues ->> 'navegador' = 'Navegador del canje';
 end $$;
 
--- ── Dispositivo d1 declara su nombre: sesión, nombre declarado, ámbito y navegador ─
+-- ── En la computadora del piso (d1) entra alguien: sesión, ámbito y navegador ─
 -- Desde 0015 las funciones nuevas nacen sin EXECUTE para PUBLIC (también las de pg_temp):
 -- las ayudas de esta prueba se abren a los roles que la prueba suplanta.
 grant execute on all functions in schema pg_temp to public;
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000000d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000000e1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000000e1');
 reset role;
 do $$
 declare c auditoria.cambios;
@@ -115,7 +116,6 @@ begin
   -- (ultimo_uso_en no cambia dentro de una misma transacción: now() es fijo)
   assert c.campos = array['personal_declarado_id'], c.campos::text;
   assert c.sesion_id = '00000000-0000-0000-0000-0000000000d1', 'sesión de origen';
-  assert c.personal_declarado_id = '00000000-0000-0000-0000-0000000000e1', 'nombre declarado';
   assert c.ambito = 'personal';
   assert c.navegador = 'Navegador del canje' and c.ip = '10.0.0.1' and c.contexto_origen = 'sesion',
     'navegador e IP del canje';
@@ -227,17 +227,17 @@ set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000000d1');
 select set_config('app.navegador', 'Navegador fijado por el servidor', true),
        set_config('app.ip', '203.0.113.7', true);
-select app.declarar_personal('00000000-0000-0000-0000-0000000000c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000000c1');
 select set_config('app.navegador', '', true), set_config('app.ip', '', true),
        set_config('request.headers', '{"user-agent": "node", "x-forwarded-for": "172.18.0.1",
          "x-dispositivo-navegador": "Navegador reenviado", "x-dispositivo-ip": "198.51.100.9"}', true);
-select app.declarar_personal('00000000-0000-0000-0000-0000000000e1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000000e1');
 select set_config('request.headers', '{"user-agent": "node", "x-forwarded-for": "172.18.0.1, 10.1.1.1"}', true);
-select app.declarar_personal('00000000-0000-0000-0000-0000000000c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000000c1');
 select set_config('request.headers', '{"x-dispositivo-navegador": "Navegador reenviado", "x-dispositivo-ip": "no es una ip"}', true);
-select app.declarar_personal('00000000-0000-0000-0000-0000000000e1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000000e1');
 select set_config('request.headers', '', true);
-select app.declarar_personal('00000000-0000-0000-0000-0000000000c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000000c1');
 -- El jefe no tiene sesión de dispositivo: solo le quedan las cabeceras genéricas
 select pg_temp.como('00000000-0000-0000-0000-0000000000f1');
 select set_config('request.headers', '{"user-agent": "Navegador del jefe", "x-forwarded-for": "192.0.2.44"}', true);

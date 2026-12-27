@@ -7,6 +7,7 @@
 -- residente y la sesión vacía no ven nada. Dos unidades en zonas distintas. Independiente de la
 -- hora real (las fechas se comparan con el día de guardia de cada servicio).
 begin;
+\ir lib/computadora_del_piso.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 
@@ -66,8 +67,8 @@ insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo) 
 insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado)
 select p.id, p.unidad_id, p.servicio_id, null, 'R2' from public.personal p
  where p.id::text like '00000000-0000-0000-0000-0000000680c%' and p.tipo = 'residente';
-create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-0000000680b1', 'personal') as a,
-                                app.crear_enlace('00000000-0000-0000-0000-0000000680b2', 'personal') as b;
+create temp table tok as select app.crear_enlace_piso('00000000-0000-0000-0000-0000000680b1') as a,
+                                app.crear_enlace_piso('00000000-0000-0000-0000-0000000680b2') as b;
 select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-0000000680d1', null, null)).id;
 select (app.canjear_enlace((select b from tok), '00000000-0000-0000-0000-0000000680d9', null, null)).id;
 grant execute on all functions in schema pg_temp to public;
@@ -97,13 +98,13 @@ end $$;
 -- ── 1. Pacientes en las dos unidades, con un prioritario del jefe en A ─────────
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000680d9');
-select app.declarar_personal('00000000-0000-0000-0000-0000000680c9');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000680c9');
 do $$
 begin
   perform pg_temp.guardar('b1', pg_temp.ingresar('Vecino Uno', '6800000091', '401'));
 end $$;
 select pg_temp.como('00000000-0000-0000-0000-0000000680d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000680c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000680c1');
 do $$
 begin
   perform pg_temp.guardar('a1', pg_temp.ingresar('A Uno', '6800000001', '301'));

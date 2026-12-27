@@ -10,6 +10,7 @@
 -- Las sesiones se arman con las funciones de la app (boleto del PIN, enlace, desbloqueo del piso, alta de la colegiada).
 -- Cada intento se deshace: todos parten de lo mismo. Todo inventado.
 begin;
+\ir lib/computadora_del_piso.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 set constraints public.avisar_cambio_proveedor deferred;
@@ -88,7 +89,7 @@ begin
   perform app.canjear_enlace(piso, pg_temp.u('piso_bloqueado'), 'Piso', null);
   insert into privado.transicion_acceso (servicio_id, unidad_id) values (pg_temp.u('sa'), pg_temp.u('ua'))
     on conflict (servicio_id) do update set enlaces_hasta = null, plazo_desde = null;
-  suelto := app.crear_enlace(pg_temp.u('sa'), 'personal');
+  suelto := app.crear_enlace_piso(pg_temp.u('sa'));
   perform app.canjear_enlace(suelto, pg_temp.u('equipo_compartido'), 'Compartido', null);
   perform app.canjear_enlace(suelto, pg_temp.u('equipo_sin_nombre'), 'Compartido', null);
   foreach x in array array['kiosko', 'quirofano', 'pantalla'] loop
@@ -108,7 +109,7 @@ begin
   perform pg_temp.soy('piso_desbloqueado');
   assert (app.fn_desbloquear_piso(pg_temp.u('p-medico'), null, '1234')).resultado = 'ok';
   perform pg_temp.soy('equipo_compartido');
-  perform app.declarar_personal(pg_temp.u('p-residente'));
+  perform pg_temp.entrar_al_piso(pg_temp.u('p-residente'));
 
   perform pg_temp.soy('jefa');
   perform app.fn_estrenar_quirofano();

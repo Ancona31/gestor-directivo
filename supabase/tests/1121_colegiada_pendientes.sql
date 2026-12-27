@@ -19,6 +19,7 @@
 -- 7. La vecina no ve ni toca nada de A.
 -- 8. Huella.
 begin;
+\ir lib/computadora_del_piso.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 
@@ -113,7 +114,7 @@ insert into public.sesiones_dispositivo (id, servicio_id, unidad_id, ambito, per
   (pg_temp.u('df'), pg_temp.u('b2'), pg_temp.u('a2'), 'colegiada', pg_temp.u('cf'), true, false, 'pin', true);
 insert into privado.colegiada_anfitrion (unidad_id, servicio_id) values
   (pg_temp.u('a1'), pg_temp.u('b1')), (pg_temp.u('a2'), pg_temp.u('b2'));
-select (app.canjear_enlace(app.crear_enlace(pg_temp.u('b1'), 'kiosko'), pg_temp.u('d7'), null, null)).id;
+select (pg_temp.abrir_sin_persona(pg_temp.enlace_sin_persona(pg_temp.u('b1'), 'kiosko'), pg_temp.u('d7'), null, null)).id;
 grant execute on all functions in schema pg_temp to public;
 grant select, insert, update on k to authenticated;
 grant select on dias to authenticated;

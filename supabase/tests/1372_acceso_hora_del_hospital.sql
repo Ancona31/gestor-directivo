@@ -58,8 +58,8 @@ insert into auth.users (id, is_anonymous)
 insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, auth_user_id)
   select pg_temp.u('c' || n), pg_temp.u('a' || n), pg_temp.u('b' || n), 'jefe', 'Jefe Prueba ' || n, pg_temp.u('f' || n)
     from unnest(array['1', '2']) n;
-insert into privado.enlaces_acceso (id, servicio_id, unidad_id, ambito, token_hash)
-  select pg_temp.u('e' || n), pg_temp.u('b' || n), pg_temp.u('a' || n), 'kiosko', sha256(('kiosko-1372' || n)::bytea)
+insert into privado.enlaces_acceso (id, servicio_id, unidad_id, ambito, token_hash, revocado_en)
+  select pg_temp.u('e' || n), pg_temp.u('b' || n), pg_temp.u('a' || n), 'kiosko', sha256(('kiosko-1372' || n)::bytea), now()
     from unnest(array['1', '2']) n;
 insert into public.sesiones_dispositivo (id, servicio_id, unidad_id, ambito, enlace_id)
   select pg_temp.u('d' || n), pg_temp.u('b' || n), pg_temp.u('a' || n), 'kiosko', pg_temp.u('e' || n)

@@ -8,6 +8,7 @@
 --  5. Dos unidades: la vecina (residente y jefe) no ve ni toca. Datos ficticios.
 -- Dos a la vez, con conexiones reales: concurrencia_censo.sh, inciso e.
 begin;
+\ir lib/computadora_del_piso.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 
@@ -66,9 +67,9 @@ select pg_temp.u('d' || right(p.id::text, 2)), p.servicio_id, p.unidad_id,
   from public.personal p
  where p.id in (pg_temp.u('c01'), pg_temp.u('c04'), pg_temp.u('c05'), pg_temp.u('c06'), pg_temp.u('c11'), pg_temp.u('c14'));
 -- d07: enlace de solo lectura de quirófano. d08: enlace de grupo sin nombre elegido.
-create temp table tok as select app.crear_enlace(pg_temp.u('bb1'), 'quirofano') as q,
-                                app.crear_enlace(pg_temp.u('bb1'), 'personal') as p;
-select (app.canjear_enlace((select q from tok), pg_temp.u('d07'), null, null)).id;
+create temp table tok as select pg_temp.enlace_sin_persona(pg_temp.u('bb1'), 'quirofano') as q,
+                                app.crear_enlace_piso(pg_temp.u('bb1')) as p;
+select (pg_temp.abrir_sin_persona((select q from tok), pg_temp.u('d07'), null, null)).id;
 select (app.canjear_enlace((select p from tok), pg_temp.u('d08'), null, null)).id;
 
 create or replace function pg_temp.ingresar(clave uuid, nss text, via public.via_ingreso default 'consulta_externa',

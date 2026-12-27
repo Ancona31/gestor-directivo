@@ -11,6 +11,7 @@
 --    servicio de la sesión; la unidad vecina no ve el catálogo del servicio; kiosko y anon nada.
 -- 6. Nadie escribe los catálogos desde la app; la llave de cirugías a cat_cie9 si existe la columna.
 begin;
+\ir lib/computadora_del_piso.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 
@@ -673,12 +674,12 @@ insert into auth.users (id, is_anonymous) values
   ('00000000-0000-0000-0000-0000000880d1', true), ('00000000-0000-0000-0000-0000000880d2', true),
   ('00000000-0000-0000-0000-0000000880d3', true);
 create temp table tok as
-  select app.crear_enlace('00000000-0000-0000-0000-0000000880b1', 'personal') as a,
-         app.crear_enlace('00000000-0000-0000-0000-0000000880b2', 'personal') as b,
-         app.crear_enlace('00000000-0000-0000-0000-0000000880b1', 'kiosko') as k;
+  select app.crear_enlace_piso('00000000-0000-0000-0000-0000000880b1') as a,
+         app.crear_enlace_piso('00000000-0000-0000-0000-0000000880b2') as b,
+         pg_temp.enlace_sin_persona('00000000-0000-0000-0000-0000000880b1', 'kiosko') as k;
 select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-0000000880d1', null, null)).id;
 select (app.canjear_enlace((select b from tok), '00000000-0000-0000-0000-0000000880d2', null, null)).id;
-select (app.canjear_enlace((select k from tok), '00000000-0000-0000-0000-0000000880d3', null, null)).id;
+select (pg_temp.abrir_sin_persona((select k from tok), '00000000-0000-0000-0000-0000000880d3', null, null)).id;
 grant execute on all functions in schema pg_temp to public;
 
 set local role authenticated;

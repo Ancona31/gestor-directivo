@@ -71,8 +71,8 @@ insert into public.sesiones_dispositivo (id, servicio_id, unidad_id, ambito, per
                                          compartida, origen, recordado)
   select pg_temp.k(n), pg_temp.k(servicio), pg_temp.k(unidad), ambito, pg_temp.k('p-' || n), true, false, 'pin', true
     from quien where not cuenta;
-insert into privado.enlaces_acceso (id, servicio_id, unidad_id, ambito, token_hash)
-  select pg_temp.k('e-' || n), pg_temp.k('sa'), pg_temp.k('ua'), a, sha256(convert_to('1339-' || n, 'UTF8'))
+insert into privado.enlaces_acceso (id, servicio_id, unidad_id, ambito, token_hash, revocado_en)
+  select pg_temp.k('e-' || n), pg_temp.k('sa'), pg_temp.k('ua'), a, sha256(convert_to('1339-' || n, 'UTF8')), now()
     from (values ('sin-nombre', 'personal'::ambito_acceso), ('kiosko', 'kiosko'), ('pantalla', 'pantalla')) x(n, a);
 insert into public.sesiones_dispositivo (id, servicio_id, unidad_id, ambito, enlace_id, origen)
   select pg_temp.k(n), pg_temp.k('sa'), pg_temp.k('ua'), a, pg_temp.k('e-' || n), 'enlace'

@@ -11,6 +11,7 @@
 --    un servicio nuevo recibe sus sistemas.
 -- 5. Nada se borra ni se escribe directo; auditadas.
 begin;
+\ir lib/computadora_del_piso.sql
 -- bd-local.sh salta la siembra de fábrica para aligerar las demás pruebas; esta sí la necesita.
 set local app.sin_siembra_material = 'off';
 set constraints all immediate;
@@ -121,8 +122,8 @@ select (app.canjear_boleto(app.emitir_boleto(pg_temp.u('c4'), 'pin', pg_temp.eq(
 select (app.canjear_boleto(app.emitir_boleto(pg_temp.u('c2'), 'pin', pg_temp.eq('p1'), 'Tel p1', null), pg_temp.u('d2'), true, pg_temp.eq('p1'))).id;
 select (app.canjear_boleto(app.emitir_boleto(pg_temp.u('c7'), 'pin', pg_temp.eq('c7'), 'Tel c7', null), pg_temp.u('d7'), true, pg_temp.eq('c7'))).id;
 select (app.canjear_boleto(app.emitir_boleto(pg_temp.u('c8'), 'pin', pg_temp.eq('c8'), 'Tel c8', null), pg_temp.u('d9'), true, pg_temp.eq('c8'))).id;
-select (app.canjear_enlace(app.crear_enlace(pg_temp.u('b1'), 'quirofano'), pg_temp.u('d6'), null, null)).id;
-select (app.canjear_enlace(app.crear_enlace(pg_temp.u('b1'), 'kiosko'), pg_temp.u('d8'), null, null)).id;
+select (pg_temp.abrir_sin_persona(pg_temp.enlace_sin_persona(pg_temp.u('b1'), 'quirofano'), pg_temp.u('d6'), null, null)).id;
+select (pg_temp.abrir_sin_persona(pg_temp.enlace_sin_persona(pg_temp.u('b1'), 'kiosko'), pg_temp.u('d8'), null, null)).id;
 grant execute on all functions in schema pg_temp to public;
 
 -- ── 0. Privilegios, forma y siembra ────────────────────────────────────────────────────────────

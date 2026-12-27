@@ -10,6 +10,7 @@
 -- Dos unidades: la vecina no ve ni toca nada. Sin depender de la hora (el plazo de 10 min se
 -- prueba moviendo hacia atrás la hora de captura).
 begin;
+\ir lib/computadora_del_piso.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 
@@ -96,7 +97,7 @@ insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo) 
 insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado) values
   ('00000000-0000-0000-0000-0000000460c1', '00000000-0000-0000-0000-0000000460a1', '00000000-0000-0000-0000-0000000460b1', null, 'R2'),
   ('00000000-0000-0000-0000-0000000460c2', '00000000-0000-0000-0000-0000000460a1', '00000000-0000-0000-0000-0000000460b1', null, 'R3');
-create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-0000000460b1', 'personal') as a;
+create temp table tok as select app.crear_enlace_piso('00000000-0000-0000-0000-0000000460b1') as a;
 select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-0000000460d1', null, null)).id;
 -- pedido 98: el laboratorio que pidió quien valora se cumple con su resultado y su día, no con «Hecho».
 create or replace function pg_temp.cumplir_lab(p uuid) returns void language sql as $$
@@ -139,7 +140,7 @@ end $$;
 
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000460d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000460c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000460c1');
 
 -- ── 1. Interna pidió corregir la glucosa: la madre sigue viva y vuelve sola ─────
 do $$
@@ -317,12 +318,12 @@ begin
   lab := pg_temp.hijo(m, 'lab_especial');
   perform app.fn_pendiente_solicitar(lab);
 end $$;
-select app.declarar_personal('00000000-0000-0000-0000-0000000460c2');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000460c2');
 do $$
 begin
   assert pg_temp.error_de(format($q$select app.fn_deshacer_vuelta('%s')$q$, pg_temp.k('e_vuelta'))) like '42501:%';
 end $$;
-select app.declarar_personal('00000000-0000-0000-0000-0000000460c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000460c1');
 do $$
 declare r jsonb; m uuid := pg_temp.k('e_vpo');
 begin
@@ -344,7 +345,7 @@ update public.valoracion_vueltas set creado_en = creado_en - interval '11 minute
 alter table public.valoracion_vueltas enable trigger user;
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000460d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000460c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000460c1');
 do $$
 begin
   assert pg_temp.error_de(format($q$select app.fn_deshacer_vuelta('%s')$q$, pg_temp.k('e_vuelta2'))) like 'P0001:%';
@@ -394,7 +395,7 @@ begin
 end $$;
 
 -- ── 9. Un médico de base también contesta (1000; antes solo asignaba) ──────────────
-select app.declarar_personal('00000000-0000-0000-0000-0000000460c3');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000460c3');
 do $$
 declare r text;
 begin
@@ -407,7 +408,7 @@ begin
   end;
   assert r = 'contestó';
 end $$;
-select app.declarar_personal('00000000-0000-0000-0000-0000000460c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000460c1');
 
 -- ── 10. 0466: «Sin tiempo quirúrgico» ya no es motivo ────────────────────────────
 do $$
@@ -441,7 +442,7 @@ begin
 end $$;
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000460d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000460c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000460c1');
 do $$
 declare sec jsonb; b jsonb; d jsonb;
 begin

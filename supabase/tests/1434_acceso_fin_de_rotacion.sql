@@ -2,6 +2,7 @@
 -- del siguiente; sale solo de su guardia y de la lista; se reactiva a la misma persona y se deshace; con el reloj de cada
 -- hospital, sin ver ni tocar al vecino.
 begin;
+\ir lib/computadora_del_piso.sql
 \ir lib/acceso_dos_hospitales.sql
 alter table public.unidades disable trigger zona_de_mexico;
 alter table public.unidades disable trigger zona_fija;
@@ -261,7 +262,7 @@ begin
   for f in select n from pg_temp.formas loop
     perform pg_temp.soy('x');
     perform set_config('request.jwt.claim.sub', pg_temp.k('forma-' || f.n)::text, true);
-    assert pg_temp.falla(format('select app.declarar_personal(%L)', pg_temp.k('res-a2'))) ->> 'codigo' = '42501', f.n;
+    assert pg_temp.falla(format('select pg_temp.entrar_al_piso(%L)', pg_temp.k('res-a2'))) ->> 'codigo' = '42501', f.n;
     assert pg_temp.falla('select app.fn_quitar_mi_foto()') ->> 'codigo' = '42501', f.n;
   end loop;
   perform set_config('request.jwt.claim.sub', pg_temp.k('forma-vecina')::text, true);
@@ -271,13 +272,13 @@ begin
   update public.sesiones_dispositivo set personal_declarado_id = null where id = pg_temp.k('forma-equipo');
   set local role authenticated;
   perform set_config('request.jwt.claim.sub', pg_temp.k('forma-equipo')::text, true);
-  assert pg_temp.falla(format('select app.declarar_personal(%L)', pg_temp.k('res-a1'))) ->> 'codigo' = '42501';
-  assert pg_temp.falla(format('select app.declarar_personal(%L)', pg_temp.k('res-b1'))) ->> 'codigo' = '42501';
+  assert pg_temp.falla(format('select pg_temp.entrar_al_piso(%L)', pg_temp.k('res-a1'))) ->> 'codigo' = '42501';
+  assert pg_temp.falla(format('select pg_temp.entrar_al_piso(%L)', pg_temp.k('res-b1'))) ->> 'codigo' = '42501';
   -- Antes de su primer día, igual: ni sin dueño ni con su nombre.
   reset role;
   perform pg_temp.rota('a', h + 41, false);
   set local role authenticated;
-  assert pg_temp.falla(format('select app.declarar_personal(%L)', pg_temp.k('res-a1'))) ->> 'codigo' = '42501';
+  assert pg_temp.falla(format('select pg_temp.entrar_al_piso(%L)', pg_temp.k('res-a1'))) ->> 'codigo' = '42501';
   reset role;
   update public.sesiones_dispositivo set personal_declarado_id = pg_temp.k('res-a1') where id = pg_temp.k('forma-equipo');
   set local role authenticated;

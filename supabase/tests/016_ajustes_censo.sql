@@ -3,6 +3,7 @@
 -- defunción, campos nuevos del ingreso y su auditoría.
 -- La concurrencia del rol está en concurrencia_clinico.sh f).
 begin;
+\ir lib/computadora_del_piso.sql
 set constraints all immediate;  -- encadena la auditoría en cada sentencia para poder verificarla
 -- Alta de personal en dos sentencias (persona y datos propios): se comprueba al confirmar (0171).
 set constraints public.datos_propios deferred;
@@ -134,13 +135,13 @@ insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula,
   ('00000000-0000-0000-0000-000000000201', '00000000-0000-0000-0000-0000000000a2', '00000000-0000-0000-0000-0000000000b2', '99000201', null, 1);
 
 -- d1 y d3 personal A (d3 declara a un médico de base) · d2 personal B · d4 quirófano A
-create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-0000000000b1', 'personal') as a,
-                                app.crear_enlace('00000000-0000-0000-0000-0000000000b2', 'personal') as b,
-                                app.crear_enlace('00000000-0000-0000-0000-0000000000b1', 'quirofano') as q;
+create temp table tok as select app.crear_enlace_piso('00000000-0000-0000-0000-0000000000b1') as a,
+                                app.crear_enlace_piso('00000000-0000-0000-0000-0000000000b2') as b,
+                                pg_temp.enlace_sin_persona('00000000-0000-0000-0000-0000000000b1', 'quirofano') as q;
 select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-0000000000d1', null, null)).id;
 select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-0000000000d3', null, null)).id;
 select (app.canjear_enlace((select b from tok), '00000000-0000-0000-0000-0000000000d2', null, null)).id;
-select (app.canjear_enlace((select q from tok), '00000000-0000-0000-0000-0000000000d4', null, null)).id;
+select (pg_temp.abrir_sin_persona((select q from tok), '00000000-0000-0000-0000-0000000000d4', null, null)).id;
 
 -- Las ayudas de pg_temp para los roles suplantados (0015 quita EXECUTE por omisión)
 -- 0251: app.fn_egresar ya no existe; se egresa por app.fn_egresar_censo (la de la app) y se
@@ -195,7 +196,7 @@ select pg_temp.debe_fallar(
 -- ── Ingreso desde el personal de A ─────────────────────────────────────────────
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000000d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000000c3');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000000c3');
 do $$
 declare r jsonb; r2 jsonb;
 begin
@@ -317,7 +318,7 @@ begin
     'un residente no es médico tratante';
 end $$;
 select pg_temp.como('00000000-0000-0000-0000-0000000000d3');
-select app.declarar_personal('00000000-0000-0000-0000-000000000104');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-000000000104');
 do $$
 declare r jsonb;
 begin
@@ -365,7 +366,7 @@ select pg_temp.debe_fallar(
   'el personal no registra ausencias');
 -- Otro servicio: su rol es aparte y no ve ausencias de A
 select pg_temp.como('00000000-0000-0000-0000-0000000000d2');
-select app.declarar_personal('00000000-0000-0000-0000-000000000201');  -- 0252: captura con nombre
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-000000000201');  -- 0252: captura con nombre
 do $$
 begin
   assert (select count(*) from public.ausentismos) = 0;
@@ -555,10 +556,9 @@ set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000000d4');
 do $$
 begin
-  -- 0270: el quirófano (sin nombre) sabe quién está ausente, sin el motivo; la fila no la lee.
+  -- 1611: un equipo de quirófano sin persona, no sabe ni quién está ausente.
   assert (select count(*) from public.ausentismos) = 0, 'quirófano no lee la fila';
-  assert (select count(*) from app.ausentes(app.fecha_merida(now()), app.fecha_merida(now())) x
-           where x.motivo is null) = 1, 'quirófano ve que está ausente, sin el motivo';
+  assert pg_temp.error_de('select app.ausentes(app.fecha_merida(now()), app.fecha_merida(now()))') like '42501:%', 'quirófano';
   assert (select count(*) from public.rol_tratante) = 0, 'quirófano no ve el puntero';
 end $$;
 select pg_temp.como('00000000-0000-0000-0000-0000000000f2');

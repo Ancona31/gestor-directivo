@@ -11,6 +11,7 @@
 --   como estaba. Cierra sesiones inactivas o vencidas, revoca enlaces de quien ya no tiene acceso
 --   y avisa del fin de una rotación próxima, cada cosa en su servicio.
 begin;
+\ir lib/computadora_del_piso.sql
 -- Las unidades de esta prueba viven en zonas lejanas, fuera de las de México (1352).
 drop trigger if exists zona_de_mexico on public.unidades;
 set constraints all immediate;
@@ -80,11 +81,11 @@ create temp table tok as
          app.crear_enlace_persona(pg_temp.u('c8')) as c8,
          app.crear_enlace_persona(pg_temp.u('c7')) as c7,
          app.crear_enlace_piso(pg_temp.u('b1')) as piso_a,
-         app.crear_enlace(pg_temp.u('b1'), 'quirofano') as quirofano_a;
+         pg_temp.enlace_sin_persona(pg_temp.u('b1'), 'quirofano') as quirofano_a;
 select (app.canjear_enlace((select c1 from tok), pg_temp.u('d1'), 'Tel 1', null)).id;
 select (app.canjear_enlace((select c1 from tok), pg_temp.u('d2'), 'Tel 2', null)).id;
 select (app.canjear_enlace((select piso_a from tok), pg_temp.u('d3'), 'Piso', null)).id;
-select (app.canjear_enlace((select quirofano_a from tok), pg_temp.u('d4'), 'Quirófano', null)).id;
+select (pg_temp.abrir_sin_persona((select quirofano_a from tok), pg_temp.u('d4'), 'Quirófano', null)).id;
 select (app.canjear_enlace((select c8 from tok), pg_temp.u('d8'), 'Tel B', null)).id;
 select (app.canjear_enlace((select c7 from tok), pg_temp.u('d7'), 'Tel C', null)).id;
 grant execute on all functions in schema pg_temp to public;
@@ -163,7 +164,7 @@ end $$;
 -- El dispositivo de quirófano de A elige a c1.
 set local role authenticated;
 select pg_temp.como(pg_temp.u('d4'));
-select app.declarar_personal(pg_temp.u('c1'));
+select pg_temp.entrar_al_piso(pg_temp.u('c1'));
 reset role;
 
 -- ── 2. Revocar la sesión anterior: solo del mismo servicio ─────────────────────

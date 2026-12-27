@@ -2,6 +2,7 @@
 -- personal por el jefe, días quirúrgicos y de consulta, orden del rol, ausentes fuera del rol,
 -- "quién sigue" igual que la asignación real, cierre de dispositivos de una persona y RLS cruzada.
 begin;
+\ir lib/computadora_del_piso.sql
 set constraints all immediate;
 -- Alta de personal en dos sentencias (persona y datos propios): se comprueba al confirmar (0171).
 set constraints public.datos_propios deferred;
@@ -194,7 +195,7 @@ values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000
         '00000000-0000-0000-0000-000000000101', 'vacaciones',
         app.fecha_merida(now()) - 1, app.fecha_merida(now()) + 10);
 select pg_temp.como('00000000-0000-0000-0000-0000000000d1');
-select app.declarar_personal((select id from public.personal where nombre_completo = 'Residente Prueba'));
+select pg_temp.entrar_al_piso((select id from public.personal where nombre_completo = 'Residente Prueba'));
 do $$
 declare
   previsto text;
@@ -247,7 +248,7 @@ select pg_temp.debe_fallar(
 
 -- ── Cerrar los dispositivos de una persona ─────────────────────────────────────
 select pg_temp.como('00000000-0000-0000-0000-0000000000d2');
-select app.declarar_personal((select id from public.personal where nombre_completo = 'Residente Prueba'));
+select pg_temp.entrar_al_piso((select id from public.personal where nombre_completo = 'Residente Prueba'));
 select pg_temp.como('00000000-0000-0000-0000-0000000000f1');
 do $$
 begin

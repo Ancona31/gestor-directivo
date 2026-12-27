@@ -2,6 +2,7 @@
 -- adjunto no recibe su miniatura; verla se registra como «miniatura» y no como «ver»; anulado, deja de entregarse;
 -- solo el servidor las guarda y no cuentan para el tope de archivos.
 begin;
+\ir lib/computadora_del_piso.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 
@@ -64,13 +65,12 @@ do $$
 declare n int; v_ambito text;
 begin
   for n in 1..3 loop
-    perform app.canjear_enlace(app.crear_enlace(('00000000-0000-0000-0000-0000001304b' || n)::uuid, 'personal'),
+    perform app.canjear_enlace(app.crear_enlace_piso(('00000000-0000-0000-0000-0000001304b' || n)::uuid),
                                ('00000000-0000-0000-0000-0000001304d' || n)::uuid, null, null);
-    update public.sesiones_dispositivo
-       set personal_declarado_id = ('00000000-0000-0000-0000-0000001304c' || n)::uuid
-     where id = ('00000000-0000-0000-0000-0000001304d' || n)::uuid;
+    perform pg_temp.entrar_al_piso(('00000000-0000-0000-0000-0000001304c' || n)::uuid,
+                                   ('00000000-0000-0000-0000-0000001304d' || n)::uuid);
   end loop;
-  perform app.canjear_enlace(app.crear_enlace('00000000-0000-0000-0000-0000001304b1', 'quirofano'),
+  perform pg_temp.abrir_sin_persona(pg_temp.enlace_sin_persona('00000000-0000-0000-0000-0000001304b1', 'quirofano'),
                              '00000000-0000-0000-0000-0000001304d4', null, null);
   -- La colegiada y el proveedor: la misma sesión de dispositivo con su ámbito, sin pasar por su registro.
   set local session_replication_role = replica;
@@ -182,7 +182,7 @@ begin
   assert pg_temp.lecturas('foto1', 'miniatura') = 3, 'residente (2) y jefe (1); los vecinos no la tocaron';
   -- Quirófano, colegiada, proveedor y sin sesión: nada.
   perform pg_temp.como('00000000-0000-0000-0000-0000001304d4');
-  assert app.ambito() = 'quirofano' and pg_temp.error_de('select pg_temp.recibe()') like '42501:%', 'quirófano';
+  assert app.ambito() is null and pg_temp.error_de('select pg_temp.recibe()') like '42501:%', 'quirófano';
   perform pg_temp.como('00000000-0000-0000-0000-0000001304d5');
   assert (app.sesion()).ambito = 'colegiada' and pg_temp.error_de('select pg_temp.recibe()') like '42501:%', 'colegiada';
   perform pg_temp.como('00000000-0000-0000-0000-0000001304d6');

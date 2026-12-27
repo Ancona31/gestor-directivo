@@ -5,6 +5,7 @@
 -- servicio y no con lo de la vecina; y que la vecina no recibe nada.
 -- En Postgres pelado se usa el mismo sustituto de Realtime que 590 (se va con el rollback).
 begin;
+\ir lib/computadora_del_piso.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 
@@ -72,8 +73,8 @@ insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo) 
 insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado)
 select p.id, p.unidad_id, p.servicio_id, null, 'R2' from public.personal p
  where p.id::text like '00000000-0000-0000-0000-0000000690c%';
-create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-0000000690b1', 'personal') as a,
-                                app.crear_enlace('00000000-0000-0000-0000-0000000690b2', 'personal') as b;
+create temp table tok as select app.crear_enlace_piso('00000000-0000-0000-0000-0000000690b1') as a,
+                                app.crear_enlace_piso('00000000-0000-0000-0000-0000000690b2') as b;
 select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-0000000690d1', null, null)).id;
 select (app.canjear_enlace((select b from tok), '00000000-0000-0000-0000-0000000690d9', null, null)).id;
 create temp table huellas (quien text primary key, v text);
@@ -137,9 +138,9 @@ end $$;
 -- Sesiones.
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000690d9');
-select app.declarar_personal('00000000-0000-0000-0000-0000000690c9');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000690c9');
 select pg_temp.como('00000000-0000-0000-0000-0000000690d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000690c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000690c1');
 
 -- Res Uno ingresa a dos pacientes; la vecina a uno.
 select pg_temp.nueva_tx();

@@ -8,6 +8,7 @@
 -- · No la leen: sin sesión, kiosko y proveedor.
 -- · La colegiada vecina solo gana el catálogo global: nada de la colegiada ni de las cirugías de A.
 begin;
+\ir lib/computadora_del_piso.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 
@@ -64,8 +65,8 @@ insert into public.sesiones_dispositivo (id, servicio_id, unidad_id, ambito, per
   (pg_temp.u('dd'), pg_temp.u('b2'), pg_temp.u('a2'), 'colegiada', pg_temp.u('cf'), true, false, 'pin', true),
   (pg_temp.u('db'), pg_temp.u('b1'), pg_temp.u('a1'), 'proveedor', pg_temp.u('cb'), true, false, 'pin', true);
 -- Kiosko y quirófano de A, por enlace.
-select (app.canjear_enlace(app.crear_enlace(pg_temp.u('b1'), 'kiosko'), pg_temp.u('d7'), null, null)).id;
-select (app.canjear_enlace(app.crear_enlace(pg_temp.u('b1'), 'quirofano'), pg_temp.u('d8'), null, null)).id;
+select (pg_temp.abrir_sin_persona(pg_temp.enlace_sin_persona(pg_temp.u('b1'), 'kiosko'), pg_temp.u('d7'), null, null)).id;
+select (pg_temp.abrir_sin_persona(pg_temp.enlace_sin_persona(pg_temp.u('b1'), 'quirofano'), pg_temp.u('d8'), null, null)).id;
 -- Una cirugía de A: la colegiada vecina no la ve.
 insert into public.pacientes (id, unidad_id, servicio_id, nss, agregado, nombre_completo) values
   (pg_temp.u('71'), pg_temp.u('a1'), pg_temp.u('b3'), app.normalizar_nss('9800000013'), '1M1990OR', 'Externa Uno 1120');

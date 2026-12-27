@@ -9,6 +9,7 @@
 -- cualquier hora en que se corra. La suplencia de jefatura cubre de H−1 a H+2 (hoy en Mérida es H
 -- o H+1).
 begin;
+\ir lib/computadora_del_piso.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 
@@ -132,14 +133,14 @@ create temp table enl as select
   app.crear_enlace_persona('00000000-0000-0000-0000-0000000270e1') as res_uno,
   app.crear_enlace_persona('00000000-0000-0000-0000-0000000270e2') as res_dos,
   app.crear_enlace_piso('00000000-0000-0000-0000-0000000270b1') as piso,
-  app.crear_enlace('00000000-0000-0000-0000-0000000270b1', 'quirofano') as quirofano,
+  pg_temp.enlace_sin_persona('00000000-0000-0000-0000-0000000270b1', 'quirofano') as quirofano,
   app.crear_enlace_persona('00000000-0000-0000-0000-0000000270c4') as base_ausente,
   app.crear_enlace_persona('00000000-0000-0000-0000-0000000270e9') as vecino;
 select (app.canjear_enlace((select base_mira from enl), '00000000-0000-0000-0000-0000000270d1', null, null)).id;
 select (app.canjear_enlace((select res_uno from enl), '00000000-0000-0000-0000-0000000270d2', null, null)).id;
 select (app.canjear_enlace((select res_dos from enl), '00000000-0000-0000-0000-0000000270d3', null, null)).id;
 select (app.canjear_enlace((select piso from enl), '00000000-0000-0000-0000-0000000270d4', null, null)).id;
-select (app.canjear_enlace((select quirofano from enl), '00000000-0000-0000-0000-0000000270d5', null, null)).id;
+select (pg_temp.abrir_sin_persona((select quirofano from enl), '00000000-0000-0000-0000-0000000270d5', null, null)).id;
 select (app.canjear_enlace((select base_ausente from enl), '00000000-0000-0000-0000-0000000270d6', null, null)).id;
 select (app.canjear_enlace((select vecino from enl), '00000000-0000-0000-0000-0000000270d7', null, null)).id;
 grant execute on all functions in schema pg_temp to public;
@@ -335,16 +336,16 @@ end $$;
 select pg_temp.debe_fallar($q$select app.guardia_en(now())$q$, 'bloqueada de nuevo: sin guardia');
 reset role;
 
--- ── 7. Quirófano del servicio (sin nombre): solo «ausente» ─────────────────────
+-- ── 7. Un equipo de quirófano sin persona (1611): nada ───────────────
 select pg_temp.como('00000000-0000-0000-0000-0000000270d5');
 set local role authenticated;
 do $$
 begin
-  assert app.ambito() = 'quirofano';
-  assert pg_temp.motivos_guardia() = '{"Res Uno": null, "Res Dos": null}', 'quirófano guardia';
+  assert app.ambito() is null and app.sesion() is null;
   assert not exists (select from public.ausentismos), 'quirófano tabla';
-  assert pg_temp.ausentes() = '{"Res Uno": null, "Res Dos": null, "Dr. Base Ausente": null}';
 end $$;
+select pg_temp.debe_fallar('select pg_temp.motivos_guardia()', 'quirófano guardia');
+select pg_temp.debe_fallar('select pg_temp.ausentes()', 'quirófano ausentes');
 select pg_temp.debe_fallar($q$select app.tablero_servicio(current_date, current_date)$q$, 'quirófano compartido: sin tablero');
 reset role;
 
