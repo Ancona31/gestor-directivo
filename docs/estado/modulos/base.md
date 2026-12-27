@@ -83,11 +83,11 @@ Reparto confirmado por el Project Manager el 24-dic. `P` = `src/app/(personal)`,
 - **Trampa:** una prueba que siembra con `now()` puede pasar solo a cierta hora. Se comprueba con un Postgres aparte bajo `libfaketimeMT` (`FAKETIME=+13h`).
 - **321, número final 1407** (PM, 01:22): ya preparado con develop (310 y 305) en la carpeta `menores`, commit local be1afcb45, sin subir. Al avisar el PM que entró el 302 (1406): unir develop, ajustar la 1487 (`sin_servicio` = lo de develop + 2), correr 1392, 1486 y 1487, subir una sola vez y poner el cuerpo (`cuerpomenores.md`).
 - **Revisiones hechas:** 322 unido; 324 (28e4ce5e, Acceso) pasa. El 321 local ya trae el 322.
-- **314 pasa con Rendimiento** (en vivo, 123 de 123); reportado al PM a las 02:15, falta que lo una. Sus menores:
-  - **En curso, PR chico aparte** (rama `base/menor-programar-una-vez`, sale del 314, carpeta `direccion`): en Mi servicio, cancelar la que llegó con `?programar=`, visitar 3 pantallas y volver la toma otra vez. Causa: la página guardada se leyó con `?programar=` y al montarse de nuevo la vuelve a tomar. Arreglo: `yaSeQuito(dato, valor)` en `direccion-propia.ts` (la barra lleva una dirección puesta por la pantalla, y la leída sí traía el dato), consultado una sola vez en `MiServicioConectado`; más abajo no sirve, porque en teléfono Mi servicio se monta dos veces. Falta: prueba unitaria y de navegador.
-  - **De Quirófano, avisado al PM, no tocar:** la mesa en Día o Todos, Mes y «atrás» deja la barra distinta de lo que se ve; en Oficial, la barra dice un día y se ve otro al volver.
-  - **Solo anotado:** con «atrás/adelante» cada 30 ms la dirección a veces pierde un dato (`sanar`).
-- **Navegador local:** la base 56322 sigue en la 1395 y Docker está apagado (el equipo se reinició). Para probar develop faltan la 1399 y la 1403.
+- **314, unido.** Sus menores:
+  - **PR 333** (`base/menor-programar-una-vez`, eeb47d66, carpeta `direccion`): lo cancelado en Mi servicio no se vuelve a tomar con «atrás». Lo revisa Rendimiento.
+  - **De Quirófano, no tocar** (PM): en la mesa y en Oficial la barra dice una cosa y se ve otra. **Solo anotado:** «atrás/adelante» cada 30 ms.
+- **Trampa:** las pruebas de navegador corren lo compilado (`next start`): `npm run build` antes de cada una.
+- **Navegador local:** la base 56322 sigue en la 1395 y Docker ya está encendido. Para probar develop faltan la 1399 y la 1403.
 - **Menores de teléfono del 309, solo anotados:** con el menú de la píldora abierto, «Atrás» cambia la pantalla y el menú se queda encima; cada `refresh()` suma consultas de la barra.
 - **«Marcar grave»** pierde lo escrito al ir y volver con «atrás»: ya venía; el PM lo pasa a Piso.
 - **Regla de Ángel:** para unir bastan `cambios`, `guardas`, `verificar` y, con SQL, `base-de-datos` en verde, más la revisión. Las grandes corren de noche: no esperarlas; las de navegador de lo tocado, en local.
