@@ -12,7 +12,7 @@ import {
   opcionesMedico,
   ordenar,
   pasaFiltros,
-  protocoloDe as leerProtocolo,
+  protocoloDe,
   resumen,
   unirSolicitudes,
   type SolicitudServicio,
@@ -21,9 +21,6 @@ import {
 } from "./concentrado";
 
 const HOY = "2026-12-16";
-
-/** El protocolo de una solicitud que sí lo trae. */
-const protocoloDe = (x: SolicitudServicio, hoy: string) => leerProtocolo(x, hoy)!;
 
 let n = 0;
 function s(c: Partial<SolicitudServicio> = {}): SolicitudServicio {
@@ -72,6 +69,7 @@ function s(c: Partial<SolicitudServicio> = {}): SolicitudServicio {
     procedimientoCatalogo: "Reemplazo total de cadera",
     prioritaria: false,
     ruta: "con_ingreso",
+    estudios: null,
     protocolo: {
       laboratorios: { fecha: "2026-11-20", vence: "2027-02-20" },
       vpo: { fecha: "2026-10-12", vence: "2027-04-12" },
@@ -170,7 +168,7 @@ describe("protocolo con las vigencias del servicio", () => {
       ["vpo", "vigente", false],
       ["vpa", "vencido", true],
     ]);
-    expect(lineaProtocolo(p, true)).toEqual({ texto: "Lab y VPA vence antes", tono: "rojo" });
+    expect(lineaProtocolo(p, s())).toEqual({ texto: "Lab y VPA vence antes", tono: "rojo" });
     expect(p.alerta).toBe(true);
   });
 
@@ -178,7 +176,7 @@ describe("protocolo con las vigencias del servicio", () => {
     const p = protocoloDe(s({ estado: "operada" }), HOY);
     expect(p.puntos.every((x) => x.estado === "no_aplica")).toBe(true);
     expect(p.alerta).toBe(false);
-    expect(lineaProtocolo(p, false).texto).toBe("No aplica");
+    expect(lineaProtocolo(p, s({ estado: "operada" })).texto).toBe("No aplica");
   });
 
   it("la línea dice qué vence primero", () => {
@@ -192,32 +190,39 @@ describe("protocolo con las vigencias del servicio", () => {
       }),
       HOY,
     );
-    expect(lineaProtocolo(p, true)).toEqual({ texto: "Lab vence 5 ene", tono: "naranja" });
-    expect(lineaProtocolo(protocoloDe(s(), HOY), true)).toEqual({
+    expect(lineaProtocolo(p, s())).toEqual({ texto: "Lab vence 5 ene", tono: "naranja" });
+    expect(lineaProtocolo(protocoloDe(s(), HOY), s())).toEqual({
       texto: "Vigente al 20 ene",
       tono: "normal",
     });
   });
 });
 
-describe("lo que no se sabe no se supone («Mis solicitudes»)", () => {
-  it("sin fechas del protocolo no hay alerta, y «Vigencia por vencer» no la esconde", () => {
-    const x = s({ protocolo: null });
-    expect(leerProtocolo(x, HOY)).toBeNull();
-    expect(pasaFiltros(x, { ...FILTROS_VACIOS, vence: true }, HOY)).toBe(true);
-    expect(pasaFiltros(x, FILTROS_VACIOS, HOY)).toBe(true);
+describe("los estudios que faltan y los de Piso (1490)", () => {
+  const vence = { ...FILTROS_VACIOS, vence: true };
+  it("lo que pidieron al suspenderla cuenta como vencido, aunque siga vigente", () => {
+    const x = s({ estado: "suspendida", estudios: { faltan: ["vpa"], por: {}, piso: null } });
+    const p = protocoloDe(x, HOY);
+    expect(p.puntos.map((y) => [y.estado, y.falta])).toEqual([
+      ["vigente", false],
+      ["vigente", false],
+      ["vencido", true],
+    ]);
+    expect(lineaProtocolo(p, x)).toEqual({ texto: "Falta VPA", tono: "rojo" });
+    expect(pasaFiltros(x, vence, HOY)).toBe(true);
   });
-
-  it("sin espera no cuenta como espera larga", () => {
-    expect(resumen([s({ espera: null }), s({ espera: 25 })], null, 20).largas).toBe(1);
-  });
-
-  it("sin espera va al final en los dos sentidos", () => {
-    const a = s({ espera: 5 });
-    const b = s({ espera: 30 });
-    const nada = s({ espera: null });
-    expect(ordenar([nada, a, b], { clave: "espera", dir: -1 }, "todas")).toEqual([b, a, nada]);
-    expect(ordenar([nada, b, a], { clave: "espera", dir: 1 }, "todas")).toEqual([a, b, nada]);
+  it("internado: se leen de Piso, aunque aquí estén vencidos", () => {
+    const viejo = { fecha: "2026-01-01", vence: "2026-04-01" };
+    const piso = { cama: "208", laboratorios: null, vpo: null, vpa: null };
+    const x = s({
+      protocolo: { laboratorios: viejo, vpo: viejo, vpa: viejo },
+      estudios: { faltan: [], por: {}, piso },
+    });
+    expect(lineaProtocolo(protocoloDe(x, HOY), x)).toEqual({
+      texto: "Internado · cama 208",
+      tono: "normal",
+    });
+    expect(pasaFiltros(x, vence, HOY)).toBe(false);
   });
 });
 

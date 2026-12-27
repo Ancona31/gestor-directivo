@@ -327,7 +327,7 @@ function HojaDetalle({
       tamano="mediano"
       acciones={estudios.hayAlgo ? <BarraGuardar e={estudios} /> : undefined}
     >
-      <div className="flex flex-col gap-5 pb-4">
+      <div className="flex flex-col gap-5 pb-4" data-detalle-solicitud="">
         {esActiva(s) ? <PanelEstudios e={estudios} /> : null}
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-subencabezado">
           <dt className="text-texto-secundario">Estado</dt>

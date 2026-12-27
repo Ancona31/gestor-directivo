@@ -671,7 +671,7 @@ export function PanelEstudios({ e }: { e: E }) {
   const pidieron = e.puntos.some((x) => x.falta);
   const cama = e.piso?.cama;
   return (
-    <section className="me-panel" aria-label="Estudios" data-detalle-solicitud="">
+    <section className="me-panel" aria-label="Estudios">
       <AvisoEstudios e={e} />
       <div>
         <h3 className="me-h">{urgen || nota ? "Necesita algo de ti" : "Estudios"}</h3>

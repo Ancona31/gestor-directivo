@@ -34,6 +34,15 @@ describe("casos de uso de Quirófano con un cliente recibido", () => {
     expect(rpc).not.toHaveBeenCalled();
   });
 
+  it("suspender manda los estudios que faltan, solo si se marcaron", async () => {
+    rpc.mockResolvedValue({ data: { causa_texto: "x" }, error: null });
+    const d = { tipo: "suspendida", causa: "falta_insumos", detalle: null, queFalta: null } as const;
+    await noRealizada(cliente, ID, { ...d, faltan: ["vpa", "laboratorios"] }, "mano", CLAVE);
+    expect(rpc.mock.lastCall?.[1]).toMatchObject({ p_faltan: ["laboratorios", "vpa"] });
+    await noRealizada(cliente, ID, { ...d, faltan: [] }, "mano", CLAVE);
+    expect(rpc.mock.lastCall?.[1]).not.toHaveProperty("p_faltan");
+  });
+
   it("cerrar llama a la base sin unidad ni servicio y traduce la respuesta", async () => {
     rpc.mockResolvedValueOnce({ data: { tardio: true, material: 2, sale: "alta" }, error: null });
     const r = await cerrarCirugia(cliente, ID, { material: [] } as never, "qr", CLAVE);

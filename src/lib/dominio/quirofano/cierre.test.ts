@@ -187,8 +187,22 @@ describe("formulario de cierre", () => {
     expect(faltan({ ...e, tipo: "suspendida", causa: "falta_insumos" })).toEqual([]);
     expect(faltan({ ...e, tipo: "cancelada", causa: "negativa_paciente" })).toEqual([]);
     expect(
-      datosNoRealizada({ ...e, tipo: "suspendida", causa: "falta_insumos", nota: " brocas " }),
-    ).toEqual({ tipo: "suspendida", causa: "falta_insumos", detalle: null, queFalta: "brocas" });
+      datosNoRealizada({
+        ...e,
+        tipo: "suspendida",
+        causa: "falta_insumos",
+        nota: " brocas ",
+        faltan: ["vpa"],
+      }),
+    ).toEqual({
+      tipo: "suspendida",
+      causa: "falta_insumos",
+      detalle: null,
+      queFalta: "brocas",
+      faltan: ["vpa"],
+    });
+    // Si se cambió a cancelada, lo marcado no se manda: ya no se reprograma.
+    expect(datosNoRealizada({ ...e, tipo: "cancelada", faltan: ["vpa"] }).faltan).toEqual([]);
   });
 
   it("Hb de control solo si pasa de 100 ml", () => {

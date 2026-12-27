@@ -15,6 +15,7 @@ import type {
 } from "@/lib/dominio/plantilla";
 import type { EntregasNoHechasMes } from "@/lib/dominio/tablero";
 import type { SesionJefe } from "./comun";
+import { RUTA_QUIROFANO } from "@/lib/navegacion/bloques";
 
 /**
  * Lectores de la jefatura sin Next (docs/auditoria-arquitectura.md §6, punto 5): guardias, rol,
@@ -615,7 +616,7 @@ export interface AvisosAcceso {
 export const RUTA_DISPOSITIVOS = "/jefatura/dispositivos";
 
 /** Avisos automáticos que no son de acceso (0083): no van al tablero ni al número del engrane. */
-const TIPOS_NO_ACCESO = new Set(["egreso_alta"]);
+const TIPOS_NO_ACCESO = new Set(["egreso_alta", "externa_completa"]);
 
 /**
  * La bandeja del registro con enlace (app.solicitudes_de_mi_servicio, 1004): pendientes y no
@@ -648,7 +649,14 @@ export async function leerAvisosAcceso(
   const avisos = todos.filter((a) => !TIPOS_NO_ACCESO.has(a.tipo));
   const otros = todos
     .filter((a) => TIPOS_NO_ACCESO.has(a.tipo))
-    .map((a): AvisoAcceso => ({ ...a, accion: null }));
+    .map((a): AvisoAcceso => ({
+      ...a,
+      // Una suspendida que ya tiene sus estudios (1490): el tablero la abre tomada.
+      accion:
+        a.tipo === "externa_completa" && a.recursoId
+          ? { tipo: "revisar", href: `${RUTA_QUIROFANO}?programar=${a.recursoId}` }
+          : null,
+    }));
   const nombres = new Map((personal.data ?? []).map((p) => [p.id, p.nombre_completo]));
   const bloqueados = (pines.data ?? []).map((b) => ({
     personaId: b.personal_id,

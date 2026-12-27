@@ -77,6 +77,7 @@ import {
   type ResultadoPosquirurgicoEstado,
 } from "./ResultadoPosquirurgico";
 import "./cierre.css";
+import { NOMBRE_PUNTO, PUNTOS_PROTOCOLO } from "@/lib/dominio/quirofano/vigencias";
 
 /**
  * Cierre de una cirugía (quirofano-dia.md §3 y §4; maqueta «Cierre por QR»): el mismo formulario
@@ -296,7 +297,13 @@ export function FormularioCierre({
       const d = datosNoRealizada(e);
       const r = await noRealizadaAccion(
         c.cirugia_id,
-        { tipo: d.tipo!, causa: d.causa!, detalle: d.detalle, queFalta: d.queFalta },
+        {
+          tipo: d.tipo!,
+          causa: d.causa!,
+          detalle: d.detalle,
+          queFalta: d.queFalta,
+          faltan: d.faltan,
+        },
         via,
         clave.current,
       ).catch(fallaDeAccionCallada);
@@ -923,6 +930,30 @@ export function FormularioCierre({
 
           {e.tipo ? (
             <Pregunta titulo="Nota" nota="opcional">
+              {e.tipo === "suspendida" && c.origen === "externa" && !c.internado ? (
+                <div className="cz-ml mb-2" role="group" aria-label="Estudios que faltan">
+                  {PUNTOS_PROTOCOLO.map((k) => (
+                    <button
+                      key={k}
+                      type="button"
+                      className="cz-op"
+                      aria-pressed={e.faltan.includes(k)}
+                      data-falta-estudio={k}
+                      onClick={() =>
+                        cambiar((x) => ({
+                          ...x,
+                          faltan: x.faltan.includes(k)
+                            ? x.faltan.filter((y) => y !== k)
+                            : [...x.faltan, k],
+                        }))
+                      }
+                    >
+                      <span className="cz-ck" aria-hidden="true" />
+                      {NOMBRE_PUNTO[k]}
+                    </button>
+                  ))}
+                </div>
+              ) : null}
               <textarea
                 className="cz-ta"
                 value={e.nota}

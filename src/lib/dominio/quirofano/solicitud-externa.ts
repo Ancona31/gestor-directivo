@@ -412,17 +412,7 @@ export function pacienteDeColaExterna(f: FilaColaExterna): PacienteCola {
   };
 }
 
-// ── Mis solicitudes (`app.mis_solicitudes`) ────────────────────────────────────────────────────
-
-export type EstadoSolicitud = "en_cola" | "programada" | "suspendida" | "realizada" | "cancelada";
-
-export const ETIQUETA_ESTADO_SOLICITUD: Record<EstadoSolicitud, string> = {
-  en_cola: "En cola",
-  programada: "Programada",
-  suspendida: "Suspendida",
-  realizada: "Operada",
-  cancelada: "Cancelada",
-};
+// ── Mis solicitudes ────────────────────────────────────────────────────
 
 /** «En la cola desde el 3 de diciembre · espera 5 de 20 días hábiles». */
 export function textoEnCola(enviadaEl: string, espera: number, umbral: number): string {

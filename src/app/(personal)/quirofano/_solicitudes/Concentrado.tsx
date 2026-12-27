@@ -676,6 +676,7 @@ export function Concentrado({
                 aria-label="Detalle de la solicitud"
                 data-abierto={seleccion && !enHoja ? "" : undefined}
                 data-detalle=""
+                data-detalle-solicitud={mias && seleccion && !enHoja ? "" : undefined}
                 inert={!seleccion || enHoja}
               >
                 {seleccion && !enHoja ? (
