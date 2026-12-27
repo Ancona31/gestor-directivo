@@ -10,6 +10,7 @@ import {
   inicialesDe,
   lineaDeGrupo,
   textoPeriodoDelRelevo,
+  textosPorRecibir,
   ventanaDeEntrega,
   type PacienteConPendientes,
 } from "./entrega";
@@ -21,6 +22,19 @@ import {
 const CORTE_RELEVO = "2026-12-03T13:00:00Z"; // 07:00 de pared
 const LIMITE_0900 = "2026-12-03T15:00:00Z"; // 09:00 de pared (una hora de corte que eligió el jefe)
 const en = (iso: string) => new Date(iso);
+
+describe("la otra entrega que le hicieron a su guardia (1403)", () => {
+  it("dice quién la entregó, a qué hora y de qué guardia es", () => {
+    const e = { corte: "2026-12-26", entrega: { nombre: "C" }, recibe: { nombre: "A" } };
+    expect(textosPorRecibir({ ...e, tarde: true }, "05:30")).toEqual({
+      titulo: "La Guardia C entregó tarde, a las 05:30",
+      detalle: "Guardia C → Guardia A · guardia del 25 dic 07:00 al 26 dic 07:00",
+    });
+    expect(textosPorRecibir({ ...e, tarde: false }, "05:30").titulo).toBe(
+      "La Guardia C entregó el piso a las 05:30",
+    );
+  });
+});
 
 describe("ventana del acceso a la entrega (punto 3)", () => {
   const v = ventanaDeEntrega(CORTE_RELEVO, LIMITE_0900)!;
