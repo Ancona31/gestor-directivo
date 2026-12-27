@@ -21,7 +21,7 @@ export function ChoqueSinPoner({
   alCerrar,
 }: {
   choque: Choque | null;
-  zona?: string | null;
+  zona: string;
   titulo: string;
   descripcion?: string;
   ahora: string;

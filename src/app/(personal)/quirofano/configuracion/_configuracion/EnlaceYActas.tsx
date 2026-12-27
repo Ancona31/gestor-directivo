@@ -54,17 +54,15 @@ import "./personas.css";
 export function EnlaceYActas({
   enlace: enlaceInicial,
   actas: actasIniciales,
-  zona,
 }: {
   /** Null si quien mira no modera o no se pudo leer. */
   enlace: EnlaceDia | null;
   actas: Actas | null;
-  zona: string | null;
 }) {
   const [enlace, setEnlace] = useState(enlaceInicial);
   const [actas, setActas] = useState(actasIniciales);
   const { avisar, aviso } = useAviso();
-  const choque = useChoque(zona);
+  const choque = useChoque(useZona());
   /** Cada vez que se abre lee cómo está ahora. */
   const [compartir, setCompartir] = useState(0);
 
@@ -208,13 +206,11 @@ const SUBIDA_VIGENTE_MS = 25 * 60_000;
 
 function TarjetaActa({
   a,
-  zona,
   moderador,
   avisar,
   alCambiar,
 }: {
   a: ResumenActa;
-  zona: string | null;
   moderador: boolean;
   avisar: (x: { titulo: string; mensaje?: string; tono?: "rojo" }) => void;
   alCambiar: () => Promise<void>;
@@ -232,7 +228,7 @@ function TarjetaActa({
   const vista = elegida?.vista;
   useEffect(() => () => (vista ? URL.revokeObjectURL(vista) : undefined), [vista]);
   const semana = textoSemana(a.desde, a.hasta);
-  const choque = useChoque(zona);
+  const choque = useChoque(useZona());
 
   async function elegir(f: File) {
     let foto: Blob = f;

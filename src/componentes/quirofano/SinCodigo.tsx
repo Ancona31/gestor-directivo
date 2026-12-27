@@ -33,7 +33,7 @@ export function BotonSinCodigo({
   zona,
 }: {
   lista: readonly CirugiaSinCodigo[];
-  zona?: string;
+  zona: string;
 }) {
   const [abierta, setAbierta] = useState(false);
   if (!lista.length && !abierta) return null;
@@ -70,7 +70,7 @@ export function ListaSinCodigo({
 }: {
   lista: readonly CirugiaSinCodigo[];
   /** Para la hora de «quién y cuándo». */
-  zona?: string;
+  zona: string;
 }) {
   const [abierta, setAbierta] = useState<CirugiaSinCodigo | null>(null);
   // La que se está completando no se quita aunque otra persona le ponga el código: se perdería lo escrito.
@@ -124,7 +124,7 @@ export function CompletarCodigo({
 }: {
   cirugia: CirugiaSinCodigo;
   /** Para la hora de «quién y cuándo». */
-  zona?: string;
+  zona: string;
   alCerrar: () => void;
   /** Tras guardar (por omisión, refresca la ruta). */
   alHecho?: () => void;

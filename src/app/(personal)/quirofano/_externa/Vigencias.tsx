@@ -27,18 +27,16 @@ export function Vigencias({
   puedeEditar,
   prolongada,
   hoy,
-  zona,
 }: {
   inicial: Valores;
   puedeEditar: boolean;
   prolongada: number;
   hoy: string;
-  zona?: string;
 }) {
   const [v, setV] = useState<Valores>(inicial);
   const [estado, setEstado] = useState<{ tono: "exito" | "error"; texto: string } | null>(null);
 
-  const { guardar, tarjeta } = useChoque(zona);
+  const { guardar, tarjeta } = useChoque(useZona());
   const [enFila] = useState(toquesEnFila);
   const toques = useRef(0);
 

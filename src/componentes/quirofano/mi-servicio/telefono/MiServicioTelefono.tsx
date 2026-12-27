@@ -28,7 +28,7 @@ import { useDireccionPropia } from "@/componentes/navegacion/useDireccionPropia"
 import { EnlaceTransicion, useNavegar } from "@/componentes/ui/navegacion-transicion";
 import type { CargaMiServicio } from "@/lib/datos/quirofano/mi-servicio/carga";
 import { colorDe } from "@/lib/dominio/quirofano/colores";
-import { paredEnZona } from "@/lib/dominio/fechas";
+import { paredEn } from "@/lib/dominio/fechas";
 import type { FaltaCodigo } from "@/lib/dominio/quirofano/codigo-al-programar";
 import {
   DIAS_SEMANA,
@@ -2096,7 +2096,7 @@ function textoHorasIso(inicio: string, fin: string, zona: string): string {
   const aMin = (iso: string) => {
     const t = new Date(iso);
     if (Number.isNaN(t.getTime())) return null;
-    const p = paredEnZona(t, zona);
+    const p = paredEn(t, zona);
     return Number(p.slice(11, 13)) * 60 + Number(p.slice(14, 16));
   };
   const a = aMin(inicio);

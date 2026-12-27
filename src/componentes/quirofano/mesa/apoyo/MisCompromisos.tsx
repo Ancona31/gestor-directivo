@@ -20,7 +20,7 @@ export interface PropsMisCompromisos {
   /** Los compromisos de la junta vigente que la base deja ver a quien mira (apoyo: los suyos). */
   compromisos?: CompromisoMesa[];
   /** Zona IANA de la unidad; sin ella, la de fábrica. */
-  zona?: string | null;
+  zona: string;
 }
 
 const ESTADO: Record<CompromisoMesa["estado"], string> = {

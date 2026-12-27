@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Aviso, Boton, Burbuja, Icono } from "@/componentes/ui";
-import { paredEnZona } from "@/lib/dominio/fechas";
+import { paredEn } from "@/lib/dominio/fechas";
 import {
   ACCION_TEXTO,
   cuandoCorto,
@@ -37,6 +37,7 @@ type Motivo = (typeof MOTIVOS_NO_AUTORIZAR_TEXTO)[number]["motivo"];
  */
 export function BandejaPorAutorizar({ lectura, alAbrirCirugia }: PropsBandejaPorAutorizar) {
   const router = useRouter();
+  const zona = useZona();
   const [hechas, setHechas] = useState<string[]>([]);
   const [motivoDe, setMotivoDe] = useState<string | null>(null);
   const [ocupada, setOcupada] = useState<string | null>(null);
@@ -149,7 +150,7 @@ export function BandejaPorAutorizar({ lectura, alAbrirCirugia }: PropsBandejaPor
                 </p>
               )}
               <p className="text-pie text-texto-secundario">
-                Lo pidió {s.quien} · {cuandoCorto(s.cuando, (d) => paredEnZona(d))}
+                Lo pidió {s.quien} · {cuandoCorto(s.cuando, (d) => paredEn(d, zona))}
               </p>
               {motivoDe === s.id ? (
                 <div className="flex flex-col gap-2">

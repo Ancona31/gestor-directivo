@@ -53,7 +53,7 @@ export interface ContextoMesa {
   /** «Todas las cirugías» de esta misma lectura, que vienen detrás de la mesa (`carga.ts`). */
   cirugias?: Promise<LecturaCirugias | null> | null;
   hoy: string;
-  zona: string | null;
+  zona: string;
   servicios: Map<string, ServicioMesa>;
   salas: Map<string, SalaMesa>;
   /** Los turnos de la semana por `sala|fecha|turno`, con el borrador del moderador encima. */

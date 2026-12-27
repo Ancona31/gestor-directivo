@@ -7,7 +7,7 @@
  * en la hora de la unidad. La página pública no trae ids: cada cirugía llega con su `clave` opaca
  * (la de ese enlace) y su sala por nombre; aquí se leen igual que el acta (id ← clave, sala ← nombre).
  */
-import { paredEnZona } from "@/lib/dominio/fechas";
+import { paredEn } from "@/lib/dominio/fechas";
 import { DIAS_SEMANA, diaSemana, fechaLarga, mayuscula, sumarDias, MESES } from "./dia";
 import { esTipoSangre, tipoVisible, type Sangre } from "./sangre";
 import { duracionLarga, NOMBRE_TURNO, type TurnoQuirurgico } from "./tiempo";
@@ -358,16 +358,16 @@ export function semanaCorta(desde: string, hasta: string): string {
 }
 
 /** Un instante en la hora de la unidad: «jueves 10 de diciembre de 2026, 13:42». */
-export function momentoLargo(instante: string, zona: string | null): string {
+export function momentoLargo(instante: string, zona: string): string {
   if (!instante) return "";
-  const p = paredEnZona(new Date(instante), zona);
+  const p = paredEn(new Date(instante), zona);
   return `${fechaLarga(p.slice(0, 10))} de ${p.slice(0, 4)}, ${p.slice(11, 16)}`;
 }
 
 /** «el martes 15 a las 10:30». */
-export function momentoCorto(instante: string, zona: string | null): string {
+export function momentoCorto(instante: string, zona: string): string {
   if (!instante) return "";
-  const p = paredEnZona(new Date(instante), zona);
+  const p = paredEn(new Date(instante), zona);
   const f = p.slice(0, 10);
   return `el ${DIAS_SEMANA[diaSemana(f)]} ${Number(f.slice(8, 10))} a las ${p.slice(11, 16)}`;
 }
@@ -398,7 +398,7 @@ export function queCambio(k: CambioPosterior): string {
 }
 
 /** «Cambió el martes 15 a las 10:30: pasó de Sala 1 a Sala 2 y de las 09:00 a las 10:00». */
-export function textoCambio(k: CambioPosterior, zona: string | null): string {
+export function textoCambio(k: CambioPosterior, zona: string): string {
   return `Cambió ${momentoCorto(k.en, zona) || "después de la autorización"}: ${queCambio(k)}`;
 }
 

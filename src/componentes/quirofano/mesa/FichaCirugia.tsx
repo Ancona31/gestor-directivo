@@ -58,6 +58,7 @@ const ESTADO: Record<CirugiaMesa["estado"], string> = {
 export function FichaCirugia({ cirugia: c, lectura: completa, alCerrar }: PropsFichaCirugia) {
   const lectura = enFecha(completa, c.fecha);
   const m = useMesaOpcional();
+  const zona = useZona();
   const [confirmarLiberar, setConfirmarLiberar] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [duracion, setDuracion] = useState(c.duracionMin);
@@ -262,8 +263,8 @@ export function FichaCirugia({ cirugia: c, lectura: completa, alCerrar }: PropsF
         </Link>,
       );
   }
-  const subida = textoMarca(c.subidaEn, m?.zona);
-  const colocada = textoMarca(c.colocadaEn, m?.zona);
+  const subida = textoMarca(c.subidaEn, zona);
+  const colocada = textoMarca(c.colocadaEn, zona);
   // Después del cierre el jefe no cambia la duración (P0); el moderador sí.
   const puedeDuracion =
     m && puedeEditar && (esSuyo || moderador) && permisos.mover && (!cerrada || moderador);

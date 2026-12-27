@@ -132,7 +132,7 @@ export interface InicioCierre {
    * ya se fue). Sin definir, no se pregunta.
    */
   destino?: "interna" | "casa" | null;
-  zona?: string;
+  zona: string;
 }
 
 const redondear = (ms: number) => Math.round(ms / 60_000 / PASO_MINUTOS) * PASO_MINUTOS * 60_000;

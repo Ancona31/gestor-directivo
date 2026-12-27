@@ -3,7 +3,7 @@
  * textos de cada copia, sus rutas y cómo se pasa de una a otra. Las horas se leen en la zona del
  * hospital que guardó la copia, nunca en una fija.
  */
-import { paredEnZona } from "@/lib/dominio/fechas";
+import { paredEn } from "@/lib/dominio/fechas";
 import { horaEnZona } from "@/lib/dominio/historial-censos";
 import { RUTA_ANTERIORES, RUTA_COLEGIADAS_ANTERIORES } from "@/lib/navegacion/bloques";
 import { DIAS_SEMANA, DIAS_SEMANA_CORTOS, diaSemana, fechaDe, mayuscula, MESES } from "./dia";
@@ -39,7 +39,7 @@ const conDia = (f: string) => `${DIAS_SEMANA[diaSemana(f)]} ${numero(f)}`;
 const corto = (f: string) => `${DIAS_SEMANA_CORTOS[diaSemana(f)]} ${numero(f)}`;
 
 const cuando = (c: TomaDeCopia) => ({
-  dia: paredEnZona(new Date(c.tomadoEn), c.zonaHoraria).slice(0, 10),
+  dia: paredEn(new Date(c.tomadoEn), c.zonaHoraria).slice(0, 10),
   hora: horaEnZona(c.tomadoEn, c.zonaHoraria),
 });
 

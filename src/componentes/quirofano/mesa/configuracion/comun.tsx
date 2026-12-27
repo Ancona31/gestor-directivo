@@ -70,7 +70,7 @@ export function useConfiguracionMesa(inicial: DatosConfiguracionMesa): {
   const [datos, setDatos] = useState(inicial);
   const [actual, setActual] = useState<Aviso | null>(null);
   const [visible, setVisible] = useState(false);
-  const { tarjeta, ...sinPisar } = useChoque(datos.config?.zona);
+  const { tarjeta, ...sinPisar } = useChoque(useZona());
   const turno = useRef(0);
   const n = useRef(0);
 

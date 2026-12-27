@@ -255,7 +255,7 @@ export async function cargarMiServicio(
     .rpc("tablero_servicio", { p_desde: "2000-01-01", p_hasta: "2000-01-01" });
   const corta = data as {
     hoy?: string;
-    zona?: string;
+    zona: string;
     puede_programar?: boolean;
     cirujanos?: CargaMiServicio["cirujanos"];
   } | null;

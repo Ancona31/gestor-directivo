@@ -40,6 +40,7 @@ const ORIGEN: Record<PresenteMesa["origen"], string> = {
  */
 export function HojaPresentes({ cicloId, abierta, alCerrar }: PropsHojaPresentes) {
   const router = useRouter();
+  const zona = useZona();
   const [presentes, setPresentes] = useState<PresenteMesa[] | null>(null);
   const [panel, setPanel] = useState<Panel | undefined>(undefined);
   const [q, setQ] = useState("");
@@ -167,7 +168,7 @@ export function HojaPresentes({ cicloId, abierta, alCerrar }: PropsHojaPresentes
                   <FilaPersona
                     key={p.personalId}
                     p={p}
-                    detalle={[p.cargo, p.servicio, horaCorta(p.hora)]}
+                    detalle={[p.cargo, p.servicio, horaCorta(p.hora, zona)]}
                     accion={
                       <Boton
                         variante="gris"
@@ -202,7 +203,7 @@ export function HojaPresentes({ cicloId, abierta, alCerrar }: PropsHojaPresentes
                         <Insignia tono="acento">{ORIGEN.alta_en_junta}</Insignia>
                       ) : null
                     }
-                    detalle={[p.cargo, p.servicio, horaCorta(p.hora)]}
+                    detalle={[p.cargo, p.servicio, horaCorta(p.hora, zona)]}
                     accion={
                       <Boton
                         variante="gris"

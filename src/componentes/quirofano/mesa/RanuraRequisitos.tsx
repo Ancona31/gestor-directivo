@@ -40,6 +40,7 @@ export function RanuraRequisitos({
   cie9?: string | null;
 }) {
   const m = useMesaOpcional();
+  const zona = useZona();
   const edicion =
     m && !soloLectura ? edicionRequisitos(m.lectura, servicioHospitalId, protocolo) : undefined;
   const suya = propia ?? (!!m && m.lectura.miServicioHospitalId === servicioHospitalId);
@@ -60,7 +61,7 @@ export function RanuraRequisitos({
             }
           : undefined
       }
-      zona={m?.zona}
+      zona={zona}
       alCambiar={m ? () => m.refrescar() : undefined}
     />
   );

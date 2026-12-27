@@ -79,7 +79,7 @@ export interface ItemDeLote {
  * De quien la cambió se dice su nombre y cuándo. `tarjeta` va dentro de la pantalla.
  */
 export function useLugaresMesa(
-  zona: string | null | undefined,
+  zona: string,
   /** La lectura a la vista: con otra, repetir lo mismo es un guardado nuevo. */
   leida: string,
   nombreDeSala: (id: string) => string | undefined,

@@ -59,7 +59,7 @@ import {
   type IngresosDeLaGuardia,
 } from "@/lib/dominio/calendario-servicio/ingresos";
 import { cuadroDeLaGuardia } from "@/lib/dominio/corte-guardia";
-import { fechaMerida, paredEnZona } from "@/lib/dominio/fechas";
+import { fechaMerida, paredEn } from "@/lib/dominio/fechas";
 import { totalDeCirugias } from "@/lib/dominio/hoy/secciones";
 import { textoAusencia } from "@/lib/dominio/plantilla";
 import type { LecturaPrioritarios } from "@/lib/dominio/prioritarios";
@@ -223,9 +223,9 @@ export async function leerTableroDelServicio(): Promise<DatosTableroServicio> {
   const zona = tablero?.zona || vigencias?.zona || colegiada?.zona || "";
   const ahora = new Date();
   const generadoEn = ahora.toISOString();
-  const pared = (iso: string) => paredEnZona(new Date(iso), zona);
+  const pared = (iso: string) => paredEn(new Date(iso), zona);
   const hoy = tablero?.hoy || vigencias?.hoy || colegiada?.hoy || estimado;
-  const ahoraMin = minutoDe(paredEnZona(ahora, zona)) ?? 0;
+  const ahoraMin = minutoDe(paredEn(ahora, zona)) ?? 0;
   const salasPorId = new Map((tablero?.salas ?? []).map((s) => [s.id, s.nombre]));
   const leidas = tablero?.cirugias ?? [];
   const publicados = new Set(Object.keys(publicaciones?.dias ?? {}));
@@ -368,7 +368,7 @@ export async function leerTableroDelServicio(): Promise<DatosTableroServicio> {
         tope: pared(c.tope),
       })),
       hoy,
-      paredEnZona(ahora, zona),
+      paredEn(ahora, zona),
     ),
     ...decisionesDeRelojes(
       (colaPiso ?? []).map((p) => ({
