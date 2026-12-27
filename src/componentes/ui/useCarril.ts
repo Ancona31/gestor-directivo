@@ -79,6 +79,8 @@ export function useLugarEnLista(
  *
  * `indice`, `lista` y `setIndice` son los de `useLugarEnLista`.
  * `aLaVista()` dice qué tarjeta se está viendo, o null si el carril no está en pantalla.
+ * `alQuedarQuieto(f)`: si lo mueve el dedo, llama a `f` cuando se detenga y devuelve cómo dejar de
+ * esperar. Quieto, o camino a un destino (al que se acomoda solo si cambia la lista), devuelve null. Quitar una tarjeta a medio deslizar deja a la vista a otra que la del dedo.
  */
 export function useCarril({
   activo,
@@ -101,6 +103,7 @@ export function useCarril({
   carril: RefObject<HTMLDivElement | null>;
   irA: (n: number, instantaneo?: boolean) => void;
   aLaVista: () => number | null;
+  alQuedarQuieto: (f: () => void) => (() => void) | null;
 } {
   const carril = useRef<HTMLDivElement>(null);
   // Dónde está (o va) el carril, al instante: no espera a que React pinte el índice nuevo. Una lectura
@@ -110,6 +113,14 @@ export function useCarril({
   const intentos = useRef(0);
   const tocando = useRef(false);
   const esperarQuieto = useRef<() => void>(() => {});
+  const moviendose = useRef(false);
+  const alQuieto = useRef(new Set<() => void>());
+  const alQuedarQuieto = useCallback((f: () => void) => {
+    if (!moviendose.current || yendoA.current !== null) return null;
+    const oyentes = alQuieto.current;
+    oyentes.add(f);
+    return () => void oyentes.delete(f);
+  }, []);
   const avisarToque = useRef(alTocar);
   useEffect(() => {
     avisarToque.current = alTocar;
@@ -158,6 +169,12 @@ export function useCarril({
     if (!c || !activo) return;
     let cuadro = 0;
     let quieto = 0;
+    const seDetuvo = () => {
+      moviendose.current = false;
+      const oyentes = [...alQuieto.current];
+      alQuieto.current.clear();
+      for (const f of oyentes) f();
+    };
     const medir = () => {
       cuadro = 0;
       const mejor = masCercana(c, alinear);
@@ -180,9 +197,11 @@ export function useCarril({
       }
       yendoA.current = null;
       medir();
+      seDetuvo();
     };
     // Safari de antes de la 26 no tiene «scrollend»: cuenta un rato sin moverse.
     const esperar = () => {
+      moviendose.current = true;
       clearTimeout(quieto);
       quieto = window.setTimeout(alDetenerse, QUIETO_MS);
     };
@@ -203,6 +222,7 @@ export function useCarril({
     // El dedo manda.
     const alPoner = () => {
       tocando.current = true;
+      moviendose.current = true;
       yendoA.current = null;
       avisarToque.current?.();
     };
@@ -242,12 +262,15 @@ export function useCarril({
   }, [activo, lista, alinear, reducido, llevar, setIndice]);
 
   // El dedo sigue puesto aunque cambie la lista; al dejar el carril, ya no.
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    const oyentes = alQuieto.current;
+    return () => {
       tocando.current = false;
-    },
-    [activo],
-  );
+      moviendose.current = false;
+      for (const f of oyentes) f();
+      oyentes.clear();
+    };
+  }, [activo]);
 
-  return { carril, irA, aLaVista };
+  return { carril, irA, aLaVista, alQuedarQuieto };
 }
