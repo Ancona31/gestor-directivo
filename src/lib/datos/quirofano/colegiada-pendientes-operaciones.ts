@@ -118,7 +118,7 @@ export async function editarPendiente(
   id: string,
   datos: DatosPendiente,
   versionActual?: number | null,
-  /** Lo que se tocó, como se veía al abrir (1468). */
+  /** Lo que se tocó, como se veía al abrir (1443). */
   x: VistoYClave<Partial<PendienteVista>> = {},
 ): Promise<ResultadoColegiada> {
   const corta = cortaParaLaBase(datos);

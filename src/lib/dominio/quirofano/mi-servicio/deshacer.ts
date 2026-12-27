@@ -43,7 +43,7 @@ export type PasoDeshacer =
       ref: RefMs;
       lugar: LugarMs;
       duracionMin: number;
-      /** 1567: volvió a suspendida; regresarla a su lugar es reprogramarla (`ref`, su cirugía). */
+      /** 1454: volvió a suspendida; regresarla a su lugar es reprogramarla (`ref`, su cirugía). */
       suspendida?: boolean;
       antes?: Antes | null;
     }

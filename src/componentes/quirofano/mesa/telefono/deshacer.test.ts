@@ -73,7 +73,7 @@ describe("Deshacer en la mesa del teléfono", () => {
   });
 });
 
-describe("con lo que contestó la base (1565)", () => {
+describe("con lo que contestó la base (1452)", () => {
   const enBase = (espacio: number) => ({
     sala_id: "s2",
     fecha: "2027-01-06",

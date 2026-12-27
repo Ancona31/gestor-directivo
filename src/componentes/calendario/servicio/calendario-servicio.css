@@ -706,6 +706,10 @@ li + li > .ca-ren::before {
   font-weight: 500;
   color: var(--color-naranja-texto);
 }
+.ca-ren-t small.azul {
+  font-weight: 500;
+  color: var(--color-acento);
+}
 .ca-ren-t small.rojo {
   font-weight: 500;
   color: var(--color-rojo-texto);

@@ -111,7 +111,7 @@ function colocada(d: unknown): ColocadaMs {
   };
 }
 
-/** Sin pisar lo de otra persona (1564): lo que se veía, la clave contra repetidos y, al deshacer, lo reemplazado. */
+/** Sin pisar lo de otra persona (1451): lo que se veía, la clave contra repetidos y, al deshacer, lo reemplazado. */
 interface SinPisar {
   visto?: Visto<object>;
   clave?: string;
@@ -308,7 +308,7 @@ export async function desprogramar(
     programacionId: string;
     cirugiaId: string | null;
     estadoPaciente: string | null;
-    /** Volvió a «Suspendidas»: se le quitó el lugar con el que se reprogramó (1567). */
+    /** Volvió a «Suspendidas»: se le quitó el lugar con el que se reprogramó (1454). */
     suspendida: boolean;
     reemplazo: Reemplazo;
   }>

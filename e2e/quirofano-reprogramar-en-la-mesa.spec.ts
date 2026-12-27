@@ -13,7 +13,7 @@ import { recortes } from "./apoyo/recortes";
 import { haySupabase, ipDePrueba, motivoSinSupabase, psql } from "./apoyo/supabase";
 
 /**
- * «Reprogramar» una suspendida desde la mesa de la colegiada (1567), en computadora y a 390 px: se llega con ella tomada,
+ * «Reprogramar» una suspendida desde la mesa de la colegiada (1454), en computadora y a 390 px: se llega con ella tomada,
  * se pone con un toque y deja de estar suspendida; quitarla de ese lugar, en la mesa o en Mi servicio, la regresa como estaba. Si algo la detiene no se toma y se
  * dice qué; si ya no está por programar, también. Datos ficticios; todo es de la semana que viene.
  */

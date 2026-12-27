@@ -99,7 +99,7 @@ function colocada(d: unknown): Colocada {
   };
 }
 
-/** Sin pisar lo de otra persona (1565): lo que se veía, la clave contra repetidos y, al deshacer, lo reemplazado. */
+/** Sin pisar lo de otra persona (1452): lo que se veía, la clave contra repetidos y, al deshacer, lo reemplazado. */
 interface SinPisar {
   visto?: Visto<object>;
   clave?: string;
@@ -228,7 +228,7 @@ export async function liberar(
   ResultadoMesa<{
     liberada: boolean;
     porAutorizar: boolean;
-    /** Volvió a suspendida: se le quitó el lugar con el que se reprogramó (1567). */
+    /** Volvió a suspendida: se le quitó el lugar con el que se reprogramó (1454). */
     suspendida: boolean;
     /** Si volvió a suspendida, con qué se vuelve a apartar: esa cirugía, no su estancia. */
     ref: RefCirugia | null;
@@ -589,7 +589,7 @@ export async function guardarCompromiso(
     datos: DatosCompromiso;
     version?: number;
     clave?: string;
-    /** Al corregir uno ya anotado: lo que se toca, como se veía (1466). */
+    /** Al corregir uno ya anotado: lo que se toca, como se veía (1441). */
     visto?: Visto<CompromisoVisto>;
   },
 ): Promise<ResultadoMesa<{ id: string }>> {
@@ -636,7 +636,7 @@ export async function revisarCompromiso(
     id: string;
     estado: EstadoCompromiso;
     version?: number;
-    /** Cómo se veía al tocar (1466). */
+    /** Cómo se veía al tocar (1441). */
     visto?: Visto<{ estado: EstadoCompromiso }>;
     clave?: string;
   },

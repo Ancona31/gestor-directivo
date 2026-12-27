@@ -14,6 +14,7 @@ import {
   ofreceAutorizar,
   primerNombre,
   problemaPeriodo,
+  seEncima,
   problemaSolicitud,
   serviciosPara,
   solicitudDeFila,
@@ -75,6 +76,10 @@ describe("formulario", () => {
     expect(problemaPeriodo("2026-12-20", "2026-12-27", "2026-12-27")).toBeNull();
     expect(problemaPeriodo("2026-12-30", "2026-12-28", "2026-12-27")).toMatch(/después/);
     expect(problemaPeriodo("2026-12-01", "2026-12-26", "2026-12-27")).toMatch(/ya pasó/);
+    expect(seEncima("2026-12-17", "2026-12-17", 2026)).toMatch(/^Empieza después del 17 dic/);
+    expect(seEncima("2026-12-18", "2026-12-17", 2026)).toBeNull();
+    expect(seEncima("", "2026-12-17", 2026)).toBeNull();
+    expect(seEncima("2026-12-18", null, 2026)).toBeNull();
   });
 
   it("la guardia vale desde las 07:00 siguientes, o desde su primer día si es después", () => {

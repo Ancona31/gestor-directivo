@@ -176,7 +176,7 @@ begin
   -- regla común.
   foreach f in array array['app.cola_externa()', 'app.mis_solicitudes()', 'app.urgencia_json(cirugia_urgencias)',
                            'app.cierre_de_cirugia(uuid)', 'app.sin_cierre_registrado()',
-                           -- 1567: el cuerpo de app.cola_suspendidas vive aquí.
+                           -- 1454: el cuerpo de app.cola_suspendidas vive aquí.
                            'app.suspendidas_de(uuid, uuid)',
                            -- 1298: el cuerpo de app.solicitudes_del_servicio vive aquí.
                            'app.solicitudes_servicio_detalle(date, date, uuid[], boolean)', 'app.cola_piso()',

@@ -17,6 +17,7 @@ import type {
   ContextoLaboratorio,
   EstadoEstancia,
   Impedimento,
+  MotivoCorregido,
   PreguntaAntecedente,
   ResultadoValoracion,
   SalidaOperado,
@@ -793,11 +794,18 @@ export async function yaEnCondiciones(
   estanciaId: string,
   nota?: string,
   clave?: string,
+  motivo?: MotivoCorregido | null,
 ): Promise<{ actualizacionId: string; cerrados: number }> {
   const r = (await llamar(
     cliente,
     "fn_ya_en_condiciones",
-    sinVacios({ p_estancia: estanciaId, p_nota: nota, p_clave: clave }),
+    sinVacios({
+      p_estancia: estanciaId,
+      p_nota: nota,
+      p_clave: clave,
+      p_motivo: motivo?.texto,
+      p_motivo_visto: motivo?.visto ?? undefined,
+    }),
   )) as Record<string, unknown> | null;
   return {
     actualizacionId: String(r?.actualizacion_id ?? ""),
@@ -1173,13 +1181,19 @@ export async function reabrirManejoConjunto(
 
 /**
  * Actualización diaria de un toque (sigue igual / mejoró / empeoró / ya puede irse → listo para
- * alta; a cargo de otro servicio también "regresa a Ortopedia") con nota opcional.
+ * alta; a cargo de otro servicio también "regresa a Ortopedia") con nota opcional y, si se corrigió,
+ * el motivo (1431).
  */
 export async function registrarActualizacionDiaria(
   cliente: ClienteSupabase,
   estanciaId: string,
   valor: ValorActualizacion,
-  opciones: { nota?: string; clave?: string; origen?: OrigenActualizacion } = {},
+  opciones: {
+    nota?: string;
+    clave?: string;
+    origen?: OrigenActualizacion;
+    motivo?: MotivoCorregido | null;
+  } = {},
 ): Promise<{ actualizacion: ActualizacionDiaria; estado: EstadoEstancia; repetida: boolean }> {
   return (await llamar(
     cliente,
@@ -1190,6 +1204,8 @@ export async function registrarActualizacionDiaria(
       p_nota: opciones.nota,
       p_clave_idempotencia: opciones.clave,
       p_origen: opciones.origen,
+      p_motivo: opciones.motivo?.texto,
+      p_motivo_visto: opciones.motivo?.visto ?? undefined,
     }),
   )) as unknown as {
     actualizacion: ActualizacionDiaria;

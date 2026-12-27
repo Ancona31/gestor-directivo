@@ -1,5 +1,6 @@
 import {
   padreDeRuta,
+  RUTA_ATENCION,
   RUTA_CALENDARIO,
   RUTA_CIERRE,
   RUTA_ENTREGAS_ANTERIORES,
@@ -37,6 +38,7 @@ const CON_MARCO = [
   RUTA_MODO_PENDIENTES,
   `${RUTA_QUIROFANO}*`,
   RUTA_CALENDARIO,
+  RUTA_ATENCION,
   `${RUTA_CONFIGURACION}*`,
   `${RUTA_CENSOS_ANTERIORES}*`,
   // Las pantallas de antes, con su ruta: sus embudos (alta, ausencia) van a pantalla completa.
