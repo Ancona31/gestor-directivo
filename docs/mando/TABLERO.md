@@ -166,8 +166,8 @@ La última en `develop` es la 1421; la 1417 no se usa. El número se da al abrir
 
 | Del | Al | Sesión | Pedido |
 |---|---|---|---|
-| 1422 | 1422 | Material | PR 344, terminaciones de clave; lo pasa Quirófano |
-| 1423 | 1423 | Acceso | PR 353, registro y autorizar con grado, guardia y periodo (120, 1 de 4) |
+| Por dar | Por dar | Material | PR 344, terminaciones de clave (hoy 1422 en su rama); lo pasa Quirófano; espera el sí de Ángel a las capturas |
+| 1422 | 1422 | Acceso | PR 353, registro y autorizar con grado, guardia y periodo (120, 1 de 4) |
 | 1424 | 1424 | Quirófano | PR 345, egreso de un programado (73) |
 | 1425 | 1429 | Quirófano | PR 342, Ajustes (22), cinco migraciones |
 | 1430 | 1430 | Piso | PR 355: «Corregir» un laboratorio con la misma regla de la captura |
