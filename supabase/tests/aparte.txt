@@ -1,6 +1,0 @@
-# Pruebas lentas: con BD_APARTE=1 (CI), scripts/bd-local.sh corre cada una en su copia de la base
-# recién migrada, todas a la vez. Un archivo por renglón; si alguno no existe, la corrida falla.
-# Solo cambia dónde y cuándo corren. Las que no estén aquí corren en la base principal.
-825_acceso_frenos_escenarios.sql
-1376_cama_y_egreso_seguros.sh
-1386_tabla_de_deshacer.sh
