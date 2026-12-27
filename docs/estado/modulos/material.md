@@ -540,4 +540,5 @@ Rama `material-terminaciones` (ya subida, sin PR; `/home/user/wt/vdev`; contiene
 - **Ventanas en otro orden con «atrás»:** el PM decidió que lo corrige Base; pasos ya enviados. Se revisa cuando mande el sha (`zz-borr.spec.ts`).
 - **15:49 UTC, 383 de Base** (`551df522b`, ventanas al volver con «atrás»): en revisión. Código leído sin fallas; mi caso del pedido pasa (4 de 4). Corren la prueba de Base y las vecinas (scratchpad `e383.txt`, montaje `nav383`, copia `/home/user/wt/r383`). Dictamen a Base (`session_01SFKuRUemeSW1rkjuQ37WxE`) y al PM.
 - **383 de Base:** contestado «pasa» en `551df522b` (a Base y al PM). Copia y montaje borrados. A Piso se le avisó de dos pruebas en rojo en `develop` por una mayúscula (`borrador-retomado`, «otro servicio»).
-- **Falta:** revisión de Quirófano del 382 y «Completar protocolo» de Piso.
+- **382:** Quirófano contestó «pasa» en `04225585d`; en verde, listo para que lo una el PM.
+- **Falta:** «Completar protocolo» de Piso.
