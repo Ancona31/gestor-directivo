@@ -100,6 +100,18 @@ describe("la entrada del paciente (1439)", () => {
     }
   });
 
+  it("si ya no está en piso, vuelve a leer cómo va, sin pedirle su teléfono", async () => {
+    const { token, sello } = await delQr(CANAL, HOY);
+    const { sesion } = await entrar(token, sello);
+    const siempre = rpc.getMockImplementation()!;
+    rpc.mockImplementation(async (nombre: string) =>
+      nombre === "atencion_turno_piso" ? { data: null, error: { code: "22023" } } : siempre(nombre),
+    );
+    const { lo } = await pedir({ que: "turno", token, sesion, opcion: "piso" });
+    expect(lo).toMatchObject({ estado: "abierta", inicio: { telefono: "0014" } });
+    expect(lo).not.toHaveProperty("error");
+  });
+
   it("quien dejó la pestaña abierta de un día para otro ya no saca turno", async () => {
     const { token, sello } = await delQr(CANAL, HOY);
     const { sesion } = await entrar(token, sello);
