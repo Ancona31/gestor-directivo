@@ -32,7 +32,7 @@ create table public.atencion_comprobantes (
   empresa text check (empresa = trim(empresa) and length(empresa) between 2 and 120),
   de date,
   a date,
-  token_hash bytea not null unique check (length(token_hash) = 32),
+  token_hash bytea not null check (length(token_hash) = 32),
   version_clave integer not null check (version_clave between 1 and 32767),
   creado_en timestamptz not null default now(),
   actualizado_en timestamptz not null default now(),
@@ -41,6 +41,7 @@ create table public.atencion_comprobantes (
   -- Con la unidad: sigue diciendo a quién se dirigió aunque el médico cambie de servicio.
   foreign key (medico_id, unidad_id) references public.personal (id, unidad_id),
   unique (servicio_id, anio, numero),
+  unique (token_hash, servicio_id),
   check ((detalle is not null) = (tipo = 'error')),
   check ((empresa is null) = (tipo = 'st2')),
   check ((de is not null) = (tipo = 'dias') and (a is not null) = (tipo = 'dias') and a >= de)
