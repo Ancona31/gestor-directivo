@@ -504,15 +504,14 @@ begin
     ('app.atencion_identidad(uuid)', '{}'),
     ('app.atencion_documento(bytea, text)', '{service_role}'),
     ('app.fn_textos_de_incapacidad(jsonb, jsonb, uuid)', '{authenticated}'),
-    -- 1448: Quejas y cambio de médico.
-    ('app.atencion_queja(bytea, uuid, uuid, text)', '{service_role}'),
+    -- 1455: Quejas y cambio de médico.
+    ('app.atencion_queja(bytea, uuid, uuid, text, date)', '{service_role}'),
     ('app.atencion_cambio_de_medico(bytea, uuid, uuid, text, bytea, integer)', '{service_role}'),
     ('app.atencion_turno_queja(bytea, uuid, uuid)', '{service_role}'),
-    ('app.atencion_ver_queja(bytea, uuid, text)', '{service_role}'),
     ('app.atencion_su_queja(bytea, uuid, uuid)', '{service_role}'),
-    ('app.atencion_clave_de_folio()', '{}'),
     ('app.atencion_quejas_del_mes(date)', '{authenticated}'),
-    -- 1449: «Mi fecha de cirugía». La comprueba y la contesta la base; Quirófano solo lee cuáles ya vieron.
+    ('app.fn_descartar_queja(uuid, boolean, jsonb, uuid)', '{authenticated}'),
+    -- 1456: «Mi fecha de cirugía». La comprueba y la contesta la base; Quirófano solo lee cuáles ya vieron.
     ('app.atencion_pacientes_de(public.atencion_personas)', '{}'),
     ('app.atencion_cirugia_de(public.atencion_personas)', '{}'),
     ('app.atencion_defuncion(uuid, uuid[])', '{}'),

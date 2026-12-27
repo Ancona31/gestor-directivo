@@ -24,18 +24,6 @@ export const Tarjeta = ({ children, fuerte }: { children: ReactNode; fuerte?: bo
   </div>
 );
 
-const dia = new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short" });
-export const Contesto = ({ respuesta: r }: { respuesta: { texto: string; en: string } }) => (
-  <section className="esquina-continua flex flex-col gap-1 rounded-grupo bg-acento-solido px-5 py-4 text-sobre-acento">
-    <h2 className="text-subencabezado font-semibold">
-      {`Jefatura le contestó · ${dia.format(new Date(r.en))}`}
-    </h2>
-    <p className="text-titulo-3 font-medium whitespace-pre-line [overflow-wrap:anywhere]">
-      {r.texto}
-    </p>
-  </section>
-);
-
 export function Atras({ alVolver }: { alVolver: () => void }) {
   return (
     <button
@@ -110,15 +98,13 @@ export function Opcion({
   titulo: string;
   detalle?: string;
   ocupada?: boolean;
-  onClick: () => void;
+  /** Sin él no se toca: su detalle dice dónde se hace. */
+  onClick?: () => void;
 }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={ocupada}
-      className="boton-resorte esquina-continua flex min-h-20 items-center gap-3.5 rounded-grupo bg-superficie px-4 py-3 text-left"
-    >
+  const clase =
+    "esquina-continua flex min-h-20 items-center gap-3.5 rounded-grupo bg-superficie px-4 py-3 text-left";
+  const contenido = (
+    <>
       <IconoRecuadro icono={icono} color={color} className="size-11! rounded-[13px]!" />
       <span className="min-w-0 flex-1 text-titulo-3 font-semibold">
         {titulo}
@@ -128,7 +114,15 @@ export function Opcion({
           </small>
         ) : null}
       </span>
-      <Icono nombre="chevron-derecha" tamano={18} className="text-texto-cuaternario" />
+      {onClick ? (
+        <Icono nombre="chevron-derecha" tamano={18} className="text-texto-cuaternario" />
+      ) : null}
+    </>
+  );
+  if (!onClick) return <div className={clase}>{contenido}</div>;
+  return (
+    <button type="button" onClick={onClick} disabled={ocupada} className={`boton-resorte ${clase}`}>
+      {contenido}
     </button>
   );
 }

@@ -157,7 +157,7 @@ export function Atencion({
         {parte === "tele" ? (
           <ParteTele atencion={atencion} tele={tele} paciente={paciente} cambios={cambios} />
         ) : parte === "quejas" ? (
-          <ParteQuejas quejas={atencion.quejas} hoy={atencion.hoy} />
+          <ParteQuejas quejas={atencion.quejas} hoy={atencion.hoy} cambios={cambios} />
         ) : parte === "textos" ? (
           <ParteTextos guardados={atencion.textos} cambios={cambios} />
         ) : abiertos.length === 0 ? (
@@ -404,7 +404,8 @@ function Ficha({
               Programar
             </EnlaceTransicion>
           ) : null}
-          {c ? (
+          {/* Una queja no se contesta por escrito. */}
+          {c && !c.queja ? (
             <Boton variante={t || programar ? "gris" : "tintado"} onClick={alContestar}>
               Contestar
             </Boton>

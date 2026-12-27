@@ -130,7 +130,7 @@ create function pg_temp.datos_de(h text, letra text default 'a') returns table (
        'curp', 'XAXX800101HYNXXX0' || app.digito_verificador_curp('XAXX800101HYNXXX0'))),
     ('atencion_comprobantes', jsonb_build_object('tipo', 'error', 'anio', 2026, 'fecha', current_date, 'vence', current_date + 30, 'detalle', 'Dato ' || h,
        'empresa', 'Empresa ' || h, 'de', null, 'a', null, 'token_hash', sha256(convert_to('comprobante ' || letra, 'UTF8')), 'version_clave', 1)),
-    ('atencion_quejas', jsonb_build_object('anio', 2026, 'clave', 'BBBB', 'fecha', current_date, 'texto', 'Dato ' || h, 'cambio_motivo', 'Dato ' || h, 'cambio_fecha', current_date,
+    ('atencion_quejas', jsonb_build_object('anio', 2026, 'fecha', current_date, 'texto', 'Dato ' || h, 'cambio_motivo', 'Dato ' || h, 'cambio_fecha', current_date,
        'cambio_vence', current_date + 30, 'token_hash', sha256(convert_to('queja ' || letra, 'UTF8')), 'version_clave', 1)),
     ('atencion_casos', jsonb_build_object('motivo', 'conflicto', 'texto', 'Dato ' || h)),
     ('atencion_fechas_vistas', jsonb_build_object('fecha', ((ahora + interval '1 day') at time zone case pg_temp.hospital_de(h) when 'a' then 'America/Mexico_City' else 'America/Tijuana' end)::date)),

@@ -4,6 +4,7 @@ import {
   leerQuejas,
   type AccionTele,
   type Atencion,
+  type DescartarQueja,
   type DireccionDeHoja,
   type ParteDelHorario,
   type Quejas,
@@ -49,6 +50,17 @@ export async function quejasDelMes(
   });
   if (error) return mal("No se pudieron leer las quejas de ese mes. Vuelve a intentarlo.");
   return { resultado: { ok: true, valor: leerQuejas(data, direccion) }, refrescar: false };
+}
+
+/** La quita de la lista y de las cuentas, o la regresa. No se borra. */
+export async function descartarQueja({ cliente }: SesionJefe, d: DescartarQueja): Promise<Salida> {
+  const { error } = await cliente.schema("app").rpc("fn_descartar_queja", {
+    p_queja: d.queja,
+    p_descartada: d.nuevo.descartada,
+    p_visto: d.visto as unknown as Json,
+    p_clave: d.clave,
+  });
+  return error ? (malPorChoque(error) ?? mal(mensajeDeBase(error))) : bien(undefined);
 }
 
 /** Cierra al que está con el jefe (`visto`; null, nadie) y llama a `turno` o, sin él, al que sigue. */
