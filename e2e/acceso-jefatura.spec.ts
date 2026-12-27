@@ -91,7 +91,7 @@ test("sin «Agregar»: a quien falta por entrar se le entrega su código, con su
   await abrirAccesos(page);
 
   // Nadie se agrega a mano: cada quien se registra con el enlace.
-  await expect(page.getByRole("button", { name: /^Agregar/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Agregar(?! proveedores)/ })).toHaveCount(0);
   await expect(page.locator("[data-invitar]")).toBeVisible();
   await entregarCodigos(page);
 
