@@ -197,7 +197,7 @@ test.describe("teléfono", () => {
           expect(Math.abs(caja[i] - v)).toBeLessThanOrEqual(0.5);
       }
       await page.locator(PILDORA).click();
-      await expect(page.getByRole("menuitem")).toHaveText(["Piso", "Quirófano"]);
+      await expect(page.getByRole("menuitem")).toHaveText(["Piso", "Quirófano", "Administrativo"]);
       await page.getByRole("menuitem", { name: "Piso" }).click();
       await expect(page).toHaveURL(/\/hoy$/);
       await expect(page.locator(PILDORA)).toHaveCount(0);
