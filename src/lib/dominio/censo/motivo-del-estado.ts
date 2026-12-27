@@ -7,7 +7,8 @@
  * lo que alguien escribió nunca se parte ni se pierde. Puro, sin red.
  */
 import { ETIQUETA_ESTADO } from "./etiquetas";
-import type { Choque } from "@/lib/dominio/guardado";
+import type { LoVistoDeMotivo } from "./lo-visto";
+import { congelar, vistoTrasChoque, type Choque } from "@/lib/dominio/guardado";
 import { motivoManejoConjunto, type ManejoConjunto } from "./conjunto";
 
 /** Los inicios que escribe la app antes de los dos puntos. */
@@ -85,7 +86,9 @@ export function motivoPorCorregir(p: {
 }
 
 /** Lo que la persona lleva escrito en el renglón, con lo que vio al empezar. */
-export interface MotivoEscrito extends MotivoCorregido {
+export interface MotivoEscrito {
+  texto: string;
+  visto: LoVistoDeMotivo;
   /** El renglón como estaba al empezar: sigue a la vista aunque el motivo se quite mientras tanto. */
   renglon: MotivoPorCorregir;
   /** Un aviso ya le enseñó el motivo de ahora: lo escrito se manda siempre. */
@@ -96,7 +99,8 @@ export const escribirMotivo = (
   antes: MotivoEscrito | null,
   texto: string,
   renglon: MotivoPorCorregir,
-): MotivoEscrito => (antes ? { ...antes, texto } : { texto, visto: renglon.visto, renglon });
+): MotivoEscrito =>
+  antes ? { ...antes, texto } : { texto, visto: congelar({ motivo: renglon.visto }), renglon };
 
 /** Lo que se manda; null si el renglón quedó como estaba y así sigue. */
 export function motivoQueSeManda(
@@ -106,7 +110,7 @@ export function motivoQueSeManda(
   if (!m) return null;
   const t = m.texto.trim();
   const igual = t === m.renglon.texto.trim() && t === (ahora ?? m.renglon).texto.trim();
-  return igual && !m.avisado ? null : { texto: m.texto, visto: m.visto };
+  return igual && !m.avisado ? null : { texto: m.texto, visto: m.visto.motivo };
 }
 
 /**
@@ -117,9 +121,8 @@ export function motivoTrasAviso(
   m: MotivoEscrito | null,
   choque: Choque | null | undefined,
 ): MotivoEscrito | null {
-  const d = choque?.tipo === "cambio" && choque.datos.find((x) => x.dato === "motivo");
-  if (!m || !d) return m;
-  return { ...m, visto: typeof d.ahora === "string" ? d.ahora : null, avisado: true };
+  if (!m || choque?.tipo !== "cambio" || !choque.datos.some((d) => d.dato === "motivo")) return m;
+  return { ...m, visto: vistoTrasChoque(m.visto, choque), avisado: true };
 }
 
 /**

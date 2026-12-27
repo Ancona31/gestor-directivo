@@ -8,6 +8,7 @@
  * una `clave` (UUID que la pantalla genera al abrir el formulario y conserva hasta guardar).
  */
 import type { MotivoSinProtocolo } from "@/lib/dominio/censo/sin-protocolo";
+import type { MotivoSinCirugia } from "@/lib/dominio/censo/salidas";
 import type { Database, Json } from "@/tipos/bd";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import type { Visto } from "@/lib/dominio/guardado";
@@ -31,7 +32,13 @@ import type {
   TareaPreparacion,
   VigilarEntrega,
 } from "@/lib/dominio/censo";
-import type { MotivoDetencion, MotivoSemaforo } from "@/lib/dominio/censo";
+import type {
+  CamaVista,
+  EstadoVisto,
+  GraveVisto,
+  MotivoDetencion,
+  MotivoSemaforo,
+} from "@/lib/dominio/censo";
 import {
   propuestaDesdeBase,
   type ProtocoloPropuesto,
@@ -339,11 +346,19 @@ export async function reasignarTratante(
  * programar" los decide el semáforo. "Alta demorada" exige la causa. `version`: la leída
  * (falla con conflicto_version si alguien cambió al paciente).
  */
+export interface OpcionesDeEstado {
+  motivo?: string;
+  version?: number;
+  /** El estado como se veía al abrir (1419). `deshace`: es lo que dejó quien deshace; solo se regresa si lo último es suyo. */
+  visto?: { estado: EstadoVisto; deshace?: true };
+  /** «Se va sin operarse» en el mismo guardado: cierra su protocolo con este motivo, o no cambia nada (1419). */
+  sinCirugia?: MotivoSinCirugia;
+}
 export async function cambiarEstado(
   cliente: ClienteSupabase,
   estanciaId: string,
   estado: EstadoEstancia,
-  opciones: { motivo?: string; version?: number } = {},
+  opciones: OpcionesDeEstado = {},
 ): Promise<Estancia> {
   return llamar(
     cliente,
@@ -353,6 +368,8 @@ export async function cambiarEstado(
       p_estado: estado,
       p_motivo: opciones.motivo,
       p_version: opciones.version,
+      p_visto: opciones.visto as unknown as Json | undefined,
+      p_sin_cirugia: opciones.sinCirugia,
     }),
   );
 }
@@ -389,23 +406,33 @@ export async function marcarAltaDemorada(
   cliente: ClienteSupabase,
   estanciaId: string,
   causa: string,
-  version?: number,
+  opciones: Omit<OpcionesDeEstado, "motivo"> = {},
 ): Promise<Estancia> {
-  return cambiarEstado(cliente, estanciaId, "alta_demorada", { motivo: causa, version });
+  return cambiarEstado(cliente, estanciaId, "alta_demorada", { ...opciones, motivo: causa });
 }
 
-/** `version`: la del paciente que vio quien toca; si otra persona lo cambió, no se pisa (1297). */
+/**
+ * `version`: la del paciente que vio quien toca; si otra persona lo cambió, no se pisa (1297). `visto`: si estaba grave y por
+ * qué; compara solo eso, y manda sobre la versión (1419).
+ */
 export async function marcarGrave(
   cliente: ClienteSupabase,
   estanciaId: string,
   grave: boolean,
   motivo?: string,
   version?: number,
+  visto?: { grave: GraveVisto },
 ): Promise<Estancia> {
   return llamar(
     cliente,
     "fn_marcar_grave",
-    sinVacios({ p_estancia: estanciaId, p_grave: grave, p_motivo: motivo, p_version: version }),
+    sinVacios({
+      p_estancia: estanciaId,
+      p_grave: grave,
+      p_motivo: motivo,
+      p_version: version,
+      p_visto: visto as unknown as Json | undefined,
+    }),
   );
 }
 
@@ -1244,14 +1271,26 @@ export async function marcarSalidaOperado(
 // ── Cama ───────────────────────────────────────────────────────────────────────
 /**
  * cama null o "" = en espera. Ocupada: lanza cama_ocupada, salvo `intercambiar`. `deOtroServicio`: si la pantalla lo veía
- * en una cama de otro servicio; si ya no es así, la base no la cambia y dice dónde está (1376).
+ * en una cama de otro servicio; si ya no es así, la base no la cambia y dice dónde está (1376). `visto`: la cama que se
+ * veía al abrir (1419). `cambio`: false si ya estaba así.
  */
 export async function cambiarCama(
   cliente: ClienteSupabase,
   estanciaId: string,
   cama: string | null,
-  opciones: { intercambiar?: boolean; version?: number; deOtroServicio?: boolean } = {},
-): Promise<{ cama: string | null; intercambiadaCon: string | null; camaDeLaOtra: string | null }> {
+  opciones: {
+    intercambiar?: boolean;
+    version?: number;
+    deOtroServicio?: boolean;
+    visto?: { cama: CamaVista };
+    clave?: string;
+  } = {},
+): Promise<{
+  cama: string | null;
+  cambio: boolean;
+  intercambiadaCon: string | null;
+  camaDeLaOtra: string | null;
+}> {
   const r = (await llamar(
     cliente,
     "fn_cambiar_cama",
@@ -1261,13 +1300,55 @@ export async function cambiarCama(
       p_intercambiar: opciones.intercambiar,
       p_version: opciones.version,
       p_de_otro_servicio: opciones.deOtroServicio,
+      p_visto: opciones.visto as unknown as Json | undefined,
+      p_clave: opciones.clave,
     }),
   )) as unknown as {
     cama: string | null;
+    cambio?: boolean;
     intercambiada_con: string | null;
     cama_de_la_otra: string | null;
   };
-  return { cama: r.cama, intercambiadaCon: r.intercambiada_con, camaDeLaOtra: r.cama_de_la_otra };
+  return {
+    cama: r.cama,
+    cambio: r.cambio !== false,
+    intercambiadaCon: r.intercambiada_con,
+    camaDeLaOtra: r.cama_de_la_otra,
+  };
+}
+
+/** «Liberar y usar» (1419): la cama apartada de `de` pasa a este paciente. Cambian los dos o ninguno. */
+export async function usarCamaApartada(
+  cliente: ClienteSupabase,
+  estanciaId: string,
+  d: { de: string; cama: string; visto: { cama: CamaVista }; clave: string },
+): Promise<{ cama: string }> {
+  const r = (await llamar(cliente, "fn_usar_cama_apartada", {
+    p_estancia: estanciaId,
+    p_de: d.de,
+    p_cama: d.cama,
+    p_visto: d.visto as unknown as Json,
+    p_clave: d.clave,
+  })) as unknown as { cama: string };
+  return { cama: r.cama };
+}
+
+/**
+ * Deshace el guardado de esa clave (cama, «Liberar y usar»; 1419): regresa lo que reemplazó. Si algo de eso cambió
+ * después, la base no toca nada y contesta qué hay, quién y cuándo.
+ */
+export async function deshacerEnCenso(
+  cliente: ClienteSupabase,
+  estanciaId: string,
+  deshace: string,
+  clave: string,
+): Promise<{ cama: string | null }> {
+  const r = (await llamar(cliente, "fn_deshacer_en_censo", {
+    p_estancia: estanciaId,
+    p_deshace: deshace,
+    p_clave: clave,
+  })) as unknown as { cama: string | null };
+  return { cama: r.cama };
 }
 
 // ── Egreso ─────────────────────────────────────────────────────────────────────
@@ -1463,8 +1544,9 @@ export async function crearPendienteLibre(
   cliente: ClienteSupabase,
   estanciaId: string,
   texto: string,
+  clave?: string,
 ): Promise<Pendiente> {
-  return crearPendiente(cliente, estanciaId, "otro", { descripcion: texto });
+  return crearPendiente(cliente, estanciaId, "otro", { descripcion: texto, clave });
 }
 
 /**

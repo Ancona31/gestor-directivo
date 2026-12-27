@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
-import { actualizarHoyCaso, altaDemoradaCaso, deshacerEgresoCaso, egresarCaso } from "./salidas";
+import { congelar } from "@/lib/dominio/guardado";
+import {
+  actualizarHoyCaso,
+  altaDemoradaCaso,
+  cambiarCamaCaso,
+  deshacerEgresoCaso,
+  egresarCaso,
+  guardarSalidaCaso,
+  tercerNivelCaso,
+  volverAEstadoCaso,
+} from "./salidas";
 
 const ESTANCIA = "11111111-1111-4111-8111-111111111111";
 const CLAVE = "22222222-2222-4222-8222-222222222222";
@@ -110,16 +120,16 @@ describe("candado de alta: se va sin operarse y luego la salida", () => {
   it("si la salida falla, reabre el protocolo que cerró; si reabrir falla, el error es el de la salida", async () => {
     const falla = clienteFalso({
       fn_se_va_sin_operarse: CIERRE,
-      fn_cambiar_estado: REGLA,
+      fn_actualizacion_diaria: REGLA,
       fn_deshacer_sin_operarse: {
         data: null,
         error: { code: "P0001", message: "Ya pasó el plazo." },
       },
     });
-    const r = await altaDemoradaCaso(falla.cliente, ESTANCIA, "Espera ambulancia", "traslado");
+    const r = await actualizarHoyCaso(falla.cliente, ESTANCIA, "puede_irse", "", CLAVE, "traslado");
     expect(falla.nombres()).toEqual([
       "fn_se_va_sin_operarse",
-      "fn_cambiar_estado",
+      "fn_actualizacion_diaria",
       "fn_deshacer_sin_operarse",
     ]);
     expect(r.respuesta).toEqual({
@@ -132,10 +142,10 @@ describe("candado de alta: se va sin operarse y luego la salida", () => {
   it("si no cerró nada, no hay qué reabrir", async () => {
     const nada = clienteFalso({
       fn_se_va_sin_operarse: { data: { cerrados: 0, estado: "listo_para_alta" }, error: null },
-      fn_cambiar_estado: REGLA,
+      fn_actualizacion_diaria: REGLA,
     });
-    await altaDemoradaCaso(nada.cliente, ESTANCIA, "Espera ambulancia", "traslado");
-    expect(nada.nombres()).toEqual(["fn_se_va_sin_operarse", "fn_cambiar_estado"]);
+    await actualizarHoyCaso(nada.cliente, ESTANCIA, "puede_irse", "", CLAVE, "traslado");
+    expect(nada.nombres()).toEqual(["fn_se_va_sin_operarse", "fn_actualizacion_diaria"]);
   });
 });
 
@@ -271,5 +281,140 @@ describe("Actualizar hoy: el motivo corregido", () => {
       fn_actualizacion_diaria: { data: null, error: { code: "PGRST000", message: "sin conexión" } },
     });
     expect((await mandar(f)).respuesta).not.toHaveProperty("choque");
+  });
+});
+
+describe("cambio de cama con lo que se veía (1419)", () => {
+  const visto = congelar({ cama: { cama: "101", ajena: false } });
+  const clave = ESTANCIA;
+
+  it("manda la cama, la que se veía y la clave en un solo viaje", async () => {
+    const f = clienteFalso({
+      fn_cambiar_cama: { data: { cama: "102", cambio: true }, error: null },
+    });
+    const r = await cambiarCamaCaso(f.cliente, ESTANCIA, { cama: "102", visto, clave });
+    expect(f.llamadas).toEqual([
+      {
+        nombre: "fn_cambiar_cama",
+        args: {
+          p_estancia: ESTANCIA,
+          p_cama: "102",
+          p_de_otro_servicio: false,
+          p_visto: { cama: { cama: "101", ajena: false } },
+          p_clave: clave,
+        },
+      },
+    ]);
+    expect(r.respuesta).toEqual({ ok: true, valor: { cama: "102", cambio: true } });
+  });
+
+  it("si otra persona la cambió, la pantalla recibe qué hay, quién y cuándo", async () => {
+    const f = clienteFalso({
+      fn_cambiar_cama: {
+        data: null,
+        error: {
+          code: "PT409",
+          message: "Alguien lo cambió",
+          hint: "dato_cambio",
+          details: JSON.stringify({
+            datos: [
+              {
+                dato: "cama",
+                ahora: { cama: "102", ajena: false },
+                por: { nombre: "Beto Ficticio", tipo: "residente", grado: "R3", tu: false },
+                en: "2026-12-26T12:00:00Z",
+              },
+            ],
+          }),
+        },
+      },
+    });
+    const r = await cambiarCamaCaso(f.cliente, ESTANCIA, { cama: "103", visto, clave });
+    expect(r.refrescar).toBe(true);
+    expect(r.respuesta).toMatchObject({
+      ok: false,
+      codigo: "regla",
+      choque: { tipo: "cambio", datos: [{ dato: "cama", por: { nombre: "Beto Ficticio" } }] },
+    });
+  });
+
+  it("sin lo visto no se guarda", async () => {
+    const f = clienteFalso({});
+    const r = await cambiarCamaCaso(f.cliente, ESTANCIA, {
+      cama: "102",
+      visto: null as never,
+      clave,
+    });
+    expect(r.respuesta).toMatchObject({ ok: false, codigo: "dato" });
+    expect(f.nombres()).toEqual([]);
+  });
+});
+
+describe("estado y grave con lo que se veía (1419)", () => {
+  const visto = congelar({ estado: { estado: "listo_para_alta" as const, motivo: null } });
+  const FALLO = { data: null, error: { code: "PT409", message: "Alguien lo cambió" } };
+
+  it("alta demorada manda lo visto y cierra el protocolo en el mismo guardado", async () => {
+    const f = clienteFalso({});
+    await altaDemoradaCaso(f.cliente, ESTANCIA, {
+      causa: "Papeleo",
+      sinCirugia: "manejo_conservador",
+      visto,
+    });
+    expect(f.llamadas).toEqual([
+      {
+        nombre: "fn_cambiar_estado",
+        args: {
+          p_estancia: ESTANCIA,
+          p_estado: "alta_demorada",
+          p_motivo: "Papeleo",
+          p_visto: { estado: { estado: "listo_para_alta", motivo: null } },
+          p_sin_cirugia: "manejo_conservador",
+        },
+      },
+    ]);
+  });
+
+  it("deshacer dice qué dejó, para no regresar lo de otra persona", async () => {
+    const f = clienteFalso({});
+    await volverAEstadoCaso(f.cliente, ESTANCIA, {
+      a: { estado: "listo_para_alta", motivo: null },
+      dejo: { estado: "alta_demorada", motivo: "Papeleo" },
+    });
+    expect(f.llamadas[0].args).toMatchObject({
+      p_estado: "listo_para_alta",
+      p_visto: { estado: { estado: "alta_demorada", motivo: "Papeleo" }, deshace: true },
+    });
+  });
+
+  it("traslado: si el estado ya cambió, no se anota nada", async () => {
+    const f = clienteFalso({ fn_cambiar_estado: FALLO });
+    const ops = [{ tipo: "tercer_nivel" as const, fecha: "2026-12-26T12:00:00Z" }];
+    await tercerNivelCaso(f.cliente, ESTANCIA, ops as never, visto);
+    expect(f.nombres()).toEqual(["fn_cambiar_estado"]);
+  });
+
+  it("salida del operado: grave va primero, y cada pendiente con su clave", async () => {
+    const ops = [
+      { tipo: "salida", salida: "en_evolucion", motivo: "Se agravó" },
+      { tipo: "grave", motivo: "Sangrado" },
+      { tipo: "pendiente_libre", texto: "Curación" },
+    ] as const;
+    const d = { visto: congelar({ grave: { grave: false, motivo: null } }), clave: CLAVE };
+    const choca = clienteFalso({ fn_marcar_grave: FALLO });
+    await guardarSalidaCaso(choca.cliente, ESTANCIA, null, [...ops], d);
+    expect(choca.nombres()).toEqual(["fn_marcar_grave"]);
+
+    const f = clienteFalso({
+      fn_salida_operado: { data: { estado: "en_evolucion" }, error: null },
+    });
+    await guardarSalidaCaso(f.cliente, ESTANCIA, null, [...ops], d);
+    expect(f.nombres()).toEqual(["fn_marcar_grave", "fn_salida_operado", "fn_crear_pendiente"]);
+    expect(f.llamadas[0].args).toMatchObject({
+      p_visto: { grave: { grave: false, motivo: null } },
+    });
+    const clave = (f.llamadas[2].args as { p_clave: string }).p_clave;
+    expect(clave).toMatch(/^22222222-2222-4222-8222-2222222222/);
+    expect(clave).not.toBe(CLAVE);
   });
 });
