@@ -2,7 +2,7 @@
 --
 -- Sale solo de lo ya capturado en Piso; nadie escribe nada extra. Al familiar le llega una lista de lo permitido: qué ya está y
 -- qué falta (lab, rx, val, mat), la fecha probable y la hora del último cambio. Ni la cama, ni la operación, ni el médico.
---   app.atencion_inicio agrega `piso`: null, no aparece o todavía no deja su teléfono; {actualizado, estado, ya, faltan, fecha}; `estado` null, no espera cirugía.
+--   app.atencion_inicio agrega `piso`: null, no aparece o todavía no deja su teléfono; {estado: null}, no espera cirugía; {actualizado, estado, ya, faltan, fecha}.
 --   app.atencion_turno_piso(canal, persona) [solo el servidor]: su turno con el jefe por eso.
 
 alter table public.atencion_casos drop constraint atencion_casos_texto;
@@ -55,6 +55,10 @@ begin
         v_faltan := v_faltan || '["mat"]';
       end if;
     end if;
+  end if;
+  -- No espera cirugía: solo que está en piso.
+  if x is null then
+    return '{"estado": null}';
   end if;
   return jsonb_build_object(
     -- En la hora del hospital.

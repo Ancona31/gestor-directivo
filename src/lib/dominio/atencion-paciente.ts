@@ -142,10 +142,8 @@ export interface InicioDelPaciente {
   } | null;
   /** Su paciente en piso; null, no aparece. */
   piso: {
-    /** «hoy, 7:40». */
-    actualizado: string;
-    /** Lo de su cirugía; null, no espera ninguna. */
-    va: { ya: Falta[]; faltan: Falta[]; fecha: string | null } | null;
+    /** Lo de su cirugía; null, no espera ninguna. `actualizado`: «hoy, 7:40». */
+    va: { actualizado: string; ya: Falta[]; faltan: Falta[]; fecha: string | null } | null;
   } | null;
   /** «De 8:00 a 11:00»; null, el servicio no da turnos. */
   horario: string | null;
@@ -280,9 +278,13 @@ export function leerInicio(
       : null,
     piso: piso
       ? {
-          actualizado: `${cuandoFue(String(piso.actualizado).slice(0, 10), t.hoy)}, ${horaCorta(String(piso.actualizado).slice(11))}`,
           va: siHay(piso.estado)
-            ? { ya: leerFaltas(piso.ya), faltan: leerFaltas(piso.faltan), fecha: siHay(piso.fecha) }
+            ? {
+                actualizado: `${cuandoFue(String(piso.actualizado).slice(0, 10), t.hoy)}, ${horaCorta(String(piso.actualizado).slice(11))}`,
+                ya: leerFaltas(piso.ya),
+                faltan: leerFaltas(piso.faltan),
+                fecha: siHay(piso.fecha),
+              }
             : null,
         }
       : null,

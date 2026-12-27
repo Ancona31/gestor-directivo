@@ -119,13 +119,10 @@ describe("lo que lee el paciente", () => {
     };
     const de = (x: object) => leerInicio({ ...base, piso: { ...piso, ...x } }, true, ninguna)!.piso;
     expect(de({ faltan: ["mat", "lab"], cama: "12" })).toEqual({
-      actualizado: "hoy, 7:40",
-      va: { ya: ["rx"], faltan: ["lab", "mat"], fecha: null },
+      va: { actualizado: "hoy, 7:40", ya: ["rx"], faltan: ["lab", "mat"], fecha: null },
     });
-    expect(de({ actualizado: "2026-12-26 18:05", estado: null })).toEqual({
-      actualizado: "el 26 dic, 18:05",
-      va: null,
-    });
+    expect(de({ actualizado: "2026-12-26 18:05" })?.va?.actualizado).toBe("el 26 dic, 18:05");
+    expect(de({ actualizado: undefined, estado: null })).toEqual({ va: null });
   });
 
   it("el turno, solo con el QR de hoy y si queda", () => {

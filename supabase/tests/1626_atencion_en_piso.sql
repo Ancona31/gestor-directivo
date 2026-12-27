@@ -71,16 +71,15 @@ begin
   assert pg_temp.piso('a otro') = 'null';
   -- La del otro hospital no espera cirugía: solo que está en piso.
   r := pg_temp.piso('b');
-  assert r -> 'estado' = 'null' and r -> 'ya' = '[]' and r -> 'faltan' = '[]' and r -> 'fecha' = 'null', r::text;
+  assert r = '{"estado": null}', r::text;
 
   -- La hora del último cambio, con la del hospital, y su material.
   update public.estancias set requiere_material = true, actualizado_en = '2026-12-01 13:40+00' where id = a;
   update public.estancias set actualizado_en = now() where id = pg_temp.id_de('b');
   r := pg_temp.piso('a');
   assert r -> 'faltan' ? 'mat' and r ->> 'actualizado' = to_char((select actualizado_en from public.estancias where id = a) at time zone 'America/Mexico_City', 'YYYY-MM-DD HH24:MI'), r::text;
-  assert not pg_temp.piso('b') -> 'faltan' ? 'mat';
   update public.estancias set estudios_imagen = '{radiografia}' where id = any (array[a, pg_temp.id_de('b')]);
-  assert pg_temp.piso('a') -> 'ya' = '["rx"]' and pg_temp.piso('b') -> 'ya' = '[]';
+  assert pg_temp.piso('a') -> 'ya' = '["rx"]';
   insert into public.valoraciones (unidad_id, servicio_id, estancia_id, tipo, resultado, fecha) select unidad_id, servicio_id, id, 'vpa', 'apto', current_date from public.estancias where id = a;
   assert pg_temp.piso('a') -> 'ya' = '["rx", "val"]', pg_temp.piso('a')::text;
   insert into public.valoraciones (unidad_id, servicio_id, estancia_id, tipo, resultado, fecha, nota) select unidad_id, servicio_id, id, 'vpo', 'no_apto', current_date, 'Reservado' from public.estancias where id = a;

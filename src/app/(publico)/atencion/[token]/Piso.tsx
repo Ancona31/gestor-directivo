@@ -39,7 +39,7 @@ export function Piso({
         <Solo titulo="Hoy no aparece en piso" texto="Pregunte en el módulo de informes." />
       </>
     );
-  const { va, actualizado } = piso;
+  const { va } = piso;
   const hay = va && (va.ya.length || va.faltan.length || fecha);
   return (
     <>
@@ -48,7 +48,7 @@ export function Piso({
         <>
           <div>
             <Titulo>{`Así va ${nombre}`}</Titulo>
-            <Ayuda>{`Actualizado ${actualizado}`}</Ayuda>
+            <Ayuda>{`Actualizado ${va.actualizado}`}</Ayuda>
           </div>
           {va.ya.length ? <LoSuyo titulo="Ya está" cuales={va.ya} ya /> : null}
           {va.faltan.length ? <LoSuyo titulo="Falta" cuales={va.faltan} /> : null}
