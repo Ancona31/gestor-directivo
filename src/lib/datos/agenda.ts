@@ -63,6 +63,8 @@ const TEXTOS_AUSENCIA = {
   dato_invalido: "Revisa las fechas y el tipo.",
   suplente_no_valido: "Ese suplente ya no está en el servicio. Elige otro.",
   persona_de_baja: "Esa persona está de baja.",
+  nadie_falta: "Ese día no falta nadie en la guardia.",
+  suplente_no_disponible: "Ese residente está ausente o ya está en la guardia. Elige otro.",
 };
 
 interface IdGuardado {

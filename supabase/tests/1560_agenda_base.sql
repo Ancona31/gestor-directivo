@@ -135,6 +135,12 @@ begin
   perform pg_temp.rechaza(format($q$select app.fn_guardar_ausencia(%L, %L, '{"suplente": "%s"}')$q$, id, pg_temp.id_de('a', 20), pg_temp.id_de('a', 2)), 'P0002');
   perform pg_temp.rechaza(format($q$select app.fn_suplente_de_guardia('2030-01-21', %L)$q$, x), 'P0002')
      from unnest(array[pg_temp.id_de('a', 2), pg_temp.id_de('b', 22), pg_temp.id_de('e', 5)]) x;
+  -- Ni el propio ausente, ni quien ya está en la guardia, ni un día en que no falta nadie (también en el mismo guardado).
+  perform pg_temp.rechaza(format($q$select app.fn_suplente_de_guardia('2030-01-21', %L)$q$, pg_temp.id_de('a', 20)), 'P0001');
+  perform pg_temp.rechaza(format($q$select app.fn_suplente_de_guardia('2030-01-21', %L)$q$, v #>> '{cubren,0,id}'), 'P0001');
+  perform pg_temp.rechaza(format($q$select app.fn_suplente_de_guardia('2030-01-23', %L)$q$, pg_temp.id_de('a', 22)), 'P0001');
+  perform pg_temp.rechaza(format($q$select app.fn_guardar_ausencia(%L, %L, '{"cubre": ["2030-01-21"]}', '{"2030-01-21": "%s"}')$q$,
+    id, pg_temp.id_de('a', 20), pg_temp.id_de('a', 22)), 'P0001');
   -- Otra persona ya había puesto suplente ese día.
   perform pg_temp.rechaza(format($q$select app.fn_suplente_de_guardia('2030-01-22', null, '{"residente": null}'::jsonb || '{"residente": "%s"}')$q$, pg_temp.id_de('a', 21)), 'PT409');
   -- Al acortar la ausencia, la guardia en que ya no falta nadie se queda sin suplente.
