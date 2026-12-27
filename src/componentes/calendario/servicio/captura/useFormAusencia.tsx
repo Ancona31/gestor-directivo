@@ -13,7 +13,7 @@ import {
   type DatosAusenciaAgenda,
   type SuplentesDeGuardia,
 } from "@/lib/dominio/agenda";
-import { conDia, textoCirugias, textoCorta, textoDelAl } from "@/lib/dominio/agenda-calendario";
+import { conDia, textoCirugias, textoDelAl } from "@/lib/dominio/agenda-calendario";
 import {
   candidatosDeGuardia,
   cirugiasPorOperar,
@@ -43,7 +43,15 @@ import {
 import { congelar, vistoTrasChoque, type Choque, type Visto } from "@/lib/dominio/guardado";
 import { TIPOS_AUSENCIA, type TipoAusencia } from "@/lib/dominio/plantilla";
 import { inicioDeMes, mayuscula, sumarDias } from "@/lib/dominio/quirofano/dia";
-import { Extremos, Grupo, MesChico, Nota, Opciones, opcionesDeSuplente } from "./partes";
+import {
+  Extremos,
+  Grupo,
+  MesChico,
+  Nota,
+  Opciones,
+  opcionesDeSuplente,
+  RenglonGuardia,
+} from "./partes";
 import type { InicioAlta, Taller } from "./taller";
 import type { Lecturas } from "./useLeido";
 
@@ -577,47 +585,22 @@ function GuardiaEnFechas({
 }) {
   const g = guardiaCon(leido, personas, dia, b);
   if (!g) return null;
-  const estan = g.cubren.length + (g.suplente ? 1 : 0);
   return (
-    <li>
-      <div className="ca-g-ren">
-        <span>
-          <b>
-            {mayuscula(conDia(dia))} · guardia {g.guardia.nombre}
-          </b>
-          <small className={g.corta ? "naranja" : undefined}>
-            {textoCorta(g, leido.reglas) || `Quedan ${estan}`}
-            {g.suplente ? ` · suple ${g.suplente.nombre}` : ""}
-          </small>
-        </span>
-        <button
-          type="button"
-          className="ca-tog"
-          aria-pressed={b.cubre.includes(dia)}
-          onClick={alCubrir}
-        >
-          La cubre
-        </button>
-        {eligiendo ? (
-          <div className="ancho">
-            <Opciones
-              etiqueta={`Suplente de guardia, ${conDia(dia)}`}
-              opciones={candidatosDeGuardia(leido, personas, dia, b).map((p) => ({
-                valor: p.id,
-                etiqueta: p.nombre,
-                nota: p.nota,
-              }))}
-              alElegir={alPoner}
-            />
-          </div>
-        ) : g.corta || g.suplente ? (
-          <div className="ancho">
-            <Boton variante="secundario" tamano="compacto" onClick={alElegir}>
-              {g.suplente ? "Cambiar" : "Poner"} suplente de guardia
-            </Boton>
-          </div>
-        ) : null}
-      </div>
-    </li>
+    <RenglonGuardia
+      g={g}
+      reglas={leido.reglas}
+      candidatos={eligiendo ? candidatosDeGuardia(leido, personas, dia, b) : null}
+      alElegir={alElegir}
+      alPoner={alPoner}
+    >
+      <button
+        type="button"
+        className="ca-tog"
+        aria-pressed={b.cubre.includes(dia)}
+        onClick={alCubrir}
+      >
+        La cubre
+      </button>
+    </RenglonGuardia>
   );
 }

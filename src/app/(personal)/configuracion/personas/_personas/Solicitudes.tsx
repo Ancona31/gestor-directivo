@@ -19,7 +19,14 @@ export function Solicitudes({
 }: {
   lectura: Pick<
     LecturaAccesos,
-    "faltan" | "invitacion" | "solicitudes" | "origen" | "direccion" | "titular" | "generadoEn"
+    | "faltan"
+    | "invitacion"
+    | "solicitudes"
+    | "guardias"
+    | "origen"
+    | "direccion"
+    | "titular"
+    | "generadoEn"
   >;
   /** Avisos de acceso sin leer (los arma el servidor): van debajo, después de lo que espera. */
   avisos?: ReactNode;
@@ -52,6 +59,7 @@ export function Solicitudes({
 
       <BandejaSolicitudes
         solicitudes={solicitudes}
+        guardias={lectura.guardias}
         servicio={direccion.servicio}
         generadoEn={lectura.generadoEn}
         alError={alError}
