@@ -133,4 +133,5 @@ quiere el rango de su laboratorio, lo cambia en Jefatura.
 - [No se habló] Rangos por edad (niños, ancianos).
 - [No se habló] Exportar el histórico a Excel: solo impresión / PDF.
 - [No se habló] Que la columna de labs del censo o el censo impreso sigan la elección de los 5 del
-  pase: se dejaron como estaban.
+  pase: se dejaron como estaban. (El 26 dic la columna y la hoja del censo ganaron, debajo de los
+  básicos, los demás estudios capturados: `labs-por-pendiente-y-listo.md`, sección C.)

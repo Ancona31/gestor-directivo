@@ -166,7 +166,8 @@ begin
                              l.id, gen_random_uuid(), false);
   perform app.fn_marcar_solicitud_impresa(h.id, gen_random_uuid());
   assert (pg_temp.sol(l.id)).formato_emitido_id = h.id, 'segundo tiempo: recabar';
-  perform app.fn_resolver_pendiente(l.id, 'Negativo');
+  perform app.fn_capturar_bateria(e, now(), gen_random_uuid(), '{}',
+                                   '[{"nombre": "PCR de tuberculosis", "valor": "Negativo"}]', p_con_hora => true, p_pendiente => l.id);
   assert (pg_temp.p(l.id)).estado = 'resuelto';
 
   r := app.fn_crear_pendiente(e, 'rx_control', 'TAC de columna lumbar', '{"escrito": true}');

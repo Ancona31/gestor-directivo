@@ -435,9 +435,9 @@ SQL
 select h.id as endo from public.pendientes h where h.estancia_id = '$E' and h.tipo = 'interconsulta' and h.descripcion ~ 'Endocrino' and h.estado = 'abierto' \gset
 select app.fn_contestar_interconsulta(:'endo', 'pidio_y_vuelve', null, '[{"que": "laboratorios", "texto": "Hemoglobina glucosilada"}]') \g /dev/null
 SQL
+      echo "select app.fn_capturar_bateria('$E', now(), gen_random_uuid(), '{}', '[{\"nombre\": \"Hemoglobina glucosilada\", \"valor\": \"7.1\", \"unidad\": \"%\"}]',
+              p_con_hora => true, p_pendiente => (select id from public.pendientes where estancia_id = '$E' and descripcion = 'Hemoglobina glucosilada')) \g /dev/null"
       echo "reset role;"
-      echo "update public.pendientes set estado = 'resuelto', cerrado_en = now(), cerrado_por = '$P_BETO', cierre_decision = 'hecho', cierre_nota = '7.1'
-             where estancia_id = '$E' and descripcion = 'Hemoglobina glucosilada';"
       cat <<SQL
 begin;
 set local session_replication_role = replica;
