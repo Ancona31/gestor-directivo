@@ -1,13 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Boton, clases, Icono, type NombreIcono } from "@/componentes/ui";
+import { Boton, Icono, type NombreIcono } from "@/componentes/ui";
 import type { AusenciaAgenda, EventoAgenda, GuardiaAgenda } from "@/lib/dominio/agenda";
-import { conDia, textoCorta, textoDelAl } from "@/lib/dominio/agenda-calendario";
+import { conDia, textoDelAl } from "@/lib/dominio/agenda-calendario";
 import { candidatosDeGuardia, mesesDe } from "@/lib/dominio/agenda-captura";
 import { mayuscula, sumarDias } from "@/lib/dominio/quirofano/dia";
 import { HojaCirugias } from "./HojaCirugias";
-import { Grupo, HojaCaptura, Nota, Opciones, opcionesDeSuplente } from "./partes";
+import { HojaCaptura, Nota, Opciones, opcionesDeSuplente, RenglonGuardia } from "./partes";
 import type { ClaseAlta, InicioAlta, PasoCaptura, Taller } from "./taller";
 import { useFormAusencia } from "./useFormAusencia";
 import { useFormEvento } from "./useFormEvento";
@@ -24,7 +24,8 @@ const CLASES: { clase: ClaseAlta; etiqueta: string; icono: NombreIcono }[] = [
 /** Lo que hacen las hojas al elegir a un suplente. */
 export interface PonerSuplentes {
   suplente: (a: AusenciaAgenda, id: string | null) => void;
-  deGuardia: (g: GuardiaAgenda, id: string | null) => void;
+  /** `alCambiar`: al guardar, con `true`, y al deshacer. */
+  deGuardia: (g: GuardiaAgenda, id: string | null, alCambiar?: (puesto: boolean) => void) => void;
 }
 
 export function Hojas({ t, paso, poner }: { t: Taller; paso: PasoCaptura; poner: PonerSuplentes }) {
@@ -45,8 +46,8 @@ export function Hojas({ t, paso, poner }: { t: Taller; paso: PasoCaptura; poner:
       );
     case "suplente":
       return <HojaSuplente t={t} a={paso.ausencia} alPoner={poner.suplente} />;
-    case "guardia":
-      return <HojaGuardia t={t} dia={paso.dia} alPoner={poner.deGuardia} />;
+    case "guardias":
+      return <HojaGuardias t={t} dias={paso.dias} alPoner={poner.deGuardia} />;
     case "cirugias":
       return <HojaCirugias t={t} persona={paso.persona} fechas={paso.fechas} />;
   }
@@ -149,60 +150,79 @@ function HojaSuplente({
   );
 }
 
-function HojaGuardia({
+/** Una guardia, o todas las que tienen poca gente: se resuelven de corrido. */
+function HojaGuardias({
   t,
-  dia,
+  dias,
   alPoner,
 }: {
   t: Taller;
-  dia: string;
+  dias: string[];
   alPoner: PonerSuplentes["deGuardia"];
 }) {
-  const { leido, pedir } = useLeido(t.calendario);
+  const { leido, pedir, releer, fallo: sinLeer } = useLeido(t.calendario);
   const { para, fallo } = useParaCapturar();
+  const [elige, setElige] = useState(dias.length === 1 ? dias[0] : null);
+  const [puestas, setPuestas] = useState<readonly string[]>([]);
   // El día de antes y el de después dicen quién sale y quién entra.
-  const porLeer = mesesDe(sumarDias(dia, -1), sumarDias(dia, 1)).join();
+  const porLeer = [
+    ...new Set(dias.flatMap((d) => mesesDe(sumarDias(d, -1), sumarDias(d, 1)))),
+  ].join();
   useEffect(() => pedir(porLeer.split(",")), [pedir, porLeer]);
-  const g = leido.guardias.get(dia);
-  const candidatos = para && g ? candidatosDeGuardia(leido, para.personas, dia, null) : [];
+
+  const poner = (g: GuardiaAgenda, id: string) => {
+    if (id === g.suplente?.id) return setElige(null);
+    alPoner(g, id, (puesto) => {
+      const ya = puesto ? [...puestas, g.dia] : puestas;
+      setPuestas(ya);
+      setElige(null);
+      releer();
+      if (puesto && dias.every((d) => ya.includes(d))) t.cerrar();
+    });
+  };
   return (
     <HojaCaptura
       t={t}
-      titulo="Suplente de guardia"
+      titulo={dias.length === 1 ? "Suplente de guardia" : "Falta gente en guardia"}
       pie={
         <Boton variante="plano" ancho="completo" onClick={t.cerrar}>
-          Dejar para después
+          {puestas.length ? "Listo" : "Dejar para después"}
         </Boton>
       }
     >
-      {g?.guardia ? (
-        <Grupo titulo={`${mayuscula(conDia(dia))} · guardia ${g.guardia.nombre}`}>
-          <p className={clases("ca-leve", g.corta && "naranja")}>
-            {textoCorta(g, leido.reglas) || `Quedan ${g.cubren.length + (g.suplente ? 1 : 0)}`}
-          </p>
-          {para ? (
-            candidatos.length ? (
-              <Opciones
-                etiqueta="Suplente de guardia"
-                opciones={candidatos.map((p) => ({
-                  valor: p.id,
-                  etiqueta: p.nombre,
-                  nota: p.nota,
-                }))}
-                valor={g.suplente?.id}
-                ocupado={t.guardando}
-                alElegir={(id) => alPoner(g, id)}
-              />
-            ) : (
-              <p className="ca-leve">Ningún residente está libre ese día</p>
-            )
+      <ul role="list" className="ca-lista">
+        {dias.map((dia) => {
+          const g = leido.guardias.get(dia);
+          return g?.guardia && para ? (
+            <RenglonGuardia
+              key={dia}
+              g={g}
+              reglas={leido.reglas}
+              candidatos={
+                elige === dia ? candidatosDeGuardia(leido, para.personas, dia, null) : null
+              }
+              ocupado={t.guardando}
+              alElegir={() => setElige(dia)}
+              alPoner={(id) => poner(g, id)}
+            />
           ) : (
-            <p className="ca-leve">{fallo ? "No se pudo leer al personal" : "Cargando…"}</p>
-          )}
-        </Grupo>
-      ) : (
-        <p className="ca-leve">Ese día no tiene guardia</p>
-      )}
+            <li key={dia}>
+              <div className="ca-g-ren">
+                <span>
+                  <b>{mayuscula(conDia(dia))}</b>
+                  <small>
+                    {fallo || sinLeer
+                      ? "No se pudo leer"
+                      : g && !g.guardia
+                        ? "Ese día no tiene guardia"
+                        : "Cargando…"}
+                  </small>
+                </span>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
     </HojaCaptura>
   );
 }

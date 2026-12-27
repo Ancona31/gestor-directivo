@@ -58,7 +58,7 @@ export type AvisoAgenda = {
   texto: string;
 } & (
   | { tipo: "cirugias" | "sin-suplente"; ausencia: AusenciaAgenda }
-  | { tipo: "guardias"; cuantas: number }
+  | { tipo: "guardias"; dias: string[] }
   | { tipo: "r1"; anio: number }
 );
 
@@ -119,7 +119,7 @@ export function avisosDeLaAgenda(c: Calendario, mirada: Mirada): AvisoAgenda[] {
       tipo: "guardias",
       clave: "guardias",
       dia: cortas[0],
-      cuantas: cortas.length,
+      dias: cortas,
       texto:
         cortas.length === 1
           ? `Falta gente en la guardia del ${diaYMes(cortas[0])}`

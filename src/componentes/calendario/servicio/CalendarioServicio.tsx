@@ -120,10 +120,6 @@ export function CalendarioServicio({
     [calendario, capas, esJefe, hoy, minuto, leido, abierto, ir, captura],
   );
 
-  const verGuardias = (dia: string, cuantas: number, boton: HTMLElement) => {
-    irA(dia, "guardias");
-    if (cuantas === 1 && estaLeido(vista, dia)) valor.abrir({ tipo: "guardia", dia }, boton);
-  };
   const falla = !calendario.quirofano
     ? "No se pudieron leer las cirugías ni los festivos."
     : avisos
@@ -199,7 +195,7 @@ export function CalendarioServicio({
             ))}
           </div>
         </header>
-        {esJefe && avisos ? <Avisos avisos={avisos} alVerGuardias={verGuardias} /> : null}
+        {esJefe && avisos ? <Avisos avisos={avisos} /> : null}
         {falla === null ? null : (
           <p
             role="status"

@@ -46,7 +46,7 @@ export interface Captura {
   ponerSuplente: (a: AusenciaAgenda) => void;
   /** Sus cirugías por operar en esas fechas. */
   resolver: (a: AusenciaAgenda) => void;
-  ponerSuplenteDeGuardia: (dia: string) => void;
+  ponerSuplenteDeGuardia: (dias: string[]) => void;
   quitarSuplenteDeGuardia: (g: GuardiaAgenda) => void;
   cambiarEvento: (e: EventoAgenda) => void;
   /** Con `soloDia`, nada más el día que se abrió. */
@@ -130,7 +130,7 @@ export function useCaptura({
     intentar(congelar({ suplente: a.suplente?.id ?? null }));
   };
 
-  const deGuardia: PonerSuplentes["deGuardia"] = (g, nuevo) => {
+  const deGuardia: PonerSuplentes["deGuardia"] = (g, nuevo, alCambiar) => {
     const antes = g.suplente?.id ?? null;
     const poner = (id: string | null, visto: string | null) => (clave: string) =>
       [
@@ -143,7 +143,7 @@ export function useCaptura({
       accion: ponerSuplenteDeGuardia,
       args: poner(nuevo, antes),
       alGuardar: () => {
-        cerrar();
+        alCambiar?.(true);
         return {
           mensaje: nuevo
             ? `Suplente de guardia del ${conDia(g.dia)} guardado`
@@ -153,7 +153,10 @@ export function useCaptura({
               nombre: "Deshacer el suplente de guardia",
               accion: ponerSuplenteDeGuardia,
               args: poner(antes, nuevo),
-              alGuardar: () => ({ mensaje: "La guardia volvió a como estaba" }),
+              alGuardar: () => {
+                alCambiar?.(false);
+                return { mensaje: "La guardia volvió a como estaba" };
+              },
             }),
         };
       },
@@ -167,7 +170,7 @@ export function useCaptura({
     ponerSuplente: (ausencia) => abrir({ tipo: "suplente", ausencia }),
     resolver: ({ persona, desde, hasta }) =>
       abrir({ tipo: "cirugias", persona, fechas: { desde, hasta } }),
-    ponerSuplenteDeGuardia: (dia) => abrir({ tipo: "guardia", dia }),
+    ponerSuplenteDeGuardia: (dias) => abrir({ tipo: "guardias", dias }),
     quitarSuplenteDeGuardia: (g) => deGuardia(g, null),
     cambiarEvento: (evento) => abrir({ tipo: "evento", evento }),
 

@@ -1,8 +1,9 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { clases, Hoja, Icono, type NombreIcono } from "@/componentes/ui";
-import { conDia, diaYMes, textoDelAl } from "@/lib/dominio/agenda-calendario";
+import { Boton, clases, Hoja, Icono, type NombreIcono } from "@/componentes/ui";
+import type { GuardiaAgenda } from "@/lib/dominio/agenda";
+import { conDia, diaYMes, textoCorta, textoDelAl } from "@/lib/dominio/agenda-calendario";
 import {
   ausenteEl,
   esHabil,
@@ -122,6 +123,67 @@ export function Opciones({
         </button>
       ))}
     </div>
+  );
+}
+
+/** Una guardia con quién queda; al tocar el botón, a quién poner de suplente. */
+export function RenglonGuardia({
+  g,
+  reglas,
+  candidatos,
+  alElegir,
+  alPoner,
+  ocupado = false,
+  children,
+}: {
+  g: GuardiaAgenda;
+  reglas: Leido["reglas"];
+  /** Los que están libres, si se está eligiendo; vacío, nadie. */
+  candidatos: readonly { id: string; nombre: string; nota?: string | null }[] | null;
+  alElegir: () => void;
+  alPoner: (residente: string) => void;
+  ocupado?: boolean;
+  children?: ReactNode;
+}) {
+  return (
+    <li>
+      <div className="ca-g-ren">
+        <span>
+          <b>
+            {mayuscula(conDia(g.dia))} · guardia {g.guardia?.nombre}
+          </b>
+          <small className={g.corta ? "naranja" : undefined}>
+            {textoCorta(g, reglas) || `Quedan ${g.cubren.length + (g.suplente ? 1 : 0)}`}
+            {g.suplente ? ` · suple ${g.suplente.nombre}` : ""}
+          </small>
+        </span>
+        {children}
+        {candidatos ? (
+          <div className="ancho">
+            {candidatos.length ? (
+              <Opciones
+                etiqueta={`Suplente de guardia, ${conDia(g.dia)}`}
+                opciones={candidatos.map((p) => ({
+                  valor: p.id,
+                  etiqueta: p.nombre,
+                  nota: p.nota,
+                }))}
+                ocupado={ocupado}
+                alElegir={alPoner}
+              />
+            ) : (
+              <p className="ca-leve">Ningún residente está libre ese día</p>
+            )}
+          </div>
+        ) : g.corta || g.suplente ? (
+          <div className="ancho">
+            <Boton variante="secundario" tamano="compacto" disabled={ocupado} onClick={alElegir}>
+              {g.suplente ? "Cambiar" : "Poner"} suplente de guardia
+            </Boton>
+          </div>
+        ) : null}
+      </div>
+    </li>
   );
 }
 

@@ -162,7 +162,7 @@ function Pie({
       const g = agenda.guardias.find((x) => x.dia === e.dia);
       // La de ayer sigue hasta las 07:00.
       if (!g?.faltan.length || e.dia < sumarDias(mirada.hoy, -1)) break;
-      const poner = () => captura.ponerSuplenteDeGuardia(g.dia);
+      const poner = () => captura.ponerSuplenteDeGuardia([g.dia]);
       if (g.suplente)
         botones.push(
           boton("Cambiar suplente", "gris", poner),

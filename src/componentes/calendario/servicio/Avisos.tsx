@@ -6,13 +6,7 @@ import type { AvisoAgenda } from "@/lib/dominio/agenda-avisos";
 import { useCalendario } from "./contexto";
 
 /** Lo que el jefe tiene por resolver: uno o dos a la vista; con más, «N por resolver» que se abre. */
-export function Avisos({
-  avisos,
-  alVerGuardias,
-}: {
-  avisos: AvisoAgenda[];
-  alVerGuardias: (dia: string, cuantas: number, boton: HTMLElement) => void;
-}) {
+export function Avisos({ avisos }: { avisos: AvisoAgenda[] }) {
   const [abierto, setAbierto] = useState(false);
   const varios = avisos.length > 2;
   if (!avisos.length) return null;
@@ -34,20 +28,12 @@ export function Avisos({
           <Icono nombre="chevron-derecha" tamano={16} className="giro" />
         </button>
       ) : null}
-      {!varios || abierto
-        ? avisos.map((a) => <Aviso key={a.clave} a={a} alVerGuardias={alVerGuardias} />)
-        : null}
+      {!varios || abierto ? avisos.map((a) => <Aviso key={a.clave} a={a} />) : null}
     </section>
   );
 }
 
-function Aviso({
-  a,
-  alVerGuardias,
-}: {
-  a: AvisoAgenda;
-  alVerGuardias: (dia: string, cuantas: number, boton: HTMLElement) => void;
-}) {
+function Aviso({ a }: { a: AvisoAgenda }) {
   const { captura, abrir } = useCalendario();
   const hacer = (boton: HTMLElement) => {
     switch (a.tipo) {
@@ -56,7 +42,7 @@ function Aviso({
       case "sin-suplente":
         return captura?.ponerSuplente(a.ausencia);
       case "guardias":
-        return alVerGuardias(a.dia, a.cuantas, boton);
+        return captura?.ponerSuplenteDeGuardia(a.dias);
       case "r1":
         return abrir({ tipo: "r1", anio: a.anio }, boton);
     }
