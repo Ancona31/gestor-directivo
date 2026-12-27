@@ -92,3 +92,8 @@ El peor: el más bajo en Hb y plaquetas; el más alto en TP. En glucosa y TSH, q
 - Una cirugía ya programada no se quita sola.
 - Antes de unir el PR, decirle al PM qué verá el jefe.
 - «Corregir» sale antes, en un PR chico (1423, `piso/corregir-sin-duplicar`). Este PR va después del 347 y del 97. Quirófano revisa los dos.
+
+## De la revisión del 355 (Quirófano, 27-dic): entra en el PR grande
+- Cerrar la excepción: un renglón dudoso guardado como texto que después recibe un número.
+- Texto más claro al rechazar «> 5» o «9,5» en un nombre seguro ya guardado: «escríbelo en su renglón, solo el número».
+- Al corregir con un nombre dudoso nuevo, poder contestar ahí mismo qué estudio es.
