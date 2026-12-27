@@ -27,13 +27,17 @@ const GENERADO = new Date("2026-11-28T16:30:00Z");
 const FECHA = "2026-11-28";
 
 describe("pie del documento", () => {
-  it("la hora de generación, en la zona que se le dé; sin ella, como siempre", () => {
-    const pie = (zona?: string) =>
+  it("la hora de generación es la del hospital, sin decir de dónde es", () => {
+    const pie = (zona: string | null) =>
       JSON.stringify(
         DocumentoPDF({ titulo: "Prueba", generadoEn: GENERADO, zona, children: null }),
       );
-    expect(pie()).toContain("Generado el 28/11/2026 10:30");
+    expect(pie("America/Mexico_City")).toContain("Generado el 28/11/2026 10:30");
     expect(pie("America/Tijuana")).toContain("Generado el 28/11/2026 08:30");
+    // Sin zona no se inventa otra: el pie no dice la hora.
+    expect(pie(null)).not.toContain("Generado el");
+    for (const zona of ["America/Mexico_City", "America/Tijuana", null])
+      expect(pie(zona)).not.toContain("hora de");
   });
 });
 
