@@ -1528,6 +1528,13 @@ begin
     ('app.fn_autorizar_solicitudes(uuid[], jsonb)', '{authenticated}'),
     -- 1600 · Acceso: autorizar a un residente con su grado, su guardia y su periodo.
     ('app.fn_autorizar_residente(uuid, text, uuid, date, date, jsonb)', '{authenticated}'),
+    -- 1601 · Acceso: el fin de la rotación y reactivarla.
+    ('app.cierre_de_rotacion(uuid)', '{}'),
+    ('app.sigue_en_rotacion(uuid)', '{authenticated,service_role}'),
+    ('app.rotaciones_del_servicio()', '{authenticated}'),
+    ('app.rotacion_como_esta(residentes)', '{}'),
+    ('app.fn_reactivar_rotacion(uuid, date, date, uuid, jsonb, uuid)', '{authenticated}'),
+    ('app.fn_deshacer_reactivacion(uuid, jsonb, uuid)', '{authenticated}'),
     ('app.fn_rechazar_solicitudes(uuid[], jsonb)', '{authenticated}'),
     ('app.mantener_registro_servicio(uuid)', '{}'),
     -- 1101 · Acceso: registro con enlace, la colegiada.

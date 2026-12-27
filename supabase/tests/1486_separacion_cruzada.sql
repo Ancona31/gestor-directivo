@@ -96,6 +96,7 @@ insert into valores values
   ('fn_puede_instalar_cuenta', '{"persona": "$4"}'),
   ('fn_puede_instalar_suplente', '{"persona": "$4"}'),
   ('fn_quitar_espera_colegiada', '{"persona": "$6"}'),
+  ('fn_reactivar_rotacion', '{"p_residente": "$9", "p_inicio": "$ayer", "p_fin": "$pasado"}'),
   ('fn_reasignar_medico_tratante', '{"p_medico": "$4"}'),
   ('fn_rechazar_solicitudes_colegiada', '{"p_ids": "{$2}"}'),
   ('fn_registrar_envio', '{"p_persona": "$5"}'),
@@ -119,6 +120,7 @@ insert into valores values
   ('pedido_material', '{"p_estancia": null}'),
   ('pedidos_que_cambian', '{"p_accion": "grupos", "p_datos": {"contrato_id": "$1", "version": 1, "grupos": ["Otro"]}}'),
   ('registrar_lectura', '{"accion": "ver"}'),
+  ('sigue_en_rotacion', '{"p_persona": "$5"}'),
   ('suyo_o_del_jefe', '{"p_personal": "$5"}'),
   ('telefono_de', '{"p_persona": "$5"}'),
   ('vale_material', '{"p_estancia": null}');
@@ -207,6 +209,9 @@ insert into renglones values
   ('privado.solicitudes_acceso', '{"id": 2, "categoria": "colegiada_medico", "nombre": "Solicitante", "equipo": "\\x0000000000000000000000000000000000000000000000000000000000000000", "personal_id": null}'),
   ('privado.enlaces_acceso', '{"id": 2, "ambito": "personal", "personal_id": 5}'),
   ('sesiones_dispositivo', '{"id": 9, "ambito": "personal", "personal_declarado_id": 5, "nombre_fijo": true, "origen": "enlace", "enlace_id": 2}'),
+  -- Terminó su rotación: es a quien se reactiva.
+  ('personal', '{"id": 9, "tipo": "residente", "nombre_completo": "Residente que Terminó"}'),
+  ('residentes', '{"personal_id": 9, "grado": "R2", "rotante": true, "fin_rotacion": "2026-01-31"}'),
   ('auditoria.cambios', '{"tabla": "public.estancias", "operacion": "U"}');
 
 insert into renglones values  -- Los tienen todos menos el «a»: lo que él busque con esos textos no debe encontrar nada.

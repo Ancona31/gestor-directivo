@@ -128,6 +128,7 @@ create function pg_temp.datos_de(h text, letra text default 'a') returns table (
     ('entregas_guardia', jsonb_build_object('entrega_por', 5)),
     ('ausentismos', jsonb_build_object('suplente_id', null)),
     ('suplencias_guardia', jsonb_build_object('residente_id', 5)),
+    ('rotaciones_residente', jsonb_build_object('residente_id', 5)),
     ('decisiones_r1', jsonb_build_object('anio', 2026)),
     ('eventos_servicio', jsonb_build_object('semanal', false)),
     ('reglas_residentes', jsonb_build_object('periodos', 2, 'dias_periodo', 10, 'minimo_guardia', 2, 'grado_alto', 'R3')),

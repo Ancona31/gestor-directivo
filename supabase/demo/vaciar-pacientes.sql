@@ -208,6 +208,7 @@ insert into vaciar_clase (tabla, clase, motivo) values
   ('public.configuracion_historial', 'conservar', 'historial de la configuración'),
   ('public.personal', 'conservar', 'personal'),
   ('public.residentes', 'conservar', 'residentes'),
+  ('public.rotaciones_residente', 'conservar', 'periodos anteriores de los residentes'),
   ('public.medicos_base', 'conservar', 'médicos de base'),
   ('public.suplencias_jefatura', 'conservar', 'suplencias del jefe'),
   ('public.ausentismos', 'conservar', 'ausencias'),

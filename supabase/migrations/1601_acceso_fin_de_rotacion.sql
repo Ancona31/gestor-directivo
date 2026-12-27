@@ -21,8 +21,12 @@ language sql stable security definer set search_path = pg_catalog, public, pg_te
    cross join lateral (
      -- De guardia: la suya cubre ese día y no está ausente, o ese día suple a alguien.
      select exists (select from app.guardia_del_dia(r.servicio_id, r.fin_rotacion) d
-                     cross join lateral app.cobertura_personas(r.servicio_id, r.fin_rotacion, d.guardia_id) c
-                     where c.id = r.personal_id and not c.ausente)
+                     join public.guardia_asignaciones a on a.guardia_id = d.guardia_id and a.servicio_id = r.servicio_id
+                      and a.residente_id = r.personal_id and a.anulado_en is null
+                      and a.desde <= r.fin_rotacion and (a.hasta is null or a.hasta >= r.fin_rotacion)
+                    where not exists (select from public.ausentismos x
+                                       where x.personal_id = r.personal_id and x.servicio_id = r.servicio_id and x.anulado_en is null
+                                         and r.fin_rotacion between x.desde and x.hasta and r.fin_rotacion <> all (x.cubre_dias)))
          or exists (select from public.suplencias_guardia s
                      where s.servicio_id = r.servicio_id and s.dia = r.fin_rotacion and s.residente_id = r.personal_id) as si) g
    where r.personal_id = p_persona and r.fin_rotacion is not null
@@ -74,7 +78,7 @@ language sql stable security definer set search_path = pg_catalog, public, pg_te
   select g.nombre
     from public.guardia_asignaciones a
     join public.guardias g on g.id = a.guardia_id and g.activa
-    join public.residentes r on r.personal_id = a.residente_id
+    join public.residentes r on r.personal_id = a.residente_id and r.servicio_id = a.servicio_id
    where a.residente_id = persona and a.anulado_en is null
      and a.desde <= dia and (a.hasta is null or a.hasta >= dia)
      and (r.fin_rotacion is null or r.fin_rotacion >= dia)
@@ -99,7 +103,7 @@ language sql stable security definer set search_path = pg_catalog, public, pg_te
                     and app.fin_de_acceso(r.personal_id) >= app.hoy_del_servicio(r.servicio_id))
 $$;
 revoke all on function app.sigue_en_rotacion(uuid) from public, anon, authenticated, service_role;
-grant execute on function app.sigue_en_rotacion(uuid) to authenticated;
+grant execute on function app.sigue_en_rotacion(uuid) to authenticated, service_role;
 
 create or replace view public.personal_lista with (security_invoker = true) as
 select p.id, p.nombre_completo, p.tipo, r.grado, g.nombre as guardia
