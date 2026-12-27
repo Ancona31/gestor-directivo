@@ -24,6 +24,7 @@ Lo que solo estaba en la conversación. El estado de cada pedido y los números 
 - **Sin migración, en cuanto los pase Rendimiento:** 339 de Piso (falta una grave en «Empezar») y 333 de Base (119; Quirófano ya lo pasa en 4039e542; falta Rendimiento; volver a ver archivos). El 345 no se une en 32421bc0: Quirófano lo adapta a lo que cambió el 335.
 - **Por abrir:** terminaciones de clave (Material; revisa Quirófano; que diga si conviene volver a subir los contratos), 73 de Quirófano, casilla de `/colegiada` (Acceso; revisa Quirófano), Ajustes, y los PR del 118 y del 120.
 - **Ya le dije a Ángel que puede probar:** «No se imprimió» en el vale y el enlace fijo de la colegiada. Se le avisará cuando pueda agregar eventos en el calendario (preguntó por eso), y cuando entren el 333 y el 339: se le pidió revisar mientras el nombre del paciente en «Programar» y en «Empezar».
+- **La primera saldrá en rojo por dos pruebas, no por la app:** `rendimiento-pantallas:137` (Rendimiento abre PR; revisa Base) y `terminar-a-la-vista:47` (Acceso, PR chico antes del 120; revisa Base). Entran las dos y se pide otra completa antes de encender Acceso.
 - **La corrida de noche** (07:30 UTC) la lee Rendimiento; con ella en verde se le da a Ángel la orden para encender Acceso.
 
 ## Qué sigue
