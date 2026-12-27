@@ -327,7 +327,7 @@ begin
   perform pg_temp.cuenta(pg_temp.u('f2'));
   assert not exists (select from public.notificaciones where tipo = 'externa_completa');
   perform pg_temp.cuenta(pg_temp.u('f1'));
-  assert (select titulo from public.notificaciones where tipo = 'externa_completa') = 'Ya no le falta nada: Paciente Suspendido A';
+  assert (select titulo from public.notificaciones where tipo = 'externa_completa') = 'Ya tiene sus estudios: Paciente Suspendido A';
   perform app.fn_reprogramar(pg_temp.k('cs'), pg_temp.k('s1'), pg_temp.t('a1', pg_temp.hoy('a1') + 14, 480), 120);
   assert pg_temp.avisos('cs') = 0 and pg_temp.avisos('cs', false) = 1;
   -- Se vuelve a suspender y lo completa el jefe: no se avisa a sí mismo.

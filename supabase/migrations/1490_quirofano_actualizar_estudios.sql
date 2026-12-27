@@ -407,9 +407,12 @@ begin
        and x.anulada_en is null and x.resuelta_en is null;
     if s.id is not null and (s.faltan is not null or s.que_falta is null) then
       select x.paciente into v_paciente from app.solicitudes_servicio_detalle(null, null, array[se.id], true) x;
+      -- Con una nota libre no se sabe si falta algo más: se dice lo que se anotó, no que ya está completa.
       perform app.fn_notificar(v_servicio, 'externa_completa', 'atencion',
-        left('Ya no le falta nada: ' || v_paciente, 200), 'externa_completa:' || s.id,
-        'Estaba suspendida y ya tiene sus estudios al día. Se puede reprogramar.', null, 'cirugia', c.id);
+        left(case when s.que_falta is null then 'Ya no le falta nada: ' else 'Ya tiene sus estudios: ' end || v_paciente, 200),
+        'externa_completa:' || s.id,
+        case when s.que_falta is null then 'Estaba suspendida y ya tiene sus estudios al día. Se puede reprogramar.'
+             else 'Estaba suspendida. Al suspenderla se anotó: «' || s.que_falta || '».' end, null, 'cirugia', c.id);
       v_ya := '{"avisada": true}';
     end if;
   end if;
