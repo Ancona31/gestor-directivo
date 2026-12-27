@@ -21,6 +21,7 @@
 -- Ninguna prueba depende de la hora del día: las fechas salen del lunes de la unidad y las fases se
 -- arman alrededor de now().
 begin;
+\ir lib/sin_pantalla.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 
