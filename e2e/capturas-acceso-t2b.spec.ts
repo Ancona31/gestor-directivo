@@ -149,7 +149,7 @@ for (const tamano of ["telefono", "escritorio"] as const) {
     await e.page.goto("/entrada");
     await elegirNombre(e.page, NOMBRES.raul, "patr");
     await escribirPin(e.page, PIN_DE_PRUEBA);
-    await expect(e.page.getByRole("heading", { name: "Tu acceso terminó" })).toBeVisible();
+    await expect(e.page.getByRole("heading", { name: "Hoy no tienes acceso" })).toBeVisible();
     await foto(e.page, tamano, "10-acceso-terminado");
     await e.contexto.close();
 

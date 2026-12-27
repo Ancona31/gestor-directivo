@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 };
 
 /**
- * La tele de turnos (1620; docs/especificacion/atencion-a-pacientes.md §6), en una dirección que es siempre la misma: sin
+ * La tele de turnos (1432; docs/especificacion/atencion-a-pacientes.md §6), en una dirección que es siempre la misma: sin
  * cuenta ni clave y sin nada que tocar. Enseña el número, el nombre y una inicial; nunca a qué viene. Cambiada o inventada se
  * ven igual. Sin caché, sin Referer, fuera de buscadores y nunca dentro de otra página (lo pone el proxy). Los datos no
  * vienen aquí: se piden aparte (api/atencion/tele).

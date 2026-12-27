@@ -43,7 +43,7 @@ import {
 import { deshacerHechoConFotos } from "@/lib/datos/censo/estudios-de-imagen";
 import { sinRespuestaDeLaBase } from "@/lib/datos/censo/errores";
 import { capturaConNombre, type ClienteDeCaptura } from "@/lib/datos/censo/exigir-captura";
-import { detalleResidente } from "@/lib/dominio/guardias";
+import { leerDetallesDeResidentes } from "@/lib/datos/personal-lista";
 import {
   armarPedido,
   SERVICIOS_DE_FABRICA,
@@ -107,25 +107,9 @@ async function conCaptura<T>(
   }
 }
 
-/**
- * "R2 · Guardia A" de cada residente activo del servicio (vista personal_lista, con la RLS de
- * quien mira): lo que acompaña su nombre donde la ficha dice quién ingresó, quién lo cerró o el
- * tratante temporal. Solo lectura; no toca el censo.
- */
+/** «R2 · Guardia A» de cada residente del servicio, también de quien ya terminó su rotación. Solo lectura. */
 export async function leerDetallesPersonalAccion(): Promise<Resultado<Record<string, string>>> {
-  return conCaptura(async (c) => {
-    const { data, error } = await c
-      .from("personal_lista")
-      .select("id, tipo, grado, guardia")
-      .eq("tipo", "residente");
-    if (error) throw new Error(error.message);
-    const detalles: Record<string, string> = {};
-    for (const p of data ?? []) {
-      const d = p.id ? detalleResidente(p.grado, p.guardia) : null;
-      if (p.id && d) detalles[p.id] = d;
-    }
-    return detalles;
-  }, false);
+  return conCaptura(leerDetallesDeResidentes, false);
 }
 
 /** Resolver con un toque. Devuelve el encadenado ("¿ya se tomaron?") si se abrió. */

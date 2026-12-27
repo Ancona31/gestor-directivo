@@ -335,7 +335,11 @@ export async function entrarConHuella(
     throw e;
   }
   if (entrada.resultado === "terminado")
-    return { ok: false, error: "Tu acceso terminó. Si es un error, habla con la jefatura." };
+    return {
+      ok: false,
+      error:
+        "Hoy no tienes acceso: terminó tu periodo o todavía no empieza. Si es un error, habla con la jefatura.",
+    };
   if (!entrada.canje) return { ok: false, error: NO_RECONOCIDA };
   const { equipos, maximo } = await leerMisEquipos(entrada.canje.cliente);
   return {

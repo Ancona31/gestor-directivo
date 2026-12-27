@@ -134,7 +134,8 @@ describe("lectores de la jefatura", () => {
               aviso("a2", "pin_bloqueado", "p1"),
               aviso("a3", "dispositivo_nuevo", null),
               aviso("a4", "egreso_alta", null),
-              aviso("a5", "externa_completa", "c1"),
+              aviso("a5", "cirugia_egreso", null),
+              aviso("a6", "externa_completa", "c1"),
             ],
             error: null,
           },
@@ -162,8 +163,9 @@ describe("lectores de la jefatura", () => {
       ["a3", { tipo: "revisar", href: "/jefatura/dispositivos" }],
     ]);
     expect(r.otros.map((a) => [a.id, a.accion])).toEqual([["a4", null]]);
+    expect(r.cirugias.map((a) => a.id)).toEqual(["a5"]);
     expect(r.completas.map((a) => [a.id, a.accion])).toEqual([
-      ["a5", { tipo: "revisar", href: "/quirofano?programar=c1" }],
+      ["a6", { tipo: "revisar", href: "/quirofano?programar=c1" }],
     ]);
     expect(r.pinesSinAviso).toEqual([
       { personaId: "p2", nombre: "Alguien del servicio", hasta: "2026-12-17T13:00:00Z" },

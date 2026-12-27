@@ -24,7 +24,7 @@ import {
   type GrupoOficial,
   type LecturaOficial,
 } from "@/lib/dominio/quirofano/mesa/oficial";
-import { sumarDias } from "@/lib/dominio/quirofano/dia";
+import { esFecha, sumarDias } from "@/lib/dominio/quirofano/dia";
 import { congelar } from "@/lib/dominio/guardado";
 import {
   textosDeAnestesiologo,
@@ -81,7 +81,9 @@ export function ProgramacionOficial({
 
   // Manda el día que dice la dirección: cambia sin pasar por el servidor, y al volver con «atrás» lo que
   // leyó el servidor es de otro día.
-  const pedido = consulta.get("dia");
+  // Uno que no es fecha, o repetido, no lo lee el servidor: tampoco se pide otra vez.
+  const [unico, repetido] = consulta.getAll("dia");
+  const pedido = unico && repetido === undefined && esFecha(unico) ? unico : null;
   const deFecha = (fecha: string | null) => l.dias.find((d) => d.fecha === fecha);
   const dia = deFecha(pedido) ?? deFecha(l.dia) ?? l.dias[0];
   // Lo que se releyó ya no trae ese día (pasó la medianoche o se liberó lo que tocaba): se pide.
