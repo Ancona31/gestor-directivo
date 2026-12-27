@@ -309,6 +309,25 @@
 .cz-op[aria-pressed="true"] .cz-ck {
   box-shadow: inset 0 0 0 6px var(--color-sobre-acento);
 }
+/* Se pueden marcar varios: cuadro con palomita, no el círculo de «uno solo». */
+.cz-ck[data-varios] {
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+}
+.cz-op[aria-pressed="true"] .cz-ck[data-varios] {
+  background: var(--color-sobre-acento);
+  box-shadow: none;
+}
+.cz-op[aria-pressed="true"] .cz-ck[data-varios]::after {
+  content: "";
+  width: 6px;
+  height: 11px;
+  margin-top: -2px;
+  border: solid var(--color-acento);
+  border-width: 0 2.4px 2.4px 0;
+  transform: rotate(45deg);
+}
 
 /* Rápidos (sangrado, quién operó). */
 .cz-quick {

@@ -168,6 +168,16 @@ async function palomear(page: Page, punto: "laboratorios" | "vpo" | "vpa", fecha
   if (await palomita.count()) await expect(palomita).toBeChecked();
 }
 
+/** En «Mis solicitudes»: el archivo es de la fecha que ya tenía; se guarda. */
+async function laMismaFecha(page: Page, detalle: Locator, punto: string) {
+  await detalle
+    .locator(`[data-estudio="${punto}"]`)
+    .getByRole("button", { name: "La misma", exact: true })
+    .click();
+  await page.locator("[data-guardar]:visible").click();
+  await expect(detalle.locator(`[data-actualizar="${punto}"]`)).toBeVisible({ timeout: 20_000 });
+}
+
 for (const tamano of [
   { nombre: "escritorio 1280", viewport: { width: 1280, height: 800 }, telefono: false },
   { nombre: "teléfono 390", viewport: { width: 390, height: 844 }, telefono: true },
@@ -428,13 +438,15 @@ for (const tamano of [
       const detalle = page.locator("[data-detalle-solicitud]");
       await expect(detalle.locator('[data-archivos-punto="laboratorios"]')).toContainText("Ver");
       await expect(detalle.locator('[data-archivos-punto="vpa"]')).toContainText("Ver");
-      await expect(detalle.locator('[data-archivos-punto="vpo"]')).not.toContainText("Ver");
-      // Se sube después lo que faltó.
-      await elegirCon(detalle.locator('[data-subir-despues="vpo"]'), "pdf", {
+      await expect(detalle.locator('[data-archivos-punto="vpo"]')).toHaveCount(0);
+      // Se sube después lo que faltó, con la fecha que ya tenía.
+      await detalle.locator('[data-actualizar="vpo"]').click();
+      await elegirCon(detalle.locator('[data-subir="vpo"]'), "pdf", {
         name: "vpo.pdf",
         mimeType: "application/pdf",
         buffer: PDF,
       });
+      await laMismaFecha(page, detalle, "vpo");
       await expect(detalle.locator('[data-archivos-punto="vpo"]')).toContainText("Ver", {
         timeout: 20_000,
       });
@@ -746,30 +758,34 @@ test.describe("recorte de las fotos · escritorio 1280", () => {
       .first()
       .click({ position: { x: 24, y: 18 } });
     const detalle = page.locator("[data-detalle-solicitud]");
-    expect(
-      await tresBotonesEnOrden(detalle.locator('[data-subir-despues="vpo"]'), "mis solicitudes"),
-    ).toEqual([]);
-    await elegirCon(detalle.locator('[data-subir-despues="vpo"]'), "camara", jpg("vpo.jpg"));
+    await detalle.locator('[data-actualizar="vpo"]').click();
+    const subirVpo = detalle.locator('[data-subir="vpo"]');
+    expect(await tresBotonesEnOrden(subirVpo, "mis solicitudes")).toEqual([]);
+    await elegirCon(subirVpo, "camara", jpg("vpo.jpg"));
     await cambiarDeModo(page, "hoja");
     await expect(pasoRecorte(page).getByRole("heading")).toHaveText("Recortar la VPO");
     await cancelarRecorte(page);
-    await expect(detalle.locator('[data-archivos-punto="vpo"]')).not.toContainText("Ver");
+    await expect(subirVpo).toBeVisible();
+    await elegirCon(subirVpo, "galeria", jpg("vpo.jpg"));
+    await usarRecorte(page, { detectada: true });
+    // Nada se sube hasta guardar.
     await page.waitForTimeout(1500);
     expect(archivosDelPunto(j.servicioId, "vpo")).toEqual([]);
-    await elegirCon(detalle.locator('[data-subir-despues="vpo"]'), "galeria", jpg("vpo.jpg"));
-    await usarRecorte(page, { detectada: true });
+    await laMismaFecha(page, detalle, "vpo");
     await expect(detalle.locator('[data-archivos-punto="vpo"]')).toContainText("Ver", {
       timeout: 20_000,
     });
     const [vpo] = archivosDelPunto(j.servicioId, "vpo");
     await esLaHojaRecortada(page, jpegDePdf((await descargarArchivo(vpo.split("|")[0])).bytes));
     // «PDF», sin recorte.
-    await elegirCon(detalle.locator('[data-subir-despues="vpa"]'), "pdf", {
+    await detalle.locator('[data-actualizar="vpa"]').click();
+    await elegirCon(detalle.locator('[data-subir="vpa"]'), "pdf", {
       name: "vpa.pdf",
       mimeType: "application/pdf",
       buffer: PDF,
     });
     await expect(pasoRecorte(page)).toHaveCount(0);
+    await laMismaFecha(page, detalle, "vpa");
     await expect(detalle.locator('[data-archivos-punto="vpa"]')).toContainText("Ver 2", {
       timeout: 20_000,
     });
@@ -855,7 +871,9 @@ test("recorte de las fotos sin encimados (solicitud y «Mis solicitudes»): 1440
         .first()
         .click({ position: { x: 24, y: 18 } });
       const detalle = page.locator("[data-detalle-solicitud]");
-      await esperarHidratacion(detalle.locator('[data-subir-despues="vpa"] [data-elegir]').first());
+      for (const k of ["laboratorios", "vpo", "vpa"])
+        await detalle.locator(`[data-actualizar="${k}"]`).click();
+      await esperarHidratacion(detalle.locator('[data-subir="vpa"] [data-elegir]').first());
       // Se mide ya abierto, no mientras el panel entra.
       await detalle.evaluate((el) =>
         Promise.all(
@@ -867,7 +885,7 @@ test("recorte de las fotos sin encimados (solicitud y «Mis solicitudes»): 1440
       for (const k of ["laboratorios", "vpo", "vpa"] as const)
         fallas.push(
           ...(await tresBotonesEnOrden(
-            detalle.locator(`[data-subir-despues="${k}"]`),
+            detalle.locator(`[data-subir="${k}"]`),
             `${marca} mis solicitudes ${k}`,
           )),
         );
@@ -879,7 +897,7 @@ test("recorte de las fotos sin encimados (solicitud y «Mis solicitudes»): 1440
           detalle,
         );
       await detalle
-        .locator('[data-subir-despues="vpa"] [data-entrada="galeria"]')
+        .locator('[data-subir="vpa"] [data-entrada="galeria"]')
         .setInputFiles({ name: "vpa.jpg", mimeType: "image/jpeg", buffer: foto });
       fallas.push(...(await recorteSinColisiones(page, `${marca} mis solicitudes`)));
       if (ancho === 390 || ancho === 1280)

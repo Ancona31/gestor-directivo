@@ -19,6 +19,13 @@ import { Desplazable } from "@/componentes/quirofano/Desplazable";
 import { PalabrasEnteras } from "@/componentes/quirofano/PalabrasEnteras";
 import { PildoraMaterial, SangreCorta } from "@/componentes/quirofano/Piezas";
 import "@/componentes/quirofano/quirofano.css";
+import {
+  AvisoEstudios,
+  BarraGuardar,
+  Estudios,
+  PanelEstudios,
+  useEstudios,
+} from "../_externa/Estudios";
 import { PieCerradas, recordarLugar, restaurarLugar, useCerradas, type Lugar } from "./cerradas";
 import "./solicitudes.css";
 import type { ArchivoDeSolicitud } from "@/lib/datos/quirofano/solicitud-externa";
@@ -48,6 +55,7 @@ import {
   pasaFiltros,
   protocoloDe,
   resumen,
+  textoInternado,
   type EventoSolicitud,
   type FiltroEstado,
   type Filtros,
@@ -58,6 +66,7 @@ import {
   type TramoConcentrado,
 } from "@/lib/dominio/quirofano/concentrado";
 import { fechaCorta, fechaDiaMes, mayuscula } from "@/lib/dominio/quirofano/dia";
+import { notaDeFalta, porActualizar } from "@/lib/dominio/quirofano/mis-solicitudes";
 import { NOMBRE_INCAPACIDAD } from "@/lib/dominio/quirofano/incapacidad";
 import {
   motivoDeRetiro,
@@ -109,29 +118,16 @@ export interface VistaMias {
   nueva: ReactNode;
   /** Si no ha mandado ninguna. */
   vacia: ReactNode;
-  /** Lo que una solicitud necesita del médico, un renglón por cosa; se ve bajo su estado. */
-  necesita: (s: SolicitudServicio) => string[];
-  /** Al pie de la lista (p. ej. que no caben todas). */
-  nota?: string | null;
   /** La lista del teléfono: ya filtrada y ordenada. `ordenElegido`: alguien tocó «Orden». */
   tarjetas: (
     lista: SolicitudServicio[],
     ordenElegido: boolean,
     alAbrir: (cirugiaId: string) => void,
   ) => ReactNode;
-  /** El detalle en el panel (de 640 en adelante). */
-  panel: (s: SolicitudServicio, alCerrar: () => void, alRetirar: () => void) => ReactNode;
+  /** «Retirar solicitud», al final del panel (de 640 en adelante). */
+  retirar: (s: SolicitudServicio, alRetirar: () => void) => ReactNode;
   /** El detalle en el teléfono: una hoja; con null, cerrada. */
   hoja: (s: SolicitudServicio | null, alCerrar: () => void, alRetirar: () => void) => ReactNode;
-}
-
-/** Lo propio de «Mis solicitudes» dentro del detalle: sustituye a lo de la jefatura. */
-export interface DetallePropio {
-  /** Arriba de todo: lo que necesita del médico. */
-  antes: ReactNode;
-  archivos: ReactNode;
-  /** Al final: retirar. */
-  final: ReactNode;
 }
 
 /** «Jue 17 dic». */
@@ -249,7 +245,7 @@ export function Concentrado({
   const [hojaFiltros, setHojaFiltros] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
   const cambiar = (c: Partial<Filtros>) => setF((x) => ({ ...x, ...c }));
-  const cerradas = useCerradas(inicial, f.q);
+  const cerradas = useCerradas(inicial, f.q, !!mias);
   const solicitudes = cerradas.universo;
   const caja = useRef<HTMLDivElement>(null);
   const lugar = useRef<Lugar | null>(null);
@@ -616,7 +612,7 @@ export function Concentrado({
               ) : (
                 <>
                   <Tabla
-                    necesita={mias?.necesita}
+                    mias={!!mias}
                     lista={lista}
                     hoy={hoy}
                     zona={zona}
@@ -648,7 +644,6 @@ export function Concentrado({
                 </>
               )}
             </Desplazable>
-            {mias?.nota && solicitudes.length ? <p className="cs-pie">{mias.nota}</p> : null}
             <PieCerradas
               c={cerradas}
               alVerMas={() =>
@@ -684,21 +679,18 @@ export function Concentrado({
                 data-detalle-solicitud={mias && seleccion && !enHoja ? "" : undefined}
                 inert={!seleccion || enHoja}
               >
-                {seleccion && mias ? (
-                  enHoja ? null : (
-                    mias.panel(seleccion, cerrarDetalle, alRetirar(seleccion))
-                  )
-                ) : seleccion ? (
+                {seleccion && !enHoja ? (
                   <Detalle
                     key={seleccion.cirugiaId}
                     s={seleccion}
                     hoy={hoy}
                     zona={zona}
                     vigencias={vigencias}
-                    alCerrar={() => setAbierta(null)}
+                    alCerrar={cerrarDetalle}
                     alQuitar={(motivo) =>
                       setAviso(`${seleccion.paciente} salió de la cola: ${motivo}.`)
                     }
+                    propio={mias && { final: mias.retirar(seleccion, alRetirar(seleccion)) }}
                   />
                 ) : null}
               </aside>
@@ -1052,7 +1044,6 @@ function lineaEstado(s: SolicitudServicio, zona: string): string {
 }
 
 function Espera({ s, corto = false }: { s: SolicitudServicio; corto?: boolean }) {
-  if (s.espera === null) return null;
   const n = `${s.espera}${corto ? " d" : " días háb."}`;
   if (!s.esperaCorre) {
     const hasta =
@@ -1124,9 +1115,7 @@ function Protocolo({
   solo?: boolean;
 }) {
   const p = protocoloDe(s, hoy);
-  // «Mis solicitudes»: las cerradas llegan sin sus fechas; una viva sin ellas es que no se leyeron.
-  if (!p) return <div className="cs-pmsg">{esActiva(s) ? "No se pudo leer" : "No aplica"}</div>;
-  const l = lineaProtocolo(p, esActiva(s));
+  const l = lineaProtocolo(p, s);
   return (
     <>
       <span className="cs-prot">
@@ -1149,6 +1138,39 @@ function Protocolo({
           {l.texto}
         </div>
       )}
+    </>
+  );
+}
+
+/** Bajo el estado, en «Mis solicitudes»: los estudios que toca actualizar y lo que se anotó que falta. */
+function PorHacer({ s, hoy, alAbrir }: { s: SolicitudServicio; hoy: string; alAbrir: () => void }) {
+  const estudios = porActualizar(s, hoy);
+  const nota = notaDeFalta(s);
+  return (
+    <>
+      {nota ? (
+        <div className="cs-est2" data-necesita="">
+          Falta: {nota}
+        </div>
+      ) : null}
+      {estudios.length ? (
+        <div>
+          <button
+            type="button"
+            className="me-tabla"
+            data-actualizar-renglon=""
+            onClick={(e) => {
+              e.stopPropagation();
+              alAbrir();
+            }}
+          >
+            Actualizar{" "}
+            {estudios.length > 2
+              ? "3 estudios"
+              : estudios.map((x) => CORTO_PUNTO[x.punto]).join(" y ")}
+          </button>
+        </div>
+      ) : null}
     </>
   );
 }
@@ -1187,7 +1209,7 @@ function Vacio({ alLimpiar, buscando }: { alLimpiar: () => void; buscando: boole
 }
 
 function Tabla({
-  necesita,
+  mias = false,
   lista,
   hoy,
   zona,
@@ -1198,8 +1220,8 @@ function Tabla({
   alLimpiar,
   buscando,
 }: {
-  /** «Mis solicitudes»: sin el médico ni lo que todavía no lee (material y sangre). */
-  necesita?: VistaMias["necesita"];
+  /** «Mis solicitudes»: sin el médico y con «Actualizar …» bajo el estado. */
+  mias?: boolean;
   lista: SolicitudServicio[];
   hoy: string;
   zona: string;
@@ -1214,7 +1236,6 @@ function Tabla({
     orden.clave === c ? (
       <Icono nombre={orden.dir < 0 ? "chevron-abajo" : "chevron-arriba"} tamano={11} grosor={2.6} />
     ) : null;
-  const mias = !!necesita;
   const aria = (c: "espera" | "incapacidad") =>
     orden.clave === c ? (orden.dir < 0 ? "descending" : "ascending") : "none";
   return (
@@ -1265,11 +1286,9 @@ function Tabla({
           <th className="cs-c-pro" scope="col">
             Protocolo
           </th>
-          {mias ? null : (
-            <th className="cs-c-mat" scope="col">
-              Material · sangre
-            </th>
-          )}
+          <th className="cs-c-mat" scope="col">
+            Material · sangre
+          </th>
         </tr>
       </thead>
       <tbody>
@@ -1302,11 +1321,7 @@ function Tabla({
                 {lineaEstado(s, zona) ? (
                   <div className="cs-est2">{lineaEstado(s, zona)}</div>
                 ) : null}
-                {necesita?.(s).map((x) => (
-                  <div key={x} className="cs-est2" data-necesita="">
-                    {x}
-                  </div>
-                ))}
+                {mias ? <PorHacer s={s} hoy={hoy} alAbrir={() => alAbrir(s.cirugiaId)} /> : null}
               </td>
               {mias ? null : (
                 <td className="cs-c-med">
@@ -1331,16 +1346,14 @@ function Tabla({
               <td className="cs-c-pro">
                 <Protocolo s={s} hoy={hoy} />
               </td>
-              {mias ? null : (
-                <td className="cs-c-mat">
-                  <Material s={s} />
-                </td>
-              )}
+              <td className="cs-c-mat">
+                <Material s={s} />
+              </td>
             </tr>
           ))
         ) : (
           <tr>
-            <td colSpan={mias ? 7 : 9} style={{ position: "static" }}>
+            <td colSpan={mias ? 8 : 9} style={{ position: "static" }}>
               <Vacio alLimpiar={alLimpiar} buscando={buscando} />
             </td>
           </tr>
@@ -1363,8 +1376,7 @@ function Tarjeta({
   abierta: boolean;
   alAbrir: () => void;
 }) {
-  const visto = esActiva(s) ? protocoloDe(s, hoy) : null;
-  const protocolo = visto ? lineaProtocolo(visto, true) : null;
+  const protocolo = lineaProtocolo(protocoloDe(s, hoy), s);
   return (
     <button
       type="button"
@@ -1395,7 +1407,7 @@ function Tarjeta({
         {s.incapacidad ? <Incapacidad s={s} /> : null}
         <span>{s.medico.replace(/^(dra?\.|doctora?)\s+/i, "")}</span>
       </span>
-      {protocolo && protocolo.tono !== "normal" ? (
+      {protocolo.tono !== "normal" ? (
         <span className="cs-tj-alerta" data-tono={protocolo.tono}>
           {protocolo.texto}
         </span>
@@ -1432,8 +1444,8 @@ export function Detalle({
   vigencias: VigenciasMeses;
   alCerrar: () => void;
   alQuitar?: (motivo: string) => void;
-  /** «Mis solicitudes»: sus estudios y archivos, y retirar en vez de programar. */
-  propio?: DetallePropio;
+  /** «Mis solicitudes»: sus estudios arriba y, al final, retirar en vez de programar. */
+  propio?: { final: ReactNode };
 }) {
   const telefono = useAngosto();
   const cerrar = useRef<HTMLButtonElement>(null);
@@ -1442,6 +1454,8 @@ export function Detalle({
     cerrar.current?.focus({ preventScroll: true });
   }, []);
   const p = protocoloDe(s, hoy);
+  const estudios = useEstudios(s, { hoy, zona, vigencias, jefatura: !propio });
+  const activa = esActiva(s);
   const i = s.incapacidad;
   const estadoTexto =
     s.estado === "programada" && s.fechaCirugia
@@ -1494,7 +1508,11 @@ export function Detalle({
             <span>{estadoTexto}</span>
           </div>
         </div>
-        {propio?.antes ? <div className="cs-sec">{propio.antes}</div> : null}
+        {propio && activa ? (
+          <div className="cs-sec">
+            <PanelEstudios e={estudios} />
+          </div>
+        ) : null}
         {telefono ? <CirugiaTelefono s={s} /> : null}
         <div className="cs-sec">
           <dl className="cs-kv">
@@ -1512,15 +1530,11 @@ export function Detalle({
             ) : null}
             <dt>Solicitada</dt>
             <dd>{fechaDiaMes(s.enviadaEl)}</dd>
-            {s.espera === null ? null : (
-              <>
-                <dt>Espera</dt>
-                <dd>
-                  <Espera s={s} />
-                  {s.esperaCorre ? null : <span className="cs-nota"> (ya no corre)</span>}
-                </dd>
-              </>
-            )}
+            <dt>Espera</dt>
+            <dd>
+              <Espera s={s} />
+              {s.esperaCorre ? null : <span className="cs-nota"> (ya no corre)</span>}
+            </dd>
             <dt>Incapacidad</dt>
             <dd>
               {i ? (
@@ -1558,7 +1572,7 @@ export function Detalle({
                 <span className="cs-cod">CIE-10 {s.diagnosticoCie10}</span>
                 {catalogoDx}
               </div>
-              {s.diagnosticoComplemento === null ? null : s.diagnosticoComplemento ? (
+              {s.diagnosticoComplemento ? (
                 <div className="cs-comp">
                   <b>Complemento del médico</b>
                   {s.diagnosticoComplemento}
@@ -1576,7 +1590,7 @@ export function Detalle({
                 <span className="cs-cod">CIE-9 {s.procedimientoCie9}</span>
                 {catalogoCx}
               </div>
-              {s.procedimientoComplemento === null ? null : s.procedimientoComplemento ? (
+              {s.procedimientoComplemento ? (
                 <div className="cs-comp">
                   <b>Complemento del médico</b>
                   {s.procedimientoComplemento}
@@ -1590,97 +1604,106 @@ export function Detalle({
             </div>
           </>
         )}
-        <div className="cs-sec">
-          <h3>{propio ? "Protocolo" : "Protocolo (declarado por el médico)"}</h3>
-          {p ? null : (
-            <p className="cs-nota">
-              {esActiva(s) ? "No se pudieron leer sus fechas." : "Ya no aplica."}
-            </p>
-          )}
-          <table className="cs-ptab">
-            <tbody>
-              {p?.puntos.map((x) => (
-                <tr key={x.punto}>
-                  <td>{NOMBRE_PUNTO[x.punto]}</td>
-                  <td>{fechaMes(x.fecha)}</td>
-                  <td>vence {fechaMes(x.vence)}</td>
-                  <td>
-                    <span className="cs-pt" data-estado={x.estado}>
-                      {x.antesDeLaCirugia ? "Antes de cirugía" : ETIQUETA_PUNTO[x.estado]}
-                    </span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <div className="cs-nota" style={{ marginTop: 6 }}>
-            Vigencias de consulta externa: laboratorios {vigencias.laboratorios}{" "}
-            {vigencias.laboratorios === 1 ? "mes" : "meses"}, VPO {vigencias.vpo}{" "}
-            {vigencias.vpo === 1 ? "mes" : "meses"}, VPA {vigencias.vpa}{" "}
-            {vigencias.vpa === 1 ? "mes" : "meses"}.
-          </div>
-        </div>
-        {propio ? null : (
+        {propio && activa ? null : (
           <div className="cs-sec">
-            <h3>Material y sangre</h3>
-            <dl className="cs-kv">
-              <dt>Material</dt>
-              <dd>
-                {s.requiereMaterial && s.material ? (
-                  <>
-                    {ETIQUETA_MATERIAL[s.material.estado]}
-                    <br />
-                    <span className="cs-nota">{s.material.nombre}</span>
-                  </>
-                ) : (
-                  "No requiere"
-                )}
-              </dd>
-              <dt>Sangre</dt>
-              <dd>
-                {s.sangre
-                  ? `${s.sangre.paquetes} paquete${s.sangre.paquetes === 1 ? "" : "s"} globular${
-                      s.sangre.paquetes === 1 ? "" : "es"
-                    } · ${s.sangre.tipo === "sin_tipificar" ? "sin tipificar" : s.sangre.tipo.replace("-", "−")}`
-                  : "No requiere"}
-              </dd>
-            </dl>
+            <h3>{propio ? "Protocolo" : "Protocolo (declarado por el médico)"}</h3>
+            {activa ? (
+              <div className="me-panel">
+                {s.estudios?.piso ? (
+                  <p className="cs-nota">{textoInternado(s.estudios.piso)}. Se leen de Piso.</p>
+                ) : null}
+                <AvisoEstudios e={estudios} />
+                <Estudios e={estudios} />
+              </div>
+            ) : (
+              <table className="cs-ptab">
+                <tbody>
+                  {p.puntos.map((x) => (
+                    <tr key={x.punto}>
+                      <td>{NOMBRE_PUNTO[x.punto]}</td>
+                      <td>{fechaMes(x.fecha)}</td>
+                      <td>vence {fechaMes(x.vence)}</td>
+                      <td>
+                        <span className="cs-pt" data-estado={x.estado}>
+                          {ETIQUETA_PUNTO[x.estado]}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+            <div className="cs-nota" style={{ marginTop: 6 }}>
+              Vigencias de consulta externa: laboratorios {vigencias.laboratorios}{" "}
+              {vigencias.laboratorios === 1 ? "mes" : "meses"}, VPO {vigencias.vpo}{" "}
+              {vigencias.vpo === 1 ? "mes" : "meses"}, VPA {vigencias.vpa}{" "}
+              {vigencias.vpa === 1 ? "mes" : "meses"}.
+            </div>
           </div>
         )}
         <div className="cs-sec">
-          <h3>Archivos</h3>
-          {propio?.archivos ?? <Archivos solicitudId={s.solicitudId} hay={s.archivos} />}
+          <h3>Material y sangre</h3>
+          <dl className="cs-kv">
+            <dt>Material</dt>
+            <dd>
+              {s.requiereMaterial && s.material ? (
+                <>
+                  {ETIQUETA_MATERIAL[s.material.estado]}
+                  <br />
+                  <span className="cs-nota">{s.material.nombre}</span>
+                </>
+              ) : (
+                "No requiere"
+              )}
+            </dd>
+            <dt>Sangre</dt>
+            <dd>
+              {s.sangre
+                ? `${s.sangre.paquetes} paquete${s.sangre.paquetes === 1 ? "" : "s"} globular${
+                    s.sangre.paquetes === 1 ? "" : "es"
+                  } · ${s.sangre.tipo === "sin_tipificar" ? "sin tipificar" : s.sangre.tipo.replace("-", "−")}`
+                : "No requiere"}
+            </dd>
+          </dl>
         </div>
-        {propio && !s.historial.length ? null : (
+        {activa && !s.estudios?.piso ? null : (
           <div className="cs-sec">
-            <h3>Historial</h3>
-            <ol className="cs-hist" data-historial="">
-              {s.historial.map((h, k) => (
-                <li
-                  key={`${h.tipo}-${h.en}-${k}`}
-                  data-ultimo={k === s.historial.length - 1 ? "" : undefined}
-                >
-                  {TEXTO_EVENTO[h.tipo]}
-                  {h.texto ? ` · ${h.texto}` : ""}
-                  <span>
-                    {[
-                      fechaDiaMes(diaEnZona(h.en, zona)),
-                      h.tipo === "programada" && h.fecha
-                        ? `para el ${diaCorto(h.fecha)}${h.inicio ? ` · ${hora(h.inicio, zona)}` : ""}`
-                        : null,
-                      h.por,
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </span>
-                </li>
-              ))}
-            </ol>
+            <h3>Archivos</h3>
+            <Archivos solicitudId={s.solicitudId} hay={s.archivos} />
           </div>
         )}
+        <div className="cs-sec">
+          <h3>Historial</h3>
+          <ol className="cs-hist" data-historial="">
+            {s.historial.map((h, k) => (
+              <li
+                key={`${h.tipo}-${h.en}-${k}`}
+                data-ultimo={k === s.historial.length - 1 ? "" : undefined}
+              >
+                {TEXTO_EVENTO[h.tipo]}
+                {h.texto ? ` · ${h.texto}` : ""}
+                <span>
+                  {[
+                    fechaDiaMes(diaEnZona(h.en, zona)),
+                    h.tipo === "programada" && h.fecha
+                      ? `para el ${diaCorto(h.fecha)}${h.inicio ? ` · ${hora(h.inicio, zona)}` : ""}`
+                      : null,
+                    h.por,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </span>
+              </li>
+            ))}
+          </ol>
+        </div>
         {propio?.final ? <div className="cs-sec">{propio.final}</div> : null}
       </div>
-      {propio ? null : sinFecha ? (
+      {estudios.hayAlgo ? (
+        <div className="cs-acciones">
+          <BarraGuardar e={estudios} />
+        </div>
+      ) : propio ? null : sinFecha ? (
         <div className="cs-acciones" data-acciones="">
           {quitando ? (
             <QuitarDeLaCola
@@ -1753,7 +1776,8 @@ function CirugiaTelefono({ s }: { s: SolicitudServicio }) {
   );
 }
 
-function Archivos({ solicitudId, hay }: { solicitudId: string; hay: number }) {
+/** Los archivos del protocolo, solo para verlos. */
+export function Archivos({ solicitudId, hay }: { solicitudId: string; hay: number }) {
   const [archivos, setArchivos] = useState<ArchivoDeSolicitud[] | null>(hay ? null : []);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {

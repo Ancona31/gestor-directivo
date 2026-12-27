@@ -86,7 +86,7 @@ async function entrar(page: Page, j: Jefatura) {
 
 // ── 1. Desbloquear ─────────────────────────────────────────────────────────────
 
-async function desbloquearEnElPiso(page: Page, nombre: string, pin: string) {
+async function desbloquearEnElPiso(page: Page, nombre: string, pin: string, llega = /\/hoy$/) {
   const campo = page.getByLabel("Escribe tu nombre");
   await esperarHidratacion(campo);
   const persona = page.getByRole("button", { name: new RegExp(nombre) });
@@ -96,7 +96,7 @@ async function desbloquearEnElPiso(page: Page, nombre: string, pin: string) {
   }).toPass({ timeout: 20_000 });
   await persona.click();
   await page.getByLabel("Tu PIN").fill(pin);
-  await expect(page).toHaveURL(/\/hoy$/, { timeout: 20_000 });
+  await expect(page).toHaveURL(llega, { timeout: 20_000 });
 }
 
 test("teléfono propio: con el PIN regresa a la pantalla de antes, armada una sola vez", async ({
@@ -174,7 +174,15 @@ for (const { como, recarga } of RELEVOS)
       const piso = (await sesionesDe(j.servicioId)).filter((s) => !s.revocada_en).at(-1)!;
       envejecerSesion(piso.id, 16);
       const hoy = page.getByRole("link", { name: "Resumen de piso" }).locator("visible=true");
-      await hoy.first().click();
+      if (recarga === false) await hoy.first().click();
+      // El vigilante puede sacar antes del clic y llevarse el enlace: solo entonces vale no alcanzarlo.
+      else
+        await hoy
+          .first()
+          .click({ timeout: 10_000 })
+          .catch((e) => {
+            if (!page.url().includes("/desbloquear")) throw e;
+          });
     }
     await expect(page).toHaveURL(/\/desbloquear/, { timeout: 20_000 });
     await expect(page.getByRole("heading", { name: "¿Quién eres?" })).toBeVisible({
@@ -186,7 +194,8 @@ for (const { como, recarga } of RELEVOS)
 
     // Desde aquí, nada de la persona anterior: ni un instante, en ningún documento.
     vigia.desdeAhora();
-    await desbloquearEnElPiso(page, dos, "246813");
+    // Si ganó el vigilante, regresa a donde se bloqueó: el censo.
+    await desbloquearEnElPiso(page, dos, "246813", recarga === null ? /\/(hoy|censo)$/ : undefined);
     await expect(page.getByText(dos).locator("visible=true").first()).toBeVisible({
       timeout: 20_000,
     });
