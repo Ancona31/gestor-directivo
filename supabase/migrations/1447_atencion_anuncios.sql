@@ -1,4 +1,4 @@
--- 1448 · Atención a pacientes, 8 de 8: los anuncios de la tele (docs/especificacion/atencion-a-pacientes.md §6).
+-- 1447 · Atención a pacientes, 8 de 8: los anuncios de la tele (docs/especificacion/atencion-a-pacientes.md §6).
 --
 --  · atencion_anuncios: los que escribe el jefe, con un dibujo o con una imagen suya. Borrar solo lo retira.
 --  · configuracion_servicio.anuncio_del_dia: si sale el que se escribe solo («Quedan 6 de 20 turnos»). De fábrica, sí.

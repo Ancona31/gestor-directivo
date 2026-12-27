@@ -4,7 +4,7 @@ import { imagenDeLaTele } from "@/lib/servidor/atencion";
 import { CABECERAS, esRobot, responder } from "../../../quirofano/dia/leer";
 import { imagenJpg } from "../../anuncio/imagen";
 
-/** La imagen de un anuncio que la tele enseña hoy (1448). Como api/atencion/tele: el token va en el cuerpo. */
+/** La imagen de un anuncio que la tele enseña hoy (1447). Como api/atencion/tele: el token va en el cuerpo. */
 export async function POST(peticion: NextRequest) {
   const { token, imagen } = ((await peticion.json().catch(() => null)) ?? {}) as {
     token?: unknown;

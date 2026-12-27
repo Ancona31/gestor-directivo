@@ -113,7 +113,7 @@ Cuatro partes: Pacientes, Quejas, Textos y Tele.
 - Un anuncio del sistema, con los turnos disponibles. «esta sera una plantilla obligatoria que tendra el sistema con opcion de desactivar o activar»: no se borra ni se cambia, y el jefe lo prende o apaga. (Á) Dice «Quedan 6 de 20 turnos»; antes de abrir, «Hoy hay 20 turnos» y el horario; si ese día no se atiende, «Hoy no hay turnos»; pasada la hora, «La hora de turnos ya pasó»; y solo si se acabaron, «Ya no hay turnos hoy». En los tres últimos, el mensaje del jefe o cuándo regresar.
 - Cambian cada 7 segundos, con marcas de cuántos son. Sin ninguno sale «Jefatura del servicio»; con el del sistema apagado, si en ese momento no se dan turnos, el porqué va en un renglón junto al QR. (Á, maqueta)
 - En Jefe → Tele, cada uno se ve como sale: se cambia, se borra (con Deshacer) o se apaga. Cinco dibujos para escoger, hasta 60 letras y una segunda línea de 80, o una imagen, que va sola. Hasta 20. (Á, maqueta; el tope, propuesta) La imagen de un anuncio borrado deja de verse y, un día después, se borra al subir otra.
-- Las imágenes se guardan en un almacén privado, vueltas a hacer en JPG y sin datos de la cámara; la tele las pide con su dirección y solo recibe las que enseña hoy. (1448)
+- Las imágenes se guardan en un almacén privado, vueltas a hacer en JPG y sin datos de la cámara; la tele las pide con su dirección y solo recibe las que enseña hoy. (1447)
 
 ## 7. Se quitó: no se construye
 El documento anterior de la queja, que se imprimía y firmaba; la tablet; el turno desde casa o para otro día; la lista de espera; el chat; prometer respuesta o resultado; estados «resuelto, pendiente o canalizado», hora estimada y estadística de espera; «incapacidad original» en cualquier parte.

@@ -8,7 +8,7 @@ import { subirImagen } from "@/lib/servidor/privilegiado/imagen-de-anuncio";
 import { cuerpoHasta, imagenJpg } from "./imagen";
 
 /**
- * La imagen de un anuncio de la tele (1448), solo para el jefe y su suplente:
+ * La imagen de un anuncio de la tele (1447), solo para el jefe y su suplente:
  *  · GET ?imagen=<id> → la de su servicio, para verla en Atención a pacientes.
  *  · POST (el archivo tal cual) → la guarda en la carpeta de su servicio y contesta su id.
  */

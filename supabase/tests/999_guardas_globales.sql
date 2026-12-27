@@ -504,7 +504,7 @@ begin
     ('app.atencion_identidad(uuid)', '{}'),
     ('app.atencion_documento(bytea, text)', '{service_role}'),
     ('app.fn_textos_de_incapacidad(jsonb, jsonb, uuid)', '{authenticated}'),
-    -- 1448: los anuncios de la tele.
+    -- 1447: los anuncios de la tele.
     ('app.ruta_de_anuncio(uuid, uuid)', '{}'),
     ('app.puede_con_anuncio(text)', '{authenticated}'),
     ('app.configurar_almacenamiento_anuncios()', '{}'),
