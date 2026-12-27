@@ -88,7 +88,7 @@ pedir() { # estancia clave [versión: la de ahora si no se dice]
   echo "select 'P:' || (app.fn_pedir_material(null, '$1', '[{\"renglones\":[{\"tipo\":\"pieza\",\"clave\":\"$2\"}]}]', null, $v) ->> 'estado');"
 }
 programar() { # estancia minuto
-  echo "select 'F:' || (app.fn_programar(null, '$1', '$SALA', (((now() at time zone 'America/Mexico_City')::date + 3)::timestamp
+  echo "reset role; select 'F:' || (app.fn_programar(null, '$1', '$SALA', (((now() at time zone 'America/Mexico_City')::date + 3)::timestamp
     + make_interval(mins => $2)) at time zone 'America/Mexico_City', 30, p_procedimiento_cie9 => '79.36', p_procedimiento_texto => 'RAFI de prueba',
     p_diagnostico_cie10 => 'S82.2', p_diagnostico_texto => 'Fractura de prueba') ->> 'estado');"
 }

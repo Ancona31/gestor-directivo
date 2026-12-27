@@ -20,7 +20,7 @@ import {
 import { diaYMes, horaDe } from "@/lib/acceso/cuando";
 import { fechaEn } from "@/lib/dominio/fechas";
 import { mayuscula } from "@/lib/dominio/quirofano/dia";
-import { RUTA_QUIROFANO } from "@/lib/navegacion/bloques";
+import { RUTA_QUIROFANO, RUTA_QUIROFANO_COLEGIADA } from "@/lib/navegacion/bloques";
 import {
   aQueViene,
   cuandoFue,
@@ -475,7 +475,11 @@ function Ficha({
           ) : null}
           {programar ? (
             <EnlaceTransicion
-              href={`${RUTA_QUIROFANO}?programar=${programar}&regreso=${programar}`}
+              href={
+                s?.colegiada
+                  ? `${RUTA_QUIROFANO_COLEGIADA}?programar=${programar}`
+                  : `${RUTA_QUIROFANO}?programar=${programar}&regreso=${programar}`
+              }
               transicion="avanzar"
               className={clasesBoton()}
             >

@@ -158,14 +158,6 @@ export function Paciente({ token }: { token: string }) {
         />
       );
     case "escribe":
-      // Aun con el mensaje general puede sacar turno: solo así escribe.
-      if (inicio.general && (inicio.turno || !inicio.haySuTurno))
-        return (
-          <>
-            <Atras alVolver={ir("antes")} />
-            <Solo titulo="Otro asunto" texto={inicio.sinTurno ?? SIN_INFORMACION} />
-          </>
-        );
       return (
         <Escribe
           pedir={pedir}
@@ -574,6 +566,16 @@ function Escribe({
   const [texto, setTexto] = useState("");
   const { enviando, enviar, aviso } = useEnvio(pedir);
   const conTurno = inicio.haySuTurno && !inicio.turno;
+  // Con el mensaje general solo escribe si saca turno. Si se acabaron mientras escribía, no se le borra.
+  const cerrado = inicio.general && !conTurno;
+  const porQue = inicio.turno ? (cerrado ? SIN_INFORMACION : null) : inicio.sinTurno;
+  if (cerrado && !texto)
+    return (
+      <>
+        <Atras alVolver={alVolver} />
+        <Solo titulo="Otro asunto" texto={porQue ?? SIN_INFORMACION} />
+      </>
+    );
   return (
     <form
       className="flex flex-1 flex-col gap-5"
@@ -595,17 +597,15 @@ function Escribe({
         value={texto}
         onChange={(e) => setTexto(e.currentTarget.value)}
       />
-      {inicio.turno || !inicio.sinTurno ? null : (
-        <p className="text-cuerpo text-texto-secundario">{inicio.sinTurno}</p>
-      )}
-      {aviso}
+      {porQue ? <p className="text-cuerpo text-texto-secundario">{porQue}</p> : null}
+      {cerrado ? null : aviso}
       <Final>
         <Boton
           type="submit"
           tamano="grande"
           ancho="completo"
           cargando={enviando}
-          disabled={texto.trim().length < 3}
+          disabled={cerrado || texto.trim().length < 3}
         >
           {conTurno ? "Sacar turno" : "Enviar"}
         </Boton>

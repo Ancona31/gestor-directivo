@@ -154,6 +154,8 @@ export interface Suspension {
   causa: string;
   /** Por qué todavía no se puede volver a programar; null, ya se puede. */
   detiene: string | null;
+  /** Se reprograma en la mesa de la colegiada, no en «Mi servicio». */
+  colegiada: boolean;
   /** A quién se le escribe. Null: nadie ha entrado con sus datos, o entró más de uno y falta elegir. */
   persona: string | null;
   /** Entró más de una persona con sus datos: no se sabe cuál es y elige el jefe. Si no, vacío. */
@@ -363,6 +365,8 @@ export interface RenglonSuspendido {
   nss: string | null;
   agregado: string | null;
   cama: string | null;
+  /** Estaba en una sala de la colegiada (1455): se reprograma en su mesa. */
+  colegiada?: boolean;
   suspension: {
     fecha: string;
     causa_texto: string;
@@ -405,6 +409,7 @@ export function leerSuspendidos(
             r.origen === "externa" ? "Consulta externa" : r.cama ? `Piso, cama ${r.cama}` : "Piso",
           causa: [s.causa_texto, s.detalle, s.que_falta].filter(Boolean).join("\n"),
           detiene: s.motivo,
+          colegiada: r.colegiada === true,
           persona: siHay(entrada.persona),
           entradas: [],
         },

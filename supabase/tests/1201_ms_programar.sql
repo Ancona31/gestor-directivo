@@ -9,6 +9,7 @@
 --   B (a2): Ortopedia B (b2, TyO), la vecina, con su sala propia SB.
 -- Ninguna prueba depende de la hora del día: los días son hábiles no festivos de W1/W2 (de hoy + 14).
 begin;
+\ir lib/sin_pantalla.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 

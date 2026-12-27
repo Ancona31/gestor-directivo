@@ -9,6 +9,7 @@
 -- 3. app.cirugia_programada_de: mismas claves antes y después de mover; inicio/fin reales.
 -- 4. La vecina no ve nada de A.
 begin;
+\ir lib/sin_pantalla.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 
