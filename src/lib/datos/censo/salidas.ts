@@ -21,6 +21,7 @@ import {
   esperaVistaValida,
   estadoVistoValido,
   graveVistoValido,
+  vistoDelEmbudoValido,
 } from "@/lib/dominio/censo";
 import type {
   EsperaCama,
@@ -227,6 +228,7 @@ async function aplicarOperacion(
   cirugiaId?: string,
   /** La del guardado: cada pendiente lleva la suya, para no repetirlo si se reintenta (1419). */
   clave?: string,
+  visto?: unknown,
 ) {
   switch (op.tipo) {
     case "salida":
@@ -257,6 +259,7 @@ async function aplicarOperacion(
         motivo: m,
         conserva: op.conserva !== false,
         cama: texto(op.cama, 20)?.toUpperCase(),
+        visto: vistoDelEmbudoValido(visto),
       });
     }
     case "tercer_nivel": {
@@ -286,8 +289,8 @@ export async function guardarSalidaCaso(
   estanciaId: string,
   cirugiaId: string | null,
   ops: OperacionSalida[],
-  /** `grave`: si estaba grave y por qué, al abrir. */
-  d: { visto: LoVistoDeGrave; clave: string },
+  /** `visto`: si estaba grave y por qué, al abrir. `loVisto`: lo demás que enseña el embudo, como está ahora su estado (1473). */
+  d: { visto: LoVistoDeGrave; loVisto?: unknown; clave: string },
   opciones?: OpcionesSalida,
 ): Promise<ResultadoSalida<{ estado: EstadoEstancia; prealtaHasta: string | null }>> {
   const primera = ops[0];
@@ -301,11 +304,12 @@ export async function guardarSalidaCaso(
   const porque = grave ? texto(grave.motivo) : undefined;
   if (grave && !porque) return falla("Escribe por qué está grave.");
   return conCaptura(cliente, opciones, estanciaId, async (c) => {
-    // Grave va primero: si otra persona ya lo marcó, se pregunta antes de guardar nada (1419).
-    if (porque) await marcarGrave(c, estanciaId, true, porque, undefined, visto);
     const r = await marcarSalidaOperado(c, estanciaId, primera.salida, {
       motivo: texto(primera.motivo),
       cirugiaId: cirugiaId && UUID.test(cirugiaId) ? cirugiaId : undefined,
+      grave: porque,
+      visto: { ...vistoDelEmbudoValido(d.loVisto), ...(porque ? visto : {}) },
+      clave: clavePaso(d.clave, 0),
     });
     for (const [i, op] of ops.entries())
       if (i > 0 && op !== grave)
@@ -334,6 +338,8 @@ export async function egresarCaso(
   /** Una por envío, la misma al reintentar (1376). */
   clave: string,
   opciones?: OpcionesSalida,
+  /** Lo que enseñaba el embudo: si otra persona lo cambió, no se guarda (1459). */
+  visto?: unknown,
 ): Promise<
   ResultadoSalida<{
     egresado: boolean;
@@ -371,6 +377,7 @@ export async function egresarCaso(
       sinCirugia:
         plan.sinCirugia && esMotivoSinCirugia(plan.sinCirugia) ? plan.sinCirugia : undefined,
       clave: UUID.test(clave) ? clave : undefined,
+      visto: vistoDelEmbudoValido(visto),
     });
     return {
       egresado: r.egresado,
@@ -477,6 +484,7 @@ export async function actualizarHoyCaso(
   sinCirugia: MotivoSinCirugia | null = null,
   motivo: MotivoCorregido | null = null,
   opciones?: OpcionesSalida,
+  visto?: unknown,
 ): Promise<ResultadoSalida<{ estado: EstadoEstancia; actualizacionId: string }>> {
   if (!VALORES.includes(valor)) return falla("Elige cómo sigue.");
   return conCaptura(cliente, opciones, estanciaId, async (c) => {
@@ -486,6 +494,7 @@ export async function actualizarHoyCaso(
         clave: UUID.test(clave) ? clave : undefined,
         origen: "embudo",
         motivo: motivoCorregido(motivo),
+        visto: vistoDelEmbudoValido(visto),
       }),
     );
     return { estado: r.estado, actualizacionId: r.actualizacion.id };
@@ -631,10 +640,11 @@ export async function otroServicioCaso(
   estanciaId: string,
   op: OperacionSalida,
   opciones?: OpcionesSalida,
+  visto?: unknown,
 ): Promise<ResultadoSalida<{ cambioId: string; camaLiberada: string | null }>> {
   if (op.tipo !== "otro_servicio") return falla("Falta el servicio.");
   return conCaptura(cliente, opciones, estanciaId, async (c) => {
-    const r = await aplicarOperacion(c, estanciaId, op);
+    const r = await aplicarOperacion(c, estanciaId, op, undefined, undefined, visto);
     const cambio = r as { cambioId: string; camaLiberada: string | null };
     return { cambioId: cambio.cambioId, camaLiberada: cambio.camaLiberada };
   });

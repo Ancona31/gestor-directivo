@@ -35,6 +35,7 @@ import {
   type LoVistoDeCama,
   type LoVistoDeEstado,
   type LoVistoDeGrave,
+  cambioLoVisto,
   escribirDatoDeCama,
   estadoVistoValido,
   graveVistoValido,
@@ -73,6 +74,7 @@ import {
   yaEnCondicionesAccion,
 } from "@/app/(personal)/_piso/acciones-ciclo";
 import { ESPERA_TRASLADO, YA_ESTABA_EGRESADO } from "@/lib/dominio/censo/salidas";
+import type { SalidaOperado } from "@/lib/dominio/censo/tipos";
 import type { CamaApartada } from "./camas-apartadas";
 import {
   EmbudoPasos,
@@ -240,7 +242,9 @@ export function Resuelto({ p }: { p: IdentidadSalida }) {
 }
 
 export const aGuardado = (r: RespuestaSalida<unknown>): ResultadoGuardado =>
-  r.ok ? { ok: true } : { ok: false, codigo: r.codigo, error: r.error };
+  r.ok
+    ? { ok: true }
+    : { ok: false, codigo: r.codigo, error: r.error, cambio: cambioLoVisto(r.choque) };
 export const choqueDe = (r: RespuestaSalida<unknown>): Choque | null =>
   r.ok ? null : (r.choque ?? null);
 /** Lo mismo, con lo que se pregunta si otra persona cambió antes lo mismo (1419). */
@@ -428,6 +432,12 @@ export function ConHecho({
 }
 
 // ── Salida del operado ─────────────────────────────────────────────────────────
+const TEXTO_SALIDA: Record<SalidaOperado, string> = {
+  alta: "Alta",
+  prealta: "Prealta",
+  en_evolucion: "En evolución",
+};
+
 export function EmbudoSalida({
   p,
   cirugiaId,
@@ -486,22 +496,31 @@ export function EmbudoSalida({
               }
             />
           )}
-          alGuardar={async (a) => {
+          alGuardar={async (a, _, loVisto) => {
             const guardar = async (
               ops: ReturnType<typeof planSalida>,
               visto: LoVistoDeGrave,
             ): Promise<ResultadoGuardado> => {
               const r = await registrarSalidaDelOperadoAccion(p.estanciaId, cirugiaId, ops, {
                 visto,
+                loVisto,
                 clave: v.clave(ops),
               }).catch(noSabemos);
+              // Otra persona le cambió el estado: no se guardó nada; se ve lo de ahora y se vuelve a tocar (1473).
+              const sinVer = aGuardado(r);
+              if (!sinVer.ok && sinVer.cambio) return sinVer;
               if (!r.ok)
                 return conChoque(r, (choque) => {
                   const grave = ops.find((o) => o.tipo === "grave");
+                  const salida = ops.find((o) => o.tipo === "salida");
                   const comun = {
                     choque,
                     paciente: p.nombre,
-                    tuyo: `Grave: ${grave?.motivo ?? ""}`,
+                    tuyo: grave
+                      ? `Grave: ${grave.motivo}`
+                      : [TEXTO_SALIDA[a.salida as SalidaOperado], salida?.motivo]
+                          .filter(Boolean)
+                          .join(": "),
                   };
                   if (choque.tipo === "egresado") return { ...comun, elegir: null };
                   return {
@@ -615,9 +634,11 @@ export function EmbudoEgreso({ p, contexto }: { p: PacienteSalida; contexto: Con
               </p>
             </>
           )}
-          alGuardar={async (a) => {
+          alGuardar={async (a, _, loVisto) => {
             const plan = planEgreso(a, ctx);
-            const r = await egresarAccion(p.estanciaId, plan, clave.current).catch(noSabemos);
+            const r = await egresarAccion(p.estanciaId, plan, clave.current, loVisto).catch(
+              noSabemos,
+            );
             if (r.ok) {
               let perdida: string | null = null;
               const defuncion = plan.tipo === "defuncion";
@@ -846,7 +867,7 @@ export function EmbudoActualizar({
               />
             </>
           }
-          alGuardar={async (a, o) => {
+          alGuardar={async (a, o, loVisto) => {
             // El valor es la respuesta de «¿Cómo sigue?» (con el candado, la opción inmediata
             // puede ser la de «¿Por qué se va sin operarse?»).
             if (o?.valor === VER_PENDIENTES) {
@@ -856,9 +877,13 @@ export function EmbudoActualizar({
             }
             if ((a.u ?? o?.valor) === EN_CONDICIONES) {
               // Entrega 6: la pelota vuelve a nosotros; la actualización del día queda «Mejoró».
-              const r = await yaEnCondicionesAccion(p.estanciaId, nota, clave(), corregido).catch(
-                noSabemos,
-              );
+              const r = await yaEnCondicionesAccion(
+                p.estanciaId,
+                nota,
+                clave(),
+                corregido,
+                loVisto,
+              ).catch(noSabemos);
               if (!r.ok) trasAviso("choque" in r ? r.choque : undefined);
               if (r.ok)
                 listo({
@@ -875,7 +900,14 @@ export function EmbudoActualizar({
                   },
                   textoDeshecho: "Sigue esperando a que mejore",
                 });
-              return r.ok ? { ok: true } : { ok: false, codigo: "dato", error: r.error };
+              return r.ok
+                ? { ok: true }
+                : {
+                    ok: false,
+                    codigo: "dato",
+                    error: r.error,
+                    cambio: "choque" in r && cambioLoVisto(r.choque),
+                  };
             }
             const v = (a.u ?? o?.valor) as ValorActualizacion;
             const irse = v === "puede_irse" ? egresoPorMotivo(a.sin_cirugia) : null;
@@ -895,6 +927,7 @@ export function EmbudoActualizar({
               clave(),
               sinCirugia,
               corregido,
+              loVisto,
             ).catch(noSabemos);
             if (!r.ok) trasAviso("choque" in r ? r.choque : undefined);
             if (r.ok)
@@ -1401,14 +1434,14 @@ export function EmbudoOtroServicio({
               </>
             );
           }}
-          alGuardar={async (a, inmediata) => {
+          alGuardar={async (a, inmediata, loVisto) => {
             // «Pasa a su cargo»: el egreso por cambio de servicio, con el tipo ya elegido.
             if (inmediata?.valor === "pasa") {
               router.replace(rutaPasaASuCargo(p.estanciaId, conjunto));
               return { ok: true };
             }
             const plan = planOtroServicio(a);
-            const r = await otroServicioAccion(p.estanciaId, plan).catch(noSabemos);
+            const r = await otroServicioAccion(p.estanciaId, plan, loVisto).catch(noSabemos);
             let perdida: string | null = null;
             if (r.ok)
               listo({
