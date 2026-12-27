@@ -30,6 +30,8 @@ const RAIZ = resolve("docs/capturas/u1-ficha-secciones-colapsables");
 const bd = () => clienteDePruebas();
 const nss = () => `98${String(Math.floor(Math.random() * 1e8)).padStart(8, "0")}`;
 const EN_VIVO = { timeout: 10_000 };
+/** Para que la retícula termine de acomodarse, con el cuadro que se pide en cada vistazo. */
+const ESPERA_QUIETA = 8_000;
 
 type Dispositivo = Awaited<ReturnType<typeof dispositivoDe>>;
 
@@ -364,12 +366,31 @@ for (const [pantalla, viewport] of [
       );
       // Al soltar, todo termina de acomodarse: ningún bloque queda encima de otro.
       const reticula = f.locator("[data-reticula-tarjeta]");
-      await expect
-        .poll(() => reticula.evaluate((r) => r.getAnimations({ subtree: true }).length))
-        .toBe(0);
+      await expect.poll(() => enMovimiento(reticula), { timeout: ESPERA_QUIETA }).toEqual([]);
       expect(await encimados(reticula)).toBe(false);
     }
     await ctx.close();
+  });
+
+/**
+ * Lo que se sigue moviendo adentro de la retícula. Pide antes un cuadro, porque el reloj de las animaciones
+ * solo avanza al pintar. Dice cuáles son, para saber qué no termina.
+ */
+const enMovimiento = (reticula: Locator) =>
+  reticula.evaluate(async (r) => {
+    const pinto = await Promise.race([
+      new Promise((si) => requestAnimationFrame(() => requestAnimationFrame(() => si(true)))),
+      new Promise((si) => setTimeout(() => si(false), 1_000)),
+    ]);
+    const vivas = r.getAnimations({ subtree: true }).map((a) => {
+      const e = a.effect as KeyframeEffect;
+      const t = e.getTiming();
+      const que =
+        a instanceof CSSTransition ? a.transitionProperty : (a as CSSAnimation).animationName;
+      const bloque = e.target?.closest<HTMLElement>("[data-bloque]")?.dataset.bloque;
+      return `${bloque} <${e.target?.localName}> ${que} ${a.playState} ${String(a.currentTime)} de ${String(t.duration)} x${t.iterations}`;
+    });
+    return pinto ? vivas : ["la página no pinta", ...vivas];
   });
 
 /** ¿Algún bloque de la retícula quedó encima de otro? */
@@ -391,20 +412,30 @@ const encimados = (reticula: Locator) =>
 /**
  * WebKit, medido en WebKitGTK 2.52: a media transición, `currentTime` va adelante de lo que se ve (y de donde
  * caen los toques) por lo que lleve el cuadro. Pausar la animación en esa hora brinca el bloque de debajo del dedo.
- * Aquí se modela en Chromium con un cuadro lento de 100 ms.
+ * Aquí se modela en Chromium con un cuadro lento de 100 ms, y con todo `LENTO` veces más despacio (el
+ * movimiento y lo adelantado): el brinco mide lo mismo y una máquina cargada alcanza a oprimir en camino.
  */
-const HORA_ADELANTADA = () => {
+const LENTO = 4;
+const HORA_ADELANTADA = (adelanto: number) => {
   const de = Object.getOwnPropertyDescriptor(Animation.prototype, "currentTime")!;
   Object.defineProperty(Animation.prototype, "currentTime", {
     ...de,
     get(this: Animation) {
       const t = de.get!.call(this) as number | null;
       return t !== null && this instanceof CSSTransition && this.playState === "running"
-        ? t + 100
+        ? t + adelanto
         : t;
     },
   });
 };
+
+interface Toque {
+  tipo: string;
+  suyo: boolean;
+  /** El bloque se estaba moviendo al llegar el toque. */
+  enCamino: boolean;
+  y: number;
+}
 
 for (const dedo of ["ratón", "dedo"] as const)
   test(`plegable de 720, ${dedo}, con la animación adelantada de WebKit: oprimir un bloque en camino no lo brinca y el toque cuenta`, async ({
@@ -418,14 +449,29 @@ for (const dedo of ["ratón", "dedo"] as const)
       "dark",
       dedo === "dedo",
     );
-    await page.addInitScript(HORA_ADELANTADA);
+    await page.addInitScript(HORA_ADELANTADA, 100 * LENTO);
     const f = await ficha(page, e.d.id, e.d.nombre);
     const reticula = f.locator("[data-reticula-tarjeta]");
     await expect(reticula).toHaveAttribute("data-columnas", "2");
     await esperarHidratacion(datos(f));
+    // Lo que dura la de la app, por LENTO.
+    await reticula.evaluate((r, lento) => {
+      const lee = () => parseFloat(getComputedStyle(r.firstElementChild!).transitionDuration);
+      return new Promise<void>((si) => {
+        const alQuedar = () => {
+          if (!lee()) return void requestAnimationFrame(alQuedar);
+          const s = document.createElement("style");
+          s.textContent = `[data-reticula-tarjeta] > [data-bloque].transition-transform { transition-duration: ${lee() * lento}s !important; }`;
+          document.head.append(s);
+          si();
+        };
+        alQuedar();
+      });
+    }, LENTO);
     await datos(f).evaluate((b) => {
-      const w = window as unknown as { toques: { tipo: string; suyo: boolean; y: number }[] };
+      const w = window as unknown as { toques: Toque[] };
       w.toques = [];
+      const bloque = b.closest("[data-bloque]")!;
       for (const t of ["pointerdown", "pointerup", "click"])
         window.addEventListener(
           t,
@@ -434,6 +480,7 @@ for (const dedo of ["ratón", "dedo"] as const)
             w.toques.push({
               tipo: t,
               suyo: b.contains(x.target as Node),
+              enCamino: bloque.getAnimations().length > 0,
               y: b.getBoundingClientRect().y,
             }),
           true,
@@ -444,18 +491,26 @@ for (const dedo of ["ratón", "dedo"] as const)
     for (let i = 0; i < 24 && contados < 6; i++) {
       await datos(f).evaluate((b) => b.scrollIntoView({ block: "center" }));
       const antes = await datos(f).getAttribute("aria-expanded");
-      // «Pendientes» y «Protocolo» cambian de alto: se espera a que «Datos» vaya de verdad en camino.
+      // «Pendientes» y «Protocolo» cambian de alto: se espera a que «Datos» vaya de verdad en camino y le
+      // falte menos que medio encabezado. Así el punto cae en él aunque el toque tarde en llegar.
       const punto = await datos(f).evaluate(async (b) => {
         (window as unknown as { toques: unknown[] }).toques.length = 0;
         for (const s of ["protocolo", "pendientes"])
           document
             .querySelector<HTMLElement>(`dialog [data-seccion-ficha="${s}"] > h3 > button`)!
             .click();
+        const bloque = b.closest<HTMLElement>("[data-bloque]")!;
         const y0 = b.getBoundingClientRect().y;
-        for (const fin = performance.now() + 1_500; performance.now() < fin;) {
+        for (const fin = performance.now() + 3_000; performance.now() < fin;) {
           await new Promise(requestAnimationFrame);
           const r = b.getBoundingClientRect();
-          if (Math.abs(r.y - y0) > 6) return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+          const va = new DOMMatrix(getComputedStyle(bloque).transform);
+          const x = r.x + r.width / 2;
+          const falta =
+            Number(/, (-?[\d.]+)px, 0(px)?\)$/.exec(bloque.style.transform)?.[1]) - va.f;
+          const cabe = Math.min(r.height / 2 - 4, 20);
+          if (Math.abs(r.y - y0) > 6 && Math.abs(falta) > 6 && Math.abs(falta) < cabe)
+            return { x, y: r.y + r.height / 2 };
         }
         return null;
       });
@@ -473,17 +528,12 @@ for (const dedo of ["ratón", "dedo"] as const)
       }
       // Al soltar, todo termina de acomodarse: ningún bloque queda encima de otro.
       await page.waitForTimeout(450);
-      await expect
-        .poll(() => reticula.evaluate((r) => r.getAnimations({ subtree: true }).length))
-        .toBe(0);
+      await expect.poll(() => enMovimiento(reticula), { timeout: ESPERA_QUIETA }).toEqual([]);
       expect(await encimados(reticula), `vuelta ${i}`).toBe(false);
-      const toques = await page.evaluate(
-        () =>
-          (window as unknown as { toques: { tipo: string; suyo: boolean; y: number }[] }).toques,
-      );
+      const toques = await page.evaluate(() => (window as unknown as { toques: Toque[] }).toques);
       const [baja, sube] = toques;
-      // El que no alcanzó el encabezado al bajar no dice nada.
-      if (!baja?.suyo) continue;
+      // El que no alcanzó el encabezado al bajar, o lo halló ya en su lugar, no dice nada.
+      if (!baja?.suyo || !baja.enCamino) continue;
       contados++;
       expect(Math.abs(sube.y - baja.y), `vuelta ${i}: brincó bajo el dedo`).toBeLessThan(1.5);
       await expect(datos(f), `vuelta ${i}: el toque se perdió`).toHaveAttribute(
@@ -532,9 +582,7 @@ for (const viewport of [
     await expect
       .poll(() => reticula.evaluate((r) => r.getBoundingClientRect().height), { timeout: 5_000 })
       .toBeLessThan(alto - 20);
-    await expect
-      .poll(() => reticula.evaluate((r) => r.getAnimations({ subtree: true }).length))
-      .toBe(0);
+    await expect.poll(() => enMovimiento(reticula), { timeout: ESPERA_QUIETA }).toEqual([]);
     expect(await encimados(reticula)).toBe(false);
     await ctx.close();
   });
