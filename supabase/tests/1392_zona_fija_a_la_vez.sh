@@ -33,11 +33,17 @@ limpiar() {
   q -v unidades="$A,$B" -f supabase/tests/lib/barrer_unidades.sql >/dev/null || salida=1
   q -c "set session_replication_role = replica;
         delete from auditoria.cambios where cadena_id in ('$SA', '$SB', '$A', '$B');
-        delete from auditoria.cadenas where cadena_id in ('$SA', '$SB', '$A', '$B');" || salida=1
+        delete from auditoria.cadenas where cadena_id in ('$SA', '$SB', '$A', '$B');
+        delete from auditoria.cambios where cadena_id = '$GENERAL' and registro_id in ('$A', '$B');
+        update auditoria.cadenas set posicion = $ANTES, ultimo_hash = (select c.hash from auditoria.cambios c where c.cadena_id = '$GENERAL' and c.posicion = $ANTES)
+         where cadena_id = '$GENERAL' and not exists (select from auditoria.cambios c where c.cadena_id = '$GENERAL' and c.posicion > $ANTES);" || salida=1
   rm -rf "$TMP"
   exit $salida
 }
 trap limpiar EXIT
+# La bitácora de lo que no es de un servicio (los hospitales) es de todos: al final se deja como estaba.
+GENERAL=00000000-0000-0000-0000-000000000000
+ANTES="$(q -c "select coalesce(max(posicion), 0) from auditoria.cadenas where cadena_id = '$GENERAL'")"
 
 q <<SQL
 insert into public.unidades (id, nombre, zona_horaria) values
