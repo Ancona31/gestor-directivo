@@ -28,7 +28,7 @@ Lo que solo estaba en la conversación. El estado de cada pedido y los números 
 | 310 Acceso, pedido 110 | 1399 | **Unido** (98f6c089) |
 | 304 Acceso, menores del 295 | 1395, antes 1393 | **Unido** (adb38595); Acceso ya sabe que sigue el 310. Para encender Acceso faltan este y una corrida de noche en verde con él dentro |
 | 306 Quirófano, selector «Médico de base» y palomear al poner la fecha (86 y 92) | — | **Unido** (40e6c9e74); lo pasó Material |
-| 303 Acceso, lector de PDF (91) | — | No pasa (a76aa9b9), solo por imprimir: puede imprimir el PDF del paciente anterior. Corregido en f74b3cea; Rendimiento comprueba eso. Leer está bien; Ángel lo probó en iPhone: «Se lee bien». En Android, un escaneo pesado usa mucha memoria: queda anotado |
+| 303 Acceso, lector de PDF (91) | — | **Unido** (f74b3cea); lo pasó Rendimiento. Ángel lo probó en iPhone: «Se lee bien». En Android, un escaneo pesado usa mucha memoria: queda anotado |
 | 317 Piso, 115 | — | **Unido** (f02378a0); lo pasó Rendimiento. Lo que halló va en el segundo PR del 115 |
 | 267 Base, tocar otro módulo responde | — | **Unido** (976ae9b6); lo pasó Rendimiento. Sigue el 309, que trae `develop` |
 | Piso, segundo del 115: Censo, Pendientes, entrega e imprimir | — | **Urgente**, por abrir; revisa Rendimiento; unir en cuanto cumpla y contarle a Ángel |
