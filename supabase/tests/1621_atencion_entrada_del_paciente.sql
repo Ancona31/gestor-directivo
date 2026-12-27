@@ -96,7 +96,7 @@ begin
   assert pg_temp.error_de(format('select app.atencion_escribir(%L, %L, ''conflicto'', ''Una queja'', false)', k, m)) = '22023', 'las quejas todavía no';
   -- Lo que lee el paciente, completo.
   r := app.atencion_inicio(k, m);
-  assert (select array_agg(x order by x) from jsonb_object_keys(r) x) = '{abre,cambio,cerrados,comprobantes,config,cupo,dados,hoy,medicos,mensaje,nombre,quedan,queja,respuesta,telefono,textos,turno}';
+  assert (select array_agg(x order by x) from jsonb_object_keys(r) x) = '{abre,cambio,cerrados,cirugia,comprobantes,config,cupo,dados,hoy,medicos,mensaje,nombre,quedan,queja,respuesta,telefono,textos,turno}';
   assert r ->> 'telefono' = '0099' and r::text !~ '5550000|ejemplo\.mx|1234567890' and r -> 'turno' = 'null', 'solo los últimos 4: ' || r;
   -- Por la dirección de otro servicio no es nadie.
   assert app.atencion_inicio(pg_temp.canal('b'), m) is null and app.atencion_inicio(pg_temp.canal('e'), m) is null;

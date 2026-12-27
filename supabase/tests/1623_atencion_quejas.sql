@@ -74,7 +74,7 @@ begin
   -- Lo que lee el paciente.
   r := app.atencion_inicio(k, m);
   assert (select array_agg(y order by y) from jsonb_object_keys(r) y)
-    = '{abre,cambio,cerrados,comprobantes,config,cupo,dados,hoy,medicos,mensaje,nombre,quedan,queja,respuesta,telefono,textos,turno}', r::text;
+    = '{abre,cambio,cerrados,cirugia,comprobantes,config,cupo,dados,hoy,medicos,mensaje,nombre,quedan,queja,respuesta,telefono,textos,turno}', r::text;
   assert (select array_agg(y order by y) from jsonb_object_keys(r -> 'queja') y) = '{anio,cambio,id,medico,numero}';
   assert r -> 'queja' ->> 'numero' = '3' and r -> 'queja' -> 'cambio' = 'false' and r -> 'cambio' = 'null', r::text;
 

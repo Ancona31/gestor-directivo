@@ -507,6 +507,13 @@ begin
     ('app.atencion_queja(bytea, uuid, uuid, text)', '{service_role}'),
     ('app.atencion_cambio_de_medico(bytea, uuid, uuid, text, bytea, integer)', '{service_role}'),
     ('app.atencion_turno_queja(bytea, uuid)', '{service_role}'),
+    -- 1624: «Mi fecha de cirugía». La comprueba y la contesta la base; Quirófano solo lee cuáles ya vieron.
+    ('app.atencion_pacientes_de(public.atencion_personas)', '{}'),
+    ('app.atencion_cirugia_de(public.atencion_personas)', '{}'),
+    ('app.atencion_pidio_hoy(public.atencion_personas)', '{}'),
+    ('app.atencion_vio_fecha(bytea, uuid)', '{service_role}'),
+    ('app.atencion_quiere_fecha(bytea, uuid)', '{service_role}'),
+    ('app.fechas_vistas(uuid[])', '{authenticated}'),
     ('app.fn_contestar_caso(uuid, text, text, uuid)', '{authenticated}'),
     ('app.fn_respuestas_de_atencion(jsonb, jsonb, uuid)', '{authenticated}'),
     -- Archivos (0018)
