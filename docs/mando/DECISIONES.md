@@ -5,6 +5,7 @@ La más nueva arriba. Solo escribe el PM. Si una cambia, no se borra: se marca �
 | Fecha | Decisión | A qué afecta |
 |---|---|---|
 | 26-dic-2026 | «como la fecha de los labs y la vpo y vpa es obligatoria quiero que al llenarla se palomee dicho estudio»: en el protocolo, al solicitar cirugía | Quirófano |
+| 26-dic-2026 | «Aprobar Excel»: la pantalla que enseña cómo se armaron las claves antes de confirmar un contrato (https://claude.ai/artifact/RVMjpATDrmzNDpjVrRsuAR) | Material |
 | 26-dic-2026 | «Ok, estoy de acuerdo contigo»: COCOIT sin módulo; un botón «Resumen del caso» en el paciente y la lista de quienes esperan cirugía y pasan de 80, 90 o 100 días | Administrativo |
 | 26-dic-2026 | Reportes para directivos: «lo vamos a dejar a la espera». Sí quiere uno rápido: «cuántos pacientes están en espera de cirugía más de 20 días, cuántos pacientes llevan más de 7 días en piso y la razón», y «la primera causa de suspensiones» | Administrativo |
 | 26-dic-2026 | «La cuestión de los reportes debe de ser únicamente el jefe», y él puede compartir la estadística del servicio como documento. **Idea, sin decidir:** «un tablero con un enlace que pudiéramos compartir que diga los nombres de los médicos, cuánta cirugía lleva al mes y que se vaya actualizando como un leaderboard». Los conflictos por médico no van en ese tablero: «Solo para mí» | Administrativo e Indicadores |
