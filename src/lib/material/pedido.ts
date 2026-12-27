@@ -118,6 +118,8 @@ export interface PedidoMaterial {
   folio: number | null;
   /** El vale ya se imprimió. */
   impreso: boolean;
+  /** La última impresión, si es de quien mira y de hace menos de 10 minutos: la puede quitar (1414). */
+  impresion: string | null;
   observaciones: string | null;
   dia: string | null;
   diaAntes: string | null;
@@ -136,6 +138,9 @@ export interface PedidoMaterial {
   /** Los demás pedidos vivos del paciente, para otra cirugía (1344). Solo se ven. */
   otros: OtroPedido[];
 }
+
+/** Cómo quedó lo impreso de la solicitud, tras imprimirla o quitar una impresión. */
+export type Impresion = Pick<PedidoMaterial, "impreso" | "impresion">;
 
 /** Otro pedido vivo del mismo paciente, aparte del principal. */
 export type OtroPedido = Pick<
@@ -229,6 +234,7 @@ export function pedidoDe(v: unknown): PedidoMaterial {
     enTexto: p.en_texto === true,
     folio: numeroONulo(p.folio),
     impreso: textoONulo(p.impreso_en) !== null,
+    impresion: textoONulo(p.impresion),
     observaciones: textoONulo(p.observaciones),
     dia: textoONulo(p.dia),
     diaAntes: textoONulo(p.dia_antes),
@@ -572,6 +578,79 @@ export function cargaDePedido(p: PedidoBorrador): CargaPedido {
     })),
     observaciones: limpiarTexto(p.observaciones).slice(0, OBSERVACIONES_MAX) || null,
   };
+}
+
+// ── Lo que se armó en un formulario, contra el pedido que ya hay ──────────────────────────────────
+/** Una opción como la compara la base (app.material_firma_opcion): sin importar el orden de las piezas. */
+const firmaDeOpcion = (
+  sistema: string | null,
+  renglones: readonly {
+    tipo: "pieza" | "juego";
+    base: string | null;
+    medida?: string | null;
+    cantidad?: number | null;
+    complemento?: string | null;
+  }[],
+): string =>
+  JSON.stringify([
+    sistema,
+    renglones
+      .map((r) =>
+        JSON.stringify([
+          r.tipo,
+          r.base,
+          medidaComparable(r.medida ?? null),
+          r.cantidad ?? null,
+          medidaComparable(r.complemento ?? null),
+        ]),
+      )
+      .sort(),
+  ]);
+
+/** Qué tiene distinto el pedido que hay de lo que se mandó; null: es lo mismo, y ya quedó. */
+export function diferenciaConLoMandado(
+  p: Pick<PedidoMaterial, "opciones" | "observaciones">,
+  carga: CargaPedido,
+): "opciones" | "observaciones" | null {
+  const hay = p.opciones.map((o) =>
+    firmaDeOpcion(
+      o.sistemaId,
+      o.renglones.map((r) => ({ ...r, base: r.tipo === "juego" ? r.juegoId : r.clave })),
+    ),
+  );
+  const mandado = carga.opciones.map((o) =>
+    firmaDeOpcion(
+      o.sistema_id,
+      o.renglones.map((r) =>
+        r.tipo === "juego" ? { tipo: r.tipo, base: r.juego_id } : { ...r, base: r.clave },
+      ),
+    ),
+  );
+  if (JSON.stringify(hay) !== JSON.stringify(mandado)) return "opciones";
+  return limpiarTexto(p.observaciones ?? "") === limpiarTexto(carga.observaciones ?? "")
+    ? null
+    : "observaciones";
+}
+
+/**
+ * Lo que se dice cuando la cirugía ya tiene otro pedido. Se lee tras «su material quedó solo como «DHS»», que es lo que
+ * enseñan la urgencia y la solicitud externa ante un error; por eso empieza con «Después». No dice que lo mío nunca llegó:
+ * pudo guardarse, perderse la respuesta y cambiarlo la jefatura.
+ */
+export function textoDeOtroPedido(
+  p: Pick<PedidoMaterial, "nombre" | "solicitadaPor" | "observaciones" | "puedeCambiar">,
+  que: "opciones" | "observaciones",
+): string {
+  const quien = p.solicitadaPor ?? "otra persona";
+  const cambiarlo = p.puedeCambiar
+    ? "Si hace falta, cámbialo en la cirugía."
+    : "Si hace falta, lo cambia la jefatura.";
+  // Quién escribió las observaciones no se sabe: `solicitadaPor` es de quien eligió el material.
+  return que === "opciones"
+    ? `Después, ${quien} dejó otro pedido para esta cirugía${p.nombre ? ` («${p.nombre}»)` : ""} y es el que vale. El que armaste aquí no está guardado. ${cambiarlo}`
+    : `Después quedó el pedido con el material que elegiste, pero ${
+        p.observaciones ? `con otras observaciones: «${p.observaciones}»` : "sin observaciones"
+      }. Las tuyas no están guardadas. ${cambiarlo}`;
 }
 
 // ── «Guardar como sistema» (solo jefatura) ───────────────────────────────────────────────────────
