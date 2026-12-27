@@ -77,7 +77,9 @@ begin
   perform app.fn_limite_de_turnos(v_hoy, null, '{"cupo": 6}');
   assert app.atencion_del_dia() ->> 'cupo' = '3' and app.atencion_del_dia() -> 'dias' = '{}', 'sin él, el de siempre';
   perform app.fn_limite_de_turnos(v_hoy + 1, 0);
-  assert app.atencion_del_dia() ->> 'cupo' = '3', 'mañana no cambia hoy';
+  r := app.atencion_del_dia();
+  assert r ->> 'cupo' = '3' and r -> 'cerrados' = jsonb_build_array(v_hoy + 1), 'mañana no cambia hoy: ' || r;
+  assert r ->> 'aviso_min' = '20', 'lo de Configuración';
   assert pg_temp.error_de(format('select app.fn_limite_de_turnos(%L, 5)', v_hoy - 1)) = '22023', 'ayer, no';
   assert pg_temp.error_de(format('select app.fn_limite_de_turnos(%L, 501)', v_hoy)) = '22023';
   assert pg_temp.error_de(format('select app.fn_limite_de_turnos(%L, 5, ''{}'')', v_hoy)) = '22023', 'falta lo que se veía';
@@ -133,7 +135,7 @@ begin
   r := pg_temp.tele('a');
   assert r ->> 'estado' = 'abierta' and r -> 'ahora' = '{"numero": 6, "quien": "Seis C."}' and r -> 'siguen' = '[{"numero": 5, "quien": "Cinco I."}]', 'tele del a: ' || r;
   -- Nada más que lo de la lista: ni a qué viene, ni la afiliación, ni el nombre completo.
-  assert (select array_agg(k order by k) from jsonb_object_keys(r) k) = '{abre,ahora,config,cupo,dados,estado,hoy,mensaje,quedan,siguen}';
+  assert (select array_agg(k order by k) from jsonb_object_keys(r) k) = '{abre,ahora,cerrados,config,cupo,dados,estado,hoy,mensaje,quedan,siguen}';
   assert r::text !~* 'conflicto|costa|nss|curp|motivo';
   r := pg_temp.tele('b');
   assert r -> 'ahora' = 'null' and r -> 'siguen' = '[{"numero": 1, "quien": "Siete D."}]', 'tele del b: ' || r;

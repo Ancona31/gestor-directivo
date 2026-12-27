@@ -8,8 +8,9 @@
 --
 -- Firmas:
 --   app.atencion_del_dia() → jsonb  [jefatura]
---     {hoy, config, mensaje, dias: {fecha: cupo}, cupo, dados, quedan, abre, turnos: [{id, numero, nombre, corto, motivo, fuera_de_cupo,
---      tomado_en, llamado_en}]}. `turnos`: los de hoy sin cerrar, por número. Lo de `cupo` a `abre`, como en turnos_del_servicio.
+--     {hoy, config, mensaje, cerrados, dias: {fecha: cupo}, aviso_min, cupo, dados, quedan, abre, turnos: [{id, numero, nombre, corto, motivo, fuera_de_cupo,
+--      tomado_en, llamado_en}]}. `turnos`: los de hoy sin cerrar, por número. `cerrados`: los días próximos con límite 0.
+--      `aviso_min`: minutos con el mismo paciente para preguntar «¿Sigues aquí?» (umbral de Configuración).
 --   app.fn_pasar_turno(p_turno uuid, p_visto uuid, p_clave uuid) → jsonb  [jefatura]
 --     Cierra al que está con el jefe (p_visto: quién era al tocar; nulo, nadie) y llama al que se diga o, sin él, al que sigue.
 --     {ahora: id | null}, o {choque: true} si ya no estaba quien se veía o a ese ya lo llamaron: no se tocó nada.
@@ -20,7 +21,7 @@
 --     'leer', 'abrir' (lo crea si no hay) o 'cambiar'. {enlace: {id, version_clave} | null, choque?: true}.
 --   app.tele_de_turnos(p_hash bytea, p_ip text) → jsonb  [SOLO service_role]
 --     {estado: 'no_disponible' | 'espera' | 'abierta', hoy, ahora: {numero, quien} | null, siguen: [{numero, quien}], config, mensaje,
---      cupo, dados, quedan, abre}.
+--      cerrados, cupo, dados, quedan, abre}.
 
 alter type public.motivo_turno add value if not exists 'incapacidad';
 alter type public.motivo_turno add value if not exists 'piso';
@@ -116,6 +117,8 @@ begin
   v_cupo := case when v_atiende then coalesce(j.cupo, (c.turnos_atencion ->> 'cupo')::integer) else 0 end;
   return jsonb_build_object(
     'hoy', v_ahora::date, 'config', c.turnos_atencion, 'mensaje', c.turnos_mensaje, 'cupo', v_cupo, 'dados', v_dados,
+    'cerrados', (select coalesce(jsonb_agg(x.fecha order by x.fecha), '[]') from public.turnos_jornadas x
+                  where x.servicio_id = p_servicio and x.cupo = 0 and x.fecha between v_ahora::date + 1 and v_ahora::date + 60),
     'quedan', case when v_atiende and v_ahora::time < (c.turnos_atencion ->> 'cierra')::time then greatest(v_cupo - v_dados, 0) else 0 end,
     'abre', v_atiende and v_ahora::time < (c.turnos_atencion ->> 'abre')::time);
 end $$;
@@ -128,6 +131,8 @@ declare
   v jsonb := app.turnos_del_servicio(j.servicio_id);
 begin
   return v || jsonb_build_object(
+    'aviso_min', (select (c.umbrales ->> 'turnos_aviso_inactividad_min')::integer from public.configuracion_servicio c
+                   where c.servicio_id = j.servicio_id),
     'dias', (select coalesce(jsonb_object_agg(x.fecha, x.cupo), '{}') from public.turnos_jornadas x
               where x.servicio_id = j.servicio_id and x.fecha >= (v ->> 'hoy')::date and x.cupo is not null),
     'turnos', (select coalesce(jsonb_agg(jsonb_build_object(
