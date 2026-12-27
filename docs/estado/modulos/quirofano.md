@@ -247,3 +247,8 @@ Buscado en todo `src/` y en las 1,687 funciones vigentes de la base local. Ni un
 - **311, segunda revisión en marcha (2b9d82e09),** con el ayudante revisor; incluye los renglones «Venía así / Quedó así» (pedido 114). Resultado a Material y al Project Manager.
 - **311: pasa en 2b9d82e09;** avisados Material y el Project Manager (dos avisos que no lo detienen; una pregunta para Ángel sobre claves con terminación).
 - **96 en curso (`qx-diagnostico`, 619add1ab, con `develop` hasta el 306):** 1487 propia, 1486, 1487, 1488, 999 y las cinco viejas que cambia, en verde con base nueva. Falta: build, e2e (Supabase `qx-diagnostico`), ver el lado en el enlace fijo y medir toques.
+- **27-dic, 00:55 UTC. Orden: 312, 315 (86 A), 318 (96), Ajustes; después 111 y 86 B.** 311: el último cambio de Material (b1dc47dd4) pasa; se le avisó que compruebe que entró, porque el PR ya se había unido.
+- **312 (2b13b651d):** corregido lo de Piso: con la pregunta de alergias abierta sale «Por confirmar»; lo que no llegó dice que no se pudo leer; los dos enlaces públicos se prueban sin alergias. Falta el visto de Piso. Decide el Project Manager: sin internamiento, un «sin alergias» de otra estancia (propuesta: «Por confirmar»).
+- **315 (6d7f0f8ba):** corregido lo de Material: una fecha propuesta sigue «En cola» en computadora y teléfono; «Vigencia por vencer» no esconde las que no se leyeron. Une develop con el 309 (los paneles van en el body). Falta su visto.
+- **318 (96, 619add1ab) abierto, en revisión de Material;** suscrito. Falta el número definitivo de la 1487.
+- **Base (309 y 314):** para cambiar la dirección sin navegar se usa `useDireccionPropia`; tocan pantallas nuestras: unir develop antes de entregar.
