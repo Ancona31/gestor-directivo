@@ -85,13 +85,14 @@ test.describe("escritorio 1280", () => {
     // Mientras carga la persona, la barra muestra un instante solo el bloque actual: se espera.
     await expect
       .poll(async () => (await contenidoDeBarra(page)).secciones)
-      .toEqual(["piso", "quirófano"]);
+      .toEqual(["piso", "quirófano", "administrativo"]);
     const enPiso = await contenidoDeBarra(page);
-    expect(enPiso.destinos.slice(-4)).toEqual([
+    expect(enPiso.destinos.slice(-5)).toEqual([
       "Mi servicio",
       "Solicitar cirugía",
       "Mis solicitudes",
       "Vigencias",
+      "Calendario",
     ]);
     // Lo de la jefatura (concentrado de solicitudes, colegiada, configuración) no es suyo.
     for (const ajeno of ["Solicitudes", "Colegiada", "Ajustes de quirófano", "Configuración"])
@@ -136,9 +137,9 @@ test.describe("escritorio 1280", () => {
     // Mientras carga la persona, la barra muestra un instante solo el bloque actual: se espera.
     await expect
       .poll(async () => (await contenidoDeBarra(page)).secciones)
-      .toEqual(["piso", "quirófano"]);
+      .toEqual(["piso", "quirófano", "administrativo"]);
     const enPiso = await contenidoDeBarra(page);
-    expect(enPiso.destinos.at(-1)).toBe("Mi servicio");
+    expect(enPiso.destinos.slice(-2)).toEqual(["Mi servicio", "Calendario"]);
     for (const ajeno of [
       "Solicitudes",
       "Solicitar cirugía",
@@ -182,7 +183,7 @@ test.describe("escritorio 1280", () => {
     // Decisión de Ángel (26 dic): el jefe ve siempre todos los módulos, no solo el de la pantalla.
     await expect
       .poll(async () => (await contenidoDeBarra(page)).secciones)
-      .toEqual(["piso", "quirófano"]);
+      .toEqual(["piso", "quirófano", "administrativo"]);
     const enPiso = await contenidoDeBarra(page);
     await page
       .getByRole("navigation", { name: "Bloque" })
@@ -192,13 +193,14 @@ test.describe("escritorio 1280", () => {
     // La misma barra. Además de lo del médico de base, el jefe tiene el concentrado de solicitudes,
     // la colegiada y la configuración.
     expect(await contenidoDeBarra(page)).toEqual(enPiso);
-    expect(enPiso.destinos.slice(-6)).toEqual([
+    expect(enPiso.destinos.slice(-7)).toEqual([
       "Mi servicio",
       "Solicitudes",
       "Solicitar cirugía",
       "Mis solicitudes",
       "Colegiada",
       "Ajustes de quirófano",
+      "Calendario",
     ]);
   });
 });
