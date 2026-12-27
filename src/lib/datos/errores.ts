@@ -149,6 +149,17 @@ export function clasificarError(error: ErrorDeBase): CodigoError {
 }
 
 /**
+ * ¿La base no contestó? Sin código (se cayó la red entre el servidor y ella), PGRST00x (PostgREST no la alcanza), 08xxx y
+ * 57P0x (se cortó esa conexión). No se sabe si el guardado quedó: se repite con la misma clave, no se dice que falló.
+ */
+export function baseNoContesto(code: string | null | undefined): boolean {
+  return !code || /^(PGRST00|08|57P0)/.test(code);
+}
+
+/** La función aún no está en la base: la app se publicó antes que su migración. */
+export const faltaLaFuncion = (code: string | null | undefined): boolean => code === "PGRST202";
+
+/**
  * Corre `pedir` y, si la base lo soltó por un bloqueo mutuo, una vez más. Es seguro con cualquier guardado: cada llamada a una
  * función de la base es una sola transacción, y en ese caso no quedó nada de ella.
  */

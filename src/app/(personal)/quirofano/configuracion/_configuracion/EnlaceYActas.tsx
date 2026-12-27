@@ -84,15 +84,19 @@ export function EnlaceYActas({
                     ? "Apagado"
                     : "Encendido, siempre el mismo"}
                 <small className={enlace.url ? "po-url" : undefined}>
-                  {enlace.url
-                    ? <DireccionCorta url={enlace.url} />
-                    : !enlace.visto
-                      ? enlace.deSemana
-                        ? "El que se repartió para la semana sigue abriendo hasta que termina. Compártelo y cámbialo para que deje de servir"
-                        : "Se crea al compartirlo o al cerrar la colegiada"
-                      : enlace.apagado
-                        ? "Nadie puede abrirlo"
-                        : "Ya no se puede volver a copiar: cámbialo por otro para compartirlo"}
+                  {enlace.url ? (
+                    <DireccionCorta url={enlace.url} />
+                  ) : !enlace.visto ? (
+                    enlace.deSemana ? (
+                      "El que se repartió para la semana sigue abriendo hasta que termina. Compártelo y cámbialo para que deje de servir"
+                    ) : (
+                      "Se crea al compartirlo o al cerrar la colegiada"
+                    )
+                  ) : enlace.apagado ? (
+                    "Nadie puede abrirlo"
+                  ) : (
+                    "Ya no se puede volver a copiar: cámbialo por otro para compartirlo"
+                  )}
                 </small>
               </span>
               <Boton

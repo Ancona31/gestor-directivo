@@ -343,7 +343,17 @@ test.describe("escritorio 1280", () => {
       permissions: ["clipboard-read", "clipboard-write"],
     });
     const pub = await anonimo.newPage();
+    // Las alergias no viajan en el enlace: ni en la página ni en lo que pide al abrirse.
+    const alergia = "Alergia ficticia que no sale";
+    psql(
+      `update public.pacientes set sin_alergias_conocidas = false, alergias = '{"${alergia}"}' where unidad_id = '${u}'`,
+    );
+    const datos = pub.waitForResponse((x) => x.url().endsWith("/api/quirofano/programacion"));
     const r = await pub.goto(ruta);
+    const recibido = await (await datos).text();
+    expect(recibido).toContain("Rosa Prueba");
+    for (const texto of [recibido, await r!.text()])
+      expect(texto).not.toMatch(new RegExp(`${alergia}|alergias`, "i"));
     expect(r!.headers()["cache-control"]).toContain("no-store");
     expect(r!.headers()["x-robots-tag"]).toContain("noindex");
     expect(r!.headers()["referrer-policy"]).toBe("no-referrer");

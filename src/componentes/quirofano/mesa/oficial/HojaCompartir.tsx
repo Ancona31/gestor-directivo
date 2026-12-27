@@ -211,7 +211,9 @@ export function HojaCompartir({
                   <button type="button" onClick={() => void copiar()} data-copiar-dia="">
                     <span>
                       Copiar enlace
-                      <small className="po-url"><DireccionCorta url={url} /></small>
+                      <small className="po-url">
+                        <DireccionCorta url={url} />
+                      </small>
                     </span>
                     <Icono nombre="copiar" tamano={18} />
                   </button>
@@ -293,7 +295,9 @@ function QrDelDia({ url }: { url: string }) {
       <div>
         <b>Para abrirla en un celular</b>
         <small>Se escanea o se manda el enlace. Se guarda una sola vez.</small>
-        <small className="po-url"><DireccionCorta url={url} /></small>
+        <small className="po-url">
+          <DireccionCorta url={url} />
+        </small>
       </div>
     </div>
   );
