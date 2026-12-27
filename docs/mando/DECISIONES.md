@@ -5,6 +5,7 @@ La más nueva arriba. Solo escribe el PM. Si una cambia, no se borra: se marca �
 | Fecha | Decisión | A qué afecta |
 |---|---|---|
 | 26-dic-2026 | «como la fecha de los labs y la vpo y vpa es obligatoria quiero que al llenarla se palomee dicho estudio»: en el protocolo, al solicitar cirugía | Quirófano |
+| 27-dic-2026 | «Sí, poder corregirlo»: en «Actualizar hoy», el motivo de por qué sigue en evolución sale ya escrito y se puede corregir; la nota del día sigue aparte | Piso |
 | 27-dic-2026 | En «Sin actualizar hoy», la tarjeta se conecta con el flujo de actualizar que ya existe (sigue igual, mejoró, empeoró, ya puede irse), «para que el paciente pueda progresar de estado». «No quiero que se invente uno nuevo» | Piso |
 | 27-dic-2026 | Lo de Acceso en pausa desde el 11-dic sigue en pausa: «cuando termine todo lo pendiente vamos a ver» eso. No preguntarlo antes | Acceso |
 | 27-dic-2026 | Confirmó el repaso de sus órdenes («sí está correcto»), y «esos son trabajos que ya estabas haciendo, lo tienen que terminar»: todo lo empezado o pedido se termina, sin pausas por el límite. Creía completo lo de Acceso que quedó en pausa el 11-dic; se le preguntó si se corrige ya | Todas las sesiones |
