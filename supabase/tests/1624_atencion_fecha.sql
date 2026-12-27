@@ -159,8 +159,18 @@ begin
   assert pg_temp.va('a') ->> 'fecha' = ((now() + interval '20 days') at time zone 'America/Mexico_City')::date::text, 'la que ya pasó no estorba';
   update public.cirugias set servicio_id = pg_temp.id_de('e') where id = pg_temp.id_de('e');
   update public.programaciones_quirofano set servicio_id = pg_temp.id_de('e') where id = pg_temp.id_de('e');
-  assert pg_temp.va('a') ->> 'estado' = 'espera' and pg_temp.va('a') -> 'fecha' = 'null', 'una fecha que ya pasó no se enseña: ' || pg_temp.va('a');
-  assert pg_temp.quiere('a') = '{"estado": "listo"}', 'y puede pedir la nueva';
+  assert pg_temp.va('a') ->> 'estado' = 'pasada' and pg_temp.va('a') ->> 'fecha' = ((now() - interval '2 days') at time zone 'America/Mexico_City')::date::text, pg_temp.va('a')::text;
+  delete from public.atencion_fechas_vistas;
+  perform app.atencion_vio_fecha(k, m);
+  assert (select count(*) from public.atencion_fechas_vistas) = 0, 'la que ya pasó no cuenta como vista';
+  assert pg_temp.quiere('a') = '{"estado": "listo"}', 'puede pedir la nueva';
+  -- La pidió: el jefe la busca. Ya operada, no.
+  update public.atencion_casos set atendido_en = null, respondido_en = null where persona_id = m and motivo = 'fecha_cirugia';
+  perform pg_temp.entrar('a', 'jefe');
+  assert app.atencion_del_dia() -> 'casa' -> 0 -> 'cirugia' ->> 'estado' = 'pasada', app.atencion_del_dia()::text;
+  update public.cirugias set estado = 'realizada' where id = pg_temp.id_de('a');
+  assert app.atencion_del_dia() -> 'casa' = '[]' and pg_temp.va('a') = 'null', 'ya operado no la busca';
+  update public.cirugias set estado = 'programada' where id = pg_temp.id_de('a');
   update public.programaciones_quirofano set inicio = now() + interval '3 days', fin = now() + interval '73 hours' where id = pg_temp.id_de('a');
   set local session_replication_role = origin;
   update public.programaciones_quirofano set autorizacion = 'por_autorizar' where id = pg_temp.id_de('a');

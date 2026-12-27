@@ -59,7 +59,7 @@ En las tres últimas va con su médico tratante en los días y el horario de su 
   - **Cambiar de médico tratante:** escribe el motivo y sale el documento, sin firma de jefatura. «Enséñela en el módulo de TAOD y Trato Digno. Ahí le ayudan con su cita».
 
 ### 3.6 Mi fecha de cirugía
-- En qué paso va (Solicitud, Estudios, Fecha, Cirugía), qué le falta y la fecha probable, con «Puede cambiar sin previo aviso, incluso un día antes». (Á) Con dos puestas, la más próxima; la que ya pasó no se enseña.
+- En qué paso va (Solicitud, Estudios, Fecha, Cirugía), qué le falta y la fecha probable, con «Puede cambiar sin previo aviso, incluso un día antes». (Á) Con dos puestas, la más próxima; si su día ya pasó y Quirófano no la ha cerrado ni movido: «Su cirugía estaba programada para el [fecha]. Estamos actualizando su información; vuelva a consultar más tarde», con «Quiero mi fecha».
 - Con fecha: «Esté atento al teléfono… Trabajo social le llamará para confirmar su cirugía». (Á)
 - Sin fecha: «Quiero mi fecha», una vez al día. (Á)
 - Suspendida: «Jefatura está revisando su caso», luego «Se está reprogramando» y después la fecha nueva. Si depende de él, qué traer y con quién ir. Nunca la causa interna. (Á)

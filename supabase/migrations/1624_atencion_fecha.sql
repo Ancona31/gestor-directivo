@@ -57,7 +57,7 @@ language sql stable security definer set search_path = pg_catalog, public, pg_te
                         or substr(pa.agregado, 2, 1) = translate(substr(p.curp, 11, 1), 'HM', 'MF')) end
 $$;
 
--- La que está por operarse: primero la que ya tiene fecha, de hoy en adelante, y de esas la más próxima. La fecha que ya pasó no cuenta. Internado y sin cirugía todavía, la de su protocolo.
+-- La que está por operarse: primero la que ya tiene fecha, de hoy en adelante, y de esas la más próxima. La que ya pasó va al final, mientras Quirófano la cierra o la mueve. Internado y sin cirugía todavía, la de su protocolo.
 create function app.atencion_cirugia_de(p public.atencion_personas) returns jsonb
 language plpgsql stable security definer set search_path = pg_catalog, public, pg_temp as $$
 declare
@@ -69,6 +69,8 @@ declare
   e public.estancias;
   se public.solicitudes_externa;
   v_faltan text[] := '{}';
+  -- Con fecha, de hoy en adelante; falso, ya pasó.
+  v_puesta boolean;
   k text;
 begin
   if cardinality(v_pacientes) = 0 then
@@ -77,10 +79,9 @@ begin
   select x.* into c from public.cirugias x
     left join public.programaciones_quirofano y on x.estado = 'programada' and y.id = x.programacion_actual_id and y.servicio_id = x.servicio_id
          and y.liberada_en is null and y.estado = 'programada' and coalesce(y.autorizacion, 'autorizada') = 'autorizada'
-         and (y.inicio at time zone v_zona)::date >= v_hoy
    where x.servicio_id = p.servicio_id and x.paciente_id = any (v_pacientes) and x.origen <> 'urgencia'
      and x.estado in ('programada', 'suspendida', 'en_cola')
-   order by y.inicio, array_position(array['programada', 'suspendida', 'en_cola'], x.estado::text), x.solicitada_en desc limit 1;
+   order by case when (y.inicio at time zone v_zona)::date >= v_hoy then y.inicio end, y.id is not null, array_position(array['programada', 'suspendida', 'en_cola'], x.estado::text), x.solicitada_en desc limit 1;
   select x.* into e from public.estancias x
    where x.servicio_id = p.servicio_id and x.paciente_id = any (v_pacientes) and x.egreso_en is null and x.invalidada_en is null
      and (c.id is null or x.id = c.estancia_id)
@@ -91,7 +92,8 @@ begin
   if c.estado = 'programada' then
     select x.* into g from public.programaciones_quirofano x
      where x.id = c.programacion_actual_id and x.servicio_id = c.servicio_id and x.liberada_en is null and x.estado = 'programada'
-       and coalesce(x.autorizacion, 'autorizada') = 'autorizada' and (x.inicio at time zone v_zona)::date >= v_hoy;
+       and coalesce(x.autorizacion, 'autorizada') = 'autorizada';
+    v_puesta := (g.inicio at time zone v_zona)::date >= v_hoy;
   end if;
   if e.id is not null then
     for k in select m ->> 'clave' from jsonb_array_elements(app.protocolo_juicio(e, app.semaforo_prequirurgico(e)) -> 'motivos') m loop
@@ -123,8 +125,8 @@ begin
   end if;
   return jsonb_build_object(
     -- Con lo que se programa. La que ya está puesta, con su fecha o por autorizar, no.
-    'id', case when c.estado is distinct from 'programada' then coalesce(c.id, e.id) end, 'programacion_id', g.id,
-    'estado', case when g.id is not null then 'con_fecha' when c.estado = 'suspendida' then 'suspendida' else 'espera' end,
+    'id', case when c.estado is distinct from 'programada' then coalesce(c.id, e.id) end, 'programacion_id', case when v_puesta then g.id end,
+    'estado', case when v_puesta then 'con_fecha' when not v_puesta then 'pasada' when c.estado = 'suspendida' then 'suspendida' else 'espera' end,
     'fecha', (g.inicio at time zone v_zona)::date, 'inicio', g.inicio,
     'faltan', to_jsonb(array(select x from unnest(array['lab', 'rx', 'val', 'mat']) x where x = any (v_faltan))),
     'desde', coalesce(se.enviada_el, (coalesce(e.ingreso_en, c.solicitada_en) at time zone v_zona)::date),
@@ -166,7 +168,7 @@ begin
   if p.id is null then
     return null;
   end if;
-  if p.telefono is null or app.atencion_cirugia_de(p) ->> 'estado' is distinct from 'espera' then
+  if p.telefono is null or coalesce(app.atencion_cirugia_de(p) ->> 'estado', '') not in ('espera', 'pasada') then
     raise exception 'Falta lo que pide' using errcode = '22023';
   end if;
   -- Dos toques a la vez: uno espera al otro.
@@ -212,7 +214,7 @@ begin
     $x$),
     ('app.atencion_caso_json(public.atencion_casos)', $x$'antes', (select$x$, $x$'veces', c.veces, 'cirugia', app.atencion_cirugia_de(p),
            $x$),
-    -- Con fecha ya no la busca.
+    -- Con fecha, o ya operado, no la busca.
     ('app.atencion_del_dia()', $x$    'casa', (select coalesce(jsonb_agg(app.atencion_caso_json(c) order by c.escrito_en), '[]') from public.atencion_casos c
               where $x$, '')) t(firma, antes_de, mas)
   loop
@@ -224,7 +226,7 @@ begin
       execute replace(v, f.antes_de, f.mas || f.antes_de);
     else
       execute replace(v, f.antes_de, $x$    'casa', (select coalesce(jsonb_agg(d.caso order by d.caso ->> 'escrito_en'), '[]') from public.atencion_casos c, app.atencion_caso_json(c) d(caso)
-              where not (c.motivo = 'fecha_cirugia' and d.caso -> 'cirugia' ->> 'estado' is not distinct from 'con_fecha') and $x$);
+              where not (c.motivo = 'fecha_cirugia' and coalesce(d.caso -> 'cirugia' ->> 'estado', 'con_fecha') = 'con_fecha') and $x$);
     end if;
   end loop;
 end $$;

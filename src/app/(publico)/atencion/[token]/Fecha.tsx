@@ -25,9 +25,10 @@ export function Fecha({
 }) {
   const { enviando, enviar, aviso } = useEnvio(pedir);
   const fecha = cirugia?.fecha ?? null;
+  const puesta = cirugia?.estado === "con_fecha";
   useEffect(() => {
-    if (fecha) void pedir({ que: "fecha" });
-  }, [fecha, pedir]);
+    if (puesta) void pedir({ que: "fecha" });
+  }, [fecha, puesta, pedir]);
 
   const atras = <Atras alVolver={alVolver} />;
   if (!cirugia)
@@ -71,7 +72,7 @@ export function Fecha({
       </>
     );
 
-  if (fecha)
+  if (fecha && puesta)
     return (
       <>
         {atras}
@@ -113,17 +114,30 @@ export function Fecha({
     <>
       {atras}
       <Titulo>Su cirugía</Titulo>
-      <Pasos va={faltan.length ? 1 : 2} />
-      <Tarjeta>
-        <p className="text-cuerpo text-texto-secundario">Todavía no tiene fecha</p>
-        <p className="text-titulo-grande font-bold text-balance">
-          {faltan.length ? "Le falta algo" : "Está en espera"}
-        </p>
-      </Tarjeta>
-      {faltan.length ? (
-        <LoQueFalta titulo="Falta" faltan={faltan} />
+      {fecha ? (
+        <Tarjeta>
+          <p className="text-titulo-3 font-semibold text-balance">
+            {`Su cirugía estaba programada para el ${diaCompleto(fecha).toLowerCase()}.`}
+          </p>
+          <p className="text-cuerpo text-texto-secundario">
+            Estamos actualizando su información; vuelva a consultar más tarde.
+          </p>
+        </Tarjeta>
       ) : (
-        <Nota>Sus estudios ya están. No le falta nada.</Nota>
+        <>
+          <Pasos va={faltan.length ? 1 : 2} />
+          <Tarjeta>
+            <p className="text-cuerpo text-texto-secundario">Todavía no tiene fecha</p>
+            <p className="text-titulo-grande font-bold text-balance">
+              {faltan.length ? "Le falta algo" : "Está en espera"}
+            </p>
+          </Tarjeta>
+          {faltan.length ? (
+            <LoQueFalta titulo="Falta" faltan={faltan} />
+          ) : (
+            <Nota>Sus estudios ya están. No le falta nada.</Nota>
+          )}
+        </>
       )}
       {aviso}
       <Final>

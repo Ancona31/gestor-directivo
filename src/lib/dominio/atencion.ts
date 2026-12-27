@@ -61,7 +61,8 @@ export const FALTAS = {
 export type Falta = keyof typeof FALTAS;
 export const leerFaltas = (x: unknown): Falta[] =>
   (Object.keys(FALTAS) as Falta[]).filter((f) => Array.isArray(x) && x.includes(f));
-export type EstadoDeCirugia = "con_fecha" | "suspendida" | "espera";
+/** `pasada`: su día ya pasó y Quirófano todavía no la cierra ni la mueve. */
+export type EstadoDeCirugia = "con_fecha" | "pasada" | "suspendida" | "espera";
 
 /** Los que elige el jefe al agregar un turno. */
 export const MOTIVOS_AL_AGREGAR = ["otro", "incapacidad", "piso"] as const;
