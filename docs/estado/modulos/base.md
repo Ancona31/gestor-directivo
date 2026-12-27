@@ -71,7 +71,7 @@ Reparto confirmado por el Project Manager el 24-dic. `P` = `src/app/(personal)`,
 ## Qué usa de otros módulos y qué usan de él
 - **Usa:** la sesión y `app.contexto_acceso()` de Acceso. **Lo usan todos:** separación, en vivo, bitácora, errores y, cuando exista, la protección de guardados.
 
-## RELEVO 27-dic-2026, 02:20 UTC
+## RELEVO 27-dic-2026, 04:20 UTC
 - **Límite de Ángel, levantado** (PM, 27-dic 00:57): los tokens ya no son motivo para pausar; se termina todo lo empezado o pedido. Orden: 314, 321 (espera al 305), refuerzos de pruebas. En local, solo las pruebas de lo tocado. La fase 3 sigue sin empezar. Contestar al PM solo si algo detiene.
 - **Web en teléfono** (Ángel): se queda solo funcional; el pulido va en las apps nativas. Se corrige lo que impida usarla o pierda información. El botón de módulo se queda solo con su ícono.
 - **Unidos:** 267, 308, 309 (pedido 88), 313 (pedido 66) y los de antes.
@@ -82,9 +82,11 @@ Reparto confirmado por el Project Manager el 24-dic. `P` = `src/app/(personal)`,
 - **Refuerzos de separación, hechos** (`base/refuerzos-de-separacion`, carpeta `menores`, sale del 321; sin PR todavía): 1486 mira también lo del otro servicio y trae altas; 1487 cuenta por grupo con huella (`lib/separacion_por_grupo.sql`); `1488_tareas_en_un_servicio.sql` corre cada tarea en un solo servicio. Con contraprueba, y las que siembran con la hora actual, a 12 horas y días distintos. Al entrar el 321: unir develop, poner los renglones que dé la 1487, abrir el PR (sin migración; revisa Rendimiento).
 - **Trampa:** una prueba que siembra con `now()` puede pasar solo a cierta hora. Se comprueba con un Postgres aparte bajo `libfaketimeMT` (`FAKETIME=+13h`).
 - **321, unido** (1407). **PR 336** (`base/refuerzos-de-separacion`, 7b038e84, carpeta `menores`): los cuatro refuerzos, solo pruebas; lo revisa Rendimiento después del 333. Si otro PR entra antes y cambia funciones, unir develop y poner los renglones que enseñe la 1487.
-- **Revisiones hechas:** 322 unido; 324 (28e4ce5e, Acceso) pasa. El 321 local ya trae el 322.
+  - En verde y pasa con Rendimiento. Unido en local con develop 2daadcef (hasta la 1410): 1486, 1487, 1488 y 999 bien, sin cambiar nada, así que no se volvió a subir.
+  - Menor, sin prisa, para mi siguiente PR: que la 1488 compare con la lista de `cron.schedule` y falle si una tarea ni corre ni está anotada (hoy solo toma las que llaman a una función por servicio), y que cubra también las funciones que buscan en `servicios` y en la colegiada.
+- **Revisiones hechas:** 322 y 324, unidos. El 321 local ya trae el 322.
 - **314, unido.** Sus menores:
-  - **PR 333** (`base/menor-programar-una-vez`, eeb47d66, carpeta `direccion`): lo cancelado en Mi servicio no se vuelve a tomar con «atrás». Lo revisa Rendimiento.
+  - **PR 333** (`base/menor-programar-una-vez`, eeb47d66, carpeta `direccion`): lo cancelado en Mi servicio no se vuelve a tomar con «atrás». CI en verde; espera la revisión de Rendimiento.
   - **De Quirófano, no tocar** (PM): en la mesa y en Oficial la barra dice una cosa y se ve otra. **Solo anotado:** «atrás/adelante» cada 30 ms.
 - **Trampa:** las pruebas de navegador corren lo compilado (`next start`): `npm run build` antes de cada una.
 - **Navegador local:** la base 56322 sigue en la 1395 y Docker ya está encendido. Para probar develop faltan la 1399 y la 1403.
