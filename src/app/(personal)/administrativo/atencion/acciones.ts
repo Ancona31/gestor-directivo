@@ -3,7 +3,15 @@
 import { refresh } from "next/cache";
 import { headers } from "next/headers";
 import { NO_SE_PUDO_COMPROBAR, SIN_COMPROBAR } from "@/lib/acceso/sin-comprobar";
-import { guardarHorario, pasarTurno, type ResultadoDelHorario } from "@/lib/datos/atencion";
+import {
+  contestarCaso,
+  guardarHorario,
+  guardarRespuestas,
+  pasarTurno,
+  type ContestarCaso,
+  type RespuestasDelJefe,
+  type ResultadoDelHorario,
+} from "@/lib/datos/atencion";
 import { comprobarJefe, type Resultado, type SesionJefe } from "@/lib/datos/jefatura/comun";
 import { clienteServidor } from "@/lib/datos/servidor";
 import type { AccionTele, EnlaceDeLaTele, ParteDelHorario } from "@/lib/dominio/atencion";
@@ -42,4 +50,12 @@ export async function direccionDeLaTele(
 ): Promise<Resultado<EnlaceDeLaTele>> {
   const origen = origenPublico(await headers());
   return conJefe((s) => enlaceDeLaTele(s, accion, visto, origen));
+}
+
+export async function contestarPaciente(c: ContestarCaso): Promise<Resultado> {
+  return conJefe((s) => contestarCaso(s, c));
+}
+
+export async function guardarMisRespuestas(r: RespuestasDelJefe): Promise<Resultado> {
+  return conJefe((s) => guardarRespuestas(s, r));
 }

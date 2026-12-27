@@ -1,5 +1,5 @@
 import type { NextRequest } from "next/server";
-import { ipDelCliente } from "@/lib/servidor/origen";
+import { ipDelCliente, origenPublico } from "@/lib/servidor/origen";
 import { leerLaTele } from "@/lib/servidor/atencion";
 import { esRobot, responder } from "../../quirofano/dia/leer";
 
@@ -12,7 +12,13 @@ export async function POST(peticion: NextRequest) {
   const token = typeof cuerpo.token === "string" ? cuerpo.token : "";
   if (esRobot(peticion)) return responder({ tele: { estado: "no_disponible" } });
   try {
-    return responder({ tele: await leerLaTele(token, ipDelCliente(peticion.headers)) });
+    return responder({
+      tele: await leerLaTele(
+        token,
+        ipDelCliente(peticion.headers),
+        origenPublico(peticion.headers),
+      ),
+    });
   } catch {
     return responder({ error: true }, 503);
   }

@@ -72,13 +72,13 @@ describe("la dirección de la tele (1620)", () => {
   });
 
   it("un token con otra forma no llega a la base; uno bueno va con su huella", async () => {
-    expect(await leerLaTele("corto", null)).toEqual({ estado: "no_disponible" });
+    expect(await leerLaTele("corto", null, ORIGEN)).toEqual({ estado: "no_disponible" });
     expect(rpcPrivilegiado).not.toHaveBeenCalled();
     rpcPrivilegiado.mockResolvedValue({ data: { estado: "no_disponible" }, error: null });
     const token = tokenDeLaTele(ID, BYTES);
-    expect(await leerLaTele(token, "10.0.0.1")).toEqual({ estado: "no_disponible" });
+    expect(await leerLaTele(token, "10.0.0.1", ORIGEN)).toEqual({ estado: "no_disponible" });
     expect(JSON.stringify(rpcPrivilegiado.mock.calls)).not.toContain(token);
     rpcPrivilegiado.mockResolvedValue({ data: null, error: { message: "x" } });
-    await expect(leerLaTele(token, null)).rejects.toThrow();
+    await expect(leerLaTele(token, null, ORIGEN)).rejects.toThrow();
   });
 });

@@ -11,6 +11,7 @@ import {
 import { TOKEN_ENLACE } from "@/lib/dominio/quirofano/acta-colegiada";
 import { clientePrivilegiado } from "./cliente";
 import { hashDeToken } from "./enlace-colegiada";
+import { qrDelDia } from "./entrada-del-paciente";
 import { comoBytea, esFaltaDePimienta, pimientas } from "./pimienta";
 
 /**
@@ -92,11 +93,17 @@ export async function enlaceDeLaTele(
 }
 
 /** Lo que enseña la tele. Un token con otra forma no llega a la base. `ip`: para el freno. */
-export async function leerLaTele(token: string, ip: string | null): Promise<LoDeLaTele> {
+export async function leerLaTele(
+  token: string,
+  ip: string | null,
+  origen: string,
+): Promise<LoDeLaTele> {
   if (!TOKEN_ENLACE.test(token)) return { estado: "no_disponible" };
+  const hash = comoBytea(hashDeToken(token));
   const { data, error } = await clientePrivilegiado()
     .schema("app")
-    .rpc("tele_de_turnos", { p_hash: comoBytea(hashDeToken(token)), p_ip: ip ?? "" });
+    .rpc("tele_de_turnos", { p_hash: hash, p_ip: ip ?? "" });
   if (error) throw new Error("No se pudo leer la tele.");
-  return leerTele(data);
+  const { estado, hoy } = data as { estado: string; hoy?: string };
+  return leerTele(data, estado === "abierta" && hoy ? await qrDelDia(hash, hoy, origen) : null);
 }

@@ -1,15 +1,22 @@
 import type { Salida, SesionJefe } from "@/lib/datos/jefatura/comun";
+import type { PeticionDelPaciente, RespuestaAlPaciente } from "@/lib/dominio/atencion-paciente";
 import type { AccionTele, EnlaceDeLaTele, LoDeLaTele } from "@/lib/dominio/atencion";
 import {
   enlaceDeLaTele as conSuClave,
   leerLaTele as leerConToken,
 } from "@/lib/servidor/privilegiado/enlace-de-la-tele";
 
-/** Puerta de las pantallas a la dirección de la tele (1620); lo privilegiado vive en privilegiado/enlace-de-la-tele.ts. */
+import { atenderAlPaciente as atender } from "@/lib/servidor/privilegiado/entrada-del-paciente";
+
+/** Puerta de las pantallas a la tele y a la entrada del paciente (1620 y 1621); lo que usa la clave vive en privilegiado/. */
 
 /** Lo que enseña quien abre `/tele/<token>` (sin sesión). */
-export async function leerLaTele(token: string, ip: string | null): Promise<LoDeLaTele> {
-  return leerConToken(token, ip);
+export async function leerLaTele(
+  token: string,
+  ip: string | null,
+  origen: string,
+): Promise<LoDeLaTele> {
+  return leerConToken(token, ip, origen);
 }
 
 /** La dirección para el jefe: la mira, la crea o la cambia. `visto`: la que tenía enfrente. */
@@ -20,4 +27,12 @@ export async function enlaceDeLaTele(
   origen: string,
 ): Promise<Salida<EnlaceDeLaTele>> {
   return conSuClave(s, accion, visto, origen);
+}
+
+/** Lo que hace quien abre `/atencion/<token>` (sin cuenta) y cómo queda. */
+export async function atenderAlPaciente(
+  p: PeticionDelPaciente,
+  ip: string | null,
+): Promise<RespuestaAlPaciente> {
+  return atender(p, ip);
 }

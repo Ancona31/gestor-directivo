@@ -14,7 +14,7 @@
 .tele-turnos {
   z-index: 1;
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
   min-height: 0;
   box-shadow: 0 0 3em rgb(0 0 0 / 0.1);
 }
@@ -84,6 +84,29 @@
   min-width: 1.65em;
   color: var(--color-acento);
   font-variant-numeric: tabular-nums;
+}
+.tele-qr {
+  display: flex;
+  align-items: center;
+  gap: 1.8em;
+  padding: 1.6em 3em 2em;
+  border-top: 1px solid var(--color-separador);
+}
+/* Siempre negro sobre blanco: así lo lee cualquier teléfono. */
+.tele-qr svg {
+  flex: none;
+  width: 11em;
+  height: 11em;
+  border-radius: 1.2em;
+  fill: #000;
+  background: #fff;
+}
+.tele-qr p {
+  font-size: 2em;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
 }
 .tele-anuncios {
   position: relative;

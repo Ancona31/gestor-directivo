@@ -334,7 +334,7 @@ end $$;
 create function app.atencion_caso_json(c public.atencion_casos) returns jsonb
 language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
   select jsonb_build_object('id', c.id, 'motivo', c.motivo, 'texto', c.texto, 'escrito_en', c.escrito_en, 'respuesta', c.respuesta,
-           'nombre', p.nombre, 'nss', p.nss, 'agregado', p.agregado, 'telefono', p.telefono, 'telefono_antes', p.telefono_antes, 'correo', p.correo,
+           'nombre', p.nombre, 'corto', app.nombre_para_la_tele(p.nombre), 'nss', p.nss, 'agregado', p.agregado, 'telefono', p.telefono, 'telefono_antes', p.telefono_antes, 'correo', p.correo,
            'antes', (select coalesce(jsonb_agg(jsonb_build_object('en', a.en, 'motivo', a.motivo, 'acuerdo', a.respuesta) order by a.en desc), '[]')
                        from (select coalesce(x.respondido_en, x.atendido_en) as en, x.motivo, x.respuesta from public.atencion_casos x
                               where x.persona_id = p.id and x.servicio_id = p.servicio_id and x.id <> c.id
