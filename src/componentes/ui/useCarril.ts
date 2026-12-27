@@ -79,8 +79,8 @@ export function useLugarEnLista(
  *
  * `indice`, `lista` y `setIndice` son los de `useLugarEnLista`.
  * `aLaVista()` dice qué tarjeta se está viendo, o null si el carril no está en pantalla.
- * `alQuedarQuieto(f)` llama a `f` cuando se detenga y devuelve cómo dejar de esperar; si ya está
- * quieto, devuelve null. Quitar una tarjeta a medio deslizar deja a la vista a otra que la del dedo.
+ * `alQuedarQuieto(f)`: si lo mueve el dedo, llama a `f` cuando se detenga y devuelve cómo dejar de
+ * esperar. Quieto, o camino a un destino (al que se acomoda solo si cambia la lista), devuelve null. Quitar una tarjeta a medio deslizar deja a la vista a otra que la del dedo.
  */
 export function useCarril({
   activo,
@@ -116,7 +116,7 @@ export function useCarril({
   const moviendose = useRef(false);
   const alQuieto = useRef(new Set<() => void>());
   const alQuedarQuieto = useCallback((f: () => void) => {
-    if (!moviendose.current) return null;
+    if (!moviendose.current || yendoA.current !== null) return null;
     const oyentes = alQuieto.current;
     oyentes.add(f);
     return () => void oyentes.delete(f);

@@ -326,8 +326,8 @@ function PaseDeEstaVisita({
     setIndice,
     alTocar: sinEspera,
   });
-  // Lo de la lectura entra antes de pintar, sin quitar a quien se está viendo. Con el carril en
-  // movimiento espera a que se detenga: quitar o meter a alguien ahí cambiaba la tarjeta bajo el dedo.
+  // Lo de la lectura entra antes de pintar, sin quitar a quien se está viendo. Si el dedo está moviendo
+  // el carril, espera a que se detenga: quitar o meter a alguien ahí cambiaba la tarjeta bajo él.
   const destino = useMemo(
     () => conElQueSeVe(lista, deLaLectura, actual?.estancia_id ?? null),
     [lista, deLaLectura, actual?.estancia_id],
@@ -339,7 +339,7 @@ function PaseDeEstaVisita({
     if (dejar) return dejar;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- depende de si el carril se mueve
     setEnLista(destino);
-  }, [destino, lista, alQuedarQuieto, vuelta]);
+  }, [destino, lista, alQuedarQuieto, vuelta, indice]);
   const avanzar = useCallback(
     (n: number, instantaneo = false) =>
       llevarA(Math.max(0, Math.min(lista.length, n)), instantaneo),
