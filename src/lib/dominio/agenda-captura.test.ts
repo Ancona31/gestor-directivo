@@ -199,6 +199,19 @@ describe("guardias de quien se ausenta", () => {
     ]);
   });
 
+  it("quien ese día no está en su rotación no se ofrece", () => {
+    const con = (mas: Partial<PersonaCaptura>) =>
+      candidatosDeGuardia(
+        l,
+        PERSONAS.map((p) => (p.id === "s3" ? { ...p, ...mas } : p)),
+        "2026-12-28",
+        borrador(),
+      ).map((p) => p.id);
+    expect(con({ hasta: "2026-12-27" })).toEqual(["s2"]);
+    expect(con({ desde: "2026-12-29" })).toEqual(["s2"]);
+    expect(con({ desde: "2026-12-28", hasta: "2026-12-28" })).toEqual(["s3", "s2"]);
+  });
+
   it("las guardias pegadas a las vacaciones, en fin de semana o festivo, las cubre", () => {
     // Del lunes 28 al jueves 31: antes, el sábado 26; después, el sábado 2.
     expect(guardiasPegadas(l, borrador({ hasta: "2026-12-31" }))).toEqual([
