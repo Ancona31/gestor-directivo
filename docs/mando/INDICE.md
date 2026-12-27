@@ -41,5 +41,6 @@ Para leer lo más nuevo desde cualquier rama:
 
 - Nunca datos reales de pacientes en el repositorio, las pruebas o los mensajes. El repositorio es público: tampoco secretos ni nombres de los hospitales del piloto.
 - Nada se conecta con PHEDS ni con otro sistema del IMSS.
+- **Regla inviolable (Ángel, 27-dic-2026): todo lo que se construye debe ser compatible con el conector MCP.** La lógica y las consultas a la base no viven en las pantallas ni en las acciones. Las reglas están en `CLAUDE.md`, «Listo para el conector MCP». Trabajo que no las cumple no se une; quien revisa lo comprueba y lo dice.
 - Un solo dueño por archivo. Lo común (base, permisos, avisos en vivo, protección de guardados) es de la sesión Base.
 - `docs/ESTADO.md` es historia hasta el 11 de diciembre de 2026. Ya no dice en qué vamos: eso está en `TABLERO.md`.

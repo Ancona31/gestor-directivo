@@ -32,6 +32,7 @@ Pregunta (solo si hay), con opciones y recomendación:
 ```
 REVISIÓN [pedido] · pasa / no pasa
 Fallas: [grave / menor] · qué pasa · cómo se repite
+Compatible con MCP: sí / no, y qué no cumple (obligatorio; reglas en CLAUDE.md)
 Qué no pude revisar:
 ```
 

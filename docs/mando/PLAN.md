@@ -24,6 +24,8 @@
 | 17 | Dirección de internet definitiva, comprada y conectada antes de que alguien real registre su huella; producción y prueba final con tres hospitales | Producción y piloto, con Rendimiento | Cumple la meta y se recupera un respaldo de prueba |
 | 18 | Piloto: entra un hospital y luego los otros dos | Producción y piloto | El primero trabaja sin fallas graves antes de abrir el siguiente |
 
+**Cuando todas las sesiones hayan entregado su trabajo al 100 %, terminado y validado:** Base revisa todo lo construido contra las reglas para el conector MCP (pedido 126) y cada módulo corrige lo suyo.
+
 **Después de terminar la aplicación:** apps nativas para iPhone y Android, y el conector MCP.
 
 **Meta:** 95 de cada 100 cambios se ven en el otro equipo en 2 segundos o menos; 95 de cada 100 pantallas abren en 1 segundo o menos; sin peticiones fallidas.
