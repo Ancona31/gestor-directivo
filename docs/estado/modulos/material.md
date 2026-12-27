@@ -542,3 +542,4 @@ Rama `material-terminaciones` (ya subida, sin PR; `/home/user/wt/vdev`; contiene
 - **383 de Base:** contestado «pasa» en `551df522b` (a Base y al PM). Copia y montaje borrados. A Piso se le avisó de dos pruebas en rojo en `develop` por una mayúscula (`borrador-retomado`, «otro servicio»).
 - **382:** Quirófano contestó «pasa» en `04225585d`; en verde, listo para que lo una el PM.
 - **Falta:** «Completar protocolo» de Piso.
+- **382 unido** (16:11 UTC). **PEDIDO del PM:** la falla «al corregir lo usado» después de anular un cierre (arriba, «Qué falta o falla»): repetirla con paciente ficticio y catálogo nacional; si no pasa, decírselo y se cierra; si pasa, PR chico, revisa Quirófano, y pedir número si lleva SQL. «Completar protocolo» de Piso va primero en cuanto llegue. Copia: `/home/user/wt/usado`.
