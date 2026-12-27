@@ -63,7 +63,9 @@ test("quien terminó su rotación se reactiva con otro periodo, y se deshace", a
   await hoja.getByLabel("Último día de su rotación").fill(enDias(30));
   await enA.click();
   await expect(
-    page.getByText(/^Mónica Prueba Pool vuelve a rotar del .* Entra a la A (hoy|mañana) a las 07:00\.$/),
+    page.getByText(
+      /^Mónica Prueba Pool vuelve a rotar del .* Entra a la A (hoy|mañana) a las 07:00\.$/,
+    ),
   ).toBeVisible();
   await expect(terminaron).toHaveCount(0);
   await expect(page.locator("[data-contador-pin]")).toContainText("de 2");
