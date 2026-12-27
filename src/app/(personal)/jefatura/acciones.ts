@@ -317,10 +317,11 @@ export async function cambiarGuardia(
   residenteId: string,
   guardiaId: string | null,
   proteccion?: Proteccion<GuardiaVista>,
+  deshace?: string,
 ): Promise<Resultado<GuardiaCambiada>> {
   const s = await jefe();
   if ("ok" in s) return s;
-  return entregar(await casos.cambiarGuardia(s, residenteId, guardiaId, proteccion));
+  return entregar(await casos.cambiarGuardia(s, residenteId, guardiaId, proteccion, deshace));
 }
 
 export async function desbloquearPin(personaId: string): Promise<Resultado> {
