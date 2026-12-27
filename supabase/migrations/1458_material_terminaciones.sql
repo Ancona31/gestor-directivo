@@ -175,13 +175,17 @@ begin
     [$v$'registro_sanitario', k.registro_sanitario, 'orden', k.orden) as x$v$,
      $v$'registro_sanitario', k.registro_sanitario, 'orden', k.orden, 'terminacion', k.terminacion) as x$v$],
     [$v$  -- Grupos y claves (en el orden del Excel)$v$,
-     $v$  -- 1458: si esa terminación ya la tenía un renglón apagado, se la intercambian.
-  update public.contrato_claves k set terminacion = w.nueva, actualizado_por = j.id
+     $v$  -- 1458: si esa terminación ya la tenía un renglón apagado, se la intercambian; el apagado no se lleva los datos de la otra.
+  update public.contrato_claves k
+     set terminacion = w.nueva, actualizado_por = j.id,
+         precio_unitario = case when w.sigue then k.precio_unitario end, cantidad_maxima = case when w.sigue then k.cantidad_maxima end,
+         marca = case when w.sigue then k.marca end, fabricante = case when w.sigue then k.fabricante end,
+         registro_sanitario = case when w.sigue then k.registro_sanitario end
     from pg_temp.cotejo_excel r
     join public.contrato_claves d on d.id = r.destino and d.servicio_id = j.servicio_id and d.terminacion <> r.terminacion
     left join public.contrato_claves a on a.servicio_id = d.servicio_id and a.contrato_id = d.contrato_id and a.clave = d.clave
      and a.terminacion = r.terminacion
-   cross join lateral (values (d.id, r.terminacion), (a.id, d.terminacion)) w (id, nueva)
+   cross join lateral (values (d.id, r.terminacion, true), (a.id, d.terminacion, false)) w (id, nueva, sigue)
    where k.id = w.id and k.servicio_id = j.servicio_id;
 
   -- Grupos y claves (en el orden del Excel)$v$],

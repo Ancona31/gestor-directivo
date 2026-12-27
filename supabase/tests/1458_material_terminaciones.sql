@@ -248,7 +248,7 @@ begin
   perform pg_temp.soy('ana');
   -- Claves del catálogo que nadie trae.
   l := array(select n.clave from public.claves_material_nacional n
-              where n.clave like '060.725.%' and not exists (select from public.contrato_claves k where k.clave = n.clave) order by n.clave limit 7);
+              where n.clave like '060.725.%' and not exists (select from public.contrato_claves k where k.clave = n.clave) order by n.clave limit 8);
 
   -- 4a. Crear y agregar con terminaciones, y repetir cada envío tras perder la respuesta.
   perform pg_temp.nuevo('c', llave, l[1] || '.00.01', l[1] || '.00.02');
@@ -306,14 +306,27 @@ begin
   perform pg_temp.subir('e', pg_temp.excel('e', l[6] || '.00.02=130'));
   assert pg_temp.vigentes('e') = l[6] || '.00.02=130', pg_temp.vigentes('e');
   assert ids_antes = (select id::text from public.contrato_claves where contrato_id = pg_temp.id_contrato('e') and activo), 'cambió de renglón';
-  -- Y deshacer esa también la regresa a como estaba.
-  select id into carga from public.importaciones_contrato where contrato_id = pg_temp.id_contrato('e') and estado = 'aplicada';
+  -- La sola que vuelve no trae el precio de la otra.
+  perform app.fn_agregar_grupos_contrato(pg_temp.id_contrato('e'), pg_temp.grupo('e', l[6], l[6] || '.00.02'), pg_temp.version_de('e'));
+  assert pg_temp.vigentes('e') = format('%1$s=- %1$s.00.02=130', l[6]), pg_temp.vigentes('e');
+  assert pg_temp.costo(l[6], '') = '-', 'el precio de la otra';
+
+  -- Y deshacer la que intercambió la regresa a como estaba, con su precio.
+  perform pg_temp.nuevo('f', null, l[7]);
+  perform pg_temp.subir('f', pg_temp.excel('f', l[7] || '.00.01=100 ' || l[7] || '.00.02=120'));
+  select id into carga from public.importaciones_contrato where contrato_id = pg_temp.id_contrato('f');
   perform app.fn_deshacer_excel_material(carga, (select version from public.importaciones_contrato where id = carga));
-  assert pg_temp.vigentes('e') = l[6] || '=-', pg_temp.vigentes('e');
+  select string_agg(id || terminacion || activo || coalesce(precio_unitario::text, '-'), ' ' order by id) into ids_antes
+    from public.contrato_claves where contrato_id = pg_temp.id_contrato('f');
+  perform pg_temp.subir('f', pg_temp.excel('f', l[7] || '.00.02=130'));
+  select id into carga from public.importaciones_contrato where contrato_id = pg_temp.id_contrato('f') and estado = 'aplicada';
+  perform app.fn_deshacer_excel_material(carga, (select version from public.importaciones_contrato where id = carga));
+  assert ids_antes = (select string_agg(id || terminacion || activo || coalesce(precio_unitario::text, '-'), ' ' order by id)
+                        from public.contrato_claves where contrato_id = pg_temp.id_contrato('f')), 'deshacer no la dejó igual';
 
   assert vecina = pg_temp.vecina(), 'lo de A cambió algo de la vecina (4)';
   -- La vecina no agrega ni repite nada en un contrato de A.
   perform pg_temp.soy('carla');
-  assert pg_temp.error_de(format('select app.fn_agregar_grupos_contrato(%L, pg_temp.grupo(''c'', %L), 1)', pg_temp.id_contrato('c'), l[7] || '.00.01')) <> 'pasó';
+  assert pg_temp.error_de(format('select app.fn_agregar_grupos_contrato(%L, pg_temp.grupo(''c'', %L), 1)', pg_temp.id_contrato('c'), l[8] || '.00.01')) <> 'pasó';
 end $$;
 rollback;
