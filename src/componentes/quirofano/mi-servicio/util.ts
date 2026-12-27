@@ -17,6 +17,7 @@ import type {
   LecturaMiServicio,
   TurnoMs,
 } from "@/lib/dominio/quirofano/mi-servicio/tipos";
+import { textoDeFalta } from "@/lib/dominio/quirofano/texto-falta";
 
 export const TURNOS: readonly Turno[] = ["matutino", "vespertino", "nocturno"];
 
@@ -174,17 +175,23 @@ export function porQueNoSeToma(i: ItemColaMs): string | null {
   return null;
 }
 
-/** Lo que falta del protocolo, sin el material: ese lo dicen su insignia y su botón. */
+/** Lo que falta del protocolo, sin lo que ya tiene su propia marca: el material y los laboratorios alterados. */
 export const faltaSinMaterial = (i: ItemColaMs): string[] =>
-  i.protocolo.falta.filter((x) => x !== "Falta elegir el material");
+  i.protocolo.falta.filter(
+    (x) =>
+      x !== "Falta elegir el material" &&
+      !(i.labsAlterados && x === "Laboratorios alterados en Piso"),
+  );
 
 /** Marcas cortas de una de la cola (para el renglón y su burbuja). */
 export function marcasItem(i: ItemColaMs): string[] {
   const out: string[] = [];
   if (i.relojHoras) out.push(`Reloj de cadera ${Math.round(i.relojHoras)} h`);
   if (i.sinCodigo) out.push("Sin código");
-  const falta = faltaSinMaterial(i);
-  if (!i.protocolo.completo && falta.length) out.push(`Falta ${falta.join(", ")}`);
+  const falta = faltaSinMaterial(i).filter(
+    (x) => !(i.sinProtocolo && x === "Marcado «Sin protocolo completo» en Piso"),
+  );
+  if (!i.protocolo.completo && falta.length) out.push(textoDeFalta(falta));
   if (i.sinProtocolo) out.push("Sin protocolo completo");
   if (i.labsAlterados) out.push("Laboratorios alterados");
   return out;

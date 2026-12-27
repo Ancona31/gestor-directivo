@@ -131,11 +131,12 @@ export async function buscarOperacionExterna(texto: string): Promise<OpcionCie[]
 export async function guardarVigenciasExterna(
   v: ValoresVigencias,
   version: number | null,
-): Promise<Hecho> {
+  sinPisar?: Parameters<typeof casos.guardarVigencias>[3],
+): Promise<casos.GuardadoDeVigencias> {
   const s = await capturaConNombre();
   if (s === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
   if (!s) return { ok: false, error: SESION_VENCIDA, sesionVencida: true };
-  const r = await casos.guardarVigencias(s.cliente, v, version);
+  const r = await casos.guardarVigencias(s.cliente, v, version, sinPisar);
   if (r.ok) refresh();
   return r;
 }

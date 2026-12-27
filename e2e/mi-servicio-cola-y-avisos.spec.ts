@@ -11,6 +11,7 @@ import {
   entrarJefe,
   NOMBRES,
   quieto,
+  recargar,
   sembrarMiServicio,
   type Escenario,
 } from "./apoyo/mi-servicio-bloques";
@@ -270,8 +271,8 @@ for (const [ancho, alto, quien, dia] of [
     await expect(page.locator("[data-ms-prestado]")).toHaveCount(0);
 
     junta(true);
-    await page.reload();
-    await libre(t1, n1).click({ timeout: 30_000 });
+    await recargar(page, libre(t1, n1));
+    await libre(t1, n1).click();
     const elegir = page.getByRole("dialog", { name: "¿A quién pones?" });
     await elegir.locator("[data-ms-pestana='externa']").click();
     await elegir.locator(`[data-ms-cola-item="${e.cx[quien]}"]`).click();

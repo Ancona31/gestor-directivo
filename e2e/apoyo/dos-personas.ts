@@ -132,7 +132,7 @@ export async function sinEnVivo(page: Page) {
 export const tarjetaDeChoque = (page: Page) =>
   page
     .getByRole("dialog")
-    .filter({ has: page.getByRole("button", { name: /^Dejar / }) })
+    .filter({ has: page.getByRole("button", { name: /^Dejar/ }) })
     .last();
 
 /** La X de la tarjeta: no guarda nada y lo escrito sigue. */

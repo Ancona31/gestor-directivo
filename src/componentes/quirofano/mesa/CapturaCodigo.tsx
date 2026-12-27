@@ -86,7 +86,7 @@ export function CapturaCodigo({
     });
     setGuardando(false);
     if (r.fin === "listo") return alListo(r.dejado);
-    if (r.fin !== "error" || r.dejado) alCambiar?.();
+    if (r.fin !== "error" || r.dejado || r.cambio) alCambiar?.();
     const fallo = r.fin === "no_se_sabe" ? SE_CORTO : r.fin === "error" ? r.mensaje : null;
     if (r.fin === "cerro") setAhora((x) => ({ ...x, ...r.ahora }));
     if (fallo === null) return;
