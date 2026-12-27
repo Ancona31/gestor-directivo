@@ -671,3 +671,51 @@ test("cierre anulado y vuelto a cerrar: si no cambió no sale; si cambió, corre
   );
   await fotos(page, "11-cirugias-hoy-por-operar", async () => undefined);
 });
+
+test("si la cuenta es mayor que los renglones, dice por qué: la programada que no ha entrado y la realizada sin hora", async ({
+  page,
+}) => {
+  const { j, quien } = await conTresGuardias();
+  horaLocalDelServicio(j.servicioId, 10);
+  const debe = letra(j, -1);
+  const { app, en, operar, fuera } = await quirofanoDePrueba(j, quien[debe]);
+  await operar(fuera("Ficticio Con Renglón"), "Lavado de tibia", -8, -7);
+  const { data: ingreso, error } = await app.rpc("fn_ingresar_paciente", {
+    p_diagnostico_cie10: "S82.2",
+    p_clave_idempotencia: randomUUID(),
+    p_nombre_completo: "Ficticio Programado",
+    p_via_ingreso: "urgencias",
+    p_nss: "1389720099",
+    p_agregado: "1M1980OR",
+    p_diagnostico_texto: "Fractura expuesta de tibia",
+    p_requiere_protocolo: false,
+    p_comorbilidades: [],
+    p_sin_alergias_conocidas: true,
+    p_anticoagulante: false,
+    p_lado: "derecho",
+    p_ingreso_en: en(-40),
+  });
+  expect(error).toBeNull();
+  const estancia_id = (ingreso as unknown as { estancia_id: string }).estancia_id;
+  const programada = await operar({ estancia_id }, "Lavado de codo", -6, null);
+  const sinHora = await operar(fuera("Ficticio Sin Hora"), "Lavado de mano", -5, -4);
+  await entrar(page, j, quien[debe]);
+  await hastaElFinal(page);
+  const cuenta = paso(page).locator("[data-resumen-cirugias]");
+  await expect(cuenta).toContainText("2 realizadas · 1 por operar");
+  await expect(cuenta).not.toContainText("sin renglón");
+
+  // Las dos dejan de ser urgencias: una quedó programada para ese día; la otra, realizada sin horas.
+  psql(`set session_replication_role = replica;
+        delete from public.cirugia_urgencias where cirugia_id in ('${programada}', '${sinHora}');
+        update public.cirugias set estado = 'programada' where id = '${programada}';
+        update public.cirugias set entrada_quirofano = null, salida_quirofano = null where id = '${sinHora}';
+        delete from public.cirugia_preparacion where cirugia_id = '${programada}';
+        insert into public.cirugia_preparacion (unidad_id, servicio_id, cirugia_id, estancia_id, fecha_cirugia)
+        select unidad_id, servicio_id, id, estancia_id, app.dia_de_guardia_de(servicio_id, now()) - 1
+          from public.cirugias where id = '${programada}'`);
+  await hastaElFinal(page);
+  await expect(cuenta).toContainText("2 realizadas · 1 por operar");
+  await expect(cuenta).toContainText("2 sin renglón: 1 programada que no ha entrado y 1 sin hora");
+  await fotos(page, "12-cuenta", () => cuenta.scrollIntoViewIfNeeded());
+});

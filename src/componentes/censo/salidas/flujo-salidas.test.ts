@@ -1,5 +1,9 @@
 import { ZONA_HORARIA } from "@/lib/dominio/fechas";
-import { cuentaDeCirugias, renglonCirugiaAparte } from "@/lib/dominio/censo/salidas";
+import {
+  cirugiasSinRenglon,
+  cuentaDeCirugias,
+  renglonCirugiaAparte,
+} from "@/lib/dominio/censo/salidas";
 import { describe, expect, it } from "vitest";
 import {
   DESPUES,
@@ -602,6 +606,27 @@ describe("todo lo que se operó en la guardia (Ángel, 26 dic; 1403)", () => {
     expect(cuentaDeCirugias({ realizadas: 5, por_operar: 1 })).toBe("5 realizadas · 1 por operar");
     expect(cuentaDeCirugias({ realizadas: 1, por_operar: 0 })).toBe("1 realizada");
     expect(cuentaDeCirugias({ realizadas: 0, por_operar: 0 })).toBe("Ninguna");
+  });
+
+  it("dice por qué la cuenta es mayor que los renglones, y solo lo que haya", () => {
+    const linea = (realizadas: number, por_operar: number) =>
+      cirugiasSinRenglon({
+        cirugias: { total: realizadas + por_operar, realizadas, por_operar },
+        // Con renglón: una realizada (en dos secciones) y una abierta. La de otra guardia no cuenta.
+        secciones: ["graves", "posoperados"].map((clave) => ({
+          clave,
+          titulo: "",
+          pacientes: [fila([cirugia({})])],
+        })),
+        cirugias_aparte: [
+          { ...cirugia({ cirugia_id: "c2", sin_cerrar: true }), guardia: null },
+          { ...cirugia({ cirugia_id: "c3" }), guardia: { dia: "2026-12-24", nombre: "B" } },
+        ],
+      } as unknown as Parameters<typeof cirugiasSinRenglon>[0]);
+    expect(linea(1, 1)).toBeNull();
+    expect(linea(2, 2)).toBe("2 sin renglón: 1 programada que no ha entrado y 1 sin hora");
+    expect(linea(1, 3)).toBe("2 sin renglón: 2 programadas que no han entrado");
+    expect(linea(3, 1)).toBe("2 sin renglón: 2 sin hora");
   });
 
   it("la que se corrigió después de entregarse lo dice, en su renglón y en la tarjeta", () => {

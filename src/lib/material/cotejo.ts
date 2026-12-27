@@ -364,6 +364,30 @@ export function decisionValida(tipo: TipoCotejo, d: Decision): boolean {
   return true;
 }
 
+/** Las claves que no están en el catálogo y faltan por decidir: se pueden dejar fuera juntas. */
+export const sinCatalogoPorDecidir = (elementos: readonly ElementoCotejo[]) =>
+  elementos.filter((e) => e.tipo === "noesta" && e.pendiente).sort((a, b) => a.fila - b.fila);
+
+export function dejarFueraJuntas(
+  decisiones: Readonly<Record<string, Decision>>,
+  ids: readonly string[],
+): Record<string, Decision> {
+  return {
+    ...decisiones,
+    ...Object.fromEntries(ids.map((id) => [id, { decision: "fuera" as const }])),
+  };
+}
+
+/** «Deshacer»: esas vuelven a quedar por decidir; las que ya se decidieron de otra forma, no. */
+export function regresarJuntas(
+  decisiones: Readonly<Record<string, Decision>>,
+  ids: readonly string[],
+): Record<string, Decision> {
+  return Object.fromEntries(
+    Object.entries(decisiones).filter(([id, d]) => !ids.includes(id) || d.decision !== "fuera"),
+  );
+}
+
 /** Solo las decisiones válidas de elementos que existen, como las espera la base. */
 export function decisionesParaEnviar(
   decisiones: Readonly<Record<string, Decision>>,

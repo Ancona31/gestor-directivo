@@ -20,6 +20,7 @@ import { ETIQUETA_EGRESO, ETIQUETA_MEDIO_EGRESO, textoPendiente, ETIQUETA_VIA } 
 import type {
   CirugiaAparte,
   CirugiaDeLaEntrega,
+  EntregaDeGuardiaCrudo,
   FilaCenso,
   MotivoDetencion,
   SeccionEntrega,
@@ -928,6 +929,36 @@ export function cuentaDeCirugias(c: { realizadas: number; por_operar: number }):
       .filter(Boolean)
       .join(" · ") || "Ninguna"
   );
+}
+
+/**
+ * Por qué la cuenta es mayor que los renglones: «2 sin renglón: 1 programada que no ha entrado y 1 sin
+ * hora». null si cada cirugía de la cuenta trae el suyo.
+ */
+export function cirugiasSinRenglon(
+  e: Pick<EntregaDeGuardiaCrudo, "cirugias" | "cirugias_aparte" | "secciones">,
+): string | null {
+  if (!e.cirugias) return null;
+  // Una misma cirugía cuenta una vez, aunque su paciente salga en dos secciones.
+  const conRenglon = new Map(
+    [
+      ...e.secciones.flatMap((s) => s.pacientes.flatMap((p) => p.cirugias_guardia ?? [])),
+      ...(e.cirugias_aparte ?? []).filter((c) => !c.guardia),
+    ].map((c) => [c.cirugia_id, !!c.sin_cerrar]),
+  );
+  const abiertas = [...conRenglon.values()].filter(Boolean).length;
+  const programadas = Math.max(0, e.cirugias.por_operar - abiertas);
+  const sinHora = Math.max(0, e.cirugias.realizadas - (conRenglon.size - abiertas));
+  if (!programadas && !sinHora) return null;
+  const porQue = [
+    programadas
+      ? `${programadas} ${programadas === 1 ? "programada que no ha entrado" : "programadas que no han entrado"}`
+      : null,
+    sinHora ? `${sinHora} sin hora` : null,
+  ]
+    .filter(Boolean)
+    .join(" y ");
+  return `${programadas + sinHora} sin renglón: ${porQue}`;
 }
 
 /** Cómo salió: «Sin complicaciones; sangró 50 ml», la complicación escrita, o que sigue sin cierre. */

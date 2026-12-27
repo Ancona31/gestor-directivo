@@ -100,7 +100,8 @@ export interface AusenciaFuente {
   personal_id: string;
   desde: string;
   hasta: string;
-  tipo: string;
+  /** null: quien mira no puede saber el motivo (0270). */
+  tipo: string | null;
 }
 
 const ESTADO_CIRUGIA: Record<"realizada" | "programada" | "tentativa", string> = {
@@ -265,13 +266,13 @@ export function avisosDeChoque(e: {
   dias?: number;
 }): EventoCalendario[] {
   const ultimo = sumarDias(e.hoy, e.dias ?? DIAS_TIRA);
-  const porDia = new Map<string, { c: CirugiaFuente; tipo: string }[]>();
+  const porDia = new Map<string, { c: CirugiaFuente }[]>();
   for (const c of e.cirugias) {
     if (c.fecha < e.hoy || c.fecha > ultimo || !c.cirujano_id || c.estado === "realizada") continue;
     const a = e.ausencias.find(
       (x) => x.personal_id === c.cirujano_id && x.desde <= c.fecha && c.fecha <= x.hasta,
     );
-    if (a) porDia.set(c.fecha, [...(porDia.get(c.fecha) ?? []), { c, tipo: a.tipo }]);
+    if (a) porDia.set(c.fecha, [...(porDia.get(c.fecha) ?? []), { c }]);
   }
   return [...porDia].map(([fecha, lista]) => {
     const cirujanos = [...new Set(lista.map((x) => x.c.cirujano))];

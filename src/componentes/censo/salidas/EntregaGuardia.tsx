@@ -80,7 +80,11 @@ import { FranjaGuardias } from "./FranjaGuardias";
 import { Hecho } from "./Hecho";
 import { TarjetaEntrega } from "./TarjetaEntrega";
 import { VigilarTarjeta } from "./VigilarTarjeta";
-import { cuentaDeCirugias, renglonCirugiaAparte } from "@/lib/dominio/censo/salidas";
+import {
+  cirugiasSinRenglon,
+  cuentaDeCirugias,
+  renglonCirugiaAparte,
+} from "@/lib/dominio/censo/salidas";
 import { textoDiaDeGuardia } from "@/lib/dominio/corte-guardia";
 import { PORTADA_ENTREGA, RESUMEN, parrafosEntrega } from "./flujo-salidas";
 import { pantallasEntrega, seccionesEntrega, separarPorOperar } from "./pantallas-entrega";
@@ -770,6 +774,7 @@ export function EntregaGuardia({
               data-resumen-cirugias={entrega.cirugias.total}
               clave="Cirugías"
               valor={cuentaDeCirugias(entrega.cirugias)}
+              detalle={cirugiasSinRenglon(entrega) ?? undefined}
               tono={entrega.cirugias.total ? undefined : "apagado"}
               disabled
             />

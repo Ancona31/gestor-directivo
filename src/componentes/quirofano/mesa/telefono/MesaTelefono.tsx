@@ -28,7 +28,7 @@ import type {
   ResultadoMesa,
   TurnoMesa,
 } from "@/lib/dominio/quirofano/mesa/tipos";
-import { RUTA_QUIROFANO, RUTA_QUIROFANO_COLEGIADA } from "@/lib/navegacion/bloques";
+import { RUTA_QUIROFANO } from "@/lib/navegacion/bloques";
 import { fallaDeAccionCallada, llamarAccion } from "@/lib/navegacion/acciones";
 import { leerAvisosMesaAccion } from "@/lib/servidor/quirofano/mesa/extemporanea";
 import {
@@ -716,7 +716,6 @@ export function MesaTelefono({
     <Contexto.Provider value={contexto}>
       <div className="mt" data-mesa-telefono="" data-rol={rol}>
         <CabeceraTelefono
-          ruta={RUTA_QUIROFANO_COLEGIADA}
           siglas={mio?.abreviatura}
           titulo="Colegiada"
           inicio={inicio}
