@@ -100,6 +100,6 @@ describe("si requiere cirugía y material (1444)", () => {
   it("lo escribe en la tarjeta", () => {
     expect(escribirDatoDeCama("cirugia", true)).toBe("Sí requiere cirugía");
     expect(escribirDatoDeCama("material", false)).toBe("No requiere material");
-    expect(escribirDatoDeCama("material", null)).toBe("¿Requiere material?: sin contestar");
+    expect(escribirDatoDeCama("material", null)).toBe("Material sin contestar");
   });
 });

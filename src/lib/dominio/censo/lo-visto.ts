@@ -100,13 +100,13 @@ export function escribirDatoDeCama(dato: string, valor: unknown): string {
   }
   if (dato === "cirugia")
     return typeof valor !== "boolean"
-      ? "¿Va a requerir cirugía?: sin contestar"
+      ? "Cirugía sin contestar"
       : valor
         ? "Sí requiere cirugía"
         : "No requiere cirugía";
   if (dato === "material")
     return typeof valor !== "boolean"
-      ? "¿Requiere material?: sin contestar"
+      ? "Material sin contestar"
       : valor
         ? "Sí requiere material"
         : "No requiere material";

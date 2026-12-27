@@ -25,6 +25,13 @@ const respuestas = (id: string) =>
   psql(`select concat_ws(' ', requiere_protocolo, coalesce(requiere_material::text, 'sin contestar'))
           from public.estancias where id = '${id}'`);
 
+const CAPTURAS = process.env.CAPTURAS_REQUIERE;
+async function foto(page: Page, nombre: string) {
+  if (!CAPTURAS) return;
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: `${CAPTURAS}/${nombre}.png` });
+}
+
 async function conPregunta(encendida: boolean) {
   const s = await sembrarCensoIngreso();
   psql(`select app.proteger_guardados('${s.servicioId}', 'piso', ${encendida})`);
@@ -43,10 +50,10 @@ async function conPregunta(encendida: boolean) {
 }
 
 for (const { ancho, encendida } of [
-  { ancho: 320, encendida: false },
+  { ancho: 390, encendida: false },
   { ancho: 1280, encendida: true },
 ]) {
-  const viewport = { width: ancho, height: ancho < 1024 ? 640 : 900 };
+  const viewport = { width: ancho, height: ancho < 1024 ? 844 : 900 };
   const como = `${ancho} px, protección ${encendida ? "encendida" : "apagada"}`;
 
   test(`¿requiere cirugía?, ${como}: sola no ve nada nuevo; si otra ya contestó, elige`, async ({
@@ -67,6 +74,7 @@ for (const { ancho, encendida } of [
     await expect(renglon(t, "ahora")).toContainText("Sí requiere cirugía", { timeout: 20_000 });
     await expect(renglon(t, "ahora")).toContainText(/Dos · \d\d:\d\d/);
     await expect(renglon(t, "tuyo")).toContainText("No requiere cirugía");
+    await foto(page, `cirugia-${ancho}`);
     expect(respuestas(estanciaId)).toBe("t true");
     await t.getByRole("button", { name: "Poner que no" }).click();
     await expect(resultado(page)).toHaveText("Seguimiento diario", { timeout: 20_000 });
@@ -101,11 +109,24 @@ for (const { ancho, encendida } of [
     const t = tarjeta(page, "Ya contestaron si requiere material");
     await expect(renglon(t, "ahora")).toContainText("Sí requiere material", { timeout: 20_000 });
     await expect(renglon(t, "ahora")).toContainText(/Dos · \d\d:\d\d/);
+    await foto(page, `protocolo-${ancho}`);
     expect(respuestas(estanciaId)).toBe("f true");
     await t.getByRole("button", { name: /de todos modos$/ }).click();
     await expect(resultado(page)).toBeVisible({ timeout: 20_000 });
     expect(respuestas(estanciaId)).toBe("t false");
     await page.getByRole("button", { name: "Deshacer", exact: true }).click();
     await expect.poll(() => respuestas(estanciaId)).toBe("f true");
+
+    // Si otra persona lo cambió después, «Deshacer» no toca nada y lo enseña.
+    await page.goto(`/censo/${estanciaId}/iniciar-protocolo`);
+    await page.locator("#f-iniciar-protocolo").click();
+    await expect(resultado(page)).toBeVisible({ timeout: 20_000 });
+    await otra("fn_responder_cirugia", { p_estancia: estanciaId, p_requiere: false });
+    await page.getByRole("button", { name: "Deshacer", exact: true }).click();
+    const u = tarjeta(page, "Ya no se puede deshacer");
+    await expect(renglon(u, "ahora").first()).toContainText("No requiere cirugía", { timeout: 20_000 });
+    await foto(page, `deshacer-${ancho}`);
+    await u.getByRole("button", { name: "Entendido" }).click();
+    expect(respuestas(estanciaId)).toBe("f true");
   });
 }
