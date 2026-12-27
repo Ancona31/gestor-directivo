@@ -19,7 +19,7 @@ export interface PedidoPapel {
   version?: number | null;
   /** Se acaba de liberar: abre solo el diálogo de impresión. */
   solo?: boolean;
-  /** Al cerrar la hoja (tras liberar: la de compartir el enlace del día). */
+  /** Al cerrar la hoja (tras liberar: la de compartir el enlace). */
   alCerrar?: () => void;
   /** Deja elegir día, jornada acumulada o semana; el alcance con que abre. */
   elegir?: AlcanceOficial;

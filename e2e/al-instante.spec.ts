@@ -280,6 +280,12 @@ async function pantallasLentas(page: Page, ms: number) {
     await ruta.fallback();
   });
 }
+/** La pantalla de esa ruta se vuelve a pedir (no es una precarga). */
+const releen = (page: Page, ruta: string) =>
+  page.waitForRequest((r) => {
+    const h = r.headers();
+    return !!h["rsc"] && !h["next-router-prefetch"] && new URL(r.url()).pathname === ruta;
+  });
 const pestana = (page: Page, href: string) =>
   page.locator(`nav a[href="${href}"]`).locator("visible=true").first();
 
@@ -313,6 +319,64 @@ test("volver al censo: lo último de inmediato, con «Actualizando», y luego lo
   expect(guardado).not.toContain("Paciente Prueba");
 });
 
+test("tocar otro módulo mientras la pantalla se pone al día no espera a esa lectura", async ({
+  page,
+}) => {
+  const d = await sembrar();
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await entrarComoResidente(page, d.s);
+  await page.goto("/censo");
+  const fila = page.locator("tr[data-clave]", { hasText: d.nombre });
+  await expect(fila).toBeVisible();
+  await esperarHidratacion(pestana(page, "/hoy"));
+  await pestana(page, "/hoy").click();
+  await expect(page.getByRole("heading", { level: 1, name: "Resumen de piso" })).toBeVisible();
+  await expect(page.locator('[aria-busy="true"]').locator("visible=true")).toHaveCount(0);
+
+  await pantallasLentas(page, 6_000);
+  const relectura = releen(page, "/hoy");
+  const nuevo = `Avisar al familiar ${d.s.sufijo}`;
+  await d.agregarEnOtroEquipo(nuevo);
+  await relectura;
+  await pestana(page, "/censo").click();
+  await expect(fila).toBeVisible({ timeout: 2_000 });
+  await expect(page).toHaveURL(/\/censo$/);
+  await expect(fila).toContainText(nuevo, { timeout: 20_000 });
+});
+
+test("lo de otra persona llega con el toque a otro módulo en camino: se llega a ese módulo", async ({
+  page,
+}) => {
+  const d = await sembrar();
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await entrarComoResidente(page, d.s);
+  await page.goto("/hoy");
+  await esperarHidratacion(pestana(page, "/censo"));
+  await expect(page.locator('[aria-busy="true"]').locator("visible=true")).toHaveCount(0);
+  // El canal ya escucha: lo primero que cambia otra persona llega solo.
+  await d.agregarEnOtroEquipo(`Curación ${d.s.sufijo}`);
+  const nuevo = page.getByText("1 pendiente nuevo").locator("visible=true").first();
+  await expect(nuevo).toBeVisible({ timeout: 20_000 });
+  // Una pantalla sin precargar: el toque queda en camino, con la dirección de antes.
+  await pantallasLentas(page, 4_000);
+  const grave = `/censo/${d.estanciaId}/grave`;
+  const pedida = releen(page, grave);
+  await page.evaluate((h) => {
+    const w = window as unknown as { next: { router: { push: (h: string) => void } } };
+    w.next.router.push(h);
+  }, grave);
+  await pedida;
+  // La puesta al día relee la pantalla a la que se va, no la que se deja.
+  const relectura = page.waitForRequest((r) => {
+    const h = r.headers();
+    return !!h["rsc"] && !h["next-router-prefetch"];
+  });
+  await d.agregarEnOtroEquipo(`Avisar al familiar ${d.s.sufijo}`);
+  expect(new URL((await relectura).url()).pathname).toBe(grave);
+  await expect(page.getByRole("button", { name: /Posinfartado/ })).toBeVisible({ timeout: 20_000 });
+  await expect(page).toHaveURL(new RegExp(`${grave}$`));
+});
+
 test("computadora compartida: al cambiar de persona no queda nada de lo que vio la anterior", async ({
   page,
 }) => {
@@ -333,14 +397,25 @@ test("computadora compartida: al cambiar de persona no queda nada de lo que vio 
       await expect(persona).toBeVisible({ timeout: 3_000 });
     }).toPass({ timeout: 20_000 });
     await persona.click();
+    // Al desbloquear se vuelve a donde se iba; al entrar por el enlace, a /hoy.
+    const destino = new URL(page.url()).searchParams.get("siguiente") ?? "/hoy";
     await page.getByLabel("Tu PIN").fill(pin);
-    await expect(page).toHaveURL(/\/hoy$/, { timeout: 20_000 });
+    await expect(page).toHaveURL((u) => u.pathname === destino, { timeout: 20_000 });
   };
   await entrar(uno, "135792");
   await expect(page.getByText(uno).locator("visible=true").first()).toBeVisible();
+  // Al entrar, la pantalla compara su huella con la base. Si la sesión se bloqueara antes de esa
+  // lectura, la app saldría sola a desbloquear (y volvería a /censo); aquí se prueba el toque.
+  const comparada = page.waitForResponse(
+    async (r) =>
+      r.request().method() === "POST" &&
+      new URL(r.url()).pathname === "/censo" &&
+      /^1:"[0-9a-f]{32}"$/m.test(await r.text().catch(() => "")),
+  );
   await pestana(page, "/censo").click();
   await expect(page).toHaveURL(/\/censo$/);
   await expect(page.getByText(d.nombre).locator("visible=true").first()).toBeVisible();
+  await comparada;
 
   // La sesión se bloquea sin recargar la página y entra otra persona.
   psql(`begin; set local session_replication_role = replica;
@@ -351,7 +426,11 @@ test("computadora compartida: al cambiar de persona no queda nada de lo que vio 
                desbloqueada_en = now() - interval '20 min'
           from public.sesiones_dispositivo s
          where s.id = a.sesion_id and s.servicio_id = '${d.s.servicioId}' and s.compartida; commit;`);
-  await pestana(page, "/hoy").click();
+  // Sale con el toque o, si el en vivo compara otra vez justo entonces, sola y volviendo a /censo:
+  // las dos están bien. Si sale sola, el enlace ya no está para tocarlo.
+  await pestana(page, "/hoy")
+    .click({ timeout: 5_000 })
+    .catch(() => {});
   await expect(page).toHaveURL(/\/desbloquear/, { timeout: 20_000 });
   await page.evaluate((nombre) => {
     const w = window as unknown as { __vio: boolean };
@@ -364,6 +443,10 @@ test("computadora compartida: al cambiar de persona no queda nada de lo que vio 
   }, uno);
   await pantallasLentas(page, 1_500);
   await entrar(dos, "246813");
+  if (!page.url().endsWith("/hoy")) {
+    await pestana(page, "/hoy").click();
+    await expect(page).toHaveURL(/\/hoy$/, { timeout: 20_000 });
+  }
   await expect(page.getByText(dos).locator("visible=true").first()).toBeVisible({
     timeout: 20_000,
   });

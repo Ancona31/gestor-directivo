@@ -63,7 +63,6 @@ async function llenar(page: Page) {
     ["vpa", 125],
   ] as const) {
     const fila = page.locator(`[data-punto="${k}"]`);
-    await fila.getByRole("checkbox").click();
     await fila.locator(`[data-fecha="${k}"]`).fill(haceDias(d));
   }
   await page.locator('[data-subir="laboratorios"] [data-entrada="pdf"]').setInputFiles({
@@ -110,7 +109,10 @@ for (const ancho of [390, 1280] as const) {
       await expect(page.locator("[data-mis-solicitudes]")).toBeVisible();
       await page.waitForTimeout(500);
       await guardarCaptura(page, `${RAIZ}/mis-solicitudes-${sufijo}`, { completa: false });
-      await page.locator("[data-solicitud]").first().click();
+      await page
+        .locator("[data-solicitud]:visible")
+        .first()
+        .click({ position: { x: 24, y: 18 } });
       await expect(page.locator('[data-archivos-punto="laboratorios"]')).toContainText("Ver");
       await page.waitForTimeout(700);
       await guardarCaptura(page, `${RAIZ}/mis-solicitudes-detalle-${sufijo}`, { completa: false });

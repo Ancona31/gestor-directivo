@@ -576,6 +576,11 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
+"cirugias_de_la_entrega":
+{ Args: { "p_corte": string }; Returns: {
+              "anterior": boolean,"cirugia_id": string,"datos": Json,"entro": string,"estancia_id": string,"quien": Json
+            }[]
+                           },
 "cirugias_de_la_guardia":
 { Args: { "p_dia": string }; Returns: Json
                            },
@@ -1073,6 +1078,9 @@ export type Database = {
 "datos_para_ingreso":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"datos_por_recibir":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "datos_que_ya_no":
 { Args: { "p_ahora": Json,"p_nuevo": Json }; Returns: (string)[]
                            },
@@ -1224,6 +1232,9 @@ export type Database = {
 "entrega_de_guardia":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"entrega_de_guardia_en":
+{ Args: { "p_corte": string }; Returns: Json
+                           },
 "entrega_del_relevo":
 { Args: { "p_corte": string,"p_servicio": string }; Returns: Database["public"]['Tables']["entregas_guardia"]['Row']
                           SetofOptions: {
@@ -1237,6 +1248,12 @@ export type Database = {
                            },
 "entrega_pedida_en":
 { Args: { "p_ahora": string,"p_servicio": string }; Returns: Json
+                           },
+"entrega_por_recibir":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"entrega_resuelta":
+{ Args: { "p_corte": string,"p_instante": string,"p_servicio": string }; Returns: boolean
                            },
 "entregas_no_hechas":
 { Args: { "p_desde": string,"p_hasta": string,"p_servicio": string }; Returns: {
@@ -1329,6 +1346,9 @@ export type Database = {
                            },
 "estado_entrega":
 { Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"estado_por_recibir":
+{ Args: { "p_instante": string,"p_persona": string,"p_servicio": string }; Returns: Json
                            },
 "estado_vigencia":
 { Args: { "p_hoy": string,"p_vence": string }; Returns: string
@@ -2501,9 +2521,6 @@ export type Database = {
 "fn_nuevo_codigo_alta":
 { Args: { "p_huella": string,"p_persona": string }; Returns: string
                            },
-"fn_oficial_enlace":
-{ Args: { "p_accion": string,"p_dia": string,"p_hash"?: string,"p_id"?: string,"p_version"?: number,"p_visto"?: string }; Returns: Json
-                           },
 "fn_olvide_con_passkey":
 { Args: { "prehash": string }; Returns: undefined
                            },
@@ -2598,6 +2615,9 @@ export type Database = {
                            },
 "fn_prioridad_tomar":
 { Args: { "p_prioridad": string }; Returns: Json
+                           },
+"fn_programacion_enlace":
+{ Args: { "p_accion": string,"p_hash"?: string,"p_id"?: string,"p_movimiento"?: number,"p_version"?: number,"p_visto"?: string }; Returns: Json
                            },
 "fn_programar":
 { Args: { "p_cirugia": string,"p_cirujano"?: string,"p_clave"?: string,"p_diagnostico_cie10"?: string,"p_diagnostico_texto"?: string,"p_duracion_min": number,"p_estancia": string,"p_inicio": string,"p_notas"?: string,"p_procedimiento_cie9"?: string,"p_procedimiento_texto"?: string,"p_sala": string,"p_sangre"?: Json,"p_sin_protocolo"?: boolean }; Returns: Json
@@ -3245,6 +3265,9 @@ export type Database = {
 "inicio_de_guardia":
 { Args: { "p_dia": string,"p_servicio": string }; Returns: string
                            },
+"inicio_del_dia_de_guardia":
+{ Args: { "p_dia": string }; Returns: string
+                           },
 "inicio_dia_alta":
 { Args: { "p_fecha": string,"p_zona": string }; Returns: string
                            },
@@ -3485,6 +3508,9 @@ export type Database = {
                            },
 "lo_cerro_el_egreso":
 { Args: { "p": Omit<Database["public"]['Tables']["pendientes"]['Row'], Database["public"]['Tables']["pendientes"]['ComputedFields']>,"p_captura": string }; Returns: boolean
+                           },
+"lo_que_dice_el_cierre":
+{ Args: { "c": Omit<Database["public"]['Tables']["cirugias"]['Row'], Database["public"]['Tables']["cirugias"]['ComputedFields']> }; Returns: Json
                            },
 "lunes_de":
 { Args: { "p_fecha": string }; Returns: string
@@ -4375,17 +4401,8 @@ export type Database = {
 "oficial_cambios":
 { Args: { "p_antes": Json,"p_fecha": string,"p_hoy": Json }; Returns: Json
                            },
-"oficial_enlace_de":
-{ Args: { "p_dia": string }; Returns: Json
-                           },
-"oficial_enlace_huella":
-{ Args: { "p_id": string }; Returns: string
-                           },
 "oficial_enlace_inventado":
 { Args: { "p_ip": string }; Returns: boolean
-                           },
-"oficial_enlace_json":
-{ Args: { "p_dias": (string)[],"p_unidad": string }; Returns: Json
                            },
 "oficial_fila_publica":
 { Args: { "f": Json,"p_antes": Json,"p_fecha": string }; Returns: Json
@@ -4406,9 +4423,6 @@ export type Database = {
                            },
 "oficial_habil_junto":
 { Args: { "p_fecha": string,"p_paso": number,"p_unidad": string }; Returns: string
-                           },
-"oficial_liberados_juntos":
-{ Args: { "p_dia": string,"p_unidad": string }; Returns: (string)[]
                            },
 "oficial_lugar":
 { Args: { "f": Json,"p_fecha": string }; Returns: string
@@ -4878,8 +4892,30 @@ export type Database = {
 "programacion_del_dia_huella":
 { Args: { "p_hash": string,"p_ip": string }; Returns: string
                            },
+"programacion_del_dia_logo":
+{ Args: { "p_hash": string,"p_ip": string }; Returns: string
+                           },
+"programacion_enlace_de":
+{ Args: { "p_hash": string }; Returns: {
+              "abre": boolean,"dias": (string)[],"hoy": string,"id": string,"servicio_id": string,"unidad_id": string
+            }[]
+                           },
+"programacion_enlace_huella":
+{ Args: { "p_dias": (string)[],"p_hoy": string,"p_id": string,"p_unidad": string }; Returns: string
+                           },
+"programacion_enlace_vigentes":
+{ Args: { "p_dias": (string)[],"p_hoy": string,"p_unidad": string }; Returns: Database["public"]['Tables']["mesa_liberaciones"]['Row'][]
+                          SetofOptions: {
+        from: "*"
+        to: "mesa_liberaciones"
+        isOneToOne: false
+        isSetofReturn: true
+      } },
 "programacion_foto":
 { Args: { "p": Omit<Database["public"]['Tables']["programaciones_quirofano"]['Row'], Database["public"]['Tables']["programaciones_quirofano"]['ComputedFields']> }; Returns: Json
+                           },
+"programacion_logo_de":
+{ Args: { "p_servicio": string,"p_unidad": string }; Returns: string
                            },
 "programacion_publica":
 { Args: { "p_hash": string,"p_ip": string }; Returns: Json
@@ -5296,6 +5332,9 @@ export type Database = {
 { Args: { "p_instante": string,"p_persona": string,"p_servicio": string }; Returns: {
               "corte": string,"entrega": string,"recibe": string
             }[]
+                           },
+"relevo_por_recibir":
+{ Args: { "p_instante": string,"p_persona": string,"p_servicio": string }; Returns: string
                            },
 "relevo_que_se_debe":
 { Args: { "p_instante": string,"p_servicio": string }; Returns: string
@@ -5974,6 +6013,9 @@ export type Database = {
                            },
 "vigencias_externa":
 { Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"vigilar_del_corte":
+{ Args: { "p_corte": string }; Returns: Json
                            },
 "vigilar_del_relevo":
 { Args: Record<PropertyKey, never>; Returns: Json

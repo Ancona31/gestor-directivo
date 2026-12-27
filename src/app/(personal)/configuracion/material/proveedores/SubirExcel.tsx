@@ -40,10 +40,13 @@ import {
 import {
   acomodoParaGuardar,
   CAMPOS_SIMPLES,
+  camposPorSenalar,
+  colsDeClave,
   columnasDe,
   ETIQUETA_CAMPO,
   faltaParaLeer,
   FILAS_DE_ENCABEZADO,
+  impideSeguir,
   lecturaEn,
   lecturaGuardada,
   leerRenglones,
@@ -51,11 +54,13 @@ import {
   proponerLectura,
   renglonesParaEnviar,
   RENGLONES_MAX,
+  senalar,
   type AcomodoGuardado,
   type CampoSimple,
   type Lectura,
   type LibroLeido,
 } from "@/lib/material/excel";
+import { ejemplosDeLectura } from "@/lib/material/ejemplos-excel";
 import { loQueSeManda } from "@/lib/material/repetir";
 import { leerArchivoExcel } from "@/lib/material/sheetjs";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
@@ -69,6 +74,7 @@ import {
 } from "./acciones-excel";
 import { useAntesDeAplicar } from "./PedidosQueCambian";
 import { AvisoCambios } from "./AvisoCambios";
+import { EjemplosExcel } from "./EjemplosExcel";
 import { CotejoExcel } from "./CotejoExcel";
 import { Grupo } from "./piezas";
 
@@ -169,6 +175,16 @@ export function SubirExcel({
   const [actualizando, iniciarActualizar] = useTransition();
   const turno = useRef(0);
   const idImpide = useId();
+  const idDeshacer = useId();
+  const idJuntas = useId();
+  /** A dónde va el foco del teclado cuando se quita de la pantalla el botón que se tocó. */
+  const foco = useRef<string | null>(null);
+  useEffect(() => {
+    const destino = foco.current ? document.getElementById(foco.current) : null;
+    if (!destino) return;
+    foco.current = null;
+    destino.focus();
+  });
   // Los precios al cotejar: aunque cada decisión vuelva a cotejar, estos no cambian hasta que se avise.
   const [precios, setPrecios] = useState<Visto<PreciosVistos>>(() => congelar({}));
   const [choco, setChoco] = useState<{
@@ -219,7 +235,7 @@ export function SubirExcel({
         );
       setArchivo({ nombre: f.name, libro });
       setLectura(l);
-      setCambiar(faltaParaLeer(l.acomodo) !== null);
+      setCambiar(impideSeguir(l, leerRenglones(libro, l)) !== null);
       olvidarCotejo();
     } catch (e) {
       setArchivo(null);
@@ -296,6 +312,7 @@ export function SubirExcel({
 
   function dejarFuera(ids: string[]) {
     setAviso(null);
+    foco.current = idDeshacer;
     setJuntas((x) => [...new Set([...x, ...ids])]);
     ponerDecisiones(dejarFueraJuntas(decisiones, ids), ids, true);
     window.scrollTo({ top: 0 });
@@ -304,6 +321,7 @@ export function SubirExcel({
   function regresar() {
     setAviso(`${plural(juntas.length, "clave volvió", "claves volvieron")} a quedar por decidir.`);
     ponerDecisiones(regresarJuntas(decisiones, juntas), juntas, false);
+    foco.current = idJuntas;
     setJuntas([]);
     setCaja("noesta");
   }
@@ -386,13 +404,8 @@ export function SubirExcel({
   ];
   const indice = paso === "listo" ? 3 : pasos.findIndex((p) => p.id === paso);
   const faltan = elementos ? pendientes(elementos) : 0;
-  const falta = lectura ? faltaParaLeer(lectura.acomodo) : null;
   /** Por qué todavía no se puede tocar «Así está bien»; se quita solo al corregirlo. */
-  const impide = falta
-    ? `Falta señalar la columna de ${falta}`
-    : leido?.renglones.length === 0
-      ? "Con esas columnas no sale ningún renglón con clave"
-      : null;
+  const impide = lectura && leido ? impideSeguir(lectura, leido) : null;
 
   return (
     <div
@@ -540,6 +553,7 @@ export function SubirExcel({
           alElegirCaja={setCaja}
           alDecidir={decidir}
           alDejarFuera={dejarFuera}
+          idJuntas={idJuntas}
           buscarClave={acciones.fichaDeClave}
           aviso={
             error || aviso || juntas.length ? (
@@ -554,7 +568,13 @@ export function SubirExcel({
                         : `${juntas.length} claves se quedan fuera`
                     }
                     accion={
-                      <Boton variante="gris" icono="deshacer" onClick={regresar} disabled={ocupado}>
+                      <Boton
+                        id={idDeshacer}
+                        variante="gris"
+                        icono="deshacer"
+                        onClick={regresar}
+                        disabled={ocupado}
+                      >
                         Deshacer
                       </Boton>
                     }
@@ -762,7 +782,9 @@ function PasoArchivo({
 }
 
 // ── 2. Columnas ──────────────────────────────────────────────────────────────────────────────────
-function PasoColumnas({
+const NO_VIENE = "no";
+
+export function PasoColumnas({
   libro,
   lectura,
   leido,
@@ -781,24 +803,22 @@ function PasoColumnas({
   const columnas = columnasDe(libro, lectura);
   const primero = leido.renglones[0];
   const hoja = libro.hojas[lectura.hoja];
-  const falta = faltaParaLeer(a);
+  const falta = faltaParaLeer(lectura);
+  const porSenalar = camposPorSenalar(lectura);
   const opciones = [
-    { valor: "", etiqueta: "No viene" },
+    { valor: NO_VIENE, etiqueta: "No viene" },
     ...columnas.map((c) => ({
       valor: String(c.indice),
       etiqueta: `${letraDeColumna(c.indice)}${c.texto ? ` · ${corta(c.texto, 34)}` : ""}`,
     })),
   ];
   const poner = (campo: CampoSimple, v: string) =>
-    alCambiarLectura({ ...lectura, acomodo: { ...a, [campo]: v === "" ? null : Number(v) } });
+    alCambiarLectura(senalar(lectura, { [campo]: v === NO_VIENE ? null : Number(v) }));
   const letras = (cols: number[]) =>
     cols
       .map(letraDeColumna)
       .join(", ")
       .replace(/, ([^,]*)$/, " y $1");
-  const ejemploClave = primero
-    ? `${primero.claveExcel || "—"} → ${primero.clave ?? "no se pudo armar"}`
-    : "—";
 
   const tarjeta = (titulo: string, columna: string | null, ejemplo: ReactNode, nota?: string) => (
     <div className="flex min-w-0 flex-col gap-1 rounded-[14px] bg-superficie px-3.5 py-3 shadow-tarjeta">
@@ -815,9 +835,12 @@ function PasoColumnas({
     <>
       <h3 className="px-1 text-titulo-3 font-bold text-texto">¿Así se lee bien?</h3>
       {falta ? (
-        <Aviso tono="atencion" titulo={`No reconocí la columna de ${falta}`}>
-          {a.clave || a.descripcion !== null ? "Señálala" : "Señálalas"} abajo: el resto se lee
-          igual.
+        <Aviso tono="atencion" titulo={`No reconocí la columna ${falta}`}>
+          {porSenalar.length === 1 ? "Señálala" : "Señálalas"} abajo
+          {porSenalar.some((c) => c !== "clave" && c !== "descripcion")
+            ? " o elige «No viene»"
+            : ""}
+          : el resto se lee igual.
         </Aviso>
       ) : null}
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
@@ -828,7 +851,10 @@ function PasoColumnas({
               ? `Columnas ${letras(a.clave.cols)}`
               : `Columna ${letraDeColumna(a.clave.col)}`
             : null,
-          ejemploClave,
+          colsDeClave(a.clave)
+            .map((c) => columnas[c]?.texto)
+            .filter((t) => t)
+            .join(" · ") || "—",
           a.clave?.tipo === "tres" ? "Junta las tres y repone los ceros." : undefined,
         )}
         {tarjeta(
@@ -848,7 +874,11 @@ function PasoColumnas({
           "Precio sin IVA",
           a.precio !== null ? `Columna ${letraDeColumna(a.precio)}` : null,
           primero && primero.precio !== null ? formatoPesos(primero.precio) : "—",
-          a.precio === null ? "Sin columna: las claves llegan sin precio." : undefined,
+          a.precio !== null
+            ? undefined
+            : lectura.dudas?.precio
+              ? "No quedó claro cuál es."
+              : "Sin columna: las claves llegan sin precio.",
         )}
       </div>
       {(["region", "cantidadMaxima", "marca"] as const).some((c) => a[c] !== null) && !cambiar ? (
@@ -899,16 +929,14 @@ function PasoColumnas({
               valor={a.clave?.tipo ?? "una"}
               alCambiar={(v) => {
                 const base = a.clave?.tipo === "tres" ? a.clave.cols[0] : (a.clave?.col ?? 0);
-                alCambiarLectura({
-                  ...lectura,
-                  acomodo: {
-                    ...a,
+                alCambiarLectura(
+                  senalar(lectura, {
                     clave:
                       v === "tres"
                         ? { tipo: "tres", cols: [base, base + 1, base + 2] }
                         : { tipo: "una", col: base },
-                  },
-                });
+                  }),
+                );
               }}
               opciones={[
                 { valor: "una", etiqueta: "Una columna" },
@@ -935,10 +963,8 @@ function PasoColumnas({
                     marcador="Elige la columna"
                     onChange={(e) => {
                       const v = Number(e.currentTarget.value);
-                      alCambiarLectura({
-                        ...lectura,
-                        acomodo: {
-                          ...a,
+                      alCambiarLectura(
+                        senalar(lectura, {
                           clave:
                             a.clave?.tipo === "tres"
                               ? {
@@ -950,8 +976,8 @@ function PasoColumnas({
                                   ],
                                 }
                               : { tipo: "una", col: v },
-                        },
-                      });
+                        }),
+                      );
                     }}
                   />
                 ),
@@ -963,8 +989,9 @@ function PasoColumnas({
               <Selector
                 key={c}
                 etiqueta={ETIQUETA_CAMPO[c]}
-                value={a[c] === null ? "" : String(a[c])}
+                value={a[c] !== null ? String(a[c]) : porSenalar.includes(c) ? "" : NO_VIENE}
                 opciones={opciones}
+                marcador={porSenalar.includes(c) ? "Elige la columna" : undefined}
                 onChange={(e) => poner(c, e.currentTarget.value)}
               />
             ))}
@@ -972,39 +999,11 @@ function PasoColumnas({
         </Grupo>
       ) : null}
 
-      <div className="flex items-center gap-2 px-1 pt-1">
-        <span className="flex-1 text-pie font-semibold tracking-[0.02em] text-texto-secundario uppercase">
-          Así quedan los primeros renglones
-        </span>
-      </div>
-      <Grupo>
-        {leido.renglones.length === 0 ? (
-          <p className="px-4 py-4 text-subencabezado text-texto-secundario">
-            Con estas columnas no sale ningún renglón con clave.
-          </p>
-        ) : (
-          <ul role="list" className="flex list-none flex-col pl-0">
-            {leido.renglones.slice(0, 3).map((r) => (
-              <li
-                key={r.fila}
-                className="flex items-start gap-3 px-4 py-2.5 [&+&]:border-t [&+&]:border-separador"
-              >
-                <span className="flex min-w-0 flex-1 flex-col">
-                  <b className="text-subencabezado text-texto tabular-nums">
-                    {r.clave ?? r.claveExcel}
-                  </b>
-                  <span className="text-pie text-texto-secundario [overflow-wrap:anywhere]">
-                    {corta(r.descripcion, 70)} · {r.grupo}
-                  </span>
-                </span>
-                <span className="shrink-0 text-subencabezado text-texto tabular-nums">
-                  {r.precio !== null ? formatoPesos(r.precio) : "Sin precio"}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Grupo>
+      <EjemplosExcel
+        ejemplos={ejemplosDeLectura(libro, lectura, leido)}
+        sinDescripcion={a.descripcion === null}
+        sinPrecio={a.precio === null && lectura.dudas?.precio !== undefined}
+      />
       <p className="px-1 text-pie text-texto-secundario">
         Hoja «{hoja.nombre}», encabezados en la fila {lectura.encabezado + 1} ·{" "}
         {plural(leido.renglones.length, "renglón", "renglones")} en{" "}

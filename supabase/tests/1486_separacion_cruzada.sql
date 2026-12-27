@@ -136,7 +136,7 @@ insert into sin_comparar values
   ('fn_anotar_pendiente', 'solo crea; no recibe ids'),
   ('fn_solicitar_externa', 'solo crea; un procedimiento que no es del servicio se ignora'),
   ('fn_alta_proveedores_en_bloque', 'solo crea; la referencia es un dato que guarda, no busca con ella'),
-  ('fn_oficial_enlace', 'el id que recibe es el del enlace nuevo; busca por el hospital de la sesión'),
+  ('fn_programacion_enlace', 'el id que recibe es el del enlace nuevo; el visto solo se compara con el del hospital de la sesión'),
   ('registrar_lectura', 'anota en la bitácora propia el id que recibe; no busca con él'),
   ('declarar_personal', 'ya no declara a nadie: siempre rechaza'),
   ('fn_marcar_impedimentos', 'ya no se usa: siempre rechaza'),
@@ -158,7 +158,7 @@ create temp table del_hospital on commit drop as
     fn_mesa_guardar_dias_sala fn_mesa_guardar_horario fn_mesa_guardar_permitidos fn_mesa_guardar_servicio fn_mesa_liberar
     fn_mesa_mover fn_mesa_no_listo fn_mesa_pedir_lugar fn_mesa_poner_anestesiologo fn_mesa_poner_procedencia fn_mesa_presente
     fn_mesa_requisitos fn_mover_colegiada fn_mover_programacion.p_sala fn_ms_cerrar_fecha fn_ms_ofrecer fn_ms_ordenar_turno fn_ms_prestar
-    fn_ms_programar fn_ms_quitar_cierre fn_ms_restaurar_sala fn_nombrar_moderador fn_oficial_enlace fn_programar.p_sala fn_quitar_junta fn_quitar_sala
+    fn_ms_programar fn_ms_quitar_cierre fn_ms_restaurar_sala fn_nombrar_moderador fn_programacion_enlace fn_programar.p_sala fn_quitar_junta fn_quitar_sala
     fn_quitar_servicio_hospital fn_rechazar_solicitudes_colegiada fn_recorrer fn_recorrer_colegiada fn_resolver_cambio
     fn_revisar_compromiso fn_solicitar_cambio fn_solicitar_pendiente mesa_acta_datos mesa_bandeja mesa_cirugias mesa_cola mesa_compromisos
     mesa_configuracion mesa_configuracion_salas mesa_mes mesa_oficial mesa_presentes panel_colegiada mesa_semana quirofano_version

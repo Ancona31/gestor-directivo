@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import {
+  CABECERAS_SIN_MARCO,
   CABECERAS_SIN_RASTRO,
   destinoDePortada,
   destinoTrasCanje,
@@ -42,6 +43,7 @@ import {
   estadoDispositivo,
   jefeVigente,
   pasoDeCuenta,
+  sesionVigente,
   usoSegundoFactor,
   type EstadoDispositivo,
 } from "@/lib/datos/sesion";
@@ -83,7 +85,7 @@ export async function proxy(request: NextRequest) {
     throw e;
   });
   // Los enlaces públicos (sin sesión) también van sin caché, sin Referer y fuera de buscadores: el de
-  // la programación de la semana (E4C) y el de la oficial del día (1334).
+  // la programación de la semana (E4C) y el de la programación oficial (1394).
   if (
     esRutaSinRastro(request.nextUrl.pathname) ||
     esRutaProgramacionPublica(request.nextUrl.pathname) ||
@@ -91,11 +93,10 @@ export async function proxy(request: NextRequest) {
   )
     for (const [nombre, valor] of Object.entries(CABECERAS_SIN_RASTRO))
       respuesta.headers.set(nombre, valor);
-  // La del día solo se abre como página, nunca dentro de otra.
-  if (esRutaDiaPublico(request.nextUrl.pathname)) {
-    respuesta.headers.set("Content-Security-Policy", "frame-ancestors 'none'");
-    respuesta.headers.set("X-Frame-Options", "DENY");
-  }
+  // La de la programación solo se abre como página, nunca dentro de otra.
+  if (esRutaDiaPublico(request.nextUrl.pathname))
+    for (const [nombre, valor] of Object.entries(CABECERAS_SIN_MARCO))
+      respuesta.headers.set(nombre, valor);
   return respuesta;
 }
 
@@ -208,7 +209,19 @@ async function decidir(request: NextRequest): Promise<NextResponse> {
    * la pestaña (`dispositivo` o el id de la persona de la cuenta).
    */
   const listo = async (fuera: NextResponse, quien: EstadoDispositivo | string) =>
-    conSesion(conPersona(request, await conApariencia(request, cliente, fuera), quien));
+    conSesion(
+      conPersona(
+        request,
+        await conApariencia(request, cliente, fuera),
+        typeof quien !== "string" &&
+          !quien.nombreFijo &&
+          !quien.compartida &&
+          !request.headers.has("next-router-prefetch")
+          ? // Equipo donde se elige el nombre, sin PIN: su estado no dice quién lo eligió.
+            ((await leer(sesionVigente(cliente)))?.personal_declarado_id ?? quien)
+          : quien,
+      ),
+    );
 
   // Acciones del servidor (POST con la cabecera Next-Action): NUNCA se redirigen. El navegador
   // sigue la redirección y la acción recibe la página de destino en vez de su respuesta: la

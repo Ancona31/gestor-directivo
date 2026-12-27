@@ -85,6 +85,9 @@ async function subir(page: Page, ...hojas: Hoja[]) {
   await page.getByRole("button", { name: "Siguiente" }).click();
 }
 
+/** Los renglones de ejemplo de «2. Columnas». */
+const ejemplos = (page: Page) =>
+  page.getByRole("region", { name: "Así se leen tus renglones" }).getByRole("listitem");
 const asiEstaBien = (page: Page) => page.getByRole("button", { name: "Así está bien" });
 const aplicar = (page: Page) => page.getByRole("button", { name: "Aplicar", exact: true });
 const partes = (clave: string) => clave.split(".") as [string, string, string];
@@ -95,7 +98,7 @@ test("se lee solo, y lo que no está en el catálogo se deja fuera junto, con «
   const { claves, cargas } = await preparar(page);
   const renglon = (
     n: number,
-    [g, ge, es]: readonly [string, Celda, Celda],
+    [g, ge, es]: readonly [Celda, Celda, Celda],
     texto: string,
   ): Celda[] => [
     n === 1 ? "UNICA" : null,
@@ -135,7 +138,7 @@ test("se lee solo, y lo que no está en el catálogo se deja fuera junto, con «
           "DESC CB",
         ].concat(["UNI", "CANT", "PRECIO UNITARIO", "MONTO", "MONTO CON IVA"]),
         // Como número: la app repone los ceros.
-        renglon(1, [g, Number(ge), Number(es)], descripcion),
+        renglon(1, [Number(g), Number(ge), Number(es)], descripcion),
         renglon(2, partes(segunda), "Silla de ruedas plegable con descansabrazos de prueba"),
         renglon(3, ["060", 999, 9001], "Pieza inventada uno"),
         renglon(4, ["060", "999", "9002"], "Pieza inventada dos"),
@@ -145,6 +148,17 @@ test("se lee solo, y lo que no está en el catálogo se deja fuera junto, con «
   );
   await expect(page.getByText("Columnas E, F y G")).toBeVisible();
   await expect(page.getByText(/Hoja «Tabla», encabezados en la fila 4/)).toBeVisible();
+  await expect(ejemplos(page)).toHaveCount(3);
+  const conCeros = ejemplos(page).first();
+  await expect(conCeros).toContainText("Fila 5 · hoja «Tabla»");
+  for (const t of [`GPO: ${Number(g)}`, `ESP: ${Number(es)}`, primera, "$100.00"])
+    await expect(conCeros).toContainText(t);
+  await expect(conCeros).toContainText("Se agregó 1 cero");
+  await expect(
+    page.getByText(
+      /catálogo nacional de trauma, ortopedia y columna; nada se guarda hasta aplicar/,
+    ),
+  ).toBeVisible();
   await asiEstaBien(page).click();
 
   await page
@@ -157,12 +171,15 @@ test("se lee solo, y lo que no está en el catálogo se deja fuera junto, con «
   await expect(dialogo).not.toContainText(segunda);
   await dialogo.getByRole("button", { name: "Dejar fuera las 3" }).click();
   await expect(dialogo).toHaveCount(0);
+  // El botón que se tocó ya no está: el teclado sigue en «Deshacer».
+  await expect(page.getByRole("button", { name: "Deshacer" })).toBeFocused();
   // Solo falta la de otra descripción, que se decide aparte y sin nada en bloque.
   await expect(page.getByText("3 claves se quedan fuera")).toBeVisible();
   await expect(page.getByText("Falta 1 por decidir")).toBeVisible();
 
   await page.getByRole("button", { name: "Deshacer" }).click();
   await expect(page.getByText("Faltan 4 por decidir")).toBeVisible();
+  await expect(juntas).toBeFocused();
   await expect(page.getByText("3 claves se quedan fuera")).toHaveCount(0);
   await expect(aplicar(page)).toBeDisabled();
 
@@ -219,4 +236,71 @@ test("sin clave ni descripción no se puede seguir, y lo señalado se recuerda c
   await expect(page.getByText(/Hoja «Otro nombre», encabezados en la fila 3/)).toBeVisible();
   await expect(page.getByText("Columna B", { exact: true })).toBeVisible();
   await expect(asiEstaBien(page)).toBeEnabled();
+});
+
+test("si cambió un encabezado señalado, esa columna no se adivina", async ({ page }) => {
+  const { claves, cargas } = await preparar(page);
+  const tabla = (...encabezados: string[]): Hoja => ({
+    nombre: "Hoja de prueba",
+    filas: [encabezados, ...claves.map(([clave, texto], i): Celda[] => [clave, texto, 100 + i])],
+  });
+  const precio = page.getByLabel("Precio unitario sin IVA");
+  await subir(page, tabla("Artículo", "Concepto", "Importe"));
+  await page.getByLabel("Columna de la clave").selectOption({ label: "A · Artículo" });
+  await page.getByLabel("Descripción", { exact: true }).selectOption({ label: "B · Concepto" });
+  await precio.selectOption({ label: "C · Importe" });
+  await asiEstaBien(page).click();
+  await expect(aplicar(page)).toBeEnabled({ timeout: 20_000 });
+  await aplicar(page).click();
+  await expect(page.getByRole("heading", { name: "Listo" })).toBeVisible({ timeout: 20_000 });
+  expect(cargas()).toBe("2/0");
+
+  await subir(page, tabla("Artículo", "Concepto", "Cantidad"));
+  await expect(page.getByText("No reconocí la columna del precio")).toBeVisible();
+  await expect(asiEstaBien(page)).toBeDisabled();
+  await expect(asiEstaBien(page)).toHaveAccessibleDescription(
+    "Falta señalar la columna del precio",
+  );
+  await expect(precio).toHaveValue("");
+  await precio.selectOption({ label: "No viene" });
+  await expect(page.getByText(/No reconocí/)).toHaveCount(0);
+  await expect(asiEstaBien(page)).toBeEnabled();
+
+  await subir(page, tabla("Modelo", "Concepto", "Importe"));
+  await expect(page.getByText("No reconocí la columna de la clave")).toBeVisible();
+  await expect(asiEstaBien(page)).toBeDisabled();
+});
+
+test("con dudas o sin claves válidas no se puede seguir", async ({ page }) => {
+  const { claves } = await preparar(page);
+  const maximo: Hoja = {
+    nombre: "Precios",
+    filas: [
+      ["CLAVE", "DESCRIPCIÓN", "PRECIO MÍNIMO", "PRECIO MÁXIMO"],
+      ...claves.map(([clave, texto], i): Celda[] => [clave, texto, 100 + i, 900 + i]),
+    ],
+  };
+  await subir(page, maximo);
+  await expect(ejemplos(page).first()).toContainText("Precio sin reconocer");
+  await expect(asiEstaBien(page)).toHaveAccessibleDescription(
+    "Falta señalar la columna del precio",
+  );
+  await page.getByLabel("Precio unitario sin IVA").selectOption({ label: "C · PRECIO MÍNIMO" });
+  await expect(ejemplos(page).first()).toContainText("$100.00");
+  await page.getByLabel("Precio unitario sin IVA").selectOption({ label: "D · PRECIO MÁXIMO" });
+  await expect(ejemplos(page).first()).toContainText("$900.00");
+  await expect(asiEstaBien(page)).toBeEnabled();
+
+  await subir(page, {
+    nombre: "Resumen",
+    filas: [
+      ["SISTEMA", "CLAVE", "DESCRIPCIÓN", "PRECIO"],
+      ["Uno", 12, "Resumen de prueba", 100],
+      ["Dos", 30, "Otro resumen de prueba", 200],
+    ],
+  });
+  await expect(asiEstaBien(page)).toBeDisabled();
+  await expect(asiEstaBien(page)).toHaveAccessibleDescription(
+    "Ningún renglón sale con una clave válida: revisa la columna de la clave",
+  );
 });

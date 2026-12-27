@@ -1,7 +1,7 @@
 /**
  * Concentrado de solicitudes de cirugía de la jefatura (E4D; maqueta aprobada
  * docs/maquetas/quirofano-solicitudes-concentrado.html). Lógica sin pantalla: filtros (médico de
- * base, estado, patología CIE-10, RT, EG, vigencia por vencer, buscador), orden, chips con conteo,
+ * base, estado, patología CIE-10, RT, EG, vigencia por vencer, buscador), orden, médicos con conteo,
  * catálogo de patologías agrupado por la categoría de tres caracteres, línea de resumen y el
  * protocolo con las vigencias del servicio.
  *
@@ -71,25 +71,27 @@ export interface SolicitudServicio {
   operadaEl: string | null;
   suspendidaEl: string | null;
   cerradaEl: string | null;
-  espera: number;
+  /** Días hábiles; null si la lectura no los trae («Mis solicitudes», sin contar las de la cola). */
+  espera: number | null;
   esperaCorre: boolean;
   semaforo: "verde" | "naranja" | "rojo" | null;
   incapacidad: { tipo: TipoIncapacidad; inicio: string; dias: number; prolongada: boolean } | null;
   diagnosticoCie10: string;
   /** Lo que se muestra junto al código: el complemento o, sin él, el nombre del catálogo. */
   diagnostico: string;
-  /** El complemento del médico tal cual (vacío si no escribió). */
-  diagnosticoComplemento: string;
+  /** El complemento del médico tal cual (vacío si no escribió; null si la lectura no lo separa). */
+  diagnosticoComplemento: string | null;
   diagnosticoCatalogo: string;
   diagnosticoGrupo: string;
   diagnosticoGrupoTexto: string;
   procedimientoCie9: string;
   procedimiento: string;
-  procedimientoComplemento: string;
+  procedimientoComplemento: string | null;
   procedimientoCatalogo: string;
   prioritaria: boolean;
   ruta: "ambulatoria" | "con_ingreso";
-  protocolo: Record<PuntoProtocolo, { fecha: string; vence: string }>;
+  /** null si no se leyó (no se inventa que algo venció). */
+  protocolo: Record<PuntoProtocolo, { fecha: string; vence: string }> | null;
   archivos: number;
   requiereMaterial: boolean;
   material: { nombre: string; estado: EstadoMaterial } | null;
@@ -228,7 +230,7 @@ export function coincidePatologia(s: SolicitudServicio, patologia: string): bool
   return s.diagnosticoCie10 === patologia.slice(2);
 }
 
-/** Los filtros, salvo los que se piden omitir (para contar en los chips y en el selector). */
+/** Los filtros, salvo los que se piden omitir (para contar en los selectores). */
 export function pasaFiltros(
   s: SolicitudServicio,
   f: Filtros,
@@ -244,7 +246,8 @@ export function pasaFiltros(
     const t = s.incapacidad?.tipo;
     if (!t || !((f.rt && t === "RT") || (f.eg && t === "EG"))) return false;
   }
-  if (f.vence && !protocoloDe(s, hoy).alerta) return false;
+  // Una viva sin fechas (no se pudieron leer) no se esconde: podría estar por vencer.
+  if (f.vence && !(s.protocolo ? protocoloDe(s, hoy)?.alerta : esActiva(s))) return false;
   return coincideBusqueda(s, f.q);
 }
 
@@ -291,6 +294,12 @@ function bloqueDeEstado(s: SolicitudServicio): number {
   return esActiva(s) ? 0 : s.estado === "operada" ? 1 : 2;
 }
 
+/** Compara dos números; sin dato, al final en los dos sentidos. */
+function sinDatoAlFinal(a: number | null, b: number | null, d: 1 | -1): number {
+  if (a === null || b === null) return Number(a === null) - Number(b === null);
+  return (a - b) * d;
+}
+
 export function ordenar(
   lista: readonly SolicitudServicio[],
   orden: Orden,
@@ -300,7 +309,7 @@ export function ordenar(
   const cmp = (a: SolicitudServicio, b: SolicitudServicio): number => {
     switch (orden.clave) {
       case "espera":
-        return (a.espera - b.espera) * d;
+        return sinDatoAlFinal(a.espera, b.espera, d);
       case "incapacidad":
         return ((a.incapacidad?.dias ?? -1) - (b.incapacidad?.dias ?? -1)) * d;
       case "fecha":
@@ -312,7 +321,7 @@ export function ordenar(
         return (
           grupoSugerido(a) - grupoSugerido(b) ||
           Number(b.prioritaria) - Number(a.prioritaria) ||
-          b.espera - a.espera
+          sinDatoAlFinal(a.espera, b.espera, -1)
         );
     }
   };
@@ -324,58 +333,92 @@ export function ordenar(
   );
 }
 
-// ── Médicos (chips) ─────────────────────────────────────────────────────────────────────────────
+// ── Médicos (selector) ──────────────────────────────────────────────────────────────────────────
 
-export interface ChipMedico {
+/** Un médico de base del servicio, activo o no (`leerMedicosDeBase`). */
+export interface MedicoDeBase {
   id: string;
-  /** Lo que dice el chip («Mis solicitudes» o el apellido). */
-  etiqueta: string;
-  /** El nombre completo (burbuja y etiqueta activa). */
   nombre: string;
+  matricula: string | null;
+  activo: boolean;
+}
+
+export interface OpcionMedico {
+  id: string;
+  /** Lo que dice la opción: «Mis solicitudes», o el nombre completo sin el título. */
+  etiqueta: string;
   mia: boolean;
+  /** Cuántas tiene con los demás filtros puestos. */
   n: number;
 }
 
 const TITULO = /^(dra?\.|doctora?)\s+/i;
 
-/** «Dra. Ficticia Benítez» → «Benítez»: la última palabra del nombre, sin el título. */
-export function apellidoCorto(nombre: string): string {
-  const limpio = nombre.trim().replace(TITULO, "");
-  const partes = limpio.split(/\s+/);
-  return partes[partes.length - 1] || limpio;
+/** Sin «Dr.»: así, al teclear en el selector, se llega por el nombre. */
+const sinTitulo = (nombre: string) => nombre.trim().replace(TITULO, "") || "Sin nombre";
+
+/** Los textos que salen más de una vez (sin contar acentos ni mayúsculas). */
+function repetidos(textos: readonly string[]): (t: string) => boolean {
+  const veces = new Map<string, number>();
+  for (const t of textos) veces.set(normalizar(t), (veces.get(normalizar(t)) ?? 0) + 1);
+  return (t) => (veces.get(normalizar(t)) ?? 0) > 1;
 }
 
 /**
- * Un chip por médico que ha mandado solicitudes; el de quien mira primero («Mis solicitudes»),
- * aunque no tenga ninguna. Si dos se llamarían igual, el chip lleva el nombre sin el título.
+ * Una opción por médico de base activo, aunque no haya mandado nada, y por quien ya mandó algo
+ * aunque hoy esté de baja; quien mira va primero («Mis solicitudes»). El `elegido` se queda aunque
+ * ya no salga en ninguna lista (se borró la búsqueda que lo trajo, se dio de baja): si no, el
+ * filtro seguiría puesto sin decir de quién. Los del mismo nombre llevan la matrícula y, si no
+ * alcanza, un número.
  */
-export function chipsMedicos(
-  todas: readonly SolicitudServicio[],
-  visibles: readonly SolicitudServicio[],
-  yo: { id: string | null; nombre: string },
-): ChipMedico[] {
-  const medicos = new Map<string, { nombre: string; mia: boolean }>();
-  if (yo.id) medicos.set(yo.id, { nombre: yo.nombre, mia: true });
-  for (const s of todas)
-    if (!medicos.has(s.medicoId)) medicos.set(s.medicoId, { nombre: s.medico, mia: s.mia });
-  const cortos = [...medicos.values()].map((m) => apellidoCorto(m.nombre));
-  const repetido = (c: string) => cortos.filter((x) => x === c).length > 1;
-  return [...medicos.entries()]
-    .map(([id, m]) => {
-      const corto = apellidoCorto(m.nombre);
-      return {
-        id,
-        nombre: m.nombre,
-        mia: m.mia,
-        etiqueta: m.mia
-          ? "Mis solicitudes"
-          : repetido(corto)
-            ? m.nombre.replace(TITULO, "")
-            : corto,
-        n: visibles.filter((s) => s.medicoId === id).length,
-      };
-    })
-    .sort((a, b) => Number(b.mia) - Number(a.mia) || a.etiqueta.localeCompare(b.etiqueta, "es"));
+export function opcionesMedico({
+  medicos,
+  todas,
+  visibles,
+  yo,
+  elegido = null,
+}: {
+  medicos: readonly MedicoDeBase[];
+  todas: readonly SolicitudServicio[];
+  /** Las que pasan los demás filtros (para contar). */
+  visibles: readonly SolicitudServicio[];
+  yo: { id: string | null };
+  elegido?: { id: string; nombre: string } | null;
+}): OpcionMedico[] {
+  const nombres = new Map<string, string>();
+  const mias = new Set<string>(yo.id ? [yo.id] : []);
+  for (const m of medicos) if (m.activo) nombres.set(m.id, m.nombre);
+  for (const s of todas) {
+    if (s.mia) mias.add(s.medicoId);
+    if (!nombres.has(s.medicoId)) nombres.set(s.medicoId, s.medico);
+  }
+  if (elegido && !nombres.has(elegido.id)) nombres.set(elegido.id, elegido.nombre);
+  for (const id of mias) nombres.delete(id);
+
+  const cuenta = new Map<string, number>();
+  for (const s of visibles) cuenta.set(s.medicoId, (cuenta.get(s.medicoId) ?? 0) + 1);
+
+  const matricula = new Map(medicos.map((m) => [m.id, m.matricula]));
+  let otros = [...nombres]
+    .map(([id, nombre]) => ({ id, etiqueta: sinTitulo(nombre) }))
+    .sort((a, b) => a.etiqueta.localeCompare(b.etiqueta, "es") || (a.id < b.id ? -1 : 1));
+  const mismoNombre = repetidos(otros.map((o) => o.etiqueta));
+  otros = otros.map((o) => {
+    const m = mismoNombre(o.etiqueta) ? matricula.get(o.id) : null;
+    return m ? { ...o, etiqueta: `${o.etiqueta}, matrícula ${m}` } : o;
+  });
+  const siguenIguales = repetidos(otros.map((o) => o.etiqueta));
+  const numero = new Map<string, number>();
+  otros = otros.map((o) => {
+    if (!siguenIguales(o.etiqueta)) return o;
+    const clave = normalizar(o.etiqueta);
+    numero.set(clave, (numero.get(clave) ?? 0) + 1);
+    return { ...o, etiqueta: `${o.etiqueta}, ${numero.get(clave)}` };
+  });
+  return [
+    ...[...mias].map((id) => ({ id, etiqueta: "Mis solicitudes", mia: true })),
+    ...otros.map((o) => ({ ...o, mia: false })),
+  ].map((o) => ({ ...o, n: cuenta.get(o.id) ?? 0 }));
 }
 
 // ── Patología ───────────────────────────────────────────────────────────────────────────────────
@@ -472,7 +515,7 @@ export function resumen(
     enCola: n("en_cola"),
     programadas: n("programada"),
     suspendidas: n("suspendida"),
-    largas: del.filter((s) => s.esperaCorre && s.espera >= umbral).length,
+    largas: del.filter((s) => s.esperaCorre && (s.espera ?? 0) >= umbral).length,
   };
 }
 
@@ -508,11 +551,13 @@ export interface ProtocoloVisto {
  * el día anterior a su vencimiento (vigencias.ts). Programada: lo que vence el día de la cirugía o
  * antes cuenta como vencido «antes de la cirugía». Cerrada u operada: no aplica.
  */
-export function protocoloDe(s: SolicitudServicio, hoy: string): ProtocoloVisto {
+export function protocoloDe(s: SolicitudServicio, hoy: string): ProtocoloVisto | null {
+  const { protocolo } = s;
+  if (!protocolo) return null;
   const activa = esActiva(s);
   const cirugia = s.estado === "programada" ? s.fechaCirugia : null;
   const puntos = PUNTOS_PROTOCOLO.map((punto): PuntoVisto => {
-    const { fecha, vence } = s.protocolo[punto];
+    const { fecha, vence } = protocolo[punto];
     const dias = diasEntre(hoy, vence);
     const antes = !!cirugia && vence <= cirugia && dias > 0;
     const estado: EstadoPunto = !activa
