@@ -171,6 +171,11 @@ begin
   update public.cirugias set estado = 'realizada' where id = pg_temp.id_de('a');
   assert app.atencion_del_dia() -> 'casa' = '[]' and pg_temp.va('a') = 'null', 'ya operado no la busca';
   update public.cirugias set estado = 'programada' where id = pg_temp.id_de('a');
+  update public.pacientes set nombre_completo = 'GAVIOTA LUNA MARÍA ELENA' where id = pg_temp.id_de('a');
+  assert jsonb_array_length(app.atencion_del_dia() -> 'casa') = 1 and app.atencion_del_dia() -> 'casa' -> 0 -> 'cirugia' = 'null',
+    'le corrigieron el nombre: la petición sigue en la lista';
+  update public.pacientes set nombre_completo = 'GAVIOTA LUNA MARÍA' where id = pg_temp.id_de('a');
+  update public.cirugias set estado = 'programada' where id = pg_temp.id_de('a');
   update public.programaciones_quirofano set inicio = now() + interval '3 days', fin = now() + interval '73 hours' where id = pg_temp.id_de('a');
   set local session_replication_role = origin;
   update public.programaciones_quirofano set autorizacion = 'por_autorizar' where id = pg_temp.id_de('a');
