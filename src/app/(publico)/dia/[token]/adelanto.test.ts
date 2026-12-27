@@ -11,8 +11,7 @@ vi.mock("@/lib/servidor/quirofano/programacion-publica", () => ({
 import { GET } from "@/app/api/quirofano/dia/[token]/route";
 
 const TOKEN = "a".repeat(43);
-const APAGADO =
-  "La programación de ese día terminó o el enlace se apagó. Pide el nuevo a quien te lo compartió.";
+const APAGADO = "Pide el actual a quien te lo compartió.";
 
 /** La página sin su programa: solo corre el guion, con la respuesta de verdad del servidor. */
 function abrirSinPrograma(leer: () => Promise<Response>) {

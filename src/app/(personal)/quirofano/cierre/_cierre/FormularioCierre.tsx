@@ -60,7 +60,9 @@ import {
   faltaDeUsado,
   seDijo,
   type MaterialUsadoVista,
+  usadoVisto,
 } from "@/lib/material/usado";
+import { congelar } from "@/lib/dominio/guardado";
 import { buscarPiezasUsadas, guardarMaterialUsado } from "../../../_material/acciones";
 import { MaterialTrasCerrar } from "./MaterialTrasCerrar";
 import { PreguntasSale } from "./ComoSale";
@@ -203,6 +205,8 @@ export function FormularioCierre({
   const [inicialUsado] = useState(() => vistaUsado && borradorDeUsado(vistaUsado));
   const [borrador, setBorrador] = useState(inicialUsado);
   const claveUsado = useRef<string | null>(null);
+  // Lo anotado al abrir: si otra persona anotó otras piezas mientras tanto, se quedan las dos (1387).
+  const [vistoUsado] = useState(() => (vistaUsado ? congelar(usadoVisto(vistaUsado)) : undefined));
   const cambiar = (f: (x: EstadoCierre) => EstadoCierre) => {
     setError(null);
     setE(f);
@@ -218,6 +222,7 @@ export function FormularioCierre({
       cargaDeUsado(borrador),
       vistaUsado?.version ?? null,
       claveUsado.current,
+      vistoUsado,
     ).catch(siFallaLaAccion(SIN_CONEXION));
     return r.ok ? null : r.error;
   }
