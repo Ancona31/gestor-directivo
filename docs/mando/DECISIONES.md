@@ -5,6 +5,7 @@ La más nueva arriba. Solo escribe el PM. Si una cambia, no se borra: se marca �
 | Fecha | Decisión | A qué afecta |
 |---|---|---|
 | 26-dic-2026 | «como la fecha de los labs y la vpo y vpa es obligatoria quiero que al llenarla se palomee dicho estudio»: en el protocolo, al solicitar cirugía | Quirófano |
+| 26-dic-2026 | «Sí, con folio»: la queja de un paciente queda registrada con folio aunque no pase con el jefe, sin prometerle respuesta | Administrativo |
 | 26-dic-2026 | Lo de Administrativo que dijo primero «sí debe entrar en la cuestión de la construcción», junto con lo que se está terminando. El PM entiende: la agenda aprobada se construye ya, sin esperar la fase 3; turnos, canal y conflictos pasan antes por maqueta | Administrativo |
 | 26-dic-2026 | «Aprobar Excel»: la pantalla que enseña cómo se armaron las claves antes de confirmar un contrato (https://claude.ai/artifact/RVMjpATDrmzNDpjVrRsuAR) | Material |
 | 26-dic-2026 | «Ok, estoy de acuerdo contigo»: COCOIT sin módulo; un botón «Resumen del caso» en el paciente y la lista de quienes esperan cirugía y pasan de 80, 90 o 100 días | Administrativo |
