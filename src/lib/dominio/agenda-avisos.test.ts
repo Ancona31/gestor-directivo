@@ -158,6 +158,31 @@ describe("lo que hay por resolver", () => {
     );
   });
 
+  it("el suplente de fuera con cirugías en días que no suple a nadie", () => {
+    const de = (extra: Partial<AusenciaAgenda> = {}) => ({
+      ...ausencia("a", "Dra. Nora Ficción", HOY, "2026-12-30"),
+      suplente: { id: "x", nombre: "Dr. Suplente Prueba" },
+      ...extra,
+    });
+    const con = (a: AusenciaAgenda) => ({
+      ...calendario({
+        ausencias: [a],
+        cirugias: [cirugia("c1", "x", "2026-12-30"), cirugia("c2", "x", "2026-12-31")],
+      }),
+      deFuera: ["x"],
+    });
+    const c = con(de());
+    expect(textos(c)).toEqual([
+      expect.stringMatching(/ ya no tiene acceso y tiene cirugía el 31 dic$/),
+    ]);
+    expect(diaDelCalendario(c, TODAS_LAS_CAPAS, mirada(), "2026-12-30").alertas).toEqual([]);
+    expect(diaDelCalendario(c, TODAS_LAS_CAPAS, mirada(), "2026-12-31").alertas).toHaveLength(1);
+    // Se acortó la ausencia: también la del 30.
+    expect(textos(con(de({ hasta: "2026-12-29" })))[0]).toContain("2 cirugías el 30 y 31 dic");
+    expect(textos({ ...c, deFuera: [] })).toEqual([]);
+    expect(textos(c, mirada(HOY, false))).toEqual([]);
+  });
+
   it("a quien no es jefe no se le avisa nada", () => {
     const c = calendario({
       ausencias: [ausencia("a", "Dra. Nora Ficción", HOY, HOY)],
