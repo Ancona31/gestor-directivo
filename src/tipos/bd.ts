@@ -8628,6 +8628,12 @@ isOneToOne: false
       referencedRelation: "servicios"
       referencedColumns: ["id"]
     },{
+      foreignKeyName: "configuracion_historial_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    },{
       foreignKeyName: "configuracion_historial_unidad_id_fkey"
       columns: ["unidad_id"]
 isOneToOne: false
@@ -10754,11 +10760,11 @@ isOneToOne: false
                   }
                   Relationships: [
                     {
-      foreignKeyName: "mensajes_salientes_notificacion_id_fkey"
-      columns: ["notificacion_id"]
+      foreignKeyName: "mensajes_salientes_notificacion_id_servicio_id_fkey"
+      columns: ["notificacion_id","servicio_id"]
 isOneToOne: false
       referencedRelation: "notificaciones"
-      referencedColumns: ["id"]
+      referencedColumns: ["id","servicio_id"]
     },{
       foreignKeyName: "mensajes_salientes_servicio_id_fkey"
       columns: ["servicio_id"]
@@ -11392,17 +11398,11 @@ isOneToOne: false
                   }
                   Relationships: [
                     {
-      foreignKeyName: "notificaciones_destinatario_id_fkey"
-      columns: ["destinatario_id"]
+      foreignKeyName: "notificaciones_destinatario_id_unidad_id_fkey"
+      columns: ["destinatario_id","unidad_id"]
 isOneToOne: false
       referencedRelation: "personal"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "notificaciones_destinatario_id_fkey"
-      columns: ["destinatario_id"]
-isOneToOne: false
-      referencedRelation: "personal_lista"
-      referencedColumns: ["id"]
+      referencedColumns: ["id","unidad_id"]
     },{
       foreignKeyName: "notificaciones_servicio_id_fkey"
       columns: ["servicio_id"]
@@ -14136,6 +14136,12 @@ isOneToOne: false
       referencedRelation: "servicios"
       referencedColumns: ["id"]
     },{
+      foreignKeyName: "telegram_entrantes_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    },{
       foreignKeyName: "telegram_entrantes_unidad_id_fkey"
       columns: ["unidad_id"]
 isOneToOne: false
@@ -14156,17 +14162,11 @@ isOneToOne: false
                   }
                   Relationships: [
                     {
-      foreignKeyName: "telegram_vinculos_personal_id_fkey"
-      columns: ["personal_id"]
+      foreignKeyName: "telegram_vinculos_personal_id_unidad_id_fkey"
+      columns: ["personal_id","unidad_id"]
 isOneToOne: false
       referencedRelation: "personal"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "telegram_vinculos_personal_id_fkey"
-      columns: ["personal_id"]
-isOneToOne: false
-      referencedRelation: "personal_lista"
-      referencedColumns: ["id"]
+      referencedColumns: ["id","unidad_id"]
     },{
       foreignKeyName: "telegram_vinculos_servicio_id_fkey"
       columns: ["servicio_id"]
