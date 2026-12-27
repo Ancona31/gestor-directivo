@@ -239,6 +239,8 @@ begin
            'enlace', case when e.id is not null then jsonb_build_object('id', e.id, 'version_clave', e.version_clave) end)
          || case when v_choque then '{"choque": true}'::jsonb else '{}' end;
 end $$;
+comment on function app.fn_enlace_del_paciente(text, uuid, bytea, integer, uuid) is
+  'guardado: cambiar compara la dirección que se veía (p_visto) con la vigente; si ya es otra, no la toca.';
 
 -- ── El paciente ───────────────────────────────────────────────────────────────
 -- Cuenta una vez en esa clave y dice si todavía cabía. Interna.
@@ -337,6 +339,14 @@ begin
   return '{"estado": "listo"}';
 end $$;
 
+-- El turno en que va ese caso. Quien ya tenía uno abierto recibe el mismo, y ese ya enseña al jefe otro asunto: el caso se queda
+-- entonces sin turno, a la vista en su lista. Interna.
+create function app.atencion_turno_para(t public.turnos, p_persona uuid, p_motivo public.motivo_turno) returns uuid
+language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+  select t.id where not exists (select from public.atencion_casos c
+                                 where c.turno_id = t.id and c.servicio_id = t.servicio_id and (c.persona_id, c.motivo) <> (p_persona, p_motivo))
+$$;
+
 create function app.atencion_escribir(p_canal bytea, p_persona uuid, p_motivo public.motivo_turno, p_texto text, p_con_turno boolean) returns jsonb
 language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
 declare
@@ -363,7 +373,7 @@ begin
   if p_con_turno then
     begin
       t := app.tomar_turno(p.servicio_id, p.nss, p.curp, p.nombre, p_motivo, 'qr', false);
-      update public.atencion_casos c set turno_id = t.id where c.id = v_caso and c.servicio_id = p.servicio_id;
+      update public.atencion_casos c set turno_id = app.atencion_turno_para(t, p.id, p_motivo) where c.id = v_caso and c.servicio_id = p.servicio_id;
     exception when sqlstate 'GT001' or sqlstate 'GT002' then
       t := null;
     end;
@@ -470,6 +480,7 @@ end $$;
 -- ── Permisos ──────────────────────────────────────────────────────────────────
 revoke all on function app.atencion_caso_atendido(), app.atencion_enlace_de(bytea), app.atencion_persona_de(bytea, uuid), app.atencion_canal(bytea, text),
   app.atencion_canal_de_la_tele(bytea, integer, uuid, bytea), app.atencion_cabe(text, integer, interval),
+  app.atencion_turno_para(public.turnos, uuid, public.motivo_turno),
   app.atencion_entrar(bytea, text, text, text, text), app.atencion_inicio(bytea, uuid), app.atencion_contacto(bytea, uuid, text, text),
   app.atencion_escribir(bytea, uuid, public.motivo_turno, text, boolean), app.atencion_caso_json(public.atencion_casos),
   app.fn_contestar_caso(uuid, text, text, uuid), app.fn_respuestas_de_atencion(jsonb, jsonb, uuid),

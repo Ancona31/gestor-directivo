@@ -58,6 +58,22 @@ create policy atencion_comprobantes_leer_jefe on public.atencion_comprobantes fo
 call auditoria.activar('public.atencion_comprobantes');
 comment on table public.atencion_comprobantes is 'Comprobantes de incapacidad que hace el paciente para su médico. Solo los lee el jefe.';
 
+-- Al corregirlo puede cambiar de médico sin que el caso cambie: también tiene que verse en vivo.
+create trigger en_vivo after insert or update on public.atencion_comprobantes for each row execute function app.en_vivo_avisar('-');
+do $$
+declare
+  v text := pg_get_functiondef('app.en_vivo_version()'::regprocedure);
+  v_fin constant text := 'from public.atencion_personas x
+      where x.servicio_id = v_servicio)';
+begin
+  if position(v_fin in v) = 0 then
+    raise exception 'app.en_vivo_version ya no es la que se esperaba';
+  end if;
+  execute replace(v, v_fin, v_fin || ',
+    (select count(*) || ''.'' || coalesce(sum(hashtext(x.xmin::text)::bigint), 0) from public.atencion_comprobantes x
+      where x.servicio_id = v_servicio)');
+end $$;
+
 alter table public.atencion_casos alter column texto drop not null;
 alter table public.atencion_casos add column opcion text check (opcion in ('pago', 'error', 'dias', 'st2'));
 alter table public.atencion_casos add constraint atencion_casos_opcion check ((opcion is not null) = (motivo::text = 'incapacidad'));
@@ -140,7 +156,7 @@ begin
     return '{"estado": "listo", "turno": null}';
   end;
   insert into public.atencion_casos as c (unidad_id, servicio_id, persona_id, motivo, opcion, turno_id)
-  values (p.unidad_id, p.servicio_id, p.id, 'incapacidad', p_opcion, t.id)
+  values (p.unidad_id, p.servicio_id, p.id, 'incapacidad', p_opcion, app.atencion_turno_para(t, p.id, 'incapacidad'))
   on conflict (servicio_id, persona_id, motivo) where atendido_en is null and respondido_en is null
   do update set opcion = excluded.opcion, turno_id = excluded.turno_id, escrito_en = now();
   return jsonb_build_object('estado', 'listo', 'turno', t.numero);
@@ -205,7 +221,8 @@ begin
     $x$),
     ('app.atencion_caso_json(public.atencion_casos)', $x$'antes', (select$x$, $x$'opcion', c.opcion,
            'medico', (select m.nombre_completo from public.atencion_comprobantes x join public.personal m on m.id = x.medico_id and m.unidad_id = x.unidad_id
-                       where x.persona_id = c.persona_id and x.servicio_id = c.servicio_id and x.tipo = c.opcion order by x.anio desc, x.numero desc limit 1),
+                       where x.persona_id = c.persona_id and x.servicio_id = c.servicio_id and x.tipo = c.opcion
+                         and x.vence >= (now() at time zone app.zona_horaria_servicio(x.servicio_id))::date order by x.anio desc, x.numero desc limit 1),
            $x$),
     ('app.atencion_del_dia()', $x$'dias', (select$x$, $x$'textos', (select c.atencion_textos from public.configuracion_servicio c where c.servicio_id = j.servicio_id),
     $x$)) t(firma, antes_de, mas)
