@@ -215,7 +215,7 @@ export function Atencion({
         titulo={tocado ? tituloDe(tocado) : ""}
         justa
       >
-        {tocado ? ficha(tocado) : null}
+        {tocado && !ancha ? ficha(tocado) : null}
       </Hoja>
       <Contestar
         caso={contesta}
