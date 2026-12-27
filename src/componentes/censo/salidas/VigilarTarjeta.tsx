@@ -51,14 +51,24 @@ export function VigilarTarjeta({
   // Lo escrito que aún espera se guarda también si la tarjeta se va sin soltar el campo (Safari no lo
   // suelta al tocar «Siguiente»): siempre en este paciente.
   const porGuardar = useRef<(() => void) | null>(null);
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    const yaMismo = () => {
       if (temporizador.current) window.clearTimeout(temporizador.current);
       temporizador.current = null;
       porGuardar.current?.();
-    },
-    [],
-  );
+    };
+    // Al cambiar de app o cerrar la página no hay otro momento.
+    const alOcultarse = () => {
+      if (document.visibilityState === "hidden") yaMismo();
+    };
+    document.addEventListener("visibilitychange", alOcultarse);
+    window.addEventListener("pagehide", yaMismo);
+    return () => {
+      document.removeEventListener("visibilitychange", alOcultarse);
+      window.removeEventListener("pagehide", yaMismo);
+      yaMismo();
+    };
+  }, []);
 
   if (!editable) {
     if (!vigilarConAlgo(valor)) return null;
@@ -102,6 +112,9 @@ export function VigilarTarjeta({
   }
 
   const tocar = (s: string) => {
+    // Va con lo escrito hasta aquí: lo que esperaba guardarse llevaba las sugerencias de antes.
+    if (temporizador.current) window.clearTimeout(temporizador.current);
+    temporizador.current = null;
     const nuevas = alternarSugerencia(etiquetas, s);
     setEtiquetas(nuevas);
     void guardar({ etiquetas: nuevas, texto });

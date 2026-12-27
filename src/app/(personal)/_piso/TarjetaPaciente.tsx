@@ -320,13 +320,13 @@ function teclaPropia(t: HTMLElement | null): boolean {
 }
 
 /**
- * En la ficha de quien ya egresó, ni un botón, ni un enlace, ni Intro hacen nada; plegar sí. Las hojas
+ * En la ficha de quien ya egresó, ni un botón, ni un enlace, ni Intro hacen nada; plegar y copiar sí. Las hojas
  * que ya estaban abiertas encima se dejan cerrar.
  */
 function sinActuar(e: SyntheticEvent<HTMLElement>) {
   const t = e.target as HTMLElement;
   if (t.closest("dialog") !== e.currentTarget.closest("dialog")) return;
-  if (t.closest("[data-seccion-ficha] > h3 > button")) return;
+  if (t.closest("[data-seccion-ficha] > h3 > button, [data-solo-lee]")) return;
   e.preventDefault();
   e.stopPropagation();
 }

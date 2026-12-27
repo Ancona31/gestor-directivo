@@ -890,7 +890,12 @@ function PaseDeEstaVisita({
         />
       ) : null}
       {actual ? (
-        <HojaParaCuando abierto={paraCuando} alCerrar={() => setParaCuando(false)} p={actual} />
+        <HojaParaCuando
+          abierto={paraCuando}
+          alCerrar={() => setParaCuando(false)}
+          p={actual}
+          egresado={egresado}
+        />
       ) : null}
     </ProveedorEvidencia>
   );

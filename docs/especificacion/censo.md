@@ -226,7 +226,12 @@ Orden del pase: 1) programación quirúrgica del día; 2) pendientes del piso; 3
 
 Lo mismo fuera del pase:
 - **Censo del jefe:** «Agregar pendiente» se queda en el paciente con el que se abrió; si egresó, lo dice, no guarda y conserva lo escrito.
-- **Modo pendientes en computadora:** lo elegido va por paciente, no por lugar. Si otra persona lo cierra, Enter y N no hacen nada hasta escoger otro. Lo que acaba de cambiar solo no recibe toques por 0.45 s, también en el teléfono. Solo cuenta como propio lo que quedó guardado: cancelar «No ahora» o un guardado que falla no abre el paso al de otro paciente.
+- **Modo pendientes** (computadora, iPad y teléfono): lo elegido va por paciente, no por lugar. Una sola regla para todas las acciones:
+  - Si la acción no se completó (se canceló, no hubo red o la base la rechazó), lo elegido vuelve al mismo pendiente.
+  - Si lo elegido cambió sin que la persona lo tocara, el siguiente Enter, Espacio o toque no actúa hasta que ella elija: en teléfono e iPad, «Seguir con la 302»; en computadora, un renglón o las flechas.
+  - Su propio «Hecho» guardado sí avanza solo, igual que «Más tarde» y «No se pudo». Cuenta como propio lo que consta en la base, no lo que se tocó.
+- **En la lista de Pendientes y en el pase,** un pendiente que vuelve porque no se guardó recupera el foco del teclado, y los demás no reciben toques por 0.45 s.
+- **En la ficha del que egresó** se puede leer, plegar y copiar. «¿Para cuándo?» y «Diagnóstico», si ya estaban abiertas, lo dicen y no guardan; lo escrito sigue a la vista.
 - **Pendientes en teléfono:** quien entra o sale espera a que la tarjeta se detenga; al deslizar no se salta a nadie.
 - **Pendientes en iPad:** si la cama que se ve se queda sin pendientes por otra persona, el panel lo dice y no pasa a otra cama.
 - **«Qué vigilar» en la entrega:** lo escrito justo antes de «Siguiente» se guarda en su paciente.

@@ -48,9 +48,9 @@ import {
   RenglonCampo,
   TituloDeGrupo,
 } from "../_piso/AjustesDelPendiente";
-import { siguienteElegido, type Elegido, type Objetivo } from "@/lib/dominio/pendientera/elegido";
+import type { Objetivo, QuienMira } from "@/lib/dominio/pendientera/elegido";
 import { actosPropios } from "@/lib/dominio/pendientera/propio";
-import { useRecienCambio } from "./recien-cambio";
+import { useElegido, useRecorrida } from "./usar-elegido";
 import { esDeImagen, umbralEsperaCama } from "@/lib/dominio/censo";
 import { aplazarAccion, latidoModoAccion, tomarTandaAccion } from "./acciones";
 import { useDispositivo, usePantallaModo } from "./usar-modo";
@@ -226,20 +226,45 @@ function Modo({ censo, estado, prioritarios, nombre, version }: PropsModo) {
   const propuesta = cola[0] ?? null;
   const enCurso = pantalla?.enCurso?.actual ? pantalla.enCurso : null;
 
-  // Si lo que se ve cambió solo (otra persona lo cerró, egresó), el toque que ya venía no cuenta.
-  const actosDe = (id: string) => actosPropios(id, estado, piso.oculto, saltados);
-  const actosDeTodos = (ids: string[]) => Object.fromEntries(ids.map((id) => [id, actosDe(id)]));
-  const aLaVista = interrumpe
-    ? { clave: interrumpe.p.pendienteId, ids: [interrumpe.p.pendienteId] }
-    : enCurso?.actual
-      ? { clave: enCurso.actual.id, ids: [enCurso.actual.id] }
-      : propuesta
-        ? { clave: `tanda:${propuesta.clave}`, ids: propuesta.tareas.map((t) => t.id) }
-        : null;
-  const recienCambio = useRecienCambio(
-    aLaVista && { clave: aLaVista.clave, actos: actosDeTodos(aLaVista.ids) },
+  // Lo que hizo quien mira (`propio.ts`): dice si lo que se fue de la vista se fue por él.
+  const mias = (estado?.tomas ?? []).filter((t) => t.persona.id === estado?.yo);
+  const quien: QuienMira = {
+    actosDe: (id) => {
+      const no = prioritarios.activos.find((p) => p.pendienteId === id)?.noSePudo;
+      return [
+        ...actosPropios(id, estado, piso.oculto, saltados),
+        ...(no && no.por?.id === estado?.yo ? [`no_se_pudo:${no.en}`] : []),
+      ];
+    },
+    ultimaToma: mias.reduce((m, t) => (t.tomadaEn > m ? t.tomadaEn : m), ""),
+  };
+  const objetivo = (clave: string, xs: { id: string; estanciaId: string }[]): Objetivo => ({
+    clave,
+    pacientes: xs.map((x) => x.estanciaId),
+    actos: Object.fromEntries(xs.map((x) => [x.id, quien.actosDe(x.id)])),
+    tomadoEn: mias.find((t) => t.vigente && t.pendienteId === clave)?.tomadaEn ?? null,
+  });
+  const deTareas = (clave: string, ts: Tarea[]) =>
+    objetivo(
+      clave,
+      ts.map((t) => ({ id: t.id, estanciaId: t.paciente.estanciaId })),
+    );
+  const deTanda = (t: Tanda) => deTareas(`tanda:${t.clave}`, t.tareas);
+  // Teléfono e iPad: una cosa a la vez. La computadora escoge en su lista (`Mesa`).
+  const unaVez = useElegido(
+    interrumpe
+      ? [
+          objetivo(interrumpe.p.pendienteId, [
+            { id: interrumpe.p.pendienteId, estanciaId: interrumpe.p.estanciaId },
+          ]),
+        ]
+      : enCurso?.actual
+        ? [deTareas(enCurso.actual.id, [enCurso.actual])]
+        : propuesta
+          ? [deTanda(propuesta)]
+          : [],
+    quien,
     pantalla ? dispositivo : null,
-    actosDe,
   );
 
   if (!pantalla) {
@@ -253,7 +278,6 @@ function Modo({ censo, estado, prioritarios, nombre, version }: PropsModo) {
   }
 
   function empezar(t: Tanda) {
-    if (recienCambio()) return;
     const ids = t.tareas.flatMap((x) => (x.pendiente ? [x.pendiente.id] : []));
     if (!ids.length) {
       const a = accionDe(t.tareas[0]);
@@ -284,7 +308,6 @@ function Modo({ censo, estado, prioritarios, nombre, version }: PropsModo) {
   }
 
   function hacer(t: Tarea) {
-    if (recienCambio()) return;
     const a = accionDe(t);
     if (a.href) {
       router.push(a.href);
@@ -300,7 +323,6 @@ function Modo({ censo, estado, prioritarios, nombre, version }: PropsModo) {
   }
 
   function pedirNoAhora(tareas: Tarea[], titulo: string) {
-    if (recienCambio()) return;
     const pendientes = tareas.filter((x) => x.pendiente);
     if (!pendientes.length) {
       setSaltados(new Set([...saltados, ...tareas.map((x) => x.id)]));
@@ -320,6 +342,14 @@ function Modo({ censo, estado, prioritarios, nombre, version }: PropsModo) {
     hacer,
     pedirNoAhora,
     abrirTodos: () => setVerTodos(true),
+  };
+
+  const deUnaVez = {
+    ...comun,
+    empezar: (t: Tanda) => unaVez.listo() && empezar(t),
+    hacer: (t: Tarea) => unaVez.listo() && hacer(t),
+    pedirNoAhora: (ts: Tarea[], titulo: string) => unaVez.listo() && pedirNoAhora(ts, titulo),
+    alSeguir: unaVez.elegido.suelto ? () => unaVez.escoger(0) : undefined,
   };
 
   return (
@@ -350,7 +380,8 @@ function Modo({ censo, estado, prioritarios, nombre, version }: PropsModo) {
           />
           {interrumpe ? (
             <PantallaPrioritario
-              recienCambio={recienCambio}
+              listo={unaVez.listo}
+              alSeguir={deUnaVez.alSeguir}
               key={interrumpe.p.pendienteId}
               sel={interrumpe}
               ahora={ahora}
@@ -362,14 +393,14 @@ function Modo({ censo, estado, prioritarios, nombre, version }: PropsModo) {
               key={actual.id}
               t={actual}
               siguiente={tanda?.siguiente ?? null}
-              {...comun}
+              {...deUnaVez}
             />
           ) : propuesta ? (
             <PantallaPropuesta
               key={propuesta.clave}
               t={propuesta}
               despues={cola.slice(1, 3)}
-              {...comun}
+              {...deUnaVez}
             />
           ) : (
             <PantallaAlCorriente {...comun} />
@@ -393,7 +424,9 @@ function Modo({ censo, estado, prioritarios, nombre, version }: PropsModo) {
           {...comun}
           cola={cola}
           enCurso={tanda}
-          actosDe={actosDe}
+          quien={quien}
+          deTareas={deTareas}
+          deTanda={deTanda}
           prioritarios={visibles}
           alAbrirFicha={(e, p) => router.push(`/censo?paciente=${e}${p ? `&pendiente=${p}` : ""}`)}
         />
@@ -427,6 +460,8 @@ interface Comun {
   hacer: (t: Tarea) => void;
   pedirNoAhora: (ts: Tarea[], titulo: string) => void;
   abrirTodos: () => void;
+  /** Lo que se ve cambió solo: en vez de sus acciones, un botón para escogerlo. */
+  alSeguir?: () => void;
 }
 
 // ── Marco: encabezado del escritorio ────────────────────────────────────────────
@@ -587,6 +622,40 @@ function Pie({ children, nota }: { children: ReactNode; nota?: ReactNode }) {
   );
 }
 
+/** Cambió sin que la persona lo tocara: sus acciones esperan a que lo escoja (`pendientera/elegido`). */
+function SeguirCon({
+  que,
+  alSeguir,
+  compacto = false,
+}: {
+  que: string;
+  alSeguir: () => void;
+  compacto?: boolean;
+}) {
+  return (
+    <>
+      <p
+        role="status"
+        className={clases("text-subencabezado text-texto-secundario", !compacto && "text-center")}
+      >
+        Cambió mientras lo veías.
+      </p>
+      <Boton
+        {...(compacto ? { tamano: "compacto" } : { ancho: "completo", tamano: "grande" })}
+        variante="tintado"
+        onClick={alSeguir}
+        data-seguir-con=""
+      >
+        Seguir con {que}
+      </Boton>
+    </>
+  );
+}
+
+/** «la 302», o «esto» si son varios pacientes. */
+const conQuien = (ts: readonly Tarea[]) =>
+  new Set(ts.map((t) => t.paciente.estanciaId)).size === 1 ? conCama(ts[0]) : "esto";
+
 function lineaCompanero(c: CompaneroAhora, ahora: string): string | null {
   if (!c.titulo) return null;
   const lugar = c.dispositivo === "computadora" ? "en computadora" : "de recorrido";
@@ -603,6 +672,7 @@ function PantallaPropuesta({
   empezar,
   pedirNoAhora,
   abrirTodos,
+  alSeguir,
 }: Comun & { t: Tanda; despues: Tanda[] }) {
   const companero = pantalla.equipo.map((c) => lineaCompanero(c, ahora)).find(Boolean);
   return (
@@ -633,23 +703,29 @@ function PantallaPropuesta({
       ) : null}
       {companero ? <p className="text-subencabezado text-texto-secundario">{companero}</p> : null}
       <Pie nota={<BotonTodos alAbrir={abrirTodos} />}>
-        <Boton
-          ancho="completo"
-          tamano="grande"
-          onClick={() => empezar(t)}
-          cargando={ocupado}
-          data-empezar=""
-        >
-          Empezar
-        </Boton>
-        <Boton
-          ancho="completo"
-          variante="gris"
-          onClick={() => pedirNoAhora(t.tareas, t.titulo)}
-          data-no-ahora=""
-        >
-          No ahora
-        </Boton>
+        {alSeguir ? (
+          <SeguirCon que={conQuien(t.tareas)} alSeguir={alSeguir} />
+        ) : (
+          <>
+            <Boton
+              ancho="completo"
+              tamano="grande"
+              onClick={() => empezar(t)}
+              cargando={ocupado}
+              data-empezar=""
+            >
+              Empezar
+            </Boton>
+            <Boton
+              ancho="completo"
+              variante="gris"
+              onClick={() => pedirNoAhora(t.tareas, t.titulo)}
+              data-no-ahora=""
+            >
+              No ahora
+            </Boton>
+          </>
+        )}
       </Pie>
     </section>
   );
@@ -677,6 +753,7 @@ function PantallaTarea({
   hacer,
   pedirNoAhora,
   abrirTodos,
+  alSeguir,
 }: Comun & { t: Tarea; siguiente: Tarea | null }) {
   const a = accionDe(t);
   const p = t.pendiente;
@@ -717,24 +794,30 @@ function PantallaTarea({
           </span>
         }
       >
-        <Boton
-          ancho="completo"
-          tamano="grande"
-          icono={a.icono}
-          onClick={() => hacer(t)}
-          disabled={ocupado}
-          data-hacer=""
-        >
-          {a.texto}
-        </Boton>
-        <Boton
-          ancho="completo"
-          variante="gris"
-          onClick={() => pedirNoAhora([t], conCama(t))}
-          data-no-ahora=""
-        >
-          No ahora
-        </Boton>
+        {alSeguir ? (
+          <SeguirCon que={conCama(t)} alSeguir={alSeguir} />
+        ) : (
+          <>
+            <Boton
+              ancho="completo"
+              tamano="grande"
+              icono={a.icono}
+              onClick={() => hacer(t)}
+              disabled={ocupado}
+              data-hacer=""
+            >
+              {a.texto}
+            </Boton>
+            <Boton
+              ancho="completo"
+              variante="gris"
+              onClick={() => pedirNoAhora([t], conCama(t))}
+              data-no-ahora=""
+            >
+              No ahora
+            </Boton>
+          </>
+        )}
       </Pie>
       <span className="sr-only" aria-live="polite">
         {t.titulo} · {conCama(t)} · {hora(ahora)}
@@ -773,9 +856,11 @@ function PantallaPrioritario({
   ahora,
   enPausa,
   acciones,
-  recienCambio,
+  listo,
+  alSeguir,
 }: {
-  recienCambio: () => boolean;
+  listo: () => boolean;
+  alSeguir?: () => void;
   sel: NonNullable<ReturnType<typeof elQueSeMuestra>>;
   ahora: string;
   enPausa: PantallaModo["enCurso"];
@@ -819,14 +904,18 @@ function PantallaPrioritario({
         </p>
       ) : null}
       <Pie>
-        <div
-          onClickCapture={(e) => {
-            if (recienCambio()) e.stopPropagation();
-          }}
-          className="flex justify-center [&_[data-botones-prioritario]]:w-full [&_[data-botones-prioritario]]:flex-col [&_[data-botones-prioritario]>button]:w-full"
-        >
-          <BotonesPrioritario p={p} boton={boton} relleno acciones={acciones} />
-        </div>
+        {alSeguir ? (
+          <SeguirCon que={dondeEsta(p)} alSeguir={alSeguir} />
+        ) : (
+          <div
+            onClickCapture={(e) => {
+              if (!listo()) e.stopPropagation();
+            }}
+            className="flex justify-center [&_[data-botones-prioritario]]:w-full [&_[data-botones-prioritario]]:flex-col [&_[data-botones-prioritario]>button]:w-full"
+          >
+            <BotonesPrioritario p={p} boton={boton} relleno acciones={acciones} />
+          </div>
+        )}
       </Pie>
       {acciones.hoja}
     </section>
@@ -1039,11 +1128,7 @@ function HojaTodos({
   alEmpezar: (t: Tanda) => void;
 }) {
   // Los renglones se recorren si otra persona se lleva uno: igual que en la pantalla.
-  const recorridos = useRecienCambio(
-    { clave: cola.flatMap((t) => t.tareas.map((x) => x.id)).join(), actos: {} },
-    String(abierta),
-    () => [],
-  );
+  const recorridos = useRecorrida(cola.flatMap((t) => t.tareas.map((x) => x.id)).join());
   return (
     <Hoja
       abierto={abierta}
@@ -1206,10 +1291,14 @@ function Mesa({
   cola,
   enCurso,
   prioritarios,
-  actosDe,
+  quien,
+  deTareas,
+  deTanda,
   alAbrirFicha,
 }: Comun & {
-  actosDe: (pendienteId: string) => readonly string[];
+  quien: QuienMira;
+  deTareas: (clave: string, ts: Tarea[]) => Objetivo;
+  deTanda: (t: Tanda) => Objetivo;
   cola: Tanda[];
   enCurso: PantallaModo["enCurso"];
   prioritarios: LecturaPrioritarios;
@@ -1219,32 +1308,14 @@ function Mesa({
     (p) => (p.estado === "actual" || p.estado === "pendiente") && p.tarea,
   );
   const propuesta = enCurso ? null : (cola[0] ?? null);
-  // Lo elegido va por su id, nunca por su lugar. Si se va porque lo hizo quien mira, sigue el que
-  // toca; si lo cerró otra persona (o egresó), el teclado no hace nada hasta que se escoja otro.
-  const pasos: Objetivo[] = abiertos.map((p) => ({
-    clave: p.pendienteId,
-    pacientes: [p.tarea!.paciente.estanciaId],
-    actos: { [p.pendienteId]: actosDe(p.pendienteId) },
-  }));
-  if (propuesta)
-    pasos.push({
-      clave: `tanda:${propuesta.clave}`,
-      pacientes: propuesta.tareas.map((t) => t.paciente.estanciaId),
-      actos: Object.fromEntries(propuesta.tareas.map((t) => [t.id, actosDe(t.id)])),
-    });
-  const [elegido, setElegido] = useState<Elegido | null>(() =>
-    pasos[0] ? { ...pasos[0], lugar: 0, suelto: false } : null,
-  );
-  const vigente = siguienteElegido(elegido, pasos, actosDe);
-  if (vigente !== elegido) setElegido(vigente);
-  const suelto = vigente?.suelto ?? false;
-  const escoger = (n: number) => {
-    const o = pasos[n];
-    if (o) setElegido({ ...o, lugar: n, suelto: false });
-  };
+  const pasos: Objetivo[] = abiertos.map((p) => deTareas(p.pendienteId, [p.tarea!]));
+  if (propuesta) pasos.push(deTanda(propuesta));
+  const { elegido, escoger, listo } = useElegido(pasos, quien, "mesa");
+  const { suelto } = elegido;
   const sel = suelto
     ? null
-    : (abiertos.find((p) => p.pendienteId === vigente?.clave)?.tarea ?? null);
+    : (abiertos.find((p) => p.pendienteId === elegido.clave)?.tarea ?? null);
+  const movidos = useRecorrida(prioritarios.activos.map((p) => p.id).join());
   const sigue = enCurso ? cola : cola.slice(1);
 
   // Atajos: ↑ ↓ mover · Enter hacer · N no ahora (fuera de campos y de hojas abiertas).
@@ -1256,10 +1327,10 @@ function Mesa({
       if (destino?.closest("input,textarea,select,[contenteditable],dialog")) return;
       if (document.querySelector("dialog[open]")) return;
       if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-        if (!pasos.length || !vigente) return;
+        if (!pasos.length) return;
         e.preventDefault();
         if (suelto && e.repeat) return;
-        const n = vigente.lugar + (suelto ? 0 : e.key === "ArrowDown" ? 1 : -1);
+        const n = elegido.lugar + (suelto ? 0 : e.key === "ArrowDown" ? 1 : -1);
         escoger(Math.max(0, Math.min(pasos.length - 1, n)));
       } else if (e.repeat || suelto) {
         // Dejarla apretada no hace uno tras otro.
@@ -1267,10 +1338,12 @@ function Mesa({
       } else if (e.key === "Enter") {
         if (destino?.closest("button,a")) return;
         e.preventDefault();
+        if (!listo()) return;
         if (sel) hacer(sel);
         else if (propuesta) empezar(propuesta);
       } else if (e.key === "n" || e.key === "N") {
         e.preventDefault();
+        if (!listo()) return;
         if (sel) pedirNoAhora([sel], conCama(sel));
         else if (propuesta) pedirNoAhora(propuesta.tareas, propuesta.titulo);
       }
@@ -1282,7 +1355,14 @@ function Mesa({
   const accion = sel ? accionDe(sel) : null;
   return (
     <div className="flex flex-col gap-3 px-6 pb-6">
-      <FranjaPrioritarios lectura={prioritarios} ahora={ahora} alAbrirFicha={alAbrirFicha} />
+      <div
+        className="contents"
+        onClickCapture={(e) => {
+          if (movidos() && !(e.target as HTMLElement).closest("dialog")) e.stopPropagation();
+        }}
+      >
+        <FranjaPrioritarios lectura={prioritarios} ahora={ahora} alAbrirFicha={alAbrirFicha} />
+      </div>
       {/* Lo que el jefe o un médico de base le asignó (0595). */}
       <FranjaAsignados alAbrir={alAbrirFicha} />
       <div className="grid grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)_minmax(0,1fr)] items-start gap-3">
@@ -1313,7 +1393,7 @@ function Mesa({
                   <Boton
                     tamano="compacto"
                     icono={accion.icono}
-                    onClick={() => hacer(sel)}
+                    onClick={() => listo() && hacer(sel)}
                     disabled={ocupado}
                     data-hacer=""
                   >
@@ -1323,7 +1403,7 @@ function Mesa({
                   <Boton
                     tamano="compacto"
                     variante="gris"
-                    onClick={() => pedirNoAhora([sel], conCama(sel))}
+                    onClick={() => listo() && pedirNoAhora([sel], conCama(sel))}
                     data-no-ahora=""
                   >
                     No ahora{" "}
@@ -1348,30 +1428,35 @@ function Mesa({
                 {propuesta.donde}
               </span>
               <Porque razones={propuesta.razones} />
-              <div className="flex gap-2">
-                <Boton
-                  tamano="compacto"
-                  onClick={() => empezar(propuesta)}
-                  cargando={ocupado}
-                  data-empezar=""
-                >
-                  Empezar{" "}
-                  {suelto ? null : (
-                    <kbd className="rounded bg-white/25 px-1 text-[0.6875rem]">Enter</kbd>
-                  )}
-                </Boton>
-                <Boton
-                  tamano="compacto"
-                  variante="gris"
-                  onClick={() => pedirNoAhora(propuesta.tareas, propuesta.titulo)}
-                  data-no-ahora=""
-                >
-                  No ahora{" "}
-                  {suelto ? null : (
+              {suelto ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  <SeguirCon
+                    compacto
+                    que={conQuien(propuesta.tareas)}
+                    alSeguir={() => escoger(elegido.lugar)}
+                  />
+                </div>
+              ) : (
+                <div className="flex gap-2">
+                  <Boton
+                    tamano="compacto"
+                    onClick={() => listo() && empezar(propuesta)}
+                    cargando={ocupado}
+                    data-empezar=""
+                  >
+                    Empezar <kbd className="rounded bg-white/25 px-1 text-[0.6875rem]">Enter</kbd>
+                  </Boton>
+                  <Boton
+                    tamano="compacto"
+                    variante="gris"
+                    onClick={() => listo() && pedirNoAhora(propuesta.tareas, propuesta.titulo)}
+                    data-no-ahora=""
+                  >
+                    No ahora{" "}
                     <kbd className="rounded bg-relleno-fuerte px-1 text-[0.6875rem]">N</kbd>
-                  )}
-                </Boton>
-              </div>
+                  </Boton>
+                </div>
+              )}
             </div>
           ) : (
             <div className="flex flex-col gap-1 py-2" data-al-corriente="">

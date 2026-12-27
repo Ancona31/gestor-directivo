@@ -157,6 +157,42 @@ test("«Qué vigilar» escrito justo antes de «Siguiente» se guarda en su paci
     .toBe(`${graveId}|Hb de control a las 12`);
 });
 
+test("«Qué vigilar»: escribir y tocar una sugerencia enseguida guarda las dos; al cambiar de app, lo escrito", async ({
+  page,
+}) => {
+  const { s, grave, graveId } = await conUnGrave();
+  test.skip(!cierreAbiertoEnBD(s.servicioId), "La base está fuera del horario de la entrega");
+  await relojEnVentanaEntrega(page, s.servicioId);
+  await entrarComoResidente(page, s);
+  await page.goto("/hoy/entrega");
+  const tarjeta = actual(page).locator("[data-tarjeta-entrega]");
+  await expect(tarjeta).toContainText(grave);
+  const abrir = tarjeta.locator("[data-vigilar-abrir]");
+  await esperarHidratacion(abrir);
+  await abrir.click();
+  const guardado = () =>
+    psql(`select array_to_string(etiquetas, ',') || '|' || coalesce(texto, '')
+            from public.entrega_vigilar where estancia_id = '${uuid(graveId)}'`);
+  // Todo antes de 0.7 s y sin soltar el campo, como en Safari.
+  await tarjeta.locator("[data-vigilar-texto]").fill("Hb de control a las 12");
+  const sangrado = tarjeta.locator("[data-sugerencia-vigilar='Sangrado']");
+  await sangrado.evaluate((b: HTMLElement) => b.click());
+  await page.waitForTimeout(2_500);
+  expect(guardado()).toBe("Sangrado|Hb de control a las 12");
+  await expect(sangrado).toHaveAttribute("aria-pressed", "true");
+
+  // Con el reloj del aparato detenido, solo puede guardarlo el cambio de app.
+  await page.evaluate(() => {
+    window.setTimeout = (() => 0) as unknown as typeof window.setTimeout;
+  });
+  await tarjeta.locator("[data-vigilar-texto]").fill("Hb de control a las 18");
+  await page.evaluate(() => {
+    Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await expect.poll(guardado).toBe("Sangrado|Hb de control a las 18");
+});
+
 test("fuera del horario (04:30): se lee, con la última entrega; sin «Qué vigilar» ni «Entregar guardia»", async ({
   page,
 }) => {

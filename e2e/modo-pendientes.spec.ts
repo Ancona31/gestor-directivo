@@ -246,7 +246,8 @@ test("dos residentes a la vez: lo que toma uno sale de la propuesta del otro", a
     "Solicitar ambulancias (2) · 0 de 2",
   );
   // El otro empieza lo suyo: cada quien con su tanda.
-  // (Lo que acaba de cambiar solo no recibe toques por un instante: pedido 115.)
+  // Cambió sola: primero la escoge (pedido 115).
+  await e2.locator("[data-seguir-con]").click();
   await dos.waitForTimeout(600);
   await e2.locator("[data-caja=mio] [data-empezar]").click();
   await expect(e2.locator("[data-caja=mio]")).toContainText("Lo mío, en curso", {

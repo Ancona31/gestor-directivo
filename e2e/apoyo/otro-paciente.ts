@@ -1,0 +1,110 @@
+import { randomUUID } from "node:crypto";
+import { expect, type Browser, type Page } from "@playwright/test";
+import { nssFicticio } from "./censo";
+import { crearEnlacePersona, dispositivoDe, ipDePrueba, psql, sembrarJefatura } from "./supabase";
+
+/** Pedido 115: varios pacientes con lo mismo pendiente y otra persona que los egresa. Datos ficticios. */
+export const COMPUTADORA = { width: 1280, height: 860 };
+export const TELEFONO = { width: 390, height: 844 };
+export const IPAD = { width: 820, height: 1180 };
+
+/** Pacientes en 301, 302, 303…, cada uno con un solo pendiente abierto del mismo tipo. */
+export async function escenario(
+  tipo: string | string[],
+  texto?: string,
+  letras = "ABC",
+  pedido = false,
+) {
+  const s = Math.random().toString(16).slice(2, 8);
+  const otro = `Residente Dos ${s}`;
+  const j = await sembrarJefatura({
+    otrosResidentes: [{ nombre: otro, grado: "R1", guardia: "A" }],
+  });
+  const d = await dispositivoDe(j.servicioId, j.residente);
+  const otra = await dispositivoDe(j.servicioId, otro);
+  const pedir = async (de: typeof d, fn: string, args: object) => {
+    const r = await de.schema("app").rpc(fn as never, args as never);
+    if (r.error) throw new Error(`${fn}: ${r.error.message}`);
+    return r.data as unknown;
+  };
+  const pacientes: { id: string; nombre: string; pendiente: string }[] = [];
+  for (const [n, letra] of [...letras].entries()) {
+    const nombre = `Paciente Prueba ${letra} ${s}`;
+    const r = await pedir(d, "fn_ingresar_paciente", {
+      p_clave_idempotencia: randomUUID(),
+      p_nombre_completo: nombre,
+      p_via_ingreso: "urgencias",
+      p_nss: nssFicticio(),
+      p_agregado: "1M1968OR",
+      p_diagnostico_cie10: "S52.5",
+      p_diagnostico_texto: "Fractura de prueba",
+      p_lado: "izquierdo",
+      p_cama: `30${n + 1}`,
+      p_requiere_protocolo: false,
+      p_comorbilidades: [],
+      p_sin_alergias_conocidas: true,
+      p_anticoagulante: false,
+    });
+    const id = (r as { estancia_id: string }).estancia_id;
+    psql(`update public.pendientes set estado = 'cancelado', cerrado_en = now(), cierre_decision = 'no_aplica'
+           where estancia_id = '${id}' and estado = 'abierto'`);
+    const p = await pedir(d, "fn_crear_pendiente", {
+      p_estancia: id,
+      p_tipo: typeof tipo === "string" ? tipo : tipo[n],
+      ...(texto ? { p_descripcion: texto } : {}),
+    });
+    if (pedido) await pedir(d, "fn_pendiente_solicitar", { p_pendiente: (p as { id: string }).id });
+    pacientes.push({ id, nombre, pendiente: (p as { id: string }).id });
+  }
+  const egresar = (n: number) =>
+    pedir(otra, "fn_egresar_censo", {
+      p_estancia: pacientes[n].id,
+      p_tipo: "alta",
+      p_medio: "propios_medios",
+      p_pendientes: "no_aplican",
+    });
+  const resolver = (n: number) =>
+    pedir(otra, "fn_resolver_pendiente", { p_pendiente: pacientes[n].pendiente });
+  /** Quien mira ya los llevaba en una tanda. */
+  const tomarTodos = () =>
+    pedir(d, "fn_modo_tomar", {
+      p_pendientes: pacientes.map((p) => p.pendiente),
+      p_tanda: randomUUID(),
+    });
+  const estado = (n: number) =>
+    psql(`select estado from public.pendientes where id = '${pacientes[n].pendiente}'`);
+  /** Su estado, cuántas veces se dejó para más tarde y cuántas lo tomó alguien. */
+  const huella = (n: number) =>
+    psql(`select estado || '|' || (select count(*) from public.pendiente_aplazamientos where pendiente_id = p.id)
+                 || '|' || (select count(*) from public.pendiente_tomas where pendiente_id = p.id)
+            from public.pendientes p where id = '${pacientes[n].pendiente}'`);
+  /** Los abiertos del paciente, sin el sembrado. */
+  const agregados = (n: number) =>
+    psql(`select coalesce(string_agg(descripcion, ','), '') from public.pendientes
+           where estancia_id = '${pacientes[n].id}' and estado = 'abierto' and id <> '${pacientes[n].pendiente}'`);
+  return { j, pacientes, egresar, resolver, tomarTodos, estado, huella, agregados };
+}
+export type Escenario = Awaited<ReturnType<typeof escenario>>;
+
+export async function contexto(browser: Browser, viewport: { width: number; height: number }) {
+  const ctx = await browser.newContext({
+    viewport,
+    hasTouch: viewport !== COMPUTADORA,
+    isMobile: viewport === TELEFONO,
+    extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
+    serviceWorkers: "block",
+  });
+  const page = await ctx.newPage();
+  page.setDefaultTimeout(15_000);
+  return page;
+}
+export async function comoResidente(browser: Browser, e: Escenario, viewport = COMPUTADORA) {
+  const page = await contexto(browser, viewport);
+  await page.goto(`/e/${await crearEnlacePersona(e.j.servicioId, e.j.residente)}`);
+  await expect(page).toHaveURL(/\/(hoy|inicio)$/, { timeout: 20_000 });
+  return page;
+}
+export async function sinAviso(page: Page) {
+  const enterado = page.getByRole("button", { name: "Enterado" });
+  if (await enterado.isVisible().catch(() => false)) await enterado.click();
+}

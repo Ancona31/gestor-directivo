@@ -1419,6 +1419,7 @@ export function Ficha({
               icono="copiar"
               variante="tintado"
               ancho="completo"
+              data-solo-lee=""
               onClick={() => void copiar(textoCopia(p), "Datos del paciente copiados")}
             >
               Copiar datos
@@ -1503,6 +1504,7 @@ export function Ficha({
                   <button
                     type="button"
                     aria-label={`Copiar NSS ${p.paciente.nss}`}
+                    data-solo-lee=""
                     onClick={() =>
                       void copiar(p.paciente.nss_completo ?? p.paciente.nss!, "NSS copiado")
                     }
@@ -1935,7 +1937,7 @@ export function Ficha({
             }
           />
         ) : null}
-        {deAlta(p) ? <TarjetaDeAlta p={p} /> : null}
+        {deAlta(p) ? <TarjetaDeAlta p={p} egresado={egresado} /> : null}
         {p.manejo_conjunto ? <TarjetaManejoConjunto p={p} conjunto={p.manejo_conjunto} /> : null}
         <BloquePrioritarioFicha
           prioritarios={pendientes.flatMap((x) => (x.prioritario ? [x.prioritario] : []))}
@@ -1988,6 +1990,7 @@ export function Ficha({
           <button
             type="button"
             data-plegar-todo=""
+            data-solo-lee=""
             onClick={() => secciones.todas(false, clavesBloques)}
             className="boton-resorte h-8 rounded-full bg-acento-suave px-3 text-pie font-semibold text-acento"
           >
@@ -1996,6 +1999,7 @@ export function Ficha({
           <button
             type="button"
             data-abrir-todo=""
+            data-solo-lee=""
             onClick={() => secciones.todas(true, clavesBloques)}
             className="boton-resorte h-8 rounded-full bg-acento-suave px-3 text-pie font-semibold text-acento"
           >
@@ -2070,8 +2074,18 @@ export function Ficha({
         p={p}
         egresado={egresado}
       />
-      <CorregirDiagnostico abierto={modalDx} alCerrar={() => setModalDx(false)} p={p} />
-      <HojaParaCuando abierto={paraCuando} alCerrar={() => setParaCuando(false)} p={p} />
+      <CorregirDiagnostico
+        abierto={modalDx}
+        alCerrar={() => setModalDx(false)}
+        p={p}
+        egresado={egresado}
+      />
+      <HojaParaCuando
+        abierto={paraCuando}
+        alCerrar={() => setParaCuando(false)}
+        p={p}
+        egresado={egresado}
+      />
       {piso.esJefe ? (
         <>
           <Reasignar abierto={modalReasignar} alCerrar={() => setModalReasignar(false)} p={p} />

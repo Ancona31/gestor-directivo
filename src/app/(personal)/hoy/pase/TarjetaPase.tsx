@@ -578,7 +578,9 @@ export function TarjetaPase({
           </div>
         </div>
       )}
-      {dx ? <CorregirDiagnostico abierto={dx} alCerrar={() => setDx(false)} p={p} /> : null}
+      {dx ? (
+        <CorregirDiagnostico abierto={dx} alCerrar={() => setDx(false)} p={p} egresado={egresado} />
+      ) : null}
       {historico !== false ? (
         <HistoricoLaboratorios
           abierto

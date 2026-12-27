@@ -22,13 +22,19 @@ export const RECIEN_MOVIDO_MS = 450;
 
 const renglones = (raiz: HTMLElement | null) =>
   Array.from(raiz?.querySelectorAll<HTMLElement>("[data-vigente]") ?? []);
+/** En el escritorio el foco es del renglón (sus atajos); en lo demás, de su círculo. */
+const enfocable = (r: HTMLElement) =>
+  r.hasAttribute("tabindex")
+    ? r
+    : r.querySelector<HTMLElement>("[data-circulo], [data-abrir-pendiente], a, button");
 const VACIO: ReadonlySet<string> = new Set();
 
 /**
  * La lista de Pendientes y la del pase no se mueven bajo el dedo: lo hecho espera un momento donde estaba y, al irse, lo que
  * cambió de lugar no se puede tocar enseguida. El foco del teclado nunca se pierde: si se va el renglón o el botón
  * donde estaba, pasa a ese renglón o al que sigue. Si lo cerró otra persona (o egresó), solo a otro del mismo
- * paciente: la tecla que ya venía no puede caer en uno que nadie escogió. Dejar apretada una tecla no completa.
+ * paciente: la tecla que ya venía no puede caer en uno que nadie escogió. Si lo que hizo quien mira no se
+ * guardó, el pendiente vuelve y el foco con él. Dejar apretada una tecla no completa.
  */
 export function useSeAsienta(
   raiz: RefObject<HTMLElement | null>,
@@ -48,15 +54,20 @@ export function useSeAsienta(
   const [enSuLugar, setEnSuLugar] = useState<ReadonlySet<string>>(VACIO);
   const abiertos = pedidos.filter((p) => p.estado === "abierto").map((p) => p.id);
   const pacientes = pedidos.map((p) => p.estanciaId);
+  const cerrados = pedidos.filter((p) => p.estado !== "abierto").map((p) => p.id);
   const clave = abiertos.join();
-  const [antes, setAntes] = useState({ clave, abiertos, pacientes });
+  const [antes, setAntes] = useState({ clave, abiertos, cerrados, pacientes });
   const [deOtro, setDeOtro] = useState<ReadonlySet<string>>(VACIO);
   const [salieron, setSalieron] = useState(0);
+  const [volvieron, setVolvieron] = useState<{ ids: readonly string[] } | null>(null);
   if (antes.clave !== clave) {
-    setAntes({ clave, abiertos, pacientes });
+    setAntes({ clave, abiertos, cerrados, pacientes });
     const recien = pedidos.filter((p) => p.estado !== "abierto" && antes.abiertos.includes(p.id));
     const ajenos = antes.abiertos.filter((id) => !abiertos.includes(id) && !mio(id));
     if (ajenos.length) setDeOtro(new Set([...deOtro, ...ajenos]));
+    // No se guardó y vuelve a la lista: recorre a los demás.
+    const vuelven = abiertos.filter((id) => antes.cerrados.includes(id) && !enSuLugar.has(id));
+    if (vuelven.length) setVolvieron({ ids: vuelven });
     // Egresó o lo llevaron a otro servicio: su lugar lo toma otro en el acto. (Al deshacer, el mismo
     // pendiente vuelve con otro id: eso no mueve a nadie.)
     if (antes.pacientes.some((p) => !pacientes.includes(p))) setSalieron(salieron + 1);
@@ -84,6 +95,20 @@ export function useSeAsienta(
     };
   }, [salieron, raiz]);
 
+  useLayoutEffect(() => {
+    if (!volvieron) return;
+    movidos.current = {
+      ids: new Set(
+        renglones(raiz.current)
+          .map((r) => r.dataset.vigente!)
+          .filter((id) => !volvieron.ids.includes(id)),
+      ),
+      hasta: performance.now() + RECIEN_MOVIDO_MS,
+    };
+  }, [volvieron, raiz]);
+
+  /** El foco pasó de estos (hechos por quien mira) a `a`: si uno no se guardó, regresa a él. */
+  const pasado = useRef<{ de: string[]; a: string } | null>(null);
   // Solo el del teclado: tras un toque o un clic, mover el foco haría que Espacio completara al siguiente.
   const foco = useRef<{
     el: HTMLElement;
@@ -105,6 +130,18 @@ export function useSeAsienta(
         hasta: performance.now() + RECIEN_MOVIDO_MS,
       };
     }
+    const p = pasado.current;
+    if (p && volvieron) {
+      const activo = document.activeElement?.closest<HTMLElement>("[data-vigente]");
+      const vuelve = renglones(raiz.current).find(
+        (x) => volvieron.ids.includes(x.dataset.vigente!) && p.de.includes(x.dataset.vigente!),
+      );
+      if (vuelve && activo?.dataset.vigente === p.a) {
+        pasado.current = null;
+        enfocable(vuelve)?.focus({ preventScroll: true });
+        return;
+      }
+    }
     const f = foco.current;
     if (
       !f?.teclado ||
@@ -118,11 +155,14 @@ export function useSeAsienta(
     for (const id of [f.id, ...f.orden.slice(i + 1), ...f.orden.slice(0, i).reverse()]) {
       const r = ahi.find((x) => x.dataset.vigente === id && !x.closest("[data-cerrados]"));
       if (r && deOtro.has(f.id) && r.dataset.paciente !== f.paciente) continue;
-      // En el escritorio el foco es del renglón (sus atajos); en lo demás, de su círculo.
-      const a = r?.hasAttribute("tabindex")
-        ? r
-        : r?.querySelector<HTMLElement>("[data-circulo], [data-abrir-pendiente], a, button");
-      if (a) return a.focus({ preventScroll: true });
+      const a = r && enfocable(r);
+      if (!a) continue;
+      if (!deOtro.has(f.id) && id !== f.id)
+        pasado.current = {
+          de: [...(pasado.current?.a === f.id ? pasado.current.de : []), f.id],
+          a: id,
+        };
+      return a.focus({ preventScroll: true });
     }
     if (deOtro.has(f.id)) return;
     raiz.current?.querySelector<HTMLElement>("[data-plegados]")?.focus({ preventScroll: true });

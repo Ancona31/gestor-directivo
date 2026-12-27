@@ -222,7 +222,10 @@ test("computadora: egresan al paciente con «¿Para cuándo?» abierta; no inici
   await expect(hoja).toContainText(e.pacientes[2].nombre);
   await egresaOtraPersona(page, e, 2);
   await expect(hoja).toContainText(e.pacientes[2].nombre);
-  await hoja.getByRole("button", { name: /Hoy/ }).first().click();
+  await expect(hoja.locator("[data-ya-egreso]")).toContainText(yaEgreso(e, 2));
+  const dia = hoja.getByRole("button", { name: /Hoy/ }).first();
+  await expect(dia).toBeDisabled();
+  await dia.evaluate((b: HTMLElement) => b.click());
   await page.waitForTimeout(2_000);
   expect([1, 3, 4].map(e.base)).toEqual(antes);
   await page.context().close();
@@ -342,6 +345,56 @@ test("computadora: egresan al de la ficha abierta; lo dice, no actúa y lo escri
   await ficha.locator("[data-tarjeta-siguiente]").click();
   await expect(ficha.locator("[data-ya-egreso]")).toHaveCount(0);
   await expect(ficha.locator("[data-acciones-ficha]")).toBeVisible();
+  await page.context().close();
+});
+
+test("computadora: en la ficha del que egresó se pliega y se copia; no se corrige", async ({
+  browser,
+}) => {
+  const e = await escenario();
+  const page = await abrir(browser, e, "computadora", 2);
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await tarjeta(page).getByRole("button", { name: /ficha/i }).first().click();
+  const ficha = page.locator("dialog[data-tarjeta-paciente]");
+  await expect(ficha.locator("[data-acciones-ficha]")).toBeVisible();
+  await egresaOtraPersona(page, e, 2);
+  await expect(ficha.locator("[data-ya-egreso]")).toBeVisible();
+  const abiertas = () =>
+    ficha.locator('[data-seccion-ficha] > h3 > button[aria-expanded="true"]').count();
+  await ficha.locator("[data-plegar-todo]").click();
+  await expect.poll(abiertas).toBe(0);
+  await ficha.locator("[data-abrir-todo]").click();
+  await expect.poll(abiertas).toBeGreaterThan(3);
+  const copiado = () => page.evaluate(() => navigator.clipboard.readText());
+  await ficha.getByRole("button", { name: /^Copiar NSS/ }).click();
+  await expect.poll(copiado).toMatch(/^\d{10,11}/);
+  for (const nombre of ["Copiar datos del paciente", "Copiar datos"]) {
+    await page.evaluate(() => navigator.clipboard.writeText(""));
+    await ficha.getByRole("button", { name: nombre, exact: true }).click();
+    await expect.poll(copiado).toContain(e.pacientes[2].nombre);
+  }
+  await ficha.locator("[data-diagnostico]").click();
+  await page.waitForTimeout(500);
+  await expect(page.locator("dialog[open]")).toHaveCount(1);
+  await page.context().close();
+});
+
+test("computadora: egresan con «Diagnóstico» abierto; lo dice, no guarda y lo escrito sigue", async ({
+  browser,
+}) => {
+  const e = await escenario();
+  const page = await abrir(browser, e, "computadora", 2);
+  await tarjeta(page).getByRole("button", { name: /ficha/i }).first().click();
+  const ficha = page.locator("dialog[data-tarjeta-paciente]");
+  await ficha.locator("[data-diagnostico]").click();
+  const hoja = page.getByRole("dialog", { name: "Diagnóstico" });
+  const campo = hoja.getByRole("textbox").first();
+  await campo.fill("Fractura de prueba corregida");
+  await expect(hoja.getByRole("button", { name: "Guardar" })).toBeEnabled();
+  await egresaOtraPersona(page, e, 2);
+  await expect(hoja.locator("[data-ya-egreso]")).toContainText(yaEgreso(e, 2));
+  await expect(campo).toHaveValue("Fractura de prueba corregida");
+  await expect(hoja.getByRole("button", { name: "Guardar" })).toBeDisabled();
   await page.context().close();
 });
 
