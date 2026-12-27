@@ -13,6 +13,7 @@ import {
   Insignia,
 } from "@/componentes/ui";
 import {
+  empiezaEl,
   entraA,
   fechaCorta,
   terminoRotacion,
@@ -37,7 +38,11 @@ function subtitulo(p: PersonaFicha, hoy: string): string {
   if (p.finRotacion && terminoRotacion(p, hoy))
     return `Terminó su rotación el ${fechaCorta(p.finRotacion, Number(hoy.slice(0, 4)))}`;
   if (p.tipo === "residente")
-    return [p.grado ?? "Sin grado", p.guardia ? `guardia ${p.guardia.nombre}` : entraA(p, hoy)]
+    return [
+      p.grado ?? "Sin grado",
+      p.guardia ? `guardia ${p.guardia.nombre}` : entraA(p, hoy),
+      empiezaEl(p, hoy),
+    ]
       .filter(Boolean)
       .join(" · ");
   return p.turno ? TURNOS_LABORALES[p.turno as TurnoLaboral] : "Sin turno";

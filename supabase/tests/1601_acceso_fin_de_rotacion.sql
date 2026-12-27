@@ -128,6 +128,48 @@ begin
            and titulo like '%' || to_char(h + 3, 'DD/MM/YYYY')) = 1;
 end $$;
 
+-- ── Antes de su primer día ─────────────────────────────────────────────────────
+do $$
+declare
+  h date;
+  v_sesion constant uuid := pg_temp.k('c-res');
+begin
+  perform pg_temp.son_las('a', 23), pg_temp.son_las('b', 1);
+  h := pg_temp.hoy('a');
+  perform pg_temp.rota('a', h + 41, false), pg_temp.rota('b', pg_temp.hoy('b') + 40, false);
+  -- Al «a» le falta un día; el «b» empieza hoy.
+  assert app.sin_empezar(pg_temp.k('res-a1')) and not app.sin_empezar(pg_temp.k('res-b1')) and not app.sin_empezar(pg_temp.k('res-a2'));
+  assert (select app.estado_de_sesion(s) from public.sesiones_dispositivo s where s.id = v_sesion) = 'cerrada';
+  -- La sesión de un código no abre nada: solo crea su PIN y dice cuándo entra.
+  set local session_replication_role = replica;
+  update public.sesiones_dispositivo set origen = 'codigo' where id = v_sesion;
+  set local session_replication_role = origin;
+  delete from privado.pines where personal_id = pg_temp.k('res-a1');
+  set local role authenticated;
+  perform pg_temp.soy('res');
+  assert (select estado from app.fn_estado_sesion()) = 'por_empezar' and app.mi_primer_dia() = h + 1;
+  assert (app.sesion()).id is null and app.servicio_id() is null and not exists (select from app.contexto_acceso());
+  assert not exists (select from public.pacientes) and not exists (select from public.personal_lista);
+  perform app.fn_definir_pin(repeat('a', 64));
+  assert (app.sesion()).id is null, 'con su PIN tampoco entra todavía';
+  reset role;
+  assert exists (select from privado.pines where personal_id = pg_temp.k('res-a1'));
+  set local role authenticated;
+  perform pg_temp.soy('ana');
+  assert not pg_temp.en_lista(), 'no sale en la lista';
+  reset role;
+  assert (app.residente_activo(pg_temp.k('sa'), pg_temp.k('res-a1'))).id is null, 'ni se le asigna nada';
+  -- Llega su primer día.
+  update public.residentes set inicio_rotacion = h where personal_id = pg_temp.k('res-a1');
+  assert (select app.estado_de_sesion(s) from public.sesiones_dispositivo s where s.id = v_sesion) = 'vigente';
+  assert app.mi_primer_dia() is null;
+  assert (app.residente_activo(pg_temp.k('sa'), pg_temp.k('res-a1'))).id is not null;
+  set local role authenticated;
+  perform pg_temp.soy('ana');
+  assert pg_temp.en_lista();
+  reset role;
+end $$;
+
 -- ── Reactivar a la misma persona ───────────────────────────────────────────────
 do $$
 declare

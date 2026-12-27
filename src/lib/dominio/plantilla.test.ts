@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ZONA_HORARIA } from "./fechas";
 import {
   cuandoCierra,
+  empiezaEl,
   ordenConLoDeOtros,
   terminoRotacion,
   textoAusencia,
@@ -46,6 +47,13 @@ describe("fin de la rotación", () => {
     expect(terminoRotacion(p, "2026-12-30")).toBe(false);
     expect(terminoRotacion(p, "2026-12-31")).toBe(true);
     expect(terminoRotacion({ finRotacion: null }, "2026-12-31")).toBe(false);
+  });
+
+  it("antes de su primer día dice cuándo empieza, salvo que su guardia ya lo diga", () => {
+    const sin = { ...p, proximaGuardia: null };
+    expect(empiezaEl(sin, "2026-11-30")).toBe("empieza el 1 dic");
+    expect(empiezaEl(sin, "2026-12-01")).toBeNull();
+    expect(empiezaEl({ ...p, proximaGuardia: { nombre: "A" } }, "2026-11-30")).toBeNull();
   });
 
   it("dice el periodo con lo que se sabe de él", () => {

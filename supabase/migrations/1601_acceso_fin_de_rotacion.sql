@@ -4,6 +4,7 @@
 --
 -- · Su acceso termina al acabar su último día. Si ese día está de guardia, termina a la hora de corte de la entrega del día
 --   siguiente (09:00 de fábrica), para que alcance a entregarla.
+-- · Antes de su primer día no entra ni sale en la lista de nombres, y no se le asigna nada: solo puede crear su PIN.
 -- · Nada se escribe al terminar: la fecha manda en cada lectura, así que no depende de una tarea. Quien ya tenía la fecha
 --   vencida queda igual que quien termina hoy.
 -- · fn_reactivar_rotacion guarda el periodo anterior en rotaciones_residente, cierra su guardia de entonces y abre el nuevo;
@@ -54,6 +55,73 @@ begin
          and app.fin_de_acceso(s.personal_declarado_id) < app.hoy_del_servicio(s.servicio_id) then');
 end $$;
 
+-- Antes de su primer día (null: no tiene, o ya empezó).
+create function app.sin_empezar(persona uuid) returns boolean
+language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+  select coalesce((select r.inicio_rotacion > app.hoy_del_servicio(r.servicio_id)
+                     from public.residentes r where r.personal_id = persona), false)
+$$;
+revoke all on function app.sin_empezar(uuid) from public, anon, authenticated, service_role;
+
+-- Las mismas entradas que ya comparan el último día comparan también el primero. En entrar_con_pin es lo que sigue a un
+-- PIN correcto: los intentos y sus esperas no cambian. La sesión de un código queda «por_empezar»: no abre nada
+-- (app.sesion() solo da las vigentes) y fn_definir_pin es lo único que la admite.
+do $$
+declare
+  c record;
+  v text;
+begin
+  for c in select * from (values
+    ('app.entrar_con_pin(text, uuid, text, bytea, text, inet)',
+     'if not p.activo or (app.fin_de_acceso(p.id) is not null', 'if not p.activo or app.sin_empezar(p.id) or (app.fin_de_acceso(p.id) is not null'),
+    ('app.entrar_con_passkey(text, text, bigint, bytea, text, inet)',
+     'if not p.activo or (app.fin_de_acceso(p.id) is not null', 'if not p.activo or app.sin_empezar(p.id) or (app.fin_de_acceso(p.id) is not null'),
+    ('app.canjear_boleto(text, uuid, boolean, bytea)',
+     'if p.id is null or not p.activo', 'if p.id is null or not p.activo or (b.codigo_id is null and app.sin_empezar(p.id))'),
+    ('app.canjear_enlace(text, uuid, text, inet, uuid)',
+     'or (app.fin_de_acceso(persona.id) is not null', 'or app.sin_empezar(persona.id) or (app.fin_de_acceso(persona.id) is not null'),
+    ('app.fn_desbloquear_piso(uuid, text, text)',
+     'v_vigente := p.activo and (', 'v_vigente := p.activo and not app.sin_empezar(p.id) and ('),
+    ('app.buscar_en_piso(text)',
+     'and p.tipo in (''medico_base'', ''residente'')', 'and p.tipo in (''medico_base'', ''residente'') and not app.sin_empezar(p.id)'),
+    ('app.personal_para_piso()',
+     'and p.tipo in (''medico_base'', ''residente'')', 'and p.tipo in (''medico_base'', ''residente'') and not app.sin_empezar(p.id)'),
+    ('app.estado_de_sesion(public.sesiones_dispositivo)',
+     'if v_por_persona and s.recordado
+       and ultima < now() - make_interval(days => app.parametro_de(b, ''requiere_pin_dias'', 30))',
+     'if app.sin_empezar(s.personal_declarado_id) then
+      return case when s.origen = ''codigo'' then ''por_empezar'' else ''cerrada'' end;
+    end if;
+    if v_por_persona and s.recordado
+       and ultima < now() - make_interval(days => app.parametro_de(b, ''requiere_pin_dias'', 30))'),
+    ('app.fn_definir_pin(text)',
+     'if yo.id is null or not yo.nombre_fijo then',
+     'if yo.id is null then
+    select x.* into yo from public.sesiones_dispositivo x
+      join public.servicios sv on sv.id = x.servicio_id and sv.activo
+     where x.id = auth.uid() and app.estado_de_sesion(x) = ''por_empezar'';
+  end if;
+  if yo.id is null or not yo.nombre_fijo then')) z (funcion, antes, despues)
+  loop
+    v := pg_get_functiondef(c.funcion::regprocedure);
+    if (length(v) - length(replace(v, c.antes, ''))) / length(c.antes) <> 1 then
+      raise exception '% ya no es la que se esperaba', c.funcion;
+    end if;
+    execute replace(v, c.antes, c.despues);
+  end loop;
+end $$;
+
+-- El primer día de quien usa este equipo, para decirle cuándo entra (null si ya empezó).
+create function app.mi_primer_dia() returns date
+language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+  select r.inicio_rotacion
+    from public.sesiones_dispositivo x
+    join public.residentes r on r.personal_id = x.personal_declarado_id and r.servicio_id = x.servicio_id
+   where x.id = auth.uid() and app.estado_de_sesion(x) = 'por_empezar'
+$$;
+revoke all on function app.mi_primer_dia() from public, anon, authenticated, service_role;
+grant execute on function app.mi_primer_dia() to authenticated;
+
 -- El aviso de «termina el» dice siempre el último día de la rotación.
 do $$
 declare
@@ -91,6 +159,7 @@ language sql stable security definer set search_path = pg_catalog, public, pg_te
   select p.* from public.personal p
     left join public.residentes r on r.personal_id = p.id and r.servicio_id = p_servicio
    where p.id = p_persona and p.servicio_id = p_servicio and p.activo and p.tipo = 'residente'
+     and (r.inicio_rotacion is null or r.inicio_rotacion <= app.hoy_del_servicio(p_servicio))
      and (r.fin_rotacion is null or r.fin_rotacion >= app.dia_de_guardia_de(p_servicio, now())
           or (p.id = app.personal_actual() and app.fin_de_acceso(p.id) >= app.hoy_del_servicio(p_servicio)))
 $$;
@@ -119,6 +188,7 @@ select p.id, p.nombre_completo, p.tipo, r.grado, g.nombre as guardia
        and (r.fin_rotacion is null or r.fin_rotacion >= app.dia_de_guardia(now()))
      limit 1) g on true
  where p.activo
+   and (r.inicio_rotacion is null or r.inicio_rotacion <= (now() at time zone app.zona_horaria_sesion())::date)
    and (r.fin_rotacion is null
         or r.fin_rotacion >= (now() at time zone app.zona_horaria_sesion())::date
         or app.sigue_en_rotacion(p.id));

@@ -199,7 +199,7 @@ const columnas = (clase: ClasePlantilla, anio: number): ColumnaDatos<PersonaFich
         {
           clave: "guardia",
           titulo: "Guardia",
-          ancho: 150,
+          ancho: 210,
           valor: (p) => suGuardia(p, anio) ?? "Sin guardia",
           celda: (p) =>
             suGuardia(p, anio) ?? (

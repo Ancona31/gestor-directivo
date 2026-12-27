@@ -28,6 +28,7 @@ import { horaDe } from "@/lib/acceso/cuando";
 import { fechaHoraEn } from "@/lib/dominio/fechas";
 import {
   DIAS_SEMANA,
+  empiezaEl,
   entraA,
   fechaCorta,
   GRADOS,
@@ -338,6 +339,7 @@ export function FichaPersona({
               : [
                   p.grado ? `Residente ${p.grado}` : "Residente",
                   p.guardia ? `guardia ${p.guardia.nombre}` : entraA(p, hoy),
+                  empiezaEl(p, hoy),
                 ]
                   .filter(Boolean)
                   .join(" · ")}

@@ -171,6 +171,16 @@ export function entraA(
   return g ? `Entra a la ${g.nombre} ${aLasSiete(g.desde, hoy)}` : null;
 }
 
+/** «empieza el 5 ene»: aún no llega su primer día (antes no entra ni sale en la lista, 1601) y su guardia no lo dice ya. */
+export function empiezaEl(
+  p: { inicioRotacion: string | null; proximaGuardia: unknown },
+  hoy: string,
+): string | null {
+  return p.inicioRotacion && p.inicioRotacion > hoy && !p.proximaGuardia
+    ? `empieza el ${fechaCorta(p.inicioRotacion, Number(hoy.slice(0, 4)))}`
+    : null;
+}
+
 /** ¿Ya terminó su rotación? Sale solo de su guardia y no se cuenta; se le puede reactivar (1601). */
 export function terminoRotacion(p: { finRotacion: string | null }, hoy: string): boolean {
   return p.finRotacion !== null && p.finRotacion < hoy;

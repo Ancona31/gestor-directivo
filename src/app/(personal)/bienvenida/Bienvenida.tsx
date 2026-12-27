@@ -25,9 +25,10 @@ type Paso = (typeof PASOS)[number] | "despues";
  * - primer_ingreso: entró con el código de su hoja (o su PIN se apagó): PIN → foto → huella → listo.
  * - transicion: abrió su enlace de antes y aún no tiene PIN de 6: aviso → PIN → foto → huella → listo;
  *   al crear el PIN, el teléfono pasa al acceso nuevo (app.fn_migrar_mi_equipo).
+ * - por_empezar: ya creó su PIN y su primer día no llega: solo ve cuándo entra.
  * - foto: residente sin foto (se la quitaron o no la puso): solo «Tu foto» y a su pantalla.
  */
-export type ModoBienvenida = "primer_ingreso" | "transicion" | "foto";
+export type ModoBienvenida = "primer_ingreso" | "transicion" | "foto" | "por_empezar";
 
 export function Bienvenida({
   modo,
@@ -38,6 +39,7 @@ export function Bienvenida({
   tienePasskey,
   foto,
   enlacesHasta,
+  empieza = null,
   sinPiso = false,
 }: {
   modo: ModoBienvenida;
@@ -51,6 +53,8 @@ export function Bienvenida({
   foto: { obligatoria: boolean } | null;
   /** Transición: el día en que se apagan los enlaces (AAAA-MM-DD). */
   enlacesHasta?: string | null;
+  /** Su primer día (AAAA-MM-DD) si aún no llega: hasta entonces no entra. */
+  empieza?: string | null;
   /**
    * De la colegiada o un proveedor de material (0819): no usa Piso, así que su PIN no es «también
    * para la computadora del piso».
@@ -61,7 +65,13 @@ export function Bienvenida({
     ? "6 números. Con él entras en un equipo nuevo."
     : "6 números. Con él entras en un equipo nuevo y en la computadora del piso.";
   const [paso, setPaso] = useState<Paso>(
-    modo === "transicion" ? "aviso" : modo === "foto" ? "foto" : "crear",
+    modo === "transicion"
+      ? "aviso"
+      : modo === "foto"
+        ? "foto"
+        : modo === "por_empezar"
+          ? "listo"
+          : "crear",
   );
   const [disponible, setDisponible] = useState<boolean | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -252,16 +262,20 @@ export function Bienvenida({
             </h1>
             <p className="text-subencabezado text-pretty text-texto-secundario">
               {transicion ? "Ya no necesitas tu enlace. " : ""}
-              {recordado
+              {empieza
+                ? `Ya tienes tu PIN. Podrás entrar desde el ${diaCorto(empieza)}, tu primer día.`
+                : recordado
                 ? transicion
                   ? "Este teléfono queda recordado."
                   : "Este teléfono queda recordado. Mañana entras con un toque."
                 : "Al cerrar la app tendrás que volver a poner tu PIN."}
             </p>
           </div>
-          <Boton tamano="grande" ancho="completo" className="mt-auto" onClick={empezar}>
-            Empezar
-          </Boton>
+          {empieza ? null : (
+            <Boton tamano="grande" ancho="completo" className="mt-auto" onClick={empezar}>
+              Empezar
+            </Boton>
+          )}
         </>
       ) : null}
     </div>

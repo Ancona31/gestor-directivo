@@ -1530,6 +1530,8 @@ begin
     ('app.fn_autorizar_residente(uuid, text, uuid, date, date, jsonb)', '{authenticated}'),
     -- 1601 · Acceso: el fin de la rotación y reactivarla.
     ('app.cierre_de_rotacion(uuid)', '{}'),
+    ('app.sin_empezar(uuid)', '{}'),
+    ('app.mi_primer_dia()', '{authenticated}'),
     ('app.sigue_en_rotacion(uuid)', '{authenticated,service_role}'),
     ('app.rotaciones_del_servicio()', '{authenticated}'),
     ('app.rotacion_como_esta(residentes)', '{}'),
