@@ -7,7 +7,7 @@ import {
 import { esRobot, responder } from "../dia/leer";
 
 /**
- * Lo que pide la página pública de la colegiada (1489) mientras está abierta, sin sesión: la llave es el token,
+ * Lo que pide la página pública de la colegiada (1415) mientras está abierta, sin sesión: la llave es el token,
  * en el cuerpo para que no quede en los registros en cada pregunta. Solo lectura. A un robot, nada.
  *  - `programacion`: las semanas autorizadas que no han terminado, solo mientras el enlace abre;
  *  - `huella`: ¿sigue abriendo, y es lo que ya se enseña? Sin ningún dato; se pregunta cada pocos segundos.

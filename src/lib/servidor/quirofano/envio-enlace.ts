@@ -4,7 +4,7 @@ import { enlaceDelDia } from "@/lib/servidor/privilegiado/enlace-del-dia";
 
 /**
  * Tras «Cerrar colegiada» (lo llaman las dos acciones del cierre): el enlace público fijo de la colegiada
- * (1489; especificación §6.7) queda listo. Nace si nunca hubo; si el moderador lo apagó, sigue apagado. Devuelve
+ * (1415; especificación §6.7) queda listo. Nace si nunca hubo; si el moderador lo apagó, sigue apagado. Devuelve
  * cómo está para el resumen del cierre; null: no se pudo saber. Nunca tumba el cierre: si algo falla, el moderador
  * lo hace a mano en Configuración › Colegiada.
  *

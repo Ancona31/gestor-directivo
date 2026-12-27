@@ -302,7 +302,7 @@ export async function nombrarModerador(personaId: string, servicioId: string): P
 
 /**
  * Quita una membresía de moderador (el jefe titular del anfitrión no se quita). `enlace`: el público de la
- * colegiada que se tenía a la vista, si también se cambia (1489).
+ * colegiada que se tenía a la vista, si también se cambia (1415).
  */
 export async function quitarModerador(
   membresiaId: string,

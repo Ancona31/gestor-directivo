@@ -79,7 +79,7 @@ $$;
 -- sha256 del token, como lo calcula el servidor.
 create or replace function pg_temp.hash(token text) returns bytea
 language sql immutable as $$ select sha256(convert_to(token, 'UTF8')) $$;
--- El enlace fijo de la colegiada (1489), con lo que hay ahora a la vista.
+-- El enlace fijo de la colegiada (1415), con lo que hay ahora a la vista.
 create or replace function pg_temp.visto() returns privado.programacion_enlaces
 language sql stable security definer as $$
   select e from privado.programacion_enlaces e join public.personal p on p.unidad_id = e.unidad_id and p.auth_user_id = auth.uid()
@@ -488,7 +488,7 @@ declare
   t text := 'token-de-prueba-990-a';
 begin
   perform pg_temp.cuenta(pg_temp.u('f1'));
-  -- El enlace (1489: el mismo siempre) se puede crear antes del cierre: no muestra nada hasta cerrar.
+  -- El enlace (1415: el mismo siempre) se puede crear antes del cierre: no muestra nada hasta cerrar.
   e := pg_temp.enlace('compartir', '71', t);
   assert e -> 'enlace' ->> 'id' = pg_temp.u('71')::text and (e ->> 'envio_automatico')::boolean, e::text;
   -- Otra vez devuelve el mismo.
@@ -755,7 +755,7 @@ begin
   set local role service_role;
   assert app.programacion_publica(pg_temp.hash('token-de-prueba-990-b'), '198.51.100.9') = '{"estado": "no_disponible"}', 'apagado';
   reset role;
-  -- Freno: tras 20 enlaces que no sirven desde el mismo origen, espera (1489: el que existe, no).
+  -- Freno: tras 20 enlaces que no sirven desde el mismo origen, espera (1415: el que existe, no).
   for i in 1 .. 20 loop
     perform app.programacion_publica(pg_temp.hash('adivina-' || i), '203.0.113.5');
   end loop;
@@ -826,7 +826,7 @@ begin
   perform app.fn_quitar_persona_colegiada(pg_temp.id('pa'));
   d := app.directorio_colegiada();
   assert not exists (select from jsonb_array_elements(d -> 'personas') x where x ->> 'personal_id' = pg_temp.id('pa')::text);
-  -- Repetirlo (se perdió la respuesta) contesta igual (1489).
+  -- Repetirlo (se perdió la respuesta) contesta igual (1415).
   assert app.fn_quitar_persona_colegiada(pg_temp.id('pa')) = '{"ya_quitada": null}';
 end $$;
 reset role;

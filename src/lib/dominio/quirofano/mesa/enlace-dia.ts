@@ -1,7 +1,7 @@
 /**
  * La página pública de la programación quirúrgica (1394; maqueta aprobada por Ángel el 26-dic): lo que ve
  * quien abre la dirección, que es siempre la misma, y cómo va para el moderador (eso, igual para el enlace
- * semanal de la colegiada, 1489). Sin Next ni React.
+ * semanal de la colegiada, 1415). Sin Next ni React.
  *
  * Lo que sale es lo de la maqueta y nada más. La base ya no manda afiliación, agregado, edad, sexo,
  * diagnóstico ni códigos; `programacionDelDia` copia campo por campo, así que tampoco pasarían a la
@@ -19,7 +19,7 @@ export const esRutaDiaPublico = (ruta: string) =>
 
 /* ── Para el moderador ────────────────────────────────────────────────────── */
 
-/** Las dos direcciones fijas: la de la programación liberada (1394) y la semanal de la colegiada (1489). */
+/** Las dos direcciones fijas: la de la programación liberada (1394) y la semanal de la colegiada (1415). */
 export type QueEnlace = "programacion" | "colegiada";
 
 /** «Leer» no la crea; las demás la mueven. */

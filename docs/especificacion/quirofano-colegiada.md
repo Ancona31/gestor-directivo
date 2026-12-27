@@ -225,7 +225,7 @@ de cada día) y, opcional, la foto del acta firmada.
 
 ### 6.7 Enlace público de la programación (solo lectura)
 
-- **Siempre el mismo enlace y el mismo QR** (1489, 26-dic-2026), sin cuenta ni clave, con la misma pieza y
+- **Siempre el mismo enlace y el mismo QR** (1415, 26-dic-2026), sin cuenta ni clave, con la misma pieza y
   la misma hoja que el de la programación (1394). Enseña las semanas autorizadas que no han terminado;
   si hay más de una, abre la primera y se elige la otra. Antes del cierre dice «La colegiada de esta
   semana aún no está autorizada» y no muestra nada. Después muestra el tablero autorizado (semana y día) y

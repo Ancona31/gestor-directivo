@@ -45,7 +45,7 @@ const TEXTOS: Record<QueEnlace, { titulo: string; manda: string; nota: string; c
  * solo para moderadores. Se crea la primera vez que se abre. La app no la manda a nadie: la comparte la persona
  * desde su celular o la copia. Apagarla y encenderla no la cambia; solo «Cambiarlo por otro».
  *
- * `que`: la de la programación (1394) o la semanal de la colegiada (1489). `alCambiar`: cómo quedó, cada vez;
+ * `que`: la de la programación (1394) o la semanal de la colegiada (1415). `alCambiar`: cómo quedó, cada vez;
  * que no cambie entre dibujos.
  */
 export function HojaCompartir({

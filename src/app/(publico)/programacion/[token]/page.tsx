@@ -16,7 +16,7 @@ export const metadata: Metadata = {
 
 /**
  * Enlace público de la programación de la colegiada (E4C; especificación §6.7; maqueta quirofano-colegiada.html,
- * `vPub`), en una dirección que es siempre la misma (1489): sin cuenta ni clave, solo lectura. Enseña las semanas
+ * `vPub`), en una dirección que es siempre la misma (1415): sin cuenta ni clave, solo lectura. Enseña las semanas
  * autorizadas que no han terminado, con botón de copiar en cada dato, para capturar a mano en el sistema
  * institucional. Antes del cierre no muestra NADA («aún no está autorizada»); apagado, cambiado, ajeno o inventado
  * se ven igual. Los de una semana, repartidos antes, sirven hasta que termina.

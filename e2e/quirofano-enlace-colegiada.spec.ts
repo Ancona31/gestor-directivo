@@ -8,7 +8,7 @@ import { conRelojDeLaOficial, ponerHora } from "./apoyo/reloj-oficial";
 import { haySupabase, ipDePrueba, motivoSinSupabase, psql } from "./apoyo/supabase";
 
 /**
- * El enlace semanal de la colegiada (1489), siempre el mismo:
+ * El enlace semanal de la colegiada (1415), siempre el mismo:
  *  1. Antes del cierre no enseña nada; al autorizarse aparece solo, y la semana que termina deja de verse. Con dos
  *     semanas autorizadas abre la primera y se puede elegir la otra. Al taparse y volver, se sigue donde se estaba.
  *  2. Apagarlo y encenderlo no lo cambia; cambiarlo por otro, sí. La página abierta se tapa sola.

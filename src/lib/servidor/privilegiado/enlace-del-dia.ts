@@ -34,7 +34,7 @@ import { comoBytea, esFaltaDePimienta, pimientas } from "./pimienta";
 
 /**
  * Las direcciones públicas fijas: la de la programación (1394) y, para su moderador, también la semanal de la
- * colegiada (1489; lo que ve quien la abre está en enlace-colegiada.ts). Cada una con su prefijo: el token es HMAC-SHA256(pimienta del servidor,
+ * colegiada (1415; lo que ve quien la abre está en enlace-colegiada.ts). Cada una con su prefijo: el token es HMAC-SHA256(pimienta del servidor,
  * «argus:enlace-del-dia:<id>»), la base guarda SOLO su sha256 y un token de uno nunca abre el otro. Como
  * sale del id, el mismo enlace se puede volver a copiar cuando sea, también después de apagarlo y encenderlo.
  *
@@ -138,7 +138,7 @@ export async function enlaceDelDia(
 }
 
 /**
- * Quitar a una persona del directorio de la colegiada (1489) y, si se tenía a la vista el enlace y se pidió, cambiarlo
+ * Quitar a una persona del directorio de la colegiada (1415) y, si se tenía a la vista el enlace y se pidió, cambiarlo
  * por otro en el mismo guardado. PRIMERO la sesión del moderador; aquí no se usa la clave de servicio.
  */
 export async function quitarDeLaColegiada(

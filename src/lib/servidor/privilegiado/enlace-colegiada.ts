@@ -9,7 +9,7 @@ import { clientePrivilegiado } from "./cliente";
 import { comoBytea } from "./pimienta";
 
 /**
- * El enlace público de la colegiada (0993; siempre el mismo desde 1489; especificación §6.7), del lado de
+ * El enlace público de la colegiada (0993; siempre el mismo desde 1415; especificación §6.7), del lado de
  * quien lo abre. Lo del moderador, igual para los dos enlaces fijos, está en enlace-del-dia.ts.
  *
  * El token se deriva aquí: HMAC-SHA256(pimienta del servidor, «argus:enlace-colegiada:<id>») en

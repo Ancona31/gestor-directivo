@@ -1,4 +1,4 @@
--- 1489 · Quirófano: el enlace público de la colegiada es siempre el mismo (decidido por Ángel;
+-- 1415 · Quirófano: el enlace público de la colegiada es siempre el mismo (decidido por Ángel;
 -- docs/especificacion/quirofano-colegiada.md §6.7). Sustituye al enlace por ciclo de 0993 y 1007 con la pieza de 1394.
 --
 --  · privado.programacion_enlaces lleva los dos: `que` dice si es el de la programación o el de la colegiada. Uno vigente de
@@ -34,7 +34,7 @@ drop index privado.programacion_enlaces_vigente;
 create unique index programacion_enlaces_vigente on privado.programacion_enlaces (unidad_id, servicio_id, que)
   where cambiado_en is null;
 comment on table privado.programacion_enlaces is
-  'Las direcciones públicas fijas, una vigente de cada una por hospital: la programación liberada (1394) y la semana autorizada de la colegiada (1489). Solo la huella del token.';
+  'Las direcciones públicas fijas, una vigente de cada una por hospital: la programación liberada (1394) y la semana autorizada de la colegiada (1415). Solo la huella del token.';
 
 -- ── 2. Del moderador ───────────────────────────────────────────────────────────────────────────
 drop function app.enlace_publico_de(uuid);
@@ -242,7 +242,7 @@ language sql stable security definer set search_path = pg_catalog, public, pg_te
             from privado.oficial_enlaces d where d.token_hash = p_hash) e
 $$;
 
--- El enlace de la colegiada con esa huella y si hoy abre: el fijo (sin ciclo) o el de una semana, repartido antes de 1489.
+-- El enlace de la colegiada con esa huella y si hoy abre: el fijo (sin ciclo) o el de una semana, repartido antes de 1415.
 -- Sin renglón: nunca existió. Interna.
 create function app.colegiada_enlace_de(p_hash bytea)
 returns table (id uuid, unidad_id uuid, servicio_id uuid, ciclo_id uuid, abre boolean)

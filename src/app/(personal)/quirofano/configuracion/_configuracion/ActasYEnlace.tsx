@@ -8,7 +8,7 @@ import { EnlaceYActas } from "./EnlaceYActas";
 
 /**
  * Lo de E4C bajo el ciclo de la colegiada (Configuración › Colegiada y /colegiada): el enlace
- * público de la colegiada, que es siempre el mismo (1489; solo el moderador: a los demás no se les pinta), y las actas (solo moderadores: P4 cerró el permiso de cualquiera que vea la
+ * público de la colegiada, que es siempre el mismo (1415; solo el moderador: a los demás no se les pinta), y las actas (solo moderadores: P4 cerró el permiso de cualquiera que vea la
  * colegiada).
  */
 export async function ActasYEnlace({

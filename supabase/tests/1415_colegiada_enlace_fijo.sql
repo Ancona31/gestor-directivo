@@ -1,4 +1,4 @@
--- Prueba de 1489 (el enlace público de la colegiada es siempre el mismo): existe desde antes del cierre y no enseña nada; al
+-- Prueba de 1415 (el enlace público de la colegiada es siempre el mismo): existe desde antes del cierre y no enseña nada; al
 -- cerrar nace si nunca hubo, y apagado sigue apagado; enseña las semanas autorizadas que no han terminado, en la hora de la
 -- unidad; apagar y encender lo conserva; solo cambia al «cambiar» o al quitar a alguien, y el de antes no vuelve; los de una
 -- semana repartidos antes; dos moderadores y repetir sin respuesta; no abre lo de la programación (1394) ni al revés; freno y
@@ -42,8 +42,8 @@ $$;
 
 -- ── Datos ──────────────────────────────────────────────────────────────────────────────────────
 insert into public.unidades (id, nombre, zona_horaria) values
-  (pg_temp.u('a1'), 'Hospital de prueba A 1489', 'America/Mexico_City'),
-  (pg_temp.u('a2'), 'Hospital de prueba B 1489', 'America/Tijuana');
+  (pg_temp.u('a1'), 'Hospital de prueba A 1415', 'America/Mexico_City'),
+  (pg_temp.u('a2'), 'Hospital de prueba B 1415', 'America/Tijuana');
 insert into public.servicios (id, unidad_id, nombre, clave) values
   (pg_temp.u('b1'), pg_temp.u('a1'), 'Ortopedia A', 'ortopedia'),
   (pg_temp.u('b3'), pg_temp.u('a1'), 'Cirugía general A', 'cirugia-general'),
@@ -195,7 +195,7 @@ begin
   perform pg_temp.autorizar('10');
   assert pg_temp.huella('91') <> h, 'la página abierta se entera de que ya se autorizó';
   r := pg_temp.abrir('91');
-  assert pg_temp.ve('91') = '0' and r ->> 'unidad' = 'Hospital de prueba A 1489' and r ->> 'zona' = 'America/Mexico_City'
+  assert pg_temp.ve('91') = '0' and r ->> 'unidad' = 'Hospital de prueba A 1415' and r ->> 'zona' = 'America/Mexico_City'
          and r ->> 'huella' = pg_temp.huella('91') and r -> 'semanas' -> 0 ->> 'autorizada_por' = 'Jefe Ortopedia A', r::text;
   assert r::text !~ '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}', 'sin ids: ' || r::text;
 end $$;
@@ -392,7 +392,7 @@ do $$
 begin
   perform pg_temp.cuenta('f2');
   assert pg_temp.corto(pg_temp.con('al_cerrar', null, null, 'b1')) = 'b1 encendido 0', 'el que se apagó era de una semana que ya terminó';
-  assert pg_temp.abrir('b1') ->> 'unidad' = 'Hospital de prueba B 1489' and pg_temp.ve('b1') = '0';
+  assert pg_temp.abrir('b1') ->> 'unidad' = 'Hospital de prueba B 1415' and pg_temp.ve('b1') = '0';
   -- La medianoche es la de cada hospital: a las 00:30 de aquí, allá sigue siendo viernes.
   perform pg_temp.son(5, '00:30');
   assert pg_temp.ve('b1') = '0' and pg_temp.ve('9a') = '1';

@@ -70,7 +70,7 @@ export function BotonesEnlace({
 
 /**
  * El resumen al cerrar la colegiada: cuántas quedaron autorizadas y, si el enlace público está
- * encendido, «Copiar enlace» y «Compartir» ahí mismo. Es siempre el mismo (1489). Si el
+ * encendido, «Copiar enlace» y «Compartir» ahí mismo. Es siempre el mismo (1415). Si el
  * moderador lo apagó, cerrar no lo enciende (decidido por Ángel, 16-dic-2026): el resumen lo dice en una línea y ofrece «Encender enlace»; encendido, aparecen los dos botones.
  * Solo cierra el moderador, que es quien puede encenderlo (la base lo vuelve a comprobar).
  */

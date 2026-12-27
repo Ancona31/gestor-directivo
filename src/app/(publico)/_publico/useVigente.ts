@@ -57,7 +57,7 @@ export interface Vigencia<T> {
 
 /**
  * Lo que enseña un enlace público, solo mientras abre (la programación liberada, 1394, y la semanal de la
- * colegiada, 1489). Los datos no vienen en la página: se piden aparte y viven en memoria, así que al taparla
+ * colegiada, 1415). Los datos no vienen en la página: se piden aparte y viven en memoria, así que al taparla
  * salen también de su código.
  *  - al terminar lo que se enseña se tapa sola, aunque no haya red, y vuelve a leer;
  *  - a la vista, pregunta cada 20 segundos: si se apagó, se tapa; si hay algo nuevo, lo lee. Si en 2 minutos no

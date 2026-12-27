@@ -36,7 +36,7 @@ import "./personas.css";
  * Enlace público y actas de la colegiada (E4C; especificación §6.5–§6.7; maqueta
  * quirofano-colegiada.html, `cfgPub` y `vActa`).
  *
- *  - Enlace público (solo el moderador): siempre el mismo (1489); se comparte, se enciende o apaga y se
+ *  - Enlace público (solo el moderador): siempre el mismo (1415); se comparte, se enciende o apaga y se
  *    cambia en la misma hoja que la programación (`HojaCompartir`). Antes del cierre el enlace no muestra
  *    nada. La app solo comparte el enlace: no envía nada a PHEDS ni a ningún sistema del IMSS.
  *  - Actas: cada una se guardó tal como se generó al cerrar; se imprime y se firma a mano. El

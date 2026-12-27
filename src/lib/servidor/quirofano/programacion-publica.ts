@@ -22,7 +22,7 @@ import {
 } from "@/lib/servidor/privilegiado/enlace-del-dia";
 
 /**
- * Puerta de las pantallas a los enlaces públicos: el de la colegiada (1489) y el de la programación (1394). Lo privilegiado
+ * Puerta de las pantallas a los enlaces públicos: el de la colegiada (1415) y el de la programación (1394). Lo privilegiado
  * vive en privilegiado/enlace-colegiada.ts y privilegiado/enlace-del-dia.ts: allí se valida primero (la forma del token, o la sesión del
  * moderador) y solo entonces actúa la clave.
  */

@@ -1,5 +1,5 @@
 /**
- * Lo que la SESIÓN del moderador le pide a la base sobre las direcciones públicas fijas (1394 y 1489).
+ * Lo que la SESIÓN del moderador le pide a la base sobre las direcciones públicas fijas (1394 y 1415).
  * Lo usa privilegiado/enlace-del-dia.ts: la base comprueba que modera y toma la unidad de su sesión.
  */
 import type { ClienteSupabase } from "@/lib/datos/cookies";

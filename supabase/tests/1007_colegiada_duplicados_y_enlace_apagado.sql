@@ -193,7 +193,7 @@ begin
   end;
 end $$;
 
--- ── 2. Enlace apagado: desde 1489 lo prueba 1489_colegiada_enlace_fijo.sql ───────────────────────
+-- ── 2. Enlace apagado: desde 1415 lo prueba 1415_colegiada_enlace_fijo.sql ───────────────────────
 
 -- ── 3. La vecina ────────────────────────────────────────────────────────────────────────────────
 set local role authenticated;

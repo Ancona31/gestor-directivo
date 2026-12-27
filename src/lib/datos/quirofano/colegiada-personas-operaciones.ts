@@ -127,7 +127,7 @@ const loDelEnlace = (e: EnlacePorCambiar) =>
 
 /**
  * «Quitar»: deja de entrar a la colegiada; lo que hizo queda. Con `enlace`, en el mismo guardado se cambia por
- * otro el enlace que se tenía a la vista (1489). Repetirlo contesta como la primera vez.
+ * otro el enlace que se tenía a la vista (1415). Repetirlo contesta como la primera vez.
  */
 export async function quitarPersona(
   cliente: ClienteSupabase,
