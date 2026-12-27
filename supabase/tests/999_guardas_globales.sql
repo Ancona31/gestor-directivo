@@ -2163,6 +2163,7 @@ begin
     ('app.deshacer_visto(jsonb,boolean)', '{}'),
     ('app.programacion_fijar_hora(uuid,uuid,timestamp with time zone,uuid)', '{}'),
     ('app.lugar_ahora(programaciones_quirofano,jsonb)', '{}'),
+    ('app.aviso_se_queda(programaciones_quirofano,integer,jsonb)', '{}'),
     ('app.lugar_json(uuid,date,turno_quirurgico,integer,boolean)', '{}'),
     ('app.lugar_visto(jsonb)', '{}'),
     ('app.ms_turno_ordenado(uuid,uuid,uuid,date,turno_quirurgico)', '{}'),

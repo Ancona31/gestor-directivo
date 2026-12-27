@@ -43,6 +43,13 @@ begin
   assert r2 ->> 'programacion_id' = a::text, r2::text;
   execute pg_temp.pon('cx1', 1, 'matutino', 1, jsonb_build_object('lugar', r2)::text, 'c4') into r;
   assert pg_temp.esta(a) = '+1 matutino 1' and pg_temp.lugar(r #> '{antes,lugar}') = '+0 matutino 1' and pg_temp.vivas(pg_temp.t('cx1')) = 1, r::text;
+  assert r -> 'avisos' = '[]', 'mandó el mismo tiempo: ' || r;
+  -- En ese mismo lugar y con otro tiempo: se queda el que tenía, y se dice.
+  execute replace(pg_temp.pon('cx1', 1, 'matutino', 1, cola, 'c6'), 'false, 60', 'false, 90') into r;
+  assert r #>> '{avisos,0,texto}' = 'Se queda el tiempo de sala que ya tenía.' and r #>> '{quedo,tiempo}' = '60', r::text;
+  execute replace(replace(pg_temp.pon('cx1', 1, 'matutino', 1, cola, 'c7'), 'false, 60', 'false, 90'), 'p_festivo_ok => true',
+    $x$p_festivo_ok => true, p_codigos => '{"procedimiento_cie9": "47.09", "procedimiento_texto": "Otra", "diagnostico_cie10": "S72.1"}'$x$) into r;
+  assert r #>> '{avisos,0,texto}' = 'Se quedan la operación, el diagnóstico y el tiempo de sala que ya tenía.', r::text;
   -- Ana deshace haberla programado (la dejó en +0): no la quita. Repetir aquel guardado también lo dice.
   perform pg_temp.soy('ana');
   assert pg_temp.choca(pg_temp.pon('cx1', 0, 'matutino', 1, cola, 'c1')) = '+1 matutino 1|Beto' and pg_temp.esta(a) = '+1 matutino 1';

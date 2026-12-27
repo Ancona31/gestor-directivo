@@ -76,6 +76,23 @@ language sql stable set search_path = pg_catalog, public, pg_temp as $$
     from (select app.programacion_vista(p) -> 'lugar') v (lugar)
 $$;
 
+-- Lo que mandó quien la programa y no se pone, porque otra persona ya la programó con lo suyo: se dice, no se pierde callado.
+create function app.aviso_se_queda(p public.programaciones_quirofano, p_duracion_min integer, p_codigos jsonb default null)
+returns jsonb
+language sql stable set search_path = pg_catalog, public, pg_temp as $$
+  select case when cardinality(q.que) = 0 then '[]'::jsonb else jsonb_build_array(jsonb_build_object('clave', 'se_queda', 'texto',
+           case when cardinality(q.que) = 1 then 'Se queda ' else 'Se quedan ' end
+           || regexp_replace(array_to_string(q.que, ', '), ', ([^,]*)$', ' y \1') || ' que ya tenía.')) end
+    from (select array_remove(array[
+             case when o.op is not null and (o.op ->> 'codigo', o.op ->> 'texto')
+                         is distinct from (c.procedimiento_planeado_cie9, c.procedimiento_planeado_texto) then 'la operación' end,
+             case when nullif(btrim(p_codigos ->> 'diagnostico_cie10'), '') <> c.diagnostico_cie10 then 'el diagnóstico' end,
+             case when p_duracion_min <> p.duracion_min then 'el tiempo de sala' end], null)
+            from (select case when nullif(btrim(p_codigos ->> 'procedimiento_cie9'), '') is not null
+                              then app.operacion_capturada(p_codigos ->> 'procedimiento_cie9', p_codigos ->> 'procedimiento_texto') end) o (op)
+            left join public.cirugias c on c.id = p.cirugia_id and c.servicio_id = p.servicio_id) q (que)
+$$;
+
 -- La programación viva de una cirugía, un paciente de Piso o una pendiente de la colegiada (app.mesa_ref_normal). Con
 -- p_apartar espera a quien la esté programando en ese momento.
 create function app.programacion_de_ref(p_unidad uuid, p_tipo text, p_id uuid, p_apartar boolean)
@@ -240,7 +257,8 @@ end $$;
 revoke all on function app.lugar_json(uuid, date, public.turno_quirurgico, integer, boolean),
   app.deshacer_visto(jsonb, boolean), app.programacion_fijar_hora(uuid, uuid, timestamptz, uuid),
   app.programacion_vista(public.programaciones_quirofano), app.lugar_visto(jsonb),
-  app.lugar_ahora(public.programaciones_quirofano, jsonb), app.programacion_de_ref(uuid, text, uuid, boolean),
+  app.lugar_ahora(public.programaciones_quirofano, jsonb), app.aviso_se_queda(public.programaciones_quirofano, integer, jsonb),
+  app.programacion_de_ref(uuid, text, uuid, boolean),
   app.programacion_formar(uuid, uuid, uuid, date), app.programacion_viva(uuid, uuid, jsonb),
   app.programacion_repetida(uuid, uuid, jsonb, jsonb, jsonb) from public, anon, authenticated, service_role;
 
@@ -830,14 +848,14 @@ begin
     perform app.mesa_bloquear_turno(p_sala, p_fecha);
   end if;
   if viva.id is not null and app.programacion_vista(viva) -> 'lugar' = app.lugar_json(p_sala, p_fecha, p_turno, p_espacio, p_completo) then
-    return app.ms_respuesta(viva, '[]'::jsonb, true) || app.guardado_listo(p_clave,
+    return app.ms_respuesta(viva, app.aviso_se_queda(viva, p_duracion_min, p_codigos), true) || app.guardado_listo(p_clave,
       jsonb_build_object('programacion_id', viva.id, 'cambio', false, 'quedo', app.programacion_vista(viva)));
   end if;
   v_pres := app.ms_prestamo_en(v_unidad, p_sala, p_fecha, p_turno, case when coalesce(p_completo, false) then 1 else p_espacio end);
   if v_pres.id is not null then
     raise exception 'Ese espacio está prestado: recupéralo antes de programar ahí' using errcode = 'P0001', hint = 'prestado';
   end if;
-  dst := app.mesa_revisar_destino(v_unidad, p_sala, p_fecha, p_turno, p_espacio, p_completo, v_dur, viva.id, false, false);
+  dst := app.mesa_revisar_destino(v_unidad, p_sala, p_fecha, p_turno, p_espacio, p_completo, coalesce(viva.duracion_min, v_dur), viva.id, false, false);
   if v_protegido then
     v_ahora := app.lugar_ahora(viva, v_visto);
     if viva.id is not null and v_ahora -> 'lugar' <> v_visto -> 'lugar' then
@@ -852,7 +870,7 @@ begin
                                     app.programacion_vista(viva));
       perform app.guardado_listo(p_clave, jsonb_build_object('programacion_id', viva.id, 'cambio', true,
                                                              'antes', v_repetido -> 'antes', 'quedo', v_repetido -> 'quedo'));
-      return v_repetido;
+      return v_repetido || jsonb_build_object('avisos', (v_repetido -> 'avisos') || app.aviso_se_queda(viva, p_duracion_min, p_codigos));
     end if;
   end if;
   perform app.mesa_diferir();
@@ -945,12 +963,12 @@ begin
     -- Otra persona ya la reprogramó: en el mismo lugar, no hay nada que hacer; en otro, se dice dónde.
     viva := app.programacion_de_ref(v_unidad, 'cirugia', x.id, false);
     if viva.id is not null and app.programacion_vista(viva) -> 'lugar' = app.lugar_json(p_sala, p_fecha, p_turno, p_espacio, p_completo) then
-      return app.ms_respuesta(viva, '[]'::jsonb, true) || app.guardado_listo(p_clave,
+      return app.ms_respuesta(viva, app.aviso_se_queda(viva, p_duracion_min), true) || app.guardado_listo(p_clave,
         jsonb_build_object('programacion_id', viva.id, 'cambio', false, 'quedo', app.programacion_vista(viva)));
     end if;
     perform app.ms_validar_destino(c, p_sala, p_fecha, p_turno);
     perform app.mesa_revisar_destino(v_unidad, p_sala, p_fecha, p_turno, p_espacio, p_completo,
-                                     coalesce(p_duracion_min, viva.duracion_min), viva.id, false, false);
+                                     coalesce(viva.duracion_min, p_duracion_min), viva.id, false, false);
     v_ahora := app.lugar_ahora(viva, v_visto);
     if viva.id is not null and v_ahora -> 'lugar' <> v_visto -> 'lugar' then
       v_ahora := jsonb_set(v_ahora, '{lugar,programacion_id}', to_jsonb(viva.id));
@@ -964,7 +982,7 @@ begin
                                     app.programacion_vista(viva));
       perform app.guardado_listo(p_clave, jsonb_build_object('programacion_id', viva.id, 'cambio', true,
                                                              'antes', v_repetido -> 'antes', 'quedo', v_repetido -> 'quedo'));
-      return v_repetido;
+      return v_repetido || jsonb_build_object('avisos', (v_repetido -> 'avisos') || app.aviso_se_queda(viva, p_duracion_min));
     end if;
   end if;
   select * into s from public.cirugia_suspensiones y
