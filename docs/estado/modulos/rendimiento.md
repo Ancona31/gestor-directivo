@@ -84,8 +84,8 @@ RELEVO 27-dic-2026 (tarde; manda sobre lo de 12:15 que sigue abajo)
 - **339 (0bf70bebe), entregada: no pasa.** Tres medias con Piso: renglón que crece en el Pase; el toque propio se pierde hasta 0.45 s tras abrir la cola o girar el iPad; `impresion-fiable:194` y `:845` (12 de 12, probable misma causa, `BajoElDedo`). Con el sha nuevo repetir eso y que lo demás siga bien; evidencia en `r339c`.
 - **Completa programada 52124742527 (ace7595de), roja y ya reportada:** el 377 (Acceso) cambió nombre y puertos en `supabase/config.toml`; no corrió ninguna prueba de pantalla. Acceso debe regresarlos antes de otra completa. La programada sí sale, pero salió 7 h tarde. Lo corrige el 381 (4db6028b6), que ya revisé: pasa.
 - **No lanzar otra completa** hasta que el Project Manager avise que entraron el 364 y el 339; comprobar antes que `config.toml` ya tenga 54321 y 54322.
-- **364 (9ebc65e68), en prueba** con `a668e3a1589c2f86e`: repite mis tres puntos (pasaban en 1ad2bc406) y mide la lectura extra al guardar contra `develop`; avisar de la medición solo si pasa de su meta.
-- **376 (Base), a la mitad:** retomar con `a333601eb5979fb6a` sobre 13eaa2836 (rama `base/menor-programar-afinar-respaldo`) cuando el 339 suelte el equipo, y mandar el resto junto a Base. En 9325f3397 la grave quedó cerrada, 32 de 32.
+- **364 (9ebc65e68), entregada: pasa, ya unido** (también el 381). La lectura extra al guardar cuesta una ida y vuelta: 497 contra 346 ms con red de 150 ms. Para otra completa solo falta el 339 y el aviso del Project Manager.
+- **376 (Base), en prueba** con `a333601eb5979fb6a` sobre 13eaa2836 (rama `base/menor-programar-afinar-respaldo`, sin subir al PR). Base espera el resto junto. En 9325f3397 la grave quedó cerrada, 32 de 32. Después sigue Material (`r-material/PAUSA.md`).
 - **333, 359, 362, 365, 375, 377 y 379:** unidos.
 
 RELEVO 27-dic-2026 (12:15 UTC)
