@@ -720,7 +720,7 @@ end $$;
 select pg_temp.como('00000000-0000-0000-0000-0000000000d5');
 do $$
 begin
-  assert (select count(*) from public.estancias) = 0, 'un equipo sin persona (1611) no lee estancias';
+  assert (select count(*) from public.estancias) = 0, 'un equipo sin persona (1460) no lee estancias';
   assert (select count(*) from public.cirugias) = 0, 'ni cirugías';
   assert (select count(*) from public.incapacidades) = 0, 'quirófano no ve incapacidades';
   assert pg_temp.error_de($q$update public.estancias set cama = 'Q'$q$) like '42501:%';

@@ -107,7 +107,7 @@ begin
   assert app.ve_colegiada();
 end $$;
 
--- ── 2. No la leen: sin sesión, un equipo sin persona (1611), proveedor ──────────────────────────────────
+-- ── 2. No la leen: sin sesión, un equipo sin persona (1460), proveedor ──────────────────────────────────
 do $$
 declare
   r record;

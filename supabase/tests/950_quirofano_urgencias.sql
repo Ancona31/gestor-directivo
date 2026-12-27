@@ -18,6 +18,7 @@
 --    de A, ligables con el NSS de A, ligar con ids de A).
 -- Ninguna prueba depende de la hora del día: los instantes se arman en la zona de cada unidad.
 begin;
+\ir lib/sin_pantalla.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 

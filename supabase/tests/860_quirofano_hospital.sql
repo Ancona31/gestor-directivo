@@ -17,6 +17,7 @@
 -- 9. Huella y aviso en vivo.
 -- Ninguna prueba depende de la hora del día: las fechas salen de app.hoy_de_la_unidad.
 begin;
+\ir lib/sin_pantalla.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 

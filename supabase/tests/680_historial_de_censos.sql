@@ -37,7 +37,7 @@ $$;
 -- Lo que depende del instante de la lectura (no del servicio) se quita para comparar.
 create or replace function pg_temp.sin_instante(c jsonb) returns jsonb
 language sql as $$ select c - 'generado_en' $$;
--- Sin lo que es de quien lee (qué puede hacer y qué es suyo): la copia no es de nadie; el papel lo lee una persona (1611).
+-- Sin lo que es de quien lee (qué puede hacer y qué es suyo): la copia no es de nadie; el papel lo lee una persona (1460).
 create or replace function pg_temp.sin_lector(c jsonb) returns jsonb
 language sql as $$
   select regexp_replace((c #- '{prioritarios,avisos}')::text,

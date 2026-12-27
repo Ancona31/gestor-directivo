@@ -356,7 +356,7 @@ select pg_temp.debe_fallar(
   $q$select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000000e1')$q$,
   'B declara personal de A');
 
--- ── Equipos sin persona: kiosko (d3), pantalla (d4) y quirófano (d5) no leen ni escriben (1611) ─
+-- ── Equipos sin persona: kiosko (d3), pantalla (d4) y quirófano (d5) no leen ni escriben (1460) ─
 select pg_temp.como('00000000-0000-0000-0000-0000000000d3');
 do $$
 begin

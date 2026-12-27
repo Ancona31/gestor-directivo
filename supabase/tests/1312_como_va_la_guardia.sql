@@ -17,6 +17,7 @@
 --  9. La vecina no ve ni cuenta nada, ni el otro servicio del hospital; sin sesión, ceros.
 -- Vale a cualquier hora: todo se calcula de las 07:00 de cada unidad.
 begin;
+\ir lib/sin_pantalla.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 

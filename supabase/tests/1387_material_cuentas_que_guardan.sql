@@ -11,6 +11,7 @@
 -- Cada intento se deshace: todos parten de lo mismo. Todo inventado.
 begin;
 \ir lib/computadora_del_piso.sql
+\ir lib/sin_pantalla.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 set constraints public.avisar_cambio_proveedor deferred;
@@ -79,7 +80,7 @@ insert into public.suplencias_jefatura (unidad_id, servicio_id, personal_id, des
 -- Con su PIN en su teléfono. La sesión del proveedor y la de la colegiada las cambia de ámbito la propia base.
 select pg_temp.entra(x, x) from unnest(array['residente', 'residente2', 'medico', 'proveedor', 'proveedor2', 'proveedor_sin_empresa',
                                              'residente_b', 'proveedor_b']) x;
--- La computadora del piso (con y sin alguien adentro) y equipos sin persona (1611).
+-- La computadora del piso (con y sin alguien adentro) y equipos sin persona (1460).
 insert into privado.pines (personal_id, hash, actualizado_en)
   values (pg_temp.u('p-medico'), crypt('1234', gen_salt('bf', 4)), now());
 do $$

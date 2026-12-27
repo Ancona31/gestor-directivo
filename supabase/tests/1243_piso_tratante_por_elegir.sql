@@ -66,7 +66,7 @@ select pg_temp.u('d' || right(p.id::text, 2)), p.servicio_id, p.unidad_id,
        case p.tipo when 'proveedor' then 'proveedor' else 'personal' end::public.ambito_acceso, p.id, true, false, 'pin', true
   from public.personal p
  where p.id in (pg_temp.u('c01'), pg_temp.u('c04'), pg_temp.u('c05'), pg_temp.u('c06'), pg_temp.u('c11'), pg_temp.u('c14'));
--- d07: equipo de quirófano sin persona (1611). d08: la computadora del piso sin que entre nadie.
+-- d07: equipo de quirófano sin persona (1460). d08: la computadora del piso sin que entre nadie.
 create temp table tok as select pg_temp.enlace_sin_persona(pg_temp.u('bb1'), 'quirofano') as q,
                                 app.crear_enlace_piso(pg_temp.u('bb1')) as p;
 select (pg_temp.abrir_sin_persona((select q from tok), pg_temp.u('d07'), null, null)).id;

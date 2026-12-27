@@ -232,7 +232,7 @@ begin
   assert (pg_temp.s(pg_temp.u('d3'))).revocada_en is null, 'el piso no se revoca';
   assert (pg_temp.s(pg_temp.u('d3'))).personal_declarado_id is null, 'el piso queda sin nombre';
   assert app.estado_de_sesion(pg_temp.s(pg_temp.u('d3'))) = 'bloqueada', 'el piso queda bloqueado';
-  assert app.estado_de_sesion(pg_temp.s(pg_temp.u('d4'))) = 'cerrada', 'un equipo sin persona (1611) no abre';
+  assert app.estado_de_sesion(pg_temp.s(pg_temp.u('d4'))) = 'cerrada', 'un equipo sin persona (1460) no abre';
   assert (pg_temp.s(pg_temp.u('da'))).revocada_en is null and (pg_temp.s(pg_temp.u('d7'))).revocada_en is null,
     'nada de las vecinas';
   assert exists (select from public.eventos_acceso

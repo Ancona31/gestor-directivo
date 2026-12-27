@@ -336,7 +336,7 @@ end $$;
 select pg_temp.debe_fallar($q$select app.guardia_en(now())$q$, 'bloqueada de nuevo: sin guardia');
 reset role;
 
--- ── 7. Un equipo de quirófano sin persona (1611): nada ───────────────
+-- ── 7. Un equipo de quirófano sin persona (1460): nada ───────────────
 select pg_temp.como('00000000-0000-0000-0000-0000000270d5');
 set local role authenticated;
 do $$

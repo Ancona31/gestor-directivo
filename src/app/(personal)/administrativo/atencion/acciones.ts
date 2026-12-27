@@ -5,6 +5,9 @@ import { headers } from "next/headers";
 import { NO_SE_PUDO_COMPROBAR, SIN_COMPROBAR } from "@/lib/acceso/sin-comprobar";
 import {
   contestarCaso,
+  descartarQueja,
+  guardarAnuncio,
+  guardarAnuncioDelDia,
   guardarHorario,
   guardarRespuestas,
   guardarTextos,
@@ -18,11 +21,15 @@ import { comprobarJefe, type Resultado, type SesionJefe } from "@/lib/datos/jefa
 import { clienteServidor } from "@/lib/datos/servidor";
 import type {
   AccionTele,
+  DescartarQueja,
+  CambioDeAnuncio,
+  CambioDelDia,
   EnlaceDeLaTele,
   EnlaceDelPaciente,
   ParteDelHorario,
+  Quejas,
 } from "@/lib/dominio/atencion";
-import { enlaceDeLaTele, enlaceDelPaciente } from "@/lib/servidor/atencion";
+import { enlaceDeLaTele, enlaceDelPaciente, quejasDeOtroMes } from "@/lib/servidor/atencion";
 import { origenPublico } from "@/lib/servidor/origen";
 
 /** Atención a pacientes: cada acción arma la sesión del jefe, llama a su operación y refresca si hace falta. */
@@ -67,6 +74,14 @@ export async function direccionDelPaciente(
   return conJefe((s) => enlaceDelPaciente(s, accion, visto, origen));
 }
 
+export async function quejasDe(mes: string): Promise<Resultado<Quejas>> {
+  return conJefe((s) => quejasDeOtroMes(s, mes));
+}
+
+export async function descartar(d: DescartarQueja): Promise<Resultado> {
+  return conJefe((s) => descartarQueja(s, d));
+}
+
 export async function contestarPaciente(c: ContestarCaso): Promise<Resultado> {
   return conJefe((s) => contestarCaso(s, c));
 }
@@ -77,4 +92,12 @@ export async function guardarMisRespuestas(r: RespuestasDelJefe): Promise<Result
 
 export async function guardarTextosDeIncapacidad(t: TextosDelJefe): Promise<Resultado> {
   return conJefe((s) => guardarTextos(s, t));
+}
+
+export async function cambiarAnuncio(a: CambioDeAnuncio): Promise<Resultado> {
+  return conJefe((s) => guardarAnuncio(s, a));
+}
+
+export async function cambiarAnuncioDelDia(c: CambioDelDia): Promise<Resultado> {
+  return conJefe((s) => guardarAnuncioDelDia(s, c));
 }

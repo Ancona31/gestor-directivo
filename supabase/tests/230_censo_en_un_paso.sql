@@ -989,7 +989,7 @@ declare
   v_unidad uuid := (select s.unidad_id from public.servicios s where s.id = servicio);
 begin
   insert into auth.users (id, is_anonymous) values (v_disp, true);
-  -- Se usa el que haya de esa persona. Sin persona ya no hay enlaces vigentes (1611): ese equipo no lee nada.
+  -- Se usa el que haya de esa persona. Sin persona ya no hay enlaces vigentes (1460): ese equipo no lee nada.
   select x.id into v_enlace from privado.enlaces_acceso x
    where x.servicio_id = servicio and x.ambito = dispositivo.ambito and x.personal_id is not distinct from persona order by x.id limit 1;
   if not found then

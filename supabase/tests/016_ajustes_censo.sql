@@ -556,7 +556,7 @@ set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000000d4');
 do $$
 begin
-  -- 1611: un equipo de quirófano sin persona, no sabe ni quién está ausente.
+  -- 1460: un equipo de quirófano sin persona, no sabe ni quién está ausente.
   assert (select count(*) from public.ausentismos) = 0, 'quirófano no lee la fila';
   assert pg_temp.error_de('select app.ausentes(app.fecha_merida(now()), app.fecha_merida(now()))') like '42501:%', 'quirófano';
   assert (select count(*) from public.rol_tratante) = 0, 'quirófano no ve el puntero';

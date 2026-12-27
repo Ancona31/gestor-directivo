@@ -184,7 +184,7 @@ begin
             '00000000-0000-0000-0000-0000000000b2', 'rafi', 5)) > 0;
 end $$;
 
--- ── Equipos sin persona (1611): quirófano (d5), kiosko (d3) y pantalla (d4), nada ──
+-- ── Equipos sin persona (1460): quirófano (d5), kiosko (d3) y pantalla (d4), nada ──
 select pg_temp.como('00000000-0000-0000-0000-0000000000d5');
 do $$
 begin

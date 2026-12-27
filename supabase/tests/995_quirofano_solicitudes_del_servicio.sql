@@ -10,6 +10,7 @@
 -- 4. El rango de fechas (para paginar) y el rango no válido.
 -- Ninguna prueba depende de la hora del día: las fechas salen de app.hoy_de_la_unidad.
 begin;
+\ir lib/sin_pantalla.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 

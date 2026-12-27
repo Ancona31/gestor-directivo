@@ -7,6 +7,7 @@
 -- 4. La vecina: también se le exige; no puede poner a un cirujano de A ni cerrar las de A.
 -- 5. Una ya cerrada sin cirujano (de antes) se queda como está y se sigue leyendo.
 begin;
+\ir lib/sin_pantalla.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 

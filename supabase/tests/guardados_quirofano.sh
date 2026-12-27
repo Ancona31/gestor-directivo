@@ -79,9 +79,9 @@ TYO="$(servicio "servicio_argus_id = '$S'")"; URO="$(servicio "nombre ilike 'uro
 PROPIA="$(entra ana "app.fn_guardar_sala(null, '{\"nombre\":\"Propia\"}', null)")"
 SALA="$(entra ana "app.fn_guardar_sala(null, '{\"nombre\":\"Colegiada\"}', null)")"
 primero ana "app.fn_mesa_guardar_permitidos('$PROPIA', false, '[\"$TYO\"]')"
-# Martes con ese día y los dos siguientes sin festivo.
+# Martes con esa semana sin festivo.
 D="$(q -c "with h as (select app.lunes_de(app.hoy_de_la_unidad('$U')) + 15 + 7 * g as d from generate_series(0, 5) g)
-  select min(d) from h where not exists (select from app.festivos_de_unidad('$U', d, d + 2))")"
+  select min(d) from h where not exists (select from app.festivos_de_unidad('$U', d - 1, d + 3))")"
 version() { q -c "select version from public.$1 where id = '$2'"; }
 huella_vecina() {
   q -c "select md5(concat((select c::text from public.configuracion_servicio c where servicio_id = '$SV'),
@@ -93,7 +93,7 @@ VECINA="$(huella_vecina)"
 externa() { # nss, código, texto → cirugía de consulta externa lista para programar
   q <<SQL
 with p as (insert into public.pacientes (unidad_id, servicio_id, nss, agregado, nombre_completo)
-    values ('$U', '$S', '980120001$1', '1M1990OR', 'Externa Ficticia $1') returning id),
+    values ('$U', '$S', '98012000$(printf %02d "$1")', '1M1990OR', 'Externa Ficticia $1') returning id),
   c as (insert into public.cirugias (unidad_id, servicio_id, paciente_id, origen, procedimiento_planeado_cie9, procedimiento_planeado_texto,
       diagnostico_cie10, diagnostico_texto)
     select '$U', '$S', id, 'externa', $2, $3, 'S72.0', 'Fractura ficticia Garden IV' from p returning id)
@@ -156,20 +156,119 @@ a_la_vez "app.fn_ms_datos('$P', $V, null, null, 'De Ana', '$NOTA')" "app.fn_ms_d
 caso datos-a-la-vez-mismo "los dos cambian la nota en el mismo momento: queda la segunda" \
   "$([[ "$(<"$TMP/beto")" == "RECHAZO PT409"* ]] && datos "notas = 'De Ana'" || echo f)"
 
+# visto <programación>: lo que la pantalla sabe de su lugar. vtiempo: de su tiempo de sala.
+visto_lugar() {
+  q -c "select jsonb_build_object('colocada_en', colocada_en, 'lugar', jsonb_build_object('sala_id', sala_id, 'fecha', fecha,
+      'turno', turno, 'espacio', espacio, 'turno_completo', turno_completo)) from public.programaciones_quirofano where id = '$1'"
+}
+vtiempo() { q -c "select jsonb_build_object('tiempo', duracion_min) from public.programaciones_quirofano where id = '$1'"; }
+esta() { quedo "select $2 from public.programaciones_quirofano where id = '$1'"; }
+dia() { q -c "select '$D'::date + $1"; }
 P2="$(programar "${CX[4]}" "$D" 2)"; V="$(version programaciones_quirofano "$P")"; V2="$(version programaciones_quirofano "$P2")"
-primero ana "app.fn_ms_duracion('$P', $V, 90)"
-beto "app.fn_ms_mover('$P2', $V2, '$PROPIA', '$D', 'vespertino', 1::smallint)" >/dev/null
+VISTO="$(visto_lugar "$P2")"
+primero ana "app.fn_ms_duracion('$P', $V, 90, p_visto => '$(vtiempo "$P")')"
+beto "app.fn_ms_mover('$P2', $V2, '$PROPIA', '$D', 'vespertino', 1::smallint, p_visto => '$VISTO')" >/dev/null
 caso tiempo-y-mover "Ana cambia el tiempo de la 1.ª y a Beto se le rechaza mover la 2.ª" \
   "$(quedo "select (select duracion_min = 90 from public.programaciones_quirofano where id = '$P')
      and (select turno = 'vespertino' from public.programaciones_quirofano where id = '$P2')")"
+V="$(version programaciones_quirofano "$P")"; VISTO="$(visto_lugar "$P")"
+primero ana "app.fn_ms_duracion('$P', $V, 75, p_visto => '$(vtiempo "$P")')"
+beto "app.fn_ms_mover('$P', $V, '$PROPIA', '$D', 'vespertino', 2::smallint, p_visto => '$VISTO')" >/dev/null
+caso tiempo-y-mover-la-misma "Ana cambia el tiempo y a Beto se le rechaza mover la misma cirugía" \
+  "$(esta "$P" "duracion_min = 75 and turno = 'vespertino'")"
 
-dia() { q -c "select '$D'::date + $1"; }
 P="$(programar "${CX[5]}" "$(dia 1)" 1)"
-primero ana "app.fn_ms_mover('$P', null, '$PROPIA', '$(dia 1)', 'vespertino', 1::smallint)"
-primero beto "app.fn_ms_mover('$P', null, '$PROPIA', '$(dia 2)', 'matutino', 1::smallint, false, true)"
-ana "app.fn_ms_mover('$P', null, '$PROPIA', '$(dia 1)', 'matutino', 1::smallint, false, true)" >/dev/null
+primero ana "app.fn_ms_mover('$P', null, '$PROPIA', '$(dia 1)', 'vespertino', 1::smallint, p_visto => '$(visto_lugar "$P")')"
+DEJO="$(visto_lugar "$P")"
+primero beto "app.fn_ms_mover('$P', null, '$PROPIA', '$(dia 2)', 'matutino', 1::smallint, false, true, p_visto => '$DEJO')"
+ana "app.fn_ms_mover('$P', null, '$PROPIA', '$(dia 1)', 'matutino', 1::smallint, false, true, p_visto => '$DEJO')" >"$TMP/ana"
 caso mover-deshacer "Beto la pasó a otro día; Ana deshace su cambio y la regresa al primero" \
-  "$(quedo "select fecha = '$(dia 2)' from public.programaciones_quirofano where id = '$P'")"
+  "$([[ "$(<"$TMP/ana")" == "RECHAZO PT409: Alguien lo cambió"* ]] && esta "$P" "fecha = '$(dia 2)'" || echo f)"
+
+primero ana "app.fn_ms_duracion('$P', null, 90, p_visto => '$(vtiempo "$P")')"
+DEJO="$(vtiempo "$P")"
+primero beto "app.fn_ms_duracion('$P', null, 75, p_visto => '$DEJO')"
+ana "app.fn_ms_duracion('$P', null, 60, p_visto => '$DEJO')" >/dev/null
+caso tiempo-deshacer "Beto le puso otro tiempo; Ana deshace el suyo y vuelve al primero" "$(esta "$P" "duracion_min = 75")"
+
+P="$(programar "${CX[6]}" "$(dia -1)" 1)"; DEJO="$(visto_lugar "$P")"
+primero beto "app.fn_ms_mover('$P', null, '$PROPIA', '$(dia -1)', 'vespertino', 2::smallint, p_visto => '$DEJO')"
+ana "app.fn_ms_desprogramar('$P', null, p_visto => '$DEJO')" >/dev/null
+caso programar-deshacer "Beto ya la movió; Ana deshace haberla programado y se quita" "$(esta "$P" "liberada_en is null")"
+
+CLAVE="$(uuid)"
+primero ana "app.fn_ms_programar('cirugia', '${CX[7]}', '$PROPIA', '$(dia -1)', 'matutino', 1::smallint, false, 60, p_clave => '$CLAVE', p_visto => '{\"lugar\":null}')"
+R="$(ana "app.fn_ms_programar('cirugia', '${CX[7]}', '$PROPIA', '$(dia -1)', 'vespertino', 1::smallint, false, 60, p_clave => '$CLAVE', p_visto => '{\"lugar\":null}')")"
+caso programar-clave "la clave de un envío con otro lugar contesta «guardado» sin moverla" "$([[ "$R" == RECHAZO* ]] && echo t || echo f)"
+
+# Tres en un turno: Ana las reordena, Beto también, y Ana deshace.
+O=(); for n in 0 1 2; do O+=("$(programar "${CX[$n]}" "$(dia 3)" "$((n + 1))")"); done
+orden() { local IFS=,; q -c "select jsonb_agg(x) from unnest(string_to_array('$*', ',')) x"; }
+ordenar() { # visto, orden nuevo, arrastrada, versiones
+  echo "app.fn_ms_ordenar_turno('$PROPIA', '$(dia 3)', 'matutino', (select jsonb_agg(case when x = '\"${3:-}\"' then
+    jsonb_build_object('id', x, 'arrastrada', true) else x end) from jsonb_array_elements('$2') x), ${4:-null}, p_visto => '{\"orden\":$1}')"
+}
+van() { quedo "select jsonb_agg(id order by espacio) = '$1' from public.programaciones_quirofano
+  where sala_id = '$PROPIA' and fecha = '$(dia 3)' and turno = 'matutino' and liberada_en is null"; }
+X0="$(orden "${O[0]}" "${O[1]}" "${O[2]}")"; X1="$(orden "${O[2]}" "${O[0]}" "${O[1]}")"; X2="$(orden "${O[2]}" "${O[1]}" "${O[0]}")"
+X3="$(orden "${O[1]}" "${O[2]}" "${O[0]}")"
+primero ana "$(ordenar "$X0" "$X1" "${O[2]}")"
+primero beto "$(ordenar "$X1" "$X2" "${O[1]}")"
+ana "$(ordenar "$X1" "$X0")" >"$TMP/ana"
+caso ordenar-deshacer "Beto volvió a acomodar el turno; Ana deshace y se pierde lo de Beto" \
+  "$([[ "$(<"$TMP/ana")" == "RECHAZO PT409: Alguien lo cambió"* ]] && van "$X2" || echo f)"
+VERSIONES="$(q -c "select jsonb_object_agg(id, version) from public.programaciones_quirofano where id in ('${O[0]}', '${O[1]}', '${O[2]}')")"
+primero ana "app.fn_ms_duracion('${O[2]}', null, 75, p_visto => '{\"tiempo\":60}')"
+beto "$(ordenar "$X2" "$X3" "" "'$VERSIONES'")" >/dev/null
+caso tiempo-y-ordenar "Ana cambia el tiempo de una y a Beto se le rechaza acomodar el turno" "$(van "$X3")"
+a_la_vez "$(ordenar "$X3" "$X1" "${O[0]}")" "$(ordenar "$X3" "$X2" "${O[2]}")"
+caso ordenar-a-la-vez "los dos acomodan el turno en el mismo momento: queda el segundo" \
+  "$([[ "$(<"$TMP/beto")" == "RECHAZO PT409: Alguien lo cambió"* ]] && van "$X1" || echo f)"
+
+# En fila: con el día ocupado llega primero Beto y luego Ana; al soltarlo, ninguno debe quedarse esperando al otro.
+en_fila() { # día ocupado (y sala en $EN), sql de Beto, sql de Ana → lo que se les contestó, en $TMP/beto y $TMP/ana
+  local n quien=1
+  mkfifo "$TMP/ocupa"
+  q <"$TMP/ocupa" >/dev/null 2>&1 &
+  exec 7>"$TMP/ocupa"
+  echo "begin; select app.mesa_bloquear_turno('${EN:-$PROPIA}', '$1');" >&7
+  for _ in $(seq 100); do [[ "$(q -c "select count(*) from pg_locks where locktype = 'advisory' and granted
+      and database = (select oid from pg_database where datname = current_database())")" -gt 0 ]] && break; sleep 0.05; done
+  for persona in beto ana; do
+    PGAPPNAME="fila-${S:0:8}" "$persona" "$2" >"$TMP/$persona" &
+    for _ in $(seq 100); do
+      n="$(q -c "select count(*) from pg_stat_activity where application_name = 'fila-${S:0:8}' and wait_event_type = 'Lock'")"
+      [[ "$n" == "$quien" ]] && break
+      sleep 0.05
+    done
+    [[ "$n" == "$quien" ]] || { echo "  ✗ preparación: $persona no esperó"; exit 1; }
+    quien=2; shift
+  done
+  echo "commit;" >&7
+  exec 7>&-
+  wait
+  rm "$TMP/ocupa"
+}
+sin_cruzarse() { [[ "$(<"$TMP/beto")$(<"$TMP/ana")" != *RECHAZO* ]] && echo t || echo f; }
+a_mover() { # programación, día, turno, espacio
+  echo "app.fn_ms_mover('$1', null, '$PROPIA', '$2', '$3', $4::smallint, false, true, p_visto => '$(visto_lugar "$1")')"
+}
+LUN="$(dia -1)"; VIE="$(dia 3)"
+en_fila "$LUN" "app.fn_ms_prestar('$PROPIA', '$LUN', 'vespertino', false, null, 1, p_visto => '{\"prestado\":false}')" "$(a_mover "$P" "$LUN" matutino 2)"
+caso fila-prestar-y-mover "Beto presta un espacio y Ana mueve la de junto, a la vez: se esperan entre sí y uno falla" "$(sin_cruzarse)"
+primero ana "$(a_mover "$P" "$LUN" vespertino 2)"
+PRE="$(q -c "select id from public.mesa_prestamos where unidad_id = '$U' and recuperado_en is null")"
+en_fila "$LUN" "app.fn_ms_recuperar('$PRE', null, p_visto => '{\"prestado\":\"$PRE\"}')" "$(a_mover "$P" "$LUN" matutino 2)"
+caso fila-recuperar-y-mover "Beto recupera el espacio y Ana mueve la de junto, a la vez: uno falla" "$(sin_cruzarse)"
+en_fila "$VIE" "$(ordenar "$X1" "$X2" "${O[1]}")" "$(a_mover "${O[0]}" "$VIE" vespertino 1)"
+caso fila-ordenar-y-mover "Beto acomoda el turno y Ana saca una, a la vez: uno falla" "$(sin_cruzarse)"
+en_fila "$VIE" "app.fn_ms_duracion('${O[2]}', null, 90, p_visto => '{\"tiempo\":75}')" "$(a_mover "${O[1]}" "$VIE" vespertino 2)"
+caso fila-tiempo-y-mover "Beto cambia el tiempo de una y Ana mueve la de junto, a la vez: uno falla" "$(sin_cruzarse)"
+en_fila "$VIE" "$(a_mover "${O[2]}" "$LUN" vespertino 1)" "$(a_mover "$P" "$VIE" matutino 1)"
+caso fila-mover-cruzado "Beto pasa una del viernes al lunes y Ana una del lunes al viernes, a la vez: uno falla" "$(sin_cruzarse)"
+en_fila "$LUN" "$(a_mover "${O[2]}" "$VIE" matutino 2)" "$(a_mover "${O[2]}" "$LUN" matutino 2)"
+caso fila-mover-la-misma "los dos mueven la misma, a la vez: queda la segunda" \
+  "$([[ "$(<"$TMP/beto")" != RECHAZO* && "$(<"$TMP/ana")" == "RECHAZO PT409: Alguien lo cambió"* ]] && esta "${O[2]}" "fecha = '$VIE' and espacio = 2" || echo f)"
 
 vigencia() { q -c "select quirofano ->> 'vigencia_$1' from public.configuracion_servicio where servicio_id = '$S'"; }
 primero ana "app.fn_configurar_vigencias_externa(6, 3, 3, 20, null)"
@@ -432,6 +531,70 @@ primero beto "app.fn_quitar_foto_acta('$ACTA', '$VISTA')"
 primero beto "app.fn_poner_foto_acta('$ACTA', '$F3', '$SIN')"
 ana "app.fn_quitar_foto_acta('$ACTA', '$VISTA')" >/dev/null
 caso foto-acta-quitar "Ana quita la foto que veía y se va la que Beto puso después" "$(quedo_foto "'$F3'")"
+
+# La mesa: dos moderadores mueven las mismas, en otra semana que ya se reparte.
+DM="$(q -c "select app.lunes_de(app.hoy_de_la_unidad('$U')) + 51")"
+q >/dev/null <<SQL
+insert into public.colegiada_ciclos (unidad_id, servicio_id, junta_id, semana, rango, carga_desde, junta_en, limite_en)
+  select '$U', '$S', '$J', l, daterange(l, l + 7), now() - interval '1 hour', now() + interval '2 days', now() + interval '3 days'
+    from (select app.lunes_de('$DM')) x (l);
+SQL
+dm() { q -c "select '$DM'::date + $1"; }
+primero ana "app.fn_mesa_guardar_permitidos('$SALA', true, null)"
+MX=(); for n in 0 1 2; do MX+=("$(externa "$((n + 20))" "'47.09'" "'Operación ficticia de la mesa $n'")"); done
+apartar() { # cirugía, espacio → programación
+  entra ana "app.fn_mesa_apartar('cirugia', '$1', '$SALA', '$DM', 'matutino', $2::smallint, false, 60, p_visto => '{\"lugar\":null}') ->> 'programacion_id'"
+}
+P="$(apartar "${MX[0]}" 1)"; P2="$(apartar "${MX[1]}" 2)"
+V="$(version programaciones_quirofano "$P")"; V2="$(version programaciones_quirofano "$P2")"; VISTO="$(visto_lugar "$P2")"
+primero ana "app.fn_mesa_duracion('$P', $V, 90, p_visto => '$(vtiempo "$P")')"
+beto "app.fn_mesa_mover('$P2', $V2, '$SALA', '$DM', 'vespertino', 1::smallint, p_visto => '$VISTO')" >/dev/null
+caso mesa-tiempo-y-mover "Ana cambia el tiempo de la 1.ª y a Beto se le rechaza mover la 2.ª" \
+  "$([[ "$(esta "$P" "duracion_min = 90")" == t ]] && esta "$P2" "turno = 'vespertino'" || echo f)"
+V="$(version programaciones_quirofano "$P")"; VISTO="$(visto_lugar "$P")"
+primero ana "app.fn_mesa_duracion('$P', $V, 75, p_visto => '$(vtiempo "$P")')"
+beto "app.fn_mesa_liberar('$P', $V, p_visto => '$VISTO')" >/dev/null
+caso mesa-tiempo-y-liberar "Ana cambia el tiempo y a Beto se le rechaza regresarla a la cola" "$(esta "$P" "liberada_en is not null")"
+
+VISTO="$(visto_lugar "$P2")"
+primero ana "app.fn_mesa_mover('$P2', null, '$SALA', '$(dm 1)', 'matutino', 1::smallint, p_visto => '$VISTO')"
+DEJO="$(visto_lugar "$P2")"
+primero beto "app.fn_mesa_mover('$P2', null, '$SALA', '$(dm 1)', 'vespertino', 1::smallint, p_visto => '$DEJO')"
+ana "app.fn_mesa_mover('$P2', null, '$SALA', '$DM', 'vespertino', 1::smallint, p_visto => '$DEJO')" >"$TMP/ana"
+caso mesa-mover-deshacer "Beto ya la movió; Ana deshace su cambio y la regresa" \
+  "$([[ "$(<"$TMP/ana")" == "RECHAZO PT409: Alguien lo cambió"* ]] && esta "$P2" "fecha = '$(dm 1)' and turno = 'vespertino'" || echo f)"
+primero ana "app.fn_mesa_duracion('$P2', null, 90, p_visto => '$(vtiempo "$P2")')"
+primero beto "app.fn_mesa_duracion('$P2', null, 75, p_visto => '{\"tiempo\":90}')"
+ana "app.fn_mesa_duracion('$P2', null, 60, p_visto => '{\"tiempo\":90}')" >/dev/null
+caso mesa-tiempo-deshacer "Beto le puso otro tiempo; Ana deshace el suyo y vuelve al primero" "$(esta "$P2" "duracion_min = 75")"
+ana "app.fn_mesa_liberar('$P2', null, p_visto => '$DEJO')" >/dev/null
+caso mesa-apartar-deshacer "Beto ya la movió; Ana deshace haberla apartado y se quita" "$(esta "$P2" "liberada_en is null")"
+CLAVE="$(uuid)"
+otra_vez() { echo "app.fn_mesa_apartar('cirugia', '${MX[2]}', '$SALA', '$(dm 2)', '$1', 1::smallint, false, 60, p_clave => '$CLAVE', p_visto => '{\"lugar\":null}')"; }
+primero ana "$(otra_vez matutino)"
+caso mesa-apartar-clave "la clave de un envío con otro lugar contesta «guardado» sin moverla" "$([[ "$(ana "$(otra_vez vespertino)")" == RECHAZO* ]] && echo t || echo f)"
+
+# Las mismas carreras en la mesa: la 1 y la 2 en el matutino; Beto alarga, aparta o propone mientras Ana mueve la de junto.
+EN="$SALA"; MAR="$(dm 1)"
+R1="$(entra ana "app.fn_mesa_apartar('cirugia', '$(externa 30 "'47.09'" "'Ficticia'")', '$SALA', '$MAR', 'matutino', 1::smallint, false, 60) ->> 'programacion_id'")"
+R2="$(entra ana "app.fn_mesa_apartar('cirugia', '$(externa 31 "'47.09'" "'Ficticia'")', '$SALA', '$MAR', 'matutino', 2::smallint, false, 60) ->> 'programacion_id'")"
+mesa_mover() { # programación, día, turno, espacio
+  echo "app.fn_mesa_mover('$1', null, '$SALA', '$2', '$3', $4::smallint, p_visto => '$(visto_lugar "$1")')"
+}
+en_fila "$MAR" "app.fn_mesa_duracion('$R1', null, 90, p_visto => '{\"tiempo\":60}')" "$(mesa_mover "$R2" "$(dm 0)" vespertino 1)"
+caso mesa-fila-tiempo-y-mover "Beto cambia el tiempo de una y Ana mueve la de junto, a la vez: uno falla" "$(sin_cruzarse)"
+primero ana "$(mesa_mover "$R2" "$MAR" matutino 2)"
+en_fila "$MAR" "app.fn_mesa_liberar('$R1', null, p_visto => '$(visto_lugar "$R1")')" "$(mesa_mover "$R2" "$MAR" vespertino 2)"
+caso mesa-fila-liberar-y-mover "Beto regresa una a la cola y Ana mueve la de junto, a la vez: uno falla" "$(sin_cruzarse)"
+propuesta() { # cirugía, día
+  echo "jsonb_build_object('ref_tipo', 'cirugia', 'ref_id', '$1', 'sala_id', '$SALA', 'fecha', '$2', 'turno', 'matutino',
+    'espacio', 2, 'duracion_min', 60, 'visto', '{\"lugar\":null}'::jsonb)"
+}
+L1="$(externa 32 "'47.09'" "'Ficticia'")"; L2="$(externa 33 "'47.09'" "'Ficticia'")"
+en_fila "$MAR" "app.fn_mesa_apartar_lote(jsonb_build_array($(propuesta "$L1" "$MAR"), $(propuesta "$L2" "$(dm 2)")))" \
+  "app.fn_mesa_apartar_lote(jsonb_build_array($(propuesta "$L2" "$(dm 2)"), $(propuesta "$L1" "$MAR")))"
+caso mesa-fila-propuestas "los dos proponen las mismas dos, en otro orden: se esperan entre sí, o se apartan dos veces" \
+  "$([[ "$(<"$TMP/beto")$(<"$TMP/ana")" != *RECHAZO* ]] && quedo "select count(*) = 2 from public.programaciones_quirofano where cirugia_id in ('$L1', '$L2') and liberada_en is null" || echo f)"
 
 caso vecina-intacta "los guardados tocaron al hospital vecino" "$([[ "$(huella_vecina)" == "$VECINA" ]] && echo t || echo f)"
 

@@ -19,6 +19,7 @@ import {
   type Jefatura,
   publicarAlLiberar,
 } from "./apoyo/supabase";
+import { porDentro } from "./apoyo/por-dentro";
 
 /**
  * Día de quirófano (Q3A): publicar la programación de mañana y sus impresos, con datos reales.
@@ -139,16 +140,15 @@ async function sembrar(): Promise<Escenario> {
     const { data: inicio } = await jefe
       .schema("app")
       .rpc("instante_quirofano", { p_fecha: manana, p_minuto: i ? 660 : 480 });
-    const { data: r, error: e2 } = await jefe.schema("app").rpc("fn_programar", {
+    const r = porDentro<{ programacion_id: string }>(j.correo, "fn_programar", {
       p_cirugia: cirugiaId,
-      p_estancia: null as unknown as string,
+      p_estancia: null,
       p_sala: salaId,
       p_inicio: String(inicio),
       p_duracion_min: i ? 90 : 120,
       p_clave: randomUUID(),
     });
-    expect(e2).toBeNull();
-    programaciones.push(uuid(String((r as { programacion_id: string }).programacion_id)));
+    programaciones.push(uuid(r.programacion_id));
   }
   return { j, unidadId, salaId, hoy, manana, pacientes, programaciones };
 }

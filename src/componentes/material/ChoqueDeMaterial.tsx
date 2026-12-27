@@ -1,6 +1,6 @@
 "use client";
 
-import { ChoqueDeGuardado } from "@/componentes/ui";
+import { ChoqueDeGuardado, useZona } from "@/componentes/ui";
 import type { ChoqueEscrito } from "@/lib/material/pedido";
 
 /** La tarjeta de choque de Material: el pedido, la marca a mano, el material usado y los precios del Excel. */
@@ -26,11 +26,13 @@ export function ChoqueDeMaterial({
   /** La X, Escape o tocar afuera: solo cierra. Lo escrito y lo visto siguen: guardar otra vez vuelve a chocar. */
   alCerrar: () => void;
 }) {
+  const zona = useZona();
   if (!escrito) return null;
   const { junto } = escrito;
   return (
     <ChoqueDeGuardado
       modo="elegir"
+      zona={zona}
       choque={abierto ? escrito.choque : null}
       titulo={escrito.titulo}
       descripcion={descripcion}

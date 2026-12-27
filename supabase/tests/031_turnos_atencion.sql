@@ -121,7 +121,7 @@ begin
            (select curp from c))) = 'GT002', 'cupo lleno';
   assert pg_temp.error_de($q$select pg_temp.turno('4234567890', 'NO-ES-CURP', 'Curp Mala', 'otro', 'qr')$q$) = '22023',
     'CURP inválida';
-  -- Un equipo sin persona (1611) no toma turnos por su cuenta, ni los ve ni puede insertarlos
+  -- Un equipo sin persona (1460) no toma turnos por su cuenta, ni los ve ni puede insertarlos
   assert pg_temp.error_de(format($q$select app.fn_tomar_turno('4234567890', %L, 'Sin Persona', 'otro', 'tablet')$q$,
            (select curp from c))) = '42501', 'equipo sin persona';
   assert (select count(*) from public.turnos) = 0, 'kiosko no lee turnos';

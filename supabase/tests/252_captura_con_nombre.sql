@@ -80,7 +80,7 @@ insert into public.residentes (personal_id, unidad_id, servicio_id, grado)
 insert into privado.pines (personal_id, hash, actualizado_en) values
   ('00000000-0000-0000-0000-0000000252c2', crypt('2522', gen_salt('bf', 4)), now());
 
--- Los enlaces de la app: por persona y el de la computadora del piso (1611: no hay otros).
+-- Los enlaces de la app: por persona y el de la computadora del piso (1460: no hay otros).
 create temp table tok as
   select app.crear_enlace_piso('00000000-0000-0000-0000-0000000252b1') as piso_a,
          app.crear_enlace_piso('00000000-0000-0000-0000-0000000252b2') as piso_b,

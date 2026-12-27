@@ -618,7 +618,7 @@ begin
 end $$;
 
 -- ── Cada perfil ────────────────────────────────────────────────────────────────
--- Un equipo de quirófano sin persona (1611): no lee nada ni captura
+-- Un equipo de quirófano sin persona (1460): no lee nada ni captura
 select pg_temp.como('00000000-0000-0000-0000-0000000000d4');
 do $$
 begin

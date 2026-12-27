@@ -236,7 +236,7 @@ end $$;
 select pg_temp.como('00000000-0000-0000-0000-0000000077d4');
 do $$
 begin
-  assert (select count(*) from public.laboratorios_personalizados) = 0, 'un equipo sin persona (1611), no los lee';
+  assert (select count(*) from public.laboratorios_personalizados) = 0, 'un equipo sin persona (1460), no los lee';
   assert pg_temp.error_de(format($q$select app.fn_agregar_laboratorio('%s', 'Lactato', '2', p_tomado_en => now())$q$, pg_temp.k('p1'))) like '42501:%';
 end $$;
 reset role;

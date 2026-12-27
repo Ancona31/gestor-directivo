@@ -163,7 +163,7 @@ begin
   assert app.guardado_quien(pg_temp.k('p-moderador-a')) is null, 'el vecino no sabe quién es';
 end $$;
 
--- 5. Sin permiso: moderación retirada, suplencia terminada, equipos sin persona (1611) y nadie.
+-- 5. Sin permiso: moderación retirada, suplencia terminada, equipos sin persona (1460) y nadie.
 do $$
 declare x text; f jsonb;
 begin

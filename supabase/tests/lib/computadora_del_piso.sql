@@ -39,7 +39,7 @@ begin
 end $$;
 grant execute on function pg_temp.entrar_alguien_al_piso() to public;
 
--- Un equipo sin persona (1611): la base no deja crear su enlace ni canjearlo. Sirve para comprobar que tampoco lee ni
+-- Un equipo sin persona (1460): la base no deja crear su enlace ni canjearlo. Sirve para comprobar que tampoco lee ni
 -- escribe. Parámetros: servicio y ámbito; token y usuario.
 create function pg_temp.enlace_sin_persona(servicio uuid, ambito public.ambito_acceso) returns text
 language plpgsql security definer set search_path = pg_catalog, pg_temp as $$

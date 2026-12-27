@@ -255,7 +255,7 @@ do $$ begin assert (select count(*) from app.sistemas_material()) = 141; end $$;
 select pg_temp.como(pg_temp.u('d6'));
 do $$
 begin
-  assert app.ambito() is null, 'un equipo sin persona (1611)';
+  assert app.ambito() is null, 'un equipo sin persona (1460)';
   assert (select count(*) from public.sistemas_material) = 0;
   assert pg_temp.error_de('select * from app.juegos_material()') = '42501';
 end $$;
@@ -285,7 +285,7 @@ end $$;
 select pg_temp.como(pg_temp.u('d8'));
 do $$
 begin
-  assert app.ambito() is null, 'otro equipo sin persona (1611)';
+  assert app.ambito() is null, 'otro equipo sin persona (1460)';
   assert (select count(*) from public.sistemas_material) = 0;
   assert pg_temp.error_de('select * from app.juegos_material()') = '42501';
 end $$;

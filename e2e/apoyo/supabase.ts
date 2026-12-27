@@ -248,7 +248,7 @@ type Ambito = Database["public"]["Enums"]["ambito_acceso"];
 
 /**
  * Un enlace sin persona, como los que hay en la historia: apagado, porque la base ya no deja tenerlos
- * vigentes (1611). El del personal es crearEnlacePersona; el de la computadora del piso, crearEnlacePiso.
+ * vigentes (1460). El del personal es crearEnlacePersona; el de la computadora del piso, crearEnlacePiso.
  */
 export function enlaceSinPersona(servicioId: string, ambito: Ambito): string {
   const token = tokenFalso();

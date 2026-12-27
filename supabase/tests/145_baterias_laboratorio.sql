@@ -278,7 +278,7 @@ begin
   assert jsonb_array_length(app.baterias_de(pg_temp.k('p1'))) = 2;
 end $$;
 
--- Un equipo de quirófano sin persona (1611): no lee las baterías ni captura.
+-- Un equipo de quirófano sin persona (1460): no lee las baterías ni captura.
 select pg_temp.como('00000000-0000-0000-0000-0000000145d3');
 do $$
 begin

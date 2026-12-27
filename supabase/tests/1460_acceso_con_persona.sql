@@ -1,4 +1,4 @@
--- 1611 · Todo acceso lleva una persona elegida, y lo exige la base. Con dos hospitales (a y b): la tabla, el canje y cada
+-- 1460 · Todo acceso lleva una persona elegida, y lo exige la base. Con dos hospitales (a y b): la tabla, el canje y cada
 -- lectura; los accesos de una persona y de la computadora del piso siguen, cada uno solo con lo de su hospital. Las demás
 -- entradas no usan estos enlaces y tienen su prueba: registro con enlace o QR (1003), programación (1394), colegiada
 -- (1415 y 990), proveedores (818), tele de turnos (1432), nombre y PIN (080, 801 y 802).
@@ -36,7 +36,7 @@ begin
   foreach h in array array['a', 'b'] loop
     foreach x in array enum_range(null::public.ambito_acceso) loop
       assert pg_temp.error_de(format($q$insert into privado.enlaces_acceso (servicio_id, unidad_id, ambito, token_hash)
-        values (%L, %L, %L, sha256('1611 nuevo'))$q$, pg_temp.id_de(h), pg_temp.id_de(h), x)) = '23514', h || ': crear, ' || x;
+        values (%L, %L, %L, sha256('1460 nuevo'))$q$, pg_temp.id_de(h), pg_temp.id_de(h), x)) = '23514', h || ': crear, ' || x;
       -- Uno de la historia no se vuelve a encender.
       perform pg_temp.enlace_sin_persona(pg_temp.id_de(h), x);
       assert pg_temp.error_de(format($q$update privado.enlaces_acceso set revocado_en = null
