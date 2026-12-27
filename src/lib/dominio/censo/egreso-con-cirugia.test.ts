@@ -1,0 +1,220 @@
+import { describe, expect, it } from "vitest";
+import { causaConGrupo } from "../quirofano/causas";
+import { AHORA_EGRESO, sinCirugiaDelEgreso, type ContextoEgreso } from "./salidas";
+import {
+  cirugiaPrincipal,
+  conElMotivo,
+  detalleDeLaAlerta,
+  loQueRegreso,
+  loQueSeCancela,
+  loQueSeCancelo,
+  motivosDeLaAlerta,
+  planConCirugia,
+  textoConfirmarConCirugia,
+  textoMotivo,
+  tituloDeLaAlerta,
+  type CirugiaDelEgreso,
+  type CirugiaDeRegreso,
+} from "./egreso-con-cirugia";
+
+const ctx: ContextoEgreso = {
+  estado: "hospitalizado" as ContextoEgreso["estado"],
+  ambulanciaSugerida: false,
+  diagnostico: "Fractura ficticia",
+  pendientes: [],
+};
+const cirugia: CirugiaDelEgreso = {
+  id: "c1",
+  que: "Clavo de fémur",
+  sala: "Sala 2",
+  fecha: "2027-01-08",
+  hora: "08:00",
+  esHoy: false,
+  porCerrar: false,
+  material: { que: "Placa", confirmado: true },
+};
+const regreso = (x: Partial<CirugiaDeRegreso> = {}): CirugiaDeRegreso => ({
+  que: "Clavo de fémur",
+  sala: "Sala 2",
+  fecha: "2027-01-08",
+  hora: "08:00",
+  resultado: "en_su_lugar",
+  motivo: null,
+  texto: "Regresó a su lugar",
+  material: { que: "Placa", igual: true },
+  ...x,
+});
+
+describe("lo que dice la alerta", () => {
+  it("el día; hoy, la hora; con la hora pasada, que falta cerrarla", () => {
+    expect(tituloDeLaAlerta(cirugia)).toBe("Está programado para el viernes 8 de enero");
+    expect(detalleDeLaAlerta("Paciente Uno", cirugia)).toBe("Paciente Uno · 08:00, Sala 2");
+    const hoy = { ...cirugia, esHoy: true };
+    expect(tituloDeLaAlerta(hoy)).toBe("Su cirugía es hoy a las 08:00");
+    expect(detalleDeLaAlerta("Paciente Uno", hoy)).toBe("Paciente Uno · Sala 2");
+    expect(tituloDeLaAlerta({ ...hoy, porCerrar: true })).toBe(
+      "Su cirugía era hoy a las 08:00 y no se ha cerrado",
+    );
+  });
+
+  it("con dos, nombra las otras; y manda la que falta cerrar", () => {
+    const sinFecha = { ...cirugia, id: "c2", que: "Retiro de placa", fecha: null, sala: null };
+    expect(tituloDeLaAlerta(sinFecha)).toBe("Tiene una cirugía por programar");
+    expect(detalleDeLaAlerta("P", cirugia, [cirugia, sinFecha])).toContain(
+      "También: Retiro de placa, por programar",
+    );
+    const vieja = { ...cirugia, id: "c3", porCerrar: true };
+    expect(cirugiaPrincipal([cirugia, vieja])).toBe(vieja);
+    expect(cirugiaPrincipal([])).toBeNull();
+  });
+});
+
+describe("los motivos", () => {
+  it("los seis de la maqueta, en su orden; el que ya se había elegido, primero", () => {
+    expect(motivosDeLaAlerta(false).map((o) => o.titulo)).toEqual([
+      "Ya no se quiere operar",
+      "Alta voluntaria",
+      "Ya no necesita cirugía",
+      "Traslado a otra unidad",
+      "Defunción",
+      "Otra causa",
+    ]);
+    expect(motivosDeLaAlerta(false, "alta_voluntaria")[0].valor).toBe("alta_voluntaria");
+    expect(motivosDeLaAlerta(false, "alta_voluntaria")).toHaveLength(6);
+  });
+
+  it("cada uno dice qué egreso es, y con el protocolo abierto también por qué se va sin operarse", () => {
+    const c = { ...ctx, protocoloPendiente: true };
+    const de = (a: Record<string, string>) => {
+      const v = conElMotivo(a, c);
+      return [v.tipo, sinCirugiaDelEgreso(v, c), v.medio];
+    };
+    expect(de({ qx: "no_quiere" })).toEqual(["alta", "no_quiere", "propios_medios"]);
+    expect(de({ qx: "no_necesita" })).toEqual(["alta", "manejo_conservador", "propios_medios"]);
+    expect(de({ qx: "alta_voluntaria" })).toEqual([
+      "alta_voluntaria",
+      "alta_voluntaria",
+      "propios_medios",
+    ]);
+    expect(de({ qx: "traslado" })).toEqual(["traslado", "traslado", "propios_medios"]);
+    expect(de({ qx: "defuncion" })).toEqual(["defuncion", null, undefined]);
+    expect(de({ qx: "otra_causa", qx_otra: "cambio_servicio" })).toEqual([
+      "cambio_servicio",
+      null,
+      undefined,
+    ]);
+    expect(de({ qx: "otra_causa", qx_otra: "otra", qx_causa: "X" })).toEqual([
+      "alta",
+      "otra_causa",
+      "propios_medios",
+    ]);
+  });
+
+  it("lo sugerido es la ambulancia si el paciente la necesita, y se puede cambiar", () => {
+    const c = { ...ctx, ambulanciaSugerida: true };
+    expect(conElMotivo({ qx: "no_quiere" }, c).medio).toBe("ambulancia");
+    expect(conElMotivo({ qx: "no_quiere", medio: "propios_medios" }, c).medio).toBe(
+      "propios_medios",
+    );
+  });
+});
+
+describe("lo que se manda", () => {
+  it("el motivo y lo que se veía de cada cirugía", () => {
+    const plan = planConCirugia(
+      { qx: "otra_causa", qx_otra: "otra", qx_causa: " Se va a su pueblo ", hora: AHORA_EGRESO },
+      ctx,
+      [cirugia],
+    );
+    expect(plan).toMatchObject({
+      tipo: "alta",
+      medio: "propios_medios",
+      cirugia: {
+        motivo: "otra",
+        detalle: "Se va a su pueblo",
+        vistas: [{ id: "c1", sala: "Sala 2", fecha: "2027-01-08", hora: "08:00" }],
+      },
+    });
+    expect(textoConfirmarConCirugia(plan, false)).toBe("Egresar y cancelar cirugía");
+    expect(textoConfirmarConCirugia(plan, true)).toBe("Egresar y cancelar cirugías");
+  });
+
+  it("la causa escrita no se manda si después se eligió otro motivo", () => {
+    const a = { qx: "no_quiere", qx_otra: "otra", qx_causa: "Se va a su pueblo" };
+    expect(planConCirugia(a, ctx, [cirugia]).cirugia).toMatchObject({
+      motivo: "no_quiere",
+      detalle: undefined,
+    });
+    expect(textoMotivo(a)).toBe("Ya no se quiere operar");
+  });
+
+  it("la defunción lo dice en el botón; sin ambulancia todavía, no se cancela nada", () => {
+    expect(
+      textoConfirmarConCirugia(planConCirugia({ qx: "defuncion" }, ctx, [cirugia]), false),
+    ).toBe("Registrar defunción y cancelar cirugía");
+    const a = { qx: "no_quiere", medio: "ambulancia", amb: "no_solicitada" };
+    expect(textoConfirmarConCirugia(planConCirugia(a, ctx, [cirugia]), false)).toBe(
+      "Dejar en alta demorada",
+    );
+  });
+});
+
+describe("lo que se dice al terminar", () => {
+  it("qué se cancela y qué se canceló, con el motivo en palabras", () => {
+    expect(loQueSeCancela([cirugia]).map((r) => [r.titulo, r.detalle])).toEqual([
+      ["Cirugía del viernes 8 de enero", "Clavo de fémur"],
+      ["Sala 2, 08:00", "La sala queda libre"],
+      ["Placa", "Se cancela el pedido. El proveedor ya confirmó el material."],
+    ]);
+    const quitada = { ...cirugia, material: { que: "Placa", cancelado: true } };
+    expect(loQueSeCancelo([quitada], "Alta voluntaria").map((r) => r.detalle)).toEqual([
+      "Cancelada: alta voluntaria",
+      "Libre para otra cirugía",
+      "Pedido cancelado",
+    ]);
+  });
+
+  it("al deshacer: regresó a su lugar, o su lugar ya se ocupó y espera fecha", () => {
+    expect(loQueRegreso([])).toBeNull();
+    const bien = loQueRegreso([regreso()], ["Placa"])!;
+    expect(bien).toMatchObject({
+      titulo: "La cirugía regresó a su lugar",
+      estado: "Programado",
+      enSuLugar: true,
+    });
+    expect(bien.renglones.at(-1)?.detalle).toBe(
+      "El pedido volvió igual: el proveedor ya lo había confirmado",
+    );
+    const mal = loQueRegreso([
+      regreso(),
+      regreso({
+        resultado: "por_programar",
+        motivo: "ocupado",
+        material: { que: "Placa", igual: false },
+      }),
+    ])!;
+    expect(mal).toMatchObject({
+      titulo: "Su lugar ya se ocupó",
+      estado: "Cirugía por programar",
+      enSuLugar: false,
+    });
+    expect(mal.renglones.map((r) => r.detalle)).toEqual(
+      expect.arrayContaining([
+        "Ya tiene otra cirugía",
+        "El jefe le da nueva fecha",
+        "Pedido otra vez: el proveedor tiene que volver a confirmar",
+      ]),
+    );
+    expect(new Set(mal.renglones.map((r) => r.clave)).size).toBe(mal.renglones.length);
+  });
+
+  it("un motivo que la app no conoce se dice con la frase de la base", () => {
+    expect(
+      loQueRegreso([regreso({ resultado: "por_programar", motivo: "nuevo", texto: "Frase" })]),
+    ).toMatchObject({ titulo: "Frase" });
+  });
+
+  it("los motivos del egreso se leen en palabras en el historial", () => {
+    expect(causaConGrupo("egreso_no_quiere")).toContain("ya no se quiere operar");
+  });
+});

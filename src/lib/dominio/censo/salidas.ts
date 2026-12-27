@@ -34,6 +34,7 @@ import { camaAjena } from "./reglas";
 import { duracionCorta } from "./antiguedad";
 import { textoLaboratorio } from "./laboratorios";
 import { CAUSA_SIN_AMBULANCIA } from "./demora";
+import type { CirugiaDelPlan } from "./egreso-con-cirugia";
 
 /** Así empieza lo que contesta la base si otro egreso llegó antes (1376): quién, cuándo y qué quedó. */
 export const YA_ESTABA_EGRESADO = "Ya estaba egresado";
@@ -337,7 +338,9 @@ export function notaPrioritarioAlEgreso(tipo: string | null | undefined): string
 export function sinCirugiaDelEgreso(a: Respuestas, c: ContextoEgreso): MotivoSinCirugia | null {
   if (!c.protocoloPendiente) return null;
   if (a.tipo === "alta_voluntaria" || a.tipo === "traslado") return a.tipo;
-  if (a.tipo === "alta" && a.sin_cirugia === "manejo_conservador") return "manejo_conservador";
+  // «Manejo conservador», o lo que se eligió en la alerta de la cirugía programada (1446).
+  if (a.tipo === "alta" && esMotivoSinCirugia(a.sin_cirugia) && !egresoPorMotivo(a.sin_cirugia))
+    return a.sin_cirugia;
   return null;
 }
 
@@ -534,6 +537,8 @@ export interface PlanEgreso {
   egresoEn?: string;
   /** Se va sin operarse con el protocolo abierto: se cierra antes de egresar (0421). */
   sinCirugia?: MotivoSinCirugia;
+  /** Su cirugía programada: el motivo y lo que se veía de ella (1446). Sin ella: no se veía ninguna. */
+  cirugia?: CirugiaDelPlan;
 }
 
 export function planEgreso(a: Respuestas, c: ContextoEgreso): PlanEgreso {
@@ -597,11 +602,19 @@ export const CAUSAS_ALTA_DEMORADA = [
  * lo pregunta antes. Al elegir, app.fn_se_va_sin_operarse cierra el protocolo como «ya no aplica»
  * con ese motivo; alta voluntaria y traslado siguen al embudo de egreso con ese tipo.
  */
-export type MotivoSinCirugia = "manejo_conservador" | "alta_voluntaria" | "traslado";
+export type MotivoSinCirugia =
+  | "manejo_conservador"
+  | "alta_voluntaria"
+  | "traslado"
+  /** Los dos siguientes, solo desde la alerta de la cirugía programada (1446). */
+  | "no_quiere"
+  | "otra_causa";
 export const MOTIVOS_SIN_CIRUGIA: readonly MotivoSinCirugia[] = [
   "manejo_conservador",
   "alta_voluntaria",
   "traslado",
+  "no_quiere",
+  "otra_causa",
 ];
 export const esMotivoSinCirugia = (v: unknown): v is MotivoSinCirugia =>
   MOTIVOS_SIN_CIRUGIA.includes(v as MotivoSinCirugia);
@@ -622,6 +635,8 @@ export const ETIQUETA_SIN_CIRUGIA: Record<MotivoSinCirugia, string> = {
   manejo_conservador: "Manejo conservador (no se opera)",
   alta_voluntaria: "Alta voluntaria",
   traslado: "Traslado a otra unidad",
+  no_quiere: "Ya no se quiere operar",
+  otra_causa: "Otra causa",
 };
 
 // ── Actualizar hoy ─────────────────────────────────────────────────────────────

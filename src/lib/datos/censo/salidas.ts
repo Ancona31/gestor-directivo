@@ -47,8 +47,10 @@ import {
   type OperacionSalida,
   type PlanEgreso,
 } from "@/lib/dominio/censo/salidas";
+import type { CirugiaDeRegreso, CirugiaQuitada } from "@/lib/dominio/censo/egreso-con-cirugia";
 import type { Resultado } from "@/lib/datos/errores";
 import type { Choque } from "@/lib/dominio/guardado";
+import { cirugiaDelPlanValida } from "./egreso-con-cirugia";
 import { codigoFalla, ErrorCenso, type CodigoFalla } from "./errores";
 import { fijarEsperaCama } from "./espera";
 import {
@@ -341,6 +343,7 @@ export async function egresarCaso(
     egresoEn: string | null;
     egreso: string | null;
     registradoDespues: boolean;
+    quitadas: CirugiaQuitada[] | null;
   }>
 > {
   if (!TIPOS.includes(plan.tipo)) return falla("Falta el tipo de egreso.");
@@ -370,6 +373,7 @@ export async function egresarCaso(
       // Con el protocolo abierto (0421) se cierra con su motivo en este mismo guardado: todo o nada.
       sinCirugia:
         plan.sinCirugia && esMotivoSinCirugia(plan.sinCirugia) ? plan.sinCirugia : undefined,
+      cirugia: cirugiaDelPlanValida(plan.cirugia),
       clave: UUID.test(clave) ? clave : undefined,
     });
     return {
@@ -378,6 +382,7 @@ export async function egresarCaso(
       egresoEn: r.egresoEn,
       egreso: r.egreso,
       registradoDespues: r.registradoDespues,
+      quitadas: r.quitadas,
     };
   });
   // Ya estaba egresado: volver a leer quitaría de la hoja quién lo egresó, cuándo y qué quedó. El censo se pone al día solo
@@ -397,25 +402,27 @@ export interface EgresoQueSeDeshace {
   motivo?: string;
 }
 
-/** «Deshacer» un egreso (1376). Contesta la cama con la que volvió: null si la suya ya la ocupa otro o no tenía. */
+/**
+ * «Deshacer» un egreso (1376). Contesta la cama con la que volvió (null si la suya ya la ocupa otro o no tenía) y qué pasó con la
+ * cirugía que había quitado (1446).
+ */
 export async function deshacerEgresoCaso(
   cliente: ClienteSupabase,
   estanciaId: string,
   d: EgresoQueSeDeshace,
   opciones?: OpcionesSalida,
-): Promise<ResultadoSalida<{ cama: string | null }>> {
+): Promise<ResultadoSalida<{ cama: string | null; cirugias: CirugiaDeRegreso[] }>> {
   const egreso = d?.egreso;
   if (typeof egreso !== "string" || Number.isNaN(Date.parse(egreso)))
     return falla("Falta qué egreso se deshace.");
-  return conCaptura(cliente, opciones, estanciaId, async (c) => {
-    const e = await deshacerEgreso(c, estanciaId, {
+  return conCaptura(cliente, opciones, estanciaId, (c) =>
+    deshacerEgreso(c, estanciaId, {
       egreso,
       motivo: d.desde === "aviso" ? "Deshecho desde el aviso del egreso" : texto(d.motivo, 120),
       // El aviso es de quien egresó: el de otra persona no se deshace desde ahí.
       deOtraPersona: d.desde === "egresos_de_hoy" && d.deOtraPersona === true,
-    });
-    return { cama: e.cama };
-  });
+    }),
+  );
 }
 
 export async function altaDemoradaCaso(
