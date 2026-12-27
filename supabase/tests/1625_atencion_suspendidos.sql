@@ -1,0 +1,133 @@
+-- 1625 · «Suspendidos»: cómo va cada uno, a quién se le puede escribir y que lo escrito le llegue solo a él.
+-- Con dos hospitales (a y b) y otro servicio del «a» (e), con la misma paciente en los tres.
+begin;
+\ir lib/dos_hospitales.sql
+
+create function pg_temp.error_de(consulta text) returns text language plpgsql as $$
+begin
+  begin
+    execute consulta;
+  exception when others then
+    return sqlstate;
+  end;
+  return 'bien';
+end $$;
+create function pg_temp.canal(h text) returns bytea language sql as $$ select sha256(convert_to('canal ' || h, 'UTF8')) $$;
+create temp table visto (que text primary key, id uuid);
+grant all on visto to public;
+create function pg_temp.entra(h text) returns uuid language sql as $$
+  select (app.atencion_entrar(pg_temp.canal(h), 'María Gaviota Luna', '1234567890',
+            'XAAX900101MYNXXX0' || app.digito_verificador_curp('XAAX900101MYNXXX0'), '10.0.0.1') ->> 'persona')::uuid $$;
+create function pg_temp.de(h text) returns jsonb language sql as $$
+  select app.atencion_inicio(pg_temp.canal(h), id) from visto where que = h $$;
+grant execute on all functions in schema pg_temp to public;
+
+set local session_replication_role = replica;
+delete from public.atencion_comprobantes;
+delete from public.atencion_casos;
+delete from public.atencion_quejas;
+delete from public.atencion_personas;
+delete from public.atencion_fechas_vistas;
+delete from public.solicitud_externa_estudios;
+delete from privado.atencion_enlaces;
+update public.pacientes set nombre_completo = 'GAVIOTA LUNA MARÍA', nss = '1234567890', agregado = '1F1990OR', curp = null, fecha_nacimiento = null
+ where id = any (array[pg_temp.id_de('a'), pg_temp.id_de('b')]);
+update public.cirugias set paciente_id = pg_temp.id_de('a') where id = pg_temp.id_de('e');
+update public.cirugias set estado = 'suspendida', programacion_actual_id = null, origen = 'externa', estancia_id = null, requiere_material = false, prioridad_solicitada = false;
+update public.cirugia_suspensiones set tipo = 'suspendida', resuelta_en = null, reprogramada_en_id = null, anulada_en = null, registrada_en = now() - interval '1 hour', faltan = '{laboratorios}';
+update public.estancias set egreso_en = now(), egreso_tipo = (enum_range(null::public.tipo_egreso))[1];
+update public.solicitudes_externa set labs_fecha = current_date - 5, vpo_fecha = current_date - 5, vpa_fecha = current_date - 5, enviada_el = current_date - 40, retirada_en = null;
+set local session_replication_role = origin;
+insert into privado.atencion_enlaces (id, unidad_id, servicio_id, token_hash, version_clave)
+select gen_random_uuid(), s.unidad_id, s.id, pg_temp.canal(h), 1 from unnest(array['a', 'b', 'e']) h join public.servicios s on s.id = pg_temp.id_de(h);
+
+-- ── Sin haber entrado: se ve cómo va, pero no hay a quién escribirle ─────────
+select pg_temp.entrar('a', 'jefe');
+set local role authenticated;
+do $$
+declare
+  x jsonb := app.atencion_suspendidas();
+begin
+  assert jsonb_array_length(x) = 1 and x -> 0 ->> 'id' = pg_temp.id_de('a')::text, x::text;
+  assert (select array_agg(r ->> 'cirugia_id') from jsonb_array_elements(app.cola_suspendidas()) r) = array[x -> 0 ->> 'id'], 'las mismas que Quirófano';
+  assert x -> 0 -> 'persona' = 'null' and x -> 0 -> 'telefono' is null, x::text;
+  assert x -> 0 -> 'cirugia' ->> 'estado' = 'suspendida' and x -> 0 -> 'cirugia' -> 'faltan' = '["lab"]' and x -> 0 -> 'cirugia' ->> 'medico' is not null
+     and x -> 0 -> 'cirugia' ->> 'desde' = (current_date - 40)::text, x::text;
+  assert pg_temp.error_de(format('select app.fn_contestar_suspendida(%L, ''Le llamamos hoy'')', pg_temp.id_de('a'))) = 'P0002';
+end $$;
+reset role;
+
+-- ── Ya entró ──────────────────────────────────────────────────────────────────
+insert into visto select h, pg_temp.entra(h) from unnest(array['a', 'b', 'e']) h;
+select pg_temp.entrar('a', 'jefe');
+set local role authenticated;
+do $$
+begin
+  assert app.atencion_suspendidas() -> 0 -> 'persona' = 'null', 'sin teléfono todavía no termina de entrar';
+end $$;
+reset role;
+update public.atencion_personas set telefono = case id when (select id from visto where que = 'a') then '5550000014' else '5550000099' end;
+
+select pg_temp.entrar('a', 'jefe');
+set local role authenticated;
+do $$
+declare
+  x jsonb := app.atencion_suspendidas() -> 0;
+  s text := format('select app.fn_contestar_suspendida(%L, ', pg_temp.id_de('a'));
+begin
+  assert x ->> 'persona' = (select id::text from visto where que = 'a') and x ->> 'telefono' = '5550000014' and x ->> 'id' = pg_temp.id_de('a')::text
+     and x -> 'respuesta' = 'null', x::text;
+  assert pg_temp.error_de(s || '''no'')') = '22023' and pg_temp.error_de(s || quote_literal(repeat('x', 401)) || ')') = '22023';
+  assert pg_temp.error_de(format('select app.fn_contestar_suspendida(%L, ''Le llamamos hoy'')', pg_temp.id_de('b'))) = 'P0002', 'la del otro hospital';
+  assert pg_temp.error_de(format('select app.fn_contestar_suspendida(%L, ''Le llamamos hoy'')', pg_temp.id_de('e'))) = 'P0002', 'la de otro servicio';
+  assert app.fn_contestar_suspendida(pg_temp.id_de('a'), ' Le llamamos hoy ', null, pg_temp.id_de('a', 77)) = '{"listo": true}';
+  assert app.fn_contestar_suspendida(pg_temp.id_de('a'), ' Le llamamos hoy ', null, pg_temp.id_de('a', 77)) -> 'listo' = 'true', 'repetida, no escribe otra';
+  assert app.atencion_suspendidas() -> 0 ->> 'respuesta' = 'Le llamamos hoy';
+  assert app.fn_contestar_suspendida(pg_temp.id_de('a'), 'Venga mañana', null) = '{"choque": true}', 'ya se le había dicho otra cosa';
+end $$;
+reset role;
+do $$
+begin
+  assert (select count(*) = 1 and bool_and(servicio_id = pg_temp.id_de('a') and motivo = 'suspendida' and respondido_en is not null) from public.atencion_casos);
+  assert pg_temp.de('a') -> 'respuesta' ->> 'texto' = 'Le llamamos hoy' and pg_temp.de('a') -> 'cirugia' ->> 'estado' = 'suspendida';
+  assert pg_temp.de('b') -> 'respuesta' = 'null' and pg_temp.de('e') -> 'respuesta' = 'null', 'solo le llega donde se le escribió';
+end $$;
+
+-- ── Ni el vecino ni quien no es jefe ──────────────────────────────────────────
+select pg_temp.entrar('b', 'jefe');
+set local role authenticated;
+do $$
+declare
+  x jsonb := app.atencion_suspendidas();
+begin
+  assert jsonb_array_length(x) = 1 and x -> 0 ->> 'id' = pg_temp.id_de('b')::text and x -> 0 ->> 'telefono' = '5550000099' and x -> 0 -> 'respuesta' = 'null', x::text;
+end $$;
+reset role;
+select pg_temp.entrar('a', 'residente');
+set local role authenticated;
+do $$
+begin
+  assert pg_temp.error_de('select app.atencion_suspendidas()') = '42501';
+  assert pg_temp.error_de(format('select app.fn_contestar_suspendida(%L, ''Le llamamos hoy'')', pg_temp.id_de('a'))) = '42501';
+end $$;
+reset role;
+
+-- ── Se vuelve a suspender: lo dicho antes ya no cuenta; reprogramada, sale ───
+set local session_replication_role = replica;
+update public.atencion_casos set respondido_en = now() - interval '2 hours';
+set local session_replication_role = origin;
+select pg_temp.entrar('a', 'jefe');
+set local role authenticated;
+do $$ begin assert app.atencion_suspendidas() -> 0 -> 'respuesta' = 'null'; end $$;
+reset role;
+set local session_replication_role = replica;
+update public.cirugias set estado = 'en_cola' where id = pg_temp.id_de('a');
+set local session_replication_role = origin;
+set local role authenticated;
+do $$
+begin
+  assert app.atencion_suspendidas() = '[]';
+  assert pg_temp.error_de(format('select app.fn_contestar_suspendida(%L, ''Le llamamos hoy'')', pg_temp.id_de('a'))) = 'P0002';
+end $$;
+reset role;
+rollback;

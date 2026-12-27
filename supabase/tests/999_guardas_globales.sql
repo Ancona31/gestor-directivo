@@ -511,11 +511,16 @@ begin
     ('app.atencion_quejas_del_mes(date)', '{authenticated}'),
     -- 1624: «Mi fecha de cirugía». La comprueba y la contesta la base; Quirófano solo lee cuáles ya vieron.
     ('app.atencion_pacientes_de(public.atencion_personas)', '{}'),
-    ('app.atencion_cirugia_de(public.atencion_personas)', '{}'),
+    ('app.atencion_cirugia_de(public.atencion_personas, uuid)', '{}'),
     ('app.atencion_pidio_hoy(public.atencion_personas)', '{}'),
     ('app.atencion_vio_fecha(bytea, uuid)', '{service_role}'),
     ('app.atencion_quiere_fecha(bytea, uuid)', '{service_role}'),
     ('app.fechas_vistas(uuid[])', '{authenticated}'),
+    -- 1625: Suspendidos.
+    ('app.atencion_persona_suspendida(public.cirugias)', '{}'),
+    ('app.atencion_dicho_al_suspendido(public.cirugias, uuid)', '{}'),
+    ('app.atencion_suspendidas()', '{authenticated}'),
+    ('app.fn_contestar_suspendida(uuid, text, text, uuid)', '{authenticated}'),
     ('app.fn_enlace_del_paciente(text, uuid, bytea, integer, uuid)', '{authenticated}'),
     ('app.fn_contestar_caso(uuid, text, text, uuid)', '{authenticated}'),
     ('app.fn_respuestas_de_atencion(jsonb, jsonb, uuid)', '{authenticated}'),

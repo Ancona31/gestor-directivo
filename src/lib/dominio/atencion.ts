@@ -17,6 +17,7 @@ import type { Visto } from "./guardado";
 import { diasEntre, sumarDias } from "./guardias";
 import { MESES } from "./historial-censos";
 import { DIAS_SEMANA } from "./plantilla";
+import { diaYMes } from "./agenda-calendario";
 import { errorConfigTurnos, leerConfigTurnos, type ConfigTurnos } from "./turnos";
 
 export type MotivoTurno = Database["public"]["Enums"]["motivo_turno"];
@@ -41,6 +42,7 @@ export const aQueViene = (motivo: MotivoTurno, caso: Caso | null) =>
 
 /** Los filtros de la lista del jefe, en su orden. Cada motivo cae en uno. */
 export const FILTROS = [
+  { valor: "suspendida", etiqueta: "Suspendidos" },
   { valor: "fecha_cirugia", etiqueta: "Buscan fecha" },
   { valor: "incapacidad", etiqueta: "Incapacidad" },
   { valor: "conflicto", etiqueta: "Quejas" },
@@ -126,10 +128,25 @@ export interface Caso {
     dias: number;
     medico: string | null;
   } | null;
+  /** Si se suspendió y no tiene fecha nueva. */
+  suspension: Suspension | null;
   /** Cuántas veces la pidió, si busca su fecha. */
   veces: number;
   /** Sus visitas anteriores, primero la última. `acuerdo` null: habló con el jefe y no quedó nada escrito. */
   antes: { en: string; motivo: MotivoTurno; acuerdo: string | null }[];
+}
+
+/** De la lista de Quirófano. */
+export interface Suspension {
+  fecha: string;
+  /** «Piso, cama 7» o «Consulta externa». */
+  de: string;
+  /** Solo para el jefe. */
+  causa: string;
+  /** Por qué todavía no se puede volver a programar; null, ya se puede. */
+  detiene: string | null;
+  /** ¿Hay a quién escribirle? Falso: el paciente nunca ha entrado a la página. */
+  contesta: boolean;
 }
 
 export interface Atencion extends TurnosDeHoy {
@@ -140,6 +157,8 @@ export interface Atencion extends TurnosDeHoy {
   turnos: TurnoAfuera[];
   /** Escribieron desde su casa, o su turno se quedó sin pasar; primero quien lleva más. */
   casa: Caso[];
+  /** Sin fecha nueva; primero los de hoy. */
+  suspendidos: Caso[];
   /** Las respuestas ya escritas del jefe; null, las de fábrica. */
   respuestas: string[] | null;
   /** Lo que cambió de Incapacidad; cada opción null, la de fábrica. */
@@ -280,6 +299,7 @@ function leerCaso(c: Objeto, hoy: string, direccion: DireccionDeHoja): Caso {
           medico: siHay(cx.medico),
         }
       : null,
+    suspension: null,
     veces: Number(c.veces) || 1,
     antes: lista(c.antes).map((a) => ({
       en: String(a.en),
@@ -287,6 +307,61 @@ function leerCaso(c: Objeto, hoy: string, direccion: DireccionDeHoja): Caso {
       acuerdo: siHay(a.acuerdo),
     })),
   };
+}
+
+/** Un renglón de app.cola_suspendidas (Quirófano), con lo que aquí se usa. */
+export interface RenglonSuspendido {
+  cirugia_id: string;
+  origen: "piso" | "externa";
+  paciente: string;
+  nss: string | null;
+  agregado: string | null;
+  cama: string | null;
+  suspension: {
+    fecha: string;
+    causa_texto: string;
+    detalle?: string | null;
+    que_falta: string | null;
+    motivo: string | null;
+  };
+}
+
+/** La lista de Quirófano con lo que agrega app.atencion_suspendidas. */
+export function leerSuspendidos(
+  lista_: readonly RenglonSuspendido[],
+  datos: unknown,
+  hoy: string,
+): Caso[] {
+  const suyos = new Map(lista(datos).map((x) => [String(x.id), x]));
+  return lista_
+    .map((r): Caso => {
+      const suyo = suyos.get(r.cirugia_id) ?? {};
+      const s = r.suspension;
+      return {
+        ...leerCaso(
+          {
+            ...suyo,
+            id: r.cirugia_id,
+            motivo: "suspendida",
+            escrito_en: s.fecha,
+            nombre: r.paciente,
+            nss: r.nss ?? "",
+            agregado: r.agregado,
+          },
+          hoy,
+          () => null,
+        ),
+        suspension: {
+          fecha: s.fecha,
+          de:
+            r.origen === "externa" ? "Consulta externa" : r.cama ? `Piso, cama ${r.cama}` : "Piso",
+          causa: [s.causa_texto, s.detalle, s.que_falta].filter(Boolean).join("\n"),
+          detiene: s.motivo,
+          contesta: typeof suyo.persona === "string",
+        },
+      };
+    })
+    .sort((a, b) => b.suspension!.fecha.localeCompare(a.suspension!.fecha));
 }
 
 /** Lo que contesta app.atencion_del_dia. */
@@ -308,6 +383,7 @@ export function leerAtencion(datos: unknown, direccion: DireccionDeHoja = () => 
       caso: t.caso ? leerCaso(objeto(t.caso), hoy, direccion) : null,
     })),
     casa: lista(o.casa).map((c) => leerCaso(c, hoy, direccion)),
+    suspendidos: [],
     respuestas: Array.isArray(o.respuestas) ? o.respuestas.map(String) : null,
     textos: leerTextosGuardados(o.textos),
     quejas: leerQuejas(o.quejas, direccion),
@@ -361,6 +437,10 @@ const diaDeLaSemana = (fecha: string) => new Date(`${fecha}T00:00:00Z`).getUTCDa
 /** «Martes 12 de enero». */
 export const diaCompleto = (fecha: string) =>
   `${DIAS_SEMANA[diaDeLaSemana(fecha) - 1].nombre} ${Number(fecha.slice(8))} de ${MESES[Number(fecha.slice(5, 7)) - 1].toLowerCase()}`;
+
+/** «hoy» o «el 26 dic». */
+export const cuandoFue = (fecha: string, hoy: string) =>
+  fecha === hoy ? "hoy" : `el ${diaYMes(fecha)}`;
 
 /** «180 días · está listo · la pidió 2 veces». */
 export const esperaDe = ({ cirugia: x, veces }: Caso) =>

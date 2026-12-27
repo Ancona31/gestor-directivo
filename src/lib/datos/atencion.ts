@@ -2,6 +2,7 @@ import type { ClienteSupabase } from "@/lib/datos/cookies";
 import {
   leerAtencion as leer,
   leerQuejas,
+  leerSuspendidos,
   type AccionTele,
   type Atencion,
   type DireccionDeHoja,
@@ -21,6 +22,7 @@ import {
   type Salida,
   type SesionJefe,
 } from "./jefatura/comun";
+import { leerColaSuspendidas } from "./quirofano/cierre";
 import { guardarConfiguracion } from "./jefatura/configuracion";
 
 /**
@@ -33,9 +35,15 @@ export async function leerAtencion(
   { cliente }: SesionJefe,
   direccion: DireccionDeHoja,
 ): Promise<Atencion> {
-  const { data, error } = await cliente.schema("app").rpc("atencion_del_dia");
-  if (error) throw new Error(`No se pudieron leer los turnos: ${error.message}`);
-  return leer(data, direccion);
+  const [{ data, error }, cola, suyos] = await Promise.all([
+    cliente.schema("app").rpc("atencion_del_dia"),
+    leerColaSuspendidas(cliente),
+    cliente.schema("app").rpc("atencion_suspendidas"),
+  ]);
+  const falla = error ?? suyos.error;
+  if (falla) throw new Error(`No se pudieron leer los turnos: ${falla.message}`);
+  const atencion = leer(data, direccion);
+  return { ...atencion, suspendidos: leerSuspendidos(cola, suyos.data, atencion.hoy) };
 }
 
 /** Las quejas de otro mes; `mes`, cualquiera de sus días. */
@@ -128,19 +136,20 @@ export function enlaceEnLaBase(
 
 /** `visto`: lo que ya se le había contestado cuando se abrió; null, nada. */
 export interface ContestarCaso {
+  /** El caso o, si es de los suspendidos, su cirugía. */
   caso: string;
+  suspendida: boolean;
   texto: string;
   visto: string | null;
   clave: string;
 }
 
 export async function contestarCaso({ cliente }: SesionJefe, c: ContestarCaso): Promise<Salida> {
-  const { data, error } = await cliente.schema("app").rpc("fn_contestar_caso", {
-    p_caso: c.caso,
-    p_texto: c.texto,
-    p_visto: c.visto ?? undefined,
-    p_clave: c.clave,
-  });
+  const app = cliente.schema("app");
+  const lo = { p_texto: c.texto, p_visto: c.visto ?? undefined, p_clave: c.clave };
+  const { data, error } = await (c.suspendida
+    ? app.rpc("fn_contestar_suspendida", { p_cirugia: c.caso, ...lo })
+    : app.rpc("fn_contestar_caso", { p_caso: c.caso, ...lo }));
   if (error) return mal(mensajeDeBase(error));
   if ((data as { choque?: true }).choque)
     return malRefrescando(

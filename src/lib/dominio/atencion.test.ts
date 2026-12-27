@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
   anuncioDelDia,
+  cuandoFue,
   errorDelHorario,
   esRutaTele,
   diaCompleto,
   esperaDe,
   filtroDe,
   leerAtencion,
+  leerSuspendidos,
   porMedico,
   leerTele,
   mensajeDeFabrica,
@@ -168,6 +170,37 @@ describe("el jefe", () => {
     );
     expect(esperaDe(caso(null))).toBe("la pidió 1 vez");
     expect(diaCompleto("2027-01-12")).toBe("Martes 12 de enero");
+  });
+
+  it("los suspendidos: los de Quirófano, primero los de hoy, y a quién se le puede contestar", () => {
+    const r = (id: string, fecha: string, x: object = {}, s: object = {}) => ({
+      ...{ cirugia_id: id, origen: "piso" as const, paciente: `Prueba ${id}`, nss: null },
+      ...{ agregado: null, cama: "7", ...x },
+      suspension: { fecha, causa_texto: "Sin insumos", que_falta: null, motivo: null, ...s },
+    });
+    const cola = [
+      r("a", "2026-12-26", { origen: "externa", cama: null }),
+      r("b", "2026-12-28", {}, { que_falta: "Placa", motivo: "Todavía no está listo" }),
+    ];
+    const suyos = [{ id: "b", persona: "p", telefono: "5550000014", respuesta: "Le llamamos hoy" }];
+    const [b, a] = leerSuspendidos(cola, suyos, lunes.hoy);
+    expect([b.id, b.telefono, b.respuesta, b.motivo]).toEqual([
+      "b",
+      "5550000014",
+      "Le llamamos hoy",
+      "suspendida",
+    ]);
+    expect(b.suspension).toEqual({
+      ...{ fecha: "2026-12-28", de: "Piso, cama 7", causa: "Sin insumos\nPlaca" },
+      ...{ detiene: "Todavía no está listo", contesta: true },
+    });
+    expect(a).toMatchObject({ telefono: null, nombre: "Prueba a" });
+    expect(a.suspension).toMatchObject({ de: "Consulta externa", detiene: null, contesta: false });
+    expect(filtroDe("suspendida")).toBe("suspendida");
+    expect([cuandoFue("2026-12-28", lunes.hoy), cuandoFue("2026-12-26", lunes.hoy)]).toEqual([
+      "hoy",
+      "el 26 dic",
+    ]);
   });
 
   it("resume el horario", () => {

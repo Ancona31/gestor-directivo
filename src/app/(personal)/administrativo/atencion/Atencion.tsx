@@ -19,9 +19,11 @@ import {
 } from "@/componentes/ui";
 import { diaYMes, horaDe } from "@/lib/acceso/cuando";
 import { fechaEn } from "@/lib/dominio/fechas";
+import { mayuscula } from "@/lib/dominio/quirofano/dia";
 import { RUTA_QUIROFANO } from "@/lib/navegacion/bloques";
 import {
   aQueViene,
+  cuandoFue,
   diaCompleto,
   enDias,
   enVeces,
@@ -78,26 +80,29 @@ export function Atencion({
   const ancha = usePantallaAncha();
   const zona = useZona();
 
-  const { turnos, casa } = atencion;
+  const { turnos, casa, suspendidos, hoy } = atencion;
   const conUsted = turnos.find((t) => t.llamado) ?? null;
   const esperan = turnos.length - (conUsted ? 1 : 0);
   const afuera = conUsted ? [conUsted, ...turnos.filter((t) => t !== conUsted)] : turnos;
   const pasa = (x: { motivo: Caso["motivo"] }) =>
     filtro === "todos" || filtroDe(x.motivo) === filtro;
   const buscanFecha = filtro === "fecha_cirugia";
-  const [afueraVisibles, casaVisibles] = [afuera.filter(pasa), casa.filter(pasa)];
+  const afueraVisibles = afuera.filter(pasa);
+  const casaVisibles = casa.filter(pasa);
+  const suspendidosVisibles = suspendidos.filter(pasa);
   if (buscanFecha) casaVisibles.sort((a, b) => (b.cirugia?.dias ?? 0) - (a.cirugia?.dias ?? 0));
   // Lo que se tocó: alguien de afuera, o quien escribió desde su casa. Sin tocar nada, quien está con el jefe.
   const deTurno = (t: TurnoAfuera): Abierto => ({ id: t.id, turno: t, caso: t.caso });
   const abiertos = [
     ...turnos.map(deTurno),
-    ...casa.map((c) => ({ id: c.id, turno: null, caso: c })),
+    ...[...suspendidos, ...casa].map((c) => ({ id: c.id, turno: null, caso: c })),
   ];
   const tocado = abiertos.find((a) => a.id === elegido) ?? null;
   const abierto = tocado ?? (conUsted ? deTurno(conUsted) : null);
   const ficha = (a: Abierto) => (
     <Ficha
       abierto={a}
+      hoy={hoy}
       ocupado={ocupado}
       alPasar={() => pasar(a.id)}
       alContestar={() => setContesta(a.caso)}
@@ -168,7 +173,11 @@ export function Atencion({
           />
         ) : (
           <>
-            <Filtros casos={[...turnos, ...casa]} valor={filtro} alCambiar={setFiltro} />
+            <Filtros
+              casos={[...turnos, ...suspendidos, ...casa]}
+              valor={filtro}
+              alCambiar={setFiltro}
+            />
             <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
               <div className="flex min-w-0 flex-col gap-4">
                 {turnos.length ? (
@@ -190,6 +199,26 @@ export function Atencion({
                         turno={t}
                         elegido={abierto?.id === t.id}
                         alTocar={() => setElegido(t.id)}
+                      />
+                    ))}
+                  </Lista>
+                ) : null}
+                {suspendidosVisibles.length ? (
+                  <Lista titulo="Suspendidos, sin fecha nueva">
+                    {suspendidosVisibles.map((c) => (
+                      <FilaLista
+                        key={c.id}
+                        titulo={c.nombre}
+                        detalle={
+                          <>
+                            {`Suspendida ${cuandoFue(c.suspension!.fecha, hoy)} · ${c.suspension!.de}`}
+                            {c.suspension!.detiene ? (
+                              <span className="text-rojo-texto">{` · ${c.suspension!.detiene}`}</span>
+                            ) : null}
+                          </>
+                        }
+                        seleccionada={abierto?.id === c.id}
+                        onClick={() => setElegido(c.id)}
                       />
                     ))}
                   </Lista>
@@ -220,7 +249,7 @@ export function Atencion({
                     ))}
                   </Lista>
                 ) : null}
-                {afueraVisibles.length + casaVisibles.length === 0 ? (
+                {afueraVisibles.length + suspendidosVisibles.length + casaVisibles.length === 0 ? (
                   <p className="py-6 text-center text-cuerpo text-texto-secundario">
                     Nadie por atender
                   </p>
@@ -345,23 +374,30 @@ interface Abierto {
   turno: TurnoAfuera | null;
   caso: Caso | null;
 }
-const tituloDe = ({ turno }: Abierto) =>
-  turno ? `Turno ${turno.numero}` : "Escribió desde su casa";
+const tituloDe = ({ turno, caso }: Abierto) =>
+  turno
+    ? `Turno ${turno.numero}`
+    : caso?.suspension
+      ? "Suspendido, sin fecha nueva"
+      : "Escribió desde su casa";
 
 /** Quién es, a qué viene y cómo localizarlo. Que pase alguien aunque no siga se decide aquí. */
 function Ficha({
   abierto: { turno: t, caso: c },
+  hoy,
   ocupado,
   alPasar,
   alContestar,
 }: {
   abierto: Abierto;
+  hoy: string;
   ocupado: boolean;
   alPasar: () => void;
   alContestar: () => void;
 }) {
   const zona = useZona();
-  const programar = c?.motivo === "fecha_cirugia" ? c.cirugia?.id : null;
+  const s = c?.suspension ?? null;
+  const programar = s ? c?.id : c?.motivo === "fecha_cirugia" ? c.cirugia?.id : null;
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center gap-4">
@@ -380,8 +416,11 @@ function Ficha({
         </div>
       </div>
       <div className="flex flex-wrap gap-2">
-        <Insignia tono={c?.queja ? "rojo" : "acento"}>{aQueViene((t ?? c)!.motivo, c)}</Insignia>
+        <Insignia tono={c?.queja || s ? "rojo" : "acento"}>
+          {aQueViene((t ?? c)!.motivo, c)}
+        </Insignia>
         {c?.queja?.cambio ? <Insignia tono="acento">Pide cambiar de médico</Insignia> : null}
+        {s ? <Insignia>{`${mayuscula(cuandoFue(s.fecha, hoy))} · ${s.de}`}</Insignia> : null}
         {t ? <Insignia>{llego(t, zona).replace("ll", "Ll")}</Insignia> : null}
         {t?.fueraDeCupo ? <Insignia tono="naranja">Fuera de cupo</Insignia> : null}
       </div>
@@ -401,10 +440,10 @@ function Ficha({
               className={clasesBoton()}
             >
               <Icono nombre="calendario" tamano={19} grosor={2.2} />
-              Programar
+              {s ? "Reprogramar" : "Programar"}
             </EnlaceTransicion>
           ) : null}
-          {c ? (
+          {c && s?.contesta !== false ? (
             <Boton variante={t || programar ? "gris" : "tintado"} onClick={alContestar}>
               Contestar
             </Boton>
@@ -430,6 +469,18 @@ function Detalle({ caso: c }: { caso: Caso }) {
   return (
     <>
       {c.texto ? <Cita>{c.texto}</Cita> : null}
+      {c.suspension ? (
+        <div className="rounded-md bg-relleno px-3.5 py-2.5 text-cuerpo whitespace-pre-line [overflow-wrap:anywhere]">
+          <small className="flex items-center gap-1.5 text-pie text-texto-secundario">
+            <Icono nombre="candado" tamano={14} />
+            Por qué se suspendió, solo para usted
+          </small>
+          {c.suspension.causa}
+          {c.suspension.detiene ? (
+            <p className="mt-1 text-rojo-texto">{c.suspension.detiene}</p>
+          ) : null}
+        </div>
+      ) : null}
       <dl className="grid grid-cols-[repeat(auto-fit,minmax(8.25rem,1fr))] gap-2">
         {x ? <Dato nombre="Su cirugía">{comoVa(x, zona)}</Dato> : null}
         {medico ? <Dato nombre="Su médico">{medico}</Dato> : null}

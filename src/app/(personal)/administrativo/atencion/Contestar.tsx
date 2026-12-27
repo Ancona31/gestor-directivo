@@ -54,7 +54,12 @@ export function Contestar({
 
   function contestar() {
     if (!caso) return;
-    const envio = { caso: caso.id, texto: texto.trim(), visto: caso.respuesta };
+    const envio = {
+      caso: caso.id,
+      suspendida: caso.suspension !== null,
+      texto: texto.trim(),
+      visto: caso.respuesta,
+    };
     guardarCambio(
       () => contestarPaciente({ ...envio, clave: clave(envio) }),
       () => ({ mensaje: `Respuesta enviada a ${caso.corto}.` }),
