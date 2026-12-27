@@ -268,7 +268,7 @@ async function sembrar(): Promise<Sembrado> {
   const inicio = (d: number) =>
     `'${psql(`select ((app.hoy_de_la_unidad('${unidadId}') + ${d})::timestamp + interval '8 hours')
                      at time zone app.zona_horaria_unidad('${unidadId}')`)}'::timestamptz`;
-  comoJefe(`reset role; -- 1453: ya sin permiso para la app
+  comoJefe(`reset role; -- 1454: ya sin permiso para la app
             select app.fn_programar('${c(9)}', null, '${sala}', ${inicio(21)}, 120);
             select app.fn_programar('${c(10)}', null, '${sala}', ${inicio(22)}, 120);
             select app.fn_programar('${c(11)}', null, '${sala}', ${inicio(23)}, 120);
