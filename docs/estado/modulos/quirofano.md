@@ -242,3 +242,6 @@ Buscado en todo `src/` y en las 1,687 funciones vigentes de la base local. Ni un
 - **Pendiente aprobado para después del límite:** acción aparte que solo siembre solicitudes de demostración. **103** (1395 de Piso): revisar en cuanto manden el sha.
 - **111:** decidido («Que abra sin PIN», con tres protecciones); va después del 86, el 96 y las alergias; lo revisa Acceso.
 - **Trampas:** el contenedor se reinicia; los Supabase de prueba quedan detenidos (`docker start` de los `qx-…`). No usar `docker stop` sobre `gestor-directivo`, que comparten otros. Al unir un `develop` con un PR nuestro ya aplastado, los choques en archivos iguales se resuelven con lo de la rama.
+- **86, PR A: PR 315 abierto (fcc800949, sin SQL), en revisión de Material.** Las dos pruebas en rojo: una miraba la barra de la app y no la pantalla (corregida), la otra fue por el corte. Con su visto y en verde: REPORTE al Project Manager. Sigue el 96.
+- **PR 312 (Alergias): rápidas en verde en a57dfc65c;** falta la revisión de Piso.
+- **311, segunda revisión en marcha (2b9d82e09),** con el ayudante revisor; incluye los renglones «Venía así / Quedó así» (pedido 114). Resultado a Material y al Project Manager.
