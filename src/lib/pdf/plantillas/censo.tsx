@@ -7,7 +7,7 @@ import {
   type ClaveLab,
 } from "@/lib/dominio/laboratorios";
 import { formatoDiagnostico } from "@/lib/dominio/censo/diagnostico";
-import { fechaHoraMerida } from "@/lib/dominio/fechas";
+import { fechaHoraEn } from "@/lib/dominio/fechas";
 import { marcaDePie } from "@/lib/marca";
 import { ajustarCama, ajustarTexto, anchoTexto, guardiaQueCabe } from "../ajustar-texto";
 import { DocumentoPDF, MEDIDAS_HOJA } from "../DocumentoPDF";
@@ -1111,7 +1111,7 @@ function valorCampo(campo: CampoMembreteCenso, datos: DatosCenso, m: MembreteCen
     case "fecha":
       return tituloBitacora(datos.fechaBitacora).replace(/^Bitácora del /, "");
     case "generado":
-      return fechaHoraMerida(datos.generadoEn ?? new Date());
+      return datos.zona ? fechaHoraEn(datos.generadoEn ?? new Date(), datos.zona) : null;
     case "guardia":
       return datos.guardia ?? null;
     case "pacientes":
@@ -1779,6 +1779,7 @@ export function PlantillaCenso({
       }}
       leyenda={datos.leyenda}
       generadoEn={datos.generadoEn}
+      zona={datos.zona}
       tamano={hoja}
       orientacion="horizontal"
       margen={m.margen}

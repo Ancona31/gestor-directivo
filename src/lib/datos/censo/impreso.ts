@@ -393,5 +393,6 @@ export function datosDelImpreso(censo: CensoDelDia, ctx: ContextoImpreso): Datos
     vista: ctx.vista ?? null,
     guardia: textoGuardia(ctx.guardia),
     generadoEn: ctx.ahora,
+    zona: censo.zonaHoraria,
   };
 }
