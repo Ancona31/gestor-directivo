@@ -95,7 +95,7 @@ export function mensajeDeBase(error: {
   details?: string | null;
 }): string {
   const codigo = codigoDeSqlstate(error.code);
-  // No se da de alta otra vez: es la misma persona (1612).
+  // No se da de alta otra vez: es la misma persona (1465).
   if (error.hint === "matricula_de_suplente")
     return `Esa matrícula es de ${error.details}, suplente de fuera. En Personas y acceso abre su ficha y ponle turno: queda como médico de base con su historial.`;
   if (codigo === "repetido" && error.message.includes("matricula"))

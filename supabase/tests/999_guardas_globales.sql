@@ -2316,9 +2316,11 @@ begin
     ('app.fn_guardar_reglas_residentes(jsonb,jsonb,uuid)', '{authenticated}'),
     ('app.fn_decidir_r1(integer,text,jsonb,uuid)', '{authenticated}'),
     ('app.agenda_ausencia_datos(ausentismos)', '{}'),
-    -- 1446 · Suplente de fuera: piezas internas.
+    -- 1446 y 1465 · Suplente de fuera: piezas internas.
     ('app.es_de_fuera(uuid)', '{}'),
     ('app.suplente_de_fuera(personal, jsonb)', '{}'),
+    ('app.exigir_matricula_sin_suplente(uuid,uuid,text)', '{}'),
+    ('app.paso_a_base_con_su_turno(personal)', '{}'),
     ('app.agenda_evento_datos(eventos_servicio)', '{}'),
     ('app.agenda_evento_sin_dia(eventos_servicio,date,jsonb)', '{}'),
     ('app.agenda_exigir_datos(jsonb,text[],boolean)', '{}'),

@@ -1,4 +1,4 @@
--- Pruebas de 1612: el suplente de fuera pasa a médico de base con el turno que se le pone en su ficha, y es la misma
+-- Pruebas de 1465: el suplente de fuera pasa a médico de base con el turno que se le pone en su ficha, y es la misma
 -- persona. Dos hospitales («a» y «b») y otro servicio del «a» («e»).
 begin;
 \ir lib/dos_hospitales.sql

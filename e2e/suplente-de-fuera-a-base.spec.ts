@@ -11,7 +11,7 @@ import {
   sembrarJefatura,
 } from "./apoyo/supabase";
 
-// El suplente de fuera que se queda en el servicio (1612): su solicitud avisa que ya está aquí, su matrícula repetida
+// El suplente de fuera que se queda en el servicio (1465): su solicitud avisa que ya está aquí, su matrícula repetida
 // dice de quién es y, con el turno que se le pone en su ficha, queda como médico de base y es la misma persona. Datos
 // ficticios.
 test.skip(!haySupabase, motivoSinSupabase);

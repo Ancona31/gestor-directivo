@@ -17,7 +17,7 @@ declare
   v_nombre text;
 begin
   select p.nombre_completo into v_nombre
-    from public.medicos_base m join public.personal p on p.id = m.personal_id
+    from public.medicos_base m join public.personal p on p.id = m.personal_id and p.servicio_id = m.servicio_id
    where m.servicio_id = p_servicio and m.matricula = p_matricula and m.de_fuera and p.activo
      and m.personal_id is distinct from p_persona;
   if found then
@@ -32,7 +32,7 @@ create function app.paso_a_base_con_su_turno(p public.personal) returns boolean
 language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
   select coalesce((select 'de_fuera' = any (c.campos)
                      from auditoria.cambios c
-                    where c.tabla = 'public.medicos_base' and c.registro_id = p.id and c.unidad_id = p.unidad_id
+                    where c.tabla = 'public.medicos_base' and c.registro_id = p.id and c.servicio_id = p.servicio_id
                       and c.operacion = 'U' and 'turno' = any (c.campos)
                     order by c.ocurrido_en desc, c.id desc
                     limit 1), false)
@@ -72,18 +72,21 @@ begin
       update public.medicos_base m set turno = v_valor::public.turno_laboral where m.personal_id = p.id;
 ',
      '    elsif p_campo = ''turno'' and v_valor is null and app.paso_a_base_con_su_turno(p) then
-      -- Deshacer su paso a médico de base (1612).
-      if exists (select from public.medicos_base m where m.personal_id = p.id and m.orden_rol is not null)
-         or exists (select from public.suplencias_jefatura x where x.personal_id = p.id and x.anulado_en is null
+      -- Deshacer su paso a médico de base (1465).
+      if exists (select from public.medicos_base m where m.personal_id = p.id and m.servicio_id = p.servicio_id and m.orden_rol is not null)
+         or exists (select from public.suplencias_jefatura x where x.personal_id = p.id and x.servicio_id = p.servicio_id and x.anulado_en is null
                       and x.hasta >= app.hoy_del_servicio(p.servicio_id))
-         or exists (select from public.moderadores_colegiada x where x.personal_id = p.id and x.anulado_en is null) then
+         or exists (select from public.moderadores_colegiada x where x.personal_id = p.id and x.servicio_id = app.anfitrion_de(p.unidad_id)
+                      and x.anulado_en is null) then
         raise exception ''Ya tiene otro papel en el servicio: se queda como médico de base'' using errcode = ''22023'';
       end if;
-      update public.medicos_base m set turno = null, de_fuera = true where m.personal_id = p.id;
+      update public.medicos_base m set turno = null, de_fuera = true
+       where m.personal_id = p.id and m.servicio_id = p.servicio_id;
     elsif p_campo = ''turno'' then
-      -- Al suplente de fuera, su turno lo deja como médico de base (1612).
+      -- Al suplente de fuera, su turno lo deja como médico de base (1465).
       v_a_base := app.es_de_fuera(p.id);
-      update public.medicos_base m set turno = v_valor::public.turno_laboral, de_fuera = false where m.personal_id = p.id;
+      update public.medicos_base m set turno = v_valor::public.turno_laboral, de_fuera = false
+       where m.personal_id = p.id and m.servicio_id = p.servicio_id;
 '),
     ('app.fn_editar_persona(uuid, text, text, jsonb, uuid)',
      'jsonb_build_object(''igual'', v_igual)',

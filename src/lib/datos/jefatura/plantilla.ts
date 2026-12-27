@@ -121,7 +121,7 @@ export async function altaResidente(
  * Cambia un dato de la ficha (app.fn_editar_persona, 1336). Se compara solo ese dato con el que se
  * veía al abrir: lo que otra persona haya cambiado en lo demás no estorba. `igual`: ya decía eso.
  * `valor`: como quedó guardado, para «Deshacer». `aBase`: era suplente de fuera y con su turno quedó
- * como médico de base (1612).
+ * como médico de base (1465).
  */
 export async function editarPersona(
   s: SesionJefe,
