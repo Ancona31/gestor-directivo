@@ -88,6 +88,17 @@ export function olvidarPropia(url: string) {
 
 export const laPusoUnaPantalla = (url: string) => leidaCon.has(normal(url));
 
+/**
+ * ¿La pantalla ya había quitado de la barra este dato, con ese valor? Al volver a ella con «atrás», Next la arma otra
+ * vez con la dirección que leyó, que sí lo traía, y puede haberla escrito ya en la barra. Se pregunta al montarse.
+ */
+export function yaSeQuito(dato: string, valor: string): boolean {
+  if (typeof window === "undefined" || !puesta) return false;
+  if (![puesta.propia, puesta.deNext].includes(enLaBarra())) return false;
+  const de = (url: string) => new URL(url, window.location.href).searchParams.get(dato);
+  return de(puesta.propia) === null && de(puesta.deNext)?.toLowerCase() === valor.toLowerCase();
+}
+
 /** Next llegó a `deNext`. «sanando» y «sanada»: es la vuelta de `sanar`, antes y después. */
 export function llegoNext(deNext: string): "sanando" | "sanada" | null {
   if (sanando !== null && sanando !== deNext) return "sanando";

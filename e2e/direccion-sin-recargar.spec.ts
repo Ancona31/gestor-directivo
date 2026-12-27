@@ -274,6 +274,38 @@ test("teléfono: Mi servicio tras «Programar» no se recarga y lo escrito sigue
   );
 });
 
+for (const [equipo, medida, rutas] of [
+  ["computadora", { width: 1280, height: 900 }, ["/hoy", "/censo", "/pendientes", "/hoy"]],
+  ["teléfono", TELEFONO, ["/quirofano/solicitudes", "/quirofano/mas", "/quirofano/colegiada"]],
+] as const)
+  test(`${equipo}: la que llegó de «Programar» y se canceló no vuelve a tomarse con «atrás»`, async ({
+    page,
+  }) => {
+    const { e } = await sembrar();
+    await page.setViewportSize(medida);
+    await entrarJefe(page, e.j);
+    await page.goto(`/quirofano?vista=dia&fecha=${e.dia(1)}&programar=${e.cx.maria}`);
+    const toma = page.locator("[data-ms-toma], [data-ms-banda='tomada']").filter({ visible: true });
+    await expect(toma).toBeVisible(T);
+    await expect.poll(() => direccion(page).has("programar")).toBe(false);
+    await toma.getByRole("button", { name: "Cancelar" }).click();
+    await expect(toma).toHaveCount(0);
+    // Tantas pantallas que Next ya no guarda la de Quirófano y la arma otra vez.
+    for (const ruta of rutas) {
+      await page.locator(`a[href="${ruta}"]`).filter({ visible: true }).first().click();
+      await expect.poll(() => new URL(page.url()).pathname, T).toBe(ruta);
+      await page.waitForLoadState("networkidle");
+    }
+    for (const ruta of [...rutas.slice(0, -1).reverse(), "/quirofano"]) {
+      await page.goBack();
+      await expect.poll(() => new URL(page.url()).pathname).toBe(ruta);
+      await page.waitForLoadState("networkidle");
+    }
+    await expect(chip(page, e.prog.rosa)).toBeVisible(T);
+    await expect(toma).toHaveCount(0);
+    await expect.poll(() => direccion(page).has("programar")).toBe(false);
+  });
+
 test("el pase, al volver con «atrás», no se recarga y lo escrito sigue", async ({ page }) => {
   const { e, cambiarCama } = await sembrar();
   await page.setViewportSize(COMPUTADORA);

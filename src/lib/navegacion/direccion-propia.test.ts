@@ -10,6 +10,7 @@ import {
   sostener,
   verPuesta,
   vigente,
+  yaSeQuito,
 } from "./direccion-propia";
 
 /** Lo que Next guarda en cada parada; con `null` es él quien se entera y pone el suyo. */
@@ -70,6 +71,23 @@ describe("la dirección que pone la pantalla sin avisarle a Next", () => {
     ponerDireccion("/mesa?dia=1", "/mesa", true);
     expect(paradas).toHaveBeenCalledTimes(1);
     expect(avisadas).toEqual([]);
+  });
+
+  it("lo que la pantalla quitó de la barra no se atiende otra vez al volver", () => {
+    estarEn("/mesa?tomar=A1");
+    expect(yaSeQuito("tomar", "a1")).toBe(false);
+    ponerDireccion("/mesa", "/mesa?tomar=A1");
+    volverA("/otra");
+    expect(yaSeQuito("tomar", "a1")).toBe(false);
+    volverA("/mesa");
+    expect(yaSeQuito("tomar", "a1")).toBe(true);
+    expect(yaSeQuito("tomar", "b2")).toBe(false);
+    // Next ya escribió la que leyó, antes de que la pantalla se monte.
+    estarEn("/mesa?tomar=A1");
+    expect(yaSeQuito("tomar", "a1")).toBe(true);
+    // Un toque nuevo a «Programar» sí la toma.
+    olvidarPropia("/mesa?tomar=A1");
+    expect(yaSeQuito("tomar", "a1")).toBe(false);
   });
 
   it("avisa a quien la oye, hasta que deja de oír", () => {

@@ -1,9 +1,10 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { MiServicio } from "@/componentes/quirofano/mi-servicio/MiServicio";
 import type { CargaMiServicio } from "@/lib/datos/quirofano/mi-servicio/carga";
 import type { LecturaOficial } from "@/lib/dominio/quirofano/mesa/oficial";
+import { yaSeQuito } from "@/lib/navegacion/direccion-propia";
 import { useQuirofanoEnVivo } from "./_mi-servicio/enVivo";
 
 /**
@@ -15,6 +16,7 @@ import { useQuirofanoEnVivo } from "./_mi-servicio/enVivo";
 export function MiServicioConectado({
   carga,
   yo,
+  programarInicial,
   ...props
 }: {
   carga: CargaMiServicio;
@@ -28,7 +30,20 @@ export function MiServicioConectado({
   inicioBarra?: ReactNode;
   rutaAjustes: string | null;
 }) {
-  return <MiServicio carga={carga} yo={yo} enVivo={(v) => <Escucha {...v} yo={yo} />} {...props} />;
+  // `?programar=` se toma una vez: al volver con «atrás» no, aunque la página guardada lo traiga. Se decide aquí
+  // porque en el teléfono Mi servicio se monta dos veces.
+  const [atendida] = useState(() =>
+    programarInicial && yaSeQuito("programar", programarInicial) ? programarInicial : null,
+  );
+  return (
+    <MiServicio
+      carga={carga}
+      yo={yo}
+      enVivo={(v) => <Escucha {...v} yo={yo} />}
+      programarInicial={programarInicial === atendida ? null : programarInicial}
+      {...props}
+    />
+  );
 }
 
 function Escucha({
