@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { Aviso, Pantalla } from "@/componentes/ui";
 import { leerVigenciasExterna } from "@/lib/datos/quirofano/solicitud-externa";
-import { leerConcentrado } from "@/lib/datos/quirofano/solicitudes-servicio";
+import { leerConcentrado, leerMedicosDeBase } from "@/lib/datos/quirofano/solicitudes-servicio";
 import { RUTA_QUIROFANO, RUTA_SOLICITUDES_SERVICIO } from "@/lib/navegacion/bloques";
 import { capturaDeLaPeticion, leerQuien } from "../../_piso/datos";
 import { CargandoPiso, MarcoPiso } from "../../_piso/MarcoPiso";
@@ -34,9 +34,10 @@ export default function PaginaSolicitudes() {
 async function Contenido() {
   const [{ cliente, captura }, quien] = await Promise.all([capturaDeLaPeticion(), leerQuien()]);
   if (!quien.esJefe) redirect(RUTA_QUIROFANO);
-  const [inicial, vigencias] = await Promise.all([
+  const [inicial, vigencias, medicos] = await Promise.all([
     leerConcentrado(cliente).catch(() => null),
     leerVigenciasExterna(cliente).catch(() => null),
+    leerMedicosDeBase(cliente).catch(() => null),
   ]);
   return (
     <MarcoPiso activo={RUTA_SOLICITUDES_SERVICIO} quien={quien}>
@@ -47,7 +48,8 @@ async function Contenido() {
           zona={vigencias.zona}
           umbralEspera={vigencias.espera}
           vigencias={vigencias.vigencias}
-          yo={{ id: captura.personalId ?? null, nombre: quien.nombre }}
+          medicos={medicos}
+          yo={{ id: captura.personalId ?? null }}
         />
       ) : (
         <Pantalla titulo="Solicitudes de cirugía">
