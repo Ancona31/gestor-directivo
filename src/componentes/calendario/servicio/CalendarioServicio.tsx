@@ -37,11 +37,14 @@ const rutaDe = (vista: VistaCalendario, fecha: string) => `?vista=${vista}&fecha
 export function CalendarioServicio({
   calendario,
   esJefe,
+  puedeFestivos = false,
   vistaInicial,
   fechaInicial,
 }: {
   calendario: Calendario;
   esJefe: boolean;
+  /** Los festivos son de todo el hospital: solo quien configura Quirófano. */
+  puedeFestivos?: boolean;
   vistaInicial: VistaCalendario;
   fechaInicial: string;
 }) {
@@ -95,7 +98,7 @@ export function CalendarioServicio({
     const p = periodoDeVista(vista, fecha);
     if (dia < p.desde || dia > p.hasta) ir(vista, dia);
   };
-  const { captura, elementos } = useCaptura({ calendario, hoy, irA });
+  const { captura, elementos } = useCaptura({ calendario, hoy, puedeFestivos, irA });
 
   const abierto = elegido && claveDe(elegido);
   const valor = useMemo(

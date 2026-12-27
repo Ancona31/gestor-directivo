@@ -128,6 +128,12 @@ export async function deshacerAusenciaNueva(
 
 // ── Festivos ─────────────────────────────────────────────────────────────────────────────────────
 
+/** Los festivos son de todo el hospital: solo los cambia quien configura Quirófano. */
+export async function puedeCambiarFestivos(cliente: ClienteSupabase): Promise<boolean> {
+  const { data, error } = await cliente.schema("app").rpc("puede_configurar_quirofano");
+  return !error && data === true;
+}
+
 const OTRO_LO_CAMBIO = "Alguien más lo cambió. Se recargó: revisa y vuelve a intentarlo.";
 
 /** Pone (o cambia de nombre) o quita el festivo de un día. `visto`: el nombre que tenía; nulo, no era festivo. */
@@ -185,6 +191,8 @@ export async function pasarCirugia(
     .maybeSingle();
   if (errorCirugia || !c) return mal(NO_SE_LEYO);
   if (c.cirujano_id === cirujanoId) return bien(undefined);
+  // Se compara aquí: la versión se acaba de leer, y la base no vería lo que otra persona cambió antes.
+  if (c.cirujano_id !== visto.cirujano) return malRefrescando(YA_CAMBIO);
   const r = await guardarDatos(cliente, {
     programacionId,
     version: p.version,
@@ -199,13 +207,15 @@ export async function pasarCirugia(
   if (r.ok) return bien(undefined);
   if (r.choque)
     return { resultado: { ok: false, error: r.mensaje, choque: r.choque }, refrescar: true };
-  return c.cirujano_id !== visto.cirujano ? malRefrescando(YA_CAMBIO) : mal(r.mensaje);
+  return mal(r.mensaje);
 }
 
 export interface CirugiaMovida {
   /** «08:00». */
   hora: string;
   sala: string;
+  /** Lo que cambió con ella: por ejemplo, el material que vuelve a «Solicitado». */
+  avisos: string[];
   /** Para deshacer. */
   version: number;
   antes: LugarMs | null;
@@ -229,12 +239,14 @@ export async function cambiarCirugiaDeDia(
   if (!p?.sala_id || p.fecha !== visto.dia) return malRefrescando(YA_CAMBIO);
   const semana = await leerMiServicioSemana(cliente, { lunes: lunesDe(dia) });
   if (!semana) return mal("No se pudieron leer las salas. Vuelve a intentarlo.");
+  const ahora = paredEn(new Date(), semana.zona);
   const libre = lugarLibre(semana, dia, {
     programacionId,
     salaId: p.sala_id,
     turno: p.turno,
     completo: p.turno_completo,
     duracionMin: p.duracion_min ?? semana.reglas.tiempoSalaMin,
+    minuto: Number(ahora.slice(11, 13)) * 60 + Number(ahora.slice(14, 16)),
   });
   if ("motivo" in libre) return mal(libre.motivo);
   const r = await mover(cliente, {
@@ -247,6 +259,7 @@ export async function cambiarCirugiaDeDia(
   return bien({
     hora: paredEn(new Date(r.inicio), semana.zona).slice(11, 16),
     sala: semana.salas.find((x) => x.id === libre.lugar.salaId)?.nombre ?? "",
+    avisos: r.avisos,
     version: r.version,
     antes:
       p.turno && p.espacio
@@ -266,8 +279,8 @@ export async function regresarCirugiaDeDia(
   { cliente }: SesionJefe,
   programacionId: string,
   { version, antes }: Pick<CirugiaMovida, "version" | "antes">,
-): Promise<Salida> {
+): Promise<Salida<{ avisos: string[] }>> {
   if (!antes) return mal("Regrésala desde Quirófano: estaba fuera de turno.");
   const r = await mover(cliente, { programacionId, version, lugar: antes, festivoOk: true });
-  return r.ok ? bien(undefined) : mal(r.mensaje);
+  return r.ok ? bien({ avisos: r.avisos }) : mal(r.mensaje);
 }

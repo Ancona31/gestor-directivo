@@ -30,6 +30,7 @@ export type PasoCaptura =
 export interface Taller {
   calendario: Calendario;
   hoy: string;
+  puedeFestivos: boolean;
   guardarEnAgenda: GuardarAgenda;
   guardando: boolean;
   aviso: ReactNode;

@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { CalendarioServicio } from "@/componentes/calendario/servicio/CalendarioServicio";
 import { ProveedorReloj } from "@/componentes/RelojDelHospital";
 import { clasesBoton, EstadoVacio, Icono, Pantalla } from "@/componentes/ui";
+import { puedeCambiarFestivos } from "@/lib/datos/agenda-captura";
 import { leerCalendario } from "@/lib/datos/agenda-calendario";
 import { leerZonaDeLaUnidad } from "@/lib/datos/censo/zona";
 import { fechaValida, periodoDeLectura, vistaValida } from "@/lib/dominio/agenda-calendario";
@@ -47,7 +48,10 @@ async function Contenido({
   const instante = new Date();
   const fecha = fechaValida(busqueda.fecha) ?? (zona && fechaEnZona(instante, zona));
   const periodo = fecha && periodoDeLectura(fecha);
-  const calendario = periodo && (await leerCalendario(cliente, periodo.desde, periodo.hasta));
+  const [calendario, puedeFestivos] = await Promise.all([
+    periodo && leerCalendario(cliente, periodo.desde, periodo.hasta),
+    quien.esJefe && puedeCambiarFestivos(cliente),
+  ]);
   if (!calendario || !fecha || !zona)
     return (
       <MarcoPiso activo={RUTA_CALENDARIO} quien={quien}>
@@ -76,6 +80,7 @@ async function Contenido({
         <CalendarioServicio
           calendario={calendario}
           esJefe={quien.esJefe}
+          puedeFestivos={puedeFestivos}
           vistaInicial={vistaValida(busqueda.vista) ?? "mes"}
           fechaInicial={fecha}
         />
