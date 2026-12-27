@@ -64,6 +64,8 @@ export interface GuardiaAgenda {
   cubren: ResidenteAgenda[];
   faltan: (ResidenteAgenda & { hasta: string })[];
   suplente: ResidenteAgenda | null;
+  /** En un día que ya pasó: los de hoy que todavía no estaban. No cuentan como integrantes de ese día. */
+  entraron?: (ResidenteAgenda & { desde: string })[];
   /** Quedan menos del mínimo o nadie de grado alto. */
   corta?: boolean;
 }
@@ -113,6 +115,21 @@ export interface DatosAusenciaAgenda {
 
 /** Suplente de guardia de cada día: residente, o nulo para quitarlo. */
 export type SuplentesDeGuardia = Record<string, string | null>;
+
+/** Lo que contesta quitar una ausencia, para «Deshacer». Sin `datos`, ya la había quitado otra persona. */
+export interface AusenciaQuitada {
+  id: string;
+  persona?: string;
+  datos?: DatosAusenciaAgenda;
+  /** Suplentes de guardia que se soltaron al quitarla. */
+  guardias?: SuplentesDeGuardia;
+}
+
+/** Lo que contesta quitar un evento. Sin `quitado`, ya lo había quitado otra persona: no hay nada que deshacer. */
+export interface EventoQuitado {
+  id: string;
+  quitado?: true;
+}
 
 /** Lo visto al abrir una ausencia: sus datos y los suplentes de guardia de esos días. */
 export type AusenciaVista = Partial<DatosAusenciaAgenda> & { guardias: SuplentesDeGuardia };

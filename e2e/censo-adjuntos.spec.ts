@@ -166,6 +166,19 @@ test("laboratorios: los cinco fijos siempre; agregar, corregir y anular uno pers
   await corregir.getByRole("button", { name: "Guardar corrección" }).click();
   await expect(labs.getByRole("button", { name: /^Troponina I: 0\.04 ng\/mL/ })).toBeVisible();
 
+  // 1430: el nombre de un estudio con renglón no se guarda aparte; lo escrito se queda y se puede arreglar.
+  await labs.getByRole("button", { name: /^Troponina I: 0\.04/ }).click();
+  const nombreDelLab = corregir.getByRole("textbox", { name: "Laboratorio" });
+  await nombreDelLab.fill("Glucemia");
+  await corregir.getByRole("button", { name: "Guardar corrección" }).click();
+  await expect(corregir.getByText(/^Glucemia ya tiene su renglón/)).toBeVisible();
+  await expect(nombreDelLab).toHaveValue("Glucemia");
+  await expect(corregir.getByRole("textbox", { name: "Valor" })).toHaveValue("0.04");
+  await nombreDelLab.fill("Troponina I");
+  await corregir.getByRole("button", { name: "Guardar corrección" }).click();
+  await expect(corregir).toBeHidden();
+  await expect(labs.getByRole("button", { name: /^Troponina I: 0\.04 ng\/mL/ })).toBeVisible();
+
   // Anular con motivo: sale de la ficha, la fila sigue en la base.
   await labs.getByRole("button", { name: /^Troponina I: 0\.04/ }).click();
   await page

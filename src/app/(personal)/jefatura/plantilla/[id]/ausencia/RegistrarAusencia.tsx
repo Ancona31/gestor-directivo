@@ -1,5 +1,6 @@
 "use client";
 
+import { RUTA_GUARDIAS } from "@/lib/navegacion/configuracion";
 import { useState, useTransition } from "react";
 import {
   Aviso,
@@ -10,8 +11,11 @@ import {
   useNavegar,
   type PasoEmbudo,
 } from "@/componentes/ui";
+import type { DatosAusenciaAgenda } from "@/lib/dominio/agenda";
+import { clavesDeGuardado, congelar } from "@/lib/dominio/guardado";
 import { periodo, TIPOS_AUSENCIA, type TipoAusencia } from "@/lib/dominio/plantilla";
-import { anularAusencia, registrarAusencia } from "../../../acciones";
+import { quitarAusencia } from "../../../../administrativo/acciones";
+import { guardarAusenciaNueva } from "../../../acciones";
 import { noSabemos } from "@/lib/navegacion/acciones";
 
 /**
@@ -32,14 +36,20 @@ export function RegistrarAusencia({
   volverA?: string;
 }) {
   const navegar = useNavegar();
-  const [listo, setListo] = useState<{ id: string; texto: string } | null>(null);
+  const [listo, setListo] = useState<{
+    id: string;
+    texto: string;
+    datos: DatosAusenciaAgenda;
+  } | null>(null);
+  const [claves] = useState(() => clavesDeGuardado());
+  const [claveDeshacer] = useState(() => crypto.randomUUID());
   const [deshecho, setDeshecho] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [deshaciendo, iniciar] = useTransition();
   const volver = volverA
     ? volverA
     : desdeGuardias
-      ? "/jefatura/guardias"
+      ? RUTA_GUARDIAS
       : `${persona.esBase ? "/jefatura/plantilla" : "/jefatura/residentes"}?persona=${persona.id}`;
   const anio = Number(hoy.slice(0, 4));
 
@@ -96,7 +106,7 @@ export function RegistrarAusencia({
             className={clasesBoton({ tamano: "grande", ancho: "completo" })}
           >
             {desdeGuardias
-              ? "Volver a Guardias"
+              ? "Volver a Guardias y rotación"
               : persona.esBase
                 ? "Volver a Médicos de base"
                 : "Volver a Residentes"}
@@ -108,7 +118,10 @@ export function RegistrarAusencia({
               onClick={() =>
                 iniciar(async () => {
                   setError(null);
-                  const r = await anularAusencia(listo.id).catch(noSabemos);
+                  const r = await quitarAusencia(listo.id, {
+                    visto: congelar(listo.datos),
+                    clave: claveDeshacer,
+                  }).catch(noSabemos);
                   if (r.ok) setDeshecho(true);
                   else setError(r.error);
                 })
@@ -135,16 +148,17 @@ export function RegistrarAusencia({
       alTerminar={async (r) => {
         const desde = String(r.desde);
         const hasta = String(r.hasta);
-        const resultado = await registrarAusencia({
-          personaId: persona.id,
-          tipo: r.tipo as TipoAusencia,
-          desde,
-          hasta,
-        }).catch(noSabemos);
+        const tipo = r.tipo as TipoAusencia;
+        const datos = { tipo, desde, hasta };
+        const resultado = await guardarAusenciaNueva(
+          { personaId: persona.id, ...datos },
+          claves.clave(datos),
+        ).catch(noSabemos);
         if (!resultado.ok) throw new Error(resultado.error);
         setListo({
           id: resultado.valor.id,
-          texto: `${TIPOS_AUSENCIA[r.tipo as TipoAusencia].toLowerCase()} ${periodo(desde, hasta, anio)}`,
+          datos: { ...datos, suplente: null, cubre: [] },
+          texto: `${TIPOS_AUSENCIA[tipo].toLowerCase()} ${periodo(desde, hasta, anio)}`,
         });
       }}
     />

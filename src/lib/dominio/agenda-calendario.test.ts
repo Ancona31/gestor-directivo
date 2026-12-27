@@ -7,6 +7,7 @@ import {
   cuentaDeGuardia,
   diaDelCalendario,
   diaVacio,
+  entroALaGuardia,
   estadoCirugia,
   fechaValida,
   habilesDe,
@@ -59,6 +60,7 @@ const cirugia = (id: string, extra: Partial<CirugiaCalendario> = {}): CirugiaCal
   inicio: 480,
   duracion: 120,
   sala: "Sala 1",
+  salaPropia: true,
   estado: "programada",
   cirujanoId: "p-a",
   cirujano: "Dra. Nora Ficción Rey",
@@ -363,5 +365,11 @@ describe("por hora", () => {
     expect(columnasDelDia(c, sin, diaDelCalendario(c, sin, OTRO, "2026-12-28"))).toEqual([
       { titulo: "Eventos", items: [] },
     ]);
+  });
+});
+
+describe("el detalle de una guardia que ya pasó", () => {
+  it("dice quién llegó después y desde cuándo", () => {
+    expect(entroALaGuardia("2026-12-26")).toBe("Entró a la guardia el 26 dic");
   });
 });

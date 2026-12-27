@@ -1,5 +1,6 @@
 import { createElement } from "react";
 import { NextResponse, type NextRequest } from "next/server";
+import { AvisoPublico } from "@/app/(publico)/_publico/AvisoPublico";
 import { DiaPublicado, INICIO } from "@/app/(publico)/dia/[token]/DiaPublicado";
 import { CABECERAS_SIN_MARCO, CABECERAS_SIN_RASTRO } from "@/lib/acceso/canje";
 import {
@@ -10,18 +11,16 @@ import { ipDelCliente } from "@/lib/servidor/origen";
 import { programacionDelDiaDelEnlace } from "@/lib/servidor/quirofano/programacion-publica";
 
 /** El mismo dibujo de la pantalla, ya hecho, para pintarlo antes de que cargue su programa. */
-async function dibujar(
-  programacion: ProgramacionDelDia,
-  token: string,
-): Promise<string | undefined> {
-  if (programacion.estado !== "publicada") return undefined;
+async function dibujar(programacion: ProgramacionDelDia, token: string): Promise<string> {
   const { renderToStaticMarkup } = await import("react-dom/server");
   return renderToStaticMarkup(
-    createElement(DiaPublicado, { datos: programacion, token, vista: INICIO }),
+    programacion.estado === "publicada"
+      ? createElement(DiaPublicado, { datos: programacion, token, vista: INICIO })
+      : createElement(AvisoPublico, { clase: "dp-vacio", estado: programacion.estado }),
   );
 }
 
-/** Las mismas que el proxy le pone a la página: por aquí no pasa (su `matcher` deja fuera la API). */
+/** Las mismas que el proxy le pone a la página, también al fallar: por aquí no pasa (su `matcher` deja fuera la API). */
 export const CABECERAS = { ...CABECERAS_SIN_RASTRO, ...CABECERAS_SIN_MARCO };
 export const responder = (cuerpo: object, status = 200) =>
   NextResponse.json(cuerpo, { status, headers: CABECERAS });

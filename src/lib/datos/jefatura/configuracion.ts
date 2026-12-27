@@ -1,4 +1,5 @@
 import { errorDatosDelServicio, type DatosDelServicio } from "@/lib/dominio/configuracion";
+import type { MotivoTurno } from "@/lib/dominio/atencion";
 import { limpiarNombre } from "@/lib/dominio/plantilla";
 import type { ConLoVisto, SalidaConChoque } from "./choque";
 import { bien, mal, malPorChoque, mensajeDeBase, type Salida, type SesionJefe } from "./comun";
@@ -33,7 +34,7 @@ export async function guardarConfiguracion(
   return bien(data as unknown as AjusteGuardado);
 }
 
-export type MotivoTurno = "fecha_cirugia" | "duda" | "conflicto" | "otro";
+export type { MotivoTurno };
 
 /**
  * Válvula del jefe: un turno aunque no haya cupo o esté fuera de horario (queda marcado). Repetir la

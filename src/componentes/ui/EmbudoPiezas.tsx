@@ -507,6 +507,8 @@ export interface PropsCampoEmbudo extends Omit<
    * Para textos que se leen en un recuadro chico (la cama: 8, 0500).
    */
   contador?: number;
+  /** Un texto largo: se lee completo y el campo crece hacia abajo. */
+  crece?: boolean;
 }
 
 export function CampoEmbudo({
@@ -525,6 +527,7 @@ export function CampoEmbudo({
   nombreCampo,
   debajo,
   contador,
+  crece,
   id,
   ...resto
 }: PropsCampoEmbudo) {
@@ -555,33 +558,48 @@ export function CampoEmbudo({
         )}
       >
         {icono ? <Icono nombre={icono} tamano={20} /> : null}
-        <input
-          id={idCampo}
-          value={valor}
-          data-autofocus={enfocar ? "" : undefined}
-          data-campo={nombreCampo}
-          autoComplete="off"
-          spellCheck={false}
-          aria-invalid={tono === "error" || undefined}
-          aria-describedby={pista ? `${idCampo}-pista` : undefined}
-          onChange={(e) => {
-            const limpio = limpiar ? limpiar(e.target.value) : e.target.value;
-            alCambiar(limpio);
-          }}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && alEnter) {
-              e.preventDefault();
-              alEnter();
-            }
-          }}
-          className={clases(
-            "h-[58px] min-w-0 flex-1 border-0 bg-transparent text-[22px] font-medium tracking-[-0.01em] text-texto outline-none placeholder:text-texto-cuaternario",
-            monoespaciado && "tracking-[0.06em] tabular-nums",
-            mayusculas && "uppercase",
-          )}
-          {...(contador ? { maxLength: contador } : {})}
-          {...resto}
-        />
+        {crece ? (
+          <textarea
+            id={idCampo}
+            value={valor}
+            // Donde el navegador no crece con el texto, un alto que lo deja leer completo.
+            rows={Math.ceil(lleva / 30) || 1}
+            maxLength={resto.maxLength}
+            data-campo={nombreCampo}
+            autoComplete="off"
+            onChange={(e) => alCambiar(e.target.value)}
+            style={resto.style}
+            className="min-w-0 flex-1 resize-none border-0 bg-transparent py-4 text-[22px] font-medium tracking-[-0.01em] text-texto outline-none [field-sizing:content]"
+          />
+        ) : (
+          <input
+            id={idCampo}
+            value={valor}
+            data-autofocus={enfocar ? "" : undefined}
+            data-campo={nombreCampo}
+            autoComplete="off"
+            spellCheck={false}
+            aria-invalid={tono === "error" || undefined}
+            aria-describedby={pista ? `${idCampo}-pista` : undefined}
+            onChange={(e) => {
+              const limpio = limpiar ? limpiar(e.target.value) : e.target.value;
+              alCambiar(limpio);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && alEnter) {
+                e.preventDefault();
+                alEnter();
+              }
+            }}
+            className={clases(
+              "h-[58px] min-w-0 flex-1 border-0 bg-transparent text-[22px] font-medium tracking-[-0.01em] text-texto outline-none placeholder:text-texto-cuaternario",
+              monoespaciado && "tracking-[0.06em] tabular-nums",
+              mayusculas && "uppercase",
+            )}
+            {...(contador ? { maxLength: contador } : {})}
+            {...resto}
+          />
+        )}
         {contador ? (
           <span
             data-contador={nombreCampo ?? ""}

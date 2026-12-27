@@ -66,9 +66,9 @@ Con eso el censo agrupa solo al paciente en "pendiente protocolo" o "listo para 
 | Listo para alta | Alguien contestó «Ya puede irse» en «Actualizar hoy» (o la salida del operado «alta»). Con el protocolo abierto y sin operarse, primero «¿Por qué se va sin operarse?» (candado, abajo) |
 | Alta demorada | Listo para alta por más de `alerta_listo_alta_dias` (de fábrica 1 día = **24 h**) sin egresar: se deduce al leer. La causa se anota aparte («¿Por qué no se ha ido?», «¿No puede irse aún?», o «Sin ambulancia» del egreso) y da los días-cama perdidos |
 
-**El estado a la vista** (Ángel, 26-dic): en la tarjeta del paciente, su chip de color, quién y debajo el motivo completo, nunca con «…». El mismo orden en «Sin actualizar hoy» del Resumen de piso y en la franja «Sigue» del pase. Una pieza (`componentes/censo/EstadoConMotivo.tsx`) y una regla que separa quién y motivo (`dominio/censo/motivo-del-estado.ts`); un inicio desconocido va entero. En «Sin actualizar hoy» cada paciente abre también «Actualizar hoy», el mismo flujo de la ficha. Origen: `origen/estado-en-la-tarjeta.md`.
+**El estado a la vista** (Ángel, 26-dic): en la tarjeta del paciente, su chip de color, quién y debajo el motivo completo, nunca con «…». El mismo orden en «Sin actualizar hoy» del Resumen de piso y en la franja «Sigue» del pase. Una pieza (`componentes/censo/EstadoConMotivo.tsx`) y una regla que separa quién y motivo (`dominio/censo/motivo-del-estado.ts`); un inicio desconocido va entero. En «Sin actualizar hoy» cada paciente abre también «Actualizar hoy», el mismo flujo de la ficha; ahí el motivo sale escrito y se puede corregir (1431). Origen: `origen/estado-en-la-tarjeta.md`.
 
-Reversa natural: «Actualizar hoy» sigue para quien ya puede irse; «Empeoró» lo regresa a en evolución. Deshacer una actualización (10 min) devuelve el estado que tenía.
+Reversa natural: «Actualizar hoy» sigue para quien ya puede irse; «Empeoró» lo regresa a en evolución. Deshacer una actualización (10 min) devuelve el estado que tenía. Si después alguien corrigió el motivo, no se deshace y se dice (1431).
 
 **Candado de alta** (0421): con el protocolo prequirúrgico abierto y sin cirugía realizada, ningún camino entra a listo para alta, prealta o alta demorada sin elegir por qué se va sin operarse: «Manejo conservador (no se opera)», «Alta voluntaria» o «Traslado a otra unidad». Al elegir, los pendientes del protocolo se cierran como «ya no aplica» con ese motivo (quién y cuándo; se puede deshacer); alta voluntaria y traslado siguen al embudo de egreso con ese tipo. La base lo exige (disparador), no solo la pantalla. «Alta voluntaria» también está directa en «Más» de la ficha.
 
@@ -106,12 +106,42 @@ No se capturan INR ni TTPa. Hb posquirúrgica: < 10 solo rojo y una notificació
 - **Lo que no está claro se pregunta:** «Hb pre» → ¿es la hemoglobina u otro estudio?; un número sin unidad → «¿En qué unidad?», con «Sin unidad».
 - **Se reconoce con otras palabras:** «QS de 6 elementos», «Hemograma», «BH/QS», «tiempos» van a sus renglones; «prequirúrgicos» y «perfil preoperatorio» piden Hb, TP, plaquetas y glucosa. Lo que se parece («Azúcar en sangre») o no se reconoce se pregunta: «¿Qué resultado es?». La tabla de formas está en `supabase/tests/1418_resultado_del_valorador.sql` y se comprueba igual en la base y en la pantalla.
 - **Un «Hb 8.5» escrito como resultado de otro estudio** no se guarda en texto: pasa a su renglón y la persona lo revisa antes de guardar. La base también lo rechaza. La hora («a las 10:30»), una dilución (1:80) y lo que es de orina, LCR o capilar solo quitan su tramo: el resto se sigue leyendo y lo demás se queda con su nombre.
+- **Corregir un estudio agregado sigue la misma regla que capturarlo** (1430): el que tiene su renglón va en su renglón, con cualquiera de sus nombres. Lo ya guardado conserva su nombre y se le puede corregir el valor, la unidad y la fecha. Si se rechaza, lo escrito se queda en pantalla.
 - **Dos muestras son dos estudios:** «glucosa capilar y central» o «glucosa en orina y sangre» piden también la de laboratorio. La biometría nunca es de orina: «BH orina» pide la Hb y, aparte, la orina.
 - **Glucosa capilar: solo avisa** (Ángel, 26-dic). Con el mismo corte del servicio que la de laboratorio sale el aviso que ya existe, al tratante y al jefe, y pide confirmarla con una glucosa de laboratorio. También si se escribe como resultado de otro («Laboratorios de control»: «glucosa capilar 400»). No detiene ni saca de «Listo para programar»; corregida o anulada, el aviso se retira.
 - **Fuera del catálogo** (proBNP) también se ve y cierra su pendiente; sin rango, no se juzga: el Censo nunca dice «En rango» por él. «Sin laboratorios» solo sale si no hay ninguno.
 - **Solo la foto:** «Solo tengo la foto» lo cierra y dice «Solo foto: no cuenta para los avisos». Lo marcado con botón sigue pidiendo su número.
 - **Un solo guardado** cierra el pendiente y crea el laboratorio; «Deshacer» regresa las dos cosas y el «Corregir…» que nació.
-- **Los que ya estaban abiertos** se cierran igual. Lo cerrado antes como texto no se tocó.
+- **Los que ya estaban abiertos** se cierran igual. Lo cerrado antes como texto no se convirtió solo: se pasa a mano (abajo).
+
+#### «Pasar a laboratorios»: lo que ya se había cerrado como texto (1433)
+
+- **Se ve donde se buscan los laboratorios:** ficha, Resultados del pase, histórico y su PDF, con el título «Anotados como texto», el día en que se anotó y quién. Dice «No cuentan para los avisos hasta pasarlos a laboratorios». El Censo no lo enseña.
+- **Lo pasa una persona, en la ficha o en el pase.** Tres toques: «Pasar a laboratorios», el día y «Guardar». Se revisan el estudio, el número y la unidad.
+- **El día de la toma se elige siempre.** Se ofrecen, por su fecha, el día en que se anotó y los dos anteriores, y «Otra fecha». No puede ser posterior al día en que se anotó.
+- **Varios estudios en un texto** salen separados y se confirma cada uno; lo que no se confirme se queda como texto. El mismo estudio dos veces se pasa por separado, cada uno con su día.
+- **Al pasarlo cuenta como uno nuevo:** los mismos avisos, el mismo «Corregir…» y detiene igual. El pendiente ya cerrado no cambia.
+- **«Deshacer», o anular ese laboratorio,** lo regresa a como estaba. Repetir no duplica, y si dos personas pasan lo mismo a la vez, solo entra uno.
+- **Si se pierde la respuesta:** repetir lo mismo contesta que ya está solo si sigue como se guardó; si ya se deshizo, se anuló o se corrigió, lo dice. Si se corrige algo en la hoja y se vuelve a guardar, dice cuál ya había quedado y no guarda nada a medias. Lo escrito sigue ahí.
+- **El mismo texto anotado en dos momentos son dos resultados:** se ven en dos renglones y se pasa cada uno con su día.
+- **Con pura foto:** se abre con «Ver foto» y se escribe a mano.
+- **Egresados:** solo se ve; no se puede pasar.
+- **Nada se convierte solo ni en masa.**
+
+**Antes del piloto**, por cada servicio, se corre esta consulta de solo lectura para saber qué quedó cerrado como texto. No trae nombres ni resultados. En pruebas no la corre nadie.
+
+```sql
+select p.estancia_id, p.id, p.cerrado_en
+  from public.pendientes p
+ where p.servicio_id = :servicio
+   and p.tipo = 'lab_especial'
+   and p.estado = 'resuelto'
+   and p.cierre_decision = 'hecho'
+   and not app.pendiente_se_deshizo(p)
+ order by p.cerrado_en;
+```
+
+Trae todo laboratorio pedido que se cerró, también el que ya entró a Laboratorios: es la lista por revisar. Lo de cada paciente se pasa en su ficha.
 
 ## 7. Pendientes
 
