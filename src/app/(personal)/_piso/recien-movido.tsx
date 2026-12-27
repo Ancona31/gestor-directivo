@@ -37,6 +37,9 @@ const medir = (raiz: HTMLElement | null, renglon: string): Lugares =>
   new Map(
     [...(raiz?.querySelectorAll<HTMLElement>(renglon) ?? [])].map((r) => [r, cajaDe(r)] as const),
   );
+/** El alto del renglón sin contar el detalle que se abre dentro. */
+const sinDetalle = (r: HTMLElement) =>
+  r.offsetHeight - (r.querySelector<HTMLElement>("[data-panel-pendiente]")?.offsetHeight ?? 0);
 /** El punto del clic, en las medidas de `cajaDe`. */
 function puntoEn(e: MouseEvent, r: HTMLElement): readonly [number, number] {
   const [visto, [x, y]] = [r.getBoundingClientRect(), cajaDe(r)];
@@ -61,7 +64,11 @@ export function useRecienMovidos(
 ): (e: MouseEvent) => void {
   const { regreso } = usePiso();
   const antes = useRef<{ datos: readonly unknown[]; donde: Lugares } | null>(null);
-  const cambios = useRef<{ movidos: Set<Element>; habia: Lugares; hasta: number }[]>([]);
+  const cambios = useRef<
+    { movidos: Set<Element>; suyo: Element | null; habia: Lugares; hasta: number }[]
+  >([]);
+  /** El último que tocó quien mira, y cuánto mide sin su detalle abierto. */
+  const tocado = useRef<{ r: HTMLElement; cerrado: number } | null>(null);
   // Lo que se abre o crece dentro de un renglón recorre a los demás sin que esto se vuelva a pintar.
   const crece = useRef<ResizeObserver | null>(null);
   useEffect(() => {
@@ -93,11 +100,15 @@ export function useRecienMovidos(
     };
     const renglones = [...donde.keys()];
     if (renglones.every((n) => igual(n, 0, 2) && igual(n, 2, 4))) return;
+    // Lo que creció por dentro el que la persona tiene abierto (su foto) no tapó nada que ella no viera.
+    const t = tocado.current;
+    const suyo = t && Math.abs(sinDetalle(t.r) - t.cerrado) < CASI_NADA_PX ? t.r : null;
     const ahora = performance.now();
     cambios.current = [
       ...cambios.current.filter((c) => ahora < c.hasta),
       {
         movidos: new Set(renglones.filter((n) => !igual(n, 0, 2))),
+        suyo,
         habia,
         hasta: ahora + DE_PASO_MS,
       },
@@ -107,12 +118,15 @@ export function useRecienMovidos(
     (e: MouseEvent) => {
       const ahora = performance.now();
       const vigentes = cambios.current.filter((c) => ahora < c.hasta);
-      const r = vigentes.length && (e.target as HTMLElement).closest<HTMLElement>(renglon);
-      if (!r || regreso(r.dataset.vigente)) return;
+      const r = (e.target as HTMLElement).closest<HTMLElement>(renglon);
+      if (!r) return;
+      const entero = r.closest<HTMLElement>("[data-vigente]") ?? r;
+      tocado.current = { r: entero, cerrado: sinDetalle(entero) };
+      if (!vigentes.length || regreso(r.dataset.vigente)) return;
       const punto = puntoEn(e, r);
-      const deOtro = vigentes.some(({ movidos, habia }) => {
+      const deOtro = vigentes.some(({ movidos, suyo, habia }) => {
         const movido = movidos.has(r);
-        if (sinPunto(e)) return movido;
+        if (sinPunto(e) || (r === suyo && !movido)) return movido;
         return [...habia].some(
           ([n, caja]) =>
             dentro(caja, punto) &&
