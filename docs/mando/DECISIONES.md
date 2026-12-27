@@ -4,6 +4,7 @@ La más nueva arriba. Solo escribe el PM. Si una cambia, no se borra: se marca �
 
 | Fecha | Decisión | A qué afecta |
 |---|---|---|
+| 27-dic-2026 | «Aprobar maqueta»: dónde se consultan las copias de la programación y que la colegiada pueda cubrir los siete días que siguen a la junta (https://claude.ai/artifact/S2M2uGkTCKATZA8fddbx8K) | Quirófano |
 | 27-dic-2026 | «Si quitamos»: todo acceso a Argus lleva una persona elegida | Base y Acceso |
 | 27-dic-2026 | La entrada del paciente lleva un aviso de privacidad «breve»: sus datos se usan para consultar laboratorio, rayos X y resultados y darle mejor información de él o de su paciente. «No pongas que el hospital es responsable»; quien no quiera dar sus datos no la usa y espera o acude a las áreas de atención al paciente. Texto cerrado con su último cambio: «con más calidad y rapidez» | Administrativo |
 | 27-dic-2026 | Aprobadas las pantallas para reprogramar suspendidas desde la mesa (https://claude.ai/artifact/Je5XJumLC5q8ramHyKMoe6), con «un leve acento al texto de color rojo» en «Suspendida», en la lista para programar | Quirófano |
