@@ -29,6 +29,7 @@ import {
   Pastilla,
   PastillaBarra,
   PastillaFestivo,
+  PastillaR1,
 } from "./piezas";
 
 const PX_HORA_SEMANA = 46;
@@ -148,7 +149,10 @@ export function SemanaAncha({ fecha }: { fecha: string }) {
   const barras = barrasDeLaSemana(calendario, capas, lunes);
   const { de, a } = horasDeRejilla(dias.flatMap((x) => x.bloques));
   const arriba =
-    4 + ALTO_BARRA * (Number(capas.guardias) + Number(dias.some((x) => x.d.festivo !== null)));
+    4 +
+    ALTO_BARRA *
+      (Number(capas.guardias) +
+        Math.max(...dias.map((x) => Number(x.d.festivo !== null) + Number(x.d.r1 !== null))));
   const carriles = Math.max(0, ...barras.map((b) => b.carril + 1));
   return (
     <div className="ca-tablero" data-vista="semana">
@@ -173,6 +177,7 @@ export function SemanaAncha({ fecha }: { fecha: string }) {
           >
             <FondoDelDia dia={d.dia} />
             <PastillaGuardia d={d} />
+            <PastillaR1 d={d} />
             {d.festivo ? <PastillaFestivo d={d} /> : null}
           </div>
         ))}
@@ -223,6 +228,7 @@ export function DiaAncho({ fecha }: { fecha: string }) {
     <div className="ca-tablero" data-vista="dia" data-dia={fecha}>
       {conPildoras ? (
         <div className="ca-td-dia">
+          <PastillaR1 d={d} larga />
           {d.festivo ? <PastillaFestivo d={d} icono /> : null}
           <PastillaGuardia d={d} larga />
           {d.ausencias.map((x) => (

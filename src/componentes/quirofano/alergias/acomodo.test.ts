@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { lugarLibre, seEnciman, zonaDeToque, type Caja } from "./acomodo";
+import { fueraDelCentro, lugarLibre, seEnciman, zonaDeToque, type Caja } from "./acomodo";
 
 const caja = (left: number, top: number, ancho: number, alto: number): Caja => ({
   left,
@@ -46,13 +46,58 @@ describe("dónde va la burbuja de alergias", () => {
 
   it("la zona de toque deja libre el centro de la tarjeta, donde se abre la cirugía", () => {
     const baja = caja(100, 100, 200, 58);
-    const b = caja(206, 104, 18, 18);
+    const b = caja(212, 104, 18, 18);
     const z = zonaDeToque(b, baja, [], 44, true);
-    expect(z.left).toBeGreaterThan(200);
+    expect(z.left).toBeGreaterThanOrEqual(211);
     expect(z.left).toBeLessThanOrEqual(b.left);
     expect([z.right - z.left, z.bottom - z.top]).toEqual([44, 44]);
     // Del otro lado, igual.
-    expect(zonaDeToque(caja(176, 104, 18, 18), baja, [], 44, true).right).toBeLessThan(200);
+    expect(zonaDeToque(caja(170, 104, 18, 18), baja, [], 44, true).right).toBeLessThanOrEqual(189);
+  });
+
+  /** Lo que queda libre alrededor del centro. */
+  const aireDe = (z: Caja, t: Caja) => {
+    const [x, y] = [(t.left + t.right) / 2, (t.top + t.bottom) / 2];
+    return Math.max(z.left - x, x - z.right, z.top - y, y - z.bottom);
+  };
+
+  it("en cualquier punto de la tarjeta: el centro queda a 11 px de su zona, o tan lejos como la burbuja", () => {
+    for (const alto of [44, 58, 74, 88, 93, 120])
+      for (const libreHasta of [215, 230, 300])
+        for (let y = 102; y <= 80 + alto; y += 1)
+          for (let x = 102; x <= libreHasta - 18; x += 1) {
+            const tarjeta = caja(100, 100, 200, alto);
+            const otro = libreHasta < 300 ? [caja(libreHasta, 100, 300 - libreHasta, alto)] : [];
+            const p = fueraDelCentro({ left: x, top: y }, M, tarjeta, otro, 44);
+            const b = en(p);
+            const z = zonaDeToque(b, tarjeta, otro, 44, true);
+            const falta = Math.min(11, aireDe(b, tarjeta)) - aireDe(z, tarjeta);
+            expect(falta, `${alto} ${libreHasta} ${x} ${y}`).toBeLessThan(0.01);
+            expect(
+              z.left <= b.left && z.right >= b.right && z.top <= b.top && z.bottom >= b.bottom,
+            ).toBe(true);
+            // Sin nada junto, conserva sus 44 y no se queda en el centro.
+            if (!otro.length)
+              expect([
+                z.right - z.left >= 44 || Math.abs(b.top + 9 - 100 - alto / 2) > 9,
+                aireDe(z, tarjeta) >= 11 - 0.01,
+              ]).toEqual([true, true]);
+          }
+  });
+
+  it("a media tarjeta se recorre a donde su zona de 44 cabe entera, a 11 px del centro", () => {
+    // 93 es el alto de una tarjeta a 430: el renglón de arriba ya queda cerca del centro.
+    for (const alto of [58, 93]) {
+      const t = caja(100, 100, 200, alto);
+      const p = fueraDelCentro({ left: 190, top: 104 }, M, t, [], 44);
+      expect(p).toEqual({ left: 211, top: 104 });
+      expect(zonaDeToque(en(p), t, [], 44, true)).toEqual(caja(211, 100, 44, 44));
+    }
+    const t = caja(100, 100, 200, 58);
+    // Sin lugar, o lejos del centro, se queda.
+    const texto = [caja(215, 104, 60, 18)];
+    expect(fueraDelCentro({ left: 190, top: 104 }, M, t, texto, 44).left).toBe(190);
+    expect(fueraDelCentro({ left: 120, top: 104 }, M, t, [], 44).left).toBe(120);
   });
 
   it("la zona de toque mide 44, dentro de su tarjeta y sin llegar al otro botón", () => {

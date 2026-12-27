@@ -648,6 +648,8 @@ export interface AvisosAcceso {
   solicitudes: SolicitudBandeja[];
   /** Avisos que no son de acceso (alta de un paciente): en el tablero, nunca en Accesos. */
   otros: AvisoAcceso[];
+  /** Cirugías que quitó un egreso, y en qué quedaron si se deshizo (1424): también del tablero. */
+  cirugias: AvisoAcceso[];
   /** Suspendidas de consulta externa que ya tienen sus estudios (1416): «Pide tu decisión». */
   completas: AvisoAcceso[];
   /** PIN bloqueados ahora sin aviso pendiente (ya leído o anterior). */
@@ -663,7 +665,7 @@ export const RUTA_DISPOSITIVOS = "/jefatura/dispositivos";
 
 /** Avisos automáticos que no son de acceso (0083): no van al tablero ni al número del engrane. */
 const EXTERNA_COMPLETA = "externa_completa";
-const TIPOS_NO_ACCESO = new Set(["egreso_alta", EXTERNA_COMPLETA]);
+const TIPOS_NO_ACCESO = new Set(["egreso_alta", "cirugia_egreso", EXTERNA_COMPLETA]);
 
 /**
  * La bandeja del registro con enlace (app.solicitudes_de_mi_servicio, 1004): pendientes y no
@@ -694,9 +696,8 @@ export async function leerAvisosAcceso(
   ]);
   if (pines.error) falla("los PIN bloqueados", pines.error);
   const avisos = todos.filter((a) => !TIPOS_NO_ACCESO.has(a.tipo));
-  const otros = todos
-    .filter((a) => TIPOS_NO_ACCESO.has(a.tipo) && a.tipo !== EXTERNA_COMPLETA)
-    .map((a): AvisoAcceso => ({ ...a, accion: null }));
+  const deTipo = (tipo: string) =>
+    todos.filter((a) => a.tipo === tipo).map((a): AvisoAcceso => ({ ...a, accion: null }));
   // Mi servicio abre con la cirugía tomada. Se quita solo al reprogramarla.
   const completas = todos
     .filter((a) => a.tipo === EXTERNA_COMPLETA && a.recursoId)
@@ -737,7 +738,8 @@ export async function leerAvisosAcceso(
   return {
     avisos: conAccion,
     solicitudes: esperan,
-    otros,
+    otros: deTipo("egreso_alta"),
+    cirugias: deTipo("cirugia_egreso"),
     completas,
     pinesSinAviso,
     total: conAccion.length + pinesSinAviso.length + esperan.length,

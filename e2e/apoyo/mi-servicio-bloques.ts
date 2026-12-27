@@ -12,6 +12,7 @@ import {
 import { completarProtocolo, pacienteEn } from "./salidas";
 import { quitarSesion } from "./sesion";
 import { cajaVisible } from "./caja-visible";
+import { esperarHidratacion } from "./reposo";
 
 /**
  * «Mi servicio» por bloques en las pruebas: un hospital ficticio con dos salas propias (Sala 1 y
@@ -264,6 +265,13 @@ export async function abrirSemana(page: Page, e: Escenario) {
     timeout: 30_000,
   });
   await expect(page.locator(`[data-ms-chip='${e.prog.ana}']`)).toBeVisible();
+  await esperarHidratacion(chip(page, e.prog.ana));
+}
+
+/** Recarga y espera a que esa tarjeta ya responda: un toque antes de eso se pierde. */
+export async function recargar(page: Page, tarjeta: Locator) {
+  await page.reload();
+  await esperarHidratacion(tarjeta);
 }
 
 /** Que terminen las animaciones (cajón, aviso, chips) antes de medir. */

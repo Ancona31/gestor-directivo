@@ -155,7 +155,7 @@ begin
       or exists (select from pg_trigger where tgrelid = 'public.solicitudes_externa'::regclass
                   and tgfoid = 'auditoria.registrar'::regproc);
   foreach f in array array['app.vigencias_externa()',
-                           'app.fn_configurar_vigencias_externa(integer, integer, integer, integer, integer)',
+                           'app.fn_configurar_vigencias_externa(integer, integer, integer, integer, integer, jsonb, uuid)',
                            'app.fn_solicitar_externa(jsonb, jsonb, jsonb, jsonb, jsonb, uuid)',
                            'app.fn_reservar_archivo_externa(uuid, text, text, bigint)',
                            'app.archivos_de_solicitud_externa(uuid)', 'app.cola_externa()',
