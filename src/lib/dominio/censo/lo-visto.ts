@@ -175,6 +175,9 @@ export interface Vigente {
   cama: CamaVista;
   estado: EstadoVisto;
   grave: GraveVisto;
+  /** Si requiere cirugía y material, como en `ProtocoloVisto`. Un borrador de la versión anterior no los trae. */
+  cirugia?: boolean | null;
+  material?: boolean | null;
   /** Sus ids, los abiertos. */
   pendientes: readonly string[];
   /** La última actualización diaria. */
@@ -203,6 +206,8 @@ export function vigenteValido(x: unknown): Vigente | null {
     cama,
     estado,
     grave,
+    ...(siNoONada(o.cirugia) ? { cirugia: o.cirugia } : {}),
+    ...(siNoONada(o.material) ? { material: o.material } : {}),
     pendientes: o.pendientes.filter((p) => typeof p === "string"),
     hoy: o.hoy as Vigente["hoy"],
     valoracion: o.valoracion as Vigente["valoracion"],

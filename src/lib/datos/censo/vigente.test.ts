@@ -33,13 +33,20 @@ const FILA = {
   estado_motivo: "Fiebre",
   grave: null,
   grave_motivo: null,
+  requiere_protocolo: false,
+  requiere_material: null,
 };
 
 describe("leerVigente", () => {
   it("junta cama, estado, grave, pendientes, lo de hoy y la valoración que se contesta", async () => {
     const { c, filtros } = cliente({
       estancias: { data: FILA },
-      pendientes: { data: [{ id: "a" }, { id: "b" }] },
+      pendientes: {
+        data: [
+          { id: "a", tipo: "preguntar_cirugia" },
+          { id: "b", tipo: "material_osteosintesis" },
+        ],
+      },
       pendiente_actualizaciones: { data: [{ id: "h", valor: "empeoro", texto: null }] },
       valoracion_vueltas: { data: [{ id: "v", quien: null, respuesta: "no_apto", motivo: "x" }] },
       valoracion_decisiones: {
@@ -53,6 +60,9 @@ describe("leerVigente", () => {
       cama: { cama: "301", ajena: false },
       estado: { estado: "en_evolucion", motivo: "Fiebre" },
       grave: { grave: false, motivo: null },
+      // La pregunta abierta es «sin contestar»; el pendiente de material, un «Sí».
+      cirugia: null,
+      material: true,
       pendientes: ["a", "b"],
       hoy: { id: "h", valor: "empeoro", texto: null },
       valoracion: { id: "v", quien: null, respuesta: "no_apto", motivo: "x" },

@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { dispositivoDe, haySupabase, ipDePrueba, motivoSinSupabase, psql } from "./apoyo/supabase";
 import { entrarComoResidente, sembrarCensoIngreso } from "./apoyo/censo";
+import { esperarHidratacion } from "./apoyo/reposo";
 import { pacienteEn } from "./apoyo/salidas";
 
 /**
@@ -130,5 +131,113 @@ for (const { ancho, encendida } of [
     await foto(page, `deshacer-${ancho}`);
     await u.getByRole("button", { name: "Entendido" }).click();
     expect(respuestas(estanciaId)).toBe("f true");
+  });
+}
+
+// ── Volver con «atrás» y retomar a medias ──
+const T = { timeout: 20_000 };
+const pregunta = (page: Page) => actual(page).locator("[data-pregunta]");
+const aviso = (page: Page, dato?: string) =>
+  actual(page).locator(dato ? `[data-cambio="${dato}"]` : "[data-cambio]");
+const MATERIAL = "¿Requiere material de osteosíntesis?";
+const YA_CIRUGIA = "Ya contestaron si requiere cirugía";
+
+/** Dentro de la app, sin volver a cargarla. */
+async function irAMas(page: Page) {
+  await page.evaluate(() => {
+    const w = window as unknown as { next: { router: { push: (h: string) => void } } };
+    w.next.router.push("/mas");
+  });
+  await expect(page).toHaveURL((u) => u.pathname === "/mas", T);
+}
+async function volver(page: Page) {
+  await page.goBack();
+  await expect(page).toHaveURL(/\/requiere-cirugia$/, T);
+  await expect(page.locator("[data-actualizando]")).toHaveCount(0, T);
+}
+
+for (const ancho of [390, 1280]) {
+  /** Abre la pregunta y, si se pide, contesta «Sí»: queda en la de material. */
+  const abrir = async (page: Page, contestar: boolean) => {
+    await page.setViewportSize({ width: ancho, height: ancho < 1024 ? 844 : 900 });
+    const d = await conPregunta(true);
+    await entrarComoResidente(page, d.s);
+    await page.goto(`/censo/${d.estanciaId}/requiere-cirugia`);
+    await expect(opcion(page, /^Sí, se va a operar/)).toBeVisible(T);
+    await esperarHidratacion(opcion(page, /^Sí, se va a operar/));
+    if (contestar) {
+      await opcion(page, /^Sí, se va a operar/).click();
+      await expect(pregunta(page)).toHaveText(MATERIAL);
+      await page.waitForTimeout(500); // el borrador se guarda 200 ms después
+    }
+    return {
+      ...d,
+      contestaQueNo: () =>
+        d.otra("fn_responder_cirugia", { p_estancia: d.estanciaId, p_requiere: false }),
+    };
+  };
+
+  for (const [como, regresar] of [
+    ["volver con «atrás»", { irse: irAMas, volver }],
+    [
+      "retomar el borrador",
+      { irse: async () => {}, volver: async (page: Page) => void (await page.reload()) },
+    ],
+  ] as const) {
+    test(`a medias, ${como}, ${ancho} px: avisa, lo contestado sigue y no se pisa sin elegir`, async ({
+      page,
+    }) => {
+      const d = await abrir(page, true);
+      await regresar.irse(page);
+      await d.contestaQueNo();
+      await regresar.volver(page);
+      await expect(aviso(page, "cirugia")).toContainText("Ahora: No requiere cirugía", T);
+      await expect(pregunta(page)).toHaveText(MATERIAL);
+      await page.waitForTimeout(1_500); // aunque ya se haya visto, lo que contestó es de antes
+      await opcion(page, /^No requiere material/).click();
+      const t = tarjeta(page, YA_CIRUGIA);
+      await expect(renglon(t, "ahora")).toContainText("No requiere cirugía", T);
+      await expect(renglon(t, "ahora")).toContainText(/Dos · \d\d:\d\d/);
+      await expect(renglon(t, "tuyo")).toContainText("Sí requiere cirugía");
+      expect(respuestas(d.estanciaId)).toBe("f sin contestar");
+      // Lo que contestó sigue: un toque más y se guarda lo suyo.
+      await t.getByRole("button", { name: "Poner que sí" }).click();
+      await expect(resultado(page)).toHaveText("Entra al protocolo prequirúrgico", T);
+      expect(respuestas(d.estanciaId)).toBe("t false");
+    });
+
+    test(`a medias, ${como}, ${ancho} px: sin cambios guarda a la primera y sin aviso`, async ({
+      page,
+    }) => {
+      const d = await abrir(page, true);
+      await regresar.irse(page);
+      await regresar.volver(page);
+      await expect(pregunta(page)).toHaveText(MATERIAL, T);
+      await expect(aviso(page)).toHaveCount(0);
+      await opcion(page, /^No requiere material/).click();
+      await expect(resultado(page)).toHaveText("Entra al protocolo prequirúrgico", T);
+      await expect(choque(page)).toHaveCount(0);
+      expect(respuestas(d.estanciaId)).toBe("t false");
+    });
+  }
+
+  test(`sin contestar nada, volver con «atrás», ${ancho} px: lo dice y, ya visto, guarda sin toques de más`, async ({
+    page,
+  }) => {
+    const d = await abrir(page, false);
+    await irAMas(page);
+    await d.otra("fn_responder_cirugia", {
+      p_estancia: d.estanciaId,
+      p_requiere: true,
+      p_material: true,
+    });
+    await volver(page);
+    await expect(aviso(page, "cirugia")).toContainText("Ahora: Sí requiere cirugía", T);
+    await expect(aviso(page, "material")).toContainText("Ahora: Sí requiere material");
+    await page.waitForTimeout(1_500); // ya lo vio
+    await opcion(page, /^No/).click();
+    await expect(resultado(page)).toHaveText("Seguimiento diario", T);
+    await expect(choque(page)).toHaveCount(0);
+    expect(respuestas(d.estanciaId)).toMatch(/^f /);
   });
 }

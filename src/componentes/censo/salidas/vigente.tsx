@@ -45,6 +45,8 @@ const YA_CAMBIO: Record<DatoVigente, string> = {
   cama: "Ya lo cambiaron de cama",
   estado: "Ya cambió su estado",
   grave: "Ya cambiaron si está grave",
+  cirugia: "Ya contestaron si requiere cirugía",
+  material: "Ya contestaron si requiere material",
   pendientes: "Cambiaron sus pendientes",
   hoy: "Ya lo actualizaron",
   valoracion: "Ya contestaron esta valoración",
@@ -100,13 +102,16 @@ export function loQueCambio(
   datos: readonly DatoVigente[],
 ): { dato: DatoVigente; titulo: string; ahora: string }[] {
   if (!alAbrir || !ahora) return [];
-  return datos
-    .filter((d) => firmaDe(alAbrir, d) !== firmaDe(ahora, d))
-    .map((d) => ({
-      dato: d,
-      titulo: YA_CAMBIO[d],
-      ahora: decirAhora(d, ahora),
-    }));
+  return (
+    datos
+      // Un borrador de la versión anterior no dice si se había contestado cirugía o material: de eso no se avisa.
+      .filter((d) => alAbrir[d] !== undefined && firmaDe(alAbrir, d) !== firmaDe(ahora, d))
+      .map((d) => ({
+        dato: d,
+        titulo: YA_CAMBIO[d],
+        ahora: decirAhora(d, ahora),
+      }))
+  );
 }
 
 /** Un cambio cuenta como visto si la pantalla ya lo enseñó este rato, sin nada contestado. */
