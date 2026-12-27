@@ -123,5 +123,11 @@ export interface AusenciaQuitada {
   guardias?: SuplentesDeGuardia;
 }
 
+/** Lo que contesta quitar un evento. Sin `quitado`, ya lo había quitado otra persona: no hay nada que deshacer. */
+export interface EventoQuitado {
+  id: string;
+  quitado?: true;
+}
+
 /** Lo visto al abrir una ausencia: sus datos y los suplentes de guardia de esos días. */
 export type AusenciaVista = Partial<DatosAusenciaAgenda> & { guardias: SuplentesDeGuardia };

@@ -161,7 +161,8 @@ export async function guardarDias(
   return entregar(await casos.guardarDias(s, personaId, actividad, dias, proteccion));
 }
 
-export async function registrarAusencia(
+/** Con clave contra repetidos. Cambió de nombre con sus datos: una pantalla vieja pide recargar. */
+export async function guardarAusenciaNueva(
   d: DatosAusencia,
   clave: string,
 ): Promise<Resultado<{ id: string }>> {

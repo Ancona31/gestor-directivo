@@ -13,14 +13,14 @@ import {
 } from "@/lib/datos/jefatura/comun";
 import type { ConLoVisto } from "@/lib/datos/jefatura/choque";
 import { MESES_REVISADOS, lugarLibre, type ParaCapturar } from "@/lib/dominio/agenda-captura";
-import { periodoDeLectura, type Calendario } from "@/lib/dominio/agenda-calendario";
+import { conDia, periodoDeLectura, type Calendario } from "@/lib/dominio/agenda-calendario";
 import type { AusenciaAgenda, DatosAusenciaAgenda, SuplentesDeGuardia } from "@/lib/dominio/agenda";
 import { congelar } from "@/lib/dominio/guardado";
 import { paredEn } from "@/lib/dominio/fechas";
 import { lunesDe } from "@/lib/dominio/quirofano/dia";
 import { festivosDeFabrica } from "@/lib/dominio/quirofano/festivos";
 import type { LugarMs } from "@/lib/dominio/quirofano/mi-servicio/tipos";
-import { cambiarAusencia, quitarAusencia } from "./agenda";
+import { ponerSuplenteDeGuardia, quitarAusencia } from "./agenda";
 import { leerCalendario } from "./agenda-calendario";
 import type { ClienteSupabase } from "./cookies";
 import {
@@ -57,7 +57,10 @@ export async function leerParaCapturar({ cliente }: SesionJefe): Promise<ParaCap
       .is("anulado_en", null)
       .eq("tipo", "vacaciones")
       .gte("desde", desde),
-    cliente.from("asignaciones_semanales").select("personal_id, dia_semana").is("anulado_en", null)
+    cliente
+      .from("asignaciones_semanales")
+      .select("personal_id, dia_semana")
+      .is("anulado_en", null)
       .eq("actividad", "quirofano"),
   ]);
   if (personal.error || residentes.error || ultimas.error || vacaciones.error) return null;
@@ -95,30 +98,32 @@ export async function leerMeses(
 }
 
 /**
- * Deshacer una ausencia recién puesta: si traía suplentes de guardia, primero regresan los que había,
- * porque al quitarla solo se sueltan los de los días en que ya no falta nadie.
+ * Deshacer una ausencia recién puesta. Primero se quita: repetirlo por mala señal contesta lo mismo, y con
+ * ella se sueltan los suplentes de los días en que ya no falta nadie. En los demás regresa el que había.
  */
 export async function deshacerAusenciaNueva(
   s: SesionJefe,
   id: string,
-  persona: string,
   { visto, clave }: ConLoVisto<DatosAusenciaAgenda>,
-  guardias: { puse: SuplentesDeGuardia; habia: SuplentesDeGuardia },
+  { puse, habia }: { puse: SuplentesDeGuardia; habia: SuplentesDeGuardia },
 ): Promise<Salida> {
-  if (Object.keys(guardias.puse).length) {
-    const { tipo } = visto;
-    const r = await cambiarAusencia(
-      s,
-      id,
-      persona,
-      { tipo },
-      { visto: congelar({ tipo, guardias: guardias.puse }), clave: crypto.randomUUID() },
-      guardias.habia,
-    );
-    if (!r.resultado.ok) return { resultado: r.resultado, refrescar: r.refrescar };
-  }
   const r = await quitarAusencia(s, id, { visto, clave });
-  return r.resultado.ok ? bien(undefined) : { resultado: r.resultado, refrescar: r.refrescar };
+  if (!r.resultado.ok) return { resultado: r.resultado, refrescar: r.refrescar };
+  const { datos, guardias = {} } = r.resultado.valor;
+  // La había quitado otra persona: los suplentes ya son cosa suya.
+  if (!datos) return bien(undefined);
+  for (const [dia, suplente] of Object.entries(puse)) {
+    if (dia in guardias) continue;
+    const g = await ponerSuplenteDeGuardia(s, dia, habia[dia] ?? null, {
+      visto: congelar({ residente: suplente }),
+      clave: crypto.randomUUID(),
+    });
+    if (!g.resultado.ok)
+      return malRefrescando(
+        `Se quitó la ausencia, pero revisa el suplente de guardia del ${conDia(dia)}.`,
+      );
+  }
+  return bien(undefined);
 }
 
 // ── Festivos ─────────────────────────────────────────────────────────────────────────────────────

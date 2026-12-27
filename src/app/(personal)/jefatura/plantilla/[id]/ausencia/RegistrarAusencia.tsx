@@ -14,7 +14,7 @@ import type { DatosAusenciaAgenda } from "@/lib/dominio/agenda";
 import { clavesDeGuardado, congelar } from "@/lib/dominio/guardado";
 import { periodo, TIPOS_AUSENCIA, type TipoAusencia } from "@/lib/dominio/plantilla";
 import { quitarAusencia } from "../../../../administrativo/acciones";
-import { registrarAusencia } from "../../../acciones";
+import { guardarAusenciaNueva } from "../../../acciones";
 import { noSabemos } from "@/lib/navegacion/acciones";
 
 /**
@@ -149,7 +149,7 @@ export function RegistrarAusencia({
         const hasta = String(r.hasta);
         const tipo = r.tipo as TipoAusencia;
         const datos = { tipo, desde, hasta };
-        const resultado = await registrarAusencia(
+        const resultado = await guardarAusenciaNueva(
           { personaId: persona.id, ...datos },
           claves.clave(datos),
         ).catch(noSabemos);

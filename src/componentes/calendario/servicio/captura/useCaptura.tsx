@@ -217,15 +217,18 @@ export function useCaptura({
             textoPoner: soloDia ? "Quitar ese día" : "Quitarlo",
             alPoner: () => intentar(vistoTrasChoque(visto, choque)),
           }),
-          alGuardar: () => ({
+          alGuardar: ({ quitado }) => ({
             mensaje: soloDia ? "Evento quitado ese día" : "Evento quitado",
-            deshacer: () =>
-              guardarEnAgenda({
-                nombre: "Regresar el evento",
-                accion: regresarEvento,
-                args: () => [e.id, dia],
-                alGuardar: () => ({ mensaje: "El evento volvió a como estaba" }),
-              }),
+            // Si ya lo había quitado otra persona, no hay nada suyo que deshacer.
+            deshacer: quitado
+              ? () =>
+                  guardarEnAgenda({
+                    nombre: "Regresar el evento",
+                    accion: regresarEvento,
+                    args: () => [e.id, dia],
+                    alGuardar: () => ({ mensaje: "El evento volvió a como estaba" }),
+                  })
+              : undefined,
           }),
         });
       intentar(congelar(datosDeEvento(e)));

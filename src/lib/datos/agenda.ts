@@ -22,6 +22,7 @@ import {
   type DatosAusenciaAgenda,
   type DatosEvento,
   type DecisionR1,
+  type EventoQuitado,
   type FechasSinVacaciones,
   type ReglasResidentes,
   type SuplentesDeGuardia,
@@ -208,14 +209,14 @@ export async function quitarEvento(
   id: string,
   { visto, clave }: ConLoVisto<DatosEvento>,
   soloDia?: string,
-): Promise<Salida> {
-  const { error } = await s.cliente.schema("app").rpc("fn_quitar_evento", {
+): Promise<Salida<EventoQuitado>> {
+  const { data, error } = await s.cliente.schema("app").rpc("fn_quitar_evento", {
     p_id: id,
     p_solo_dia: soloDia,
     p_visto: visto as unknown as Json,
     p_clave: clave,
   });
-  return error ? malAgenda(error) : bien(undefined);
+  return error ? malAgenda(error) : bien(data as unknown as EventoQuitado);
 }
 
 /**
@@ -234,7 +235,9 @@ export async function regresarEvento(
     p_aparte: aparte?.id,
     p_visto: aparte?.visto as unknown as Json | undefined,
   });
-  return error ? malAgenda(error) : bien(undefined);
+  return error
+    ? malAgenda(error, { no_encontrado: "Ese evento ya cambió. Se recargó: revísalo." })
+    : bien(undefined);
 }
 
 export async function marcarSinVacaciones(
