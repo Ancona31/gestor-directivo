@@ -245,3 +245,5 @@ Buscado en todo `src/` y en las 1,687 funciones vigentes de la base local. Ni un
 - **86, PR A: PR 315 abierto (fcc800949, sin SQL), en revisión de Material.** Las dos pruebas en rojo: una miraba la barra de la app y no la pantalla (corregida), la otra fue por el corte. Con su visto y en verde: REPORTE al Project Manager. Sigue el 96.
 - **PR 312 (Alergias): rápidas en verde en a57dfc65c;** falta la revisión de Piso.
 - **311, segunda revisión en marcha (2b9d82e09),** con el ayudante revisor; incluye los renglones «Venía así / Quedó así» (pedido 114). Resultado a Material y al Project Manager.
+- **311: pasa en 2b9d82e09;** avisados Material y el Project Manager (dos avisos que no lo detienen; una pregunta para Ángel sobre claves con terminación).
+- **96 en curso (`qx-diagnostico`, 619add1ab, con `develop` hasta el 306):** 1487 propia, 1486, 1487, 1488, 999 y las cinco viejas que cambia, en verde con base nueva. Falta: build, e2e (Supabase `qx-diagnostico`), ver el lado en el enlace fijo y medir toques.
