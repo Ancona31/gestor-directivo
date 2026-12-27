@@ -12,6 +12,7 @@ import {
   useState,
   useTransition,
   type ReactNode,
+  type ComponentProps,
 } from "react";
 import { Notificacion, type NombreIcono } from "@/componentes/ui";
 import {
@@ -22,6 +23,7 @@ import {
   cierreDe,
   deAlta,
   estudiosDePendiente,
+  leFaltaResultado,
   formatoDiagnostico,
   esDeImagen,
   fotoAlRecabar,
@@ -40,7 +42,6 @@ import {
   tiempoDe,
   type AsignacionPendiente,
   type EstudiosDelPendiente,
-  type FijoBateria,
   type NodoHilo,
   type PendienteAbierto,
   type SolicitudPendiente,
@@ -730,8 +731,9 @@ export function ProveedorPiso({
     paciente: { nombre: string };
     /** El pendiente que se recaba (0593): la base cierra ESE con lo suyo. */
     pendiente: { id: string; tipo: TipoPendiente; texto: string };
-    /** Solo estos renglones («Laboratorio» con estudios marcados, 0962). */
-    estudios?: readonly FijoBateria[];
+    /** Lo que pide un «Laboratorio» (0962, pedido 98) y su hoja de pura foto. */
+    pedido?: ComponentProps<typeof CapturarLabs>["pedido"];
+    soloFoto?: PendienteDeHoja;
   } | null>(null);
   const [diferir, setDiferir] = useState<PreguntaDiferir | null>(null);
   const preguntarSiDifiere = useCallback((p: PacienteParaDiferir, pendienteId?: string) => {
@@ -987,8 +989,8 @@ export function ProveedorPiso({
         // Con los números ya capturados, solo falta la foto: «¿Quedó hecho?».
         const conNumeros =
           cierreDe(de.tipo) === "laboratorios" ||
-          (de.tipo === "lab_especial" && Boolean(de.estudios?.faltan.length));
-        if (de.exigeFoto && de.resultadoCapturado && !de.estudios?.raro) {
+          (de.tipo === "lab_especial" && !!de.estudios && leFaltaResultado(de.estudios));
+        if (de.exigeFoto && de.resultadoCapturado) {
           setOtro(hojaDe(pendienteId, texto, de));
           return;
         }
@@ -1005,19 +1007,20 @@ export function ProveedorPiso({
           });
           return;
         }
-        // «Laboratorio» con estudios marcados (0962; Ángel, 11 dic): primero sus números, que
-        // entran a laboratorios por la captura de siempre; después, si lo hay, el escrito aparte.
-        if (de.tipo === "lab_especial" && de.estudios?.faltan.length) {
+        // «Laboratorio» (0962; pedido 98): todo lo que pide entra a laboratorios por la captura de siempre,
+        // también lo que no tiene renglón y lo que pidió quien valora (Ángel, 26 dic).
+        if (de.tipo === "lab_especial" && de.estudios && leFaltaResultado(de.estudios)) {
           setLabs({
             estancia_id: de.estanciaId,
             ingreso_en: de.ingresoEn ?? new Date(0).toISOString(),
             paciente: { nombre: de.paciente ?? "" },
             pendiente: { id: pendienteId, tipo: de.tipo, texto },
-            estudios: de.estudios.faltan,
+            pedido: { ...de.estudios, descripcion: de.descripcion },
+            soloFoto: hojaDe(pendienteId, texto, de),
           });
           return;
         }
-        // Laboratorio especial (u1, 0650): pide su resultado (texto y/o foto del reporte).
+        // Ya con sus números y sin cerrar (la foto que se pidió): la hoja de la foto.
         if (de.tipo === "lab_especial") setEspecial(hojaDe(pendienteId, texto, de));
         else setCierre(hojaDe(pendienteId, texto, de));
         return;
@@ -1743,7 +1746,15 @@ export function ProveedorPiso({
           abierto
           p={labs}
           pendiente={labs.pendiente}
-          estudios={labs.estudios}
+          pedido={labs.pedido}
+          alSoloFoto={
+            labs.soloFoto
+              ? () => {
+                  setEspecial(labs.soloFoto!);
+                  setLabs(null);
+                }
+              : undefined
+          }
           sugerencias={[]}
           alCerrar={() => setLabs(null)}
           alGuardar={(cerrado) => {

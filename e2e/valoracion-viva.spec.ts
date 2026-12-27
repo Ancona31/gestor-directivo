@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
@@ -228,11 +229,17 @@ for (const [ancho, alto] of [
         seImprime: null,
       });
     // Se cumple lo pedido: vuelve sola, con la 4-30-200 redactada.
-    await rpc(e.s, "fn_resolver_pendiente", { p_pendiente: lab, p_nota: "Glucosa 118 mg/dL" });
+    await rpc(e.s, "fn_capturar_bateria", {
+      p_estancia: e.a.estanciaId,
+      p_tomado_en: new Date().toISOString(),
+      p_clave_idempotencia: randomUUID(),
+      p_fijos: { glucosa: 118 },
+      p_pendiente: lab,
+    });
     await rpc(e.s, "fn_resolver_pendiente", { p_pendiente: ind, p_nota: "Indicado" });
     await tocarPendiente(page, e.a.estanciaId, vpoA);
     await expect(page.locator("[data-captura-formato]").filter({ visible: true })).toContainText(
-      "En VPO previa se consideró no apto por: Glucosa descontrolada. Se cumplió con lo solicitado.",
+      "En VPO previa se consideró no apto por: Glucosa descontrolada. Se cumplió con lo solicitado: glucosa 118 mg/dL.",
       { timeout: 20_000 },
     );
     await expect(page.locator("[data-aparte-solicitud]")).toHaveText(
