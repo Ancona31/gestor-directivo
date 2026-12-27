@@ -79,14 +79,22 @@ Formulario corto, lista de ajustes:
   mismos filtros y el mismo panel que «Solicitudes» de la jefatura, sin el médico, con «Nueva
   solicitud» y, bajo el estado, lo que necesita del médico. En el teléfono, en grupos (Necesita algo
   de ti, Con fecha, En espera, Terminadas); «Filtros y orden» ordena dentro de cada grupo. Es una
-  sola pieza (`Concentrado`), no una copia. Por ahora no enseña material, sangre, sala, historial ni
-  la espera de las que ya tienen fecha o se suspendieron, y trae las 200 más recientes: la base no
-  manda más.
-- **Estudio vencido**: mientras no se opere, quien mandó la solicitud pone desde «Mis solicitudes» la
-  fecha del estudio nuevo (laboratorios, preoperatoria o preanestésica): Hoy, Ayer u otra, y un
-  archivo opcional. Ni futura, ni anterior a la que había, ni ya vencida. Nadie más la cambia (la
-  jefatura, solo en las que ella mandó). Quién, cuándo y la fecha anterior quedan en la bitácora. Al
-  quedar vigente, el aviso desaparece ahí, en la cola y en la ficha.
+  sola pieza (`Concentrado`), no una copia. También enseña material, sangre, sala, historial y espera.
+  Una fecha solo propuesta sale «En cola», sin la fecha.
+- **Actualizar estudios** (Ángel, 26-dic; 1490): mientras no se opere, quien mandó la solicitud, desde
+  «Mis solicitudes», o la jefatura, desde «Solicitudes», pone la fecha del estudio nuevo (Hoy, Ayer u
+  otra) y su archivo, si lo tiene. Se pueden varios en un solo «Guardar». A quien la mandó se le abren
+  solos los que vencieron o se pidieron. La fecha no puede ser futura, anterior a la que había ni ya
+  vencida. Agregar un archivo a la fecha que ya tenía: «La misma».
+  - Primero se guarda la fecha y luego sube el archivo; si no sube, la fecha queda y se ofrece «Subir
+    otra vez». Caben 3 archivos por estudio vigente; los de antes quedan en «Anteriores», con su fecha.
+  - Se ve quién lo actualizó y cuándo, si no fue quien la mandó.
+  - **Suspendida:** al suspender una de consulta externa se marca, si se quiere, qué estudio falta, junto
+    a «Nota». Quien la mandó lo ve en «Necesita algo de ti». Al completarlo todo, la jefatura recibe un
+    solo aviso en su tablero, que la abre para reprogramar; se quita solo al reprogramarla o al anular la
+    suspensión. No se avisa de lo que la jefatura misma completó.
+  - **Internada con protocolo:** los estudios se leen de Piso; aquí no se capturan.
+  - **Dos personas:** si la otra puso una fecha más nueva, queda la suya y se dice; si no, se elige cuál.
 
 ## 5. Tablero del servicio
 
