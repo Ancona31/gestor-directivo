@@ -23,7 +23,7 @@ describe("las cerradas por tramos", () => {
       error: null,
     });
     const r = await leerConcentrado(cliente);
-    expect(rpc).toHaveBeenCalledWith("concentrado_solicitudes", { p_meses: 0 });
+    expect(rpc).toHaveBeenCalledWith("concentrado_solicitudes", { p_meses: 0, p_mias: false });
     expect(r).toMatchObject({ desde: "2026-09-23", meses: 3, anteriores: 1000 });
     expect(r.solicitudes[0]).toMatchObject({
       solicitudId: "s1",
@@ -36,11 +36,33 @@ describe("las cerradas por tramos", () => {
   it("«Ver más» manda los meses ya mostrados; el buscador, el texto y los meses", async () => {
     rpc.mockResolvedValue({ data: { total: 80, filas: [fila] }, error: null });
     await leerConcentrado(cliente, 6);
-    expect(rpc).toHaveBeenLastCalledWith("concentrado_solicitudes", { p_meses: 6 });
+    expect(rpc).toHaveBeenLastCalledWith("concentrado_solicitudes", { p_meses: 6, p_mias: false });
     const r = await buscarEnAnteriores(cliente, "ficticio", 6);
-    expect(rpc).toHaveBeenLastCalledWith("concentrado_buscar", { p_texto: "ficticio", p_meses: 6 });
+    expect(rpc).toHaveBeenLastCalledWith("concentrado_buscar", {
+      p_texto: "ficticio",
+      p_meses: 6,
+      p_mias: false,
+    });
     expect(r.total).toBe(80);
     expect(r.solicitudes).toHaveLength(1);
+  });
+
+  it("«Mis solicitudes» pide solo las propias, y lee lo de sus estudios", async () => {
+    const estudios = {
+      faltan: ["vpa", "otro"],
+      por: { vpo: { nombre: "Dra. Ficticia", en: "2026-12-20T16:00:00Z" }, vpa: null },
+      piso: null,
+    };
+    rpc.mockResolvedValue({ data: { filas: [{ ...fila, estudios }] }, error: null });
+    const r = await leerConcentrado(cliente, 0, true);
+    expect(rpc).toHaveBeenLastCalledWith("concentrado_solicitudes", { p_meses: 0, p_mias: true });
+    expect(r.solicitudes[0].estudios).toEqual({
+      faltan: ["vpa"],
+      por: { vpo: { nombre: "Dra. Ficticia", en: "2026-12-20T16:00:00Z" } },
+      piso: null,
+    });
+    await buscarEnAnteriores(cliente, "abc", 3, true);
+    expect(rpc.mock.lastCall?.[1]).toMatchObject({ p_mias: true });
   });
 
   it("si la base falla, avisa (no regresa una lista incompleta)", async () => {

@@ -24,7 +24,9 @@ test("al volver al calendario, el día y la vista son los de la dirección", asy
   await page.goto("/administrativo?vista=mes&fecha=2027-03-10");
   const dia = page.getByRole("radio", { name: "Día", exact: true });
   await esperarHidratacion(dia);
-  await dia.click();
+  // Se toca su letrero, como lo hace una persona: el botón de radio está oculto debajo.
+  await page.locator("label").filter({ has: dia }).click();
+  await expect(dia).toBeChecked();
   await page.getByRole("button", { name: "Siguiente", exact: true }).click();
   const periodo = (await page.locator(".ca-periodo:visible").textContent()) ?? "";
   expect(periodo).toContain("11");

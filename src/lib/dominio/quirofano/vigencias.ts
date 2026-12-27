@@ -20,6 +20,12 @@ export const NOMBRE_PUNTO: Record<PuntoProtocolo, string> = {
   vpa: "Valoración preanestésica",
 };
 
+/** «laboratorios y valoración preanestésica»: para decirlos dentro de una frase. */
+export function nombresDePuntos(puntos: readonly PuntoProtocolo[]): string {
+  const n = puntos.map((p) => NOMBRE_PUNTO[p].toLowerCase());
+  return n.length > 1 ? `${n.slice(0, -1).join(", ")} y ${n.at(-1)}` : (n[0] ?? "");
+}
+
 /** Nombre corto para la cola: «Vence VPA en 12 días». */
 export const NOMBRE_CORTO_PUNTO: Record<PuntoProtocolo, string> = {
   laboratorios: "laboratorios",

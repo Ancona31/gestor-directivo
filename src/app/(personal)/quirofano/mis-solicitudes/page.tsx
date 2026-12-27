@@ -3,7 +3,8 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { Aviso, Icono, Pantalla, clasesBoton } from "@/componentes/ui";
 import { EnlaceTransicion } from "@/componentes/ui/navegacion-transicion";
-import { leerMisSolicitudes, leerVigenciasExterna } from "@/lib/datos/quirofano/solicitud-externa";
+import { leerVigenciasExterna } from "@/lib/datos/quirofano/solicitud-externa";
+import { leerConcentrado } from "@/lib/datos/quirofano/solicitudes-servicio";
 import {
   puedeSolicitarExterna,
   RUTA_MIS_SOLICITUDES,
@@ -38,8 +39,8 @@ export default function PaginaMisSolicitudes() {
 async function Contenido() {
   const [{ cliente }, quien] = await Promise.all([capturaDeLaPeticion(), leerQuien()]);
   if (!puedeSolicitarExterna(quien.tipo)) redirect(RUTA_QUIROFANO);
-  const [lista, vigencias] = await Promise.all([
-    leerMisSolicitudes(cliente).catch(() => null),
+  const [inicial, vigencias] = await Promise.all([
+    leerConcentrado(cliente, 0, true).catch(() => null),
     leerVigenciasExterna(cliente).catch(() => null),
   ]);
   const nueva = (
@@ -56,9 +57,9 @@ async function Contenido() {
   );
   return (
     <MarcoPiso activo={RUTA_MIS_SOLICITUDES} quien={quien}>
-      {lista && vigencias ? (
+      {inicial && vigencias ? (
         <MisSolicitudes
-          solicitudes={lista}
+          inicial={inicial}
           hoy={vigencias.hoy}
           espera={vigencias.espera}
           prolongada={vigencias.prolongada}

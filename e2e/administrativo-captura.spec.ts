@@ -33,7 +33,8 @@ test("el jefe captura una ausencia con suplente y un evento; los demás solo ven
   const [ausente, suplente] = j.medicos;
   await entrarJefe(page, j);
   await page.goto("/administrativo?vista=mes");
-  const hoja = page.locator("[data-captura]");
+  // La hoja entera: «Guardar» va en su pie, fuera del cuerpo.
+  const hoja = page.getByRole("dialog").filter({ has: page.locator("[data-captura]") });
   const vigentes = (tabla: string) =>
     psql(`select count(*) from public.${tabla}
            where servicio_id = '${j.servicioId}' and anulado_en is null`);
