@@ -67,6 +67,9 @@ const e = StyleSheet.create({
   nota: { fontSize: 8, color: "#55555B", maxWidth: 220 },
 });
 
+/** Hoja de prueba, sin hospital: cualquier zona sirve. */
+const ZONA_PRUEBA = "America/Mexico_City";
+
 export function PlantillaPruebaMotor({
   generadoEn,
   tamano = "carta",
@@ -85,6 +88,7 @@ export function PlantillaPruebaMotor({
       membrete={membrete}
       leyenda={LEYENDA_PRUEBA}
       generadoEn={generadoEn}
+      zona={ZONA_PRUEBA}
       tamano={tamano}
       orientacion={orientacion}
     >

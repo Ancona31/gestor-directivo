@@ -3,13 +3,12 @@
  * contacto y todo lo que puede leer. Puro. La base vuelve a comprobar cada dato (1439).
  */
 import {
-  horaCorta,
   leerFaltas,
   horarioCorto,
   leerTurnosDeHoy,
   lista,
-  mensajeDeFabrica,
   objeto,
+  porQueSinTurno,
   siHay,
   type DireccionDeHoja,
   type EstadoDeCirugia,
@@ -249,7 +248,6 @@ export function leerInicio(
   const r = objeto(o.respuesta);
   const [turno] = lista([o.turno].filter(Boolean));
   const [cirugia] = lista([o.cirugia].filter(Boolean));
-  const abierto = !!t.config && t.quedan > 0;
   return {
     nombre: String(o.nombre),
     telefono: siHay(o.telefono),
@@ -276,14 +274,10 @@ export function leerInicio(
       : null,
     horario: t.config ? horarioCorto(t.config).replace("de", "De") : null,
     conQr,
-    haySuTurno: conQr && abierto && o.abre !== true,
+    haySuTurno: conQr && !porQueSinTurno(t),
     sinTurno: !conQr
       ? "Para hablar con el jefe, saque su turno en el hospital, con el QR de la pantalla."
-      : !abierto
-        ? `Por hoy ya no hay turnos. ${t.mensaje ?? mensajeDeFabrica(t)}`
-        : o.abre === true
-          ? `Los turnos se dan ${horarioCorto(t.config!)}. Vuelva a las ${horaCorta(t.config!.abre)}.`
-          : null,
+      : porQueSinTurno(t),
   };
 }
 

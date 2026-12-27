@@ -6,6 +6,8 @@ import { NO_SE_PUDO_COMPROBAR, SIN_COMPROBAR } from "@/lib/acceso/sin-comprobar"
 import {
   contestarCaso,
   descartarQueja,
+  guardarAnuncio,
+  guardarAnuncioDelDia,
   guardarHorario,
   guardarRespuestas,
   guardarTextos,
@@ -20,6 +22,8 @@ import { clienteServidor } from "@/lib/datos/servidor";
 import type {
   AccionTele,
   DescartarQueja,
+  CambioDeAnuncio,
+  CambioDelDia,
   EnlaceDeLaTele,
   EnlaceDelPaciente,
   ParteDelHorario,
@@ -88,4 +92,12 @@ export async function guardarMisRespuestas(r: RespuestasDelJefe): Promise<Result
 
 export async function guardarTextosDeIncapacidad(t: TextosDelJefe): Promise<Resultado> {
   return conJefe((s) => guardarTextos(s, t));
+}
+
+export async function cambiarAnuncio(a: CambioDeAnuncio): Promise<Resultado> {
+  return conJefe((s) => guardarAnuncio(s, a));
+}
+
+export async function cambiarAnuncioDelDia(c: CambioDelDia): Promise<Resultado> {
+  return conJefe((s) => guardarAnuncioDelDia(s, c));
 }
