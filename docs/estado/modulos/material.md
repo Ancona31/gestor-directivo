@@ -448,3 +448,7 @@ Rama `material-terminaciones` (ya subida, sin PR; `/home/user/wt/vdev`; contiene
 - **Para arreglar en Material, sin prisa:** `app.fn_marcar_material(cirugía)`, sin pantalla que la use, crea otro pedido si se llama con el paciente ya egresado, y al deshacer el egreso no regresa el original.
 - **06:30 UTC, contestado:** **345 «no pasa»** en `32421bc0e`, solo por el dato `que` en su prueba de navegador (con él, pasa). **347 «no pasa»** en `00df50032`: las tres fallas de arriba, comprobadas. Cuando manden el sha, mirar solo el cambio; las copias `r345` (con el dato puesto) y `r347` (con mis dos casos en `e2e/corregir-motivo.spec.ts`) y las bases `t345` y `t347` se quedan para eso.
 - **348** en verde y reportado al PM, para unirlo antes de las 07:30 UTC.
+
+### 06:55 UTC del 27-dic: 344 corregido tras la revisión
+- **Quirófano contestó «no pasa»** al 344 en `b34d346ac`, con seis fallas (agregar o repetir con terminaciones, precio de otra terminación o de una quitada, Excel con la clave sola, deshacer y subir otra, cambiar de opción en lo usado, y la clave sola que no se podía elegir). **Corregidas en `0613c8130`**, con `develop` al día; además se lee la terminación en columnas DIF y VAR. SQL, concurrencias, unitarias, tipos, lint y `verificar`, en verde. Se le pidió repasar solo ese commit.
+- **Falta:** navegador (`e2e344.sh`, base `nav344`), GitHub, el «pasa» de Quirófano, poner el resultado en el texto del PR y REPORTE al PM.
