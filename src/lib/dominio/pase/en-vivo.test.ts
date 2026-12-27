@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { cambiosDePase, firmasDePendientes, indiceTrasCambio, SIN_CAMBIOS } from "./en-vivo";
+import {
+  cambiosDePase,
+  firmasDePendientes,
+  alDia,
+  conElQueSeVe,
+  indiceTrasCambio,
+  SIN_CAMBIOS,
+} from "./en-vivo";
 
 const pac = (estancia: string, pendientes: { id: string; estado?: string }[]) => ({
   estancia_id: estancia,
@@ -56,5 +63,37 @@ describe("pase en vivo: no mover a nadie de paciente", () => {
   });
   it("la tarjeta del final sigue siendo el final", () => {
     expect(indiceTrasCambio(["a", "b"], ["a", "b", "c"], 2)).toBe(3);
+  });
+});
+
+describe("conElQueSeVe: la pantalla no cambia sola de paciente", () => {
+  const de = (ids: string) => [...ids].map((estancia_id) => ({ estancia_id }));
+  const ids = (l: readonly { estancia_id: string }[]) => l.map((p) => p.estancia_id).join("");
+  it.each([
+    ["egresa quien se ve", "abcde", "abde", "c", "abcde"],
+    ["egresa el último", "abc", "ab", "c", "abc"],
+    ["egresa el primero", "abc", "bc", "a", "abc"],
+    ["egresa el único", "a", "", "a", "a"],
+    ["egresa junto con el de antes", "abcde", "ade", "c", "acde"],
+    ["egresa y otros cambian de cama", "abcde", "eadb", "c", "eadbc"],
+    ["egresa e ingresa otro", "abc", "abx", "c", "abcx"],
+    ["egresa otro", "abcde", "acde", "c", "acde"],
+    ["cambia de cama quien se ve", "abcde", "cabde", "c", "cabde"],
+    ["en «Fin» no hay a quién conservar", "abc", "ab", null, "ab"],
+  ])("%s", (_, antes, despues, seVe, queda) => {
+    expect(ids(conElQueSeVe(de(antes), de(despues), seVe))).toBe(queda);
+  });
+  it("sin nadie que conservar, es la misma lista", () => {
+    const despues = de("ab");
+    expect(conElQueSeVe(de("abc"), despues, "a")).toBe(despues);
+  });
+});
+
+describe("alDia", () => {
+  it("cada quien como viene en la lectura; quien ya no viene, como estaba", () => {
+    const [a, b, a2] = [1, 2, 3].map((n) => ({ estancia_id: n === 2 ? "b" : "a", n }));
+    expect(alDia([a, b], [a2])).toEqual([a2, b]);
+    const igual = [a, b];
+    expect(alDia(igual, [a])).toBe(igual);
   });
 });

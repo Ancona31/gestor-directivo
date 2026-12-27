@@ -593,6 +593,11 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
+"cirugias_de_la_entrega":
+{ Args: { "p_corte": string }; Returns: {
+              "anterior": boolean,"cirugia_id": string,"datos": Json,"entro": string,"estancia_id": string,"quien": Json
+            }[]
+                           },
 "cirugias_de_la_guardia":
 { Args: { "p_dia": string }; Returns: Json
                            },
@@ -1090,6 +1095,9 @@ export type Database = {
 "datos_para_ingreso":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"datos_por_recibir":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "datos_que_ya_no":
 { Args: { "p_ahora": Json,"p_nuevo": Json }; Returns: (string)[]
                            },
@@ -1241,6 +1249,9 @@ export type Database = {
 "entrega_de_guardia":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"entrega_de_guardia_en":
+{ Args: { "p_corte": string }; Returns: Json
+                           },
 "entrega_del_relevo":
 { Args: { "p_corte": string,"p_servicio": string }; Returns: Database["public"]['Tables']["entregas_guardia"]['Row']
                           SetofOptions: {
@@ -1254,6 +1265,12 @@ export type Database = {
                            },
 "entrega_pedida_en":
 { Args: { "p_ahora": string,"p_servicio": string }; Returns: Json
+                           },
+"entrega_por_recibir":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"entrega_resuelta":
+{ Args: { "p_corte": string,"p_instante": string,"p_servicio": string }; Returns: boolean
                            },
 "entregas_no_hechas":
 { Args: { "p_desde": string,"p_hasta": string,"p_servicio": string }; Returns: {
@@ -1349,6 +1366,9 @@ export type Database = {
                            },
 "estado_entrega":
 { Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"estado_por_recibir":
+{ Args: { "p_instante": string,"p_persona": string,"p_servicio": string }; Returns: Json
                            },
 "estado_vigencia":
 { Args: { "p_hoy": string,"p_vence": string }; Returns: string
@@ -3271,6 +3291,9 @@ export type Database = {
 "inicio_de_guardia":
 { Args: { "p_dia": string,"p_servicio": string }; Returns: string
                            },
+"inicio_del_dia_de_guardia":
+{ Args: { "p_dia": string }; Returns: string
+                           },
 "inicio_dia_alta":
 { Args: { "p_fecha": string,"p_zona": string }; Returns: string
                            },
@@ -3511,6 +3534,9 @@ export type Database = {
                            },
 "lo_cerro_el_egreso":
 { Args: { "p": Omit<Database["public"]['Tables']["pendientes"]['Row'], Database["public"]['Tables']["pendientes"]['ComputedFields']>,"p_captura": string }; Returns: boolean
+                           },
+"lo_que_dice_el_cierre":
+{ Args: { "c": Omit<Database["public"]['Tables']["cirugias"]['Row'], Database["public"]['Tables']["cirugias"]['ComputedFields']> }; Returns: Json
                            },
 "lunes_de":
 { Args: { "p_fecha": string }; Returns: string
@@ -5333,6 +5359,9 @@ export type Database = {
               "corte": string,"entrega": string,"recibe": string
             }[]
                            },
+"relevo_por_recibir":
+{ Args: { "p_instante": string,"p_persona": string,"p_servicio": string }; Returns: string
+                           },
 "relevo_que_se_debe":
 { Args: { "p_instante": string,"p_servicio": string }; Returns: string
                            },
@@ -6019,6 +6048,9 @@ export type Database = {
                            },
 "vigencias_externa":
 { Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"vigilar_del_corte":
+{ Args: { "p_corte": string }; Returns: Json
                            },
 "vigilar_del_relevo":
 { Args: Record<PropertyKey, never>; Returns: Json
