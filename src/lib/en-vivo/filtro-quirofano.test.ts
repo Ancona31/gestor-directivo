@@ -260,6 +260,11 @@ describe("qué pacientes pueden salir en Quirófano", () => {
       ids: [CIRUGIA, PROGRAMACION],
     });
   });
+  it("sin poder leer al paciente: no vuelve, y quien pregunta lo trata como duda", async () => {
+    expect(
+      await leerPacientesEnQuirofano(cliente([estancia({ pacientes: null })]), [DE_PISO]),
+    ).toEqual([]);
+  });
   it("si algo falla o el pedido no es válido: null", async () => {
     expect(await leerPacientesEnQuirofano(cliente(null), [DE_PISO])).toBeNull();
     const c = cliente([estancia()]);

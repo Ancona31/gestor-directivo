@@ -67,8 +67,10 @@ export async function leerPacientesEnQuirofano(
       )
       .in("id", estancias);
     if (error) return null;
-    return (data ?? []).map((x) => {
-      const suyas = x.pacientes?.cirugias ?? [];
+    return (data ?? []).flatMap((x) => {
+      // Sin poder leer al paciente no se sabe si tiene cirugías: se omite, para que cuente como duda.
+      if (!x.pacientes) return [];
+      const suyas = x.pacientes.cirugias;
       return {
         estancia: x.id,
         puedeSalir:

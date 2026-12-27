@@ -51,18 +51,19 @@ export interface AlergiasDeLaBase {
 }
 
 /**
- * El último día en que se preguntaron: al contestar su pregunta, o al ingresar si no se dejó pendiente. Un «Cambiar»
- * posterior en la ficha no se cuenta: no es que se le haya vuelto a preguntar.
+ * El último día en que se contestó su pregunta. El internamiento que nació sin ella no dice si se preguntó al ingresar o si solo
+ * trajo lo de antes: si es posterior, no se sabe cuándo fue la última y no se da fecha. Un «Cambiar» de la ficha no se cuenta.
  */
 function preguntadasEl(estancias: InternamientoConPregunta[], zona: string | undefined) {
   if (!zona) return undefined;
-  const cuando = estancias.flatMap((e) =>
-    e.pendientes.length
-      ? e.pendientes.flatMap((x) => (x.estado === "resuelto" && x.cerrado_en ? [x.cerrado_en] : []))
-      : [e.creado_en],
+  const contestadas = estancias.flatMap((e) =>
+    e.pendientes.flatMap((x) => (x.estado === "resuelto" && x.cerrado_en ? [x.cerrado_en] : [])),
   );
-  if (!cuando.length) return undefined;
-  return fechaEnZona(new Date(Math.max(...cuando.map((x) => Date.parse(x)))), zona);
+  if (!contestadas.length) return undefined;
+  const ultima = Math.max(...contestadas.map((x) => Date.parse(x)));
+  if (estancias.some((e) => !e.pendientes.length && Date.parse(e.creado_en) > ultima))
+    return undefined;
+  return fechaEnZona(new Date(ultima), zona);
 }
 
 /** Egresó sin contestarla: su pregunta se canceló después de la última respuesta. */

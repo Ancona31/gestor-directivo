@@ -48,7 +48,10 @@ describe("las alergias de una cirugía", () => {
   });
 
   it("con la pregunta abierta otra vez, lo de antes sale por confirmar, como en Piso", () => {
-    const aqui = [egresada(), estancia({ pendientes: [abierta] })];
+    const aqui = [
+      egresada({ pendientes: [resuelta("2026-11-04T03:00:00Z")] }),
+      estancia({ pendientes: [abierta] }),
+    ];
     const ninguna = de([], true, aqui);
     // Las 3:00 UTC del 4 son las 19:00 del 3 en la zona del hospital.
     expect(ninguna).toEqual({ porConfirmar: [], internado: true, el: "2026-11-03" });
@@ -74,6 +77,10 @@ describe("las alergias de una cirugía", () => {
     expect(de(["Sulfas"], false, antes)).toEqual(["Sulfas"]);
     // Sin saber cuándo, no se inventa la fecha.
     expect(textosDeAlergias(de([], true, [])).texto).toMatch(/^Se preguntó antes\./);
+    // Un ingreso sin su pregunta pudo solo traer lo de antes: su día no es el día en que se preguntó.
+    expect(de([], true, [egresada()])).toEqual({ porConfirmar: [], internado: false });
+    const despues = estancia({ id: "otra", egreso_en: "2026-12-21T18:00:00Z" });
+    expect(de([], true, [...antes, despues])).toEqual({ porConfirmar: [], internado: false });
     // Un internamiento anulado no cuenta.
     expect(de([], true, [estancia({ invalidada_en: "2026-12-21T00:00:00Z" })])).toEqual({
       porConfirmar: [],
