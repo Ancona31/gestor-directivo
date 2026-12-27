@@ -3,7 +3,12 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { Esqueleto, MarcaAutoria } from "@/componentes/ui";
-import { destinoTrasCanje, RUTA_DESBLOQUEAR, RUTA_SIN_ACCESO } from "@/lib/acceso/canje";
+import {
+  destinoTrasCanje,
+  RUTA_BIENVENIDA,
+  RUTA_DESBLOQUEAR,
+  RUTA_SIN_ACCESO,
+} from "@/lib/acceso/canje";
 import { leerMiFotoVigente, leerMiPrimerDia, leerMiTransicion } from "@/lib/datos/mi-cuenta";
 import { clienteServidor } from "@/lib/datos/servidor";
 import { estadoDispositivo } from "@/lib/datos/sesion";

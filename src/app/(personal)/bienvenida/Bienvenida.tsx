@@ -265,10 +265,10 @@ export function Bienvenida({
               {empieza
                 ? `Ya tienes tu PIN. Podrás entrar desde el ${diaCorto(empieza)}, tu primer día.`
                 : recordado
-                ? transicion
-                  ? "Este teléfono queda recordado."
-                  : "Este teléfono queda recordado. Mañana entras con un toque."
-                : "Al cerrar la app tendrás que volver a poner tu PIN."}
+                  ? transicion
+                    ? "Este teléfono queda recordado."
+                    : "Este teléfono queda recordado. Mañana entras con un toque."
+                  : "Al cerrar la app tendrás que volver a poner tu PIN."}
             </p>
           </div>
           {empieza ? null : (

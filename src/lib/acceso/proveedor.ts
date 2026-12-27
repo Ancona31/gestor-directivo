@@ -35,7 +35,7 @@ export function esRutaDelProveedor(ruta: string): boolean {
 
 /** Lo que el proxy sabe de una sesión de proveedor (app.fn_estado_sesion). */
 export interface SesionProveedor {
-  estado: "vigente" | "bloqueada" | "requiere_pin" | "cerrada";
+  estado: "vigente" | "bloqueada" | "requiere_pin" | "por_empezar" | "cerrada";
   tienePin6: boolean;
 }
 
