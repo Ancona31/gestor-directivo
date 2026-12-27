@@ -48,8 +48,10 @@ begin
   for x in select * from (values
     ('app.fn_mesa_autorizar(uuid,boolean,text)', array[
       $a$raise exception 'Esa solicitud ya se resolvió' using$a$,
-      $d$raise exception '%', app.ya_lo_hizo(v_unidad, s.resuelta_por, s.resuelta_en,
-        case s.estado when 'aprobada' then 'ya la autorizó' else 'ya dijo que no' end, 'Esa solicitud ya se resolvió', v_quien) using$d$]),
+      $d$raise exception '%', case when s.rechazo_texto is not null then  -- la cerró un egreso (1424): nadie dijo que no
+        s.rechazo_texto || ': ya no hay nada que autorizar' else
+        app.ya_lo_hizo(v_unidad, s.resuelta_por, s.resuelta_en,
+          case s.estado when 'aprobada' then 'ya la autorizó' else 'ya dijo que no' end, 'Esa solicitud ya se resolvió', v_quien) end using$d$]),
     ('app.fn_mesa_responder_peticion(uuid,boolean)', array[
       $a$raise exception 'Esa petición ya se respondió' using$a$,
       $d$raise exception '%', case when k.estado = 'caducada' then 'Esa petición ya caducó' else

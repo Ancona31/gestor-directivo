@@ -138,10 +138,10 @@ CIERRE="{\"fue_la_planeada\":true,\"complicaciones\":false,\"sangrado_ml\":50,\"
 echo "a) gana el egreso"
 programado "$PROPIA" "$HOY" 1
 a_la_vez "$EGRESO" "$CB" "app.fn_cerrar_cirugia('$C', '$CIERRE', 'mano', gen_random_uuid())"
-revisa "cerrar" "suspendida|0" "ya se registró como suspendida"
+revisa "cerrar" "suspendida|0" "Ana Ficticia ya la registró como suspendida"
 programado "$PROPIA" "$HOY" 1
 a_la_vez "$EGRESO" "$CB" "app.fn_suspender('$C', 'suspendida', 'falta_insumos')"
-revisa "suspender" "suspendida|0" "ya se registró como suspendida"
+revisa "suspender" "suspendida|0" "Ana Ficticia ya la registró como suspendida"
 programado "$PROPIA" "$D" 1
 a_la_vez "$EGRESO" "$CB" "app.fn_ms_mover('$P', null, '$PROPIA', '$D'::date + 1, 'matutino', 1::smallint)"
 revisa "mover en Mi servicio" "suspendida|0" "liberada|ya no está programada"
@@ -165,7 +165,7 @@ SOL="$(q -c "update public.programaciones_quirofano set autorizacion = 'por_auto
   insert into public.colegiada_solicitudes_cambio (unidad_id, servicio_id, ciclo_id, tipo, programacion_id, servicio_hospital_id, propuesta, solicitada_por, mesa)
   values ('$U', '$S', '$CICLO', 'liberar', '$P', '$TYO', '{}', '$ANA', true) returning id")"
 a_la_vez "$EGRESO" "$CB" "app.fn_mesa_autorizar('$SOL', true)"
-revisa "autorizar en la mesa" "suspendida|0" "ya se resolvió"
+revisa "autorizar en la mesa" "suspendida|0" "La cirugía se suspendió: ya no hay nada que autorizar"
 for con in ms viejo; do
   programado "$PROPIA" "$D" 1
   como "$CB" "app.fn_suspender('$C', 'suspendida', 'falta_insumos')" >/dev/null
