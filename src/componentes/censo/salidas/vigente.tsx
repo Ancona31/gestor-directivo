@@ -47,6 +47,11 @@ function decirAhora(d: DatoVigente, v: Vigente): string {
   return n === 0 ? "Ahora: ninguno abierto" : `Ahora: ${n} ${n === 1 ? "abierto" : "abiertos"}`;
 }
 
+/** Para comparar. Los pendientes, sin su orden: marcar uno como prioritario los reacomoda y no cambia cuáles son. */
+export function firmaDe(v: Vigente, d: DatoVigente): string {
+  return JSON.stringify(d === "pendientes" ? [...v.pendientes].sort() : v[d]);
+}
+
 /** Lo que cambió desde que se abrió, con lo que hay ahora. */
 export function loQueCambio(
   alAbrir: Vigente | null,
@@ -55,7 +60,7 @@ export function loQueCambio(
 ): { dato: DatoVigente; titulo: string; ahora: string }[] {
   if (!alAbrir || !ahora) return [];
   return datos
-    .filter((d) => JSON.stringify(alAbrir[d]) !== JSON.stringify(ahora[d]))
+    .filter((d) => firmaDe(alAbrir, d) !== firmaDe(ahora, d))
     .map((d) => ({
       dato: d,
       titulo: YA_CAMBIO[d],
@@ -91,7 +96,7 @@ export function useVigente({
     (visto
       ? [...new Set<DatoVigente>(["cama", ...(Object.keys(visto.valor) as DatoVigente[])])]
       : TODO_LO_QUE_CUENTA);
-  const firma = JSON.stringify(ahora && datos.map((d) => ahora[d]));
+  const firma = JSON.stringify(ahora && datos.map((d) => firmaDe(ahora, d)));
   const [alAbrir] = useState(ahora);
   const ultima = useRef(firma);
   const vista = useRef(firma);

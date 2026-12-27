@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { loQueCambio, type Vigente } from "./vigente";
+import { firmaDe, loQueCambio, type Vigente } from "./vigente";
 
 const base: Vigente = {
   cama: { cama: "301", ajena: false },
@@ -33,6 +33,13 @@ describe("lo que cambió desde que se abrió el embudo", () => {
       ["Cambiaron sus pendientes", "Ahora: 2 abiertos"],
     ]);
     expect(JSON.stringify(r)).not.toContain("301");
+  });
+  it("los mismos pendientes en otro orden no son un cambio", () => {
+    const dos = { ...base, pendientes: ["a", "b"] };
+    const reacomodados = { ...base, pendientes: ["b", "a"] };
+    expect(loQueCambio(dos, reacomodados, ["pendientes"])).toEqual([]);
+    expect(firmaDe(dos, "pendientes")).toBe(firmaDe(reacomodados, "pendientes"));
+    expect(loQueCambio(dos, { ...base, pendientes: ["a", "c"] }, ["pendientes"])).toHaveLength(1);
   });
   it("solo de lo que le importa a ese embudo", () => {
     expect(loQueCambio(base, { ...base, pendientes: [] }, ["cama"])).toEqual([]);
