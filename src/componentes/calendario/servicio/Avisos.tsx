@@ -39,6 +39,8 @@ function Aviso({ a }: { a: AvisoAgenda }) {
     switch (a.tipo) {
       case "cirugias":
         return captura?.resolver(a.ausencia);
+      case "sin-acceso":
+        return captura?.resolver({ persona: a.persona, desde: a.dia, hasta: a.hasta }, true);
       case "sin-suplente":
         return captura?.ponerSuplente(a.ausencia);
       case "guardias":
@@ -49,12 +51,13 @@ function Aviso({ a }: { a: AvisoAgenda }) {
   };
   const texto = {
     cirugias: "Resolver",
+    "sin-acceso": "Resolver",
     "sin-suplente": "Poner suplente",
     guardias: "Ver",
     r1: "Decidir",
   }[a.tipo];
   return (
-    <div className={clases("ca-av", a.tipo === "cirugias" && "rojo")}>
+    <div className={clases("ca-av", (a.tipo === "cirugias" || a.tipo === "sin-acceso") && "rojo")}>
       <Icono nombre={a.tipo === "r1" ? "campana" : "atencion"} tamano={18} />
       <span>{a.texto}</span>
       <Boton

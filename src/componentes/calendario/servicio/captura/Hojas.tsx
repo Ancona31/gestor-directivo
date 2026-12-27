@@ -2,12 +2,25 @@
 
 import { useEffect, useState } from "react";
 import { Boton, Icono, type NombreIcono } from "@/componentes/ui";
-import type { AusenciaAgenda, EventoAgenda, GuardiaAgenda } from "@/lib/dominio/agenda";
+import type {
+  AusenciaAgenda,
+  EventoAgenda,
+  GuardiaAgenda,
+  SuplenteDeFuera,
+} from "@/lib/dominio/agenda";
 import { conDia, textoDelAl } from "@/lib/dominio/agenda-calendario";
 import { candidatosDeGuardia, mesesDe } from "@/lib/dominio/agenda-captura";
 import { mayuscula, sumarDias } from "@/lib/dominio/quirofano/dia";
 import { HojaCirugias } from "./HojaCirugias";
-import { HojaCaptura, Nota, Opciones, opcionesDeSuplente, RenglonGuardia } from "./partes";
+import { CamposDeFuera, useDeFuera } from "./DeFuera";
+import {
+  DE_FUERA,
+  HojaCaptura,
+  Nota,
+  Opciones,
+  opcionesDeSuplente,
+  RenglonGuardia,
+} from "./partes";
 import type { ClaseAlta, InicioAlta, PasoCaptura, Taller } from "./taller";
 import { useFormAusencia } from "./useFormAusencia";
 import { useFormEvento } from "./useFormEvento";
@@ -21,9 +34,14 @@ const CLASES: { clase: ClaseAlta; etiqueta: string; icono: NombreIcono }[] = [
   { clase: "bloqueo", etiqueta: "Fechas sin vacaciones", icono: "candado" },
 ];
 
+/** Un suplente de fuera por dar de alta; `preguntar`, si esa matrícula ya es de alguien. */
+export interface DeFueraNuevo extends SuplenteDeFuera {
+  preguntar: (persona: { id: string; nombre: string }) => void;
+}
+
 /** Lo que hacen las hojas al elegir a un suplente. */
 export interface PonerSuplentes {
-  suplente: (a: AusenciaAgenda, id: string | null) => void;
+  suplente: (a: AusenciaAgenda, nuevo: string | null | DeFueraNuevo) => void;
   /** `alCambiar`: al guardar, con `true`, y al deshacer. */
   deGuardia: (g: GuardiaAgenda, id: string | null, alCambiar?: (puesto: boolean) => void) => void;
 }
@@ -49,7 +67,7 @@ export function Hojas({ t, paso, poner }: { t: Taller; paso: PasoCaptura; poner:
     case "guardias":
       return <HojaGuardias t={t} dias={paso.dias} alPoner={poner.deGuardia} />;
     case "cirugias":
-      return <HojaCirugias t={t} persona={paso.persona} fechas={paso.fechas} />;
+      return <HojaCirugias t={t} {...paso} />;
   }
 }
 
@@ -129,20 +147,52 @@ function HojaSuplente({
   const { para, fallo } = useParaCapturar();
   const porLeer = mesesDe(a.desde, a.hasta).join();
   useEffect(() => pedir(porLeer.split(",")), [pedir, porLeer]);
+  const [esDeFuera, setEsDeFuera] = useState(false);
+  const fuera = useDeFuera();
+  const ponerDeFuera = (misma?: string) =>
+    alPoner(a, { ...fuera.escrito, misma, preguntar: fuera.preguntar });
   return (
     <HojaCaptura
       t={t}
+      escrito={esDeFuera}
+      pie={
+        esDeFuera ? (
+          <Boton
+            ancho="completo"
+            cargando={t.guardando}
+            disabled={!fuera.listo || !!fuera.yaEs}
+            onClick={() => ponerDeFuera()}
+          >
+            Guardar
+          </Boton>
+        ) : undefined
+      }
       titulo={`Suplente de ${a.persona.nombre}`}
       descripcion={`${mayuscula(textoDelAl(a.desde, a.hasta))} · consulta y quirófano`}
     >
       {para ? (
-        <Opciones
-          etiqueta="Suplente"
-          opciones={opcionesDeSuplente(para, leido, a.persona.id, a)}
-          valor={a.suplente?.id ?? ""}
-          ocupado={t.guardando}
-          alElegir={(v) => (v === (a.suplente?.id ?? "") ? t.cerrar() : alPoner(a, v || null))}
-        />
+        <>
+          <Opciones
+            etiqueta="Suplente"
+            opciones={opcionesDeSuplente(para, leido, a.persona.id, a, a.suplente?.id)}
+            valor={esDeFuera ? DE_FUERA : (a.suplente?.id ?? "")}
+            ocupado={t.guardando}
+            alElegir={(v) => {
+              setEsDeFuera(v === DE_FUERA);
+              if (v === DE_FUERA) return;
+              if (v === (a.suplente?.id ?? "")) t.cerrar();
+              else alPoner(a, v || null);
+            }}
+          />
+          {esDeFuera ? (
+            <CamposDeFuera
+              fuera={fuera}
+              fechas={a}
+              ocupado={t.guardando}
+              alConfirmar={ponerDeFuera}
+            />
+          ) : null}
+        </>
       ) : (
         <p className="ca-leve">{fallo ? "No se pudo leer al personal" : "Cargando…"}</p>
       )}
