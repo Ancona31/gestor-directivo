@@ -165,4 +165,55 @@ begin
   update public.ausentismos set hasta = pg_temp.hoy('a') where id = pg_temp.m('a_aus');
   assert app.tratante_tras_cirugia(c) = s, 'en su último día';
 end $$;
+
+-- Atención a pacientes: el paciente elige y se le acepta solo a quien está; lo que ya había pedido con él se sigue leyendo.
+create function pg_temp.canal(h text) returns bytea language sql as $$ select sha256(convert_to('canal 1462 ' || h, 'UTF8')) $$;
+-- Un comprobante de incapacidad con ese médico: «listo», o el código del error.
+create function pg_temp.comprobante(h text, persona uuid, medico uuid, id uuid) returns text language plpgsql as $$
+begin
+  return app.atencion_comprobante(pg_temp.canal(h), persona, 'st2', medico, null, null, null, null, id, sha256(convert_to(id::text, 'UTF8')), 1) ->> 'estado';
+exception when others then
+  return sqlstate;
+end $$;
+do $$
+declare
+  h text; s uuid; otro uuid; persona uuid; persona_2 uuid; c uuid; v jsonb;
+begin
+  set local session_replication_role = replica;
+  delete from privado.atencion_enlaces where servicio_id in (pg_temp.id_de('a'), pg_temp.id_de('b'));
+  set local session_replication_role = origin;
+  insert into privado.atencion_enlaces (id, unidad_id, servicio_id, token_hash, version_clave)
+  select gen_random_uuid(), x.unidad_id, x.id, pg_temp.canal(l), 1 from unnest(array['a', 'b']) l join public.servicios x on x.id = pg_temp.id_de(l);
+  foreach h in array array['a', 'b'] loop
+    s := pg_temp.m(h);
+    otro := pg_temp.m(case h when 'a' then 'b' else 'a' end);
+    persona := (app.atencion_entrar(pg_temp.canal(h), 'Prueba Gaviota Uno', '1234567890', 'XAAX900101HYNXXX0' || app.digito_verificador_curp('XAAX900101HYNXXX0'), '10.0.0.1') ->> 'persona')::uuid;
+    persona_2 := (app.atencion_entrar(pg_temp.canal(h), 'Prueba Gaviota Dos', '1234567891', 'XABX900101HYNXXX0' || app.digito_verificador_curp('XABX900101HYNXXX0'), '10.0.0.1') ->> 'persona')::uuid;
+    update public.atencion_personas set telefono = '9990000000' where id in (persona, persona_2);
+    c := gen_random_uuid();
+
+    -- En su último día, sale y se acepta. El del otro hospital, ninguna de las dos.
+    update public.ausentismos set desde = pg_temp.hoy(h) - 4, hasta = pg_temp.hoy(h) where id = pg_temp.m(h || '_aus');
+    v := app.atencion_inicio(pg_temp.canal(h), persona);
+    assert pg_temp.ofrece(v -> 'medicos', s) and pg_temp.ofrece(v -> 'medicos', pg_temp.id_de(h, 4)), h || ': vigente, sale con los de base';
+    assert not pg_temp.ofrece(v -> 'medicos', otro) and pg_temp.comprobante(h, persona, otro, gen_random_uuid()) = '22023', h || ': el del otro hospital, no';
+    assert pg_temp.comprobante(h, persona, s, c) = 'listo', h || ': vigente, se acepta';
+
+    -- Terminó: ni sale ni se acepta. El de base sigue.
+    update public.ausentismos set desde = pg_temp.hoy(h) - 5, hasta = pg_temp.hoy(h) - 1 where id = pg_temp.m(h || '_aus');
+    v := app.atencion_inicio(pg_temp.canal(h), persona);
+    assert not pg_temp.ofrece(v -> 'medicos', s) and pg_temp.ofrece(v -> 'medicos', pg_temp.id_de(h, 4)), h || ': terminado, no sale';
+    assert pg_temp.comprobante(h, persona_2, s, gen_random_uuid()) = '22023', h || ': terminado, no se acepta en un comprobante';
+    assert pg_temp.error_de(format('select app.atencion_queja(%L, %L, %L, %L, %L)', pg_temp.canal(h), persona_2, s, 'Queja de prueba', pg_temp.hoy(h))) = '22023',
+      h || ': ni en una queja';
+    assert pg_temp.comprobante(h, persona_2, pg_temp.id_de(h, 4), gen_random_uuid()) = 'listo', h || ': el de base, sí';
+    -- Lo ofrecido es justo lo que se acepta.
+    assert not exists (select from public.personal x where x.servicio_id in (pg_temp.id_de('a'), pg_temp.id_de('b'))
+                         and pg_temp.ofrece(v -> 'medicos', x.id) <> app.medico_tratante_valido(x.id, pg_temp.id_de(h))), h || ': la lista y lo aceptado coinciden';
+
+    -- El comprobante de antes conserva a su médico.
+    assert v -> 'comprobantes' -> 0 ->> 'medico' = s::text, h || ': sigue en lo suyo';
+    assert app.atencion_documento(sha256(convert_to(c::text, 'UTF8')), '10.0.0.1') -> 'documento' ->> 'medico' = 'Dr. Prueba Fuera', h || ': su nombre se sigue leyendo';
+  end loop;
+end $$;
 rollback;

@@ -170,3 +170,17 @@ begin
                             where e.servicio_id = v_servicio and e.egreso_en is null and e.tratante_temporal
                               and p.tipo <> 'medico_base'));
 end $function$;
+
+-- Los médicos que elige el paciente (1440), con la misma regla que app.medico_tratante_valido: lo que se ofrece es lo que se acepta.
+-- Solo esa condición, sobre la versión vigente.
+do $$
+declare
+  v text := pg_get_functiondef('app.atencion_inicio(bytea, uuid)'::regprocedure);
+  v_antes text := $x$m.servicio_id = p.servicio_id and m.tipo = 'medico_base' and m.activo$x$;
+begin
+  if length(v) - length(replace(v, v_antes, '')) <> length(v_antes) then
+    raise exception 'app.atencion_inicio ya no es la que se esperaba';
+  end if;
+  execute replace(v, v_antes, v_antes || $x$
+                    and app.opera_ese_dia(p.servicio_id, m.id, app.hoy_del_servicio(p.servicio_id))$x$);
+end $$;
