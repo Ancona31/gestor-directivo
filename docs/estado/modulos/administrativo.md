@@ -57,10 +57,10 @@ Comprobado leyendo el código de `develop` (58f6b8ac) y los documentos. No se ab
 - De él usarán: Quirófano, la ausencia y el suplente al programar; Piso, quién cubre a un ausente.
 
 RELEVO 27-dic-2026 (cuadragésima sexta parte, 21:00 UTC). Lo más nuevo; si algo de abajo no coincide, vale esto.
-- **123 (lista en la tele, 1468): PR 398** sobre `develop`, `dbc8577db`; la pasó Acceso. El PM la une después del 373, la 6 y la 7: ahí se junta `develop` (chocará en `Atencion.tsx`, `dominio/atencion.ts`, `datos/atencion.ts`, 999, 1486 y la prueba de funciones concedidas). El PM confirmó los 20 minutos después de la hora si alguien espera.
-- **373 (1456): `2ccdf46c1`** en `claude/atencion-revision`, en revisión de Acceso por el cambio de la 1456. Se sube una sola vez a `claude/atencion-5-fecha`, base `develop`, cuando Acceso lo pase y el PM avise que entró el 378.
-- **6 (`ee3c74701`) y 7 (`4cc29a1ee`)**, en `claude/atencion-revision-6` y `-7`: corregidas, en segunda vuelta con Piso y Acceso. Ángel aprobó la pantalla «¿A quién le escribe?». Si la revisión cambia algo que se vea, captura antes.
-- **397 de Piso (1462): revisado, pasa.** Cambia por reemplazo la lista de médicos de `app.atencion_inicio`; probado encima de la 1456 a la 1458. Pendiente del PM: si en la queja el suplente de fuera sigue saliendo unos días después de terminar.
+- **123 (lista en la tele, 1468): PR 398** sobre `develop`, `dbc8577db`; la pasó Acceso y su CI está en verde. El PM la une después del 373, la 6 y la 7: ahí se junta `develop` (chocará en `Atencion.tsx`, `dominio/atencion.ts`, `datos/atencion.ts`, 999, 1486 y la prueba de funciones concedidas). El PM confirmó los 20 minutos después de la hora si alguien espera.
+- **373 (1456): `2ccdf46c1`** en `claude/atencion-revision`, **la pasó Acceso**; unitarias, build y navegador en verde ahí. Se sube una sola vez a `claude/atencion-5-fecha`, base `develop`, cuando el PM avise que entró el 378. Con el 370 ya choca `separacion_por_grupo.sql`: unir, sacar los números de nuevo y repetir pruebas.
+- **6 (`2dcd48634`) y 7 (`077d06e7f`)**, en `claude/atencion-revision-6` y `-7`: las pasaron Piso y Acceso en la versión anterior; falta que los dos vean la última corrección (nada se da por enviado si no se guardó). Ángel aprobó la pantalla «¿A quién le escribe?». Si la revisión cambia algo que se vea, captura antes.
+- **397 de Piso (1462): revisado, pasa.** Cambia por reemplazo la lista de médicos de `app.atencion_inicio`; probado encima de la 1456 a la 1458. Que en la queja siga saliendo el suplente de fuera 30 días más quedó anotado por el PM para después; no empezarlo.
 
 RELEVO 27-dic-2026 (cuadragésima quinta parte, 20:25 UTC).
 - **380 y 368 ya entraron** a `develop` (368 en `52cdb741c`).
