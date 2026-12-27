@@ -437,3 +437,72 @@ test("la colegiada de otra unidad no entra por este hospital", async ({ page, br
   await expect(tel).toHaveURL(/\/colegiada$/);
   await suyo.close();
 });
+
+test("dar de baja: «Cambiar también el enlace» sale marcada; con ella sale otro y sin ella queda el mismo", async ({
+  browser,
+}) => {
+  // Esta lista sale mientras el hospital no estrena Quirófano; después, la de Quirófano.
+  const j = await sembrarJefatura();
+  sembrarHospital(j.servicioId);
+  psql(`insert into privado.colegiada_anfitrion (unidad_id, servicio_id)
+        select unidad_id, id from public.servicios where id = '${j.servicioId}'`);
+  const [uno, dos, tres] = ["Uno", "Dos", "Tres"].map((n) => `Dra. Prueba ${n}`);
+  for (const nombre of [uno, dos, tres])
+    psql(`with p as (
+            insert into public.personal (unidad_id, servicio_id, tipo, nombre_completo)
+            select unidad_id, id, 'colegiada_medico', '${nombre}'
+              from public.servicios where id = '${j.servicioId}'
+            returning id, unidad_id, servicio_id, tipo)
+          insert into public.colegiada_miembros (personal_id, unidad_id, servicio_id, tipo, servicio_origen_nombre)
+          select id, unidad_id, servicio_id, tipo, 'Urología' from p`);
+  const activas = () =>
+    psql(`select count(*) from public.personal
+           where servicio_id = '${j.servicioId}' and tipo = 'colegiada_medico' and activo
+             and nombre_completo like 'Dra. Prueba %'`);
+  const enlaces = () =>
+    psql(`select count(*), count(*) filter (where cambiado_en is null and apagado_en is null)
+            from privado.programacion_enlaces where servicio_id = '${j.servicioId}' and que = 'colegiada'`);
+  const jefe = await entrarJefeConHuella(browser, j);
+  const page = jefe.page;
+  const alerta = page.getByRole("alertdialog");
+  const casilla = alerta.getByRole("checkbox", { name: "Cambiar también el enlace" });
+  const pedir = async (nombre: string) => {
+    await accion(page, nombre, "Dar de baja");
+    await expect(alerta).toContainText("Deja de entrar desde este momento");
+  };
+  const darDeBaja = () => alerta.getByRole("button", { name: "Dar de baja" }).click();
+  const dice = (texto: RegExp) =>
+    expect(page.getByRole("status").filter({ hasText: texto }).last()).toBeVisible();
+
+  // Sin enlace todavía, la pregunta es la de siempre.
+  await page.goto("/colegiada");
+  await pedir(uno);
+  await expect(casilla).toHaveCount(0);
+  await darDeBaja();
+  await dice(/Se quitó a Dra\. Prueba Uno/);
+  await expect(renglon(page, uno).getByText("Dado de baja", { exact: true })).toBeVisible();
+  expect(activas()).toBe("2");
+
+  // Con enlace: marcada, y sale otro en el mismo toque.
+  psql(`insert into privado.programacion_enlaces (id, unidad_id, servicio_id, que, token_hash, version_clave, creado_por)
+        select gen_random_uuid(), p.unidad_id, p.servicio_id, 'colegiada', extensions.digest(p.id::text, 'sha256'), 1, p.id
+          from public.personal p where p.servicio_id = '${j.servicioId}' and p.tipo = 'jefe'`);
+  expect(enlaces()).toBe("1|1");
+  await page.goto("/colegiada");
+  await pedir(dos);
+  await expect(casilla).toBeChecked();
+  await darDeBaja();
+  await dice(/Se quitó a Dra\. Prueba Dos[\s\S]*El enlace cambió: reparte el nuevo/);
+  await expect(renglon(page, dos).getByText("Dado de baja", { exact: true })).toBeVisible();
+  expect(enlaces()).toBe("2|1");
+
+  // Desmarcada: se da de baja y el enlace queda igual.
+  await pedir(tres);
+  await casilla.uncheck();
+  await darDeBaja();
+  await dice(/Se quitó a Dra\. Prueba Tres/);
+  await expect(renglon(page, tres).getByText("Dado de baja", { exact: true })).toBeVisible();
+  expect(activas()).toBe("0");
+  expect(enlaces()).toBe("2|1");
+  await jefe.contexto.close();
+});

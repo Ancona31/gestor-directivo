@@ -245,15 +245,6 @@ export async function cambiarDatosColegiada(
   return r.resultado;
 }
 
-/** «Dar de baja»: deja de entrar en todos sus equipos; sus códigos dejan de servir. */
-export async function bajaColegiada(personaId: string): Promise<Hecho> {
-  const cliente = await clienteServidor();
-  const { error } = await cliente.schema("app").rpc("fn_baja_colegiada", { p_persona: personaId });
-  if (error) return { ok: false, error: mensaje(error) };
-  refresh();
-  return { ok: true };
-}
-
 // ── Moderadores ──────────────────────────────────────────────────────────────
 
 export interface Candidato {

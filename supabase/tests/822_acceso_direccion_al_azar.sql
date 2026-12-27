@@ -94,8 +94,8 @@ begin
   assert a <> b and pg_temp.codigos(pg_temp.u('a1')) = 1 and pg_temp.codigos(pg_temp.u('a2')) = 1;
   assert app.unidad_de_codigo(a) = pg_temp.u('a1') and app.unidad_de_codigo(b) = pg_temp.u('a2');
   assert a !~ '[01ilo]', 'sin símbolos ambiguos';
-  -- No sale del nombre del hospital.
-  assert a !~ 'hospital|prueba|822';
+  -- No sale del nombre del hospital. El número «822» no se busca: el azar sí lo puede formar.
+  assert a !~ 'hospital|prueba';
   -- 200 al azar: distintos y del alfabeto.
   select count(distinct c) into n from (select app.codigo_hospital_al_azar() as c from generate_series(1, 200)) x
    where c ~ '^[2-9a-hjkmnp-z]{4}-[2-9a-hjkmnp-z]{4}-[2-9a-hjkmnp-z]{4}$';
