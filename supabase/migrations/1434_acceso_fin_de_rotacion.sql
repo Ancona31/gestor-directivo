@@ -1,4 +1,4 @@
--- 1601 · Acceso: al terminar su rotación, el residente sale solo de su guardia y de la lista de nombres, y Jefatura puede
+-- 1434 · Acceso: al terminar su rotación, el residente sale solo de su guardia y de la lista de nombres, y Jefatura puede
 -- reactivar a la misma persona con otro periodo.
 -- Origen: PEDIDO 2026-12-27-120, cuarta vuelta aprobada por Ángel el 27-dic; docs/estado/modulos/acceso.md.
 --

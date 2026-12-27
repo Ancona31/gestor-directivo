@@ -23,7 +23,7 @@ export const metadata: Metadata = { title: "Bienvenida" };
  * · la transición (§8, maqueta L): el teléfono que abrió su enlace de antes y aún no tiene PIN de 6
  *   ve el aviso, crea su PIN (y queda en el acceso nuevo), su foto y su huella;
  * · el residente del acceso nuevo sin foto vigente (se la quitaron): solo «Tu foto».
- * · quien aún no llega a su primer día (1601): solo crea su PIN y ve cuándo entra.
+ * · quien aún no llega a su primer día (1434): solo crea su PIN y ve cuándo entra.
  * El proxy trae aquí a toda sesión del acceso nuevo sin PIN de 6 o (residente) sin foto, y el canje
  * del enlace (/e/…) al teléfono de la transición.
  */

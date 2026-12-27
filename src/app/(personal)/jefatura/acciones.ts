@@ -222,7 +222,7 @@ export async function cambiarRotacion(
   return entregar(await casos.cambiarRotacion(s, personaId, rotante, fin, proteccion));
 }
 
-/** «Reactivar»: vuelve a rotar la misma persona, con otro periodo (1601). */
+/** «Reactivar»: vuelve a rotar la misma persona, con otro periodo (1434). */
 export async function reactivarRotacion(
   personaId: string,
   alta: { inicio: string; fin: string; guardia: string | null },
