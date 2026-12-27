@@ -427,8 +427,8 @@ async function decidir(request: NextRequest): Promise<NextResponse> {
       redirigir(request, `${RUTA_DESBLOQUEAR}?siguiente=${encodeURIComponent(ruta)}`),
     );
   }
-  if (dispositivo.porPersona && !dispositivo.tienePin6) {
-    // Acceso nuevo (0803–0811) sin PIN de 6 todavía (primer ingreso con el código de su hoja, o
+  if (dispositivo.estado === "por_empezar" || (dispositivo.porPersona && !dispositivo.tienePin6)) {
+    // Antes de su primer día (1434) solo crea su PIN y ve cuándo entra. Acceso nuevo (0803–0811) sin PIN de 6 todavía (primer ingreso con el código de su hoja, o
     // su PIN se apagó): primero lo crea.
     if (ruta === RUTA_BIENVENIDA) return listo(respuesta, dispositivo);
     return conSesion(redirigir(request, RUTA_BIENVENIDA));

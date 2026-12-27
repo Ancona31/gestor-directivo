@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 };
 
 /**
- * La hoja que hizo un paciente, abierta con su código (1622; docs/especificacion/atencion-a-pacientes.md §4), sin cuenta y solo
+ * La hoja que hizo un paciente, abierta con su código (1440; docs/especificacion/atencion-a-pacientes.md §4), sin cuenta y solo
  * mientras no vence. Mismas cabeceras que la entrada del paciente (las pone el proxy). Lo que dice no viene aquí: se pide aparte
  * (api/atencion/documento).
  */

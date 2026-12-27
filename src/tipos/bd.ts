@@ -59,6 +59,9 @@ export type Database = {
 "agenda_del_servicio":
 { Args: { "p_desde": string,"p_hasta": string }; Returns: Json
                            },
+"agenda_entraron_despues":
+{ Args: { "p_dia": string,"p_guardia": Json,"p_servicio": string }; Returns: Json
+                           },
 "agenda_evento_datos":
 { Args: { "e": Omit<Database["public"]['Tables']["eventos_servicio"]['Row'], Database["public"]['Tables']["eventos_servicio"]['ComputedFields']> }; Returns: Json
                            },
@@ -649,6 +652,12 @@ export type Database = {
 "cierre_de_cirugia":
 { Args: { "p_cirugia": string }; Returns: Json
                            },
+"cierre_de_periodo":
+{ Args: { "p_fin": string,"p_persona": string }; Returns: Record<string, unknown>
+                           },
+"cierre_de_rotacion":
+{ Args: { "p_persona": string }; Returns: Record<string, unknown>
+                           },
 "cirugia_abierta":
 { Args: { "c": Omit<Database["public"]['Tables']["cirugias"]['Row'], Database["public"]['Tables']["cirugias"]['ComputedFields']> }; Returns: boolean
                            },
@@ -1228,6 +1237,9 @@ export type Database = {
                            },
 "demoras_de_alta":
 { Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"dentro_de_su_rotacion":
+{ Args: { "persona": string }; Returns: boolean
                            },
 "depuracion_censos_posible":
 { Args: { "p_anio": number,"p_mes": number }; Returns: Json
@@ -1904,7 +1916,7 @@ export type Database = {
       } },
 "fn_autorizar_residente":
 { Args: { "p_fin"?: string,"p_grado": string,"p_guardia"?: string,"p_id": string,"p_inicio"?: string,"p_visto"?: Json }; Returns: number
-                             },
+                           },
 "fn_autorizar_solicitudes":
 { Args: { "p_ids": (string)[],"p_visto"?: Json }; Returns: number
                            },
@@ -1946,8 +1958,14 @@ export type Database = {
 "fn_cambiar_fecha_alta":
 { Args: { "p_alta": string,"p_dias"?: number,"p_fecha"?: string }; Returns: Json
                            },
+"fn_cambiar_guardia":
+{ Args: { "p_clave"?: string,"p_deshace"?: string,"p_guardia": string,"p_residente": string,"p_visto"?: Json }; Returns: Json
+                           },
 "fn_cambiar_invitacion":
 { Args: Record<PropertyKey, never>; Returns: string
+                           },
+"fn_cambiar_periodo":
+{ Args: { "p_clave"?: string,"p_fin": string,"p_inicio": string,"p_residente": string,"p_rotante": boolean,"p_visto"?: Json }; Returns: Json
                            },
 "fn_cambiar_pin":
 { Args: { "p_actual": string,"p_nuevo": string }; Returns: Record<string, unknown>
@@ -2232,6 +2250,9 @@ export type Database = {
                            },
 "fn_deshacer_pendiente":
 { Args: { "p_clave"?: string,"p_pendiente": string }; Returns: Json
+                           },
+"fn_deshacer_reactivacion":
+{ Args: { "p_anterior": string,"p_clave"?: string,"p_visto"?: Json }; Returns: Json
                            },
 "fn_deshacer_respuesta_de_imagen":
 { Args: { "p_pendiente": string }; Returns: Json
@@ -2781,6 +2802,9 @@ export type Database = {
 "fn_pasa_a_otro_servicio":
 { Args: { "p_cama"?: string,"p_conserva"?: boolean,"p_estancia": string,"p_motivo": string,"p_servicio": string }; Returns: Json
                            },
+"fn_pasar_a_laboratorios":
+{ Args: { "p_anotado_en": string,"p_clave_idempotencia": string,"p_fijos"?: Json,"p_otros"?: Json,"p_pendiente": string,"p_tomado_en": string }; Returns: Json
+                           },
 "fn_pasar_turno":
 { Args: { "p_clave"?: string,"p_turno"?: string,"p_visto"?: string }; Returns: Json
                            },
@@ -2947,6 +2971,9 @@ export type Database = {
                            },
 "fn_reactivar_persona":
 { Args: { "p_cambio"?: number,"p_clave"?: string,"p_lugar"?: number,"p_persona": string }; Returns: Json
+                           },
+"fn_reactivar_rotacion":
+{ Args: { "p_clave"?: string,"p_fin": string,"p_guardia"?: string,"p_inicio": string,"p_residente": string,"p_visto"?: Json }; Returns: Json
                            },
 "fn_reasignar_medico_tratante":
 { Args: { "p_estancia": string,"p_medico": string }; Returns: Database["public"]['Tables']["estancias"]['Row']
@@ -3675,6 +3702,14 @@ export type Database = {
 "lab_otro_valido":
 { Args: { "p_confirmado"?: boolean,"p_nombre": string,"p_nombre_antes"?: string,"p_valor": string,"p_valor_antes"?: string }; Returns: undefined
                            },
+"lab_parte_pasada_por":
+{ Args: { "p_anotado_en": string,"p_parte": string,"p_pendiente": string,"p_servicio": string }; Returns: string
+                           },
+"lab_partes_en_texto":
+{ Args: { "p": Omit<Database["public"]['Tables']["pendientes"]['Row'], Database["public"]['Tables']["pendientes"]['ComputedFields']> }; Returns: {
+              "anotado_en": string,"anotado_por": string,"orden": number,"parte": string,"solo_foto": boolean
+            }[]
+                           },
 "lab_pedido_completo":
 { Args: { "p_datos": Json,"p_descripcion": string }; Returns: Json
                            },
@@ -3705,6 +3740,9 @@ export type Database = {
 "lab_solo_de_sangre":
 { Args: { "p": string }; Returns: string
                            },
+"lab_texto_de_cierre":
+{ Args: { "p_datos": Json,"p_nota": string }; Returns: string
+                           },
 "lab_unidad_de":
 { Args: { "p_clave": string,"p_unidad": string }; Returns: string
                            },
@@ -3728,6 +3766,9 @@ export type Database = {
                            },
 "labs_de_fabrica":
 { Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"labs_en_texto":
+{ Args: { "p_estancia": string }; Returns: Json
                            },
 "labs_excepcion_terminar":
 { Args: { "p_estancia": string }; Returns: undefined
@@ -4451,6 +4492,9 @@ export type Database = {
 { Args: Record<PropertyKey, never>; Returns: {
               "obligatoria": boolean,"personal_id": string,"ruta": string
             }[]
+                           },
+"mi_primer_dia":
+{ Args: Record<PropertyKey, never>; Returns: string
                            },
 "mi_transicion":
 { Args: Record<PropertyKey, never>; Returns: {
@@ -5827,6 +5871,9 @@ export type Database = {
               "ausente": boolean,"ausente_hasta": string,"nombre_completo": string,"orden_rol": number,"personal_id": string,"siguiente": boolean,"ultimo": boolean
             }[]
                            },
+"rotacion_como_esta":
+{ Args: { "r": Omit<Database["public"]['Tables']["residentes"]['Row'], Database["public"]['Tables']["residentes"]['ComputedFields']> }; Returns: Json
+                           },
 "rotacion_vigente":
 { Args: { "servicio": string }; Returns: Database["public"]['Tables']["guardia_rotaciones"]['Row']
                           SetofOptions: {
@@ -5835,6 +5882,11 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
+"rotaciones_del_servicio":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "anteriores": Json,"cierra_en": string,"de_guardia": boolean,"residente_id": string
+            }[]
+                           },
 "rotar_orden":
 { Args: { "k": number,"orden": (string)[] }; Returns: (string)[]
                            },
@@ -6025,11 +6077,17 @@ export type Database = {
               "sesion": Database["public"]['Tables']["sesiones_dispositivo"]['Row'],"zona_horaria": string
             }[]
                            },
+"sigue_en_rotacion":
+{ Args: { "p_persona": string }; Returns: boolean
+                           },
 "sin_acentos":
 { Args: { "t": string }; Returns: string
                            },
 "sin_cierre_registrado":
 { Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"sin_empezar":
+{ Args: { "persona": string }; Returns: boolean
                            },
 "sincronizar_espera_cama":
 { Args: { "p_desde"?: string,"p_estancia": string,"p_evento"?: string,"p_hasta"?: string }; Returns: undefined
@@ -6112,6 +6170,9 @@ export type Database = {
                            },
 "sumar_al_minuto":
 { Args: { "p_clave": string }; Returns: undefined
+                           },
+"suple_ese_dia":
+{ Args: { "p_dia": string,"p_persona": string,"p_servicio": string }; Returns: boolean
                            },
 "suspension_salio_en":
 { Args: { "s": Omit<Database["public"]['Tables']["cirugia_suspensiones"]['Row'], Database["public"]['Tables']["cirugia_suspensiones"]['ComputedFields']> }; Returns: string
@@ -10194,6 +10255,62 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"laboratorios_del_texto": {
+                  Row: {
+                    "anotado_en": string,"creado_en": string,"id": string,"laboratorio_id": string | null,"parte": string,"pasado_por": string,"pendiente_id": string,"personalizado_id": string | null,"servicio_id": string,"unidad_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "anotado_en": string,"creado_en"?: string,"id"?: string,"laboratorio_id"?: string | null,"parte": string,"pasado_por": string,"pendiente_id": string,"personalizado_id"?: string | null,"servicio_id": string,"unidad_id": string
+                  }
+                  Update: {
+                    "anotado_en"?: string,"creado_en"?: string,"id"?: string,"laboratorio_id"?: string | null,"parte"?: string,"pasado_por"?: string,"pendiente_id"?: string,"personalizado_id"?: string | null,"servicio_id"?: string,"unidad_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "laboratorios_del_texto_laboratorio_id_servicio_id_fkey"
+      columns: ["laboratorio_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "laboratorios"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "laboratorios_del_texto_pasado_por_servicio_id_fkey"
+      columns: ["pasado_por","servicio_id"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "laboratorios_del_texto_pendiente_id_servicio_id_fkey"
+      columns: ["pendiente_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "pendientes"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "laboratorios_del_texto_personalizado_id_servicio_id_fkey"
+      columns: ["personalizado_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "laboratorios_personalizados"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "laboratorios_del_texto_servicio_id_fkey"
+      columns: ["servicio_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "laboratorios_del_texto_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "laboratorios_del_texto_unidad_id_fkey"
+      columns: ["unidad_id"]
+isOneToOne: false
+      referencedRelation: "unidades"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"laboratorios_personalizados": {
                   Row: {
                     "actualizado_en": string,"anulado_en": string | null,"anulado_motivo": string | null,"anulado_por": string | null,"bateria_id": string | null,"capturado_por": string | null,"capturado_sesion": string | null,"clave_idempotencia": string | null,"corregido_en": string | null,"corregido_por": string | null,"creado_en": string,"estancia_id": string,"id": string,"nombre": string,"secuencia": number,"servicio_id": string,"tomado_en": string,"unidad": string | null,"unidad_id": string,"valor": string,"valor_numero": number | null,"version": number
@@ -12990,6 +13107,32 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "unidades"
       referencedColumns: ["id"]
+    }
+                  ]
+                },"rotaciones_residente": {
+                  Row: {
+                    "actualizado_en": string,"anulado_en": string | null,"creado_en": string,"fin": string,"id": string,"inicio": string | null,"residente_id": string,"servicio_id": string,"unidad_id": string,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actualizado_en"?: string,"anulado_en"?: string | null,"creado_en"?: string,"fin": string,"id"?: string,"inicio"?: string | null,"residente_id": string,"servicio_id": string,"unidad_id": string,"version"?: number
+                  }
+                  Update: {
+                    "actualizado_en"?: string,"anulado_en"?: string | null,"creado_en"?: string,"fin"?: string,"id"?: string,"inicio"?: string | null,"residente_id"?: string,"servicio_id"?: string,"unidad_id"?: string,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "rotaciones_residente_residente_id_servicio_id_fkey"
+      columns: ["residente_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "residentes"
+      referencedColumns: ["personal_id","servicio_id"]
+    },{
+      foreignKeyName: "rotaciones_residente_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
     }
                   ]
                 },"sala_excepciones": {

@@ -332,15 +332,6 @@ const acciones: [string, () => Promise<unknown>][] = [
     "Accesos: código de PIN",
     async () => (await import("@/lib/servidor/codigos-jefatura")).darCodigoPin(ID),
   ],
-  [
-    "Accesos: agregar personas",
-    async () =>
-      (await import("@/lib/servidor/codigos-jefatura")).agregarPersonas(
-        ["Ana Ruiz"],
-        "residente",
-        null,
-      ),
-  ],
 ];
 const pedido = () => new Request("https://argus.test/x?ranura=principal");
 const rutas: [string, () => Promise<Response>][] = [

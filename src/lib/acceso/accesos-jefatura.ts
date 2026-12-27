@@ -129,6 +129,30 @@ export function textoUltimoIngreso(
   return textoEnvio(p, ahora, zona) ?? "—";
 }
 
+/** Todavía no hay un PIN que sirva: ni lo ha creado, ni su código sigue en pie. */
+export function sinPin(p: Pick<PersonaAcceso, "estado"> | null | undefined): boolean {
+  return p ? tipoDeCodigoPara(p) === "alta" : false;
+}
+
+/** Nunca ha entrado: está en la lista y le toca crear su PIN con su código. */
+export function aunNoEntra(
+  p: Pick<PersonaAcceso, "estado" | "ultimoIngreso"> | null | undefined,
+): boolean {
+  return sinPin(p) && !p?.ultimoIngreso;
+}
+
+/** «su código sirve hasta el 3 ene», «su código venció el 17 dic», «su código se anuló» o «sin código». */
+export function textoDeSuCodigo(
+  p: Pick<PersonaAcceso, "estado" | "codigo" | "vencioEn">,
+  ahora: Date,
+  zona: string,
+): string {
+  if (p.codigo) return `su código sirve hasta el ${diaCorto(p.codigo.venceEn, ahora, zona)}`;
+  if (p.estado === "codigo_anulado") return "su código se anuló";
+  if (p.vencioEn) return `su código venció el ${diaCorto(p.vencioEn, ahora, zona)}`;
+  return "sin código";
+}
+
 /** «10:42» si fue hoy; si no, «5 dic». */
 function horaODia(iso: string, ahora: Date, zona: string): string {
   return hoyOAyer(iso, ahora, zona) === "hoy" ? horaDe(iso, zona) : diaCorto(iso, ahora, zona);

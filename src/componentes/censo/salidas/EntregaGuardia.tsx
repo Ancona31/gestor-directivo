@@ -17,6 +17,7 @@
  * Fuera del horario se recorre en lectura, con la última entrega y su acuse. Ya cerrada, alguien
  * de la guardia que recibe toca «Recibido» (un acuse aparte: no cierra ni bloquea nada).
  */
+import { RUTA_GUARDIAS } from "@/lib/navegacion/configuracion";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
@@ -96,8 +97,6 @@ const RUTA_ENTREGA = "/hoy/entrega";
 const CONCENTRADO = "c_pendientes";
 /** Primera pantalla: los prioritarios del jefe sin resolver (0380), si hay. */
 const PRIORITARIOS = "c_prioritarios";
-
-const RUTA_GUARDIAS = "/jefatura/guardias";
 
 /** El color de la sección (etiqueta y separador), del mismo sistema que sus íconos. */
 const colorSeccion = (s: SeccionEntrega) => `var(--color-sistema-${PORTADA_ENTREGA[s].color})`;
@@ -719,7 +718,7 @@ export function EntregaGuardia({
             >
               {esJefe
                 ? "Configura las guardias y su rotación para que la entrega diga qué guardia entrega y cuál recibe."
-                : "La entrega se puede recorrer, pero no cerrar: el jefe de servicio configura las guardias en Configuración › Guardias."}
+                : "La entrega se puede recorrer, pero no cerrar: el jefe de servicio configura las guardias en Configuración › Personas y acceso › Residentes."}
             </Aviso>
           </div>
         )}

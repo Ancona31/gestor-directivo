@@ -1,4 +1,4 @@
--- 1622 · Atención a pacientes: Incapacidad (pedido 118; docs/especificacion/atencion-a-pacientes.md §3.4 y §4).
+-- 1440 · Atención a pacientes: Incapacidad (pedido 118; docs/especificacion/atencion-a-pacientes.md §3.4 y §4).
 --
 --  · atencion_comprobantes: los tres documentos para el médico tratante. Uno vigente por persona y tipo, que se corrige con el
 --    mismo folio (INC-2026-043, por servicio y año). Vence a los 30 días.
@@ -11,7 +11,7 @@
 --   app.atencion_comprobante(p_canal, p_persona, p_tipo, p_medico, p_detalle text, p_empresa, p_de, p_a, p_id, p_hash, p_version) → jsonb.
 --     {estado: 'listo'}; 'otro': ya hay uno con otro id, vuelve a leer; 'espera'.
 --   app.atencion_turno_incapacidad(p_canal, p_persona, p_opcion) → jsonb. {estado: 'listo', turno: n | null}.
---   app.atencion_inicio (1621) agrega `medicos`, `textos` y `comprobantes` (con `id` y `version_clave`: el servidor los cambia por su dirección).
+--   app.atencion_inicio (1439) agrega `medicos`, `textos` y `comprobantes` (con `id` y `version_clave`: el servidor los cambia por su dirección).
 --   app.atencion_documento(p_hash bytea, p_ip text) → jsonb. {estado, documento, identidad}: lo que dice la hoja, y nada más.
 -- [jefatura]:
 --   app.atencion_del_dia() agrega `textos`; cada caso, `opcion` y `medico`.
@@ -203,7 +203,7 @@ begin
                    where p.id = c.persona_id and p.servicio_id = c.servicio_id and m.id = c.medico_id and m.unidad_id = c.unidad_id));
 end $$;
 
--- Lo que se le agrega a lo que ya leen el paciente y el jefe (1621).
+-- Lo que se le agrega a lo que ya leen el paciente y el jefe (1439).
 do $$
 declare
   f record;

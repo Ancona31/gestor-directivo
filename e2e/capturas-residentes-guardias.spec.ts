@@ -82,7 +82,7 @@ async function serie(navegador: Browser, ancho: number, tema: Tema) {
   await guardia.waitFor();
   await foto(jefe, `${sufijo}-alta-residente-2-guardia`);
 
-  await jefe.goto("/jefatura/guardias");
+  await jefe.goto("/configuracion/personas/residentes/guardias");
   await foto(jefe, `${sufijo}-guardias`, true);
   await jefe.locator("[data-calendario-guardias]").scrollIntoViewIfNeeded();
   await foto(jefe, `${sufijo}-guardias-calendario`);
