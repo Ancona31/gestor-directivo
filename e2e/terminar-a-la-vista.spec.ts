@@ -27,14 +27,27 @@ const tapados = (page: Page) =>
       (x) => x.innerText.trim() === "Terminar" && x.getClientRects().length > 0,
     )!;
     const t = b.getBoundingClientRect();
+    /** La parte que se ve: sin lo que recortan las listas que se desplazan (la barra lateral, en una ventana baja). */
+    const seVe = (x: HTMLElement) => {
+      const { left, right, top, bottom, width } = x.getBoundingClientRect();
+      const r = { left, right, top, bottom, width };
+      for (let c = x.parentElement; c; c = c.parentElement) {
+        if (getComputedStyle(c).overflowY === "visible") continue;
+        const k = c.getBoundingClientRect();
+        r.top = Math.max(r.top, k.top);
+        r.bottom = Math.min(r.bottom, k.bottom);
+      }
+      return r;
+    };
     return [
       ...document.querySelectorAll<HTMLElement>("a, button, input, [role=button], [role=radio]"),
     ]
       .filter((x) => x !== b && x.checkVisibility())
       .filter((x) => {
-        const r = x.getBoundingClientRect();
+        const r = seVe(x);
         return (
           r.width > 1 &&
+          r.bottom > r.top &&
           r.left < t.right - 1 &&
           r.right > t.left + 1 &&
           r.top < t.bottom - 1 &&
@@ -43,6 +56,38 @@ const tapados = (page: Page) =>
       })
       .map((x) => x.innerText.trim() || x.getAttribute("aria-label"));
   });
+
+/** Botones y enlaces de la barra lateral que nunca quedan al alcance del cursor, ni desplazándola con la rueda. */
+async function sinAlcanzar(page: Page) {
+  const barra = page.getByRole("navigation", { name: "Secciones" });
+  const caja = (await barra.boundingBox())!;
+  await page.mouse.move(caja.x + caja.width / 2, caja.y + caja.height / 2);
+  const alcanzados = new Set<number>();
+  let total: string[] = [];
+  for (let vuelta = 0; vuelta < 30; vuelta++) {
+    const { nombres, aLaMano } = await barra.evaluate((nav) => {
+      const todos = [...nav.querySelectorAll<HTMLElement>("a, button")].filter((x) =>
+        x.checkVisibility(),
+      );
+      return {
+        nombres: todos.map((x) => x.innerText.trim() || x.getAttribute("aria-label") || ""),
+        aLaMano: todos.flatMap((x, i) => {
+          const r = x.getBoundingClientRect();
+          const encima = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+          return x.contains(encima) ? [i] : [];
+        }),
+      };
+    });
+    total = nombres;
+    aLaMano.forEach((i) => alcanzados.add(i));
+    if (alcanzados.size === total.length) break;
+    await page.mouse.wheel(0, 40);
+    await page.waitForTimeout(100);
+  }
+  expect(total).toContain("Terminar");
+  expect(total.length).toBeGreaterThan(5);
+  return total.filter((_, i) => !alcanzados.has(i));
+}
 
 test("computadora del piso: «Terminar» a la vista en todas, sin tapar ningún botón", async ({
   page,
@@ -90,6 +135,9 @@ test("computadora del piso: «Terminar» a la vista en todas, sin tapar ningún 
           path: `${process.env.CAPTURAS}/${width}${ruta.replaceAll("/", "-")}.png`,
         });
       expect(await tapados(page), `${ruta} a ${width} × ${height}`).toEqual([]);
+      // Con tan poco alto la lista de la barra se desplaza: aun así se llega a todos los módulos y a «Terminar».
+      if (ruta === "/hoy")
+        expect(await sinAlcanzar(page), `sin alcanzar a ${width} × ${height}`).toEqual([]);
     }
   }
   await page.setViewportSize({ width: 1280, height: 800 });
