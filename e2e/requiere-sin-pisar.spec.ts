@@ -124,7 +124,9 @@ for (const { ancho, encendida } of [
     await otra("fn_responder_cirugia", { p_estancia: estanciaId, p_requiere: false });
     await page.getByRole("button", { name: "Deshacer", exact: true }).click();
     const u = tarjeta(page, "Ya no se puede deshacer");
-    await expect(renglon(u, "ahora").first()).toContainText("No requiere cirugía", { timeout: 20_000 });
+    await expect(renglon(u, "ahora").first()).toContainText("No requiere cirugía", {
+      timeout: 20_000,
+    });
     await foto(page, `deshacer-${ancho}`);
     await u.getByRole("button", { name: "Entendido" }).click();
     expect(respuestas(estanciaId)).toBe("f true");
