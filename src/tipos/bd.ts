@@ -1026,9 +1026,6 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
-"contrato_sigue_con":
-{ Args: { "p_contrato": string,"p_grupos": Json,"p_servicio": string }; Returns: boolean
-                           },
 "contratos_de_claves_en":
 { Args: { "p_fecha": string,"p_servicio": string }; Returns: {
               "clave": string,"contrato_clave_id": string,"contrato_id": string,"empresa_id": string,"en_extension": boolean
@@ -1434,6 +1431,9 @@ export type Database = {
                            },
 "exigir_complemento":
 { Args: { "p_catalogo": string,"p_codigo": string,"p_hint"?: string,"p_texto": string }; Returns: undefined
+                           },
+"exigir_contrato_con":
+{ Args: { "p_contrato": string,"p_grupos": Json,"p_servicio": string }; Returns: undefined
                            },
 "exigir_jefatura_de_material":
 { Args: Record<PropertyKey, never>; Returns: Database["public"]['Tables']["personal"]['Row']
