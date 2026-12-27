@@ -18,6 +18,7 @@ import {
   type ClienteDeCaptura,
 } from "@/lib/datos/censo/exigir-captura";
 import {
+  cerrarConFotos,
   cerrarEstudioDeImagen,
   deshacerRespuestaDeImagen,
   fotosDelPendiente,
@@ -285,19 +286,27 @@ export async function confirmarAdjuntoAccion(
 /**
  * Cierra el estudio de imagen (rx_lesion o rx_control) con sus fotos ya confirmadas: el embudo
  * de ingreso lo llama tras subirlas. La base comprueba que haya al menos una con vista. Con
- * `refrescar: false`, quien llama pide después los datos frescos («Completar ingreso», al salir).
+ * `refrescar: false`, quien llama pide después los datos frescos («Completar ingreso», al salir). `guardado`: las fotos
+ * de ese guardado y su clave, para que «Deshacer» regrese justo esas (1406).
  */
 export async function cerrarEstudioConFotosAccion(
   pendienteId: string,
   refrescar = true,
+  guardado?: { archivos: string[]; clave: string },
 ): Promise<
   // «cancelado»: mientras se subían, otra persona marcó «No aplica» en ese pendiente (1314).
   Resultado<{ pendienteId: string; estado: string; nota: string | null; repetido: boolean }>
 > {
   return conSesion(
     async (c) => {
-      const r = await cerrarEstudioDeImagen(c, pendienteId, "fotos");
-      return { pendienteId: r.pendienteId, estado: r.estado, nota: r.nota, repetido: r.repetido };
+      const deSiempre = async () => {
+        const { repetido, ...r } = await cerrarEstudioDeImagen(c, pendienteId, "fotos");
+        return { ...r, cambio: !repetido };
+      };
+      const { cambio, ...r } = guardado
+        ? await cerrarConFotos(c, { pendienteId, ...guardado }, deSiempre)
+        : await deSiempre();
+      return { ...r, repetido: !cambio };
     },
     refrescar !== false,
     "confirmacion",
