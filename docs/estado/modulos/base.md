@@ -71,16 +71,15 @@ Reparto confirmado por el Project Manager el 24-dic. `P` = `src/app/(personal)`,
 ## Qué usa de otros módulos y qué usan de él
 - **Usa:** la sesión y `app.contexto_acceso()` de Acceso. **Lo usan todos:** separación, en vivo, bitácora, errores y, cuando exista, la protección de guardados.
 
-## RELEVO 27-dic-2026, 01:10 UTC
+## RELEVO 27-dic-2026, 00:55 UTC
 - **Límite semanal de Ángel** (PM, 26-dic): cerrar primero lo construido; nada nuevo; gastar poco, sin ayudantes, y en local solo las pruebas de lo tocado. Subir cada avance. Después del PR chico, en espera: la fase 3 no se empieza.
 - **Web en teléfono** (Ángel): se queda solo funcional; el pulido va en las apps nativas. Se corrige lo que impida usarla o pierda información. El botón de módulo se queda solo con su ícono.
-- **Unidos:** 267, 308, 309 (pedido 88) y los de antes.
-- **PR 313** (pedido 66, `base/sin-red-no-pierde`, 5cc0a8c2): en verde, revisado y avisado al PM para que lo una. Decidido: si la sesión sí se bloqueó sin red, pide el PIN y no conserva lo escrito.
-- **PR 314** (pedido 89, `base/direccion-sin-recargar`, 1e02803d): lo revisa Rendimiento. Traerle `develop` solo cuando entre el 313 y avisar. Orden: 313, 314, PR chico. Quirófano y Material ya saben que toca archivos suyos.
+- **Unidos:** 267, 308, 309 (pedido 88), 313 (pedido 66) y los de antes.
+- **PR 314** (pedido 89, `base/direccion-sin-recargar`, b65d39d5): ya trae el 309 y el 313; en navegador, 33 de 33 junto con lo del 313. Lo revisa Rendimiento; al quedar en verde, sha al PM. Quirófano y Material ya saben que toca archivos suyos.
 - **En navegador con develop hasta el 306:** 309, 66 de 66; 313, 61 de 61; 314, 34 de 34.
-- **PR 321, menores** (`base/menores-de-candados`, 34f8fa12, carpeta `menores`): lo revisa Rendimiento; el PM da el número final (hoy 1400, provisional) cuando esté revisado y en verde. Al cambiarlo: renombrar la migración y sus menciones, traer `develop` y correr 1486, 1487 y 1392.
+- **PR 321, menores** (`base/menores-de-candados`, 34f8fa12, carpeta `menores`): lo revisa Rendimiento. Entra después del 310 (1399) y del 305 (1403, Piso). Esperar el aviso del PM con el número final (hoy 1400, provisional) y entonces, una sola vez: traer `develop`, renombrar la migración y sus menciones, volver a sacar las tres funciones de una base al día si otra migración las cambió, y ajustar la 1487.
   - Medido: con los datos de la barra retrasados 6 s, lo guardado en la ficha se ve en 0.2 s; no se cambió nada. Sin medir en Configuración.
-  - No va: contar por función en la 1487, correr cada tarea en un solo servicio, sembrar una estancia egresada y las políticas que filtran solo por unidad. Ya se dijo al PM y se propuso dejarlas para después del límite. Tampoco el corte de red con «atrás» (lo cubre el 313), los 3.3 s en teléfono lento (solo anotado) ni «Terminar» encima de «Urgencias» (es de Acceso).
+  - Para después del límite, ya de acuerdo con el PM: contar por función en la 1487, correr cada tarea en un solo servicio, sembrar una estancia egresada y revisar las políticas que filtran solo por unidad.
 - **Menores de teléfono del 309, solo anotados:** con el menú de la píldora abierto, «Atrás» cambia la pantalla y el menú se queda encima; cada `refresh()` suma consultas de la barra.
 - **«Marcar grave»** pierde lo escrito al ir y volver con «atrás»: ya venía; el PM lo pasa a Piso.
 - **Regla de Ángel:** para unir bastan `cambios`, `guardas`, `verificar` y, con SQL, `base-de-datos` en verde, más la revisión. Las grandes corren de noche: no esperarlas; las de navegador de lo tocado, en local.
