@@ -475,7 +475,7 @@ begin
     ('app.turnos_atencion_validos(jsonb)', '{authenticated,service_role}'),
     ('app.tomar_turno(uuid, text, text, text, public.motivo_turno, public.canal_turno, boolean)', '{}'),
     ('app.fn_tomar_turno(text, text, text, public.motivo_turno, public.canal_turno)', '{authenticated}'),
-    ('app.fn_turno_jefe(text, public.motivo_turno, text, text)', '{authenticated}'),
+    ('app.fn_turno_jefe(text, public.motivo_turno, text, text, uuid)', '{authenticated}'),
     -- Archivos (0018)
     ('app.bucket_de_tipo_archivo(public.tipo_archivo)', '{authenticated,service_role}'),
     ('app.mimes_de_tipo_archivo(public.tipo_archivo)', '{authenticated,service_role}'),
@@ -512,6 +512,7 @@ begin
     ('app.fn_alta_camas(text[])', '{authenticated}'),
     ('app.fn_editar_cama(uuid, text, integer)', '{authenticated}'),
     ('app.fn_activar_cama(uuid, boolean)', '{authenticated}'),
+    ('app.fn_configurar_servicio(jsonb, jsonb, uuid)', '{authenticated}'),
     ('app.fn_configurar_tratante_modo(text)', '{authenticated}'),
     ('app.carga_por_medico()', '{authenticated}'),
     -- Ronda 3 (0077–0078): laboratorios personalizados y adjuntos
