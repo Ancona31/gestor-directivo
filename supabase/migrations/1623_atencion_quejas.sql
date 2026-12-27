@@ -3,17 +3,28 @@
 --
 --  · atencion_quejas: cada queja con su folio, que empieza cada año, y el médico. Si pide cambiar de médico, ahí mismo quedan el
 --    motivo y la huella de la dirección de su solicitud, que vence a los 30 días. Solo las lee el jefe.
+--  · Su folio (2026-118-K7QX) termina en cuatro letras o números al azar. Al volver, el paciente ve su queja solo si lo da, y tiene
+--    cinco intentos al día; app.atencion_inicio no dice nada de ella.
 --  · Entra a la lista del jefe como un caso «conflicto»; su turno, si lo pide, es de ese caso.
 --  · Nada de Incapacidad cuenta como queja.
 --
 -- Firmas, SOLO service_role (p_canal: la huella de la dirección del paciente; de ella sale el servicio):
---   app.atencion_queja(p_canal bytea, p_persona uuid, p_medico uuid, p_texto text) → jsonb. {estado}. Repetida el mismo día, la misma.
+--   app.atencion_queja(p_canal bytea, p_persona uuid, p_medico uuid, p_texto text) → jsonb. {estado, id}. Repetida el mismo día, la misma.
+--   app.atencion_ver_queja(p_canal bytea, p_persona uuid, p_folio text) → jsonb. {estado: listo | no | espera, id}. Basta con lo último del folio.
+--   app.atencion_su_queja(p_canal bytea, p_persona uuid, p_queja uuid) → jsonb. {id, anio, numero, clave, medico, cambio, version_clave, respuesta}.
 --   app.atencion_cambio_de_medico(p_canal bytea, p_persona uuid, p_queja uuid, p_motivo text, p_hash bytea, p_version integer) → jsonb.
---   app.atencion_turno_queja(p_canal bytea, p_persona uuid) → jsonb. {turno: n | null}, por su última queja.
+--   app.atencion_turno_queja(p_canal bytea, p_persona uuid, p_queja uuid) → jsonb. {turno: n | null}.
 --   app.atencion_documento(p_hash bytea, p_ip text) (1622) abre también la solicitud, con tipo «cambio».
---   app.atencion_inicio (1621) agrega `queja`, la última, y `cambio`, su solicitud vigente.
+--   app.atencion_inicio (1621): lo que el jefe contestó a una queja ya no sale ahí, sino con ella.
 -- [jefatura]:
 --   app.atencion_del_dia() (1620) agrega `quejas`, lo de app.atencion_quejas_del_mes(mes): {anio, desde, primera, total, mes: […]}. El caso agrega `queja` y su médico.
+
+create function app.atencion_clave_de_folio() returns text
+language sql volatile set search_path = pg_catalog, pg_temp as $$
+  -- Sin vocales ni lo que se confunde al leerlo: no salen palabras.
+  select string_agg(substr('BCDFGHJKMNPQRSTVWXZ23456789', get_byte(b, i) % 27 + 1, 1), '')
+    from (select uuid_send(gen_random_uuid()) b) x, generate_series(0, 3) i
+$$;
 
 create table public.atencion_quejas (
   id uuid primary key default gen_random_uuid(),
@@ -23,6 +34,7 @@ create table public.atencion_quejas (
   medico_id uuid not null,
   anio integer not null check (anio between 2026 and 2200),
   numero integer not null check (numero > 0),
+  clave text not null default app.atencion_clave_de_folio() check (clave ~ '^[BCDFGHJKMNPQRSTVWXZ2-9]{4}$'),
   fecha date not null,
   texto text not null check (texto = trim(texto) and length(texto) between 3 and 600),
   cambio_motivo text check (cambio_motivo = trim(cambio_motivo) and length(cambio_motivo) between 3 and 400),
@@ -92,9 +104,10 @@ begin
   v_hoy := (now() at time zone app.zona_horaria_servicio(p.servicio_id))::date;
   -- Dos envíos a la vez de la misma persona: uno espera al otro.
   perform from public.atencion_personas x where x.id = p.id and x.servicio_id = p.servicio_id for update;
-  if exists (select from public.atencion_quejas q where q.persona_id = p.id and q.servicio_id = p.servicio_id and q.fecha = v_hoy
-              and q.medico_id = p_medico and q.texto = v_texto) then
-    return '{"estado": "listo"}';
+  select q.id into v_queja from public.atencion_quejas q where q.persona_id = p.id and q.servicio_id = p.servicio_id and q.fecha = v_hoy
+     and q.medico_id = p_medico and q.texto = v_texto;
+  if found then
+    return jsonb_build_object('estado', 'listo', 'id', v_queja);
   end if;
   if not app.atencion_cabe('atencion_queja:' || p.id, 5, interval '1 day') then
     return '{"estado": "espera"}';
@@ -109,8 +122,50 @@ begin
   values (p.unidad_id, p.servicio_id, p.id, 'conflicto', v_texto, v_queja)
   on conflict (servicio_id, persona_id, motivo) where atendido_en is null and respondido_en is null
   do update set texto = excluded.texto, queja_id = excluded.queja_id, escrito_en = now();
-  return '{"estado": "listo"}';
+  return jsonb_build_object('estado', 'listo', 'id', v_queja);
 end $$;
+
+-- Contesta igual si no tiene ninguna. El que acierta no gasta intento.
+create function app.atencion_ver_queja(p_canal bytea, p_persona uuid, p_folio text) returns jsonb
+language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
+declare
+  p public.atencion_personas := app.atencion_persona_de(p_canal, p_persona);
+  v_folio text := upper(regexp_replace(left(p_folio, 40), '[^[:alnum:]]', '', 'g'));
+  v_intentos text;
+  v_queja uuid;
+begin
+  if p.id is null then
+    return null;
+  end if;
+  v_intentos := 'atencion:folio:' || p.id;
+  -- De uno en uno: muchos a la vez tampoco pasan de cinco.
+  perform from public.atencion_personas x where x.id = p.id and x.servicio_id = p.servicio_id for update;
+  if app.cuenta_reciente(v_intentos, interval '1 day') >= 5 then
+    return '{"estado": "espera"}';
+  end if;
+  select q.id into v_queja from public.atencion_quejas q
+   where q.persona_id = p.id and q.servicio_id = p.servicio_id and v_folio in (q.clave, q.anio::text || q.numero || q.clave)
+   order by q.anio desc, q.numero desc limit 1;
+  if v_queja is null then
+    perform app.sumar_al_minuto(v_intentos);
+    return '{"estado": "no"}';
+  end if;
+  return jsonb_build_object('estado', 'listo', 'id', v_queja);
+end $$;
+
+-- La que ya abrió con su folio, o la que acaba de mandar: el servidor lo lleva firmado.
+create function app.atencion_su_queja(p_canal bytea, p_persona uuid, p_queja uuid) returns jsonb
+language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+  select jsonb_build_object('id', q.id, 'anio', q.anio, 'numero', q.numero, 'clave', q.clave, 'medico', m.nombre_completo,
+           'cambio', q.cambio_motivo is not null,
+           'version_clave', case when q.cambio_vence >= (now() at time zone app.zona_horaria_servicio(q.servicio_id))::date then q.version_clave end,
+           'respuesta', (select jsonb_build_object('texto', c.respuesta, 'en', c.respondido_en) from public.atencion_casos c
+                          where c.persona_id = p.id and c.servicio_id = p.servicio_id and c.motivo::text = 'conflicto' and c.respondido_en >= q.creado_en
+                          order by c.respondido_en desc limit 1))
+    from app.atencion_persona_de(p_canal, p_persona) p
+    join public.atencion_quejas q on q.id = p_queja and q.persona_id = p.id and q.servicio_id = p.servicio_id
+    join public.personal m on m.id = q.medico_id and m.unidad_id = q.unidad_id
+$$;
 
 create function app.atencion_cambio_de_medico(p_canal bytea, p_persona uuid, p_queja uuid, p_motivo text, p_hash bytea, p_version integer) returns jsonb
 language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
@@ -134,7 +189,7 @@ begin
   return '{"estado": "listo"}';
 end $$;
 
-create function app.atencion_turno_queja(p_canal bytea, p_persona uuid) returns jsonb
+create function app.atencion_turno_queja(p_canal bytea, p_persona uuid, p_queja uuid) returns jsonb
 language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
 declare
   p public.atencion_personas := app.atencion_persona_de(p_canal, p_persona);
@@ -144,8 +199,7 @@ begin
   if p.id is null then
     return null;
   end if;
-  select * into q from public.atencion_quejas x where x.persona_id = p.id and x.servicio_id = p.servicio_id
-   order by x.anio desc, x.numero desc limit 1;
+  select * into q from public.atencion_quejas x where x.id = p_queja and x.persona_id = p.id and x.servicio_id = p.servicio_id;
   if q.id is null or p.telefono is null then
     raise exception 'Falta lo que pide' using errcode = '22023';
   end if;
@@ -169,11 +223,11 @@ language plpgsql security definer set search_path = pg_catalog, public, pg_temp 
 declare
   c record;
 begin
-  select k.unidad_id, k.servicio_id, k.persona_id, k.medico_id, k.anio, k.numero, k.fecha, k.vence, k.tipo, k.detalle, k.empresa, k.de, k.a into c
+  select k.unidad_id, k.servicio_id, k.persona_id, k.medico_id, k.anio, k.numero, k.fecha, k.vence, k.tipo, k.detalle, k.empresa, k.de, k.a, null::text clave into c
     from public.atencion_comprobantes k join public.servicios s on s.id = k.servicio_id and s.unidad_id = k.unidad_id and s.activo
    where k.token_hash = p_hash
   union all
-  select q.unidad_id, q.servicio_id, q.persona_id, q.medico_id, q.anio, q.numero, q.cambio_fecha, q.cambio_vence, 'cambio', q.cambio_motivo, null, null, null
+  select q.unidad_id, q.servicio_id, q.persona_id, q.medico_id, q.anio, q.numero, q.cambio_fecha, q.cambio_vence, 'cambio', q.cambio_motivo, null, null, null, q.clave
     from public.atencion_quejas q join public.servicios s on s.id = q.servicio_id and s.unidad_id = q.unidad_id and s.activo
    where q.token_hash = p_hash;
   if not found then
@@ -186,6 +240,7 @@ begin
     'documento', (select jsonb_build_object('tipo', c.tipo, 'anio', c.anio, 'numero', c.numero, 'fecha', c.fecha, 'vence', c.vence,
                          'paciente', p.nombre, 'nss', p.nss, 'agregado', p.agregado, 'medico', m.nombre_completo,
                          'detalle', c.detalle, 'empresa', c.empresa, 'de', c.de, 'a', c.a)
+                         || case when c.clave is null then '{}' else jsonb_build_object('clave', c.clave) end
                     from public.atencion_personas p, public.personal m
                    where p.id = c.persona_id and p.servicio_id = c.servicio_id and m.id = c.medico_id and m.unidad_id = c.unidad_id));
 end $$;
@@ -202,7 +257,7 @@ begin
   return jsonb_build_object('anio', v_anio, 'desde', v_mes,
     'primera', (select min(q.fecha) from public.atencion_quejas q where q.servicio_id = j.servicio_id),
     'total', (select count(*) from public.atencion_quejas q where q.servicio_id = j.servicio_id and q.anio = v_anio),
-    'mes', (select coalesce(jsonb_agg(jsonb_build_object('id', q.id, 'numero', q.numero, 'fecha', q.fecha, 'texto', q.texto,
+    'mes', (select coalesce(jsonb_agg(jsonb_build_object('id', q.id, 'numero', q.numero, 'clave', q.clave, 'fecha', q.fecha, 'texto', q.texto,
                      'medico', m.nombre_completo, 'medico_id', q.medico_id, 'motivo', q.cambio_motivo,
                      'version_clave', case when q.cambio_vence >= v_hoy then q.version_clave end,
                      'nombre', p.nombre, 'nss', p.nss, 'agregado', p.agregado, 'telefono', p.telefono) order by q.numero desc), '[]')
@@ -220,13 +275,7 @@ declare
   v text;
 begin
   for f in select * from (values
-    ('app.atencion_inicio(bytea, uuid)', $x$'comprobantes', (select$x$, $x$'queja', (select jsonb_build_object('id', q.id, 'anio', q.anio, 'numero', q.numero, 'medico', m.nombre_completo, 'cambio', q.cambio_motivo is not null)
-                from public.atencion_quejas q join public.personal m on m.id = q.medico_id and m.unidad_id = q.unidad_id
-               where q.persona_id = p.id and q.servicio_id = p.servicio_id order by q.anio desc, q.numero desc limit 1),
-    'cambio', (select jsonb_build_object('id', q.id, 'version_clave', q.version_clave) from public.atencion_quejas q
-                where q.persona_id = p.id and q.servicio_id = p.servicio_id and q.cambio_vence >= (v ->> 'hoy')::date
-                order by q.anio desc, q.numero desc limit 1),
-    $x$),
+    ('app.atencion_inicio(bytea, uuid)', $x$order by c.respondido_en desc limit 1),$x$, $x$and c.motivo::text <> 'conflicto' $x$),
     ('app.atencion_caso_json(public.atencion_casos)', $x$'antes', (select$x$, $x$'queja', (select jsonb_build_object('id', q.id, 'medico', m.nombre_completo, 'cambio', q.cambio_motivo is not null,
              'version_clave', case when q.cambio_vence >= (now() at time zone app.zona_horaria_servicio(q.servicio_id))::date then q.version_clave end)
                       from public.atencion_quejas q join public.personal m on m.id = q.medico_id and m.unidad_id = q.unidad_id
@@ -244,9 +293,9 @@ begin
 end $$;
 
 -- ── Permisos ──────────────────────────────────────────────────────────────────
-revoke all on function app.atencion_quejas_del_mes(date) from public, anon, authenticated, service_role;
+revoke all on function app.atencion_quejas_del_mes(date), app.atencion_clave_de_folio() from public, anon, authenticated, service_role;
 grant execute on function app.atencion_quejas_del_mes(date) to authenticated;
 revoke all on function app.atencion_queja(bytea, uuid, uuid, text), app.atencion_cambio_de_medico(bytea, uuid, uuid, text, bytea, integer),
-  app.atencion_turno_queja(bytea, uuid) from public, anon, authenticated, service_role;
+  app.atencion_turno_queja(bytea, uuid, uuid), app.atencion_ver_queja(bytea, uuid, text), app.atencion_su_queja(bytea, uuid, uuid) from public, anon, authenticated, service_role;
 grant execute on function app.atencion_queja(bytea, uuid, uuid, text), app.atencion_cambio_de_medico(bytea, uuid, uuid, text, bytea, integer),
-  app.atencion_turno_queja(bytea, uuid) to service_role;
+  app.atencion_turno_queja(bytea, uuid, uuid), app.atencion_ver_queja(bytea, uuid, text), app.atencion_su_queja(bytea, uuid, uuid) to service_role;

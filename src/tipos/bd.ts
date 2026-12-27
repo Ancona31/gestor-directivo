@@ -226,6 +226,9 @@ export type Database = {
 "atencion_caso_json":
 { Args: { "c": Omit<Database["public"]['Tables']["atencion_casos"]['Row'], Database["public"]['Tables']["atencion_casos"]['ComputedFields']> }; Returns: Json
                            },
+"atencion_clave_de_folio":
+{ Args: never; Returns: string
+                           },
 "atencion_comprobante":
 { Args: { "p_a": string,"p_canal": string,"p_de": string,"p_detalle": string,"p_empresa": string,"p_hash": string,"p_id": string,"p_medico": string,"p_persona": string,"p_tipo": string,"p_version": number }; Returns: Json
                            },
@@ -272,6 +275,9 @@ export type Database = {
 "atencion_quejas_del_mes":
 { Args: { "p_mes"?: string }; Returns: Json
                            },
+"atencion_su_queja":
+{ Args: { "p_canal": string,"p_persona": string,"p_queja": string }; Returns: Json
+                           },
 "atencion_turno_incapacidad":
 { Args: { "p_canal": string,"p_opcion": string,"p_persona": string }; Returns: Json
                            },
@@ -279,7 +285,10 @@ export type Database = {
 { Args: { "p_motivo": Database["public"]['Enums']["motivo_turno"],"p_persona": string,"t": Omit<Database["public"]['Tables']["turnos"]['Row'], Database["public"]['Tables']["turnos"]['ComputedFields']> }; Returns: string
                            },
 "atencion_turno_queja":
-{ Args: { "p_canal": string,"p_persona": string }; Returns: Json
+{ Args: { "p_canal": string,"p_persona": string,"p_queja": string }; Returns: Json
+                           },
+"atencion_ver_queja":
+{ Args: { "p_canal": string,"p_folio": string,"p_persona": string }; Returns: Json
                            },
 "ausentes":
 { Args: { "p_desde": string,"p_hasta": string }; Returns: {
@@ -6830,14 +6839,14 @@ isOneToOne: false
                   ]
                 },"atencion_quejas": {
                   Row: {
-                    "actualizado_en": string,"anio": number,"cambio_fecha": string | null,"cambio_motivo": string | null,"cambio_vence": string | null,"creado_en": string,"fecha": string,"id": string,"medico_id": string,"numero": number,"persona_id": string,"servicio_id": string,"texto": string,"token_hash": string | null,"unidad_id": string,"version_clave": number | null
+                    "actualizado_en": string,"anio": number,"cambio_fecha": string | null,"cambio_motivo": string | null,"cambio_vence": string | null,"clave": string,"creado_en": string,"fecha": string,"id": string,"medico_id": string,"numero": number,"persona_id": string,"servicio_id": string,"texto": string,"token_hash": string | null,"unidad_id": string,"version_clave": number | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "actualizado_en"?: string,"anio": number,"cambio_fecha"?: string | null,"cambio_motivo"?: string | null,"cambio_vence"?: string | null,"creado_en"?: string,"fecha": string,"id"?: string,"medico_id": string,"numero": number,"persona_id": string,"servicio_id": string,"texto": string,"token_hash"?: string | null,"unidad_id": string,"version_clave"?: number | null
+                    "actualizado_en"?: string,"anio": number,"cambio_fecha"?: string | null,"cambio_motivo"?: string | null,"cambio_vence"?: string | null,"clave"?: string,"creado_en"?: string,"fecha": string,"id"?: string,"medico_id": string,"numero": number,"persona_id": string,"servicio_id": string,"texto": string,"token_hash"?: string | null,"unidad_id": string,"version_clave"?: number | null
                   }
                   Update: {
-                    "actualizado_en"?: string,"anio"?: number,"cambio_fecha"?: string | null,"cambio_motivo"?: string | null,"cambio_vence"?: string | null,"creado_en"?: string,"fecha"?: string,"id"?: string,"medico_id"?: string,"numero"?: number,"persona_id"?: string,"servicio_id"?: string,"texto"?: string,"token_hash"?: string | null,"unidad_id"?: string,"version_clave"?: number | null
+                    "actualizado_en"?: string,"anio"?: number,"cambio_fecha"?: string | null,"cambio_motivo"?: string | null,"cambio_vence"?: string | null,"clave"?: string,"creado_en"?: string,"fecha"?: string,"id"?: string,"medico_id"?: string,"numero"?: number,"persona_id"?: string,"servicio_id"?: string,"texto"?: string,"token_hash"?: string | null,"unidad_id"?: string,"version_clave"?: number | null
                   }
                   Relationships: [
                     {

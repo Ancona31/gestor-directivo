@@ -83,6 +83,8 @@ interface Sesion {
   persona: string | null;
   /** De qué día es el QR con que llegó; null, llegó con la dirección fija. */
   dia: string | null;
+  /** La queja que acaba de mandar o que abrió con su folio. */
+  queja?: string | null;
   vence: number;
 }
 
@@ -102,6 +104,7 @@ function leerSesion(canal: string, sesion: string | null): Sesion | null {
 }
 
 const NO_ENTRO = "Revise los datos y vuelva a intentar.";
+const NO_ES_SU_FOLIO = "No encontramos una queja con ese folio. Revíselo.";
 const DEMASIADAS = "Se intentó muchas veces. Vuelva a intentar más tarde.";
 
 /** Todo lo que el paciente hace pasa por aquí: comprueba la dirección y quién es, hace una cosa y contesta cómo quedó. */
@@ -126,6 +129,7 @@ export async function atenderAlPaciente(
 
   const previa = leerSesion(canal.id, p.sesion);
   let persona = previa?.persona ?? null;
+  let queja = previa?.queja ?? null;
   // Con el sello de hoy, el QR es de hoy aunque la pestaña venga de otro día.
   const conSello =
     p.que === "abrir" &&
@@ -135,13 +139,17 @@ export async function atenderAlPaciente(
   const conQr = dia === canal.hoy;
 
   const responder = async (mas: { error?: string; hecho?: true } = {}) => {
-    const r = persona
-      ? await app.rpc("atencion_inicio", { p_canal, p_persona: persona })
-      : { data: null, error: null };
-    if (r.error) throw new Error("No se pudo leer su información.");
-    const inicio = leerInicio(r.data, conQr, direccionDelDocumento);
+    const nada = { data: null, error: null };
+    const [r, suya] = await Promise.all([
+      persona ? app.rpc("atencion_inicio", { p_canal, p_persona: persona }) : nada,
+      persona && queja
+        ? app.rpc("atencion_su_queja", { p_canal, p_persona: persona, p_queja: queja })
+        : nada,
+    ]);
+    if (r.error || suya.error) throw new Error("No se pudo leer su información.");
+    const inicio = leerInicio(r.data, conQr, direccionDelDocumento, suya.data);
     return {
-      sesion: firmar(canal.id, { persona: inicio ? persona : null, dia }),
+      sesion: firmar(canal.id, { persona: inicio ? persona : null, dia, queja: inicio && queja }),
       lo: { estado: "abierta", hospital: canal.hospital, servicio: canal.servicio, inicio },
       ...mas,
     } satisfies RespuestaAlPaciente;
@@ -160,6 +168,7 @@ export async function atenderAlPaciente(
   if (p.que === "abrir") return responder();
   if (p.que === "entrar") {
     persona = null;
+    queja = null;
     const mal = errorDeDatos(p.datos);
     if (mal) return responder({ error: mal.texto });
     const r = await app.rpc("atencion_entrar", {
@@ -189,10 +198,14 @@ export async function atenderAlPaciente(
   }
   if (p.que === "turno") {
     // Sin el QR de hoy no hay turno; la pantalla ya lo dice.
-    if (!conQr) return responder();
+    if (!conQr || (p.opcion === "queja" && !queja)) return responder();
     return segun(
       p.opcion === "queja"
-        ? await app.rpc("atencion_turno_queja", { p_canal, p_persona: persona })
+        ? await app.rpc("atencion_turno_queja", {
+            p_canal,
+            p_persona: persona,
+            p_queja: queja!,
+          })
         : await app.rpc("atencion_turno_incapacidad", {
             p_canal,
             p_persona: persona,
@@ -201,15 +214,14 @@ export async function atenderAlPaciente(
       "Ponga primero su teléfono.",
     );
   }
-  const loSuyo = async () => {
-    const { data, error: e } = await app.rpc("atencion_inicio", { p_canal, p_persona: persona! });
-    if (e) throw new Error("No se pudo leer su información.");
-    return objeto(data);
-  };
   if (p.que === "comprobante") {
     const mal = errorDelComprobante(p.tipo, p.datos);
     if (mal) return responder({ error: mal.texto });
-    const suyo = async () => lista((await loSuyo()).comprobantes).find((c) => c.tipo === p.tipo);
+    const suyo = async () => {
+      const r = await app.rpc("atencion_inicio", { p_canal, p_persona: persona! });
+      if (r.error) throw new Error("No se pudo leer su información.");
+      return lista(objeto(r.data).comprobantes).find((c) => c.tipo === p.tipo);
+    };
     const guardarCon = (id: string) => {
       const nueva = direccionNueva(id);
       return app.rpc("atencion_comprobante", {
@@ -233,19 +245,31 @@ export async function atenderAlPaciente(
       r = await guardarCon(String((await suyo())?.id));
     return segun(r, "Revise lo que escribió.");
   }
-  if (p.que === "queja")
-    return segun(
-      await app.rpc("atencion_queja", {
-        p_canal,
-        p_persona: persona,
-        p_medico: p.medico,
-        p_texto: p.texto,
-      }),
-      "Elija a su médico y cuéntenos qué pasó.",
-    );
+  if (p.que === "queja") {
+    const r = await app.rpc("atencion_queja", {
+      p_canal,
+      p_persona: persona,
+      p_medico: p.medico,
+      p_texto: p.texto,
+    });
+    queja = siHay(objeto(r.data).id) ?? queja;
+    return segun(r, "Elija a su médico y cuéntenos qué pasó.");
+  }
+  if (p.que === "verQueja") {
+    const r = await app.rpc("atencion_ver_queja", {
+      p_canal,
+      p_persona: persona,
+      p_folio: p.folio,
+    });
+    const { estado, id } = objeto(r.data);
+    // Dice lo mismo si no tiene ninguna.
+    if (estado === "no") return responder({ error: NO_ES_SU_FOLIO });
+    if (estado === "espera") return responder({ error: "Ya son cinco intentos. Vuelva mañana." });
+    queja = siHay(id) ?? queja;
+    return segun(r, NO_ES_SU_FOLIO);
+  }
   if (p.que === "cambio") {
-    // La de su última queja: cuál es lo dice la base, no la pantalla.
-    const queja = siHay(objeto((await loSuyo()).queja).id);
+    // La que abrió con su folio: va firmada, no la dice la pantalla.
     if (!queja) return responder();
     const nueva = direccionNueva(queja);
     return segun(

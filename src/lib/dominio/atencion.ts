@@ -283,7 +283,7 @@ export function leerQuejas(datos: unknown, direccion: DireccionDeHoja = () => nu
     primera: siHay(o.primera),
     mes: lista(o.mes).map((q) => ({
       id: String(q.id),
-      folio: folioDeQueja(Number(o.anio), Number(q.numero)),
+      folio: folioDeQueja({ ...q, anio: o.anio }),
       fecha: String(q.fecha),
       medico: String(q.medico),
       medicoId: String(q.medico_id),

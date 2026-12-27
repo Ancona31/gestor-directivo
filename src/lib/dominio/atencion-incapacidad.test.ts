@@ -151,10 +151,16 @@ describe("la hoja", () => {
   });
 
   it("la solicitud de cambio lleva el folio de su queja y por qué, sin la queja", () => {
-    const h = abrir({ tipo: "cambio", numero: 118, detalle: "Quiero otra opinión.", queja: "x" });
+    const h = abrir({
+      tipo: "cambio",
+      numero: 118,
+      clave: "K7QX",
+      detalle: "Quiero otra opinión.",
+      queja: "x",
+    });
     expect(h).toMatchObject({
       titulo: "Solicitud de cambio de médico tratante",
-      folio: "2026-118",
+      folio: "2026-118-K7QX",
       medico: "Dr. Prueba Uno",
     });
     expect(h.cuerpo).toEqual({ motivo: "Quiero otra opinión." });
