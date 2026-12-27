@@ -1,4 +1,4 @@
-/** Se decide lo que se vio (1446): va con el guardado, y si la base ya no lo guarda se dice como los demás cambios. */
+/** Se decide lo que se vio (1459): va con el guardado, y si la base ya no lo guarda se dice como los demás cambios. */
 import { describe, expect, it } from "vitest";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import { cambioLoVisto } from "@/lib/dominio/censo";

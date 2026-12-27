@@ -11,6 +11,18 @@ import {
   objeto,
   siHay,
 } from "./atencion";
+import {
+  COMPROBANTE_VACIO,
+  conLosDeFabrica,
+  esOpcion,
+  leerComprobantes,
+  leerTextosGuardados,
+  type Comprobante,
+  type DatosDelComprobante,
+  type Opcion,
+  type Textos,
+  type TipoDeComprobante,
+} from "./atencion-incapacidad";
 import { normalizarAgregado, validarAgregado } from "./agregado";
 import { normalizarCurp, validarCurp } from "./curp";
 import { validarNssCaptura } from "./nss";
@@ -21,6 +33,7 @@ import { validarNssCaptura } from "./nss";
 export const AVISO_DE_PRIVACIDAD: string | null = null;
 
 export const RUTA_PACIENTE = "/atencion";
+export const RUTA_DOCUMENTO = `${RUTA_PACIENTE}/documento`;
 export const esRutaPaciente = (ruta: string) =>
   ruta === RUTA_PACIENTE || ruta.startsWith(`${RUTA_PACIENTE}/`);
 
@@ -88,7 +101,10 @@ export function errorDeCorreo(correo: string): string | null {
 
 export const LARGO_TEXTO = 600;
 
-/** Todo lo que sale de aquí al paciente. Es la lista completa: lo que contestó el jefe, su turno y sus últimos cuatro números. */
+/**
+ * Todo lo que sale de aquí al paciente. Es la lista completa: lo que contestó el jefe, su turno, sus últimos cuatro números, los
+ * médicos del servicio para elegir al suyo, lo que se lee en Incapacidad y sus comprobantes.
+ */
 export interface InicioDelPaciente {
   nombre: string;
   /** Los últimos cuatro; null, todavía no lo deja. */
@@ -99,6 +115,9 @@ export interface InicioDelPaciente {
   haySuTurno: boolean;
   /** Por qué no puede sacarlo, si no puede. */
   sinTurno: string | null;
+  medicos: { id: string; nombre: string }[];
+  textos: Textos;
+  comprobantes: Comprobante[];
 }
 
 export type LoDelPaciente =
@@ -111,6 +130,8 @@ export type PeticionDelPaciente = { token: string; sesion: string | null } & (
   | { que: "entrar"; datos: DatosDelPaciente }
   | { que: "contacto"; telefono: string; correo: string }
   | { que: "escribir"; texto: string; conTurno: boolean }
+  | { que: "comprobante"; tipo: TipoDeComprobante; datos: DatosDelComprobante }
+  | { que: "turno"; opcion: Opcion }
 );
 
 export interface RespuestaAlPaciente {
@@ -140,13 +161,37 @@ export function leerPeticion(cuerpo: unknown): PeticionDelPaciente | null {
       return { ...base, que: "contacto", telefono: letras(o.telefono), correo: letras(o.correo) };
     case "escribir":
       return { ...base, que: "escribir", texto: letras(o.texto), conTurno: o.conTurno === true };
+    case "comprobante":
+      if (!esOpcion(o.tipo) || o.tipo === "pago") return null;
+      return {
+        ...base,
+        que: "comprobante",
+        tipo: o.tipo,
+        datos: {
+          ...COMPROBANTE_VACIO,
+          medico: letras(d.medico),
+          detalle: letras(d.detalle),
+          empresa: letras(d.empresa),
+          de: letras(d.de),
+          a: letras(d.a),
+        },
+      };
+    case "turno":
+      return esOpcion(o.opcion) ? { ...base, que: "turno", opcion: o.opcion } : null;
     default:
       return null;
   }
 }
 
-/** Lo que contesta app.atencion_inicio; null, no es de esta dirección. `conQr`: trae el QR de hoy. */
-export function leerInicio(datos: unknown, conQr: boolean): InicioDelPaciente | null {
+/**
+ * Lo que contesta app.atencion_inicio; null, no es de esta dirección. `conQr`: trae el QR de hoy. `direccion`: la que abre
+ * cada comprobante.
+ */
+export function leerInicio(
+  datos: unknown,
+  conQr: boolean,
+  direccion: (id: string, version: number) => string | null = () => null,
+): InicioDelPaciente | null {
   if (!datos) return null;
   const o = objeto(datos);
   const t = leerTurnosDeHoy(o);
@@ -165,6 +210,9 @@ export function leerInicio(datos: unknown, conQr: boolean): InicioDelPaciente | 
           antes: Number(turno.antes),
         }
       : null,
+    medicos: lista(o.medicos).map((m) => ({ id: String(m.id), nombre: String(m.nombre) })),
+    textos: conLosDeFabrica(leerTextosGuardados(o.textos)),
+    comprobantes: leerComprobantes(o.comprobantes, direccion),
     haySuTurno: conQr && abierto && o.abre !== true,
     sinTurno: !conQr
       ? "Para hablar con el jefe, saque su turno en el hospital, con el QR de la pantalla."

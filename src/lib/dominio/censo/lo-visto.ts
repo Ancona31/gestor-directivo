@@ -142,7 +142,7 @@ export interface DecisionVista {
   decision: DecisionTomada | "jefe" | null;
 }
 
-/** De eso, lo que enseña un embudo: va con su guardado, y la base no guarda si otra persona cambió algo (1446). */
+/** De eso, lo que enseña un embudo: va con su guardado, y la base no guarda si otra persona cambió algo (1459). */
 export type LoVistoDelEmbudo = Visto<Partial<Vigente>>;
 
 /** Los nombres que puede traer: los de `Vigente` que la base compara. */

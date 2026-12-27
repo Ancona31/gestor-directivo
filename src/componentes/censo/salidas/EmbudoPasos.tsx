@@ -116,7 +116,7 @@ export interface PropsEmbudoPasos {
    * `useGuardarAparte`.
    */
   debajoDelPrimero?: ReactNode;
-  /** `loVisto`: lo que enseña el embudo y la base compara al guardar (1446); null si no se sabe. */
+  /** `loVisto`: lo que enseña el embudo y la base compara al guardar (1459); null si no se sabe. */
   alGuardar: (
     a: Respuestas,
     inmediata: OpcionPaso | null,

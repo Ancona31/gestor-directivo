@@ -75,7 +75,7 @@ async function llamar<N extends keyof FuncionesApp>(
   return data as FuncionesApp[N]["Returns"];
 }
 
-/** Lo que se veía al guardar (`vistoDelEmbudoValido`): la base no guarda si otra persona lo cambió. Sin él, no compara (1446). */
+/** Lo que se veía al guardar (`vistoDelEmbudoValido`): la base no guarda si otra persona lo cambió. Sin él, no compara (1459). */
 export type VistoParaLaBase = Record<string, unknown>;
 
 const sinVacios = <T extends Record<string, unknown>>(o: T) =>
@@ -740,7 +740,7 @@ export async function decidirNoCandidato(
     nota?: string;
     pasaA?: string;
     clave?: string;
-    /** La que se vio: si ya se decidió o la que sigue es otra, la base no guarda (1446). */
+    /** La que se vio: si ya se decidió o la que sigue es otra, la base no guarda (1459). */
     decisionId?: string | null;
   },
 ): Promise<RespuestaDecision> {
@@ -766,7 +766,7 @@ export async function decidirNoSePudo(
   pendienteId: string,
   decision: string,
   clave?: string,
-  /** La que se vio: si ya se decidió o la que sigue es otra, la base no guarda (1446). */
+  /** La que se vio: si ya se decidió o la que sigue es otra, la base no guarda (1459). */
   decisionId?: string | null,
 ): Promise<RespuestaDecision> {
   return respuestaDecision(

@@ -143,6 +143,32 @@ for (const ancho of [390, 1280]) {
       await expect(nombre).toHaveValue("Otro nombre de Ana");
     });
 
+    test("clave, encendida: si al salir de la pantalla chocó, lo escrito sigue al volver con «atrás»", async ({
+      browser,
+    }) => {
+      const { ana, nombre, enBase } = await claveCambiada(browser, true);
+      await nombre.fill("Nombre de Ana");
+      // Salir guarda solo, y choca con lo de Beto.
+      await ana.evaluate(() => {
+        const w = window as unknown as { next: { router: { push: (h: string) => void } } };
+        w.next.router.push("/mas");
+      });
+      await expect(ana).toHaveURL(/\/mas$/);
+      await ana.waitForTimeout(1_000);
+      const releida = ana.waitForResponse((r) => !!r.request().headers()["next-action"]);
+      await ana.goBack();
+      await (await releida).finished();
+      await expect(tarjeta(ana)).toContainText("Nombre de Beto");
+      await expect(nombre).toHaveValue("Nombre de Ana");
+      // Cerrar el aviso no lo pierde, y guardarlo vuelve a avisar.
+      await tarjeta(ana).getByRole("button", { name: "Cerrar", exact: true }).click();
+      await expect(tarjeta(ana)).toHaveCount(0);
+      await expect(nombre).toHaveValue("Nombre de Ana");
+      await nombre.press("Enter");
+      await expect(tarjeta(ana)).toContainText("Nombre de Beto");
+      expect(enBase()).toBe("Nombre de Beto");
+    });
+
     test("clave, apagada: lo escrito mientras se relee se queda y no pisa lo de la otra persona", async ({
       browser,
     }) => {
