@@ -885,11 +885,20 @@ export function impideSeguir(l: Lectura, leido: ResultadoLectura): string | null
   if (falta) return `Falta señalar la columna ${falta}`;
   const total = leido.renglones.length;
   if (!total) return "Con esas columnas no sale ningún renglón con clave";
-  const validas = leido.renglones.filter((r) => r.clave).length;
-  if (!casiNinguna(validas, total)) return null;
-  return validas
-    ? `Solo ${validas} de ${total} renglones ${validas === 1 ? "sale" : "salen"} con una clave válida: revisa la columna de la clave`
+  return leido.renglones.some((r) => r.clave)
+    ? null
     : "Ningún renglón sale con una clave válida: revisa la columna de la clave";
+}
+
+/**
+ * Salen pocas claves válidas: se avisa y se puede seguir (el libro puede traer muchos renglones sin
+ * clave, y señalar otra columna no lo arregla). null si no hace falta o si `impideSeguir` ya lo dice.
+ */
+export function avisoDePocasClaves(l: Lectura, leido: ResultadoLectura): string | null {
+  const total = leido.renglones.length;
+  const validas = leido.renglones.filter((r) => r.clave).length;
+  if (impideSeguir(l, leido) || !casiNinguna(validas, total)) return null;
+  return `Solo ${validas} de ${total} renglones ${validas === 1 ? "sale" : "salen"} con una clave válida: revisa que la columna sea la correcta`;
 }
 
 /** Los renglones de la tabla con el acomodo confirmado. */

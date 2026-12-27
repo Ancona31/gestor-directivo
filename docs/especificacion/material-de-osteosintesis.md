@@ -69,8 +69,8 @@ evidencia de que la cirugía hace falta.
    (PDF fuera).
 2. **Columnas.** La app propone hoja, fila de encabezados y qué columna es clave, descripción,
    grupo y precio; jefatura confirma («Así está bien»). Mientras falte la columna de la clave o la de
-   la descripción, quede una duda, no salga ningún renglón o casi ninguno traiga una clave válida, ese
-   botón no se puede tocar y junto a él dice qué falta. Las palabras del encabezado dicen qué columna
+   la descripción, quede una duda o ningún renglón salga con una clave válida, ese botón no se puede
+   tocar y junto a él dice qué falta. Si salen válidas menos de 1 de cada 5, avisa y deja seguir. Las palabras del encabezado dicen qué columna
    puede ser y los renglones de abajo, cuál es (CLAVES, CÓDIGO, DESC o GEN/ESP solo cuentan si abajo hay
    claves o textos). Entre hojas, primero las que sí sacan claves. Con varios precios se toma el unitario
    solo si el encabezado lo dice («unitario», «P.U.») o el que dice «sin IVA»; un máximo, un mínimo o un
