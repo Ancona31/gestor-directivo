@@ -20,6 +20,7 @@ Solo escribe el PM. Lo terminado se queda hasta cerrar la fase; luego se borra d
 | Estética | Que web y apps sigan las mismas reglas de diseño | Falta crear | Reunir las reglas actuales | — |
 | Apps nativas | iPhone y Android con Expo | Falta crear, al terminar la app | Nada | — |
 | Rendimiento | Mide cada fase: velocidad al usarla y con 50, 100 y 300 personas | Trabajando | Revisar 267, la prueba 1386, 299 y 303; leer la primera corrida de noche | `session_01SFKuRXx8FkDXqgZiQSLRDy` (anterior, abierta otra vez por pedido de Ángel el 25-dic, sin pedidos: `session_01SFKuRVoDQqTGgsLZfjVSi9`) |
+| Seguridad | Blindar la app contra ataques: adivinar datos, abuso y saturación | Aprobada; se crea cuando todas entreguen lo que está en curso (Ángel) | Entrada de pacientes | — |
 | Revisor independiente | Busca fallas e intenta cruzar de hospital; uno nuevo por fase | Falta crear | Cierre de la fase 1 | — |
 | Producción y piloto | Ambiente real, respaldos, entrada de hospitales | Falta crear | Fase 17 | — |
 
@@ -129,6 +130,22 @@ Cada módulo tiene una sola sesión hasta terminar la aplicación: al llenarse g
 | Archivar las cinco sesiones anteriores, con el sí de Ángel | PM | 25-dic-2026 | Terminado: las cinco archivadas. No borrar la rama `qx-maqueta-ingreso`: tiene la maqueta y la propuesta del ingreso tras la cirugía, que no están en `develop` | — |
 | Pruebas automáticas más cortas para cambios de puro texto (PR 220). Ángel se lo encargó directo a Rendimiento | Rendimiento | 24-dic-2026 | Terminado y unido. Un PR que solo cambia `.md` corre solo la revisión rápida | — |
 | Aclarar el trabajo sin subir de las sesiones anteriores de Quirófano y Material, antes de archivarlas | PM | 24-dic-2026 | Material: dice que no hay nada pendiente; una rama (`material-excel`) la comparó por archivos, no línea por línea. Quirófano: nada que se pierda; la rama `qx-ajustes-autorizados` está completa en `develop`. `material-excel` ya se comparó por renglón y está completa en `develop`. Terminado: las maquetas ya están unidas. No borrar la rama `quirofano` | — |
+
+## Cuando todas entreguen lo que está en curso
+
+Regla de Ángel (27-dic-2026): primero se entrega todo lo que está en curso; después, con esta lista, él y el PM asignan prioridades y ven qué puede ir a la par. **Nada de aquí se empieza antes.**
+
+| Qué | Quién |
+|---|---|
+| Corrida completa en verde y encender la protección de guardados, módulo por módulo. Acceso puede ir antes, en cuanto salga la corrida | Rendimiento y Ángel |
+| Revisión de todo lo construido contra las reglas de MCP (126) | Base; lo de Base, Rendimiento |
+| Crear la sesión **Seguridad**, ya aprobada: intenta atacar la app y lo que halle lo corrige cada dueño. Propuesto: empezar por la entrada de pacientes, luego toda la app y, antes del piloto, la prueba para tumbarla. Los hallazgos, solo por mensaje | Seguridad (por crear) |
+| Lo de Acceso en pausa desde el 11-dic | Acceso y Base |
+| «Resumen del caso» y lista de 80, 90 o 100 días esperando cirugía | Administrativo |
+| Reporte rápido del jefe | Administrativo |
+| Reconocimientos y tablero del mes: falta decidir y maqueta | Administrativo e Indicadores |
+| Entrega de jefatura, que Ángel quiere platicar; carpeta de respaldo por caso y junta rápida | Administrativo |
+| Lo que falta de `PLAN.md`: avisos en vivo por cambio, cuenta del dueño, infecciones, egresados, urgencias, línea de tiempo, hoja de consumo, Indicadores, Telegram, Configuración inicial, producción y piloto | Cada módulo |
 
 ## Por repartir
 
