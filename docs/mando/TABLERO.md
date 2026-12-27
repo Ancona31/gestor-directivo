@@ -171,7 +171,7 @@ La última en `develop` es la 1445; la 1417, la 1423, la 1435 y la 1449 no se us
 |---|---|---|---|
 | 1446 | 1446 | Administrativo | PR 343, suplente de fuera; aprobado por Ángel; falta que Acceso vea lo nuevo |
 | 1447 | 1447 | Quirófano | PR 346, suplente de fuera en Quirófano, detrás del 343 |
-| 1455 | 1455 | Administrativo | PR 368, quejas (118, 4 de 8); Administrativo hace los cambios de Ángel del 27-dic; faltan Acceso y el sí de Ángel a las capturas |
+| 1455 | 1455 | Administrativo | PR 368, quejas (118, 4 de 8); aprobado por Ángel; falta que Acceso vea lo nuevo |
 | 1456 | 1456 | Administrativo | PR 373, fecha de cirugía (118, 5 de 8); con respuesta; siguen las partes 6 y 7 |
 | 1450 | 1450 | Administrativo | PR 380, agenda: solo cuenta quien está en su rotación, y el suplente conserva su acceso hasta el corte (117); revisan Piso y Acceso |
 | 1457 | 1458 | Administrativo | Partes 6 y 7 del 118, después del 373; las pasa Piso; Acceso ve lo último de la 6 |
