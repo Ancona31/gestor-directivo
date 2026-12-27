@@ -27,6 +27,8 @@ const leidaCon = new Map<string, string>();
 let sanando: string | null = null;
 /** A lo que se ve se llegó con «atrás» o «adelante», no con un toque a un enlace. */
 let volviendo = false;
+/** Lo que traía el último enlace que se tocó, mientras ninguna pantalla lo atienda (se salió antes de que cargara). */
+let sinAtender: URLSearchParams | null = null;
 const oyentes = new Set<() => void>();
 
 function fijar(p: Puesta | null) {
@@ -81,9 +83,12 @@ function sanar(leida: string) {
   }, 0);
 }
 
-/** Empieza una navegación (no «atrás») a `url`: esa página se leerá con su dirección. */
-export function olvidarPropia(url: string) {
+/** Empieza una navegación (no «atrás») a `url`: esa página se leerá con su dirección. `reemplaza`: sin parada nueva. */
+export function olvidarPropia(url: string, reemplaza = false) {
   leidaCon.delete(normal(url));
+  // Releer la misma (al volver con «atrás») no es ir a otra; tocar su enlace, sí.
+  if (!reemplaza || normal(url) !== enLaBarra())
+    sinAtender = new URL(url, window.location.href).searchParams;
   sanando = null;
   volviendo = false;
   if (puesta?.deNext === normal(url)) fijar(null);
@@ -94,11 +99,14 @@ export const laPusoUnaPantalla = (url: string) => leidaCon.has(normal(url));
 /**
  * Un dato de la dirección que se atiende una sola vez (`?programar=`): ¿ya se atendió? Sí, si se volvió con «atrás», o
  * si la pantalla ya lo quitó de la barra: Next conserva la dirección que leyó, que sí lo traía, y la escribe otra vez
- * en cada lectura. Un toque nuevo al enlace, aunque sea el mismo, no se ha atendido.
+ * en cada lectura. También si mientras cargaba se tocó otro enlace: vale el último. Un toque nuevo al enlace, aunque sea
+ * el mismo, no se ha atendido. Tampoco el del último enlace, si se salió antes de que cargara y se vuelve a él sin tocar otro.
  */
 export function yaSeQuito(dato: string, valor: string): boolean {
   if (typeof window === "undefined") return false;
-  if (volviendo) return true;
+  // Sin haber tocado ningún enlace se abrió con esa dirección: se atiende.
+  if ((volviendo || sinAtender) && sinAtender?.get(dato)?.toLowerCase() !== valor.toLowerCase())
+    return true;
   if (!puesta) return false;
   if (![puesta.propia, puesta.deNext].includes(enLaBarra())) return false;
   const de = (url: string) => new URL(url, window.location.href).searchParams.get(dato);
@@ -109,6 +117,7 @@ export function yaSeQuito(dato: string, valor: string): boolean {
 export function quitarDeLaBarra(dato: string) {
   const url = new URL(window.location.href);
   url.searchParams.delete(dato);
+  sinAtender?.delete(dato);
   ponerDireccion(url, enLaBarra());
 }
 

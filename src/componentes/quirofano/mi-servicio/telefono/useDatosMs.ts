@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { inicioDeMes, sumarDias } from "@/lib/dominio/quirofano/dia";
 import { rangoDeHuella } from "@/lib/dominio/quirofano/mi-servicio/periodo";
 import type { AvisosMs, CargaMiServicio } from "@/lib/datos/quirofano/mi-servicio/carga";
@@ -27,6 +27,7 @@ import {
   leerMiServicioSemanaAccion,
   releerMiServicioAccion,
 } from "@/lib/servidor/quirofano/mi-servicio/acciones";
+import { useEnCurso } from "../useEnCurso";
 import { useVecinas } from "../useVecinas";
 
 function transporteDeSiempre(): TransporteQuirofano {
@@ -53,7 +54,7 @@ export function useDatosMs(carga: CargaMiServicio, yo: string | null = null) {
   const [avisosPropios, setAvisos] = useState<AvisosMs | null>(null);
   const [cargaVista, setCargaVista] = useState(carga);
   const [error, setError] = useState<string | null>(null);
-  const [cargando, iniciar] = useTransition();
+  const [cargando, iniciar] = useEnCurso();
   const pedida = useRef(lunes);
   /** La semana que se pidió y aún no llega; `memoria`, la adelantada, para verla mientras. */
   const [enCamino, setEnCamino] = useState<{
@@ -116,7 +117,7 @@ export function useDatosMs(carga: CargaMiServicio, yo: string | null = null) {
         } else setError("No se pudo abrir esa semana.");
       });
     },
-    [tomarVecina],
+    [tomarVecina, iniciar],
   );
 
   /** Ir a la semana de ese lunes (si ya es la que se ve, nada). */
@@ -222,7 +223,7 @@ export function useMesMs(carga: CargaMiServicio, activo: boolean, dia: string, v
   const [leido, setLeido] = useState<{ mes: string; version: string; dias: DiaMesMs[] } | null>(
     carga.mes ? { mes: inicioDeMes(carga.dia), version: "", dias: carga.mes } : null,
   );
-  const [cargando, iniciar] = useTransition();
+  const [cargando, iniciar] = useEnCurso();
   // El que ya trajo la página no se vuelve a pedir al abrir.
   const traido = useRef(carga.mes ? inicioDeMes(carga.dia) : null);
   useEffect(() => {
@@ -238,6 +239,6 @@ export function useMesMs(carga: CargaMiServicio, activo: boolean, dia: string, v
     return () => {
       vivo = false;
     };
-  }, [activo, mes, version]);
+  }, [activo, mes, version, iniciar]);
   return { mes, dias: leido?.mes === mes ? leido.dias : null, cargando };
 }

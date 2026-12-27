@@ -512,6 +512,13 @@ begin
     ('app.configurar_almacenamiento_anuncios()', '{}'),
     ('app.fn_anuncio(uuid, jsonb, jsonb, uuid)', '{authenticated}'),
     ('app.fn_anuncio_del_dia(boolean, jsonb, uuid)', '{authenticated}'),
+    -- 1451: Quejas y cambio de médico.
+    ('app.atencion_queja(bytea, uuid, uuid, text, date)', '{service_role}'),
+    ('app.atencion_cambio_de_medico(bytea, uuid, uuid, text, bytea, integer)', '{service_role}'),
+    ('app.atencion_turno_queja(bytea, uuid, uuid)', '{service_role}'),
+    ('app.atencion_su_queja(bytea, uuid, uuid)', '{service_role}'),
+    ('app.atencion_quejas_del_mes(date)', '{authenticated}'),
+    ('app.fn_descartar_queja(uuid, boolean, jsonb, uuid)', '{authenticated}'),
     ('app.fn_enlace_del_paciente(text, uuid, bytea, integer, uuid)', '{authenticated}'),
     ('app.fn_contestar_caso(uuid, text, text, uuid)', '{authenticated}'),
     ('app.fn_respuestas_de_atencion(jsonb, jsonb, uuid)', '{authenticated}'),
@@ -1614,6 +1621,11 @@ begin
     ('app.fn_cambiar_guardia(uuid, uuid, jsonb, uuid, date)', '{authenticated}'),
     -- 1437 · Acceso: el periodo completo de la rotación, desde la ficha.
     ('app.suple_ese_dia(uuid, uuid, date)', '{}'),
+    -- 1450 · Agenda: el suplente cuenta solo dentro de su rotación.
+    ('app.agenda_visto_de_guardia(uuid, date, jsonb)', '{}'),
+    ('app.ausencia_antes_de(uuid, uuid, bigint, text, date)', '{}'),
+    ('app.rota_ese_dia(uuid, uuid, date)', '{}'),
+    ('app.falto_ese_dia(uuid, uuid, date)', '{}'),
     ('app.fn_cambiar_periodo(uuid, boolean, date, date, jsonb, uuid)', '{authenticated}'),
     ('app.fn_deshacer_reactivacion(uuid, jsonb, uuid)', '{authenticated}'),
     ('app.fn_rechazar_solicitudes(uuid[], jsonb)', '{authenticated}'),

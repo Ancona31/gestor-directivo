@@ -188,3 +188,7 @@ export function marcasItem(i: ItemColaMs): string[] {
   if (i.labsAlterados) out.push("Laboratorios alterados");
   return out;
 }
+
+/** Espera a que pase el tiempo de un doble toque desde `inicio` (`Date.now()`): lo que sigue ya es otro toque. */
+export const trasElDobleToque = (inicio: number) =>
+  new Promise<void>((r) => setTimeout(r, Math.max(0, 400 - (Date.now() - inicio))));
