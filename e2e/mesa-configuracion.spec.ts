@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import { colisiones } from "./apoyo/colisiones";
+import { retenerCanal } from "./apoyo/canal";
 import {
   haySupabase,
   ipDePrueba,
@@ -80,36 +81,6 @@ async function entrar(page: Page, j: Jefatura, ruta = RUTA) {
       name: ruta === RUTA_SALAS ? "Horario del hospital" : "Servicios de apoyo",
     }),
   ).toBeVisible({ timeout: 30_000 });
-}
-
-/**
- * Se retiene la unión al canal de Quirófano en `ruta` (y se calla todo aviso) hasta que el cambio ya está
- * en la base: solo comparar al conectar puede enseñarlo. El orden no depende de tiempos.
- */
-async function retenerCanal(page: Page, ruta: string) {
-  let retener = true;
-  const retenidos: (() => void)[] = [];
-  let unida!: () => void;
-  const union = new Promise<void>((r) => (unida = r));
-  await page.routeWebSocket(/\/realtime\/v1\/websocket/, (ws) => {
-    const servidor = ws.connectToServer();
-    ws.onMessage((m) => {
-      if (!retener || !String(m).includes("quirofano:")) return servidor.send(m);
-      retenidos.push(() => servidor.send(m));
-      if (String(m).includes("phx_join") && page.url().includes(ruta)) unida();
-    });
-    servidor.onMessage((m) => {
-      if (!String(m).includes('"cambio"')) ws.send(m);
-    });
-  });
-  return {
-    /** La pantalla ya pidió unirse: sus datos están leídos. */
-    union,
-    soltar: () => {
-      retener = false;
-      for (const enviar of retenidos.splice(0)) enviar();
-    },
-  };
 }
 
 async function sinDesplazamientoLateral(page: Page) {
