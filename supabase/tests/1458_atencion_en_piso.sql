@@ -291,11 +291,11 @@ begin
   select unidad_id, servicio_id, id, 'suspendida', (app.causas_de('suspendida'))[1], app.causa_grupo((app.causas_de('suspendida'))[1]), pg_temp.id_de('a'), 'qr' from public.cirugias where id = a;
   assert pg_temp.piso('a') ->> 'estado' = 'suspendida' and pg_temp.piso('a') ->> 'actualizado' = ahora, pg_temp.piso('a')::text;
 
-  -- Falleció con otro expediente suyo: tampoco aparece.
-  update public.pacientes o set unidad_id = x.unidad_id, nombre_completo = x.nombre_completo, nss = x.nss, agregado = '1F1990PE', curp = null, fecha_nacimiento = '1990-01-01', fusionado_en_id = null from public.pacientes x where x.id = a and o.id = pg_temp.id_de('e');
-  assert pg_temp.piso('a') <> 'null';
-  update public.estancias set paciente_id = pg_temp.id_de('e'), egreso_en = now(), egreso_tipo = 'defuncion' where id = pg_temp.id_de('e');
+  -- Con dos expedientes que coinciden no aparece.
+  update public.pacientes o set unidad_id = x.unidad_id, nombre_completo = x.nombre_completo, nss = x.nss, agregado = '1F1990PE', fusionado_en_id = null from public.pacientes x where x.id = a and o.id = pg_temp.id_de('e');
   assert pg_temp.piso('a') = 'null', pg_temp.piso('a')::text;
+  update public.pacientes set nombre_completo = 'PINTO PEÑA ROSA' where id = pg_temp.id_de('e');
+  assert pg_temp.piso('a') <> 'null';
 
   -- Falleció en otro servicio del hospital y aquí nadie ha cerrado su estancia: no aparece.
   update public.estancias set paciente_id = a, egreso_en = now(), egreso_tipo = 'defuncion' where id = pg_temp.id_de('e');

@@ -13,8 +13,8 @@ begin
   return 'bien';
 end $$;
 create function pg_temp.canal(h text) returns bytea language sql as $$ select sha256(convert_to('canal ' || h, 'UTF8')) $$;
-create function pg_temp.entra(h text, nombre text, nss text, curp text, ip text default '10.0.0.1') returns uuid language sql as $$
-  select (app.atencion_entrar(pg_temp.canal(h), nombre, nss, curp, ip) ->> 'persona')::uuid $$;
+create function pg_temp.entra(h text, nombre text, nss text, curp text, ip text default '10.0.0.1', aparato bytea default sha256('uno')) returns uuid language sql as $$
+  select (app.atencion_entrar(pg_temp.canal(h), nombre, nss, curp, ip, aparato) ->> 'persona')::uuid $$;
 -- CURP ficticias con su dígito.
 create function pg_temp.curp(letra text) returns text language sql as $$
   select x || app.digito_verificador_curp(x) from (select 'X' || 'A' || letra || 'X900101HYNXXX0' as x) y $$;
@@ -208,7 +208,7 @@ declare
   r jsonb;
 begin
   for i in 1..20 loop
-    r := app.atencion_entrar(pg_temp.canal('a'), 'Prueba ' || chr(64 + i) || 'x', '1234567890', pg_temp.curp('A'), '10.7.7.7');
+    r := app.atencion_entrar(pg_temp.canal('a'), 'Prueba ' || chr(64 + i) || 'x', '1234567890', pg_temp.curp('A'), '10.7.7.7', sha256('uno'));
     exit when r ? 'estado';
   end loop;
   assert r = '{"estado": "espera"}', 'el freno: ' || r;

@@ -15,7 +15,16 @@ export const Dato = ({ nombre, children }: { nombre: string; children: ReactNode
   </div>
 );
 
-export const Telefono = ({ numero, antes }: { numero: string | null; antes?: string | null }) => (
+export const Telefono = ({
+  numero,
+  antes,
+  otro,
+}: {
+  numero: string | null;
+  antes?: string | null;
+  /** El que dejaron desde otro aparato. */
+  otro?: string | null;
+}) => (
   <Dato nombre="Teléfono">
     {numero ? (
       <a href={`tel:${numero}`} className="text-acento">
@@ -27,6 +36,11 @@ export const Telefono = ({ numero, antes }: { numero: string | null; antes?: str
     {antes ? (
       <small className="block text-pie font-normal text-texto-secundario">
         {`Cambió su teléfono. Antes: ${telefonoLegible(antes)}`}
+      </small>
+    ) : null}
+    {otro ? (
+      <small className="block text-pie font-normal text-texto-secundario">
+        {`Desde otro teléfono dejaron: ${telefonoLegible(otro)}`}
       </small>
     ) : null}
   </Dato>

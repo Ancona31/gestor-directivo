@@ -215,7 +215,7 @@ begin
     return '{"estado": "espera"}';
   end if;
   begin
-    t := app.tomar_turno(p.servicio_id, p.nss, p.curp, p.nombre, 'piso', 'qr', false);
+    t := app.atencion_tomar_turno(p, 'piso');
   exception when sqlstate 'GT001' or sqlstate 'GT002' then
     return '{"estado": "listo", "turno": null}';
   end;

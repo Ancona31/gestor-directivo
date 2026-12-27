@@ -42,11 +42,16 @@ set local session_replication_role = origin;
 insert into privado.atencion_enlaces (id, unidad_id, servicio_id, token_hash, version_clave)
 select gen_random_uuid(), s.unidad_id, s.id, pg_temp.canal(h), 1 from unnest(array['a', 'b', 'e']) h join public.servicios s on s.id = pg_temp.id_de(h);
 insert into visto
-select que, (app.atencion_entrar(pg_temp.canal(left(que, 1)), nombre, nss, pg_temp.curp(x), '10.0.0.1') ->> 'persona')::uuid
+select que, (app.atencion_entrar(pg_temp.canal(left(que, 1)), nombre, nss, pg_temp.curp(x), '10.0.' || length(que) || '.1', sha256('uno')) ->> 'persona')::uuid
   from (values ('a', 'María Gaviota Luna', '1234567890', 'XAAX900101MYNXXX0'), ('b', 'María Gaviota Luna', '1234567890', 'XAAX900101MYNXXX0'),
                ('e', 'María Gaviota Luna', '1234567890', 'XAAX900101MYNXXX0'),
                ('a nombre', 'Mario Gaviota Luna', '1234567890', 'XAAX900101MYNXXX0'), ('a afiliacion', 'María Gaviota Luna', '1234567891', 'XAAX900101MYNXXX0'),
-               ('a año', 'María Gaviota Luna', '1234567890', 'XAAX910101MYNXXX0'), ('a sexo', 'María Gaviota Luna', '1234567890', 'XAAX900101HYNXXX0')) v(que, nombre, nss, x);
+               ('a inicial', 'María G', '1234567890', 'XAAX900101MYNXXX0'),
+               ('a repetido', 'María María', '1234567890', 'XAAX900101MYNXXX0'), ('a partícula', 'María de la', '1234567890', 'XAAX900101MYNXXX0'),
+               ('a otro', 'María Gaviota Sol', '1234567890', 'XAAX900101MYNXXX0'),
+               ('ab orden', 'luna   maria gaviota', '1234567890', 'XAAX910101HYNXXX1'), ('ab corto', 'Gaviota, María', '1234567890', 'XAAX900101MYNXXX0'),
+               ('ab largo', 'María de la Gaviota Luna Sol', '1234567890', 'XAAX900101MYNXXX0')) v(que, nombre, nss, x);
+
 
 -- ── Quién la ve ───────────────────────────────────────────────────────────────
 do $$
@@ -54,7 +59,10 @@ declare
   k bytea := pg_temp.canal('a');
   m uuid := (select id from visto where que = 'a');
   q text;
+  v_otro uuid := gen_random_uuid();
 begin
+  insert into public.pacientes (id, unidad_id, servicio_id, nombre_completo, nss, agregado)
+  select v_otro, unidad_id, servicio_id, 'Otra Persona Distinta', '1234567899', '2F1990OR' from public.pacientes where id = pg_temp.id_de('a');
   assert pg_temp.va('a') is null or pg_temp.va('a') = 'null', 'primero, el teléfono';
   assert pg_temp.error_de('select pg_temp.quiere(''a'')') = '22023';
   update public.atencion_personas set telefono = '5550000014';
@@ -63,17 +71,21 @@ begin
     assert pg_temp.error_de(format('select pg_temp.quiere(%L)', q)) = '22023', q;
   end loop;
   assert pg_temp.va('a') = '{"estado": "espera", "fecha": null, "faltan": [], "pidio": false}', pg_temp.va('a')::text;
-  -- Sin CURP ni fecha de nacimiento en el expediente, nada; con otra fecha, tampoco.
-  update public.pacientes set fecha_nacimiento = null where id = pg_temp.id_de('a');
-  assert pg_temp.va('a') = 'null' and pg_temp.error_de('select pg_temp.quiere(''a'')') = '22023', 'sin CURP ni nacimiento';
-  update public.pacientes set fecha_nacimiento = '1990-01-02' where id = pg_temp.id_de('a');
-  assert pg_temp.va('a') = 'null', 'otra fecha de nacimiento';
-  update public.pacientes set fecha_nacimiento = '1990-01-01' where id = pg_temp.id_de('a');
-  -- Con su CURP en el expediente, manda la CURP.
-  update public.pacientes set curp = pg_temp.curp('XAAX900101MYNXXX1') where id = pg_temp.id_de('a');
-  assert pg_temp.va('a') = 'null';
-  update public.pacientes set curp = pg_temp.curp('XAAX900101MYNXXX0') where id = pg_temp.id_de('a');
+  update public.pacientes set fecha_nacimiento = null, curp = null where id = pg_temp.id_de('a');
+  for q in select que from visto where que = 'a' or que like 'ab %' loop
+    assert pg_temp.va(q) ->> 'estado' = 'espera', q;
+  end loop;
+  update public.pacientes set fecha_nacimiento = '1980-05-05', curp = pg_temp.curp('XAAX900101MYNXXX1') where id = pg_temp.id_de('a');
   assert pg_temp.va('a') ->> 'estado' = 'espera';
+  update public.pacientes set nss = '1234567890', agregado = '2F1990OR', nombre_completo = 'Gaviota Luna Sol María' where id = v_otro;
+  for q in select que from visto where que = 'a' or que like 'ab %' loop
+    assert pg_temp.va(q) = 'null', q;
+  end loop;
+  update public.pacientes set nombre_completo = 'Gaviota Luna Pedro' where id = v_otro;
+  assert pg_temp.va('a') ->> 'estado' = 'espera', 'otra persona con la misma afiliación';
+  update public.pacientes set nombre_completo = 'Gaviota Luna Sol María', fusionado_en_id = pg_temp.id_de('a') where id = v_otro;
+  assert pg_temp.va('a') ->> 'estado' = 'espera', 'fusionado';
+  delete from public.pacientes where id = v_otro;
   assert app.atencion_quiere_fecha(pg_temp.canal('b'), m) is null and app.atencion_vio_fecha(pg_temp.canal('e'), m) is null, 'por la dirección de otro servicio no es nadie';
 
   -- Lo que se venció, y su material.
@@ -177,7 +189,7 @@ begin
   update public.cirugias set estado = 'realizada' where id = pg_temp.id_de('a');
   assert app.atencion_del_dia() -> 'casa' = '[]' and pg_temp.va('a') = 'null', 'ya operado no la busca';
   update public.cirugias set estado = 'programada' where id = pg_temp.id_de('a');
-  update public.pacientes set nombre_completo = 'GAVIOTA LUNA MARÍA ELENA' where id = pg_temp.id_de('a');
+  update public.pacientes set nombre_completo = 'GAVIOTA SOL MARÍA' where id = pg_temp.id_de('a');
   assert jsonb_array_length(app.atencion_del_dia() -> 'casa') = 1 and app.atencion_del_dia() -> 'casa' -> 0 -> 'cirugia' = 'null',
     'le corrigieron el nombre: la petición sigue en la lista';
   update public.pacientes set nombre_completo = 'GAVIOTA LUNA MARÍA' where id = pg_temp.id_de('a');
@@ -224,5 +236,78 @@ do $$
 begin
   assert pg_temp.va('a') = '{"estado": "suspendida", "fecha": null, "faltan": ["lab", "val"], "pidio": true}', pg_temp.va('a')::text;
   assert pg_temp.error_de('select pg_temp.quiere(''a'')') = '22023', 'la suspendida ya la está viendo jefatura';
+end $$;
+
+-- ── Dos aparatos ─────────────────────────────────
+set local session_replication_role = replica;
+delete from public.turnos;
+delete from public.turnos_jornadas;
+set local session_replication_role = origin;
+update public.configuracion_servicio set turnos_atencion = '{"dias":[1,2,3,4,5,6,7],"abre":"00:00","cierra":"24:00","cupo":20}';
+do $$
+declare
+  k bytea := pg_temp.canal('a');
+  c text := pg_temp.curp('XAAX900101MYNXXX0');
+  c2 text := pg_temp.curp('XAAX900101MYNXXX1');
+  uno uuid := (app.atencion_entrar(k, 'Rosa Nube Alta', '2345678901', c, '10.9.0.1', sha256('uno')) ->> 'persona')::uuid;
+  otro uuid := (app.atencion_entrar(k, 'Nube Alta Rosa', '2345678901', c, '10.9.0.2', sha256('otro')) ->> 'persona')::uuid;
+  nadie uuid;
+  d uuid := (select id from public.personal where servicio_id = pg_temp.id_de('a') and tipo = 'medico_base' and activo limit 1);
+  r jsonb;
+  j jsonb;
+begin
+  assert uno <> otro and (app.atencion_entrar(k, 'alta nube  ROSA', '2345678901', c2, '10.9.0.3', sha256('uno')) ->> 'persona')::uuid = uno, 'en el mismo aparato es la misma';
+  assert (select curp = c2 from public.atencion_personas where id = uno), 'la última que escribió';
+  assert (app.atencion_entrar(k, 'Rosa Nube Alta', '2345678901', c, '10.9.0.4') ->> 'persona')::uuid not in (uno, otro), 'sin aparato, aparte';
+  assert app.atencion_entrar(k, 'Rosa Nube Alta', '2345678901', c, '10.9.0.1', sha256('uno')) = jsonb_build_object('persona', uno);
+  perform app.atencion_contacto(k, uno, '5550000014', null);
+  perform app.atencion_escribir(k, uno, 'otro', 'Lo del primero', false);
+  perform app.atencion_comprobante(k, uno, 'st2', d, null, null, null, null, gen_random_uuid(), sha256('hoja uno'), 1);
+  perform pg_temp.entrar('a', 'jefe');
+  perform app.fn_contestar_caso((select id from public.atencion_casos where persona_id = uno), 'Venga el lunes.');
+  r := app.atencion_inicio(k, uno);
+  assert r -> 'respuesta' ->> 'texto' = 'Venga el lunes.' and r ->> 'telefono' = '0014' and jsonb_array_length(r -> 'comprobantes') = 1, r::text;
+  nadie := (app.atencion_entrar(k, 'Rosa Nube Baja', '2345678901', c, '10.9.0.2', sha256('otro')) ->> 'persona')::uuid;
+  assert app.atencion_inicio(k, otro) - 'nombre' = app.atencion_inicio(k, nadie) - 'nombre', app.atencion_inicio(k, otro)::text;
+  assert pg_temp.error_de(format('select app.atencion_escribir(%L, %L, ''otro'', ''Una duda'', false)', k, otro)) = '22023', 'deja el suyo';
+  -- Lo que escribe queda aparte: ni pisa lo del primero ni cambia su teléfono, y el jefe ve los dos.
+  perform app.atencion_escribir(k, uno, 'otro', 'Otra del primero', false);
+  perform app.atencion_contacto(k, otro, '5550000099', null);
+  perform app.atencion_escribir(k, otro, 'otro', 'Lo del segundo', false);
+  assert (select telefono = '5550000014' and telefono_antes is null from public.atencion_personas where id = uno);
+  assert app.atencion_inicio(k, otro) -> 'respuesta' = 'null' and app.atencion_inicio(k, uno) ->> 'telefono' = '0014';
+  j := app.atencion_del_dia() -> 'casa';
+  assert (select array_agg(x ->> 'texto' order by x ->> 'texto') from jsonb_array_elements(j) x where x ->> 'nss' = '2345678901') = '{"Lo del segundo","Otra del primero"}', j::text;
+  select x into r from jsonb_array_elements(j) x where x ->> 'texto' = 'Lo del segundo';
+  assert r ->> 'telefono' = '5550000099' and r ->> 'telefono_otro' = '5550000014' and r -> 'telefono_antes' = 'null' and r -> 'antes' -> 0 ->> 'acuerdo' = 'Venga el lunes.', r::text;
+  -- Un turno abierto por paciente, y una queja al día.
+  r := app.atencion_escribir(k, uno, 'otro', 'Otra del primero', true);
+  assert r ->> 'turno' is not null and app.atencion_inicio(k, otro) -> 'turno' = 'null', 'no lo sabe hasta que lo pide';
+  assert app.atencion_escribir(k, otro, 'otro', 'Lo del segundo', true) = r, 'el mismo turno';
+  assert exists (select from jsonb_array_elements(app.atencion_del_dia() -> 'casa') x where x ->> 'texto' = 'Lo del segundo'), 'y lo que escribió sigue a la vista';
+  assert app.atencion_queja(k, uno, d, 'No me recibió', (app.atencion_inicio(k, uno) ->> 'hoy')::date) ->> 'estado' = 'listo'
+     and app.atencion_queja(k, uno, d, 'Tampoco hoy', (app.atencion_inicio(k, uno) ->> 'hoy')::date) = '{"estado": "ya"}'
+     and app.atencion_queja(k, otro, d, 'Tampoco hoy', (app.atencion_inicio(k, uno) ->> 'hoy')::date) ->> 'estado' = 'listo';
+  j := app.atencion_quejas_del_mes();
+  assert j ->> 'total' = '1' and jsonb_array_length(j -> 'mes') = 2 and j -> 'mes' -> 0 -> 'grupo' = j -> 'mes' -> 1 -> 'id' and j -> 'mes' -> 1 -> 'grupo' = j -> 'mes' -> 1 -> 'id', 'el jefe ve las dos y cuentan como una: ' || j;
+  -- Descartar y deshacer, las dos. Lo que se descartó antes no regresa con lo de ahora.
+  perform app.fn_descartar_queja((j -> 'mes' -> 0 ->> 'id')::uuid, true, '{"descartada": false}');
+  assert app.atencion_quejas_del_mes() ->> 'total' = '0' and app.atencion_quejas_del_mes() -> 'mes' = '[]';
+  update public.atencion_quejas set descartada_en = descartada_en - interval '1 hour' where id = (j -> 'mes' -> 1 ->> 'id')::uuid;
+  perform app.fn_descartar_queja((j -> 'mes' -> 0 ->> 'id')::uuid, false, '{"descartada": true}');
+  assert jsonb_array_length(app.atencion_quejas_del_mes() -> 'mes') = 1;
+  update public.atencion_quejas set descartada_en = null, descartada_por = null;
+  for i in 1..6 loop
+    nadie := (app.atencion_entrar(k, 'Rosa Nube Alta', '2345678901', c, '10.8.' || i || '.1', sha256(convert_to('muchos' || i, 'UTF8'))) ->> 'persona')::uuid;
+    perform app.atencion_contacto(k, nadie, '5550000099', null);
+    r := app.atencion_queja(k, nadie, d, 'Otra más', (app.atencion_inicio(k, uno) ->> 'hoy')::date);
+  end loop;
+  assert r = '{"estado": "espera"}' and (select count(*) from public.atencion_quejas) = 5, r::text;
+  delete from public.atencion_quejas where persona_id = uno;
+  update public.atencion_personas set creado_en = now() - interval '2 days' where id = uno;
+  assert app.atencion_queja(k, uno, d, 'La suya', (app.atencion_inicio(k, uno) ->> 'hoy')::date) ->> 'estado' = 'listo';
+  r := jsonb_build_object('turno', app.atencion_inicio(k, uno) #> '{turno,numero}');
+  assert (app.fn_turno_jefe('ROSA nube alta', 'otro', '2345678901')).numero = (r ->> 'turno')::integer;
+  assert (app.fn_turno_jefe('Rosa Nube', 'otro', '2345678901')).numero <> (r ->> 'turno')::integer;
 end $$;
 rollback;

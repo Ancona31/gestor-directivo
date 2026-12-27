@@ -318,6 +318,7 @@ function Datos({ pedir, alEntrar }: { pedir: Pedir; alEntrar: () => void }) {
       <Campo
         etiqueta="Nombre completo"
         {...campo("nombre")}
+        placeholder="María García López"
         autoCapitalize="words"
         maxLength={120}
       />
@@ -463,6 +464,12 @@ function Inicio({
           {DE_LA_HOJA[c.tipo].boton}
         </Boton>
       ))}
+      {respuesta || telefono || comprobantes.length ? null : (
+        <p className="px-2 text-center text-cuerpo text-texto-secundario">
+          <b className="block font-semibold">Respuesta de jefatura, comprobantes y teléfono</b>
+          Véalo en el teléfono desde el que escribió o pregunte en jefatura.
+        </p>
+      )}
       {telefono ? (
         <button
           type="button"
