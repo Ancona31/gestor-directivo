@@ -26,6 +26,7 @@ const cirugia = (id: string, cirujanoId: string, dia: string): CirugiaCalendario
   inicio: 480,
   duracion: 120,
   sala: "Sala 1",
+  salaPropia: true,
   estado: "programada",
   cirujanoId,
   cirujano: "Dra. Ficción",
