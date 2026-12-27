@@ -56,6 +56,17 @@ begin
                                                             from jsonb_each(p_visto -> ''guardias'') x where p_guardias ? x.key));
   end if;
   -- El renglón de la persona pone en fila'),
+    -- En la hoja de una ausencia que ya existe se puede cambiar solo el suplente de la guardia: de la ausencia no viene nada.
+    ('app.fn_guardar_ausencia(uuid, uuid, jsonb, jsonb, jsonb, uuid)',
+     '  perform app.agenda_exigir_datos(p_datos, ''{tipo,desde,hasta,suplente,cubre}'', p_id is null);
+',
+     '  if p_id is null or p_datos is distinct from ''{}'' or coalesce(p_guardias, ''{}'') = ''{}'' then
+    perform app.agenda_exigir_datos(p_datos, ''{tipo,desde,hasta,suplente,cubre}'', p_id is null);
+  end if;
+'),
+    ('app.fn_guardar_ausencia(uuid, uuid, jsonb, jsonb, jsonb, uuid)',
+     'v_nuevo := (select jsonb_object_agg(k, v_todo -> k) from jsonb_object_keys(p_datos) k);',
+     'v_nuevo := (select coalesce(jsonb_object_agg(k, v_todo -> k), ''{}'') from jsonb_object_keys(p_datos) k);'),
     ('app.fn_suplente_de_guardia(date, uuid, jsonb, uuid)',
      '  perform app.agenda_poner_suplente_guardia(',
      '  if p_visto ? ''residente'' then

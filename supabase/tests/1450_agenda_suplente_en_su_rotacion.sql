@@ -138,6 +138,16 @@ begin
   perform app.fn_guardar_ausencia(x, pg_temp.k('res-a2'), jsonb_build_object('hasta', h + 5), jsonb_build_object(h + 3, tres),
     jsonb_build_object('hasta', h + 4, 'guardias', jsonb_build_object(h + 3, null)));
   assert pg_temp.guardia('a', h + 3) #>> '{suplente,id}' = tres::text;
+  -- Solo el suplente, sin tocar la ausencia; repetido, igual, y deshecho. Sin nada que cambiar, no.
+  for i in 1..2 loop
+    assert app.fn_guardar_ausencia(x, pg_temp.k('res-a2'), '{}', jsonb_build_object(h + 3, null), jsonb_build_object('guardias', jsonb_build_object(h + 3, tres)), pg_temp.k('solo-suplente')) ->> 'id' = x::text;
+    assert pg_temp.guardia('a', h + 3) -> 'suplente' = 'null';
+  end loop;
+  perform app.fn_guardar_ausencia(x, pg_temp.k('res-a2'), '{}', jsonb_build_object(h + 3, tres), jsonb_build_object('guardias', jsonb_build_object(h + 3, null)));
+  assert pg_temp.guardia('a', h + 3) #>> '{suplente,id}' = tres::text and exists (select from public.ausentismos where id = x and hasta = h + 5);
+  assert pg_temp.falla(format('select app.fn_guardar_ausencia(%L, %L, ''{}'', %L, %L)', x, pg_temp.k('res-a2'), jsonb_build_object(h + 3, null), '{"guardias": {}}')) ->> 'codigo' = '22023', 'falta lo que se vio';
+  assert pg_temp.falla(format('select app.fn_guardar_ausencia(%L, %L, ''{}'')', x, pg_temp.k('res-a2'))) ->> 'codigo' = '22023', 'nada que cambiar';
+  assert pg_temp.falla(format('select app.fn_guardar_ausencia(null, %L, ''{}'', %L)', pg_temp.k('res-a2'), jsonb_build_object(h + 3, tres))) ->> 'codigo' = '22023', 'nueva, sin sus datos';
   -- La suplencia que ya no cuenta no detiene que se recorra su inicio; la que sí cuenta, sí.
   update public.guardia_asignaciones set anulado_en = now() where residente_id in (uno, tres) and anulado_en is null;
   update public.residentes set rotante = true, inicio_rotacion = h - 2, fin_rotacion = h + 9 where personal_id = tres;
