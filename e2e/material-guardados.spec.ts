@@ -1,9 +1,11 @@
 import { randomBytes } from "node:crypto";
-import { expect, test, type Browser, type Page } from "@playwright/test";
+import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
 import { agregarPendiente } from "./apoyo/agregar-pendiente";
 import { sembrarCensoIngreso } from "./apoyo/censo";
 import { abrirHospital, elegirNombre, escribirPin, sembrarHospital } from "./apoyo/entrada";
-import { sembrarContratoDhs } from "./apoyo/material";
+import { elegirSistema, sembrarContratoDhs } from "./apoyo/material";
+import { perderLaSiguienteRespuesta } from "./apoyo/red";
+import { llenarSolicitud } from "./apoyo/solicitud-externa";
 import { sinEnVivo } from "./apoyo/dos-personas";
 import { panelDeMaterial, terminarSinImprimir } from "./apoyo/material-piso";
 import {
@@ -30,7 +32,7 @@ import {
 import { abrirBloque, tarjetaPaciente } from "./apoyo/tarjeta";
 
 /**
- * Fase 1 de guardados en Material, con el interruptor encendido solo en el servicio de cada prueba: dos
+ * Fase 1 de guardados en Material, con el interruptor encendido solo en el servicio de cada prueba (o apagado, si lo dice): dos
  * personas a la vez. Lo distinto se queda de las dos; lo mismo enseña la tarjeta con quién y cuándo, y no se
  * guarda nada hasta elegir. Datos ficticios. La regla de la base se prueba en supabase/tests/1341 a 1387.
  */
@@ -49,10 +51,12 @@ test.afterEach(() => {
   for (const servicio of encendidos.splice(0)) interruptor(servicio, false);
 });
 
-/** Otra persona, en su teléfono. */
-async function telefono(browser: Browser) {
+const TELEFONO = { width: 390, height: 844 };
+const TAMANOS = [TELEFONO, { width: 1280, height: 900 }];
+/** Otra persona, en su teléfono (o en el tamaño que se diga). */
+async function telefono(browser: Browser, viewport = TELEFONO) {
   const contexto = await browser.newContext({
-    viewport: { width: 390, height: 844 },
+    viewport,
     extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
   });
   return contexto.newPage();
@@ -80,8 +84,8 @@ async function conLaX(page: Page, conEscape = false) {
   await expect(aviso(page)).toHaveCount(0);
 }
 
-/** El servicio con dos personas en la jefatura, cada una en su teléfono. */
-async function dosJefes(browser: Browser) {
+/** El servicio con dos personas en la jefatura, cada una en su teléfono (o en el tamaño que se diga). */
+async function dosJefes(browser: Browser, viewport = TELEFONO) {
   const e = await sembrarMiServicio();
   encender(e.servicioId);
   const correo = `jefa-${randomBytes(3).toString("hex")}@ejemplo.test`;
@@ -95,7 +99,7 @@ async function dosJefes(browser: Browser) {
   sembrarPersonas(e.unidadId, e.servicioId, [
     { tipo: "jefe", nombre: "Berta Canul Ek", authUserId: data.user.id },
   ]);
-  const [canul, otra] = [await telefono(browser), await telefono(browser)];
+  const [canul, otra] = [await telefono(browser, viewport), await telefono(browser, viewport)];
   await entrarJefe(canul, { ...e.j, correo, contrasena });
   await entrarJefe(otra, e.j);
   return { e, canul, otra };
@@ -103,8 +107,13 @@ async function dosJefes(browser: Browser) {
 
 const PLACA = "060.725.6609";
 const TORNILLO = "060.899.1808";
-/** Un DHS con una placa y tres tornillos para la cirugía de Ana, el lunes. */
-async function pedirDhs(e: Escenario, jefe: Awaited<ReturnType<typeof clienteJefe>>) {
+/** Un DHS con una placa y tres tornillos para la cirugía de Ana, el lunes; y otra opción a medida, si se dan sus piezas. */
+async function pedirDhs(
+  e: Escenario,
+  jefe: Awaited<ReturnType<typeof clienteJefe>>,
+  aMedida: { clave: string; cantidad: number }[] = [],
+  version: number | null = null,
+) {
   const { data, error } = await jefe.schema("app").rpc("fn_pedir_material", {
     p_cirugia: e.cx.ana,
     p_estancia: null,
@@ -117,8 +126,12 @@ async function pedirDhs(e: Escenario, jefe: Awaited<ReturnType<typeof clienteJef
           { tipo: "pieza", clave: TORNILLO, cantidad: 3 },
         ],
       },
+      ...(aMedida.length
+        ? [{ sistema_id: null, renglones: aMedida.map((x) => ({ tipo: "pieza", ...x })) }]
+        : []),
     ],
     p_observaciones: "Lo primero",
+    p_version: version,
   } as never);
   expect(error).toBeNull();
   return uuid((data as unknown as { solicitud_id: string }).solicitud_id);
@@ -810,4 +823,365 @@ for (const encendida of [true, false]) {
       );
     expect(pedido()).toBe(deCanul);
   });
+}
+
+/** Cada caso, con la protección encendida y apagada, en teléfono y en computadora. */
+const CASOS = [true, false].flatMap((encendida) =>
+  TAMANOS.map((viewport) => ({
+    encendida,
+    viewport,
+    como: `${encendida ? "encendida" : "apagada"}, ${viewport.width}`,
+  })),
+);
+
+for (const { encendida, viewport, como } of CASOS) {
+  test(`marca a mano, ${como}: lo que otra persona de la jefatura ya marcó no se pisa`, async ({
+    browser,
+  }) => {
+    const { e, canul, otra } = await dosJefes(browser, viewport);
+    interruptor(e.servicioId, encendida);
+    const solicitud = await pedirDhs(e, await clienteJefe(e.j), [{ clave: PLACA, cantidad: 2 }]);
+    const marcas = () =>
+      psql(`select string_agg(coalesce(mano::text, '-'), '|' order by orden) from public.solicitud_material_opciones
+             where solicitud_id = '${solicitud}' and anulada_en is null`);
+    const lista = (page: Page) => page.getByRole("dialog", { name: "Marcar confirmado a mano" });
+    const abrir = async (page: Page) => {
+      await page.goto(`/quirofano?vista=dia&fecha=${e.dia(0)}`);
+      const chip = page.locator(`[data-ms-chip="${e.prog.ana}"]`).filter({ visible: true }).first();
+      await esperarHidratacion(chip);
+      await chip.click();
+      await page.getByRole("button", { name: "Marcar confirmado a mano" }).click({
+        timeout: 20_000,
+      });
+      await expect(lista(page)).toBeVisible();
+    };
+    const marcar = (page: Page, orden: number) =>
+      lista(page)
+        .getByRole("button", { name: new RegExp(`${orden}\\. `) })
+        .click();
+    await sinEnVivo(otra);
+    await abrir(canul);
+    await abrir(otra);
+    await marcar(canul, 1);
+    await expect(lista(canul)).toHaveCount(0, { timeout: 20_000 });
+    expect(marcas()).toBe("confirmada|-");
+
+    await marcar(otra, 2);
+    if (encendida) {
+      await avisa(otra, "Ya lo marcaron a mano", "Canul");
+      await expect(renglon(otra, "ahora")).toContainText("1. DHS");
+      await expect(renglon(otra, "tuyo")).toContainText("2. Material a medida");
+      expect(marcas()).toBe("confirmada|-");
+      // Con la X no se guarda nada, y marcar otra vez vuelve a avisar.
+      await conLaX(otra);
+      await marcar(otra, 2);
+      await avisa(otra, "Ya lo marcaron a mano", "Canul");
+      expect(marcas()).toBe("confirmada|-");
+      await elegir(otra, "Poner lo mío");
+    } else {
+      await expect(lista(otra).getByRole("alert")).toContainText("Alguien cambió este pedido", {
+        timeout: 20_000,
+      });
+      expect(marcas()).toBe("confirmada|-");
+      // Ya con la marca de ahora a la vista, elegir la otra es a sabiendas.
+      await expect(lista(otra)).toContainText("Quitar la marca de Berta Canul Ek");
+      await marcar(otra, 2);
+    }
+    await expect(lista(otra)).toHaveCount(0, { timeout: 20_000 });
+    expect(marcas()).toBe("-|confirmada");
+  });
+
+  test(`material usado, ${como}: la misma pieza que otra persona ya anotó no se pisa`, async ({
+    browser,
+  }) => {
+    const { e, canul, otra } = await dosJefes(browser, viewport);
+    interruptor(e.servicioId, encendida);
+    await pedirDhs(e, await clienteJefe(e.j));
+    psql(`update public.programaciones_quirofano
+             set inicio = now() - interval '3 hours', fin = now() - interval '1 hour',
+                 fecha = app.hoy_de_la_unidad('${uuid(e.unidadId)}')
+           where id = '${uuid(e.prog.ana)}';
+          update public.cirugias set estado = 'realizada', entrada_quirofano = now() - interval '3 hours',
+                 salida_quirofano = now() - interval '1 hour'
+           where id = '${uuid(e.cx.ana)}'`);
+    /** «clave valor×cantidad», lo vigente. */
+    const usado = () =>
+      psql(`select coalesce(string_agg(r.clave || ' ' || coalesce(r.valor::float::text, '-') || '×' || coalesce(r.cantidad::text, '-'),
+                                       ', ' order by r.clave, r.valor), '')
+              from public.material_usado_renglones r join public.material_usado u on u.id = r.registro_id
+             where u.cirugia_id = '${uuid(e.cx.ana)}' and r.anulado_en is null`);
+    const hoja = (page: Page) => page.getByRole("dialog", { name: "Material usado" }).last();
+    const abrir = async (page: Page) => {
+      await page.goto(`/quirofano/cierre/${e.cx.ana}`);
+      const boton = page
+        .locator(`[data-material-usado-de="${e.cx.ana}"]`)
+        .getByRole("button", { name: /^(Completarlo|Cambiar)$/ });
+      await esperarHidratacion(boton);
+      await boton.click();
+      await expect(hoja(page).locator(`[data-clave="${PLACA}"]`)).toBeVisible();
+    };
+    const anotar = async (page: Page, clave: string, medidas: string) => {
+      const campo = hoja(page).locator(`[data-clave="${clave}"] input`);
+      await campo.fill(medidas);
+      await campo.press("Enter");
+    };
+    const guardar = (page: Page) =>
+      hoja(page).getByRole("button", { name: "Guardar", exact: true }).click();
+    const guardado = (page: Page) =>
+      expect(page.getByRole("dialog", { name: "Material usado" })).toHaveCount(0, {
+        timeout: 20_000,
+      });
+
+    await sinEnVivo(otra);
+    await abrir(canul);
+    await abrir(otra);
+    await anotar(canul, PLACA, "4");
+    await anotar(canul, TORNILLO, "36 36 36");
+    await guardar(canul);
+    await guardado(canul);
+    const deCanul = `${PLACA} 4×1, ${TORNILLO} 36×3`;
+    expect(usado()).toBe(deCanul);
+
+    await anotar(otra, PLACA, "4");
+    await anotar(otra, TORNILLO, "40 40 40");
+    await guardar(otra);
+    if (encendida) {
+      await avisa(otra, "Ya lo anotaron", "Canul");
+      await expect(renglon(otra, "ahora")).toContainText("36 mm ×3");
+      await expect(renglon(otra, "tuyo")).toContainText("40 mm ×3");
+      expect(usado()).toBe(deCanul);
+      await conLaX(otra);
+      await guardar(otra);
+      await avisa(otra, "Ya lo anotaron", "Canul");
+      expect(usado()).toBe(deCanul);
+      await elegir(otra, "Poner lo mío");
+      await guardado(otra);
+      expect(usado()).toBe(`${PLACA} 4×1, ${TORNILLO} 40×3`);
+    } else {
+      await expect(hoja(otra).getByRole("alert")).toContainText("Alguien", { timeout: 20_000 });
+      expect(usado()).toBe(deCanul);
+      // Insistir tampoco lo pisa.
+      await guardar(otra);
+      await expect(hoja(otra).getByRole("alert")).toContainText("Alguien", { timeout: 20_000 });
+      expect(usado()).toBe(deCanul);
+    }
+  });
+
+  for (const conFecha of [true, false])
+    test(`agregar una clave, ${como}: repetir no regresa la que otra persona ${conFecha ? "quitó desde hoy" : "quitó del todo"}`, async ({
+      browser,
+    }) => {
+      const { e, canul, otra } = await dosJefes(browser, viewport);
+      interruptor(e.servicioId, encendida);
+      await sembrarContratoDhs(e, await clienteJefe(e.j));
+      const NUEVA = "060.725.1642";
+      // Un contrato que empieza hoy todavía no la trajo ningún día: al quitarla deja de estar del todo.
+      if (!conFecha)
+        psql(`update public.contratos_material set vigente_desde = app.hoy_del_servicio(servicio_id)
+               where servicio_id = '${uuid(e.servicioId)}';
+              select app.recalcular_vigencias_contrato(id) from public.contratos_material where servicio_id = '${uuid(e.servicioId)}'`);
+      const enBase = () =>
+        psql(`select coalesce(string_agg(case when not activo then 'fuera' when pasa_en is null then 'puesta' else 'quitada' end, ','), 'nunca')
+                from public.contrato_claves where servicio_id = '${uuid(e.servicioId)}' and clave = '${NUEVA}'`);
+      const abrir = async (page: Page) => {
+        await page.goto("/configuracion/material/proveedores");
+        const fila = page
+          .getByRole("list", { name: "Proveedores" })
+          .getByRole("button", { name: /Ortopédica Ejemplo del Norte/ });
+        await esperarHidratacion(fila);
+        await fila.click();
+        await page.getByRole("button", { name: /^Cadera/ }).click({ timeout: 20_000 });
+        await expect(page.getByRole("button", { name: "Agregar clave" })).toBeVisible({
+          timeout: 20_000,
+        });
+      };
+      const boton = (page: Page) =>
+        page
+          .getByRole("list", { name: "Piezas del catálogo" })
+          .getByRole("listitem")
+          .filter({ hasText: NUEVA })
+          .getByRole("button", { name: /^Agregar / });
+      const agregar = (page: Page) => boton(page).click({ timeout: 20_000 });
+      const quedo = (page: Page) => page.getByText(/quedó en el grupo, sin precio/);
+
+      await abrir(canul);
+      await canul.getByRole("button", { name: "Agregar clave" }).click();
+      await canul.getByLabel("Buscar una clave del catálogo").fill(NUEVA);
+      // Buscarla también lleva la clave: la respuesta que se pierde es la de agregar.
+      await expect(boton(canul)).toBeVisible({ timeout: 20_000 });
+      const perdida = await perderLaSiguienteRespuesta(canul, NUEVA);
+      await agregar(canul);
+      await perdida.ocurrio;
+      await expect(canul.getByText("No hubo conexión. Vuelve a intentarlo.")).toBeVisible();
+      expect(enBase()).toBe("puesta");
+
+      await abrir(otra);
+      await otra
+        .getByRole("listitem")
+        .filter({ hasText: NUEVA })
+        .getByRole("button", { name: /^Opciones de / })
+        .click();
+      await otra.getByRole("button", { name: "Quitar del contrato" }).click();
+      await otra
+        .getByRole("dialog", { name: /^¿Quitar / })
+        .getByRole("button", { name: "Quitar", exact: true })
+        .click();
+      const fuera = conFecha ? "quitada" : "fuera";
+      await expect.poll(enBase, { timeout: 20_000 }).toBe(fuera);
+
+      await agregar(canul);
+      await expect(canul.getByText(/^Alguien cambió esto al mismo tiempo \(.+ · .+\)/)).toBeVisible(
+        { timeout: 20_000 },
+      );
+      await expect(quedo(canul)).toHaveCount(0);
+      expect(enBase()).toBe(fuera);
+      if (conFecha) {
+        // El grupo ya se releyó: ahí está, quitada, con su «Volver a ponerla».
+        await expect(
+          canul
+            .getByRole("listitem")
+            .filter({ hasText: NUEVA })
+            .getByText(/quitada desde el/),
+        ).toBeVisible({ timeout: 20_000 });
+        return;
+      }
+      // Ya se dijo: agregarla otra vez es a sabiendas.
+      await agregar(canul);
+      await expect(quedo(canul)).toBeVisible({ timeout: 20_000 });
+      expect(enBase()).toBe("puesta");
+    });
+
+  test(`urgencia, ${como}: «Pedir otra vez» no dice que quedó si otra persona dejó otro pedido`, async ({
+    browser,
+  }) => {
+    const { e, page } = await quienCaptura(browser, viewport, "residente", encendida);
+    const nombre = `Paciente Prueba Urgencia ${Date.now() % 100_000}`;
+    await page.goto("/quirofano/urgencia");
+    const paciente = page.locator('[data-campo="nombre"]');
+    await expect(async () => {
+      if (viewport.width < 700)
+        await page.locator("[data-paciente-nuevo]").click({ timeout: 2000 });
+      else
+        await page
+          .getByRole("radiogroup", { name: "Paciente" })
+          .locator("label")
+          .filter({ hasText: /^Nuevo$/ })
+          .click({ timeout: 2000 });
+      await expect(paciente).toBeVisible({ timeout: 1000 });
+    }).toPass({ timeout: 30_000 });
+    await paciente.fill(nombre);
+    for (const [cual, catalogo, texto, codigo] of [
+      ["cie10", "CIE-10", "fractura tibia", "S82"],
+      ["cie9", "CIE-9", "fijador externo", "78.1"],
+    ]) {
+      await page.getByRole("combobox", { name: new RegExp(`código ${catalogo}`) }).fill(texto);
+      await page.getByRole("option").filter({ hasText: codigo }).first().click();
+      const complemento = page.locator(`[data-buscador-cie="${cual}"]`).getByLabel("Complemento");
+      if (!(await complemento.inputValue()).trim()) await complemento.fill(`${texto} de prueba`);
+    }
+    await page.getByRole("button", { name: "Fractura expuesta" }).click();
+    await page.locator('[data-campo="cirujano"]').selectOption({ label: e.j.medicos[0] });
+    await page.locator("[data-pedir-material]").click();
+    await elegirSistema(page, "DHS", "Listo");
+    await sinPedirElMaterial(page);
+    await page.locator("[data-guardar-urgencia]").click();
+    const aparte = page.locator("[data-urgencia-registrada]");
+    await noDiceQueQuedo(page, e, nombre, aparte, "La urgencia ya quedó; no la registres otra vez");
+  });
+
+  test(`solicitud externa, ${como}: «Pedir otra vez» no dice que quedó si otra persona dejó otro pedido`, async ({
+    browser,
+  }) => {
+    // Se llena en computadora; el aviso y su botón, en el tamaño del caso.
+    const { e, page } = await quienCaptura(browser, TAMANOS[1], "medico", encendida);
+    const nombre = `Paciente Prueba Externa ${Date.now() % 100_000}`;
+    await page.goto("/quirofano/solicitar");
+    await llenarSolicitud(page, `12${Date.now() % 100_000_000}`.padEnd(10, "0"), nombre);
+    await page
+      .getByRole("radiogroup", { name: "¿Requiere material de osteosíntesis?" })
+      .locator("label")
+      .filter({ hasText: /^Sí$/ })
+      .click();
+    await elegirSistema(page, "DHS", "Listo");
+    await sinPedirElMaterial(page);
+    await page.locator("[data-enviar]").click();
+    const aparte = page.locator("[data-solicitud-enviada]");
+    await expect(aparte).toBeVisible({ timeout: 30_000 });
+    await page.setViewportSize(viewport);
+    await noDiceQueQuedo(page, e, nombre, aparte, "El paciente ya está en la cola");
+  });
+}
+
+/** Alguien del servicio con su enlace, sin ser de la jefatura. */
+async function quienCaptura(
+  browser: Browser,
+  viewport: { width: number; height: number },
+  quien: "residente" | "medico",
+  encendida: boolean,
+) {
+  const e = await sembrarMiServicio();
+  encender(e.servicioId);
+  interruptor(e.servicioId, encendida);
+  const page = await telefono(browser, viewport);
+  const persona = quien === "residente" ? e.j.residente : e.j.medicos[0];
+  await page.goto(`/e/${await crearEnlacePersona(e.servicioId, persona)}`);
+  await expect(page).toHaveURL(/\/(hoy|inicio)$/);
+  return { e, page };
+}
+
+/** Se corta la señal justo al pedir el material: la cirugía ya quedó y el pedido no llega. */
+async function sinPedirElMaterial(page: Page) {
+  let cortada = false;
+  await page.route("**/*", (ruta) => {
+    const r = ruta.request();
+    if (cortada || !r.headers()["next-action"] || !/renglones/.test(r.postData() ?? ""))
+      return ruta.fallback();
+    cortada = true;
+    return ruta.abort("connectionreset");
+  });
+}
+
+/**
+ * La cirugía ya quedó y su material no llegó. La jefatura deja otro pedido: «Pedir otra vez» lo respeta, dice de quién es
+ * y que el propio no está guardado, sin dar a entender que la cirugía se perdió.
+ */
+async function noDiceQueQuedo(
+  page: Page,
+  e: Escenario,
+  nombre: string,
+  aparte: Locator,
+  yaQuedo: string,
+) {
+  const aviso = aparte.getByRole("alert").filter({ hasText: "Falta completar el material" });
+  await expect(aviso).toContainText("No hubo conexión", { timeout: 20_000 });
+  const cirugia = uuid(
+    psql(`select c.id from public.cirugias c join public.pacientes p on p.id = c.paciente_id
+           where p.nombre_completo = '${nombre}'`),
+  );
+  const pedido = () =>
+    psql(`select string_agg(r.cantidad::text, '|' order by r.clave) || '|' || max(p.observaciones)
+            from public.solicitudes_material m
+            join public.solicitud_material_pedidos p on p.solicitud_id = m.id and p.anulado_en is null
+            join public.solicitud_material_opciones o on o.solicitud_id = m.id and o.anulada_en is null
+            join public.solicitud_material_renglones r on r.opcion_id = o.id
+           where m.cirugia_id = '${cirugia}' and m.anulada_en is null`);
+  await pedirDhs({ ...e, cx: { ...e.cx, ana: cirugia } }, await clienteJefe(e.j), [], 1);
+  expect(pedido()).toBe("1|3|Lo primero");
+  // Insistir contesta lo mismo: nunca «listo».
+  for (let vez = 0; vez < 2; vez++) {
+    await page.locator("[data-reintentar-material]").click();
+    await expect(aviso).toContainText(`${e.j.jefe} dejó otro pedido para esta cirugía («DHS»)`, {
+      timeout: 20_000,
+    });
+    await expect(page.locator("[data-reintentar-material]")).toBeEnabled();
+  }
+  await expect(aviso).toContainText(yaQuedo);
+  await expect(aviso).toContainText("El que armaste aquí no está guardado");
+  await expect(aparte.locator("[data-imprimir-solicitud]")).toHaveCount(0);
+  if (process.env.CAPTURAS_MATERIAL)
+    await page.screenshot({
+      path: `${process.env.CAPTURAS_MATERIAL}/${yaQuedo.slice(0, 12)}-${page.viewportSize()?.width}.png`,
+      fullPage: true,
+    });
+  expect(pedido()).toBe("1|3|Lo primero");
 }

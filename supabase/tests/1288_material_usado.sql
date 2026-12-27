@@ -306,6 +306,8 @@ update public.programaciones_quirofano set fecha = pg_temp.hoy('a1') where id = 
 set local role authenticated;
 do $$
 declare
+  v_prohibido constant text := 'precio|1500|ortom|empresa|contrato';
+  v_azar constant text := '[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}|\d{4}-\d\d-\d\d[T ]\d\d:\d\d:\d\d(\.\d+)?';
   cx uuid := pg_temp.u('81');
   u jsonb;
   o1 uuid;
@@ -338,7 +340,11 @@ begin
            'longitud de ' || (select x ->> 'nombre' from jsonb_array_elements(u -> 'renglones') x where x ->> 'clave' = '060.046.1263')], u::text;
   assert u #> '{renglones,1,medidas}' = '[{"valor": 20, "cantidad": 3}, {"valor": 22, "cantidad": 2}, {"valor": 999, "cantidad": 1}]'
      and u #>> '{renglones,1,cantidad}' = '6', u::text;
-  assert u::text !~* 'precio|1500|ortom|empresa|contrato', u::text;
+  -- Sin los id al azar ni la hora: un uuid puede traer «1500» y no es un precio.
+  assert regexp_replace(u::text, v_azar, '', 'gi') !~* v_prohibido, u::text;
+  assert regexp_replace((u || '{"x":1500.00}')::text, v_azar, '', 'gi') ~* v_prohibido, 'un precio sí se notaría';
+  assert regexp_replace((u || '{"x":"8cc15000-5e4b-4621-92bb-b5bb69436053","y":"2026-12-27T03:41:28.150012+00:00"}')::text, v_azar, '', 'gi')
+         !~* v_prohibido, 'ni un id ni una hora lo son';
   -- Doble toque: igual. Sin la versión a la vista: no pisa.
   assert app.fn_guardar_material_usado(cx, '{"no_se_uso":true}', null, pg_temp.u('92')) -> 'version' = u -> 'version';
   assert pg_temp.pista_de(format(v_q, cx, '{"no_se_uso":true}')) = 'PT409:conflicto_version';
