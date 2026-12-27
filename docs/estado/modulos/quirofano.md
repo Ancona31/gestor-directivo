@@ -453,3 +453,4 @@ Buscado en todo `src/` y en las 1,687 funciones vigentes de la base local. Ni un
 - **27-dic, 11:30 UTC (manda sobre lo anterior):**
   - **363:** página con la captura para Ángel ya hecha y enviada al Project Manager (https://claude.ai/artifact/LdY45mUcVEXJEudh9ndc2Q, privada). No detiene nada; el 342 va antes.
   - **374 (e2db475bd):** al quedar en verde, y con el visto bueno de Base, avisar al Project Manager; lo une en cuanto esté. **Luego el 345 (7c13470e2)**, cuya prueba de base se repitió una vez: si vuelve a fallar por la limpieza, esperar al 374 y traer `develop`, sin repetir.
+- **27-dic, 11:35 UTC:** Administrativo, 373 corregido (8f6682925): pasa; con dos notas que no detienen (la cirugía ya hecha y sin cierre se lee «en espera»; la de fecha pasada tapa a la que sí espera). Falta su prueba de navegador. 370 y 371: CI en verde, sin comentarios.
