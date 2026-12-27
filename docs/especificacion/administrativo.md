@@ -32,6 +32,8 @@ Origen de cada punto: `docs/especificacion/origen/administrativo.md` (**O**), `d
 - Fechas en que ningún residente sale de vacaciones: «Sí, yo las marco». Ninguna viene marcada; si alguien queda ahí, avisa sin impedirlo. (26-dic)
 - Fin de semana pegado a las vacaciones: «No, cubre su guardia». (26-dic)
 - Suplencia de guardia: solo como remedio y con autorización del jefe. (V)
+- Solo suple quien ese día está dentro de su rotación. Si después se la acortan, deja de contar y sale el aviso de que falta gente en la guardia. (PM, 27-dic)
+- Si el jefe quita o acorta la ausencia cuando esa guardia ya empezó, el suplente la termina y la entrega: conserva su acceso hasta la hora de corte. (PM, 27-dic)
 - Guardias en rotación fija, una por día, de 07:00 a 07:00. (G)
 - Al entrar los R1: «Yo decido cada año» si se rearman las guardias o solo cambia quien entra y sale. La agenda lo recuerda antes. (26-dic)
 
