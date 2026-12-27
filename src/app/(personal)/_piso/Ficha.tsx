@@ -1,7 +1,8 @@
 "use client";
 
-import { useReloj, useUltimo, type Reloj } from "@/componentes/RelojDelHospital";
+import { useReloj, useUltimo } from "@/componentes/RelojDelHospital";
 import { BurbujaReprogramar, LetreroLabsAlterados } from "@/componentes/censo/MarcaReprogramar";
+import { EstadoConMotivo } from "@/componentes/censo/EstadoConMotivo";
 import { MarcaPorCompletar } from "@/componentes/censo/MarcaPorCompletar";
 import { MarcaRecienIngresado } from "@/componentes/censo/MarcaRecienIngresado";
 import { useRouter } from "next/navigation";
@@ -68,7 +69,6 @@ import {
   causaDeDemora,
   esDemoraGuardada,
   textoVigencia,
-  textoEstadoConFecha,
   pasoDe,
   lineaDelHilo,
   vigenciaEnAtencion,
@@ -118,7 +118,7 @@ import { RenglonAntecedente } from "./RenglonAntecedente";
 import { RenglonGuardando } from "./RenglonGuardando";
 import { ResultadoCirugia } from "./ResultadoCirugia";
 import { QuirofanoEnFicha } from "./QuirofanoEnFicha";
-import { textoEstadoProgramado } from "@/lib/dominio/censo/quirofano-en-piso";
+import { cuandoProgramado } from "@/lib/dominio/censo/quirofano-en-piso";
 import {
   BotonEvidencia,
   DetallePendiente,
@@ -234,21 +234,12 @@ export function textoDiagnostico(p: PacienteDelCenso): string {
   return formatoDiagnostico(p.diagnostico);
 }
 
-/** Línea gris de identidad: "58 años · Hombre · 12 días · En evolución". */
-export function lineaIdentidad(p: PacienteDelCenso, reloj: Pick<Reloj, "ahora" | "zona">): string {
+/** Línea gris de identidad: "58 años · Hombre · 12 días". El estado va en su chip, abajo. */
+export function lineaIdentidad(p: PacienteDelCenso): string {
   return [
     `${p.paciente.edad} años`,
     textoSexo(p.paciente.sexo, true),
     `${p.dias_estancia} ${p.dias_estancia === 1 ? "día" : "días"}`,
-    // Programado: con la fecha de su cirugía (Ángel, 3 dic).
-    textoEstadoConFecha(
-      ETIQUETA_ESTADO[p.estadoEfectivo],
-      p.estadoEfectivo,
-      p.cirugia?.fecha_programada,
-      reloj.ahora(),
-      true,
-      reloj.zona,
-    ),
   ]
     .filter(Boolean)
     .join(" · ");
@@ -944,7 +935,8 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
 
   const botonPaso = (
     <BotonSiguientePaso
-      paso={paso}
+      // El motivo ya está completo arriba, junto al estado: aquí se repetía cortado (Ángel, 26 dic).
+      paso={paso.accion === "actualizar_hoy" ? { ...paso, detalle: null } : paso}
       estanciaId={p.estancia_id}
       alTocar={paso.accion === "resolver_pendientes" ? resolverDesdePaso : undefined}
       ocupado={ocupado}
@@ -1633,9 +1625,7 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
                 <h2 className="text-titulo-2 leading-tight font-bold text-texto select-text">
                   {p.paciente.nombre}
                 </h2>
-                <p className="text-subencabezado text-texto-secundario">
-                  {lineaIdentidad(p, reloj)}
-                </p>
+                <p className="text-subencabezado text-texto-secundario">{lineaIdentidad(p)}</p>
                 <MarcaComparteCama p={p} />
               </div>
             </div>
@@ -1649,30 +1639,31 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
               {textoDiagnostico(p)}
             </button>
             <div className="flex flex-col gap-1">
-              {/* El estado a la vista. Ya no se cambia a mano (Ángel, 3 dic, 0422): cambia solo. */}
-              <p
+              {/* El estado a la vista, con su color y su motivo completo (Ángel, 26 dic). Ya no se cambia a mano (Ángel, 3 dic, 0422): cambia solo. */}
+              <EstadoConMotivo
                 data-estado-ficha=""
-                className="flex min-w-0 items-center gap-2 text-subencabezado text-texto-secundario"
-              >
-                {/* «Recién ingresado» es una marca que convive con el estado (Ángel, 4 dic). */}
-                {p.recienIngresado ? <MarcaRecienIngresado /> : null}
-                <span className="min-w-0 truncate">
-                  <span className="font-semibold text-texto" suppressHydrationWarning>
-                    {textoEstadoProgramado(
-                      ETIQUETA_ESTADO[p.estadoEfectivo],
+                className="select-text"
+                estado={p.estadoEfectivo}
+                // «Recién ingresado» es una marca que convive con el estado (Ángel, 4 dic).
+                marca={p.recienIngresado ? <MarcaRecienIngresado /> : null}
+                frase={
+                  [
+                    cuandoProgramado(
                       p.estadoEfectivo,
                       p.quirofano,
                       p.cirugia?.fecha_programada,
                       abiertaEn,
-                      false,
-                    )}
-                  </span>
-                  {p.estado_motivo &&
-                  (p.estadoEfectivo === p.estado || noAptoVigente(p.valoraciones))
-                    ? ` · ${p.estado === "alta_demorada" ? causaDeDemora(p.estado_motivo) : p.estado_motivo}`
-                    : ""}
-                </span>
-              </p>
+                    ),
+                    p.estadoEfectivo === p.estado || noAptoVigente(p.valoraciones)
+                      ? p.estado === "alta_demorada"
+                        ? causaDeDemora(p.estado_motivo)
+                        : p.estado_motivo
+                      : null,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ") || null
+                }
+              />
               {/* En el paciente grave el botón azul conserva su paso: la marca lleva a completarlo. */}
               <MarcaPorCompletar
                 faltan={faltan}
@@ -1807,8 +1798,9 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
                   ) : null}
                 </p>
               ))}
-              <p className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-subencabezado text-texto-secundario">
-                {p.medico_tratante?.nombre ? <span>{p.medico_tratante.nombre} ·</span> : null}
+              {/* Sin «·» entre los dos: quedaba colgando cuando las alergias bajan de renglón. */}
+              <p className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-subencabezado text-texto-secundario">
+                {p.medico_tratante?.nombre ? <span>{p.medico_tratante.nombre}</span> : null}
                 {alergiasLinea}
               </p>
             </div>
