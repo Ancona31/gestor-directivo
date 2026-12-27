@@ -278,6 +278,31 @@ for (const [ancho, alto] of [
       await expect.poll(() => valoraciones(d), T).toBe("apto_con_recomendaciones,apto");
     });
 
+    test("se guardó y se perdió la respuesta: repetirlo termina sin aviso y sin guardarlo dos veces", async ({
+      page,
+    }) => {
+      const [c] = CASOS;
+      const d = await armar(c.paciente);
+      await abrir(page, d, c.ruta);
+      await c.contestar(page);
+      let perdidas = 0;
+      await page.route("**/protocolo*", async (r) => {
+        if (r.request().method() !== "POST" || perdidas) return r.fallback();
+        perdidas++;
+        await r.fetch();
+        await r.abort();
+      });
+      await c.boton(page).click();
+      await expect.poll(() => perdidas, T).toBe(1);
+      expect(valoraciones(d)).toBe("apto");
+      const boton = c.boton(page);
+      await expect(boton).toBeEnabled(T);
+      await expect(avisos(page).locator("[data-cambio]")).toHaveCount(0);
+      await boton.click();
+      await expect(page).not.toHaveURL(/protocolo/, T);
+      expect(valoraciones(d)).toBe("apto");
+    });
+
     test("«No se pudo» que otra persona decide justo al enviar: los toques de más no deciden nada", async ({
       page,
     }) => {

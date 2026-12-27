@@ -1,14 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { ChoqueDeGuardado } from "@/componentes/ui";
+import { ChoqueDeGuardado, useZona } from "@/componentes/ui";
 import type { Choque } from "@/lib/dominio/guardado";
 import { textosDeChoque, type TextosDeChoque } from "@/lib/material/guardado";
 
 /**
  * La tarjeta común (`ChoqueDeGuardado`) con los textos de proveedores y contratos. No pinta nada hasta el
- * primer choque: cada precio de un grupo tiene la suya. Sin la zona del hospital dice solo «hace 2 min»: leerla
- * sería otro viaje al abrir.
+ * primer choque: cada precio de un grupo tiene la suya.
  */
 export function TarjetaDeChoque({
   choque,
@@ -37,6 +36,7 @@ export function TarjetaDeChoque({
   alDejar: () => void;
   alPoner: () => void;
 }) {
+  const zona = useZona();
   // Los del último choque se quedan mientras la tarjeta sale o vuelve a guardar.
   const [ultimo, setUltimo] = useState<{
     choque: Choque;
@@ -66,6 +66,7 @@ export function TarjetaDeChoque({
       <ChoqueDeGuardado
         choque={choque}
         modo="elegir"
+        zona={zona}
         {...ultimo.textos}
         descripcion={ultimo.descripcion}
         guardando={guardando}
