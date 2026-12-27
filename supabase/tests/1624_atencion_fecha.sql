@@ -144,6 +144,25 @@ begin
   assert pg_temp.vistas('a', 'residente') = 0;
   perform app.atencion_vio_fecha(k, m);
   assert pg_temp.vistas('a', 'residente') = 1;
+  -- Con fecha también se dice lo que falta.
+  update public.solicitudes_externa set labs_fecha = current_date - 400 where servicio_id = pg_temp.id_de('a');
+  assert pg_temp.va('a') ->> 'estado' = 'con_fecha' and pg_temp.va('a') -> 'faltan' = '["lab"]', pg_temp.va('a')::text;
+  update public.solicitudes_externa set labs_fecha = current_date - 5 where servicio_id = pg_temp.id_de('a');
+  -- Con dos puestas, la más próxima. La de hoy cuenta; la que ya pasó, no.
+  set local session_replication_role = replica;
+  update public.cirugias set paciente_id = pg_temp.id_de('a'), servicio_id = pg_temp.id_de('a'), solicitada_en = now() + interval '1 hour' where id = pg_temp.id_de('e');
+  update public.programaciones_quirofano set servicio_id = pg_temp.id_de('a'), inicio = now() + interval '20 days', fin = now() + interval '20 days 1 hour' where id = pg_temp.id_de('e');
+  assert pg_temp.va('a') ->> 'fecha' = (select (inicio at time zone 'America/Mexico_City')::date::text from public.programaciones_quirofano where id = pg_temp.id_de('a')), 'la más próxima';
+  update public.programaciones_quirofano set inicio = now(), fin = now() + interval '1 hour' where id = pg_temp.id_de('a');
+  assert pg_temp.va('a') ->> 'fecha' = (now() at time zone 'America/Mexico_City')::date::text, 'la de hoy cuenta todo el día';
+  update public.programaciones_quirofano set inicio = now() - interval '2 days', fin = now() - interval '47 hours' where id = pg_temp.id_de('a');
+  assert pg_temp.va('a') ->> 'fecha' = ((now() + interval '20 days') at time zone 'America/Mexico_City')::date::text, 'la que ya pasó no estorba';
+  update public.cirugias set servicio_id = pg_temp.id_de('e') where id = pg_temp.id_de('e');
+  update public.programaciones_quirofano set servicio_id = pg_temp.id_de('e') where id = pg_temp.id_de('e');
+  assert pg_temp.va('a') ->> 'estado' = 'espera' and pg_temp.va('a') -> 'fecha' = 'null', 'una fecha que ya pasó no se enseña: ' || pg_temp.va('a');
+  assert pg_temp.quiere('a') = '{"estado": "listo"}', 'y puede pedir la nueva';
+  update public.programaciones_quirofano set inicio = now() + interval '3 days', fin = now() + interval '73 hours' where id = pg_temp.id_de('a');
+  set local session_replication_role = origin;
   update public.programaciones_quirofano set autorizacion = 'por_autorizar' where id = pg_temp.id_de('a');
   assert pg_temp.va('a') ->> 'estado' = 'espera', 'sin autorizar todavía no es su fecha';
 end $$;

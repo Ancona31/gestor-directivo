@@ -57,7 +57,7 @@ language sql stable security definer set search_path = pg_catalog, public, pg_te
                         or substr(pa.agregado, 2, 1) = translate(substr(p.curp, 11, 1), 'HM', 'MF')) end
 $$;
 
--- La que está por operarse: primero la que ya tiene fecha. Internado y sin cirugía todavía, la de su protocolo.
+-- La que está por operarse: primero la que ya tiene fecha, de hoy en adelante, y de esas la más próxima. La fecha que ya pasó no cuenta. Internado y sin cirugía todavía, la de su protocolo.
 create function app.atencion_cirugia_de(p public.atencion_personas) returns jsonb
 language plpgsql stable security definer set search_path = pg_catalog, public, pg_temp as $$
 declare
@@ -75,9 +75,12 @@ begin
     return null;
   end if;
   select x.* into c from public.cirugias x
+    left join public.programaciones_quirofano y on x.estado = 'programada' and y.id = x.programacion_actual_id and y.servicio_id = x.servicio_id
+         and y.liberada_en is null and y.estado = 'programada' and coalesce(y.autorizacion, 'autorizada') = 'autorizada'
+         and (y.inicio at time zone v_zona)::date >= v_hoy
    where x.servicio_id = p.servicio_id and x.paciente_id = any (v_pacientes) and x.origen <> 'urgencia'
      and x.estado in ('programada', 'suspendida', 'en_cola')
-   order by array_position(array['programada', 'suspendida', 'en_cola'], x.estado::text), x.solicitada_en desc limit 1;
+   order by y.inicio, array_position(array['programada', 'suspendida', 'en_cola'], x.estado::text), x.solicitada_en desc limit 1;
   select x.* into e from public.estancias x
    where x.servicio_id = p.servicio_id and x.paciente_id = any (v_pacientes) and x.egreso_en is null and x.invalidada_en is null
      and (c.id is null or x.id = c.estancia_id)
@@ -88,37 +91,35 @@ begin
   if c.estado = 'programada' then
     select x.* into g from public.programaciones_quirofano x
      where x.id = c.programacion_actual_id and x.servicio_id = c.servicio_id and x.liberada_en is null and x.estado = 'programada'
-       and coalesce(x.autorizacion, 'autorizada') = 'autorizada';
+       and coalesce(x.autorizacion, 'autorizada') = 'autorizada' and (x.inicio at time zone v_zona)::date >= v_hoy;
   end if;
-  if g.id is null then
-    if e.id is not null then
-      for k in select m ->> 'clave' from jsonb_array_elements(app.protocolo_juicio(e, app.semaforo_prequirurgico(e)) -> 'motivos') m loop
-        v_faltan := v_faltan || case when k in ('falta_hb', 'falta_tp', 'falta_plaquetas', 'falta_glucosa', 'falta_tsh', 'labs_vencidos',
-                                                'labs_prequirurgicos', 'labs_tomados', 'actualizar_labs', 'tomar_tsh') then 'lab'
-                                     when k in ('falta_rx_lesion', 'falta_rx_torax') then 'rx'
-                                     when k in ('falta_vpo', 'falta_vpa', 'falta_ecg') then 'val' end;
-      end loop;
-    elsif c.origen = 'externa' then
-      select x.* into se from public.solicitudes_externa x
-       where x.cirugia_id = c.id and x.servicio_id = c.servicio_id and x.retirada_en is null order by x.declarado_en desc limit 1;
-      -- Lo que se venció, y lo que le faltó al suspenderse y no ha traído.
-      select v_faltan || coalesce(array_agg(case when t.punto = 'laboratorios' then 'lab' else 'val' end), '{}') into v_faltan
-        from app.config_externa(p.servicio_id) f,
-             lateral (values ('laboratorios', app.vence_protocolo(se.labs_fecha, f.laboratorios)), ('vpo', app.vence_protocolo(se.vpo_fecha, f.vpo)),
-                             ('vpa', app.vence_protocolo(se.vpa_fecha, f.vpa))) t (punto, vence)
-       where t.vence <= v_hoy
-          or exists (select from public.cirugia_suspensiones s
-                      where s.cirugia_id = c.id and s.servicio_id = c.servicio_id and s.tipo = 'suspendida' and s.anulada_en is null
-                        and s.resuelta_en is null and t.punto = any (s.faltan)
-                        and not exists (select from public.solicitud_externa_estudios y
-                                         where y.solicitud_id = se.id and y.servicio_id = s.servicio_id and y.punto = t.punto
-                                           and y.registrado_en > s.registrada_en));
-    end if;
-    if coalesce(c.requiere_material, e.requiere_material, false)
-       and not exists (select from public.solicitudes_material m
-                        where m.servicio_id = p.servicio_id and m.anulada_en is null and (m.cirugia_id = c.id or m.estancia_id = e.id)) then
-      v_faltan := v_faltan || 'mat'::text;
-    end if;
+  if e.id is not null then
+    for k in select m ->> 'clave' from jsonb_array_elements(app.protocolo_juicio(e, app.semaforo_prequirurgico(e)) -> 'motivos') m loop
+      v_faltan := v_faltan || case when k in ('falta_hb', 'falta_tp', 'falta_plaquetas', 'falta_glucosa', 'falta_tsh', 'labs_vencidos',
+                                              'labs_prequirurgicos', 'labs_tomados', 'actualizar_labs', 'tomar_tsh') then 'lab'
+                                   when k in ('falta_rx_lesion', 'falta_rx_torax') then 'rx'
+                                   when k in ('falta_vpo', 'falta_vpa', 'falta_ecg') then 'val' end;
+    end loop;
+  elsif c.origen = 'externa' then
+    select x.* into se from public.solicitudes_externa x
+     where x.cirugia_id = c.id and x.servicio_id = c.servicio_id and x.retirada_en is null order by x.declarado_en desc limit 1;
+    -- Lo que se venció, y lo que le faltó al suspenderse y no ha traído.
+    select v_faltan || coalesce(array_agg(case when t.punto = 'laboratorios' then 'lab' else 'val' end), '{}') into v_faltan
+      from app.config_externa(p.servicio_id) f,
+           lateral (values ('laboratorios', app.vence_protocolo(se.labs_fecha, f.laboratorios)), ('vpo', app.vence_protocolo(se.vpo_fecha, f.vpo)),
+                           ('vpa', app.vence_protocolo(se.vpa_fecha, f.vpa))) t (punto, vence)
+     where t.vence <= v_hoy
+        or exists (select from public.cirugia_suspensiones s
+                    where s.cirugia_id = c.id and s.servicio_id = c.servicio_id and s.tipo = 'suspendida' and s.anulada_en is null
+                      and s.resuelta_en is null and t.punto = any (s.faltan)
+                      and not exists (select from public.solicitud_externa_estudios y
+                                       where y.solicitud_id = se.id and y.servicio_id = s.servicio_id and y.punto = t.punto
+                                         and y.registrado_en > s.registrada_en));
+  end if;
+  if coalesce(c.requiere_material, e.requiere_material, false)
+     and not exists (select from public.solicitudes_material m
+                      where m.servicio_id = p.servicio_id and m.anulada_en is null and (m.cirugia_id = c.id or m.estancia_id = e.id)) then
+    v_faltan := v_faltan || 'mat'::text;
   end if;
   return jsonb_build_object(
     -- Con lo que se programa. La que ya está puesta, con su fecha o por autorizar, no.

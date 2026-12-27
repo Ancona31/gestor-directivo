@@ -101,7 +101,11 @@ export function Fecha({
             </button>
           </div>
         </section>
-        <Nota>No le falta nada.</Nota>
+        {faltan.length ? (
+          <LoQueFalta titulo="Falta" faltan={faltan} />
+        ) : (
+          <Nota>No le falta nada.</Nota>
+        )}
       </>
     );
 
