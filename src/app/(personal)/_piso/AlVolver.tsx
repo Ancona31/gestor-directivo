@@ -35,7 +35,7 @@ export function AlVolver() {
   const [releyendo, iniciar] = useTransition();
   const terminar = useRef<(() => void) | null>(null);
   useEffect(() => {
-    if (!anotarLlegada()) return;
+    if (!anotarLlegada(direccion)) return;
     const fin = empezarActualizacion();
     terminar.current = fin;
     let desde = Date.now();

@@ -96,6 +96,42 @@ export interface PropsConcentrado {
   /** Los médicos de base del servicio; nulo si no se pudieron leer. */
   medicos: readonly MedicoDeBase[] | null;
   yo: { id: string | null };
+  /** «Mis solicitudes»: la misma pantalla con lo propio del médico que las mandó. */
+  mias?: VistaMias;
+}
+
+/**
+ * Lo que cambia en «Mis solicitudes»: sin el filtro ni la columna del médico (siempre es quien
+ * mira), con «Nueva solicitud», sus grupos en el teléfono y su detalle. Lo demás es lo mismo.
+ */
+export interface VistaMias {
+  /** «Nueva solicitud», junto a los filtros. */
+  nueva: ReactNode;
+  /** Si no ha mandado ninguna. */
+  vacia: ReactNode;
+  /** Lo que una solicitud necesita del médico, un renglón por cosa; se ve bajo su estado. */
+  necesita: (s: SolicitudServicio) => string[];
+  /** Al pie de la lista (p. ej. que no caben todas). */
+  nota?: string | null;
+  /** La lista del teléfono: ya filtrada y ordenada. `ordenElegido`: alguien tocó «Orden». */
+  tarjetas: (
+    lista: SolicitudServicio[],
+    ordenElegido: boolean,
+    alAbrir: (cirugiaId: string) => void,
+  ) => ReactNode;
+  /** El detalle en el panel (de 640 en adelante). */
+  panel: (s: SolicitudServicio, alCerrar: () => void, alRetirar: () => void) => ReactNode;
+  /** El detalle en el teléfono: una hoja; con null, cerrada. */
+  hoja: (s: SolicitudServicio | null, alCerrar: () => void, alRetirar: () => void) => ReactNode;
+}
+
+/** Lo propio de «Mis solicitudes» dentro del detalle: sustituye a lo de la jefatura. */
+export interface DetallePropio {
+  /** Arriba de todo: lo que necesita del médico. */
+  antes: ReactNode;
+  archivos: ReactNode;
+  /** Al final: retirar. */
+  final: ReactNode;
 }
 
 /** «Jue 17 dic». */
@@ -173,6 +209,9 @@ const useUnRenglon = () =>
     () => false,
   );
 
+/** En el teléfono, «Mis solicitudes» empieza por la más reciente. */
+const ORDEN_TELEFONO_MIAS: Orden = { clave: "fecha", dir: -1 };
+
 /** Los conteos del teléfono: al tocarlos filtran; otra vez, quitan el filtro (maqueta, 23-dic). */
 const CONTEOS = [
   { estado: "en_cola", clave: "enCola", etiqueta: "En cola" },
@@ -188,6 +227,7 @@ const CONTEOS = [
  * desplaza dentro de un recuadro), los conteos que filtran al tocarlos y lo demás en una hoja.
  * Detalle al tocar (panel a la derecha; hoja desde abajo en el teléfono) con «Programar» o
  * «Reprogramar» (abre el tablero con la cirugía tomada), «Ver en el tablero» y «Quitar de la cola».
+ * Con `mias`, es «Mis solicitudes» del médico (Ángel, 26-dic): la misma tabla y los mismos filtros.
  */
 export function Concentrado({
   inicial,
@@ -197,10 +237,13 @@ export function Concentrado({
   vigencias,
   medicos,
   yo,
+  mias,
 }: PropsConcentrado) {
   useBarrasAlDesplazar();
   const [f, setF] = useState<Filtros>(FILTROS_VACIOS);
-  const [orden, setOrden] = useState<Orden>(ORDEN_INICIAL);
+  const [ordenElegido, setOrden] = useState<Orden | null>(null);
+  const orden = ordenElegido ?? ORDEN_INICIAL;
+  const ordenTelefono = ordenElegido ?? (mias ? ORDEN_TELEFONO_MIAS : ORDEN_INICIAL);
   const [abierta, setAbierta] = useState<string | null>(null);
   const [patologiaAbierta, setPatologiaAbierta] = useState<"E" | "M" | null>(null);
   const [hojaFiltros, setHojaFiltros] = useState(false);
@@ -224,6 +267,10 @@ export function Concentrado({
         f.estado,
       ),
     [solicitudes, f, orden, hoy],
+  );
+  const enTelefono = useMemo(
+    () => (mias ? ordenar(lista, ordenTelefono, f.estado) : lista),
+    [lista, mias, ordenTelefono, f.estado],
   );
   // Guarda el nombre del elegido: si deja de salir en las listas, el filtro sigue diciendo de quién.
   const [elegido, setElegido] = useState<{ id: string; nombre: string } | null>(null);
@@ -251,7 +298,8 @@ export function Concentrado({
   // Esc: cierra el selector de patología, la hoja de filtros o el detalle (en ese orden).
   useEffect(() => {
     const alTecla = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
+      // Con un diálogo encima (recortar una foto, la hoja del teléfono), Esc es de ese diálogo.
+      if (e.key !== "Escape" || document.querySelector("dialog[open]")) return;
       if (patologiaAbierta) setPatologiaAbierta(null);
       else if (hojaFiltros) setHojaFiltros(false);
       else if (abierta) setAbierta(null);
@@ -259,6 +307,22 @@ export function Concentrado({
     document.addEventListener("keydown", alTecla);
     return () => document.removeEventListener("keydown", alTecla);
   }, [patologiaAbierta, hojaFiltros, abierta]);
+
+  // Al cerrar el detalle, el foco regresa a su renglón (el panel queda inerte y lo perdería).
+  const ultima = useRef<string | null>(null);
+  useEffect(() => {
+    if (abierta) {
+      ultima.current = abierta;
+      return;
+    }
+    const id = ultima.current;
+    ultima.current = null;
+    const foco = document.activeElement;
+    if (!id || (foco && foco !== document.body && !foco.closest("[data-detalle]"))) return;
+    [...document.querySelectorAll<HTMLElement>(`[data-solicitud="${CSS.escape(id)}"]`)]
+      .find((x) => x.offsetParent)
+      ?.focus({ preventScroll: true });
+  }, [abierta]);
 
   const enCliente = useSyncExternalStore(
     () => () => {},
@@ -317,7 +381,7 @@ export function Concentrado({
       >
         {OPCIONES_ESTADO.map((o) => (
           <option key={o.valor} value={o.valor}>
-            {o.etiqueta}
+            {mias && o.valor === "retirada" ? "Retiradas" : o.etiqueta}
           </option>
         ))}
       </ListaFiltro>
@@ -356,7 +420,7 @@ export function Concentrado({
     orden: (
       <ListaFiltro
         aria-label="Orden"
-        valor={claveDeOrden(orden)}
+        valor={claveDeOrden(telefono ? ordenTelefono : orden)}
         alElegir={(v) => setOrden(ordenDeClave(v))}
       >
         {OPCIONES_ORDEN.map((o) => (
@@ -381,8 +445,9 @@ export function Concentrado({
       />
     ),
   });
-  const unRenglon = useUnRenglon();
-  // En un solo renglón, los filtros no dejan lugar: la cuenta va a la derecha del buscador.
+  // En un solo renglón, los filtros no dejan lugar: la cuenta va a la derecha del buscador. Sin el
+  // filtro del médico sí cabe con ellos.
+  const unRenglon = useUnRenglon() && !mias;
   const cuenta = (
     <span className="cs-cuenta cs-solo-escritorio">
       {nActivos ? (
@@ -397,11 +462,48 @@ export function Concentrado({
   );
   const escritorio = controles(false);
   const telefono = controles(true);
+  const angosto = useAngosto();
+  const enHoja = !!mias && angosto;
+  const cerrarDetalle = () => setAbierta(null);
+  const alRetirar = (s: SolicitudServicio | null) => () => {
+    if (s) setAviso(`${s.paciente} · retirada`);
+    setAbierta(null);
+  };
+  const quitable = (texto: string, quitar: Partial<Filtros>) => (
+    <button key={texto} type="button" className="cs-act" onClick={() => cambiar(quitar)}>
+      <span>{texto}</span>
+      <i aria-hidden="true">
+        <Icono nombre="cruz" tamano={11} grosor={2.6} />
+      </i>
+      <span className="sr-only">Quitar</span>
+    </button>
+  );
+  // En el teléfono, «Mis solicitudes» enseña todos los filtros puestos, cada uno con su ✕.
+  const puestosMias = mias
+    ? [
+        f.estado !== "todas" && !CONTEOS.some((c) => c.estado === f.estado)
+          ? quitable(
+              f.estado === "retirada"
+                ? "Retiradas"
+                : (OPCIONES_ESTADO.find((o) => o.valor === f.estado)?.etiqueta ?? ""),
+              { estado: "todas" },
+            )
+          : null,
+        f.rt ? quitable("RT", { rt: false }) : null,
+        f.eg ? quitable("EG", { eg: false }) : null,
+        f.vence ? quitable("Vigencia por vencer", { vence: false }) : null,
+      ].filter(Boolean)
+    : [];
 
   return (
-    <div className="qx cs-alto" data-concentrado="">
+    <div
+      className="qx cs-alto"
+      data-concentrado=""
+      data-mis-solicitudes={mias ? "" : undefined}
+      data-ninguna={mias && !solicitudes.length ? "" : undefined}
+    >
       <Pantalla
-        titulo="Solicitudes de cirugía"
+        titulo={mias ? "Mis solicitudes" : "Solicitudes de cirugía"}
         ancho="amplio"
         compactoEscritorio
         subtitulo={
@@ -415,12 +517,16 @@ export function Concentrado({
             <span className="cs-solo-escritorio">
               <b>{r.suspendidas}</b> {r.suspendidas === 1 ? "suspendida" : "suspendidas"}
             </span>
-            <span
-              data-rojo={r.largas ? "" : undefined}
-              className={r.largas ? undefined : "cs-solo-escritorio"}
-            >
-              <b>{r.largas}</b> con {umbralEspera} días hábiles o más
-            </span>
+            {mias ? (
+              <span className="cs-solo-telefono">Los pacientes que mandaste a programar</span>
+            ) : (
+              <span
+                data-rojo={r.largas ? "" : undefined}
+                className={r.largas ? undefined : "cs-solo-escritorio"}
+              >
+                <b>{r.largas}</b> con {umbralEspera} días hábiles o más
+              </span>
+            )}
           </span>
         }
         acciones={
@@ -441,6 +547,7 @@ export function Concentrado({
               <Icono nombre="filtro" tamano={19} grosor={2.2} />
               {nActivos ? <span className="cs-filtrar-n">{nActivos}</span> : null}
             </button>
+            {mias?.nueva}
           </>
         }
         aLaDerecha={<Buscador valor={f.q} alCambiar={(q) => cambiar({ q })} />}
@@ -459,7 +566,7 @@ export function Concentrado({
               </button>
             ))}
           </div>
-          {f.medico !== null || f.patologia ? (
+          {f.medico !== null || f.patologia || puestosMias.length ? (
             <div className="cs-activos" data-activos="">
               {f.medico !== null ? (
                 <button type="button" className="cs-act" onClick={() => cambiar({ medico: null })}>
@@ -470,25 +577,22 @@ export function Concentrado({
                   <span className="sr-only">Quitar</span>
                 </button>
               ) : null}
-              {f.patologia ? (
-                <button type="button" className="cs-act" onClick={() => cambiar({ patologia: "" })}>
-                  <span>{nombrePatologia(catalogo, f.patologia)}</span>
-                  <i aria-hidden="true">
-                    <Icono nombre="cruz" tamano={11} grosor={2.6} />
-                  </i>
-                  <span className="sr-only">Quitar</span>
-                </button>
-              ) : null}
+              {f.patologia
+                ? quitable(nombrePatologia(catalogo, f.patologia), { patologia: "" })
+                : null}
+              {puestosMias}
             </div>
           ) : null}
           <div className="cs-filtros cs-solo-escritorio" data-filtros="">
             <div className="cs-fila2">
-              <span className="cs-par">
-                <span className="cs-lbl" aria-hidden="true">
-                  Médico de base
+              {mias ? null : (
+                <span className="cs-par">
+                  <span className="cs-lbl" aria-hidden="true">
+                    Médico de base
+                  </span>
+                  {escritorio.medico}
                 </span>
-                {escritorio.medico}
-              </span>
+              )}
               {escritorio.estado}
               {escritorio.patologia}
               {escritorio.toggles}
@@ -505,36 +609,46 @@ export function Concentrado({
               ref={caja}
               llenar
               claseInterior="cs-scr"
-              aria-label="Solicitudes de cirugía del servicio"
+              aria-label={mias ? "Mis solicitudes" : "Solicitudes de cirugía del servicio"}
             >
-              <Tabla
-                lista={lista}
-                hoy={hoy}
-                zona={zona}
-                orden={orden}
-                alOrdenar={(c) => setOrden((o) => alternarOrden(o, c))}
-                abierta={abierta}
-                alAbrir={setAbierta}
-                alLimpiar={limpiar}
-                buscando={cerradas.buscando}
-              />
-              <div className="cs-tarjetas" data-tarjetas="">
-                {lista.length ? (
-                  lista.map((s) => (
-                    <Tarjeta
-                      key={s.cirugiaId}
-                      s={s}
-                      hoy={hoy}
-                      zona={zona}
-                      abierta={abierta === s.cirugiaId}
-                      alAbrir={() => setAbierta(s.cirugiaId)}
-                    />
-                  ))
-                ) : (
-                  <Vacio alLimpiar={limpiar} buscando={cerradas.buscando} />
-                )}
-              </div>
+              {mias && !solicitudes.length ? (
+                mias.vacia
+              ) : (
+                <>
+                  <Tabla
+                    necesita={mias?.necesita}
+                    lista={lista}
+                    hoy={hoy}
+                    zona={zona}
+                    orden={orden}
+                    alOrdenar={(c) => setOrden(alternarOrden(orden, c))}
+                    abierta={abierta}
+                    alAbrir={setAbierta}
+                    alLimpiar={limpiar}
+                    buscando={cerradas.buscando}
+                  />
+                  <div className="cs-tarjetas" data-tarjetas="">
+                    {mias && enTelefono.length ? (
+                      mias.tarjetas(enTelefono, ordenElegido !== null, setAbierta)
+                    ) : lista.length ? (
+                      lista.map((s) => (
+                        <Tarjeta
+                          key={s.cirugiaId}
+                          s={s}
+                          hoy={hoy}
+                          zona={zona}
+                          abierta={abierta === s.cirugiaId}
+                          alAbrir={() => setAbierta(s.cirugiaId)}
+                        />
+                      ))
+                    ) : (
+                      <Vacio alLimpiar={limpiar} buscando={cerradas.buscando} />
+                    )}
+                  </div>
+                </>
+              )}
             </Desplazable>
+            {mias?.nota && solicitudes.length ? <p className="cs-pie">{mias.nota}</p> : null}
             <PieCerradas
               c={cerradas}
               alVerMas={() =>
@@ -553,7 +667,7 @@ export function Concentrado({
             <div className="qx">
               <div
                 className="cs-velo"
-                data-abierto={abierta || hojaFiltros ? "" : undefined}
+                data-abierto={(abierta && !enHoja) || hojaFiltros ? "" : undefined}
                 onClick={() => {
                   setHojaFiltros(false);
                   setAbierta(null);
@@ -565,11 +679,16 @@ export function Concentrado({
                 role="dialog"
                 aria-modal="true"
                 aria-label="Detalle de la solicitud"
-                data-abierto={seleccion ? "" : undefined}
+                data-abierto={seleccion && !enHoja ? "" : undefined}
                 data-detalle=""
-                inert={!seleccion}
+                data-detalle-solicitud={mias && seleccion && !enHoja ? "" : undefined}
+                inert={!seleccion || enHoja}
               >
-                {seleccion ? (
+                {seleccion && mias ? (
+                  enHoja ? null : (
+                    mias.panel(seleccion, cerrarDetalle, alRetirar(seleccion))
+                  )
+                ) : seleccion ? (
                   <Detalle
                     key={seleccion.cirugiaId}
                     s={seleccion}
@@ -606,15 +725,17 @@ export function Concentrado({
                   </button>
                 </header>
                 <div className="cs-det-cuerpo cs-scr">
-                  <div>
-                    <h3>Médico de base</h3>
-                    {telefono.medico}
-                    {cerradas.anteriores && !cerradas.tambienAntes ? (
-                      <p className="cs-nota cs-nota-conteo">
-                        Cuentan las cerradas de los últimos {cerradas.meses} meses.
-                      </p>
-                    ) : null}
-                  </div>
+                  {mias ? null : (
+                    <div>
+                      <h3>Médico de base</h3>
+                      {telefono.medico}
+                      {cerradas.anteriores && !cerradas.tambienAntes ? (
+                        <p className="cs-nota cs-nota-conteo">
+                          Cuentan las cerradas de los últimos {cerradas.meses} meses.
+                        </p>
+                      ) : null}
+                    </div>
+                  )}
                   <div>
                     <h3>Patología</h3>
                     {telefono.patologia}
@@ -628,7 +749,7 @@ export function Concentrado({
                     <div className="cs-fila2">{telefono.toggles}</div>
                   </div>
                   <div>
-                    <h3>Orden</h3>
+                    <h3>{mias ? "Orden dentro de cada grupo" : "Orden"}</h3>
                     {telefono.orden}
                   </div>
                 </div>
@@ -652,10 +773,12 @@ export function Concentrado({
             document.body,
           )
         : null}
+      {mias?.hoja(enHoja ? seleccion : null, cerrarDetalle, alRetirar(seleccion))}
       <Notificacion
         visible={aviso !== null}
         alCerrar={() => setAviso(null)}
         titulo={aviso ?? ""}
+        mensaje={mias ? "Ya no está en la cola de la jefatura." : undefined}
         icono="exito"
         tono="verde"
       />
@@ -929,6 +1052,7 @@ function lineaEstado(s: SolicitudServicio, zona: string): string {
 }
 
 function Espera({ s, corto = false }: { s: SolicitudServicio; corto?: boolean }) {
+  if (s.espera === null) return null;
   const n = `${s.espera}${corto ? " d" : " días háb."}`;
   if (!s.esperaCorre) {
     const hasta =
@@ -1000,6 +1124,8 @@ function Protocolo({
   solo?: boolean;
 }) {
   const p = protocoloDe(s, hoy);
+  // «Mis solicitudes»: las cerradas llegan sin sus fechas; una viva sin ellas es que no se leyeron.
+  if (!p) return <div className="cs-pmsg">{esActiva(s) ? "No se pudo leer" : "No aplica"}</div>;
   const l = lineaProtocolo(p, esActiva(s));
   return (
     <>
@@ -1061,6 +1187,7 @@ function Vacio({ alLimpiar, buscando }: { alLimpiar: () => void; buscando: boole
 }
 
 function Tabla({
+  necesita,
   lista,
   hoy,
   zona,
@@ -1071,6 +1198,8 @@ function Tabla({
   alLimpiar,
   buscando,
 }: {
+  /** «Mis solicitudes»: sin el médico ni lo que todavía no lee (material y sangre). */
+  necesita?: VistaMias["necesita"];
   lista: SolicitudServicio[];
   hoy: string;
   zona: string;
@@ -1085,10 +1214,15 @@ function Tabla({
     orden.clave === c ? (
       <Icono nombre={orden.dir < 0 ? "chevron-abajo" : "chevron-arriba"} tamano={11} grosor={2.6} />
     ) : null;
+  const mias = !!necesita;
   const aria = (c: "espera" | "incapacidad") =>
     orden.clave === c ? (orden.dir < 0 ? "descending" : "ascending") : "none";
   return (
-    <table className="cs-tabla" aria-label="Solicitudes de cirugía del servicio" data-tabla="">
+    <table
+      className="cs-tabla"
+      aria-label={mias ? "Mis solicitudes" : "Solicitudes de cirugía del servicio"}
+      data-tabla=""
+    >
       <thead>
         <tr>
           <th className="cs-c-pac" scope="col">
@@ -1097,9 +1231,11 @@ function Tabla({
           <th className="cs-c-est" scope="col">
             Estado
           </th>
-          <th className="cs-c-med" scope="col">
-            Médico que solicita
-          </th>
+          {mias ? null : (
+            <th className="cs-c-med" scope="col">
+              Médico que solicita
+            </th>
+          )}
           <th className="cs-c-sol" scope="col" aria-sort={aria("espera")}>
             <button
               type="button"
@@ -1129,9 +1265,11 @@ function Tabla({
           <th className="cs-c-pro" scope="col">
             Protocolo
           </th>
-          <th className="cs-c-mat" scope="col">
-            Material · sangre
-          </th>
+          {mias ? null : (
+            <th className="cs-c-mat" scope="col">
+              Material · sangre
+            </th>
+          )}
         </tr>
       </thead>
       <tbody>
@@ -1164,10 +1302,17 @@ function Tabla({
                 {lineaEstado(s, zona) ? (
                   <div className="cs-est2">{lineaEstado(s, zona)}</div>
                 ) : null}
+                {necesita?.(s).map((x) => (
+                  <div key={x} className="cs-est2" data-necesita="">
+                    {x}
+                  </div>
+                ))}
               </td>
-              <td className="cs-c-med">
-                <div className="cs-med">{s.medico}</div>
-              </td>
+              {mias ? null : (
+                <td className="cs-c-med">
+                  <div className="cs-med">{s.medico}</div>
+                </td>
+              )}
               <td className="cs-c-sol">
                 <div className="cs-fecha">{fechaMes(s.enviadaEl)}</div>
                 <Espera s={s} />
@@ -1186,14 +1331,16 @@ function Tabla({
               <td className="cs-c-pro">
                 <Protocolo s={s} hoy={hoy} />
               </td>
-              <td className="cs-c-mat">
-                <Material s={s} />
-              </td>
+              {mias ? null : (
+                <td className="cs-c-mat">
+                  <Material s={s} />
+                </td>
+              )}
             </tr>
           ))
         ) : (
           <tr>
-            <td colSpan={9} style={{ position: "static" }}>
+            <td colSpan={mias ? 7 : 9} style={{ position: "static" }}>
               <Vacio alLimpiar={alLimpiar} buscando={buscando} />
             </td>
           </tr>
@@ -1216,7 +1363,8 @@ function Tarjeta({
   abierta: boolean;
   alAbrir: () => void;
 }) {
-  const protocolo = esActiva(s) ? lineaProtocolo(protocoloDe(s, hoy), true) : null;
+  const visto = esActiva(s) ? protocoloDe(s, hoy) : null;
+  const protocolo = visto ? lineaProtocolo(visto, true) : null;
   return (
     <button
       type="button"
@@ -1269,20 +1417,23 @@ const TEXTO_EVENTO: Record<EventoSolicitud["tipo"], string> = {
   quitada: "Quitada de la cola por la jefatura",
 };
 
-function Detalle({
+export function Detalle({
   s,
   hoy,
   zona,
   vigencias,
   alCerrar,
   alQuitar,
+  propio,
 }: {
   s: SolicitudServicio;
   hoy: string;
   zona: string;
   vigencias: VigenciasMeses;
   alCerrar: () => void;
-  alQuitar: (motivo: string) => void;
+  alQuitar?: (motivo: string) => void;
+  /** «Mis solicitudes»: sus estudios y archivos, y retirar en vez de programar. */
+  propio?: DetallePropio;
 }) {
   const telefono = useAngosto();
   const cerrar = useRef<HTMLButtonElement>(null);
@@ -1343,11 +1494,16 @@ function Detalle({
             <span>{estadoTexto}</span>
           </div>
         </div>
+        {propio?.antes ? <div className="cs-sec">{propio.antes}</div> : null}
         {telefono ? <CirugiaTelefono s={s} /> : null}
         <div className="cs-sec">
           <dl className="cs-kv">
-            <dt>Solicita</dt>
-            <dd>{s.medico}</dd>
+            {propio ? null : (
+              <>
+                <dt>Solicita</dt>
+                <dd>{s.medico}</dd>
+              </>
+            )}
             {s.cirujano && s.cirujano !== s.medico ? (
               <>
                 <dt>Cirujano</dt>
@@ -1356,11 +1512,15 @@ function Detalle({
             ) : null}
             <dt>Solicitada</dt>
             <dd>{fechaDiaMes(s.enviadaEl)}</dd>
-            <dt>Espera</dt>
-            <dd>
-              <Espera s={s} />
-              {s.esperaCorre ? null : <span className="cs-nota"> (ya no corre)</span>}
-            </dd>
+            {s.espera === null ? null : (
+              <>
+                <dt>Espera</dt>
+                <dd>
+                  <Espera s={s} />
+                  {s.esperaCorre ? null : <span className="cs-nota"> (ya no corre)</span>}
+                </dd>
+              </>
+            )}
             <dt>Incapacidad</dt>
             <dd>
               {i ? (
@@ -1398,7 +1558,7 @@ function Detalle({
                 <span className="cs-cod">CIE-10 {s.diagnosticoCie10}</span>
                 {catalogoDx}
               </div>
-              {s.diagnosticoComplemento ? (
+              {s.diagnosticoComplemento === null ? null : s.diagnosticoComplemento ? (
                 <div className="cs-comp">
                   <b>Complemento del médico</b>
                   {s.diagnosticoComplemento}
@@ -1416,7 +1576,7 @@ function Detalle({
                 <span className="cs-cod">CIE-9 {s.procedimientoCie9}</span>
                 {catalogoCx}
               </div>
-              {s.procedimientoComplemento ? (
+              {s.procedimientoComplemento === null ? null : s.procedimientoComplemento ? (
                 <div className="cs-comp">
                   <b>Complemento del médico</b>
                   {s.procedimientoComplemento}
@@ -1431,10 +1591,15 @@ function Detalle({
           </>
         )}
         <div className="cs-sec">
-          <h3>Protocolo (declarado por el médico)</h3>
+          <h3>{propio ? "Protocolo" : "Protocolo (declarado por el médico)"}</h3>
+          {p ? null : (
+            <p className="cs-nota">
+              {esActiva(s) ? "No se pudieron leer sus fechas." : "Ya no aplica."}
+            </p>
+          )}
           <table className="cs-ptab">
             <tbody>
-              {p.puntos.map((x) => (
+              {p?.puntos.map((x) => (
                 <tr key={x.punto}>
                   <td>{NOMBRE_PUNTO[x.punto]}</td>
                   <td>{fechaMes(x.fecha)}</td>
@@ -1455,62 +1620,67 @@ function Detalle({
             {vigencias.vpa === 1 ? "mes" : "meses"}.
           </div>
         </div>
-        <div className="cs-sec">
-          <h3>Material y sangre</h3>
-          <dl className="cs-kv">
-            <dt>Material</dt>
-            <dd>
-              {s.requiereMaterial && s.material ? (
-                <>
-                  {ETIQUETA_MATERIAL[s.material.estado]}
-                  <br />
-                  <span className="cs-nota">{s.material.nombre}</span>
-                </>
-              ) : (
-                "No requiere"
-              )}
-            </dd>
-            <dt>Sangre</dt>
-            <dd>
-              {s.sangre
-                ? `${s.sangre.paquetes} paquete${s.sangre.paquetes === 1 ? "" : "s"} globular${
-                    s.sangre.paquetes === 1 ? "" : "es"
-                  } · ${s.sangre.tipo === "sin_tipificar" ? "sin tipificar" : s.sangre.tipo.replace("-", "−")}`
-                : "No requiere"}
-            </dd>
-          </dl>
-        </div>
+        {propio ? null : (
+          <div className="cs-sec">
+            <h3>Material y sangre</h3>
+            <dl className="cs-kv">
+              <dt>Material</dt>
+              <dd>
+                {s.requiereMaterial && s.material ? (
+                  <>
+                    {ETIQUETA_MATERIAL[s.material.estado]}
+                    <br />
+                    <span className="cs-nota">{s.material.nombre}</span>
+                  </>
+                ) : (
+                  "No requiere"
+                )}
+              </dd>
+              <dt>Sangre</dt>
+              <dd>
+                {s.sangre
+                  ? `${s.sangre.paquetes} paquete${s.sangre.paquetes === 1 ? "" : "s"} globular${
+                      s.sangre.paquetes === 1 ? "" : "es"
+                    } · ${s.sangre.tipo === "sin_tipificar" ? "sin tipificar" : s.sangre.tipo.replace("-", "−")}`
+                  : "No requiere"}
+              </dd>
+            </dl>
+          </div>
+        )}
         <div className="cs-sec">
           <h3>Archivos</h3>
-          <Archivos solicitudId={s.solicitudId} hay={s.archivos} />
+          {propio?.archivos ?? <Archivos solicitudId={s.solicitudId} hay={s.archivos} />}
         </div>
-        <div className="cs-sec">
-          <h3>Historial</h3>
-          <ol className="cs-hist" data-historial="">
-            {s.historial.map((h, k) => (
-              <li
-                key={`${h.tipo}-${h.en}-${k}`}
-                data-ultimo={k === s.historial.length - 1 ? "" : undefined}
-              >
-                {TEXTO_EVENTO[h.tipo]}
-                {h.texto ? ` · ${h.texto}` : ""}
-                <span>
-                  {[
-                    fechaDiaMes(diaEnZona(h.en, zona)),
-                    h.tipo === "programada" && h.fecha
-                      ? `para el ${diaCorto(h.fecha)}${h.inicio ? ` · ${hora(h.inicio, zona)}` : ""}`
-                      : null,
-                    h.por,
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </span>
-              </li>
-            ))}
-          </ol>
-        </div>
+        {propio && !s.historial.length ? null : (
+          <div className="cs-sec">
+            <h3>Historial</h3>
+            <ol className="cs-hist" data-historial="">
+              {s.historial.map((h, k) => (
+                <li
+                  key={`${h.tipo}-${h.en}-${k}`}
+                  data-ultimo={k === s.historial.length - 1 ? "" : undefined}
+                >
+                  {TEXTO_EVENTO[h.tipo]}
+                  {h.texto ? ` · ${h.texto}` : ""}
+                  <span>
+                    {[
+                      fechaDiaMes(diaEnZona(h.en, zona)),
+                      h.tipo === "programada" && h.fecha
+                        ? `para el ${diaCorto(h.fecha)}${h.inicio ? ` · ${hora(h.inicio, zona)}` : ""}`
+                        : null,
+                      h.por,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </span>
+                </li>
+              ))}
+            </ol>
+          </div>
+        )}
+        {propio?.final ? <div className="cs-sec">{propio.final}</div> : null}
       </div>
-      {sinFecha ? (
+      {propio ? null : sinFecha ? (
         <div className="cs-acciones" data-acciones="">
           {quitando ? (
             <QuitarDeLaCola
@@ -1518,7 +1688,7 @@ function Detalle({
               alVolver={() => setQuitando(false)}
               alQuitar={(motivo) => {
                 setQuitando(false);
-                alQuitar(motivo);
+                alQuitar?.(motivo);
               }}
             />
           ) : (

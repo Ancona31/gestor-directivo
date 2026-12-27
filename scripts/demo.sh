@@ -3,6 +3,7 @@
 #
 #   scripts/demo.sh sembrar   siembra (o completa) la demo; idempotente
 #   scripts/demo.sh mesa      siembra (o completa) SOLO la mesa de la colegiada; idempotente
+#   scripts/demo.sh solicitudes  agrega SOLO las solicitudes de consulta externa que falten
 #   scripts/demo.sh retirar   deja fuera de la vista lo sembrado (ver supabase/demo/retirar.sql)
 #   scripts/demo.sh vaciar    borra TODOS los pacientes y lo que cuelga de ellos, en todas las
 #                             unidades; conserva personal, camas, guardias y configuración (ver
@@ -74,10 +75,10 @@ case "$ACCION" in
     exit 0
     ;;
   sembrar) GUION="$RAIZ/supabase/demo/sembrar.sql" ;;
-  mesa) GUION="$RAIZ/supabase/demo/mesa.sql" ;;
+  mesa | solicitudes) GUION="$RAIZ/supabase/demo/mesa.sql" ;;
   retirar) GUION="$RAIZ/supabase/demo/retirar.sql" ;;
   vaciar) GUION="$RAIZ/supabase/demo/vaciar-pacientes.sql" ;;
-  *) echo "uso: $0 sembrar|mesa|retirar|vaciar|simular|lecturas" >&2; exit 2 ;;
+  *) echo "uso: $0 sembrar|mesa|solicitudes|retirar|vaciar|simular|lecturas" >&2; exit 2 ;;
 esac
 
 # Objetos de los buckets clínicos que ya no tienen fila en public.archivos (tras vaciar: todos).
@@ -130,7 +131,8 @@ inicio=$(date +%s)
 # conteos (antes → después, tabla por tabla) como avisos, que van al registro (stderr).
 # DEMO_VACIAR_ESTRICTO=1 (pruebas locales): una tabla sin clasificar detiene el vaciado.
 sql --single-transaction -v demo_entorno="$ENTORNO" -v demo_corrida="$CORRIDA" \
-  -v vaciar_estricto="${DEMO_VACIAR_ESTRICTO:-0}" -f "$GUION" >/dev/null
+  -v vaciar_estricto="${DEMO_VACIAR_ESTRICTO:-0}" \
+  -v solo_solicitudes="$([[ "$ACCION" == solicitudes ]] && echo 1 || echo 0)" -f "$GUION" >/dev/null
 echo "  (transacción confirmada en $(($(date +%s) - inicio)) s)"
 
 # Al confirmar se encadenó la auditoría (vaciar: se reencadenó): las cadenas deben estar íntegras.

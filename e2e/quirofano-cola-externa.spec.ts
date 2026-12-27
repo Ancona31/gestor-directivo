@@ -171,7 +171,9 @@ test.describe("Cola de consulta externa en «Mi servicio» (1280)", () => {
     await expect(suya).toHaveURL(/\/quirofano\/mis-solicitudes$/);
     const lista = suya.locator("[data-mis-solicitudes]");
     await expect(lista).toContainText(paciente);
-    await expect(lista).toContainText(/Programada para el .+, turno matutino, 08:00/);
+    const renglon = lista.locator("tr[data-solicitud]", { hasText: paciente });
+    await expect(renglon).toContainText("Programada");
+    await expect(renglon).toContainText("08:00");
     await contexto.close();
   });
 });

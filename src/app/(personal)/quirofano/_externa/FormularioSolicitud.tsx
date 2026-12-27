@@ -40,7 +40,6 @@ import {
   MATERIAL_MAX,
   MENSAJE_ARCHIVOS,
   NOMBRE_MAX,
-  LADOS,
   cargaSolicitud,
   diasIncapacidadFormulario,
   faltaDelPunto,
@@ -48,8 +47,6 @@ import {
   PASOS_SOLICITUD,
   type PasoSolicitud,
   formularioVacio,
-  ladoDistinto,
-  pideLado,
   puntoConFecha,
   type CargaSolicitud,
   type FormularioExterna,
@@ -528,38 +525,10 @@ export function FormularioSolicitud({
                   ? "Búscalo y elígelo del catálogo."
                   : (intentado && errorComplementoDe("cie10", f.diagnostico)) || undefined
               }
-              alCambiar={(v) =>
-                cambiar((x) => ({
-                  ...x,
-                  diagnostico: v,
-                  // Otro diagnóstico es otra pregunta: el lado se vuelve a elegir.
-                  lado: v.codigo?.codigo === x.diagnostico.codigo?.codigo ? x.lado : null,
-                }))
-              }
+              alCambiar={(v) => cambiar((x) => ({ ...x, diagnostico: v }))}
             />
-            {pideLado(f) ? (
-              <div className="flex flex-col gap-2" data-lado="">
-                <span className="text-cuerpo font-semibold text-texto">¿De qué lado?</span>
-                <Eleccion
-                  etiqueta="¿De qué lado?"
-                  opciones={LADOS}
-                  valor={f.lado}
-                  invalida={marca(!f.lado)}
-                  alCambiar={(lado) => cambiar((x) => ({ ...x, lado }))}
-                />
-                {marca(!f.lado) ? (
-                  <p className="text-pie text-rojo-texto" role="alert">
-                    Falta el lado.
-                  </p>
-                ) : ladoDistinto(f) ? (
-                  <p className="text-pie text-naranja-texto" role="status">
-                    Escribiste «{ladoDistinto(f)}» en el complemento. Revísalo.
-                  </p>
-                ) : null}
-              </div>
-            ) : null}
             <BuscadorProcedimiento
-              precargarComplemento={false}
+              diagnostico={{ codigo: f.diagnostico.codigo?.codigo, texto: f.diagnostico.texto }}
               buscar={buscarOperacionCie}
               codigo={f.operacion.codigo}
               texto={f.operacion.texto}

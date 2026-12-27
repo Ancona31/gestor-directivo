@@ -42,39 +42,37 @@ async function Contenido() {
     leerMisSolicitudes(cliente).catch(() => null),
     leerVigenciasExterna(cliente).catch(() => null),
   ]);
+  const nueva = (
+    <EnlaceTransicion
+      href={RUTA_SOLICITAR_EXTERNA}
+      transicion="avanzar"
+      className={clasesBoton({ variante: "tintado", tamano: "compacto" }) + " gap-1 px-3.5"}
+    >
+      <Icono nombre="mas" tamano={17} />
+      <span>
+        Nueva<span className="max-sm:sr-only"> solicitud</span>
+      </span>
+    </EnlaceTransicion>
+  );
   return (
     <MarcoPiso activo={RUTA_MIS_SOLICITUDES} quien={quien}>
-      <Pantalla
-        titulo="Mis solicitudes"
-        subtitulo="Los pacientes que mandaste a programar"
-        acciones={
-          <EnlaceTransicion
-            href={RUTA_SOLICITAR_EXTERNA}
-            transicion="avanzar"
-            className={clasesBoton({ variante: "tintado", tamano: "compacto" }) + " gap-1 px-3.5"}
-          >
-            <Icono nombre="mas" tamano={17} />
-            <span>
-              Nueva<span className="max-md:sr-only"> solicitud</span>
-            </span>
-          </EnlaceTransicion>
-        }
-      >
-        {lista && vigencias ? (
-          <MisSolicitudes
-            solicitudes={lista}
-            hoy={vigencias.hoy}
-            espera={vigencias.espera}
-            prolongada={vigencias.prolongada}
-            vigencias={vigencias.vigencias}
-            zona={vigencias.zona}
-          />
-        ) : (
+      {lista && vigencias ? (
+        <MisSolicitudes
+          solicitudes={lista}
+          hoy={vigencias.hoy}
+          espera={vigencias.espera}
+          prolongada={vigencias.prolongada}
+          vigencias={vigencias.vigencias}
+          zona={vigencias.zona}
+          nueva={nueva}
+        />
+      ) : (
+        <Pantalla titulo="Mis solicitudes" acciones={nueva}>
           <Aviso tono="error" titulo="No se pudo cargar">
             Revisa la conexión y vuelve a intentarlo.
           </Aviso>
-        )}
-      </Pantalla>
+        </Pantalla>
+      )}
     </MarcoPiso>
   );
 }
