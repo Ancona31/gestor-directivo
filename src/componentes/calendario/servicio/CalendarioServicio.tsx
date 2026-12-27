@@ -20,6 +20,8 @@ import {
   type VistaCalendario,
 } from "@/lib/dominio/agenda-calendario";
 import { useConsultaMedia } from "../useConsultaMedia";
+import type { AvisoAgenda } from "@/lib/dominio/agenda-avisos";
+import { Avisos } from "./Avisos";
 import { useCaptura } from "./captura/useCaptura";
 import { claveDe, ProveedorCalendario, useMinutoDe, type Elegido } from "./contexto";
 import { Detalle } from "./Detalle";
@@ -38,12 +40,18 @@ const rutaDe = (vista: VistaCalendario, fecha: string) => `?vista=${vista}&fecha
  */
 export function CalendarioServicio({
   calendario,
+  avisos,
+  avisosSinCirugias = false,
   esJefe,
   puedeFestivos = false,
   vistaInicial,
   fechaInicial,
 }: {
   calendario: Calendario;
+  /** Lo que el jefe tiene por resolver; nulo si no se pudo leer. */
+  avisos: AvisoAgenda[] | null;
+  /** En los avisos faltan las cirugías de los ausentes: no se pudieron leer. */
+  avisosSinCirugias?: boolean;
   esJefe: boolean;
   /** Los festivos son de todo el hospital: solo quien configura Quirófano. */
   puedeFestivos?: boolean;
@@ -131,6 +139,14 @@ export function CalendarioServicio({
     [calendario, capas, esJefe, hoy, minuto, leido, abierto, ir, captura],
   );
 
+  const falla = !calendario.quirofano
+    ? "No se pudieron leer las cirugías ni los festivos."
+    : !avisos
+      ? "No se pudo leer lo que falta por resolver."
+      : avisosSinCirugias
+        ? "No se pudieron leer las cirugías por resolver."
+        : null;
+
   return (
     <ProveedorCalendario valor={valor}>
       <div className="ca-pantalla" data-calendario-servicio="">
@@ -200,13 +216,14 @@ export function CalendarioServicio({
             ))}
           </div>
         </header>
-        {calendario.quirofano ? null : (
+        {esJefe && avisos ? <Avisos avisos={avisos} /> : null}
+        {falla === null ? null : (
           <p
             role="status"
             className="mb-2.5 flex flex-wrap items-center gap-2 rounded-[13px] bg-naranja-suave px-3 py-2 text-[0.875rem] font-medium text-naranja-texto"
           >
             <Icono nombre="atencion" tamano={17} />
-            No se pudieron leer las cirugías ni los festivos.
+            {falla}
             <button
               type="button"
               className="min-h-8 font-semibold underline max-md:min-h-toque"

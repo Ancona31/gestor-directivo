@@ -739,7 +739,9 @@ test.describe("accesos", () => {
       [nombres[1], "Dejar sin autorizar"],
     ]) {
       await abrir(page, "/jefatura/accesos", page.getByRole("button", { name: /^Acciones para / }));
-      const autorizar = page.getByRole("button", { name: `Autorizar a ${n}` });
+      const autorizar = page.getByRole("button", {
+        name: `A: autorizar a ${n} en esta guardia`,
+      });
       await expect(autorizar).toBeVisible();
       psql(`update privado.solicitudes_acceso set estado = 'rechazada', resuelta_en = now()
              where nombre = '${n}'`);

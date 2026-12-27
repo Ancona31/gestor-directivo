@@ -492,7 +492,7 @@ begin
     like '22023:%';
   r := app.fn_a_cargo_otro_servicio(pg_temp.k('mayor'), 'Tromboembolia pulmonar', 'Medicina interna');
   assert r ->> 'estado' = 'en_evolucion' and r #>> '{manejo_conjunto,servicio}' = 'Medicina interna', r::text;
-  assert (pg_temp.est('mayor')).estado_motivo = 'Manejo conjunto con Medicina interna: tromboembolia pulmonar';
+  assert (pg_temp.est('mayor')).estado_motivo = 'Manejo conjunto con Medicina interna: Tromboembolia pulmonar';
   assert not exists (select from public.pendientes where estancia_id = pg_temp.k('mayor')
                       and tipo = 'a_cargo_otro_servicio'), 'ya no es un pendiente';
   f := pg_temp.fila('mayor');
@@ -500,8 +500,10 @@ begin
   assert f -> 'actualizacion' = 'null'::jsonb or not (f #>> '{actualizacion,hoy}')::boolean, 'falta la de hoy';
   a := jsonb_populate_record(null::public.pendiente_actualizaciones, app.fn_actualizacion_diaria(pg_temp.k('mayor'),
          'sigue_igual', 'Anticoagulado, estable', '00000000-0000-0000-0000-00000000add1') -> 'actualizacion');
-  assert (app.fn_actualizacion_diaria(pg_temp.k('mayor'), 'mejoro', 'Otra vez',
+  assert (app.fn_actualizacion_diaria(pg_temp.k('mayor'), 'sigue_igual', 'Anticoagulado, estable',
             '00000000-0000-0000-0000-00000000add1') #>> '{actualizacion,id}') = a.id::text;
+  assert pg_temp.error_de(format($q$select app.fn_actualizacion_diaria(%L, 'mejoro', 'Otra vez', '00000000-0000-0000-0000-00000000add1')$q$,
+                                 pg_temp.k('mayor'))) like 'PT409:%', 'la misma clave con otra cosa no dice «ya estaba» (1431)';
   f := pg_temp.fila('mayor');
   assert (f #>> '{actualizacion,hoy}')::boolean
      and f #>> '{actualizacion,texto}' = 'Anticoagulado, estable', f::text;

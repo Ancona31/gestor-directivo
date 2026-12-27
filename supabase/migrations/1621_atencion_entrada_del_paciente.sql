@@ -17,8 +17,8 @@
 --   app.atencion_escribir(p_canal bytea, p_persona uuid, p_motivo motivo_turno, p_texto text, p_con_turno boolean) → jsonb. {turno: n | null}.
 -- [jefatura]:
 --   app.fn_enlace_del_paciente(p_accion text, p_id uuid, p_hash bytea, p_version integer, p_visto uuid) → jsonb. Como la de la
---     tele (1620), con {hospital, servicio} para imprimirla.
---   app.atencion_del_dia() (1620) agrega `caso` a cada turno, `casa` (lo que nadie ha contestado) y `respuestas`.
+--     tele (1432), con {hospital, servicio} para imprimirla.
+--   app.atencion_del_dia() (1432) agrega `caso` a cada turno, `casa` (lo que nadie ha contestado) y `respuestas`.
 --   app.fn_contestar_caso(p_caso uuid, p_texto text, p_visto text, p_clave uuid) → jsonb. {choque: true} si ya se había contestado otra cosa.
 --   app.fn_respuestas_de_atencion(p_respuestas jsonb, p_visto jsonb, p_clave uuid) → jsonb. p_visto: {"respuestas": …}.
 

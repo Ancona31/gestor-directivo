@@ -101,7 +101,7 @@ declare
     'guardia_asignaciones', 'prioridad_no_se_pudo', 'pacientes', 'camas_por_aclarar',
     -- 1409: la agenda del servicio.
     'ausentismos', 'suplencias_guardia', 'eventos_servicio', 'fechas_sin_vacaciones', 'reglas_residentes', 'decisiones_r1',
-    -- 1620: los turnos de la jefatura.
+    -- 1432: los turnos de la jefatura.
     'turnos', 'turnos_jornadas',
     -- 1621: lo que piden los pacientes.
     'atencion_casos', 'atencion_personas', 'atencion_comprobantes',

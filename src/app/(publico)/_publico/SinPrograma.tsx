@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Boton, Esqueleto, Icono, type NombreIcono } from "@/componentes/ui";
+import { AvisoPublico } from "./AvisoPublico";
 import type { Vigencia } from "./useVigente";
 
 /** Lo que se ve en un enlace público cuando no hay nada que enseñar. `clase`: la de esa página. */
@@ -9,34 +10,18 @@ export function SinPrograma({
   comprobar,
   clase,
 }: Pick<Vigencia<{ estado: string }>, "leida" | "sinRed" | "comprobar"> & { clase: string }) {
-  if (leida?.estado === "no_disponible")
-    return (
-      <Aviso
-        clase={clase}
-        estado="no_disponible"
-        icono="candado"
-        titulo="Este enlace no está activo"
-      >
-        <p>Pide el actual a quien te lo compartió.</p>
-      </Aviso>
-    );
-  if (leida?.estado === "espera")
-    return (
-      <Aviso clase={clase} estado="espera" icono="reloj" titulo="Demasiadas consultas">
-        <p>Espera un minuto. Esta pantalla se vuelve a abrir sola.</p>
-      </Aviso>
-    );
+  if (leida?.estado === "no_disponible" || leida?.estado === "espera")
+    return <AvisoPublico clase={clase} estado={leida.estado} />;
   if (sinRed)
     return (
-      <Aviso clase={clase} estado="sin_red" icono="candado" titulo="Sin conexión">
-        <p>No se pudo comprobar que el enlace siga activo.</p>
+      <AvisoPublico clase={clase} estado="sin_red">
         <Boton variante="gris" onClick={() => void comprobar()}>
           Reintentar
         </Boton>
-      </Aviso>
+      </AvisoPublico>
     );
   return leida ? (
-    <Aviso clase={clase} estado="comprobando" icono="candado" titulo="Comprobando el enlace" />
+    <AvisoPublico clase={clase} estado="comprobando" />
   ) : (
     <Esqueleto forma="bloque" className="mt-8 h-64 w-full" />
   );

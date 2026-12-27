@@ -20,7 +20,7 @@ import {
 import { atenderAlPaciente as atender } from "@/lib/servidor/privilegiado/entrada-del-paciente";
 import type { LaHoja } from "@/lib/dominio/atencion-incapacidad";
 
-/** Puerta de las pantallas a la tele y a la entrada del paciente (1620 y 1621); lo que usa la clave vive en privilegiado/. */
+/** Puerta de las pantallas a la tele y a la entrada del paciente (1432 y 1621); lo que usa la clave vive en privilegiado/. */
 
 /** Lo que enseña quien abre `/tele/<token>` (sin sesión). */
 export async function leerLaTele(

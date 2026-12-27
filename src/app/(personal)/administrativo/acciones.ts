@@ -89,6 +89,10 @@ export async function cambiarFestivo(...a: Resto<typeof captura.cambiarFestivo>)
   return conJefe((s) => captura.cambiarFestivo(s, ...a));
 }
 
+export async function decidirR1(...a: Resto<typeof casos.decidirR1>) {
+  return conJefe((s) => casos.decidirR1(s, ...a));
+}
+
 // ── Cirugías del ausente ─────────────────────────────────────────────────────────────────────────
 
 export async function pasarCirugia(...a: Resto<typeof captura.pasarCirugia>) {
