@@ -241,6 +241,8 @@ function falloPersonasAntes(error: { code?: string; message?: string } | null) {
       return {
         ok: false,
         error: "Alguien cambió a esta persona mientras la veías. Vuelve a cargar.",
+        // Desde la fase 1 de guardados lo dice: la pantalla vuelve a leer.
+        codigo: "conflicto",
       };
     case "P0002":
       return { ok: false, error: "Esa persona ya no está en la colegiada." };

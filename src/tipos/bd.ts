@@ -803,6 +803,9 @@ export type Database = {
         isOneToOne: false
         isSetofReturn: true
       } },
+"colegiada_envio_de":
+{ Args: { "p_canales": (string)[] }; Returns: string
+                           },
 "colegiada_exigir":
 { Args: { "p_unidad": string }; Returns: string
                            },
