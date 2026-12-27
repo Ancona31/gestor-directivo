@@ -1,4 +1,4 @@
--- Pruebas de 1560: la base de la agenda del servicio. Dos hospitales: el vecino no ve ni toca nada.
+-- Pruebas de 1409: la base de la agenda del servicio. Dos hospitales: el vecino no ve ni toca nada.
 begin;
 \ir lib/dos_hospitales.sql
 

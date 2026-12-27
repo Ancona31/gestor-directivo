@@ -1,5 +1,5 @@
 /**
- * Agenda del servicio: leer y guardar (funciones de la base 1560). El servicio sale siempre de la
+ * Agenda del servicio: leer y guardar (funciones de la base 1409). El servicio sale siempre de la
  * sesión. Leer es de todo el servicio; guardar, del jefe o su suplente. Todo guardado lleva su clave
  * contra repetidos y, si cambia algo que ya existía, lo que se vio al abrirlo.
  */
